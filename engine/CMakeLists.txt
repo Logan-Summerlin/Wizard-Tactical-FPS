@@ -13,9 +13,9 @@ grim_add_module(grim_core      DIR "${CMAKE_CURRENT_SOURCE_DIR}/core"
 grim_add_module(grim_fs        DIR "${CMAKE_CURRENT_SOURCE_DIR}/fs"
                 DEPS grim_core PRIVATE_DEPS tp_lz4 tp_xxhash)
 grim_add_module(grim_bsp       DIR "${CMAKE_CURRENT_SOURCE_DIR}/bsp"
-                DEPS grim_core grim_fs)
+                DEPS grim_core)
 grim_add_module(grim_collision DIR "${CMAKE_CURRENT_SOURCE_DIR}/collision"
-                DEPS grim_core grim_bsp)
+                DEPS grim_core)
 grim_add_module(grim_anim      DIR "${CMAKE_CURRENT_SOURCE_DIR}/anim"
                 DEPS grim_core grim_fs)
 grim_add_module(grim_net       DIR "${CMAKE_CURRENT_SOURCE_DIR}/net"
