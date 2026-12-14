@@ -1,0 +1,4 @@
+# UBSan suppressions for vendored code (UBSAN_OPTIONS=suppressions=...).
+# ENet's fragment bitmask shifts 1 << 31 on a signed int (protocol.c);
+# harmless on every target compiler, not our code to patch (third_party policy).
+shift-base:third_party/enet/protocol.c
