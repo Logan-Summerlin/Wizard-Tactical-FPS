@@ -1,0 +1,27 @@
+# Spellstrike pmove golden trajectory (tests/unit/pmove/pmove_golden_test.cpp).
+# Compared with a tolerance of 1/64 unit and 1/64 u/s per sample; the state hash is informational.
+# Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
+name ramp_launch_30
+description Model B (D-13): 450 u/s up a 30 degree ramp leaves the ground (launch above 416 u/s)
+movevars 0x9f1e3856495e01b1
+item_speed 250
+ticks 96
+final_origin 343.676819 0.000000 243.695587 | 0x1.57ad44p+8 0x0p+0 0x1.e76424p+7
+final_velocity 250.000000 0.000000 0.000000 | 0x1.f4p+7 0x0p+0 0x0p+0
+final_flags 0x1
+state_hash 0x84c7bc4622c6f416
+samples 13
+#  tick     origin.x     origin.y     origin.z   velocity.x   velocity.y   velocity.z  flags
+s     0   -33.518066     0.000000    36.031250   414.843750     0.000000     0.000000 0x1
+s     8     3.833065     0.000000    47.486710   250.000000     0.000000     0.000000 0x1
+s    16    35.083065     0.000000    65.528900   250.000000     0.000000     0.000000 0x1
+s    24    66.333069     0.000000    83.571098   250.000000     0.000000     0.000000 0x1
+s    32    97.583069     0.000000   101.613297   250.000000     0.000000     0.000000 0x1
+s    40   128.833069     0.000000   119.655495   250.000000     0.000000     0.000000 0x1
+s    48   160.083069     0.000000   137.697693   250.000000     0.000000     0.000000 0x1
+s    56   191.333069     0.000000   155.739883   250.000000     0.000000     0.000000 0x1
+s    64   222.583069     0.000000   173.782089   250.000000     0.000000     0.000000 0x1
+s    72   253.833069     0.000000   191.824280   250.000000     0.000000     0.000000 0x1
+s    80   285.083069     0.000000   209.866470   250.000000     0.000000     0.000000 0x1
+s    88   316.333069     0.000000   227.908676   250.000000     0.000000     0.000000 0x1
+s    95   343.676819     0.000000   243.695587   250.000000     0.000000     0.000000 0x1

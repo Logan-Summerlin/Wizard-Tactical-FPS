@@ -81,7 +81,7 @@ Phase 1, 120 days; Phase 2, 90 days; Phase 3 and 4, 150 days each):
 |---|---|---|---|---|---|
 | **D-11** | Low-speed friction trap in pmove | **DECIDED 2026-12-14 (technical director): fix B** | `sv_accelerate_min_speed` (REPLICATED, default 120 u/s) floors the ground-acceleration *rate*; the target stays the wish speed. Running feel is unchanged; every slow state reaches its target in 0.08-0.28 s ([movement-metrics.md §2.1](movement-metrics.md#21-low-speed-friction-trap-blocking-bug-in-the-plans-constants)). Implemented in pmove v1 and covered by golden tests | Gameplay engineer (movement), game designer | Done (Phase 1) |
 | D-12 | Landing penalty definition | **DECIDED (provisional) 2026-12-14** | Adopted the proposal as the pmove v1 default: 0.5 s timer from 0.80x to 1.0x, scaling ground wish speed and the next jump's bunny-hop cap; cvars `sv_landing_time` (0.5) and `sv_landing_slow` (0.80), gated by `sv_landing_penalty`. Numbers to be confirmed by the movement feel panel together with D-6 | Gameplay engineer (movement), game designer | Feel panel at the Phase 1 gate |
-| D-13 | Slope ground model (ramp launches) | Open | Model B (horizontal ground velocity clipped per tick) recommended over model A (velocity kept along the slope) | Gameplay engineer (movement) | pmove v0 (Phase 1) |
+| D-13 | Slope ground model (ramp launches) | **DECIDED 2026-12-14** | Model B (horizontal ground velocity clipped per tick), implemented in pmove v1; launch speeds match the sheet within 1 u/s ([spike-b.md](spike-b.md)) | Gameplay engineer (movement) | Done (Phase 1) |
 | D-14 | Accurate-speed comparison | Open | Crouch speed (0.34×) equals the accurate threshold (34%) exactly; compare with a +0.5 u/s tolerance so crouch-walking is accurate | Gameplay engineer (spells), game designer | Spread implementation (Phase 2) |
 | D-15 | Enemy damage cancels plant and Seal channels | Provisional (on) | The plan says minions interrupt channels by dealing damage; read as a general rule (`mp_channel_interrupt_on_damage 1`) with the 50% Seal checkpoint as the counterweight. Alternatives: off (Counter-Strike style) or a stall instead of a cancel. Playtest | Game designer | Phase 3 5v5 nights |
 | D-16 | Minimum OS given Windows 10's end of support | Open | Windows 11 needs 4 GB, so the 2 GB audience runs Windows 10 (out of consumer support from October 2026) or Linux. Options: keep Windows 10 as the minimum (recommended, as the target audience requires it), or raise the minimum and lose most 2 GB machines | Technical director, producer | With D-4 (Phase 3) |
@@ -92,6 +92,8 @@ Phase 1, 120 days; Phase 2, 90 days; Phase 3 and 4, 150 days each):
 | D-21 | Economy details | Open | Ward top-up price (full or pro-rated) and `mp_starting_loss_level` (0 by default; 1 if pistol winners sweep rounds 1–3 more than 85% of the time) ([economy.md §7](economy.md#7-anti-snowball-analysis)) | Game designer | Phase 3 telemetry |
 | D-22 | Short formats for casual Sunder and Spellbook | Open | Proposals: casual Sunder MR8 (first to 9), Spellbook MR6 (first to 7) ([modes.md](modes.md)) | Game designer | Phase 4 |
 | **D-23** | **OpenGL floor** | **DECIDED** (2026-12-14), [ADR-0004](../adr/ADR-0004-sokol-gfx-rhi.md) | **GL 4.1 core instead of GL 3.3**: the pinned sokol_gfx and sokol-shdc no longer support GL 3.3. No minimum-spec GPU is affected | Technical director, rendering engineer | Phase 0 |
+| D-24 | Air acceleration creeps up non-standable slopes | **DECIDED (provisional) 2026-12-14** | Keep: holding forward climbs slopes under about 67° slowly (77 u in 4 s on 46-50°), which is what the §7.5 air acceleration produces and what makes surfing work. Map rule: a surface meant to stop players must be ≥ 70° or backed by a `clip` brush ([spike-b.md §3.3](spike-b.md)). Re-check with the feel panel | Gameplay engineer (movement), level design lead | Feel panel (Phase 1 gate) |
+| D-25 | Gap metrics with edge friction | **DECIDED 2026-12-14** | Keep `sv_edgefriction 2`. Edge friction starts when the hull front crosses the drop, so the best take-off is there: a running jump clears 160 u and a strafe-jump 192 u (the sheet said 200/224). Competitive maps design gaps at ≤ 160 (jump) and ≤ 192 (strafe-jump); 224 u and wider are Arena-only (`sv_bhop_cap 0`). The lab keeps its 224/256/288 gaps as limit tests ([spike-b.md §3.2](spike-b.md)) | Level design lead, gameplay engineer (movement) | Done (Phase 1) |
 
 ### Plan text to update after these decisions
 
@@ -103,6 +105,6 @@ The plan is the lead's document. Status of the requested edits:
 * **Applied:** §4.6 now says "ADR-0001 through ADR-0013".
 * **Applied:** §7.3 lists `sv_accelerate_min_speed`, `sv_landing_time` and
   `sv_landing_slow` (D-11, D-12).
-* **Pending the pmove v1 measurements (Spike B):** §7.7 crouch-jump ledges
-  "about 58" becomes "about 62 (design ledges at 56)".
+* **Applied:** §7.7 crouch-jump ledges now read "about 62 (design ledges at
+  56)", confirmed by pmove v1 (crouch-jump apex 62.97, 56 mounted, 64 not).
 * **Pending (spells):** §10.3: add the primitives of D-20.

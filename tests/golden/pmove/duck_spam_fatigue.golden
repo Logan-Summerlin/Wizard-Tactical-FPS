@@ -1,0 +1,27 @@
+# Spellstrike pmove golden trajectory (tests/unit/pmove/pmove_golden_test.cpp).
+# Compared with a tolerance of 1/64 unit and 1/64 u/s per sample; the state hash is informational.
+# Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
+name duck_spam_fatigue
+description Duck toggled every 4 ticks: the 3rd press fatigues, then a slow 0.5 s crouch
+movevars 0x9f1e3856495e01b1
+item_speed 250
+ticks 96
+final_origin 0.000000 0.000000 18.031250 | 0x0p+0 0x0p+0 0x1.208p+4
+final_velocity 0.000000 0.000000 0.000000 | 0x0p+0 0x0p+0 0x0p+0
+final_flags 0x7
+state_hash 0xcda313539bf6dfa3
+samples 13
+#  tick     origin.x     origin.y     origin.z   velocity.x   velocity.y   velocity.z  flags
+s     0     0.000000     0.000000    36.031250     0.000000     0.000000     0.000000 0x5
+s     8     0.000000     0.000000    36.031250     0.000000     0.000000     0.000000 0x5
+s    16     0.000000     0.000000    36.031250     0.000000     0.000000     0.000000 0x5
+s    24     0.000000     0.000000    36.031250     0.000000     0.000000     0.000000 0x1
+s    32     0.000000     0.000000    36.031250     0.000000     0.000000     0.000000 0x1
+s    40     0.000000     0.000000    36.031250     0.000000     0.000000     0.000000 0x5
+s    48     0.000000     0.000000    36.031250     0.000000     0.000000     0.000000 0x5
+s    56     0.000000     0.000000    36.031250     0.000000     0.000000     0.000000 0x5
+s    64     0.000000     0.000000    36.031250     0.000000     0.000000     0.000000 0x5
+s    72     0.000000     0.000000    18.031250     0.000000     0.000000     0.000000 0x7
+s    80     0.000000     0.000000    18.031250     0.000000     0.000000     0.000000 0x7
+s    88     0.000000     0.000000    18.031250     0.000000     0.000000     0.000000 0x7
+s    95     0.000000     0.000000    18.031250     0.000000     0.000000     0.000000 0x7

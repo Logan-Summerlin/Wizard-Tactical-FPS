@@ -1,0 +1,23 @@
+# Spellstrike pmove golden trajectory (tests/unit/pmove/pmove_golden_test.cpp).
+# Compared with a tolerance of 1/64 unit and 1/64 u/s per sample; the state hash is informational.
+# Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
+name accel_dagger
+description Run from rest with the Dagger (250): 90% on tick 22, full speed on tick 31 (table D)
+movevars 0x9f1e3856495e01b1
+item_speed 250
+ticks 64
+final_origin -170.567047 0.000000 36.031250 | -0x1.552254p+7 0x0p+0 0x1.204p+5
+final_velocity 250.000000 0.000000 0.000000 | 0x1.f4p+7 0x0p+0 0x0p+0
+final_flags 0x1
+state_hash 0xd56d30f01e282963
+samples 9
+#  tick     origin.x     origin.y     origin.z   velocity.x   velocity.y   velocity.z  flags
+s     0  -383.664307     0.000000    36.031250    21.484375     0.000000     0.000000 0x1
+s     8  -372.615601     0.000000    36.031250   135.910263     0.000000     0.000000 0x1
+s    16  -350.507812     0.000000    36.031250   202.444321     0.000000     0.000000 0x1
+s    24  -322.531952     0.000000    36.031250   237.151581     0.000000     0.000000 0x1
+s    32  -291.660797     0.000000    36.031250   250.000000     0.000000     0.000000 0x1
+s    40  -260.410797     0.000000    36.031250   250.000000     0.000000     0.000000 0x1
+s    48  -229.160797     0.000000    36.031250   250.000000     0.000000     0.000000 0x1
+s    56  -197.910797     0.000000    36.031250   250.000000     0.000000     0.000000 0x1
+s    63  -170.567047     0.000000    36.031250   250.000000     0.000000     0.000000 0x1

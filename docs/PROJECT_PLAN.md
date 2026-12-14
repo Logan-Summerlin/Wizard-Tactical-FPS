@@ -868,7 +868,7 @@ These are deliberately supported, documented, and covered by golden tests so the
 |---|---|---|
 | Air strafing | ✅ Full | Core skill expression |
 | Strafe-jumping / bunny-hopping | ✅ Capped at 1.15× | Uncapped in Arena mode (`sv_bhop_cap 0`) |
-| Crouch-jumping | ✅ | Mounts ledges up to about 58 units |
+| Crouch-jumping | ✅ | Mounts ledges up to about 62 units (design ledges at 56) |
 | Surfing and ramp sliding | ✅ | Emerges from slope rules; maps may include surfable ramps |
 | **Fireball jumping** | ✅ | Self-knockback from Fireball splash (a nod to Quake's rocket jump); costs about 25 HP |
 | Jump-throw | ✅ | Built-in `+jumpthrow` bind for consistent throws |

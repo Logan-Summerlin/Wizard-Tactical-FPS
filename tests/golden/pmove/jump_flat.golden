@@ -1,0 +1,23 @@
+# Spellstrike pmove golden trajectory (tests/unit/pmove/pmove_golden_test.cpp).
+# Compared with a tolerance of 1/64 unit and 1/64 u/s per sample; the state hash is informational.
+# Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
+name jump_flat
+description Standing jump at the lab spawn: apex 44.97 + 1/32 on tick 21, lands on tick 43 (table B)
+movevars 0x9f1e3856495e01b1
+item_speed 250
+ticks 64
+final_origin -384.000000 0.000000 36.031250 | -0x1.8p+8 0x0p+0 0x1.204p+5
+final_velocity 0.000000 0.000000 0.000000 | 0x0p+0 0x0p+0 0x0p+0
+final_flags 0x1
+state_hash 0xc77b5affd0b3baa6
+samples 9
+#  tick     origin.x     origin.y     origin.z   velocity.x   velocity.y   velocity.z  flags
+s     0  -384.000000     0.000000    40.125782     0.000000     0.000000   255.799988 0x8
+s     8  -384.000000     0.000000    65.850784     0.000000     0.000000   155.799988 0x0
+s    16  -384.000000     0.000000    79.075760     0.000000     0.000000    55.799988 0x0
+s    24  -384.000000     0.000000    79.800735     0.000000     0.000000   -44.200012 0x0
+s    32  -384.000000     0.000000    68.025711     0.000000     0.000000  -144.200012 0x0
+s    40  -384.000000     0.000000    43.750713     0.000000     0.000000  -244.200012 0x0
+s    48  -384.000000     0.000000    36.031250     0.000000     0.000000     0.000000 0x1
+s    56  -384.000000     0.000000    36.031250     0.000000     0.000000     0.000000 0x1
+s    63  -384.000000     0.000000    36.031250     0.000000     0.000000     0.000000 0x1

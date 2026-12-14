@@ -1,0 +1,27 @@
+# Spellstrike pmove golden trajectory (tests/unit/pmove/pmove_golden_test.cpp).
+# Compared with a tolerance of 1/64 unit and 1/64 u/s per sample; the state hash is informational.
+# Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
+name crouch_walk_voidlance
+description Crouch-walk with the Void Lance (200): 68 u/s reached (D-11 fix B)
+movevars 0x9f1e3856495e01b1
+item_speed 200
+ticks 96
+final_origin -283.425995 0.000000 18.031250 | -0x1.1b6d0ep+8 0x0p+0 0x1.208p+4
+final_velocity 68.000008 0.000000 0.000000 | 0x1.100002p+6 0x0p+0 0x0p+0
+final_flags 0x7
+state_hash 0x243e1b91b5b45954
+samples 13
+#  tick     origin.x     origin.y     origin.z   velocity.x   velocity.y   velocity.z  flags
+s     0  -383.742523     0.000000    36.031250    16.478516     0.000000     0.000000 0x5
+s     8  -377.258514     0.000000    36.031250    72.783203     0.000000     0.000000 0x5
+s    16  -367.363495     0.000000    18.031250    68.000008     0.000000     0.000000 0x7
+s    24  -358.863495     0.000000    18.031250    68.000008     0.000000     0.000000 0x7
+s    32  -350.363495     0.000000    18.031250    68.000008     0.000000     0.000000 0x7
+s    40  -341.863495     0.000000    18.031250    68.000008     0.000000     0.000000 0x7
+s    48  -333.363495     0.000000    18.031250    68.000008     0.000000     0.000000 0x7
+s    56  -324.863495     0.000000    18.031250    68.000008     0.000000     0.000000 0x7
+s    64  -316.363495     0.000000    18.031250    68.000008     0.000000     0.000000 0x7
+s    72  -307.863495     0.000000    18.031250    68.000008     0.000000     0.000000 0x7
+s    80  -299.363495     0.000000    18.031250    68.000008     0.000000     0.000000 0x7
+s    88  -290.863495     0.000000    18.031250    68.000008     0.000000     0.000000 0x7
+s    95  -283.425995     0.000000    18.031250    68.000008     0.000000     0.000000 0x7
