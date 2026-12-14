@@ -95,10 +95,21 @@ TEST_CASE("audio stress: main-thread API churn against the realtime mixer thread
     const grim::SoundId long_sound = fx.load("sounds/long.wav");
     REQUIRE(grim::music_play("music/track.wav", true).ok());
 
+    // Wait until the mixer thread is running so the churn below always overlaps
+    // it. This is a liveness wait with a generous timeout, not a time budget.
+    const double wait_start = grim::time_seconds();
+    while (grim::audio_stats().callbacks == 0 && grim::time_seconds() - wait_start < 10.0) {
+        fx.update();
+        grim::sleep_ms(1);
+    }
+    REQUIRE(grim::audio_stats().callbacks > 0);
+
+    // A fixed number of frames, not a wall-clock duration: sleep_ms(1) lasts
+    // about 15.6 ms on Windows, so a timed loop runs far fewer frames there.
+    // 240 frames reach every branch, including the frame % 240 music toggle.
+    constexpr int kFrames = 240;
     grim::VoiceHandle voices[8];
-    const double start = grim::time_seconds();
-    int frame = 0;
-    while (grim::time_seconds() - start < 0.6) {
+    for (int frame = 0; frame < kFrames; ++frame) {
         const int k = frame % 8;
         switch (frame % 5) {
             case 0: {
@@ -123,13 +134,10 @@ TEST_CASE("audio stress: main-thread API churn against the realtime mixer thread
         fx.update();
         (void)grim::sound_effective_gain(voices[k]);  // reads what the mixer published
         (void)grim::sound_is_playing(voices[(k + 3) % 8]);
-        ++frame;
-        grim::sleep_ms(1);
+        if (frame % 4 == 0) grim::sleep_ms(1);  // let the mixer thread interleave
     }
     grim::music_stop(0.0f);
     grim::sound_stop_all();
     fx.update();
-    const grim::AudioStats stats = grim::audio_stats();
-    CHECK(stats.callbacks > 0);
-    CHECK(frame > 50);
+    CHECK(grim::audio_stats().callbacks > 0);
 }
