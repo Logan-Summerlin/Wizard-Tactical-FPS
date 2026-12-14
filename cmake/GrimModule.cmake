@@ -1,0 +1,82 @@
+# Helpers that let each module own its directory: sources are globbed
+# (CONFIGURE_DEPENDS), so adding a .cpp never requires editing CMake.
+#
+#   grim_add_module(<name> KIND RUNTIME|TOOL
+#                   [DIR <dir>] [DEPS <targets...>] [PRIVATE_DEPS <targets...>]
+#                   [EXCLUDE_REGEX <regex>])
+#
+# Creates a static library target <name> from <dir>/*.cpp (recursively),
+# exposing the repository root as the include root so code includes headers
+# as "engine/core/log.h", "game/shared/pmove.h", and so on.
+
+function(grim_add_module name)
+    cmake_parse_arguments(M "" "KIND;DIR;EXCLUDE_REGEX" "DEPS;PRIVATE_DEPS" ${ARGN})
+    if(NOT M_DIR)
+        set(M_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+    endif()
+    if(NOT M_KIND)
+        set(M_KIND RUNTIME)
+    endif()
+    file(GLOB_RECURSE _srcs CONFIGURE_DEPENDS
+        "${M_DIR}/*.cpp" "${M_DIR}/*.c" "${M_DIR}/*.h")
+    if(M_EXCLUDE_REGEX)
+        list(FILTER _srcs EXCLUDE REGEX "${M_EXCLUDE_REGEX}")
+    endif()
+    # Platform-specific translation units are named *_win32.cpp / *_posix.cpp.
+    if(WIN32)
+        list(FILTER _srcs EXCLUDE REGEX "_posix\\.(cpp|c)$")
+    else()
+        list(FILTER _srcs EXCLUDE REGEX "_win32\\.(cpp|c)$")
+    endif()
+    # Backend-specific translation units are named *_gl.cpp / *_d3d11.cpp.
+    if(GRIM_GFX_BACKEND STREQUAL "D3D11")
+        list(FILTER _srcs EXCLUDE REGEX "_gl\\.(cpp|c)$")
+    else()
+        list(FILTER _srcs EXCLUDE REGEX "_d3d11\\.(cpp|c)$")
+    endif()
+    list(FILTER _srcs INCLUDE REGEX ".*")
+    set(_has_cpp FALSE)
+    foreach(_f IN LISTS _srcs)
+        if(_f MATCHES "\\.(cpp|c)$")
+            set(_has_cpp TRUE)
+        endif()
+    endforeach()
+    if(NOT _has_cpp)
+        # Module not implemented yet: keep the target linkable.
+        set(_stub "${CMAKE_CURRENT_BINARY_DIR}/${name}_stub.cpp")
+        file(WRITE "${_stub}" "// empty module stub\n")
+        list(APPEND _srcs "${_stub}")
+    endif()
+    add_library(${name} STATIC ${_srcs})
+    target_include_directories(${name} PUBLIC "${GRIM_ROOT_DIR}")
+    if(M_DEPS)
+        target_link_libraries(${name} PUBLIC ${M_DEPS})
+    endif()
+    if(M_PRIVATE_DEPS)
+        target_link_libraries(${name} PRIVATE ${M_PRIVATE_DEPS})
+    endif()
+    grim_apply_flags(${name} ${M_KIND})
+endfunction()
+
+#   grim_add_executable(<name> KIND RUNTIME|TOOL|TEST [DIR <dir>] DEPS <targets...>)
+function(grim_add_executable name)
+    cmake_parse_arguments(M "" "KIND;DIR" "DEPS" ${ARGN})
+    if(NOT M_DIR)
+        set(M_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+    endif()
+    if(NOT M_KIND)
+        set(M_KIND RUNTIME)
+    endif()
+    file(GLOB_RECURSE _srcs CONFIGURE_DEPENDS "${M_DIR}/*.cpp" "${M_DIR}/*.c" "${M_DIR}/*.h")
+    if(WIN32)
+        list(FILTER _srcs EXCLUDE REGEX "_posix\\.(cpp|c)$")
+    else()
+        list(FILTER _srcs EXCLUDE REGEX "_win32\\.(cpp|c)$")
+    endif()
+    add_executable(${name} ${_srcs})
+    target_include_directories(${name} PRIVATE "${GRIM_ROOT_DIR}")
+    if(M_DEPS)
+        target_link_libraries(${name} PRIVATE ${M_DEPS})
+    endif()
+    grim_apply_flags(${name} ${M_KIND})
+endfunction()

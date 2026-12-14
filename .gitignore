@@ -1,0 +1,20 @@
+# Build trees
+/build/
+/build-*/
+/out/
+# Downloaded tool binaries (fetched by tools/fetch_tools.py)
+/tools/bin/
+# Map compile intermediates
+*.prt
+*.pts
+*.lin
+*.log
+content/maps/*.bsp
+content/maps/*.lit
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+__pycache__/
+*.pyc
