@@ -2,6 +2,8 @@
 // and backend queries (see render.h).
 #include "engine/render/render.h"
 
+#include "engine/render/lights.h"
+
 #include <cstring>
 #include <new>
 
@@ -434,6 +436,7 @@ bool render_begin_frame() {
     if (s.sort_dirty) rebuild_stage_order();
     textures_begin_frame();
     buffers_begin_frame();
+    lights_begin_frame(now - s.init_time);
     draw2d_begin_frame(w, h);
     return s.frame_drawable;
 }

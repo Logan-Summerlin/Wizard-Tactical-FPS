@@ -9,7 +9,7 @@
 # by dropping a file into tests/unit/<module>/; new directories are picked up
 # automatically (link set below, default = all non-client modules).
 
-set(GRIM_ALL_SERVER_LIBS game_server game_shared grim_net grim_collision grim_bsp grim_anim grim_fs grim_core)
+set(GRIM_ALL_SERVER_LIBS game_server game_client_net game_shared grim_net grim_collision grim_bsp grim_anim grim_fs grim_core)
 
 set(_links_core      grim_core)
 set(_links_fs        grim_fs grim_core)

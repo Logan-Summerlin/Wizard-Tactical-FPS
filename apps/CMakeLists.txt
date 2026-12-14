@@ -5,6 +5,13 @@ if(_ds_srcs)
                         DEPS game_server)
 endif()
 
+# Spike C: dedicated server + N headless clients under fake network conditions.
+file(GLOB _netsim_srcs CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/spike_netsim/*.cpp")
+if(_netsim_srcs)
+    grim_add_executable(spike_netsim DIR "${CMAKE_CURRENT_SOURCE_DIR}/spike_netsim"
+                        DEPS game_server game_client_net)
+endif()
+
 if(GRIM_BUILD_CLIENT)
     file(GLOB _cl_srcs CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/spellstrike/*.cpp")
     if(_cl_srcs)
