@@ -108,4 +108,15 @@ bool image_encode_png(const u8* pixels, i32 width, i32 height, i32 channels, Arr
 // Magenta / black checker (8x8 squares) used for missing textures.
 void texture_make_checker(u8* rgba, i32 width, i32 height, i32 square);
 
+// Cube map orientation (one convention engine-wide): a GPU cube map is
+// sampled with the ENGINE direction as the lookup vector (texture(cube, d),
+// no swizzle), faces stored in API order +X -X +Y -Y +Z -Z. This is what
+// texc --cubemap writes into .gtex files (docs/design/content-tools.md).
+// Source sky images follow tools/content_gen/README.md (ft bk lf rt up dn,
+// each the view along its axis with image right R and top T); this converts
+// them into the API faces. `src` and `dst` hold 6 square size x size images
+// of `channels` bytes per texel (rows top first); src and dst must not alias.
+// The mapping is an exact texel permutation.
+void cube_faces_source_to_api(const u8* const src[6], u8* const dst[6], i32 size, i32 channels);
+
 }  // namespace grim

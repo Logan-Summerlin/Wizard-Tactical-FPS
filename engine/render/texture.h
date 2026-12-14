@@ -17,10 +17,12 @@
 //                 to R8 on the CPU (same channel semantics as the GPU path).
 //   <name>.png, <name>.tga   source images (dev fallback): RGBA8, mips built
 //                 on the CPU with a box filter in linear light.
-//   cube maps (TEX_CUBEMAP) also accept <name>_ft/_bk/_lf/_rt/_up/_dn.png,
-//                 mapped to faces +X(ft) -X(bk) +Y(lf) -Y(rt) +Z(up) -Z(dn)
-//                 of the engine axes, the same order texc writes. The sky
-//                 shader converts engine directions to its lookup vector.
+//   cube maps (TEX_CUBEMAP) also accept <name>_ft/_bk/_lf/_rt/_up/_dn.png
+//                 (tools/content_gen/README.md orientation). They are
+//                 re-oriented exactly like texc --cubemap does, so every
+//                 cube map, .gtex or PNG, is sampled with the ENGINE
+//                 direction as the lookup vector: texture(cube, d), no
+//                 swizzle (cube_faces_source_to_api in texture_codec.h).
 // A known extension in `name` (".gtex", ".png", ".tga") is ignored, so
 // "textures/a.png" and "textures/a" are the same cache entry.
 // Missing or broken textures log once and return the shared magenta/black

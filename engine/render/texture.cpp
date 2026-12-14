@@ -401,6 +401,23 @@ Handle load_source_cube(const char* key, u32 flags, MemTag tag, bool* found) {
         log_warn("render: cube map %s: %d exceeds the device limit", key, size);
         return Handle{};
     }
+    // Source faces (README order and orientation) -> API faces oriented for an
+    // engine-direction lookup, the same layout texc writes into .gtex cubes.
+    {
+        DecodedImage api[6];
+        const u8* src[6];
+        u8* dst[6];
+        for (int f = 0; f < 6; ++f) {
+            api[f].pixels = Array<u8>(MemTag::Temp);
+            api[f].pixels.resize(faces[f].pixels.size());
+            api[f].width = size;
+            api[f].height = size;
+            src[f] = faces[f].pixels.data();
+            dst[f] = api[f].pixels.data();
+        }
+        cube_faces_source_to_api(src, dst, size, 4);
+        for (int f = 0; f < 6; ++f) faces[f] = static_cast<DecodedImage&&>(api[f]);
+    }
     i32 mips = 1;
     Array<u8> chains[6];
     for (int f = 0; f < 6; ++f) {

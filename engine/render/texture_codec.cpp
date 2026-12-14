@@ -435,4 +435,45 @@ void texture_make_checker(u8* rgba, i32 width, i32 height, i32 square) {
     }
 }
 
+void cube_faces_source_to_api(const u8* const src[6], u8* const dst[6], i32 size, i32 channels) {
+    if (size <= 0 || channels <= 0) return;
+    // README source faces (engine axes): view axis F, image right R, image top T.
+    static const f32 kF[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    static const f32 kR[6][3] = {{0, -1, 0}, {0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}};
+    static const f32 kT[6][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {1, 0, 0}, {1, 0, 0}};
+    const f32 n = static_cast<f32>(size);
+    for (i32 face = 0; face < 6; ++face) {
+        for (i32 row = 0; row < size; ++row) {
+            for (i32 col = 0; col < size; ++col) {
+                // GL/D3D cube rules (OpenGL 4.6 table 8.19) inverted: API face
+                // `face` at (sc, tc) is the direction d below.
+                const f32 sc = 2.0f * (static_cast<f32>(col) + 0.5f) / n - 1.0f;
+                const f32 tc = 2.0f * (static_cast<f32>(row) + 0.5f) / n - 1.0f;
+                f32 d[3];
+                switch (face) {
+                    case 0: d[0] = 1.0f; d[1] = -tc; d[2] = -sc; break;   // +X
+                    case 1: d[0] = -1.0f; d[1] = -tc; d[2] = sc; break;   // -X
+                    case 2: d[0] = sc; d[1] = 1.0f; d[2] = tc; break;     // +Y
+                    case 3: d[0] = sc; d[1] = -1.0f; d[2] = -tc; break;   // -Y
+                    case 4: d[0] = sc; d[1] = -tc; d[2] = 1.0f; break;    // +Z
+                    default: d[0] = -sc; d[1] = -tc; d[2] = -1.0f; break; // -Z
+                }
+                // The source face looking along the same axis; README (u, v).
+                const f32 df = d[0] * kF[face][0] + d[1] * kF[face][1] + d[2] * kF[face][2];
+                const f32 dr = d[0] * kR[face][0] + d[1] * kR[face][1] + d[2] * kR[face][2];
+                const f32 dt = d[0] * kT[face][0] + d[1] * kT[face][1] + d[2] * kT[face][2];
+                const f32 u = 0.5f + 0.5f * dr / df;
+                const f32 v = 0.5f - 0.5f * dt / df;
+                i32 sx = static_cast<i32>(u * n);
+                i32 sy = static_cast<i32>(v * n);
+                sx = sx < 0 ? 0 : (sx >= size ? size - 1 : sx);
+                sy = sy < 0 ? 0 : (sy >= size ? size - 1 : sy);
+                const u8* s_px = src[face] + (static_cast<usize>(sy) * size + sx) * channels;
+                u8* d_px = dst[face] + (static_cast<usize>(row) * size + col) * channels;
+                for (i32 c = 0; c < channels; ++c) d_px[c] = s_px[c];
+            }
+        }
+    }
+}
+
 }  // namespace grim

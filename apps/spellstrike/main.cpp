@@ -13,8 +13,16 @@
 //   -nomessagebox        print fatal errors instead of showing a dialog
 //   -benchframes N       measure N frames (after 30 warm-up frames), log the
 //                        frame-time summary and quit
+//   -game <dir>          mounts an extra game directory over the base dir
+//                        (loose files and its *.gpk), e.g. compiled maps:
+//                        -basedir content -game build/dev/base
+//   -benchmap <name>     Spike A benchmark: loads maps/<name>.gbsp, runs
+//   [-benchseconds N]    benchmark_world N (default 30), writes
+//                        <userdir>/benchmarks/<name>.json and quits
 //   +cmd args ...        console commands run after the configs, e.g.
-//                        +wait 5 +screenshot +wait 2 +quit
+//                        +wait 5 +screenshot +wait 2 +quit, +map gb_box
+// Console: `map <name>` (see app_viewer.h for the viewer and benchmark
+// commands), `fs_adddir <dir>` (mount another game directory at run time).
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -23,6 +31,7 @@
 #include "apps/spellstrike/app_binds.h"
 #include "apps/spellstrike/app_console.h"
 #include "apps/spellstrike/app_scene.h"
+#include "apps/spellstrike/app_viewer.h"
 #include "engine/core/cmd.h"
 #include "engine/core/cmdline.h"
 #include "engine/core/cvar.h"
@@ -35,6 +44,7 @@
 #include "engine/platform/platform.h"
 #include "engine/render/font.h"
 #include "engine/render/render.h"
+#include "engine/render/world.h"
 
 namespace {
 
@@ -57,7 +67,20 @@ void cmd_version(const CmdArgs& args) {
     log_info("Spellstrike %s (Grimoire)  %s", kVersion, render_initialized() ? render_description() : "");
 }
 
+void cmd_fs_adddir(const CmdArgs& args) {
+    if (args.argc() != 2) {
+        log_info("usage: fs_adddir <directory>   (mounts it as a game directory over the current ones)");
+        return;
+    }
+    if (Status st = fs_mount_game_dir(args.argv(1)); !st) {
+        log_warn("fs_adddir: %s", st.error().message);
+    } else {
+        log_info("fs_adddir: mounted %s", args.argv(1));
+    }
+}
+
 ConCommand quit_cmd("quit", cmd_quit, "Exits the game");
+ConCommand fs_adddir_cmd("fs_adddir", cmd_fs_adddir, "Mounts a directory as an extra game directory: fs_adddir <dir>");
 ConCommand exit_cmd("exit", cmd_quit, "Exits the game");
 ConCommand version_cmd("version", cmd_version, "Prints the version and renderer");
 
@@ -168,6 +191,15 @@ int main(int argc, char** argv) {
         return 1;
     }
     fs_install_cmd_file_reader();
+    // -game <dir>: an extra game directory over the base (compiled maps,
+    // textures from texc, ...). The user directory stays on top.
+    if (const char* game = cmdline_value("-game")) {
+        if (Status st = fs_mount_game_dir(game); !st) {
+            log_warn("-game %s: %s", game, st.error().message);
+        } else {
+            log_info("game dir %s", game);
+        }
+    }
     char log_path[kFsMaxRealPath];
     if (fs_user_path("spellstrike.log", log_path, sizeof(log_path), true)) log_open_file(log_path);
     log_info("base dir %s, user dir %s", fs_base_dir(), fs_user_dir() ? fs_user_dir() : "(none)");
@@ -224,11 +256,22 @@ int main(int argc, char** argv) {
     fonts.classic = classic_font;
     app::scene_init(fonts, 30);
 
+    // World renderer and the Spike A map viewer. The viewer is a local
+    // sandbox (no server), so the debugging cheat cvars (r_fullbright,
+    // r_novis, ...) are allowed.
+    cvar_set_cheats_allowed(true);
+    if (!world_init()) log_error("world renderer unavailable");
+    app::viewer_init(con_font);
+
     // +commands run after the configs.
     {
         TextBuilder plus(MemTag::Temp);
         cmdline_plus_commands(plus);
         if (!plus.empty()) cbuf_add_text(plus.view(), CmdSource::CommandLine);
+    }
+
+    if (const char* benchmap = cmdline_value("-benchmap")) {
+        app::viewer_queue_cmdline_benchmark(benchmap, static_cast<f32>(cmdline_int("-benchseconds", 30)));
     }
 
     FrameTimes bench;
@@ -245,6 +288,7 @@ int main(int argc, char** argv) {
     f64 smoothed_ms = 0.0;
     f64 frame_history[32] = {};
     u32 frame_history_pos = 0;
+    bool relative = false;
     while (!g_quit) {
         const f64 frame_start = time_seconds();
         const f64 dt = frame_start - last_time;
@@ -263,6 +307,13 @@ int main(int argc, char** argv) {
             if (console.handle_event(e)) continue;
             if (e.type == EventType::KeyDown && !e.repeat) app::binds_key_event(e.key, true);
             if (e.type == EventType::KeyUp) app::binds_key_event(e.key, false);
+            if (e.type == EventType::MouseMotion && relative) app::viewer_mouse_motion(e.dx, e.dy);
+        }
+        // Mouse look while a map is shown and the console is closed.
+        const bool want_relative = app::viewer_map_loaded() && !console.is_open();
+        if (want_relative != relative) {
+            set_relative_mouse(want_relative);
+            relative = want_relative;
         }
 
         // Console commands (configs, binds, +commands; `wait` defers to the next frame).
@@ -277,10 +328,16 @@ int main(int argc, char** argv) {
 
         console.update(static_cast<f32>(dt));
         if (render_begin_frame()) {
-            app::scene_draw(render_width(), render_height(), frame_start, smoothed_ms);
+            if (app::viewer_map_loaded()) {
+                app::viewer_frame(static_cast<f32>(dt > 0.25 ? 0.25 : dt), render_width(), render_height(), smoothed_ms);
+            } else {
+                app::scene_draw(render_width(), render_height(), frame_start, smoothed_ms);
+            }
         }
         render_end_frame();
         profile_counters_end_frame();
+        app::viewer_end_frame(dt * 1000.0);
+        if (app::viewer_quit_requested()) g_quit = true;
 
         const f64 frame_ms = (time_seconds() - frame_start) * 1000.0;
         // Frame limiter (fps_max): sleep the rest of the frame budget.
@@ -306,6 +363,8 @@ int main(int argc, char** argv) {
     log_info("shutting down");
     write_config();
     mem_free(bench.samples);
+    app::viewer_shutdown();
+    world_shutdown();
     app::scene_shutdown();
     console.shutdown();
     render_shutdown();
