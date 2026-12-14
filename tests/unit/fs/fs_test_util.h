@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -58,6 +59,10 @@ inline void write_bytes(const stdfs::path& path, const std::vector<unsigned char
     stdfs::create_directories(path.parent_path());
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    out.close();
+    // Fail loudly: on Windows a file that is still open or mapped cannot be
+    // replaced, and a silently failed write makes later checks meaningless.
+    if (!out) throw std::runtime_error("write_bytes: cannot write " + path.string());
 }
 
 inline std::string read_file(const stdfs::path& path) {

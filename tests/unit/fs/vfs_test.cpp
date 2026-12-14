@@ -151,7 +151,10 @@ TEST_CASE("vfs: sv_pure checksum combines pack manifests in mount order") {
     CHECK(grim::fs_pure_checksum() == h.digest());
     grim::fs_unmount_all();
     CHECK(grim::fs_pure_checksum() == 0);
-    // Changing a pack changes the checksum.
+    // Changing a pack changes the checksum. Release our own handles first:
+    // Windows cannot replace a file that is open or mapped.
+    p0.close();
+    p1.close();
     write_pack(w.base + "/pak1.gpk", {{"override.txt", "modified", true}});
     REQUIRE(w.init().ok());
     CHECK(grim::fs_pure_checksum() != h.digest());
