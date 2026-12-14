@@ -1,0 +1,273 @@
+# Spell system (Phase 1, Spike D)
+
+Data-driven spells composed from C++ effect primitives (PROJECT_PLAN 10,
+[ADR-0010](../adr/ADR-0010-data-driven-spells.md)). This document describes
+the code that exists after Spike D: the definition loader, the cast step that
+server and client share, the primitives implemented so far (Hitscan, Cone,
+Melee, Projectile with Explosion/splash, Knockback, ApplyStatus, cosmetic
+events), hit boxes and lag compensation. Results and numbers are in
+[spike-d.md](spike-d.md).
+
+| Path | Contents |
+|---|---|
+| `game/shared/spell_defs.{h,cpp}` | `SpellTable`: `items.gdf` cast blocks -> fixed structs; `PenetrationTable`; deterministic falloff |
+| `game/shared/spell_cast.{h,cpp}` | `spell_step()`: the cast lifecycle for one UserCmd (pure, prediction-ready) |
+| `game/shared/spell_trace.{h,cpp}` | `SpellTraceWorld` interface, `spell_trace()` (rays/boxes vs brushes + hit boxes), `hitscan_resolve()` (penetration) |
+| `game/shared/projectile.{h,cpp}` | projectile trajectories (sub-tick launch) and the per-tick sweep |
+| `game/shared/status.{h,cpp}` | status effects as expiry ticks: speed scale, Shock aim punch, burn constants |
+| `game/shared/effect_events.{h,cpp}` | `SpellEventKind` (GameEventType::Spell), spell-owned effect bits, RGB packing |
+| `game/shared/hitbox.{h,cpp}`, `hitbox_builtin.h` | model hit boxes (16 OBBs, three poses) + the Phase 1 AABB layout used by `GameWorld::trace_shot` |
+| `game/server/sv_spell.{h,cpp}` | the `spells` GameSystem, per-world state, cvars, `spell_info` |
+| `game/server/sv_combat.{h,cpp}` | `SpellWorld`; executing shots, projectiles, explosions, statuses on a GameWorld |
+| `game/server/sv_lagcomp.{h,cpp}` | hit box history ring and the rewind/restore API (PROJECT_PLAN 8.7) |
+| `game/server/sv_spell_range.{h,cpp}` | the Spike D acceptance harness (`spike_d_range`) |
+| `content/maps/spike_d.map` | the gray-box spell range (15 dummies) |
+| `tests/unit/spells/` | `grim_tests_spells` |
+
+## 1. Rules that hold everywhere
+
+* `game/shared` code reads no cvars, allocates only while loading
+  definitions, uses `det_*` trigonometry and seeded `grim::Rng` streams, and is
+  bit-for-bit deterministic across compilers (`-ffp-contract=off`, no
+  `std::pow`/`std::sin`: `spell_falloff` is an exact-operation series).
+* The server never allocates per tick: `SpellWorld` (about 560 KB) is created
+  once per map load; traces, rewinds, explosions and events use fixed arrays
+  (`world_test.cpp` checks `mem_frame_alloc_count() == 0` over 640 casting ticks).
+* All simulation times are ticks; cast times are **sub-ticks** (tick x 256 +
+  fraction, `kSubTicks`), so `UserCmd::fire_fraction` is honoured and a
+  0.100 s refire is exactly 1638 sub-ticks.
+
+## 2. Server integration
+
+`sv_init()` calls `sv_spells_init()`, which registers the GameSystem `spells`
+(order 100). Every GameWorld in the process gets a `SpellWorld` at
+`on_map_load` (registry of up to 8 worlds, keyed by pointer; no iteration over
+it in the simulation):
+
+| Hook | Work |
+|---|---|
+| `on_map_load` | `SpellTable` from `defs/items.gdf` (VFS; built-in definitions when absent), `register_ids()` adds every fx/sound name to the config strings, `PenetrationTable` from `defs/surfaces.gdf`, the process-wide hit box model, clear history/burns |
+| `on_map_unload` | free the `SpellWorld` (also before `restart`) |
+| `on_tick_begin` | burn damage, status speed scales (`PlayerComponent::speed_scale`), cvar settings |
+| `on_player_spawn` | `spell_state_reset()`: charges and reserves for the new life |
+| `on_player_cmd` | `spell_step()` then `combat_execute_cast()`: casting happens after pmove/touches/+use |
+| `on_player_death` | stop burns, clear telegraph bits |
+| `on_tick_end` | `combat_run_projectiles()` (index order), then `combat_record_history()` |
+| `on_entity_free` | forget per-entity state |
+
+Cvars (`CVAR_SERVER`): `sv_unlag 1`, `sv_maxunlag 0.2`, `sv_spell_log 0`
+(one line per spell hit), `sv_hitbox_model "models/characters/blockout.gmdl"`.
+Commands: `spell_info [item]`, `spike_d_range [all|storm|fireball|jump]`.
+
+## 3. Definitions (`SpellTable`)
+
+`SpellTable::load_gdf(text, source, items)` parses the whole `items.gdf`
+(drift blocks first, then `item` blocks matched to the world's `ItemTable` by
+name, so ids line up). Per item: `school` (-> `DamageType`), `resource`
+(`charges`, `per_charge`, `heat`, `round`), `primary_cast` / `alt_cast`.
+
+* **Schema.** Every key of the PROJECT_PLAN 10.2 schema and of the v1 arsenal
+  is known; Phase 1 reads delivery, timing (interval, automatic, burst,
+  charge_time, charges_used), damage (damage/direct_damage, headshot_mult,
+  ward_pen, falloff, falloff_range, range, penetration, knockback,
+  backstab), accuracy (spread table, first_cast, drift, view_kick),
+  projectile (speed, gravity, radius, lifetime, splash, breaks), on_hit
+  (status / decal / fx / sound), on_water electrify, cone pellets, and the
+  cosmetics (cast_fx, cast_sound with far layer, loop/impact/hit sounds,
+  impact_fx, decal, projectile_fx, dlight, tracer). Later-phase keys (thrown,
+  field, beam chain, zoom...) are accepted silently; anything else warns with
+  `file:line`.
+* **Robustness.** Only a GDF syntax error fails the load. Malformed or
+  out-of-range numbers warn and fall back or clamp (each key has a range),
+  unknown deliveries drop the cast, unknown drift names resolve to none,
+  hostile token soup is fuzz-tested. At most 48 warnings are printed.
+* **Strings to indices.** Drift patterns become indices; statuses become
+  `StatusEffect`; `breaks` becomes a material bit mask; fx/sound names become
+  config string ids (`register_ids` on the server, `lookup_ids` on a client).
+* **Built-in definitions.** `load_builtin()` parses a compiled-in copy of the
+  dagger, hex wand, warden wand, fireball staff and stormcaller staff blocks
+  and the storm drift; a test asserts `item_hash()` equality with
+  `content/defs/items.gdf`. `sim_hash()` covers every simulation value (for
+  demos/netcode).
+
+## 4. The cast step (`spell_step`)
+
+A pure function of (`SpellTable`, `SpellCaster` = the player after this
+command's pmove, `UserCmd`, tick, match seed) that updates
+`PlayerSpellState` and returns up to 16 `SpellShot`s. The server runs it in
+`on_player_cmd`; a client runs it for prediction with
+`spell_caster_from_player_state()` (test: two runs from the same replicated
+state produce identical state and shots over 4000 random commands).
+
+Order per command:
+
+1. **Item switch** (held index differs from the one stored in
+   `PlayerSpellState::flags`): cancels the recharge, a charge-up and bursts,
+   resets the refire and the drift. Charges are kept per inventory slot.
+   The world's deploy (`item_switch_tick`, 0.5 s) blocks casting.
+2. **Recharge progress**: `charges` refills the whole clip from the reserve
+   after `recharge_time`; `per_charge` adds one charge per `recharge_time`
+   after `recharge_start` and can be interrupted by casting.
+3. **Manual recharge** (`kButtonRecharge`) and, below, **auto recharge** when
+   empty once the refire time has passed.
+4. **Bursts** (`burst`, `burst_interval`): each cast spends charges.
+5. **Charge-up casts** (`charge_time`, Greater Fireball): hold to charge
+   (`kEfSpellCharging` telegraph bit), release after the time to cast,
+   release early to cancel.
+6. **Triggers**: primary before alt; automatic casts repeat while held,
+   others need a new press. Cast time = max(press, next cast time), where the
+   press is `tick*256 + fire_fraction` on the command the button goes down.
+   Up to 4 casts per command (intervals shorter than a tick).
+7. **Drift recovery** at `recovery` deg/s once the refire time passed and no
+   cast happened.
+
+Each cast: spend `charges_used`; movement state from the caster
+(`spell_move_state`: Air off the ground; Crouch when crouched at <= 34 % of
+the item speed; Stand at <= 34 %; Walk up to (walk_scale + 0.10) x item
+speed; Run above); **first-cast accuracy** when standing or crouching and the
+last cast was at least `first_cast.idle_time` ago; spread cone sampled
+uniformly over the disk with `spell_rng(seed, slot, command_number)`
+(PROJECT_PLAN 10.5); aim = view angles + Arcane Drift + Shock flinch. The
+drift follows the GDF pattern point by point (cast k sits at pattern[k]),
+then wanders by +-`wander` from the same stream; the camera shows
+`view_punch` of it (`PlayerComponent::punch_angles`, replicated).
+
+`PlayerSpellState` (64 bytes, replicated in `PlayerState`) is interpreted as:
+`charges[i]`, `reserve[i]` per inventory index; `next_cast_tick` = next cast
+time **in sub-ticks**; `recharge_end_tick` (tick, 0 none);
+`charge_start_tick` = charge start tick + 1 (0 none); `cast_seq`; `heat`
+(unused until the tome); `drift_pitch` (+ = aim climbs) and `drift_yaw` (+ =
+aim drifts right) in degrees; `drift_index`; `burst_remaining`; `flags`
+(`SpellStateFlags`: held index + 1, previous trigger states, last cast was
+alt, ready).
+
+## 5. Effect primitives on the server (`sv_combat`)
+
+### 5.1 Hitscan, Cone, Melee
+
+`hitscan_resolve()` traces the bolt from the gameplay eye (origin + 28/12)
+against brushes and character hit boxes; the nearest wins (brushes win ties).
+Characters stop the bolt. A brush is **penetrated** (PROJECT_PLAN 9.9) when
+the cast has power left: the layer's thickness T is measured (forward probe +
+backward trace, epsilons removed), its surface resistance R comes from
+`surfaces.gdf` (`penetration`: glass 0.5, wood 1, metal 2, stone 4; unknown
+surfaces count as stone), the layer costs R x T / 8, the bolt continues only
+if the cost is below the remaining power, and the damage scales by
+(power - cost) / power. Damage = `damage x base^(distance / range) x
+penetration scale`, then `apply_damage` with the hit group (when the cast has
+`headshot_mult`), the item's head multiplier and ward penetration. On-hit
+statuses follow. Cones are N hitscan pellets inside `cone_angle`; melee is an
+8-unit box sweep with no spread and a backstab rule (attack direction within
+90 degrees of the victim's facing). Storm bolts crossing a liquid surface
+electrify it (`on_water`: 15 damage + Shock to characters in the water within
+96 units).
+
+### 5.2 Projectile
+
+`spawn_projectile()` creates an `EntityType::Projectile` entity with a
+`ProjectileComponent`: `projectile_trajectory()` (Linear, or Gravity with
+`gravity x sv_gravity`) launched at the cast's sub-tick time from the eye,
+`predict_id = (command_number << 5) | slot`, owner, item + 1, spell id
+(item x 2 + cast), expiry. Every tick (`on_tick_end`, entity index order) the
+projectile's box (half-size = radius) is swept from its position to
+`trajectory_position(traj, tick + 1)` against brushes (`kMaskShot | sky`) and
+the live hit boxes of every character except the owner, grown by the radius.
+Sky removes it silently; expiry sends Fizzle. Projectiles are not lag
+compensated (PROJECT_PLAN 8.7 slow projectiles: spawned at server time; the
+forward catch-up of min(RTT/2, 50 ms) needs the netcode's RTT and is not
+applied yet).
+
+### 5.3 Impact, Explosion, Knockback
+
+On impact: direct damage to a hit character (no hit groups for the Fireball),
+on-hit statuses (Burn), brush entities (doors with health, breakables; the
+`breaks` materials break instantly), then `combat_explode()`:
+`GameWorld::apply_radius_damage` with the splash radius/damage (linear
+falloff to the target's bounds, line of sight from the centre, area damage =
+no hit group, the cast's ward penetration), knockback to others and
+`self_knockback` / `self_damage_scale` for the caster (Fireball jumping), the
+Explosion event, impact fx, decal and sound. The directly hit character also
+takes the splash (65 + up to 55).
+
+### 5.4 Status effects
+
+Statuses are expiry ticks (`status_end_tick`). Burn deals 1 damage every 16
+ticks after the hit (12 over 3 s, refreshes the expiry, keeps the cadence;
+dummies too via `SpellWorld::burns`); Shock is an aim punch (up to 2 degrees
+up, fading over 8 ticks) on the view and the casts; Chill/Rime scale movement
+speed. The server writes `speed_scale` each tick.
+
+## 6. Hit boxes and lag compensation
+
+### 6.1 Model hit boxes
+
+`CharacterHitboxModel` holds the 16 hit boxes of `blockout.gqc` (head; chest;
+spine and pelvis = stomach; upper arms, forearms, hands = arm; thighs, shins,
+feet = leg) as model-space OBBs for three poses: Idle, Run and Crouch,
+sampled from the `idle`, `run` and `crouch_idle` clips at t = 0 by
+engine/anim (`sample_anim`, `compute_model_space`, `hitbox_obbs`) when the
+server can read `models/characters/blockout.gmdl`, otherwise from the
+generated `hitbox_builtin.h` (identical numbers; regenerate with
+`grim_tests_spells --update-goldens -tc="hitbox builtin table*"`). Per tick a
+character's boxes are a yaw rotation and a translation to its feet (pmove
+hull bottom). Pose: crouched hull or ground crouch at least half way ->
+Crouch; airborne or faster than 60 u/s -> Run; else Idle. Dummies: crouch
+flag -> Crouch, strafing -> Run. Ray vs OBB is `grim::ray_vs_obb`.
+
+### 6.2 Phase 1 AABB layout
+
+`character_hitboxes()` / `trace_hitboxes()` (six AABBs) remain for
+`GameWorld::trace_shot`, which the spell system does not use.
+
+### 6.3 Lag compensation (`sv_lagcomp`)
+
+`LagCompHistory` records, at the end of every tick, each character's feet,
+yaw, pose, alive flag and handle stamped with the snapshot time
+(`world.tick() + 1`): 64 frames (1 s), 28 bytes per character per frame.
+`LagCompensator::target_time(cmd, now, sv_maxunlag, shot_time)` =
+`cmd.tick - cmd.interp_ticks + fire fraction`, clamped to `[now - 0.2 s,
+now]`; `rewind()` interpolates every recorded character (snapping across
+jumps > 64 u) and builds its boxes into a scratch table; `restore()` drops
+it. The world is never moved. Hitscan and melee casts of human players are
+rewound (bots and `sv_unlag 0` trace the live boxes); rewinding to the
+present is a no-op. Tests drive it with synthetic history and with a
+strafing dummy hit 8 ticks in the past.
+
+## 7. Presentation (what clients draw)
+
+Spell code emits GameEvents (full table in `effect_events.h`): generic `Fx`
+(cast flare, impact fx, decals with the surface normal), `Sound` (cast with a
+`flags = 1` distant layer, impact, hit), `Impact` (hit entity, point, fx,
+surface, hit group, damage), and `Spell` events whose kind is in `flags`:
+Cast (dlight colour/radius/time), Tracer (start, END POINT in `normal`, beam
+fx, segments, noise, flags hit/penetrated), Projectile (spawn, direction,
+flight fx, predict_id, speed, scale), Explosion (centre, normal, impact fx,
+splash radius, dlight), Fizzle, DryFire, RechargeStart/Done,
+ChargeStart/Cancel, Status, Electrify, Melee. Projectile entities replicate
+their trajectory; `EntityState::anim_seq` = flight fx id, `anim_cycle` =
+trail fx id, `loop_sound`, and the entity event `Spell` with `event_parm` =
+spell id (item x 2 + cast). Player telegraphs: `kEfSpellCharging`,
+`kEfSpellRecharging` (effect bits 12-13).
+
+## 8. How to add an item
+
+1. Write the `item` block in `content/defs/items.gdf` (schema in section 3).
+   A hitscan, cone, melee or projectile item needs no code: pick the
+   delivery, resource and numbers; reference fx from `fx.gdf` and sounds from
+   `sounds.gdf`; add a `drift` block for an automatic focus.
+2. Run `grim_tests_spells` (the items.gdf test fails on any warning) and
+   `spell_info <item>` on a server to read back what was parsed.
+3. Check the numbers on the range: `spellstrike_ds ... +map spike_d
+   +spike_d_range` prints hits to kill per hit group and range (extend the
+   harness trial list for new items).
+4. Behaviour the primitives cannot express (beams with heat, thrown runes,
+   fields, summons, zoom) becomes a new primitive in `sv_combat` + a delivery
+   in `spell_step`, reviewed as code (ADR-0010).
+
+## 9. Known limits (Phase 1)
+
+Beam, Thrown, AreaField, Summon, Barrier, Blink, Familiar, Reveal and zoom
+are parsed but not executed; Chill does not stack; burn kill credit uses the
+burn's recorded attacker; slow projectiles get no latency catch-up yet;
+`next_cast_tick` in sub-ticks wraps after 72 hours of one map; dummies take
+statuses only as Burn; definitions are not hot-reloaded (reload the map).

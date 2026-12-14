@@ -1,0 +1,122 @@
+// Brush surface mapping (docs/design/game.md 5.5).
+#include "game/shared/surfaces.h"
+
+#include <cmath>
+
+#include "engine/core/log.h"
+#include "engine/core/string_util.h"
+
+namespace game {
+
+grim::Status SurfaceTable::parse(std::string_view text, const char* source_name) {
+    count_ = 0;
+    grim::GdfDocument doc(grim::MemTag::Temp);
+    GRIM_TRY(grim::gdf_parse(text, source_name, doc));
+    for (const grim::GdfNode& node : doc.root().children()) {
+        if (node.key != "surface") continue;
+        const std::string_view name = node.value(0);
+        if (name.empty() || name.size() >= 32 || find(name) != 0) continue;
+        if (count_ >= kMaxSurfaceTypes) {
+            grim::log_warn("%s: more than %u surface types, the rest are ignored", source_name, kMaxSurfaceTypes);
+            break;
+        }
+        names_[count_++].assign(name);
+    }
+    return {};
+}
+
+void SurfaceTable::load_builtin() {
+    static constexpr const char* kNames[] = {"stone", "wood", "metal", "dirt", "grass", "plaster", "water"};
+    count_ = 0;
+    for (const char* n : kNames) names_[count_++].assign(n);
+}
+
+u8 SurfaceTable::find(std::string_view name) const {
+    for (u32 i = 0; i < count_; ++i) {
+        if (names_[i].view() == name) return static_cast<u8>(i + 1);
+    }
+    return 0;
+}
+
+namespace {
+
+bool same_plane(const grim::gbsp::Plane& a, const grim::gbsp::Plane& b) {
+    return std::fabs(a.normal[0] - b.normal[0]) < 1e-3f && std::fabs(a.normal[1] - b.normal[1]) < 1e-3f &&
+           std::fabs(a.normal[2] - b.normal[2]) < 1e-3f && std::fabs(a.dist - b.dist) < 0.05f;
+}
+
+bool overlaps(const grim::gbsp::Face& f, const grim::gbsp::Brush& b) {
+    constexpr f32 e = 0.5f;
+    for (int i = 0; i < 3; ++i) {
+        if (f.maxs[i] < b.mins[i] - e || f.mins[i] > b.maxs[i] + e) return false;
+    }
+    return true;
+}
+
+u8 material_surface(const grim::GdfDocument* materials, const SurfaceTable& surfaces, std::string_view material) {
+    if (!materials) return 0;
+    for (const grim::GdfNode& node : materials->root().children()) {
+        if (node.key != "material") continue;
+        if (!grim::str_iequal(node.value(0), material)) continue;
+        return surfaces.find(node.get_str("surface"));
+    }
+    return 0;
+}
+
+}  // namespace
+
+void compute_brush_surfaces(const grim::BspMap& map, const grim::GdfDocument* materials, const SurfaceTable& surfaces,
+                            grim::Array<u8>& out) {
+    const auto brushes = map.brushes();
+    const auto sides = map.brush_sides();
+    const auto planes = map.planes();
+    const auto faces = map.faces();
+    const auto mats = map.materials();
+    const auto models = map.models();
+    out.clear();
+    out.resize(brushes.size(), 0);
+
+    // Surface per material (resolved once).
+    grim::Array<u8> mat_surface(grim::MemTag::Temp);
+    mat_surface.resize(mats.size(), 0);
+    for (usize i = 0; i < mats.size(); ++i) {
+        char name[65] = {};
+        usize len = 0;
+        while (len < 64 && mats[i].name[len]) ++len;
+        grim::str_copy(name, sizeof(name), std::string_view(mats[i].name, len));
+        std::string_view n(name);
+        if (!n.empty() && n[0] == '*') n.remove_prefix(1);  // liquids: "*water1" -> material "water1"
+        u8 s = material_surface(materials, surfaces, name);
+        if (s == 0) s = material_surface(materials, surfaces, n);
+        mat_surface[i] = s;
+    }
+
+    for (usize m = 0; m < models.size(); ++m) {
+        const grim::gbsp::Model& model = models[m];
+        for (u32 bi = model.first_brush; bi < model.first_brush + model.num_brushes && bi < brushes.size(); ++bi) {
+            const grim::gbsp::Brush& brush = brushes[bi];
+            u8 best = 0;
+            bool best_is_top = false;
+            for (u32 si = brush.first_side; si < brush.first_side + brush.num_sides && si < sides.size(); ++si) {
+                const grim::gbsp::BrushSide& side = sides[si];
+                if ((side.flags & grim::gbsp::kSideBevel) || side.plane >= planes.size()) continue;
+                const grim::gbsp::Plane& plane = planes[side.plane];
+                const bool top = plane.normal[2] >= 0.7f;
+                if (best != 0 && (best_is_top || !top)) continue;
+                for (u32 fi = model.first_face; fi < model.first_face + model.num_faces && fi < faces.size(); ++fi) {
+                    const grim::gbsp::Face& face = faces[fi];
+                    if (face.plane >= planes.size() || face.material >= mats.size()) continue;
+                    if (!same_plane(planes[face.plane], plane) || !overlaps(face, brush)) continue;
+                    const u8 s = mat_surface[face.material];
+                    if (s == 0) continue;
+                    best = s;
+                    best_is_top = top;
+                    break;
+                }
+            }
+            out[bi] = best;
+        }
+    }
+}
+
+}  // namespace game

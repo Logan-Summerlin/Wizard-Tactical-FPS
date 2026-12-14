@@ -1,0 +1,34 @@
+// lab_movement.route.gdf -- bot routes for the movement lab (docs/design/game.md 11).
+//
+// point x y z [radius] [flags...]
+//   z is the FEET height (the floor under the point), radius the horizontal
+//   reach distance (default 48). Flags: run (no bunny hops toward this point),
+//   walk, jump, crouch (crouch-jump), precise.
+// Lanes (tools/content_gen/mapgen/layouts/lab_movement.py): the hub is
+// x -640..0; lane 0 (bunny-hop strip, y -1536..-1040, lit every 512 units)
+// runs east to x 4608.
+
+// Bunny-hop strip: from the spawn hub east along lane 0, turn at the far
+// end, hop back west, and loop. Verified by tests/unit/game (route test on
+// the compiled map) and by `demo_bot lab_movement bhop 60 bhop_lab`.
+route bhop {
+    description "Lane 0 bunny-hop strip, east and back, looping"
+    loop        true
+    item        dagger
+    point  -320 -1280    0   96 run
+    point  4150 -1200    0   96
+    point  4300 -1400    0   96 run
+    point   300 -1400    0   96
+}
+
+// A slower lap: the strip east, then back west through the hub along the
+// spawn row, running (no hops): a sanity route for the running fallback.
+route run {
+    description "Lane 0 east and back, running only"
+    loop        true
+    item        dagger
+    point  -320 -1280    0   96 run
+    point  4150 -1280    0   96 run
+    point  4300 -1400    0   96 run
+    point   300 -1400    0   96 run
+}

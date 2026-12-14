@@ -10,6 +10,7 @@ Compiles source assets with the Grimoire tools and copies data files:
   models/**/*.gqc          modelc -> models/**/*.gmdl
   maps/*.map               grimc bridge (ericw-tools) -> maps/*.gbsp
   sounds/**, defs/**, fonts/**, cfg/*.cfg               copied
+  maps/*.route.gdf         copied (bot routes, next to the .gbsp)
   --pack                   pakc   -> pak0.gpk (everything above, loose files kept)
 
 Incremental: an output is rebuilt only when it is older than its inputs or
@@ -213,7 +214,8 @@ class Builder:
         self.copy_tree(CONTENT / "defs", self.out / "defs", ["*.gdf"])
         self.copy_tree(CONTENT / "fonts", self.out / "fonts", ["*.ttf", "*.txt"])
         self.copy_tree(CONTENT / "cfg", self.out, ["*.cfg"])
-        # Source textures are also copied for dev fallback loaders? No: compiled only.
+        # Bot routes live next to the compiled map (maps/<map>.route.gdf).
+        self.copy_tree(CONTENT / "maps", self.out / "maps", ["*.route.gdf"])
 
     def pack(self) -> None:
         print("== pack")

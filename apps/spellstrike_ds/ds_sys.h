@@ -1,0 +1,28 @@
+// Platform services of the dedicated server (ds_sys_posix.cpp /
+// ds_sys_win32.cpp): non-blocking console input, the per-user directory and
+// Ctrl+C handling. The server links no SDL, so it computes these itself.
+#pragma once
+
+#include "engine/core/types.h"
+
+namespace ds {
+
+using grim::usize;
+
+// Starts reading stdin without blocking the tick loop. Safe to call when
+// stdin is not a terminal (pipes, /dev/null).
+void console_init();
+void console_shutdown();
+// Copies the next complete input line (without the newline) into `line`.
+// Returns false when no complete line is available.
+bool console_read_line(char* line, usize cap);
+
+// The per-user writable directory: $XDG_DATA_HOME/spellstrike or
+// ~/.local/share/spellstrike; %APPDATA%/Spellstrike on Windows (UTF-8).
+bool user_dir(char* out, usize cap);
+
+// Ctrl+C / SIGTERM / console close set a flag instead of killing the process.
+void install_quit_handler();
+bool quit_requested();
+
+}  // namespace ds

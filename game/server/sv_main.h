@@ -1,0 +1,111 @@
+// The server host: one GameWorld per process plus everything around it that
+// reads cvars or console commands (docs/design/game.md 12).
+//
+// Used by the dedicated server (apps/spellstrike_ds) and the listen server
+// (the client app). The host owns the world, builds MoveVars/GameRules from
+// cvars each tick, drives bot brains, records demos and calls the network
+// hook. It never sleeps: the application paces the ticks.
+//
+//   game::ServerConfig cfg;  cfg.dedicated = true;
+//   game::sv_init(cfg);                      // loads defs/items.gdf, surfaces.gdf, materials.gdf (VFS)
+//   game::sv_set_net_hook(&my_net);          // Spike C (optional)
+//   grim::cbuf_add_text("map ashford_gb\n"); // or game::sv_map("ashford_gb")
+//   loop at 64 Hz:  grim::cbuf_execute();  if (game::sv_running()) game::sv_frame();
+//   game::sv_shutdown();
+//
+// sv_frame() order: net hook before_tick (receive, queue client commands) ->
+// bot brains think (queue bot commands) -> MoveVars/GameRules from cvars
+// (recorded if changed) -> GameWorld::run_tick() -> demo bookkeeping -> net
+// hook after_tick (snapshots from world.events(), fill_entity_state,
+// fill_player_state).
+#pragma once
+
+#include <string_view>
+
+#include "game/server/bot.h"
+#include "game/server/game_world.h"
+#include "game/server/sv_demo.h"
+#include "game/shared/route.h"
+
+namespace game {
+
+// The netcode's seam (Spike C implements it in its own files and installs it
+// with sv_set_net_hook). Every call happens on the main thread.
+class ServerNetHook {
+public:
+    virtual ~ServerNetHook() = default;
+    // A map was (re)loaded: send the new gamestate (config strings, baselines).
+    virtual void on_map_loaded(GameWorld& world) { GRIM_UNUSED(world); }
+    // The world is about to be unloaded or restarted (map change, record).
+    virtual void on_map_unloading(GameWorld& world) { GRIM_UNUSED(world); }
+    // Before run_tick: poll the transport, add/remove players, queue their
+    // commands (world.set_player_cmd).
+    virtual void before_tick(GameWorld& world) { GRIM_UNUSED(world); }
+    // After run_tick: build and send snapshots.
+    virtual void after_tick(GameWorld& world) { GRIM_UNUSED(world); }
+    // Appends lines to the `status` command output.
+    virtual void print_status() {}
+};
+
+struct ServerConfig {
+    bool dedicated = true;
+};
+
+struct ServerTiming {
+    u64 ticks = 0;          // ticks run since the map loaded
+    f64 last_ms = 0.0;      // sv_frame() duration of the last tick
+    f64 total_ms = 0.0;     // sum since the map loaded (average = total / ticks)
+    f64 max_ms = 0.0;
+    u32 last_allocs = 0;    // mem_frame_alloc_count() seen by the last tick (the app calls mem_begin_frame)
+};
+
+// Loads the item, surface and material definitions through the VFS (falls
+// back to built-ins when missing). Call after fs_init.
+bool sv_init(const ServerConfig& config);
+void sv_shutdown();
+
+// Loads maps/<name>.gbsp (+ maps/<name>.route.gdf when present) and starts a
+// fresh world. Bots are kept (re-added with the same behaviours); other
+// players are dropped.
+grim::Status sv_map(std::string_view name);
+// Respawns the current map at tick 0 keeping the players and bots.
+grim::Status sv_restart();
+bool sv_running();
+GameWorld* sv_world();
+
+// One server tick (see the top of the file).
+void sv_frame();
+const ServerTiming& sv_timing();
+void sv_reset_timing();
+
+void sv_set_net_hook(ServerNetHook* hook);
+ServerNetHook* sv_net_hook();
+
+// The settings the cvars describe right now.
+GameRules sv_rules_from_cvars();
+GameWorldConfig sv_world_config();
+const ItemTable& sv_items();
+const RouteSet& sv_routes();   // routes of the current map
+
+// Bots. `behavior` is "idle", "wander" or a route name of the current map
+// ("" = the first route, else wander). Returns the slot or -1.
+i32 sv_add_bot(std::string_view name, std::string_view behavior, u8 team);
+bool sv_remove_player(u32 slot);
+BotBrain* sv_bot(u32 slot);   // nullptr when the slot is not a bot
+
+// Demos (<userdir>/demos/<name>.gdem). Recording restarts the map at tick 0
+// keeping the players (a demo always starts from a fresh map).
+grim::Status sv_record(std::string_view name);
+bool sv_stop_record();
+bool sv_recording();
+// Re-simulates a demo in a separate world and reports determinism.
+grim::Status sv_playdemo(std::string_view name, DemoPlaybackReport* report);
+// map + bot + record + run `seconds` of game time back-to-back + stop +
+// verify by playback. The headless way to produce timedemo demos.
+grim::Status sv_demo_bot(std::string_view map, std::string_view route, f32 seconds, std::string_view demo_name);
+
+// Forces the cvar-backed console commands and cvars of game/server into the
+// link (static libraries drop unreferenced objects). sv_init calls it.
+void sv_commands_link();
+
+}  // namespace game

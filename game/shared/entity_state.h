@@ -1,0 +1,176 @@
+// Replicable presentation state (PROJECT_PLAN 5.7, 8.4; docs/design/game.md 3).
+//
+// EntityState: what a client needs to draw and hear one entity. PlayerState:
+// the local player's full predicted state. Both are flat PODs with fixed-size
+// members only (no pointers, explicit padding, 4-byte alignment), so the
+// netcode can describe them with netfield tables, delta-encode them against
+// a baseline, memcmp them and store them in demo snapshots.
+//
+// The server fills them from the world every tick (GameWorld::
+// fill_entity_state / fill_player_state); the netcode quantises (positions
+// 1/8 unit, angles 16 bit, ...) when it encodes, never here.
+#pragma once
+
+#include <type_traits>
+
+#include "engine/core/math.h"
+#include "game/shared/entity.h"
+#include "game/shared/pmove.h"
+
+namespace game {
+
+// ---- Trajectories (projectiles replicate trajectories, not positions) ------------------
+enum class TrajectoryType : u8 {
+    Stationary = 0,  // position = base
+    Linear,          // base + delta * t
+    Gravity,         // base + delta * t - 0.5 * gravity * t^2 (z)
+    LinearStop,      // Linear for `duration` ticks, then frozen (movers, sliding doors)
+};
+
+// t is measured in seconds from start_tick (tick-exact, deterministic):
+// position(tick) = evaluate with t = (tick - start_tick) / 64.
+struct Trajectory {
+    TrajectoryType type = TrajectoryType::Stationary;
+    u8 pad[3] = {};
+    u32 start_tick = 0;
+    u32 duration = 0;   // LinearStop: ticks of motion
+    f32 gravity = 0.0f; // Gravity: u/s^2 (pass MoveVars::gravity * the item's gravity scale)
+    Vec3 base;          // position at start_tick
+    Vec3 delta;         // velocity (u/s)
+};
+static_assert(std::is_trivially_copyable_v<Trajectory>, "Trajectory must be POD");
+static_assert(sizeof(Trajectory) == 40, "Trajectory layout");
+
+// Position at `tick` (ticks before start_tick evaluate at the start).
+Vec3 trajectory_position(const Trajectory& tr, u32 tick);
+// Velocity at `tick`.
+Vec3 trajectory_velocity(const Trajectory& tr, u32 tick);
+// Position at a fractional tick (interpolation/extrapolation on the client).
+Vec3 trajectory_position_at(const Trajectory& tr, f32 tick);
+
+// ---- Per-entity presentation bits ---------------------------------------------------------
+enum EntityEffectBits : u16 {
+    kEfTeleport = 1u << 0,     // toggles on every discontinuous move: do not interpolate across it
+    kEfDead = 1u << 1,         // character is dead (ragdoll/corpse pose)
+    kEfDucked = 1u << 2,       // character uses the crouched hull
+    kEfOnGround = 1u << 3,
+    kEfMoving = 1u << 4,       // mover in motion (play loop_sound)
+    kEfHidden = 1u << 5,       // do not draw (broken breakable, disabled sprite)
+    kEfStartOff = 1u << 6,     // ambient sound / sprite switched off
+    kEfHurt = 1u << 7,         // took damage this tick (hit flash)
+    kEfGod = 1u << 8,          // invulnerable (cheat): no hit feedback
+    kEfNoclip = 1u << 9,
+    kEfInWater = 1u << 10,     // water level >= 2 (characters)
+    kEfOnLadder = 1u << 11,
+};
+
+// Solid kinds for client-side prediction of collisions with other entities.
+enum class SolidKind : u8 {
+    None = 0,      // not solid
+    Box = 1,       // axis-aligned box mins/maxs around origin (characters)
+    BrushModel = 2 // brush_model at origin/angles (movers, func_wall)
+};
+
+// What a client needs to draw and hear one entity. 4-byte aligned, no
+// implicit padding.
+struct EntityState {
+    u16 number = 0;            // entity index (0..2047)
+    u8 type = 0;               // EntityType
+    u8 team = 0;               // Team
+    u32 handle = 0;            // packed EntityHandle (index + generation)
+    Vec3 origin;               // characters: hull centre; brush movers: offset from the compiled position
+    Vec3 velocity;             // for extrapolation (characters, movers)
+    f32 angles[3] = {};        // pitch, yaw, roll (degrees)
+    u16 model_id = 0;          // ConfigStrings model index (brush models are "*N" strings)
+    u16 owner = 0;             // owner entity index + 1 (0 = none)
+    u16 anim_seq = 0;
+    u8 anim_cycle = 0;         // unorm8 phase
+    u8 solid = 0;              // SolidKind
+    i16 mins[3] = {};          // integer bounds relative to origin (SolidKind::Box)
+    i16 maxs[3] = {};
+    i16 brush_model = -1;      // collision model index for SolidKind::BrushModel, -1 otherwise
+    u16 effect_bits = 0;       // EntityEffectBits
+    u16 loop_sound = 0;        // ConfigStrings sound index of a looping sound (0 none)
+    u8 event_type = 0;         // last per-entity event (GameEventType) for parity-based detection
+    u8 event_parm = 0;
+    u8 event_seq = 0;          // increments per entity event (send the low 2 bits)
+    u8 health_frac = 0;        // 0..255 health fraction (dummies, breakables; 0 for players)
+    u8 duck_frac = 0;          // characters: PmoveState::duck_amount as unorm8
+    u8 item_slot = 0;          // characters: held inventory index + 1 (0 none)
+    u16 held_item = 0;         // characters: ItemTable id + 1 of the held item (0 none)
+    u16 pad0 = 0;
+    Trajectory pos;            // projectiles/movers: authoritative trajectory (Stationary otherwise)
+};
+static_assert(std::is_trivially_copyable_v<EntityState>, "EntityState must be POD");
+static_assert(std::is_standard_layout_v<EntityState>, "EntityState must be standard layout");
+static_assert(sizeof(EntityState) == 120, "EntityState: explicit padding only");
+
+// ---- Status effects (Spike D fills them; pmove reads speed_scale) ------------------------
+enum StatusEffect : u8 {
+    kStatusBurn = 0,
+    kStatusChill,
+    kStatusShock,
+    kStatusMarked,
+    kStatusBlind,
+    kStatusRime,
+    kStatusRevealed,
+    kStatusReserved7,
+    kStatusCount = 8,
+};
+
+// Spell/resource state of one player, owned by the spell system (Spike D):
+// the world only stores, resets (on spawn) and replicates it. Indices of the
+// per-item arrays are inventory indices.
+struct PlayerSpellState {
+    u16 charges[kMaxInventory] = {};     // charges loaded per carried item
+    u16 reserve[kMaxInventory] = {};     // reserve per carried item
+    u32 next_cast_tick = 0;              // primary/alt fire ready at this tick
+    u32 recharge_end_tick = 0;           // recharge (reload) completes at this tick (0 none)
+    u32 charge_start_tick = 0;           // draw/charge-up started (0 none)
+    u32 cast_seq = 0;                    // increments per cast (prediction ids)
+    f32 heat = 0.0f;                     // heat resource (0..1)
+    f32 drift_pitch = 0.0f;              // current Arcane Drift offset (degrees)
+    f32 drift_yaw = 0.0f;
+    u16 drift_index = 0;                 // casts into the drift pattern
+    u8 burst_remaining = 0;
+    u8 flags = 0;                        // spell-system defined
+};
+static_assert(std::is_trivially_copyable_v<PlayerSpellState>, "PlayerSpellState must be POD");
+
+// The local player's full predicted state (snapshot "local player" block,
+// PROJECT_PLAN 8.4). 4-byte aligned, no implicit padding.
+struct PlayerState {
+    PmoveState pm;                     // the predicted movement state (bit-exact)
+    u32 command_number = 0;            // last UserCmd executed by the server (prediction ack)
+    u32 server_tick = 0;               // tick at which this state was produced
+    u16 entity = 0;                    // entity index (slot + 1)
+    u8 slot = 0;                       // player slot
+    u8 team = 0;
+    i16 health = 0;                    // 0..100 (rounded up)
+    i16 ward = 0;                      // 0..100 (rounded up)
+    u8 alive = 0;
+    u8 has_hood = 0;                   // ward covers the head
+    u8 held_index = 0;                 // inventory index of the held item (0xFF none)
+    u8 inventory_count = 0;
+    u16 inventory[kMaxInventory] = {}; // ItemTable ids + 1 (0 empty)
+    f32 item_move_speed = 250.0f;      // held item's move speed (PmoveInput::max_speed)
+    f32 speed_scale = 1.0f;            // status-effect speed multiplier (PmoveInput::speed_scale)
+    u32 item_switch_tick = 0;          // the held item becomes ready at this tick (deploy)
+    u32 status_end_tick[kStatusCount] = {};  // StatusEffect expiry ticks (0 = inactive)
+    f32 view_height = kEyeOffsetStand; // smoothed eye height above the origin (= pm.view_offset)
+    f32 punch_angles[3] = {};          // view punch (degrees), decays on the client
+    f32 forced_angles[3] = {};         // view angles set by the server (spawn, teleport)
+    u32 forced_angles_seq = 0;         // increments whenever forced_angles must be applied
+    u32 respawn_tick = 0;              // dead: respawn at this tick
+    u16 flags = 0;                     // EntityFlags subset: kEntNoclip, kEntGod, kEntBot, kEntDead
+    u16 kills = 0;
+    u16 deaths = 0;
+    u16 pad = 0;
+    PlayerSpellState spell;
+};
+static_assert(std::is_trivially_copyable_v<PlayerState>, "PlayerState must be POD");
+static_assert(std::is_standard_layout_v<PlayerState>, "PlayerState must be standard layout");
+static_assert(sizeof(PlayerSpellState) == 64, "PlayerSpellState: explicit padding only");
+static_assert(sizeof(PlayerState) == 308, "PlayerState: explicit padding only");
+
+}  // namespace game

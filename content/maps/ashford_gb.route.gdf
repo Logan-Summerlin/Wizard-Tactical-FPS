@@ -1,0 +1,68 @@
+// ashford_gb.route.gdf -- bot routes for Ashford Keep gray-box v0
+// (docs/design/game.md 11).
+//
+// point x y z [radius] [flags...]
+//   z is the FEET height (the floor under the point), radius the horizontal
+//   reach distance (default 48). Flags: run (no bunny hops toward this point:
+//   doorways, stairs, tight turns), walk, jump, crouch, precise.
+// Room coordinates: tools/content_gen/mapgen/layouts/ashford_gb.py.
+
+// The Phase 1 gate route: a lit loop through mid, the Nexus B courtyard, the
+// catacombs, the B yard, the Covenant spawn and the gatehouse (the
+// portcullis opens on the first touch and stays open), bunny-hopping on the
+// open stretches. The sandbox spawn (info_player_start) is in the bailey.
+route bhop {
+    description "Mid -> B courtyard -> catacombs -> B yard -> Covenant spawn -> gatehouse -> mid"
+    loop        true
+    item        dagger
+    // Inner bailey (lit, open sky), east of the training dummies.
+    point   580   100    0   96
+    point   580   480    0   80 run
+    // b_link corridor into the Nexus B courtyard (lanterns, moonlight).
+    point  1000   480    0   96
+    point  1300   470    0   96
+    point  1504   440    0   64 run
+    // Stairs down into the crypt, then the candle-lit tunnel south.
+    point  1504   190 -160   64 run
+    point  1640   -20 -160   64 run
+    point  1808  -170 -160   64 run
+    point  1808 -1050 -160   96
+    // Up the catacomb entry stairs and out through the door to the B yard.
+    point  1792 -1190 -160   64 run
+    point  1792 -1470    0   64 run
+    point  1630 -1520    0   64 run
+    point  1400 -1400    0   96
+    // B approach corridor into the Covenant spawn yard.
+    point   760 -1520    0   96
+    point   300 -1500    0   96
+    point     0 -1400    0   64 run
+    // Through the gatehouse (portcullis) back to the bailey.
+    point     0 -1150    0   64 run
+    point     0  -700    0   96
+    point     0  -560    0   64 run
+    point     0  -350    0   96
+}
+
+// Warden-side loop: mid -> Warden spawn -> rotation corridor to the chapel
+// -> Nexus B courtyard -> b_link -> mid (the "rotate" route of Spike C bots).
+route rotate {
+    description "Bailey -> mid_north -> Warden spawn -> ws_b -> chapel -> courtyard -> b_link -> bailey"
+    loop        true
+    item        dagger
+    point  -120   100    0   80
+    point  -120   460    0   64 run
+    point     0   640    0   64 run
+    point     0  1050    0   96
+    point     0  1300    0   64 run
+    point   250  1470    0   64 run
+    point  1050  1470    0   96
+    point  1408  1450    0   64 run
+    point  1408  1250    0   64 run
+    point  1408  1150    0   64 run
+    point  1150  1100    0   64 run
+    point  1050   700    0   96
+    point  1000   480    0   64 run
+    point   580   480    0   64 run
+    point   300     0    0   96
+    point     0  -350    0   96
+}
