@@ -95,14 +95,14 @@ Phase 1, 120 days; Phase 2, 90 days; Phase 3 and 4, 150 days each):
 
 ### Plan text to update after these decisions
 
-The plan is the lead's document; these edits are requested, not made here:
+The plan is the lead's document. Status of the requested edits:
 
-* §1 key decisions, §3.1 GPU row, §4.2 ("GLSL 330"), §4.4 (sokol row), §4.5,
-  §5.10 (`shaders/` comment), §21 risk 4 and §23 #4: "OpenGL 3.3" becomes
-  "OpenGL 4.1 core" and "GLSL 330" becomes "GLSL 4.10" (D-23).
-* §4.6: "ADR-0001 through ADR-0012" becomes "ADR-0001 through ADR-0013"
-  (content formats got their own record).
-* §7.7: crouch-jump ledges "about 58" becomes "about 62 (design ledges at 56)".
-* §7.3: add `sv_accelerate_min_speed`, `sv_landing_time`, `sv_landing_slow` once
-  D-11 and D-12 are decided.
-* §10.3: add the primitives of D-20.
+* **Applied (2026-12-14):** §1 key decisions, §3.1 GPU row, §4.2, §4.4 (sokol
+  row), §4.5, §5.10 (`shaders/` comment), §21 risk 4 and §23 #4 now say
+  "OpenGL 4.1 core" and "GLSL 4.10" (D-23).
+* **Applied:** §4.6 now says "ADR-0001 through ADR-0013".
+* **Applied:** §7.3 lists `sv_accelerate_min_speed`, `sv_landing_time` and
+  `sv_landing_slow` (D-11, D-12).
+* **Pending the pmove v1 measurements (Spike B):** §7.7 crouch-jump ledges
+  "about 58" becomes "about 62 (design ledges at 56)".
+* **Pending (spells):** §10.3: add the primitives of D-20.

@@ -55,7 +55,7 @@ The game runs on a custom engine, **Grimoire**. Grimoire deliberately caps its f
 | **Programming language** | **C++20**, restricted "engine subset" (no exceptions or RTTI at runtime, explicit memory) | Best performance and memory control, the ecosystem every library we need is written for, best debuggers and profilers, largest hiring pool. See [§4](#4-programming-language-and-technology-stack). |
 | Engine | Custom **Grimoire** engine, not Unreal, Unity or Godot | Exact fit for BSP/lightmap rendering and competitive netcode, and a footprint small enough for 2 GB machines. |
 | Platform layer | **SDL3** | Windowing, raw mouse input, gamepads, threads. Mature, zlib license. |
-| Graphics API | **sokol_gfx**: Direct3D 11 on Windows, OpenGL 3.3 on Linux, Metal on macOS later. GLSL shaders cross-compiled with **sokol-shdc** | D3D11 has the most robust Intel/AMD integrated-GPU drivers on Windows; GL 3.3 covers Linux and Steam Deck. |
+| Graphics API | **sokol_gfx**: Direct3D 11 on Windows, OpenGL 4.1 core on Linux, Metal on macOS later. GLSL shaders cross-compiled with **sokol-shdc** | D3D11 has the most robust Intel/AMD integrated-GPU drivers on Windows; GL 4.1 core covers Linux and Steam Deck ([ADR-0004](adr/ADR-0004-sokol-gfx-rhi.md), D-23). |
 | World format | Brush-based **BSP + PVS + baked radiosity lightmaps**, authored in **TrenchBroom** | The defining technique of the target era. Doubles as an anti-wallhack relevancy structure for netcode. |
 | Netcode | Authoritative dedicated servers, **64 Hz tick**, Quake 3/Source-style delta snapshots, client prediction, lag compensation, server-side fog-of-war | Proven competitive-shooter model. |
 | Transport | **Valve GameNetworkingSockets** (BSD-3) behind an abstraction; **ENet** during prototyping | Encryption, reliability and optional Steam Datagram Relay. |
@@ -115,7 +115,7 @@ The game runs on a custom engine, **Grimoire**. Grimoire deliberately caps its f
 | OS | Windows 10 64-bit; Linux x86-64 (glibc 2.31+, Mesa 22+); SteamOS | Windows 10/11 64-bit | Same |
 | CPU | 2 cores / 4 threads @ 2.0 GHz with SSE4.2 (e.g. Intel Core i3-6006U, Pentium Gold 4415U, AMD Ryzen 3 2200U) | 4 cores @ 2.5+ GHz (e.g. i5-8250U, Ryzen 5 3500U) | 6 cores @ 3.5+ GHz |
 | RAM | **2 GB** | 4 GB | 8 GB |
-| GPU | **Intel HD Graphics 520 / AMD Radeon Vega 3** (Direct3D 11 FL 11_0 or OpenGL 3.3) | Intel Iris Xe / AMD Vega 8 / GeForce GTX 750 Ti | GTX 1050 Ti / RX 570 or better |
+| GPU | **Intel HD Graphics 520 / AMD Radeon Vega 3** (Direct3D 11 FL 11_0 or OpenGL 4.1 core) | Intel Iris Xe / AMD Vega 8 / GeForce GTX 750 Ti | GTX 1050 Ti / RX 570 or better |
 | Storage | 2 GB free; HDD or eMMC is fine | SSD | SSD |
 | Network | 256 kbit/s broadband | Same | Same |
 | **Target** | **60 FPS @ 1280×720, Low** | **144 FPS @ 1920×1080, Medium** | **240+ FPS @ 1920×1080, High** |
@@ -246,7 +246,7 @@ Why not the runners-up:
 
 | Language | Use |
 |---|---|
-| **GLSL 330** | All shaders. Cross-compiled by sokol-shdc to HLSL 5 (D3D11), GLSL 330 and MSL. |
+| **GLSL 4.10** | All shaders. Cross-compiled by sokol-shdc to HLSL 5 (D3D11), GLSL 4.10 and MSL. |
 | **Python 3** | Build and asset scripts, the Blender add-on (export presets, hitbox authoring), CI glue. |
 | **GDF** (Grimoire Definition Format) | A KeyValues/SJSON-style text format for spells, items, archetypes, materials, effects and game-mode rules. Hot-reloadable. |
 | **Go** (optional) | Back-end web services (master server, matchmaking, stats) from Phase 4. |
@@ -271,7 +271,7 @@ All runtime dependencies use permissive licenses (no GPL linkage), so commercial
 | Library | Purpose | License | Used in |
 |---|---|---|---|
 | SDL3 | Window, raw mouse, keyboard, gamepad, threads, timers | zlib | Client |
-| sokol_gfx + sokol-shdc | Thin graphics API (D3D11, GL 3.3, Metal) and shader cross-compiler | zlib | Client, tools |
+| sokol_gfx + sokol-shdc | Thin graphics API (D3D11, GL 4.1 core, Metal) and shader cross-compiler | zlib | Client, tools |
 | miniaudio | Audio device, mixing, resampling, decoding | Public domain / MIT-0 | Client |
 | Opus | Voice chat codec | BSD-3 | Client, server relay |
 | GameNetworkingSockets | Encrypted reliable and unreliable UDP; Steam Datagram Relay when on Steam | BSD-3 | Client, server |
@@ -294,9 +294,9 @@ All runtime dependencies use permissive licenses (no GPL linkage), so commercial
 
 ### 4.5 Graphics API strategy
 
-- **sokol_gfx** gives a small, explicit API with **D3D11** (the Windows default, since Intel and AMD D3D11 drivers have historically been more reliable than their Windows OpenGL drivers), **OpenGL 3.3 Core** (Linux, Steam Deck, Windows fallback) and **Metal** (macOS, post-launch).
-- The renderer stays inside the **D3D11 FL 11_0 / GL 3.3 intersection**: vertex and fragment shaders, uniform blocks, instancing, texture arrays, MSAA. It does **not** require compute shaders, geometry or tessellation shaders, bindless resources or Vulkan.
-- Shaders are written once in GLSL 330 with sokol-shdc annotations and compiled offline for every backend. There are no runtime shader permutations beyond a small, fixed set of compile-time variants.
+- **sokol_gfx** gives a small, explicit API with **D3D11** (the Windows default, since Intel and AMD D3D11 drivers have historically been more reliable than their Windows OpenGL drivers), **OpenGL 4.1 Core** (Linux, Steam Deck, Windows fallback; the pinned sokol_gfx and sokol-shdc no longer support GL 3.3, D-23) and **Metal** (macOS, post-launch).
+- The renderer stays inside the **D3D11 FL 11_0 / GL 4.1 core intersection**: vertex and fragment shaders, uniform blocks, instancing, texture arrays, MSAA. It does **not** require compute shaders, geometry or tessellation shaders, bindless resources or Vulkan.
+- Shaders are written once in GLSL 4.10 with sokol-shdc annotations and compiled offline for every backend. There are no runtime shader permutations beyond a small, fixed set of compile-time variants.
 
 ### 4.6 C++ coding standard (summary)
 
@@ -307,7 +307,7 @@ All runtime dependencies use permissive licenses (no GPL linkage), so commercial
 - **Shared simulation code** (`game/shared`) must be deterministic given its inputs: no globals, no wall-clock reads, only seeded RNG streams keyed by `(tick, entity)`, `-ffp-contract=off` / `/fp:precise`, and never `-ffast-math`. Exact cross-platform bit-equality is *not* required, because the server is authoritative. Consistency just keeps prediction errors near zero.
 - **STL is allowed in tools**, and restricted in runtime hot paths.
 - clang-format, clang-tidy, warnings as errors. Every new module needs unit tests and a design note.
-- Architecture Decision Records (ADRs) live in `docs/adr/`. This plan's major choices become ADR-0001 through ADR-0012 in Phase 0.
+- Architecture Decision Records (ADRs) live in `docs/adr/`. This plan's major choices become ADR-0001 through ADR-0013 in Phase 0 (content formats got their own record).
 
 ---
 
@@ -535,7 +535,7 @@ Wizard-Tactical-FPS/
 │   ├── maps/  textures/  models/  sounds/  sprites/
 │   └── defs/                      GDF: spells, items, archetypes, materials, fx
 ├── editor/trenchbroom/            game config, FGD entity definitions
-├── shaders/                       GLSL 330 with sokol-shdc annotations
+├── shaders/                       GLSL 4.10 with sokol-shdc annotations
 ├── tests/                         unit, golden movement, net simulation, fuzz
 ├── third_party/                   vendored dependencies and licenses
 └── .github/workflows/             CI
@@ -776,6 +776,8 @@ All are `REPLICATED` server cvars, so community servers can run their own varian
 | `sv_edgefriction` | 2 | 2 / 2 | Extra friction near ledges |
 | `sv_fall_safe` / `sv_fall_fatal` | 580 / 1024 | 580 / 1024 | Fall damage scales between these speeds (u/s) |
 | `sv_tagging` | 0.55 | — / — | Speed multiplier when hit, recovering over 0.4 s (CS:GO-style) |
+| `sv_accelerate_min_speed` | 120 | — / — | Floor of the ground-acceleration *rate* so slow states (walk, crouch) reach their target speed despite friction (D-11) |
+| `sv_landing_time` / `sv_landing_slow` | 0.5 s / 0.80 | — / — | Landing penalty: wish speed and the next jump's bunny-hop cap ramp from 0.80× to 1.0× over 0.5 s (D-12) |
 
 ### 7.4 Per-tick order of operations
 
@@ -1801,7 +1803,7 @@ A **6–8 person** team (3 engineers, 1 designer who also builds levels, 2 artis
 | 1 | Custom engine scope creep | High | High | The 2001 feature ceiling ([§6.2](#62-the-2001-feature-ceiling)) as a hard rule; mature libraries for everything that isn't core; phase gates; a technical director with veto power on new engine features |
 | 2 | Spell gameplay undermines tactical precision (splash spam, visual noise) | High | High | Hitscan bolt backbone; splash limited by charges, cost and self-damage; readability rules ([§9.14](#914-readability-and-feedback-rules)); playtests from Phase 2 |
 | 3 | Memory overruns on 2 GB machines | Medium | High | Per-category budgets enforced in code and CI; real 2 GB rigs; BC compression and LZ4; no streaming system to get wrong |
-| 4 | Integrated GPU driver bugs (especially Intel OpenGL on Windows) | Medium | Medium | D3D11 as the Windows default; GL 3.3 fallback; driver workaround table; broad lab coverage |
+| 4 | Integrated GPU driver bugs (especially Intel OpenGL on Windows) | Medium | Medium | D3D11 as the Windows default; GL 4.1 core fallback; driver workaround table; broad lab coverage |
 | 5 | Projectile netcode feels unfair | Medium | High | Early spike (Phase 0); per-class lag compensation strategy ([§8.7](#87-lag-compensation)); hit-registration telemetry; tunable caps |
 | 6 | Cheating | High | High | Server authority, fog of war, `sv_pure`, server demos, client anti-cheat vendor in Phase 4 |
 | 7 | Movement tech breaks tactical pacing | Medium | Medium | Bunny-hop cap and landing penalty as replicated cvars; uncapped play lives in Arena mode |
@@ -1832,7 +1834,7 @@ A **6–8 person** team (3 engineers, 1 designer who also builds levels, 2 artis
 | 1 | Business model | Premium ($15–20) vs free-to-play with cosmetics | **Low-price premium** at launch: less cheating pressure, simpler economy; revisit free-to-play after launch | End of Phase 3 |
 | 2 | Archetypes | Hybrid archetypes vs pure loadout | **Hybrid**, with the `mp_archetypes 0` Classic rule set for leagues | Phase 0 gate |
 | 3 | Ranked matchmaking at launch | Community servers only vs official matchmaking | **Community servers plus official casual at launch; ranked within 3 months** | Phase 4 |
-| 4 | Platforms at launch | Windows only vs Windows + Linux/Steam Deck | **Windows + Linux/Steam Deck** (GL 3.3 path is already required) | Phase 3 |
+| 4 | Platforms at launch | Windows only vs Windows + Linux/Steam Deck | **Windows + Linux/Steam Deck** (GL 4.1 core path is already required) | Phase 3 |
 | 5 | Client anti-cheat vendor | EOS Anti-Cheat vs VAC vs none | **EOS Anti-Cheat** (free, cross-store, Linux support) | Phase 4 |
 | 6 | Bunny-hop default | Cap 1.0 / 1.15 / uncapped | **1.15**, validated in Phase 2 playtests | Phase 2 gate |
 | 7 | Friendly fire default | Off / reduced / full | **Reduced** (33% direct, 50% area) | Phase 3 |
