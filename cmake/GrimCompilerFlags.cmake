@@ -61,6 +61,11 @@ function(grim_apply_flags target kind)
         if(GRIM_SANITIZE)
             target_compile_options(${target} PRIVATE -fsanitize=${GRIM_SANITIZE} -fno-omit-frame-pointer)
             target_link_options(${target} PRIVATE -fsanitize=${GRIM_SANITIZE})
+            if(GRIM_SANITIZE MATCHES "undefined")
+                # Runtime code has no RTTI, so UBSan's vptr check would report false positives.
+                target_compile_options(${target} PRIVATE -fno-sanitize=vptr)
+                target_link_options(${target} PRIVATE -fno-sanitize=vptr)
+            endif()
         endif()
     endif()
 

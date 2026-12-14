@@ -1,0 +1,253 @@
+// materials.gdf -- world materials (PROJECT_PLAN §6.5).
+//
+// material "<map texture name>" {
+//     albedo          "textures/<file>"     // relative to the base dir, no extension
+//     surface         <type>                // footsteps, impacts, penetration: surfaces.gdf
+//     detail          "textures/detail_grain"   // optional detail texture (Medium preset and up)
+//     detail_scale    <n>                   // detail repeats per albedo repeat
+//     flags           <flag>                // optional: alphatest | fullbright | nodraw | sky | liquid
+//     lightmap_scale  16                    // world units per luxel (8 for hero surfaces, 32 for vast ones)
+// }
+//
+// Names are the texture names used in .map files: at most 15 characters, flat
+// namespace. Liquids keep the '*' prefix in maps but not on disk ('*' is not a
+// legal Windows file name character): "*water1" -> textures/water1.png, and the
+// bridge accepts the bare name "water1" as an alias for a liquid material.
+// Prefix conventions ('{' alpha-tested, '*' liquid, 'sky' sky, '+0'..'+9'
+// animated) are also recognised without a material entry.
+
+// ---------------------------------------------------------------------------
+// Gray-box set
+// ---------------------------------------------------------------------------
+
+material "gb_floor" {
+    albedo          "textures/gb_floor"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "gb_wall" {
+    albedo          "textures/gb_wall"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "gb_ceil" {
+    albedo          "textures/gb_ceil"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "gb_trim" {
+    albedo          "textures/gb_trim"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "gb_orange" {
+    albedo          "textures/gb_orange"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "gb_blue" {
+    albedo          "textures/gb_blue"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "gb_nexus_a" {
+    albedo          "textures/gb_nexus_a"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "gb_nexus_b" {
+    albedo          "textures/gb_nexus_b"
+    surface         stone
+    lightmap_scale  16
+}
+
+// ---------------------------------------------------------------------------
+// Castle set
+// ---------------------------------------------------------------------------
+
+material "stone_brick1" {
+    albedo          "textures/stone_brick1"
+    surface         stone
+    detail          "textures/detail_grain"
+    detail_scale    8
+    lightmap_scale  16
+}
+
+material "stone_floor1" {
+    albedo          "textures/stone_floor1"
+    surface         stone
+    detail          "textures/detail_grain"
+    detail_scale    8
+    lightmap_scale  16
+}
+
+material "stone_block1" {
+    albedo          "textures/stone_block1"
+    surface         stone
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
+material "rock1" {
+    albedo          "textures/rock1"
+    surface         stone
+    detail          "textures/detail_grain"
+    detail_scale    8
+    lightmap_scale  16
+}
+
+material "roof_tile1" {
+    albedo          "textures/roof_tile1"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "plaster1" {
+    albedo          "textures/plaster1"
+    surface         plaster
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
+material "wood_plank1" {
+    albedo          "textures/wood_plank1"
+    surface         wood
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
+material "wood_beam1" {
+    albedo          "textures/wood_beam1"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "crate1" {
+    albedo          "textures/crate1"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "door_wood1" {
+    albedo          "textures/door_wood1"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ladder1" {
+    albedo          "textures/ladder1"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "metal_plate1" {
+    albedo          "textures/metal_plate1"
+    surface         metal
+    lightmap_scale  16
+}
+
+material "{grate1" {
+    albedo          "textures/{grate1"
+    surface         metal
+    flags           alphatest
+    lightmap_scale  16
+}
+
+material "dirt1" {
+    albedo          "textures/dirt1"
+    surface         dirt
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
+material "grass1" {
+    albedo          "textures/grass1"
+    surface         grass
+    lightmap_scale  16
+}
+
+// Self-illuminated runes: ignores lightmaps (always drawn at full brightness).
+material "rune_glow1" {
+    albedo          "textures/rune_glow1"
+    surface         stone
+    flags           fullbright
+    lightmap_scale  16
+}
+
+// Water: a liquid volume; the surface is drawn from both sides with a warp.
+material "*water1" {
+    albedo          "textures/water1"
+    surface         water
+    flags           liquid
+    alpha           0.6
+    warp            true
+    fog_color       0.18 0.26 0.32
+    lightmap_scale  16
+}
+
+// Sky surface: drawn with the cube map, blocks like solid, lights the map
+// through light_environment (see editor/trenchbroom/spellstrike.fgd).
+material "sky_dusk" {
+    albedo          "textures/sky_dusk"
+    surface         sky
+    flags           sky
+    skybox          "textures/sky/sky_dusk"
+}
+
+// ---------------------------------------------------------------------------
+// Tool textures: never drawn. 'contents' sets what the brush is for the
+// compiler and collision (see engine/formats/gbsp.h Contents).
+// ---------------------------------------------------------------------------
+
+material "clip" {
+    albedo          "textures/clip"
+    surface         none
+    flags           nodraw
+    contents        playerclip
+}
+
+material "skip" {
+    albedo          "textures/skip"
+    surface         none
+    flags           nodraw
+    contents        skip
+}
+
+material "hint" {
+    albedo          "textures/hint"
+    surface         none
+    flags           nodraw
+    contents        hint
+}
+
+material "trigger" {
+    albedo          "textures/trigger"
+    surface         none
+    flags           nodraw
+    contents        trigger
+}
+
+material "origin" {
+    albedo          "textures/origin"
+    surface         none
+    flags           nodraw
+    contents        origin
+}
+
+material "nodraw" {
+    albedo          "textures/nodraw"
+    surface         none
+    flags           nodraw
+    contents        solid
+}

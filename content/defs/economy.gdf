@@ -1,0 +1,44 @@
+// economy.gdf -- Sunder economy (PROJECT_PLAN §9.12).
+//
+// Item costs and per-item kill rewards live in items.gdf ("cost",
+// "kill_reward"); this file holds the round economy. mp_startmoney and
+// mp_maxmoney override start_gold and max_gold when set.
+
+economy sunder {
+    start_gold              800
+    max_gold                16000
+    overtime_start_gold     10000
+
+    // Team rewards at round end.
+    win_elimination         3250
+    win_time_expired        3250
+    win_rift_eruption       3500
+    win_seal                3500
+
+    // Loss bonus ladder: consecutive losses climb, a win steps down one level.
+    loss_bonus              [ 1400 1900 2400 2900 3400 ]
+    loss_bonus_win_step     1
+    covenant_lose_after_plant 800
+
+    // Individual objective rewards.
+    plant_reward            300
+    seal_reward             300
+
+    // Kills: per-item kill_reward in items.gdf, these for everything else.
+    kill_reward_default     300
+    kill_reward_signature   300
+    kill_reward_minion      300
+    minion_destroyed_reward 50
+    teamkill_penalty        300
+
+    // Buying: inside a func_buyzone, until mp_buytime seconds after freeze.
+    buy_requires_buyzone    true
+    drop_for_teammates      true
+}
+
+// Practice mode: unlimited gold.
+economy practice {
+    start_gold              16000
+    max_gold                16000
+    unlimited               true
+}

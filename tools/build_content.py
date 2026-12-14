@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Build runtime content: content/  ->  <out>/  (default <build>/base).
+
+Compiles source assets with the Grimoire tools and copies data files:
+
+  textures/**/*.png        texc   -> textures/**/*.gtex
+  textures/sky/<n>_{ft,bk,lf,rt,up,dn}.png
+                           texc --cubemap -> textures/sky/<n>.gtex
+  sprites/*.png            texc   -> sprites/*.gtex   (+ sprites.gdf copied)
+  models/**/*.gqc          modelc -> models/**/*.gmdl
+  maps/*.map               grimc bridge (ericw-tools) -> maps/*.gbsp
+  sounds/**, defs/**, fonts/**, cfg/*.cfg               copied
+  --pack                   pakc   -> pak0.gpk (everything above, loose files kept)
+
+Incremental: an output is rebuilt only when it is older than its inputs or
+the tool binary. Usage:
+
+  python3 tools/build_content.py --bin build/dev/bin [--out build/dev/base]
+                                 [--only textures,sprites,models,maps,copy]
+                                 [--fast] [--pack] [-j N] [--force]
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures as cf
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CONTENT = ROOT / "content"
+EXE = ".exe" if os.name == "nt" else ""
+
+# Cube face suffixes in the order texc --cubemap expects:
+# +X (engine forward), -X, +Y (engine left), -Y, +Z (up), -Z (down).
+SKY_FACES = ["ft", "bk", "lf", "rt", "up", "dn"]
+
+
+class Builder:
+    def __init__(self, args: argparse.Namespace) -> None:
+        self.bin = Path(args.bin).resolve()
+        self.out = Path(args.out).resolve() if args.out else (self.bin.parent / "base")
+        self.force = args.force
+        self.fast = args.fast
+        self.jobs = args.jobs
+        self.ericw = Path(args.ericw).resolve() if args.ericw else ROOT / "tools" / "bin" / "ericw-tools"
+        self.work = self.bin.parent / "content_work"
+        self.failures: list[str] = []
+        self.built = 0
+        self.skipped = 0
+
+    # -- helpers -------------------------------------------------------------
+    def tool(self, name: str) -> Path:
+        p = self.bin / (name + EXE)
+        if not p.exists():
+            raise SystemExit(f"error: tool '{name}' not found at {p} (build the '{name}' target first)")
+        return p
+
+    def stale(self, output: Path, inputs: list[Path], tool: Path | None = None) -> bool:
+        if self.force or not output.exists():
+            return True
+        out_m = output.stat().st_mtime
+        deps = list(inputs) + ([tool] if tool else [])
+        return any(d.exists() and d.stat().st_mtime > out_m for d in deps)
+
+    def run(self, label: str, cmd: list[str], output: Path) -> bool:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        t0 = time.time()
+        proc = subprocess.run([str(c) for c in cmd], capture_output=True, text=True)
+        dt = time.time() - t0
+        if proc.returncode != 0 or not output.exists():
+            msg = f"FAILED {label} (exit {proc.returncode})\n  $ {' '.join(map(str, cmd))}\n{proc.stdout[-4000:]}{proc.stderr[-4000:]}"
+            print(msg, flush=True)
+            self.failures.append(label)
+            return False
+        print(f"  built {label} ({dt:.1f}s)", flush=True)
+        self.built += 1
+        return True
+
+    def parallel(self, jobs: list[tuple]) -> None:
+        if not jobs:
+            return
+        with cf.ThreadPoolExecutor(max_workers=self.jobs) as ex:
+            list(ex.map(lambda j: self.run(*j), jobs))
+
+    # -- stages --------------------------------------------------------------
+    def textures(self) -> None:
+        print("== textures")
+        texc = self.tool("texc")
+        src_root = CONTENT / "textures"
+        jobs = []
+        for png in sorted(src_root.rglob("*.png")):
+            rel = png.relative_to(src_root)
+            if png.name.startswith("_") or rel.parts[0] == "sky":
+                continue
+            out = self.out / "textures" / rel.with_suffix(".gtex")
+            if not self.stale(out, [png], texc):
+                self.skipped += 1
+                continue
+            cmd = [texc, png, "-o", out]
+            if rel.parts[0] == "models":
+                cmd += ["--palette", "0"]
+            jobs.append((f"textures/{rel.as_posix()}", cmd, out))
+        # Sky cube maps: textures/sky/<name>_<face>.png
+        sky_dir = src_root / "sky"
+        if sky_dir.is_dir():
+            names = sorted({p.stem.rsplit("_", 1)[0] for p in sky_dir.glob("*_ft.png")})
+            for name in names:
+                faces = [sky_dir / f"{name}_{f}.png" for f in SKY_FACES]
+                if not all(f.exists() for f in faces):
+                    print(f"  warning: sky '{name}' is missing faces")
+                    continue
+                out = self.out / "textures" / "sky" / f"{name}.gtex"
+                if not self.stale(out, faces, texc):
+                    self.skipped += 1
+                    continue
+                jobs.append((f"textures/sky/{name}", [texc, "--cubemap", *faces, "-o", out], out))
+        self.parallel(jobs)
+
+    def sprites(self) -> None:
+        print("== sprites")
+        texc = self.tool("texc")
+        src_root = CONTENT / "sprites"
+        jobs = []
+        for png in sorted(src_root.glob("*.png")):
+            out = self.out / "sprites" / (png.stem + ".gtex")
+            if not self.stale(out, [png], texc):
+                self.skipped += 1
+                continue
+            jobs.append((f"sprites/{png.name}", [texc, png, "-o", out, "--palette", "0", "--format", "rgba8"], out))
+        self.parallel(jobs)
+        self.copy_tree(src_root, self.out / "sprites", patterns=["*.gdf"])
+
+    def models(self) -> None:
+        print("== models")
+        modelc = self.tool("modelc")
+        src_root = CONTENT / "models"
+        jobs = []
+        for gqc in sorted(src_root.rglob("*.gqc")):
+            rel = gqc.relative_to(src_root)
+            out = self.out / "models" / rel.with_suffix(".gmdl")
+            gltf = gqc.with_suffix(".gltf")
+            if not self.stale(out, [gqc, gltf], modelc):
+                self.skipped += 1
+                continue
+            jobs.append((f"models/{rel.as_posix()}", [modelc, gqc, "-o", out, "--content", CONTENT], out))
+        self.parallel(jobs)
+
+    def maps(self) -> None:
+        print("== maps")
+        grimc = self.tool("grimc")
+        if not (self.ericw / ("qbsp" + EXE)).exists():
+            print(f"  skipping maps: ericw-tools not found in {self.ericw} (run tools/fetch_tools.py)")
+            return
+        jobs = []
+        for m in sorted((CONTENT / "maps").glob("*.map")):
+            out = self.out / "maps" / (m.stem + ".gbsp")
+            if not self.stale(out, [m], grimc):
+                self.skipped += 1
+                continue
+            cmd = [grimc, "bridge", m, "-o", out, "--textures", CONTENT / "textures",
+                   "--ericw", self.ericw, "--work", self.work / "maps" / m.stem]
+            if self.fast:
+                cmd.append("--fast")
+            jobs.append((f"maps/{m.name}", cmd, out))
+        self.parallel(jobs)
+
+    def copy_tree(self, src: Path, dst: Path, patterns: list[str]) -> None:
+        if not src.is_dir():
+            return
+        for pat in patterns:
+            for f in src.rglob(pat):
+                if f.is_dir():
+                    continue
+                out = dst / f.relative_to(src)
+                if self.force or not out.exists() or f.stat().st_mtime > out.stat().st_mtime:
+                    out.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(f, out)
+                    self.built += 1
+
+    def copy(self) -> None:
+        print("== data files")
+        self.copy_tree(CONTENT / "sounds", self.out / "sounds", ["*.wav", "*.ogg", "*.gdf"])
+        self.copy_tree(CONTENT / "defs", self.out / "defs", ["*.gdf"])
+        self.copy_tree(CONTENT / "fonts", self.out / "fonts", ["*.ttf", "*.txt"])
+        self.copy_tree(CONTENT / "cfg", self.out, ["*.cfg"])
+        # Source textures are also copied for dev fallback loaders? No: compiled only.
+
+    def pack(self) -> None:
+        print("== pack")
+        pakc = self.tool("pakc")
+        stage = self.work / "pack_stage"
+        if stage.exists():
+            shutil.rmtree(stage)
+        shutil.copytree(self.out, stage, ignore=shutil.ignore_patterns("*.gpk"))
+        out = self.out / "pak0.gpk"
+        self.run("pak0.gpk", [pakc, "build", stage, "-o", out], out)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--bin", required=True, help="directory containing texc/modelc/grimc/pakc")
+    ap.add_argument("--out", help="output base directory (default: <bin>/../base)")
+    ap.add_argument("--only", help="comma list: textures,sprites,models,maps,copy,pack")
+    ap.add_argument("--ericw", help="ericw-tools directory (default tools/bin/ericw-tools)")
+    ap.add_argument("--fast", action="store_true", help="fast map compiles (grimc --fast)")
+    ap.add_argument("--pack", action="store_true", help="also build pak0.gpk")
+    ap.add_argument("--force", action="store_true", help="rebuild everything")
+    ap.add_argument("-j", "--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
+    args = ap.parse_args()
+
+    b = Builder(args)
+    stages = ["textures", "sprites", "models", "maps", "copy"]
+    if args.only:
+        stages = [s.strip() for s in args.only.split(",") if s.strip()]
+    elif args.pack:
+        stages.append("pack")
+    t0 = time.time()
+    for s in stages:
+        getattr(b, s)()
+    print(f"content: {b.built} built, {b.skipped} up to date, {len(b.failures)} failed "
+          f"in {time.time() - t0:.1f}s -> {b.out}")
+    if b.failures:
+        print("failures:\n  " + "\n  ".join(b.failures))
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

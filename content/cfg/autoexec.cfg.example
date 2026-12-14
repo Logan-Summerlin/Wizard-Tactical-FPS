@@ -1,0 +1,29 @@
+// autoexec.cfg.example -- personal settings template.
+//
+// Copy to autoexec.cfg in your user directory (~/.local/share/spellstrike on
+// Linux, %APPDATA%\Spellstrike on Windows). It runs after default.cfg and
+// config.cfg, so anything here wins. Lines starting with // are comments.
+
+// Mouse: effective sensitivity = sensitivity x m_yaw degrees per count.
+// sensitivity      "1.6"
+// m_rawinput       "1"
+
+// Hold-to-walk on the side mouse button instead of SHIFT.
+// bind "MOUSE4"    "+walk"
+
+// Consistent rune throws (§7.7): jump and release the throw in the same tick.
+// bind "v"         "+jumpthrow"
+
+// Classic "chunky" look: nearest texture filtering and luxels, 4:3 bars.
+// r_texture_filter  "nearest"
+// r_lightmap_filter "0"
+// r_aspect_mode     "4:3 bars"
+
+// Frame rate cap for laptops on battery.
+// fps_max          "144"
+
+// Quick buys (buy aliases are Phase 3 commands).
+// bind "F1"        "buy stormcaller_staff; buy ward_hood"
+// bind "F2"        "buy fog_scroll; buy sunburst_rune; buy sunburst_rune; buy thunder_rune"
+
+echo "autoexec.cfg loaded"
