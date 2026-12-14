@@ -1,0 +1,56 @@
+// `grimc info` and `grimc validate` for .gbsp files.
+//
+// validate loads the file with grim::BspMap (full structural validation) and
+// checks PROJECT_PLAN budgets (§3.3, §14.1): map data <= 48 MB, lightmap
+// pages <= 8, entities <= 512; the minimum light floor (§14.3: luxels of
+// drawn, lit, non-sky, non-liquid faces at nominal style brightness below
+// 12% of 1.0, i.e. byte < 15.36); and that every spawn point is in an open
+// (non-solid) leaf. Exit status 1 on any hard failure.
+#pragma once
+
+#include <string>
+#include <vector>
+
+#include "tools/grimc/grimc_common.h"
+
+namespace grim {
+class BspMap;
+}
+
+namespace grimc {
+
+struct ValidateOptions {
+    u64 max_map_bytes = 48ull * 1024 * 1024;
+    u32 max_lightmap_pages = 8;
+    u32 max_entities = 512;
+    double light_floor = 0.12 * 128.0;   // lightmap byte value
+    double max_dark_percent = 1.0;       // hard failure above this share of dark luxels
+};
+
+struct GbspReport {
+    // Statistics shared by info and validate.
+    size_t file_bytes = 0;
+    size_t map_memory_bytes = 0;      // file copy + PVS (BspMap::memory_bytes)
+    size_t gpu_lightmap_bytes = 0;    // pages as RGBA8
+    size_t gpu_geometry_bytes = 0;    // vertex + index buffers
+    u32 static_pages = 0, dynamic_pages = 0;
+    u32 entities = 0;
+    double avg_visible_clusters = 0, avg_visible_percent = 0;
+    u32 max_visible_clusters = 0;
+    u64 floor_luxels = 0, dark_luxels = 0;
+    double dark_percent = 0;
+    double min_luxel = 0, mean_luxel = 0;
+    u32 spawns = 0, spawns_in_solid = 0;
+    double spawn_visible_percent = 100.0;  // average PVS share visible from spawn clusters
+    std::vector<std::string> failures;  // hard failures (validate)
+    std::vector<std::string> notes;
+};
+
+// Computes the report for a loaded map (pure function, used by tests).
+GbspReport analyse_gbsp(const grim::BspMap& map, const ValidateOptions& options);
+
+// CLI entry points; return the process exit code.
+int cmd_info(const fs::path& path);
+int cmd_validate(const fs::path& path, const ValidateOptions& options);
+
+}  // namespace grimc

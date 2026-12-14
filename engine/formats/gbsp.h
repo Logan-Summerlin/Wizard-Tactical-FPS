@@ -25,7 +25,9 @@ enum LumpId : uint32_t {
     kLumpPlanes,         // Plane[]
     kLumpMaterials,      // Material[]
     kLumpVertices,       // Vertex[]: render vertices for the whole map (all models)
-    kLumpIndices,        // uint32_t[]: triangle-list indices, absolute into Vertices
+    kLumpIndices,        // uint32_t[]: triangle-list indices, absolute into Vertices;
+                         // triangles are counter-clockwise seen from the front of
+                         // their face (the side Face::plane's normal points to)
     kLumpFaces,          // Face[]
     kLumpNodes,          // Node[]: world BSP tree (model 0); used for leaf lookup and PVS
     kLumpLeafs,          // Leaf[]
@@ -67,6 +69,8 @@ struct Plane {
     float    normal[3];
     float    dist;
     uint32_t type;      // 0/1/2 = axial X/Y/Z, 3 = non-axial
+    // grimc writes 0/1/2 only when the normal is exactly +X/+Y/+Z, so that
+    // dot(normal, p) == p[type]; negative axial normals are written as 3.
 };
 
 enum MaterialFlags : uint32_t {
@@ -226,6 +230,10 @@ enum LightmapPageFlags : uint32_t {
     kPageDynamic = 1u << 0,   // contains faces with animated light styles; recomposited at 10 Hz
 };
 
+// Pages are not stored as images: the renderer builds them from the Lightmaps
+// lump. grimc packs every face block with a 1-luxel border on each side
+// (lm_x/lm_y exclude it) that the renderer fills by replicating the block's
+// edge luxels, so bilinear filtering never bleeds between faces.
 struct LightmapPage {
     uint16_t width;
     uint16_t height;
@@ -235,6 +243,8 @@ struct LightmapPage {
 // Light grid for models, minions and props (Quake 3 style).
 // Cell (x,y,z) centre = origin + (x,y,z) * cell_size; cells are stored
 // x-fastest: index = x + dims[0] * (y + dims[1] * z).
+// A cell whose 8 bytes are all zero lies inside solid (no data); samplers
+// skip it. grimc never writes an all-zero cell for open space.
 struct LightGridHeader {
     float    origin[3];
     float    cell_size[3];    // default 64, 64, 128
