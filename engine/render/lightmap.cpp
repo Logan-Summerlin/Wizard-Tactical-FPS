@@ -301,7 +301,7 @@ void lightmaps_update(bool force) {
             --s.pending_count;
             const gbsp::Face& face = faces[df.face];
             DynamicPage& dp = s.dynamic[df.dynamic_page];
-            if (face.lm_x + face.lm_w > dp.width || face.lm_y + face.lm_h > dp.height) continue;
+            if (u32(face.lm_x) + face.lm_w > dp.width || u32(face.lm_y) + face.lm_h > dp.height) continue;
             f32 scale[gbsp::kMaxLightStyles];
             const u32 layers = lightmap_face_layer_scales(face, s.style_values, scale);
             const usize bytes = static_cast<usize>(face.lm_w) * face.lm_h * 3u * layers;
@@ -458,7 +458,7 @@ void cmd_lightmap_profile(const CmdArgs& args) {
         for (const DynamicFace& df : s.faces) {
             const gbsp::Face& face = faces[df.face];
             DynamicPage& dp = s.dynamic[df.dynamic_page];
-            if (face.lm_x + face.lm_w > dp.width || face.lm_y + face.lm_h > dp.height) continue;
+            if (u32(face.lm_x) + face.lm_w > dp.width || u32(face.lm_y) + face.lm_h > dp.height) continue;
             f32 scale[gbsp::kMaxLightStyles];
             const u32 layers = lightmap_face_layer_scales(face, values, scale);
             const usize bytes = static_cast<usize>(face.lm_w) * face.lm_h * 3u * layers;

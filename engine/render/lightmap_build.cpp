@@ -233,7 +233,7 @@ u32 lightmap_build_page(const BspMap& map, u32 page, const f32* style_values, u8
     for (u32 f = 0; f < faces.size(); ++f) {
         const gbsp::Face& face = faces[f];
         if (face.lm_page != static_cast<i32>(page)) continue;
-        if (face.lm_w == 0 || face.lm_h == 0 || face.lm_x + face.lm_w > pw || face.lm_y + face.lm_h > ph) continue;
+        if (face.lm_w == 0 || face.lm_h == 0 || u32(face.lm_x) + face.lm_w > pw || u32(face.lm_y) + face.lm_h > ph) continue;
         f32 scale[gbsp::kMaxLightStyles];
         const u32 layers = lightmap_face_layer_scales(face, style_values, scale);
         const usize bytes = static_cast<usize>(face.lm_w) * face.lm_h * 3u * layers;
