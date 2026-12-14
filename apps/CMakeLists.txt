@@ -13,6 +13,13 @@ if(_netsim_srcs)
 endif()
 
 if(GRIM_BUILD_CLIENT)
+    # Model / effects viewer for the renderer (development tool, not shipped).
+    file(GLOB _mv_srcs CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/modelview/*.cpp")
+    if(_mv_srcs)
+        grim_add_executable(modelview DIR "${CMAKE_CURRENT_SOURCE_DIR}/modelview"
+                            DEPS grim_render grim_audio grim_platform grim_bsp grim_collision grim_anim grim_fs grim_core)
+    endif()
+
     file(GLOB _cl_srcs CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/spellstrike/*.cpp")
     if(_cl_srcs)
         grim_add_executable(spellstrike DIR "${CMAKE_CURRENT_SOURCE_DIR}/spellstrike"
