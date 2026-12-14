@@ -75,7 +75,11 @@ struct Mesh {
 struct Lod {
     uint32_t first_mesh;
     uint32_t num_meshes;
-    float    min_screen_height;  // use this LOD while the projected height fraction >= this (LOD0: 0)
+    // LOD selection. LOD i (i >= 1) is used once the model's projected height,
+    // as a fraction of the viewport height, drops below screen_height; the
+    // renderer picks the highest such i. LOD0 stores 0 (always eligible).
+    // Matches the .gqc syntax 'lod <i> "<mesh>" <screen_height>'.
+    float    screen_height;
     uint32_t pad;
 };
 

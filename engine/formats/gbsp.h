@@ -116,7 +116,11 @@ struct Face {
     int32_t  lm_page;         // into LightmapPages, -1 = no lightmap
     uint16_t lm_x, lm_y;      // top-left luxel of this face's block inside the page (excluding padding)
     uint16_t lm_w, lm_h;      // luxel dimensions of the block
-    uint32_t lm_offset;       // byte offset into Lightmaps: lm_w*lm_h*3 bytes per active style, kNone if unlit
+    // Byte offset into Lightmaps, kNone if unlit. For each active style layer
+    // (in styles[] order) the lump holds lm_h rows of lm_w RGB samples, row-major:
+    // sample (s, t) is at lm_offset + ((layer * lm_h + t) * lm_w + s) * 3, where s
+    // grows along tex_vecs[0] / lm_vecs[0] and t along tex_vecs[1] / lm_vecs[1].
+    uint32_t lm_offset;
     uint8_t  styles[kMaxLightStyles];  // light style per lightmap layer, kStyleUnused = layer absent
     float    mins[3];         // world-space bounds of the face
     float    maxs[3];
@@ -229,7 +233,8 @@ struct LightmapPage {
 };
 
 // Light grid for models, minions and props (Quake 3 style).
-// Cell (x,y,z) centre = origin + (x,y,z) * cell_size.
+// Cell (x,y,z) centre = origin + (x,y,z) * cell_size; cells are stored
+// x-fastest: index = x + dims[0] * (y + dims[1] * z).
 struct LightGridHeader {
     float    origin[3];
     float    cell_size[3];    // default 64, 64, 128

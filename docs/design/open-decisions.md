@@ -1,0 +1,108 @@
+# Open decisions
+
+| | |
+|---|---|
+| **Status** | Living document; v1 (2026-12-14), Phase 0 |
+| **Owner** | Producer (keeps it current); each decision has its own owner |
+| **Inputs** | [PROJECT_PLAN §23](../PROJECT_PLAN.md#23-open-decisions), Phase 0 design work (this folder) and ADRs |
+
+This file tracks every decision that is still open, with an owner, a deadline
+and the evidence needed to make it. When a decision is made it is marked
+**DECIDED** here with a short record, and if it has lasting architectural
+consequences it also gets an ADR ([docs/adr/](../adr/README.md)).
+
+Owners are roles (PROJECT_PLAN §20), never names. Deadlines are phase gates;
+nominal dates follow the §19.2 roadmap (Phase 0 from 2027-01-04, 60 days;
+Phase 1, 120 days; Phase 2, 90 days; Phase 3 and 4, 150 days each):
+
+| Gate | Nominal date |
+|---|---|
+| Phase 0 gate (Spikes) | 2027-03-05 |
+| Phase 1 gate (First Light) | 2027-07-03 |
+| Phase 2 gate (First Blood) | 2027-10-01 |
+| End of Phase 3 (Vertical slice) | 2028-02-28 |
+| End of Phase 4 (Closed alpha) | 2028-07-27 |
+
+## 1. PROJECT_PLAN §23 decisions
+
+| # | Decision | Status | Outcome or recommendation | Owner | Needed by |
+|---|---|---|---|---|---|
+| D-1 | Business model | Open | Recommendation: low-price premium at launch; revisit free-to-play after launch | Producer, with game designer and community lead | End of Phase 3 |
+| **D-2** | **Archetypes** | **DECIDED** (2026-12-14) | **Hybrid archetypes, with the `mp_archetypes 0` Classic rule set for leagues** | Game designer, technical director, producer | Phase 0 gate |
+| D-3 | Ranked matchmaking at launch | Open | Recommendation: community servers plus official casual at launch; ranked within 3 months | Producer, network and server engineer | Phase 4 |
+| D-4 | Platforms at launch | Open, leaning to the recommendation | Recommendation: Windows plus Linux/Steam Deck. The GL backend (now **GL 4.1 core**, ADR-0004) is required for CI and Linux anyway. See also D-16 | Technical director, producer | Phase 3 |
+| D-5 | Client anti-cheat vendor | Open | Recommendation: EOS Anti-Cheat (free, cross-store, Linux support) | Network and server engineer, producer | Phase 4 |
+| D-6 | Bunny-hop default | Open, evidence ready | Recommendation: `sv_bhop_cap 1.15` **with** the proposed landing penalty (D-12). Paper numbers: +9% average speed over running with the Dagger, +13% with the Stormcaller ([movement-metrics.md §4.4](movement-metrics.md#44-bunny-hopping-table-g)). Playtest 1.15/penalty, 1.0/penalty and 1.15/no penalty | Game designer, gameplay engineer (movement) | Phase 2 gate |
+| D-7 | Friendly fire default | Provisional | Reduced: 33% direct, 50% area, used by [sunder-rules.md §8](sunder-rules.md#8-team-damage-and-team-kills). Confirm in Phase 3 5v5 nights | Game designer | Phase 3 |
+| D-8 | Voice chat | Open | Recommendation: in-house Opus (cross-store, server-moderated) | Network and server engineer | Phase 4 |
+| **D-9** | **Open-source the engine** | **DECIDED** (2026-12-14) | **Closed engine, open modding SDK; revisit after launch** | Technical director, producer | Phase 0 gate |
+| D-10 | Final title and faction names | Open | Naming exercise plus a trademark search on the shortlist | Producer (with legal counsel) | End of Phase 3 |
+
+### D-2 record: hybrid archetypes with a Classic rule set
+
+* **Decision:** ship six archetypes, each with one passive and one free signature
+  spell per round, on top of a shared arsenal. Leagues and purists use the
+  Classic rule set, `mp_archetypes 0`: no passives, no signatures, everyone
+  carries the Dagger.
+* **Why:** archetypes give identity, utility play and a reason to come back
+  (§2.3, the Valorant-style "small signature" without full hero kits), while
+  the shared arsenal keeps the Counter-Strike-style economy and gunplay as the
+  core. The Classic switch costs almost nothing (passives are a modifier list,
+  signatures are one item slot) and removes the strongest objection from
+  competitive purists.
+* **Consequences:** [archetypes.md](archetypes.md) defines all six and their
+  Classic behaviour; [modes.md](modes.md) ships a `sunder_classic` bundle; Phase 3
+  ships Wizard and Warlock, Phase 4 the other four. Balance work covers both rule
+  sets (for example the Marked breakpoints only exist with archetypes on).
+* **Revisit if:** telemetry shows one archetype above 30% pick rate or a 5-point
+  win-rate swing, or leagues reject the Classic rule set in Phase 4–5 playtests.
+
+### D-9 record: closed engine, open modding SDK
+
+* **Decision:** Grimoire stays proprietary. Players and community servers get
+  an open modding SDK: the TrenchBroom game configuration and FGD, `grimc`,
+  `texc`, `modelc`, `pakc`, GDF schemas and documentation (Phase 5).
+* **Why:** owning the engine IP is one of the reasons to build it (ADR-0002);
+  a permissive or GPL release now would add licence review and support load
+  during production. The modding culture of pillar 6 needs tools and formats,
+  not engine source. All runtime dependencies are permissive (no GPL linkage),
+  so the decision can be revisited at any time without re-licensing work.
+* **Consequences:** GPL tools (TrenchBroom, ericw-tools) stay separate programs,
+  never linked ([third_party/LICENSES.md](../../third_party/LICENSES.md)); file
+  formats are documented publicly ([formats.md](formats.md)) so the SDK can ship
+  them; `sv_pure` and pack checksums protect competitive play from modified
+  content.
+* **Revisit:** after launch (Phase 6), or earlier if a platform or community
+  partner makes source access a condition.
+
+## 2. Decisions raised by the Phase 0 design work
+
+| # | Decision | Status | Options and recommendation | Owner | Needed by |
+|---|---|---|---|---|---|
+| **D-11** | Low-speed friction trap in pmove | **DECIDED 2026-12-14 (technical director): fix B** | `sv_accelerate_min_speed` (REPLICATED, default 120 u/s) floors the ground-acceleration *rate*; the target stays the wish speed. Running feel is unchanged; every slow state reaches its target in 0.08-0.28 s ([movement-metrics.md §2.1](movement-metrics.md#21-low-speed-friction-trap-blocking-bug-in-the-plans-constants)). Implemented in pmove v1 and covered by golden tests | Gameplay engineer (movement), game designer | Done (Phase 1) |
+| D-12 | Landing penalty definition | **DECIDED (provisional) 2026-12-14** | Adopted the proposal as the pmove v1 default: 0.5 s timer from 0.80x to 1.0x, scaling ground wish speed and the next jump's bunny-hop cap; cvars `sv_landing_time` (0.5) and `sv_landing_slow` (0.80), gated by `sv_landing_penalty`. Numbers to be confirmed by the movement feel panel together with D-6 | Gameplay engineer (movement), game designer | Feel panel at the Phase 1 gate |
+| D-13 | Slope ground model (ramp launches) | Open | Model B (horizontal ground velocity clipped per tick) recommended over model A (velocity kept along the slope) | Gameplay engineer (movement) | pmove v0 (Phase 1) |
+| D-14 | Accurate-speed comparison | Open | Crouch speed (0.34×) equals the accurate threshold (34%) exactly; compare with a +0.5 u/s tolerance so crouch-walking is accurate | Gameplay engineer (spells), game designer | Spread implementation (Phase 2) |
+| D-15 | Enemy damage cancels plant and Seal channels | Provisional (on) | The plan says minions interrupt channels by dealing damage; read as a general rule (`mp_channel_interrupt_on_damage 1`) with the 50% Seal checkpoint as the counterweight. Alternatives: off (Counter-Strike style) or a stall instead of a cancel. Playtest | Game designer | Phase 3 5v5 nights |
+| D-16 | Minimum OS given Windows 10's end of support | Open | Windows 11 needs 4 GB, so the 2 GB audience runs Windows 10 (out of consumer support from October 2026) or Linux. Options: keep Windows 10 as the minimum (recommended, as the target audience requires it), or raise the minimum and lose most 2 GB machines | Technical director, producer | With D-4 (Phase 3) |
+| D-17 | Stormcaller range falloff versus §9.15 | Open | 0.98 per 500 u ends the 3-bolt body kill at 1,905 u and the hooded one-shot at 2,716 u. Accept as long-range softening and update §9.15, or use 0.99 per 500 (3,829 u and 5,460 u) ([ttk-tables.md §10](ttk-tables.md#10-balance-targets-check-915)) | Game designer | Phase 2 (Stormcaller is a Phase 2 item) |
+| D-18 | Longbow stomach one-shot | Open | 88 × 1.25 = 110 one-shots unwarded stomachs, against "two body shots". Accept, or lower to 79 damage | Game designer | Phase 2 (Longbow is a Phase 2 item) |
+| D-19 | Damage numbers missing from the plan | Open | Melee ward penetration (85%), Thunder Rune (60%) and Dragonfire (50%) ward penetration, Arcane Darts burst spacing, Shield Bash and Thrall intervals, spread tables for every item except the Stormcaller, recharge times, and **range falloffs for the wands, Thunder Rod, Lancet and cones**. The falloffs chosen in `content/defs/items.gdf` are strong: the Warden Wand's 3-bolt body kill holds only within 191 u and the Censer's one-blast kill within 82 u ([ttk-tables.md §6.2](ttk-tables.md#62-every-item-with-a-falloff), [§11](ttk-tables.md#11-assumptions-values-not-given-in-the-plan)) | Game designer | Phase 2 (melee, Phase 2 items); Phase 3–4 (utility, signatures) |
+| D-20 | Effect primitives missing from §10.3 | Open | Melee parameters on `Hitscan`, a `Guard` status (Bulwark), a flash target selector (Sunburst), a draw resource (Longbow, Greater Fireball) ([spell-list-v1.md §9](spell-list-v1.md#9-gaps-found-while-mapping-items-to-primitives)) | Gameplay engineer (spells) | Phase 2 (melee, draw); Phase 3–4 (Guard, flash) |
+| D-21 | Economy details | Open | Ward top-up price (full or pro-rated) and `mp_starting_loss_level` (0 by default; 1 if pistol winners sweep rounds 1–3 more than 85% of the time) ([economy.md §7](economy.md#7-anti-snowball-analysis)) | Game designer | Phase 3 telemetry |
+| D-22 | Short formats for casual Sunder and Spellbook | Open | Proposals: casual Sunder MR8 (first to 9), Spellbook MR6 (first to 7) ([modes.md](modes.md)) | Game designer | Phase 4 |
+| **D-23** | **OpenGL floor** | **DECIDED** (2026-12-14), [ADR-0004](../adr/ADR-0004-sokol-gfx-rhi.md) | **GL 4.1 core instead of GL 3.3**: the pinned sokol_gfx and sokol-shdc no longer support GL 3.3. No minimum-spec GPU is affected | Technical director, rendering engineer | Phase 0 |
+
+### Plan text to update after these decisions
+
+The plan is the lead's document; these edits are requested, not made here:
+
+* §1 key decisions, §3.1 GPU row, §4.2 ("GLSL 330"), §4.4 (sokol row), §4.5,
+  §5.10 (`shaders/` comment), §21 risk 4 and §23 #4: "OpenGL 3.3" becomes
+  "OpenGL 4.1 core" and "GLSL 330" becomes "GLSL 4.10" (D-23).
+* §4.6: "ADR-0001 through ADR-0012" becomes "ADR-0001 through ADR-0013"
+  (content formats got their own record).
+* §7.7: crouch-jump ledges "about 58" becomes "about 62 (design ledges at 56)".
+* §7.3: add `sv_accelerate_min_speed`, `sv_landing_time`, `sv_landing_slow` once
+  D-11 and D-12 are decided.
+* §10.3: add the primitives of D-20.

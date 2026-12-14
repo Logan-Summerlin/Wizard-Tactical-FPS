@@ -1,0 +1,111 @@
+"""Quaternion and vector helpers. Quaternions are (x, y, z, w) like glTF;
+rotation of a vector v is q * v * q^-1 (active, right-handed)."""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+IDENTITY = np.array([0.0, 0.0, 0.0, 1.0])
+
+
+def axis_angle(axis, degrees: float) -> np.ndarray:
+    a = np.asarray(axis, np.float64)
+    a = a / np.linalg.norm(a)
+    h = math.radians(degrees) * 0.5
+    s = math.sin(h)
+    return np.array([a[0] * s, a[1] * s, a[2] * s, math.cos(h)])
+
+
+def rx(deg):
+    return axis_angle((1, 0, 0), deg)
+
+
+def ry(deg):
+    return axis_angle((0, 1, 0), deg)
+
+
+def rz(deg):
+    return axis_angle((0, 0, 1), deg)
+
+
+def mul(a, b) -> np.ndarray:
+    """Hamilton product a*b (apply b first, then a)."""
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return np.array([
+        aw * bx + ax * bw + ay * bz - az * by,
+        aw * by - ax * bz + ay * bw + az * bx,
+        aw * bz + ax * by - ay * bx + az * bw,
+        aw * bw - ax * bx - ay * by - az * bz,
+    ])
+
+
+def chain(*qs) -> np.ndarray:
+    """chain(q1, q2, q3) = q1*q2*q3: q3 is applied first."""
+    out = IDENTITY.copy()
+    for q in qs:
+        out = mul(out, q)
+    return normalize(out)
+
+
+def conj(q) -> np.ndarray:
+    return np.array([-q[0], -q[1], -q[2], q[3]])
+
+
+def normalize(q) -> np.ndarray:
+    return np.asarray(q, np.float64) / np.linalg.norm(q)
+
+
+def rotate(q, v) -> np.ndarray:
+    qv = np.array([v[0], v[1], v[2], 0.0])
+    return mul(mul(q, qv), conj(q))[:3]
+
+
+def to_matrix(q) -> np.ndarray:
+    x, y, z, w = q
+    return np.array([
+        [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+        [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+        [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+    ])
+
+
+def slerp(a, b, t: float) -> np.ndarray:
+    a = normalize(a)
+    b = normalize(b)
+    d = float(np.dot(a, b))
+    if d < 0:
+        b = -b
+        d = -d
+    if d > 0.9995:
+        return normalize(a + (b - a) * t)
+    th = math.acos(min(1.0, d))
+    s = math.sin(th)
+    return (a * math.sin((1 - t) * th) + b * math.sin(t * th)) / s
+
+
+def angle_deg(a, b) -> float:
+    d = abs(float(np.dot(normalize(a), normalize(b))))
+    return math.degrees(2 * math.acos(min(1.0, d)))
+
+
+def between(u, v) -> np.ndarray:
+    """Shortest rotation taking direction u to direction v."""
+    u = np.asarray(u, np.float64) / np.linalg.norm(u)
+    v = np.asarray(v, np.float64) / np.linalg.norm(v)
+    c = np.cross(u, v)
+    d = float(np.dot(u, v))
+    if d < -0.999999:
+        ortho = np.cross(u, (1, 0, 0))
+        if np.linalg.norm(ortho) < 1e-6:
+            ortho = np.cross(u, (0, 1, 0))
+        return axis_angle(ortho, 180.0)
+    q = np.array([c[0], c[1], c[2], 1.0 + d])
+    return normalize(q)
+
+
+def ease(t: float) -> float:
+    t = min(1.0, max(0.0, t))
+    return t * t * (3 - 2 * t)
