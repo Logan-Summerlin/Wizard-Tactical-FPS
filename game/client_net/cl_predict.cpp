@@ -10,6 +10,7 @@
 
 #include "engine/core/math.h"
 #include "game/shared/entity.h"
+#include "game/shared/mover_push.h"
 
 namespace game {
 
@@ -143,6 +144,7 @@ bool PredictionWorld::advance_movers(u32 tick, PmoveState& pm) {
         const Vec3 next = mover_offset_at(m, tick);
         const Vec3 d = next - m.offset;
         if (d.x == 0.0f && d.y == 0.0f && d.z == 0.0f) continue;
+        const Vec3 rider_d = mover_rider_delta(m.offset, next);  // as push_mover (mover_push.h)
         collision_->set_model_origin(static_cast<u32>(m.model), next);
         m.offset = next;
         // push_mover: riders and overlapping players move with the mover.
@@ -156,7 +158,7 @@ bool PredictionWorld::advance_movers(u32 tick, PmoveState& pm) {
             hit = t.start_solid || t.all_solid;
         }
         if (hit) {
-            pm.origin += d;
+            pm.origin += rider ? rider_d : d;
             pushed = true;
         }
     }

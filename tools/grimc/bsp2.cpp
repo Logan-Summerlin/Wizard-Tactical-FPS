@@ -154,6 +154,9 @@ Bsp2File read_bsp2(const std::vector<u8>& bytes, const std::string& name) {
             !std::isfinite(p.dist)) {
             fail("%s: plane %zu is not finite", name.c_str(), i);
         }
+        // Normals are copied into the .gbsp, whose loader requires unit length within this tolerance.
+        const f32 len_sq = p.normal[0] * p.normal[0] + p.normal[1] * p.normal[1] + p.normal[2] * p.normal[2];
+        if (!(len_sq >= 0.98f && len_sq <= 1.02f)) fail("%s: plane %zu normal is not unit length", name.c_str(), i);
     }
     for (size_t i = 0; i < bsp.texinfo.size(); ++i) {
         for (const auto& row : bsp.texinfo[i].vecs) {
@@ -174,9 +177,12 @@ Bsp2File read_bsp2(const std::vector<u8>& bytes, const std::string& name) {
             fail("%s: face %zu texinfo %d", name.c_str(), i, f.texinfo);
         }
     }
+    // Bounds and origins are copied into the .gbsp, whose loader rejects non-finite values.
+    const auto finite3 = [](const f32 v[3]) { return std::isfinite(v[0]) && std::isfinite(v[1]) && std::isfinite(v[2]); };
     for (size_t i = 0; i < bsp.nodes.size(); ++i) {
         const Bsp2Node& n = bsp.nodes[i];
         if (n.plane < 0 || static_cast<size_t>(n.plane) >= bsp.planes.size()) fail("%s: node %zu plane", name.c_str(), i);
+        if (!finite3(n.mins) || !finite3(n.maxs)) fail("%s: node %zu bounds are not finite", name.c_str(), i);
         for (int c = 0; c < 2; ++c) {
             const i64 child = n.children[c];
             if (child >= 0 ? static_cast<size_t>(child) >= bsp.nodes.size()
@@ -188,6 +194,7 @@ Bsp2File read_bsp2(const std::vector<u8>& bytes, const std::string& name) {
     }
     for (size_t i = 0; i < bsp.leafs.size(); ++i) {
         const Bsp2Leaf& l = bsp.leafs[i];
+        if (!finite3(l.mins) || !finite3(l.maxs)) fail("%s: leaf %zu bounds are not finite", name.c_str(), i);
         if (static_cast<u64>(l.first_mark) + l.num_marks > bsp.marksurfaces.size()) {
             fail("%s: leaf %zu marksurface range", name.c_str(), i);
         }
@@ -198,6 +205,9 @@ Bsp2File read_bsp2(const std::vector<u8>& bytes, const std::string& name) {
     if (bsp.models.empty()) fail("%s: no models", name.c_str());
     for (size_t i = 0; i < bsp.models.size(); ++i) {
         const Bsp2Model& m = bsp.models[i];
+        if (!finite3(m.mins) || !finite3(m.maxs) || !finite3(m.origin)) {
+            fail("%s: model %zu bounds or origin are not finite", name.c_str(), i);
+        }
         if (m.first_face < 0 || m.num_faces < 0 ||
             static_cast<u64>(m.first_face) + static_cast<u64>(m.num_faces) > bsp.faces.size()) {
             fail("%s: model %zu face range", name.c_str(), i);
@@ -261,7 +271,7 @@ std::vector<u32> Bsp2File::face_vertices(const Bsp2Face& f) const {
     std::vector<u32> out;
     out.reserve(static_cast<size_t>(f.num_edges));
     for (i32 k = 0; k < f.num_edges; ++k) {
-        const i32 se = surfedges[static_cast<size_t>(f.first_edge + k)];
+        const i32 se = surfedges[static_cast<size_t>(f.first_edge) + static_cast<size_t>(k)];
         const u32 v = se >= 0 ? edges[static_cast<size_t>(se) * 2] : edges[static_cast<size_t>(-se) * 2 + 1];
         out.push_back(v);
     }

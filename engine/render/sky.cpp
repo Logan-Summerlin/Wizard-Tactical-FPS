@@ -80,7 +80,8 @@ void gtex_faces_to_source(SkyFaceImages* faces) {
     static const Vec3 kT[kSkyFaceCount] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {1, 0, 0}, {1, 0, 0}};
     Array<u8> src[kSkyFaceCount];
     for (u32 f = 0; f < kSkyFaceCount; ++f) src[f] = static_cast<Array<u8>&&>(faces->rgba[f]);
-    const usize bytes = static_cast<usize>(n) * n * 4u;
+    const usize un = static_cast<usize>(n);
+    const usize bytes = un * un * 4u;
     for (u32 f = 0; f < kSkyFaceCount; ++f) {
         faces->rgba[f] = Array<u8>(MemTag::Temp);
         faces->rgba[f].resize(bytes);
@@ -104,8 +105,8 @@ void gtex_faces_to_source(SkyFaceImages* faces) {
                 i32 row = static_cast<i32>((tc + 1.0f) * 0.5f * static_cast<f32>(n));
                 col = col < 0 ? 0 : (col >= n ? n - 1 : col);
                 row = row < 0 ? 0 : (row >= n ? n - 1 : row);
-                const u8* s4 = src[f].data() + (static_cast<usize>(row) * n + col) * 4u;
-                u8* d4 = dst + (static_cast<usize>(y) * n + x) * 4u;
+                const u8* s4 = src[f].data() + (static_cast<usize>(row) * un + static_cast<usize>(col)) * 4u;
+                u8* d4 = dst + (static_cast<usize>(y) * un + static_cast<usize>(x)) * 4u;
                 d4[0] = s4[0];
                 d4[1] = s4[1];
                 d4[2] = s4[2];
@@ -134,7 +135,7 @@ bool load_faces_gtex(std::string_view path, SkyFaceImages* out) {
         return false;
     }
     const i32 n = img.width;
-    const usize bytes = static_cast<usize>(n) * n * 4u;
+    const usize bytes = static_cast<usize>(n) * static_cast<usize>(n) * 4u;
     for (u32 f = 0; f < kSkyFaceCount; ++f) {
         out->rgba[f] = Array<u8>(MemTag::Temp);
         out->rgba[f].resize(bytes);
@@ -210,7 +211,7 @@ bool create_cube(const SkyFaceImages& faces, const char* label) {
         return false;
     }
     // API order +X -X +Y -Y +Z -Z <- ft, bk, up (cw), dn (cw), lf, rt.
-    const usize face_bytes = static_cast<usize>(n) * n * 4u;
+    const usize face_bytes = static_cast<usize>(n) * static_cast<usize>(n) * 4u;
     Array<u8> api[6];
     for (u32 i = 0; i < 6; ++i) {
         api[i] = Array<u8>(MemTag::Temp);
@@ -235,7 +236,7 @@ bool create_cube(const SkyFaceImages& faces, const char* label) {
     usize offset = 0;
     for (i32 m = 0; m < mips; ++m) {
         const i32 ms = (n >> m) > 0 ? (n >> m) : 1;
-        const usize bytes = static_cast<usize>(ms) * ms * 4u;
+        const usize bytes = static_cast<usize>(ms) * static_cast<usize>(ms) * 4u;
         for (u32 i = 0; i < 6; ++i) packed.append(Span<const u8>(chains[i].data() + offset, bytes));
         offset += bytes;
     }

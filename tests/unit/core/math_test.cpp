@@ -120,7 +120,8 @@ TEST_CASE("angle and range quantisation") {
     CHECK(angle_to_u16(359.999f) == 0);  // rounds up and wraps
     CHECK(u16_to_angle(16384) == doctest::Approx(90.0f));
     CHECK(u16_to_angle_signed(49152) == doctest::Approx(-90.0f));
-    for (f32 a = -720.0f; a < 720.0f; a += 7.3f) {
+    for (int i = 0; -720.0f + 7.3f * static_cast<f32>(i) < 720.0f; ++i) {
+        const f32 a = -720.0f + 7.3f * static_cast<f32>(i);
         CHECK(std::fabs(angle_delta(a, u16_to_angle(angle_to_u16(a)))) <= 360.0f / 65536.0f);
     }
     CHECK(quantize_range(-5.0f, -5.0f, 5.0f, 8) == 0u);

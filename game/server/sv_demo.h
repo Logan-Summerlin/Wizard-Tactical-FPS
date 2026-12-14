@@ -111,6 +111,11 @@ public:
     // `config` supplies items/surfaces/materials; settings and the seed come
     // from the demo. The bytes must stay alive until end().
     grim::Status begin(GameWorld& world, grim::Span<const u8> bytes, const GameWorldConfig& config);
+    // Accepts, at the next begin(), a loaded map whose checksum is `checksum`
+    // although the demo names another build of the map: the caller verified
+    // that its simulation data is identical (a relit map; the light compiler
+    // is not deterministic, see map_simulation_hash() in sv_state_dump.h). 0 = off.
+    void accept_map_checksum(u64 checksum) { accept_checksum_ = checksum; }
     // Re-simulates the next recorded tick.
     Step step();
     void end();
@@ -124,6 +129,7 @@ private:
     DemoReader reader_;
     DemoPlaybackReport report_;
     grim::Status error_;
+    u64 accept_checksum_ = 0;
 };
 
 }  // namespace game

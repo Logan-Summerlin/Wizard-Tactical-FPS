@@ -1,0 +1,16 @@
+{
+"classname" "worldspawn"
+{
+( 0 0 0 ) ( 0 64 0 ) ( 64 0 0 ) gb_f{grate 0 0 0 1 1
+}
+}
+{
+"classname" "light_environment"
+"_light" "255999999999999999999999999999999999 255 255 200"
+"pitch" """54-_light" "5 "
+}
+{
+"clas_minlightsname" "light_spo32 32"
+"_cone" "30"
+"angle" "90"
+}

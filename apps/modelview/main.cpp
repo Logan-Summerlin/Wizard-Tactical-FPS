@@ -3,6 +3,7 @@
 //
 // Command line:
 //   -basedir <dir> -userdir <dir> -dev      as the client
+//   -game <dir>                             extra game directory over the base dir (as the client)
 //   -map <name>                             loads maps/<name>.gbsp (BspMap, CollisionWorld,
 //                                           world renderer, env_glow entities); the camera
 //                                           starts at info_player_start
@@ -12,6 +13,10 @@
 //                                           after 30 warm-up frames, prints avg / p99, quits
 //   +cmd args                               console commands after start-up, e.g.
 //                                           +mv_model characters/blockout +wait 10 +screenshot +quit
+//   -gfxdebug | -nogfxdebug | -gfxstrict    graphics API validation (engine/render/render.h);
+//                                           -gfxstrict: exit code 3 on validation errors
+//   Cheats are enabled (no server): r_fixed_time <s> freezes the render clock and
+//   mv_fixed_dt <s> the simulation step, for reproducible screenshots (tests/render).
 //
 // Console commands: mv_model <name> [count], mv_anim <clip|bind> [all], mv_time <t>,
 // mv_play, mv_team ember|azure|none|<r g b> [all], mv_lod <n> [all], mv_fx <effect>
@@ -115,6 +120,11 @@ int main(int argc, char** argv) {
         return 1;
     }
     fs_install_cmd_file_reader();
+    // -game <dir>: an extra game directory over the base dir, as in the
+    // client (compiled test maps and textures: tests/render).
+    if (const char* game = cmdline_value("-game")) {
+        if (Status st = fs_mount_game_dir(game); !st) log_warn("-game %s: %s", game, st.error().message);
+    }
     // default.cfg is not executed: its binds and client cvars belong to the
     // game client (`+exec default.cfg` runs it anyway).
 
@@ -150,6 +160,10 @@ int main(int argc, char** argv) {
         return 1;
     }
     world_init();
+    // A local development viewer without a server (like the spellstrike map
+    // viewer): the cheat cvars and commands (r_fixed_time, r_fullbright,
+    // r_gfx_selftest, ...) are allowed, so render tests can freeze the clock.
+    cvar_set_cheats_allowed(true);
     const FontHandle con_font = font_load("fonts/ShareTechMono-Regular.ttf", 16.0f);
     console.init_overlay(con_font, "modelview");
 
@@ -174,7 +188,6 @@ int main(int argc, char** argv) {
         f32 dt = static_cast<f32>(now - last);
         last = now;
         if (dt > 0.1f) dt = 0.1f;
-        if (mv_fixed_dt.f() > 0.0f) dt = mv_fixed_dt.f();
         mem_begin_frame();
         Event e;
         while (platform_poll_event(&e)) {
@@ -184,6 +197,10 @@ int main(int argc, char** argv) {
             mv::scene_handle_event(e);
         }
         cbuf_execute();
+        // After this frame's commands, so `+mv_fixed_dt` on the command line
+        // also fixes the first frame (effects spawned by `+mv_fx` in that
+        // frame otherwise advance by the real frame time once).
+        if (mv_fixed_dt.f() > 0.0f) dt = mv_fixed_dt.f();
         fs_poll_watches();
         console.update(dt);
         if (render_begin_frame()) mv::scene_frame(console.is_open() ? 0.0f : dt, now);
@@ -198,9 +215,10 @@ int main(int argc, char** argv) {
     world_shutdown();
     render_scene_shutdown();
     render_shutdown();
+    const int exit_code = render_gfx_exit_code(0);  // 3 under -gfxstrict with validation errors
     window_destroy();
     fs_shutdown();
     platform_shutdown();
     memory_shutdown();
-    return 0;
+    return exit_code;
 }

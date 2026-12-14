@@ -607,18 +607,19 @@ void BspMap::leafs_in_bounds(const Bounds& b, LeafCallback fn, void* user) const
         while (node >= 0) {
             const Node& n = nodes_[static_cast<usize>(node)];
             const gbsp::Plane& pl = planes_[n.plane];
-            // Distance range of the box along the plane normal.
-            f32 dmin = -pl.dist, dmax = -pl.dist;
-            for (int k = 0; k < 3; ++k) {
-                const f32 nk = pl.normal[k];
-                if (nk >= 0.0f) {
-                    dmin += nk * b.mins[k];
-                    dmax += nk * b.maxs[k];
-                } else {
-                    dmin += nk * b.maxs[k];
-                    dmax += nk * b.mins[k];
-                }
+            // Distance range of the box along the plane normal: the distances
+            // of its nearest and farthest corners, summed in exactly the order
+            // leaf_for_point() uses. Float rounding is monotonic, so every
+            // point of the box then lands between dmin and dmax and its leaf
+            // is always reported (a point box classifies like the point).
+            Vec3 lo, hi;
+            for (usize k = 0; k < 3; ++k) {
+                const bool positive = pl.normal[k] >= 0.0f;
+                lo[k] = positive ? b.mins[k] : b.maxs[k];
+                hi[k] = positive ? b.maxs[k] : b.mins[k];
             }
+            const f32 dmin = pl.normal[0] * lo.x + pl.normal[1] * lo.y + pl.normal[2] * lo.z - pl.dist;
+            const f32 dmax = pl.normal[0] * hi.x + pl.normal[1] * hi.y + pl.normal[2] * hi.z - pl.dist;
             if (dmin >= 0.0f) {
                 node = n.children[0];
             } else if (dmax < 0.0f) {
@@ -680,7 +681,7 @@ bool BspMap::cluster_visible(i32 from, i32 to) const {
     if (!has_vis_) return true;
     if (from < 0 || to < 0 || static_cast<u32>(from) >= num_clusters_ || static_cast<u32>(to) >= num_clusters_) return true;
     const u8* row = pvs_row(from);
-    return (row[static_cast<u32>(to) >> 3] >> (static_cast<u32>(to) & 7u)) & 1u;
+    return ((static_cast<u32>(row[static_cast<u32>(to) >> 3]) >> (static_cast<u32>(to) & 7u)) & 1u) != 0;
 }
 
 bool BspMap::bounds_visible_from(i32 cluster, const Bounds& b) const {

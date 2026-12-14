@@ -34,6 +34,10 @@ struct JobSystem {
     std::thread workers[kMaxWorkers];
     std::atomic<i32> worker_count{0};
 
+    JobSystem() = default;
+    JobSystem(const JobSystem&) = delete;
+    JobSystem& operator=(const JobSystem&) = delete;
+
     // Safety net if jobs_shutdown() was never called: joinable std::threads
     // would otherwise terminate the process during static destruction.
     ~JobSystem() {

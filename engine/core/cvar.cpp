@@ -230,6 +230,14 @@ Cvar* cvar_create_user(std::string_view name, std::string_view value, u32 extra_
     return nullptr;
 }
 
+void cvar_destroy_user_cvars() {
+    for (UserCvarSlot& slot : g_user_cvars) {
+        if (!slot.used) continue;
+        std::launder(reinterpret_cast<Cvar*>(slot.storage))->~Cvar();  // unregisters
+        slot.used = false;
+    }
+}
+
 bool cvar_set(std::string_view name, std::string_view value, CvarSource source) {
     Cvar* cvar = cvar_find(name);
     if (!cvar) {

@@ -153,8 +153,8 @@ std::vector<u8> build_names_only_wad(const std::map<std::string, std::pair<u32, 
     for (const auto& [name, size] : sizes) {
         validate_texture_name(name);
         offsets.push_back(static_cast<u32>(out.size()));
-        char raw[16] = {};
-        std::memcpy(raw, name.data(), name.size());
+        char raw[16] = {};  // NUL-padded; validate_texture_name() keeps names <= 15 characters
+        std::copy_n(name.data(), std::min(name.size(), sizeof(raw) - 1), raw);
         out.insert(out.end(), raw, raw + 16);
         put_u32(out, size.first);
         put_u32(out, size.second);
@@ -170,8 +170,8 @@ std::vector<u8> build_names_only_wad(const std::map<std::string, std::pair<u32, 
         out.push_back(0);            // compression
         out.push_back(0);            // pad
         out.push_back(0);
-        char raw[16] = {};
-        std::memcpy(raw, name.data(), name.size());
+        char raw[16] = {};  // NUL-padded; validate_texture_name() keeps names <= 15 characters
+        std::copy_n(name.data(), std::min(name.size(), sizeof(raw) - 1), raw);
         out.insert(out.end(), raw, raw + 16);
     }
     return out;

@@ -57,6 +57,10 @@ void EntityList::clear() {
 }
 
 Status EntityList::parse_pass(std::string_view text, bool store, u32* entity_count, u32* pair_count) {
+    // Store pass: *entity_count / *pair_count hold the capacities counted by
+    // the first pass; writes are bounds-checked against them.
+    const u32 entity_capacity = store ? *entity_count : 0;
+    const u32 pair_capacity = store ? *pair_count : 0;
     TokenizerConfig cfg;
     cfg.punctuation = "{}";
     cfg.comments = true;
@@ -96,13 +100,19 @@ Status EntityList::parse_pass(std::string_view text, bool store, u32* entity_cou
                 return make_error(ErrorCode::LimitExceeded, "entities:%u: more than %u keys in one entity", k.line,
                                   kMaxPairsPerEntity);
             }
-            if (store) pairs_[pairs] = Pair{k.text, v.text};
+            if (store) {
+                if (pairs >= pair_capacity) return make_error(ErrorCode::Internal, "entities: inconsistent parse");
+                pairs_[pairs] = Pair{k.text, v.text};
+            }
             ++pairs;
             ++count;
         }
         if (tok.has_error()) break;
         if (!closed) return make_error(ErrorCode::Corrupt, "entities:%u: unterminated entity", t.line);
-        if (store) entities_[ents] = Range{first, count};
+        if (store) {
+            if (ents >= entity_capacity) return make_error(ErrorCode::Internal, "entities: inconsistent parse");
+            entities_[ents] = Range{first, count};
+        }
         ++ents;
     }
     if (tok.has_error()) return make_error(ErrorCode::Corrupt, "entities:%u: %s", tok.error_line(), tok.error());
@@ -130,9 +140,9 @@ Status EntityList::parse(std::string_view text, MemTag tag) {
         clear();
         return make_error(ErrorCode::OutOfMemory, "entities: arena exhausted");
     }
-    std::memcpy(copy, text.data(), text.size());
+    if (!text.empty()) std::memcpy(copy, text.data(), text.size());  // an empty view may hold nullptr
     copy[text.size()] = '\0';
-    u32 ents2 = 0, pairs2 = 0;
+    u32 ents2 = ents, pairs2 = pairs;  // capacities in, counts out
     Status st = parse_pass(std::string_view(copy, text.size()), true, &ents2, &pairs2);
     if (!st || ents2 != ents || pairs2 != pairs) {
         clear();

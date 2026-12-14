@@ -13,7 +13,7 @@ bool g_quiet = false;
 int g_warnings = 0;
 std::vector<std::string>* g_capture = nullptr;
 
-std::string vformat(const char* fmt, va_list args) {
+GRIM_PRINTF_FMT(1, 0) std::string vformat(const char* fmt, va_list args) {
     va_list copy;
     va_copy(copy, args);
     const int n = std::vsnprintf(nullptr, 0, fmt, copy);

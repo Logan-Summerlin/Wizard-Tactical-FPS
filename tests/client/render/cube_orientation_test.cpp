@@ -66,7 +66,7 @@ int sample_api(const std::vector<int> faces[6], const double r[3]) {
     const double s = 0.5 * (sc / ma + 1.0), t = 0.5 * (tc / ma + 1.0);
     const int x = std::min(kSize - 1, std::max(0, static_cast<int>(s * kSize)));
     const int y = std::min(kSize - 1, std::max(0, static_cast<int>(t * kSize)));
-    return faces[face][static_cast<size_t>(y * kSize + x)];
+    return faces[face][static_cast<size_t>(y) * static_cast<size_t>(kSize) + static_cast<size_t>(x)];
 }
 
 }  // namespace

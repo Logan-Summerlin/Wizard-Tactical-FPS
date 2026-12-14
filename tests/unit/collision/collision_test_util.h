@@ -230,7 +230,7 @@ inline i32 add_octahedron(CollisionBuilder& b, Vec3 c, f32 radius, u32 contents 
     for (int sx = -1; sx <= 1; sx += 2) {
         for (int sy = -1; sy <= 1; sy += 2) {
             for (int sz = -1; sz <= 1; sz += 2) {
-                const Vec3 n(sx * inv, sy * inv, sz * inv);
+                const Vec3 n(static_cast<f32>(sx) * inv, static_cast<f32>(sy) * inv, static_cast<f32>(sz) * inv);
                 planes.push_back(Plane(n, dot(n, c) + radius * inv));
             }
         }

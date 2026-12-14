@@ -92,7 +92,7 @@ public:
     bool insert(const K& key, const V& value) {
         bool inserted = false;
         const usize slot = insert_slot(key, &inserted);
-        if (inserted) new (&values_[slot]) V(value);
+        if (inserted) new (static_cast<void*>(&values_[slot])) V(value);
         return inserted;
     }
     bool insert(const K& key, V&& value) {
@@ -251,6 +251,7 @@ private:
         const usize ctrl_bytes = align_up(new_capacity, 16);
         const usize key_offset = align_up(ctrl_bytes, alignof(K));
         const usize value_offset = align_up(key_offset + sizeof(K) * new_capacity, alignof(V));
+        // NOLINTNEXTLINE(bugprone-sizeof-expression): V may be a pointer type (HashMap<K, DirCache*>)
         const usize total = value_offset + sizeof(V) * new_capacity;
         usize align = kMemMinAlign;
         if (alignof(K) > align) align = alignof(K);
@@ -280,7 +281,7 @@ private:
             while (ctrl_[i] != kEmpty) i = (i + 1) & mask;
             ctrl_[i] = kFull;
             new (&keys_[i]) K(std::move(old_keys[s]));
-            new (&values_[i]) V(std::move(old_values[s]));
+            new (static_cast<void*>(&values_[i])) V(std::move(old_values[s]));
             if constexpr (!std::is_trivially_destructible_v<K>) old_keys[s].~K();
             if constexpr (!std::is_trivially_destructible_v<V>) old_values[s].~V();
             ++size_;

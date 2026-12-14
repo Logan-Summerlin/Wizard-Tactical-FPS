@@ -179,6 +179,8 @@ private:
 
 // Shuts the VFS down at scope exit so one test cannot leak mounts into the next.
 struct FsGuard {
+    FsGuard(const FsGuard&) = delete;
+    FsGuard& operator=(const FsGuard&) = delete;
     FsGuard() { grim::fs_shutdown(); }
     ~FsGuard() { grim::fs_shutdown(); }
 };

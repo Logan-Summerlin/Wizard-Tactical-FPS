@@ -285,7 +285,7 @@ TEST_CASE("world vis: dynamic lights per batch") {
     DynamicLight lights[6];
     // Five lights just above A's floor at increasing distance, one under it.
     for (int i = 0; i < 5; ++i) {
-        lights[i].origin = Vec3(64.0f + 32.0f * i, -128, 16.0f + 24.0f * i);
+        lights[i].origin = Vec3(64.0f + 32.0f * static_cast<f32>(i), -128, 16.0f + 24.0f * static_cast<f32>(i));
         lights[i].radius = 200.0f;
         lights[i].color = Vec3(1, 0.5f, 0.2f);
     }

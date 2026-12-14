@@ -1,0 +1,9 @@
+# Render reference changelog
+
+Appended by `tools/ci/render_check.py --update --reason ...`; newest last. See README.md for the update policy.
+
+## 2026-12-14: profile llvmpipe, 47 case(s)
+
+- Reason: initial references (QA-1)
+- Renderer: GL | llvmpipe (LLVM 20.1.2, 256 bits) | 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5
+- Cases: hall_trilinear, hall_nearest, hall_bilinear, hall_aniso16, hall_perspective, hall_perspective_720, hall_fog, depth_brushes, depth_closeup, depth_model_offset, nearclip_wall, nearclip_corner, light_shadow, light_colour, light_lightmap_only, light_luxels, light_style_on, light_style_off, light_dlight, sky_front, sky_back, sky_up, trans_water_above, trans_water_opaque, trans_water_below, trans_grate, vis_room_a, vis_hall, ship_gb_box_spawn, ship_gb_box_overview, ship_lab_water, ship_lab_corridor, ship_ash_spawn, ship_ash_hall, ship_ash_court, mv_props, mv_skinned, mv_team, mv_explosion, mv_fireball, mv_beam, mv_particles, mv_decals, mv_viewmodel, mv_hud, mv_console, hud_rspeeds

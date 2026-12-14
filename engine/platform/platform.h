@@ -113,6 +113,13 @@ bool gl_swap_window();
 // sokol_gfx.
 void* gl_get_proc_address(const char* name);
 
+// Graphics API validation requested for this run: -gfxdebug / -nogfxdebug
+// on the command line, default on in GRIM_GFX_VALIDATION builds. GL:
+// window_create asks for a debug context and the renderer installs the
+// KHR_debug callback; D3D11: the renderer creates the device with the debug
+// layer (engine/render, render_gfx_error_count).
+bool gfx_debug_requested();
+
 // ---------------------------------------------------------------------------
 // Events
 // ---------------------------------------------------------------------------

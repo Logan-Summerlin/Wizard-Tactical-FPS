@@ -6,10 +6,11 @@
 
 #include <cerrno>
 #include <cstring>
+#include <system_error>
 
 #include "tools/grimc/process.h"
 
-extern char** environ;
+extern char** environ;  // NOLINT(readability-redundant-declaration): macOS unistd.h does not declare environ
 
 namespace grimc {
 
@@ -50,7 +51,7 @@ ProcessResult run_process(const std::vector<std::string>& argv, const fs::path& 
 
     int fds[2];
     if (pipe(fds) != 0) {
-        result.error = std::string("pipe() failed: ") + std::strerror(errno);
+        result.error = std::string("pipe() failed: ") + std::generic_category().message(errno);
         return result;
     }
     // Lets the parent detect exec failure: the write end closes on exec.
@@ -58,7 +59,7 @@ ProcessResult run_process(const std::vector<std::string>& argv, const fs::path& 
     if (pipe(exec_fds) != 0) {
         close(fds[0]);
         close(fds[1]);
-        result.error = std::string("pipe() failed: ") + std::strerror(errno);
+        result.error = std::string("pipe() failed: ") + std::generic_category().message(errno);
         return result;
     }
     fcntl(exec_fds[1], F_SETFD, FD_CLOEXEC);
@@ -69,7 +70,7 @@ ProcessResult run_process(const std::vector<std::string>& argv, const fs::path& 
         close(fds[1]);
         close(exec_fds[0]);
         close(exec_fds[1]);
-        result.error = std::string("fork() failed: ") + std::strerror(errno);
+        result.error = std::string("fork() failed: ") + std::generic_category().message(errno);
         return result;
     }
     if (pid == 0) {
@@ -101,10 +102,8 @@ ProcessResult run_process(const std::vector<std::string>& argv, const fs::path& 
         const ssize_t n = read(fds[0], buf, sizeof(buf));
         if (n > 0) {
             result.output.append(buf, static_cast<size_t>(n));
-        } else if (n == 0) {
-            break;
-        } else if (errno != EINTR) {
-            break;
+        } else if (n == 0 || errno != EINTR) {
+            break;  // end of output, or a read error other than an interrupted call
         }
     }
     close(fds[0]);
@@ -120,7 +119,7 @@ ProcessResult run_process(const std::vector<std::string>& argv, const fs::path& 
         if (errno != EINTR) break;
     }
     if (got == static_cast<ssize_t>(sizeof(exec_errno))) {
-        result.error = "cannot run '" + argv[0] + "': " + std::strerror(exec_errno);
+        result.error = "cannot run '" + argv[0] + "': " + std::generic_category().message(exec_errno);
         return result;
     }
     result.started = true;

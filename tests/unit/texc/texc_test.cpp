@@ -85,17 +85,17 @@ Image ref_decode(const std::vector<uint8_t>& data, Format f, int w, int h) {
     Image img;
     img.width = w;
     img.height = h;
-    img.rgba.assign(static_cast<size_t>(w) * h * 4, 255);
+    img.rgba.assign(static_cast<size_t>(w) * static_cast<size_t>(h) * 4, 255);
     if (f == Format::RGBA8) {
         img.rgba = data;
         return img;
     }
     const int bw = std::max(1, (w + 3) / 4), bh = std::max(1, (h + 3) / 4);
     const size_t bs = f == Format::BC3 ? 16 : 8;
-    REQUIRE(data.size() == bs * bw * bh);
+    REQUIRE(data.size() == bs * static_cast<size_t>(bw) * static_cast<size_t>(bh));
     for (int by = 0; by < bh; ++by) {
         for (int bx = 0; bx < bw; ++bx) {
-            const uint8_t* blk = data.data() + (static_cast<size_t>(by) * bw + bx) * bs;
+            const uint8_t* blk = data.data() + texc::pixel_index(bx, by, bw) * bs;
             uint8_t px[16][4];
             if (f == Format::BC1) {
                 ref_decode_color(blk, false, px);
@@ -124,7 +124,9 @@ double psnr(const Image& a, const Image& b, int first_channel, int channels) {
     double se = 0.0;
     size_t n = 0;
     for (size_t i = 0; i < a.rgba.size(); i += 4) {
-        for (int c = first_channel; c < first_channel + channels; ++c) {
+        const size_t c_begin = static_cast<size_t>(first_channel);
+        const size_t c_end = c_begin + static_cast<size_t>(channels);
+        for (size_t c = c_begin; c < c_end; ++c) {
             const double d = double(a.rgba[i + c]) - double(b.rgba[i + c]);
             se += d * d;
             ++n;
@@ -138,7 +140,7 @@ Image make_image(int w, int h, uint32_t seed, bool alpha) {
     Image img;
     img.width = w;
     img.height = h;
-    img.rgba.resize(static_cast<size_t>(w) * h * 4);
+    img.rgba.resize(static_cast<size_t>(w) * static_cast<size_t>(h) * 4);
     std::mt19937 rng(seed);
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
@@ -164,6 +166,9 @@ fsys::path scratch_dir(const char* tag) {
     // Removed when the test binary exits.
     struct Cleanup {
         std::vector<fsys::path> dirs;
+        Cleanup() = default;
+        Cleanup(const Cleanup&) = delete;
+        Cleanup& operator=(const Cleanup&) = delete;
         ~Cleanup() {
             std::error_code ec;
             for (const fsys::path& d : dirs) fsys::remove_all(d, ec);
@@ -407,7 +412,8 @@ TEST_CASE("texc: alpha-tested mips preserve coverage") {
     std::uniform_real_distribution<double> ud(0.0, 1.0);
     for (int twig = 0; twig < 40; ++twig) {
         const double x0 = ud(rng) * 64, y0 = ud(rng) * 64, ang = ud(rng) * 6.2831853, len = 8 + ud(rng) * 24;
-        for (double s = 0; s < len; s += 0.25) {
+        for (int i = 0; i * 0.25 < len; ++i) {  // multiples of 0.25 are exact: same steps as s += 0.25
+            const double s = i * 0.25;
             const int x = static_cast<int>(x0 + std::cos(ang) * s) & 63, y = static_cast<int>(y0 + std::sin(ang) * s) & 63;
             img.px(x, y)[3] = 255;
         }

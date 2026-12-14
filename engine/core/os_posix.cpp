@@ -8,6 +8,8 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "engine/core/memory.h"  // process_resident_bytes()
+
 namespace grim {
 
 usize process_resident_bytes() {
@@ -72,6 +74,8 @@ bool os_enable_terminal_colors(FILE* stream) {
 }
 
 void os_debug_output(const char* text) { GRIM_UNUSED(text); }
+
+bool os_local_time(std::time_t t, std::tm* out) { return out && ::localtime_r(&t, out) != nullptr; }
 
 }  // namespace detail
 }  // namespace grim

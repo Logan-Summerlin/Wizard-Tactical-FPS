@@ -46,6 +46,15 @@ public:
     }
 
     void copy_from(Span<const T> items) {
+        // `items` may be a slice of this array (or all of it): copy it out
+        // before clear() destroys the elements it views.
+        if (!items.empty() && items.data() >= data_ && items.data() < data_ + size_) {
+            Array copy(*allocator_or_default());
+            copy.copy_from(items);
+            clear();
+            append(copy.span());
+            return;
+        }
         clear();
         reserve(items.size());
         for (usize i = 0; i < items.size(); ++i) new (data_ + i) T(items[i]);
@@ -73,7 +82,8 @@ public:
     }
     void resize(usize new_size, const T& value) {
         if (new_size > capacity_) {
-            T copy(value);  // value may live inside this array
+            // NOLINTNEXTLINE(performance-unnecessary-copy-initialization): value may live inside this array
+            T copy(value);
             reallocate(grow_capacity(new_size));
             for (usize i = size_; i < new_size; ++i) new (data_ + i) T(copy);
         } else {
@@ -142,13 +152,13 @@ public:
             // arguments that reference our own storage stay valid.
             const usize new_capacity = grow_capacity(size_ + 1);
             T* new_data = allocate(new_capacity);
-            new (new_data + size_) T(std::forward<Args>(args)...);
+            new (static_cast<void*>(new_data + size_)) T(std::forward<Args>(args)...);
             move_elements(new_data, data_, size_);
             free_storage();
             data_ = new_data;
             capacity_ = new_capacity;
         } else {
-            new (data_ + size_) T(std::forward<Args>(args)...);
+            new (static_cast<void*>(data_ + size_)) T(std::forward<Args>(args)...);
         }
         return data_[size_++];
     }
@@ -223,6 +233,8 @@ private:
         return capacity;
     }
 
+    // T may itself be a pointer (Array<Cvar*>): sizeof(T) of a pointer type is intended below.
+    // NOLINTBEGIN(bugprone-sizeof-expression): see above
     T* allocate(usize count) {
         if (count > static_cast<usize>(-1) / sizeof(T)) mem_out_of_memory(static_cast<usize>(-1), MemTag::Core);
         void* p = allocator_or_default()->alloc(count * sizeof(T), alignof(T) < kMemMinAlign ? kMemMinAlign : alignof(T));
@@ -261,6 +273,7 @@ private:
     void free_storage() {
         if (data_) allocator_or_default()->free(data_);
     }
+    // NOLINTEND(bugprone-sizeof-expression)
 
     void release() {
         destroy_range(0, size_);

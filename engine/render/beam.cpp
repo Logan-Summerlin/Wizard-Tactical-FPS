@@ -80,7 +80,7 @@ void emit_beam(const fx_batch::Camera& cam, const BeamDesc& b) {
     perpendiculars(main_dir, &pu, &pv);
     const f32 total = length(b.end - b.start);
     for (u32 k = 0; k < branches; ++k) {
-        const u32 at = 1u + static_cast<u32>(rng.next_below(n - 2u));
+        const u32 at = 1u + rng.next_below(n - 2u);
         const f32 remaining = total * (1.0f - static_cast<f32>(at) / static_cast<f32>(n - 1));
         const f32 len = remaining * clamp(b.branch_length, 0.05f, 1.0f) * rng.range_f32(0.6f, 1.0f);
         if (len < 8.0f) continue;

@@ -74,6 +74,8 @@ public:
     // `inner` must outlive this object. `clock` nullptr = real time.
     explicit FakeNetConditions(Transport& inner, u64 seed = kDefaultSeed, const NetClock* clock = nullptr);
     ~FakeNetConditions() override;
+    FakeNetConditions(const FakeNetConditions&) = delete;
+    FakeNetConditions& operator=(const FakeNetConditions&) = delete;
 
     // Switches to explicit settings (the cvars are ignored from now on).
     void set_settings(const FakeNetSettings& settings);

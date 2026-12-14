@@ -184,12 +184,12 @@ Palette build_palette(const std::vector<const Image*>& images, int max_colors) {
         for (const Bin& b : bins) {
             const double c[3] = {b.mean(0), b.mean(1), b.mean(2)};
             const size_t k = nearest(centroids, c);
-            for (int ch = 0; ch < 3; ++ch) sum[k * 3 + ch] += b.sum[ch];
+            for (size_t ch = 0; ch < 3; ++ch) sum[k * 3 + ch] += b.sum[ch];
             wsum[k] += b.weight;
         }
         for (size_t k = 0; k < centroids.size(); ++k) {
             if (wsum[k] <= 0.0) continue;  // keep an unused centroid where it is
-            for (int ch = 0; ch < 3; ++ch) centroids[k][ch] = static_cast<float>(sum[k * 3 + ch] / wsum[k]);
+            for (size_t ch = 0; ch < 3; ++ch) centroids[k][ch] = static_cast<float>(sum[k * 3 + ch] / wsum[k]);
         }
     }
 
@@ -227,7 +227,7 @@ void apply_palette(Image& img, const Palette& pal, bool dither) {
     // Floyd-Steinberg in linear light, serpentine scan.
     const int w = img.width, h = img.height;
     std::vector<double> err(static_cast<size_t>(w + 2) * 2 * 3, 0.0);
-    auto row_err = [&](int row, int x) { return &err[(static_cast<size_t>(row & 1) * (w + 2) + x + 1) * 3]; };
+    auto row_err = [&](int row, int x) { return &err[pixel_index(x + 1, row & 1, w + 2) * 3]; };
     for (int y = 0; y < h; ++y) {
         std::fill(err.begin() + static_cast<std::ptrdiff_t>((y + 1) & 1) * (w + 2) * 3,
                   err.begin() + static_cast<std::ptrdiff_t>(((y + 1) & 1) + 1) * (w + 2) * 3, 0.0);
@@ -240,7 +240,7 @@ void apply_palette(Image& img, const Palette& pal, bool dither) {
             for (int ch = 0; ch < 3; ++ch) c[ch] = std::clamp(srgb_to_linear(p[ch]) + e[ch], 0.0, 1.0);
             const size_t k = nearest(pal.linear, c);
             double d[3];
-            for (int ch = 0; ch < 3; ++ch) d[ch] = c[ch] - pal.linear[k][ch];
+            for (size_t ch = 0; ch < 3; ++ch) d[ch] = c[ch] - pal.linear[k][ch];
             if (p[3] >= 128) {
                 const int dir = rtl ? -1 : 1;
                 for (int ch = 0; ch < 3; ++ch) {

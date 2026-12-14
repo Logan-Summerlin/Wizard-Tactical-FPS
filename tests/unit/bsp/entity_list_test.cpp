@@ -82,6 +82,7 @@ TEST_CASE("entities: move and clear") {
     EntityList a;
     REQUIRE(a.parse("{ \"classname\" \"worldspawn\" }").ok());
     EntityList b(std::move(a));
+    // NOLINTNEXTLINE(bugprone-use-after-move, clang-analyzer-cplusplus.Move): checks the documented moved-from state
     CHECK(a.count() == 0);
     CHECK(b.classname(0) == "worldspawn");
     EntityList c;

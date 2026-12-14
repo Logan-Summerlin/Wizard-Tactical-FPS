@@ -1,0 +1,95 @@
+// lightstyles.gdf -- animated light styles.
+//
+// A pattern is a string of brightness letters played at 10 Hz and looped:
+// 'a' = 0 (dark), 'm' = 1.0 (normal), 'z' = 25/12 (about double), linear in
+// between: brightness = (letter - 'a') / 12. Lights reference a style by
+// index with the "style" key; every lightmap layer of that style is scaled by
+// the current letter (the renderer recomposites dynamic pages at 10 Hz).
+//
+// Styles 0-31 are fixed patterns (0-11 defined here, 12-31 free for future
+// patterns). Styles 32-63 are reserved for switchable lights: the light
+// compiler gives every light with a targetname its own style in that range,
+// and the game switches it between 'on' and 'off' at run time (or a
+// light_style_controller replaces the pattern).
+//
+// Style 1 is the classic torch flicker from PROJECT_PLAN §14.3; 2-11 are
+// original patterns. Keep styles near sightlines subtle (§14.3): the
+// strong ones (6, 9, 11) are for set dressing away from combat lanes.
+
+lightstyle_settings default {
+    rate_hz         10
+    first_switchable 32
+    last_switchable 63
+    switch_on       "m"
+    switch_off      "a"
+}
+
+lightstyle 0 {
+    name            "normal"
+    pattern         "m"
+}
+
+lightstyle 1 {
+    name            "torch_flicker"
+    pattern         "mmnmmommommnonmmonqnmmo"
+}
+
+// 4 s swell between dim and bright; arcane lanterns (Nexus B).
+lightstyle 2 {
+    name            "slow_pulse"
+    pattern         "hhiijjkkllmmnnooppqqqqppoonnmmllkkjjiihh"
+}
+
+// 0.9 s pulse; alarms, active wards.
+lightstyle 3 {
+    name            "fast_pulse"
+    pattern         "kmoqsqomk"
+}
+
+// Small, irregular dips around normal; candles and braziers.
+lightstyle 4 {
+    name            "candle"
+    pattern         "mmlmmnmmmmlmmkmmmnmmmlmmmmnmlm"
+}
+
+// Steady with rare sharp drop-outs; enchanted crystals, faulty wards.
+lightstyle 5 {
+    name            "fluorescent_buzz"
+    pattern         "nnnnnnnnnnnnnnnnfnfnnnnnnnnnnnnnnnnnnnfnnn"
+}
+
+// 0.2 s flash once a second.
+lightstyle 6 {
+    name            "strobe"
+    pattern         "zzaaaaaaaa"
+}
+
+// 2 s rise and fall just around normal; banked fires, glowing runes.
+lightstyle 7 {
+    name            "gentle_breathe"
+    pattern         "kklmmnnoonnmmlkkjjjk"
+}
+
+// A hanging lantern swinging slowly: brightness follows the swing.
+lightstyle 8 {
+    name            "lantern_sway"
+    pattern         "mmnnoonnmmllkkllmm"
+}
+
+// Normal, then sputters out to dark and slowly recovers (3.8 s).
+lightstyle 9 {
+    name            "flicker_out"
+    pattern         "mmmmmmmmmmmmmmlkmgmdmbaaaaaabdgjlmmmmm"
+}
+
+// Double-beat magical throb; Nexus glyphs, the planted Rift Seed.
+lightstyle 10 {
+    name            "arcane_throb"
+    pattern         "mmmmmqvqmmqvqmmmmmmmmmm"
+}
+
+// Overcast dimness broken by lightning flashes (6 s cycle).
+lightstyle 11 {
+    name            "storm_flash"
+    pattern         "jjjjjjjjjjjjjjjjzjzzjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjzjjjjjjj"
+}

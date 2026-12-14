@@ -1,7 +1,8 @@
 // Micro-benchmark: 100k traces in a ~2000-brush CollisionBuilder world
 // (PROJECT_PLAN 3.4: a player box sweep should cost a few microseconds).
-// Reports timings with MESSAGE; asserts only very loose bounds (so sanitizer
-// builds pass) plus "no allocation during queries".
+// Reports timings with MESSAGE only (unit tests assert no wall-clock budgets;
+// the collision/* benchmarks in tests/bench carry them) and asserts that
+// queries never allocate.
 #include <doctest.h>
 
 #include <cstdio>
@@ -21,7 +22,7 @@ void build_city(CollisionBuilder& b, Rng& rng) {
     // Floor tiles (64 brushes).
     for (int x = 0; x < 8; ++x) {
         for (int y = 0; y < 8; ++y) {
-            const f32 x0 = -2048.0f + x * 512.0f, y0 = -2048.0f + y * 512.0f;
+            const f32 x0 = -2048.0f + static_cast<f32>(x) * 512.0f, y0 = -2048.0f + static_cast<f32>(y) * 512.0f;
             b.add_box(Vec3(x0, y0, -32), Vec3(x0 + 512, y0 + 512, 0));
         }
     }
@@ -178,7 +179,4 @@ TEST_CASE("benchmark: 100k traces in a 2000-brush world") {
                   st.brushes, st.planes, st.nodes, st.max_depth, build_ms, short_ns, ray_ns, long_box_ns, pos_ns,
                   point_ns, box_ns, sum, sink);
     MESSAGE(line);
-    // Very loose sanity bounds (sanitizer/debug builds are much slower).
-    CHECK(short_ns < 100000.0);
-    CHECK(ray_ns < 200000.0);
 }

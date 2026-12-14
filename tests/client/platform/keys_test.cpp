@@ -105,7 +105,7 @@ TEST_CASE("every key bound by default.cfg has a valid name") {
     std::string line;
     int binds = 0;
     while (std::getline(f, line)) {
-        if (line.rfind("bind ", 0) != 0) continue;
+        if (!line.starts_with("bind ")) continue;
         // bind "KEY" "command"
         const usize q0 = line.find('"');
         const usize q1 = line.find('"', q0 + 1);

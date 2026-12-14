@@ -17,7 +17,8 @@ class FixedString {
 
 public:
     FixedString() { data_[0] = '\0'; }
-    FixedString(std::string_view text) { assign(text); }  // NOLINT: implicit by design
+    // NOLINTNEXTLINE(google-explicit-constructor,hicpp-explicit-conversions): implicit by design (views convert)
+    FixedString(std::string_view text) { assign(text); }
     FixedString(const char* text) { assign(text ? std::string_view(text) : std::string_view()); }
 
     static constexpr usize capacity() { return N - 1; }
@@ -39,9 +40,10 @@ public:
         data_[0] = '\0';
     }
 
+    // `text` may view this string's own buffer (e.g. a trimmed view of it):
+    // nothing is written before append() moves it into place.
     bool assign(std::string_view text) {
         length_ = 0;
-        data_[0] = '\0';
         return append(text);
     }
 
@@ -79,7 +81,7 @@ public:
         return ok;
     }
 
-    bool append_formatv(const char* fmt, va_list args) {
+    bool append_formatv(const char* fmt, va_list args) GRIM_PRINTF_FMT(2, 0) {
         const usize room = N - length_;
         const int written = std::vsnprintf(data_ + length_, room, fmt, args);
         if (written < 0) {

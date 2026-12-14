@@ -84,6 +84,7 @@ TEST_CASE("FixedArray runs constructors and destructors") {
         CHECK(Tracked::live == 9);
         FixedArray<Tracked, 8> moved = std::move(copy);
         CHECK(moved.size() == 5);
+        // NOLINTNEXTLINE(bugprone-use-after-move, clang-analyzer-cplusplus.Move): checks the documented moved-from state
         CHECK(copy.empty());
     }
     CHECK(Tracked::live == 0);
@@ -123,6 +124,7 @@ TEST_CASE("Array growth, insert, erase and copy") {
 
     Array<int> c = std::move(b);
     CHECK(c.size() == 12);
+    // NOLINTNEXTLINE(bugprone-use-after-move, clang-analyzer-cplusplus.Move): checks the documented moved-from state
     CHECK(b.size() == 0);
     CHECK(b.data() == nullptr);
 

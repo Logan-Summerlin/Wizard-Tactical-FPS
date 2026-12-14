@@ -51,6 +51,11 @@ struct Error : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 
+// Row-major element index y * width + x, computed in size_t (x, y, width >= 0).
+inline size_t pixel_index(int x, int y, int width) {
+    return static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x);
+}
+
 // 8-bit RGBA image, rows top to bottom.
 struct Image {
     int width = 0;
@@ -58,8 +63,8 @@ struct Image {
     std::vector<uint8_t> rgba;
     int source_channels = 4;   // channels in the source file (1 = grayscale)
 
-    uint8_t* px(int x, int y) { return rgba.data() + (static_cast<size_t>(y) * width + x) * 4; }
-    const uint8_t* px(int x, int y) const { return rgba.data() + (static_cast<size_t>(y) * width + x) * 4; }
+    uint8_t* px(int x, int y) { return rgba.data() + pixel_index(x, y, width) * 4; }
+    const uint8_t* px(int x, int y) const { return rgba.data() + pixel_index(x, y, width) * 4; }
 };
 
 // Float RGBA image (linear-light colour when built from sRGB data).
@@ -67,8 +72,8 @@ struct ImageF {
     int width = 0;
     int height = 0;
     std::vector<float> rgba;
-    float* px(int x, int y) { return rgba.data() + (static_cast<size_t>(y) * width + x) * 4; }
-    const float* px(int x, int y) const { return rgba.data() + (static_cast<size_t>(y) * width + x) * 4; }
+    float* px(int x, int y) { return rgba.data() + pixel_index(x, y, width) * 4; }
+    const float* px(int x, int y) const { return rgba.data() + pixel_index(x, y, width) * 4; }
 };
 
 enum class Format { Auto, BC1, BC3, BC4, RGBA8, R8 };

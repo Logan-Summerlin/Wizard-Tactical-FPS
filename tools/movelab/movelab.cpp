@@ -17,7 +17,6 @@ namespace movelab {
 namespace {
 
 using grim::kDistEpsilon;
-using grim::kTickSecondsF;
 using grim::TraceResult;
 
 std::string fmt(const char* f, ...) GRIM_PRINTF_FMT(1, 2);
@@ -602,8 +601,8 @@ MapKind classify_map(const char* entity_text, grim::Vec3* spawn, float* spawn_ya
     }
     const grim::i32 world = ents.find_first("worldspawn");
     const std::string message = world >= 0 ? std::string(ents.value(static_cast<grim::u32>(world), "message")) : "";
-    if (message.rfind("lab_movement", 0) == 0) return MapKind::Lab;
-    if (message.rfind("gb_box", 0) == 0) return MapKind::Box;
+    if (message.starts_with("lab_movement")) return MapKind::Lab;
+    if (message.starts_with("gb_box")) return MapKind::Box;
     bool gap_start = false;
     ents.for_each_class("info_teleport_destination", [&](grim::u32 i) {
         if (ents.value(i, "targetname") == "gap_start") gap_start = true;

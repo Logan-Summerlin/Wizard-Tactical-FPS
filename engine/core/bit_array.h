@@ -17,6 +17,9 @@ public:
     explicit BitArray(MemTag tag) : words_(tag) {}
     BitArray(BitArray&&) noexcept = default;
     BitArray& operator=(BitArray&&) noexcept = default;
+    BitArray(const BitArray&) = delete;  // move-only, like Array: copy explicitly with copy_from()
+    BitArray& operator=(const BitArray&) = delete;
+    ~BitArray() = default;
 
     void copy_from(const BitArray& other) {
         words_.copy_from(other.words_);

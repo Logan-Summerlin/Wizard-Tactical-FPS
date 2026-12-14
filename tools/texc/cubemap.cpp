@@ -84,7 +84,7 @@ std::array<Image, 6> assemble_cubemap(const std::array<Image, 6>& src) {
         dst.width = n;
         dst.height = n;
         dst.source_channels = s.source_channels;
-        dst.rgba.resize(static_cast<size_t>(n) * n * 4);
+        dst.rgba.resize(static_cast<size_t>(n) * static_cast<size_t>(n) * 4);
         for (int row = 0; row < n; ++row) {
             for (int col = 0; col < n; ++col) {
                 const double sc = (col + 0.5) / n * 2.0 - 1.0;

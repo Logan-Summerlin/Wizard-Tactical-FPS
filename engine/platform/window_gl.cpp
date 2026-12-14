@@ -2,6 +2,9 @@
 // core, forward-compatible context (ADR-0004: the floor required by the
 // pinned sokol_gfx and sokol-shdc's glsl410 output) with a 24-bit depth /
 // 8-bit stencil, double-buffered default framebuffer and optional MSAA.
+// With -gfxdebug (gfx_debug_requested) the context is a debug context; the
+// renderer installs the KHR_debug callback (render_backend_gl.cpp).
+#include "engine/core/cmdline.h"
 #include "engine/core/log.h"
 #include "engine/platform/platform_internal.h"
 
@@ -21,7 +24,8 @@ void backend_before_create(const WindowDesc& desc, i32 msaa_samples) {
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG |
+                                                  (gfx_debug_requested() ? SDL_GL_CONTEXT_DEBUG_FLAG : 0));
     SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
@@ -68,7 +72,8 @@ bool backend_after_create(const WindowDesc& desc, i32 msaa_samples) {
     if (msaa_samples > 1 && samples < msaa_samples) {
         log_warn("platform: requested %dx MSAA, driver gave %d", msaa_samples, samples);
     }
-    log_info("platform: OpenGL %d.%d core context", major, minor);
+    log_info("platform: OpenGL %d.%d core context%s", major, minor,
+             gfx_debug_requested() ? " (debug context requested: -gfxdebug)" : "");
     return true;
 }
 
@@ -103,6 +108,16 @@ bool gl_swap_window() {
 void* gl_get_proc_address(const char* name) {
     if (!name || !platform_detail::g_context) return nullptr;
     return reinterpret_cast<void*>(SDL_GL_GetProcAddress(name));
+}
+
+bool gfx_debug_requested() {
+#if defined(GRIM_GFX_VALIDATION)
+    constexpr bool kDefault = true;
+#else
+    constexpr bool kDefault = false;
+#endif
+    if (cmdline_has("-nogfxdebug")) return false;
+    return kDefault || cmdline_has("-gfxdebug");
 }
 
 }  // namespace grim

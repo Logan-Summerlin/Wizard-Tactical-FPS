@@ -1,0 +1,19 @@
+{
+"classname" "worldspawn"
+{
+( 0 0 0 ) ( 0 64 0 ) ( 64 0 0 ) wall 0 0 0 1 1
+( 64 0 0 ) ( 64 64 0 ) ( 64 0 64 ) gÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿe 0 0 0 1 1
+}
+}
+{
+"classname" "light_environment"
+"_light" "255 25 5255 200"
+"pitch" "-<5"
+"angle" ":30"
+}
+{
+"clas_minlightsname" "light_spot"
+"origin" "32 32 32"
+"_cone" "30"
+"angle" "90"
+}

@@ -41,6 +41,8 @@ struct DataCopy {
 
 struct LogSilencer {
     std::vector<std::string> lines;
+    LogSilencer(const LogSilencer&) = delete;
+    LogSilencer& operator=(const LogSilencer&) = delete;
     LogSilencer() {
         log_set_stdout_enabled(false);
         log_add_sink(&sink, this);

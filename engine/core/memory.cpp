@@ -150,6 +150,9 @@ std::atomic<usize> g_scratch_capacity{1 * kMiB};
 
 struct ScratchHolder {
     Arena arena;
+    ScratchHolder() = default;
+    ScratchHolder(const ScratchHolder&) = delete;
+    ScratchHolder& operator=(const ScratchHolder&) = delete;
     ~ScratchHolder() { arena.shutdown(); }
 };
 thread_local ScratchHolder t_scratch;
@@ -450,6 +453,9 @@ void FrameArena::begin_frame() {
 void* BlockArena::alloc(usize size, usize align) {
     GRIM_ASSERTF(is_power_of_two(align), "alignment %zu is not a power of two", align);
     const usize header = align_up(sizeof(Block), kMemMinAlign);
+    // header + size + align must not wrap: such a request can never be met
+    // (without this check the block size wrapped to a tiny allocation).
+    if (size > static_cast<usize>(-1) - header - align) mem_out_of_memory(size, tag_);
     if (head_) {
         u8* data = reinterpret_cast<u8*>(head_) + header;
         const usize data_addr = reinterpret_cast<usize>(data);

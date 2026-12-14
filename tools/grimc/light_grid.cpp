@@ -174,16 +174,23 @@ LightGridResult build_light_grid(const LightGridParams& params, const LightGridC
     if (params.world_bounds.empty()) return result;
     const DVec3 size = params.world_bounds.maxs - params.world_bounds.mins;
     DVec3 cell = params.cell_size;
-    u32 dims[3];
-    for (int iter = 0; iter < 64; ++iter) {
-        u64 total = 1;
+    // Counted in double, with enough steps for float-range bounds (~700): a cell
+    // count above 2^32 must not reach the u32 cast, and the grid must fit.
+    if (!std::isfinite(size.x) || !std::isfinite(size.y) || !std::isfinite(size.z)) return result;
+    double dims_d[3];
+    bool fits = false;
+    for (int iter = 0; iter < 8192 && !fits; ++iter) {
+        double total = 1.0;
         for (int k = 0; k < 3; ++k) {
-            dims[k] = static_cast<u32>(std::max(1.0, std::ceil(size[k] / cell[k])));
-            total *= dims[k];
+            dims_d[k] = std::max(1.0, std::ceil(size[k] / cell[k]));
+            total *= dims_d[k];
         }
-        if (total <= params.max_cells) break;
-        cell = cell * 1.125;
+        fits = total <= static_cast<double>(params.max_cells);
+        if (!fits) cell = cell * 1.125;
     }
+    if (!fits) return result;  // degenerate parameters (cell size or max_cells not positive)
+    u32 dims[3];
+    for (int k = 0; k < 3; ++k) dims[k] = static_cast<u32>(dims_d[k]);
     auto& h = result.header;
     for (int k = 0; k < 3; ++k) {
         h.origin[k] = static_cast<float>(params.world_bounds.mins[k] + cell[k] * 0.5);

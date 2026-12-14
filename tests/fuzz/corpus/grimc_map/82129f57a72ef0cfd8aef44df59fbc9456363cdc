@@ -1,0 +1,11 @@
+{
+"classname" "worldspawn"
+{
+( 0 0 0 ) ( 0 64 0 ) (0 64 -4 )ÿÿÿÿÿÿÿÿÿÿÿÿe 0 0 0 1 1
+}
+}
+{
+"classname" "light_environment"
+"mangle" "2525 2 32""mangle" "30"
+"angle" "90"
+}

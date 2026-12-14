@@ -1,0 +1,2 @@
+resource { type charges   charges 30   reserve 90   recharge_time 2.5 }
+dlight { color 0.55 0.65 1.0  radius 180  time 0.06 }

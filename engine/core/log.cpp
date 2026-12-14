@@ -220,7 +220,8 @@ bool log_open_file(const char* path) {
         s.file = file;
         char date[64] = "unknown date";
         const std::time_t now = std::time(nullptr);
-        if (const std::tm* local = std::localtime(&now)) std::strftime(date, sizeof(date), "%Y-%m-%d %H:%M:%S", local);
+        std::tm local{};
+        if (detail::os_local_time(now, &local)) std::strftime(date, sizeof(date), "%Y-%m-%d %H:%M:%S", &local);
         std::fprintf(file, "Grimoire log opened %s\n", date);
         std::fflush(file);
     }

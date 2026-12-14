@@ -395,6 +395,14 @@ void prepare(const RenderFrame& frame) {
 // Drawing
 // ---------------------------------------------------------------------------
 
+// Uniform slot of the dynamic-light block: the vertex stage in per-vertex
+// programs, the fragment stage in per-pixel ones. sokol-shdc currently gives
+// both slot 2, so `pl ? fs : vs` would be an identical-branch conditional.
+int dlight_uniform_slot(bool per_pixel) {
+    constexpr int kSlots[2] = {UB_model_vs_dlights, UB_model_fs_dlights};
+    return kSlots[per_pixel ? 1 : 0];
+}
+
 void fill_dlights(const InstanceRec& r, Vec3 eye, model_vs_dlights_t* out) {
     std::memset(out, 0, sizeof(*out));
     const DynamicLight* lights = render_dlights();
@@ -493,7 +501,7 @@ void draw_instance(const InstanceRec& r, const Mat4& view_proj, Vec3 eye, DrawPa
     model_vs_dlights_t dl;
     fill_dlights(r, eye, &dl);
     static_assert(sizeof(model_vs_dlights_t) == sizeof(model_fs_dlights_t), "dlight blocks share a layout");
-    sg_apply_uniforms(pl ? UB_model_fs_dlights : UB_model_vs_dlights, sg_range{&dl, sizeof(dl)});
+    sg_apply_uniforms(dlight_uniform_slot(pl), sg_range{&dl, sizeof(dl)});
     model_fs_params_t fs;
     fill_fs_params(r, lighting, &fs);
     sg_apply_uniforms(UB_model_fs_params, sg_range{&fs, sizeof(fs)});
@@ -705,7 +713,7 @@ void stage_props(const RenderFrame& frame, void* user) {
         }
         model_vs_dlights_t dl;
         fill_dlights(tmp, view.origin, &dl);
-        sg_apply_uniforms(pl ? UB_model_fs_dlights : UB_model_vs_dlights, sg_range{&dl, sizeof(dl)});
+        sg_apply_uniforms(dlight_uniform_slot(pl), sg_range{&dl, sizeof(dl)});
         tmp.alpha = 1.0f;
         tmp.flags = 0;
         tmp.team = Vec4();

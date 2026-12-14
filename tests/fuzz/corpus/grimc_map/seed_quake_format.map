@@ -1,0 +1,23 @@
+{
+"classname" "worldspawn"
+{
+( 0 0 0 ) ( 0 64 0 ) ( 64 0 0 ) gb_floor 0 0 0 1 1
+( 0 0 64 ) ( 64 0 64 ) ( 0 64 64 ) gb_floor 0 0 0 1 1
+( 0 0 0 ) ( 0 0 64 ) ( 0 64 0 ) gb_wall 0 0 0 1 1
+( 64 0 0 ) ( 64 64 0 ) ( 64 0 64 ) gb_wall 0 0 0 1 1
+( 0 0 0 ) ( 64 0 0 ) ( 0 0 64 ) *water1 0 0 0 1 1
+( 0 64 0 ) ( 0 64 64 ) ( 64 64 0 ) {grate 0 0 0 1 1
+}
+}
+{
+"classname" "light_environment"
+"_light" "255 255 255 200"
+"pitch" "-45"
+"angle" "30"
+}
+{
+"classname" "light_spot"
+"origin" "32 32 32"
+"_cone" "30"
+"angle" "90"
+}

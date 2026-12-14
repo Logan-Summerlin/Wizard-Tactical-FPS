@@ -20,6 +20,7 @@ public:
     void set_open(bool open);
     bool is_open() const { return overlay_.is_open(); }
     grim::ConsoleOverlay& overlay() { return overlay_; }
+    grim::ConsoleBuffer& buffer() { return buffer_; }
 
 private:
     void submit();

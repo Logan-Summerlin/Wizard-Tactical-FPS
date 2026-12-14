@@ -4,6 +4,7 @@
 #include <cstring>
 #include <unordered_map>
 
+#include "engine/bsp/bsp_map.h"
 #include "engine/bsp/bsp_vis.h"
 #include "engine/bsp/entity_list.h"
 #include "engine/bsp/gbsp_writer.h"
@@ -230,7 +231,8 @@ ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const Mate
     const size_t nfaces = bsp.faces.size();
     std::vector<u32> face_model(nfaces, 0);
     for (size_t m = 0; m < bsp.models.size(); ++m) {
-        for (i32 f = 0; f < bsp.models[m].num_faces; ++f) face_model[static_cast<size_t>(bsp.models[m].first_face + f)] = static_cast<u32>(m);
+        const size_t first = static_cast<size_t>(bsp.models[m].first_face);
+        for (i32 f = 0; f < bsp.models[m].num_faces; ++f) face_model[first + static_cast<size_t>(f)] = static_cast<u32>(m);
     }
     std::vector<FaceLight> face_light(nfaces);
     std::vector<std::vector<DVec3>> polys(nfaces);  // BSP space
@@ -252,7 +254,7 @@ ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const Mate
         while (poly.size() > 1 && length(poly.front() - poly.back()) <= 1e-4) poly.pop_back();
         FaceLight& fl = face_light[fi];
         const u32 mflags = material_flags[mat];
-        const bool special = (ti.flags & q1::kTexSpecial) != 0;
+        const bool special = (static_cast<u32>(ti.flags) & q1::kTexSpecial) != 0;
         const bool no_light = (mflags & (gb::kMatSky | gb::kMatLiquid | gb::kMatNoDraw | gb::kMatFullbright)) != 0;
         u32 layers = 0;
         while (layers < 4 && f.styles[layers] != 255) ++layers;
@@ -751,6 +753,16 @@ ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const Mate
     if (opt.light_grid && !grid_cells.empty()) w.set_light_grid(grid_header, grid_cells);
     grim::Array<u8> file(grim::MemTag::Tools);
     if (const grim::Status s = w.write(file); !s) fail("%s", s.error().message);
+    // Never write a .gbsp the engine rejects: values that are valid floats in
+    // the BSP2 can still overflow once offset or scaled (found by fuzzing:
+    // texture coordinates of a vertex at 4.7e30 became inf).
+    {
+        grim::BspMap check;
+        const grim::Status loaded = check.load(grim::Span<const u8>(file.data(), file.size()), grim::MemTag::Tools);
+        if (!loaded) {
+            fail("%s: converted map fails the engine's validation: %s", opt.name.c_str(), loaded.error().message);
+        }
+    }
     result.file.assign(file.begin(), file.end());
     return result;
 }

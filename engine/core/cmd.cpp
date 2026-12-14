@@ -681,7 +681,7 @@ bool CmdArgs::tokenize(std::string_view line, CmdSource source) {
         line = line.substr(0, kCmdMaxLineLength - 1);
         complete = false;
     }
-    std::memcpy(line_, line.data(), line.size());
+    if (!line.empty()) std::memcpy(line_, line.data(), line.size());  // an empty view may hold nullptr
     line_length_ = static_cast<u32>(line.size());
     line_[line_length_] = '\0';
 
@@ -719,8 +719,8 @@ std::string_view CmdArgs::args_from(u32 index) const {
 // ConCommand
 // ---------------------------------------------------------------------------
 
-ConCommand::ConCommand(const char* name, CmdFn fn, const char* help, u32 flags)
-    : name_(name ? name : ""), help_(help ? help : ""), fn_(fn), flags_(flags) {
+ConCommand::ConCommand(const char* name, CmdFn callback, const char* help, u32 flags)
+    : name_(name ? name : ""), help_(help ? help : ""), fn_(callback), flags_(flags) {
     g_commands.add(this);
 }
 

@@ -110,7 +110,8 @@ public:
     u64 read_u64() {
         const u64 lo = read_bits(32);
         const u64 hi = read_bits(32);
-        return lo | (hi << 32);
+        // A message cut between the halves yields 0, not the low half alone.
+        return error_ ? 0u : (lo | (hi << 32));
     }
     i32 read_i32() { return static_cast<i32>(read_bits(32)); }
     i32 read_signed(u32 bits);

@@ -39,7 +39,7 @@ Image load_image(const std::string& path) {
     img.width = w;
     img.height = h;
     img.source_channels = channels;
-    img.rgba.assign(pixels, pixels + static_cast<size_t>(w) * h * 4);
+    img.rgba.assign(pixels, pixels + static_cast<size_t>(w) * static_cast<size_t>(h) * 4);
     stbi_image_free(pixels);
     if (w <= 0 || h <= 0 || w > 16384 || h > 16384) throw Error(path + ": unsupported image size");
     return img;
@@ -59,7 +59,7 @@ ImageF to_float(const Image& img, bool srgb) {
     f.height = img.height;
     f.rgba.resize(img.rgba.size());
     for (size_t i = 0; i < img.rgba.size(); i += 4) {
-        for (int c = 0; c < 3; ++c) {
+        for (size_t c = 0; c < 3; ++c) {
             f.rgba[i + c] = srgb ? srgb_to_linear(img.rgba[i + c]) : img.rgba[i + c] / 255.0f;
         }
         f.rgba[i + 3] = img.rgba[i + 3] / 255.0f;
@@ -73,7 +73,7 @@ Image to_8bit(const ImageF& f, bool srgb) {
     img.height = f.height;
     img.rgba.resize(f.rgba.size());
     for (size_t i = 0; i < f.rgba.size(); i += 4) {
-        for (int c = 0; c < 3; ++c) {
+        for (size_t c = 0; c < 3; ++c) {
             img.rgba[i + c] = srgb ? linear_to_srgb(f.rgba[i + c])
                                    : static_cast<uint8_t>(std::lround(std::clamp(f.rgba[i + c], 0.0f, 1.0f) * 255.0f));
         }
@@ -168,12 +168,12 @@ ImageF resize_area(const ImageF& img, int w, int h, bool alpha_weighted) {
     ImageF tmp;
     tmp.width = w;
     tmp.height = img.height;
-    tmp.rgba.assign(static_cast<size_t>(w) * img.height * 4, 0.0f);
+    tmp.rgba.assign(static_cast<size_t>(w) * static_cast<size_t>(img.height) * 4, 0.0f);
     resample_axis(img, tmp, true, alpha_weighted);
     ImageF out;
     out.width = w;
     out.height = h;
-    out.rgba.assign(static_cast<size_t>(w) * h * 4, 0.0f);
+    out.rgba.assign(static_cast<size_t>(w) * static_cast<size_t>(h) * 4, 0.0f);
     resample_axis(tmp, out, false, alpha_weighted);
     return out;
 }
@@ -232,7 +232,7 @@ void preserve_alpha_coverage(ImageF& img, float threshold, double target) {
 
 void bleed_colors(Image& img) {
     const int w = img.width, h = img.height;
-    std::vector<uint8_t> known(static_cast<size_t>(w) * h);
+    std::vector<uint8_t> known(static_cast<size_t>(w) * static_cast<size_t>(h));
     size_t unknown = 0;
     double avg[3] = {0, 0, 0};
     size_t opaque = 0;
@@ -240,7 +240,7 @@ void bleed_colors(Image& img) {
         for (int x = 0; x < w; ++x) {
             const uint8_t* p = img.px(x, y);
             const bool k = p[3] >= 128;
-            known[static_cast<size_t>(y) * w + x] = k;
+            known[pixel_index(x, y, w)] = k;
             if (k) {
                 for (int c = 0; c < 3; ++c) avg[c] += p[c];
                 ++opaque;
@@ -255,12 +255,12 @@ void bleed_colors(Image& img) {
         std::vector<uint8_t> next = known;
         for (int y = 0; y < h; ++y) {
             for (int x = 0; x < w; ++x) {
-                if (known[static_cast<size_t>(y) * w + x]) continue;
+                if (known[pixel_index(x, y, w)]) continue;
                 int sum[3] = {0, 0, 0}, n = 0;
                 for (int dy = -1; dy <= 1; ++dy) {
                     for (int dx = -1; dx <= 1; ++dx) {
                         const int nx = (x + dx + w) % w, ny = (y + dy + h) % h;
-                        if (!known[static_cast<size_t>(ny) * w + nx]) continue;
+                        if (!known[pixel_index(nx, ny, w)]) continue;
                         const uint8_t* q = img.px(nx, ny);
                         for (int c = 0; c < 3; ++c) sum[c] += q[c];
                         ++n;
@@ -269,7 +269,7 @@ void bleed_colors(Image& img) {
                 if (n == 0) continue;
                 uint8_t* p = img.px(x, y);
                 for (int c = 0; c < 3; ++c) p[c] = static_cast<uint8_t>((sum[c] + n / 2) / n);
-                next[static_cast<size_t>(y) * w + x] = 1;
+                next[pixel_index(x, y, w)] = 1;
                 --unknown;
             }
         }
@@ -277,7 +277,7 @@ void bleed_colors(Image& img) {
     }
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
-            if (known[static_cast<size_t>(y) * w + x]) continue;
+            if (known[pixel_index(x, y, w)]) continue;
             uint8_t* p = img.px(x, y);
             for (int c = 0; c < 3; ++c) p[c] = static_cast<uint8_t>(std::lround(avg[c] / static_cast<double>(opaque)));
         }

@@ -1,0 +1,17 @@
+{
+"classname" "worldspawn"
+{
+( 0 0 0 ) ( 0 64 0 ) (64 0 0 ) gb_floor 0 0 0 1 1
+( 0 0 64 ) ( 64 0 6 ) ( 64 64 0 ) {grate 0 0 0 1 1
+}
+}
+{
+"classname" "light_environment"
+"_light" "2559999999999999999995 "
+}
+{
+"clas_minligsnam2" "ight_spot"
+"origin" "w32 32 32"
+"_cone" "30"
+"angle" "90"
+}

@@ -245,6 +245,12 @@ bool GameWorld::kill_player(u32 slot) {
 
 u32 GameWorld::console_fire(std::string_view targetname) {
     if (!loaded_ || targetname.empty() || targetname.size() > kMaxNameLength - 1) return 0;
+    // The demo format records printable ASCII target names only (GDEM op
+    // FireTargets): refuse anything else instead of recording an op that makes
+    // the demo unreadable (tests/unit/game/demo_property_test.cpp).
+    for (const char c : targetname) {
+        if (static_cast<unsigned char>(c) < 0x20 || static_cast<unsigned char>(c) >= 0x7F) return 0;
+    }
     note_input();
     if (recorder_) recorder_->on_fire_targets(targetname);
     const u16 name = find_name(targetname);
@@ -267,7 +273,9 @@ bool GameWorld::set_player_cmd(u32 slot, const UserCmd& cmd) {
 void GameWorld::run_tick() {
     if (!loaded_) return;
     note_input();
-    events_.clear();
+    // Drop the previous tick's events; keep those the inputs of this tick
+    // pushed before it ran (console kill / ent_fire, players joining).
+    events_.retain_tick(tick_);
     stats_ = TickStats{};
     const u32 hw = entities_.high_water();
     for (u32 i = 0; i < hw; ++i) {

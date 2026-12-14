@@ -248,7 +248,7 @@ bool bc_decode_image(u8 format, const u8* src, usize src_size, i32 width, i32 he
                     const i32 x = bx * 4 + tx;
                     if (x >= width) break;
                     const usize d = (static_cast<usize>(y) * static_cast<usize>(width) + static_cast<usize>(x)) * channels;
-                    std::memcpy(dst + d, texels + (ty * 4 + tx) * channels, channels);
+                    std::memcpy(dst + d, texels + static_cast<usize>(ty * 4 + tx) * channels, channels);
                 }
             }
         }
@@ -305,6 +305,8 @@ void mip_downsample(const u8* src, i32 width, i32 height, i32 channels, bool srg
     const i32 dh = height > 1 ? height / 2 : 1;
     const SrgbTables& t = srgb_tables();
     const bool colour_srgb = srgb && channels == 4;
+    const usize uw = static_cast<usize>(width);
+    const usize uc = static_cast<usize>(channels);
     for (i32 y = 0; y < dh; ++y) {
         const i32 y0 = y * 2 < height ? y * 2 : height - 1;
         const i32 y1 = y * 2 + 1 < height ? y * 2 + 1 : height - 1;
@@ -312,12 +314,12 @@ void mip_downsample(const u8* src, i32 width, i32 height, i32 channels, bool srg
             const i32 x0 = x * 2 < width ? x * 2 : width - 1;
             const i32 x1 = x * 2 + 1 < width ? x * 2 + 1 : width - 1;
             const u8* s[4] = {
-                src + (static_cast<usize>(y0) * width + x0) * channels,
-                src + (static_cast<usize>(y0) * width + x1) * channels,
-                src + (static_cast<usize>(y1) * width + x0) * channels,
-                src + (static_cast<usize>(y1) * width + x1) * channels,
+                src + (static_cast<usize>(y0) * uw + static_cast<usize>(x0)) * uc,
+                src + (static_cast<usize>(y0) * uw + static_cast<usize>(x1)) * uc,
+                src + (static_cast<usize>(y1) * uw + static_cast<usize>(x0)) * uc,
+                src + (static_cast<usize>(y1) * uw + static_cast<usize>(x1)) * uc,
             };
-            u8* d = dst + (static_cast<usize>(y) * dw + x) * channels;
+            u8* d = dst + (static_cast<usize>(y) * static_cast<usize>(dw) + static_cast<usize>(x)) * uc;
             if (channels == 1) {
                 d[0] = static_cast<u8>((s[0][0] + s[1][0] + s[2][0] + s[3][0] + 2) / 4);
                 continue;
@@ -351,16 +353,16 @@ bool mip_build_chain(const u8* mip0, i32 width, i32 height, i32 channels, bool s
     for (i32 m = 0; m < mips; ++m) {
         const i32 w = (width >> m) > 0 ? (width >> m) : 1;
         const i32 h = (height >> m) > 0 ? (height >> m) : 1;
-        total += static_cast<usize>(w) * h * channels;
+        total += static_cast<usize>(w) * static_cast<usize>(h) * static_cast<usize>(channels);
     }
     *out = Array<u8>(tag);
     out->resize_uninitialized(total);
-    std::memcpy(out->data(), mip0, static_cast<usize>(width) * height * channels);
+    std::memcpy(out->data(), mip0, static_cast<usize>(width) * static_cast<usize>(height) * static_cast<usize>(channels));
     usize offset = 0;
     for (i32 m = 1; m < mips; ++m) {
         const i32 pw = (width >> (m - 1)) > 0 ? (width >> (m - 1)) : 1;
         const i32 ph = (height >> (m - 1)) > 0 ? (height >> (m - 1)) : 1;
-        const usize prev_size = static_cast<usize>(pw) * ph * channels;
+        const usize prev_size = static_cast<usize>(pw) * static_cast<usize>(ph) * static_cast<usize>(channels);
         mip_downsample(out->data() + offset, pw, ph, channels, srgb, out->data() + offset + prev_size);
         offset += prev_size;
     }
@@ -426,7 +428,7 @@ void texture_make_checker(u8* rgba, i32 width, i32 height, i32 square) {
     for (i32 y = 0; y < height; ++y) {
         for (i32 x = 0; x < width; ++x) {
             const bool magenta = ((x / square) + (y / square)) % 2 == 0;
-            u8* p = rgba + (static_cast<usize>(y) * width + x) * 4;
+            u8* p = rgba + (static_cast<usize>(y) * static_cast<usize>(width) + static_cast<usize>(x)) * 4;
             p[0] = magenta ? 255 : 0;
             p[1] = 0;
             p[2] = magenta ? 255 : 0;
@@ -442,6 +444,8 @@ void cube_faces_source_to_api(const u8* const src[6], u8* const dst[6], i32 size
     static const f32 kR[6][3] = {{0, -1, 0}, {0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}};
     static const f32 kT[6][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {1, 0, 0}, {1, 0, 0}};
     const f32 n = static_cast<f32>(size);
+    const usize side = static_cast<usize>(size);
+    const usize uc = static_cast<usize>(channels);
     for (i32 face = 0; face < 6; ++face) {
         for (i32 row = 0; row < size; ++row) {
             for (i32 col = 0; col < size; ++col) {
@@ -468,8 +472,8 @@ void cube_faces_source_to_api(const u8* const src[6], u8* const dst[6], i32 size
                 i32 sy = static_cast<i32>(v * n);
                 sx = sx < 0 ? 0 : (sx >= size ? size - 1 : sx);
                 sy = sy < 0 ? 0 : (sy >= size ? size - 1 : sy);
-                const u8* s_px = src[face] + (static_cast<usize>(sy) * size + sx) * channels;
-                u8* d_px = dst[face] + (static_cast<usize>(row) * size + col) * channels;
+                const u8* s_px = src[face] + (static_cast<usize>(sy) * side + static_cast<usize>(sx)) * uc;
+                u8* d_px = dst[face] + (static_cast<usize>(row) * side + static_cast<usize>(col)) * uc;
                 for (i32 c = 0; c < channels; ++c) d_px[c] = s_px[c];
             }
         }

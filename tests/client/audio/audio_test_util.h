@@ -136,7 +136,7 @@ inline double rms(const Stereo& s, int channel, grim::u32 begin = 0, grim::u32 e
     if (end > s.frames()) end = s.frames();
     double sum = 0.0;
     for (grim::u32 i = begin; i < end; ++i) {
-        const double v = s.data[i * 2 + channel];
+        const double v = s.data[i * 2 + static_cast<grim::u32>(channel)];
         sum += v * v;
     }
     return end > begin ? std::sqrt(sum / (end - begin)) : 0.0;
@@ -147,8 +147,9 @@ inline double hf_energy(const Stereo& s, int channel, grim::u32 begin = 1, grim:
     if (end > s.frames()) end = s.frames();
     if (begin < 1) begin = 1;
     double sum = 0.0;
+    const grim::u32 ch = static_cast<grim::u32>(channel);
     for (grim::u32 i = begin; i < end; ++i) {
-        const double d = s.data[i * 2 + channel] - s.data[(i - 1) * 2 + channel];
+        const double d = s.data[i * 2 + ch] - s.data[(i - 1) * 2 + ch];
         sum += d * d;
     }
     return sum;
@@ -160,7 +161,7 @@ inline double max_jump(const Stereo& s, grim::u32 begin = 1, grim::u32 end = ~0u
     if (begin < 1) begin = 1;
     double m = 0.0;
     for (grim::u32 i = begin; i < end; ++i) {
-        for (int c = 0; c < 2; ++c) {
+        for (grim::u32 c = 0; c < 2; ++c) {
             const double d = std::fabs(s.data[i * 2 + c] - s.data[(i - 1) * 2 + c]);
             if (d > m) m = d;
         }
@@ -172,7 +173,7 @@ inline double max_abs(const Stereo& s, grim::u32 begin = 0, grim::u32 end = ~0u)
     if (end > s.frames()) end = s.frames();
     double m = 0.0;
     for (grim::u32 i = begin; i < end; ++i) {
-        for (int c = 0; c < 2; ++c) m = std::fmax(m, std::fabs(static_cast<double>(s.data[i * 2 + c])));
+        for (grim::u32 c = 0; c < 2; ++c) m = std::fmax(m, std::fabs(static_cast<double>(s.data[i * 2 + c])));
     }
     return m;
 }
@@ -181,8 +182,9 @@ inline double max_abs(const Stereo& s, grim::u32 begin = 0, grim::u32 end = ~0u)
 inline int zero_crossings(const Stereo& s, int channel, grim::u32 begin, grim::u32 end) {
     if (end > s.frames()) end = s.frames();
     int n = 0;
+    const grim::u32 ch = static_cast<grim::u32>(channel);
     for (grim::u32 i = begin + 1; i < end; ++i) {
-        if (s.data[(i - 1) * 2 + channel] < 0.0f && s.data[i * 2 + channel] >= 0.0f) ++n;
+        if (s.data[(i - 1) * 2 + ch] < 0.0f && s.data[i * 2 + ch] >= 0.0f) ++n;
     }
     return n;
 }
@@ -200,6 +202,8 @@ struct AudioFixture {
     grim::AudioListener listener;
 
     explicit AudioFixture(const char* tag = "fx") : dir(tag) {}
+    AudioFixture(const AudioFixture&) = delete;
+    AudioFixture& operator=(const AudioFixture&) = delete;
 
     // Writes a WAV under the content directory (relative path like "sounds/x.wav").
     void add_wav(const std::string& rel, const std::vector<grim::i16>& samples, grim::u32 channels = 1,

@@ -62,6 +62,9 @@ int reduce(f64 x, f64* r) {
     }
     const f64 k = std::floor(x * kTwoOverPi + 0.5);
     *r = (x - k * kPiOver2Hi) - k * kPiOver2Lo;
+    // NaN / +-inf input: r is NaN, so every quadrant yields NaN. Converting
+    // the NaN k to an integer would be undefined behaviour.
+    if (std::isnan(k)) return 0;
     const i64 ki = static_cast<i64>(k);
     return static_cast<int>(ki & 3);
 }
@@ -219,7 +222,9 @@ u32 quantize_range(f32 value, f32 min, f32 max, u32 bits) {
     if (!(value == value)) value = min;
     const f64 t = (static_cast<f64>(clamp(value, min, max)) - min) / (static_cast<f64>(max) - min);
     const f64 q = std::floor(t * steps + 0.5);
-    return static_cast<u32>(q < 0.0 ? 0.0 : (q > steps ? steps : q));
+    // An infinite bound makes t NaN (inf / inf): NaN -> integer is UB, quantise it to 0.
+    if (!(q > 0.0)) return 0;
+    return static_cast<u32>(q > steps ? steps : q);
 }
 
 f32 dequantize_range(u32 value, f32 min, f32 max, u32 bits) {

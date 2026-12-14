@@ -18,7 +18,8 @@ namespace {
 struct BotSlot {
     bool active = false;
     BotBrain brain;
-    grim::FixedString<32> behavior;
+    grim::FixedString<32> behavior;   // effective behavior on this map ("wander" when the route is missing)
+    grim::FixedString<32> requested;  // behavior asked for by bot_add: kept across map changes
 };
 
 struct ServerState {
@@ -106,6 +107,7 @@ void configure_bot(u32 slot, std::string_view behavior) {
     b.active = true;
     b.brain = BotBrain();
     b.behavior.assign(behavior);
+    b.requested.assign(behavior);
     const u64 seed = s.world ? s.world->rng_seed() ^ (0x9E3779B97F4A7C15ull * (slot + 1)) : slot;
     if (behavior == "idle") {
         b.brain.set_idle();
@@ -228,7 +230,9 @@ grim::Status sv_map(std::string_view name) {
     PlayerRecord players[kMaxPlayers];
     const u32 n = collect_players(players);
     grim::FixedString<32> behaviors[kMaxPlayers];
-    for (u32 i = 0; i < n; ++i) behaviors[i] = s.bots[players[i].slot].behavior;
+    // The requested behavior, not the effective one: a route bot that wandered on
+    // a map without its route takes the route again where it exists.
+    for (u32 i = 0; i < n; ++i) behaviors[i] = s.bots[players[i].slot].requested;
     sv_stop_record();
     if (s.world && s.world->loaded() && s.hook) s.hook->on_map_unloading(*s.world);
     if (!s.world) s.world = grim::mem_new<GameWorld>(grim::MemTag::Game);

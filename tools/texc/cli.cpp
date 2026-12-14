@@ -108,11 +108,12 @@ void info(const std::string& path, const std::string& png, std::ostream& out) {
     if (pos != bytes.size()) throw Error(path + ": trailing bytes");
     if (!png.empty()) {
         const int w = h.width, hh = h.height;
-        std::vector<uint8_t> sheet(static_cast<size_t>(w) * mip0.size() * hh * 4);
+        const size_t uw = static_cast<size_t>(w);
+        std::vector<uint8_t> sheet(uw * mip0.size() * static_cast<size_t>(hh) * 4);
         for (size_t face = 0; face < mip0.size(); ++face) {
             for (int y = 0; y < hh; ++y) {
-                std::memcpy(&sheet[(static_cast<size_t>(y) * w * mip0.size() + face * w) * 4], mip0[face].px(0, y),
-                            static_cast<size_t>(w) * 4);
+                std::memcpy(&sheet[(static_cast<size_t>(y) * uw * mip0.size() + face * uw) * 4], mip0[face].px(0, y),
+                            uw * 4);
             }
         }
         if (!stbi_write_png(png.c_str(), w * static_cast<int>(mip0.size()), hh, 4, sheet.data(),

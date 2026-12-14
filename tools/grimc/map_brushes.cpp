@@ -194,7 +194,7 @@ CollisionBuild build_collision(const MapFile& map, const MaterialDb& materials) 
         const EntityRole role = entity_role(e, ei);
         if (role == EntityRole::Point) continue;
         const std::string cls = e.classname();
-        CollisionModel* model = &out.models[0];
+        CollisionModel* model = out.models.data();
         if (role == EntityRole::SubModel) {
             out.models.emplace_back();
             model = &out.models.back();

@@ -282,7 +282,9 @@ void TextBuilder::append_quoted_if_needed(std::string_view text) {
         return;
     }
     append_char('"');
-    for (char c : text) append_char(c == '"' ? '\'' : c);
+    // Quotes would end the argument and a line break the whole command (the
+    // command buffer splits at newlines even inside quotes).
+    for (char c : text) append_char(c == '"' ? '\'' : (c == '\n' || c == '\r') ? ' ' : c);
     append_char('"');
 }
 

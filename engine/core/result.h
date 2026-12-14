@@ -57,9 +57,12 @@ class [[nodiscard]] Result {
     static_assert(!std::is_reference_v<T>, "Result<T&> is not supported; use a pointer");
 
 public:
-    Result(const T& value) : ok_(true) { new (&storage_.value) T(value); }  // NOLINT: implicit success
-    Result(T&& value) : ok_(true) { new (&storage_.value) T(std::move(value)); }  // NOLINT
-    Result(const Error& error) : ok_(false) { new (&storage_.error) Error(error); }  // NOLINT: implicit failure
+    // NOLINTBEGIN(google-explicit-constructor,hicpp-explicit-conversions): implicit by design, so
+    // "return value;" builds a success and "return make_error(...);" a failure.
+    Result(const T& value) : ok_(true) { new (&storage_.value) T(value); }
+    Result(T&& value) : ok_(true) { new (&storage_.value) T(std::move(value)); }
+    Result(const Error& error) : ok_(false) { new (&storage_.error) Error(error); }
+    // NOLINTEND(google-explicit-constructor,hicpp-explicit-conversions)
 
     Result(const Result& other) : ok_(other.ok_) {
         if (ok_) {
@@ -137,6 +140,8 @@ private:
 
     union Storage {
         Storage() {}
+        Storage(const Storage&) = delete;  // Result constructs and destroys the active member itself
+        Storage& operator=(const Storage&) = delete;
         ~Storage() {}
         T value;
         Error error;
@@ -148,7 +153,8 @@ template <>
 class [[nodiscard]] Result<void> {
 public:
     Result() = default;                                   // success
-    Result(const Error& error) : error_(error) {}        // NOLINT: implicit failure
+    // NOLINTNEXTLINE(google-explicit-constructor,hicpp-explicit-conversions): implicit failure by design
+    Result(const Error& error) : error_(error) {}
 
     static Result success() { return Result(); }
 

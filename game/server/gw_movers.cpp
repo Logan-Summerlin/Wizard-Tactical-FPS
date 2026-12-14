@@ -15,6 +15,7 @@
 // pushing until the way is clear.
 #include "engine/core/log.h"
 #include "game/server/gw_internal.h"
+#include "game/shared/mover_push.h"
 
 namespace game {
 
@@ -33,6 +34,7 @@ bool push_mover(GameWorld& w, u32 index, MoverComponent& m, Vec3 new_offset, Ent
     const i32 model = e.brush_model;
     const Vec3 delta = new_offset - m.offset;
     if (model < 0 || (delta.x == 0.0f && delta.y == 0.0f && delta.z == 0.0f)) return true;
+    const Vec3 rider_delta = mover_rider_delta(m.offset, new_offset);  // drift-free (mover_push.h)
     grim::CollisionWorld& col = w.collision();
     col.set_model_origin(static_cast<u32>(model), new_offset);
 
@@ -56,7 +58,7 @@ bool push_mover(GameWorld& w, u32 index, MoverComponent& m, Vec3 new_offset, Ent
         }
         if (!rider && !overlap) continue;
         moved[count++] = Moved{slot, p->pm.origin};
-        p->pm.origin += delta;
+        p->pm.origin += rider ? rider_delta : delta;
         const grim::TraceResult t = col.trace(p->pm.origin, p->pm.origin, mins, maxs, grim::gbsp::kMaskPlayerSolid);
         if (t.start_solid || t.all_solid) {
             *blocker = w.player_handle(slot);

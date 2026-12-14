@@ -179,8 +179,8 @@ std::vector<BarVertex> bar_vertices() {
             BarVertex bv{};
             bv.pos = Vec3(cx[c], cy[c], zs[r]);
             bv.normal = normalize(Vec3(cx[c], cy[c], 0));
-            bv.uv[0] = r / 4.0f;
-            bv.uv[1] = c / 4.0f;
+            bv.uv[0] = static_cast<float>(r) / 4.0f;
+            bv.uv[1] = static_cast<float>(c) / 4.0f;
             if (r < 2) {
                 bv.joints[0] = 1;
                 bv.weights[0] = 1.0f;
@@ -310,6 +310,9 @@ fsys::path scratch_dir(const char* tag) {
     // Removed when the test binary exits.
     struct Cleanup {
         std::vector<fsys::path> dirs;
+        Cleanup() = default;
+        Cleanup(const Cleanup&) = delete;
+        Cleanup& operator=(const Cleanup&) = delete;
         ~Cleanup() {
             std::error_code ec;
             for (const fsys::path& d : dirs) fsys::remove_all(d, ec);
@@ -510,7 +513,7 @@ TEST_CASE("modelc: animation sampling matches the glTF clips") {
     Pose pose;
     // LINEAR: key times and a frame between keys (glTF slerp).
     for (int frame : {0, 7, 15, 30}) {
-        const f32 t = frame / 30.0f;
+        const f32 t = static_cast<f32>(frame) / 30.0f;
         sample_anim(m, static_cast<u32>(bend), t, false, pose);
         const f32 deg = 90.0f * t;
         CHECK(quat_angle_deg(pose.rotation[tip], to_engine(tip_key(deg))) < 0.02f);

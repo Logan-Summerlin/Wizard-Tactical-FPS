@@ -83,7 +83,7 @@ inline const SoundRolloff& sound_rolloff(SoundClass cls) {
 inline i32 sound_class_rank(SoundClass cls) {
     switch (cls) {
         case SoundClass::World: return 0;
-        case SoundClass::Footstep: return 1;
+        case SoundClass::Footstep:
         case SoundClass::Spell: return 1;
         case SoundClass::Voice: return 2;
         case SoundClass::Ui: return 3;

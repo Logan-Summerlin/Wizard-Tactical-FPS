@@ -44,9 +44,11 @@
 #include "engine/net/peer_table.h"
 #include "engine/net/transport.h"
 
+// NOLINTBEGIN(bugprone-reserved-identifier): forward declarations must use ENet's own struct tags
 struct _ENetHost;
 struct _ENetPeer;
 struct _ENetPacket;
+// NOLINTEND(bugprone-reserved-identifier)
 
 namespace grim {
 
@@ -71,6 +73,8 @@ class EnetTransport final : public Transport {
 public:
     explicit EnetTransport(const EnetTransportConfig& config = EnetTransportConfig{});
     ~EnetTransport() override;
+    EnetTransport(const EnetTransport&) = delete;
+    EnetTransport& operator=(const EnetTransport&) = delete;
 
     const EnetTransportConfig& config() const { return config_; }
 

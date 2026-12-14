@@ -325,7 +325,8 @@ public:
     // "kill": the player dies now (self-inflicted, ignores god). False if not alive.
     bool kill_player(u32 slot);
     // "ent_fire": uses every entity whose targetname is `targetname` (activator
-    // none). Returns the number of entities used (0 for an unknown name).
+    // none). Returns the number of entities used (0 for an unknown name; names
+    // with non-printable characters are refused: demos cannot record them).
     u32 console_fire(std::string_view targetname);
 
     // Simulates one 64 Hz tick (see the order above). Never allocates.
@@ -454,6 +455,10 @@ public:
     void mover_close(EntityHandle h, EntityHandle activator);
 
     // -- Presentation / replication -----------------------------------------------------------------
+    // Events of the tick being (or last) simulated: those pushed by run_tick()
+    // and those pushed by the inputs applied before it (console kill /
+    // ent_fire, players joining: GameEvent::tick == that tick). run_tick()
+    // drops the events of earlier ticks.
     const EventList& events() const { return events_; }
     EventList& events() { return events_; }
     // Adds an event of this tick (nullptr when the list is full).

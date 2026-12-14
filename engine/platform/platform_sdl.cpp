@@ -53,8 +53,6 @@ WindowState& window_state() {
 
 namespace {
 
-using platform_detail::window_state;
-
 struct PlatformState {
     bool initialized = false;
     bool relative_mouse = false;
@@ -80,7 +78,7 @@ Key key_from_scancode_named(SDL_Scancode sc) {
     switch (sc) {
         case SDL_SCANCODE_GRAVE: return KEY_BACKQUOTE;  // console key on every layout
         case SDL_SCANCODE_TAB: return KEY_TAB;
-        case SDL_SCANCODE_RETURN: return KEY_ENTER;
+        case SDL_SCANCODE_RETURN:
         case SDL_SCANCODE_RETURN2: return KEY_ENTER;
         case SDL_SCANCODE_ESCAPE: return KEY_ESCAPE;
         case SDL_SCANCODE_SPACE: return KEY_SPACE;
@@ -151,8 +149,8 @@ Key key_from_scancode_us(SDL_Scancode sc) {
         case SDL_SCANCODE_EQUALS: return KEY_EQUALS;
         case SDL_SCANCODE_LEFTBRACKET: return KEY_LEFTBRACKET;
         case SDL_SCANCODE_RIGHTBRACKET: return KEY_RIGHTBRACKET;
-        case SDL_SCANCODE_BACKSLASH: return KEY_BACKSLASH;
-        case SDL_SCANCODE_NONUSBACKSLASH: return KEY_BACKSLASH;
+        case SDL_SCANCODE_BACKSLASH:
+        case SDL_SCANCODE_NONUSBACKSLASH:
         case SDL_SCANCODE_NONUSHASH: return KEY_BACKSLASH;
         case SDL_SCANCODE_SEMICOLON: return KEY_SEMICOLON;
         case SDL_SCANCODE_APOSTROPHE: return KEY_APOSTROPHE;

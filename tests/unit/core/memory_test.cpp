@@ -1,6 +1,7 @@
 // Tests for engine/core/memory.h.
 #include <doctest.h>
 
+#include <algorithm>
 #include <cstring>
 #include <initializer_list>
 #include <string>
@@ -52,7 +53,7 @@ TEST_CASE("mem_alloc honours large alignments and zero sizes") {
 TEST_CASE("mem_realloc preserves contents and tag") {
     const MemStats before = mem_stats(MemTag::UI);
     char* p = static_cast<char*>(mem_alloc(8, 16, MemTag::UI));
-    std::memcpy(p, "grimoire", 8);
+    std::copy_n("grimoire", 8, p);  // 8 raw bytes, no terminator (the block is 8 bytes)
     p = static_cast<char*>(mem_realloc(p, 64, 16, MemTag::Core));  // tag of the block wins
     REQUIRE(p);
     CHECK(std::memcmp(p, "grimoire", 8) == 0);
@@ -190,6 +191,7 @@ TEST_CASE("Arena over a caller buffer and zeroed allocation") {
     for (int i = 0; i < 32; ++i) CHECK(p[i] == 0);
     Arena moved = std::move(arena);
     CHECK(moved.used() >= 32);
+    // NOLINTNEXTLINE(bugprone-use-after-move, clang-analyzer-cplusplus.Move): checks the documented moved-from state
     CHECK_FALSE(arena.initialized());
 }
 

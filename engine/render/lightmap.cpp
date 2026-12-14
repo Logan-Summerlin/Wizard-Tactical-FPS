@@ -286,7 +286,7 @@ void lightmaps_update(bool force) {
     // r_lightstyle_budget luxels per frame (0 = unlimited; the initial build
     // after a load is never limited).
     const i32 budget_cvar = r_lightstyle_budget.i();
-    const u64 budget = (full || budget_cvar <= 0) ? ~0ull : static_cast<u64>(budget_cvar);
+    const u64 budget = (full || budget_cvar <= 0) ? ~static_cast<u64>(0) : static_cast<u64>(budget_cvar);
     u32 faces_done = 0;
     u32 luxels = 0;
     {

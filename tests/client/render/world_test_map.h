@@ -238,8 +238,8 @@ inline Rooms build_rooms(MapData& d) {
     d.set_lightmap(r.a_floor_1, 1, 1, 1, 2, 2, {0, 1}, [](uint32_t l, uint32_t, uint32_t, uint32_t) {
         return uint8_t(l == 0 ? 64 : 32);
     });
-    d.set_lightmap(r.a_floor_wall_p1, 1, 5, 1, 2, 2, {0, 2}, [](uint32_t l, uint32_t, uint32_t, uint32_t) {
-        return uint8_t(l == 0 ? 64 : 64);
+    d.set_lightmap(r.a_floor_wall_p1, 1, 5, 1, 2, 2, {0, 2}, [](uint32_t, uint32_t, uint32_t, uint32_t) {
+        return uint8_t(64);  // both styles at 64
     });
 
     // Tree.

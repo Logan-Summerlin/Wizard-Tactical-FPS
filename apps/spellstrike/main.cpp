@@ -21,6 +21,10 @@
 //                        <userdir>/benchmarks/<name>.json and quits
 //   +cmd args ...        console commands run after the configs, e.g.
 //                        +wait 5 +screenshot +wait 2 +quit, +map gb_box
+//   -gfxdebug | -nogfxdebug   graphics API validation (default on in
+//                        GRIM_GFX_VALIDATION builds; engine/render/render.h)
+//   -gfxstrict           exit code 3 when any graphics validation error was
+//                        counted (r_gfx_selftest triggers one)
 // Console: `map <name>` (see app_viewer.h for the viewer and benchmark
 // commands), `fs_adddir <dir>` (mount another game directory at run time).
 #include <algorithm>
@@ -331,6 +335,7 @@ int main(int argc, char** argv) {
             if (app::viewer_map_loaded()) {
                 app::viewer_frame(static_cast<f32>(dt > 0.25 ? 0.25 : dt), render_width(), render_height(), smoothed_ms);
             } else {
+                // NOLINTNEXTLINE(readability-suspicious-call-argument): the frame start time is the scene's clock
                 app::scene_draw(render_width(), render_height(), frame_start, smoothed_ms);
             }
         }
@@ -368,10 +373,11 @@ int main(int argc, char** argv) {
     app::scene_shutdown();
     console.shutdown();
     render_shutdown();
+    const int exit_code = render_gfx_exit_code(0);  // 3 under -gfxstrict with validation errors
     window_destroy();
     platform_shutdown();
     fs_shutdown();
     log_close_file();
     memory_shutdown();
-    return 0;
+    return exit_code;
 }

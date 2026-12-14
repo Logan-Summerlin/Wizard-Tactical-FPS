@@ -21,6 +21,13 @@ void cmd_toggleconsole(const CmdArgs& args) {
     if (g_console) g_console->toggle();
 }
 
+// As in the client: render tests clear the start-up lines (driver strings)
+// before printing deterministic console text.
+void cmd_clear(const CmdArgs& args) {
+    GRIM_UNUSED(args);
+    if (g_console) g_console->buffer().clear();
+}
+
 }  // namespace
 
 bool Console::init_buffer() {
@@ -35,6 +42,7 @@ void Console::init_overlay(FontHandle font, const char* version) {
     overlay_.set_version(version);
     stage_ = render_register_stage("console", kRenderStageConsole, stage_console, this);
     if (!cmd_exists("toggleconsole")) cmd_register("toggleconsole", cmd_toggleconsole, "Opens or closes the console");
+    if (!cmd_exists("clear")) cmd_register("clear", cmd_clear, "Clears the console scrollback");
 }
 
 void Console::shutdown() {

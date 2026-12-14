@@ -158,13 +158,13 @@ TEST_CASE("audio: per-frame calls never touch the heap") {
 
     grim::mem_begin_frame();
     for (int frame = 0; frame < 120; ++frame) {
-        grim::PlayParams p = grim::PlayParams::at({100.0f + frame, 50.0f, 0.0f});
+        grim::PlayParams p = grim::PlayParams::at({100.0f + static_cast<float>(frame), 50.0f, 0.0f});
         p.loop = (frame % 3) == 0;
         const grim::VoiceHandle h = grim::sound_play(tone, p);
         grim::sound_set_position(h, {200.0f, -50.0f, 10.0f});
         grim::sound_set_volume(h, 0.7f);
         if (frame % 5 == 0) grim::sound_stop(h);
-        fx.listener = grim::audio_listener_from_angles({0.0f, 0.0f, 0.0f}, grim::Angles(0.0f, frame * 3.0f, 0.0f));
+        fx.listener = grim::audio_listener_from_angles({0.0f, 0.0f, 0.0f}, grim::Angles(0.0f, static_cast<float>(frame) * 3.0f, 0.0f));
         grim::audio_request_occlusion_update();
         fx.update();
         float block[800 * 2];

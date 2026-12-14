@@ -435,7 +435,7 @@ Handle load_source_cube(const char* key, u32 flags, MemTag tag, bool* found) {
     usize face_offset = 0;
     for (i32 m = 0; m < mips; ++m) {
         const i32 ms = (size >> m) > 0 ? (size >> m) : 1;
-        const usize bytes = static_cast<usize>(ms) * ms * 4;
+        const usize bytes = static_cast<usize>(ms) * static_cast<usize>(ms) * 4;
         for (int f = 0; f < 6; ++f) packed.append(Span<const u8>(chains[f].data() + face_offset, bytes));
         face_offset += bytes;
     }
@@ -602,7 +602,7 @@ Handle make_builtin(const char* name, i32 w, i32 h, const u8* rgba, i32 mips_fro
     Array<u8> chain(MemTag::Temp);
     i32 mips = 1;
     const u8* data = rgba;
-    usize size = static_cast<usize>(w) * h * 4;
+    usize size = static_cast<usize>(w) * static_cast<usize>(h) * 4;
     if (mips_from_chain && mip_build_chain(rgba, w, h, 4, true, 0, MemTag::Temp, &chain, &mips)) {
         data = chain.data();
         size = chain.size();
@@ -828,7 +828,7 @@ TextureHandle texture_create_dynamic(i32 width, i32 height, TexturePixelFormat f
     TextureRecord* r = s.textures.get(h);
     if (!r) return TextureHandle{};
     // Staging: one full texture's worth of rows per frame (rows padded to 4 bytes).
-    const usize row = (static_cast<usize>(width) * bpp + 3) & ~static_cast<usize>(3);
+    const usize row = (static_cast<usize>(width) * static_cast<usize>(bpp) + 3) & ~static_cast<usize>(3);
     r->staging_size = row * static_cast<usize>(height);
     sg_buffer_desc bd{};
     bd.size = r->staging_size;
@@ -868,7 +868,7 @@ bool texture_update(TextureHandle texture, i32 x, i32 y, i32 width, i32 height, 
         r->staging_used = 0;
     }
     const i32 bpp = r->info.format == SG_PIXELFORMAT_R8 ? 1 : 4;
-    const usize tight = static_cast<usize>(width) * bpp;
+    const usize tight = static_cast<usize>(width) * static_cast<usize>(bpp);
     const usize row = (tight + 3) & ~static_cast<usize>(3);
     const usize bytes = row * static_cast<usize>(height);
     if (r->staging_used + bytes > r->staging_size || s.pending.full()) {
@@ -892,7 +892,8 @@ bool texture_update(TextureHandle texture, i32 x, i32 y, i32 width, i32 height, 
         u8* tmp = static_cast<u8*>(scratch.alloc(bytes, 16));
         if (tmp) {
             for (i32 yy = 0; yy < height; ++yy) {
-                std::memcpy(tmp + static_cast<usize>(yy) * row, static_cast<const u8*>(pixels) + yy * pitch, tight);
+                const usize r_index = static_cast<usize>(yy);
+                std::memcpy(tmp + r_index * row, static_cast<const u8*>(pixels) + r_index * pitch, tight);
             }
             sg_write_buffer_desc wd{};
             wd.src.data = sg_range{tmp, bytes};
@@ -902,7 +903,7 @@ bool texture_update(TextureHandle texture, i32 x, i32 y, i32 width, i32 height, 
         } else {
             for (i32 yy = 0; yy < height; ++yy) {
                 sg_write_buffer_desc wd{};
-                wd.src.data = sg_range{static_cast<const u8*>(pixels) + yy * pitch, tight};
+                wd.src.data = sg_range{static_cast<const u8*>(pixels) + static_cast<usize>(yy) * pitch, tight};
                 wd.dst.buffer = r->staging;
                 wd.dst.offset = r->staging_used + static_cast<usize>(yy) * row;
                 sg_write_buffer_transient(&wd);

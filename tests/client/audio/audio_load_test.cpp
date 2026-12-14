@@ -274,7 +274,7 @@ TEST_CASE("audio: corrupt and hostile sound data never crashes") {
     // Lying header fields: zero/huge channel counts, zero rate, giant data size.
     auto patched = [&](size_t offset, grim::u32 value, int bytes) {
         std::vector<grim::u8> b = good;
-        for (int i = 0; i < bytes; ++i) b[offset + i] = static_cast<grim::u8>((value >> (8 * i)) & 0xFF);
+        for (int i = 0; i < bytes; ++i) b[offset + static_cast<size_t>(i)] = static_cast<grim::u8>((value >> (8 * i)) & 0xFF);
         return b;
     };
     const std::vector<std::vector<grim::u8>> lies = {

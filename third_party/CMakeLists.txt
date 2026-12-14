@@ -33,6 +33,20 @@ file(GLOB _enet_srcs "${TP}/enet/*.c")
 add_library(tp_enet STATIC ${_enet_srcs})
 target_include_directories(tp_enet SYSTEM PUBLIC "${TP}/enet/include")
 grim_third_party_flags(tp_enet)
+if(GRIM_FUZZ)
+    # Suppression (reason): ENet 1.3.18 protocol.c has two UB idioms that
+    # Clang's UBSan reports and that abort under -fno-sanitize-recover, where
+    # tools/ci/ubsan.supp cannot apply: a hand-rolled offsetof,
+    # &((ENetProtocolHeader *) 0)->sentTime (lines 1021, 1031, 1683; reported
+    # as "member access within null pointer" by the null check, and at -O1+
+    # also by object-size), and 1 << 31 on int in the window bitmasks
+    # (shift-base; see ubsan.supp). Both are constant-folded / well-defined in
+    # practice on every target compiler, and vendored code is not patched
+    # (VERSIONS.md). Only these checks are off, only for this file; ASan still
+    # traps null dereferences and out-of-bounds accesses there.
+    set_source_files_properties("${TP}/enet/protocol.c" PROPERTIES
+                                COMPILE_OPTIONS "-fno-sanitize=null,object-size,shift-base")
+endif()
 if(WIN32)
     target_link_libraries(tp_enet PUBLIC ws2_32 winmm)
 else()
@@ -92,6 +106,17 @@ if(GRIM_BUILD_CLIENT)
     add_library(tp_sokol STATIC "${TP}/sokol/grim_sokol_impl.c")
     target_include_directories(tp_sokol SYSTEM PUBLIC "${TP}/sokol")
     grim_third_party_flags(tp_sokol)
+    # Graphics API validation (engine/render/render.cpp counts what sokol logs):
+    #   SOKOL_DEBUG               the validation layer, also in optimised builds
+    #                             (sokol enables it by itself when NDEBUG is not set);
+    #   SOKOL_VALIDATE_NON_FATAL  a failed check logs its error item and skips the
+    #                             call instead of a VALIDATION_FAILED panic, so the
+    #                             error is counted and -gfxstrict turns it into the
+    #                             exit code (other panics still abort).
+    if(GRIM_GFX_VALIDATION)
+        target_compile_definitions(tp_sokol PRIVATE SOKOL_DEBUG)
+    endif()
+    target_compile_definitions(tp_sokol PRIVATE SOKOL_VALIDATE_NON_FATAL)
     if(GRIM_GFX_BACKEND STREQUAL "D3D11")
         target_compile_definitions(tp_sokol PUBLIC SOKOL_D3D11=1)
         target_link_libraries(tp_sokol PUBLIC d3d11 dxgi dxguid)

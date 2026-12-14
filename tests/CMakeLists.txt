@@ -96,3 +96,9 @@ if(GRIM_BUILD_CLIENT)
         set_tests_properties(client_${_mod} PROPERTIES WORKING_DIRECTORY "${GRIM_ROOT_DIR}")
     endforeach()
 endif()
+
+# --- fuzz targets: corpus/regression replay in every build (tests/fuzz/README.md)
+add_subdirectory(fuzz)
+
+# --- micro-benchmarks: bench_smoke ctests; timings via tools/ci/bench.py (tests/bench/README.md)
+add_subdirectory(bench)

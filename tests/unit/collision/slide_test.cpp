@@ -177,7 +177,7 @@ TEST_CASE("edge bevels: boxes slide past an octahedron's slanted edges exactly")
         CHECK_FALSE(tr.hit());
         // Cross-check with the exact separating-axis test along the path.
         for (int k = 0; k <= 20; ++k) {
-            const Vec3 p = lerp(s, e, k / 20.0f);
+            const Vec3 p = lerp(s, e, static_cast<f32>(k) / 20.0f);
             CHECK(penetration(refs[0], p, mins, maxs) <= 0.0);
         }
     }
@@ -202,11 +202,11 @@ TEST_CASE("stairs: stepping traces find each tread") {
     REQUIRE(w.build(b.data()).ok());
     for (int i = 0; i < 8; ++i) {
         // Trace a narrow box down onto the middle of step i.
-        const f32 x = 16.0f * i + 8.0f;
+        const f32 x = 16.0f * static_cast<f32>(i) + 8.0f;
         const TraceResult tr = w.trace(Vec3(x, 0, 300), Vec3(x, 0, -10), Vec3(-2, -2, 0), Vec3(2, 2, 8),
                                        gbsp::kMaskPlayerSolid);
         REQUIRE(tr.hit());
-        CHECK(approx(tr.end_pos.z, 16.0f * (i + 1) + kEps, 1e-4f));
+        CHECK(approx(tr.end_pos.z, 16.0f * static_cast<f32>(i + 1) + kEps, 1e-4f));
         CHECK(tr.brush == static_cast<i32>(b.global_brush_index(0, static_cast<u32>(i + 1))));
     }
     // Walking into the first step's riser is blocked by an 16-unit face.

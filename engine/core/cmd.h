@@ -99,7 +99,7 @@ using CmdFn = void (*)(const CmdArgs& args);
 // Statically registered command. `name` and `help` must have static storage.
 class ConCommand {
 public:
-    ConCommand(const char* name, CmdFn fn, const char* help, u32 flags = 0);
+    ConCommand(const char* name, CmdFn callback, const char* help, u32 flags = 0);
     ~ConCommand();
     ConCommand(const ConCommand&) = delete;
     ConCommand& operator=(const ConCommand&) = delete;

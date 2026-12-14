@@ -1,0 +1,48 @@
+// Replay golden scenarios (tests/golden/replay/README.md): programmatic
+// in-memory maps plus input drivers (route bots, scripted players, console
+// inputs). A driver produces the inputs of a live run; the run is recorded
+// as a GDEM demo through the normal DemoRecorder, and the committed demo is
+// what the regression test replays.
+#pragma once
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "replay_test_util.h"
+
+namespace rtest {
+
+// One purpose of a scenario, checked on the live run (a scenario that no
+// longer exercises what it is meant to must be redesigned, not re-recorded).
+struct Coverage {
+    std::string what;
+    bool ok = false;
+    std::string detail;
+};
+
+class Driver {
+public:
+    virtual ~Driver() = default;
+    // Tick 0, before the recorder attaches: add the players the demo header lists.
+    virtual void start(game::GameWorld& w) = 0;
+    // Inputs of the tick about to run (w.tick()): commands, joins, leaves, console actions.
+    virtual void inputs(game::GameWorld& w) = 0;
+    // After each run_tick: watch events and state for coverage.
+    virtual void observe(const game::GameWorld& w) = 0;
+    virtual void coverage(std::vector<Coverage>& out) const = 0;
+};
+
+struct Scenario {
+    const char* name;      // golden file stem (tests/golden/replay/<name>.gdem / .checkpoints)
+    const char* map_name;  // in-memory map name recorded in the demo
+    const char* covers;    // one line for the README / logs
+    u32 ticks;             // <= 15 s (960 ticks)
+    std::vector<u8> (*build_map)();
+    std::unique_ptr<Driver> (*make_driver)();
+};
+
+const std::vector<Scenario>& scenarios();
+const Scenario* find_scenario(const std::string& name);
+
+}  // namespace rtest

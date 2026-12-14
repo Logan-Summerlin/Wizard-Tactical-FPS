@@ -1,0 +1,7 @@
+m$el êÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿ// blockout.gqc -e-g nerated by tnt_gen/generate_assets.py. Do ns 3.5 7.3 1.4 }
+    hitbox { bone upper_arÿÿÿÿÿÿÿ,ÿÿÿÿÿÿÿÿÿÿÿm_r  group arm  mins -4.1 -11 -2.8  maxs 4.1 2.9 4.3 }
+    hitbox { bone forearm_‹‹‹‹‹‹‹«‹‹›‹‹r  group arm  mins -2.3 -10.2 -2  maxs 2.3 0 2 }
+    hitbox { bone hand_rXXXXXXXXXXXXXchestXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX  group arm  mins -1.9 -7.3 -1.4  maxs 3.5 0.3 1.4 }
+    hitbox { bone thigh_lÿÿÿÿÿÿÿÿÿÿÿ#ÿÿÿÿÿÿÿ  group leg  mins -8.5 -4.1 -16.5  maxs 4.7 4.1 -1.5 }
+    hitbox { bone shin_l  group le****/ 0.
+}

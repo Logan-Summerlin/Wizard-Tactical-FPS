@@ -64,6 +64,7 @@ RunStats run(ClockSync& sync, const SimulatedLink& link, const std::vector<Simul
     f64 previous_interp = -1e300;
     f64 error_sum = 0.0;
     int measured = 0;
+    // NOLINTNEXTLINE(clang-analyzer-security.FloatLoopCounter): a 120 Hz client loop accumulating dt is the scenario
     for (f64 t = start; t < end; t += 1.0 / 120.0) {
         while (next < arrivals.size() && arrivals[next].local_time <= t) {
             sync.add_sample(arrivals[next].tick, arrivals[next].local_time);

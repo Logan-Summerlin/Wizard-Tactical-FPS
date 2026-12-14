@@ -23,7 +23,7 @@ usize str_append(char* dst, usize cap, std::string_view src);
 // printf into dst. Returns the number of chars written (excluding the
 // terminator; truncated output returns cap-1).
 usize str_format(char* dst, usize cap, const char* fmt, ...) GRIM_PRINTF_FMT(3, 4);
-usize str_formatv(char* dst, usize cap, const char* fmt, va_list args);
+usize str_formatv(char* dst, usize cap, const char* fmt, va_list args) GRIM_PRINTF_FMT(3, 0);
 // Shortest "%g"-style text that parses back to exactly `value` ("0.1", "800",
 // "1e+30"). Returns the length.
 usize str_format_float(char* dst, usize cap, f32 value);
@@ -80,9 +80,10 @@ public:
     void append(std::string_view text);
     void append_char(char c);
     void appendf(const char* fmt, ...) GRIM_PRINTF_FMT(2, 3);
-    void appendfv(const char* fmt, va_list args);
+    void appendfv(const char* fmt, va_list args) GRIM_PRINTF_FMT(2, 0);
     // Appends text surrounded by double quotes when it is empty or contains
-    // whitespace, quotes or ';' (inner quotes become single quotes).
+    // whitespace, quotes, ';' or "//" (inner quotes become single quotes and
+    // line breaks spaces, so the text stays one command argument).
     void append_quoted_if_needed(std::string_view text);
     void clear();
     void reserve(usize capacity) { chars_.reserve(capacity + 1); }

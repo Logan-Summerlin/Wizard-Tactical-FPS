@@ -598,7 +598,7 @@ int16_t snorm16(double v) { return static_cast<int16_t>(std::lround(std::clamp(v
 
 void copy_name(char* dst, size_t cap, const std::string& src) {
     std::memset(dst, 0, cap);
-    std::memcpy(dst, src.data(), std::min(src.size(), cap - 1));
+    std::copy_n(src.data(), std::min(src.size(), cap - 1), dst);  // the memset leaves a terminator
 }
 
 // ---------------------------------------------------------------------------
@@ -791,8 +791,9 @@ std::vector<uint8_t> compile_model(const CompileOptions& options, CompileReport*
     } else {
         int max_index = -1;
         for (const GqcLod& l : spec.lods) max_index = std::max(max_index, l.index);
-        lod_instances.resize(static_cast<size_t>(max_index + 1));
-        lod_heights.assign(static_cast<size_t>(max_index + 1), -1.0);
+        const int lod_count = max_index + 1;
+        lod_instances.resize(static_cast<size_t>(lod_count));
+        lod_heights.assign(static_cast<size_t>(lod_count), -1.0);
         for (const GqcLod& l : spec.lods) {
             const cgltf_mesh* found = nullptr;
             for (size_t m = 0; m < data->meshes_count && !found; ++m) {

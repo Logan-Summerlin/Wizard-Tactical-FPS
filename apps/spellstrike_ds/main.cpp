@@ -3,7 +3,7 @@
 //
 //   spellstrike_ds [-basedir <dir>] [-userdir <dir>] [-content <dir>] [-dev]
 //                  [-port N] [-ip <address>] [-nonet]
-//                  [-ticks N] [-fast] [-log <file>] [+exec server.cfg] [+map ashford_gb] [+<command> ...]
+//                  [-ticks N] [-fast] [-stats N] [-log <file>] [+exec server.cfg] [+map ashford_gb] [+<command> ...]
 //
 //   -basedir   game directory (default <exe_dir>/../base)
 //   -userdir   per-user directory for demos/logs (default ~/.local/share/spellstrike, %APPDATA%/Spellstrike)
@@ -14,6 +14,8 @@
 //   -nonet     no networking (offline simulation, demo generation)
 //   -ticks N   run N server ticks (loop iterations), then quit (tests, CI)
 //   -fast      run ticks back to back without real-time pacing (headless demo generation)
+//   -stats N   every N seconds log one "ds: stats:" line (key=value: tick time, allocating
+//              ticks, tracked heap and resident memory of the interval; tools/ci/soak.py)
 //   -log       also write the log to a file
 //
 // The loop runs at a fixed 64 Hz: each iteration reads console lines from
@@ -27,6 +29,7 @@
 // game host's (sv_frame).
 #include <cstdio>
 
+#include "engine/core/tick_pacer.h"
 #include "apps/spellstrike_ds/ds_sys.h"
 #include "engine/core/cmd.h"
 #include "engine/core/cmdline.h"
@@ -52,7 +55,8 @@ grim::ConCommand g_exit_cmd("exit", cmd_quit, "Stops the server");
 void print_usage() {
     std::printf(
         "usage: spellstrike_ds [-basedir <dir>] [-userdir <dir>] [-content <dir>] [-dev] [-port N] [-ip <addr>]\n"
-        "                      [-nonet] [-ticks N] [-fast] [-log <file>] [+exec server.cfg] [+map <name>] [+<command> ...]\n");
+        "                      [-nonet] [-ticks N] [-fast] [-stats N] [-log <file>] [+exec server.cfg] [+map <name>]\n"
+        "                      [+<command> ...]\n");
 }
 
 }  // namespace
@@ -175,9 +179,19 @@ int main(int argc, char** argv) {
     grim::cmdline_plus_commands(plus);
     if (!plus.empty()) grim::cbuf_add_text(plus.view(), grim::CmdSource::CommandLine);
 
-    // Fixed 64 Hz loop.
-    const grim::f64 dt = grim::kTickSeconds;
-    grim::f64 next = grim::time_seconds();
+    // Periodic stats (-stats N seconds): one key=value line per interval.
+    const grim::i32 stats_seconds = grim::cmdline_int("-stats", 0);
+    const grim::u64 stats_every = stats_seconds > 0 ? static_cast<grim::u64>(stats_seconds) * grim::kTickRate : 0;
+    TickHistogram interval_histogram;
+    TickHistogram run_histogram;  // every tick since start (not reset on map changes)
+    grim::u64 interval_alloc_ticks = 0;
+    grim::f64 interval_max_ms = 0.0;
+    grim::f64 interval_total_ms = 0.0;
+    const grim::f64 start_time = grim::time_seconds();
+
+    // Fixed 64 Hz loop (engine/core/tick_pacer.h).
+    grim::TickPacer pacer;
+    pacer.start(grim::time_seconds());
     grim::u64 iterations = 0;
     grim::u64 behind_warnings = 0;
     grim::u64 alloc_ticks = 0;  // ticks after the first second of a map that allocated
@@ -195,25 +209,55 @@ int main(int argc, char** argv) {
         if (game::sv_running()) {
             game::sv_frame();
             const game::ServerTiming& t = game::sv_timing();
-            if (t.ticks > static_cast<grim::u64>(grim::kTickRate) && t.last_allocs > 0) ++alloc_ticks;
+            const bool allocated = t.ticks > static_cast<grim::u64>(grim::kTickRate) && t.last_allocs > 0;
+            if (allocated) ++alloc_ticks;
             if (t.ticks != histogram_ticks) {
                 if (t.ticks < histogram_ticks) histogram = TickHistogram();  // map changed: timing restarted
                 histogram_ticks = t.ticks;
                 histogram.add(t.last_ms);
+                if (stats_every) {
+                    interval_histogram.add(t.last_ms);
+                    run_histogram.add(t.last_ms);
+                    interval_total_ms += t.last_ms;
+                    if (t.last_ms > interval_max_ms) interval_max_ms = t.last_ms;
+                    if (allocated) ++interval_alloc_ticks;
+                }
             }
         } else if (net_server) {
             net_server->poll_idle();  // clients wait for a map (gamestate)
         }
         ++iterations;
+        if (stats_every && iterations % stats_every == 0) {
+            const grim::u64 n = interval_histogram.total;
+            grim::log_info("ds: stats: t=%.1f map=%s ticks=%llu avg_ms=%.4f p50_ms=%.3f p99_ms=%.3f max_ms=%.3f "
+                           "over2ms=%llu alloc_ticks=%llu alloc_ticks_total=%llu run_ticks=%llu run_p99_ms=%.3f run_over2ms=%llu "
+                           "skips=%llu heap=%llu rss=%llu",
+                           grim::time_seconds() - start_time,
+                           game::sv_running() ? game::sv_world()->map_name().data() : "-",
+                           static_cast<unsigned long long>(n), n ? interval_total_ms / static_cast<grim::f64>(n) : 0.0,
+                           interval_histogram.percentile(0.5), interval_histogram.percentile(0.99), interval_max_ms,
+                           static_cast<unsigned long long>(interval_histogram.over(2.0)),
+                           static_cast<unsigned long long>(interval_alloc_ticks),
+                           static_cast<unsigned long long>(alloc_ticks),
+                           static_cast<unsigned long long>(run_histogram.total), run_histogram.percentile(0.99),
+                           static_cast<unsigned long long>(run_histogram.over(2.0)),
+                           static_cast<unsigned long long>(pacer.skips),
+                           static_cast<unsigned long long>(grim::mem_total_current()),
+                           static_cast<unsigned long long>(grim::process_resident_bytes()));
+            interval_histogram = TickHistogram();
+            interval_alloc_ticks = 0;
+            interval_max_ms = 0.0;
+            interval_total_ms = 0.0;
+        }
         if (tick_limit > 0 && iterations >= static_cast<grim::u64>(tick_limit)) break;
         if (fast) continue;
-        next += dt;
-        const grim::f64 now = grim::time_seconds();
-        if (next > now) {
-            grim::sleep_precise(next - now);
-        } else if (now - next > 0.25) {
-            if (behind_warnings++ < 5) grim::log_warn("ds: running %.0f ms behind, skipping ahead", (now - next) * 1000.0);
-            next = now;
+        const grim::f64 skipped_before = pacer.skipped_seconds;
+        const grim::u64 skips_before = pacer.skips;
+        const grim::f64 wait = pacer.after_tick(grim::time_seconds());
+        if (wait > 0.0) {
+            grim::sleep_precise(wait);
+        } else if (pacer.skips != skips_before && behind_warnings++ < 5) {
+            grim::log_warn("ds: running %.0f ms behind, skipping ahead", (pacer.skipped_seconds - skipped_before) * 1000.0);
         }
     }
 

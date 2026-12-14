@@ -20,7 +20,8 @@
 //   +forward +back +moveleft +moveright +jump (up) +duck (down) +walk (slow)
 //                              free-fly (noclip) movement, bound in default.cfg
 // Cvars: viewer_speed (400), sensitivity / m_yaw / m_pitch (shared with the
-// game client: looked up by name, created when missing), fov_desired.
+// game client: looked up by name, created when missing), fov_desired,
+// cl_drawhud (0 hides the status line; render test contract, tests/render).
 //
 // Benchmark path: every info_player_* spawn point (eye height) and every
 // light / light_spot entity of the map, ordered greedily by nearest

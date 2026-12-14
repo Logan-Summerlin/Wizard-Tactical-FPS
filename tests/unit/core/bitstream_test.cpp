@@ -213,7 +213,7 @@ TEST_CASE("bitstream random round trips with a fixed seed") {
         std::vector<u8> buffer(4096);
         BitWriter w(buffer.data(), buffer.size());
         for (int i = 0; i < 500; ++i) {
-            const u32 bits = rng.range_i32(1, 32);
+            const u32 bits = static_cast<u32>(rng.range_i32(1, 32));
             u32 value = rng.next_u32();
             if (bits < 32) value &= (1u << bits) - 1u;
             fields.push_back({bits, value});

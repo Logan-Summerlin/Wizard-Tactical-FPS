@@ -130,7 +130,7 @@ grim::Status DemoPlayback::begin(GameWorld& world, grim::Span<const u8> bytes, c
     if (!world.loaded() || world.map_name() != h.map_name.view()) {
         GRIM_TRY(world.load_map(h.map_name.view(), cfg));
     }
-    if (world.map_checksum() != h.map_checksum) {
+    if (world.map_checksum() != h.map_checksum && (accept_checksum_ == 0 || world.map_checksum() != accept_checksum_)) {
         return grim::make_error(grim::ErrorCode::Unsupported,
                                 "demo: map '%s' differs from the recording (checksum %016llx, demo %016llx)",
                                 h.map_name.c_str(), static_cast<unsigned long long>(world.map_checksum()),

@@ -1,5 +1,7 @@
 // Damage model, death, knockback and gameplay traces (PROJECT_PLAN 9.6;
 // docs/design/game.md 7).
+#include <limits>
+
 #include "engine/core/log.h"
 #include "game/server/gw_internal.h"
 
@@ -75,6 +77,12 @@ DamageResult GameWorld::apply_damage(EntityHandle target, const DamageInfo& info
             }
         }
     }
+    // A huge (finite) amount times the multipliers can overflow: that is the
+    // largest finite damage (lethal), not "no damage" (damage_apply_ward drops
+    // non-finite values) and not an infinite DamageResult. NaN only comes
+    // from an infinite multiplier times a zero scale: no damage.
+    if (!(dmg >= 0.0f)) dmg = 0.0f;
+    if (dmg > std::numeric_limits<f32>::max()) dmg = std::numeric_limits<f32>::max();
 
     f32 health = p ? p->health : d->health;
     f32 ward = p ? p->ward : d->ward;

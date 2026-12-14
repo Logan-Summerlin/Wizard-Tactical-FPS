@@ -8,6 +8,7 @@
 #include "engine/bsp/bsp_map.h"
 #include "engine/bsp/entity_list.h"
 #include "engine/core/array.h"
+#include "engine/core/cmd.h"
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
 #include "engine/core/profile.h"
@@ -41,10 +42,10 @@ Cvar r_dlights("r_dlights", "1", CVAR_ARCHIVE, "Dynamic lights on world surfaces
 Cvar r_wateralpha("r_wateralpha", "0.6", CVAR_ARCHIVE,
                   "Liquid opacity (scales each liquid's materials.gdf alpha, which is defined at 0.6)", 0.0f, 1.0f);
 Cvar r_fog("r_fog", "1", CVAR_CHEAT, "Map fog (distance fog, fog planes, fog volumes)", 0.0f, 1.0f);
-Cvar r_skytest("r_skytest", "0", CVAR_CHEAT | CVAR_DEVELOPER,
-               "Draw the sky cube map in every direction nothing else covers (check faces and seams; try "
-               "r_drawworld 0)",
-               0.0f, 1.0f);
+static Cvar r_skytest("r_skytest", "0", CVAR_CHEAT | CVAR_DEVELOPER,
+                      "Draw the sky cube map in every direction nothing else covers (check faces and seams; try "
+                      "r_drawworld 0)",
+                      0.0f, 1.0f);
 
 namespace {
 
@@ -286,6 +287,8 @@ void draw_batch(const RenderFrame& frame, const WorldBatch& b, const Mat4& model
         ++n;
     }
     batch.mat[3] = static_cast<f32>(n);
+    // Bytewise change detection: a false "changed" (padding, -0.0 vs 0.0) only costs a redundant upload.
+    // NOLINTNEXTLINE(bugprone-suspicious-memory-comparison): conservative by design, see above
     if (!s.batch_valid || std::memcmp(&batch, &s.last_batch, sizeof(batch)) != 0) {
         sg_apply_uniforms(UB_world_fs_batch, SG_RANGE(batch));
         s.last_batch = batch;
@@ -754,5 +757,29 @@ bool world_bounds_potentially_visible(const Bounds& bounds) {
 
 const WorldFog& world_fog() { return ws().fog; }
 const WorldStats& world_stats() { return ws().last_stats; }
+
+namespace {
+
+// One machine-readable line with the last frame's culling counters (render
+// tests compare PVS against r_novis 1, tests/render/README.md). Keys are
+// stable: add new ones at the end.
+void cmd_world_stats(const CmdArgs& args) {
+    GRIM_UNUSED(args);
+    if (!world_loaded()) {
+        log_info("world_stats: no map loaded");
+        return;
+    }
+    const WorldStats& st = world_stats();
+    log_info(
+        "world_stats: leaf %d cluster %d draw_all %d pvs_leafs %u visible_leafs %u surfaces %u triangles %u "
+        "batches %u sky_faces %u liquid_faces %u brush_models %u dlights %u",
+        st.camera_leaf, st.camera_cluster, st.draw_all ? 1 : 0, st.pvs_leafs, st.visible_leafs, st.surfaces,
+        st.triangles, st.batches, st.sky_faces, st.liquid_faces, st.brush_models, st.dlights);
+}
+
+ConCommand g_world_stats_cmd("world_stats", cmd_world_stats,
+                             "Prints the world culling statistics of the last frame (leafs, surfaces, triangles)");
+
+}  // namespace
 
 }  // namespace grim

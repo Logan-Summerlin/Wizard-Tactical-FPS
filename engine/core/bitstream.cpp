@@ -241,7 +241,8 @@ bool ByteReader::check_array(u64 count, u64 max_count, usize item_size) {
 
 std::string_view ByteReader::read_cstring() {
     if (error_) return {};
-    const void* end = std::memchr(data_ + pos_, 0, size_ - pos_);
+    // No data left (also a reader over nullptr): memchr must not see a null pointer.
+    const void* end = pos_ < size_ ? std::memchr(data_ + pos_, 0, size_ - pos_) : nullptr;
     if (!end) {
         error_ = true;
         pos_ = size_;

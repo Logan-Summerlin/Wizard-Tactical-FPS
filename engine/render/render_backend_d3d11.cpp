@@ -6,6 +6,14 @@
 // target that sokol resolves into the back buffer at the end of the pass.
 // Vsync off uses DXGI tearing when the OS supports it (uncapped frame rates
 // in windowed/borderless mode).
+//
+// Validation (-gfxdebug, render.h): the device is created with
+// D3D11_CREATE_DEVICE_DEBUG (falls back without it when the SDK layers, the
+// Windows "Graphics Tools" optional feature, are missing). The debug
+// layer's ID3D11InfoQueue stores ERROR / CORRUPTION / WARNING messages;
+// backend_poll_validation drains it once per frame (no allocation: a static
+// message buffer, main thread). Debug groups use ID3DUserDefinedAnnotation
+// (D3D11.1 runtime) when present.
 #include <cstring>
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -16,6 +24,8 @@
 #endif
 #include <windows.h>
 #include <d3d11.h>
+#include <d3d11_1.h>
+#include <d3d11sdklayers.h>
 #include <dxgi1_2.h>
 #include <dxgi1_5.h>
 
@@ -56,6 +66,9 @@ struct D3dState {
     bool vsync = true;
     bool device_lost_logged = false;
     D3D_FEATURE_LEVEL feature_level = D3D_FEATURE_LEVEL_11_0;
+    ID3D11InfoQueue* info_queue = nullptr;           // debug layer only
+    ID3DUserDefinedAnnotation* annotation = nullptr;  // debug groups (D3D11.1 runtime)
+    UINT64 discarded_seen = 0;                        // info queue overflow count already reported
 };
 
 D3dState g_d3d;
@@ -123,6 +136,74 @@ HRESULT create_device(D3D_DRIVER_TYPE type, UINT flags) {
                                &g_d3d.feature_level, &g_d3d.context);
     }
     return hr;
+}
+
+// Debug layer setup: store ERROR / CORRUPTION / WARNING only, never break
+// into the debugger (the log and render_gfx_error_count report them).
+void setup_info_queue() {
+    if (FAILED(g_d3d.device->QueryInterface(__uuidof(ID3D11InfoQueue), reinterpret_cast<void**>(&g_d3d.info_queue)))) {
+        g_d3d.info_queue = nullptr;
+        log_warn("render: D3D11 debug device without ID3D11InfoQueue; API validation messages unavailable");
+        return;
+    }
+    ID3D11InfoQueue* q = g_d3d.info_queue;
+    q->SetBreakOnSeverity(D3D11_MESSAGE_SEVERITY_CORRUPTION, FALSE);
+    q->SetBreakOnSeverity(D3D11_MESSAGE_SEVERITY_ERROR, FALSE);
+    q->SetBreakOnSeverity(D3D11_MESSAGE_SEVERITY_WARNING, FALSE);
+    q->SetMessageCountLimit(D3D11_INFO_QUEUE_DEFAULT_MESSAGE_COUNT_LIMIT);
+    D3D11_MESSAGE_SEVERITY deny[] = {D3D11_MESSAGE_SEVERITY_INFO, D3D11_MESSAGE_SEVERITY_MESSAGE};
+    D3D11_INFO_QUEUE_FILTER filter{};
+    filter.DenyList.NumSeverities = 2;
+    filter.DenyList.pSeverityList = deny;
+    q->PushEmptyStorageFilter();
+    q->AddStorageFilterEntries(&filter);
+    q->ClearStoredMessages();
+}
+
+const char* severity_name(D3D11_MESSAGE_SEVERITY severity) {
+    switch (severity) {
+        case D3D11_MESSAGE_SEVERITY_CORRUPTION: return "corruption";
+        case D3D11_MESSAGE_SEVERITY_ERROR: return "error";
+        case D3D11_MESSAGE_SEVERITY_WARNING: return "warning";
+        default: return "info";
+    }
+}
+
+void drain_info_queue() {
+    ID3D11InfoQueue* q = g_d3d.info_queue;
+    if (!q) return;
+    // D3D11_MESSAGE header + description; debug layer messages are far shorter.
+    alignas(16) static unsigned char buffer[8192];
+    const UINT64 count = q->GetNumStoredMessagesAllowedByRetrievalFilter();
+    for (UINT64 i = 0; i < count; ++i) {
+        SIZE_T length = 0;
+        if (FAILED(q->GetMessage(i, nullptr, &length))) continue;
+        if (length > sizeof(buffer)) {
+            // Unknown severity: count it rather than drop a possible error.
+            gfx_validation_error(u64{0xD3D1} << 48, "D3D11 debug layer message of %llu bytes (too long to read)",
+                                 static_cast<unsigned long long>(length));
+            continue;
+        }
+        D3D11_MESSAGE* msg = reinterpret_cast<D3D11_MESSAGE*>(buffer);
+        if (FAILED(q->GetMessage(i, msg, &length))) continue;
+        const int text_len = static_cast<int>(msg->DescriptionByteLength > 0 ? msg->DescriptionByteLength - 1 : 0);
+        const u64 key = (u64{0xD3D1} << 48) | static_cast<u64>(static_cast<u32>(msg->ID));
+        if (msg->Severity == D3D11_MESSAGE_SEVERITY_CORRUPTION || msg->Severity == D3D11_MESSAGE_SEVERITY_ERROR) {
+            gfx_validation_error(key, "D3D11 %s #%d: %.*s", severity_name(msg->Severity), static_cast<int>(msg->ID),
+                                 text_len, msg->pDescription ? msg->pDescription : "");
+        } else if (msg->Severity == D3D11_MESSAGE_SEVERITY_WARNING) {
+            gfx_validation_warning(key, "D3D11 warning #%d: %.*s", static_cast<int>(msg->ID), text_len,
+                                   msg->pDescription ? msg->pDescription : "");
+        }
+    }
+    // The discard count may be cumulative: report the increase only.
+    const UINT64 discarded = q->GetNumMessagesDiscardedByMessageCountLimit();
+    if (discarded > g_d3d.discarded_seen) {
+        gfx_validation_error(u64{0xD3D2} << 48, "D3D11 debug layer discarded %llu message(s) (queue limit)",
+                             static_cast<unsigned long long>(discarded - g_d3d.discarded_seen));
+    }
+    q->ClearStoredMessages();
+    g_d3d.discarded_seen = q->GetNumMessagesDiscardedByMessageCountLimit();
 }
 
 void wide_to_utf8(const WCHAR* in, char* out, usize cap) {
@@ -210,9 +291,16 @@ bool backend_init(const RenderConfig& config, sg_environment* env, BackendInfo* 
 
     UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_SINGLETHREADED;
     HRESULT hr = E_FAIL;
-#if !defined(NDEBUG)
-    hr = create_device(D3D_DRIVER_TYPE_HARDWARE, flags | D3D11_CREATE_DEVICE_DEBUG);  // needs the SDK layers
-#endif
+    bool debug_layer = false;
+    if (gfx_debug_requested()) {
+        hr = create_device(D3D_DRIVER_TYPE_HARDWARE, flags | D3D11_CREATE_DEVICE_DEBUG);
+        debug_layer = SUCCEEDED(hr);
+        if (!debug_layer) {
+            log_warn("render: D3D11 debug layer unavailable (0x%08lx; install the Windows \"Graphics Tools\" "
+                     "optional feature); graphics API validation is off",
+                     static_cast<unsigned long>(hr));
+        }
+    }
     if (FAILED(hr)) hr = create_device(D3D_DRIVER_TYPE_HARDWARE, flags);
     bool warp = false;
     if (FAILED(hr)) {
@@ -224,6 +312,14 @@ bool backend_init(const RenderConfig& config, sg_environment* env, BackendInfo* 
         log_error("render: D3D11CreateDevice failed (0x%08lx); a Direct3D 11 (feature level 11_0) GPU is required",
                   static_cast<unsigned long>(hr));
         return false;
+    }
+    if (debug_layer) {
+        setup_info_queue();
+        if (g_d3d.info_queue) log_info("render: D3D11 debug layer on (-gfxdebug)");
+    }
+    if (FAILED(g_d3d.context->QueryInterface(__uuidof(ID3DUserDefinedAnnotation),
+                                             reinterpret_cast<void**>(&g_d3d.annotation)))) {
+        g_d3d.annotation = nullptr;
     }
 
     // Adapter and factory of the device.
@@ -292,6 +388,9 @@ void backend_shutdown() {
         g_d3d.context->ClearState();
         g_d3d.context->Flush();
     }
+    drain_info_queue();
+    safe_release(g_d3d.annotation);
+    safe_release(g_d3d.info_queue);
     release_targets();
     safe_release(g_d3d.swapchain);
     safe_release(g_d3d.factory);
@@ -397,6 +496,41 @@ bool backend_read_pixels(i32 width, i32 height, u8* out) {
 
 u32 backend_texture_binds(const sg_frame_stats& stats) {
     return stats.d3d11.bindings.num_ps_set_shader_resources + stats.d3d11.bindings.num_vs_set_shader_resources;
+}
+
+bool backend_validation_active() { return g_d3d.info_queue != nullptr; }
+
+void backend_poll_validation() { drain_info_queue(); }
+
+void backend_gfx_selftest() {
+    if (!g_d3d.device) return;
+    // A zero-sized buffer is invalid: the debug layer reports
+    // CREATEBUFFER_INVALIDDIMENSIONS (the runtime may add its generic
+    // CREATEBUFFER_INVALIDARG_RETURN follow-up) and the call returns
+    // E_INVALIDARG without creating anything or touching pipeline state.
+    D3D11_BUFFER_DESC desc{};
+    desc.ByteWidth = 0;
+    desc.Usage = D3D11_USAGE_DEFAULT;
+    desc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+    ID3D11Buffer* buffer = nullptr;
+    const HRESULT hr = g_d3d.device->CreateBuffer(&desc, nullptr, &buffer);
+    if (SUCCEEDED(hr)) safe_release(buffer);
+}
+
+void backend_push_debug_group(const char* name) {
+    if (!g_d3d.annotation) return;
+    // Stage names are short ASCII; widen into a fixed buffer.
+    WCHAR wide[64];
+    usize n = 0;
+    for (const char* c = name ? name : "?"; *c && n + 1 < GRIM_ARRAY_COUNT(wide); ++c) {
+        wide[n++] = static_cast<WCHAR>(static_cast<unsigned char>(*c));
+    }
+    wide[n] = 0;
+    g_d3d.annotation->BeginEvent(wide);
+}
+
+void backend_pop_debug_group() {
+    if (g_d3d.annotation) g_d3d.annotation->EndEvent();
 }
 
 }  // namespace grim::render_detail

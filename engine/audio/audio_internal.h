@@ -153,6 +153,7 @@ public:
     Mixer() = default;
     Mixer(const Mixer&) = delete;
     Mixer& operator=(const Mixer&) = delete;
+    ~Mixer() = default;
 
     void init(u32 sample_rate, u32 voice_count, StreamRing* rings);
 

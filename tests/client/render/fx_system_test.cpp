@@ -42,6 +42,8 @@ void load_content_defs() {
 struct FxWorld {
     RenderView view;
     f64 time = 0.0;
+    FxWorld(const FxWorld&) = delete;
+    FxWorld& operator=(const FxWorld&) = delete;
 
     FxWorld() {
         REQUIRE(scene_detail::particles_init());
@@ -69,6 +71,7 @@ struct FxWorld {
         fx_update(dt, view);
     }
     void run(f32 seconds, f32 dt = 1.0f / 60.0f) {
+        // NOLINTNEXTLINE(clang-analyzer-security.FloatLoopCounter): accumulates dt like a frame loop (the scenario)
         for (f32 t = 0.0f; t < seconds; t += dt) frame(dt);
     }
 };

@@ -32,6 +32,7 @@ public:
     SpscQueue() = default;
     SpscQueue(const SpscQueue&) = delete;
     SpscQueue& operator=(const SpscQueue&) = delete;
+    ~SpscQueue() = default;
 
     // Producer side. False when the queue is full (the item is not queued).
     bool push(const T& item) {

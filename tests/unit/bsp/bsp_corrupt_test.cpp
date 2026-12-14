@@ -28,7 +28,7 @@ void exercise(const BspMap& map, Rng& rng) {
         const i32 cluster = map.cluster_for_point(p);
         const u8* row = map.pvs_row(cluster);
         CHECK(row != nullptr);
-        (void)map.cluster_visible(cluster, static_cast<i32>(rng.range_i32(-1, 5)));
+        (void)map.cluster_visible(cluster, rng.range_i32(-1, 5));
         const Bounds b(p - Vec3(40), p + Vec3(40));
         (void)map.bounds_visible_from(cluster, b);
         i32 leafs[16];

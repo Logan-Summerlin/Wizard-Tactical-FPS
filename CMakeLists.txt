@@ -14,8 +14,23 @@ option(GRIM_BUILD_TESTS       "Build unit, golden and simulation tests" ON)
 option(GRIM_USE_SYSTEM_SDL3   "Use an installed SDL3 (find_package) instead of third_party/SDL3" OFF)
 option(GRIM_TRACY             "Enable the Tracy profiler client" OFF)
 option(GRIM_WERROR            "Treat warnings as errors" ON)
-set(GRIM_SANITIZE "" CACHE STRING "Sanitizers for GCC/Clang builds, e.g. 'address,undefined'")
+set(GRIM_SANITIZE "" CACHE STRING "Sanitizers for GCC/Clang builds, e.g. 'address,undefined' or 'thread'")
 set(GRIM_GFX_BACKEND "" CACHE STRING "Graphics backend: D3D11 or GL (default: D3D11 on Windows, GL elsewhere)")
+# Instrumented build modes (cmake/GrimCompilerFlags.cmake; presets linux-coverage,
+# linux-fuzz, linux-profile). GRIM_COVERAGE and GRIM_FUZZ need Clang.
+option(GRIM_COVERAGE          "Clang source-based coverage (-fprofile-instr-generate -fcoverage-mapping) of first-party code" OFF)
+option(GRIM_FUZZ              "libFuzzer build: all code with -fsanitize=fuzzer-no-link,address,undefined; grim_fuzz_link() for fuzz targets" OFF)
+option(GRIM_FRAME_POINTERS    "Keep frame pointers (-fno-omit-frame-pointer) for Tracy call stacks and perf sampling" OFF)
+# Graphics API validation (sokol validation layer, GL debug context with a
+# KHR_debug callback, D3D11 debug layer). Sets the default of the -gfxdebug /
+# -nogfxdebug command-line switch. Default: ON for Debug builds. With
+# multi-config generators (Visual Studio) the Debug configuration always has it.
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    set(_grim_gfx_validation_default ON)
+else()
+    set(_grim_gfx_validation_default OFF)
+endif()
+option(GRIM_GFX_VALIDATION    "Graphics API validation on by default (-gfxdebug); default ON for Debug builds" ${_grim_gfx_validation_default})
 
 if(GRIM_GFX_BACKEND STREQUAL "")
     if(WIN32)
@@ -78,4 +93,4 @@ if(GRIM_BUILD_TESTS)
     add_subdirectory(tests)
 endif()
 
-message(STATUS "Grimoire: backend=${GRIM_GFX_BACKEND} client=${GRIM_BUILD_CLIENT} tools=${GRIM_BUILD_TOOLS} tests=${GRIM_BUILD_TESTS} tracy=${GRIM_TRACY} sanitize='${GRIM_SANITIZE}'")
+message(STATUS "Grimoire: backend=${GRIM_GFX_BACKEND} client=${GRIM_BUILD_CLIENT} tools=${GRIM_BUILD_TOOLS} tests=${GRIM_BUILD_TESTS} tracy=${GRIM_TRACY} sanitize='${GRIM_SANITIZE}' coverage=${GRIM_COVERAGE} fuzz=${GRIM_FUZZ} gfx_validation=${GRIM_GFX_VALIDATION}")

@@ -142,7 +142,7 @@ MapFace parse_face(Lexer& lx, const Tok& open) {
     f.texture = std::string(tex.text);
 
     // Everything else on the same line belongs to the face.
-    size_t tail_begin = tex.end + (tex.quoted ? 0 : 0);
+    const size_t tail_begin = tex.end;  // Tok::end is past the closing quote of a quoted name
     size_t tail_end = tail_begin;
     std::vector<Tok> rest;
     Tok t;

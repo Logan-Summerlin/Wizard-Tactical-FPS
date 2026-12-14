@@ -37,11 +37,11 @@ bool load_face(const char* suffix, DecodedImage* out) {
 
 // RGB of the face texel nearest to README coordinates (u, v).
 Vec3 texel(const DecodedImage& img, f32 u, f32 v) {
-    i32 x = static_cast<i32>(u * img.width);
-    i32 y = static_cast<i32>(v * img.height);
+    i32 x = static_cast<i32>(u * static_cast<f32>(img.width));
+    i32 y = static_cast<i32>(v * static_cast<f32>(img.height));
     x = x < 0 ? 0 : (x >= img.width ? img.width - 1 : x);
     y = y < 0 ? 0 : (y >= img.height ? img.height - 1 : y);
-    const u8* p = &img.pixels[(static_cast<usize>(y) * img.width + x) * 4];
+    const u8* p = &img.pixels[(static_cast<usize>(y) * static_cast<usize>(img.width) + static_cast<usize>(x)) * 4];
     return Vec3(p[0], p[1], p[2]);
 }
 
@@ -92,7 +92,7 @@ TEST_CASE("sky: direction -> (face, u, v) inverts the README parameterisation") 
     for (u32 f = 0; f < kSkyFaceCount; ++f) {
         for (int iu = 1; iu < 16; ++iu) {
             for (int iv = 1; iv < 16; ++iv) {
-                const f32 u = iu / 16.0f, v = iv / 16.0f;
+                const f32 u = static_cast<f32>(iu) / 16.0f, v = static_cast<f32>(iv) / 16.0f;
                 const SkyFaceUv s = sky_face_uv(readme_direction(f, u, v) * 3.7f);
                 REQUIRE(s.face == f);
                 REQUIRE(s.u == doctest::Approx(u).epsilon(1e-5));
@@ -109,8 +109,8 @@ TEST_CASE("sky: the GPU recipe makes the hardware cube rules read the README tex
     u32 checked = 0;
     for (int ia = 0; ia < 97; ++ia) {
         for (int ib = 0; ib < 49; ++ib) {
-            const f32 yaw = 6.2831853f * (ia + 0.37f) / 97.0f;
-            const f32 pitch = 3.1415926f * ((ib + 0.41f) / 49.0f - 0.5f);
+            const f32 yaw = 6.2831853f * (static_cast<f32>(ia) + 0.37f) / 97.0f;
+            const f32 pitch = 3.1415926f * ((static_cast<f32>(ib) + 0.41f) / 49.0f - 0.5f);
             const Vec3 d(std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw), std::sin(pitch));
             const SkyFaceUv readme = sky_face_uv(d);
             const SkyFaceUv api = sky_api_face_uv(sky_lookup_vector(d));
@@ -144,7 +144,7 @@ TEST_CASE("sky: clockwise face rotation matches sky_api_source") {
     CHECK(dst[(0 * n + (n - 1)) * 4 + 1] == 0);
     for (i32 y = 0; y < n; ++y) {
         for (i32 x = 0; x < n; ++x) {
-            const SkyFaceUv s = sky_api_source(2, (x + 0.5f) / n, (y + 0.5f) / n);
+            const SkyFaceUv s = sky_api_source(2, (static_cast<f32>(x) + 0.5f) / n, (static_cast<f32>(y) + 0.5f) / n);
             const i32 sx = static_cast<i32>(s.u * n), sy = static_cast<i32>(s.v * n);
             REQUIRE(dst[(y * n + x) * 4 + 0] == sx);
             REQUIRE(dst[(y * n + x) * 4 + 1] == sy);
@@ -173,7 +173,7 @@ TEST_CASE("sky: the committed sky_dusk faces are seamless under the convention")
             const Vec3 edge_dir = side == 0 ? a.r : side == 1 ? -a.r : side == 2 ? a.t : -a.t;
             const Vec3 other = edge_dir;  // the neighbour's forward axis
             for (int i = 1; i < 64; ++i) {
-                const f32 k = -1.0f + 2.0f * i / 64.0f;
+                const f32 k = -1.0f + 2.0f * static_cast<f32>(i) / 64.0f;
                 const Vec3 along = side < 2 ? a.t : a.r;
                 // Points on the shared edge: F + edge_dir + k * along, nudged into each face.
                 const Vec3 p = a.f + edge_dir + along * (k * 0.98f);
@@ -197,7 +197,7 @@ TEST_CASE("sky: the committed sky_dusk faces are seamless under the convention")
     // compare ft's left edge against lf's LEFT edge instead of its right edge.
     f64 wrong = 0.0;
     for (int i = 0; i < 64; ++i) {
-        const f32 v = (i + 0.5f) / 64.0f;
+        const f32 v = (static_cast<f32>(i) + 0.5f) / 64.0f;
         const Vec3 c0 = texel(img[kSkyFt], 0.0f, v);
         const Vec3 c1 = texel(img[kSkyLf], 0.0f, 1.0f - v);
         wrong += std::fabs(c0.x - c1.x) + std::fabs(c0.y - c1.y) + std::fabs(c0.z - c1.z);

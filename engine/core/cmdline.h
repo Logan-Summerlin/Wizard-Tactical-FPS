@@ -8,8 +8,10 @@
 //
 // '+' starts a console command; its arguments are the following words up to
 // the next word starting with '+' or '-' (a '-' followed by a digit or '.' is
-// a negative number and stays an argument). The caller executes the collected
-// text after the configs (default.cfg, config.cfg, autoexec.cfg).
+// a negative number and stays an argument). Arguments are quoted when needed
+// and line breaks inside any word become spaces, so each '+command' yields
+// exactly one command line. The caller executes the collected text after the
+// configs (default.cfg, config.cfg, autoexec.cfg).
 //
 // argv is referenced, not copied: it must outlive the program (it does when
 // passed straight from main).

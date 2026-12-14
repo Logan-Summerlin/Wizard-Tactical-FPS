@@ -1,0 +1,3 @@
+model nes {    hitbox { bone roo«  group chest  mins -2 -2 5  maxs 2 4 4 }
+
+}

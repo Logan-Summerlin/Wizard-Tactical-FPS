@@ -65,6 +65,8 @@ class LoopbackTransport final : public Transport {
 public:
     explicit LoopbackTransport(LoopbackHub& hub);
     ~LoopbackTransport() override;
+    LoopbackTransport(const LoopbackTransport&) = delete;
+    LoopbackTransport& operator=(const LoopbackTransport&) = delete;
 
     const char* name() const override { return "loopback"; }
     Status listen(u16 port, u32 max_peers) override;

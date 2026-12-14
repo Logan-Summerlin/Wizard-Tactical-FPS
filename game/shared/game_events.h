@@ -105,6 +105,16 @@ static_assert(sizeof(GameEvent) == 64, "GameEvent layout");
 class EventList {
 public:
     void clear() { events_.clear(); }
+    // Removes every event whose tick is not `tick` (order kept).
+    void retain_tick(u32 tick) {
+        u32 kept = 0;
+        for (u32 i = 0; i < size(); ++i) {
+            if (events_[i].tick != tick) continue;
+            if (kept != i) events_[kept] = events_[i];
+            ++kept;
+        }
+        while (size() > kept) events_.pop_back();
+    }
     GameEvent* push(GameEventType type, u32 tick) {
         GameEvent* e = events_.emplace_back();
         if (!e) {

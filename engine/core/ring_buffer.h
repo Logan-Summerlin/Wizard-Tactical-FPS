@@ -12,6 +12,7 @@
 namespace grim {
 
 template <typename T, usize N>
+// NOLINTNEXTLINE(cppcoreguidelines-special-member-functions): copy-only; elements live inline, so a move is a copy
 class RingBuffer {
     static_assert(N > 0, "RingBuffer capacity must be positive");
 
@@ -39,9 +40,15 @@ public:
         return true;
     }
 
-    // Appends, dropping the oldest element when full.
+    // Appends, dropping the oldest element when full. When full the oldest
+    // slot is overwritten in place (copy assignment), so `value` may be an
+    // element of this buffer, even the oldest one.
     void push_back_overwrite(const T& value) {
-        if (size_ == N) pop_front();
+        if (size_ == N) {
+            *slot(head_) = value;
+            head_ = (head_ + 1) % N;
+            return;
+        }
         push_back(value);
     }
 

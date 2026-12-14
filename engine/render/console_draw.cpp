@@ -168,7 +168,10 @@ void ConsoleOverlay::draw(i32 width, i32 height, f64 time) {
     draw2d_set_scissor(0.0f, area_top < 0.0f ? 0.0f : area_top, w, input_y - (area_top < 0.0f ? 0.0f : area_top));
     if (scroll_ > 0) {
         // "more below" marker row.
-        for (f32 x = margin; x < w - margin; x += lh * 2.0f) draw2d_text(font_, x, y, "^", accent, scale, TEXT_NONE);
+        const f32 step = lh * 2.0f;
+        for (i32 i = 0; step > 0.0f && margin + static_cast<f32>(i) * step < w - margin; ++i) {
+            draw2d_text(font_, margin + static_cast<f32>(i) * step, y, "^", accent, scale, TEXT_NONE);
+        }
         y -= lh;
     }
     usize starts[kMaxWrapRows];

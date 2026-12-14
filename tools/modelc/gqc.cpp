@@ -67,7 +67,7 @@ GqcSpec parse_gqc(const std::string& text, const std::string& file) {
     GqcSpec spec;
     if (model) {
         if (!model->has_block) fail(file, model->line, "'model' needs a { ... } block");
-        if (model->values.size() >= 1) spec.name = str(model->values[0]);
+        if (!model->values.empty()) spec.name = str(model->values[0]);
         if (doc.root().count("model") > 1) spec.warnings.push_back(file + ": several 'model' blocks; using the first");
     } else {
         model = &doc.root();

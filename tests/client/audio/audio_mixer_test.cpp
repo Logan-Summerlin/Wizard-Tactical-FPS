@@ -110,7 +110,7 @@ TEST_CASE("mixer: looping sounds repeat seamlessly; one-shots stop") {
 
     // A short loop (100 frames, not a whole period) wraps exactly at its length.
     std::vector<grim::i16> ramp(100);
-    for (int i = 0; i < 100; ++i) ramp[i] = static_cast<grim::i16>(i * 300 - 15000);
+    for (int i = 0; i < 100; ++i) ramp[static_cast<size_t>(i)] = static_cast<grim::i16>(i * 300 - 15000);
     const std::vector<grim::u8> ramp_wav = make_wav(ramp, 1, kRate);
     grim::Result<grim::SoundId> loaded = grim::sound_load_memory("ramp", ramp_wav.data(), ramp_wav.size());
     REQUIRE(loaded.ok());
@@ -160,7 +160,8 @@ TEST_CASE("mixer: distance attenuation is monotonic and zero beyond the radius")
     for (int c = 0; c < static_cast<int>(grim::SoundClass::Count); ++c) {
         const grim::SoundClass cls = static_cast<grim::SoundClass>(c);
         float prev = 2.0f;
-        for (float d = 0.0f; d <= 1100.0f; d += 5.0f) {
+        for (int step = 0; step <= 220; ++step) {
+            const float d = 5.0f * static_cast<float>(step);  // 0 .. 1100 in 5-unit steps
             const float g = grim::sound_distance_gain(d, 1100.0f, cls);
             CHECK(g <= prev);
             CHECK(g >= 0.0f);
@@ -366,7 +367,7 @@ TEST_CASE("mixer: voice stealing respects priority classes") {
         MixFixture fx(16);
         std::vector<grim::VoiceHandle> steps;
         for (int i = 0; i < 14; ++i) {
-            grim::PlayParams p = positional({100.0f + 20.0f * i, 0.0f, 0.0f}, 1100.0f, grim::SoundClass::Footstep);
+            grim::PlayParams p = positional({100.0f + 20.0f * static_cast<float>(i), 0.0f, 0.0f}, 1100.0f, grim::SoundClass::Footstep);
             p.priority = 8;
             steps.push_back(grim::sound_play(fx.tone, p));
             REQUIRE(steps.back().valid());

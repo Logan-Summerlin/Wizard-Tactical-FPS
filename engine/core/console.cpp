@@ -273,8 +273,8 @@ usize ConsoleInput::complete() {
 
     // Rebuild the line: before + replacement (+ space for a unique match) + after.
     char rebuilt[kMaxLength + 1];
-    usize n = str_copy(rebuilt, sizeof(rebuilt), std::string_view(text_, word_start));
-    n = str_append(rebuilt, sizeof(rebuilt), common);
+    str_copy(rebuilt, sizeof(rebuilt), std::string_view(text_, word_start));
+    usize n = str_append(rebuilt, sizeof(rebuilt), common);
     const bool add_space = count == 1 && (word_end >= length_ || text_[word_end] != ' ');
     if (add_space) n = str_append(rebuilt, sizeof(rebuilt), " ");
     const usize new_cursor = n + (count == 1 && !add_space ? 1 : 0);

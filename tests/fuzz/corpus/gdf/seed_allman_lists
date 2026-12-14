@@ -1,0 +1,7 @@
+item stormcaller_staff
+{
+    display_name "Stormcaller \"Staff\""
+    on_hit [ status shock 0.10   decal scorch_small   fx bolt_impact ]
+    falloff 0.98 per 500 /* block
+comment */ // line comment
+}

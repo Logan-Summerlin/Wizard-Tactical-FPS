@@ -315,6 +315,7 @@ TEST_CASE("GdfDocument is movable and reusable") {
     GdfDocument moved = std::move(doc);
     CHECK(moved.root().get_i32("b", 0) == 2);
     CHECK(std::string(moved.source_name()) == "first");
+    // NOLINTNEXTLINE(bugprone-use-after-move, clang-analyzer-cplusplus.Move): checks the documented moved-from state
     CHECK(doc.root().child_count == 0);
     REQUIRE(gdf_parse("c 3\n", "second", moved).ok());
     CHECK(moved.root().find("a") == nullptr);

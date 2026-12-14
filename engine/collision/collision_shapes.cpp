@@ -69,10 +69,11 @@ bool ray_vs_aabb(Vec3 origin, Vec3 dir, f32 max_dist, Vec3 mins, Vec3 maxs, f32*
     int enter_axis = -1;
     f32 enter_sign = 0.0f;
     for (int axis = 0; axis < 3; ++axis) {
-        const f32 o = origin[axis];
-        const f32 d = dir[axis];
-        const f32 lo = mins[axis];
-        const f32 hi = maxs[axis];
+        const usize a = static_cast<usize>(axis);
+        const f32 o = origin[a];
+        const f32 d = dir[a];
+        const f32 lo = mins[a];
+        const f32 hi = maxs[a];
         if (lo > hi) return false;  // empty box
         if (d == 0.0f) {
             // Parallel to this slab: inside it or never.
@@ -83,7 +84,7 @@ bool ray_vs_aabb(Vec3 origin, Vec3 dir, f32 max_dist, Vec3 mins, Vec3 maxs, f32*
         f32 t0 = (lo - o) * inv;
         f32 t1 = (hi - o) * inv;
         f32 sign = -1.0f;  // entering through the min face (normal -axis) when moving +
-        if (t0 > t1) {
+        if (d < 0.0f) {    // moving -: the max face is entered (also for a flat slab, t0 == t1)
             const f32 t = t0;
             t0 = t1;
             t1 = t;

@@ -187,13 +187,14 @@ private:
         int best_axis = -1;
         u32 best_bin = 0;
         for (int axis = 0; axis < 3; ++axis) {
-            const f32 extent = cb.maxs[axis] - cb.mins[axis];
+            const usize a = static_cast<usize>(axis);
+            const f32 extent = cb.maxs[a] - cb.mins[a];
             if (!(extent > 0.0f)) continue;
             const f32 scale = static_cast<f32>(kSahBins) / extent;
             Bounds bin_bounds[kSahBins];
             u32 bin_count[kSahBins] = {};
             for (u32 i = begin; i < end; ++i) {
-                const u32 bin = bin_of(refs_[i].centroid[axis], cb.mins[axis], scale);
+                const u32 bin = bin_of(refs_[i].centroid[a], cb.mins[a], scale);
                 bin_bounds[bin].add_bounds(Bounds(refs_[i].mins, refs_[i].maxs));
                 ++bin_count[bin];
             }
@@ -230,11 +231,12 @@ private:
 
     // Stable partition: bins <= split_bin go left.
     u32 partition_by_bin(u32 begin, u32 end, const Bounds& cb, int axis, u32 split_bin) {
-        const f32 scale = static_cast<f32>(kSahBins) / (cb.maxs[axis] - cb.mins[axis]);
+        const usize a = static_cast<usize>(axis);
+        const f32 scale = static_cast<f32>(kSahBins) / (cb.maxs[a] - cb.mins[a]);
         u32 w = begin;
         u32 r = 0;
         for (u32 i = begin; i < end; ++i) {
-            if (bin_of(refs_[i].centroid[axis], cb.mins[axis], scale) <= split_bin) {
+            if (bin_of(refs_[i].centroid[a], cb.mins[a], scale) <= split_bin) {
                 scratch_[w++] = refs_[i];
             } else {
                 // stash right-side items at the end of scratch in order
@@ -251,7 +253,7 @@ private:
     // Splits at the object median along the widest centroid axis (total
     // order: centroid, then brush index, so the result is deterministic).
     u32 median_split(u32 begin, u32 end, Vec3 cext) {
-        int axis = 0;
+        usize axis = 0;
         if (cext.y > cext[axis]) axis = 1;
         if (cext.z > cext[axis]) axis = 2;
         std::sort(refs_.begin() + begin, refs_.begin() + end, [axis](const BuildRef& a, const BuildRef& b) {

@@ -1,0 +1,4 @@
+model {
+=0 J
+    attachment { name bas bone `itbox 0  namte }
+}

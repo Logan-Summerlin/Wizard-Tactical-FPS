@@ -217,11 +217,13 @@ bool bake_builtin_scaled(i32 scale, BakedFont* out) {
     big.atlas_width = out->atlas_width * scale;
     big.atlas_height = out->atlas_height * scale;
     big.pixels = Array<u8>(MemTag::Temp);
-    big.pixels.resize(static_cast<usize>(big.atlas_width) * big.atlas_height);
+    big.pixels.resize(static_cast<usize>(big.atlas_width) * static_cast<usize>(big.atlas_height));
+    const usize big_w = static_cast<usize>(big.atlas_width);
+    const usize src_w = static_cast<usize>(out->atlas_width);
     for (i32 y = 0; y < big.atlas_height; ++y) {
         for (i32 x = 0; x < big.atlas_width; ++x) {
-            big.pixels[static_cast<usize>(y) * big.atlas_width + x] =
-                out->pixels[static_cast<usize>(y / scale) * out->atlas_width + x / scale];
+            big.pixels[static_cast<usize>(y) * big_w + static_cast<usize>(x)] =
+                out->pixels[static_cast<usize>(y / scale) * src_w + static_cast<usize>(x / scale)];
         }
     }
     const f32 fs = static_cast<f32>(scale);
@@ -260,8 +262,9 @@ bool font_bake_builtin(BakedFont* out) {
     out->atlas_width = 128;
     out->atlas_height = 64;
     out->pixels = Array<u8>(MemTag::Temp);
-    out->pixels.resize(static_cast<usize>(out->atlas_width) * out->atlas_height);  // zeroed
+    out->pixels.resize(static_cast<usize>(out->atlas_width) * static_cast<usize>(out->atlas_height));  // zeroed
     out->pixel = true;
+    const usize atlas_w = static_cast<usize>(out->atlas_width);
     for (usize i = 0; i < GRIM_ARRAY_COUNT(kBuiltinGlyphs); ++i) {
         const BuiltinGlyph& bg = kBuiltinGlyphs[i];
         const i32 cell = static_cast<i32>(i);
@@ -270,7 +273,8 @@ bool font_bake_builtin(BakedFont* out) {
         for (i32 row = 0; row < 7; ++row) {
             const char* bits = bg.rows[row];
             for (i32 col = 0; col < 5; ++col) {
-                if (bits[col] == '#') out->pixels[static_cast<usize>(cy + row) * out->atlas_width + cx + col] = 255;
+                if (bits[col] != '#') continue;
+                out->pixels[static_cast<usize>(cy + row) * atlas_w + static_cast<usize>(cx + col)] = 255;
             }
         }
         FontGlyph& g = out->glyphs[static_cast<u8>(bg.ch)];
@@ -386,12 +390,12 @@ bool font_bake_ttf(const void* ttf, usize size, f32 pixel_height, u32 flags, Bak
         g.present = true;
         if (p.advance > max_advance) max_advance = p.advance;
         if (gw > 0 && gh > 0) {
-            unsigned char* dst = out->pixels.data() + static_cast<usize>(g.y) * aw + g.x;
+            unsigned char* dst = out->pixels.data() + static_cast<usize>(g.y) * static_cast<usize>(aw) + g.x;
             stbtt_MakeGlyphBitmap(&info, dst, gw, gh, aw, scale, scale, p.glyph);
             if (out->pixel) {
                 for (int y = 0; y < gh; ++y) {
                     for (int x = 0; x < gw; ++x) {
-                        u8& v = dst[static_cast<usize>(y) * aw + x];
+                        u8& v = dst[static_cast<usize>(y) * static_cast<usize>(aw) + static_cast<usize>(x)];
                         v = v >= 128 ? 255 : 0;
                     }
                 }

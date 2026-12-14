@@ -14,6 +14,8 @@
 
 #include <io.h>
 
+#include "engine/core/memory.h"  // process_resident_bytes()
+
 namespace grim {
 
 usize process_resident_bytes() {
@@ -51,6 +53,8 @@ void os_debug_output(const char* text) {
         OutputDebugStringA("\n");
     }
 }
+
+bool os_local_time(std::time_t t, std::tm* out) { return out && localtime_s(out, &t) == 0; }
 
 }  // namespace detail
 }  // namespace grim

@@ -142,6 +142,10 @@ bool cvar_set(std::string_view name, std::string_view value, CvarSource source);
 // Creates (or returns the existing) user cvar. Returns nullptr if the pool is
 // full or the name is invalid.
 Cvar* cvar_create_user(std::string_view name, std::string_view value, u32 extra_flags = 0);
+// Unregisters every user-created cvar and empties the pool (tests and fuzz
+// targets: nothing from one run may leak into the next). Pointers to user
+// cvars become invalid; engine cvars are untouched. Main thread only.
+void cvar_destroy_user_cvars();
 
 // Invokes fn for every registered cvar (registration order).
 void cvar_for_each(void (*fn)(Cvar& cvar, void* user), void* user);

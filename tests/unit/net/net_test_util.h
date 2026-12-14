@@ -16,6 +16,8 @@ using namespace grim;
 
 // Silences stdout logging while alive (warnings/errors still reach stderr).
 struct QuietLog {
+    QuietLog(const QuietLog&) = delete;
+    QuietLog& operator=(const QuietLog&) = delete;
     QuietLog() { log_set_stdout_enabled(false); }
     ~QuietLog() { log_set_stdout_enabled(true); }
 };

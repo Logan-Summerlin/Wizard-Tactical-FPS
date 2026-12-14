@@ -140,6 +140,7 @@ TEST_CASE("bsp: move and unload") {
     BspMap a;
     REQUIRE(a.load(file.span()).ok());
     BspMap b(std::move(a));
+    // NOLINTNEXTLINE(bugprone-use-after-move, clang-analyzer-cplusplus.Move): checks the documented moved-from state
     CHECK_FALSE(a.loaded());
     CHECK(b.loaded());
     CHECK(b.cluster_for_point(Vec3(-10, 10, 10)) == 1);

@@ -110,6 +110,9 @@ struct FsState {
 
     std::atomic<u32> temp_counter{0};
 
+    FsState() = default;
+    FsState(const FsState&) = delete;
+    FsState& operator=(const FsState&) = delete;
     ~FsState();
 };
 
@@ -733,7 +736,7 @@ bool exec_file_reader(const char* path, Array<char>& out, void*) {
     const Blob& blob = r.value();
     out.clear();
     out.resize_uninitialized(blob.size());
-    if (blob.size() > 0) std::memcpy(out.data(), blob.data(), blob.size());
+    if (!blob.empty()) std::memcpy(out.data(), blob.data(), blob.size());
     return true;
 }
 

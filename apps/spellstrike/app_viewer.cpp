@@ -41,6 +41,9 @@ Cvar viewer_speed("viewer_speed", "400", CVAR_ARCHIVE, "Free-fly camera speed of
                   10000.0f);
 Cvar benchmark_speed("benchmark_speed", "400", CVAR_NONE, "Camera speed of benchmark_world (units/s)", 10.0f,
                      10000.0f);
+// Render test contract (tests/render/README.md): the status line shows frame
+// times, so reference screenshots hide it. The game client keeps the name.
+Cvar cl_drawhud("cl_drawhud", "1", CVAR_NONE, "Draw the HUD (map viewer: the status line); 0 hides it", 0.0f, 1.0f);
 
 struct BenchCounter {
     ProfileCounter* counter = nullptr;
@@ -66,6 +69,7 @@ struct Bench {
     u32 capacity = 0;
     u32 frames = 0;
     f64 tris = 0.0, batches = 0.0, leafs = 0.0, draws = 0.0, surfaces = 0.0, allocs = 0.0;
+    f64 tris_max = 0.0, draws_max = 0.0, allocs_max = 0.0;  // worst single measured frame
     u32 solid_frames = 0;
     usize mem_peak = 0;  // highest mem_total_current() seen in a measured frame
     BenchCounter counters[kMaxCounters];
@@ -86,6 +90,8 @@ struct ViewerState {
     u32 test_light_count = 0;
     f64 style_time = 0.0;
     f64 fixed_style_time = -1.0;
+    f64 map_load_ms = 0.0;         // last load_map: read + validate + world_load
+    f64 first_map_frame_s = -1.0;  // time_seconds() at the first frame drawn with a map
     Bench bench;
     bool quit = false;
     Cvar* sensitivity = nullptr;
@@ -162,7 +168,8 @@ bool load_map(const char* name) {
     }
     s.map_name.assign(base);
     spawn_camera();
-    log_info("map %s: %.1f ms, map data %.2f MB, %u clusters%s", base, static_cast<f64>(time_nanoseconds() - t0) * 1e-6,
+    s.map_load_ms = static_cast<f64>(time_nanoseconds() - t0) * 1e-6;
+    log_info("map %s: %.1f ms, map data %.2f MB, %u clusters%s", base, s.map_load_ms,
              static_cast<f64>(s.map.memory_bytes()) / (1024.0 * 1024.0), s.map.num_clusters(),
              s.map.has_vis() ? "" : " (no vis)");
     return true;
@@ -312,6 +319,7 @@ void bench_start(f64 seconds) {
     b.warmup = kWarmupFrames;
     b.frames = 0;
     b.tris = b.batches = b.leafs = b.draws = b.surfaces = b.allocs = 0.0;
+    b.tris_max = b.draws_max = b.allocs_max = 0.0;
     b.solid_frames = 0;
     b.mem_peak = 0;
     b.counter_count = 0;
@@ -366,6 +374,7 @@ void bench_finish() {
     const f64 seconds = total_ms / 1000.0;
     const f64 avg_fps = seconds > 0.0 ? static_cast<f64>(n) / seconds : 0.0;
     const f64 median = percentile_sorted(b.frame_ms, n, 0.5);
+    const f64 p95 = percentile_sorted(b.frame_ms, n, 0.95);
     const f64 p99 = percentile_sorted(b.frame_ms, n, 0.99);
     const f64 max_ms = n ? b.frame_ms[n - 1] : 0.0;
     // 1% low: average frame rate of the slowest 1% of frames.
@@ -388,9 +397,11 @@ void bench_finish() {
     j.appendf("  \"avg_fps\": %.1f,\n", avg_fps);
     j.appendf("  \"median_ms\": %.3f,\n", median);
     j.appendf("  \"p1_low_fps\": %.1f,\n", p1_low);
+    j.appendf("  \"p95_ms\": %.3f,\n", p95);
     j.appendf("  \"p99_ms\": %.3f,\n", p99);
     j.appendf("  \"max_ms\": %.3f,\n", max_ms);
     j.appendf("  \"world_tris_avg\": %.0f,\n", b.tris * inv);
+    j.appendf("  \"world_tris_max\": %.0f,\n", b.tris_max);
     j.appendf("  \"batches_avg\": %.1f,\n", b.batches * inv);
     j.appendf("  \"visible_leafs_avg\": %.1f,\n", b.leafs * inv);
     j.appendf("  \"mem_tracked_mb\": %.2f,\n", mem_mb);
@@ -400,12 +411,17 @@ void bench_finish() {
     j.appendf("  \"width\": %d,\n  \"height\": %d,\n", render_width(), render_height());
     j.appendf("  \"preset\": \"%s\",\n", preset_str);
     j.appendf("  \"draw_calls_avg\": %.1f,\n", b.draws * inv);
+    j.appendf("  \"draw_calls_max\": %.0f,\n", b.draws_max);
     j.appendf("  \"world_surfaces_avg\": %.1f,\n", b.surfaces * inv);
     j.appendf("  \"camera_in_solid_frames\": %u,\n", b.solid_frames);
     j.appendf("  \"path_points\": %u,\n", b.point_count);
     j.appendf("  \"path_cuts\": %u,\n", b.cut_count);
     j.appendf("  \"path_units\": %.0f,\n", static_cast<f64>(b.length));
     j.appendf("  \"heap_allocs_per_frame\": %.2f,\n", b.allocs * inv);
+    j.appendf("  \"heap_allocs_max_frame\": %.0f,\n", b.allocs_max);
+    j.appendf("  \"map_load_ms\": %.1f,\n", s.map_load_ms);
+    // Engine clock epoch: the first time_* call of the process (during engine init).
+    j.appendf("  \"startup_to_first_map_frame_s\": %.3f,\n", s.first_map_frame_s);
     j.appendf("  \"lightstyle_steps\": %llu,\n", static_cast<unsigned long long>(ls.update_count));
     j.appendf("  \"lightstyle_work_frames\": %llu,\n", static_cast<unsigned long long>(ls.work_frames));
     j.appendf("  \"lightstyle_update_avg_ms\": %.4f,\n",
@@ -598,6 +614,7 @@ constexpr ButtonCmd kButtons[] = {
 void draw_hud(i32 width, i32 height, f64 smoothed_ms) {
     ViewerState& s = vs();
     GRIM_UNUSED(height);
+    if (!cl_drawhud.b()) return;
     draw2d_set_canvas_native();
     const f32 lh = font_line_height(s.font, 1.0f);
     char line[256];
@@ -672,6 +689,7 @@ void viewer_mouse_motion(f32 dx, f32 dy) {
 void viewer_frame(f32 dt, i32 width, i32 height, f64 smoothed_ms) {
     ViewerState& s = vs();
     if (!viewer_map_loaded() || width <= 0 || height <= 0) return;
+    if (s.first_map_frame_s < 0.0) s.first_map_frame_s = time_seconds();
 
     if (s.bench.active) {
         if (s.bench.warmup == 0) s.bench.distance += static_cast<f64>(benchmark_speed.f()) * dt;
@@ -722,8 +740,13 @@ void viewer_end_frame(f64 frame_ms) {
     b.batches += ws.batches;
     b.leafs += ws.visible_leafs;
     b.surfaces += ws.surfaces;
-    b.draws += render_stats_last().draw_calls;
-    b.allocs += mem_frame_alloc_count();
+    const f64 frame_draws = static_cast<f64>(render_stats_last().draw_calls);
+    const f64 frame_allocs = static_cast<f64>(mem_frame_alloc_count());
+    b.draws += frame_draws;
+    b.allocs += frame_allocs;
+    if (static_cast<f64>(ws.triangles) > b.tris_max) b.tris_max = static_cast<f64>(ws.triangles);
+    if (frame_draws > b.draws_max) b.draws_max = frame_draws;
+    if (frame_allocs > b.allocs_max) b.allocs_max = frame_allocs;
     if (ws.draw_all) ++b.solid_frames;
     const usize mem_now = mem_total_current();
     if (mem_now > b.mem_peak) b.mem_peak = mem_now;

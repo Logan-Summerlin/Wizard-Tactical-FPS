@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "engine/anim/anim.h"
@@ -74,7 +75,7 @@ BuiltModel build_test_model() {
     const Vec3 t[4] = {Vec3(0, 0, 0), Vec3(0, 0, 10), Vec3(0, 0, 10), Vec3(0, 5, 8)};
     const Quat r[4] = {Quat(), Quat(), Quat(), axis_angle(Vec3(0, 0, 1), 90.0f)};
     std::vector<gmdl::Bone> bones(4);
-    for (int b = 0; b < 4; ++b) {
+    for (size_t b = 0; b < 4; ++b) {
         gmdl::Bone& gb = bones[b];
         std::memset(&gb, 0, sizeof(gb));
         put_name(gb.name, sizeof(gb.name), names[b]);
@@ -104,7 +105,7 @@ BuiltModel build_test_model() {
     const Vec3 pos[6] = {Vec3(-2, 0, 5), Vec3(2, 0, 5), Vec3(2, 0, 15), Vec3(-2, 0, 15), Vec3(0, 0, 22), Vec3(0, 2, 24)};
     const u8 vb[6] = {1, 1, 1, 1, 2, 2};
     std::vector<gmdl::Vertex> verts(6);
-    for (int i = 0; i < 6; ++i) {
+    for (size_t i = 0; i < 6; ++i) {
         gmdl::Vertex& v = verts[i];
         std::memset(&v, 0, sizeof(v));
         v.pos[0] = q(pos[i].x);
@@ -273,7 +274,7 @@ TEST_CASE("anim: model loads and exposes its data") {
     CHECK(m.mesh_count() == 2);
     CHECK(m.lod_count() == 2);
     CHECK(m.lod_meshes(1).size() == 1);
-    CHECK(std::strcmp(m.lod_meshes(1)[0].material, "models/test_lod1") == 0);
+    CHECK(std::string_view(m.lod_meshes(1)[0].material) == "models/test_lod1");
     CHECK(m.index(7) == 1);
     CHECK(m.hitbox_count() == 2);
     CHECK(m.find_attachment("eyes") == 0);
@@ -484,7 +485,7 @@ TEST_CASE("anim: events crossed between two times") {
     CHECK(ev[3] == 1);  // 0.4
     // Half-open intervals: consecutive updates fire each event once.
     u32 fired = 0;
-    for (int i = 0; i < 100; ++i) fired += anim_events_crossed(m, 0, i * 0.01f, (i + 1) * 0.01f, true, ev);
+    for (int i = 0; i < 100; ++i) fired += anim_events_crossed(m, 0, static_cast<f32>(i) * 0.01f, static_cast<f32>(i + 1) * 0.01f, true, ev);
     CHECK(fired == 10);  // 5 cycles x 2 events in [0, 1)
     // Non-looping: the last-frame event fires once the time passes the end.
     CHECK(anim_events_crossed(m, 1, 0.0f, 0.09f, false, ev) == 0);

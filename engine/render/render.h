@@ -103,6 +103,11 @@ sg_pixel_format render_depth_format();
 bool render_begin_frame();
 void render_end_frame();
 bool render_in_frame();          // between begin and end
+// True while r_fixed_time >= 0 (cheat; reference screenshots, render tests):
+// RenderFrame::time is then that value, RenderFrame::dt is 0 and the light
+// style clock is pinned to it as well (it wins over render_set_lightstyle_time),
+// so every time-driven render effect is frozen. *seconds gets the value.
+bool render_time_frozen(f64* seconds);
 u64 render_frame_index();        // increments every render_begin_frame
 i32 render_width();              // drawable pixels of the current frame
 i32 render_height();
@@ -224,6 +229,41 @@ f32 render_inv_gamma();
 // before present). Same as the `screenshot` console command.
 void render_request_screenshot();
 
+// ---------------------------------------------------------------------------
+// Graphics API validation
+// ---------------------------------------------------------------------------
+//
+// Three detectors feed one error counter:
+//   * sokol_gfx: every error it logs (its validation layer in SOKOL_DEBUG
+//     builds, i.e. GRIM_GFX_VALIDATION=ON or Debug; resource creation
+//     failures in every build);
+//   * GL: with -gfxdebug, a debug context and a synchronous KHR_debug
+//     callback (HIGH / MEDIUM severity and GL_DEBUG_TYPE_ERROR count;
+//     NOTIFICATION is ignored). Without KHR_debug (macOS GL 4.1) glGetError
+//     is polled once per frame instead;
+//   * D3D11: with -gfxdebug, the debug layer (D3D11_CREATE_DEVICE_DEBUG);
+//     its info queue is drained once per frame (ERROR / CORRUPTION count).
+// -gfxdebug is the default in GRIM_GFX_VALIDATION builds; -nogfxdebug turns
+// it off. Every counted error is logged as "gfx validation error: ...".
+// With -gfxstrict the apps exit with kRenderGfxStrictExitCode when the
+// count is non-zero (render_gfx_exit_code). The console command
+// r_gfx_selftest (cheat) triggers one deliberate API error.
+
+inline constexpr int kRenderGfxStrictExitCode = 3;
+
+u32 render_gfx_error_count();     // since process start (survives render_shutdown)
+bool render_gfx_strict();         // -gfxstrict on the command line
+bool render_gfx_debug_active();   // API-level validation running (GL debug output / D3D11 debug layer)
+// Exit code for the app: kRenderGfxStrictExitCode in strict mode when errors
+// were counted (logs a summary line), else `code`. Call after render_shutdown.
+int render_gfx_exit_code(int code);
+
+// Nested debug groups shown by RenderDoc / PIX / Nsight captures (GL
+// KHR_debug, D3D11 user annotations; no-ops elsewhere). Every render stage
+// is wrapped in a group named after it automatically. `name` is ASCII.
+void render_push_debug_group(const char* name);
+void render_pop_debug_group();
+
 // Cvars owned by the render core.
 extern Cvar r_vsync;            // 0/1, ARCHIVE
 extern Cvar r_msaa;             // 0/2/4/8, ARCHIVE, takes effect on restart
@@ -233,5 +273,6 @@ extern Cvar r_texture_filter;   // nearest | bilinear | trilinear (or 0/1/2), AR
 extern Cvar r_anisotropy;       // 1..16 (trilinear only), ARCHIVE
 extern Cvar r_lightmap_filter;  // 0 nearest "chunky luxels", 1 bilinear, ARCHIVE
 extern Cvar r_speeds;           // 0 off, 1 overlay, 2 overlay + per-stage timings
+extern Cvar r_fixed_time;       // seconds, -1 = live clock, CHEAT (render_time_frozen)
 
 }  // namespace grim

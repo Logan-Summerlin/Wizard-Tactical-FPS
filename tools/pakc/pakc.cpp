@@ -227,7 +227,7 @@ int cmd_extract(const std::string& pak, const std::string& out_dir, std::ostream
         fs::create_directories(target.parent_path(), ec);
         std::ofstream file(target, std::ios::binary | std::ios::trunc);
         const grim::Blob& blob = data.value();
-        if (file && blob.size() > 0) {
+        if (file && !blob.empty()) {
             file.write(reinterpret_cast<const char*>(blob.data()), static_cast<std::streamsize>(blob.size()));
         }
         file.close();

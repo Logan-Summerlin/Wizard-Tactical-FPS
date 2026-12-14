@@ -84,7 +84,7 @@ ConvertStats run_bridge(const BridgeOptions& opt) {
         sizes[t] = {w, h};
     }
     for (const char* tool : {"clip", "skip", "hint", "trigger", "origin", "nodraw"}) {
-        if (sizes.count(tool)) continue;
+        if (sizes.contains(tool)) continue;
         u32 w = 64, h = 64;
         if (!png_texture_size(opt.textures_dir, tool, &w, &h)) w = h = 64;
         sizes[tool] = {w, h};

@@ -930,7 +930,8 @@ void scene_setup_stress() {
     s.stress_center = base + fwd * 160.0f;
     for (u32 i = 0; i < 32; ++i) {
         const f32 x = static_cast<f32>(i % 8) - 3.5f;
-        const f32 y = static_cast<f32>(i / 8);
+        const u32 row = i / 8;
+        const f32 y = static_cast<f32>(row);
         MvModel* m = add_model("characters/blockout", base + right * (x * 64.0f) + fwd * (y * 80.0f), s.angles.yaw + 180.0f);
         if (!m) break;
         const Model* md = model_data(m->handle);

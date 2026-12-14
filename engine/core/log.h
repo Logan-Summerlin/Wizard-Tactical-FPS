@@ -39,7 +39,7 @@ using LogSinkFn = void (*)(LogLevel level, const char* line, void* user);
 inline constexpr usize kLogMaxMessage = 4096;
 
 void log_write(LogLevel level, const char* fmt, ...) GRIM_PRINTF_FMT(2, 3);
-void log_writev(LogLevel level, const char* fmt, va_list args);
+void log_writev(LogLevel level, const char* fmt, va_list args) GRIM_PRINTF_FMT(2, 0);
 
 void log_trace(const char* fmt, ...) GRIM_PRINTF_FMT(1, 2);
 void log_debug(const char* fmt, ...) GRIM_PRINTF_FMT(1, 2);

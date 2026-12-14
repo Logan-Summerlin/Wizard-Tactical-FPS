@@ -4,13 +4,14 @@
 #pragma once
 
 #include <cstdio>
+#include <ctime>
 
 #include "engine/core/types.h"
 
 namespace grim {
 
-// Resident set size of this process in bytes (best effort; 0 if unknown).
-usize process_resident_bytes();
+// process_resident_bytes() is implemented in os_*.cpp too; its public
+// declaration is in engine/core/memory.h (one declaration: -Wredundant-decls).
 
 // True when a debugger is attached (best effort; false if unknown).
 bool os_debugger_present();
@@ -27,6 +28,10 @@ bool os_enable_terminal_colors(FILE* stream);
 // Sends a line to the platform debugger output (OutputDebugString on
 // Windows; no-op elsewhere).
 void os_debug_output(const char* text);
+
+// Thread-safe local time (localtime_r / localtime_s; std::localtime returns a
+// shared static buffer). Returns false if the conversion fails.
+bool os_local_time(std::time_t t, std::tm* out);
 
 }  // namespace detail
 }  // namespace grim

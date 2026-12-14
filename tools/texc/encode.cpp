@@ -19,7 +19,7 @@ void init_rgbcx() {
     std::call_once(once, [] { rgbcx::init(rgbcx::bc1_approx_mode::cBC1Ideal); });
 }
 
-bool starts_with(const std::string& s, const char* prefix) { return s.rfind(prefix, 0) == 0; }
+bool starts_with(const std::string& s, const char* prefix) { return s.starts_with(prefix); }
 bool ends_with(const std::string& s, const char* suffix) {
     const size_t n = std::strlen(suffix);
     return s.size() >= n && s.compare(s.size() - n, n, suffix) == 0;
@@ -78,8 +78,8 @@ size_t mip_bytes(Format f, int w, int h) {
         case Format::BC1:
         case Format::BC4: return bw * bh * 8;
         case Format::BC3: return bw * bh * 16;
-        case Format::RGBA8: return static_cast<size_t>(w) * h * 4;
-        case Format::R8: return static_cast<size_t>(w) * h;
+        case Format::RGBA8: return static_cast<size_t>(w) * static_cast<size_t>(h) * 4;
+        case Format::R8: return static_cast<size_t>(w) * static_cast<size_t>(h);
         default: return 0;
     }
 }
@@ -103,7 +103,7 @@ std::vector<uint8_t> encode_level(const Image& img, Format f, int bc_level) {
     for (int by = 0; by < bh; ++by) {
         for (int bx = 0; bx < bw; ++bx) {
             gather_block(img, bx, by, block);
-            uint8_t* dst = out.data() + (static_cast<size_t>(by) * bw + bx) * block_size;
+            uint8_t* dst = out.data() + pixel_index(bx, by, bw) * block_size;
             if (f == Format::BC1) {
                 // 3-colour blocks allowed, but never the transparent selector:
                 // renderers sample BC1 as RGBA.
@@ -123,13 +123,13 @@ Image decode_level(const uint8_t* data, size_t size, Format f, int w, int h) {
     Image img;
     img.width = w;
     img.height = h;
-    img.rgba.assign(static_cast<size_t>(w) * h * 4, 255);
+    img.rgba.assign(static_cast<size_t>(w) * static_cast<size_t>(h) * 4, 255);
     if (f == Format::RGBA8) {
         std::memcpy(img.rgba.data(), data, img.rgba.size());
         return img;
     }
     if (f == Format::R8) {
-        for (size_t i = 0; i < static_cast<size_t>(w) * h; ++i) {
+        for (size_t i = 0; i < static_cast<size_t>(w) * static_cast<size_t>(h); ++i) {
             img.rgba[i * 4] = img.rgba[i * 4 + 1] = img.rgba[i * 4 + 2] = data[i];
         }
         return img;
@@ -140,7 +140,7 @@ Image decode_level(const uint8_t* data, size_t size, Format f, int w, int h) {
     uint8_t block[64];
     for (int by = 0; by < bh; ++by) {
         for (int bx = 0; bx < bw; ++bx) {
-            const uint8_t* src = data + (static_cast<size_t>(by) * bw + bx) * block_size;
+            const uint8_t* src = data + pixel_index(bx, by, bw) * block_size;
             std::memset(block, 255, sizeof(block));
             if (f == Format::BC1) {
                 rgbcx::unpack_bc1(src, block, true);

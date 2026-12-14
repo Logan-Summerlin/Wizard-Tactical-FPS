@@ -45,6 +45,8 @@ bool fake_reader(const char* path, Array<char>& out, void* user) {
 
 // Resets global command state around each test.
 struct CmdFixture {
+    CmdFixture(const CmdFixture&) = delete;
+    CmdFixture& operator=(const CmdFixture&) = delete;
     CmdFixture() {
         g_calls.clear();
         g_files.clear();

@@ -7,6 +7,7 @@
 #include "engine/core/gdf.h"
 #include "engine/core/log.h"
 #include "engine/fs/fs.h"
+#include "engine/render/render.h"
 
 namespace grim {
 
@@ -121,7 +122,8 @@ Status render_lightstyles_load(std::string_view gdf_path) {
 void render_set_lightstyle_time(f64 seconds) {
     LightsState& s = ls();
     s.time_set = true;
-    s.time = seconds;
+    f64 frozen = 0.0;
+    s.time = render_time_frozen(&frozen) ? frozen : seconds;  // r_fixed_time pins every render clock
     update_step();
 }
 
@@ -144,7 +146,9 @@ void lights_begin_frame(f64 frame_time) {
     LightsState& s = ls();
     s.dlight_count = 0;
     s.dropped = 0;
-    if (!s.time_set) s.time = frame_time;
+    // frame_time is r_fixed_time while the render clock is frozen, which
+    // also wins over a time set by the game.
+    if (!s.time_set || render_time_frozen(nullptr)) s.time = frame_time;
     update_step();
 }
 

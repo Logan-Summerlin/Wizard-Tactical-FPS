@@ -56,7 +56,8 @@ void cmdline_plus_commands(TextBuilder& out) {
     for (int i = 1; i < g_argc; ++i) {
         const char* arg = g_argv[i];
         if (!arg || arg[0] != '+' || arg[1] == '\0') continue;
-        out.append(arg + 1);
+        // Line breaks become spaces: one '+command' is always one command line.
+        for (const char* c = arg + 1; *c; ++c) out.append_char(*c == '\n' || *c == '\r' ? ' ' : *c);
         while (i + 1 < g_argc && !is_command_or_flag(g_argv[i + 1])) {
             ++i;
             out.append_char(' ');
