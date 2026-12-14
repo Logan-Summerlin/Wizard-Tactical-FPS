@@ -1,11 +1,12 @@
 # Session summary — 2026-12-14
 
-Branch `claude/focused-euler-angmde`: commits `f74d772` … `a80f05d`, plus this file.
+Branch `claude/focused-euler-angmde`: commits `f74d772` … `226881a`.
 Goal of the session: implement Phase 0 and Phase 1 of [PROJECT_PLAN.md](../PROJECT_PLAN.md) (§19.1),
 then apply the C++ engine QA principles to the project.
 
-CI: `9a80d5a` (before the QA work) is green on every job. CI for `a80f05d` and this docs-only commit was still
-running when this file was written; its MinGW Windows syntax job had passed. Check the latest GitHub Actions run of the branch.
+CI: green on every job at `226881a`: GCC, Clang, ASan+UBSan, server-only, MinGW syntax, MSVC and content.
+The nightly render job runs on schedule only. `226881a` fixed one MSVC-only failure, a wall-clock-dependent
+loop in the new audio stress test.
 
 ## What was done
 
