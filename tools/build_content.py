@@ -22,6 +22,7 @@ the tool binary. Usage:
 from __future__ import annotations
 
 import argparse
+import re
 import concurrent.futures as cf
 import os
 import shutil
@@ -86,23 +87,48 @@ class Builder:
         with cf.ThreadPoolExecutor(max_workers=self.jobs) as ex:
             list(ex.map(lambda j: self.run(*j), jobs))
 
+    # -- helpers -------------------------------------------------------------
+    @staticmethod
+    def fullbright_textures() -> set[str]:
+        """Albedo paths (relative to content/, no extension) of materials whose
+        flags include 'fullbright' in defs/materials.gdf. texc records the flag
+        in the .gtex header (kFlagFullbright)."""
+        gdf = CONTENT / "defs" / "materials.gdf"
+        if not gdf.exists():
+            return set()
+        text = re.sub(r"//[^\n]*", "", gdf.read_text(encoding="utf-8"))
+        result: set[str] = set()
+        for m in re.finditer(r'material\s+"[^"]*"\s*\{([^}]*)\}', text):
+            body = m.group(1)
+            flags = re.search(r"^\s*flags\s+([^\n]*)$", body, re.M)
+            albedo = re.search(r'^\s*albedo\s+"([^"]+)"', body, re.M)
+            if flags and albedo and "fullbright" in flags.group(1).split():
+                result.add(albedo.group(1).lower())
+        return result
+
     # -- stages --------------------------------------------------------------
     def textures(self) -> None:
         print("== textures")
         texc = self.tool("texc")
         src_root = CONTENT / "textures"
+        materials = CONTENT / "defs" / "materials.gdf"
+        fullbright = self.fullbright_textures()
         jobs = []
         for png in sorted(src_root.rglob("*.png")):
             rel = png.relative_to(src_root)
             if png.name.startswith("_") or rel.parts[0] == "sky":
                 continue
             out = self.out / "textures" / rel.with_suffix(".gtex")
-            if not self.stale(out, [png], texc):
+            key = ("textures/" + rel.with_suffix("").as_posix()).lower()
+            inputs = [png] + ([materials] if key in fullbright else [])
+            if not self.stale(out, inputs, texc):
                 self.skipped += 1
                 continue
             cmd = [texc, png, "-o", out]
             if rel.parts[0] == "models":
                 cmd += ["--palette", "0"]
+            if key in fullbright:
+                cmd += ["--fullbright"]
             jobs.append((f"textures/{rel.as_posix()}", cmd, out))
         # Sky cube maps: textures/sky/<name>_<face>.png
         sky_dir = src_root / "sky"

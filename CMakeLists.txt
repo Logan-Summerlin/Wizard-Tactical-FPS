@@ -56,6 +56,22 @@ add_subdirectory(game)
 add_subdirectory(apps)
 if(GRIM_BUILD_TOOLS)
     add_subdirectory(tools)
+
+    # Runtime content: content/ -> <build>/base (textures, sprites, models,
+    # maps via the ericw-tools bridge, data files). Incremental; see
+    # tools/build_content.py. 'cmake --build <dir> --target content'.
+    find_package(Python3 COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        set(GRIM_CONTENT_ARGS "" CACHE STRING "Extra arguments for tools/build_content.py (e.g. --fast)")
+        separate_arguments(_grim_content_args NATIVE_COMMAND "${GRIM_CONTENT_ARGS}")
+        add_custom_target(content
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/build_content.py"
+                    --bin "$<TARGET_FILE_DIR:texc>" --out "${CMAKE_BINARY_DIR}/base" ${_grim_content_args}
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+            DEPENDS texc modelc grimc pakc
+            USES_TERMINAL
+            COMMENT "Building runtime content into ${CMAKE_BINARY_DIR}/base")
+    endif()
 endif()
 if(GRIM_BUILD_TESTS)
     enable_testing()
