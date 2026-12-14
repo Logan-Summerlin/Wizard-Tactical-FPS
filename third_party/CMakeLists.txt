@@ -24,6 +24,9 @@ endif()
 # --- doctest (MIT) ---------------------------------------------------------
 add_library(tp_doctest INTERFACE)
 target_include_directories(tp_doctest SYSTEM INTERFACE "${TP}/doctest")
+# Include the real <ostream>/<string> instead of doctest's forward declarations:
+# MSVC's <string_view> operator<< needs a complete std::basic_ostream.
+target_compile_definitions(tp_doctest INTERFACE DOCTEST_CONFIG_USE_STD_HEADERS)
 
 # --- ENet (MIT): prototype transport for Phases 0-2 (ADR-0008) -------------
 file(GLOB _enet_srcs "${TP}/enet/*.c")
