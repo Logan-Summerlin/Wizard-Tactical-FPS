@@ -3,6 +3,8 @@
 // knockback and tagging, through the pure functions and the world.
 #include <doctest.h>
 
+#include <limits>
+
 #include "game/server/game_system.h"
 #include "game_test_util.h"
 
@@ -72,7 +74,7 @@ TEST_CASE("damage: ward with penetration (PROJECT_PLAN 9.6 rule)") {
         f32 hp = 100.0f, ward = 10.0f;
         damage_apply_ward(-5.0f, kHitChest, 2.0f, false, &hp, &ward);
         CHECK(hp == 100.0f);
-        const DamageResult r = damage_apply_ward(10.0f, kHitChest, 1e30f * 1e30f * 0.0f, false, &hp, &ward);  // NaN pen
+        const DamageResult r = damage_apply_ward(10.0f, kHitChest, std::numeric_limits<f32>::quiet_NaN(), false, &hp, &ward);  // NaN pen
         CHECK(r.to_health == 10.0f);
     }
     CHECK(radius_damage_falloff(0.0f, 160.0f) == 1.0f);

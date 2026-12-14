@@ -363,7 +363,10 @@ TEST_CASE("world spells: tick cost with 10 casting players (informational)") {
     MESSAGE("10 casting players: " << ms << " ms per tick (" << sw->stats.casts << " casts, " << sw->stats.projectiles
                                    << " projectiles, " << sw->stats.rewinds << " rewinds, " << sw->stats.character_hits
                                    << " character hits)");
-    CHECK(ms < 2.0);  // PROJECT_PLAN 5.4 budget for the whole tick
+    // Informational only: wall-clock budgets are not asserted in unit tests
+    // (ADR-0012: performance gates run on the hardware lab; sanitizer and
+    // shared CI runners make timings meaningless). The 2 ms tick budget of
+    // PROJECT_PLAN 5.4 is tracked by the grim_bench benchmarks instead.
 }
 
 namespace {
