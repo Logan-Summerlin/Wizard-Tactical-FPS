@@ -5,10 +5,10 @@
 | **Status** | v1 (2026-12-14), Spike A. Implements PROJECT_PLAN 6.3 steps 1-3, 6 and 8, 6.4, 6.8 (sky, fog, liquids) and the world part of 6.12 (presets) |
 | **Code** | `engine/render/world*.{h,cpp}`, `lightmap*.{h,cpp}`, `material*.{h,cpp}`, `sky*.{h,cpp}`, `fog.{h,cpp}`, `presets.{h,cpp}`; shaders `shaders/world.glsl`, `sky.glsl`, `liquid.glsl` |
 | **Tests** | `tests/client/render/world_*_test.cpp` (`grim_client_tests_render`) |
-| **Viewer** | `apps/spellstrike` (map viewer, benchmark): see [spike-a.md](spike-a.md) |
+| **Client** | `apps/spellstrike` + `game/client` ([client.md](client.md)); free camera and `benchmark_world` in `game/client/cl_freecam.cpp` (formerly the Spike A viewer, [spike-a.md](spike-a.md)) |
 | **Related** | [render.md](render.md) (render core, stages, lights), [rendering-look.md](rendering-look.md), [grimc.md](grimc.md) (lightmap packing), [formats.md](formats.md) (`.gbsp`) |
 
-The world renderer draws a loaded `BspMap` (the game or the viewer owns it):
+The world renderer draws a loaded `BspMap` (the game client binds the map its NetClient or demo world loaded):
 the static world (model 0) and its brush entities, lightmapped with animated
 light styles, detail textures, per-batch dynamic lights, fog, a cube-map sky
 and translucent warped liquids. It plugs into the render core as stages; it
@@ -258,6 +258,22 @@ bytes, visibility CPU time and the light style timings. `r_speeds 1` adds
 four world lines to the core overlay; the faces also feed
 `render_stats().surfaces`.
 
+The console command **`world_stats`** (`world.cpp`) logs the last frame's
+culling counters as one machine-readable line:
+
+```text
+world_stats: leaf L cluster C draw_all 0/1 pvs_leafs N visible_leafs N surfaces N triangles N batches N sky_faces N liquid_faces N brush_models N dlights N
+```
+
+The keys are stable and new ones are only appended: `render_check.py`
+parses the line to compare PVS culling against `r_novis 1` (the `culling`
+checks in `tests/render/cases.json`, render test contract in
+[tests/render/README.md §2](../../tests/render/README.md#2-the-render-test-contract)).
+Without a loaded map it logs `world_stats: no map loaded`. The game client's
+`benchmark_world` and `timedemo` reports read the same `world_stats()`
+struct. For frozen frames (`r_fixed_time`) and a hidden HUD (`cl_drawhud 0`)
+see [render.md §9](render.md#9-screenshots-automation-r_speeds).
+
 ## 12. Cvars and commands
 
 | Name | Default | Flags | |
@@ -275,6 +291,7 @@ four world lines to the core overlay; the faces also feed
 | `r_lightstyles`, `r_lightstyle_budget` | 1, 16384 | cheat / archive | see 4 |
 | `r_preset` | medium | | see 10 |
 | `lightmap_profile [runs]` | | developer command | full light style recomposite timing |
+| `world_stats` | | command | logs the last frame's culling counters (11) |
 
 ## 13. Deviations and requests upstream
 

@@ -371,6 +371,54 @@ the player regardless of health and ward. Landing in water at level ≥ 2 takes
 no fall damage. Measured: 256 u → 13.0 HP, 320 → 31.2, 448 → 59.4, 704 →
 lethal (spike-b.md).
 
+### Ceilings
+
+Nothing in pmove treats a ceiling specially; head bumps, low steps and
+crawl spaces fall out of the slide move and the duck rules:
+
+* **Classification.** `pmove_slide_move` sorts every plane it hits by its
+  normal: `normal.z ≥ sv_standable_normal` (0.7) is a floor,
+  `normal.z < −sv_standable_normal` a ceiling, anything in between a wall.
+  A downward-facing plane with `−0.7 ≤ normal.z < 0` (an overhang within
+  about 45.6° of vertical) therefore counts as a **wall**. The
+  `PmoveSlideResult::ceiling` flag is informational: no pmove code reads it
+  (only `pmove_mutation_test` checks it); the air move only asks whether a
+  floor was hit.
+* **Head bump** (jumping or being launched into a ceiling). The trace stops
+  1/32 below the face and the velocity is clipped like against any other
+  plane, with overbounce `kPmoveOverclip` 1.001: against a flat ceiling the
+  horizontal velocity is kept and `vz` becomes `−0.001 × vz` (a bump at
+  262 u/s leaves −0.26 u/s), then the second gravity half applies
+  (−6.25 u/s), so the player starts falling at once with no extra downward
+  push. The rest of the tick is spent sliding along the ceiling (up to 4
+  traces). A sloped ceiling keeps the velocity component along the plane, so
+  the player slides along it, possibly further up. Jump headroom: 117 units
+  standing, 99 crouch-jumping ([movement-metrics.md](movement-metrics.md)).
+* **Steps under a ceiling.** The step-up trace of the step-slide stops below
+  the ceiling, so it rises less than `sv_stepsize`; with no room at all
+  (`raised ≤ 0`) the plain slide is used. A step is climbed only if the hull
+  fits between the step top and the ceiling.
+* **Crouched under a ceiling.** Standing up is a position test of the
+  standing hull: on the ground at origin + 18 (the feet stay planted: the
+  ceiling must be at least 72 + 1/32 above the floor; touching counts as
+  free), in the air at the current origin (18 units free above and below the
+  crouched hull). Without room the player stays crouched and retries every
+  tick. **Jumping while crouched on the ground uses the same test**
+  (`room_to_stand`): the jump is refused whenever the player could not stand
+  up, even where the crouched hull would have room to rise (a 60-unit crawl
+  space leaves it 24 units). The refused press is not stored: without
+  `sv_autobunnyhop` the player must press jump again once out (test
+  `pmove: crouched under a ceiling stays crouched and cannot jump`, golden
+  `duck_under_ceiling`).
+
+Code comments versus behaviour: the comment `// crouched under a ceiling`
+on the `room_to_stand` check in `ground_jump` (`pmove.cpp`) names the usual
+case, but the condition is "the standing hull does not fit at origin + 18",
+whatever blocks it. The `PmoveSlideResult` field comments in `pmove.h`
+("`wall`: a non-standable plane facing up or sideways", "`ceiling`: a plane
+facing down") are inexact for overhangs, which set `wall` (see
+Classification).
+
 ## 5. Determinism rules
 
 * No allocation, no globals (the only static is a const empty `UserCmd`), no

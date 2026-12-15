@@ -101,8 +101,12 @@ directory that follows them (4-byte aligned, `"BSPX"`, count, then
 `{char name[24]; i32 offset, length}`). Every offset, size and cross index
 (edges → vertices, surfedges → edges, faces → planes/texinfo/edge ranges,
 nodes → planes/children/faces, leafs → marksurfaces, models → faces/head
-node) is checked before use; corrupt files throw. The miptex lump keeps the
-names (lower-cased) and sizes thanks to the names-only WAD.
+node) is checked before use; corrupt files throw. Values that are copied
+into the `.gbsp` must already pass the engine loader's rules (section 4.1):
+vertices, planes, texinfo vectors, node/leaf/model bounds and model origins
+must be finite, and plane normals unit length within the loader's tolerance
+(squared length in [0.98, 1.02]). The miptex lump keeps the names
+(lower-cased) and sizes thanks to the names-only WAD.
 
 ### 3.2 Faces, vertices and triangles
 
@@ -346,8 +350,29 @@ shared with the loader.
 
 ## 5. Validation (`grimc validate`, `grimc info`)
 
-`validate` loads the file with `BspMap` (section 4.1) and checks, failing
-with exit status 1:
+**grimc never writes a `.gbsp` the engine rejects.** `convert_bsp`
+(`tools/grimc/convert.cpp`, used by both `grimc bridge` and `grimc
+convert`) serialises the map with `GbspWriter`, then loads the bytes with
+the engine's own loader, `BspMap::load` (section 4.1), before returning
+them. If the loader refuses, grimc fails (exit status 1) with
+`<name>: converted map fails the engine's validation: <loader message>`, and
+no output file is written (the file is written only after `convert_bsp`
+returns). The check exists because values that are valid floats in the
+BSP2 can still overflow once offset or scaled (found by fuzzing: finite
+texture vectors gave an infinite vertex texture coordinate, "gbsp: vertex
+46 is not finite"); the BSP2 reader rejects what it can recognise up front
+(section 3.1). The self-check covers `BspMap::load` only:
+`EntityList::parse` runs in `grimc validate`, and `CollisionWorld::build`
+only when the game loads the map. Tests:
+`tests/unit/grimc/fuzz_regression_test.cpp` ("convert_bsp never returns a
+.gbsp the engine rejects", plus the BSP2 reader and light grid
+regressions); the `grimc_bsp2` fuzz target requires every `.gbsp` that
+`convert_bsp` returns to load, and accepts a refusal only for values that
+overflow float.
+
+`validate` checks a written file: it loads it with `BspMap` (section 4.1;
+a file that does not load fails with `FAIL (does not load)`), then checks,
+failing with exit status 1:
 
 | Check | Limit |
 |---|---|
@@ -413,8 +438,9 @@ map data).
 
 ## 8. Known limitations (Phase 1)
 
-* Collision brushes get axial bevels only (no edge bevels); box sweeps
-  against non-axial edges are approximate, as in the plan.
+* Collision brushes are written with axial bevels only (no edge bevels).
+  Box sweeps are still exact at runtime: `CollisionWorld::build` adds the
+  missing edge bevels at load ([collision.md §4](collision.md#4-bevels)).
 * The light grid ignores animated/switchable lights and brush entities
   (doors) as occluders; bounce is an estimate from the lightmaps, not a
   radiosity solution.

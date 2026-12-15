@@ -107,9 +107,11 @@ Per-entity presentation state lives in fixed tables indexed by entity number
 and is dropped when an entity leaves the frame or its handle changes. Nothing
 allocates per frame.
 
-## 5. HUD v0 (`cl_drawhud 0` hides everything)
+## 5. HUD v0 (`cl_drawhud 0` hides it)
 
-Integer-scaled 640×360 canvas. Bottom left: health and ward bars (hood
+`cl_drawhud 0` hides the HUD, the free camera's status line and the
+benchmark line; the console, the `r_speeds` overlay and the viewmodel
+(`r_drawviewmodel`) are separate. Integer-scaled 640×360 canvas. Bottom left: health and ward bars (hood
 marker). Bottom right: held item, charges / reserve, recharge, deploy or
 heat. Centre: crosshair, hit marker (white, headshot yellow, kill red),
 `cl_showspeed`. Edges: damage flash toward the attacker (blue while the ward

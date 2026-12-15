@@ -198,7 +198,7 @@ class CasesFileTest(unittest.TestCase):
         b = render_check.Build(Path("/b"), Path("/b/bin"), Path("/b/base"))
         a = render_check.case_argv(cases[0], b, Path("/g"), Path("/u"), ["r_fullbright 1"])
         tail = a[a.index("-gfxstrict") + 1:]
-        self.assertEqual(tail, ["+r_fixed_time", "0.05", "+cl_drawhud", "0", "+r_novis", "1", "+map", "rt_x",
+        self.assertEqual(tail, ["+sv_cheats", "1", "+r_fixed_time", "0.05", "+cl_drawhud", "0", "+r_novis", "1", "+map", "rt_x",
                                 "+setviewpos", "-400", "0", "96.5", "-10", "0", "+testdlight", "1", "0.4", "0.1", "300",
                                 "+r_fullbright", "1", "+wait", "2", "+screenshot", "s", "+world_stats", "+wait", "2",
                                 "+quit"])

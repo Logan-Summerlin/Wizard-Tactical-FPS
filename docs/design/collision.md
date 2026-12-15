@@ -160,7 +160,48 @@ Consequences (all covered by tests):
   should nudge the player (pmove's job).
 * Rays (`mins == maxs`) use the same kernel with zero extents.
 * Non-finite input or coordinates beyond ±1e7 return a blocked result
-  (`all_solid`, fraction 0) instead of propagating NaNs.
+  (`all_solid`, fraction 0) instead of propagating NaNs (3.1).
+
+### 3.1 Non-finite and out-of-range input
+
+Every entry point checks its input first (`ray_vs_obb` right after moving
+the ray into the box frame), so NaN, ±inf and absurd coordinates never reach
+the clip kernel, the BVH walk or the results. A query coordinate is
+**usable** when it is finite and within ±1e7 on every axis
+(`kMaxQueryCoord`, `collision_internal.h`: beyond it the slab arithmetic
+could overflow; maps live inside ±65536). What each entry point does
+otherwise:
+
+| Call | Unusable input | Result |
+|---|---|---|
+| `trace`, `trace_model` | `start`, `end`, `mins` or `maxs` | **blocked in place**: `fraction 0`, `start_solid` and `all_solid` set, `contents 0`, `model`/`brush` −1, `normal` zero; `end_pos = start` if `start` is finite, else `(0, 0, 0)` |
+| `trace_box_vs_aabb` | any of the six vectors | the same blocked result |
+| `point_contents` | `p` | `0` (empty) |
+| `box_contents` | either corner | `0` (empty) |
+| `models_touching_box` | either corner, or an empty (inverted) box | `0`, `fn` is never called |
+| `ray_vs_aabb`, `ray_vs_obb` | non-finite origin, direction or box (only finiteness is checked, no ±1e7 limit), or `max_dist` NaN or negative | `false` (no hit); `max_dist = +inf` is allowed |
+| `set_model_origin` / `set_model_yaw` / `set_model_transform` | non-finite offset or yaw | ignored: the model keeps its previous transform |
+| `build` | non-finite plane normal or distance, zero normal, non-finite model origin | `ErrorCode::Corrupt`, world left empty (section 5) |
+| `CollisionBuilder::add_*` | non-finite shape parameters | `−1`, nothing emitted (section 8) |
+
+The two kinds of query deliberately disagree: a trace treats an unusable
+position as solid (a mover never passes through it, a hitscan never hits
+past it), a contents query reports nothing (a NaN is never "in water" or
+"in a trigger"). So `point_contents(p) == 0` does not mean `p` is a valid
+open position; callers that can hold corrupt positions check
+`grim::is_finite` themselves. pmove does: `pmove_run` zeroes a non-finite
+velocity component and, for a non-finite origin, zeroes the velocity, sets
+`kPmStuck` and traces nothing ([pmove.md](pmove.md)), so the `(0, 0, 0)`
+`end_pos` of a NaN start never becomes a player position.
+
+Contract tests: `trace_test` ("degenerate and hostile input"),
+`trace_mutation_test` (all-solid implies start-solid for unusable input;
+contents queries of unusable coordinates are empty, one bad corner is
+enough), `shapes_test` / `shapes_mutation_test` (`trace_box_vs_aabb` and
+each `ray_vs_aabb` argument), `builder_test` (NaN/inf planes and origins).
+The `gbsp` fuzz target (`tests/fuzz/gbsp_fuzz.cpp`) builds collision worlds
+from arbitrary `.gbsp` images and requires `0 ≤ fraction ≤ 1` and a valid
+`model` for every trace; everything runs under ASan + UBSan.
 
 ## 4. Bevels
 
@@ -306,6 +347,9 @@ what grimc writes.
 * `builder_test`: gbsp layout, bevel flags, bounds, plane sharing, invalid
   shapes, corrupt data (ranges, indices, NaN planes, origins), dropped
   brushes, byte-level fuzzing, stats and `col_stats`.
+* `trace_mutation_test`, `shapes_mutation_test`: tests written against
+  surviving mutants of `tools/ci/mutate.py` (each names the mutation it
+  kills), including the unusable-input contract of 3.1.
 * `determinism_test`: cross-compiler result hash. `bench_test`: the numbers
   above plus the no-allocation check.
 

@@ -43,38 +43,121 @@ third_party/      vendored dependencies (VERSIONS.md, LICENSES.md)
 
 ## 2. Dependency rules
 
+`A <- B` means B depends on A. The graph below is the direct link graph of
+the CMake targets (`engine/CMakeLists.txt`, `game/CMakeLists.txt`,
+`apps/CMakeLists.txt`, `tools/CMakeLists.txt`); `[client]` targets exist
+only with `GRIM_BUILD_CLIENT=ON` (not in the `linux-server` preset).
+
 ```
-formats  <- every module and tool (header-only, no code)
-core     <- everything
-fs       <- bsp, anim, render, audio, tools
-bsp      <- collision, render, game, grimc
-collision<- game/shared, render (glow occlusion, decals), grimc (light grid)
-anim     <- game/shared (hitboxes), render (skinning), modelc
-net      <- game/server, game/client
-platform, render, audio  <- game/client only
+formats          <- every module and tool (INTERFACE target grim_formats: headers, no code)
+core             <- everything
+fs               <- anim, render, audio, game/shared, pakc, texc, modelc, grimc, movelab
+bsp              <- render, game/shared, grimc, movelab                 (bsp itself: core only)
+collision        <- render (glow occlusion, decals), game/shared, movelab  (core only; never bsp)
+anim             <- render (skinning), game/shared (hitboxes), modelc
+net              <- game/server, game/client_net, game/client
+platform         <- render, game/client, modelview                      [client]
+render, audio    <- game/client, modelview                               [client]
+game/shared      <- game/server, game/client_net, game/client, movelab
+game/server      <- game/client (listen server), spellstrike_ds, spike_netsim, movelab
+game/client_net  <- game/client, spike_netsim
+game/client      <- spellstrike                                          [client]
 ```
 
-* `engine/*` never includes `game/*`.
-* `game/shared` never includes render, audio, platform or net.
-* `game/server` never includes render, audio or platform, so `spellstrike_ds`
-  links neither SDL3, sokol nor miniaudio.
-* Tools may link any non-graphical engine module.
+* `engine/*` never includes or links `game/*`.
+* `game/shared` never includes render, audio, platform or net, nor
+  `game/server` or the client netcode.
+* `game/server` and `game/client_net` use only the non-graphical engine
+  modules and `game/shared`; `game/client_net` reaches the server only
+  through `engine/net`, never through `game/server`. The link closures of
+  `game_shared`, `game_server`, `game_client_net`, `spellstrike_ds` and
+  `spike_netsim` contain neither SDL3, sokol, miniaudio nor `grim_platform` /
+  `grim_render` / `grim_audio` / `game_client`.
+* Tools link only non-graphical engine modules; `movelab` is the one tool
+  that also links game code (2.1).
+* Third-party headers have one owner each: SDL3 only in `engine/platform`,
+  sokol only in `engine/render`, miniaudio only in `engine/audio`, ENet only
+  in `engine/net`, Tracy only in `engine/core/profile.*`. Windows, POSIX and
+  GL system headers only in `_win32` / `_d3d11`, `_posix` and `_gl` files
+  (tests may include them under a platform `#if`).
+
+**Enforcement.** `tools/ci/check_arch.py` checks these rules on every push
+(CI `lint` job; locally `python3 tools/dev.py lint`). Every rule and
+exception lives in `tools/ci/arch_rules.json` with a `why`; changing that
+file needs a `QA-Gate-Change: <reason>` commit trailer (`check_goldens.py`).
+It checks `#include` edges between components against the layering matrix,
+include cycles, files outside every declared component (a new module
+directory needs a component and a layering rule), the header ownership
+above, banned runtime tokens (section 4) and the CMake target graph (unknown
+or cyclic dependencies, banned targets in link closures, and every include of
+another target's header backed by a transitive link dependency).
+
+```sh
+python3 tools/ci/check_arch.py                         # whole tree; exit 0 OK, 1 findings, 2 usage/config
+python3 tools/ci/check_arch.py --list-rules            # every rule id with its why
+python3 tools/ci/check_arch.py --only game/shared      # findings in one path
+python3 tools/ci/check_arch.py --check layering --json out.json
+```
+
+### 2.1 Where the real graph differs from the sketch above
+
+The Phase 0 version of this section was a sketch; `check_arch` measured the
+tree against it. The differences, and what happens to each:
+
+| Deviation | Why | Status |
+|---|---|---|
+| `engine/render` depends on `engine/platform` (`grim_render DEPS grim_platform`; `render.cpp` and both backends include `platform.h`). The sketch had platform used by `game/client` only | the window, the GL context and the D3D11 device belong to the platform layer; the render backends need them for the swapchain and present | accepted (rule `layer-render`) |
+| `engine/bsp` does not use `engine/fs`, and `engine/collision` does not use `engine/bsp` (both link `grim_core` only). The sketch had `fs <- bsp` and `bsp <- collision` | `BspMap::load` takes a byte span; the game hands `CollisionWorld::build` the collision lumps of a loaded map ([collision.md](collision.md) §1) | accepted. `arch_rules.json` still permits both edges; an include would fail `cmake-include-unlinked` until the CMake dependency is added |
+| `grimc` does not use `engine/collision`. The sketch had `collision <- grimc (light grid)` | the light grid traces its own double-precision brushes (`tools/grimc/brush_trace.h`); grimc uses `engine/bsp` (writer, loader self-check, `validate`) | `grim_collision` and `grim_fs` are still linked but unused; can be dropped from `tools/CMakeLists.txt` |
+| Declared but unused links: `texc` -> `grim_core`, `grim_fs` (includes only `engine/formats/gtex.h`); `modelc` -> `grim_fs`; `game_shared` -> `grim_fs`; `game_client` -> `grim_platform` (`game/client` includes no platform header; `apps/spellstrike` does and links it through `game_client`); `modelview` -> `grim_audio`; `movelab` -> `game_server` | left over from earlier code or added for future use | harmless (`check_arch` checks includes against links, not the reverse); remove when the CMake files are next touched |
+| `movelab` (a tool) links `game_shared` (pmove) | Spike B runs pmove headless against compiled maps ([spike-b.md](spike-b.md)) | accepted (rule `layer-tool-movelab`); it still may not link anything graphical (`link-tools-no-graphics`) |
+| `apps/modelview` links render, audio and platform but no game code | engine development tool for models and effects ([render-models-fx.md](render-models-fx.md)) | accepted (rule `layer-app-modelview`) |
+| `game/client` links `game/server` | the client runs the listen server in process (section 8, [client.md](client.md)) | accepted (rule `layer-game-client`) |
+| Tests include tool internals and game code: `tests/unit` may include `tools/*` (per-tool test directories link `<tool>_lib`) and the headless game modules; `tests/bench` includes `game/shared` (pmove benchmark) and `tools/modelc` (builds its fixture in process); `tests/client` links `game_client` | tests exercise libraries, never executables (`apps/*` sources are not linked into tests) | accepted (rules `layer-tests-*`). Non-graphical test targets may not link client modules (`link-unit-tests-no-client`), so `linux-server` builds them |
+| `tests/fuzz/{netproto,snapshot,usercmd,demo}_fuzz.cpp` and `game_fuzz_common.h` include `game/shared` (their CMake targets link `game_shared`) | QA-2 fuzz targets for the game protocol, snapshots, user commands and demos (commit `2c5019a`) | accepted: rule `layer-tests-fuzz` allows `game/shared` (QA-2); `game/server` and the client modules stay out |
+| `engine/collision/collision_builder.*` uses `std::vector` / `std::map` in a runtime module | load/test-time builder of `.gbsp`-layout data for tests, the pmove golden worlds and `movelab`; never called per frame or tick | accepted (allowlist entry for `runtime-allocating-std`) |
+| `apps/spellstrike_ds/ds_sys_win32.cpp` creates a thread outside the job system | Windows console input: `ReadFile` on a console or pipe cannot be polled, so one reader thread hands lines to the tick loop through a locked ring; the POSIX twin polls without a thread | accepted (allowlist entry for `runtime-threads`) |
 
 ## 3. Build conventions
 
-* Each module directory is one static library built by `grim_add_module`
-  (cmake/GrimModule.cmake). Sources are globbed: **adding a `.cpp` needs no
-  CMake edit**.
+* Each engine and game module directory is one static library built by
+  `grim_add_module` (cmake/GrimModule.cmake). Sources are globbed: **adding a
+  `.cpp` needs no CMake edit**. The other target kinds:
+
+  | Kind | Helper | Targets | Notes |
+  |---|---|---|---|
+  | header-only module | `add_library(... INTERFACE)` | `grim_formats` | `engine/formats` has no code (`check_arch` rejects a `.cpp` there) |
+  | runtime module | `grim_add_module` (KIND `RUNTIME`) | `grim_*`, `game_*` | no exceptions, no RTTI |
+  | executable | `grim_add_executable` | `spellstrike`, `spellstrike_ds`, `spike_netsim`, `modelview` | built only when the directory has sources; client ones only with `GRIM_BUILD_CLIENT` |
+  | tool | `grim_tool` (tools/CMakeLists.txt) | `<name>_lib` (every `.cpp` but `main.cpp`) + `<name>` | KIND `TOOL`: exceptions, RTTI and the STL allowed; tests link `<name>_lib` |
+  | tests | tests/CMakeLists.txt | `grim_tests_<dir>`, `grim_client_tests_<dir>`, `grim_fuzz_<name>`, `grim_bench`, `grim_client_bench` | KIND `TEST` |
+
 * Platform-specific files are suffixed `_win32.cpp` / `_posix.cpp`;
-  graphics-backend files are suffixed `_gl.cpp` / `_d3d11.cpp`. The helper
-  filters them automatically. Do not use those suffixes for anything else.
+  graphics-backend files are suffixed `_gl.cpp` / `_d3d11.cpp`.
+  `grim_add_module` filters both kinds; `grim_add_executable` and `grim_tool`
+  filter only `_win32` / `_posix` (no `_gl` / `_d3d11` file exists outside
+  `engine/`). Do not use those suffixes for anything else; `check_arch`
+  keeps Windows, POSIX and GL headers inside them (section 2).
 * Includes are rooted at the repository: `#include "engine/core/log.h"`.
-* Unit tests: add `tests/unit/<module>/<name>_test.cpp` (doctest; the single
-  `DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN` lives in `tests/unit/main.cpp`).
-  Test data lives in `tests/data/`; the macros `GRIM_SOURCE_DIR` and
-  `GRIM_TEST_DATA_DIR` give absolute paths.
-* Presets: `dev` (prebuilt SDL3 in /opt/sdl3, ccache), `linux-gcc`,
-  `linux-clang`, `linux-asan`, `linux-server` (no client), `windows-msvc`.
+* Unit tests: add `tests/unit/<dir>/<name>_test.cpp` (doctest; the single
+  `DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN` lives in `tests/unit/main.cpp`). Each
+  directory becomes `grim_tests_<dir>` (ctest `unit_<dir>`) linking
+  `_links_<dir>` from tests/CMakeLists.txt if set, else `<dir>_lib` when
+  `<dir>` is a tool, else every non-client library (`GRIM_ALL_SERVER_LIBS`).
+  `grim_tests` (all unit tests in one binary, plus the tool libraries) is
+  built for convenience and not registered with ctest. Client-module tests go
+  in `tests/client/<dir>/` (`grim_client_tests_<dir>`; links `game_client`
+  unless the directory is `render`, `audio` or `platform`). Test data lives in
+  `tests/data/`; the macros `GRIM_SOURCE_DIR` and `GRIM_TEST_DATA_DIR` give
+  absolute paths.
+* Presets (CMakePresets.json, output in `build/<preset>`): `linux-gcc`,
+  `linux-clang` (the `clang` on `PATH`), `linux-clang18` (pinned
+  `clang-18`), `linux-asan` (GCC, ASan + UBSan), `linux-server` (no client,
+  no SDL3), `linux-debug`, `linux-release`, `linux-profile` (Tracy, frame
+  pointers), `linux-tsan`, `linux-coverage`, `linux-fuzz` (the last three on
+  `linux-clang18`), `dev` (prebuilt SDL3 in /opt/sdl3, ccache) and
+  `windows-msvc` (Visual Studio 17 2022). Toolchain versions:
+  [third_party/VERSIONS.md](../../third_party/VERSIONS.md#toolchain).
   Each agent/developer can use a private build dir: `cmake --preset dev -B build/<name>`.
 
 ## 4. Code conventions (ADR-0001)

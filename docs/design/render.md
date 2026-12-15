@@ -330,6 +330,37 @@ its engine-space direction into the cube lookup vector). Other flags:
   bytes, surfaces/dlights/particles (owned by later modules), texture count
   and memory, 2D quads/batches. `r_speeds 2` adds every `ProfileCounter`
   (render stages included).
+* **`r_fixed_time <s>`** (cheat, default −1) freezes the render clock for
+  reproducible screenshots. While it is ≥ 0, `render_end_frame` hands every
+  stage `RenderFrame::time = s` and `RenderFrame::dt = 0`, and the light
+  style clock is pinned to `s` in `lights_begin_frame` and
+  `render_set_lightstyle_time` (it wins over the time the game sets). Frozen
+  with it: light styles, liquid warp, animated and scrolling textures,
+  sprite animation, decal fade, the console cursor blink and anything else
+  driven by `RenderFrame::time` / `dt`. Negative (or NaN) = live clock.
+  Other modules ask `render_time_frozen(&seconds)` (`render.h`) instead of
+  reading the cvar. Users:
+  * the game client treats a frozen clock as a pause: the client clock
+    stops, **the listen server does not tick** (it only keeps the loopback
+    connection alive), no user commands are generated, and `playdemo`
+    stops advancing (`timedemo` still plays one tick per frame); until the
+    first snapshot arrives the camera is the free camera at the spawn
+    (`game/client/cl_main.cpp`, [client.md §7](client.md));
+  * `modelview` pairs it with `mv_fixed_dt` (a fixed simulation step for
+    effects and animation);
+  * the render tests set it in every case (`tools/ci/render_check.py`).
+  Being a cheat, it needs `sv_cheats 1` on the client's listen server.
+* `world_stats` (world renderer) logs the culling counters of the last frame
+  as one machine-readable line ([render-world.md §11](render-world.md#11-statistics)).
+* `cl_drawhud 0` (game client, `game/client/cl_hud.cpp`, archived cvar,
+  default 1) hides the HUD, the free-camera status line and the
+  `benchmark_world` progress line; HUD feedback timers keep running. The
+  console, the `r_speeds` overlay and the viewmodel are not affected
+  (`r_drawviewmodel` hides the latter).
+
+These items, with `screenshot`, `setviewpos`, `testdlight` and the command
+line options, form the render test contract that `render_check.py` and
+`smoke.py` rely on: [tests/render/README.md §2](../../tests/render/README.md#2-the-render-test-contract).
 
 ## 10. Cvars and commands
 
@@ -343,12 +374,13 @@ its engine-space direction into the cube lookup vector). Other flags:
 | `r_anisotropy` | 1 | 1..16 (trilinear only) |
 | `r_lightmap_filter` | 1 | 0 nearest, 1 bilinear |
 | `r_speeds` | 0 | overlay 0/1/2 |
+| `r_fixed_time` | −1 | cheat: render clock frozen at that many seconds, −1 live (section 9) |
 | `r_force_bc_decode` | 0 | decode BC on the CPU even if supported (developer) |
 | `vid_width`, `vid_height`, `vid_mode` | 1280, 720, 0 | window size and mode (0 windowed, 1 fullscreen, 2 borderless) |
-| `fps_max`, `con_font_size`, `scene_textures` | 0, 16, 1 | bootstrap app |
+| `fps_max`, `con_font_size`, `scene_textures` | 0, 16, 1 | client app (`apps/spellstrike`) |
 
 Commands: `screenshot`, `gfxinfo`, `vid_apply` (applies `vid_*` at runtime),
-and in the bootstrap app `quit`/`exit`, `version`, `toggleconsole`, `clear`,
+and in the client app `quit`/`exit`, `version`, `toggleconsole`, `clear`,
 `bind`, `unbind`, `unbindall`, `bindlist`.
 
 ## 11. Platform layer notes
@@ -394,20 +426,23 @@ when vsync is off. Device removal is logged once. The renderer string is the
 adapter description; vendor/device IDs and VRAM are in `render_vendor_string()`.
 Only MinGW-syntax-checked so far (no Windows machine in Phase 0).
 
-## 13. Bootstrap executable (`apps/spellstrike`)
+## 13. The client executable (`apps/spellstrike`)
 
-Temporary until `game/client` takes over. Init order: memory → console buffer
-(log sink) → SDL → user dir → `fs_init` (`-basedir`, `-userdir`, `-dev`) →
-`exec default.cfg / config.cfg / autoexec.cfg` (before the window, so video
-cvars apply) → `-width/-height/-fullscreen/-borderless/-windowed` → window →
-render → fonts (ShareTechMono 16 px for the console, PressStart2P 8 px pixel
-font) → console overlay → test scene → `+commands`. The loop follows PROJECT_PLAN
-5.4 (events → `cbuf_execute` → `fs_poll_watches` → fixed 64 Hz tick placeholder
-→ render → `fps_max` limiter). On exit it writes `config.cfg` (`unbindall`,
-binds, archived cvars). The test scene draws a texture grid from
-`textures/*.gtex|png`, status text, an orbiting 3D reference grid with debug
-lines (validates projection and depth on the GPU), primitives and a Classic
-HUD sample on the integer-scaled 640x480 canvas.
+The game client ([client.md](client.md)) replaced the Phase 0 bootstrap
+executable. Init order: memory → console buffer (log sink) → SDL → user dir →
+`fs_init` (`-basedir`, `-userdir`, `-dev`, `-game`) → `exec default.cfg /
+config.cfg / autoexec.cfg` (before the window, so video cvars apply) →
+`-width/-height/-fullscreen/-borderless/-windowed` → window → render → fonts
+(ShareTechMono 16 px for the console, PressStart2P 8 px pixel font) → console
+overlay → title scene → `render_scene_init` → `world_init` → `audio_init`
+(`-nosound`: null device) → `cl_init` → `+commands`. The loop follows
+PROJECT_PLAN 5.4 (events → `cbuf_execute` → `fs_poll_watches` → `cl_update`:
+listen-server ticks at 64 Hz, `NetClient` → render (`cl_draw`, or the title
+scene without a map) → `fps_max` limiter). On exit it writes `config.cfg`
+(`unbindall`, binds, archived cvars). Without a map the title scene draws a
+texture grid from `textures/*.gtex|png`, status text, an orbiting 3D
+reference grid with debug lines (validates projection and depth on the GPU),
+primitives and a Classic HUD sample on the integer-scaled 640x480 canvas.
 
 ## 14. Tests and verification
 
