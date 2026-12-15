@@ -31,10 +31,6 @@ namespace {
 //   clip 1 "nod":  2 frames @ 10 fps; head rotated 90 deg about +Y at frame 1.
 // ---------------------------------------------------------------------------
 
-struct TestModelSpec {
-    bool skinned = true;
-};
-
 Quat axis_angle(Vec3 axis, f32 degrees) { return Quat::from_axis_angle(axis, degrees * kDegToRad); }
 
 void put_name(char* dst, usize cap, const char* name) {

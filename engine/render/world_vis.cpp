@@ -365,9 +365,7 @@ void WorldVis::collect_pvs_leafs(i32 cluster, bool draw_all) {
     pvs_valid_ = true;
 }
 
-void WorldVis::assign_lights(const WorldVisInput& in, bool draw_all, i32 camera_cluster) {
-    GRIM_UNUSED(draw_all);
-    GRIM_UNUSED(camera_cluster);
+void WorldVis::assign_lights(const WorldVisInput& in) {
     frame_lights_ = 0;
     if (!in.lights || in.max_lights_per_batch == 0) return;
     const u32 count = in.light_count < kMaxDynamicLights ? in.light_count : kMaxDynamicLights;
@@ -615,7 +613,6 @@ void WorldVis::restamp_locked_faces() {
 void WorldVis::count_visible_faces(const WorldVisInput& in) {
     const auto faces = map_->faces();
     touched_count_ = 0;
-    u32 sky_indices = 0;
     for (u32 i = 0; i < visible_count_; ++i) {
         const u32 fi = visible_faces_[i];
         const gbsp::Face& f = faces[fi];
@@ -638,10 +635,7 @@ void WorldVis::count_visible_faces(const WorldVisInput& in) {
                 frame_used_lights_ |= face_lights_[fi];
                 break;
             }
-            case WorldFaceKind::Sky:
-                sky_indices += f.num_indices;
-                ++stats_.sky_faces;
-                break;
+            case WorldFaceKind::Sky: ++stats_.sky_faces; break;
             case WorldFaceKind::Liquid:
                 if (liquid_count_ < liquids_.size()) {
                     WorldLiquidDraw& ld = liquids_[liquid_count_++];
@@ -655,7 +649,6 @@ void WorldVis::count_visible_faces(const WorldVisInput& in) {
         }
     }
     stats_.visible_faces = visible_count_;
-    GRIM_UNUSED(sky_indices);
 }
 
 // Step 4b: one batch per used slot, in slot order (opaque slots sort before
@@ -770,7 +763,7 @@ u32 WorldVis::update(const WorldVisInput& in, u32* indices, u32 capacity) {
     stats_.pvs_leafs = pvs_leaf_count_;
 
     // 2. Dynamic lights -> leafs.
-    assign_lights(in, draw_all, cluster);
+    assign_lights(in);
 
     // 3. Faces of the visible leafs.
     if (!locked) {

@@ -453,7 +453,6 @@ Status CollisionWorld::build(const CollisionData& data, MemTag tag) {
     nodes_.reserve(data.brushes.size() * 2 + model_total);
 
     BuildState state;
-    Array<Vec4> plane_scratch(MemTag::Temp);
     state.dplanes.reserve(kMaxBrushPlanes);
     state.kept.reserve(kMaxBrushPlanes);
     state.kept_f32.reserve(kMaxBrushPlanes);

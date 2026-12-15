@@ -187,7 +187,7 @@ private:
     // The steps of update() (the numbers in the comment at the top of this file).
     bool locate_camera(const WorldVisInput& in, i32* camera_cluster);
     void collect_pvs_leafs(i32 cluster, bool draw_all);
-    void assign_lights(const WorldVisInput& in, bool draw_all, i32 camera_cluster);
+    void assign_lights(const WorldVisInput& in);
     void collect_faces(const WorldVisInput& in);
     void restamp_locked_faces();
     void count_visible_faces(const WorldVisInput& in);
