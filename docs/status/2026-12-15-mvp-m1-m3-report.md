@@ -96,6 +96,11 @@ positive in a test helper (replaced by `grim::TextBuilder::appendf`) and two
 string idioms. The tool tests also caught the fuzz corpus budgets exceeding
 their 3 MiB total with the two new targets.
 
+GitHub Actions did not run for this branch: every job of every push was
+refused before it started ("recent account payments have failed or your
+spending limit needs to be increased"). So the CI-only checks have not run
+at all yet.
+
 Not run here: the MSVC / Windows build and the `release` workflow (CI only),
 `dev.py test-tsan`, a manual playtest with a person at the keyboard.
 
