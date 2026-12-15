@@ -146,16 +146,13 @@ function(grim_apply_flags target kind)
     if(MSVC)
         target_compile_options(${target} PRIVATE
             /W4 /permissive- /utf-8 /Zc:__cplusplus /Zc:preprocessor /fp:precise /MP
-            # Parity with the GCC/Clang base set (-Wall -Wextra). The strict GCC/Clang set
-            # (-Wconversion, -Wsign-conversion, -Wunused-parameter) has no MSVC counterpart yet:
-            # C4244/C4267/C4100 also fire where GCC/Clang prove a value fits (u16 + u16 -> u16),
-            # so enabling them needs a Windows build first (QA-2; mapping in the b1-static report).
-            /wd4100   # unreferenced formal parameter (= -Wunused-parameter)
+            # Parity with the GCC/Clang strict set (QA-2): C4100 (= -Wunused-parameter),
+            # C4244 (= -Wconversion / -Wfloat-conversion) and C4267 (size_t narrowing, Clang's
+            # -Wshorten-64-to-32) are on. The disabled ones below have no GCC/Clang counterpart
+            # in the strict set or are about language extensions we use on purpose.
             /wd4201   # nameless struct/union
             /wd4324   # structure padded due to alignment specifier
             /wd4127   # conditional expression is constant
-            /wd4244   # narrowing conversion (= -Wconversion / -Wfloat-conversion), see above
-            /wd4267   # size_t narrowing (= -Wshorten-64-to-32, part of Clang's -Wconversion), see above
             /wd4505   # unreferenced local function removed
             /wd4996   # deprecated CRT functions
         )
