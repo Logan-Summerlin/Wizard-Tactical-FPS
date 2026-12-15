@@ -1,21 +1,19 @@
-// Console input routing for the bootstrap client (see app_console.h).
-#include "apps/spellstrike/app_console.h"
+// Console front end: platform events onto the console model and overlay (see
+// console_host.h).
+#include "engine/render/console_host.h"
 
-#include "apps/spellstrike/app_binds.h"
 #include "engine/core/cmd.h"
 #include "engine/core/log.h"
 #include "engine/core/string_util.h"
 #include "engine/render/render.h"
 
-namespace app {
+namespace grim {
 namespace {
 
-using namespace grim;
-
-AppConsole* g_console = nullptr;
+ConsoleHost* g_console = nullptr;
 
 void stage_console(const RenderFrame& frame, void* user) {
-    AppConsole* con = static_cast<AppConsole*>(user);
+    ConsoleHost* con = static_cast<ConsoleHost*>(user);
     con->overlay().draw(frame.width, frame.height, frame.time);
 }
 
@@ -24,6 +22,8 @@ void cmd_toggleconsole(const CmdArgs& args) {
     if (g_console) g_console->toggle();
 }
 
+// Render tests clear the start-up lines (driver strings) with it before they
+// print deterministic console text.
 void cmd_clear(const CmdArgs& args) {
     GRIM_UNUSED(args);
     if (g_console) g_console->buffer().clear();
@@ -34,16 +34,16 @@ bool shift_down() { return key_is_down(KEY_SHIFT); }
 
 }  // namespace
 
-AppConsole* app_console() { return g_console; }
+ConsoleHost* console_host() { return g_console; }
 
-bool AppConsole::init_buffer() {
+bool ConsoleHost::init_buffer() {
     g_console = this;
     if (!buffer_.init(1024)) return false;
     buffer_.attach_to_log();
     return true;
 }
 
-void AppConsole::init_overlay(FontHandle font, f32 font_scale, const char* version) {
+void ConsoleHost::init_overlay(FontHandle font, f32 font_scale, const char* version) {
     overlay_.init(&buffer_, &input_, font, font_scale);
     overlay_.set_version(version);
     stage_ = render_register_stage("console", kRenderStageConsole, stage_console, this);
@@ -51,7 +51,7 @@ void AppConsole::init_overlay(FontHandle font, f32 font_scale, const char* versi
     if (!cmd_exists("clear")) cmd_register("clear", cmd_clear, "Clears the console scrollback");
 }
 
-void AppConsole::shutdown() {
+void ConsoleHost::shutdown() {
     if (stage_) render_unregister_stage(stage_);
     stage_ = 0;
     buffer_.detach_from_log();
@@ -59,11 +59,11 @@ void AppConsole::shutdown() {
     if (g_console == this) g_console = nullptr;
 }
 
-void AppConsole::set_open(bool open) {
+void ConsoleHost::set_open(bool open) {
     if (open == overlay_.is_open()) return;
     overlay_.set_open(open);
     if (open) {
-        binds_release_all();  // keys held for gameplay must not stick
+        if (on_open_) on_open_();  // keys held for gameplay must not stick
         set_relative_mouse(false);
         text_input_start();
     } else {
@@ -71,14 +71,14 @@ void AppConsole::set_open(bool open) {
     }
 }
 
-void AppConsole::toggle() {
+void ConsoleHost::toggle() {
     set_open(!overlay_.is_open());
     swallow_text_ = true;
 }
 
-void AppConsole::update(f32 dt) { overlay_.update(dt); }
+void ConsoleHost::update(f32 dt) { overlay_.update(dt); }
 
-void AppConsole::submit() {
+void ConsoleHost::submit() {
     const char* line = input_.submit();
     log_info("] %s", line);
     if (line[0]) {
@@ -88,7 +88,7 @@ void AppConsole::submit() {
     overlay_.scroll_to_bottom();
 }
 
-void AppConsole::paste() {
+void ConsoleHost::paste() {
     char text[ConsoleInput::kMaxLength + 1];
     if (!clipboard_get(text, sizeof(text))) return;
     // Printable ASCII only; newlines become command separators.
@@ -98,7 +98,7 @@ void AppConsole::paste() {
     input_.insert_text(text);
 }
 
-bool AppConsole::handle_key(Key key) {
+bool ConsoleHost::handle_key(Key key) {
     switch (key) {
         case KEY_ENTER:
         case KEY_KP_ENTER: submit(); return true;
@@ -169,7 +169,7 @@ bool AppConsole::handle_key(Key key) {
     return false;
 }
 
-bool AppConsole::handle_event(const Event& e) {
+bool ConsoleHost::handle_event(const Event& e) {
     switch (e.type) {
         case EventType::KeyDown:
             if (e.key == KEY_BACKQUOTE && !e.repeat) {
@@ -208,4 +208,4 @@ bool AppConsole::handle_event(const Event& e) {
     }
 }
 
-}  // namespace app
+}  // namespace grim

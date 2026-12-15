@@ -1,3 +1,4 @@
+// `grimc bridge`: runs ericw-tools on the translated .map and converts the result to .gbsp (see bridge.h).
 #include "tools/grimc/bridge.h"
 
 #include <chrono>

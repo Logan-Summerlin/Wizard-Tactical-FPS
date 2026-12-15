@@ -15,7 +15,7 @@ using namespace grim;
 
 namespace {
 
-const char* kSample = R"(
+const char* const kSample = R"(
 // test materials
 material "stone" {
     albedo          "textures/stone_x"

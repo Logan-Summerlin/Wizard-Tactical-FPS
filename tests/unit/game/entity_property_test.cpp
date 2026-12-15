@@ -205,7 +205,7 @@ TEST_CASE("entity property: FIFO reuse, stale handles and the generation wrap pe
         track[idx] = SlotTrack{h, h, kNullEntity, 0, 0};
     }
     grim::Rng rng(5, 5);
-    const u32 kPeriod = kGenMask;  // 2^21 - 1 distinct generations
+    constexpr u32 kPeriod = kGenMask;  // 2^21 - 1 distinct generations
     u32 failures = 0;
     std::vector<EntityHandle> live;
     auto min_reuses = [&] {

@@ -21,7 +21,6 @@
 namespace game {
 
 enum class HeadlessBehavior : u8 { Idle, Random, Route, Scripted };
-const char* headless_behavior_name(HeadlessBehavior behavior);
 
 struct HeadlessConfig {
     NetClientConfig net;

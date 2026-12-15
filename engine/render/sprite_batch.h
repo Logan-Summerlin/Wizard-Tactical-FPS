@@ -121,10 +121,6 @@ void add_ribbon(Layer layer, Blend blend, TextureHandle texture, f32 sort_depth,
                 const f32* half_widths, const Vec4* colors, Vec4 color, u32 count, f32 u0, f32 u_per_unit,
                 f32 min_pixels);
 
-// Statistics of the last flushes (this frame).
-u32 quads_this_frame();
-u32 batches_this_frame();
-
 // ---------------------------------------------------------------------------
 // Builders (implemented by the producer modules, called by the stages)
 // ---------------------------------------------------------------------------

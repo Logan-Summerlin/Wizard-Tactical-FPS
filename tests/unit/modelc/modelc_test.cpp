@@ -33,7 +33,7 @@ namespace {
 // ---------------------------------------------------------------------------
 
 std::string base64(const std::vector<uint8_t>& data) {
-    static const char* kAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    static const char* const kAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     std::string out;
     size_t i = 0;
     for (; i + 2 < data.size(); i += 3) {
@@ -283,7 +283,7 @@ void write_bar(const fsys::path& dir, bool external) {
     g.write(dir, "bar", body.str(), external);
 }
 
-const char* kBarGqc = R"(// test model
+const char* const kBarGqc = R"(// test model
 model bar {
     source "models/bar.gltf"
     scale 10

@@ -48,8 +48,6 @@ public:
     u32 vertex_count() const { return static_cast<u32>(vertices_.size()); }
     const DVec3* vertices() const { return vertices_.data(); }
     u32 edge_count() const { return static_cast<u32>(edges_.size() / 2); }
-    // Edge i runs from edge_points()[2i] to edge_points()[2i + 1].
-    const DVec3* edge_points() const { return edges_.data(); }
     // True when plane i touches the polytope (a face, edge or vertex lies on
     // it). False for redundant planes that lie entirely in front of it.
     bool plane_touches(u32 i) const { return i < touches_.size() && touches_[i] != 0; }

@@ -79,6 +79,19 @@ u32 sprite_def_count();
 SpriteId sprite_find(std::string_view name);  // kSpriteNone when unknown
 const SpriteDef* sprite_def(SpriteId id);     // nullptr when invalid
 
+// A sprite looked up by name once and again whenever the number of definitions changes (the table
+// was reloaded). For a module's fallback sprite: `SpriteByName fallback{"glow_soft"}; fallback.get()`.
+class SpriteByName {
+public:
+    explicit constexpr SpriteByName(const char* name) : name_(name) {}
+    SpriteId get();  // kSpriteNone while no definition has that name
+
+private:
+    const char* name_;
+    SpriteId id_ = kSpriteNone;
+    u32 looked_up_at_count_ = 0xFFFFFFFFu;  // sprite_def_count() at the last lookup
+};
+
 // Flipbook helpers (pure; tested).
 u32 sprite_frame_at(const SpriteDef& def, f32 time_seconds);
 // Playback length of a non-looping flipbook (frames / fps), 0 for static or

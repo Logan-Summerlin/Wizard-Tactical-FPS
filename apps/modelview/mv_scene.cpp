@@ -983,6 +983,4 @@ void scene_print_stats() {
         rs.dlights);
 }
 
-const RenderView& scene_view() { return st().view; }
-
 }  // namespace mv

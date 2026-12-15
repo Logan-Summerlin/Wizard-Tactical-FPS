@@ -108,6 +108,112 @@ std::vector<u8> round_trip_field(const NetFieldTable& t, const NetField& f, cons
     return out;
 }
 
+// The five checks below store a random value in field f of `obj` (a zeroed
+// object of the table's size) and return whether the round trip delivered what
+// the field's kind documents.
+
+// Float: any finite bit pattern, exactly.
+bool float_round_trips(const NetFieldTable& t, const NetField& f, grim::Rng& rng, std::vector<u8>* obj) {
+    u8* p = obj->data() + f.offset;
+    bool ok = false;
+    const f32 v = random_any_float(rng);
+    std::memcpy(p, &v, 4);
+    const std::vector<u8> out = round_trip_field(t, f, *obj, &ok);
+    return ok && std::memcmp(out.data() + f.offset, p, 4) == 0;
+}
+
+// Fixed point: within half a step, saturating at the range.
+bool fixed_round_trips(const NetFieldTable& t, const NetField& f, grim::Rng& rng, std::vector<u8>* obj) {
+    u8* p = obj->data() + f.offset;
+    bool ok = false;
+    const f32 range = static_cast<f32>(1u << (f.bits - 1)) / f.scale;
+    const f32 v = rng.range_f32(-1.25f * range, 1.25f * range);
+    std::memcpy(p, &v, 4);
+    const std::vector<u8> out = round_trip_field(t, f, *obj, &ok);
+    f32 q;
+    std::memcpy(&q, out.data() + f.offset, 4);
+    const f32 hi = range - 1.0f / f.scale;
+    const f32 expect = grim::clamp(v, -range, hi);
+    return ok && std::fabs(q - expect) <= 0.5f / f.scale + 1e-3f;
+}
+
+// Angles: within one step, whatever the number of turns.
+bool angle_round_trips(const NetFieldTable& t, const NetField& f, grim::Rng& rng, std::vector<u8>* obj) {
+    u8* p = obj->data() + f.offset;
+    bool ok = false;
+    const f32 v = rng.range_f32(-720.0f, 720.0f);
+    std::memcpy(p, &v, 4);
+    const std::vector<u8> out = round_trip_field(t, f, *obj, &ok);
+    f32 q;
+    std::memcpy(&q, out.data() + f.offset, 4);
+    const f32 step = 360.0f / (f.kind == NetFieldKind::Angle16 ? 65536.0f : 256.0f);
+    return ok && angle_diff(q, v) <= step + 1e-4f;
+}
+
+// Integers. In range: exact. Out of range (u32 draws on narrow fields): saturated.
+bool int_round_trips(const NetFieldTable& t, const NetField& f, grim::Rng& rng, std::vector<u8>* obj) {
+    u8* p = obj->data() + f.offset;
+    bool ok = false;
+    const u32 raw = rng.next_u32();
+    std::memcpy(p, &raw, f.size);
+    const std::vector<u8> out = round_trip_field(t, f, *obj, &ok);
+    i64 in_v = 0, out_v = 0;
+    if (f.kind == NetFieldKind::UInt) {
+        u32 a = 0, b = 0;
+        std::memcpy(&a, p, f.size);
+        std::memcpy(&b, out.data() + f.offset, f.size);
+        in_v = a;
+        out_v = b;
+        const i64 hi = f.bits >= 32 ? 0xFFFFFFFFll : ((1ll << f.bits) - 1);
+        return ok && out_v == (in_v > hi ? hi : in_v);
+    }
+    if (f.size == 1) {
+        // Sign-extend the byte (two's complement) without a signed char.
+        in_v = static_cast<i64>(p[0]) - (p[0] >= 0x80u ? 256 : 0);
+        out_v = static_cast<i64>(out[f.offset]) - (out[f.offset] >= 0x80u ? 256 : 0);
+    } else if (f.size == 2) {
+        i16 a, b;
+        std::memcpy(&a, p, 2);
+        std::memcpy(&b, out.data() + f.offset, 2);
+        in_v = a;
+        out_v = b;
+    } else {
+        i32 a, b;
+        std::memcpy(&a, p, 4);
+        std::memcpy(&b, out.data() + f.offset, 4);
+        in_v = a;
+        out_v = b;
+    }
+    const i64 lo = -(1ll << (f.bits - 1));
+    const i64 hi = (1ll << (f.bits - 1)) - 1;
+    return ok && out_v == (in_v < lo ? lo : (in_v > hi ? hi : in_v));
+}
+
+// Variable-length integers: exactly.
+bool var_round_trips(const NetFieldTable& t, const NetField& f, grim::Rng& rng, std::vector<u8>* obj) {
+    u8* p = obj->data() + f.offset;
+    bool ok = false;
+    const u32 raw = rng.next_below(4) == 0 ? rng.next_u32() : rng.next_below(1000);
+    std::memcpy(p, &raw, 4);
+    const std::vector<u8> out = round_trip_field(t, f, *obj, &ok);
+    return ok && std::memcmp(out.data() + f.offset, p, 4) == 0;
+}
+
+// Dispatches to the check of the field's kind.
+bool random_value_round_trips(const NetFieldTable& t, const NetField& f, grim::Rng& rng, std::vector<u8>* obj) {
+    switch (f.kind) {
+        case NetFieldKind::Float: return float_round_trips(t, f, rng, obj);
+        case NetFieldKind::Fixed: return fixed_round_trips(t, f, rng, obj);
+        case NetFieldKind::Angle16:
+        case NetFieldKind::Angle8: return angle_round_trips(t, f, rng, obj);
+        case NetFieldKind::UInt:
+        case NetFieldKind::SInt: return int_round_trips(t, f, rng, obj);
+        case NetFieldKind::VarUInt:
+        case NetFieldKind::VarDelta: return var_round_trips(t, f, rng, obj);
+    }
+    return true;
+}
+
 void check_field_round_trips(const NetFieldTable& t, u64 seed) {
     grim::Rng rng(seed, 21);
     u32 failures = 0;
@@ -117,88 +223,9 @@ void check_field_round_trips(const NetFieldTable& t, u64 seed) {
         CAPTURE(f.name);
         for (int k = 0; k < 400; ++k) {
             std::vector<u8> obj(t.struct_size, 0);
-            u8* p = obj.data() + f.offset;
-            bool ok = false;
-            switch (f.kind) {
-                case NetFieldKind::Float: {
-                    const f32 v = random_any_float(rng);
-                    std::memcpy(p, &v, 4);
-                    const std::vector<u8> out = round_trip_field(t, f, obj, &ok);
-                    failures += (ok && std::memcmp(out.data() + f.offset, p, 4) == 0) ? 0u : 1u;
-                    break;
-                }
-                case NetFieldKind::Fixed: {
-                    const f32 range = static_cast<f32>(1u << (f.bits - 1)) / f.scale;
-                    const f32 v = rng.range_f32(-1.25f * range, 1.25f * range);
-                    std::memcpy(p, &v, 4);
-                    const std::vector<u8> out = round_trip_field(t, f, obj, &ok);
-                    f32 q;
-                    std::memcpy(&q, out.data() + f.offset, 4);
-                    const f32 hi = range - 1.0f / f.scale;
-                    const f32 expect = grim::clamp(v, -range, hi);
-                    failures += (ok && std::fabs(q - expect) <= 0.5f / f.scale + 1e-3f) ? 0u : 1u;
-                    break;
-                }
-                case NetFieldKind::Angle16:
-                case NetFieldKind::Angle8: {
-                    const f32 v = rng.range_f32(-720.0f, 720.0f);
-                    std::memcpy(p, &v, 4);
-                    const std::vector<u8> out = round_trip_field(t, f, obj, &ok);
-                    f32 q;
-                    std::memcpy(&q, out.data() + f.offset, 4);
-                    const f32 step = 360.0f / (f.kind == NetFieldKind::Angle16 ? 65536.0f : 256.0f);
-                    failures += (ok && angle_diff(q, v) <= step + 1e-4f) ? 0u : 1u;
-                    break;
-                }
-                case NetFieldKind::UInt:
-                case NetFieldKind::SInt: {
-                    // In range: exact. Out of range (u32 draws on narrow fields): saturated.
-                    const u32 raw = rng.next_u32();
-                    std::memcpy(p, &raw, f.size);
-                    const std::vector<u8> out = round_trip_field(t, f, obj, &ok);
-                    i64 in_v = 0, out_v = 0;
-                    if (f.kind == NetFieldKind::UInt) {
-                        u32 a = 0, b = 0;
-                        std::memcpy(&a, p, f.size);
-                        std::memcpy(&b, out.data() + f.offset, f.size);
-                        in_v = a;
-                        out_v = b;
-                        const i64 hi = f.bits >= 32 ? 0xFFFFFFFFll : ((1ll << f.bits) - 1);
-                        failures += (ok && out_v == (in_v > hi ? hi : in_v)) ? 0u : 1u;
-                    } else {
-                        if (f.size == 1) {
-                            // Sign-extend the byte (two's complement) without a signed char.
-                            in_v = static_cast<i64>(p[0]) - (p[0] >= 0x80u ? 256 : 0);
-                            out_v = static_cast<i64>(out[f.offset]) - (out[f.offset] >= 0x80u ? 256 : 0);
-                        } else if (f.size == 2) {
-                            i16 a, b;
-                            std::memcpy(&a, p, 2);
-                            std::memcpy(&b, out.data() + f.offset, 2);
-                            in_v = a;
-                            out_v = b;
-                        } else {
-                            i32 a, b;
-                            std::memcpy(&a, p, 4);
-                            std::memcpy(&b, out.data() + f.offset, 4);
-                            in_v = a;
-                            out_v = b;
-                        }
-                        const i64 lo = -(1ll << (f.bits - 1));
-                        const i64 hi = (1ll << (f.bits - 1)) - 1;
-                        failures += (ok && out_v == (in_v < lo ? lo : (in_v > hi ? hi : in_v))) ? 0u : 1u;
-                    }
-                    break;
-                }
-                case NetFieldKind::VarUInt:
-                case NetFieldKind::VarDelta: {
-                    const u32 raw = rng.next_below(4) == 0 ? rng.next_u32() : rng.next_below(1000);
-                    std::memcpy(p, &raw, 4);
-                    const std::vector<u8> out = round_trip_field(t, f, obj, &ok);
-                    failures += (ok && std::memcmp(out.data() + f.offset, p, 4) == 0) ? 0u : 1u;
-                    break;
-                }
-            }
+            failures += random_value_round_trips(t, f, rng, &obj) ? 0u : 1u;
             // Nothing else in the struct changed.
+            bool ok = false;
             const std::vector<u8> out = round_trip_field(t, f, obj, &ok);
             for (u32 j = 0; j < t.count; ++j) {
                 if (j == i) continue;

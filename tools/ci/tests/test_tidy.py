@@ -34,8 +34,9 @@ class FakeTools:
     """Stands in for subprocess.run: clang-tidy --version / runs, git, clang-apply-replacements."""
 
     def __init__(self, root: Path, version="Ubuntu LLVM version 18.1.3\n  Optimized build.", outputs=None,
-                 git=None, crash=()):
+                 git=None, crash=(), apply_rc=0):
         self.root = root
+        self.apply_rc = apply_rc  # exit status of clang-apply-replacements
         self.version = version
         self.outputs = outputs or {}  # rel TU -> clang-tidy stdout (diagnostic lines)
         self.git = git or {}
@@ -53,7 +54,7 @@ class FakeTools:
         if "--version" in args:
             return completed(args, 0, self.version + "\n")
         if "clang-apply-replacements" in Path(args[0]).name:
-            return completed(args, 0)
+            return completed(args, self.apply_rc, "", "" if self.apply_rc == 0 else "conflicting replacements")
         tu = tidy.rel_path(args[-1], self.root)
         if tu in self.crash:
             return completed(args, -11, "", "Segmentation fault (core dumped)")
@@ -290,6 +291,14 @@ class MainTests(RepoFixture):
         tidy_call = next(c for c in tools.calls if "clang-tidy" in Path(c[0]).name and "--version" not in c)
         self.assertTrue(any(a.startswith("--export-fixes=") for a in tidy_call))
         self.assertTrue(any("clang-apply-replacements" in Path(c[0]).name for c in tools.calls))
+
+    def test_failed_fix_application_is_reported_not_claimed(self):
+        # Regression: the summary said "fixes applied" although clang-apply-replacements had failed
+        # (it applies nothing when two fixes conflict).
+        rc, out = self.run_main(["--fix", "engine/core/log.cpp"], FakeTools(self.root, apply_rc=1))
+        self.assertEqual(rc, 1)
+        self.assertIn("fixes NOT applied", out)
+        self.assertNotIn(", fixes applied", out)
 
     def test_checks_override_is_passed_through(self):
         tools = FakeTools(self.root)

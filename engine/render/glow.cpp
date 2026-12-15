@@ -29,8 +29,7 @@ struct GlowState {
     u64 frame = ~0ull;
     GlowEntry cache[kMaxGlowCacheEntries];
     u32 trace_cursor = 0;
-    SpriteId default_sprite = kSpriteNone;
-    u32 default_lookup_defs = 0xFFFFFFFFu;
+    SpriteByName default_sprite{"glow_soft"};
     bool logged_full = false;
 };
 
@@ -73,15 +72,6 @@ GlowEntry& find_or_claim(u32 id, f64 now, bool* fresh) {
     best->id = id;
     *fresh = true;
     return *best;
-}
-
-SpriteId default_sprite() {
-    GlowState& s = gs();
-    if (s.default_lookup_defs != sprite_def_count()) {
-        s.default_sprite = sprite_find("glow_soft");
-        s.default_lookup_defs = sprite_def_count();
-    }
-    return s.default_sprite;
 }
 
 }  // namespace
@@ -130,7 +120,7 @@ namespace fx_batch {
 void build_glows(const Camera& cam) {
     GlowState& s = gs();
     if (s.frame != cam.frame || s.count == 0) return;
-    const SpriteId fallback = default_sprite();
+    const SpriteId fallback = gs().default_sprite.get();
     u32 traces = 0;
     u32 drawn = 0;
     const f32 dt = cam.dt > 0.0f ? cam.dt : 0.0f;

@@ -29,7 +29,6 @@ usize str_formatv(char* dst, usize cap, const char* fmt, va_list args) GRIM_PRIN
 usize str_format_float(char* dst, usize cap, f32 value);
 
 constexpr char to_lower_ascii(char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; }
-constexpr char to_upper_ascii(char c) { return (c >= 'a' && c <= 'z') ? static_cast<char>(c - 'a' + 'A') : c; }
 constexpr bool is_space_ascii(char c) {
     return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f';
 }

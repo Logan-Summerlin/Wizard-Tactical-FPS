@@ -2,9 +2,11 @@
 
 Guidance for AI agents (and humans) working in this repository: SPELLSTRIKE,
 a tactical FPS on the custom C++20 "Grimoire" engine. Start with
-[README.md](README.md), [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) and
-[docs/design/architecture.md](docs/design/architecture.md). The latest status
-report is the newest file in [docs/status/](docs/status/).
+[README.md](README.md), [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md),
+[docs/design/architecture.md](docs/design/architecture.md) and the
+[coding guide](docs/design/coding-guide.md). Unknown terms are in the
+[glossary](docs/glossary.md). The latest status report is the newest file in
+[docs/status/](docs/status/).
 
 ## Build and test
 
@@ -52,6 +54,36 @@ test on GCC and Clang → run the checks the change touches (quality.md §2) →
 lint → docs → commit with the required trailers → push and watch CI
 (including `windows-msvc`).
 
+## How code is written
+
+[docs/design/coding-guide.md](docs/design/coding-guide.md) (ADR-0017) is the
+standard; its reader is a programmer who knows C++ but not this engine. In
+short:
+
+* **Priorities:** correct, then clear, then simple, then fast (measured).
+  The repository's conventions come before any general rule.
+* **KISS:** one job per function; a long job is a list of named steps. Aim
+  for about 60 lines; clang-tidy rejects more than **150 lines** or a
+  cognitive complexity above **100**. Return early; no `else` after `return`.
+* **DRY:** every constant, format and rule has one definition. Share a
+  helper at the third copy (or when two copies must change together), in the
+  lowest module both users may depend on.
+* **YAGNI:** no parameters, options or interfaces "for later"; delete code
+  nothing calls; a CMake target links only the modules it includes.
+* **Names and files:** `snake_case` functions, variables and files,
+  `PascalCase` types, `kPascalCase` constants, private members end in `_`,
+  macros only as `GRIM_*` / `GAME_*`; a parameter has the same name in the
+  header and the source. Every file starts with a `//` comment saying what it
+  is for. File-local helpers go in an unnamed namespace; a header never says
+  `using namespace` (name what it uses: `using grim::Vec3;`).
+* **Errors:** runtime code returns `grim::Status` / `grim::Result<T>`
+  (`GRIM_TRY` propagates); tools throw their `Error`; `GRIM_ASSERT` is for
+  bugs only, never for file, network or user input.
+* **Working practice:** read the header comment, the design doc and the tests
+  first; reuse before writing; stay in scope; report a problem you notice
+  instead of fixing it silently; say what you verified and what you did not.
+  `tidy.py --fix` output is a suggestion: read every change it makes.
+
 ## Rules that bite
 
 * **Engine subset (ADR-0001):** runtime code (engine/, game/, apps/) has no
@@ -72,6 +104,13 @@ lint → docs → commit with the required trailers → push and watch CI
   schema, then `dev.py validate --fix` (docs/design/entity-schema.md). A new
   spawnable class goes into the schema and `kSpawnClasses` in
   `game/server/gw_spawn.cpp` together (unit_game checks both).
+* **Scope (ADR-0018, PROJECT_PLAN §5.11 and §19.0):** a phase builds the
+  game. Game knowledge (spells, teams, rounds, prices, entity classes, HUD)
+  stays in `game/`, `apps/` and `content/`. An engine or tool change must
+  still make sense, unchanged, in a game with no spells and no rounds, and it
+  needs a game feature of the current phase that uses it. Add no module,
+  tool, option or library before its first use; PROJECT_PLAN §19.4 lists what
+  is not scheduled and what would bring each item back.
 * **Files:** adding a `.cpp` needs no CMake edit (globbed). `_win32/_posix`
   and `_gl/_d3d11` suffixes select platform/backend files; don't use them for
   anything else. Includes are repository-rooted (`"engine/core/log.h"`).
@@ -112,5 +151,6 @@ lint → docs → commit with the required trailers → push and watch CI
 | Simulation, movement, spells | game/shared, game/server | game.md, pmove.md, spells.md |
 | Game client | game/client, apps/spellstrike | client.md |
 | QA tools | tools/ci, tools/dev.py, tests/ | quality.md, tests/*/README.md |
+| Coding standard, terms | .clang-tidy, tools/ci/arch_rules.json | coding-guide.md, docs/glossary.md |
 | Projects, manifest, entity schema | engine/core/project, engine/core/entity_schema, tools/defc, content/game.gdf, content/defs/entities.gdf | projects.md, entity-schema.md, engine-generalization.md |
 | Engine-only example project | examples/sandbox | examples/sandbox/README.md |

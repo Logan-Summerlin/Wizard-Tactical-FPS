@@ -4,7 +4,6 @@
 // 8-bit stencil, double-buffered default framebuffer and optional MSAA.
 // With -gfxdebug (gfx_debug_requested) the context is a debug context; the
 // renderer installs the KHR_debug callback (render_backend_gl.cpp).
-#include "engine/core/cmdline.h"
 #include "engine/core/log.h"
 #include "engine/platform/platform_internal.h"
 
@@ -108,16 +107,6 @@ bool gl_swap_window() {
 void* gl_get_proc_address(const char* name) {
     if (!name || !platform_detail::g_context) return nullptr;
     return reinterpret_cast<void*>(SDL_GL_GetProcAddress(name));
-}
-
-bool gfx_debug_requested() {
-#if defined(GRIM_GFX_VALIDATION)
-    constexpr bool kDefault = true;
-#else
-    constexpr bool kDefault = false;
-#endif
-    if (cmdline_has("-nogfxdebug")) return false;
-    return kDefault || cmdline_has("-gfxdebug");
 }
 
 }  // namespace grim

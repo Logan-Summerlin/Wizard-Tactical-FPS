@@ -123,7 +123,7 @@ void GameWorld::unload() {
 
 void GameWorld::reset_simulation(const GameWorldConfig& config) {
     entities_.clear();
-    for (u32 i = 0; i < kMaxEntities; ++i) funcs_[i] = EntityFuncs{};
+    for (EntityFuncs& funcs : funcs_) funcs = EntityFuncs{};
     players_.clear();
     movers_.clear();
     triggers_.clear();
@@ -142,7 +142,7 @@ void GameWorld::reset_simulation(const GameWorldConfig& config) {
         collision_.set_model_transform(m, Vec3(), 0.0f);
         collision_.set_model_solid(m, true);
     }
-    for (usize i = 0; i < model_entity_.size(); ++i) model_entity_[i] = -1;
+    for (i16& entity : model_entity_) entity = -1;
 
     move_vars_ = config.move_vars;
     move_vars_sanitize(move_vars_);

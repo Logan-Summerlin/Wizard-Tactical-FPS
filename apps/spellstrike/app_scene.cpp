@@ -104,10 +104,12 @@ void scene_shutdown() {
     sc().textures.clear();
 }
 
+namespace {
+
 // Reference 3D scene behind the 2D: an orbiting camera over a grid, the
 // engine axes (+X red forward, +Y green left, +Z blue up) and a few boxes.
 // It validates the view/projection conventions and depth testing on the GPU.
-static void scene_draw_3d(i32 width, i32 height, f64 time) {
+void scene_draw_3d(i32 width, i32 height, f64 time) {
     RenderView view;
     const f32 yaw = static_cast<f32>(std::fmod(time * 12.0, 360.0));  // degrees, slow orbit
     const f32 rad = yaw * kDegToRad;
@@ -130,6 +132,8 @@ static void scene_draw_3d(i32 width, i32 height, f64 time) {
     // Always-on-top marker over the origin box.
     debug_cross(Vec3(0.0f, 0.0f, 96.0f), 12.0f, rgba8(255, 255, 255), DEBUG_NO_DEPTH);
 }
+
+}  // namespace
 
 void scene_draw(i32 width, i32 height, f64 time, f64 frame_ms) {
     SceneState& s = sc();

@@ -47,7 +47,7 @@ inline u64 pitch_to_step(f32 pitch) {
 inline f32 flush_denormal(f32 v) { return (v < kDenormal && v > -kDenormal) ? 0.0f : v; }
 
 inline f32 soft_clip(f32 x) {
-    constexpr f32 t = kLimiterThreshold;
+    const f32 t = kLimiterThreshold;
     const f32 a = x < 0.0f ? -x : x;
     if (a <= t) return x;
     const f32 y = t + (1.0f - t) * std::tanh((a - t) / (1.0f - t));
@@ -97,7 +97,6 @@ void Mixer::init(u32 sample_rate, u32 voice_count, StreamRing* rings) {
         finished_gen_[i].store(0, std::memory_order_relaxed);
         published_gain_[i].store(0.0f, std::memory_order_relaxed);
     }
-    for (u32 i = 0; i < kStreamCount; ++i) stream_idle_gen_[i].store(0, std::memory_order_relaxed);
     fence_ack_.store(0, std::memory_order_relaxed);
     stats_.callbacks.store(0, std::memory_order_relaxed);
     stats_.tail_overflows.store(0, std::memory_order_relaxed);
@@ -450,7 +449,6 @@ void Mixer::stream_finish_stop(u32 index) {
     st.env = 0.0f;
     st.gain = 0.0f;
     st.env_rate = 0.0f;
-    stream_idle_gen_[index].store(st.generation, std::memory_order_release);
 }
 
 void Mixer::mix_stream(u32 index, f32* acc, u32 n) {

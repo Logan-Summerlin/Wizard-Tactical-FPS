@@ -127,7 +127,6 @@ public:
     // seen from above) about gbsp::Model::origin, like engine/collision.
     void set_model_transform(u32 model, Vec3 offset, f32 yaw_deg);
     void set_model_visible(u32 model, bool visible);
-    bool model_visible(u32 model) const;
     // Model -> world matrix (identity for the world / unknown models).
     const Mat4& model_matrix(u32 model) const;
     // World-space bounds of the model at its current transform.
@@ -152,8 +151,6 @@ public:
     Span<const WorldBatch> model_batches() const {
         return Span<const WorldBatch>(model_batches_.data(), model_batch_count_);
     }
-    // True when `leaf` passed the PVS and frustum tests in the last update().
-    bool leaf_visible(i32 leaf) const;
     // World faces drawn this frame (every kind), in collection order.
     Span<const u32> visible_faces() const { return Span<const u32>(visible_faces_.data(), visible_count_); }
     const WorldVisStats& stats() const { return stats_; }
@@ -180,12 +177,28 @@ private:
         Mat4 matrix;
     };
 
+    // The steps of init(), in the order it runs them.
+    Status classify_faces(const BspMap& map, Span<const u32> material_flags, MemTag tag, u32* liquid_faces);
+    void mark_two_sided_liquids(const BspMap& map);
+    void build_slots(const BspMap& map, MemTag tag);
+    void alloc_frame_arrays(const BspMap& map, MemTag tag, u32 liquid_total);
+    void build_model_faces(const BspMap& map, MemTag tag);
+
+    // The steps of update() (the numbers in the comment at the top of this file).
+    bool locate_camera(const WorldVisInput& in, i32* camera_cluster);
     void collect_pvs_leafs(i32 cluster, bool draw_all);
-    void assign_lights(const WorldVisInput& in, bool draw_all, i32 camera_cluster);
+    void assign_lights(const WorldVisInput& in);
     void collect_faces(const WorldVisInput& in);
+    void restamp_locked_faces();
+    void count_visible_faces(const WorldVisInput& in);
     void test_face_lights(u32 face, u32 candidates, const WorldVisInput& in);
     u32 pick_lights(u32 mask, const f32* strength, u32 max_lights) const;
     void collect_models(const WorldVisInput& in, bool draw_all, i32 camera_cluster);
+    u32 build_batches(const WorldVisInput& in, u32 capacity);
+    void emit_batch_faces(u32* indices, u32 batch_end);
+    void emit_sky(u32* indices, u32 capacity, u32* cursor);
+    void emit_liquids(u32* indices, u32 capacity, u32* cursor);
+    void emit_model_batches(u32* indices, u32 capacity, u32* cursor);
     u32 emit_face(u32 face, u32* indices, u32 capacity, u32* cursor);
 
     const BspMap* map_ = nullptr;
@@ -224,8 +237,7 @@ private:
     bool pvs_valid_ = false;
     Array<u32> leaf_light_stamp_;
     Array<u32> leaf_light_mask_;
-    Array<u32> leaf_vis_stamp_;  // visframe: == frame_ when the leaf is visible this frame
-    bool lock_valid_ = false;    // a visible set exists for r_lockpvs
+    bool lock_valid_ = false;  // a visible set exists for r_lockpvs
 
     // Output.
     Array<u32> visible_faces_;

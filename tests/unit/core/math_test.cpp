@@ -49,6 +49,25 @@ TEST_CASE("Vec3 operations") {
     CHECK(clamp(15, 0, 10) == 10);
 }
 
+TEST_CASE("perpendicular_basis gives two unit vectors at right angles to the direction") {
+    Rng rng(7, 1);
+    const Vec3 fixed[] = {Vec3(0, 0, 1), Vec3(0, 0, -1), Vec3(1, 0, 0), Vec3(0, 1, 0),
+                          normalize(Vec3(0.3f, 0.3f, 0.95f))};
+    for (int i = 0; i < 200; ++i) {
+        const Vec3 dir =
+            i < 5 ? fixed[i] : normalize(Vec3(rng.range_f32(-1, 1), rng.range_f32(-1, 1), rng.range_f32(-1, 1)));
+        Vec3 u, v;
+        perpendicular_basis(dir, &u, &v);
+        CAPTURE(i);
+        CHECK(length(u) == doctest::Approx(1.0f).epsilon(1e-4));
+        CHECK(length(v) == doctest::Approx(1.0f).epsilon(1e-4));
+        CHECK(std::fabs(dot(u, dir)) < 1e-4f);
+        CHECK(std::fabs(dot(v, dir)) < 1e-4f);
+        CHECK(std::fabs(dot(u, v)) < 1e-4f);
+        CHECK(length(cross(u, v) - dir) < 1e-3f);  // right-handed: u x v = dir
+    }
+}
+
 TEST_CASE("angle_vectors follows the Quake conventions") {
     Vec3 f, r, u;
     angle_vectors(Angles(0, 0, 0), &f, &r, &u);

@@ -160,7 +160,6 @@ class CollisionPmoveWorld final : public PmoveWorld {
 public:
     explicit CollisionPmoveWorld(const grim::CollisionWorld* world = nullptr) : world_(world) {}
 
-    void set_world(const grim::CollisionWorld* world) { world_ = world; }
     const grim::CollisionWorld* world() const { return world_; }
     // Boxes are borrowed: keep the memory alive while pmove runs.
     void set_boxes(grim::Span<const PmoveBox> boxes) { boxes_ = boxes; }

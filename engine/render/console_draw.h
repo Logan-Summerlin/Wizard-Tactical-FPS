@@ -1,8 +1,8 @@
 // Drop-down console overlay (PROJECT_PLAN 5.9): draws core's ConsoleBuffer
 // (scrollback) and ConsoleInput (edit line) with draw2d. It owns only
 // presentation state (open/closed slide, scroll position); keyboard handling
-// lives with the client (see apps/spellstrike/app_console.cpp), which calls
-// toggle(), scroll*() and edits the ConsoleInput directly.
+// lives in ConsoleHost (see console_host.h), which calls set_open(),
+// scroll*() and edits the ConsoleInput directly.
 //
 //   ConsoleOverlay console;
 //   console.init(&buffer, &input, font_load("fonts/ShareTechMono-Regular.ttf", 16));
@@ -44,7 +44,6 @@ public:
     void scroll(i32 lines);
     void scroll_page(i32 pages);  // one page = the visible rows minus two
     void scroll_to_bottom() { scroll_ = 0; }
-    i32 scroll_offset() const { return scroll_; }
 
     // Records the console with draw2d (native pixel canvas). `time` drives the
     // cursor blink.

@@ -28,7 +28,6 @@
 #include <algorithm>
 #include <cstdio>
 
-#include "apps/modelview/mv_console.h"
 #include "apps/modelview/mv_scene.h"
 #include "engine/core/cmd.h"
 #include "engine/core/cmdline.h"
@@ -42,6 +41,7 @@
 #include "engine/fs/fs.h"
 #include "engine/fs/fs_project.h"
 #include "engine/platform/platform.h"
+#include "engine/render/console_host.h"
 #include "engine/render/font.h"
 #include "engine/render/render.h"
 #include "engine/render/scene.h"
@@ -101,7 +101,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "modelview: memory initialisation failed\n");
         return 1;
     }
-    mv::Console console;
+    ConsoleHost console;
     console.init_buffer();
     log_info("modelview (Grimoire models + effects viewer)");
 
@@ -181,7 +181,7 @@ int main(int argc, char** argv) {
     // r_gfx_selftest, ...) are allowed, so render tests can freeze the clock.
     cvar_set_cheats_allowed(true);
     const FontHandle con_font = font_load("fonts/ShareTechMono-Regular.ttf", 16.0f);
-    console.init_overlay(con_font, "modelview");
+    console.init_overlay(con_font, 1.0f, "modelview");
 
     if (!mv::scene_init(cmdline_value("-map"))) log_warn("modelview: continuing without the map");
 

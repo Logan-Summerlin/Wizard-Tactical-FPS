@@ -77,7 +77,6 @@ public:
 
     // Latches the accumulated time into last/average/peak and clears it.
     void end_frame();
-    void reset_peak() { peak_ms_ = 0.0; }
 
     ProfileCounter* next() const { return next_; }
 

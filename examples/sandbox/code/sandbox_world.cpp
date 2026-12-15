@@ -1,3 +1,4 @@
+// SandboxWorld: loading a map's entities, the fixed tick, movement and the state hash (see sandbox_world.h).
 #include "examples/sandbox/code/sandbox_world.h"
 
 #include <iterator>

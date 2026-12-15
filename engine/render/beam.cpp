@@ -17,30 +17,13 @@ struct BeamState {
     BeamDesc beams[kMaxBeamsPerFrame];
     u32 count = 0;
     u64 frame = ~0ull;
-    SpriteId default_sprite = kSpriteNone;
-    u32 default_lookup_defs = 0xFFFFFFFFu;
+    SpriteByName default_sprite{"beam_lightning"};
     bool logged_full = false;
 };
 
 BeamState& bms() {
     static BeamState s;
     return s;
-}
-
-SpriteId default_sprite() {
-    BeamState& s = bms();
-    if (s.default_lookup_defs != sprite_def_count()) {
-        s.default_sprite = sprite_find("beam_lightning");
-        s.default_lookup_defs = sprite_def_count();
-    }
-    return s.default_sprite;
-}
-
-// Two unit vectors perpendicular to `dir` (unit) and to each other.
-void perpendiculars(Vec3 dir, Vec3* u, Vec3* v) {
-    const Vec3 helper = std::fabs(dir.z) < 0.9f ? Vec3(0.0f, 0.0f, 1.0f) : Vec3(1.0f, 0.0f, 0.0f);
-    *u = normalize(cross(dir, helper));
-    *v = cross(dir, *u);
 }
 
 u32 mix32(u32 a, u32 b) {
@@ -53,7 +36,7 @@ u32 mix32(u32 a, u32 b) {
 
 void emit_beam(const fx_batch::Camera& cam, const BeamDesc& b) {
     using namespace fx_batch;
-    const SpriteId sid = b.sprite != kSpriteNone ? b.sprite : default_sprite();
+    const SpriteId sid = b.sprite != kSpriteNone ? b.sprite : bms().default_sprite.get();
     const SpriteDef* def = sprite_def(sid);
     if (!def) return;
     const u32 window = beam_noise_seed(b.seed, b.time, b.noise_rate);
@@ -77,7 +60,7 @@ void emit_beam(const fx_batch::Camera& cam, const BeamDesc& b) {
     Rng rng(window, 0xB4A7Cu);
     const Vec3 main_dir = normalize(b.end - b.start);
     Vec3 pu, pv;
-    perpendiculars(main_dir, &pu, &pv);
+    perpendicular_basis(main_dir, &pu, &pv);
     const f32 total = length(b.end - b.start);
     for (u32 k = 0; k < branches; ++k) {
         const u32 at = 1u + rng.next_below(n - 2u);
@@ -146,7 +129,7 @@ u32 beam_generate_points(Vec3 start, Vec3 end, u32 segments, f32 noise, u32 wind
         return segments + 1;
     }
     Vec3 u, v;
-    perpendiculars(delta / len, &u, &v);
+    perpendicular_basis(delta / len, &u, &v);
     Rng rng(window_seed, 0x6EA3u);
     for (u32 i = 1; i < segments; ++i) {
         const f32 t = static_cast<f32>(i) / static_cast<f32>(segments);
@@ -183,7 +166,6 @@ void build_beams(const Camera& cam) {
 namespace scene_detail {
 bool beams_init() { return true; }
 void beams_shutdown() { bms().count = 0; }
-void beams_clear() { bms().count = 0; }
 }  // namespace scene_detail
 
 }  // namespace grim

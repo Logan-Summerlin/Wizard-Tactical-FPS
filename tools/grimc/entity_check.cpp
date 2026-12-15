@@ -1,3 +1,4 @@
+// `grimc entities`: checks the entities of map sources against the entity schema (see entity_check.h).
 #include "tools/grimc/entity_check.h"
 
 #include <cstdio>

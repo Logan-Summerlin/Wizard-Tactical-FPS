@@ -139,7 +139,9 @@ for a gray-box map. Text is sanitised to printable ASCII on decode.
 ### 4.2 `kClcBegin` (reliable)
 
 `NetBegin{gamestate_id, rate, interp_ticks, snapshot_rate}`. The server clamps
-`rate` to [`kMinRate` 4000, `kMaxRate` 1000000] and to `sv_maxrate`,
+`rate` to [`kMinRate` 4000, `kMaxRate` 1000000]; every tick the smaller of
+that and `sv_maxrate` (0 = no cap; a cap below `kMinRate` counts as `kMinRate`)
+fills the client's rate bucket, so a changed cap applies to connected clients. It clamps
 `interp_ticks` to 8 and the snapshot rate to `sv_snapshotrate`; the snapshot
 interval is `ceil(64 / rate)` ticks.
 
@@ -267,7 +269,7 @@ scratch buffer are allocated in `start()`; the tick path does not allocate.
 | `sv_maxclients` | 16 | 1–32 | Connections accepted (read at `start`) |
 | `sv_port` | 27500 | 0–65535 | UDP port of `spellstrike_ds` (overridden by `-port`) |
 | `sv_snapshotrate` | 64 | 1–128 | Snapshots per second (capped by the tick rate) |
-| `sv_maxrate` | 0 | 0–1000000 | Server cap of a client's `rate` (0 = none) |
+| `sv_maxrate` | 0 | 0–1000000 | Server cap of a client's `rate` (0 = none; values below 4000 count as 4000) |
 | `sv_cmd_maxbuffer` | 16 | 2–60 | Commands kept per client |
 | `sv_cmd_prebuffer` | 2 | 0–8 | Commands to wait for before the first one runs |
 | `sv_pvs` | 1 | 0–1 | PVS relevancy |

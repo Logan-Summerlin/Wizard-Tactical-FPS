@@ -26,6 +26,4 @@ void scene_setup_stress();
 // Prints renderer statistics of the last frame (bench summary).
 void scene_print_stats();
 
-const grim::RenderView& scene_view();
-
 }  // namespace mv

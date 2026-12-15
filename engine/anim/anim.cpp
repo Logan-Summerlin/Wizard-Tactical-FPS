@@ -193,11 +193,6 @@ Vec3 skin_transform_point(const SkinMatrix& m, Vec3 p) {
                 m.m[8] * p.x + m.m[9] * p.y + m.m[10] * p.z + m.m[11]);
 }
 
-Vec3 skin_transform_vector(const SkinMatrix& m, Vec3 v) {
-    return Vec3(m.m[0] * v.x + m.m[1] * v.y + m.m[2] * v.z, m.m[4] * v.x + m.m[5] * v.y + m.m[6] * v.z,
-                m.m[8] * v.x + m.m[9] * v.y + m.m[10] * v.z);
-}
-
 Mat4 attachment_transform(const Model& model, std::span<const Mat4> model_space, u32 index) {
     if (index >= model.attachment_count()) return Mat4::identity();
     const gmdl::Attachment& at = model.attachment(index);

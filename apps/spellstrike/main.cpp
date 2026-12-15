@@ -34,7 +34,6 @@
 #include <cstdlib>
 
 #include "apps/spellstrike/app_binds.h"
-#include "apps/spellstrike/app_console.h"
 #include "apps/spellstrike/app_scene.h"
 #include "engine/audio/audio.h"
 #include "engine/core/cmd.h"
@@ -49,6 +48,7 @@
 #include "engine/fs/fs.h"
 #include "engine/fs/fs_project.h"
 #include "engine/platform/platform.h"
+#include "engine/render/console_host.h"
 #include "engine/render/font.h"
 #include "engine/render/render.h"
 #include "engine/render/scene.h"
@@ -172,32 +172,28 @@ void bench_record(FrameTimes& b, f64 ms) {
     }
 }
 
-}  // namespace
+// ---------------------------------------------------------------------------
+// Start-up steps, in the order main runs them. A step that can fail tells the
+// user why (fatal), shuts down what the steps before it started and returns
+// false.
+// ---------------------------------------------------------------------------
 
-int main(int argc, char** argv) {
-    cmdline_init(argc, argv);
-    MemoryConfig memory_config;
-    if (!memory_init(memory_config)) {
-        std::fprintf(stderr, "%s: memory initialisation failed\n", kProjectName);
-        return 1;
-    }
-
-    // The console scrollback first, so every start-up message is captured.
-    app::AppConsole console;
-    console.init_buffer();
-
-    // --- platform (SDL) -------------------------------------------------------
+// --- platform (SDL) -------------------------------------------------------
+bool init_platform() {
     platform_set_app_name(kProjectName);  // until game.gdf names the project
     if (!platform_init()) {
         fatal("Could not initialise SDL (video). See the log for details.");
-        return 1;
+        return false;
     }
     if (const char* user = cmdline_value("-userdir")) platform_set_user_dir_override(user);
+    return true;
+}
 
-    // --- filesystem and project manifest ----------------------------------------
-    // The base directory and -game first, then game.gdf (the project's
-    // identity; a -game directory may override it), then the user directory
-    // it names, mounted on top as before.
+// --- filesystem and project manifest ----------------------------------------
+// The base directory and -game first, then game.gdf (the project's
+// identity; a -game directory may override it), then the user directory
+// it names, mounted on top as before.
+bool mount_game_data() {
     FsConfig fs_config;
     fs_config.base_dir = cmdline_value("-basedir");
     fs_config.dev_mode = cmdline_has("-dev");
@@ -206,7 +202,7 @@ int main(int argc, char** argv) {
         str_format(msg, sizeof(msg), "Could not find the game data: %s\n(use -basedir <path>)", st.error().message);
         fatal(msg);
         platform_shutdown();
-        return 1;
+        return false;
     }
     // -game <dir>: an extra game directory over the base (compiled maps,
     // textures from texc, ...). The user directory stays on top.
@@ -217,6 +213,12 @@ int main(int argc, char** argv) {
             log_info("game dir %s", game);
         }
     }
+    return true;
+}
+
+// Reads game.gdf into g_project and names the application and its user
+// directory after it.
+bool load_project() {
     {
         ProjectHost host;
         host.expected_id = kProjectId;
@@ -227,13 +229,19 @@ int main(int argc, char** argv) {
             fatal(msg);
             fs_shutdown();
             platform_shutdown();
-            return 1;
+            return false;
         }
         g_project = *project;
     }
     platform_set_app_name(g_project.name.c_str());
     platform_set_user_dir_name(g_project.user_dir.c_str());
     log_info("%s %s (Grimoire engine, API %u)", g_project.name.c_str(), g_project.version.c_str(), kEngineApiVersion);
+    return true;
+}
+
+// Mounts the project's user directory on top of the game data and opens the
+// log file in it. Without a user directory the game runs but saves nothing.
+void mount_user_dir() {
     char user_dir[1024] = {};
     if (!platform_user_dir(user_dir, sizeof(user_dir))) {
         log_warn("no user directory; settings will not be saved");
@@ -246,8 +254,10 @@ int main(int argc, char** argv) {
     str_format(log_name, sizeof(log_name), "%s.log", g_project.id.c_str());
     if (fs_user_path(log_name, log_path, sizeof(log_path), true)) log_open_file(log_path);
     log_info("base dir %s, user dir %s", fs_base_dir(), fs_user_dir() ? fs_user_dir() : "(none)");
+}
 
-    // --- configs (before the window so video settings apply) ------------------
+// --- configs (before the window so video settings apply) ------------------
+void run_startup_configs() {
     app::binds_init();
     exec_config("default.cfg", true);
     exec_config("config.cfg", false);
@@ -260,8 +270,10 @@ int main(int argc, char** argv) {
     if (cmdline_has("-fullscreen")) vid_mode.set_i(1);
     if (cmdline_has("-borderless")) vid_mode.set_i(2);
     if (cmdline_has("-windowed")) vid_mode.set_i(0);
+}
 
-    // --- window and renderer -----------------------------------------------
+// --- window and renderer -----------------------------------------------
+bool create_window_and_renderer() {
     WindowDesc desc;
     desc.title = g_project.name.c_str();
     desc.width = vid_width.i();
@@ -273,7 +285,7 @@ int main(int argc, char** argv) {
         fatal("Could not create the game window (OpenGL 4.1 / Direct3D 11 required). See the log.");
         fs_shutdown();
         platform_shutdown();
-        return 1;
+        return false;
     }
     RenderConfig render_config;
     render_config.msaa_samples = window_msaa_samples();
@@ -283,26 +295,34 @@ int main(int argc, char** argv) {
         window_destroy();
         fs_shutdown();
         platform_shutdown();
-        return 1;
+        return false;
     }
+    return true;
+}
 
-    // Fonts: the console font at its pixel size, the Classic HUD pixel font.
+// Fonts: the console font at its pixel size, the Classic HUD pixel font.
+// Gives the console its overlay, starts the title scene and returns the two
+// fonts for the game client.
+app::SceneFonts init_fonts_and_title_scene(ConsoleHost* console) {
     const f32 con_size = con_font_size.f();
     FontHandle con_font = font_load("fonts/ShareTechMono-Regular.ttf", con_size);
     FontHandle classic_font = font_load("fonts/PressStart2P-Regular.ttf", 8.0f, FONT_PIXEL);
     char version[128];
     str_format(version, sizeof(version), "%s %s  %s", g_project.name.c_str(), g_project.version.c_str(),
                render_backend_name());
-    console.init_overlay(con_font, 1.0f, version);
+    console->init_overlay(con_font, 1.0f, version);
 
     app::SceneFonts fonts;
     fonts.ui = con_font;
     fonts.classic = classic_font;
     app::scene_init(fonts, 30);
+    return fonts;
+}
 
-    // Models and effects, the world renderer, audio, then the game client.
-    // Cheat cvars and commands follow sv_cheats (a listen server grants them
-    // with `sv_cheats 1`; render tests and smoke runs pass +sv_cheats 1).
+// Models and effects, the world renderer, audio, then the game client.
+// Cheat cvars and commands follow sv_cheats (a listen server grants them
+// with `sv_cheats 1`; render tests and smoke runs pass +sv_cheats 1).
+void init_game_client(const app::SceneFonts& fonts) {
     if (!render_scene_init()) log_error("model/effects renderer unavailable");
     if (!world_init()) log_error("world renderer unavailable");
     bool audio_ok = false;
@@ -318,11 +338,15 @@ int main(int argc, char** argv) {
         }
     }
     game::ClientConfig client_config;
-    client_config.ui_font = con_font;
-    client_config.hud_font = classic_font;
+    client_config.ui_font = fonts.ui;
+    client_config.hud_font = fonts.classic;
     client_config.audio = audio_ok;
     if (!game::cl_init(client_config)) log_error("game client unavailable");
+}
 
+// Queues what the command line asks the running client to do: +commands and
+// the -benchmap benchmark.
+void queue_command_line() {
     // +commands run after the configs.
     {
         TextBuilder plus(MemTag::Temp);
@@ -333,104 +357,146 @@ int main(int argc, char** argv) {
     if (const char* benchmap = cmdline_value("-benchmap")) {
         game::cl_queue_cmdline_benchmark(benchmap, static_cast<f32>(cmdline_int("-benchseconds", 30)));
     }
+}
 
-    FrameTimes bench;
-    bench.target = cmdline_int("-benchframes", 0);
-    if (bench.target > 0) {
-        if (bench.target > 100000) bench.target = 100000;
-        bench.samples = static_cast<f64*>(mem_alloc(sizeof(f64) * static_cast<usize>(bench.target), 16, MemTag::Temp));
-        log_info("benchframes: measuring %d frames after %d warm-up frames", bench.target, bench.warmup);
+// -benchframes N: allocates the sample buffer (freed at shutdown).
+void bench_init(FrameTimes* bench) {
+    bench->target = cmdline_int("-benchframes", 0);
+    if (bench->target > 0) {
+        if (bench->target > 100000) bench->target = 100000;
+        bench->samples =
+            static_cast<f64*>(mem_alloc(sizeof(f64) * static_cast<usize>(bench->target), 16, MemTag::Temp));
+        log_info("benchframes: measuring %d frames after %d warm-up frames", bench->target, bench->warmup);
     }
+}
 
-    // --- main loop (PROJECT_PLAN 5.4) ----------------------------------------
-    f64 last_time = time_seconds();
+// ---------------------------------------------------------------------------
+// The frame loop
+// ---------------------------------------------------------------------------
+
+// What the frame loop carries from one frame to the next.
+struct FrameLoop {
+    f64 last_time = 0.0;  // start of the previous frame
     f64 smoothed_ms = 0.0;
     f64 frame_history[32] = {};
     u32 frame_history_pos = 0;
-    bool relative = false;
-    while (!g_quit) {
-        const f64 frame_start = time_seconds();
-        const f64 dt = frame_start - last_time;
-        last_time = frame_start;
-        mem_begin_frame();
+    bool relative = false;  // relative mouse mode (mouse look) is on
+};
 
-        // OS events and input.
-        Event e;
-        while (platform_poll_event(&e)) {
-            switch (e.type) {
-                case EventType::Quit: g_quit = true; break;
-                case EventType::WindowResized: render_resize(e.width, e.height); break;
-                case EventType::FocusLost:
-                    app::binds_release_all();
-                    game::cl_focus_lost();
-                    break;
-                default: break;
-            }
-            if (console.handle_event(e)) continue;
-            if (e.type == EventType::KeyDown && !e.repeat) app::binds_key_event(e.key, true);
-            if (e.type == EventType::KeyUp) app::binds_key_event(e.key, false);
-            if (e.type == EventType::MouseMotion && relative) game::cl_mouse_motion(e.dx, e.dy);
+// OS events and input: the console sees every event first, then the binds
+// and mouse look. Also switches relative mouse mode to what the game wants.
+void pump_events(ConsoleHost* console, bool* relative) {
+    Event e;
+    while (platform_poll_event(&e)) {
+        switch (e.type) {
+            case EventType::Quit: g_quit = true; break;
+            case EventType::WindowResized: render_resize(e.width, e.height); break;
+            case EventType::FocusLost:
+                app::binds_release_all();
+                game::cl_focus_lost();
+                break;
+            default: break;
         }
-        // Mouse look while a map is shown and the console is closed.
-        const bool want_relative = game::cl_wants_mouse() && !console.is_open();
-        if (want_relative != relative) {
-            set_relative_mouse(want_relative);
-            relative = want_relative;
-        }
-
-        // Console commands (configs, binds, +commands; `wait` defers to the next frame).
-        cbuf_execute();
-        fs_poll_watches();
-
-        // Simulation and networking: listen server ticks (64 Hz), user commands,
-        // snapshots, prediction, interpolation, demo playback.
-        game::cl_update(dt);
-
-        console.update(static_cast<f32>(dt));
-        if (render_begin_frame()) {
-            if (game::cl_has_world()) {
-                game::cl_draw(render_width(), render_height(), smoothed_ms);
-            } else {
-                // NOLINTNEXTLINE(readability-suspicious-call-argument): the frame start time is the scene's clock
-                app::scene_draw(render_width(), render_height(), frame_start, smoothed_ms);
-            }
-        }
-        render_end_frame();
-        profile_counters_end_frame();
-        game::cl_end_frame(dt * 1000.0);
-        if (game::cl_quit_requested()) g_quit = true;
-
-        const f64 frame_ms = (time_seconds() - frame_start) * 1000.0;
-        // Frame limiter (fps_max): sleep the rest of the frame budget.
-        if (fps_max.i() > 0) {
-            const f64 budget = 1.0 / fps_max.f();
-            const f64 spent = time_seconds() - frame_start;
-            if (spent < budget) sleep_precise(budget - spent);
-        } else if (window_is_minimized()) {
-            sleep_ms(10);
-        }
-        // Displayed frame time: mean of the last 32 frame intervals.
-        frame_history[frame_history_pos++ % 32] = dt * 1000.0;
-        {
-            const u32 n = frame_history_pos < 32 ? frame_history_pos : 32;
-            f64 sum = 0.0;
-            for (u32 i = 0; i < n; ++i) sum += frame_history[i];
-            smoothed_ms = n > 0 ? sum / n : 0.0;
-        }
-        bench_record(bench, dt > 0.0 && render_frame_index() > 1 ? dt * 1000.0 : frame_ms);
+        if (console->handle_event(e)) continue;
+        if (e.type == EventType::KeyDown && !e.repeat) app::binds_key_event(e.key, true);
+        if (e.type == EventType::KeyUp) app::binds_key_event(e.key, false);
+        if (e.type == EventType::MouseMotion && *relative) game::cl_mouse_motion(e.dx, e.dy);
     }
+    // Mouse look while a map is shown and the console is closed.
+    const bool want_relative = game::cl_wants_mouse() && !console->is_open();
+    if (want_relative != *relative) {
+        set_relative_mouse(want_relative);
+        *relative = want_relative;
+    }
+}
 
-    // --- shutdown ---------------------------------------------------------------
+// Draws the game, or the title scene while no map is loaded, and presents
+// the frame.
+void draw_frame(f64 frame_start, f64 smoothed_ms) {
+    if (render_begin_frame()) {
+        if (game::cl_has_world()) {
+            game::cl_draw(render_width(), render_height(), smoothed_ms);
+        } else {
+            // NOLINTNEXTLINE(readability-suspicious-call-argument): the frame start time is the scene's clock
+            app::scene_draw(render_width(), render_height(), frame_start, smoothed_ms);
+        }
+    }
+    render_end_frame();
+}
+
+// Frame limiter (fps_max): sleep the rest of the frame budget.
+void limit_frame_rate(f64 frame_start) {
+    if (fps_max.i() > 0) {
+        const f64 budget = 1.0 / fps_max.f();
+        const f64 spent = time_seconds() - frame_start;
+        if (spent < budget) sleep_precise(budget - spent);
+    } else if (window_is_minimized()) {
+        sleep_ms(10);
+    }
+}
+
+// Displayed frame time: mean of the last 32 frame intervals.
+void smooth_frame_time(FrameLoop* loop, f64 dt) {
+    loop->frame_history[loop->frame_history_pos++ % 32] = dt * 1000.0;
+    {
+        const u32 n = loop->frame_history_pos < 32 ? loop->frame_history_pos : 32;
+        f64 sum = 0.0;
+        for (u32 i = 0; i < n; ++i) sum += loop->frame_history[i];
+        loop->smoothed_ms = n > 0 ? sum / n : 0.0;
+    }
+}
+
+// One frame: input, console commands, simulation, drawing, frame pacing.
+void run_frame(ConsoleHost* console, FrameLoop* loop, FrameTimes* bench) {
+    const f64 frame_start = time_seconds();
+    const f64 dt = frame_start - loop->last_time;
+    loop->last_time = frame_start;
+    mem_begin_frame();
+
+    pump_events(console, &loop->relative);
+
+    // Console commands (configs, binds, +commands; `wait` defers to the next frame).
+    cbuf_execute();
+    fs_poll_watches();
+
+    // Simulation and networking: listen server ticks (64 Hz), user commands,
+    // snapshots, prediction, interpolation, demo playback.
+    game::cl_update(dt);
+
+    console->update(static_cast<f32>(dt));
+    draw_frame(frame_start, loop->smoothed_ms);
+    profile_counters_end_frame();
+    game::cl_end_frame(dt * 1000.0);
+    if (game::cl_quit_requested()) g_quit = true;
+
+    const f64 frame_ms = (time_seconds() - frame_start) * 1000.0;
+    limit_frame_rate(frame_start);
+    smooth_frame_time(loop, dt);
+    bench_record(*bench, dt > 0.0 && render_frame_index() > 1 ? dt * 1000.0 : frame_ms);
+}
+
+// --- main loop (PROJECT_PLAN 5.4) ----------------------------------------
+// Runs frames until something asks to quit.
+void run_frames(ConsoleHost* console, FrameTimes* bench) {
+    FrameLoop loop;
+    loop.last_time = time_seconds();
+    while (!g_quit) run_frame(console, &loop, bench);
+}
+
+// --- shutdown ---------------------------------------------------------------
+// Saves the settings, shuts every subsystem down (each one before the ones it
+// uses) and returns the process exit code.
+int shutdown_client(ConsoleHost* console, FrameTimes* bench) {
     log_info("shutting down");
     write_config();
-    mem_free(bench.samples);
+    mem_free(bench->samples);
     const int client_exit = game::cl_exit_code();  // 1: a command-line timedemo could not start
     game::cl_shutdown();
     audio_shutdown();
     world_shutdown();
     render_scene_shutdown();
     app::scene_shutdown();
-    console.shutdown();
+    console->shutdown();
     render_shutdown();
     const int exit_code = render_gfx_exit_code(client_exit);  // 3 under -gfxstrict with validation errors
     window_destroy();
@@ -439,4 +505,35 @@ int main(int argc, char** argv) {
     log_close_file();
     memory_shutdown();
     return exit_code;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    cmdline_init(argc, argv);
+    MemoryConfig memory_config;
+    if (!memory_init(memory_config)) {
+        std::fprintf(stderr, "%s: memory initialisation failed\n", kProjectName);
+        return 1;
+    }
+
+    // The console scrollback first, so every start-up message is captured.
+    ConsoleHost console;
+    console.init_buffer();
+    console.set_on_open(app::binds_release_all);  // keys held for gameplay must not stick
+
+    if (!init_platform()) return 1;
+    if (!mount_game_data()) return 1;
+    if (!load_project()) return 1;
+    mount_user_dir();
+    run_startup_configs();
+    if (!create_window_and_renderer()) return 1;
+    const app::SceneFonts fonts = init_fonts_and_title_scene(&console);
+    init_game_client(fonts);
+    queue_command_line();
+    FrameTimes bench;
+    bench_init(&bench);
+
+    run_frames(&console, &bench);
+    return shutdown_client(&console, &bench);
 }

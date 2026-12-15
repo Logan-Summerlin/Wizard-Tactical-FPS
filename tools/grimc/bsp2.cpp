@@ -1,3 +1,5 @@
+// Reads and validates an ericw-tools BSP2 file with its BSPX lumps (see
+// bsp2.h).
 #include "tools/grimc/bsp2.h"
 
 #include <cstring>
@@ -9,6 +11,7 @@ namespace grimc {
 namespace {
 
 constexpr int kNumLumps = 15;
+constexpr size_t kHeaderSize = 4 + kNumLumps * 8;  // the magic, then the lump directory
 enum : int {
     kEntities = 0,
     kPlanes,
@@ -32,6 +35,11 @@ struct Lump {
     i32 length;
 };
 
+struct LumpDirectory {
+    Lump lumps[kNumLumps];
+    size_t end_of_lumps;  // where the last standard lump ends: the BSPX directory is looked for after it
+};
+
 i32 rd_i32(const std::vector<u8>& b, size_t at) {
     i32 v;
     std::memcpy(&v, b.data() + at, 4);
@@ -48,20 +56,21 @@ std::vector<T> lump_array(const std::vector<u8>& bytes, const Lump& l, const cha
     return out;
 }
 
-}  // namespace
-
-Bsp2File read_bsp2(const std::vector<u8>& bytes, const std::string& name) {
-    Bsp2File bsp;
-    const size_t header_size = 4 + kNumLumps * 8;
-    if (bytes.size() < header_size) fail("%s: file too small for a BSP header", name.c_str());
+// Checks that the file starts with a BSP2 header.
+void check_header(const std::vector<u8>& bytes, const std::string& name) {
+    if (bytes.size() < kHeaderSize) fail("%s: file too small for a BSP header", name.c_str());
     if (std::memcmp(bytes.data(), "BSP2", 4) != 0) {
         fail("%s: not a BSP2 file (magic '%.4s'); compile with qbsp -bsp2", name.c_str(),
              reinterpret_cast<const char*>(bytes.data()));
     }
     if (bytes.size() > 0x7FFFFFFF) fail("%s: file too large", name.c_str());
-    bsp.checksum = grim::hash_bytes(bytes.data(), bytes.size());
-    Lump lumps[kNumLumps];
-    size_t end_of_lumps = header_size;
+}
+
+// Reads the lump directory of the header; every lump must lie inside the file.
+LumpDirectory read_lump_directory(const std::vector<u8>& bytes, const std::string& name) {
+    LumpDirectory dir{};
+    Lump* lumps = dir.lumps;
+    size_t end_of_lumps = kHeaderSize;
     for (int i = 0; i < kNumLumps; ++i) {
         lumps[i].offset = rd_i32(bytes, 4 + static_cast<size_t>(i) * 8);
         lumps[i].length = rd_i32(bytes, 8 + static_cast<size_t>(i) * 8);
@@ -73,73 +82,69 @@ Bsp2File read_bsp2(const std::vector<u8>& bytes, const std::string& name) {
         end_of_lumps =
             std::max(end_of_lumps, static_cast<size_t>(lumps[i].offset) + static_cast<size_t>(lumps[i].length));
     }
+    dir.end_of_lumps = end_of_lumps;
+    return dir;
+}
 
-    // Entities.
-    {
-        const Lump& l = lumps[kEntities];
-        const char* text = reinterpret_cast<const char*>(bytes.data() + l.offset);
-        size_t len = static_cast<size_t>(l.length);
-        while (len > 0 && text[len - 1] == '\0') --len;
-        bsp.entities.assign(text, len);
-        if (bsp.entities.find('\0') != std::string::npos) fail("%s: NUL inside the entity lump", name.c_str());
-    }
-    bsp.planes = lump_array<Bsp2Plane>(bytes, lumps[kPlanes], "planes", name);
-    {
-        const std::vector<f32> v = lump_array<f32>(bytes, lumps[kVertexes], "vertexes", name);
-        if (v.size() % 3 != 0) fail("%s: vertex lump is not a multiple of 12 bytes", name.c_str());
-        bsp.vertices.reserve(v.size() / 3);
-        for (size_t i = 0; i < v.size(); i += 3) {
-            if (!std::isfinite(v[i]) || !std::isfinite(v[i + 1]) || !std::isfinite(v[i + 2])) {
-                fail("%s: vertex %zu is not finite", name.c_str(), i / 3);
-            }
-            bsp.vertices.emplace_back(v[i], v[i + 1], v[i + 2]);
+// Entities: the text without the NULs that pad the end of the lump.
+std::string read_entities(const std::vector<u8>& bytes, const Lump& l, const std::string& name) {
+    const char* text = reinterpret_cast<const char*>(bytes.data() + l.offset);
+    size_t len = static_cast<size_t>(l.length);
+    while (len > 0 && text[len - 1] == '\0') --len;
+    std::string entities;
+    entities.assign(text, len);
+    if (entities.find('\0') != std::string::npos) fail("%s: NUL inside the entity lump", name.c_str());
+    return entities;
+}
+
+std::vector<DVec3> read_vertices(const std::vector<u8>& bytes, const Lump& l, const std::string& name) {
+    const std::vector<f32> v = lump_array<f32>(bytes, l, "vertexes", name);
+    if (v.size() % 3 != 0) fail("%s: vertex lump is not a multiple of 12 bytes", name.c_str());
+    std::vector<DVec3> vertices;
+    vertices.reserve(v.size() / 3);
+    for (size_t i = 0; i < v.size(); i += 3) {
+        if (!std::isfinite(v[i]) || !std::isfinite(v[i + 1]) || !std::isfinite(v[i + 2])) {
+            fail("%s: vertex %zu is not finite", name.c_str(), i / 3);
         }
+        vertices.emplace_back(v[i], v[i + 1], v[i + 2]);
     }
-    bsp.visibility.assign(bytes.begin() + lumps[kVisibility].offset,
-                          bytes.begin() + lumps[kVisibility].offset + lumps[kVisibility].length);
-    bsp.nodes = lump_array<Bsp2Node>(bytes, lumps[kNodes], "nodes", name);
-    bsp.texinfo = lump_array<Bsp2TexInfo>(bytes, lumps[kTexInfo], "texinfo", name);
-    bsp.faces = lump_array<Bsp2Face>(bytes, lumps[kFaces], "faces", name);
-    bsp.lighting.assign(bytes.begin() + lumps[kLighting].offset,
-                        bytes.begin() + lumps[kLighting].offset + lumps[kLighting].length);
-    bsp.leafs = lump_array<Bsp2Leaf>(bytes, lumps[kLeafs], "leafs", name);
-    bsp.marksurfaces = lump_array<u32>(bytes, lumps[kMarkSurfaces], "marksurfaces", name);
-    bsp.edges = lump_array<u32>(bytes, lumps[kEdges], "edges", name);
-    if (bsp.edges.size() % 2 != 0) fail("%s: edge lump is not a multiple of 8 bytes", name.c_str());
-    bsp.surfedges = lump_array<i32>(bytes, lumps[kSurfEdges], "surfedges", name);
-    bsp.models = lump_array<Bsp2Model>(bytes, lumps[kModels], "models", name);
+    return vertices;
+}
 
-    // Textures (miptex directory).
-    {
-        const Lump& l = lumps[kTextures];
-        if (l.length >= 4) {
-            const size_t base = static_cast<size_t>(l.offset);
-            const i32 count = rd_i32(bytes, base);
-            if (count < 0 || static_cast<u64>(count) * 4 + 4 > static_cast<u64>(l.length)) {
-                fail("%s: miptex count %d invalid", name.c_str(), count);
-            }
-            for (i32 i = 0; i < count; ++i) {
-                const i32 ofs = rd_i32(bytes, base + 4 + static_cast<size_t>(i) * 4);
-                Bsp2Miptex mt;
-                if (ofs >= 0) {
-                    if (static_cast<u64>(ofs) + 24 > static_cast<u64>(l.length)) {
-                        fail("%s: miptex %d header outside the lump", name.c_str(), i);
-                    }
-                    const char* raw = reinterpret_cast<const char*>(bytes.data() + base + static_cast<size_t>(ofs));
-                    size_t len = 0;
-                    while (len < 16 && raw[len] != '\0') ++len;
-                    mt.name = to_lower(std::string_view(raw, len));
-                    std::memcpy(&mt.width, raw + 16, 4);
-                    std::memcpy(&mt.height, raw + 20, 4);
-                    if (mt.width > 65535 || mt.height > 65535)
-                        fail("%s: miptex '%s' size invalid", name.c_str(), mt.name.c_str());
+// Textures (miptex directory): the name and size of every entry. An entry without data (offset -1)
+// keeps an empty name.
+std::vector<Bsp2Miptex> read_miptex(const std::vector<u8>& bytes, const Lump& l, const std::string& name) {
+    std::vector<Bsp2Miptex> miptex;
+    if (l.length >= 4) {
+        const size_t base = static_cast<size_t>(l.offset);
+        const i32 count = rd_i32(bytes, base);
+        if (count < 0 || static_cast<u64>(count) * 4 + 4 > static_cast<u64>(l.length)) {
+            fail("%s: miptex count %d invalid", name.c_str(), count);
+        }
+        for (i32 i = 0; i < count; ++i) {
+            const i32 ofs = rd_i32(bytes, base + 4 + static_cast<size_t>(i) * 4);
+            Bsp2Miptex mt;
+            if (ofs >= 0) {
+                if (static_cast<u64>(ofs) + 24 > static_cast<u64>(l.length)) {
+                    fail("%s: miptex %d header outside the lump", name.c_str(), i);
                 }
-                bsp.miptex.push_back(mt);
+                const char* raw = reinterpret_cast<const char*>(bytes.data() + base + static_cast<size_t>(ofs));
+                size_t len = 0;
+                while (len < 16 && raw[len] != '\0') ++len;
+                mt.name = to_lower(std::string_view(raw, len));
+                std::memcpy(&mt.width, raw + 16, 4);
+                std::memcpy(&mt.height, raw + 20, 4);
+                if (mt.width > 65535 || mt.height > 65535)
+                    fail("%s: miptex '%s' size invalid", name.c_str(), mt.name.c_str());
             }
+            miptex.push_back(mt);
         }
     }
+    return miptex;
+}
 
-    // Cross-index validation.
+// Edges must reference vertices, surfedges must reference edges.
+void validate_edges(const Bsp2File& bsp, const std::string& name) {
     const size_t nv = bsp.vertices.size();
     for (size_t i = 0; i < bsp.edges.size(); ++i) {
         if (bsp.edges[i] >= nv) fail("%s: edge %zu references vertex %u", name.c_str(), i / 2, bsp.edges[i]);
@@ -151,6 +156,9 @@ Bsp2File read_bsp2(const std::vector<u8>& bytes, const std::string& name) {
             fail("%s: surfedge %zu references edge %lld", name.c_str(), i, static_cast<long long>(e));
         }
     }
+}
+
+void validate_planes(const Bsp2File& bsp, const std::string& name) {
     for (size_t i = 0; i < bsp.planes.size(); ++i) {
         const Bsp2Plane& p = bsp.planes[i];
         if (!std::isfinite(p.normal[0]) || !std::isfinite(p.normal[1]) || !std::isfinite(p.normal[2]) ||
@@ -161,6 +169,9 @@ Bsp2File read_bsp2(const std::vector<u8>& bytes, const std::string& name) {
         const f32 len_sq = p.normal[0] * p.normal[0] + p.normal[1] * p.normal[1] + p.normal[2] * p.normal[2];
         if (!(len_sq >= 0.98f && len_sq <= 1.02f)) fail("%s: plane %zu normal is not unit length", name.c_str(), i);
     }
+}
+
+void validate_texinfo(const Bsp2File& bsp, const std::string& name) {
     for (size_t i = 0; i < bsp.texinfo.size(); ++i) {
         for (const auto& row : bsp.texinfo[i].vecs) {
             for (f32 v : row) {
@@ -168,6 +179,9 @@ Bsp2File read_bsp2(const std::vector<u8>& bytes, const std::string& name) {
             }
         }
     }
+}
+
+void validate_faces(const Bsp2File& bsp, const std::string& name) {
     for (size_t i = 0; i < bsp.faces.size(); ++i) {
         const Bsp2Face& f = bsp.faces[i];
         if (f.plane < 0 || static_cast<size_t>(f.plane) >= bsp.planes.size())
@@ -181,17 +195,18 @@ Bsp2File read_bsp2(const std::vector<u8>& bytes, const std::string& name) {
             fail("%s: face %zu texinfo %d", name.c_str(), i, f.texinfo);
         }
     }
-    // Bounds and origins are copied into the .gbsp, whose loader rejects non-finite values.
-    const auto finite3 = [](const f32 v[3]) {
-        return std::isfinite(v[0]) && std::isfinite(v[1]) && std::isfinite(v[2]);
-    };
+}
+
+// Bounds and origins are copied into the .gbsp, whose loader rejects non-finite values.
+bool finite3(const f32 v[3]) { return std::isfinite(v[0]) && std::isfinite(v[1]) && std::isfinite(v[2]); }
+
+void validate_nodes(const Bsp2File& bsp, const std::string& name) {
     for (size_t i = 0; i < bsp.nodes.size(); ++i) {
         const Bsp2Node& n = bsp.nodes[i];
         if (n.plane < 0 || static_cast<size_t>(n.plane) >= bsp.planes.size())
             fail("%s: node %zu plane", name.c_str(), i);
         if (!finite3(n.mins) || !finite3(n.maxs)) fail("%s: node %zu bounds are not finite", name.c_str(), i);
-        for (int c = 0; c < 2; ++c) {
-            const i64 child = n.children[c];
+        for (const i64 child : n.children) {
             if (child >= 0 ? static_cast<size_t>(child) >= bsp.nodes.size()
                            : static_cast<u64>(-(child + 1)) >= bsp.leafs.size()) {
                 fail("%s: node %zu child %lld out of range", name.c_str(), i, static_cast<long long>(child));
@@ -200,6 +215,10 @@ Bsp2File read_bsp2(const std::vector<u8>& bytes, const std::string& name) {
         if (static_cast<u64>(n.first_face) + n.num_faces > bsp.faces.size())
             fail("%s: node %zu faces", name.c_str(), i);
     }
+}
+
+// Leafs, and the marksurfaces (face indices) their ranges point into.
+void validate_leafs(const Bsp2File& bsp, const std::string& name) {
     for (size_t i = 0; i < bsp.leafs.size(); ++i) {
         const Bsp2Leaf& l = bsp.leafs[i];
         if (!finite3(l.mins) || !finite3(l.maxs)) fail("%s: leaf %zu bounds are not finite", name.c_str(), i);
@@ -210,6 +229,9 @@ Bsp2File read_bsp2(const std::vector<u8>& bytes, const std::string& name) {
     for (size_t i = 0; i < bsp.marksurfaces.size(); ++i) {
         if (bsp.marksurfaces[i] >= bsp.faces.size()) fail("%s: marksurface %zu", name.c_str(), i);
     }
+}
+
+void validate_models(const Bsp2File& bsp, const std::string& name) {
     if (bsp.models.empty()) fail("%s: no models", name.c_str());
     for (size_t i = 0; i < bsp.models.size(); ++i) {
         const Bsp2Model& m = bsp.models[i];
@@ -229,8 +251,22 @@ Bsp2File read_bsp2(const std::vector<u8>& bytes, const std::string& name) {
             fail("%s: model %zu visleafs %d", name.c_str(), i, m.visleafs);
         }
     }
+}
 
-    // BSPX directory after the standard lumps.
+// Cross-index validation: every index, range and number the converter follows or copies.
+void validate_cross_indices(const Bsp2File& bsp, const std::string& name) {
+    validate_edges(bsp, name);
+    validate_planes(bsp, name);
+    validate_texinfo(bsp, name);
+    validate_faces(bsp, name);
+    validate_nodes(bsp, name);
+    validate_leafs(bsp, name);
+    validate_models(bsp, name);
+}
+
+// BSPX directory after the standard lumps: records the names of its lumps in *bsp and keeps the
+// RGBLIGHTING data. A file without the directory is left as it is.
+void read_bspx(const std::vector<u8>& bytes, size_t end_of_lumps, const std::string& name, Bsp2File* bsp) {
     size_t pos = (end_of_lumps + 3) & ~static_cast<size_t>(3);
     size_t bspx_at = std::string::npos;
     for (size_t p = pos; p + 8 <= bytes.size(); p += 4) {
@@ -255,13 +291,44 @@ Bsp2File read_bsp2(const std::vector<u8>& bytes, const std::string& name) {
             if (ofs < 0 || size < 0 || static_cast<u64>(ofs) + static_cast<u64>(size) > bytes.size()) {
                 fail("%s: BSPX lump '%s' outside the file", name.c_str(), lump.c_str());
             }
-            bsp.bspx_lumps.push_back(lump);
+            bsp->bspx_lumps.push_back(lump);
             if (lump == "RGBLIGHTING") {
-                bsp.rgb_lighting.assign(bytes.begin() + ofs, bytes.begin() + ofs + size);
-                bsp.has_rgb = true;
+                bsp->rgb_lighting.assign(bytes.begin() + ofs, bytes.begin() + ofs + size);
+                bsp->has_rgb = true;
             }
         }
     }
+}
+
+}  // namespace
+
+Bsp2File read_bsp2(const std::vector<u8>& bytes, const std::string& name) {
+    Bsp2File bsp;
+    check_header(bytes, name);
+    bsp.checksum = grim::hash_bytes(bytes.data(), bytes.size());
+    const LumpDirectory dir = read_lump_directory(bytes, name);
+    const Lump* lumps = dir.lumps;
+
+    bsp.entities = read_entities(bytes, lumps[kEntities], name);
+    bsp.planes = lump_array<Bsp2Plane>(bytes, lumps[kPlanes], "planes", name);
+    bsp.vertices = read_vertices(bytes, lumps[kVertexes], name);
+    bsp.visibility.assign(bytes.begin() + lumps[kVisibility].offset,
+                          bytes.begin() + lumps[kVisibility].offset + lumps[kVisibility].length);
+    bsp.nodes = lump_array<Bsp2Node>(bytes, lumps[kNodes], "nodes", name);
+    bsp.texinfo = lump_array<Bsp2TexInfo>(bytes, lumps[kTexInfo], "texinfo", name);
+    bsp.faces = lump_array<Bsp2Face>(bytes, lumps[kFaces], "faces", name);
+    bsp.lighting.assign(bytes.begin() + lumps[kLighting].offset,
+                        bytes.begin() + lumps[kLighting].offset + lumps[kLighting].length);
+    bsp.leafs = lump_array<Bsp2Leaf>(bytes, lumps[kLeafs], "leafs", name);
+    bsp.marksurfaces = lump_array<u32>(bytes, lumps[kMarkSurfaces], "marksurfaces", name);
+    bsp.edges = lump_array<u32>(bytes, lumps[kEdges], "edges", name);
+    if (bsp.edges.size() % 2 != 0) fail("%s: edge lump is not a multiple of 8 bytes", name.c_str());
+    bsp.surfedges = lump_array<i32>(bytes, lumps[kSurfEdges], "surfedges", name);
+    bsp.models = lump_array<Bsp2Model>(bytes, lumps[kModels], "models", name);
+    bsp.miptex = read_miptex(bytes, lumps[kTextures], name);
+
+    validate_cross_indices(bsp, name);
+    read_bspx(bytes, dir.end_of_lumps, name, &bsp);
     return bsp;
 }
 

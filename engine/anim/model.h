@@ -44,6 +44,8 @@
 
 namespace grim {
 
+class ByteReader;
+
 // Maximum bones per model (GPU skinning with one uniform block of 3x4 matrices).
 inline constexpr u32 kMaxBones = gmdl::kMaxBones;
 // Bone index used by attachments/hit boxes that are relative to the model origin.
@@ -170,6 +172,20 @@ public:
 
 private:
     Status parse(std::span<const u8> data, MemTag tag, u32 flags);
+    // The steps of parse(), in the order it runs them. adopt_header stores the
+    // validated header and what derives from it. Each read_* step then reads
+    // one part of the image into the members and validates it against the
+    // parts read before it (read_meshes checks the mesh indices only when the
+    // geometry was read: want_geometry).
+    void adopt_header(const gmdl::Header& h, MemTag tag);
+    Status read_geometry(ByteReader& reader);
+    Status read_meshes(ByteReader& reader, bool want_geometry);
+    Status read_lods(ByteReader& reader);
+    Status read_skeleton(ByteReader& reader);
+    Status read_animations(ByteReader& reader);
+    Status read_hitboxes(ByteReader& reader);
+    Status read_attachments(ByteReader& reader);
+    Status read_events(ByteReader& reader);
 
     gmdl::Header header_{};
     ModelQuantization quant_{};

@@ -128,12 +128,27 @@ game::UserCmd bhop_next(Runner& r, int n, int run) {
     return autostrafe_cmd(r.s, 0.0f, r.on_ground() ? game::kButtonJump : 0);
 }
 
-std::vector<Scenario> scenarios() {
+// The list of golden scenarios, built one family at a time; scenarios() calls
+// the families in the order of the list.
+struct ScenarioList {
     std::vector<Scenario> out;
     const TestWorld* labw = &lab_world();
-    auto add = [&](Scenario s) { out.push_back(std::move(s)); };
 
-    // ---- Jumps ---------------------------------------------------------------------
+    void add(Scenario s) { out.push_back(std::move(s)); }
+
+    void add_jumps();
+    void add_ground_speed();
+    void add_air_strafing();
+    void add_gaps();
+    void add_ledges_and_stairs();
+    void add_slopes();
+    void add_ladder_and_water();
+    void add_crouching();
+    void add_edges_and_falls();
+};
+
+// ---- Jumps ---------------------------------------------------------------------
+void ScenarioList::add_jumps() {
     add({"jump_flat",
          "Standing jump at the lab spawn: apex 44.97 + 1/32 on tick 21, lands on tick 43 (table B)",
          labw,
@@ -152,8 +167,10 @@ std::vector<Scenario> scenarios() {
          [](Runner& r) { r.spawn(lab::kSpawn); },
          [](Runner&, int n) { return cmd(0.0f, 0.0f, 0, 0, game::kButtonDuck | (n == 0 ? game::kButtonJump : 0)); },
          [](const Runner& r) { CHECK(game::pmove_ducked(r.s)); }});
+}
 
-    // ---- Ground speed ------------------------------------------------------------------
+// ---- Ground speed ------------------------------------------------------------------
+void ScenarioList::add_ground_speed() {
     add({"accel_dagger",
          "Run from rest with the Dagger (250): 90% on tick 22, full speed on tick 31 (table D)",
          labw,
@@ -211,8 +228,10 @@ std::vector<Scenario> scenarios() {
              return cmd(0.0f, 0.0f, 127);
          },
          nullptr});
+}
 
-    // ---- Air strafing and bunny hopping -----------------------------------------------
+// ---- Air strafing and bunny hopping -----------------------------------------------
+void ScenarioList::add_air_strafing() {
     const f32 strip_y = lab::lane_cy(lab::kLaneBhop);
     add({"strafe_jump_ideal_dagger",
          "Bhop strip: run, one ideal strafe-jump: landing speed 318.1 u/s (table F)",
@@ -260,10 +279,12 @@ std::vector<Scenario> scenarios() {
          [](Runner& r) { r.spawn_on_floor(0, 0, 0); },
          [](Runner&, int n) { return cmd(0.0f, 0.0f, 127, 0, n == 64 ? game::kButtonJump : 0); },
          nullptr});
+}
 
-    // ---- Gaps (lane 1) --------------------------------------------------------------
-    // Jump once, when the leading face of the hull reaches the edge (later
-    // take-offs lose speed to edge friction).
+// ---- Gaps (lane 1) --------------------------------------------------------------
+// Jump once, when the leading face of the hull reaches the edge (later
+// take-offs lose speed to edge friction).
+void ScenarioList::add_gaps() {
     const f32 gap_y = lab::lane_cy(lab::kLaneGaps);
     struct GapCase {
         const char* name;
@@ -300,8 +321,10 @@ std::vector<Scenario> scenarios() {
         };
         add(s);
     }
+}
 
-    // ---- Ledges and stairs (lane 3) ----------------------------------------------------
+// ---- Ledges and stairs (lane 3) ----------------------------------------------------
+void ScenarioList::add_ledges_and_stairs() {
     const f32 ledge_y = lab::lane_y0(lab::kLaneLedges) + 96.0f;
     struct LedgeCase {
         const char* name;
@@ -357,8 +380,10 @@ std::vector<Scenario> scenarios() {
          [](Runner& r) { r.spawn_on_floor(lab::stairs_cx(2), lab::stairs_y0() + 6.0f * 32.0f + 40.0f, 6.0f * 16.0f); },
          [](Runner&, int) { return cmd(-90.0f, 0.0f, 127); },
          [](const Runner& r) { CHECK(r.feet() == doctest::Approx(kDistEpsilon).epsilon(1e-3)); }});
+}
 
-    // ---- Slopes (lane 4) and model B ---------------------------------------------------
+// ---- Slopes (lane 4) and model B ---------------------------------------------------
+void ScenarioList::add_slopes() {
     for (int si : {0, 2}) {
         const f32 angle = lab::kSlopes[si];
         Scenario s;
@@ -399,8 +424,10 @@ std::vector<Scenario> scenarios() {
          },
          [](Runner&, int) { return cmd(0.0f, 0.0f, 0, -127); },
          [](const Runner& r) { CHECK(r.s.velocity.x > 850.0f); }});
+}
 
-    // ---- Ladder and water (lane 5) ------------------------------------------------------
+// ---- Ladder and water (lane 5) ------------------------------------------------------
+void ScenarioList::add_ladder_and_water() {
     const f32 ladder_front = lab::tower_y0() - 16.0f;
     add({"ladder_climb",
          "Climb the func_ladder at 200 u/s and step onto the 320 tower",
@@ -441,8 +468,10 @@ std::vector<Scenario> scenarios() {
              CHECK(r.on_ground());
              CHECK(r.s.origin.y > lab::kPoolY1);
          }});
+}
 
-    // ---- Crouching ------------------------------------------------------------------------
+// ---- Crouching ------------------------------------------------------------------------
+void ScenarioList::add_crouching() {
     add({"duck_under_ceiling",
          "Crawl into a 48-unit tunnel, release duck inside (stays crouched, no jump), stand up outside",
          &ceiling_world(),
@@ -472,8 +501,10 @@ std::vector<Scenario> scenarios() {
              return cmd(0.0f, 0.0f, 0, 0, held ? game::kButtonDuck : 0);
          },
          nullptr});
+}
 
-    // ---- Edges, creases, falls, stuck ---------------------------------------------------------
+// ---- Edges, creases, falls, stuck ---------------------------------------------------------
+void ScenarioList::add_edges_and_falls() {
     add({"edge_friction",
          "Slide toward a ledge at 250 u/s with no input: edge friction stops it on the lip",
          &edge_world(),
@@ -540,7 +571,20 @@ std::vector<Scenario> scenarios() {
          [](Runner& r) { r.s = game::pmove_spawn_state(Vec3(0, 0, 30.0f)); },
          [](Runner&, int) { return none(); },
          [](const Runner& r) { CHECK(r.on_ground()); }});
-    return out;
+}
+
+std::vector<Scenario> scenarios() {
+    ScenarioList list;
+    list.add_jumps();
+    list.add_ground_speed();
+    list.add_air_strafing();
+    list.add_gaps();
+    list.add_ledges_and_stairs();
+    list.add_slopes();
+    list.add_ladder_and_water();
+    list.add_crouching();
+    list.add_edges_and_falls();
+    return list.out;
 }
 
 }  // namespace

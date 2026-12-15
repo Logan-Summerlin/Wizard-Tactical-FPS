@@ -24,28 +24,29 @@ void rspeeds_draw_overlay(const RenderFrame& frame) {
 
     char lines[48][96];
     u32 n = 0;
-#define line(...)                                                          \
+#define GRIM_RSPEEDS_LINE(...)                                             \
     do {                                                                   \
         if (n < 48) str_format(lines[n++], sizeof(lines[0]), __VA_ARGS__); \
     } while (0)
-    line("%s", render_backend_name());
-    line("fps %6.1f  %6.2f ms  cpu %5.2f ms", g_avg_frame_ms > 0.0 ? 1000.0 / g_avg_frame_ms : 0.0, g_avg_frame_ms,
-         st.cpu_ms);
-    line("draws %4u  tris %7u  passes %u", st.draw_calls, st.triangles, st.passes);
-    line("pipes %4u  binds %4u  tex %4u  ubo %4u", st.pipeline_binds, st.bindings, st.texture_binds,
-         st.uniform_updates);
-    line("stream %6.1f KB  upload %7.1f KB", st.streamed_bytes / 1024.0, st.uploaded_bytes / 1024.0);
-    line("surfs %5u  dlights %3u  parts %5u", st.surfaces, st.dlights, st.particles);
-    line("textures %4u  %7.2f MB", texture_count(), static_cast<f64>(texture_total_bytes()) / (1024.0 * 1024.0));
-    line("2d %5u quads  %3u batches", d2.quads, d2.batches);
+    GRIM_RSPEEDS_LINE("%s", render_backend_name());
+    GRIM_RSPEEDS_LINE("fps %6.1f  %6.2f ms  cpu %5.2f ms", g_avg_frame_ms > 0.0 ? 1000.0 / g_avg_frame_ms : 0.0,
+                      g_avg_frame_ms, st.cpu_ms);
+    GRIM_RSPEEDS_LINE("draws %4u  tris %7u  passes %u", st.draw_calls, st.triangles, st.passes);
+    GRIM_RSPEEDS_LINE("pipes %4u  binds %4u  tex %4u  ubo %4u", st.pipeline_binds, st.bindings, st.texture_binds,
+                      st.uniform_updates);
+    GRIM_RSPEEDS_LINE("stream %6.1f KB  upload %7.1f KB", st.streamed_bytes / 1024.0, st.uploaded_bytes / 1024.0);
+    GRIM_RSPEEDS_LINE("surfs %5u  dlights %3u  parts %5u", st.surfaces, st.dlights, st.particles);
+    GRIM_RSPEEDS_LINE("textures %4u  %7.2f MB", texture_count(),
+                      static_cast<f64>(texture_total_bytes()) / (1024.0 * 1024.0));
+    GRIM_RSPEEDS_LINE("2d %5u quads  %3u batches", d2.quads, d2.batches);
     if (r_speeds.i() >= 2) {
-        line("-- cpu ms (last / avg) --");
+        GRIM_RSPEEDS_LINE("-- cpu ms (last / avg) --");
         for (ProfileCounter* c = profile_counter_first(); c; c = c->next()) {
             if (c->last_calls() == 0 && c->average_ms() < 0.001) continue;
-            line("%-18.18s %6.3f %6.3f", c->name(), c->last_ms(), c->average_ms());
+            GRIM_RSPEEDS_LINE("%-18.18s %6.3f %6.3f", c->name(), c->last_ms(), c->average_ms());
         }
     }
-#undef line
+#undef GRIM_RSPEEDS_LINE
 
     const f32 scale = frame.height >= 1000 ? 2.0f : 1.0f;
     const FontHandle font = font_builtin();

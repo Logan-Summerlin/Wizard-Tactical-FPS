@@ -39,9 +39,6 @@ enum class SoundClass : u8 {
     Count
 };
 
-// "world", "footstep", ... (lower case).
-const char* sound_class_name(SoundClass cls);
-
 inline constexpr i32 kSoundPriorityMin = 0;
 inline constexpr i32 kSoundPriorityMax = 10;
 inline constexpr i32 kSoundPriorityDefault = 5;

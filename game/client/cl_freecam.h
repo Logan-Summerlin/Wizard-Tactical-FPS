@@ -63,7 +63,6 @@ void freecam_revoke_cheats();
 // Explicit free camera (setviewpos, `freecam 1`, a running benchmark).
 bool freecam_active();
 void freecam_set_active(bool active);
-bool freecam_benchmark_active();
 
 // Mouse look of the free camera (raw counts).
 void freecam_mouse_motion(f32 dx, f32 dy);

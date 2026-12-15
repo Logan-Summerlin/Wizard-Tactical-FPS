@@ -222,6 +222,7 @@ std::string compiler_version() {
 }
 
 bool sanitized_build() {
+    // NOLINTNEXTLINE(readability-simplify-boolean-expr): the returns below depend on the compiler's sanitizer macros
     if (std::strlen(GRIM_BENCH_SANITIZE) > 0) return true;
 #if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
     return true;

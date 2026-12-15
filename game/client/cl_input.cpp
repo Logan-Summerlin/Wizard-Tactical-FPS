@@ -86,11 +86,11 @@ void button_up(const grim::CmdArgs&) {
 
 template <u32... I>
 struct ButtonFns {
-    static constexpr grim::CmdFn down[] = {&button_down<static_cast<ClientButton>(I)>...};
-    static constexpr grim::CmdFn up[] = {&button_up<static_cast<ClientButton>(I)>...};
+    static constexpr grim::CmdFn kDown[] = {&button_down<static_cast<ClientButton>(I)>...};
+    static constexpr grim::CmdFn kUp[] = {&button_up<static_cast<ClientButton>(I)>...};
 };
 using AllButtonFns = ButtonFns<0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15>;
-static_assert(sizeof(AllButtonFns::down) / sizeof(AllButtonFns::down[0]) == kClButtonCount,
+static_assert(sizeof(AllButtonFns::kDown) / sizeof(AllButtonFns::kDown[0]) == kClButtonCount,
               "one handler per ClientButton");
 
 void request_item(u8 select) { in().item_select = select; }
@@ -119,9 +119,9 @@ void cl_input_init() {
     for (const ButtonCommand& b : kButtonCommands) {
         char name[32];
         grim::str_format(name, sizeof(name), "+%s", b.name);
-        grim::cmd_register(name, AllButtonFns::down[b.button], b.help);
+        grim::cmd_register(name, AllButtonFns::kDown[b.button], b.help);
         grim::str_format(name, sizeof(name), "-%s", b.name);
-        grim::cmd_register(name, AllButtonFns::up[b.button], b.help);
+        grim::cmd_register(name, AllButtonFns::kUp[b.button], b.help);
     }
     for (const char* slot : {"slot1", "slot2", "slot3", "slot4", "slot5", "slot6", "slot7", "slot8"}) {
         grim::cmd_register(slot, cmd_slot, "selects the item in this inventory slot");

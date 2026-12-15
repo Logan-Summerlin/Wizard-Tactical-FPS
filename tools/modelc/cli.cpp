@@ -14,7 +14,7 @@ namespace modelc {
 
 namespace {
 
-const char* kUsage =
+const char* const kUsage =
     "usage: modelc <file.gqc> -o <out.gmdl> [--content <content_root>] [--quiet]\n"
     "       modelc --dump <file.gmdl>\n";
 

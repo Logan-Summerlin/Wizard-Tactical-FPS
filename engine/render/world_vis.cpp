@@ -62,17 +62,14 @@ void alloc_array(Array<T>& a, MemTag tag, usize n, const T& value) {
 
 }  // namespace
 
-Status WorldVis::init(const BspMap& map, Span<const u32> material_flags, MemTag tag) {
-    shutdown();
-    if (!map.loaded()) return make_error(ErrorCode::InvalidArgument, "world vis: map not loaded");
+// Per-face classification: the model and the kind of every face (from the
+// face and material flags) and max_indices_. Stores the number of liquid
+// faces in `liquid_faces`.
+Status WorldVis::classify_faces(const BspMap& map, Span<const u32> material_flags, MemTag tag, u32* liquid_faces) {
     const auto faces = map.faces();
-    const auto planes = map.planes();
     const auto models = map.models();
     const u32 nf = static_cast<u32>(faces.size());
-    const u32 nl = static_cast<u32>(map.leafs().size());
     const u32 nm = static_cast<u32>(models.size());
-
-    // --- per-face classification -------------------------------------------------
     alloc_array(face_kind_, tag, nf, WorldFaceKind::Skip);
     alloc_array(face_slot_, tag, nf, kWorldNoSlot);
     alloc_array(face_model_, tag, nf, 0u);
@@ -107,8 +104,15 @@ Status WorldVis::init(const BspMap& map, Span<const u32> material_flags, MemTag 
     }
     if (total_indices > 0xFFFFFFF0ull) return make_error(ErrorCode::LimitExceeded, "world vis: too many indices");
     max_indices_ = static_cast<u32>(total_indices);
+    *liquid_faces = liquid_total;
+    return {};
+}
 
-    // Liquids are drawn from both sides unless the map has the opposite face too.
+// Liquids are drawn from both sides unless the map has the opposite face too.
+void WorldVis::mark_two_sided_liquids(const BspMap& map) {
+    const auto faces = map.faces();
+    const auto planes = map.planes();
+    const u32 nf = static_cast<u32>(faces.size());
     for (u32 i = 0; i < nf; ++i) {
         if (face_kind_[i] != WorldFaceKind::Liquid) continue;
         const gbsp::Plane& pi = planes[faces[i].plane];
@@ -124,55 +128,63 @@ Status WorldVis::init(const BspMap& map, Span<const u32> material_flags, MemTag 
         }
         two_sided_[i] = twin ? 0 : 1;
     }
+}
 
-    // --- (kind, material, page) slots ------------------------------------------------
-    {
-        Array<u64> keys(MemTag::Temp);
-        keys.reserve(nf);
-        auto key_of = [&](u32 i) -> u64 {
-            const gbsp::Face& f = faces[i];
-            return (static_cast<u64>(kind_rank(face_kind_[i])) << 60) | (static_cast<u64>(f.material) << 24) |
-                   static_cast<u64>(static_cast<u32>(f.lm_page + 1) & 0xFFFFFFu);
-        };
-        for (u32 i = 0; i < nf; ++i) {
-            if (face_kind_[i] == WorldFaceKind::Opaque || face_kind_[i] == WorldFaceKind::AlphaTest) {
-                keys.push_back(key_of(i));
-            }
+// (kind, material, page) slots: one per combination used by an opaque or
+// alpha-tested face, sorted by that key. Sets every such face's slot and
+// allocates the per-slot arrays.
+void WorldVis::build_slots(const BspMap& map, MemTag tag) {
+    const auto faces = map.faces();
+    const u32 nf = static_cast<u32>(faces.size());
+    Array<u64> keys(MemTag::Temp);
+    keys.reserve(nf);
+    auto key_of = [&](u32 i) -> u64 {
+        const gbsp::Face& f = faces[i];
+        return (static_cast<u64>(kind_rank(face_kind_[i])) << 60) | (static_cast<u64>(f.material) << 24) |
+               static_cast<u64>(static_cast<u32>(f.lm_page + 1) & 0xFFFFFFu);
+    };
+    for (u32 i = 0; i < nf; ++i) {
+        if (face_kind_[i] == WorldFaceKind::Opaque || face_kind_[i] == WorldFaceKind::AlphaTest) {
+            keys.push_back(key_of(i));
         }
-        std::sort(keys.begin(), keys.end());
-        u64* const end = std::unique(keys.begin(), keys.end());
-        const u32 ns = static_cast<u32>(end - keys.begin());
-        slot_material_ = Array<u32>(tag);
-        slot_page_ = Array<i32>(tag);
-        slot_kind_ = Array<WorldFaceKind>(tag);
-        slot_material_.reserve(ns);
-        slot_page_.reserve(ns);
-        slot_kind_.reserve(ns);
-        for (u32 s = 0; s < ns; ++s) {
-            const u64 k = keys[s];
-            slot_material_.push_back(static_cast<u32>((k >> 24) & 0xFFFFFFFFFull));
-            slot_page_.push_back(static_cast<i32>(k & 0xFFFFFFu) - 1);
-            slot_kind_.push_back((k >> 60) == 0 ? WorldFaceKind::Opaque : WorldFaceKind::AlphaTest);
-        }
-        for (u32 i = 0; i < nf; ++i) {
-            if (face_kind_[i] != WorldFaceKind::Opaque && face_kind_[i] != WorldFaceKind::AlphaTest) continue;
-            const u64 k = key_of(i);
-            const u64* it = std::lower_bound(keys.begin(), end, k);
-            face_slot_[i] = static_cast<u32>(it - keys.begin());
-        }
-        const u32 nslots = ns;
-        alloc_array(slot_stamp_, tag, nslots, 0u);
-        alloc_array(slot_indices_, tag, nslots, 0u);
-        alloc_array(slot_faces_, tag, nslots, 0u);
-        alloc_array(slot_cursor_, tag, nslots, 0u);
-        alloc_array(slot_light_mask_, tag, nslots, 0u);
-        alloc_array(slot_light_strength_, tag, static_cast<usize>(nslots) * kMaxDynamicLights, 0.0f);
-        alloc_array(touched_slots_, tag, nslots, 0u);
-        batches_ = Array<WorldBatch>(tag);
-        batches_.resize(nslots);
     }
+    std::sort(keys.begin(), keys.end());
+    u64* const end = std::unique(keys.begin(), keys.end());
+    const u32 ns = static_cast<u32>(end - keys.begin());
+    slot_material_ = Array<u32>(tag);
+    slot_page_ = Array<i32>(tag);
+    slot_kind_ = Array<WorldFaceKind>(tag);
+    slot_material_.reserve(ns);
+    slot_page_.reserve(ns);
+    slot_kind_.reserve(ns);
+    for (u32 s = 0; s < ns; ++s) {
+        const u64 k = keys[s];
+        slot_material_.push_back(static_cast<u32>((k >> 24) & 0xFFFFFFFFFull));
+        slot_page_.push_back(static_cast<i32>(k & 0xFFFFFFu) - 1);
+        slot_kind_.push_back((k >> 60) == 0 ? WorldFaceKind::Opaque : WorldFaceKind::AlphaTest);
+    }
+    for (u32 i = 0; i < nf; ++i) {
+        if (face_kind_[i] != WorldFaceKind::Opaque && face_kind_[i] != WorldFaceKind::AlphaTest) continue;
+        const u64 k = key_of(i);
+        const u64* it = std::lower_bound(keys.begin(), end, k);
+        face_slot_[i] = static_cast<u32>(it - keys.begin());
+    }
+    const u32 nslots = ns;
+    alloc_array(slot_stamp_, tag, nslots, 0u);
+    alloc_array(slot_indices_, tag, nslots, 0u);
+    alloc_array(slot_faces_, tag, nslots, 0u);
+    alloc_array(slot_cursor_, tag, nslots, 0u);
+    alloc_array(slot_light_mask_, tag, nslots, 0u);
+    alloc_array(slot_light_strength_, tag, static_cast<usize>(nslots) * kMaxDynamicLights, 0.0f);
+    alloc_array(touched_slots_, tag, nslots, 0u);
+    batches_ = Array<WorldBatch>(tag);
+    batches_.resize(nslots);
+}
 
-    // --- per-frame arrays ----------------------------------------------------------
+// Per-frame arrays: what update() fills for faces, leafs and liquids.
+void WorldVis::alloc_frame_arrays(const BspMap& map, MemTag tag, u32 liquid_total) {
+    const u32 nf = static_cast<u32>(map.faces().size());
+    const u32 nl = static_cast<u32>(map.leafs().size());
     alloc_array(face_stamp_, tag, nf, 0u);
     alloc_array(face_candidates_, tag, nf, 0u);
     alloc_array(face_lights_, tag, nf, 0u);
@@ -180,11 +192,17 @@ Status WorldVis::init(const BspMap& map, Span<const u32> material_flags, MemTag 
     alloc_array(pvs_leafs_, tag, nl, 0u);
     alloc_array(leaf_light_stamp_, tag, nl, 0u);
     alloc_array(leaf_light_mask_, tag, nl, 0u);
-    alloc_array(leaf_vis_stamp_, tag, nl, 0u);
     liquids_ = Array<WorldLiquidDraw>(tag);
     liquids_.resize(liquid_total);
+}
 
-    // --- brush entities -------------------------------------------------------------
+// Brush entities: the drawable faces of every model >= 1, sorted by (kind,
+// slot) so that update() makes one batch per run of a slot, and the
+// per-model arrays.
+void WorldVis::build_model_faces(const BspMap& map, MemTag tag) {
+    const auto models = map.models();
+    const u32 nf = static_cast<u32>(map.faces().size());
+    const u32 nm = static_cast<u32>(models.size());
     model_state_ = Array<ModelState>(tag);
     model_state_.resize(nm);
     alloc_array(model_first_, tag, nm, 0u);
@@ -211,6 +229,17 @@ Status WorldVis::init(const BspMap& map, Span<const u32> material_flags, MemTag 
     model_batches_ = Array<WorldBatch>(tag);
     model_batches_.resize(model_faces_.size());
     alloc_array(model_visible_faces_, tag, model_faces_.size(), 0u);
+}
+
+Status WorldVis::init(const BspMap& map, Span<const u32> material_flags, MemTag tag) {
+    shutdown();
+    if (!map.loaded()) return make_error(ErrorCode::InvalidArgument, "world vis: map not loaded");
+    u32 liquid_total = 0;
+    GRIM_TRY(classify_faces(map, material_flags, tag, &liquid_total));
+    mark_two_sided_liquids(map);
+    build_slots(map, tag);
+    alloc_frame_arrays(map, tag, liquid_total);
+    build_model_faces(map, tag);
 
     map_ = &map;
     frame_ = 0;
@@ -243,7 +272,6 @@ void WorldVis::shutdown() {
     pvs_leafs_.reset();
     leaf_light_stamp_.reset();
     leaf_light_mask_.reset();
-    leaf_vis_stamp_.reset();
     visible_faces_.reset();
     batches_.reset();
     liquids_.reset();
@@ -297,10 +325,6 @@ void WorldVis::set_model_visible(u32 model, bool visible) {
     model_state_[model].visible = visible;
 }
 
-bool WorldVis::model_visible(u32 model) const {
-    return model < model_state_.size() && (model == 0 || model_state_[model].visible);
-}
-
 const Mat4& WorldVis::model_matrix(u32 model) const {
     static const Mat4 kIdentity = Mat4::identity();
     return model < model_state_.size() ? model_state_[model].matrix : kIdentity;
@@ -312,11 +336,6 @@ Bounds WorldVis::model_world_bounds(u32 model) const {
     if (b.empty()) return b;
     if (model == 0) return b;
     return transform_bounds(model_state_[model].matrix, b);
-}
-
-bool WorldVis::leaf_visible(i32 leaf) const {
-    return leaf >= 0 && static_cast<usize>(leaf) < leaf_vis_stamp_.size() && frame_ != 0 &&
-           leaf_vis_stamp_[static_cast<usize>(leaf)] == frame_;
 }
 
 // ---------------------------------------------------------------------------
@@ -346,9 +365,7 @@ void WorldVis::collect_pvs_leafs(i32 cluster, bool draw_all) {
     pvs_valid_ = true;
 }
 
-void WorldVis::assign_lights(const WorldVisInput& in, bool draw_all, i32 camera_cluster) {
-    GRIM_UNUSED(draw_all);
-    GRIM_UNUSED(camera_cluster);
+void WorldVis::assign_lights(const WorldVisInput& in) {
     frame_lights_ = 0;
     if (!in.lights || in.max_lights_per_batch == 0) return;
     const u32 count = in.light_count < kMaxDynamicLights ? in.light_count : kMaxDynamicLights;
@@ -386,7 +403,6 @@ void WorldVis::collect_faces(const WorldVisInput& in) {
         const u32 l = pvs_leafs_[i];
         const gbsp::Leaf& leaf = leafs[l];
         if (!in.frustum.test_bounds(Bounds(v3(leaf.mins), v3(leaf.maxs)))) continue;
-        leaf_vis_stamp_[l] = frame_;
         ++stats_.visible_leafs;
         const u32 lmask = leaf_light_stamp_[l] == frame_ ? leaf_light_mask_[l] : 0u;
         for (u32 k = 0; k < leaf.num_leaf_faces; ++k) {
@@ -560,25 +576,10 @@ u32 WorldVis::emit_face(u32 face, u32* indices, u32 capacity, u32* cursor) {
     return n;
 }
 
-u32 WorldVis::update(const WorldVisInput& in, u32* indices, u32 capacity) {
-    stats_ = WorldVisStats{};
-    opaque_count_ = alpha_count_ = 0;
-    sky_first_ = sky_count_ = 0;
-    liquid_count_ = 0;
-    model_draw_count_ = model_batch_count_ = model_visible_count_ = 0;
-    frame_used_lights_ = 0;
-    if (!map_) return 0;
-    if (!indices) capacity = 0;
-    if (++frame_ == 0) {
-        // Stamp wrap-around (after 2^32 frames): clear every stamp once.
-        for (u32& s : face_stamp_) s = 0;
-        for (u32& s : slot_stamp_) s = 0;
-        for (u32& s : leaf_light_stamp_) s = 0;
-        for (u32& s : leaf_vis_stamp_) s = 0;
-        frame_ = 1;
-    }
-
-    // 1. Camera leaf and PVS.
+// Step 1: finds the camera's leaf and records it in the stats. Stores the
+// camera's cluster (-1 = none) and returns whether the PVS is skipped (camera
+// outside the world or in solid, or novis), so every leaf is a candidate.
+bool WorldVis::locate_camera(const WorldVisInput& in, i32* camera_cluster) {
     const auto leafs = map_->leafs();
     const i32 leaf = map_->leaf_for_point(in.eye);
     const i32 cluster =
@@ -591,31 +592,27 @@ u32 WorldVis::update(const WorldVisInput& in, u32* indices, u32 capacity) {
     stats_.camera_cluster = cluster;
     stats_.camera_contents = contents;
     stats_.draw_all = draw_all;
+    *camera_cluster = cluster;
+    return draw_all;
+}
 
-    const bool locked = in.lock && lock_valid_;
-    if (!locked) collect_pvs_leafs(cluster, draw_all);
-    stats_.pvs_leafs = pvs_leaf_count_;
-
-    // 2. Dynamic lights -> leafs.
-    assign_lights(in, draw_all, cluster);
-
-    // 3. Faces of the visible leafs.
-    if (!locked) {
-        collect_faces(in);
-        lock_valid_ = true;
-    } else {
-        for (u32 i = 0; i < visible_count_; ++i) {
-            const u32 fi = visible_faces_[i];
-            face_stamp_[fi] = frame_;
-            face_candidates_[fi] = frame_lights_;
-            face_lights_[fi] = 0;
-        }
+// Step 3 under r_lockpvs: the visible faces of the previous frame are kept;
+// every light of this frame is a candidate for each of them.
+void WorldVis::restamp_locked_faces() {
+    for (u32 i = 0; i < visible_count_; ++i) {
+        const u32 fi = visible_faces_[i];
+        face_stamp_[fi] = frame_;
+        face_candidates_[fi] = frame_lights_;
+        face_lights_[fi] = 0;
     }
+}
 
-    // 4. Count per slot; sky and liquid lists; lights per face.
+// Step 4, counting: adds every visible opaque and alpha-tested face to its
+// slot's totals (touched_slots_ lists the slots in use) and finds the lights
+// touching it; counts the sky faces; starts the liquid list.
+void WorldVis::count_visible_faces(const WorldVisInput& in) {
     const auto faces = map_->faces();
     touched_count_ = 0;
-    u32 sky_indices = 0;
     for (u32 i = 0; i < visible_count_; ++i) {
         const u32 fi = visible_faces_[i];
         const gbsp::Face& f = faces[fi];
@@ -638,10 +635,7 @@ u32 WorldVis::update(const WorldVisInput& in, u32* indices, u32 capacity) {
                 frame_used_lights_ |= face_lights_[fi];
                 break;
             }
-            case WorldFaceKind::Sky:
-                sky_indices += f.num_indices;
-                ++stats_.sky_faces;
-                break;
+            case WorldFaceKind::Sky: ++stats_.sky_faces; break;
             case WorldFaceKind::Liquid:
                 if (liquid_count_ < liquids_.size()) {
                     WorldLiquidDraw& ld = liquids_[liquid_count_++];
@@ -655,11 +649,13 @@ u32 WorldVis::update(const WorldVisInput& in, u32* indices, u32 capacity) {
         }
     }
     stats_.visible_faces = visible_count_;
+}
 
-    // 6. Brush entities (adds their liquid faces to the liquid list).
-    collect_models(in, draw_all, cluster);
-
-    // 4b. Batches in slot order (opaque slots sort before alpha-tested ones).
+// Step 4b: one batch per used slot, in slot order (opaque slots sort before
+// alpha-tested ones), each with its range of the index array and its
+// strongest lights. A slot that does not fit in `capacity` is dropped.
+// Returns the end of the batches' index range.
+u32 WorldVis::build_batches(const WorldVisInput& in, u32 capacity) {
     std::sort(touched_slots_.data(), touched_slots_.data() + touched_count_);
     u32 cursor = 0;
     u32 nb = 0;
@@ -689,8 +685,11 @@ u32 WorldVis::update(const WorldVisInput& in, u32* indices, u32 capacity) {
         slot_cursor_[slot] = cursor;
         cursor += n;
     }
-    const u32 batch_end = cursor;
-    // Copy the indices of every batched face into its slot's range.
+    return cursor;
+}
+
+// Copies the indices of every batched face into its slot's range.
+void WorldVis::emit_batch_faces(u32* indices, u32 batch_end) {
     for (u32 i = 0; i < visible_count_; ++i) {
         const u32 fi = visible_faces_[i];
         const WorldFaceKind kind = face_kind_[fi];
@@ -699,38 +698,98 @@ u32 WorldVis::update(const WorldVisInput& in, u32* indices, u32 capacity) {
         if (slot_cursor_[slot] == 0xFFFFFFFFu) continue;
         emit_face(fi, indices, batch_end, &slot_cursor_[slot]);
     }
-    stats_.opaque_batches = opaque_count_;
-    stats_.alpha_batches = alpha_count_;
+}
 
-    // Sky.
-    sky_first_ = cursor;
+// The three emit_* functions below each append one more part of the frame's
+// index array at `*cursor` and advance it.
+
+// Sky faces, in collection order.
+void WorldVis::emit_sky(u32* indices, u32 capacity, u32* cursor) {
+    sky_first_ = *cursor;
     for (u32 i = 0; i < visible_count_; ++i) {
         const u32 fi = visible_faces_[i];
-        if (face_kind_[fi] == WorldFaceKind::Sky) sky_count_ += emit_face(fi, indices, capacity, &cursor);
+        if (face_kind_[fi] == WorldFaceKind::Sky) sky_count_ += emit_face(fi, indices, capacity, cursor);
     }
-    GRIM_UNUSED(sky_indices);
+}
 
-    // Liquids, back to front.
+// Liquids, back to front.
+void WorldVis::emit_liquids(u32* indices, u32 capacity, u32* cursor) {
     std::sort(liquids_.data(), liquids_.data() + liquid_count_,
               [](const WorldLiquidDraw& a, const WorldLiquidDraw& b) { return a.dist2 > b.dist2; });
     for (u32 i = 0; i < liquid_count_; ++i) {
         WorldLiquidDraw& ld = liquids_[i];
-        ld.first_index = cursor;
-        ld.index_count = emit_face(ld.face, indices, capacity, &cursor);
+        ld.first_index = *cursor;
+        ld.index_count = emit_face(ld.face, indices, capacity, cursor);
     }
     stats_.liquid_faces = liquid_count_;
+}
 
-    // Brush entity batches (faces are stored in batch order).
+// Brush entity batches (faces are stored in batch order).
+void WorldVis::emit_model_batches(u32* indices, u32 capacity, u32* cursor) {
     u32 mf = 0;
     for (u32 b = 0; b < model_batch_count_; ++b) {
         WorldBatch& batch = model_batches_[b];
-        batch.first_index = cursor;
+        batch.first_index = *cursor;
         u32 written = 0;
         for (u32 k = 0; k < batch.face_count && mf < model_visible_count_; ++k) {
-            written += emit_face(model_visible_faces_[mf++], indices, capacity, &cursor);
+            written += emit_face(model_visible_faces_[mf++], indices, capacity, cursor);
         }
         batch.index_count = written;
     }
+}
+
+u32 WorldVis::update(const WorldVisInput& in, u32* indices, u32 capacity) {
+    stats_ = WorldVisStats{};
+    opaque_count_ = alpha_count_ = 0;
+    sky_first_ = sky_count_ = 0;
+    liquid_count_ = 0;
+    model_draw_count_ = model_batch_count_ = model_visible_count_ = 0;
+    frame_used_lights_ = 0;
+    if (!map_) return 0;
+    if (!indices) capacity = 0;
+    if (++frame_ == 0) {
+        // Stamp wrap-around (after 2^32 frames): clear every stamp once.
+        for (u32& s : face_stamp_) s = 0;
+        for (u32& s : slot_stamp_) s = 0;
+        for (u32& s : leaf_light_stamp_) s = 0;
+        frame_ = 1;
+    }
+
+    // 1. Camera leaf and PVS.
+    i32 cluster = -1;
+    const bool draw_all = locate_camera(in, &cluster);
+    const bool locked = in.lock && lock_valid_;
+    if (!locked) collect_pvs_leafs(cluster, draw_all);
+    stats_.pvs_leafs = pvs_leaf_count_;
+
+    // 2. Dynamic lights -> leafs.
+    assign_lights(in);
+
+    // 3. Faces of the visible leafs.
+    if (!locked) {
+        collect_faces(in);
+        lock_valid_ = true;
+    } else {
+        restamp_locked_faces();
+    }
+
+    // 4. Count per slot; sky and liquid lists; lights per face.
+    count_visible_faces(in);
+
+    // 6. Brush entities (adds their liquid faces to the liquid list).
+    collect_models(in, draw_all, cluster);
+
+    // 4b. Batches in slot order (opaque slots sort before alpha-tested ones).
+    u32 cursor = build_batches(in, capacity);
+    const u32 batch_end = cursor;
+    emit_batch_faces(indices, batch_end);
+    stats_.opaque_batches = opaque_count_;
+    stats_.alpha_batches = alpha_count_;
+
+    // The rest of the index array: sky, liquids, brush entities.
+    emit_sky(indices, capacity, &cursor);
+    emit_liquids(indices, capacity, &cursor);
+    emit_model_batches(indices, capacity, &cursor);
 
     stats_.lights_world = static_cast<u32>(std::popcount(frame_used_lights_));
     return cursor;

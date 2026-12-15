@@ -103,7 +103,7 @@ enum class ClipResult : u8 {
 // (normal.xyz, dist), the brush on their back side. `limit` is the best
 // fraction found so far: once the entry is known to be later the function
 // returns Miss early (ties are still reported for deterministic tie-breaking).
-template <bool kRay>
+template <bool IsRay>
 GRIM_FORCEINLINE ClipResult clip_box_to_brush(const Vec4* planes, u32 count, const SweptBox& s, f32 limit,
                                               f32* out_enter, u32* out_plane) {
     // `enter` starts at -FLT_MAX (not Quake III's -1): very negative entry
@@ -117,7 +117,7 @@ GRIM_FORCEINLINE ClipResult clip_box_to_brush(const Vec4* planes, u32 count, con
     for (u32 i = 0; i < count; ++i) {
         const Vec4 p = planes[i];
         f32 dist = p.w;
-        if constexpr (!kRay) {
+        if constexpr (!IsRay) {
             dist += abs(p.x) * s.extents.x + abs(p.y) * s.extents.y + abs(p.z) * s.extents.z;
         }
         const f32 d1 = p.x * s.start.x + p.y * s.start.y + p.z * s.start.z - dist;

@@ -154,8 +154,8 @@ inline bool inverse(const DAffine& a, DAffine* out) {
     r.m[2][1] = (a.m[0][1] * a.m[2][0] - a.m[0][0] * a.m[2][1]) * inv;
     r.m[2][2] = (a.m[0][0] * a.m[1][1] - a.m[0][1] * a.m[1][0]) * inv;
     const DVec3 t = a.translation_part();
-    for (int row = 0; row < 3; ++row) {
-        r.m[row][3] = -(r.m[row][0] * t.x + r.m[row][1] * t.y + r.m[row][2] * t.z);
+    for (auto& row : r.m) {
+        row[3] = -(row[0] * t.x + row[1] * t.y + row[2] * t.z);
     }
     *out = r;
     return true;

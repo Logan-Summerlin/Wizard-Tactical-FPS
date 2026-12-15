@@ -16,7 +16,16 @@
 
 namespace bench_worlds {
 
-using namespace grim;
+namespace gbsp = grim::gbsp;
+using grim::CollisionBuilder;
+using grim::f32;
+using grim::i32;
+using grim::Plane;
+using grim::RampDir;
+using grim::Rng;
+using grim::Span;
+using grim::Vec2;
+using grim::Vec3;
 
 inline Vec3 random_point(Rng& rng, f32 extent, f32 zmin, f32 zmax) {
     const f32 x = rng.range_f32(-extent, extent);

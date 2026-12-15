@@ -89,7 +89,6 @@ public:
         accumulator_ = 0.0;
         tick_ = 0;
     }
-    void set_step(f64 seconds) { step_ = seconds; }
     f64 step_seconds() const { return step_; }
     f64 accumulator() const { return accumulator_; }
     u64 tick() const { return tick_; }

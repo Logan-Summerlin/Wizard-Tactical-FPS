@@ -69,7 +69,7 @@ void net_write_move_vars(grim::BitWriter& w, const MoveVars& v) {
     u32 words[kMoveVarCount];
     std::memcpy(words, &v, sizeof(words));
     w.write_u8(static_cast<u8>(kMoveVarCount));
-    for (u32 i = 0; i < kMoveVarCount; ++i) w.write_u32(words[i]);
+    for (const u32 word : words) w.write_u32(word);
 }
 
 bool net_read_move_vars(grim::BitReader& r, MoveVars* out) {
@@ -79,7 +79,7 @@ bool net_read_move_vars(grim::BitReader& r, MoveVars* out) {
         return false;
     }
     u32 words[kMoveVarCount];
-    for (u32 i = 0; i < kMoveVarCount; ++i) words[i] = r.read_u32();
+    for (u32& word : words) word = r.read_u32();
     if (r.has_error()) return false;
     MoveVars v;
     std::memcpy(&v, words, sizeof(words));
@@ -94,7 +94,7 @@ void net_write_rules(grim::BitWriter& w, const GameRules& rules) {
     u32 words[kGameRulesFieldCount];
     std::memcpy(words, &rules, sizeof(words));
     w.write_u8(static_cast<u8>(kGameRulesFieldCount));
-    for (u32 i = 0; i < kGameRulesFieldCount; ++i) w.write_u32(words[i]);
+    for (const u32 word : words) w.write_u32(word);
 }
 
 bool net_read_rules(grim::BitReader& r, GameRules* out) {
@@ -104,7 +104,7 @@ bool net_read_rules(grim::BitReader& r, GameRules* out) {
         return false;
     }
     u32 words[kGameRulesFieldCount];
-    for (u32 i = 0; i < kGameRulesFieldCount; ++i) words[i] = r.read_u32();
+    for (u32& word : words) word = r.read_u32();
     if (r.has_error()) return false;
     GameRules rules;
     std::memcpy(&rules, words, sizeof(words));

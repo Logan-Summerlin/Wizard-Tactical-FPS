@@ -14,18 +14,6 @@
 
 namespace grim {
 
-const char* sound_class_name(SoundClass cls) {
-    switch (cls) {
-        case SoundClass::World: return "world";
-        case SoundClass::Footstep: return "footstep";
-        case SoundClass::Spell: return "spell";
-        case SoundClass::Voice: return "voice";
-        case SoundClass::Ui: return "ui";
-        case SoundClass::Objective: return "objective";
-        default: return "?";
-    }
-}
-
 namespace audio_detail {
 
 // ---------------------------------------------------------------------------

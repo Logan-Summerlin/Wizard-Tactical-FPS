@@ -299,15 +299,6 @@ void draw2d_begin_frame(i32 width, i32 height) {
 // State
 // ---------------------------------------------------------------------------
 
-Rgba8 rgba8f(f32 r, f32 g, f32 b, f32 a) {
-    auto c = [](f32 v) -> u8 {
-        if (!(v > 0.0f)) return 0;
-        if (v >= 1.0f) return 255;
-        return static_cast<u8>(v * 255.0f + 0.5f);
-    };
-    return Rgba8{c(r), c(g), c(b), c(a)};
-}
-
 void draw2d_set_canvas_native() {
     Draw2DState& s = ds();
     s.scale_x = s.scale_y = 1.0f;
@@ -359,7 +350,6 @@ void draw2d_set_canvas(i32 virtual_width, i32 virtual_height, Draw2DMode mode) {
 }
 
 Vec2 draw2d_canvas_size() { return Vec2(ds().canvas_w, ds().canvas_h); }
-f32 draw2d_canvas_scale() { return ds().scale_x; }
 
 void draw2d_set_blend(Blend2D blend) { ds().blend = blend; }
 

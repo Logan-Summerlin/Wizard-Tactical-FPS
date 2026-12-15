@@ -105,8 +105,8 @@ TEST_CASE("pmove determinism: snapshot, restore and replay (prediction) reproduc
 }
 
 TEST_CASE("pmove property: random worlds and commands never end inside solid") {
-    const int kWorlds = 8;
-    const int kTicks = 2500;  // 20k ticks in total
+    constexpr int kWorlds = 8;
+    constexpr int kTicks = 2500;  // 20k ticks in total
     int total_ticks = 0, kicks = 0, unstuck = 0;
     for (int wi = 0; wi < kWorlds; ++wi) {
         Rng rng(777 + static_cast<u64>(wi), 3);

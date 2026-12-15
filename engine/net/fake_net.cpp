@@ -159,8 +159,8 @@ void FakeNetConditions::enqueue_outgoing(f64 release, PeerId peer, NetChannel ch
     ++counters_.delayed;
 }
 
-void FakeNetConditions::pump_outgoing(f64 t) {
-    while (!out_.empty() && out_.front().release <= t) {
+void FakeNetConditions::pump_outgoing(f64 now) {
+    while (!out_.empty() && out_.front().release <= now) {
         const Item item = pop(out_);
         if (item.type == NetEventType::Disconnected) {
             inner_.disconnect(item.peer, item.reason);
@@ -250,7 +250,7 @@ void FakeNetConditions::flush() {
 
 // -- Incoming ------------------------------------------------------------------
 
-void FakeNetConditions::enqueue_incoming(const NetEvent& event, f64 t) {
+void FakeNetConditions::enqueue_incoming(const NetEvent& event, f64 now) {
     PeerState& state = state_for(event.peer);
     const bool condition = settings_.incoming && settings_.active();
     Item item;
@@ -260,7 +260,7 @@ void FakeNetConditions::enqueue_incoming(const NetEvent& event, f64 t) {
     item.address = event.address;
     item.type = event.type;
     item.channel = event.channel;
-    item.release = t;
+    item.release = now;
 
     if (event.type == NetEventType::Received) {
         if (event.channel == NetChannel::Unreliable) {
@@ -268,12 +268,12 @@ void FakeNetConditions::enqueue_incoming(const NetEvent& event, f64 t) {
                 ++counters_.dropped;
                 return;
             }
-            if (condition) item.release = t + sample_delay();
+            if (condition) item.release = now + sample_delay();
             if (condition && roll(settings_.duplicate_pct)) {
                 ++counters_.duplicated;
                 Item copy = item;
                 copy.order = next_order_++;
-                copy.release = t + sample_delay();
+                copy.release = now + sample_delay();
                 copy.size = event.size;
                 copy.buffer = alloc_buffer(event.data, event.size);
                 push(in_, copy);
@@ -285,7 +285,7 @@ void FakeNetConditions::enqueue_incoming(const NetEvent& event, f64 t) {
                 delay += retransmit_delay();
                 ++counters_.reliable_retransmits;
             }
-            item.release = t + delay;
+            item.release = now + delay;
             if (item.release < state.last_reliable_in) item.release = state.last_reliable_in;
             state.last_reliable_in = item.release;
         }
@@ -300,8 +300,8 @@ void FakeNetConditions::enqueue_incoming(const NetEvent& event, f64 t) {
     push(in_, item);
 }
 
-bool FakeNetConditions::deliver_due(f64 t, NetEvent* out) {
-    while (!in_.empty() && in_.front().release <= t) {
+bool FakeNetConditions::deliver_due(f64 now, NetEvent* out) {
+    while (!in_.empty() && in_.front().release <= now) {
         const Item item = pop(in_);
         const PeerState* state = peers_.find(item.peer);
         if (state && state->closing) {

@@ -62,10 +62,8 @@ bool render_initialized();
 // also detects size changes by itself, so this is an optimisation.
 void render_resize(i32 width, i32 height);
 
-const char* render_backend_name();     // "GL" or "D3D11"
-const char* render_renderer_string();  // GL_RENDERER or the DXGI adapter description
-const char* render_vendor_string();    // GL_VENDOR or "vendor 0x8086"
-const char* render_version_string();   // GL_VERSION or "feature level 11_0"
+const char* render_backend_name();   // "GL" or "D3D11"
+const char* render_vendor_string();  // GL_VENDOR or "vendor 0x8086"
 // One line for logs and the console: "GL | llvmpipe (LLVM 15.0.7, 256 bits) | 4.5 (Core Profile) Mesa".
 const char* render_description();
 
@@ -124,7 +122,6 @@ struct RenderClear {
     u8 stencil_value = 0;
 };
 void render_set_clear(const RenderClear& clear);
-const RenderClear& render_clear();
 
 // The main 3D view of this frame (copied; matrices are computed with the
 // backend depth convention). Stages read it through RenderFrame::view. Reset
@@ -185,7 +182,6 @@ inline constexpr u32 kRenderMaxStages = 48;
 RenderStageId render_register_stage(const char* name, i32 order, RenderStageFn fn, void* user,
                                     RenderPhase phase = RenderPhase::Main);
 void render_unregister_stage(RenderStageId id);
-void render_set_stage_enabled(RenderStageId id, bool enabled);
 
 // ---------------------------------------------------------------------------
 // r_speeds statistics
@@ -251,9 +247,7 @@ void render_request_screenshot();
 
 inline constexpr int kRenderGfxStrictExitCode = 3;
 
-u32 render_gfx_error_count();    // since process start (survives render_shutdown)
-bool render_gfx_strict();        // -gfxstrict on the command line
-bool render_gfx_debug_active();  // API-level validation running (GL debug output / D3D11 debug layer)
+u32 render_gfx_error_count();  // since process start (survives render_shutdown)
 // Exit code for the app: kRenderGfxStrictExitCode in strict mode when errors
 // were counted (logs a summary line), else `code`. Call after render_shutdown.
 int render_gfx_exit_code(int code);

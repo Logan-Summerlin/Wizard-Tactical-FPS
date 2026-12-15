@@ -452,11 +452,16 @@ def main(argv: list[str] | None = None, run=subprocess.run) -> int:
             "expected": None, "actual": None, "repro": repro})
         print(f"{d['file']}:{d['line']}: [{d['check']}] {d['message']}")
 
+    fix_note = ""
     if args.fix and fixes_dir is not None:
         proc = run([apply, str(fixes_dir)], cwd=ROOT, capture_output=True, text=True)
+        fix_note = ", fixes applied"
         if proc.returncode != 0:
+            # clang-apply-replacements applies nothing when two fixes conflict (for example two
+            # checks inserting at the same place): say so instead of claiming success.
             print(f"{TOOL}: clang-apply-replacements failed: {proc.stderr.strip()}", file=sys.stderr)
             failures += 1
+            fix_note = ", fixes NOT applied (clang-apply-replacements failed; try fewer checks per run)"
         shutil.rmtree(fixes_dir, ignore_errors=True)
 
     wall = time.monotonic() - t0
@@ -466,7 +471,7 @@ def main(argv: list[str] | None = None, run=subprocess.run) -> int:
     ok = not seen and failures == 0
     top = ", ".join(f"{k} {v}" for k, v in sorted(per_check.items(), key=lambda kv: -kv[1])[:5])
     summary = (f"{len(selected)} TUs ({scope}), {len(seen)} finding(s)" + (f": {top}" if top else "") +
-               (", fixes applied" if args.fix else "") + f", {wall:.0f}s with -j {args.jobs}")
+               fix_note + f", {wall:.0f}s with -j {args.jobs}")
     if excluded:
         summary += f", {len(excluded)} in --exclude'd files not counted"
     if report.skipped:

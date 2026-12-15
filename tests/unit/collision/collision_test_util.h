@@ -20,7 +20,22 @@
 
 namespace coltest {
 
-using namespace grim;
+namespace gbsp = grim::gbsp;
+using grim::CollisionBuilder;
+using grim::CollisionData;
+using grim::CollisionWorld;
+using grim::f32;
+using grim::i32;
+using grim::kDistEpsilon;
+using grim::Plane;
+using grim::RampDir;
+using grim::Rng;
+using grim::Span;
+using grim::TraceResult;
+using grim::u32;
+using grim::usize;
+using grim::Vec2;
+using grim::Vec3;
 
 inline constexpr f32 kEps = kDistEpsilon;
 inline const Vec3 kPlayerMins(-16.0f, -16.0f, 0.0f);

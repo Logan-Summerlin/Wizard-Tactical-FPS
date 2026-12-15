@@ -60,15 +60,6 @@ public:
         return blob;
     }
 
-    // Takes ownership of memory from mem_alloc (must hold at least `size` bytes).
-    static Blob adopt(void* mem_alloc_ptr, usize size, MemTag tag) {
-        Blob blob;
-        blob.data_ = static_cast<u8*>(mem_alloc_ptr);
-        blob.size_ = mem_alloc_ptr ? size : 0;
-        blob.tag_ = tag;
-        return blob;
-    }
-
     u8* data() { return data_; }
     const u8* data() const { return data_; }
     usize size() const { return size_; }

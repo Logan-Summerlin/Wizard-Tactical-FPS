@@ -12,7 +12,7 @@ using namespace grimc;
 
 namespace {
 
-const char* kValveMap = R"(// Game: Spellstrike
+const char* const kValveMap = R"(// Game: Spellstrike
 // Format: Valve
 // entity 0
 {
@@ -62,7 +62,7 @@ const char* kValveMap = R"(// Game: Spellstrike
 }
 )";
 
-const char* kQuakeMap = R"(
+const char* const kQuakeMap = R"(
 {
 "classname" "worldspawn"
 {

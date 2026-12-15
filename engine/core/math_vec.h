@@ -139,8 +139,6 @@ constexpr Vec3 clamp(Vec3 v, Vec3 lo, Vec3 hi) {
     return Vec3(clamp(v.x, lo.x, hi.x), clamp(v.y, lo.y, hi.y), clamp(v.z, lo.z, hi.z));
 }
 constexpr Vec3 abs(Vec3 a) { return Vec3(abs(a.x), abs(a.y), abs(a.z)); }
-constexpr f32 min_component(Vec3 a) { return min(a.x, min(a.y, a.z)); }
-constexpr f32 max_component(Vec3 a) { return max(a.x, max(a.y, a.z)); }
 inline bool nearly_equal(Vec3 a, Vec3 b, f32 tolerance = 1e-5f) {
     return nearly_equal(a.x, b.x, tolerance) && nearly_equal(a.y, b.y, tolerance) && nearly_equal(a.z, b.z, tolerance);
 }
@@ -153,6 +151,13 @@ constexpr Vec3 madd(Vec3 v, f32 scale, Vec3 dir) {
 constexpr Vec3 reject(Vec3 v, Vec3 n) { return v - n * dot(v, n); }
 // Reflection of v about unit normal n.
 constexpr Vec3 reflect(Vec3 v, Vec3 n) { return v - n * (2.0f * dot(v, n)); }
+// Two unit vectors u, v perpendicular to the unit vector `dir` and to each other (u x v = dir).
+// Which pair you get is arbitrary but fixed for a given `dir`; used to spread points around an axis.
+inline void perpendicular_basis(Vec3 dir, Vec3* u, Vec3* v) {
+    const Vec3 helper = std::fabs(dir.z) < 0.9f ? Vec3(0.0f, 0.0f, 1.0f) : Vec3(1.0f, 0.0f, 0.0f);
+    *u = normalize(cross(dir, helper));
+    *v = cross(dir, *u);
+}
 
 // ---------------------------------------------------------------------------
 // Vec4

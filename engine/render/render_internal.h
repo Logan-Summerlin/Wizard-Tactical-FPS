@@ -107,7 +107,4 @@ void rspeeds_draw_overlay(const RenderFrame& frame);  // rspeeds.cpp
 void stats_add_uploaded(usize bytes);
 void stats_add_streamed(usize bytes);
 
-// Common sokol helpers.
-const char* sg_backend_label(sg_backend backend);
-
 }  // namespace grim::render_detail

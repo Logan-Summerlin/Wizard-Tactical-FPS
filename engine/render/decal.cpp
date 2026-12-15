@@ -277,8 +277,6 @@ bool decal_add(const DecalDesc& desc) {
     return true;
 }
 
-u32 decal_count() { return dst().live; }
-
 void decals_clear_all() {
     DecalState& s = dst();
     if (!s.decals) return;

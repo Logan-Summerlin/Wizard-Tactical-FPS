@@ -56,10 +56,12 @@ constexpr u32 kVelBits = 16;
 constexpr f32 kVelScale = 8.0f;
 
 // ---- EntityState ----------------------------------------------------------------------------------
+// NOLINTBEGIN(cppcoreguidelines-macro-usage): table shorthand for offsetof, defined and undefined around one table
 #define ES(member) offsetof(EntityState, member)
 #define ESV(member, i) (offsetof(EntityState, member) + 4 * (i))
 #define ESP(member) (offsetof(EntityState, pos) + offsetof(Trajectory, member))
 #define ESPV(member, i) (offsetof(EntityState, pos) + offsetof(Trajectory, member) + 4 * (i))
+// NOLINTEND(cppcoreguidelines-macro-usage)
 
 const NetField kEntityStateFields[] = {
     f_fixed("origin.x", ESV(origin, 0), kPosBits, kPosScale),
@@ -112,12 +114,14 @@ const NetField kEntityStateFields[] = {
 #undef ESPV
 
 // ---- PlayerState ----------------------------------------------------------------------------------
+// NOLINTBEGIN(cppcoreguidelines-macro-usage): table shorthand for offsetof, defined and undefined around one table
 #define PS(member) offsetof(PlayerState, member)
 #define PSA(member, i, stride) (offsetof(PlayerState, member) + (stride) * (i))
 #define PM(member) (offsetof(PlayerState, pm) + offsetof(PmoveState, member))
 #define PMV(member, i) (offsetof(PlayerState, pm) + offsetof(PmoveState, member) + 4 * (i))
 #define SP(member) (offsetof(PlayerState, spell) + offsetof(PlayerSpellState, member))
 #define SPA(member, i, stride) (offsetof(PlayerState, spell) + offsetof(PlayerSpellState, member) + (stride) * (i))
+// NOLINTEND(cppcoreguidelines-macro-usage)
 
 const NetField kPlayerStateFields[] = {
     // Every tick while moving.
@@ -186,8 +190,10 @@ const NetField kPlayerStateFields[] = {
 #undef SPA
 
 // ---- GameEvent ----------------------------------------------------------------------------------------
+// NOLINTBEGIN(cppcoreguidelines-macro-usage): table shorthand for offsetof, defined and undefined around one table
 #define EV(member) offsetof(GameEvent, member)
 #define EVV(member, i) (offsetof(GameEvent, member) + 4 * (i))
+// NOLINTEND(cppcoreguidelines-macro-usage)
 
 const NetField kGameEventFields[] = {
     f_uint("type", EV(type), 1, 8),
@@ -211,7 +217,9 @@ const NetField kGameEventFields[] = {
 #undef EVV
 
 // ---- UserCmd ------------------------------------------------------------------------------------------
+// NOLINTBEGIN(cppcoreguidelines-macro-usage): table shorthand for offsetof, defined and undefined around one table
 #define UC(member) offsetof(UserCmd, member)
+// NOLINTEND(cppcoreguidelines-macro-usage)
 
 const NetField kUserCmdFields[] = {
     f_vdelta("command_number", UC(command_number)),

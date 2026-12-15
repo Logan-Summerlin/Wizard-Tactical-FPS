@@ -37,9 +37,12 @@ files when they were removed (ADR-0015).
 | rgbcx (bc7enc_rdo) | `b9438627eef73a1157e84201b6fa6eb2ffd6d9f0` | https://github.com/richgel999/bc7enc_rdo | overlay `rgbcx` (`rgbcx.*` only; not in the registry) |
 | vcpkg (registry and tool) | `4c3c271350022492292f2353fab73a8d3b00ed31` | https://github.com/microsoft/vcpkg | `builtin-baseline` of `vcpkg.json`; the tool version is the one that commit's bootstrap script downloads |
 
-Deferred to later phases (PROJECT_PLAN §4.4): GameNetworkingSockets (Phase 2),
-Opus (Phase 4), Recast/Detour (Phase 3), Embree (Phase 3, native `grimc`
-lightmapper), zstd (Phase 5 patches), Dear ImGui (Spell Workbench), Clay (menus).
+Not in the tree yet (PROJECT_PLAN §4.4; a library is added in the change that
+first uses it, ADR-0018). Planned with a first user: GameNetworkingSockets
+(Phase 2, internet play), Recast/Detour (Phase 3, minions), Opus (Phase 4, only
+for in-house voice), Steamworks (Phase 5). Only if their condition in
+PROJECT_PLAN §19.4 is met: Dear ImGui, Clay, zstd. Not scheduled: Embree (the
+native map compiler is deferred).
 
 External programs (never linked, GPL): ericw-tools v0.18.1 (Phase 1 map
 compile bridge), TrenchBroom (level editor). Both are fetched or installed

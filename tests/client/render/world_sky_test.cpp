@@ -129,25 +129,25 @@ TEST_CASE("sky: the GPU recipe makes the hardware cube rules read the README tex
 }
 
 TEST_CASE("sky: clockwise face rotation matches sky_api_source") {
-    constexpr i32 n = 5;
-    u8 src[n * n * 4];
-    u8 dst[n * n * 4];
-    for (i32 i = 0; i < n * n; ++i) {
-        src[i * 4 + 0] = static_cast<u8>(i % n);  // x
-        src[i * 4 + 1] = static_cast<u8>(i / n);  // y
+    constexpr i32 kN = 5;
+    u8 src[kN * kN * 4];
+    u8 dst[kN * kN * 4];
+    for (i32 i = 0; i < kN * kN; ++i) {
+        src[i * 4 + 0] = static_cast<u8>(i % kN);  // x
+        src[i * 4 + 1] = static_cast<u8>(i / kN);  // y
         src[i * 4 + 2] = 7;
         src[i * 4 + 3] = 255;
     }
-    sky_rotate_face_cw(src, n, dst);
+    sky_rotate_face_cw(src, kN, dst);
     // Top-left source texel ends in the top-right corner.
-    CHECK(dst[(0 * n + (n - 1)) * 4 + 0] == 0);
-    CHECK(dst[(0 * n + (n - 1)) * 4 + 1] == 0);
-    for (i32 y = 0; y < n; ++y) {
-        for (i32 x = 0; x < n; ++x) {
-            const SkyFaceUv s = sky_api_source(2, (static_cast<f32>(x) + 0.5f) / n, (static_cast<f32>(y) + 0.5f) / n);
-            const i32 sx = static_cast<i32>(s.u * n), sy = static_cast<i32>(s.v * n);
-            REQUIRE(dst[(y * n + x) * 4 + 0] == sx);
-            REQUIRE(dst[(y * n + x) * 4 + 1] == sy);
+    CHECK(dst[(0 * kN + (kN - 1)) * 4 + 0] == 0);
+    CHECK(dst[(0 * kN + (kN - 1)) * 4 + 1] == 0);
+    for (i32 y = 0; y < kN; ++y) {
+        for (i32 x = 0; x < kN; ++x) {
+            const SkyFaceUv s = sky_api_source(2, (static_cast<f32>(x) + 0.5f) / kN, (static_cast<f32>(y) + 0.5f) / kN);
+            const i32 sx = static_cast<i32>(s.u * kN), sy = static_cast<i32>(s.v * kN);
+            REQUIRE(dst[(y * kN + x) * 4 + 0] == sx);
+            REQUIRE(dst[(y * kN + x) * 4 + 1] == sy);
         }
     }
 }

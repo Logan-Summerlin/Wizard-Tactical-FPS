@@ -501,7 +501,6 @@ public:
         u32 events = 0;
         u32 pushes = 0;
     };
-    const TickStats& last_tick_stats() const { return stats_; }
 
 private:
     friend struct WorldAccess;  // implementation helpers in the gw_*.cpp files

@@ -907,8 +907,6 @@ void model_release(ModelHandle handle) {
     destroy_entry(*e);
 }
 
-bool model_valid(ModelHandle handle) { return entry_of(handle) != nullptr; }
-
 const Model* model_data(ModelHandle handle) {
     const ModelEntry* e = entry_of(handle);
     return e ? &e->model : nullptr;
@@ -922,14 +920,6 @@ const char* model_name(ModelHandle handle) {
 bool model_is_placeholder(ModelHandle handle) {
     const ModelEntry* e = entry_of(handle);
     return e && e->placeholder;
-}
-
-u32 model_cache_count() {
-    ModelState& s = ms();
-    if (!s.entries) return 0;
-    u32 n = 0;
-    for (u32 i = 0; i < kMaxModelCacheEntries; ++i) n += s.entries[i].used ? 1u : 0u;
-    return n;
 }
 
 Mat4 model_transform(Vec3 origin, const Angles& angles, f32 scale) {
@@ -1038,10 +1028,10 @@ u32 model_pick_dlights(const DynamicLight* lights, u32 count, const Bounds& boun
     return n;
 }
 
-Vec3 model_viewmodel_to_world(const RenderView& view, Vec3 p, f32 viewmodel_fov_x_deg) {
-    const Vec3 v = transform_point(view.view, p);  // view space: camera looks down -Z
+Vec3 model_viewmodel_to_world(const RenderView& view, Vec3 viewmodel_point, f32 viewmodel_fov_x_deg) {
+    const Vec3 v = transform_point(view.view, viewmodel_point);  // view space: camera looks down -Z
     const f32 depth = -v.z;
-    if (!(depth > 1e-3f)) return p;
+    if (!(depth > 1e-3f)) return viewmodel_point;
     const f32 aspect = view.aspect > 0.0f ? view.aspect : 1.0f;
     const f32 tx_vm = std::tan(clamp(viewmodel_fov_x_deg, 1.0f, 179.0f) * 0.5f * kDegToRad);
     const f32 ty_vm = tx_vm / aspect;
@@ -1150,14 +1140,6 @@ void models_shutdown() {
     s.casters = nullptr;
     s.instance_count = 0;
     s.initialized = false;
-}
-
-void models_clear_frame_data() {
-    ModelState& s = ms();
-    s.instance_count = 0;
-    s.skinned_count = 0;
-    s.caster_count = 0;
-    s.prepared_frame = ~0ull;
 }
 
 }  // namespace scene_detail

@@ -637,8 +637,6 @@ void freecam_set_active(bool active) {
     s.active = active;
 }
 
-bool freecam_benchmark_active() { return vs().bench.active; }
-
 void freecam_mouse_motion(f32 dx, f32 dy) {
     CamState& s = vs();
     if (s.bench.active) return;

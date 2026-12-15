@@ -230,8 +230,7 @@ u32 lightmap_build_page(const BspMap& map, u32 page, const f32* style_values, u8
     const auto faces = map.faces();
     const auto data = map.lightmap_data();
     u32 written = 0;
-    for (u32 f = 0; f < faces.size(); ++f) {
-        const gbsp::Face& face = faces[f];
+    for (const gbsp::Face& face : faces) {
         if (face.lm_page != static_cast<i32>(page)) continue;
         if (face.lm_w == 0 || face.lm_h == 0 || u32(face.lm_x) + face.lm_w > pw || u32(face.lm_y) + face.lm_h > ph)
             continue;

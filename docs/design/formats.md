@@ -341,8 +341,9 @@ renderer must agree on one rule and `gmdl.h` must state it.
 Phase 1 compiles maps with ericw-tools v0.18.1 as **separate processes** (GPL,
 never linked) and converts the result to `.gbsp`
 ([architecture.md §7](architecture.md#7-map-pipeline-phase-1-bridge-adr-0005),
-[ADR-0005](../adr/ADR-0005-bsp-pvs-lightmaps.md)). The native `grimc`
-compiler replaces it in Phase 3 and writes the same `.gbsp`.
+[ADR-0005](../adr/ADR-0005-bsp-pvs-lightmaps.md)). This bridge is the map
+pipeline for 1.0: a native compiler is not scheduled
+([ADR-0018](../adr/ADR-0018-roadmap-scope.md) lists what would bring it back).
 
 **Source.** TrenchBroom saves `.map` files in the Valve 220 format with the FGD
 and game configuration in `editor/trenchbroom/`.
@@ -500,5 +501,6 @@ sound "spells/storm_cast" { file "sounds/spells/storm_cast.wav"  volume 0.69  lo
 | `priority` | 0–10; lower priorities are stolen first when voices run out |
 
 Far layers are separate sound entries (`spells/storm_cast_far`) referenced by
-the item's `cast_sound { … far_layer … }`. Phase 2's `sndc` adds IMA-ADPCM and
-Ogg Vorbis outputs (§12.3).
+the item's `cast_sound { … far_layer … }`. A sound compiler (`sndc`: IMA-ADPCM
+and Ogg Vorbis outputs, §12.3) is not scheduled; it is built when the audio
+memory budget needs it (PROJECT_PLAN §19.4).

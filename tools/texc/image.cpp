@@ -67,17 +67,18 @@ ImageF to_float(const Image& img, bool srgb) {
     return f;
 }
 
-Image to_8bit(const ImageF& f, bool srgb) {
+Image to_8bit(const ImageF& src, bool srgb) {
     Image img;
-    img.width = f.width;
-    img.height = f.height;
-    img.rgba.resize(f.rgba.size());
-    for (size_t i = 0; i < f.rgba.size(); i += 4) {
+    img.width = src.width;
+    img.height = src.height;
+    img.rgba.resize(src.rgba.size());
+    for (size_t i = 0; i < src.rgba.size(); i += 4) {
         for (size_t c = 0; c < 3; ++c) {
-            img.rgba[i + c] = srgb ? linear_to_srgb(f.rgba[i + c])
-                                   : static_cast<uint8_t>(std::lround(std::clamp(f.rgba[i + c], 0.0f, 1.0f) * 255.0f));
+            img.rgba[i + c] = srgb
+                                  ? linear_to_srgb(src.rgba[i + c])
+                                  : static_cast<uint8_t>(std::lround(std::clamp(src.rgba[i + c], 0.0f, 1.0f) * 255.0f));
         }
-        img.rgba[i + 3] = static_cast<uint8_t>(std::lround(std::clamp(f.rgba[i + 3], 0.0f, 1.0f) * 255.0f));
+        img.rgba[i + 3] = static_cast<uint8_t>(std::lround(std::clamp(src.rgba[i + 3], 0.0f, 1.0f) * 255.0f));
     }
     return img;
 }

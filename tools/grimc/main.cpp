@@ -57,9 +57,9 @@ struct Args {
 
 // Options taking a value; everything else starting with '-' is a flag.
 bool takes_value(const std::string& opt) {
-    static const char* kValued[] = {"-o",     "--out",       "--textures",         "--ericw",
-                                    "--work", "--materials", "--threads",          "--bsp",
-                                    "--map",  "--lit-file",  "--max-dark-percent", "--schema"};
+    static const char* const kValued[] = {"-o",     "--out",       "--textures",         "--ericw",
+                                          "--work", "--materials", "--threads",          "--bsp",
+                                          "--map",  "--lit-file",  "--max-dark-percent", "--schema"};
     for (const char* v : kValued) {
         if (opt == v) return true;
     }

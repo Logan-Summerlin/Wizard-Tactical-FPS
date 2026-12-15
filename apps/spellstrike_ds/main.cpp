@@ -103,14 +103,8 @@ struct TickHistogram {
     }
 };
 
-}  // namespace
-
-int main(int argc, char** argv) {
-    grim::cmdline_init(argc, argv);
-    if (grim::cmdline_has("-h") || grim::cmdline_has("-help") || grim::cmdline_has("--help")) {
-        print_usage();
-        return 0;
-    }
+// Memory budgets of a server and the optional log file (-log).
+void init_memory_and_log() {
     grim::MemoryConfig mem;
     mem.level_arena_bytes = 8 * grim::kMiB;  // the server does not use the level arena for render data
     mem.frame_arena_bytes = 256 * grim::kKiB;
@@ -120,15 +114,18 @@ int main(int argc, char** argv) {
     if (const char* log_path = grim::cmdline_value("-log")) {
         if (!grim::log_open_file(log_path)) grim::log_warn("ds: cannot open log file '%s'", log_path);
     }
+}
 
-    // Game data first, then the project manifest (game.gdf: the project's
-    // identity and its user directory name), then the user directory on top.
+// Game data first, then the project manifest (game.gdf: the project's
+// identity and its user directory name), then the user directory on top.
+// False (after logging why) when the game data is missing or invalid.
+bool init_filesystem() {
     grim::FsConfig fs;
     fs.base_dir = grim::cmdline_value("-basedir");
     fs.dev_mode = grim::cmdline_has("-dev");
     if (grim::Status st = grim::fs_init(fs); !st) {
         grim::log_error("ds: %s (use -basedir <dir>)", st.error().message);
-        return 1;
+        return false;
     }
     grim::fs_install_cmd_file_reader();
     if (const char* content = grim::cmdline_value("-content")) {
@@ -141,7 +138,7 @@ int main(int argc, char** argv) {
     const grim::Result<grim::ProjectManifest> project = grim::fs_load_project_manifest_or_fallback(host, kProjectName);
     if (!project) {
         grim::log_error("ds: invalid game data: %s", project.error().message);
-        return 1;
+        return false;
     }
     grim::log_info("ds: %s %s (Grimoire engine, API %u)", project->name.c_str(), project->version.c_str(),
                    grim::kEngineApiVersion);
@@ -155,42 +152,232 @@ int main(int argc, char** argv) {
     }
     grim::log_info("ds: base %s, user dir %s", grim::fs_base_dir(),
                    grim::fs_user_dir()[0] ? grim::fs_user_dir() : "(none: demos cannot be written)");
+    return true;
+}
+
+// The server's network stack, bottom to top. All null with -nonet.
+struct Network {
+    grim::EnetTransport* udp = nullptr;
+    grim::FakeNetConditions* net = nullptr;
+    game::NetServer* net_server = nullptr;
+};
+
+// Networking: NetServer over ENet, conditioned by the net_fake* cvars.
+// Listens on -ip / -port and installs the NetServer as the game host's net
+// hook. False (after logging why) when the address is bad or the port is taken.
+bool start_network(Network* n) {
+    grim::EnetTransportConfig ec;
+    if (const char* ip = grim::cmdline_value("-ip")) {
+        grim::NetAddress bind;
+        if (!grim::NetAddress::parse(ip, &bind, 0) || !bind.is_ipv4()) {
+            grim::log_error("ds: -ip: '%s' is not an IPv4 address", ip);
+            return false;
+        }
+        ec.bind_address = bind;
+    }
+    const grim::i32 port = grim::cmdline_int("-port", game::sv_net_port());
+    if (port < 0 || port > 65535) {
+        grim::log_error("ds: -port %d out of range", port);
+        return false;
+    }
+    n->udp = grim::mem_new<grim::EnetTransport>(grim::MemTag::Network, ec);
+    n->net = grim::mem_new<grim::FakeNetConditions>(grim::MemTag::Network, *n->udp);
+    if (grim::Status st = n->net->listen(static_cast<grim::u16>(port), game::kMaxPlayers); !st) {
+        grim::log_error("ds: cannot listen on port %d: %s", port, st.error().message);
+        return false;
+    }
+    n->net_server = grim::mem_new<game::NetServer>(grim::MemTag::Network);
+    if (grim::Status st = n->net_server->start(*n->net, game::NetServerConfig{}); !st) {
+        grim::log_error("ds: %s", st.error().message);
+        return false;
+    }
+    game::sv_set_net_hook(n->net_server);
+    return true;
+}
+
+// Periodic stats (-stats N seconds): one key=value line per interval.
+struct IntervalStats {
+    grim::u64 stats_every = 0;  // loop iterations between two lines; 0 = off
+    TickHistogram interval_histogram;
+    TickHistogram run_histogram;  // every tick since start (not reset on map changes)
+    grim::u64 interval_alloc_ticks = 0;
+    grim::f64 interval_max_ms = 0.0;
+    grim::f64 interval_total_ms = 0.0;
+    grim::f64 start_time = 0.0;
+};
+
+// Tick timing of the current map, for the summary at exit.
+struct TickStats {
+    grim::u64 alloc_ticks = 0;  // ticks after the first second of a map that allocated
+    TickHistogram histogram;
+    grim::u64 histogram_ticks = 0;  // sv_timing().ticks at the last sample (resets on map change)
+};
+
+// Reads console lines from stdin into the command buffer.
+void read_console_lines() {
+    char line[1024];
+    while (ds::console_read_line(line, sizeof(line))) {
+        grim::cbuf_add_text(line, grim::CmdSource::Console);
+        grim::cbuf_add_text("\n", grim::CmdSource::Console);
+    }
+}
+
+// Runs one server tick and adds its time to the statistics.
+void run_server_tick(TickStats* ticks, IntervalStats* stats) {
+    game::sv_frame();
+    const game::ServerTiming& t = game::sv_timing();
+    const bool allocated = t.ticks > static_cast<grim::u64>(grim::kTickRate) && t.last_allocs > 0;
+    if (allocated) ++ticks->alloc_ticks;
+    if (t.ticks != ticks->histogram_ticks) {
+        if (t.ticks < ticks->histogram_ticks) ticks->histogram = TickHistogram();  // map changed: timing restarted
+        ticks->histogram_ticks = t.ticks;
+        ticks->histogram.add(t.last_ms);
+        if (stats->stats_every) {
+            stats->interval_histogram.add(t.last_ms);
+            stats->run_histogram.add(t.last_ms);
+            stats->interval_total_ms += t.last_ms;
+            if (t.last_ms > stats->interval_max_ms) stats->interval_max_ms = t.last_ms;
+            if (allocated) ++stats->interval_alloc_ticks;
+        }
+    }
+}
+
+// Logs the "ds: stats:" line of the interval that just ended and starts the
+// next interval.
+void log_interval_stats(IntervalStats* stats, const TickStats& ticks, const grim::TickPacer& pacer) {
+    const grim::u64 n = stats->interval_histogram.total;
+    grim::log_info(
+        "ds: stats: t=%.1f map=%s ticks=%llu avg_ms=%.4f p50_ms=%.3f p99_ms=%.3f max_ms=%.3f "
+        "over2ms=%llu alloc_ticks=%llu alloc_ticks_total=%llu run_ticks=%llu run_p99_ms=%.3f run_over2ms=%llu "
+        "skips=%llu heap=%llu rss=%llu",
+        grim::time_seconds() - stats->start_time, game::sv_running() ? game::sv_world()->map_name().data() : "-",
+        static_cast<unsigned long long>(n), n ? stats->interval_total_ms / static_cast<grim::f64>(n) : 0.0,
+        stats->interval_histogram.percentile(0.5), stats->interval_histogram.percentile(0.99), stats->interval_max_ms,
+        static_cast<unsigned long long>(stats->interval_histogram.over(2.0)),
+        static_cast<unsigned long long>(stats->interval_alloc_ticks),
+        static_cast<unsigned long long>(ticks.alloc_ticks), static_cast<unsigned long long>(stats->run_histogram.total),
+        stats->run_histogram.percentile(0.99), static_cast<unsigned long long>(stats->run_histogram.over(2.0)),
+        static_cast<unsigned long long>(pacer.skips), static_cast<unsigned long long>(grim::mem_total_current()),
+        static_cast<unsigned long long>(grim::process_resident_bytes()));
+    stats->interval_histogram = TickHistogram();
+    stats->interval_alloc_ticks = 0;
+    stats->interval_max_ms = 0.0;
+    stats->interval_total_ms = 0.0;
+}
+
+// Sleeps until the next tick boundary; warns (five times at most) when the
+// server fell behind and the pacer skipped ahead.
+void wait_for_next_tick(grim::TickPacer* pacer, grim::u64* behind_warnings) {
+    const grim::f64 skipped_before = pacer->skipped_seconds;
+    const grim::u64 skips_before = pacer->skips;
+    const grim::f64 wait = pacer->after_tick(grim::time_seconds());
+    if (wait > 0.0) {
+        grim::sleep_precise(wait);
+    } else if (pacer->skips != skips_before && (*behind_warnings)++ < 5) {
+        grim::log_warn("ds: running %.0f ms behind, skipping ahead",
+                       (pacer->skipped_seconds - skipped_before) * 1000.0);
+    }
+}
+
+// Fixed 64 Hz loop (engine/core/tick_pacer.h): console lines, the command
+// buffer, one server tick when a map is loaded, then the wait for the next
+// tick boundary. Returns when the server is asked to quit or after -ticks N
+// iterations.
+void run_server_loop(const Network& network, grim::i32 tick_limit, bool fast, TickStats* ticks) {
+    // Periodic stats (-stats N seconds): one key=value line per interval.
+    const grim::i32 stats_seconds = grim::cmdline_int("-stats", 0);
+    IntervalStats stats;
+    stats.stats_every = stats_seconds > 0 ? static_cast<grim::u64>(stats_seconds) * grim::kTickRate : 0;
+    stats.start_time = grim::time_seconds();
+
+    grim::TickPacer pacer;
+    pacer.start(grim::time_seconds());
+    grim::u64 iterations = 0;
+    grim::u64 behind_warnings = 0;
+    while (!g_quit && !ds::quit_requested()) {
+        read_console_lines();
+        grim::cbuf_execute();
+        if (g_quit) break;
+        grim::mem_begin_frame();  // counts the tick's own heap allocations (commands may allocate)
+        if (game::sv_running()) {
+            run_server_tick(ticks, &stats);
+        } else if (network.net_server) {
+            network.net_server->poll_idle();  // clients wait for a map (gamestate)
+        }
+        ++iterations;
+        if (stats.stats_every && iterations % stats.stats_every == 0) log_interval_stats(&stats, *ticks, pacer);
+        if (tick_limit > 0 && iterations >= static_cast<grim::u64>(tick_limit)) break;
+        if (fast) continue;
+        wait_for_next_tick(&pacer, &behind_warnings);
+    }
+}
+
+// Logs the tick-time summary of the map that is running at exit.
+void log_tick_summary(const TickStats& ticks) {
+    if (game::sv_running()) {
+        const game::ServerTiming& t = game::sv_timing();
+        grim::log_info("ds: %llu ticks on %s: avg %.3f ms, max %.3f ms per tick; %llu ticks allocated heap memory",
+                       static_cast<unsigned long long>(t.ticks), game::sv_world()->map_name().data(),
+                       t.ticks ? t.total_ms / static_cast<grim::f64>(t.ticks) : 0.0, t.max_ms,
+                       static_cast<unsigned long long>(ticks.alloc_ticks));
+        grim::log_info("ds: tick time p50 %.3f ms, p99 %.3f ms, p99.9 %.3f ms; %llu tick(s) over 1 ms, %llu over 2 ms",
+                       ticks.histogram.percentile(0.5), ticks.histogram.percentile(0.99),
+                       ticks.histogram.percentile(0.999), static_cast<unsigned long long>(ticks.histogram.over(1.0)),
+                       static_cast<unsigned long long>(ticks.histogram.over(2.0)));
+    }
+}
+
+// Logs the network totals and disconnects every client. The objects stay
+// alive until free_network (the game host is shut down in between).
+void stop_network(Network* n) {
+    if (n->net_server) {
+        const game::NetServerStats& ns = n->net_server->stats();
+        grim::log_info(
+            "ds: net: %llu connects, %llu refused, %llu disconnects (%llu timeouts, %llu protocol errors), "
+            "%llu snapshots, %.1f KB",
+            static_cast<unsigned long long>(ns.connects), static_cast<unsigned long long>(ns.rejects),
+            static_cast<unsigned long long>(ns.disconnects), static_cast<unsigned long long>(ns.timeouts),
+            static_cast<unsigned long long>(ns.protocol_errors), static_cast<unsigned long long>(ns.snapshots_sent),
+            static_cast<double>(ns.snapshot_bytes) / 1024.0);
+        n->net_server->stop("server shutting down");
+        // Keep servicing the transport briefly so the disconnect notices go out.
+        const grim::f64 end = grim::time_seconds() + 0.2;
+        while (grim::time_seconds() < end) {
+            n->net_server->poll_idle();
+            grim::sleep_ms(5);
+        }
+        game::sv_set_net_hook(nullptr);
+    }
+}
+
+// Frees the network stack, top to bottom.
+void free_network(Network* n) {
+    if (n->net_server) grim::mem_delete(n->net_server);
+    if (n->net) {
+        n->net->shutdown();
+        grim::mem_delete(n->net);
+    }
+    if (n->udp) grim::mem_delete(n->udp);
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    grim::cmdline_init(argc, argv);
+    if (grim::cmdline_has("-h") || grim::cmdline_has("-help") || grim::cmdline_has("--help")) {
+        print_usage();
+        return 0;
+    }
+    init_memory_and_log();
+    if (!init_filesystem()) return 1;
 
     game::ServerConfig server;
     server.dedicated = true;
     game::sv_init(server);
 
-    // Networking: NetServer over ENet, conditioned by the net_fake* cvars.
-    grim::EnetTransport* udp = nullptr;
-    grim::FakeNetConditions* net = nullptr;
-    game::NetServer* net_server = nullptr;
+    Network network;
     if (!grim::cmdline_has("-nonet")) {
-        grim::EnetTransportConfig ec;
-        if (const char* ip = grim::cmdline_value("-ip")) {
-            grim::NetAddress bind;
-            if (!grim::NetAddress::parse(ip, &bind, 0) || !bind.is_ipv4()) {
-                grim::log_error("ds: -ip: '%s' is not an IPv4 address", ip);
-                return 1;
-            }
-            ec.bind_address = bind;
-        }
-        const grim::i32 port = grim::cmdline_int("-port", game::sv_net_port());
-        if (port < 0 || port > 65535) {
-            grim::log_error("ds: -port %d out of range", port);
-            return 1;
-        }
-        udp = grim::mem_new<grim::EnetTransport>(grim::MemTag::Network, ec);
-        net = grim::mem_new<grim::FakeNetConditions>(grim::MemTag::Network, *udp);
-        if (grim::Status st = net->listen(static_cast<grim::u16>(port), game::kMaxPlayers); !st) {
-            grim::log_error("ds: cannot listen on port %d: %s", port, st.error().message);
-            return 1;
-        }
-        net_server = grim::mem_new<game::NetServer>(grim::MemTag::Network);
-        if (grim::Status st = net_server->start(*net, game::NetServerConfig{}); !st) {
-            grim::log_error("ds: %s", st.error().message);
-            return 1;
-        }
-        game::sv_set_net_hook(net_server);
+        if (!start_network(&network)) return 1;
     }
 
     const grim::i32 tick_limit = grim::cmdline_int("-ticks", 0);
@@ -202,124 +389,14 @@ int main(int argc, char** argv) {
     grim::cmdline_plus_commands(plus);
     if (!plus.empty()) grim::cbuf_add_text(plus.view(), grim::CmdSource::CommandLine);
 
-    // Periodic stats (-stats N seconds): one key=value line per interval.
-    const grim::i32 stats_seconds = grim::cmdline_int("-stats", 0);
-    const grim::u64 stats_every = stats_seconds > 0 ? static_cast<grim::u64>(stats_seconds) * grim::kTickRate : 0;
-    TickHistogram interval_histogram;
-    TickHistogram run_histogram;  // every tick since start (not reset on map changes)
-    grim::u64 interval_alloc_ticks = 0;
-    grim::f64 interval_max_ms = 0.0;
-    grim::f64 interval_total_ms = 0.0;
-    const grim::f64 start_time = grim::time_seconds();
+    TickStats ticks;
+    run_server_loop(network, tick_limit, fast, &ticks);
 
-    // Fixed 64 Hz loop (engine/core/tick_pacer.h).
-    grim::TickPacer pacer;
-    pacer.start(grim::time_seconds());
-    grim::u64 iterations = 0;
-    grim::u64 behind_warnings = 0;
-    grim::u64 alloc_ticks = 0;  // ticks after the first second of a map that allocated
-    TickHistogram histogram;
-    grim::u64 histogram_ticks = 0;  // sv_timing().ticks at the last sample (resets on map change)
-    while (!g_quit && !ds::quit_requested()) {
-        char line[1024];
-        while (ds::console_read_line(line, sizeof(line))) {
-            grim::cbuf_add_text(line, grim::CmdSource::Console);
-            grim::cbuf_add_text("\n", grim::CmdSource::Console);
-        }
-        grim::cbuf_execute();
-        if (g_quit) break;
-        grim::mem_begin_frame();  // counts the tick's own heap allocations (commands may allocate)
-        if (game::sv_running()) {
-            game::sv_frame();
-            const game::ServerTiming& t = game::sv_timing();
-            const bool allocated = t.ticks > static_cast<grim::u64>(grim::kTickRate) && t.last_allocs > 0;
-            if (allocated) ++alloc_ticks;
-            if (t.ticks != histogram_ticks) {
-                if (t.ticks < histogram_ticks) histogram = TickHistogram();  // map changed: timing restarted
-                histogram_ticks = t.ticks;
-                histogram.add(t.last_ms);
-                if (stats_every) {
-                    interval_histogram.add(t.last_ms);
-                    run_histogram.add(t.last_ms);
-                    interval_total_ms += t.last_ms;
-                    if (t.last_ms > interval_max_ms) interval_max_ms = t.last_ms;
-                    if (allocated) ++interval_alloc_ticks;
-                }
-            }
-        } else if (net_server) {
-            net_server->poll_idle();  // clients wait for a map (gamestate)
-        }
-        ++iterations;
-        if (stats_every && iterations % stats_every == 0) {
-            const grim::u64 n = interval_histogram.total;
-            grim::log_info(
-                "ds: stats: t=%.1f map=%s ticks=%llu avg_ms=%.4f p50_ms=%.3f p99_ms=%.3f max_ms=%.3f "
-                "over2ms=%llu alloc_ticks=%llu alloc_ticks_total=%llu run_ticks=%llu run_p99_ms=%.3f run_over2ms=%llu "
-                "skips=%llu heap=%llu rss=%llu",
-                grim::time_seconds() - start_time, game::sv_running() ? game::sv_world()->map_name().data() : "-",
-                static_cast<unsigned long long>(n), n ? interval_total_ms / static_cast<grim::f64>(n) : 0.0,
-                interval_histogram.percentile(0.5), interval_histogram.percentile(0.99), interval_max_ms,
-                static_cast<unsigned long long>(interval_histogram.over(2.0)),
-                static_cast<unsigned long long>(interval_alloc_ticks), static_cast<unsigned long long>(alloc_ticks),
-                static_cast<unsigned long long>(run_histogram.total), run_histogram.percentile(0.99),
-                static_cast<unsigned long long>(run_histogram.over(2.0)), static_cast<unsigned long long>(pacer.skips),
-                static_cast<unsigned long long>(grim::mem_total_current()),
-                static_cast<unsigned long long>(grim::process_resident_bytes()));
-            interval_histogram = TickHistogram();
-            interval_alloc_ticks = 0;
-            interval_max_ms = 0.0;
-            interval_total_ms = 0.0;
-        }
-        if (tick_limit > 0 && iterations >= static_cast<grim::u64>(tick_limit)) break;
-        if (fast) continue;
-        const grim::f64 skipped_before = pacer.skipped_seconds;
-        const grim::u64 skips_before = pacer.skips;
-        const grim::f64 wait = pacer.after_tick(grim::time_seconds());
-        if (wait > 0.0) {
-            grim::sleep_precise(wait);
-        } else if (pacer.skips != skips_before && behind_warnings++ < 5) {
-            grim::log_warn("ds: running %.0f ms behind, skipping ahead",
-                           (pacer.skipped_seconds - skipped_before) * 1000.0);
-        }
-    }
-
-    if (game::sv_running()) {
-        const game::ServerTiming& t = game::sv_timing();
-        grim::log_info("ds: %llu ticks on %s: avg %.3f ms, max %.3f ms per tick; %llu ticks allocated heap memory",
-                       static_cast<unsigned long long>(t.ticks), game::sv_world()->map_name().data(),
-                       t.ticks ? t.total_ms / static_cast<grim::f64>(t.ticks) : 0.0, t.max_ms,
-                       static_cast<unsigned long long>(alloc_ticks));
-        grim::log_info("ds: tick time p50 %.3f ms, p99 %.3f ms, p99.9 %.3f ms; %llu tick(s) over 1 ms, %llu over 2 ms",
-                       histogram.percentile(0.5), histogram.percentile(0.99), histogram.percentile(0.999),
-                       static_cast<unsigned long long>(histogram.over(1.0)),
-                       static_cast<unsigned long long>(histogram.over(2.0)));
-    }
-    if (net_server) {
-        const game::NetServerStats& ns = net_server->stats();
-        grim::log_info(
-            "ds: net: %llu connects, %llu refused, %llu disconnects (%llu timeouts, %llu protocol errors), "
-            "%llu snapshots, %.1f KB",
-            static_cast<unsigned long long>(ns.connects), static_cast<unsigned long long>(ns.rejects),
-            static_cast<unsigned long long>(ns.disconnects), static_cast<unsigned long long>(ns.timeouts),
-            static_cast<unsigned long long>(ns.protocol_errors), static_cast<unsigned long long>(ns.snapshots_sent),
-            static_cast<double>(ns.snapshot_bytes) / 1024.0);
-        net_server->stop("server shutting down");
-        // Keep servicing the transport briefly so the disconnect notices go out.
-        const grim::f64 end = grim::time_seconds() + 0.2;
-        while (grim::time_seconds() < end) {
-            net_server->poll_idle();
-            grim::sleep_ms(5);
-        }
-        game::sv_set_net_hook(nullptr);
-    }
+    log_tick_summary(ticks);
+    stop_network(&network);
     ds::console_shutdown();
     game::sv_shutdown();
-    if (net_server) grim::mem_delete(net_server);
-    if (net) {
-        net->shutdown();
-        grim::mem_delete(net);
-    }
-    if (udp) grim::mem_delete(udp);
+    free_network(&network);
     grim::fs_shutdown();
     grim::log_flush();
     return 0;

@@ -29,7 +29,8 @@
 
 namespace world_test {
 
-using namespace grim;
+namespace gbsp = grim::gbsp;
+using grim::GbspWriter;
 
 struct MapData {
     std::string entities =

@@ -108,9 +108,8 @@ public:
     // Rate of the presented server clock relative to the local clock during
     // the last update (1 when converged).
     f64 time_scale() const { return time_scale_; }
-    // Filtered offset (local - server, seconds) at the last update, the offset
-    // actually presented, and the estimated drift (d offset / d server time).
-    f64 offset_estimate() const { return presented_target_; }
+    // The offset actually presented (local - server, seconds) and the estimated
+    // drift (d offset / d server time).
     f64 presented_offset() const { return presented_; }
     f64 drift_estimate() const { return drift_; }
     f64 rtt() const { return rtt_; }

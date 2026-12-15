@@ -12,7 +12,21 @@
 
 namespace net_test {
 
-using namespace grim;
+using grim::kInvalidPeerId;
+using grim::log_set_stdout_enabled;
+using grim::NetAddress;
+using grim::NetChannel;
+using grim::NetConnection;
+using grim::NetEvent;
+using grim::NetEventType;
+using grim::NetMessage;
+using grim::NetPeerStats;
+using grim::PeerId;
+using grim::Status;
+using grim::Transport;
+using grim::u16;
+using grim::u32;
+using grim::u8;
 
 // Silences stdout logging while alive (warnings/errors still reach stderr).
 struct QuietLog {

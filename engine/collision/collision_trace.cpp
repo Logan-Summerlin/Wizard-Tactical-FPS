@@ -70,7 +70,7 @@ void make_segment(Vec3 start, Vec3 end, Vec3 mins, Vec3 maxs, CollisionWorld::Se
 // Traces
 // ---------------------------------------------------------------------------
 
-template <bool kRay>
+template <bool IsRay>
 void CollisionWorld::trace_bvh(const RtModel& m, u32 model_index, const Segment& seg, u32 mask, TraceAccum& acc) const {
     // `seg.box` is in model space here (see trace_one_model).
     const SweptBox& box = seg.box;
@@ -106,7 +106,7 @@ void CollisionWorld::trace_bvh(const RtModel& m, u32 model_index, const Segment&
                 f32 enter = 0.0f;
                 u32 plane = 0;
                 switch (
-                    clip_box_to_brush<kRay>(planes + b.first_plane, b.num_planes, box, acc.fraction, &enter, &plane)) {
+                    clip_box_to_brush<IsRay>(planes + b.first_plane, b.num_planes, box, acc.fraction, &enter, &plane)) {
                     case ClipResult::Miss: break;
                     case ClipResult::Hit: {
                         if (acc.all_solid) break;

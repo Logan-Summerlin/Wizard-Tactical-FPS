@@ -169,8 +169,6 @@ void materials_unload() {
     s.materials.clear();
 }
 
-u32 material_count() { return static_cast<u32>(ms().materials.size()); }
-
 const WorldMaterial* material_get(u32 index) {
     MaterialState& s = ms();
     return index < s.materials.size() ? &s.materials[index] : nullptr;
@@ -203,22 +201,5 @@ u32 material_surface(u32 index) {
     const WorldMaterial* m = material_get(index);
     return m ? m->surface : kSurfaceInvalid;
 }
-
-std::string_view material_surface_name(u32 surface) {
-    MaterialState& s = ms();
-    return surface < s.surface_count ? s.surfaces[surface].view() : std::string_view();
-}
-
-u32 material_surface_find(std::string_view name) {
-    MaterialState& s = ms();
-    for (u32 i = 0; i < s.surface_count; ++i) {
-        if (s.surfaces[i].view() == name) return i;
-    }
-    return kSurfaceInvalid;
-}
-
-u32 material_surface_count() { return ms().surface_count; }
-
-const MaterialLibrary& material_library() { return ms().library; }
 
 }  // namespace grim

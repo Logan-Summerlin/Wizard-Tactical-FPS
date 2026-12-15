@@ -62,12 +62,9 @@ struct LightmapStats {
 // Builds and uploads every page of `map`. Requires render_init.
 Status lightmaps_load(const BspMap& map);
 void lightmaps_unload();
-bool lightmaps_loaded();
 
-u32 lightmap_page_count();
 // Texture of a page; invalid for -1 or an index out of range.
 TextureHandle lightmap_page_texture(i32 page);
-bool lightmap_page_dynamic(i32 page);
 
 // Recomposites and uploads dynamic pages when the light styles changed.
 // Called by the world's PrePass stage (outside any pass). `force` rebuilds

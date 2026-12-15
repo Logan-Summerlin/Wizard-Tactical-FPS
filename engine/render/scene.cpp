@@ -171,19 +171,6 @@ void render_scene_shutdown() {
     s.initialized = false;
 }
 
-bool render_scene_initialized() { return ss().initialized; }
-
-void render_scene_clear() {
-    if (!ss().initialized) return;
-    scene_detail::fx_clear();
-    scene_detail::particles_clear();
-    scene_detail::beams_clear();
-    scene_detail::trails_clear();
-    scene_detail::decals_clear();
-    scene_detail::glows_clear();
-    scene_detail::models_clear_frame_data();
-}
-
 // ---------------------------------------------------------------------------
 // Map binding
 // ---------------------------------------------------------------------------

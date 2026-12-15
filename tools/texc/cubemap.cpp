@@ -68,9 +68,9 @@ V3 gl_face_direction(int face, double sc, double tc) {
 
 }  // namespace
 
-std::array<Image, 6> assemble_cubemap(const std::array<Image, 6>& src) {
-    const int n = src[0].width;
-    for (const Image& img : src) {
+std::array<Image, 6> assemble_cubemap(const std::array<Image, 6>& sky_faces) {
+    const int n = sky_faces[0].width;
+    for (const Image& img : sky_faces) {
         if (img.width != img.height || img.width != n || n <= 0) {
             throw Error("cube map faces must be square and the same size");
         }
@@ -79,7 +79,7 @@ std::array<Image, 6> assemble_cubemap(const std::array<Image, 6>& src) {
     for (int face = 0; face < 6; ++face) {
         // gtex face k (+X,-X,+Y,-Y,+Z,-Z) looks along the same axis as sky face k.
         const SourceFace& sf = kSourceFaces[face];
-        const Image& s = src[static_cast<size_t>(face)];
+        const Image& s = sky_faces[static_cast<size_t>(face)];
         Image& dst = out[static_cast<size_t>(face)];
         dst.width = n;
         dst.height = n;

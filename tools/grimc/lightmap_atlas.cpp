@@ -1,3 +1,4 @@
+// Lightmap atlas packing with a skyline packer (see lightmap_atlas.h).
 #include "tools/grimc/lightmap_atlas.h"
 
 #include <algorithm>

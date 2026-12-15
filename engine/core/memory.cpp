@@ -13,12 +13,12 @@
 
 namespace grim {
 
-static Cvar mem_assert_budgets("mem_assert_budgets", "0", CVAR_DEVELOPER,
-                               "1 = assert when a memory tag exceeds its budget (dev builds)", 0.0f, 1.0f);
-static Cvar mem_strict("mem_strict", "0", CVAR_DEVELOPER, "1 = assert on heap allocations during steady-state frames",
-                       0.0f, 1.0f);
-
 namespace {
+
+Cvar mem_assert_budgets("mem_assert_budgets", "0", CVAR_DEVELOPER,
+                        "1 = assert when a memory tag exceeds its budget (dev builds)", 0.0f, 1.0f);
+Cvar mem_strict("mem_strict", "0", CVAR_DEVELOPER, "1 = assert on heap allocations during steady-state frames", 0.0f,
+                1.0f);
 
 // ---------------------------------------------------------------------------
 // Tag table
@@ -279,7 +279,7 @@ MemStats mem_stats(MemTag tag) {
 
 usize mem_total_current() {
     i64 total = 0;
-    for (usize i = 0; i < kMemTagCount; ++i) total += g_tags[i].current.load(std::memory_order_relaxed);
+    for (const auto& tag : g_tags) total += tag.current.load(std::memory_order_relaxed);
     return total > 0 ? static_cast<usize>(total) : 0;
 }
 

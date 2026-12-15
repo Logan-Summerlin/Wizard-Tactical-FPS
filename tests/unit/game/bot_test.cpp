@@ -39,7 +39,7 @@ std::vector<grim::u8> corridor_map() {
     return b.build("corridor", 0x42);
 }
 
-const char* kCorridorRoutes =
+const char* const kCorridorRoutes =
     "route out_and_back {\n"
     "  item dagger\n"
     "  point 300 0 0 64 run\n"
@@ -155,7 +155,7 @@ TEST_CASE("bot: a looping route is joined at the nearest point in sight") {
 TEST_CASE("bot: wander and idle bots are deterministic and stay in the world") {
     const std::vector<grim::u8> map = corridor_map();
     u64 hashes[2] = {};
-    for (int run = 0; run < 2; ++run) {
+    for (u64& hash : hashes) {
         auto w = gtest::make_world(map, GameWorldConfig(), "corridor");
         BotBrain brains[4];
         for (u32 i = 0; i < 4; ++i) {
@@ -180,7 +180,7 @@ TEST_CASE("bot: wander and idle bots are deterministic and stay in the world") {
             CHECK(brains[i].stats().distance > 500.0f);
         }
         CHECK(brains[3].stats().distance < 1.0f);
-        hashes[run] = w->state_hash();
+        hash = w->state_hash();
     }
     CHECK(hashes[0] == hashes[1]);
 }

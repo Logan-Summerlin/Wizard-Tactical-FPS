@@ -46,9 +46,9 @@ bool same_plane(const grim::gbsp::Plane& a, const grim::gbsp::Plane& b) {
 }
 
 bool overlaps(const grim::gbsp::Face& f, const grim::gbsp::Brush& b) {
-    constexpr f32 e = 0.5f;
+    constexpr f32 kSlack = 0.5f;  // units of tolerance around the brush bounds
     for (int i = 0; i < 3; ++i) {
-        if (f.maxs[i] < b.mins[i] - e || f.mins[i] > b.maxs[i] + e) return false;
+        if (f.maxs[i] < b.mins[i] - kSlack || f.mins[i] > b.maxs[i] + kSlack) return false;
     }
     return true;
 }
@@ -91,8 +91,7 @@ void compute_brush_surfaces(const grim::BspMap& map, const grim::GdfDocument* ma
         mat_surface[i] = s;
     }
 
-    for (usize m = 0; m < models.size(); ++m) {
-        const grim::gbsp::Model& model = models[m];
+    for (const grim::gbsp::Model& model : models) {
         for (u32 bi = model.first_brush; bi < model.first_brush + model.num_brushes && bi < brushes.size(); ++bi) {
             const grim::gbsp::Brush& brush = brushes[bi];
             u8 best = 0;

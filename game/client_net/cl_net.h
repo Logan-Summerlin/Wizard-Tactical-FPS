@@ -257,7 +257,6 @@ public:
     u32 own_entity() const { return own_entity_; }
     // Newest generated command and its number.
     const UserCmd& last_cmd() const { return last_cmd_; }
-    u32 last_acked_cmd() const { return last_ack_; }
     u32 pending_cmds() const { return last_cmd_number_ - last_ack_; }
 
     // -- Remote entities (interpolated, sorted by number, own player excluded) ----------------------------
@@ -283,7 +282,6 @@ public:
     const grim::NetStats& connection_stats() const;
     // ClockSync estimates (seconds / ticks).
     f64 server_time_estimate() const;
-    f64 command_clock() const { return cmd_clock_; }
     f32 command_lead() const { return lead_adjust_; }
 
 private:
@@ -305,7 +303,6 @@ private:
     void update_graph();
     void close(u32 reason, const char* text, bool expected);
     const Frame* find_frame(u32 tick) const;
-    Frame* newest_frame();
     void reset_game_state();
     f64 now_seconds() const;
 

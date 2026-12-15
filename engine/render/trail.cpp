@@ -29,8 +29,7 @@ struct Trail {
 struct TrailState {
     Trail trails[kMaxTrails];
     u32 next_generation = 1;
-    SpriteId default_sprite = kSpriteNone;
-    u32 default_lookup_defs = 0xFFFFFFFFu;
+    SpriteByName default_sprite{"glow_soft"};
 };
 
 TrailState& tst() {
@@ -58,15 +57,6 @@ void push(Trail& t, Vec3 p) {
     ++t.count;
 }
 
-SpriteId default_sprite() {
-    TrailState& s = tst();
-    if (s.default_lookup_defs != sprite_def_count()) {
-        s.default_sprite = sprite_find("glow_soft");
-        s.default_lookup_defs = sprite_def_count();
-    }
-    return s.default_sprite;
-}
-
 }  // namespace
 
 TrailHandle trail_create(const TrailDesc& desc, Vec3 start) {
@@ -91,49 +81,38 @@ TrailHandle trail_create(const TrailDesc& desc, Vec3 start) {
     return TrailHandle{};
 }
 
-void trail_set_head(TrailHandle h, Vec3 p) {
-    Trail* t = get(h);
-    if (!t || !t->attached || !is_finite(p)) return;
+void trail_set_head(TrailHandle trail, Vec3 position) {
+    Trail* t = get(trail);
+    if (!t || !t->attached || !is_finite(position)) return;
     if (t->count < 2) {
-        push(*t, p);
+        push(*t, position);
         return;
     }
     // The newest point follows the head; once it is min_distance away from
     // the previous fixed point a new head point starts.
     TrailPoint& head = at(*t, t->count - 1);
     const TrailPoint& prev = at(*t, t->count - 2);
-    if (length_sq(p - prev.pos) >= t->desc.min_distance * t->desc.min_distance) {
+    if (length_sq(position - prev.pos) >= t->desc.min_distance * t->desc.min_distance) {
         head.age = 0.0f;
-        push(*t, p);
+        push(*t, position);
     } else {
-        head.pos = p;
+        head.pos = position;
         head.age = 0.0f;
     }
 }
 
-void trail_release(TrailHandle h) {
-    if (Trail* t = get(h)) t->attached = false;
+void trail_release(TrailHandle trail) {
+    if (Trail* t = get(trail)) t->attached = false;
 }
 
-void trail_destroy(TrailHandle h) {
-    if (Trail* t = get(h)) {
+void trail_destroy(TrailHandle trail) {
+    if (Trail* t = get(trail)) {
         t->used = false;
         t->count = 0;
     }
 }
 
-bool trail_alive(TrailHandle h) { return get(h) != nullptr; }
-
-u32 trail_point_count(TrailHandle h) {
-    const Trail* t = get(h);
-    return t ? t->count : 0;
-}
-
-u32 trail_count() {
-    u32 n = 0;
-    for (const Trail& t : tst().trails) n += t.used ? 1u : 0u;
-    return n;
-}
+bool trail_alive(TrailHandle trail) { return get(trail) != nullptr; }
 
 void trails_update(f32 dt) {
     if (!(dt > 0.0f)) return;
@@ -160,7 +139,7 @@ void build_trails(const Camera& cam) {
     Vec4 colors[kMaxTrailPoints];
     for (Trail& t : tst().trails) {
         if (!t.used || t.count < 2) continue;
-        const SpriteId sid = t.desc.sprite != kSpriteNone ? t.desc.sprite : default_sprite();
+        const SpriteId sid = t.desc.sprite != kSpriteNone ? t.desc.sprite : tst().default_sprite.get();
         const SpriteDef* def = sprite_def(sid);
         if (!def) continue;
         Bounds bb;

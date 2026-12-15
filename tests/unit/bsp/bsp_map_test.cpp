@@ -24,9 +24,9 @@ TEST_CASE("bsp: GbspWriter output layout") {
     CHECK(h.lump_count == gbsp::kLumpCount);
     CHECK(std::strcmp(h.source_name, "unit_test") == 0);
     CHECK(h.source_checksum == 0x1234);
-    for (u32 i = 0; i < gbsp::kLumpCount; ++i) {
-        CHECK(h.lumps[i].offset % 16 == 0);
-        CHECK(h.lumps[i].offset + h.lumps[i].size <= file.size());
+    for (const auto& lump : h.lumps) {
+        CHECK(lump.offset % 16 == 0);
+        CHECK(lump.offset + lump.size <= file.size());
     }
     CHECK(h.lumps[gbsp::kLumpPlanes].size == data.planes.size() * sizeof(gbsp::Plane));
     CHECK(h.lumps[gbsp::kLumpEntities].size == data.entities.size() + 1);

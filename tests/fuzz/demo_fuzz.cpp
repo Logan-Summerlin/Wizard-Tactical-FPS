@@ -245,7 +245,9 @@ std::string printable_text(grim_fuzz::Reader& in, usize max) {
     return s;
 }
 
-void generated(grim_fuzz::Reader& in) {
+// Fills g_header from the input: any versions, seeds and hashes, a printable
+// map name, MoveVars and GameRules edits, and players with unique slots.
+void generate_header(grim_fuzz::Reader& in) {
     DemoHeader& h = g_header;
     h = DemoHeader{};
     h.sim_version = in.u32();
@@ -269,11 +271,37 @@ void generated(grim_fuzz::Reader& in) {
         for (u32 j = 0; j < h.player_count; ++j) dup = dup || h.players[j].slot == p.slot;
         if (!dup) h.players[h.player_count++] = p;
     }
-    const u64 final_hash = in.u64();
-    const u32 cut = in.u32();
-    const u32 flip_at = in.u32();
-    const u8 flip = static_cast<u8>(in.u8() | 1u);
+}
 
+// One op the reader must reject; `v` picks which kind.
+DemoOp invalid_op(u8 v) {
+    DemoOp op;
+    switch (v % 3u) {
+        case 0:
+            op.type = DemoOpType::Cmd;
+            op.slot = static_cast<u8>(kMaxPlayers + v % (256u - kMaxPlayers));
+            break;
+        case 1:
+            op.type = DemoOpType::AddPlayer;
+            op.team = static_cast<u8>(kTeamCount + v % (256u - kTeamCount));
+            break;
+        default:
+            op.type = DemoOpType::FireTargets;
+            op.name.assign(std::string_view("bad\x01name", 8));
+            break;
+    }
+    return op;
+}
+
+// The ops of a generated demo (in g_ops).
+struct GeneratedOps {
+    u32 count = 0;
+    bool invalid = false;  // the last op is one the reader must reject
+    u32 tick_ends = 0;     // TickEnd ops among them
+};
+
+// Fills g_ops from the rest of the input, one op per kind byte.
+GeneratedOps generate_ops(grim_fuzz::Reader& in) {
     // Ops (valid, except optionally one invalid op that ends the list).
     u32 count = 0;
     bool invalid = false;
@@ -329,78 +357,80 @@ void generated(grim_fuzz::Reader& in) {
                 op.name.assign(printable_text(in, kDemoMaxTargetLength));
                 if (op.name.empty()) continue;  // the writer ignores empty names
                 break;
-            default: {
+            default:
                 // One op the reader must reject.
                 invalid = true;
-                const u8 v = in.u8();
-                switch (v % 3u) {
-                    case 0:
-                        op.type = DemoOpType::Cmd;
-                        op.slot = static_cast<u8>(kMaxPlayers + v % (256u - kMaxPlayers));
-                        break;
-                    case 1:
-                        op.type = DemoOpType::AddPlayer;
-                        op.team = static_cast<u8>(kTeamCount + v % (256u - kTeamCount));
-                        break;
-                    default:
-                        op.type = DemoOpType::FireTargets;
-                        op.name.assign(std::string_view("bad\x01name", 8));
-                        break;
-                }
+                op = invalid_op(in.u8());
                 break;
-            }
         }
         g_ops[count++] = op;
     }
+    return GeneratedOps{count, invalid, tick_ends};
+}
 
-    write_demo(h, g_ops, count, true, final_hash);
-    check(g_writer.ticks_written() == tick_ends);
-    const std::vector<u8> full(g_file.begin(), g_file.end());
-    const ReadResult rr = read_demo(full, &g_header2, g_read, kMaxOps + 2);
-    check(rr.opened && headers_equal(h, g_header2));
-    if (invalid) {
-        // Everything before the invalid op, then an error.
-        check(rr.error && !rr.complete && rr.count == count - 1);
-        for (u32 i = 0; i + 1 < count; ++i) check(ops_equal(g_ops[i], g_read[i]));
-        return;
-    }
-    check(!rr.error && rr.complete && rr.count == count + 1);
-    for (u32 i = 0; i < count; ++i) check(ops_equal(g_ops[i], g_read[i]));
-    check(g_read[count].type == DemoOpType::End && g_read[count].tick_count == tick_ends &&
-          g_read[count].hash == final_hash);
-
-    // A cut file: the ops that end before the cut, an error iff the cut is inside an op.
-    {
-        const usize size = full.size();
-        const usize len = cut % (size + 1);
-        const std::vector<u8> part(full.begin(), full.begin() + static_cast<std::ptrdiff_t>(len));
-        const ReadResult pr = read_demo(part, nullptr, g_read, kMaxOps + 2);
-        const usize header_size = g_header_end;
-        if (len < header_size) {
-            check(!pr.opened);
+// A cut file: the ops that end before the cut, an error iff the cut is inside an op.
+// `full` is the complete file of `count` ops that write_demo just wrote.
+void check_cut_file(const std::vector<u8>& full, u32 cut, u32 count) {
+    const usize size = full.size();
+    const usize len = cut % (size + 1);
+    const std::vector<u8> part(full.begin(), full.begin() + static_cast<std::ptrdiff_t>(len));
+    const ReadResult pr = read_demo(part, nullptr, g_read, kMaxOps + 2);
+    const usize header_size = g_header_end;
+    if (len < header_size) {
+        check(!pr.opened);
+    } else {
+        check(pr.opened);
+        u32 whole = 0;
+        bool boundary = len == header_size;
+        for (u32 i = 0; i < count; ++i) {
+            if (g_op_end[i] <= len) ++whole;
+            boundary = boundary || g_op_end[i] == len;
+        }
+        if (len == size) {
+            check(pr.complete && pr.count == count + 1);
         } else {
-            check(pr.opened);
-            u32 whole = 0;
-            bool boundary = len == header_size;
-            for (u32 i = 0; i < count; ++i) {
-                if (g_op_end[i] <= len) ++whole;
-                boundary = boundary || g_op_end[i] == len;
-            }
-            if (len == size) {
-                check(pr.complete && pr.count == count + 1);
-            } else {
-                check(!pr.complete && pr.count == whole && pr.error == !boundary);
-                for (u32 i = 0; i < whole; ++i) check(ops_equal(g_ops[i], g_read[i]));
-            }
+            check(!pr.complete && pr.count == whole && pr.error == !boundary);
+            for (u32 i = 0; i < whole; ++i) check(ops_equal(g_ops[i], g_read[i]));
         }
     }
+}
 
-    // A flipped byte: anything but a crash (a flip can even make another valid demo).
+// A flipped byte: anything but a crash (a flip can even make another valid demo).
+void check_flipped_byte(const std::vector<u8>& full, u32 flip_at, u8 flip) {
     if (!full.empty()) {
         std::vector<u8> bad(full);
         bad[flip_at % bad.size()] = static_cast<u8>(bad[flip_at % bad.size()] ^ flip);
         (void)read_demo(bad, nullptr, g_read, kMaxOps + 2);
     }
+}
+
+void generated(grim_fuzz::Reader& in) {
+    generate_header(in);
+    const DemoHeader& h = g_header;
+    const u64 final_hash = in.u64();
+    const u32 cut = in.u32();
+    const u32 flip_at = in.u32();
+    const u8 flip = static_cast<u8>(in.u8() | 1u);
+    const GeneratedOps ops = generate_ops(in);
+
+    write_demo(h, g_ops, ops.count, true, final_hash);
+    check(g_writer.ticks_written() == ops.tick_ends);
+    const std::vector<u8> full(g_file.begin(), g_file.end());
+    const ReadResult rr = read_demo(full, &g_header2, g_read, kMaxOps + 2);
+    check(rr.opened && headers_equal(h, g_header2));
+    if (ops.invalid) {
+        // Everything before the invalid op, then an error.
+        check(rr.error && !rr.complete && rr.count == ops.count - 1);
+        for (u32 i = 0; i + 1 < ops.count; ++i) check(ops_equal(g_ops[i], g_read[i]));
+        return;
+    }
+    check(!rr.error && rr.complete && rr.count == ops.count + 1);
+    for (u32 i = 0; i < ops.count; ++i) check(ops_equal(g_ops[i], g_read[i]));
+    check(g_read[ops.count].type == DemoOpType::End && g_read[ops.count].tick_count == ops.tick_ends &&
+          g_read[ops.count].hash == final_hash);
+
+    check_cut_file(full, cut, ops.count);
+    check_flipped_byte(full, flip_at, flip);
 }
 
 // ---- Seeds --------------------------------------------------------------------------------------------------------

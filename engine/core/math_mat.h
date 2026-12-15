@@ -176,7 +176,7 @@ constexpr Mat4 transpose(const Mat4& a) {
 }
 // General inverse (cofactor expansion); identity for a singular matrix.
 Mat4 inverse(const Mat4& a);
-bool try_inverse(const Mat4& a, Mat4* out);
+bool try_inverse(const Mat4& m, Mat4* out);
 // Fast inverse for affine matrices (last row 0 0 0 1); handles scale/shear.
 Mat4 inverse_affine(const Mat4& a);
 bool nearly_equal(const Mat4& a, const Mat4& b, f32 tolerance = 1e-5f);
@@ -214,6 +214,5 @@ Quat slerp(const Quat& a, const Quat& b, f32 t);
 // Normalised linear interpolation along the shortest arc.
 Quat nlerp(const Quat& a, const Quat& b, f32 t);
 Mat3 to_mat3(const Quat& q);
-Mat4 to_mat4(const Quat& q);
 
 }  // namespace grim

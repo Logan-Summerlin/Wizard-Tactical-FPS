@@ -13,6 +13,7 @@ are recorded separately as ADRs in [docs/adr/](../adr/README.md).
 | Document | What it is | Owners | Used by |
 |---|---|---|---|
 | [architecture.md](architecture.md) | Module contract for Phases 0–1: repository layout, dependency rules, build and code conventions, coordinates and units, content flow, the map bridge, main loops, cvars, testing | Technical director | Every engineer |
+| [coding-guide.md](coding-guide.md) | How code is written here and why: priorities, KISS / DRY / YAGNI, where code goes, the C++ used in runtime code and in tools, errors, comments and names, working practice; what each rule of the general C++20 guide became and which tool checks it (ADR-0017) | Technical director, QA lead | Every engineer and agent, before the first change |
 | [core.md](core.md) | API guide to `engine/core`: errors and logging, tagged memory and budgets, containers, math, cvars and commands, console, GDF, bitstreams, RNG, time, jobs | Technical director | Every engineer |
 | [formats.md](formats.md) | Every content format: `.gbsp`, `.gpk`, `.gtex`, `.gmdl`, the map bridge (`.map`, WAD2, ericw-tools), GDF files (`.gqc`, sprites, materials, sounds); open points in the contracts | Technical director, tools engineer | Tool writers, loader writers |
 | [engine-generalization.md](engine-generalization.md) | The general-purpose engine plan mapped onto this repository: what is done, already in place, adjusted or deferred, and the next increments (ADR-0016) | Technical director, tools engineer, QA lead | Anyone extending the engine for another game |

@@ -7,6 +7,7 @@
 //
 //   #include "bench.h"
 //
+//   namespace {   // benchmarks are file-local: define them in an unnamed namespace
 //   // Workload: what real situation this models (one line or more).
 //   GRIM_BENCHMARK(bm_my_thing, "module/my_thing", "one-line workload description") {
 //       Fixture f = make_fixture();          // untimed setup (cache expensive ones in a static)
@@ -15,6 +16,7 @@
 //       }
 //       state.set_items_per_op(2000);        // optional: report ns per item too
 //   }
+//   }  // namespace
 //
 // The body is called several times (calibration, warm-up, each sample), each
 // time with a new iteration count. Only the range-for loop is timed; heap
@@ -179,8 +181,9 @@ inline void clobber_memory() {
 
 }  // namespace grim_bench
 
-// Defines and registers `static void fn(grim_bench::State& state)`; the body follows.
-#define GRIM_BENCHMARK(fn, name, workload)                                                                      \
-    static void fn(::grim_bench::State& state);                                                                 \
-    [[maybe_unused]] static const bool fn##_registered_ = ::grim_bench::register_benchmark(name, workload, fn); \
-    static void fn(::grim_bench::State& state)
+// Defines and registers `void fn(grim_bench::State& state)`; the body follows. Use it inside the
+// file's unnamed namespace, so that the function and its registration flag stay local to the file.
+#define GRIM_BENCHMARK(fn, name, workload)                                                               \
+    void fn(::grim_bench::State& state);                                                                 \
+    [[maybe_unused]] const bool fn##_registered_ = ::grim_bench::register_benchmark(name, workload, fn); \
+    void fn(::grim_bench::State& state)

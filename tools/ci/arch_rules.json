@@ -724,6 +724,17 @@
       "why": "the engine names no game (ADR-0016): window titles, the SDL application name and the per-user directory come from the host's project manifest (game.gdf, engine/core/project.h) through platform_set_app_name / platform_set_user_dir_name. Comments may still cite SPELLSTRIKE as the example consumer."
     },
     {
+      "id": "header-no-using-namespace",
+      "applies_to": [
+        "**/*.h",
+        "**/*.hpp",
+        "**/*.hh",
+        "**/*.inl"
+      ],
+      "regex": "^using\\s+namespace\\b[^;]*;",
+      "why": "a header never opens a whole namespace for every file that includes it (coding-guide.md section 6): name what the header uses inside its own namespace ('using grim::Vec3;') or qualify the names. A using-directive inside a function body, and in a .cpp file, is fine."
+    },
+    {
       "id": "shared-no-cvars",
       "applies_to": [
         "game/shared/**"

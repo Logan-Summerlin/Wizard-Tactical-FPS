@@ -16,6 +16,8 @@ namespace {
 
 // ---- Schema ------------------------------------------------------------------------------------------
 
+// One-letter names keep the field tables below readable as two columns.
+// NOLINTBEGIN(readability-identifier-naming): table shorthand, used only in this file's schema tables
 constexpr DumpClass X = DumpClass::Exact;
 constexpr DumpClass P = DumpClass::Position;
 constexpr DumpClass V = DumpClass::Velocity;
@@ -24,6 +26,7 @@ constexpr DumpClass Q = DumpClass::Amount;
 constexpr DumpClass F = DumpClass::Fraction;
 constexpr DumpClass T = DumpClass::Time;
 constexpr DumpClass I = DumpClass::Info;
+// NOLINTEND(readability-identifier-naming)
 
 struct FieldSpec {
     const char* name;

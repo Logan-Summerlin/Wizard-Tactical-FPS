@@ -35,14 +35,12 @@ struct Error : std::runtime_error {
 std::string format(const char* fmt, ...) GRIM_PRINTF_FMT(1, 2);
 
 // Diagnostics. note() prints to stdout unless quiet; warn() prints
-// "warning: ..." to stderr and counts. Tests can capture warnings.
+// "warning: ..." to stderr. Tests can capture warnings.
 void note(const char* fmt, ...) GRIM_PRINTF_FMT(1, 2);
 void warn(const char* fmt, ...) GRIM_PRINTF_FMT(1, 2);
 void set_quiet(bool quiet);
 bool quiet();
-int warning_count();
-void reset_warning_count();
-// While set, warnings are appended to *sink (and still counted).
+// While set, warnings are appended to *sink.
 void set_warning_capture(std::vector<std::string>* sink);
 
 // Files (throw Error on failure).

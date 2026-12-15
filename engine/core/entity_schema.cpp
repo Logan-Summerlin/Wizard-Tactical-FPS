@@ -1,3 +1,5 @@
+// Entity schema: parser for entities.gdf and the checks of map entities
+// against it (see entity_schema.h).
 #include "engine/core/entity_schema.h"
 
 #include <cmath>
@@ -238,117 +240,151 @@ private:
 
     bool parse_bool_value(const GdfNode& n, bool* out) const { return plain(n, 1) && parse_bool(n.value(0), out); }
 
+    // The keys a class block may hold only once (size and color record that in
+    // the class itself).
+    struct ClassKeysSeen {
+        bool base = false;
+        bool help = false;
+        bool model = false;
+        bool hidden = false;
+    };
+
     Status parse_class(const GdfNode& n, std::string_view section) {
         SchemaClass cls;
         cls.line = n.line;
         cls.section = section;
         const bool is_base = n.key == "base";
+        GRIM_TRY(parse_class_header(n, is_base, &cls));
+
+        cls.first_base = static_cast<u32>(s_.bases_.size());
+        cls.first_field = static_cast<u32>(s_.fields_.size());
+        cls.first_flag = static_cast<u32>(s_.flags_.size());
+        ClassKeysSeen seen;
+        for (const GdfNode& c : n.children()) GRIM_TRY(parse_class_key(c, is_base, &cls, &seen));
+        cls.base_count = static_cast<u32>(s_.bases_.size()) - cls.first_base;
+        flatten_ancestors(&cls);
+        cls.field_count = static_cast<u32>(s_.fields_.size()) - cls.first_field;
+        cls.flag_count = static_cast<u32>(s_.flags_.size()) - cls.first_flag;
+        s_.classes_.push_back(cls);
+        return {};
+    }
+
+    // The statement that opens a class, 'base <Name> {' or
+    // 'class <name> point|solid {': sets the kind and the name of `cls`.
+    Status parse_class_header(const GdfNode& n, bool is_base, SchemaClass* cls) const {
         if (is_base) {
             if (n.value_count() != 1 || !n.has_block || n.has_list) return error(n, "expects 'base <Name> { ... }'");
-            cls.kind = SchemaClassKind::Base;
+            cls->kind = SchemaClassKind::Base;
         } else {
             if (n.value_count() != 2 || !n.has_block || n.has_list) {
                 return error(n, "expects 'class <name> point|solid { ... }'");
             }
             if (n.value(1) == "point") {
-                cls.kind = SchemaClassKind::Point;
+                cls->kind = SchemaClassKind::Point;
             } else if (n.value(1) == "solid") {
-                cls.kind = SchemaClassKind::Solid;
+                cls->kind = SchemaClassKind::Solid;
             } else {
                 return error(n, "kind must be 'point' or 'solid'");
             }
         }
-        cls.name = n.value(0);
-        if (!is_name(cls.name)) return error(n, "name must be [A-Za-z_][A-Za-z0-9_]* (63 max)");
-        if (s_.find_class(cls.name)) return error(n, "class or base defined twice");
+        cls->name = n.value(0);
+        if (!is_name(cls->name)) return error(n, "name must be [A-Za-z_][A-Za-z0-9_]* (63 max)");
+        if (s_.find_class(cls->name)) return error(n, "class or base defined twice");
+        return {};
+    }
 
-        cls.first_base = static_cast<u32>(s_.bases_.size());
-        cls.first_field = static_cast<u32>(s_.fields_.size());
-        cls.first_flag = static_cast<u32>(s_.flags_.size());
-        bool seen_base = false;
-        bool seen_help = false;
-        bool seen_model = false;
-        bool seen_hidden = false;
-        for (const GdfNode& c : n.children()) {
-            if (c.key == "base") {
-                if (seen_base) return error(c, "repeated key");
-                seen_base = true;
-                if (c.value_count() == 0 || c.has_block || c.has_list)
-                    return error(c, "expects one or more base names");
-                for (const std::string_view b : c.values) {
-                    const SchemaClass* bc = s_.find_class(b);
-                    if (!bc || bc->kind != SchemaClassKind::Base) return error(c, "names a base not defined above");
-                    for (u32 i = cls.first_base; i < s_.bases_.size(); ++i) {
-                        if (s_.classes_[s_.bases_[i]].name == b) return error(c, "lists a base twice");
-                    }
-                    s_.bases_.push_back(static_cast<u32>(bc - s_.classes_.data()));
-                }
-            } else if (c.key == "help") {
-                if (seen_help) return error(c, "repeated key");
-                seen_help = true;
-                if (!plain(c, 1) || !is_fgd_text(c.value(0))) return error(c, "expects one string without quotes");
-                cls.help = c.value(0);
-            } else if (c.key == "size") {
-                if (cls.has_size) return error(c, "repeated key");
-                if (!plain(c, 6)) return error(c, "expects six integers: mins xyz maxs xyz");
-                for (usize i = 0; i < 6; ++i) {
-                    i32 v = 0;
-                    if (!parse_i32(c.value(i), &v)) return error(c, "expects six integers: mins xyz maxs xyz");
-                    cls.size[i] = c.value(i);
-                }
-                cls.has_size = true;
-            } else if (c.key == "color") {
-                if (cls.has_color) return error(c, "repeated key");
-                if (!plain(c, 3)) return error(c, "expects three integers 0-255");
-                for (usize i = 0; i < 3; ++i) {
-                    i32 v = 0;
-                    if (!parse_i32(c.value(i), &v) || v < 0 || v > 255) return error(c, "expects three integers 0-255");
-                    cls.color[i] = c.value(i);
-                }
-                cls.has_color = true;
-            } else if (c.key == "editor_model") {
-                if (seen_model) return error(c, "repeated key");
-                seen_model = true;
-                if (!plain(c, 1) || c.value(0).empty()) return error(c, "expects one expression string");
-                for (const char ch : c.value(0)) {
-                    if (ch == '\n' || ch == '\r' || ch == '(' || ch == ')')
-                        return error(c, "expression may not contain newlines or parentheses");
-                }
-                cls.editor_model = c.value(0);
-            } else if (c.key == "hidden") {
-                if (is_base) return error(c, "base classes are never offered by the editor");
-                if (seen_hidden) return error(c, "repeated key");
-                seen_hidden = true;
-                if (!parse_bool_value(c, &cls.hidden)) return error(c, "expects true or false");
-            } else if (c.key == "field") {
-                GRIM_TRY(parse_field(c, cls));
-            } else if (c.key == "flag") {
-                GRIM_TRY(parse_flag(c, cls));
-            } else {
-                return error(c, "unknown key (expected base, help, size, color, editor_model, hidden, field or flag)");
+    // One statement of a class block.
+    Status parse_class_key(const GdfNode& c, bool is_base, SchemaClass* cls, ClassKeysSeen* seen) {
+        if (c.key == "base") return parse_class_bases(c, *cls, seen);
+        const Result<bool> handled = parse_class_editor_key(c, is_base, cls, seen);
+        GRIM_TRY(handled);
+        if (handled.value()) return {};
+        if (c.key == "field") return parse_field(c, *cls);
+        if (c.key == "flag") return parse_flag(c, *cls);
+        return error(c, "unknown key (expected base, help, size, color, editor_model, hidden, field or flag)");
+    }
+
+    // 'base <Name>...' inside a class block: appends the class indices of the
+    // named bases to the schema's base table.
+    Status parse_class_bases(const GdfNode& c, const SchemaClass& cls, ClassKeysSeen* seen) {
+        if (seen->base) return error(c, "repeated key");
+        seen->base = true;
+        if (c.value_count() == 0 || c.has_block || c.has_list) return error(c, "expects one or more base names");
+        for (const std::string_view b : c.values) {
+            const SchemaClass* bc = s_.find_class(b);
+            if (!bc || bc->kind != SchemaClassKind::Base) return error(c, "names a base not defined above");
+            for (u32 i = cls.first_base; i < s_.bases_.size(); ++i) {
+                if (s_.classes_[s_.bases_[i]].name == b) return error(c, "lists a base twice");
             }
+            s_.bases_.push_back(static_cast<u32>(bc - s_.classes_.data()));
         }
-        cls.base_count = static_cast<u32>(s_.bases_.size()) - cls.first_base;
-        // Flatten the inheritance once: each base, then its own ancestor list
-        // (already flat, bases are defined earlier), skipping classes seen.
-        cls.first_ancestor = static_cast<u32>(s_.ancestors_.size());
+        return {};
+    }
+
+    // The keys that say how the editor shows the class: help, size, color,
+    // editor_model and hidden. Returns false when `c` is none of them.
+    Result<bool> parse_class_editor_key(const GdfNode& c, bool is_base, SchemaClass* cls, ClassKeysSeen* seen) const {
+        if (c.key == "help") {
+            if (seen->help) return error(c, "repeated key");
+            seen->help = true;
+            if (!plain(c, 1) || !is_fgd_text(c.value(0))) return error(c, "expects one string without quotes");
+            cls->help = c.value(0);
+        } else if (c.key == "size") {
+            if (cls->has_size) return error(c, "repeated key");
+            if (!plain(c, 6)) return error(c, "expects six integers: mins xyz maxs xyz");
+            for (usize i = 0; i < 6; ++i) {
+                i32 v = 0;
+                if (!parse_i32(c.value(i), &v)) return error(c, "expects six integers: mins xyz maxs xyz");
+                cls->size[i] = c.value(i);
+            }
+            cls->has_size = true;
+        } else if (c.key == "color") {
+            if (cls->has_color) return error(c, "repeated key");
+            if (!plain(c, 3)) return error(c, "expects three integers 0-255");
+            for (usize i = 0; i < 3; ++i) {
+                i32 v = 0;
+                if (!parse_i32(c.value(i), &v) || v < 0 || v > 255) return error(c, "expects three integers 0-255");
+                cls->color[i] = c.value(i);
+            }
+            cls->has_color = true;
+        } else if (c.key == "editor_model") {
+            if (seen->model) return error(c, "repeated key");
+            seen->model = true;
+            if (!plain(c, 1) || c.value(0).empty()) return error(c, "expects one expression string");
+            for (const char ch : c.value(0)) {
+                if (ch == '\n' || ch == '\r' || ch == '(' || ch == ')')
+                    return error(c, "expression may not contain newlines or parentheses");
+            }
+            cls->editor_model = c.value(0);
+        } else if (c.key == "hidden") {
+            if (is_base) return error(c, "base classes are never offered by the editor");
+            if (seen->hidden) return error(c, "repeated key");
+            seen->hidden = true;
+            if (!parse_bool_value(c, &cls->hidden)) return error(c, "expects true or false");
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    // Flattens the inheritance once: each base, then its own ancestor list
+    // (already flat, bases are defined earlier), skipping classes seen.
+    // Expects the base list of `cls` to be complete.
+    void flatten_ancestors(SchemaClass* cls) {
+        cls->first_ancestor = static_cast<u32>(s_.ancestors_.size());
         const auto add_ancestor = [&](u32 index) {
-            for (u32 i = cls.first_ancestor; i < s_.ancestors_.size(); ++i) {
+            for (u32 i = cls->first_ancestor; i < s_.ancestors_.size(); ++i) {
                 if (s_.ancestors_[i] == index) return;
             }
             s_.ancestors_.push_back(index);
         };
-        for (u32 i = cls.first_base; i < cls.first_base + cls.base_count; ++i) {
+        for (u32 i = cls->first_base; i < cls->first_base + cls->base_count; ++i) {
             const u32 b = s_.bases_[i];
             add_ancestor(b);
             const SchemaClass& bc = s_.classes_[b];
             for (u32 k = 0; k < bc.ancestor_count; ++k) add_ancestor(s_.ancestors_[bc.first_ancestor + k]);
         }
-        cls.ancestor_count = static_cast<u32>(s_.ancestors_.size()) - cls.first_ancestor;
-        cls.field_count = static_cast<u32>(s_.fields_.size()) - cls.first_field;
-        cls.flag_count = static_cast<u32>(s_.flags_.size()) - cls.first_flag;
-        s_.classes_.push_back(cls);
-        return {};
+        cls->ancestor_count = static_cast<u32>(s_.ancestors_.size()) - cls->first_ancestor;
     }
 
     Status parse_field(const GdfNode& n, const SchemaClass& cls) {
@@ -592,45 +628,45 @@ std::string_view last_value(const EntitySource& src, u32 e, std::string_view key
 
 }  // namespace
 
-SchemaValidation entity_schema_validate(const EntitySchema& schema, const EntitySource& src, SchemaDiagnosticFn fn,
+SchemaValidation entity_schema_validate(const EntitySchema& schema, const EntitySource& source, SchemaDiagnosticFn fn,
                                         void* user) {
     Reporter r{fn, user, {}};
-    const u32 count = src.entity_count();
+    const u32 count = source.entity_count();
 
     // Every name a target_source field declares, for the target check.
     Array<std::string_view> names(MemTag::Temp);
     for (u32 e = 0; e < count; ++e) {
-        const SchemaClass* cls = schema.find_class(last_value(src, e, "classname"));
+        const SchemaClass* cls = schema.find_class(last_value(source, e, "classname"));
         if (!cls) continue;
-        for (u32 p = 0; p < src.pair_count(e); ++p) {
-            const SchemaField* f = schema.find_field(*cls, src.key(e, p));
-            if (f && f->type == SchemaFieldType::TargetSource && !src.value(e, p).empty())
-                names.push_back(src.value(e, p));
+        for (u32 p = 0; p < source.pair_count(e); ++p) {
+            const SchemaField* f = schema.find_field(*cls, source.key(e, p));
+            if (f && f->type == SchemaFieldType::TargetSource && !source.value(e, p).empty())
+                names.push_back(source.value(e, p));
         }
     }
 
     for (u32 e = 0; e < count; ++e) {
-        const std::string_view cname = last_value(src, e, "classname");
+        const std::string_view cname = last_value(source, e, "classname");
         if (cname.empty()) {
-            r.report(SchemaSeverity::Error, src, e, cname, {}, "entity has no classname");
+            r.report(SchemaSeverity::Error, source, e, cname, {}, "entity has no classname");
             continue;
         }
         const SchemaClass* cls = schema.find_class(cname);
         if (!cls) {
-            r.report(SchemaSeverity::Error, src, e, cname, {}, "unknown entity class");
+            r.report(SchemaSeverity::Error, source, e, cname, {}, "unknown entity class");
             continue;
         }
         if (cls->kind == SchemaClassKind::Base) {
-            r.report(SchemaSeverity::Error, src, e, cname, {}, "a base class cannot be placed in a map");
+            r.report(SchemaSeverity::Error, source, e, cname, {}, "a base class cannot be placed in a map");
             continue;
         }
-        const u32 pairs = src.pair_count(e);
+        const u32 pairs = source.pair_count(e);
         for (u32 p = 0; p < pairs; ++p) {
-            const std::string_view key = src.key(e, p);
-            const std::string_view value = src.value(e, p);
+            const std::string_view key = source.key(e, p);
+            const std::string_view value = source.value(e, p);
             for (u32 q = p + 1; q < pairs; ++q) {
-                if (src.key(e, q) == key) {
-                    r.report(SchemaSeverity::Warning, src, e, cname, key, "key repeated; the last value wins");
+                if (source.key(e, q) == key) {
+                    r.report(SchemaSeverity::Warning, source, e, cname, key, "key repeated; the last value wins");
                     break;
                 }
             }
@@ -640,7 +676,7 @@ SchemaValidation entity_schema_validate(const EntitySchema& schema, const Entity
                 bool ok = split_words(value, xyz, 3) == 3;
                 f64 v = 0.0;
                 for (u32 i = 0; ok && i < 3; ++i) ok = parse_number(xyz[i], &v);
-                if (!ok) r.report(SchemaSeverity::Error, src, e, cname, key, "expects three numbers \"x y z\"");
+                if (!ok) r.report(SchemaSeverity::Error, source, e, cname, key, "expects three numbers \"x y z\"");
                 continue;
             }
             if (key == "model" && cls->kind == SchemaClassKind::Solid && !schema.find_field(*cls, key)) continue;
@@ -648,31 +684,31 @@ SchemaValidation entity_schema_validate(const EntitySchema& schema, const Entity
                 const u32 mask = schema.flag_mask(*cls);
                 i32 v = 0;
                 if (!parse_integer(value, &v) || v < 0) {
-                    r.report(SchemaSeverity::Error, src, e, cname, key, "expects a non-negative integer");
+                    r.report(SchemaSeverity::Error, source, e, cname, key, "expects a non-negative integer");
                 } else if ((static_cast<u32>(v) & ~mask) != 0) {
-                    r.report(SchemaSeverity::Warning, src, e, cname, key, "bits 0x%x are not declared by the class",
+                    r.report(SchemaSeverity::Warning, source, e, cname, key, "bits 0x%x are not declared by the class",
                              static_cast<u32>(v) & ~mask);
                 }
                 continue;
             }
             const SchemaField* f = schema.find_field(*cls, key);
             if (!f) {
-                r.report(SchemaSeverity::Warning, src, e, cname, key,
+                r.report(SchemaSeverity::Warning, source, e, cname, key,
                          "key is not part of the class (ignored by the game)");
                 continue;
             }
             char why[192];
             bool out_of_range = false;
             if (!entity_schema_check_value(schema, *f, value, why, sizeof(why), &out_of_range)) {
-                r.report(SchemaSeverity::Error, src, e, cname, key, "%s", why);
+                r.report(SchemaSeverity::Error, source, e, cname, key, "%s", why);
                 continue;
             }
-            if (out_of_range) r.report(SchemaSeverity::Warning, src, e, cname, key, "%s (the game clamps it)", why);
+            if (out_of_range) r.report(SchemaSeverity::Warning, source, e, cname, key, "%s (the game clamps it)", why);
             if (f->type == SchemaFieldType::TargetDestination && !value.empty()) {
                 bool found = false;
                 for (const std::string_view n : names) found = found || n == value;
                 if (!found) {
-                    r.report(SchemaSeverity::Error, src, e, cname, key, "target \"%.*s\" names no entity",
+                    r.report(SchemaSeverity::Error, source, e, cname, key, "target \"%.*s\" names no entity",
                              static_cast<int>(value.size() > 64 ? 64 : value.size()), value.data());
                 }
             }
@@ -680,9 +716,9 @@ SchemaValidation entity_schema_validate(const EntitySchema& schema, const Entity
         schema.for_each_field(*cls, [&](const SchemaField& f) {
             if (!f.required) return;
             for (u32 p = 0; p < pairs; ++p) {
-                if (src.key(e, p) == f.name) return;
+                if (source.key(e, p) == f.name) return;
             }
-            r.report(SchemaSeverity::Error, src, e, cname, f.name, "required key is missing");
+            r.report(SchemaSeverity::Error, source, e, cname, f.name, "required key is missing");
         });
     }
     return r.result;

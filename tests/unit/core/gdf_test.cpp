@@ -11,7 +11,7 @@ using namespace grim;
 namespace {
 
 // PROJECT_PLAN section 10.2, verbatim.
-const char* kItemExample = R"GDF(item stormcaller_staff {
+const char* const kItemExample = R"GDF(item stormcaller_staff {
     display_name    "Stormcaller Staff"
     slot            primary
     school          storm
@@ -48,7 +48,7 @@ const char* kItemExample = R"GDF(item stormcaller_staff {
 )GDF";
 
 // PROJECT_PLAN section 6.5, verbatim.
-const char* kMaterialExample = R"GDF(material "castle/stone_wall_03" {
+const char* const kMaterialExample = R"GDF(material "castle/stone_wall_03" {
     albedo        "textures/castle/stone_wall_03.png"
     detail        "textures/detail/stone_grain.png"   scale 8   // Medium and up
     surface       stone          // footsteps, impact effects, penetration resistance

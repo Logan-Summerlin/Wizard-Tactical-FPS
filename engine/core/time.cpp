@@ -16,7 +16,7 @@ Clock::time_point start_time() {
 
 // Capture the process start during static initialisation as well, so the
 // first explicit call does not define "zero".
-[[maybe_unused]] const Clock::time_point g_force_start = start_time();
+[[maybe_unused]] const Clock::time_point kProcessStart = start_time();
 
 }  // namespace
 

@@ -64,7 +64,7 @@ struct TempDir {
     TempDir& operator=(const TempDir&) = delete;
 };
 
-const char* kSchema = R"GDF(schema 1
+const char* const kSchema = R"GDF(schema 1
 note "demo.fgd -- test"
 note ""
 note " * indented"
@@ -104,7 +104,7 @@ class prop point {
 }
 )GDF";
 
-const char* kExpectedFgd = R"FGD(// demo.fgd -- test
+const char* const kExpectedFgd = R"FGD(// demo.fgd -- test
 //
 //  * indented
 //

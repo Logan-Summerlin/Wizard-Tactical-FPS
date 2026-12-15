@@ -162,9 +162,9 @@ grim::Status CharacterHitboxModel::load_from_model(const grim::Model& model) {
 u64 CharacterHitboxModel::hash() const {
     grim::Hasher64 h(0x484954424F584553ull);  // "HITBOXES"
     h.update(&count_, sizeof(count_));
-    for (u32 p = 0; p < kHitboxPoseCount; ++p) {
+    for (const auto& pose_boxes : boxes_) {
         for (u32 i = 0; i < count_; ++i) {
-            const ModelHitbox& m = boxes_[p][i];
+            const ModelHitbox& m = pose_boxes[i];
             const f32 v[15] = {m.center.x,  m.center.y,  m.center.z,       m.axes[0].x,      m.axes[0].y,
                                m.axes[0].z, m.axes[1].x, m.axes[1].y,      m.axes[1].z,      m.axes[2].x,
                                m.axes[2].y, m.axes[2].z, m.half_extents.x, m.half_extents.y, m.half_extents.z};

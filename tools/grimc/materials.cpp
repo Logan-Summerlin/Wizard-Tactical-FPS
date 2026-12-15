@@ -1,3 +1,4 @@
+// MaterialDb: texture name rules, material flags and texture sizes (see materials.h).
 #include "tools/grimc/materials.h"
 
 #include <set>

@@ -215,7 +215,6 @@ GameWorldConfig sv_world_config() {
 }
 
 const ItemTable& sv_items() { return state().items; }
-const RouteSet& sv_routes() { return state().routes; }
 
 // ---- Map -------------------------------------------------------------------------------------------
 

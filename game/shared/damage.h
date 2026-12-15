@@ -38,7 +38,6 @@ enum class DamageType : u8 {
     OutOfBounds,
     Count
 };
-const char* damage_type_name(DamageType type);
 
 enum DamageFlags : u32 {
     kDamageNoWard = 1u << 0,  // ignores the ward (fall damage, hazards, crush)

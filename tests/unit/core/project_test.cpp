@@ -13,7 +13,7 @@ using namespace grim;
 
 namespace {
 
-const char* kMinimal = R"GDF(manifest 1
+const char* const kMinimal = R"GDF(manifest 1
 project sandbox {
     name        "Grimoire Sandbox"
     version     "1.2.3-dev"

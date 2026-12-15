@@ -1,3 +1,4 @@
+// EntityList: parses the entity text of a map and gives typed access to the key values (see entity_list.h).
 #include "engine/bsp/entity_list.h"
 
 #include <cstring>

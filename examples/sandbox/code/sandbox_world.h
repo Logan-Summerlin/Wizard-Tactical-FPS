@@ -80,7 +80,6 @@ public:
     u32 coin_count() const { return static_cast<u32>(coins_.size()); }
     const Coin& coin(u32 i) const { return coins_[i]; }
     Vec3 runner_origin() const { return origin_; }
-    Vec3 runner_velocity() const { return velocity_; }
     bool on_ground() const { return on_ground_; }
     std::string_view title() const { return title_.view(); }  // worldspawn "message"
     // Hash of the simulation state (bit patterns; equal states, equal hashes).

@@ -32,8 +32,6 @@ struct Rgba8 {
 };
 
 constexpr Rgba8 rgba8(u8 r, u8 g, u8 b, u8 a = 255) { return Rgba8{r, g, b, a}; }
-// From 0..1 floats (clamped).
-Rgba8 rgba8f(f32 r, f32 g, f32 b, f32 a = 1.0f);
 constexpr Rgba8 with_alpha(Rgba8 c, u8 a) { return Rgba8{c.r, c.g, c.b, a}; }
 
 inline constexpr Rgba8 kRgbaWhite{255, 255, 255, 255};
@@ -50,13 +48,13 @@ enum class Draw2DMode : u8 {
 enum class Blend2D : u8 { Alpha, Additive, Opaque };
 
 // Extra text flag for draw2d_text (font.h has TEXT_COLOR_CODES).
+// NOLINTNEXTLINE(readability-identifier-naming): named like the TextFlags enumerators it is combined with
 inline constexpr u32 TEXT_SHADOW = 1u << 8;  // 1-unit black drop shadow
 
 void draw2d_set_canvas_native();
 void draw2d_set_canvas(i32 virtual_width, i32 virtual_height, Draw2DMode mode);
-// Current canvas size in canvas units and pixels per canvas unit.
+// Current canvas size in canvas units.
 Vec2 draw2d_canvas_size();
-f32 draw2d_canvas_scale();
 
 void draw2d_set_blend(Blend2D blend);
 // Clips subsequent primitives to a canvas-space rectangle.

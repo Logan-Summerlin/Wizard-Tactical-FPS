@@ -123,12 +123,6 @@ Vec3 random_unit(Rng& rng) {
     return Vec3(r * std::cos(a), r * std::sin(a), z);
 }
 
-void perpendiculars(Vec3 axis, Vec3* u, Vec3* v) {
-    const Vec3 helper = std::fabs(axis.z) < 0.9f ? Vec3(0.0f, 0.0f, 1.0f) : Vec3(1.0f, 0.0f, 0.0f);
-    *u = normalize(cross(axis, helper));
-    *v = cross(axis, *u);
-}
-
 // Uniform direction in the cone of half angle `angle_deg` around `axis`.
 Vec3 random_in_cone(Rng& rng, Vec3 axis, f32 angle_deg) {
     const f32 cos_max = std::cos(clamp(angle_deg, 0.0f, 180.0f) * kDegToRad);
@@ -136,7 +130,7 @@ Vec3 random_in_cone(Rng& rng, Vec3 axis, f32 angle_deg) {
     const f32 sn = std::sqrt(max(0.0f, 1.0f - c * c));
     const f32 phi = rng.range_f32(0.0f, kTwoPi);
     Vec3 u, v;
-    perpendiculars(axis, &u, &v);
+    perpendicular_basis(axis, &u, &v);
     return axis * c + (u * std::cos(phi) + v * std::sin(phi)) * sn;
 }
 
@@ -196,7 +190,7 @@ void emit_particles(const FxComponentDef& d, const Instance& inst, u32 count, Ve
                 break;
             case FxShape::Cone: {
                 Vec3 u, v;
-                perpendiculars(axis_vector(d, inst, rng), &u, &v);
+                perpendicular_basis(axis_vector(d, inst, rng), &u, &v);
                 const f32 r = d.radius * sc * std::sqrt(rng.next_f32());
                 const f32 a = rng.range_f32(0.0f, kTwoPi);
                 p += (u * std::cos(a) + v * std::sin(a)) * r;
@@ -239,6 +233,176 @@ void emit_particles(const FxComponentDef& d, const Instance& inst, u32 count, Ve
     }
 }
 
+// What the component types need to know about one update of one component
+// (filled by update_component).
+struct ComponentStep {
+    u32 index = 0;        // component index within the effect
+    Vec3 origin;          // world position this frame
+    f32 local = 0.0f;     // seconds since the component started
+    f32 dt = 0.0f;        // frame time
+    f32 t = 0.0f;         // 0..1 through the active phase (0 when it has no fixed length)
+    f32 fade = 1.0f;      // 1 while active, falling to 0 over fade_out
+    f32 sc = 1.0f;        // spawn scale for sizes (1 unless scale_with_spawn)
+    bool first = false;   // first update of this component
+    bool active = false;  // still in its active phase
+    bool vm = false;      // drawn with the viewmodel
+};
+
+// The update_* functions below draw or advance one component type for this
+// frame. Like update_component they return false when the component is
+// finished.
+
+bool update_sprite(const FxComponentDef& d, const Instance& inst, const CompState& cs, const ComponentStep& step) {
+    SpriteDrawDesc sd;
+    sd.sprite = d.sprite;
+    sd.origin = step.origin;
+    const f32 se = d.scale_end >= 0.0f ? d.scale_end : d.scale;
+    sd.scale = lerp(d.scale, se, step.t) * step.sc;
+    sd.rotation = cs.rotation;
+    sd.color =
+        Vec4(component_color(d, inst, step.t), component_alpha(d, inst, step.t) * step.fade * pulse(d, inst.age));
+    sd.time = step.local;
+    sd.axis = normalize_or(inst.params.direction, Vec3(1.0f, 0.0f, 0.0f));
+    sd.min_pixels = d.min_pixels;
+    sd.flags = step.vm ? SPRITE_VIEWMODEL : SPRITE_NONE;
+    if (d.axial) {
+        // Axial: the sprite def's own orientation decides; force via axis only.
+    }
+    if (sd.color.w > 0.0f) sprite_add(sd);
+    return true;
+}
+
+bool update_glow(const FxComponentDef& d, const Instance& inst, const CompState& cs, const ComponentStep& step) {
+    GlowDesc g;
+    g.id = d.occlusion ? glow_make_id(inst.seed, step.index + 1) : 0u;
+    g.origin = step.origin;
+    g.sprite = d.sprite;
+    g.color = Vec4(component_color(d, inst, step.t), component_alpha(d, inst, step.t) * step.fade * pulse(d, inst.age));
+    g.size = d.size * step.sc;
+    // Readability floor (6.11): glows never shrink below 2 px at 720p unless asked.
+    g.min_pixels = d.min_pixels > 0.0f ? d.min_pixels : 2.0f;
+    g.screen_size = d.screen_size;
+    g.fade_distance = d.fade_distance;
+    g.rotation = cs.rotation;
+    g.flags = (d.occlusion ? GLOW_NONE : GLOW_NO_OCCLUSION) | (step.vm ? GLOW_VIEWMODEL : GLOW_NONE);
+    if (g.color.w > 0.0f) glow_add(g);
+    return true;
+}
+
+// Emits the burst (`count`, on the first update) and the continuous stream
+// (`rate`, while active). Finished at once when there is no stream.
+bool update_particles(const FxComponentDef& d, const Instance& inst, CompState& cs, const ComponentStep& step,
+                      FxState& s) {
+    const f32 density = d.gameplay ? 1.0f : render_scene_particle_density();
+    if (step.first && d.count > 0) {
+        const f32 n = static_cast<f32>(d.count) * density;
+        u32 count = static_cast<u32>(n);
+        if (s.rng.next_f32() < n - static_cast<f32>(count)) ++count;
+        emit_particles(d, inst, count, step.origin, step.origin, s.rng);
+    }
+    if (d.rate > 0.0f && step.active && step.fade >= 1.0f) {
+        cs.emit_accum += d.rate * density * step.dt;
+        u32 n = static_cast<u32>(cs.emit_accum);
+        cs.emit_accum -= static_cast<f32>(n);
+        if (n > kMaxParticlesPerEmitStep) n = kMaxParticlesPerEmitStep;
+        if (n > 0) emit_particles(d, inst, n, d.along_path ? cs.last_origin : step.origin, step.origin, s.rng);
+    }
+    cs.last_origin = step.origin;
+    return d.rate > 0.0f;
+}
+
+bool update_beam(const FxComponentDef& d, const Instance& inst, const ComponentStep& step) {
+    BeamDesc b;
+    b.start = inst.start + (step.origin - inst.params.origin);
+    b.end = inst.params.has_end ? inst.params.end
+                                : b.start + normalize_or(inst.params.direction, Vec3(1.0f, 0.0f, 0.0f)) * 512.0f;
+    b.sprite = d.sprite;
+    b.width = d.width * step.sc;
+    b.color = Vec4(component_color(d, inst, step.t), component_alpha(d, inst, step.t) * step.fade * pulse(d, inst.age));
+    b.segments = d.segments;
+    b.noise = d.noise * step.sc;
+    b.noise_rate = d.noise_rate;
+    b.scroll = d.scroll;
+    b.tile_length = d.tile_length;
+    b.branches = d.branches;
+    b.branch_length = d.branch_length;
+    b.min_pixels = d.min_pixels > 0.0f ? d.min_pixels : 2.0f;
+    b.seed = inst.seed * 31u + step.index;
+    b.time = inst.age;
+    b.flags = step.vm ? BEAM_VIEWMODEL : BEAM_NONE;
+    if (d.blend == FxBlendOverride::Alpha) b.flags |= BEAM_ALPHA;
+    if (b.color.w > 0.0f) beam_add(b);
+    return true;
+}
+
+// Creates the trail on the first update, moves its head while the component
+// is active, then releases it and waits for its points to fade.
+bool update_trail(const FxComponentDef& d, const Instance& inst, CompState& cs, const ComponentStep& step) {
+    if (step.first) {
+        TrailDesc td;
+        td.sprite = d.sprite;
+        td.width_start = d.width * step.sc;
+        td.width_end = d.width_end * step.sc;
+        const Vec3 c0 = component_color(d, inst, 0.0f);
+        const Vec3 c1 = component_color(d, inst, 1.0f);
+        td.color_start = Vec4(c0, component_alpha(d, inst, 0.0f));
+        td.color_end = Vec4(c1, d.alpha_end >= 0.0f ? component_alpha(d, inst, 1.0f) : 0.0f);
+        td.life = d.life > 0.0f ? d.life : 0.4f;
+        td.min_distance = d.min_distance;
+        td.max_points = d.max_points;
+        td.min_pixels = d.min_pixels > 0.0f ? d.min_pixels : 1.5f;
+        const SpriteDef* sdef = sprite_def(d.sprite);
+        td.additive = d.blend == FxBlendOverride::Additive ||
+                      (d.blend == FxBlendOverride::Sprite &&
+                       (!sdef || sdef->render == SpriteRender::Additive || sdef->render == SpriteRender::Glow));
+        td.viewmodel = step.vm;
+        cs.trail = trail_create(td, step.origin);
+    }
+    if (!cs.trail.valid()) return false;
+    if (step.active) {
+        trail_set_head(cs.trail, step.origin);
+        return true;
+    }
+    trail_release(cs.trail);
+    const bool alive = trail_alive(cs.trail);
+    if (!alive) cs.trail = TrailHandle{};
+    return alive;
+}
+
+// One-shot: places the decal on the first update.
+bool update_decal(const FxComponentDef& d, const Instance& inst, const CompState& cs, const ComponentStep& step) {
+    if (step.first && !(inst.params.flags & FX_SPAWN_NO_DECAL)) {
+        DecalDesc dd;
+        dd.sprite = d.sprite;
+        dd.origin = inst.params.origin;
+        dd.normal = inst.params.normal;
+        dd.size = d.size * step.sc;
+        dd.depth = d.depth > 0.0f ? d.depth * step.sc : 0.0f;
+        dd.rotation = cs.rotation;
+        dd.color = Vec4(component_color(d, inst, 0.0f), component_alpha(d, inst, 0.0f));
+        dd.lifetime = d.lifetime;
+        decal_add(dd);
+    }
+    return false;
+}
+
+bool update_dlight(const FxComponentDef& d, const Instance& inst, const ComponentStep& step, FxState& s) {
+    if (inst.params.flags & FX_SPAWN_NO_DLIGHT) return step.active;
+    f32 k = step.fade * pulse(d, inst.age);
+    if (d.flicker > 0.0f) k *= 1.0f - d.flicker * s.rng.next_f32();
+    if (k > 0.0f) {
+        DynamicLight l;
+        l.origin = step.origin;
+        const f32 re = d.light_radius_end >= 0.0f ? d.light_radius_end : d.light_radius;
+        l.radius = lerp(d.light_radius, re, step.t) * (d.scale_with_spawn ? sqrt_scale(inst.params.scale) : 1.0f);
+        l.color = component_color(d, inst, step.t) * (d.intensity * k);
+        l.flags = d.dlight_flags | (step.vm ? kDLightViewmodel : 0u);
+        l.key = inst.params.owner_key;
+        if (render_add_dlight(l)) ++s.dlights_this_frame;
+    }
+    return true;
+}
+
 // Per-component update. `local` = seconds since the component started,
 // `fade` = 1 while active, falling to 0 over fade_out. Returns false when
 // the component is finished.
@@ -246,165 +410,40 @@ bool update_component(Instance& inst, u32 index, const FxComponentDef& d, f32 lo
                       f32 length, FxState& s) {
     CompState& cs = inst.comps[index];
     const u32 spawn_flags = inst.params.flags;
-    const bool vm = (spawn_flags & FX_SPAWN_VIEWMODEL) != 0;
-    const f32 sc = d.scale_with_spawn ? inst.params.scale : 1.0f;
-    const f32 t = length > 0.0f ? clamp(local / length, 0.0f, 1.0f) : 0.0f;
-    const Vec3 origin = component_origin(d, inst);
-    const bool first = !cs.started;
-    if (first) {
+    ComponentStep step;
+    step.index = index;
+    step.local = local;
+    step.dt = dt;
+    step.fade = fade;
+    step.active = active;
+    step.vm = (spawn_flags & FX_SPAWN_VIEWMODEL) != 0;
+    step.sc = d.scale_with_spawn ? inst.params.scale : 1.0f;
+    step.t = length > 0.0f ? clamp(local / length, 0.0f, 1.0f) : 0.0f;
+    step.origin = component_origin(d, inst);
+    step.first = !cs.started;
+    if (step.first) {
         cs.started = true;
-        cs.last_origin = origin;
+        cs.last_origin = step.origin;
         cs.rotation = d.random_rotation ? s.rng.range_f32(0.0f, 360.0f) : d.rotation;
     }
     switch (d.type) {
-        case FxComponentType::Sprite: {
-            SpriteDrawDesc sd;
-            sd.sprite = d.sprite;
-            sd.origin = origin;
-            const f32 se = d.scale_end >= 0.0f ? d.scale_end : d.scale;
-            sd.scale = lerp(d.scale, se, t) * sc;
-            sd.rotation = cs.rotation;
-            sd.color = Vec4(component_color(d, inst, t), component_alpha(d, inst, t) * fade * pulse(d, inst.age));
-            sd.time = local;
-            sd.axis = normalize_or(inst.params.direction, Vec3(1.0f, 0.0f, 0.0f));
-            sd.min_pixels = d.min_pixels;
-            sd.flags = vm ? SPRITE_VIEWMODEL : SPRITE_NONE;
-            if (d.axial) {
-                // Axial: the sprite def's own orientation decides; force via axis only.
-            }
-            if (sd.color.w > 0.0f) sprite_add(sd);
-            return true;
-        }
-        case FxComponentType::Glow: {
-            GlowDesc g;
-            g.id = d.occlusion ? glow_make_id(inst.seed, index + 1) : 0u;
-            g.origin = origin;
-            g.sprite = d.sprite;
-            g.color = Vec4(component_color(d, inst, t), component_alpha(d, inst, t) * fade * pulse(d, inst.age));
-            g.size = d.size * sc;
-            // Readability floor (6.11): glows never shrink below 2 px at 720p unless asked.
-            g.min_pixels = d.min_pixels > 0.0f ? d.min_pixels : 2.0f;
-            g.screen_size = d.screen_size;
-            g.fade_distance = d.fade_distance;
-            g.rotation = cs.rotation;
-            g.flags = (d.occlusion ? GLOW_NONE : GLOW_NO_OCCLUSION) | (vm ? GLOW_VIEWMODEL : GLOW_NONE);
-            if (g.color.w > 0.0f) glow_add(g);
-            return true;
-        }
-        case FxComponentType::Particles: {
-            const f32 density = d.gameplay ? 1.0f : render_scene_particle_density();
-            if (first && d.count > 0) {
-                const f32 n = static_cast<f32>(d.count) * density;
-                u32 count = static_cast<u32>(n);
-                if (s.rng.next_f32() < n - static_cast<f32>(count)) ++count;
-                emit_particles(d, inst, count, origin, origin, s.rng);
-            }
-            if (d.rate > 0.0f && active && fade >= 1.0f) {
-                cs.emit_accum += d.rate * density * dt;
-                u32 n = static_cast<u32>(cs.emit_accum);
-                cs.emit_accum -= static_cast<f32>(n);
-                if (n > kMaxParticlesPerEmitStep) n = kMaxParticlesPerEmitStep;
-                if (n > 0) emit_particles(d, inst, n, d.along_path ? cs.last_origin : origin, origin, s.rng);
-            }
-            cs.last_origin = origin;
-            return d.rate > 0.0f;
-        }
-        case FxComponentType::Beam: {
-            BeamDesc b;
-            b.start = inst.start + (origin - inst.params.origin);
-            b.end = inst.params.has_end
-                        ? inst.params.end
-                        : b.start + normalize_or(inst.params.direction, Vec3(1.0f, 0.0f, 0.0f)) * 512.0f;
-            b.sprite = d.sprite;
-            b.width = d.width * sc;
-            b.color = Vec4(component_color(d, inst, t), component_alpha(d, inst, t) * fade * pulse(d, inst.age));
-            b.segments = d.segments;
-            b.noise = d.noise * sc;
-            b.noise_rate = d.noise_rate;
-            b.scroll = d.scroll;
-            b.tile_length = d.tile_length;
-            b.branches = d.branches;
-            b.branch_length = d.branch_length;
-            b.min_pixels = d.min_pixels > 0.0f ? d.min_pixels : 2.0f;
-            b.seed = inst.seed * 31u + index;
-            b.time = inst.age;
-            b.flags = vm ? BEAM_VIEWMODEL : BEAM_NONE;
-            if (d.blend == FxBlendOverride::Alpha) b.flags |= BEAM_ALPHA;
-            if (b.color.w > 0.0f) beam_add(b);
-            return true;
-        }
-        case FxComponentType::Trail: {
-            if (first) {
-                TrailDesc td;
-                td.sprite = d.sprite;
-                td.width_start = d.width * sc;
-                td.width_end = d.width_end * sc;
-                const Vec3 c0 = component_color(d, inst, 0.0f);
-                const Vec3 c1 = component_color(d, inst, 1.0f);
-                td.color_start = Vec4(c0, component_alpha(d, inst, 0.0f));
-                td.color_end = Vec4(c1, d.alpha_end >= 0.0f ? component_alpha(d, inst, 1.0f) : 0.0f);
-                td.life = d.life > 0.0f ? d.life : 0.4f;
-                td.min_distance = d.min_distance;
-                td.max_points = d.max_points;
-                td.min_pixels = d.min_pixels > 0.0f ? d.min_pixels : 1.5f;
-                const SpriteDef* sdef = sprite_def(d.sprite);
-                td.additive = d.blend == FxBlendOverride::Additive ||
-                              (d.blend == FxBlendOverride::Sprite &&
-                               (!sdef || sdef->render == SpriteRender::Additive || sdef->render == SpriteRender::Glow));
-                td.viewmodel = vm;
-                cs.trail = trail_create(td, origin);
-            }
-            if (!cs.trail.valid()) return false;
-            if (active) {
-                trail_set_head(cs.trail, origin);
-                return true;
-            }
-            trail_release(cs.trail);
-            const bool alive = trail_alive(cs.trail);
-            if (!alive) cs.trail = TrailHandle{};
-            return alive;
-        }
-        case FxComponentType::Decal: {
-            if (first && !(spawn_flags & FX_SPAWN_NO_DECAL)) {
-                DecalDesc dd;
-                dd.sprite = d.sprite;
-                dd.origin = inst.params.origin;
-                dd.normal = inst.params.normal;
-                dd.size = d.size * sc;
-                dd.depth = d.depth > 0.0f ? d.depth * sc : 0.0f;
-                dd.rotation = cs.rotation;
-                dd.color = Vec4(component_color(d, inst, 0.0f), component_alpha(d, inst, 0.0f));
-                dd.lifetime = d.lifetime;
-                decal_add(dd);
-            }
-            return false;
-        }
-        case FxComponentType::DLight: {
-            if (spawn_flags & FX_SPAWN_NO_DLIGHT) return active;
-            f32 k = fade * pulse(d, inst.age);
-            if (d.flicker > 0.0f) k *= 1.0f - d.flicker * s.rng.next_f32();
-            if (k > 0.0f) {
-                DynamicLight l;
-                l.origin = origin;
-                const f32 re = d.light_radius_end >= 0.0f ? d.light_radius_end : d.light_radius;
-                l.radius = lerp(d.light_radius, re, t) * (d.scale_with_spawn ? sqrt_scale(inst.params.scale) : 1.0f);
-                l.color = component_color(d, inst, t) * (d.intensity * k);
-                l.flags = d.dlight_flags | (vm ? kDLightViewmodel : 0u);
-                l.key = inst.params.owner_key;
-                if (render_add_dlight(l)) ++s.dlights_this_frame;
-            }
-            return true;
-        }
+        case FxComponentType::Sprite: return update_sprite(d, inst, cs, step);
+        case FxComponentType::Glow: return update_glow(d, inst, cs, step);
+        case FxComponentType::Particles: return update_particles(d, inst, cs, step, s);
+        case FxComponentType::Beam: return update_beam(d, inst, step);
+        case FxComponentType::Trail: return update_trail(d, inst, cs, step);
+        case FxComponentType::Decal: return update_decal(d, inst, cs, step);
+        case FxComponentType::DLight: return update_dlight(d, inst, step, s);
         case FxComponentType::Shake: {
             if (s.shake_count < kMaxShakesPerFrame && d.amplitude > 0.0f) {
                 s.shakes[s.shake_count++] =
-                    Shake{origin, d.amplitude * (1.0f - t) * fade, d.radius > 0.0f ? d.radius : 512.0f};
+                    Shake{step.origin, d.amplitude * (1.0f - step.t) * step.fade, d.radius > 0.0f ? d.radius : 512.0f};
             }
             return true;
         }
         case FxComponentType::Sound: {
-            if (first && !(spawn_flags & FX_SPAWN_NO_SOUND))
-                push_sound(d.sound, origin, inst.params.owner_key, inst.def);
+            if (step.first && !(spawn_flags & FX_SPAWN_NO_SOUND))
+                push_sound(d.sound, step.origin, inst.params.owner_key, inst.def);
             return false;
         }
         case FxComponentType::Count: break;
@@ -637,11 +676,6 @@ void fx_shutdown() {
     s.instances = nullptr;
     s.initialized = false;
     s.sound_count = 0;
-}
-
-void fx_clear() {
-    fx_stop_all();
-    fs().sound_count = 0;
 }
 
 }  // namespace scene_detail

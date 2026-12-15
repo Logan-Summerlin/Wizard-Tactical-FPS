@@ -466,14 +466,14 @@ TEST_CASE("texc: alpha-tested mips preserve coverage") {
 
 TEST_CASE("texc: cube map faces sample correctly with engine directions") {
     // Six 8x8 sky faces with a unique colour per texel: R = face, G = x, B = y.
-    constexpr int N = 8;
+    constexpr int kN = 8;
     std::array<Image, 6> sky;
     for (int f = 0; f < 6; ++f) {
         Image& img = sky[static_cast<size_t>(f)];
-        img.width = img.height = N;
-        img.rgba.resize(N * N * 4);
-        for (int y = 0; y < N; ++y) {
-            for (int x = 0; x < N; ++x) {
+        img.width = img.height = kN;
+        img.rgba.resize(kN * kN * 4);
+        for (int y = 0; y < kN; ++y) {
+            for (int x = 0; x < kN; ++x) {
                 uint8_t* p = img.px(x, y);
                 p[0] = static_cast<uint8_t>(f * 40);
                 p[1] = static_cast<uint8_t>(x * 30);
@@ -538,13 +538,15 @@ TEST_CASE("texc: cube map faces sample correctly with engine directions") {
         const double mx = std::max({a[0], a[1], a[2]});
         int near = 0;
         for (double c : a) near += (mx - c) < 1e-6 ? 1 : 0;
-        auto on_edge = [](double x) { return std::fabs(x * N - std::round(x * N)) < 1e-6; };
+        auto on_edge = [](double x) { return std::fabs(x * kN - std::round(x * kN)) < 1e-6; };
         if (near > 1 || on_edge(u) || on_edge(v) || on_edge(s) || on_edge(t)) return;
         CHECK(gf == ef);  // same face axis
-        const uint8_t* want = sky[static_cast<size_t>(ef)].px(std::min(N - 1, int(u * N)), std::min(N - 1, int(v * N)));
-        const uint8_t* got = cube[static_cast<size_t>(gf)].px(std::min(N - 1, int(s * N)), std::min(N - 1, int(t * N)));
+        const uint8_t* want =
+            sky[static_cast<size_t>(ef)].px(std::min(kN - 1, int(u * kN)), std::min(kN - 1, int(v * kN)));
+        const uint8_t* got =
+            cube[static_cast<size_t>(gf)].px(std::min(kN - 1, int(s * kN)), std::min(kN - 1, int(t * kN)));
         CHECK_MESSAGE(std::memcmp(want, got, 4) == 0, "d=(" << d[0] << "," << d[1] << "," << d[2] << ") face " << ef
-                                                            << " want texel (" << int(u * N) << "," << int(v * N)
+                                                            << " want texel (" << int(u * kN) << "," << int(v * kN)
                                                             << ")");
     };
     // Named directions: forward, a little left and up -> ft left of centre, above centre.
@@ -569,7 +571,7 @@ TEST_CASE("texc: cube map faces sample correctly with engine directions") {
         check_direction(d);
     }
     // Every face centre and a dense random sweep.
-    for (int f = 0; f < 6; ++f) check_direction(conv[f].f);
+    for (const auto& face : conv) check_direction(face.f);
     std::mt19937 rng(5);
     std::normal_distribution<double> nd;
     for (int i = 0; i < 5000; ++i) {
@@ -579,14 +581,14 @@ TEST_CASE("texc: cube map faces sample correctly with engine directions") {
     // The documented per-face transforms.
     auto at = [&](int face, int x, int y) { return cube[static_cast<size_t>(face)].px(x, y); };
     auto src = [&](int face, int x, int y) { return sky[static_cast<size_t>(face)].px(x, y); };
-    for (int y = 0; y < N; ++y) {
-        for (int x = 0; x < N; ++x) {
-            CHECK(std::memcmp(at(0, x, y), src(0, y, x), 4) == 0);                  // +X: ft transposed
-            CHECK(std::memcmp(at(1, x, y), src(1, N - 1 - y, N - 1 - x), 4) == 0);  // -X: bk anti-transposed
-            CHECK(std::memcmp(at(2, x, y), src(2, x, N - 1 - y), 4) == 0);          // +Y: lf flipped vertically
-            CHECK(std::memcmp(at(3, x, y), src(3, N - 1 - x, y), 4) == 0);          // -Y: rt flipped horizontally
-            CHECK(std::memcmp(at(4, x, y), src(4, N - 1 - y, N - 1 - x), 4) == 0);  // +Z: up anti-transposed
-            CHECK(std::memcmp(at(5, x, y), src(5, y, x), 4) == 0);                  // -Z: dn transposed
+    for (int y = 0; y < kN; ++y) {
+        for (int x = 0; x < kN; ++x) {
+            CHECK(std::memcmp(at(0, x, y), src(0, y, x), 4) == 0);                    // +X: ft transposed
+            CHECK(std::memcmp(at(1, x, y), src(1, kN - 1 - y, kN - 1 - x), 4) == 0);  // -X: bk anti-transposed
+            CHECK(std::memcmp(at(2, x, y), src(2, x, kN - 1 - y), 4) == 0);           // +Y: lf flipped vertically
+            CHECK(std::memcmp(at(3, x, y), src(3, kN - 1 - x, y), 4) == 0);           // -Y: rt flipped horizontally
+            CHECK(std::memcmp(at(4, x, y), src(4, kN - 1 - y, kN - 1 - x), 4) == 0);  // +Z: up anti-transposed
+            CHECK(std::memcmp(at(5, x, y), src(5, y, x), 4) == 0);                    // -Z: dn transposed
         }
     }
     // Through the full pipeline: six faces, cube flag, square.

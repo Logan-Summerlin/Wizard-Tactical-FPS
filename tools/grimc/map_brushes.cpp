@@ -1,3 +1,4 @@
+// Collision brushes rebuilt from the .map source: polytopes, bevel planes and contents (see map_brushes.h).
 #include "tools/grimc/map_brushes.h"
 
 #include <set>

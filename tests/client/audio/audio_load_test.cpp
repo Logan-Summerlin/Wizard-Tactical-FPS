@@ -158,13 +158,13 @@ TEST_CASE("audio: sound definitions parse, validate and precache") {
     CHECK(da->priority == 8);
     CHECK(da->sound.valid());
 
-    const grim::SoundDef* db_ = grim::sound_def_get(grim::sound_def_find("test/b"));
-    REQUIRE(db_ != nullptr);
-    CHECK(db_->volume == doctest::Approx(4.0f));
-    CHECK(db_->audible == doctest::Approx(0.0f));
-    CHECK(db_->sound_class == grim::SoundClass::Objective);
-    CHECK(db_->priority == 10);
-    CHECK_FALSE(db_->loop);
+    const grim::SoundDef* def_b = grim::sound_def_get(grim::sound_def_find("test/b"));
+    REQUIRE(def_b != nullptr);
+    CHECK(def_b->volume == doctest::Approx(4.0f));
+    CHECK(def_b->audible == doctest::Approx(0.0f));
+    CHECK(def_b->sound_class == grim::SoundClass::Objective);
+    CHECK(def_b->priority == 10);
+    CHECK_FALSE(def_b->loop);
 
     CHECK(grim::sound_def_get(grim::sound_def_find("test/amb"))->sound_class == grim::SoundClass::World);
     CHECK(grim::sound_def_get(grim::sound_def_find("test/badclass"))->sound_class == grim::SoundClass::World);

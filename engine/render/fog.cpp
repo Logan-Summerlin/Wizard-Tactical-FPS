@@ -53,35 +53,35 @@ bool read_linear_fog(const EntityList& ents, u32 e, WorldFog* out) {
 
 }  // namespace
 
-void fog_parse(const EntityList& ents, const BspMap* map, WorldFog* out) {
+void fog_parse(const EntityList& entities, const BspMap* map, WorldFog* out) {
     *out = WorldFog{};
     // Linear fog: worldspawn first, then info_map_params.
-    const i32 world = ents.find_first("worldspawn");
-    if (!(world >= 0 && read_linear_fog(ents, static_cast<u32>(world), out))) {
-        const i32 params = ents.find_first("info_map_params");
-        if (params >= 0) read_linear_fog(ents, static_cast<u32>(params), out);
+    const i32 world = entities.find_first("worldspawn");
+    if (!(world >= 0 && read_linear_fog(entities, static_cast<u32>(world), out))) {
+        const i32 params = entities.find_first("info_map_params");
+        if (params >= 0) read_linear_fog(entities, static_cast<u32>(params), out);
     }
-    for (u32 e = 0; e < ents.count(); ++e) {
-        const std::string_view cls = ents.classname(e);
+    for (u32 e = 0; e < entities.count(); ++e) {
+        const std::string_view cls = entities.classname(e);
         if (cls == "env_fog_plane") {
             if (out->planes.full()) {
                 log_warn("world: more than %u env_fog_plane entities; extra ones ignored", kMaxFogPlanes);
                 continue;
             }
             FogPlane p;
-            const Vec3 o = ents.origin(e);
-            const f32 height = ents.value_f32(e, "fog_height", 48.0f);
+            const Vec3 o = entities.origin(e);
+            const f32 height = entities.value_f32(e, "fog_height", 48.0f);
             p.center = Vec2(o.x, o.y);
             p.top = o.z;
             p.bottom = o.z - (height > 1.0f ? height : 1.0f);
-            p.density = clamp(ents.value_f32(e, "fog_density", 0.01f), 0.0f, 10.0f);
-            p.radius = clamp(ents.value_f32(e, "radius", 0.0f), 0.0f, 1e6f);
-            p.max_opacity = clamp(ents.value_f32(e, "fog_max", 1.0f), 0.0f, 1.0f);
-            if (ents.has(e, "fog_color")) fog_parse_color(ents.value(e, "fog_color"), &p.color);
+            p.density = clamp(entities.value_f32(e, "fog_density", 0.01f), 0.0f, 10.0f);
+            p.radius = clamp(entities.value_f32(e, "radius", 0.0f), 0.0f, 1e6f);
+            p.max_opacity = clamp(entities.value_f32(e, "fog_max", 1.0f), 0.0f, 1.0f);
+            if (entities.has(e, "fog_color")) fog_parse_color(entities.value(e, "fog_color"), &p.color);
             out->planes.push_back(p);
         } else if (cls == "env_fog_volume") {
             if (!map) continue;
-            const i32 model = ents.model_index(e);
+            const i32 model = entities.model_index(e);
             if (model <= 0 || static_cast<u32>(model) >= map->model_count()) continue;
             if (out->volumes.full()) {
                 log_warn("world: more than %u env_fog_volume entities; extra ones ignored", kMaxFogVolumes);
@@ -91,9 +91,9 @@ void fog_parse(const EntityList& ents, const BspMap* map, WorldFog* out) {
             v.bounds = map->model_bounds(static_cast<u32>(model));
             if (v.bounds.empty()) continue;
             v.model = static_cast<u32>(model);
-            v.density = clamp(ents.value_f32(e, "fog_density", 0.002f), 0.0f, 10.0f);
-            v.max_opacity = clamp(ents.value_f32(e, "fog_max", 0.85f), 0.0f, 1.0f);
-            if (ents.has(e, "fog_color")) fog_parse_color(ents.value(e, "fog_color"), &v.color);
+            v.density = clamp(entities.value_f32(e, "fog_density", 0.002f), 0.0f, 10.0f);
+            v.max_opacity = clamp(entities.value_f32(e, "fog_max", 0.85f), 0.0f, 1.0f);
+            if (entities.has(e, "fog_color")) fog_parse_color(entities.value(e, "fog_color"), &v.color);
             out->volumes.push_back(v);
         }
     }

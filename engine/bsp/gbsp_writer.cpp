@@ -1,3 +1,4 @@
+// GbspWriter: lays out the lumps of a .gbsp file and writes it (see gbsp_writer.h).
 #include "engine/bsp/gbsp_writer.h"
 
 #include <cstring>

@@ -68,21 +68,71 @@ u32 cs_entry_bytes(u32 text_len) { return 1 + 3 + 5 + 2 + text_len; }
 
 // ---- Encoder --------------------------------------------------------------------------------------------------
 
-SnapshotEncodeResult net_write_snapshot(const SnapshotEncodeInput& in, u8* out, u32 capacity, SnapshotEntity* frame_out,
-                                        u32 frame_capacity) {
-    SnapshotEncodeResult res;
-    const u32 budget = in.budget_bytes < capacity ? in.budget_bytes : capacity;
-    grim::BitWriter w(out, budget);
+namespace {
+
+// The header as it is sent: the block flags say which optional blocks follow,
+// and a delta base that is not older than the tick, or more than kMaxDeltaBack
+// ticks old, becomes 0 (delta against the baselines).
+SnapshotHeader header_to_send(const SnapshotEncodeInput& in) {
     SnapshotHeader h = in.header;
     h.flags = static_cast<u16>(h.flags & ~(kSnapMoveVars | kSnapRules | kSnapNoPlayer));
     if (in.move_vars) h.flags |= kSnapMoveVars;
     if (in.rules) h.flags |= kSnapRules;
     if (!in.player) h.flags |= kSnapNoPlayer;
     if (h.delta_tick >= h.tick || h.tick - h.delta_tick > kMaxDeltaBack) h.delta_tick = 0;
+    return h;
+}
+
+// Number of entities of the frame `base` that are missing in the set `next`
+// (both sorted by number).
+u32 count_removals(grim::Span<const SnapshotEntity> base, grim::Span<const SnapshotEntity> next) {
+    u32 removals = 0;
+    usize bi = 0, ni = 0;
+    while (bi < base.size()) {
+        while (ni < next.size() && next[ni].number < base[bi].number) ++ni;
+        if (ni >= next.size() || next[ni].number != base[bi].number) ++removals;
+        ++bi;
+    }
+    return removals;
+}
+
+// One snapshot being encoded: what the steps of net_write_snapshot share. The
+// steps write the sections of the message in order and fill in `res`.
+struct SnapshotEncoder {
+    const SnapshotEncodeInput& in;
+    u8* out;     // start of the message (a BitMark rewinds in this buffer)
+    u32 budget;  // bytes the message may use
+    grim::BitWriter w;
+    SnapshotHeader h;  // the header as sent
+    SnapshotEncodeResult res;
+
+    SnapshotEncoder(const SnapshotEncodeInput& input, u8* buffer, u32 budget_bytes)
+        : in(input), out(buffer), budget(budget_bytes), w(buffer, budget_bytes), h(header_to_send(input)) {}
+
+    void write_fixed_part();
+    void write_config_strings();
+    void write_events();
+    u32 write_entities(SnapshotEntity* frame_out, u32 frame_capacity);
+};
+
+// The part every snapshot has: header, the settings blocks that are present,
+// config string changes and the local player. When it does not fit, the writer
+// has overflowed.
+void SnapshotEncoder::write_fixed_part() {
     write_header(w, h);
     if (in.move_vars) net_write_move_vars(w, *in.move_vars);
     if (in.rules) net_write_rules(w, *in.rules);
+    write_config_strings();
 
+    // Local player.
+    net_delta_write(w, in.base_player ? *in.base_player : net_default_player_state(),
+                    in.player ? *in.player : net_default_player_state());
+}
+
+// Writes the changed config strings and the end marker. More changes than a
+// snapshot may carry are not written at all: res.cs_overflow then tells the
+// server to send them in a reliable kSvcConfigStrings.
+void SnapshotEncoder::write_config_strings() {
     // Config strings modified in (cs_from_serial, cs_serial].
     if (in.config_strings && h.cs_serial > in.cs_from_serial) {
         const ConfigStrings& cs = *in.config_strings;
@@ -109,73 +159,67 @@ SnapshotEncodeResult net_write_snapshot(const SnapshotEncodeInput& in, u8* out, 
         }
     }
     w.write_bool(false);
+}
 
-    // Local player.
-    net_delta_write(w, in.base_player ? *in.base_player : net_default_player_state(),
-                    in.player ? *in.player : net_default_player_state());
-
-    if (w.overflowed()) return res;  // the fixed part does not fit: caller error
-
-    // Events, whole ticks at a time.
-    {
-        const usize limit_bits =
-            budget * 8u > (kEntityRoomBytes + 8u) * 8u ? budget * 8u - (kEntityRoomBytes + 8u) * 8u : 0u;
-        u32 complete = in.events_through_tick;
-        const u32 n = static_cast<u32>(in.events.size());
-        u32 i = 0;
-        u32 written = 0;
-        while (i < n) {
-            const u32 t = in.events[i].tick;
-            u32 j = i;
-            while (j < n && in.events[j].tick == t) ++j;
-            const bool in_window =
-                t > in.events_from_tick && t <= in.events_through_tick && t < h.tick && h.tick - t <= kMaxEventBack;
-            if (!in_window) {
-                i = j;
-                continue;
-            }
-            const BitMark mark(w, out);
-            bool fits = written + (j - i) <= kMaxSnapshotEvents;
-            for (u32 k = i; fits && k < j; ++k) {
-                w.write_bool(true);
-                w.write_var_u32(h.tick - t);
-                net_delta_write(w, game_event_fields(), &kZeroEvent, &in.events[k]);
-                if (w.overflowed() || w.bits_written() > limit_bits) fits = false;
-            }
-            if (!fits) {
-                mark.restore(w);
-                complete = t - 1;
-                for (u32 k = i; k < n; ++k) {
-                    if (in.events[k].tick > in.events_from_tick && in.events[k].tick <= in.events_through_tick) {
-                        ++res.events_dropped;
-                    }
-                }
-                break;
-            }
-            written += j - i;
+// Writes the candidate events of the window (events_from_tick,
+// events_through_tick], whole ticks at a time, until a tick does not fit (the
+// budget minus room for entities, or kMaxSnapshotEvents); then the end marker
+// and the newest tick whose events are complete.
+void SnapshotEncoder::write_events() {
+    const usize limit_bits =
+        budget * 8u > (kEntityRoomBytes + 8u) * 8u ? budget * 8u - (kEntityRoomBytes + 8u) * 8u : 0u;
+    u32 complete = in.events_through_tick;
+    const u32 n = static_cast<u32>(in.events.size());
+    u32 i = 0;
+    u32 written = 0;
+    while (i < n) {
+        const u32 t = in.events[i].tick;
+        u32 j = i;
+        while (j < n && in.events[j].tick == t) ++j;
+        const bool in_window =
+            t > in.events_from_tick && t <= in.events_through_tick && t < h.tick && h.tick - t <= kMaxEventBack;
+        if (!in_window) {
             i = j;
+            continue;
         }
-        if (complete < in.events_from_tick) complete = in.events_from_tick;
-        if (complete >= h.tick) complete = h.tick - 1;
-        w.write_bool(false);
-        w.write_var_u32(h.tick - complete);
-        res.events_written = written;
-        res.events_complete_tick = complete;
+        const BitMark mark(w, out);
+        bool fits = written + (j - i) <= kMaxSnapshotEvents;
+        for (u32 k = i; fits && k < j; ++k) {
+            w.write_bool(true);
+            w.write_var_u32(h.tick - t);
+            net_delta_write(w, game_event_fields(), &kZeroEvent, &in.events[k]);
+            if (w.overflowed() || w.bits_written() > limit_bits) fits = false;
+        }
+        if (!fits) {
+            mark.restore(w);
+            complete = t - 1;
+            for (u32 k = i; k < n; ++k) {
+                if (in.events[k].tick > in.events_from_tick && in.events[k].tick <= in.events_through_tick) {
+                    ++res.events_dropped;
+                }
+            }
+            break;
+        }
+        written += j - i;
+        i = j;
     }
-    if (w.overflowed()) return res;
+    if (complete < in.events_from_tick) complete = in.events_from_tick;
+    if (complete >= h.tick) complete = h.tick - 1;
+    w.write_bool(false);
+    w.write_var_u32(h.tick - complete);
+    res.events_written = written;
+    res.events_complete_tick = complete;
+}
 
-    // Entities: merge of the base frame and the new set.
+// Writes the entity section: the merge of the base frame and the new set
+// (changes, additions, removals), then the end marker. Changes and additions
+// that do not fit the budget are left out; room is kept for every removal.
+// `frame_out` receives the entity set the client holds after decoding; returns
+// its size.
+u32 SnapshotEncoder::write_entities(SnapshotEntity* frame_out, u32 frame_capacity) {
     const grim::Span<const SnapshotEntity> base = in.base_entities;
     const grim::Span<const SnapshotEntity> next = in.entities;
-    u32 removals = 0;
-    {
-        usize bi = 0, ni = 0;
-        while (bi < base.size()) {
-            while (ni < next.size() && next[ni].number < base[bi].number) ++ni;
-            if (ni >= next.size() || next[ni].number != base[bi].number) ++removals;
-            ++bi;
-        }
-    }
+    const u32 removals = count_removals(base, next);
     const usize reserve_bits = static_cast<usize>(removals) * kRemovalBits + 1 + 8;
     const usize limit_bits = budget * 8u > reserve_bits ? budget * 8u - reserve_bits : 0u;
     i32 prev_written = -1;
@@ -231,10 +275,26 @@ SnapshotEncodeResult net_write_snapshot(const SnapshotEncodeInput& in, u8* out, 
         }
     }
     w.write_bool(false);
-    if (w.overflowed()) return res;
-    res.frame_count = frame_count;
-    res.bytes = net_bytes(w);
-    return res;
+    return frame_count;
+}
+
+}  // namespace
+
+SnapshotEncodeResult net_write_snapshot(const SnapshotEncodeInput& in, u8* out, u32 capacity, SnapshotEntity* frame_out,
+                                        u32 frame_capacity) {
+    const u32 budget = in.budget_bytes < capacity ? in.budget_bytes : capacity;
+    SnapshotEncoder enc(in, out, budget);
+    enc.write_fixed_part();
+    if (enc.w.overflowed()) return enc.res;  // the fixed part does not fit: caller error
+
+    enc.write_events();
+    if (enc.w.overflowed()) return enc.res;
+
+    const u32 frame_count = enc.write_entities(frame_out, frame_capacity);
+    if (enc.w.overflowed()) return enc.res;
+    enc.res.frame_count = frame_count;
+    enc.res.bytes = net_bytes(enc.w);
+    return enc.res;
 }
 
 // ---- Decoder --------------------------------------------------------------------------------------------------------

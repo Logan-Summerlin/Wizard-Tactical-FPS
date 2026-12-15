@@ -1,4 +1,7 @@
+// .map source files: the parser and the writer (see map_file.h).
 #include "tools/grimc/map_file.h"
+
+#include <ranges>
 
 namespace grimc {
 
@@ -210,8 +213,8 @@ DPlane MapFace::plane() const {
 }
 
 std::string MapEntity::get(std::string_view key, std::string_view fallback) const {
-    for (auto it = keys.rbegin(); it != keys.rend(); ++it) {
-        if (it->first == key) return it->second;
+    for (const auto& entry : std::views::reverse(keys)) {
+        if (entry.first == key) return entry.second;
     }
     return std::string(fallback);
 }
@@ -315,7 +318,7 @@ std::string write_map(const MapFile& map, std::string_view comment) {
         for (size_t bi = 0; bi < e.brushes.size(); ++bi) {
             out += "// brush " + std::to_string(bi) + "\n{\n";
             for (const MapFace& f : e.brushes[bi].faces) {
-                for (int i = 0; i < 3; ++i) out += "( " + f.point_text[i] + " ) ";
+                for (const std::string& point : f.point_text) out += "( " + point + " ) ";
                 out += f.texture;
                 if (!f.tail.empty()) out += " " + f.tail;
                 out += "\n";

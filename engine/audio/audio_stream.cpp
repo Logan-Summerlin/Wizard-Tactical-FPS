@@ -205,18 +205,18 @@ bool stream_is_playing(u32 index) {
 
 void streams_init() {
     AudioState& s = state();
-    for (u32 i = 0; i < kStreamCount; ++i) {
-        if (!s.producers[i]) s.producers[i] = mem_new<StreamProducer>(MemTag::AudioStream);
+    for (StreamProducer*& producer : s.producers) {
+        if (!producer) producer = mem_new<StreamProducer>(MemTag::AudioStream);
     }
 }
 
 void streams_shutdown() {
     AudioState& s = state();
-    for (u32 i = 0; i < kStreamCount; ++i) {
-        if (!s.producers[i]) continue;
-        close_decoder(*s.producers[i]);
-        mem_delete(s.producers[i]);
-        s.producers[i] = nullptr;
+    for (StreamProducer*& producer : s.producers) {
+        if (!producer) continue;
+        close_decoder(*producer);
+        mem_delete(producer);
+        producer = nullptr;
     }
 }
 

@@ -100,7 +100,6 @@ enum class NetMessageType : u8 {
     Reliable,      // payload on the reliable channel
     Disconnected,  // the connection is closed (reason, text); stop using it
 };
-const char* net_message_type_name(NetMessageType type);
 
 // A message for the application, produced by process() or update().
 struct NetMessage {
@@ -213,9 +212,8 @@ public:
     const NetStats& stats() const { return stats_.stats(); }
     // Sequence number the next unreliable packet will carry.
     u16 next_sequence() const { return next_sequence_; }
-    // Newest sequence delivered from the peer (valid when has_received()).
+    // Newest sequence delivered from the peer (0 until the first packet arrives).
     u16 remote_sequence() const { return remote_sequence_; }
-    bool has_received() const { return have_remote_; }
     // Seconds since anything was received from the peer.
     f64 time_since_receive() const;
 

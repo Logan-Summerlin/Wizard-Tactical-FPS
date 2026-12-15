@@ -42,7 +42,6 @@ namespace grim {
 // logs SDL's error) on failure.
 bool platform_init();
 void platform_shutdown();
-bool platform_initialized();
 
 // ---------------------------------------------------------------------------
 // Application identity (ADR-0016)
@@ -98,16 +97,12 @@ bool window_exists();
 // Size of the back buffer in pixels (differs from the window size on HiDPI).
 // Writes 0 x 0 when there is no window or it is minimised.
 void window_drawable_size(i32* width, i32* height);
-// Window size in screen coordinates.
-void window_size(i32* width, i32* height);
 bool window_is_minimized();
 
 // Switches mode; width/height are used for Windowed (window size) and
 // Fullscreen (display mode request); <= 0 keeps the current size.
 bool window_set_mode(WindowMode mode, i32 width, i32 height);
-WindowMode window_mode();
 bool window_has_focus();
-void window_set_title(const char* title);
 
 // MSAA sample count of the window's default framebuffer (GL) or the value
 // requested at creation (D3D11, where the renderer owns the MSAA target).
@@ -119,9 +114,8 @@ i32 window_msaa_samples();
 void* window_native_handle();
 
 // Vsync preference. GL: applied immediately as the swap interval. D3D11:
-// stored; the renderer reads window_vsync() when it presents.
+// stored only; the renderer passes its own setting to Present.
 void window_set_vsync(bool enabled);
-bool window_vsync();
 
 // --- GL backend only (SOKOL_GLCORE builds; no-ops returning false/nullptr
 // --- in D3D11 builds) ------------------------------------------------------
@@ -189,12 +183,10 @@ bool relative_mouse();
 // fields turn it on; gameplay keeps it off so IMEs stay out of the way).
 void text_input_start();
 void text_input_stop();
-bool text_input_active();
 
 // Copies the clipboard text (UTF-8, truncated to cap - 1) into out. Returns
 // false when the clipboard is empty or unavailable.
 bool clipboard_get(char* out, usize cap);
-bool clipboard_set(const char* text);
 
 // ---------------------------------------------------------------------------
 // Paths and dialogs

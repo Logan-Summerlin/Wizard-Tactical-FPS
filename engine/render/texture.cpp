@@ -22,10 +22,11 @@ Cvar r_anisotropy("r_anisotropy", "1", CVAR_ARCHIVE, "Anisotropic filtering 1..1
                   16.0f);
 Cvar r_lightmap_filter("r_lightmap_filter", "1", CVAR_ARCHIVE,
                        "Lightmap filtering: 0 nearest (chunky luxels), 1 bilinear", 0.0f, 1.0f);
-static Cvar r_force_bc_decode("r_force_bc_decode", "0", CVAR_DEVELOPER,
-                              "Decode BC textures on the CPU even when the GPU supports them (testing)", 0.0f, 1.0f);
 
 namespace {
+
+Cvar r_force_bc_decode("r_force_bc_decode", "0", CVAR_DEVELOPER,
+                       "Decode BC textures on the CPU even when the GPU supports them (testing)", 0.0f, 1.0f);
 
 constexpr u32 kMaxTextures = 4096;
 constexpr usize kMaxNameLength = 128;
@@ -437,7 +438,7 @@ Handle load_source_cube(const char* key, u32 flags, MemTag tag, bool* found) {
     for (i32 m = 0; m < mips; ++m) {
         const i32 ms = (size >> m) > 0 ? (size >> m) : 1;
         const usize bytes = static_cast<usize>(ms) * static_cast<usize>(ms) * 4;
-        for (int f = 0; f < 6; ++f) packed.append(Span<const u8>(chains[f].data() + face_offset, bytes));
+        for (const auto& chain : chains) packed.append(Span<const u8>(chain.data() + face_offset, bytes));
         face_offset += bytes;
     }
     GpuTextureDesc d;
@@ -945,8 +946,6 @@ void texture_release(TextureHandle texture) {
     if (r->info.refcount == 0) destroy_record(to_internal(texture));
 }
 
-bool texture_valid(TextureHandle texture) { return record(texture) != nullptr; }
-
 const TextureInfo* texture_info(TextureHandle texture) {
     TextureRecord* r = record(texture);
     return r ? &r->info : nullptr;
@@ -979,6 +978,5 @@ sg_sampler render_sampler(SamplerKind kind) {
 }
 
 u32 render_sampler_generation() { return ts().sampler_generation; }
-i32 render_texture_filter_mode() { return parse_filter_mode(); }
 
 }  // namespace grim

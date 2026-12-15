@@ -63,11 +63,20 @@ SpriteId resolve_sprite(Ctx& c, const GdfNode& n) {
     return id;
 }
 
-// One key of a component block. Returns false for an unknown key.
-bool parse_key(Ctx& c, const GdfNode& k, FxComponentDef& d) {
+// Reads the numbers of one key: f(i, fallback) is value `i` of the key, or
+// `fallback` when it is missing or not finite.
+struct FiniteValues {
+    const GdfNode& k;
+    f32 operator()(usize i, f32 fallback) const { return finite_or(k.value_f32(i, fallback), fallback); }
+};
+
+// The parse_*_key functions below each know one group of component keys.
+// They return false when the key is not one of theirs.
+
+// Keys shared by the component types: timing, placement, sprite, colour and blending.
+bool parse_common_key(Ctx& c, const GdfNode& k, FxComponentDef& d) {
     const std::string_view key = k.key;
-    auto f = [&](usize i, f32 fallback) { return finite_or(k.value_f32(i, fallback), fallback); };
-    // Common
+    const FiniteValues f{k};
     if (key == "delay") d.delay = max(f(0, 0.0f), 0.0f);
     else if (key == "duration") d.duration = max(f(0, 0.0f), 0.0f);
     else if (key == "fade_out") d.fade_out = max(f(0, 0.0f), 0.0f);
@@ -89,9 +98,15 @@ bool parse_key(Ctx& c, const GdfNode& k, FxComponentDef& d) {
         else if (v == "alpha") d.blend = FxBlendOverride::Alpha;
         else if (v == "sprite") d.blend = FxBlendOverride::Sprite;
         else warn(c, k.line, "unknown blend", v);
-    }
-    // Sprite / glow
-    else if (key == "scale") {
+    } else return false;
+    return true;
+}
+
+// Sprite and glow keys (`size` is also the decal size and the particle size).
+bool parse_sprite_glow_key(const GdfNode& k, FxComponentDef& d) {
+    const std::string_view key = k.key;
+    const FiniteValues f{k};
+    if (key == "scale") {
         d.scale = max(f(0, 1.0f), 0.0f);
         if (k.value_count() > 1) d.scale_end = f(1, -1.0f);
     } else if (key == "scale_end") d.scale_end = f(0, -1.0f);
@@ -110,10 +125,15 @@ bool parse_key(Ctx& c, const GdfNode& k, FxComponentDef& d) {
     else if (key == "pulse") {
         d.pulse_hz = max(f(0, 0.0f), 0.0f);
         d.pulse_amount = clamp(f(1, 0.5f), 0.0f, 1.0f);
-    }
-    // Particles
-    else if (key == "count")
-        d.count = static_cast<u16>(clamp(k.value_i32(0, 0), 0, 1024));
+    } else return false;
+    return true;
+}
+
+// Particle emitter keys (`radius` is also the dynamic light radius, `life` the trail point life).
+bool parse_particle_key(Ctx& c, const GdfNode& k, FxComponentDef& d) {
+    const std::string_view key = k.key;
+    const FiniteValues f{k};
+    if (key == "count") d.count = static_cast<u16>(clamp(k.value_i32(0, 0), 0, 1024));
     else if (key == "rate") d.rate = clamp(f(0, 0.0f), 0.0f, 4096.0f);
     else if (key == "shape") {
         const std::string_view v = k.value(0);
@@ -158,8 +178,16 @@ bool parse_key(Ctx& c, const GdfNode& k, FxComponentDef& d) {
     else if (key == "along_path") d.along_path = k.value_bool(0, true);
     else if (key == "gameplay") d.gameplay = k.value_bool(0, true);
     else if (key == "cosmetic") d.cosmetic = k.value_bool(0, true);
+    else return false;
+    return true;
+}
+
+// Beam and trail keys.
+bool parse_beam_trail_key(const GdfNode& k, FxComponentDef& d) {
+    const std::string_view key = k.key;
+    const FiniteValues f{k};
     // Beam
-    else if (key == "width") {
+    if (key == "width") {
         d.width = max(f(0, 8.0f), 0.0f);
         if (k.value_count() > 1) d.width_end = max(f(1, 0.0f), 0.0f);
     } else if (key == "segments") d.segments = static_cast<u16>(clamp(k.value_i32(0, 12), 1, 64));
@@ -172,8 +200,16 @@ bool parse_key(Ctx& c, const GdfNode& k, FxComponentDef& d) {
     // Trail
     else if (key == "min_distance") d.min_distance = max(f(0, 12.0f), 0.5f);
     else if (key == "max_points") d.max_points = static_cast<u16>(clamp(k.value_i32(0, 32), 2, 32));
+    else return false;
+    return true;
+}
+
+// Decal and dynamic light keys.
+bool parse_decal_dlight_key(Ctx& c, const GdfNode& k, FxComponentDef& d) {
+    const std::string_view key = k.key;
+    const FiniteValues f{k};
     // Decal
-    else if (key == "depth") d.depth = max(f(0, 0.0f), 0.0f);
+    if (key == "depth") d.depth = max(f(0, 0.0f), 0.0f);
     else if (key == "lifetime") d.lifetime = f(0, -1.0f);
     // DLight
     else if (key == "intensity") d.intensity = max(f(0, 1.0f), 0.0f);
@@ -186,15 +222,27 @@ bool parse_key(Ctx& c, const GdfNode& k, FxComponentDef& d) {
             else if (v == "no_models") d.dlight_flags |= kDLightNoModels;
             else warn(c, k.line, "unknown dlight flag", v);
         }
-    }
+    } else return false;
+    return true;
+}
+
+// Camera shake and sound keys.
+bool parse_shake_sound_key(const GdfNode& k, FxComponentDef& d) {
+    const std::string_view key = k.key;
+    const FiniteValues f{k};
     // Shake
-    else if (key == "amplitude")
-        d.amplitude = max(f(0, 0.0f), 0.0f);
+    if (key == "amplitude") d.amplitude = max(f(0, 0.0f), 0.0f);
     else if (key == "frequency") d.frequency = max(f(0, 20.0f), 0.0f);
     // Sound
     else if (key == "name") str_copy(d.sound, sizeof(d.sound), k.value(0));
     else return false;
     return true;
+}
+
+// One key of a component block. Returns false for an unknown key.
+bool parse_key(Ctx& c, const GdfNode& k, FxComponentDef& d) {
+    return parse_common_key(c, k, d) || parse_sprite_glow_key(k, d) || parse_particle_key(c, k, d) ||
+           parse_beam_trail_key(k, d) || parse_decal_dlight_key(c, k, d) || parse_shake_sound_key(k, d);
 }
 
 // Effective duration rules (see fx_defs.h).

@@ -70,19 +70,6 @@ const char* net_connection_state_name(NetConnectionState state) {
     return "invalid";
 }
 
-const char* net_message_type_name(NetMessageType type) {
-    switch (type) {
-        case NetMessageType::None: return "none";
-        case NetMessageType::ClientHello: return "client hello";
-        case NetMessageType::Connected: return "connected";
-        case NetMessageType::Rejected: return "rejected";
-        case NetMessageType::Unreliable: return "unreliable";
-        case NetMessageType::Reliable: return "reliable";
-        case NetMessageType::Disconnected: return "disconnected";
-    }
-    return "invalid";
-}
-
 // ---------------------------------------------------------------------------
 // Lifetime
 // ---------------------------------------------------------------------------
@@ -512,7 +499,7 @@ bool NetConnection::handle_unreliable(const u8* data, u32 size, NetMessage* out)
     return true;
 }
 
-void NetConnection::process_acks(u16 ack, u32 ack_bits, u8 ack_delay, f64 t) {
+void NetConnection::process_acks(u16 ack, u32 ack_bits, u8 ack_delay_quarter_ms, f64 now) {
     if (!any_sent_) return;
     const u16 last_sent = static_cast<u16>(next_sequence_ - 1u);
     if (net_sequence_newer(ack, last_sent)) {
@@ -525,7 +512,7 @@ void NetConnection::process_acks(u16 ack, u32 ack_bits, u8 ack_delay, f64 t) {
         SentRecord& record = sent_[sequence % kNetSentHistory];
         if (!record.valid || record.sequence != sequence || record.resolved) continue;
         if (i < 0) {
-            f64 rtt = (t - record.send_time) - static_cast<f64>(ack_delay) * kAckDelayUnit;
+            f64 rtt = (now - record.send_time) - static_cast<f64>(ack_delay_quarter_ms) * kAckDelayUnit;
             if (rtt < 0.0) rtt = 0.0;
             stats_.on_rtt_sample(rtt);
         }

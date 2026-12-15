@@ -28,7 +28,6 @@ struct DebugState {
     StreamBuffer streams[2];
     u32 lines[2] = {};
     u64 frame[2] = {~0ull, ~0ull};  // render frame the line counts belong to
-    u32 last_total = 0;
     RenderStageId stage = 0;
 };
 
@@ -45,7 +44,6 @@ void stage_debug3d(const RenderFrame& frame, void* user) {
         if (s.frame[m] != frame.index) s.lines[m] = 0;  // stale count from a frame without this stage
         total += s.lines[m];
     }
-    s.last_total = total;
     if (!frame.view || total == 0) return;
     const RenderView& view = *frame.view;
     debug_vs_params_t vs{};
@@ -128,7 +126,6 @@ void debug_draw_shutdown() {
     s.shader = sg_shader{};
     s.lines[0] = s.lines[1] = 0;
     s.frame[0] = s.frame[1] = ~0ull;
-    s.last_total = 0;
     s.stage = 0;
     s.initialized = false;
 }
@@ -203,7 +200,5 @@ void debug_circle(Vec3 center, Vec3 axis, f32 radius, Rgba8 color, u32 segments,
         prev = p;
     }
 }
-
-u32 debug_draw_line_count() { return dd().last_total; }
 
 }  // namespace grim

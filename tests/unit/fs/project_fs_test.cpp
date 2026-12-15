@@ -17,7 +17,7 @@ grim::Status init_base(const TempDir& dir) {
     return grim::fs_init(config);
 }
 
-const char* kManifest = "manifest 1\nproject demo {\n    name \"Demo\"\n    version \"3\"\n    engine_api 1\n}\n";
+const char* const kManifest = "manifest 1\nproject demo {\n    name \"Demo\"\n    version \"3\"\n    engine_api 1\n}\n";
 
 }  // namespace
 

@@ -123,8 +123,8 @@ tree against it. The differences, and what happens to each:
 |---|---|---|
 | `engine/render` depends on `engine/platform` (`grim_render DEPS grim_platform`; `render.cpp` and both backends include `platform.h`). The sketch had platform used by `game/client` only | the window, the GL context and the D3D11 device belong to the platform layer; the render backends need them for the swapchain and present | accepted (rule `layer-render`) |
 | `engine/bsp` does not use `engine/fs`, and `engine/collision` does not use `engine/bsp` (both link `grim_core` only). The sketch had `fs <- bsp` and `bsp <- collision` | `BspMap::load` takes a byte span; the game hands `CollisionWorld::build` the collision lumps of a loaded map ([collision.md](collision.md) §1) | accepted. `arch_rules.json` still permits both edges; an include would fail `cmake-include-unlinked` until the CMake dependency is added |
-| `grimc` does not use `engine/collision`. The sketch had `collision <- grimc (light grid)` | the light grid traces its own double-precision brushes (`tools/grimc/brush_trace.h`); grimc uses `engine/bsp` (writer, loader self-check, `validate`) | `grim_collision` and `grim_fs` are still linked but unused; can be dropped from `tools/CMakeLists.txt` |
-| Declared but unused links: `texc` -> `grim_core`, `grim_fs` (includes only `engine/formats/gtex.h`); `modelc` -> `grim_fs`; `game_shared` -> `grim_fs`; `game_client` -> `grim_platform` (`game/client` includes no platform header; `apps/spellstrike` does and links it through `game_client`); `modelview` -> `grim_audio`; `movelab` -> `game_server` | left over from earlier code or added for future use | harmless (`check_arch` checks includes against links, not the reverse); remove when the CMake files are next touched |
+| `grimc` does not use `engine/collision`. The sketch had `collision <- grimc (light grid)` | the light grid traces its own double-precision brushes (`tools/grimc/brush_trace.h`); grimc uses `engine/bsp` (writer, loader self-check, `validate`) | accepted: `grimc` links `grim_core` and `grim_bsp` only. Its unit tests link `grim_collision` themselves (`map_property_test` traces the compiled collision lumps with the engine) |
+| `texc` links `grim_formats` only (it includes just `engine/formats/gtex.h`) | the texture compiler writes the container format and needs no engine code | accepted. Targets declare the modules whose headers they include and nothing more ([coding-guide.md](coding-guide.md) §5); `check_arch` checks includes against links, not the reverse, so an unused link is found by review |
 | `movelab` (a tool) links `game_shared` (pmove) | Spike B runs pmove headless against compiled maps ([spike-b.md](spike-b.md)) | accepted (rule `layer-tool-movelab`); it still may not link anything graphical (`link-tools-no-graphics`) |
 | `apps/modelview` links render, audio and platform but no game code | engine development tool for models and effects ([render-models-fx.md](render-models-fx.md)) | accepted (rule `layer-app-modelview`) |
 | `game/client` links `game/server` | the client runs the listen server in process (section 8, [client.md](client.md)) | accepted (rule `layer-game-client`) |
@@ -180,6 +180,10 @@ tree against it. The differences, and what happens to each:
 
 ## 4. Code conventions (ADR-0001)
 
+The full coding standard, with the reasons and the tool that checks each
+rule, is [coding-guide.md](coding-guide.md) (ADR-0017). The points below are
+the ones the architecture depends on.
+
 * C++20. Runtime code (engine/, game/, apps/) builds with **no exceptions and
   no RTTI**; errors are return values (`bool`, `grim::Result<T>`, `grim::Status`).
 * Warnings are errors on GCC, Clang and MSVC (see cmake/GrimCompilerFlags.cmake).
@@ -187,7 +191,8 @@ tree against it. The differences, and what happens to each:
   uses only `grim::` deterministic math helpers for trigonometry
   (`grim::det_sin`, `det_cos`, `det_atan2`) and seeded RNG streams.
 * Naming: `snake_case` files, functions and variables; `PascalCase` types;
-  `kPascalCase` constants; `GRIM_` macros; private members end in `_`.
+  `kPascalCase` constants; `GRIM_` (engine) and `GAME_` (game) macros; private
+  members end in `_`. clang-tidy checks the names (`readability-identifier-naming`).
 * Namespaces: `grim` for the engine (optionally `grim::<module>`), `game` for game code.
 * Header-only, non-allocating standard library facilities are fine everywhere
   (`<span>`, `<string_view>`, `<algorithm>`, `<atomic>`, `<cstring>`,
@@ -264,6 +269,9 @@ TrenchBroom .map (Valve 220)
 
 ericw-tools v0.18.1 writes an empty `BRUSHLIST`, so collision brushes come
 from the `.map` source, paired with BSP sub-models by entity order.
+
+The bridge began as the Phase 1 path and is now the map pipeline for 1.0: a
+native compiler is not scheduled ([ADR-0018](../adr/ADR-0018-roadmap-scope.md)).
 
 ## 8. Main loops
 

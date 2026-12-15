@@ -176,8 +176,6 @@ void log_fatal(const char* fmt, ...) {
 
 void log_set_min_level(LogLevel level) { g_min_level.store(static_cast<int>(level), std::memory_order_relaxed); }
 
-LogLevel log_min_level() { return static_cast<LogLevel>(g_min_level.load(std::memory_order_relaxed)); }
-
 bool log_add_sink(LogSinkFn fn, void* user) {
     if (!fn) return false;
     LogState& s = state();

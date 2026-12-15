@@ -79,7 +79,6 @@ public:
 
     u32 model_count() const { return static_cast<u32>(models_.size()); }
     u32 brush_count() const;
-    u32 model_brush_count(u32 model) const;
     // Index in the emitted Brushes array of brush `local` of `model`.
     u32 global_brush_index(u32 model, u32 local) const;
 

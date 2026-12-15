@@ -3,26 +3,6 @@
 
 namespace game {
 
-const char* damage_type_name(DamageType type) {
-    switch (type) {
-        case DamageType::Generic: return "generic";
-        case DamageType::Fire: return "fire";
-        case DamageType::Frost: return "frost";
-        case DamageType::Storm: return "storm";
-        case DamageType::Arcane: return "arcane";
-        case DamageType::Death: return "death";
-        case DamageType::Martial: return "martial";
-        case DamageType::Fall: return "fall";
-        case DamageType::Crush: return "crush";
-        case DamageType::Drown: return "drown";
-        case DamageType::Hazard: return "hazard";
-        case DamageType::Telefrag: return "telefrag";
-        case DamageType::OutOfBounds: return "out_of_bounds";
-        case DamageType::Count: break;
-    }
-    return "?";
-}
-
 f32 hit_group_multiplier(u8 hit_group, f32 head_mult) {
     switch (hit_group) {
         case kHitHead: return head_mult > 0.0f ? head_mult : kDefaultHeadMultiplier;

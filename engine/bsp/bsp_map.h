@@ -180,6 +180,24 @@ public:
 
 private:
     Status validate_and_bind();
+    // The steps of validate_and_bind(), in the order they run (the two
+    // validate_face_* functions check one face for validate_faces()). The
+    // bind_* steps set what the accessors return.
+    Status bind_entity_text();
+    Status bind_lumps();
+    Status validate_planes() const;
+    Status validate_materials() const;
+    Status validate_vertices_and_indices() const;
+    Status validate_lightmap_pages() const;
+    Status validate_faces() const;
+    Status validate_face_geometry(usize i, const gbsp::Face& f) const;
+    Status validate_face_lightmap(usize i, const gbsp::Face& f) const;
+    Status validate_leafs() const;
+    Status validate_nodes() const;
+    Status validate_models();
+    Status validate_tree_shape() const;
+    Status validate_brushes() const;
+    Status bind_light_grid();
     Status build_pvs();
     const u8* decompress_cached_row(u32 cluster) const;
     void move_from(BspMap& other);

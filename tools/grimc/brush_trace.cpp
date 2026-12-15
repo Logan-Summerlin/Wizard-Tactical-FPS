@@ -1,3 +1,4 @@
+// BrushTracer: a bounding-box tree over brushes and the segment and point queries on it (see brush_trace.h).
 #include "tools/grimc/brush_trace.h"
 
 #include <algorithm>

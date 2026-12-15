@@ -39,8 +39,10 @@ Cvar r_gamma("r_gamma", "1", CVAR_ARCHIVE | CVAR_COMPETITIVE_LOCKED,
 Cvar r_clearcolor("r_clearcolor", "0.08 0.08 0.1", CVAR_DEVELOPER, "Swapchain clear colour \"r g b\" (0..1)");
 Cvar r_speeds("r_speeds", "0", CVAR_NONE, "Render statistics overlay: 0 off, 1 counters, 2 counters + stage timings",
               0.0f, 2.0f);
-static Cvar r_debug_groups("r_debug_groups", "1", CVAR_NONE,
-                           "Graphics debug groups around render stages for RenderDoc / PIX captures (0/1)", 0.0f, 1.0f);
+namespace {
+Cvar r_debug_groups("r_debug_groups", "1", CVAR_NONE,
+                    "Graphics debug groups around render stages for RenderDoc / PIX captures (0/1)", 0.0f, 1.0f);
+}  // namespace
 Cvar r_fixed_time("r_fixed_time", "-1", CVAR_CHEAT,
                   "Freezes the render clock at <seconds> for reproducible screenshots (light styles, liquid warp, "
                   "animated and scrolling textures, sprites, decals, console cursor; frame dt 0); -1 = live",
@@ -54,7 +56,6 @@ ProfileCounter g_counter_frame("render.frame");
 
 struct StageSlot {
     bool active = false;
-    bool enabled = true;
     const char* name = "";
     i32 order = 0;
     RenderPhase phase = RenderPhase::Main;
@@ -171,6 +172,7 @@ GRIM_PRINTF_FMT(3, 0) void gfx_vreport(bool error, u64 key, const char* fmt, va_
 
 // Names of sokol's log items (also available in release builds, where sokol
 // passes no message text).
+// NOLINTNEXTLINE(cppcoreguidelines-macro-usage,readability-identifier-naming): sokol_gfx's _SG_LOG_ITEMS expands this exact name
 #define _SG_LOGITEM_XMACRO(item, msg) #item,
 const char* const kSgLogItemNames[] = {_SG_LOG_ITEMS};
 #undef _SG_LOGITEM_XMACRO
@@ -256,7 +258,7 @@ void run_phase(RenderPhase phase, const RenderFrame& frame) {
     std::memcpy(order, s.sorted, count);
     for (u32 i = 0; i < count; ++i) {
         StageSlot& slot = s.stages[order[i]];
-        if (!slot.active || !slot.enabled || slot.phase != phase || !slot.fn) continue;
+        if (!slot.active || slot.phase != phase || !slot.fn) continue;
         if (phase == RenderPhase::Main) {
             sg_apply_viewport(0, 0, frame.width, frame.height, true);
             sg_apply_scissor_rect(0, 0, frame.width, frame.height, true);
@@ -305,8 +307,7 @@ void cmd_gfxinfo(const CmdArgs& args) {
     for (u32 i = 0; i < s.sorted_count; ++i) {
         const StageSlot& slot = s.stages[s.sorted[i]];
         static const char* const kPhase[] = {"pre", "main", "post"};
-        log_info("stage %2u:  %-5s %5d %s%s", stages++, kPhase[static_cast<int>(slot.phase)], slot.order, slot.name,
-                 slot.enabled ? "" : " (disabled)");
+        log_info("stage %2u:  %-5s %5d %s", stages++, kPhase[static_cast<int>(slot.phase)], slot.order, slot.name);
     }
 }
 
@@ -396,19 +397,6 @@ void gfx_validation_warning(u64 key, const char* fmt, ...) {
     va_end(args);
 }
 
-const char* sg_backend_label(sg_backend backend) {
-    switch (backend) {
-        case SG_BACKEND_GLCORE: return "GL";
-        case SG_BACKEND_GLES3: return "GLES3";
-        case SG_BACKEND_D3D11: return "D3D11";
-        case SG_BACKEND_METAL_MACOS: return "Metal";
-        case SG_BACKEND_WGPU: return "WebGPU";
-        case SG_BACKEND_VULKAN: return "Vulkan";
-        case SG_BACKEND_DUMMY: return "dummy";
-        default: return "?";
-    }
-}
-
 void stats_add_uploaded(usize bytes) { rs().stats.uploaded_bytes += static_cast<u32>(bytes); }
 void stats_add_streamed(usize bytes) { rs().stats.streamed_bytes += static_cast<u32>(bytes); }
 
@@ -487,8 +475,7 @@ bool render_init(const RenderConfig& config) {
 void render_shutdown() {
     RenderState& s = rs();
     if (!s.initialized) return;
-    for (u32 i = 0; i < kRenderMaxStages; ++i) {
-        StageSlot& slot = s.stages[i];
+    for (StageSlot& slot : s.stages) {
         if (slot.counter_live) {
             slot.counter()->~ProfileCounter();
             slot.counter_live = false;
@@ -529,9 +516,7 @@ void render_resize(i32 width, i32 height) {
 // ---------------------------------------------------------------------------
 
 const char* render_backend_name() { return rs().info.name[0] ? rs().info.name : "none"; }
-const char* render_renderer_string() { return rs().info.renderer; }
 const char* render_vendor_string() { return rs().info.vendor; }
-const char* render_version_string() { return rs().info.version; }
 const char* render_description() { return rs().description; }
 bool render_depth_zero_to_one() { return rs().info.depth_zero_to_one; }
 bool render_origin_top_left() { return rs().initialized && sg_query_features().origin_top_left; }
@@ -677,15 +662,12 @@ i32 render_width() { return rs().width; }
 i32 render_height() { return rs().height; }
 
 void render_set_clear(const RenderClear& clear) { rs().clear = clear; }
-const RenderClear& render_clear() { return rs().clear; }
 
 // ---------------------------------------------------------------------------
 // Graphics API validation
 // ---------------------------------------------------------------------------
 
 u32 render_gfx_error_count() { return gv().errors.load(std::memory_order_relaxed); }
-bool render_gfx_strict() { return gv().strict; }
-bool render_gfx_debug_active() { return rs().initialized && backend_validation_active(); }
 
 int render_gfx_exit_code(int code) {
     const u32 errors = render_gfx_error_count();
@@ -724,7 +706,6 @@ RenderStageId render_register_stage(const char* name, i32 order, RenderStageFn f
         StageSlot& slot = s.stages[i];
         if (slot.active) continue;
         slot.active = true;
-        slot.enabled = true;
         slot.name = name ? name : "stage";
         slot.order = order;
         slot.phase = phase;
@@ -755,10 +736,6 @@ void render_unregister_stage(RenderStageId id) {
     RenderState& s = rs();
     s.sort_dirty = true;
     if (!s.in_frame) rebuild_stage_order();
-}
-
-void render_set_stage_enabled(RenderStageId id, bool enabled) {
-    if (StageSlot* slot = stage_from_id(id)) slot->enabled = enabled;
 }
 
 // ---------------------------------------------------------------------------

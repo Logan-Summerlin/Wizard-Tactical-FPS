@@ -1,3 +1,4 @@
+// `grimc info` and `grimc validate`: statistics and checks of a compiled .gbsp (see gbsp_report.h).
 #include "tools/grimc/gbsp_report.h"
 
 #include <algorithm>
@@ -16,9 +17,9 @@ namespace gb = grim::gbsp;
 namespace {
 
 const char* lump_name(u32 i) {
-    static const char* kNames[] = {"entities",    "planes",   "materials",  "vertices",   "indices", "faces",
-                                   "nodes",       "leafs",    "leaf_faces", "visibility", "models",  "brushes",
-                                   "brush_sides", "lm_pages", "lightmaps",  "light_grid"};
+    static const char* const kNames[] = {"entities",    "planes",   "materials",  "vertices",   "indices", "faces",
+                                         "nodes",       "leafs",    "leaf_faces", "visibility", "models",  "brushes",
+                                         "brush_sides", "lm_pages", "lightmaps",  "light_grid"};
     return i < sizeof(kNames) / sizeof(kNames[0]) ? kNames[i] : "?";
 }
 

@@ -5,7 +5,7 @@
 | **Status** | v1, 2026-12-15 (QA-2) |
 | **Owners** | QA lead, technical director |
 | **Decision** | [ADR-0014](../adr/ADR-0014-quality-gates.md) (builds on [ADR-0012](../adr/ADR-0012-build-ci-testing.md)) |
-| **Related** | [PROJECT_PLAN §18](../PROJECT_PLAN.md#18-testing-qa-and-performance-engineering), [architecture.md §10](architecture.md#10-testing), [tests/render/README.md](../../tests/render/README.md), [tests/fuzz/README.md](../../tests/fuzz/README.md), [tests/bench/README.md](../../tests/bench/README.md), [tests/golden/replay/README.md](../../tests/golden/replay/README.md), [hardware-lab.md](hardware-lab.md) |
+| **Related** | [coding-guide.md](coding-guide.md) (how code is written; ADR-0017), [PROJECT_PLAN §18](../PROJECT_PLAN.md#18-testing-qa-and-performance-engineering), [architecture.md §10](architecture.md#10-testing), [tests/render/README.md](../../tests/render/README.md), [tests/fuzz/README.md](../../tests/fuzz/README.md), [tests/bench/README.md](../../tests/bench/README.md), [tests/golden/replay/README.md](../../tests/golden/replay/README.md), [hardware-lab.md](hardware-lab.md) |
 
 How a change is finished, which automated checks prove it, and where each
 check runs. One command runs any of them: `python3 tools/dev.py <task>`
@@ -37,8 +37,8 @@ hardware lab ([hardware-lab.md](hardware-lab.md)), per milestone.
 
 ## 2. The standard task sequence
 
-1. **Read the contract.** The module's design doc and ADRs; for client or
-   renderer work also [tests/render/README.md §2](../../tests/render/README.md#2-the-render-test-contract).
+1. **Read the contract.** The [coding guide](coding-guide.md) once; the
+   module's design doc and ADRs; for client or renderer work also [tests/render/README.md §2](../../tests/render/README.md#2-the-render-test-contract).
 2. **Write the test first where it is cheap**: a failing unit test for a
    bug, a scenario for a simulation feature, a fuzz seed for a new message.
 3. **Implement** within the engine subset (ADR-0001): no exceptions or RTTI
@@ -155,6 +155,37 @@ report. `--dry-run` prints the plan. Exit status 0 / 1 (a step failed) / 2.
     Its 90 findings are `u32 × u32` offsets into buffers whose sizes the
     loaders bound far below 2³² (format limits, checked by the loaders and
     fuzzed by 23 targets). Revisit if a format or pool can exceed 4 GiB.
+
+  Coding guide decisions ([coding-guide.md](coding-guide.md), ADR-0017):
+  * **Function size.** `readability-function-size` rejects a function
+    longer than 150 lines, `readability-function-cognitive-complexity` one
+    above 100 (code inside macros is not counted, so doctest `CHECK`s and
+    `GRIM_TRY` do not make a function "complex"). The guide asks for about
+    60 lines; ADR-0017 says when the limit drops to 100.
+  * **Names.** `readability-identifier-naming` checks the convention of
+    architecture.md §4; `readability-inconsistent-declaration-parameter-name`
+    is **enabled** (QA-2 had left it out as "style only": a parameter that
+    is called `m` in the header and `matrix` in the source makes the header
+    comment harder to follow). When the two differ, the header's name wins.
+  * **Macros.** `cppcoreguidelines-macro-usage` allows only `GRIM_*` and
+    `GAME_*` function-like macros; a table macro that is defined, expanded
+    and undefined in one place carries a `NOLINT` with that reason.
+  * **File-local code** lives in an unnamed namespace
+    (`misc-use-anonymous-namespace`); a header never says `using namespace`
+    (`check_arch` rule `header-no-using-namespace`).
+  * Also enabled: `readability-else-after-return`,
+    `readability-simplify-boolean-expr` (no De Morgan rewrites),
+    `google-explicit-constructor`, `modernize-use-default-member-init`,
+    `misc-unused-parameters`, `modernize-loop-convert`.
+  * **Measured and not enabled**, with counts and reasons, in the guide's
+    section 12. Two were tried and rejected because their fixes mislead:
+    `readability-make-member-function-const` and
+    `cppcoreguidelines-prefer-member-initializer`.
+  * **clang-tidy's automatic fixes are suggestions.** `tidy.py --fix`
+    applies them; read every one. When this guide was adopted, the loop,
+    parameter-name and member-initialiser fixes each produced changes that
+    compiled and were wrong for the code (a worse name pushed into a header,
+    `long` for a fixed-width type, reordered constructor statements).
 * **Sanitizers.** ASan + UBSan (GCC preset, every push), TSan (Clang 18,
   nightly), libFuzzer + ASan + UBSan (Clang 18). UBSan suppressions in
   `tools/ci/ubsan.supp` need reasons.
