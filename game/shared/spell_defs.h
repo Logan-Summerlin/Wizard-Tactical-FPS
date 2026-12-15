@@ -302,9 +302,23 @@ public:
     static std::string_view builtin_gdf();
 
 private:
+    struct CastKeysSeen;  // what parse_cast settles after the last key of a block (spell_defs.cpp)
+
     void warn(const char* source, u32 line, const char* fmt, ...) GRIM_PRINTF_FMT(4, 5);
     void parse_item(const grim::GdfNode& node, const char* source, u32 item_id);
     void parse_cast(const grim::GdfNode& node, const char* source, const char* item, CastDef& c);
+    // The keys of a cast block, one group of related keys each. `k` is one statement of the
+    // block and `what` names the block in warnings. True when the key belongs to the group.
+    bool parse_cast_delivery_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c,
+                                 CastKeysSeen& seen);
+    bool parse_cast_damage_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c,
+                               CastKeysSeen& seen);
+    bool parse_cast_accuracy_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
+    bool parse_cast_effect_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
+    bool parse_cast_cosmetic_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
+    bool parse_cast_number_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
+    bool parse_cast_impact_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
+    void parse_on_hit(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
     void parse_resource(const grim::GdfNode& node, const char* source, const char* item, ResourceDef& r);
     void parse_drift(const grim::GdfNode& node, const char* source);
     f32 num(const grim::GdfNode& node, usize index, f32 fallback, f32 lo, f32 hi, const char* source, const char* what);

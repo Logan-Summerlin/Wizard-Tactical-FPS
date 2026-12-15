@@ -111,6 +111,363 @@ Vec3 spell_spread_dir(Vec3 forward, Vec3 right, Vec3 up, f32 spread_deg, grim::R
     return grim::normalize(forward * cr + (right * ct + up * st) * sr);
 }
 
+namespace {
+
+// One command's cast step with the held item: what the step reads (the definitions, the caster,
+// the command, the tick's sub-tick window and the trigger states) and what it updates (the
+// player's spell state, the held item's counters in it and the step's result).
+struct CastStep {
+    const SpellStepParams& params;
+    const SpellTable& spells;
+    const SpellCaster& caster;
+    const UserCmd& cmd;
+    PlayerSpellState& st;
+    SpellStepResult* out;
+    u32 tick;                 // the tick that executes the command
+    u32 now;                  // the tick's first sub-tick
+    u32 tick_end;             // the next tick's first sub-tick
+    bool p_down;              // the primary trigger is held
+    bool a_down;              // the alt trigger is held
+    bool p_edge;              // the primary trigger went down on this command
+    bool a_edge;              // the alt trigger went down on this command
+    const ItemSpellDef* def;  // the held item
+    u32 idx;                  // its inventory index
+    const ResourceDef& r;     // its resource
+    u16& ch;                  // its charges
+    u16& rs;                  // its reserve
+    bool charges;             // the resource is counted in charges
+    bool cast_now;            // a cast happened on this command
+};
+
+// What the shots of one command share: the command's random stream and where the caster stands
+// and looks.
+struct ShotSource {
+    grim::Rng rng;
+    SpellMoveState move_state;
+    Angles view;
+    f32 flinch;  // Shock flinch added to the pitch
+    Vec3 eye;
+};
+
+// Item switch: cancels recharge, charge-up and bursts; resets the refire and the drift.
+void switch_item(u8 held_code, PlayerSpellState& st, SpellStepResult* out) {
+    if (st.recharge_end_tick) out->events |= kStepRechargeCancel;
+    if (st.charge_start_tick) out->events |= kStepChargeCancel;
+    st.recharge_end_tick = 0;
+    st.charge_start_tick = 0;
+    st.burst_remaining = 0;
+    st.next_cast_tick = 0;
+    st.drift_pitch = 0.0f;
+    st.drift_yaw = 0.0f;
+    st.drift_index = 0;
+    st.flags = static_cast<u8>((st.flags & ~(kSpellFlagHeldMask | kSpellFlagLastAlt)) | held_code);
+    out->events |= kStepSwitched;
+}
+
+// The recharge time has passed: a per-charge item gains one charge and keeps refilling while
+// charges are missing and the reserve lasts; any other item refills from the reserve at once.
+void finish_recharge(CastStep& step) {
+    const ResourceDef& r = step.r;
+    PlayerSpellState& st = step.st;
+    if (r.type == ResourceType::PerCharge) {
+        if (step.rs > 0 && step.ch < r.charges) {
+            ++step.ch;
+            --step.rs;
+        }
+        if (step.ch < r.charges && step.rs > 0) {
+            st.recharge_end_tick = step.tick + ticks_at_least_one(r.recharge_time);
+        } else {
+            st.recharge_end_tick = 0;
+            step.out->events |= kStepRechargeDone;
+        }
+    } else {
+        const u16 room = step.ch < r.charges ? static_cast<u16>(r.charges - step.ch) : static_cast<u16>(0);
+        const u16 moved = room < step.rs ? room : step.rs;
+        step.ch = static_cast<u16>(step.ch + moved);
+        step.rs = static_cast<u16>(step.rs - moved);
+        st.recharge_end_tick = 0;
+        step.out->events |= kStepRechargeDone;
+    }
+}
+
+// Starts a recharge when the item recharges, charges are missing, the reserve is not empty and
+// no recharge is running.
+void start_recharge(CastStep& step) {
+    const ResourceDef& r = step.r;
+    PlayerSpellState& st = step.st;
+    if (r.type != ResourceType::Charges && r.type != ResourceType::PerCharge) return;
+    if (step.ch >= r.charges || step.rs == 0 || st.recharge_end_tick != 0) return;
+    const f32 secs = r.type == ResourceType::PerCharge ? r.recharge_start + r.recharge_time : r.recharge_time;
+    const u32 n = ticks_at_least_one(secs);
+    st.recharge_end_tick = step.tick + n;
+    step.out->recharge_ticks = n;
+    step.out->events |= kStepRechargeStart;
+}
+
+// Adds the shots of cast k at sub-tick time t to the result (one, or the pellets of a cone).
+// The aim is the view plus the drift and the flinch; each shot is spread around it.
+void emit_shots(CastStep& step, ShotSource& src, u32 k, u32 t, bool first) {
+    const PlayerSpellState& st = step.st;
+    SpellStepResult* out = step.out;
+    const CastDef& cd = step.def->cast[k];
+    const Angles aim(grim::clamp(src.view.pitch - st.drift_pitch + src.flinch, -89.0f, 89.0f),
+                     src.view.yaw - st.drift_yaw, 0.0f);
+    Vec3 fwd, right, up;
+    grim::angle_vectors(aim, &fwd, &right, &up);
+    const u32 shots = cd.delivery == CastDelivery::Cone ? cd.pellets : 1u;
+    const f32 spread = cd.delivery == CastDelivery::Melee  ? 0.0f
+                       : cd.delivery == CastDelivery::Cone ? cd.cone_angle
+                                                           : spell_spread(cd, src.move_state, first);
+    for (u32 i = 0; i < shots && out->shot_count < kMaxSpellShots; ++i) {
+        SpellShot& s = out->shots[out->shot_count];
+        s.delivery = cd.delivery;
+        s.cast = static_cast<u8>(k);
+        s.index = static_cast<u8>(out->shot_count);
+        s.item_id = step.def->item_id;
+        s.inventory_index = static_cast<u8>(step.idx);
+        s.move_state = src.move_state;
+        s.first_cast = first;
+        s.time = t;
+        s.command_number = step.cmd.command_number;
+        s.predict_id = spell_predict_id(step.cmd.command_number, step.caster.slot);
+        s.spread = spread;
+        s.origin = src.eye;
+        s.aim = fwd;
+        s.dir = spell_spread_dir(fwd, right, up, spread, src.rng);
+        ++out->shot_count;
+    }
+}
+
+// Moves the drift on after a cast: one point along the pattern, a random wander once the pattern
+// has ended, or the view kick of a cast without a pattern.
+void advance_drift(const CastDef& cd, const DriftPattern* dp, grim::Rng& rng, PlayerSpellState& st) {
+    if (dp && dp->count > 0) {
+        const u32 i = st.drift_index;
+        if (i + 1 < dp->count) {
+            st.drift_pitch += dp->up[i + 1] - dp->up[i];
+            st.drift_yaw += dp->right[i + 1] - dp->right[i];
+        } else {
+            st.drift_pitch += rng.range_f32(-dp->wander, dp->wander);
+            st.drift_yaw += rng.range_f32(-dp->wander, dp->wander);
+        }
+    } else if (cd.view_kick > 0.0f) {
+        st.drift_pitch += cd.view_kick;
+    }
+    if ((dp && dp->count > 0) || cd.view_kick > 0.0f) {
+        st.drift_pitch = grim::clamp(st.drift_pitch, -kMaxDriftDegrees, kMaxDriftDegrees);
+        st.drift_yaw = grim::clamp(st.drift_yaw, -kMaxDriftDegrees, kMaxDriftDegrees);
+        if (st.drift_index < 0xFFFF) ++st.drift_index;
+    }
+}
+
+// Executes cast k at sub-tick time t (charges are checked by the caller).
+void do_cast(CastStep& step, ShotSource& src, u32 k, u32 t, bool trigger) {
+    PlayerSpellState& st = step.st;
+    SpellStepResult* out = step.out;
+    const CastDef& cd = step.def->cast[k];
+    // First-cast accuracy: standing or crouching and idle for first_cast_idle.
+    bool first = false;
+    if (trigger && cd.has_first_cast &&
+        (src.move_state == SpellMoveState::Stand || src.move_state == SpellMoveState::Crouch)) {
+        u32 last = 0;
+        first = !last_cast_time(*step.def, st, &last) || t >= last + spell_seconds_to_subticks(cd.first_cast_idle);
+    }
+    if (step.charges) {
+        step.ch = step.ch >= cd.charges_used ? static_cast<u16>(step.ch - cd.charges_used) : static_cast<u16>(0);
+    }
+    ++st.cast_seq;
+    st.flags = static_cast<u8>(k ? (st.flags | kSpellFlagLastAlt) : (st.flags & ~kSpellFlagLastAlt));
+    // Drift pattern start (the first cast sits at pattern point 0).
+    const DriftPattern* dp = step.spells.drift(cd.drift);
+    if (dp && dp->count > 0 && st.drift_index == 0) {
+        st.drift_pitch = dp->up[0];
+        st.drift_yaw = dp->right[0];
+    }
+    emit_shots(step, src, k, t, first);
+    advance_drift(cd, dp, src.rng, st);
+    out->events |= kStepCast;
+    out->cast = static_cast<u8>(k);
+    ++out->casts;
+    step.cast_now = true;
+}
+
+// A running burst: its remaining casts follow at the burst interval; it ends early when the
+// charges run out.
+void continue_burst(CastStep& step, ShotSource& src) {
+    PlayerSpellState& st = step.st;
+    while (st.burst_remaining > 0 && step.out->casts < kMaxCastsPerStep) {
+        const u32 k = (st.flags & kSpellFlagLastAlt) ? 1u : 0u;
+        const CastDef& cd = step.def->cast[k];
+        const u32 t = st.next_cast_tick > step.now ? st.next_cast_tick : step.now;
+        if (t >= step.tick_end) break;
+        if (step.charges && step.ch < cd.charges_used) {
+            st.burst_remaining = 0;
+            st.next_cast_tick = t + interval_subticks(cd.interval);
+            break;
+        }
+        do_cast(step, src, k, t, false);
+        --st.burst_remaining;
+        st.next_cast_tick =
+            t + (st.burst_remaining > 0 ? interval_subticks(cd.burst_interval) : interval_subticks(cd.interval));
+    }
+}
+
+// Cast k when it is a charge-up cast (hold, release to cast: Greater Fireball): starts the
+// charge on a held trigger, casts on a release after charge_time, and cancels on an early
+// release or when the charges are gone.
+void step_charge_up(CastStep& step, ShotSource& src, u32 k) {
+    PlayerSpellState& st = step.st;
+    SpellStepResult* out = step.out;
+    const CastDef& cd = step.def->cast[k];
+    if (!cd.defined || !(cd.charge_time > 0.0f) || !cast_delivery_executable(cd.delivery)) return;
+    const bool down = k ? step.a_down : step.p_down;
+    const bool this_cast = ((st.flags & kSpellFlagLastAlt) != 0) == (k == 1);
+    const u32 need_ticks = ticks_at_least_one(cd.charge_time);
+    if (st.charge_start_tick != 0 && this_cast) {
+        if (down) {
+            if (step.charges && step.ch < cd.charges_used) {
+                st.charge_start_tick = 0;
+                out->events |= kStepChargeCancel;
+            }
+        } else {
+            const u32 held = step.tick + 1 - st.charge_start_tick;
+            st.charge_start_tick = 0;
+            if (held >= need_ticks && (!step.charges || step.ch >= cd.charges_used)) {
+                const u32 t = st.next_cast_tick > step.now ? st.next_cast_tick : step.now;
+                do_cast(step, src, k, t < step.tick_end ? t : step.now, true);
+                st.next_cast_tick = (t < step.tick_end ? t : step.now) + interval_subticks(cd.interval);
+            } else {
+                out->events |= kStepChargeCancel;
+            }
+        }
+    } else if (st.charge_start_tick == 0 && down && out->casts == 0 && st.burst_remaining == 0 &&
+               st.recharge_end_tick == 0 && (st.next_cast_tick < step.tick_end) &&
+               (!step.charges || step.ch >= cd.charges_used)) {
+        st.charge_start_tick = step.tick + 1;
+        st.flags = static_cast<u8>(k ? (st.flags | kSpellFlagLastAlt) : (st.flags & ~kSpellFlagLastAlt));
+        out->charge_ticks = need_ticks;
+        out->events |= kStepChargeStart;
+    }
+}
+
+// Casts k for its held trigger at max(press, next cast time), and again while the next cast
+// time of an automatic cast still falls inside this tick. `edge`: the trigger went down on this
+// command.
+void cast_from_trigger(CastStep& step, ShotSource& src, u32 k, bool edge) {
+    PlayerSpellState& st = step.st;
+    SpellStepResult* out = step.out;
+    const CastDef& cd = step.def->cast[k];
+    const u32 press = edge ? step.now + step.cmd.fire_fraction : step.now;
+    while (out->casts < kMaxCastsPerStep) {
+        const u32 t = st.next_cast_tick > press ? st.next_cast_tick : press;
+        if (t >= step.tick_end) break;
+        if (st.recharge_end_tick != 0) {
+            // A per-charge refill can be interrupted to cast; a reload cannot.
+            if (step.r.type == ResourceType::PerCharge && step.ch >= cd.charges_used) {
+                st.recharge_end_tick = 0;
+                out->events |= kStepRechargeCancel;
+            } else {
+                break;
+            }
+        }
+        if (step.charges && step.ch < cd.charges_used) {
+            if (edge && out->casts == 0) out->events |= kStepDryFire;
+            break;
+        }
+        do_cast(step, src, k, t, out->casts == 0);
+        if (cd.burst > 1) {
+            st.burst_remaining = static_cast<u8>(cd.burst - 1);
+            st.next_cast_tick = t + interval_subticks(cd.burst_interval);
+            break;
+        }
+        st.next_cast_tick = t + interval_subticks(cd.interval);
+        if (!cd.automatic) break;
+    }
+}
+
+// Triggers: primary first, then alt. The first held trigger of an instant cast is the only one
+// served; a cast that is not automatic needs a new press.
+void pull_trigger(CastStep& step, ShotSource& src) {
+    for (u32 k = 0; k < 2; ++k) {
+        const CastDef& cd = step.def->cast[k];
+        if (!cd.defined || !cast_delivery_executable(cd.delivery) || cd.charge_time > 0.0f) continue;
+        const bool down = k ? step.a_down : step.p_down;
+        const bool edge = k ? step.a_edge : step.p_edge;
+        if (!down) continue;
+        if (!cd.automatic && !edge) break;
+        cast_from_trigger(step, src, k, edge);
+        break;  // one trigger per command
+    }
+}
+
+// Casting with a deployed item: a running burst, charge-up casts and the triggers, then the
+// automatic recharge of an empty item.
+void step_casts(CastStep& step) {
+    PlayerSpellState& st = step.st;
+    ShotSource src{.rng = spell_rng(step.params.seed, step.caster.slot, step.cmd.command_number),
+                   .move_state = spell_move_state(step.caster.pm, step.caster.item_speed, *step.params.move_vars),
+                   .view = usercmd_angles(step.cmd),
+                   .flinch = status_flinch_pitch(step.caster.status_end_tick, step.tick),
+                   .eye = spell_eye(step.caster.pm)};
+
+    // 3. A running burst.
+    continue_burst(step, src);
+    // 4. Charge-up casts (hold, release to cast: Greater Fireball).
+    for (u32 k = 0; k < 2; ++k) step_charge_up(step, src, k);
+    // 5. Triggers: primary first, then alt; not while charging or in a burst.
+    if (st.charge_start_tick == 0 && st.burst_remaining == 0 && step.out->casts == 0) pull_trigger(step, src);
+    // 6. Empty: recharge automatically once the refire time has passed.
+    if (step.charges && step.ch == 0 && st.next_cast_tick < step.tick_end && st.charge_start_tick == 0 &&
+        st.burst_remaining == 0) {
+        start_recharge(step);
+    }
+}
+
+// Lets the drift settle back towards zero by one tick of the pattern's recovery rate.
+void recover_drift(const SpellTable& spells, const ItemSpellDef& def, PlayerSpellState& st) {
+    const DriftPattern* dp = held_drift(spells, def, (st.flags & kSpellFlagLastAlt) ? 1u : 0u);
+    const f32 rate = dp ? dp->recovery : kViewKickRecovery;
+    const f32 dec = rate * grim::kTickSecondsF;
+    const f32 mag = grim::det_sqrt(st.drift_pitch * st.drift_pitch + st.drift_yaw * st.drift_yaw);
+    if (mag <= dec) {
+        st.drift_pitch = 0.0f;
+        st.drift_yaw = 0.0f;
+        st.drift_index = 0;
+    } else {
+        const f32 s = (mag - dec) / mag;
+        st.drift_pitch *= s;
+        st.drift_yaw *= s;
+    }
+}
+
+// The step of a caster who holds a spell item: recharge, the casts (once the item is deployed)
+// and drift recovery.
+void step_held_item(CastStep& step) {
+    PlayerSpellState& st = step.st;
+    SpellStepResult* out = step.out;
+    const bool deployed = step.tick >= step.caster.item_switch_tick;
+    out->held_valid = true;
+    out->item_id = step.def->item_id;
+    out->inventory_index = static_cast<u8>(step.idx);
+
+    // 1. Recharge progress.
+    if (st.recharge_end_tick != 0 && step.tick >= st.recharge_end_tick) finish_recharge(step);
+    // 2. Manual recharge (kButtonRecharge, "R").
+    if (deployed && (step.cmd.buttons & kButtonRecharge) && st.charge_start_tick == 0 && st.burst_remaining == 0) {
+        start_recharge(step);
+    }
+    // 3.-6. Casts and the automatic recharge.
+    if (deployed) step_casts(step);
+    // 7. Drift recovery while ready and not casting.
+    if (!step.cast_now && st.next_cast_tick < step.tick_end &&
+        (st.drift_pitch != 0.0f || st.drift_yaw != 0.0f || st.drift_index)) {
+        recover_drift(step.spells, *step.def, st);
+    }
+    out->charges = step.ch;
+}
+
+}  // namespace
+
 void spell_step(const SpellStepParams& params, const SpellCaster& caster, const UserCmd& cmd, PlayerSpellState& st,
                 SpellStepResult* out) {
     *out = SpellStepResult{};
@@ -126,263 +483,33 @@ void spell_step(const SpellStepParams& params, const SpellCaster& caster, const 
     const u32 count = caster.inventory_count < kMaxInventory ? caster.inventory_count : kMaxInventory;
     const u8 held_code = caster.held_index < count ? static_cast<u8>(caster.held_index + 1u) : static_cast<u8>(0);
 
-    // Item switch: cancels recharge, charge-up and bursts; resets the refire and the drift.
-    if ((st.flags & kSpellFlagHeldMask) != held_code) {
-        if (st.recharge_end_tick) out->events |= kStepRechargeCancel;
-        if (st.charge_start_tick) out->events |= kStepChargeCancel;
-        st.recharge_end_tick = 0;
-        st.charge_start_tick = 0;
-        st.burst_remaining = 0;
-        st.next_cast_tick = 0;
-        st.drift_pitch = 0.0f;
-        st.drift_yaw = 0.0f;
-        st.drift_index = 0;
-        st.flags = static_cast<u8>((st.flags & ~(kSpellFlagHeldMask | kSpellFlagLastAlt)) | held_code);
-        out->events |= kStepSwitched;
-    }
+    if ((st.flags & kSpellFlagHeldMask) != held_code) switch_item(held_code, st, out);
 
     const ItemSpellDef* def = nullptr;
     if (caster.alive && held_code) def = spells.item(caster.inventory[caster.held_index]);
-    bool cast_now = false;
     if (def) {
         const u32 idx = caster.held_index;
-        const ResourceDef& r = def->resource;
-        u16& ch = st.charges[idx];
-        u16& rs = st.reserve[idx];
-        const bool charges = uses_charges(r);
-        const bool deployed = tick >= caster.item_switch_tick;
-        out->held_valid = true;
-        out->item_id = def->item_id;
-        out->inventory_index = static_cast<u8>(idx);
-
-        // 1. Recharge progress.
-        if (st.recharge_end_tick != 0 && tick >= st.recharge_end_tick) {
-            if (r.type == ResourceType::PerCharge) {
-                if (rs > 0 && ch < r.charges) {
-                    ++ch;
-                    --rs;
-                }
-                if (ch < r.charges && rs > 0) {
-                    st.recharge_end_tick = tick + ticks_at_least_one(r.recharge_time);
-                } else {
-                    st.recharge_end_tick = 0;
-                    out->events |= kStepRechargeDone;
-                }
-            } else {
-                const u16 room = ch < r.charges ? static_cast<u16>(r.charges - ch) : static_cast<u16>(0);
-                const u16 moved = room < rs ? room : rs;
-                ch = static_cast<u16>(ch + moved);
-                rs = static_cast<u16>(rs - moved);
-                st.recharge_end_tick = 0;
-                out->events |= kStepRechargeDone;
-            }
-        }
-        auto start_recharge = [&]() {
-            if (r.type != ResourceType::Charges && r.type != ResourceType::PerCharge) return;
-            if (ch >= r.charges || rs == 0 || st.recharge_end_tick != 0) return;
-            const f32 secs = r.type == ResourceType::PerCharge ? r.recharge_start + r.recharge_time : r.recharge_time;
-            const u32 n = ticks_at_least_one(secs);
-            st.recharge_end_tick = tick + n;
-            out->recharge_ticks = n;
-            out->events |= kStepRechargeStart;
-        };
-        // 2. Manual recharge (kButtonRecharge, "R").
-        if (deployed && (cmd.buttons & kButtonRecharge) && st.charge_start_tick == 0 && st.burst_remaining == 0) {
-            start_recharge();
-        }
-
-        if (deployed) {
-            grim::Rng rng = spell_rng(params.seed, caster.slot, cmd.command_number);
-            const SpellMoveState move_state = spell_move_state(caster.pm, caster.item_speed, *params.move_vars);
-            const Angles view = usercmd_angles(cmd);
-            const f32 flinch = status_flinch_pitch(caster.status_end_tick, tick);
-            const Vec3 eye = spell_eye(caster.pm);
-
-            // Executes cast k at sub-tick time t (charges are checked by the caller).
-            auto do_cast = [&](u32 k, u32 t, bool trigger) {
-                const CastDef& cd = def->cast[k];
-                // First-cast accuracy: standing or crouching and idle for first_cast_idle.
-                bool first = false;
-                if (trigger && cd.has_first_cast &&
-                    (move_state == SpellMoveState::Stand || move_state == SpellMoveState::Crouch)) {
-                    u32 last = 0;
-                    first =
-                        !last_cast_time(*def, st, &last) || t >= last + spell_seconds_to_subticks(cd.first_cast_idle);
-                }
-                if (charges) ch = ch >= cd.charges_used ? static_cast<u16>(ch - cd.charges_used) : static_cast<u16>(0);
-                ++st.cast_seq;
-                st.flags = static_cast<u8>(k ? (st.flags | kSpellFlagLastAlt) : (st.flags & ~kSpellFlagLastAlt));
-                // Drift pattern start (the first cast sits at pattern point 0).
-                const DriftPattern* dp = spells.drift(cd.drift);
-                if (dp && dp->count > 0 && st.drift_index == 0) {
-                    st.drift_pitch = dp->up[0];
-                    st.drift_yaw = dp->right[0];
-                }
-                const Angles aim(grim::clamp(view.pitch - st.drift_pitch + flinch, -89.0f, 89.0f),
-                                 view.yaw - st.drift_yaw, 0.0f);
-                Vec3 fwd, right, up;
-                grim::angle_vectors(aim, &fwd, &right, &up);
-                const u32 shots = cd.delivery == CastDelivery::Cone ? cd.pellets : 1u;
-                const f32 spread = cd.delivery == CastDelivery::Melee  ? 0.0f
-                                   : cd.delivery == CastDelivery::Cone ? cd.cone_angle
-                                                                       : spell_spread(cd, move_state, first);
-                for (u32 i = 0; i < shots && out->shot_count < kMaxSpellShots; ++i) {
-                    SpellShot& s = out->shots[out->shot_count];
-                    s.delivery = cd.delivery;
-                    s.cast = static_cast<u8>(k);
-                    s.index = static_cast<u8>(out->shot_count);
-                    s.item_id = def->item_id;
-                    s.inventory_index = static_cast<u8>(idx);
-                    s.move_state = move_state;
-                    s.first_cast = first;
-                    s.time = t;
-                    s.command_number = cmd.command_number;
-                    s.predict_id = spell_predict_id(cmd.command_number, caster.slot);
-                    s.spread = spread;
-                    s.origin = eye;
-                    s.aim = fwd;
-                    s.dir = spell_spread_dir(fwd, right, up, spread, rng);
-                    ++out->shot_count;
-                }
-                // Advance the drift.
-                if (dp && dp->count > 0) {
-                    const u32 i = st.drift_index;
-                    if (i + 1 < dp->count) {
-                        st.drift_pitch += dp->up[i + 1] - dp->up[i];
-                        st.drift_yaw += dp->right[i + 1] - dp->right[i];
-                    } else {
-                        st.drift_pitch += rng.range_f32(-dp->wander, dp->wander);
-                        st.drift_yaw += rng.range_f32(-dp->wander, dp->wander);
-                    }
-                } else if (cd.view_kick > 0.0f) {
-                    st.drift_pitch += cd.view_kick;
-                }
-                if ((dp && dp->count > 0) || cd.view_kick > 0.0f) {
-                    st.drift_pitch = grim::clamp(st.drift_pitch, -kMaxDriftDegrees, kMaxDriftDegrees);
-                    st.drift_yaw = grim::clamp(st.drift_yaw, -kMaxDriftDegrees, kMaxDriftDegrees);
-                    if (st.drift_index < 0xFFFF) ++st.drift_index;
-                }
-                out->events |= kStepCast;
-                out->cast = static_cast<u8>(k);
-                ++out->casts;
-                cast_now = true;
-            };
-
-            // 3. A running burst.
-            while (st.burst_remaining > 0 && out->casts < kMaxCastsPerStep) {
-                const u32 k = (st.flags & kSpellFlagLastAlt) ? 1u : 0u;
-                const CastDef& cd = def->cast[k];
-                const u32 t = st.next_cast_tick > now ? st.next_cast_tick : now;
-                if (t >= tick_end) break;
-                if (charges && ch < cd.charges_used) {
-                    st.burst_remaining = 0;
-                    st.next_cast_tick = t + interval_subticks(cd.interval);
-                    break;
-                }
-                do_cast(k, t, false);
-                --st.burst_remaining;
-                st.next_cast_tick = t + (st.burst_remaining > 0 ? interval_subticks(cd.burst_interval)
-                                                                : interval_subticks(cd.interval));
-            }
-
-            // 4. Charge-up casts (hold, release to cast: Greater Fireball).
-            for (u32 k = 0; k < 2; ++k) {
-                const CastDef& cd = def->cast[k];
-                if (!cd.defined || !(cd.charge_time > 0.0f) || !cast_delivery_executable(cd.delivery)) continue;
-                const bool down = k ? a_down : p_down;
-                const bool this_cast = ((st.flags & kSpellFlagLastAlt) != 0) == (k == 1);
-                const u32 need_ticks = ticks_at_least_one(cd.charge_time);
-                if (st.charge_start_tick != 0 && this_cast) {
-                    if (down) {
-                        if (charges && ch < cd.charges_used) {
-                            st.charge_start_tick = 0;
-                            out->events |= kStepChargeCancel;
-                        }
-                    } else {
-                        const u32 held = tick + 1 - st.charge_start_tick;
-                        st.charge_start_tick = 0;
-                        if (held >= need_ticks && (!charges || ch >= cd.charges_used)) {
-                            const u32 t = st.next_cast_tick > now ? st.next_cast_tick : now;
-                            do_cast(k, t < tick_end ? t : now, true);
-                            st.next_cast_tick = (t < tick_end ? t : now) + interval_subticks(cd.interval);
-                        } else {
-                            out->events |= kStepChargeCancel;
-                        }
-                    }
-                } else if (st.charge_start_tick == 0 && down && out->casts == 0 && st.burst_remaining == 0 &&
-                           st.recharge_end_tick == 0 && (st.next_cast_tick < tick_end) &&
-                           (!charges || ch >= cd.charges_used)) {
-                    st.charge_start_tick = tick + 1;
-                    st.flags = static_cast<u8>(k ? (st.flags | kSpellFlagLastAlt) : (st.flags & ~kSpellFlagLastAlt));
-                    out->charge_ticks = need_ticks;
-                    out->events |= kStepChargeStart;
-                }
-            }
-
-            // 5. Triggers: primary first, then alt; not while charging or in a burst.
-            if (st.charge_start_tick == 0 && st.burst_remaining == 0 && out->casts == 0) {
-                for (u32 k = 0; k < 2; ++k) {
-                    const CastDef& cd = def->cast[k];
-                    if (!cd.defined || !cast_delivery_executable(cd.delivery) || cd.charge_time > 0.0f) continue;
-                    const bool down = k ? a_down : p_down;
-                    const bool edge = k ? a_edge : p_edge;
-                    if (!down) continue;
-                    if (!cd.automatic && !edge) break;
-                    const u32 press = edge ? now + cmd.fire_fraction : now;
-                    while (out->casts < kMaxCastsPerStep) {
-                        const u32 t = st.next_cast_tick > press ? st.next_cast_tick : press;
-                        if (t >= tick_end) break;
-                        if (st.recharge_end_tick != 0) {
-                            // A per-charge refill can be interrupted to cast; a reload cannot.
-                            if (r.type == ResourceType::PerCharge && ch >= cd.charges_used) {
-                                st.recharge_end_tick = 0;
-                                out->events |= kStepRechargeCancel;
-                            } else {
-                                break;
-                            }
-                        }
-                        if (charges && ch < cd.charges_used) {
-                            if (edge && out->casts == 0) out->events |= kStepDryFire;
-                            break;
-                        }
-                        do_cast(k, t, out->casts == 0);
-                        if (cd.burst > 1) {
-                            st.burst_remaining = static_cast<u8>(cd.burst - 1);
-                            st.next_cast_tick = t + interval_subticks(cd.burst_interval);
-                            break;
-                        }
-                        st.next_cast_tick = t + interval_subticks(cd.interval);
-                        if (!cd.automatic) break;
-                    }
-                    break;  // one trigger per command
-                }
-            }
-
-            // 6. Empty: recharge automatically once the refire time has passed.
-            if (charges && ch == 0 && st.next_cast_tick < tick_end && st.charge_start_tick == 0 &&
-                st.burst_remaining == 0) {
-                start_recharge();
-            }
-        }
-
-        // 7. Drift recovery while ready and not casting.
-        if (!cast_now && st.next_cast_tick < tick_end &&
-            (st.drift_pitch != 0.0f || st.drift_yaw != 0.0f || st.drift_index)) {
-            const DriftPattern* dp = held_drift(spells, *def, (st.flags & kSpellFlagLastAlt) ? 1u : 0u);
-            const f32 rate = dp ? dp->recovery : kViewKickRecovery;
-            const f32 dec = rate * grim::kTickSecondsF;
-            const f32 mag = grim::det_sqrt(st.drift_pitch * st.drift_pitch + st.drift_yaw * st.drift_yaw);
-            if (mag <= dec) {
-                st.drift_pitch = 0.0f;
-                st.drift_yaw = 0.0f;
-                st.drift_index = 0;
-            } else {
-                const f32 s = (mag - dec) / mag;
-                st.drift_pitch *= s;
-                st.drift_yaw *= s;
-            }
-        }
-        out->charges = ch;
+        CastStep step{.params = params,
+                      .spells = spells,
+                      .caster = caster,
+                      .cmd = cmd,
+                      .st = st,
+                      .out = out,
+                      .tick = tick,
+                      .now = now,
+                      .tick_end = tick_end,
+                      .p_down = p_down,
+                      .a_down = a_down,
+                      .p_edge = p_edge,
+                      .a_edge = a_edge,
+                      .def = def,
+                      .idx = idx,
+                      .r = def->resource,
+                      .ch = st.charges[idx],
+                      .rs = st.reserve[idx],
+                      .charges = uses_charges(def->resource),
+                      .cast_now = false};
+        step_held_item(step);
     }
 
     st.flags = static_cast<u8>((st.flags & ~(kSpellFlagPrimaryDown | kSpellFlagAltDown)) |
