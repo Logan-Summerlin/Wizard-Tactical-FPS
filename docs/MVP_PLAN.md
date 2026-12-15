@@ -1,0 +1,720 @@
+# SPELLSTRIKE — Offline MVP Plan: "Sunder vs Bots"
+
+> **Status:** proposal v1, 2026-12-15. Proposed scope change to the roadmap in
+> [PROJECT_PLAN §19](PROJECT_PLAN.md#19-production-roadmap). It takes effect when
+> milestone M0 records it as an ADR ([§9](#9-scope-rules-and-the-adr)).
+>
+> **Inputs:** PROJECT_PLAN §9 (gameplay), §11 (bots), §13 (UI), §14 (maps),
+> §19.1 (Phases 2 and 3); [sunder-rules.md](design/sunder-rules.md),
+> [economy.md](design/economy.md), [modes.md](design/modes.md),
+> [archetypes.md](design/archetypes.md), [spell-list-v1.md](design/spell-list-v1.md),
+> [open-decisions.md](design/open-decisions.md), the newest report in
+> [docs/status/](status/).
+
+---
+
+## 1. Goal
+
+**One sentence:** a player downloads one archive, extracts it, double-clicks
+the game, and plays a complete 5v5 **Sunder** match on a finished
+**Ashford Keep** against nine bots (four teammates, five opponents), offline,
+from the main menu to the match-end screen.
+
+The MVP takes the offline, single-map parts of Phase 2 ("First Blood") and
+Phase 3 ("Sunder"), pulls forward the bot work that Phase 4 had (because
+offline play needs opponents), and leaves everything online for later.
+
+### 1.1 What "done" means for the player
+
+1. Download `SPELLSTRIKE-mvp-<version>-windows-x64.zip` (or the Linux
+   `.tar.gz`) from the repository's GitHub Releases page.
+2. Extract it anywhere. No installer, no administrator rights, no other
+   downloads (no Visual C++ redistributable, no runtime, no content step).
+3. Double-click `SPELLSTRIKE.exe` (Windows) or run `./spellstrike` (Linux).
+4. The main menu opens. **Play Offline** → choose a side (Covenant, Wardens or
+   auto), bot difficulty and match length → **Start**.
+5. A full Sunder match runs: buy phase, rounds, plant and Seal, halftime side
+   swap, overtime if tied, match-end screen with stats, back to the menu.
+6. Settings (video, audio, mouse, key bindings, crosshair) persist between
+   runs.
+
+### 1.2 What the MVP is not
+
+* Not an online game: no internet play, no server browser, no connect screen,
+  no accounts. (The loopback listen server and the existing `connect` console
+  command stay; nothing is removed from the engine, §9.)
+* Not a content-complete game: one map, 12 items, 4 utilities, 2 archetypes.
+* Not the Phase 3 gate: the external fun test and hardware-lab measurements
+  still belong to the Phase 3 gate. The MVP is a playtest build that gets
+  the game there sooner.
+
+---
+
+## 2. Where we start (December 2026)
+
+From [PROJECT_PLAN §19.1](PROJECT_PLAN.md#191-phases) and the code:
+
+| Area | Exists today | Gap for the MVP |
+|---|---|---|
+| Process model | Client with a loopback listen server (`game/client/cl_main.cpp`), dedicated server, prediction, lag compensation | Nothing new; offline play uses this path (modes.md §0) |
+| Movement | pmove v1 with golden tests, landing penalty (D-12) | Feel decisions D-6, D-26 |
+| Items | Definitions for the whole arsenal in `content/defs/items.gdf`; **five** items in the runtime table (`game/shared/items.cpp`): Dagger, Hex Wand, Warden Wand, Fireball Staff, Stormcaller. Executable deliveries: hitscan, projectile, melee, cone | Draw (Longbow), zoom, thrown (utilities), spread/drift for every item, penetration, buying, drop and pick-up |
+| Rules | `GameRules` with one mode, `Sandbox` (respawns, default loadout) | Sunder rules module, economy, Rift Seed, halftime, overtime |
+| Bots | `game/server/bot.cpp`: Idle, Wander and Route (bunny-hop route following); they never shoot | Everything a Sunder bot does: buy, navigate, fight, plant, Seal, use utility |
+| Navigation | None (`info_nav_hint` exists in the schema, unused) | `engine/nav` and a navmesh lump (planned for Phase 3) |
+| Map | `ashford_gb` (gray box): 5+5 spawns, 2 buy zones, 2 `func_nexus`, placeholder textures, a route file | Ashford Keep at final quality |
+| Characters | `content/models/characters/blockout` | One model per faction, team colours, animations |
+| HUD and UI | HUD v0 (health, ward, items, kill feed, hit marker, net_graph), console, binds, `config.cfg` | HUD v1, buy menu, scoreboard, radar, spectating, main menu, settings, match flow screens |
+| Audio | Footsteps, two spell casts, UI feedback, world loops | Every MVP item and utility, objective sounds, minimal music |
+| Builds | CI: Linux GCC/Clang, Windows MSVC (D3D11), content artifact `base-content` | A downloadable, double-clickable package for Windows and Linux |
+
+---
+
+## 3. Scope
+
+### 3.1 Taken from Phase 2 ("First Blood")
+
+| Phase 2 item | MVP form |
+|---|---|
+| 6 items (Hex Wand, Warden Wand, Stormcaller, Fireball, Longbow, Dagger) with health and wards | All six, finished: spread, Arcane Drift, recharge, damage tables, sounds, effects, viewmodels |
+| Lag compensation and prediction for fast and slow projectiles | Already built; kept working because the offline game still runs client and server over loopback |
+| Scoreboard | Yes, Sunder version (§13.2) |
+| Main menu, settings screens | Yes. The **connect** screen is deferred |
+| Reload of definition files for tuning | Yes (daily tuning of 12 items against bots) |
+| `defc` typed checks for item, effect and material definitions | Yes (engine/tool table in §19.1, same pull) |
+| `grimc validate` takes its limits and spawn classes from the project | Yes: the MVP touches `grimc` for the navmesh, and §19.0 rule 3 says the next phase that touches the tool moves this game's numbers out |
+| **Deferred:** Skirmish over the internet, GameNetworkingSockets transport, internet playtests, the 80 ms hit-registration, ≤ 40 KB/s and 64 Hz-online gate criteria | After the MVP, as "Phase 2 online" |
+
+### 3.2 Taken from Phase 3 ("Sunder")
+
+| Phase 3 item | MVP form |
+|---|---|
+| Sunder rules, economy, buy menu, Rift Seed plant and Seal | Yes, complete as in [sunder-rules.md](design/sunder-rules.md) and [economy.md](design/economy.md) |
+| Ashford Keep at final quality | Yes. **The only shipped map.** The extra gray-box map is deferred; the existing test maps stay for tests |
+| 12 items and 4 utilities (Fog, Sunburst, Dragonfire, Thunder) | Yes (§4) |
+| Grave Bell minions | Yes, in M8 (§6) |
+| 2 archetypes (Wizard, Warlock) | Yes, in M8; `mp_archetypes 0` (Classic) also works |
+| One character model per faction | Yes |
+| HUD v1, radar with spotting, kill feed, spectating | Yes |
+| The game's map rule checks (§14.7) | Yes, run on Ashford Keep in CI |
+| `engine/nav` with a Recast/Detour navmesh lump | Yes, pulled **first by bots** (then by Grave Bell skeletons) |
+| Renderer features that the final Ashford Keep needs | Yes, each one named in the milestone report |
+| **Deferred:** line-of-sight relevancy on top of the PVS | It is an anti-wallhack measure for online clients; offline it protects nothing. Bots get their own fair perception (§5.3) |
+| **Deferred:** weekly internal 5v5 nights, external fun test | Replaced for now by offline playtests against bots (§8.3) |
+
+### 3.3 Pulled forward from Phase 4
+
+| Item | Why it is needed now |
+|---|---|
+| Bots that play Sunder (buy, navigate, fight, plant, Seal, use utility), with difficulty levels | Offline 5v5 has no other opponents. Built to §11.2: bots submit `UserCmd`s like players and never read hidden information |
+| Tactical annotations from `info_nav_hint` (plant spots, holds, chokes, sniper spots, retake paths) | Bots need to know where sites, holds and lineups are. Game-side code that reads the compiled map; `grimc` learns nothing about sites (§11.2) |
+| Headless bot-versus-bot matches in CI (§11.3, offline form) | The cheapest way to find crashes, stuck bots and economy anomalies across hundreds of rounds |
+
+### 3.4 Not in the MVP
+
+Online play of any kind; other modes (Skirmish, Spellbook, Arena, Retakes,
+Practice); other maps; Mage, Necromancer, Knight and Archer; Arcane Darts,
+Hand Crossbow, Chain Lightning Tome, Rime Rune, Scrying Eye; radio chatter and
+bot voice lines; voice chat; anti-cheat; telemetry and crash upload; gamepad;
+localization; code signing; an installer; auto-update.
+
+---
+
+## 4. Content list
+
+### 4.1 Items (12)
+
+Every side-exclusive item has its counterpart on the other side, so a buy
+looks the same from either side.
+
+| Slot | Item | Side | Cost | New runtime work |
+|---|---|---|---:|---|
+| Melee | Dagger | Both | free | Backstab, stab/slash (exists; finish feel and sounds) |
+| Wand | Hex Wand | Covenant | 0 | Alt-fire 3-bolt burst |
+| Wand | Warden Wand | Wardens | 0 | — |
+| Wand | Thunder Rod | Both | 700 | Heavy hitscan, view kick |
+| Primary | Frostshard Staff | Both | 1,250 | *Chill* status |
+| Primary | Hellfire Censer | Covenant | 1,100 | Per-charge recharge, *Burn* |
+| Primary | Gale Staff | Wardens | 1,200 | Per-charge recharge, knockback |
+| Primary | Hunter's Longbow | Both | 1,700 | **Draw** resource, 2× zoom, drop (D-18) |
+| Primary | Fireball Staff | Both | 2,100 | Greater Fireball (draw); self-knockback (D-26) |
+| Primary | Stormcaller Staff | Covenant | 2,700 | Penetration 2; drift pattern (D-17) |
+| Primary | Arcane Lancet | Wardens | 3,000 | Penetration 2; drift pattern |
+| Primary | Void Lance | Both | 4,750 | 2.5×/6× zoom, charge glint, violet trail, penetration 3 |
+
+### 4.2 Utilities (4) and equipment (3)
+
+| Item | Cost | New runtime work |
+|---|---:|---|
+| Fog Scroll | 300 | **Thrown** delivery; a fog volume that blocks sight (players and bots) and extinguishes fire |
+| Sunburst Rune | 200 | Fuse; flash by view angle and distance (D-20 flash selector); *Blind* |
+| Dragonfire Flask | 400 | Shatter on impact; fire pool; *Burn* |
+| Thunder Rune | 300 | Fuse; blast with falloff; parts fog |
+| Ward / Ward + Hood | 650 / 1,000 (350 upgrade) | Buying and the hood upgrade (D-21 top-up price) |
+| Sealing Sigil | 400 | Seal 10 s → 5 s |
+
+Elemental interactions inside this set (§9.10): fog extinguishes fire, Thunder
+parts fog for 3 s, Sunburst inside fog blinds only those inside, fire destroys
+`func_breakable` wood. Storm-meets-water and frost interactions come with the
+items that need them, after the MVP.
+
+### 4.3 Archetypes and minions (M8)
+
+* **Wizard:** Arcane Barrier (opaque wall that blocks movement, spells and
+  sight, 600 HP, 10 s); passive Studious (−15% recharge time).
+* **Warlock:** Hex Mark (curse bolt; Marked through walls, +10% damage,
+  refund on kill); passive Soul Siphon (+15 HP on kill).
+* **Grave Bell** (500 gold, both sides): two Skeletons that advance along the
+  throw direction on the navmesh, then guard (§9.11, §11.1).
+* `mp_archetype_limit 2` applies. With archetypes on, the menu asks for one
+  before the match; bots pick theirs by role.
+
+### 4.4 Map: Ashford Keep (`ashford_keep`)
+
+The gray box `ashford_gb` becomes the final map `ashford_keep`
+(§14.4): great-hall throne room at Nexus A (warm light), courtyard chapel at
+Nexus B (cool light), gatehouse mid with a timed portcullis, long A ramparts,
+catacombs to B. It must pass:
+
+* the §14.1 metrics (spawn-to-site 18–24 s Covenant, 7–12 s Wardens, rotation
+  12–18 s, sightlines ≤ 4,000 u, doorways and ledges),
+* the §14.3 lighting rules (light floor, site colour identity),
+* `grimc validate` with the project's budget profile, and the game's own map
+  rule checks (§14.7) computed from navmesh path lengths,
+* navmesh coverage: every lane connected, no stuck spots, every plant spot
+  and hold reachable,
+* `info_nav_hint` coverage for bots: plant spots, holds per site per side,
+  chokes, sniper spots, retake paths, and the utility lineups bots use.
+
+### 4.5 Art and audio
+
+* **Characters:** one model per faction (Ashen Covenant, Lantern Wardens) with
+  the team colour mask; animations for idle, run, walk, crouch, jump, cast
+  (per item class), plant/Seal channel and death. Hitboxes from the `.gqc`.
+* **Viewmodels:** one per item class (staff, wand, bow, censer, dagger,
+  thrown) with cast, recharge and draw animations.
+* **World:** the Ashford Keep texture set (≤ 15-character names), props
+  (torches, banners, braziers, crates), sky, light styles.
+* **Effects:** per-school colours (§9.14) for every MVP item, fog, fire pool,
+  flash, blast, Rift Seed glow and planted-Rift light.
+* **Audio:** near and far cast layers for every item, impacts, utility
+  sounds, plant chant, Rift pulse that speeds up, Seal chant, round-start
+  sting, last-10-seconds bed, menu theme. Objective sounds are never culled.
+
+Every asset is original or licensed for redistribution; licences are
+recorded beside the asset, as the fonts' OFL files are today (§22).
+
+---
+
+## 5. Bots
+
+Bots are the largest new system. They are game code in `game/server`, built
+on the existing `BotBrain` (deterministic, seeded, `UserCmd` output).
+
+### 5.1 Layers
+
+1. **Team strategy** (once per round, per team, at freeze time):
+   * *Economy decision:* full buy, force, eco or save, from team gold and the
+     loss ladder ([economy.md](design/economy.md)).
+   * *Covenant plan:* target site (weighted random, A or B), style (default:
+     spread for map control then regroup and execute; or rush), seed carrier,
+     who throws which utility.
+   * *Warden setup:* a hold assignment per bot from the site holds
+     (for example 2–1–2), and rotation rules.
+2. **Individual goals** (utility scoring at 10 Hz): buy, move to a position,
+   hold an angle, take a fight, throw utility, plant, Seal, retake, defuse
+   under cover, pick up the dropped seed, save (avoid fights on a lost round),
+   hunt the last enemy.
+3. **Behaviours** (every tick): follow a navmesh path (Detour), check
+   corners at hint points, strafe and peek, aim and cast, recharge in cover,
+   throw a lineup, channel (plant or Seal) while watching for damage.
+
+### 5.2 Aim and skill
+
+Difficulty changes reaction and aim, never information:
+
+| Setting | Easy | Normal | Hard |
+|---|---|---|---|
+| Reaction time (first sight → first cast) | 450 ms | 300 ms | 200 ms |
+| Aim error at first cast (cone) | 6° | 3.5° | 2° |
+| Tracking lag / overshoot | high | medium | low |
+| Prefers head | no | sometimes | usually |
+| Counter-strafes before casting | no | sometimes | yes |
+| Uses utility | Fog only | all four, from lineups | all four, timed with the team |
+
+These are starting values, tuned in playtests; they live in a definition file
+(`content/defs/bots.gdf`), reloadable like the items.
+
+### 5.3 Fair perception
+
+* **Sight:** line-of-sight traces against the enemy's hitboxes at 10 Hz
+  within a 120° field of view; blocked by world, fog volumes and the Arcane
+  Barrier; reduced by Sunburst (a blinded bot cannot see for the blind time).
+* **Hearing:** running footsteps, landings and casts within the §12.2 ranges
+  give a last-known position with an error that grows with distance.
+* **Team knowledge:** a bot shares what it sees and hears with its teammates
+  (humans do this on voice). Bots never read an enemy's position that their
+  team has not seen or heard.
+* **Objective knowledge:** as for players: attackers always know where the
+  seed is; defenders know a planted Rift's site from the HUD, a dropped seed
+  only if spotted.
+
+### 5.4 Human on a bot team
+
+The human fills one of the five slots on the chosen side. Bot teammates follow
+the team plan; the human's position counts as a hold. Radio commands ("follow
+me", "hold here") are not in the MVP.
+
+### 5.5 Bot tests
+
+* Unit tests per layer (economy decision, site choice, perception with fog and
+  walls, path following on the test maps).
+* Replay scenarios: a scripted plant, a Seal, a retake, a save round
+  (`dev.py test-replay`; deterministic seeds).
+* **Headless matches:** `spellstrike_ds` with ten bots plays full MR12 matches
+  on Ashford Keep; a nightly job runs at least 20 matches and fails on a
+  crash, a desync, a round where no bot moved for 30 s, a match that does not
+  end, a bot stuck for more than 10 s, or an economy anomaly (gold outside 0
+  to 16,000, an unaffordable buy).
+* **Win-rate sanity:** Covenant and Wardens each win between 35% and 65% of
+  rounds over 20 bot-only matches at Normal; at Easy, a Hard-bot team wins at
+  least 80% of rounds (difficulty actually differs).
+
+---
+
+## 6. Milestones
+
+Each milestone ends with a **downloadable build** (§7), a status report in
+`docs/status/`, and the Definition of Done in
+[quality.md](design/quality.md) for every change. Sizes are relative
+(S < M < L < XL); there are no calendar dates because the team size is not
+known.
+
+```mermaid
+flowchart LR
+    M0[M0 Scope ADR] --> M1[M1 Download and play]
+    M1 --> M2[M2 Combat: 12 items]
+    M1 --> M3[M3 Sunder loop and HUD]
+    M2 --> M3
+    M3 --> M4[M4 Menus and settings]
+    M3 --> M5[M5 Navmesh and bots v1]
+    M2 --> M6[M6 Utilities]
+    M5 --> M6
+    M1 --> M7[M7 Ashford Keep final, characters, audio]
+    M6 --> M8[M8 Archetypes and Grave Bell]
+    M4 --> M9[M9 Release candidate]
+    M7 --> M9
+    M8 --> M9
+```
+
+M7 (art) runs in parallel from M1 on; it needs the gray-box layout frozen
+early (M5 depends on the layout for nav hints).
+
+### M0 — Scope record (S)
+
+* ADR-0019 "Offline MVP" records this plan's scope against ADR-0018; PROJECT_PLAN
+  §19.1 gets a row pointing here; the engine/tool table gets the MVP pulls (§9).
+* Triage the open decisions the MVP needs (§10) with an owner and a deadline
+  milestone each.
+* Freeze the Ashford Keep layout (gray box) for M5 and M7.
+
+**Exit:** ADR merged; decisions triaged.
+
+### M1 — Download and play (M)
+
+The packaging pipeline comes first so that every later milestone is a
+playable download.
+
+* `tools/package.py`: builds the release layout from a build directory and a
+  content directory, writes the archive and a SHA-256 file (§7.2).
+* The client finds `base/` next to the executable (§7.2) and starts with no
+  arguments.
+* Windows: the release build uses the Windows GUI subsystem (no console
+  window), has an icon and version info, and needs no redistributable (§7.3).
+* CI: a `release` workflow (§7.4) builds both packages, runs the packaged
+  smoke test, and publishes a GitHub Release on a `mvp-*` tag.
+* `PLAYTEST.md` in the archive: how to start, controls, known issues, where
+  the logs are, how to report a bug.
+* Until M4 the build starts straight into `ashford_gb` with wandering bots
+  (`+map` in a shipped `autoexec`), so the pipeline has something to ship.
+
+**Exit:** a tagged build downloads, extracts and runs by double-click on a
+clean Windows 10 and Windows 11 machine and on Ubuntu 22.04 and 24.04;
+the packaged smoke test passes in CI.
+
+### M2 — Combat: 12 items (L)
+
+* Runtime item table and definition files for all 12 items, Ward, Ward + Hood,
+  Sealing Sigil (§4.1).
+* New primitives: draw resource, zoom action, per-charge recharge, penetration
+  through materials (§9.9), the statuses Chill, Burn, Shock (aim punch),
+  knockback.
+* Spread per movement state and Arcane Drift patterns for every item
+  (D-14, D-19); view punch.
+* `drop` and pick-up of primaries and wands.
+* `defc` typed checks for item, effect and material files; definition reload
+  in a running game (with `sv_cheats 1`).
+* Viewmodels, effects and sounds per item (placeholders allowed; finals in M7).
+* Tests: damage and TTK against [ttk-tables.md](design/ttk-tables.md),
+  spread and drift goldens, penetration cases, replay scenarios per item,
+  fuzz corpus entries for the new definition keys.
+
+**Exit:** every item can be equipped in the sandbox (a cheat-protected
+`give <item>` command is added for this and for the render and replay tests)
+and matches its TTK table; replay goldens pass.
+
+### M3 — The Sunder loop and HUD v1 (L)
+
+* `GameMode::Sunder` rules module in `game/server`, data from `modes.gdf` and
+  `economy.gdf`: warmup, freeze and buy time, live, plant, Rift timer, Seal
+  with the 50% checkpoint, round end, halftime swap with economy reset,
+  overtime MR3, match end. The tick order of
+  [sunder-rules.md](design/sunder-rules.md).
+* Economy: start gold, win and loss ladder, kill rewards per item, plant and
+  Seal rewards, Covenant-planted-and-lost bonus, cap.
+* Rift Seed: random carrier, drop on death, pick-up, glow, plant light and
+  pulse.
+* Buy menu (B, number keys in the 1.6 tradition and the mouse), `buy <item>`
+  binds, buy zones and buy time.
+* Dead players spectate living teammates in first person.
+* HUD v1 (§13.1): score, round timer and Rift status, gold, health/ward/hood,
+  charges, utility slots, plant and Seal progress bars, directional damage,
+  kill feed with icons; radar with teammates, spotted enemies, the seed and
+  Nexus outlines; scoreboard (Tab); round-end and halftime banners.
+* Match length from `mp_maxrounds` (appendix A; `modes.gdf` gives the
+  default): the full MR12 and a short format for playtests (D-22: MR8, first
+  to 9).
+* Tests: unit tests for every rule in sunder-rules.md including the
+  same-tick edge cases; replay goldens for plant, eruption, Seal, Seal
+  checkpoint, halftime and overtime; economy unit tests from economy.md's
+  tables.
+
+**Exit:** a full MR12 match runs to the end with `bot_add` placeholders
+(bots that wander), and a human can buy, plant and Seal.
+
+### M4 — Menus, settings and match flow (M)
+
+Built on the HUD's anchor layout (D-31; no new UI library).
+
+* **Main menu:** Play Offline, Settings, Controls help, Credits, Quit; version
+  and build id in a corner.
+* **Play Offline:** side (Covenant, Wardens, auto), bot difficulty, match
+  length (short or full), archetypes on/off (after M8); Start loads
+  `ashford_keep` with nine bots.
+* **Pause menu (Esc):** resume, settings, leave match. Offline, the listen
+  server pauses while the menu is open.
+* **Settings:** video (preset from §6.10, resolution, window mode, FOV,
+  brightness), audio (master, effects, music), mouse (sensitivity, invert,
+  raw input), full key rebinding, crosshair (style, size, gap, thickness,
+  colour, outline), HUD scale. Saved in `config.cfg` in the user directory.
+* **Match-end screen:** winner, score, per-player kills, deaths, assists,
+  MVPs, then back to the menu.
+* First-run defaults: borderless window at desktop resolution, sensible
+  sensitivity, the `medium` preset.
+
+**Exit:** a new player reaches a match and back without the console.
+
+### M5 — Navigation and bots v1 (XL)
+
+* `engine/nav` (general form: walkable surfaces, agent sizes; nothing about
+  bots or sites), Recast and Detour from vcpkg with a `tp_*` target and
+  `arch_rules.json` entry; `grimc` bakes a navmesh lump with agent size and
+  slope from the project manifest. Fuzz target for the lump loader.
+* `grimc validate` reads its budgets and spawn classes from the project
+  (Phase 2 rule-3 item).
+* Game-side annotation step: reads `info_nav_hint` entities and the navmesh,
+  builds the bot tables (holds, plant spots, chokes, lineups).
+* Bots v1: everything in §5 except utility use; Easy, Normal and Hard.
+* `bot_fill`/`mp_bots` style commands so the server fills both teams to five;
+  bots take the human's place when the human leaves a slot.
+* Headless bot matches in nightly CI (§5.5).
+
+**Exit:** ten bots finish 20 headless MR12 matches without a failure in §5.5;
+a human at Normal difficulty has fun but does not win every round (judged
+by the playtester).
+
+### M6 — Utilities (M)
+
+* Thrown delivery with fuse, bounce, stick and shatter; trajectory and
+  throw strengths (primary long, alt short, both medium).
+* Fog Scroll, Sunburst Rune, Dragonfire Flask, Thunder Rune and their
+  interactions (§4.2); fog blocks sight in the renderer, for bot perception
+  and for the radar's spotting.
+* Bot utility: lineups from nav hints, fog on chokes during executes and
+  retakes, Sunburst before a peek, Dragonfire on plant spots, Thunder on
+  stacked enemies.
+* Tests: deterministic throws (replay goldens), interaction unit tests,
+  flash angle and distance table.
+
+**Exit:** bots use each utility at least once per match on average at Normal
+in headless runs; every interaction has a test.
+
+### M7 — Ashford Keep final, characters and audio (XL, parallel track)
+
+* Ashford Keep at final quality (§4.4) under the name `ashford_keep`; the
+  gray box stays as a test map.
+* Renderer features the map needs and the renderer lacks, each named in the
+  milestone report with the place in the map that uses it (§19.1 rule).
+* The game's map rule checks (§14.7) in the game's tests, run on
+  `ashford_keep` in CI.
+* Character models, viewmodels, effects and audio finals (§4.5).
+* Performance: `timedemo` and `-benchmap` on `ashford_keep` added to the
+  benchmark set (informational on CI); a 5v5 bot match at the `low` preset
+  is profiled for the §3.4 budgets.
+* Render references updated with `Golden-Update` reasons.
+
+**Exit:** the map passes every check in §4.4; the playtester rates the map's
+readability (who is where, which site, which team) as clear.
+
+### M8 — Archetypes and Grave Bell (L)
+
+* Archetype selection, `mp_archetypes`, `mp_archetype_limit`; signature
+  charge per round; passives.
+* Wizard (Arcane Barrier) and Warlock (Hex Mark), per §4.3.
+* Grave Bell and Skeletons: the minion state machine of §11.1 on `engine/nav`,
+  10 Hz, the caps of §9.11, the ≤ 0.3 ms per tick budget.
+* Bots pick archetypes, raise barriers on chokes and plant spots from hints,
+  throw Hex Mark on first sight, throw Grave Bell along the execute path.
+* Tests: signature and minion replay goldens; minion budget in the benchmark.
+
+**Exit:** a match with archetypes on runs headless and with a human without
+failures; the Classic rule set still passes every M3 test.
+
+### M9 — Release candidate (M)
+
+* Bug fixing from the playtest log (§8.3); balance pass on bot matches and
+  human playtests; known-issues list in `PLAYTEST.md`.
+* Every acceptance check in §8 passes.
+* Tag `mvp-1.0`; the release notes list what is in the build and what was
+  cut.
+
+---
+
+## 7. The downloadable playtest build
+
+### 7.1 What you download
+
+| File | For | Contents |
+|---|---|---|
+| `SPELLSTRIKE-mvp-<version>-windows-x64.zip` | Windows 10 and 11, x64 | `SPELLSTRIKE.exe`, `base/` (pack and configs), `PLAYTEST.md`, `LICENSES/` |
+| `SPELLSTRIKE-mvp-<version>-linux-x64.tar.gz` | Ubuntu 22.04+ and similar (x86-64, glibc ≥ 2.35) | `spellstrike`, `base/`, `PLAYTEST.md`, `LICENSES/` |
+| `*.sha256` | Both | Checksums |
+
+`<version>` is `<milestone>-<date>-<short commit>`, for example
+`m3-20270210-ab12cd3`; the same string appears in the main menu, the log and
+the window title, so a bug report names its build.
+
+**How you get it:**
+
+1. Open the repository on GitHub → **Releases** → the newest `mvp-*` release
+   (the repository is private, so you must be signed in).
+2. Download the archive for your system, extract it, run the game.
+
+Or from a terminal with the GitHub CLI:
+
+```bash
+gh release download --repo Logan-Summerlin/Wizard-Tactical-FPS --pattern "*windows-x64.zip"
+```
+
+Any CI run of the `release` workflow also keeps the archives as workflow
+artifacts for 30 days, so an untagged build can be tested too.
+
+### 7.2 Layout and start-up
+
+```text
+SPELLSTRIKE/
+  SPELLSTRIKE.exe        (spellstrike on Linux)
+  base/
+    pak0.gpk             all compiled content in one pack
+    cfg/default.cfg
+  PLAYTEST.md
+  LICENSES/              third-party and asset licences
+```
+
+* The client looks for `base/` next to the executable first, then at the
+  current default (`<exe_dir>/../base`), so both the package and the build
+  tree work.
+* Settings, logs, demos and benchmark reports go to the user directory the
+  client already uses (SDL's per-user preference path, under `%APPDATA%` on
+  Windows and `~/.local/share` on Linux), never into the extracted folder, so
+  a new build can replace the old one without losing settings.
+* With no arguments the game opens the main menu. All existing command-line
+  options keep working (render test contract).
+* If the game data is missing, the error box says which folder it looked in.
+
+### 7.3 Windows specifics
+
+* Built by MSVC with the D3D11 backend (`windows-msvc`), `Release`
+  configuration.
+* **No redistributable:** the MSVC runtime DLLs are placed next to the
+  executable (Microsoft's app-local deployment), or the release preset links
+  the runtime statically; M1 picks one and records why. Either way a clean
+  machine needs nothing else.
+* GUI subsystem: no console window; the console stays available in game (`~`).
+* The executable is not code-signed in the MVP, so Windows SmartScreen shows
+  "Windows protected your PC" on first run: **More info → Run anyway**.
+  `PLAYTEST.md` says so. Signing comes with store distribution (Phase 5).
+* Minimum OS: Windows 10 (D-16).
+
+### 7.4 CI release workflow
+
+A new workflow, `.github/workflows/release.yml`, on `mvp-*` tags and on
+manual dispatch:
+
+1. **content** (Linux): build tools, fetch the pinned ericw-tools and
+   sokol-shdc, build all content with `--pack` (content is the same on every
+   platform).
+2. **windows** (`windows-2022`): build `windows-msvc` Release; package with
+   the content from step 1.
+3. **linux** (`ubuntu-22.04`, for the older glibc): build `linux-release`;
+   package.
+4. **smoke-test the packages**, not the build trees:
+   * Linux: extract to a temporary folder, run under Xvfb with
+     `-benchmap ashford_keep -benchseconds 10` and a scripted short offline
+     match with bots for 60 s; fail on a non-zero exit code, a graphics
+     validation error or a missing asset.
+   * Windows: extract, run the same commands on the runner's software D3D11
+     adapter; if the runner cannot create a device, run the dedicated server
+     from the package for a 60 s bot match and check that the client finds
+     its data and exits cleanly with `-version`.
+5. **publish:** on a tag, create the GitHub Release with both archives and
+   checksums and the notes from `docs/status/`.
+
+`tools/package.py` is what the workflow calls, so anyone can build the same
+archive locally:
+
+```bash
+python3 tools/package.py --build build/linux-release --content build/linux-release/base --out dist
+```
+
+### 7.5 Reporting from a playtest
+
+* `PLAYTEST.md` lists controls, how to start, the console commands that help
+  (`net_graph 1`, `cl_showfps 1`, `record <name>`), and known issues.
+* The log file and the last demo (the client records each offline match to
+  the user directory by default in playtest builds) are what a bug report
+  attaches. A demo of a bot match replays exactly, so a reported bug can be
+  reproduced.
+
+---
+
+## 8. MVP acceptance
+
+### 8.1 The player experience
+
+- [ ] A clean Windows 10 or 11 machine: download, extract, double-click, main
+      menu, no other installs (§7.3).
+- [ ] A clean Ubuntu 22.04 machine: same, with `./spellstrike`.
+- [ ] Main menu → Play Offline → full MR12 Sunder match on Ashford Keep with
+      nine bots → match-end screen → main menu, with no console use.
+- [ ] The short format (first to 9) works the same way.
+- [ ] Every Sunder rule in sunder-rules.md is observable in play: buy time,
+      plant, eruption, Seal with checkpoint, elimination, time expiry,
+      halftime swap and economy reset, overtime.
+- [ ] All 12 items, 4 utilities and 3 equipment items can be bought and used;
+      Wizard, Warlock and Grave Bell work; Classic rules work.
+- [ ] Bots at each difficulty buy, navigate, fight, plant, Seal, retake and use
+      utility; no bot stays stuck for more than 10 s in 20 headless matches.
+- [ ] Settings persist; key rebinding works; the crosshair can be changed.
+- [ ] Playtester verdict after at least five full matches: the game is fun
+      against Normal bots and "I want one more game" (the Phase 2 criterion,
+      applied offline).
+
+### 8.2 Engineering
+
+- [ ] Definition of Done for every change (quality.md): 0 warnings on GCC 13,
+      Clang 18 and MSVC; all ctests; ASan and UBSan clean; lint clean.
+- [ ] Replay goldens for every Sunder rule, item, utility, signature and a bot
+      round.
+- [ ] Fuzz targets for the navmesh lump and every new definition key.
+- [ ] `dev.py test-tsan` clean with ten bots.
+- [ ] `dev.py test-render --xvfb` with Ashford Keep references.
+- [ ] `dev.py validate`: schema, FGD and catalogue in step; Ashford Keep
+      passes `grimc validate` and the game's map rule checks.
+- [ ] Nightly: 20 headless bot matches pass §5.5.
+- [ ] Performance (informational until the hardware lab exists): a 5v5 bot
+      match on Ashford Keep at the `low` preset; memory under the 480 MB
+      typical budget; frame time and server tick time reported in the
+      release status report. The Phase 3 numbers (60 FPS, 1% lows ≥ 45 on
+      minimum spec) are measured on the lab when it exists.
+- [ ] `check_arch.py` clean: nav is in `engine/` and knows no game; bots,
+      rules, annotations and menus are in `game/` and `apps/`.
+
+### 8.3 Playtest loop
+
+From M1 on, every milestone build is played by the project owner (and anyone
+else available) at least twice a week, offline against bots. Findings go to
+a playtest log in `docs/status/` with the build id; each fixed bug gets a
+regression test (quality.md).
+
+---
+
+## 9. Scope rules and the ADR
+
+This plan changes the roadmap, so M0 records it as **ADR-0019** under
+[ADR-0018](adr/ADR-0018-roadmap-scope.md)'s rules:
+
+1. **A phase builds the game.** The MVP's deliverables are all things a
+   player uses: a mode, items, a map, bots, menus and a download.
+2. **Engine and tool items, each with its pull:**
+
+   | Engine or tool item (general form) | Pulled by |
+   |---|---|
+   | `engine/nav` and a navmesh lump baked by `grimc` (Recast, Detour) | Bots must walk Ashford Keep (M5); then Grave Bell skeletons (M8) |
+   | `grimc validate` budgets and spawn classes from the project | Rule 3: M5 touches `grimc` for the navmesh |
+   | Typed checks in `defc` for item, effect and material files | Twelve items are tuned daily against bots (M2) |
+   | Renderer features the final Ashford Keep uses (each named) | The first final-quality map (M7) |
+   | The client finds `base/` next to the executable | The double-click playtest build (M1). General: any game on the engine wants it |
+   | `tools/package.py` and the release workflow | The downloadable playtest build is an MVP deliverable (M1) |
+
+3. **The engine is not narrowed.** The network code, the dedicated server and
+   `connect` stay and keep their tests; the MVP only does not expose them in
+   menus.
+4. **Nothing before its first use.** GameNetworkingSockets, line-of-sight
+   relevancy, the Clay library, gamepad input, string tables and crash upload
+   stay out until the work that uses them.
+5. The milestone reports list code size, new modules and libraries with their
+   first users (§18.5).
+
+---
+
+## 10. Open decisions the MVP must close
+
+| Decision | Needed by | Proposal for the MVP |
+|---|---|---|
+| D-6, D-12 bunny-hop cap and landing penalty | M2 | Keep the provisional values; confirm in the first bot-match playtests |
+| D-7 friendly fire | M3 | Provisional reduced values (33% / 50%); bots avoid team damage |
+| D-14 accurate-speed comparison | M2 | +0.5 u/s tolerance |
+| D-15 damage cancels plant and Seal | M3 | On, as provisional |
+| D-16 / D-4 platforms | M1 | Windows 10+ and Linux for the MVP build |
+| D-17 Stormcaller falloff, D-18 Longbow stomach, D-19 missing numbers | M2 | Decide from the TTK tables, then playtest |
+| D-20 primitives (draw, flash) | M2, M6 | As in the plan text |
+| D-21 ward top-up price | M3 | Full price; telemetry is not in the MVP, so revisit from playtests |
+| D-22 short formats | M3 | MR8 (first to 9) as the menu's "short match" |
+| D-26 fall damage after a fireball jump | M2 | Decide with the D-6 playtest |
+| D-31 menu layout | M4 | Anchor layout (no Clay) |
+| D-10 final names | — | Not needed: placeholders are fine for a private playtest build |
+
+---
+
+## 11. Risks
+
+| Risk | Effect | Mitigation |
+|---|---|---|
+| Bots are the largest unknown (XL) | Offline play is only as good as its bots | Start nav and bots early (M5 right after M3); headless matches from the first bot build; tune difficulty from data in `bots.gdf` |
+| Final-quality art needs artists | M7 slips, or the map stays gray | Parallel track from M1; the MVP can ship with a "final layout, interim art" map if needed, stated in the release notes; only licensed or original assets |
+| A clean Windows machine misses something (runtime, D3D feature level, GPU driver) | The download does not start | Packaged smoke test on CI, plus a manual check on a clean Windows 10 VM and a real laptop with integrated graphics before each tag |
+| Unsigned executable warnings | A tester thinks the build is unsafe | `PLAYTEST.md` explains SmartScreen; checksums published |
+| Scope creep from Phase 4 (more items, modes, radio) | The MVP never finishes | §3.4 is the cut list; additions need an entry in this plan with a reason |
+| Determinism breaks with bots and new rules | Replays and bug reports stop being reproducible | Bots use seeded streams and `det_*` math; replay goldens per rule; demos recorded by default in playtest builds |
+| Linux binary does not run on an older distribution | Linux testers cannot play | Build on Ubuntu 22.04 (glibc 2.35); state the minimum in `PLAYTEST.md` |
+
+---
+
+## 12. After the MVP
+
+In order: the online half of Phase 2 (GameNetworkingSockets, connect and
+server screens, internet Skirmish, the bandwidth and hit-registration gates,
+line-of-sight relevancy); the Phase 3 gate items (second gray-box map,
+weekly 5v5 nights, external fun test, lab measurements); then Phase 4 as
+planned, with its bot work already done.

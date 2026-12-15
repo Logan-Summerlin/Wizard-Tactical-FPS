@@ -8,6 +8,8 @@
 
 📄 **Read the full project plan: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)**
 
+🎯 **Proposed next milestone, an offline 5v5 MVP against bots with a downloadable playtest build: [docs/MVP_PLAN.md](docs/MVP_PLAN.md)**
+
 ## Status
 
 Phase 0 ("Spikes") engineering and Phase 1 ("First Light") are implemented:
