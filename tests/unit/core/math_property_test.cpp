@@ -110,7 +110,8 @@ TEST_CASE("math property: frustum culling is conservative against a clip-space r
             for (int s = 0; s < 40; ++s) {
                 Vec3 p;
                 if (s < 8) {
-                    p = Vec3((s & 1) ? b.maxs.x : b.mins.x, (s & 2) ? b.maxs.y : b.mins.y, (s & 4) ? b.maxs.z : b.mins.z);
+                    p = Vec3((s & 1) ? b.maxs.x : b.mins.x, (s & 2) ? b.maxs.y : b.mins.y,
+                             (s & 4) ? b.maxs.z : b.mins.z);
                 } else {
                     p = Vec3{rng.range_f32(b.mins.x, b.maxs.x), rng.range_f32(b.mins.y, b.maxs.y),
                              rng.range_f32(b.mins.z, b.maxs.z)};
@@ -279,8 +280,14 @@ TEST_CASE("math property: angles_to_quat and angles_to_mat3 agree with angle_vec
 TEST_CASE("math property: normalize never yields NaN and is unit over the documented range") {
     Rng rng(8642);
     const f32 denorm = std::numeric_limits<f32>::denorm_min();
-    const Vec3 specials[] = {Vec3(), Vec3(denorm, 0, 0), Vec3(denorm, denorm, denorm), Vec3(FLT_MIN, 0, 0),
-                             Vec3(-1e-30f, 1e-30f, 0), Vec3(1e-6f, 0, 0), Vec3(1e30f, 0, 0), Vec3(-1e30f, 1e30f, 1e30f),
+    const Vec3 specials[] = {Vec3(),
+                             Vec3(denorm, 0, 0),
+                             Vec3(denorm, denorm, denorm),
+                             Vec3(FLT_MIN, 0, 0),
+                             Vec3(-1e-30f, 1e-30f, 0),
+                             Vec3(1e-6f, 0, 0),
+                             Vec3(1e30f, 0, 0),
+                             Vec3(-1e30f, 1e30f, 1e30f),
                              Vec3(FLT_MAX, 0, 0)};
     for (const Vec3& v : specials) {
         CAPTURE(v.x);
@@ -353,7 +360,8 @@ TEST_CASE("math property: angle wrapping, interpolation and quantisation bounds"
         const u32 q = quantize_range(v, lo, hi, bits);
         const f64 step = (static_cast<f64>(hi) - lo) / static_cast<f64>((1u << bits) - 1u);
         CHECK(q <= (1u << bits) - 1u);
-        CHECK(std::fabs(static_cast<f64>(dequantize_range(q, lo, hi, bits)) - v) <= step * 0.5 + 1e-4 * (1.0 + std::fabs(v)));
+        CHECK(std::fabs(static_cast<f64>(dequantize_range(q, lo, hi, bits)) - v) <=
+              step * 0.5 + 1e-4 * (1.0 + std::fabs(v)));
         const f32 w = rng.range_f32(lo, hi);
         if (w > v) CHECK(quantize_range(w, lo, hi, bits) >= q);
         CHECK(quantize_range(lo, lo, hi, bits) == 0u);

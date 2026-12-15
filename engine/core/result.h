@@ -152,7 +152,7 @@ private:
 template <>
 class [[nodiscard]] Result<void> {
 public:
-    Result() = default;                                   // success
+    Result() = default;  // success
     // NOLINTNEXTLINE(google-explicit-constructor,hicpp-explicit-conversions): implicit failure by design
     Result(const Error& error) : error_(error) {}
 
@@ -176,8 +176,8 @@ using Status = Result<void>;
 
 // Evaluates a Status/Result expression and returns its Error from the
 // enclosing function (which must return a Status or Result) on failure.
-#define GRIM_TRY(expr)                                                  \
-    do {                                                                \
-        auto&& GRIM_UNIQUE_NAME(grim_try_) = (expr);                    \
+#define GRIM_TRY(expr)                                                                     \
+    do {                                                                                   \
+        auto&& GRIM_UNIQUE_NAME(grim_try_) = (expr);                                       \
         if (!GRIM_UNIQUE_NAME(grim_try_).ok()) return GRIM_UNIQUE_NAME(grim_try_).error(); \
     } while (0)

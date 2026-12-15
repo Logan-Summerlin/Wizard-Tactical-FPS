@@ -237,7 +237,7 @@ drift "drift/odd" {
     const ItemSpellDef* s = t->item(static_cast<u32>(items.find_id("stormcaller_staff")));
     REQUIRE(s);
     CHECK(s->resource.type == ResourceType::Charges);
-    CHECK(s->resource.charges == 1);       // -5 clamped to 0, then at least 1
+    CHECK(s->resource.charges == 1);  // -5 clamped to 0, then at least 1
     CHECK(s->resource.reserve == 10000);
     CHECK(s->resource.recharge_time == doctest::Approx(2.0f));
     const CastDef& c = s->cast[0];
@@ -259,10 +259,38 @@ drift "drift/odd" {
     CHECK(odd->count == 1);
 
     // Hostile input: random token soup never crashes and never produces out-of-range numbers.
-    static const char* const kTokens[] = {"item", "stormcaller_staff", "fireball_staff", "{", "}", "[", "]", "primary_cast",
-                                          "delivery", "hitscan", "projectile", "damage", "-1e38", "nan", "inf", "\"x\"",
-                                          "spread", "stand", "splash", "radius", "on_hit", "status", "burn", "\n", "drift",
-                                          "pattern", "0.5", "resource", "type", "charges", "per_charge", "interval"};
+    static const char* const kTokens[] = {"item",
+                                          "stormcaller_staff",
+                                          "fireball_staff",
+                                          "{",
+                                          "}",
+                                          "[",
+                                          "]",
+                                          "primary_cast",
+                                          "delivery",
+                                          "hitscan",
+                                          "projectile",
+                                          "damage",
+                                          "-1e38",
+                                          "nan",
+                                          "inf",
+                                          "\"x\"",
+                                          "spread",
+                                          "stand",
+                                          "splash",
+                                          "radius",
+                                          "on_hit",
+                                          "status",
+                                          "burn",
+                                          "\n",
+                                          "drift",
+                                          "pattern",
+                                          "0.5",
+                                          "resource",
+                                          "type",
+                                          "charges",
+                                          "per_charge",
+                                          "interval"};
     grim::Rng rng(1234);
     for (int round = 0; round < 300; ++round) {
         std::string soup;
@@ -295,14 +323,17 @@ TEST_CASE("spell defs: deterministic falloff matches pow and the TTK table") {
     CHECK(spell_falloff(1.0f, 4000.0f, 500.0f) == 1.0f);
     CHECK(spell_falloff(0.98f, 500.0f, 500.0f) == doctest::Approx(0.98f).epsilon(1e-6));
     for (f32 base : {0.5f, 0.8f, 0.85f, 0.88f, 0.98f, 0.999f}) {
-        for (f32 d = 0.0f; d <= 8192.0f; d += 97.0f) {
+        for (u32 k = 0; k * 97u <= 8192u; ++k) {
+            const f32 d = static_cast<f32>(k * 97u);
             const f32 expect = static_cast<f32>(std::pow(static_cast<double>(base), static_cast<double>(d) / 500.0));
             CHECK(spell_falloff(base, d, 500.0f) == doctest::Approx(expect).epsilon(1e-6));
         }
     }
     // ttk-tables 6.1 chest raw damage column.
-    const f32 table[][2] = {{250, 35.64f}, {500, 35.28f}, {1000, 34.57f}, {2000, 33.21f}, {3000, 31.89f}, {4000, 30.63f}};
-    for (const auto& row : table) CHECK(36.0f * spell_falloff(0.98f, row[0], 500.0f) == doctest::Approx(row[1]).epsilon(0.0005));
+    const f32 table[][2] = {{250, 35.64f},  {500, 35.28f},  {1000, 34.57f},
+                            {2000, 33.21f}, {3000, 31.89f}, {4000, 30.63f}};
+    for (const auto& row : table)
+        CHECK(36.0f * spell_falloff(0.98f, row[0], 500.0f) == doctest::Approx(row[1]).epsilon(0.0005));
 }
 
 TEST_CASE("spell defs: surface penetration table") {

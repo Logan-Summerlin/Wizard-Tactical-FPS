@@ -14,6 +14,13 @@
 
 namespace {
 
+// Decode limit for fuzzing. A few dozen header bytes can claim an 8192x8192
+// TGA or BMP, and stb_image then fills 256 MB, which takes seconds under the
+// sanitizers and turns every such input into a libFuzzer timeout. A 1024
+// limit keeps the limit path covered (anything larger is rejected before
+// decoding) without the cost.
+constexpr int kFuzzMaxSize = 1024;
+
 void check(bool ok) {
     if (!ok) std::abort();
 }
@@ -29,12 +36,11 @@ extern "C" int LLVMFuzzerInitialize(int* argc, char*** argv) {
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     grim::DecodedImage img;
-    if (!grim::image_decode_rgba8(size ? data : nullptr, size, "fuzz.img", grim::MemTag::Temp, &img)) {
+    if (!grim::image_decode_rgba8(size ? data : nullptr, size, "fuzz.img", grim::MemTag::Temp, &img, kFuzzMaxSize)) {
         check(img.pixels.empty() && img.width == 0 && img.height == 0);
         return 0;
     }
-    check(img.width >= 1 && img.width <= grim::kTextureMaxSize && img.height >= 1 &&
-          img.height <= grim::kTextureMaxSize);
+    check(img.width >= 1 && img.width <= kFuzzMaxSize && img.height >= 1 && img.height <= kFuzzMaxSize);
     check(img.pixels.size() == static_cast<size_t>(img.width) * static_cast<size_t>(img.height) * 4u);
     bool alpha = false;
     for (size_t i = 3; i < img.pixels.size(); i += 4) alpha = alpha || img.pixels[i] != 255;

@@ -47,9 +47,9 @@ struct FxHandle {
 
 enum FxSpawnFlags : u32 {
     FX_SPAWN_NONE = 0,
-    FX_SPAWN_VIEWMODEL = 1u << 0,   // first person: sprites, glows, particles and beams use the
-                                    // viewmodel layer; dlights get kDLightViewmodel
-    FX_SPAWN_OWNER = 1u << 1,       // the local player's own effect: particles fade near the camera
+    FX_SPAWN_VIEWMODEL = 1u << 0,  // first person: sprites, glows, particles and beams use the
+                                   // viewmodel layer; dlights get kDLightViewmodel
+    FX_SPAWN_OWNER = 1u << 1,      // the local player's own effect: particles fade near the camera
     FX_SPAWN_NO_DECAL = 1u << 2,
     FX_SPAWN_NO_SOUND = 1u << 3,
     FX_SPAWN_NO_DLIGHT = 1u << 4,
@@ -61,13 +61,13 @@ struct FxSpawnParams {
     Vec3 direction = Vec3(1.0f, 0.0f, 0.0f);  // travel / aim direction
     Vec3 end;                                 // beam end point (when has_end)
     bool has_end = false;
-    Vec3 velocity;                            // inherited by particles (inherit_velocity)
+    Vec3 velocity;  // inherited by particles (inherit_velocity)
     f32 scale = 1.0f;
-    Vec3 tint = Vec3(1.0f, 1.0f, 1.0f);       // multiplies component colours (unless tint false)
+    Vec3 tint = Vec3(1.0f, 1.0f, 1.0f);  // multiplies component colours (unless tint false)
     f32 alpha = 1.0f;
-    i32 owner_key = 0;                        // DynamicLight::key, sound events
+    i32 owner_key = 0;  // DynamicLight::key, sound events
     u32 flags = FX_SPAWN_NONE;
-    u32 seed = 0;                             // 0 = from a running counter
+    u32 seed = 0;  // 0 = from a running counter
 };
 
 // Spawns an effect. Returns an invalid handle for kFxNone / unknown names or
@@ -101,7 +101,7 @@ void fx_update(f32 dt, const RenderView& view);
 // ---------------------------------------------------------------------------
 
 struct FxSoundEvent {
-    const char* sound = "";   // sounds.gdf name from the definition (static storage)
+    const char* sound = "";  // sounds.gdf name from the definition (static storage)
     Vec3 origin;
     i32 owner_key = 0;
     FxId fx = kFxNone;

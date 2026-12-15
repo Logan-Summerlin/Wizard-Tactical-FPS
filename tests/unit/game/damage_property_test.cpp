@@ -58,8 +58,12 @@ TEST_CASE("damage property: radius falloff is bounded and monotonic in distance"
     }
     CHECK(failures == 0);
     // Hostile numbers: never NaN, never outside [0, 1].
-    const f32 bad[] = {std::numeric_limits<f32>::quiet_NaN(), std::numeric_limits<f32>::infinity(),
-                       -std::numeric_limits<f32>::infinity(), 0.0f, -1.0f, 1.0e30f};
+    const f32 bad[] = {std::numeric_limits<f32>::quiet_NaN(),
+                       std::numeric_limits<f32>::infinity(),
+                       -std::numeric_limits<f32>::infinity(),
+                       0.0f,
+                       -1.0f,
+                       1.0e30f};
     for (f32 d : bad) {
         for (f32 r : bad) {
             const f32 f = radius_damage_falloff(d, r);
@@ -161,11 +165,11 @@ TEST_CASE("damage property: apply_damage accounting and self/friendly scaling bo
     grim::Rng rng(2024, 9);
     u32 failures = 0;
     // Records the first few failing lines (with the case index) for diagnosis.
-#define EXPECT(cond)                                                                          \
-    do {                                                                                      \
-        if (!(cond)) {                                                                        \
+#define EXPECT(cond)                                                                                     \
+    do {                                                                                                 \
+        if (!(cond)) {                                                                                   \
             if (++failures <= 5) MESSAGE("case " << i << ": failed at line " << __LINE__ << ": " #cond); \
-        }                                                                                     \
+        }                                                                                                \
     } while (0)
     u32 kills = 0, self_hits = 0, friendly_hits = 0, god_cases = 0;
     for (int i = 0; i < 4000; ++i) {
@@ -234,7 +238,8 @@ TEST_CASE("damage property: apply_damage accounting and self/friendly scaling bo
         // One DamageTaken event carrying the same split.
         EXPECT(w->events().count_of(GameEventType::DamageTaken) == events0 + 1);
         const GameEvent& ev = w->events()[w->events().size() - 1];
-        if (!r.killed) EXPECT((ev.type == GameEventType::DamageTaken && ev.fparam == r.to_health && ev.fparam2 == r.to_ward));
+        if (!r.killed)
+            EXPECT((ev.type == GameEventType::DamageTaken && ev.fparam == r.to_health && ev.fparam2 == r.to_ward));
         // Scaling bounds (finite amounts only; hostile amounts become 0).
         const f32 amount = std::isfinite(info.amount) && info.amount > 0.0f ? info.amount : 0.0f;
         const u8 group = (info.flags & kDamageArea) ? static_cast<u8>(kHitGeneric) : info.hit_group;
@@ -246,9 +251,9 @@ TEST_CASE("damage property: apply_damage accounting and self/friendly scaling bo
         } else if (attacker_slot == 1) {
             ++friendly_hits;
             if (!(info.flags & kDamageNoFriendlyScale)) {
-                const f32 ff = rules.friendly_fire
-                                   ? ((info.flags & kDamageArea) ? rules.friendly_fire_area : rules.friendly_fire_direct)
-                                   : 0.0f;
+                const f32 ff = rules.friendly_fire ? ((info.flags & kDamageArea) ? rules.friendly_fire_area
+                                                                                 : rules.friendly_fire_direct)
+                                                   : 0.0f;
                 EXPECT((ff >= 0.0f && ff <= 1.0f));
                 expect = base * ff;
             }

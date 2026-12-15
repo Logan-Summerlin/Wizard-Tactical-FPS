@@ -566,8 +566,7 @@ bool NetConnection::update(NetMessage* out) {
 
     const f64 timeout = config_.timeout_seconds > 0.0f ? config_.timeout_seconds : net_timeout.f();
     if (t - last_receive_time_ > timeout) {
-        log_info("net: connection to %s timed out after %.1f s", address_.to_string().c_str(),
-                 t - last_receive_time_);
+        log_info("net: connection to %s timed out after %.1f s", address_.to_string().c_str(), t - last_receive_time_);
         NetMessage local;
         close(kNetDisconnectTimeout, "timed out", true, &local);
         if (!out) return false;

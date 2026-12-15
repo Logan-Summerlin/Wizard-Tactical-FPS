@@ -106,7 +106,7 @@ TEST_CASE("vfs: fs_init mounts base, its packs and the user directory") {
     CHECK(vfs_string("override.txt") == repetitive(3000, "pak1 "));  // later pack wins
     CHECK(vfs_string("shared.txt") == "loose");                      // loose beats packs of the same game dir
     CHECK(vfs_string("textures/sub/deep.txt") == "loose deep");
-    CHECK(vfs_string("readme.txt") == "user readme");                // user dir beats base
+    CHECK(vfs_string("readme.txt") == "user readme");  // user dir beats base
     CHECK(vfs_string("user.txt") == "user only");
     CHECK(grim::fs_read("nothing/here.txt").code() == grim::ErrorCode::NotFound);
 
@@ -257,7 +257,7 @@ TEST_CASE("vfs: fs_list merges all mounts without duplicates") {
     REQUIRE(w.init().ok());
     // Loose .gpk files are ordinary files of the base directory.
     CHECK(list("", "") == std::vector<std::string>{"only0.txt", "only1.txt", "override.txt", "pak0.gpk", "pak1.gpk",
-                                                    "readme.txt", "shared.txt", "user.txt"});
+                                                   "readme.txt", "shared.txt", "user.txt"});
     CHECK(list("/", "txt") == list("", ".TXT"));
     CHECK(list("/", "txt").size() == 6);
     CHECK(list("", "gpk") == std::vector<std::string>{"pak0.gpk", "pak1.gpk"});

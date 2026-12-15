@@ -31,9 +31,15 @@ TEST_CASE("property: trace end positions are never inside solid brushes") {
             if (i % 5 == 0) e = s + (e - s) * 0.05f;  // short moves
             Vec3 mins, maxs;
             switch (i % 4) {
-                case 0: mins = maxs = Vec3(); break;                                        // ray
-                case 1: mins = kPlayerMins; maxs = kPlayerMaxs; break;                       // player
-                case 2: mins = Vec3(-16, -16, 0); maxs = Vec3(16, 16, 36); break;           // crouched
+                case 0: mins = maxs = Vec3(); break;  // ray
+                case 1:
+                    mins = kPlayerMins;
+                    maxs = kPlayerMaxs;
+                    break;  // player
+                case 2:
+                    mins = Vec3(-16, -16, 0);
+                    maxs = Vec3(16, 16, 36);
+                    break;  // crouched
                 default: {
                     const Vec3 h{rng.range_f32(0.5f, 12), rng.range_f32(0.5f, 12), rng.range_f32(0.5f, 12)};
                     mins = -h;
@@ -58,8 +64,8 @@ TEST_CASE("property: trace end positions are never inside solid brushes") {
                 // Distance of the box from the hit plane (support-expanded).
                 const Vec3 c = tr.end_pos + (mins + maxs) * 0.5f;
                 const Vec3 ext = (maxs - mins) * 0.5f;
-                const f32 support = std::fabs(tr.normal.x) * ext.x + std::fabs(tr.normal.y) * ext.y +
-                                    std::fabs(tr.normal.z) * ext.z;
+                const f32 support =
+                    std::fabs(tr.normal.x) * ext.x + std::fabs(tr.normal.y) * ext.y + std::fabs(tr.normal.z) * ext.z;
                 const f32 gap = dot(c, tr.normal) - support - tr.plane_dist;
                 CHECK(gap >= -1e-3f);
                 CHECK(gap <= kEps + 1e-3f);
@@ -140,7 +146,8 @@ TEST_CASE("property: results do not depend on brush order or rebuilds") {
     const i32 n = static_cast<i32>(shapes.size());
     for (int i = 0; i < 5000; ++i) {
         const Vec3 s = random_point(rng, 600, -20, 260);
-        const Vec3 e = (i % 2) ? random_point(rng, 600, -20, 260) : s + Vec3{rng.range_f32(-64, 64), rng.range_f32(-64, 64), rng.range_f32(-64, 64)};
+        const Vec3 e = (i % 2) ? random_point(rng, 600, -20, 260)
+                               : s + Vec3{rng.range_f32(-64, 64), rng.range_f32(-64, 64), rng.range_f32(-64, 64)};
         const Vec3 mins = (i % 3 == 0) ? Vec3() : kPlayerMins;
         const Vec3 maxs = (i % 3 == 0) ? Vec3() : kPlayerMaxs;
         const TraceResult a = w1.trace(s, e, mins, maxs, gbsp::kMaskPlayerSolid);

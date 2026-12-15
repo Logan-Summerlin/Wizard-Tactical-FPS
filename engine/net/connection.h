@@ -59,11 +59,11 @@ namespace grim {
 // ---------------------------------------------------------------------------
 
 inline constexpr u32 kNetHandshakeMagic = 0x4D495247u;  // "GRIM" (little-endian bytes)
-inline constexpr u32 kNetUnreliableHeaderSize = 10;      // type, seq, ack, ack bits, ack delay
+inline constexpr u32 kNetUnreliableHeaderSize = 10;     // type, seq, ack, ack bits, ack delay
 inline constexpr u32 kNetMaxUnreliablePayload = kNetMaxUnreliableSize - kNetUnreliableHeaderSize;
 inline constexpr u32 kNetMaxReliablePayload = kNetMaxMessageSize - 1;
-inline constexpr u32 kNetAckBitCount = 32;               // sequences covered by ack bits
-inline constexpr u32 kNetSentHistory = 256;              // sent-packet records kept for ack_state()
+inline constexpr u32 kNetAckBitCount = 32;   // sequences covered by ack bits
+inline constexpr u32 kNetSentHistory = 256;  // sent-packet records kept for ack_state()
 inline constexpr usize kNetMaxNameLength = 31;
 inline constexpr usize kNetMaxServerInfoLength = 255;
 inline constexpr usize kNetMaxReasonLength = 127;
@@ -105,10 +105,10 @@ const char* net_message_type_name(NetMessageType type);
 // A message for the application, produced by process() or update().
 struct NetMessage {
     NetMessageType type = NetMessageType::None;
-    u16 sequence = 0;             // Unreliable
-    u32 reason = 0;               // Rejected / Disconnected
-    const char* text = "";        // ClientHello: name; Connected: server info; Rejected/Disconnected: reason text
-    const u8* data = nullptr;     // Unreliable / Reliable: valid until the next transport poll()
+    u16 sequence = 0;          // Unreliable
+    u32 reason = 0;            // Rejected / Disconnected
+    const char* text = "";     // ClientHello: name; Connected: server info; Rejected/Disconnected: reason text
+    const u8* data = nullptr;  // Unreliable / Reliable: valid until the next transport poll()
     u32 size = 0;
 };
 
@@ -120,8 +120,8 @@ struct NetHello {
 
 // What the server said in its Welcome (client side; also kept by the server).
 struct NetWelcome {
-    u32 client_id = 0;      // the server's id for this client (e.g. its PeerId)
-    u16 tick_rate = 0;      // server simulation rate (64 or 128)
+    u32 client_id = 0;  // the server's id for this client (e.g. its PeerId)
+    u16 tick_rate = 0;  // server simulation rate (64 or 128)
     FixedString<kNetMaxServerInfoLength + 1> server_info;
 };
 
@@ -133,11 +133,11 @@ enum class NetAckState : u8 {
 };
 
 struct NetConnectionConfig {
-    u32 protocol_version = 1;        // must match on both ends
-    f32 timeout_seconds = 0.0f;      // 0 = the net_timeout cvar (read every update)
-    f32 keepalive_seconds = 0.25f;   // empty unreliable packet after this much send silence
-    u16 initial_sequence = 0;        // first unreliable sequence number we send
-    const NetClock* clock = nullptr; // nullptr = net_real_clock()
+    u32 protocol_version = 1;         // must match on both ends
+    f32 timeout_seconds = 0.0f;       // 0 = the net_timeout cvar (read every update)
+    f32 keepalive_seconds = 0.25f;    // empty unreliable packet after this much send silence
+    u16 initial_sequence = 0;         // first unreliable sequence number we send
+    const NetClock* clock = nullptr;  // nullptr = net_real_clock()
 };
 
 // Called for every unreliable packet we sent once its fate is known:
@@ -161,8 +161,7 @@ public:
     void init_client(Transport& transport, PeerId server, const NetConnectionConfig& config,
                      std::string_view client_name, bool already_connected = false);
     // Server: call on the transport's Connected event for `client`.
-    void init_server(Transport& transport, PeerId client, const NetAddress& address,
-                     const NetConnectionConfig& config);
+    void init_server(Transport& transport, PeerId client, const NetAddress& address, const NetConnectionConfig& config);
     // Forgets everything without sending (use disconnect() first to be polite).
     void reset();
 
@@ -273,7 +272,7 @@ private:
     // Unreliable sequencing.
     u16 next_sequence_ = 0;
     u16 remote_sequence_ = 0;
-    u32 received_bits_ = 0;      // bit i: remote_sequence_ - 1 - i was delivered
+    u32 received_bits_ = 0;  // bit i: remote_sequence_ - 1 - i was delivered
     bool have_remote_ = false;
     f64 remote_receive_time_ = 0.0;  // when remote_sequence_ arrived (ack delay)
     SentRecord sent_[kNetSentHistory];

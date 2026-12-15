@@ -34,31 +34,31 @@ enum class ParticleKind : u8 { Sprite, Pixel };
 
 enum ParticleFlags : u8 {
     PARTICLE_NONE = 0,
-    PARTICLE_GAMEPLAY = 1u << 0,     // may reclaim cosmetic particles when the pool is full
-    PARTICLE_ANIMATE = 1u << 1,      // play the sprite's frames over the particle's life
-    PARTICLE_VIEWMODEL = 1u << 2,    // drawn in the viewmodel layer
-    PARTICLE_ADDITIVE = 1u << 3,     // force additive blending (else the sprite's render mode)
-    PARTICLE_ALPHA = 1u << 4,        // force alpha blending
-    PARTICLE_NEAR_FADE = 1u << 5,    // the local player's own effect: fades within ~80 units of the camera
+    PARTICLE_GAMEPLAY = 1u << 0,   // may reclaim cosmetic particles when the pool is full
+    PARTICLE_ANIMATE = 1u << 1,    // play the sprite's frames over the particle's life
+    PARTICLE_VIEWMODEL = 1u << 2,  // drawn in the viewmodel layer
+    PARTICLE_ADDITIVE = 1u << 3,   // force additive blending (else the sprite's render mode)
+    PARTICLE_ALPHA = 1u << 4,      // force alpha blending
+    PARTICLE_NEAR_FADE = 1u << 5,  // the local player's own effect: fades within ~80 units of the camera
 };
 
 struct ParticleSpawn {
     Vec3 origin;
     Vec3 velocity;
-    Vec3 sort_origin;                 // emitter origin for coarse sorting (alpha)
-    f32 life = 1.0f;                  // seconds (> 0)
-    f32 size_start = 4.0f;            // world units (full width)
+    Vec3 sort_origin;       // emitter origin for coarse sorting (alpha)
+    f32 life = 1.0f;        // seconds (> 0)
+    f32 size_start = 4.0f;  // world units (full width)
     f32 size_end = 4.0f;
-    Vec4 color_start = Vec4(1.0f, 1.0f, 1.0f, 1.0f);   // rgb + alpha
+    Vec4 color_start = Vec4(1.0f, 1.0f, 1.0f, 1.0f);  // rgb + alpha
     Vec4 color_end = Vec4(1.0f, 1.0f, 1.0f, 0.0f);
-    f32 gravity = 0.0f;               // multiple of kParticleGravity (negative rises)
-    f32 drag = 0.0f;                  // 1/s
-    f32 rotation = 0.0f;              // degrees
-    f32 rotation_speed = 0.0f;        // degrees/s
-    f32 pixel_min = 1.0f;             // Pixel kind: projected size clamp (pixels at 720p)
+    f32 gravity = 0.0f;         // multiple of kParticleGravity (negative rises)
+    f32 drag = 0.0f;            // 1/s
+    f32 rotation = 0.0f;        // degrees
+    f32 rotation_speed = 0.0f;  // degrees/s
+    f32 pixel_min = 1.0f;       // Pixel kind: projected size clamp (pixels at 720p)
     f32 pixel_max = 3.0f;
-    SpriteId sprite = kSpriteNone;    // Pixel kind: kSpriteNone uses the "pixel" sprite
-    u16 frame = 0;                    // fixed frame (random variants chosen by the emitter)
+    SpriteId sprite = kSpriteNone;  // Pixel kind: kSpriteNone uses the "pixel" sprite
+    u16 frame = 0;                  // fixed frame (random variants chosen by the emitter)
     ParticleKind kind = ParticleKind::Sprite;
     u8 flags = PARTICLE_NONE;
 };
@@ -76,9 +76,9 @@ void particles_clear_all();
 struct ParticlePoolStats {
     u32 alive = 0;
     u32 capacity = 0;
-    u32 spawned = 0;      // since the last clear
-    u32 dropped = 0;      // cosmetic spawns refused because the pool was full
-    u32 reclaimed = 0;    // cosmetic particles replaced by gameplay spawns
+    u32 spawned = 0;    // since the last clear
+    u32 dropped = 0;    // cosmetic spawns refused because the pool was full
+    u32 reclaimed = 0;  // cosmetic particles replaced by gameplay spawns
 };
 ParticlePoolStats particle_pool_stats();
 

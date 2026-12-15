@@ -204,8 +204,7 @@ bool AppConsole::handle_event(const Event& e) {
                 if (c >= 32 && c < 127) input_.insert_char(static_cast<char>(c));
             }
             return true;
-        default:
-            return false;
+        default: return false;
     }
 }
 

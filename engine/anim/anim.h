@@ -66,11 +66,11 @@ static_assert(sizeof(SkinMatrix) == 48, "SkinMatrix is 12 floats");
 // HitboxObb can be traced as an Obb.
 struct HitboxObb {
     Vec3 center;
-    Vec3 axes[3];         // unit axes (bone axes in world space)
-    Vec3 half_extents;    // along axes[i]
-    u32 group = 0;        // gmdl::HitGroup
-    u32 bone = 0;         // bone index or kModelOriginBone
-    u32 hitbox = 0;       // index into Model::hitbox()
+    Vec3 axes[3];       // unit axes (bone axes in world space)
+    Vec3 half_extents;  // along axes[i]
+    u32 group = 0;      // gmdl::HitGroup
+    u32 bone = 0;       // bone index or kModelOriginBone
+    u32 hitbox = 0;     // index into Model::hitbox()
 };
 
 // -- Poses --------------------------------------------------------------------

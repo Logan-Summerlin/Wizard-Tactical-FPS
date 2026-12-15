@@ -66,8 +66,8 @@ inline TestMapData make_test_map_data() {
         "{\n\"classname\" \"info_player_start\"\n\"origin\" \"-64 32 40\"\n\"angle\" \"90\"\n}\n"
         "{\n\"classname\" \"func_door\"\n\"model\" \"*1\"\n\"speed\" \"100\"\n}\n";
 
-    d.planes.push_back(make_plane(0, 0, 1, 0));   // 0: z = 0
-    d.planes.push_back(make_plane(1, 0, 0, 0));   // 1: x = 0
+    d.planes.push_back(make_plane(0, 0, 1, 0));  // 0: z = 0
+    d.planes.push_back(make_plane(1, 0, 0, 0));  // 1: x = 0
     // Cube brush planes (64 cube at 100..164 on every axis), outward normals.
     d.planes.push_back(make_plane(1, 0, 0, 164));    // 2
     d.planes.push_back(make_plane(-1, 0, 0, -100));  // 3

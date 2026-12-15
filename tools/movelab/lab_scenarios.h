@@ -114,10 +114,9 @@ inline void build_lab_world(grim::CollisionBuilder& b) {
     b.add_box(Vec3(kX0, kY0 - t, kZSub), Vec3(kX1, kY0, kZTop));
     b.add_box(Vec3(kX0, kY1, kZSub), Vec3(kX1, kY1 + t, kZTop));
     // Lane walls.
-    for (int i = 1; i < 6; ++i) b.add_box(Vec3(0, kLanes[i] - kWallHalf, kZSub), Vec3(kX1, kLanes[i] + kWallHalf, kZTop));
-    auto ground = [&](f32 x0, f32 x1, f32 y0, f32 y1, f32 top) {
-        b.add_box(Vec3(x0, y0, kZSub), Vec3(x1, y1, top));
-    };
+    for (int i = 1; i < 6; ++i)
+        b.add_box(Vec3(0, kLanes[i] - kWallHalf, kZSub), Vec3(kX1, kLanes[i] + kWallHalf, kZTop));
+    auto ground = [&](f32 x0, f32 x1, f32 y0, f32 y1, f32 top) { b.add_box(Vec3(x0, y0, kZSub), Vec3(x1, y1, top)); };
     ground(kX0, 0, kY0, kY1, 0);  // spawn hub
     // Lane 0: bunny-hop strip.
     ground(0, kX1, kLanes[0], kLanes[1], 0);
@@ -159,8 +158,8 @@ inline void build_lab_world(grim::CollisionBuilder& b) {
             b.add_stairs(Vec3(cx - kStairWidth * 0.5f, by, 0), RampDir::PosY, kStairSteps, kStairDepth, kStepHeights[i],
                          kStairWidth);
             const f32 ly = by + static_cast<f32>(kStairSteps) * kStairDepth;
-            b.add_box(Vec3(cx - kStairWidth * 0.5f, ly, 0),
-                      Vec3(cx + kStairWidth * 0.5f, ly + kStairLanding, static_cast<f32>(kStairSteps) * kStepHeights[i]));
+            b.add_box(Vec3(cx - kStairWidth * 0.5f, ly, 0), Vec3(cx + kStairWidth * 0.5f, ly + kStairLanding,
+                                                                 static_cast<f32>(kStairSteps) * kStepHeights[i]));
         }
     }
     // Lane 4: ramps onto a platform.
@@ -170,8 +169,8 @@ inline void build_lab_world(grim::CollisionBuilder& b) {
         b.add_box(Vec3(384, py, 0), Vec3(2560, iy1, kSlopePlatformZ));
         for (int i = 0; i < 4; ++i) {
             const f32 run = ramp_run(kSlopePlatformZ, kSlopes[i]);
-            b.add_wedge(Vec3(slope_cx(i) - kSlopeWidth * 0.5f, py - run, 0), Vec2(kSlopeWidth, run), RampDir::PosY, 0.0f,
-                        kSlopePlatformZ);
+            b.add_wedge(Vec3(slope_cx(i) - kSlopeWidth * 0.5f, py - run, 0), Vec2(kSlopeWidth, run), RampDir::PosY,
+                        0.0f, kSlopePlatformZ);
         }
     }
     // Lane 5: ladder, ivy, pool.
@@ -229,7 +228,7 @@ inline game::UserCmd autostrafe_cmd(const game::PmoveState& s, f32 heading, u16 
 struct Runner {
     const game::PmoveWorld* world = nullptr;
     game::MoveVars vars;
-    f32 item_speed = 250.0f;   // Dagger
+    f32 item_speed = 250.0f;  // Dagger
     f32 speed_scale = 1.0f;
     game::PmoveState s;
     game::PmoveEvents ev;
@@ -276,9 +275,9 @@ struct Runner {
 // ---------------------------------------------------------------------------
 
 struct JumpResult {
-    f32 apex = 0.0f;       // highest hull bottom above the take-off floor (u)
-    int apex_tick = 0;     // tick (1-based after the jump tick) of the apex
-    int land_tick = 0;     // tick on which the player was on the ground again
+    f32 apex = 0.0f;    // highest hull bottom above the take-off floor (u)
+    int apex_tick = 0;  // tick (1-based after the jump tick) of the apex
+    int land_tick = 0;  // tick on which the player was on the ground again
     bool landed_ducked = false;
 };
 
@@ -348,9 +347,9 @@ inline AccelResult measure_accel(Runner& r, f32 x, f32 y, f32 floor_z, f32 yaw, 
 }
 
 struct StopResult {
-    int release_accurate = -1, release_stop = -1;      // friction only
-    int counter_accurate = -1, counter_zero = -1;      // opposite key held
-    int counter_window = -1;                           // ticks inside the accurate band while holding
+    int release_accurate = -1, release_stop = -1;  // friction only
+    int counter_accurate = -1, counter_zero = -1;  // opposite key held
+    int counter_window = -1;                       // ticks inside the accurate band while holding
 };
 // Runs at full speed along +yaw (strafing sideways, like a peek), then
 // releases (or counter-strafes). The accurate threshold is 34% of item speed.
@@ -421,8 +420,8 @@ inline StrafeJumpResult measure_strafe_jump(Runner& r, f32 x, f32 y, f32 floor_z
 struct BhopResult {
     std::vector<f32> takeoff_speeds;  // horizontal speed right after each jump
     std::vector<f32> landing_speeds;
-    f32 average = 0.0f;               // path length / time over the whole chain
-    bool cap_respected = true;        // every take-off <= cap * landing factor (+eps)
+    f32 average = 0.0f;         // path length / time over the whole chain
+    bool cap_respected = true;  // every take-off <= cap * landing factor (+eps)
 };
 // Starts at item speed (running along `heading`, degrees), then `hops`
 // perfectly timed bunny hops with the ideal strafer keeping that heading.

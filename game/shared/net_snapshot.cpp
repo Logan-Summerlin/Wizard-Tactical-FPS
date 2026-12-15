@@ -68,8 +68,8 @@ u32 cs_entry_bytes(u32 text_len) { return 1 + 3 + 5 + 2 + text_len; }
 
 // ---- Encoder --------------------------------------------------------------------------------------------------
 
-SnapshotEncodeResult net_write_snapshot(const SnapshotEncodeInput& in, u8* out, u32 capacity,
-                                        SnapshotEntity* frame_out, u32 frame_capacity) {
+SnapshotEncodeResult net_write_snapshot(const SnapshotEncodeInput& in, u8* out, u32 capacity, SnapshotEntity* frame_out,
+                                        u32 frame_capacity) {
     SnapshotEncodeResult res;
     const u32 budget = in.budget_bytes < capacity ? in.budget_bytes : capacity;
     grim::BitWriter w(out, budget);
@@ -128,8 +128,8 @@ SnapshotEncodeResult net_write_snapshot(const SnapshotEncodeInput& in, u8* out, 
             const u32 t = in.events[i].tick;
             u32 j = i;
             while (j < n && in.events[j].tick == t) ++j;
-            const bool in_window = t > in.events_from_tick && t <= in.events_through_tick && t < h.tick &&
-                                   h.tick - t <= kMaxEventBack;
+            const bool in_window =
+                t > in.events_from_tick && t <= in.events_through_tick && t < h.tick && h.tick - t <= kMaxEventBack;
             if (!in_window) {
                 i = j;
                 continue;
@@ -214,8 +214,7 @@ SnapshotEncodeResult net_write_snapshot(const SnapshotEncodeInput& in, u8* out, 
             }
         } else if (have_n && (!have_b || next[ni].number < base[bi].number)) {
             const SnapshotEntity& e = next[ni++];
-            const EntityState& from =
-                in.baselines ? in.baselines->base_for(e.number) : net_default_entity_state();
+            const EntityState& from = in.baselines ? in.baselines->base_for(e.number) : net_default_entity_state();
             if (write_entity(e.number, from, e.state)) {
                 ++res.entities_written;
                 push_frame(e);
@@ -340,9 +339,9 @@ bool net_read_snapshot(const u8* data, u32 size, const SnapshotDecodeInput& in, 
             if (in_base) ++bi;
             continue;
         }
-        const EntityState& from = in_base ? base[bi].state
-                                          : (in.baselines ? in.baselines->base_for(static_cast<u32>(number))
-                                                          : net_default_entity_state());
+        const EntityState& from =
+            in_base ? base[bi].state
+                    : (in.baselines ? in.baselines->base_for(static_cast<u32>(number)) : net_default_entity_state());
         SnapshotEntity e;
         e.number = static_cast<u16>(number);
         if (!net_delta_read(r, from, e.state)) return false;

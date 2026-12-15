@@ -55,11 +55,11 @@ bool parse_hex64(std::string_view s, u64* out) {
     for (char c : s) {
         u64 d = 0;
         if (c >= '0' && c <= '9') {
-            d = static_cast<u64>(c - '0');
+            d = static_cast<u64>(static_cast<unsigned char>(c)) - u64{'0'};
         } else if (c >= 'a' && c <= 'f') {
-            d = static_cast<u64>(c - 'a' + 10);
+            d = static_cast<u64>(static_cast<unsigned char>(c)) - u64{'a'} + 10u;
         } else if (c >= 'A' && c <= 'F') {
-            d = static_cast<u64>(c - 'A' + 10);
+            d = static_cast<u64>(static_cast<unsigned char>(c)) - u64{'A'} + 10u;
         } else {
             return false;
         }

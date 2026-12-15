@@ -47,11 +47,14 @@ TEST_CASE("game loop: FixedTimestep runs exactly floor(total * 64) ticks for dya
         for (int frame = 0; frame < 400000; ++frame) {
             u64 k;
             switch (rng.next_below(20)) {
-                case 0: k = rng.next_below(1048576u);  // a hitch of up to 1 s
+                case 0:
+                    k = rng.next_below(1048576u);  // a hitch of up to 1 s
                     break;
-                case 1: k = rng.next_below(64);        // a tiny frame (or zero)
+                case 1:
+                    k = rng.next_below(64);  // a tiny frame (or zero)
                     break;
-                default: k = 1000 + rng.next_below(30000);  // ~1-30 ms
+                default:
+                    k = 1000 + rng.next_below(30000);  // ~1-30 ms
                     break;
             }
             const f64 dt = static_cast<f64>(k) * unit;
@@ -182,8 +185,8 @@ TEST_CASE("game loop: the pacer catches up after short hitches and skips after l
     for (f64 hitch : {0.05, 0.2, 0.249, 0.26, 0.3, 0.5, 3.0}) {
         CAPTURE(hitch);
         const f64 t0 = 10.0;
-        const PacerRun r = run_pacer(
-            4000, t0, [&](u32 i) { return i == 1000 ? hitch : 0.001; }, [](u32) { return 0.0; });
+        const PacerRun r =
+            run_pacer(4000, t0, [&](u32 i) { return i == 1000 ? hitch : 0.001; }, [](u32) { return 0.0; });
         // The longest run of zero waits (back-to-back catch-up ticks).
         u32 burst = 0, longest = 0;
         for (f64 w : r.waits) {
@@ -214,14 +217,13 @@ TEST_CASE("game loop: sustained overload never builds unbounded lateness, and th
     const f64 t0 = 5.0;
     // Ticks 2000..5999 cost 20-30 ms (the server cannot keep 64 Hz), then 1 ms again.
     const PacerRun r = run_pacer(
-        10000, t0,
-        [&](u32 i) { return (i >= 2000 && i < 6000) ? 0.020 + rng.next_f64() * 0.010 : 0.001; },
+        10000, t0, [&](u32 i) { return (i >= 2000 && i < 6000) ? 0.020 + rng.next_f64() * 0.010 : 0.001; },
         [](u32) { return 0.0005; });
     f64 max_late = 0.0;
     for (f64 l : r.lateness) max_late = l > max_late ? l : max_late;
     MESSAGE("overload: " << r.pacer.skips << " skips, max lateness " << max_late * 1000.0 << " ms");
-    CHECK(r.pacer.skips > 0);                 // it skipped instead of queueing an ever longer backlog
-    CHECK(max_late <= 0.25 + 0.030 + 1e-9);   // bounded by max_behind + one tick's cost
+    CHECK(r.pacer.skips > 0);                // it skipped instead of queueing an ever longer backlog
+    CHECK(max_late <= 0.25 + 0.030 + 1e-9);  // bounded by max_behind + one tick's cost
     // After the overload: back to a steady 64 Hz with sleeps between ticks.
     u32 slept = 0;
     for (u32 i = 6100; i < 10000; ++i) slept += r.waits[i] > 0.0 ? 1u : 0u;

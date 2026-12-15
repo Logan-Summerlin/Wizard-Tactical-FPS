@@ -146,7 +146,9 @@ inline bool nearly_equal(Vec3 a, Vec3 b, f32 tolerance = 1e-5f) {
 }
 inline bool is_finite(Vec3 a) { return is_finite(a.x) && is_finite(a.y) && is_finite(a.z); }
 // v + dir * scale (Quake's VectorMA).
-constexpr Vec3 madd(Vec3 v, f32 scale, Vec3 dir) { return Vec3(v.x + dir.x * scale, v.y + dir.y * scale, v.z + dir.z * scale); }
+constexpr Vec3 madd(Vec3 v, f32 scale, Vec3 dir) {
+    return Vec3(v.x + dir.x * scale, v.y + dir.y * scale, v.z + dir.z * scale);
+}
 // Component of v perpendicular to unit normal n.
 constexpr Vec3 reject(Vec3 v, Vec3 n) { return v - n * dot(v, n); }
 // Reflection of v about unit normal n.

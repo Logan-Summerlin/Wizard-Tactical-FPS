@@ -30,9 +30,9 @@ namespace grimc {
 constexpr const char* kBridgeWadName = "grim_bridge.wad";
 
 struct TranslateResult {
-    std::vector<std::string> notes;      // human-readable summary of what changed
-    std::vector<std::string> textures;   // canonical texture names used by the map (sorted, unique)
-    int renamed_faces = 0;               // liquid faces renamed to their '*' name
+    std::vector<std::string> notes;     // human-readable summary of what changed
+    std::vector<std::string> textures;  // canonical texture names used by the map (sorted, unique)
+    int renamed_faces = 0;              // liquid faces renamed to their '*' name
 };
 
 // Translates `map` in place (call on a copy of the source map). Throws on

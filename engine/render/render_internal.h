@@ -16,7 +16,7 @@ namespace grim::render_detail {
 // ---------------------------------------------------------------------------
 
 struct BackendInfo {
-    char name[16] = {};          // "GL" / "D3D11"
+    char name[16] = {};  // "GL" / "D3D11"
     char renderer[128] = {};
     char vendor[128] = {};
     char version[128] = {};
@@ -80,22 +80,22 @@ inline constexpr u32 kGfxMaxRepeats = 3;
 // Subsystems
 // ---------------------------------------------------------------------------
 
-bool textures_init();         // samplers, built-in textures (texture.cpp)
+bool textures_init();  // samplers, built-in textures (texture.cpp)
 void textures_shutdown();
-void textures_begin_frame();  // sampler cvar changes
+void textures_begin_frame();    // sampler cvar changes
 void textures_flush_uploads();  // pending dynamic texture copies (outside any pass)
 
-void buffers_begin_frame();   // resets StreamBuffers (buffer.cpp)
+void buffers_begin_frame();  // resets StreamBuffers (buffer.cpp)
 void buffers_shutdown_all();
 
-bool draw2d_init();           // pipelines, index buffer, stream buffers (draw2d.cpp)
+bool draw2d_init();  // pipelines, index buffer, stream buffers (draw2d.cpp)
 void draw2d_shutdown();
 void draw2d_begin_frame(i32 width, i32 height);
 
-bool fonts_init();            // built-in font (font.cpp)
+bool fonts_init();  // built-in font (font.cpp)
 void fonts_shutdown();
 
-bool screenshot_init();       // console command (screenshot.cpp)
+bool screenshot_init();  // console command (screenshot.cpp)
 void screenshot_shutdown();
 bool screenshot_pending();
 // Reads back and writes the PNG; called after the swapchain pass.

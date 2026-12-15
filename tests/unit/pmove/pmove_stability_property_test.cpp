@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "engine/core/bit_equal.h"
 #include "pmove_test_util.h"
 
 using namespace grim;
@@ -27,7 +28,7 @@ namespace {
 constexpr int kLongTicks = 100000;
 constexpr f32 kDriftTolerance = 1.0f / 64.0f;  // ADR-0012 golden tolerance
 
-bool bit_equal(Vec3 a, Vec3 b) { return std::memcmp(&a, &b, sizeof(Vec3)) == 0; }
+bool bit_equal(Vec3 a, Vec3 b) { return grim::bit_equal(a, b); }
 
 game::UserCmd idle(f32 yaw = 0.0f, u16 buttons = 0) { return cmd(yaw, 0.0f, 0, 0, buttons); }
 
@@ -98,7 +99,7 @@ TEST_CASE("pmove stability: idle on walkable slopes for 100k ticks does not slid
 TEST_CASE("pmove stability: held against a wall the player stays bit-still, no jitter") {
     auto w = make_world([](CollisionBuilder& b) {
         b.add_box(Vec3(-2048, -2048, -64), Vec3(2048, 2048, 0));
-        b.add_box(Vec3(256, -2048, 0), Vec3(320, 2048, 256));          // wall facing -X
+        b.add_box(Vec3(256, -2048, 0), Vec3(320, 2048, 256));            // wall facing -X
         b.add_yawed_box(Vec3(-600, 600, 64), Vec3(256, 16, 64), 30.0f);  // a diagonal wall
     });
     for (f32 yaw : {0.0f, 10.0f, -25.0f}) {

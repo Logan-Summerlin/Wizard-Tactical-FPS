@@ -51,8 +51,8 @@ std::unique_ptr<OwnedWorld> build(Fn&& fn) {
 
 // Height of the first floor below (x, y, z_from) (ray), NaN when none.
 float probe_floor(const game::PmoveWorld& w, float x, float y, float z_from, float depth) {
-    const TraceResult tr = w.trace(Vec3(x, y, z_from), Vec3(x, y, z_from - depth), Vec3(), Vec3(),
-                                   grim::gbsp::kMaskPlayerSolid);
+    const TraceResult tr =
+        w.trace(Vec3(x, y, z_from), Vec3(x, y, z_from - depth), Vec3(), Vec3(), grim::gbsp::kMaskPlayerSolid);
     if (tr.start_solid || !tr.hit()) return std::nanf("");
     return tr.end_pos.z;
 }
@@ -84,7 +84,8 @@ int sc_jump(const LabContext& ctx, std::string& out, bool crouch) {
         out += "* no floor under the spawn point\n\n";
         return 1;
     }
-    out += "| Variant | Apex (hull bottom above floor) | Apex tick | Landed on tick | Sheet |\n|---|---:|---:|---:|---|\n";
+    out +=
+        "| Variant | Apex (hull bottom above floor) | Apex tick | Landed on tick | Sheet |\n|---|---:|---:|---:|---|\n";
     Runner r = make_runner(ctx, ctx.item_speed);
     if (!crouch) {
         const JumpResult j = measure_jump(r, ctx.spawn.x, ctx.spawn.y, floor, -1);
@@ -125,10 +126,11 @@ float ledge_limit(const LabContext& ctx, bool crouch) {
 int sc_ledges(const LabContext& ctx, std::string& out) {
     int missing = 0;
     out += "### Ledges (tables A/B, PROJECT_PLAN 7.7, 14.1)\n\n";
-    out += fmt("Highest ledge mounted from standing against it (bisection in a built-in world): **jump %.3f**, "
-               "**crouch-jump %.3f** (sheet: 44.94 / 62.94 = apex - 1/32; the player itself rests 1/32 above the floor, "
-               "which gives the 1/32 back).\n\n",
-               static_cast<double>(ledge_limit(ctx, false)), static_cast<double>(ledge_limit(ctx, true)));
+    out +=
+        fmt("Highest ledge mounted from standing against it (bisection in a built-in world): **jump %.3f**, "
+            "**crouch-jump %.3f** (sheet: 44.94 / 62.94 = apex - 1/32; the player itself rests 1/32 above the floor, "
+            "which gives the 1/32 back).\n\n",
+            static_cast<double>(ledge_limit(ctx, false)), static_cast<double>(ledge_limit(ctx, true)));
     struct L {
         float h;
         float face;  // face coordinate along the approach axis
@@ -139,8 +141,8 @@ int sc_ledges(const LabContext& ctx, std::string& out) {
     if (ctx.kind == MapKind::Lab) {
         const float y = lab::lane_y0(lab::kLaneLedges) + 96.0f;
         for (int i = 0; i < 5; ++i) {
-            if (feature_ok(ctx, out, fmt("ledge %.0f", static_cast<double>(lab::kLedges[i])).c_str(), lab::ledge_x0(i) + 96.0f,
-                           y, lab::kLedges[i])) {
+            if (feature_ok(ctx, out, fmt("ledge %.0f", static_cast<double>(lab::kLedges[i])).c_str(),
+                           lab::ledge_x0(i) + 96.0f, y, lab::kLedges[i])) {
                 ledges.push_back({lab::kLedges[i], lab::ledge_x0(i), y, true});
             } else {
                 ++missing;
@@ -148,7 +150,8 @@ int sc_ledges(const LabContext& ctx, std::string& out) {
         }
     } else if (ctx.kind == MapKind::Box) {
         // gb_box: ledges against the south wall (y -1024..-896), approached moving -Y.
-        if (feature_ok(ctx, out, "ledge 40", -384.0f, -960.0f, 40.0f)) ledges.push_back({40.0f, -896.0f, -384.0f, false});
+        if (feature_ok(ctx, out, "ledge 40", -384.0f, -960.0f, 40.0f))
+            ledges.push_back({40.0f, -896.0f, -384.0f, false});
         if (feature_ok(ctx, out, "ledge 56", 0.0f, -960.0f, 56.0f)) ledges.push_back({56.0f, -896.0f, 0.0f, false});
     }
     if (!ledges.empty()) {
@@ -225,8 +228,9 @@ int sc_stop(const LabContext& ctx, std::string& out) {
     const float floor = spawn_floor(ctx);
     if (!std::isfinite(floor)) return 1;
     out += "### Stopping and counter-strafing (table D)\n\n";
-    out += "| Item | Release: to accurate | Release: to stop | Counter-strafe: to accurate | Counter-strafe: to zero | "
-           "Accurate window |\n|---:|---:|---:|---:|---:|---:|\n";
+    out +=
+        "| Item | Release: to accurate | Release: to stop | Counter-strafe: to accurate | Counter-strafe: to zero | "
+        "Accurate window |\n|---:|---:|---:|---:|---:|---:|\n";
     for (float item : {250.0f, 221.0f, 200.0f}) {
         Runner r = make_runner(ctx, item);
         const StopResult s = measure_stop(r, ctx.spawn.x, ctx.spawn.y, floor, ctx.spawn_yaw);
@@ -234,8 +238,9 @@ int sc_stop(const LabContext& ctx, std::string& out) {
                    ms(s.release_stop).c_str(), ms(s.counter_accurate).c_str(), ms(s.counter_zero).c_str(),
                    ms(s.counter_window).c_str());
     }
-    out += "\nSheet (Dagger): release 14 / 27 ticks, counter-strafe 5 / 8 ticks, window 9 ticks. The strafe runs "
-           "along the spawn's right axis.\n\n";
+    out +=
+        "\nSheet (Dagger): release 14 / 27 ticks, counter-strafe 5 / 8 ticks, window 9 ticks. The strafe runs "
+        "along the spawn's right axis.\n\n";
     return 0;
 }
 
@@ -262,7 +267,9 @@ int sc_bhop(const LabContext& ctx, std::string& out) {
                        {"cap 1.15, no penalty", 1.15f, 0, "316"},
                        {"cap 1.0 + penalty", 1.0f, 1, "249"},
                        {"uncapped (Arena, sv_bhop_cap 0)", 0.0f, 1, "493"}};
-    out += "| Rules | Average (u/s) | Sheet (10 hops) | Take-off speed per hop (after the jump tick) |\n|---|---:|---:|---|\n";
+    out +=
+        "| Rules | Average (u/s) | Sheet (10 hops) | Take-off speed per hop (after the jump tick) "
+        "|\n|---|---:|---:|---|\n";
     for (const C& c : cases) {
         LabContext cc = ctx;
         cc.vars.bhop_cap = c.cap;
@@ -303,14 +310,16 @@ int sc_strafe(const LabContext& ctx, std::string& out) {
     // take-off is capped at 1.15 x 250 x the landing factor.
     const float gy = lab::lane_cy(lab::kLaneGaps);
     out += "Gap course (lane 1), Dagger, take-off when the hull front reaches the edge:\n\n";
-    out += "| Gap | Plain jump (250) | Strafe-jump (250) | Strafe-jump from a bunny hop, landing penalty (take-off 232) "
-           "| Same, sv_landing_penalty 0 (take-off 287.5) | Same, Arena sv_bhop_cap 0 (take-off 318) |\n"
-           "|---:|---|---|---|---|---|\n";
+    out +=
+        "| Gap | Plain jump (250) | Strafe-jump (250) | Strafe-jump from a bunny hop, landing penalty (take-off 232) "
+        "| Same, sv_landing_penalty 0 (take-off 287.5) | Same, Arena sv_bhop_cap 0 (take-off 318) |\n"
+        "|---:|---|---|---|---|---|\n";
     int missing = 0;
     for (int gi = 0; gi < 7; ++gi) {
         const float edge = lab::gap_x(gi);
         const float w = lab::kGaps[gi];
-        if (!feature_ok(ctx, out, fmt("gap %.0f far platform", static_cast<double>(w)).c_str(), edge + w + 32.0f, gy, 0.0f)) {
+        if (!feature_ok(ctx, out, fmt("gap %.0f far platform", static_cast<double>(w)).c_str(), edge + w + 32.0f, gy,
+                        0.0f)) {
             ++missing;
             continue;
         }
@@ -332,7 +341,8 @@ int sc_strafe(const LabContext& ctx, std::string& out) {
                 game::UserCmd c = cmd(0.0f, 0.0f, 127);
                 const bool before = r.s.origin.x + 16.0f < edge + 8.0f;
                 if (!jumped && r.on_ground() && before && (mode >= 2 || r.s.origin.x + 16.0f >= edge)) {
-                    c = mode == 0 ? cmd(0.0f, 0.0f, 127, 0, game::kButtonJump) : autostrafe_cmd(r.s, 0.0f, game::kButtonJump);
+                    c = mode == 0 ? cmd(0.0f, 0.0f, 127, 0, game::kButtonJump)
+                                  : autostrafe_cmd(r.s, 0.0f, game::kButtonJump);
                     jumped = true;
                 } else if (!r.on_ground() && mode > 0) {
                     c = autostrafe_cmd(r.s, 0.0f);
@@ -346,8 +356,9 @@ int sc_strafe(const LabContext& ctx, std::string& out) {
         out += fmt("| %.0f | %s | %s | %s | %s | %s |\n", static_cast<double>(w), cells[0].c_str(), cells[1].c_str(),
                    cells[2].c_str(), cells[3].c_str(), cells[4].c_str());
     }
-    out += "\nSheet table J (Dagger): 200 with a jump, 216 crouch-jumping, assuming take-off with the hull's back at "
-           "the edge and no edge friction.\n\n";
+    out +=
+        "\nSheet table J (Dagger): 200 with a jump, 216 crouch-jumping, assuming take-off with the hull's back at "
+        "the edge and no edge friction.\n\n";
     return missing;
 }
 
@@ -365,7 +376,8 @@ int sc_stairs(const LabContext& ctx, std::string& out) {
             }
             Runner r = make_runner(ctx, ctx.item_speed);
             r.spawn_on_floor(lab::stairs_cx(i), lab::stairs_y0() - 64.0f, 0.0f);
-            const int t = ticks_until(r, cmd(90.0f, 0.0f, 127), 256, [&](Runner& rr) { return rr.feet() > top - 0.5f; });
+            const int t =
+                ticks_until(r, cmd(90.0f, 0.0f, 127), 256, [&](Runner& rr) { return rr.feet() > top - 0.5f; });
             out += fmt("| %.0f | %s | %s |\n", static_cast<double>(h), t > 0 ? "walked up" : "blocked", ms(t).c_str());
         }
     } else if (ctx.kind == MapKind::Box) {
@@ -415,8 +427,9 @@ int sc_slopes(const LabContext& ctx, std::string& out) {
     out += "### Slopes and ramp launches (table I, D-13 model B)\n\n";
     int missing = 0;
     if (ctx.kind == MapKind::Lab) {
-        out += "| Ramp | Normal z | Result holding forward 4 s | Height reached | Released: back on the floor |\n"
-               "|---:|---:|---|---:|---|\n";
+        out +=
+            "| Ramp | Normal z | Result holding forward 4 s | Height reached | Released: back on the floor |\n"
+            "|---:|---:|---|---:|---|\n";
         for (int i = 0; i < 4; ++i) {
             const float a = lab::kSlopes[i];
             const float run = lab::ramp_run(128.0f, a);
@@ -436,20 +449,24 @@ int sc_slopes(const LabContext& ctx, std::string& out) {
             const bool top = r.on_ground() && r.feet() > 127.0f;
             r.steps(cmd(90.0f), 192);
             out += fmt("| %.0f deg | %.3f | %s | %.1f | %s |\n", static_cast<double>(a),
-                       static_cast<double>(grim::det_cos(a * grim::kDegToRad)), top ? "walked onto the platform" : "never standing on it",
-                       static_cast<double>(best), r.feet() < 1.0f ? "yes" : (top ? "stays on top" : "no"));
+                       static_cast<double>(grim::det_cos(a * grim::kDegToRad)),
+                       top ? "walked onto the platform" : "never standing on it", static_cast<double>(best),
+                       r.feet() < 1.0f ? "yes" : (top ? "stays on top" : "no"));
         }
         out += "\n";
     }
-    out += "Launch speed (lowest ground speed at which running up the ramp leaves the ground, vz > 180 at the "
-           "ground check), built-in ramps:\n\n| Slope | Measured (u/s) | Sheet model B | Sheet model A |\n|---:|---:|---:|---:|\n";
+    out +=
+        "Launch speed (lowest ground speed at which running up the ramp leaves the ground, vz > 180 at the "
+        "ground check), built-in ramps:\n\n| Slope | Measured (u/s) | Sheet model B | Sheet model A "
+        "|\n|---:|---:|---:|---:|\n";
     const struct {
         float a;
         const char* b;
         const char* m;
     } rows[] = {{15, "720", "695"}, {20, "560", "526"}, {30, "416", "360"}, {40, "366", "280"}, {45, "360", "255"}};
     for (const auto& row : rows) {
-        out += fmt("| %.0f deg | %.0f | %s | %s |\n", static_cast<double>(row.a), static_cast<double>(launch_speed(ctx, row.a)), row.b, row.m);
+        out += fmt("| %.0f deg | %.0f | %s | %s |\n", static_cast<double>(row.a),
+                   static_cast<double>(launch_speed(ctx, row.a)), row.b, row.m);
     }
     out += "\n";
     return missing;
@@ -461,8 +478,10 @@ int sc_surf(const LabContext& ctx, std::string& out) {
     const float run = lab::ramp_run(lab::kSurfHeight, lab::kSurfAngle);
     const float y = lab::lane_y1(lab::kLaneSurf) - run * 0.5f;
     if (!feature_ok(ctx, out, "surf slope", 2000.0f, y, lab::kSurfHeight * 0.5f)) return 1;
-    out += "| Entry speed (+X) | Input | After 3 s: speed | Vertical drift over the last second (u/s, + = up) | Ticks grounded "
-           "| Distance |\n|---:|---|---:|---:|---:|---:|\n";
+    out +=
+        "| Entry speed (+X) | Input | After 3 s: speed | Vertical drift over the last second (u/s, + = up) | Ticks "
+        "grounded "
+        "| Distance |\n|---:|---|---:|---:|---:|---:|\n";
     for (float v : {400.0f, 900.0f}) {
         for (int hold = 0; hold < 2; ++hold) {
             Runner r = make_runner(ctx, ctx.item_speed);
@@ -488,7 +507,9 @@ int sc_surf(const LabContext& ctx, std::string& out) {
 
 int sc_ladder(const LabContext& ctx, std::string& out) {
     if (ctx.kind != MapKind::Lab) return 0;
-    out += "### Ladder and ivy (lane 5)\n\n| Climbable | Height | Time to stand on top | Climb speed |\n|---|---:|---:|---:|\n";
+    out +=
+        "### Ladder and ivy (lane 5)\n\n| Climbable | Height | Time to stand on top | Climb speed "
+        "|\n|---|---:|---:|---:|\n";
     int missing = 0;
     const float front = lab::tower_y0();
     struct C {
@@ -497,8 +518,10 @@ int sc_ladder(const LabContext& ctx, std::string& out) {
         float depth;
         float top;
     };
-    for (const C c : {C{"func_ladder (ladder1)", 640.0f, 16.0f, lab::kLadderTowerZ}, C{"func_ivy (grass1)", 1152.0f, 8.0f, lab::kIvyTowerZ}}) {
-        const grim::u32 contents = ctx.world->box_contents(Vec3(c.x - 4, front - c.depth + 1, 8), Vec3(c.x + 4, front - 1, 16));
+    for (const C c : {C{"func_ladder (ladder1)", 640.0f, 16.0f, lab::kLadderTowerZ},
+                      C{"func_ivy (grass1)", 1152.0f, 8.0f, lab::kIvyTowerZ}}) {
+        const grim::u32 contents =
+            ctx.world->box_contents(Vec3(c.x - 4, front - c.depth + 1, 8), Vec3(c.x + 4, front - 1, 16));
         if ((contents & grim::gbsp::kContentsLadder) == 0) {
             out += fmt("* **%s not found** in front of the tower\n", c.name);
             ++missing;
@@ -541,13 +564,16 @@ int sc_water(const LabContext& ctx, std::string& out) {
     out += fmt("| Swim speed underwater (Dagger) | %.1f u/s | item speed x sv_water_speed_scale 0.7 |\n",
                static_cast<double>(swim));
     out += fmt("| Idle sink speed | %.1f u/s | sv_water_sink_speed 60 |\n", static_cast<double>(sink));
-    out += fmt("| Pool floor -> water jump -> standing on the rim | %s | sv_water_jump_speed 350 |\n", ms(out_ticks).c_str());
+    out += fmt("| Pool floor -> water jump -> standing on the rim | %s | sv_water_jump_speed 350 |\n",
+               ms(out_ticks).c_str());
     out += "\n";
     return 0;
 }
 
 int sc_falls(const LabContext& ctx, std::string& out) {
-    out += "### Fall damage (table H)\n\n| Drop (u) | Impact (u/s) | Damage (HP) | Sheet (64 Hz) |\n|---:|---:|---:|---:|\n";
+    out +=
+        "### Fall damage (table H)\n\n| Drop (u) | Impact (u/s) | Damage (HP) | Sheet (64 Hz) "
+        "|\n|---:|---:|---:|---:|\n";
     auto w = build([](grim::CollisionBuilder& b) { b.add_box(Vec3(-512, -512, -64), Vec3(512, 512, 0)); });
     const struct {
         float h;
@@ -566,8 +592,9 @@ int sc_falls(const LabContext& ctx, std::string& out) {
 }  // namespace
 
 const std::vector<std::string>& scenario_names() {
-    static const std::vector<std::string> names = {"jump",   "crouchjump", "ledges", "accel", "stop",  "bhop", "strafe",
-                                                   "stairs", "slopes",     "surf",   "ladder", "water", "falls"};
+    static const std::vector<std::string> names = {"jump",   "crouchjump", "ledges", "accel",  "stop",
+                                                   "bhop",   "strafe",     "stairs", "slopes", "surf",
+                                                   "ladder", "water",      "falls"};
     return names;
 }
 

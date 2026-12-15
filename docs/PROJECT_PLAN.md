@@ -1370,8 +1370,8 @@ item stormcaller_staff {
 
 | Primitive | Parameters (abridged) | Examples |
 |---|---|---|
-| `Hitscan` | Range, falloff, penetration, spread, drift, hit groups | Stormcaller, Lancet, wands, Void Lance |
-| `Projectile` | Speed, gravity, radius, lifetime, bounce, `on_impact` | Fireball, Frostshard, arrows, darts, Hex Mark |
+| `Hitscan` | Range, falloff, penetration, spread, drift, hit groups; melee: `hull` (swept box instead of a ray), `backstab_mult` (from behind) | Stormcaller, Lancet, wands, Void Lance; Dagger, Arming Sword, Shield Bash, minion swings |
+| `Projectile` | Speed, gravity, radius, lifetime, bounce, `on_impact`; `draw` (min/max draw time, speed and damage scaling with the time held, see §9.7) | Fireball, Frostshard, arrows, darts, Hex Mark; Longbow, Greater Fireball (draw) |
 | `Beam` | Tick rate, range, heat per tick, chain count and radius | Chain Lightning |
 | `Cone` | Pellets, angle, range, falloff | Hellfire Censer, Gale Staff |
 | `Thrown` | Throw strengths, fuse, bounce, stick, airburst | All scrolls and runes |
@@ -1379,9 +1379,10 @@ item stormcaller_staff {
 | `Explosion` | Radius, max damage, falloff, knockback, self-damage scale | Thunder Rune, Fireball splash |
 | `Summon` | Minion type, count, lifetime, behavior, caps | Grave Bell, Raise Thrall |
 | `Barrier` | Dynamic collision box, HP, rise time, duration | Arcane Barrier |
+| `Guard` | Status with a facing arc and a damage filter: hits from inside the arc are scaled by `front_mult` (and may be blocked up to `block_amount`), hits from outside take full damage | Bulwark |
 | `Blink` | Distance, safe-destination traces, momentum kept | Blink |
 | `Familiar` | Controlled entity, speed, duration, vision sharing | Hawk Familiar |
-| `ApplyStatus` | Status, duration, magnitude | Burn, Chill, Shock, Marked |
+| `ApplyStatus` | Status, duration, magnitude; target selector: radius (default) or `flash` (line of sight from the source, strength scaled by view angle to the source and by distance) | Burn, Chill, Shock, Marked; Sunburst (`flash` → Blind) |
 | `Reveal` | Radius, line of sight required, duration, pulses | Scrying Eye, Hawk dive |
 | `Impulse` | Direction, magnitude | Gale knockback, Shield Bash |
 | *Cosmetic (client only)* | `fx`, `sound`, `dlight`, `decal`, `tracer`, `screen_shake` | Everything |

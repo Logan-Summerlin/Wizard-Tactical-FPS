@@ -94,13 +94,17 @@ private:
 };
 
 struct DemoPlaybackReport {
-    u32 ticks = 0;               // ticks re-simulated
-    u32 mismatches = 0;          // ticks whose world hash differs from the recording
+    u32 ticks = 0;       // ticks re-simulated
+    u32 mismatches = 0;  // ticks whose world hash differs from the recording
     u32 first_mismatch_tick = 0;
-    u64 final_hash = 0;          // world hash after the last tick
-    u64 recorded_final_hash = 0; // from the trailer (0 when the demo is incomplete)
-    bool complete = false;       // the trailer was read
-    f64 seconds = 0.0;           // wall time spent in step()
+    u64 final_hash = 0;           // world hash after the last tick
+    u64 recorded_final_hash = 0;  // from the trailer (0 when the demo is incomplete)
+    bool complete = false;        // the trailer was read
+    // False when the map is a relit build of the recorded one (accept_map_checksum):
+    // the world hash covers the map checksum, so the recorded hashes cannot match and
+    // mismatches are not counted. Verify such playback with state-dump checkpoints.
+    bool hashes_comparable = true;
+    f64 seconds = 0.0;  // wall time spent in step()
 };
 
 class DemoPlayback {
@@ -113,8 +117,9 @@ public:
     grim::Status begin(GameWorld& world, grim::Span<const u8> bytes, const GameWorldConfig& config);
     // Accepts, at the next begin(), a loaded map whose checksum is `checksum`
     // although the demo names another build of the map: the caller verified
-    // that its simulation data is identical (a relit map; the light compiler
-    // is not deterministic, see map_simulation_hash() in sv_state_dump.h). 0 = off.
+    // that its simulation data is identical (a relit map; the light
+    // and vis compilers are not deterministic, see map_simulation_hash() in
+    // sv_state_dump.h). 0 = off. Consumed by the next begin() (and cleared by end()).
     void accept_map_checksum(u64 checksum) { accept_checksum_ = checksum; }
     // Re-simulates the next recorded tick.
     Step step();

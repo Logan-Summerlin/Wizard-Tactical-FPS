@@ -12,16 +12,16 @@
 #include "engine/render/render.h"
 #include "engine/render/scene.h"
 #include "engine/render/scene_internal.h"
+#include "engine/render/shaders_gen/shadow.glsl.h"
 #include "engine/render/sprite_batch.h"
 #include "engine/render/texture.h"
 #include "engine/render/view.h"
-#include "engine/render/shaders_gen/shadow.glsl.h"
 
 namespace grim {
 namespace {
 
-constexpr f32 kPlanarLift = 0.6f;      // units above the ground plane
-constexpr f32 kBlobScale = 1.15f;      // blob radius relative to the horizontal bounds radius
+constexpr f32 kPlanarLift = 0.6f;  // units above the ground plane
+constexpr f32 kBlobScale = 1.15f;  // blob radius relative to the horizontal bounds radius
 
 struct Blob {
     Vec3 center;
@@ -67,7 +67,7 @@ bool find_ground(Vec3 origin, Ground* out) {
     out->normal = normalize_or(tr.normal, Vec3(0.0f, 0.0f, 1.0f));
     out->height = origin.z - tr.end_pos.z;
     if (out->height < 0.0f) out->height = 0.0f;
-    return out->normal.z > 0.3f;   // no shadows on walls or ceilings
+    return out->normal.z > 0.3f;  // no shadows on walls or ceilings
 }
 
 void stage_shadows(const RenderFrame& frame, void* user) {

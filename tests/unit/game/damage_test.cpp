@@ -74,7 +74,8 @@ TEST_CASE("damage: ward with penetration (PROJECT_PLAN 9.6 rule)") {
         f32 hp = 100.0f, ward = 10.0f;
         damage_apply_ward(-5.0f, kHitChest, 2.0f, false, &hp, &ward);
         CHECK(hp == 100.0f);
-        const DamageResult r = damage_apply_ward(10.0f, kHitChest, std::numeric_limits<f32>::quiet_NaN(), false, &hp, &ward);  // NaN pen
+        const DamageResult r =
+            damage_apply_ward(10.0f, kHitChest, std::numeric_limits<f32>::quiet_NaN(), false, &hp, &ward);  // NaN pen
         CHECK(r.to_health == 10.0f);
     }
     CHECK(radius_damage_falloff(0.0f, 160.0f) == 1.0f);
@@ -267,11 +268,11 @@ TEST_CASE("damage: radius damage, line of sight, self knockback (fireball jumpin
     rd.attacker = w->player_handle(0);
     rd.type = DamageType::Fire;
     const u32 hit = w->apply_radius_damage(rd);
-    CHECK(hit == 2);                                // caster + near; the wall shields slot 1 (in range)
+    CHECK(hit == 2);  // caster + near; the wall shields slot 1 (in range)
     CHECK(w->player(1)->health == 100.0f);
     CHECK(w->player(0)->health < 100.0f);
-    CHECK(w->player(0)->health > 70.0f);            // ~25 HP self damage at point blank
-    CHECK(w->player(0)->pm.velocity.z > 180.0f);    // launched (fireball jump)
+    CHECK(w->player(0)->health > 70.0f);          // ~25 HP self damage at point blank
+    CHECK(w->player(0)->pm.velocity.z > 180.0f);  // launched (fireball jump)
     CHECK_FALSE(pmove_on_ground(w->player(0)->pm));
     CHECK(w->player(2)->health < 100.0f);
     // The caster flies up on the next ticks.

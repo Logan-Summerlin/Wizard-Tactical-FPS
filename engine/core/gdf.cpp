@@ -84,7 +84,8 @@ Vec3 GdfNode::get_vec3(std::string_view child_key, Vec3 fallback) const {
     const GdfNode* c = find(child_key);
     if (!c || c->values.size() < 3) return fallback;
     Vec3 v;
-    if (!parse_f32(c->values[0], &v.x) || !parse_f32(c->values[1], &v.y) || !parse_f32(c->values[2], &v.z)) return fallback;
+    if (!parse_f32(c->values[0], &v.x) || !parse_f32(c->values[1], &v.y) || !parse_f32(c->values[2], &v.z))
+        return fallback;
     return v;
 }
 
@@ -129,8 +130,11 @@ void GdfDocument::clear() {
 class GdfParser {
 public:
     GdfParser(std::string_view text, const char* source_name, GdfDocument& doc)
-        : tokens_(text, make_config()), doc_(doc), source_(source_name ? source_name : "<gdf>"),
-          values_(MemTag::Temp), items_(MemTag::Temp) {}
+        : tokens_(text, make_config()),
+          doc_(doc),
+          source_(source_name ? source_name : "<gdf>"),
+          values_(MemTag::Temp),
+          items_(MemTag::Temp) {}
 
     Status parse() {
         doc_.clear();
@@ -236,7 +240,8 @@ private:
                 }
                 return fail(t.line, "unexpected '{' (a block must follow a key)");
             }
-            if (t.punctuation) return fail(t.line, t.is_punct('[') ? "unexpected '[' (a list must follow a key)" : "unexpected ']'");
+            if (t.punctuation)
+                return fail(t.line, t.is_punct('[') ? "unexpected '[' (a list must follow a key)" : "unexpected ']'");
             if (t.quoted) return fail(t.line, "expected a key, found a quoted string");
 
             tokens_.next(nullptr);

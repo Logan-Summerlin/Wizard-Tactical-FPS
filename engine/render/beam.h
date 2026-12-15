@@ -39,20 +39,20 @@ enum BeamFlags : u32 {
 struct BeamDesc {
     Vec3 start;
     Vec3 end;
-    SpriteId sprite = kSpriteNone;   // texture along +u (tiles); kSpriteNone = beam_lightning
-    f32 width = 8.0f;                // world units
+    SpriteId sprite = kSpriteNone;  // texture along +u (tiles); kSpriteNone = beam_lightning
+    f32 width = 8.0f;               // world units
     Vec4 color = Vec4(1.0f, 1.0f, 1.0f, 1.0f);
     u32 segments = 12;
-    f32 noise = 6.0f;                // max displacement per axis, world units
-    f32 noise_rate = 20.0f;          // re-randomisations per second (0 = never)
-    f32 scroll = 0.0f;               // texture repeats per second along the beam
-    f32 tile_length = 128.0f;        // world units per texture repeat
-    u32 branches = 0;                // forks (<= kMaxBeamBranches)
-    f32 branch_length = 0.4f;        // fraction of the remaining beam length
-    f32 branch_width = 0.5f;         // fraction of `width`
-    f32 min_pixels = 2.0f;           // minimum projected width (pixels at 720p)
+    f32 noise = 6.0f;          // max displacement per axis, world units
+    f32 noise_rate = 20.0f;    // re-randomisations per second (0 = never)
+    f32 scroll = 0.0f;         // texture repeats per second along the beam
+    f32 tile_length = 128.0f;  // world units per texture repeat
+    u32 branches = 0;          // forks (<= kMaxBeamBranches)
+    f32 branch_length = 0.4f;  // fraction of the remaining beam length
+    f32 branch_width = 0.5f;   // fraction of `width`
+    f32 min_pixels = 2.0f;     // minimum projected width (pixels at 720p)
     u32 seed = 0;
-    f32 time = 0.0f;                 // seconds since the beam started (noise window, scroll)
+    f32 time = 0.0f;  // seconds since the beam started (noise window, scroll)
     u32 flags = BEAM_NONE;
 };
 

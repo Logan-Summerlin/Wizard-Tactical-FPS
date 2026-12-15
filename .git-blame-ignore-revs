@@ -1,0 +1,5 @@
+# Revisions that only reformat code (git blame --ignore-revs-file .git-blame-ignore-revs,
+# or: git config blame.ignoreRevsFile .git-blame-ignore-revs).
+
+# Whole-tree clang-format 18 (QA-2)
+d959c2394781a8eed01a90231a0d52fdc3c775ba

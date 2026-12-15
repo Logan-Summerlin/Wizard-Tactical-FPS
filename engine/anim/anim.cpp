@@ -188,7 +188,8 @@ void compute_skin_matrices(const Model& model, std::span<const Mat4> model_space
 }
 
 Vec3 skin_transform_point(const SkinMatrix& m, Vec3 p) {
-    return Vec3(m.m[0] * p.x + m.m[1] * p.y + m.m[2] * p.z + m.m[3], m.m[4] * p.x + m.m[5] * p.y + m.m[6] * p.z + m.m[7],
+    return Vec3(m.m[0] * p.x + m.m[1] * p.y + m.m[2] * p.z + m.m[3],
+                m.m[4] * p.x + m.m[5] * p.y + m.m[6] * p.z + m.m[7],
                 m.m[8] * p.x + m.m[9] * p.y + m.m[10] * p.z + m.m[11]);
 }
 
@@ -224,8 +225,9 @@ u32 hitbox_obbs(const Model& model, std::span<const Mat4> model_space, const Mat
         for (int axis = 0; axis < 3; ++axis) {
             const Vec3 c = m.col(axis).xyz();
             const f32 len = length(c);
-            o.axes[axis] = len > 1e-12f ? c * (1.0f / len) : Vec3(axis == 0 ? 1.0f : 0.0f, axis == 1 ? 1.0f : 0.0f,
-                                                                    axis == 2 ? 1.0f : 0.0f);
+            o.axes[axis] = len > 1e-12f
+                               ? c * (1.0f / len)
+                               : Vec3(axis == 0 ? 1.0f : 0.0f, axis == 1 ? 1.0f : 0.0f, axis == 2 ? 1.0f : 0.0f);
             o.half_extents[static_cast<usize>(axis)] = half[static_cast<usize>(axis)] * len;
         }
         o.group = hb.group;

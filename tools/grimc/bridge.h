@@ -27,11 +27,11 @@ struct BridgeOptions {
     fs::path out_path;
     fs::path textures_dir;
     fs::path ericw_dir;
-    fs::path work_dir;        // empty: <temp>/grimc_work
-    fs::path materials_gdf;   // empty: <textures>/../defs/materials.gdf
+    fs::path work_dir;       // empty: <temp>/grimc_work
+    fs::path materials_gdf;  // empty: <textures>/../defs/materials.gdf
     bool fast = false;
-    bool keep = false;        // keep .prt/.lit intermediates
-    bool write_lit = false;   // also run light with -lit (writes <name>.lit)
+    bool keep = false;       // keep .prt/.lit intermediates
+    bool write_lit = false;  // also run light with -lit (writes <name>.lit)
     bool allow_warnings = false;
     bool light_grid = true;
     int threads = 0;

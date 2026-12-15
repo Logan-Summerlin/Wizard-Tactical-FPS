@@ -371,6 +371,54 @@ the player regardless of health and ward. Landing in water at level ≥ 2 takes
 no fall damage. Measured: 256 u → 13.0 HP, 320 → 31.2, 448 → 59.4, 704 →
 lethal (spike-b.md).
 
+### Ceilings
+
+Nothing in pmove treats a ceiling specially; head bumps, low steps and
+crawl spaces fall out of the slide move and the duck rules:
+
+* **Classification.** `pmove_slide_move` sorts every plane it hits by its
+  normal: `normal.z ≥ sv_standable_normal` (0.7) is a floor,
+  `normal.z < −sv_standable_normal` a ceiling, anything in between a wall.
+  A downward-facing plane with `−0.7 ≤ normal.z < 0` (an overhang within
+  about 45.6° of vertical) therefore counts as a **wall**. The
+  `PmoveSlideResult::ceiling` flag is informational: no pmove code reads it
+  (only `pmove_mutation_test` checks it); the air move only asks whether a
+  floor was hit.
+* **Head bump** (jumping or being launched into a ceiling). The trace stops
+  1/32 below the face and the velocity is clipped like against any other
+  plane, with overbounce `kPmoveOverclip` 1.001: against a flat ceiling the
+  horizontal velocity is kept and `vz` becomes `−0.001 × vz` (a bump at
+  262 u/s leaves −0.26 u/s), then the second gravity half applies
+  (−6.25 u/s), so the player starts falling at once with no extra downward
+  push. The rest of the tick is spent sliding along the ceiling (up to 4
+  traces). A sloped ceiling keeps the velocity component along the plane, so
+  the player slides along it, possibly further up. Jump headroom: 117 units
+  standing, 99 crouch-jumping ([movement-metrics.md](movement-metrics.md)).
+* **Steps under a ceiling.** The step-up trace of the step-slide stops below
+  the ceiling, so it rises less than `sv_stepsize`; with no room at all
+  (`raised ≤ 0`) the plain slide is used. A step is climbed only if the hull
+  fits between the step top and the ceiling.
+* **Crouched under a ceiling.** Standing up is a position test of the
+  standing hull: on the ground at origin + 18 (the feet stay planted: the
+  ceiling must be at least 72 + 1/32 above the floor; touching counts as
+  free), in the air at the current origin (18 units free above and below the
+  crouched hull). Without room the player stays crouched and retries every
+  tick. **Jumping while crouched on the ground uses the same test**
+  (`room_to_stand`): the jump is refused whenever the player could not stand
+  up, even where the crouched hull would have room to rise (a 60-unit crawl
+  space leaves it 24 units). The refused press is not stored: without
+  `sv_autobunnyhop` the player must press jump again once out (test
+  `pmove: crouched under a ceiling stays crouched and cannot jump`, golden
+  `duck_under_ceiling`).
+
+Code comments versus behaviour: the comment `// crouched under a ceiling`
+on the `room_to_stand` check in `ground_jump` (`pmove.cpp`) names the usual
+case, but the condition is "the standing hull does not fit at origin + 18",
+whatever blocks it. The `PmoveSlideResult` field comments in `pmove.h`
+("`wall`: a non-standable plane facing up or sideways", "`ceiling`: a plane
+facing down") are inexact for overhangs, which set `wall` (see
+Classification).
+
 ## 5. Determinism rules
 
 * No allocation, no globals (the only static is a const empty `UserCmd`), no
@@ -442,6 +490,56 @@ boxes and boosting), the compiled `lab_movement.gbsp` through
 `build_world_collision` (skipped with a MESSAGE when `build/bsp` is absent),
 UserCmd/MoveVars/cvar tests and a benchmark (0.9 µs per tick on the lab
 world, no tracked heap allocation).
+
+**Mutation testing** (`tools/ci/mutate.py`, QA principles §13).
+`pmove_mutation_test.cpp` holds the tests written against surviving mutants;
+each case names the mutants it kills. Scores of the default invocation
+(`--target grim_tests_pmove`, seed 1, 80 sampled mutants per file; all 35 of
+`pmove_world.cpp`), QA-2 round (2026-12-15):
+
+| File | Before | After |
+|---|---|---|
+| `pmove.cpp` | 78.5 % (62/79, 17 survivors) | 96.2 % (76/79, 3 survivors) |
+| `pmove_move.cpp` | 95.0 % (76/80, 4 survivors) | 97.5 % (78/80, 2 survivors) |
+| `pmove_world.cpp` | 91.4 % (32/35, 3 survivors) | 91.4 % (32/35, 3 survivors) |
+
+Rules the QA-2 tests pin, beyond §4: `air_ticks` saturates at 2^30; a
+landing reports the ground model/brush/contents; fatigue starts at the 3rd
+duck press, not the 2nd; a ramp is not a stair (no `kPmEvStep` when the plain
+slide hit only floors) while a wall exactly 1 unit high is; a ledge whose top
+is below origin + 8 gives no water jump; catching a ladder ends a fall
+(`fall_speed` 0, no fall damage after climbing down); `sv_footstep_distance`
+and `sv_duck_time` below their cvar minimums act as 1 unit and 1 ms; an
+expired water jump clears its push; buttons held while stuck are still
+recorded (no new press once free); a failed water jump clears its timer, so
+the next one may start at once; `sv_tagging_time` 0 disables a running tag; a
+plane with `normal.z` exactly `−sv_standable_normal` is a wall; a slide
+velocity perpendicular to the entry velocity (dot = 0) stops like a reversal.
+
+The 8 remaining survivors are **equivalent mutants** (no observable change):
+
+* `pmove.cpp` `approach()`: `value > target` → `>=`. At `value == target`
+  the mutant returns `max(target − step, target)` = target, the same value
+  (it differs only for a negative step, i.e. `sv_duck_fatigue_slow` < 0,
+  outside its 1..10 range).
+* `pmove.cpp` `try_water_jump()`: `s.velocity = s.water_jump_velocity`
+  deleted. `vz` is set on the next line and `water_jump_move()`, which always
+  runs right after a successful `try_water_jump()`, sets `vx, vy` from
+  `water_jump_velocity` before anything reads them.
+* `pmove.cpp` `ladder_move()`: `fmove * climb` → `fmove / climb`. `climb` is
+  ±1, and x × ±1 = x / ±1 exactly in IEEE arithmetic.
+* `pmove_move.cpp` `pmove_slide_move()`: `num_planes >= kPmoveMaxClipPlanes`
+  → `>`, and its `velocity = Vec3()` deleted. Unreachable: every bump records
+  at most one plane, so at most `kPmoveMaxBumps` (4) < `kPmoveMaxClipPlanes`
+  (5) planes are ever recorded; the check is a guard for a future change of
+  the constants.
+* `pmove_world.cpp` `CollisionPmoveWorld::trace()`: the "box missed" skip
+  `fraction >= 1` → `> 1` and `1.0f` → `2.0f`. Without the skip a miss
+  (fraction 1, not start-solid, not all-solid) is merged, and `merge_trace`
+  keeps the current result for it (not earlier, start_solid unchanged); the
+  skip is only a shortcut.
+* `pmove_world.cpp`: `tr.brush = -1` deleted. `trace_box_vs_aabb` already
+  reports brush −1 (collision.h), so the assignment only restates it.
 
 ## 7. Notes for the netcode and the game
 

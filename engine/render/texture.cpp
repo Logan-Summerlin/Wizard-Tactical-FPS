@@ -135,7 +135,7 @@ struct GpuTextureDesc {
     i32 faces = 1;
     const void* data = nullptr;  // mip-major, faces contiguous per mip (sokol order)
     usize size = 0;
-    bool dynamic = false;        // copy_dst usage, no initial data
+    bool dynamic = false;  // copy_dst usage, no initial data
     u32 flags = 0;
     u32 gtex_flags = 0;
     bool has_alpha = false;
@@ -313,8 +313,9 @@ Handle load_gtex(const char* key, const Blob& blob, u32 flags, MemTag tag) {
     d.has_alpha = img.format == gtex::kFormatBC3 || (img.header.flags & gtex::kFlagAlphaTest) != 0 ||
                   img.format == gtex::kFormatRGBA8;
     d.tag = tag;
-    if (decode) log_debug("render: %s decoded on the CPU (%s -> %s)", label, gtex_format_name(img.format),
-                          gtex_format_name(upload_format));
+    if (decode)
+        log_debug("render: %s decoded on the CPU (%s -> %s)", label, gtex_format_name(img.format),
+                  gtex_format_name(upload_format));
     return create_gpu_texture(d);
 }
 
@@ -583,12 +584,17 @@ void create_samplers() {
     const sg_filter lm = r_lightmap_filter.i() == 0 ? SG_FILTER_NEAREST : SG_FILTER_LINEAR;
     auto at = [&](SamplerKind k) -> sg_sampler& { return s.samplers[static_cast<usize>(k)]; };
     at(SamplerKind::World) = make_sampler(world_minmag, world_mip, SG_WRAP_REPEAT, aniso, "smp.world");
-    at(SamplerKind::WorldClamp) = make_sampler(world_minmag, world_mip, SG_WRAP_CLAMP_TO_EDGE, aniso, "smp.world_clamp");
+    at(SamplerKind::WorldClamp) =
+        make_sampler(world_minmag, world_mip, SG_WRAP_CLAMP_TO_EDGE, aniso, "smp.world_clamp");
     at(SamplerKind::Lightmap) = make_sampler(lm, SG_FILTER_NEAREST, SG_WRAP_CLAMP_TO_EDGE, 1, "smp.lightmap");
-    at(SamplerKind::LinearClamp) = make_sampler(SG_FILTER_LINEAR, SG_FILTER_LINEAR, SG_WRAP_CLAMP_TO_EDGE, 1, "smp.linear_clamp");
-    at(SamplerKind::NearestClamp) = make_sampler(SG_FILTER_NEAREST, SG_FILTER_NEAREST, SG_WRAP_CLAMP_TO_EDGE, 1, "smp.nearest_clamp");
-    at(SamplerKind::LinearRepeat) = make_sampler(SG_FILTER_LINEAR, SG_FILTER_LINEAR, SG_WRAP_REPEAT, 1, "smp.linear_repeat");
-    at(SamplerKind::NearestRepeat) = make_sampler(SG_FILTER_NEAREST, SG_FILTER_NEAREST, SG_WRAP_REPEAT, 1, "smp.nearest_repeat");
+    at(SamplerKind::LinearClamp) =
+        make_sampler(SG_FILTER_LINEAR, SG_FILTER_LINEAR, SG_WRAP_CLAMP_TO_EDGE, 1, "smp.linear_clamp");
+    at(SamplerKind::NearestClamp) =
+        make_sampler(SG_FILTER_NEAREST, SG_FILTER_NEAREST, SG_WRAP_CLAMP_TO_EDGE, 1, "smp.nearest_clamp");
+    at(SamplerKind::LinearRepeat) =
+        make_sampler(SG_FILTER_LINEAR, SG_FILTER_LINEAR, SG_WRAP_REPEAT, 1, "smp.linear_repeat");
+    at(SamplerKind::NearestRepeat) =
+        make_sampler(SG_FILTER_NEAREST, SG_FILTER_NEAREST, SG_WRAP_REPEAT, 1, "smp.nearest_repeat");
     s.filter_modified = r_texture_filter.modified_count();
     s.aniso_modified = r_anisotropy.modified_count();
     s.lightmap_modified = r_lightmap_filter.modified_count();
@@ -714,7 +720,7 @@ TextureHandle texture_load(std::string_view name, u32 flags, MemTag tag) {
     char key[kMaxNameLength];
     if (!make_key(name, key, sizeof(key))) {
         log_warn("render: invalid texture name '%.*s'", static_cast<int>(name.size()), name.data());
-        return (flags & TEX_NO_PLACEHOLDER) ? TextureHandle{} : to_public(s.placeholder);
+        return (flags & (TEX_NO_PLACEHOLDER | TEX_OPTIONAL)) ? TextureHandle{} : to_public(s.placeholder);
     }
     const u64 key_hash = hash_string(key);
     const bool use_cache = !(flags & TEX_NO_CACHE);
@@ -732,12 +738,12 @@ TextureHandle texture_load(std::string_view name, u32 flags, MemTag tag) {
     const Handle h = load_from_files(key, flags, tag, &found);
     if (!s.textures.valid(h)) {
         if (s.reported_missing.insert(key_hash, 1)) {
-            if (!found) {
+            if (!found && !(flags & TEX_OPTIONAL)) {
                 log_warn("render: texture '%s' not found (.gtex/.png/.tga)%s", key,
                          (flags & TEX_NO_PLACEHOLDER) ? "" : "; using the checker");
             }
         }
-        if (flags & TEX_NO_PLACEHOLDER) return TextureHandle{};
+        if (flags & (TEX_NO_PLACEHOLDER | TEX_OPTIONAL)) return TextureHandle{};
         return to_public(s.placeholder);
     }
     if (use_cache) cache_insert(h, key);
@@ -860,7 +866,8 @@ bool texture_update(TextureHandle texture, i32 x, i32 y, i32 width, i32 height, 
     }
     const u64 frame = render_frame_index();
     if (s.flushed_frame == frame && render_in_frame()) {
-        log_warn("render: texture_update '%s' after this frame's uploads were flushed (from a stage?); dropped", r->name);
+        log_warn("render: texture_update '%s' after this frame's uploads were flushed (from a stage?); dropped",
+                 r->name);
         return false;
     }
     if (r->staging_frame != frame) {

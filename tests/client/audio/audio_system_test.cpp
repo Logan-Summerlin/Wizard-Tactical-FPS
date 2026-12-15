@@ -121,7 +121,7 @@ TEST_CASE("audio: command queue overflow drops plays and defers stops and parame
     CHECK_FALSE(grim::sound_is_playing(h));
     out = fx.mix(1024);  // drains the queue; the stop has not reached the mixer yet
     CHECK(rms(out, 0, 512) > 0.3);
-    fx.update();        // retries the stop
+    fx.update();  // retries the stop
     out = fx.mix(2048);
     CHECK(max_abs(out, 700) == 0.0);
 

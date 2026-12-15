@@ -145,7 +145,8 @@ void ConsoleOverlay::draw(i32 width, i32 height, f64 time) {
         draw2d_clear_scissor();
         // Blinking block cursor (2 Hz).
         if (std::fmod(time, 0.5) < 0.25 || !open_) {
-            const f32 cx = margin + prompt_w + font_text_width(font_, text.substr(start, cursor - start), scale, TEXT_NONE);
+            const f32 cx =
+                margin + prompt_w + font_text_width(font_, text.substr(start, cursor - start), scale, TEXT_NONE);
             const f32 cw = std::fmax(2.0f, std::floor(font_glyph(font_, '_').advance * scale * 0.9f));
             draw2d_rect(cx, input_y + 1.0f, cw, lh - 2.0f, with_alpha(accent, 200));
         }

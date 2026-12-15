@@ -114,9 +114,8 @@ void unregister_transport(Transport* transport) { NetRegistry::remove(transport)
 
 void describe_transport(const Transport& t, char* out, usize cap) {
     const NetAddress local = t.local_address();
-    str_format(out, cap, "%s %s %s, %u peers", t.name(),
-               t.is_server() ? "server" : (t.is_active() ? "client" : "idle"), local.to_string().c_str(),
-               t.peers(nullptr, 0));
+    str_format(out, cap, "%s %s %s, %u peers", t.name(), t.is_server() ? "server" : (t.is_active() ? "client" : "idle"),
+               local.to_string().c_str(), t.peers(nullptr, 0));
 }
 
 }  // namespace net_detail

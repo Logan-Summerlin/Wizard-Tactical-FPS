@@ -104,11 +104,15 @@ equal. Bit equality of whole dumps and world hashes is reported, not required.
 ## Map identity
 
 GDEM names its map by the `.gbsp` source checksum, an xxHash64 of the whole
-`.bsp` including the lightmaps. ericw-tools' `light` is not deterministic:
-compiling `content/maps/lab_movement.map` twice gives files that differ only in
-the lightmaps lump (measured), so every content build gets a new checksum.
-`map_simulation_hash()` hashes every lump except the lighting ones; the
-checkpoint header stores it (`map_sim_hash`). A relit build of the recorded
+`.bsp` including the lightmaps. ericw-tools' `light` and `vis` are not
+deterministic: compiling `content/maps/lab_movement.map` twice gives files
+that differ in the lightmaps lump, and one of three `ashford_gb` builds also
+differed in one PVS byte (measured), so every content build gets a new
+checksum. `map_simulation_hash()` (v2) hashes only what the simulation reads:
+entities, planes, materials, models, brushes, brush sides, and each face's
+plane, material, flags and bounds (brush surface types); never the PVS,
+render vertices, lightmap placement or lighting. The checkpoint header stores
+it (`map_sim_hash`). A relit build of the recorded
 map (other checksum, same simulation data) is replayed with a NOTE; a map whose
 geometry or entities changed is refused (`check=map-changed`): re-record the
 golden if the change is intended. State dumps print the simulation hash, not

@@ -90,8 +90,7 @@ f64 FakeNetConditions::sample_delay() {
 
 f64 FakeNetConditions::retransmit_delay() const {
     if (settings_.reliable_retransmit_ms > 0.0f) return static_cast<f64>(settings_.reliable_retransmit_ms) * 0.001;
-    const f64 auto_seconds =
-        (2.0 * static_cast<f64>(settings_.lag_ms) + static_cast<f64>(settings_.jitter_ms)) * 0.001;
+    const f64 auto_seconds = (2.0 * static_cast<f64>(settings_.lag_ms) + static_cast<f64>(settings_.jitter_ms)) * 0.001;
     return auto_seconds > kMinRetransmitSeconds ? auto_seconds : kMinRetransmitSeconds;
 }
 

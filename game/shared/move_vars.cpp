@@ -14,7 +14,8 @@ namespace game {
 namespace {
 
 #define GAME_MOVE_VAR_INFO(type, field, def, def_text, cvar, lo, hi, help) \
-    MoveVarInfo{#field, cvar, def_text, help, lo, hi, static_cast<u32>(offsetof(MoveVars, field)), std::is_same_v<type, u32>},
+    MoveVarInfo{                                                           \
+        #field, cvar, def_text, help, lo, hi, static_cast<u32>(offsetof(MoveVars, field)), std::is_same_v<type, u32>},
 const MoveVarInfo kInfos[kMoveVarCount] = {GAME_MOVE_VARS(GAME_MOVE_VAR_INFO)};
 #undef GAME_MOVE_VAR_INFO
 
@@ -84,8 +85,15 @@ bool move_vars_sanitize(MoveVars& vars) {
             changed = true;
         }
     }
-    // Cross-field rule: the lethal speed must be above the safe speed.
+    // Cross-field rule: the lethal speed must be above the safe speed. Both stay
+    // in range: at the top of sv_fall_fatal's range the safe speed gives way
+    // (fall_safe + 1 could exceed it; found by tests/fuzz netproto).
     if (!(vars.fall_fatal > vars.fall_safe)) {
+        f32 fatal_max = 0.0f;
+        for (u32 i = 0; i < kMoveVarCount; ++i) {
+            if (kInfos[i].offset == offsetof(MoveVars, fall_fatal)) fatal_max = kInfos[i].max_value;
+        }
+        if (vars.fall_safe + 1.0f > fatal_max) vars.fall_safe = fatal_max - 1.0f;
         vars.fall_fatal = vars.fall_safe + 1.0f;
         changed = true;
     }

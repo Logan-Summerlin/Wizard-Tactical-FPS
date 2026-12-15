@@ -36,15 +36,15 @@ double BrushTracer::clip_segment(const TraceBrush& brush, DVec3 a, DVec3 b, DVec
         const double da = p.distance(a);
         const double db = p.distance(b);
         if (da > kEps) starts_inside = false;
-        if (da > kEps && db > kEps) return -1.0;     // fully in front of one plane
-        if (da <= kEps && db <= kEps) continue;      // fully behind
+        if (da > kEps && db > kEps) return -1.0;  // fully in front of one plane
+        if (da <= kEps && db <= kEps) continue;   // fully behind
         const double t = da / (da - db);
         if (da > db) {  // entering
             if (t > enter) {
                 enter = t;
                 enter_normal = p.normal;
             }
-        } else {        // leaving
+        } else {  // leaving
             leave = std::min(leave, t);
         }
     }

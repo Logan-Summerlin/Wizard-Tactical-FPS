@@ -64,9 +64,9 @@ private:
 };
 
 struct CombatSettings {
-    bool unlag = true;             // sv_unlag
-    f32 max_unlag = 0.2f;          // sv_maxunlag (seconds)
-    bool log_hits = false;         // sv_spell_log
+    bool unlag = true;      // sv_unlag
+    f32 max_unlag = 0.2f;   // sv_maxunlag (seconds)
+    bool log_hits = false;  // sv_spell_log
 };
 
 struct CombatStats {
@@ -83,10 +83,10 @@ struct CombatStats {
 // Burn damage over time of one character: 1 damage at next_tick, then every
 // kBurnTickInterval ticks while next_tick <= end_tick (12 hits for 3 s).
 struct BurnState {
-    u32 end_tick = 0;              // 0 = not burning
+    u32 end_tick = 0;  // 0 = not burning
     u32 next_tick = 0;
     EntityHandle attacker;
-    u16 item = 0;                  // ItemTable id + 1
+    u16 item = 0;  // ItemTable id + 1
     f32 ward_pen = 0.0f;
 };
 
@@ -94,11 +94,11 @@ struct SpellWorld {
     GameWorld* world = nullptr;
     SpellTable spells;
     PenetrationTable penetration;
-    const CharacterHitboxModel* hitboxes = nullptr;   // process-wide (sv_spell)
+    const CharacterHitboxModel* hitboxes = nullptr;  // process-wide (sv_spell)
     LagCompHistory history;
     LagCompensator lagcomp;
     ServerSpellTraceWorld trace;
-    bool live_dirty = true;        // the live character table must be rebuilt
+    bool live_dirty = true;  // the live character table must be rebuilt
     BurnState burns[kMaxEntities];
     CombatSettings settings;
     CombatStats stats;

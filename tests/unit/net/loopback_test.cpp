@@ -60,8 +60,7 @@ TEST_CASE("loopback: connect, exchange in order on both channels, disconnect") {
         CHECK(events[static_cast<size_t>(i)].type == NetEventType::Received);
         CHECK(events[static_cast<size_t>(i)].peer == p.to_client);
         CHECK(events[static_cast<size_t>(i)].text() == "msg" + std::to_string(i));
-        CHECK(events[static_cast<size_t>(i)].channel ==
-              ((i % 3 == 0) ? NetChannel::Reliable : NetChannel::Unreliable));
+        CHECK(events[static_cast<size_t>(i)].channel == ((i % 3 == 0) ? NetChannel::Reliable : NetChannel::Unreliable));
     }
     // Server -> client.
     REQUIRE(send_text(p.server, p.to_client, NetChannel::Reliable, "welcome"));

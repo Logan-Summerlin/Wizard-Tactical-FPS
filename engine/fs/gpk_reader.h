@@ -48,9 +48,9 @@
 
 namespace grim {
 
-inline constexpr u32 kGpkMaxFiles = 1u << 20;   // 1,048,576 entries per pack
-inline constexpr usize kGpkMaxPath = 1024;      // max normalised path length + 1
-inline constexpr usize kGpkDataAlign = 16;      // writer alignment of file data
+inline constexpr u32 kGpkMaxFiles = 1u << 20;  // 1,048,576 entries per pack
+inline constexpr usize kGpkMaxPath = 1024;     // max normalised path length + 1
+inline constexpr usize kGpkDataAlign = 16;     // writer alignment of file data
 
 class GpkReader {
 public:
@@ -104,7 +104,7 @@ private:
     u64 names_size_ = 0;
     u32 file_count_ = 0;
     u64 manifest_ = 0;
-    u8* owned_ = nullptr;          // read-into-memory fallback or open_memory copy
+    u8* owned_ = nullptr;  // read-into-memory fallback or open_memory copy
     fs_os::Mapping mapping_{};
     char path_[fs_os::kMaxRealPath] = "<memory>";
 };

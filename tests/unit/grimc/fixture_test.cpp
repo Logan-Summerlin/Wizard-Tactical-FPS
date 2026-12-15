@@ -21,9 +21,9 @@ namespace {
 // Fixture layout (mirrors tests/data/maps/make_test_room.py).
 const grim::Vec3 kSpawn(-416, 0, 40);
 const grim::Vec3 kRoomAFar(-650, 200, 200);
-const grim::Vec3 kRoomBFar(-150, 920, 200);    // room_b, around the corner from room_a
+const grim::Vec3 kRoomBFar(-150, 920, 200);  // room_b, around the corner from room_a
 const grim::Vec3 kStyleLight(96, 736, 200);
-const grim::Vec3 kInWall(-740, 0, 100);        // inside the envelope's solid
+const grim::Vec3 kInWall(-740, 0, 100);  // inside the envelope's solid
 
 struct Fixture {
     Bsp2File bsp;
@@ -98,7 +98,8 @@ TEST_CASE("fixture: BSP2 reader rejects corrupt files") {
     int rejected = 0;
     for (int i = 0; i < 300; ++i) {
         bad = good;
-        for (int k = 0; k < 8; ++k) bad[static_cast<size_t>(rng.range_i32(0, static_cast<i32>(bad.size()) - 1))] ^= 0xFF;
+        for (int k = 0; k < 8; ++k)
+            bad[static_cast<size_t>(rng.range_i32(0, static_cast<i32>(bad.size()) - 1))] ^= 0xFF;
         try {
             (void)read_bsp2(bad, "fuzz");
         } catch (const Error&) {
@@ -142,7 +143,8 @@ TEST_CASE("fixture: converted counts, pairing and entities") {
     // Sides face out: the bounds centre is never in front of a side (it lies
     // on the slope of a wedge), and bevels sit exactly on the bounds.
     for (const gb::Brush& b : m.brushes()) {
-        const grim::Vec3 c((b.mins[0] + b.maxs[0]) * 0.5f, (b.mins[1] + b.maxs[1]) * 0.5f, (b.mins[2] + b.maxs[2]) * 0.5f);
+        const grim::Vec3 c((b.mins[0] + b.maxs[0]) * 0.5f, (b.mins[1] + b.maxs[1]) * 0.5f,
+                           (b.mins[2] + b.maxs[2]) * 0.5f);
         for (u32 s = 0; s < b.num_sides; ++s) {
             const gb::Plane& p = m.planes()[m.brush_sides()[b.first_side + s].plane];
             CHECK(p.normal[0] * c.x + p.normal[1] * c.y + p.normal[2] * c.z - p.dist <= 1e-3f);
@@ -174,9 +176,9 @@ TEST_CASE("fixture: leafs, PVS and contents") {
     REQUIRE(a2 >= 0);
     REQUIRE(b >= 0);
     CHECK(m.cluster_visible(a, a));
-    CHECK(m.cluster_visible(a, a2));            // same room
-    CHECK_FALSE(m.cluster_visible(a, b));       // room_b is around the corner
-    CHECK_FALSE(m.cluster_visible(b, a));       // and the PVS is symmetric here
+    CHECK(m.cluster_visible(a, a2));       // same room
+    CHECK_FALSE(m.cluster_visible(a, b));  // room_b is around the corner
+    CHECK_FALSE(m.cluster_visible(b, a));  // and the PVS is symmetric here
     CHECK(m.visible_cluster_count(a) < m.num_clusters());
     // Every cluster sees itself; every open leaf has a cluster.
     for (u32 c = 0; c < m.num_clusters(); ++c) CHECK(m.cluster_visible(static_cast<i32>(c), static_cast<i32>(c)));
@@ -220,15 +222,15 @@ TEST_CASE("fixture: geometry, winding and UVs") {
             const grim::Vec3 pos(v.pos[0], v.pos[1], v.pos[2]);
             CHECK(grim::dot(grim::Vec3(v.normal[0], v.normal[1], v.normal[2]), n) == doctest::Approx(1.0f));
             for (int r = 0; r < 2; ++r) {
-                const float u = f.tex_vecs[r][0] * pos.x + f.tex_vecs[r][1] * pos.y + f.tex_vecs[r][2] * pos.z +
-                                f.tex_vecs[r][3];
+                const float u =
+                    f.tex_vecs[r][0] * pos.x + f.tex_vecs[r][1] * pos.y + f.tex_vecs[r][2] * pos.z + f.tex_vecs[r][3];
                 CHECK(u == doctest::Approx(v.uv[r]).epsilon(1e-4));
             }
             if (f.lm_page < 0) continue;
             const gb::LightmapPage& page = m.lightmap_pages()[static_cast<size_t>(f.lm_page)];
             for (int r = 0; r < 2; ++r) {
-                const float l = f.lm_vecs[r][0] * pos.x + f.lm_vecs[r][1] * pos.y + f.lm_vecs[r][2] * pos.z +
-                                f.lm_vecs[r][3];
+                const float l =
+                    f.lm_vecs[r][0] * pos.x + f.lm_vecs[r][1] * pos.y + f.lm_vecs[r][2] * pos.z + f.lm_vecs[r][3];
                 CHECK(l == doctest::Approx(v.lm_uv[r]).epsilon(1e-4));
                 // Luxel coordinates stay inside the block's luxel centres:
                 // [lm_x + 0.5, lm_x + lm_w - 0.5] (Quake extents round outward).
@@ -261,7 +263,7 @@ TEST_CASE("fixture: lightmaps, styles and pages") {
         CHECK(f.lm_x + f.lm_w + 1u <= page.width);
         CHECK(f.lm_y + f.lm_h + 1u <= page.height);
     }
-    CHECK(two_layer > 0);       // faces lit by both the static and the style-1 light
+    CHECK(two_layer > 0);  // faces lit by both the static and the style-1 light
     CHECK(dynamic_faces > 0);
     // Blocks on the same page never overlap (including their borders).
     const auto faces = m.faces();
@@ -300,8 +302,8 @@ TEST_CASE("fixture: light grid") {
     // Cells in the solid envelope are marked solid (all zero).
     size_t solid = 0;
     for (const gb::LightGridCell& c : m.light_grid_cells()) {
-        solid += (c.ambient[0] | c.ambient[1] | c.ambient[2] | c.directed[0] | c.directed[1] | c.directed[2] | c.dir_lat |
-                  c.dir_lon) == 0;
+        solid += (c.ambient[0] | c.ambient[1] | c.ambient[2] | c.directed[0] | c.directed[1] | c.directed[2] |
+                  c.dir_lat | c.dir_lon) == 0;
     }
     CHECK(solid > 0);
     CHECK(solid < m.light_grid_cells().size());
@@ -319,7 +321,8 @@ TEST_CASE("fixture: conversion is deterministic and validates pairing") {
     // Removing the door from the source map breaks the pairing.
     MapFile no_door = f.map;
     for (size_t i = 0; i < no_door.entities.size(); ++i) {
-        if (no_door.entities[i].classname() == "func_door") no_door.entities.erase(no_door.entities.begin() + static_cast<std::ptrdiff_t>(i));
+        if (no_door.entities[i].classname() == "func_door")
+            no_door.entities.erase(no_door.entities.begin() + static_cast<std::ptrdiff_t>(i));
     }
     CHECK_THROWS_AS(convert_bsp(f.bsp, no_door, f.materials, o), Error);
     // A different class at *1 is a mismatch.
@@ -355,7 +358,7 @@ TEST_CASE("fixture: lightmap extents helper") {
     const f32 vecs[2][4] = {{1, 0, 0, 0}, {0, -1, 0, 0}};
     const LightmapExtents e = compute_lightmap_extents({DVec3(0, 0, 0), DVec3(64, 0, 0), DVec3(64, -32, 0)}, vecs);
     CHECK(e.tex_min[0] == 0);
-    CHECK(e.width == 5);   // 64 / 16 + 1
+    CHECK(e.width == 5);  // 64 / 16 + 1
     CHECK(e.tex_min[1] == 0);
     CHECK(e.height == 3);  // t in [0, 32]
     const LightmapExtents e2 = compute_lightmap_extents({DVec3(8, 0, 0), DVec3(40, 0, 0), DVec3(40, -8, 0)}, vecs);

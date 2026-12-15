@@ -89,7 +89,8 @@ void collect_grid_lights(const MapFile& source, LightGridParams* params, int* sk
     if (source.entities.empty()) return;
     const MapEntity& world = source.entities[0];
     const double minlight = num(world, "_minlight", 0.0);
-    const DVec3 mincolor = world.get("_minlight_color").empty() ? DVec3(1, 1, 1) : parse_color(world.get("_minlight_color"));
+    const DVec3 mincolor =
+        world.get("_minlight_color").empty() ? DVec3(1, 1, 1) : parse_color(world.get("_minlight_color"));
     params->min_light = mincolor * (minlight * params->range_scale);
 
     for (const MapEntity& e : source.entities) {
@@ -201,7 +202,8 @@ LightGridResult build_light_grid(const LightGridParams& params, const LightGridC
     result.cells.assign(count, grim::gbsp::LightGridCell{});
 
     const std::vector<DVec3> dome = dome_directions();
-    const DVec3 axes[6] = {DVec3(1, 0, 0), DVec3(-1, 0, 0), DVec3(0, 1, 0), DVec3(0, -1, 0), DVec3(0, 0, 1), DVec3(0, 0, -1)};
+    const DVec3 axes[6] = {DVec3(1, 0, 0),  DVec3(-1, 0, 0), DVec3(0, 1, 0),
+                           DVec3(0, -1, 0), DVec3(0, 0, 1),  DVec3(0, 0, -1)};
     const double reach = length(size) + 256.0;
     const double rs = params.range_scale;
 
@@ -270,7 +272,8 @@ LightGridResult build_light_grid(const LightGridParams& params, const LightGridC
                 if (params.sun.dome > 0) {
                     int seen = 0;
                     for (const DVec3& d : dome) seen += cb.sees_sky(p, d) ? 1 : 0;
-                    ambient_extra = params.sun.dome_color * (params.sun.dome * rs * seen / static_cast<double>(dome.size()));
+                    ambient_extra =
+                        params.sun.dome_color * (params.sun.dome * rs * seen / static_cast<double>(dome.size()));
                 }
             }
             // Bounce estimate from the surfaces around the cell.
@@ -296,8 +299,8 @@ LightGridResult build_light_grid(const LightGridParams& params, const LightGridC
             c.directed[2] = to_byte(directed.z);
             encode_grid_direction(length(dir_sum) > 1e-9 ? dir_sum : DVec3(0, 0, 1), &c.dir_lat, &c.dir_lon);
             // Never write the all-zero "solid" pattern for open space.
-            if ((c.ambient[0] | c.ambient[1] | c.ambient[2] | c.directed[0] | c.directed[1] | c.directed[2] | c.dir_lat |
-                 c.dir_lon) == 0) {
+            if ((c.ambient[0] | c.ambient[1] | c.ambient[2] | c.directed[0] | c.directed[1] | c.directed[2] |
+                 c.dir_lat | c.dir_lon) == 0) {
                 c.ambient[0] = c.ambient[1] = c.ambient[2] = 1;
             }
         }

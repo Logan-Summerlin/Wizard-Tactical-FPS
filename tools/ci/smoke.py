@@ -11,8 +11,9 @@ Steps (each one a separate process with a fresh user directory):
                    screenshot of the first map frame. Asserts: exit code 0, no
                    ERROR / FATAL log line, 0 graphics validation errors, the
                    benchmark JSON with frames > 0, peak RSS < --max-rss-mb, a
-                   non-blank screenshot.
-  selftest         negative control: +r_gfx_selftest under -gfxstrict must exit 3
+                   non-blank screenshot, no "texture '...' not found"
+                   warning (a shipping run asks only for content that exists).
+  selftest         negative control: +sv_cheats 1 +r_gfx_selftest (a cheat command) under -gfxstrict must exit 3
                    with exactly the validation error it triggers (proves the
                    validation layer and the exit-code path work).
   modelview        modelview -map <first map> with models, an animation and the
@@ -24,8 +25,9 @@ Steps (each one a separate process with a fresh user directory):
                    --server-ticks ticks (5 s at 64 Hz) on a free loopback port,
                    then quit: exit 0, no error lines. Otherwise "skipped".
   timedemo         only if the client has a `timedemo` command (probed with
-                   cmdlist) and a demo file is available; otherwise "skipped"
-                   ("timedemo not implemented yet").
+                   cmdlist) and a demo file is available: exit 0, no error line,
+                   benchmarks/timedemo_<demo>.json with frames > 0. Otherwise
+                   "skipped" ("timedemo not implemented yet").
 
 Output in <out> (default <build>/smoke): one directory per step (log.txt,
 cmd.txt, user dir with screenshots / benchmarks), results.json (per step:
@@ -166,6 +168,16 @@ def error_lines(log: str) -> list[str]:
     return [ln for ln in log.splitlines() if ln.startswith(("ERROR: ", "FATAL: "))]
 
 
+MISSING_ASSET = re.compile(r"^WARNING: (?:render: texture|world: sky cube map|materials: detail texture) '([^']+)'[^\n]* not found",
+                           re.M)
+
+
+def missing_assets(log: str) -> list[str]:
+    """Assets a shipping client run asked for and did not find (optional
+    ones load with TEX_OPTIONAL and are never reported)."""
+    return [m.group(1) for m in MISSING_ASSET.finditer(log)]
+
+
 def gfx_errors(log: str) -> int | None:
     m = re.search(r"render: shut down \((\d+) graphics validation error", log)
     return int(m.group(1)) if m else None
@@ -301,6 +313,12 @@ def main(argv: list[str] | None = None) -> int:
                                  "max_rss_mb": round(p.max_rss_mb, 1) if p.max_rss_mb is not None else None,
                                  "log": rel(d / "log.txt"), "command": repro}
         ok = common_checks(name, "spellstrike", p, entry, repro)
+        missing = missing_assets(p.log)
+        entry["missing_assets"] = missing
+        for a in missing[:5]:
+            report.add("missing-asset", f"{name}: the client asked for '{a}', which the content does not provide", "spellstrike",
+                       repro=repro)
+        ok = ok and not missing
         ge = gfx_errors(p.log)
         entry["gfx_validation_errors"] = ge
         if ge is None:
@@ -372,7 +390,8 @@ def main(argv: list[str] | None = None) -> int:
         name = "selftest"
         d, u = step_dir(name)
         argv_ = [client, "-basedir", str(base), "-userdir", str(u), "-width", "640", "-height", "360", "-windowed",
-                 "-nomessagebox", "-gfxdebug", "-gfxstrict", "+cmdlist", "timedemo", "+r_gfx_selftest", "+wait", "5", "+quit"]
+                 "-nomessagebox", "-gfxdebug", "-gfxstrict", "+sv_cheats", "1", "+cmdlist", "timedemo", "+r_gfx_selftest",
+                 "+wait", "5", "+quit"]
         repro = " ".join(shlex.quote(a) for a in argv_)
         p = run(argv_, d, timeout)
         entry = {"step": name, "exit_code": p.exit_code, "duration_s": round(p.duration, 2), "log": rel(d / "log.txt"),
@@ -502,9 +521,23 @@ def main(argv: list[str] | None = None) -> int:
             entry = {"step": name, "exit_code": p.exit_code, "duration_s": round(p.duration, 2), "log": rel(d / "log.txt"),
                      "command": repro}
             ok = common_checks(name, "spellstrike", p, entry, repro)
+            report_json = u / "benchmarks" / f"timedemo_{Path(demo).stem}.json"
+            frames = 0
+            try:
+                td = json.loads(report_json.read_text(encoding="utf-8"))
+                frames = int(td.get("frames", 0))
+                for k in ("frames", "avg_fps", "p99_ms", "rss_peak_mb", "relit_map"):
+                    if k in td:
+                        entry[k] = td[k]
+            except (OSError, ValueError) as ex:
+                entry["report_error"] = str(ex)
+            if frames <= 0:
+                report.add("timedemo", f"{name}: no timedemo report with frames > 0", "spellstrike",
+                           expected=rel(report_json), actual=entry.get("report_error", f"frames {frames}"), repro=repro)
+                ok = False
             entry["ok"] = ok
             results.append(entry)
-            progress(f"{name}: {'ok' if ok else 'FAIL'} (exit {p.exit_code})")
+            progress(f"{name}: {'ok' if ok else 'FAIL'} (exit {p.exit_code}, {frames} frames)")
 
     (out / "results.json").write_text(json.dumps({"steps": results, "skipped": report.skipped,
                                                   "max_rss_mb_limit": args.max_rss_mb}, indent=1) + "\n",

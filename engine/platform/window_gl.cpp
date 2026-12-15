@@ -49,8 +49,8 @@ bool backend_after_create(const WindowDesc& desc, i32 msaa_samples) {
     WindowState& w = window_state();
     g_context = SDL_GL_CreateContext(w.window);
     if (!g_context) {
-        log_error("platform: cannot create an OpenGL 4.1 core context%s: %s",
-                  msaa_samples > 1 ? " with MSAA" : "", SDL_GetError());
+        log_error("platform: cannot create an OpenGL 4.1 core context%s: %s", msaa_samples > 1 ? " with MSAA" : "",
+                  SDL_GetError());
         return false;
     }
     if (!SDL_GL_MakeCurrent(w.window, g_context)) {

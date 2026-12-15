@@ -20,7 +20,7 @@ namespace {
 
 struct Item {
     grim::u64 seq;
-    grim::u64 inverse;  // ~seq
+    grim::u64 inverse;   // ~seq
     grim::u32 words[6];  // seq-derived
 };
 
@@ -72,7 +72,7 @@ bool run_spsc(grim::u64 count) {
 }  // namespace
 
 TEST_CASE("audio stress: SpscQueue carries multi-word items intact at tiny and large capacities") {
-    CHECK(run_spsc<2>(20000));     // full and empty on nearly every operation
+    CHECK(run_spsc<2>(20000));  // full and empty on nearly every operation
     CHECK(run_spsc<8>(50000));
     CHECK(run_spsc<1024>(200000));
 }

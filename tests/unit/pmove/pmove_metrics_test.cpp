@@ -10,7 +10,6 @@
 
 using namespace grim;
 using namespace pmtest;
-using movelab::lab::kSpawn;
 
 namespace {
 
@@ -56,9 +55,9 @@ TEST_CASE("pmove: ledges - jump mounts 40 not 46, crouch-jump mounts 56 not 64 (
         bool crouch;
         bool expect;
     };
-    const Case cases[] = {{32, false, true}, {40, false, true}, {44, false, true}, {46, false, false},
-                          {56, false, false}, {56, true, true},  {62, true, true},  {63.5f, true, false},
-                          {64, true, false}};
+    const Case cases[] = {{32, false, true},  {40, false, true},    {44, false, true},
+                          {46, false, false}, {56, false, false},   {56, true, true},
+                          {62, true, true},   {63.5f, true, false}, {64, true, false}};
     for (const Case& c : cases) {
         auto w = ledge_world(c.h);
         Runner lr = runner(*w);
@@ -106,8 +105,7 @@ TEST_CASE("pmove: ground acceleration and stopping (table D, Dagger 250)") {
     CHECK(a.t100 == 31);
     const movelab::StopResult s = movelab::measure_stop(r, 0, 0, 0, 90.0f);
     MESSAGE("release: accurate " << s.release_accurate << " stop " << s.release_stop << "; counter-strafe: accurate "
-                                 << s.counter_accurate << " zero " << s.counter_zero << " window "
-                                 << s.counter_window);
+                                 << s.counter_accurate << " zero " << s.counter_zero << " window " << s.counter_window);
     CHECK(s.release_accurate == 14);
     CHECK(s.release_stop == 27);
     CHECK(s.counter_accurate == 5);
@@ -161,8 +159,8 @@ TEST_CASE("pmove: ideal strafe-jump landing speed (table F)") {
     for (const Case c : {Case{250, 318.1f}, Case{221, 295.9f}, Case{200, 280.5f}}) {
         Runner r = runner(flat_world(), c.item);
         const movelab::StrafeJumpResult s = movelab::measure_strafe_jump(r, -2000, 0, 0);
-        MESSAGE("strafe-jump item " << c.item << ": take-off " << s.takeoff << " landing " << s.landing
-                                    << " air path " << s.air_path << " ticks " << s.air_ticks);
+        MESSAGE("strafe-jump item " << c.item << ": take-off " << s.takeoff << " landing " << s.landing << " air path "
+                                    << s.air_path << " ticks " << s.air_ticks);
         CHECK(s.landing == doctest::Approx(c.landing).epsilon(0.003));
     }
 }
@@ -175,7 +173,7 @@ TEST_CASE("pmove: bunny-hop chains, cap, landing penalty and Arena (table G)") {
         f32 expect_avg;
     };
     const Case cases[] = {{250, 1.15f, 1, 272}, {250, 1.15f, 0, 316}, {250, 1.0f, 1, 249},
-                          {250, 0.0f, 1, 493}, {221, 1.15f, 1, 249}, {221, 1.15f, 0, 287}};
+                          {250, 0.0f, 1, 493},  {221, 1.15f, 1, 249}, {221, 1.15f, 0, 287}};
     for (const Case& c : cases) {
         game::MoveVars v;
         v.bhop_cap = c.cap;
@@ -199,7 +197,7 @@ TEST_CASE("pmove: fall damage curve (table H)") {
         f32 damage;
         bool lethal;
     };
-    const Case cases[] = {{64, 0, false}, {192, 0, false}, {256, 13, false}, {320, 31, false},
+    const Case cases[] = {{64, 0, false},   {192, 0, false},  {256, 13, false}, {320, 31, false},
                           {448, 59, false}, {576, 85, false}, {704, 100, true}};
     for (const Case& c : cases) {
         Runner r = runner(flat_world());

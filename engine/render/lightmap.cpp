@@ -8,8 +8,8 @@
 #include "engine/core/array.h"
 #include "engine/core/cmd.h"
 #include "engine/core/log.h"
-#include "engine/core/string_util.h"
 #include "engine/core/memory.h"
+#include "engine/core/string_util.h"
 #include "engine/core/time.h"
 #include "engine/render/lightmap_build.h"
 #include "engine/render/lights.h"
@@ -112,7 +112,8 @@ Status lightmaps_load(const BspMap& map) {
         const u32 w = pages[p].width, h = pages[p].height;
         if (w == 0 || h == 0 || static_cast<i32>(w) > max_size || static_cast<i32>(h) > max_size) {
             lightmaps_unload();
-            return make_error(ErrorCode::Unsupported, "lightmaps: page %u is %ux%u (device limit %d)", p, w, h, max_size);
+            return make_error(ErrorCode::Unsupported, "lightmaps: page %u is %ux%u (device limit %d)", p, w, h,
+                              max_size);
         }
         const usize bytes = static_cast<usize>(w) * h * 4u;
         if (pages[p].flags & gbsp::kPageDynamic) {
@@ -247,7 +248,8 @@ TextureHandle lightmap_page_texture(i32 page) {
 
 bool lightmap_page_dynamic(i32 page) {
     const LightmapState& s = lm();
-    return page >= 0 && static_cast<usize>(page) < s.page_dynamic.size() && s.page_dynamic[static_cast<usize>(page)] >= 0;
+    return page >= 0 && static_cast<usize>(page) < s.page_dynamic.size() &&
+           s.page_dynamic[static_cast<usize>(page)] >= 0;
 }
 
 void lightmaps_update(bool force) {
@@ -471,11 +473,11 @@ void cmd_lightmap_profile(const CmdArgs& args) {
         }
     }
     const f64 ms = static_cast<f64>(time_nanoseconds() - t0) * 1e-6 / runs;
-    log_info("lightmap_profile: %zu dynamic faces, %llu luxels: %.4f ms per full recomposite (%.2f ns/luxel), "
-             "%u runs; last update %.4f ms (composite %.4f ms, %u faces, %zu bytes uploaded)",
-             s.faces.size(), static_cast<unsigned long long>(luxels), ms,
-             luxels ? ms * 1e6 / static_cast<f64>(luxels) : 0.0, runs, s.stats.last_update_ms,
-             s.stats.last_composite_ms, s.stats.last_faces, s.stats.last_upload_bytes);
+    log_info(
+        "lightmap_profile: %zu dynamic faces, %llu luxels: %.4f ms per full recomposite (%.2f ns/luxel), "
+        "%u runs; last update %.4f ms (composite %.4f ms, %u faces, %zu bytes uploaded)",
+        s.faces.size(), static_cast<unsigned long long>(luxels), ms, luxels ? ms * 1e6 / static_cast<f64>(luxels) : 0.0,
+        runs, s.stats.last_update_ms, s.stats.last_composite_ms, s.stats.last_faces, s.stats.last_upload_bytes);
     s.force_pending = true;  // re-upload the (unchanged) pages next frame
 }
 

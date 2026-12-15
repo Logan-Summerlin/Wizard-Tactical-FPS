@@ -36,8 +36,9 @@ public:
         static std::atomic<int> counter{0};
         const long long stamp =
             static_cast<long long>(std::chrono::steady_clock::now().time_since_epoch().count() & 0xFFFFFFFFFFll);
-        path_ = std::filesystem::temp_directory_path() /
-                ("grim_audio_" + std::string(tag) + "_" + std::to_string(stamp) + "_" + std::to_string(counter.fetch_add(1)));
+        path_ =
+            std::filesystem::temp_directory_path() / ("grim_audio_" + std::string(tag) + "_" + std::to_string(stamp) +
+                                                      "_" + std::to_string(counter.fetch_add(1)));
         std::filesystem::remove_all(path_);
         std::filesystem::create_directories(path_);
     }

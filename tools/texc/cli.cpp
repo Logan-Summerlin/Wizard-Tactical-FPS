@@ -56,7 +56,7 @@ bool parse_format(const std::string& s, Format* out) {
     static const struct {
         const char* name;
         Format f;
-    } kFormats[] = {{"auto", Format::Auto}, {"bc1", Format::BC1}, {"bc3", Format::BC3},
+    } kFormats[] = {{"auto", Format::Auto}, {"bc1", Format::BC1},     {"bc3", Format::BC3},
                     {"bc4", Format::BC4},   {"rgba8", Format::RGBA8}, {"r8", Format::R8}};
     for (const auto& e : kFormats) {
         if (s == e.name) {
@@ -225,12 +225,12 @@ int run(int argc, const char* const* argv, std::ostream& out, std::ostream& err)
         const Texture tex = build_texture(faces, name, opt);
         const std::vector<uint8_t> bytes = serialize_gtex(tex);
         write_file_atomic(output, bytes);
-        for (const std::string& w : tex.warnings) err << "texc: warning: " << (cubemap ? output : inputs[0]) << ": " << w << "\n";
+        for (const std::string& w : tex.warnings)
+            err << "texc: warning: " << (cubemap ? output : inputs[0]) << ": " << w << "\n";
         if (!quiet) {
             const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
             out << "texc: " << output << ": " << tex.header.width << "x" << tex.header.height << " "
-                << format_name(tex.format) << ", " << int(tex.header.mip_count) << " mips"
-                << (cubemap ? ", cube" : "");
+                << format_name(tex.format) << ", " << int(tex.header.mip_count) << " mips" << (cubemap ? ", cube" : "");
             if (tex.palette_colors > 0) out << ", " << tex.palette_colors << " colours";
             out << ", " << bytes.size() << " bytes, " << static_cast<int>(ms) << " ms\n";
         }

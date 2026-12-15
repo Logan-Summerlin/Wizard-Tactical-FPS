@@ -29,13 +29,13 @@
 // game host's (sv_frame).
 #include <cstdio>
 
-#include "engine/core/tick_pacer.h"
 #include "apps/spellstrike_ds/ds_sys.h"
 #include "engine/core/cmd.h"
 #include "engine/core/cmdline.h"
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
 #include "engine/core/string_util.h"
+#include "engine/core/tick_pacer.h"
 #include "engine/core/time.h"
 #include "engine/fs/fs.h"
 #include "engine/net/enet_transport.h"
@@ -65,9 +65,9 @@ namespace {
 
 // Tick-time distribution of the current map (fixed buckets: no allocation).
 struct TickHistogram {
-    static constexpr grim::u32 kBuckets = 400;            // 0.01 ms each, 0..4 ms
+    static constexpr grim::u32 kBuckets = 400;  // 0.01 ms each, 0..4 ms
     static constexpr grim::f64 kBucketMs = 0.01;
-    grim::u64 counts[kBuckets + 1] = {};                  // last bucket: >= 4 ms
+    grim::u64 counts[kBuckets + 1] = {};  // last bucket: >= 4 ms
     grim::u64 total = 0;
 
     void add(grim::f64 ms) {
@@ -104,7 +104,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     grim::MemoryConfig mem;
-    mem.level_arena_bytes = 8 * grim::kMiB;   // the server does not use the level arena for render data
+    mem.level_arena_bytes = 8 * grim::kMiB;  // the server does not use the level arena for render data
     mem.frame_arena_bytes = 256 * grim::kKiB;
     // NetServer: per-client snapshot entity rings (~0.5 MB each) and tables.
     mem.budgets[static_cast<grim::usize>(grim::MemTag::Network)] = 32 * grim::kMiB;
@@ -229,21 +229,19 @@ int main(int argc, char** argv) {
         ++iterations;
         if (stats_every && iterations % stats_every == 0) {
             const grim::u64 n = interval_histogram.total;
-            grim::log_info("ds: stats: t=%.1f map=%s ticks=%llu avg_ms=%.4f p50_ms=%.3f p99_ms=%.3f max_ms=%.3f "
-                           "over2ms=%llu alloc_ticks=%llu alloc_ticks_total=%llu run_ticks=%llu run_p99_ms=%.3f run_over2ms=%llu "
-                           "skips=%llu heap=%llu rss=%llu",
-                           grim::time_seconds() - start_time,
-                           game::sv_running() ? game::sv_world()->map_name().data() : "-",
-                           static_cast<unsigned long long>(n), n ? interval_total_ms / static_cast<grim::f64>(n) : 0.0,
-                           interval_histogram.percentile(0.5), interval_histogram.percentile(0.99), interval_max_ms,
-                           static_cast<unsigned long long>(interval_histogram.over(2.0)),
-                           static_cast<unsigned long long>(interval_alloc_ticks),
-                           static_cast<unsigned long long>(alloc_ticks),
-                           static_cast<unsigned long long>(run_histogram.total), run_histogram.percentile(0.99),
-                           static_cast<unsigned long long>(run_histogram.over(2.0)),
-                           static_cast<unsigned long long>(pacer.skips),
-                           static_cast<unsigned long long>(grim::mem_total_current()),
-                           static_cast<unsigned long long>(grim::process_resident_bytes()));
+            grim::log_info(
+                "ds: stats: t=%.1f map=%s ticks=%llu avg_ms=%.4f p50_ms=%.3f p99_ms=%.3f max_ms=%.3f "
+                "over2ms=%llu alloc_ticks=%llu alloc_ticks_total=%llu run_ticks=%llu run_p99_ms=%.3f run_over2ms=%llu "
+                "skips=%llu heap=%llu rss=%llu",
+                grim::time_seconds() - start_time, game::sv_running() ? game::sv_world()->map_name().data() : "-",
+                static_cast<unsigned long long>(n), n ? interval_total_ms / static_cast<grim::f64>(n) : 0.0,
+                interval_histogram.percentile(0.5), interval_histogram.percentile(0.99), interval_max_ms,
+                static_cast<unsigned long long>(interval_histogram.over(2.0)),
+                static_cast<unsigned long long>(interval_alloc_ticks), static_cast<unsigned long long>(alloc_ticks),
+                static_cast<unsigned long long>(run_histogram.total), run_histogram.percentile(0.99),
+                static_cast<unsigned long long>(run_histogram.over(2.0)), static_cast<unsigned long long>(pacer.skips),
+                static_cast<unsigned long long>(grim::mem_total_current()),
+                static_cast<unsigned long long>(grim::process_resident_bytes()));
             interval_histogram = TickHistogram();
             interval_alloc_ticks = 0;
             interval_max_ms = 0.0;
@@ -257,7 +255,8 @@ int main(int argc, char** argv) {
         if (wait > 0.0) {
             grim::sleep_precise(wait);
         } else if (pacer.skips != skips_before && behind_warnings++ < 5) {
-            grim::log_warn("ds: running %.0f ms behind, skipping ahead", (pacer.skipped_seconds - skipped_before) * 1000.0);
+            grim::log_warn("ds: running %.0f ms behind, skipping ahead",
+                           (pacer.skipped_seconds - skipped_before) * 1000.0);
         }
     }
 
@@ -274,13 +273,13 @@ int main(int argc, char** argv) {
     }
     if (net_server) {
         const game::NetServerStats& ns = net_server->stats();
-        grim::log_info("ds: net: %llu connects, %llu refused, %llu disconnects (%llu timeouts, %llu protocol errors), "
-                       "%llu snapshots, %.1f KB",
-                       static_cast<unsigned long long>(ns.connects), static_cast<unsigned long long>(ns.rejects),
-                       static_cast<unsigned long long>(ns.disconnects), static_cast<unsigned long long>(ns.timeouts),
-                       static_cast<unsigned long long>(ns.protocol_errors),
-                       static_cast<unsigned long long>(ns.snapshots_sent),
-                       static_cast<double>(ns.snapshot_bytes) / 1024.0);
+        grim::log_info(
+            "ds: net: %llu connects, %llu refused, %llu disconnects (%llu timeouts, %llu protocol errors), "
+            "%llu snapshots, %.1f KB",
+            static_cast<unsigned long long>(ns.connects), static_cast<unsigned long long>(ns.rejects),
+            static_cast<unsigned long long>(ns.disconnects), static_cast<unsigned long long>(ns.timeouts),
+            static_cast<unsigned long long>(ns.protocol_errors), static_cast<unsigned long long>(ns.snapshots_sent),
+            static_cast<double>(ns.snapshot_bytes) / 1024.0);
         net_server->stop("server shutting down");
         // Keep servicing the transport briefly so the disconnect notices go out.
         const grim::f64 end = grim::time_seconds() + 0.2;

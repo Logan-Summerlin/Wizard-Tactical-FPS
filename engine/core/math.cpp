@@ -321,7 +321,8 @@ Angles angles_normalize180(const Angles& a) {
 }
 
 Angles angles_lerp(const Angles& from, const Angles& to, f32 t) {
-    return Angles(angle_lerp(from.pitch, to.pitch, t), angle_lerp(from.yaw, to.yaw, t), angle_lerp(from.roll, to.roll, t));
+    return Angles(angle_lerp(from.pitch, to.pitch, t), angle_lerp(from.yaw, to.yaw, t),
+                  angle_lerp(from.roll, to.roll, t));
 }
 
 Mat3 angles_to_mat3(const Angles& angles) {
@@ -377,12 +378,12 @@ Bounds transform_bounds(const Mat4& m, const Bounds& b) {
 Frustum Frustum::from_matrix(const Mat4& vp, bool depth_zero_to_one) {
     const Vec4 r0 = vp.row(0), r1 = vp.row(1), r2 = vp.row(2), r3 = vp.row(3);
     const Vec4 eq[kPlaneCount] = {
-        r3 + r0,                                // left
-        r3 - r0,                                // right
-        r3 + r1,                                // bottom
-        r3 - r1,                                // top
-        depth_zero_to_one ? r2 : r3 + r2,       // near
-        r3 - r2,                                // far
+        r3 + r0,                           // left
+        r3 - r0,                           // right
+        r3 + r1,                           // bottom
+        r3 - r1,                           // top
+        depth_zero_to_one ? r2 : r3 + r2,  // near
+        r3 - r2,                           // far
     };
     Frustum f;
     for (int i = 0; i < kPlaneCount; ++i) {

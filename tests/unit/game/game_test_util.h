@@ -30,7 +30,9 @@ struct MapBuilder {
     grim::CollisionBuilder col;
     std::string ents = "{\n\"classname\" \"worldspawn\"\n\"message\" \"test map\"\n}\n";
 
-    void world_box(Vec3 mins, Vec3 maxs, u32 contents = grim::gbsp::kContentsSolid) { col.add_box(mins, maxs, contents); }
+    void world_box(Vec3 mins, Vec3 maxs, u32 contents = grim::gbsp::kContentsSolid) {
+        col.add_box(mins, maxs, contents);
+    }
 
     // A brush model made of one box. Returns its model index N ("*N").
     u32 model_box(Vec3 mins, Vec3 maxs, u32 contents = grim::gbsp::kContentsSolid) {

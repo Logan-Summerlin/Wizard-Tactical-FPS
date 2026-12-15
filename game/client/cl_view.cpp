@@ -1,0 +1,629 @@
+// Presentation of the game client (see cl_local.h): camera, character models,
+// brush movers, projectile and loop effects, the viewmodel, and the sounds,
+// effects and HUD feedback of game events (PROJECT_PLAN 6.6, 6.7, 6.9, 9.14,
+// 12.2).
+//
+// Per-entity presentation state (animation clocks, attached effects, loop
+// voices) lives in fixed tables indexed by entity number and is dropped when
+// an entity leaves the frame. Nothing here allocates after view_init.
+#include <cmath>
+
+#include "engine/anim/anim.h"
+#include "engine/audio/audio.h"
+#include "engine/core/cvar.h"
+#include "engine/core/log.h"
+#include "engine/core/string_util.h"
+#include "engine/core/time.h"
+#include "engine/fs/fs.h"
+#include "engine/render/fx.h"
+#include "engine/render/lights.h"
+#include "engine/render/model.h"
+#include "engine/render/render.h"
+#include "engine/render/scene.h"
+#include "engine/render/view.h"
+#include "engine/render/world.h"
+#include "game/client/cl_freecam.h"
+#include "game/client/cl_local.h"
+#include "game/shared/effect_events.h"
+
+namespace game {
+namespace {
+
+using grim::Angles;
+using grim::Vec3;
+
+grim::Cvar fov_desired("fov_desired", "90", grim::CVAR_ARCHIVE, "Horizontal field of view at 4:3 (Hor+)", 60.0f,
+                       110.0f);
+grim::Cvar r_drawviewmodel("r_drawviewmodel", "1", grim::CVAR_ARCHIVE, "Draws the first-person model", 0.0f, 1.0f);
+grim::Cvar cl_righthand("cl_righthand", "1", grim::CVAR_ARCHIVE, "1 right-handed viewmodel, 0 left-handed", 0.0f, 1.0f);
+grim::Cvar cl_bob("cl_bob", "0.6", grim::CVAR_ARCHIVE, "Viewmodel bob while running (0 = off)", 0.0f, 2.0f);
+grim::Cvar cl_drawothers("cl_drawothers", "1", grim::CVAR_CHEAT, "Draws other characters (developer)", 0.0f, 1.0f);
+
+constexpr const char* kCharacterModel = "characters/blockout";
+constexpr const char* kFallbackViewmodel = "viewmodels/v_staff";
+constexpr u32 kMaxViewmodels = 16;
+// Brush models whose visibility the client tracks (indices beyond are always shown).
+constexpr u32 kMaxTrackedBrushModels = 4096;
+
+struct EntityPresentation {
+    u32 handle = 0;  // EntityState::handle seen last (a new handle = a new entity)
+    u64 seen_frame = 0;
+    // Characters.
+    i32 clip = -1;
+    f32 clip_time = 0.0f;
+    // Projectiles.
+    grim::FxHandle fx;
+    // Ambient loop sounds.
+    grim::VoiceHandle loop;
+    u16 loop_sound = 0;
+    // Brush movers: the transform applied last (only changes are pushed, so
+    // a static brush entity never overrides model_offset).
+    bool brush_applied = false;
+    Vec3 brush_origin;
+    f32 brush_yaw = 0.0f;
+};
+
+struct ViewmodelCache {
+    grim::FixedString<64> name;
+    grim::ModelHandle handle;
+};
+
+struct ViewState {
+    EntityPresentation ents[kMaxEntities];
+    // Brush models the client has hidden in the world renderer. Kept per model,
+    // not per entity presentation: a hidden func_wall that leaves the PVS drops
+    // its presentation, and must still be shown again when it comes back.
+    u64 brush_hidden[kMaxTrackedBrushModels / 64] = {};
+    u64 frame = 0;
+    grim::ModelHandle character;
+    ViewmodelCache viewmodels[kMaxViewmodels];
+    u32 viewmodel_count = 0;
+    // Viewmodel animation.
+    grim::ModelHandle vm_model;
+    i32 vm_clip = -1;
+    f32 vm_time = 0.0f;
+    bool vm_one_shot = false;
+    f32 bob_time = 0.0f;
+    u32 projectile_fx_pending[kMaxEntities / 32] = {};  // projectile entities whose flight fx came from an event
+    grim::FxId projectile_fx_id[kMaxEntities] = {};
+    bool initialized = false;
+};
+
+ViewState& vw() {
+    static ViewState s;
+    return s;
+}
+
+grim::ModelHandle character_model() {
+    ViewState& s = vw();
+    if (!s.character.valid()) s.character = grim::model_get(kCharacterModel);
+    return s.character;
+}
+
+// Viewmodel of an item: the item's own model, else the staff (placeholder art).
+grim::ModelHandle viewmodel_for(std::string_view name) {
+    ViewState& s = vw();
+    if (name.empty()) name = kFallbackViewmodel;
+    if (grim::str_starts_with(name, "models/")) name.remove_prefix(7);
+    for (u32 i = 0; i < s.viewmodel_count; ++i) {
+        if (s.viewmodels[i].name.view() == name) return s.viewmodels[i].handle;
+    }
+    // Most items have no art yet: check the file first so model_get does not warn per item.
+    char path[96];
+    grim::str_format(path, sizeof(path), "models/%.*s.gmdl", static_cast<int>(name.size()), name.data());
+    grim::ModelHandle h = grim::fs_exists(path) ? grim::model_get(name) : grim::ModelHandle();
+    if (!h.valid() || grim::model_is_placeholder(h)) {
+        if (h.valid()) grim::model_release(h);
+        h = name == kFallbackViewmodel ? grim::ModelHandle() : viewmodel_for(kFallbackViewmodel);
+        if (h.valid() && s.viewmodel_count < kMaxViewmodels) {
+            // Cache the substitution under the item's name too (one model_get per item).
+            for (u32 i = 0; i < s.viewmodel_count; ++i) {
+                if (s.viewmodels[i].handle == h) {
+                    s.viewmodels[s.viewmodel_count].name.assign(name);
+                    s.viewmodels[s.viewmodel_count].handle = h;
+                    ++s.viewmodel_count;
+                    return h;
+                }
+            }
+        }
+        return h;
+    }
+    if (s.viewmodel_count < kMaxViewmodels) {
+        s.viewmodels[s.viewmodel_count].name.assign(name);
+        s.viewmodels[s.viewmodel_count].handle = h;
+        ++s.viewmodel_count;
+    }
+    return h;
+}
+
+grim::Vec4 team_color(u8 team) {
+    if (team == kTeamCovenant) return grim::Vec4(grim::kTeamColorEmber, 1.0f);
+    if (team == kTeamWardens) return grim::Vec4(grim::kTeamColorAzure, 1.0f);
+    return grim::Vec4(0.6f, 0.6f, 0.6f, 1.0f);
+}
+
+void play_sound_name(std::string_view name, Vec3 position, f32 volume, u32 entity) {
+    if (name.empty() || !grim::audio_initialized()) return;
+    const grim::SoundDefId def = grim::sound_def_find(name);
+    if (!def.valid()) return;
+    grim::PlayParams p = grim::PlayParams::at(position);
+    p.volume = volume > 0.0f ? volume : 1.0f;
+    p.entity = entity;
+    grim::sound_play(def, p);
+}
+
+void play_sound_ui(std::string_view name) {
+    if (!grim::audio_initialized()) return;
+    const grim::SoundDefId def = grim::sound_def_find(name);
+    if (def.valid()) grim::sound_play(def, grim::PlayParams::ui());
+}
+
+grim::FxHandle spawn_fx(const ClientFrame& f, u32 fx_id, Vec3 origin, Vec3 normal, Vec3 direction, f32 scale,
+                        i32 owner) {
+    if (!f.cs) return {};
+    const std::string_view name = f.cs->fx_name(fx_id);
+    if (name.empty()) return {};
+    grim::FxSpawnParams p;
+    p.origin = origin;
+    p.normal = grim::length_sq(normal) > 1e-6f ? grim::normalize(normal) : Vec3(0.0f, 0.0f, 1.0f);
+    p.direction = grim::length_sq(direction) > 1e-6f ? grim::normalize(direction) : Vec3(1.0f, 0.0f, 0.0f);
+    p.scale = scale > 0.0f ? scale : 1.0f;
+    p.owner_key = owner;
+    return grim::fx_spawn(name, p);
+}
+
+Vec3 unpack_rgb8(i32 rgb) {
+    const u32 v = static_cast<u32>(rgb);
+    return Vec3(static_cast<f32>((v >> 16) & 0xFFu) / 255.0f, static_cast<f32>((v >> 8) & 0xFFu) / 255.0f,
+                static_cast<f32>(v & 0xFFu) / 255.0f);
+}
+
+void flash_light(Vec3 origin, i32 rgb, f32 radius) {
+    if (!(radius > 0.0f) || rgb == 0) return;
+    grim::DynamicLight l;
+    l.origin = origin;
+    l.radius = radius;
+    l.color = unpack_rgb8(rgb) * 1.5f;
+    grim::render_add_dlight(l);
+}
+
+std::string_view item_name(const ClientFrame& f, u32 item_plus_one) {
+    if (!item_plus_one) return "world";
+    if (f.items && item_plus_one - 1u < f.items->count()) return f.items->at(item_plus_one - 1u).display_name.view();
+    if (f.cs) return f.cs->get(kCsItems + item_plus_one);
+    return "?";
+}
+
+std::string_view entity_name(const ClientFrame& f, u32 entity_index) {
+    if (entity_index >= 1 && entity_index <= kMaxPlayers && f.cs) {
+        const std::string_view n = cl_player_name(*f.cs, entity_index - 1);
+        if (!n.empty()) return n;
+    }
+    return entity_index == 0 ? "the world" : "dummy";
+}
+
+bool is_own(const ClientFrame& f, EntityHandle h) { return f.own_entity != 0 && h.index() == f.own_entity; }
+
+void viewmodel_play(std::string_view clip) {
+    ViewState& s = vw();
+    const grim::Model* m = grim::model_data(s.vm_model);
+    if (!m) return;
+    const i32 c = m->find_anim(clip);
+    if (c < 0) return;
+    s.vm_clip = c;
+    s.vm_time = 0.0f;
+    s.vm_one_shot = !m->anim_loops(static_cast<u32>(c));
+}
+
+void spell_event(const ClientFrame& f, const GameEvent& e) {
+    ViewState& s = vw();
+    const u32 kind = e.flags & kSpellEvKindMask;
+    const i32 owner = static_cast<i32>(e.entity.index());
+    switch (kind) {
+        case kSpellEvCast:
+            spawn_fx(f, e.id, e.position, e.normal, e.normal, 1.0f, owner);
+            flash_light(e.position + e.normal * 24.0f, e.iparam, e.fparam);
+            if (is_own(f, e.entity) && f.first_person) viewmodel_play("cast");
+            break;
+        case kSpellEvTracer: {
+            if (!f.cs) break;
+            const std::string_view name = f.cs->fx_name(e.id);
+            if (name.empty()) break;
+            grim::FxSpawnParams p;
+            p.origin = e.position;
+            p.end = e.normal;  // the tracer's END POINT travels in `normal`
+            p.has_end = true;
+            p.direction = grim::length_sq(e.normal - e.position) > 1e-6f ? grim::normalize(e.normal - e.position)
+                                                                         : Vec3(1.0f, 0.0f, 0.0f);
+            p.owner_key = owner;
+            grim::fx_spawn(name, p);
+            break;
+        }
+        case kSpellEvProjectile: {
+            const u32 proj = e.other.index();
+            if (proj < kMaxEntities) {
+                s.projectile_fx_id[proj] = static_cast<grim::FxId>(e.id);
+                s.projectile_fx_pending[proj / 32] |= 1u << (proj % 32);
+            }
+            break;
+        }
+        case kSpellEvExplosion:
+            spawn_fx(f, e.id, e.position, e.normal, e.normal, 1.0f, owner);
+            flash_light(e.position + e.normal * 8.0f, e.iparam, e.fparam2);
+            break;
+        case kSpellEvFizzle: {
+            const u32 proj = e.other.index();
+            if (proj < kMaxEntities && s.ents[proj].fx.valid()) {
+                grim::fx_stop(s.ents[proj].fx, false);
+                s.ents[proj].fx = {};
+            }
+            break;
+        }
+        case kSpellEvDryFire:
+            if (is_own(f, e.entity)) play_sound_ui("spells/dryfire");
+            break;
+        case kSpellEvRechargeStart:
+            if (is_own(f, e.entity) && f.first_person) viewmodel_play("recharge");
+            break;
+        default: break;
+    }
+}
+
+void event(const ClientFrame& f, const GameEvent& e) {
+    const u32 ent = e.entity.index();
+    switch (e.type) {
+        case GameEventType::Sound:
+            if (f.cs) play_sound_name(f.cs->sound_name(e.id), e.position, e.fparam, ent);
+            break;
+        case GameEventType::Fx:
+            spawn_fx(f, e.id, e.position, e.normal, e.normal, e.fparam, static_cast<i32>(ent));
+            break;
+        case GameEventType::Impact:
+            spawn_fx(f, e.id, e.position, e.normal, -e.normal, 1.0f, static_cast<i32>(e.other.index()));
+            break;
+        case GameEventType::DamageTaken: {
+            const i32 flags = e.iparam >> 8;
+            if (is_own(f, e.entity)) {
+                hud_damage_taken(e.fparam, e.normal, (flags & kDmgEvWardHit) != 0, (flags & kDmgEvWardBroke) != 0);
+                if (flags & kDmgEvWardBroke) play_sound_ui("ui/ward_break");
+                play_sound_name("player/hurt", e.position, 1.0f, ent);
+            } else if (is_own(f, e.other)) {
+                const bool head = (flags & kDmgEvHeadshot) != 0;
+                const bool killed = (flags & kDmgEvKilled) != 0;
+                hud_hit_confirmed(head, killed);
+                play_sound_ui(killed ? "ui/kill_confirm" : (head ? "ui/headshot" : "ui/hitmarker"));
+            }
+            break;
+        }
+        case GameEventType::Kill:
+            hud_kill_message(entity_name(f, e.other.index()), entity_name(f, ent), item_name(f, e.id),
+                             e.iparam == static_cast<i32>(kHitHead));
+            break;
+        case GameEventType::Footstep:
+            if (e.iparam) {
+                const u32 n = (e.tick % 4u) + 1u;
+                char name[48];
+                grim::str_format(name, sizeof(name), "player/footstep_stone%u", n);
+                play_sound_name(name, e.position, 1.0f, ent);
+            }
+            break;
+        case GameEventType::Jump: play_sound_name("player/jump", e.position, 1.0f, ent); break;
+        case GameEventType::Land:
+            play_sound_name(e.iparam ? "player/land_hard" : "player/land", e.position, 1.0f, ent);
+            break;
+        case GameEventType::MoverStart:
+        case GameEventType::MoverStop:
+            if (f.cs) play_sound_name(f.cs->sound_name(e.id), e.position, 1.0f, ent);
+            break;
+        case GameEventType::Water:
+            if (e.iparam == kWaterEnter || e.iparam == kWaterLeave) {
+                play_sound_name("world/water_splash", e.position, 1.0f, ent);
+            }
+            break;
+        case GameEventType::Message:
+            if (f.cs && is_own(f, e.other)) hud_center_message(f.cs->get(e.id), 3.0f);
+            break;
+        case GameEventType::Spell: spell_event(f, e); break;
+        default: break;
+    }
+}
+
+// Character animation clip from the replicated state.
+i32 character_clip(const grim::Model& m, const EntityState& es, i32 current) {
+    const char* want = "idle";
+    const f32 speed = grim::length2d(es.velocity);
+    if (es.effect_bits & kEfDead) {
+        want = "death";
+    } else if (!(es.effect_bits & kEfOnGround) && es.type == static_cast<u8>(EntityType::Player)) {
+        want = "jump";
+    } else if (es.duck_frac > 127) {
+        want = "crouch_idle";
+    } else if (speed > 160.0f) {
+        want = "run";
+    } else if (speed > 10.0f) {
+        want = "walk";
+    }
+    const i32 c = m.find_anim(want);
+    return c >= 0 ? c : current;
+}
+
+void draw_character(EntityPresentation& p, const EntityState& es, f32 dt) {
+    const grim::ModelHandle h = character_model();
+    const grim::Model* m = grim::model_data(h);
+    if (!m) return;
+    const i32 clip = character_clip(*m, es, p.clip);
+    if (clip != p.clip) {
+        p.clip = clip;
+        p.clip_time = 0.0f;
+    } else {
+        p.clip_time += dt;
+    }
+    grim::ModelInstance inst;
+    inst.model = h;
+    const Vec3 feet = es.origin + Vec3(0.0f, 0.0f, static_cast<f32>(es.mins[2]));
+    inst.transform = grim::model_transform(feet, Angles(0.0f, es.angles[1], 0.0f));
+    inst.team_color = team_color(es.team);
+    inst.flags = grim::MODEL_LIGHT_ORIGIN;
+    inst.light_origin = es.origin;
+    if (es.effect_bits & kEfHurt) inst.flags |= grim::MODEL_FULLBRIGHT;  // one-tick hit flash
+    static grim::Pose pose;
+    static grim::Mat4 model_space[grim::kMaxBones];
+    static grim::SkinMatrix skin[grim::kMaxBones];
+    if (m->skinned()) {
+        const u32 bones = m->bone_count();
+        grim::pose_set_bind(*m, pose);
+        if (p.clip >= 0) {
+            grim::sample_anim(*m, static_cast<u32>(p.clip), p.clip_time, m->anim_loops(static_cast<u32>(p.clip)), pose);
+        }
+        grim::compute_model_space(*m, pose, std::span<grim::Mat4>(model_space, bones));
+        grim::compute_skin_matrices(*m, std::span<const grim::Mat4>(model_space, bones),
+                                    std::span<grim::SkinMatrix>(skin, bones));
+        inst.skin = skin;
+        inst.skin_count = bones;
+    }
+    grim::render_add_model(inst);
+}
+
+void update_brush(EntityPresentation& p, const EntityState& es) {
+    if (es.brush_model <= 0) return;
+    const u32 model = static_cast<u32>(es.brush_model);
+    const bool hidden = (es.effect_bits & kEfHidden) != 0;
+    if (model < kMaxTrackedBrushModels) {
+        // Push only changes, so a shown brush entity never overrides model_offset ... hide.
+        ViewState& s = vw();
+        u64& word = s.brush_hidden[model / 64];
+        const u64 bit = u64{1} << (model % 64);
+        if (hidden != ((word & bit) != 0)) {
+            grim::world_set_model_visible(model, !hidden);
+            word = hidden ? (word | bit) : (word & ~bit);
+        }
+    }
+    const bool moved = es.type == static_cast<u8>(EntityType::Mover);
+    if (!moved) {
+        p.brush_applied = true;
+        return;
+    }
+    if (!p.brush_applied || es.origin != p.brush_origin || es.angles[1] != p.brush_yaw) {
+        // Push only changes, and never the compiled position of a mover that has not moved
+        // yet (model_offset of the render tests stays in effect).
+        if (p.brush_applied || grim::length_sq(es.origin) > 0.0f || es.angles[1] != 0.0f) {
+            grim::world_set_model_transform(model, es.origin, es.angles[1]);
+        }
+        p.brush_origin = es.origin;
+        p.brush_yaw = es.angles[1];
+    }
+    p.brush_applied = true;
+}
+
+void update_projectile(EntityPresentation& p, const ClientFrame& f, const EntityState& es) {
+    ViewState& s = vw();
+    const u32 n = es.number;
+    const bool pending = (s.projectile_fx_pending[n / 32] >> (n % 32)) & 1u;
+    if (!p.fx.valid() || !grim::fx_alive(p.fx)) {
+        grim::FxId id = pending ? s.projectile_fx_id[n] : static_cast<grim::FxId>(0);
+        std::string_view name = f.cs ? f.cs->fx_name(id) : std::string_view();
+        if (name.empty()) name = "fireball";  // joined mid-flight: the only projectile spell of Phase 1
+        grim::FxSpawnParams fp;
+        fp.origin = es.origin;
+        fp.direction = grim::length_sq(es.velocity) > 1e-6f ? grim::normalize(es.velocity) : Vec3(1.0f, 0.0f, 0.0f);
+        fp.velocity = es.velocity;
+        fp.owner_key = static_cast<i32>(n);
+        p.fx = grim::fx_spawn(name, fp);
+        s.projectile_fx_pending[n / 32] &= ~(1u << (n % 32));
+    }
+    if (p.fx.valid()) {
+        const Vec3 dir = grim::length_sq(es.velocity) > 1e-6f ? grim::normalize(es.velocity) : Vec3(1.0f, 0.0f, 0.0f);
+        grim::fx_set_motion(p.fx, es.origin, dir, es.velocity);
+    }
+}
+
+void update_loop_sound(EntityPresentation& p, const ClientFrame& f, const EntityState& es) {
+    const u16 want = (es.effect_bits & kEfStartOff) ? static_cast<u16>(0) : es.loop_sound;
+    if (want != p.loop_sound) {
+        if (p.loop.valid()) grim::sound_stop(p.loop);
+        p.loop = {};
+        p.loop_sound = want;
+        if (want && f.cs && grim::audio_initialized()) {
+            const grim::SoundDefId def = grim::sound_def_find(f.cs->sound_name(want));
+            if (def.valid()) {
+                grim::PlayParams pp = grim::PlayParams::at(es.origin);
+                pp.loop = true;
+                p.loop = grim::sound_play(def, pp);
+            }
+        }
+    } else if (p.loop.valid()) {
+        grim::sound_set_position(p.loop, es.origin);
+    }
+}
+
+void drop_presentation(EntityPresentation& p) {
+    if (p.fx.valid()) grim::fx_stop(p.fx, false);
+    if (p.loop.valid()) grim::sound_stop(p.loop);
+    p = EntityPresentation{};
+}
+
+void draw_viewmodel(const ClientFrame& f, const grim::RenderView& view, f32 dt) {
+    ViewState& s = vw();
+    const PlayerState& ps = f.player;
+    if (!f.first_person || !f.has_player || !ps.alive || !r_drawviewmodel.b()) return;
+    std::string_view name;
+    if (ps.held_index < ps.inventory_count && ps.held_index < kMaxInventory && f.items) {
+        const u16 item = ps.inventory[ps.held_index];
+        if (item && item - 1u < f.items->count()) name = f.items->at(item - 1u).viewmodel.view();
+    }
+    const grim::ModelHandle h = viewmodel_for(name);
+    if (h != s.vm_model) {
+        s.vm_model = h;
+        s.vm_clip = -1;
+        viewmodel_play("draw");
+    }
+    const grim::Model* m = grim::model_data(h);
+    if (!m) return;
+    s.vm_time += dt;
+    if (s.vm_clip < 0 || (s.vm_one_shot && s.vm_time >= m->anim_duration(static_cast<u32>(s.vm_clip)))) {
+        s.vm_clip = m->find_anim("idle");
+        s.vm_time = 0.0f;
+        s.vm_one_shot = false;
+    }
+    // Bob: a small figure-eight while running on the ground.
+    const f32 speed = grim::length2d(f.player_velocity);
+    const bool ground = ps.pm.ground_model != -1;
+    const f32 amount = ground ? grim::clamp(speed / 250.0f, 0.0f, 1.2f) * cl_bob.f() : 0.0f;
+    s.bob_time += dt * (ground ? 1.0f : 0.0f) * (0.5f + speed / 320.0f) * 6.0f;
+    const Vec3 bob(0.0f, std::sin(s.bob_time) * 0.6f * amount, -std::fabs(std::cos(s.bob_time)) * 0.8f * amount);
+    grim::Vec3 fwd, right, up;
+    grim::angle_vectors(view.angles, &fwd, &right, &up);
+    grim::ModelInstance inst;
+    inst.model = h;
+    inst.transform = grim::model_transform(view.origin + right * bob.y + up * bob.z, view.angles);
+    inst.flags = grim::MODEL_VIEWMODEL | (cl_righthand.b() ? 0u : static_cast<u32>(grim::MODEL_MIRROR));
+    static grim::Pose pose;
+    static grim::Mat4 model_space[grim::kMaxBones];
+    static grim::SkinMatrix skin[grim::kMaxBones];
+    if (m->skinned()) {
+        const u32 bones = m->bone_count();
+        grim::pose_set_bind(*m, pose);
+        if (s.vm_clip >= 0) {
+            grim::sample_anim(*m, static_cast<u32>(s.vm_clip), s.vm_time, !s.vm_one_shot, pose);
+        }
+        grim::compute_model_space(*m, pose, std::span<grim::Mat4>(model_space, bones));
+        grim::compute_skin_matrices(*m, std::span<const grim::Mat4>(model_space, bones),
+                                    std::span<grim::SkinMatrix>(skin, bones));
+        inst.skin = skin;
+        inst.skin_count = bones;
+    }
+    grim::render_add_model(inst);
+}
+
+}  // namespace
+
+void view_init() {
+    ViewState& s = vw();
+    s.initialized = true;
+}
+
+void view_shutdown() {
+    ViewState& s = vw();
+    view_reset();
+    for (u32 i = 0; i < s.viewmodel_count; ++i) {
+        // Several names may share one handle (fallbacks): release each distinct handle once.
+        bool first = true;
+        for (u32 j = 0; j < i; ++j) first = first && !(s.viewmodels[j].handle == s.viewmodels[i].handle);
+        if (first && s.viewmodels[i].handle.valid()) grim::model_release(s.viewmodels[i].handle);
+    }
+    s.viewmodel_count = 0;
+    if (s.character.valid()) grim::model_release(s.character);
+    s.character = {};
+    s.vm_model = {};
+    s.initialized = false;
+}
+
+void view_reset() {
+    ViewState& s = vw();
+    for (EntityPresentation& p : s.ents) {
+        if (p.fx.valid() || p.loop.valid()) drop_presentation(p);
+        p = EntityPresentation{};
+    }
+    for (u32& w : s.projectile_fx_pending) w = 0;
+    for (u64& w : s.brush_hidden) w = 0;  // a newly bound map shows every brush model
+    s.vm_clip = -1;
+    s.vm_model = {};
+    s.vm_one_shot = false;
+}
+
+grim::RenderView view_compute(const ClientFrame& frame, bool free_camera, i32 width, i32 height) {
+    grim::RenderView view;
+    if (free_camera || !frame.has_player) {
+        view.origin = freecam_origin();
+        view.angles = freecam_angles();
+    } else {
+        view.origin = frame.player_origin + Vec3(0.0f, 0.0f, frame.view_height);
+        const PlayerState& p = frame.player;
+        view.angles = Angles(grim::clamp(frame.view_angles.pitch + p.punch_angles[0], -89.0f, 89.0f),
+                             frame.view_angles.yaw + p.punch_angles[1], p.punch_angles[2]);
+        if (!p.alive) view.angles.roll = 40.0f;  // dead: the camera rolls over
+    }
+    const f32 aspect = height > 0 ? static_cast<f32>(width) / static_cast<f32>(height) : 16.0f / 9.0f;
+    view.fov_x_deg = grim::render_fov_x(fov_desired.f(), aspect);
+    return view;
+}
+
+void view_play_events(const ClientFrame& frame, const grim::RenderView& view) {
+    GRIM_UNUSED(view);
+    for (const GameEvent& e : frame.events) event(frame, e);
+}
+
+void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32 dt) {
+    ViewState& s = vw();
+    ++s.frame;
+    for (const EntityState& es : frame.entities) {
+        if (es.number >= kMaxEntities) continue;
+        EntityPresentation& p = s.ents[es.number];
+        if (p.handle != es.handle) {
+            drop_presentation(p);
+            p.handle = es.handle;
+        }
+        p.seen_frame = s.frame;
+        const EntityType type = static_cast<EntityType>(es.type);
+        switch (type) {
+            case EntityType::Player:
+            case EntityType::Dummy:
+                if (es.number != frame.own_entity && cl_drawothers.b() && !(es.effect_bits & kEfHidden)) {
+                    draw_character(p, es, dt);
+                }
+                break;
+            case EntityType::Projectile: update_projectile(p, frame, es); break;
+            case EntityType::Mover:
+            case EntityType::Brush: update_brush(p, es); break;
+            default: break;
+        }
+        if (es.loop_sound || p.loop.valid()) update_loop_sound(p, frame, es);
+    }
+    // The own player is not in the entity list when it comes from a NetClient: in the free camera
+    // (spectating yourself) draw it from the player state.
+    if (!frame.first_person && frame.has_player && frame.own_entity < kMaxEntities) {
+        EntityState me;
+        me.number = static_cast<u16>(frame.own_entity);
+        me.type = static_cast<u8>(EntityType::Player);
+        me.team = frame.player.team;
+        me.origin = frame.player_origin;
+        me.velocity = frame.player_velocity;
+        me.angles[1] = frame.view_angles.yaw;
+        me.mins[2] = static_cast<i16>(pmove_hull_mins(frame.player.pm).z);
+        me.duck_frac = static_cast<u8>(grim::clamp(frame.player.pm.duck_amount, 0.0f, 1.0f) * 255.0f);
+        if (frame.player.pm.ground_model != -1) me.effect_bits |= kEfOnGround;
+        if (!frame.player.alive) me.effect_bits |= kEfDead;
+        draw_character(s.ents[frame.own_entity], me, dt);
+        s.ents[frame.own_entity].seen_frame = s.frame;
+    }
+    // Entities that left the frame.
+    for (EntityPresentation& p : s.ents) {
+        if (p.seen_frame != s.frame && (p.handle != 0 || p.fx.valid() || p.loop.valid())) drop_presentation(p);
+    }
+    draw_viewmodel(frame, view, dt);
+    freecam_add_lights();
+    grim::fx_update(dt, view);
+    if (grim::audio_initialized()) grim::audio_update(grim::audio_listener_from_angles(view.origin, view.angles));
+}
+
+}  // namespace game

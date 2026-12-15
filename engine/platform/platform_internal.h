@@ -11,9 +11,9 @@ namespace grim::platform_detail {
 struct WindowState {
     SDL_Window* window = nullptr;
     WindowMode mode = WindowMode::Windowed;
-    i32 windowed_width = 1280;   // last requested windowed size (restored when leaving fullscreen)
+    i32 windowed_width = 1280;  // last requested windowed size (restored when leaving fullscreen)
     i32 windowed_height = 720;
-    i32 msaa_samples = 1;        // obtained sample count (1 = off)
+    i32 msaa_samples = 1;  // obtained sample count (1 = off)
     bool vsync = true;
 };
 

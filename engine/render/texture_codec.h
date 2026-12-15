@@ -15,8 +15,8 @@
 
 namespace grim {
 
-inline constexpr i32 kTextureMaxSize = 8192;   // largest accepted width/height
-inline constexpr i32 kTextureMaxMips = 14;     // 1 + log2(8192)
+inline constexpr i32 kTextureMaxSize = 8192;  // largest accepted width/height
+inline constexpr i32 kTextureMaxMips = 14;    // 1 + log2(8192)
 
 // ---------------------------------------------------------------------------
 // Sizes
@@ -36,11 +36,11 @@ const char* gtex_format_name(u8 format);  // "rgba8", "bc1", ...
 
 struct GtexImage {
     gtex::Header header{};
-    i32 width = 0;            // mip 0
+    i32 width = 0;  // mip 0
     i32 height = 0;
-    u8 format = 0;            // gtex::Format
+    u8 format = 0;  // gtex::Format
     i32 mip_count = 0;
-    i32 face_count = 0;       // 1 or 6
+    i32 face_count = 0;  // 1 or 6
     // Pointers into the parsed buffer (which must outlive this struct).
     const u8* data[6][kTextureMaxMips] = {};
     u32 size[6][kTextureMaxMips] = {};
@@ -99,8 +99,11 @@ struct DecodedImage {
 };
 
 // Decodes PNG / TGA / (any format stb_image supports) bytes to RGBA8.
-// Rejects images larger than kTextureMaxSize.
-Status image_decode_rgba8(const void* data, usize size, const char* name, MemTag tag, DecodedImage* out);
+// Rejects images wider or taller than `max_size` (at most kTextureMaxSize)
+// before decoding a pixel; callers that cannot afford a 256 MB decode (the
+// fuzz target) pass a smaller limit.
+Status image_decode_rgba8(const void* data, usize size, const char* name, MemTag tag, DecodedImage* out,
+                          i32 max_size = kTextureMaxSize);
 
 // Encodes RGBA8 (or RGB8 with channels == 3) as PNG into `out`.
 bool image_encode_png(const u8* pixels, i32 width, i32 height, i32 channels, Array<u8>* out);

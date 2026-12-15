@@ -58,14 +58,15 @@ Totals totals(const Sim& sim) {
 }
 
 void report(const char* label, const Sim& sim, const Totals& t) {
-    MESSAGE(std::string(label) << ": " << sim.ticks << " ticks, " << t.cmds << " cmds, checked " << t.checked << ", errors "
-                  << t.errors << " (character " << t.kinds[kPredErrCharacter] << ", mover " << t.kinds[kPredErrMover]
-                  << ", server-input " << t.kinds[kPredErrServerInput] << ", teleport " << t.kinds[kPredErrTeleport]
-                  << ", other " << t.kinds[kPredErrOther] << "), exact mismatches " << t.exact_mismatch
-                  << ", replays/snapshot " << (t.reconciles ? static_cast<double>(t.replays) / static_cast<double>(t.reconciles) : 0.0)
-                  << " (max " << t.replays_max << "), snapshots " << t.snapshots << " avg "
-                  << (t.snapshots ? static_cast<double>(t.snapshot_bytes) / static_cast<double>(t.snapshots) : 0.0)
-                  << " B, frozen frames " << t.interp_frozen << ", events " << t.events);
+    MESSAGE(std::string(label)
+            << ": " << sim.ticks << " ticks, " << t.cmds << " cmds, checked " << t.checked << ", errors " << t.errors
+            << " (character " << t.kinds[kPredErrCharacter] << ", mover " << t.kinds[kPredErrMover] << ", server-input "
+            << t.kinds[kPredErrServerInput] << ", teleport " << t.kinds[kPredErrTeleport] << ", other "
+            << t.kinds[kPredErrOther] << "), exact mismatches " << t.exact_mismatch << ", replays/snapshot "
+            << (t.reconciles ? static_cast<double>(t.replays) / static_cast<double>(t.reconciles) : 0.0) << " (max "
+            << t.replays_max << "), snapshots " << t.snapshots << " avg "
+            << (t.snapshots ? static_cast<double>(t.snapshot_bytes) / static_cast<double>(t.snapshots) : 0.0)
+            << " B, frozen frames " << t.interp_frozen << ", events " << t.events);
     for (u32 i = 0; i < sim.bots.size(); ++i) {
         NetServerClientInfo info;
         sim.server->client_info(i, &info);
@@ -73,7 +74,8 @@ void report(const char* label, const Sim& sim, const Totals& t) {
         MESSAGE("  bot" << i << ": lead " << c.command_lead() << " ticks, server buffer avg " << info.cmd_buffer_avg
                         << ", starved " << info.cmds_starved << ", lost " << info.cmds_lost << ", overflow "
                         << info.cmds_overflow << ", rtt " << c.connection_stats().rtt_ms << " ms, pending "
-                        << c.pending_cmds() << ", resnaps " << c.stats().cmd_resnaps << ", bursts " << c.stats().cmd_bursts);
+                        << c.pending_cmds() << ", resnaps " << c.stats().cmd_resnaps << ", bursts "
+                        << c.stats().cmd_bursts);
     }
 }
 
@@ -225,8 +227,9 @@ TEST_CASE("netsim: a low rate chokes snapshots but the client keeps up") {
     REQUIRE(sim.server->client_info(0, &slow));
     REQUIRE(sim.server->client_info(1, &fast));
     const NetClientStats& s = sim.bots[0]->client().stats();
-    MESSAGE("rate 6000: " << slow.snapshots_sent << " snapshots sent, " << slow.snapshots_choked << " choked; client saw "
-                          << s.server_choked << " choked, choke " << sim.bots[0]->client().net_graph().choke_pct << "%");
+    MESSAGE("rate 6000: " << slow.snapshots_sent << " snapshots sent, " << slow.snapshots_choked
+                          << " choked; client saw " << s.server_choked << " choked, choke "
+                          << sim.bots[0]->client().net_graph().choke_pct << "%");
     CHECK(slow.rate == 6000);
     CHECK(slow.snapshots_choked > 100);
     CHECK(fast.snapshots_choked == 0);
@@ -269,13 +272,51 @@ TEST_CASE("netsim: running into a door: mover prediction") {
     const NetClientStats& s = sim.bots[0]->client().stats();
     const PlayerState& ps = sim.bots[0]->client().server_player();
     MESSAGE("door run: x " << ps.pm.origin.x << ", checked " << s.pred_checked << ", errors " << s.pred_errors
-                           << " (mover " << s.pred_errors_kind[kPredErrMover] << ", other " << s.pred_errors_kind[kPredErrOther]
-                           << "), max " << s.pred_error_max[kPredErrMover]);
+                           << " (mover " << s.pred_errors_kind[kPredErrMover] << ", other "
+                           << s.pred_errors_kind[kPredErrOther] << "), max " << s.pred_error_max[kPredErrMover]);
     CHECK(ps.pm.origin.x > 100.0f);  // went through the opened door
     CHECK(s.pred_errors_kind[kPredErrOther] == 0);
     CHECK(s.pred_checked > 200);
     // Only the ticks between the door starting to move and the client hearing about it mispredict.
     CHECK(s.pred_errors <= 20);
+}
+
+// Regression (Wave 4 scenario run): `connect host; disconnect` in the game
+// client deleted the ENet transport while the disconnected NetClient still
+// polled it every frame ("pure virtual method called").
+TEST_CASE("netsim: a released transport is never used again") {
+    SimOptions o;
+    o.clients = 1;
+    Sim sim(o);
+    sim.run(0.5);
+    auto link = std::make_unique<grim::LoopbackTransport>(*sim.hub);
+    NetClient client;
+    NetClientConfig cfg = sim.bots[0]->client().config();
+    cfg.name = "late";
+    REQUIRE(client.init(cfg).ok());
+    REQUIRE(client.connect(*link, grim::NetAddress::loopback()).ok());
+    for (int i = 0; i < 64; ++i) {
+        client.update(sim.clock.now(), nullptr);
+        sim.run(1.0 / 64.0);
+    }
+    CHECK(client.state() != NetClientState::Disconnected);
+    client.disconnect("leaving");
+    client.release_transport();
+    link.reset();  // destroyed: any later call through it would be a use after free
+    for (int i = 0; i < 8; ++i) {
+        client.update(sim.clock.now(), nullptr);
+        sim.run(1.0 / 64.0);
+    }
+    CHECK(client.state() == NetClientState::Disconnected);
+    // The client connects again over a new transport.
+    auto link2 = std::make_unique<grim::LoopbackTransport>(*sim.hub);
+    REQUIRE(client.connect(*link2, grim::NetAddress::loopback()).ok());
+    for (int i = 0; i < 64; ++i) {
+        client.update(sim.clock.now(), nullptr);
+        sim.run(1.0 / 64.0);
+    }
+    CHECK(client.state() != NetClientState::Disconnected);
+    client.release_transport();
 }
 
 namespace {
@@ -347,10 +388,10 @@ TEST_CASE("netsim: hostile client input is validated, rejected or dropped") {
             UserCmd& c = p.cmds[k];
             c.command_number = 1000 + i * 3 + k;
             c.tick = (i % 5 == 0) ? tick + 5000 : tick;  // every fifth packet claims the future
-            c.forward = -128;                              // clamped to -127
-            c.pitch = 0x7FFF;                              // clamped to +-89 degrees
-            c.buttons = 0xFFFF;                            // reserved bits cleared
-            c.interp_ticks = 255;                          // clamped
+            c.forward = -128;                            // clamped to -127
+            c.pitch = 0x7FFF;                            // clamped to +-89 degrees
+            c.buttons = 0xFFFF;                          // reserved bits cleared
+            c.interp_ticks = 255;                        // clamped
         }
         n = net_write_cmd_packet(p, buf, sizeof(buf));
         REQUIRE(n > 0);

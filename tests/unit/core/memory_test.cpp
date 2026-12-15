@@ -53,7 +53,7 @@ TEST_CASE("mem_alloc honours large alignments and zero sizes") {
 TEST_CASE("mem_realloc preserves contents and tag") {
     const MemStats before = mem_stats(MemTag::UI);
     char* p = static_cast<char*>(mem_alloc(8, 16, MemTag::UI));
-    std::copy_n("grimoire", 8, p);  // 8 raw bytes, no terminator (the block is 8 bytes)
+    std::copy_n("grimoire", 8, p);                                 // 8 raw bytes, no terminator (the block is 8 bytes)
     p = static_cast<char*>(mem_realloc(p, 64, 16, MemTag::Core));  // tag of the block wins
     REQUIRE(p);
     CHECK(std::memcmp(p, "grimoire", 8) == 0);

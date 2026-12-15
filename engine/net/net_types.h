@@ -169,8 +169,8 @@ struct NetEvent {
     NetEventType type = NetEventType::None;
     NetChannel channel = NetChannel::Unreliable;  // Received
     PeerId peer = kInvalidPeerId;
-    u32 reason = 0;        // Disconnected: NetDisconnectReason or an application value
-    NetAddress address;    // remote address of the peer
+    u32 reason = 0;            // Disconnected: NetDisconnectReason or an application value
+    NetAddress address;        // remote address of the peer
     const u8* data = nullptr;  // Received: valid until the next poll() on the same transport
     u32 size = 0;
 

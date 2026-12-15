@@ -81,8 +81,8 @@ void classify_hit(PmoveSlideResult& r, const TraceResult& tr, f32 standable_norm
 
 }  // namespace
 
-PmoveSlideResult pmove_slide_move(const PmoveWorld& world, Vec3& origin, Vec3& velocity, Vec3 mins, Vec3 maxs,
-                                  f32 dt, u32 mask, f32 standable_normal) {
+PmoveSlideResult pmove_slide_move(const PmoveWorld& world, Vec3& origin, Vec3& velocity, Vec3 mins, Vec3 maxs, f32 dt,
+                                  u32 mask, f32 standable_normal) {
     PmoveSlideResult result;
     Vec3 planes[kPmoveMaxClipPlanes];
     i32 num_planes = 0;

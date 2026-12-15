@@ -28,10 +28,10 @@ private:
     grim::Rng rng_;
     f32 yaw_ = 0.0f;
     f32 pitch_ = 0.0f;
-    f32 turn_rate_ = 0.0f;     // degrees per tick
+    f32 turn_rate_ = 0.0f;  // degrees per tick
     i8 forward_ = 0;
     i8 side_ = 0;
-    u16 hold_buttons_ = 0;     // duck / walk
+    u16 hold_buttons_ = 0;  // duck / walk
     bool bhop_ = false;
     bool jump_once_ = false;
     bool jump_held_ = false;
@@ -69,18 +69,22 @@ private:
 
 struct ScriptStep {
     u32 ticks = 1;
-    f32 yaw_rate = 0.0f;   // degrees per tick
+    f32 yaw_rate = 0.0f;  // degrees per tick
     f32 pitch = 0.0f;
     i8 forward = 0;
     i8 side = 0;
     u16 buttons = 0;
-    u8 item_select = 0;    // first tick only
+    u8 item_select = 0;  // first tick only
 };
 
 class ScriptedInput final : public CmdSource {
 public:
     static constexpr u32 kMaxSteps = 64;
-    void clear() { count_ = 0; step_ = 0; tick_in_step_ = 0; }
+    void clear() {
+        count_ = 0;
+        step_ = 0;
+        tick_in_step_ = 0;
+    }
     bool add(const ScriptStep& step);
     void set_start_yaw(f32 yaw) { yaw_ = yaw; }
     void build_cmd(const NetClient& client, UserCmd& cmd) override;

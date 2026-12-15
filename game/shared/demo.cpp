@@ -91,8 +91,8 @@ bool DemoWriter::begin(const DemoHeader& h, SinkFn sink, void* user) {
         const usize n = h.players[i].name.size() < kDemoMaxNameLength ? h.players[i].name.size() : kDemoMaxNameLength;
         player_bytes += 4 + n;
     }
-    const u32 header_bytes = static_cast<u32>(56 + 64 + 4 + kMoveVarWords * 4 + 4 + kGameRulesFieldCount * 4 + 4 +
-                                              player_bytes);
+    const u32 header_bytes =
+        static_cast<u32>(56 + 64 + 4 + kMoveVarWords * 4 + 4 + kGameRulesFieldCount * 4 + 4 + player_bytes);
     put_value<u32>(kDemoMagic);
     put_value<u32>(kDemoVersion);
     put_value<u32>(header_bytes);
@@ -340,7 +340,8 @@ grim::Status DemoReader::open(grim::Span<const grim::u8> bytes) {
                                     pl.slot, pl.team, len);
         }
         for (u32 j = 0; j < i; ++j) {
-            if (h.players[j].slot == pl.slot) return grim::make_error(grim::ErrorCode::Corrupt, "demo: duplicate slot %u", pl.slot);
+            if (h.players[j].slot == pl.slot)
+                return grim::make_error(grim::ErrorCode::Corrupt, "demo: duplicate slot %u", pl.slot);
         }
         pl.name.assign(std::string_view(reinterpret_cast<const char*>(p + pos), len));
         pos += len;

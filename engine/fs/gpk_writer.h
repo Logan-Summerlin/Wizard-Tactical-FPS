@@ -41,9 +41,9 @@ namespace grim {
 struct GpkWriteStats {
     u32 file_count = 0;
     u32 compressed_count = 0;
-    u64 total_size = 0;        // sum of uncompressed sizes
-    u64 total_stored = 0;      // sum of stored sizes
-    u64 pack_size = 0;         // bytes of the whole pack
+    u64 total_size = 0;    // sum of uncompressed sizes
+    u64 total_stored = 0;  // sum of stored sizes
+    u64 pack_size = 0;     // bytes of the whole pack
     u64 manifest_checksum = 0;
 };
 
@@ -78,14 +78,14 @@ public:
 
 private:
     struct Pending {
-        u32 name_offset;    // into names_
+        u32 name_offset;  // into names_
         u32 name_length;
         u64 path_hash;
         u64 content_hash;
         u32 size;
         u32 stored_size;
         u32 flags;
-        u8* stored;         // mem_alloc'd stored bytes (nullptr when empty)
+        u8* stored;  // mem_alloc'd stored bytes (nullptr when empty)
     };
     using SinkFn = bool (*)(const void* data, usize size, void* user);
     Status emit(SinkFn sink, void* user, GpkWriteStats* stats) const;
@@ -94,8 +94,8 @@ private:
     MemTag tag_;
     int level_ = kDefaultLevel;
     Array<Pending> files_;
-    Array<char> names_;            // NUL-separated normalised paths (add order)
-    HashMap<u64, u32> by_hash_;    // path_hash -> index in files_
+    Array<char> names_;          // NUL-separated normalised paths (add order)
+    HashMap<u64, u32> by_hash_;  // path_hash -> index in files_
 };
 
 }  // namespace grim

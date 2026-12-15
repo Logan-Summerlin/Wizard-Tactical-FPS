@@ -145,7 +145,8 @@ TEST_CASE("pmove property: random worlds and commands never end inside solid") {
                              rng.range_f32(4.0f, 24.0f), rng.range_f32(48.0f, 160.0f));
             } else {
                 const f32 z0 = rng.range_f32(40.0f, 120.0f);  // low ceilings to crawl under
-                b.add_box(Vec3(x, y, z0), Vec3(x + rng.range_f32(64.0f, 256.0f), y + rng.range_f32(64.0f, 256.0f), z0 + 16.0f));
+                b.add_box(Vec3(x, y, z0),
+                          Vec3(x + rng.range_f32(64.0f, 256.0f), y + rng.range_f32(64.0f, 256.0f), z0 + 16.0f));
             }
         }
         CollisionWorld cw;

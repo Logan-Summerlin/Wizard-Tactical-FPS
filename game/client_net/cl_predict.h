@@ -39,7 +39,7 @@ enum PredictFlags : u8 {
 struct PredictParams {
     const MoveVars* move_vars = nullptr;
     const GameRules* rules = nullptr;
-    const f32* item_speeds = nullptr;   // ItemDef::move_speed by item id
+    const f32* item_speeds = nullptr;  // ItemDef::move_speed by item id
     u32 item_count = 0;
 };
 
@@ -83,18 +83,18 @@ private:
     struct Mover {
         i32 model = -1;
         Trajectory tr;
-        Vec3 offset;      // current collision offset
+        Vec3 offset;  // current collision offset
         bool moving = false;
     };
     Vec3 mover_offset_at(const Mover& m, u32 tick) const;
 
     grim::CollisionWorld* collision_ = nullptr;
     PmoveBox boxes_[kMaxBoxes];
-    PmoveBox box_base_[kMaxBoxes];   // as of the snapshot
-    u8 box_after_[kMaxBoxes] = {};   // 1: a player that moves after the local one within a tick
+    PmoveBox box_base_[kMaxBoxes];  // as of the snapshot
+    u8 box_after_[kMaxBoxes] = {};  // 1: a player that moves after the local one within a tick
     Vec3 box_velocity_[kMaxBoxes];
     u32 box_count_ = 0;
-    u32 active_box_count_ = 0;       // boxes_ entries in use for the current command
+    u32 active_box_count_ = 0;  // boxes_ entries in use for the current command
     Mover movers_[kMaxMovers];
     u32 mover_count_ = 0;
     u32 snapshot_tick_ = 0;

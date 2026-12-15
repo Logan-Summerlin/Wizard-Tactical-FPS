@@ -118,8 +118,9 @@ int main(int argc, char** argv) {
             return 1;
         }
         const std::vector<char> bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-        grim::Status st = map.load(grim::Span<const grim::u8>(reinterpret_cast<const grim::u8*>(bytes.data()), bytes.size()),
-                                   grim::MemTag::Tools);
+        grim::Status st =
+            map.load(grim::Span<const grim::u8>(reinterpret_cast<const grim::u8*>(bytes.data()), bytes.size()),
+                     grim::MemTag::Tools);
         if (!st) {
             std::fprintf(stderr, "movelab: %s: %s\n", map_path.c_str(), st.error().message);
             return 1;
@@ -138,7 +139,7 @@ int main(int argc, char** argv) {
 
     std::string md;
     md += "# movelab report: " + ctx.map_name + "\n\n";
-    const char* kind = ctx.kind == movelab::MapKind::Lab ? "lab_movement layout"
+    const char* kind = ctx.kind == movelab::MapKind::Lab   ? "lab_movement layout"
                        : ctx.kind == movelab::MapKind::Box ? "gb_box layout"
                                                            : "generic map (spawn-only scenarios)";
     char line[512];
@@ -146,8 +147,8 @@ int main(int argc, char** argv) {
                   "Map kind: %s. Spawn (%.0f, %.0f, %.0f) yaw %.0f. Item speed %.0f u/s. MoveVars hash 0x%016llx "
                   "(defaults: PROJECT_PLAN 7.3 + D-11 + D-12).\n\n",
                   kind, static_cast<double>(ctx.spawn.x), static_cast<double>(ctx.spawn.y),
-                  static_cast<double>(ctx.spawn.z), static_cast<double>(ctx.spawn_yaw), static_cast<double>(ctx.item_speed),
-                  static_cast<unsigned long long>(game::move_vars_hash(ctx.vars)));
+                  static_cast<double>(ctx.spawn.z), static_cast<double>(ctx.spawn_yaw),
+                  static_cast<double>(ctx.item_speed), static_cast<unsigned long long>(game::move_vars_hash(ctx.vars)));
     md += line;
     const int missing = movelab::run_scenarios(ctx, names, md);
     std::fputs(md.c_str(), stdout);

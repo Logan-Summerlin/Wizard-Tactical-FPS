@@ -60,10 +60,10 @@ private:
     static void log_sink(LogLevel level, const char* line, void* user);
     void add_line(LogLevel level, const char* text, usize length);
 
-    char* text_ = nullptr;      // capacity_ * kLineLength
+    char* text_ = nullptr;  // capacity_ * kLineLength
     LogLevel* levels_ = nullptr;
     u32 capacity_ = 0;
-    u32 head_ = 0;              // index of the oldest line
+    u32 head_ = 0;  // index of the oldest line
     u32 count_ = 0;
     u64 total_ = 0;
     bool attached_ = false;
@@ -124,9 +124,9 @@ private:
     usize cursor_ = 0;
 
     char history_[kHistorySize][kMaxLength + 1] = {};
-    usize history_head_ = 0;   // next write slot
+    usize history_head_ = 0;  // next write slot
     usize history_count_ = 0;
-    isize history_pos_ = -1;   // -1 = editing a fresh line
+    isize history_pos_ = -1;  // -1 = editing a fresh line
     char saved_line_[kMaxLength + 1] = {};
     char submitted_[kMaxLength + 1] = {};
 };

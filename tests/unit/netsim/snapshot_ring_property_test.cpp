@@ -60,8 +60,8 @@ struct Totals {
     u64 missing_history = 0;
 };
 
-void run_case(u64 seed, f32 lag_ms, f32 jitter_ms, f32 loss_pct, f32 dup_pct, f64 seconds, Totals* out,
-              u64* stale, u64* no_base, u64* dups) {
+void run_case(u64 seed, f32 lag_ms, f32 jitter_ms, f32 loss_pct, f32 dup_pct, f64 seconds, Totals* out, u64* stale,
+              u64* no_base, u64* dups) {
     SimOptions o;
     o.clients = 3;
     o.lag_ms = lag_ms;
@@ -109,9 +109,9 @@ void run_case(u64 seed, f32 lag_ms, f32 jitter_ms, f32 loss_pct, f32 dup_pct, f6
                 ++out->count_mismatch;
             } else {
                 for (usize i = 0; i < got.size(); ++i) {
-                    const bool same = got[i].number == f.entities[i].number &&
-                                      net_first_difference(entity_state_fields(), &got[i].state,
-                                                           &f.entities[i].state) == nullptr;
+                    const bool same =
+                        got[i].number == f.entities[i].number &&
+                        net_first_difference(entity_state_fields(), &got[i].state, &f.entities[i].state) == nullptr;
                     if (!same) {
                         ++out->entity_mismatch;
                         break;
@@ -146,10 +146,10 @@ TEST_CASE("snapshot ring property: clients hold exactly the server state under l
         f32 lag, jitter, loss, dup;
     };
     const Case cases[] = {
-        {0.0f, 0.0f, 0.0f, 0.0f},      // perfect network
-        {50.0f, 0.0f, 5.0f, 0.0f},     // loss only
-        {40.0f, 35.0f, 3.0f, 10.0f},   // jitter > tick: reordering, plus duplicates
-        {100.0f, 60.0f, 15.0f, 15.0f}, // bad network
+        {0.0f, 0.0f, 0.0f, 0.0f},       // perfect network
+        {50.0f, 0.0f, 5.0f, 0.0f},      // loss only
+        {40.0f, 35.0f, 3.0f, 10.0f},    // jitter > tick: reordering, plus duplicates
+        {100.0f, 60.0f, 15.0f, 15.0f},  // bad network
     };
     for (u64 seed : {1ull, 2ull}) {
         for (const Case& k : cases) {

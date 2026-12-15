@@ -31,16 +31,16 @@ struct TrailHandle {
 };
 
 struct TrailDesc {
-    SpriteId sprite = kSpriteNone;     // kSpriteNone = glow_soft
-    f32 width_start = 8.0f;            // at the head
-    f32 width_end = 0.0f;              // at the tail
+    SpriteId sprite = kSpriteNone;  // kSpriteNone = glow_soft
+    f32 width_start = 8.0f;         // at the head
+    f32 width_end = 0.0f;           // at the tail
     Vec4 color_start = Vec4(1.0f, 1.0f, 1.0f, 1.0f);
     Vec4 color_end = Vec4(1.0f, 1.0f, 1.0f, 0.0f);
-    f32 life = 0.4f;                   // seconds a point lives
-    f32 min_distance = 12.0f;          // units between points
+    f32 life = 0.4f;           // seconds a point lives
+    f32 min_distance = 12.0f;  // units between points
     u32 max_points = kMaxTrailPoints;
-    f32 min_pixels = 1.5f;             // minimum projected width (pixels at 720p)
-    bool additive = true;              // else alpha blended
+    f32 min_pixels = 1.5f;  // minimum projected width (pixels at 720p)
+    bool additive = true;   // else alpha blended
     bool viewmodel = false;
 };
 

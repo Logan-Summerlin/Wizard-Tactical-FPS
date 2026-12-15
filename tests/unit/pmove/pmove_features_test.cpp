@@ -142,7 +142,7 @@ TEST_CASE("pmove: surfing on the lab's 60 degree slope keeps speed and never gro
     }
     MESSAGE("surf: end " << r.s.origin.x << " " << r.s.origin.y << " " << r.s.origin.z << " vx " << r.s.velocity.x);
     CHECK(grounded == 0);
-    CHECK(min_speed > 850.0f);   // no friction on a surf ramp
+    CHECK(min_speed > 850.0f);    // no friction on a surf ramp
     CHECK(r.s.origin.z > 40.0f);  // still up on the ramp after 2 s
 }
 
@@ -168,7 +168,7 @@ TEST_CASE("pmove: lab ladder - climb at 200 u/s, get off on top, jump off") {
     CHECK(climb_vz == doctest::Approx(200.0f));
     CHECK(r.feet() == doctest::Approx(lab::kLadderTowerZ + kDistEpsilon).epsilon(1e-3));
     CHECK(r.on_ground());
-    CHECK(climb_ticks * kTickSecondsF < 2.0f);
+    CHECK(static_cast<f32>(climb_ticks) * kTickSecondsF < 2.0f);
 
     // Climb half way, look down past sv_ladder_down_pitch: forward goes down.
     REQUIRE(r.spawn_on_floor(640.0f, face - 16.0f - 0.5f, 0.0f));
@@ -309,8 +309,8 @@ TEST_CASE("pmove: crouch transition, smooth eye height and duck fatigue") {
 TEST_CASE("pmove: edge friction slows a player sliding toward a ledge") {
     auto slide_distance = [](f32 edgefriction) {
         auto w = make_world([](CollisionBuilder& b) {
-            b.add_box(Vec3(-2048, -512, -64), Vec3(0, 512, 0));      // platform ends at x = 0
-            b.add_box(Vec3(0, -512, -256), Vec3(2048, 512, -192));    // floor 192 below
+            b.add_box(Vec3(-2048, -512, -64), Vec3(0, 512, 0));     // platform ends at x = 0
+            b.add_box(Vec3(0, -512, -256), Vec3(2048, 512, -192));  // floor 192 below
         });
         game::MoveVars v;
         v.edgefriction = edgefriction;

@@ -1,6 +1,8 @@
 // Spell traces (docs/design/spells.md 5).
 #include "game/shared/spell_trace.h"
 
+#include <cmath>
+
 namespace game {
 
 SpellHit spell_trace(const SpellTraceWorld& world, Vec3 start, Vec3 end, f32 radius, u32 mask, u32 ignore_entity) {
@@ -58,10 +60,14 @@ f32 epsilon_along(Vec3 dir, Vec3 n) {
     return grim::kDistEpsilon / (c > 0.1f ? c : 0.1f);
 }
 
-bool find_exit(const SpellTraceWorld& world, Vec3 entry, Vec3 entry_normal, Vec3 dir, f32 max_thickness, Vec3* exit_point,
-               f32* thickness) {
+bool find_exit(const SpellTraceWorld& world, Vec3 entry, Vec3 entry_normal, Vec3 dir, f32 max_thickness,
+               Vec3* exit_point, f32* thickness) {
     constexpr f32 kStep = 1.0f;
-    for (f32 d = kStep; d <= max_thickness + kStep; d += kStep) {
+    // Integer steps (1, 2, ... while d <= max_thickness + kStep): the same samples
+    // as a float counter, without accumulating the step.
+    const i32 steps = max_thickness >= 0.0f ? static_cast<i32>(std::floor((max_thickness + kStep) / kStep)) : 0;
+    for (i32 k = 1; k <= steps; ++k) {
+        const f32 d = static_cast<f32>(k) * kStep;
         const Vec3 p = entry + dir * d;
         if (world.point_contents(p) & grim::gbsp::kMaskShot) continue;
         // p is outside: the exit face lies between p and entry.

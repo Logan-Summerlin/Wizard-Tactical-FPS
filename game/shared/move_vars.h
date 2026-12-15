@@ -102,9 +102,11 @@ struct MoveVars {
 #undef GAME_MOVE_VAR_FIELD
 };
 
-#define GAME_MOVE_VAR_COUNT(type, field, def, def_text, cvar, lo, hi, help) +1
-inline constexpr u32 kMoveVarCount = 0 GAME_MOVE_VARS(GAME_MOVE_VAR_COUNT);
-#undef GAME_MOVE_VAR_COUNT
+// One enumerator per variable; the count is the enumerator after the last.
+#define GAME_MOVE_VAR_INDEX(type, field, def, def_text, cvar, lo, hi, help) kMoveVarIndex_##field,
+enum MoveVarIndex : u32 { GAME_MOVE_VARS(GAME_MOVE_VAR_INDEX) kMoveVarIndexCount };
+#undef GAME_MOVE_VAR_INDEX
+inline constexpr u32 kMoveVarCount = kMoveVarIndexCount;
 
 static_assert(std::is_trivially_copyable_v<MoveVars>, "MoveVars must be POD");
 static_assert(std::is_standard_layout_v<MoveVars>, "MoveVars must be standard layout");
@@ -116,10 +118,10 @@ struct MoveVarInfo {
     const char* cvar;          // replicated server cvar name ("sv_...")
     const char* default_text;  // default as cvar text
     const char* help;
-    f32 min_value;             // sanitiser / cvar range
+    f32 min_value;  // sanitiser / cvar range
     f32 max_value;
-    u32 offset;                // byte offset in MoveVars
-    bool is_u32;               // u32 switch/count (else f32)
+    u32 offset;   // byte offset in MoveVars
+    bool is_u32;  // u32 switch/count (else f32)
 };
 // kMoveVarCount entries in declaration order.
 const MoveVarInfo* move_var_infos();

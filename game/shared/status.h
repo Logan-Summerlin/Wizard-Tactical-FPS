@@ -22,12 +22,12 @@
 
 namespace game {
 
-inline constexpr u32 kBurnTickInterval = 16;        // ticks between burn damage applications (0.25 s)
-inline constexpr f32 kBurnDamagePerTick = 1.0f;     // -> 4 damage per second (PROJECT_PLAN 9.10)
-inline constexpr f32 kChillSlow = 0.20f;            // -20 % speed
-inline constexpr f32 kRimeSlow = 0.45f;             // -45 % speed inside a Rime field
-inline constexpr f32 kShockFlinchDegrees = 2.0f;    // aim punch upward at the hit
-inline constexpr u32 kShockFlinchTicks = 8;         // fades linearly over this many ticks
+inline constexpr u32 kBurnTickInterval = 16;      // ticks between burn damage applications (0.25 s)
+inline constexpr f32 kBurnDamagePerTick = 1.0f;   // -> 4 damage per second (PROJECT_PLAN 9.10)
+inline constexpr f32 kChillSlow = 0.20f;          // -20 % speed
+inline constexpr f32 kRimeSlow = 0.45f;           // -45 % speed inside a Rime field
+inline constexpr f32 kShockFlinchDegrees = 2.0f;  // aim punch upward at the hit
+inline constexpr u32 kShockFlinchTicks = 8;       // fades linearly over this many ticks
 
 const char* status_name(u32 status);
 // -1 when unknown.

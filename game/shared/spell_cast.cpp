@@ -57,7 +57,8 @@ SpellCaster spell_caster_from_player_state(const PlayerState& ps) {
     c.pm = ps.pm;
     c.inventory_count = ps.inventory_count <= kMaxInventory ? ps.inventory_count : static_cast<u8>(kMaxInventory);
     c.held_index = ps.held_index;
-    for (u32 i = 0; i < kMaxInventory; ++i) c.inventory[i] = ps.inventory[i] ? static_cast<u16>(ps.inventory[i] - 1) : 0;
+    for (u32 i = 0; i < kMaxInventory; ++i)
+        c.inventory[i] = ps.inventory[i] ? static_cast<u16>(ps.inventory[i] - 1) : 0;
     c.item_switch_tick = ps.item_switch_tick;
     c.item_speed = ps.item_move_speed;
     for (u32 i = 0; i < kStatusCount; ++i) c.status_end_tick[i] = ps.status_end_tick[i];
@@ -205,7 +206,8 @@ void spell_step(const SpellStepParams& params, const SpellCaster& caster, const 
                 if (trigger && cd.has_first_cast &&
                     (move_state == SpellMoveState::Stand || move_state == SpellMoveState::Crouch)) {
                     u32 last = 0;
-                    first = !last_cast_time(*def, st, &last) || t >= last + spell_seconds_to_subticks(cd.first_cast_idle);
+                    first =
+                        !last_cast_time(*def, st, &last) || t >= last + spell_seconds_to_subticks(cd.first_cast_idle);
                 }
                 if (charges) ch = ch >= cd.charges_used ? static_cast<u16>(ch - cd.charges_used) : static_cast<u16>(0);
                 ++st.cast_seq;
@@ -216,8 +218,8 @@ void spell_step(const SpellStepParams& params, const SpellCaster& caster, const 
                     st.drift_pitch = dp->up[0];
                     st.drift_yaw = dp->right[0];
                 }
-                const Angles aim(grim::clamp(view.pitch - st.drift_pitch + flinch, -89.0f, 89.0f), view.yaw - st.drift_yaw,
-                                 0.0f);
+                const Angles aim(grim::clamp(view.pitch - st.drift_pitch + flinch, -89.0f, 89.0f),
+                                 view.yaw - st.drift_yaw, 0.0f);
                 Vec3 fwd, right, up;
                 grim::angle_vectors(aim, &fwd, &right, &up);
                 const u32 shots = cd.delivery == CastDelivery::Cone ? cd.pellets : 1u;
@@ -279,8 +281,8 @@ void spell_step(const SpellStepParams& params, const SpellCaster& caster, const 
                 }
                 do_cast(k, t, false);
                 --st.burst_remaining;
-                st.next_cast_tick =
-                    t + (st.burst_remaining > 0 ? interval_subticks(cd.burst_interval) : interval_subticks(cd.interval));
+                st.next_cast_tick = t + (st.burst_remaining > 0 ? interval_subticks(cd.burst_interval)
+                                                                : interval_subticks(cd.interval));
             }
 
             // 4. Charge-up casts (hold, release to cast: Greater Fireball).
@@ -357,13 +359,15 @@ void spell_step(const SpellStepParams& params, const SpellCaster& caster, const 
             }
 
             // 6. Empty: recharge automatically once the refire time has passed.
-            if (charges && ch == 0 && st.next_cast_tick < tick_end && st.charge_start_tick == 0 && st.burst_remaining == 0) {
+            if (charges && ch == 0 && st.next_cast_tick < tick_end && st.charge_start_tick == 0 &&
+                st.burst_remaining == 0) {
                 start_recharge();
             }
         }
 
         // 7. Drift recovery while ready and not casting.
-        if (!cast_now && st.next_cast_tick < tick_end && (st.drift_pitch != 0.0f || st.drift_yaw != 0.0f || st.drift_index)) {
+        if (!cast_now && st.next_cast_tick < tick_end &&
+            (st.drift_pitch != 0.0f || st.drift_yaw != 0.0f || st.drift_index)) {
             const DriftPattern* dp = held_drift(spells, *def, (st.flags & kSpellFlagLastAlt) ? 1u : 0u);
             const f32 rate = dp ? dp->recovery : kViewKickRecovery;
             const f32 dec = rate * grim::kTickSecondsF;
@@ -392,7 +396,8 @@ void spell_step(const SpellStepParams& params, const SpellCaster& caster, const 
         const DriftPattern* dp = held_drift(spells, *def, (st.flags & kSpellFlagLastAlt) ? 1u : 0u);
         vp = dp ? dp->view_punch : (def->cast[0].view_kick > 0.0f ? 1.0f : 0.0f);
     }
-    out->punch = Vec3(-st.drift_pitch * vp + status_flinch_pitch(caster.status_end_tick, tick), -st.drift_yaw * vp, 0.0f);
+    out->punch =
+        Vec3(-st.drift_pitch * vp + status_flinch_pitch(caster.status_end_tick, tick), -st.drift_yaw * vp, 0.0f);
 }
 
 }  // namespace game

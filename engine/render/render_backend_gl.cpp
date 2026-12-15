@@ -162,14 +162,14 @@ void GRIM_GLAPI debug_callback(GLenum source, GLenum type, GLuint id, GLenum sev
     // Rate-limit key: (source, type, id); the high bit keeps GL keys apart from sokol / D3D11 keys.
     const u64 key = (u64{1} << 63) | (static_cast<u64>(source & 0xFFFFu) << 48) |
                     (static_cast<u64>(type & 0xFFFFu) << 32) | static_cast<u64>(id);
-    const bool error = type == kGlDebugTypeError || severity == kGlDebugSeverityHigh ||
-                       severity == kGlDebugSeverityMedium;
+    const bool error =
+        type == kGlDebugTypeError || severity == kGlDebugSeverityHigh || severity == kGlDebugSeverityMedium;
     if (error) {
         gfx_validation_error(key, "GL %s %s id %u (%s): %.*s", debug_source_name(source), debug_type_name(type), id,
                              debug_severity_name(severity), len, text);
     } else {
-        gfx_validation_warning(key, "GL %s %s id %u (%s): %.*s", debug_source_name(source), debug_type_name(type),
-                               id, debug_severity_name(severity), len, text);
+        gfx_validation_warning(key, "GL %s %s id %u (%s): %.*s", debug_source_name(source), debug_type_name(type), id,
+                               debug_severity_name(severity), len, text);
     }
 }
 
@@ -230,9 +230,10 @@ void setup_validation() {
                  debug_context ? "debug" : "non-debug");
     } else {
         g_validation = GlValidation::GetError;
-        log_info("render: GL %d.%d has no KHR_debug (e.g. macOS GL 4.1 core); -gfxdebug polls glGetError once per "
-                 "frame instead",
-                 major, minor);
+        log_info(
+            "render: GL %d.%d has no KHR_debug (e.g. macOS GL 4.1 core); -gfxdebug polls glGetError once per "
+            "frame instead",
+            major, minor);
     }
     drain_gl_errors();  // start clean
 }

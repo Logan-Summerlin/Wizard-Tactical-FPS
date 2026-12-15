@@ -18,7 +18,7 @@ struct TrailPoint {
 
 struct Trail {
     TrailDesc desc;
-    TrailPoint points[kMaxTrailPoints];   // ring: oldest at `first`
+    TrailPoint points[kMaxTrailPoints];  // ring: oldest at `first`
     u32 first = 0;
     u32 count = 0;
     u32 generation = 0;

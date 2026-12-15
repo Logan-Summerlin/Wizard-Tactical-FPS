@@ -16,7 +16,7 @@
 namespace grim {
 namespace {
 
-constexpr f32 kDecalLift = 0.25f;     // units along the face normal
+constexpr f32 kDecalLift = 0.25f;  // units along the face normal
 constexpr u32 kMaxDecalLeafs = 128;
 constexpr u32 kMaxDecalFaces = 256;
 
@@ -39,10 +39,10 @@ struct Decal {
 };
 
 struct DecalState {
-    Decal* decals = nullptr;   // kMaxDecals ring: `next` is always the oldest slot
+    Decal* decals = nullptr;  // kMaxDecals ring: `next` is always the oldest slot
     u32 next = 0;
     u32 live = 0;
-    f64 clock = 0.0;           // advanced by the ground stage (frame time)
+    f64 clock = 0.0;  // advanced by the ground stage (frame time)
 };
 
 DecalState& dst() {
@@ -146,7 +146,8 @@ DecalProjector decal_make_projector(Vec3 origin, Vec3 normal, f32 half_size, f32
     p.planes[5] = Plane(-p.normal, -dot(p.normal, origin) - hd);
     p.bounds = Bounds();
     for (int i = 0; i < 8; ++i) {
-        const Vec3 c = origin + right * ((i & 1) ? hs : -hs) + up * ((i & 2) ? hs : -hs) + p.normal * ((i & 4) ? hd : -hd);
+        const Vec3 c =
+            origin + right * ((i & 1) ? hs : -hs) + up * ((i & 2) ? hs : -hs) + p.normal * ((i & 4) ? hd : -hd);
         p.bounds.add_point(c);
     }
     return p;
@@ -202,8 +203,8 @@ bool decal_add(const DecalDesc& desc) {
     if (!def || !is_finite(desc.origin) || !is_finite(desc.normal) || !(desc.size > 0.0f) || desc.size > 4096.0f) {
         return false;
     }
-    const DecalProjector proj =
-        decal_make_projector(desc.origin, desc.normal, desc.size, desc.depth > 0.0f ? desc.depth : desc.size, desc.rotation);
+    const DecalProjector proj = decal_make_projector(desc.origin, desc.normal, desc.size,
+                                                     desc.depth > 0.0f ? desc.depth : desc.size, desc.rotation);
     // Faces of the leafs touching the box (world model only).
     i32 leafs[kMaxDecalLeafs];
     u32 leaf_count = map->leafs_in_bounds(proj.bounds, Span<i32>(leafs, kMaxDecalLeafs));

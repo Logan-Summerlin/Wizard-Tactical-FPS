@@ -5,6 +5,7 @@
 #include <cstring>
 #include <new>
 
+#include "engine/core/bit_equal.h"
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
 #include "engine/core/string_util.h"
@@ -23,17 +24,17 @@ namespace game {
 
 namespace {
 
-constexpr u32 kMaxCmdsPerFrame = 8;          // command burst cap (after a clock jump)
-constexpr f64 kResnapTicks = 16.0;           // command clock farther than this from its target: snap
+constexpr u32 kMaxCmdsPerFrame = 8;  // command burst cap (after a clock jump)
+constexpr f64 kResnapTicks = 16.0;   // command clock farther than this from its target: snap
 constexpr f64 kMaxFrameSeconds = 0.25;
-constexpr f32 kMaxSmoothDistance = 64.0f;    // larger corrections snap
-constexpr f32 kMaxExtrapolateTicks = 2.0f;   // PROJECT_PLAN 8.6
-constexpr u32 kLeadWindow = 64;              // snapshots per command-lead evaluation (1 s)
-constexpr f32 kLeadMax = 32.0f;              // command lead bounds (ticks relative to the received server time)
+constexpr f32 kMaxSmoothDistance = 64.0f;   // larger corrections snap
+constexpr f32 kMaxExtrapolateTicks = 2.0f;  // PROJECT_PLAN 8.6
+constexpr u32 kLeadWindow = 64;             // snapshots per command-lead evaluation (1 s)
+constexpr f32 kLeadMax = 32.0f;             // command lead bounds (ticks relative to the received server time)
 constexpr f32 kLeadMin = -32.0f;
-constexpr f32 kLeadMaxStep = 2.0f;           // largest lead reduction per window
-constexpr f64 kClockSlew = 0.05;             // command clock rate within 1 +- this
-constexpr f64 kClockCorrection = 2.0;        // fraction of the lead error corrected per second
+constexpr f32 kLeadMaxStep = 2.0f;     // largest lead reduction per window
+constexpr f64 kClockSlew = 0.05;       // command clock rate within 1 +- this
+constexpr f64 kClockCorrection = 2.0;  // fraction of the lead error corrected per second
 
 f32 lerp_angle(f32 a, f32 b, f32 t) {
     f32 d = std::fmod(b - a, 360.0f);
@@ -201,6 +202,13 @@ void NetClient::disconnect(const char* reason) {
     close(kNetGameDisconnectUser, reason ? reason : "disconnect", true);
 }
 
+void NetClient::release_transport() {
+    if (!impl_) return;
+    disconnect("transport released");
+    if (impl_->transport) impl_->transport->flush();
+    impl_->transport = nullptr;
+}
+
 void NetClient::close(u32 reason, const char* text, bool expected) {
     if (state_ == NetClientState::Disconnected) return;
     state_ = NetClientState::Disconnected;
@@ -278,7 +286,8 @@ void NetClient::update(f64 now, CmdSource* input) {
     impl_->now = now;
 
     grim::ClockSyncConfig sc = impl_->sync.config();
-    const f64 interp = static_cast<f64>(config_.interp_ticks < 1 ? 1 : (config_.interp_ticks > 3 ? 3 : config_.interp_ticks));
+    const f64 interp =
+        static_cast<f64>(config_.interp_ticks < 1 ? 1 : (config_.interp_ticks > 3 ? 3 : config_.interp_ticks));
     if (sc.interp_ticks != interp || sc.command_margin_ticks != static_cast<f64>(config_.cmd_margin_ticks) ||
         sc.tick_rate != gamestate_.tick_rate) {
         sc.interp_ticks = interp;
@@ -324,11 +333,7 @@ void NetClient::handle_message(const void* msg_ptr) {
             grim::log_debug("client %s: connected (%s)", config_.name.c_str(), m.text);
             return;
         case grim::NetMessageType::Rejected:
-            close(m.reason, m.text, false);
-            return;
-        case grim::NetMessageType::Disconnected:
-            close(m.reason, m.text, false);
-            return;
+        case grim::NetMessageType::Disconnected: close(m.reason, m.text, false); return;
         case grim::NetMessageType::Reliable:
             if (m.size == 0) return;
             if (m.data[0] == kSvcGamestate) {
@@ -371,8 +376,7 @@ void NetClient::handle_gamestate(const u8* data, u32 size) {
         grim::Status st = provider->load(info.map_name.view(), info.map_checksum, map_);
         if (st && map_.header().source_checksum != info.map_checksum) {
             st = grim::make_error(grim::ErrorCode::Corrupt, "map %s: checksum %016llx, the server has %016llx",
-                                  info.map_name.c_str(),
-                                  static_cast<unsigned long long>(map_.header().source_checksum),
+                                  info.map_name.c_str(), static_cast<unsigned long long>(map_.header().source_checksum),
                                   static_cast<unsigned long long>(info.map_checksum));
         }
         if (st) st = build_world_collision(map_, collision_);
@@ -473,7 +477,9 @@ void NetClient::handle_snapshot(const u8* data, u32 size, f64 now) {
     }
     SnapshotDecodeInput in;
     in.base_player = base && base->has_player ? &base->player : nullptr;
-    if (base) in.base_entities = grim::Span<const SnapshotEntity>(impl_->ring + base->entity_pos % kEntityRingSize, base->entity_count);
+    if (base)
+        in.base_entities =
+            grim::Span<const SnapshotEntity>(impl_->ring + base->entity_pos % kEntityRingSize, base->entity_count);
     in.baselines = impl_->baselines;
     SnapshotDecodeOutput& out = impl_->decoded;
     SnapshotEntity* dest = impl_->ring + pos % kEntityRingSize;
@@ -620,7 +626,7 @@ void NetClient::reconcile(const Frame& frame) {
         const CmdSlot& s = impl_->cmds[ack % kCmdRing];
         if (s.valid && s.cmd.command_number == ack && s.state.alive && sp.alive) {
             ++stats_.pred_checked;
-            if (std::memcmp(&s.state.pm, &sp.pm, sizeof(PmoveState)) != 0) ++stats_.pred_exact_mismatch;
+            if (!grim::bit_equal(s.state.pm, sp.pm)) ++stats_.pred_exact_mismatch;
             const f32 err = grim::length(s.state.pm.origin - sp.pm.origin);
             const f32 verr = grim::length(s.state.pm.velocity - sp.pm.velocity);
             if (err > kErrorThreshold || verr > kErrorThreshold * 10.0f) {
@@ -649,15 +655,16 @@ void NetClient::reconcile(const Frame& frame) {
                     if (config_.show_error >= 2) {
                         const PmoveState& a = s.state.pm;
                         const PmoveState& b = sp.pm;
-                        grim::log_info("  predicted (%.3f %.3f %.3f) vel (%.2f %.2f %.2f) ground %d; server (%.3f %.3f %.3f) "
-                                       "vel (%.2f %.2f %.2f) ground %d",
-                                       static_cast<double>(a.origin.x), static_cast<double>(a.origin.y),
-                                       static_cast<double>(a.origin.z), static_cast<double>(a.velocity.x),
-                                       static_cast<double>(a.velocity.y), static_cast<double>(a.velocity.z),
-                                       static_cast<int>(a.ground_model), static_cast<double>(b.origin.x),
-                                       static_cast<double>(b.origin.y), static_cast<double>(b.origin.z),
-                                       static_cast<double>(b.velocity.x), static_cast<double>(b.velocity.y),
-                                       static_cast<double>(b.velocity.z), static_cast<int>(b.ground_model));
+                        grim::log_info(
+                            "  predicted (%.3f %.3f %.3f) vel (%.2f %.2f %.2f) ground %d; server (%.3f %.3f %.3f) "
+                            "vel (%.2f %.2f %.2f) ground %d",
+                            static_cast<double>(a.origin.x), static_cast<double>(a.origin.y),
+                            static_cast<double>(a.origin.z), static_cast<double>(a.velocity.x),
+                            static_cast<double>(a.velocity.y), static_cast<double>(a.velocity.z),
+                            static_cast<int>(a.ground_model), static_cast<double>(b.origin.x),
+                            static_cast<double>(b.origin.y), static_cast<double>(b.origin.z),
+                            static_cast<double>(b.velocity.x), static_cast<double>(b.velocity.y),
+                            static_cast<double>(b.velocity.z), static_cast<int>(b.ground_model));
                     }
                 }
             }
@@ -673,8 +680,9 @@ void NetClient::reconcile(const Frame& frame) {
     const bool had = have_prediction_;
     const PlayerState old_latest = predicted_;
     const u32 old_latest_cmd = last_cmd_number_;
-    pworld_.prepare(grim::Span<const SnapshotEntity>(impl_->ring + frame.entity_pos % kEntityRingSize, frame.entity_count),
-                    sp.entity, frame.tick);
+    pworld_.prepare(
+        grim::Span<const SnapshotEntity>(impl_->ring + frame.entity_pos % kEntityRingSize, frame.entity_count),
+        sp.entity, frame.tick);
     PlayerState st = sp;
     PlayerState prev = sp;
     u32 replayed = 0;
@@ -884,8 +892,7 @@ void NetClient::interpolate(f64 now) {
             while (fi < from->entity_count && fe[fi].number < e.number) ++fi;
             if (fi < from->entity_count && fe[fi].number == e.number) {
                 const EntityState& p = fe[fi].state;
-                const bool continuous =
-                    p.handle == s.handle && ((p.effect_bits ^ s.effect_bits) & kEfTeleport) == 0;
+                const bool continuous = p.handle == s.handle && ((p.effect_bits ^ s.effect_bits) & kEfTeleport) == 0;
                 if (continuous) {
                     s.origin = p.origin + (s.origin - p.origin) * frac;
                     s.velocity = p.velocity + (s.velocity - p.velocity) * frac;
@@ -933,8 +940,8 @@ void NetClient::update_local_view(f64 now) {
         const bool jump = grim::length(p1 - p0) > kMaxSmoothDistance;
         view_.alpha = alpha;
         view_.origin = jump ? p1 : p0 + (p1 - p0) * alpha;
-        view_.view_offset = predicted_prev_.pm.view_offset +
-                            (predicted_.pm.view_offset - predicted_prev_.pm.view_offset) * alpha;
+        view_.view_offset =
+            predicted_prev_.pm.view_offset + (predicted_.pm.view_offset - predicted_prev_.pm.view_offset) * alpha;
         view_.velocity = predicted_.pm.velocity;
         f32 keep = 0.0f;
         if (config_.smooth_time > 0.0f) {
@@ -966,9 +973,9 @@ void NetClient::update_graph() {
     graph_.out_bytes_per_sec = n.bytes_out_per_sec;
     graph_.snapshot_bytes = stats_.last_snapshot_bytes;
     graph_.snapshot_bytes_avg =
-        stats_.snapshots_received ? static_cast<f32>(static_cast<f64>(stats_.snapshot_bytes) /
-                                                     static_cast<f64>(stats_.snapshots_received))
-                                  : 0.0f;
+        stats_.snapshots_received
+            ? static_cast<f32>(static_cast<f64>(stats_.snapshot_bytes) / static_cast<f64>(stats_.snapshots_received))
+            : 0.0f;
     graph_.prediction_errors = stats_.pred_errors;
     graph_.command_lead_ticks = lead_adjust_;
     graph_.interp_ms = static_cast<f32>(config_.interp_ticks) * 1000.0f / static_cast<f32>(grim::kTickRate);

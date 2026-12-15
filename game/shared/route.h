@@ -44,15 +44,15 @@ enum RoutePointFlags : u8 {
 };
 
 struct RoutePoint {
-    Vec3 pos;                           // feet position
-    f32 radius = kRouteDefaultRadius;   // reach radius (horizontal)
-    u8 flags = 0;                       // RoutePointFlags
+    Vec3 pos;                          // feet position
+    f32 radius = kRouteDefaultRadius;  // reach radius (horizontal)
+    u8 flags = 0;                      // RoutePointFlags
 };
 
 struct Route {
     grim::FixedString<32> name;
     grim::FixedString<128> description;
-    grim::FixedString<32> item;         // item to hold ("" = dagger)
+    grim::FixedString<32> item;  // item to hold ("" = dagger)
     bool loop = false;
     u32 count = 0;
     RoutePoint points[kMaxRoutePoints];

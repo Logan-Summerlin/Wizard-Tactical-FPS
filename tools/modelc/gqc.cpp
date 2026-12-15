@@ -86,10 +86,12 @@ GqcSpec parse_gqc(const std::string& text, const std::string& file) {
             spec.fps = number(n, 0, file);
             if (!(spec.fps >= 1.0 && spec.fps <= 240.0)) fail(file, n.line, "'fps' must be in [1, 240]");
         } else if (key == "lod") {
-            if (n.values.size() < 2 || n.values.size() > 3) fail(file, n.line, "usage: lod <index> \"<mesh>\" [screen_height]");
+            if (n.values.size() < 2 || n.values.size() > 3)
+                fail(file, n.line, "usage: lod <index> \"<mesh>\" [screen_height]");
             GqcLod lod;
             int32_t index = 0;
-            if (!grim::parse_i32(n.values[0], &index) || index < 0 || index >= static_cast<int32_t>(grim::gmdl::kMaxLods)) {
+            if (!grim::parse_i32(n.values[0], &index) || index < 0 ||
+                index >= static_cast<int32_t>(grim::gmdl::kMaxLods)) {
                 fail(file, n.line, "LOD index must be 0.." + std::to_string(grim::gmdl::kMaxLods - 1));
             }
             lod.index = index;
@@ -180,7 +182,8 @@ GqcSpec parse_gqc(const std::string& text, const std::string& file) {
                     fail(file, c.line, "event: unknown key '" + ck + "'");
                 }
             }
-            if (ev.anim.empty() || ev.name.empty() || !have_frame) fail(file, n.line, "event needs anim, frame and name");
+            if (ev.anim.empty() || ev.name.empty() || !have_frame)
+                fail(file, n.line, "event needs anim, frame and name");
             if (ev.name.size() >= sizeof(grim::gmdl::Event::name)) fail(file, n.line, "event name too long");
             spec.events.push_back(ev);
         } else {

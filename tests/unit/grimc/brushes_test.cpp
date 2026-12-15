@@ -17,7 +17,9 @@ namespace {
 std::string box_brush(double x0, double y0, double z0, double x1, double y1, double z1,
                       const std::vector<std::string>& tex) {
     auto t = [&](int i) { return tex.size() == 6 ? tex[static_cast<size_t>(i)] : tex[0]; };
-    auto p = [](double a, double b, double c) { return "( " + fmt_num(a) + " " + fmt_num(b) + " " + fmt_num(c) + " ) "; };
+    auto p = [](double a, double b, double c) {
+        return "( " + fmt_num(a) + " " + fmt_num(b) + " " + fmt_num(c) + " ) ";
+    };
     const std::string ax = " [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1\n";
     std::string s = "{\n";
     s += p(x0, y0, z0) + p(x1, y0, z0) + p(x1, y1, z0) + t(0) + ax;  // -z
@@ -31,19 +33,22 @@ std::string box_brush(double x0, double y0, double z0, double x1, double y1, dou
 
 // A wedge rising toward +x over x0..x1 (y0..y1, z0..z1): 5 faces.
 std::string wedge_brush(double x0, double y0, double z0, double x1, double y1, double z1) {
-    auto p = [](double a, double b, double c) { return "( " + fmt_num(a) + " " + fmt_num(b) + " " + fmt_num(c) + " ) "; };
+    auto p = [](double a, double b, double c) {
+        return "( " + fmt_num(a) + " " + fmt_num(b) + " " + fmt_num(c) + " ) ";
+    };
     const std::string ax = " [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1\n";
     std::string s = "{\n";
-    s += p(x0, y0, z0) + p(x1, y0, z0) + p(x1, y1, z0) + "gb_trim" + ax;          // bottom (-z)
-    s += p(x1, y0, z1) + p(x1, y0, z0) + p(x0, y0, z0) + "gb_trim" + ax;          // -y
-    s += p(x0, y1, z0) + p(x1, y1, z0) + p(x1, y1, z1) + "gb_trim" + ax;          // +y
-    s += p(x1, y1, z1) + p(x1, y1, z0) + p(x1, y0, z0) + "gb_trim" + ax;          // +x
-    s += p(x0, y0, z0) + p(x0, y1, z0) + p(x1, y1, z1) + "gb_blue" + ax;          // slope
+    s += p(x0, y0, z0) + p(x1, y0, z0) + p(x1, y1, z0) + "gb_trim" + ax;  // bottom (-z)
+    s += p(x1, y0, z1) + p(x1, y0, z0) + p(x0, y0, z0) + "gb_trim" + ax;  // -y
+    s += p(x0, y1, z0) + p(x1, y1, z0) + p(x1, y1, z1) + "gb_trim" + ax;  // +y
+    s += p(x1, y1, z1) + p(x1, y1, z0) + p(x1, y0, z0) + "gb_trim" + ax;  // +x
+    s += p(x0, y0, z0) + p(x0, y1, z0) + p(x1, y1, z1) + "gb_blue" + ax;  // slope
     return s + "}\n";
 }
 
 MapFile make_map(const std::string& world_brushes, const std::string& extra_entities = {}) {
-    std::string text = "{\n\"classname\" \"worldspawn\"\n\"mapversion\" \"220\"\n" + world_brushes + "}\n" + extra_entities;
+    std::string text =
+        "{\n\"classname\" \"worldspawn\"\n\"mapversion\" \"220\"\n" + world_brushes + "}\n" + extra_entities;
     return parse_map(text, "test.map");
 }
 
@@ -104,8 +109,9 @@ TEST_CASE("brushes: degenerate brushes are rejected") {
         "{\n( 0 0 0 ) ( 1 0 0 ) ( 2 0 0 ) a 0 0 0 1 1\n( 0 0 0 ) ( 0 1 0 ) ( 1 1 0 ) a 0 0 0 1 1\n"
         "( 0 0 64 ) ( 1 1 64 ) ( 0 1 64 ) a 0 0 0 1 1\n( 0 0 0 ) ( 0 0 1 ) ( 0 1 1 ) a 0 0 0 1 1\n}\n";
     // Only three planes (open).
-    std::string open = "{\n( 0 0 0 ) ( 0 1 0 ) ( 1 1 0 ) a 0 0 0 1 1\n( 0 0 0 ) ( 0 0 1 ) ( 0 1 1 ) a 0 0 0 1 1\n"
-                       "( 0 0 0 ) ( 1 0 0 ) ( 1 0 1 ) a 0 0 0 1 1\n}\n";
+    std::string open =
+        "{\n( 0 0 0 ) ( 0 1 0 ) ( 1 1 0 ) a 0 0 0 1 1\n( 0 0 0 ) ( 0 0 1 ) ( 0 1 1 ) a 0 0 0 1 1\n"
+        "( 0 0 0 ) ( 1 0 0 ) ( 1 0 1 ) a 0 0 0 1 1\n}\n";
     const MapFile m = make_map(flat + collinear + open + box_brush(0, 0, 0, 8, 8, 8, {"gb_floor"}));
     const CollisionBuild c = build_collision(m, MaterialDb{});
     set_warning_capture(nullptr);
@@ -128,14 +134,15 @@ TEST_CASE("brushes: redundant and duplicate planes are dropped") {
 TEST_CASE("brushes: contents from textures") {
     MaterialDb db;
     db.load(fs::path(GRIM_SOURCE_DIR) / "content/defs/materials.gdf");
-    const std::string world = box_brush(0, 0, 0, 64, 64, 64, {"*water1"}) +                 // water
-                              box_brush(100, 0, 0, 164, 64, 64, {"*slime0"}) +              // slime
-                              box_brush(200, 0, 0, 264, 64, 64, {"clip"}) +                 // player clip
-                              box_brush(300, 0, 0, 364, 64, 64, {"gb_wall", "sky_dusk", "gb_wall", "gb_wall", "gb_wall", "gb_wall"}) +
-                              box_brush(400, 0, 0, 464, 64, 64, {"hint", "skip", "hint", "hint", "hint", "hint"}) +
-                              box_brush(500, 0, 0, 564, 64, 64, {"nodraw"}) +
-                              box_brush(600, 0, 0, 664, 64, 64, {"*water1", "skip", "*water1", "*water1", "*water1", "*water1"}) +
-                              box_brush(700, 0, 0, 764, 64, 64, {"gb_wall", "*water1", "gb_wall", "gb_wall", "gb_wall", "gb_wall"});
+    const std::string world =
+        box_brush(0, 0, 0, 64, 64, 64, {"*water1"}) +     // water
+        box_brush(100, 0, 0, 164, 64, 64, {"*slime0"}) +  // slime
+        box_brush(200, 0, 0, 264, 64, 64, {"clip"}) +     // player clip
+        box_brush(300, 0, 0, 364, 64, 64, {"gb_wall", "sky_dusk", "gb_wall", "gb_wall", "gb_wall", "gb_wall"}) +
+        box_brush(400, 0, 0, 464, 64, 64, {"hint", "skip", "hint", "hint", "hint", "hint"}) +
+        box_brush(500, 0, 0, 564, 64, 64, {"nodraw"}) +
+        box_brush(600, 0, 0, 664, 64, 64, {"*water1", "skip", "*water1", "*water1", "*water1", "*water1"}) +
+        box_brush(700, 0, 0, 764, 64, 64, {"gb_wall", "*water1", "gb_wall", "gb_wall", "gb_wall", "gb_wall"});
     const CollisionBuild c = build_collision(make_map(world), db);
     const auto& br = c.models[0].brushes;
     REQUIRE(br.size() == 7);  // the hint/skip brush is excluded
@@ -143,9 +150,9 @@ TEST_CASE("brushes: contents from textures") {
     CHECK(br[1].contents == gb::kContentsSlime);
     CHECK(br[2].contents == gb::kContentsPlayerClip);
     CHECK(br[3].contents == (gb::kContentsSolid | gb::kContentsSky));
-    CHECK(br[4].contents == gb::kContentsSolid);   // nodraw
-    CHECK(br[5].contents == gb::kContentsWater);   // skip faces ignored
-    CHECK(br[6].contents == gb::kContentsSolid);   // mixed: solid
+    CHECK(br[4].contents == gb::kContentsSolid);  // nodraw
+    CHECK(br[5].contents == gb::kContentsWater);  // skip faces ignored
+    CHECK(br[6].contents == gb::kContentsSolid);  // mixed: solid
     CHECK(c.excluded == 1);
 }
 
@@ -153,17 +160,16 @@ TEST_CASE("brushes: entity roles, model numbering and entity contents") {
     const std::string ents =
         "{\n\"classname\" \"func_detail\"\n" + box_brush(0, 0, 0, 8, 8, 8, {"crate1"}) + "}\n" +
         "{\n\"classname\" \"func_door\"\n" + box_brush(0, 0, 0, 16, 64, 128, {"door_wood1"}) + "}\n" +
-        "{\n\"classname\" \"info_player_start\"\n\"origin\" \"0 0 40\"\n}\n" +
-        "{\n\"classname\" \"func_group\"\n" + box_brush(20, 0, 0, 28, 8, 8, {"gb_wall"}) + "}\n" +
-        "{\n\"classname\" \"trigger_hurt\"\n" + box_brush(0, 0, 0, 64, 64, 64, {"trigger"}) + "}\n" +
-        "{\n\"classname\" \"func_ladder\"\n" + box_brush(0, 0, 0, 8, 64, 128, {"ladder1"}) + "}\n" +
-        "{\n\"classname\" \"func_nexus\"\n" + box_brush(0, 0, 0, 64, 64, 64, {"trigger"}) + "}\n" +
-        "{\n\"classname\" \"func_buyzone\"\n" + box_brush(0, 0, 0, 64, 64, 64, {"trigger"}) + "}\n" +
-        "{\n\"classname\" \"func_illusionary\"\n" + box_brush(0, 0, 0, 64, 64, 64, {"gb_wall"}) + "}\n" +
-        "{\n\"classname\" \"func_detail_illusionary\"\n" + box_brush(0, 0, 0, 64, 64, 64, {"gb_wall"}) + "}\n" +
-        "{\n\"classname\" \"func_water\"\n" + box_brush(0, 0, 0, 64, 64, 64, {"*water1"}) + "}\n" +
-        "{\n\"classname\" \"func_plat\"\n" + box_brush(0, 0, 0, 64, 64, 8, {"gb_trim"}) +
-        box_brush(0, 0, 32, 16, 16, 48, {"origin"}) + "}\n";
+        "{\n\"classname\" \"info_player_start\"\n\"origin\" \"0 0 40\"\n}\n" + "{\n\"classname\" \"func_group\"\n" +
+        box_brush(20, 0, 0, 28, 8, 8, {"gb_wall"}) + "}\n" + "{\n\"classname\" \"trigger_hurt\"\n" +
+        box_brush(0, 0, 0, 64, 64, 64, {"trigger"}) + "}\n" + "{\n\"classname\" \"func_ladder\"\n" +
+        box_brush(0, 0, 0, 8, 64, 128, {"ladder1"}) + "}\n" + "{\n\"classname\" \"func_nexus\"\n" +
+        box_brush(0, 0, 0, 64, 64, 64, {"trigger"}) + "}\n" + "{\n\"classname\" \"func_buyzone\"\n" +
+        box_brush(0, 0, 0, 64, 64, 64, {"trigger"}) + "}\n" + "{\n\"classname\" \"func_illusionary\"\n" +
+        box_brush(0, 0, 0, 64, 64, 64, {"gb_wall"}) + "}\n" + "{\n\"classname\" \"func_detail_illusionary\"\n" +
+        box_brush(0, 0, 0, 64, 64, 64, {"gb_wall"}) + "}\n" + "{\n\"classname\" \"func_water\"\n" +
+        box_brush(0, 0, 0, 64, 64, 64, {"*water1"}) + "}\n" + "{\n\"classname\" \"func_plat\"\n" +
+        box_brush(0, 0, 0, 64, 64, 8, {"gb_trim"}) + box_brush(0, 0, 32, 16, 16, 48, {"origin"}) + "}\n";
     MaterialDb db;
     db.load(fs::path(GRIM_SOURCE_DIR) / "content/defs/materials.gdf");
     const MapFile m = make_map(box_brush(-512, -512, -16, 512, 512, 0, {"gb_floor"}), ents);
@@ -182,8 +188,8 @@ TEST_CASE("brushes: entity roles, model numbering and entity contents") {
     CHECK(world[0].contents == gb::kContentsSolid);
     CHECK(world[1].contents == (gb::kContentsSolid | gb::kContentsDetail));
     CHECK(world[2].contents == gb::kContentsSolid);
-    const char* expect_class[] = {"func_door", "trigger_hurt", "func_ladder", "func_nexus", "func_buyzone",
-                                  "func_illusionary", "func_water", "func_plat"};
+    const char* expect_class[] = {"func_door",    "trigger_hurt",     "func_ladder", "func_nexus",
+                                  "func_buyzone", "func_illusionary", "func_water",  "func_plat"};
     for (size_t k = 1; k < c.models.size(); ++k) CHECK(c.models[k].classname == expect_class[k - 1]);
     CHECK(c.models[1].brushes[0].contents == gb::kContentsSolid);
     CHECK(c.models[2].brushes[0].contents == gb::kContentsTrigger);

@@ -131,6 +131,24 @@ TEST_CASE("FixedTimestep accumulates, steps and clamps") {
     CHECK_FALSE(fast.step());
 }
 
+// Regression (review of the game client): the listen server consumes at most
+// 8 ticks per frame of up to 0.25 s, so below ~8 FPS the backlog grew without
+// bound and was fast-forwarded later. drop_whole_steps() discards it.
+TEST_CASE("FixedTimestep drops a backlog but keeps the partial step") {
+    FixedTimestep ts;
+    CHECK(ts.drop_whole_steps() == 0);
+    for (int frame = 0; frame < 4; ++frame) {
+        ts.accumulate(0.25);  // 16 ticks per frame, 8 consumed
+        for (int i = 0; i < 8; ++i) (void)ts.step();
+    }
+    CHECK(ts.accumulator() >= 32 * kTickSeconds - 1e-9);  // the backlog the client had
+    ts.accumulate(kTickSeconds * 0.25);
+    CHECK(ts.drop_whole_steps() == 32);
+    CHECK_FALSE(ts.step());
+    CHECK(ts.alpha() == doctest::Approx(0.25f));
+    CHECK(ts.tick() == 32);  // dropped steps are not ticks
+}
+
 // ---------------------------------------------------------------------------
 // Jobs
 // ---------------------------------------------------------------------------
@@ -455,9 +473,8 @@ TEST_CASE("Result::value on an error asserts") {
 // ---------------------------------------------------------------------------
 
 TEST_CASE("command line flags, values and +commands") {
-    const char* argv[] = {"spellstrike", "-dev",     "-basedir", "../base", "+map",  "gb_sandbox", "-width",
-                          "1280",        "+set",     "name",     "Two Words", "+bind", "x",          "-5",
-                          "+quit"};
+    const char* argv[] = {"spellstrike", "-dev", "-basedir",  "../base", "+map", "gb_sandbox", "-width", "1280",
+                          "+set",        "name", "Two Words", "+bind",   "x",    "-5",         "+quit"};
     cmdline_init(static_cast<int>(GRIM_ARRAY_COUNT(argv)), argv);
     CHECK(cmdline_argc() == 15);
     CHECK(cmdline_has("-dev"));
@@ -563,9 +580,7 @@ TEST_CASE("profile counters accumulate per frame") {
     {
         GRIM_PROFILE_SCOPE("noop");  // at most one zone macro per C++ scope
     }
-    {
-        GRIM_PROFILE_FUNCTION();
-    }
+    { GRIM_PROFILE_FUNCTION(); }
     GRIM_PROFILE_FRAME_MARK();
 
     grim_test::LogCapture log;

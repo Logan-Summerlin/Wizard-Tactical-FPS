@@ -12,9 +12,9 @@ namespace game {
 
 using grim::f32;
 using grim::f64;
-using grim::i64;
 using grim::i16;
 using grim::i32;
+using grim::i64;
 using grim::i8;
 using grim::u16;
 using grim::u32;
@@ -28,29 +28,29 @@ using grim::usize;
 inline constexpr u32 kGameSimVersion = 1;
 
 // ---- Capacities (PROJECT_PLAN 5.6) ------------------------------------------------
-inline constexpr u32 kMaxEntities = 2048;       // EntityHandle index is 11 bits
-inline constexpr u32 kMaxPlayers = 32;          // humans + bots (player slots 0..31)
-inline constexpr u32 kMaxMovers = 128;          // func_door / func_plat / func_portcullis
-inline constexpr u32 kMaxTriggers = 256;        // trigger_*, func_buyzone, func_nexus, func_water
-inline constexpr u32 kMaxDummies = 64;          // info_target_dummy
-inline constexpr u32 kMaxBreakables = 128;      // func_breakable (and other health brushes)
-inline constexpr u32 kMaxProjectiles = 512;     // Spike D projectiles
-inline constexpr u32 kMaxLights = 256;          // switchable lights + light_style_controller
-inline constexpr u32 kMaxSpawnPoints = 64;      // info_player_* (all teams)
-inline constexpr u32 kMaxInventory = 8;         // items carried by one player
-inline constexpr u32 kMaxNames = 512;           // distinct targetname/target strings per map
-inline constexpr u32 kMaxNameLength = 64;       // including the terminator
-inline constexpr u32 kMaxPlayerNameLength = 32; // including the terminator
-inline constexpr u32 kMaxCmdQueue = 32;         // queued UserCmds per player
-inline constexpr u32 kMaxCmdsPerTick = 8;       // commands one player may run in one server tick
-inline constexpr u32 kMaxEventsPerTick = 512;   // GameEvents per tick (overflow is dropped + counted)
+inline constexpr u32 kMaxEntities = 2048;        // EntityHandle index is 11 bits
+inline constexpr u32 kMaxPlayers = 32;           // humans + bots (player slots 0..31)
+inline constexpr u32 kMaxMovers = 128;           // func_door / func_plat / func_portcullis
+inline constexpr u32 kMaxTriggers = 256;         // trigger_*, func_buyzone, func_nexus, func_water
+inline constexpr u32 kMaxDummies = 64;           // info_target_dummy
+inline constexpr u32 kMaxBreakables = 128;       // func_breakable (and other health brushes)
+inline constexpr u32 kMaxProjectiles = 512;      // Spike D projectiles
+inline constexpr u32 kMaxLights = 256;           // switchable lights + light_style_controller
+inline constexpr u32 kMaxSpawnPoints = 64;       // info_player_* (all teams)
+inline constexpr u32 kMaxInventory = 8;          // items carried by one player
+inline constexpr u32 kMaxNames = 512;            // distinct targetname/target strings per map
+inline constexpr u32 kMaxNameLength = 64;        // including the terminator
+inline constexpr u32 kMaxPlayerNameLength = 32;  // including the terminator
+inline constexpr u32 kMaxCmdQueue = 32;          // queued UserCmds per player
+inline constexpr u32 kMaxCmdsPerTick = 8;        // commands one player may run in one server tick
+inline constexpr u32 kMaxEventsPerTick = 512;    // GameEvents per tick (overflow is dropped + counted)
 
 // ---- Teams ----------------------------------------------------------------------
 // Values match the FGD "team" key (func_buyzone, info_nav_hint).
 enum Team : u8 {
-    kTeamNone = 0,       // sandbox / free-for-all / spectators
-    kTeamCovenant = 1,   // Ashen Covenant (attackers)
-    kTeamWardens = 2,    // Lantern Wardens (defenders)
+    kTeamNone = 0,      // sandbox / free-for-all / spectators
+    kTeamCovenant = 1,  // Ashen Covenant (attackers)
+    kTeamWardens = 2,   // Lantern Wardens (defenders)
     kTeamCount = 3,
 };
 

@@ -37,7 +37,9 @@ struct StreamFixture : AudioFixture {
         add_wav("sounds/beep.wav", sine(kTrackFrames, 1000.0, kRate, 0.5), 1, kRate);
         start();
     }
-    float left(grim::u32 frame) const { return static_cast<float>(track[(frame % kTrackFrames) * 2]) * (1.0f / 32768.0f); }
+    float left(grim::u32 frame) const {
+        return static_cast<float>(track[(frame % kTrackFrames) * 2]) * (1.0f / 32768.0f);
+    }
     float right(grim::u32 frame) const {
         return static_cast<float>(track[(frame % kTrackFrames) * 2 + 1]) * (1.0f / 32768.0f);
     }

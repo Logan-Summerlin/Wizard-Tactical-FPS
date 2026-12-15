@@ -95,7 +95,8 @@ TEST_CASE("cube faces: README source faces become engine-direction API faces") {
     for (int f = 0; f < 6; ++f) {
         api[f].resize(kSize * kSize);
         for (int i = 0; i < kSize * kSize; ++i) {
-            api[f][static_cast<size_t>(i)] = dst_bytes[f][static_cast<size_t>(i) * 4] | (dst_bytes[f][static_cast<size_t>(i) * 4 + 1] << 8);
+            api[f][static_cast<size_t>(i)] =
+                dst_bytes[f][static_cast<size_t>(i) * 4] | (dst_bytes[f][static_cast<size_t>(i) * 4 + 1] << 8);
         }
     }
 

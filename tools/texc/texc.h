@@ -61,7 +61,7 @@ struct Image {
     int width = 0;
     int height = 0;
     std::vector<uint8_t> rgba;
-    int source_channels = 4;   // channels in the source file (1 = grayscale)
+    int source_channels = 4;  // channels in the source file (1 = grayscale)
 
     uint8_t* px(int x, int y) { return rgba.data() + pixel_index(x, y, width) * 4; }
     const uint8_t* px(int x, int y) const { return rgba.data() + pixel_index(x, y, width) * 4; }
@@ -81,13 +81,13 @@ enum class Format { Auto, BC1, BC3, BC4, RGBA8, R8 };
 struct Options {
     Format format = Format::Auto;
     int max_size = 2048;
-    int palette = -1;              // -1 = default (256 for colour textures), 0 = no quantisation
+    int palette = -1;  // -1 = default (256 for colour textures), 0 = no quantisation
     bool dither = false;
     bool mip_palette = true;
     bool mips = true;
-    bool alpha_test = false;       // forced on by --alpha-test or a '{' prefix
+    bool alpha_test = false;  // forced on by --alpha-test or a '{' prefix
     bool fullbright = false;
-    int linear = -1;               // -1 auto from the name, 0 sRGB, 1 linear data
+    int linear = -1;  // -1 auto from the name, 0 sRGB, 1 linear data
     int bc_level = 16;
 };
 
@@ -96,12 +96,12 @@ struct Texture {
     grim::gtex::Header header{};
     std::vector<std::vector<std::vector<uint8_t>>> data;
     Format format = Format::BC1;
-    int palette_colors = 0;        // colours actually used (0 when not quantised)
+    int palette_colors = 0;  // colours actually used (0 when not quantised)
     std::vector<std::string> warnings;
 };
 
 // -- Images ---------------------------------------------------------------------
-Image load_image(const std::string& path);                  // PNG/TGA/... via stb_image
+Image load_image(const std::string& path);  // PNG/TGA/... via stb_image
 float srgb_to_linear(uint8_t v);
 uint8_t linear_to_srgb(float v);
 ImageF to_float(const Image& img, bool srgb);
@@ -126,8 +126,8 @@ int mip_count_for(int w, int h);
 
 // -- Palette ----------------------------------------------------------------------
 struct Palette {
-    std::vector<std::array<float, 3>> linear;   // linear RGB
-    std::vector<std::array<uint8_t, 3>> srgb;   // the colours written to texels
+    std::vector<std::array<float, 3>> linear;  // linear RGB
+    std::vector<std::array<uint8_t, 3>> srgb;  // the colours written to texels
 };
 // Median cut in linear RGB + k-means refinement over the opaque texels of
 // every image. When the images already use <= max_colors colours the palette
@@ -135,7 +135,7 @@ struct Palette {
 Palette build_palette(const std::vector<const Image*>& images, int max_colors);
 // Maps every texel's RGB to its nearest palette entry (alpha untouched).
 void apply_palette(Image& img, const Palette& pal, bool dither);
-size_t count_colors(const Image& img);   // distinct RGB triples
+size_t count_colors(const Image& img);  // distinct RGB triples
 
 // -- Cube maps -------------------------------------------------------------------
 // Reorients the six sky faces (ft, bk, lf, rt, up, dn) into gtex face order

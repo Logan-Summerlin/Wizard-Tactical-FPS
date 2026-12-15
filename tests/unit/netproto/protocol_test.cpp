@@ -9,6 +9,7 @@
 #include <memory>
 #include <vector>
 
+#include "engine/core/bit_equal.h"
 #include "engine/core/rng.h"
 #include "game/shared/net_snapshot.h"
 #include "netproto_test_util.h"
@@ -319,7 +320,7 @@ TEST_CASE("protocol: snapshot deltas against random bases decode to the new set"
         CHECK(out->header.delta_tick == in.header.delta_tick);
         CHECK(out->header.events_complete_tick == 999);
         CHECK(out->player.command_number == ps.command_number);
-        CHECK(std::memcmp(&out->player.pm, &ps.pm, sizeof(PmoveState)) == 0);
+        CHECK(grim::bit_equal(out->player.pm, ps.pm));
         check_same_set(decoded.data(), out->entity_count, quantised(next));
         // The encoder's frame record equals the new set.
         REQUIRE(res.frame_count == next.size());
@@ -346,7 +347,8 @@ TEST_CASE("protocol: snapshot budget defers entities consistently") {
         in.header.gamestate_id = 1;
         in.header.tick = 100 + rounds;
         in.header.delta_tick = rounds ? 100 + rounds - 1 : 0;
-        std::vector<SnapshotEntity> server_base(frame.begin(), frame.begin() + (rounds ? static_cast<long>(client.size()) : 0));
+        std::vector<SnapshotEntity> server_base(frame.begin(),
+                                                frame.begin() + (rounds ? static_cast<long>(client.size()) : 0));
         in.base_entities = grim::Span<const SnapshotEntity>(server_base.data(), server_base.size());
         in.entities = grim::Span<const SnapshotEntity>(next.data(), next.size());
         in.baselines = baselines.get();

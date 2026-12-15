@@ -1,13 +1,25 @@
-# Continuous integration (ADR-0012). Every row of the ADR's CI table:
-#   - Linux GCC 13 (GL backend): build, unit + golden tests, design-tool checks
-#   - Linux Clang 18: build, unit + golden tests
-#   - Linux GCC with ASan + UBSan: unit + golden tests
+# Continuous integration (ADR-0012, ADR-0014; docs/design/quality.md). Rows:
+#   Per push / pull request:
+#   - lint: clang-format, clang-tidy on the changed TUs, architecture rules,
+#     suppression reasons, golden/gate trailers, Python tool tests, design
+#     docs and arsenal, shader freshness
+#   - Linux GCC 13, Clang 18, GCC ASan + UBSan: build, unit + golden + fuzz replay tests
 #   - Linux dedicated server only (no client libraries)
 #   - Linux MinGW-w64: syntax-only compile of the Windows/D3D11 code paths
 #   - Windows MSVC 2022 (D3D11 backend): build, unit tests
+#   - fuzz-short: every libFuzzer target for 20 s (Clang 18, ASan + UBSan)
 #   - Content: fetch external tools, build all content (maps through the
-#     ericw-tools bridge), GDF/arsenal/design-doc checks, shader freshness
-#   - Nightly: rendering smoke + timedemo under Xvfb / Mesa llvmpipe
+#     ericw-tools bridge), validate maps and the pack
+#   Nightly (schedule) and on demand (workflow_dispatch):
+#   - nightly-render: render regression (render_check.py), client smoke test
+#     with timedemo, replay goldens on the compiled maps, a 10-minute server
+#     soak (Xvfb + Mesa llvmpipe)
+#   - nightly-tsan: ThreadSanitizer tests, spike_netsim and the dedicated
+#     server with live bots
+#   - nightly-coverage, nightly-fuzz (10 min per target), nightly-bench
+#     (informational: timings on shared runners are not gates)
+# LLVM 18 (clang, clang-tidy, clang-format, compiler-rt, llvm-cov) is
+# installed on every Linux runner that uses it, matching the pinned presets.
 # Performance gates run on the hardware lab only, never here
 # (docs/design/hardware-lab.md).
 name: ci
@@ -17,7 +29,7 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    - cron: "17 3 * * *"   # nightly smoke
+    - cron: "17 3 * * *"   # nightly jobs
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -43,7 +55,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            ninja-build ccache clang-18 \
+            ninja-build ccache clang-18 llvm-18 libclang-rt-18-dev \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
             libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
             libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev
@@ -98,7 +110,19 @@ jobs:
       - name: Configure
         run: cmake --preset windows-msvc
       - name: Build
-        run: cmake --build --preset windows-msvc --parallel
+        shell: pwsh
+        run: |
+          cmake --build --preset windows-msvc --parallel 2>&1 | Tee-Object -FilePath build-msvc.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: No MSVC warnings (compiler, command line, linker)
+        # /WX already turns C#### into errors; this also catches D#### command-line and LNK####
+        # warnings, which /WX does not cover (quality.md section 1: 0 warnings on MSVC).
+        shell: pwsh
+        run: |
+          $w = Select-String -Path build-msvc.log -Pattern "warning [A-Z]+\d{4}" | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique
+          Write-Output "MSVC warnings: $($w.Count)"
+          $w | ForEach-Object { Write-Output $_ }
+          if ($w.Count -gt 0) { exit 1 }
       - name: Unit tests
         run: ctest --preset windows-msvc -j 2
 
@@ -136,8 +160,93 @@ jobs:
           path: build/linux-server/base
           retention-days: 7
 
-  smoke:
-    name: nightly render smoke (Xvfb + llvmpipe)
+  lint:
+    name: lint (format, tidy, arch, suppressions, goldens, tool tests)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # check_goldens and tidy --changed need the pushed range
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build clang-18 clang-tidy-18 clang-format-18 clang-tools-18 llvm-18 libclang-rt-18-dev \
+            python3-numpy python3-pil \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
+            libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev
+      - name: Range
+        id: range
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          else
+            base="${{ github.event.before }}"
+          fi
+          # A new branch (all-zero "before") or a force push: compare with main.
+          if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            base=$(git merge-base origin/main HEAD 2>/dev/null || git rev-parse HEAD~1)
+          fi
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+      - name: clang-format (whole tree)
+        run: python3 tools/ci/format.py --check --clang-format clang-format-18
+      - name: Architecture rules
+        run: python3 tools/ci/check_arch.py
+      - name: Suppression reasons
+        run: python3 tools/ci/check_suppressions.py
+      - name: Golden and gate trailers
+        run: python3 tools/ci/check_goldens.py --base "${{ steps.range.outputs.base }}" --head "${{ github.sha }}"
+      - name: Python tool tests
+        run: python3 -m unittest discover -s tools/ci/tests
+      - name: Design documents and arsenal
+        run: |
+          python3 tools/design/check_arsenal.py
+          python3 tools/design/update_docs.py --check
+      - name: Configure Clang 18 (compile_commands.json for clang-tidy)
+        run: >
+          cmake --preset linux-clang -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18
+          -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+      - name: clang-tidy (changed TUs and their includers)
+        run: >
+          python3 tools/ci/tidy.py --build build/linux-clang -j 4 --changed
+          --base "${{ steps.range.outputs.base }}" --clang-tidy clang-tidy-18
+
+  fuzz-short:
+    name: fuzz (20 s per target)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build ccache clang-18 llvm-18 libclang-rt-18-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
+            libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev
+      - name: ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-linux-fuzz-${{ github.sha }}
+          restore-keys: ccache-linux-fuzz-
+      - name: Configure
+        run: cmake --preset linux-fuzz -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Build the fuzz targets
+        run: |
+          targets=$(cmake --build build/linux-fuzz --target help | sed -n 's/^\(grim_fuzz_[a-z0-9_]*\):.*/\1/p' | sort -u)
+          cmake --build build/linux-fuzz -j 4 $(for t in $targets; do printf -- '--target %s ' "$t"; done)
+      - name: Fuzz
+        run: python3 tools/ci/fuzz.py --build build/linux-fuzz --seconds 20 --jobs 4 --json build/linux-fuzz/fuzz.json
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fuzz-crashes
+          path: build/linux-fuzz/fuzz/crashes
+          retention-days: 14
+
+  nightly-render:
+    name: nightly render, smoke, replay, soak (Xvfb + llvmpipe)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     steps:
@@ -149,7 +258,7 @@ jobs:
             ninja-build xvfb mesa-utils libgl1-mesa-dri python3-numpy python3-pil \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
             libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev
       - name: Fetch external tools
         run: python3 tools/fetch_tools.py --only ericw
       - name: Build
@@ -157,13 +266,135 @@ jobs:
           cmake --preset linux-gcc
           cmake --build --preset linux-gcc -j 4
           cmake --build build/linux-gcc --target content
-      - name: Smoke test and timedemo
+      - name: Render regression
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
-        run: xvfb-run -a -s "-screen 0 1280x720x24" python3 tools/ci/smoke.py --build build/linux-gcc
+        run: >
+          xvfb-run -a -s "-screen 0 1280x720x24"
+          python3 tools/ci/render_check.py --build build/linux-gcc --json build/linux-gcc/render_check.json
+      - name: Smoke test and timedemo
+        if: always()
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: >
+          xvfb-run -a -s "-screen 0 1280x720x24"
+          python3 tools/ci/smoke.py --build build/linux-gcc --json build/linux-gcc/smoke.json
+      - name: Replay goldens (scenarios and the compiled maps)
+        if: always()
+        run: python3 tools/ci/replay.py --build build/linux-gcc --json build/linux-gcc/replay.json
+      - name: Server soak (10 minutes, bots, map cycle)
+        if: always()
+        run: >
+          python3 tools/ci/soak.py --build build/linux-gcc --base build/linux-gcc/base --minutes 10
+          --json build/linux-gcc/soak.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: smoke-results
-          path: build/linux-gcc/smoke
+          name: nightly-render
+          path: |
+            build/linux-gcc/render_check
+            build/linux-gcc/smoke
+            build/linux-gcc/*.json
           retention-days: 14
+
+  nightly-tsan:
+    name: nightly ThreadSanitizer (tests, netsim, live bots)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build clang-18 llvm-18 libclang-rt-18-dev \
+            python3-numpy python3-pil \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
+            libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev
+      - name: Fetch external tools
+        run: python3 tools/fetch_tools.py --only ericw
+      - name: Content (maps for the live-bot run)
+        run: |
+          cmake --preset linux-server
+          cmake --build --preset linux-server -j 4 --target texc modelc grimc pakc
+          python3 tools/build_content.py --bin build/linux-server/bin --out build/linux-gcc/base -j 4
+      - name: TSan tests, spike_netsim, dedicated server with bots
+        run: python3 tools/dev.py test-tsan --preset linux-gcc -j 4 --json build/tsan.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightly-tsan
+          path: build/tsan.json
+          retention-days: 14
+
+  nightly-coverage:
+    name: nightly coverage (Clang 18)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build clang-18 llvm-18 libclang-rt-18-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
+            libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev
+      - name: Coverage
+        run: python3 tools/dev.py coverage -j 4 --json build/coverage-dev.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage
+          path: |
+            build/linux-coverage/coverage
+            build/coverage-dev.json
+          retention-days: 14
+
+  nightly-fuzz:
+    name: nightly fuzz (10 min per target)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build clang-18 llvm-18 libclang-rt-18-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
+            libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev
+      - name: Fuzz
+        run: python3 tools/dev.py test-fuzz --seconds 600 -j 8 --json build/fuzz-dev.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightly-fuzz
+          path: |
+            build/linux-fuzz/fuzz/crashes
+            build/linux-fuzz/fuzz/merged
+            build/fuzz-dev.json
+          retention-days: 14
+
+  nightly-bench:
+    name: nightly benchmarks (informational)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
+            libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev
+      - name: Benchmarks against the committed baseline
+        run: python3 tools/dev.py benchmark -j 4 --json build/bench-dev.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench
+          path: build/bench-dev.json
+          retention-days: 30

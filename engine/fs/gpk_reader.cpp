@@ -142,7 +142,8 @@ Status GpkReader::validate() {
     // yields a NUL-terminated string inside the block.
     if (h.names_offset > size || h.names_size > size - h.names_offset) {
         return make_error(ErrorCode::Corrupt, "names block (offset %llu, %llu bytes) outside the file",
-                          static_cast<unsigned long long>(h.names_offset), static_cast<unsigned long long>(h.names_size));
+                          static_cast<unsigned long long>(h.names_offset),
+                          static_cast<unsigned long long>(h.names_size));
     }
     const char* names = reinterpret_cast<const char*>(data_ + h.names_offset);
     if (h.file_count > 0 && (h.names_size == 0 || names[h.names_size - 1] != '\0')) {
@@ -182,7 +183,8 @@ Status GpkReader::validate() {
         // Order (binary search) and uniqueness inside equal-hash runs.
         if (i > 0) {
             const u64 prev = toc[i - 1].path_hash;
-            if (e.path_hash < prev) return make_error(ErrorCode::Corrupt, "entry %u: TOC is not sorted by path hash", i);
+            if (e.path_hash < prev)
+                return make_error(ErrorCode::Corrupt, "entry %u: TOC is not sorted by path hash", i);
             if (e.path_hash != prev) {
                 run_start = i;
             } else {
@@ -206,8 +208,8 @@ Status GpkReader::validate() {
                                   e.stored_size, e.size);
             }
         } else if (e.stored_size != e.size) {
-            return make_error(ErrorCode::Corrupt, "entry %u ('%.64s'): stored size %u != size %u", i, name, e.stored_size,
-                              e.size);
+            return make_error(ErrorCode::Corrupt, "entry %u ('%.64s'): stored size %u != size %u", i, name,
+                              e.stored_size, e.size);
         }
     }
 

@@ -23,16 +23,16 @@ struct ValidateOptions {
     u64 max_map_bytes = 48ull * 1024 * 1024;
     u32 max_lightmap_pages = 8;
     u32 max_entities = 512;
-    double light_floor = 0.12 * 128.0;   // lightmap byte value
-    double max_dark_percent = 1.0;       // hard failure above this share of dark luxels
+    double light_floor = 0.12 * 128.0;  // lightmap byte value
+    double max_dark_percent = 1.0;      // hard failure above this share of dark luxels
 };
 
 struct GbspReport {
     // Statistics shared by info and validate.
     size_t file_bytes = 0;
-    size_t map_memory_bytes = 0;      // file copy + PVS (BspMap::memory_bytes)
-    size_t gpu_lightmap_bytes = 0;    // pages as RGBA8
-    size_t gpu_geometry_bytes = 0;    // vertex + index buffers
+    size_t map_memory_bytes = 0;    // file copy + PVS (BspMap::memory_bytes)
+    size_t gpu_lightmap_bytes = 0;  // pages as RGBA8
+    size_t gpu_geometry_bytes = 0;  // vertex + index buffers
     u32 static_pages = 0, dynamic_pages = 0;
     u32 entities = 0;
     double avg_visible_clusters = 0, avg_visible_percent = 0;
@@ -42,7 +42,7 @@ struct GbspReport {
     double min_luxel = 0, mean_luxel = 0;
     u32 spawns = 0, spawns_in_solid = 0;
     double spawn_visible_percent = 100.0;  // average PVS share visible from spawn clusters
-    std::vector<std::string> failures;  // hard failures (validate)
+    std::vector<std::string> failures;     // hard failures (validate)
     std::vector<std::string> notes;
 };
 

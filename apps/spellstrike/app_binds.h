@@ -17,9 +17,9 @@
 
 namespace app {
 
-void binds_init();                         // registers the commands
+void binds_init();                                   // registers the commands
 bool binds_set(grim::Key key, const char* command);  // nullptr/"" unbinds
-const char* binds_get(grim::Key key);      // nullptr when unbound
+const char* binds_get(grim::Key key);                // nullptr when unbound
 void binds_clear();
 // Runs the binding of a key transition. Returns true if a command ran.
 bool binds_key_event(grim::Key key, bool down);

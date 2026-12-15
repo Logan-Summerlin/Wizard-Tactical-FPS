@@ -542,8 +542,9 @@ struct Spawner {
             zone(i, TriggerKind::BuyZone);
         } else if (cls == "func_nexus") {
             zone(i, TriggerKind::Nexus);
-        } else if (cls == "func_detail" || starts_with(cls, "func_detail_") || cls == "func_group") {
-            // Part of the world model.
+        } else if (cls == "func_detail" || starts_with(cls, "func_detail_") || cls == "func_group" ||
+                   cls == "light_environment") {
+            // Part of the world model (func_detail, func_group); baked sun and sky dome (light_environment).
         } else if (cls == "trigger_hurt") {
             trigger_hurt(i);
         } else if (cls == "trigger_push") {
@@ -554,8 +555,6 @@ struct Spawner {
             light(i, "light");
         } else if (cls == "light_spot") {
             light(i, "light_spot");
-        } else if (cls == "light_environment") {
-            // Baked sun and sky dome.
         } else if (cls == "light_style_controller") {
             light_controller(i);
         } else if (cls == "env_glow") {

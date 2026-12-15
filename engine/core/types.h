@@ -100,8 +100,8 @@ static_assert(sizeof(void*) == 8, "64-bit targets only (PROJECT_PLAN 3.1)");
 // ---------------------------------------------------------------------------
 // Engine-wide constants
 // ---------------------------------------------------------------------------
-inline constexpr i32 kTickRate = 64;                     // simulation ticks per second
-inline constexpr f64 kTickSeconds = 1.0 / 64.0;          // 15.625 ms
+inline constexpr i32 kTickRate = 64;             // simulation ticks per second
+inline constexpr f64 kTickSeconds = 1.0 / 64.0;  // 15.625 ms
 inline constexpr f32 kTickSecondsF = 1.0f / 64.0f;
 
 inline constexpr usize kKiB = 1024;
@@ -123,8 +123,7 @@ AssertHandler set_assert_handler(AssertHandler handler);
 namespace detail {
 
 void assert_failed(const char* file, int line, const char* expression);
-void assert_failed_fmt(const char* file, int line, const char* expression, const char* fmt, ...)
-    GRIM_PRINTF_FMT(4, 5);
+void assert_failed_fmt(const char* file, int line, const char* expression, const char* fmt, ...) GRIM_PRINTF_FMT(4, 5);
 bool verify_failed(const char* file, int line, const char* expression);  // always returns false
 [[noreturn]] void unreachable_reached(const char* file, int line);
 
@@ -139,8 +138,8 @@ char (&array_count_helper(T (&)[N]))[N];
 
 #if defined(GRIM_DISABLE_ASSERTS)
 #define GRIM_ASSERTS_ENABLED 0
-#define GRIM_ASSERT(cond) \
-    do {                  \
+#define GRIM_ASSERT(cond)   \
+    do {                    \
         (void)sizeof(cond); \
     } while (0)
 #define GRIM_ASSERTF(cond, ...) \
@@ -150,17 +149,17 @@ char (&array_count_helper(T (&)[N]))[N];
 #define GRIM_VERIFY(cond) (!!(cond))
 #else
 #define GRIM_ASSERTS_ENABLED 1
-#define GRIM_ASSERT(cond)                                                    \
-    do {                                                                     \
-        if (!(cond)) [[unlikely]] {                                          \
-            ::grim::detail::assert_failed(__FILE__, __LINE__, #cond);        \
-        }                                                                    \
+#define GRIM_ASSERT(cond)                                             \
+    do {                                                              \
+        if (!(cond)) [[unlikely]] {                                   \
+            ::grim::detail::assert_failed(__FILE__, __LINE__, #cond); \
+        }                                                             \
     } while (0)
-#define GRIM_ASSERTF(cond, ...)                                                       \
-    do {                                                                              \
-        if (!(cond)) [[unlikely]] {                                                   \
+#define GRIM_ASSERTF(cond, ...)                                                        \
+    do {                                                                               \
+        if (!(cond)) [[unlikely]] {                                                    \
             ::grim::detail::assert_failed_fmt(__FILE__, __LINE__, #cond, __VA_ARGS__); \
-        }                                                                             \
+        }                                                                              \
     } while (0)
 #define GRIM_VERIFY(cond) ((cond) ? true : ::grim::detail::verify_failed(__FILE__, __LINE__, #cond))
 #endif

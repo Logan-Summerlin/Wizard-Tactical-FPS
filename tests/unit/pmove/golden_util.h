@@ -65,7 +65,8 @@ struct GoldenRecord {
 inline std::string golden_format_vec(grim::Vec3 v) {
     char buf[256];
     std::snprintf(buf, sizeof(buf), "%.6f %.6f %.6f | %a %a %a", static_cast<double>(v.x), static_cast<double>(v.y),
-                  static_cast<double>(v.z), static_cast<double>(v.x), static_cast<double>(v.y), static_cast<double>(v.z));
+                  static_cast<double>(v.z), static_cast<double>(v.x), static_cast<double>(v.y),
+                  static_cast<double>(v.z));
     return buf;
 }
 
@@ -104,7 +105,8 @@ inline std::string golden_to_text(const GoldenRecord& g) {
 inline bool golden_parse_vec(std::istringstream& in, grim::Vec3* out) {
     std::string a, b, c, bar, ha, hb, hc;
     if (!(in >> a >> b >> c)) return false;
-    *out = grim::Vec3(std::strtof(a.c_str(), nullptr), std::strtof(b.c_str(), nullptr), std::strtof(c.c_str(), nullptr));
+    *out =
+        grim::Vec3(std::strtof(a.c_str(), nullptr), std::strtof(b.c_str(), nullptr), std::strtof(c.c_str(), nullptr));
     if (in >> bar >> ha >> hb >> hc) {
         if (bar == "|") {
             *out = grim::Vec3(std::strtof(ha.c_str(), nullptr), std::strtof(hb.c_str(), nullptr),

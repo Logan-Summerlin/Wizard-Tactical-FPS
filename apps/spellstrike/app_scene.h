@@ -16,9 +16,9 @@ using grim::i32;
 using grim::u32;
 
 struct SceneFonts {
-    grim::FontHandle ui;        // ShareTechMono (or built-in fallback)
+    grim::FontHandle ui;  // ShareTechMono (or built-in fallback)
     f32 ui_scale = 1.0f;
-    grim::FontHandle classic;   // PressStart2P 8 px pixel font (or built-in)
+    grim::FontHandle classic;  // PressStart2P 8 px pixel font (or built-in)
 };
 
 void scene_init(const SceneFonts& fonts, u32 max_textures);

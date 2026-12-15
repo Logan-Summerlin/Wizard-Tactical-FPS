@@ -56,7 +56,8 @@ public:
     bool init(u32 capacity, MemTag tag = MemTag::Core) {
         shutdown();
         if (capacity == 0) return false;
-        slots_ = static_cast<Slot*>(mem_alloc(sizeof(Slot) * capacity, alignof(Slot) > kMemMinAlign ? alignof(Slot) : kMemMinAlign, tag));
+        slots_ = static_cast<Slot*>(
+            mem_alloc(sizeof(Slot) * capacity, alignof(Slot) > kMemMinAlign ? alignof(Slot) : kMemMinAlign, tag));
         if (!slots_) return false;
         capacity_ = capacity;
         for (u32 i = 0; i < capacity; ++i) {
@@ -96,8 +97,8 @@ public:
     }
 
     bool valid(Handle handle) const {
-        return handle.index < capacity_ && slots_[handle.index].live && slots_[handle.index].generation == handle.generation &&
-               handle.generation != 0;
+        return handle.index < capacity_ && slots_[handle.index].live &&
+               slots_[handle.index].generation == handle.generation && handle.generation != 0;
     }
 
     T* get(Handle handle) { return valid(handle) ? object(handle.index) : nullptr; }

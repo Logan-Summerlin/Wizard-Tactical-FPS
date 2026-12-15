@@ -27,3 +27,28 @@ lightmapper), zstd (Phase 5 patches), Dear ImGui (Spell Workbench), Clay (menus)
 External programs (never linked, GPL): ericw-tools v0.18.1 (Phase 1 map
 compile bridge), TrenchBroom (level editor). Both are fetched or installed
 separately.
+
+## Toolchain
+
+What the builds and checks are pinned to or validated with. "Pinned" means a
+script or preset refuses or selects that exact version; "validated" means CI
+and the dev VM run it, but nothing enforces the version. Update this table
+together with the preset, workflow or script that names the version.
+
+| Tool | Version | Where it is set | Pinned? |
+|---|---|---|---|
+| CMake | ≥ 3.24 | `cmake_minimum_required(VERSION 3.24)` in `CMakeLists.txt`, `cmakeMinimumRequired` in `CMakePresets.json` (presets schema 6) | minimum |
+| Ninja | Ubuntu 24.04 `ninja-build` (1.11) | generator of every Linux preset (`base`) | validated |
+| GCC | 13 (Ubuntu 24.04 `g++`, 13.3) | `linux-gcc` and the presets that inherit it (`linux-asan`, `linux-server`, `linux-debug`, `linux-release`, `linux-profile`, `dev`) use the unversioned `gcc` / `g++` | validated |
+| Clang | 18 (`clang-18`, 18.1) | `linux-clang18` sets `clang-18` / `clang++-18`; `linux-tsan`, `linux-coverage` and `linux-fuzz` inherit it. `linux-clang` uses the unversioned `clang` (18 on Ubuntu 24.04); the CI `lint` job configures it with `clang-18` explicitly | pinned (`linux-clang18` family) |
+| compiler-rt | `libclang-rt-18-dev` | ASan/UBSan, TSan and libFuzzer runtimes of the Clang 18 presets (installed by every CI job that uses Clang) | pinned (must match Clang) |
+| clang-format | 18 (`clang-format-18`) | `tools/ci/format.py`: `REQUIRED_MAJOR = 18`, refuses other majors (other versions format differently); `.clang-format` | pinned |
+| clang-tidy | 18 (`clang-tidy-18`) | `tools/ci/tidy.py`: `REQUIRED_MAJOR = 18`, refuses other majors; `.clang-tidy` | pinned |
+| llvm-profdata / llvm-cov | 18 (`llvm-18`) | `tools/ci/coverage.py` picks the tools matching the compiler's major version (`llvm-profdata-18`, `llvm-cov-18` for `linux-coverage`) | pinned (follows the compiler) |
+| MSVC | Visual Studio 2022 (17.x), x64 | `windows-msvc` preset: generator `Visual Studio 17 2022`; CI runner `windows-2022` | validated (minor version follows the runner image) |
+| MinGW-w64 | Ubuntu 24.04 `g++-mingw-w64-x86-64-posix` (`x86_64-w64-mingw32-g++-posix`) | `tools/ci/mingw_check.py --compiler ...` in the CI `mingw` job: syntax-only compile of the `_win32` / `_d3d11` paths | validated |
+| Python | ≥ 3.10 | every script in `tools/ci/`, `tools/dev.py` (stdlib only); `numpy` and Pillow (`python3-numpy`, `python3-pil`) for `imgcmp.py`, `render_check.py` and the content generators | minimum |
+| Mesa llvmpipe | Mesa 25.2.8 (`25.2.8-0ubuntu0.24.04.5`), LLVM 20.1.2, GL 4.5 core | the render reference profile `tests/golden/render/llvmpipe/profile.json`. `render_check.py` picks the profile from the renderer string the client logs and warns `renderer-mismatch` on another version; systematic differences get a separate profile, not looser tolerances ([tests/golden/render/README.md](../tests/golden/render/README.md)) | validated (the references were recorded with it) |
+| sokol-shdc | **not pinned**: `master` of `floooh/sokol-tools-bin` | `tools/fetch_tools.py` (`SHDC_COMMIT = "master"`); only needed to regenerate `engine/render/shaders_gen/*.h` (committed). The CI `content` job runs `gen_shaders.py --check` with whatever `master` is, so an upstream release that changes the output fails it | open: pin a commit in `SHDC_COMMIT` |
+| ericw-tools | v0.18.1 | `tools/fetch_tools.py` (`ERICW_VERSION`), release archives for Linux and win64; the bridge depends on its behaviour (empty `BRUSHLIST`, architecture.md §7) | pinned |
+| Tracy profiler (GUI) | 0.12.2 | must match the vendored client (`third_party/tracy`, table above): the capture protocol changes between Tracy releases. Built with `GRIM_TRACY=ON` (`linux-profile`) | pinned by the client version |

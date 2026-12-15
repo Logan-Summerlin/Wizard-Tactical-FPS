@@ -34,7 +34,9 @@ struct MapBuilder {
     grim::CollisionBuilder col;
     std::string ents = "{\n\"classname\" \"worldspawn\"\n\"message\" \"spell test map\"\n}\n";
 
-    void world_box(Vec3 mins, Vec3 maxs, u32 contents = grim::gbsp::kContentsSolid) { col.add_box(mins, maxs, contents); }
+    void world_box(Vec3 mins, Vec3 maxs, u32 contents = grim::gbsp::kContentsSolid) {
+        col.add_box(mins, maxs, contents);
+    }
     u32 model_box(Vec3 mins, Vec3 maxs, u32 contents = grim::gbsp::kContentsSolid) {
         const u32 m = col.begin_model(Vec3());
         col.add_box(mins, maxs, contents);
@@ -92,6 +94,8 @@ struct MapBuilder {
 struct SpellsOn {
     SpellsOn() { game::sv_spells_init(); }
     ~SpellsOn() { game::sv_spells_shutdown(); }
+    SpellsOn(const SpellsOn&) = delete;
+    SpellsOn& operator=(const SpellsOn&) = delete;
 };
 
 inline std::unique_ptr<game::GameWorld> make_world(const std::vector<u8>& bytes,

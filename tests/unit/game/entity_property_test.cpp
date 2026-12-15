@@ -193,11 +193,11 @@ TEST_CASE("entity property: FIFO reuse, stale handles and the generation wrap pe
     for (u32 idx : order) REQUIRE(table->free(all[idx - EntityTable::kFirstDynamicIndex]));
     std::deque<u32> fifo(order, order + 3);
     struct SlotTrack {
-        EntityHandle first;    // the handle freed above
-        EntityHandle prev;     // the latest handle
-        EntityHandle prev2;    // the one before
+        EntityHandle first;  // the handle freed above
+        EntityHandle prev;   // the latest handle
+        EntityHandle prev2;  // the one before
         u32 reuses = 0;
-        u32 aliased_at = 0;    // reuse count at which `first` resolved again (0 = never)
+        u32 aliased_at = 0;  // reuse count at which `first` resolved again (0 = never)
     };
     std::map<u32, SlotTrack> track;
     for (u32 idx : order) {
@@ -314,10 +314,10 @@ void pool_model_run(u64 seed, u32 ops) {
         const u32 e = rng.next_below(range);
         if (kind < 45) {
             Comp* c = pool->add(e);
-            const bool can = e < kMaxEntities && (model.count(e) || model.size() < N);
+            const bool can = e < kMaxEntities && (model.contains(e) || model.size() < N);
             mismatches += (c != nullptr) == can ? 0u : 1u;
             if (c) {
-                if (model.count(e)) {
+                if (model.contains(e)) {
                     mismatches += (c->entity == e && c->payload == model[e]) ? 0u : 1u;  // existing returned
                 } else {
                     mismatches += c->entity == 0xFFFFFFFFu ? 0u : 1u;  // value-initialised
@@ -331,7 +331,7 @@ void pool_model_run(u64 seed, u32 ops) {
             model.erase(e);
         } else if (kind < 99) {
             const Comp* c = pool->get(e);
-            const bool has = model.count(e) != 0;
+            const bool has = model.contains(e) != 0;
             mismatches += pool->has(e) == has ? 0u : 1u;
             mismatches += (c != nullptr) == has ? 0u : 1u;
             if (c && has) mismatches += (c->entity == e && c->payload == model[e]) ? 0u : 1u;
@@ -375,8 +375,10 @@ TEST_CASE("entity property: ComponentPool dense order depends only on the operat
         const u32 ea = ra.next_below(200);
         const u32 kb = rb.next_below(3);
         const u32 eb = rb.next_below(200);
-        if (ka == 0) a->remove(ea); else a->add(ea);
-        if (kb == 0) b->remove(eb); else b->add(eb);
+        if (ka == 0) a->remove(ea);
+        else a->add(ea);
+        if (kb == 0) b->remove(eb);
+        else b->add(eb);
     }
     REQUIRE(a->size() == b->size());
     for (u32 i = 0; i < a->size(); ++i) CHECK(a->dense_entity(i) == b->dense_entity(i));

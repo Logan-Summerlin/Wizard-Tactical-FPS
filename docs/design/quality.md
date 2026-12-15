@@ -1,0 +1,174 @@
+# Quality: Definition of Done, task sequence and gates
+
+| | |
+|---|---|
+| **Status** | v1, 2026-12-15 (QA-2) |
+| **Owners** | QA lead, technical director |
+| **Decision** | [ADR-0014](../adr/ADR-0014-quality-gates.md) (builds on [ADR-0012](../adr/ADR-0012-build-ci-testing.md)) |
+| **Related** | [PROJECT_PLAN §18](../PROJECT_PLAN.md#18-testing-qa-and-performance-engineering), [architecture.md §10](architecture.md#10-testing), [tests/render/README.md](../../tests/render/README.md), [tests/fuzz/README.md](../../tests/fuzz/README.md), [tests/bench/README.md](../../tests/bench/README.md), [tests/golden/replay/README.md](../../tests/golden/replay/README.md), [hardware-lab.md](hardware-lab.md) |
+
+How a change is finished, which automated checks prove it, and where each
+check runs. One command runs any of them: `python3 tools/dev.py <task>`
+(section 5).
+
+## 1. Definition of Done
+
+A change is done when all of these hold. Reviewers check the list; CI checks
+everything marked **CI**.
+
+| # | Criterion | How it is checked |
+|---|---|---|
+| 1 | Builds with **0 warnings** on GCC 13, Clang 18 and MSVC 2022 (warnings are errors), strict warning set on every first-party target | **CI** `linux-gcc`, `linux-clang`, `windows-msvc`; `dev.py build` |
+| 2 | Every ctest passes on every compiler, also under ASan + UBSan | **CI** `linux-*`, `windows-msvc`; `dev.py test`, `test-sanitize` |
+| 3 | New behaviour has tests: unit or property tests for logic, a regression test for every bug fixed (and the minimised input under `tests/fuzz/regressions/` for fuzz finds) | review; ctest |
+| 4 | clang-format clean; clang-tidy clean on the changed translation units | **CI** `lint`; `dev.py lint` |
+| 5 | Architecture rules hold (module dependencies, include roots, banned APIs in runtime code) | **CI** `lint` (`check_arch.py`) |
+| 6 | Every new suppression (`NOLINT`, `#pragma warning`, `-Wno-*`, sanitizer or test skip) carries a written reason | **CI** `lint` (`check_suppressions.py`) |
+| 7 | Approved outputs and gate configuration change only with a trailer: `Golden-Update: <reason>` (tests/golden, bench baselines), `QA-Gate-Change: <reason>` (.clang-tidy, .clang-format, sanitizer suppressions, arch rules, compiler flags, check tools, deleted fuzz regressions) | **CI** `lint` (`check_goldens.py`) |
+| 8 | Deterministic simulation stays deterministic: replay goldens within tolerance, two replays bit-identical | **CI** ctest `unit_replay`; nightly `replay.py` on the compiled maps |
+| 9 | Loaders and decoders that read untrusted bytes have a fuzz target; its corpus replays clean | **CI** `fuzz_replay_*` ctests, `fuzz-short`; nightly 10 min per target |
+| 10 | Graphics changes keep the render test contract and the references (or update them with `--update --reason` and `Golden-Update:`), with 0 graphics validation errors under `-gfxdebug -gfxstrict` | nightly `render_check.py`, `smoke.py`; `dev.py test-render` |
+| 11 | No heap allocation in steady-state frames and ticks; memory stays within the tagged budgets (ADR-0011) | `mem_frame_alloc_count`, benchmark JSON `heap_allocs_*`, server `status` |
+| 12 | Documentation follows the code: the module's design doc, ADRs for lasting decisions, `docs/design/open-decisions.md` for open questions, the CHANGELOG of any golden | review |
+
+Performance budgets are not part of the Definition of Done on CI machines:
+timings on shared runners are informational. Gates are measured on the
+hardware lab ([hardware-lab.md](hardware-lab.md)), per milestone.
+
+## 2. The standard task sequence
+
+1. **Read the contract.** The module's design doc and ADRs; for client or
+   renderer work also [tests/render/README.md §2](../../tests/render/README.md#2-the-render-test-contract).
+2. **Write the test first where it is cheap**: a failing unit test for a
+   bug, a scenario for a simulation feature, a fuzz seed for a new message.
+3. **Implement** within the engine subset (ADR-0001): no exceptions or RTTI
+   in runtime code, fixed arrays and tagged allocators, no allocation per
+   frame or tick, deterministic math in `game/shared`.
+4. **Build and test** locally: `python3 tools/dev.py test` (GCC), then
+   `python3 tools/dev.py test --preset linux-clang`.
+5. **Run the checks the change touches**:
+
+   | Change touches | Also run |
+   |---|---|
+   | simulation (`game/shared`, `game/server`), pmove, movers, spells | `dev.py test-replay`; `tools/ci/mutate.py` on the file for logic-heavy changes |
+   | parsers, loaders, network decoding | `dev.py test-fuzz --targets <name> --seconds 120` |
+   | threads, jobs, audio mixer, net transports | `dev.py test-tsan` |
+   | renderer, client presentation, HUD | `dev.py test-render --xvfb` |
+   | hot paths (collision, pmove, snapshots, renderer loops) | `dev.py benchmark` (compare with the baseline) |
+   | memory or lifetime code | `dev.py test-sanitize` |
+
+6. **Lint**: `python3 tools/dev.py lint` (format, tidy on changed files,
+   architecture, suppressions, trailers, tool tests, design docs).
+7. **Document**: design doc, ADR amendment or new ADR, open decisions.
+8. **Commit** with the required trailers (section 1, item 7). One logical
+   change per commit; a whole-tree reformat is its own commit (listed in
+   `.git-blame-ignore-revs`).
+9. **Push and watch CI**; MSVC findings count like GCC/Clang ones.
+
+`python3 tools/dev.py verify --xvfb` runs steps 4–6 in one go.
+
+## 3. What runs where
+
+| Check | Tool | Per push / PR | Nightly | Lab |
+|---|---|:---:|:---:|:---:|
+| Build, unit, golden, fuzz-replay tests (GCC, Clang, ASan+UBSan, server-only, MSVC) | CMake presets, ctest | ✓ | | |
+| MinGW syntax check of the Windows code paths | `mingw_check.py` | ✓ | | |
+| Content build, map validation, pack verification | `build_content.py`, `grimc validate`, `pakc verify` | ✓ | | |
+| clang-format, clang-tidy (changed TUs), architecture, suppressions, trailers, tool tests, design docs | `lint` job | ✓ | | |
+| Short fuzzing (20 s per target) | `fuzz.py` | ✓ | | |
+| Render regression, client smoke + timedemo, replay goldens on real maps, 10-minute server soak | `render_check.py`, `smoke.py`, `replay.py`, `soak.py` | | ✓ | |
+| ThreadSanitizer: tests, `spike_netsim` (10 clients, bots), dedicated server with live bots | `dev.py test-tsan` | | ✓ | |
+| Coverage (line/function/region, engine and tools) | `coverage.py` | | ✓ | |
+| Long fuzzing (10 min per target), corpus merge | `fuzz.py` | | ✓ | |
+| Benchmarks against the baseline (informational) | `bench.py` | | ✓ | |
+| Frame-rate, memory and load-time gates | `benchmark_world`, `timedemo`, hardware-lab protocol | | | ✓ |
+| Mutation score of collision and pmove | `mutate.py` | on demand | | |
+
+## 4. Test kinds
+
+| Kind | Where | Examples |
+|---|---|---|
+| Unit | `tests/unit/<module>/`, `tests/client/<module>/` | containers, cvars, BSP queries, net codecs, client input |
+| Property | `*_property_test.cpp` | delta codecs round-trip random states, entity pools against a model |
+| Reference | `*_reference_test.cpp` | PVS against a brute-force visibility, collision against analytic shapes |
+| Golden | `tests/golden/pmove`, `tests/golden/replay`, `tests/golden/render` | movement streams (1/64 u), replay checkpoints, reference images |
+| Fuzz | `tests/fuzz/` (23 targets) | every loader, parser and network decoder |
+| Stress / concurrency | `*_stress_test.cpp`, TSan preset | job system, audio queues, mover cycles, map cycles |
+| End to end | `smoke.py`, `soak.py`, `spike_netsim`, `spike_d_range` | client per map, dedicated server, netcode gate |
+| Benchmarks | `tests/bench/` | `grim_bench`, `grim_client_bench`, `timedemo`, `benchmark_world` |
+| Mutation | `mutate.py` | share of injected bugs the tests catch |
+
+## 5. tools/dev.py
+
+| Task | Runs |
+|---|---|
+| `build` | configure + build a preset |
+| `lint` | format, tidy (`--changed`; `--full` for the tree), arch, suppressions, goldens, tool tests, design docs, shaders, MinGW |
+| `test` | build + ctest (default preset `dev` with /opt/sdl3, else `linux-gcc`) |
+| `test-sanitize` | `linux-asan` + ctest |
+| `test-tsan` | `linux-tsan` + ctest, `spike_netsim`, dedicated server with bots |
+| `test-render` | build, content, `render_check.py`, `smoke.py` |
+| `test-replay` | `replay.py` (scenarios and content demos) |
+| `test-fuzz` | `linux-fuzz` + `fuzz.py` + replay |
+| `benchmark` | `linux-release` `grim_bench` vs the baseline |
+| `profile` | `linux-profile` (Tracy, frame pointers), timedemo + world benchmark JSON |
+| `coverage` | `linux-coverage` + `coverage.py` |
+| `verify` | lint, GCC and Clang tests, sanitizers, replay, render |
+
+`--json PATH` writes `{"tool": "dev", "task", "ok", "summary",
+"duration_s", "preset", "steps": [...]}`; each step embeds its tool's own JSON
+report. `--dry-run` prints the plan. Exit status 0 / 1 (a step failed) / 2.
+
+## 6. Static analysis policy
+
+* **Warnings.** `cmake/GrimCompilerFlags.cmake`: `-Wall -Wextra` plus the
+  strict set (`-Wshadow`, `-Wconversion`, `-Wsign-conversion`, `-Wformat=2`,
+  `-Wcast-qual`, `-Wundef`, `-Wextra-semi`, `-Wsuggest-override`,
+  `-Wunused-parameter`, `-Wmissing-field-initializers`, GCC's
+  `-Wmissing-declarations`/`-Wduplicated-*`/`-Wlogical-op`, Clang's
+  `-Wshadow-all`/`-Wmissing-prototypes`/...) on every first-party target
+  since QA-2 (`GRIM_STRICT_WARNINGS_EXEMPT` is empty). MSVC: `/W4 /WX` with
+  the strict conversions (C4244, C4267) and unused parameters (C4100)
+  enabled; the `windows-msvc` CI job also fails on any `D####` (command line)
+  or `LNK####` warning, which `/WX` does not cover. Targets set their own
+  exception model (CMake's default `/EHsc` is removed from
+  `CMAKE_CXX_FLAGS`).
+* **clang-tidy 18** (`.clang-tidy`): bugprone, clang-analyzer, concurrency,
+  performance, portability and selected core-guidelines, modernize,
+  readability and misc checks; every disabled check carries its reason. QA-2
+  decisions:
+  * `bugprone-suspicious-memory-comparison` stays on. Bit-exact comparisons
+    of simulation state (prediction, demos, replays) go through
+    `grim::bit_equal` (engine/core/bit_equal.h), the one documented
+    `memcmp`.
+  * `cppcoreguidelines-init-variables`: **not enabled**. Its 77 findings are
+    locals assigned on every path of a following branch or switch. Reads of
+    uninitialised values are caught by `-Wuninitialized` /
+    `-Wmaybe-uninitialized` (errors), `-Wsometimes-uninitialized` and the
+    analyzer's `core.uninitialized` checks; forced dummy initialisers would
+    hide exactly those reports.
+  * `bugprone-implicit-widening-of-multiplication-result`: **not enabled**.
+    Its 90 findings are `u32 × u32` offsets into buffers whose sizes the
+    loaders bound far below 2³² (format limits, checked by the loaders and
+    fuzzed by 23 targets). Revisit if a format or pool can exceed 4 GiB.
+* **Sanitizers.** ASan + UBSan (GCC preset, every push), TSan (Clang 18,
+  nightly), libFuzzer + ASan + UBSan (Clang 18). UBSan suppressions in
+  `tools/ci/ubsan.supp` need reasons.
+
+## 7. Render test contract
+
+The client is driven by render_check.py and smoke.py only through the
+command-line options, commands and cvars listed in
+[tests/render/README.md §2](../../tests/render/README.md#2-the-render-test-contract);
+any client change keeps their meaning. References exist per renderer profile
+(today Mesa llvmpipe); a new profile starts as a compare-only report. Updates
+go through `render_check.py --update --reason ...`, a `Golden-Update:`
+trailer and an image review.
+
+## 8. Known gaps
+
+* D3D11 and hardware-GPU render paths are compiled and syntax-checked, never
+  executed in CI; references exist only for llvmpipe.
+* Coverage and mutation numbers are reports, not gates.
+* Performance gates need the hardware lab (Spike A, Phase 1); llvmpipe runs
+  are proxies only.

@@ -9,7 +9,7 @@ namespace game {
 
 namespace {
 
-constexpr f32 kMeleeHull = 4.0f;             // half size of the melee sweep (an 8-unit hull, spell-list-v1 2)
+constexpr f32 kMeleeHull = 4.0f;  // half size of the melee sweep (an 8-unit hull, spell-list-v1 2)
 constexpr u32 kMaxRadiusTargets = 256;
 
 const char* group_name(u8 g) { return hit_group_name(g); }
@@ -52,8 +52,10 @@ void sound_event(GameWorld& w, EntityHandle source, u16 sound, Vec3 pos, u8 flag
 bool is_dummy(const GameWorld& w, u32 index) { return w.dummies().get(index) != nullptr; }
 
 const char* ward_label(const GameWorld& w, u32 index) {
-    if (const DummyComponent* d = w.dummies().get(index)) return d->max_ward <= 0.0f ? "none" : (d->hood ? "ward+hood" : "ward");
-    if (const PlayerComponent* p = w.players().get(index)) return p->ward <= 0.0f ? "none" : (p->has_hood ? "ward+hood" : "ward");
+    if (const DummyComponent* d = w.dummies().get(index))
+        return d->max_ward <= 0.0f ? "none" : (d->hood ? "ward+hood" : "ward");
+    if (const PlayerComponent* p = w.players().get(index))
+        return p->ward <= 0.0f ? "none" : (p->has_hood ? "ward+hood" : "ward");
     return "-";
 }
 
@@ -70,12 +72,13 @@ void log_hit(const SpellWorld& sw, EntityHandle attacker, const ItemSpellDef& de
         health = p->health;
         ward = p->ward;
     }
-    grim::log_info("spell: tick %u %s %s -> %s %u (%s) %s at %.0f u: raw %.2f, scaled %.2f -> health -%.2f, ward -%.2f "
-                   "(now %.2f / %.2f)%s",
-                   w.tick(), w.entity(attacker) ? "player" : "?", def.name.c_str(), is_dummy(w, index) ? "dummy" : "player",
-                   index, ward_label(w, index), group_name(group), static_cast<double>(distance), static_cast<double>(raw),
-                   static_cast<double>(r.scaled), static_cast<double>(r.to_health), static_cast<double>(r.to_ward),
-                   static_cast<double>(health), static_cast<double>(ward), r.killed ? " KILLED" : how);
+    grim::log_info(
+        "spell: tick %u %s %s -> %s %u (%s) %s at %.0f u: raw %.2f, scaled %.2f -> health -%.2f, ward -%.2f "
+        "(now %.2f / %.2f)%s",
+        w.tick(), w.entity(attacker) ? "player" : "?", def.name.c_str(), is_dummy(w, index) ? "dummy" : "player", index,
+        ward_label(w, index), group_name(group), static_cast<double>(distance), static_cast<double>(raw),
+        static_cast<double>(r.scaled), static_cast<double>(r.to_health), static_cast<double>(r.to_ward),
+        static_cast<double>(health), static_cast<double>(ward), r.killed ? " KILLED" : how);
 }
 
 f32 yaw_of(const GameWorld& w, u32 index) {
@@ -300,14 +303,16 @@ void hitscan_shot(SpellWorld& sw, EntityHandle caster, bool lag_compensate, cons
                 ev->fparam = res.to_health;
             }
             sound_event(w, target, cd.hit_sound.id, imp.point);
-            log_hit(sw, caster, def, target, info.hit_group, imp.distance, raw, res, imp.damage_scale < 1.0f ? " (through a wall)" : "");
+            log_hit(sw, caster, def, target, info.hit_group, imp.distance, raw, res,
+                    imp.damage_scale < 1.0f ? " (through a wall)" : "");
             ++sw.stats.character_hits;
             hit_entity = target;
             tracer_flags |= kTracerHitCharacter;
         } else {
             damage_brush_entity(sw, caster, def, cd, imp.model, spell_hit_damage(cd, imp.distance, imp.damage_scale),
                                 imp.point, shot.dir);
-            if (GameEvent* ev = w.push_event(GameEventType::Impact, imp.model >= 1 ? w.entity_for_model(imp.model) : kNullEntity)) {
+            if (GameEvent* ev =
+                    w.push_event(GameEventType::Impact, imp.model >= 1 ? w.entity_for_model(imp.model) : kNullEntity)) {
                 ev->other = caster;
                 ev->position = imp.point;
                 ev->normal = imp.normal;
@@ -368,8 +373,8 @@ void hitscan_shot(SpellWorld& sw, EntityHandle caster, bool lag_compensate, cons
     }
 }
 
-void melee_shot(SpellWorld& sw, EntityHandle caster, bool lag_compensate, const ItemSpellDef& def, const SpellShot& shot,
-                const UserCmd& cmd) {
+void melee_shot(SpellWorld& sw, EntityHandle caster, bool lag_compensate, const ItemSpellDef& def,
+                const SpellShot& shot, const UserCmd& cmd) {
     GameWorld& w = *sw.world;
     const CastDef& cd = def.cast[shot.cast];
     bool rewound = false;
@@ -397,7 +402,8 @@ void melee_shot(SpellWorld& sw, EntityHandle caster, bool lag_compensate, const 
         f32 s = 0.0f, c = 1.0f;
         grim::det_sincos(grim::deg_to_rad(yaw_of(w, h.entity)), &s, &c);
         backstab = shot.dir.x * c + shot.dir.y * s > 0.0f;
-        const f32 raw = backstab ? (cd.backstab_damage > 0.0f ? cd.backstab_damage : cd.damage * cd.backstab_mult) : cd.damage;
+        const f32 raw =
+            backstab ? (cd.backstab_damage > 0.0f ? cd.backstab_damage : cd.damage * cd.backstab_mult) : cd.damage;
         DamageInfo info;
         info.amount = raw;
         info.attacker = caster;
@@ -654,8 +660,8 @@ void combat_run_projectiles(SpellWorld& sw) {
                 ev->iparam = info.hit_group;
                 ev->fparam = res.to_health;
             }
-            log_hit(sw, owner, *def, target, info.hit_group, grim::length(hit.end - pc->traj.base), pc->direct_damage, res,
-                    " (direct)");
+            log_hit(sw, owner, *def, target, info.hit_group, grim::length(hit.end - pc->traj.base), pc->direct_damage,
+                    res, " (direct)");
             ++sw.stats.character_hits;
         } else {
             damage_brush_entity(sw, owner, *def, cd, hit.model, pc->direct_damage, hit.end, dir);

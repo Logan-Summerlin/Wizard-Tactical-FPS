@@ -45,8 +45,8 @@ namespace game {
 inline constexpr u32 kMaxGameSystems = 16;
 
 struct GameSystem {
-    const char* name = "";      // static string, unique
-    i32 order = 0;              // lower runs first
+    const char* name = "";  // static string, unique
+    i32 order = 0;          // lower runs first
     void* user = nullptr;
     void (*on_map_load)(GameWorld& world, void* user) = nullptr;
     void (*on_map_unload)(GameWorld& world, void* user) = nullptr;

@@ -24,12 +24,12 @@
 #include "engine/render/material.h"
 #include "engine/render/presets.h"
 #include "engine/render/render.h"
+#include "engine/render/shaders_gen/liquid.glsl.h"
+#include "engine/render/shaders_gen/world.glsl.h"
 #include "engine/render/sky.h"
 #include "engine/render/texture.h"
 #include "engine/render/view.h"
 #include "engine/render/world_vis.h"
-#include "engine/render/shaders_gen/liquid.glsl.h"
-#include "engine/render/shaders_gen/world.glsl.h"
 
 namespace grim {
 
@@ -50,7 +50,7 @@ static Cvar r_skytest("r_skytest", "0", CVAR_CHEAT | CVAR_DEVELOPER,
 namespace {
 
 constexpr f32 kLiquidWarpAmplitude = 0.0625f;  // UV units (1/16 of a texture repeat)
-constexpr f32 kDefaultLiquidAlpha = 0.6f;       // r_wateralpha default = materials.gdf reference
+constexpr f32 kDefaultLiquidAlpha = 0.6f;      // r_wateralpha default = materials.gdf reference
 
 struct WorldState {
     bool initialized = false;
@@ -92,7 +92,6 @@ WorldState& ws() {
     static WorldState s;
     return s;
 }
-
 
 // ---------------------------------------------------------------------------
 // Pipelines
@@ -204,8 +203,8 @@ void fill_frame_uniforms(const RenderView& view, world_fs_frame_t* fs) {
     std::memset(fs, 0, sizeof(*fs));
     fs->shade[0] = render_inv_gamma();
     const bool fullbright = r_fullbright.b();
-    fs->shade[1] = fullbright ? 0.0f : 1.0f;   // lightmap weight
-    fs->shade[2] = fullbright ? 1.0f : 0.0f;   // constant light
+    fs->shade[1] = fullbright ? 0.0f : 1.0f;  // lightmap weight
+    fs->shade[2] = fullbright ? 1.0f : 0.0f;  // constant light
     fs->shade[3] = r_lightmap.b() ? 1.0f : 0.0f;
     static_assert(offsetof(world_fs_frame_t, fog_vol_c) + sizeof(fs->fog_vol_c) - offsetof(world_fs_frame_t, eye) ==
                       sizeof(FogShaderBlock),
@@ -502,9 +501,9 @@ void stage_liquid(const RenderFrame& frame, void* user) {
         fs.shade[0] = render_inv_gamma();
         fs.shade[1] = use_lm ? 1.0f : 0.0f;
         fs.shade[2] = use_lm ? 0.0f : ambient;
-        fs.shade[3] = clamp((m->desc.alpha >= 0.0f ? m->desc.alpha : kDefaultLiquidAlpha) * r_wateralpha.f() /
-                                kDefaultLiquidAlpha,
-                            0.0f, 1.0f);
+        fs.shade[3] = clamp(
+            (m->desc.alpha >= 0.0f ? m->desc.alpha : kDefaultLiquidAlpha) * r_wateralpha.f() / kDefaultLiquidAlpha,
+            0.0f, 1.0f);
         fs.warp[0] = static_cast<f32>(frame.time - static_cast<f64>(static_cast<i64>(frame.time / 1000.0)) * 1000.0);
         fs.warp[1] = kLiquidWarpAmplitude;
         fs.warp[2] = m->desc.warp ? 1.0f : 0.0f;
@@ -540,13 +539,13 @@ void stage_speeds(const RenderFrame& frame, void* user) {
                st.camera_leaf, st.camera_cluster, st.draw_all ? " (novis)" : "", st.camera_contents);
     str_format(lines[n++], sizeof(lines[0]), "leafs %u/%u (pvs %u)  surfs %u  tris %u", st.visible_leafs,
                static_cast<u32>(s.map->leafs().size()), st.pvs_leafs, st.surfaces, st.triangles);
-    str_format(lines[n++], sizeof(lines[0]), "batches %u (opaque %u alpha %u)  sky %u  liquid %u  brush %u",
-               st.batches, st.opaque_batches, st.alpha_batches, st.sky_faces, st.liquid_faces, st.brush_models);
+    str_format(lines[n++], sizeof(lines[0]), "batches %u (opaque %u alpha %u)  sky %u  liquid %u  brush %u", st.batches,
+               st.opaque_batches, st.alpha_batches, st.sky_faces, st.liquid_faces, st.brush_models);
     str_format(lines[n++], sizeof(lines[0]), "dlights %u/%u  ubo skips %u  index %.1f KB  vis %.3f ms", st.dlights,
                render_dlight_count(), st.uniform_skips, st.index_bytes / 1024.0, st.vis_ms);
-    str_format(lines[n++], sizeof(lines[0]), "lightstyles: %u faces %u luxels  last %.3f (cpu %.3f)  avg %.3f  max %.3f ms",
-               st.lightstyle_faces, ls.last_luxels, st.lightstyle_ms, ls.last_composite_ms, st.lightstyle_avg_ms,
-               st.lightstyle_max_ms);
+    str_format(lines[n++], sizeof(lines[0]),
+               "lightstyles: %u faces %u luxels  last %.3f (cpu %.3f)  avg %.3f  max %.3f ms", st.lightstyle_faces,
+               ls.last_luxels, st.lightstyle_ms, ls.last_composite_ms, st.lightstyle_avg_ms, st.lightstyle_max_ms);
     str_format(lines[n++], sizeof(lines[0]), "lightmaps %u static + %u dynamic, %.2f MB", ls.static_pages,
                ls.dynamic_pages, static_cast<f64>(ls.gpu_bytes) / (1024.0 * 1024.0));
     const f32 scale = frame.height >= 1000 ? 2.0f : 1.0f;
@@ -563,8 +562,8 @@ void stage_speeds(const RenderFrame& frame, void* user) {
     const f32 y = static_cast<f32>(frame.height) - lh * static_cast<f32>(n) - pad * 3.0f;
     draw2d_rect(x - pad, y - pad * 0.5f, width + pad * 2.0f, lh * static_cast<f32>(n) + pad, rgba8(0, 0, 0, 170));
     for (u32 i = 0; i < n; ++i) {
-        draw2d_text(font, x, y + lh * static_cast<f32>(i), lines[i], i == 0 ? rgba8(140, 220, 255) : rgba8(220, 230, 220),
-                    scale, TEXT_NONE);
+        draw2d_text(font, x, y + lh * static_cast<f32>(i), lines[i],
+                    i == 0 ? rgba8(140, 220, 255) : rgba8(220, 230, 220), scale, TEXT_NONE);
     }
 }
 
@@ -648,7 +647,8 @@ bool world_initialized() { return ws().initialized; }
 
 Status world_load(const BspMap& map) {
     WorldState& s = ws();
-    if (!s.initialized && !world_init()) return make_error(ErrorCode::InvalidArgument, "world: renderer not initialised");
+    if (!s.initialized && !world_init())
+        return make_error(ErrorCode::InvalidArgument, "world: renderer not initialised");
     world_unload();
     if (!map.loaded()) return make_error(ErrorCode::InvalidArgument, "world: map not loaded");
     const u64 t0 = time_nanoseconds();
@@ -703,13 +703,13 @@ Status world_load(const BspMap& map) {
     s.last_stats = WorldStats{};
 
     const LightmapStats& ls = lightmap_stats();
-    log_info("world: %.*s loaded in %.1f ms: %zu faces, %zu vertices (%.2f MB), %u slots, lightmaps %u+%u pages "
-             "(%.2f MB), %u dynamic faces, fog %s, sky %s",
-             static_cast<int>(map.name().size()), map.name().data(),
-             static_cast<f64>(time_nanoseconds() - t0) * 1e-6, map.faces().size(), verts.size(),
-             static_cast<f64>(verts.size_bytes()) / (1024.0 * 1024.0), s.vis.slot_count(), ls.static_pages,
-             ls.dynamic_pages, static_cast<f64>(ls.gpu_bytes) / (1024.0 * 1024.0), ls.dynamic_faces,
-             s.fog.linear ? "linear" : "none", sky_loaded() ? sky_name().data() : "none");
+    log_info(
+        "world: %.*s loaded in %.1f ms: %zu faces, %zu vertices (%.2f MB), %u slots, lightmaps %u+%u pages "
+        "(%.2f MB), %u dynamic faces, fog %s, sky %s",
+        static_cast<int>(map.name().size()), map.name().data(), static_cast<f64>(time_nanoseconds() - t0) * 1e-6,
+        map.faces().size(), verts.size(), static_cast<f64>(verts.size_bytes()) / (1024.0 * 1024.0), s.vis.slot_count(),
+        ls.static_pages, ls.dynamic_pages, static_cast<f64>(ls.gpu_bytes) / (1024.0 * 1024.0), ls.dynamic_faces,
+        s.fog.linear ? "linear" : "none", sky_loaded() ? sky_name().data() : "none");
     return {};
 }
 
@@ -734,7 +734,9 @@ bool world_loaded() { return ws().map != nullptr; }
 const BspMap* world_map() { return ws().map; }
 const EntityList* world_entities() { return ws().map ? &ws().entities : nullptr; }
 
-void world_set_model_transform(u32 model, Vec3 offset, f32 yaw_deg) { ws().vis.set_model_transform(model, offset, yaw_deg); }
+void world_set_model_transform(u32 model, Vec3 offset, f32 yaw_deg) {
+    ws().vis.set_model_transform(model, offset, yaw_deg);
+}
 void world_set_model_visible(u32 model, bool visible) { ws().vis.set_model_visible(model, visible); }
 bool world_model_visible(u32 model) { return ws().vis.model_visible(model); }
 Mat4 world_model_matrix(u32 model) { return ws().vis.model_matrix(model); }

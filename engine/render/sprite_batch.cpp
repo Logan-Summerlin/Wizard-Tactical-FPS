@@ -13,19 +13,19 @@
 #include "engine/render/buffer.h"
 #include "engine/render/render.h"
 #include "engine/render/scene.h"
-#include "engine/render/view.h"
 #include "engine/render/shaders_gen/sprite.glsl.h"
+#include "engine/render/view.h"
 
 namespace grim::fx_batch {
 namespace {
 
 enum PipelineIndex : u32 {
-    kPipeAlpha,          // depth tested, no depth write
+    kPipeAlpha,  // depth tested, no depth write
     kPipeAdditive,
-    kPipeAlphaTest,      // depth tested and written
+    kPipeAlphaTest,  // depth tested and written
     kPipeAlphaNoDepth,
     kPipeAdditiveNoDepth,
-    kPipeGround,         // alpha, depth tested, polygon offset
+    kPipeGround,  // alpha, depth tested, polygon offset
     kPipeCount
 };
 
@@ -40,8 +40,8 @@ struct TexEntry {
 
 // One recorded stage (ground or main).
 struct Build {
-    Vertex* vertices = nullptr;   // kMaxQuads * 4
-    QuadRec* recs = nullptr;      // kMaxQuads
+    Vertex* vertices = nullptr;  // kMaxQuads * 4
+    QuadRec* recs = nullptr;     // kMaxQuads
     u32 count = 0;
     TexEntry textures[kMaxTexturesPerFrame];
     u32 texture_count = 0;
@@ -61,7 +61,7 @@ struct BatchState {
     StreamBuffer stream_ground;
     StreamBuffer stream_main;
     Build build;
-    Vertex* sorted = nullptr;     // kMaxQuads * 4 staging for the sorted copy
+    Vertex* sorted = nullptr;  // kMaxQuads * 4 staging for the sorted copy
     bool building = false;
     Layer current_stage_first = Layer::Ground;
     // Main-stage results reused by the viewmodel stage.
@@ -322,7 +322,7 @@ bool make_pipelines() {
         log_error("fx: cannot create the sprite shader");
         return false;
     }
-    static const char* const kLabels[kPipeCount] = {"fx.alpha",        "fx.additive",          "fx.alphatest",
+    static const char* const kLabels[kPipeCount] = {"fx.alpha",         "fx.additive",         "fx.alphatest",
                                                     "fx.alpha_nodepth", "fx.additive_nodepth", "fx.ground"};
     for (u32 i = 0; i < kPipeCount; ++i) {
         sg_pipeline_desc d{};
@@ -521,7 +521,8 @@ bool init() {
         if (!s.indices.valid()) return false;
     }
     // Ground: decals (<= 256 x 32 triangles) and blob shadows.
-    if (!s.stream_ground.init(BufferKind::Vertex, 8192 * 4 * sizeof(Vertex), "fx.ground_vb", MemTag::Effects)) return false;
+    if (!s.stream_ground.init(BufferKind::Vertex, 8192 * 4 * sizeof(Vertex), "fx.ground_vb", MemTag::Effects))
+        return false;
     if (!s.stream_main.init(BufferKind::Vertex, kMaxQuads * 4 * sizeof(Vertex), "fx.vb", MemTag::Effects)) return false;
     s.stage_ground = render_register_stage("fx_ground", kStageGround, stage_ground, nullptr);
     s.stage_main = render_register_stage("effects", kRenderStageEffects, stage_main, nullptr);

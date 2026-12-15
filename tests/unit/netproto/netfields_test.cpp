@@ -8,6 +8,7 @@
 #include <cstring>
 #include <vector>
 
+#include "engine/core/bit_equal.h"
 #include "engine/core/rng.h"
 #include "game/shared/net_fields.h"
 #include "netproto_test_util.h"
@@ -46,7 +47,7 @@ TEST_CASE("netfields: position, velocity and angle quantisation error bounds") {
         EntityState qq{};
         net_quantize_copy(t, &q, &qq);
         CHECK(net_first_difference(t, &q, &qq) == nullptr);
-        CHECK(std::memcmp(&q.origin, &qq.origin, sizeof(Vec3)) == 0);
+        CHECK(grim::bit_equal(q.origin, qq.origin));
     }
 }
 
@@ -70,8 +71,8 @@ TEST_CASE("netfields: out-of-range values saturate instead of wrapping") {
 
 TEST_CASE("netfields: Float fields are bit-exact, including -0.0 and small integers") {
     const NetFieldTable& t = player_state_fields();
-    const f32 values[] = {0.0f, -0.0f, 1.0f, -1.0f, 4095.0f, -4096.0f, 4096.0f, 0.5f, 36.03125f,
-                          -1234.5678f, 1.0e-30f, 3.4e38f, 16383.875f, -7.0f};
+    const f32 values[] = {0.0f, -0.0f,     1.0f,        -1.0f,    4095.0f, -4096.0f,   4096.0f,
+                          0.5f, 36.03125f, -1234.5678f, 1.0e-30f, 3.4e38f, 16383.875f, -7.0f};
     for (f32 v : values) {
         PlayerState base{};
         PlayerState next = base;
@@ -150,7 +151,7 @@ TEST_CASE("netfields: random PlayerState deltas round-trip exactly") {
         REQUIRE(net_delta_read(r, t, &out, &out));  // in-place (aliased) decode
         CHECK(net_first_difference(t, &out, &next) == nullptr);
         // Every pmove field travels as an exact float or integer: bit-identical.
-        CHECK(std::memcmp(&out.pm, &next.pm, sizeof(PmoveState)) == 0);
+        CHECK(grim::bit_equal(out.pm, next.pm));
     }
 }
 
@@ -158,7 +159,7 @@ TEST_CASE("netfields: hostile delta input never reads out of bounds") {
     grim::Rng rng(17, 4);
     std::vector<u8> bytes;
     for (int i = 0; i < 20000; ++i) {
-        const u32 n = rng.range_i32(0, 64);
+        const u32 n = static_cast<u32>(rng.range_i32(0, 64));
         bytes.resize(n);
         for (u8& b : bytes) b = static_cast<u8>(rng.next_u32());
         grim::BitReader r(bytes.data(), bytes.size());

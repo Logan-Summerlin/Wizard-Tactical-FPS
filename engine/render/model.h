@@ -90,7 +90,7 @@ u32 model_cache_count();
 
 enum ModelFlags : u32 {
     MODEL_NONE = 0,
-    MODEL_VIEWMODEL = 1u << 0,     // first-person: kRenderStageViewmodel, viewmodel projection, eye lighting
+    MODEL_VIEWMODEL = 1u << 0,  // first-person: kRenderStageViewmodel, viewmodel projection, eye lighting
     MODEL_NO_SHADOW = 1u << 1,
     MODEL_NO_DLIGHTS = 1u << 2,
     MODEL_FULLBRIGHT = 1u << 3,    // ignore all lighting (light = 1)
@@ -104,18 +104,18 @@ enum ModelFlags : u32 {
 
 struct ModelInstance {
     ModelHandle model;
-    Mat4 transform = Mat4::identity();   // object -> world (see model_transform)
+    Mat4 transform = Mat4::identity();  // object -> world (see model_transform)
     // Skinned models: bone_count() matrices from compute_skin_matrices (the
     // renderer copies them into the frame). nullptr = bind pose. Ignored for
     // rigid models.
     const SkinMatrix* skin = nullptr;
     u32 skin_count = 0;
     Vec4 team_color = Vec4(0.0f, 0.0f, 0.0f, 0.0f);  // rgb team colour; a = 1 applies it (B mask)
-    Vec3 light_origin;                   // with MODEL_LIGHT_ORIGIN
-    f32 alpha = 1.0f;                    // < 1: drawn translucent (fades, corpses)
+    Vec3 light_origin;                               // with MODEL_LIGHT_ORIGIN
+    f32 alpha = 1.0f;                                // < 1: drawn translucent (fades, corpses)
     u32 flags = MODEL_NONE;
-    f32 lod_bias = 0.0f;                 // added to r_lod_bias
-    i32 force_lod = -1;                  // >= 0 forces a LOD (clamped)
+    f32 lod_bias = 0.0f;  // added to r_lod_bias
+    i32 force_lod = -1;   // >= 0 forces a LOD (clamped)
 };
 
 // translation(origin) * rotation(angles: Quake pitch/yaw/roll, engine axes) * scale.

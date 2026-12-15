@@ -39,8 +39,9 @@ std::vector<grim::u8> demo_map() {
 // A deterministic pseudo-random input stream for slot `slot` at `tick`.
 UserCmd random_cmd(u64 seed, u32 slot, u32 tick) {
     grim::Rng r = grim::rng_stream(seed, slot, tick / 16);
-    UserCmd c = gtest::cmd(r.range_f32(-180.0f, 180.0f), r.range_f32(-30.0f, 30.0f),
-                           static_cast<grim::i8>(r.range_i32(-127, 127)), static_cast<grim::i8>(r.range_i32(-127, 127)));
+    UserCmd c =
+        gtest::cmd(r.range_f32(-180.0f, 180.0f), r.range_f32(-30.0f, 30.0f),
+                   static_cast<grim::i8>(r.range_i32(-127, 127)), static_cast<grim::i8>(r.range_i32(-127, 127)));
     grim::Rng j = grim::rng_stream(seed ^ 0x55, slot, tick);
     if (j.next_f32() < 0.1f) c.buttons |= kButtonJump;
     if (j.next_f32() < 0.05f) c.buttons |= kButtonDuck;
@@ -179,10 +180,10 @@ TEST_CASE("demo: header and ops round trip through the writer and reader") {
     CHECK(r.header().players[0].name == "runner");
     CHECK(r.header().players[1].name.size() == kDemoMaxNameLength);
     DemoOp op;
-    const DemoOpType expect[] = {DemoOpType::Tick,         DemoOpType::Cmd,      DemoOpType::AddPlayer,
-                                 DemoOpType::TickEnd,      DemoOpType::Tick,     DemoOpType::RemovePlayer,
-                                 DemoOpType::MoveVars,     DemoOpType::Rules,    DemoOpType::Cheats,
-                                 DemoOpType::KillPlayer,   DemoOpType::FireTargets, DemoOpType::TickEnd,
+    const DemoOpType expect[] = {DemoOpType::Tick,       DemoOpType::Cmd,         DemoOpType::AddPlayer,
+                                 DemoOpType::TickEnd,    DemoOpType::Tick,        DemoOpType::RemovePlayer,
+                                 DemoOpType::MoveVars,   DemoOpType::Rules,       DemoOpType::Cheats,
+                                 DemoOpType::KillPlayer, DemoOpType::FireTargets, DemoOpType::TickEnd,
                                  DemoOpType::End};
     for (DemoOpType t : expect) {
         REQUIRE(r.next(&op));
@@ -224,7 +225,8 @@ TEST_CASE("demo: hostile input never crashes the reader") {
     for (int k = 0; k < 400; ++k) {
         std::vector<grim::u8> bad = demo;
         const u32 flips = 1 + rng.next_below(4);
-        for (u32 f = 0; f < flips; ++f) bad[rng.next_below(static_cast<u32>(bad.size()))] ^= static_cast<grim::u8>(1 + rng.next_below(255));
+        for (u32 f = 0; f < flips; ++f)
+            bad[rng.next_below(static_cast<u32>(bad.size()))] ^= static_cast<grim::u8>(1 + rng.next_below(255));
         DemoReader t;
         if (!t.open(grim::Span<const grim::u8>(bad.data(), bad.size())).ok()) {
             ++detected;
@@ -288,6 +290,27 @@ TEST_CASE("demo: a recorded session re-simulates bit-identically") {
     CHECK(st.ok());
     CHECK_FALSE(partial.complete);
     CHECK(partial.ticks == 400);
+}
+
+// Regression (review of the game client): the client reuses one DemoPlayback
+// for every demo, and an accepted relit checksum used to outlive end(), so a
+// later demo on another build of the same map name played without its check.
+TEST_CASE("demo: an accepted relit checksum applies to one playback only") {
+    const std::vector<grim::u8> map = demo_map();
+    u64 hash = 0;
+    const std::vector<grim::u8> demo = record_session(map, 64, &hash, true);
+    const grim::Span<const grim::u8> span(demo.data(), demo.size());
+    MapBuilder other;
+    other.room(Vec3(-512, -512, 0), Vec3(512, 512, 256));
+    const std::vector<grim::u8> other_map = other.build("demo_map", 0x99);
+    auto w = gtest::make_world(other_map, GameWorldConfig(), "demo_map");
+    DemoPlayback p;
+    p.accept_map_checksum(w->map_checksum());
+    REQUIRE(p.begin(*w, span, GameWorldConfig()).ok());
+    CHECK_FALSE(p.report().hashes_comparable);
+    p.end();
+    // Next playback, no acceptance: refused again.
+    CHECK(p.begin(*w, span, GameWorldConfig()).code() == grim::ErrorCode::Unsupported);
 }
 
 TEST_CASE("demo: zero heap allocations per tick with players, movers and triggers") {

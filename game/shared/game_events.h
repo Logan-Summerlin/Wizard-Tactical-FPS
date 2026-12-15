@@ -59,7 +59,7 @@ enum class GameEventType : u8 {
     LightStyle,
     Use,
     Message,
-    Spell,       // reserved for the spell system (Spike D)
+    Spell,  // reserved for the spell system (Spike D)
     Count
 };
 
@@ -75,23 +75,23 @@ enum WaterEventKind : i32 {
 // DamageTaken flags (iparam >> 8).
 enum DamageEventFlags : i32 {
     kDmgEvHeadshot = 1 << 0,
-    kDmgEvWardBroke = 1 << 1,   // the ward reached 0 on this hit (ward-break chime)
-    kDmgEvWardHit = 1 << 2,     // the ward absorbed part of the hit
-    kDmgEvKilled = 1 << 3,      // this hit killed
-    kDmgEvSelf = 1 << 4,        // attacker == victim
-    kDmgEvFriendly = 1 << 5,    // same team
+    kDmgEvWardBroke = 1 << 1,  // the ward reached 0 on this hit (ward-break chime)
+    kDmgEvWardHit = 1 << 2,    // the ward absorbed part of the hit
+    kDmgEvKilled = 1 << 3,     // this hit killed
+    kDmgEvSelf = 1 << 4,       // attacker == victim
+    kDmgEvFriendly = 1 << 5,   // same team
 };
 
 struct GameEvent {
     GameEventType type = GameEventType::None;
-    u8 flags = 0;              // type-specific
+    u8 flags = 0;  // type-specific
     u16 id2 = 0;
     u32 tick = 0;
     EntityHandle entity;
     EntityHandle other;
     Vec3 position;
     Vec3 normal;
-    u32 id = 0;                // sound / fx / item / surface id (see the table above)
+    u32 id = 0;  // sound / fx / item / surface id (see the table above)
     i32 iparam = 0;
     f32 fparam = 0.0f;
     f32 fparam2 = 0.0f;

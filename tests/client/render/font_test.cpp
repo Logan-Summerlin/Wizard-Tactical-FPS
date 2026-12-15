@@ -52,7 +52,9 @@ u32 ink(const BakedFont& f, u32 cp) {
     const FontGlyph& g = f.glyphs[cp];
     u32 sum = 0;
     for (int y = 0; y < g.h; ++y)
-        for (int x = 0; x < g.w; ++x) sum += f.pixels[static_cast<usize>(g.y + y) * static_cast<usize>(f.atlas_width) + static_cast<usize>(g.x + x)];
+        for (int x = 0; x < g.w; ++x)
+            sum +=
+                f.pixels[static_cast<usize>(g.y + y) * static_cast<usize>(f.atlas_width) + static_cast<usize>(g.x + x)];
     return sum;
 }
 
@@ -150,14 +152,14 @@ TEST_CASE("UTF-8 decoding") {
         return out;
     };
     CHECK(decode_all("Az") == std::vector<u32>{'A', 'z'});
-    CHECK(decode_all("\xC3\xA9") == std::vector<u32>{0xE9});              // e acute
-    CHECK(decode_all("\xE2\x82\xAC") == std::vector<u32>{0x20AC});        // euro sign
-    CHECK(decode_all("\xF0\x9F\x98\x80") == std::vector<u32>{0x1F600});   // 4-byte sequence
-    CHECK(decode_all("\xC0\x80") == std::vector<u32>{0xFFFD});            // overlong NUL
-    CHECK(decode_all("\xED\xA0\x80") == std::vector<u32>{0xFFFD});        // surrogate
-    CHECK(decode_all("\x80x") == std::vector<u32>{0xFFFD, 'x'});          // stray continuation
-    CHECK(decode_all("\xE2\x82") == std::vector<u32>{0xFFFD, 0xFFFD});    // truncated
-    CHECK(decode_all("\xC3x") == std::vector<u32>{0xFFFD, 'x'});          // bad continuation
+    CHECK(decode_all("\xC3\xA9") == std::vector<u32>{0xE9});             // e acute
+    CHECK(decode_all("\xE2\x82\xAC") == std::vector<u32>{0x20AC});       // euro sign
+    CHECK(decode_all("\xF0\x9F\x98\x80") == std::vector<u32>{0x1F600});  // 4-byte sequence
+    CHECK(decode_all("\xC0\x80") == std::vector<u32>{0xFFFD});           // overlong NUL
+    CHECK(decode_all("\xED\xA0\x80") == std::vector<u32>{0xFFFD});       // surrogate
+    CHECK(decode_all("\x80x") == std::vector<u32>{0xFFFD, 'x'});         // stray continuation
+    CHECK(decode_all("\xE2\x82") == std::vector<u32>{0xFFFD, 0xFFFD});   // truncated
+    CHECK(decode_all("\xC3x") == std::vector<u32>{0xFFFD, 'x'});         // bad continuation
 }
 
 TEST_CASE("colour codes") {

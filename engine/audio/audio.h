@@ -70,8 +70,8 @@ extern Cvar snd_occlusion;
 // Limits
 // ---------------------------------------------------------------------------
 inline constexpr u32 kAudioMaxVoices = 64;
-inline constexpr u32 kAudioMinVoices = 1;       // AudioConfig::voices (the cvar enforces 16..64)
-inline constexpr u32 kAudioMaxSounds = 4096;    // loaded sound assets
+inline constexpr u32 kAudioMinVoices = 1;     // AudioConfig::voices (the cvar enforces 16..64)
+inline constexpr u32 kAudioMaxSounds = 4096;  // loaded sound assets
 inline constexpr u32 kAudioMaxSoundDefs = 4096;
 inline constexpr u32 kAudioCommandQueueCapacity = 1024;
 // Longest decoded sound effect (frames at the device rate): 10 minutes at 48 kHz.
@@ -152,25 +152,25 @@ void audio_request_occlusion_update();
 bool audio_mix_offline(f32* out_interleaved, u32 frames);
 
 struct AudioStats {
-    bool device = false;          // a real output device is running
+    bool device = false;  // a real output device is running
     u32 sample_rate = 0;
-    u32 voice_capacity = 0;       // pool size
-    u32 voices_active = 0;        // main-thread view (playing, not yet finished)
-    u32 mixer_voices = 0;         // voices the mixer processed in its last callback (incl. fading tails)
-    u32 mixer_voices_audible = 0; // ... of which audible (not virtual)
-    u32 sound_count = 0;          // loaded sound assets
-    u64 sound_bytes = 0;          // decoded PCM bytes (MemTag::AudioSfx)
-    u64 plays = 0;                // voices started
-    u64 steals = 0;               // voices stolen for a new sound
-    u64 dropped = 0;              // plays refused (pool full of higher-ranked voices, inaudible, ...)
-    u64 queue_full = 0;           // commands that did not fit in the queue (retried or dropped)
-    u64 tail_overflows = 0;       // fade-out tails cut short because all tails were busy
-    u64 stream_underruns = 0;     // mixer blocks that found a stream buffer empty
-    u64 callbacks = 0;            // mixer callbacks (device) or offline/silent chunks
+    u32 voice_capacity = 0;        // pool size
+    u32 voices_active = 0;         // main-thread view (playing, not yet finished)
+    u32 mixer_voices = 0;          // voices the mixer processed in its last callback (incl. fading tails)
+    u32 mixer_voices_audible = 0;  // ... of which audible (not virtual)
+    u32 sound_count = 0;           // loaded sound assets
+    u64 sound_bytes = 0;           // decoded PCM bytes (MemTag::AudioSfx)
+    u64 plays = 0;                 // voices started
+    u64 steals = 0;                // voices stolen for a new sound
+    u64 dropped = 0;               // plays refused (pool full of higher-ranked voices, inaudible, ...)
+    u64 queue_full = 0;            // commands that did not fit in the queue (retried or dropped)
+    u64 tail_overflows = 0;        // fade-out tails cut short because all tails were busy
+    u64 stream_underruns = 0;      // mixer blocks that found a stream buffer empty
+    u64 callbacks = 0;             // mixer callbacks (device) or offline/silent chunks
     u32 last_callback_frames = 0;
-    f32 mix_ms_last = 0.0f;       // CPU time of the last callback
-    f32 mix_ms_avg = 0.0f;        // average since init
-    f32 mix_ms_max = 0.0f;        // maximum since init
+    f32 mix_ms_last = 0.0f;  // CPU time of the last callback
+    f32 mix_ms_avg = 0.0f;   // average since init
+    f32 mix_ms_max = 0.0f;   // maximum since init
 };
 AudioStats audio_stats();
 
@@ -185,12 +185,12 @@ struct SoundId {
 };
 
 struct SoundInfo {
-    FixedString<128> path;   // normalised virtual path (or the memory name)
-    u32 frames = 0;          // at the device rate
-    u32 channels = 0;        // 1 or 2
-    u32 source_rate = 0;     // sample rate of the file
+    FixedString<128> path;  // normalised virtual path (or the memory name)
+    u32 frames = 0;         // at the device rate
+    u32 channels = 0;       // 1 or 2
+    u32 source_rate = 0;    // sample rate of the file
     u32 source_channels = 0;
-    u64 bytes = 0;           // decoded PCM bytes
+    u64 bytes = 0;  // decoded PCM bytes
 };
 
 // Loads (or returns the cached) sound at a virtual path: the whole file is
@@ -223,10 +223,10 @@ struct SoundDefId {
 };
 
 struct SoundDef {
-    FixedString<64> name;    // lower case
-    FixedString<128> file;   // virtual path of the sound file
-    SoundId sound;           // invalid until precached (or when the file failed)
-    f32 volume = 1.0f;       // linear 0..4
+    FixedString<64> name;                 // lower case
+    FixedString<128> file;                // virtual path of the sound file
+    SoundId sound;                        // invalid until precached (or when the file failed)
+    f32 volume = 1.0f;                    // linear 0..4
     f32 audible = kDefaultAudibleRadius;  // audible radius in units; 0 = 2D/local
     bool loop = false;
     SoundClass sound_class = SoundClass::World;
@@ -256,13 +256,13 @@ struct VoiceHandle {
 };
 
 struct PlayParams {
-    Vec3 position;            // world position (positional sounds)
-    bool positional = false;  // false = 2D/UI (no distance, pan or occlusion)
-    f32 volume = 1.0f;        // multiplies the definition volume (0..16)
-    f32 pitch = 1.0f;         // playback-rate ratio (0.05..8), linear interpolation
-    f32 radius = -1.0f;       // audible radius override (< 0: definition / 1000 u; 0: 2D)
-    bool loop = false;        // loop (in addition to the definition's loop flag)
-    i32 priority = -1;        // 0..10 override (< 0: definition / 5)
+    Vec3 position;                               // world position (positional sounds)
+    bool positional = false;                     // false = 2D/UI (no distance, pan or occlusion)
+    f32 volume = 1.0f;                           // multiplies the definition volume (0..16)
+    f32 pitch = 1.0f;                            // playback-rate ratio (0.05..8), linear interpolation
+    f32 radius = -1.0f;                          // audible radius override (< 0: definition / 1000 u; 0: 2D)
+    bool loop = false;                           // loop (in addition to the definition's loop flag)
+    i32 priority = -1;                           // 0..10 override (< 0: definition / 5)
     SoundClass sound_class = SoundClass::Count;  // override (Count: definition / World)
     // 'One sound per entity channel' (Quake style): with entity != 0 and
     // channel != 0 the new sound replaces the voice playing on that pair.

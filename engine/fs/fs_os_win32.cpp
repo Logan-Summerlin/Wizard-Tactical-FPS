@@ -88,7 +88,8 @@ bool make_dir(const char* path) {
 bool rename_replace(const char* from, const char* to) {
     wchar_t wfrom[kMaxRealPath];
     wchar_t wto[kMaxRealPath];
-    if (!widen(from, wfrom, static_cast<int>(kMaxRealPath)) || !widen(to, wto, static_cast<int>(kMaxRealPath))) return false;
+    if (!widen(from, wfrom, static_cast<int>(kMaxRealPath)) || !widen(to, wto, static_cast<int>(kMaxRealPath)))
+        return false;
     return MoveFileExW(wfrom, wto, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
 }
 

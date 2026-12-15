@@ -56,7 +56,7 @@ void HeadlessClient::choose_input() {
     const Route* route = nullptr;
     if (set->count() > 0) {
         const u32 index = config_.route_index >= 0 ? static_cast<u32>(config_.route_index) % set->count()
-                                                    : static_cast<u32>(config_.seed % set->count());
+                                                   : static_cast<u32>(config_.seed % set->count());
         route = config_.route_name.empty() ? &set->at(index) : set->find(config_.route_name.view());
     }
     if (route && route_.set_route(*route, config_.seed)) {

@@ -16,7 +16,8 @@ Two parts, both run by default:
             .checkpoints. A demo whose map is not compiled in --base is
             SKIPPED (never passed). A map whose geometry or entities changed
             is refused (check map-changed): re-record the golden. A relit
-            build of the same map (ericw's light is not deterministic) plays.
+            build of the same map (ericw's light and vis are not deterministic)
+            plays.
 
 Usage:
     python3 tools/ci/replay.py --build build/dev [--base build/dev/base]

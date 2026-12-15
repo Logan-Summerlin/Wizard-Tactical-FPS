@@ -1,0 +1,111 @@
+# Building and running SPELLSTRIKE
+
+Everything builds from this repository: dependencies are vendored
+(`third_party/`, versions and toolchain pins in
+[third_party/VERSIONS.md](third_party/VERSIONS.md)). Two external programs are
+fetched, never linked: sokol-shdc (shader compiler, only to regenerate
+shaders) and ericw-tools (the Phase 1 map compiler bridge).
+
+## 1. Requirements
+
+| | Linux | Windows |
+|---|---|---|
+| Compiler | GCC 13 or Clang 18 | Visual Studio 2022 (MSVC) |
+| Build | CMake ≥ 3.24, Ninja | CMake ≥ 3.24 (Visual Studio generator) |
+| Client libraries | X11/Wayland, GL and audio development packages (below) | none (Windows SDK) |
+| Content and QA tools | Python ≥ 3.10 (numpy and Pillow for the render tools), Xvfb for headless client runs | Python ≥ 3.10 |
+| Analysis (optional) | clang-format-18, clang-tidy-18, llvm-18, libclang-rt-18-dev (fuzzing, TSan, coverage) | — |
+
+Ubuntu 24.04 packages (the CI list):
+
+```bash
+sudo apt-get install -y --no-install-recommends ninja-build ccache clang-18 llvm-18 libclang-rt-18-dev \
+  libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxfixes-dev libxkbcommon-dev \
+  libwayland-dev wayland-protocols libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev \
+  libdbus-1-dev libudev-dev xvfb mesa-utils libgl1-mesa-dri python3-numpy python3-pil
+```
+
+## 2. Build and test
+
+```bash
+cmake --preset linux-gcc
+```
+
+```bash
+cmake --build --preset linux-gcc -j 4
+```
+
+```bash
+ctest --preset linux-gcc -j 4
+```
+
+Other presets: `linux-clang`, `linux-asan` (ASan + UBSan), `linux-server`
+(dedicated server and tools only, no SDL3), `linux-debug` (graphics
+validation on by default), `linux-release`, `linux-profile` (Tracy, frame
+pointers), `linux-tsan`, `linux-coverage`, `linux-fuzz` (Clang 18), `dev`
+(a prebuilt SDL3 in `/opt/sdl3`, ccache) and `windows-msvc`:
+
+```powershell
+cmake --preset windows-msvc
+cmake --build --preset windows-msvc --parallel
+ctest --preset windows-msvc
+```
+
+Warnings are errors on every compiler (`-DGRIM_WERROR=OFF` to experiment).
+
+## 3. Content
+
+```bash
+python3 tools/fetch_tools.py
+```
+
+```bash
+python3 tools/build_content.py --bin build/linux-gcc/bin --out build/linux-gcc/base -j 4
+```
+
+This compiles textures (`texc`), models (`modelc`), maps (`grimc` through
+ericw-tools), copies sounds, definitions, fonts, configs and the bunny-hop
+demos into `build/linux-gcc/base` (`--pack` also writes `pak0.gpk`). The
+`content` CMake target does the same.
+
+## 4. Run
+
+```bash
+build/linux-gcc/bin/spellstrike -basedir build/linux-gcc/base +map ashford_gb
+```
+
+Maps: `gb_box`, `ashford_gb`, `lab_movement`, `spike_d`. Keys (default.cfg):
+WASD, SPACE jump, CTRL crouch, SHIFT walk, MOUSE1 cast, MOUSE2 alt cast, R
+recharge, 1–5 items, Q last item, ` console. Useful console commands:
+`bot_add [name] [idle|wander|<route>] [covenant|wardens]`, `sv_cheats 1` then
+`noclip`, `god`, `freecam`, `setviewpos`; `net_graph 3`, `cl_showspeed 1`;
+`record <name>` / `stop`, `playdemo <name>`, `timedemo bhop_ashford_gb`
+(writes `benchmarks/timedemo_<name>.json` in the user directory). Client
+options: `-width N -height N`, `-windowed`, `-nosound`, `-userdir <dir>`,
+`-gfxdebug -gfxstrict` (graphics validation; exit code 3 on errors).
+
+Dedicated server and the netcode spike:
+
+```bash
+build/linux-gcc/bin/spellstrike_ds -basedir build/linux-gcc/base +map ashford_gb +bot_add a wander wardens
+```
+
+```bash
+build/linux-gcc/bin/spike_netsim --clients 10 --seconds 30 --lag 50 --loss 2
+```
+
+`connect 127.0.0.1` in the client joins a dedicated server. Other tools:
+`modelview` (models and effects), `movelab` (movement lab), `grimc`, `texc`,
+`modelc`, `pakc`.
+
+## 5. Checks
+
+`python3 tools/dev.py <task>` runs any check the way CI does (`lint`, `test`,
+`test-sanitize`, `test-tsan`, `test-render`, `test-replay`, `test-fuzz`,
+`benchmark`, `profile`, `coverage`, `verify`); see
+[docs/design/quality.md](docs/design/quality.md). Headless client runs need
+a display:
+
+```bash
+xvfb-run -a -s "-screen 0 1280x720x24" python3 tools/dev.py test-render
+```

@@ -11,6 +11,10 @@ Compiles source assets with the Grimoire tools and copies data files:
   maps/*.map               grimc bridge (ericw-tools) -> maps/*.gbsp
   sounds/**, defs/**, fonts/**, cfg/*.cfg               copied
   maps/*.route.gdf         copied (bot routes, next to the .gbsp)
+  tests/golden/replay/content/*.{gdem,checkpoints}
+                           copied -> demos/ (timedemo / playdemo demos; the
+                           checkpoints carry the map simulation hash, so a
+                           relit map build still plays them)
   --pack                   pakc   -> pak0.gpk (everything above, loose files kept)
 
 Incremental: an output is rebuilt only when it is older than its inputs or
@@ -216,6 +220,9 @@ class Builder:
         self.copy_tree(CONTENT / "cfg", self.out, ["*.cfg"])
         # Bot routes live next to the compiled map (maps/<map>.route.gdf).
         self.copy_tree(CONTENT / "maps", self.out / "maps", ["*.route.gdf"])
+        # Bunny-hop demos of the shipping maps (replay goldens): timedemo / playdemo.
+        self.copy_tree(ROOT / "tests" / "golden" / "replay" / "content", self.out / "demos",
+                       ["*.gdem", "*.checkpoints"])
 
     def pack(self) -> None:
         print("== pack")

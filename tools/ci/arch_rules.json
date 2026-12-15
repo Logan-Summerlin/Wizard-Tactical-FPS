@@ -403,9 +403,10 @@
       ],
       "may_include": [
         "@engine_all",
-        "tools/*"
+        "tools/*",
+        "game/shared"
       ],
-      "why": "tests/fuzz targets (one executable each, tests/fuzz/CMakeLists.txt) link only the module they fuzz: client-module targets exist only with GRIM_BUILD_CLIENT and tool targets only with GRIM_BUILD_TOOLS, so any engine module or tool library may be included; game code is not fuzzed here (QA-2 adds the game protocol/demo targets with their own rule)."
+      "why": "tests/fuzz targets (one executable each, tests/fuzz/CMakeLists.txt) link only the module they fuzz: client-module targets exist only with GRIM_BUILD_CLIENT and tool targets only with GRIM_BUILD_TOOLS, so any engine module or tool library may be included. The game protocol and demo targets (netproto, snapshot, usercmd, demo; QA-2) fuzz the decoders of game/shared, which every build configuration has; game/server and the client modules stay out (their inputs are covered through game/shared's codecs)."
     },
     {
       "id": "layer-tests-bench",

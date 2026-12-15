@@ -46,8 +46,8 @@ public:
 private:
     struct Node {
         DBounds bounds;
-        u32 left = 0, right = 0;  // children (internal)
-        u32 first = 0, count = 0; // brush range in order_ (leaf when count > 0)
+        u32 left = 0, right = 0;   // children (internal)
+        u32 first = 0, count = 0;  // brush range in order_ (leaf when count > 0)
     };
     u32 build_node(u32 first, u32 count, int depth);
     template <typename Fn>

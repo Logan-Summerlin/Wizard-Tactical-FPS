@@ -1,8 +1,7 @@
-// SPELLSTRIKE client: TEMPORARY bootstrap executable (PROJECT_PLAN 19.3
-// sprint 1: SDL3 window, sokol_gfx clear screen, console and cvars). The game
-// client (game/client) replaces this with the real client loop; the init
-// order and the loop below already follow PROJECT_PLAN 5.4 so it can be
-// extended in place.
+// SPELLSTRIKE client executable (PROJECT_PLAN 5.3, 5.4): platform, files,
+// configs, window, renderer, audio and the console around the game client
+// (game/client/cl_main.h: listen server, prediction, rendering, HUD, demos).
+// Without a map it shows the title scene (app_scene.cpp).
 //
 // Command line:
 //   -basedir <dir>       content root (default <exe_dir>/../base)
@@ -11,6 +10,7 @@
 //   -width N -height N   window size (sets vid_width / vid_height)
 //   -fullscreen | -borderless | -windowed
 //   -nomessagebox        print fatal errors instead of showing a dialog
+//   -nosound             no audio device (a null device keeps the mixer running)
 //   -benchframes N       measure N frames (after 30 warm-up frames), log the
 //                        frame-time summary and quit
 //   -game <dir>          mounts an extra game directory over the base dir
@@ -25,8 +25,9 @@
 //                        GRIM_GFX_VALIDATION builds; engine/render/render.h)
 //   -gfxstrict           exit code 3 when any graphics validation error was
 //                        counted (r_gfx_selftest triggers one)
-// Console: `map <name>` (see app_viewer.h for the viewer and benchmark
-// commands), `fs_adddir <dir>` (mount another game directory at run time).
+// Console: `map <name>` starts a local game (game/client/cl_main.h lists the
+// client commands, game/client/cl_freecam.h the free camera and benchmark
+// ones), `fs_adddir <dir>` (mount another game directory at run time).
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -35,7 +36,7 @@
 #include "apps/spellstrike/app_binds.h"
 #include "apps/spellstrike/app_console.h"
 #include "apps/spellstrike/app_scene.h"
-#include "apps/spellstrike/app_viewer.h"
+#include "engine/audio/audio.h"
 #include "engine/core/cmd.h"
 #include "engine/core/cmdline.h"
 #include "engine/core/cvar.h"
@@ -48,7 +49,9 @@
 #include "engine/platform/platform.h"
 #include "engine/render/font.h"
 #include "engine/render/render.h"
+#include "engine/render/scene.h"
 #include "engine/render/world.h"
+#include "game/client/cl_main.h"
 
 namespace {
 
@@ -125,7 +128,7 @@ WindowMode window_mode_from_cvar() {
 }
 
 struct FrameTimes {
-    i32 target = 0;       // -benchframes
+    i32 target = 0;  // -benchframes
     i32 warmup = 30;
     i32 recorded = 0;
     f64 sum = 0.0;
@@ -150,10 +153,11 @@ void bench_record(FrameTimes& b, f64 ms) {
         const i32 k = b.target - 1 - b.target / 100;
         std::nth_element(b.samples, b.samples + k, b.samples + b.target);
         const f64 avg = b.sum / b.target;
-        log_info("benchframes: %d frames at %dx%d (vsync %s, fps_max %d): avg %.3f ms (%.1f fps), min %.3f, max %.3f, "
-                 "p99 %.3f ms",
-                 b.target, render_width(), render_height(), r_vsync.b() ? "on" : "off", fps_max.i(), avg,
-                 avg > 0.0 ? 1000.0 / avg : 0.0, b.min_ms, b.max_ms, b.samples[k]);
+        log_info(
+            "benchframes: %d frames at %dx%d (vsync %s, fps_max %d): avg %.3f ms (%.1f fps), min %.3f, max %.3f, "
+            "p99 %.3f ms",
+            b.target, render_width(), render_height(), r_vsync.b() ? "on" : "off", fps_max.i(), avg,
+            avg > 0.0 ? 1000.0 / avg : 0.0, b.min_ms, b.max_ms, b.samples[k]);
         g_quit = true;
     }
 }
@@ -260,12 +264,28 @@ int main(int argc, char** argv) {
     fonts.classic = classic_font;
     app::scene_init(fonts, 30);
 
-    // World renderer and the Spike A map viewer. The viewer is a local
-    // sandbox (no server), so the debugging cheat cvars (r_fullbright,
-    // r_novis, ...) are allowed.
-    cvar_set_cheats_allowed(true);
+    // Models and effects, the world renderer, audio, then the game client.
+    // Cheat cvars and commands follow sv_cheats (a listen server grants them
+    // with `sv_cheats 1`; render tests and smoke runs pass +sv_cheats 1).
+    if (!render_scene_init()) log_error("model/effects renderer unavailable");
     if (!world_init()) log_error("world renderer unavailable");
-    app::viewer_init(con_font);
+    bool audio_ok = false;
+    {
+        AudioConfig ac;
+        ac.null_device = cmdline_has("-nosound");
+        ac.null_device_realtime = ac.null_device;
+        if (Status st = audio_init(ac); !st) {
+            log_warn("audio: %s (no sound)", st.error().message);
+        } else {
+            audio_ok = true;
+            if (Status sd = sound_defs_load("sounds/sounds.gdf"); !sd) log_warn("audio: %s", sd.error().message);
+        }
+    }
+    game::ClientConfig client_config;
+    client_config.ui_font = con_font;
+    client_config.hud_font = classic_font;
+    client_config.audio = audio_ok;
+    if (!game::cl_init(client_config)) log_error("game client unavailable");
 
     // +commands run after the configs.
     {
@@ -275,7 +295,7 @@ int main(int argc, char** argv) {
     }
 
     if (const char* benchmap = cmdline_value("-benchmap")) {
-        app::viewer_queue_cmdline_benchmark(benchmap, static_cast<f32>(cmdline_int("-benchseconds", 30)));
+        game::cl_queue_cmdline_benchmark(benchmap, static_cast<f32>(cmdline_int("-benchseconds", 30)));
     }
 
     FrameTimes bench;
@@ -287,7 +307,6 @@ int main(int argc, char** argv) {
     }
 
     // --- main loop (PROJECT_PLAN 5.4) ----------------------------------------
-    FixedTimestep timestep;  // 64 Hz simulation tick (the game client fills it in)
     f64 last_time = time_seconds();
     f64 smoothed_ms = 0.0;
     f64 frame_history[32] = {};
@@ -305,16 +324,19 @@ int main(int argc, char** argv) {
             switch (e.type) {
                 case EventType::Quit: g_quit = true; break;
                 case EventType::WindowResized: render_resize(e.width, e.height); break;
-                case EventType::FocusLost: app::binds_release_all(); break;
+                case EventType::FocusLost:
+                    app::binds_release_all();
+                    game::cl_focus_lost();
+                    break;
                 default: break;
             }
             if (console.handle_event(e)) continue;
             if (e.type == EventType::KeyDown && !e.repeat) app::binds_key_event(e.key, true);
             if (e.type == EventType::KeyUp) app::binds_key_event(e.key, false);
-            if (e.type == EventType::MouseMotion && relative) app::viewer_mouse_motion(e.dx, e.dy);
+            if (e.type == EventType::MouseMotion && relative) game::cl_mouse_motion(e.dx, e.dy);
         }
         // Mouse look while a map is shown and the console is closed.
-        const bool want_relative = app::viewer_map_loaded() && !console.is_open();
+        const bool want_relative = game::cl_wants_mouse() && !console.is_open();
         if (want_relative != relative) {
             set_relative_mouse(want_relative);
             relative = want_relative;
@@ -324,16 +346,14 @@ int main(int argc, char** argv) {
         cbuf_execute();
         fs_poll_watches();
 
-        // Fixed-tick simulation placeholder: the game client builds UserCmds
-        // and runs prediction / the local server here.
-        timestep.accumulate(dt);
-        while (timestep.step()) {
-        }
+        // Simulation and networking: listen server ticks (64 Hz), user commands,
+        // snapshots, prediction, interpolation, demo playback.
+        game::cl_update(dt);
 
         console.update(static_cast<f32>(dt));
         if (render_begin_frame()) {
-            if (app::viewer_map_loaded()) {
-                app::viewer_frame(static_cast<f32>(dt > 0.25 ? 0.25 : dt), render_width(), render_height(), smoothed_ms);
+            if (game::cl_has_world()) {
+                game::cl_draw(render_width(), render_height(), smoothed_ms);
             } else {
                 // NOLINTNEXTLINE(readability-suspicious-call-argument): the frame start time is the scene's clock
                 app::scene_draw(render_width(), render_height(), frame_start, smoothed_ms);
@@ -341,8 +361,8 @@ int main(int argc, char** argv) {
         }
         render_end_frame();
         profile_counters_end_frame();
-        app::viewer_end_frame(dt * 1000.0);
-        if (app::viewer_quit_requested()) g_quit = true;
+        game::cl_end_frame(dt * 1000.0);
+        if (game::cl_quit_requested()) g_quit = true;
 
         const f64 frame_ms = (time_seconds() - frame_start) * 1000.0;
         // Frame limiter (fps_max): sleep the rest of the frame budget.
@@ -368,12 +388,15 @@ int main(int argc, char** argv) {
     log_info("shutting down");
     write_config();
     mem_free(bench.samples);
-    app::viewer_shutdown();
+    const int client_exit = game::cl_exit_code();  // 1: a command-line timedemo could not start
+    game::cl_shutdown();
+    audio_shutdown();
     world_shutdown();
+    render_scene_shutdown();
     app::scene_shutdown();
     console.shutdown();
     render_shutdown();
-    const int exit_code = render_gfx_exit_code(0);  // 3 under -gfxstrict with validation errors
+    const int exit_code = render_gfx_exit_code(client_exit);  // 3 under -gfxstrict with validation errors
     window_destroy();
     platform_shutdown();
     fs_shutdown();

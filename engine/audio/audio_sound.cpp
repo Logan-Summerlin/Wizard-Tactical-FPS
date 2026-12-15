@@ -95,8 +95,8 @@ Status decode_sound(const void* data, usize size, u32 target_rate, const char* n
     probe.allocationCallbacks = ma_callbacks(MemTag::Temp);
     ma_result r = ma_decoder_init_memory(data, size, &probe, &decoder);
     if (r != MA_SUCCESS) {
-        return make_error(r == MA_NO_BACKEND ? ErrorCode::Unsupported : ErrorCode::Corrupt,
-                          "%s: cannot decode (%s)", name, ma_result_description(r));
+        return make_error(r == MA_NO_BACKEND ? ErrorCode::Unsupported : ErrorCode::Corrupt, "%s: cannot decode (%s)",
+                          name, ma_result_description(r));
     }
     ma_format format = ma_format_unknown;
     ma_uint32 channels = 0, rate = 0;
@@ -163,13 +163,15 @@ Result<SoundId> register_sound(const char* key_name, u64 key, Decoded& decoded) 
     const u64 bytes = static_cast<u64>(decoded.frames) * decoded.channels * sizeof(i16);
     const MemStats sfx = mem_stats(MemTag::AudioSfx);
     if (sfx.budget > 0 && static_cast<u64>(sfx.current) + bytes > sfx.budget) {
-        return make_error(ErrorCode::LimitExceeded, "%s: %llu bytes would exceed the audio.sfx budget (%lld of %llu used)",
-                          key_name, static_cast<unsigned long long>(bytes), static_cast<long long>(sfx.current),
+        return make_error(ErrorCode::LimitExceeded,
+                          "%s: %llu bytes would exceed the audio.sfx budget (%lld of %llu used)", key_name,
+                          static_cast<unsigned long long>(bytes), static_cast<long long>(sfx.current),
                           static_cast<unsigned long long>(sfx.budget));
     }
     i16* pcm = static_cast<i16*>(mem_alloc(static_cast<usize>(bytes), kMemMinAlign, MemTag::AudioSfx));
-    if (!pcm) return make_error(ErrorCode::OutOfMemory, "%s: out of memory (%llu bytes)", key_name,
-                                static_cast<unsigned long long>(bytes));
+    if (!pcm)
+        return make_error(ErrorCode::OutOfMemory, "%s: out of memory (%llu bytes)", key_name,
+                          static_cast<unsigned long long>(bytes));
     std::memcpy(pcm, decoded.pcm.data(), static_cast<usize>(bytes));
 
     SoundData& sd = s.sounds.emplace_back();
@@ -199,8 +201,8 @@ bool parse_class(std::string_view text, SoundClass* out) {
         SoundClass cls;
     };
     static constexpr Entry kEntries[] = {
-        {"world", SoundClass::World},   {"ambient", SoundClass::World}, {"footstep", SoundClass::Footstep},
-        {"spell", SoundClass::Spell},   {"voice", SoundClass::Voice},   {"ui", SoundClass::Ui},
+        {"world", SoundClass::World},         {"ambient", SoundClass::World}, {"footstep", SoundClass::Footstep},
+        {"spell", SoundClass::Spell},         {"voice", SoundClass::Voice},   {"ui", SoundClass::Ui},
         {"objective", SoundClass::Objective},
     };
     for (const Entry& e : kEntries) {
@@ -255,8 +257,8 @@ Result<SoundId> sound_try_load(std::string_view path) {
     if (!s.initialized) return make_error(ErrorCode::Internal, "audio is not initialised");
     char norm[kFsMaxPath];
     if (!normalize_path(path, norm, sizeof(norm))) {
-        return make_error(ErrorCode::InvalidArgument, "invalid sound path '%.*s'", static_cast<int>(path.size() > 200 ? 200 : path.size()),
-                          path.data());
+        return make_error(ErrorCode::InvalidArgument, "invalid sound path '%.*s'",
+                          static_cast<int>(path.size() > 200 ? 200 : path.size()), path.data());
     }
     if (std::strlen(norm) > FixedString<128>::capacity()) {
         return make_error(ErrorCode::InvalidArgument, "sound path too long: %s", norm);

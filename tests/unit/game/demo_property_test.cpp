@@ -17,6 +17,7 @@
 #include <string>
 #include <vector>
 
+#include "engine/core/bit_equal.h"
 #include "engine/core/rng.h"
 #include "game/server/sv_demo.h"
 #include "game_test_util.h"
@@ -174,11 +175,12 @@ bool same_op(const DemoOp& a, const DemoOp& b) {
     switch (a.type) {
         case DemoOpType::Tick: return a.tick == b.tick;
         case DemoOpType::Cmd: return a.slot == b.slot && a.cmd == b.cmd;
-        case DemoOpType::AddPlayer: return a.slot == b.slot && a.team == b.team && a.flags == b.flags && a.name.view() == b.name.view();
+        case DemoOpType::AddPlayer:
+            return a.slot == b.slot && a.team == b.team && a.flags == b.flags && a.name.view() == b.name.view();
         case DemoOpType::RemovePlayer:
         case DemoOpType::KillPlayer: return a.slot == b.slot;
-        case DemoOpType::MoveVars: return std::memcmp(&a.move_vars, &b.move_vars, sizeof(MoveVars)) == 0;
-        case DemoOpType::Rules: return std::memcmp(&a.rules, &b.rules, sizeof(GameRules)) == 0;
+        case DemoOpType::MoveVars: return grim::bit_equal(a.move_vars, b.move_vars);
+        case DemoOpType::Rules: return grim::bit_equal(a.rules, b.rules);
         case DemoOpType::Cheats: return a.slot == b.slot && a.cheats == b.cheats;
         case DemoOpType::FireTargets: return a.name.view() == b.name.view();
         case DemoOpType::TickEnd: return a.hash == b.hash;
@@ -192,8 +194,8 @@ bool same_header(const DemoHeader& a, const DemoHeader& b) {
         a.map_name.view() != b.map_name.view() || a.player_count != b.player_count) {
         return false;
     }
-    if (std::memcmp(&a.move_vars, &b.move_vars, sizeof(MoveVars)) != 0) return false;
-    if (std::memcmp(&a.rules, &b.rules, sizeof(GameRules)) != 0) return false;
+    if (!grim::bit_equal(a.move_vars, b.move_vars)) return false;
+    if (!grim::bit_equal(a.rules, b.rules)) return false;
     for (u32 i = 0; i < a.player_count; ++i) {
         const DemoPlayerInfo& x = a.players[i];
         const DemoPlayerInfo& y = b.players[i];

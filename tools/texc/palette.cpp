@@ -19,15 +19,15 @@ namespace {
 inline uint32_t rgb_key(const uint8_t* p) { return (uint32_t(p[0]) << 16) | (uint32_t(p[1]) << 8) | p[2]; }
 
 struct Bin {
-    double sum[3] = {0, 0, 0};   // weighted linear colour sum
+    double sum[3] = {0, 0, 0};  // weighted linear colour sum
     double weight = 0.0;
     double mean(int c) const { return weight > 0.0 ? sum[c] / weight : 0.0; }
 };
 
 struct Box {
-    std::vector<uint32_t> bins;   // indices into the bin array
-    double sse = 0.0;             // weighted squared error around the mean
-    int axis = 0;                 // axis of largest variance
+    std::vector<uint32_t> bins;  // indices into the bin array
+    double sse = 0.0;            // weighted squared error around the mean
+    int axis = 0;                // axis of largest variance
     double mean[3] = {0, 0, 0};
     double weight = 0.0;
 };
@@ -175,7 +175,8 @@ Palette build_palette(const std::vector<const Image*>& images, int max_colors) {
     }
     std::vector<std::array<float, 3>> centroids;
     for (const Box& b : boxes) {
-        centroids.push_back({static_cast<float>(b.mean[0]), static_cast<float>(b.mean[1]), static_cast<float>(b.mean[2])});
+        centroids.push_back(
+            {static_cast<float>(b.mean[0]), static_cast<float>(b.mean[1]), static_cast<float>(b.mean[2])});
     }
 
     // k-means (Lloyd) refinement over the bins.

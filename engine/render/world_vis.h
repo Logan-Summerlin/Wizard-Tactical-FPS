@@ -54,47 +54,47 @@ inline constexpr u32 kWorldNoSlot = 0xFFFFFFFFu;
 struct WorldBatch {
     u32 slot = 0;
     u32 material = 0;
-    i32 page = -1;            // lightmap page, -1 = none
-    u32 first_index = 0;      // element offset into the frame's index array
+    i32 page = -1;        // lightmap page, -1 = none
+    u32 first_index = 0;  // element offset into the frame's index array
     u32 index_count = 0;
     u32 face_count = 0;
-    u32 light_mask = 0;       // selected lights: bit i = WorldVisInput::lights[i]
+    u32 light_mask = 0;  // selected lights: bit i = WorldVisInput::lights[i]
 };
 
 struct WorldModelDraw {
     u32 model = 0;
-    u32 first_batch = 0;      // into model_batches()
+    u32 first_batch = 0;  // into model_batches()
     u32 batch_count = 0;
     u32 light_mask = 0;
 };
 
 struct WorldLiquidDraw {
     u32 face = 0;
-    u32 model = 0;            // 0 = world
+    u32 model = 0;  // 0 = world
     u32 first_index = 0;
     u32 index_count = 0;
-    f32 dist2 = 0.0f;         // squared eye distance of the face centre (sort key)
+    f32 dist2 = 0.0f;  // squared eye distance of the face centre (sort key)
 };
 
 struct WorldVisInput {
     Vec3 eye;
     Frustum frustum;
-    bool novis = false;              // r_novis: ignore the PVS
-    bool lock = false;               // r_lockpvs: keep the previous visible face set
+    bool novis = false;  // r_novis: ignore the PVS
+    bool lock = false;   // r_lockpvs: keep the previous visible face set
     const DynamicLight* lights = nullptr;
-    u32 light_count = 0;             // at most kMaxDynamicLights are used
-    u32 max_lights_per_batch = 4;    // r_dlights_max (clamped to kWorldMaxLightsPerBatch)
+    u32 light_count = 0;           // at most kMaxDynamicLights are used
+    u32 max_lights_per_batch = 4;  // r_dlights_max (clamped to kWorldMaxLightsPerBatch)
 };
 
 struct WorldVisStats {
     i32 camera_leaf = -1;
     i32 camera_cluster = -1;
     u32 camera_contents = 0;
-    bool draw_all = false;           // PVS skipped (outside / solid / novis)
-    u32 pvs_leafs = 0;               // leafs passing the PVS step
-    u32 visible_leafs = 0;           // ... and the frustum
-    u32 visible_faces = 0;           // world faces drawn (all kinds)
-    u32 world_triangles = 0;         // triangles of world faces (all kinds)
+    bool draw_all = false;    // PVS skipped (outside / solid / novis)
+    u32 pvs_leafs = 0;        // leafs passing the PVS step
+    u32 visible_leafs = 0;    // ... and the frustum
+    u32 visible_faces = 0;    // world faces drawn (all kinds)
+    u32 world_triangles = 0;  // triangles of world faces (all kinds)
     u32 opaque_batches = 0;
     u32 alpha_batches = 0;
     u32 sky_faces = 0;
@@ -103,8 +103,8 @@ struct WorldVisStats {
     u32 model_faces = 0;
     u32 model_triangles = 0;
     u32 model_batches = 0;
-    u32 lights_world = 0;            // lights touching at least one visible face or model
-    u32 overflow = 0;                // faces dropped for lack of index space (should stay 0)
+    u32 lights_world = 0;  // lights touching at least one visible face or model
+    u32 overflow = 0;      // faces dropped for lack of index space (should stay 0)
 };
 
 class WorldVis {
@@ -146,7 +146,9 @@ public:
     u32 sky_first_index() const { return sky_first_; }
     u32 sky_index_count() const { return sky_count_; }
     Span<const WorldLiquidDraw> liquids() const { return Span<const WorldLiquidDraw>(liquids_.data(), liquid_count_); }
-    Span<const WorldModelDraw> models() const { return Span<const WorldModelDraw>(model_draws_.data(), model_draw_count_); }
+    Span<const WorldModelDraw> models() const {
+        return Span<const WorldModelDraw>(model_draws_.data(), model_draw_count_);
+    }
     Span<const WorldBatch> model_batches() const {
         return Span<const WorldBatch>(model_batches_.data(), model_batch_count_);
     }
@@ -157,7 +159,9 @@ public:
     const WorldVisStats& stats() const { return stats_; }
 
     // ---- static data (tests, tools) -------------------------------------------
-    WorldFaceKind face_kind(u32 face) const { return face < face_kind_.size() ? face_kind_[face] : WorldFaceKind::Skip; }
+    WorldFaceKind face_kind(u32 face) const {
+        return face < face_kind_.size() ? face_kind_[face] : WorldFaceKind::Skip;
+    }
     u32 face_slot(u32 face) const { return face < face_slot_.size() ? face_slot_[face] : kWorldNoSlot; }
     u32 face_model(u32 face) const { return face < face_model_.size() ? face_model_[face] : 0u; }
     bool face_two_sided(u32 face) const { return face < two_sided_.size() && two_sided_[face] != 0; }
@@ -220,8 +224,8 @@ private:
     bool pvs_valid_ = false;
     Array<u32> leaf_light_stamp_;
     Array<u32> leaf_light_mask_;
-    Array<u32> leaf_vis_stamp_;   // visframe: == frame_ when the leaf is visible this frame
-    bool lock_valid_ = false;     // a visible set exists for r_lockpvs
+    Array<u32> leaf_vis_stamp_;  // visframe: == frame_ when the leaf is visible this frame
+    bool lock_valid_ = false;    // a visible set exists for r_lockpvs
 
     // Output.
     Array<u32> visible_faces_;
@@ -236,8 +240,8 @@ private:
 
     // Brush entities.
     Array<ModelState> model_state_;
-    Array<u32> model_faces_;      // faces of models >= 1, sorted by (kind, slot) per model
-    Array<u32> model_first_;      // per model: first entry in model_faces_
+    Array<u32> model_faces_;  // faces of models >= 1, sorted by (kind, slot) per model
+    Array<u32> model_first_;  // per model: first entry in model_faces_
     Array<u32> model_count_;
     Array<WorldModelDraw> model_draws_;
     u32 model_draw_count_ = 0;
@@ -246,8 +250,8 @@ private:
     Array<u32> model_visible_faces_;  // per frame: front faces of drawn models (in model order)
     u32 model_visible_count_ = 0;
 
-    u32 frame_lights_ = 0;        // lights considered this frame (bits)
-    u32 frame_used_lights_ = 0;   // lights touching something drawn this frame
+    u32 frame_lights_ = 0;       // lights considered this frame (bits)
+    u32 frame_used_lights_ = 0;  // lights touching something drawn this frame
     WorldVisStats stats_;
 };
 

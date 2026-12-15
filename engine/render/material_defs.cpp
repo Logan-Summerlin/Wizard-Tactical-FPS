@@ -14,8 +14,12 @@ struct FlagName {
     u32 flag;
 };
 constexpr FlagName kFlagNames[] = {
-    {"sky", gbsp::kMatSky},           {"liquid", gbsp::kMatLiquid},       {"alphatest", gbsp::kMatAlphaTest},
-    {"alpha_test", gbsp::kMatAlphaTest}, {"nodraw", gbsp::kMatNoDraw},    {"fullbright", gbsp::kMatFullbright},
+    {"sky", gbsp::kMatSky},
+    {"liquid", gbsp::kMatLiquid},
+    {"alphatest", gbsp::kMatAlphaTest},
+    {"alpha_test", gbsp::kMatAlphaTest},
+    {"nodraw", gbsp::kMatNoDraw},
+    {"fullbright", gbsp::kMatFullbright},
     {"animated", gbsp::kMatAnimated},
 };
 
@@ -48,8 +52,9 @@ void parse_material_block(const GdfNode& node, MaterialDef* def) {
         } else if (key == "flags") {
             for (usize i = 0; i < st.value_count(); ++i) {
                 const u32 f = parse_flag(st.value(i));
-                if (!f) log_warn("materials: unknown flag '%.*s' at line %u", static_cast<int>(st.value(i).size()),
-                                 st.value(i).data(), st.line);
+                if (!f)
+                    log_warn("materials: unknown flag '%.*s' at line %u", static_cast<int>(st.value(i).size()),
+                             st.value(i).data(), st.line);
                 def->flags |= f;
             }
             for (const std::string_view item : st.list) def->flags |= parse_flag(item);
@@ -66,7 +71,8 @@ void parse_material_block(const GdfNode& node, MaterialDef* def) {
         }
         // lightmap_scale, contents, normal, multipurpose, ...: compiler or later presets.
     }
-    if (!(def->detail_scale > 0.0f) || def->detail_scale > 1024.0f) def->detail_scale = def->detail.empty() ? 0.0f : 1.0f;
+    if (!(def->detail_scale > 0.0f) || def->detail_scale > 1024.0f)
+        def->detail_scale = def->detail.empty() ? 0.0f : 1.0f;
 }
 
 bool is_tool_name(std::string_view name) {

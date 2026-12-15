@@ -20,9 +20,9 @@
 
 namespace grim::audio_detail {
 
-inline constexpr u32 kMixBlockFrames = 64;   // spatial targets and ramps are evaluated per block
-inline constexpr u32 kMaxTails = 16;         // fade-out tails of stopped/stolen voices
-inline constexpr u32 kStreamCount = 2;       // music + ambience
+inline constexpr u32 kMixBlockFrames = 64;  // spatial targets and ramps are evaluated per block
+inline constexpr u32 kMaxTails = 16;        // fade-out tails of stopped/stolen voices
+inline constexpr u32 kStreamCount = 2;      // music + ambience
 inline constexpr u32 kStreamMusic = 0;
 inline constexpr u32 kStreamAmbience = 1;
 inline constexpr f32 kStartFadeSeconds = 64.0f / 48000.0f;  // one block at 48 kHz (~1.3 ms)
@@ -34,7 +34,7 @@ inline constexpr f32 kStreamSwitchFadeSeconds = 0.010f;     // crossfade when a 
 inline constexpr f32 kLimiterThreshold = 0.891f;            // -1 dBFS
 inline constexpr f32 kLimiterAttackSeconds = 0.001f;
 inline constexpr f32 kLimiterReleaseSeconds = 0.200f;
-inline constexpr f32 kInaudibleGain = 1e-5f;                // below this a voice is "virtual"
+inline constexpr f32 kInaudibleGain = 1e-5f;  // below this a voice is "virtual"
 
 // ---------------------------------------------------------------------------
 // Commands (main thread -> mixer)
@@ -66,23 +66,23 @@ enum CmdFlags : u32 {
 
 struct Command {
     Cmd type = Cmd::None;
-    u8 slot = 0;          // voice slot or stream index
-    u8 channels = 0;      // Play: 1 or 2
-    u8 sound_class = 0;   // Play: SoundClass
-    u32 generation = 0;   // voice generation (24 bits), stream generation or fence id
-    u32 flags = 0;        // CmdFlags
-    u32 frames = 0;       // Play: frames of pcm
+    u8 slot = 0;         // voice slot or stream index
+    u8 channels = 0;     // Play: 1 or 2
+    u8 sound_class = 0;  // Play: SoundClass
+    u32 generation = 0;  // voice generation (24 bits), stream generation or fence id
+    u32 flags = 0;       // CmdFlags
+    u32 frames = 0;      // Play: frames of pcm
     const i16* pcm = nullptr;
-    u64 stream_pos = 0;   // StreamStart: ring position where the new track begins
-    f32 volume = 1.0f;    // Play/Params/StreamStart/StreamVolume; Globals: master
-    f32 pitch = 1.0f;     // Play/Params; Globals: sfx bus
-    f32 radius = 0.0f;    // Play; Globals: music bus
-    f32 occlusion = 0.0f; // Play/Params (target)
-    f32 fade = 0.0f;      // StreamStart/StreamStop: seconds
-    Vec3 position;        // Play/Params; Listener: position
-    Vec3 forward;         // Listener
-    Vec3 right;           // Listener
-    Vec3 up;              // Listener
+    u64 stream_pos = 0;    // StreamStart: ring position where the new track begins
+    f32 volume = 1.0f;     // Play/Params/StreamStart/StreamVolume; Globals: master
+    f32 pitch = 1.0f;      // Play/Params; Globals: sfx bus
+    f32 radius = 0.0f;     // Play; Globals: music bus
+    f32 occlusion = 0.0f;  // Play/Params (target)
+    f32 fade = 0.0f;       // StreamStart/StreamStop: seconds
+    Vec3 position;         // Play/Params; Listener: position
+    Vec3 forward;          // Listener
+    Vec3 right;            // Listener
+    Vec3 up;               // Listener
 };
 
 // ---------------------------------------------------------------------------
@@ -129,10 +129,10 @@ struct MixVoice {
     f32 env_rate = 0.0f;  // envelope change per frame
     f32 gain_l = 0.0f;    // total channel gains applied at the end of the last block
     f32 gain_r = 0.0f;
-    f32 lp_rear = 0.0f;   // filter states (positional voices)
+    f32 lp_rear = 0.0f;  // filter states (positional voices)
     f32 lp_occ1 = 0.0f;
     f32 lp_occ2 = 0.0f;
-    f32 effective = 0.0f; // env * volume * distance * occlusion of the last block
+    f32 effective = 0.0f;  // env * volume * distance * occlusion of the last block
 };
 
 enum class StreamState : u8 { Idle, Playing, Stopping, Switching };
@@ -191,9 +191,7 @@ public:
     };
     const Stats& stats() const { return stats_; }
     // Published per stream: generation of the last stream that went idle.
-    u32 stream_idle_generation(u32 stream) const {
-        return stream_idle_gen_[stream].load(std::memory_order_acquire);
-    }
+    u32 stream_idle_generation(u32 stream) const { return stream_idle_gen_[stream].load(std::memory_order_acquire); }
 
 private:
     void apply(const Command& cmd);
@@ -269,8 +267,8 @@ struct VoiceRecord {
     u32 entity = 0;
     i32 channel = 0;
     Vec3 position;
-    f32 volume = 1.0f;       // effective: params volume x definition volume
-    f32 def_volume = 1.0f;   // definition volume (sound_set_volume keeps it)
+    f32 volume = 1.0f;      // effective: params volume x definition volume
+    f32 def_volume = 1.0f;  // definition volume (sound_set_volume keeps it)
     f32 pitch = 1.0f;
     f32 radius = 0.0f;
     f32 occlusion = 0.0f;
@@ -352,6 +350,6 @@ void streams_init();      // after the rings exist
 void streams_shutdown();  // frees decoders and file blobs
 void streams_refill();    // main thread: decode into the rings
 void streams_flush_pending();
-void streams_restart();   // after a mixer reset: rings rewound, running streams re-posted
+void streams_restart();  // after a mixer reset: rings rewound, running streams re-posted
 
 }  // namespace grim::audio_detail

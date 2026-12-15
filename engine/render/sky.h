@@ -21,7 +21,7 @@ namespace grim {
 
 struct RenderView;
 
-bool sky_init();      // shader + pipeline (after render_init)
+bool sky_init();  // shader + pipeline (after render_init)
 void sky_shutdown();
 
 // Loads the cube map at `path` ("textures/sky/sky_dusk"). Returns false (and

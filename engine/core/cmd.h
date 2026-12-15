@@ -53,9 +53,9 @@ using CmdSource = CvarSource;
 
 enum CmdFlags : u32 {
     CMD_NONE = 0,
-    CMD_CHEAT = CVAR_CHEAT,                 // needs cheats unless the source is Code
-    CMD_DEVELOPER = CVAR_DEVELOPER,         // hidden from lists/completion unless developer >= 1
-    CMD_SERVER_CAN_EXECUTE = 1u << 16,      // may be run by server-sourced text
+    CMD_CHEAT = CVAR_CHEAT,             // needs cheats unless the source is Code
+    CMD_DEVELOPER = CVAR_DEVELOPER,     // hidden from lists/completion unless developer >= 1
+    CMD_SERVER_CAN_EXECUTE = 1u << 16,  // may be run by server-sourced text
 };
 
 inline constexpr usize kCmdMaxArgs = 80;

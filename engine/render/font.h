@@ -50,25 +50,25 @@ inline constexpr u32 kFontMaxFonts = 16;
 inline constexpr u32 kFontGlyphTableSize = 256;  // code points 0..255
 
 struct FontGlyph {
-    u16 x = 0, y = 0;          // atlas rectangle (pixels)
+    u16 x = 0, y = 0;  // atlas rectangle (pixels)
     u16 w = 0, h = 0;
-    f32 xoff = 0.0f;           // offset of the bitmap's top-left from the pen (baseline)
+    f32 xoff = 0.0f;  // offset of the bitmap's top-left from the pen (baseline)
     f32 yoff = 0.0f;
-    f32 advance = 0.0f;        // pen advance
+    f32 advance = 0.0f;  // pen advance
     bool present = false;
 };
 
 struct FontMetrics {
-    f32 pixel_height = 0.0f;   // size the font was baked at
-    f32 ascent = 0.0f;         // baseline offset from the top of a line
-    f32 descent = 0.0f;        // negative
-    f32 line_height = 0.0f;    // recommended distance between baselines
-    f32 max_advance = 0.0f;    // widest glyph advance (column width of monospace fonts)
+    f32 pixel_height = 0.0f;  // size the font was baked at
+    f32 ascent = 0.0f;        // baseline offset from the top of a line
+    f32 descent = 0.0f;       // negative
+    f32 line_height = 0.0f;   // recommended distance between baselines
+    f32 max_advance = 0.0f;   // widest glyph advance (column width of monospace fonts)
 };
 
 // CPU result of baking a font (also used directly by tests).
 struct BakedFont {
-    Array<u8> pixels;          // R8 coverage, atlas_width * atlas_height
+    Array<u8> pixels;  // R8 coverage, atlas_width * atlas_height
     i32 atlas_width = 0;
     i32 atlas_height = 0;
     FontMetrics metrics;

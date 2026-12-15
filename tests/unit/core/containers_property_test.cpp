@@ -68,7 +68,10 @@ TEST_CASE("containers property: Array matches std::vector under random operation
                 const Val v(rng.next_below(1000));
                 const usize n = m.size();
                 switch (op) {
-                    case 0: a.push_back(v); m.push_back(v); break;
+                    case 0:
+                        a.push_back(v);
+                        m.push_back(v);
+                        break;
                     case 1: {
                         const u32 x = rng.next_below(50) + 5000u;
                         a.emplace_back(x);
@@ -175,7 +178,8 @@ TEST_CASE("containers property: Array matches std::vector under random operation
                             m = slice;
                         } else {
                             Array<Val> other;
-                            for (u32 k = 0, c = rng.next_below(12); k < c; ++k) other.push_back(Val(rng.next_below(99)));
+                            for (u32 k = 0, c = rng.next_below(12); k < c; ++k)
+                                other.push_back(Val(rng.next_below(99)));
                             a.copy_from(other);
                             m.assign(other.begin(), other.end());
                         }
@@ -195,7 +199,8 @@ TEST_CASE("containers property: Array matches std::vector under random operation
                 REQUIRE(Val::live == static_cast<int>(a.size() + m.size()) + 1);  // + v
             }
             if (!m.empty()) {
-                CHECK(a.find_index(m.back()) == static_cast<isize>(std::find(m.begin(), m.end(), m.back()) - m.begin()));
+                CHECK(a.find_index(m.back()) ==
+                      static_cast<isize>(std::find(m.begin(), m.end(), m.back()) - m.begin()));
             }
             CHECK(a.find_index(Val(99999)) == -1);
         }
@@ -261,7 +266,8 @@ TEST_CASE("containers property: FixedArray matches a bounded std::vector") {
                 default:
                     if (n) {
                         const usize at = rng.next_below(static_cast<u32>(n));
-                        CHECK(a.find_index(m[at]) == static_cast<isize>(std::find(m.begin(), m.end(), m[at]) - m.begin()));
+                        CHECK(a.find_index(m[at]) ==
+                              static_cast<isize>(std::find(m.begin(), m.end(), m[at]) - m.begin()));
                     }
                     break;
             }
@@ -371,7 +377,7 @@ TEST_CASE("containers property: Pool matches a slot model (reuse, for_each, fore
     {
         Rng rng(1618);
         Pool<Val> pool;
-        REQUIRE(pool.init(70));  // spans two live-bit words
+        REQUIRE(pool.init(70));                          // spans two live-bit words
         std::vector<std::pair<Val*, std::string>> live;  // pointer -> expected value
         for (int step = 0; step < 20000; ++step) {
             CAPTURE(step);
@@ -527,7 +533,10 @@ TEST_CASE("containers property: HashMap with string values matches std::unordere
             switch (rng.next_below(8)) {
                 case 0:
                 case 1: CHECK(map.insert(key, v) == m.emplace(key, v).second); break;
-                case 2: map.insert_or_assign(key, v); m.insert_or_assign(key, v); break;
+                case 2:
+                    map.insert_or_assign(key, v);
+                    m.insert_or_assign(key, v);
+                    break;
                 case 3: {
                     Val& got = map.get_or_insert(key);
                     auto it = m.find(key);
@@ -621,12 +630,43 @@ TEST_CASE("containers property: BitArray matches std::vector<bool>") {
                     m.resize(to, false);
                     break;
                 }
-                case 1: if (n) { a.set(i); m[i] = true; } break;
-                case 2: if (n) { a.clear(i); m[i] = false; } break;
-                case 3: if (n) { a.toggle(i); m[i] = !m[i]; } break;
-                case 4: if (n) { const bool v = rng.next_bool(); a.assign(i, v); m[i] = v; } break;
-                case 5: if (rng.next_below(10) == 0) { a.set_all(); m.assign(n, true); } break;
-                case 6: if (rng.next_below(10) == 0) { a.clear_all(); m.assign(n, false); } break;
+                case 1:
+                    if (n) {
+                        a.set(i);
+                        m[i] = true;
+                    }
+                    break;
+                case 2:
+                    if (n) {
+                        a.clear(i);
+                        m[i] = false;
+                    }
+                    break;
+                case 3:
+                    if (n) {
+                        a.toggle(i);
+                        m[i] = !m[i];
+                    }
+                    break;
+                case 4:
+                    if (n) {
+                        const bool v = rng.next_bool();
+                        a.assign(i, v);
+                        m[i] = v;
+                    }
+                    break;
+                case 5:
+                    if (rng.next_below(10) == 0) {
+                        a.set_all();
+                        m.assign(n, true);
+                    }
+                    break;
+                case 6:
+                    if (rng.next_below(10) == 0) {
+                        a.clear_all();
+                        m.assign(n, false);
+                    }
+                    break;
                 case 7:
                 case 8: {
                     const usize start = rng.next_below(static_cast<u32>(n + 70));

@@ -75,14 +75,14 @@ struct CollisionData {
 };
 
 struct TraceResult {
-    f32 fraction = 1.0f;     // 0..1 along start -> end where the box stopped
-    Vec3 end_pos;            // start + (end - start) * fraction (== end when nothing was hit)
-    Vec3 normal;             // world-space normal of the hit plane (zero when no hit / all_solid)
-    f32 plane_dist = 0.0f;   // dot(normal, p) == plane_dist for points p on the hit brush face
-    u32 contents = 0;        // contents of the hit brush; if nothing was hit but start_solid,
-                             // the OR of the contents of the brushes the start is inside
-    i32 model = -1;          // -1 none, 0 world, N brush model "*N"
-    i32 brush = -1;          // index into CollisionData::brushes (the .gbsp Brushes lump), -1 none
+    f32 fraction = 1.0f;       // 0..1 along start -> end where the box stopped
+    Vec3 end_pos;              // start + (end - start) * fraction (== end when nothing was hit)
+    Vec3 normal;               // world-space normal of the hit plane (zero when no hit / all_solid)
+    f32 plane_dist = 0.0f;     // dot(normal, p) == plane_dist for points p on the hit brush face
+    u32 contents = 0;          // contents of the hit brush; if nothing was hit but start_solid,
+                               // the OR of the contents of the brushes the start is inside
+    i32 model = -1;            // -1 none, 0 world, N brush model "*N"
+    i32 brush = -1;            // index into CollisionData::brushes (the .gbsp Brushes lump), -1 none
     bool start_solid = false;  // the start position is inside a participating brush
     bool all_solid = false;    // the whole move is inside one brush (fraction 0)
 
@@ -115,15 +115,15 @@ bool ray_vs_obb(Vec3 origin, Vec3 dir, f32 max_dist, const Obb& box, f32* t_hit,
 
 struct CollisionStats {
     u32 models = 0;
-    u32 brushes = 0;            // runtime brushes (non-empty contents, valid volume)
-    u32 planes = 0;             // runtime planes, bevels included
-    u32 bevel_planes = 0;       // of which bevels (from the data or added)
-    u32 edge_bevels_added = 0;  // non-axial bevels added by build()
-    u32 axial_bevels_added = 0; // axial bevels missing from the data and added by build()
-    u32 nodes = 0;              // BVH nodes over all models
-    u32 max_depth = 0;          // deepest BVH leaf
-    u32 dropped_brushes = 0;    // empty contents, no volume or too many sides
-    usize memory_bytes = 0;     // runtime arrays
+    u32 brushes = 0;             // runtime brushes (non-empty contents, valid volume)
+    u32 planes = 0;              // runtime planes, bevels included
+    u32 bevel_planes = 0;        // of which bevels (from the data or added)
+    u32 edge_bevels_added = 0;   // non-axial bevels added by build()
+    u32 axial_bevels_added = 0;  // axial bevels missing from the data and added by build()
+    u32 nodes = 0;               // BVH nodes over all models
+    u32 max_depth = 0;           // deepest BVH leaf
+    u32 dropped_brushes = 0;     // empty contents, no volume or too many sides
+    usize memory_bytes = 0;      // runtime arrays
     f64 build_ms = 0.0;
 };
 
@@ -199,35 +199,35 @@ public:
     // Internal runtime structures (public only so the implementation files
     // can share helpers; not part of the API).
     struct RtBrush {
-        Vec3 mins;          // exact bounds of the brush polytope (map space)
-        u32 first_plane;    // into planes_
+        Vec3 mins;        // exact bounds of the brush polytope (map space)
+        u32 first_plane;  // into planes_
         Vec3 maxs;
         u32 contents;
-        u16 num_planes;     // bevels included
+        u16 num_planes;  // bevels included
         u16 pad = 0;
-        i32 source_index;   // index in CollisionData::brushes
+        i32 source_index;  // index in CollisionData::brushes
     };
     struct RtNode {
-        Vec3 mins;          // bounds of every brush below
-        u32 contents;       // OR of every brush below
+        Vec3 mins;     // bounds of every brush below
+        u32 contents;  // OR of every brush below
         Vec3 maxs;
-        u32 data;           // leaf: (count << kLeafShift) | first brush; inner: left child (right = left + 1)
+        u32 data;  // leaf: (count << kLeafShift) | first brush; inner: left child (right = left + 1)
     };
     struct RtModel {
-        Bounds local_bounds;        // map space (compiled position)
-        Bounds world_bounds;        // at the current transform
-        Vec3 rotation_origin;       // gbsp::Model::origin
-        Vec3 offset;                // translation
-        f32 yaw = 0.0f;             // degrees
+        Bounds local_bounds;   // map space (compiled position)
+        Bounds world_bounds;   // at the current transform
+        Vec3 rotation_origin;  // gbsp::Model::origin
+        Vec3 offset;           // translation
+        f32 yaw = 0.0f;        // degrees
         f32 cos_yaw = 1.0f;
         f32 sin_yaw = 0.0f;
-        u32 root = kNoNode;         // into nodes_
-        u32 first_brush = 0;        // into brushes_
+        u32 root = kNoNode;   // into nodes_
+        u32 first_brush = 0;  // into brushes_
         u32 num_brushes = 0;
         u32 contents = 0;
         bool solid = true;
         bool rotated = false;
-        bool moved = false;         // offset != 0 or rotated
+        bool moved = false;  // offset != 0 or rotated
     };
     static constexpr u32 kNoNode = 0xFFFFFFFFu;
     static constexpr u32 kLeafShift = 28;
@@ -236,7 +236,6 @@ public:
     struct Segment;
 
 private:
-
     void update_model_transform(RtModel& m);
     void trace_one_model(u32 model_index, const Segment& world_seg, u32 mask, TraceAccum& acc) const;
     template <bool kRay>
@@ -247,9 +246,9 @@ private:
     u32 box_contents_model(const RtModel& m, Vec3 center, Vec3 extents, u32 mask, bool stop_at_first) const;
     void finish_trace(const Segment& world_seg, const TraceAccum& acc, TraceResult* out) const;
 
-    Array<Vec4> planes_;     // (normal.xyz, dist) per brush plane, contiguous per brush
-    Array<u8> plane_flags_;  // gbsp::BrushSideFlags per plane
-    Array<RtBrush> brushes_; // reordered: contiguous per model, then per BVH leaf
+    Array<Vec4> planes_;      // (normal.xyz, dist) per brush plane, contiguous per brush
+    Array<u8> plane_flags_;   // gbsp::BrushSideFlags per plane
+    Array<RtBrush> brushes_;  // reordered: contiguous per model, then per BVH leaf
     Array<RtNode> nodes_;
     Array<RtModel> models_;
     CollisionStats stats_;

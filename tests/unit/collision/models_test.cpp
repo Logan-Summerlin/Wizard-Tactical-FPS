@@ -188,9 +188,8 @@ TEST_CASE("rotated door never lets a box end inside it") {
         const Vec3 fwd(c, s, 0), left(-s, c, 0);
         const Vec3 hinge = Vec3(200, -64, 0) + offset;
         const Plane planes[6] = {
-            Plane(fwd, dot(fwd, hinge) + 8.0f), Plane(-fwd, -dot(fwd, hinge)),
-            Plane(left, dot(left, hinge) + 128.0f), Plane(-left, -dot(left, hinge)),
-            Plane(Vec3(0, 0, 1), 128.0f), Plane(Vec3(0, 0, -1), 0.0f),
+            Plane(fwd, dot(fwd, hinge) + 8.0f), Plane(-fwd, -dot(fwd, hinge)), Plane(left, dot(left, hinge) + 128.0f),
+            Plane(-left, -dot(left, hinge)),    Plane(Vec3(0, 0, 1), 128.0f),  Plane(Vec3(0, 0, -1), 0.0f),
         };
         CollisionBuilder rb;
         rb.add_convex(Span<const Plane>(planes, 6));

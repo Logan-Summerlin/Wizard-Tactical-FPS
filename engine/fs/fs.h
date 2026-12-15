@@ -128,13 +128,13 @@ bool fs_exists(std::string_view path);
 Result<u64> fs_size(std::string_view path);
 
 struct FsFileInfo {
-    u64 size = 0;              // uncompressed bytes
-    u64 stored_size = 0;       // bytes on disk (pack entries may be compressed)
-    u64 content_hash = 0;      // xxh64 of the content (packs only; 0 for loose)
-    i64 mtime_ns = 0;          // modification time (loose only)
+    u64 size = 0;          // uncompressed bytes
+    u64 stored_size = 0;   // bytes on disk (pack entries may be compressed)
+    u64 content_hash = 0;  // xxh64 of the content (packs only; 0 for loose)
+    i64 mtime_ns = 0;      // modification time (loose only)
     bool in_pack = false;
     bool compressed = false;
-    u32 mount_index = 0;       // position in the search path (0 = highest priority)
+    u32 mount_index = 0;               // position in the search path (0 = highest priority)
     char source[kFsMaxRealPath] = {};  // real path of the loose file, or of the pack
 };
 // Describes which mount serves `path`. NotFound when no mount has it.

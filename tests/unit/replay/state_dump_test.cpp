@@ -3,12 +3,14 @@
 // checkpoint files, settings drift and map identity.
 #include <doctest.h>
 
+#include <cstring>
 #include <set>
 #include <string>
 #include <vector>
 
 #include "game/server/sv_demo.h"
 #include "replay_scenarios.h"
+#include "tests/unit/bsp/test_map_builder.h"
 
 using namespace rtest;
 
@@ -448,4 +450,70 @@ TEST_CASE("replay: a relit build of the recorded map plays; changed geometry doe
     const grim::Status st = game::replay_demo(*w, demo_span, game::GameWorldConfig(), opt, &r);
     REQUIRE_FALSE(st.ok());
     CHECK(std::string(st.error().message).find("geometry or entities changed") != std::string::npos);
+}
+
+namespace {
+
+u64 sim_hash_of(const bsp_test::TestMapData& d) {
+    grim::Array<u8> bytes(grim::MemTag::Temp);
+    bsp_test::write_test_map(d, bytes);
+    grim::BspMap map;
+    const grim::Status st = map.load(grim::Span<const u8>(bytes.data(), bytes.size()), grim::MemTag::Temp, "t");
+    REQUIRE_MESSAGE(st.ok(), (st.ok() ? "" : st.error().message));
+    return game::map_simulation_hash(map);
+}
+
+}  // namespace
+
+// Regression (Wave 4 gate run): two compiles of ashford_gb differed in one PVS
+// byte (ericw vis is not deterministic) and the client refused the relit map.
+// The simulation identity covers only what the simulation reads.
+TEST_CASE("map_simulation_hash ignores render and network data, not simulation data") {
+    const bsp_test::TestMapData base = bsp_test::make_test_map_data();
+    const u64 h0 = sim_hash_of(base);
+
+    // Render and network data: the PVS, render vertices, lightmap placement and
+    // styles, texture projections, the BSP tree's leaf face lists, lighting.
+    {
+        bsp_test::TestMapData d = base;
+        d.pvs_rows[2] ^= 0x01;  // cluster 2 now also sees cluster 0
+        CHECK(sim_hash_of(d) == h0);
+    }
+    {
+        bsp_test::TestMapData d = base;
+        for (grim::gbsp::Vertex& v : d.vertices) {
+            v.lm_uv[0] = 1.0f - v.lm_uv[0];
+            v.uv[1] += 0.25f;
+        }
+        for (grim::gbsp::Face& f : d.faces) {
+            f.lm_vecs[0][3] += 0.5f;
+            f.tex_vecs[1][3] += 0.5f;
+        }
+        for (u8& b : d.lightmaps) b = static_cast<u8>(b ^ 0x10);
+        CHECK(sim_hash_of(d) == h0);
+    }
+    // Simulation data: a face's bounds or material (brush surface matching),
+    // a brush side, the entities.
+    {
+        bsp_test::TestMapData d = base;
+        d.faces[0].maxs[2] += 1.0f;
+        CHECK(sim_hash_of(d) != h0);
+    }
+    {
+        bsp_test::TestMapData d = base;
+        d.materials.push_back(d.materials[0]);
+        std::memcpy(d.materials.back().name, "other", 6);
+        d.faces[0].material = static_cast<u32>(d.materials.size() - 1);
+        CHECK(sim_hash_of(d) != h0);
+    }
+    {
+        bsp_test::TestMapData d = base;
+        d.brush_sides[0].flags ^= 1u;
+        CHECK(sim_hash_of(d) != h0);
+    }
+    {
+        bsp_test::TestMapData d = base;
+        d.entities += "{\n\"classname\" \"info_null\"\n}\n";
+        CHECK(sim_hash_of(d) != h0);
+    }
 }

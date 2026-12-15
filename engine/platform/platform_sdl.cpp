@@ -30,7 +30,8 @@ void cmd_vid_apply(const CmdArgs& args) {
         return;
     }
     const i32 mode = vid_mode.i();
-    const WindowMode wm = mode == 1 ? WindowMode::Fullscreen : (mode == 2 ? WindowMode::Borderless : WindowMode::Windowed);
+    const WindowMode wm =
+        mode == 1 ? WindowMode::Fullscreen : (mode == 2 ? WindowMode::Borderless : WindowMode::Windowed);
     if (window_set_mode(wm, vid_width.i(), vid_height.i())) {
         i32 w = 0, h = 0;
         window_drawable_size(&w, &h);
@@ -317,8 +318,7 @@ void translate_event(const SDL_Event& ev) {
             push_pending(e);
             break;
         }
-        default:
-            break;
+        default: break;
     }
 }
 

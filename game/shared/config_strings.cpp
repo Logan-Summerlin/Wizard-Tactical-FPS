@@ -39,8 +39,8 @@ u16 ConfigStrings::find(u32 base, u32 count, std::string_view name) const {
 u16 ConfigStrings::find_or_add(u32 base, u32 count, std::string_view name) {
     if (name.empty() || name.size() >= kConfigStringLength) {
         if (!name.empty()) {
-            grim::log_warn("config strings: name too long (%zu chars): %.*s", name.size(), static_cast<int>(name.size()),
-                           name.data());
+            grim::log_warn("config strings: name too long (%zu chars): %.*s", name.size(),
+                           static_cast<int>(name.size()), name.data());
         }
         return 0;
     }

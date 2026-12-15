@@ -22,7 +22,7 @@
 namespace game {
 
 inline constexpr u32 kSpellTraceMask = grim::gbsp::kMaskShot | grim::gbsp::kContentsSky;
-inline constexpr u32 kMaxHitscanImpacts = 6;     // wall layers + the final hit
+inline constexpr u32 kMaxHitscanImpacts = 6;  // wall layers + the final hit
 inline constexpr u32 kMaxPenetrationLayers = 4;
 inline constexpr u32 kNoEntity = 0xFFFFFFFFu;
 
@@ -33,7 +33,7 @@ public:
     virtual grim::TraceResult trace_brushes(Vec3 start, Vec3 end, Vec3 mins, Vec3 maxs, u32 mask) const = 0;
     virtual u32 point_contents(Vec3 p) const = 0;
     // Surface id (surfaces.gdf, 1-based; 0 unknown) of a collision brush (TraceResult::brush).
-    virtual u8 brush_surface(i32 brush) const { return 0; }
+    virtual u8 brush_surface(i32 /*brush*/) const { return 0; }
     // Characters that can be hit: count, and the i-th one's entity index and hit boxes.
     virtual u32 character_count() const = 0;
     virtual const CharacterHitboxSet& character_boxes(u32 i) const = 0;
@@ -43,16 +43,16 @@ public:
 // One trace result: the nearest of a brush hit and a character hit box.
 struct SpellHit {
     bool hit = false;
-    bool character = false;          // hit a character's box (entity = its index)
-    bool sky = false;                // hit a sky brush (projectiles vanish)
+    bool character = false;  // hit a character's box (entity = its index)
+    bool sky = false;        // hit a sky brush (projectiles vanish)
     bool start_solid = false;
     f32 fraction = 1.0f;
-    Vec3 end;                        // position at the hit (projectile centre / ray point)
+    Vec3 end;  // position at the hit (projectile centre / ray point)
     Vec3 normal;
-    u32 entity = kNoEntity;          // character entity index; kNoEntity for brushes
+    u32 entity = kNoEntity;  // character entity index; kNoEntity for brushes
     u8 hit_group = kHitGeneric;
     u32 contents = 0;
-    i32 model = -1;                  // brush model (0 world) for brush hits
+    i32 model = -1;  // brush model (0 world) for brush hits
     i32 brush = -1;
 };
 
@@ -65,25 +65,25 @@ SpellHit spell_trace(const SpellTraceWorld& world, Vec3 start, Vec3 end, f32 rad
 struct HitscanImpact {
     Vec3 point;
     Vec3 normal;
-    f32 distance = 0.0f;             // path length from the origin (falloff)
-    f32 damage_scale = 1.0f;         // penetration loss so far (multiplies the falloff damage)
-    u32 entity = kNoEntity;          // character entity index (character hits)
+    f32 distance = 0.0f;      // path length from the origin (falloff)
+    f32 damage_scale = 1.0f;  // penetration loss so far (multiplies the falloff damage)
+    u32 entity = kNoEntity;   // character entity index (character hits)
     bool character = false;
     u8 hit_group = kHitGeneric;
-    u8 surface = 0;                  // brush hits
-    bool penetrated = false;         // the bolt went through this layer
-    i32 model = -1;                  // brush hits: 0 world, N brush model
+    u8 surface = 0;           // brush hits
+    bool penetrated = false;  // the bolt went through this layer
+    i32 model = -1;           // brush hits: 0 world, N brush model
     i32 brush = -1;
-    f32 thickness = 0.0f;            // penetrated layers
+    f32 thickness = 0.0f;  // penetrated layers
 };
 
 struct HitscanResult {
     u32 count = 0;
     HitscanImpact impacts[kMaxHitscanImpacts];
-    Vec3 end;                        // where the bolt stopped (tracer end)
+    Vec3 end;  // where the bolt stopped (tracer end)
     bool hit_character = false;
     bool penetrated = false;
-    bool water = false;              // crossed a liquid surface before stopping
+    bool water = false;  // crossed a liquid surface before stopping
     Vec3 water_point;
 };
 

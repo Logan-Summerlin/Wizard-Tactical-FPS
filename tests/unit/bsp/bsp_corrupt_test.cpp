@@ -74,12 +74,14 @@ void set_lump_size(Array<u8>& f, gbsp::LumpId id, u32 size) {
 
 }  // namespace
 
-TEST_CASE("bsp corrupt: the unmodified file loads") { CHECK(load_mutated([](Array<u8>&) {})); }
+TEST_CASE("bsp corrupt: the unmodified file loads") {
+    CHECK(load_mutated([](Array<u8>&) {}));
+}
 
 TEST_CASE("bsp corrupt: header") {
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { f[0] ^= 0xFF; }));                 // magic
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { f[4] = 2; }));                     // version
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { f[12] = 3; }));                    // lump count
+    CHECK_FALSE(load_mutated([](Array<u8>& f) { f[0] ^= 0xFF; }));  // magic
+    CHECK_FALSE(load_mutated([](Array<u8>& f) { f[4] = 2; }));      // version
+    CHECK_FALSE(load_mutated([](Array<u8>& f) { f[12] = 3; }));     // lump count
     CHECK_FALSE(load_mutated([](Array<u8>& f) { f.resize(sizeof(gbsp::Header) - 1); }));
     CHECK_FALSE(load_mutated([](Array<u8>& f) {
         gbsp::Header h = header_of(f);
@@ -140,7 +142,8 @@ TEST_CASE("bsp corrupt: truncated lumps and sizes") {
 TEST_CASE("bsp corrupt: bad indices") {
     using F = gbsp::Face;
     CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<u32>(f, gbsp::kLumpIndices)[3] = 9999; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<u32>(f, gbsp::kLumpIndices)[0] = 5; }));  // other face's vertex
+    CHECK_FALSE(
+        load_mutated([](Array<u8>& f) { lump_ptr<u32>(f, gbsp::kLumpIndices)[0] = 5; }));  // other face's vertex
     CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<F>(f, gbsp::kLumpFaces)[1].num_indices = 4; }));
     CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<F>(f, gbsp::kLumpFaces)[1].first_index = 0xFFFFFFFE; }));
     CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<F>(f, gbsp::kLumpFaces)[0].num_vertices = 0xFFFFFFFF; }));
@@ -149,7 +152,8 @@ TEST_CASE("bsp corrupt: bad indices") {
     CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<F>(f, gbsp::kLumpFaces)[0].lm_page = 2; }));
     CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<F>(f, gbsp::kLumpFaces)[0].lm_page = -2; }));
     CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<F>(f, gbsp::kLumpFaces)[0].lm_x = 60; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<F>(f, gbsp::kLumpFaces)[1].styles[2] = 3; }));  // fine: 3 layers?
+    CHECK_FALSE(
+        load_mutated([](Array<u8>& f) { lump_ptr<F>(f, gbsp::kLumpFaces)[1].styles[2] = 3; }));  // fine: 3 layers?
     CHECK_FALSE(load_mutated([](Array<u8>& f) {
         F& face = lump_ptr<F>(f, gbsp::kLumpFaces)[0];
         face.styles[0] = gbsp::kStyleUnused;  // lit face without layers
@@ -182,14 +186,15 @@ TEST_CASE("bsp corrupt: bad indices") {
     CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Brush>(f, gbsp::kLumpBrushes)[0].mins[0] = 1e9f; }));
     CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::BrushSide>(f, gbsp::kLumpBrushSides)[3].plane = 8; }));
     CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Plane>(f, gbsp::kLumpPlanes)[0].normal[2] = 0.5f; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Plane>(f, gbsp::kLumpPlanes)[0].dist = std::nanf(""); }));
+    CHECK_FALSE(
+        load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Plane>(f, gbsp::kLumpPlanes)[0].dist = std::nanf(""); }));
     CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Plane>(f, gbsp::kLumpPlanes)[0].type = 9; }));
     CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Vertex>(f, gbsp::kLumpVertices)[2].uv[1] = INFINITY; }));
     CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Material>(f, gbsp::kLumpMaterials)[0].width = 0; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) {
-        std::memset(lump_ptr<gbsp::Material>(f, gbsp::kLumpMaterials)[0].name, 'x', 64);
-    }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::LightmapPage>(f, gbsp::kLumpLightmapPages)[0].width = 0; }));
+    CHECK_FALSE(load_mutated(
+        [](Array<u8>& f) { std::memset(lump_ptr<gbsp::Material>(f, gbsp::kLumpMaterials)[0].name, 'x', 64); }));
+    CHECK_FALSE(
+        load_mutated([](Array<u8>& f) { lump_ptr<gbsp::LightmapPage>(f, gbsp::kLumpLightmapPages)[0].width = 0; }));
 }
 
 TEST_CASE("bsp corrupt: visibility and light grid") {

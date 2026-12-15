@@ -10,7 +10,7 @@ namespace game {
 
 namespace {
 
-constexpr u32 kTapGapTicks = 29;          // 0.45 s between taps: first-cast accuracy (0.4 s idle)
+constexpr u32 kTapGapTicks = 29;  // 0.45 s between taps: first-cast accuracy (0.4 s idle)
 constexpr u32 kMaxTapsPerTrial = 12;
 constexpr u32 kMaxFireballsPerTrial = 4;
 constexpr u32 kRespawnWaitTicks = 64 * 30;
@@ -28,7 +28,7 @@ struct Hit {
     f32 ward = 0.0f;
     u8 group = 0;
     bool killed = false;
-    bool skip_burn = false;      // ignore damage whose inflictor is the attacker itself (burn ticks)
+    bool skip_burn = false;  // ignore damage whose inflictor is the attacker itself (burn ticks)
 };
 
 class Harness {
@@ -216,7 +216,8 @@ public:
         }
         const CastDef& c = d->cast[0];
         const f32 raw = spell_hit_damage(c, row->distance, 1.0f);
-        row->expected_hits = model_hits(raw, group, c.headshot_mult, c.ward_pen, row->ward, health0, &row->expected_first_health);
+        row->expected_hits =
+            model_hits(raw, group, c.headshot_mult, c.ward_pen, row->ward, health0, &row->expected_first_health);
         row->ttk = row->hits > 0 ? static_cast<f32>(row->hits - 1) * c.interval : 0.0f;
         row->ok = row->killed && row->hits == row->expected_hits && row->hit_group == group &&
                   grim::abs(row->first_health - row->expected_first_health) < 0.01f;
@@ -275,8 +276,8 @@ public:
         }
         step(make(last_view_, 0));
         const f32 raw = spell_hit_damage(c, row->distance, 1.0f);
-        row->expected_hits = model_hits(raw, kHitChest, c.headshot_mult, c.ward_pen, row->ward, health0,
-                                        &row->expected_first_health);
+        row->expected_hits =
+            model_hits(raw, kHitChest, c.headshot_mult, c.ward_pen, row->ward, health0, &row->expected_first_health);
         row->ttk = row->killed ? static_cast<f32>(kill_cast_time - first_cast_time) /
                                      static_cast<f32>(kSubTicks * grim::kTickRate)
                                : 0.0f;
@@ -346,7 +347,8 @@ public:
         const f32 splash = c.splash.damage * radius_damage_falloff(grim::length(first_center_ - q), c.splash.radius);
         f32 health = health0, ward = row->ward ? kMaxWard : 0.0f;
         if (splash_only) {
-            row->expected_first_health = damage_apply_ward(splash, kHitGeneric, c.ward_pen, row->ward == 2, &health, &ward).to_health;
+            row->expected_first_health =
+                damage_apply_ward(splash, kHitGeneric, c.ward_pen, row->ward == 2, &health, &ward).to_health;
             row->expected_hits = 1;
             row->ok = row->hits == 1 && grim::abs(row->first_health - row->expected_first_health) < 0.01f;
         } else {
@@ -362,7 +364,8 @@ public:
             }
             row->expected_hits = n;
             row->ttk = static_cast<f32>(n - 1) * c.interval;
-            row->ok = row->killed && row->hits == n && grim::abs(row->first_health - row->expected_first_health) < 0.01f;
+            row->ok =
+                row->killed && row->hits == n && grim::abs(row->first_health - row->expected_first_health) < 0.01f;
         }
         rep_.mismatches += row->ok ? 0u : 1u;
     }
@@ -411,8 +414,8 @@ public:
     bool explosion_seen_ = false;
     Vec3 explosion_center_;
     Vec3 first_center_;
-    f32 self_damage_ = 0.0f;     // damage the shooter dealt to itself
-    f32 fall_damage_ = 0.0f;     // world damage without an attacker (falls)
+    f32 self_damage_ = 0.0f;  // damage the shooter dealt to itself
+    f32 fall_damage_ = 0.0f;  // world damage without an attacker (falls)
 };
 
 }  // namespace
@@ -485,22 +488,24 @@ void spike_d_range_print(const RangeReport& rep) {
     static const char* const kWard[] = {"none", "ward", "ward+hood"};
     grim::log_info("spike_d_range: %u dummies (%u not visible), %u trials, %u ticks", rep.dummies, rep.skipped_dummies,
                    rep.rows, rep.ticks);
-    grim::log_info("  %-18s %6s %-9s %-7s %8s %5s %5s %6s %9s %9s %8s  %s", "item", "dummy", "ward", "aim", "dist", "casts",
-                   "hits", "model", "1st hp", "model hp", "ttk s", "result");
+    grim::log_info("  %-18s %6s %-9s %-7s %8s %5s %5s %6s %9s %9s %8s  %s", "item", "dummy", "ward", "aim", "dist",
+                   "casts", "hits", "model", "1st hp", "model hp", "ttk s", "result");
     for (u32 i = 0; i < rep.rows; ++i) {
         const RangeRow& r = rep.row[i];
         const char* aim = r.spray ? "spray" : (r.splash_only ? "splash" : hit_group_name(r.group));
         grim::log_info("  %-18s %6u %-9s %-7s %8.0f %5u %5u %6u %9.2f %9.2f %8.3f  %s%s", r.item.c_str(), r.dummy,
                        kWard[r.ward < 3 ? r.ward : 0], aim, static_cast<double>(r.distance), r.casts, r.hits,
-                       r.expected_hits, static_cast<double>(r.first_health), static_cast<double>(r.expected_first_health),
-                       static_cast<double>(r.ttk), r.ok ? "OK" : "MISMATCH", r.killed ? "" : " (survived)");
+                       r.expected_hits, static_cast<double>(r.first_health),
+                       static_cast<double>(r.expected_first_health), static_cast<double>(r.ttk),
+                       r.ok ? "OK" : "MISMATCH", r.killed ? "" : " (survived)");
     }
     if (rep.jump_done) {
-        grim::log_info("  fireball jump: plain jump %.1f u; fireball at the feet standing: +%.1f u, %.2f HP; jump + "
-                       "fireball: +%.1f u, %.2f HP self damage, %.2f HP fall damage landing back on the same floor",
-                       static_cast<double>(rep.jump_plain_height), static_cast<double>(rep.blast_height),
-                       static_cast<double>(rep.blast_self_damage), static_cast<double>(rep.jump_height),
-                       static_cast<double>(rep.jump_self_damage), static_cast<double>(rep.jump_fall_damage));
+        grim::log_info(
+            "  fireball jump: plain jump %.1f u; fireball at the feet standing: +%.1f u, %.2f HP; jump + "
+            "fireball: +%.1f u, %.2f HP self damage, %.2f HP fall damage landing back on the same floor",
+            static_cast<double>(rep.jump_plain_height), static_cast<double>(rep.blast_height),
+            static_cast<double>(rep.blast_self_damage), static_cast<double>(rep.jump_height),
+            static_cast<double>(rep.jump_self_damage), static_cast<double>(rep.jump_fall_damage));
     }
     grim::log_info("spike_d_range: %s (%u mismatch%s)", rep.mismatches ? "MISMATCH" : "all rows match the damage model",
                    rep.mismatches, rep.mismatches == 1 ? "" : "es");

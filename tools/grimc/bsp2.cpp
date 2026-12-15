@@ -67,9 +67,11 @@ Bsp2File read_bsp2(const std::vector<u8>& bytes, const std::string& name) {
         lumps[i].length = rd_i32(bytes, 8 + static_cast<size_t>(i) * 8);
         if (lumps[i].offset < 0 || lumps[i].length < 0 ||
             static_cast<u64>(lumps[i].offset) + static_cast<u64>(lumps[i].length) > bytes.size()) {
-            fail("%s: lump %d (offset %d, length %d) outside the file", name.c_str(), i, lumps[i].offset, lumps[i].length);
+            fail("%s: lump %d (offset %d, length %d) outside the file", name.c_str(), i, lumps[i].offset,
+                 lumps[i].length);
         }
-        end_of_lumps = std::max(end_of_lumps, static_cast<size_t>(lumps[i].offset) + static_cast<size_t>(lumps[i].length));
+        end_of_lumps =
+            std::max(end_of_lumps, static_cast<size_t>(lumps[i].offset) + static_cast<size_t>(lumps[i].length));
     }
 
     // Entities.
@@ -129,7 +131,8 @@ Bsp2File read_bsp2(const std::vector<u8>& bytes, const std::string& name) {
                     mt.name = to_lower(std::string_view(raw, len));
                     std::memcpy(&mt.width, raw + 16, 4);
                     std::memcpy(&mt.height, raw + 20, 4);
-                    if (mt.width > 65535 || mt.height > 65535) fail("%s: miptex '%s' size invalid", name.c_str(), mt.name.c_str());
+                    if (mt.width > 65535 || mt.height > 65535)
+                        fail("%s: miptex '%s' size invalid", name.c_str(), mt.name.c_str());
                 }
                 bsp.miptex.push_back(mt);
             }
@@ -167,7 +170,8 @@ Bsp2File read_bsp2(const std::vector<u8>& bytes, const std::string& name) {
     }
     for (size_t i = 0; i < bsp.faces.size(); ++i) {
         const Bsp2Face& f = bsp.faces[i];
-        if (f.plane < 0 || static_cast<size_t>(f.plane) >= bsp.planes.size()) fail("%s: face %zu plane", name.c_str(), i);
+        if (f.plane < 0 || static_cast<size_t>(f.plane) >= bsp.planes.size())
+            fail("%s: face %zu plane", name.c_str(), i);
         if (f.side != 0 && f.side != 1) fail("%s: face %zu side %d", name.c_str(), i, f.side);
         if (f.num_edges < 3 || f.num_edges > 4096 || f.first_edge < 0 ||
             static_cast<u64>(f.first_edge) + static_cast<u64>(f.num_edges) > bsp.surfedges.size()) {
@@ -178,10 +182,13 @@ Bsp2File read_bsp2(const std::vector<u8>& bytes, const std::string& name) {
         }
     }
     // Bounds and origins are copied into the .gbsp, whose loader rejects non-finite values.
-    const auto finite3 = [](const f32 v[3]) { return std::isfinite(v[0]) && std::isfinite(v[1]) && std::isfinite(v[2]); };
+    const auto finite3 = [](const f32 v[3]) {
+        return std::isfinite(v[0]) && std::isfinite(v[1]) && std::isfinite(v[2]);
+    };
     for (size_t i = 0; i < bsp.nodes.size(); ++i) {
         const Bsp2Node& n = bsp.nodes[i];
-        if (n.plane < 0 || static_cast<size_t>(n.plane) >= bsp.planes.size()) fail("%s: node %zu plane", name.c_str(), i);
+        if (n.plane < 0 || static_cast<size_t>(n.plane) >= bsp.planes.size())
+            fail("%s: node %zu plane", name.c_str(), i);
         if (!finite3(n.mins) || !finite3(n.maxs)) fail("%s: node %zu bounds are not finite", name.c_str(), i);
         for (int c = 0; c < 2; ++c) {
             const i64 child = n.children[c];
@@ -190,7 +197,8 @@ Bsp2File read_bsp2(const std::vector<u8>& bytes, const std::string& name) {
                 fail("%s: node %zu child %lld out of range", name.c_str(), i, static_cast<long long>(child));
             }
         }
-        if (static_cast<u64>(n.first_face) + n.num_faces > bsp.faces.size()) fail("%s: node %zu faces", name.c_str(), i);
+        if (static_cast<u64>(n.first_face) + n.num_faces > bsp.faces.size())
+            fail("%s: node %zu faces", name.c_str(), i);
     }
     for (size_t i = 0; i < bsp.leafs.size(); ++i) {
         const Bsp2Leaf& l = bsp.leafs[i];
@@ -213,7 +221,8 @@ Bsp2File read_bsp2(const std::vector<u8>& bytes, const std::string& name) {
             fail("%s: model %zu face range", name.c_str(), i);
         }
         const i64 head = m.headnode[0];
-        if (head >= 0 ? static_cast<size_t>(head) >= bsp.nodes.size() : static_cast<u64>(-(head + 1)) >= bsp.leafs.size()) {
+        if (head >= 0 ? static_cast<size_t>(head) >= bsp.nodes.size()
+                      : static_cast<u64>(-(head + 1)) >= bsp.leafs.size()) {
             fail("%s: model %zu head node %lld", name.c_str(), i, static_cast<long long>(head));
         }
         if (m.visleafs < 0 || static_cast<size_t>(m.visleafs) >= bsp.leafs.size() + 1) {
@@ -260,7 +269,8 @@ Bsp2File load_bsp2(const fs::path& path) { return read_bsp2(read_file(path), pat
 
 void load_lit_file(Bsp2File& bsp, const fs::path& path) {
     const std::vector<u8> bytes = read_file(path);
-    if (bytes.size() < 8 || std::memcmp(bytes.data(), "QLIT", 4) != 0) fail("%s: not a .lit file", path.string().c_str());
+    if (bytes.size() < 8 || std::memcmp(bytes.data(), "QLIT", 4) != 0)
+        fail("%s: not a .lit file", path.string().c_str());
     const i32 version = rd_i32(bytes, 4);
     if (version != 1) fail("%s: unsupported .lit version %d", path.string().c_str(), version);
     bsp.rgb_lighting.assign(bytes.begin() + 8, bytes.end());

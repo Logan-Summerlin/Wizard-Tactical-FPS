@@ -1,0 +1,93 @@
+# CLAUDE.md
+
+Guidance for AI agents (and humans) working in this repository: SPELLSTRIKE,
+a tactical FPS on the custom C++20 "Grimoire" engine. Start with
+[README.md](README.md), [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) and
+[docs/design/architecture.md](docs/design/architecture.md). The latest status
+report is the newest file in [docs/status/](docs/status/).
+
+## Build and test
+
+```bash
+cmake --preset linux-gcc            # or dev (prebuilt SDL3 in /opt/sdl3), linux-clang, linux-asan, ...
+cmake --build --preset linux-gcc -j 4
+ctest --preset linux-gcc -j 4
+python3 tools/fetch_tools.py        # sokol-shdc + ericw-tools (content and shader builds)
+python3 tools/build_content.py --bin build/linux-gcc/bin --out build/linux-gcc/base -j 4
+```
+
+`python3 tools/dev.py <task>` runs every check the way CI does: `build`,
+`lint`, `test`, `test-sanitize`, `test-tsan`, `test-render`, `test-replay`,
+`test-fuzz`, `benchmark`, `profile`, `coverage`, `verify` (`--json`,
+`--dry-run`, `--xvfb`). Display steps need Xvfb:
+`xvfb-run -a -s "-screen 0 1280x720x24" ...`.
+
+Run the client: `build/linux-gcc/bin/spellstrike -basedir build/linux-gcc/base +map gb_box`
+(`+sv_cheats 1` for cheat commands; `+timedemo bhop_ashford_gb` benchmarks).
+Dedicated server: `build/linux-gcc/bin/spellstrike_ds -basedir ... +map ashford_gb`.
+
+## Definition of Done
+
+Follow [docs/design/quality.md](docs/design/quality.md) (ADR-0014). In short:
+
+1. 0 warnings on GCC 13, Clang 18 and MSVC (warnings are errors; the strict set
+   applies to every first-party target).
+2. All ctests pass; ASan + UBSan clean (`dev.py test-sanitize`).
+3. Tests for new behaviour; a regression test for every bug fixed.
+4. `dev.py lint` clean: clang-format 18, clang-tidy 18 on changed files,
+   `check_arch.py`, `check_suppressions.py`, `check_goldens.py`, tool tests.
+5. Simulation changes: replay goldens pass (`dev.py test-replay`).
+   Decoder/loader changes: fuzz target + corpus. Threading: `dev.py test-tsan`.
+   Rendering/client changes: `dev.py test-render --xvfb`.
+6. Docs updated (module design doc, ADR, open decisions).
+
+## The standard task sequence
+
+Read the module's design doc → write the failing test → implement → build and
+test on GCC and Clang → run the checks the change touches (quality.md §2) →
+lint → docs → commit with the required trailers → push and watch CI
+(including `windows-msvc`).
+
+## Rules that bite
+
+* **Engine subset (ADR-0001):** runtime code (engine/, game/, apps/) has no
+  exceptions, no RTTI, no allocating std containers per frame/tick; errors are
+  `grim::Status` / `grim::Result<T>`. Tools and tests may use the STL.
+* **Determinism (ADR-0006):** `game/shared` uses `grim::det_*` math, seeded
+  RNG streams, no mutable globals, no cvar reads. `-ffp-contract=off`; never
+  fast-math. Compare simulation state with `grim::bit_equal`.
+* **Layering:** `engine/*` never includes `game/*`; `game/shared` never
+  includes render/audio/platform/net; `game/server` never includes
+  render/audio/platform (architecture.md §2, enforced by `check_arch.py`).
+* **Files:** adding a `.cpp` needs no CMake edit (globbed). `_win32/_posix`
+  and `_gl/_d3d11` suffixes select platform/backend files; don't use them for
+  anything else. Includes are repository-rooted (`"engine/core/log.h"`).
+* **Suppressions** (`NOLINT`, `-Wno-*`, pragmas, sanitizer/test skips) need a
+  reason in the same comment.
+* **Commit trailers:** `Golden-Update: <reason>` for tests/golden/** and
+  bench baselines; `QA-Gate-Change: <reason>` for .clang-tidy, .clang-format,
+  tools/ci/*.supp, arch_rules.json, cmake/GrimCompilerFlags.cmake,
+  tools/ci/check_*.py and deleted fuzz regressions. Never regenerate goldens
+  to make a test pass without a reason a reviewer can check.
+* **Render test contract:** the client keeps every option, command and cvar
+  in [tests/render/README.md §2](tests/render/README.md#2-the-render-test-contract)
+  with the same meaning. Cheat-protected ones need `sv_cheats 1`; while
+  `r_fixed_time` is set the listen server does not tick.
+* **Performance numbers** from CI or this VM are informational; gates are
+  measured on the hardware lab (docs/design/hardware-lab.md).
+* **Content:** map texture names ≤ 15 characters; source assets in
+  `content/`, compiled output in `<build>/base`; never commit build output.
+
+## Where things are
+
+| Area | Code | Doc |
+|---|---|---|
+| Core (memory, containers, cvars, console, GDF) | engine/core | docs/design/core.md |
+| Files, packs | engine/fs, tools/pakc | docs/design/fs.md |
+| Maps, collision | engine/bsp, engine/collision, tools/grimc | render-world.md, collision.md, grimc.md |
+| Renderer | engine/render, shaders/ | render.md, render-world.md, render-models-fx.md |
+| Audio | engine/audio | audio.md |
+| Networking | engine/net, game/client_net, game/server/sv_net | net.md, netcode.md |
+| Simulation, movement, spells | game/shared, game/server | game.md, pmove.md, spells.md |
+| Game client | game/client, apps/spellstrike | client.md |
+| QA tools | tools/ci, tools/dev.py, tests/ | quality.md, tests/*/README.md |

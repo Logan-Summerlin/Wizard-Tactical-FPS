@@ -118,7 +118,8 @@ UserCmd BotBrain::think(const GameWorld& world, u32 slot) {
                 const i32 j = join_waypoint(world, *p);
                 if (j >= 0) {
                     waypoint_ = static_cast<u32>(j);
-                    grim::log_debug("bot: slot %u joins route '%s' at waypoint %u", slot, route_.name.c_str(), waypoint_);
+                    grim::log_debug("bot: slot %u joins route '%s' at waypoint %u", slot, route_.name.c_str(),
+                                    waypoint_);
                 } else {
                     // No route point in sight: wander until one is.
                     joining_ = true;
@@ -178,7 +179,8 @@ i32 BotBrain::join_waypoint(const GameWorld& world, const PlayerComponent& p) co
         const f32 d = grim::length(rp.pos - Vec3(p.pm.origin.x, p.pm.origin.y, feet));
         if (d >= best_dist) continue;
         const Vec3 target(rp.pos.x, rp.pos.y, rp.pos.z - mins.z + 1.0f);  // hull centre above the point
-        const grim::TraceResult tr = world.collision().trace(p.pm.origin, target, mins, maxs, grim::gbsp::kMaskPlayerSolid);
+        const grim::TraceResult tr =
+            world.collision().trace(p.pm.origin, target, mins, maxs, grim::gbsp::kMaskPlayerSolid);
         if (tr.start_solid || tr.hit()) continue;
         best = static_cast<i32>(i);
         best_dist = d;
@@ -209,7 +211,8 @@ UserCmd BotBrain::think_route(const GameWorld& world, u32 slot, const PlayerComp
             const f32 len2 = sx * sx + sy * sy;
             if (len2 > 1.0f) {
                 const f32 t = ((pos.x - prev.pos.x) * sx + (pos.y - prev.pos.y) * sy) / len2;
-                const f32 lateral = grim::abs((pos.x - prev.pos.x) * sy - (pos.y - prev.pos.y) * sx) / grim::det_sqrt(len2);
+                const f32 lateral =
+                    grim::abs((pos.x - prev.pos.x) * sy - (pos.y - prev.pos.y) * sx) / grim::det_sqrt(len2);
                 reached = t >= 1.0f && lateral <= target.radius * 1.5f;
             }
         }
@@ -295,11 +298,8 @@ UserCmd BotBrain::think_route(const GameWorld& world, u32 slot, const PlayerComp
         if (target.pos.z > feet + 8.0f) jump = true;
     } else if (pmove_on_ground(p.pm)) {
         const f32 err = grim::abs(grim::angle_normalize180(heading - vel_yaw));
-        if (want_jump_) {
-            jump = true;
-        } else if (hop_ok && speed >= kMinHopSpeed && err < 30.0f) {
-            jump = true;
-        }
+        // A route jump, or a bunny-hop when fast and heading along the velocity.
+        if (want_jump_ || (hop_ok && speed >= kMinHopSpeed && err < 30.0f)) jump = true;
         if (target.flags & kRouteWalk) buttons |= kButtonWalk;
     } else {
         // Airborne.

@@ -24,7 +24,7 @@ struct Particle {
     Vec4 c0;
     Vec4 c1;
     f32 size0, size1;
-    f32 rot, rot_speed;       // radians, radians/s
+    f32 rot, rot_speed;  // radians, radians/s
     f32 gravity, drag;
     f32 pix_min, pix_max;
     SpriteId sprite;
@@ -35,7 +35,7 @@ struct Particle {
 };
 
 struct ParticleState {
-    Particle* parts = nullptr;   // dense: [0, alive)
+    Particle* parts = nullptr;  // dense: [0, alive)
     u32 alive = 0;
     ParticlePoolStats stats;
     SpriteId pixel_sprite = kSpriteNone;
@@ -142,7 +142,7 @@ void particles_update(f32 dt) {
         Particle& p = s.parts[i];
         p.age += dt;
         if (p.age >= p.life) {
-            p = s.parts[--s.alive];   // swap-remove; re-test slot i
+            p = s.parts[--s.alive];  // swap-remove; re-test slot i
             continue;
         }
         p.vel.z -= p.gravity * g;
@@ -190,7 +190,8 @@ void build_particles(const Camera& cam) {
         const Particle& p = s.parts[i];
         const bool vm = (p.flags & PARTICLE_VIEWMODEL) != 0;
         const f32 z = cam.depth(p.pos);
-        if (!vm && (z < 1.0f || !cam.frustum.test_sphere(p.pos, (p.size0 > p.size1 ? p.size0 : p.size1) + 1.0f))) continue;
+        if (!vm && (z < 1.0f || !cam.frustum.test_sphere(p.pos, (p.size0 > p.size1 ? p.size0 : p.size1) + 1.0f)))
+            continue;
         const SpriteId sid = p.kind == ParticleKind::Pixel ? (p.sprite != kSpriteNone ? p.sprite : pixel) : p.sprite;
         const SpriteDef* def = sprite_def(sid);
         if (!def) continue;
@@ -217,15 +218,16 @@ void build_particles(const Camera& cam) {
         Layer layer = Layer::Additive;
         Blend blend = Blend::Additive;
         const bool alpha = (p.flags & PARTICLE_ALPHA) ||
-                           (!(p.flags & PARTICLE_ADDITIVE) && (def->render == SpriteRender::Alpha ||
-                                                               def->render == SpriteRender::AlphaTest));
+                           (!(p.flags & PARTICLE_ADDITIVE) &&
+                            (def->render == SpriteRender::Alpha || def->render == SpriteRender::AlphaTest));
         if (alpha) {
             layer = Layer::Alpha;
             blend = Blend::Alpha;
         }
         if (vm) layer = Layer::Viewmodel;
         const f32 sort = alpha ? cam.depth(p.sort_origin) : 0.0f;
-        add_billboard(layer, blend, def->texture_handle, sort, cam, p.pos, size * 0.5f, size * 0.5f, p.rot, uv0, uv1, c);
+        add_billboard(layer, blend, def->texture_handle, sort, cam, p.pos, size * 0.5f, size * 0.5f, p.rot, uv0, uv1,
+                      c);
         ++drawn;
     }
     SceneStats& st = scene_detail::stats();

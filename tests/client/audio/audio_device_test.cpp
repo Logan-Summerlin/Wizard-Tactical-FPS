@@ -98,7 +98,8 @@ TEST_CASE("device: playback, streaming, sync and restart on a callback thread") 
     grim::Rng rng(77);
     std::vector<grim::VoiceHandle> live;
     for (int i = 0; i < 3000; ++i) {
-        grim::PlayParams p = grim::PlayParams::at({rng.range_f32(-1500.0f, 1500.0f), rng.range_f32(-1500.0f, 1500.0f), 0.0f});
+        grim::PlayParams p =
+            grim::PlayParams::at({rng.range_f32(-1500.0f, 1500.0f), rng.range_f32(-1500.0f, 1500.0f), 0.0f});
         p.loop = rng.next_bool();
         p.sound_class = static_cast<grim::SoundClass>(rng.range_i32(0, 5));
         p.pitch = rng.range_f32(0.5f, 2.0f);
@@ -106,7 +107,8 @@ TEST_CASE("device: playback, streaming, sync and restart on a callback thread") 
         const grim::VoiceHandle v = grim::sound_play(rng.next_bool() ? white : tone, p);
         if (v.valid()) live.push_back(v);
         if (!live.empty()) {
-            const grim::VoiceHandle pick = live[static_cast<size_t>(rng.range_i32(0, static_cast<grim::i32>(live.size()) - 1))];
+            const grim::VoiceHandle pick =
+                live[static_cast<size_t>(rng.range_i32(0, static_cast<grim::i32>(live.size()) - 1))];
             switch (rng.range_i32(0, 3)) {
                 case 0: grim::sound_stop(pick); break;
                 case 1: grim::sound_set_position(pick, {rng.range_f32(-500, 500), 0, 0}); break;
@@ -150,7 +152,7 @@ TEST_CASE("audio: per-frame calls never touch the heap") {
     std::filesystem::copy_file(ogg, fx.dir.file("music/sine.ogg"));
     fx.start();
     const grim::SoundId tone = fx.load("sounds/tone.wav");
-    REQUIRE(grim::music_play("music/sine.ogg", true).ok());          // Vorbis decoder: allocates at open only
+    REQUIRE(grim::music_play("music/sine.ogg", true).ok());  // Vorbis decoder: allocates at open only
     REQUIRE(grim::ambience_play("music/track.wav", true).ok());
     grim::audio_set_occlusion_fn([](grim::Vec3, grim::Vec3, void*) { return 0.5f; }, nullptr);
     fx.update();
@@ -164,7 +166,8 @@ TEST_CASE("audio: per-frame calls never touch the heap") {
         grim::sound_set_position(h, {200.0f, -50.0f, 10.0f});
         grim::sound_set_volume(h, 0.7f);
         if (frame % 5 == 0) grim::sound_stop(h);
-        fx.listener = grim::audio_listener_from_angles({0.0f, 0.0f, 0.0f}, grim::Angles(0.0f, static_cast<float>(frame) * 3.0f, 0.0f));
+        fx.listener = grim::audio_listener_from_angles({0.0f, 0.0f, 0.0f},
+                                                       grim::Angles(0.0f, static_cast<float>(frame) * 3.0f, 0.0f));
         grim::audio_request_occlusion_update();
         fx.update();
         float block[800 * 2];
@@ -196,7 +199,7 @@ TEST_CASE("audio: mixer throughput with a full pool of spatialised voices") {
     REQUIRE(grim::audio_mix_offline(out.data(), 48000));  // 1 s of audio
     const double ms = (grim::time_seconds() - t0) * 1000.0;
     MESSAGE("mixer: 48 positional voices, 1 s of 48 kHz stereo in " << ms << " ms (" << ms / 100.0
-                                                                     << " ms per 10 ms period)");
+                                                                    << " ms per 10 ms period)");
     CHECK(grim::audio_stats().mixer_voices == 48);
     CHECK(ms < 1000.0);  // faster than real time even in sanitizer builds
     grim::audio_set_occlusion_fn(nullptr, nullptr);

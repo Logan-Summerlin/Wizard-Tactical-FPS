@@ -60,16 +60,16 @@ struct GqcAnim {
 
 struct GqcHitbox {
     std::string bone;
-    uint32_t group = 0;           // gmdl::HitGroup
-    DVec3 mins, maxs;             // engine units/axes, relative to the bone's bind origin
+    uint32_t group = 0;  // gmdl::HitGroup
+    DVec3 mins, maxs;    // engine units/axes, relative to the bone's bind origin
     int line = 0;
 };
 
 struct GqcAttachment {
     std::string name;
     std::string bone;
-    DVec3 offset;                 // engine units/axes, relative to the bone's bind origin
-    DVec3 angles;                 // optional pitch yaw roll (degrees, model space)
+    DVec3 offset;  // engine units/axes, relative to the bone's bind origin
+    DVec3 angles;  // optional pitch yaw roll (degrees, model space)
     bool has_angles = false;
     int line = 0;
 };
@@ -82,10 +82,10 @@ struct GqcEvent {
 };
 
 struct GqcSpec {
-    std::string name;             // model <name>
-    std::string source;           // glTF path relative to the content root
+    std::string name;    // model <name>
+    std::string source;  // glTF path relative to the content root
     double scale = 1.0;
-    double fps = 30.0;            // sampling rate (event frames use it)
+    double fps = 30.0;  // sampling rate (event frames use it)
     std::vector<GqcLod> lods;
     std::vector<GqcAnim> anims;
     std::vector<GqcHitbox> hitboxes;
@@ -104,7 +104,7 @@ int hit_group_from_name(const std::string& name);
 
 struct CompileOptions {
     std::string gqc_path;
-    std::string content_root;     // empty: resolve 'source' next to the .gqc
+    std::string content_root;  // empty: resolve 'source' next to the .gqc
 };
 
 struct LodReport {
@@ -117,8 +117,8 @@ struct LodReport {
 struct AnimReport {
     std::string name;
     uint32_t frames = 0;
-    double duration = 0.0;        // seconds (frames - 1) / fps
-    double source_duration = 0.0; // glTF clip length
+    double duration = 0.0;         // seconds (frames - 1) / fps
+    double source_duration = 0.0;  // glTF clip length
     bool loop = false;
 };
 
@@ -138,7 +138,7 @@ struct CompileReport {
     float bounds_max[3] = {0, 0, 0};
     float bind_bounds_min[3] = {0, 0, 0};
     float bind_bounds_max[3] = {0, 0, 0};
-    double max_position_error = 0.0;   // quantisation, engine units
+    double max_position_error = 0.0;  // quantisation, engine units
     size_t file_bytes = 0;
     std::vector<std::string> warnings;
 };

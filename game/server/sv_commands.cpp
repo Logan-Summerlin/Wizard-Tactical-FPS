@@ -89,19 +89,17 @@ void cmd_status(const grim::CmdArgs&) {
         const PlayerComponent* p = w->player(slot);
         if (!p) continue;
         const BotBrain* bot = sv_bot(slot);
-        grim::log_info("  %2u %-16s %-8s %s hp %3.0f ward %3.0f  pos %7.1f %7.1f %7.1f  speed %5.0f  k/d %u/%u%s%s", slot,
-                       p->name.c_str(), team_name(p->team), p->alive ? "alive" : "dead ", static_cast<double>(p->health),
-                       static_cast<double>(p->ward), static_cast<double>(p->pm.origin.x),
-                       static_cast<double>(p->pm.origin.y), static_cast<double>(p->pm.origin.z),
-                       static_cast<double>(grim::length2d(p->pm.velocity)), p->kills, p->deaths, bot ? "  bot " : "",
-                       bot ? bot_behavior_name(bot->behavior()) : "");
+        grim::log_info("  %2u %-16s %-8s %s hp %3.0f ward %3.0f  pos %7.1f %7.1f %7.1f  speed %5.0f  k/d %u/%u%s%s",
+                       slot, p->name.c_str(), team_name(p->team), p->alive ? "alive" : "dead ",
+                       static_cast<double>(p->health), static_cast<double>(p->ward),
+                       static_cast<double>(p->pm.origin.x), static_cast<double>(p->pm.origin.y),
+                       static_cast<double>(p->pm.origin.z), static_cast<double>(grim::length2d(p->pm.velocity)),
+                       p->kills, p->deaths, bot ? "  bot " : "", bot ? bot_behavior_name(bot->behavior()) : "");
     }
     if (ServerNetHook* hook = sv_net_hook()) hook->print_status();
 }
 
-void cmd_bot_add(const grim::CmdArgs& args) {
-    sv_add_bot(args.argv(1), args.argv(2), parse_team(args.argv(3)));
-}
+void cmd_bot_add(const grim::CmdArgs& args) { sv_add_bot(args.argv(1), args.argv(2), parse_team(args.argv(3))); }
 
 void cmd_bot_kick(const grim::CmdArgs& args) {
     GameWorld* w = sv_world();
@@ -134,13 +132,25 @@ void cmd_stop(const grim::CmdArgs&) {
     if (!sv_stop_record()) grim::log_info("stop: not recording");
 }
 
-void cmd_playdemo(const grim::CmdArgs& args) {
+void cmd_demo_verify(const grim::CmdArgs& args) {
     if (args.argc() < 2) {
-        grim::log_info("usage: playdemo <name>   (re-simulates demos/<name>.gdem and checks determinism)");
+        grim::log_info("usage: demo_verify <name>   (re-simulates demos/<name>.gdem and checks determinism)");
         return;
     }
     DemoPlaybackReport report;
     if (grim::Status st = sv_playdemo(args.argv(1), &report); !st) grim::log_error("%s", st.error().message);
+}
+
+void cmd_playdemo(const grim::CmdArgs& args) {
+    if (args.argc() < 2) {
+        grim::log_info("usage: playdemo <name>   (plays demos/<name>.gdem; a dedicated server verifies it)");
+        return;
+    }
+    if (DemoViewerFn viewer = sv_demo_viewer()) {
+        viewer(args.argv(1), args.source() == grim::CmdSource::CommandLine);
+        return;
+    }
+    cmd_demo_verify(args);
 }
 
 void cmd_demo_bot(const grim::CmdArgs& args) {
@@ -241,14 +251,19 @@ void dummy_report_damage(GameWorld& w, EntityHandle target, const DamageInfo& in
 }
 
 grim::ConCommand g_map("map", cmd_map, "Loads a map: map <name>");
-grim::ConCommand g_map_restart("map_restart", cmd_map_restart, "Restarts the current map at tick 0 keeping the players");
+grim::ConCommand g_map_restart("map_restart", cmd_map_restart,
+                               "Restarts the current map at tick 0 keeping the players");
 grim::ConCommand g_status("status", cmd_status, "Prints the map, tick time and players");
 grim::ConCommand g_bot_add("bot_add", cmd_bot_add,
                            "Adds a bot: bot_add [name] [idle|wander|<route>] [none|covenant|wardens]");
 grim::ConCommand g_bot_kick("bot_kick", cmd_bot_kick, "Removes bots: bot_kick <name|slot|all>");
 grim::ConCommand g_record("record", cmd_record, "Records a demo: record <name> (restarts the map)");
 grim::ConCommand g_stop("stop", cmd_stop, "Stops recording");
-grim::ConCommand g_playdemo("playdemo", cmd_playdemo, "Re-simulates a demo and checks determinism: playdemo <name>");
+grim::ConCommand g_playdemo(
+    "playdemo", cmd_playdemo,
+    "Plays a demo (client) or re-simulates it and checks determinism (server): playdemo <name>");
+grim::ConCommand g_demo_verify("demo_verify", cmd_demo_verify,
+                               "Re-simulates a demo and checks determinism: demo_verify <name>");
 grim::ConCommand g_demo_bot("demo_bot", cmd_demo_bot,
                             "Records a bot demo headless: demo_bot <map> <route> <seconds> <name>");
 grim::ConCommand g_noclip("noclip", cmd_noclip, "Toggles noclip: noclip [player]", grim::CMD_CHEAT);

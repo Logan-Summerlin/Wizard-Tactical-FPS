@@ -38,9 +38,8 @@ struct SimulatedLink {
             const f64 delay = base_delay + jitter * rng.next_f64();
             out.push_back({tick, local_of(static_cast<f64>(tick) / 64.0 + delay)});
         }
-        std::stable_sort(out.begin(), out.end(), [](const Arrival& a, const Arrival& b) {
-            return a.local_time < b.local_time;
-        });
+        std::stable_sort(out.begin(), out.end(),
+                         [](const Arrival& a, const Arrival& b) { return a.local_time < b.local_time; });
         return out;
     }
 };
@@ -56,8 +55,8 @@ struct RunStats {
 };
 
 // Runs frames at 120 Hz from `start` to `end` (local time), feeding arrivals.
-RunStats run(ClockSync& sync, const SimulatedLink& link, const std::vector<SimulatedLink::Arrival>& arrivals,
-             f64 start, f64 end, f64 measure_from, f64 rtt, f64 jitter_stat) {
+RunStats run(ClockSync& sync, const SimulatedLink& link, const std::vector<SimulatedLink::Arrival>& arrivals, f64 start,
+             f64 end, f64 measure_from, f64 rtt, f64 jitter_stat) {
     RunStats st;
     size_t next = 0;
     f64 previous_received = -1e300;
@@ -205,8 +204,8 @@ TEST_CASE("clock sync: stale samples, reset, command time scale") {
     // (10 + 0.05) x 64 + 1 = 644.2 -> 645
     CHECK(sync.command_tick_f() == doctest::Approx(644.2));
     CHECK(sync.command_tick() == 645);
-    CHECK(sync.command_time_scale(640.0) > 1.0);   // behind: speed up
-    CHECK(sync.command_time_scale(650.0) < 1.0);   // ahead: slow down
+    CHECK(sync.command_time_scale(640.0) > 1.0);                   // behind: speed up
+    CHECK(sync.command_time_scale(650.0) < 1.0);                   // ahead: slow down
     CHECK(sync.command_time_scale(0.0) == doctest::Approx(1.05));  // clamped
     CHECK(sync.command_time_scale(644.2) == doctest::Approx(1.0));
 

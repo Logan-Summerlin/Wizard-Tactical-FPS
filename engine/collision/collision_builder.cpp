@@ -111,10 +111,9 @@ i32 CollisionBuilder::add_brush(const PendingPlane* planes, u32 count, u32 conte
         if (std::fabs(len - 1.0) <= 1e-6) {
             brush.planes.push_back(planes[i]);
         } else {
-            brush.planes.push_back(PendingPlane{
-                Vec3(static_cast<f32>(dplanes[i].n.x), static_cast<f32>(dplanes[i].n.y),
-                     static_cast<f32>(dplanes[i].n.z)),
-                round_up_f32(dplanes[i].d), planes[i].flags});
+            brush.planes.push_back(PendingPlane{Vec3(static_cast<f32>(dplanes[i].n.x), static_cast<f32>(dplanes[i].n.y),
+                                                     static_cast<f32>(dplanes[i].n.z)),
+                                                round_up_f32(dplanes[i].d), planes[i].flags});
         }
     }
     // Axial bevels the brush lacks (exact: axial normals, bounds rounded out).
@@ -137,8 +136,8 @@ i32 CollisionBuilder::add_brush(const PendingPlane* planes, u32 count, u32 conte
 i32 CollisionBuilder::add_box(Vec3 mins, Vec3 maxs, u32 contents) {
     if (!is_finite(mins) || !is_finite(maxs) || !(mins.x < maxs.x && mins.y < maxs.y && mins.z < maxs.z)) return -1;
     const PendingPlane planes[6] = {
-        {Vec3(1, 0, 0), maxs.x, 0},  {Vec3(-1, 0, 0), -mins.x, 0}, {Vec3(0, 1, 0), maxs.y, 0},
-        {Vec3(0, -1, 0), -mins.y, 0}, {Vec3(0, 0, 1), maxs.z, 0},  {Vec3(0, 0, -1), -mins.z, 0},
+        {Vec3(1, 0, 0), maxs.x, 0},   {Vec3(-1, 0, 0), -mins.x, 0}, {Vec3(0, 1, 0), maxs.y, 0},
+        {Vec3(0, -1, 0), -mins.y, 0}, {Vec3(0, 0, 1), maxs.z, 0},   {Vec3(0, 0, -1), -mins.z, 0},
     };
     return add_brush(planes, 6, contents);
 }
@@ -168,15 +167,11 @@ i32 CollisionBuilder::add_wedge(Vec3 min_corner, Vec2 footprint, RampDir rise, f
     if (sign < 0.0f) p[axis] = axis == 0 ? maxs.x : maxs.y;
     const Vec3 top_n(static_cast<f32>(n[0]), static_cast<f32>(n[1]), static_cast<f32>(n[2]));
     // Distance from the float normal so the plane passes through the edge.
-    const f64 top_d = static_cast<f64>(top_n.x) * p[0] + static_cast<f64>(top_n.y) * p[1] +
-                      static_cast<f64>(top_n.z) * p[2];
+    const f64 top_d =
+        static_cast<f64>(top_n.x) * p[0] + static_cast<f64>(top_n.y) * p[1] + static_cast<f64>(top_n.z) * p[2];
     const PendingPlane planes[6] = {
-        {Vec3(0, 0, -1), -min_corner.z, 0},
-        {Vec3(1, 0, 0), maxs.x, 0},
-        {Vec3(-1, 0, 0), -min_corner.x, 0},
-        {Vec3(0, 1, 0), maxs.y, 0},
-        {Vec3(0, -1, 0), -min_corner.y, 0},
-        {top_n, static_cast<f32>(top_d), 0},
+        {Vec3(0, 0, -1), -min_corner.z, 0}, {Vec3(1, 0, 0), maxs.x, 0},         {Vec3(-1, 0, 0), -min_corner.x, 0},
+        {Vec3(0, 1, 0), maxs.y, 0},         {Vec3(0, -1, 0), -min_corner.y, 0}, {top_n, static_cast<f32>(top_d), 0},
     };
     return add_brush(planes, 6, contents);
 }
@@ -192,8 +187,8 @@ i32 CollisionBuilder::add_ramp(Vec3 min_corner, Vec2 footprint, RampDir rise, f3
     return add_wedge(min_corner, footprint, rise, base_height, high, contents);
 }
 
-i32 CollisionBuilder::add_stairs(Vec3 min_corner, RampDir rise, u32 step_count, f32 step_run, f32 step_rise,
-                                 f32 width, u32 contents) {
+i32 CollisionBuilder::add_stairs(Vec3 min_corner, RampDir rise, u32 step_count, f32 step_run, f32 step_rise, f32 width,
+                                 u32 contents) {
     if (step_count == 0 || !(step_run > 0.0f && step_rise > 0.0f && width > 0.0f)) return -1;
     int axis = 0;
     f32 sign = 1.0f;
@@ -231,12 +226,9 @@ i32 CollisionBuilder::add_yawed_box(Vec3 center, Vec3 half_extents, f32 yaw_deg,
     const Vec3 fwd(c, s, 0.0f);
     const Vec3 left(-s, c, 0.0f);
     const PendingPlane planes[6] = {
-        {fwd, dot(fwd, center) + half_extents.x, 0},
-        {-fwd, -dot(fwd, center) + half_extents.x, 0},
-        {left, dot(left, center) + half_extents.y, 0},
-        {-left, -dot(left, center) + half_extents.y, 0},
-        {Vec3(0, 0, 1), center.z + half_extents.z, 0},
-        {Vec3(0, 0, -1), -center.z + half_extents.z, 0},
+        {fwd, dot(fwd, center) + half_extents.x, 0},   {-fwd, -dot(fwd, center) + half_extents.x, 0},
+        {left, dot(left, center) + half_extents.y, 0}, {-left, -dot(left, center) + half_extents.y, 0},
+        {Vec3(0, 0, 1), center.z + half_extents.z, 0}, {Vec3(0, 0, -1), -center.z + half_extents.z, 0},
     };
     return add_brush(planes, 6, contents);
 }

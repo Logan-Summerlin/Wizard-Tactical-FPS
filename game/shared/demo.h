@@ -68,8 +68,8 @@ inline constexpr u32 kDemoMagic = 0x4D454447u;         // "GDEM"
 inline constexpr u32 kDemoTrailerMagic = 0x4744454Du;  // "MEDG"
 inline constexpr u32 kDemoVersion = 1;
 inline constexpr u64 kDemoBodyHashSeed = 0x4744454D424F4459ull;  // "GDEMBODY" (grim::Hasher64 seed)
-inline constexpr u32 kDemoMaxNameLength = 31;        // player names
-inline constexpr u32 kDemoMaxTargetLength = 63;      // FireTargets names
+inline constexpr u32 kDemoMaxNameLength = 31;                    // player names
+inline constexpr u32 kDemoMaxTargetLength = 63;                  // FireTargets names
 inline constexpr usize kDemoMaxHeaderBytes = 64 * 1024;
 
 enum DemoPlayerFlags : u8 {
@@ -94,7 +94,7 @@ enum class DemoOpType : u8 {
 struct DemoPlayerInfo {
     u8 slot = 0;
     u8 team = 0;
-    u8 flags = 0;   // DemoPlayerFlags
+    u8 flags = 0;  // DemoPlayerFlags
     grim::FixedString<32> name;
 };
 
@@ -117,17 +117,17 @@ struct DemoHeader {
 // One decoded body op. Only the fields of `type` are meaningful.
 struct DemoOp {
     DemoOpType type = DemoOpType::None;
-    u32 tick = 0;          // Tick
-    u8 slot = 0;           // Cmd, AddPlayer, RemovePlayer, Cheats, KillPlayer
-    u8 team = 0;           // AddPlayer
-    u8 flags = 0;          // AddPlayer (DemoPlayerFlags)
-    u16 cheats = 0;        // Cheats (EntityFlags)
-    UserCmd cmd{};         // Cmd
+    u32 tick = 0;                // Tick
+    u8 slot = 0;                 // Cmd, AddPlayer, RemovePlayer, Cheats, KillPlayer
+    u8 team = 0;                 // AddPlayer
+    u8 flags = 0;                // AddPlayer (DemoPlayerFlags)
+    u16 cheats = 0;              // Cheats (EntityFlags)
+    UserCmd cmd{};               // Cmd
     grim::FixedString<64> name;  // AddPlayer (<= 31 chars), FireTargets (<= 63 chars)
-    u64 hash = 0;          // TickEnd (world state hash), End (final hash)
-    u32 tick_count = 0;    // End
-    MoveVars move_vars{};  // MoveVars
-    GameRules rules;       // Rules
+    u64 hash = 0;                // TickEnd (world state hash), End (final hash)
+    u32 tick_count = 0;          // End
+    MoveVars move_vars{};        // MoveVars
+    GameRules rules;             // Rules
 };
 
 // Fixed-size UserCmd serialisation (exactly kUserCmdWireBytes).
@@ -146,6 +146,7 @@ public:
     static constexpr usize kStagingBytes = 64 * 1024;
 
     DemoWriter() = default;
+    ~DemoWriter() = default;
     DemoWriter(const DemoWriter&) = delete;
     DemoWriter& operator=(const DemoWriter&) = delete;
 

@@ -38,27 +38,27 @@ const char* bot_behavior_name(BotBehavior b);
 
 struct BotStats {
     u32 waypoints_reached = 0;
-    u32 laps = 0;                 // completed passes of a looping route (back at the join point)
-    u32 stuck_events = 0;         // no progress for 1 s (switched to running)
-    u32 skipped_waypoints = 0;    // gave up on a waypoint after kSkipTicks without progress
+    u32 laps = 0;               // completed passes of a looping route (back at the join point)
+    u32 stuck_events = 0;       // no progress for 1 s (switched to running)
+    u32 skipped_waypoints = 0;  // gave up on a waypoint after kSkipTicks without progress
     u32 jumps = 0;
     u32 air_ticks = 0;
     u32 ground_ticks = 0;
-    f32 distance = 0.0f;          // horizontal distance travelled
-    f32 max_speed = 0.0f;         // horizontal
+    f32 distance = 0.0f;   // horizontal distance travelled
+    f32 max_speed = 0.0f;  // horizontal
 };
 
 class BotBrain {
 public:
-    static constexpr u32 kStuckCheckTicks = 64;    // progress window
-    static constexpr f32 kStuckProgress = 24.0f;   // units of progress expected per window
+    static constexpr u32 kStuckCheckTicks = 64;   // progress window
+    static constexpr f32 kStuckProgress = 24.0f;  // units of progress expected per window
     static constexpr u32 kRunAfterStuckTicks = 192;
-    static constexpr u32 kSkipTicks = 640;         // 10 s without any progress toward a waypoint: skip it
-    static constexpr f32 kMinHopDistance = 192.0f; // do not start a hop closer than this to a run point
-    static constexpr f32 kMinHopSpeed = 150.0f;    // start hopping once running this fast
-    static constexpr f32 kJoinMaxRise = 48.0f;     // looping routes: join points at most this far above the feet
-    static constexpr f32 kJoinMaxDrop = 200.0f;    // ... or this far below
-    static constexpr u32 kJoinRetryTicks = 16;     // no point in sight: wander, look again this often
+    static constexpr u32 kSkipTicks = 640;          // 10 s without any progress toward a waypoint: skip it
+    static constexpr f32 kMinHopDistance = 192.0f;  // do not start a hop closer than this to a run point
+    static constexpr f32 kMinHopSpeed = 150.0f;     // start hopping once running this fast
+    static constexpr f32 kJoinMaxRise = 48.0f;      // looping routes: join points at most this far above the feet
+    static constexpr f32 kJoinMaxDrop = 200.0f;     // ... or this far below
+    static constexpr u32 kJoinRetryTicks = 16;      // no point in sight: wander, look again this often
 
     BotBrain() = default;
 
@@ -101,14 +101,14 @@ private:
     bool jump_was_held_ = false;
     bool want_jump_ = false;
     u32 command_number_ = 0;
-    f32 yaw_ = 0.0f;              // last commanded yaw
+    f32 yaw_ = 0.0f;  // last commanded yaw
     // Progress / stuck tracking.
     u32 window_start_tick_ = 0;
     f32 window_best_dist_ = 0.0f;
     u32 waypoint_start_tick_ = 0;
     u32 last_progress_tick_ = 0;  // last tick the distance to the waypoint shrank by kStuckProgress
     u32 run_until_tick_ = 0;
-    u32 spawn_seq_ = 0;           // PlayerComponent::forced_angles_seq seen last (respawns/teleports)
+    u32 spawn_seq_ = 0;                  // PlayerComponent::forced_angles_seq seen last (respawns/teleports)
     u32 seen_spawn_tick_ = 0xFFFFFFFFu;  // PlayerComponent::spawn_tick seen last (respawn restarts the route)
     Vec3 last_pos_;
     bool have_last_pos_ = false;

@@ -289,7 +289,9 @@ TEST_CASE("bsp property: on-demand PVS cache returns the written rows under evic
     const u32 row_bytes = (clusters + 7) / 8;
     Rng rng(4242);
     std::vector<u8> rows(static_cast<usize>(clusters) * row_bytes, 0);
-    auto bit = [&](u32 c, u32 o) { return (static_cast<u32>(rows[static_cast<usize>(c) * row_bytes + (o >> 3)]) >> (o & 7u)) & 1u; };
+    auto bit = [&](u32 c, u32 o) {
+        return (static_cast<u32>(rows[static_cast<usize>(c) * row_bytes + (o >> 3)]) >> (o & 7u)) & 1u;
+    };
     for (u32 c = 0; c < clusters; ++c) {
         u8* r = rows.data() + static_cast<usize>(c) * row_bytes;
         r[c >> 3] |= static_cast<u8>(1u << (c & 7));
@@ -359,11 +361,11 @@ TEST_CASE("bsp property: PVS run-length coding round-trips random rows within it
         const u32 mode = rng.next_below(5);
         for (u8& b : row) {
             switch (mode) {
-                case 0: b = 0; break;                                                         // all zero
-                case 1: b = static_cast<u8>(rng.next_below(256)); break;                      // dense
+                case 0: b = 0; break;                                                                      // all zero
+                case 1: b = static_cast<u8>(rng.next_below(256)); break;                                   // dense
                 case 2: b = rng.next_below(8) == 0 ? static_cast<u8>(1 + rng.next_below(255)) : 0; break;  // sparse
                 case 3: b = (&b - row.data()) % 2 ? static_cast<u8>(1 + rng.next_below(255)) : 0; break;   // worst case
-                default: b = rng.next_below(300) == 0 ? 0xFF : 0; break;                      // long zero runs
+                default: b = rng.next_below(300) == 0 ? 0xFF : 0; break;  // long zero runs
             }
         }
         CAPTURE(i);

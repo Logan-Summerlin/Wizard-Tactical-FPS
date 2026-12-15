@@ -5,8 +5,8 @@
 #include <cstring>
 #include <initializer_list>
 
-#include "engine/core/fixed_array.h"
 #include "engine/core/cvar.h"
+#include "engine/core/fixed_array.h"
 #include "engine/core/fixed_string.h"
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
@@ -82,7 +82,8 @@ void scene_init(const SceneFonts& fonts, u32 max_textures) {
     // Cube maps cannot be shown by the 2D shader; load them to exercise the
     // loader (compiled .gtex cube first, then the six source faces).
     for (const char* cube : {"textures/sky/sky_dusk", "textures/test_cube"}) {
-        const TextureHandle h = texture_load(cube, TEX_CUBEMAP | TEX_NO_PLACEHOLDER);
+        // test_cube is an optional developer asset (absent from the shipping content).
+        const TextureHandle h = texture_load(cube, TEX_CUBEMAP | TEX_OPTIONAL);
         if (const TextureInfo* info = texture_info(h)) {
             log_info("scene: cube map %s: %dx%d, %d mips, %zu KiB", cube, info->width, info->height, info->mip_count,
                      info->gpu_bytes / 1024);
@@ -141,7 +142,8 @@ void scene_draw(i32 width, i32 height, f64 time, f64 frame_ms) {
 
     // Header.
     char line[256];
-    draw2d_rect_gradient(0.0f, 0.0f, static_cast<f32>(width), lh * 3.5f, rgba8(30, 22, 44, 230), rgba8(12, 10, 18, 200));
+    draw2d_rect_gradient(0.0f, 0.0f, static_cast<f32>(width), lh * 3.5f, rgba8(30, 22, 44, 230),
+                         rgba8(12, 10, 18, 200));
     draw2d_text(ui, 12.0f, 6.0f, "^8SPELLSTRIKE^7  bootstrap client  ^9(Grimoire / sokol_gfx)", kRgbaWhite, us,
                 TEXT_COLOR_CODES | TEXT_SHADOW);
     str_format(line, sizeof(line), "%s", render_description());

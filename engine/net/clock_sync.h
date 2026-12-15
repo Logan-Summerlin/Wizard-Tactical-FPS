@@ -120,9 +120,7 @@ private:
     void seed(f64 offset, f64 server_time);
     void track_drift(f64 offset, f64 server_time);
     // The filtered offset extrapolated to the server time seen at local_time.
-    f64 filtered_offset(f64 local_time) const {
-        return offset_ + drift_ * ((local_time - offset_) - ref_server_time_);
-    }
+    f64 filtered_offset(f64 local_time) const { return offset_ + drift_ * ((local_time - offset_) - ref_server_time_); }
 
     ClockSyncConfig config_;
     // Offset filter.

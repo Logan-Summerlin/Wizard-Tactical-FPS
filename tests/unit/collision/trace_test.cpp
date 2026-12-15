@@ -103,8 +103,8 @@ TEST_CASE("ray toward a cube corner stops kDistEpsilon off each face") {
     REQUIRE(tr.hit());
     CHECK(approx(tr.end_pos, Vec3(-kEps, -kEps, -kEps), 1e-4f));
     // The normal is one of the three faces meeting at the corner.
-    const bool corner_normal = approx(tr.normal, Vec3(-1, 0, 0)) || approx(tr.normal, Vec3(0, -1, 0)) ||
-                               approx(tr.normal, Vec3(0, 0, -1));
+    const bool corner_normal =
+        approx(tr.normal, Vec3(-1, 0, 0)) || approx(tr.normal, Vec3(0, -1, 0)) || approx(tr.normal, Vec3(0, 0, -1));
     CHECK(corner_normal);
 }
 
@@ -125,9 +125,8 @@ TEST_CASE("boxes sweeping past cube edges and corners") {
         // (-4, -4) lies on x - y = 0. A path with x - y = 8.5 crosses the
         // corner region (-4 + 8.5 = 4.5 > -4 inside y range?) -> hits.
         // Paths through x = y + 72.5 clear the far corner (68, -4) by 0.5.
-        TraceResult tr =
-            cw.world.trace(Vec3(72.5f - 100.0f, -100.0f, 32), Vec3(72.5f + 100.0f, 100.0f, 32), mins, maxs,
-                           gbsp::kMaskShot);
+        TraceResult tr = cw.world.trace(Vec3(72.5f - 100.0f, -100.0f, 32), Vec3(72.5f + 100.0f, 100.0f, 32), mins, maxs,
+                                        gbsp::kMaskShot);
         CHECK_FALSE(tr.hit());
         tr = cw.world.trace(Vec3(71.5f - 100.0f, -100.0f, 32), Vec3(71.5f + 100.0f, 100.0f, 32), mins, maxs,
                             gbsp::kMaskShot);
@@ -136,8 +135,7 @@ TEST_CASE("boxes sweeping past cube edges and corners") {
         CHECK(approx(tr.normal, Vec3(0, -1, 0)));
     }
     SUBCASE("diagonal sweep at a 3D corner") {
-        const TraceResult tr =
-            cw.world.trace(Vec3(-50, -50, -50), Vec3(10, 10, 10), mins, maxs, gbsp::kMaskShot);
+        const TraceResult tr = cw.world.trace(Vec3(-50, -50, -50), Vec3(10, 10, 10), mins, maxs, gbsp::kMaskShot);
         REQUIRE(tr.hit());
         // Box corner stops 1/32 off the cube corner on every axis.
         CHECK(approx(tr.end_pos + maxs, Vec3(-kEps, -kEps, -kEps), 1e-4f));
@@ -168,13 +166,11 @@ TEST_CASE("grazing and parallel moves along a face") {
         CHECK(tr.end_pos == Vec3(10, 10, 90));
     }
     SUBCASE("inside the epsilon shell, moving parallel: free") {
-        const TraceResult tr =
-            cw.world.trace(Vec3(10, 10, 68.01f), Vec3(60, -30, 68.01f), mins, maxs, gbsp::kMaskShot);
+        const TraceResult tr = cw.world.trace(Vec3(10, 10, 68.01f), Vec3(60, -30, 68.01f), mins, maxs, gbsp::kMaskShot);
         CHECK_FALSE(tr.hit());
     }
     SUBCASE("inside the epsilon shell, moving closer: does not move") {
-        const TraceResult tr =
-            cw.world.trace(Vec3(10, 10, 68.01f), Vec3(10, 10, 67.0f), mins, maxs, gbsp::kMaskShot);
+        const TraceResult tr = cw.world.trace(Vec3(10, 10, 68.01f), Vec3(10, 10, 67.0f), mins, maxs, gbsp::kMaskShot);
         CHECK(tr.hit());
         CHECK(tr.fraction == 0.0f);
         CHECK(tr.end_pos == Vec3(10, 10, 68.01f));
@@ -280,9 +276,9 @@ TEST_CASE("slopes: normal and fraction") {
 
 TEST_CASE("content masks") {
     CollisionBuilder b;
-    b.add_box(Vec3(0, -64, 0), Vec3(8, 64, 128), gbsp::kContentsPlayerClip);    // clip at x = 0
-    b.add_box(Vec3(100, -64, 0), Vec3(108, 64, 128), gbsp::kContentsWater);     // water at x = 100
-    b.add_box(Vec3(200, -64, 0), Vec3(208, 64, 128), gbsp::kContentsSolid);     // wall at x = 200
+    b.add_box(Vec3(0, -64, 0), Vec3(8, 64, 128), gbsp::kContentsPlayerClip);  // clip at x = 0
+    b.add_box(Vec3(100, -64, 0), Vec3(108, 64, 128), gbsp::kContentsWater);   // water at x = 100
+    b.add_box(Vec3(200, -64, 0), Vec3(208, 64, 128), gbsp::kContentsSolid);   // wall at x = 200
     CollisionWorld w;
     REQUIRE(w.build(b.data()).ok());
     const Vec3 s(-50, 0, 64), e(300, 0, 64);
@@ -380,14 +376,14 @@ TEST_CASE("degenerate and hostile input") {
     tr = cw.world.trace(Vec3(0, 0, 0), Vec3(1e20f, 0, 0), kZero, kZero, gbsp::kMaskShot);
     CHECK(tr.all_solid);
     // Inverted mins/maxs are normalised.
-    const TraceResult a = cw.world.trace(Vec3(-50, 32, 32), Vec3(150, 32, 32), Vec3(4, 4, 4), Vec3(-4, -4, -4),
-                                         gbsp::kMaskShot);
-    const TraceResult b2 = cw.world.trace(Vec3(-50, 32, 32), Vec3(150, 32, 32), Vec3(-4, -4, -4), Vec3(4, 4, 4),
-                                          gbsp::kMaskShot);
+    const TraceResult a =
+        cw.world.trace(Vec3(-50, 32, 32), Vec3(150, 32, 32), Vec3(4, 4, 4), Vec3(-4, -4, -4), gbsp::kMaskShot);
+    const TraceResult b2 =
+        cw.world.trace(Vec3(-50, 32, 32), Vec3(150, 32, 32), Vec3(-4, -4, -4), Vec3(4, 4, 4), gbsp::kMaskShot);
     CHECK(a.fraction == b2.fraction);
     // mins == maxs != 0 is a ray offset from the origin.
-    const TraceResult off = cw.world.trace(Vec3(-50, 0, 0), Vec3(150, 0, 0), Vec3(0, 32, 32), Vec3(0, 32, 32),
-                                           gbsp::kMaskShot);
+    const TraceResult off =
+        cw.world.trace(Vec3(-50, 0, 0), Vec3(150, 0, 0), Vec3(0, 32, 32), Vec3(0, 32, 32), gbsp::kMaskShot);
     REQUIRE(off.hit());
     CHECK(approx(off.end_pos.x, -kEps, 1e-4f));
     // Queries on an empty world miss.

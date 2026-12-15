@@ -23,9 +23,7 @@ namespace {
 
 constexpr u32 kPlatRiderHoldTicks = 64;  // a ridden plat stays up at least this long after the last touch
 
-MoverComponent* mover_of(GameWorld& w, EntityHandle h) {
-    return w.entity(h) ? w.movers().get(h.index()) : nullptr;
-}
+MoverComponent* mover_of(GameWorld& w, EntityHandle h) { return w.entity(h) ? w.movers().get(h.index()) : nullptr; }
 
 // Moves the model to `new_offset`, pushing players. False (and nothing
 // moved) when a player would be pushed into solid; *blocker names it.
@@ -141,7 +139,9 @@ void WorldAccess::start_move(GameWorld& w, u32 index, MoverComponent& m, MoverSt
     const f32 dist = grim::length(m.move_to - m.move_from);
     const f32 ticks = dist / m.speed * static_cast<f32>(grim::kTickRate);
     u32 n = 1;
-    if (ticks > 1.0f) n = ticks >= 1.0e6f ? 1000000u : static_cast<u32>(ticks) + ((ticks > static_cast<f32>(static_cast<u32>(ticks))) ? 1u : 0u);
+    if (ticks > 1.0f)
+        n = ticks >= 1.0e6f ? 1000000u
+                            : static_cast<u32>(ticks) + ((ticks > static_cast<f32>(static_cast<u32>(ticks))) ? 1u : 0u);
     m.move_ticks = n;
     m.activator = activator;
     m.return_tick = 0;
@@ -188,7 +188,8 @@ void WorldAccess::run_mover(GameWorld& w, u32 index) {
         }
         const bool reverse = m.kind == MoverKind::Plat || (m.kind == MoverKind::Door && m.wait >= 0.0f);
         if (reverse) {
-            start_move(w, index, m, m.state == MoverState::Opening ? MoverState::Closing : MoverState::Opening, blocker);
+            start_move(w, index, m, m.state == MoverState::Opening ? MoverState::Closing : MoverState::Opening,
+                       blocker);
         } else {
             // Keep trying from the current position next tick.
             m.move_from = m.offset;

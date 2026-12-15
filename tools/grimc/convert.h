@@ -29,8 +29,8 @@
 namespace grimc {
 
 struct ConvertOptions {
-    std::string name;          // map name stored in the header (source_name)
-    fs::path textures_dir;     // PNG sizes for miptex entries without a size
+    std::string name;       // map name stored in the header (source_name)
+    fs::path textures_dir;  // PNG sizes for miptex entries without a size
     u32 page_size = 1024;
     bool light_grid = true;
     int threads = 0;

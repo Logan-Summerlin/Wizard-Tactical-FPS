@@ -37,7 +37,7 @@ struct FogPlane {
     f32 top = 0.0f;
     f32 bottom = 0.0f;
     f32 density = 0.01f;
-    f32 radius = 0.0f;       // 0 = whole map
+    f32 radius = 0.0f;  // 0 = whole map
     f32 max_opacity = 1.0f;
     Vec3 color = Vec3(90.0f / 255.0f, 95.0f / 255.0f, 110.0f / 255.0f);
 };

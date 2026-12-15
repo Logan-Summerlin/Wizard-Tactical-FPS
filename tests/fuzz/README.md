@@ -1,8 +1,7 @@
 # Fuzz targets (tests/fuzz)
 
 Coverage-guided fuzzing of every parser and loader that reads untrusted bytes in
-the engine and the content tools (QA principles section 5). Game protocol and
-demo fuzzers are added in QA-2.
+the engine, the game protocol and the content tools (QA principles section 5).
 
 | Target | What it feeds | Code under test |
 |---|---|---|
@@ -18,6 +17,10 @@ demo fuzzers are added in QA-2.
 | `entities` | entity lump text | `engine/bsp/entity_list` |
 | `gmdl` | flags byte + .gmdl image | `engine/anim/model` + the animation runtime (`engine/anim/anim`) |
 | `net` | address text + packet/event operations | `engine/net/connection` (handshake, framing, acks) and `NetAddress::parse` |
+| `netproto` | game payload, or a message description to encode + mutate | `game/shared/net_protocol`: begin, move (cmd packets), config strings, gamestate decoders; encode/decode round trips |
+| `snapshot` | base description + snapshot, or an encoder input to encode + mutate | `game/shared/net_snapshot`: header/snapshot decoders against fuzzed base frames/baselines; `net_write_snapshot` -> `net_read_snapshot` reproduces the reported frame |
+| `usercmd` | UserCmds + angles + delta bit stream | `game/shared/usercmd` (sanitize, set_angles, equality, hash), demo `usercmd_serialize`, UserCmd netfield deltas |
+| `demo` | .gdem file (optional body-hash fix-up), or ops to write | `game/shared/demo`: `DemoReader` on hostile files, `DemoWriter` -> `DemoReader` round trips, truncation, rewrite |
 | `gtex` (client) | .gtex image | `engine/render/texture_codec`: `gtex_parse`, BC decoding, mip generation |
 | `image` (client) | PNG/TGA/BMP/... | `image_decode_rgba8` (our wrapper around stb_image) |
 | `sound` (client) | WAV/FLAC/MP3/Ogg | `engine/audio` `sound_load_memory` (miniaudio decoders behind our validation) |
@@ -36,11 +39,13 @@ fuzzed, the definition loaders read through the VFS).
 ```text
 tests/fuzz/<name>_fuzz.cpp       one target: LLVMFuzzerInitialize + LLVMFuzzerTestOneInput
 tests/fuzz/fuzz_common.h         input reader, log silencing
+tests/fuzz/game_fuzz_common.h    game targets: netfield invariants, field edits, random states, seed writer
 tests/fuzz/fuzz_main.cpp         portable replay driver (builds without libFuzzer)
 tests/fuzz/corpus/<name>/        seed_* (make_seeds.py) + minimised corpus (fuzz.py --merge)
 tests/fuzz/regressions/<name>/   every crasher found so far, minimised (never deleted)
 tests/fuzz/dict/<name>.dict      libFuzzer dictionary
-tests/fuzz/make_seeds.py         regenerates the seed_* files (needs a build with the tools)
+tests/fuzz/make_seeds.py         regenerates the seed_* files (needs a build with the tools; the
+                                 game targets' own binaries write theirs: GRIM_FUZZ_WRITE_SEEDS=<dir>)
 ```
 
 `CMakeLists.txt` builds `grim_fuzz_<name>` in **every** configuration and

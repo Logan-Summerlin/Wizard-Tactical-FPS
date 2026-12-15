@@ -125,9 +125,10 @@ ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const Mate
 
     for (const std::string& lump : bsp.bspx_lumps) {
         if (lump == "LMSHIFT" || lump == "DECOUPLED_LM" || lump == "LMOFFSET" || lump == "LMSTYLE") {
-            fail("BSPX lump %s (custom lightmap scale/layout) is not supported by the bridge; remove _lightmap_scale / "
-                 "-lmscale options",
-                 lump.c_str());
+            fail(
+                "BSPX lump %s (custom lightmap scale/layout) is not supported by the bridge; remove _lightmap_scale / "
+                "-lmscale options",
+                lump.c_str());
         }
     }
 
@@ -154,17 +155,19 @@ ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const Mate
     if (bsp.models.size() != col.models.size() || bsp_models.size() != expected) {
         std::string list;
         for (size_t k = 1; k < col.models.size(); ++k) list += " " + col.models[k].classname;
-        fail("sub-model pairing: the BSP has %zu models (%zu entities with \"model\" \"*N\"), the map has %zu brush "
-             "entities:%s",
-             bsp.models.size() - 1, bsp_models.size(), expected, list.c_str());
+        fail(
+            "sub-model pairing: the BSP has %zu models (%zu entities with \"model\" \"*N\"), the map has %zu brush "
+            "entities:%s",
+            bsp.models.size() - 1, bsp_models.size(), expected, list.c_str());
     }
     for (size_t k = 1; k < col.models.size(); ++k) {
         const BspModelEntity& b = bsp_models[k - 1];
         if (b.model != static_cast<i32>(k) || b.classname != col.models[k].classname) {
-            fail("sub-model pairing mismatch at *%zu: the map's brush entity %zu is '%s' (line %d), the BSP has '%s' "
-                 "with model *%d",
-                 k, k, col.models[k].classname.c_str(), source.entities[static_cast<size_t>(col.models[k].entity)].line,
-                 b.classname.c_str(), b.model);
+            fail(
+                "sub-model pairing mismatch at *%zu: the map's brush entity %zu is '%s' (line %d), the BSP has '%s' "
+                "with model *%d",
+                k, k, col.models[k].classname.c_str(), source.entities[static_cast<size_t>(col.models[k].entity)].line,
+                b.classname.c_str(), b.model);
         }
     }
 
@@ -232,7 +235,8 @@ ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const Mate
     std::vector<u32> face_model(nfaces, 0);
     for (size_t m = 0; m < bsp.models.size(); ++m) {
         const size_t first = static_cast<size_t>(bsp.models[m].first_face);
-        for (i32 f = 0; f < bsp.models[m].num_faces; ++f) face_model[first + static_cast<size_t>(f)] = static_cast<u32>(m);
+        for (i32 f = 0; f < bsp.models[m].num_faces; ++f)
+            face_model[first + static_cast<size_t>(f)] = static_cast<u32>(m);
     }
     std::vector<FaceLight> face_light(nfaces);
     std::vector<std::vector<DVec3>> polys(nfaces);  // BSP space
@@ -262,8 +266,8 @@ ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const Mate
             fl.ext = compute_lightmap_extents(poly, ti.vecs);
             const u64 need = static_cast<u64>(f.lightofs) + static_cast<u64>(layers) * fl.ext.width * fl.ext.height;
             if (need > light_samples) {
-                warn("face %zu: lightmap data out of range (lightofs %d, %u layers of %ux%u); left unlit", fi, f.lightofs,
-                     layers, fl.ext.width, fl.ext.height);
+                warn("face %zu: lightmap data out of range (lightofs %d, %u layers of %ux%u); left unlit", fi,
+                     f.lightofs, layers, fl.ext.width, fl.ext.height);
             } else {
                 fl.lit = true;
                 fl.layers = layers;
@@ -295,12 +299,15 @@ ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const Mate
             // Faces may share identical data (same offset and size); partial overlaps may not.
             if (ranges[i].first < ranges[i - 1].second && ranges[i] != ranges[i - 1]) ++overlaps;
         }
-        if (overlaps) fail("%zu face lightmaps overlap in the lighting lump: lightmap extents do not match the light tool", overlaps);
+        if (overlaps)
+            fail("%zu face lightmaps overlap in the lighting lump: lightmap extents do not match the light tool",
+                 overlaps);
     }
     std::vector<AtlasPage> pages;
     const std::vector<AtlasPlacement> placements = pack_lightmaps(requests, opt.page_size, &pages);
     std::vector<i32> face_request(nfaces, -1);
-    for (size_t r = 0; r < request_face.size(); ++r) face_request[static_cast<size_t>(request_face[r])] = static_cast<i32>(r);
+    for (size_t r = 0; r < request_face.size(); ++r)
+        face_request[static_cast<size_t>(request_face[r])] = static_cast<i32>(r);
 
     // ---- Emit faces, vertices, indices, lightmaps ---------------------------------------
     std::vector<gb::Face> faces(nfaces);
@@ -610,7 +617,8 @@ ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const Mate
     std::string ent_text;
     {
         std::vector<int> model_of_entity(source.entities.size(), -1);
-        for (size_t k = 1; k < col.models.size(); ++k) model_of_entity[static_cast<size_t>(col.models[k].entity)] = static_cast<int>(k);
+        for (size_t k = 1; k < col.models.size(); ++k)
+            model_of_entity[static_cast<size_t>(col.models[k].entity)] = static_cast<int>(k);
         for (size_t ei = 0; ei < source.entities.size(); ++ei) {
             const MapEntity& e = source.entities[ei];
             const int k = model_of_entity[ei];
@@ -667,7 +675,7 @@ ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const Mate
 
         // Quake-style light point: first lit face crossed by a->b in the world tree.
         std::function<bool(i32, DVec3, DVec3, DVec3*, int)> light_point = [&](i32 node, DVec3 a, DVec3 b, DVec3* rgb,
-                                                                                   int depth) -> bool {
+                                                                              int depth) -> bool {
             if (node < 0 || depth > 1024) return false;
             const Bsp2Node& n = bsp.nodes[static_cast<size_t>(node)];
             const Bsp2Plane& pl = bsp.planes[static_cast<size_t>(n.plane)];
@@ -687,7 +695,8 @@ ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const Mate
                 const Bsp2TexInfo& ti = bsp.texinfo[static_cast<size_t>(f.texinfo)];
                 const double s = tex_coord(mid, ti.vecs[0]) - fl.ext.tex_min[0];
                 const double t = tex_coord(mid, ti.vecs[1]) - fl.ext.tex_min[1];
-                if (s < 0 || t < 0 || s > (fl.ext.width - 1) * kLuxelSize || t > (fl.ext.height - 1) * kLuxelSize) continue;
+                if (s < 0 || t < 0 || s > (fl.ext.width - 1) * kLuxelSize || t > (fl.ext.height - 1) * kLuxelSize)
+                    continue;
                 const u32 si = std::min(fl.ext.width - 1, static_cast<u32>(std::lround(s / kLuxelSize)));
                 const u32 tj = std::min(fl.ext.height - 1, static_cast<u32>(std::lround(t / kLuxelSize)));
                 const size_t sample = static_cast<size_t>(fl.lightofs) +

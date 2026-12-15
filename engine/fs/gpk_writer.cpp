@@ -209,8 +209,10 @@ Status GpkWriter::emit(SinkFn sink, void* user, GpkWriteStats* stats) const {
         const u32 i = by_name[k];
         const Pending& p = files_[i];
         const u64 pad = data_offset[i] - written;
-        if (pad > 0 && !sink(kZeros, static_cast<usize>(pad), user)) return make_error(ErrorCode::Io, "gpk: write failed");
-        if (p.stored_size > 0 && !sink(p.stored, p.stored_size, user)) return make_error(ErrorCode::Io, "gpk: write failed");
+        if (pad > 0 && !sink(kZeros, static_cast<usize>(pad), user))
+            return make_error(ErrorCode::Io, "gpk: write failed");
+        if (p.stored_size > 0 && !sink(p.stored, p.stored_size, user))
+            return make_error(ErrorCode::Io, "gpk: write failed");
         written = data_offset[i] + p.stored_size;
     }
     GRIM_ASSERT(written == pack_size || n == 0);
@@ -234,8 +236,8 @@ Status GpkWriter::write(const char* out_path, GpkWriteStats* stats) const {
     if (bslash && (!slash || bslash > slash)) slash = bslash;
 #endif
     const int dir_len = slash ? static_cast<int>(slash - out_path + 1) : 0;
-    if (str_format(temp, sizeof(temp), "%.*s.%s.tmp%u", dir_len, out_path, out_path + dir_len,
-                   fs_os::process_id()) >= sizeof(temp) - 1) {
+    if (str_format(temp, sizeof(temp), "%.*s.%s.tmp%u", dir_len, out_path, out_path + dir_len, fs_os::process_id()) >=
+        sizeof(temp) - 1) {
         return make_error(ErrorCode::InvalidArgument, "gpk: output path too long");
     }
     fs_os::File file;

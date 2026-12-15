@@ -314,8 +314,8 @@ bool net_read_gamestate(const u8* data, u32 size, NetGamestateInfo* info, Config
     }
     // Map names are plain file names.
     for (char c : g.map_name.view()) {
-        const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' ||
-                        c == '-';
+        const bool ok =
+            (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
         if (!ok) return false;
     }
     if (g.map_name.empty()) return false;

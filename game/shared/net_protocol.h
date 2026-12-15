@@ -50,23 +50,23 @@ inline constexpr u32 kNetGamePayloadBytes = 1190;
 // Largest reliable game message (engine/net kNetMaxReliablePayload).
 inline constexpr u32 kNetGameReliableBytes = 256u * 1024u - 1u;
 
-inline constexpr u32 kSnapshotBackup = 32;          // snapshots kept per client on both ends (ring)
-inline constexpr u32 kMaxSnapshotEntities = 256;    // entities in one snapshot (relevant set cap)
-inline constexpr u32 kMaxSnapshotEvents = 64;       // events in one snapshot
-inline constexpr u32 kMaxSnapshotConfigStrings = 32;// config string changes in one snapshot
-inline constexpr u32 kMaxEventBackTicks = 31;       // events older than this many ticks are not re-sent
-inline constexpr u32 kCmdsPerPacket = 3;            // newest + 2 previous (PROJECT_PLAN 3.6)
-inline constexpr u32 kMaxRate = 1000000;            // bytes/s
+inline constexpr u32 kSnapshotBackup = 32;            // snapshots kept per client on both ends (ring)
+inline constexpr u32 kMaxSnapshotEntities = 256;      // entities in one snapshot (relevant set cap)
+inline constexpr u32 kMaxSnapshotEvents = 64;         // events in one snapshot
+inline constexpr u32 kMaxSnapshotConfigStrings = 32;  // config string changes in one snapshot
+inline constexpr u32 kMaxEventBackTicks = 31;         // events older than this many ticks are not re-sent
+inline constexpr u32 kCmdsPerPacket = 3;              // newest + 2 previous (PROJECT_PLAN 3.6)
+inline constexpr u32 kMaxRate = 1000000;              // bytes/s
 inline constexpr u32 kMinRate = 4000;
-inline constexpr u32 kDefaultRate = 96000;          // PROJECT_PLAN Appendix A `rate`
+inline constexpr u32 kDefaultRate = 96000;  // PROJECT_PLAN Appendix A `rate`
 
 // Message ids (first byte of every game payload).
 enum NetMessageId : u8 {
-    kSvcGamestate = 1,       // reliable: everything a client needs to load the map and decode snapshots
-    kSvcConfigStrings = 2,   // reliable: config string changes too large for a snapshot
-    kSvcSnapshot = 3,        // unreliable
-    kClcBegin = 16,          // reliable: the client loaded the gamestate's map
-    kClcMove = 17,           // unreliable: user commands
+    kSvcGamestate = 1,      // reliable: everything a client needs to load the map and decode snapshots
+    kSvcConfigStrings = 2,  // reliable: config string changes too large for a snapshot
+    kSvcSnapshot = 3,       // unreliable
+    kClcBegin = 16,         // reliable: the client loaded the gamestate's map
+    kClcMove = 17,          // unreliable: user commands
 };
 
 const char* net_message_name(u8 id);
@@ -84,9 +84,9 @@ enum NetGameDisconnect : u32 {
 // kClcBegin: the client loaded the map of gamestate `gamestate_id`.
 struct NetBegin {
     u16 gamestate_id = 0;
-    u32 rate = kDefaultRate;       // client `rate` cvar (bytes/s; the server clamps)
-    u8 interp_ticks = 2;           // cl_interp_ratio
-    u8 snapshot_rate = 64;         // requested snapshots per second (the server clamps to sv_snapshotrate)
+    u32 rate = kDefaultRate;  // client `rate` cvar (bytes/s; the server clamps)
+    u8 interp_ticks = 2;      // cl_interp_ratio
+    u8 snapshot_rate = 64;    // requested snapshots per second (the server clamps to sv_snapshotrate)
 };
 u32 net_write_begin(const NetBegin& msg, u8* out, u32 capacity);
 bool net_read_begin(const u8* data, u32 size, NetBegin* out);
@@ -96,9 +96,9 @@ bool net_read_begin(const u8* data, u32 size, NetBegin* out);
 // against its predecessor.
 struct NetCmdPacket {
     u16 gamestate_id = 0;
-    bool need_full_snapshot = false;   // the client failed to decode a delta (missing base)
-    u32 newest_snapshot_tick = 0;      // newest snapshot the client decoded (diagnostics)
-    u32 count = 0;                     // 1..kCmdsPerPacket
+    bool need_full_snapshot = false;  // the client failed to decode a delta (missing base)
+    u32 newest_snapshot_tick = 0;     // newest snapshot the client decoded (diagnostics)
+    u32 count = 0;                    // 1..kCmdsPerPacket
     UserCmd cmds[kCmdsPerPacket];
 };
 u32 net_write_cmd_packet(const NetCmdPacket& msg, u8* out, u32 capacity);
@@ -127,14 +127,14 @@ bool net_read_config_strings(const u8* data, u32 size, u16* gamestate_id, u32* c
 
 struct NetGamestateInfo {
     u32 protocol = kNetGameProtocol;
-    u32 sim_version = 0;               // kGameSimVersion of the server
-    u16 gamestate_id = 0;              // never 0 on the wire; increments per map load / restart
+    u32 sim_version = 0;   // kGameSimVersion of the server
+    u16 gamestate_id = 0;  // never 0 on the wire; increments per map load / restart
     u16 tick_rate = 64;
-    u32 server_tick = 0;               // world tick when the gamestate was built
-    u16 snapshot_interval = 1;         // ticks between snapshots to this client
-    u8 client_slot = 0xFF;             // the client's player slot (0xFF: not in the world yet)
+    u32 server_tick = 0;        // world tick when the gamestate was built
+    u16 snapshot_interval = 1;  // ticks between snapshots to this client
+    u8 client_slot = 0xFF;      // the client's player slot (0xFF: not in the world yet)
     grim::FixedString<64> map_name;
-    u64 map_checksum = 0;              // .gbsp source checksum (BspMap header)
+    u64 map_checksum = 0;  // .gbsp source checksum (BspMap header)
     MoveVars move_vars = move_vars_default();
     GameRules rules;
     u32 cs_serial = 0;                 // ConfigStrings::serial() of the strings below
@@ -155,8 +155,8 @@ const EntityState& net_default_entity_state();
 const PlayerState& net_default_player_state();
 
 // Writes a kSvcGamestate message. Returns the byte size, or 0 when it does not fit.
-u32 net_write_gamestate(const NetGamestateInfo& info, const ConfigStrings& cs, const NetBaselines& baselines,
-                        u8* out, u32 capacity);
+u32 net_write_gamestate(const NetGamestateInfo& info, const ConfigStrings& cs, const NetBaselines& baselines, u8* out,
+                        u32 capacity);
 // Parses a kSvcGamestate message. `cs` is cleared and filled; `baselines`
 // replaced. Returns false on malformed input or a protocol mismatch.
 bool net_read_gamestate(const u8* data, u32 size, NetGamestateInfo* info, ConfigStrings* cs, NetBaselines* baselines);

@@ -77,7 +77,8 @@ std::set<std::string> referenced_sprites(const std::string& text) {
     const std::vector<std::string> t = tokens(text);
     std::set<std::string> out;
     for (size_t i = 0; i + 1 < t.size(); ++i) {
-        if ((t[i] == "sprite" || t[i] == "decal") && is_identifier(t[i + 1]) && t[i + 1] != "none") out.insert(t[i + 1]);
+        if ((t[i] == "sprite" || t[i] == "decal") && is_identifier(t[i + 1]) && t[i + 1] != "none")
+            out.insert(t[i + 1]);
     }
     return out;
 }
@@ -136,16 +137,16 @@ TEST_CASE("sprite frame selection") {
     CHECK(sprite_frame_at(loop, 0.05f) == 0);
     CHECK(sprite_frame_at(loop, 0.15f) == 1);
     CHECK(sprite_frame_at(loop, 0.79f) == 7);
-    CHECK(sprite_frame_at(loop, 0.81f) == 0);   // wraps
+    CHECK(sprite_frame_at(loop, 0.81f) == 0);  // wraps
     CHECK(sprite_frame_at(loop, 1.25f) == 4);
     CHECK(sprite_frame_at(loop, -1.0f) == 0);
     CHECK(sprite_frame_at(loop, std::nanf("")) == 0);
-    CHECK(sprite_duration(loop) == 0.0f);        // loops have no end
+    CHECK(sprite_duration(loop) == 0.0f);  // loops have no end
 
     SpriteDef once = loop;
     once.loop = false;
     CHECK(sprite_frame_at(once, 0.35f) == 3);
-    CHECK(sprite_frame_at(once, 0.95f) == 7);    // holds the last frame
+    CHECK(sprite_frame_at(once, 0.95f) == 7);  // holds the last frame
     CHECK(sprite_frame_at(once, 100.0f) == 7);
     CHECK(sprite_frame_at(once, 1.0e12f) == 7);  // no overflow
     CHECK(approx(sprite_duration(once), 0.8f));
@@ -220,12 +221,12 @@ TEST_CASE("fx.gdf parses without warnings and covers every referenced effect") {
         CHECK(fx_find(n) != kFxNone);
     }
     // The documented kit names (PROJECT_PLAN 10.3 / 15.5) are all present.
-    for (const char* n : {"fire_cast", "fireball", "ember", "explosion_fire", "scorch", "storm_cast", "storm_bolt",
-                          "bolt_impact", "hex_cast", "arcane_cast", "hex_bolt", "arcane_bolt", "chain_lightning",
-                          "void_trail", "void_impact", "frost_impact", "censer_flames", "gale_blast", "pixel",
-                          "impact_generic", "impact_stone", "impact_wood", "impact_metal", "impact_dirt",
-                          "impact_plaster", "impact_glass", "impact_water", "dust_land", "footstep_dust",
-                          "spawn_flash"}) {
+    for (const char* n :
+         {"fire_cast",       "fireball",       "ember",        "explosion_fire", "scorch",        "storm_cast",
+          "storm_bolt",      "bolt_impact",    "hex_cast",     "arcane_cast",    "hex_bolt",      "arcane_bolt",
+          "chain_lightning", "void_trail",     "void_impact",  "frost_impact",   "censer_flames", "gale_blast",
+          "pixel",           "impact_generic", "impact_stone", "impact_wood",    "impact_metal",  "impact_dirt",
+          "impact_plaster",  "impact_glass",   "impact_water", "dust_land",      "footstep_dust", "spawn_flash"}) {
         INFO(n);
         CHECK(fx_find(n) != kFxNone);
     }

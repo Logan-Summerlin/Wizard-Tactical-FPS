@@ -69,9 +69,7 @@ std::vector<grim::u32> sorted_entries(const grim::GpkReader& reader) {
     return order;
 }
 
-bool is_option(const std::string& arg, const char* a, const char* b = nullptr) {
-    return arg == a || (b && arg == b);
-}
+bool is_option(const std::string& arg, const char* a, const char* b = nullptr) { return arg == a || (b && arg == b); }
 
 }  // namespace
 
@@ -180,10 +178,10 @@ int cmd_build(const BuildOptions& options, std::ostream& out, std::ostream& err)
         return kExitError;
     }
     if (!options.quiet) {
-        out << "pakc: wrote " << options.out_path << ": " << stats.file_count << " files ("
-            << stats.compressed_count << " compressed), " << stats.total_size << " -> " << stats.total_stored
-            << " bytes (" << percent(stats.total_stored, stats.total_size) << "), pack " << stats.pack_size
-            << " bytes, manifest " << hex64(stats.manifest_checksum) << "\n";
+        out << "pakc: wrote " << options.out_path << ": " << stats.file_count << " files (" << stats.compressed_count
+            << " compressed), " << stats.total_size << " -> " << stats.total_stored << " bytes ("
+            << percent(stats.total_stored, stats.total_size) << "), pack " << stats.pack_size << " bytes, manifest "
+            << hex64(stats.manifest_checksum) << "\n";
     }
     return kExitOk;
 }
@@ -204,8 +202,8 @@ int cmd_list(const std::string& pak, std::ostream& out, std::ostream& err) {
                       percent(e.stored_size, e.size).c_str(), (e.flags & grim::gpk::kEntryLz4) ? "lz4" : "store");
         out << line << reader.name(i) << "\n";
     }
-    out << reader.file_count() << " files, " << total << " bytes, stored " << stored << " ("
-        << percent(stored, total) << "), manifest " << hex64(reader.manifest_checksum()) << "\n";
+    out << reader.file_count() << " files, " << total << " bytes, stored " << stored << " (" << percent(stored, total)
+        << "), manifest " << hex64(reader.manifest_checksum()) << "\n";
     return kExitOk;
 }
 

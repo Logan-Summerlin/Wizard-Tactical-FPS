@@ -848,3 +848,342 @@ TEST_CASE("pmove mutation: pmove_air_accelerate adds speed along a 3D wish direc
     CHECK(vel.z == doctest::Approx(wish.z * 30.0f));
     CHECK(vel.y == 0.0f);
 }
+
+// ---------------------------------------------------------------------------
+// QA-2: survivors of the second mutate.py round (seed 1, 80 sampled mutants
+// of pmove.cpp and pmove_move.cpp, all 35 of pmove_world.cpp). The
+// equivalent mutants of that round are listed in docs/design/pmove.md §6.
+// ---------------------------------------------------------------------------
+
+// Kills: kAirTicksCap 1 << 30 -> 2 << 30. air_ticks saturates at 2^30
+// (pmove.h: "consecutive ticks ended airborne (saturates)").
+TEST_CASE("pmove mutation: air_ticks saturates at 2^30") {
+    Sim sim(flat_world(), Vec3(0, 0, 3000));
+    sim.s.air_ticks = (1u << 30) - 1u;
+    sim.step(movelab::cmd(0.0f));
+    REQUIRE_FALSE(game::pmove_on_ground(sim.s));
+    CHECK(sim.s.air_ticks == (1u << 30));
+    sim.step(movelab::cmd(0.0f));
+    CHECK(sim.s.air_ticks == (1u << 30));
+}
+
+// Kills: land() not copying the ground model / brush / contents into the
+// events ("t.ev.ground_model = s.ground_model;" and its neighbours deleted).
+// kPmEvLanded reports what the player landed on (PmoveEvents::ground_*).
+TEST_CASE("pmove mutation: a landing reports the ground model, brush and contents") {
+    CollisionBuilder probe;
+    probe.add_box(Vec3(900, 900, 0), Vec3(964, 964, 64));
+    const i32 floor_brush = probe.add_box(Vec3(-512, -512, -64), Vec3(512, 512, 0));
+    REQUIRE(floor_brush == 1);
+    auto w = make_world([](CollisionBuilder& b) {
+        b.add_box(Vec3(900, 900, 0), Vec3(964, 964, 64));     // brush 0, out of the way
+        b.add_box(Vec3(-512, -512, -64), Vec3(512, 512, 0));  // brush 1, the floor
+    });
+    // Onto the world floor from 60 units up.
+    {
+        Sim sim(*w, Vec3(0, 0, 96));
+        game::PmoveEvents land_ev;
+        for (int i = 0; i < 64 && !land_ev.has(game::kPmEvLanded); ++i) {
+            sim.step(movelab::cmd(0.0f));
+            if (sim.ev.has(game::kPmEvLanded)) land_ev = sim.ev;
+        }
+        REQUIRE(land_ev.has(game::kPmEvLanded));
+        CHECK_FALSE(land_ev.has(game::kPmEvFootstep));
+        CHECK(land_ev.ground_model == 0);
+        CHECK(land_ev.ground_brush == floor_brush);
+        CHECK(land_ev.ground_contents == gbsp::kContentsSolid);
+    }
+    // Onto another player's box: model -2 - index, no brush.
+    {
+        const game::PmoveBox boxes[] = {{Vec3(-16, -16, 0), Vec3(16, 16, 72)}};
+        w->pworld.set_boxes(grim::Span<const game::PmoveBox>(boxes, 1));
+        Sim sim(*w, Vec3(0, 0, 200));
+        game::PmoveEvents land_ev;
+        for (int i = 0; i < 64 && !land_ev.has(game::kPmEvLanded); ++i) {
+            sim.step(movelab::cmd(0.0f));
+            if (sim.ev.has(game::kPmEvLanded)) land_ev = sim.ev;
+        }
+        w->pworld.set_boxes({});
+        REQUIRE(land_ev.has(game::kPmEvLanded));
+        CHECK(land_ev.ground_model == -2);
+        CHECK(land_ev.ground_brush == -1);
+        CHECK(land_ev.ground_contents == gbsp::kContentsSolid);
+    }
+}
+
+// Kills: duck() resetting the wrong press age ("s.duck_press_age[0] = 0" ->
+// "[1]"), which fatigues on the 2nd press. Fatigue needs the 3rd press
+// within sv_duck_fatigue_window (docs/design/pmove.md step 2).
+TEST_CASE("pmove mutation: duck fatigue starts at the 3rd press, not the 2nd") {
+    Sim sim(flat_world(), Vec3(0, 0, 40));
+    REQUIRE(game::pmove_drop_to_floor(sim.s, sim.vars, flat_world().pworld));
+    const game::UserCmd press = movelab::cmd(0.0f, 0.0f, 0, 0, game::kButtonDuck);
+    const game::UserCmd release = movelab::cmd(0.0f);
+    for (int n = 1; n <= 3; ++n) {
+        CAPTURE(n);
+        sim.step(press);
+        CHECK(sim.ev.has(game::kPmEvDuckFatigue) == (n == 3));
+        CHECK((sim.s.duck_fatigue_timer > 0.0f) == (n == 3));
+        sim.step(release);
+    }
+}
+
+// Kills: the step event condition "down.wall && rise >= 1" -> "||". Walking
+// up a 30° ramp takes the stepped path every tick (it goes further than the
+// slide clipped against the ramp) and rises about 2 units per tick, but the
+// plain slide hit a floor, not a wall: no kPmEvStep (a slope is not a stair).
+TEST_CASE("pmove mutation: walking up a ramp reports no steps") {
+    auto w = make_world([](CollisionBuilder& b) {
+        b.add_box(Vec3(-512, -512, -64), Vec3(1024, 512, 0));
+        b.add_ramp(Vec3(64, -256, 0), Vec2(512, 512), RampDir::PosX, 30.0f);
+    });
+    Sim sim(*w, Vec3(0, 0, 40));
+    REQUIRE(game::pmove_drop_to_floor(sim.s, sim.vars, w->pworld));
+    int ramp_ticks = 0;
+    for (int i = 0; i < 64; ++i) {
+        const f32 z0 = sim.s.origin.z;
+        sim.step(movelab::cmd(0.0f, 0.0f, 127));
+        REQUIRE(game::pmove_on_ground(sim.s));
+        if (sim.s.origin.z > z0 + 1.0f) ++ramp_ticks;  // rose more than kMinReportedStep
+        CHECK_FALSE(sim.ev.has(game::kPmEvStep));
+    }
+    CHECK(ramp_ticks > 20);
+    CHECK(game::pmove_feet_z(sim.s) > 50.0f);
+}
+
+// Kills: the step event threshold "rise >= kMinReportedStep" -> ">". A wall
+// exactly 1 unit high is a stair: it is climbed and reported with height 1.
+TEST_CASE("pmove mutation: a step exactly 1 unit high is reported") {
+    auto w = make_world([](CollisionBuilder& b) {
+        b.add_box(Vec3(-512, -512, -64), Vec3(1024, 512, 0));
+        b.add_box(Vec3(64, -512, 0), Vec3(1024, 512, 1));  // 1-unit step, face at x = 64
+    });
+    Sim sim(*w, Vec3(0, 0, 40));
+    REQUIRE(game::pmove_drop_to_floor(sim.s, sim.vars, w->pworld));
+    const f32 z0 = sim.s.origin.z;
+    int steps = 0;
+    f32 height = 0.0f;
+    for (int i = 0; i < 64; ++i) {
+        sim.step(movelab::cmd(0.0f, 0.0f, 127));
+        if (sim.ev.has(game::kPmEvStep)) {
+            ++steps;
+            height += sim.ev.step_height;
+        }
+    }
+    REQUIRE(sim.s.origin.x > 100.0f);
+    REQUIRE(sim.s.origin.z - z0 == 1.0f);  // the climb is exact (1/32 standoff on both floors)
+    CHECK(steps == 1);
+    CHECK(height == 1.0f);
+}
+
+// Kills: the water jump wall probe at origin - 8 instead of origin + 8. A
+// submerged ledge whose top is between origin - 8 and origin + 8 is not a
+// wall at waist height: no water jump (docs/design/pmove.md step 8).
+TEST_CASE("pmove mutation: no water jump against a ledge below waist height") {
+    auto w = make_world([](CollisionBuilder& b) {
+        b.add_box(Vec3(-512, -512, -264), Vec3(512, 512, -200));                     // pool floor
+        b.add_box(Vec3(100, -512, -200), Vec3(512, 512, -10));                       // ledge, top at z = -10
+        b.add_box(Vec3(-512, -512, -200), Vec3(512, 512, 0), gbsp::kContentsWater);  // water up to z = 0
+    });
+    // Origin 10 below the surface (level 2: the eyes at +28 are dry), the
+    // front probe point (x = 80 + 16 + 8) is over the ledge, whose top is 0
+    // units from the origin: solid at origin - 8, open at origin + 8.
+    Sim sim(*w, Vec3(80, 0, -10));
+    sim.step(movelab::cmd(0.0f, 0.0f, 127, 0, game::kButtonJump));
+    REQUIRE(sim.s.water_level == 2u);
+    CHECK_FALSE(sim.ev.has(game::kPmEvWaterJump));
+    CHECK((sim.s.flags & game::kPmWaterJump) == 0u);
+}
+
+// Kills: ladder_move not clearing fall_speed ("s.fall_speed = 0.0f;"
+// deleted). Grabbing a ladder ends a fall: climbing down to the floor
+// afterwards is a gentle landing, whatever the speed of the fall before.
+TEST_CASE("pmove mutation: catching a ladder ends the fall") {
+    auto w = make_world([](CollisionBuilder& b) {
+        b.add_box(Vec3(-512, -512, -64), Vec3(512, 512, 0));
+        b.add_box(Vec3(64, -64, 0), Vec3(80, 64, 1200));                        // wall
+        b.add_box(Vec3(56, -32, 0), Vec3(64, 32, 200), gbsp::kContentsLadder);  // ladder up to z = 200
+    });
+    Sim sim(*w, Vec3(40, 0, 1000));
+    bool caught = false;
+    for (int i = 0; i < 128 && !caught; ++i) {
+        sim.step(movelab::cmd(0.0f));
+        caught = (sim.s.flags & game::kPmOnLadder) != 0u;
+    }
+    REQUIRE(caught);
+    CHECK(sim.s.fall_speed == 0.0f);
+    // Climb down: forward while looking down past sv_ladder_down_pitch.
+    game::PmoveEvents land_ev;
+    for (int i = 0; i < 128 && !land_ev.has(game::kPmEvLanded); ++i) {
+        sim.step(movelab::cmd(0.0f, 45.0f, 127));
+        if (sim.ev.has(game::kPmEvLanded)) land_ev = sim.ev;
+    }
+    REQUIRE(land_ev.has(game::kPmEvLanded));
+    CHECK(land_ev.land_speed == 0.0f);
+    CHECK_FALSE(land_ev.has(game::kPmEvFallDamage));
+}
+
+// Kills: the footstep stride floor "max(sv_footstep_distance, 1)" -> 0.5.
+// An unsanitised sv_footstep_distance below the cvar minimum (1) acts as 1:
+// at 48 u/s (0.75 units per tick) that is 3 footsteps every 4 ticks, not one
+// per tick.
+TEST_CASE("pmove mutation: sv_footstep_distance below 1 acts as 1") {
+    Sim sim(flat_world(), Vec3(0, 0, 40));
+    sim.vars.footstep_distance = 0.0f;
+    sim.vars.friction = 0.0f;
+    REQUIRE(game::pmove_drop_to_floor(sim.s, sim.vars, flat_world().pworld));
+    sim.s.velocity = Vec3(48, 0, 0);
+    int steps = 0;
+    for (int i = 0; i < 64; ++i) {
+        sim.step(movelab::cmd(0.0f));
+        if (sim.ev.has(game::kPmEvFootstep)) ++steps;
+    }
+    REQUIRE(sim.s.velocity.x == 48.0f);
+    CHECK(steps == 48);
+}
+
+// Kills: the eye smoothing floor "max(sv_duck_time, 0.001)" -> 0.002 (and
+// -> 0.0005). The eye moves kDuckEyeTravel / (duck_time x slow) per second
+// with duck_time floored at the cvar minimum of 1 ms, like the crouch
+// transition. With the minimum duck time and the strongest fatigue (x10) a
+// ground crouch reaches the crouched eye height in one tick (53 units of
+// travel per tick); with an unsanitised duck_time of 0 and a x100 fatigue
+// an air crouch lowers the eye by exactly 34 / 0.1 / 64 per tick.
+TEST_CASE("pmove mutation: eye smoothing uses sv_duck_time floored at 1 ms") {
+    {
+        Sim sim(flat_world(), Vec3(0, 0, 40));
+        sim.vars.duck_time = 0.001f;
+        sim.vars.duck_fatigue_slow = 10.0f;
+        REQUIRE(game::pmove_drop_to_floor(sim.s, sim.vars, flat_world().pworld));
+        sim.s.duck_fatigue_timer = 1.0f;
+        sim.step(movelab::cmd(0.0f, 0.0f, 0, 0, game::kButtonDuck));
+        REQUIRE(game::pmove_ducked(sim.s));
+        CHECK(sim.s.view_offset == game::kEyeOffsetDuck);
+    }
+    {
+        Sim sim(flat_world(), Vec3(0, 0, 1000));
+        sim.vars.duck_time = 0.0f;
+        sim.vars.duck_fatigue_slow = 100.0f;
+        sim.s.duck_fatigue_timer = 1.0f;
+        sim.step(movelab::cmd(0.0f, 0.0f, 0, 0, game::kButtonDuck));
+        REQUIRE(game::pmove_ducked(sim.s));
+        REQUIRE_FALSE(game::pmove_on_ground(sim.s));
+        const f32 per_tick = 34.0f / (0.001f * 100.0f) * grim::kTickSecondsF;
+        CHECK(sim.s.view_offset == doctest::Approx(game::kEyeOffsetStand - per_tick).epsilon(1e-5));
+    }
+}
+
+// Kills: an expired water jump keeping its push ("s.water_jump_velocity =
+// Vec3();" deleted at the timer). Ending the water jump clears all of its
+// state (PmoveState is compared byte for byte by prediction).
+TEST_CASE("pmove mutation: an expired water jump clears its push") {
+    Sim sim(flat_world(), Vec3(0, 0, 500));
+    sim.s.flags |= game::kPmWaterJump;
+    sim.s.water_jump_timer = 0.5f * grim::kTickSecondsF;
+    sim.s.water_jump_velocity = Vec3(50, 0, 0);
+    sim.s.velocity = Vec3(50, 0, 100);
+    sim.step(movelab::cmd(0.0f));
+    CHECK((sim.s.flags & game::kPmWaterJump) == 0u);
+    CHECK(sim.s.water_jump_timer == 0.0f);
+    CHECK(sim.s.water_jump_velocity == Vec3());
+}
+
+// Kills: the stuck path not recording the buttons ("set_flag(s, kPmJumpHeld,
+// ...)" / "kPmDuckHeld" deleted). A jump held while stuck is not a new press
+// once the player is free again.
+TEST_CASE("pmove mutation: buttons held while stuck are not new presses afterwards") {
+    auto solid = make_world([](CollisionBuilder& b) { b.add_box(Vec3(-512, -512, -512), Vec3(512, 512, 512)); });
+    Sim stuck(*solid);
+    stuck.vars.autobunnyhop = 0;
+    const game::UserCmd held = movelab::cmd(0.0f, 0.0f, 0, 0, game::kButtonJump | game::kButtonDuck);
+    stuck.step(held);
+    REQUIRE(stuck.ev.has(game::kPmEvStuck));
+    CHECK((stuck.s.flags & game::kPmJumpHeld) != 0u);
+    CHECK((stuck.s.flags & game::kPmDuckHeld) != 0u);
+
+    // Freed (say the mover that crushed the player moved away), still holding jump.
+    Sim freed(flat_world());
+    freed.vars.autobunnyhop = 0;
+    freed.s = stuck.s;
+    freed.s.origin = Vec3(0, 0, 40);
+    REQUIRE(game::pmove_drop_to_floor(freed.s, freed.vars, flat_world().pworld));
+    freed.step(movelab::cmd(0.0f, 0.0f, 0, 0, game::kButtonJump));
+    CHECK_FALSE(freed.ev.has(game::kPmEvJumped));
+    CHECK(game::pmove_on_ground(freed.s));
+    freed.step(movelab::cmd(0.0f));
+    freed.step(movelab::cmd(0.0f, 0.0f, 0, 0, game::kButtonJump));
+    CHECK(freed.ev.has(game::kPmEvJumped));  // a real new press jumps
+}
+
+// Kills: a failed water jump keeping its timer ("s.water_jump_timer = 0.0f;"
+// deleted when falling back into the water). The timer only limits one water
+// jump; after a failure (here: a low ceiling over the pool) the next one may
+// start at once while jump is held.
+TEST_CASE("pmove mutation: a failed water jump can be retried at once") {
+    auto w = make_world([](CollisionBuilder& b) {
+        b.add_box(Vec3(-1024, -512, -200), Vec3(220, 512, -80));  // pool floor
+        b.add_box(Vec3(220, -512, -200), Vec3(1024, 512, -16));   // bank, top at z = -16
+        b.add_box(Vec3(-1024, -512, -80), Vec3(220, 512, -30), gbsp::kContentsWater);
+        b.add_box(Vec3(-1024, -512, -4), Vec3(1024, 512, 60));  // ceiling 4 units above the standing hull
+    });
+    Sim sim(*w, Vec3(150, 0, -40));
+    REQUIRE(game::pmove_drop_to_floor(sim.s, sim.vars, w->pworld));
+    for (int i = 0; i < 40; ++i) sim.step(movelab::cmd(0.0f, 0.0f, 127));
+    REQUIRE(sim.s.water_level == 2u);
+    REQUIRE(sim.s.origin.x > 200.0f);
+    int water_jumps = 0;
+    for (int i = 0; i < 32; ++i) {
+        sim.step(movelab::cmd(0.0f, 0.0f, 127, 0, game::kButtonJump));
+        if (sim.ev.has(game::kPmEvWaterJump)) ++water_jumps;
+        if ((sim.s.flags & game::kPmWaterJump) == 0u) CHECK(sim.s.water_jump_timer == 0.0f);
+    }
+    CHECK(water_jumps >= 2);
+}
+
+// Kills: pmove_tag_factor's "tagging_time <= 0 || tag_timer <= 0" -> "&&".
+// sv_tagging_time 0 disables tagging, even for a timer left from before.
+TEST_CASE("pmove mutation: sv_tagging_time 0 disables a running tag") {
+    game::PmoveState s;
+    s.tag_timer = 0.3f;
+    game::MoveVars vars{};
+    CHECK(game::pmove_tag_factor(s, vars) < 1.0f);
+    vars.tagging_time = 0.0f;
+    CHECK(game::pmove_tag_factor(s, vars) == 1.0f);
+}
+
+// Kills: classify_hit's ceiling test "normal.z < -standable" -> "<=". A
+// plane whose normal.z is exactly -standable_normal is a wall, mirroring
+// the floor rule (pmove.h PmoveSlideResult: ceiling = normal.z < -standable).
+TEST_CASE("pmove mutation: a plane exactly at minus the standable normal is a wall") {
+    const f32 nz = -0.7f;
+    const Vec3 n(0.0f, -std::sqrt(1.0f - nz * nz), nz);
+    ScriptedWorld w({{0.5f, n}});
+    Vec3 v(0, 100, 100);
+    const game::PmoveSlideResult r = scripted_slide(w, v);
+    CHECK(r.wall);
+    CHECK_FALSE(r.ceiling);
+    CHECK_FALSE(r.floor);
+}
+
+// Kills: the reversal stop "dot(velocity, primal) <= 0" -> "< 0". A velocity
+// exactly perpendicular to the entry velocity also stops the move. Entry
+// (100, 50, 0) clipped by a sloped ceiling gains a downward part; after
+// progress two walls form a vertical crease, so the crease velocity is
+// purely vertical: perpendicular to the entry velocity.
+TEST_CASE("pmove mutation: a velocity perpendicular to the entry velocity stops the slide") {
+    const Vec3 ceiling(-0.6f, 0.0f, -0.8f), wall_y(0, -1, 0), wall_x(-1, 0, 0);
+    const Vec3 v0(100, 50, 0);
+    ScriptedWorld w({{0.5f, ceiling}, {0.5f, wall_y}, {0.0f, wall_x}});
+    Vec3 v = v0;
+    Vec3 origin(0, 0, 100);
+    game::pmove_slide_move(w, origin, v, game::kHullStandMins, game::kHullStandMaxs, 0.1f, gbsp::kMaskPlayerSolid,
+                           0.7f);
+    // Preconditions: the crease of the two walls is vertical and the velocity
+    // along it (from the last progress) is not zero.
+    const Vec3 v1 = clip(v0, ceiling);
+    REQUIRE(v1.z < -1.0f);
+    REQUIRE(dot(clip(v1, wall_y), wall_x) < 0.0f);
+    REQUIRE(dot(clip(v1, wall_x), wall_y) < 0.0f);
+    CHECK(v == Vec3());
+    CHECK(w.calls() == 3u);
+}

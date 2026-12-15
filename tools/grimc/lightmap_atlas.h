@@ -18,14 +18,14 @@
 namespace grimc {
 
 struct AtlasRequest {
-    u32 width = 0;   // interior luxels (without the border)
+    u32 width = 0;  // interior luxels (without the border)
     u32 height = 0;
     bool dynamic = false;
 };
 
 struct AtlasPlacement {
-    i32 page = -1;   // -1: not placed
-    u32 x = 0;       // interior top-left (border excluded)
+    i32 page = -1;  // -1: not placed
+    u32 x = 0;      // interior top-left (border excluded)
     u32 y = 0;
 };
 

@@ -60,19 +60,19 @@ struct CollisionBrush {
 };
 
 struct CollisionModel {
-    int entity = 0;              // source entity index (0 = worldspawn)
+    int entity = 0;  // source entity index (0 = worldspawn)
     std::string classname;
     std::vector<CollisionBrush> brushes;
-    DBounds source_bounds;       // every valid brush incl. non-colliding ones (pairing check)
-    bool has_origin = false;     // an origin brush was present
-    DVec3 origin;                // centre of the origin brush
+    DBounds source_bounds;    // every valid brush incl. non-colliding ones (pairing check)
+    bool has_origin = false;  // an origin brush was present
+    DVec3 origin;             // centre of the origin brush
 };
 
 struct CollisionBuild {
     std::vector<CollisionModel> models;  // [0] = world, [k] = "*k" (qbsp numbering)
     int source_brushes = 0;
     int degenerate = 0;
-    int excluded = 0;   // valid brushes that do not collide (hint, skip, origin, illusionary, ...)
+    int excluded = 0;  // valid brushes that do not collide (hint, skip, origin, illusionary, ...)
     int bevels = 0;
 };
 

@@ -4,6 +4,7 @@
 
 #include <cstring>
 
+#include "engine/core/bit_equal.h"
 #include "engine/core/time.h"
 #include "game/server/sv_demo.h"
 #include "game/shared/effect_events.h"
@@ -30,8 +31,8 @@ std::vector<grim::u8> build_wall_map(bool with_dummies) {
         b.dummy(Vec3(-40, -80, 40), 180.0f, 0);
         b.dummy(Vec3(-40, 112, 40), 180.0f, 0);
         b.dummy(Vec3(-40, -160, 40), 180.0f, 1);
-        b.dummy(Vec3(-200, 900, 40), 180.0f, 0);   // out of range
-        b.dummy(Vec3(80, 0, 40), 180.0f, 0);       // behind the wall: no line of sight
+        b.dummy(Vec3(-200, 900, 40), 180.0f, 0);  // out of range
+        b.dummy(Vec3(80, 0, 40), 180.0f, 0);      // behind the wall: no line of sight
     }
     return b.build("wall_test", 0x77);
 }
@@ -65,7 +66,8 @@ TEST_CASE("world spells: the fireball flies along its replicated trajectory and 
     REQUIRE(w->projectiles().size() == 1);
     const u32 index = w->projectiles().dense_entity(0);
     const ProjectileComponent pc = *w->projectiles().get(index);
-    CHECK(pc.predict_id == spell_predict_id(w->player(static_cast<u32>(slot))->last_cmd.command_number, static_cast<u32>(slot)));
+    CHECK(pc.predict_id ==
+          spell_predict_id(w->player(static_cast<u32>(slot))->last_cmd.command_number, static_cast<u32>(slot)));
     CHECK(pc.traj.type == TrajectoryType::Linear);
     CHECK(pc.radius == 8.0f);
     // Sub-tick launch: exactly at the eye half way through the cast tick.
@@ -73,7 +75,7 @@ TEST_CASE("world spells: the fireball flies along its replicated trajectory and 
     EntityState es;
     REQUIRE(w->fill_entity_state(index, es));
     CHECK(es.type == static_cast<u8>(EntityType::Projectile));
-    CHECK(std::memcmp(&es.pos, &pc.traj, sizeof(Trajectory)) == 0);
+    CHECK(grim::bit_equal(es.pos, pc.traj));
     CHECK(es.anim_seq == w->config_strings().find_fx("fireball"));
     CHECK(es.loop_sound == w->config_strings().find_sound("spells/fireball_loop"));
     CHECK(es.anim_cycle == w->config_strings().find_fx("ember"));
@@ -86,7 +88,7 @@ TEST_CASE("world spells: the fireball flies along its replicated trajectory and 
         const u32 now = w->tick();
         const Vec3 expected = trajectory_position(pc.traj, now);
         if (w->entities().live(index) && w->projectiles().get(index)) {
-            CHECK(std::memcmp(&w->entities().at(index).origin, &expected, sizeof(Vec3)) == 0);
+            CHECK(grim::bit_equal(w->entities().at(index).origin, expected));
         }
         stest::tick(*w, slot, stest::cmd(0.0f));
         for (const GameEvent& e : w->events()) {
@@ -132,7 +134,8 @@ TEST_CASE("world spells: splash falloff, line of sight, ward and self damage") {
     Before before[8];
     u32 n = 0;
     for (u32 i = 0; i < w->entities().high_water(); ++i) {
-        if (const DummyComponent* d = w->dummies().get(i)) before[n++] = {i, d->health, d->ward, w->entities().at(i).abs_bounds()};
+        if (const DummyComponent* d = w->dummies().get(i))
+            before[n++] = {i, d->health, d->ward, w->entities().at(i).abs_bounds()};
     }
     REQUIRE(n == 6);
     const f32 hp0 = p.health;
@@ -314,11 +317,11 @@ TEST_CASE("world spells: casting, projectiles, explosions and lag compensation n
     u32 number = 1000;
     for (u32 t = 0; t < 64 * 10; ++t) {
         game::UserCmd c = stest::cmd(-40.0f + static_cast<f32>(t % 80), 1.0f, 0, 0, (t % 20) < 12 ? kButtonCast : 0);
-        if (t == 0) c.item_select = 2;     // stormcaller staff
-        if (t == 200) c.item_select = 1;   // fireball staff
-        if (t == 450) c.item_select = 3;   // hex wand
+        if (t == 0) c.item_select = 2;    // stormcaller staff
+        if (t == 200) c.item_select = 1;  // fireball staff
+        if (t == 450) c.item_select = 3;  // hex wand
         if (t % 9 == 0) c.buttons |= kButtonAlt;
-        c.interp_ticks = 4;                // human player: lag compensation rewinds
+        c.interp_ticks = 4;  // human player: lag compensation rewinds
         c.fire_fraction = static_cast<u8>(t * 13);
         grim::mem_begin_frame();
         stest::tick(*w, slot, c, &number);
@@ -349,7 +352,7 @@ TEST_CASE("world spells: tick cost with 10 casting players (informational)") {
         for (int i = 0; i < 10; ++i) {
             // Stormcallers hold the trigger; fireball casters press it once per 70 ticks.
             const u16 b = (i % 2) == 0 || (t % 70) < 2 ? kButtonCast : 0;
-            game::UserCmd c = stest::cmd(-35.0f + static_cast<f32>((t + 7 * i) % 70), 1.0f, 0, 0, b);
+            game::UserCmd c = stest::cmd(-35.0f + static_cast<f32>((t + 7 * static_cast<u32>(i)) % 70), 1.0f, 0, 0, b);
             if (t == 0) c.item_select = (i % 2) ? 1 : 2;  // half fireballs, half stormcallers
             c.command_number = ++numbers[i];
             c.tick = w->tick();
@@ -385,8 +388,8 @@ u64 scripted_fight_hash() {
     stest::place(*w, static_cast<u32>(b), Vec3(-1400, 300, 40));
     u32 na = 0, nb = 0;
     for (u32 t = 0; t < 64 * 12; ++t) {
-        game::UserCmd ca = stest::cmd(-30.0f + static_cast<f32>(t % 60), 1.5f, static_cast<grim::i8>(t % 128 < 64 ? 0 : 60),
-                                      0, (t % 40) < 25 ? kButtonCast : 0);
+        game::UserCmd ca = stest::cmd(-30.0f + static_cast<f32>(t % 60), 1.5f,
+                                      static_cast<grim::i8>(t % 128 < 64 ? 0 : 60), 0, (t % 40) < 25 ? kButtonCast : 0);
         if (t == 0) ca.item_select = 2;
         if (t == 400) ca.item_select = 3;
         ca.fire_fraction = static_cast<u8>(t * 29);

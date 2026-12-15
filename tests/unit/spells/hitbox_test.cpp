@@ -12,15 +12,14 @@
 #include "test_support.h"
 
 using namespace game;
-using grim::Vec3;
 
 namespace {
 
 // Candidate locations of a compiled blockout model (built by the content
 // pipeline; the test skips when none exists).
 const char* const kModelPaths[] = {
-    "build/bsp/base/models/characters/blockout.gmdl",  "build/lead/base/models/characters/blockout.gmdl",
-    "build/dev/base/models/characters/blockout.gmdl",  "build/assettools/base/models/characters/blockout.gmdl",
+    "build/bsp/base/models/characters/blockout.gmdl", "build/lead/base/models/characters/blockout.gmdl",
+    "build/dev/base/models/characters/blockout.gmdl", "build/assettools/base/models/characters/blockout.gmdl",
     "build/fx/base/models/characters/blockout.gmdl",
 };
 
@@ -67,15 +66,16 @@ void write_builtin_header(const CharacterHitboxModel& m, const std::string& sour
         std::fprintf(f, "    {  // %s\n", hitbox_pose_name(static_cast<HitboxPose>(p)));
         for (u32 i = 0; i < m.count(); ++i) {
             const ModelHitbox& b = m.box(static_cast<HitboxPose>(p), i);
-            std::fprintf(f,
-                         "        {{%.4ff, %.4ff, %.4ff}, {%.5ff, %.5ff, %.5ff}, {%.5ff, %.5ff, %.5ff}, "
-                         "{%.5ff, %.5ff, %.5ff}, {%.4ff, %.4ff, %.4ff}, %s},\n",
-                         static_cast<double>(b.center.x), static_cast<double>(b.center.y), static_cast<double>(b.center.z),
-                         static_cast<double>(b.axes[0].x), static_cast<double>(b.axes[0].y), static_cast<double>(b.axes[0].z),
-                         static_cast<double>(b.axes[1].x), static_cast<double>(b.axes[1].y), static_cast<double>(b.axes[1].z),
-                         static_cast<double>(b.axes[2].x), static_cast<double>(b.axes[2].y), static_cast<double>(b.axes[2].z),
-                         static_cast<double>(b.half_extents.x), static_cast<double>(b.half_extents.y),
-                         static_cast<double>(b.half_extents.z), kGroup[b.group < 6 ? b.group : 0]);
+            std::fprintf(
+                f,
+                "        {{%.4ff, %.4ff, %.4ff}, {%.5ff, %.5ff, %.5ff}, {%.5ff, %.5ff, %.5ff}, "
+                "{%.5ff, %.5ff, %.5ff}, {%.4ff, %.4ff, %.4ff}, %s},\n",
+                static_cast<double>(b.center.x), static_cast<double>(b.center.y), static_cast<double>(b.center.z),
+                static_cast<double>(b.axes[0].x), static_cast<double>(b.axes[0].y), static_cast<double>(b.axes[0].z),
+                static_cast<double>(b.axes[1].x), static_cast<double>(b.axes[1].y), static_cast<double>(b.axes[1].z),
+                static_cast<double>(b.axes[2].x), static_cast<double>(b.axes[2].y), static_cast<double>(b.axes[2].z),
+                static_cast<double>(b.half_extents.x), static_cast<double>(b.half_extents.y),
+                static_cast<double>(b.half_extents.z), kGroup[b.group < 6 ? b.group : 0]);
         }
         std::fprintf(f, "    },\n");
     }

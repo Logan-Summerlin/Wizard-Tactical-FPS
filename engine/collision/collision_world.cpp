@@ -29,11 +29,11 @@ constexpr usize kMaxPlanes = usize(1) << 24;
 // BVH build parameters
 // ---------------------------------------------------------------------------
 constexpr u32 kSahBins = 16;
-constexpr u32 kMaxLeafBrushes = 4;      // SAH may stop splitting at this size
-constexpr u32 kMaxLeafHard = 15;        // encoding limit (4 bits)
-constexpr u32 kForceMedianDepth = 32;   // beyond this, split at the object median
-constexpr f64 kTraversalCost = 1.0;     // relative to one brush test
-constexpr u32 kMaxBvhDepth = 60;        // traversal stacks hold 64 entries
+constexpr u32 kMaxLeafBrushes = 4;     // SAH may stop splitting at this size
+constexpr u32 kMaxLeafHard = 15;       // encoding limit (4 bits)
+constexpr u32 kForceMedianDepth = 32;  // beyond this, split at the object median
+constexpr f64 kTraversalCost = 1.0;    // relative to one brush test
+constexpr u32 kMaxBvhDepth = 60;       // traversal stacks hold 64 entries
 
 // ---------------------------------------------------------------------------
 // Registry of live worlds for col_stats (lock-free slots)
@@ -64,16 +64,18 @@ void cmd_col_stats(const CmdArgs&) {
         const CollisionWorld* w = slot.load();
         if (!w || !w->built()) continue;
         const CollisionStats s = w->stats();
-        log_info("collision world %u: %u models, %u brushes, %u planes (%u bevels: %u axial + %u edge added), "
-                 "%u BVH nodes (max depth %u), %u brushes dropped, %.1f KiB, built in %.2f ms",
-                 shown, s.models, s.brushes, s.planes, s.bevel_planes, s.axial_bevels_added, s.edge_bevels_added,
-                 s.nodes, s.max_depth, s.dropped_brushes, static_cast<f64>(s.memory_bytes) / 1024.0, s.build_ms);
+        log_info(
+            "collision world %u: %u models, %u brushes, %u planes (%u bevels: %u axial + %u edge added), "
+            "%u BVH nodes (max depth %u), %u brushes dropped, %.1f KiB, built in %.2f ms",
+            shown, s.models, s.brushes, s.planes, s.bevel_planes, s.axial_bevels_added, s.edge_bevels_added, s.nodes,
+            s.max_depth, s.dropped_brushes, static_cast<f64>(s.memory_bytes) / 1024.0, s.build_ms);
         ++shown;
     }
     if (shown == 0) log_info("col_stats: no collision world loaded");
 }
 
-ConCommand g_col_stats_cmd("col_stats", cmd_col_stats, "Prints collision world statistics (models, brushes, planes, BVH)");
+ConCommand g_col_stats_cmd("col_stats", cmd_col_stats,
+                           "Prints collision world statistics (models, brushes, planes, BVH)");
 
 // ---------------------------------------------------------------------------
 // BVH builder
@@ -394,14 +396,15 @@ Status CollisionWorld::build(const CollisionData& data, MemTag tag) {
             for (u32 s = 0; s < side_count; ++s) {
                 const gbsp::BrushSide& side = data.sides[src.first_side + s];
                 if (side.plane >= data.planes.size()) {
-                    return fail(make_error(ErrorCode::Corrupt, "collision: brush %u side %u plane %u out of bounds (%zu)",
-                                           bi, s, side.plane, data.planes.size()));
+                    return fail(make_error(ErrorCode::Corrupt,
+                                           "collision: brush %u side %u plane %u out of bounds (%zu)", bi, s,
+                                           side.plane, data.planes.size()));
                 }
                 const gbsp::Plane& pl = data.planes[side.plane];
                 DPlane dp;
                 if (!make_dplane(pl.normal, pl.dist, side.flags & gbsp::kSideBevel, &dp)) {
-                    return fail(make_error(ErrorCode::Corrupt, "collision: plane %u is degenerate or not finite",
-                                           side.plane));
+                    return fail(
+                        make_error(ErrorCode::Corrupt, "collision: plane %u is degenerate or not finite", side.plane));
                 }
                 dplanes.push_back(dp);
             }
@@ -451,8 +454,8 @@ Status CollisionWorld::build(const CollisionData& data, MemTag tag) {
                 f64 dmax = -1e300;
                 for (u32 v = 0; v < geo.vertex_count(); ++v) {
                     const DVec3 p = geo.vertices()[v];
-                    const f64 d = static_cast<f64>(nf.x) * p.x + static_cast<f64>(nf.y) * p.y +
-                                  static_cast<f64>(nf.z) * p.z;
+                    const f64 d =
+                        static_cast<f64>(nf.x) * p.x + static_cast<f64>(nf.y) * p.y + static_cast<f64>(nf.z) * p.z;
                     dmax = d > dmax ? d : dmax;
                 }
                 kept_f32.push_back(Vec4(nf.x, nf.y, nf.z, round_up_f32(dmax)));

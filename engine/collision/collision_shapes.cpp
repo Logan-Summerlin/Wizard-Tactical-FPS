@@ -7,8 +7,7 @@ namespace grim {
 
 using namespace collision_detail;
 
-TraceResult trace_box_vs_aabb(Vec3 start, Vec3 end, Vec3 mins, Vec3 maxs, Vec3 box_mins, Vec3 box_maxs,
-                              u32 contents) {
+TraceResult trace_box_vs_aabb(Vec3 start, Vec3 end, Vec3 mins, Vec3 maxs, Vec3 box_mins, Vec3 box_maxs, u32 contents) {
     TraceResult r;
     r.end_pos = end;
     if (!coords_ok(start) || !coords_ok(end) || !coords_ok(mins) || !coords_ok(maxs) || !coords_ok(box_mins) ||
@@ -28,15 +27,14 @@ TraceResult trace_box_vs_aabb(Vec3 start, Vec3 end, Vec3 mins, Vec3 maxs, Vec3 b
     init_swept_box(&s, start + offset, end + offset, (hi - lo) * 0.5f);
 
     const Vec4 planes[6] = {
-        Vec4(1.0f, 0.0f, 0.0f, box_maxs.x),  Vec4(-1.0f, 0.0f, 0.0f, -box_mins.x),
-        Vec4(0.0f, 1.0f, 0.0f, box_maxs.y),  Vec4(0.0f, -1.0f, 0.0f, -box_mins.y),
-        Vec4(0.0f, 0.0f, 1.0f, box_maxs.z),  Vec4(0.0f, 0.0f, -1.0f, -box_mins.z),
+        Vec4(1.0f, 0.0f, 0.0f, box_maxs.x), Vec4(-1.0f, 0.0f, 0.0f, -box_mins.x),
+        Vec4(0.0f, 1.0f, 0.0f, box_maxs.y), Vec4(0.0f, -1.0f, 0.0f, -box_mins.y),
+        Vec4(0.0f, 0.0f, 1.0f, box_maxs.z), Vec4(0.0f, 0.0f, -1.0f, -box_mins.z),
     };
     f32 enter = 0.0f;
     u32 plane = 0;
     switch (clip_box_to_brush<false>(planes, 6, s, 1.0f, &enter, &plane)) {
-        case ClipResult::Miss:
-            break;
+        case ClipResult::Miss: break;
         case ClipResult::Hit: {
             const f32 f = enter > 0.0f ? enter : 0.0f;
             r.fraction = f;

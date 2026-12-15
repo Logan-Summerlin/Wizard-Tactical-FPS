@@ -33,20 +33,20 @@ inline constexpr f32 kGlowFadeSeconds = 0.1f;
 
 enum GlowFlags : u32 {
     GLOW_NONE = 0,
-    GLOW_NO_OCCLUSION = 1u << 0,   // never faded by occlusion
-    GLOW_VIEWMODEL = 1u << 1,      // first-person layer (viewmodel projection, never occluded)
+    GLOW_NO_OCCLUSION = 1u << 0,  // never faded by occlusion
+    GLOW_VIEWMODEL = 1u << 1,     // first-person layer (viewmodel projection, never occluded)
 };
 
 struct GlowDesc {
-    u32 id = 0;                       // occlusion cache key (glow_make_id); 0 = no smoothing
+    u32 id = 0;  // occlusion cache key (glow_make_id); 0 = no smoothing
     Vec3 origin;
-    SpriteId sprite = kSpriteNone;    // kSpriteNone = glow_soft
-    Vec4 color = Vec4(1.0f, 1.0f, 1.0f, 1.0f);   // rgb, a = brightness
-    f32 size = 32.0f;                 // world units (full width)
-    f32 min_pixels = 2.0f;            // pixels at 720p
-    f32 screen_size = 0.0f;           // > 0: constant pixels at 720p (flares)
-    f32 fade_distance = 0.0f;         // > 0: fully faded at this distance (env_glow)
-    f32 rotation = 0.0f;              // degrees
+    SpriteId sprite = kSpriteNone;              // kSpriteNone = glow_soft
+    Vec4 color = Vec4(1.0f, 1.0f, 1.0f, 1.0f);  // rgb, a = brightness
+    f32 size = 32.0f;                           // world units (full width)
+    f32 min_pixels = 2.0f;                      // pixels at 720p
+    f32 screen_size = 0.0f;                     // > 0: constant pixels at 720p (flares)
+    f32 fade_distance = 0.0f;                   // > 0: fully faded at this distance (env_glow)
+    f32 rotation = 0.0f;                        // degrees
     u32 flags = GLOW_NONE;
 };
 
