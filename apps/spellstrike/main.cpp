@@ -388,6 +388,7 @@ int main(int argc, char** argv) {
     log_info("shutting down");
     write_config();
     mem_free(bench.samples);
+    const int client_exit = game::cl_exit_code();  // 1: a command-line timedemo could not start
     game::cl_shutdown();
     audio_shutdown();
     world_shutdown();
@@ -395,7 +396,7 @@ int main(int argc, char** argv) {
     app::scene_shutdown();
     console.shutdown();
     render_shutdown();
-    const int exit_code = render_gfx_exit_code(0);  // 3 under -gfxstrict with validation errors
+    const int exit_code = render_gfx_exit_code(client_exit);  // 3 under -gfxstrict with validation errors
     window_destroy();
     platform_shutdown();
     fs_shutdown();

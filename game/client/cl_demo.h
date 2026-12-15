@@ -18,6 +18,8 @@ bool demo_start(std::string_view name, bool timedemo, bool quit_when_done);
 void demo_stop();
 bool demo_active();
 bool demo_quit_requested();
+// 1 when a command-line timedemo could not start (missing or refused demo), else 0.
+int demo_exit_code();
 // The playback world (map binding of the world renderer), or nullptr.
 const GameWorld* demo_world();
 // Advances playback by dt (playdemo, unless paused) or by one tick (timedemo).

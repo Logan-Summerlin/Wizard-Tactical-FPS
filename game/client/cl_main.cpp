@@ -502,6 +502,8 @@ void cl_end_frame(f64 frame_ms) {
 
 bool cl_quit_requested() { return cs().quit || freecam_quit_requested() || demo_quit_requested(); }
 
+int cl_exit_code() { return demo_exit_code(); }
+
 void cl_queue_cmdline_benchmark(const char* map, f32 seconds) { freecam_queue_cmdline_benchmark(map, seconds); }
 
 }  // namespace game

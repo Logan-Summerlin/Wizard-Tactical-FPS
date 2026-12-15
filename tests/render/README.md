@@ -90,7 +90,7 @@ spawn (the old viewer's spawn view, no viewmodel):
 | `r_*` cvars | `r_novis`, `r_fullbright`, `r_lightmap`, `r_lightmap_filter`, `r_texture_filter`, `r_anisotropy`, `r_fog`, `r_wateralpha`, `r_speeds`, `r_dlights`, `r_gamma`, `r_vsync`, `r_gfx_selftest` (one deliberate validation error) |
 | `-benchmap <map> -benchseconds N` | smoke.py: load, fly the benchmark path N s, write the JSON (`frames`, `rss_peak_mb`, ...), quit |
 | `cmdlist <filter>` | smoke.py probes for a `timedemo` command |
-| `timedemo <name>` | plays `demos/<name>.gdem` one tick per frame, writes `benchmarks/timedemo_<name>.json`, quits when given on the command line |
+| `timedemo <name>` | plays `demos/<name>.gdem` one tick per frame, writes `benchmarks/timedemo_<name>.json`, quits when given on the command line (exit code 1 if the demo cannot start) |
 | log format | `ERROR: ` / `FATAL: ` prefixes for error lines; `render: GL \| <renderer> \| <version>` names the renderer (profile); `render: shut down (N graphics validation error(s))` at exit |
 
 modelview (development tool) has its own small contract: `-basedir`, `-game`,

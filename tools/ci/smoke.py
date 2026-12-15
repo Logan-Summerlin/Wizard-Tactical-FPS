@@ -25,8 +25,9 @@ Steps (each one a separate process with a fresh user directory):
                    --server-ticks ticks (5 s at 64 Hz) on a free loopback port,
                    then quit: exit 0, no error lines. Otherwise "skipped".
   timedemo         only if the client has a `timedemo` command (probed with
-                   cmdlist) and a demo file is available; otherwise "skipped"
-                   ("timedemo not implemented yet").
+                   cmdlist) and a demo file is available: exit 0, no error line,
+                   benchmarks/timedemo_<demo>.json with frames > 0. Otherwise
+                   "skipped" ("timedemo not implemented yet").
 
 Output in <out> (default <build>/smoke): one directory per step (log.txt,
 cmd.txt, user dir with screenshots / benchmarks), results.json (per step:
@@ -520,9 +521,23 @@ def main(argv: list[str] | None = None) -> int:
             entry = {"step": name, "exit_code": p.exit_code, "duration_s": round(p.duration, 2), "log": rel(d / "log.txt"),
                      "command": repro}
             ok = common_checks(name, "spellstrike", p, entry, repro)
+            report_json = u / "benchmarks" / f"timedemo_{Path(demo).stem}.json"
+            frames = 0
+            try:
+                td = json.loads(report_json.read_text(encoding="utf-8"))
+                frames = int(td.get("frames", 0))
+                for k in ("frames", "avg_fps", "p99_ms", "rss_peak_mb", "relit_map"):
+                    if k in td:
+                        entry[k] = td[k]
+            except (OSError, ValueError) as ex:
+                entry["report_error"] = str(ex)
+            if frames <= 0:
+                report.add("timedemo", f"{name}: no timedemo report with frames > 0", "spellstrike",
+                           expected=rel(report_json), actual=entry.get("report_error", f"frames {frames}"), repro=repro)
+                ok = False
             entry["ok"] = ok
             results.append(entry)
-            progress(f"{name}: {'ok' if ok else 'FAIL'} (exit {p.exit_code})")
+            progress(f"{name}: {'ok' if ok else 'FAIL'} (exit {p.exit_code}, {frames} frames)")
 
     (out / "results.json").write_text(json.dumps({"steps": results, "skipped": report.skipped,
                                                   "max_rss_mb_limit": args.max_rss_mb}, indent=1) + "\n",

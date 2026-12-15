@@ -52,6 +52,7 @@ struct DemoState {
     bool quit_when_done = false;
     bool finished = false;  // playback reached the end (frame shows the last tick until stopdemo)
     bool quit = false;
+    bool failed = false;  // a command-line timedemo could not start: the app exits with 1
     // Entity states of the last two ticks (interpolation), and the frame's output.
     EntityState* prev = nullptr;  // kMaxEntities
     EntityState* cur = nullptr;   // kMaxEntities
@@ -240,7 +241,10 @@ void cmd_timedemo(const grim::CmdArgs& args) {
         return;
     }
     if (!demo_start(args.argv(1), true, args.source() == grim::CmdSource::CommandLine)) {
-        if (args.source() == grim::CmdSource::CommandLine) ds().quit = true;  // never hang a smoke test
+        if (args.source() == grim::CmdSource::CommandLine) {
+            ds().quit = true;    // never hang a smoke test,
+            ds().failed = true;  // and never let it pass without a measurement
+        }
     }
 }
 
@@ -365,6 +369,8 @@ void demo_stop() {
 
 bool demo_active() { return ds().active; }
 bool demo_quit_requested() { return ds().quit; }
+
+int demo_exit_code() { return ds().failed ? 1 : 0; }
 
 const GameWorld* demo_world() { return ds().active ? ds().world : nullptr; }
 

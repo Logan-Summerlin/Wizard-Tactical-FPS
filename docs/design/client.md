@@ -139,8 +139,10 @@ the user directory). Demos are re-simulated, never stored as snapshots:
   hash mismatches, determinism, world triangles, draw calls, tracked and
   resident memory, renderer, size) and one log line
   `timedemo <name>: <frames> frames <s> s <fps> fps ...`. Started from the
-  command line (`+timedemo`), it quits the client (smoke tests).
-* Relit maps: the light compiler is not deterministic, so a rebuilt map has
+  command line (`+timedemo`), it quits the client (smoke tests); when the demo
+  is missing or refused (a map whose simulation data changed) the client
+  exits with code 1 instead of 0, so no run passes without a measurement.
+* Relit maps: the light and vis compilers are not deterministic, so a rebuilt map has
   another checksum than the recording. With `demos/<name>.checkpoints` next
   to the demo (the replay goldens ship them, `build_content.py` copies the
   bunny-hop demos of `ashford_gb` and `lab_movement` into `base/demos`) and

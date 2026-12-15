@@ -76,6 +76,8 @@ void cl_end_frame(f64 frame_ms);
 
 // The app should exit (a command-line benchmark or timedemo finished).
 bool cl_quit_requested();
+// Process exit code the client asks for (0, or 1 after a failed command-line timedemo).
+int cl_exit_code();
 // -benchmap <name> [-benchseconds N].
 void cl_queue_cmdline_benchmark(const char* map, f32 seconds);
 
