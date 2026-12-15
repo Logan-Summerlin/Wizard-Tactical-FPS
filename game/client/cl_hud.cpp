@@ -1,4 +1,5 @@
-// HUD v0 of the game client (PROJECT_PLAN 13.1, 9.14, 8.11; see cl_local.h).
+// HUD of the game client (PROJECT_PLAN 13.1, 9.14, 8.11; see cl_local.h):
+// what every mode shows. Sunder adds HUD v1 (cl_hud_sunder.cpp).
 //
 // Bottom left: health and ward (with the hood marker). Bottom right: the held
 // item, its charges and reserve, recharge / deploy progress. Centre: the
@@ -40,7 +41,13 @@ constexpr u32 kKillFeedLines = 5;
 constexpr f32 kKillFeedSeconds = 6.0f;
 
 struct KillLine {
-    grim::FixedString<96> text;
+    grim::FixedString<32> killer;
+    grim::FixedString<32> victim;
+    char icon[4] = {};  // initials of the weapon ("FS")
+    u8 killer_team = 0;
+    u8 victim_team = 0;
+    ItemSlot slot = ItemSlot::None;
+    bool headshot = false;
     f32 age = 0.0f;
     bool used = false;
 };
@@ -162,6 +169,57 @@ void draw_item(const ClientFrame& frame, f32 cw, f32 ch) {
     }
 }
 
+Rgba8 team_text_color(u8 team) {
+    if (team == kTeamCovenant) return rgba8(255, 150, 90);
+    if (team == kTeamWardens) return rgba8(120, 180, 255);
+    return rgba8(240, 240, 240);
+}
+
+// Weapon icon colours by item class (temporary art: a framed tag with the item's initials).
+Rgba8 slot_color(ItemSlot slot) {
+    switch (slot) {
+        case ItemSlot::Primary: return rgba8(200, 120, 255);
+        case ItemSlot::Secondary: return rgba8(120, 220, 160);
+        case ItemSlot::Melee: return rgba8(220, 220, 220);
+        case ItemSlot::Utility: return rgba8(255, 200, 90);
+        default: return rgba8(160, 160, 160);
+    }
+}
+
+void initials(std::string_view weapon, char out[4]) {
+    u32 n = 0;
+    bool start = true;
+    for (char c : weapon) {
+        if (c == ' ' || c == '_') {
+            start = true;
+            continue;
+        }
+        if (start && n < 3) out[n++] = (c >= 'a' && c <= 'z') ? static_cast<char>(c - 'a' + 'A') : c;
+        start = false;
+    }
+    if (n == 0) out[n++] = '*';
+    out[n] = '\0';
+}
+
+// One line, right-aligned: killer [icon] victim.
+void draw_kill_line(const KillLine& k, f32 right, f32 y, f32 a) {
+    HudState& s = hs();
+    const std::string_view icon(k.icon);
+    const f32 vw = grim::font_text_width(s.ui, k.victim.view(), 1.0f, 0);
+    const f32 iw = grim::font_text_width(s.ui, icon, 1.0f, 0) + 6.0f + (k.headshot ? 6.0f : 0.0f);
+    const f32 kw = grim::font_text_width(s.ui, k.killer.view(), 1.0f, 0);
+    f32 x = right - vw;
+    grim::draw2d_text(s.ui, x, y, k.victim.view(), fade(team_text_color(k.victim_team), a), 1.0f, grim::TEXT_SHADOW);
+    x -= iw + 4.0f;
+    const Rgba8 ic = slot_color(k.slot);
+    grim::draw2d_rect(x, y - 1.0f, iw, 10.0f, fade(rgba8(0, 0, 0, 150), a));
+    grim::draw2d_rect_outline(x, y - 1.0f, iw, 10.0f, 1.0f, fade(ic, a));
+    grim::draw2d_text(s.ui, x + 3.0f, y, icon, fade(ic, a), 1.0f, 0);
+    if (k.headshot) grim::draw2d_rect(x + iw - 6.0f, y + 2.0f, 3.0f, 3.0f, fade(rgba8(255, 220, 60), a));
+    x -= kw + 4.0f;
+    grim::draw2d_text(s.ui, x, y, k.killer.view(), fade(team_text_color(k.killer_team), a), 1.0f, grim::TEXT_SHADOW);
+}
+
 void draw_kill_feed(f32 cw, f32 dt, bool show_fps) {
     HudState& s = hs();
     f32 y = show_fps ? 18.0f : 6.0f;
@@ -173,8 +231,8 @@ void draw_kill_feed(f32 cw, f32 dt, bool show_fps) {
             continue;
         }
         const f32 a = k.age > kKillFeedSeconds - 1.0f ? kKillFeedSeconds - k.age : 1.0f;
-        text_right(s.ui, cw - 6.0f, y, k.text.view(), fade(rgba8(240, 240, 240), a));
-        y += 11.0f;
+        draw_kill_line(k, cw - 6.0f, y, a);
+        y += 12.0f;
     }
 }
 
@@ -207,6 +265,20 @@ void draw_net(const HudNet& n, f32 ch) {
 
 }  // namespace
 
+grim::FontHandle hud_font_ui() { return hs().ui; }
+grim::FontHandle hud_font_big() { return hs().big; }
+void hud_text(grim::FontHandle font, f32 x, f32 y, std::string_view text, grim::Rgba8 color) {
+    grim::draw2d_text(font, x, y, text, color, 1.0f, grim::TEXT_COLOR_CODES | grim::TEXT_SHADOW);
+}
+void hud_text_right(grim::FontHandle font, f32 right, f32 y, std::string_view text, grim::Rgba8 color) {
+    text_right(font, right, y, text, color);
+}
+void hud_text_center(grim::FontHandle font, f32 cx, f32 y, std::string_view text, grim::Rgba8 color) {
+    text_center(font, cx, y, text, color);
+}
+void hud_bar(f32 x, f32 y, f32 w, f32 h, f32 frac, grim::Rgba8 fill) { bar(x, y, w, h, frac, fill); }
+grim::Rgba8 hud_team_color(u8 team) { return team_text_color(team); }
+
 void hud_init(grim::FontHandle ui_font, grim::FontHandle hud_font) {
     HudState& s = hs();
     s.ui = ui_font;
@@ -220,6 +292,7 @@ void hud_reset() {
     s.hit_alpha = 0.0f;
     for (KillLine& k : s.kills) k.used = false;
     s.center_time = 0.0f;
+    hud_sunder_reset();
 }
 
 void hud_damage_taken(f32 damage, grim::Vec3 direction, bool ward_hit, bool ward_broke) {
@@ -236,7 +309,7 @@ void hud_hit_confirmed(bool headshot, bool killed) {
     s.hit_kill = killed;
 }
 
-void hud_kill_message(std::string_view killer, std::string_view victim, std::string_view weapon, bool headshot) {
+void hud_kill_message(const KillFeedEntry& entry) {
     HudState& s = hs();
     // Oldest slot first when full.
     KillLine* slot = nullptr;
@@ -249,9 +322,13 @@ void hud_kill_message(std::string_view killer, std::string_view victim, std::str
     }
     slot->used = true;
     slot->age = 0.0f;
-    slot->text.format("%.*s ^3[%.*s%s]^7 %.*s", static_cast<int>(killer.size()), killer.data(),
-                      static_cast<int>(weapon.size()), weapon.data(), headshot ? " HS" : "",
-                      static_cast<int>(victim.size()), victim.data());
+    slot->killer.assign(entry.killer.substr(0, 31));
+    slot->victim.assign(entry.victim.substr(0, 31));
+    initials(entry.weapon, slot->icon);
+    slot->killer_team = entry.killer_team;
+    slot->victim_team = entry.victim_team;
+    slot->slot = entry.weapon_slot;
+    slot->headshot = entry.headshot;
 }
 
 void hud_center_message(std::string_view text, f32 seconds) {
@@ -275,6 +352,8 @@ void hud_draw(const ClientFrame& frame, const HudNet& net, i32 width, i32 height
     const f32 cx = std::floor(cw * 0.5f) + 0.5f;
     const f32 cy = std::floor(ch * 0.5f) + 0.5f;
 
+    SunderHud mode;
+    const bool sunder = cl_frame_sunder_hud(frame, &mode);
     if (frame.has_player) {
         const PlayerState& p = frame.player;
         draw_damage(frame, cw, ch);
@@ -286,7 +365,7 @@ void hud_draw(const ClientFrame& frame, const HudNet& net, i32 width, i32 height
             grim::str_format(text, sizeof(text), "%.0f", static_cast<f64>(grim::length2d(frame.player_velocity)));
             text_center(s.ui, cx, cy + 24.0f, text, rgba8(255, 255, 255, 200));
         }
-        if (!p.alive) {
+        if (!p.alive && !sunder) {
             char text[64];
             const u32 now = frame.server_tick;
             if (p.respawn_tick > now) {
@@ -306,6 +385,13 @@ void hud_draw(const ClientFrame& frame, const HudNet& net, i32 width, i32 height
         text_right(s.ui, cw - 6.0f, 4.0f, text, rgba8(255, 255, 255, 180));
     }
     draw_kill_feed(cw, dt, show_fps);
+    if (sunder) {
+        hud_sunder_draw(frame, mode, cw, ch, dt);
+        buymenu_draw(frame, ch, static_cast<f32>(width) / cw);
+    } else {
+        buymenu_close();
+        hud_scoreboard_draw(frame, nullptr, cw, ch);
+    }
     draw_net(net, ch);
     if (!status_line.empty()) {
         grim::draw2d_text(s.ui, 6.0f, 4.0f, status_line, rgba8(255, 230, 160), 1.0f,
@@ -314,11 +400,25 @@ void hud_draw(const ClientFrame& frame, const HudNet& net, i32 width, i32 height
     grim::draw2d_set_canvas_native();
 }
 
-std::string_view cl_player_name(const ConfigStrings& cs, u32 slot) {
+std::string_view cl_player_name(const ConfigStrings& cs, u32 slot) { return cl_player_field(cs, slot, 0); }
+
+std::string_view cl_player_field(const ConfigStrings& cs, u32 slot, u32 index) {
     if (slot >= kMaxPlayers) return {};
-    const std::string_view entry = cs.get(kCsPlayers + slot);  // "name\team\flags"
-    const usize sep = entry.find('\\');
-    return sep == std::string_view::npos ? entry : entry.substr(0, sep);
+    std::string_view entry = cs.get(kCsPlayers + slot);  // "name\team\flags[\kills\...]"
+    for (u32 i = 0; i < index; ++i) {
+        const usize sep = entry.find('\\');
+        if (sep == std::string_view::npos) return {};
+        entry.remove_prefix(sep + 1);
+    }
+    const usize end = entry.find('\\');
+    return end == std::string_view::npos ? entry : entry.substr(0, end);
+}
+
+u8 cl_player_team(const ConfigStrings& cs, u32 slot) {
+    const std::string_view t = cl_player_field(cs, slot, 1);
+    if (t == "covenant") return kTeamCovenant;
+    if (t == "wardens") return kTeamWardens;
+    return kTeamNone;
 }
 
 }  // namespace game

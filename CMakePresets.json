@@ -32,8 +32,8 @@
     },
     {
       "name": "linux-release", "inherits": "linux-gcc",
-      "description": "GCC, Release (-O3, NDEBUG)",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+      "description": "GCC, Release (-O3, NDEBUG), C++ runtime linked in: the Linux playtest package (tools/package.py, ADR-0020)",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "GRIM_STATIC_RUNTIME": "ON" }
     },
     {
       "name": "linux-profile", "inherits": "linux-gcc",
@@ -66,6 +66,11 @@
       "architecture": "x64",
       "binaryDir": "${sourceDir}/build/${presetName}",
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
+      "name": "windows-release", "inherits": "windows-msvc",
+      "description": "MSVC Release for the Windows playtest package: static runtime (/MT, triplet x64-windows-static), client in the GUI subsystem (tools/package.py, ADR-0020)",
+      "cacheVariables": { "GRIM_STATIC_RUNTIME": "ON", "SPELLSTRIKE_GUI_SUBSYSTEM": "ON" }
     }
   ],
   "buildPresets": [
@@ -80,7 +85,8 @@
     { "name": "linux-coverage", "configurePreset": "linux-coverage" },
     { "name": "linux-fuzz", "configurePreset": "linux-fuzz" },
     { "name": "dev", "configurePreset": "dev" },
-    { "name": "windows-msvc", "configurePreset": "windows-msvc", "configuration": "RelWithDebInfo" }
+    { "name": "windows-msvc", "configurePreset": "windows-msvc", "configuration": "RelWithDebInfo" },
+    { "name": "windows-release", "configurePreset": "windows-release", "configuration": "Release" }
   ],
   "testPresets": [
     { "name": "linux-gcc", "configurePreset": "linux-gcc", "output": { "outputOnFailure": true } },
@@ -104,6 +110,7 @@
                        "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1:suppressions=${sourceDir}/tools/ci/ubsan.supp" }
     },
     { "name": "dev", "configurePreset": "dev", "output": { "outputOnFailure": true } },
-    { "name": "windows-msvc", "configurePreset": "windows-msvc", "configuration": "RelWithDebInfo", "output": { "outputOnFailure": true } }
+    { "name": "windows-msvc", "configurePreset": "windows-msvc", "configuration": "RelWithDebInfo", "output": { "outputOnFailure": true } },
+    { "name": "windows-release", "configurePreset": "windows-release", "configuration": "Release", "output": { "outputOnFailure": true } }
   ]
 }

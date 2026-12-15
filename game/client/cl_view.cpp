@@ -25,6 +25,7 @@
 #include "game/client/cl_freecam.h"
 #include "game/client/cl_local.h"
 #include "game/shared/effect_events.h"
+#include "game/shared/spell_cast.h"
 
 namespace game {
 namespace {
@@ -53,6 +54,10 @@ struct EntityPresentation {
     f32 clip_time = 0.0f;
     // Projectiles.
     grim::FxHandle fx;
+    // Dropped seed / planted Rift / zoom glint effects (Sunder).
+    grim::FxHandle mode_fx;
+    u8 mode_fx_kind = 0;
+    u32 next_pulse_tick = 0;
     // Ambient loop sounds.
     grim::VoiceHandle loop;
     u16 loop_sound = 0;
@@ -269,6 +274,56 @@ void spell_event(const ClientFrame& f, const GameEvent& e) {
     }
 }
 
+u8 entity_team(const ClientFrame& f, u32 entity_index) {
+    if (entity_index >= 1 && entity_index <= kMaxPlayers && f.cs) return cl_player_team(*f.cs, entity_index - 1);
+    return kTeamNone;
+}
+
+KillFeedEntry kill_entry(const ClientFrame& f, const GameEvent& e) {
+    KillFeedEntry k;
+    k.killer = entity_name(f, e.other.index());
+    k.victim = entity_name(f, e.entity.index());
+    k.weapon = item_name(f, e.id);
+    k.killer_team = entity_team(f, e.other.index());
+    k.victim_team = entity_team(f, e.entity.index());
+    if (e.id && f.items && e.id - 1u < f.items->count()) k.weapon_slot = f.items->at(e.id - 1u).slot;
+    k.headshot = e.iparam == static_cast<i32>(kHitHead);
+    return k;
+}
+
+// Sounds and lights of the Sunder events (the HUD shows the messages).
+void mode_event_sound(const ClientFrame& f, const GameEvent& e) {
+    const bool own = is_own(f, e.entity);
+    switch (static_cast<ModeEventKind>(e.flags)) {
+        case ModeEventKind::RoundStart: play_sound_ui("ui/round_start"); break;
+        case ModeEventKind::Planted: play_sound_ui("objective/planted"); break;
+        case ModeEventKind::Sealed: play_sound_ui("objective/sealed"); break;
+        case ModeEventKind::Erupted: {
+            grim::FxSpawnParams p;
+            p.origin = e.position;
+            grim::fx_spawn("rift_eruption", p);
+            play_sound_name("objective/erupt", e.position, 1.0f, 0);
+            break;
+        }
+        case ModeEventKind::RoundEnd: {
+            const bool won = f.has_player && f.player.team == static_cast<u8>(e.id);
+            if (f.has_player && f.player.team != kTeamNone) play_sound_ui(won ? "ui/round_win" : "ui/round_lose");
+            break;
+        }
+        case ModeEventKind::SeedTaken:
+            if (own) play_sound_ui("objective/seed_pickup");
+            break;
+        case ModeEventKind::Bought:
+        case ModeEventKind::Sold:
+            if (own) play_sound_ui("ui/buy");
+            break;
+        case ModeEventKind::BuyRefused:
+            if (own) play_sound_ui("spells/dryfire");
+            break;
+        default: break;
+    }
+}
+
 void event(const ClientFrame& f, const GameEvent& e) {
     const u32 ent = e.entity.index();
     switch (e.type) {
@@ -295,9 +350,12 @@ void event(const ClientFrame& f, const GameEvent& e) {
             }
             break;
         }
-        case GameEventType::Kill:
-            hud_kill_message(entity_name(f, e.other.index()), entity_name(f, ent), item_name(f, e.id),
-                             e.iparam == static_cast<i32>(kHitHead));
+        case GameEventType::Kill: hud_kill_message(kill_entry(f, e)); break;
+        case GameEventType::ItemPickup:
+        case GameEventType::ItemDrop: play_sound_name("world/item_pickup", e.position, 1.0f, ent); break;
+        case GameEventType::Mode:
+            mode_event_sound(f, e);
+            hud_sunder_event(f, e);
             break;
         case GameEventType::Footstep:
             if (e.iparam) {
@@ -456,7 +514,68 @@ void update_loop_sound(EntityPresentation& p, const ClientFrame& f, const Entity
     }
 }
 
+// One looping effect per entity for the Sunder visuals (kind 0 = none).
+enum ModeFxKind : u8 { kModeFxNone = 0, kModeFxSeed, kModeFxRift, kModeFxGlint };
+
+void set_mode_fx(EntityPresentation& p, u8 kind, Vec3 origin) {
+    if (p.mode_fx_kind != kind || (kind && !grim::fx_alive(p.mode_fx))) {
+        if (p.mode_fx.valid()) grim::fx_stop(p.mode_fx, false);
+        p.mode_fx = {};
+        p.mode_fx_kind = kind;
+        static constexpr const char* kNames[] = {"", "rift_seed_glow", "rift_planted", "zoom_glint"};
+        if (kind) {
+            grim::FxSpawnParams fp;
+            fp.origin = origin;
+            p.mode_fx = grim::fx_spawn(kNames[kind], fp);
+        }
+    }
+    if (p.mode_fx.valid()) grim::fx_set_motion(p.mode_fx, origin, Vec3(0.0f, 0.0f, 1.0f), Vec3());
+}
+
+bool is_seed_item(const ClientFrame& f, u16 item_plus_one) {
+    return item_plus_one && f.items && item_plus_one - 1u < f.items->count() &&
+           f.items->at(item_plus_one - 1u).slot == ItemSlot::Objective;
+}
+
+// A dropped item: its model lying on the ground (the viewmodel art until world models exist).
+void draw_dropped_item(EntityPresentation& p, const ClientFrame& f, const EntityState& es) {
+    if (is_seed_item(f, es.held_item)) {
+        set_mode_fx(p, kModeFxSeed, es.origin + Vec3(0.0f, 0.0f, 6.0f));
+        return;
+    }
+    std::string_view name;
+    if (es.held_item && f.items && es.held_item - 1u < f.items->count()) {
+        name = f.items->at(es.held_item - 1u).viewmodel.view();
+    }
+    const grim::ModelHandle h = viewmodel_for(name);
+    if (!h.valid()) return;
+    grim::ModelInstance inst;
+    inst.model = h;
+    inst.transform = grim::model_transform(es.origin + Vec3(0.0f, 0.0f, 2.0f), Angles(0.0f, es.angles[1], 90.0f));
+    inst.flags = grim::MODEL_LIGHT_ORIGIN;
+    inst.light_origin = es.origin + Vec3(0.0f, 0.0f, 16.0f);
+    grim::render_add_model(inst);
+}
+
+// The planted Rift: glow, a light and a pulse that quicken toward the eruption.
+void draw_rift(EntityPresentation& p, const ClientFrame& f, const EntityState& es) {
+    set_mode_fx(p, kModeFxRift, es.origin + Vec3(0.0f, 0.0f, 12.0f));
+    SunderHud hud;
+    u32 left = 40 * grim::kTickRate;
+    if (cl_frame_sunder_hud(f, &hud) && hud.rift_end_tick > f.server_tick) left = hud.rift_end_tick - f.server_tick;
+    // 1 pulse per second, 4 per second in the last 10 s, 8 in the last 3 s.
+    const u32 interval = left > 10 * grim::kTickRate
+                             ? grim::kTickRate
+                             : (left > 3 * grim::kTickRate ? grim::kTickRate / 4 : grim::kTickRate / 8);
+    if (f.server_tick >= p.next_pulse_tick || p.next_pulse_tick > f.server_tick + grim::kTickRate) {
+        p.next_pulse_tick = f.server_tick + interval;
+        play_sound_name("objective/rift_pulse", es.origin, 1.0f, es.number);
+        flash_light(es.origin + Vec3(0.0f, 0.0f, 24.0f), 0xC060FF, 260.0f);
+    }
+}
+
 void drop_presentation(EntityPresentation& p) {
+    if (p.mode_fx.valid()) grim::fx_stop(p.mode_fx, false);
     if (p.fx.valid()) grim::fx_stop(p.fx, false);
     if (p.loop.valid()) grim::sound_stop(p.loop);
     p = EntityPresentation{};
@@ -541,7 +660,7 @@ void view_shutdown() {
 void view_reset() {
     ViewState& s = vw();
     for (EntityPresentation& p : s.ents) {
-        if (p.fx.valid() || p.loop.valid()) drop_presentation(p);
+        if (p.fx.valid() || p.loop.valid() || p.mode_fx.valid()) drop_presentation(p);
         p = EntityPresentation{};
     }
     for (u32& w : s.projectile_fx_pending) w = 0;
@@ -556,6 +675,9 @@ grim::RenderView view_compute(const ClientFrame& frame, bool free_camera, i32 wi
     if (free_camera || !frame.has_player) {
         view.origin = freecam_origin();
         view.angles = freecam_angles();
+    } else if (frame.spectated) {
+        view.origin = frame.spectate_origin;
+        view.angles = frame.spectate_angles;
     } else {
         view.origin = frame.player_origin + Vec3(0.0f, 0.0f, frame.view_height);
         const PlayerState& p = frame.player;
@@ -565,6 +687,18 @@ grim::RenderView view_compute(const ClientFrame& frame, bool free_camera, i32 wi
     }
     const f32 aspect = height > 0 ? static_cast<f32>(width) / static_cast<f32>(height) : 16.0f / 9.0f;
     view.fov_x_deg = grim::render_fov_x(fov_desired.f(), aspect);
+    // Zoom (spells.md: a zoom level divides the field of view's tangent).
+    const PlayerState& ps = frame.player;
+    if (!free_camera && frame.has_player && !frame.spectated && ps.alive && ps.spell.zoom > 0 && frame.items &&
+        ps.held_index < ps.inventory_count && ps.held_index < kMaxInventory) {
+        const SpellTable& spells = cl_spells(*frame.items);
+        const ItemSpellDef* def = spells.item(static_cast<u32>(ps.inventory[ps.held_index] - 1u));
+        const f32 factor = def ? spell_zoom_factor(*def, ps.spell.zoom) : 1.0f;
+        if (factor > 1.0f) {
+            const f32 half = grim::deg_to_rad(view.fov_x_deg * 0.5f);
+            view.fov_x_deg = grim::rad_to_deg(2.0f * std::atan(std::tan(half) / factor));
+        }
+    }
     return view;
 }
 
@@ -587,11 +721,18 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
         const EntityType type = static_cast<EntityType>(es.type);
         switch (type) {
             case EntityType::Player:
-            case EntityType::Dummy:
-                if (es.number != frame.own_entity && cl_drawothers.b() && !(es.effect_bits & kEfHidden)) {
-                    draw_character(p, es, dt);
-                }
+            case EntityType::Dummy: {
+                const bool shown = es.number != frame.own_entity && es.number != frame.spectated && cl_drawothers.b() &&
+                                   !(es.effect_bits & kEfHidden);
+                if (shown) draw_character(p, es, dt);
+                // The glint of a zoomed long-range focus, seen by everyone else.
+                const bool glint = shown && (es.mode_bits & kMbZoomGlint) && !(es.effect_bits & kEfDead);
+                set_mode_fx(p, glint ? kModeFxGlint : kModeFxNone,
+                            es.origin + Vec3(0.0f, 0.0f, es.duck_frac > 127 ? kEyeOffsetDuck : kEyeOffsetStand));
                 break;
+            }
+            case EntityType::DroppedItem: draw_dropped_item(p, frame, es); break;
+            case EntityType::RiftSeed: draw_rift(p, frame, es); break;
             case EntityType::Projectile: update_projectile(p, frame, es); break;
             case EntityType::Mover:
             case EntityType::Brush: update_brush(p, es); break;
@@ -618,7 +759,9 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
     }
     // Entities that left the frame.
     for (EntityPresentation& p : s.ents) {
-        if (p.seen_frame != s.frame && (p.handle != 0 || p.fx.valid() || p.loop.valid())) drop_presentation(p);
+        if (p.seen_frame != s.frame && (p.handle != 0 || p.fx.valid() || p.loop.valid() || p.mode_fx.valid())) {
+            drop_presentation(p);
+        }
     }
     draw_viewmodel(frame, view, dt);
     freecam_add_lights();

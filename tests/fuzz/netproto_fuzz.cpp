@@ -1,5 +1,6 @@
 // Fuzz target: the game protocol messages of game/shared/net_protocol.h --
-// kClcBegin (net_read_begin), kClcMove (net_read_cmd_packet),
+// kClcBegin (net_read_begin), kClcMove (net_read_cmd_packet), kClcCommand
+// (net_read_client_command: buy, drop, give... forwarded by a client),
 // kSvcConfigStrings (net_read_config_strings) and kSvcGamestate
 // (net_read_gamestate). The peer is hostile: a client sends begin/move, a
 // server config strings and gamestates.
@@ -246,9 +247,26 @@ void raw_gamestate(const u8* data, u32 size) {
     check(cs_equal(g_cs_a, g_cs_b) && baselines_equal(g_base_a, g_base_b));
 }
 
+// A player command line (kClcCommand): printable, 1..kNetMaxClientCommand characters.
+void raw_client_command(const u8* data, u32 size) {
+    NetClientCommand m;
+    const bool ok = net_read_client_command(data, size, &m);
+    if (size == 0 || data[0] != kClcCommand) check(!ok);
+    if (!ok) return;
+    check(!m.text.empty() && m.text.size() <= kNetMaxClientCommand);
+    for (char c : m.text.view()) check(c >= 0x20 && c < 0x7F);
+    u8 buf[256];
+    const u32 n = net_write_client_command(m, buf, sizeof(buf));
+    check(n > 0);
+    NetClientCommand again;
+    check(net_read_client_command(buf, n, &again) && again.gamestate_id == m.gamestate_id &&
+          again.text.view() == m.text.view());
+}
+
 void raw_all(const u8* data, u32 size) {
     check(net_message_name(size ? data[0] : 0) != nullptr);
     raw_begin(data, size);
+    raw_client_command(data, size);
     raw_cmd_packet(data, size);
     raw_config_strings(data, size);
     raw_gamestate(data, size);
@@ -413,11 +431,18 @@ void put_raw(const char* dir, const char* name, const u8* data, u32 size) {
     game_fuzz::write_seed(dir, name, data, size);
 }
 
-void write_seeds(const char* dir) {
+// Seeds of encoded messages.
+void write_message_seeds(const char* dir) {
     {
         NetBegin m;
         m.gamestate_id = 3;
         put_raw(dir, "begin", g_encoded, net_write_begin(m, g_encoded, kBufBytes));
+    }
+    {
+        NetClientCommand m;
+        m.gamestate_id = 3;
+        m.text.assign("buy frostshard_staff");
+        put_raw(dir, "command", g_encoded, net_write_client_command(m, g_encoded, kBufBytes));
     }
     {
         NetCmdPacket m;
@@ -469,7 +494,10 @@ void write_seeds(const char* dir) {
         }
         put_raw(dir, "gamestate", g_encoded, net_write_gamestate(g, g_cs_in, g_base_in, g_encoded, kBufBytes));
     }
-    // Generator-mode descriptions (one per kind).
+}
+
+// Generator-mode descriptions (one per kind).
+void write_generator_seeds(const char* dir) {
     {
         game_fuzz::SeedBytes b;
         b.u8(0x80);
@@ -558,6 +586,11 @@ void write_seeds(const char* dir) {
         b.u8(0);  // no mutations
         game_fuzz::write_seed(dir, "gen_gamestate", b);
     }
+}
+
+void write_seeds(const char* dir) {
+    write_message_seeds(dir);
+    write_generator_seeds(dir);
 }
 
 }  // namespace

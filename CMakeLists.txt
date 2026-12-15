@@ -17,6 +17,10 @@ set(GRIM_GFX_BACKEND "" CACHE STRING "Graphics backend: D3D11 or GL (default: D3
 option(GRIM_COVERAGE          "Clang source-based coverage (-fprofile-instr-generate -fcoverage-mapping) of first-party code" OFF)
 option(GRIM_FUZZ              "libFuzzer build: all code with -fsanitize=fuzzer-no-link,address,undefined; grim_fuzz_link() for fuzz targets" OFF)
 option(GRIM_FRAME_POINTERS    "Keep frame pointers (-fno-omit-frame-pointer) for Tracy call stacks and perf sampling" OFF)
+# Release packages (docs/design/packaging.md, ADR-0020): the C and C++ runtimes are linked into the
+# executables, so a clean machine needs no redistributable. MSVC: /MT and the x64-windows-static
+# triplet; GCC / Clang: -static-libstdc++ -static-libgcc (glibc stays shared).
+option(GRIM_STATIC_RUNTIME    "Link the C/C++ runtime statically into the executables (release packages)" OFF)
 
 # Third-party dependencies: vcpkg toolchain, triplet and manifest features (ADR-0015).
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/GrimVcpkg.cmake")
@@ -42,6 +46,14 @@ if(GRIM_GFX_BACKEND STREQUAL "")
         set(GRIM_GFX_BACKEND "D3D11" CACHE STRING "" FORCE)
     else()
         set(GRIM_GFX_BACKEND "GL" CACHE STRING "" FORCE)
+    endif()
+endif()
+
+if(GRIM_STATIC_RUNTIME)
+    # Before any target exists: the runtime choice applies to every executable and library.
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    if(NOT MSVC)
+        add_link_options(-static-libstdc++ -static-libgcc)
     endif()
 endif()
 
@@ -101,4 +113,4 @@ if(GRIM_BUILD_TESTS)
     add_subdirectory(tests)
 endif()
 
-message(STATUS "Grimoire: vcpkg=${GRIM_VCPKG} triplet=${VCPKG_TARGET_TRIPLET} backend=${GRIM_GFX_BACKEND} client=${GRIM_BUILD_CLIENT} tools=${GRIM_BUILD_TOOLS} tests=${GRIM_BUILD_TESTS} tracy=${GRIM_TRACY} sanitize='${GRIM_SANITIZE}' coverage=${GRIM_COVERAGE} fuzz=${GRIM_FUZZ} gfx_validation=${GRIM_GFX_VALIDATION}")
+message(STATUS "Grimoire: vcpkg=${GRIM_VCPKG} triplet=${VCPKG_TARGET_TRIPLET} backend=${GRIM_GFX_BACKEND} client=${GRIM_BUILD_CLIENT} tools=${GRIM_BUILD_TOOLS} tests=${GRIM_BUILD_TESTS} tracy=${GRIM_TRACY} sanitize='${GRIM_SANITIZE}' coverage=${GRIM_COVERAGE} fuzz=${GRIM_FUZZ} gfx_validation=${GRIM_GFX_VALIDATION} static_runtime=${GRIM_STATIC_RUNTIME}")

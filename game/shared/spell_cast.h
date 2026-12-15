@@ -37,6 +37,7 @@
 //   drift_index              casts into the drift pattern (reset when the drift has recovered)
 //   burst_remaining          casts left in the current burst
 //   flags                    SpellStateFlags
+//   zoom                     zoom level of the held item (alt `action zoom`; 0 = not zoomed)
 #pragma once
 
 #include "engine/core/rng.h"
@@ -53,6 +54,7 @@ inline constexpr u32 kMaxSpellShots = kMaxPellets;    // shots one command can p
 inline constexpr u32 kMaxCastsPerStep = 4;            // casts per command (intervals shorter than a tick)
 inline constexpr f32 kAccurateSpeedFraction = 0.34f;  // PROJECT_PLAN 7.6 accurate-speed threshold
 inline constexpr f32 kWalkSpreadMargin = 0.10f;       // walk state up to (walk_scale + margin) x item speed
+inline constexpr f32 kAccurateSpeedTolerance = 0.5f;  // D-14: u/s above the threshold that still count as accurate
 inline constexpr f32 kViewKickRecovery = 10.0f;       // deg/s for view_kick items without a drift pattern
 inline constexpr u8 kSpellNoHeld = 0xFF;
 
@@ -99,6 +101,7 @@ struct SpellShot {
     u32 command_number = 0;
     u32 predict_id = 0;  // spell_predict_id(command_number, slot)
     f32 spread = 0.0f;   // degrees used
+    f32 power = 1.0f;    // draw casts: 0 at the minimum draw .. 1 at a full draw (others 1)
     Vec3 origin;         // eye
     Vec3 dir;            // unit, spread and drift applied
     Vec3 aim;            // unit, drift applied, no spread (tracers, debugging)
@@ -144,10 +147,18 @@ void spell_step(const SpellStepParams& params, const SpellCaster& caster, const 
 // Movement state for the spread table (PROJECT_PLAN 7.6): Air when not on
 // the ground (or on a ladder / swimming: Run); Crouch when crouched and at
 // most the accurate speed; Stand at <= 34 % of the item speed; Walk up to
-// (walk_scale + 0.10) x item speed; Run above.
+// (walk_scale + 0.10) x item speed; Run above. The accurate-speed comparison
+// has a +0.5 u/s tolerance (D-14), so crouch-walking (exactly 34 %) is accurate.
 SpellMoveState spell_move_state(const PmoveState& pm, f32 item_speed, const MoveVars& vars);
-// Spread cone half-angle (degrees) of a cast in a state.
-f32 spell_spread(const CastDef& cast, SpellMoveState state, bool first_cast);
+// Spread cone half-angle (degrees) of a cast in a state; `zoomed` uses the
+// cast's spread_zoomed table when it has one.
+f32 spell_spread(const CastDef& cast, SpellMoveState state, bool first_cast, bool zoomed = false);
+// Hold-to-release casts: charge-ups (charge_time) and draws (draw.time).
+inline bool spell_cast_is_charged(const CastDef& c) { return c.charge_time > 0.0f || c.draw.time > 0.0f; }
+// Draw power of a release after `held_ticks` (0 at the minimum draw, 1 at a full draw).
+f32 spell_draw_power(const DrawDef& draw, u32 held_ticks);
+// The zoom magnification of the held item's alt cast at `zoom` (1 = not zoomed).
+f32 spell_zoom_factor(const ItemSpellDef& def, u8 zoom);
 // Uniform direction inside a cone of half-angle `spread_deg` around `forward`
 // (det_* trigonometry; consumes two numbers from `rng`).
 Vec3 spell_spread_dir(Vec3 forward, Vec3 right, Vec3 up, f32 spread_deg, grim::Rng& rng);

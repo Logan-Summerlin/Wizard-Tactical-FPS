@@ -1,0 +1,5 @@
+item ward_hood { slot equipment side both cost 1000 upgrade_cost 350 ward_points 100 }
+item sigil { slot equipment side wardens cost 400 seal_time 5.0 }
+item scroll { slot utility side both cost 300 max_carry 2 }
+item rift_seed { slot objective side covenant cost 0 move_speed 250 droppable true }
+item bad { slot nowhere side nobody cost -5 max_carry 0 upgrade_cost 99999999 kill_reward -1 seal_time -3 }

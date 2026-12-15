@@ -64,6 +64,21 @@ enum EntityEffectBits : u16 {
     kEfOnLadder = 1u << 11,
 };
 
+// Game-mode presentation bits (EntityState::mode_bits).
+enum EntityModeBits : u16 {
+    kMbSpottedByCovenant = 1u << 0,  // a living Covenant player sees this entity (radar spotting)
+    kMbSpottedByWardens = 1u << 1,   // a living Warden sees it
+    kMbSeedCarrier = 1u << 2,        // characters: carries the Rift Seed (glow)
+    kMbZoomGlint = 1u << 3,          // characters: zoomed with a glinting scope (Void Lance)
+    kMbChannelling = 1u << 4,        // characters: planting or sealing
+    kMbRiftPlanted = 1u << 5,        // the Rift Seed entity is a planted Rift (light, pulse)
+};
+// The spotted bit a team's sight sets.
+constexpr u16 mode_bit_spotted_by(u8 team) {
+    return team == kTeamCovenant ? static_cast<u16>(kMbSpottedByCovenant)
+                                 : (team == kTeamWardens ? static_cast<u16>(kMbSpottedByWardens) : u16{0});
+}
+
 // Solid kinds for client-side prediction of collisions with other entities.
 enum class SolidKind : u8 {
     None = 0,       // not solid
@@ -98,8 +113,8 @@ struct EntityState {
     u8 duck_frac = 0;    // characters: PmoveState::duck_amount as unorm8
     u8 item_slot = 0;    // characters: held inventory index + 1 (0 none)
     u16 held_item = 0;   // characters: ItemTable id + 1 of the held item (0 none)
-    u16 pad0 = 0;
-    Trajectory pos;  // projectiles/movers: authoritative trajectory (Stationary otherwise)
+    u16 mode_bits = 0;   // EntityModeBits (game modes: spotting, the Rift Seed, zoom glint)
+    Trajectory pos;      // projectiles/movers: authoritative trajectory (Stationary otherwise)
 };
 static_assert(std::is_trivially_copyable_v<EntityState>, "EntityState must be POD");
 static_assert(std::is_standard_layout_v<EntityState>, "EntityState must be standard layout");
@@ -134,8 +149,39 @@ struct PlayerSpellState {
     u16 drift_index = 0;  // casts into the drift pattern
     u8 burst_remaining = 0;
     u8 flags = 0;  // spell-system defined
+    u8 zoom = 0;   // zoom level of the held item (0 = not zoomed; index + 1 into its zoom_levels)
+    u8 pad0 = 0;
+    u16 pad1 = 0;
 };
 static_assert(std::is_trivially_copyable_v<PlayerSpellState>, "PlayerSpellState must be POD");
+
+// Player restrictions and objective state set by a game mode
+// (PlayerComponent::mode_flags, replicated in PlayerState::mode_flags).
+enum PlayerModeFlags : u16 {
+    kModeFrozen = 1u << 0,    // freeze time: movement input is ignored (looking is allowed)
+    kModeNoCast = 1u << 1,    // casting is disabled (freeze, countdown, halftime, match end)
+    kModeRooted = 1u << 2,    // channelling (plant / Seal): movement input is ignored
+    kModeCanBuy = 1u << 3,    // the player may buy now (phase, buy zone, alive)
+    kModeHasSigil = 1u << 4,  // carries a Sealing Sigil
+    kModePlanting = 1u << 5,
+    kModeSealing = 1u << 6,
+    kModeReady = 1u << 7,  // warmup ready-up
+};
+
+// What the mode flags take away from a command, applied by the server before
+// it runs the command and by client prediction alike: frozen and rooted
+// players do not move or jump (they may look and crouch), rooted players do
+// not switch items, and casting is off with kModeNoCast.
+inline void usercmd_apply_mode_flags(UserCmd& cmd, u16 mode_flags) {
+    if (mode_flags & (kModeFrozen | kModeRooted)) {
+        cmd.forward = 0;
+        cmd.side = 0;
+        cmd.up = 0;
+        cmd.buttons = static_cast<u16>(cmd.buttons & ~kButtonJump);
+    }
+    if (mode_flags & kModeRooted) cmd.item_select = 0;
+    if (mode_flags & kModeNoCast) cmd.buttons = static_cast<u16>(cmd.buttons & ~(kButtonCast | kButtonAlt));
+}
 
 // The local player's full predicted state (snapshot "local player" block,
 // PROJECT_PLAN 8.4). 4-byte aligned, no implicit padding.
@@ -167,10 +213,15 @@ struct PlayerState {
     u16 deaths = 0;
     u16 pad = 0;
     PlayerSpellState spell;
+    // Game modes (Sunder): gold, PlayerModeFlags, scoreboard assists.
+    u16 gold = 0;
+    u16 mode_flags = 0;
+    u16 assists = 0;
+    u16 pad2 = 0;
 };
 static_assert(std::is_trivially_copyable_v<PlayerState>, "PlayerState must be POD");
 static_assert(std::is_standard_layout_v<PlayerState>, "PlayerState must be standard layout");
-static_assert(sizeof(PlayerSpellState) == 64, "PlayerSpellState: explicit padding only");
-static_assert(sizeof(PlayerState) == 308, "PlayerState: explicit padding only");
+static_assert(sizeof(PlayerSpellState) == 68, "PlayerSpellState: explicit padding only");
+static_assert(sizeof(PlayerState) == 320, "PlayerState: explicit padding only");
 
 }  // namespace game

@@ -4,7 +4,10 @@
 // Without a map it shows the title scene (app_scene.cpp).
 //
 // Command line:
-//   -basedir <dir>       content root (default <exe_dir>/../base)
+//   -basedir <dir>       content root (default <exe_dir>/base, else
+//                        <exe_dir>/../base: a package, then a build tree)
+//   -version             finds the game data, prints the version and build id
+//                        and exits (no window; release smoke tests)
 //   -userdir <dir>       writable user directory (default SDL pref path)
 //   -dev                 developer mode (fs hot reload)
 //   -width N -height N   window size (sets vid_width / vid_height)
@@ -25,6 +28,11 @@
 //                        GRIM_GFX_VALIDATION builds; engine/render/render.h)
 //   -gfxstrict           exit code 3 when any graphics validation error was
 //                        counted (r_gfx_selftest triggers one)
+// Start-up configs: default.cfg, config.cfg (the user's saved settings),
+// autoexec.cfg; playtest.cfg after the client is up when the command line
+// has no +commands and no -benchmap (see queue_command_line). The build id
+// (GAME_BUILD_ID, CMake's SPELLSTRIKE_BUILD_ID, docs/design/packaging.md) is
+// in the log, the `version` command and the window title.
 // Console: `map <name>` starts a local game (game/client/cl_main.h lists the
 // client commands, game/client/cl_freecam.h the free camera and benchmark
 // ones), `fs_adddir <dir>` (mount another game directory at run time).
@@ -55,9 +63,18 @@
 #include "engine/render/world.h"
 #include "game/client/cl_main.h"
 
+// Build id of a playtest package (<milestone>-<date>-<short commit>, MVP_PLAN
+// 7.1); apps/CMakeLists.txt always defines it, the fallback serves syntax-only
+// checks (tools/ci/mingw_check.py).
+#ifndef GAME_BUILD_ID
+#define GAME_BUILD_ID "dev"
+#endif
+
 namespace {
 
 using namespace grim;
+
+constexpr const char* kBuildId = GAME_BUILD_ID;
 
 // Project identity (game.gdf, engine/core/project.h, ADR-0016). This host runs
 // one project; the built-in name is used until the manifest has been read and
@@ -76,10 +93,19 @@ void cmd_quit(const CmdArgs& args) {
     g_quit = true;
 }
 
+// "Spellstrike 0.1.0 (build m1-20261215-ab12cd3)": the log, the `version`
+// command, the window title and the console overlay all show this string, so
+// a bug report names its build.
+void format_version(char* out, usize cap) {
+    str_format(out, cap, "%s %s (build %s)", g_project.name.c_str(), g_project.version.c_str(), kBuildId);
+}
+
 void cmd_version(const CmdArgs& args) {
     GRIM_UNUSED(args);
-    log_info("%s %s (Grimoire, engine API %u)  %s", g_project.name.c_str(), g_project.version.c_str(),
-             kEngineApiVersion, render_initialized() ? render_description() : "");
+    char version[128];
+    format_version(version, sizeof(version));
+    log_info("%s, Grimoire engine API %u  %s", version, kEngineApiVersion,
+             render_initialized() ? render_description() : "");
 }
 
 void cmd_fs_adddir(const CmdArgs& args) {
@@ -190,6 +216,30 @@ bool init_platform() {
 }
 
 // --- filesystem and project manifest ----------------------------------------
+
+// The fatal message when the base directory is missing: the folder(s) the
+// client looked in, so a player can see what is wrong with the extracted
+// folder.
+void report_missing_game_data(const Error& error) {
+    TextBuilder msg(MemTag::Temp);
+    msg.append("Could not find the game data (the base folder).\n\n");
+    char exe_dir[kFsMaxRealPath];
+    if (const char* base_dir = cmdline_value("-basedir")) {
+        msg.appendf("Looked in (-basedir):\n  %s\n", base_dir);
+    } else if (fs_executable_dir(exe_dir, sizeof(exe_dir))) {
+        msg.append("Looked in:\n");
+        char candidate[kFsMaxRealPath];
+        for (u32 i = 0; i < kFsBaseDirCandidates; ++i) {
+            if (fs_base_dir_candidate(exe_dir, i, candidate, sizeof(candidate))) msg.appendf("  %s\n", candidate);
+        }
+    }
+    msg.appendf(
+        "\nExtract the whole archive and keep the base folder next to the game, or start it with "
+        "-basedir <folder>.\n(%s)",
+        error.message);
+    fatal(msg.c_str());
+}
+
 // The base directory and -game first, then game.gdf (the project's
 // identity; a -game directory may override it), then the user directory
 // it names, mounted on top as before.
@@ -198,9 +248,7 @@ bool mount_game_data() {
     fs_config.base_dir = cmdline_value("-basedir");
     fs_config.dev_mode = cmdline_has("-dev");
     if (Status st = fs_init(fs_config); !st) {
-        char msg[512];
-        str_format(msg, sizeof(msg), "Could not find the game data: %s\n(use -basedir <path>)", st.error().message);
-        fatal(msg);
+        report_missing_game_data(st.error());
         platform_shutdown();
         return false;
     }
@@ -235,8 +283,26 @@ bool load_project() {
     }
     platform_set_app_name(g_project.name.c_str());
     platform_set_user_dir_name(g_project.user_dir.c_str());
-    log_info("%s %s (Grimoire engine, API %u)", g_project.name.c_str(), g_project.version.c_str(), kEngineApiVersion);
     return true;
+}
+
+// "Spellstrike 0.1.0 (build m1-...), Grimoire engine API 1": the first line
+// of the log file, so a bug report names its build.
+void log_version() {
+    char version[128];
+    format_version(version, sizeof(version));
+    log_info("%s, Grimoire engine API %u", version, kEngineApiVersion);
+}
+
+// -version: finds the game data, logs the version line and exits without SDL
+// or a window, so it also works on a headless machine.
+int run_version_query() {
+    if (!mount_game_data()) return 1;
+    if (!load_project()) return 1;
+    log_version();
+    fs_shutdown();
+    memory_shutdown();
+    return 0;
 }
 
 // Mounts the project's user directory on top of the game data and opens the
@@ -253,6 +319,7 @@ void mount_user_dir() {
     char log_name[48];
     str_format(log_name, sizeof(log_name), "%s.log", g_project.id.c_str());
     if (fs_user_path(log_name, log_path, sizeof(log_path), true)) log_open_file(log_path);
+    log_version();
     log_info("base dir %s, user dir %s", fs_base_dir(), fs_user_dir() ? fs_user_dir() : "(none)");
 }
 
@@ -274,8 +341,10 @@ void run_startup_configs() {
 
 // --- window and renderer -----------------------------------------------
 bool create_window_and_renderer() {
+    char title[128];
+    format_version(title, sizeof(title));
     WindowDesc desc;
-    desc.title = g_project.name.c_str();
+    desc.title = title;
     desc.width = vid_width.i();
     desc.height = vid_height.i();
     desc.mode = window_mode_from_cvar();
@@ -308,9 +377,10 @@ app::SceneFonts init_fonts_and_title_scene(ConsoleHost* console) {
     FontHandle con_font = font_load("fonts/ShareTechMono-Regular.ttf", con_size);
     FontHandle classic_font = font_load("fonts/PressStart2P-Regular.ttf", 8.0f, FONT_PIXEL);
     char version[128];
-    str_format(version, sizeof(version), "%s %s  %s", g_project.name.c_str(), g_project.version.c_str(),
-               render_backend_name());
-    console->init_overlay(con_font, 1.0f, version);
+    format_version(version, sizeof(version));
+    char overlay[160];
+    str_format(overlay, sizeof(overlay), "%s  %s", version, render_backend_name());
+    console->init_overlay(con_font, 1.0f, overlay);
 
     app::SceneFonts fonts;
     fonts.ui = con_font;
@@ -345,18 +415,20 @@ void init_game_client(const app::SceneFonts& fonts) {
 }
 
 // Queues what the command line asks the running client to do: +commands and
-// the -benchmap benchmark.
+// the -benchmap benchmark. A command line that asks for neither runs
+// playtest.cfg instead: what a playtest package does when started with no
+// arguments (tools/package.py writes it into the package's base/; build trees
+// have none, so render and smoke tests and developers never get it). Until
+// the main menu exists (MVP M4) it loads a map with bots.
 void queue_command_line() {
     // +commands run after the configs.
-    {
-        TextBuilder plus(MemTag::Temp);
-        cmdline_plus_commands(plus);
-        if (!plus.empty()) cbuf_add_text(plus.view(), CmdSource::CommandLine);
-    }
+    TextBuilder plus(MemTag::Temp);
+    cmdline_plus_commands(plus);
+    if (!plus.empty()) cbuf_add_text(plus.view(), CmdSource::CommandLine);
 
-    if (const char* benchmap = cmdline_value("-benchmap")) {
-        game::cl_queue_cmdline_benchmark(benchmap, static_cast<f32>(cmdline_int("-benchseconds", 30)));
-    }
+    const char* benchmap = cmdline_value("-benchmap");
+    if (benchmap) game::cl_queue_cmdline_benchmark(benchmap, static_cast<f32>(cmdline_int("-benchseconds", 30)));
+    if (plus.empty() && !benchmap) exec_config("playtest.cfg", false);
 }
 
 // -benchframes N: allocates the sample buffer (freed at shutdown).
@@ -398,9 +470,13 @@ void pump_events(ConsoleHost* console, bool* relative) {
             default: break;
         }
         if (console->handle_event(e)) continue;
+        // The game's menus (the buy menu) see keys before the binds.
+        const bool key = e.type == EventType::KeyDown || e.type == EventType::KeyUp;
+        if (key && !e.repeat && game::cl_key_event(e.key, e.type == EventType::KeyDown, e.x, e.y)) continue;
         if (e.type == EventType::KeyDown && !e.repeat) app::binds_key_event(e.key, true);
         if (e.type == EventType::KeyUp) app::binds_key_event(e.key, false);
         if (e.type == EventType::MouseMotion && *relative) game::cl_mouse_motion(e.dx, e.dy);
+        if (e.type == EventType::MouseMotion && !*relative) game::cl_mouse_position(e.x, e.y);
     }
     // Mouse look while a map is shown and the console is closed.
     const bool want_relative = game::cl_wants_mouse() && !console->is_open();
@@ -516,6 +592,8 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "%s: memory initialisation failed\n", kProjectName);
         return 1;
     }
+
+    if (cmdline_has("-version")) return run_version_query();
 
     // The console scrollback first, so every start-up message is captured.
     ConsoleHost console;

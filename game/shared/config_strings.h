@@ -33,22 +33,25 @@ inline constexpr u32 kCsMaxLightStyles = 64;
 inline constexpr u32 kCsMaxItems = 64;
 
 enum ConfigStringIndex : u32 {
-    kCsVersion = 0,       // "spellstrike sim <kGameSimVersion>"
-    kCsMapName = 1,       // map name ("ashford_gb")
-    kCsMapChecksum = 2,   // .gbsp source checksum, 16 hex digits
-    kCsMode = 3,          // rules module ("sandbox")
-    kCsMapTitle = 4,      // worldspawn "message"
-    kCsSky = 5,           // info_map_params skyname
-    kCsFog = 6,           // "r g b start end" from info_map_params
-    kCsPalette = 7,       // info_map_params palette
-    kCsRoundTime = 8,     // info_map_params roundtime
-    kCsGameReserved = 9,  // 9..15 free for modes
+    kCsVersion = 0,        // "spellstrike sim <kGameSimVersion>"
+    kCsMapName = 1,        // map name ("ashford_gb")
+    kCsMapChecksum = 2,    // .gbsp source checksum, 16 hex digits
+    kCsMode = 3,           // rules module ("sandbox")
+    kCsMapTitle = 4,       // worldspawn "message"
+    kCsSky = 5,            // info_map_params skyname
+    kCsFog = 6,            // "r g b start end" from info_map_params
+    kCsPalette = 7,        // info_map_params palette
+    kCsRoundTime = 8,      // info_map_params roundtime
+    kCsModeState = 9,      // game mode HUD state (Sunder: sunder_hud_encode)
+    kCsGameReserved = 10,  // 10..15 free for modes
     kCsModels = 16,
     kCsSounds = kCsModels + kCsMaxModels,
     kCsFx = kCsSounds + kCsMaxSounds,
-    kCsLightStyles = kCsFx + kCsMaxFx,                // pattern per style 0..63 ("" = lightstyles.gdf default)
-    kCsPlayers = kCsLightStyles + kCsMaxLightStyles,  // "name\team\flags" per player slot ("" = empty slot)
-    kCsItems = kCsPlayers + kMaxPlayers,              // item name per ItemTable id + 1
+    kCsLightStyles = kCsFx + kCsMaxFx,  // pattern per style 0..63 ("" = lightstyles.gdf default)
+    // "name\team\bot" per player slot ("" = empty slot); Sunder appends the scoreboard:
+    // "\kills\deaths\assists\gold\mvps\alive".
+    kCsPlayers = kCsLightStyles + kCsMaxLightStyles,
+    kCsItems = kCsPlayers + kMaxPlayers,  // item name per ItemTable id + 1
     kCsCount = kCsItems + kCsMaxItems,
 };
 

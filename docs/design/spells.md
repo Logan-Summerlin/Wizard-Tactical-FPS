@@ -1,4 +1,4 @@
-# Spell system (Phase 1, Spike D)
+# Spell system (Phase 1 Spike D, MVP M2)
 
 Data-driven spells composed from C++ effect primitives (PROJECT_PLAN 10,
 [ADR-0010](../adr/ADR-0010-data-driven-spells.md)). This document describes
@@ -74,9 +74,13 @@ name, so ids line up). Per item: `school` (-> `DamageType`), `resource`
   projectile (speed, gravity, radius, lifetime, splash, breaks), on_hit
   (status / decal / fx / sound), on_water electrify, cone pellets, and the
   cosmetics (cast_fx, cast_sound with far layer, loop/impact/hit sounds,
-  impact_fx, decal, projectile_fx, dlight, tracer). Later-phase keys (thrown,
-  field, beam chain, zoom...) are accepted silently; anything else warns with
-  `file:line`.
+  impact_fx, decal, projectile_fx, dlight, tracer). Since MVP M2 also the
+  **draw** block (`draw { time min_time speed_min damage_min }`, Hunter's
+  Longbow and Greater Fireball), the **zoom** action (`alt_cast { action zoom
+  zoom_levels [ 2.5 6.0 ] glint true }`), `spread_zoomed` and the item's
+  `move_speed_zoomed`. Later-phase keys (thrown, field, beam chain...) are
+  accepted silently; anything else warns with `file:line`. `defc defs`
+  checks the same files against `content/defs/defschema.gdf` (section 3.1).
 * **Robustness.** Only a GDF syntax error fails the load. Malformed or
   out-of-range numbers warn and fall back or clamp (each key has a range),
   unknown deliveries drop the cast, unknown drift names resolve to none,
@@ -89,6 +93,21 @@ name, so ids line up). Per item: `school` (-> `DamageType`), `resource`
   and the storm drift; a test asserts `item_hash()` equality with
   `content/defs/items.gdf`. `sim_hash()` covers every simulation value (for
   demos/netcode).
+
+### 3.1 Typed checks and reload
+
+`defc defs content/defs/defschema.gdf <files> [--werror]` (run by
+`dev.py validate`) checks `items.gdf`, `fx.gdf` and the material files
+against a typed schema: known keys per block, value types, ranges and
+enumerations, with `file:line` messages ([entity-schema.md](entity-schema.md)
+7). It is the authoring check; the runtime loader stays tolerant (warn and
+fall back).
+
+`reload_defs` (cheat, `sv_cheats 1`) re-reads `defs/items.gdf` into the
+running game: the item list must stay the same (ids are in inventories and
+config strings), numbers and cosmetics change at once
+(`sv_reload_definitions`); refused while a demo records. A broken file keeps
+the old definitions. `give <item>` (cheat) puts any item in the hand.
 
 ## 4. The cast step (`spell_step`)
 
@@ -111,9 +130,12 @@ Order per command:
 3. **Manual recharge** (`kButtonRecharge`) and, below, **auto recharge** when
    empty once the refire time has passed.
 4. **Bursts** (`burst`, `burst_interval`): each cast spends charges.
-5. **Charge-up casts** (`charge_time`, Greater Fireball): hold to charge
+5. **Charge-up and draw casts.** A charge-up (`charge_time`): hold to charge
    (`kEfSpellCharging` telegraph bit), release after the time to cast,
-   release early to cancel.
+   release early to cancel. A draw (`draw.time`, PROJECT_PLAN 9.7, D-20):
+   release from `draw.min_time` on; `ShotResult::power` grows linearly from
+   0 at the minimum to 1 at a full draw, scaling damage from `damage_min`
+   and speed from `speed_min` to the full values (`spell_draw_power`).
 6. **Triggers**: primary before alt; automatic casts repeat while held,
    others need a new press. Cast time = max(press, next cast time), where the
    press is `tick*256 + fire_fraction` on the command the button goes down.
@@ -121,10 +143,18 @@ Order per command:
 7. **Drift recovery** at `recovery` deg/s once the refire time passed and no
    cast happened.
 
+**Zoom** (Void Lance 2.5x / 6x, Longbow 2x): each alt press of a deployed
+item with a zoom action steps `PlayerSpellState::zoom` to the next level,
+then back to 0; an item switch or a recharge takes the scope down. Zoomed
+casts use `spread_zoomed`, the holder moves at `move_speed_zoomed`, the
+client divides the FOV by `spell_zoom_factor`, and a `glint` item sets
+`kMbZoomGlint` so others see a scope glint (`zoom_glint` fx).
+
 Each cast: spend `charges_used`; movement state from the caster
 (`spell_move_state`: Air off the ground; Crouch when crouched at <= 34 % of
 the item speed; Stand at <= 34 %; Walk up to (walk_scale + 0.10) x item
-speed; Run above); **first-cast accuracy** when standing or crouching and the
+speed; Run above; every threshold has a +0.5 u/s tolerance so exactly 34 %,
+the crouch-walk speed, is accurate: D-14); **first-cast accuracy** when standing or crouching and the
 last cast was at least `first_cast.idle_time` ago; spread cone sampled
 uniformly over the disk with `spell_rng(seed, slot, command_number)`
 (PROJECT_PLAN 10.5); aim = view angles + Arcane Drift + Shock flinch. The
@@ -264,10 +294,12 @@ spell id (item x 2 + cast). Player telegraphs: `kEfSpellCharging`,
    fields, summons, zoom) becomes a new primitive in `sv_combat` + a delivery
    in `spell_step`, reviewed as code (ADR-0010).
 
-## 9. Known limits (Phase 1)
+## 9. Known limits
 
-Beam, Thrown, AreaField, Summon, Barrier, Blink, Familiar, Reveal and zoom
-are parsed but not executed; Chill does not stack; burn kill credit uses the
-burn's recorded attacker; slow projectiles get no latency catch-up yet;
-`next_cast_tick` in sub-ticks wraps after 72 hours of one map; dummies take
-statuses only as Burn; definitions are not hot-reloaded (reload the map).
+Beam, Thrown, AreaField, Summon, Barrier, Blink, Familiar and Reveal are
+parsed but not executed (Chain Lightning's beam and the utilities: MVP M6
+and later; the buy menu shows them as not yet available); Chill does not
+stack; burn kill credit uses the burn's recorded attacker; slow projectiles
+get no latency catch-up yet; `next_cast_tick` in sub-ticks wraps after 72
+hours of one map; dummies take statuses only as Burn; `defc defs` checks
+types and ranges, not that referenced sounds, effects and models exist.

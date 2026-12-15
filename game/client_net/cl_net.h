@@ -233,6 +233,9 @@ public:
     // One client frame at local time `now` (seconds, from config.clock or
     // time_seconds). `input` may be null (no commands are generated).
     void update(f64 now, CmdSource* input);
+    // Sends a player command line to the server ("buy fog_scroll"; kClcCommand,
+    // reliable). False when not in the game or the line is invalid.
+    bool send_command(std::string_view line);
 
     // -- State --------------------------------------------------------------------------------------
     NetClientState state() const { return state_; }

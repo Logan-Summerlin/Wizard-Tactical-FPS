@@ -59,7 +59,10 @@ enum class GameEventType : u8 {
     LightStyle,
     Use,
     Message,
-    Spell,  // reserved for the spell system (Spike D)
+    Spell,       // reserved for the spell system (Spike D)
+    ItemPickup,  // entity = the player, id = item id + 1, position = where it lay
+    ItemDrop,    // entity = the player, other = the dropped entity, id = item id + 1
+    Mode,        // game-mode announcement: flags = ModeEventKind, entity / other / id / iparam per kind (sunder.h)
     Count
 };
 

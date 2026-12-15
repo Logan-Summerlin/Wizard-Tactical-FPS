@@ -87,9 +87,9 @@ TEST_CASE_FIXTURE(InputFixture, "cl_input: a tap shorter than a command tick sti
     CHECK((c.buttons & (kButtonJump | kButtonCast)) == 0);
 }
 
-TEST_CASE_FIXTURE(InputFixture, "cl_input: item selection is momentary") {
+TEST_CASE_FIXTURE(InputFixture, "cl_input: item selection is momentary; keys 1-5 choose an item class") {
     run("slot2");
-    CHECK(build(input, client).item_select == 2);
+    CHECK(build(input, client).item_select == item_select_for_slot(ItemSlot::Secondary));
     CHECK(build(input, client).item_select == 0);
     run("invnext");
     CHECK(build(input, client).item_select == kItemSelectNext);
@@ -98,7 +98,11 @@ TEST_CASE_FIXTURE(InputFixture, "cl_input: item selection is momentary") {
     run("lastinv");
     CHECK(build(input, client).item_select == kItemSelectLast);
     run("slot1; slot4");  // the newest request wins
-    CHECK(build(input, client).item_select == 4);
+    CHECK(build(input, client).item_select == item_select_for_slot(ItemSlot::Utility));
+    run("slot5");
+    CHECK(build(input, client).item_select == item_select_for_slot(ItemSlot::Objective));
+    run("slot7");  // 6-8: an inventory index
+    CHECK(build(input, client).item_select == 7);
 }
 
 TEST_CASE_FIXTURE(InputFixture, "cl_input: disabled input sends only the view angles") {

@@ -61,9 +61,12 @@ ctest --preset linux-gcc -j 4
 
 Other presets: `linux-clang`, `linux-asan` (ASan + UBSan), `linux-server`
 (dedicated server and tools only, no SDL3), `linux-debug` (graphics
-validation on by default), `linux-release`, `linux-profile` (Tracy, frame
+validation on by default), `linux-release` (C++ runtime linked in, for
+packages), `linux-profile` (Tracy, frame
 pointers), `linux-tsan`, `linux-coverage`, `linux-fuzz` (Clang 18), `dev`
-(linux-gcc with ccache) and `windows-msvc` (triplet `x64-windows-static-md`):
+(linux-gcc with ccache), `windows-msvc` (triplet `x64-windows-static-md`)
+and `windows-release` (static runtime, triplet `x64-windows-static`, client
+without a console window; ADR-0020):
 
 ```powershell
 python tools/fetch_tools.py --only vcpkg
@@ -95,6 +98,10 @@ demos into `build/linux-gcc/base` (`--pack` also writes `pak0.gpk`). The
 build/linux-gcc/bin/spellstrike -basedir build/linux-gcc/base +map ashford_gb
 ```
 
+Without `-basedir` the client uses `base/` next to the executable, else
+`<build>/base` (`build/linux-gcc/bin/spellstrike +map ashford_gb` works too).
+`spellstrike -version` prints the version and build id and exits.
+
 Maps: `gb_box`, `ashford_gb`, `lab_movement`, `spike_d`. Keys (default.cfg):
 WASD, SPACE jump, CTRL crouch, SHIFT walk, MOUSE1 cast, MOUSE2 alt cast, R
 recharge, 1–5 items, Q last item, ` console. Useful console commands:
@@ -119,7 +126,26 @@ build/linux-gcc/bin/spike_netsim --clients 10 --seconds 30 --lag 50 --loss 2
 `modelview` (models and effects), `movelab` (movement lab), `grimc`, `texc`,
 `modelc`, `pakc`.
 
-## 5. Checks
+## 5. Playtest package
+
+A downloadable package (the client, the dedicated server, `base/pak0.gpk`,
+`PLAYTEST.md`, licences; [docs/design/packaging.md](docs/design/packaging.md))
+from a `linux-release` build and content built with `--pack`:
+
+```bash
+cmake --preset linux-release -DSPELLSTRIKE_BUILD_ID=$(python3 tools/package.py --print-version)
+cmake --build --preset linux-release -j 4 --target spellstrike spellstrike_ds texc modelc grimc pakc
+python3 tools/build_content.py --bin build/linux-release/bin --out build/linux-release/base -j 4 --pack
+python3 tools/package.py --build build/linux-release --content build/linux-release/base --out dist
+```
+
+This writes `dist/SPELLSTRIKE-mvp-<build id>-linux-x64.tar.gz` and its
+`.sha256`; `python3 tools/ci/package_smoke.py --package dist/SPELLSTRIKE`
+(under `xvfb-run`) tests the staged folder. On Windows use the
+`windows-release` preset (static runtime, no console window) and
+`--config Release`. The `release` workflow does both on an `mvp-*` tag.
+
+## 6. Checks
 
 `python3 tools/dev.py <task>` runs any check the way CI does (`lint`, `test`,
 `test-sanitize`, `test-tsan`, `test-render`, `test-replay`, `test-fuzz`,

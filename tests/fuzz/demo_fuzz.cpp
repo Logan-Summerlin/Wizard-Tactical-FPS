@@ -114,6 +114,7 @@ bool ops_equal(const DemoOp& a, const DemoOp& b) {
         case DemoOpType::Cheats: return a.slot == b.slot && a.cheats == b.cheats;
         case DemoOpType::TickEnd: return a.hash == b.hash;
         case DemoOpType::FireTargets: return a.name == b.name;
+        case DemoOpType::PlayerAction: return a.slot == b.slot && a.action == b.action && a.arg == b.arg;
         case DemoOpType::End: return a.tick_count == b.tick_count && a.hash == b.hash;
         case DemoOpType::None: return true;
     }
@@ -132,6 +133,7 @@ void write_op(DemoWriter& w, const DemoOp& op) {
         case DemoOpType::TickEnd: w.tick_end(op.hash); break;
         case DemoOpType::KillPlayer: w.kill_player(op.slot); break;
         case DemoOpType::FireTargets: w.fire_targets(op.name.view()); break;
+        case DemoOpType::PlayerAction: w.player_action(op.slot, op.action, op.arg); break;
         case DemoOpType::End:
         case DemoOpType::None: break;
     }

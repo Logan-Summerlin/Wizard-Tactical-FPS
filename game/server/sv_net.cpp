@@ -373,7 +373,7 @@ void handle_begin(NetServerState& s, SvClient& c, const u8* data, u32 size) {
             drop_client(s, c, kNetGameDisconnectWorldFull, "server is full (sv_maxplayers)");
             return;
         }
-        c.slot = w.add_player(c.name.view(), kTeamNone, false);
+        c.slot = w.add_player(c.name.view(), sv_join_team(), false);
         if (c.slot < 0) {
             drop_client(s, c, kNetGameDisconnectWorldFull, "no free player slot");
             return;
@@ -464,6 +464,19 @@ void handle_move(NetServerState& s, SvClient& c, const u8* data, u32 size) {
     for (u32 i = 0; i < p.count; ++i) insert_cmd(s, c, p.cmds[i], tick);
 }
 
+// A player command (kClcCommand: buy, sell, drop, give, ready) for the client's own player.
+void handle_command(NetServerState& s, SvClient& c, const u8* data, u32 size) {
+    NetClientCommand cmd;
+    if (!net_read_client_command(data, size, &cmd)) {
+        drop_client(s, c, kNetGameDisconnectBadMessage, "malformed command");
+        return;
+    }
+    if (c.state != ClientState::Active || cmd.gamestate_id != c.gamestate_id || c.slot < 0 || !s.world) return;
+    if (!sv_player_command(static_cast<u32>(c.slot), cmd.text.view())) {
+        grim::log_debug("net: client %u command '%s' refused", c.index, cmd.text.c_str());
+    }
+}
+
 void handle_message(NetServerState& s, SvClient& c, const grim::NetMessage& m) {
     switch (m.type) {
         case grim::NetMessageType::ClientHello: {
@@ -503,6 +516,7 @@ void handle_message(NetServerState& s, SvClient& c, const grim::NetMessage& m) {
             if (m.size == 0) return;
             switch (m.data[0]) {
                 case kClcBegin: handle_begin(s, c, m.data, m.size); return;
+                case kClcCommand: handle_command(s, c, m.data, m.size); return;
                 default: drop_client(s, c, kNetGameDisconnectBadMessage, "unexpected reliable message"); return;
             }
         }

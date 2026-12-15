@@ -495,6 +495,39 @@ TEST_CASE("vfs: default base directory is derived from the executable") {
     CHECK_FALSE(grim::fs_default_base_dir(tiny, sizeof(tiny)));
 }
 
+TEST_CASE("vfs: base directory candidates: next to the executable, then the build tree") {
+    char out[grim::kFsMaxRealPath];
+    REQUIRE(grim::fs_base_dir_candidate("/opt/game", 0, out, sizeof(out)));
+    CHECK(std::string(out) == "/opt/game/base");
+    REQUIRE(grim::fs_base_dir_candidate("/opt/game/", 1, out, sizeof(out)));
+    CHECK(std::string(out) == "/opt/base");
+    CHECK_FALSE(grim::fs_base_dir_candidate("/opt/game", grim::kFsBaseDirCandidates, out, sizeof(out)));
+    char tiny[8];
+    CHECK_FALSE(grim::fs_base_dir_candidate("/opt/game", 0, tiny, sizeof(tiny)));
+}
+
+TEST_CASE("vfs: the base directory next to the executable wins over the build tree's") {
+    // <root>/pkg/<exe> with <root>/pkg/base (a package) and <root>/base (a
+    // build tree's base one level up): a package extracted inside a build
+    // tree, or next to an older one, must use its own data.
+    TempDir dir("base_order");
+    const std::string exe_dir = dir.sub("pkg");
+    stdfs::create_directories(dir.path() / "pkg");
+    char out[grim::kFsMaxRealPath];
+
+    // Neither exists: the last candidate, which fs_init reports as missing.
+    REQUIRE(grim::fs_find_base_dir(exe_dir.c_str(), out, sizeof(out)));
+    CHECK(std::string(out) == dir.str() + "/base");
+
+    stdfs::create_directories(dir.path() / "base");
+    REQUIRE(grim::fs_find_base_dir(exe_dir.c_str(), out, sizeof(out)));
+    CHECK(std::string(out) == dir.str() + "/base");
+
+    stdfs::create_directories(dir.path() / "pkg" / "base");
+    REQUIRE(grim::fs_find_base_dir(exe_dir.c_str(), out, sizeof(out)));
+    CHECK(std::string(out) == exe_dir + "/base");
+}
+
 TEST_CASE("vfs: console commands") {
     FsGuard guard;
     World w;

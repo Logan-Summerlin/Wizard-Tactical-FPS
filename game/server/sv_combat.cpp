@@ -291,7 +291,10 @@ void hitscan_shot(SpellWorld& sw, EntityHandle caster, bool lag_compensate, cons
             info.headshot_mult = cd.headshot_mult;
             info.point = imp.point;
             info.direction = shot.dir;
-            info.knockback = cd.knockback;
+            // A cone's knockback is per cast: each pellet that hits pushes its share (Gale Staff).
+            info.knockback = cd.delivery == CastDelivery::Cone && cd.pellets > 1
+                                 ? cd.knockback / static_cast<f32>(cd.pellets)
+                                 : cd.knockback;
             const DamageResult res = w.apply_damage(target, info);
             if (res.applied) combat_apply_statuses(sw, target, caster, def, cd);
             if (GameEvent* ev = w.push_event(GameEventType::Impact, target)) {
@@ -449,8 +452,13 @@ void spawn_projectile(SpellWorld& sw, EntityHandle caster, const ItemSpellDef& d
         return;
     }
     const f32 gravity = projectile_gravity(cd, w.move_vars().gravity);
+    // Draw casts (Longbow): speed and damage from the minimum to the full draw.
+    const bool draw = cd.draw.time > 0.0f;
+    const f32 power = grim::clamp(shot.power, 0.0f, 1.0f);
+    const f32 speed = draw ? grim::lerp(cd.draw.speed_min, cd.speed, power) : cd.speed;
+    const f32 damage = draw ? grim::lerp(cd.draw.damage_min, cd.damage, power) : cd.damage;
     *pc = ProjectileComponent{};
-    pc->traj = projectile_trajectory(shot.origin, shot.dir, cd.speed, gravity, shot.time);
+    pc->traj = projectile_trajectory(shot.origin, shot.dir, speed, gravity, shot.time);
     pc->owner = caster;
     pc->item = static_cast<u16>(def.item_id + 1u);
     pc->spell = static_cast<u16>(def.item_id * 2u + shot.cast);
@@ -459,7 +467,7 @@ void spawn_projectile(SpellWorld& sw, EntityHandle caster, const ItemSpellDef& d
     pc->predict_id = shot.predict_id;
     pc->flags = shot.cast;
     pc->radius = cd.radius;
-    pc->direct_damage = cd.damage;
+    pc->direct_damage = damage;
     pc->splash_damage = cd.splash.enabled ? cd.splash.damage : 0.0f;
     pc->splash_radius = cd.splash.enabled ? cd.splash.radius : 0.0f;
     pc->ward_penetration = cd.ward_pen;
@@ -468,7 +476,7 @@ void spawn_projectile(SpellWorld& sw, EntityHandle caster, const ItemSpellDef& d
     EntityCore& e = *w.entity(ph);
     const EntityCore* owner = w.entity(caster);
     e.origin = shot.origin;
-    e.velocity = shot.dir * cd.speed;
+    e.velocity = shot.dir * speed;
     e.owner = caster;
     e.team = owner ? owner->team : static_cast<u8>(kTeamNone);
     e.angles = grim::vec_to_angles(shot.dir);
@@ -486,7 +494,7 @@ void spawn_projectile(SpellWorld& sw, EntityHandle caster, const ItemSpellDef& d
         ev->normal = shot.dir;
         ev->id = cd.projectile_fx.sprite.id;
         ev->iparam = static_cast<i32>(shot.predict_id);
-        ev->fparam = cd.speed;
+        ev->fparam = speed;
         ev->fparam2 = cd.projectile_fx.scale;
     }
     ++sw.stats.projectiles;

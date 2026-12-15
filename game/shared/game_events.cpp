@@ -25,6 +25,9 @@ const char* game_event_name(GameEventType type) {
         case GameEventType::Use: return "use";
         case GameEventType::Message: return "message";
         case GameEventType::Spell: return "spell";
+        case GameEventType::ItemPickup: return "item_pickup";
+        case GameEventType::ItemDrop: return "item_drop";
+        case GameEventType::Mode: return "mode";
         case GameEventType::Count: break;
     }
     return "?";

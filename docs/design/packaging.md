@@ -1,0 +1,155 @@
+# Playtest packages
+
+How a build becomes a download: the package layout, how the game starts from
+it, the build id, the release workflow and how to make a package locally.
+The plan is [MVP_PLAN §7](../MVP_PLAN.md#7-the-downloadable-playtest-build);
+the runtime decision is [ADR-0020](../adr/ADR-0020-static-runtime-release-packages.md).
+
+| Part | Where |
+|---|---|
+| Packager | `tools/package.py` |
+| Package templates | `tools/package/playtest.cfg`, `tools/package/PLAYTEST.md` |
+| Icon generator, icon, Windows resources | `tools/package/make_icon.py`, `apps/spellstrike/spellstrike.ico`, `apps/spellstrike/spellstrike.rc.in` |
+| Package smoke test | `tools/ci/package_smoke.py` |
+| Tool tests | `tools/ci/tests/test_package.py` |
+| Release workflow | `.github/workflows/release.yml` |
+| Base directory search | `engine/fs` (`fs_default_base_dir`, [fs.md](fs.md)) |
+| Build id, `-version`, `playtest.cfg` | `apps/spellstrike/main.cpp`, `apps/CMakeLists.txt` ([client.md](client.md)) |
+
+## 1. Layout
+
+```text
+SPELLSTRIKE/
+  SPELLSTRIKE.exe        the client (spellstrike on Linux)
+  spellstrike_ds[.exe]   the dedicated server (smoke test, LAN games)
+  base/
+    pak0.gpk             all compiled content in one pack
+    default.cfg          the configs (also inside the pack; here to read)
+    server.cfg
+    playtest.cfg         the no-argument start (section 2)
+  PLAYTEST.md            how to start, controls, known issues, bug reports
+  LICENSES/              third-party and asset licences, README.txt
+```
+
+Archives: `SPELLSTRIKE-mvp-<version>-windows-x64.zip` and
+`SPELLSTRIKE-mvp-<version>-linux-x64.tar.gz`, each with a `<archive>.sha256`
+in `sha256sum` format. The tarball keeps the executable bits.
+
+`LICENSES/` holds the vcpkg `copyright` file of every library in the client
+(the `dependencies` of `vcpkg.json` and its `client` feature: SDL3, sokol,
+miniaudio, ENet, LZ4, xxHash, stb) and every licence file found in the
+content directory (the fonts' OFL files). The MSVC runtime is linked
+statically and needs no notice; ericw-tools and sokol-shdc only build content
+and are not shipped.
+
+## 2. Start-up
+
+* **Base directory.** Without `-basedir` the engine looks for
+  `<exe_dir>/base` first (the package) and then `<exe_dir>/../base` (a build
+  tree, `<build>/bin/spellstrike` with `<build>/base`), so both work with no
+  arguments. When neither exists the error box lists both folders and says
+  to extract the whole archive. This is general engine behaviour
+  (`fs_default_base_dir`, `fs_base_dir_candidate`).
+* **User directory.** Settings (`config.cfg`), the log (`spellstrike.log`),
+  demos, screenshots and benchmark reports go to SDL's per-user preference
+  path, `%APPDATA%\Spellstrike` or `~/.local/share/Spellstrike` (the
+  `user_dir` of `content/game.gdf`), never into the extracted folder. A new
+  build replaces the old folder without losing settings.
+* **No arguments.** The client runs `default.cfg`, `config.cfg` and
+  `autoexec.cfg` as always. When the command line has no `+commands` and no
+  `-benchmap`, it then runs `playtest.cfg` once the client is up. Only
+  packages have that file (`tools/package.py` copies
+  `tools/package/playtest.cfg`), so build trees, render tests, smoke tests
+  and developers never get an automatic map load. Until the main menu exists
+  (MVP M4) it loads `ashford_gb` and adds nine wandering bots (four Covenant,
+  five Wardens); M3 and M4 replace it.
+* **Windows.** The `windows-release` preset links the client for the GUI
+  subsystem (`SPELLSTRIKE_GUI_SUBSYSTEM`; `main()` stays the entry point via
+  `/ENTRY:mainCRTStartup`), so no console window opens; the in-game console
+  (`` ` ``) is unchanged. The executable carries the icon and a
+  `VERSIONINFO` resource (product version = project version + build id). It
+  is not code-signed: SmartScreen asks once ("More info → Run anyway").
+
+## 3. Build id
+
+`<milestone>-<YYYYMMDD>-<short commit>`, for example `m1-20261215-5659414`,
+or `dev`. The date is the commit date in UTC, so a commit always gets the same
+id. It is a CMake cache variable, `SPELLSTRIKE_BUILD_ID` (default `dev`,
+letters, digits, `.`, `+`, `-`), compiled into both executables as
+`GAME_BUILD_ID`. The client shows `Spellstrike 0.1.0 (build <id>)` in the
+first line of its log file, in the `version` command, in the window title and
+in the console overlay; the dedicated server in its start-up line.
+
+`python3 tools/package.py --print-version [--milestone m2]` prints the id of
+the checked-out commit. `tools/package.py` names the archive after the
+build's `SPELLSTRIKE_BUILD_ID` (read from `CMakeCache.txt`) and refuses a
+`--version` that contradicts it, so the archive and the game always name the
+same build.
+
+`spellstrike -version` finds the game data, prints the version line and exits
+without opening a window (exit code 0; 1 when the data is missing).
+
+## 4. Release workflow
+
+`.github/workflows/release.yml` runs on `mvp-*` tags and on manual dispatch
+(input: the milestone). The milestone of a tag is its second part (`mvp-m1`,
+`mvp-m1-rc2` → `m1`).
+
+| Job | Runner | What it does |
+|---|---|---|
+| `version` | ubuntu-24.04 | the build id (`package.py --print-version`) |
+| `content` | ubuntu-24.04 | content tools (`linux-server`), `build_content.py --pack`, `pakc verify`; the content is the same on every platform |
+| `linux` | ubuntu-22.04 | GCC 13 from the toolchain PPA, `linux-release` with the build id, the two executables, `package.py` |
+| `windows` | windows-2022 | `windows-release` with the build id, the two executables, no MSVC warnings, `package.py`, `dumpbin` shows no runtime DLL |
+| `smoke-linux` | ubuntu-22.04 | checksum, extract, `package_smoke.py` under Xvfb: `-version`, `-benchmap ashford_gb -benchseconds 10`, the no-argument start for 1800 frames, a 60 s dedicated-server run with the shipped bots |
+| `smoke-windows` | windows-2022 | checksum, extract, `package_smoke.py --steps version,server` (required); the client steps are informational (the runner may have no D3D11 device) |
+| `publish` | ubuntu-24.04 | tags only: a GitHub pre-release with both archives, the checksums and the newest status report as notes |
+
+Archives stay as workflow artifacts for 30 days, so an untagged dispatch run
+can be tested too. `ashford_keep` (MVP_PLAN §4.4) does not exist yet; the
+smoke test uses the map that `playtest.cfg` loads.
+
+`package_smoke.py` fails on a non-zero exit code, an `ERROR` / `FATAL` log
+line, graphics validation errors (`-gfxdebug -gfxstrict`), a missing asset,
+a benchmark without frames, a bot count that differs from `playtest.cfg`, a
+log that does not name the package's `base/` folder (proof that it found its
+data next to itself) or the expected build id.
+
+## 5. Building a package locally
+
+Linux:
+
+```bash
+cmake --preset linux-release -DSPELLSTRIKE_BUILD_ID=$(python3 tools/package.py --print-version)
+cmake --build --preset linux-release -j 4 --target spellstrike spellstrike_ds texc modelc grimc pakc
+python3 tools/build_content.py --bin build/linux-release/bin --out build/linux-release/base -j 4 --pack
+python3 tools/package.py --build build/linux-release --content build/linux-release/base --out dist
+xvfb-run -a -s "-screen 0 1280x720x24" python3 tools/ci/package_smoke.py --package dist/SPELLSTRIKE
+```
+
+Windows (Developer PowerShell; the content can come from a Linux build or the
+`release-content` artifact):
+
+```powershell
+cmake --preset windows-release -DSPELLSTRIKE_BUILD_ID=$(python tools/package.py --print-version)
+cmake --build --preset windows-release --parallel --target spellstrike spellstrike_ds
+python tools/package.py --build build/windows-release --config Release --content <content dir> --out dist
+```
+
+`package.py` refuses a content directory without `pak0.gpk`, a pack older
+than any loose file next to it (rebuild with `--pack`), a missing map that
+`playtest.cfg` loads, a missing executable and a library without a licence
+file. It replaces only `<out>/SPELLSTRIKE` and the archive it writes.
+
+The icon is regenerated with `python3 tools/package/make_icon.py`; the tool
+tests check that the committed `.ico` matches the generator.
+
+## 6. Not verified automatically
+
+* A clean Windows 10 and Windows 11 machine and Ubuntu 22.04 and 24.04
+  desktops (double-click, SmartScreen, the user directory): the M1 exit check
+  is manual (MVP_PLAN §6 M1).
+* The Windows client on a real GPU: CI runners have none.
+* Linux desktops without `libOpenGL.so.0` (libglvnd's `libopengl0` package):
+  the client links it (`OpenGL::GL` with the GLVND preference); a minimal
+  install may need `sudo apt install libopengl0`.

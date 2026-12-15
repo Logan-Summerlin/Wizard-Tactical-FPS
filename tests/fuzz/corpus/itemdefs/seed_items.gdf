@@ -1,0 +1,918 @@
+// items.gdf -- the arsenal (PROJECT_PLAN §9.8, schema §10.2).
+//
+// All values are initial tuning targets from the plan tables. Phase 2
+// implements dagger, hex_wand, warden_wand, stormcaller_staff,
+// fireball_staff and hunters_longbow; the rest is data for later phases.
+//
+// Conventions
+//   * One statement per line: "key value..." up to the end of the line.
+//     Small single-line blocks { ... } follow the GDF single-line rule: the
+//     first token after a key is its value, then every unquoted word starts
+//     a new key (numbers and quoted strings are values).
+//   * Times in seconds, distances in units, speeds in units/s, angles in
+//     degrees, ward_pen = fraction of damage that passes through a ward.
+//   * falloff: damage multiplier applied per falloff_range units travelled.
+//   * spread (degrees) per movement state, see §7.6; first_cast = accuracy
+//     after idle_time seconds standing still.
+//   * drift names a "drift" block below (Arcane Drift, §9.9).
+//   * Sounds and sprites reference sounds.gdf / sprites.gdf names; names of
+//     assets that do not exist yet are placeholders for later phases.
+//   * Kill rewards follow §9.12; spellbook_pages follow §9.13.
+//
+// Slots: melee, secondary (wands), primary (foci), utility (scrolls and
+// runes, carry 4 or 5 as a Mage), equipment. Sides: both, covenant, wardens.
+
+// ===========================================================================
+// Melee (free, always carried)
+// ===========================================================================
+
+item dagger {
+    display_name    "Dagger"
+    slot            melee
+    school          martial
+    side            both
+    cost            0
+    kill_reward     1500
+    spellbook_pages 0
+    move_speed      250
+    droppable       false
+    viewmodel       "models/viewmodels/v_dagger"
+    worldmodel      "models/props/w_dagger"
+
+    // Slash: fast, light.
+    primary_cast {
+        delivery        melee
+        interval        0.4
+        range           48
+        damage          25
+        backstab_damage 90
+        ward_pen        0.85
+        hit_sound       "spells/bolt_impact"
+    }
+    // Stab: slow, heavy.
+    alt_cast {
+        delivery        melee
+        interval        1.0
+        range           32
+        damage          65
+        backstab_damage 180
+        ward_pen        0.85
+        hit_sound       "spells/bolt_impact"
+    }
+}
+
+// Knight only (replaces the Dagger, see archetypes.gdf).
+item arming_sword {
+    display_name    "Arming Sword"
+    slot            melee
+    school          martial
+    side            both
+    archetype       knight
+    cost            0
+    kill_reward     1500
+    spellbook_pages 0
+    move_speed      240
+    droppable       false
+    viewmodel       "models/viewmodels/v_sword"
+    worldmodel      "models/props/w_sword"
+
+    primary_cast {
+        delivery        melee
+        interval        0.55
+        range           64
+        damage          40
+        backstab_mult   2.0
+        ward_pen        0.85
+    }
+    // Overhead: visibly telegraphed wind-up (§9.14).
+    alt_cast {
+        delivery        melee
+        interval        1.1
+        windup          0.45
+        telegraph       true
+        range           64
+        damage          100
+        backstab_mult   2.0
+        ward_pen        0.85
+    }
+}
+
+// ===========================================================================
+// Wands (secondary slot)
+// ===========================================================================
+
+item hex_wand {
+    display_name    "Hex Wand"
+    slot            secondary
+    school          death
+    side            covenant
+    cost            0
+    kill_reward     300
+    spellbook_pages 0
+    move_speed      240
+    viewmodel       "models/viewmodels/v_wand"
+    worldmodel      "models/props/w_wand"
+
+    resource { type charges   charges 20   reserve 120   recharge_time 2.2 }
+
+    primary_cast {
+        delivery        hitscan
+        interval        0.15
+        automatic       false
+        range           8192
+        damage          28
+        falloff         0.85
+        falloff_range   500
+        headshot_mult   4.0
+        ward_pen        0.47
+        penetration     1
+        spread          { stand 0.45  crouch 0.35  walk 1.40  run 3.50  air 10.0 }
+        first_cast      { idle_time 0.4  spread 0.20 }
+        on_hit          [ decal scorch  fx bolt_impact ]
+        cast_fx         hex_cast
+        cast_sound      { sound "spells/hex_cast"  audible 2000 }
+        dlight          { color 0.55 0.85 0.35  radius 120  time 0.05 }
+        tracer          { beam hex_bolt  segments 6  noise 2 }
+    }
+    // Three-bolt burst: each bolt spends a charge.
+    alt_cast {
+        delivery        hitscan
+        burst           3
+        burst_interval  0.06
+        interval        0.5
+        range           8192
+        damage          28
+        falloff         0.85
+        falloff_range   500
+        headshot_mult   4.0
+        ward_pen        0.47
+        penetration     1
+        spread          { stand 1.20  crouch 1.00  walk 2.00  run 4.50  air 12.0 }
+        cast_sound      { sound "spells/hex_cast"  audible 2000 }
+        tracer          { beam hex_bolt  segments 6  noise 2 }
+    }
+}
+
+// Precise first shot, quiet cast.
+item warden_wand {
+    display_name    "Warden Wand"
+    slot            secondary
+    school          arcane
+    side            wardens
+    cost            0
+    kill_reward     300
+    spellbook_pages 0
+    move_speed      240
+    viewmodel       "models/viewmodels/v_wand"
+    worldmodel      "models/props/w_wand"
+
+    resource { type charges   charges 12   reserve 24   recharge_time 2.2 }
+
+    primary_cast {
+        delivery        hitscan
+        interval        0.17
+        automatic       false
+        range           8192
+        damage          35
+        falloff         0.88
+        falloff_range   500
+        headshot_mult   4.0
+        ward_pen        0.50
+        penetration     1
+        spread          { stand 0.35  crouch 0.25  walk 1.20  run 3.20  air 10.0 }
+        first_cast      { idle_time 0.4  spread 0.0 }
+        on_hit          [ decal scorch  fx bolt_impact ]
+        cast_fx         arcane_cast
+        cast_sound      { sound "spells/warden_cast"  audible 1800 }
+        dlight          { color 0.70 0.55 1.0  radius 110  time 0.05 }
+        tracer          { beam arcane_bolt  segments 6  noise 1 }
+    }
+}
+
+item arcane_darts {
+    display_name    "Arcane Darts"
+    slot            secondary
+    school          arcane
+    side            both
+    cost            300
+    kill_reward     300
+    spellbook_pages 1
+    move_speed      240
+    viewmodel       "models/viewmodels/v_wand"
+
+    resource { type charges   charges 6   reserve 24   recharge_time 2.4 }
+
+    // One cast = a 3-dart burst (one charge).
+    primary_cast {
+        delivery        projectile
+        burst           3
+        burst_interval  0.05
+        interval        0.5
+        speed           6000
+        gravity         0.0
+        radius          2
+        lifetime        2.0
+        damage          20
+        headshot_mult   3.0
+        ward_pen        0.60
+        spread          { stand 0.60  crouch 0.50  walk 1.50  run 4.00  air 10.0 }
+        on_hit          [ fx bolt_impact ]
+        cast_sound      { sound "spells/darts_cast"  audible 2000 }
+        projectile_fx   { sprite spark  scale 0.4  trail pixel }
+    }
+}
+
+// The one near-silent weapon (§9.14).
+item hand_crossbow {
+    display_name    "Hand Crossbow"
+    slot            secondary
+    school          martial
+    side            both
+    cost            500
+    kill_reward     300
+    spellbook_pages 1
+    move_speed      240
+    viewmodel       "models/viewmodels/v_crossbow"
+
+    resource { type charges   charges 1   reserve 12   recharge_time 1.6 }
+
+    primary_cast {
+        delivery        projectile
+        interval        1.6
+        speed           4500
+        gravity         0.12
+        radius          1
+        lifetime        3.0
+        damage          70
+        headshot_mult   3.0
+        ward_pen        0.75
+        spread          { stand 0.10  crouch 0.05  walk 1.00  run 3.50  air 9.0 }
+        on_hit          [ fx bolt_impact ]
+        cast_sound      { sound "spells/crossbow_cast"  audible 400 }
+    }
+}
+
+item thunder_rod {
+    display_name    "Thunder Rod"
+    slot            secondary
+    school          storm
+    side            both
+    cost            700
+    kill_reward     300
+    spellbook_pages 1
+    move_speed      230
+    viewmodel       "models/viewmodels/v_wand"
+
+    resource { type charges   charges 7   reserve 35   recharge_time 2.2 }
+
+    primary_cast {
+        delivery        hitscan
+        interval        0.25
+        automatic       false
+        range           8192
+        damage          63
+        falloff         0.80
+        falloff_range   500
+        headshot_mult   4.0
+        ward_pen        0.93
+        penetration     2
+        view_kick       2.4
+        spread          { stand 0.40  crouch 0.30  walk 1.60  run 4.00  air 11.0 }
+        first_cast      { idle_time 0.5  spread 0.15 }
+        on_hit          [ status shock 0.10  decal scorch  fx bolt_impact ]
+        on_water        [ electrify radius 96 damage 15 ]
+        cast_sound      { sound "spells/storm_cast"  audible 2600  far_layer "spells/storm_cast_far" }
+        dlight          { color 0.55 0.65 1.0  radius 200  time 0.07 }
+        tracer          { beam storm_bolt  segments 10  noise 8 }
+    }
+}
+
+// ===========================================================================
+// Primary foci
+// ===========================================================================
+
+// SMG role; Chill slows targets.
+item frostshard_staff {
+    display_name    "Frostshard Staff"
+    slot            primary
+    role            smg
+    school          frost
+    side            both
+    cost            1250
+    kill_reward     600
+    spellbook_pages 2
+    move_speed      240
+    viewmodel       "models/viewmodels/v_staff"
+
+    resource { type charges   charges 30   reserve 120   recharge_time 2.6 }
+
+    primary_cast {
+        delivery        projectile
+        interval        0.075
+        automatic       true
+        speed           5000
+        gravity         0.0
+        radius          2
+        lifetime        2.0
+        damage          26
+        headshot_mult   3.0
+        ward_pen        0.60
+        spread          { stand 0.70  crouch 0.55  walk 1.40  run 3.20  air 9.0 }
+        first_cast      { idle_time 0.3  spread 0.40 }
+        drift           "drift/frost_v1"
+        on_hit          [ status chill 0.5  fx frost_impact ]
+        cast_sound      { sound "spells/frost_cast"  audible 2200 }
+        projectile_fx   { sprite frost_patch  scale 0.25 }
+        dlight          { color 0.6 0.9 1.0  radius 90  time 0.04 }
+    }
+}
+
+item hellfire_censer {
+    display_name    "Hellfire Censer"
+    slot            primary
+    role            close_range
+    school          fire
+    side            covenant
+    cost            1100
+    kill_reward     900
+    spellbook_pages 2
+    move_speed      230
+    viewmodel       "models/viewmodels/v_censer"
+
+    // Charges refill one at a time and the refill can be interrupted to cast.
+    resource { type per_charge   charges 7   reserve 28   recharge_time 0.5   recharge_start 0.4 }
+
+    primary_cast {
+        delivery        cone
+        interval        0.85
+        pellets         8
+        cone_angle      9.0
+        range           500
+        damage          14
+        falloff         0.5
+        falloff_range   500
+        headshot_mult   1.5
+        ward_pen        0.50
+        on_hit          [ status burn 3.0 ]
+        cast_sound      { sound "spells/censer_cast"  audible 2400 }
+        cast_fx         censer_flames
+        dlight          { color 1.0 0.5 0.15  radius 240  time 0.15 }
+    }
+}
+
+item gale_staff {
+    display_name    "Gale Staff"
+    slot            primary
+    role            close_range
+    school          wind
+    side            wardens
+    cost            1200
+    kill_reward     900
+    spellbook_pages 2
+    move_speed      230
+    viewmodel       "models/viewmodels/v_staff"
+
+    resource { type per_charge   charges 6   reserve 24   recharge_time 0.55   recharge_start 0.4 }
+
+    primary_cast {
+        delivery        cone
+        interval        0.9
+        pellets         9
+        cone_angle      10.0
+        range           450
+        damage          13
+        falloff         0.5
+        falloff_range   450
+        headshot_mult   1.5
+        ward_pen        0.50
+        knockback       260
+        parts_fog       3.0
+        cast_sound      { sound "spells/gale_cast"  audible 2400 }
+        cast_fx         gale_blast
+    }
+}
+
+// Scout sniper: draw to charge (§9.7).
+item hunters_longbow {
+    display_name    "Hunter's Longbow"
+    slot            primary
+    role            scout_sniper
+    school          martial
+    side            both
+    cost            1700
+    kill_reward     300
+    spellbook_pages 3
+    move_speed      230
+    viewmodel       "models/viewmodels/v_bow"
+
+    resource { type charges   charges 1   reserve 20   recharge_time 0.6 }
+
+    primary_cast {
+        delivery        projectile
+        draw_time       0.55
+        min_draw        0.3
+        speed           5500
+        speed_min_draw  2500
+        gravity         0.35
+        radius          1
+        lifetime        4.0
+        damage          88
+        damage_min_draw 45
+        headshot_mult   4.0
+        ward_pen        0.85
+        spread          { stand 0.05  crouch 0.03  walk 1.20  run 4.00  air 10.0 }
+        on_hit          [ fx bolt_impact ]
+        cast_sound      { sound "spells/bow_release"  audible 1800 }
+    }
+    alt_cast {
+        action          zoom
+        zoom_levels     [ 2.0 ]
+    }
+}
+
+// Heavy / splash. Self-knockback enables fireball jumping (§7.7): point blank
+// self damage = 55 x 0.45, about 25 HP.
+item fireball_staff {
+    display_name    "Fireball Staff"
+    slot            primary
+    role            heavy
+    school          fire
+    side            both
+    cost            2100
+    kill_reward     300
+    spellbook_pages 3
+    move_speed      215
+    viewmodel       "models/viewmodels/v_staff"
+    worldmodel      "models/props/w_staff"
+
+    resource { type charges   charges 4   reserve 12   recharge_time 2.8 }
+
+    primary_cast {
+        delivery        projectile
+        interval        1.0
+        automatic       false
+        charges_used    1
+        speed           1650
+        gravity         0.0
+        radius          8
+        lifetime        6.0
+        direct_damage   65
+        ward_pen        0.70
+        on_hit          [ status burn 3.0 ]
+        splash          { radius 160  damage 55  falloff linear  self_damage_scale 0.45  knockback 300  self_knockback 400 }
+        breaks          [ wood ]
+        cast_fx         fire_cast
+        cast_sound      { sound "spells/fireball_cast"  audible 2400 }
+        loop_sound      "spells/fireball_loop"
+        impact_sound    "spells/fireball_explode"
+        projectile_fx   { sprite fireball  scale 1.0  trail ember }
+        impact_fx       explosion_fire
+        decal           scorch
+        dlight          { color 1.0 0.55 0.2  radius 220  time 0.0 }
+    }
+    // Greater Fireball: hold 1.2 s; telegraphed glow (§9.14); 2 charges.
+    alt_cast {
+        delivery        projectile
+        charge_time     1.2
+        telegraph       true
+        charges_used    2
+        speed           1100
+        gravity         0.0
+        radius          12
+        lifetime        6.0
+        direct_damage   65
+        ward_pen        0.70
+        on_hit          [ status burn 3.0 ]
+        splash          { radius 220  damage 70  falloff linear  self_damage_scale 0.45  knockback 380  self_knockback 460 }
+        breaks          [ wood ]
+        cast_sound      { sound "spells/fireball_cast"  audible 3000 }
+        loop_sound      "spells/fireball_loop"
+        impact_sound    "spells/fireball_explode"
+        projectile_fx   { sprite fireball  scale 1.6  trail ember }
+        impact_fx       explosion_fire
+        decal           scorch
+        dlight          { color 1.0 0.5 0.15  radius 300  time 0.0 }
+    }
+}
+
+// Rifle (§10.2 reference definition).
+item stormcaller_staff {
+    display_name    "Stormcaller Staff"
+    slot            primary
+    role            rifle
+    school          storm
+    side            covenant
+    cost            2700
+    kill_reward     300
+    spellbook_pages 4
+    move_speed      221
+    viewmodel       "models/viewmodels/v_staff"
+    worldmodel      "models/props/w_staff"
+
+    resource { type charges   charges 30   reserve 90   recharge_time 2.5 }
+
+    primary_cast {
+        delivery        hitscan
+        interval        0.100
+        automatic       true
+        range           8192
+        damage          36
+        falloff         0.98
+        falloff_range   500
+        headshot_mult   4.0
+        ward_pen        0.775
+        penetration     2
+        spread          { stand 0.30  crouch 0.20  walk 1.10  run 6.0  air 14.0 }
+        first_cast      { idle_time 0.4  spread 0.0 }
+        drift           "drift/storm_arc_v1"
+        on_hit          [ status shock 0.10  decal scorch  fx bolt_impact ]
+        on_water        [ electrify radius 96 damage 15 ]
+        cast_fx         storm_cast
+        cast_sound      { sound "spells/storm_cast"  audible 2600  far_layer "spells/storm_cast_far" }
+        dlight          { color 0.55 0.65 1.0  radius 180  time 0.06 }
+        tracer          { beam storm_bolt  segments 12  noise 6 }
+    }
+}
+
+// Warden rifle: less drift, quieter.
+item arcane_lancet {
+    display_name    "Arcane Lancet"
+    slot            primary
+    role            rifle
+    school          arcane
+    side            wardens
+    cost            3000
+    kill_reward     300
+    spellbook_pages 4
+    move_speed      225
+    viewmodel       "models/viewmodels/v_staff"
+
+    resource { type charges   charges 25   reserve 75   recharge_time 2.4 }
+
+    primary_cast {
+        delivery        hitscan
+        interval        0.090
+        automatic       true
+        range           8192
+        damage          33
+        falloff         0.98
+        falloff_range   500
+        headshot_mult   4.0
+        ward_pen        0.70
+        penetration     2
+        spread          { stand 0.28  crouch 0.18  walk 1.00  run 5.5  air 13.0 }
+        first_cast      { idle_time 0.4  spread 0.0 }
+        drift           "drift/lancet_v1"
+        on_hit          [ decal scorch  fx bolt_impact ]
+        cast_fx         arcane_cast
+        cast_sound      { sound "spells/lancet_cast"  audible 2000  far_layer "spells/lancet_cast_far" }
+        dlight          { color 0.70 0.55 1.0  radius 160  time 0.05 }
+        tracer          { beam arcane_bolt  segments 8  noise 2 }
+    }
+}
+
+// Heavy beam with Halo-style overheat (§9.7).
+item chain_lightning_tome {
+    display_name    "Chain Lightning Tome"
+    slot            primary
+    role            heavy_beam
+    school          storm
+    side            both
+    cost            3500
+    kill_reward     300
+    spellbook_pages 4
+    move_speed      200
+    viewmodel       "models/viewmodels/v_tome"
+
+    resource { type heat   overheat_time 4.0   lockout 2.5   cool_rate 1.6 }
+
+    primary_cast {
+        delivery        beam
+        tick_rate       20
+        range           1400
+        damage          9
+        headshot_mult   1.5
+        ward_pen        0.80
+        chain           { count 1  radius 220  damage_mult 0.5 }
+        on_hit          [ status shock 0.05 ]
+        on_water        [ electrify radius 96 damage 15 ]
+        loop_sound      "spells/chain_loop"
+        cast_sound      { sound "spells/storm_cast"  audible 3000  far_layer "spells/storm_cast_far" }
+        beam_fx         { sprite beam_lightning  segments 16  noise 10 }
+        dlight          { color 0.55 0.65 1.0  radius 260  time 0.0 }
+    }
+}
+
+// AWP-class sniper. Lingering trail reveals the shooter; zoom glint (§9.14).
+item void_lance {
+    display_name    "Void Lance"
+    slot            primary
+    role            sniper
+    school          arcane
+    side            both
+    cost            4750
+    kill_reward     100
+    spellbook_pages 5
+    move_speed      200
+    move_speed_zoomed 150
+    viewmodel       "models/viewmodels/v_lance"
+
+    resource { type charges   charges 5   reserve 30   recharge_time 3.6 }
+
+    primary_cast {
+        delivery        hitscan
+        interval        1.5
+        automatic       false
+        range           8192
+        damage          115
+        falloff         1.0
+        falloff_range   500
+        headshot_mult   4.0
+        ward_pen        0.975
+        penetration     3
+        spread          { stand 4.0  crouch 3.5  walk 6.0  run 10.0  air 18.0 }
+        spread_zoomed   { stand 0.0  crouch 0.0  walk 0.6  run 5.0  air 15.0 }
+        on_hit          [ decal scorch  fx void_impact ]
+        cast_sound      { sound "spells/void_cast"  audible 3000  far_layer "spells/void_cast_far" }
+        trail           { sprite beam_lightning  color 0.6 0.3 1.0  linger 2.0 }
+        dlight          { color 0.6 0.3 1.0  radius 260  time 0.12 }
+    }
+    alt_cast {
+        action          zoom
+        zoom_levels     [ 2.5 6.0 ]
+        glint           true
+    }
+}
+
+// ===========================================================================
+// Scrolls and runes (utility)
+// ===========================================================================
+
+item fog_scroll {
+    display_name    "Fog Scroll"
+    slot            utility
+    school          arcane
+    side            both
+    cost            300
+    max_carry       1
+    kill_reward     300
+    spellbook_pages 1
+    move_speed      245
+
+    primary_cast {
+        delivery        thrown
+        throw           { long 1.0  medium 0.65  short 0.4 }
+        throw_speed     750
+        fuse            rest
+        bounce          0.45
+        field           { radius 144  duration 18  blocks_vision true  tag fog }
+        parted_by       [ thunder_rune gale_staff ]
+        parted_time     3.0
+        extinguishes    [ fire ]
+    }
+}
+
+item sunburst_rune {
+    display_name    "Sunburst Rune"
+    slot            utility
+    school          arcane
+    side            both
+    cost            200
+    max_carry       2
+    kill_reward     300
+    spellbook_pages 1
+    move_speed      245
+
+    primary_cast {
+        delivery        thrown
+        throw           { long 1.0  medium 0.65  short 0.4 }
+        throw_speed     800
+        fuse            1.6
+        bounce          0.5
+        blind           { max_duration 4.5  range 2048  min_dot -0.2  afterimage 1.0  muffle true }
+    }
+}
+
+item dragonfire_flask {
+    display_name    "Dragonfire Flask"
+    slot            utility
+    school          fire
+    side            both
+    cost            400
+    max_carry       1
+    kill_reward     300
+    spellbook_pages 1
+    move_speed      245
+
+    primary_cast {
+        delivery        thrown
+        throw           { long 1.0  medium 0.65  short 0.4 }
+        throw_speed     700
+        fuse            impact
+        airburst        2.0
+        field           { radius 150  duration 7  dps 35  tag fire }
+        on_touch        [ status burn 3.0 ]
+        breaks          [ wood ]
+    }
+}
+
+item thunder_rune {
+    display_name    "Thunder Rune"
+    slot            utility
+    school          storm
+    side            both
+    cost            300
+    max_carry       1
+    kill_reward     300
+    spellbook_pages 1
+    move_speed      245
+
+    primary_cast {
+        delivery        thrown
+        throw           { long 1.0  medium 0.65  short 0.4 }
+        throw_speed     750
+        fuse            1.6
+        bounce          0.45
+        explosion       { radius 350  damage 98  falloff linear  ward_pen 0.6  self_damage_scale 1.0 }
+        parts_fog       3.0
+    }
+}
+
+item rime_rune {
+    display_name    "Rime Rune"
+    slot            utility
+    school          frost
+    side            both
+    cost            250
+    max_carry       1
+    kill_reward     300
+    spellbook_pages 1
+    move_speed      245
+
+    primary_cast {
+        delivery        thrown
+        throw           { long 1.0  medium 0.65  short 0.4 }
+        throw_speed     750
+        fuse            impact
+        stick           true
+        field           { radius 180  duration 6  slow 0.45  no_jump true  loud_footsteps true  tag frost }
+        extinguishes    [ fire ]
+    }
+}
+
+item grave_bell {
+    display_name    "Grave Bell"
+    slot            utility
+    school          death
+    side            both
+    cost            500
+    max_carry       1
+    kill_reward     300
+    spellbook_pages 2
+    move_speed      245
+
+    primary_cast {
+        delivery        thrown
+        throw           { long 1.0  medium 0.65  short 0.4 }
+        throw_speed     650
+        fuse            rest
+        summon          { minion skeleton  count 2  lifetime 20  advance 1500 }
+    }
+}
+
+item scrying_eye {
+    display_name    "Scrying Eye"
+    slot            utility
+    school          arcane
+    side            both
+    cost            400
+    max_carry       1
+    kill_reward     300
+    spellbook_pages 1
+    move_speed      245
+
+    primary_cast {
+        delivery        thrown
+        throw           { long 1.0  medium 0.65  short 0.4 }
+        throw_speed     900
+        bounces         1
+        stick           true
+        health          1
+        reveal          { radius 900  duration 1.5  line_of_sight true }
+        pulse_times     [ 1.0 3.0 ]
+    }
+}
+
+// ===========================================================================
+// Minions (summoned by grave_bell and the Necromancer signature, §9.11)
+// ===========================================================================
+
+minion skeleton {
+    display_name    "Skeleton"
+    health          60
+    move_speed      230
+    damage          20
+    attack_interval 1.0
+    attack_range    64
+    sight_range     600
+    advance         1500
+    cap_per_team    4
+    kill_reward     50
+    owner_kill_reward 300
+    think_rate      10
+}
+
+minion thrall {
+    display_name    "Thrall"
+    health          150
+    move_speed      260
+    damage          35
+    attack_interval 1.0
+    attack_range    64
+    lifetime        15
+    cap_per_team    1
+    kill_reward     50
+    owner_kill_reward 300
+    think_rate      10
+}
+
+// ===========================================================================
+// Equipment
+// ===========================================================================
+
+item ward {
+    display_name    "Ward"
+    slot            equipment
+    side            both
+    cost            650
+    spellbook_pages 1
+    ward_points     100
+    coverage        body
+}
+
+item ward_hood {
+    display_name    "Ward + Hood"
+    slot            equipment
+    side            both
+    cost            1000
+    upgrade_cost    350
+    spellbook_pages 2
+    ward_points     100
+    coverage        body_and_head
+}
+
+item sealing_sigil {
+    display_name    "Sealing Sigil"
+    slot            equipment
+    side            wardens
+    cost            400
+    spellbook_pages 1
+    seal_time       5.0
+}
+
+// ===========================================================================
+// Objective (Sunder)
+// ===========================================================================
+
+// The Rift Seed (sunder-rules.md 4): one Covenant player carries it, assigned
+// at the start of each round. Select it (key 5) and hold cast or use on a Ley
+// Nexus to plant. It drops on death and with `drop`; never bought.
+item rift_seed {
+    display_name    "Rift Seed"
+    slot            objective
+    side            covenant
+    cost            0
+    move_speed      250
+    droppable       true
+}
+
+// ===========================================================================
+// Arcane Drift patterns (§9.9)
+// ===========================================================================
+//
+// pattern: cumulative aim offsets for casts 1..20 as pairs "up right" in
+// degrees (positive up = the aim climbs, positive right = drifts right).
+// After the pattern, a random wander of +-wander degrees per cast applies.
+// view_punch: fraction of the drift that moves the camera. recovery: degrees
+// per second the aim settles back when not casting.
+
+drift "drift/storm_arc_v1" {
+    view_punch      0.5
+    wander          0.35
+    recovery        7.0
+    pattern         [ 0 0  0.35 0  0.80 0.05  1.35 0.10  1.95 0.05  2.55 -0.05  3.10 -0.20  3.55 -0.35  3.90 -0.20  4.15 0.15  4.30 0.55  4.40 0.95  4.45 1.25  4.50 1.40  4.55 1.30  4.60 0.95  4.60 0.50  4.65 0.10  4.70 -0.30  4.75 -0.60 ]
+}
+
+drift "drift/lancet_v1" {
+    view_punch      0.5
+    wander          0.25
+    recovery        8.0
+    pattern         [ 0 0  0.25 0  0.55 -0.03  0.95 -0.05  1.35 -0.02  1.75 0.05  2.10 0.15  2.40 0.25  2.60 0.20  2.75 0.05  2.85 -0.15  2.95 -0.35  3.00 -0.45  3.05 -0.40  3.10 -0.20  3.15 0.05  3.15 0.30  3.20 0.45  3.20 0.40  3.25 0.25 ]
+}
+
+drift "drift/frost_v1" {
+    view_punch      0.4
+    wander          0.30
+    recovery        9.0
+    pattern         [ 0 0  0.20 0.05  0.40 -0.05  0.60 0.10  0.80 -0.10  0.95 0.15  1.10 -0.15  1.25 0.20  1.35 -0.20  1.45 0.20  1.55 -0.15  1.60 0.15  1.65 -0.10  1.70 0.10  1.75 -0.10  1.80 0.10  1.80 -0.10  1.85 0.10  1.85 -0.10  1.90 0.10 ]
+}

@@ -1,0 +1,282 @@
+# Playtest packages (MVP_PLAN §7.4, docs/design/packaging.md): on an mvp-* tag
+# and on manual dispatch, build the Windows and Linux packages from one
+# content build, smoke-test the extracted packages (not the build trees), keep
+# the archives as workflow artifacts for 30 days and, on a tag, publish a
+# GitHub Release with both archives and their checksums.
+#   version   the build id <milestone>-<date>-<short commit> (tools/package.py
+#             --print-version); the milestone is the tag's second part
+#             (mvp-m1 or mvp-m1-rc2 -> m1) or the dispatch input
+#   content   tools (linux-server preset) and all content with --pack
+#   linux     ubuntu-22.04 (glibc 2.35, the oldest supported Linux), GCC 13,
+#             linux-release (C++ runtime linked in), package
+#   windows   windows-2022, MSVC windows-release (/MT, GUI subsystem), package
+#   smoke-*   tools/ci/package_smoke.py on the extracted archives
+#   publish   tags only: the GitHub Release
+# Third-party libraries come from vcpkg as in ci.yml (.github/actions/setup-vcpkg).
+name: release
+
+on:
+  push:
+    tags: ["mvp-*"]
+  workflow_dispatch:
+    inputs:
+      milestone:
+        description: "Milestone in the build id (m1, m2, ...)"
+        required: true
+        default: "m1"
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-cache
+  VCPKG_DISABLE_METRICS: "1"
+
+jobs:
+  version:
+    name: build id
+    runs-on: ubuntu-24.04
+    outputs:
+      id: ${{ steps.id.outputs.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build id
+        id: id
+        env:
+          INPUT_MILESTONE: ${{ github.event.inputs.milestone }}
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            milestone=$(echo "${GITHUB_REF_NAME}" | cut -d- -f2)
+          else
+            milestone="${INPUT_MILESTONE:-m1}"
+          fi
+          id=$(python3 tools/package.py --print-version --milestone "$milestone")
+          echo "build id: $id"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  content:
+    name: content (tools, all content, pak0.gpk)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build python3-numpy python3-pil
+      - uses: ./.github/actions/setup-vcpkg
+        with:
+          key: linux-server
+      - name: Fetch external tools (sokol-shdc, ericw-tools)
+        run: python3 tools/fetch_tools.py
+      - name: Build the content tools (server preset, no client)
+        run: |
+          cmake --preset linux-server
+          cmake --build --preset linux-server -j 4 --target texc modelc grimc pakc
+      - name: Build all content with the pack
+        run: python3 tools/build_content.py --bin build/linux-server/bin --out build/linux-server/base -j 4 --pack
+      - name: Verify the pack
+        run: build/linux-server/bin/pakc verify build/linux-server/base/pak0.gpk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-content
+          path: build/linux-server/base
+          retention-days: 7
+
+  linux:
+    name: linux package (ubuntu-22.04, GCC 13)
+    needs: [version, content]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packages (GCC 13 from the toolchain PPA; 22.04 ships GCC 11)
+        run: |
+          sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-13 g++-13 ninja-build \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
+            libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev pkg-config
+      - uses: ./.github/actions/setup-vcpkg
+        with:
+          key: linux-release-2204
+      - name: Configure (linux-release, build id)
+        run: >
+          cmake --preset linux-release -DCMAKE_C_COMPILER=gcc-13 -DCMAKE_CXX_COMPILER=g++-13
+          -DSPELLSTRIKE_BUILD_ID=${{ needs.version.outputs.id }}
+      # Only the two shipped executables (the package jobs build no tools or tests).
+      - name: Build the client and the dedicated server
+        run: cmake --build --preset linux-release -j 4 --target spellstrike spellstrike_ds
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-content
+          path: content-build
+      - name: Package
+        run: python3 tools/package.py --build build/linux-release --content content-build --out dist --platform linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-linux
+          path: |
+            dist/*.tar.gz
+            dist/*.sha256
+          retention-days: 30
+
+  windows:
+    name: windows package (MSVC, D3D11)
+    needs: [version, content]
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-vcpkg
+        with:
+          key: windows-release
+      - name: Configure (windows-release, build id)
+        run: cmake --preset windows-release -DSPELLSTRIKE_BUILD_ID=${{ needs.version.outputs.id }}
+      - name: Build the client and the dedicated server
+        shell: pwsh
+        run: |
+          cmake --build --preset windows-release --parallel --target spellstrike spellstrike_ds 2>&1 | Tee-Object -FilePath build-msvc.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: No MSVC warnings (compiler, resource compiler, linker)
+        shell: pwsh
+        run: |
+          $w = Select-String -Path build-msvc.log -Pattern "warning [A-Z]+\d{4}" | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique
+          Write-Output "MSVC warnings: $($w.Count)"
+          $w | ForEach-Object { Write-Output $_ }
+          if ($w.Count -gt 0) { exit 1 }
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-content
+          path: content-build
+      - name: Package
+        run: python tools/package.py --build build/windows-release --config Release --content content-build --out dist --platform windows
+      - name: The client needs no MSVC runtime DLL (static /MT)
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -First 1
+          foreach ($exe in "dist/SPELLSTRIKE/SPELLSTRIKE.exe", "dist/SPELLSTRIKE/spellstrike_ds.exe") {
+            $deps = & $dumpbin.FullName /nologo /dependents $exe | Out-String
+            Write-Output $deps
+            if ($deps -match "(?i)(vcruntime|msvcp|ucrtbase|api-ms-win-crt)") { Write-Output "$exe needs the MSVC runtime"; exit 1 }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-windows
+          path: |
+            dist/*.zip
+            dist/*.sha256
+          retention-days: 30
+
+  smoke-linux:
+    name: smoke test (Linux package, Xvfb + llvmpipe)
+    needs: [version, linux]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      # Only the display server and Mesa's drivers: the package must run with the
+      # libraries a desktop already has (libc, libOpenGL / libglvnd, X11 via SDL).
+      - name: Install packages (display server and Mesa only, no build dependencies)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libgl1-mesa-dri
+      - uses: actions/download-artifact@v4
+        with:
+          name: package-linux
+          path: dist
+      - name: Checksum and extract
+        run: |
+          cd dist && sha256sum -c *.sha256 && cd ..
+          mkdir -p "$RUNNER_TEMP/pkg"
+          tar xzf dist/*.tar.gz -C "$RUNNER_TEMP/pkg"
+      # ashford_keep (MVP_PLAN §4.4) does not exist yet: the benchmark and the
+      # playtest run use ashford_gb, the map the package's playtest.cfg loads.
+      - name: Smoke test (version, -benchmap ashford_gb 10 s, no-argument start with bots, 60 s server)
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: >
+          xvfb-run -a -s "-screen 0 1280x720x24"
+          python3 tools/ci/package_smoke.py --package "$RUNNER_TEMP/pkg/SPELLSTRIKE"
+          --build-id ${{ needs.version.outputs.id }} --bench-seconds 10 --server-seconds 60
+          --out "$RUNNER_TEMP/smoke" --json "$RUNNER_TEMP/smoke/package_smoke.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-linux
+          path: ${{ runner.temp }}/smoke
+          retention-days: 14
+
+  smoke-windows:
+    name: smoke test (Windows package)
+    needs: [version, windows]
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: package-windows
+          path: dist
+      - name: Checksum and extract
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem dist/*.zip | Select-Object -First 1
+          $want = (Get-Content "$($zip.FullName).sha256").Split(' ')[0]
+          $have = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
+          if ($want -ne $have) { Write-Output "checksum mismatch: $have, expected $want"; exit 1 }
+          Expand-Archive $zip.FullName -DestinationPath "$env:RUNNER_TEMP/pkg"
+      # Required: the client finds its data and exits cleanly with -version (no
+      # window), and the dedicated server runs the shipped map with the shipped
+      # bots for 60 s.
+      - name: Smoke test (version, 60 s server with bots)
+        run: >
+          python tools/ci/package_smoke.py --package "${{ runner.temp }}/pkg/SPELLSTRIKE"
+          --build-id ${{ needs.version.outputs.id }} --steps version,server --server-seconds 60
+          --out "${{ runner.temp }}/smoke" --json "${{ runner.temp }}/smoke/package_smoke.json"
+      # Informational: the runner has no GPU; the client steps need the D3D11
+      # device of the Microsoft Basic Render Driver, which a runner may lack.
+      - name: Client smoke test (benchmap, no-argument start; informational)
+        continue-on-error: true
+        run: >
+          python tools/ci/package_smoke.py --package "${{ runner.temp }}/pkg/SPELLSTRIKE"
+          --steps benchmap,playtest --bench-seconds 10
+          --out "${{ runner.temp }}/smoke" --json "${{ runner.temp }}/smoke/package_smoke_client.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-windows
+          path: ${{ runner.temp }}/smoke
+          retention-days: 14
+
+  publish:
+    name: GitHub Release
+    if: github.ref_type == 'tag'
+    needs: [version, smoke-linux, smoke-windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: dist
+          merge-multiple: true
+      - name: Release notes (the newest status report)
+        run: |
+          report=$(ls docs/status/*.md 2>/dev/null | sort | tail -n 1)
+          {
+            echo "Playtest build ${{ needs.version.outputs.id }}. Download the archive for your system,"
+            echo "extract it and start the game; PLAYTEST.md inside says how. Check a download with"
+            echo "sha256sum -c <archive>.sha256."
+            echo
+            if [ -n "$report" ]; then echo "Status report: $report"; echo; cat "$report"; fi
+          } > notes.md
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "${GITHUB_REF_NAME}" dist/*.zip dist/*.tar.gz dist/*.sha256
+          --title "SPELLSTRIKE playtest ${{ needs.version.outputs.id }}" --notes-file notes.md --prerelease

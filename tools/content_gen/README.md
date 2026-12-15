@@ -204,6 +204,13 @@ end = last sample**. One-shots start and end in silence.
 | `world/wind_loop` | 6.00 s | **yes** | 2048 | world | 1 |
 | `world/water_splash` | 0.95 s | no | 1000 | world | 6 |
 | `ui/click`, `ui/hitmarker`, `ui/headshot`, `ui/kill_confirm`, `ui/ward_break` | 0.07–0.85 s | no | 0 (2D) | ui | 10 |
+| `ui/buy`, `ui/round_start`, `ui/round_win`, `ui/round_lose`, `objective/planted`, `objective/sealed`, `objective/seed_pickup` (Sunder, MVP M3) | short | no | 0 (2D) | ui | 10 |
+| `objective/rift_pulse`, `objective/erupt` | short / long | no | 1500, 4000 | world | 9, 10 |
+| `world/item_pickup` | 0.25 s | no | 800 | world | 6 |
+| `player/spawn` | 0.90 s | no | 900 | world | 6 |
+| `spells/hex_cast`, `warden_cast`, `darts_cast`, `crossbow_cast`, `frost_cast`, `censer_cast`, `gale_cast`, `bow_release`, `lancet_cast`, `void_cast` (temporary item casts, MVP M2) | 0.3–0.9 s | no | 400–3000 | spell | 8–9 |
+| `spells/lancet_cast_far`, `spells/void_cast_far` (far layers) | 1.2 s, 1.8 s | no | 4000, 5000 | spell | 8 |
+| `spells/chain_loop` | 1.00 s | **yes** | 1500 | spell | 7 |
 
 `sounds.gdf` schema (one single-line block per sound; the name is the path
 under `sounds/` without extension):
@@ -297,6 +304,16 @@ vertex.
   `root` has a translation channel; all joints have rotation channels.
 * Attachments: `focus_tip` (bone `staff`, crystal centre), `hand_r`.
   Event: `cast_release` at cast frame 1.
+
+### `viewmodels/v_<item>.gltf` — item viewmodels (temporary art, MVP M2)
+
+`v_dagger`, `v_sword`, `v_wand`, `v_lance`, `v_tome`, `v_censer`, `v_bow`,
+`v_crossbow` (1150–1450 tris each; `ITEM_VIEWMODELS` in `assets/models.py`):
+the staff viewmodel's skeleton, arm, hand, animations, attachments and atlas
+(`models/v_staff`) holding another object built from the atlas's wood, wrap,
+metal and crystal regions around the grip. `focus_tip` sits at the object's
+tip (blade point, wand crystal, censer ball, nocked arrow, bolt). Final art
+replaces them in Phase 3.
 
 ### `props/crate.gltf` (12 tris) and `props/torch.gltf` (184 tris)
 

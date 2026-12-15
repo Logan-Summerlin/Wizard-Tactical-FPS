@@ -28,6 +28,7 @@
 #                               x64-linux-grim-asan     (GCC)
 #   GRIM_FRAME_POINTERS         x64-linux-grim-profile
 #   otherwise                   x64-linux-grim; x64-windows-static-md on Windows
+#                               (x64-windows-static with GRIM_STATIC_RUNTIME: /MT, ADR-0020)
 # GRIM_VCPKG_TRIPLET overrides the choice (e.g. a triplet of your own).
 
 option(GRIM_VCPKG "Get third-party dependencies through vcpkg (manifest mode, ADR-0015)" ON)
@@ -59,6 +60,8 @@ endif()
 # --- triplet -----------------------------------------------------------------
 if(GRIM_VCPKG_TRIPLET)
     set(_grim_triplet "${GRIM_VCPKG_TRIPLET}")
+elseif(CMAKE_HOST_WIN32 AND GRIM_STATIC_RUNTIME)
+    set(_grim_triplet "x64-windows-static")      # static libraries, static CRT (/MT): release packages (ADR-0020)
 elseif(CMAKE_HOST_WIN32)
     set(_grim_triplet "x64-windows-static-md")   # static libraries, dynamic CRT (/MD), like first-party code
 elseif(GRIM_FUZZ)

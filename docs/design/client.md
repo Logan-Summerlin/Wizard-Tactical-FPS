@@ -1,4 +1,4 @@
-# Game client (Phase 1 Wave 3D)
+# Game client (Phase 1 Wave 3D, MVP M2–M3)
 
 The playable sandbox: `apps/spellstrike` with the game client in
 `game/client`. It replaces the Phase 0 map viewer and is the "listen server
@@ -14,7 +14,11 @@ Plan references: §5.4 (main loop), §6.9 (first-person view), §8.1–8.6, §8.
 | `game/client/cl_main.{h,cpp}` | Lifetime, the listen server (`NetServer` over a `LoopbackTransport`), the `NetClient`, map binding, frame assembly, `connect` / `disconnect` / `reconnect` |
 | `game/client/cl_input.{h,cpp}` | Key buttons (`+forward` ...), item selection, mouse look, `ClientInput` (the `CmdSource` of the local player) |
 | `game/client/cl_view.cpp` | Camera, character models and animation, brush movers, projectile and loop effects, the viewmodel, event sounds and effects |
-| `game/client/cl_hud.{h,cpp}` | HUD v0, `net_graph`, kill feed, damage and hit feedback |
+| `game/client/cl_hud.{h,cpp}` | HUD v0, `net_graph`, kill feed, damage and hit feedback; dispatches to HUD v1 in Sunder |
+| `game/client/cl_hud_sunder.cpp` | HUD v1 (Sunder): score, clock, Rift status, gold, item slots, plant and Seal bars, banners, hints, scoreboard ([sunder.md](sunder.md) 7) |
+| `game/client/cl_radar.cpp` | The radar (Nexus outlines, teammates, spotted enemies, the seed, the Rift) |
+| `game/client/cl_buymenu.cpp` | The buy menu (`buymenu`, B): categories and items by number key or mouse; runs `buy <item>` |
+| `game/client/cl_defs.cpp` | The client's lazily loaded `SpellTable` (zoom factors, draw state, "not yet" items) |
 | `game/client/cl_demo.{h,cpp}` | `playdemo` (visual) and `timedemo` (benchmark with a JSON report) |
 | `game/client/cl_freecam.{h,cpp}` | The free camera, `setviewpos`, `testdlight`, `model_offset`, `benchmark_world` (the former Spike A viewer) |
 | `game/client/cl_local.h` | `ClientFrame` and the interfaces between those files |
@@ -24,16 +28,25 @@ Plan references: §5.4 (main loop), §6.9 (first-person view), §8.1–8.6, §8.
 ## 1. Process and main loop
 
 ```text
-main:  cmdline -> memory -> platform -> fs (-basedir, -game) -> binds + default.cfg,
+main:  cmdline -> memory -> (-version: fs, game.gdf, version line, exit)
+       -> platform -> fs (-basedir, -game) -> binds + default.cfg,
        config.cfg, autoexec.cfg -> window -> render_init -> fonts ->
        render_scene_init -> world_init -> audio_init (-nosound: null device) ->
-       cl_init -> +commands
+       cl_init -> +commands and -benchmap, or playtest.cfg when there are none
 frame: poll events (console first, then binds; mouse motion -> cl_mouse_motion)
        -> cbuf_execute -> cl_update(dt) -> render_begin_frame
        -> cl_draw (or the title scene without a map) -> render_end_frame
        -> cl_end_frame (benchmark / timedemo samples) -> fps_max sleep
 exit:  cl_shutdown -> audio -> world -> render scene -> render -> window -> fs
 ```
+
+Without `-basedir` the base directory is `<exe_dir>/base` (a playtest
+package) or else `<exe_dir>/../base` (a build tree); when neither exists the
+error box lists both. `playtest.cfg` exists only in playtest packages
+([packaging.md](packaging.md)): it is what the game does when started with no
+arguments until the main menu exists (MVP M4). The build id (CMake
+`SPELLSTRIKE_BUILD_ID`, `dev` by default) is in the first log line, the
+`version` command, the window title and the console overlay.
 
 `cl_update(dt)`:
 
@@ -87,7 +100,12 @@ prediction error counter (0 in the sandbox).
 Held actions are counted buttons (two keys on `+forward`: releasing one keeps
 moving). Taps shorter than a command tick still reach one command (edge
 counters). Item selection (`slot1`..`slot8`, `invnext`, `invprev`,
-`lastinv`) is momentary. While input is disabled (free camera) commands carry
+`lastinv`) is momentary: `slot1`..`slot5` select by item slot (primary, wand,
+melee, utility, Rift Seed; utilities cycle), `slot6`..`slot8` by inventory
+index. While the buy menu is open it takes the number keys, Esc and the mouse
+(`cl_key_event` and `cl_mouse_position` run before the binds; the mouse is
+released from relative mode). Player commands (`buy`, `drop`, `give`, ...)
+run on the listen server, or travel to a remote server as `kClcCommand`. While input is disabled (free camera) commands carry
 only the view angles; requests made meanwhile are dropped. The view angles
 are floats updated every frame from the mouse (`sensitivity`, `m_yaw`,
 `m_pitch`); `build_cmd` quantises them once per command, so prediction and
@@ -103,8 +121,10 @@ once per `forced_angles_seq`.
 | Brush movers | `EntityState` origin offset + yaw | pushed only on change, so a static brush entity never overrides `model_offset` |
 | Projectiles | the Spell/Projectile event's flight fx, attached | joined mid-flight: `fireball` |
 | Loop sounds | `EntityState::loop_sound` | started/stopped/moved per entity |
-| Viewmodel | the held item's `viewmodel`, else `viewmodels/v_staff` (placeholder art) | idle / draw / cast / recharge clips, run bob (`cl_bob`), `cl_righthand`, `r_drawviewmodel` |
-| Events | Sound, Fx, Impact, DamageTaken, Kill, Footstep, Jump, Land, Mover*, Water, Message, Spell (Cast, Tracer, Projectile, Explosion, Fizzle, DryFire, RechargeStart) | sounds by config-string name (`sounds.gdf`), effects by name (`fx.gdf`), cast/explosion dynamic lights |
+| Viewmodel | the held item's `viewmodel` (temporary art for every item: the staff's arm and clips holding a dagger, sword, wand, lance, tome, censer, bow or crossbow), else `viewmodels/v_staff` | idle / draw / cast / recharge clips, run bob (`cl_bob`), `cl_righthand`, `r_drawviewmodel`; zoom divides the FOV by `spell_zoom_factor` |
+| Dropped items | `DroppedItem` entities | the item's viewmodel on its side (temporary: items have no world models yet); the Rift Seed is a glow (`rift_seed_glow`) instead; the planted Rift pulses faster as the eruption nears (`objective/rift_pulse`, dynamic light) |
+| Spectating | a dead player's view follows a living teammate (`ClientFrame::spectated`) | first person at the teammate's origin and angles; attack cycles |
+| Events | Sound, Fx, Impact, DamageTaken, Kill, Footstep, Jump, Land, Mover*, Water, Message, Spell (Cast, Tracer, Projectile, Explosion, Fizzle, DryFire, RechargeStart), ItemPickup / ItemDrop, Mode (Sunder: round start / end, plant, Seal, eruption, buy, rewards) | sounds by config-string name (`sounds.gdf`), effects by name (`fx.gdf`), cast/explosion dynamic lights |
 | Light styles | config strings `kCsLightStyles` | "" restores the `lightstyles.gdf` pattern |
 
 Per-entity presentation state lives in fixed tables indexed by entity number
@@ -112,6 +132,12 @@ and is dropped when an entity leaves the frame or its handle changes. Nothing
 allocates per frame.
 
 ## 5. HUD v0 (`cl_drawhud 0` hides it)
+
+In a Sunder match (`kCsMode` is `sunder`) the client draws **HUD v1**
+instead, with the radar, the scoreboard (Tab), the buy menu and the
+spectating view: [sunder.md](sunder.md) 7. The kill feed of both HUDs shows
+team colours and the item's initials as its icon. HUD v0 remains for the
+sandbox:
 
 `cl_drawhud 0` hides the HUD, the free camera's status line and the
 benchmark line; the console, the `r_speeds` overlay and the viewmodel
@@ -176,10 +202,11 @@ is kept, with two clarifications:
   depend on frame timing: no snapshot arrives, and the camera is the free
   camera at the spawn or wherever `setviewpos` put it.
 
-## 8. Not in Wave 3D
+## 8. Not yet
 
-Menus, the buy menu, the scoreboard (`+showscores` is sent, not drawn),
-chat, the crosshair editor, spectator modes, client-side lag-compensation
-display and sound occlusion tuning are Phase 2–3 work. The listen server is
-loopback only (`connect` joins dedicated servers over ENet; LAN listen
-servers come with Phase 2 server browsing).
+Menus (M4), chat, the crosshair editor, free-roaming spectator modes,
+client-side lag-compensation display and sound occlusion tuning are later
+work. Item selection by slot key is not predicted (the server confirms it a
+round trip later). The listen server is loopback only (`connect` joins
+dedicated servers over ENet; LAN listen servers come with Phase 2 server
+browsing).

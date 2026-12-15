@@ -361,9 +361,31 @@ still flies: rocket/fireball jumps), then damage with `kDamageArea`.
   fireball staff, stormcaller staff when the file is missing. The sandbox
   loadout is fireball staff, stormcaller staff, hex wand, dagger.
   `UserCmd::item_select`: 1-8 selects inventory index - 1, 0xFF next, 0xFE
-  previous, 0xFD last held; the held item's move speed caps pmove's
-  `max_speed` (`player_max_speed`). `ItemTable::gdf_node(id)` gives Spike D
-  the item's whole GDF block for its own keys.
+  previous, 0xFD last held, `0xE0 + ItemSlot` the first item of a slot (the
+  next one of that slot when one is held; client keys 1-5 for primary, wand,
+  melee, utility, Rift Seed); `inventory_select_index` is shared with client
+  prediction. The held item's move speed caps pmove's `max_speed`
+  (`player_max_speed`). `ItemTable::gdf_node(id)` gives Spike D the item's
+  whole GDF block for its own keys. Since MVP M2/M3 an item also has
+  `max_carry`, `upgrade_cost`, `kill_reward` and `seal_time` (Sealing Sigil),
+  and the slot Objective (the Rift Seed).
+* **Inventories and dropped items** (`gw_items.cpp`). The inventory is kept
+  in slot order (primary, secondary, melee, utility, objective) with the
+  spell charges in the same order. `drop` throws the held droppable item (a
+  focus, a wand or the Rift Seed) as a `DroppedItem` entity (at most 96):
+  it falls, bounces (restitution 0.3), slides to rest and keeps its charges.
+  A living player picks it up by touching it: a primary or a wand only when
+  they have none of that slot, the seed only a Covenant player (the mode's
+  rules); ties go to the closest player, then the lower slot. A dead
+  player's droppable items fall where they died.
+* **Player actions.** Inputs that are not part of a `UserCmd` (console
+  commands: `give`, `drop`, `buy`, `sell`, `ready`, `unready`) enter the
+  world as `player_action(slot, action, arg)` between ticks (like
+  `console_fire`), are applied at once and recorded in demos (op
+  `PlayerAction`) at that point of the input stream. The world handles
+  `give` (with `sv_cheats 1`; it replaces an item of the same primary,
+  wand or melee slot) and `drop`; the rest goes to
+  `GameSystem::on_player_action` (Sunder: [sunder.md](sunder.md)).
 * **Commands.** Each executed command: item switch, pmove against the world,
   movers and the hulls of other alive characters (or noclip at 640 u/s),
   pmove events -> `Jump`, `Footstep` (surface id), `Land` (surface, hard,
@@ -382,6 +404,9 @@ Nothing in this list needs an edit to `game/server/gw_*.cpp`:
   (`on_map_load`, `on_map_unload`, `on_tick_begin`, `on_player_spawn`,
   `on_player_cmd`, `on_player_death`, `on_damage`, `on_tick_end`,
   `on_entity_free`) with an `order`; hooks run in (order, name) order.
+  Since M2/M3 also `on_player_action` (a recorded player action the world
+  does not handle itself) and `on_item_added` (an item entered an
+  inventory; `fresh` items get full charges).
   At most 16 systems, global, registered between ticks. The spell system
   casts in `on_player_cmd` (the command's buttons, `fire_fraction`, the
   player's `PlayerComponent::spell` state), moves projectiles in
@@ -545,6 +570,9 @@ automatically: pass `+exec server.cfg`.
 | `sv_seed` | 0 | world RNG seed for the next map (0 = default) |
 | `sv_dummy_report` | 0 | log every hit on a training dummy |
 
+The game mode (`mp_mode`) and the Sunder `mp_*` cvars are listed in
+[sunder.md](sunder.md) 2.
+
 Movement cvars (`sv_gravity`, `sv_maxspeed`, ...) belong to pmove
 (`sv_movevars`); the host copies them into the world when they change.
 
@@ -563,6 +591,11 @@ Movement cvars (`sv_gravity`, `sv_maxspeed`, ...) belong to pmove
 | `demo_bot <map> <route> <seconds> <name>` | map + one route bot + record + run + verify, back to back |
 | `noclip [player]`, `god [player]` | cheats (`sv_cheats 1`) |
 | `kill [player]` | suicide (recorded) |
+| `give <item> [player]` | cheat: adds an item by name or display name (recorded player action) |
+| `drop [player]` | drops the held focus, wand or Rift Seed (recorded) |
+| `buy <item> [player]`, `sell <item> [player]` | Sunder buying and sell-back (recorded; [sunder.md](sunder.md) 6) |
+| `ready [player]`, `unready [player]` | Sunder warmup ready-up (recorded) |
+| `reload_defs` | cheat: reloads `defs/items.gdf` into the running game (same item list, new numbers; refused while recording) |
 | `ent_list [filter]` | list entities |
 | `ent_fire <targetname>` | use every entity with that name (cheat, recorded) |
 | `dummies` | training dummy damage reports |

@@ -85,17 +85,32 @@ SpellMoveState spell_move_state(const PmoveState& pm, f32 item_speed, const Move
     const f32 accurate = item_speed * kAccurateSpeedFraction;
     const f32 walk = item_speed * (vars.walk_scale + kWalkSpreadMargin);
     if (pmove_ducked(pm)) {
-        if (speed <= accurate + 1.0f) return SpellMoveState::Crouch;
+        if (speed <= accurate + kAccurateSpeedTolerance) return SpellMoveState::Crouch;
         return speed <= walk ? SpellMoveState::Walk : SpellMoveState::Run;
     }
-    if (speed <= accurate) return SpellMoveState::Stand;
+    if (speed <= accurate + kAccurateSpeedTolerance) return SpellMoveState::Stand;
     return speed <= walk ? SpellMoveState::Walk : SpellMoveState::Run;
 }
 
-f32 spell_spread(const CastDef& cast, SpellMoveState state, bool first_cast) {
+f32 spell_spread(const CastDef& cast, SpellMoveState state, bool first_cast, bool zoomed) {
     if (first_cast && cast.has_first_cast) return cast.first_cast_spread;
     const u32 i = static_cast<u32>(state);
-    return i < static_cast<u32>(SpellMoveState::Count) ? cast.spread.deg[i] : 0.0f;
+    const SpreadTable& table = zoomed && cast.has_spread_zoomed ? cast.spread_zoomed : cast.spread;
+    return i < static_cast<u32>(SpellMoveState::Count) ? table.deg[i] : 0.0f;
+}
+
+f32 spell_draw_power(const DrawDef& draw, u32 held_ticks) {
+    const u32 min_ticks = ticks_at_least_one(draw.min_time);
+    const u32 full_ticks = ticks_at_least_one(draw.time);
+    if (full_ticks <= min_ticks || held_ticks >= full_ticks) return 1.0f;
+    if (held_ticks <= min_ticks) return 0.0f;
+    return static_cast<f32>(held_ticks - min_ticks) / static_cast<f32>(full_ticks - min_ticks);
+}
+
+f32 spell_zoom_factor(const ItemSpellDef& def, u8 zoom) {
+    const ZoomDef& z = def.cast[1].zoom;
+    if (zoom == 0 || zoom > z.count) return 1.0f;
+    return z.levels[zoom - 1u];
 }
 
 Vec3 spell_spread_dir(Vec3 forward, Vec3 right, Vec3 up, f32 spread_deg, grim::Rng& rng) {
@@ -137,6 +152,7 @@ struct CastStep {
     u16& rs;                  // its reserve
     bool charges;             // the resource is counted in charges
     bool cast_now;            // a cast happened on this command
+    f32 power = 1.0f;         // draw power of the cast being made (draws only)
 };
 
 // What the shots of one command share: the command's random stream and where the caster stands
@@ -160,6 +176,7 @@ void switch_item(u8 held_code, PlayerSpellState& st, SpellStepResult* out) {
     st.drift_pitch = 0.0f;
     st.drift_yaw = 0.0f;
     st.drift_index = 0;
+    st.zoom = 0;
     st.flags = static_cast<u8>((st.flags & ~(kSpellFlagHeldMask | kSpellFlagLastAlt)) | held_code);
     out->events |= kStepSwitched;
 }
@@ -200,6 +217,7 @@ void start_recharge(CastStep& step) {
     const f32 secs = r.type == ResourceType::PerCharge ? r.recharge_start + r.recharge_time : r.recharge_time;
     const u32 n = ticks_at_least_one(secs);
     st.recharge_end_tick = step.tick + n;
+    st.zoom = 0;  // recharging takes the scope down
     step.out->recharge_ticks = n;
     step.out->events |= kStepRechargeStart;
 }
@@ -217,7 +235,7 @@ void emit_shots(CastStep& step, ShotSource& src, u32 k, u32 t, bool first) {
     const u32 shots = cd.delivery == CastDelivery::Cone ? cd.pellets : 1u;
     const f32 spread = cd.delivery == CastDelivery::Melee  ? 0.0f
                        : cd.delivery == CastDelivery::Cone ? cd.cone_angle
-                                                           : spell_spread(cd, src.move_state, first);
+                                                           : spell_spread(cd, src.move_state, first, st.zoom > 0);
     for (u32 i = 0; i < shots && out->shot_count < kMaxSpellShots; ++i) {
         SpellShot& s = out->shots[out->shot_count];
         s.delivery = cd.delivery;
@@ -231,6 +249,7 @@ void emit_shots(CastStep& step, ShotSource& src, u32 k, u32 t, bool first) {
         s.command_number = step.cmd.command_number;
         s.predict_id = spell_predict_id(step.cmd.command_number, step.caster.slot);
         s.spread = spread;
+        s.power = step.power;
         s.origin = src.eye;
         s.aim = fwd;
         s.dir = spell_spread_dir(fwd, right, up, spread, src.rng);
@@ -319,10 +338,12 @@ void step_charge_up(CastStep& step, ShotSource& src, u32 k) {
     PlayerSpellState& st = step.st;
     SpellStepResult* out = step.out;
     const CastDef& cd = step.def->cast[k];
-    if (!cd.defined || !(cd.charge_time > 0.0f) || !cast_delivery_executable(cd.delivery)) return;
+    if (!cd.defined || !spell_cast_is_charged(cd) || !cast_delivery_executable(cd.delivery)) return;
     const bool down = k ? step.a_down : step.p_down;
     const bool this_cast = ((st.flags & kSpellFlagLastAlt) != 0) == (k == 1);
-    const u32 need_ticks = ticks_at_least_one(cd.charge_time);
+    // A draw casts from its minimum draw on; a charge-up only when fully charged.
+    const bool draw = cd.draw.time > 0.0f;
+    const u32 need_ticks = ticks_at_least_one(draw ? cd.draw.min_time : cd.charge_time);
     if (st.charge_start_tick != 0 && this_cast) {
         if (down) {
             if (step.charges && step.ch < cd.charges_used) {
@@ -334,7 +355,9 @@ void step_charge_up(CastStep& step, ShotSource& src, u32 k) {
             st.charge_start_tick = 0;
             if (held >= need_ticks && (!step.charges || step.ch >= cd.charges_used)) {
                 const u32 t = st.next_cast_tick > step.now ? st.next_cast_tick : step.now;
+                step.power = draw ? spell_draw_power(cd.draw, held) : 1.0f;
                 do_cast(step, src, k, t < step.tick_end ? t : step.now, true);
+                step.power = 1.0f;
                 st.next_cast_tick = (t < step.tick_end ? t : step.now) + interval_subticks(cd.interval);
             } else {
                 out->events |= kStepChargeCancel;
@@ -390,7 +413,7 @@ void cast_from_trigger(CastStep& step, ShotSource& src, u32 k, bool edge) {
 void pull_trigger(CastStep& step, ShotSource& src) {
     for (u32 k = 0; k < 2; ++k) {
         const CastDef& cd = step.def->cast[k];
-        if (!cd.defined || !cast_delivery_executable(cd.delivery) || cd.charge_time > 0.0f) continue;
+        if (!cd.defined || !cast_delivery_executable(cd.delivery) || spell_cast_is_charged(cd)) continue;
         const bool down = k ? step.a_down : step.p_down;
         const bool edge = k ? step.a_edge : step.p_edge;
         if (!down) continue;
@@ -452,6 +475,11 @@ void step_held_item(CastStep& step) {
 
     // 1. Recharge progress.
     if (st.recharge_end_tick != 0 && step.tick >= st.recharge_end_tick) finish_recharge(step);
+    // Zoom: each alt press steps to the next zoom level, then back out (Void Lance, Longbow).
+    const CastDef& alt = step.def->cast[1];
+    if (deployed && step.a_edge && alt.defined && alt.delivery == CastDelivery::Action && alt.zoom.count) {
+        st.zoom = st.zoom >= alt.zoom.count ? u8{0} : static_cast<u8>(st.zoom + 1u);
+    }
     // 2. Manual recharge (kButtonRecharge, "R").
     if (deployed && (step.cmd.buttons & kButtonRecharge) && st.charge_start_tick == 0 && st.burst_remaining == 0) {
         start_recharge(step);

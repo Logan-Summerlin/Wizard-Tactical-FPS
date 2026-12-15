@@ -288,3 +288,59 @@ TEST_CASE("defc: the shipped FGD and catalogue are generated from the shipped sc
         defc::catalogue_text(s, "content/defs/entities.gdf") == read(root / "docs/design/entity-catalogue.md"),
         "stale catalogue: python3 tools/dev.py validate --fix");
 }
+
+TEST_CASE("defc: defs checks definition files against a typed schema") {
+    const stdfs::path dir = stdfs::temp_directory_path() / "grim_defc_defs_test";
+    stdfs::create_directories(dir);
+    const stdfs::path schema = dir / "defschema.gdf";
+    const stdfs::path good = dir / "good.gdf";
+    const stdfs::path bad = dir / "bad.gdf";
+    {
+        std::ofstream(schema) << R"(schema 1
+class thing point {
+    field label_text string { label "Label" required true }
+    field size float { label "Size" min 0 max 10 }
+    field mode choices { label "Mode" choice fast "Fast" choice slow "Slow" }
+}
+base Part {
+    field count integer { label "Count" min 1 max 4 }
+}
+class thing__part point { base Part }
+base Part__inner {
+    field speed float { label "Speed" }
+}
+)";
+        std::ofstream(good) << "thing a { label_text \"A\" size 2 3 mode fast part { count 2 inner { speed 1 } } }\n";
+        std::ofstream(bad) << "thing b {\n size big\n size 12\n mode medium\n colour 1\n part { count 9 }\n"
+                              " widget { }\n}\nthing__part c { }\nother d { }\n";
+    }
+    RunResult r = run({"defs", schema.string(), good.string()});
+    CHECK(r.code == 0);
+    CHECK(contains(r.out, "1 statements, 0 errors, 0 warnings"));
+    r = run({"defs", schema.string(), bad.string()});
+    CHECK(r.code == 1);
+    for (const char* expected :
+         {":2: error: thing b: size: expects a number",
+          ":3: warning: thing b: size:", ":4: error: thing b: mode:", ":5: error: thing b: colour: unknown key",
+          ":6: warning: thing b: part: count:", ":7: error: thing b: widget: unknown block",
+          ":1: error: thing b: label_text: required key missing", ":9: error: thing__part c: unknown statement",
+          ":10: error: other d: unknown statement"}) {
+        INFO(std::string(expected));
+        CHECK(contains(r.err, expected));
+    }
+    // Warnings alone pass, unless --werror.
+    std::ofstream(bad, std::ios::trunc) << "thing c { label_text x size 99 }\n";
+    CHECK(run({"defs", schema.string(), bad.string()}).code == 0);
+    CHECK(run({"defs", schema.string(), bad.string(), "--werror"}).code == 1);
+    CHECK(run({"defs", schema.string()}).code == 2);
+    stdfs::remove_all(dir);
+}
+
+TEST_CASE("defc: the shipped item, effect and material definitions pass the shipped definition schema") {
+    const stdfs::path root = GRIM_SOURCE_DIR;
+    const RunResult r =
+        run({"defs", (root / "content/defs/defschema.gdf").string(), (root / "content/defs/items.gdf").string(),
+             (root / "content/defs/fx.gdf").string(), (root / "content/defs/materials.gdf").string(), "--werror"});
+    INFO(r.err);
+    CHECK(r.code == 0);
+}

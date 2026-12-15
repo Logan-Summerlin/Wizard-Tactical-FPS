@@ -45,6 +45,7 @@ const char* net_message_name(u8 id) {
         case kSvcSnapshot: return "snapshot";
         case kClcBegin: return "begin";
         case kClcMove: return "move";
+        case kClcCommand: return "command";
         default: return "unknown";
     }
 }
@@ -134,6 +135,38 @@ bool net_read_begin(const u8* data, u32 size, NetBegin* out) {
     m.interp_ticks = r.read_u8();
     m.snapshot_rate = r.read_u8();
     if (r.has_error() || m.gamestate_id == 0) return false;
+    *out = m;
+    return true;
+}
+
+// ---- Client commands -----------------------------------------------------------------------------------------------
+
+u32 net_write_client_command(const NetClientCommand& msg, u8* out, u32 capacity) {
+    const std::string_view text = msg.text.view();
+    if (text.empty() || text.size() > kNetMaxClientCommand) return 0;
+    grim::BitWriter w(out, capacity);
+    w.write_u8(kClcCommand);
+    w.write_u16(msg.gamestate_id);
+    w.write_u8(static_cast<u8>(text.size()));
+    for (const char c : text) w.write_u8(static_cast<u8>(c));
+    return w.overflowed() ? 0 : net_bytes(w);
+}
+
+bool net_read_client_command(const u8* data, u32 size, NetClientCommand* out) {
+    grim::BitReader r(data, size);
+    if (!begin_message(r, kClcCommand)) return false;
+    NetClientCommand m;
+    m.gamestate_id = r.read_u16();
+    const u32 len = r.read_u8();
+    if (r.has_error() || len == 0 || len > kNetMaxClientCommand) return false;
+    char text[kNetMaxClientCommand + 1] = {};
+    for (u32 i = 0; i < len; ++i) {
+        const u8 c = r.read_u8();
+        if (c < 0x20 || c >= 0x7F) return false;
+        text[i] = static_cast<char>(c);
+    }
+    if (r.has_error()) return false;
+    m.text.assign(std::string_view(text, len));
     *out = m;
     return true;
 }

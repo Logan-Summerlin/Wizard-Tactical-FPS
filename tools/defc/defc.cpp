@@ -11,6 +11,7 @@
 
 #include "engine/core/project.h"
 #include "engine/core/string_util.h"
+#include "tools/defc/defs_check.h"
 
 namespace defc {
 
@@ -139,6 +140,7 @@ struct Args {
     std::string out_path;
     std::string id;
     bool check = false;
+    bool werror = false;
 };
 
 bool parse_args(int argc, const char* const* argv, int first, Args* a, std::ostream& err) {
@@ -150,6 +152,8 @@ bool parse_args(int argc, const char* const* argv, int first, Args* a, std::ostr
             a->id = argv[++i];
         } else if (arg == "--check") {
             a->check = true;
+        } else if (arg == "--werror") {
+            a->werror = true;
         } else if (!arg.empty() && arg[0] == '-') {
             err << "defc: unknown option " << arg << "\n";
             return false;
@@ -165,7 +169,8 @@ void usage(std::ostream& err) {
            "  defc check <entities.gdf>\n"
            "  defc fgd <entities.gdf> -o <out.fgd> [--check]\n"
            "  defc catalogue <entities.gdf> -o <out.md> [--check]\n"
-           "  defc manifest <game.gdf> [--id <project>]\n";
+           "  defc manifest <game.gdf> [--id <project>]\n"
+           "  defc defs <defschema.gdf> <definitions.gdf>... [--werror]\n";
 }
 
 bool load_schema(const std::string& path, grim::EntitySchema& schema, std::ostream& err) {
@@ -349,6 +354,41 @@ std::string catalogue_text(const grim::EntitySchema& s, const std::string& sourc
     return o.str();
 }
 
+namespace {
+
+// defc defs: every definition file against the typed schema (defs_check.h).
+int run_defs(const Args& a, std::ostream& out, std::ostream& err) {
+    if (a.positional.size() < 2 || a.check || !a.out_path.empty()) {
+        usage(err);
+        return kExitUsage;
+    }
+    grim::EntitySchema schema(grim::MemTag::Temp);
+    if (!load_schema(a.positional[0], schema, err)) return kExitError;
+    bool failed = false;
+    for (size_t i = 1; i < a.positional.size(); ++i) {
+        const std::string& path = a.positional[i];
+        std::string text;
+        if (!read_file(path, &text)) {
+            err << path << ": cannot read\n";
+            failed = true;
+            continue;
+        }
+        grim::GdfDocument doc;
+        if (grim::Status st = grim::gdf_parse(text, path.c_str(), doc); !st) {
+            err << st.error().message << "\n";
+            failed = true;
+            continue;
+        }
+        const DefsCheckResult r = defs_check(schema, doc, path, err);
+        failed = failed || r.errors > 0 || (a.werror && r.warnings > 0);
+        out << path << ": " << r.statements << " statements, " << r.errors << " errors, " << r.warnings
+            << " warnings\n";
+    }
+    return failed ? kExitError : kExitOk;
+}
+
+}  // namespace
+
 int run(int argc, const char* const* argv, std::ostream& out, std::ostream& err) {
     if (argc < 2) {
         usage(err);
@@ -383,6 +423,7 @@ int run(int argc, const char* const* argv, std::ostream& out, std::ostream& err)
         if (cmd == "fgd") return emit(a.out_path, fgd_text(schema, a.positional[0]), a.check, "FGD", out, err);
         return emit(a.out_path, catalogue_text(schema, a.positional[0]), a.check, "catalogue", out, err);
     }
+    if (cmd == "defs") return run_defs(a, out, err);
     if (cmd == "manifest") {
         if (a.positional.size() != 1 || a.check || !a.out_path.empty()) {
             usage(err);

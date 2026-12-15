@@ -25,6 +25,7 @@
 #include "game/server/sv_replay.h"
 #include "game/server/sv_spell.h"
 #include "game/server/sv_state_dump.h"
+#include "game/server/sv_sunder.h"
 #include "game/shared/spell_defs.h"
 #include "game/shared/usercmd.h"
 #include "test_support.h"
@@ -122,8 +123,8 @@ inline std::unique_ptr<game::GameWorld> make_world(const std::vector<u8>& bytes,
 }
 
 // ---- Process-wide settings ----------------------------------------------------------------------
-// The replay scenarios run like the real server: with the "spells" game
-// system, the built-in spell definitions (identical to content/defs/items.gdf,
+// The replay scenarios run like the real server: with the "spells" and
+// "sunder" game systems, the built-in spell definitions (identical to content/defs/items.gdf,
 // checked by the spells tests), the built-in hit boxes and the default lag
 // compensation cvars, whatever other tests in the same process changed.
 struct ReplayEnvironment {
@@ -140,8 +141,10 @@ struct ReplayEnvironment {
         grim::cvar_set("sv_hitbox_model", "", grim::CvarSource::Code);
         game::sv_spells_set_definitions_override(game::SpellTable::builtin_gdf());
         game::sv_spells_init();
+        game::sv_sunder_init();  // as sv_init: idle outside GameMode::Sunder
     }
     ~ReplayEnvironment() {
+        game::sv_sunder_shutdown();
         game::sv_spells_set_definitions_override(std::string_view());
         if (!spells_were_registered) game::sv_spells_shutdown();
         restore("sv_unlag", unlag);

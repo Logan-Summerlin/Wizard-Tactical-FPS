@@ -40,6 +40,17 @@ mode sunder {
     utility_slots           4
     dead_spectate           teammates_first_person
     rift_seed               { carrier random_attacker  drops_on_death true  visible_to_attackers true }
+
+    // The buy menu (MVP_PLAN 4.1-4.2): categories in key order (1 primary, 2
+    // wands, 3 utility, 4 equipment), items in menu order. Side-exclusive items
+    // are offered to their side only; utilities become buyable with the thrown
+    // delivery (MVP M6).
+    buy_menu {
+        primary     [ frostshard_staff hellfire_censer gale_staff hunters_longbow fireball_staff stormcaller_staff arcane_lancet void_lance ]
+        secondary   [ hex_wand warden_wand thunder_rod ]
+        utility     [ fog_scroll sunburst_rune dragonfire_flask thunder_rune ]
+        equipment   [ ward ward_hood sealing_sigil ]
+    }
 }
 
 // Search-and-Destroy style: no economy, pick one of 5 saved Spellbooks per

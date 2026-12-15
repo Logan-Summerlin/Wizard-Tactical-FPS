@@ -40,6 +40,7 @@
 
 #include "engine/core/math.h"
 #include "engine/core/types.h"
+#include "engine/platform/keys.h"
 #include "engine/render/font.h"
 
 namespace game {
@@ -60,8 +61,14 @@ void cl_shutdown();
 
 // Input routing (console closed). Relative mouse counts.
 void cl_mouse_motion(f32 dx, f32 dy);
+// A key (or mouse button) before the binds see it: the game's own menus (the
+// buy menu) take what they use. `x`, `y`: the cursor in window coordinates.
+// Returns true when consumed (the bind does not run).
+bool cl_key_event(grim::Key key, bool down, f32 x, f32 y);
+// The cursor position while relative mode is off (menus).
+void cl_mouse_position(f32 x, f32 y);
 void cl_focus_lost();
-// True when the client wants relative mouse mode (a map is shown, no demo menu).
+// True when the client wants relative mouse mode (a map is shown, no demo, no open menu).
 bool cl_wants_mouse();
 
 // Simulation and networking for one frame of `dt` seconds (before rendering).

@@ -75,24 +75,18 @@ const ItemDef* GameWorld::held_item(u32 slot) const {
 
 f32 GameWorld::player_max_speed(const PlayerComponent& p) const {
     if (p.held_index >= p.inventory_count) return 250.0f;
-    return items_->at(p.inventory[p.held_index]).move_speed;
+    const ItemDef& d = items_->at(p.inventory[p.held_index]);
+    // Zoomed (Void Lance): the slower zoomed speed (PROJECT_PLAN 9.7).
+    if (p.spell.zoom > 0 && d.move_speed_zoomed > 0.0f) return d.move_speed_zoomed;
+    return d.move_speed;
 }
 
 bool GameWorld::select_item(u32 slot, u8 item_select) {
     PlayerComponent* p = player(slot);
     if (!p || !p->alive || p->inventory_count == 0 || item_select == 0) return false;
-    u32 index = kNoHeldItem;
     const u32 count = p->inventory_count;
-    const u32 held = p->held_index < count ? p->held_index : 0;
-    if (item_select == kItemSelectNext) {
-        index = (held + 1) % count;
-    } else if (item_select == kItemSelectPrev) {
-        index = (held + count - 1) % count;
-    } else if (item_select == kItemSelectLast) {
-        index = p->last_held_index;
-    } else if (item_select >= 1 && item_select <= kMaxInventory) {
-        index = item_select - 1u;
-    }
+    const u32 index =
+        inventory_select_index(*items_, p->inventory, count, p->held_index, p->last_held_index, item_select);
     if (index >= count || index == p->held_index) return false;
     const u16 old_item = p->held_index < count ? static_cast<u16>(p->inventory[p->held_index] + 1) : 0;
     p->last_held_index = p->held_index;
@@ -143,9 +137,7 @@ i32 GameWorld::add_player(std::string_view name, u8 team, bool bot, i32 slot) {
     e.spawn_tick = tick_;
     if (bot) e.flags |= kEntBot;
     funcs_[h.index()] = EntityFuncs{};
-    char info[kConfigStringLength];
-    grim::str_format(info, sizeof(info), "%s\\%s\\%d", clean.c_str(), team_name(team), bot ? 1 : 0);
-    config_strings_.set(kCsPlayers + s, info);
+    set_player_info(s, {});
     spawn_player(s);
     return slot;
 }
@@ -233,7 +225,9 @@ void GameWorld::spawn_player(u32 slot) {
     p->health = kDefaultHealth;
     p->ward = 0.0f;
     p->has_hood = false;
-    p->inventory_count = static_cast<u8>(sandbox_loadout(*items_, p->inventory, kMaxInventory));
+    // Sandbox: the fixed loadout. Game modes give their own in GameSystem::on_player_spawn.
+    p->inventory_count =
+        game_rules_sunder(rules_) ? u8{0} : static_cast<u8>(sandbox_loadout(*items_, p->inventory, kMaxInventory));
     p->held_index = p->inventory_count > 0 ? 0 : kNoHeldItem;
     p->last_held_index = kNoHeldItem;
     p->item_switch_tick = tick_;
@@ -254,11 +248,43 @@ void GameWorld::spawn_player(u32 slot) {
     e.angles = p->forced_angles;
     e.mins = kHullStandMins;
     e.maxs = kHullStandMaxs;
-    e.flags = static_cast<u16>((e.flags & ~(kEntDead)) | kEntSolid | kEntDamageable | p->cheats);
+    e.flags = static_cast<u16>((e.flags & ~(kEntDead | kEntHidden)) | kEntSolid | kEntDamageable | p->cheats);
     e.effect_bits = static_cast<u16>((e.effect_bits & ~kEfDead) ^ kEfTeleport);
     e.flags |= kEntTeleported;
     if (GameEvent* ev = push_event(GameEventType::Spawn, h)) ev->position = e.origin;
     WorldAccess::systems_player_spawn(*this, h);
+}
+
+void GameWorld::set_player_info(u32 slot, std::string_view extra) {
+    const PlayerComponent* p = player(slot);
+    if (!p) return;
+    char info[kConfigStringLength];
+    grim::str_format(info, sizeof(info), "%s\\%s\\%d%.*s", p->name.c_str(), team_name(p->team), p->bot ? 1 : 0,
+                     static_cast<int>(extra.size()), extra.data());
+    config_strings_.set(kCsPlayers + slot, info);
+}
+
+void GameWorld::set_player_team(u32 slot, u8 team) {
+    PlayerComponent* p = player(slot);
+    if (!p || team >= kTeamCount || p->team == team) return;
+    p->team = team;
+    entities_.at(player_entity_index(slot)).team = team;
+    set_player_info(slot, {});
+}
+
+void GameWorld::despawn_player(u32 slot) {
+    PlayerComponent* p = player(slot);
+    if (!p) return;
+    EntityCore& e = entities_.at(player_entity_index(slot));
+    p->alive = false;
+    p->health = 0.0f;
+    p->respawn_tick = 0;
+    p->pm.velocity = Vec3();
+    // The command queue stays: a despawn and respawn inside one tick (a round start) runs this
+    // tick's queued command as playback does; a player who stays out consumes it without effect.
+    e.flags = static_cast<u16>((e.flags & ~(kEntSolid | kEntDamageable)) | kEntDead | kEntHidden);
+    e.effect_bits |= kEfDead;
+    e.velocity = Vec3();
 }
 
 // ---- Per-tick ----------------------------------------------------------------------------------------
@@ -313,6 +339,7 @@ void GameWorld::run_player_cmd(u32 slot, const UserCmd& cmd_in) {
     ++p->commands_executed;
     ++stats_.cmds;
     const EntityHandle h = player_handle(slot);
+    usercmd_apply_mode_flags(cmd, p->mode_flags);  // freeze time, channels (recorded raw, applied here)
 
     if (cmd.item_select) select_item(slot, cmd.item_select);
 
@@ -610,6 +637,7 @@ bool GameWorld::fill_entity_state(u32 index, EntityState& out) const {
     out.anim_seq = e.type == EntityType::Sound ? 0 : e.anim_seq;
     out.anim_cycle = e.anim_cycle;
     out.effect_bits = e.effect_bits;
+    out.mode_bits = e.mode_bits;
     out.loop_sound = e.loop_sound;
     out.event_type = e.event_type;
     out.event_parm = e.event_parm;
@@ -652,6 +680,8 @@ bool GameWorld::fill_entity_state(u32 index, EntityState& out) const {
         }
     } else if (const ProjectileComponent* pr = projectiles_.get(index)) {
         out.pos = pr->traj;
+    } else if (const DroppedItemComponent* di = dropped_.get(index)) {
+        out.held_item = di->item;  // dropped items: which item lies there
     }
     return true;
 }
@@ -692,6 +722,9 @@ bool GameWorld::fill_player_state(u32 slot, PlayerState& out) const {
     out.kills = p->kills;
     out.deaths = p->deaths;
     out.spell = p->spell;
+    out.gold = static_cast<u16>(p->gold > 65535 ? 65535 : p->gold);
+    out.mode_flags = p->mode_flags;
+    out.assists = p->assists;
     return true;
 }
 

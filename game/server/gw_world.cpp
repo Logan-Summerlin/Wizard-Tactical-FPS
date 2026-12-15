@@ -1,5 +1,6 @@
 // GameWorld: life cycle, inputs, the tick, names, entities, events, state
 // hashing and replication helpers (docs/design/game.md 5).
+#include <cstddef>
 #include <cstring>
 
 #include "engine/core/bit_equal.h"
@@ -113,6 +114,7 @@ void GameWorld::unload() {
     breakables_.clear();
     lights_.clear();
     projectiles_.clear();
+    dropped_.clear();
     spawn_points_.clear();
     config_strings_.clear();
     events_.clear();
@@ -131,6 +133,7 @@ void GameWorld::reset_simulation(const GameWorldConfig& config) {
     breakables_.clear();
     lights_.clear();
     projectiles_.clear();
+    dropped_.clear();
     spawn_points_.clear();
     for (u32& c : spawn_cursor_) c = 0;
     for (u32 i = 0; i < name_count_; ++i) names_[i].clear();
@@ -138,6 +141,7 @@ void GameWorld::reset_simulation(const GameWorldConfig& config) {
     config_strings_.clear();
     events_.clear();
     stats_ = TickStats{};
+    sunder_ = SunderState{};
     for (u32 m = 0; m < collision_.model_count(); ++m) {
         collision_.set_model_transform(m, Vec3(), 0.0f);
         collision_.set_model_solid(m, true);
@@ -163,7 +167,7 @@ void GameWorld::reset_simulation(const GameWorldConfig& config) {
     config_strings_.set(kCsMapName, map_name_.view());
     grim::str_format(text, sizeof(text), "%016llx", static_cast<unsigned long long>(map_checksum()));
     config_strings_.set(kCsMapChecksum, text);
-    config_strings_.set(kCsMode, "sandbox");
+    config_strings_.set(kCsMode, game_rules_sunder(rules_) ? "sunder" : "sandbox");
     for (u32 i = 0; i < items_->count() && i + 1 < kCsMaxItems; ++i) {
         config_strings_.set(kCsItems + i + 1, items_->at(i).name.view());
     }
@@ -202,7 +206,13 @@ void GameWorld::set_rules(const GameRules& rules) {
     if (grim::bit_equal(r, rules_)) return;
     note_input();
     if (recorder_) recorder_->on_rules(r);
+    const bool mode_changed = r.mode != rules_.mode;
     rules_ = r;
+    if (mode_changed) {
+        // A new mode starts from its first phase (the mode's system takes over at the next tick).
+        sunder_ = SunderState{};
+        config_strings_.set(kCsMode, game_rules_sunder(rules_) ? "sunder" : "sandbox");
+    }
     if (!rules_.cheats) {
         // Cheats switched off: clear every player's cheat flags (recorded as such).
         for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
@@ -241,6 +251,40 @@ bool GameWorld::kill_player(u32 slot) {
     info.type = DamageType::Generic;
     info.flags = kDamageInstantKill | kDamageIgnoreGod | kDamageNoTag | kDamageNoKnockback;
     kill(player_handle(slot), info);
+    return true;
+}
+
+bool GameWorld::player_action(u32 slot, PlayerAction action, u16 arg) {
+    PlayerComponent* p = player(slot);
+    if (!p || action == PlayerAction::None || action >= PlayerAction::Count) return false;
+    if (action == PlayerAction::Give && !rules_.cheats) return false;
+    note_input();
+    if (recorder_) recorder_->on_player_action(slot, action, arg);
+    const EntityHandle h = player_handle(slot);
+    switch (action) {
+        case PlayerAction::Give: {
+            if (!p->alive || arg == 0 || arg > items_->count()) return false;
+            const u16 id = static_cast<u16>(arg - 1u);
+            // A second item of a slot that holds one (primary, secondary, melee) replaces it.
+            const ItemSlot cls = items_->at(id).slot;
+            if (cls == ItemSlot::Primary || cls == ItemSlot::Secondary || cls == ItemSlot::Melee) {
+                const i32 old = find_inventory(slot, cls);
+                if (old >= 0) remove_inventory_item(slot, static_cast<u32>(old));
+            }
+            const i32 index = add_inventory_item(slot, id);
+            if (index < 0) return false;
+            select_item(slot, static_cast<u8>(index + 1));
+            return true;
+        }
+        case PlayerAction::Drop:
+            if (!p->alive || p->held_index >= p->inventory_count) return false;
+            return drop_inventory_item(slot, p->held_index, true).valid();
+        default: break;
+    }
+    for (u32 i = 0; i < game_system_count(); ++i) {
+        const GameSystem& s = game_system(i);
+        if (s.on_player_action) s.on_player_action(*this, h, action, arg, s.user);
+    }
     return true;
 }
 
@@ -292,6 +336,7 @@ void GameWorld::run_tick() {
     run_movers();
     run_dummies();
     run_players();
+    run_dropped_items();
     run_thinks();
     for (u32 i = 0; i < game_system_count(); ++i) {
         const GameSystem& s = game_system(i);
@@ -393,6 +438,7 @@ void GameWorld::free_entity(EntityHandle h) {
     breakables_.remove(index);
     lights_.remove(index);
     projectiles_.remove(index);
+    dropped_.remove(index);
     funcs_[index] = EntityFuncs{};
     entities_.free(h);
 }
@@ -466,6 +512,7 @@ u64 GameWorld::state_hash() const {
         s.pod(e.next_think);
         s.pod(e.effect_bits);
         s.pod(e.event_seq);
+        if (e.mode_bits) s.pod(e.mode_bits);  // game modes only (Phase 1 hashes unchanged)
         if (const PlayerComponent* p = players_.get(i)) {
             s.pod(p->pm);
             s.pod(p->health);
@@ -482,7 +529,20 @@ u64 GameWorld::state_hash() const {
             s.pod(p->kills);
             s.pod(p->deaths);
             s.pod(p->commands_executed);
-            s.pod(p->spell);
+            // PlayerSpellState up to the zoom level (the Phase 1 layout), then the zoom when used.
+            s.h.update(&p->spell, offsetof(PlayerSpellState, zoom));
+            if (p->spell.zoom) s.pod(p->spell.zoom);
+            // Game-mode fields only when used, so sandbox hashes stay comparable.
+            if (p->gold || p->mode_flags || p->assists || p->mvps) {
+                s.pod(p->gold);
+                s.pod(p->mode_flags);
+                s.pod(p->assists);
+                s.pod(p->mvps);
+                s.pod(p->round_damage_from);
+                s.pod(p->last_enemy_attacker.value);
+                s.pod(p->last_enemy_damage_tick);
+                s.pod(p->last_enemy_item);
+            }
         }
         if (const MoverComponent* m = movers_.get(i)) {
             s.pod(static_cast<u8>(m->state));
@@ -516,8 +576,10 @@ u64 GameWorld::state_hash() const {
             s.pod(l->on);
         }
         if (const ProjectileComponent* pr = projectiles_.get(i)) s.pod(*pr);
+        if (const DroppedItemComponent* d = dropped_.get(i)) s.pod(*d);
     }
     s.pod(config_strings_.hash());
+    if (game_rules_sunder(rules_)) s.pod(sunder_);
     return s.h.digest();
 }
 

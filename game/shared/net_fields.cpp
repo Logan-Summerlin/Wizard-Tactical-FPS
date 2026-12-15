@@ -107,6 +107,7 @@ const NetField kEntityStateFields[] = {
     f_float("pos.delta.x", ESPV(delta, 0)),
     f_float("pos.delta.y", ESPV(delta, 1)),
     f_float("pos.delta.z", ESPV(delta, 2)),
+    f_uint("mode_bits", ES(mode_bits), 2, 16),
 };
 #undef ES
 #undef ESV
@@ -180,7 +181,10 @@ const NetField kPlayerStateFields[] = {
     f_uint("inventory[5]", PSA(inventory, 5, 2), 2, 16), f_uint("inventory[6]", PSA(inventory, 6, 2), 2, 16),
     f_uint("inventory[7]", PSA(inventory, 7, 2), 2, 16), f_uint("entity", PS(entity), 2, 16),
     f_uint("slot", PS(slot), 1, 8), f_uint("team", PS(team), 1, 8),
-    // server_tick travels in the snapshot header; pad is not sent.
+    // Game modes and zoom.
+    f_uint("spell.zoom", SP(zoom), 1, 8), f_uint("gold", PS(gold), 2, 16), f_uint("mode_flags", PS(mode_flags), 2, 16),
+    f_uint("assists", PS(assists), 2, 16),
+    // server_tick travels in the snapshot header; the pads are not sent.
 };
 #undef PS
 #undef PSA

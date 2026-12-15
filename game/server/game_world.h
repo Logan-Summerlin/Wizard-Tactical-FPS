@@ -55,6 +55,7 @@
 #include "game/shared/items.h"
 #include "game/shared/move_vars.h"
 #include "game/shared/pmove.h"
+#include "game/shared/sunder.h"
 #include "game/shared/surfaces.h"
 #include "game/shared/usercmd.h"
 
@@ -85,11 +86,8 @@ struct EntityFuncs {
 
 // ---- Components -----------------------------------------------------------------------------
 inline constexpr u8 kNoHeldItem = 0xFF;
-// UserCmd::item_select values: 1..kMaxInventory select an inventory index
-// (index + 1); these select relative to the held item.
-inline constexpr u8 kItemSelectNext = 0xFF;
-inline constexpr u8 kItemSelectPrev = 0xFE;
-inline constexpr u8 kItemSelectLast = 0xFD;  // quick switch to the previously held item
+// UserCmd::item_select codes (kItemSelectNext, ... kItemSelectSlotBase) and
+// inventory_select_index() are in game/shared/items.h.
 
 struct PlayerComponent {
     u8 slot = 0;
@@ -115,6 +113,16 @@ struct PlayerComponent {
     u32 queue_count = 0;
     UserCmd last_cmd{};  // last executed command
     u32 commands_executed = 0;
+    // Game modes (Sunder; docs/design/sunder.md).
+    u32 gold = 0;
+    u16 mode_flags = 0;  // PlayerModeFlags (entity_state.h)
+    u16 assists = 0;
+    u16 mvps = 0;
+    u16 round_kills = 0;                      // kills this round (round MVP)
+    f32 round_damage_from[kMaxPlayers] = {};  // damage taken this life per attacker slot (assists)
+    EntityHandle last_enemy_attacker;         // the last enemy player that damaged this player ...
+    u32 last_enemy_damage_tick = 0;           // ... at this tick ...
+    u16 last_enemy_item = 0;                  // ... with this item (id + 1): kill credit for falls (economy.md 2.1)
     // Life cycle and stats.
     u32 spawn_tick = 0;
     u32 death_tick = 0;
@@ -247,6 +255,22 @@ struct ProjectileComponent {
     u32 user[8] = {};  // spell-system scratch
 };
 
+// An item lying on the ground (a drop, a dead player's items, the Rift Seed).
+// It falls, bounces off the world and comes to rest; living players pick it
+// up by touching it (GameWorld::run_dropped_items).
+struct DroppedItemComponent {
+    u16 item = 0;  // ItemTable id + 1
+    u16 charges = 0;
+    u16 reserve = 0;
+    bool resting = false;
+    bool fresh = false;          // never used: give it full charges when picked up
+    EntityHandle dropper;        // the player who dropped it (pickup lock)
+    u32 pickup_tick = 0;         // nobody picks it up before this tick (the dropper: see lock_until)
+    u32 dropper_lock_until = 0;  // the dropper cannot pick it up before this tick
+    u32 spawn_tick = 0;
+    u32 rest_tick = 0;  // tick it came to rest (0 = moving)
+};
+
 struct SpawnPoint {
     Vec3 origin;  // as authored (hull centre, 40 above the floor)
     f32 yaw = 0.0f;
@@ -277,6 +301,7 @@ public:
     virtual void on_cheats(u32 slot, u16 cheats) = 0;
     virtual void on_kill_player(u32 slot) = 0;
     virtual void on_fire_targets(std::string_view targetname) = 0;
+    virtual void on_player_action(u32 slot, PlayerAction action, u16 arg) = 0;
     virtual void on_tick_end(u32 tick, u64 state_hash) = 0;
 };
 
@@ -337,6 +362,12 @@ public:
     // none). Returns the number of entities used (0 for an unknown name; names
     // with non-printable characters are refused: demos cannot record them).
     u32 console_fire(std::string_view targetname);
+    // A player action that is not part of a UserCmd (give, drop, buy, sell,
+    // ready; recorded as demo op PlayerAction). `arg` is an item id + 1 for
+    // give/buy/sell. Give (cheats only) and Drop are handled by the world, the
+    // rest by the GameSystems (on_player_action). Returns false when refused
+    // by the world (no such player, not alive, no cheats, unknown action).
+    bool player_action(u32 slot, PlayerAction action, u16 arg);
 
     // Simulates one 64 Hz tick (see the order above). Never allocates.
     void run_tick();
@@ -381,6 +412,8 @@ public:
     ComponentPool<BreakableComponent, kMaxBreakables>& breakables() { return breakables_; }
     ComponentPool<LightComponent, kMaxLights>& lights() { return lights_; }
     ComponentPool<ProjectileComponent, kMaxProjectiles>& projectiles() { return projectiles_; }
+    ComponentPool<DroppedItemComponent, kMaxDroppedItems>& dropped_items() { return dropped_; }
+    const ComponentPool<DroppedItemComponent, kMaxDroppedItems>& dropped_items() const { return dropped_; }
     const ComponentPool<PlayerComponent, kMaxPlayers>& players() const { return players_; }
     const ComponentPool<MoverComponent, kMaxMovers>& movers() const { return movers_; }
     const ComponentPool<TriggerComponent, kMaxTriggers>& triggers() const { return triggers_; }
@@ -401,6 +434,36 @@ public:
     const ItemDef* held_item(u32 slot) const;
     bool select_item(u32 slot, u8 item_select);
     f32 player_max_speed(const PlayerComponent& p) const;
+    // Inventory index of the first item of `slot` (or of item `item_id` when >= 0), -1 if none.
+    i32 find_inventory(u32 slot, ItemSlot item_slot) const;
+    i32 find_inventory_item(u32 slot, u16 item_id) const;
+    // Adds an item to a player's inventory in slot order (primary, secondary,
+    // melee, utility, objective). `charges`/`reserve` < 0: a fresh item (the
+    // spell system fills them). Returns the inventory index or -1 (full, not
+    // alive, equipment). Does not select it.
+    i32 add_inventory_item(u32 slot, u16 item_id, i32 charges = -1, i32 reserve = -1);
+    // Removes inventory index `index` (charges move with the following items).
+    // The held item stays held when it is another item; otherwise the player
+    // holds the best remaining one.
+    bool remove_inventory_item(u32 slot, u32 index);
+    // Clears a player's inventory, ward, hood and mode equipment.
+    void clear_inventory(u32 slot);
+    // Spawns a dropped item at `origin` moving at `velocity`.
+    EntityHandle spawn_dropped_item(u16 item_id, Vec3 origin, Vec3 velocity, u16 charges, u16 reserve, bool fresh,
+                                    EntityHandle dropper);
+    // Drops inventory index `index` of a player: thrown forward (`toss`) or
+    // falling where the player stands (death). Returns the dropped entity.
+    EntityHandle drop_inventory_item(u32 slot, u32 index, bool toss);
+    // Respawns a player now at a spawn point of its team (modes: round start).
+    void respawn_player(u32 slot) { spawn_player(slot); }
+    // Takes a player out of play without a death (a spectator until the next
+    // respawn): not alive, not solid, hidden, no corpse, no events.
+    void despawn_player(u32 slot);
+    // Moves a player to another team (modes: halftime side swap, joining).
+    // Updates the entity and the player config string.
+    void set_player_team(u32 slot, u8 team);
+    // Writes the player config string: "name\team\bot", plus `extra` ("\k\d\...") when not empty.
+    void set_player_info(u32 slot, std::string_view extra);
 
     // Spawn points (in map order) and selection (round-robin, skipping occupied points).
     u32 spawn_point_count() const { return static_cast<u32>(spawn_points_.size()); }
@@ -463,6 +526,11 @@ public:
     void mover_open(EntityHandle h, EntityHandle activator);
     void mover_close(EntityHandle h, EntityHandle activator);
 
+    // -- Game modes --------------------------------------------------------------------------------
+    // The Sunder match state (game/server/sv_sunder.cpp drives it; reset by restart()).
+    SunderState& sunder() { return sunder_; }
+    const SunderState& sunder() const { return sunder_; }
+
     // -- Presentation / replication -----------------------------------------------------------------
     // Events of the tick being (or last) simulated: those pushed by run_tick()
     // and those pushed by the inputs applied before it (console kill /
@@ -515,6 +583,7 @@ private:
     void run_dummies();
     void run_players();
     void run_thinks();
+    void run_dropped_items();
     void run_player_cmd(u32 slot, const UserCmd& cmd);
     void spawn_player(u32 slot);
     void touch_after_move(u32 slot);
@@ -549,6 +618,7 @@ private:
     ComponentPool<BreakableComponent, kMaxBreakables> breakables_;
     ComponentPool<LightComponent, kMaxLights> lights_;
     ComponentPool<ProjectileComponent, kMaxProjectiles> projectiles_;
+    ComponentPool<DroppedItemComponent, kMaxDroppedItems> dropped_;
     grim::FixedArray<SpawnPoint, kMaxSpawnPoints> spawn_points_;
     u32 spawn_cursor_[kTeamCount] = {};
     grim::FixedString<kMaxNameLength> names_[kMaxNames];
@@ -556,6 +626,7 @@ private:
     ConfigStrings config_strings_;
     EventList events_;
     TickStats stats_;
+    SunderState sunder_;
 
     u32 fire_depth_ = 0;  // fire_targets recursion guard
     bool playback_ = false;

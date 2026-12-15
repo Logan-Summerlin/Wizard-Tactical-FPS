@@ -169,9 +169,8 @@ constexpr const char* kCastKeys[] = {
     "cone_angle",
     "knockback",
     "hit_sound",
-    // Later phases (schema only)
+    // MVP M2 (parsed)
     "spread_zoomed",
-    "parts_fog",
     "draw_time",
     "min_draw",
     "speed_min_draw",
@@ -179,6 +178,8 @@ constexpr const char* kCastKeys[] = {
     "action",
     "zoom_levels",
     "glint",
+    // Later phases (schema only)
+    "parts_fog",
     "tick_rate",
     "chain",
     "beam_fx",
@@ -671,6 +672,10 @@ bool SpellTable::parse_cast_delivery_key(const grim::GdfNode& k, const char* sou
         else warn(source, k.line, "%s: unknown delivery '%.*s'", what, static_cast<int>(d.size()), d.data());
     } else if (key == "action") {
         if (c.delivery == CastDelivery::None) c.delivery = CastDelivery::Action;
+        if (k.value(0) != "zoom") {
+            warn(source, k.line, "%s: unknown action '%.*s' (zoom)", what, static_cast<int>(k.value(0).size()),
+                 k.value(0).data());
+        }
     } else if (key == "interval") {
         c.interval = num(k, 0, 1.0f, 0.015625f, 60.0f, source, what);
         seen.have_interval = true;
@@ -725,13 +730,15 @@ bool SpellTable::parse_cast_damage_key(const grim::GdfNode& k, const char* sourc
 // Cast keys: spread by movement state, first-cast accuracy and the drift pattern.
 bool SpellTable::parse_cast_accuracy_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c) {
     const std::string_view key = k.key;
-    if (key == "spread") {
+    if (key == "spread" || key == "spread_zoomed") {
         static constexpr const char* kStates[] = {"stand", "crouch", "walk", "run", "air"};
+        SpreadTable& table = key == "spread" ? c.spread : c.spread_zoomed;
+        if (key == "spread_zoomed") c.has_spread_zoomed = true;
         for (const grim::GdfNode& s : k.children()) {
             bool found = false;
             for (u32 i = 0; i < 5; ++i) {
                 if (s.key == kStates[i]) {
-                    c.spread.deg[i] = num(s, 0, 0.0f, 0.0f, 90.0f, source, what);
+                    table.deg[i] = num(s, 0, 0.0f, 0.0f, 90.0f, source, what);
                     found = true;
                 }
             }
@@ -752,6 +759,29 @@ bool SpellTable::parse_cast_accuracy_key(const grim::GdfNode& k, const char* sou
                      s.key.data());
             }
         }
+    } else if (key == "draw_time") {
+        c.draw.time = num(k, 0, 0.0f, 0.0f, 10.0f, source, what);
+    } else if (key == "min_draw") {
+        c.draw.min_time = num(k, 0, 0.0f, 0.0f, 10.0f, source, what);
+    } else if (key == "speed_min_draw") {
+        c.draw.speed_min = num(k, 0, 0.0f, 0.0f, 100000.0f, source, what);
+    } else if (key == "damage_min_draw") {
+        c.draw.damage_min = num(k, 0, 0.0f, 0.0f, 10000.0f, source, what);
+    } else if (key == "zoom_levels") {
+        c.zoom.count = 0;
+        for (usize i = 0; i < k.list.size() && c.zoom.count < kMaxZoomLevels; ++i) {
+            f32 v = 0.0f;
+            if (!grim::parse_f32(k.list[i], &v) || !grim::is_finite(v) || v < 1.0f || v > 16.0f) {
+                warn(source, k.line, "%s: zoom level '%.*s' outside [1, 16]", what, static_cast<int>(k.list[i].size()),
+                     k.list[i].data());
+                continue;
+            }
+            c.zoom.levels[c.zoom.count++] = v;
+        }
+    } else if (key == "glint") {
+        bool v = false;
+        if (!grim::parse_bool(k.value(0), &v)) warn(source, k.line, "%s: 'glint' needs true or false", what);
+        c.zoom.glint = v;
     } else if (key == "drift") {
         const std::string_view d = k.value(0);
         c.drift = find_drift(d);
@@ -971,8 +1001,21 @@ void SpellTable::parse_cast(const grim::GdfNode& node, const char* source, const
         c.defined = false;
         return;
     }
-    if (c.delivery == CastDelivery::Action) return;
-    if (!seen.have_interval && c.charge_time <= 0.0f) {
+    if (c.delivery == CastDelivery::Action) {
+        if (c.zoom.count == 0) warn(source, node.line, "%s: an action without zoom_levels does nothing", what);
+        return;
+    }
+    if (c.draw.time > 0.0f) {
+        // A draw: the release casts, so the refire gap is one tick unless given.
+        if (!seen.have_interval) c.interval = grim::kTickSecondsF;
+        if (c.draw.min_time > c.draw.time) {
+            warn(source, node.line, "%s: min_draw %.2f > draw_time %.2f, using draw_time", what,
+                 static_cast<double>(c.draw.min_time), static_cast<double>(c.draw.time));
+            c.draw.min_time = c.draw.time;
+        }
+        if (!(c.draw.speed_min > 0.0f)) c.draw.speed_min = c.speed;
+        if (!(c.draw.damage_min > 0.0f)) c.draw.damage_min = c.damage;
+    } else if (!seen.have_interval && c.charge_time <= 0.0f) {
         // Casts without an interval (charge-ups) still need a refire gap.
         c.interval = c.delivery == CastDelivery::Projectile ? 1.0f : 0.5f;
     }
@@ -1210,6 +1253,17 @@ u64 SpellTable::item_hash(u32 item_id) const {
         s.u((c.has_first_cast ? 1u : 0u) | (c.splash.enabled ? 2u : 0u) | (c.electrify.enabled ? 4u : 0u) |
             (c.drift >= 0 ? 8u : 0u));
         if (const DriftPattern* p = drift(c.drift)) hash_drift(s, *p);
+        // MVP M2 values, hashed only when used (Phase 1 definitions keep their hash).
+        if (c.draw.time > 0.0f) {
+            for (f32 v : {c.draw.time, c.draw.min_time, c.draw.speed_min, c.draw.damage_min}) s.f(v);
+        }
+        if (c.has_spread_zoomed) {
+            for (f32 v : c.spread_zoomed.deg) s.f(v);
+        }
+        if (c.zoom.count) {
+            s.u(c.zoom.count | (c.zoom.glint ? 0x100u : 0u));
+            for (u32 i = 0; i < c.zoom.count; ++i) s.f(c.zoom.levels[i]);
+        }
         s.u(c.on_hit_count);
         for (u32 i = 0; i < c.on_hit_count; ++i) {
             s.u(static_cast<u32>(c.on_hit[i].kind) | (static_cast<u32>(c.on_hit[i].status) << 8));

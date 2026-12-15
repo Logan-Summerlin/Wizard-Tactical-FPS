@@ -409,6 +409,16 @@ void NetClient::handle_gamestate(const u8* data, u32 size) {
                     info.map_name.c_str());
 }
 
+bool NetClient::send_command(std::string_view line) {
+    if (state_ != NetClientState::Active || line.empty() || line.size() > kNetMaxClientCommand) return false;
+    NetClientCommand c;
+    c.gamestate_id = gamestate_.gamestate_id;
+    c.text.assign(line);
+    u8 buffer[kNetMaxClientCommand + 8];
+    const u32 n = net_write_client_command(c, buffer, sizeof(buffer));
+    return n != 0 && impl_->conn.send_reliable(buffer, n);
+}
+
 void NetClient::apply_config_string(u32 index, u32 serial, std::string_view text) {
     if (index >= kCsCount || serial <= cs_serials_[index]) return;
     cs_serials_[index] = serial;

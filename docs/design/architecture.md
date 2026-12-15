@@ -238,8 +238,8 @@ content/  --(tools/build_content.py: texc, modelc, grimc, pakc)-->  <build>/base
 * Hosts read `game.gdf` after mounting the base directory and before
   mounting the user directory it names ([projects.md](projects.md) §2).
 
-* The VFS search path is `<basedir>` (default `<exe_dir>/../base`, override
-  with `-basedir <path>`), then `*.gpk` packs found in it, then the user
+* The VFS search path is `<basedir>` (default `<exe_dir>/base`, else
+  `<exe_dir>/../base` ([fs.md](fs.md)); override with `-basedir <path>`), then `*.gpk` packs found in it, then the user
   directory named by the manifest's `user_dir` (SPELLSTRIKE:
   `~/.local/share/Spellstrike` for the client, `~/.local/share/spellstrike`
   for the dedicated server, `%APPDATA%/Spellstrike`). Later entries override

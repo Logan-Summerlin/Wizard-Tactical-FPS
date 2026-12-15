@@ -32,8 +32,11 @@ enum class ItemSlot : u8 {
     Melee,      // dagger, arming sword (key 3)
     Utility,    // scrolls and runes (key 4)
     Equipment,  // ward, hood, sigil (not held)
+    Objective,  // the Rift Seed (key 5)
+    Count,
 };
 ItemSlot item_slot_from_name(std::string_view name);
+const char* item_slot_name(ItemSlot slot);  // "primary", ... "" for None
 
 enum ItemSideMask : u8 {
     kItemSideCovenant = 1u << 0,
@@ -54,8 +57,12 @@ struct ItemDef {
     f32 ward_points = 0.0f;        // equipment: ward granted
     bool ward_hood = false;        // equipment: covers the head
     bool droppable = true;
-    u32 cost = 0;
-    u32 gdf_line = 0;  // source line of the item block
+    u8 max_carry = 1;      // utility: how many one player may carry
+    u32 cost = 0;          // gold
+    u32 upgrade_cost = 0;  // equipment: price of the upgrade from the lower tier (Ward -> Ward + Hood)
+    u32 kill_reward = 0;   // gold for a kill with this item (0: the economy default)
+    f32 seal_time = 0.0f;  // equipment: Seal channel with this item (Sealing Sigil)
+    u32 gdf_line = 0;      // source line of the item block
 };
 
 class ItemTable {
@@ -85,7 +92,10 @@ public:
     // The parsed GDF block of item `id` (nullptr for built-in tables).
     const grim::GdfNode* gdf_node(u32 id) const { return id < count_ ? nodes_[id] : nullptr; }
     // xxHash64 of every field that affects the simulation (names, slots,
-    // move speeds): demos record it to detect item-data mismatches.
+    // move speeds, and when set the economy fields): demos record it to
+    // detect item-data mismatches. Fields added after the Phase 1 table
+    // enter the hash only when they differ from their defaults, so a
+    // Phase 1 table keeps its hash.
     u64 sim_hash() const;
 
 private:
@@ -94,6 +104,27 @@ private:
     const grim::GdfNode* nodes_[kMaxItemDefs] = {};
     u32 count_ = 0;
 };
+
+// ---- Item selection (UserCmd::item_select) -------------------------------------------------------
+// 1..kMaxInventory select an inventory index (index + 1); these select
+// relative to the held item or by slot.
+inline constexpr u8 kItemSelectNext = 0xFF;
+inline constexpr u8 kItemSelectPrev = 0xFE;
+inline constexpr u8 kItemSelectLast = 0xFD;  // quick switch to the previously held item
+// kItemSelectSlotBase + ItemSlot: the first item of that slot, or the next one
+// of the same slot when one is held (utilities cycle). Client keys 1..5.
+inline constexpr u8 kItemSelectSlotBase = 0xE0;
+constexpr u8 item_select_for_slot(ItemSlot slot) {
+    return static_cast<u8>(kItemSelectSlotBase + static_cast<u8>(slot));
+}
+
+// The inventory index `item_select` chooses among `count` items (ItemTable
+// ids), or a value >= count when it chooses none. Shared by the server
+// (GameWorld::select_item) and client prediction so both agree.
+u32 inventory_select_index(const ItemTable& items, const u16* inventory, u32 count, u32 held, u32 last_held,
+                           u8 item_select);
+// Sort key of an inventory slot: primary, secondary, melee, utility, objective.
+u32 item_slot_order(ItemSlot slot);
 
 // The Phase 1 sandbox loadout (docs/design/game.md 8): every listed item that
 // exists in the table, in inventory order (primary, secondary, melee): the

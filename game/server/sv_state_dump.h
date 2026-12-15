@@ -25,9 +25,10 @@
 // use the shortest text that round-trips (std::to_chars), strings escape
 // every byte outside '!'..'~' and '\', '=' as \xHH, entity references are
 // "index:generation" ('-' = none). Records appear in a fixed order: world,
-// movevars, rules, cs, lightstyle*, spells, then every live entity in index
-// order, each "ent" line followed by its components (player / pmove / spell
-// for players, mover, trigger, dummy, breakable, light, projectile, burn).
+// movevars, rules, cs, lightstyle*, spells, sunder (GameMode::Sunder only),
+// then every live entity in index order, each "ent" line followed by its
+// components (player / economy (Sunder) / pmove / spell for players, mover,
+// trigger, dummy, breakable, light, dropped, projectile, burn).
 //
 // Every field has a comparison class (state_dump_field_class): positions and
 // distances, velocities, angles, amounts (health, ward, damage), fractions,

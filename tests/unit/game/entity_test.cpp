@@ -277,7 +277,7 @@ route other {
 
 TEST_CASE("game: state structs are flat PODs") {
     CHECK(sizeof(EntityState) == 120);
-    CHECK(sizeof(PlayerState) == 308);
+    CHECK(sizeof(PlayerState) == 320);
     CHECK(sizeof(GameEvent) == 64);
     CHECK(std::is_trivially_copyable_v<EntityState>);
     CHECK(std::is_trivially_copyable_v<PlayerState>);

@@ -68,6 +68,9 @@ struct ClientState {
     grim::EnetTransport* enet = nullptr;  // remote connection
     grim::FixedString<64> last_server;    // `reconnect`
     grim::FixedTimestep server_step;
+    // Spectating (dead in Sunder): the followed teammate's entity and the attack button last frame.
+    u32 spectated = 0;
+    bool spectate_attack_held = false;
     // The map bound to the world renderer.
     const grim::BspMap* bound_map = nullptr;
     u64 bound_generation = 0;
@@ -127,6 +130,8 @@ void bind_map(const grim::BspMap& map, const grim::CollisionWorld* collision, u6
     const grim::FixedString<64> name(map.name());
     freecam_map_loaded(map, name.c_str(), ms);
     hud_reset();
+    radar_reset();
+    buymenu_close();
     cl_input_release_all();
     s.input.reset();
 }
@@ -345,6 +350,52 @@ bool build_net_frame(ClientFrame* f) {
     return true;
 }
 
+// A remote server runs the player commands (give, drop, buy, sell, ready) for the sender.
+void forward_player_command(const char* line) {
+    ClientState& s = cs();
+    if (s.net && s.net->active() && !s.listen) {
+        s.net->send_command(line);
+    } else {
+        grim::log_info("not connected to a server");
+    }
+}
+
+bool alive_teammate(const EntityState& es, u8 team, u32 own) {
+    return es.type == static_cast<u8>(EntityType::Player) && es.team == team && es.number != own &&
+           !(es.effect_bits & (kEfDead | kEfHidden));
+}
+
+// Dead in Sunder: follow a living teammate in first person; a click moves to the next one.
+void choose_spectated(ClientFrame& f) {
+    ClientState& s = cs();
+    const bool click = cl_button_down(kClAttack) && !s.spectate_attack_held;
+    s.spectate_attack_held = cl_button_down(kClAttack);
+    if (!f.has_player || f.player.alive || f.player.team == kTeamNone || !cl_frame_sunder(f)) {
+        s.spectated = 0;
+        return;
+    }
+    const EntityState* current = nullptr;
+    const EntityState* first = nullptr;
+    const EntityState* next = nullptr;
+    for (const EntityState& es : f.entities) {
+        if (!alive_teammate(es, f.player.team, f.own_entity)) continue;
+        if (!first) first = &es;
+        if (es.number == s.spectated) current = &es;
+        if (!next && es.number > s.spectated) next = &es;
+    }
+    const EntityState* pick = current;
+    if (!pick || click) pick = next ? next : first;
+    if (!pick) {
+        s.spectated = 0;
+        return;
+    }
+    s.spectated = pick->number;
+    f.spectated = pick->number;
+    const f32 eye = pick->duck_frac > 127 ? kEyeOffsetDuck : kEyeOffsetStand;
+    f.spectate_origin = pick->origin + grim::Vec3(0.0f, 0.0f, eye);
+    f.spectate_angles = grim::Angles(pick->angles[0], pick->angles[1], 0.0f);
+}
+
 HudNet hud_net() {
     ClientState& s = cs();
     HudNet h;
@@ -376,6 +427,8 @@ bool cl_init(const ClientConfig& config) {
     if (s.initialized) return true;
     s.config = config;
     cl_input_init();
+    buymenu_init();
+    sv_set_player_command_forwarder(forward_player_command);
     freecam_init(config.ui_font);
     hud_init(config.ui_font, config.hud_font);
     view_init();
@@ -413,6 +466,8 @@ void cl_shutdown() {
     disconnect_all("quit");
     view_shutdown();
     freecam_shutdown();
+    cl_defs_shutdown();
+    sv_set_player_command_forwarder(nullptr);
     if (s.server) grim::mem_delete(s.server);
     if (s.cl_loop) grim::mem_delete(s.cl_loop);
     if (s.sv_loop) grim::mem_delete(s.sv_loop);
@@ -434,9 +489,16 @@ void cl_mouse_motion(f32 dx, f32 dy) {
     }
 }
 
+bool cl_key_event(grim::Key key, bool down, f32 x, f32 y) {
+    if (demo_active() || freecam_active()) return false;
+    return buymenu_key(key, down, x, y);
+}
+
+void cl_mouse_position(f32 x, f32 y) { buymenu_mouse(x, y); }
+
 void cl_focus_lost() { cl_input_release_all(); }
 
-bool cl_wants_mouse() { return grim::world_loaded() && !demo_active(); }
+bool cl_wants_mouse() { return grim::world_loaded() && !demo_active() && !buymenu_is_open(); }
 
 void cl_update(f64 dt) {
     ClientState& s = cs();
@@ -502,6 +564,7 @@ void cl_draw(i32 width, i32 height, f64 smoothed_ms) {
         frame.map = s.bound_map;
     }
     freecam_update(s.frame_dt);
+    if (!from_demo) choose_spectated(frame);
     const bool free_camera = freecam_active() || !frame.has_player;
     frame.first_person = !free_camera;
     if (!freecam_active() && frame.has_player) {
