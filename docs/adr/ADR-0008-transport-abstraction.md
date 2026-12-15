@@ -65,7 +65,7 @@ online play (§5.3).
 * Two UDP transports coexist for part of Phase 2; ENet has no encryption, so
   ENet servers must not be exposed publicly.
 * The GNS build (protobuf, crypto backend) adds build complexity in Phase 2;
-  it is vendored then, per ADR-0012.
+  it comes through vcpkg then, per ADR-0015 (vendoring per ADR-0012 until then).
 
 ## Alternatives considered
 
@@ -79,7 +79,8 @@ online play (§5.3).
 
 ## Phase 0 evidence and validation
 
-* ENet 1.3.18 is vendored (`third_party/enet`); GNS is deliberately deferred
+* ENet 1.3.18 is pinned (vendored in `third_party/enet` until ADR-0015, now
+  the vcpkg registry port); GNS is deliberately deferred
   (`third_party/VERSIONS.md`).
 * Spike C (Phase 0 gate) runs over the loopback and ENet transports with the
   conditioner at 100 ms and 2% loss.

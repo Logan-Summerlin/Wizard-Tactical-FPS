@@ -71,7 +71,7 @@ endif()
 
 # --- client-module tests (no window) ----------------------------------------
 if(GRIM_BUILD_CLIENT)
-    set(_links_client_render grim_render)
+    set(_links_client_render grim_render tp_stb)   # texture_codec_test includes stb_dxt.h (reference encoder)
     set(_links_client_audio  grim_audio)
     set(_links_client_platform grim_platform)
     set(_client_main "${CMAKE_CURRENT_SOURCE_DIR}/client/main.cpp")

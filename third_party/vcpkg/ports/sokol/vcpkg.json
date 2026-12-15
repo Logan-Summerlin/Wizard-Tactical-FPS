@@ -1,0 +1,7 @@
+{
+  "name": "sokol",
+  "version-date": "2026-12-13",
+  "description": "sokol headers at the commit the renderer is validated against (ADR-0004); the registry port is older.",
+  "homepage": "https://github.com/floooh/sokol",
+  "license": "Zlib"
+}

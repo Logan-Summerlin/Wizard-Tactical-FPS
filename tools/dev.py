@@ -19,7 +19,7 @@ Tasks:
                  suppressions, golden trailers, Python tool tests, design-doc checks,
                  shader freshness (when sokol-shdc is fetched), MinGW syntax check
                  (when the cross compiler is installed)
-  test           build + ctest of a preset (default: dev if /opt/sdl3 exists, else linux-gcc)
+  test           build + ctest of a preset (default: dev if ccache is installed, else linux-gcc)
   test-sanitize  linux-asan build + ctest (ASan + UBSan)
   test-tsan      linux-tsan build + ctest, then spike_netsim (10 clients) and the
                  dedicated server with live bots under ThreadSanitizer
@@ -165,7 +165,8 @@ class Runner:
 # ---- helpers -------------------------------------------------------------------------------------------------
 
 def default_preset() -> str:
-    return "dev" if Path("/opt/sdl3").is_dir() else "linux-gcc"
+    # dev = linux-gcc with ccache (third-party libraries come from vcpkg, ADR-0015).
+    return "dev" if shutil.which("ccache") else "linux-gcc"
 
 
 def build_dir(preset: str) -> Path:
@@ -245,8 +246,11 @@ def task_lint(r: Runner, a: argparse.Namespace) -> None:
     r.run(Step("shaders", [PY, "tools/gen_shaders.py", "--check"],
                skip_reason=None if shdc.exists() else "sokol-shdc not fetched (tools/fetch_tools.py)"))
     mingw = shutil.which("x86_64-w64-mingw32-g++-posix") or shutil.which("x86_64-w64-mingw32-g++")
+    # Third-party headers: the vcpkg install of any configured client build (mingw_check.find_deps).
+    deps = next(iter(sorted(ROOT.glob("build/*/vcpkg_installed/*/include/SDL3/SDL.h"))), None)
     r.run(Step("mingw syntax", [PY, str(CI / "mingw_check.py"), "--compiler", mingw or "", "-j", str(a.jobs)],
-               skip_reason=None if mingw else "MinGW-w64 cross compiler not installed"))
+               skip_reason="MinGW-w64 cross compiler not installed" if not mingw else
+               None if deps else "no vcpkg headers yet (configure a client preset, e.g. cmake --preset linux-gcc)"))
 
 
 def task_test(r: Runner, a: argparse.Namespace) -> None:

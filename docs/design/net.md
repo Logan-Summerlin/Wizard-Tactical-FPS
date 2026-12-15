@@ -471,9 +471,10 @@ is mutex-protected.
   immediate reconnects, resolve.
 
 The suite also passes under ASan + UBSan (`-DGRIM_SANITIZE=address,undefined`).
-UBSan reports two signed `1 << 31` shifts inside vendored ENet
-(`protocol.c`, fragment bitmask; harmless on our targets); suppress or patch
-them in `third_party/` if sanitizer CI should halt on error.
+UBSan reports two signed `1 << 31` shifts inside ENet (`protocol.c`,
+fragment bitmask; harmless on our targets); `tools/ci/ubsan.supp` suppresses
+them, and the fuzz triplet (`third_party/vcpkg/triplets/x64-linux-grim-fuzz.cmake`)
+turns those checks off for ENet, which comes from vcpkg (ADR-0015).
 * `clock_sync_test`: convergence under jitter and drift, exact drift without
   jitter, determinism, slewed route change, ignored spike, re-seed on a
   lasting jump, reset, stale samples, command tick and time scale.

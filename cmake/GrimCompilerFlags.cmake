@@ -16,6 +16,11 @@
 # CMakePresets.json):
 #   GRIM_SANITIZE=<list>  -fsanitize=<list> on first- and third-party code
 #                         (linux-asan: address,undefined; linux-tsan: thread).
+#                         Third-party libraries built by vcpkg get the same
+#                         instrumentation from their triplet
+#                         (cmake/GrimVcpkg.cmake, third_party/vcpkg/triplets);
+#                         grim_third_party_flags() below covers the header-only
+#                         libraries compiled in third_party/.
 #   GRIM_COVERAGE         Clang only. -fprofile-instr-generate
 #                         -fcoverage-mapping on first-party code (third-party
 #                         is not instrumented). Raw profiles go to
@@ -227,7 +232,9 @@ if(MSVC)
     string(REPLACE "/EHsc" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 endif()
 
-# Third-party code: compile quietly, never with -Werror.
+# Third-party code compiled in this build (the grim_*_impl.c units of the
+# header-only libraries in third_party/): compile quietly, never with -Werror.
+# Libraries built by vcpkg get their flags from the triplet instead.
 function(grim_third_party_flags target)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W0 /utf-8)  # vendored code: not ours to fix (ADR-0012)

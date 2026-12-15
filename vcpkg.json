@@ -1,0 +1,52 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "spellstrike",
+  "version-semver": "0.1.0",
+  "description": "SPELLSTRIKE on the Grimoire engine: third-party dependencies (ADR-0015, third_party/VERSIONS.md)",
+  "builtin-baseline": "4c3c271350022492292f2353fab73a8d3b00ed31",
+  "dependencies": [
+    "enet",
+    "lz4",
+    "stb",
+    "xxhash"
+  ],
+  "features": {
+    "client": {
+      "description": "Client libraries (GRIM_BUILD_CLIENT): window/input, graphics, audio",
+      "dependencies": [
+        "miniaudio",
+        "sdl3",
+        "sokol"
+      ]
+    },
+    "tools": {
+      "description": "Content-tool libraries (GRIM_BUILD_TOOLS or GRIM_BUILD_TESTS)",
+      "dependencies": [
+        "cgltf",
+        "meshoptimizer",
+        "rgbcx"
+      ]
+    },
+    "tests": {
+      "description": "Test framework (GRIM_BUILD_TESTS)",
+      "dependencies": [
+        "doctest"
+      ]
+    },
+    "tracy": {
+      "description": "Tracy profiler client (GRIM_TRACY)",
+      "dependencies": [
+        "tracy"
+      ]
+    }
+  },
+  "overrides": [
+    { "name": "cgltf", "version": "1.15" },
+    { "name": "doctest", "version": "2.4.12" },
+    { "name": "enet", "version": "1.3.18" },
+    { "name": "lz4", "version": "1.10.0" },
+    { "name": "meshoptimizer", "version": "0.24" },
+    { "name": "miniaudio", "version": "0.11.26" },
+    { "name": "xxhash", "version": "0.8.3" }
+  ]
+}

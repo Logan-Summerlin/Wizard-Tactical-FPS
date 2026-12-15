@@ -13,7 +13,7 @@
 #include "engine/formats/gtex.h"
 #include "engine/render/texture_codec.h"
 
-#include "third_party/stb/stb_dxt.h"
+#include "stb_dxt.h"
 
 using namespace grim;
 

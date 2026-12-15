@@ -35,20 +35,26 @@ add_subdirectory(game)
 add_subdirectory(apps)
 add_subdirectory(tools)
 """,
+    # Third-party libraries come from vcpkg (ADR-0015): no headers in the tree,
+    # owners from cmake.third_party_headers in arch_rules.json.
     "third_party/CMakeLists.txt": """
-set(TP "${CMAKE_CURRENT_SOURCE_DIR}")
-add_library(tp_lz4 STATIC "${TP}/lz4/lz4.c")
-target_include_directories(tp_lz4 SYSTEM PUBLIC "${TP}/lz4")
-add_library(tp_sokol STATIC "${TP}/sokol/impl.c")
-target_include_directories(tp_sokol SYSTEM PUBLIC "${TP}/sokol")
+find_package(lz4 CONFIG REQUIRED)
+add_library(tp_lz4 INTERFACE)
+target_link_libraries(tp_lz4 INTERFACE lz4::lz4)
+add_library(tp_sokol STATIC "${CMAKE_CURRENT_SOURCE_DIR}/sokol/grim_sokol_impl.c")
 add_library(grim_sdl3 INTERFACE)
 target_link_libraries(grim_sdl3 INTERFACE SDL3::SDL3-static)
 add_library(tp_doctest INTERFACE)
+add_library(tp_cgltf INTERFACE)
+add_library(tp_enet INTERFACE)
+add_library(tp_meshoptimizer INTERFACE)
+add_library(tp_miniaudio INTERFACE)
+add_library(tp_rgbcx INTERFACE)
+add_library(tp_stb INTERFACE)
+add_library(tp_tracy INTERFACE)
+add_library(tp_xxhash INTERFACE)
 """,
-    "third_party/lz4/lz4.h": "int LZ4_x(void);\n",
-    "third_party/lz4/lz4.c": "int LZ4_x(void) { return 0; }\n",
-    "third_party/sokol/sokol_gfx.h": "struct sg_desc { int x; };\n",
-    "third_party/sokol/impl.c": "\n",
+    "third_party/sokol/grim_sokol_impl.c": "#define SOKOL_IMPL\n#include \"sokol_gfx.h\"\n",
     "engine/CMakeLists.txt": """
 add_library(grim_formats INTERFACE)
 grim_add_module(grim_core      DIR "${CMAKE_CURRENT_SOURCE_DIR}/core" DEPS grim_formats)
@@ -478,6 +484,34 @@ class CMakeTest(ArchTestCase):
     def test_third_party_include_needs_dependency(self):
         _, doc, _ = self.tree({"engine/bsp/z.cpp": "#include <lz4.h>\n"}).run()
         self.assertEqual(checks(doc, "engine/bsp/z.cpp"), ["cmake-include-unlinked"])
+
+    def test_third_party_header_map_counts_and_patterns(self):
+        # <SDL3/SDL.h> (glob) through grim_platform's DEPS; quoted "sokol_gfx.h" too.
+        rc, doc, _ = self.tree({"engine/render/q.cpp": '#include "sokol_gfx.h"\n'}).run()
+        self.assertEqual(checks(doc), [])
+        self.assertEqual(rc, 0)
+        self.assertEqual(doc["counts"]["third_party_includes_checked"], 4)
+        _, doc, _ = self.tree({"engine/bsp/s.cpp": "#include <SDL3/SDL_events.h>\n"}).run()
+        self.assertIn("cmake-include-unlinked", checks(doc, "engine/bsp/s.cpp"))
+
+    def test_third_party_header_map_names_unknown_target(self):
+        rules = json.loads(json.dumps(RULES))
+        rules["cmake"]["third_party_headers"]["tp_renamed"] = ["renamed.h"]
+        _, doc, _ = self.tree().run(rules=rules)
+        self.assertEqual(checks(doc, "tools/ci/arch_rules.json"), ["cmake-unknown-dep"])
+
+    def test_in_tree_third_party_headers_still_resolve(self):
+        # A library vendored into third_party/ again: its owner comes from the
+        # target's include directory, as before vcpkg.
+        tp = BASE_FILES["third_party/CMakeLists.txt"] + """
+add_library(tp_extra STATIC "${CMAKE_CURRENT_SOURCE_DIR}/extra/extra.c")
+target_include_directories(tp_extra SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/extra")
+"""
+        _, doc, _ = self.tree({"third_party/CMakeLists.txt": tp,
+                               "third_party/extra/extra.h": "int extra(void);\n",
+                               "third_party/extra/extra.c": "int extra(void) { return 0; }\n",
+                               "engine/bsp/e.cpp": "#include <extra.h>\n"}).run()
+        self.assertEqual(checks(doc, "engine/bsp/e.cpp"), ["cmake-include-unlinked"])
 
     def test_private_dependency_leak_through_header(self):
         t = self.tree({

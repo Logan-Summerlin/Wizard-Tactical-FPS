@@ -300,7 +300,7 @@ All runtime dependencies use permissive licenses (no GPL linkage), so commercial
 
 ### 4.6 C++ coding standard (summary)
 
-- **C++20** on MSVC 2022, Clang 17+ and GCC 13+. Builds use **CMake** with all dependencies vendored in `third_party/`, so there is no package-manager dependency at build time.
+- **C++20** on MSVC 2022, Clang 17+ and GCC 13+. Builds use **CMake**; third-party libraries come from **vcpkg** in manifest mode, pinned to exact versions (`vcpkg.json`, `third_party/VERSIONS.md`; ADR-0015 replaced the original vendoring in `third_party/`).
 - **No exceptions and no RTTI** in runtime code (`-fno-exceptions -fno-rtti`). Errors are return values or `Result<T>`.
 - **No heap allocation in steady-state frames.** Engine containers (`FixedArray`, `Span`, `Pool<T>`, `HandleMap`, `StringId`) take explicit allocators. A debug allocator hook counts per-frame allocations and asserts on any.
 - **Data-oriented, POD-first.** Virtual functions only at module seams (RHI, transport, filesystem backends).
@@ -537,7 +537,7 @@ Wizard-Tactical-FPS/
 ├── editor/trenchbroom/            game config, FGD entity definitions
 ├── shaders/                       GLSL 4.10 with sokol-shdc annotations
 ├── tests/                         unit, golden movement, net simulation, fuzz
-├── third_party/                   vendored dependencies and licenses
+├── third_party/                   dependency targets, vcpkg overlay ports/triplets, versions and licenses
 └── .github/workflows/             CI
 ```
 

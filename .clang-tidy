@@ -1,7 +1,7 @@
 # clang-tidy configuration (pinned to clang-tidy 18; run with tools/ci/tidy.py
 # against a Clang build's compile_commands.json):
 #
-#   cmake --preset linux-clang -B build/linux-clang   # (+ -DGRIM_USE_SYSTEM_SDL3=ON ... locally)
+#   cmake --preset linux-clang -B build/linux-clang
 #   python3 tools/ci/tidy.py --build build/linux-clang -j 3
 #
 # Whole families: bugprone, clang-analyzer (Clang Static Analyzer),

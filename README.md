@@ -24,7 +24,8 @@ client and server, checks). Contributors and agents: [CLAUDE.md](CLAUDE.md)
 and the Definition of Done in [docs/design/quality.md](docs/design/quality.md).
 
 ```bash
+python3 tools/fetch_tools.py    # vcpkg (third-party libraries), sokol-shdc, ericw-tools
 cmake --preset linux-gcc && cmake --build --preset linux-gcc -j 4 && ctest --preset linux-gcc
-python3 tools/fetch_tools.py && python3 tools/build_content.py --bin build/linux-gcc/bin --out build/linux-gcc/base
+python3 tools/build_content.py --bin build/linux-gcc/bin --out build/linux-gcc/base
 build/linux-gcc/bin/spellstrike -basedir build/linux-gcc/base +map ashford_gb
 ```

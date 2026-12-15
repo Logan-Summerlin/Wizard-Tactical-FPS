@@ -1,0 +1,11 @@
+{
+  "name": "rgbcx",
+  "version-date": "2026-07-30",
+  "description": "rgbcx (BC1/BC3/BC4/BC5 encoder) from bc7enc_rdo; not in the vcpkg registry.",
+  "homepage": "https://github.com/richgel999/bc7enc_rdo",
+  "license": "MIT OR Unlicense",
+  "dependencies": [
+    { "name": "vcpkg-cmake", "host": true },
+    { "name": "vcpkg-cmake-config", "host": true }
+  ]
+}

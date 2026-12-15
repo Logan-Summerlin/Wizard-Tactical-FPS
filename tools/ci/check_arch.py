@@ -32,7 +32,12 @@ Every rule lives in tools/ci/arch_rules.json and carries a "why". Checks:
                      every #include of another target's header -- first or third
                      party -- backed by a (transitive) link dependency of the
                      including target, including third-party headers that leak
-                     through a header from a PRIVATE dependency.
+                     through a header from a PRIVATE dependency. A third-party
+                     header belongs to the target whose include directory holds
+                     it in the tree (third_party/<lib>/...), or, for libraries
+                     from vcpkg (ADR-0015, not in the tree), to the target that
+                     cmake.third_party_headers in arch_rules.json maps its
+                     include path to.
 
 Findings in files matched by an "allowlist" entry (rule + file glob + why) are
 not reported; allowlist entries that no longer match anything are warnings.
@@ -1040,6 +1045,7 @@ class ArchChecker:
         self.components = rules.get("components", [])
         self.groups = rules.get("groups", {})
         self.tp_dirs: list[tuple[str, str]] = []
+        self.tp_headers: list[tuple[str, str]] = []   # (include-path glob, target): cmake.third_party_headers
         self.cmake: CMakeModel | None = None
         self.rule_ids: set[str] = set()
 
@@ -1142,6 +1148,15 @@ class ArchChecker:
         for d, tgt in self.rules.get("cmake", {}).get("dir_owners", {}).items():
             if d.startswith("third_party/"):
                 self.tp_dirs.append(((self.root / d).resolve().as_posix(), tgt))
+        # Libraries outside the tree (vcpkg): include-path patterns -> owning target.
+        for tgt, pats in self.rules.get("cmake", {}).get("third_party_headers", {}).items():
+            if tgt not in self.cmake.targets:
+                self.report.add("cmake-unknown-dep",
+                                f"cmake.third_party_headers names target {tgt}, which the CMake files do not "
+                                "define; the includes it maps would go unchecked",
+                                file="tools/ci/arch_rules.json", line=None, subsystem="tools/ci")
+                continue
+            self.tp_headers.extend((p, tgt) for p in pats)
 
     def resolve_includes(self) -> None:
         extra = self.rules.get("extra_include_dirs", [])
@@ -1176,6 +1191,9 @@ class ArchChecker:
                     return (None, owners, True)
                 return (c, (), False)
         owners = tuple(sorted({t for d, t in self.tp_dirs if os.path.isfile(d + "/" + inc.path)}))
+        if owners:
+            return (None, owners, False)
+        owners = tuple(sorted({t for p, t in self.tp_headers if fnmatch.fnmatchcase(inc.path, p)}))
         if owners:
             return (None, owners, False)
         if inc.delim == '"' and inc.path.split("/")[0] in self.rules["scan"]["roots"]:

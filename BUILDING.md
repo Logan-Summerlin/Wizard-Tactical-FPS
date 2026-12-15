@@ -1,17 +1,20 @@
 # Building and running SPELLSTRIKE
 
-Everything builds from this repository: dependencies are vendored
-(`third_party/`, versions and toolchain pins in
-[third_party/VERSIONS.md](third_party/VERSIONS.md)). Two external programs are
-fetched, never linked: sokol-shdc (shader compiler, only to regenerate
-shaders) and ericw-tools (the Phase 1 map compiler bridge).
+Third-party libraries come from [vcpkg](https://github.com/microsoft/vcpkg)
+in manifest mode, pinned exactly ([vcpkg.json](vcpkg.json); versions and
+toolchain pins in [third_party/VERSIONS.md](third_party/VERSIONS.md);
+[ADR-0015](docs/adr/ADR-0015-vcpkg-dependencies.md)). CMake installs them
+while configuring. Three external programs are fetched into `tools/bin/`
+(not committed), never linked: vcpkg itself, sokol-shdc (shader compiler,
+only to regenerate shaders) and ericw-tools (the Phase 1 map compiler
+bridge).
 
 ## 1. Requirements
 
 | | Linux | Windows |
 |---|---|---|
 | Compiler | GCC 13 or Clang 18 | Visual Studio 2022 (MSVC) |
-| Build | CMake ≥ 3.24, Ninja | CMake ≥ 3.24 (Visual Studio generator) |
+| Build | CMake ≥ 3.24, Ninja, git, curl, zip/unzip, pkg-config (vcpkg) | CMake ≥ 3.24 (Visual Studio generator), git |
 | Client libraries | X11/Wayland, GL and audio development packages (below) | none (Windows SDK) |
 | Content and QA tools | Python ≥ 3.10 (numpy and Pillow for the render tools), Xvfb for headless client runs | Python ≥ 3.10 |
 | Analysis (optional) | clang-format-18, clang-tidy-18, llvm-18, libclang-rt-18-dev (fuzzing, TSan, coverage) | — |
@@ -22,14 +25,31 @@ Ubuntu 24.04 packages (the CI list):
 sudo apt-get install -y --no-install-recommends ninja-build ccache clang-18 llvm-18 libclang-rt-18-dev \
   libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxfixes-dev libxkbcommon-dev \
   libwayland-dev wayland-protocols libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev \
-  libdbus-1-dev libudev-dev xvfb mesa-utils libgl1-mesa-dri python3-numpy python3-pil
+  libdbus-1-dev libudev-dev pkg-config xvfb mesa-utils libgl1-mesa-dri python3-numpy python3-pil
 ```
 
 ## 2. Build and test
 
+Once per checkout (and again when `builtin-baseline` in `vcpkg.json` changes),
+fetch the pinned vcpkg into `tools/bin/vcpkg`:
+
+```bash
+python3 tools/fetch_tools.py --only vcpkg
+```
+
 ```bash
 cmake --preset linux-gcc
 ```
+
+The first configure builds the libraries for the preset's triplet (about a
+minute and a half on 4 cores; SDL3 is most of it) into
+`build/<preset>/vcpkg_installed/`; vcpkg's binary cache (`~/.cache/vcpkg/archives`,
+or `VCPKG_DEFAULT_BINARY_CACHE`) makes every later build directory fast.
+Sanitizer, fuzzing and profiling presets get their own triplet, so
+third-party code is instrumented like ours (`cmake/GrimVcpkg.cmake`). A vcpkg
+clone of your own works too (`VCPKG_ROOT`, with the `builtin-baseline`
+commit), and `-DGRIM_VCPKG=OFF` uses packages found on `CMAKE_PREFIX_PATH`
+instead (unpinned).
 
 ```bash
 cmake --build --preset linux-gcc -j 4
@@ -43,9 +63,10 @@ Other presets: `linux-clang`, `linux-asan` (ASan + UBSan), `linux-server`
 (dedicated server and tools only, no SDL3), `linux-debug` (graphics
 validation on by default), `linux-release`, `linux-profile` (Tracy, frame
 pointers), `linux-tsan`, `linux-coverage`, `linux-fuzz` (Clang 18), `dev`
-(a prebuilt SDL3 in `/opt/sdl3`, ccache) and `windows-msvc`:
+(linux-gcc with ccache) and `windows-msvc` (triplet `x64-windows-static-md`):
 
 ```powershell
+python tools/fetch_tools.py --only vcpkg
 cmake --preset windows-msvc
 cmake --build --preset windows-msvc --parallel
 ctest --preset windows-msvc

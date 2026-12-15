@@ -25,7 +25,7 @@ Options:
                        already is a worktree of this repository at --rev
   --keep-worktree      keep the worktree and its build afterwards (default: removed)
   --preset NAME        CMake configure preset for the worktree build (default dev)
-  --cmake-arg ARG      extra configure argument (repeatable), e.g. -DGRIM_USE_SYSTEM_SDL3=OFF
+  --cmake-arg ARG      extra configure argument (repeatable), e.g. -DGRIM_GFX_VALIDATION=ON
   --keep-werror        keep warnings as errors in the worktree build (default: -DGRIM_WERROR=OFF, so a
                        mutant that only provokes a warning, e.g. an assignment whose deletion leaves a
                        variable unused, is still compiled and tested instead of counted build-failed)
