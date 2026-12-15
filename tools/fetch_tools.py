@@ -1,22 +1,30 @@
 #!/usr/bin/env python3
-"""Download the external, prebuilt content tools into tools/bin/ (not committed).
+"""Download the external tools into tools/bin/ (not committed).
 
+  * vcpkg        (MIT)   package manager for the third-party libraries
+                         (ADR-0015). A full clone of microsoft/vcpkg checked
+                         out at the builtin-baseline of vcpkg.json (the version
+                         overrides there need the registry's history), plus the
+                         vcpkg tool that its bootstrap script downloads.
+                         cmake/GrimVcpkg.cmake finds it in tools/bin/vcpkg.
   * sokol-shdc   (zlib)  shader cross-compiler, used to regenerate
                          engine/render/shaders_gen/*.h from shaders/*.glsl
   * ericw-tools  (GPL)   qbsp / vis / light: the Phase 1 map compiler bridge.
                          Run only as separate processes, never linked
                          (PROJECT_PLAN §4.4, §22).
 
-Usage:  python3 tools/fetch_tools.py [--only shdc|ericw]
+Usage:  python3 tools/fetch_tools.py [--only vcpkg|shdc|ericw]
 """
 from __future__ import annotations
 
 import argparse
 import io
+import json
 import os
 import platform
 import shutil
 import stat
+import subprocess
 import sys
 import urllib.request
 import zipfile
@@ -31,6 +39,8 @@ SHDC_URLS = {
     "windows": f"https://raw.githubusercontent.com/floooh/sokol-tools-bin/{SHDC_COMMIT}/bin/win32/sokol-shdc.exe",
     "darwin": f"https://raw.githubusercontent.com/floooh/sokol-tools-bin/{SHDC_COMMIT}/bin/osx/sokol-shdc",
 }
+
+VCPKG_REPO = "https://github.com/microsoft/vcpkg.git"
 
 ERICW_VERSION = "v0.18.1"
 ERICW_URLS = {
@@ -71,6 +81,39 @@ def fetch_shdc() -> None:
     print(f"sokol-shdc -> {dst}")
 
 
+def vcpkg_baseline(root: Path = ROOT) -> str:
+    """The vcpkg registry commit the manifest is pinned to (vcpkg.json builtin-baseline)."""
+    return json.loads((root / "vcpkg.json").read_text(encoding="utf-8"))["builtin-baseline"]
+
+
+def _git(*args: str, cwd: Path | None = None) -> str:
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def fetch_vcpkg() -> None:
+    dst = BIN / "vcpkg"
+    commit = vcpkg_baseline()
+    exe = dst / ("vcpkg.exe" if host() == "windows" else "vcpkg")
+    if not (dst / ".git").exists():
+        print(f"  cloning {VCPKG_REPO} (full history: vcpkg.json overrides need it)")
+        subprocess.run(["git", "clone", "--quiet", VCPKG_REPO, str(dst)], check=True)
+    head = _git("rev-parse", "HEAD", cwd=dst)
+    rebootstrap = not exe.exists()
+    if head != commit:
+        if subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=dst,
+                          capture_output=True).returncode != 0:
+            print("  fetching the vcpkg registry")
+            subprocess.run(["git", "fetch", "--quiet", "origin"], cwd=dst, check=True)
+        subprocess.run(["git", "-c", "advice.detachedHead=false", "checkout", "--quiet", commit], cwd=dst, check=True)
+        rebootstrap = True   # the vcpkg tool version is pinned by the registry commit
+    if rebootstrap:
+        script = "bootstrap-vcpkg.bat" if host() == "windows" else "bootstrap-vcpkg.sh"
+        subprocess.run([str(dst / script), "-disableMetrics"], cwd=dst, check=True)
+        print(f"vcpkg {commit[:12]} -> {dst}")
+    else:
+        print(f"vcpkg already present at the baseline {commit[:12]}: {dst}")
+
+
 def fetch_ericw() -> None:
     h = host()
     if h not in ERICW_URLS:
@@ -103,9 +146,11 @@ def fetch_ericw() -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--only", choices=["shdc", "ericw"], help="fetch only one tool")
+    ap.add_argument("--only", choices=["vcpkg", "shdc", "ericw"], help="fetch only one tool")
     args = ap.parse_args()
     BIN.mkdir(parents=True, exist_ok=True)
+    if args.only in (None, "vcpkg"):
+        fetch_vcpkg()
     if args.only in (None, "shdc"):
         fetch_shdc()
     if args.only in (None, "ericw"):

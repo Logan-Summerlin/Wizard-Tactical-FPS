@@ -80,8 +80,9 @@ interface, with:
   downloading a second build. Accepted, because D3D11 is the Windows default by
   design.
 * We depend on a small, single-maintainer library at a pinned commit. Mitigation:
-  it is vendored, small enough to read and patch, and wrapped by our own RHI
-  layer; updates are deliberate and tested on the lab.
+  it is pinned to a commit (vendored until ADR-0015, now a vcpkg overlay
+  port), small enough to read and patch, and wrapped by our own RHI layer;
+  updates are deliberate and tested on the lab.
 
 ## Alternatives considered
 

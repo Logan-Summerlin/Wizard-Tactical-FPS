@@ -104,7 +104,7 @@ hardware lab ([hardware-lab.md](hardware-lab.md)), per milestone.
 |---|---|
 | `build` | configure + build a preset |
 | `lint` | format, tidy (`--changed`; `--full` for the tree), arch, suppressions, goldens, tool tests, design docs, shaders, MinGW |
-| `test` | build + ctest (default preset `dev` with /opt/sdl3, else `linux-gcc`) |
+| `test` | build + ctest (default preset `dev` when ccache is installed, else `linux-gcc`) |
 | `test-sanitize` | `linux-asan` + ctest |
 | `test-tsan` | `linux-tsan` + ctest, `spike_netsim`, dedicated server with bots |
 | `test-render` | build, content, `render_check.py`, `smoke.py` |

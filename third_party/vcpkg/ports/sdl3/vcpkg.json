@@ -1,0 +1,12 @@
+{
+  "name": "sdl3",
+  "version": "3.2.26",
+  "description": "SDL3 built the way the Grimoire client uses it (ADR-0003): window, raw input and gamepads; no GPU, render, camera, audio or dialog subsystems.",
+  "homepage": "https://www.libsdl.org",
+  "license": "Zlib",
+  "supports": "linux | windows",
+  "dependencies": [
+    { "name": "vcpkg-cmake", "host": true },
+    { "name": "vcpkg-cmake-config", "host": true }
+  ]
+}

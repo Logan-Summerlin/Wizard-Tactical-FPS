@@ -38,7 +38,9 @@ shaders/          GLSL with sokol-shdc annotations; generated headers live in
 tests/unit/       doctest unit tests (non-graphical), one sub-folder per module
 tests/client/     doctest tests that link the client modules but open no window
 tests/golden/     golden movement streams and expectations
-third_party/      vendored dependencies (VERSIONS.md, LICENSES.md)
+third_party/      dependency targets (tp_*), vcpkg overlay ports and triplets,
+                  VERSIONS.md, LICENSES.md; the libraries come from vcpkg
+                  (vcpkg.json, ADR-0015)
 ```
 
 ## 2. Dependency rules
@@ -155,9 +157,12 @@ tree against it. The differences, and what happens to each:
   `clang-18`), `linux-asan` (GCC, ASan + UBSan), `linux-server` (no client,
   no SDL3), `linux-debug`, `linux-release`, `linux-profile` (Tracy, frame
   pointers), `linux-tsan`, `linux-coverage`, `linux-fuzz` (the last three on
-  `linux-clang18`), `dev` (prebuilt SDL3 in /opt/sdl3, ccache) and
+  `linux-clang18`), `dev` (linux-gcc with ccache) and
   `windows-msvc` (Visual Studio 17 2022). Toolchain versions:
   [third_party/VERSIONS.md](../../third_party/VERSIONS.md#toolchain).
+  Configuring installs the third-party libraries with vcpkg (fetched once with
+  `python3 tools/fetch_tools.py --only vcpkg`) for a triplet that follows the
+  instrumentation options (`cmake/GrimVcpkg.cmake`, ADR-0015).
   Each agent/developer can use a private build dir: `cmake --preset dev -B build/<name>`.
 
 ## 4. Code conventions (ADR-0001)

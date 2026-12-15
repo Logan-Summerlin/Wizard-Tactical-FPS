@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted |
+| **Status** | Accepted; the vendoring of dependencies is superseded by [ADR-0015](ADR-0015-vcpkg-dependencies.md) (2026-12-15) |
 | **Date** | 2026-12-14 |
 | **Deciders** | Technical director, tools engineer, QA lead |
 | **Supersedes** | — |
@@ -27,7 +27,9 @@ minimum-spec hardware.
 * **All dependencies vendored** in `third_party/` with versions and trims in
   `third_party/VERSIONS.md` and licences in `third_party/LICENSES.md`. No
   package manager. External programs (sokol-shdc, ericw-tools) are fetched by
-  `tools/fetch_tools.py`, never linked.
+  `tools/fetch_tools.py`, never linked. *Superseded by
+  [ADR-0015](ADR-0015-vcpkg-dependencies.md): dependencies now come from vcpkg,
+  pinned to the same versions.*
 * **One static library per module**, sources globbed by `grim_add_module`, with
   `_win32`/`_posix` and `_gl`/`_d3d11` suffix filtering.
 * **Compiler policy** (`cmake/GrimCompilerFlags.cmake`): C++20; warnings as
@@ -88,7 +90,7 @@ minimum-spec hardware.
 
 | Option | Why not |
 |---|---|
-| vcpkg or Conan | Network access and version drift at build time; little benefit for ~13 small libraries. |
+| vcpkg or Conan | Network access and version drift at build time; little benefit for ~13 small libraries. *(Revisited in [ADR-0015](ADR-0015-vcpkg-dependencies.md): vcpkg with exact pins and a binary cache.)* |
 | Premake, Meson, Bazel | CMake has the best IDE and toolchain support on all three compilers, and every vendored library already supports it. |
 | Catch2 or GoogleTest | Heavier to compile; doctest is a single header and fast. |
 | Bit-exact goldens | Fails on legitimate libm and code-generation differences between compilers; consistency within 1/64 u is what prediction needs. |

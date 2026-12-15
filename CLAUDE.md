@@ -9,7 +9,8 @@ report is the newest file in [docs/status/](docs/status/).
 ## Build and test
 
 ```bash
-cmake --preset linux-gcc            # or dev (prebuilt SDL3 in /opt/sdl3), linux-clang, linux-asan, ...
+python3 tools/fetch_tools.py --only vcpkg   # once: pinned vcpkg in tools/bin/vcpkg (third-party libraries)
+cmake --preset linux-gcc            # or dev (ccache), linux-clang, linux-asan, ...; installs the vcpkg deps
 cmake --build --preset linux-gcc -j 4
 ctest --preset linux-gcc -j 4
 python3 tools/fetch_tools.py        # sokol-shdc + ericw-tools (content and shader builds)
@@ -77,6 +78,14 @@ lint → docs → commit with the required trailers → push and watch CI
   measured on the hardware lab (docs/design/hardware-lab.md).
 * **Content:** map texture names ≤ 15 characters; source assets in
   `content/`, compiled output in `<build>/base`; never commit build output.
+* **Third-party code (ADR-0015):** libraries come from vcpkg, never copied into
+  the tree. Pins: `vcpkg.json` (baseline + an override per registry port) and
+  the overlay ports in `third_party/vcpkg/ports`; `third_party/VERSIONS.md` lists
+  them. A new library needs a manifest entry, a `tp_*` target in
+  `third_party/CMakeLists.txt` and its include paths in
+  `cmake.third_party_headers` of `tools/ci/arch_rules.json`. Triplets carry the
+  sanitizer/fuzz instrumentation, so change them with the flags in
+  `cmake/GrimCompilerFlags.cmake`.
 
 ## Where things are
 

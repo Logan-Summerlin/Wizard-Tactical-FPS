@@ -57,9 +57,8 @@
     },
     {
       "name": "dev", "inherits": "linux-gcc",
-      "description": "Local development against a prebuilt SDL3 (CMAKE_PREFIX_PATH=/opt/sdl3)",
-      "cacheVariables": { "GRIM_USE_SYSTEM_SDL3": "ON", "CMAKE_PREFIX_PATH": "/opt/sdl3",
-                          "CMAKE_C_COMPILER_LAUNCHER": "ccache", "CMAKE_CXX_COMPILER_LAUNCHER": "ccache" }
+      "description": "Local development: linux-gcc with ccache (third-party libraries come from vcpkg's binary cache)",
+      "cacheVariables": { "CMAKE_C_COMPILER_LAUNCHER": "ccache", "CMAKE_CXX_COMPILER_LAUNCHER": "ccache" }
     },
     {
       "name": "windows-msvc",

@@ -17,8 +17,8 @@ Usage:
 
 Options:
   --build DIR           coverage build directory (default build/linux-coverage). If it has no
-                        CMakeCache.txt it is configured with the linux-coverage preset (plus the
-                        prebuilt SDL3 in /opt/sdl3 and ccache when present).
+                        CMakeCache.txt it is configured with the linux-coverage preset (plus
+                        ccache when present; third-party libraries come from vcpkg).
   --targets LIST        comma-separated targets to build (default: all). Use it to leave out
                         targets that do not build right now.
   --no-build            do not build; use the binaries as they are
@@ -119,8 +119,6 @@ def pct(covered: int, count: int) -> float:
 
 def configure(build: Path, jobs: int, rep: Report) -> None:
     cmd = ["cmake", "--preset", "linux-coverage", "-B", str(build)]
-    if Path("/opt/sdl3").is_dir():
-        cmd += ["-DGRIM_USE_SYSTEM_SDL3=ON", "-DCMAKE_PREFIX_PATH=/opt/sdl3"]
     if shutil.which("ccache"):
         cmd += ["-DCMAKE_C_COMPILER_LAUNCHER=ccache", "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache"]
     p = run(cmd, cwd=ROOT)
@@ -301,7 +299,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
         for d in sorted(p for p in base.iterdir() if p.is_dir()):
             mod = f"{top}/{d.name}"
-            if mod in modules:
+            if mod in modules or mod == "tools/bin":   # tools/bin: downloaded tools (vcpkg), not ours
                 continue
             if any(d.rglob("*.cpp")) or any(d.rglob("*.c")):
                 unmeasured.append(mod)

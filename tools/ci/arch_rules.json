@@ -749,12 +749,54 @@
   ],
   "cmake": {
     "entry": "CMakeLists.txt",
-    "skip_subdirectories": [
-      "third_party/SDL3"
-    ],
     "dir_owners": {
-      "engine/formats": "grim_formats",
-      "third_party/SDL3/include": "grim_sdl3"
+      "engine/formats": "grim_formats"
+    },
+    "third_party_headers_why": "Third-party libraries come from vcpkg (ADR-0015) and are not in the tree, so the owner of an included header cannot be found from target include directories: every include path a first-party file may use is mapped to the tp_* / grim_sdl3 target that provides it (third_party/CMakeLists.txt).",
+    "third_party_headers": {
+      "grim_sdl3": [
+        "SDL3/*"
+      ],
+      "tp_cgltf": [
+        "cgltf.h",
+        "cgltf_write.h"
+      ],
+      "tp_doctest": [
+        "doctest.h",
+        "doctest/*"
+      ],
+      "tp_enet": [
+        "enet/*"
+      ],
+      "tp_lz4": [
+        "lz4.h",
+        "lz4hc.h",
+        "lz4frame.h",
+        "lz4file.h"
+      ],
+      "tp_meshoptimizer": [
+        "meshoptimizer.h"
+      ],
+      "tp_miniaudio": [
+        "miniaudio.h"
+      ],
+      "tp_rgbcx": [
+        "rgbcx.h",
+        "rgbcx_table4*.h"
+      ],
+      "tp_sokol": [
+        "sokol_*.h"
+      ],
+      "tp_stb": [
+        "stb_*.h"
+      ],
+      "tp_tracy": [
+        "tracy/*"
+      ],
+      "tp_xxhash": [
+        "xxhash.h",
+        "xxh3.h"
+      ]
     },
     "external_libraries": [
       "m",

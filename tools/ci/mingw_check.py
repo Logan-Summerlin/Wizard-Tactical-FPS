@@ -8,9 +8,14 @@ are included, and SOKOL_D3D11 is defined (the Windows default backend). A
 second pass with SOKOL_GLCORE covers the GL backend files on Windows.
 
 Runtime code is compiled with -fno-exceptions -fno-rtti, like the real build.
-Exit code 1 if any file fails. Usage:
+Third-party headers come from the include directory of a vcpkg install
+(ADR-0015; the headers are the same on every platform): --deps, or the first
+<build>/vcpkg_installed/<triplet>/include that has the client libraries (any
+configured build with GRIM_BUILD_CLIENT=ON). Exit code 1 if any file fails,
+2 if the compiler or the headers are missing. Usage:
 
     python3 tools/ci/mingw_check.py [-j N] [--compiler x86_64-w64-mingw32-g++]
+                                    [--deps build/linux-gcc/vcpkg_installed/x64-linux-grim/include]
                                     [paths ...]   (default: engine game apps)
 """
 from __future__ import annotations
@@ -25,20 +30,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-INCLUDES = [
-    ".",
-    "third_party/sokol",
-    "third_party/stb",
-    "third_party/SDL3/include",
-    "third_party/miniaudio",
-    "third_party/enet/include",
-    "third_party/lz4",
-    "third_party/xxhash",
-    "third_party/tracy/public",
-    "third_party/cgltf",
-    "third_party/meshoptimizer/src",
-    "third_party/doctest",
-]
+# Directories under the vcpkg include directory that are include roots too:
+# tests include <doctest.h>, Tracy's CMake package exports include/tracy.
+DEPS_SUBDIRS = ["", "doctest", "tracy"]
+
+
+def find_deps(root: Path = ROOT) -> Path | None:
+    """A vcpkg include directory of a configured client build, if any."""
+    for marker in sorted(root.glob("build/*/vcpkg_installed/*/include/SDL3/SDL.h")):
+        return marker.parent.parent
+    return None
+
 
 FLAGS = [
     "-std=c++20", "-fsyntax-only", "-fno-exceptions", "-fno-rtti",
@@ -65,12 +67,14 @@ def collect(paths: list[str], backend: str) -> list[Path]:
     return files
 
 
-def check(compiler: str, f: Path, backend: str) -> tuple[Path, str, int, str]:
+def check(compiler: str, deps: Path, f: Path, backend: str) -> tuple[Path, str, int, str]:
     define = "-DSOKOL_D3D11" if backend == "d3d11" else "-DSOKOL_GLCORE"
-    cmd = [compiler, *FLAGS, define]
-    for inc in INCLUDES:
-        # Third-party headers are system headers: their warnings are not ours.
-        cmd += (["-I", str(ROOT / inc)] if inc == "." else ["-isystem", str(ROOT / inc)])
+    cmd = [compiler, *FLAGS, define, "-I", str(ROOT)]
+    for sub in DEPS_SUBDIRS:
+        d = deps / sub
+        if d.is_dir():
+            # Third-party headers are system headers: their warnings are not ours.
+            cmd += ["-isystem", str(d)]
     cmd.append(str(f))
     proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     return f, backend, proc.returncode, proc.stderr
@@ -80,12 +84,21 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("paths", nargs="*", default=["engine", "game", "apps"])
     ap.add_argument("--compiler", default="x86_64-w64-mingw32-g++")
+    ap.add_argument("--deps", type=Path, help="vcpkg include directory with the third-party headers "
+                    "(default: <build>/vcpkg_installed/<triplet>/include of a configured client build)")
     ap.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 2)
     args = ap.parse_args()
 
     if shutil.which(args.compiler) is None:
         print(f"mingw_check: compiler '{args.compiler}' not found", file=sys.stderr)
         return 2
+    deps = args.deps.resolve() if args.deps else find_deps()
+    if deps is None or not (deps / "SDL3" / "SDL.h").is_file():
+        print("mingw_check: no third-party headers: configure a client build first (cmake --preset linux-gcc "
+              "installs them into build/linux-gcc/vcpkg_installed) or pass --deps <vcpkg include dir>",
+              file=sys.stderr)
+        return 2
+    print(f"mingw_check: third-party headers from {deps}")
 
     jobs: list[tuple[Path, str]] = []
     d3d_files = collect(args.paths, "d3d11")
@@ -96,7 +109,7 @@ def main() -> int:
 
     failures = 0
     with cf.ThreadPoolExecutor(max_workers=args.jobs) as ex:
-        for f, backend, rc, err in ex.map(lambda j: check(args.compiler, *j), jobs):
+        for f, backend, rc, err in ex.map(lambda j: check(args.compiler, deps, *j), jobs):
             rel = f.relative_to(ROOT).as_posix()
             if rc != 0:
                 failures += 1

@@ -1,100 +1,114 @@
-# Vendored third-party dependencies. See LICENSES.md and VERSIONS.md.
-# Every library here is permissively licensed (no GPL/LGPL in runtime binaries).
+# Third-party dependencies: the tp_* / grim_sdl3 targets the engine, tools and
+# tests link. The libraries themselves come from vcpkg (ADR-0015): versions in
+# ../vcpkg.json and VERSIONS.md, overlay ports and triplets in vcpkg/,
+# licences in LICENSES.md. Every library is permissively licensed (no GPL/LGPL
+# in runtime binaries).
+#
+# Compiled libraries (ENet, LZ4, xxHash, meshoptimizer, rgbcx, SDL3, Tracy) are
+# built by vcpkg with the triplet's flags, which carry the build's
+# instrumentation (cmake/GrimVcpkg.cmake). Header-only libraries (stb, cgltf,
+# miniaudio, sokol) are compiled here, from the grim_*_impl.c units in this
+# directory, with grim_third_party_flags() like before.
 
-set(TP "${CMAKE_CURRENT_SOURCE_DIR}")
+if(GRIM_VCPKG AND NOT GRIM_VCPKG_TRIPLET)
+    # The sanitizer triplets pin a compiler so that one sanitizer runtime is linked.
+    if(VCPKG_TARGET_TRIPLET MATCHES "-(tsan|fuzz)$" AND NOT (CMAKE_CXX_COMPILER_ID STREQUAL "Clang"
+            AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 18 AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 19))
+        message(FATAL_ERROR "vcpkg triplet ${VCPKG_TARGET_TRIPLET} builds third-party code with Clang 18; the compiler "
+                            "is ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}. Use the linux-tsan / linux-fuzz presets.")
+    endif()
+    if(VCPKG_TARGET_TRIPLET MATCHES "-asan$" AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        message(FATAL_ERROR "vcpkg triplet ${VCPKG_TARGET_TRIPLET} builds third-party code with GCC; the compiler is "
+                            "${CMAKE_CXX_COMPILER_ID}. Use the linux-asan preset, or a triplet of your own (GRIM_VCPKG_TRIPLET).")
+    endif()
+endif()
+
+# Directory that holds a header of a header-only library (the vcpkg include
+# directory, or wherever CMAKE_PREFIX_PATH provides it with GRIM_VCPKG=OFF).
+function(_grim_find_header var header)
+    find_path(${var} NAMES "${header}" ${ARGN})
+    if(NOT ${var})
+        message(FATAL_ERROR "${header} not found (third-party dependency, see vcpkg.json and BUILDING.md)")
+    endif()
+endfunction()
 
 # --- xxHash (BSD-2) --------------------------------------------------------
-add_library(tp_xxhash STATIC "${TP}/xxhash/xxhash.c")
-target_include_directories(tp_xxhash SYSTEM PUBLIC "${TP}/xxhash")
-grim_third_party_flags(tp_xxhash)
+find_package(xxHash CONFIG REQUIRED)
+add_library(tp_xxhash INTERFACE)
+target_link_libraries(tp_xxhash INTERFACE xxHash::xxhash)
 
 # --- LZ4 (BSD-2) -----------------------------------------------------------
-add_library(tp_lz4 STATIC "${TP}/lz4/lz4.c" "${TP}/lz4/lz4hc.c")
-target_include_directories(tp_lz4 SYSTEM PUBLIC "${TP}/lz4")
-grim_third_party_flags(tp_lz4)
+find_package(lz4 CONFIG REQUIRED)
+add_library(tp_lz4 INTERFACE)
+target_link_libraries(tp_lz4 INTERFACE lz4::lz4)
 
 # --- stb (public domain / MIT) ---------------------------------------------
-add_library(tp_stb STATIC "${TP}/stb/grim_stb_impl.c")
-target_include_directories(tp_stb SYSTEM PUBLIC "${TP}/stb")
+_grim_find_header(GRIM_STB_INCLUDE_DIR stb_image.h)
+add_library(tp_stb STATIC "${CMAKE_CURRENT_SOURCE_DIR}/stb/grim_stb_impl.c")
+target_include_directories(tp_stb SYSTEM PUBLIC "${GRIM_STB_INCLUDE_DIR}")
 grim_third_party_flags(tp_stb)
 if(NOT MSVC)
     target_link_libraries(tp_stb PUBLIC m)
 endif()
 
 # --- doctest (MIT) ---------------------------------------------------------
+# Tests include <doctest.h>; vcpkg installs it as doctest/doctest.h.
+_grim_find_header(GRIM_DOCTEST_INCLUDE_DIR doctest.h PATH_SUFFIXES doctest)
 add_library(tp_doctest INTERFACE)
-target_include_directories(tp_doctest SYSTEM INTERFACE "${TP}/doctest")
+target_include_directories(tp_doctest SYSTEM INTERFACE "${GRIM_DOCTEST_INCLUDE_DIR}")
 # Include the real <ostream>/<string> instead of doctest's forward declarations:
 # MSVC's <string_view> operator<< needs a complete std::basic_ostream.
 target_compile_definitions(tp_doctest INTERFACE DOCTEST_CONFIG_USE_STD_HEADERS)
 
 # --- ENet (MIT): prototype transport for Phases 0-2 (ADR-0008) -------------
-file(GLOB _enet_srcs "${TP}/enet/*.c")
-add_library(tp_enet STATIC ${_enet_srcs})
-target_include_directories(tp_enet SYSTEM PUBLIC "${TP}/enet/include")
-grim_third_party_flags(tp_enet)
-if(GRIM_FUZZ)
-    # Suppression (reason): ENet 1.3.18 protocol.c has two UB idioms that
-    # Clang's UBSan reports and that abort under -fno-sanitize-recover, where
-    # tools/ci/ubsan.supp cannot apply: a hand-rolled offsetof,
-    # &((ENetProtocolHeader *) 0)->sentTime (lines 1021, 1031, 1683; reported
-    # as "member access within null pointer" by the null check, and at -O1+
-    # also by object-size), and 1 << 31 on int in the window bitmasks
-    # (shift-base; see ubsan.supp). Both are constant-folded / well-defined in
-    # practice on every target compiler, and vendored code is not patched
-    # (VERSIONS.md). Only these checks are off, only for this file; ASan still
-    # traps null dereferences and out-of-bounds accesses there.
-    set_source_files_properties("${TP}/enet/protocol.c" PROPERTIES
-                                COMPILE_OPTIONS "-fno-sanitize=null,object-size,shift-base")
-endif()
+# GRIM_FUZZ: the UBSan checks ENet's protocol.c trips are disabled for the ENet
+# port in third_party/vcpkg/triplets/x64-linux-grim-fuzz.cmake (reason there).
+find_package(unofficial-enet CONFIG REQUIRED)
+add_library(tp_enet INTERFACE)
+target_link_libraries(tp_enet INTERFACE unofficial::enet::enet)
 if(WIN32)
-    target_link_libraries(tp_enet PUBLIC ws2_32 winmm)
-else()
-    target_compile_definitions(tp_enet PRIVATE
-        HAS_GETADDRINFO=1 HAS_GETNAMEINFO=1 HAS_INET_PTON=1 HAS_INET_NTOP=1
-        HAS_MSGHDR_FLAGS=1 HAS_SOCKLEN_T=1 HAS_FCNTL=1 HAS_POLL=1)
+    target_link_libraries(tp_enet INTERFACE ws2_32 winmm)
 endif()
 
 # --- Tracy (BSD-3): profiler client, dev builds only -----------------------
+# engine/core/profile.h includes <tracy/Tracy.hpp> only when TRACY_ENABLE is
+# defined, which Tracy::TracyClient does (PUBLIC).
+add_library(tp_tracy INTERFACE)
 if(GRIM_TRACY)
-    add_library(tp_tracy STATIC "${TP}/tracy/public/TracyClient.cpp")
-    target_include_directories(tp_tracy SYSTEM PUBLIC "${TP}/tracy/public")
-    target_compile_definitions(tp_tracy PUBLIC TRACY_ENABLE=1)
-    grim_third_party_flags(tp_tracy)
-    find_package(Threads REQUIRED)
-    target_link_libraries(tp_tracy PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
+    find_package(Tracy CONFIG REQUIRED)
+    target_link_libraries(tp_tracy INTERFACE Tracy::TracyClient)
     if(WIN32)
-        target_link_libraries(tp_tracy PUBLIC ws2_32 dbghelp)
+        target_link_libraries(tp_tracy INTERFACE ws2_32 dbghelp)
     endif()
-else()
-    add_library(tp_tracy INTERFACE)
-    target_include_directories(tp_tracy SYSTEM INTERFACE "${TP}/tracy/public")
 endif()
 
 # --- Tools-only libraries --------------------------------------------------
 if(GRIM_BUILD_TOOLS OR GRIM_BUILD_TESTS)
     # cgltf (MIT)
-    add_library(tp_cgltf STATIC "${TP}/cgltf/grim_cgltf_impl.c")
-    target_include_directories(tp_cgltf SYSTEM PUBLIC "${TP}/cgltf")
+    _grim_find_header(GRIM_CGLTF_INCLUDE_DIR cgltf.h)
+    add_library(tp_cgltf STATIC "${CMAKE_CURRENT_SOURCE_DIR}/cgltf/grim_cgltf_impl.c")
+    target_include_directories(tp_cgltf SYSTEM PUBLIC "${GRIM_CGLTF_INCLUDE_DIR}")
     grim_third_party_flags(tp_cgltf)
 
     # meshoptimizer (MIT)
-    file(GLOB _meshopt_srcs "${TP}/meshoptimizer/src/*.cpp")
-    add_library(tp_meshoptimizer STATIC ${_meshopt_srcs})
-    target_include_directories(tp_meshoptimizer SYSTEM PUBLIC "${TP}/meshoptimizer/src")
-    grim_third_party_flags(tp_meshoptimizer)
+    find_package(meshoptimizer CONFIG REQUIRED)
+    add_library(tp_meshoptimizer INTERFACE)
+    target_link_libraries(tp_meshoptimizer INTERFACE meshoptimizer::meshoptimizer)
 
     # rgbcx from bc7enc_rdo (MIT / public domain): BC1/BC3/BC4 encoding
-    add_library(tp_rgbcx STATIC "${TP}/rgbcx/rgbcx.cpp")
-    target_include_directories(tp_rgbcx SYSTEM PUBLIC "${TP}/rgbcx")
-    grim_third_party_flags(tp_rgbcx)
+    # (overlay port third_party/vcpkg/ports/rgbcx)
+    find_package(unofficial-rgbcx CONFIG REQUIRED)
+    add_library(tp_rgbcx INTERFACE)
+    target_link_libraries(tp_rgbcx INTERFACE unofficial::rgbcx::rgbcx)
 endif()
 
 # --- Client-only libraries -------------------------------------------------
 if(GRIM_BUILD_CLIENT)
     # miniaudio (public domain / MIT-0) with stb_vorbis for Ogg music
-    add_library(tp_miniaudio STATIC "${TP}/miniaudio/grim_miniaudio_impl.c")
-    target_include_directories(tp_miniaudio SYSTEM PUBLIC "${TP}/miniaudio" "${TP}/stb")
+    _grim_find_header(GRIM_MINIAUDIO_INCLUDE_DIR miniaudio.h)
+    _grim_find_header(GRIM_STB_VORBIS_INCLUDE_DIR stb_vorbis.c)
+    add_library(tp_miniaudio STATIC "${CMAKE_CURRENT_SOURCE_DIR}/miniaudio/grim_miniaudio_impl.c")
+    target_include_directories(tp_miniaudio SYSTEM PUBLIC "${GRIM_MINIAUDIO_INCLUDE_DIR}" "${GRIM_STB_VORBIS_INCLUDE_DIR}")
     grim_third_party_flags(tp_miniaudio)
     find_package(Threads REQUIRED)
     target_link_libraries(tp_miniaudio PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
@@ -103,8 +117,9 @@ if(GRIM_BUILD_CLIENT)
     endif()
 
     # sokol_gfx (zlib): thin RHI over D3D11 / GL 4.1 core (ADR-0004)
-    add_library(tp_sokol STATIC "${TP}/sokol/grim_sokol_impl.c")
-    target_include_directories(tp_sokol SYSTEM PUBLIC "${TP}/sokol")
+    _grim_find_header(GRIM_SOKOL_INCLUDE_DIR sokol_gfx.h)
+    add_library(tp_sokol STATIC "${CMAKE_CURRENT_SOURCE_DIR}/sokol/grim_sokol_impl.c")
+    target_include_directories(tp_sokol SYSTEM PUBLIC "${GRIM_SOKOL_INCLUDE_DIR}")
     grim_third_party_flags(tp_sokol)
     # Graphics API validation (engine/render/render.cpp counts what sokol logs):
     #   SOKOL_DEBUG               the validation layer, also in optimised builds
@@ -131,29 +146,14 @@ if(GRIM_BUILD_CLIENT)
         endif()
     endif()
 
-    # SDL3 (zlib): window, raw input, gamepads (ADR-0003)
+    # SDL3 (zlib): window, raw input, gamepads (ADR-0003). The overlay port
+    # (third_party/vcpkg/ports/sdl3) builds it without the GPU, render, camera,
+    # audio and dialog subsystems.
+    find_package(SDL3 CONFIG REQUIRED)
     add_library(grim_sdl3 INTERFACE)
-    if(GRIM_USE_SYSTEM_SDL3)
-        find_package(SDL3 REQUIRED CONFIG)
-        if(TARGET SDL3::SDL3-static)
-            target_link_libraries(grim_sdl3 INTERFACE SDL3::SDL3-static)
-        else()
-            target_link_libraries(grim_sdl3 INTERFACE SDL3::SDL3)
-        endif()
-    else()
-        set(SDL_SHARED OFF CACHE BOOL "" FORCE)
-        set(SDL_STATIC ON CACHE BOOL "" FORCE)
-        set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
-        set(SDL_TESTS OFF CACHE BOOL "" FORCE)
-        set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
-        set(SDL_INSTALL OFF CACHE BOOL "" FORCE)
-        set(SDL_GPU OFF CACHE BOOL "" FORCE)
-        set(SDL_RENDER OFF CACHE BOOL "" FORCE)
-        set(SDL_CAMERA OFF CACHE BOOL "" FORCE)
-        set(SDL_AUDIO OFF CACHE BOOL "" FORCE)
-        set(SDL_DIALOG OFF CACHE BOOL "" FORCE)
-        set(SDL_WERROR OFF CACHE BOOL "" FORCE)
-        add_subdirectory("${TP}/SDL3" "${CMAKE_BINARY_DIR}/third_party/SDL3" EXCLUDE_FROM_ALL SYSTEM)
+    if(TARGET SDL3::SDL3-static)
         target_link_libraries(grim_sdl3 INTERFACE SDL3::SDL3-static)
+    else()
+        target_link_libraries(grim_sdl3 INTERFACE SDL3::SDL3)
     endif()
 endif()

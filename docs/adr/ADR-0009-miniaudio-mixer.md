@@ -69,8 +69,8 @@ Phase 4. The SDL3 build has its audio subsystem disabled (ADR-0003).
 
 ## Phase 0 evidence and validation
 
-* miniaudio 0.11.26 is vendored; the SDL3 build disables `SDL_AUDIO`
-  (`third_party/CMakeLists.txt`).
+* miniaudio 0.11.26 is pinned (vendored until ADR-0015, now from vcpkg); the
+  SDL3 build disables `SDL_AUDIO` (`third_party/vcpkg/ports/sdl3`).
 * `content/sounds/sounds.gdf` defines each sound's class, priority and
   audible distance (footsteps 1,100 u, casts 2,400–3,000 u), the data the
   mixer and the server's audibility culling both read.

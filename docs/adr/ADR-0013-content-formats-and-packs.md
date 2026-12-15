@@ -88,7 +88,8 @@ runtime formats, packs and the content build.
   `static_assert`s; [formats.md](../design/formats.md) documents every field
   and records the sizes (for example `.gpk` header 48 bytes, TOC entry 40,
   `.gtex` header 28, `.gmdl` header 160).
-* rgbcx, LZ4 1.10.0, xxHash 0.8.3, cgltf 1.15 and meshoptimizer 0.24 are vendored.
+* rgbcx, LZ4 1.10.0, xxHash 0.8.3, cgltf 1.15 and meshoptimizer 0.24 are pinned
+  (vendored until ADR-0015, now from vcpkg).
 * `tools/content_gen` generates the Phase 0 placeholder content and
   `tools/build_content.py` compiles it into `<build>/base/`.
 * Validation: Spike A loads its map's textures through `.gtex`; Phase 1 gate

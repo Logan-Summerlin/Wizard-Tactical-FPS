@@ -21,7 +21,7 @@ a broken fixture or a wrong checksum fails them).
 
 ```sh
 # Optimized build (timings from Debug / sanitizer / coverage / fuzz builds are refused by bench.py):
-cmake --preset linux-release -B build/linux-release -DGRIM_USE_SYSTEM_SDL3=ON -DCMAKE_PREFIX_PATH=/opt/sdl3
+cmake --preset linux-release -B build/linux-release
 cmake --build build/linux-release --target grim_bench grim_client_bench
 
 build/linux-release/bin/grim_bench --list                     # names and workloads

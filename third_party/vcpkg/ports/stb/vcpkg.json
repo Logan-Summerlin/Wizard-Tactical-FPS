@@ -1,0 +1,7 @@
+{
+  "name": "stb",
+  "version-date": "2026-12-11",
+  "description": "stb single-file libraries at the commit the decoders and fuzz corpora were validated against; the registry has no port for it.",
+  "homepage": "https://github.com/nothings/stb",
+  "license": "MIT OR Unlicense"
+}

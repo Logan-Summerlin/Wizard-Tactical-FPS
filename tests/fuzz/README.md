@@ -64,8 +64,8 @@ crasher. With `GRIM_FUZZ=ON` (linux-fuzz preset) the target links libFuzzer
 ctest --test-dir build/dev -R fuzz_replay
 python3 tools/ci/fuzz.py --build build/dev --replay
 
-# Fuzz (Clang 18 + libFuzzer + ASan/UBSan); locally add the SDL3/ccache flags:
-cmake --preset linux-fuzz [-B build/linux-fuzz -DGRIM_USE_SYSTEM_SDL3=ON -DCMAKE_PREFIX_PATH=/opt/sdl3]
+# Fuzz (Clang 18 + libFuzzer + ASan/UBSan):
+cmake --preset linux-fuzz          # vcpkg builds the third-party libraries with the fuzz triplet
 cmake --build build/linux-fuzz --target grim_fuzz_gdf grim_fuzz_gbsp ...   # or the whole tree
 python3 tools/ci/fuzz.py --build build/linux-fuzz --seconds 60 --jobs 2           # every target
 python3 tools/ci/fuzz.py --build build/linux-fuzz --targets gbsp,gmdl --seconds 600

@@ -1,0 +1,27 @@
+# Third-party dependencies (ADR-0015): fetch the pinned vcpkg into tools/bin/vcpkg
+# (tools/fetch_tools.py, the builtin-baseline of vcpkg.json) and restore vcpkg's
+# binary cache, so configuring a preset installs prebuilt packages instead of
+# compiling SDL3 & co. again. The cache directory is VCPKG_DEFAULT_BINARY_CACHE
+# (set in the workflow env). The cache is per job: jobs install different
+# feature sets, and a cache key, once saved, is never updated.
+name: setup-vcpkg
+description: Fetch the pinned vcpkg and restore its binary cache
+inputs:
+  key:
+    description: Cache key of the job (preset name)
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: vcpkg binary cache
+      uses: actions/cache@v4
+      with:
+        path: ${{ github.workspace }}/.vcpkg-cache
+        key: vcpkg-${{ runner.os }}-${{ inputs.key }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'third_party/vcpkg/**') }}
+        restore-keys: vcpkg-${{ runner.os }}-${{ inputs.key }}-
+    - name: Fetch vcpkg (tools/fetch_tools.py)
+      shell: bash
+      run: |
+        if [ "$RUNNER_OS" = "Windows" ]; then py=python; else py=python3; fi
+        "$py" -c "import os; os.makedirs(os.environ['VCPKG_DEFAULT_BINARY_CACHE'], exist_ok=True)"
+        "$py" tools/fetch_tools.py --only vcpkg

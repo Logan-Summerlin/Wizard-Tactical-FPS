@@ -167,6 +167,31 @@ class CMakeTest(SuppTestCase):
                                    "third_party/sdl/CMakeLists.txt": "add_compile_options(-Wno-everything)\n"})
         self.assertEqual(self.findings(doc), [("third_party/CMakeLists.txt", "cmake-flag-no-reason", 3)])
 
+    def test_vcpkg_overlays_are_first_party(self):
+        # Triplets and overlay ports carry the instrumentation of third-party code (ADR-0015).
+        triplet = ('set(VCPKG_C_FLAGS "-fsanitize=address")\n'
+                   'if(PORT STREQUAL "enet")\n'
+                   '    string(APPEND VCPKG_C_FLAGS " -fno-sanitize=shift-base")\n'          # 3 no reason
+                   'endif()\n'
+                   '# reason: the library has no RTTI-compatible vtables at link time\n'
+                   'set(VCPKG_LINKER_FLAGS "-fno-sanitize=vptr")\n')                         # 6 ok
+        _, doc, _ = self.run_tree({"third_party/vcpkg/triplets/x64-linux-t.cmake": triplet,
+                                   "third_party/vcpkg/ports/lib/portfile.cmake": "set(F -w)\n"})
+        self.assertEqual(self.findings(doc), [
+            ("third_party/vcpkg/ports/lib/portfile.cmake", "cmake-flag-no-reason", 1),
+            ("third_party/vcpkg/triplets/x64-linux-t.cmake", "cmake-flag-no-reason", 3),
+        ])
+
+    def test_downloaded_tools_are_out_of_scope(self):
+        # tools/bin holds the vcpkg registry clone (tools/fetch_tools.py): not ours.
+        rc, doc, _ = self.run_tree({
+            "tools/bin/vcpkg/ports/x/CMakeLists.txt": "add_compile_options(/wd4005)\n",
+            "tools/bin/vcpkg/scripts/a.cpp": "int x;  // NOLINT\n",
+            "tools/bin/vcpkg/.clang-tidy": "Checks: '-*,-bugprone-foo'\n",
+        })
+        self.assertEqual(rc, 0)
+        self.assertEqual(doc["findings"], [])
+
 
 class SuppFileTest(SuppTestCase):
     def test_supp_entries(self):

@@ -1,0 +1,12 @@
+{
+  "name": "tracy",
+  "version": "0.12.2",
+  "description": "Tracy profiler client only. The capture protocol must match the Tracy GUI 0.12.2 (VERSIONS.md); the registry skips this release.",
+  "homepage": "https://github.com/wolfpld/tracy",
+  "license": "BSD-3-Clause",
+  "supports": "!uwp",
+  "dependencies": [
+    { "name": "vcpkg-cmake", "host": true },
+    { "name": "vcpkg-cmake-config", "host": true }
+  ]
+}

@@ -21,8 +21,10 @@ Cocoa layers is a large, low-value cost for a small team.
 
 ## Decision
 
-We will use **SDL3**, vendored at **3.2.26** in `third_party/SDL3` and built
-as a **static** library, for the client's platform layer:
+We will use **SDL3** at **3.2.26** (vendored in `third_party/SDL3` until
+[ADR-0015](ADR-0015-vcpkg-dependencies.md); now the vcpkg overlay port
+`third_party/vcpkg/ports/sdl3`), built as a **static** library, for the
+client's platform layer:
 
 * Only `engine/platform` includes SDL headers. It exposes the window, the
   GL context or D3D11 device handle (for ADR-0004), input events, raw relative
@@ -34,9 +36,10 @@ as a **static** library, for the client's platform layer:
   competing implementations of the same thing.
 * `engine/platform` is built only when `GRIM_BUILD_CLIENT=ON`. The dedicated
   server and tools never link SDL3 (`linux-server` preset).
-* Developers may build against an installed SDL3 with `GRIM_USE_SYSTEM_SDL3`
-  (the `dev` preset uses a prebuilt SDL3 in `/opt/sdl3` for faster builds);
-  releases always use the vendored source.
+* Releases always use the pinned SDL3 source (since ADR-0015 through vcpkg,
+  whose binary cache replaces the former prebuilt `/opt/sdl3` of the `dev`
+  preset and the `GRIM_USE_SYSTEM_SDL3` option; `-DGRIM_VCPKG=OFF` builds
+  against an installed SDL3).
 
 ## Consequences
 
@@ -49,8 +52,9 @@ as a **static** library, for the client's platform layer:
 
 ### Negative
 
-* A large dependency to keep up to date; updates replace the vendored tree and
-  `third_party/VERSIONS.md` in one commit (ADR-0012).
+* A large dependency to keep up to date; updates change the overlay port's
+  release and SHA512 and `third_party/VERSIONS.md` in one commit (ADR-0015;
+  before that, they replaced the vendored tree, ADR-0012).
 * SDL3 is newer than SDL2, so less community material exists; the
   `engine/platform` wrapper keeps the rest of the engine insulated from API
   changes.
@@ -67,9 +71,9 @@ as a **static** library, for the client's platform layer:
 
 ## Phase 0 evidence and validation
 
-* SDL3 3.2.26 is vendored (`third_party/VERSIONS.md`, `third_party/LICENSES.md`)
-  and builds as a static library in the `linux-gcc` preset with the unused
-  subsystems disabled.
+* SDL3 3.2.26 (`third_party/VERSIONS.md`, `third_party/LICENSES.md`) builds
+  as a static library in the `linux-gcc` preset with the unused subsystems
+  disabled (since ADR-0015 in the vcpkg overlay port, with the same options).
 * The `linux-server` preset builds without SDL3, proving the dependency rule.
 * Spike A exercises the window, GL context and raw mouse input on the lab
   rigs; input latency and raw-input correctness are re-checked on every gate
@@ -84,4 +88,5 @@ as a **static** library, for the client's platform layer:
 ## References
 
 * PROJECT_PLAN §4.4, §5.2 (module map), §5.9 (`m_yaw` 0.022).
-* `engine/CMakeLists.txt` (client-only modules), `third_party/VERSIONS.md`.
+* `engine/CMakeLists.txt` (client-only modules), `third_party/VERSIONS.md`,
+  `third_party/vcpkg/ports/sdl3/portfile.cmake`.

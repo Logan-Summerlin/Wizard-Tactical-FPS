@@ -20,6 +20,9 @@
 #     (informational: timings on shared runners are not gates)
 # LLVM 18 (clang, clang-tidy, clang-format, compiler-rt, llvm-cov) is
 # installed on every Linux runner that uses it, matching the pinned presets.
+# Third-party libraries come from vcpkg (ADR-0015): every job that configures
+# CMake runs .github/actions/setup-vcpkg (the pinned vcpkg from
+# tools/fetch_tools.py and a per-job vcpkg binary cache).
 # Performance gates run on the hardware lab only, never here
 # (docs/design/hardware-lab.md).
 name: ci
@@ -39,6 +42,8 @@ env:
   CCACHE_DIR: ${{ github.workspace }}/.ccache
   CCACHE_MAXSIZE: 500M
   CTEST_OUTPUT_ON_FAILURE: "1"
+  VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-cache
+  VCPKG_DISABLE_METRICS: "1"
 
 jobs:
   linux:
@@ -58,7 +63,7 @@ jobs:
             ninja-build ccache clang-18 llvm-18 libclang-rt-18-dev \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
             libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev pkg-config
 
       - name: ccache
         uses: actions/cache@v4
@@ -66,6 +71,9 @@ jobs:
           path: .ccache
           key: ccache-${{ matrix.preset }}-${{ github.sha }}
           restore-keys: ccache-${{ matrix.preset }}-
+      - uses: ./.github/actions/setup-vcpkg
+        with:
+          key: ${{ matrix.preset }}
 
       - name: Configure
         run: >
@@ -97,16 +105,31 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Install MinGW-w64
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends g++-mingw-w64-x86-64-posix
+      - name: Install MinGW-w64 (and what vcpkg's SDL3 build needs)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++-mingw-w64-x86-64-posix ninja-build \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
+            libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev pkg-config
+      - uses: ./.github/actions/setup-vcpkg
+        with:
+          key: mingw
+      - name: Third-party headers (configuring linux-gcc runs vcpkg install)
+        run: cmake --preset linux-gcc
       - name: Syntax-check engine/game/apps for Windows (D3D11 and GL)
-        run: python3 tools/ci/mingw_check.py --compiler x86_64-w64-mingw32-g++-posix -j 4
+        run: >
+          python3 tools/ci/mingw_check.py --compiler x86_64-w64-mingw32-g++-posix -j 4
+          --deps build/linux-gcc/vcpkg_installed/x64-linux-grim/include
 
   windows:
     name: windows-msvc (D3D11)
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-vcpkg
+        with:
+          key: windows-msvc
       - name: Configure
         run: cmake --preset windows-msvc
       - name: Build
@@ -135,6 +158,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ninja-build ccache python3-numpy python3-pil
+      - uses: ./.github/actions/setup-vcpkg
+        with:
+          key: linux-server
       - name: Fetch external tools (sokol-shdc, ericw-tools)
         run: python3 tools/fetch_tools.py
       - name: Shaders are up to date
@@ -175,7 +201,7 @@ jobs:
             python3-numpy python3-pil \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
             libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev pkg-config
       - name: Range
         id: range
         run: |
@@ -203,6 +229,9 @@ jobs:
         run: |
           python3 tools/design/check_arsenal.py
           python3 tools/design/update_docs.py --check
+      - uses: ./.github/actions/setup-vcpkg
+        with:
+          key: lint
       - name: Configure Clang 18 (compile_commands.json for clang-tidy)
         run: >
           cmake --preset linux-clang -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18
@@ -223,13 +252,16 @@ jobs:
           sudo apt-get install -y --no-install-recommends ninja-build ccache clang-18 llvm-18 libclang-rt-18-dev \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
             libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev pkg-config
       - name: ccache
         uses: actions/cache@v4
         with:
           path: .ccache
           key: ccache-linux-fuzz-${{ github.sha }}
           restore-keys: ccache-linux-fuzz-
+      - uses: ./.github/actions/setup-vcpkg
+        with:
+          key: linux-fuzz
       - name: Configure
         run: cmake --preset linux-fuzz -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
       - name: Build the fuzz targets
@@ -258,9 +290,12 @@ jobs:
             ninja-build xvfb mesa-utils libgl1-mesa-dri python3-numpy python3-pil \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
             libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev pkg-config
       - name: Fetch external tools
         run: python3 tools/fetch_tools.py --only ericw
+      - uses: ./.github/actions/setup-vcpkg
+        with:
+          key: linux-gcc
       - name: Build
         run: |
           cmake --preset linux-gcc
@@ -310,9 +345,12 @@ jobs:
             python3-numpy python3-pil \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
             libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev pkg-config
       - name: Fetch external tools
         run: python3 tools/fetch_tools.py --only ericw
+      - uses: ./.github/actions/setup-vcpkg
+        with:
+          key: nightly-tsan
       - name: Content (maps for the live-bot run)
         run: |
           cmake --preset linux-server
@@ -339,7 +377,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends ninja-build clang-18 llvm-18 libclang-rt-18-dev \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
             libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev pkg-config
+      - uses: ./.github/actions/setup-vcpkg
+        with:
+          key: linux-coverage
       - name: Coverage
         run: python3 tools/dev.py coverage -j 4 --json build/coverage-dev.json
       - uses: actions/upload-artifact@v4
@@ -364,7 +405,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends ninja-build clang-18 llvm-18 libclang-rt-18-dev \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
             libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev pkg-config
+      - uses: ./.github/actions/setup-vcpkg
+        with:
+          key: linux-fuzz
       - name: Fuzz
         run: python3 tools/dev.py test-fuzz --seconds 600 -j 8 --json build/fuzz-dev.json
       - uses: actions/upload-artifact@v4
@@ -389,7 +433,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends ninja-build \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
             libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev pkg-config
+      - uses: ./.github/actions/setup-vcpkg
+        with:
+          key: linux-release
       - name: Benchmarks against the committed baseline
         run: python3 tools/dev.py benchmark -j 4 --json build/bench-dev.json
       - uses: actions/upload-artifact@v4

@@ -32,7 +32,8 @@ What counts as a suppression, and the accepted justification syntax
             #pragma GCC diagnostic ignored "-Wshadow"
 
   CMake (first-party: CMakeLists.txt files and cmake/*.cmake outside
-  third_party/, plus third_party/CMakeLists.txt, which is ours):
+  third_party/, plus third_party/CMakeLists.txt and the vcpkg overlay ports and
+  triplets in third_party/vcpkg/, which are ours):
     -Wno-*, -w, /w, /W0, /wd<N>, -fno-sanitize=..., -fsanitize-ignorelist /
     -fsanitize-blacklist, and test properties DISABLED / WILL_FAIL set to true:
         a trailing "# reason" comment on the line, or a comment line directly
@@ -80,9 +81,11 @@ DEFAULT_ROOT = Path(__file__).resolve().parents[2]
 CPP_ROOTS = ["engine", "game", "apps", "tools", "tests"]
 CPP_EXTS = (".h", ".hpp", ".hh", ".inl", ".c", ".cc", ".cpp")
 CMAKE_ROOTS = ["CMakeLists.txt", "cmake", "engine", "game", "apps", "tools", "tests",
-               "third_party/CMakeLists.txt"]
+               "third_party/CMakeLists.txt", "third_party/vcpkg"]
 SUPP_GLOB = "tools/ci/*.supp"
 SKIP_DIRS = {".git", "third_party", "__pycache__", "node_modules"}
+# Downloaded tools (tools/fetch_tools.py), among them the vcpkg registry clone: not ours.
+SKIP_PATHS = {"tools/bin"}
 MIN_REASON = 8
 PLACEHOLDERS = {"todo", "fixme", "tbd", "n/a", "na", "none", "reason", "xxx", "wip", "temp", "hack"}
 
@@ -447,6 +450,12 @@ def scan_clang_tidy(rel: str, text: str, report: Report, listing: list) -> None:
 # ---------------------------------------------------------------------------
 # Driver
 # ---------------------------------------------------------------------------
+def keep_dir(root: Path, dirpath: str, name: str) -> bool:
+    if name in SKIP_DIRS or name.startswith("build"):
+        return False
+    return (Path(dirpath) / name).relative_to(root).as_posix() not in SKIP_PATHS
+
+
 def walk(root: Path, top: str):
     base = root / top
     if base.is_file():
@@ -455,7 +464,7 @@ def walk(root: Path, top: str):
     if not base.is_dir():
         return
     for dirpath, dirnames, filenames in os.walk(base):
-        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith("build"))
+        dirnames[:] = sorted(d for d in dirnames if keep_dir(root, dirpath, d))
         for fn in sorted(filenames):
             yield Path(dirpath) / fn
 
@@ -472,7 +481,7 @@ def collect(root: Path):
                 cmake.append(p)
     supp = sorted(root.glob(SUPP_GLOB))
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith("build"))
+        dirnames[:] = sorted(d for d in dirnames if keep_dir(root, dirpath, d))
         if ".clang-tidy" in filenames:
             tidy.append(Path(dirpath) / ".clang-tidy")
     return cpp, sorted(set(cmake)), supp, tidy
