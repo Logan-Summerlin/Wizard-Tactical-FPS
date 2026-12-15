@@ -205,15 +205,16 @@ void start_round(GameWorld& w) {
     for (u32 i = 0; i < kMaxPurchases * kMaxPlayers; ++i) sc.purchases[i / kMaxPurchases][i % kMaxPurchases] = {};
     for (u32& n : sc.purchase_count) n = 0;
     sc.round_respawn = true;
+    // Everyone leaves the map first, so nobody's old position blocks a spawn point of their side.
     for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
         PlayerComponent* p = w.player(slot);
         if (!p) continue;
         reset_player_round(*p);
-        if (playing_team(p->team)) {
-            w.respawn_player(slot);
-        } else {
-            w.despawn_player(slot);
-        }
+        w.despawn_player(slot);
+    }
+    for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
+        const PlayerComponent* p = w.player(slot);
+        if (p && playing_team(p->team)) w.respawn_player(slot);
     }
     sc.round_respawn = false;
     sunder_assign_seed(w);

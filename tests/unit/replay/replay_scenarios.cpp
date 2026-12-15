@@ -10,6 +10,7 @@
 #include "game/shared/effect_events.h"
 #include "game/shared/route.h"
 #include "game/shared/status.h"
+#include "game/shared/sunder.h"
 
 namespace rtest {
 
@@ -637,6 +638,296 @@ private:
     bool idle_moving_ = false;
 };
 
+// =====================================================================================================
+// (f) Sunder (MVP M3): plant and eruption, the Seal with its checkpoint, halftime and overtime.
+//     GameMode::Sunder with short timers; an item table with the Rift Seed (the Phase 1 built-ins
+//     plus the seed and a ward, as in content/defs/items.gdf).
+// =====================================================================================================
+
+constexpr const char kSunderItems[] = R"GDF(
+item dagger { display_name "Dagger" slot melee side both move_speed 250 droppable false }
+item hex_wand { display_name "Hex Wand" slot secondary side covenant move_speed 240 }
+item warden_wand { display_name "Warden Wand" slot secondary side wardens move_speed 240 }
+item fireball_staff { display_name "Fireball Staff" slot primary side both move_speed 215 }
+item stormcaller_staff { display_name "Stormcaller Staff" slot primary side covenant move_speed 221 }
+item ward { display_name "Ward" slot equipment side both cost 650 ward_points 100 }
+item rift_seed { display_name "Rift Seed" slot objective side covenant move_speed 250 droppable true }
+)GDF";
+
+const game::ItemTable& sunder_items() {
+    static const game::ItemTable* table = [] {
+        auto* t = new game::ItemTable;  // process lifetime (the scenarios' worlds borrow it)
+        REQUIRE(t->load_gdf(kSunderItems, "replay sunder items").ok());
+        return t;
+    }();
+    return *table;
+}
+
+const Vec3 kSunderNexus(0, 0, 0);  // Nexus A: x, y in [-150, 150]
+
+// A 2048 x 1024 room: Covenant spawns and buy zone at -x, Wardens at +x, Nexus A in the middle.
+std::vector<u8> sunder_map() {
+    MapBuilder b("replay: sunder");
+    b.room(Vec3(-1024, -512, 0), Vec3(1024, 512, 384));
+    const u32 cov_zone = b.model_box(Vec3(-1024, -512, 0), Vec3(-200, 512, 128), grim::gbsp::kContentsBuyZone);
+    const u32 war_zone = b.model_box(Vec3(200, -512, 0), Vec3(1024, 512, 128), grim::gbsp::kContentsBuyZone);
+    const u32 nexus = b.model_box(Vec3(-150, -150, 0), Vec3(150, 150, 128), grim::gbsp::kContentsNexus);
+    b.entity(K::kv("classname", "func_buyzone") + K::kv("model", K::model(cov_zone)) + K::kv("team", "1"));
+    b.entity(K::kv("classname", "func_buyzone") + K::kv("model", K::model(war_zone)) + K::kv("team", "2"));
+    b.entity(K::kv("classname", "func_nexus") + K::kv("model", K::model(nexus)) + K::kv("site", "A"));
+    b.spawn(Vec3(-300, 0, 40), 0.0f, "info_player_covenant");
+    b.spawn(Vec3(-300, 160, 40), 0.0f, "info_player_covenant");
+    b.spawn(Vec3(600, 0, 40), 180.0f, "info_player_warden");
+    b.spawn(Vec3(600, 160, 40), 180.0f, "info_player_warden");
+    return b.build("replay_sunder");
+}
+
+game::GameWorldConfig sunder_base_config() {
+    game::GameWorldConfig cfg;
+    cfg.items = &sunder_items();
+    cfg.rules.mode = static_cast<u32>(game::GameMode::Sunder);
+    cfg.rules.respawn_time = -1.0f;
+    game::SunderRules& r = cfg.rules.sunder;
+    r.countdown_time = 0.25f;
+    r.freeze_time = 0.5f;
+    r.round_end_delay = 1.0f;
+    return cfg;
+}
+
+game::GameWorldConfig plant_config() {
+    game::GameWorldConfig cfg = sunder_base_config();
+    cfg.rules.sunder.rift_timer = 5.0f;
+    cfg.rules.sunder.rift_radius = 600.0f;
+    return cfg;
+}
+
+game::GameWorldConfig seal_config() {
+    game::GameWorldConfig cfg = sunder_base_config();
+    cfg.rules.sunder.rift_timer = 12.0f;
+    cfg.rules.sunder.seal_time = 6.0f;  // 384 units, the checkpoint at 192
+    return cfg;
+}
+
+game::GameWorldConfig flow_config() {
+    game::GameWorldConfig cfg = sunder_base_config();
+    game::SunderRules& r = cfg.rules.sunder;
+    r.freeze_time = 0.25f;
+    r.round_end_delay = 0.25f;
+    r.halftime_duration = 0.25f;
+    r.overtime_intro = 0.25f;
+    r.match_end_duration = 0.5f;
+    r.max_rounds = 2;           // MR1: halftime after round 1
+    r.overtime_max_rounds = 2;  // overtime MR1: a side swap after each overtime round, 2 wins
+    return cfg;
+}
+
+// Mode events of the last tick by kind.
+u32 count_mode(const GameWorld& w, game::ModeEventKind kind) {
+    u32 n = 0;
+    for (const GameEvent& e : w.events()) {
+        n += (e.type == GameEventType::Mode && e.flags == static_cast<u8>(kind)) ? 1u : 0u;
+    }
+    return n;
+}
+
+// The Covenant carrier: select the seed, run onto Nexus A, hold use until it is planted, then run `away`.
+UserCmd plant_cmd(const GameWorld& w, i32 slot, Vec3 away, bool* selected) {
+    const PlayerComponent* p = player(w, slot);
+    if (!p || !p->alive) return cmd(0.0f);
+    const game::MatchPhase phase = w.sunder().phase;
+    if (phase == game::MatchPhase::RiftPlanted || phase == game::MatchPhase::RoundEnd) {
+        return run_to(origin_of(w, slot), away);
+    }
+    if (phase != game::MatchPhase::Live) return cmd(0.0f);
+    UserCmd c = cmd(0.0f);
+    if (!*selected) {
+        c.item_select = game::item_select_for_slot(game::ItemSlot::Objective);
+        *selected = true;
+        return c;
+    }
+    const Vec3 me = origin_of(w, slot);
+    if (flat_distance(me, kSunderNexus) > 24.0f) return run_to(me, kSunderNexus);
+    return cmd(0.0f, 0.0f, 0, 0, game::kButtonUse);
+}
+
+class SunderPlantDriver final : public Driver {
+public:
+    void start(GameWorld& w) override {
+        REQUIRE(w.add_player("planter", game::kTeamCovenant, false) == 0);
+        REQUIRE(w.add_player("keeper", game::kTeamWardens, false) == 1);
+        REQUIRE(w.add_player("bystander", game::kTeamWardens, true) == 2);
+        planter_.slot = 0;
+        keeper_.slot = 1;
+        bystander_.slot = 2;
+    }
+    void inputs(GameWorld& w) override {
+        const game::MatchPhase phase = w.sunder().phase;
+        if (phase == game::MatchPhase::FreezeTime && !bought_) {
+            bought_ = true;
+            const i32 ward = w.items().find_id("ward");
+            w.player_action(1, game::PlayerAction::Buy, static_cast<u16>(ward + 1));
+        }
+        if (phase == game::MatchPhase::FreezeTime) selected_ = false;  // a new round: select the seed again
+        planter_.send(w, plant_cmd(w, 0, Vec3(-900, 0, 0), &selected_));
+        // The keeper backs off to the far wall; the bystander waits next to the Nexus.
+        const bool live = phase == game::MatchPhase::Live || phase == game::MatchPhase::RiftPlanted;
+        const Vec3 keep(950, -300, 0);
+        const Vec3 near(200, 200, 0);
+        keeper_.send(
+            w, live && flat_distance(origin_of(w, 1), keep) > 32.0f ? run_to(origin_of(w, 1), keep) : cmd(180.0f));
+        bystander_.send(
+            w, live && flat_distance(origin_of(w, 2), near) > 32.0f ? run_to(origin_of(w, 2), near) : cmd(180.0f));
+    }
+    void observe(const GameWorld& w) override {
+        bought_ok_ += count_mode(w, game::ModeEventKind::Bought);
+        planted_ += count_mode(w, game::ModeEventKind::Planted);
+        erupted_ += count_mode(w, game::ModeEventKind::Erupted);
+        rounds_ += count_mode(w, game::ModeEventKind::RoundStart);
+        for (const GameEvent& e : w.events()) {
+            if (e.type == GameEventType::Mode && e.flags == static_cast<u8>(game::ModeEventKind::RoundEnd) &&
+                e.iparam == static_cast<i32>(game::RoundEndReason::Eruption) && e.id == game::kTeamCovenant) {
+                ++eruption_wins_;
+            }
+            if (e.type == GameEventType::Kill && e.entity == w.player_handle(2)) bystander_died_ = true;
+        }
+        if (const PlayerComponent* k = w.player(1); k && w.sunder().phase == game::MatchPhase::RoundEnd) {
+            keeper_alive_ = k->alive;
+        }
+    }
+    void coverage(std::vector<Coverage>& out) const override {
+        out.push_back({"a ward bought in the freeze time (recorded player action)", bought_ok_ == 1,
+                       fmt("%u purchases", bought_ok_)});
+        out.push_back({"the Rift Seed planted at Nexus A", planted_ == 1, fmt("%u plants", planted_)});
+        out.push_back({"the Rift erupts and the Covenant wins the round", erupted_ == 1 && eruption_wins_ == 1,
+                       fmt("%u eruptions, %u eruption wins", erupted_, eruption_wins_)});
+        out.push_back({"the blast kills near the Rift, not beyond its radius", bystander_died_ && keeper_alive_,
+                       fmt("bystander died %d, keeper alive %d", bystander_died_ ? 1 : 0, keeper_alive_ ? 1 : 0)});
+        out.push_back({"the next round starts", rounds_ >= 2, fmt("%u round starts", rounds_)});
+    }
+
+private:
+    Pad planter_, keeper_, bystander_;
+    bool bought_ = false;
+    bool selected_ = false;
+    u32 bought_ok_ = 0, planted_ = 0, erupted_ = 0, eruption_wins_ = 0, rounds_ = 0;
+    bool bystander_died_ = false;
+    bool keeper_alive_ = false;
+};
+
+class SunderSealDriver final : public Driver {
+public:
+    void start(GameWorld& w) override {
+        REQUIRE(w.add_player("planter", game::kTeamCovenant, false) == 0);
+        REQUIRE(w.add_player("sealer", game::kTeamWardens, false) == 1);
+        planter_.slot = 0;
+        sealer_.slot = 1;
+    }
+    void inputs(GameWorld& w) override {
+        const game::SunderState& s = w.sunder();
+        planter_.send(w, plant_cmd(w, 0, Vec3(-900, 0, 0), &selected_));
+        // The sealer waits beside the Nexus, then seals: 250 ticks, a release (the checkpoint keeps
+        // 192 of 384 units), then again to the end.
+        const Vec3 wait(70, 0, 0);
+        const Vec3 me = origin_of(w, 1);
+        UserCmd c = cmd(180.0f, 40.0f);
+        if (s.phase == game::MatchPhase::Live && flat_distance(me, wait) > 16.0f) c = run_to(me, wait);
+        if (s.phase == game::MatchPhase::RiftPlanted) {
+            if (sealing_ticks_ == 0 && s.sealer == 0) planted_tick_ = planted_tick_ ? planted_tick_ : w.tick();
+            const bool hold = released_ ? w.tick() >= release_tick_ + 4 : true;
+            if (hold && planted_tick_ && w.tick() >= planted_tick_ + 8) c.buttons = game::kButtonUse;
+            if (s.sealer == 2) ++sealing_ticks_;  // slot 1 + 1
+            if (!released_ && sealing_ticks_ >= 250) {
+                released_ = true;
+                release_tick_ = w.tick();
+                c.buttons = 0;
+            }
+        }
+        sealer_.send(w, c);
+    }
+    void observe(const GameWorld& w) override {
+        planted_ += count_mode(w, game::ModeEventKind::Planted);
+        seal_starts_ += count_mode(w, game::ModeEventKind::SealStart);
+        if (count_mode(w, game::ModeEventKind::SealCancel)) checkpoint_ = w.sunder().seal_progress;
+        sealed_ += count_mode(w, game::ModeEventKind::Sealed);
+        for (const GameEvent& e : w.events()) {
+            if (e.type == GameEventType::Mode && e.flags == static_cast<u8>(game::ModeEventKind::RoundEnd) &&
+                e.iparam == static_cast<i32>(game::RoundEndReason::Seal) && e.id == game::kTeamWardens) {
+                ++seal_wins_;
+            }
+        }
+    }
+    void coverage(std::vector<Coverage>& out) const override {
+        out.push_back({"the Rift Seed planted", planted_ == 1, fmt("%u plants", planted_)});
+        out.push_back(
+            {"a cancelled Seal keeps its 50% checkpoint", checkpoint_ == 192, fmt("progress %u", checkpoint_)});
+        out.push_back({"the Seal restarts and completes: the Wardens win",
+                       seal_starts_ == 2 && sealed_ == 1 && seal_wins_ == 1,
+                       fmt("%u starts, %u seals, %u seal wins", seal_starts_, sealed_, seal_wins_)});
+    }
+
+private:
+    Pad planter_, sealer_;
+    bool selected_ = false;
+    bool released_ = false;
+    u32 planted_tick_ = 0, release_tick_ = 0, sealing_ticks_ = 0;
+    u32 planted_ = 0, seal_starts_ = 0, checkpoint_ = 0, sealed_ = 0, seal_wins_ = 0;
+};
+
+class SunderFlowDriver final : public Driver {
+public:
+    void start(GameWorld& w) override {
+        REQUIRE(w.add_player("ash", game::kTeamCovenant, false) == 0);
+        REQUIRE(w.add_player("birch", game::kTeamWardens, false) == 1);
+        ash_.slot = 0;
+        birch_.slot = 1;
+    }
+    void inputs(GameWorld& w) override {
+        const game::SunderState& s = w.sunder();
+        // Eliminations decide the rounds: round 1 to birch (ash dies), every later round to ash: 1-1 after
+        // regulation, then ash wins both overtime rounds (MR1 halves, 2 wins).
+        if (s.phase == game::MatchPhase::Live && w.tick() >= s.buy_end_tick - game::sunder_ticks(20.0f) + 8u) {
+            const u32 victim = s.round_number == 1 ? 0u : 1u;
+            const PlayerComponent* a = w.player(0);
+            const PlayerComponent* b = w.player(1);
+            if (a && b && a->alive && b->alive) w.kill_player(victim);
+        }
+        ash_.send(w, cmd(0.0f));
+        birch_.send(w, cmd(180.0f));
+    }
+    void observe(const GameWorld& w) override {
+        halftimes_ += count_mode(w, game::ModeEventKind::Halftime);
+        overtimes_ += count_mode(w, game::ModeEventKind::OvertimeStart);
+        match_starts_ += count_mode(w, game::ModeEventKind::MatchStart);
+        for (const GameEvent& e : w.events()) {
+            if (e.type != GameEventType::Mode || e.flags != static_cast<u8>(game::ModeEventKind::MatchEnd)) continue;
+            ++match_ends_;
+            if (const PlayerComponent* a = w.player(0)) ash_won_ = e.id == a->team;
+        }
+        if (const PlayerComponent* a = w.player(0); a && a->team == game::kTeamWardens) swapped_ = true;
+        if (w.sunder().phase == game::MatchPhase::FreezeTime && w.sunder().overtime_index == 1 && w.player(0)) {
+            overtime_money_ = w.player(0)->gold;
+        }
+    }
+    void coverage(std::vector<Coverage>& out) const override {
+        out.push_back({"halftimes swap the sides (regulation and overtime)", halftimes_ >= 2 && swapped_,
+                       fmt("%u halftimes", halftimes_)});
+        out.push_back({"1-1 after regulation goes to overtime with overtime money",
+                       overtimes_ >= 1 && overtime_money_ == 10000,
+                       fmt("%u overtimes, gold %u", overtimes_, overtime_money_)});
+        out.push_back(
+            {"the match ends with the overtime winner, then a new match starts",
+             match_ends_ == 1 && ash_won_ && match_starts_ == 2,
+             fmt("%u match ends, ash won %d, %u match starts", match_ends_, ash_won_ ? 1 : 0, match_starts_)});
+    }
+
+private:
+    Pad ash_, birch_;
+    u32 halftimes_ = 0, overtimes_ = 0, match_starts_ = 0, match_ends_ = 0;
+    u32 overtime_money_ = 0;
+    bool swapped_ = false;
+    bool ash_won_ = false;
+};
+
 template <typename T>
 std::unique_ptr<Driver> make() {
     return std::make_unique<T>();
@@ -662,9 +953,19 @@ const std::vector<Scenario>& scenarios() {
         {"idle_mover_drift", "replay_drift",
          "15 s idle, riders on a cycling lift and plat (numerical drift), idle and strafing dummies", 960, drift_map,
          make<DriftDriver>},
+        {"sunder_plant_eruption", "replay_sunder",
+         "Sunder: a purchase, the plant at Nexus A, the eruption (blast radius), round income, the next round", 760,
+         sunder_map, make<SunderPlantDriver>, plant_config},
+        {"sunder_seal", "replay_sunder", "Sunder: plant, a Seal cancelled at its 50% checkpoint, resumed and completed",
+         832, sunder_map, make<SunderSealDriver>, seal_config},
+        {"sunder_halftime_overtime", "replay_sunder",
+         "Sunder: eliminations, halftime side swap and economy reset, overtime (MR1), match end, a new match", 320,
+         sunder_map, make<SunderFlowDriver>, flow_config},
     };
     return list;
 }
+
+game::GameWorldConfig scenario_config(const Scenario& s) { return s.config ? s.config() : game::GameWorldConfig(); }
 
 const Scenario* find_scenario(const std::string& name) {
     for (const Scenario& s : scenarios()) {

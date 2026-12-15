@@ -1,5 +1,6 @@
 // Internal interfaces between the game client's files (cl_main.cpp,
-// cl_view.cpp, cl_hud.cpp, cl_demo.cpp). Not used outside game/client.
+// cl_view.cpp, cl_hud.cpp, cl_hud_sunder.cpp, cl_radar.cpp, cl_buymenu.cpp,
+// cl_defs.cpp, cl_demo.cpp). Not used outside game/client.
 //
 // A ClientFrame is what one rendered frame shows, independent of where it
 // came from: the NetClient (live game, listen or remote) or a demo playback
@@ -10,12 +11,16 @@
 #include "engine/bsp/bsp_map.h"
 #include "engine/core/containers.h"
 #include "engine/core/math.h"
+#include "engine/platform/keys.h"
+#include "engine/render/draw2d.h"
 #include "engine/render/font.h"
 #include "engine/render/view.h"
 #include "game/shared/config_strings.h"
 #include "game/shared/entity_state.h"
 #include "game/shared/game_events.h"
 #include "game/shared/items.h"
+#include "game/shared/spell_defs.h"
+#include "game/shared/sunder.h"
 
 namespace game {
 
@@ -35,7 +40,25 @@ struct ClientFrame {
     f64 server_time = 0.0;               // seconds of world time being shown
     u32 server_tick = 0;
     bool first_person = true;  // draw the viewmodel (not in the free camera)
+    // Dead in Sunder: the camera follows a living teammate in first person
+    // (spectated = their entity index, 0 = none; cl_main.cpp chooses).
+    u32 spectated = 0;
+    grim::Vec3 spectate_origin;  // the teammate's eye
+    grim::Angles spectate_angles;
 };
+
+// The frame's rules module is Sunder (kCsMode "sunder").
+bool cl_frame_sunder(const ClientFrame& frame);
+// The Sunder HUD state of the frame (kCsModeState); false outside Sunder or when malformed.
+bool cl_frame_sunder_hud(const ClientFrame& frame, SunderHud* out);
+
+// ---- cl_defs.cpp: definitions the client reads itself -------------------------------------------
+
+// The spell definitions of `items` (defs/items.gdf through the VFS, else the
+// built-in ones), loaded on first use and again when the item table changes:
+// zoom levels, buy menu checks. Never null.
+const SpellTable& cl_spells(const ItemTable& items);
+void cl_defs_shutdown();
 
 // ---- cl_view.cpp: presentation ------------------------------------------------------------------
 
@@ -69,11 +92,29 @@ struct HudNet {
 };
 
 void hud_init(grim::FontHandle ui_font, grim::FontHandle hud_font);
+// Drawing helpers shared by the HUD files (canvas units, shadowed text with colour codes).
+grim::FontHandle hud_font_ui();
+grim::FontHandle hud_font_big();
+void hud_text(grim::FontHandle font, f32 x, f32 y, std::string_view text, grim::Rgba8 color);
+void hud_text_right(grim::FontHandle font, f32 right, f32 y, std::string_view text, grim::Rgba8 color);
+void hud_text_center(grim::FontHandle font, f32 cx, f32 y, std::string_view text, grim::Rgba8 color);
+void hud_bar(f32 x, f32 y, f32 w, f32 h, f32 frac, grim::Rgba8 fill);
+grim::Rgba8 hud_team_color(u8 team);
 void hud_reset();
 // Feedback from events (cl_view.cpp).
 void hud_damage_taken(f32 damage, grim::Vec3 direction, bool ward_hit, bool ward_broke);
 void hud_hit_confirmed(bool headshot, bool killed);
-void hud_kill_message(std::string_view killer, std::string_view victim, std::string_view weapon, bool headshot);
+// Kill feed line: names in their team colours, the weapon as a small icon (ItemSlot class and initials).
+struct KillFeedEntry {
+    std::string_view killer;
+    std::string_view victim;
+    std::string_view weapon;
+    u8 killer_team = 0;
+    u8 victim_team = 0;
+    ItemSlot weapon_slot = ItemSlot::None;
+    bool headshot = false;
+};
+void hud_kill_message(const KillFeedEntry& entry);
 void hud_center_message(std::string_view text, f32 seconds);
 // Draws the HUD of `frame` (nothing when cl_drawhud is 0).
 void hud_draw(const ClientFrame& frame, const HudNet& net, i32 width, i32 height, f64 smoothed_ms, f32 dt,
@@ -81,6 +122,42 @@ void hud_draw(const ClientFrame& frame, const HudNet& net, i32 width, i32 height
 
 // Player name of a slot from the config strings ("" when empty).
 std::string_view cl_player_name(const ConfigStrings& cs, u32 slot);
+// Field `index` of a player config string ("name\team\flags[\kills\deaths\assists\gold\mvps\alive]"):
+// 0 = name, 1 = team, ... ("" when missing).
+std::string_view cl_player_field(const ConfigStrings& cs, u32 slot, u32 index);
+u8 cl_player_team(const ConfigStrings& cs, u32 slot);
+
+// ---- cl_hud_sunder.cpp: HUD v1 of Sunder (PROJECT_PLAN 13.1) ------------------------------------
+
+// GameEventType::Mode events (messages, sounds, gold and banner feedback).
+void hud_sunder_event(const ClientFrame& frame, const GameEvent& e);
+// The mode HUD: score and timers, gold, item slots, channel bars, banners,
+// spectating, the radar and the scoreboard (Tab). On the 640x360 canvas.
+void hud_sunder_draw(const ClientFrame& frame, const SunderHud& hud, f32 cw, f32 ch, f32 dt);
+void hud_sunder_reset();
+// The scoreboard (Tab), also outside Sunder.
+void hud_scoreboard_draw(const ClientFrame& frame, const SunderHud* hud, f32 cw, f32 ch);
+
+// ---- cl_radar.cpp -------------------------------------------------------------------------------
+
+// Forgets the map's Nexus outlines (map change).
+void radar_reset();
+// Draws the radar at (x, y) with `size` canvas units: teammates, spotted
+// enemies, the seed, the planted Rift and the Nexus outlines.
+void radar_draw(const ClientFrame& frame, f32 x, f32 y, f32 size);
+
+// ---- cl_buymenu.cpp: the buy menu (B, number keys, mouse) ---------------------------------------
+
+void buymenu_init();
+bool buymenu_is_open();
+void buymenu_close();
+// A key while the menu is open: digits, Esc and the left mouse button belong to
+// the menu. Returns true when consumed. `x`, `y`: cursor in drawable pixels.
+bool buymenu_key(grim::Key key, bool down, f32 x, f32 y);
+void buymenu_mouse(f32 x, f32 y);
+// Draws the menu (canvas units; `scale` = drawable pixels per canvas unit) and
+// closes it when buying is no longer possible.
+void buymenu_draw(const ClientFrame& frame, f32 ch, f32 scale);
 
 // ---- cl_main.cpp: map binding ------------------------------------------------------------------
 

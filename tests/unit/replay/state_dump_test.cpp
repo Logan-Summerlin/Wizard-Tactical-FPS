@@ -22,7 +22,7 @@ void run_scenario(const char* name, u32 ticks, Fn&& fn) {
     const Scenario* s = find_scenario(name);
     REQUIRE(s);
     const std::vector<u8> map = s->build_map();
-    auto w = make_world(map, s->map_name);
+    auto w = make_world(map, s->map_name, scenario_config(*s));
     std::unique_ptr<Driver> d = s->make_driver();
     d->start(*w);
     fn(*w);

@@ -40,9 +40,15 @@ struct Scenario {
     u32 ticks;             // <= 15 s (960 ticks)
     std::vector<u8> (*build_map)();
     std::unique_ptr<Driver> (*make_driver)();
+    // The world configuration (rules, item table) when not the defaults: the
+    // Sunder scenarios run their mode with short timers. The settings-drift
+    // check compares the recording with this, not with GameRules().
+    game::GameWorldConfig (*config)() = nullptr;
 };
 
 const std::vector<Scenario>& scenarios();
+// The scenario's world configuration (GameWorldConfig() when it has none).
+game::GameWorldConfig scenario_config(const Scenario& s);
 const Scenario* find_scenario(const std::string& name);
 
 }  // namespace rtest

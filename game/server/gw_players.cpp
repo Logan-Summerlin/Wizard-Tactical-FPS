@@ -280,8 +280,8 @@ void GameWorld::despawn_player(u32 slot) {
     p->health = 0.0f;
     p->respawn_tick = 0;
     p->pm.velocity = Vec3();
-    p->queue_count = 0;
-    p->queue_head = 0;
+    // The command queue stays: a despawn and respawn inside one tick (a round start) runs this
+    // tick's queued command as playback does; a player who stays out consumes it without effect.
     e.flags = static_cast<u16>((e.flags & ~(kEntSolid | kEntDamageable)) | kEntDead | kEntHidden);
     e.effect_bits |= kEfDead;
     e.velocity = Vec3();

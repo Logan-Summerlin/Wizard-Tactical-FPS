@@ -102,6 +102,22 @@ constexpr FieldSpec kProjectileFields[] = {
     {"splash", Q}, {"splash_radius", P}, {"pen", F},     {"user", X},
 };
 constexpr FieldSpec kBurnFields[] = {{"end", X}, {"next", X}, {"attacker", X}, {"item", X}, {"pen", F}};
+// Sunder (written only in GameMode::Sunder): the match state, and per player the economy.
+constexpr FieldSpec kSunderFields[] = {
+    {"phase", X},         {"result", X},     {"winner", X},      {"ot", X},          {"round", X},
+    {"score", X},         {"loss", X},       {"ot_base", X},     {"planter", X},     {"sealer", X},
+    {"round_planter", X}, {"site", X},       {"started", X},     {"phase_end", X},   {"live_end", X},
+    {"buy_end", X},       {"rift_end", X},   {"result_tick", X}, {"plant_start", X}, {"seal_start", X},
+    {"seal", X},          {"seal_base", X},  {"seal_rate", X},   {"channel", P},     {"seed", X},
+    {"safe", P},          {"safe_valid", X}, {"next_spot", X},
+};
+constexpr FieldSpec kEconomyFields[] = {
+    {"gold", X}, {"mode_flags", X}, {"assists", X}, {"mvps", X}, {"round_kills", X}, {"last_enemy", X},
+};
+constexpr FieldSpec kDroppedFields[] = {
+    {"item", X},    {"charges", X}, {"reserve", X}, {"resting", X}, {"fresh", X},
+    {"dropper", X}, {"pickup", X},  {"lock", X},    {"spawn", X},   {"rest", X},
+};
 
 #define GRIM_DUMP_SPEC(kind, keyed, table) \
     RecordSpec { (kind), (keyed), (table), static_cast<u32>(std::size(table)) }
@@ -124,6 +140,9 @@ constexpr RecordSpec kRecordSpecs[] = {
     GRIM_DUMP_SPEC("light", true, kLightFields),
     GRIM_DUMP_SPEC("projectile", true, kProjectileFields),
     GRIM_DUMP_SPEC("burn", true, kBurnFields),
+    GRIM_DUMP_SPEC("sunder", false, kSunderFields),
+    GRIM_DUMP_SPEC("economy", true, kEconomyFields),
+    GRIM_DUMP_SPEC("dropped", true, kDroppedFields),
 };
 
 #undef GRIM_DUMP_SPEC
@@ -315,6 +334,15 @@ void write_player(grim::TextBuilder& out, const GameWorld& w, u32 slot, const Pl
         r.angles("forced", p.forced_angles);
         r.u("forced_seq", p.forced_angles_seq);
     }
+    if (game_rules_sunder(w.rules())) {
+        RecordWriter r(out, "economy", slot);
+        r.u("gold", p.gold);
+        r.hex("mode_flags", p.mode_flags, 4);
+        r.u("assists", p.assists);
+        r.u("mvps", p.mvps);
+        r.u("round_kills", p.round_kills);
+        r.ref("last_enemy", p.last_enemy_attacker);
+    }
     {
         const PmoveState& pm = p.pm;
         RecordWriter r(out, "pmove", slot);
@@ -359,6 +387,38 @@ void write_player(grim::TextBuilder& out, const GameWorld& w, u32 slot, const Pl
         r.hex("flags", s.flags, 2);
     }
     GRIM_UNUSED(w);
+}
+
+void write_sunder(grim::TextBuilder& out, const SunderState& s) {
+    RecordWriter r(out, "sunder");
+    r.str("phase", match_phase_name(s.phase));
+    r.str("result", round_end_reason_name(s.result));
+    r.u("winner", s.winner);
+    r.u("ot", s.overtime_index);
+    r.u("round", s.round_number);
+    r.list("score", s.score, kTeamCount);
+    r.list("loss", s.loss_level, kTeamCount);
+    r.list("ot_base", s.overtime_base, kTeamCount);
+    r.u("planter", s.planter);
+    r.u("sealer", s.sealer);
+    r.u("round_planter", s.round_planter);
+    r.u("site", static_cast<u8>(s.rift_site));
+    r.u("started", s.match_started);
+    r.u("phase_end", s.phase_end_tick);
+    r.u("live_end", s.live_end_tick);
+    r.u("buy_end", s.buy_end_tick);
+    r.u("rift_end", s.rift_end_tick);
+    r.u("result_tick", s.result_tick);
+    r.u("plant_start", s.plant_start_tick);
+    r.u("seal_start", s.seal_start_tick);
+    r.u("seal", s.seal_progress);
+    r.u("seal_base", s.seal_progress_base);
+    r.u("seal_rate", s.seal_rate);
+    r.vec("channel", s.channel_origin);
+    r.ref("seed", s.seed);
+    r.vec("safe", s.seed_safe_origin);
+    r.u("safe_valid", s.seed_safe_valid);
+    r.u("next_spot", s.next_spot_tick);
 }
 
 void write_entity(grim::TextBuilder& out, const GameWorld& w, const SpellWorld* sw, u32 index) {
@@ -465,6 +525,19 @@ void write_entity(grim::TextBuilder& out, const GameWorld& w, const SpellWorld* 
         r.u("style", l->style);
         r.b("on", l->on);
         r.str("pattern", l->pattern.view());
+    }
+    if (const DroppedItemComponent* d = w.dropped_items().get(index)) {
+        RecordWriter r(out, "dropped", index);
+        r.u("item", d->item);
+        r.u("charges", d->charges);
+        r.u("reserve", d->reserve);
+        r.b("resting", d->resting);
+        r.b("fresh", d->fresh);
+        r.ref("dropper", d->dropper);
+        r.u("pickup", d->pickup_tick);
+        r.u("lock", d->dropper_lock_until);
+        r.u("spawn", d->spawn_tick);
+        r.u("rest", d->rest_tick);
     }
     if (const ProjectileComponent* pr = w.projectiles().get(index)) {
         RecordWriter r(out, "projectile", index);
@@ -747,6 +820,7 @@ void state_dump_write(const GameWorld& w, grim::TextBuilder& out) {
         r.u("penetrations", sw->stats.penetrations);
         r.u("history", sw->history.frame_count());
     }
+    if (game_rules_sunder(w.rules())) write_sunder(out, w.sunder());
     const u32 hw = w.entities().high_water();
     for (u32 i = 0; i < hw; ++i) {
         if (w.entities().at(i).type == EntityType::None) continue;

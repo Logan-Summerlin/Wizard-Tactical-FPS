@@ -37,3 +37,13 @@ sound "ui/hitmarker"            { file "sounds/ui/hitmarker.wav"  volume 0.99  l
 sound "ui/headshot"             { file "sounds/ui/headshot.wav"  volume 1.00  loop false  audible 0  class ui  priority 10 }
 sound "ui/kill_confirm"         { file "sounds/ui/kill_confirm.wav"  volume 0.68  loop false  audible 0  class ui  priority 10 }
 sound "ui/ward_break"           { file "sounds/ui/ward_break.wav"  volume 0.92  loop false  audible 0  class ui  priority 10 }
+sound "ui/buy"                  { file "sounds/ui/buy.wav"  volume 0.53  loop false  audible 0  class ui  priority 10 }
+sound "ui/round_start"          { file "sounds/ui/round_start.wav"  volume 0.51  loop false  audible 0  class ui  priority 10 }
+sound "ui/round_win"            { file "sounds/ui/round_win.wav"  volume 0.63  loop false  audible 0  class ui  priority 10 }
+sound "ui/round_lose"           { file "sounds/ui/round_lose.wav"  volume 0.75  loop false  audible 0  class ui  priority 10 }
+sound "objective/planted"       { file "sounds/objective/planted.wav"  volume 0.94  loop false  audible 0  class ui  priority 10 }
+sound "objective/rift_pulse"    { file "sounds/objective/rift_pulse.wav"  volume 1.00  loop false  audible 1500  class world  priority 9 }
+sound "objective/sealed"        { file "sounds/objective/sealed.wav"  volume 0.76  loop false  audible 0  class ui  priority 10 }
+sound "objective/erupt"         { file "sounds/objective/erupt.wav"  volume 0.98  loop false  audible 4000  class world  priority 10 }
+sound "objective/seed_pickup"   { file "sounds/objective/seed_pickup.wav"  volume 0.53  loop false  audible 0  class ui  priority 10 }
+sound "world/item_pickup"       { file "sounds/world/item_pickup.wav"  volume 0.90  loop false  audible 800  class world  priority 6 }

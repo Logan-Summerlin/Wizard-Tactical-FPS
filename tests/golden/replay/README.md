@@ -33,6 +33,9 @@ silently testing less.
 | `movers_triggers` | 960 | a door opened by touch, then blocked by a player while closing (crush damage, reverse); a plat carrying its rider up to a ledge; `trigger_push` (repeated launches), `trigger_teleport`, `trigger_hurt`; `ent_fire` toggling a switchable light; a console kill |
 | `spells` | 960 | Stormcaller bolts (hitscan, falloff at 500/1000/1500 u, ward, ward + hood, a human caster with 2 ticks of interpolation: lag compensation rewinds) on dummies, a strafing dummy and a running, hopping player; Fireball (projectile, direct hit + splash, burn status for 3 s on a warded dummy, splash on the floor and a wall, a fireball jump: self damage, knockback, fall damage), a manual recharge; dummy deaths and respawns |
 | `idle_mover_drift` | 960 | 15 s of mostly idle players: a rider on a toggled lift (5 trips), a rider stepping on and off a plat (it cycles), an idle player (must not move by a single bit), an idle and a strafing dummy: numerical drift |
+| `sunder_plant_eruption` | 760 | Sunder (MVP M3): a Warden buys a ward in the freeze time (a recorded player action), the Covenant carrier selects the Rift Seed (key 5), runs onto Nexus A and plants (3.2 s), the Rift erupts after 5 s: the Warden next to the Nexus dies, the one beyond the 600 u radius lives; round income, the next round's respawns and seed assignment |
+| `sunder_seal` | 832 | Sunder: a plant, then a Warden seals for 250 ticks of a 384-unit Seal, lets go (the 50% checkpoint keeps 192), seals again to the end: the Wardens win by the Seal |
+| `sunder_halftime_overtime` | 320 | Sunder MR1 with overtime MR1: eliminations (console kills), halftime (side swap, economy reset), 1-1 to overtime (10,000 gold), overtime side swap, match end, a new match starting |
 
 ## What the tests check
 
@@ -210,5 +213,9 @@ Add a map builder and a `Driver` to `replay_scenarios.cpp` (inputs only through
 `set_player_cmd`, `add_player`/`remove_player`, `kill_player`, `console_fire`,
 `set_move_vars`/`set_rules`; never write world state directly), list what it
 covers, add a `TEST_CASE` calling `verify_scenario("<name>")`, keep it at most
-15 s (960 ticks) and the whole set (including `content/`) under 1 MB (checked
-by a test), record it with `replay.py --update --reason`.
+15 s (960 ticks) and the whole set (including `content/`) under 1.5 MB (checked
+by a test; 1 MB until the Sunder scenarios of MVP M3 took the set to about
+1.27 MB), record it with `replay.py --update --reason`. A scenario that needs
+other rules or items than the defaults gives `Scenario::config` (the Sunder
+scenarios: `GameMode::Sunder` with short timers and an item table with the
+Rift Seed); its settings-drift check compares against that configuration.

@@ -470,9 +470,13 @@ void pump_events(ConsoleHost* console, bool* relative) {
             default: break;
         }
         if (console->handle_event(e)) continue;
+        // The game's menus (the buy menu) see keys before the binds.
+        const bool key = e.type == EventType::KeyDown || e.type == EventType::KeyUp;
+        if (key && !e.repeat && game::cl_key_event(e.key, e.type == EventType::KeyDown, e.x, e.y)) continue;
         if (e.type == EventType::KeyDown && !e.repeat) app::binds_key_event(e.key, true);
         if (e.type == EventType::KeyUp) app::binds_key_event(e.key, false);
         if (e.type == EventType::MouseMotion && *relative) game::cl_mouse_motion(e.dx, e.dy);
+        if (e.type == EventType::MouseMotion && !*relative) game::cl_mouse_position(e.x, e.y);
     }
     // Mouse look while a map is shown and the console is closed.
     const bool want_relative = game::cl_wants_mouse() && !console->is_open();

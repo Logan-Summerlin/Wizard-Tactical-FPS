@@ -49,7 +49,7 @@ struct LiveRun {
 };
 
 LiveRun run_live(const Scenario& s, const std::vector<u8>& map) {
-    auto w = make_world(map, s.map_name);
+    auto w = make_world(map, s.map_name, scenario_config(s));
     std::unique_ptr<Driver> driver = s.make_driver();
     driver->start(*w);
     grim::Array<u8> bytes(grim::MemTag::Demo);
@@ -80,11 +80,11 @@ struct Replayed {
 };
 
 void replay(const Scenario& s, const std::vector<u8>& map, const std::vector<u8>& demo, Replayed* out) {
-    auto w = make_world(map, s.map_name);
+    const game::GameWorldConfig cfg = scenario_config(s);
+    auto w = make_world(map, s.map_name, cfg);
     game::ReplayOptions opt;
     opt.interval = kInterval;
-    out->status = game::replay_demo(*w, grim::Span<const u8>(demo.data(), demo.size()), game::GameWorldConfig(), opt,
-                                    &out->result);
+    out->status = game::replay_demo(*w, grim::Span<const u8>(demo.data(), demo.size()), cfg, opt, &out->result);
 }
 
 // A value for the space-separated "key=value" REPLAY line (tools/ci/replay.py).
@@ -168,7 +168,8 @@ void verify_scenario(const char* name) {
         game::DemoReader reader;
         REQUIRE(reader.open(grim::Span<const u8>(demo.data(), demo.size())).ok());
         grim::TextBuilder text(grim::MemTag::Temp);
-        drift = game::replay_settings_drift(reader.header(), game::move_vars_default(), game::GameRules(), &text);
+        drift =
+            game::replay_settings_drift(reader.header(), game::move_vars_default(), scenario_config(*s).rules, &text);
         CHECK_MESSAGE(drift == 0, "the golden was recorded with settings that are no longer the defaults: "
                                       << std::string(text.c_str())
                                       << ". Replays use the recorded settings, so this change is not covered "
@@ -257,8 +258,15 @@ TEST_CASE("replay: player_collisions (players collide, push, stand on heads)") {
 TEST_CASE("replay: movers_triggers (door, plat, push, teleport, hurt)") { verify_scenario("movers_triggers"); }
 TEST_CASE("replay: spells (fireball, lightning bolt, burn, ward)") { verify_scenario("spells"); }
 TEST_CASE("replay: idle_mover_drift (long idle, riders on movers)") { verify_scenario("idle_mover_drift"); }
+TEST_CASE("replay: sunder_plant_eruption (buy, plant, eruption, next round)") {
+    verify_scenario("sunder_plant_eruption");
+}
+TEST_CASE("replay: sunder_seal (Seal, 50% checkpoint, resumed Seal)") { verify_scenario("sunder_seal"); }
+TEST_CASE("replay: sunder_halftime_overtime (halftime, overtime, match end)") {
+    verify_scenario("sunder_halftime_overtime");
+}
 
-TEST_CASE("replay: the golden set stays small (< 1 MB) and every scenario has one") {
+TEST_CASE("replay: the golden set stays small (< 1.5 MB) and every scenario has one") {
     for (const Scenario& s : scenarios()) {
         CHECK(s.ticks <= 15u * 64u);
         for (const char* ext : {".gdem", ".checkpoints"}) {
@@ -276,7 +284,9 @@ TEST_CASE("replay: the golden set stays small (< 1 MB) and every scenario has on
     }
     CHECK_FALSE(ec);
     MESSAGE("replay golden set: " << total << " bytes");
-    CHECK(total < 1024u * 1024u);
+    // 1 MB until MVP M3; the three Sunder scenarios (plant and eruption, Seal, halftime and overtime)
+    // brought the set to about 1.27 MB (tests/golden/replay/README.md).
+    CHECK(total < 1536u * 1024u);
 }
 
 // Diagnostics for scenario authors (skipped by default): prints the players'
@@ -295,7 +305,7 @@ TEST_CASE("replay: trace a scenario's live run" * doctest::skip()) {
     const Scenario* s = find_scenario(name);
     REQUIRE(s);
     const std::vector<u8> map = s->build_map();
-    auto w = make_world(map, s->map_name);
+    auto w = make_world(map, s->map_name, scenario_config(*s));
     std::unique_ptr<Driver> driver = s->make_driver();
     driver->start(*w);
     for (u32 t = 0; t < s->ticks; ++t) {

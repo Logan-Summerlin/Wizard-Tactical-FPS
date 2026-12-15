@@ -425,6 +425,91 @@ def ui_ward_break(rng, sr, variant):
 
 
 # ===========================================================================
+# Sunder: objectives and round flow (MVP M3, temporary art)
+# ===========================================================================
+
+def ui_buy(rng, sr, variant):
+    n = _n(sr, 0.3)
+    x = _click(rng, sr, n, 0.0, 5000, 0.6, 0.001, 0.6)
+    x += _fm_bell(sr, n, 1568.0, 0.0, 0.08, 0.5)
+    x += _fm_bell(sr, n, 2093.0, 0.05, 0.1, 0.6)
+    return D.fade_edges(x, sr, fade_out=0.03)
+
+
+def ui_round_start(rng, sr, variant):
+    n = _n(sr, 0.9)
+    x = _fm_bell(sr, n, 523.25, 0.0, 0.25, 0.7)
+    x += _fm_bell(sr, n, 783.99, 0.18, 0.35, 0.8)
+    return D.fade_edges(x, sr, fade_out=0.08)
+
+
+def ui_round_win(rng, sr, variant):
+    n = _n(sr, 1.3)
+    x = np.zeros(n)
+    for t0, f in ((0.0, 523.25), (0.14, 659.25), (0.28, 783.99), (0.42, 1046.5)):
+        x += _fm_bell(sr, n, f, t0, 0.4, 0.6)
+    return D.fade_edges(x, sr, fade_out=0.1)
+
+
+def ui_round_lose(rng, sr, variant):
+    n = _n(sr, 1.3)
+    x = np.zeros(n)
+    for t0, f in ((0.0, 659.25), (0.18, 523.25), (0.36, 392.0)):
+        x += _fm_bell(sr, n, f, t0, 0.45, 0.6)
+    x += _thump(sr, n, 0.36, 90, 50, 0.25, 0.4)
+    return D.fade_edges(x, sr, fade_out=0.1)
+
+
+def objective_planted(rng, sr, variant):
+    n = _n(sr, 1.6)
+    x = _thump(sr, n, 0.0, 120, 40, 0.4, 1.0)
+    for ratio, tau, amp in ((1.0, 0.8, 0.5), (1.5, 0.6, 0.35), (2.02, 0.4, 0.25)):
+        x += D.damped_sine(220.0 * ratio, tau, sr, n, 0.02, chirp=-2.0) * amp
+    x += _crackles(rng, sr, n, 200, 0.0, 0.6, 1500, 6000, 0.003, 0.4)
+    return D.fade_edges(x, sr, fade_out=0.1)
+
+
+def objective_rift_pulse(rng, sr, variant):
+    n = _n(sr, 0.35)
+    x = D.damped_sine(330.0, 0.12, sr, n, 0.0, chirp=-3.0) * 0.8
+    x += D.damped_sine(990.0, 0.05, sr, n, 0.0) * 0.3
+    x += _thump(sr, n, 0.0, 80, 50, 0.08, 0.5)
+    return D.fade_edges(x, sr, fade_out=0.03)
+
+
+def objective_sealed(rng, sr, variant):
+    n = _n(sr, 1.4)
+    x = np.zeros(n)
+    for t0, f in ((0.0, 880.0), (0.1, 1174.66), (0.2, 1760.0)):
+        x += _fm_bell(sr, n, f, t0, 0.5, 0.5)
+    hiss = D.biquad(rng.standard_normal(n) * D.exp_env(sr, n, 0.05, 0.5), "lowpass", 2500, sr) * 0.3
+    return D.fade_edges(x + hiss, sr, fade_out=0.1)
+
+
+def objective_erupt(rng, sr, variant):
+    n = _n(sr, 2.5)
+    boom = _thump(sr, n, 0.0, 70, 28, 0.9, 1.2)
+    rumble = D.biquad(rng.standard_normal(n) * D.exp_env(sr, n, 0.01, 1.2), "lowpass", 400, sr) * 1.2
+    debris = _crackles(rng, sr, n, 900, 0.05, 1.8, 800, 6000, 0.004, 0.6)
+    return D.fade_edges(boom + rumble + debris, sr, fade_out=0.2)
+
+
+def objective_seed_pickup(rng, sr, variant):
+    n = _n(sr, 0.5)
+    x = _fm_bell(sr, n, 659.25, 0.0, 0.15, 0.6)
+    x += _fm_bell(sr, n, 987.77, 0.07, 0.25, 0.7)
+    return D.fade_edges(x, sr, fade_out=0.04)
+
+
+def world_item_pickup(rng, sr, variant):
+    n = _n(sr, 0.25)
+    x = _click(rng, sr, n, 0.0, 2500, 0.8, 0.002, 0.7)
+    x += _thump(sr, n, 0.0, 260, 180, 0.04, 0.5)
+    x += D.damped_sine(1700, 0.03, sr, n, 0.03) * 0.3
+    return D.fade_edges(x, sr, fade_out=0.02)
+
+
+# ===========================================================================
 # registry
 # ===========================================================================
 
@@ -458,6 +543,16 @@ SOUNDS = [
     S("ui/headshot", SR, False, 0, "ui", 10, -13.0, ui_headshot),
     S("ui/kill_confirm", SR, False, 0, "ui", 10, -13.0, ui_kill_confirm),
     S("ui/ward_break", SR, False, 0, "ui", 10, -13.0, ui_ward_break),
+    S("ui/buy", SR, False, 0, "ui", 10, -18.0, ui_buy),
+    S("ui/round_start", SR, False, 0, "ui", 10, -15.0, ui_round_start),
+    S("ui/round_win", SR, False, 0, "ui", 10, -14.0, ui_round_win),
+    S("ui/round_lose", SR, False, 0, "ui", 10, -14.0, ui_round_lose),
+    S("objective/planted", SR, False, 0, "ui", 10, -11.0, objective_planted),
+    S("objective/rift_pulse", SR, False, 1500, "world", 9, -16.0, objective_rift_pulse),
+    S("objective/sealed", SR, False, 0, "ui", 10, -12.0, objective_sealed),
+    S("objective/erupt", SR, False, 4000, "world", 10, -8.0, objective_erupt),
+    S("objective/seed_pickup", SR, False, 0, "ui", 10, -16.0, objective_seed_pickup),
+    S("world/item_pickup", SR, False, 800, "world", 6, -18.0, world_item_pickup),
 ]
 
 

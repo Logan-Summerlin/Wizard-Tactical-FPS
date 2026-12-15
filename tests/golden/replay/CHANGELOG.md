@@ -34,3 +34,43 @@ Appended by `tools/ci/replay.py --update --reason`.
   0xd737205cb7faa950; content `lab_movement` 0xd2ccc6df68cb1e7a ->
   0x33cf9f3cfa8484fb.
 - commit trailer: `Golden-Update: map_simulation_hash v2 excludes the PVS and render data (ericw vis is not deterministic)`; independent review required (README.md)
+
+## 2026-12-15: Sunder replay scenarios (MVP M3)
+
+- reason: MVP M3 adds the Sunder rules module; three new scenarios cover the
+  plant and eruption, the Seal with its 50% checkpoint, halftime, overtime and
+  match end (README.md, Scenarios). The five existing scenarios were not
+  re-recorded: their checkpoints are unchanged (a re-record differed only in
+  the `reason` line; their demos would only grow by the Sunder rules words of
+  the demo header, which older demos may omit).
+- state dumps gain the records `sunder`, `economy` (per player) and `dropped`,
+  written only in GameMode::Sunder or when a dropped item exists, so the
+  existing goldens are byte-identical.
+- the golden set budget goes from 1 MB to 1.5 MB (the set is now about 1.27 MB).
+- recorded by: gcc 13.3.0 (build directory `build/linux-gcc`)
+- `tests/golden/replay/sunder_plant_eruption.checkpoints`: new, final hash 0xd0ca8a578aa22072
+- `tests/golden/replay/sunder_seal.checkpoints`: new, final hash 0x4bb51a387cb8929c
+- `tests/golden/replay/sunder_halftime_overtime.checkpoints`: new, final hash 0xe4b7e38fa8c10b69
+- commit trailer: `Golden-Update: MVP M3 Sunder replay scenarios (plant and eruption, Seal checkpoint, halftime and overtime)`; independent review required (README.md)
+
+## 2026-12-15 22:01 UTC: items.gdf gained the Rift Seed (MVP M3): the demos' item data hash changed
+
+- the demos replay the content definitions: the item data hash (the new Rift
+  Seed) and the spell definitions hash (MVP M2 parses and hashes the draw and
+  zoom keys of the Longbow and the Void Lance) changed. Every position,
+  velocity and timer in the checkpoints is unchanged: only the `final_hash`,
+  `spells_hash`, `cs hash` (the Rift Seed's item config string) and
+  `defs_hash` lines differ.
+
+- recorded by: gcc 13.3.0 (build directory `build/linux-gcc`)
+- `tests/golden/replay/bhop_corridor.checkpoints`: final hash 0x888df5741e08c890 -> 0x888df5741e08c890 (unchanged)
+- `tests/golden/replay/content/bhop_ashford_gb.checkpoints`: final hash 0xabb7dab38909df64 -> 0xca6333b8f80a6f3a (changed)
+- `tests/golden/replay/content/bhop_lab_movement.checkpoints`: final hash 0x897b1b9883ab3471 -> 0xa731ef2ae7a297e9 (changed)
+- `tests/golden/replay/idle_mover_drift.checkpoints`: final hash 0xfbc710ab709371c0 -> 0xfbc710ab709371c0 (unchanged)
+- `tests/golden/replay/movers_triggers.checkpoints`: final hash 0xf794599ed92fa98e -> 0xf794599ed92fa98e (unchanged)
+- `tests/golden/replay/player_collisions.checkpoints`: final hash 0xa019be209b3f3aed -> 0xa019be209b3f3aed (unchanged)
+- `tests/golden/replay/spells.checkpoints`: final hash 0xccafa7e8544252e7 -> 0xccafa7e8544252e7 (unchanged)
+- `tests/golden/replay/sunder_halftime_overtime.checkpoints`: final hash 0xe4b7e38fa8c10b69 -> 0xe4b7e38fa8c10b69 (unchanged)
+- `tests/golden/replay/sunder_plant_eruption.checkpoints`: final hash 0xd0ca8a578aa22072 -> 0xd0ca8a578aa22072 (unchanged)
+- `tests/golden/replay/sunder_seal.checkpoints`: final hash 0x4bb51a387cb8929c -> 0x4bb51a387cb8929c (unchanged)
+- commit trailer: `Golden-Update: items.gdf gained the Rift Seed (MVP M3): the demos' item data hash changed`; independent review required (README.md)

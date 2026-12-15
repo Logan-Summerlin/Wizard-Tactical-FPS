@@ -95,11 +95,18 @@ static_assert(sizeof(AllButtonFns::kDown) / sizeof(AllButtonFns::kDown[0]) == kC
 
 void request_item(u8 select) { in().item_select = select; }
 
+// Keys 1..5 choose an item class (the 1.6 layout: focus, wand, melee,
+// scrolls and runes (pressing again cycles), the Rift Seed); 6..8 choose an
+// inventory index.
+constexpr ItemSlot kSlotKeys[5] = {ItemSlot::Primary, ItemSlot::Secondary, ItemSlot::Melee, ItemSlot::Utility,
+                                   ItemSlot::Objective};
+
 void cmd_slot(const grim::CmdArgs& args) {
     // "slot1".."slot8": the digit after "slot".
     const char* name = args.argv(0);
     const char digit = name[4];
-    if (digit >= '1' && digit <= '8') request_item(static_cast<u8>(digit - '0'));
+    if (digit >= '1' && digit <= '5') request_item(item_select_for_slot(kSlotKeys[digit - '1']));
+    if (digit >= '6' && digit <= '8') request_item(static_cast<u8>(digit - '0'));
 }
 void cmd_invnext(const grim::CmdArgs&) { request_item(kItemSelectNext); }
 void cmd_invprev(const grim::CmdArgs&) { request_item(kItemSelectPrev); }
@@ -124,7 +131,8 @@ void cl_input_init() {
         grim::cmd_register(name, AllButtonFns::kUp[b.button], b.help);
     }
     for (const char* slot : {"slot1", "slot2", "slot3", "slot4", "slot5", "slot6", "slot7", "slot8"}) {
-        grim::cmd_register(slot, cmd_slot, "selects the item in this inventory slot");
+        grim::cmd_register(slot, cmd_slot,
+                           "selects an item: 1 focus, 2 wand, 3 melee, 4 utility, 5 seed, 6-8 by index");
     }
     grim::cmd_register("invnext", cmd_invnext, "selects the next item");
     grim::cmd_register("invprev", cmd_invprev, "selects the previous item");
