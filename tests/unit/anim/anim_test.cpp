@@ -62,45 +62,45 @@ struct BuiltModel {
     Mat4 bind_model[4];
 };
 
-BuiltModel build_test_model() {
-    BuiltModel bm;
-    gmdl::Header h{};
-    h.magic = gmdl::kMagic;
-    h.version = gmdl::kVersion;
-    h.flags = gmdl::kFlagSkinned;
+// Local bind pose of the four bones: translation and rotation relative to the parent.
+struct TestBindPose {
+    Vec3 t[4] = {Vec3(0, 0, 0), Vec3(0, 0, 10), Vec3(0, 0, 10), Vec3(0, 5, 8)};
+    Quat r[4] = {Quat(), Quat(), Quat(), axis_angle(Vec3(0, 0, 1), 90.0f)};
+};
 
-    // Bones.
+// The four bones. bind_model receives their bind model-space matrices, from
+// which the inverse binds are built.
+std::vector<gmdl::Bone> make_test_bones(const TestBindPose& bind, Mat4 bind_model[4]) {
     const char* names[4] = {"root", "spine", "head", "arm"};
     const i32 parents[4] = {-1, 0, 1, 1};
-    const Vec3 t[4] = {Vec3(0, 0, 0), Vec3(0, 0, 10), Vec3(0, 0, 10), Vec3(0, 5, 8)};
-    const Quat r[4] = {Quat(), Quat(), Quat(), axis_angle(Vec3(0, 0, 1), 90.0f)};
     std::vector<gmdl::Bone> bones(4);
     for (size_t b = 0; b < 4; ++b) {
         gmdl::Bone& gb = bones[b];
         std::memset(&gb, 0, sizeof(gb));
         put_name(gb.name, sizeof(gb.name), names[b]);
         gb.parent = parents[b];
-        gb.bind_translation[0] = t[b].x;
-        gb.bind_translation[1] = t[b].y;
-        gb.bind_translation[2] = t[b].z;
-        gb.bind_rotation[0] = r[b].x;
-        gb.bind_rotation[1] = r[b].y;
-        gb.bind_rotation[2] = r[b].z;
-        gb.bind_rotation[3] = r[b].w;
+        gb.bind_translation[0] = bind.t[b].x;
+        gb.bind_translation[1] = bind.t[b].y;
+        gb.bind_translation[2] = bind.t[b].z;
+        gb.bind_rotation[0] = bind.r[b].x;
+        gb.bind_rotation[1] = bind.r[b].y;
+        gb.bind_rotation[2] = bind.r[b].z;
+        gb.bind_rotation[3] = bind.r[b].w;
         gb.bind_scale[0] = gb.bind_scale[1] = gb.bind_scale[2] = 1.0f;
-        const Mat4 local = Mat4::from_trs(t[b], r[b], Vec3(1.0f));
-        bm.bind_model[b] = parents[b] >= 0 ? bm.bind_model[parents[b]] * local : local;
-        const Mat4 inv = inverse_affine(bm.bind_model[b]);
+        const Mat4 local = Mat4::from_trs(bind.t[b], bind.r[b], Vec3(1.0f));
+        bind_model[b] = parents[b] >= 0 ? bind_model[parents[b]] * local : local;
+        const Mat4 inv = inverse_affine(bind_model[b]);
         for (int row = 0; row < 3; ++row) {
             for (int col = 0; col < 4; ++col) gb.inverse_bind[row * 4 + col] = inv.at(row, col);
         }
     }
+    return bones;
+}
 
-    // Geometry: 6 vertices (a quad on the spine, a triangle on the head),
-    // positions quantised over [-10, 30].
-    h.pos_offset[0] = h.pos_offset[1] = h.pos_offset[2] = -10.0f;
-    h.pos_scale[0] = h.pos_scale[1] = h.pos_scale[2] = 40.0f;
-    h.uv_scale[0] = h.uv_scale[1] = 1.0f;
+// 6 vertices: a quad on the spine (its vertex 3 is weighted half to the head)
+// and a triangle on the head. `q` quantises a coordinate over [-10, 30], the
+// range the header declares.
+std::vector<gmdl::Vertex> make_test_vertices() {
     auto q = [](f32 v) { return static_cast<u16>(std::lround((v + 10.0f) / 40.0f * 65535.0f)); };
     const Vec3 pos[6] = {Vec3(-2, 0, 5),  Vec3(2, 0, 5),  Vec3(2, 0, 15),
                          Vec3(-2, 0, 15), Vec3(0, 0, 22), Vec3(0, 2, 24)};
@@ -119,7 +119,11 @@ BuiltModel build_test_model() {
         v.weights[0] = (i == 3) ? 128 : 255;
         v.weights[1] = static_cast<u8>(255 - v.weights[0]);
     }
-    const std::vector<u16> idx = {0, 1, 2, 0, 2, 3, 0, 1, 2};  // mesh 0: 2 tris (verts 0-3), mesh 1: 1 tri (base 3)
+    return verts;
+}
+
+// Mesh 0: 2 triangles (vertices 0-3); mesh 1: 1 triangle (base vertex 3).
+std::vector<gmdl::Mesh> make_test_meshes() {
     std::vector<gmdl::Mesh> meshes(2);
     std::memset(meshes.data(), 0, sizeof(gmdl::Mesh) * 2);
     meshes[0].first_index = 0;
@@ -132,11 +136,11 @@ BuiltModel build_test_model() {
     meshes[1].base_vertex = 3;
     meshes[1].num_vertices = 3;
     put_name(meshes[1].material, sizeof(meshes[1].material), "models/test_lod1");
-    std::vector<gmdl::Lod> lods(2);
-    lods[0] = {0, 1, 0.0f, 0};
-    lods[1] = {1, 1, 0.25f, 0};
+    return meshes;
+}
 
-    // Clips.
+// The clip table: "wave" (3 frames, loop) and "nod" (2 frames), both at 10 fps.
+std::vector<gmdl::Anim> make_test_anims() {
     std::vector<gmdl::Anim> anims(2);
     std::memset(anims.data(), 0, sizeof(gmdl::Anim) * 2);
     put_name(anims[0].name, sizeof(anims[0].name), "wave");
@@ -148,6 +152,11 @@ BuiltModel build_test_model() {
     anims[1].num_frames = 2;
     anims[1].fps = 10.0f;
     anims[1].data_offset = 3 * 4 * sizeof(gmdl::AnimKey);
+    return anims;
+}
+
+// The keys of both clips: one per bone per frame, "wave" first.
+std::vector<gmdl::AnimKey> make_test_keys(const TestBindPose& bind) {
     std::vector<gmdl::AnimKey> keys;
     auto key = [&](Vec3 tr, Quat rot) {
         gmdl::AnimKey k{};
@@ -159,20 +168,21 @@ BuiltModel build_test_model() {
     };
     for (int f = 0; f < 3; ++f) {
         key(Vec3(f == 1 ? 4.0f : 0.0f, 0, 0), Quat());
-        key(t[1], f == 1 ? axis_angle(Vec3(1, 0, 0), 90.0f) : Quat());
-        key(t[2], Quat());
-        key(t[3], r[3]);
+        key(bind.t[1], f == 1 ? axis_angle(Vec3(1, 0, 0), 90.0f) : Quat());
+        key(bind.t[2], Quat());
+        key(bind.t[3], bind.r[3]);
     }
     for (int f = 0; f < 2; ++f) {
-        key(t[0], Quat());
-        key(t[1], Quat());
-        key(t[2], f == 1 ? axis_angle(Vec3(0, 1, 0), 90.0f) : Quat());
-        key(t[3], r[3]);
+        key(bind.t[0], Quat());
+        key(bind.t[1], Quat());
+        key(bind.t[2], f == 1 ? axis_angle(Vec3(0, 1, 0), 90.0f) : Quat());
+        key(bind.t[3], bind.r[3]);
     }
+    return keys;
+}
 
-    std::vector<gmdl::Hitbox> hitboxes(2);
-    hitboxes[0] = {2, gmdl::kHitHead, {-2, -3, -1}, {2, 3, 5}};
-    hitboxes[1] = {3, gmdl::kHitArm, {0, -1, -1}, {6, 1, 1}};
+// "eyes" on the head bone and "base" on the model origin.
+std::vector<gmdl::Attachment> make_test_attachments() {
     std::vector<gmdl::Attachment> atts(2);
     std::memset(atts.data(), 0, sizeof(gmdl::Attachment) * 2);
     put_name(atts[0].name, sizeof(atts[0].name), "eyes");
@@ -184,6 +194,11 @@ BuiltModel build_test_model() {
     atts[1].bone = kModelOriginBone;
     atts[1].translation[2] = -1.0f;
     atts[1].rotation[3] = 1.0f;
+    return atts;
+}
+
+// "step" and "cycle" on clip 0, "nod_done" on clip 1.
+std::vector<gmdl::Event> make_test_events() {
     std::vector<gmdl::Event> events(3);
     std::memset(events.data(), 0, sizeof(gmdl::Event) * 3);
     events[0].anim = 0;
@@ -195,6 +210,41 @@ BuiltModel build_test_model() {
     events[2].anim = 1;
     events[2].frame = 1;
     put_name(events[2].name, sizeof(events[2].name), "nod_done");
+    return events;
+}
+
+BuiltModel build_test_model() {
+    BuiltModel bm;
+    gmdl::Header h{};
+    h.magic = gmdl::kMagic;
+    h.version = gmdl::kVersion;
+    h.flags = gmdl::kFlagSkinned;
+
+    // Bones.
+    const TestBindPose bind;
+    const std::vector<gmdl::Bone> bones = make_test_bones(bind, bm.bind_model);
+
+    // Geometry: 6 vertices (a quad on the spine, a triangle on the head),
+    // positions quantised over [-10, 30].
+    h.pos_offset[0] = h.pos_offset[1] = h.pos_offset[2] = -10.0f;
+    h.pos_scale[0] = h.pos_scale[1] = h.pos_scale[2] = 40.0f;
+    h.uv_scale[0] = h.uv_scale[1] = 1.0f;
+    const std::vector<gmdl::Vertex> verts = make_test_vertices();
+    const std::vector<u16> idx = {0, 1, 2, 0, 2, 3, 0, 1, 2};  // mesh 0: 2 tris (verts 0-3), mesh 1: 1 tri (base 3)
+    const std::vector<gmdl::Mesh> meshes = make_test_meshes();
+    std::vector<gmdl::Lod> lods(2);
+    lods[0] = {0, 1, 0.0f, 0};
+    lods[1] = {1, 1, 0.25f, 0};
+
+    // Clips.
+    const std::vector<gmdl::Anim> anims = make_test_anims();
+    const std::vector<gmdl::AnimKey> keys = make_test_keys(bind);
+
+    std::vector<gmdl::Hitbox> hitboxes(2);
+    hitboxes[0] = {2, gmdl::kHitHead, {-2, -3, -1}, {2, 3, 5}};
+    hitboxes[1] = {3, gmdl::kHitArm, {0, -1, -1}, {6, 1, 1}};
+    const std::vector<gmdl::Attachment> atts = make_test_attachments();
+    const std::vector<gmdl::Event> events = make_test_events();
 
     h.num_vertices = 6;
     h.num_indices = static_cast<u32>(idx.size());

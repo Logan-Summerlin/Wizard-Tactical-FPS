@@ -60,6 +60,39 @@ bool read_section(ByteReader& reader, u32 ofs, u32 count, Array<T>& out) {
     return reader.read_array(out, count, 0xFFFFFFFFull);
 }
 
+// Checks the header fields that do not depend on the sections: magic, version,
+// flags, limits and the bounds and quantisation constants.
+Status validate_header(const gmdl::Header& h) {
+    if (h.magic != gmdl::kMagic) return make_error(ErrorCode::Corrupt, "gmdl: bad magic");
+    if (h.version != gmdl::kVersion) {
+        return make_error(ErrorCode::Unsupported, "gmdl: version %u (expected %u)", h.version, gmdl::kVersion);
+    }
+    if ((h.flags & ~static_cast<u32>(gmdl::kFlagSkinned)) != 0) {
+        return make_error(ErrorCode::Corrupt, "gmdl: unknown header flags 0x%x", h.flags);
+    }
+    if (h.index_size != 2 && h.index_size != 4)
+        return make_error(ErrorCode::Corrupt, "gmdl: index size %u", h.index_size);
+    if (h.num_indices % 3 != 0)
+        return make_error(ErrorCode::Corrupt, "gmdl: %u indices is not a triangle list", h.num_indices);
+    if (h.num_bones > gmdl::kMaxBones) {
+        return make_error(ErrorCode::Corrupt, "gmdl: %u bones (max %u)", h.num_bones, gmdl::kMaxBones);
+    }
+    const bool skinned = (h.flags & gmdl::kFlagSkinned) != 0;
+    if (skinned && h.num_bones == 0) return make_error(ErrorCode::Corrupt, "gmdl: skinned model without bones");
+    if (h.num_meshes > 0 && (h.num_lods == 0 || h.num_lods > gmdl::kMaxLods)) {
+        return make_error(ErrorCode::Corrupt, "gmdl: %u LODs (1..%u)", h.num_lods, gmdl::kMaxLods);
+    }
+    if (h.num_lods > gmdl::kMaxLods) return make_error(ErrorCode::Corrupt, "gmdl: %u LODs", h.num_lods);
+    if (!finite_all(h.bounds_min, 3) || !finite_all(h.bounds_max, 3) || !finite_all(h.pos_scale, 3) ||
+        !finite_all(h.pos_offset, 3) || !finite_all(h.uv_scale, 2) || !finite_all(h.uv_offset, 2)) {
+        return make_error(ErrorCode::Corrupt, "gmdl: non-finite bounds or quantisation constants");
+    }
+    for (int i = 0; i < 3; ++i) {
+        if (h.bounds_min[i] > h.bounds_max[i]) return make_error(ErrorCode::Corrupt, "gmdl: inverted bounds");
+    }
+    return {};
+}
+
 }  // namespace
 
 Vec3 decode_oct_normal(i16 x, i16 y) {
@@ -116,34 +149,25 @@ Status Model::parse(std::span<const u8> data, MemTag tag, u32 flags) {
     ByteReader reader(data.data(), data.size());
     gmdl::Header h{};
     if (!reader.read(&h)) return make_error(ErrorCode::Corrupt, "gmdl: truncated header (%zu bytes)", data.size());
-    if (h.magic != gmdl::kMagic) return make_error(ErrorCode::Corrupt, "gmdl: bad magic");
-    if (h.version != gmdl::kVersion) {
-        return make_error(ErrorCode::Unsupported, "gmdl: version %u (expected %u)", h.version, gmdl::kVersion);
-    }
-    if ((h.flags & ~static_cast<u32>(gmdl::kFlagSkinned)) != 0) {
-        return make_error(ErrorCode::Corrupt, "gmdl: unknown header flags 0x%x", h.flags);
-    }
-    if (h.index_size != 2 && h.index_size != 4)
-        return make_error(ErrorCode::Corrupt, "gmdl: index size %u", h.index_size);
-    if (h.num_indices % 3 != 0)
-        return make_error(ErrorCode::Corrupt, "gmdl: %u indices is not a triangle list", h.num_indices);
-    if (h.num_bones > gmdl::kMaxBones) {
-        return make_error(ErrorCode::Corrupt, "gmdl: %u bones (max %u)", h.num_bones, gmdl::kMaxBones);
-    }
-    const bool skinned = (h.flags & gmdl::kFlagSkinned) != 0;
-    if (skinned && h.num_bones == 0) return make_error(ErrorCode::Corrupt, "gmdl: skinned model without bones");
-    if (h.num_meshes > 0 && (h.num_lods == 0 || h.num_lods > gmdl::kMaxLods)) {
-        return make_error(ErrorCode::Corrupt, "gmdl: %u LODs (1..%u)", h.num_lods, gmdl::kMaxLods);
-    }
-    if (h.num_lods > gmdl::kMaxLods) return make_error(ErrorCode::Corrupt, "gmdl: %u LODs", h.num_lods);
-    if (!finite_all(h.bounds_min, 3) || !finite_all(h.bounds_max, 3) || !finite_all(h.pos_scale, 3) ||
-        !finite_all(h.pos_offset, 3) || !finite_all(h.uv_scale, 2) || !finite_all(h.uv_offset, 2)) {
-        return make_error(ErrorCode::Corrupt, "gmdl: non-finite bounds or quantisation constants");
-    }
-    for (int i = 0; i < 3; ++i) {
-        if (h.bounds_min[i] > h.bounds_max[i]) return make_error(ErrorCode::Corrupt, "gmdl: inverted bounds");
-    }
+    GRIM_TRY(validate_header(h));
+    adopt_header(h, tag);
 
+    const bool want_geometry = (flags & MODEL_LOAD_NO_GEOMETRY) == 0;
+    if (want_geometry) {
+        GRIM_TRY(read_geometry(reader));
+    }
+    GRIM_TRY(read_meshes(reader, want_geometry));
+    GRIM_TRY(read_lods(reader));
+    GRIM_TRY(read_skeleton(reader));
+    GRIM_TRY(read_animations(reader));
+    GRIM_TRY(read_hitboxes(reader));
+    GRIM_TRY(read_attachments(reader));
+    GRIM_TRY(read_events(reader));
+    if (reader.has_error()) return make_error(ErrorCode::Corrupt, "gmdl: truncated");
+    return {};
+}
+
+void Model::adopt_header(const gmdl::Header& h, MemTag tag) {
     header_ = h;
     quant_.pos_scale = Vec3(h.pos_scale[0], h.pos_scale[1], h.pos_scale[2]);
     quant_.pos_offset = Vec3(h.pos_offset[0], h.pos_offset[1], h.pos_offset[2]);
@@ -165,34 +189,37 @@ Status Model::parse(std::span<const u8> data, MemTag tag, u32 flags) {
     attachments_ = Array<gmdl::Attachment>(tag);
     events_ = Array<gmdl::Event>(tag);
     event_ids_ = Array<StringId>(tag);
+}
 
-    // -- Geometry -------------------------------------------------------------
-    const bool want_geometry = (flags & MODEL_LOAD_NO_GEOMETRY) == 0;
-    if (want_geometry) {
-        if (!read_section(reader, h.ofs_vertices, h.num_vertices, vertices_)) {
-            return make_error(ErrorCode::Corrupt, "gmdl: vertex section out of range (%u vertices at %u)",
-                              h.num_vertices, h.ofs_vertices);
-        }
-        const u64 index_bytes = static_cast<u64>(h.num_indices) * h.index_size;
-        if (index_bytes > 0) {
-            if (!reader.seek(h.ofs_indices) || !reader.read_array(indices_, index_bytes, 0xFFFFFFFFull)) {
-                return make_error(ErrorCode::Corrupt, "gmdl: index section out of range");
-            }
-        }
-        const u32 bone_limit = skinned ? h.num_bones : 1;
-        for (u32 i = 0; i < h.num_vertices; ++i) {
-            const gmdl::Vertex& v = vertices_[i];
-            if (v.bones[0] >= bone_limit || v.bones[1] >= bone_limit) {
-                return make_error(ErrorCode::Corrupt, "gmdl: vertex %u references bone %u/%u (%u bones)", i, v.bones[0],
-                                  v.bones[1], h.num_bones);
-            }
-            if (static_cast<u32>(v.weights[0]) + v.weights[1] != 255u) {
-                return make_error(ErrorCode::Corrupt, "gmdl: vertex %u weights do not sum to 255", i);
-            }
-        }
-        has_geometry_ = true;
+Status Model::read_geometry(ByteReader& reader) {
+    const gmdl::Header& h = header_;
+    if (!read_section(reader, h.ofs_vertices, h.num_vertices, vertices_)) {
+        return make_error(ErrorCode::Corrupt, "gmdl: vertex section out of range (%u vertices at %u)", h.num_vertices,
+                          h.ofs_vertices);
     }
+    const u64 index_bytes = static_cast<u64>(h.num_indices) * h.index_size;
+    if (index_bytes > 0) {
+        if (!reader.seek(h.ofs_indices) || !reader.read_array(indices_, index_bytes, 0xFFFFFFFFull)) {
+            return make_error(ErrorCode::Corrupt, "gmdl: index section out of range");
+        }
+    }
+    const u32 bone_limit = skinned() ? h.num_bones : 1;
+    for (u32 i = 0; i < h.num_vertices; ++i) {
+        const gmdl::Vertex& v = vertices_[i];
+        if (v.bones[0] >= bone_limit || v.bones[1] >= bone_limit) {
+            return make_error(ErrorCode::Corrupt, "gmdl: vertex %u references bone %u/%u (%u bones)", i, v.bones[0],
+                              v.bones[1], h.num_bones);
+        }
+        if (static_cast<u32>(v.weights[0]) + v.weights[1] != 255u) {
+            return make_error(ErrorCode::Corrupt, "gmdl: vertex %u weights do not sum to 255", i);
+        }
+    }
+    has_geometry_ = true;
+    return {};
+}
 
+Status Model::read_meshes(ByteReader& reader, bool want_geometry) {
+    const gmdl::Header& h = header_;
     if (!read_section(reader, h.ofs_meshes, h.num_meshes, meshes_)) {
         return make_error(ErrorCode::Corrupt, "gmdl: mesh section out of range");
     }
@@ -211,7 +238,11 @@ Status Model::parse(std::span<const u8> data, MemTag tag, u32 flags) {
             }
         }
     }
+    return {};
+}
 
+Status Model::read_lods(ByteReader& reader) {
+    const gmdl::Header& h = header_;
     if (!read_section(reader, h.ofs_lods, h.num_lods, lods_)) {
         return make_error(ErrorCode::Corrupt, "gmdl: LOD section out of range");
     }
@@ -221,8 +252,11 @@ Status Model::parse(std::span<const u8> data, MemTag tag, u32 flags) {
             return make_error(ErrorCode::Corrupt, "gmdl: LOD %u out of range", l);
         }
     }
+    return {};
+}
 
-    // -- Skeleton ---------------------------------------------------------------
+Status Model::read_skeleton(ByteReader& reader) {
+    const gmdl::Header& h = header_;
     if (!read_section(reader, h.ofs_bones, h.num_bones, bones_)) {
         return make_error(ErrorCode::Corrupt, "gmdl: bone section out of range");
     }
@@ -252,8 +286,11 @@ Status Model::parse(std::span<const u8> data, MemTag tag, u32 flags) {
         ib.at(3, 2) = 0.0f;
         ib.at(3, 3) = 1.0f;
     }
+    return {};
+}
 
-    // -- Animation clips ------------------------------------------------------
+Status Model::read_animations(ByteReader& reader) {
+    const gmdl::Header& h = header_;
     if (!read_section(reader, h.ofs_anims, h.num_anims, anims_)) {
         return make_error(ErrorCode::Corrupt, "gmdl: animation section out of range");
     }
@@ -287,8 +324,11 @@ Status Model::parse(std::span<const u8> data, MemTag tag, u32 flags) {
             }
         }
     }
+    return {};
+}
 
-    // -- Hit boxes, attachments, events ---------------------------------------
+Status Model::read_hitboxes(ByteReader& reader) {
+    const gmdl::Header& h = header_;
     if (!read_section(reader, h.ofs_hitboxes, h.num_hitboxes, hitboxes_)) {
         return make_error(ErrorCode::Corrupt, "gmdl: hitbox section out of range");
     }
@@ -303,7 +343,11 @@ Status Model::parse(std::span<const u8> data, MemTag tag, u32 flags) {
             return make_error(ErrorCode::Corrupt, "gmdl: hitbox %u has invalid extents", i);
         }
     }
+    return {};
+}
 
+Status Model::read_attachments(ByteReader& reader) {
+    const gmdl::Header& h = header_;
     if (!read_section(reader, h.ofs_attachments, h.num_attachments, attachments_)) {
         return make_error(ErrorCode::Corrupt, "gmdl: attachment section out of range");
     }
@@ -317,7 +361,11 @@ Status Model::parse(std::span<const u8> data, MemTag tag, u32 flags) {
             return make_error(ErrorCode::Corrupt, "gmdl: attachment %u has non-finite data", i);
         }
     }
+    return {};
+}
 
+Status Model::read_events(ByteReader& reader) {
+    const gmdl::Header& h = header_;
     if (!read_section(reader, h.ofs_events, h.num_events, events_)) {
         return make_error(ErrorCode::Corrupt, "gmdl: event section out of range");
     }
@@ -331,7 +379,6 @@ Status Model::parse(std::span<const u8> data, MemTag tag, u32 flags) {
         }
         event_ids_[i] = make_string_id(std::string_view(ev.name, field_length(ev.name, sizeof(ev.name))));
     }
-    if (reader.has_error()) return make_error(ErrorCode::Corrupt, "gmdl: truncated");
     return {};
 }
 

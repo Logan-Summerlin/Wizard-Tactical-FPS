@@ -396,6 +396,210 @@ std::vector<uint32_t> primitive_triangles(const cgltf_primitive& prim, size_t ve
     }
 }
 
+// The vertex attributes of one primitive: the glTF accessors the compiler uses
+// (null: the primitive does not have that attribute) and, once read, their values.
+struct PrimitiveSource {
+    const cgltf_accessor* pos = nullptr;
+    const cgltf_accessor* nrm = nullptr;
+    const cgltf_accessor* uv = nullptr;
+    const cgltf_accessor* joints[2] = {nullptr, nullptr};
+    const cgltf_accessor* weights[2] = {nullptr, nullptr};
+    size_t count = 0;                  // vertices
+    std::vector<double> p, n, t;       // POSITION (3 per vertex), NORMAL (3), TEXCOORD_0 (2)
+    std::vector<double> jv[2], wv[2];  // JOINTS_n and WEIGHTS_n (4 per vertex) of a skinned primitive
+};
+
+// How one primitive instance gets into engine model space and onto the skeleton.
+struct Placement {
+    bool skinned_prim = false;  // bound by its own JOINTS/WEIGHTS; otherwise the geometry is rigid
+    DAffine world;              // rigid geometry: its node's world transform
+    DAffine normal_matrix;      // inverse transpose of world's 3x3
+    bool flip = false;          // world mirrors the geometry: the winding is reversed
+    int rigid_bone = 0;         // rigid geometry in a skinned model: the bone it follows
+};
+
+// Finds the accessors of POSITION, NORMAL, TEXCOORD_0 and the first two JOINTS/WEIGHTS sets.
+PrimitiveSource find_attributes(const cgltf_primitive& prim) {
+    PrimitiveSource src;
+    for (size_t i = 0; i < prim.attributes_count; ++i) {
+        const cgltf_attribute& a = prim.attributes[i];
+        switch (a.type) {
+            case cgltf_attribute_type_position: src.pos = a.data; break;
+            case cgltf_attribute_type_normal: src.nrm = a.data; break;
+            case cgltf_attribute_type_texcoord:
+                if (a.index == 0) src.uv = a.data;
+                break;
+            case cgltf_attribute_type_joints:
+                if (a.index >= 0 && a.index < 2) src.joints[a.index] = a.data;
+                break;
+            case cgltf_attribute_type_weights:
+                if (a.index >= 0 && a.index < 2) src.weights[a.index] = a.data;
+                break;
+            default: break;
+        }
+    }
+    return src;
+}
+
+// Reads the positions and, where present, the normals and texture coordinates.
+void read_geometry(PrimitiveSource& src, const std::string& what) {
+    if (!src.pos) throw Error(what + ": primitive has no POSITION");
+    src.count = src.pos->count;
+    src.p = read_floats(src.pos, 3, what + " POSITION");
+    if (src.nrm) {
+        if (src.nrm->count != src.count) throw Error(what + ": NORMAL count mismatch");
+        src.n = read_floats(src.nrm, 3, what + " NORMAL");
+    }
+    if (src.uv) {
+        if (src.uv->count != src.count) throw Error(what + ": TEXCOORD_0 count mismatch");
+        src.t = read_floats(src.uv, 2, what + " TEXCOORD_0");
+    }
+}
+
+// Reads the JOINTS_n/WEIGHTS_n sets of a skinned primitive (a set needs both attributes).
+void read_skin(PrimitiveSource& src, const std::string& what) {
+    for (int s = 0; s < 2; ++s) {
+        if (!src.joints[s] || !src.weights[s]) continue;
+        if (src.joints[s]->count != src.count || src.weights[s]->count != src.count)
+            throw Error(what + ": skin attribute count mismatch");
+        src.jv[s] = read_floats(src.joints[s], 4, what + " JOINTS");
+        src.wv[s] = read_floats(src.weights[s], 4, what + " WEIGHTS");
+    }
+}
+
+// Decides whether the instance is skinned or rigid and, for rigid geometry, where
+// its node puts it and which bone it follows.
+Placement place_primitive(const PrimitiveSource& src, const MeshInstance& inst, const Skeleton* sk,
+                          std::vector<std::string>& warnings, const std::string& what) {
+    Placement place;
+    place.skinned_prim = sk && inst.node && inst.node->skin == sk->skin && src.joints[0] && src.weights[0];
+    // Rigid geometry is placed by its node's world transform.
+    if (!place.skinned_prim && inst.node) place.world = node_world(inst.node);
+    {
+        DAffine inv;
+        if (!inverse(place.world, &inv)) throw Error(what + ": singular node transform");
+        for (int r = 0; r < 3; ++r) {
+            for (int c = 0; c < 3; ++c) place.normal_matrix.m[r][c] = inv.m[c][r];
+        }
+    }
+    place.flip = place.world.det3() < 0.0;
+
+    // Rigid parts of a skinned model follow their nearest ancestor joint.
+    if (sk && !place.skinned_prim) {
+        place.rigid_bone = inst.node ? sk->nearest_bone(inst.node) : -1;
+        if (place.rigid_bone < 0) {
+            warnings.push_back(what + ": rigid mesh in a skinned model has no joint ancestor; bound to bone 0");
+            place.rigid_bone = 0;
+        }
+    }
+    return place;
+}
+
+// Vertex `i` of the primitive in engine model space: position, normal (when the
+// primitive has normals) and texture coordinates. The bones are set by the caller.
+SrcVertex make_vertex(const PrimitiveSource& src, size_t i, const Placement& place, const AxisConv& conv) {
+    SrcVertex v;
+    const DVec3 gp(src.p[i * 3], src.p[i * 3 + 1], src.p[i * 3 + 2]);
+    v.pos = conv.point(place.skinned_prim ? gp : place.world.transform_point(gp));
+    if (src.nrm) {
+        const DVec3 gn(src.n[i * 3], src.n[i * 3 + 1], src.n[i * 3 + 2]);
+        v.normal = normalize(conv.dir(place.skinned_prim ? gn : place.normal_matrix.transform_vector(gn)));
+    }
+    if (src.uv) {
+        v.uv[0] = src.t[i * 2];
+        v.uv[1] = src.t[i * 2 + 1];
+    }
+    return v;
+}
+
+// Collects the influences of vertex `i` that have a weight into inf[8] as
+// (weight, bone); returns how many there are.
+int gather_influences(const PrimitiveSource& src, size_t i, const Skeleton& sk, const std::string& what,
+                      std::pair<double, int> inf[8]) {
+    int ninf = 0;
+    for (int s = 0; s < 2; ++s) {
+        if (src.jv[s].empty()) continue;
+        for (int k = 0; k < 4; ++k) {
+            const double w = src.wv[s][i * 4 + static_cast<size_t>(k)];
+            const double jf = src.jv[s][i * 4 + static_cast<size_t>(k)];
+            if (!(w > 0.0)) continue;
+            if (jf < 0.0 || jf >= static_cast<double>(sk.joint_to_bone.size()) || jf != std::floor(jf)) {
+                throw Error(what + ": joint index out of range");
+            }
+            inf[ninf++] = {w, sk.joint_to_bone[static_cast<size_t>(jf)]};
+        }
+    }
+    return ninf;
+}
+
+// Strongest first (ties: lower bone first); insertion sort of <= 8 items.
+void sort_influences(std::pair<double, int> inf[8], int ninf) {
+    for (int a = 1; a < ninf; ++a) {
+        const std::pair<double, int> item = inf[a];
+        int b = a - 1;
+        while (b >= 0 && (item.first > inf[b].first || (item.first == inf[b].first && item.second < inf[b].second))) {
+            inf[b + 1] = inf[b];
+            --b;
+        }
+        inf[b + 1] = item;
+    }
+}
+
+// Binds vertex `i` of a skinned primitive to bones: up to 8 influences, of which
+// the two strongest are kept and their weights renormalised to 255. Returns
+// false for a vertex without any weight; it is bound to bone 0.
+bool bind_to_strongest_bones(const PrimitiveSource& src, size_t i, const Skeleton& sk, const std::string& what,
+                             SrcVertex& v) {
+    std::pair<double, int> inf[8];
+    const int ninf = gather_influences(src, i, sk, what, inf);
+    sort_influences(inf, ninf);
+    if (ninf == 0) {
+        v.bones[0] = v.bones[1] = 0;
+        v.weights[0] = 255;
+        v.weights[1] = 0;
+        return false;
+    }
+    if (ninf == 1 || inf[0].second == inf[1].second) {
+        v.bones[0] = v.bones[1] = static_cast<uint8_t>(inf[0].second);
+        v.weights[0] = 255;
+        v.weights[1] = 0;
+    } else {
+        const double w0 = inf[0].first / (inf[0].first + inf[1].first);
+        const long q0 = std::lround(w0 * 255.0);
+        v.bones[0] = static_cast<uint8_t>(inf[0].second);
+        v.bones[1] = static_cast<uint8_t>(q0 >= 255 ? inf[0].second : inf[1].second);
+        v.weights[0] = static_cast<uint8_t>(std::min(255L, q0));
+        v.weights[1] = static_cast<uint8_t>(255 - v.weights[0]);
+    }
+    return true;
+}
+
+// Gives the `count` vertices that start at `base` area-weighted smooth normals
+// over the primitive's triangles.
+void generate_smooth_normals(Group& g, uint32_t base, size_t count, const std::vector<uint32_t>& tris, bool flip) {
+    std::vector<DVec3> acc(count);
+    for (size_t k = 0; k + 2 < tris.size(); k += 3) {
+        const DVec3 a = g.vertices[base + tris[k]].pos, b = g.vertices[base + tris[k + 1]].pos,
+                    c = g.vertices[base + tris[k + 2]].pos;
+        DVec3 fn = cross(b - a, c - a);
+        if (flip) fn = -fn;
+        for (int e = 0; e < 3; ++e) acc[tris[k + static_cast<size_t>(e)]] = acc[tris[k + static_cast<size_t>(e)]] + fn;
+    }
+    for (size_t i = 0; i < count; ++i) g.vertices[base + i].normal = normalize(acc[i]);
+}
+
+// Appends the primitive's triangles to the group's index list; `base` is its
+// first vertex. Mirrored geometry (`flip`) gets its winding reversed.
+void append_triangles(Group& g, uint32_t base, const std::vector<uint32_t>& tris, bool flip) {
+    for (size_t k = 0; k + 2 < tris.size(); k += 3) {
+        if (flip) {
+            g.indices.insert(g.indices.end(), {base + tris[k], base + tris[k + 2], base + tris[k + 1]});
+        } else {
+            g.indices.insert(g.indices.end(), {base + tris[k], base + tris[k + 1], base + tris[k + 2]});
+        }
+    }
+}
+
 // Appends one primitive instance to its material group.
 void add_primitive(const cgltf_primitive& prim, const MeshInstance& inst, const Skeleton* sk, const AxisConv& conv,
                    LodBuild& lod, std::vector<std::string>& warnings, const std::string& what) {
@@ -404,77 +608,13 @@ void add_primitive(const cgltf_primitive& prim, const MeshInstance& inst, const 
         warnings.push_back(what + ": non-triangle primitive skipped");
         return;
     }
-    const cgltf_accessor* pos = nullptr;
-    const cgltf_accessor* nrm = nullptr;
-    const cgltf_accessor* uv = nullptr;
-    const cgltf_accessor* joints[2] = {nullptr, nullptr};
-    const cgltf_accessor* weights[2] = {nullptr, nullptr};
-    for (size_t i = 0; i < prim.attributes_count; ++i) {
-        const cgltf_attribute& a = prim.attributes[i];
-        switch (a.type) {
-            case cgltf_attribute_type_position: pos = a.data; break;
-            case cgltf_attribute_type_normal: nrm = a.data; break;
-            case cgltf_attribute_type_texcoord:
-                if (a.index == 0) uv = a.data;
-                break;
-            case cgltf_attribute_type_joints:
-                if (a.index >= 0 && a.index < 2) joints[a.index] = a.data;
-                break;
-            case cgltf_attribute_type_weights:
-                if (a.index >= 0 && a.index < 2) weights[a.index] = a.data;
-                break;
-            default: break;
-        }
-    }
-    if (!pos) throw Error(what + ": primitive has no POSITION");
-    const size_t count = pos->count;
-    const std::vector<double> p = read_floats(pos, 3, what + " POSITION");
-    std::vector<double> n, t;
-    if (nrm) {
-        if (nrm->count != count) throw Error(what + ": NORMAL count mismatch");
-        n = read_floats(nrm, 3, what + " NORMAL");
-    }
-    if (uv) {
-        if (uv->count != count) throw Error(what + ": TEXCOORD_0 count mismatch");
-        t = read_floats(uv, 2, what + " TEXCOORD_0");
-    }
-    std::vector<uint32_t> tris = primitive_triangles(prim, count, what);
+    PrimitiveSource src = find_attributes(prim);
+    read_geometry(src, what);
+    std::vector<uint32_t> tris = primitive_triangles(prim, src.count, what);
     if (tris.empty()) return;
 
-    const bool skinned_prim = sk && inst.node && inst.node->skin == sk->skin && joints[0] && weights[0];
-    // Rigid geometry is placed by its node's world transform.
-    DAffine world;
-    if (!skinned_prim && inst.node) world = node_world(inst.node);
-    DAffine normal_matrix;  // inverse transpose of world's 3x3
-    {
-        DAffine inv;
-        if (!inverse(world, &inv)) throw Error(what + ": singular node transform");
-        for (int r = 0; r < 3; ++r) {
-            for (int c = 0; c < 3; ++c) normal_matrix.m[r][c] = inv.m[c][r];
-        }
-    }
-    const bool flip = world.det3() < 0.0;
-
-    // Rigid parts of a skinned model follow their nearest ancestor joint.
-    int rigid_bone = 0;
-    if (sk && !skinned_prim) {
-        rigid_bone = inst.node ? sk->nearest_bone(inst.node) : -1;
-        if (rigid_bone < 0) {
-            warnings.push_back(what + ": rigid mesh in a skinned model has no joint ancestor; bound to bone 0");
-            rigid_bone = 0;
-        }
-    }
-
-    std::vector<double> jv[2], wv[2];
-    if (skinned_prim) {
-        for (int s = 0; s < 2; ++s) {
-            if (!joints[s] || !weights[s]) continue;
-            if (joints[s]->count != count || weights[s]->count != count)
-                throw Error(what + ": skin attribute count mismatch");
-            jv[s] = read_floats(joints[s], 4, what + " JOINTS");
-            wv[s] = read_floats(weights[s], 4, what + " WEIGHTS");
-        }
-    }
+    const Placement place = place_primitive(src, inst, sk, warnings, what);
+    if (place.skinned_prim) read_skin(src, what);
 
     const std::string material = prim.material && prim.material->name && prim.material->name[0]
                                      ? std::string(prim.material->name)
@@ -482,89 +622,23 @@ void add_primitive(const cgltf_primitive& prim, const MeshInstance& inst, const 
     Group& g = group_for(lod, material);
     const uint32_t base = static_cast<uint32_t>(g.vertices.size());
     bool warned_weights = false;
-    for (size_t i = 0; i < count; ++i) {
-        SrcVertex v;
-        const DVec3 gp(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
-        v.pos = conv.point(skinned_prim ? gp : world.transform_point(gp));
-        if (nrm) {
-            const DVec3 gn(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]);
-            v.normal = normalize(conv.dir(skinned_prim ? gn : normal_matrix.transform_vector(gn)));
-        }
-        if (uv) {
-            v.uv[0] = t[i * 2];
-            v.uv[1] = t[i * 2 + 1];
-        }
-        if (skinned_prim) {
-            // Up to 8 influences; keep the two strongest.
-            std::pair<double, int> inf[8];
-            int ninf = 0;
-            for (int s = 0; s < 2; ++s) {
-                if (jv[s].empty()) continue;
-                for (int k = 0; k < 4; ++k) {
-                    const double w = wv[s][i * 4 + static_cast<size_t>(k)];
-                    const double jf = jv[s][i * 4 + static_cast<size_t>(k)];
-                    if (!(w > 0.0)) continue;
-                    if (jf < 0.0 || jf >= static_cast<double>(sk->joint_to_bone.size()) || jf != std::floor(jf)) {
-                        throw Error(what + ": joint index out of range");
-                    }
-                    inf[ninf++] = {w, sk->joint_to_bone[static_cast<size_t>(jf)]};
-                }
-            }
-            // Strongest first (ties: lower bone first); insertion sort of <= 8 items.
-            for (int a = 1; a < ninf; ++a) {
-                const std::pair<double, int> item = inf[a];
-                int b = a - 1;
-                while (b >= 0 &&
-                       (item.first > inf[b].first || (item.first == inf[b].first && item.second < inf[b].second))) {
-                    inf[b + 1] = inf[b];
-                    --b;
-                }
-                inf[b + 1] = item;
-            }
-            if (ninf == 0) {
+    for (size_t i = 0; i < src.count; ++i) {
+        SrcVertex v = make_vertex(src, i, place, conv);
+        if (place.skinned_prim) {
+            if (!bind_to_strongest_bones(src, i, *sk, what, v)) {
                 if (!warned_weights) warnings.push_back(what + ": vertices without skin weights bound to bone 0");
                 warned_weights = true;
-                v.bones[0] = v.bones[1] = 0;
-                v.weights[0] = 255;
-                v.weights[1] = 0;
-            } else if (ninf == 1 || inf[0].second == inf[1].second) {
-                v.bones[0] = v.bones[1] = static_cast<uint8_t>(inf[0].second);
-                v.weights[0] = 255;
-                v.weights[1] = 0;
-            } else {
-                const double w0 = inf[0].first / (inf[0].first + inf[1].first);
-                const long q0 = std::lround(w0 * 255.0);
-                v.bones[0] = static_cast<uint8_t>(inf[0].second);
-                v.bones[1] = static_cast<uint8_t>(q0 >= 255 ? inf[0].second : inf[1].second);
-                v.weights[0] = static_cast<uint8_t>(std::min(255L, q0));
-                v.weights[1] = static_cast<uint8_t>(255 - v.weights[0]);
             }
         } else {
-            v.bones[0] = v.bones[1] = static_cast<uint8_t>(rigid_bone);
+            v.bones[0] = v.bones[1] = static_cast<uint8_t>(place.rigid_bone);
         }
         g.vertices.push_back(v);
     }
-    if (!nrm) {
-        // Area-weighted smooth normals over this primitive.
-        std::vector<DVec3> acc(count);
-        for (size_t k = 0; k + 2 < tris.size(); k += 3) {
-            const DVec3 a = g.vertices[base + tris[k]].pos, b = g.vertices[base + tris[k + 1]].pos,
-                        c = g.vertices[base + tris[k + 2]].pos;
-            DVec3 fn = cross(b - a, c - a);
-            if (flip) fn = -fn;
-            for (int e = 0; e < 3; ++e)
-                acc[tris[k + static_cast<size_t>(e)]] = acc[tris[k + static_cast<size_t>(e)]] + fn;
-        }
-        for (size_t i = 0; i < count; ++i) g.vertices[base + i].normal = normalize(acc[i]);
+    if (!src.nrm) {
+        generate_smooth_normals(g, base, src.count, tris, place.flip);
         warnings.push_back(what + ": no NORMAL attribute; generated smooth normals");
     }
-    for (size_t k = 0; k + 2 < tris.size(); k += 3) {
-        if (flip) {
-            g.indices.insert(g.indices.end(), {base + tris[k], base + tris[k + 2], base + tris[k + 1]});
-        } else {
-            g.indices.insert(g.indices.end(), {base + tris[k], base + tris[k + 1], base + tris[k + 2]});
-        }
-    }
+    append_triangles(g, base, tris, place.flip);
 }
 
 // Octahedral encoding with the best of the four snorm16 roundings.
@@ -755,121 +829,156 @@ std::string resolve_source(const CompileOptions& options, const GqcSpec& spec) {
                 "')");
 }
 
-}  // namespace
-
 // ---------------------------------------------------------------------------
-// compile_model
+// Compile steps
 // ---------------------------------------------------------------------------
 
-std::vector<uint8_t> compile_model(const CompileOptions& options, CompileReport* report_out) {
-    CompileReport report;
-    const GqcSpec spec = parse_gqc(read_text_file(options.gqc_path), options.gqc_path);
-    report.warnings = spec.warnings;
-    report.model_name = spec.name.empty() ? fsys::path(options.gqc_path).stem().string() : spec.name;
-    const std::string gltf_path = resolve_source(options, spec);
-    report.gltf_path = gltf_path;
+// What the compile steps read: the model script, its glTF, the conversion to
+// engine space and, once the meshes are known, the skeleton.
+struct ModelSource {
+    std::string gqc_path;   // for messages
+    std::string gltf_path;  // for messages
+    GqcSpec spec;
+    const cgltf_data* data = nullptr;
+    AxisConv conv;
+    bool skinned = false;
+    Skeleton skeleton;  // no bones unless skinned
+};
 
-    GltfFile gltf;
-    load_gltf(gltf_path, gltf);
-    const cgltf_data* data = gltf.data;
-    const AxisConv conv{spec.scale};
-    const double fps = spec.fps;
+// The mesh instances of each LOD and the screen height below which the LOD is used.
+struct LodSources {
+    std::vector<std::vector<MeshInstance>> instances;  // per LOD
+    std::vector<double> heights;                       // per LOD; 0 for LOD 0
+};
 
-    // -- Mesh instances per LOD ----------------------------------------------
-    std::vector<std::vector<MeshInstance>> lod_instances;
-    std::vector<double> lod_heights;
-    auto instances_of = [&](const cgltf_mesh* mesh) {
-        std::vector<MeshInstance> list;
-        for (size_t i = 0; i < data->nodes_count; ++i) {
-            if (data->nodes[i].mesh == mesh) list.push_back({mesh, &data->nodes[i]});
-        }
-        if (list.empty()) list.push_back({mesh, nullptr});
-        return list;
-    };
-    if (spec.lods.empty()) {
-        lod_instances.resize(1);
-        lod_heights.push_back(0.0);
-        for (size_t i = 0; i < data->nodes_count; ++i) {
-            if (data->nodes[i].mesh) lod_instances[0].push_back({data->nodes[i].mesh, &data->nodes[i]});
-        }
-        if (lod_instances[0].empty()) {
-            for (size_t m = 0; m < data->meshes_count; ++m) lod_instances[0].push_back({&data->meshes[m], nullptr});
-        }
+// One instance per node that uses `mesh`; a mesh no node uses is one instance without a node.
+std::vector<MeshInstance> instances_of(const cgltf_data* data, const cgltf_mesh* mesh) {
+    std::vector<MeshInstance> list;
+    for (size_t i = 0; i < data->nodes_count; ++i) {
+        if (data->nodes[i].mesh == mesh) list.push_back({mesh, &data->nodes[i]});
+    }
+    if (list.empty()) list.push_back({mesh, nullptr});
+    return list;
+}
+
+// Without 'lod' statements every mesh node of the file is LOD 0 (every mesh,
+// when no node carries one).
+void use_all_meshes_as_lod0(const cgltf_data* data, LodSources& lods) {
+    lods.instances.resize(1);
+    lods.heights.push_back(0.0);
+    for (size_t i = 0; i < data->nodes_count; ++i) {
+        if (data->nodes[i].mesh) lods.instances[0].push_back({data->nodes[i].mesh, &data->nodes[i]});
+    }
+    if (lods.instances[0].empty()) {
+        for (size_t m = 0; m < data->meshes_count; ++m) lods.instances[0].push_back({&data->meshes[m], nullptr});
+    }
+}
+
+// The instances a 'lod' statement names: those of the glTF mesh with that name,
+// else the nodes with that name that carry a mesh. Throws when there are none.
+std::vector<MeshInstance> instances_named(const ModelSource& src, const GqcLod& l) {
+    const cgltf_data* data = src.data;
+    const cgltf_mesh* found = nullptr;
+    for (size_t m = 0; m < data->meshes_count && !found; ++m) {
+        if (name_of(data->meshes[m].name) == l.mesh) found = &data->meshes[m];
+    }
+    std::vector<MeshInstance> list;
+    if (found) {
+        list = instances_of(data, found);
     } else {
-        int max_index = -1;
-        for (const GqcLod& l : spec.lods) max_index = std::max(max_index, l.index);
-        const int lod_count = max_index + 1;
-        lod_instances.resize(static_cast<size_t>(lod_count));
-        lod_heights.assign(static_cast<size_t>(lod_count), -1.0);
-        for (const GqcLod& l : spec.lods) {
-            const cgltf_mesh* found = nullptr;
-            for (size_t m = 0; m < data->meshes_count && !found; ++m) {
-                if (name_of(data->meshes[m].name) == l.mesh) found = &data->meshes[m];
-            }
-            std::vector<MeshInstance> list;
-            if (found) {
-                list = instances_of(found);
-            } else {
-                for (size_t i = 0; i < data->nodes_count; ++i) {
-                    if (name_of(data->nodes[i].name) == l.mesh && data->nodes[i].mesh) {
-                        list.push_back({data->nodes[i].mesh, &data->nodes[i]});
-                    }
-                }
-            }
-            if (list.empty()) {
-                std::string names;
-                for (size_t m = 0; m < data->meshes_count; ++m) names += " '" + name_of(data->meshes[m].name) + "'";
-                throw Error(options.gqc_path + ": LOD " + std::to_string(l.index) + " mesh '" + l.mesh +
-                            "' not found in " + gltf_path + " (meshes:" + names + ")");
-            }
-            auto& dst = lod_instances[static_cast<size_t>(l.index)];
-            dst.insert(dst.end(), list.begin(), list.end());
-            if (l.screen_height >= 0.0) lod_heights[static_cast<size_t>(l.index)] = l.screen_height;
-        }
-        for (size_t i = 0; i < lod_instances.size(); ++i) {
-            if (lod_instances[i].empty()) throw Error(options.gqc_path + ": LOD " + std::to_string(i) + " has no mesh");
-        }
-        static const double kDefaultHeights[grim::gmdl::kMaxLods] = {0.0, 0.25, 0.1};
-        for (size_t i = 0; i < lod_heights.size(); ++i) {
-            if (i == 0) {
-                if (lod_heights[0] > 0.0) report.warnings.push_back("LOD 0 screen height is ignored (always eligible)");
-                lod_heights[0] = 0.0;
-            } else if (lod_heights[i] < 0.0) {
-                lod_heights[i] = kDefaultHeights[i];
+        for (size_t i = 0; i < data->nodes_count; ++i) {
+            if (name_of(data->nodes[i].name) == l.mesh && data->nodes[i].mesh) {
+                list.push_back({data->nodes[i].mesh, &data->nodes[i]});
             }
         }
     }
+    if (list.empty()) {
+        std::string names;
+        for (size_t m = 0; m < data->meshes_count; ++m) names += " '" + name_of(data->meshes[m].name) + "'";
+        throw Error(src.gqc_path + ": LOD " + std::to_string(l.index) + " mesh '" + l.mesh + "' not found in " +
+                    src.gltf_path + " (meshes:" + names + ")");
+    }
+    return list;
+}
 
-    // -- Skeleton --------------------------------------------------------------
+// LOD 0 is always eligible (height 0); a later LOD without a screen height
+// (negative) gets the default one.
+void apply_default_lod_heights(std::vector<double>& lod_heights, std::vector<std::string>& warnings) {
+    static const double kDefaultHeights[grim::gmdl::kMaxLods] = {0.0, 0.25, 0.1};
+    for (size_t i = 0; i < lod_heights.size(); ++i) {
+        if (i == 0) {
+            if (lod_heights[0] > 0.0) warnings.push_back("LOD 0 screen height is ignored (always eligible)");
+            lod_heights[0] = 0.0;
+        } else if (lod_heights[i] < 0.0) {
+            lod_heights[i] = kDefaultHeights[i];
+        }
+    }
+}
+
+// Mesh instances per LOD, from the script's 'lod' statements.
+LodSources collect_lod_instances(const ModelSource& src, std::vector<std::string>& warnings) {
+    const GqcSpec& spec = src.spec;
+    LodSources lods;
+    if (spec.lods.empty()) {
+        use_all_meshes_as_lod0(src.data, lods);
+        return lods;
+    }
+    int max_index = -1;
+    for (const GqcLod& l : spec.lods) max_index = std::max(max_index, l.index);
+    const int lod_count = max_index + 1;
+    lods.instances.resize(static_cast<size_t>(lod_count));
+    lods.heights.assign(static_cast<size_t>(lod_count), -1.0);
+    for (const GqcLod& l : spec.lods) {
+        const std::vector<MeshInstance> list = instances_named(src, l);
+        auto& dst = lods.instances[static_cast<size_t>(l.index)];
+        dst.insert(dst.end(), list.begin(), list.end());
+        if (l.screen_height >= 0.0) lods.heights[static_cast<size_t>(l.index)] = l.screen_height;
+    }
+    for (size_t i = 0; i < lods.instances.size(); ++i) {
+        if (lods.instances[i].empty()) throw Error(src.gqc_path + ": LOD " + std::to_string(i) + " has no mesh");
+    }
+    apply_default_lod_heights(lods.heights, warnings);
+    return lods;
+}
+
+// The skin the model's meshes are bound to, or null for a rigid model. A model
+// has at most one.
+const cgltf_skin* find_skin(const LodSources& lods, const std::string& gltf_path) {
     const cgltf_skin* skin = nullptr;
-    for (const auto& lod : lod_instances) {
+    for (const auto& lod : lods.instances) {
         for (const MeshInstance& inst : lod) {
             if (!inst.node || !inst.node->skin) continue;
             if (skin && skin != inst.node->skin) throw Error(gltf_path + ": meshes use more than one skin");
             skin = inst.node->skin;
         }
     }
-    Skeleton skeleton;
-    const bool skinned = skin != nullptr;
-    if (skinned) skeleton = build_skeleton(skin, conv, report.warnings);
-    const Skeleton* sk = skinned ? &skeleton : nullptr;
+    return skin;
+}
 
-    // -- Geometry ----------------------------------------------------------------
-    std::vector<LodBuild> lods(lod_instances.size());
+// Builds the vertices and triangles of every LOD in engine space, one group
+// per material. A LOD without triangles is an error.
+std::vector<LodBuild> build_lod_geometry(const LodSources& sources, const ModelSource& src,
+                                         std::vector<std::string>& warnings) {
+    const Skeleton* sk = src.skinned ? &src.skeleton : nullptr;
+    std::vector<LodBuild> lods(sources.instances.size());
     for (size_t l = 0; l < lods.size(); ++l) {
-        lods[l].screen_height = lod_heights[l];
-        for (const MeshInstance& inst : lod_instances[l]) {
+        lods[l].screen_height = sources.heights[l];
+        for (const MeshInstance& inst : sources.instances[l]) {
             for (size_t p = 0; p < inst.mesh->primitives_count; ++p) {
                 const std::string what = "mesh '" + name_of(inst.mesh->name) + "' primitive " + std::to_string(p);
-                add_primitive(inst.mesh->primitives[p], inst, sk, conv, lods[l], report.warnings, what);
+                add_primitive(inst.mesh->primitives[p], inst, sk, src.conv, lods[l], warnings, what);
             }
         }
         size_t tris = 0;
         for (const Group& g : lods[l].groups) tris += g.indices.size() / 3;
         if (tris == 0) throw Error("LOD " + std::to_string(l) + " has no triangles");
     }
+    return lods;
+}
 
-    // Quantisation ranges over every vertex of every LOD.
+// Sets the header's quantisation ranges (and the bind-pose bounds) over every
+// vertex of every LOD.
+void set_quantization_ranges(const std::vector<LodBuild>& lods, grim::gmdl::Header& h) {
     DVec3 pmin(1e300, 1e300, 1e300), pmax(-1e300, -1e300, -1e300);
     double uvmin[2] = {1e300, 1e300}, uvmax[2] = {-1e300, -1e300};
     for (const LodBuild& lod : lods) {
@@ -886,9 +995,6 @@ std::vector<uint8_t> compile_model(const CompileOptions& options, CompileReport*
             }
         }
     }
-    Output out;
-    grim::gmdl::Header& h = out.header;
-    h.flags = skinned ? grim::gmdl::kFlagSkinned : 0u;
     for (int c = 0; c < 3; ++c) {
         h.pos_offset[c] = static_cast<float>(pmin[c]);
         // Round the range up so the float constants still cover the maximum.
@@ -908,8 +1014,86 @@ std::vector<uint8_t> compile_model(const CompileOptions& options, CompileReport*
         }
         h.uv_scale[c] = scale;
     }
+}
 
-    // Quantise, deduplicate and optimise each (LOD, material) group.
+// Quantises the vertices of a group with the header's ranges. *max_err grows to
+// the largest position error this causes (engine units).
+std::vector<grim::gmdl::Vertex> quantize_vertices(const Group& g, const grim::gmdl::Header& h, double* max_err) {
+    std::vector<grim::gmdl::Vertex> qv(g.vertices.size());
+    for (size_t i = 0; i < g.vertices.size(); ++i) {
+        const SrcVertex& s = g.vertices[i];
+        grim::gmdl::Vertex& q = qv[i];
+        std::memset(&q, 0, sizeof(q));
+        for (int c = 0; c < 3; ++c) {
+            q.pos[c] = quantize_u16(s.pos[c], h.pos_offset[c], h.pos_scale[c]);
+            const double deq = static_cast<double>(static_cast<float>(q.pos[c]) * (1.0f / 65535.0f) * h.pos_scale[c] +
+                                                   h.pos_offset[c]);
+            *max_err = std::max(*max_err, std::fabs(deq - s.pos[c]));
+        }
+        encode_oct(s.normal, q.normal_oct);
+        q.uv[0] = quantize_u16(s.uv[0], h.uv_offset[0], h.uv_scale[0]);
+        q.uv[1] = quantize_u16(s.uv[1], h.uv_offset[1], h.uv_scale[1]);
+        q.bones[0] = s.bones[0];
+        q.bones[1] = s.bones[1];
+        q.weights[0] = s.weights[0];
+        q.weights[1] = s.weights[1];
+    }
+    return qv;
+}
+
+// A (LOD, material) group ready for output.
+struct PackedGroup {
+    std::vector<grim::gmdl::Vertex> verts;  // unique vertices, in the order the triangles use them
+    std::vector<unsigned int> clean;        // triangle list without degenerate triangles (empty: no mesh)
+};
+
+// Merges equal quantised vertices (`qv`) of a group, drops the triangles that
+// became degenerate and orders the rest for the GPU's vertex cache.
+PackedGroup pack_group(const Group& g, const std::vector<grim::gmdl::Vertex>& qv) {
+    std::vector<unsigned int> remap(qv.size());
+    const size_t unique = meshopt_generateVertexRemap(remap.data(), g.indices.data(), g.indices.size(), qv.data(),
+                                                      qv.size(), sizeof(grim::gmdl::Vertex));
+    std::vector<grim::gmdl::Vertex> verts(unique);
+    std::vector<unsigned int> idx(g.indices.size());
+    meshopt_remapVertexBuffer(verts.data(), qv.data(), qv.size(), sizeof(grim::gmdl::Vertex), remap.data());
+    meshopt_remapIndexBuffer(idx.data(), g.indices.data(), g.indices.size(), remap.data());
+    // Drop triangles that quantisation made degenerate.
+    std::vector<unsigned int> clean;
+    clean.reserve(idx.size());
+    for (size_t k = 0; k + 2 < idx.size(); k += 3) {
+        if (idx[k] == idx[k + 1] || idx[k + 1] == idx[k + 2] || idx[k] == idx[k + 2]) continue;
+        clean.insert(clean.end(), {idx[k], idx[k + 1], idx[k + 2]});
+    }
+    if (clean.empty()) return {};
+    meshopt_optimizeVertexCache(clean.data(), clean.data(), clean.size(), verts.size());
+    const size_t used = meshopt_optimizeVertexFetch(verts.data(), clean.data(), clean.size(), verts.data(),
+                                                    verts.size(), sizeof(grim::gmdl::Vertex));
+    verts.resize(used);
+    return {std::move(verts), std::move(clean)};
+}
+
+// Appends a packed group to the output as one mesh and returns its record.
+grim::gmdl::Mesh append_mesh(const std::string& material, const PackedGroup& packed, Output& out,
+                             std::vector<std::string>& warnings) {
+    grim::gmdl::Mesh mesh{};
+    mesh.first_index = static_cast<uint32_t>(out.indices.size());
+    mesh.num_indices = static_cast<uint32_t>(packed.clean.size());
+    mesh.base_vertex = static_cast<uint32_t>(out.vertices.size());
+    mesh.num_vertices = static_cast<uint32_t>(packed.verts.size());
+    if (material.size() >= sizeof(mesh.material)) {
+        warnings.push_back("material name '" + material + "' truncated to 63 characters");
+    }
+    copy_name(mesh.material, sizeof(mesh.material), material);
+    out.meshes.push_back(mesh);
+    out.vertices.insert(out.vertices.end(), packed.verts.begin(), packed.verts.end());
+    out.indices.insert(out.indices.end(), packed.clean.begin(), packed.clean.end());
+    return mesh;
+}
+
+// Quantise, deduplicate and optimise each (LOD, material) group: one output
+// mesh per group that still has triangles, one output LOD per LOD.
+void write_meshes(const std::vector<LodBuild>& lods, Output& out, CompileReport& report) {
+    const grim::gmdl::Header& h = out.header;
     double max_err = 0.0;
     for (const auto& source_lod : lods) {
         grim::gmdl::Lod lod{};
@@ -918,57 +1102,10 @@ std::vector<uint8_t> compile_model(const CompileOptions& options, CompileReport*
         LodReport lr;
         lr.screen_height = source_lod.screen_height;
         for (const Group& g : source_lod.groups) {
-            std::vector<grim::gmdl::Vertex> qv(g.vertices.size());
-            for (size_t i = 0; i < g.vertices.size(); ++i) {
-                const SrcVertex& s = g.vertices[i];
-                grim::gmdl::Vertex& q = qv[i];
-                std::memset(&q, 0, sizeof(q));
-                for (int c = 0; c < 3; ++c) {
-                    q.pos[c] = quantize_u16(s.pos[c], h.pos_offset[c], h.pos_scale[c]);
-                    const double deq = static_cast<double>(
-                        static_cast<float>(q.pos[c]) * (1.0f / 65535.0f) * h.pos_scale[c] + h.pos_offset[c]);
-                    max_err = std::max(max_err, std::fabs(deq - s.pos[c]));
-                }
-                encode_oct(s.normal, q.normal_oct);
-                q.uv[0] = quantize_u16(s.uv[0], h.uv_offset[0], h.uv_scale[0]);
-                q.uv[1] = quantize_u16(s.uv[1], h.uv_offset[1], h.uv_scale[1]);
-                q.bones[0] = s.bones[0];
-                q.bones[1] = s.bones[1];
-                q.weights[0] = s.weights[0];
-                q.weights[1] = s.weights[1];
-            }
-            std::vector<unsigned int> remap(qv.size());
-            const size_t unique = meshopt_generateVertexRemap(remap.data(), g.indices.data(), g.indices.size(),
-                                                              qv.data(), qv.size(), sizeof(grim::gmdl::Vertex));
-            std::vector<grim::gmdl::Vertex> verts(unique);
-            std::vector<unsigned int> idx(g.indices.size());
-            meshopt_remapVertexBuffer(verts.data(), qv.data(), qv.size(), sizeof(grim::gmdl::Vertex), remap.data());
-            meshopt_remapIndexBuffer(idx.data(), g.indices.data(), g.indices.size(), remap.data());
-            // Drop triangles that quantisation made degenerate.
-            std::vector<unsigned int> clean;
-            clean.reserve(idx.size());
-            for (size_t k = 0; k + 2 < idx.size(); k += 3) {
-                if (idx[k] == idx[k + 1] || idx[k + 1] == idx[k + 2] || idx[k] == idx[k + 2]) continue;
-                clean.insert(clean.end(), {idx[k], idx[k + 1], idx[k + 2]});
-            }
-            if (clean.empty()) continue;
-            meshopt_optimizeVertexCache(clean.data(), clean.data(), clean.size(), verts.size());
-            const size_t used = meshopt_optimizeVertexFetch(verts.data(), clean.data(), clean.size(), verts.data(),
-                                                            verts.size(), sizeof(grim::gmdl::Vertex));
-            verts.resize(used);
-
-            grim::gmdl::Mesh mesh{};
-            mesh.first_index = static_cast<uint32_t>(out.indices.size());
-            mesh.num_indices = static_cast<uint32_t>(clean.size());
-            mesh.base_vertex = static_cast<uint32_t>(out.vertices.size());
-            mesh.num_vertices = static_cast<uint32_t>(verts.size());
-            if (g.material.size() >= sizeof(mesh.material)) {
-                report.warnings.push_back("material name '" + g.material + "' truncated to 63 characters");
-            }
-            copy_name(mesh.material, sizeof(mesh.material), g.material);
-            out.meshes.push_back(mesh);
-            out.vertices.insert(out.vertices.end(), verts.begin(), verts.end());
-            out.indices.insert(out.indices.end(), clean.begin(), clean.end());
+            const std::vector<grim::gmdl::Vertex> qv = quantize_vertices(g, h, &max_err);
+            const PackedGroup packed = pack_group(g, qv);
+            if (packed.clean.empty()) continue;
+            const grim::gmdl::Mesh mesh = append_mesh(g.material, packed, out, report.warnings);
             lr.meshes++;
             lr.vertices += mesh.num_vertices;
             lr.triangles += mesh.num_indices / 3;
@@ -978,8 +1115,10 @@ std::vector<uint8_t> compile_model(const CompileOptions& options, CompileReport*
         report.lods.push_back(lr);
     }
     report.max_position_error = max_err;
+}
 
-    // -- Bones -----------------------------------------------------------------
+// One output bone per skeleton bone: name, parent, local bind pose, inverse bind matrix.
+void write_bones(const Skeleton& skeleton, Output& out) {
     for (const BoneInfo& b : skeleton.bones) {
         grim::gmdl::Bone gb{};
         copy_name(gb.name, sizeof(gb.name), b.name);
@@ -999,151 +1138,201 @@ std::vector<uint8_t> compile_model(const CompileOptions& options, CompileReport*
         }
         out.bones.push_back(gb);
     }
+}
 
-    // -- Animations ---------------------------------------------------------------
-    if (!spec.anims.empty() && !skinned) throw Error(options.gqc_path + ": animations need a skinned model");
-    for (const GqcAnim& ga : spec.anims) {
-        if (ga.name.size() >= sizeof(grim::gmdl::Anim::name)) throw Error("animation name '" + ga.name + "' too long");
-        const cgltf_animation* anim = find_animation(data, ga.name);
-        if (!anim) {
-            std::string names;
-            for (size_t i = 0; i < data->animations_count; ++i) names += " '" + name_of(data->animations[i].name) + "'";
-            throw Error(options.gqc_path + ": animation '" + ga.name + "' not found in " + gltf_path +
-                        " (have:" + names + ")");
-        }
-        std::vector<Channel> channels;
-        double duration = 0.0;
-        bool warned_node = false;
-        for (size_t c = 0; c < anim->channels_count; ++c) {
-            const cgltf_animation_channel& ch = anim->channels[c];
-            if (!ch.target_node || !ch.sampler) continue;
-            const int bone = skeleton.bone_of_node(ch.target_node);
-            if (ch.target_path == cgltf_animation_path_type_weights) continue;  // morph targets unsupported
-            if (bone < 0) {
-                if (!warned_node) {
-                    report.warnings.push_back("animation '" + ga.name + "': channels on non-joint node '" +
-                                              name_of(ch.target_node->name) + "' ignored");
-                }
-                warned_node = true;
-                continue;
-            }
-            Channel channel;
-            channel.bone = bone;
-            channel.path = ch.target_path;
-            channel.interp = ch.sampler->interpolation;
-            channel.comps = ch.target_path == cgltf_animation_path_type_rotation ? 4 : 3;
-            const std::string what = "animation '" + ga.name + "' channel " + std::to_string(c);
-            channel.times = read_floats(ch.sampler->input, 1, what + " input");
-            channel.values = read_floats(ch.sampler->output, static_cast<size_t>(channel.comps), what + " output");
-            if (channel.times.empty()) continue;
-            for (size_t k = 1; k < channel.times.size(); ++k) {
-                if (channel.times[k] < channel.times[k - 1]) throw Error(what + ": key times are not increasing");
-            }
-            const size_t stride = channel.interp == cgltf_interpolation_type_cubic_spline ? 3 : 1;
-            if (channel.values.size() != channel.times.size() * stride * static_cast<size_t>(channel.comps)) {
-                throw Error(what + ": output count does not match its input");
-            }
-            duration = std::max(duration, channel.times.back());
-            channels.push_back(std::move(channel));
-        }
-        const double steps = std::ceil(duration * fps - 1e-3);  // float key times: tolerate 1/1000 frame
-        if (steps > 100000.0) throw Error("animation '" + ga.name + "' is too long");
-        const uint32_t frames = duration > 0.0 ? static_cast<uint32_t>(std::max(1.0, steps)) + 1u : 1u;
+// The channels of one glTF clip that move bones, and the time of its last key.
+struct ClipSource {
+    std::vector<Channel> channels;
+    double duration = 0.0;
+};
 
-        grim::gmdl::Anim ganim{};
-        copy_name(ganim.name, sizeof(ganim.name), ga.name);
-        ganim.num_frames = frames;
-        ganim.fps = static_cast<float>(fps);
-        ganim.flags = ga.loop ? grim::gmdl::kAnimLoop : 0u;
-        ganim.data_offset = static_cast<uint32_t>(out.keys.size() * sizeof(grim::gmdl::AnimKey));
-        bool warned_scale = false;
-        for (uint32_t f = 0; f < frames; ++f) {
-            const double t = std::min(static_cast<double>(f) / fps, duration);
-            for (size_t b = 0; b < skeleton.bones.size(); ++b) {
-                const BoneInfo& bone = skeleton.bones[b];
-                DVec3 tr, sc;
-                DQuat rot;
-                node_rest_trs(bone.node, &tr, &rot, &sc);
-                for (const Channel& ch : channels) {
-                    if (ch.bone != static_cast<int>(b)) continue;
-                    double v[4] = {0, 0, 0, 1};
-                    ch.sample(t, v);
-                    if (ch.path == cgltf_animation_path_type_translation) {
-                        tr = DVec3(v[0], v[1], v[2]);
-                    } else if (ch.path == cgltf_animation_path_type_rotation) {
-                        rot = normalize(DQuat(v[0], v[1], v[2], v[3]));
-                    } else if (ch.path == cgltf_animation_path_type_scale) {
-                        sc = DVec3(v[0], v[1], v[2]);
-                    }
-                }
-                DVec3 et, es;
-                DQuat er;
-                bone_local_engine(bone, conv, tr, rot, sc, &et, &er, &es);
-                if (!warned_scale && length(es - bone.s) > 1e-3 * std::max(1.0, length(bone.s))) {
-                    report.warnings.push_back("animation '" + ga.name + "': animated scale on '" + bone.name +
-                                              "' is not supported (bind scale used)");
-                    warned_scale = true;
-                }
-                er = normalize(er);
-                if (er.w < 0.0) er = DQuat(-er.x, -er.y, -er.z, -er.w);  // sign-normalise
-                grim::gmdl::AnimKey key{};
-                key.translation[0] = static_cast<float>(et.x);
-                key.translation[1] = static_cast<float>(et.y);
-                key.translation[2] = static_cast<float>(et.z);
-                key.rotation[0] = snorm16(er.x);
-                key.rotation[1] = snorm16(er.y);
-                key.rotation[2] = snorm16(er.z);
-                key.rotation[3] = snorm16(er.w);
-                out.keys.push_back(key);
+// Reads the channels of glTF clip `anim` (morph-target channels and channels on
+// nodes that are not joints are skipped).
+ClipSource read_clip(const cgltf_animation* anim, const std::string& anim_name, const Skeleton& skeleton,
+                     std::vector<std::string>& warnings) {
+    ClipSource clip;
+    bool warned_node = false;
+    for (size_t c = 0; c < anim->channels_count; ++c) {
+        const cgltf_animation_channel& ch = anim->channels[c];
+        if (!ch.target_node || !ch.sampler) continue;
+        const int bone = skeleton.bone_of_node(ch.target_node);
+        if (ch.target_path == cgltf_animation_path_type_weights) continue;  // morph targets unsupported
+        if (bone < 0) {
+            if (!warned_node) {
+                warnings.push_back("animation '" + anim_name + "': channels on non-joint node '" +
+                                   name_of(ch.target_node->name) + "' ignored");
             }
+            warned_node = true;
+            continue;
         }
-        out.anims.push_back(ganim);
-        AnimReport ar;
-        ar.name = ga.name;
-        ar.frames = frames;
-        ar.duration = frames > 1 ? static_cast<double>(frames - 1) / fps : 0.0;
-        ar.source_duration = duration;
-        ar.loop = ga.loop;
-        report.anims.push_back(ar);
+        Channel channel;
+        channel.bone = bone;
+        channel.path = ch.target_path;
+        channel.interp = ch.sampler->interpolation;
+        channel.comps = ch.target_path == cgltf_animation_path_type_rotation ? 4 : 3;
+        const std::string what = "animation '" + anim_name + "' channel " + std::to_string(c);
+        channel.times = read_floats(ch.sampler->input, 1, what + " input");
+        channel.values = read_floats(ch.sampler->output, static_cast<size_t>(channel.comps), what + " output");
+        if (channel.times.empty()) continue;
+        for (size_t k = 1; k < channel.times.size(); ++k) {
+            if (channel.times[k] < channel.times[k - 1]) throw Error(what + ": key times are not increasing");
+        }
+        const size_t stride = channel.interp == cgltf_interpolation_type_cubic_spline ? 3 : 1;
+        if (channel.values.size() != channel.times.size() * stride * static_cast<size_t>(channel.comps)) {
+            throw Error(what + ": output count does not match its input");
+        }
+        clip.duration = std::max(clip.duration, channel.times.back());
+        clip.channels.push_back(std::move(channel));
     }
+    return clip;
+}
 
-    // -- Hit boxes and attachments -----------------------------------------------
-    // Resolves a bone name to (bone index or kModelOriginBone, model-space
-    // bind origin, model-space bind rotation, inverse bind).
-    struct BoneRef {
-        uint32_t index = grim::kModelOriginBone;
-        DVec3 origin;
-        DQuat rotation;
-        DAffine inv_bind;  // model -> bone space (identity for the origin)
-    };
-    auto resolve_bone = [&](const std::string& name, int line) -> BoneRef {
-        BoneRef ref;
-        if (skinned) {
-            const int b = skeleton.find(name);
-            if (b < 0) {
-                throw Error(options.gqc_path + ":" + std::to_string(line) + ": unknown bone '" + name + "'");
+// Replaces the parts of bone `b`'s local glTF transform that the clip animates
+// by their values at time `t`.
+void apply_channels(const std::vector<Channel>& channels, size_t b, double t, DVec3* tr, DQuat* rot, DVec3* sc) {
+    for (const Channel& ch : channels) {
+        if (ch.bone != static_cast<int>(b)) continue;
+        double v[4] = {0, 0, 0, 1};
+        ch.sample(t, v);
+        if (ch.path == cgltf_animation_path_type_translation) {
+            *tr = DVec3(v[0], v[1], v[2]);
+        } else if (ch.path == cgltf_animation_path_type_rotation) {
+            *rot = normalize(DQuat(v[0], v[1], v[2], v[3]));
+        } else if (ch.path == cgltf_animation_path_type_scale) {
+            *sc = DVec3(v[0], v[1], v[2]);
+        }
+    }
+}
+
+// An animation key from an engine-space local translation and rotation.
+grim::gmdl::AnimKey make_key(DVec3 et, DQuat er) {
+    er = normalize(er);
+    if (er.w < 0.0) er = DQuat(-er.x, -er.y, -er.z, -er.w);  // sign-normalise
+    grim::gmdl::AnimKey key{};
+    key.translation[0] = static_cast<float>(et.x);
+    key.translation[1] = static_cast<float>(et.y);
+    key.translation[2] = static_cast<float>(et.z);
+    key.rotation[0] = snorm16(er.x);
+    key.rotation[1] = snorm16(er.y);
+    key.rotation[2] = snorm16(er.z);
+    key.rotation[3] = snorm16(er.w);
+    return key;
+}
+
+// Samples `frames` frames of a clip at the script's fps and appends one key per
+// bone per frame to out.keys.
+void sample_clip(const ModelSource& src, const std::string& anim_name, const ClipSource& clip, uint32_t frames,
+                 Output& out, std::vector<std::string>& warnings) {
+    const Skeleton& skeleton = src.skeleton;
+    const double fps = src.spec.fps;
+    bool warned_scale = false;
+    for (uint32_t f = 0; f < frames; ++f) {
+        const double t = std::min(static_cast<double>(f) / fps, clip.duration);
+        for (size_t b = 0; b < skeleton.bones.size(); ++b) {
+            const BoneInfo& bone = skeleton.bones[b];
+            DVec3 tr, sc;
+            DQuat rot;
+            node_rest_trs(bone.node, &tr, &rot, &sc);
+            apply_channels(clip.channels, b, t, &tr, &rot, &sc);
+            DVec3 et, es;
+            DQuat er;
+            bone_local_engine(bone, src.conv, tr, rot, sc, &et, &er, &es);
+            if (!warned_scale && length(es - bone.s) > 1e-3 * std::max(1.0, length(bone.s))) {
+                warnings.push_back("animation '" + anim_name + "': animated scale on '" + bone.name +
+                                   "' is not supported (bind scale used)");
+                warned_scale = true;
             }
-            const BoneInfo& bone = skeleton.bones[static_cast<size_t>(b)];
-            ref.index = static_cast<uint32_t>(b);
-            ref.origin = bone.model_bind.translation_part();
-            DVec3 t, s;
-            decompose(bone.model_bind, &t, &ref.rotation, &s);
-            ref.inv_bind = bone.inv_bind;
+            out.keys.push_back(make_key(et, er));
+        }
+    }
+}
+
+// Exports one clip the script lists: finds it in the glTF, reads its channels
+// and samples them into keys.
+void write_animation(const ModelSource& src, const GqcAnim& ga, Output& out, CompileReport& report) {
+    const cgltf_data* data = src.data;
+    const double fps = src.spec.fps;
+    if (ga.name.size() >= sizeof(grim::gmdl::Anim::name)) throw Error("animation name '" + ga.name + "' too long");
+    const cgltf_animation* anim = find_animation(data, ga.name);
+    if (!anim) {
+        std::string names;
+        for (size_t i = 0; i < data->animations_count; ++i) names += " '" + name_of(data->animations[i].name) + "'";
+        throw Error(src.gqc_path + ": animation '" + ga.name + "' not found in " + src.gltf_path + " (have:" + names +
+                    ")");
+    }
+    const ClipSource clip = read_clip(anim, ga.name, src.skeleton, report.warnings);
+    const double duration = clip.duration;
+    const double steps = std::ceil(duration * fps - 1e-3);  // float key times: tolerate 1/1000 frame
+    if (steps > 100000.0) throw Error("animation '" + ga.name + "' is too long");
+    const uint32_t frames = duration > 0.0 ? static_cast<uint32_t>(std::max(1.0, steps)) + 1u : 1u;
+
+    grim::gmdl::Anim ganim{};
+    copy_name(ganim.name, sizeof(ganim.name), ga.name);
+    ganim.num_frames = frames;
+    ganim.fps = static_cast<float>(fps);
+    ganim.flags = ga.loop ? grim::gmdl::kAnimLoop : 0u;
+    ganim.data_offset = static_cast<uint32_t>(out.keys.size() * sizeof(grim::gmdl::AnimKey));
+    sample_clip(src, ga.name, clip, frames, out, report.warnings);
+    out.anims.push_back(ganim);
+    AnimReport ar;
+    ar.name = ga.name;
+    ar.frames = frames;
+    ar.duration = frames > 1 ? static_cast<double>(frames - 1) / fps : 0.0;
+    ar.source_duration = duration;
+    ar.loop = ga.loop;
+    report.anims.push_back(ar);
+}
+
+// Exports the clips the script lists, in its order. Clips need a skeleton.
+void write_animations(const ModelSource& src, Output& out, CompileReport& report) {
+    if (!src.spec.anims.empty() && !src.skinned) throw Error(src.gqc_path + ": animations need a skinned model");
+    for (const GqcAnim& ga : src.spec.anims) write_animation(src, ga, out, report);
+}
+
+// What a hit box or attachment is relative to: a bone index or
+// kModelOriginBone, with the model-space bind origin, the model-space bind
+// rotation and the inverse bind.
+struct BoneRef {
+    uint32_t index = grim::kModelOriginBone;
+    DVec3 origin;
+    DQuat rotation;
+    DAffine inv_bind;  // model -> bone space (identity for the origin)
+};
+
+// Resolves a bone name from line `line` of the script. On a rigid model the
+// name is a node's, or 'root'/'origin' for the model origin.
+BoneRef resolve_bone(const ModelSource& src, const std::string& name, int line) {
+    const cgltf_data* data = src.data;
+    BoneRef ref;
+    if (src.skinned) {
+        const int b = src.skeleton.find(name);
+        if (b < 0) {
+            throw Error(src.gqc_path + ":" + std::to_string(line) + ": unknown bone '" + name + "'");
+        }
+        const BoneInfo& bone = src.skeleton.bones[static_cast<size_t>(b)];
+        ref.index = static_cast<uint32_t>(b);
+        ref.origin = bone.model_bind.translation_part();
+        DVec3 t, s;
+        decompose(bone.model_bind, &t, &ref.rotation, &s);
+        ref.inv_bind = bone.inv_bind;
+        return ref;
+    }
+    // Rigid model: a node name places the reference at that node's origin.
+    for (size_t i = 0; i < data->nodes_count; ++i) {
+        if (name_of(data->nodes[i].name) == name) {
+            ref.origin = src.conv.point(node_world(&data->nodes[i]).translation_part());
             return ref;
         }
-        // Rigid model: a node name places the reference at that node's origin.
-        for (size_t i = 0; i < data->nodes_count; ++i) {
-            if (name_of(data->nodes[i].name) == name) {
-                ref.origin = conv.point(node_world(&data->nodes[i]).translation_part());
-                return ref;
-            }
-        }
-        if (name == "root" || name == "origin") return ref;
-        throw Error(options.gqc_path + ":" + std::to_string(line) + ": unknown node '" + name + "'");
-    };
+    }
+    if (name == "root" || name == "origin") return ref;
+    throw Error(src.gqc_path + ":" + std::to_string(line) + ": unknown node '" + name + "'");
+}
 
-    for (const GqcHitbox& hb : spec.hitboxes) {
-        const BoneRef ref = resolve_bone(hb.bone, hb.line);
+// Converts the script's hit boxes (model-space boxes at the bind pose, relative
+// to the bone's origin) to boxes in bone space.
+void write_hitboxes(const ModelSource& src, Output& out, std::vector<std::string>& warnings) {
+    for (const GqcHitbox& hb : src.spec.hitboxes) {
+        const BoneRef ref = resolve_bone(src, hb.bone, hb.line);
         DVec3 lo(1e300, 1e300, 1e300), hi(-1e300, -1e300, -1e300);
         for (int corner = 0; corner < 8; ++corner) {
             const DVec3 c((corner & 1) ? hb.maxs.x : hb.mins.x, (corner & 2) ? hb.maxs.y : hb.mins.y,
@@ -1160,10 +1349,10 @@ std::vector<uint8_t> compile_model(const CompileOptions& options, CompileReport*
         const double det = std::fabs(ref.inv_bind.det3());
         if (vol_in > 0.0 && det > 0.0 && vol_out / det > vol_in * 1.3) {
             std::ostringstream w;
-            w << options.gqc_path << ":" << hb.line << ": hitbox on '" << hb.bone << "' grows by "
+            w << src.gqc_path << ":" << hb.line << ": hitbox on '" << hb.bone << "' grows by "
               << static_cast<int>((vol_out / det / vol_in - 1.0) * 100.0)
               << "% when converted to bone space (bone is rotated at bind)";
-            report.warnings.push_back(w.str());
+            warnings.push_back(w.str());
         }
         grim::gmdl::Hitbox g{};
         g.bone = ref.index;
@@ -1174,9 +1363,13 @@ std::vector<uint8_t> compile_model(const CompileOptions& options, CompileReport*
         }
         out.hitboxes.push_back(g);
     }
+}
 
-    for (const GqcAttachment& at : spec.attachments) {
-        const BoneRef ref = resolve_bone(at.bone, at.line);
+// Converts the script's attachments (model-space offset and angles at the bind
+// pose) to a translation and rotation in bone space.
+void write_attachments(const ModelSource& src, Output& out) {
+    for (const GqcAttachment& at : src.spec.attachments) {
+        const BoneRef ref = resolve_bone(src, at.bone, at.line);
         DQuat model_rot;
         if (at.has_angles) {
             const grim::Quat q = grim::angles_to_quat(grim::Angles{
@@ -1197,19 +1390,23 @@ std::vector<uint8_t> compile_model(const CompileOptions& options, CompileReport*
         g.rotation[3] = static_cast<float>(r.w);
         out.attachments.push_back(g);
     }
+}
 
-    // -- Events ---------------------------------------------------------------------
+// Binds the script's events to the exported clips (out.anims) and sorts them
+// by clip, then frame.
+void write_events(const ModelSource& src, Output& out) {
+    const GqcSpec& spec = src.spec;
     for (const GqcEvent& ev : spec.events) {
         int anim = -1;
         for (size_t i = 0; i < spec.anims.size(); ++i) {
             if (spec.anims[i].name == ev.anim) anim = static_cast<int>(i);
         }
         if (anim < 0) {
-            throw Error(options.gqc_path + ":" + std::to_string(ev.line) + ": event on animation '" + ev.anim +
+            throw Error(src.gqc_path + ":" + std::to_string(ev.line) + ": event on animation '" + ev.anim +
                         "' which is not exported");
         }
         if (ev.frame >= out.anims[static_cast<size_t>(anim)].num_frames) {
-            throw Error(options.gqc_path + ":" + std::to_string(ev.line) + ": event frame " + std::to_string(ev.frame) +
+            throw Error(src.gqc_path + ":" + std::to_string(ev.line) + ": event frame " + std::to_string(ev.frame) +
                         " beyond the end of '" + ev.anim + "' (" +
                         std::to_string(out.anims[static_cast<size_t>(anim)].num_frames) + " frames)");
         }
@@ -1222,36 +1419,50 @@ std::vector<uint8_t> compile_model(const CompileOptions& options, CompileReport*
     std::stable_sort(out.events.begin(), out.events.end(), [](const grim::gmdl::Event& a, const grim::gmdl::Event& b) {
         return a.anim < b.anim || (a.anim == b.anim && a.frame < b.frame);
     });
+}
 
-    // -- Serialise, validate with the runtime, compute animated bounds -----------
-    std::vector<uint8_t> bytes = serialize(out);
-    grim::Model model;
+// Loads compiled bytes with the runtime loader, which validates them. A failure
+// is a bug in the compiler, not in the input.
+void load_output(const std::vector<uint8_t>& bytes, grim::Model& model) {
     if (grim::Status st = model.load(std::span<const uint8_t>(bytes.data(), bytes.size()), grim::MemTag::Tools); !st) {
         throw Error(std::string("internal error: output fails validation: ") + st.error().message);
     }
-    grim::Bounds bind_bounds;
-    for (const grim::gmdl::Vertex& v : model.vertices()) bind_bounds.add_point(model.vertex_position(v));
-    grim::Bounds bounds = bind_bounds;
-    if (skinned && model.anim_count() > 0) {
-        grim::Pose pose;
-        grim::Mat4 bone_m[grim::kMaxBones];
-        grim::SkinMatrix skin_m[grim::kMaxBones];
-        for (uint32_t a = 0; a < model.anim_count(); ++a) {
-            const grim::gmdl::Anim& anim = model.anim(a);
-            for (uint32_t f = 0; f < anim.num_frames; ++f) {
-                grim::sample_anim(model, a, static_cast<float>(f) / anim.fps, false, pose);
-                grim::compute_model_space(model, pose, bone_m);
-                grim::compute_skin_matrices(model, bone_m, skin_m);
-                for (const grim::gmdl::Vertex& v : model.vertices()) {
-                    const grim::Vec3 p = model.vertex_position(v);
-                    const grim::Vec3 p0 = grim::skin_transform_point(skin_m[v.bones[0]], p);
-                    const grim::Vec3 p1 = grim::skin_transform_point(skin_m[v.bones[1]], p);
-                    const float w0 = static_cast<float>(v.weights[0]) / 255.0f;
-                    bounds.add_point(p0 * w0 + p1 * (1.0f - w0));
-                }
+}
+
+// Grows `bounds` to cover every vertex in every frame of every clip, skinned
+// the way the runtime does it.
+void add_animated_bounds(const grim::Model& model, grim::Bounds& bounds) {
+    grim::Pose pose;
+    grim::Mat4 bone_m[grim::kMaxBones];
+    grim::SkinMatrix skin_m[grim::kMaxBones];
+    for (uint32_t a = 0; a < model.anim_count(); ++a) {
+        const grim::gmdl::Anim& anim = model.anim(a);
+        for (uint32_t f = 0; f < anim.num_frames; ++f) {
+            grim::sample_anim(model, a, static_cast<float>(f) / anim.fps, false, pose);
+            grim::compute_model_space(model, pose, bone_m);
+            grim::compute_skin_matrices(model, bone_m, skin_m);
+            for (const grim::gmdl::Vertex& v : model.vertices()) {
+                const grim::Vec3 p = model.vertex_position(v);
+                const grim::Vec3 p0 = grim::skin_transform_point(skin_m[v.bones[0]], p);
+                const grim::Vec3 p1 = grim::skin_transform_point(skin_m[v.bones[1]], p);
+                const float w0 = static_cast<float>(v.weights[0]) / 255.0f;
+                bounds.add_point(p0 * w0 + p1 * (1.0f - w0));
             }
         }
     }
+}
+
+// Serialises the output and validates it with the runtime loader. The header's
+// bounds are then replaced by bounds over the bind pose and every animation
+// frame, and the result is validated again.
+std::vector<uint8_t> serialize_with_bounds(Output& out, bool skinned, CompileReport& report) {
+    std::vector<uint8_t> bytes = serialize(out);
+    grim::Model model;
+    load_output(bytes, model);
+    grim::Bounds bind_bounds;
+    for (const grim::gmdl::Vertex& v : model.vertices()) bind_bounds.add_point(model.vertex_position(v));
+    grim::Bounds bounds = bind_bounds;
+    if (skinned && model.anim_count() > 0) add_animated_bounds(model, bounds);
     grim::gmdl::Header& hh = out.header;
     for (int c = 0; c < 3; ++c) {
         hh.bounds_min[c] = bounds.mins[static_cast<size_t>(c)];
@@ -1262,14 +1473,52 @@ std::vector<uint8_t> compile_model(const CompileOptions& options, CompileReport*
         report.bind_bounds_max[c] = bind_bounds.maxs[static_cast<size_t>(c)];
     }
     std::memcpy(bytes.data(), &hh, sizeof(hh));
-    if (grim::Status st = model.load(std::span<const uint8_t>(bytes.data(), bytes.size()), grim::MemTag::Tools); !st) {
-        throw Error(std::string("internal error: output fails validation: ") + st.error().message);
-    }
+    load_output(bytes, model);
+    return bytes;
+}
+
+}  // namespace
+
+// ---------------------------------------------------------------------------
+// compile_model
+// ---------------------------------------------------------------------------
+
+std::vector<uint8_t> compile_model(const CompileOptions& options, CompileReport* report_out) {
+    CompileReport report;
+    ModelSource src;
+    src.gqc_path = options.gqc_path;
+    src.spec = parse_gqc(read_text_file(options.gqc_path), options.gqc_path);
+    report.warnings = src.spec.warnings;
+    report.model_name = src.spec.name.empty() ? fsys::path(options.gqc_path).stem().string() : src.spec.name;
+    src.gltf_path = resolve_source(options, src.spec);
+    report.gltf_path = src.gltf_path;
+
+    GltfFile gltf;
+    load_gltf(src.gltf_path, gltf);
+    src.data = gltf.data;
+    src.conv = AxisConv{src.spec.scale};
+
+    const LodSources lod_sources = collect_lod_instances(src, report.warnings);
+    const cgltf_skin* skin = find_skin(lod_sources, src.gltf_path);
+    src.skinned = skin != nullptr;
+    if (src.skinned) src.skeleton = build_skeleton(skin, src.conv, report.warnings);
+    const std::vector<LodBuild> lods = build_lod_geometry(lod_sources, src, report.warnings);
+
+    Output out;
+    out.header.flags = src.skinned ? grim::gmdl::kFlagSkinned : 0u;
+    set_quantization_ranges(lods, out.header);
+    write_meshes(lods, out, report);
+    write_bones(src.skeleton, out);
+    write_animations(src, out, report);
+    write_hitboxes(src, out, report.warnings);
+    write_attachments(src, out);
+    write_events(src, out);
+    std::vector<uint8_t> bytes = serialize_with_bounds(out, src.skinned, report);
 
     report.bones = static_cast<uint32_t>(out.bones.size());
-    report.vertices = hh.num_vertices;
-    report.indices = hh.num_indices;
-    report.index_size = hh.index_size;
+    report.vertices = out.header.num_vertices;
+    report.indices = out.header.num_indices;
+    report.index_size = out.header.index_size;
     report.hitboxes = static_cast<uint32_t>(out.hitboxes.size());
     report.attachments = static_cast<uint32_t>(out.attachments.size());
     report.events = static_cast<uint32_t>(out.events.size());
