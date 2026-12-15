@@ -20,6 +20,7 @@ HUD). Everything here is client-only and main-thread only unless stated.
 | `engine/render/draw2d.h` | 2D batcher: canvas modes, rects, lines, images, text |
 | `engine/render/font.h` | TTF baking (stb_truetype), built-in font, UTF-8, colour codes |
 | `engine/render/console_draw.h` | `ConsoleOverlay` (drop-down console drawing) |
+| `engine/render/console_host.h` | `ConsoleHost` (console front end: platform events onto the console model and overlay) |
 | `engine/render/debug_draw.h` | world-space debug lines (`debug_line/box/axes/grid/circle`) |
 | `shaders/*.glsl` | sokol-shdc annotated GLSL; generated headers in `engine/render/shaders_gen/` |
 | `tools/gen_shaders.py` | regenerates every shader header (`--check` for CI) |
@@ -308,12 +309,16 @@ its engine-space direction into the cube lookup vector). Other flags:
   wrapping, scrollback with a "more below" marker, blinking cursor, version
   string. It records 2D; register it as a Main stage at
   `kRenderStageConsole`.
-* Input routing lives in `apps/spellstrike/app_console.cpp` (≈200 lines, made
-  to be lifted into `game/client`): backquote toggles (scancode-based, every
-  layout), ENTER/TAB/history/word editing/PGUP/PGDN/wheel/CTRL+V/ESC; it
-  swallows the text event of the toggle key, releases held binds when opening
-  and turns SDL text input on only while open. `app_binds.cpp` is a minimal
-  Quake bind table (`bind`, `unbind`, `unbindall`, `bindlist`, `+cmd`/`-cmd`).
+* Input routing lives in `ConsoleHost` (`engine/render/console_host.cpp`,
+  ≈200 lines, one front end for the client and modelview): backquote toggles
+  (scancode-based, every layout),
+  ENTER/TAB/history/word editing/PGUP/PGDN/wheel/CTRL+V/ESC; it swallows the
+  text event of the toggle key, calls the application's `set_on_open` hook
+  when opening (the client releases held binds there) and turns SDL text
+  input on only while open. It registers the "console" stage and the
+  `toggleconsole` / `clear` commands; `console_host()` returns the running
+  one. `apps/spellstrike/app_binds.cpp` is a minimal Quake bind table (`bind`,
+  `unbind`, `unbindall`, `bindlist`, `+cmd`/`-cmd`).
 * `debug_line/box/cross/axes/grid/circle(…, DEBUG_NO_DEPTH)`: world-space
   lines drawn at order 950 with the frame's view (16384 lines per depth mode
   per frame). Axes: +X red, +Y green, +Z blue.

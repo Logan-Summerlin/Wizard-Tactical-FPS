@@ -34,7 +34,6 @@
 #include <cstdlib>
 
 #include "apps/spellstrike/app_binds.h"
-#include "apps/spellstrike/app_console.h"
 #include "apps/spellstrike/app_scene.h"
 #include "engine/audio/audio.h"
 #include "engine/core/cmd.h"
@@ -49,6 +48,7 @@
 #include "engine/fs/fs.h"
 #include "engine/fs/fs_project.h"
 #include "engine/platform/platform.h"
+#include "engine/render/console_host.h"
 #include "engine/render/font.h"
 #include "engine/render/render.h"
 #include "engine/render/scene.h"
@@ -303,7 +303,7 @@ bool create_window_and_renderer() {
 // Fonts: the console font at its pixel size, the Classic HUD pixel font.
 // Gives the console its overlay, starts the title scene and returns the two
 // fonts for the game client.
-app::SceneFonts init_fonts_and_title_scene(app::AppConsole* console) {
+app::SceneFonts init_fonts_and_title_scene(ConsoleHost* console) {
     const f32 con_size = con_font_size.f();
     FontHandle con_font = font_load("fonts/ShareTechMono-Regular.ttf", con_size);
     FontHandle classic_font = font_load("fonts/PressStart2P-Regular.ttf", 8.0f, FONT_PIXEL);
@@ -385,7 +385,7 @@ struct FrameLoop {
 
 // OS events and input: the console sees every event first, then the binds
 // and mouse look. Also switches relative mouse mode to what the game wants.
-void pump_events(app::AppConsole* console, bool* relative) {
+void pump_events(ConsoleHost* console, bool* relative) {
     Event e;
     while (platform_poll_event(&e)) {
         switch (e.type) {
@@ -447,7 +447,7 @@ void smooth_frame_time(FrameLoop* loop, f64 dt) {
 }
 
 // One frame: input, console commands, simulation, drawing, frame pacing.
-void run_frame(app::AppConsole* console, FrameLoop* loop, FrameTimes* bench) {
+void run_frame(ConsoleHost* console, FrameLoop* loop, FrameTimes* bench) {
     const f64 frame_start = time_seconds();
     const f64 dt = frame_start - loop->last_time;
     loop->last_time = frame_start;
@@ -477,7 +477,7 @@ void run_frame(app::AppConsole* console, FrameLoop* loop, FrameTimes* bench) {
 
 // --- main loop (PROJECT_PLAN 5.4) ----------------------------------------
 // Runs frames until something asks to quit.
-void run_frames(app::AppConsole* console, FrameTimes* bench) {
+void run_frames(ConsoleHost* console, FrameTimes* bench) {
     FrameLoop loop;
     loop.last_time = time_seconds();
     while (!g_quit) run_frame(console, &loop, bench);
@@ -486,7 +486,7 @@ void run_frames(app::AppConsole* console, FrameTimes* bench) {
 // --- shutdown ---------------------------------------------------------------
 // Saves the settings, shuts every subsystem down (each one before the ones it
 // uses) and returns the process exit code.
-int shutdown_client(app::AppConsole* console, FrameTimes* bench) {
+int shutdown_client(ConsoleHost* console, FrameTimes* bench) {
     log_info("shutting down");
     write_config();
     mem_free(bench->samples);
@@ -518,8 +518,9 @@ int main(int argc, char** argv) {
     }
 
     // The console scrollback first, so every start-up message is captured.
-    app::AppConsole console;
+    ConsoleHost console;
     console.init_buffer();
+    console.set_on_open(app::binds_release_all);  // keys held for gameplay must not stick
 
     if (!init_platform()) return 1;
     if (!mount_game_data()) return 1;
