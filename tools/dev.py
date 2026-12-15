@@ -104,6 +104,9 @@ PROJECTS = (
     Project("spellstrike", "content/game.gdf", "content/defs/entities.gdf",
             fgd="editor/trenchbroom/spellstrike.fgd", catalogue="docs/design/entity-catalogue.md",
             maps=("content/maps/*.map", "tests/data/maps/*.map", "tests/data/maps/render/*.map")),
+    # The engine-only example project (examples/sandbox/README.md).
+    Project("sandbox", "examples/sandbox/content/game.gdf", "examples/sandbox/content/defs/entities.gdf",
+            fgd="examples/sandbox/editor/sandbox.fgd", maps=("examples/sandbox/content/maps/*.map",)),
 )
 
 

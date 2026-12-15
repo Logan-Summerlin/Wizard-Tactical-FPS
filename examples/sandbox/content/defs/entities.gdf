@@ -1,0 +1,58 @@
+// entities.gdf -- entity schema of the Grimoire sandbox example
+// (engine/core/entity_schema.h, docs/design/entity-schema.md).
+//
+// A project's own entity set: nothing here comes from SPELLSTRIKE. The
+// sandbox spawn table (examples/sandbox/code/sandbox_world.cpp) handles
+// exactly these classes; tests/unit/sandbox checks it.
+
+schema 1
+
+note "sandbox.fgd -- Grimoire sandbox example entities (Valve FGD syntax)"
+
+section "World"
+
+class worldspawn solid {
+    help        "World"
+    field message string { label "Map title" }
+    field _minlight integer {
+        label   "Minimum light"
+        default 0
+        min     0
+        max     255
+        help    "Light floor for every surface (ericw-tools)."
+    }
+    field mapversion integer {
+        label   "Map format version"
+        hidden  true
+    }
+}
+
+section "Game"
+
+class info_player_start point {
+    size        -16 -16 -24 16 16 24
+    color       80 255 80
+    help        "Where the runner starts (origin = hull centre)."
+    field angle integer { label "Yaw"  default 0 }
+}
+
+class item_coin point {
+    size        -8 -8 -8 8 8 8
+    color       255 210 0
+    help        "A coin. The level ends when the runner has taken every coin."
+    field value integer {
+        label   "Value"
+        default 1
+        min     1
+        max     100
+        help    "Points added to the score."
+    }
+}
+
+class light point {
+    size        -8 -8 -8 8 8 8
+    color       255 255 0
+    help        "Point light (baked by the map compiler; the sandbox ignores it)."
+    field light integer { label "Brightness"  default 300 }
+    field _color color255 { label "Colour"  default "255 255 255" }
+}

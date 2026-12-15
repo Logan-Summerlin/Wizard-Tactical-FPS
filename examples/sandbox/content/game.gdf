@@ -1,0 +1,14 @@
+// game.gdf -- project manifest of the Grimoire sandbox example
+// (engine/core/project.h, docs/design/projects.md).
+
+manifest 1
+
+project sandbox {
+    name            "Grimoire Sandbox"
+    version         "1.0.0"
+    engine_api      1
+    content_version 1
+    user_dir        "GrimoireSandbox"
+    start_map       coin_room
+    tick_rate       64
+}

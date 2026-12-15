@@ -17,6 +17,7 @@ set(_links_bsp       grim_bsp grim_core)
 set(_links_collision grim_collision grim_bsp grim_core)
 set(_links_anim      grim_anim grim_fs grim_core)
 set(_links_net       grim_net grim_core)
+set(_links_sandbox   sandbox_game)        # examples/sandbox (ADR-0016): engine only, no game/
 
 function(grim_add_test_exe name main_src)
     add_executable(${name} ${ARGN} ${main_src})
@@ -37,6 +38,9 @@ foreach(_dir IN LISTS _unit_dirs)
         continue()
     endif()
     get_filename_component(_mod "${_dir}" NAME)
+    if(_mod STREQUAL "sandbox" AND NOT TARGET sandbox_game)
+        continue()  # GRIM_BUILD_EXAMPLES=OFF
+    endif()
     file(GLOB_RECURSE _srcs CONFIGURE_DEPENDS "${_dir}/*.cpp")
     if(NOT _srcs)
         continue()
@@ -65,6 +69,9 @@ if(_all_unit_srcs)
             target_link_libraries(grim_tests PRIVATE ${_tool}_lib)
         endif()
     endforeach()
+    if(TARGET sandbox_game)
+        target_link_libraries(grim_tests PRIVATE sandbox_game)
+    endif()
     # grim_tests duplicates the per-module executables; it is built for
     # convenience (one binary) but not registered with ctest.
 endif()

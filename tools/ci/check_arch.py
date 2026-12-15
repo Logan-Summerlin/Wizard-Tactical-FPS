@@ -153,7 +153,7 @@ def subsystem_of(path: str | None) -> str:
     if not path:
         return "repo"
     parts = path.replace("\\", "/").split("/")
-    if parts[0] in ("engine", "game", "apps", "tools", "tests") and len(parts) > 2:
+    if parts[0] in ("engine", "game", "apps", "examples", "tools", "tests") and len(parts) > 2:
         return "/".join(parts[:2])
     if parts[0] == "cmake" or parts[-1] == "CMakeLists.txt":
         return "cmake"

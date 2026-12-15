@@ -6,6 +6,7 @@
       "engine",
       "game",
       "apps",
+      "examples",
       "tools",
       "tests"
     ],
@@ -79,6 +80,12 @@
     },
     {
       "path": "apps/modelview"
+    },
+    {
+      "path": "examples/sandbox/code"
+    },
+    {
+      "path": "examples/sandbox/host"
     },
     {
       "path": "tools/movelab"
@@ -349,6 +356,27 @@
       "why": "apps/spike_netsim runs a dedicated server and headless clients under fake network conditions (Spike C): non-graphical modules only."
     },
     {
+      "id": "layer-example-code",
+      "from": [
+        "examples/sandbox/code"
+      ],
+      "may_include": [
+        "@engine_nongraphical"
+      ],
+      "why": "examples/ hold whole projects built on the engine alone (ADR-0016): the sandbox's rules use only the non-graphical engine modules, never game/ (SPELLSTRIKE) code. This is the mechanical proof that a game needs no SPELLSTRIKE code."
+    },
+    {
+      "id": "layer-example-host",
+      "from": [
+        "examples/sandbox/host"
+      ],
+      "may_include": [
+        "@engine_nongraphical",
+        "examples/sandbox/code"
+      ],
+      "why": "the sandbox's headless host executable: the engine's non-graphical modules and its own rules (ADR-0016); no game/ code."
+    },
+    {
       "id": "layer-tool-movelab",
       "from": [
         "tools/movelab"
@@ -379,9 +407,10 @@
         "@engine_nongraphical",
         "@game_headless",
         "tools/*",
-        "tests"
+        "tests",
+        "examples/sandbox/code"
       ],
-      "why": "tests/unit test libraries, never executables (apps/* sources are not linked into tests; testable logic belongs in a module), and they are non-graphical: the linux-server preset (GRIM_BUILD_CLIENT=OFF) builds them; client modules are tested in tests/client."
+      "why": "tests/unit test libraries, never executables (apps/* sources are not linked into tests; testable logic belongs in a module), and they are non-graphical: the linux-server preset (GRIM_BUILD_CLIENT=OFF) builds them; client modules are tested in tests/client. They may also include the example projects' rule libraries (examples/*/code, ADR-0016)."
     },
     {
       "id": "layer-tests-client",
@@ -628,7 +657,8 @@
       "applies_to": [
         "engine/**",
         "game/**",
-        "apps/**"
+        "apps/**",
+        "examples/**"
       ],
       "regex": "\\b(?:throw|try|catch)\\b",
       "why": "runtime code builds with -fno-exceptions / /EHs-c- (ADR-0001); errors are return values (bool, grim::Result<T>, grim::Status)."
@@ -638,7 +668,8 @@
       "applies_to": [
         "engine/**",
         "game/**",
-        "apps/**"
+        "apps/**",
+        "examples/**"
       ],
       "regex": "\\b(?:dynamic_cast|typeid)\\b",
       "why": "runtime code builds with -fno-rtti / /GR- (ADR-0001); use explicit type tags or virtual functions at module seams."
@@ -648,7 +679,8 @@
       "applies_to": [
         "engine/**",
         "game/**",
-        "apps/**"
+        "apps/**",
+        "examples/**"
       ],
       "except_in": [
         "engine/core/jobs.*",
@@ -662,7 +694,8 @@
       "applies_to": [
         "engine/**",
         "game/**",
-        "apps/**"
+        "apps/**",
+        "examples/**"
       ],
       "except_in": [
         "engine/core/memory.cpp"
@@ -676,7 +709,8 @@
       "applies_to": [
         "engine/**",
         "game/**",
-        "apps/**"
+        "apps/**",
+        "examples/**"
       ],
       "regex": "\\bstd::(?:vector|string|wstring|basic_string|map|multimap|set|multiset|unordered_map|unordered_set|unordered_multimap|unordered_multiset|deque|list|forward_list|function|shared_ptr|unique_ptr|make_unique|make_shared|allocate_shared|stringstream|ostringstream|istringstream)\\b",
       "why": "allocating standard containers are allowed in tools, tests and load-time code only (ADR-0001); runtime code uses grim::Array, FixedArray, Pool, HashMap and StringId so no per-frame path allocates behind the frame-allocation counter. Load-time exceptions are allowlisted file by file."
@@ -838,7 +872,8 @@
             "texc_lib",
             "modelc_lib",
             "grimc_lib",
-            "defc_lib"
+            "defc_lib",
+            "sandbox_game"
           ]
         }
       },
@@ -928,6 +963,26 @@
           "grim_sdl3"
         ],
         "why": "tests/unit are built by the linux-server preset (GRIM_BUILD_CLIENT=OFF), so they must not need client modules; those are tested in tests/client."
+      },
+      {
+        "id": "link-examples-engine-only",
+        "targets": [
+          "sandbox_game",
+          "grim_sandbox"
+        ],
+        "banned": [
+          "game_shared",
+          "game_server",
+          "game_client_net",
+          "game_client",
+          "grim_platform",
+          "grim_render",
+          "grim_audio",
+          "tp_sokol",
+          "tp_miniaudio",
+          "grim_sdl3"
+        ],
+        "why": "the example projects prove that a game can be built on the engine alone (ADR-0016): their link closures contain no game/ (SPELLSTRIKE) library and, for the headless sandbox, nothing graphical."
       }
     ]
   },

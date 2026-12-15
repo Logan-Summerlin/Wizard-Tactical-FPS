@@ -182,6 +182,16 @@ jobs:
           done
       - name: Verify the pack
         run: build/linux-server/bin/pakc verify build/linux-server/base/pak0.gpk
+      - name: Sandbox example end to end (a second project on the engine alone, ADR-0016)
+        run: |
+          cmake --build --preset linux-server -j 4 --target grim_sandbox
+          mkdir -p build/linux-server/sandbox/maps
+          build/linux-server/bin/grimc bridge examples/sandbox/content/maps/coin_room.map \
+            -o build/linux-server/sandbox/maps/coin_room.gbsp --textures examples/sandbox/content/textures \
+            --ericw tools/bin/ericw-tools --work build/linux-server/sandbox/work
+          build/linux-server/bin/grimc validate build/linux-server/sandbox/maps/coin_room.gbsp \
+            --schema examples/sandbox/content/defs/entities.gdf
+          build/linux-server/bin/grim_sandbox -basedir examples/sandbox/content -game build/linux-server/sandbox
       - uses: actions/upload-artifact@v4
         with:
           name: base-content

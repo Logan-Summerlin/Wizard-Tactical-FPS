@@ -1,0 +1,34 @@
+// sandbox.fgd -- Grimoire sandbox example entities (Valve FGD syntax)
+//
+// GENERATED from examples/sandbox/content/defs/entities.gdf by `defc fgd`: edit the schema, not this
+// file (`python3 tools/dev.py validate --fix` regenerates it).
+
+// ---------------------------------------------------------------------------
+// World
+// ---------------------------------------------------------------------------
+
+@SolidClass = worldspawn : "World"
+[
+	message(string) : "Map title"
+	_minlight(integer) : "Minimum light" : 0 : "Light floor for every surface (ericw-tools)."
+]
+
+// ---------------------------------------------------------------------------
+// Game
+// ---------------------------------------------------------------------------
+
+@PointClass size(-16 -16 -24, 16 16 24) color(80 255 80) = info_player_start : "Where the runner starts (origin = hull centre)."
+[
+	angle(integer) : "Yaw" : 0
+]
+
+@PointClass size(-8 -8 -8, 8 8 8) color(255 210 0) = item_coin : "A coin. The level ends when the runner has taken every coin."
+[
+	value(integer) : "Value" : 1 : "Points added to the score."
+]
+
+@PointClass size(-8 -8 -8, 8 8 8) color(255 255 0) = light : "Point light (baked by the map compiler; the sandbox ignores it)."
+[
+	light(integer) : "Brightness" : 300
+	_color(color255) : "Colour" : "255 255 255"
+]
