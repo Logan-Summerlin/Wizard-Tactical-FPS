@@ -99,14 +99,14 @@ TEST_CASE("entities: move and clear") {
 
 TEST_CASE("entities: malformed input fails cleanly") {
     const char* bad[] = {
-        "\"classname\" \"worldspawn\"",              // no braces
-        "{ \"classname\" \"worldspawn\"",            // unterminated entity
-        "{ \"classname\" }",                         // key without value
-        "{ \"classname\" { }",                       // nested brace
-        "{ \"classname\" \"world",                   // unterminated string
-        "{ \"a\" \"b\" } }",                         // stray brace
-        "{ \"\" \"b\" }",                            // empty key
-        "{ \"a\nb\" \"c\" }",                        // newline in string
+        "\"classname\" \"worldspawn\"",    // no braces
+        "{ \"classname\" \"worldspawn\"",  // unterminated entity
+        "{ \"classname\" }",               // key without value
+        "{ \"classname\" { }",             // nested brace
+        "{ \"classname\" \"world",         // unterminated string
+        "{ \"a\" \"b\" } }",               // stray brace
+        "{ \"\" \"b\" }",                  // empty key
+        "{ \"a\nb\" \"c\" }",              // newline in string
         "{ /* unterminated comment",
     };
     for (const char* t : bad) {

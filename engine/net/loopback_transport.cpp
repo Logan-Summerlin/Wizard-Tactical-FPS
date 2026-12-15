@@ -164,7 +164,8 @@ bool LoopbackTransport::send(PeerId peer_id, NetChannel channel, const void* dat
     }
     Peer* peer = peers_.find(peer_id);
     if (!peer || !peer->connected) return false;
-    const bool delivered = post(peer->remote_endpoint, MsgKind::Data, channel, peer->remote_peer, peer_id, 0, data, size);
+    const bool delivered =
+        post(peer->remote_endpoint, MsgKind::Data, channel, peer->remote_peer, peer_id, 0, data, size);
     if (!delivered && channel == NetChannel::Reliable) return false;
     // A dropped unreliable message still counts as sent (as on a real link).
     peer->stats.bytes_out += size;
@@ -241,8 +242,8 @@ bool LoopbackTransport::post(u32 to_endpoint, MsgKind kind, NetChannel channel, 
 bool LoopbackTransport::enqueue(const MsgHeader& header, const void* data) {
     const usize record = align8(sizeof(MsgHeader) + header.size);
     const usize queued = inbox_.size();
-    const bool droppable = header.kind == static_cast<u8>(MsgKind::Data) &&
-                           header.channel == static_cast<u8>(NetChannel::Unreliable);
+    const bool droppable =
+        header.kind == static_cast<u8>(MsgKind::Data) && header.channel == static_cast<u8>(NetChannel::Unreliable);
     if (droppable && queued + record > kUnreliableQueueLimit) {
         ++dropped_;
         return false;
@@ -316,8 +317,8 @@ bool LoopbackTransport::handle(const MsgHeader& header, const u8* payload, NetEv
             if (!peer || peer->connected || peer->remote_endpoint != header.from_endpoint) {
                 // We gave up on this connection before the server accepted it:
                 // tell the server so it frees the slot.
-                post(header.from_endpoint, MsgKind::Disconnect, NetChannel::Reliable, header.from_peer,
-                     header.to_peer, kNetDisconnectClosed, nullptr, 0);
+                post(header.from_endpoint, MsgKind::Disconnect, NetChannel::Reliable, header.from_peer, header.to_peer,
+                     kNetDisconnectClosed, nullptr, 0);
                 return false;
             }
             peer->connected = true;

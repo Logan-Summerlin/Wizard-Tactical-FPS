@@ -74,7 +74,8 @@ TEST_CASE("ray_vs_aabb") {
     f32 t = -1.0f;
     Vec3 n;
     SUBCASE("hits from all six sides") {
-        const Vec3 dirs[6] = {Vec3(1, 0, 0), Vec3(-1, 0, 0), Vec3(0, 1, 0), Vec3(0, -1, 0), Vec3(0, 0, 1), Vec3(0, 0, -1)};
+        const Vec3 dirs[6] = {Vec3(1, 0, 0),  Vec3(-1, 0, 0), Vec3(0, 1, 0),
+                              Vec3(0, -1, 0), Vec3(0, 0, 1),  Vec3(0, 0, -1)};
         const f32 half[3] = {1, 2, 3};
         for (int i = 0; i < 6; ++i) {
             const Vec3 d = dirs[i];
@@ -131,8 +132,8 @@ TEST_CASE("ray_vs_obb with rotated boxes") {
             const Vec3 o = random_point(rng, 200, -100, 200);
             const Vec3 d = normalize(Vec3{rng.range_f32(-1, 1), rng.range_f32(-1, 1), rng.range_f32(-1, 1)});
             const bool a = ray_vs_obb(o, d, 500.0f, box, &t1, &n1);
-            const bool b = ray_vs_aabb(o, d, 500.0f, box.center - box.half_extents, box.center + box.half_extents, &t2,
-                                       &n2);
+            const bool b =
+                ray_vs_aabb(o, d, 500.0f, box.center - box.half_extents, box.center + box.half_extents, &t2, &n2);
             CHECK(a == b);
             if (a && b) {
                 CHECK(approx(t1, t2, 1e-3f));
@@ -167,8 +168,8 @@ TEST_CASE("ray_vs_obb with rotated boxes") {
     SUBCASE("random rotations agree with an inverse-rotated AABB test") {
         Rng rng(77);
         for (int i = 0; i < 2000; ++i) {
-            const Vec3 axis = normalize(Vec3{rng.range_f32(-1, 1), rng.range_f32(-1, 1), rng.range_f32(-1, 1)} +
-                                        Vec3(0, 0, 0.01f));
+            const Vec3 axis =
+                normalize(Vec3{rng.range_f32(-1, 1), rng.range_f32(-1, 1), rng.range_f32(-1, 1)} + Vec3(0, 0, 0.01f));
             const f32 angle = rng.range_f32(-3.0f, 3.0f);
             const Quat q = Quat::from_axis_angle(axis, angle);
             const Mat3 r = to_mat3(q);
@@ -179,8 +180,8 @@ TEST_CASE("ray_vs_obb with rotated boxes") {
             ob.axes[1] = r.col(1);
             ob.axes[2] = r.col(2);
             const Vec3 o = random_point(rng, 100, -100, 100);
-            const Vec3 d = normalize(ob.center + Vec3{rng.range_f32(-15, 15), rng.range_f32(-15, 15),
-                                                      rng.range_f32(-15, 15)} - o);
+            const Vec3 d =
+                normalize(ob.center + Vec3{rng.range_f32(-15, 15), rng.range_f32(-15, 15), rng.range_f32(-15, 15)} - o);
             f32 t = 0;
             Vec3 n;
             const bool hit = ray_vs_obb(o, d, 1000.0f, ob, &t, &n);

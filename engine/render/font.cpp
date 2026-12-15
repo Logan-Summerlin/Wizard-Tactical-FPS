@@ -130,8 +130,8 @@ constexpr BuiltinGlyph kBuiltinGlyphs[] = {
 
 static_assert(GRIM_ARRAY_COUNT(kBuiltinGlyphs) == 95, "built-in font covers ASCII 32..126");
 
-constexpr i32 kBuiltinCell = 8;      // atlas cell (glyph 5x7 + padding)
-constexpr i32 kBuiltinAdvance = 6;   // 5 columns + 1 spacing
+constexpr i32 kBuiltinCell = 8;     // atlas cell (glyph 5x7 + padding)
+constexpr i32 kBuiltinAdvance = 6;  // 5 columns + 1 spacing
 constexpr i32 kBuiltinAscent = 7;
 constexpr i32 kBuiltinLineHeight = 9;
 
@@ -466,7 +466,8 @@ FontHandle font_load(std::string_view path, f32 pixel_height, u32 flags) {
         return fallback("not a usable TrueType font");
     }
     char label[128];
-    str_format(label, sizeof(label), "%.*s@%g", static_cast<int>(path.size()), path.data(), static_cast<f64>(pixel_height));
+    str_format(label, sizeof(label), "%.*s@%g", static_cast<int>(path.size()), path.data(),
+               static_cast<f64>(pixel_height));
     const u32 id = upload_font(baked, key, false, label);
     if (id == 0) return FontHandle{s.builtin_id};
     log_info("render: font %s (atlas %dx%d, line %.0f px)", label, baked.atlas_width, baked.atlas_height,

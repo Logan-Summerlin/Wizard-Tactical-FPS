@@ -190,7 +190,9 @@ TEST_CASE("bsp: light grid sampling") {
     BspMap map;
     REQUIRE(map.load(file.span()).ok());
 
-    auto cell_value = [](u32 x, u32 y, u32 z) { return (32.0f + 8.0f * static_cast<f32>(x + 3 * (y + 2 * z))) / 128.0f; };
+    auto cell_value = [](u32 x, u32 y, u32 z) {
+        return (32.0f + 8.0f * static_cast<f32>(x + 3 * (y + 2 * z))) / 128.0f;
+    };
     // Exactly at a cell centre.
     LightSample s = map.sample_light_grid(Vec3(-64, 0, 64));
     CHECK(s.ambient.x == doctest::Approx(cell_value(0, 0, 0)));
@@ -260,7 +262,7 @@ TEST_CASE("bsp: large PVS uses the on-demand cache") {
     std::vector<u8> rows(static_cast<size_t>(clusters) * row_bytes, 0);
     for (u32 c = 0; c < clusters; ++c) {
         u8* r = rows.data() + static_cast<size_t>(c) * row_bytes;
-        r[c >> 3] |= static_cast<u8>(1u << (c & 7));                       // itself
+        r[c >> 3] |= static_cast<u8>(1u << (c & 7));                                      // itself
         r[((c + 1) % clusters) >> 3] |= static_cast<u8>(1u << ((c + 1) % clusters & 7));  // next
     }
     auto data = bsp_test::make_test_map_data();

@@ -29,7 +29,7 @@ using grim::gbsp::kMaskPlayerSolid;
 
 namespace {
 
-constexpr f32 kAgeCap = 1000.0f;            // duck press ages saturate here (s)
+constexpr f32 kAgeCap = 1000.0f;  // duck press ages saturate here (s)
 constexpr u32 kAirTicksCap = 1u << 30;
 // Eye travel of a full ground crouch: 64 above the feet to 30 above the feet.
 constexpr f32 kDuckEyeTravel = kEyeOffsetStand - kEyeOffsetDuck + kDuckHullShift;  // 34
@@ -41,10 +41,9 @@ constexpr f32 kMinReportedStep = 1.0f;
 // mover), then the horizontal axes, down, horizontal diagonals and the 3D
 // diagonals. Fixed order = deterministic.
 constexpr f32 kNudgeDirs[26][3] = {
-    {0, 0, 1},  {1, 0, 0},   {-1, 0, 0},  {0, 1, 0},   {0, -1, 0},  {0, 0, -1}, {1, 1, 0},
-    {1, -1, 0}, {-1, 1, 0},  {-1, -1, 0}, {1, 0, 1},   {-1, 0, 1},  {0, 1, 1},  {0, -1, 1},
-    {1, 1, 1},  {1, -1, 1},  {-1, 1, 1},  {-1, -1, 1}, {1, 0, -1},  {-1, 0, -1}, {0, 1, -1},
-    {0, -1, -1}, {1, 1, -1}, {1, -1, -1}, {-1, 1, -1}, {-1, -1, -1},
+    {0, 0, 1},   {1, 0, 0},   {-1, 0, 0}, {0, 1, 0},   {0, -1, 0}, {0, 0, -1},  {1, 1, 0},   {1, -1, 0},   {-1, 1, 0},
+    {-1, -1, 0}, {1, 0, 1},   {-1, 0, 1}, {0, 1, 1},   {0, -1, 1}, {1, 1, 1},   {1, -1, 1},  {-1, 1, 1},   {-1, -1, 1},
+    {1, 0, -1},  {-1, 0, -1}, {0, 1, -1}, {0, -1, -1}, {1, 1, -1}, {1, -1, -1}, {-1, 1, -1}, {-1, -1, -1},
 };
 constexpr f32 kNudgeDistances[] = {0.125f, 0.25f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f, 24.0f, 32.0f};
 
@@ -61,13 +60,13 @@ struct Tick {
     f32 smove = 0.0f;  // [-1, 1], + = right
     f32 umove = 0.0f;  // [-1, 1], + = up
     bool jump_held = false;
-    bool jump_new = false;     // pressed this tick (was not held last tick)
+    bool jump_new = false;  // pressed this tick (was not held last tick)
     bool duck_held = false;
     bool walk_held = false;
     f32 pitch = 0.0f;
-    Vec3 flat_forward;         // yaw only
+    Vec3 flat_forward;  // yaw only
     Vec3 flat_right;
-    Vec3 view_forward;         // with pitch (swimming)
+    Vec3 view_forward;  // with pitch (swimming)
     f32 effective_speed = 0.0f;
 
     // Bookkeeping.
@@ -224,8 +223,7 @@ void categorize(Tick& t) {
     // Moving up faster than ground_max_vz (jumps, ramp launches, knockback)
     // always means airborne; so does any upward motion while swimming (off
     // the bottom of a pool) or water-jumping.
-    const bool rising_in_water =
-        (s.water_level >= 2 || has_flag(s, kPmWaterJump)) && s.velocity.z > 0.0f;
+    const bool rising_in_water = (s.water_level >= 2 || has_flag(s, kPmWaterJump)) && s.velocity.z > 0.0f;
     if (s.velocity.z <= t.v.ground_max_vz && !rising_in_water) {
         tr = trace_hull(t, s.origin, s.origin - Vec3(0.0f, 0.0f, kGroundTraceDistance));
         grounded = tr.hit() && !tr.all_solid && tr.normal.z >= t.v.standable_normal;
@@ -400,8 +398,8 @@ bool near_edge(const Tick& t) {
     const f32 speed = grim::length2d(s.velocity);
     if (speed < 1e-3f) return false;
     const f32 inv = 1.0f / speed;
-    const Vec3 start(s.origin.x + s.velocity.x * inv * kEdgeProbeAhead, s.origin.y + s.velocity.y * inv * kEdgeProbeAhead,
-                     pmove_feet_z(s));
+    const Vec3 start(s.origin.x + s.velocity.x * inv * kEdgeProbeAhead,
+                     s.origin.y + s.velocity.y * inv * kEdgeProbeAhead, pmove_feet_z(s));
     const Vec3 end = start - Vec3(0.0f, 0.0f, t.v.stepsize + kEdgeProbeExtraDepth);
     const TraceResult tr = t.w.trace(start, end, Vec3(), Vec3(), kMaskPlayerSolid);
     return !tr.start_solid && !tr.hit();
@@ -519,8 +517,8 @@ void gravity_slide(Tick& t) {
     const f32 half_g = t.v.gravity * t.dt * 0.5f;
     s.velocity.z -= half_g;
     s.fall_speed = grim::max(-s.velocity.z, 0.0f);
-    const PmoveSlideResult r = pmove_slide_move(t.w, s.origin, s.velocity, pmove_hull_mins(s), pmove_hull_maxs(s),
-                                                t.dt, kMaskPlayerSolid, t.v.standable_normal);
+    const PmoveSlideResult r = pmove_slide_move(t.w, s.origin, s.velocity, pmove_hull_mins(s), pmove_hull_maxs(s), t.dt,
+                                                kMaskPlayerSolid, t.v.standable_normal);
     // Hitting a floor ends the fall at the speed of impact; otherwise finish
     // the symmetric (exact for constant gravity) integration step.
     if (!r.floor) {
@@ -672,8 +670,7 @@ void water_events(Tick& t) {
 
 void update_view_offset(Tick& t) {
     PmoveState& s = t.s;
-    const f32 target =
-        has_flag(s, kPmDucked) ? kEyeOffsetDuck : kEyeOffsetStand - kDuckEyeTravel * s.duck_amount;
+    const f32 target = has_flag(s, kPmDucked) ? kEyeOffsetDuck : kEyeOffsetStand - kDuckEyeTravel * s.duck_amount;
     const f32 rate = kDuckEyeTravel / (grim::max(t.v.duck_time, 0.001f) * duck_slowdown(t));
     if (!std::isfinite(s.view_offset)) s.view_offset = target;
     s.view_offset = approach(s.view_offset, target, rate * t.dt);
@@ -806,8 +803,8 @@ PmoveState pmove_spawn_state(Vec3 origin) {
 bool pmove_drop_to_floor(PmoveState& state, const MoveVars& vars, const PmoveWorld& world, f32 max_drop) {
     const Vec3 mins = pmove_hull_mins(state);
     const Vec3 maxs = pmove_hull_maxs(state);
-    const TraceResult tr =
-        world.trace(state.origin, state.origin - Vec3(0.0f, 0.0f, grim::max(max_drop, 0.0f)), mins, maxs, kMaskPlayerSolid);
+    const TraceResult tr = world.trace(state.origin, state.origin - Vec3(0.0f, 0.0f, grim::max(max_drop, 0.0f)), mins,
+                                       maxs, kMaskPlayerSolid);
     if (tr.all_solid || tr.start_solid || !tr.hit() || tr.normal.z < vars.standable_normal) return false;
     state.origin = tr.end_pos;
     state.velocity.z = 0.0f;
@@ -853,9 +850,7 @@ f32 pmove_effective_speed(const PmoveState& state, const PmoveInput& input, cons
     return grim::clamp(speed, 0.0f, vars.maxspeed);
 }
 
-bool pmove_state_equal(const PmoveState& a, const PmoveState& b) {
-    return grim::bit_equal(a, b);
-}
+bool pmove_state_equal(const PmoveState& a, const PmoveState& b) { return grim::bit_equal(a, b); }
 
 grim::u64 pmove_state_hash(const PmoveState& state, grim::u64 seed) {
     // Fixed little-endian serialisation of the 4-byte fields.

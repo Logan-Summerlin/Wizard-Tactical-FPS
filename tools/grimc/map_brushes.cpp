@@ -221,8 +221,8 @@ CollisionBuild build_collision(const MapFile& map, const MaterialDb& materials) 
         } else if (cls == "func_buyzone") {
             entity_contents = kContentsBuyZone;
         } else if (role == EntityRole::SubModel && cls != "func_door" && cls != "func_plat" && cls != "func_wall" &&
-                   cls != "func_breakable" && cls != "func_portcullis" && cls != "func_train" &&
-                   cls != "func_button" && cls != "func_rotating") {
+                   cls != "func_breakable" && cls != "func_portcullis" && cls != "func_train" && cls != "func_button" &&
+                   cls != "func_rotating") {
             if (unknown_warned.insert(cls).second) {
                 warn("brush entity class '%s' has no collision rule; brushes collide by texture", cls.c_str());
             }
@@ -268,7 +268,8 @@ CollisionBuild build_collision(const MapFile& map, const MaterialDb& materials) 
             if (no_collision || tex_contents == 0) {
                 contents = 0;
             } else if (entity_contents == kContentsWater) {
-                contents = (tex_contents & (kContentsWater | kContentsSlime | kContentsLava)) ? tex_contents : kContentsWater;
+                contents =
+                    (tex_contents & (kContentsWater | kContentsSlime | kContentsLava)) ? tex_contents : kContentsWater;
             } else if (entity_contents != 0) {
                 contents = entity_contents;
             } else {

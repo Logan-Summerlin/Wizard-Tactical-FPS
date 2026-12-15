@@ -123,8 +123,10 @@ Status Model::parse(std::span<const u8> data, MemTag tag, u32 flags) {
     if ((h.flags & ~static_cast<u32>(gmdl::kFlagSkinned)) != 0) {
         return make_error(ErrorCode::Corrupt, "gmdl: unknown header flags 0x%x", h.flags);
     }
-    if (h.index_size != 2 && h.index_size != 4) return make_error(ErrorCode::Corrupt, "gmdl: index size %u", h.index_size);
-    if (h.num_indices % 3 != 0) return make_error(ErrorCode::Corrupt, "gmdl: %u indices is not a triangle list", h.num_indices);
+    if (h.index_size != 2 && h.index_size != 4)
+        return make_error(ErrorCode::Corrupt, "gmdl: index size %u", h.index_size);
+    if (h.num_indices % 3 != 0)
+        return make_error(ErrorCode::Corrupt, "gmdl: %u indices is not a triangle list", h.num_indices);
     if (h.num_bones > gmdl::kMaxBones) {
         return make_error(ErrorCode::Corrupt, "gmdl: %u bones (max %u)", h.num_bones, gmdl::kMaxBones);
     }
@@ -168,8 +170,8 @@ Status Model::parse(std::span<const u8> data, MemTag tag, u32 flags) {
     const bool want_geometry = (flags & MODEL_LOAD_NO_GEOMETRY) == 0;
     if (want_geometry) {
         if (!read_section(reader, h.ofs_vertices, h.num_vertices, vertices_)) {
-            return make_error(ErrorCode::Corrupt, "gmdl: vertex section out of range (%u vertices at %u)", h.num_vertices,
-                              h.ofs_vertices);
+            return make_error(ErrorCode::Corrupt, "gmdl: vertex section out of range (%u vertices at %u)",
+                              h.num_vertices, h.ofs_vertices);
         }
         const u64 index_bytes = static_cast<u64>(h.num_indices) * h.index_size;
         if (index_bytes > 0) {
@@ -197,8 +199,7 @@ Status Model::parse(std::span<const u8> data, MemTag tag, u32 flags) {
     for (u32 m = 0; m < h.num_meshes; ++m) {
         const gmdl::Mesh& mesh = meshes_[m];
         if (!name_terminated(mesh.material)) return make_error(ErrorCode::Corrupt, "gmdl: mesh %u material name", m);
-        if (mesh.num_indices % 3 != 0 ||
-            static_cast<u64>(mesh.first_index) + mesh.num_indices > h.num_indices ||
+        if (mesh.num_indices % 3 != 0 || static_cast<u64>(mesh.first_index) + mesh.num_indices > h.num_indices ||
             static_cast<u64>(mesh.base_vertex) + mesh.num_vertices > h.num_vertices) {
             return make_error(ErrorCode::Corrupt, "gmdl: mesh %u range out of bounds", m);
         }
@@ -325,7 +326,8 @@ Status Model::parse(std::span<const u8> data, MemTag tag, u32 flags) {
         const gmdl::Event& ev = events_[i];
         if (!name_terminated(ev.name)) return make_error(ErrorCode::Corrupt, "gmdl: event %u name", i);
         if (ev.anim >= h.num_anims || ev.frame >= anims_[ev.anim].num_frames) {
-            return make_error(ErrorCode::Corrupt, "gmdl: event %u references animation %u frame %u", i, ev.anim, ev.frame);
+            return make_error(ErrorCode::Corrupt, "gmdl: event %u references animation %u frame %u", i, ev.anim,
+                              ev.frame);
         }
         event_ids_[i] = make_string_id(std::string_view(ev.name, field_length(ev.name, sizeof(ev.name))));
     }
@@ -343,9 +345,9 @@ usize Model::memory_bytes() const {
     return vertices_.capacity() * sizeof(gmdl::Vertex) + indices_.capacity() + meshes_.capacity() * sizeof(gmdl::Mesh) +
            lods_.capacity() * sizeof(gmdl::Lod) + bones_.capacity() * sizeof(gmdl::Bone) +
            inverse_bind_.capacity() * sizeof(Mat4) + bind_rotation_.capacity() * sizeof(Quat) +
-           anims_.capacity() * sizeof(gmdl::Anim) + anim_data_.capacity() + hitboxes_.capacity() * sizeof(gmdl::Hitbox) +
-           attachments_.capacity() * sizeof(gmdl::Attachment) + events_.capacity() * sizeof(gmdl::Event) +
-           event_ids_.capacity() * sizeof(StringId);
+           anims_.capacity() * sizeof(gmdl::Anim) + anim_data_.capacity() +
+           hitboxes_.capacity() * sizeof(gmdl::Hitbox) + attachments_.capacity() * sizeof(gmdl::Attachment) +
+           events_.capacity() * sizeof(gmdl::Event) + event_ids_.capacity() * sizeof(StringId);
 }
 
 // ---------------------------------------------------------------------------

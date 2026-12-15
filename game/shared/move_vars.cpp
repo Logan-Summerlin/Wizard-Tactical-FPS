@@ -14,7 +14,8 @@ namespace game {
 namespace {
 
 #define GAME_MOVE_VAR_INFO(type, field, def, def_text, cvar, lo, hi, help) \
-    MoveVarInfo{#field, cvar, def_text, help, lo, hi, static_cast<u32>(offsetof(MoveVars, field)), std::is_same_v<type, u32>},
+    MoveVarInfo{                                                           \
+        #field, cvar, def_text, help, lo, hi, static_cast<u32>(offsetof(MoveVars, field)), std::is_same_v<type, u32>},
 const MoveVarInfo kInfos[kMoveVarCount] = {GAME_MOVE_VARS(GAME_MOVE_VAR_INFO)};
 #undef GAME_MOVE_VAR_INFO
 

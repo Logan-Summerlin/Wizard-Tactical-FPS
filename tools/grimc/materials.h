@@ -29,15 +29,15 @@ bool is_sky_texture(std::string_view name);
 bool is_liquid_texture(std::string_view name);
 bool is_alpha_texture(std::string_view name);
 bool is_animated_texture(std::string_view name);
-bool is_tool_texture(std::string_view name);   // clip skip hint trigger origin nodraw
+bool is_tool_texture(std::string_view name);  // clip skip hint trigger origin nodraw
 std::string texture_file_stem(std::string_view name);
 // Liquid contents for a liquid texture name: *slime* -> slime, *lava* -> lava, else water.
 u32 liquid_contents(std::string_view name);
 
 struct MaterialDef {
     std::string name;
-    u32 flags = 0;              // gbsp::MaterialFlags from the 'flags' statement
-    std::string contents;       // 'contents' statement (tool textures), may be empty
+    u32 flags = 0;         // gbsp::MaterialFlags from the 'flags' statement
+    std::string contents;  // 'contents' statement (tool textures), may be empty
 };
 
 class MaterialDb {

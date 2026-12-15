@@ -445,9 +445,10 @@ grim::Status sv_playdemo(std::string_view name, DemoPlaybackReport* report) {
     if (report) *report = r;
     if (!st) return st;
     const bool match = r.complete && r.final_hash == r.recorded_final_hash && r.mismatches == 0;
-    grim::log_info("playdemo %s: %u ticks in %.1f ms (%.3f ms/tick), final hash %016llx, recorded %016llx: %s",
-                   rel, r.ticks, r.seconds * 1000.0, r.ticks ? r.seconds * 1000.0 / r.ticks : 0.0,
-                   static_cast<unsigned long long>(r.final_hash), static_cast<unsigned long long>(r.recorded_final_hash),
+    grim::log_info("playdemo %s: %u ticks in %.1f ms (%.3f ms/tick), final hash %016llx, recorded %016llx: %s", rel,
+                   r.ticks, r.seconds * 1000.0, r.ticks ? r.seconds * 1000.0 / r.ticks : 0.0,
+                   static_cast<unsigned long long>(r.final_hash),
+                   static_cast<unsigned long long>(r.recorded_final_hash),
                    match ? "DETERMINISTIC" : (r.complete ? "MISMATCH" : "incomplete demo"));
     if (r.mismatches) {
         grim::log_warn("playdemo: %u tick(s) differ, first at tick %u", r.mismatches, r.first_mismatch_tick);
@@ -488,10 +489,10 @@ grim::Status sv_demo_bot(std::string_view map, std::string_view route, f32 secon
         grim::log_info(
             "demo_bot: %u ticks in %.1f ms (avg %.3f ms/tick, max %.3f ms); route '%s': %u waypoints, %u laps, "
             "%u stuck events, %u skipped, %u jumps, air %.0f%%, avg speed %.0f u/s, max %.0f u/s%s",
-            ticks, wall * 1000.0, timing.ticks ? timing.total_ms / static_cast<f64>(timing.ticks) : 0.0,
-            timing.max_ms, brain->route().name.c_str(), st.waypoints_reached, st.laps, st.stuck_events,
-            st.skipped_waypoints, st.jumps,
-            100.0 * st.air_ticks / static_cast<f64>(st.air_ticks + st.ground_ticks > 0 ? st.air_ticks + st.ground_ticks : 1),
+            ticks, wall * 1000.0, timing.ticks ? timing.total_ms / static_cast<f64>(timing.ticks) : 0.0, timing.max_ms,
+            brain->route().name.c_str(), st.waypoints_reached, st.laps, st.stuck_events, st.skipped_waypoints, st.jumps,
+            100.0 * st.air_ticks /
+                static_cast<f64>(st.air_ticks + st.ground_ticks > 0 ? st.air_ticks + st.ground_ticks : 1),
             static_cast<double>(st.distance / secs), static_cast<double>(st.max_speed),
             brain->finished() ? ", finished" : "");
     }

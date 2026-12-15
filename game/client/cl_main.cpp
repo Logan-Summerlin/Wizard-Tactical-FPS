@@ -60,9 +60,9 @@ struct ClientState {
     grim::LoopbackTransport* cl_loop = nullptr;
     NetServer* server = nullptr;
     ListenHook hook;
-    bool listen = false;                 // the listen server is running (sv_* hosts the world)
-    grim::EnetTransport* enet = nullptr; // remote connection
-    grim::FixedString<64> last_server;   // `reconnect`
+    bool listen = false;                  // the listen server is running (sv_* hosts the world)
+    grim::EnetTransport* enet = nullptr;  // remote connection
+    grim::FixedString<64> last_server;    // `reconnect`
     grim::FixedTimestep server_step;
     // The map bound to the world renderer.
     const grim::BspMap* bound_map = nullptr;

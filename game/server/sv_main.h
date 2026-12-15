@@ -52,11 +52,11 @@ struct ServerConfig {
 };
 
 struct ServerTiming {
-    u64 ticks = 0;          // ticks run since the map loaded
-    f64 last_ms = 0.0;      // sv_frame() duration of the last tick
-    f64 total_ms = 0.0;     // sum since the map loaded (average = total / ticks)
+    u64 ticks = 0;       // ticks run since the map loaded
+    f64 last_ms = 0.0;   // sv_frame() duration of the last tick
+    f64 total_ms = 0.0;  // sum since the map loaded (average = total / ticks)
     f64 max_ms = 0.0;
-    u32 last_allocs = 0;    // mem_frame_alloc_count() seen by the last tick (the app calls mem_begin_frame)
+    u32 last_allocs = 0;  // mem_frame_alloc_count() seen by the last tick (the app calls mem_begin_frame)
 };
 
 // Loads the item, surface and material definitions through the VFS (falls
@@ -85,13 +85,13 @@ ServerNetHook* sv_net_hook();
 GameRules sv_rules_from_cvars();
 GameWorldConfig sv_world_config();
 const ItemTable& sv_items();
-const RouteSet& sv_routes();   // routes of the current map
+const RouteSet& sv_routes();  // routes of the current map
 
 // Bots. `behavior` is "idle", "wander" or a route name of the current map
 // ("" = the first route, else wander). Returns the slot or -1.
 i32 sv_add_bot(std::string_view name, std::string_view behavior, u8 team);
 bool sv_remove_player(u32 slot);
-BotBrain* sv_bot(u32 slot);   // nullptr when the slot is not a bot
+BotBrain* sv_bot(u32 slot);  // nullptr when the slot is not a bot
 
 // Demos (<userdir>/demos/<name>.gdem). Recording restarts the map at tick 0
 // keeping the players (a demo always starts from a fresh map).

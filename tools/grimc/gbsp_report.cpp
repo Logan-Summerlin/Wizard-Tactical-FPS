@@ -14,8 +14,8 @@ namespace gb = grim::gbsp;
 namespace {
 
 const char* lump_name(u32 i) {
-    static const char* kNames[] = {"entities",  "planes",    "materials",   "vertices",       "indices",   "faces",
-                                   "nodes",     "leafs",     "leaf_faces",  "visibility",     "models",    "brushes",
+    static const char* kNames[] = {"entities",    "planes",   "materials",  "vertices",   "indices", "faces",
+                                   "nodes",       "leafs",    "leaf_faces", "visibility", "models",  "brushes",
                                    "brush_sides", "lm_pages", "lightmaps",  "light_grid"};
     return i < sizeof(kNames) / sizeof(kNames[0]) ? kNames[i] : "?";
 }
@@ -29,8 +29,8 @@ bool load(const fs::path& path, grim::BspMap& map, std::vector<u8>& bytes) {
         std::fprintf(stderr, "error: %s\n", e.what());
         return false;
     }
-    const grim::Status st = map.load(grim::Span<const u8>(bytes.data(), bytes.size()), grim::MemTag::Tools,
-                                     path.stem().string());
+    const grim::Status st =
+        map.load(grim::Span<const u8>(bytes.data(), bytes.size()), grim::MemTag::Tools, path.stem().string());
     if (!st) {
         std::fprintf(stderr, "error: %s: %s\n", path.string().c_str(), st.error().message);
         return false;
@@ -166,28 +166,45 @@ int cmd_info(const fs::path& path) {
                 (h.flags & gb::kHeaderHasColorLight) ? " color-light" : " gray-light",
                 (h.flags & gb::kHeaderFromBridge) ? " bridge" : "");
     std::printf("lumps:\n");
-    const size_t counts[gb::kLumpCount] = {
-        r.entities,                 map.planes().size(),      map.materials().size(),     map.vertices().size(),
-        map.indices().size(),       map.faces().size(),       map.nodes().size(),         map.leafs().size(),
-        map.leaf_faces().size(),    map.num_clusters(),       map.models().size(),        map.brushes().size(),
-        map.brush_sides().size(),   map.lightmap_pages().size(), map.lightmap_data().size(), map.light_grid_cells().size()};
+    const size_t counts[gb::kLumpCount] = {r.entities,
+                                           map.planes().size(),
+                                           map.materials().size(),
+                                           map.vertices().size(),
+                                           map.indices().size(),
+                                           map.faces().size(),
+                                           map.nodes().size(),
+                                           map.leafs().size(),
+                                           map.leaf_faces().size(),
+                                           map.num_clusters(),
+                                           map.models().size(),
+                                           map.brushes().size(),
+                                           map.brush_sides().size(),
+                                           map.lightmap_pages().size(),
+                                           map.lightmap_data().size(),
+                                           map.light_grid_cells().size()};
     for (u32 i = 0; i < gb::kLumpCount; ++i) {
         std::printf("  %2u %-12s %10u bytes  %8zu %s\n", i, lump_name(i), h.lumps[i].size, counts[i],
-                    i == gb::kLumpEntities ? "entities" : i == gb::kLumpVisibility ? "clusters" : i == gb::kLumpLightmaps ? "bytes" : i == gb::kLumpLightGrid ? "cells" : "");
+                    i == gb::kLumpEntities     ? "entities"
+                    : i == gb::kLumpVisibility ? "clusters"
+                    : i == gb::kLumpLightmaps  ? "bytes"
+                    : i == gb::kLumpLightGrid  ? "cells"
+                                               : "");
     }
 
     size_t drawn = 0, nodraw = 0, sky = 0, liquid = 0, lit = 0, alpha = 0;
     for (const gb::Face& f : map.faces()) {
-        if (f.flags & gb::kFaceNoDraw) ++nodraw; else ++drawn;
+        if (f.flags & gb::kFaceNoDraw) ++nodraw;
+        else ++drawn;
         if (f.flags & gb::kFaceSky) ++sky;
         if (f.flags & gb::kFaceLiquid) ++liquid;
         if (f.flags & gb::kFaceAlphaTest) ++alpha;
         if (f.lm_page >= 0) ++lit;
     }
-    std::printf("geometry: %zu faces (%zu drawn, %zu nodraw, %zu sky, %zu liquid, %zu alpha-tested, %zu lit), "
-                "%zu vertices, %zu triangles, %zu materials\n",
-                map.faces().size(), drawn, nodraw, sky, liquid, alpha, lit, map.vertices().size(),
-                map.indices().size() / 3, map.materials().size());
+    std::printf(
+        "geometry: %zu faces (%zu drawn, %zu nodraw, %zu sky, %zu liquid, %zu alpha-tested, %zu lit), "
+        "%zu vertices, %zu triangles, %zu materials\n",
+        map.faces().size(), drawn, nodraw, sky, liquid, alpha, lit, map.vertices().size(), map.indices().size() / 3,
+        map.materials().size());
     std::printf("lightmaps: %u static + %u dynamic pages:", r.static_pages, r.dynamic_pages);
     for (const gb::LightmapPage& p : map.lightmap_pages()) {
         std::printf(" %ux%u%s", p.width, p.height, (p.flags & gb::kPageDynamic) ? "d" : "");
@@ -224,8 +241,8 @@ int cmd_info(const fs::path& path) {
     if (const gb::LightGridHeader* g = map.light_grid_header()) {
         size_t solid_cells = 0;
         for (const gb::LightGridCell& c : map.light_grid_cells()) {
-            if ((c.ambient[0] | c.ambient[1] | c.ambient[2] | c.directed[0] | c.directed[1] | c.directed[2] | c.dir_lat |
-                 c.dir_lon) == 0)
+            if ((c.ambient[0] | c.ambient[1] | c.ambient[2] | c.directed[0] | c.directed[1] | c.directed[2] |
+                 c.dir_lat | c.dir_lon) == 0)
                 ++solid_cells;
         }
         std::printf("light grid: %u x %u x %u cells of %g x %g x %g (%zu solid), %zu bytes\n", g->dims[0], g->dims[1],
@@ -236,10 +253,11 @@ int cmd_info(const fs::path& path) {
     }
     std::printf("entities: %u (%u spawn points, %.1f%% of clusters visible from spawns)\n", r.entities, r.spawns,
                 r.spawn_visible_percent);
-    std::printf("memory estimate: map data %.2f MB (file %.2f MB + PVS), GPU lightmaps %.2f MB (RGBA8), "
-                "GPU geometry %.2f MB; total %.2f MB\n",
-                mib(r.map_memory_bytes), mib(r.file_bytes), mib(r.gpu_lightmap_bytes), mib(r.gpu_geometry_bytes),
-                mib(r.map_memory_bytes + r.gpu_lightmap_bytes + r.gpu_geometry_bytes));
+    std::printf(
+        "memory estimate: map data %.2f MB (file %.2f MB + PVS), GPU lightmaps %.2f MB (RGBA8), "
+        "GPU geometry %.2f MB; total %.2f MB\n",
+        mib(r.map_memory_bytes), mib(r.file_bytes), mib(r.gpu_lightmap_bytes), mib(r.gpu_geometry_bytes),
+        mib(r.map_memory_bytes + r.gpu_lightmap_bytes + r.gpu_geometry_bytes));
     return 0;
 }
 
@@ -252,9 +270,10 @@ int cmd_validate(const fs::path& path, const ValidateOptions& opt) {
     }
     const GbspReport r = analyse_gbsp(map, opt);
     std::printf("%s: structure OK (%zu bytes)\n", path.string().c_str(), bytes.size());
-    std::printf("  budgets: map data %.2f / %.0f MB, lightmap pages %zu / %u (%u static, %u dynamic), entities %u / %u\n",
-                mib(r.map_memory_bytes), mib(opt.max_map_bytes), map.lightmap_pages().size(), opt.max_lightmap_pages,
-                r.static_pages, r.dynamic_pages, r.entities, opt.max_entities);
+    std::printf(
+        "  budgets: map data %.2f / %.0f MB, lightmap pages %zu / %u (%u static, %u dynamic), entities %u / %u\n",
+        mib(r.map_memory_bytes), mib(opt.max_map_bytes), map.lightmap_pages().size(), opt.max_lightmap_pages,
+        r.static_pages, r.dynamic_pages, r.entities, opt.max_entities);
     std::printf("  light floor: %llu of %llu luxels below %.2f (%.3f%%, limit %.2f%%); min %.1f, mean %.1f\n",
                 static_cast<unsigned long long>(r.dark_luxels), static_cast<unsigned long long>(r.floor_luxels),
                 opt.light_floor, r.dark_percent, opt.max_dark_percent, r.min_luxel, r.mean_luxel);

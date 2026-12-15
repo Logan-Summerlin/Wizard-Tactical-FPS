@@ -22,8 +22,8 @@ grim::Status RouteSet::parse(std::string_view text, const char* source_name) {
                                     static_cast<int>(name.size()), name.data());
         }
         if (count_ >= kMaxRoutes) {
-            return grim::make_error(grim::ErrorCode::LimitExceeded, "%s:%u: more than %u routes", source_name, node.line,
-                                    kMaxRoutes);
+            return grim::make_error(grim::ErrorCode::LimitExceeded, "%s:%u: more than %u routes", source_name,
+                                    node.line, kMaxRoutes);
         }
         Route& r = routes_[count_];
         r = Route{};

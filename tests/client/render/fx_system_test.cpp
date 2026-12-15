@@ -140,7 +140,7 @@ TEST_CASE("persistent effect: follows its owner until stopped") {
     CHECK(fx_alive(h));  // persistent: alive after a second
     const DynamicLight* l = last_light();
     REQUIRE(l != nullptr);
-    CHECK(length(l->origin - pos) < 1.0f);  // the light rides along
+    CHECK(length(l->origin - pos) < 1.0f);    // the light rides along
     CHECK(particle_pool_stats().alive > 20);  // ember trail (rate 70/s)
 
     // Stopping detaches: the light and sprite fade out, then it frees itself.
@@ -260,11 +260,11 @@ TEST_CASE("invalid spawns") {
     CHECK_FALSE(fx_spawn("no_such_effect", at(Vec3())).valid());
     CHECK_FALSE(fx_spawn("fire_cast", at(Vec3(std::nanf(""), 0.0f, 0.0f))).valid());
     FxSpawnParams sp = at(Vec3());
-    sp.scale = -3.0f;          // sanitised to 1
-    sp.normal = Vec3();        // sanitised to +Z
-    sp.direction = Vec3();     // sanitised to +X
+    sp.scale = -3.0f;       // sanitised to 1
+    sp.normal = Vec3();     // sanitised to +Z
+    sp.direction = Vec3();  // sanitised to +X
     CHECK(fx_spawn("explosion_fire", sp).valid());
-    w.frame(std::nanf(""));    // a bad dt is treated as 0
+    w.frame(std::nanf(""));  // a bad dt is treated as 0
     w.frame(1.0f / 60.0f);
     CHECK(fx_active_count() == 1);
 }
@@ -273,10 +273,11 @@ TEST_CASE("cosmetic particle density; gameplay particles are never thinned") {
     FxWorld w;
     fx_stop_all();
     u32 warnings = 0;
-    REQUIRE(fx_defs_parse("effect burst_cosmetic {\n particles { sprite spark  count 200  life 5 5 }\n}\n"
-                          "effect burst_gameplay {\n gameplay true\n particles { sprite spark  count 200  life 5 5 }\n}\n",
-                          "density.gdf", &warnings)
-                .ok());
+    REQUIRE(
+        fx_defs_parse("effect burst_cosmetic {\n particles { sprite spark  count 200  life 5 5 }\n}\n"
+                      "effect burst_gameplay {\n gameplay true\n particles { sprite spark  count 200  life 5 5 }\n}\n",
+                      "density.gdf", &warnings)
+            .ok());
     CHECK(warnings == 0);
     Cvar* density = cvar_find("r_particle_density");
     REQUIRE(density != nullptr);

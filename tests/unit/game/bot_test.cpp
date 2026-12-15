@@ -97,8 +97,8 @@ TEST_CASE("bot: a route bot completes a route in a test world by bunny-hopping")
     CHECK(a.finish_tick < 64 * 30);
     CHECK(a.stats.waypoints_reached == 4);
     CHECK(a.stats.skipped_waypoints == 0);
-    CHECK(a.stats.jumps >= 5);                    // it hops on the long legs
-    CHECK(a.stats.max_speed > 260.0f);            // air strafing gains speed beyond the dagger's 250
+    CHECK(a.stats.jumps >= 5);          // it hops on the long legs
+    CHECK(a.stats.max_speed > 260.0f);  // air strafing gains speed beyond the dagger's 250
     CHECK(a.stats.air_ticks > a.stats.ground_ticks / 2);
     MESSAGE("route finished at tick " << a.finish_tick << ", jumps " << a.stats.jumps << ", max speed "
                                       << a.stats.max_speed << ", air " << a.stats.air_ticks << "/"
@@ -122,10 +122,11 @@ TEST_CASE("bot: a looping route keeps lapping") {
 TEST_CASE("bot: a looping route is joined at the nearest point in sight") {
     const std::vector<grim::u8> map = corridor_map();
     RouteSet routes;
-    REQUIRE(routes.parse("route join { loop true\n point 2800 0 0\n point 2800 300 0\n point 200 300 0 64 run\n"
-                         " point 300 -300 0 }\n"
-                         "route hidden { loop true\n point 1850 -300 0\n point 2800 -300 0 }\n",
-                         "join.route.gdf")
+    REQUIRE(routes
+                .parse("route join { loop true\n point 2800 0 0\n point 2800 300 0\n point 200 300 0 64 run\n"
+                       " point 300 -300 0 }\n"
+                       "route hidden { loop true\n point 1850 -300 0\n point 2800 -300 0 }\n",
+                       "join.route.gdf")
                 .ok());
     auto w = gtest::make_world(map, GameWorldConfig(), "corridor");
     REQUIRE(w->add_player("a", kTeamNone, true) == 0);
@@ -137,7 +138,7 @@ TEST_CASE("bot: a looping route is joined at the nearest point in sight") {
     REQUIRE(b.set_route(*routes.find("hidden")));
     w->set_player_cmd(0, a.think(*w, 0));
     w->set_player_cmd(1, b.think(*w, 1));
-    CHECK(a.waypoint() == 2);   // (200, 300) is the nearest visible point
+    CHECK(a.waypoint() == 2);  // (200, 300) is the nearest visible point
     CHECK_FALSE(a.joining());
     // (1850, -300) is behind the block but (2800, -300) is in sight past its end.
     CHECK(b.waypoint() == 1);
@@ -203,7 +204,9 @@ TEST_CASE("bot: shipped bhop routes complete laps on the compiled maps") {
         const char* route;
         u32 min_laps;
     };
-    const Case cases[] = {{"lab_movement", "bhop", 1}, {"lab_movement", "run", 1}, {"ashford_gb", "bhop", 1},
+    const Case cases[] = {{"lab_movement", "bhop", 1},
+                          {"lab_movement", "run", 1},
+                          {"ashford_gb", "bhop", 1},
                           {"ashford_gb", "rotate", 1}};
     for (const Case& c : cases) {
         std::vector<grim::u8> map;
@@ -223,8 +226,8 @@ TEST_CASE("bot: shipped bhop routes complete laps on the compiled maps") {
         CAPTURE(label);
         CHECK(r.stats.laps >= c.min_laps);
         CHECK(r.stats.skipped_waypoints == 0);
-        MESSAGE(label << ": " << r.stats.waypoints_reached << " waypoints, " << r.stats.laps
-                      << " laps, " << r.stats.jumps << " jumps, stuck " << r.stats.stuck_events << ", max speed "
+        MESSAGE(label << ": " << r.stats.waypoints_reached << " waypoints, " << r.stats.laps << " laps, "
+                      << r.stats.jumps << " jumps, stuck " << r.stats.stuck_events << ", max speed "
                       << r.stats.max_speed);
     }
 }

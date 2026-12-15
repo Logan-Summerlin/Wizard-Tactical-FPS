@@ -146,7 +146,7 @@ void log_write(LogLevel level, const char* fmt, ...) {
     va_end(args);
 }
 
-#define GRIM_LOG_FN(fn_name, level)    \
+#define GRIM_LOG_FN(fn_name, level)      \
     void fn_name(const char* fmt, ...) { \
         va_list args;                    \
         va_start(args, fmt);             \

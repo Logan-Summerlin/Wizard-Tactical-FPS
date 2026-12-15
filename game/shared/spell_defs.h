@@ -38,10 +38,10 @@ namespace game {
 
 // ---- Capacities ------------------------------------------------------------------------------
 inline constexpr u32 kMaxDriftPatterns = 16;
-inline constexpr u32 kMaxDriftPoints = 32;     // casts in a learnable pattern (plan: ~20)
+inline constexpr u32 kMaxDriftPoints = 32;  // casts in a learnable pattern (plan: ~20)
 inline constexpr u32 kMaxOnHitEffects = 6;
-inline constexpr u32 kMaxPellets = 16;         // cone pellets per cast
-inline constexpr u32 kSpellNameLength = 48;    // fx / sound / drift names (including the terminator)
+inline constexpr u32 kMaxPellets = 16;       // cone pellets per cast
+inline constexpr u32 kSpellNameLength = 48;  // fx / sound / drift names (including the terminator)
 
 // ---- Enums -------------------------------------------------------------------------------------
 enum class SpellSchool : u8 { None = 0, Fire, Frost, Storm, Arcane, Death, Martial, Wind };
@@ -51,23 +51,23 @@ SpellSchool spell_school_from_name(std::string_view name);
 DamageType spell_school_damage_type(SpellSchool school);
 
 enum class ResourceType : u8 {
-    None = 0,     // unlimited (melee)
-    Charges,      // charges + reserve, recharge refills the charges from the reserve at once (a reload)
-    PerCharge,    // charges refill one at a time from the reserve; casting interrupts the refill
-    Heat,         // continuous casting builds heat; overheating locks the item (Chain Lightning)
-    Round,        // one charge per round (signatures)
+    None = 0,   // unlimited (melee)
+    Charges,    // charges + reserve, recharge refills the charges from the reserve at once (a reload)
+    PerCharge,  // charges refill one at a time from the reserve; casting interrupts the refill
+    Heat,       // continuous casting builds heat; overheating locks the item (Chain Lightning)
+    Round,      // one charge per round (signatures)
 };
 const char* resource_type_name(ResourceType type);
 
 enum class CastDelivery : u8 {
-    None = 0,     // no cast block
-    Hitscan,      // ray: spread, drift, falloff, penetration, hit groups (Stormcaller, wands, Void Lance)
-    Projectile,   // trajectory + radius, on impact: direct damage and splash (Fireball, darts, arrows)
-    Melee,        // short ray, no spread, backstab (Dagger, Arming Sword)
-    Cone,         // N hitscan pellets inside a cone (Hellfire Censer, Gale Staff)
-    Beam,         // continuous beam with ticks and heat (parsed; Phase 2)
-    Thrown,       // thrown rune/scroll (parsed; Phase 3)
-    Action,       // non-cast alt action such as zoom (parsed; not a cast)
+    None = 0,    // no cast block
+    Hitscan,     // ray: spread, drift, falloff, penetration, hit groups (Stormcaller, wands, Void Lance)
+    Projectile,  // trajectory + radius, on impact: direct damage and splash (Fireball, darts, arrows)
+    Melee,       // short ray, no spread, backstab (Dagger, Arming Sword)
+    Cone,        // N hitscan pellets inside a cone (Hellfire Censer, Gale Staff)
+    Beam,        // continuous beam with ticks and heat (parsed; Phase 2)
+    Thrown,      // thrown rune/scroll (parsed; Phase 3)
+    Action,      // non-cast alt action such as zoom (parsed; not a cast)
 };
 const char* cast_delivery_name(CastDelivery delivery);
 // Deliveries the Phase 1 cast step executes.
@@ -97,67 +97,67 @@ struct SpreadTable {
 };
 
 struct DriftPattern {
-    SpellName name;                  // "drift/storm_arc_v1"
-    f32 view_punch = 0.5f;           // fraction of the drift that moves the camera
-    f32 wander = 0.0f;               // +- degrees per cast after the pattern
-    f32 recovery = 7.0f;             // degrees per second the aim settles back when not casting
-    u32 count = 0;                   // pattern points
-    f32 up[kMaxDriftPoints] = {};    // cumulative offsets (degrees): + = the aim climbs
-    f32 right[kMaxDriftPoints] = {}; // + = the aim drifts right
+    SpellName name;                   // "drift/storm_arc_v1"
+    f32 view_punch = 0.5f;            // fraction of the drift that moves the camera
+    f32 wander = 0.0f;                // +- degrees per cast after the pattern
+    f32 recovery = 7.0f;              // degrees per second the aim settles back when not casting
+    u32 count = 0;                    // pattern points
+    f32 up[kMaxDriftPoints] = {};     // cumulative offsets (degrees): + = the aim climbs
+    f32 right[kMaxDriftPoints] = {};  // + = the aim drifts right
 };
 
 enum class OnHitKind : u8 { None = 0, Status, Decal, Fx, Sound };
 struct OnHitEffect {
     OnHitKind kind = OnHitKind::None;
-    u8 status = 0;                   // StatusEffect (kind Status)
-    u16 id = 0;                      // config string id (Fx/Decal: fx index, Sound: sound index), set by register_ids
-    f32 seconds = 0.0f;              // status duration
-    SpellName name;                  // fx / decal / sound name
+    u8 status = 0;       // StatusEffect (kind Status)
+    u16 id = 0;          // config string id (Fx/Decal: fx index, Sound: sound index), set by register_ids
+    f32 seconds = 0.0f;  // status duration
+    SpellName name;      // fx / decal / sound name
 };
 
 struct SoundRef {
-    SpellName name;                  // sounds.gdf name ("" = none)
-    SpellName far_layer;             // distant layer ("" = none)
-    f32 audible = 0.0f;              // design audible distance (units); informational for clients
-    u16 id = 0;                      // config string sound ids (register_ids)
+    SpellName name;       // sounds.gdf name ("" = none)
+    SpellName far_layer;  // distant layer ("" = none)
+    f32 audible = 0.0f;   // design audible distance (units); informational for clients
+    u16 id = 0;           // config string sound ids (register_ids)
     u16 far_id = 0;
 };
 
 struct FxRef {
-    SpellName name;                  // fx.gdf effect name ("" = none)
-    u16 id = 0;                      // config string fx id
+    SpellName name;  // fx.gdf effect name ("" = none)
+    u16 id = 0;      // config string fx id
 };
 
 struct DlightDef {
     bool enabled = false;
     Vec3 color = Vec3(1.0f, 1.0f, 1.0f);
     f32 radius = 0.0f;
-    f32 time = 0.0f;                 // seconds; 0 = while the projectile lives / a single frame flash for casts
+    f32 time = 0.0f;  // seconds; 0 = while the projectile lives / a single frame flash for casts
 };
 
 struct TracerDef {
-    FxRef beam;                      // beam effect drawn from the caster to the end point ("storm_bolt")
+    FxRef beam;  // beam effect drawn from the caster to the end point ("storm_bolt")
     u8 segments = 0;
     f32 noise = 0.0f;
 };
 
 struct ProjectileFxDef {
-    FxRef sprite;                    // flight effect ("fireball")
-    FxRef trail;                     // trail effect ("ember")
+    FxRef sprite;  // flight effect ("fireball")
+    FxRef trail;   // trail effect ("ember")
     f32 scale = 1.0f;
 };
 
 struct SplashDef {
     bool enabled = false;
     f32 radius = 0.0f;
-    f32 damage = 0.0f;               // at the centre, linear falloff to 0 at radius
-    f32 self_damage_scale = 1.0f;    // Fireball 0.45 (about 25 HP point blank)
-    f32 knockback = 0.0f;            // u/s at the centre for others
-    f32 self_knockback = 0.0f;       // u/s at the centre for the caster (fireball jumping)
+    f32 damage = 0.0f;             // at the centre, linear falloff to 0 at radius
+    f32 self_damage_scale = 1.0f;  // Fireball 0.45 (about 25 HP point blank)
+    f32 knockback = 0.0f;          // u/s at the centre for others
+    f32 self_knockback = 0.0f;     // u/s at the centre for the caster (fireball jumping)
 };
 
 struct ElectrifyDef {
-    bool enabled = false;            // on_water [ electrify radius R damage D ] (PROJECT_PLAN 9.10)
+    bool enabled = false;  // on_water [ electrify radius R damage D ] (PROJECT_PLAN 9.10)
     f32 radius = 96.0f;
     f32 damage = 15.0f;
 };
@@ -165,43 +165,43 @@ struct ElectrifyDef {
 struct CastDef {
     bool defined = false;
     CastDelivery delivery = CastDelivery::None;
-    bool automatic = false;          // holds to repeat (else one cast per press)
-    bool telegraph = false;          // charge-up visible to enemies
-    bool hit_groups = false;         // damage uses the hit group multiplier (headshot_mult given)
+    bool automatic = false;   // holds to repeat (else one cast per press)
+    bool telegraph = false;   // charge-up visible to enemies
+    bool hit_groups = false;  // damage uses the hit group multiplier (headshot_mult given)
     u8 charges_used = 1;
-    u8 burst = 1;                    // casts per trigger pull (each spends charges_used)
-    u8 penetration = 0;              // wall penetration power (PROJECT_PLAN 9.9)
-    u8 pellets = 1;                  // cone pellets
-    u8 breaks = 0;                   // MaterialMask of func_breakable materials it destroys
+    u8 burst = 1;        // casts per trigger pull (each spends charges_used)
+    u8 penetration = 0;  // wall penetration power (PROJECT_PLAN 9.9)
+    u8 pellets = 1;      // cone pellets
+    u8 breaks = 0;       // MaterialMask of func_breakable materials it destroys
     u8 on_hit_count = 0;
     u8 pad = 0;
-    f32 interval = 1.0f;             // seconds between casts (refire)
-    f32 burst_interval = 0.0f;       // seconds between the casts of a burst
-    f32 charge_time = 0.0f;          // hold this long, release to cast (Greater Fireball); 0 = instant
-    f32 windup = 0.0f;               // parsed (Arming Sword overhead); Phase 2
+    f32 interval = 1.0f;        // seconds between casts (refire)
+    f32 burst_interval = 0.0f;  // seconds between the casts of a burst
+    f32 charge_time = 0.0f;     // hold this long, release to cast (Greater Fireball); 0 = instant
+    f32 windup = 0.0f;          // parsed (Arming Sword overhead); Phase 2
     // Damage.
-    f32 damage = 0.0f;               // per hit / pellet / direct projectile hit
-    f32 backstab_damage = 0.0f;      // melee from behind (0 = damage * backstab_mult)
+    f32 damage = 0.0f;           // per hit / pellet / direct projectile hit
+    f32 backstab_damage = 0.0f;  // melee from behind (0 = damage * backstab_mult)
     f32 backstab_mult = 1.0f;
-    f32 headshot_mult = 0.0f;        // head multiplier (0: no hit groups)
-    f32 ward_pen = 0.0f;             // fraction of damage that passes a ward
-    f32 falloff_base = 1.0f;         // damage x base^(distance / falloff_range)
+    f32 headshot_mult = 0.0f;  // head multiplier (0: no hit groups)
+    f32 ward_pen = 0.0f;       // fraction of damage that passes a ward
+    f32 falloff_base = 1.0f;   // damage x base^(distance / falloff_range)
     f32 falloff_range = 500.0f;
-    f32 range = 8192.0f;             // hitscan / melee / cone reach
-    f32 knockback = 0.0f;            // direct hit impulse (u/s)
-    f32 cone_angle = 0.0f;           // cone half-angle (degrees)
+    f32 range = 8192.0f;    // hitscan / melee / cone reach
+    f32 knockback = 0.0f;   // direct hit impulse (u/s)
+    f32 cone_angle = 0.0f;  // cone half-angle (degrees)
     // Accuracy.
     SpreadTable spread;
     bool has_first_cast = false;
-    f32 first_cast_idle = 0.0f;      // seconds standing still and not casting ...
-    f32 first_cast_spread = 0.0f;    // ... for this spread (degrees)
-    i32 drift = -1;                  // index into SpellTable::drift(), -1 = none
-    f32 view_kick = 0.0f;            // extra camera kick per cast (degrees up)
+    f32 first_cast_idle = 0.0f;    // seconds standing still and not casting ...
+    f32 first_cast_spread = 0.0f;  // ... for this spread (degrees)
+    i32 drift = -1;                // index into SpellTable::drift(), -1 = none
+    f32 view_kick = 0.0f;          // extra camera kick per cast (degrees up)
     // Projectile.
-    f32 speed = 0.0f;                // u/s
-    f32 gravity = 0.0f;              // x MoveVars::gravity
-    f32 radius = 0.0f;               // collision half-size (box) against the world, hit box inflation
-    f32 lifetime = 5.0f;             // seconds before it fizzles
+    f32 speed = 0.0f;     // u/s
+    f32 gravity = 0.0f;   // x MoveVars::gravity
+    f32 radius = 0.0f;    // collision half-size (box) against the world, hit box inflation
+    f32 lifetime = 5.0f;  // seconds before it fizzles
     SplashDef splash;
     ElectrifyDef electrify;
     OnHitEffect on_hit[kMaxOnHitEffects];
@@ -221,23 +221,23 @@ struct CastDef {
 
 struct ResourceDef {
     ResourceType type = ResourceType::None;
-    u16 charges = 0;                 // capacity
-    u16 reserve = 0;                 // starting reserve
-    f32 recharge_time = 0.0f;        // Charges: whole refill; PerCharge: per charge
-    f32 recharge_start = 0.0f;       // PerCharge: delay before the first charge
-    f32 overheat_time = 0.0f;        // Heat (parsed)
+    u16 charges = 0;            // capacity
+    u16 reserve = 0;            // starting reserve
+    f32 recharge_time = 0.0f;   // Charges: whole refill; PerCharge: per charge
+    f32 recharge_start = 0.0f;  // PerCharge: delay before the first charge
+    f32 overheat_time = 0.0f;   // Heat (parsed)
     f32 lockout = 0.0f;
     f32 cool_rate = 0.0f;
 };
 
 struct ItemSpellDef {
-    bool defined = false;            // the item has at least one cast block
-    u16 item_id = 0;                 // ItemTable id
+    bool defined = false;  // the item has at least one cast block
+    u16 item_id = 0;       // ItemTable id
     SpellSchool school = SpellSchool::None;
     DamageType damage_type = DamageType::Generic;
     ResourceDef resource;
-    CastDef cast[2];                 // 0 = primary_cast, 1 = alt_cast
-    grim::FixedString<32> name;      // item name (diagnostics)
+    CastDef cast[2];             // 0 = primary_cast, 1 = alt_cast
+    grim::FixedString<32> name;  // item name (diagnostics)
 };
 
 // Surface penetration resistances (PROJECT_PLAN 9.9; surfaces.gdf `penetration`),
@@ -283,7 +283,7 @@ public:
     }
     i32 find_drift(std::string_view name) const;
     u32 drift_count() const { return drift_count_; }
-    u32 item_count() const { return item_count_; }   // items with cast blocks
+    u32 item_count() const { return item_count_; }  // items with cast blocks
     u32 warnings() const { return warnings_; }
 
     // Registers every fx/sound name with the config strings (server, map

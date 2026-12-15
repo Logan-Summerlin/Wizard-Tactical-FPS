@@ -165,7 +165,7 @@ TEST_CASE("jobs stress: a full queue runs jobs inline while every worker is busy
 
     constexpr u32 kJobs = 4096 + 300;
     struct Item {
-        int value = 0;       // plain: written by the job, read after jobs_wait
+        int value = 0;  // plain: written by the job, read after jobs_wait
         i32 thread = -1;
     };
     std::vector<Item> items(kJobs);
@@ -263,8 +263,8 @@ TEST_CASE("log stress: concurrent writers while sinks, file and levels change") 
             }
         });
     }
-    const std::filesystem::path path = std::filesystem::temp_directory_path() /
-                                       ("grim_log_stress_" + std::to_string(time_nanoseconds()) + ".txt");
+    const std::filesystem::path path =
+        std::filesystem::temp_directory_path() / ("grim_log_stress_" + std::to_string(time_nanoseconds()) + ".txt");
     auto churn = [](LogLevel, const char*, void*) {};
     go.store(true, std::memory_order_release);
     for (int k = 0; k < 60; ++k) {

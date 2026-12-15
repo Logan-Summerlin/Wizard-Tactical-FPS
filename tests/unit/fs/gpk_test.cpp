@@ -24,10 +24,10 @@ std::vector<PackFile> sample_files() {
     grim::Rng rng(1234);
     for (int i = 0; i < 3000; ++i) random_bytes.push_back(static_cast<char>(rng.next_u32() & 0xFF));
     return {
-        {"textures/gb_floor.gtex", repetitive(20000), true},          // compresses well
-        {"sounds/step1.wav", random_bytes, true},                     // incompressible -> stored
+        {"textures/gb_floor.gtex", repetitive(20000), true},             // compresses well
+        {"sounds/step1.wav", random_bytes, true},                        // incompressible -> stored
         {"defs/items.gdf", repetitive(500, "item x { a 1 }\n"), false},  // forced store
-        {"cfg/empty.cfg", "", true},                                  // empty file
+        {"cfg/empty.cfg", "", true},                                     // empty file
         {"maps/a/b/c/deep/nested.gbsp", repetitive(4096, "BSP!"), true},
         {"default.cfg", "bind w +forward\n", true},
     };
@@ -98,7 +98,8 @@ TEST_CASE("gpk: round trip with compressed, stored, empty and nested files") {
     CHECK(h.toc_offset == sizeof(grim::gpk::Header));
     CHECK(h.manifest_checksum == grim::hash_bytes(image.data() + h.toc_offset, h.file_count * 40));
     CHECK(reader.manifest_checksum() == h.manifest_checksum);
-    for (unsigned i = 1; i < h.file_count; ++i) CHECK(read_entry(image, i - 1).path_hash < read_entry(image, i).path_hash);
+    for (unsigned i = 1; i < h.file_count; ++i)
+        CHECK(read_entry(image, i - 1).path_hash < read_entry(image, i).path_hash);
 }
 
 TEST_CASE("gpk: output is deterministic regardless of add order") {
@@ -137,7 +138,8 @@ TEST_CASE("gpk: writer refuses bad input") {
 TEST_CASE("gpk: write to disk and memory-map") {
     TempDir dir("gpk_write");
     grim::GpkWriter w;
-    for (const PackFile& f : sample_files()) REQUIRE(w.add_file(f.path, f.content.data(), f.content.size(), f.compress).ok());
+    for (const PackFile& f : sample_files())
+        REQUIRE(w.add_file(f.path, f.content.data(), f.content.size(), f.compress).ok());
     const std::string path = dir.sub("out/pak0.gpk");
     stdfs::create_directories(dir.path() / "out");
     grim::GpkWriteStats stats;
@@ -380,8 +382,8 @@ TEST_CASE("gpk: TOC entry corruption") {
         store_entry(p, static_cast<unsigned>(floor), e);
         fix_manifest(p);
         REQUIRE(open_image(reader, p).ok());
-        grim::Result<grim::Blob> r = reader.read(static_cast<grim::u32>(reader.find("textures/gb_floor.gtex")),
-                                                 grim::MemTag::Temp, false);
+        grim::Result<grim::Blob> r =
+            reader.read(static_cast<grim::u32>(reader.find("textures/gb_floor.gtex")), grim::MemTag::Temp, false);
         CHECK(r.code() == grim::ErrorCode::Corrupt);
         // Halving it is caught either by the ratio check at open or by LZ4.
         e.stored_size /= 2;
@@ -420,8 +422,8 @@ TEST_CASE("gpk: TOC entry corruption") {
         store_entry(p, static_cast<unsigned>(floor), e);
         fix_manifest(p);
         REQUIRE(open_image(reader, p).ok());
-        grim::Result<grim::Blob> r = reader.read(static_cast<grim::u32>(reader.find("textures/gb_floor.gtex")),
-                                                 grim::MemTag::Temp, false);
+        grim::Result<grim::Blob> r =
+            reader.read(static_cast<grim::u32>(reader.find("textures/gb_floor.gtex")), grim::MemTag::Temp, false);
         REQUIRE(!r.ok());
         CHECK(r.code() == grim::ErrorCode::Corrupt);
         e.size -= 200;  // smaller than the real content: LZ4 output does not fit

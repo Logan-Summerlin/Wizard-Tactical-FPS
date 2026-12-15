@@ -154,7 +154,8 @@ constexpr Vec4 operator*(const Mat4& a, Vec4 v) {
 }
 // M * (p, 1) without the perspective divide.
 constexpr Vec3 transform_point(const Mat4& a, Vec3 p) {
-    return Vec3(a.m[0] * p.x + a.m[4] * p.y + a.m[8] * p.z + a.m[12], a.m[1] * p.x + a.m[5] * p.y + a.m[9] * p.z + a.m[13],
+    return Vec3(a.m[0] * p.x + a.m[4] * p.y + a.m[8] * p.z + a.m[12],
+                a.m[1] * p.x + a.m[5] * p.y + a.m[9] * p.z + a.m[13],
                 a.m[2] * p.x + a.m[6] * p.y + a.m[10] * p.z + a.m[14]);
 }
 // M * (v, 0).

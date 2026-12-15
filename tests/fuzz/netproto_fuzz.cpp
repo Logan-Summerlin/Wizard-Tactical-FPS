@@ -170,8 +170,8 @@ void raw_config_strings(const u8* data, u32 size) {
 bool map_name_valid(std::string_view name) {
     if (name.empty()) return false;
     for (const char c : name) {
-        const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' ||
-                        c == '-';
+        const bool ok =
+            (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
         if (!ok) return false;
     }
     return true;
@@ -228,11 +228,10 @@ bool item_speeds_equal(const NetGamestateInfo& a, const NetGamestateInfo& b) {
 // and compared by the caller).
 bool info_equal(const NetGamestateInfo& a, const NetGamestateInfo& b) {
     return a.protocol == b.protocol && a.sim_version == b.sim_version && a.gamestate_id == b.gamestate_id &&
-           a.tick_rate == b.tick_rate && a.server_tick == b.server_tick &&
-           a.snapshot_interval == b.snapshot_interval && a.client_slot == b.client_slot &&
-           a.map_name == b.map_name && a.map_checksum == b.map_checksum && move_vars_equal(a.move_vars, b.move_vars) &&
-           game_fuzz::rules_bits_equal(a.rules, b.rules) && a.item_count == b.item_count &&
-           item_speeds_equal(a, b);
+           a.tick_rate == b.tick_rate && a.server_tick == b.server_tick && a.snapshot_interval == b.snapshot_interval &&
+           a.client_slot == b.client_slot && a.map_name == b.map_name && a.map_checksum == b.map_checksum &&
+           move_vars_equal(a.move_vars, b.move_vars) && game_fuzz::rules_bits_equal(a.rules, b.rules) &&
+           a.item_count == b.item_count && item_speeds_equal(a, b);
 }
 
 void raw_gamestate(const u8* data, u32 size) {
@@ -370,9 +369,9 @@ u32 gen_gamestate(grim_fuzz::Reader& in) {
     if (!ok) return n;
     const NetGamestateInfo& d = g_info_a;
     check(d.protocol == kNetGameProtocol && d.sim_version == g.sim_version && d.gamestate_id == g.gamestate_id &&
-          d.tick_rate == g.tick_rate && d.server_tick == g.server_tick &&
-          d.snapshot_interval == g.snapshot_interval && d.client_slot == g.client_slot && d.map_name == name &&
-          d.map_checksum == g.map_checksum && d.cs_serial == g_cs_in.serial());
+          d.tick_rate == g.tick_rate && d.server_tick == g.server_tick && d.snapshot_interval == g.snapshot_interval &&
+          d.client_slot == g.client_slot && d.map_name == name && d.map_checksum == g.map_checksum &&
+          d.cs_serial == g_cs_in.serial());
     MoveVars mv = g.move_vars;
     move_vars_sanitize(mv);
     check(move_vars_equal(mv, d.move_vars));
@@ -514,7 +513,9 @@ void write_seeds(const char* dir) {
         b.u16(kCsModels + 1);
         b.chunk8("*1");
         b.u16(kCsSounds + 1);
-        b.chunk8("world/\x01""door");
+        b.chunk8(
+            "world/\x01"
+            "door");
         b.u16(kCsMapName);
         b.chunk8("ashford_gb_night");
         b.u16(3);

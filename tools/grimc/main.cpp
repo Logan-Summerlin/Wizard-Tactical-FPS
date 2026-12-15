@@ -54,8 +54,9 @@ struct Args {
 
 // Options taking a value; everything else starting with '-' is a flag.
 bool takes_value(const std::string& opt) {
-    static const char* kValued[] = {"-o", "--out", "--textures", "--ericw", "--work", "--materials", "--threads",
-                                    "--bsp", "--map", "--lit-file", "--max-dark-percent"};
+    static const char* kValued[] = {"-o",     "--out",       "--textures",        "--ericw",
+                                    "--work", "--materials", "--threads",         "--bsp",
+                                    "--map",  "--lit-file",  "--max-dark-percent"};
     for (const char* v : kValued) {
         if (opt == v) return true;
     }
@@ -116,13 +117,15 @@ int cmd_bridge(const Args& a) {
     }
     note("grimc bridge %s", o.map_path.string().c_str());
     const ConvertStats s = run_bridge(o);
-    note("  %zu faces (%zu drawn, %zu lit, %zu on dynamic pages), %zu triangles, %zu static + %zu dynamic lightmap "
-         "pages",
-         s.faces, s.drawn_faces, s.lit_faces, s.dynamic_faces, s.triangles, s.static_pages, s.dynamic_pages);
-    note("  %zu models, %zu brushes (%zu bevels, %zu degenerate, %zu non-colliding), %zu clusters (avg %.1f visible), "
-         "light grid %u x %u x %u",
-         s.models, s.brushes, s.bevels, s.degenerate_brushes, s.excluded_brushes, s.clusters, s.avg_visible_clusters,
-         s.grid_dims[0], s.grid_dims[1], s.grid_dims[2]);
+    note(
+        "  %zu faces (%zu drawn, %zu lit, %zu on dynamic pages), %zu triangles, %zu static + %zu dynamic lightmap "
+        "pages",
+        s.faces, s.drawn_faces, s.lit_faces, s.dynamic_faces, s.triangles, s.static_pages, s.dynamic_pages);
+    note(
+        "  %zu models, %zu brushes (%zu bevels, %zu degenerate, %zu non-colliding), %zu clusters (avg %.1f visible), "
+        "light grid %u x %u x %u",
+        s.models, s.brushes, s.bevels, s.degenerate_brushes, s.excluded_brushes, s.clusters, s.avg_visible_clusters,
+        s.grid_dims[0], s.grid_dims[1], s.grid_dims[2]);
     return 0;
 }
 

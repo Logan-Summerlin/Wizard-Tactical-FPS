@@ -66,8 +66,8 @@ TEST_CASE("lag compensation: history ring keeps one second and interpolates") {
     REQUIRE(h->sample(40, handle, 1050.25f, &r));
     CHECK(r.feet.x == doctest::Approx(4.0f * 1050.25f));
     CHECK(r.yaw == doctest::Approx(1050.25f - 2.0f * 360.0f));
-    CHECK_FALSE(h->sample(40, handle, 1030.0f, &r));                     // older than one second
-    CHECK_FALSE(h->sample(40, handle, 1100.5f, &r));                     // in the future
+    CHECK_FALSE(h->sample(40, handle, 1030.0f, &r));                           // older than one second
+    CHECK_FALSE(h->sample(40, handle, 1100.5f, &r));                           // in the future
     CHECK_FALSE(h->sample(40, EntityHandle::make(40, 4).value, 1050.0f, &r));  // another generation
     CHECK_FALSE(h->sample(41, handle, 1050.0f, &r));
     // A teleport between two frames snaps to the nearer frame.
@@ -123,7 +123,8 @@ TEST_CASE("lag compensation: rewind builds the past hit boxes, restore drops the
     // A bolt aimed at the rewound head hits it; the live head (x = 4252) is 90 u away.
     RewoundWorld tw(*lc);
     const Vec3 head = expected.boxes[0].center;
-    const SpellHit hit = spell_trace(tw, head + Vec3(0, -500, 0), head + Vec3(0, 500, 0), 0.0f, grim::gbsp::kMaskShot, 7);
+    const SpellHit hit =
+        spell_trace(tw, head + Vec3(0, -500, 0), head + Vec3(0, 500, 0), 0.0f, grim::gbsp::kMaskShot, 7);
     REQUIRE(hit.hit);
     CHECK(hit.character);
     CHECK(hit.entity == 40);

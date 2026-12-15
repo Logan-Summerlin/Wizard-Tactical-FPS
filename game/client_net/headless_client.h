@@ -27,9 +27,9 @@ struct HeadlessConfig {
     NetClientConfig net;
     HeadlessBehavior behavior = HeadlessBehavior::Random;
     u64 seed = 1;
-    grim::FixedString<32> route_name;     // "" = pick by route_index
-    i32 route_index = -1;                 // -1 = seed % route count
-    const RouteSet* routes = nullptr;     // nullptr = load maps/<map>.route.gdf through the VFS
+    grim::FixedString<32> route_name;  // "" = pick by route_index
+    i32 route_index = -1;              // -1 = seed % route count
+    const RouteSet* routes = nullptr;  // nullptr = load maps/<map>.route.gdf through the VFS
 };
 
 class HeadlessClient {

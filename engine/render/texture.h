@@ -76,11 +76,11 @@ struct TextureHandle {
 
 enum TextureFlags : u32 {
     TEX_NONE = 0,
-    TEX_NO_MIPS = 1u << 0,          // source images: do not build mips (UI images drawn 1:1)
-    TEX_CUBEMAP = 1u << 1,          // load as a cube map
-    TEX_NO_PLACEHOLDER = 1u << 2,   // return an invalid handle instead of the checker
-    TEX_LINEAR_DATA = 1u << 3,      // not colour (masks, normal maps): mips average raw values
-    TEX_NO_CACHE = 1u << 4,         // load a private copy (not shared through the cache)
+    TEX_NO_MIPS = 1u << 0,         // source images: do not build mips (UI images drawn 1:1)
+    TEX_CUBEMAP = 1u << 1,         // load as a cube map
+    TEX_NO_PLACEHOLDER = 1u << 2,  // return an invalid handle instead of the checker
+    TEX_LINEAR_DATA = 1u << 3,     // not colour (masks, normal maps): mips average raw values
+    TEX_NO_CACHE = 1u << 4,        // load a private copy (not shared through the cache)
 };
 
 enum class TexturePixelFormat : u8 { RGBA8, R8 };
@@ -97,19 +97,19 @@ enum class SamplerKind : u8 {
 };
 
 struct TextureInfo {
-    const char* name = "";        // cache key (normalised, no extension); "" for unnamed
+    const char* name = "";  // cache key (normalised, no extension); "" for unnamed
     i32 width = 0;
     i32 height = 0;
     i32 mip_count = 0;
-    i32 face_count = 0;           // 1 or 6
+    i32 face_count = 0;                            // 1 or 6
     sg_pixel_format format = SG_PIXELFORMAT_NONE;  // format on the GPU
-    u32 flags = 0;                // TextureFlags used to create it
-    u32 gtex_flags = 0;           // gtex::Flags of the file (alpha test, fullbright, ...)
-    usize gpu_bytes = 0;          // estimate tracked under `tag`
+    u32 flags = 0;                                 // TextureFlags used to create it
+    u32 gtex_flags = 0;                            // gtex::Flags of the file (alpha test, fullbright, ...)
+    usize gpu_bytes = 0;                           // estimate tracked under `tag`
     MemTag tag = MemTag::RenderTextures;
-    bool placeholder = false;     // this is the missing-texture checker
-    bool dynamic = false;         // created with texture_create_dynamic
-    bool has_alpha = false;       // any texel with alpha < 255 (source images / BC3 / alpha-test flag)
+    bool placeholder = false;  // this is the missing-texture checker
+    bool dynamic = false;      // created with texture_create_dynamic
+    bool has_alpha = false;    // any texel with alpha < 255 (source images / BC3 / alpha-test flag)
     u32 refcount = 0;
 };
 
@@ -129,7 +129,7 @@ struct TextureCreateDesc {
     usize data_size = 0;
     i32 mip_count = 1;
     bool generate_mips = false;
-    bool srgb_mips = true;         // colour data: average generated mips in linear light
+    bool srgb_mips = true;  // colour data: average generated mips in linear light
     u32 flags = TEX_NONE;
     MemTag tag = MemTag::RenderTextures;
 };

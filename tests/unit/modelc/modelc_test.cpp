@@ -80,7 +80,8 @@ struct GltfWriter {
         const int vw = view(v.data(), v.size() * 4, target);
         const size_t count = v.size() / static_cast<size_t>(comps);
         std::ostringstream s;
-        s << "{\"bufferView\":" << vw << ",\"componentType\":5126,\"count\":" << count << ",\"type\":\"" << type << "\"";
+        s << "{\"bufferView\":" << vw << ",\"componentType\":5126,\"count\":" << count << ",\"type\":\"" << type
+          << "\"";
         if (comps <= 4) {
             std::vector<float> lo(static_cast<size_t>(comps), 1e30f), hi(static_cast<size_t>(comps), -1e30f);
             for (size_t i = 0; i < v.size(); ++i) {
@@ -105,8 +106,8 @@ struct GltfWriter {
     }
     int u16indices(const std::vector<uint16_t>& v) {
         const int vw = view(v.data(), v.size() * 2, 34963);
-        accessors.push_back("{\"bufferView\":" + std::to_string(vw) + ",\"componentType\":5123,\"count\":" +
-                            std::to_string(v.size()) + ",\"type\":\"SCALAR\"}");
+        accessors.push_back("{\"bufferView\":" + std::to_string(vw) +
+                            ",\"componentType\":5123,\"count\":" + std::to_string(v.size()) + ",\"type\":\"SCALAR\"}");
         return static_cast<int>(accessors.size() - 1);
     }
     // Writes <dir>/<name>.gltf (embedded buffer, or <name>.bin when external).
@@ -261,8 +262,7 @@ void write_bar(const fsys::path& dir, bool external) {
     body << "\"scene\":0,\"scenes\":[{\"nodes\":[1,3]}],\"nodes\":["
          << "{\"name\":\"tip\",\"translation\":[0,0,1],\"rotation\":"
          << json_floats({kTipRest.x, kTipRest.y, kTipRest.z, kTipRest.w}) << "},"
-         << "{\"name\":\"root\",\"children\":[0,2]},"
-         << "{\"name\":\"fin\",\"translation\":[0,0.5,0],\"rotation\":"
+         << "{\"name\":\"root\",\"children\":[0,2]}," << "{\"name\":\"fin\",\"translation\":[0,0.5,0],\"rotation\":"
          << json_floats({kFinRest.x, kFinRest.y, kFinRest.z, kFinRest.w}) << "},"
          << "{\"name\":\"bar\",\"mesh\":0,\"skin\":0}],"
          << "\"meshes\":[{\"name\":\"bar\",\"primitives\":[{\"attributes\":{\"POSITION\":" << a_pos
@@ -270,13 +270,13 @@ void write_bar(const fsys::path& dir, bool external) {
          << ",\"WEIGHTS_0\":" << a_wts << "},\"indices\":" << a_idx << ",\"material\":0}]}],"
          << "\"materials\":[{\"name\":\"models/bar\"}],"
          << "\"skins\":[{\"joints\":[0,1,2],\"skeleton\":1,\"inverseBindMatrices\":" << a_ibm << "}],"
-         << "\"animations\":["
-         << "{\"name\":\"bend\",\"samplers\":[{\"input\":" << a_t3 << ",\"output\":" << a_rot
+         << "\"animations\":[" << "{\"name\":\"bend\",\"samplers\":[{\"input\":" << a_t3 << ",\"output\":" << a_rot
          << "},{\"input\":" << a_t2 << ",\"output\":" << a_slide << "}],\"channels\":["
          << "{\"sampler\":0,\"target\":{\"node\":0,\"path\":\"rotation\"}},"
          << "{\"sampler\":1,\"target\":{\"node\":1,\"path\":\"translation\"}}]},"
          << "{\"name\":\"pose\",\"samplers\":[{\"input\":" << a_tstep << ",\"output\":" << a_rstep
-         << ",\"interpolation\":\"STEP\"}],\"channels\":[{\"sampler\":0,\"target\":{\"node\":0,\"path\":\"rotation\"}}]},"
+         << ",\"interpolation\":\"STEP\"}],\"channels\":[{\"sampler\":0,\"target\":{\"node\":0,\"path\":\"rotation\"}}]"
+            "},"
          << "{\"name\":\"slide\",\"samplers\":[{\"input\":" << a_t2 << ",\"output\":" << a_cubic
          << ",\"interpolation\":\"CUBICSPLINE\"}],\"channels\":[{\"sampler\":0,\"target\":{\"node\":1,\"path\":"
             "\"translation\"}}]}]";
@@ -374,7 +374,8 @@ std::vector<Vec3> skin_all(const Model& m, const Pose& pose) {
     for (const gmdl::Vertex& v : m.vertices()) {
         const Vec3 p = m.vertex_position(v);
         const f32 w0 = v.weights[0] / 255.0f;
-        out.push_back(skin_transform_point(skin[v.bones[0]], p) * w0 + skin_transform_point(skin[v.bones[1]], p) * (1.0f - w0));
+        out.push_back(skin_transform_point(skin[v.bones[0]], p) * w0 +
+                      skin_transform_point(skin[v.bones[1]], p) * (1.0f - w0));
     }
     return out;
 }
@@ -411,10 +412,11 @@ TEST_CASE("modelc: gqc parsing") {
     CHECK(spec.events[0].frame == 15);
     CHECK(modelc::hit_group_from_name("leg") == gmdl::kHitLeg);
     CHECK(modelc::hit_group_from_name("tail") == -1);
-    CHECK_THROWS_AS(modelc::parse_gqc("model x { scale 2 }", "x.gqc"), modelc::Error);           // no source
+    CHECK_THROWS_AS(modelc::parse_gqc("model x { scale 2 }", "x.gqc"), modelc::Error);            // no source
     CHECK_THROWS_AS(modelc::parse_gqc("model x { source \"a\" anim }", "x.gqc"), modelc::Error);  // anim without name
-    CHECK_THROWS_AS(modelc::parse_gqc("model x { source a\n hitbox { bone b group nope mins 0 0 0 maxs 1 1 1 } }", "x.gqc"),
-                    modelc::Error);
+    CHECK_THROWS_AS(
+        modelc::parse_gqc("model x { source a\n hitbox { bone b group nope mins 0 0 0 maxs 1 1 1 } }", "x.gqc"),
+        modelc::Error);
     CHECK_THROWS_AS(modelc::parse_gqc("model x { source a\n lod 7 \"m\" }", "x.gqc"), modelc::Error);
     CHECK_THROWS_AS(modelc::parse_gqc("model x { source a\n hitbox { bone b mins 2 0 0 maxs 1 1 1 } }", "x.gqc"),
                     modelc::Error);
@@ -583,7 +585,8 @@ TEST_CASE("modelc: hit boxes, attachments and events") {
         const Mat4 inv = m.inverse_bind(hb.bone);
         const Vec3 origin = ms[hb.bone].translation_part();
         for (int corner = 0; corner < 8; ++corner) {
-            const Vec3 p = origin + Vec3((corner & 1) ? 1.0f : -1.0f, (corner & 2) ? 1.0f : -1.0f, (corner & 4) ? 1.0f : -1.0f);
+            const Vec3 p =
+                origin + Vec3((corner & 1) ? 1.0f : -1.0f, (corner & 2) ? 1.0f : -1.0f, (corner & 4) ? 1.0f : -1.0f);
             const Vec3 q = transform_point(inv, p);
             for (int k = 0; k < 3; ++k) {
                 CHECK(q[static_cast<usize>(k)] >= hb.mins[k] - 1e-4f);
@@ -625,7 +628,8 @@ TEST_CASE("modelc: rigid props use node transforms and the model origin") {
     const int a_pos = g.floats({-0.5f, 0, 0, 0.5f, 0, 0, 0.5f, 1, 0, -0.5f, 1, 0}, 3, "VEC3", 34962);
     const int a_idx = g.u16indices({0, 1, 2, 0, 2, 3});
     std::ostringstream body;
-    body << "\"scene\":0,\"scenes\":[{\"nodes\":[1]}],\"nodes\":[{\"name\":\"panel\",\"mesh\":0,\"translation\":[0,0.5,0]},"
+    body << "\"scene\":0,\"scenes\":[{\"nodes\":[1]}],\"nodes\":[{\"name\":\"panel\",\"mesh\":0,\"translation\":[0,0.5,"
+            "0]},"
          << "{\"name\":\"root\",\"children\":[0]}],\"meshes\":[{\"name\":\"panel\",\"primitives\":[{\"attributes\":"
          << "{\"POSITION\":" << a_pos << "},\"indices\":" << a_idx << "}]}]";
     g.write(dir / "models", "panel", body.str(), false);
@@ -686,8 +690,8 @@ TEST_CASE("modelc: errors are reported, not crashed on") {
               .find("unknown bone") != std::string::npos);
     CHECK(try_gqc("model e { source \"models/bar.gltf\"\n anim bend\n event { anim bend frame 99 name x } }")
               .find("beyond the end") != std::string::npos);
-    CHECK(try_gqc("model e { source \"models/bar.gltf\"\n event { anim walk frame 1 name x } }")
-              .find("not exported") != std::string::npos);
+    CHECK(try_gqc("model e { source \"models/bar.gltf\"\n event { anim walk frame 1 name x } }").find("not exported") !=
+          std::string::npos);
     // A broken glTF file.
     std::ofstream(dir / "models" / "broken.gltf") << "{\"asset\":{\"version\":\"2.0\"},\"meshes\":[";
     CHECK(try_gqc("model e { source \"models/broken.gltf\" }").find("cannot parse") != std::string::npos);
@@ -762,7 +766,8 @@ TEST_CASE("modelc: content models compile and validate") {
     Rng rng(99);
     for (int trial = 0; trial < 400; ++trial) {
         std::vector<uint8_t> bytes = c.bytes;
-        for (int f = 0; f < 3; ++f) bytes[rng.next_u32() % bytes.size()] ^= static_cast<uint8_t>(1u << (rng.next_u32() % 8));
+        for (int f = 0; f < 3; ++f)
+            bytes[rng.next_u32() % bytes.size()] ^= static_cast<uint8_t>(1u << (rng.next_u32() % 8));
         if (trial % 4 == 0) bytes.resize(rng.next_u32() % bytes.size());
         Model broken;
         if (!broken.load(std::span<const uint8_t>(bytes.data(), bytes.size())).ok()) continue;

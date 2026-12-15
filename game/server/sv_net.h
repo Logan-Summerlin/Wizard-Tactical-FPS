@@ -52,59 +52,59 @@ class Transport;
 namespace game {
 
 struct NetServerConfig {
-    u32 max_clients = 0;                      // 0 = the sv_maxclients cvar (read at start)
-    const grim::NetClock* clock = nullptr;    // nullptr = the real clock
-    f32 timeout_seconds = 0.0f;               // 0 = net_timeout cvar
-    bool use_cvars = true;                    // read sv_snapshotrate, sv_maxrate, sv_cmd_*, sv_pvs every tick
+    u32 max_clients = 0;                    // 0 = the sv_maxclients cvar (read at start)
+    const grim::NetClock* clock = nullptr;  // nullptr = the real clock
+    f32 timeout_seconds = 0.0f;             // 0 = net_timeout cvar
+    bool use_cvars = true;                  // read sv_snapshotrate, sv_maxrate, sv_cmd_*, sv_pvs every tick
     // Used when use_cvars is false (tests):
-    u32 snapshot_rate = 64;                   // snapshots per second (<= tick rate)
-    u32 max_rate = 0;                         // server cap of a client's rate (0 = none)
-    u32 cmd_max_buffer = 16;                  // queued commands beyond this are dropped (oldest first)
-    u32 cmd_prebuffer = 2;                    // commands to wait for before the first one runs
-    bool pvs = true;                          // PVS relevancy (false: every entity is relevant)
-    u32 max_players = 0;                      // 0 = sv_maxplayers cvar; humans + bots in the world
-    grim::FixedString<64> server_info;        // Welcome text ("" = the hostname cvar)
+    u32 snapshot_rate = 64;             // snapshots per second (<= tick rate)
+    u32 max_rate = 0;                   // server cap of a client's rate (0 = none)
+    u32 cmd_max_buffer = 16;            // queued commands beyond this are dropped (oldest first)
+    u32 cmd_prebuffer = 2;              // commands to wait for before the first one runs
+    bool pvs = true;                    // PVS relevancy (false: every entity is relevant)
+    u32 max_players = 0;                // 0 = sv_maxplayers cvar; humans + bots in the world
+    grim::FixedString<64> server_info;  // Welcome text ("" = the hostname cvar)
 };
 
 // Per-client numbers (net_clients, spike_netsim).
 struct NetServerClientInfo {
-    bool connected = false;          // NetConnection connected
-    bool active = false;             // begin received, snapshots flowing
+    bool connected = false;  // NetConnection connected
+    bool active = false;     // begin received, snapshots flowing
     grim::FixedString<32> name;
-    i32 slot = -1;                   // world player slot
+    i32 slot = -1;  // world player slot
     grim::PeerId peer = 0;
-    grim::NetStats net;              // NetConnection statistics (rtt, loss, rates)
-    u32 rate = 0;                    // effective rate (bytes/s)
+    grim::NetStats net;  // NetConnection statistics (rtt, loss, rates)
+    u32 rate = 0;        // effective rate (bytes/s)
     u64 snapshots_sent = 0;
     u64 snapshot_bytes = 0;
     u64 snapshots_choked = 0;
-    u64 snapshots_from_baseline = 0; // no acknowledged base available
+    u64 snapshots_from_baseline = 0;  // no acknowledged base available
     u32 last_snapshot_bytes = 0;
     u32 max_snapshot_bytes = 0;
-    u64 entities_deferred = 0;       // entity updates postponed by the budget
-    u64 snapshot_entities = 0;       // sum of entities in the sent snapshots (relevant set sizes)
+    u64 entities_deferred = 0;  // entity updates postponed by the budget
+    u64 snapshot_entities = 0;  // sum of entities in the sent snapshots (relevant set sizes)
     u64 events_sent = 0;
     u64 events_dropped = 0;
     u64 cmd_packets = 0;
     u64 cmd_packets_malformed = 0;
-    u64 cmds_received = 0;           // new commands accepted into the buffer
-    u64 cmds_redundant = 0;          // copies of already known commands (3 per packet)
+    u64 cmds_received = 0;   // new commands accepted into the buffer
+    u64 cmds_redundant = 0;  // copies of already known commands (3 per packet)
     u64 cmds_executed = 0;
-    u64 cmds_starved = 0;            // ticks that ran a repeated command
-    u64 cmds_lost = 0;               // command numbers skipped (never received in time)
-    u64 cmds_overflow = 0;           // dropped because the buffer exceeded sv_cmd_maxbuffer
-    u64 cmds_rejected = 0;           // time travel (tick in the future) or stale gamestate
-    u64 cmds_clamped = 0;            // ticks clamped (too old, going backwards) or values sanitised
-    u32 cmd_buffer = 0;              // current buffer depth
-    f64 cmd_buffer_avg = 0.0;        // average depth after the tick's command was taken
+    u64 cmds_starved = 0;      // ticks that ran a repeated command
+    u64 cmds_lost = 0;         // command numbers skipped (never received in time)
+    u64 cmds_overflow = 0;     // dropped because the buffer exceeded sv_cmd_maxbuffer
+    u64 cmds_rejected = 0;     // time travel (tick in the future) or stale gamestate
+    u64 cmds_clamped = 0;      // ticks clamped (too old, going backwards) or values sanitised
+    u32 cmd_buffer = 0;        // current buffer depth
+    f64 cmd_buffer_avg = 0.0;  // average depth after the tick's command was taken
 };
 
 struct NetServerStats {
-    u64 connects = 0;                // handshakes accepted
-    u64 rejects = 0;                 // handshakes refused (full, ...)
-    u64 disconnects = 0;             // every client disconnect
-    u64 timeouts = 0;                // ... of which timeouts
-    u64 protocol_errors = 0;         // ... of which malformed reliable traffic
+    u64 connects = 0;         // handshakes accepted
+    u64 rejects = 0;          // handshakes refused (full, ...)
+    u64 disconnects = 0;      // every client disconnect
+    u64 timeouts = 0;         // ... of which timeouts
+    u64 protocol_errors = 0;  // ... of which malformed reliable traffic
     u64 gamestates_sent = 0;
     u64 gamestate_bytes = 0;
     u64 snapshots_sent = 0;
@@ -145,8 +145,8 @@ public:
 
     // Clients are numbered 0..max_clients-1 (stable while connected).
     u32 max_clients() const;
-    u32 client_count() const;        // connections past the handshake
-    u32 active_count() const;        // clients receiving snapshots
+    u32 client_count() const;  // connections past the handshake
+    u32 active_count() const;  // clients receiving snapshots
     bool client_info(u32 index, NetServerClientInfo* out) const;
     // Disconnects a client with kNetDisconnectKicked.
     bool kick(u32 index, const char* reason);

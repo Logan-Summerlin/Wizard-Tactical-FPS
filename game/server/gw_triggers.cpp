@@ -214,7 +214,8 @@ void WorldAccess::toggle_use(GameWorld& w, EntityHandle self, EntityHandle activ
         }
         case EntityType::Sound: {
             const u16 id = e->anim_seq;  // ambient_sound keeps its sound id here
-            const bool looping = (w.map_entities().value_i32(static_cast<u32>(e->map_entity), "spawnflags", 0) & 2) == 0;
+            const bool looping =
+                (w.map_entities().value_i32(static_cast<u32>(e->map_entity), "spawnflags", 0) & 2) == 0;
             if (!looping) {
                 if (GameEvent* ev = w.push_event(GameEventType::Sound, self)) {
                     ev->id = id;

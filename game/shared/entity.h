@@ -65,25 +65,25 @@ inline constexpr EntityHandle kNullEntity{};
 // The first entries follow PROJECT_PLAN 5.7; the rest name the map entities of
 // the FGD (14.6) so every spawned entity has a precise type.
 enum class EntityType : u8 {
-    None = 0,      // free slot
-    World,         // index 0: worldspawn
-    Player,        // player slots (humans and bots)
-    Projectile,    // Spike D: fireballs, bolts, thrown runes (ProjectileComponent)
-    AreaField,     // fog, fire pools, frost fields (later)
-    Minion,        // skeletons, thralls (Phase 3)
-    Barrier,       // Arcane Barrier (later)
-    DroppedItem,   // dropped foci/wands (later)
-    RiftSeed,      // Sunder objective (Phase 3)
-    Corpse,        // persistent bodies (later)
-    Mover,         // func_door, func_plat, func_portcullis (MoverComponent)
-    Trigger,       // trigger_hurt/push/teleport, func_buyzone, func_nexus, func_water (TriggerComponent)
-    Info,          // spawn points, teleport destinations, info_map_params, info_nav_hint
-    Dummy,         // info_target_dummy (DummyComponent)
-    Brush,         // func_wall, func_breakable, other static brush entities (BreakableComponent when breakable)
-    Light,         // switchable light / light_spot, light_style_controller (LightComponent)
-    Sound,         // ambient_sound
-    Effect,        // env_glow, env_sprite, env_fog_*, env_cubemap, env_3dsky_camera
-    Prop,          // prop_static
+    None = 0,     // free slot
+    World,        // index 0: worldspawn
+    Player,       // player slots (humans and bots)
+    Projectile,   // Spike D: fireballs, bolts, thrown runes (ProjectileComponent)
+    AreaField,    // fog, fire pools, frost fields (later)
+    Minion,       // skeletons, thralls (Phase 3)
+    Barrier,      // Arcane Barrier (later)
+    DroppedItem,  // dropped foci/wands (later)
+    RiftSeed,     // Sunder objective (Phase 3)
+    Corpse,       // persistent bodies (later)
+    Mover,        // func_door, func_plat, func_portcullis (MoverComponent)
+    Trigger,      // trigger_hurt/push/teleport, func_buyzone, func_nexus, func_water (TriggerComponent)
+    Info,         // spawn points, teleport destinations, info_map_params, info_nav_hint
+    Dummy,        // info_target_dummy (DummyComponent)
+    Brush,        // func_wall, func_breakable, other static brush entities (BreakableComponent when breakable)
+    Light,        // switchable light / light_spot, light_style_controller (LightComponent)
+    Sound,        // ambient_sound
+    Effect,       // env_glow, env_sprite, env_fog_*, env_cubemap, env_3dsky_camera
+    Prop,         // prop_static
     Count
 };
 
@@ -91,17 +91,17 @@ const char* entity_type_name(EntityType type);
 
 // ---- Flags --------------------------------------------------------------------------
 enum EntityFlags : u16 {
-    kEntSolid = 1u << 0,        // blocks movement (characters: hull; brushes: collision model solid)
-    kEntDamageable = 1u << 1,   // apply_damage accepts it
-    kEntDead = 1u << 2,         // dead character / broken brush (not solid, not damageable)
-    kEntHidden = 1u << 3,       // not sent to clients (server-only helpers)
-    kEntStatic = 1u << 4,       // never moves (map data the client can also read from the .gbsp)
-    kEntTeleported = 1u << 5,   // moved discontinuously this tick (no interpolation); cleared each tick
-    kEntNoclip = 1u << 6,       // noclip cheat (players)
-    kEntGod = 1u << 7,          // god cheat (players)
-    kEntBot = 1u << 8,          // player driven by a server-side bot brain
-    kEntStartOff = 1u << 9,     // spawnflag "start off" was set (lights, triggers, sounds)
-    kEntDisabled = 1u << 10,    // switched off (triggers, sounds, sprites)
+    kEntSolid = 1u << 0,       // blocks movement (characters: hull; brushes: collision model solid)
+    kEntDamageable = 1u << 1,  // apply_damage accepts it
+    kEntDead = 1u << 2,        // dead character / broken brush (not solid, not damageable)
+    kEntHidden = 1u << 3,      // not sent to clients (server-only helpers)
+    kEntStatic = 1u << 4,      // never moves (map data the client can also read from the .gbsp)
+    kEntTeleported = 1u << 5,  // moved discontinuously this tick (no interpolation); cleared each tick
+    kEntNoclip = 1u << 6,      // noclip cheat (players)
+    kEntGod = 1u << 7,         // god cheat (players)
+    kEntBot = 1u << 8,         // player driven by a server-side bot brain
+    kEntStartOff = 1u << 9,    // spawnflag "start off" was set (lights, triggers, sounds)
+    kEntDisabled = 1u << 10,   // switched off (triggers, sounds, sprites)
 };
 
 // ---- Hot common data -----------------------------------------------------------------
@@ -111,29 +111,29 @@ enum EntityFlags : u16 {
 struct EntityCore {
     EntityType type = EntityType::None;
     u8 team = kTeamNone;
-    u16 flags = 0;            // EntityFlags
-    u32 generation = 0;       // current generation of this slot (0 = never used)
+    u16 flags = 0;       // EntityFlags
+    u32 generation = 0;  // current generation of this slot (0 = never used)
     Vec3 origin;
     Vec3 velocity;
-    Angles angles;            // degrees (pitch, yaw, roll); positive pitch looks down
-    Vec3 mins;                // bounds relative to origin
+    Angles angles;  // degrees (pitch, yaw, roll); positive pitch looks down
+    Vec3 mins;      // bounds relative to origin
     Vec3 maxs;
-    EntityHandle owner;       // who spawned it (projectiles: the caster)
-    u32 model_id = 0;         // ConfigStrings model index (0 = none)
-    u32 next_think = 0;       // tick at which the entity's think callback runs (0 = never)
-    i32 brush_model = -1;     // collision model index (*N) for brush entities, -1 otherwise
-    i32 map_entity = -1;      // index in the map's entity lump, -1 for runtime entities
-    u16 targetname = 0;       // NameTable id (0 = none)
-    u16 target = 0;           // NameTable id (0 = none)
-    u16 loop_sound = 0;       // ConfigStrings sound index of a looping sound (0 = none)
-    u16 effect_bits = 0;      // EntityEffectBits (entity_state.h)
-    u16 anim_seq = 0;         // animation sequence (characters)
-    u8 anim_cycle = 0;        // 0..255 phase of anim_seq
-    u8 event_type = 0;        // last per-entity event (EntityState parity events)
+    EntityHandle owner;    // who spawned it (projectiles: the caster)
+    u32 model_id = 0;      // ConfigStrings model index (0 = none)
+    u32 next_think = 0;    // tick at which the entity's think callback runs (0 = never)
+    i32 brush_model = -1;  // collision model index (*N) for brush entities, -1 otherwise
+    i32 map_entity = -1;   // index in the map's entity lump, -1 for runtime entities
+    u16 targetname = 0;    // NameTable id (0 = none)
+    u16 target = 0;        // NameTable id (0 = none)
+    u16 loop_sound = 0;    // ConfigStrings sound index of a looping sound (0 = none)
+    u16 effect_bits = 0;   // EntityEffectBits (entity_state.h)
+    u16 anim_seq = 0;      // animation sequence (characters)
+    u8 anim_cycle = 0;     // 0..255 phase of anim_seq
+    u8 event_type = 0;     // last per-entity event (EntityState parity events)
     u8 event_parm = 0;
-    u8 event_seq = 0;         // incremented per entity event (2-bit parity on the wire)
-    u16 spawn_index = 0;      // order of creation within the map (diagnostics)
-    u32 spawn_tick = 0;       // tick the entity was created
+    u8 event_seq = 0;            // incremented per entity event (2-bit parity on the wire)
+    u16 spawn_index = 0;         // order of creation within the map (diagnostics)
+    u32 spawn_tick = 0;          // tick the entity was created
     const char* classname = "";  // static string (FGD class name or a runtime name)
 
     bool has(u16 flag) const { return (flags & flag) != 0; }

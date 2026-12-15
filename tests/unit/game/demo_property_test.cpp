@@ -175,7 +175,8 @@ bool same_op(const DemoOp& a, const DemoOp& b) {
     switch (a.type) {
         case DemoOpType::Tick: return a.tick == b.tick;
         case DemoOpType::Cmd: return a.slot == b.slot && a.cmd == b.cmd;
-        case DemoOpType::AddPlayer: return a.slot == b.slot && a.team == b.team && a.flags == b.flags && a.name.view() == b.name.view();
+        case DemoOpType::AddPlayer:
+            return a.slot == b.slot && a.team == b.team && a.flags == b.flags && a.name.view() == b.name.view();
         case DemoOpType::RemovePlayer:
         case DemoOpType::KillPlayer: return a.slot == b.slot;
         case DemoOpType::MoveVars: return grim::bit_equal(a.move_vars, b.move_vars);

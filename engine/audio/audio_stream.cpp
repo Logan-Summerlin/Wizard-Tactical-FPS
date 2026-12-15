@@ -19,7 +19,7 @@ namespace audio_detail {
 struct StreamProducer {
     bool active = false;  // decoding and (should be) playing
     bool loop = false;
-    bool eof = false;     // decoder reached the end of a non-looping track
+    bool eof = false;  // decoder reached the end of a non-looping track
     bool start_pending = false;
     bool stop_pending = false;
     bool volume_pending = false;
@@ -105,7 +105,8 @@ void refill(u32 index) {
         if (want > space) want = space;
         if (want > kRefillChunkFrames) want = kRefillChunkFrames;
         ma_uint64 got = 0;
-        const ma_result res = ma_decoder_read_pcm_frames(p.decoder, ring.samples + static_cast<usize>(offset) * 2u, want, &got);
+        const ma_result res =
+            ma_decoder_read_pcm_frames(p.decoder, ring.samples + static_cast<usize>(offset) * 2u, want, &got);
         if (got > want) got = 0;  // defensive
         w += got;
         space -= got;
@@ -133,15 +134,17 @@ Status stream_play(u32 index, std::string_view path, bool loop) {
 
     Result<Blob> file = fs_read(path, MemTag::AudioStream);
     if (!file) return error_with_context(file.error(), "stream");
-    ma_decoder* decoder = static_cast<ma_decoder*>(mem_alloc(sizeof(ma_decoder), alignof(ma_decoder), MemTag::AudioStream));
+    ma_decoder* decoder =
+        static_cast<ma_decoder*>(mem_alloc(sizeof(ma_decoder), alignof(ma_decoder), MemTag::AudioStream));
     if (!decoder) return make_error(ErrorCode::OutOfMemory, "stream decoder");
     ma_decoder_config cfg = ma_decoder_config_init(ma_format_f32, 2, s.config.sample_rate);
     cfg.allocationCallbacks = ma_callbacks(MemTag::AudioStream);
     const ma_result res = ma_decoder_init_memory(file->data(), file->size(), &cfg, decoder);
     if (res != MA_SUCCESS) {
         mem_free(decoder);
-        return make_error(res == MA_NO_BACKEND ? ErrorCode::Unsupported : ErrorCode::Corrupt, "stream %.*s: cannot decode (%s)",
-                          static_cast<int>(path.size() > 120 ? 120 : path.size()), path.data(), ma_result_description(res));
+        return make_error(res == MA_NO_BACKEND ? ErrorCode::Unsupported : ErrorCode::Corrupt,
+                          "stream %.*s: cannot decode (%s)", static_cast<int>(path.size() > 120 ? 120 : path.size()),
+                          path.data(), ma_result_description(res));
     }
 
     close_decoder(p);
@@ -174,7 +177,8 @@ void stream_stop(u32 index, f32 fade_seconds) {
     p.active = false;
     p.start_pending = false;
     p.volume_pending = false;
-    p.stop_fade = fade_seconds == fade_seconds && fade_seconds > 0.0f ? (fade_seconds < 30.0f ? fade_seconds : 30.0f) : 0.0f;
+    p.stop_fade =
+        fade_seconds == fade_seconds && fade_seconds > 0.0f ? (fade_seconds < 30.0f ? fade_seconds : 30.0f) : 0.0f;
     post_stop(index);
 }
 

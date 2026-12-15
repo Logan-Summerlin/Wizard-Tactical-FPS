@@ -40,11 +40,11 @@ enum DynamicLightFlags : u32 {
 
 struct DynamicLight {
     Vec3 origin;
-    f32 radius = 0.0f;          // world units; contribution reaches 0 at `radius`
+    f32 radius = 0.0f;                    // world units; contribution reaches 0 at `radius`
     Vec3 color = Vec3(1.0f, 1.0f, 1.0f);  // linear; 1.0 adds the light of a
                                           // nominal (kLuxelOne) lightmap luxel
     u32 flags = kDLightNone;
-    i32 key = 0;                // optional owner key (entity index); 0 = none
+    i32 key = 0;  // optional owner key (entity index); 0 = none
 };
 
 // The list is cleared by render_begin_frame(); add lights between

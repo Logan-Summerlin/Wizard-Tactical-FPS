@@ -185,7 +185,8 @@ void jobs_wait(JobCounter* counter) {
         {
             std::unique_lock<std::mutex> lock(s.mutex);
             if (s.count == 0) {
-                s.done_cv.wait(lock, [&] { return counter->pending.load(std::memory_order_acquire) == 0 || s.count > 0; });
+                s.done_cv.wait(lock,
+                               [&] { return counter->pending.load(std::memory_order_acquire) == 0 || s.count > 0; });
                 continue;
             }
             job = pop_locked(s);

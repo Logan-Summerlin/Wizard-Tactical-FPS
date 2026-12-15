@@ -151,12 +151,12 @@ TEST_CASE("model screen fraction and LOD selection") {
 TEST_CASE("dynamic light picking per model") {
     const Bounds box(Vec3(-16.0f, -16.0f, 0.0f), Vec3(16.0f, 16.0f, 56.0f));
     const DynamicLight lights[] = {
-        light(Vec3(100.0f, 0.0f, 28.0f), 200.0f, Vec3(1.0f, 1.0f, 1.0f)),                  // 0: medium
-        light(Vec3(20.0f, 0.0f, 28.0f), 200.0f, Vec3(1.0f, 1.0f, 1.0f)),                   // 1: strongest
-        light(Vec3(1000.0f, 0.0f, 28.0f), 200.0f, Vec3(1.0f, 1.0f, 1.0f)),                 // 2: out of range
-        light(Vec3(0.0f, 0.0f, 28.0f), 200.0f, Vec3(1.0f, 1.0f, 1.0f), kDLightNoModels),   // 3: skipped
+        light(Vec3(100.0f, 0.0f, 28.0f), 200.0f, Vec3(1.0f, 1.0f, 1.0f)),                 // 0: medium
+        light(Vec3(20.0f, 0.0f, 28.0f), 200.0f, Vec3(1.0f, 1.0f, 1.0f)),                  // 1: strongest
+        light(Vec3(1000.0f, 0.0f, 28.0f), 200.0f, Vec3(1.0f, 1.0f, 1.0f)),                // 2: out of range
+        light(Vec3(0.0f, 0.0f, 28.0f), 200.0f, Vec3(1.0f, 1.0f, 1.0f), kDLightNoModels),  // 3: skipped
         light(Vec3(150.0f, 0.0f, 28.0f), 200.0f, Vec3(1.0f, 1.0f, 1.0f)),                 // 4: weak
-        light(Vec3(20.0f, 0.0f, 28.0f), 200.0f, Vec3(0.0f, 0.0f, 0.0f)),                   // 5: black
+        light(Vec3(20.0f, 0.0f, 28.0f), 200.0f, Vec3(0.0f, 0.0f, 0.0f)),                  // 5: black
         light(Vec3(100.0f, 0.0f, 28.0f), 200.0f, Vec3(1.0f, 1.0f, 1.0f)),                 // 6: tie with 0
     };
     u32 out[kMaxModelDlights];
@@ -178,9 +178,9 @@ TEST_CASE("dynamic light picking per model") {
     const Vec3 eye(0.0f, 0.0f, 0.0f);
     const Bounds vm_box(Vec3(5.0f, -5.0f, -10.0f), Vec3(30.0f, 5.0f, 0.0f));
     const DynamicLight vm_lights[] = {
-        light(Vec3(200.0f, 0.0f, 0.0f), 190.0f, Vec3(1.0f, 1.0f, 1.0f)),                     // misses the eye
-        light(Vec3(200.0f, 0.0f, 0.0f), 190.0f, Vec3(1.0f, 1.0f, 1.0f), kDLightViewmodel),   // flagged
-        light(Vec3(100.0f, 0.0f, 0.0f), 300.0f, Vec3(1.0f, 1.0f, 1.0f)),                     // reaches the eye
+        light(Vec3(200.0f, 0.0f, 0.0f), 190.0f, Vec3(1.0f, 1.0f, 1.0f)),                    // misses the eye
+        light(Vec3(200.0f, 0.0f, 0.0f), 190.0f, Vec3(1.0f, 1.0f, 1.0f), kDLightViewmodel),  // flagged
+        light(Vec3(100.0f, 0.0f, 0.0f), 300.0f, Vec3(1.0f, 1.0f, 1.0f)),                    // reaches the eye
     };
     n = model_pick_dlights(vm_lights, 3, vm_box, 8, true, eye, out);
     REQUIRE(n == 2);

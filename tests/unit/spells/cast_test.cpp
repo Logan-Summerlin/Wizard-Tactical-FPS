@@ -360,7 +360,8 @@ TEST_CASE("cast step: a caster built from the replicated PlayerState casts ident
     ps.alive = 1;
     ps.inventory_count = f.caster.inventory_count;
     ps.held_index = f.caster.held_index;
-    for (u32 i = 0; i < kMaxInventory; ++i) ps.inventory[i] = i < f.caster.inventory_count ? f.caster.inventory[i] + 1 : 0;
+    for (u32 i = 0; i < kMaxInventory; ++i)
+        ps.inventory[i] = i < f.caster.inventory_count ? f.caster.inventory[i] + 1 : 0;
     ps.item_switch_tick = f.caster.item_switch_tick;
     ps.item_move_speed = f.caster.item_speed;
     const SpellCaster c = spell_caster_from_player_state(ps);

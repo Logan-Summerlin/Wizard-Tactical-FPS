@@ -108,7 +108,8 @@ TEST_CASE("builder emits gbsp brushes with flagged axial bevels and exact bounds
     const auto refs = reference_brushes(d);
     for (usize i = 0; i < refs.size(); ++i) {
         Bounds vb;
-        for (const D3& v : refs[i].verts) vb.add_point(Vec3(static_cast<f32>(v.x), static_cast<f32>(v.y), static_cast<f32>(v.z)));
+        for (const D3& v : refs[i].verts)
+            vb.add_point(Vec3(static_cast<f32>(v.x), static_cast<f32>(v.y), static_cast<f32>(v.z)));
         for (int k = 0; k < 3; ++k) {
             CHECK(d.brushes[i].mins[k] <= vb.mins[static_cast<usize>(k)] + 1e-3f);
             CHECK(d.brushes[i].maxs[k] >= vb.maxs[static_cast<usize>(k)] - 1e-3f);
@@ -155,8 +156,8 @@ TEST_CASE("builder models, plane sharing and invalid shapes") {
     CHECK(b.add_stairs(Vec3(), RampDir::PosX, 0, 16, 16, 64) == -1);
     const Plane open[3] = {Plane(Vec3(1, 0, 0), 10), Plane(Vec3(0, 1, 0), 10), Plane(Vec3(0, 0, 1), 10)};
     CHECK(b.add_convex(Span<const Plane>(open, 3)) == -1);  // unbounded
-    const Plane flat[6] = {Plane(Vec3(1, 0, 0), 10), Plane(Vec3(-1, 0, 0), 0),  Plane(Vec3(0, 1, 0), 10),
-                           Plane(Vec3(0, -1, 0), 0), Plane(Vec3(0, 0, 1), 5),   Plane(Vec3(0, 0, -1), -5)};
+    const Plane flat[6] = {Plane(Vec3(1, 0, 0), 10), Plane(Vec3(-1, 0, 0), 0), Plane(Vec3(0, 1, 0), 10),
+                           Plane(Vec3(0, -1, 0), 0), Plane(Vec3(0, 0, 1), 5),  Plane(Vec3(0, 0, -1), -5)};
     CHECK(b.add_convex(Span<const Plane>(flat, 6)) == -1);  // zero thickness
     const Plane empty[2] = {Plane(Vec3(1, 0, 0), 0), Plane(Vec3(-1, 0, 0), -10)};
     CHECK(b.add_convex(Span<const Plane>(empty, 2)) == -1);
@@ -287,10 +288,22 @@ TEST_CASE("fuzz: random corruption never crashes build or queries") {
             u8* base = nullptr;
             usize bytes = 0;
             switch (rng.range_i32(0, 3)) {
-                case 0: base = reinterpret_cast<u8*>(c.planes.data()); bytes = c.planes.size() * sizeof(gbsp::Plane); break;
-                case 1: base = reinterpret_cast<u8*>(c.brushes.data()); bytes = c.brushes.size() * sizeof(gbsp::Brush); break;
-                case 2: base = reinterpret_cast<u8*>(c.sides.data()); bytes = c.sides.size() * sizeof(gbsp::BrushSide); break;
-                default: base = reinterpret_cast<u8*>(c.models.data()); bytes = c.models.size() * sizeof(gbsp::Model); break;
+                case 0:
+                    base = reinterpret_cast<u8*>(c.planes.data());
+                    bytes = c.planes.size() * sizeof(gbsp::Plane);
+                    break;
+                case 1:
+                    base = reinterpret_cast<u8*>(c.brushes.data());
+                    bytes = c.brushes.size() * sizeof(gbsp::Brush);
+                    break;
+                case 2:
+                    base = reinterpret_cast<u8*>(c.sides.data());
+                    bytes = c.sides.size() * sizeof(gbsp::BrushSide);
+                    break;
+                default:
+                    base = reinterpret_cast<u8*>(c.models.data());
+                    bytes = c.models.size() * sizeof(gbsp::Model);
+                    break;
             }
             if (bytes == 0) continue;
             base[rng.next_u32() % bytes] = static_cast<u8>(rng.next_u32());

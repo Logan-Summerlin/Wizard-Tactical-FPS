@@ -101,7 +101,7 @@ inline void rgbm_encode_fixed(u32 r, u32 g, u32 b, const u64* table, u8* out) {
 }
 
 inline u32 layer_weight(f32 scale) {
-    if (!(scale > 0.0f)) return 0;           // also NaN
+    if (!(scale > 0.0f)) return 0;  // also NaN
     if (scale > 64.0f) scale = 64.0f;
     return static_cast<u32>(scale * static_cast<f32>(1u << kWeightShift) + 0.5f);
 }
@@ -233,12 +233,13 @@ u32 lightmap_build_page(const BspMap& map, u32 page, const f32* style_values, u8
     for (u32 f = 0; f < faces.size(); ++f) {
         const gbsp::Face& face = faces[f];
         if (face.lm_page != static_cast<i32>(page)) continue;
-        if (face.lm_w == 0 || face.lm_h == 0 || u32(face.lm_x) + face.lm_w > pw || u32(face.lm_y) + face.lm_h > ph) continue;
+        if (face.lm_w == 0 || face.lm_h == 0 || u32(face.lm_x) + face.lm_w > pw || u32(face.lm_y) + face.lm_h > ph)
+            continue;
         f32 scale[gbsp::kMaxLightStyles];
         const u32 layers = lightmap_face_layer_scales(face, style_values, scale);
         const usize bytes = static_cast<usize>(face.lm_w) * face.lm_h * 3u * layers;
-        if (layers > 0 && (face.lm_offset == gbsp::kNone || face.lm_offset > data.size() ||
-                           bytes > data.size() - face.lm_offset)) {
+        if (layers > 0 &&
+            (face.lm_offset == gbsp::kNone || face.lm_offset > data.size() || bytes > data.size() - face.lm_offset)) {
             continue;  // BspMap validated this; stay safe anyway
         }
         const u8* src = layers > 0 ? data.data() + face.lm_offset : nullptr;

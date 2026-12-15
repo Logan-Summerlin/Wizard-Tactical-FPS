@@ -32,7 +32,9 @@ RunResult run(std::vector<std::string> args) {
     return {code, out.str(), err.str()};
 }
 
-bool contains(const std::string& haystack, const std::string& needle) { return haystack.find(needle) != std::string::npos; }
+bool contains(const std::string& haystack, const std::string& needle) {
+    return haystack.find(needle) != std::string::npos;
+}
 
 std::string hex(unsigned long long v) {
     char buf[32];
@@ -54,9 +56,9 @@ struct Source {
         write_file(src + "/empty.cfg", "");
         write_file(src + "/sounds/loop.ogg", repetitive(4000, "ogg "));
         write_file(src + "/a/b/c/deep.gdf", "item x { }\n");
-        write_file(src + "/.git/config", "[core]\n");      // hidden directory: skipped
-        write_file(src + "/.hidden_file", "secret");        // hidden file: skipped
-        write_file(src + "/old/pak9.gpk", "not packed");    // *.gpk: skipped
+        write_file(src + "/.git/config", "[core]\n");     // hidden directory: skipped
+        write_file(src + "/.hidden_file", "secret");      // hidden file: skipped
+        write_file(src + "/old/pak9.gpk", "not packed");  // *.gpk: skipped
     }
 };
 
@@ -169,8 +171,8 @@ TEST_CASE("pakc: command-line errors") {
     CHECK(run({"help"}).code == pakc::kExitOk);
     CHECK(run({"--help"}).code == pakc::kExitOk);
     CHECK(run({"build"}).code == pakc::kExitUsage);
-    CHECK(run({"build", s.src}).code == pakc::kExitUsage);                       // no -o
-    CHECK(run({"build", s.src, "-o"}).code == pakc::kExitUsage);                 // -o without value
+    CHECK(run({"build", s.src}).code == pakc::kExitUsage);        // no -o
+    CHECK(run({"build", s.src, "-o"}).code == pakc::kExitUsage);  // -o without value
     CHECK(run({"build", s.src, "-o", "x.gpk", "--level"}).code == pakc::kExitUsage);
     CHECK(run({"build", s.src, "-o", "x.gpk", "--level", "abc"}).code == pakc::kExitUsage);
     CHECK(run({"build", s.src, "-o", "x.gpk", "--level", "99"}).code == pakc::kExitUsage);

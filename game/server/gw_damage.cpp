@@ -292,7 +292,8 @@ WorldTrace GameWorld::trace_shot(Vec3 start, Vec3 end, EntityHandle ignore, u32 
         // Broad phase: the hull grown by 1 unit.
         f32 t = 0.0f;
         Vec3 n;
-        if (!grim::ray_vs_aabb(start, delta, 1.0f, e.origin + e.mins - Vec3(1.0f), e.origin + e.maxs + Vec3(1.0f), &t, &n) ||
+        if (!grim::ray_vs_aabb(start, delta, 1.0f, e.origin + e.mins - Vec3(1.0f), e.origin + e.maxs + Vec3(1.0f), &t,
+                               &n) ||
             t > best) {
             continue;
         }
@@ -326,7 +327,8 @@ WorldTrace GameWorld::trace_hull(Vec3 start, Vec3 end, Vec3 mins, Vec3 maxs, Ent
         const EntityCore& e = entities_.at(i);
         if (!is_character(e) || e.has(kEntDead) || i == ignore.index()) continue;
         if (e.type == EntityType::Player && (!players_.get(i) || !players_.get(i)->alive)) continue;
-        const grim::TraceResult tr = grim::trace_box_vs_aabb(start, end, mins, maxs, e.origin + e.mins, e.origin + e.maxs);
+        const grim::TraceResult tr =
+            grim::trace_box_vs_aabb(start, end, mins, maxs, e.origin + e.mins, e.origin + e.maxs);
         if (!(tr.fraction < out.tr.fraction)) continue;
         out.tr = tr;
         out.tr.model = -1;

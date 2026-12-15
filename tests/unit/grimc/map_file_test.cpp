@@ -179,15 +179,15 @@ TEST_CASE("map: entity key helpers") {
 
 TEST_CASE("map: malformed input is rejected with a line number") {
     const char* bad[] = {
-        "{ \"classname\" \"worldspawn\" ",                                        // unterminated entity
-        "\"classname\" \"worldspawn\"",                                           // no brace
-        "{ \"classname\" \"worldspawn\" { ( 0 0 0 ) ( 1 1 1 ) } }",               // truncated face
-        "{ \"classname\" \"worldspawn\" { patchDef2 { } } }",                     // patch
+        "{ \"classname\" \"worldspawn\" ",                           // unterminated entity
+        "\"classname\" \"worldspawn\"",                              // no brace
+        "{ \"classname\" \"worldspawn\" { ( 0 0 0 ) ( 1 1 1 ) } }",  // truncated face
+        "{ \"classname\" \"worldspawn\" { patchDef2 { } } }",        // patch
         "{ \"classname\" \"worldspawn\" { ( 0 0 0 ) ( 0 1 0 ) ( 1 1 0 ) tex [ 1 0 0 0 ] 0 1 1 } }",  // bad axes
-        "{ \"classname\" \"worldspawn\" { ( 0 0 x ) ( 0 1 0 ) ( 1 1 0 ) tex 0 0 0 1 1 } }",  // bad number
-        "{ \"classname\" \"info_null\" }",                                        // first entity not worldspawn
-        "{ classname \"worldspawn\" }",                                           // unquoted key
-        "",                                                                       // empty
+        "{ \"classname\" \"worldspawn\" { ( 0 0 x ) ( 0 1 0 ) ( 1 1 0 ) tex 0 0 0 1 1 } }",          // bad number
+        "{ \"classname\" \"info_null\" }",  // first entity not worldspawn
+        "{ classname \"worldspawn\" }",     // unquoted key
+        "",                                 // empty
     };
     for (const char* t : bad) {
         CHECK_THROWS_AS(parse_map(t, "bad.map"), Error);
@@ -221,10 +221,10 @@ TEST_CASE("bridge: entity translation for ericw-tools") {
     }
     REQUIRE(m.entities.size() == 4);
     CHECK(m.entities[1].classname() == "light");
-    CHECK(m.entities[1].get("angle") == "60");       // _cone -> angle; the yaw "angle" is dropped
+    CHECK(m.entities[1].get("angle") == "60");        // _cone -> angle; the yaw "angle" is dropped
     CHECK(m.entities[1].get("mangle") == "0 -90 0");  // default spot direction
     CHECK_FALSE(m.entities[1].has("_cone"));
-    CHECK(m.entities[2].get("angle") == "40");       // default cone
+    CHECK(m.entities[2].get("angle") == "40");  // default cone
     CHECK(m.entities[2].get("mangle") == "90 -45 0");
     // Liquid alias.
     CHECK(m.entities[0].brushes[0].faces[3].texture == "*water1");
@@ -267,7 +267,8 @@ TEST_CASE("bridge: translation errors and sun variants") {
 }
 
 TEST_CASE("bridge: names-only WAD2 layout") {
-    std::map<std::string, std::pair<u32, u32>> sizes = {{"gb_floor", {128, 128}}, {"{grate1", {64, 32}}, {"skip", {64, 64}}};
+    std::map<std::string, std::pair<u32, u32>> sizes = {
+        {"gb_floor", {128, 128}}, {"{grate1", {64, 32}}, {"skip", {64, 64}}};
     const std::vector<u8> wad = build_names_only_wad(sizes);
     REQUIRE(wad.size() == 12 + 3 * 40 + 3 * 32);
     CHECK(std::memcmp(wad.data(), "WAD2", 4) == 0);

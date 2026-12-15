@@ -17,8 +17,8 @@
 
 namespace grim {
 
-inline constexpr i32 kRenderStageDebug3D = 950;     // after the viewmodel, before screen effects
-inline constexpr u32 kDebugDrawMaxLines = 16384;    // per depth mode per frame
+inline constexpr i32 kRenderStageDebug3D = 950;   // after the viewmodel, before screen effects
+inline constexpr u32 kDebugDrawMaxLines = 16384;  // per depth mode per frame
 
 enum DebugDrawFlags : u32 {
     DEBUG_NONE = 0,

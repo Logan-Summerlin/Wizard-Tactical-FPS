@@ -22,19 +22,19 @@ namespace game {
 struct ClientFrame {
     const grim::BspMap* map = nullptr;
     const ConfigStrings* cs = nullptr;
-    const ItemTable* items = nullptr;               // item display names / viewmodels (may be null)
-    grim::Span<const EntityState> entities;         // interpolated, own player excluded
-    u32 own_entity = 0;                             // the viewed player's entity index (0 = none)
-    bool has_player = false;                        // `player` is valid
-    PlayerState player;                             // predicted (live) or exact (demo) state
-    grim::Vec3 player_origin;                       // render origin (interpolated / smoothed)
+    const ItemTable* items = nullptr;        // item display names / viewmodels (may be null)
+    grim::Span<const EntityState> entities;  // interpolated, own player excluded
+    u32 own_entity = 0;                      // the viewed player's entity index (0 = none)
+    bool has_player = false;                 // `player` is valid
+    PlayerState player;                      // predicted (live) or exact (demo) state
+    grim::Vec3 player_origin;                // render origin (interpolated / smoothed)
     f32 view_height = kEyeOffsetStand;
-    grim::Angles view_angles;                       // the viewed player's view
+    grim::Angles view_angles;  // the viewed player's view
     grim::Vec3 player_velocity;
-    grim::Span<const GameEvent> events;             // events due this frame (tick order)
-    f64 server_time = 0.0;                          // seconds of world time being shown
+    grim::Span<const GameEvent> events;  // events due this frame (tick order)
+    f64 server_time = 0.0;               // seconds of world time being shown
     u32 server_tick = 0;
-    bool first_person = true;                       // draw the viewmodel (not in the free camera)
+    bool first_person = true;  // draw the viewmodel (not in the free camera)
 };
 
 // ---- cl_view.cpp: presentation ------------------------------------------------------------------
@@ -55,7 +55,7 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
 // ---- cl_hud.cpp: 2D -----------------------------------------------------------------------------
 
 struct HudNet {
-    bool show = false;          // net_graph > 0 and the frame comes from a NetClient
+    bool show = false;  // net_graph > 0 and the frame comes from a NetClient
     u32 level = 0;
     f32 ping_ms = 0.0f, jitter_ms = 0.0f, loss_in = 0.0f, loss_out = 0.0f, choke = 0.0f;
     f32 in_rate = 0.0f, out_rate = 0.0f;

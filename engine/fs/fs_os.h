@@ -20,7 +20,7 @@ inline constexpr usize kMaxRealPath = 2048;
 
 struct FileStat {
     u64 size = 0;
-    i64 mtime_ns = 0;   // last modification time (ns since an OS epoch)
+    i64 mtime_ns = 0;  // last modification time (ns since an OS epoch)
     bool is_file = false;
     bool is_dir = false;
 };

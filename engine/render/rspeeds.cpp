@@ -24,8 +24,8 @@ void rspeeds_draw_overlay(const RenderFrame& frame) {
 
     char lines[48][96];
     u32 n = 0;
-#define line(...)                                                      \
-    do {                                                               \
+#define line(...)                                                          \
+    do {                                                                   \
         if (n < 48) str_format(lines[n++], sizeof(lines[0]), __VA_ARGS__); \
     } while (0)
     line("%s", render_backend_name());

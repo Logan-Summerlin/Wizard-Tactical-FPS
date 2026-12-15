@@ -303,8 +303,8 @@ TEST_CASE_FIXTURE(CmdFixture, "dynamic registration with a user pointer") {
     grim_test::LogCapture log;
     int counter = 0;
     CHECK(cmd_register(
-        "test_dynamic",
-        [](const CmdArgs& args) { ++*static_cast<int*>(args.user()); }, "Dynamic test command", 0, &counter));
+        "test_dynamic", [](const CmdArgs& args) { ++*static_cast<int*>(args.user()); }, "Dynamic test command", 0,
+        &counter));
     CHECK_FALSE(cmd_register("test_dynamic", record, "dup"));
     CHECK(cmd_exists("TEST_DYNAMIC"));
     CHECK(std::string(cmd_help("test_dynamic")) == "Dynamic test command");

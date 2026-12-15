@@ -347,7 +347,8 @@ TEST_CASE("protocol: snapshot budget defers entities consistently") {
         in.header.gamestate_id = 1;
         in.header.tick = 100 + rounds;
         in.header.delta_tick = rounds ? 100 + rounds - 1 : 0;
-        std::vector<SnapshotEntity> server_base(frame.begin(), frame.begin() + (rounds ? static_cast<long>(client.size()) : 0));
+        std::vector<SnapshotEntity> server_base(frame.begin(),
+                                                frame.begin() + (rounds ? static_cast<long>(client.size()) : 0));
         in.base_entities = grim::Span<const SnapshotEntity>(server_base.data(), server_base.size());
         in.entities = grim::Span<const SnapshotEntity>(next.data(), next.size());
         in.baselines = baselines.get();

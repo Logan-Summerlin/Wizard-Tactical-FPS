@@ -60,8 +60,8 @@ TEST_CASE("sky: README face table") {
     struct Case {
         Vec3 d;
         u32 face;
-    } cases[] = {{Vec3(1, 0, 0), kSkyFt}, {Vec3(-1, 0, 0), kSkyBk}, {Vec3(0, 1, 0), kSkyLf},
-                 {Vec3(0, -1, 0), kSkyRt}, {Vec3(0, 0, 1), kSkyUp}, {Vec3(0, 0, -1), kSkyDn}};
+    } cases[] = {{Vec3(1, 0, 0), kSkyFt},  {Vec3(-1, 0, 0), kSkyBk}, {Vec3(0, 1, 0), kSkyLf},
+                 {Vec3(0, -1, 0), kSkyRt}, {Vec3(0, 0, 1), kSkyUp},  {Vec3(0, 0, -1), kSkyDn}};
     for (const Case& c : cases) {
         const SkyFaceUv s = sky_face_uv(c.d);
         CHECK(s.face == c.face);
@@ -207,13 +207,14 @@ TEST_CASE("sky: the committed sky_dusk faces are seamless under the convention")
 
 TEST_CASE("fog: worldspawn, info_map_params and fog planes") {
     EntityList ents;
-    REQUIRE(static_cast<bool>(ents.parse("{\n\"classname\" \"worldspawn\"\n}\n"
-                                         "{\n\"classname\" \"info_map_params\"\n\"fog_color\" \"48 52 72\"\n"
-                                         "\"fog_start\" \"1536\"\n\"fog_end\" \"6000\"\n}\n"
-                                         "{\n\"classname\" \"env_fog_plane\"\n\"origin\" \"0 64 -32\"\n"
-                                         "\"fog_height\" \"40\"\n\"fog_density\" \"0.02\"\n\"radius\" \"512\"\n"
-                                         "\"fog_color\" \"0.5 0.6 0.7\"\n}\n",
-                                         MemTag::Temp)));
+    REQUIRE(
+        static_cast<bool>(ents.parse("{\n\"classname\" \"worldspawn\"\n}\n"
+                                     "{\n\"classname\" \"info_map_params\"\n\"fog_color\" \"48 52 72\"\n"
+                                     "\"fog_start\" \"1536\"\n\"fog_end\" \"6000\"\n}\n"
+                                     "{\n\"classname\" \"env_fog_plane\"\n\"origin\" \"0 64 -32\"\n"
+                                     "\"fog_height\" \"40\"\n\"fog_density\" \"0.02\"\n\"radius\" \"512\"\n"
+                                     "\"fog_color\" \"0.5 0.6 0.7\"\n}\n",
+                                     MemTag::Temp)));
     WorldFog fog;
     fog_parse(ents, nullptr, &fog);
     CHECK(fog.linear);
@@ -237,8 +238,8 @@ TEST_CASE("fog: worldspawn, info_map_params and fog planes") {
     CHECK(block.fog_range[2] == 0.0f);
     // Bad ranges are ignored.
     EntityList bad;
-    REQUIRE(static_cast<bool>(bad.parse("{\n\"classname\" \"worldspawn\"\n\"fog_start\" \"500\"\n\"fog_end\" \"100\"\n}\n",
-                                        MemTag::Temp)));
+    REQUIRE(static_cast<bool>(
+        bad.parse("{\n\"classname\" \"worldspawn\"\n\"fog_start\" \"500\"\n\"fog_end\" \"100\"\n}\n", MemTag::Temp)));
     fog_parse(bad, nullptr, &fog);
     CHECK_FALSE(fog.linear);
     Vec3 c;

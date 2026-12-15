@@ -58,12 +58,8 @@ constexpr usize kMaxWaitingData = 4 * kMiB;
 u32 encode_reason(u32 reason) { return reason == 0xFFFFFFFFu ? reason : reason + 1u; }
 u32 decode_reason(u32 data) { return data == 0 ? static_cast<u32>(kNetDisconnectTimeout) : data - 1u; }
 
-PeerId peer_id_of(const ENetPeer* peer) {
-    return static_cast<PeerId>(reinterpret_cast<std::uintptr_t>(peer->data));
-}
-void set_peer_id(ENetPeer* peer, PeerId id) {
-    peer->data = reinterpret_cast<void*>(static_cast<std::uintptr_t>(id));
-}
+PeerId peer_id_of(const ENetPeer* peer) { return static_cast<PeerId>(reinterpret_cast<std::uintptr_t>(peer->data)); }
+void set_peer_id(ENetPeer* peer, PeerId id) { peer->data = reinterpret_cast<void*>(static_cast<std::uintptr_t>(id)); }
 
 NetAddress from_enet(const ENetAddress& a) { return NetAddress::from_ipv4(ENET_NET_TO_HOST_32(a.host), a.port); }
 
@@ -121,8 +117,7 @@ void EnetTransport::configure_peer(ENetPeer* peer) const {
 Status EnetTransport::listen(u16 port, u32 max_peers) {
     if (host_) return make_error(ErrorCode::InvalidArgument, "enet: transport already in use; shutdown() first");
     if (max_peers < 1 || max_peers > kNetMaxPeers) {
-        return make_error(ErrorCode::InvalidArgument, "enet: max_peers %u out of range 1..%u", max_peers,
-                          kNetMaxPeers);
+        return make_error(ErrorCode::InvalidArgument, "enet: max_peers %u out of range 1..%u", max_peers, kNetMaxPeers);
     }
     NetAddress bind = config_.bind_address;
     if (!bind.is_ipv4()) bind = NetAddress::any();
@@ -436,8 +431,7 @@ bool EnetTransport::peer_stats(PeerId peer_id, NetPeerStats* out) const {
         if (peer->enet) {
             out->rtt_ms = static_cast<f32>(peer->enet->roundTripTime);
             out->rtt_variance_ms = static_cast<f32>(peer->enet->roundTripTimeVariance);
-            out->packet_loss =
-                static_cast<f32>(peer->enet->packetLoss) / static_cast<f32>(ENET_PEER_PACKET_LOSS_SCALE);
+            out->packet_loss = static_cast<f32>(peer->enet->packetLoss) / static_cast<f32>(ENET_PEER_PACKET_LOSS_SCALE);
             out->mtu = peer->enet->mtu;
         }
     }

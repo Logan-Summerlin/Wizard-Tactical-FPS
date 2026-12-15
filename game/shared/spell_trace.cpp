@@ -60,8 +60,8 @@ f32 epsilon_along(Vec3 dir, Vec3 n) {
     return grim::kDistEpsilon / (c > 0.1f ? c : 0.1f);
 }
 
-bool find_exit(const SpellTraceWorld& world, Vec3 entry, Vec3 entry_normal, Vec3 dir, f32 max_thickness, Vec3* exit_point,
-               f32* thickness) {
+bool find_exit(const SpellTraceWorld& world, Vec3 entry, Vec3 entry_normal, Vec3 dir, f32 max_thickness,
+               Vec3* exit_point, f32* thickness) {
     constexpr f32 kStep = 1.0f;
     // Integer steps (1, 2, ... while d <= max_thickness + kStep): the same samples
     // as a float counter, without accumulating the step.

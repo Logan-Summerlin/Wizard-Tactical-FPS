@@ -22,7 +22,8 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
-#include <windows.h>
+#include <windows.h>  // first: the Direct3D headers below expect it
+
 #include <d3d11.h>
 #include <d3d11_1.h>
 #include <d3d11sdklayers.h>
@@ -51,7 +52,7 @@ struct D3dState {
     ID3D11DeviceContext* context = nullptr;
     IDXGIFactory1* factory = nullptr;
     IDXGISwapChain* swapchain = nullptr;
-    ID3D11RenderTargetView* rtv = nullptr;         // back buffer
+    ID3D11RenderTargetView* rtv = nullptr;  // back buffer
     ID3D11Texture2D* msaa_texture = nullptr;
     ID3D11RenderTargetView* msaa_rtv = nullptr;
     ID3D11Texture2D* depth_texture = nullptr;
@@ -66,7 +67,7 @@ struct D3dState {
     bool vsync = true;
     bool device_lost_logged = false;
     D3D_FEATURE_LEVEL feature_level = D3D_FEATURE_LEVEL_11_0;
-    ID3D11InfoQueue* info_queue = nullptr;           // debug layer only
+    ID3D11InfoQueue* info_queue = nullptr;            // debug layer only
     ID3DUserDefinedAnnotation* annotation = nullptr;  // debug groups (D3D11.1 runtime)
     UINT64 discarded_seen = 0;                        // info queue overflow count already reported
 };
@@ -109,7 +110,8 @@ bool create_targets(i32 width, i32 height) {
         hr = g_d3d.device->CreateTexture2D(&td, nullptr, &g_d3d.msaa_texture);
         if (SUCCEEDED(hr)) hr = g_d3d.device->CreateRenderTargetView(g_d3d.msaa_texture, nullptr, &g_d3d.msaa_rtv);
         if (FAILED(hr)) {
-            log_error("render: cannot create the %dx MSAA target (0x%08lx)", g_d3d.samples, static_cast<unsigned long>(hr));
+            log_error("render: cannot create the %dx MSAA target (0x%08lx)", g_d3d.samples,
+                      static_cast<unsigned long>(hr));
             return false;
         }
     }
@@ -296,9 +298,10 @@ bool backend_init(const RenderConfig& config, sg_environment* env, BackendInfo* 
         hr = create_device(D3D_DRIVER_TYPE_HARDWARE, flags | D3D11_CREATE_DEVICE_DEBUG);
         debug_layer = SUCCEEDED(hr);
         if (!debug_layer) {
-            log_warn("render: D3D11 debug layer unavailable (0x%08lx; install the Windows \"Graphics Tools\" "
-                     "optional feature); graphics API validation is off",
-                     static_cast<unsigned long>(hr));
+            log_warn(
+                "render: D3D11 debug layer unavailable (0x%08lx; install the Windows \"Graphics Tools\" "
+                "optional feature); graphics API validation is off",
+                static_cast<unsigned long>(hr));
         }
     }
     if (FAILED(hr)) hr = create_device(D3D_DRIVER_TYPE_HARDWARE, flags);
@@ -350,7 +353,8 @@ bool backend_init(const RenderConfig& config, sg_environment* env, BackendInfo* 
     while (samples > 1) {
         UINT q_color = 0, q_depth = 0;
         g_d3d.device->CheckMultisampleQualityLevels(g_d3d.format, static_cast<UINT>(samples), &q_color);
-        g_d3d.device->CheckMultisampleQualityLevels(DXGI_FORMAT_D24_UNORM_S8_UINT, static_cast<UINT>(samples), &q_depth);
+        g_d3d.device->CheckMultisampleQualityLevels(DXGI_FORMAT_D24_UNORM_S8_UINT, static_cast<UINT>(samples),
+                                                    &q_depth);
         if (q_color > 0 && q_depth > 0) break;
         log_warn("render: %dx MSAA unsupported; trying %dx", samples, samples / 2);
         samples /= 2;
@@ -408,7 +412,8 @@ void backend_resize(i32 width, i32 height) {
     g_d3d.context->Flush();
     const HRESULT hr = g_d3d.swapchain->ResizeBuffers(0, static_cast<UINT>(width), static_cast<UINT>(height),
                                                       DXGI_FORMAT_UNKNOWN, g_d3d.swap_flags);
-    if (FAILED(hr)) log_error("render: ResizeBuffers(%d, %d) failed (0x%08lx)", width, height, static_cast<unsigned long>(hr));
+    if (FAILED(hr))
+        log_error("render: ResizeBuffers(%d, %d) failed (0x%08lx)", width, height, static_cast<unsigned long>(hr));
     create_targets(width, height);
     sg_reset_state_cache();
 }

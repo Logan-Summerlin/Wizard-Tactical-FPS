@@ -54,7 +54,7 @@ public:
     static constexpr u32 kMaxTreeDepth = 1024;
     static constexpr usize kMaxFileBytes = 1024 * kMiB;
     static constexpr u32 kMaxClusters = 1u << 20;
-    static constexpr u32 kMaxBrushSides = 1024;          // per brush
+    static constexpr u32 kMaxBrushSides = 1024;  // per brush
     static constexpr u32 kMaxLightmapPageSize = 8192;
     static constexpr u32 kMaxLightGridCells = 16u * 1024u * 1024u;
     // The PVS is fully decompressed at load when num_clusters * row_bytes is
@@ -131,7 +131,8 @@ public:
     void for_each_leaf_in_bounds(const Bounds& b, Fn&& fn) const {
         using F = std::remove_reference_t<Fn>;
         leafs_in_bounds(
-            b, [](i32 leaf, void* user) { (*static_cast<F*>(user))(leaf); }, const_cast<void*>(static_cast<const void*>(&fn)));
+            b, [](i32 leaf, void* user) { (*static_cast<F*>(user))(leaf); },
+            const_cast<void*>(static_cast<const void*>(&fn)));
     }
     // Writes up to out.size() leaf indices; returns the total number found
     // (may be larger than out.size()).

@@ -26,11 +26,11 @@
 namespace grim {
 
 struct TickPacer {
-    f64 step = kTickSeconds;  // seconds per tick
-    f64 max_behind = 0.25;          // skip ahead when later than this
-    f64 next = 0.0;                 // deadline of the next tick
-    u64 skips = 0;                  // times the loop skipped ahead
-    f64 skipped_seconds = 0.0;      // wall time given up by skipping
+    f64 step = kTickSeconds;    // seconds per tick
+    f64 max_behind = 0.25;      // skip ahead when later than this
+    f64 next = 0.0;             // deadline of the next tick
+    u64 skips = 0;              // times the loop skipped ahead
+    f64 skipped_seconds = 0.0;  // wall time given up by skipping
 
     void start(f64 now) { next = now; }
 

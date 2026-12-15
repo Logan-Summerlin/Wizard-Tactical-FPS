@@ -30,13 +30,13 @@ enum class Kind { Bits, Bool, U64, Signed, VarU, VarI, F32, Quant, Angle, Bytes,
 
 struct Field {
     Kind kind = Kind::Bits;
-    u32 bits = 0;      // Bits/Signed/Quant width
-    u64 u = 0;         // expected integer value (or raw float bits)
+    u32 bits = 0;  // Bits/Signed/Quant width
+    u64 u = 0;     // expected integer value (or raw float bits)
     i32 i = 0;
-    f32 f = 0.0f;      // Quant/Angle input
+    f32 f = 0.0f;  // Quant/Angle input
     f32 lo = 0.0f, hi = 0.0f;
-    std::string s;     // Bytes/String payload
-    usize end_bit = 0; // writer position after the field
+    std::string s;      // Bytes/String payload
+    usize end_bit = 0;  // writer position after the field
 };
 
 Field random_field(Rng& rng) {
@@ -58,9 +58,13 @@ Field random_field(Rng& rng) {
         case Kind::VarU: fl.u = rng.next_u32() >> rng.next_below(32); break;  // all magnitudes
         case Kind::VarI: fl.i = static_cast<i32>(rng.next_u32()) >> rng.next_below(32); break;
         case Kind::F32: {
-            const f32 specials[] = {0.0f, -0.0f, std::numeric_limits<f32>::infinity(),
-                                    -std::numeric_limits<f32>::infinity(), std::numeric_limits<f32>::quiet_NaN(),
-                                    std::numeric_limits<f32>::denorm_min(), 1e38f};
+            const f32 specials[] = {0.0f,
+                                    -0.0f,
+                                    std::numeric_limits<f32>::infinity(),
+                                    -std::numeric_limits<f32>::infinity(),
+                                    std::numeric_limits<f32>::quiet_NaN(),
+                                    std::numeric_limits<f32>::denorm_min(),
+                                    1e38f};
             const f32 v = rng.next_below(4) == 0 ? specials[rng.next_below(7)] : rng.range_f32(-1e6f, 1e6f);
             fl.u = std::bit_cast<u32>(v);
             break;
@@ -75,7 +79,8 @@ Field random_field(Rng& rng) {
         case Kind::Bytes:
         case Kind::String: {
             const u32 len = rng.next_below(fl.kind == Kind::String ? 40 : 70);
-            for (u32 k = 0; k < len; ++k) fl.s += static_cast<char>(fl.kind == Kind::String ? 'a' + rng.next_below(26) : rng.next_below(256));
+            for (u32 k = 0; k < len; ++k)
+                fl.s += static_cast<char>(fl.kind == Kind::String ? 'a' + rng.next_below(26) : rng.next_below(256));
             break;
         }
         case Kind::Align: break;

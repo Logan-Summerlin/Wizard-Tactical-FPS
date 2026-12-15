@@ -33,22 +33,22 @@ inline constexpr u32 kCsMaxLightStyles = 64;
 inline constexpr u32 kCsMaxItems = 64;
 
 enum ConfigStringIndex : u32 {
-    kCsVersion = 0,        // "spellstrike sim <kGameSimVersion>"
-    kCsMapName = 1,        // map name ("ashford_gb")
-    kCsMapChecksum = 2,    // .gbsp source checksum, 16 hex digits
-    kCsMode = 3,           // rules module ("sandbox")
-    kCsMapTitle = 4,       // worldspawn "message"
-    kCsSky = 5,            // info_map_params skyname
-    kCsFog = 6,            // "r g b start end" from info_map_params
-    kCsPalette = 7,        // info_map_params palette
-    kCsRoundTime = 8,      // info_map_params roundtime
-    kCsGameReserved = 9,   // 9..15 free for modes
+    kCsVersion = 0,       // "spellstrike sim <kGameSimVersion>"
+    kCsMapName = 1,       // map name ("ashford_gb")
+    kCsMapChecksum = 2,   // .gbsp source checksum, 16 hex digits
+    kCsMode = 3,          // rules module ("sandbox")
+    kCsMapTitle = 4,      // worldspawn "message"
+    kCsSky = 5,           // info_map_params skyname
+    kCsFog = 6,           // "r g b start end" from info_map_params
+    kCsPalette = 7,       // info_map_params palette
+    kCsRoundTime = 8,     // info_map_params roundtime
+    kCsGameReserved = 9,  // 9..15 free for modes
     kCsModels = 16,
     kCsSounds = kCsModels + kCsMaxModels,
     kCsFx = kCsSounds + kCsMaxSounds,
-    kCsLightStyles = kCsFx + kCsMaxFx,          // pattern per style 0..63 ("" = lightstyles.gdf default)
+    kCsLightStyles = kCsFx + kCsMaxFx,                // pattern per style 0..63 ("" = lightstyles.gdf default)
     kCsPlayers = kCsLightStyles + kCsMaxLightStyles,  // "name\team\flags" per player slot ("" = empty slot)
-    kCsItems = kCsPlayers + kMaxPlayers,        // item name per ItemTable id + 1
+    kCsItems = kCsPlayers + kMaxPlayers,              // item name per ItemTable id + 1
     kCsCount = kCsItems + kCsMaxItems,
 };
 
@@ -75,8 +75,12 @@ public:
     u16 find_model(std::string_view name) const { return find(kCsModels, kCsMaxModels, name); }
     u16 find_sound(std::string_view name) const { return find(kCsSounds, kCsMaxSounds, name); }
     u16 find_fx(std::string_view name) const { return find(kCsFx, kCsMaxFx, name); }
-    std::string_view model_name(u32 id) const { return id && id < kCsMaxModels ? get(kCsModels + id) : std::string_view(); }
-    std::string_view sound_name(u32 id) const { return id && id < kCsMaxSounds ? get(kCsSounds + id) : std::string_view(); }
+    std::string_view model_name(u32 id) const {
+        return id && id < kCsMaxModels ? get(kCsModels + id) : std::string_view();
+    }
+    std::string_view sound_name(u32 id) const {
+        return id && id < kCsMaxSounds ? get(kCsSounds + id) : std::string_view();
+    }
     std::string_view fx_name(u32 id) const { return id && id < kCsMaxFx ? get(kCsFx + id) : std::string_view(); }
 
     // Global change counter (0 after clear) and the serial of the last change

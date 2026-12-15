@@ -97,21 +97,21 @@ struct Bsp2File {
     std::string entities;
     std::vector<Bsp2Plane> planes;
     std::vector<Bsp2Miptex> miptex;
-    std::vector<DVec3> vertices;      // kept in float precision as read
+    std::vector<DVec3> vertices;  // kept in float precision as read
     std::vector<u8> visibility;
     std::vector<Bsp2Node> nodes;
     std::vector<Bsp2TexInfo> texinfo;
     std::vector<Bsp2Face> faces;
-    std::vector<u8> lighting;         // grayscale
+    std::vector<u8> lighting;  // grayscale
     std::vector<Bsp2Leaf> leafs;
     std::vector<u32> marksurfaces;
-    std::vector<u32> edges;           // 2 per edge
+    std::vector<u32> edges;  // 2 per edge
     std::vector<i32> surfedges;
     std::vector<Bsp2Model> models;
-    std::vector<u8> rgb_lighting;     // BSPX RGBLIGHTING or .lit (3 bytes per luxel), may be empty
+    std::vector<u8> rgb_lighting;         // BSPX RGBLIGHTING or .lit (3 bytes per luxel), may be empty
     std::vector<std::string> bspx_lumps;  // names of BSPX lumps present
     bool has_rgb = false;
-    u64 checksum = 0;                 // xxh64 of the whole .bsp file
+    u64 checksum = 0;  // xxh64 of the whole .bsp file
 
     // Vertex indices of face f's polygon, in surfedge order.
     std::vector<u32> face_vertices(const Bsp2Face& f) const;

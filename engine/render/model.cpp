@@ -15,9 +15,9 @@
 #include "engine/render/render.h"
 #include "engine/render/scene.h"
 #include "engine/render/scene_internal.h"
+#include "engine/render/shaders_gen/model.glsl.h"
 #include "engine/render/texture.h"
 #include "engine/render/view.h"
-#include "engine/render/shaders_gen/model.glsl.h"
 
 namespace grim {
 namespace {
@@ -48,7 +48,7 @@ struct ModelEntry {
     GpuBuffer ib;
     bool index32 = false;
     Array<MeshGpu> meshes{MemTag::Models};
-    Array<MeshRange> ranges{MemTag::Models};   // same order as meshes (shadow casters)
+    Array<MeshRange> ranges{MemTag::Models};  // same order as meshes (shadow casters)
     u32 lod_count = 0;
     u32 lod_first[gmdl::kMaxLods] = {};
     u32 lod_meshes[gmdl::kMaxLods] = {};
@@ -70,7 +70,7 @@ struct InstanceRec {
     f32 alpha;
     f32 lod_bias;
     i32 force_lod;
-    u32 skin_offset;      // into the frame skin pool (rows), ~0 = identity
+    u32 skin_offset;  // into the frame skin pool (rows), ~0 = identity
     // prepared
     bool visible;
     bool mirrored;
@@ -83,19 +83,19 @@ struct InstanceRec {
 
 struct ModelState {
     bool initialized = false;
-    ModelEntry* entries = nullptr;      // kMaxModelCacheEntries
+    ModelEntry* entries = nullptr;  // kMaxModelCacheEntries
     u32 next_generation = 1;
     sg_shader shaders[kProgCount] = {};
     sg_pipeline pipelines[kProgCount][kVarCount] = {};
     StreamBuffer instance_stream;
     // Frame data
-    InstanceRec* instances = nullptr;   // kMaxModelInstancesPerFrame
+    InstanceRec* instances = nullptr;  // kMaxModelInstancesPerFrame
     u32 instance_count = 0;
-    Vec4* skin_rows = nullptr;          // kMaxSkinnedInstancesPerFrame * 144
+    Vec4* skin_rows = nullptr;  // kMaxSkinnedInstancesPerFrame * 144
     u32 skinned_count = 0;
     u64 frame = ~0ull;
     u64 prepared_frame = ~0ull;
-    model_detail::ShadowCaster* casters = nullptr;   // kMaxModelInstancesPerFrame
+    model_detail::ShadowCaster* casters = nullptr;  // kMaxModelInstancesPerFrame
     u32 caster_count = 0;
     Vec4 identity_rows[kMaxBones * 3];
     RenderStageId stage_props = 0;
@@ -118,8 +118,8 @@ ModelState& ms() {
 void normalize_name(std::string_view in, char* out, usize cap) {
     while (!in.empty() && (in.front() == '/' || in.front() == '\\')) in.remove_prefix(1);
     if (str_starts_with(in, "models/")) in.remove_prefix(7);
-    for (std::string_view ext : {std::string_view(".gmdl"), std::string_view(".gltf"), std::string_view(".glb"),
-                                 std::string_view(".gqc")}) {
+    for (std::string_view ext :
+         {std::string_view(".gmdl"), std::string_view(".gltf"), std::string_view(".glb"), std::string_view(".gqc")}) {
         if (in.size() > ext.size() && str_iequal(in.substr(in.size() - ext.size()), ext)) {
             in.remove_suffix(ext.size());
             break;
@@ -187,8 +187,8 @@ void build_placeholder_gmdl(Array<u8>& out) {
             vx.weights[0] = 255;
         }
         const u16 b = static_cast<u16>(f * 4);
-        const u16 tri[6] = {b, static_cast<u16>(b + 1), static_cast<u16>(b + 2), b, static_cast<u16>(b + 2),
-                            static_cast<u16>(b + 3)};
+        const u16 tri[6] = {b, static_cast<u16>(b + 1), static_cast<u16>(b + 2),
+                            b, static_cast<u16>(b + 2), static_cast<u16>(b + 3)};
         std::memcpy(idx + f * 6, tri, sizeof(tri));
     }
     gmdl::Mesh mesh{};
@@ -367,7 +367,8 @@ void prepare(const RenderFrame& frame) {
         r.light = render_scene_light_at(lp);
         r.dlight_count = 0;
         if (!(r.flags & (MODEL_NO_DLIGHTS | MODEL_FULLBRIGHT)) && max_dl > 0 && light_count > 0) {
-            r.dlight_count = model_pick_dlights(lights, light_count, r.world_bounds, max_dl, vm, view.origin, r.dlights);
+            r.dlight_count =
+                model_pick_dlights(lights, light_count, r.world_bounds, max_dl, vm, view.origin, r.dlights);
         }
         // Shadow caster.
         if (shadow_mode != ShadowMode::Off && !vm && !(r.flags & (MODEL_NO_SHADOW | MODEL_PROP)) && r.alpha > 0.0f &&
@@ -598,7 +599,8 @@ void stage_viewmodel(const RenderFrame& frame, void* user) {
     for (u32 i = 0; i < s.instance_count; ++i) {
         const InstanceRec& r = s.instances[i];
         if (!(r.flags & MODEL_VIEWMODEL)) continue;
-        draw_instance(r, vp, view.origin, r.alpha < 1.0f ? DrawPass::Translucent : DrawPass::Viewmodel, lighting, &pipe);
+        draw_instance(r, vp, view.origin, r.alpha < 1.0f ? DrawPass::Translucent : DrawPass::Viewmodel, lighting,
+                      &pipe);
     }
 }
 
@@ -708,8 +710,8 @@ void stage_props(const RenderFrame& frame, void* user) {
         InstanceRec tmp{};
         tmp.dlight_count = 0;
         if (max_dl > 0 && render_dlight_count() > 0) {
-            tmp.dlight_count =
-                model_pick_dlights(render_dlights(), render_dlight_count(), g.bounds, max_dl, false, view.origin, tmp.dlights);
+            tmp.dlight_count = model_pick_dlights(render_dlights(), render_dlight_count(), g.bounds, max_dl, false,
+                                                  view.origin, tmp.dlights);
         }
         model_vs_dlights_t dl;
         fill_dlights(tmp, view.origin, &dl);
@@ -757,8 +759,9 @@ void set_vertex_layout(sg_pipeline_desc& d, u32 prog) {
     }
     d.layout.buffers[1].stride = sizeof(PropInstanceData);
     d.layout.buffers[1].step_func = SG_VERTEXSTEP_PER_INSTANCE;
-    const int attrs[6] = {ATTR_model_inst_vl_inst_world0, ATTR_model_inst_vl_inst_world1, ATTR_model_inst_vl_inst_world2,
-                          ATTR_model_inst_vl_inst_ambient, ATTR_model_inst_vl_inst_directed, ATTR_model_inst_vl_inst_dir};
+    const int attrs[6] = {ATTR_model_inst_vl_inst_world0,   ATTR_model_inst_vl_inst_world1,
+                          ATTR_model_inst_vl_inst_world2,   ATTR_model_inst_vl_inst_ambient,
+                          ATTR_model_inst_vl_inst_directed, ATTR_model_inst_vl_inst_dir};
     static_assert(ATTR_model_inst_vl_inst_dir == ATTR_model_inst_pl_inst_dir, "attr slots");
     for (int k = 0; k < 6; ++k) {
         d.layout.attrs[attrs[k]].format = SG_VERTEXFORMAT_FLOAT4;
@@ -828,7 +831,8 @@ bool make_pipelines() {
 ModelHandle model_get(std::string_view name) {
     ModelState& s = ms();
     if (!s.entries) {
-        log_error("model_get('%.*s'): the model renderer is not initialised", static_cast<int>(name.size()), name.data());
+        log_error("model_get('%.*s'): the model renderer is not initialised", static_cast<int>(name.size()),
+                  name.data());
         return ModelHandle{};
     }
     char key[96];
@@ -950,7 +954,8 @@ bool render_add_model(const ModelInstance& inst) {
     u32 skin_offset = ~0u;
     if (e->model.skinned() && inst.skin && inst.skin_count > 0) {
         if (s.skinned_count >= kMaxSkinnedInstancesPerFrame) {
-            if (!s.logged_full) log_warn("models: more than %u skinned instances in a frame", kMaxSkinnedInstancesPerFrame);
+            if (!s.logged_full)
+                log_warn("models: more than %u skinned instances in a frame", kMaxSkinnedInstancesPerFrame);
             s.logged_full = true;
             return false;
         }
@@ -1033,7 +1038,7 @@ u32 model_pick_dlights(const DynamicLight* lights, u32 count, const Bounds& boun
 }
 
 Vec3 model_viewmodel_to_world(const RenderView& view, Vec3 p, f32 viewmodel_fov_x_deg) {
-    const Vec3 v = transform_point(view.view, p);   // view space: camera looks down -Z
+    const Vec3 v = transform_point(view.view, p);  // view space: camera looks down -Z
     const f32 depth = -v.z;
     if (!(depth > 1e-3f)) return p;
     const f32 aspect = view.aspect > 0.0f ? view.aspect : 1.0f;
@@ -1086,9 +1091,10 @@ bool models_init() {
     ModelState& s = ms();
     if (s.initialized) return true;
     s.entries = static_cast<ModelEntry*>(mem_alloc(sizeof(ModelEntry) * kMaxModelCacheEntries, 16, MemTag::Models));
-    s.instances = static_cast<InstanceRec*>(mem_alloc(sizeof(InstanceRec) * kMaxModelInstancesPerFrame, 16, MemTag::Models));
-    s.skin_rows = static_cast<Vec4*>(
-        mem_alloc(sizeof(Vec4) * 3 * kMaxBones * kMaxSkinnedInstancesPerFrame, 16, MemTag::Models));
+    s.instances =
+        static_cast<InstanceRec*>(mem_alloc(sizeof(InstanceRec) * kMaxModelInstancesPerFrame, 16, MemTag::Models));
+    s.skin_rows =
+        static_cast<Vec4*>(mem_alloc(sizeof(Vec4) * 3 * kMaxBones * kMaxSkinnedInstancesPerFrame, 16, MemTag::Models));
     s.casters = static_cast<model_detail::ShadowCaster*>(
         mem_alloc(sizeof(model_detail::ShadowCaster) * kMaxModelInstancesPerFrame, 16, MemTag::Models));
     if (!s.entries || !s.instances || !s.skin_rows || !s.casters) return false;

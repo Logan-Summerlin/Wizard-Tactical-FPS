@@ -20,7 +20,7 @@
 
 namespace game {
 
-inline constexpr u32 kSubTicks = 256;   // sub-tick resolution of cast times (UserCmd::fire_fraction units)
+inline constexpr u32 kSubTicks = 256;  // sub-tick resolution of cast times (UserCmd::fire_fraction units)
 
 // Trajectory of a projectile cast at sub-tick time `time` (tick * kSubTicks
 // + fraction) from `origin` along unit `dir` at `speed`, with `gravity` in

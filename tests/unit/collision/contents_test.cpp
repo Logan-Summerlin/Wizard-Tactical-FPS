@@ -23,9 +23,9 @@ struct RoomWorld {
         b.add_box(Vec3(256, -272, 0), Vec3(272, 272, 256));
         b.add_box(Vec3(-256, -272, 0), Vec3(256, -256, 256));
         b.add_box(Vec3(-256, 256, 0), Vec3(256, 272, 256));
-        b.add_box(Vec3(0, -256, 0), Vec3(256, 256, 96), gbsp::kContentsWater);            // pool
-        b.add_box(Vec3(100, -50, 0), Vec3(150, 50, 40), gbsp::kContentsLava);              // inside the pool
-        b.add_box(Vec3(-256, -32, 0), Vec3(-248, 32, 200), gbsp::kContentsLadder);         // ladder volume
+        b.add_box(Vec3(0, -256, 0), Vec3(256, 256, 96), gbsp::kContentsWater);      // pool
+        b.add_box(Vec3(100, -50, 0), Vec3(150, 50, 40), gbsp::kContentsLava);       // inside the pool
+        b.add_box(Vec3(-256, -32, 0), Vec3(-248, 32, 200), gbsp::kContentsLadder);  // ladder volume
         b.add_box(Vec3(-200, 100, 0), Vec3(-100, 200, 128), gbsp::kContentsBuyZone);
         REQUIRE(w.build(b.data()).ok());
     }
@@ -95,8 +95,7 @@ TEST_CASE("box_contents ORs every overlapping brush") {
     REQUIRE(w2.build(b.data()).ok());
     const f32 r45 = 32.0f * std::sqrt(2.0f);
     CHECK(w2.box_contents(Vec3(r45 * 0.5f + 1.0f, r45 * 0.5f + 1.0f, -4), Vec3(r45, r45, 4)) == 0u);
-    CHECK(w2.box_contents(Vec3(r45 * 0.5f - 1.0f, r45 * 0.5f - 1.0f, -4), Vec3(r45, r45, 4)) ==
-          gbsp::kContentsTrigger);
+    CHECK(w2.box_contents(Vec3(r45 * 0.5f - 1.0f, r45 * 0.5f - 1.0f, -4), Vec3(r45, r45, 4)) == gbsp::kContentsTrigger);
 }
 
 TEST_CASE("models_touching_box reports trigger and zone models") {
@@ -136,8 +135,8 @@ TEST_CASE("models_touching_box reports trigger and zone models") {
     CHECK(w.models_touching_box(Bounds(Vec3(-150, -150, 0), Vec3(-140, -140, 10)), ~0u, collect) == 1);
     CHECK(hits == std::vector<u32>{nexus});
     hits.clear();
-    CHECK(w.models_touching_box(Bounds(Vec3(-150, -150, 0), Vec3(-140, -140, 10)), gbsp::kContentsTrigger,
-                                collect) == 0);
+    CHECK(w.models_touching_box(Bounds(Vec3(-150, -150, 0), Vec3(-140, -140, 10)), gbsp::kContentsTrigger, collect) ==
+          0);
 
     // Disabled models are skipped; moved models are found at their new place.
     w.set_model_solid(trig_a, false);

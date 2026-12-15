@@ -34,16 +34,16 @@
 
 namespace grim::fx_batch {
 
-inline constexpr u32 kMaxQuads = 16384;        // per stage flush (65536 vertices: u16 indices)
+inline constexpr u32 kMaxQuads = 16384;  // per stage flush (65536 vertices: u16 indices)
 inline constexpr u32 kMaxTexturesPerFrame = 255;
 inline constexpr i32 kStageGround = 650;
 inline constexpr i32 kStageViewmodelFx = 910;
 
 enum class Layer : u8 { Ground, Beams, Alpha, Additive, Glow, Viewmodel, Count };
 enum class Blend : u8 {
-    Alpha,       // premultiplied in the shader: ONE, ONE_MINUS_SRC_ALPHA
-    Additive,    // ONE, ONE (colour scaled by alpha in the shader)
-    AlphaTest,   // no blending, depth written, a < 0.5 discarded
+    Alpha,      // premultiplied in the shader: ONE, ONE_MINUS_SRC_ALPHA
+    Additive,   // ONE, ONE (colour scaled by alpha in the shader)
+    AlphaTest,  // no blending, depth written, a < 0.5 discarded
     Count
 };
 
@@ -58,15 +58,15 @@ static_assert(sizeof(Vertex) == 24, "fx_batch::Vertex layout");
 struct Camera {
     Vec3 origin;
     Vec3 forward;
-    Vec3 right;          // the viewer's right (engine space)
+    Vec3 right;  // the viewer's right (engine space)
     Vec3 up;
     f32 tan_half_fovy = 1.0f;     // main projection
     f32 tan_half_fovy_vm = 1.0f;  // viewmodel projection (viewmodel_fov)
     i32 viewport_height = 720;
-    f64 time = 0.0;      // RenderFrame::time
-    f32 dt = 0.0f;       // RenderFrame::dt
+    f64 time = 0.0;  // RenderFrame::time
+    f32 dt = 0.0f;   // RenderFrame::dt
     u64 frame = 0;
-    Frustum frustum;     // world-space planes of the main view
+    Frustum frustum;  // world-space planes of the main view
 
     // Signed view depth of p (distance along the view direction).
     f32 depth(Vec3 p) const { return dot(p - origin, forward); }
@@ -128,13 +128,13 @@ u32 batches_this_frame();
 // ---------------------------------------------------------------------------
 // Builders (implemented by the producer modules, called by the stages)
 // ---------------------------------------------------------------------------
-void build_decals(const Camera& cam);     // decal.cpp     (Ground)
+void build_decals(const Camera& cam);        // decal.cpp     (Ground)
 void build_blob_shadows(const Camera& cam);  // shadow.cpp (Ground)
-void build_beams(const Camera& cam);      // beam.cpp      (Beams)
-void build_trails(const Camera& cam);     // trail.cpp     (Alpha / Additive)
-void build_particles(const Camera& cam);  // particle.cpp  (Alpha / Additive)
-void build_sprites(const Camera& cam);    // sprite.cpp    (all but Ground)
-void build_glows(const Camera& cam);      // glow.cpp      (Glow / Viewmodel)
+void build_beams(const Camera& cam);         // beam.cpp      (Beams)
+void build_trails(const Camera& cam);        // trail.cpp     (Alpha / Additive)
+void build_particles(const Camera& cam);     // particle.cpp  (Alpha / Additive)
+void build_sprites(const Camera& cam);       // sprite.cpp    (all but Ground)
+void build_glows(const Camera& cam);         // glow.cpp      (Glow / Viewmodel)
 
 namespace detail {
 bool init();

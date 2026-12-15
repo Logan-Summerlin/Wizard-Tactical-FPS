@@ -102,7 +102,8 @@ void print_report(const CompileReport& r, std::ostream& out) {
         out << "\n";
     }
     out << "  " << r.vertices << " vertices, " << r.indices / 3 << " triangles, " << r.index_size * 8
-        << "-bit indices, max position quantisation error " << std::setprecision(3) << r.max_position_error << " units\n";
+        << "-bit indices, max position quantisation error " << std::setprecision(3) << r.max_position_error
+        << " units\n";
     out << "  bones " << r.bones << ", anims " << r.anims.size() << ", hitboxes " << r.hitboxes << ", attachments "
         << r.attachments << ", events " << r.events << "\n";
     for (const AnimReport& a : r.anims) {

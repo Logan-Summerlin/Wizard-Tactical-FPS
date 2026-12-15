@@ -19,7 +19,7 @@ bool precedes(i32 model_a, i32 brush_a, i32 model_b, i32 brush_b) {
 }  // namespace
 
 struct CollisionWorld::Segment {
-    Vec3 start;           // requested box origins (world)
+    Vec3 start;  // requested box origins (world)
     Vec3 end;
     Vec3 center_offset;   // (mins + maxs) / 2
     Vec3 extents;         // (maxs - mins) / 2
@@ -71,8 +71,7 @@ void make_segment(Vec3 start, Vec3 end, Vec3 mins, Vec3 maxs, CollisionWorld::Se
 // ---------------------------------------------------------------------------
 
 template <bool kRay>
-void CollisionWorld::trace_bvh(const RtModel& m, u32 model_index, const Segment& seg, u32 mask,
-                               TraceAccum& acc) const {
+void CollisionWorld::trace_bvh(const RtModel& m, u32 model_index, const Segment& seg, u32 mask, TraceAccum& acc) const {
     // `seg.box` is in model space here (see trace_one_model).
     const SweptBox& box = seg.box;
     const RtNode* nodes = nodes_.data();
@@ -106,16 +105,14 @@ void CollisionWorld::trace_bvh(const RtModel& m, u32 model_index, const Segment&
                 if (!swept_box_vs_bounds(box, b.mins, b.maxs, acc.fraction, &tb)) continue;
                 f32 enter = 0.0f;
                 u32 plane = 0;
-                switch (clip_box_to_brush<kRay>(planes + b.first_plane, b.num_planes, box, acc.fraction, &enter,
-                                                &plane)) {
-                    case ClipResult::Miss:
-                        break;
+                switch (
+                    clip_box_to_brush<kRay>(planes + b.first_plane, b.num_planes, box, acc.fraction, &enter, &plane)) {
+                    case ClipResult::Miss: break;
                     case ClipResult::Hit: {
                         if (acc.all_solid) break;
                         const f32 f = enter > 0.0f ? enter : 0.0f;
-                        if (f < acc.fraction ||
-                            (f == acc.fraction && acc.has_hit &&
-                             precedes(mi, b.source_index, acc.hit_model, acc.hit_brush))) {
+                        if (f < acc.fraction || (f == acc.fraction && acc.has_hit &&
+                                                 precedes(mi, b.source_index, acc.hit_model, acc.hit_brush))) {
                             acc.fraction = f;
                             acc.has_hit = true;
                             acc.hit_model = mi;
@@ -284,8 +281,7 @@ TraceResult invalid_trace(Vec3 start) {
 
 }  // namespace
 
-TraceResult CollisionWorld::trace(Vec3 start, Vec3 end, Vec3 mins, Vec3 maxs, u32 content_mask,
-                                  i32 skip_model) const {
+TraceResult CollisionWorld::trace(Vec3 start, Vec3 end, Vec3 mins, Vec3 maxs, u32 content_mask, i32 skip_model) const {
     Segment seg;
     make_segment(start, end, mins, maxs, &seg);
     if (!seg.valid) return invalid_trace(start);
@@ -300,8 +296,7 @@ TraceResult CollisionWorld::trace(Vec3 start, Vec3 end, Vec3 mins, Vec3 maxs, u3
     return r;
 }
 
-TraceResult CollisionWorld::trace_model(u32 model, Vec3 start, Vec3 end, Vec3 mins, Vec3 maxs,
-                                        u32 content_mask) const {
+TraceResult CollisionWorld::trace_model(u32 model, Vec3 start, Vec3 end, Vec3 mins, Vec3 maxs, u32 content_mask) const {
     Segment seg;
     make_segment(start, end, mins, maxs, &seg);
     if (!seg.valid) return invalid_trace(start);

@@ -133,7 +133,7 @@ private:
     void refresh_settings();
     f64 now() const { return clock_->now(); }
     bool roll(f32 percent);
-    f64 sample_delay();     // seconds
+    f64 sample_delay();  // seconds
     f64 retransmit_delay() const;
     PeerState& state_for(PeerId peer);
     u32 alloc_buffer(const void* data, u32 size);

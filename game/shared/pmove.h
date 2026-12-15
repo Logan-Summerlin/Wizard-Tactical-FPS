@@ -54,11 +54,11 @@ inline constexpr Vec3 kHullStandMins(-16.0f, -16.0f, -36.0f);
 inline constexpr Vec3 kHullStandMaxs(16.0f, 16.0f, 36.0f);
 inline constexpr Vec3 kHullDuckMins(-16.0f, -16.0f, -18.0f);
 inline constexpr Vec3 kHullDuckMaxs(16.0f, 16.0f, 18.0f);
-inline constexpr f32 kEyeOffsetStand = 28.0f;    // eye above the origin, standing hull (64 above the feet)
-inline constexpr f32 kEyeOffsetDuck = 12.0f;     // eye above the origin, crouched hull (30 above the feet)
-inline constexpr f32 kDuckHullShift = 18.0f;     // stand half height - crouch half height
+inline constexpr f32 kEyeOffsetStand = 28.0f;      // eye above the origin, standing hull (64 above the feet)
+inline constexpr f32 kEyeOffsetDuck = 12.0f;       // eye above the origin, crouched hull (30 above the feet)
+inline constexpr f32 kDuckHullShift = 18.0f;       // stand half height - crouch half height
 inline constexpr f32 kGroundTraceDistance = 2.0f;  // PROJECT_PLAN 7.4 step 1
-inline constexpr i32 kPmoveMaxBumps = 4;         // FlyMove iterations (PROJECT_PLAN 7.4 step 8)
+inline constexpr i32 kPmoveMaxBumps = 4;           // FlyMove iterations (PROJECT_PLAN 7.4 step 8)
 inline constexpr i32 kPmoveMaxClipPlanes = 5;
 // Slide moves clip velocities with this overbounce (PROJECT_PLAN 7.5 "tiny
 // overbounce"): the result points 0.1% away from the plane, so float noise
@@ -78,39 +78,39 @@ inline constexpr f32 kStopEpsilon = 0.1f;
 
 // ---- State ---------------------------------------------------------------------
 enum PmoveFlags : u32 {
-    kPmOnGround = 1u << 0,    // standing on a standable surface (ground_* valid)
-    kPmDucked = 1u << 1,      // crouched hull
-    kPmDuckHeld = 1u << 2,    // duck button was held last tick (press detection)
-    kPmJumpHeld = 1u << 3,    // jump button was held last tick (no pogo without sv_autobunnyhop)
-    kPmOnLadder = 1u << 4,    // touching ladder/ivy volume, ladder movement active
-    kPmWaterJump = 1u << 5,   // jumping out of water onto a ledge
-    kPmStuck = 1u << 6,       // the hull is inside solid and no nudge freed it
+    kPmOnGround = 1u << 0,   // standing on a standable surface (ground_* valid)
+    kPmDucked = 1u << 1,     // crouched hull
+    kPmDuckHeld = 1u << 2,   // duck button was held last tick (press detection)
+    kPmJumpHeld = 1u << 3,   // jump button was held last tick (no pogo without sv_autobunnyhop)
+    kPmOnLadder = 1u << 4,   // touching ladder/ivy volume, ladder movement active
+    kPmWaterJump = 1u << 5,  // jumping out of water onto a ledge
+    kPmStuck = 1u << 6,      // the hull is inside solid and no nudge freed it
 };
 
 // Everything that must be predicted, as plain data: the netcode snapshots,
 // restores and compares it byte for byte. 4-byte fields only (no padding).
 struct PmoveState {
-    Vec3 origin;                // hull centre
-    Vec3 velocity;              // u/s
-    Vec3 ground_normal;         // normal of the ground plane (zero when airborne)
-    Vec3 water_jump_velocity;   // horizontal push re-applied during a water jump
-    f32 view_offset = kEyeOffsetStand;  // smoothed eye height above the origin
-    f32 duck_amount = 0.0f;     // 0 standing .. 1 crouched (ground transition progress; drives anims)
-    f32 duck_fatigue_timer = 0.0f;      // > 0 while duck-spam fatigued (s)
+    Vec3 origin;                                 // hull centre
+    Vec3 velocity;                               // u/s
+    Vec3 ground_normal;                          // normal of the ground plane (zero when airborne)
+    Vec3 water_jump_velocity;                    // horizontal push re-applied during a water jump
+    f32 view_offset = kEyeOffsetStand;           // smoothed eye height above the origin
+    f32 duck_amount = 0.0f;                      // 0 standing .. 1 crouched (ground transition progress; drives anims)
+    f32 duck_fatigue_timer = 0.0f;               // > 0 while duck-spam fatigued (s)
     f32 duck_press_age[2] = {1000.0f, 1000.0f};  // seconds since the last / second-last duck press
-    f32 landing_timer = 0.0f;   // D-12 landing penalty remaining (s)
-    f32 tag_timer = 0.0f;       // tagging slowdown remaining (s)
-    f32 water_jump_timer = 0.0f;  // water jump remaining (s)
-    f32 ladder_cooldown = 0.0f;   // no ladder attach while > 0 (s)
-    f32 fall_speed = 0.0f;      // downward speed at the latest airborne integration step (u/s)
-    f32 step_distance = 0.0f;   // ground travel since the last footstep (u)
-    i32 ground_model = -1;      // -1 none, 0 world, N brush model *N, <= -2 PmoveBox (-2 - index)
-    i32 ground_brush = -1;      // brush index of the ground (CollisionData::brushes), -1 none
-    u32 ground_contents = 0;    // contents of the ground brush
-    u32 flags = 0;              // PmoveFlags
-    u32 water_level = 0;        // 0 dry, 1 feet, 2 waist (origin), 3 eyes
-    u32 water_contents = 0;     // liquid contents bits at the deepest wet sample (0 when dry)
-    u32 air_ticks = 0;          // consecutive ticks ended airborne (saturates)
+    f32 landing_timer = 0.0f;                    // D-12 landing penalty remaining (s)
+    f32 tag_timer = 0.0f;                        // tagging slowdown remaining (s)
+    f32 water_jump_timer = 0.0f;                 // water jump remaining (s)
+    f32 ladder_cooldown = 0.0f;                  // no ladder attach while > 0 (s)
+    f32 fall_speed = 0.0f;                       // downward speed at the latest airborne integration step (u/s)
+    f32 step_distance = 0.0f;                    // ground travel since the last footstep (u)
+    i32 ground_model = -1;                       // -1 none, 0 world, N brush model *N, <= -2 PmoveBox (-2 - index)
+    i32 ground_brush = -1;                       // brush index of the ground (CollisionData::brushes), -1 none
+    u32 ground_contents = 0;                     // contents of the ground brush
+    u32 flags = 0;                               // PmoveFlags
+    u32 water_level = 0;                         // 0 dry, 1 feet, 2 waist (origin), 3 eyes
+    u32 water_contents = 0;                      // liquid contents bits at the deepest wet sample (0 when dry)
+    u32 air_ticks = 0;                           // consecutive ticks ended airborne (saturates)
 };
 static_assert(std::is_trivially_copyable_v<PmoveState>, "PmoveState must be POD");
 static_assert(sizeof(PmoveState) == 30 * 4, "PmoveState: 4-byte fields only, no padding");
@@ -204,18 +204,18 @@ enum PmoveEventFlags : u32 {
 };
 
 struct PmoveEvents {
-    u32 flags = 0;                // PmoveEventFlags
-    f32 land_speed = 0.0f;        // impact speed (u/s, positive) on kPmEvLanded
-    f32 fall_damage = 0.0f;       // HP on kPmEvFallDamage (see pmove_fall_damage)
-    bool fall_lethal = false;     // impact at or above sv_fall_fatal: kill regardless of health
+    u32 flags = 0;                  // PmoveEventFlags
+    f32 land_speed = 0.0f;          // impact speed (u/s, positive) on kPmEvLanded
+    f32 fall_damage = 0.0f;         // HP on kPmEvFallDamage (see pmove_fall_damage)
+    bool fall_lethal = false;       // impact at or above sv_fall_fatal: kill regardless of health
     bool footstep_audible = false;  // false while walking/crouching (PROJECT_PLAN 7.6: silent)
-    u8 footstep_surface = 0;      // PmoveWorld::surface_at of the ground (0 unknown)
-    u32 ground_contents = 0;      // contents of the ground brush for footsteps / landing
+    u8 footstep_surface = 0;        // PmoveWorld::surface_at of the ground (0 unknown)
+    u32 ground_contents = 0;        // contents of the ground brush for footsteps / landing
     i32 ground_model = -1;
     i32 ground_brush = -1;
-    u32 water_contents = 0;       // liquid bits for enter/leave/head events
-    f32 step_height = 0.0f;       // vertical change from stepping this tick (+ up, - down)
-    Vec3 unstuck_offset;          // applied nudge on kPmEvUnstuck
+    u32 water_contents = 0;  // liquid bits for enter/leave/head events
+    f32 step_height = 0.0f;  // vertical change from stepping this tick (+ up, - down)
+    Vec3 unstuck_offset;     // applied nudge on kPmEvUnstuck
 
     bool has(u32 flag) const { return (flags & flag) != 0; }
     void clear() { *this = PmoveEvents{}; }
@@ -283,19 +283,19 @@ Vec3 pmove_clip_velocity(Vec3 vel, Vec3 normal, f32 overbounce = 1.0f);
 
 // Result of a slide move.
 struct PmoveSlideResult {
-    u32 hits = 0;               // planes touched
-    bool floor = false;         // touched a standable plane (normal.z >= standable)
-    bool wall = false;          // touched a non-standable plane facing up or sideways
-    bool ceiling = false;       // touched a plane facing down
-    bool all_solid = false;     // started stuck; velocity zeroed
-    TraceResult floor_trace;    // first standable plane hit
+    u32 hits = 0;             // planes touched
+    bool floor = false;       // touched a standable plane (normal.z >= standable)
+    bool wall = false;        // touched a non-standable plane facing up or sideways
+    bool ceiling = false;     // touched a plane facing down
+    bool all_solid = false;   // started stuck; velocity zeroed
+    TraceResult floor_trace;  // first standable plane hit
 };
 // Quake-style FlyMove: up to kPmoveMaxBumps traces, clipping the velocity
 // (overbounce kPmoveOverclip) against every plane hit; a crease between two
 // planes slides along their intersection, three or more planes (or a
 // reversal of the entry velocity) stop the move. Hitting an already clipped
 // plane again adds its normal (1 u/s) to the velocity instead.
-PmoveSlideResult pmove_slide_move(const PmoveWorld& world, Vec3& origin, Vec3& velocity, Vec3 mins, Vec3 maxs,
-                                  f32 dt, u32 mask, f32 standable_normal);
+PmoveSlideResult pmove_slide_move(const PmoveWorld& world, Vec3& origin, Vec3& velocity, Vec3 mins, Vec3 maxs, f32 dt,
+                                  u32 mask, f32 standable_normal);
 
 }  // namespace game

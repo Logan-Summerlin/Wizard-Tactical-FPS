@@ -74,7 +74,8 @@ Status EntityList::parse_pass(std::string_view text, bool store, u32* entity_cou
             return make_error(ErrorCode::Corrupt, "entities:%u: expected '{', got '%.*s'", t.line,
                               static_cast<int>(t.text.size() > 32 ? 32 : t.text.size()), t.text.data());
         }
-        if (ents >= kMaxEntities) return make_error(ErrorCode::LimitExceeded, "entities: more than %u entities", kMaxEntities);
+        if (ents >= kMaxEntities)
+            return make_error(ErrorCode::LimitExceeded, "entities: more than %u entities", kMaxEntities);
         const u32 first = pairs;
         u32 count = 0;
         bool closed = false;
@@ -131,7 +132,8 @@ Status EntityList::parse(std::string_view text, MemTag tag) {
     const usize range_bytes = align_up(sizeof(Range) * ents, 16);
     const usize pair_bytes = sizeof(Pair) * pairs;
     if (!arena_.init(text_bytes + range_bytes + pair_bytes + 64, tag, "entities")) {
-        return make_error(ErrorCode::OutOfMemory, "entities: cannot allocate %zu bytes", text_bytes + range_bytes + pair_bytes);
+        return make_error(ErrorCode::OutOfMemory, "entities: cannot allocate %zu bytes",
+                          text_bytes + range_bytes + pair_bytes);
     }
     char* copy = static_cast<char*>(arena_.alloc(text.size() + 1, 16));
     entities_ = ents ? arena_.alloc<Range>(ents) : nullptr;

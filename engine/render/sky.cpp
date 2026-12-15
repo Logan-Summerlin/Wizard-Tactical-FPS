@@ -26,11 +26,11 @@
 #include "engine/render/buffer.h"
 #include "engine/render/render.h"
 #include "engine/render/render_internal.h"
+#include "engine/render/shaders_gen/sky.glsl.h"
 #include "engine/render/sky_math.h"
 #include "engine/render/texture.h"
 #include "engine/render/texture_codec.h"
 #include "engine/render/view.h"
-#include "engine/render/shaders_gen/sky.glsl.h"
 
 namespace grim {
 namespace {
@@ -94,12 +94,30 @@ void gtex_faces_to_source(SkyFaceImages* faces) {
                 // GL table 8.19 with r = d; the major axis is face f's axis.
                 f32 sc = 0.0f, tc = 0.0f;
                 switch (f) {
-                    case 0: sc = -d.z; tc = -d.y; break;  // +X
-                    case 1: sc = d.z; tc = -d.y; break;   // -X
-                    case 2: sc = d.x; tc = d.z; break;    // +Y
-                    case 3: sc = d.x; tc = -d.z; break;   // -Y
-                    case 4: sc = d.x; tc = -d.y; break;   // +Z
-                    default: sc = -d.x; tc = -d.y; break; // -Z
+                    case 0:
+                        sc = -d.z;
+                        tc = -d.y;
+                        break;  // +X
+                    case 1:
+                        sc = d.z;
+                        tc = -d.y;
+                        break;  // -X
+                    case 2:
+                        sc = d.x;
+                        tc = d.z;
+                        break;  // +Y
+                    case 3:
+                        sc = d.x;
+                        tc = -d.z;
+                        break;  // -Y
+                    case 4:
+                        sc = d.x;
+                        tc = -d.y;
+                        break;  // +Z
+                    default:
+                        sc = -d.x;
+                        tc = -d.y;
+                        break;  // -Z
                 }
                 i32 col = static_cast<i32>((sc + 1.0f) * 0.5f * static_cast<f32>(n));
                 i32 row = static_cast<i32>((tc + 1.0f) * 0.5f * static_cast<f32>(n));
@@ -158,9 +176,7 @@ bool load_faces_gtex(std::string_view path, SkyFaceImages* out) {
             case gtex::kFormatBC3:
                 if (!bc_decode_image(img.format, src, src_size, n, n, dst, bytes)) return false;
                 break;
-            default:
-                log_warn("world: sky %s: unsupported format %s", file, gtex_format_name(img.format));
-                return false;
+            default: log_warn("world: sky %s: unsupported format %s", file, gtex_format_name(img.format)); return false;
         }
     }
     out->size = n;

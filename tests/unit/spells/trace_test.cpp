@@ -31,7 +31,7 @@ public:
 
 void build(TestWorld& w, f32 wall_thickness) {
     grim::CollisionBuilder b;
-    b.add_box(Vec3(-4096, -4096, -64), Vec3(4096, 4096, 0));                 // floor
+    b.add_box(Vec3(-4096, -4096, -64), Vec3(4096, 4096, 0));  // floor
     if (wall_thickness > 0.0f) b.add_box(Vec3(100, -256, 0), Vec3(100 + wall_thickness, 256, 256));
     REQUIRE(w.col.build(b.data()).ok());
     w.model.load_builtin();
@@ -149,7 +149,8 @@ TEST_CASE("hit boxes: placement rotates with yaw, crouching lowers the head, pos
     m.place(HitboxPose::Idle, Vec3(100, 50, 10), 90.0f, b);
     for (u32 i = 0; i < a.count; ++i) {
         // Rotating by 90 degrees maps (x, y) to (-y, x).
-        const Vec3 expect = Vec3(100.0f - a.boxes[i].center.y, 50.0f + a.boxes[i].center.x, 10.0f + a.boxes[i].center.z);
+        const Vec3 expect =
+            Vec3(100.0f - a.boxes[i].center.y, 50.0f + a.boxes[i].center.x, 10.0f + a.boxes[i].center.z);
         CHECK(grim::length(b.boxes[i].center - expect) < 1e-3f);
         CHECK(a.groups[i] == b.groups[i]);
     }

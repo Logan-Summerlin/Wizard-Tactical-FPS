@@ -3,13 +3,13 @@
 // few seconds.
 #include <doctest.h>
 
+#include <atomic>
 #include <functional>
 #include <map>
 #include <memory>
 #include <string>
 #include <thread>
 #include <vector>
-#include <atomic>
 
 #include "engine/core/time.h"
 #include "engine/net/connection.h"
@@ -85,13 +85,16 @@ TEST_CASE("enet: server and three clients exchange reliable and unreliable messa
         client_nodes.push_back(std::make_unique<Node>(*clients.back()));
         all.push_back(client_nodes.back().get());
     }
-    REQUIRE(pump_until(all, [&] {
-        if (server_node.count(NetEventType::Connected) < kClients) return false;
-        for (auto& n : client_nodes) {
-            if (n->count(NetEventType::Connected) < 1) return false;
-        }
-        return true;
-    }, 5.0));
+    REQUIRE(pump_until(
+        all,
+        [&] {
+            if (server_node.count(NetEventType::Connected) < kClients) return false;
+            for (auto& n : client_nodes) {
+                if (n->count(NetEventType::Connected) < 1) return false;
+            }
+            return true;
+        },
+        5.0));
     CHECK(server.peers(nullptr, 0) == kClients);
     for (int i = 0; i < kClients; ++i) {
         CHECK(client_nodes[static_cast<size_t>(i)]->events[0].peer == to_server[static_cast<size_t>(i)]);
@@ -104,14 +107,17 @@ TEST_CASE("enet: server and three clients exchange reliable and unreliable messa
                           "hello " + std::to_string(i)));
     }
     std::map<int, PeerId> peer_of;
-    REQUIRE(pump_until(all, [&] {
-        for (const auto& e : server_node.events) {
-            if (e.type == NetEventType::Received && e.text().rfind("hello ", 0) == 0) {
-                peer_of[std::stoi(e.text().substr(6))] = e.peer;
+    REQUIRE(pump_until(
+        all,
+        [&] {
+            for (const auto& e : server_node.events) {
+                if (e.type == NetEventType::Received && e.text().rfind("hello ", 0) == 0) {
+                    peer_of[std::stoi(e.text().substr(6))] = e.peer;
+                }
             }
-        }
-        return peer_of.size() == kClients;
-    }, 3.0));
+            return peer_of.size() == kClients;
+        },
+        3.0));
 
     // 50 reliable and 50 unreliable messages from every client, interleaved.
     constexpr int kMessages = 50;
@@ -126,12 +132,15 @@ TEST_CASE("enet: server and three clients exchange reliable and unreliable messa
             for (Node* node : all) node->pump();
         }
     }
-    REQUIRE(pump_until(all, [&] {
-        for (int i = 0; i < kClients; ++i) {
-            if (server_node.received_from(peer_of[i], NetChannel::Reliable).size() < kMessages + 1) return false;
-        }
-        return true;
-    }, 5.0));
+    REQUIRE(pump_until(
+        all,
+        [&] {
+            for (int i = 0; i < kClients; ++i) {
+                if (server_node.received_from(peer_of[i], NetChannel::Reliable).size() < kMessages + 1) return false;
+            }
+            return true;
+        },
+        5.0));
     for (int i = 0; i < kClients; ++i) {
         const auto reliable = server_node.received_from(peer_of[i], NetChannel::Reliable);
         REQUIRE(reliable.size() == kMessages + 1);
@@ -152,19 +161,23 @@ TEST_CASE("enet: server and three clients exchange reliable and unreliable messa
     std::string big(100 * 1024, '\0');
     for (size_t k = 0; k < big.size(); ++k) big[k] = static_cast<char>('a' + (k * 7) % 26);
     for (int i = 0; i < kClients; ++i) {
-        for (int n = 0; n < 20; ++n) REQUIRE(send_text(server, peer_of[i], NetChannel::Reliable, "s" + std::to_string(n)));
+        for (int n = 0; n < 20; ++n)
+            REQUIRE(send_text(server, peer_of[i], NetChannel::Reliable, "s" + std::to_string(n)));
         REQUIRE(send_text(server, peer_of[i], NetChannel::Reliable, big));
     }
-    REQUIRE(pump_until(all, [&] {
-        for (int i = 0; i < kClients; ++i) {
-            const auto& n = *client_nodes[static_cast<size_t>(i)];
-            if (n.received_from(to_server[static_cast<size_t>(i)], NetChannel::Reliable).size() < 21) return false;
-        }
-        return true;
-    }, 5.0));
+    REQUIRE(pump_until(
+        all,
+        [&] {
+            for (int i = 0; i < kClients; ++i) {
+                const auto& n = *client_nodes[static_cast<size_t>(i)];
+                if (n.received_from(to_server[static_cast<size_t>(i)], NetChannel::Reliable).size() < 21) return false;
+            }
+            return true;
+        },
+        5.0));
     for (int i = 0; i < kClients; ++i) {
-        const auto got =
-            client_nodes[static_cast<size_t>(i)]->received_from(to_server[static_cast<size_t>(i)], NetChannel::Reliable);
+        const auto got = client_nodes[static_cast<size_t>(i)]->received_from(to_server[static_cast<size_t>(i)],
+                                                                             NetChannel::Reliable);
         REQUIRE(got.size() == 21);
         for (int n = 0; n < 20; ++n) CHECK(got[static_cast<size_t>(n)].text() == "s" + std::to_string(n));
         CHECK(got[20].text() == big);
@@ -205,10 +218,13 @@ TEST_CASE("enet: server and three clients exchange reliable and unreliable messa
     server.shutdown();
     CHECK_FALSE(server.is_active());
     std::vector<Node*> rest{client_nodes[1].get(), client_nodes[2].get()};
-    REQUIRE(pump_until(rest, [&] {
-        return client_nodes[1]->count(NetEventType::Disconnected) == 1 &&
-               client_nodes[2]->count(NetEventType::Disconnected) == 1;
-    }, 3.0));
+    REQUIRE(pump_until(
+        rest,
+        [&] {
+            return client_nodes[1]->count(NetEventType::Disconnected) == 1 &&
+                   client_nodes[2]->count(NetEventType::Disconnected) == 1;
+        },
+        3.0));
     for (int i = 1; i < kClients; ++i) {
         for (const auto& e : client_nodes[static_cast<size_t>(i)]->events) {
             if (e.type == NetEventType::Disconnected) CHECK(e.reason == kNetDisconnectShutdown);
@@ -383,7 +399,8 @@ TEST_CASE("enet: shutdown lingers so data sent just before it and the reason arr
     PeerId to_server = 0;
     REQUIRE(client.connect(NetAddress::localhost(server.local_address().port), &to_server).ok());
     Node s(server), c(client);
-    REQUIRE(pump_until({&s, &c}, [&] { return s.count(NetEventType::Connected) == 1 && c.count(NetEventType::Connected) == 1; }, 3.0));
+    REQUIRE(pump_until(
+        {&s, &c}, [&] { return s.count(NetEventType::Connected) == 1 && c.count(NetEventType::Connected) == 1; }, 3.0));
     const PeerId to_client = s.events[0].peer;
 
     // The client keeps servicing on its own thread while the server shuts down.

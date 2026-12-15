@@ -88,9 +88,7 @@ std::vector<uint8_t> encode_level(const Image& img, Format f, int bc_level) {
     std::vector<uint8_t> out(mip_bytes(f, img.width, img.height));
     const uint32_t level = static_cast<uint32_t>(std::clamp(bc_level, 0, static_cast<int>(rgbcx::MAX_LEVEL)));
     switch (f) {
-        case Format::RGBA8:
-            std::memcpy(out.data(), img.rgba.data(), out.size());
-            return out;
+        case Format::RGBA8: std::memcpy(out.data(), img.rgba.data(), out.size()); return out;
         case Format::R8:
             for (size_t i = 0; i < out.size(); ++i) out[i] = img.rgba[i * 4];
             return out;

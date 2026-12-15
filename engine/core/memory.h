@@ -62,15 +62,15 @@ enum class MemTag : u8 {
 
 inline constexpr usize kMemTagCount = static_cast<usize>(MemTag::Count);
 
-const char* mem_tag_name(MemTag tag);   // e.g. "render.textures"
-usize mem_default_budget(MemTag tag);   // bytes; 0 = unbounded
+const char* mem_tag_name(MemTag tag);  // e.g. "render.textures"
+usize mem_default_budget(MemTag tag);  // bytes; 0 = unbounded
 
 struct MemStats {
-    i64 current = 0;  // bytes currently attributed (heap + external)
-    i64 peak = 0;     // high-water mark of `current`
-    i64 count = 0;    // live heap allocations
+    i64 current = 0;       // bytes currently attributed (heap + external)
+    i64 peak = 0;          // high-water mark of `current`
+    i64 count = 0;         // live heap allocations
     i64 total_allocs = 0;  // heap allocations ever made with this tag
-    usize budget = 0; // bytes; 0 = unbounded
+    usize budget = 0;      // bytes; 0 = unbounded
 };
 
 // ---------------------------------------------------------------------------
@@ -344,10 +344,10 @@ private:
 // ---------------------------------------------------------------------------
 
 struct MemoryConfig {
-    usize permanent_arena_bytes = 4 * kMiB;   // tag Core
-    usize level_arena_bytes = 32 * kMiB;      // tag Map
-    usize frame_arena_bytes = 2 * kMiB;       // per buffer (x2), tag Core
-    usize scratch_arena_bytes = 1 * kMiB;     // per thread, tag Temp
+    usize permanent_arena_bytes = 4 * kMiB;  // tag Core
+    usize level_arena_bytes = 32 * kMiB;     // tag Map
+    usize frame_arena_bytes = 2 * kMiB;      // per buffer (x2), tag Core
+    usize scratch_arena_bytes = 1 * kMiB;    // per thread, tag Temp
     // Budget overrides in bytes; 0 keeps the default for that tag.
     usize budgets[kMemTagCount] = {};
 };

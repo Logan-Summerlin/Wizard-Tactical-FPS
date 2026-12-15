@@ -112,8 +112,7 @@ TEST_CASE("lightmap: composite block with weights equals the sum of the styled l
                 for (u32 s = 0; s < w; ++s) {
                     f32 want[3] = {};
                     for (u32 l = 0; l < count; ++l)
-                        for (u32 c = 0; c < 3; ++c)
-                            want[c] += pattern(l, s, t, c) * scale[l] / gbsp::kLuxelOne;
+                        for (u32 c = 0; c < 3; ++c) want[c] += pattern(l, s, t, c) * scale[l] / gbsp::kLuxelOne;
                     const Vec3 got = rgbm_decode(&out[(t * w + s) * 4]);
                     const f32 m = std::fmax(want[0], std::fmax(want[1], want[2]));
                     // Fixed-point weights (1/4096) add a tiny error on top of RGBM's.
@@ -230,10 +229,10 @@ TEST_CASE("lightmap: dynamic pages composite style-scaled layers") {
 TEST_CASE("lightmap: border fill is safe at the page edges") {
     std::vector<u8> page(4 * 4 * 4, 0);
     for (u32 i = 0; i < 16; ++i) page[i * 4] = static_cast<u8>(i + 1);
-    lightmap_fill_border(page.data(), 4, 4, 0, 0, 4, 4);   // whole page: no border at all
+    lightmap_fill_border(page.data(), 4, 4, 0, 0, 4, 4);  // whole page: no border at all
     for (u32 i = 0; i < 16; ++i) CHECK(page[i * 4] == i + 1);
-    lightmap_fill_border(page.data(), 4, 4, 3, 3, 2, 2);   // outside: ignored
-    lightmap_fill_border(page.data(), 4, 4, 1, 1, 2, 2);   // full border inside
+    lightmap_fill_border(page.data(), 4, 4, 3, 3, 2, 2);  // outside: ignored
+    lightmap_fill_border(page.data(), 4, 4, 1, 1, 2, 2);  // full border inside
     CHECK(page[(0 * 4 + 0) * 4] == page[(1 * 4 + 1) * 4]);
     CHECK(page[(3 * 4 + 3) * 4] == page[(2 * 4 + 2) * 4]);
     lightmap_fill_border(nullptr, 4, 4, 1, 1, 2, 2);

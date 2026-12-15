@@ -37,26 +37,26 @@ class BspMap;
 struct LightmapStats {
     u32 static_pages = 0;
     u32 dynamic_pages = 0;
-    u32 dynamic_faces = 0;        // faces on dynamic pages
-    u32 dynamic_luxels = 0;       // their luxels (interior, all layers composited)
-    usize gpu_bytes = 0;          // all pages (RGBA8)
-    usize cpu_bytes = 0;          // CPU copies of dynamic pages + staging
+    u32 dynamic_faces = 0;   // faces on dynamic pages
+    u32 dynamic_luxels = 0;  // their luxels (interior, all layers composited)
+    usize gpu_bytes = 0;     // all pages (RGBA8)
+    usize cpu_bytes = 0;     // CPU copies of dynamic pages + staging
     // Light style updates: a 10 Hz step that changed style values marks
     // faces; frames that recomposite and upload them are "work frames".
-    u64 update_count = 0;         // style steps that changed something
-    u64 work_frames = 0;          // frames that recomposited faces
-    u32 max_luxels = 0;           // most luxels recomposited in one frame
-    u32 last_faces = 0;           // faces recomposited by the last work frame
+    u64 update_count = 0;  // style steps that changed something
+    u64 work_frames = 0;   // frames that recomposited faces
+    u32 max_luxels = 0;    // most luxels recomposited in one frame
+    u32 last_faces = 0;    // faces recomposited by the last work frame
     usize last_upload_bytes = 0;
-    f64 last_update_ms = 0.0;     // CPU time of the last work frame (composite + upload calls)
-    f64 last_composite_ms = 0.0;  // ... of which recompositing on the CPU
-    u32 last_luxels = 0;          // luxels recomposited by the last update
-    f64 max_update_ms = 0.0;      // worst work frame
-    f64 total_update_ms = 0.0;    // sum over work frames (average = total / work_frames)
-    f64 total_composite_ms = 0.0; // CPU recomposite part of total_update_ms (the rest is the upload)
-    u64 total_luxels = 0;         // luxels recomposited over the work frames
-    u64 total_upload_bytes = 0;   // bytes uploaded over the work frames
-    u32 frame_faces = 0;          // faces recomposited this frame (0 on most frames)
+    f64 last_update_ms = 0.0;      // CPU time of the last work frame (composite + upload calls)
+    f64 last_composite_ms = 0.0;   // ... of which recompositing on the CPU
+    u32 last_luxels = 0;           // luxels recomposited by the last update
+    f64 max_update_ms = 0.0;       // worst work frame
+    f64 total_update_ms = 0.0;     // sum over work frames (average = total / work_frames)
+    f64 total_composite_ms = 0.0;  // CPU recomposite part of total_update_ms (the rest is the upload)
+    u64 total_luxels = 0;          // luxels recomposited over the work frames
+    u64 total_upload_bytes = 0;    // bytes uploaded over the work frames
+    u32 frame_faces = 0;           // faces recomposited this frame (0 on most frames)
 };
 
 // Builds and uploads every page of `map`. Requires render_init.

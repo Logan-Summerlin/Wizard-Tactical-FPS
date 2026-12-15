@@ -25,7 +25,7 @@ grim::Cvar sv_maxunlag("sv_maxunlag", "0.2", grim::CVAR_SERVER, "Maximum lag com
 grim::Cvar sv_spell_log("sv_spell_log", "0", grim::CVAR_SERVER,
                         "Logs every spell hit: item, target, hit group, distance, raw/health/ward damage", 0.0f, 1.0f);
 grim::Cvar sv_hitbox_model_cvar("sv_hitbox_model", "models/characters/blockout.gmdl", grim::CVAR_SERVER,
-                           "Character model whose hit boxes the spell system traces (\"\" = built-in table)");
+                                "Character model whose hit boxes the spell system traces (\"\" = built-in table)");
 
 constexpr u32 kMaxSpellWorlds = 8;
 
@@ -63,7 +63,8 @@ void load_hitbox_model() {
         grim::Status st = model.load_file(path, grim::MemTag::Temp);
         if (st) st = r.hitboxes.load_from_model(model);
         if (st) {
-            grim::log_info("spells: %u hit boxes from %.*s", r.hitboxes.count(), static_cast<int>(path.size()), path.data());
+            grim::log_info("spells: %u hit boxes from %.*s", r.hitboxes.count(), static_cast<int>(path.size()),
+                           path.data());
             return;
         }
         grim::log_warn("spells: %s; using the built-in hit boxes", st.error().message);
@@ -211,7 +212,8 @@ void hook_player_cmd(GameWorld& w, EntityHandle h, const UserCmd& cmd, void*) {
         e->effect_bits = bits;
     }
     if (r.events & kStepDryFire) push_step_event(w, h, kSpellEvDryFire, r, r.charges);
-    if (r.events & kStepRechargeStart) push_step_event(w, h, kSpellEvRechargeStart, r, static_cast<i32>(r.recharge_ticks));
+    if (r.events & kStepRechargeStart)
+        push_step_event(w, h, kSpellEvRechargeStart, r, static_cast<i32>(r.recharge_ticks));
     if (r.events & kStepRechargeDone) push_step_event(w, h, kSpellEvRechargeDone, r, r.charges);
     if (r.events & kStepChargeStart) push_step_event(w, h, kSpellEvChargeStart, r, static_cast<i32>(r.charge_ticks));
     if (r.events & kStepChargeCancel) push_step_event(w, h, kSpellEvChargeCancel, r, 0);
@@ -240,27 +242,29 @@ void hook_entity_free(GameWorld& w, EntityHandle h, void*) {
 
 void print_cast(const char* label, const CastDef& c, const SpellTable& t) {
     if (!c.defined) return;
-    grim::log_info("  %s: %s, interval %.3f s%s, damage %.1f, head x%.2f%s, ward_pen %.3f, falloff %.3f per %.0f, "
-                   "range %.0f, penetration %u, charges_used %u%s",
-                   label, cast_delivery_name(c.delivery), static_cast<double>(c.interval), c.automatic ? " (automatic)" : "",
-                   static_cast<double>(c.damage), static_cast<double>(c.headshot_mult), c.hit_groups ? "" : " (no hit groups)",
-                   static_cast<double>(c.ward_pen), static_cast<double>(c.falloff_base), static_cast<double>(c.falloff_range),
-                   static_cast<double>(c.range), c.penetration, c.charges_used,
-                   c.charge_time > 0.0f ? " (charge-up)" : "");
+    grim::log_info(
+        "  %s: %s, interval %.3f s%s, damage %.1f, head x%.2f%s, ward_pen %.3f, falloff %.3f per %.0f, "
+        "range %.0f, penetration %u, charges_used %u%s",
+        label, cast_delivery_name(c.delivery), static_cast<double>(c.interval), c.automatic ? " (automatic)" : "",
+        static_cast<double>(c.damage), static_cast<double>(c.headshot_mult), c.hit_groups ? "" : " (no hit groups)",
+        static_cast<double>(c.ward_pen), static_cast<double>(c.falloff_base), static_cast<double>(c.falloff_range),
+        static_cast<double>(c.range), c.penetration, c.charges_used, c.charge_time > 0.0f ? " (charge-up)" : "");
     if (c.delivery == CastDelivery::Hitscan || c.delivery == CastDelivery::Cone) {
-        grim::log_info("    spread stand %.2f crouch %.2f walk %.2f run %.2f air %.2f; first cast %.2f after %.2f s; drift %s",
-                       static_cast<double>(c.spread.deg[0]), static_cast<double>(c.spread.deg[1]),
-                       static_cast<double>(c.spread.deg[2]), static_cast<double>(c.spread.deg[3]),
-                       static_cast<double>(c.spread.deg[4]), static_cast<double>(c.first_cast_spread),
-                       static_cast<double>(c.first_cast_idle), t.drift(c.drift) ? t.drift(c.drift)->name.c_str() : "none");
+        grim::log_info(
+            "    spread stand %.2f crouch %.2f walk %.2f run %.2f air %.2f; first cast %.2f after %.2f s; drift %s",
+            static_cast<double>(c.spread.deg[0]), static_cast<double>(c.spread.deg[1]),
+            static_cast<double>(c.spread.deg[2]), static_cast<double>(c.spread.deg[3]),
+            static_cast<double>(c.spread.deg[4]), static_cast<double>(c.first_cast_spread),
+            static_cast<double>(c.first_cast_idle), t.drift(c.drift) ? t.drift(c.drift)->name.c_str() : "none");
     }
     if (c.delivery == CastDelivery::Projectile) {
-        grim::log_info("    speed %.0f, gravity x%.2f, radius %.1f, lifetime %.1f s; splash r %.0f dmg %.0f self x%.2f "
-                       "knockback %.0f self %.0f",
-                       static_cast<double>(c.speed), static_cast<double>(c.gravity), static_cast<double>(c.radius),
-                       static_cast<double>(c.lifetime), static_cast<double>(c.splash.radius),
-                       static_cast<double>(c.splash.damage), static_cast<double>(c.splash.self_damage_scale),
-                       static_cast<double>(c.splash.knockback), static_cast<double>(c.splash.self_knockback));
+        grim::log_info(
+            "    speed %.0f, gravity x%.2f, radius %.1f, lifetime %.1f s; splash r %.0f dmg %.0f self x%.2f "
+            "knockback %.0f self %.0f",
+            static_cast<double>(c.speed), static_cast<double>(c.gravity), static_cast<double>(c.radius),
+            static_cast<double>(c.lifetime), static_cast<double>(c.splash.radius), static_cast<double>(c.splash.damage),
+            static_cast<double>(c.splash.self_damage_scale), static_cast<double>(c.splash.knockback),
+            static_cast<double>(c.splash.self_knockback));
     }
 }
 
@@ -275,7 +279,8 @@ void cmd_spell_info(const grim::CmdArgs& args) {
     }
     const std::string_view filter = args.argv(1);
     grim::log_info("spell definitions: %u item(s), %u drift pattern(s), hash %016llx, hit boxes %s (%u)",
-                   sw->spells.item_count(), sw->spells.drift_count(), static_cast<unsigned long long>(sw->spells.sim_hash()),
+                   sw->spells.item_count(), sw->spells.drift_count(),
+                   static_cast<unsigned long long>(sw->spells.sim_hash()),
                    sw->hitboxes && sw->hitboxes->from_model() ? "from the model" : "built-in",
                    sw->hitboxes ? sw->hitboxes->count() : 0u);
     for (u32 id = 0; id < w->items().count(); ++id) {
@@ -287,10 +292,11 @@ void cmd_spell_info(const grim::CmdArgs& args) {
         print_cast("primary", d->cast[0], sw->spells);
         print_cast("alt", d->cast[1], sw->spells);
     }
-    grim::log_info("stats: %u casts, %u shots, %u character hits, %u world hits, %u projectiles, %u explosions, %u rewinds, "
-                   "%u penetrations",
-                   sw->stats.casts, sw->stats.shots, sw->stats.character_hits, sw->stats.world_hits, sw->stats.projectiles,
-                   sw->stats.explosions, sw->stats.rewinds, sw->stats.penetrations);
+    grim::log_info(
+        "stats: %u casts, %u shots, %u character hits, %u world hits, %u projectiles, %u explosions, %u rewinds, "
+        "%u penetrations",
+        sw->stats.casts, sw->stats.shots, sw->stats.character_hits, sw->stats.world_hits, sw->stats.projectiles,
+        sw->stats.explosions, sw->stats.rewinds, sw->stats.penetrations);
 }
 
 void cmd_spike_d_range(const grim::CmdArgs& args) {

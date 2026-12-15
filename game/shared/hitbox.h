@@ -31,7 +31,7 @@ using grim::Vec3;
 inline constexpr u32 kMaxCharacterHitboxes = 6;
 
 struct CharacterHitbox {
-    Vec3 mins;     // world space
+    Vec3 mins;  // world space
     Vec3 maxs;
     u8 group = kHitGeneric;  // HitGroup
 };
@@ -43,9 +43,9 @@ u32 character_hitboxes(Vec3 origin, f32 yaw_degrees, Vec3 hull_mins, Vec3 hull_m
                        CharacterHitbox* out);
 
 struct HitboxHit {
-    f32 fraction = 1.0f;   // along start -> end
-    Vec3 normal;           // box face normal (outward)
-    u32 box = 0;           // index into the boxes
+    f32 fraction = 1.0f;  // along start -> end
+    Vec3 normal;          // box face normal (outward)
+    u32 box = 0;          // index into the boxes
     u8 group = kHitGeneric;
 };
 
@@ -95,7 +95,7 @@ struct ModelHitbox {
     Vec3 center;
     Vec3 axes[3] = {Vec3(1.0f, 0.0f, 0.0f), Vec3(0.0f, 1.0f, 0.0f), Vec3(0.0f, 0.0f, 1.0f)};
     Vec3 half_extents;
-    u8 group = kHitGeneric;   // HitGroup
+    u8 group = kHitGeneric;  // HitGroup
 };
 
 // World-space boxes of one character at one moment (what traces test).
@@ -103,7 +103,7 @@ struct CharacterHitboxSet {
     u32 count = 0;
     grim::Obb boxes[kMaxModelHitboxes];
     u8 groups[kMaxModelHitboxes] = {};
-    Vec3 mins;                // bounds of every box (broad phase)
+    Vec3 mins;  // bounds of every box (broad phase)
     Vec3 maxs;
 };
 

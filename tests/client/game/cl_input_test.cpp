@@ -113,8 +113,8 @@ TEST_CASE_FIXTURE(InputFixture, "cl_input: disabled input sends only the view an
     CHECK(usercmd_pitch(c) == doctest::Approx(10.0f).epsilon(1e-3));
     cl_input_set_enabled(true);
     c = build(input, client);
-    CHECK(c.forward == kMoveAxisMax);   // still held
-    CHECK(c.item_select == 0);          // the request was dropped while disabled
+    CHECK(c.forward == kMoveAxisMax);  // still held
+    CHECK(c.item_select == 0);         // the request was dropped while disabled
     CHECK((c.buttons & kButtonCast) != 0);
 }
 
@@ -139,12 +139,12 @@ TEST_CASE_FIXTURE(InputFixture, "cl_input: forced view angles apply once per ser
     ps.forced_angles_seq = 0;
     input.apply_forced_angles(ps);  // first state after connecting: the spawn angles
     CHECK(cl_view_angles().yaw == doctest::Approx(90.0f));
-    cl_input_mouse(-50.0f, 0.0f);   // the player turns
+    cl_input_mouse(-50.0f, 0.0f);  // the player turns
     const f32 turned = cl_view_angles().yaw;
     input.apply_forced_angles(ps);  // same sequence: not re-applied
     CHECK(cl_view_angles().yaw == doctest::Approx(turned));
     ps.forced_angles[1] = 180.0f;
-    ps.forced_angles_seq = 1;       // teleport
+    ps.forced_angles_seq = 1;  // teleport
     input.apply_forced_angles(ps);
     CHECK(cl_view_angles().yaw == doctest::Approx(180.0f));
 }

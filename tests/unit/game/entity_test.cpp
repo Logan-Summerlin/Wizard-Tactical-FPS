@@ -32,7 +32,7 @@ TEST_CASE("game: entity table alloc, free, generations and FIFO reuse") {
     const EntityHandle world = t->alloc_reserved(EntityTable::kWorldIndex, EntityType::World);
     REQUIRE(world.valid());
     CHECK(world.index() == 0);
-    CHECK_FALSE(t->alloc_reserved(EntityTable::kWorldIndex, EntityType::World).valid());  // taken
+    CHECK_FALSE(t->alloc_reserved(EntityTable::kWorldIndex, EntityType::World).valid());        // taken
     CHECK_FALSE(t->alloc_reserved(EntityTable::kFirstDynamicIndex, EntityType::Info).valid());  // not reserved
     const EntityHandle p0 = t->alloc_reserved(EntityTable::kFirstPlayerIndex, EntityType::Player);
     CHECK(p0.index() == 1);
@@ -68,7 +68,7 @@ TEST_CASE("game: entity table alloc, free, generations and FIFO reuse") {
     CHECK(last.generation() == gen + 1);
     CHECK(t->free_count() == 0);
     CHECK(t->live_count() == kMaxEntities - (EntityTable::kFirstDynamicIndex - 2));  // 31 player slots unused
-    CHECK_FALSE(t->alloc(EntityType::Info).valid());  // full
+    CHECK_FALSE(t->alloc(EntityType::Info).valid());                                 // full
     // Invalid types are refused.
     t->clear();
     CHECK_FALSE(t->alloc(EntityType::None).valid());
@@ -82,7 +82,8 @@ TEST_CASE("game: entity table alloc, free, generations and FIFO reuse") {
 TEST_CASE("game: generation wraps within 21 bits and never becomes 0") {
     auto t = std::make_unique<EntityTable>();
     // Force many frees of the same index by keeping the free list length 1.
-    for (u32 i = EntityTable::kFirstDynamicIndex; i < kMaxEntities - 1; ++i) REQUIRE(t->alloc(EntityType::Info).valid());
+    for (u32 i = EntityTable::kFirstDynamicIndex; i < kMaxEntities - 1; ++i)
+        REQUIRE(t->alloc(EntityType::Info).valid());
     EntityHandle h = t->alloc(EntityType::Info);
     REQUIRE(h.valid());
     const u32 first_gen = h.generation();
@@ -114,7 +115,7 @@ TEST_CASE("game: component pool add, get, swap-remove") {
     pool->add(30)->value = 3;
     CHECK(pool->add(10) == a);  // existing
     CHECK(pool->size() == 3);
-    pool->remove(10);           // last (30) moves into slot 0
+    pool->remove(10);  // last (30) moves into slot 0
     CHECK_FALSE(pool->has(10));
     CHECK(pool->get(30)->value == 3);
     CHECK(pool->get(20)->value == 2);
@@ -137,8 +138,8 @@ TEST_CASE("game: config strings precache order and serials") {
     const u16 b = cs->model_index("models/x");
     CHECK(a == 1);
     CHECK(b == 2);
-    CHECK(cs->model_index("*1") == 1);           // find
-    CHECK(cs->model_index("MODELS/X") == 2);     // case-insensitive
+    CHECK(cs->model_index("*1") == 1);        // find
+    CHECK(cs->model_index("MODELS/X") == 2);  // case-insensitive
     CHECK(cs->find_sound("world/door_move") == 0);
     CHECK(cs->sound_index("world/door_move") == 1);
     CHECK(cs->sound_name(1) == "world/door_move");
@@ -147,7 +148,7 @@ TEST_CASE("game: config strings precache order and serials") {
     CHECK(cs->set(kCsMapName, "lab"));
     CHECK(cs->serial() == serial + 1);
     CHECK(cs->modified_serial(kCsMapName) == serial + 1);
-    CHECK(cs->set(kCsMapName, "lab"));           // unchanged: no new serial
+    CHECK(cs->set(kCsMapName, "lab"));  // unchanged: no new serial
     CHECK(cs->serial() == serial + 1);
     CHECK_FALSE(cs->set(kCsCount, "x"));
     const u64 h1 = cs->hash();
@@ -266,11 +267,12 @@ route other {
     CHECK(r->points[1].flags == (kRouteRun | kRouteJump));
     CHECK(r->points[2].flags == (kRouteCrouch | kRouteWalk | kRoutePrecise));
     CHECK(r->points[2].pos.z == -16.0f);
-    CHECK_FALSE(set->parse("route x { point 1 2 }", "a").ok());              // missing z
+    CHECK_FALSE(set->parse("route x { point 1 2 }", "a").ok());                       // missing z
     CHECK_FALSE(set->parse("route x { point 1 2 3 \n point 1 2 3 fly }", "b").ok());  // unknown flag
-    CHECK_FALSE(set->parse("route x {\n point 1 2 3\n}", "c").ok());          // one point
+    CHECK_FALSE(set->parse("route x {\n point 1 2 3\n}", "c").ok());                  // one point
     CHECK_FALSE(set->parse("route x {\n point 1 2 3 1\n point 1 1 1\n}", "d").ok());  // radius < 4
-    CHECK_FALSE(set->parse("route x {\n point 1 2 3\n point 1 1 1\n}\nroute x {\n point 1 2 3\n point 1 1 1\n}", "e").ok());
+    CHECK_FALSE(
+        set->parse("route x {\n point 1 2 3\n point 1 1 1\n}\nroute x {\n point 1 2 3\n point 1 1 1\n}", "e").ok());
 }
 
 TEST_CASE("game: state structs are flat PODs") {

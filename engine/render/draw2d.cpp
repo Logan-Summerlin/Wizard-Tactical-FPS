@@ -48,8 +48,8 @@ struct Draw2DState {
     sg_pipeline pipelines[3] = {};  // by Blend2D
     GpuBuffer indices;
     StreamBuffer streams[kMaxFlushes];
-    u32 stream_index = 0;           // stream used by the current segment
-    u32 quads = 0;                  // quads in the current segment
+    u32 stream_index = 0;  // stream used by the current segment
+    u32 quads = 0;         // quads in the current segment
     FixedArray<Batch, kDraw2DMaxBatches> batches;
     FixedArray<ScissorRect, kMaxScissors> scissors;
     // state
@@ -354,8 +354,7 @@ void draw2d_set_canvas(i32 virtual_width, i32 virtual_height, Draw2DMode mode) {
             s.canvas_w = vw;
             s.canvas_h = vh;
             break;
-        case Draw2DMode::Native:
-            break;
+        case Draw2DMode::Native: break;
     }
 }
 
@@ -507,7 +506,8 @@ f32 draw2d_text(FontHandle font, f32 x, f32 y, std::string_view text, Rgba8 colo
     if (text.empty() || !(scale > 0.0f)) return x;
     if (flags & TEXT_SHADOW) {
         const f32 off = scale >= 2.0f ? std::floor(scale * 0.5f) : 1.0f;
-        draw_text_pass(font, x + off, y + off, text, Rgba8{0, 0, 0, static_cast<u8>(color.a * 3 / 4)}, scale, flags, true);
+        draw_text_pass(font, x + off, y + off, text, Rgba8{0, 0, 0, static_cast<u8>(color.a * 3 / 4)}, scale, flags,
+                       true);
     }
     return draw_text_pass(font, x, y, text, color, scale, flags, false);
 }

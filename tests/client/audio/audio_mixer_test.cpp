@@ -17,11 +17,11 @@ std::vector<grim::i16> loop_sine(double freq, double amp, grim::u32 frames = 480
 }
 
 struct MixFixture : AudioFixture {
-    grim::SoundId tone;     // 200 Hz, amplitude 0.5, loops seamlessly
-    grim::SoundId hi_tone;  // 1 kHz, amplitude 0.9
-    grim::SoundId white;    // noise, amplitude 0.5, loops
+    grim::SoundId tone;        // 200 Hz, amplitude 0.5, loops seamlessly
+    grim::SoundId hi_tone;     // 1 kHz, amplitude 0.9
+    grim::SoundId white;       // noise, amplitude 0.5, loops
     grim::SoundId short_tone;  // 1 kHz, 4800 frames (one-shot use)
-    grim::SoundId dc;       // constant 0.5
+    grim::SoundId dc;          // constant 0.5
 
     explicit MixFixture(grim::u32 voices = 16, const char* tag = "mix") : AudioFixture(tag) {
         add_wav("sounds/tone.wav", loop_sine(200.0, 0.5));
@@ -104,7 +104,8 @@ TEST_CASE("mixer: looping sounds repeat seamlessly; one-shots stop") {
     REQUIRE(h.valid());
     const Stereo out = fx.mix(4800 * 5);
     for (grim::u32 i = 128; i + 4800 < out.frames(); ++i) REQUIRE(out.l(i) == out.l(i + 4800));
-    for (grim::u32 i = 128; i + 48 < out.frames(); ++i) REQUIRE(out.l(i) == doctest::Approx(out.l(i + 48)).epsilon(1e-5));
+    for (grim::u32 i = 128; i + 48 < out.frames(); ++i)
+        REQUIRE(out.l(i) == doctest::Approx(out.l(i + 48)).epsilon(1e-5));
     CHECK(grim::sound_is_playing(h));
     CHECK(max_jump(out, 64) < 0.13 * 0.9 * grim::kCenterGain + 0.005);
 
@@ -172,7 +173,7 @@ TEST_CASE("mixer: distance attenuation is monotonic and zero beyond the radius")
         CHECK(grim::sound_distance_gain(1100.0f, 1100.0f, cls) == 0.0f);
         CHECK(grim::sound_distance_gain(5000.0f, 1100.0f, cls) == 0.0f);
         CHECK(grim::sound_distance_gain(1099.0f, 1100.0f, cls) < 1e-4f);  // smooth approach to zero
-        CHECK(grim::sound_distance_gain(500.0f, 0.0f, cls) == 1.0f);       // radius 0 = 2D
+        CHECK(grim::sound_distance_gain(500.0f, 0.0f, cls) == 1.0f);      // radius 0 = 2D
     }
 
     // Rendered: a front source at increasing distances.
@@ -220,7 +221,8 @@ TEST_CASE("mixer: equal-power panning follows the listener frame") {
     const double diag_r = rendered_rms(fx, fx.tone, positional({141.42f, -141.42f, 0.0f}), 1);
     CHECK(diag_r > diag_l);
     CHECK(diag_l * diag_l + diag_r * diag_r == doctest::Approx(front_l * front_l + front_r * front_r).epsilon(0.01));
-    CHECK(right_l * right_l + right_r * right_r == doctest::Approx(front_l * front_l + front_r * front_r).epsilon(0.01));
+    CHECK(right_l * right_l + right_r * right_r ==
+          doctest::Approx(front_l * front_l + front_r * front_r).epsilon(0.01));
 
     // Turn the listener to face +Y (yaw 90): +X is now on the right.
     fx.listener = grim::audio_listener_from_angles({0.0f, 0.0f, 0.0f}, grim::Angles(0.0f, 90.0f, 0.0f));
@@ -310,7 +312,7 @@ TEST_CASE("mixer: occlusion attenuates by 6 dB with a smoothed low-pass") {
     g_occlusion = 1.0f;
     grim::audio_request_occlusion_update();
     fx.update();
-    const Stereo out = fx.mix(4800 * 4);  // 400 ms
+    const Stereo out = fx.mix(4800 * 4);              // 400 ms
     const double first = rms(out, 0, 0, 960);         // 0..20 ms
     const double middle = rms(out, 0, 2160, 2640);    // ~45..55 ms (two 200 Hz periods)
     const double settled = rms(out, 0, 9600, 19200);  // 200..400 ms
@@ -318,9 +320,8 @@ TEST_CASE("mixer: occlusion attenuates by 6 dB with a smoothed low-pass") {
     CHECK(middle > settled);
     CHECK(db(settled / clear) == doctest::Approx(-6.0).epsilon(0.05));
     CHECK(max_jump(out) < 0.02);  // no zipper/click while the filter closes
-    CHECK(grim::sound_effective_gain(h) == doctest::Approx(0.5f * grim::sound_distance_gain(300.0f, 2000.0f,
-                                                                                            grim::SoundClass::Spell))
-                                               .epsilon(1e-3));
+    CHECK(grim::sound_effective_gain(h) ==
+          doctest::Approx(0.5f * grim::sound_distance_gain(300.0f, 2000.0f, grim::SoundClass::Spell)).epsilon(1e-3));
 
     // Throttled at 15 Hz: an immediate second update does not query again.
     g_occlusion_calls = 0;
@@ -357,7 +358,8 @@ TEST_CASE("mixer: voice stealing respects priority classes") {
     }
     SUBCASE("objective voices are never stolen") {
         MixFixture fx(16);
-        for (int i = 0; i < 16; ++i) REQUIRE(grim::sound_play(fx.tone, looping_2d(grim::SoundClass::Objective)).valid());
+        for (int i = 0; i < 16; ++i)
+            REQUIRE(grim::sound_play(fx.tone, looping_2d(grim::SoundClass::Objective)).valid());
         CHECK_FALSE(grim::sound_play(fx.hi_tone, looping_2d(grim::SoundClass::Ui, 10)).valid());
         CHECK_FALSE(grim::sound_play(fx.hi_tone, looping_2d(grim::SoundClass::Objective, 10)).valid());
         CHECK(grim::audio_stats().dropped == 2);
@@ -367,7 +369,8 @@ TEST_CASE("mixer: voice stealing respects priority classes") {
         MixFixture fx(16);
         std::vector<grim::VoiceHandle> steps;
         for (int i = 0; i < 14; ++i) {
-            grim::PlayParams p = positional({100.0f + 20.0f * static_cast<float>(i), 0.0f, 0.0f}, 1100.0f, grim::SoundClass::Footstep);
+            grim::PlayParams p =
+                positional({100.0f + 20.0f * static_cast<float>(i), 0.0f, 0.0f}, 1100.0f, grim::SoundClass::Footstep);
             p.priority = 8;
             steps.push_back(grim::sound_play(fx.tone, p));
             REQUIRE(steps.back().valid());

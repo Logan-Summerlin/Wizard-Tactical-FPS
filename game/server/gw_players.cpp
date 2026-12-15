@@ -13,10 +13,10 @@ namespace {
 constexpr f32 kNoclipSpeed = 640.0f;
 constexpr f32 kNoclipWalkSpeed = 200.0f;
 constexpr f32 kItemDeploySeconds = 0.5f;
-constexpr f32 kDummyStrafeDistance = 64.0f;   // units each side
-constexpr f32 kDummyStrafePeriod = 4.0f;      // seconds per full left-right cycle
-constexpr u32 kDummyCrouchCycleTicks = 192;   // 3 s cycle ...
-constexpr u32 kDummyCrouchTicks = 64;         // ... crouched during the last second
+constexpr f32 kDummyStrafeDistance = 64.0f;  // units each side
+constexpr f32 kDummyStrafePeriod = 4.0f;     // seconds per full left-right cycle
+constexpr u32 kDummyCrouchCycleTicks = 192;  // 3 s cycle ...
+constexpr u32 kDummyCrouchTicks = 64;        // ... crouched during the last second
 
 bool boxes_overlap(const grim::Bounds& a, const grim::Bounds& b) {
     return a.mins.x < b.maxs.x && a.maxs.x > b.mins.x && a.mins.y < b.maxs.y && a.maxs.y > b.mins.y &&
@@ -188,7 +188,8 @@ i32 GameWorld::select_spawn_point(u8 team) {
         for (u32 s = 0; s < kMaxPlayers; ++s) {
             const PlayerComponent* p = player(s);
             if (!p || !p->alive) continue;
-            if (boxes_overlap(box, grim::Bounds(p->pm.origin + pmove_hull_mins(p->pm), p->pm.origin + pmove_hull_maxs(p->pm)))) {
+            if (boxes_overlap(
+                    box, grim::Bounds(p->pm.origin + pmove_hull_mins(p->pm), p->pm.origin + pmove_hull_maxs(p->pm)))) {
                 return true;
             }
         }
@@ -356,7 +357,8 @@ void GameWorld::sync_player_core(u32 slot) {
     e.velocity = p->pm.velocity;
     e.mins = pmove_hull_mins(p->pm);
     e.maxs = pmove_hull_maxs(p->pm);
-    u16 bits = static_cast<u16>(e.effect_bits & ~(kEfDucked | kEfOnGround | kEfInWater | kEfOnLadder | kEfGod | kEfNoclip));
+    u16 bits =
+        static_cast<u16>(e.effect_bits & ~(kEfDucked | kEfOnGround | kEfInWater | kEfOnLadder | kEfGod | kEfNoclip));
     if (pmove_ducked(p->pm)) bits |= kEfDucked;
     if (pmove_on_ground(p->pm)) bits |= kEfOnGround;
     if (p->pm.water_level >= 2) bits |= kEfInWater;
@@ -456,9 +458,9 @@ void GameWorld::handle_pmove_events(u32 slot, const PmoveEvents& ev) {
             }
         }
     }
-    if (ev.has(kPmEvStuck)) grim::log_debug("game: player %u stuck at %.1f %.1f %.1f", slot,
-                                            static_cast<double>(p->pm.origin.x), static_cast<double>(p->pm.origin.y),
-                                            static_cast<double>(p->pm.origin.z));
+    if (ev.has(kPmEvStuck))
+        grim::log_debug("game: player %u stuck at %.1f %.1f %.1f", slot, static_cast<double>(p->pm.origin.x),
+                        static_cast<double>(p->pm.origin.y), static_cast<double>(p->pm.origin.z));
     if (ev.has(kPmEvFallDamage) && rules_.fall_damage) {
         DamageInfo info;
         info.amount = ev.fall_damage;
@@ -645,7 +647,8 @@ bool GameWorld::fill_entity_state(u32 index, EntityState& out) const {
             out.pos.start_tick = m->move_start_tick;
             out.pos.duration = m->move_ticks;
             out.pos.base = m->move_from;
-            out.pos.delta = (m->move_to - m->move_from) * (static_cast<f32>(grim::kTickRate) / static_cast<f32>(m->move_ticks));
+            out.pos.delta =
+                (m->move_to - m->move_from) * (static_cast<f32>(grim::kTickRate) / static_cast<f32>(m->move_ticks));
         }
     } else if (const ProjectileComponent* pr = projectiles_.get(index)) {
         out.pos = pr->traj;
@@ -670,7 +673,8 @@ bool GameWorld::fill_player_state(u32 slot, PlayerState& out) const {
     out.has_hood = p->has_hood ? 1 : 0;
     out.held_index = p->held_index;
     out.inventory_count = p->inventory_count;
-    for (u32 i = 0; i < kMaxInventory; ++i) out.inventory[i] = i < p->inventory_count ? static_cast<u16>(p->inventory[i] + 1) : 0;
+    for (u32 i = 0; i < kMaxInventory; ++i)
+        out.inventory[i] = i < p->inventory_count ? static_cast<u16>(p->inventory[i] + 1) : 0;
     out.item_move_speed = player_max_speed(*p);
     out.speed_scale = p->speed_scale;
     out.item_switch_tick = p->item_switch_tick;

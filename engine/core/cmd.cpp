@@ -487,7 +487,8 @@ void cmd_toggle(const CmdArgs& args) {
     for (u32 i = 0; i < count; ++i) {
         const char* candidate = args.argv(2 + i);
         f32 fv = 0.0f;
-        const bool same = str_iequal(candidate, c->str()) || (c->is_numeric() && parse_f32(candidate, &fv) && fv == c->f());
+        const bool same =
+            str_iequal(candidate, c->str()) || (c->is_numeric() && parse_f32(candidate, &fv) && fv == c->f());
         if (same) {
             next = (i + 1) % count;
             break;
@@ -557,8 +558,10 @@ void cmd_cvarlist(const CmdArgs& args) {
         flags_string(sorted[i]->flags(), flags);
         log_info("%s %-32s \"%s\"", flags, sorted[i]->name(), sorted[i]->str());
     }
-    log_info("%u cvar(s)  [A]rchive [C]heat [R]eplicated [U]serinfo competitive[L]ocked read[O]nly [D]eveloper [S]erver [*]user",
-             n);
+    log_info(
+        "%u cvar(s)  [A]rchive [C]heat [R]eplicated [U]serinfo competitive[L]ocked read[O]nly [D]eveloper [S]erver "
+        "[*]user",
+        n);
 }
 
 void cmd_cmdlist(const CmdArgs& args) {
@@ -570,7 +573,8 @@ void cmd_cmdlist(const CmdArgs& args) {
         if (filter[0] && !str_icontains(c->name(), filter)) continue;
         sorted[n++] = c;
     }
-    std::sort(sorted, sorted + n, [](const ConCommand* a, const ConCommand* b) { return str_icompare(a->name(), b->name()) < 0; });
+    std::sort(sorted, sorted + n,
+              [](const ConCommand* a, const ConCommand* b) { return str_icompare(a->name(), b->name()) < 0; });
     for (u32 i = 0; i < n; ++i) log_info("%-24s %s", sorted[i]->name(), sorted[i]->help());
     log_info("%u command(s)", n);
 }
@@ -618,7 +622,8 @@ void cmd_help(const CmdArgs& args) {
     }
     if (Cvar* v = cvar_find(name)) {
         print_cvar(*v);
-        if (v->has_range()) log_info("  range [%g, %g]", static_cast<f64>(v->min_value()), static_cast<f64>(v->max_value()));
+        if (v->has_range())
+            log_info("  range [%g, %g]", static_cast<f64>(v->min_value()), static_cast<f64>(v->max_value()));
         char flags[10];
         flags_string(v->flags(), flags);
         log_info("  flags %s", flags);
@@ -650,15 +655,18 @@ void cmd_vstr(const CmdArgs& args) {
 
 ConCommand g_echo_cmd("echo", cmd_echo, "Prints its arguments to the console");
 ConCommand g_exec_cmd("exec", cmd_exec, "Executes a config file: exec <file>[.cfg]");
-ConCommand g_alias_cmd("alias", cmd_alias, "Defines a command alias: alias <name> \"<commands>\"; no arguments lists aliases");
+ConCommand g_alias_cmd("alias", cmd_alias,
+                       "Defines a command alias: alias <name> \"<commands>\"; no arguments lists aliases");
 ConCommand g_unalias_cmd("unalias", cmd_unalias, "Removes an alias: unalias <name>");
 ConCommand g_aliaslist_cmd("aliaslist", cmd_aliaslist, "Lists all aliases");
 ConCommand g_wait_cmd("wait", cmd_wait, "Defers the rest of the command buffer to the next frame: wait [frames]");
 ConCommand g_set_cmd("set", cmd_set, "Sets a cvar, creating a user cvar if needed: set <cvar> <value>");
 ConCommand g_seta_cmd("seta", cmd_seta, "Like set; user-created cvars are also saved to config.cfg");
-ConCommand g_toggle_cmd("toggle", cmd_toggle, "Toggles a cvar between 0 and 1, or cycles values: toggle <cvar> [v1 v2 ...]");
-ConCommand g_incrementvar_cmd("incrementvar", cmd_incrementvar,
-                              "Adds step to a cvar, wrapping within [min, max]: incrementvar <cvar> <min> <max> <step>");
+ConCommand g_toggle_cmd("toggle", cmd_toggle,
+                        "Toggles a cvar between 0 and 1, or cycles values: toggle <cvar> [v1 v2 ...]");
+ConCommand g_incrementvar_cmd(
+    "incrementvar", cmd_incrementvar,
+    "Adds step to a cvar, wrapping within [min, max]: incrementvar <cvar> <min> <max> <step>");
 ConCommand g_reset_cmd("reset", cmd_reset, "Resets a cvar to its default: reset <cvar>");
 ConCommand g_cvarlist_cmd("cvarlist", cmd_cvarlist, "Lists cvars whose name contains the filter: cvarlist [filter]");
 ConCommand g_cmdlist_cmd("cmdlist", cmd_cmdlist, "Lists commands whose name contains the filter: cmdlist [filter]");
@@ -834,8 +842,8 @@ bool cbuf_empty() { return g_cbuf.segment_count == 0 && g_cbuf.base_read >= g_cb
 void cmd_execute_string(std::string_view text, CmdSource source) {
     CbufState& s = g_cbuf;
     if (s.nesting >= kMaxExecuteNesting) {
-        log_error("cmd_execute_string: nesting too deep; '%.*s' ignored", static_cast<int>(text.size() < 40 ? text.size() : 40),
-                  text.data());
+        log_error("cmd_execute_string: nesting too deep; '%.*s' ignored",
+                  static_cast<int>(text.size() < 40 ? text.size() : 40), text.data());
         return;
     }
     const bool top_level = s.nesting == 0 && !s.executing;

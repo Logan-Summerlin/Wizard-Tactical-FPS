@@ -40,8 +40,7 @@ constexpr u32 kMaxCounters = 64;
 constexpr u32 kWarmupFrames = 30;
 
 Cvar viewer_speed("viewer_speed", "400", CVAR_ARCHIVE, "Free camera speed (units/s)", 10.0f, 10000.0f);
-Cvar benchmark_speed("benchmark_speed", "400", CVAR_NONE, "Camera speed of benchmark_world (units/s)", 10.0f,
-                     10000.0f);
+Cvar benchmark_speed("benchmark_speed", "400", CVAR_NONE, "Camera speed of benchmark_world (units/s)", 10.0f, 10000.0f);
 
 struct BenchCounter {
     ProfileCounter* counter = nullptr;
@@ -78,12 +77,12 @@ struct Bench {
 };
 
 struct CamState {
-    const BspMap* map = nullptr;   // the client's map (borrowed between map_loaded and map_unloaded)
+    const BspMap* map = nullptr;  // the client's map (borrowed between map_loaded and map_unloaded)
     FixedString<64> map_name;
     FontHandle font;
     Vec3 origin;
     Angles angles;
-    bool active = false;           // explicit free camera
+    bool active = false;  // explicit free camera
     DynamicLight test_lights[kMaxTestLights];
     u32 test_light_count = 0;
     f64 fixed_style_time = -1.0;
@@ -107,7 +106,8 @@ void spawn_camera() {
     s.origin = s.map->world_bounds().center();
     s.angles = Angles();
     if (!ents) return;
-    for (const char* cls : {"info_player_start", "info_player_covenant", "info_player_warden", "info_player_deathmatch"}) {
+    for (const char* cls :
+         {"info_player_start", "info_player_covenant", "info_player_warden", "info_player_deathmatch"}) {
         const i32 e = ents->find_first(cls);
         if (e < 0) continue;
         s.origin = ents->origin(static_cast<u32>(e)) + Vec3(0.0f, 0.0f, kEyeAboveOrigin);
@@ -198,8 +198,8 @@ void build_path(Bench& b) {
     for (u32 i = 1; i < b.point_count; ++i) {
         b.cumulative[i] = b.cumulative[i - 1] + (b.cut[i - 1] ? 0.0f : length(b.points[i] - b.points[i - 1]));
     }
-    b.length = b.cumulative[b.point_count - 1] +
-               (closing_cut ? 0.0f : length(b.points[0] - b.points[b.point_count - 1]));
+    b.length =
+        b.cumulative[b.point_count - 1] + (closing_cut ? 0.0f : length(b.points[0] - b.points[b.point_count - 1]));
     if (!(b.length > 1.0f)) {
         // Every hop is a cut (or a single point): fly the straight lines anyway.
         for (u32 i = 0; i < b.point_count; ++i) b.cut[i] = false;
@@ -403,10 +403,11 @@ void bench_finish() {
         char real[kFsMaxRealPath];
         log_info("benchmark_world: wrote %s", fs_user_path(rel, real, sizeof(real)) ? real : rel);
     }
-    log_info("benchmark_world %s: %u frames in %.2f s: avg %.1f fps, median %.3f ms, 1%% low %.1f fps, p99 %.3f ms, "
-             "max %.3f ms; world tris %.0f, batches %.1f, leafs %.1f; mem %.1f MB tracked, %.1f MB peak RSS",
-             s.map_name.c_str(), n, seconds, avg_fps, median, p1_low, p99, max_ms, b.tris * inv, b.batches * inv,
-             b.leafs * inv, mem_mb, rss_mb);
+    log_info(
+        "benchmark_world %s: %u frames in %.2f s: avg %.1f fps, median %.3f ms, 1%% low %.1f fps, p99 %.3f ms, "
+        "max %.3f ms; world tris %.0f, batches %.1f, leafs %.1f; mem %.1f MB tracked, %.1f MB peak RSS",
+        s.map_name.c_str(), n, seconds, avg_fps, median, p1_low, p99, max_ms, b.tris * inv, b.batches * inv,
+        b.leafs * inv, mem_mb, rss_mb);
     log_info("%s", j.c_str());
     mem_free(b.frame_ms);
     b.frame_ms = nullptr;
@@ -555,8 +556,9 @@ void freecam_init(FontHandle hud_font) {
                                      "Places the free camera: setviewpos x y z [pitch yaw]", CMD_CHEAT);
     static ConCommand freecam_cmd("freecam", cmd_freecam, "Detaches the camera from the player: freecam [0|1]",
                                   CMD_CHEAT);
-    static ConCommand testdlight_cmd("testdlight", cmd_testdlight,
-                                     "Adds a dynamic light in front of the camera: testdlight [r g b] [radius] | clear");
+    static ConCommand testdlight_cmd(
+        "testdlight", cmd_testdlight,
+        "Adds a dynamic light in front of the camera: testdlight [r g b] [radius] | clear");
     static ConCommand styletime_cmd("lightstyle_time", cmd_lightstyle_time,
                                     "Freezes the light style clock at <seconds> (-1 = live)");
     static ConCommand lightstyle_cmd("lightstyle", cmd_lightstyle,

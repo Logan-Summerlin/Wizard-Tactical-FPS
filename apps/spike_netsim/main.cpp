@@ -72,7 +72,7 @@ struct Options {
     grim::FixedString<16> behavior = "mix";
     u32 fps = 128;
     u32 bots = 0;
-    u32 show_error = 0;   // cl_showerror for every client
+    u32 show_error = 0;  // cl_showerror for every client
     u64 seed = 1;
     const char* basedir = nullptr;
     const char* content = nullptr;
@@ -82,7 +82,7 @@ struct Options {
 
 struct Condition {
     const char* name;
-    f32 lag_ms;     // one way, each side
+    f32 lag_ms;  // one way, each side
     f32 loss_pct;
     f32 jitter_ms;
     f32 dup_pct;
@@ -120,7 +120,7 @@ struct MsHistogram {
 
 struct ClientSlot {
     game::HeadlessClient* bot = nullptr;
-    grim::Transport* inner = nullptr;          // EnetTransport or LoopbackTransport
+    grim::Transport* inner = nullptr;  // EnetTransport or LoopbackTransport
     grim::FakeNetConditions* net = nullptr;
     f64 next_frame = 0.0;
     f64 frame_dt = 1.0 / 128.0;
@@ -156,13 +156,13 @@ struct Result {
     u64 snapshots = 0, snapshot_bytes = 0;
     u32 snapshot_max = 0;
     u64 hist[game::kSnapshotSizeBuckets] = {};
-    f64 entities_avg = 0.0;       // relevant entities per snapshot (in-process only)
+    f64 entities_avg = 0.0;  // relevant entities per snapshot (in-process only)
     // Bandwidth (bytes/s, connection layer incl. its 10-byte header).
     f64 down_avg = 0.0, down_avg_max = 0.0, down_peak = 0.0;
     f64 up_avg = 0.0, up_peak = 0.0;
     // Server.
     MsHistogram tick;
-    MsHistogram header_tick;   // server frame times from snapshot headers (external mode too)
+    MsHistogram header_tick;  // server frame times from snapshot headers (external mode too)
     u64 server_alloc_ticks = 0;
     u64 client_alloc_frames = 0;
     u64 starved = 0, lost = 0;
@@ -366,7 +366,8 @@ struct Harness {
         game::sv_set_net_hook(server);
         grim::Status st = game::sv_map(opt.map.view());
         if (!st && opt.map != "gb_box") {
-            grim::log_warn("spike_netsim: map %s failed (%s); falling back to gb_box", opt.map.c_str(), st.error().message);
+            grim::log_warn("spike_netsim: map %s failed (%s); falling back to gb_box", opt.map.c_str(),
+                           st.error().message);
             opt.map.assign("gb_box");
             st = game::sv_map("gb_box");
         }
@@ -394,7 +395,8 @@ struct Harness {
             } else {
                 s.inner = grim::mem_new<grim::EnetTransport>(grim::MemTag::Network, grim::EnetTransportConfig{});
             }
-            s.net = grim::mem_new<grim::FakeNetConditions>(grim::MemTag::Network, *s.inner, opt.seed * 104729 + i * 31 + 7);
+            s.net =
+                grim::mem_new<grim::FakeNetConditions>(grim::MemTag::Network, *s.inner, opt.seed * 104729 + i * 31 + 7);
             s.net->set_settings(fs);
             s.bot = grim::mem_new<game::HeadlessClient>(grim::MemTag::Network);
             game::HeadlessConfig hc;
@@ -515,9 +517,10 @@ struct Harness {
         Result r;
         r.cond = cond;
         r.clients = opt.clients;
-        grim::log_info("spike_netsim: === %s: %u clients, %.0f ms + %.0f ms lag, %.1f%% loss, %.0f ms jitter, %.0f s ===",
-                       cond.name, opt.clients, static_cast<double>(cond.lag_ms), static_cast<double>(cond.lag_ms),
-                       static_cast<double>(cond.loss_pct), static_cast<double>(cond.jitter_ms), opt.seconds);
+        grim::log_info(
+            "spike_netsim: === %s: %u clients, %.0f ms + %.0f ms lag, %.1f%% loss, %.0f ms jitter, %.0f s ===",
+            cond.name, opt.clients, static_cast<double>(cond.lag_ms), static_cast<double>(cond.lag_ms),
+            static_cast<double>(cond.loss_pct), static_cast<double>(cond.jitter_ms), opt.seconds);
         if (in_process()) {
             grim::FakeNetSettings fs;
             fs.lag_ms = cond.lag_ms;
@@ -537,7 +540,8 @@ struct Harness {
             run_until(grim::time_seconds() + 0.1, nullptr, false);
         }
         r.connected = active_clients();
-        if (r.connected < opt.clients) grim::log_error("spike_netsim: only %u of %u clients connected", r.connected, opt.clients);
+        if (r.connected < opt.clients)
+            grim::log_error("spike_netsim: only %u of %u clients connected", r.connected, opt.clients);
         // Warm-up (spawn collisions settle, clock sync and command lead converge).
         run_until(grim::time_seconds() + opt.warmup, nullptr, false);
         for (u32 i = 0; i < opt.clients; ++i) {
@@ -572,7 +576,8 @@ struct Harness {
             const game::NetClient& c = s.bot->client();
             const game::NetClientStats& st = c.stats();
             r.unexpected_disconnects += c.unexpected_disconnects();
-            if (c.state() == game::NetClientState::Disconnected && c.disconnect_reason() == grim::kNetDisconnectTimeout) ++r.timeouts;
+            if (c.state() == game::NetClientState::Disconnected && c.disconnect_reason() == grim::kNetDisconnectTimeout)
+                ++r.timeouts;
             r.checked += st.pred_checked;
             r.errors += st.pred_errors;
             for (u32 k = 0; k < game::kPredErrKinds; ++k) {
@@ -676,47 +681,57 @@ void print_result(const Options& o, const Result& r, FILE* out, bool markdown) {
     const char* bullet = markdown ? "* " : "  ";
     std::fprintf(out, "%s%s: %s\n", markdown ? "### " : "", r.cond.name, r.pass ? "PASS" : "FAIL");
     if (markdown) std::fprintf(out, "\n");
-    std::fprintf(out, "%sconditions: %u clients, %.0f+%.0f ms lag (RTT %.0f ms), %.1f%% loss each way, %.0f ms jitter, %.0f s measured\n",
+    std::fprintf(out,
+                 "%sconditions: %u clients, %.0f+%.0f ms lag (RTT %.0f ms), %.1f%% loss each way, %.0f ms jitter, %.0f "
+                 "s measured\n",
                  bullet, r.clients, static_cast<double>(r.cond.lag_ms), static_cast<double>(r.cond.lag_ms),
                  static_cast<double>(2.0f * r.cond.lag_ms), static_cast<double>(r.cond.loss_pct),
                  static_cast<double>(r.cond.jitter_ms), r.seconds);
-    std::fprintf(out, "%sconnections: %u/%u connected, %llu unexpected client disconnects, %llu server-side disconnects, %llu timeouts\n",
+    std::fprintf(out,
+                 "%sconnections: %u/%u connected, %llu unexpected client disconnects, %llu server-side disconnects, "
+                 "%llu timeouts\n",
                  bullet, r.connected, r.clients, static_cast<unsigned long long>(r.unexpected_disconnects),
                  static_cast<unsigned long long>(r.server_disconnects), static_cast<unsigned long long>(r.timeouts));
-    std::fprintf(out,
-                 "%sprediction: %llu commands checked, %llu errors (%.3f%%); excluding player-player: %.0f (%.3f%%); "
-                 "kinds: character %llu, mover %llu, server-input %llu, teleport %llu, other %llu; not bit-exact %llu\n",
-                 bullet, static_cast<unsigned long long>(r.checked), static_cast<unsigned long long>(r.errors),
-                 r.rate_all * 100.0, n_other, r.rate_excl * 100.0,
-                 static_cast<unsigned long long>(r.kinds[game::kPredErrCharacter]),
-                 static_cast<unsigned long long>(r.kinds[game::kPredErrMover]),
-                 static_cast<unsigned long long>(r.kinds[game::kPredErrServerInput]),
-                 static_cast<unsigned long long>(r.kinds[game::kPredErrTeleport]),
-                 static_cast<unsigned long long>(r.kinds[game::kPredErrOther]),
-                 static_cast<unsigned long long>(r.exact_mismatch));
+    std::fprintf(
+        out,
+        "%sprediction: %llu commands checked, %llu errors (%.3f%%); excluding player-player: %.0f (%.3f%%); "
+        "kinds: character %llu, mover %llu, server-input %llu, teleport %llu, other %llu; not bit-exact %llu\n",
+        bullet, static_cast<unsigned long long>(r.checked), static_cast<unsigned long long>(r.errors),
+        r.rate_all * 100.0, n_other, r.rate_excl * 100.0,
+        static_cast<unsigned long long>(r.kinds[game::kPredErrCharacter]),
+        static_cast<unsigned long long>(r.kinds[game::kPredErrMover]),
+        static_cast<unsigned long long>(r.kinds[game::kPredErrServerInput]),
+        static_cast<unsigned long long>(r.kinds[game::kPredErrTeleport]),
+        static_cast<unsigned long long>(r.kinds[game::kPredErrOther]),
+        static_cast<unsigned long long>(r.exact_mismatch));
     const f64 client_minutes = static_cast<f64>(r.connected) * r.seconds / 60.0;
-    std::fprintf(out, "%serrors per client-minute: %.2f all, %.2f excluding player-player (%.1f client-minutes)\n", bullet,
-                 client_minutes > 0.0 ? static_cast<f64>(r.errors) / client_minutes : 0.0,
+    std::fprintf(out, "%serrors per client-minute: %.2f all, %.2f excluding player-player (%.1f client-minutes)\n",
+                 bullet, client_minutes > 0.0 ? static_cast<f64>(r.errors) / client_minutes : 0.0,
                  client_minutes > 0.0 ? n_other / client_minutes : 0.0, client_minutes);
     std::fprintf(out, "%serror magnitude: player-player avg %.3f / max %.3f u; others avg %.3f / max %.3f u\n", bullet,
                  n_char > 0 ? r.err_sum_char / n_char : 0.0, static_cast<double>(r.err_max_char),
                  n_other > 0 ? r.err_sum_other / n_other : 0.0, static_cast<double>(r.err_max_other));
     std::fprintf(out, "%sreconciliation: %.2f commands replayed per snapshot (max %u)\n", bullet,
                  r.reconciles ? static_cast<f64>(r.replays) / static_cast<f64>(r.reconciles) : 0.0, r.replays_max);
-    std::fprintf(out, "%ssnapshots: %llu received, avg %.0f B, p95 %u B, max %u B; %.1f entities per snapshot\n", bullet,
-                 static_cast<unsigned long long>(r.snapshots),
+    std::fprintf(out, "%ssnapshots: %llu received, avg %.0f B, p95 %u B, max %u B; %.1f entities per snapshot\n",
+                 bullet, static_cast<unsigned long long>(r.snapshots),
                  r.snapshots ? static_cast<f64>(r.snapshot_bytes) / static_cast<f64>(r.snapshots) : 0.0,
                  snapshot_p95(r), r.snapshot_max, r.entities_avg);
-    std::fprintf(out, "%sbandwidth per client: down avg %.2f KB/s (worst client %.2f), peak %.2f KB/s; up avg %.2f KB/s, peak %.2f KB/s\n",
+    std::fprintf(out,
+                 "%sbandwidth per client: down avg %.2f KB/s (worst client %.2f), peak %.2f KB/s; up avg %.2f KB/s, "
+                 "peak %.2f KB/s\n",
                  bullet, r.down_avg / 1000.0, r.down_avg_max / 1000.0, r.down_peak / 1000.0, r.up_avg / 1000.0,
                  r.up_peak / 1000.0);
-    std::fprintf(out, "%sserver tick: avg %.3f ms, p99 %.3f ms, max %.3f ms%s; %llu ticks allocated\n", bullet, tick_avg,
-                 tick_p99, tick_max, inproc ? " (sv_frame incl. netcode)" : " (from snapshot headers)",
+    std::fprintf(out, "%sserver tick: avg %.3f ms, p99 %.3f ms, max %.3f ms%s; %llu ticks allocated\n", bullet,
+                 tick_avg, tick_p99, tick_max, inproc ? " (sv_frame incl. netcode)" : " (from snapshot headers)",
                  static_cast<unsigned long long>(r.server_alloc_ticks));
     std::fprintf(out, "%scommands at the server: %llu starved ticks, %llu lost, avg buffer %.2f\n", bullet,
                  static_cast<unsigned long long>(r.starved), static_cast<unsigned long long>(r.lost), r.buffer_avg);
-    std::fprintf(out, "%sinterpolation: %llu frames, %llu extrapolated (%.3f%%), %llu underruns/frozen (%.3f%%), %llu before the oldest snapshot, %llu backwards\n",
-                 bullet, static_cast<unsigned long long>(r.interp_frames), static_cast<unsigned long long>(r.extrapolated),
+    std::fprintf(out,
+                 "%sinterpolation: %llu frames, %llu extrapolated (%.3f%%), %llu underruns/frozen (%.3f%%), %llu "
+                 "before the oldest snapshot, %llu backwards\n",
+                 bullet, static_cast<unsigned long long>(r.interp_frames),
+                 static_cast<unsigned long long>(r.extrapolated),
                  r.interp_frames ? 100.0 * static_cast<f64>(r.extrapolated) / static_cast<f64>(r.interp_frames) : 0.0,
                  static_cast<unsigned long long>(r.frozen),
                  r.interp_frames ? 100.0 * static_cast<f64>(r.frozen) / static_cast<f64>(r.interp_frames) : 0.0,
@@ -729,7 +744,8 @@ void print_result(const Options& o, const Result& r, FILE* out, bool markdown) {
     std::fprintf(out, "%sinputs: %u route bunny-hop bots (%llu waypoints reached, %llu stuck events), %u random bots\n",
                  bullet, r.route_bots, static_cast<unsigned long long>(r.waypoints),
                  static_cast<unsigned long long>(r.stuck), r.random_bots);
-    std::fprintf(out, "%sclient frames that allocated: %llu\n", bullet, static_cast<unsigned long long>(r.client_alloc_frames));
+    std::fprintf(out, "%sclient frames that allocated: %llu\n", bullet,
+                 static_cast<unsigned long long>(r.client_alloc_frames));
     std::fprintf(out, "%sper client (rtt ms / loss in%% / loss out%% / down KB/s):", bullet);
     for (u32 i = 0; i < r.clients; ++i) {
         std::fprintf(out, " %.0f/%.1f/%.1f/%.1f", r.rtt[i], static_cast<double>(r.loss_in[i]),
@@ -737,7 +753,9 @@ void print_result(const Options& o, const Result& r, FILE* out, bool markdown) {
     }
     std::fprintf(out, "\n");
     if (r.cond.gate) {
-        std::fprintf(out, "%sgate: connections %s, prediction %s (%.3f%% < 1%%), server tick %s (%.3f <= 2 ms), bandwidth %s (%.2f <= 40 KB/s)\n",
+        std::fprintf(out,
+                     "%sgate: connections %s, prediction %s (%.3f%% < 1%%), server tick %s (%.3f <= 2 ms), bandwidth "
+                     "%s (%.2f <= 40 KB/s)\n",
                      bullet, r.gate_connect ? "ok" : "FAIL", r.gate_pred ? "ok" : "FAIL", r.rate_excl * 100.0,
                      r.gate_tick ? "ok" : "FAIL", tick_avg, r.gate_bw ? "ok" : "FAIL", r.down_avg_max / 1000.0);
     }
@@ -746,31 +764,34 @@ void print_result(const Options& o, const Result& r, FILE* out, bool markdown) {
 
 void print_table(const Options& o, const Result* results, u32 count, FILE* out) {
     const bool inproc = o.connect == nullptr;
-    std::fprintf(out,
-                 "| Condition | Clients | Disconnects | Pred. errors (all) | excl. player-player | Replays/snapshot avg (max) | "
-                 "Snapshot avg / p95 / max B | Down avg / peak KB/s | Up avg KB/s | Server tick avg / p99 / max ms | "
-                 "Underruns | Clock err (mean abs) ms | Gate |\n");
+    std::fprintf(
+        out,
+        "| Condition | Clients | Disconnects | Pred. errors (all) | excl. player-player | Replays/snapshot avg (max) | "
+        "Snapshot avg / p95 / max B | Down avg / peak KB/s | Up avg KB/s | Server tick avg / p99 / max ms | "
+        "Underruns | Clock err (mean abs) ms | Gate |\n");
     std::fprintf(out, "|---|---:|---:|---:|---:|---:|---|---|---:|---|---:|---:|---|\n");
     for (u32 i = 0; i < count; ++i) {
         const Result& r = results[i];
         const f64 tick_avg = inproc ? r.tick.avg() : r.header_tick.avg();
         const f64 tick_p99 = inproc ? r.tick.percentile(0.99) : r.header_tick.percentile(0.99);
         const f64 tick_max = inproc ? r.tick.max : r.header_tick.max;
-        std::fprintf(out,
-                     "| %s | %u/%u | %llu | %llu (%.3f%%) | %llu (%.3f%%) | %.2f (%u) | %.0f / %u / %u | %.2f / %.2f | %.2f | "
-                     "%.3f / %.3f / %.3f | %.3f%% | %.2f | %s |\n",
-                     r.cond.name, r.connected, r.clients,
-                     static_cast<unsigned long long>(r.unexpected_disconnects) +
-                         static_cast<unsigned long long>(r.server_disconnects),
-                     static_cast<unsigned long long>(r.errors), r.rate_all * 100.0,
-                     static_cast<unsigned long long>(r.errors) - static_cast<unsigned long long>(r.kinds[game::kPredErrCharacter]), r.rate_excl * 100.0,
-                     r.reconciles ? static_cast<f64>(r.replays) / static_cast<f64>(r.reconciles) : 0.0, r.replays_max,
-                     r.snapshots ? static_cast<f64>(r.snapshot_bytes) / static_cast<f64>(r.snapshots) : 0.0,
-                     snapshot_p95(r), r.snapshot_max, r.down_avg / 1000.0, r.down_peak / 1000.0, r.up_avg / 1000.0,
-                     tick_avg, tick_p99, tick_max,
-                     r.interp_frames ? 100.0 * static_cast<f64>(r.frozen) / static_cast<f64>(r.interp_frames) : 0.0,
-                     r.clock_samples ? r.clock_abs_sum / static_cast<f64>(r.clock_samples) : 0.0,
-                     r.cond.gate ? (r.pass ? "PASS" : "FAIL") : (r.pass ? "(pass)" : "(fail)"));
+        std::fprintf(
+            out,
+            "| %s | %u/%u | %llu | %llu (%.3f%%) | %llu (%.3f%%) | %.2f (%u) | %.0f / %u / %u | %.2f / %.2f | %.2f | "
+            "%.3f / %.3f / %.3f | %.3f%% | %.2f | %s |\n",
+            r.cond.name, r.connected, r.clients,
+            static_cast<unsigned long long>(r.unexpected_disconnects) +
+                static_cast<unsigned long long>(r.server_disconnects),
+            static_cast<unsigned long long>(r.errors), r.rate_all * 100.0,
+            static_cast<unsigned long long>(r.errors) -
+                static_cast<unsigned long long>(r.kinds[game::kPredErrCharacter]),
+            r.rate_excl * 100.0, r.reconciles ? static_cast<f64>(r.replays) / static_cast<f64>(r.reconciles) : 0.0,
+            r.replays_max, r.snapshots ? static_cast<f64>(r.snapshot_bytes) / static_cast<f64>(r.snapshots) : 0.0,
+            snapshot_p95(r), r.snapshot_max, r.down_avg / 1000.0, r.down_peak / 1000.0, r.up_avg / 1000.0, tick_avg,
+            tick_p99, tick_max,
+            r.interp_frames ? 100.0 * static_cast<f64>(r.frozen) / static_cast<f64>(r.interp_frames) : 0.0,
+            r.clock_samples ? r.clock_abs_sum / static_cast<f64>(r.clock_samples) : 0.0,
+            r.cond.gate ? (r.pass ? "PASS" : "FAIL") : (r.pass ? "(pass)" : "(fail)"));
     }
 }
 
@@ -798,7 +819,8 @@ int main(int argc, char** argv) {
         return 2;
     }
     if (opt.content) {
-        if (grim::Status st = grim::fs_mount_dir(opt.content); !st) grim::log_warn("spike_netsim: --content: %s", st.error().message);
+        if (grim::Status st = grim::fs_mount_dir(opt.content); !st)
+            grim::log_warn("spike_netsim: --content: %s", st.error().message);
     }
     game::cl_net_link();
     game::sv_net_link();
@@ -841,8 +863,8 @@ int main(int argc, char** argv) {
 
     if (opt.report) {
         if (FILE* f = std::fopen(opt.report, "w")) {
-            std::fprintf(f, "## spike_netsim: map %s, %u clients, %.0f s per condition, %s transport%s\n\n", opt.map.c_str(),
-                         opt.clients, opt.seconds, opt.loopback ? "loopback" : "ENet (127.0.0.1)",
+            std::fprintf(f, "## spike_netsim: map %s, %u clients, %.0f s per condition, %s transport%s\n\n",
+                         opt.map.c_str(), opt.clients, opt.seconds, opt.loopback ? "loopback" : "ENet (127.0.0.1)",
                          opt.connect ? " (external server)" : "");
             print_table(opt, results, count, f);
             std::fprintf(f, "\n");

@@ -10,6 +10,7 @@
 #include <cstring>
 #include <new>
 
+#include "engine/core/cmd.h"
 #include "engine/core/cmdline.h"
 #include "engine/core/fixed_array.h"
 #include "engine/core/log.h"
@@ -18,7 +19,6 @@
 #include "engine/core/string_util.h"
 #include "engine/core/time.h"
 #include "engine/platform/platform.h"
-#include "engine/core/cmd.h"
 #include "engine/render/debug_draw.h"
 #include "engine/render/draw2d.h"
 #include "engine/render/render_internal.h"
@@ -75,7 +75,7 @@ struct RenderState {
     u64 frame_index = 0;
     i32 width = 0;
     i32 height = 0;
-    i32 backend_width = 0;   // size the backend surfaces were last sized for
+    i32 backend_width = 0;  // size the backend surfaces were last sized for
     i32 backend_height = 0;
     f64 init_time = 0.0;
     f64 frame_time = 0.0;
@@ -196,9 +196,7 @@ void sokol_log(const char* tag, uint32_t level, uint32_t item, const char* messa
             }
             gfx_validation_error((u64{0x5000} << 32) | item, "sokol_gfx panic %s (sokol_gfx.h:%u)", text, line);
             log_fatal("sokol_gfx panic: %s (line %u)", text, line);
-        case 1:
-            gfx_validation_error((u64{0x5000} << 32) | item, "sokol_gfx %s (sokol_gfx.h:%u)", text, line);
-            break;
+        case 1: gfx_validation_error((u64{0x5000} << 32) | item, "sokol_gfx %s (sokol_gfx.h:%u)", text, line); break;
         case 2: log_warn("sokol_gfx: %s", text); break;
         default: log_debug("sokol_gfx: %s", text); break;
     }
@@ -302,8 +300,7 @@ void cmd_gfxinfo(const CmdArgs& args) {
              static_cast<f64>(texture_total_bytes()) / (1024.0 * 1024.0));
     log_info("validation: API %s (%s), sokol layer %s, strict %s, %u error(s)",
              backend_validation_active() ? "on" : "off", gfx_debug_requested() ? "-gfxdebug" : "-nogfxdebug",
-             kSokolValidation ? "on" : "off", gv().strict ? "yes" : "no",
-             render_gfx_error_count());
+             kSokolValidation ? "on" : "off", gv().strict ? "yes" : "no", render_gfx_error_count());
     u32 stages = 0;
     for (u32 i = 0; i < s.sorted_count; ++i) {
         const StageSlot& slot = s.stages[s.sorted[i]];
@@ -337,8 +334,9 @@ void cmd_gfx_selftest(const CmdArgs& args) {
         sg_destroy_buffer(sg_make_buffer(&desc));
     } else {
         if (!backend_validation_active()) {
-            log_warn("r_gfx_selftest: API validation is off (-nogfxdebug, or no debug layer); nothing will detect "
-                     "the error");
+            log_warn(
+                "r_gfx_selftest: API validation is off (-nogfxdebug, or no debug layer); nothing will detect "
+                "the error");
         }
         log_info("r_gfx_selftest: triggering one deliberate %s validation error", rs().info.name);
         backend_gfx_selftest();

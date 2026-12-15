@@ -99,7 +99,7 @@ TEST_CASE("pmove stability: idle on walkable slopes for 100k ticks does not slid
 TEST_CASE("pmove stability: held against a wall the player stays bit-still, no jitter") {
     auto w = make_world([](CollisionBuilder& b) {
         b.add_box(Vec3(-2048, -2048, -64), Vec3(2048, 2048, 0));
-        b.add_box(Vec3(256, -2048, 0), Vec3(320, 2048, 256));          // wall facing -X
+        b.add_box(Vec3(256, -2048, 0), Vec3(320, 2048, 256));            // wall facing -X
         b.add_yawed_box(Vec3(-600, 600, 64), Vec3(256, 16, 64), 30.0f);  // a diagonal wall
     });
     for (f32 yaw : {0.0f, 10.0f, -25.0f}) {

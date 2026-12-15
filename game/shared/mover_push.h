@@ -30,7 +30,8 @@ inline float mover_rider_snap(float v) { return std::round(v * kMoverRiderGrid) 
 
 // Displacement of a rider when its mover goes from offset `from` to `to`.
 inline grim::Vec3 mover_rider_delta(grim::Vec3 from, grim::Vec3 to) {
-    return grim::Vec3(mover_rider_snap(to.x) - mover_rider_snap(from.x), mover_rider_snap(to.y) - mover_rider_snap(from.y),
+    return grim::Vec3(mover_rider_snap(to.x) - mover_rider_snap(from.x),
+                      mover_rider_snap(to.y) - mover_rider_snap(from.y),
                       mover_rider_snap(to.z) - mover_rider_snap(from.z));
 }
 

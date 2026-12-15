@@ -268,7 +268,8 @@ inline i32 add_random_convex(CollisionBuilder& b, Rng& rng, Vec3 c, f32 size, u3
 // worlds are identical on every compiler.
 inline void build_random_world(CollisionBuilder& b, Rng& rng, int count, f32 extent, bool axial_only = false) {
     for (int i = 0; i < count; ++i) {
-        const Vec3 c{rng.range_f32(-extent, extent), rng.range_f32(-extent, extent), rng.range_f32(0.0f, extent * 0.5f)};
+        const Vec3 c{rng.range_f32(-extent, extent), rng.range_f32(-extent, extent),
+                     rng.range_f32(0.0f, extent * 0.5f)};
         const int kind = axial_only ? 0 : rng.range_i32(0, 4);
         const f32 s = rng.range_f32(4.0f, 96.0f);
         switch (kind) {
@@ -291,12 +292,8 @@ inline void build_random_world(CollisionBuilder& b, Rng& rng, int count, f32 ext
                 b.add_ramp(c, footprint, dir, angle, base);
                 break;
             }
-            case 3:
-                add_octahedron(b, c, s);
-                break;
-            default:
-                add_random_convex(b, rng, c, s);
-                break;
+            case 3: add_octahedron(b, c, s); break;
+            default: add_random_convex(b, rng, c, s); break;
         }
     }
 }

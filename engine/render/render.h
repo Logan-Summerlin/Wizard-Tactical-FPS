@@ -77,12 +77,12 @@ bool render_depth_zero_to_one();
 bool render_origin_top_left();
 
 struct RenderCaps {
-    bool bc_textures = false;      // BC1/BC3/BC4 sampling (else CPU decode at load)
+    bool bc_textures = false;  // BC1/BC3/BC4 sampling (else CPU decode at load)
     bool anisotropic_filtering = false;
-    i32 max_texture_size = 0;      // 2D
+    i32 max_texture_size = 0;  // 2D
     i32 max_cube_size = 0;
-    i32 msaa_samples = 1;          // swapchain sample count
-    bool base_vertex = false;      // sg_draw_ex base_vertex support
+    i32 msaa_samples = 1;      // swapchain sample count
+    bool base_vertex = false;  // sg_draw_ex base_vertex support
     bool base_instance = false;
 };
 const RenderCaps& render_caps();
@@ -102,14 +102,14 @@ sg_pixel_format render_depth_format();
 // or zero-sized); render_end_frame must still be called.
 bool render_begin_frame();
 void render_end_frame();
-bool render_in_frame();          // between begin and end
+bool render_in_frame();  // between begin and end
 // True while r_fixed_time >= 0 (cheat; reference screenshots, render tests):
 // RenderFrame::time is then that value, RenderFrame::dt is 0 and the light
 // style clock is pinned to it as well (it wins over render_set_lightstyle_time),
 // so every time-driven render effect is frozen. *seconds gets the value.
 bool render_time_frozen(f64* seconds);
-u64 render_frame_index();        // increments every render_begin_frame
-i32 render_width();              // drawable pixels of the current frame
+u64 render_frame_index();  // increments every render_begin_frame
+i32 render_width();        // drawable pixels of the current frame
 i32 render_height();
 
 // Swapchain clear state (persistent until changed). By default colour is
@@ -148,8 +148,8 @@ void render_set_view(const RenderView& view);
 enum class RenderPhase : u8 { PrePass, Main, PostPass };
 
 // Suggested orders (PROJECT_PLAN 6.3 frame pipeline). Leave gaps.
-inline constexpr i32 kRenderStageUploads = 0;          // PrePass: dynamic texture / buffer uploads
-inline constexpr i32 kRenderStageOffscreen = 100;      // PrePass: offscreen passes
+inline constexpr i32 kRenderStageUploads = 0;      // PrePass: dynamic texture / buffer uploads
+inline constexpr i32 kRenderStageOffscreen = 100;  // PrePass: offscreen passes
 inline constexpr i32 kRenderStageWorldOpaque = 100;
 inline constexpr i32 kRenderStageBrushEntities = 200;
 inline constexpr i32 kRenderStageProps = 300;
@@ -160,7 +160,7 @@ inline constexpr i32 kRenderStageTranslucent = 700;
 inline constexpr i32 kRenderStageEffects = 800;
 inline constexpr i32 kRenderStageViewmodel = 900;
 inline constexpr i32 kRenderStageScreenEffects = 1000;
-inline constexpr i32 kRenderStageHud = 1100;           // 2D producers from here on
+inline constexpr i32 kRenderStageHud = 1100;  // 2D producers from here on
 inline constexpr i32 kRenderStageMenu = 1200;
 inline constexpr i32 kRenderStageConsole = 1300;
 inline constexpr i32 kRenderStageDebugOverlay = 1400;  // r_speeds overlay
@@ -168,9 +168,9 @@ inline constexpr i32 kRenderStage2DFlush = 1500;       // built-in: submits reco
 
 struct RenderFrame {
     u64 index = 0;
-    f64 time = 0.0;              // seconds since render_init (frame start)
-    f32 dt = 0.0f;               // seconds since the previous frame (clamped to 0.25)
-    i32 width = 0;               // drawable pixels
+    f64 time = 0.0;  // seconds since render_init (frame start)
+    f32 dt = 0.0f;   // seconds since the previous frame (clamped to 0.25)
+    i32 width = 0;   // drawable pixels
     i32 height = 0;
     const RenderView* view = nullptr;  // render_set_view() of this frame, or nullptr
 };
@@ -199,16 +199,16 @@ struct RenderStats {
     u32 draw_calls = 0;
     u32 triangles = 0;
     u32 pipeline_binds = 0;
-    u32 bindings = 0;            // sg_apply_bindings calls
-    u32 texture_binds = 0;       // backend texture binds after sokol's cache
+    u32 bindings = 0;       // sg_apply_bindings calls
+    u32 texture_binds = 0;  // backend texture binds after sokol's cache
     u32 uniform_updates = 0;
-    u32 streamed_bytes = 0;      // dynamic geometry uploaded (StreamBuffer)
-    u32 uploaded_bytes = 0;      // texture/buffer data uploaded this frame
+    u32 streamed_bytes = 0;  // dynamic geometry uploaded (StreamBuffer)
+    u32 uploaded_bytes = 0;  // texture/buffer data uploaded this frame
     u32 passes = 0;
-    u32 dlights = 0;             // visible dynamic lights (effects module)
-    u32 particles = 0;           // visible particles (effects module)
-    u32 surfaces = 0;            // visible world surfaces (world module)
-    f64 cpu_ms = 0.0;            // render_begin_frame .. present
+    u32 dlights = 0;    // visible dynamic lights (effects module)
+    u32 particles = 0;  // visible particles (effects module)
+    u32 surfaces = 0;   // visible world surfaces (world module)
+    f64 cpu_ms = 0.0;   // render_begin_frame .. present
 };
 
 // Counters of the frame being built (stages add to these).
@@ -251,9 +251,9 @@ void render_request_screenshot();
 
 inline constexpr int kRenderGfxStrictExitCode = 3;
 
-u32 render_gfx_error_count();     // since process start (survives render_shutdown)
-bool render_gfx_strict();         // -gfxstrict on the command line
-bool render_gfx_debug_active();   // API-level validation running (GL debug output / D3D11 debug layer)
+u32 render_gfx_error_count();    // since process start (survives render_shutdown)
+bool render_gfx_strict();        // -gfxstrict on the command line
+bool render_gfx_debug_active();  // API-level validation running (GL debug output / D3D11 debug layer)
 // Exit code for the app: kRenderGfxStrictExitCode in strict mode when errors
 // were counted (logs a summary line), else `code`. Call after render_shutdown.
 int render_gfx_exit_code(int code);

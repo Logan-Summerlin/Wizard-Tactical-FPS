@@ -224,9 +224,11 @@ Cvar* cvar_create_user(std::string_view name, std::string_view value, u32 extra_
         str_copy(slot.name, sizeof(slot.name), name);
         str_copy(slot.default_value, sizeof(slot.default_value), value);
         slot.used = true;
-        return new (slot.storage) Cvar(slot.name, slot.default_value, CVAR_USER_CREATED | extra_flags, "User-created variable");
+        return new (slot.storage)
+            Cvar(slot.name, slot.default_value, CVAR_USER_CREATED | extra_flags, "User-created variable");
     }
-    log_warn("Too many user cvars (%zu); '%.*s' not created", kMaxUserCvars, static_cast<int>(name.size()), name.data());
+    log_warn("Too many user cvars (%zu); '%.*s' not created", kMaxUserCvars, static_cast<int>(name.size()),
+             name.data());
     return nullptr;
 }
 
@@ -244,7 +246,8 @@ bool cvar_set(std::string_view name, std::string_view value, CvarSource source) 
         if (source == CvarSource::Console || source == CvarSource::Config || source == CvarSource::CommandLine) {
             return cvar_create_user(name, value) != nullptr;
         }
-        log_warn("Unknown cvar '%.*s' (set from %s)", static_cast<int>(name.size()), name.data(), cvar_source_name(source));
+        log_warn("Unknown cvar '%.*s' (set from %s)", static_cast<int>(name.size()), name.data(),
+                 cvar_source_name(source));
         return false;
     }
     if (source != CvarSource::Code) {
@@ -290,7 +293,8 @@ void cvar_write_archive(TextBuilder& out) {
         if (!c.has_flag(CVAR_USER_CREATED) && c.is_default()) return;
         list.push_back(&c);
     });
-    std::sort(list.begin(), list.end(), [](const Cvar* a, const Cvar* b) { return str_icompare(a->name(), b->name()) < 0; });
+    std::sort(list.begin(), list.end(),
+              [](const Cvar* a, const Cvar* b) { return str_icompare(a->name(), b->name()) < 0; });
     char value[Cvar::kMaxValueLength];
     for (Cvar* c : list) {
         str_copy(value, sizeof(value), c->view());

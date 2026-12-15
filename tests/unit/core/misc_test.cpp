@@ -455,9 +455,8 @@ TEST_CASE("Result::value on an error asserts") {
 // ---------------------------------------------------------------------------
 
 TEST_CASE("command line flags, values and +commands") {
-    const char* argv[] = {"spellstrike", "-dev",     "-basedir", "../base", "+map",  "gb_sandbox", "-width",
-                          "1280",        "+set",     "name",     "Two Words", "+bind", "x",          "-5",
-                          "+quit"};
+    const char* argv[] = {"spellstrike", "-dev", "-basedir",  "../base", "+map", "gb_sandbox", "-width", "1280",
+                          "+set",        "name", "Two Words", "+bind",   "x",    "-5",         "+quit"};
     cmdline_init(static_cast<int>(GRIM_ARRAY_COUNT(argv)), argv);
     CHECK(cmdline_argc() == 15);
     CHECK(cmdline_has("-dev"));
@@ -563,9 +562,7 @@ TEST_CASE("profile counters accumulate per frame") {
     {
         GRIM_PROFILE_SCOPE("noop");  // at most one zone macro per C++ scope
     }
-    {
-        GRIM_PROFILE_FUNCTION();
-    }
+    { GRIM_PROFILE_FUNCTION(); }
     GRIM_PROFILE_FRAME_MARK();
 
     grim_test::LogCapture log;

@@ -93,9 +93,9 @@ enum class ScenePreset : u8 { Classic, Low, Medium, High };
 ScenePreset render_scene_preset();
 
 enum class ModelLighting : u8 {
-    PerVertex,          // Classic, Low
-    PerPixel,           // Medium
-    PerPixelSpecular,   // High: + specular highlight masked by the multipurpose R channel
+    PerVertex,         // Classic, Low
+    PerPixel,          // Medium
+    PerPixelSpecular,  // High: + specular highlight masked by the multipurpose R channel
 };
 ModelLighting render_scene_model_lighting();  // r_model_lighting -1/0/1/2
 
@@ -135,23 +135,23 @@ extern Cvar viewmodel_fov;       // 68, horizontal FOV of the first-person viewm
 // ---------------------------------------------------------------------------
 
 struct SceneStats {
-    u32 models = 0;          // model instances drawn (all stages)
-    u32 model_draws = 0;     // draw calls issued by the model stages
+    u32 models = 0;       // model instances drawn (all stages)
+    u32 model_draws = 0;  // draw calls issued by the model stages
     u32 model_tris = 0;
-    u32 props = 0;           // instanced prop instances drawn
-    u32 culled = 0;          // model instances rejected by frustum culling
-    u32 sprites = 0;         // sprite quads (flipbooks, sprite particles excluded)
-    u32 particles = 0;       // live particles drawn
-    u32 particles_alive = 0; // live particles in the pool
+    u32 props = 0;            // instanced prop instances drawn
+    u32 culled = 0;           // model instances rejected by frustum culling
+    u32 sprites = 0;          // sprite quads (flipbooks, sprite particles excluded)
+    u32 particles = 0;        // live particles drawn
+    u32 particles_alive = 0;  // live particles in the pool
     u32 beams = 0;
     u32 trails = 0;
-    u32 decals = 0;          // live decals
+    u32 decals = 0;  // live decals
     u32 glows = 0;
-    u32 effects = 0;         // live effect instances
-    u32 shadows = 0;         // blob + planar shadows drawn
-    u32 quads = 0;           // quads streamed by the effects batcher
-    u32 batches = 0;         // effects batcher draws
-    u32 dlights = 0;         // dynamic lights added by effects this frame
+    u32 effects = 0;  // live effect instances
+    u32 shadows = 0;  // blob + planar shadows drawn
+    u32 quads = 0;    // quads streamed by the effects batcher
+    u32 batches = 0;  // effects batcher draws
+    u32 dlights = 0;  // dynamic lights added by effects this frame
 };
 // Counters of the last completed frame.
 const SceneStats& render_scene_stats();

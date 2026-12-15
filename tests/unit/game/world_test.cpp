@@ -9,10 +9,10 @@
 #include "game_test_util.h"
 
 using namespace game;
-using gtest::MapBuilder;
 using grim::gbsp::kContentsBuyZone;
 using grim::gbsp::kContentsNexus;
 using grim::gbsp::kContentsTrigger;
+using gtest::MapBuilder;
 
 namespace {
 
@@ -96,11 +96,11 @@ TEST_CASE("world: spawning a programmatic map") {
     CHECK(w->config_strings().find_sound("world/door_move") != 0);
     CHECK(w->config_strings().find_sound("world/torch_loop") != 0);
     CHECK(w->config_strings().find_model("sprites/glow_soft") != 0);
-    CHECK(w->movers().size() == 3);   // door, plat, gate
-    CHECK(w->triggers().size() == 6); // hurt, push, teleport, buyzone, nexus, kill
+    CHECK(w->movers().size() == 3);    // door, plat, gate
+    CHECK(w->triggers().size() == 6);  // hurt, push, teleport, buyzone, nexus, kill
     CHECK(w->dummies().size() == 1);
     CHECK(w->breakables().size() == 1);
-    CHECK(w->lights().size() == 3);   // lamp, lamp2, controller (the baked light has none)
+    CHECK(w->lights().size() == 3);  // lamp, lamp2, controller (the baked light has none)
     // Brush entity lookup.
     const EntityHandle door = entity_of_model(*w, m.door);
     REQUIRE(door.valid());
@@ -149,11 +149,11 @@ TEST_CASE("world: players spawn on spawn points (hull centre convention) and ski
     CHECK(a->pm.origin.z == doctest::Approx(36.03125f));
     CHECK(pmove_on_ground(a->pm));
     CHECK(a->forced_angles.yaw == 45.0f);
-    CHECK(b->pm.origin.x == -1700.0f);   // the first start was occupied
-    CHECK(c->pm.origin.x == 1800.0f);    // team spawn
+    CHECK(b->pm.origin.x == -1700.0f);  // the first start was occupied
+    CHECK(c->pm.origin.x == 1800.0f);   // team spawn
     CHECK(c->bot);
     CHECK(a->health == 100.0f);
-    CHECK(a->inventory_count == 4);      // fireball, stormcaller, hex wand, dagger (built-in items)
+    CHECK(a->inventory_count == 4);  // fireball, stormcaller, hex wand, dagger (built-in items)
     CHECK(w->held_item(0)->name == "fireball_staff");
     CHECK(w->player_max_speed(*a) == 215.0f);
     CHECK(w->config_strings().get(kCsPlayers + 2) == "c\\covenant\\1");
@@ -390,7 +390,7 @@ TEST_CASE("world: entity and player state for replication") {
     CHECK(es.maxs[2] == 36);
     CHECK(es.held_item != 0);
     CHECK((es.effect_bits & kEfOnGround) != 0);
-    CHECK_FALSE(w->fill_entity_state(0, es));    // the world is not an entity state
+    CHECK_FALSE(w->fill_entity_state(0, es));  // the world is not an entity state
     CHECK_FALSE(w->fill_entity_state(9999, es));
     // Triggers are server-only.
     const EntityHandle hurt = entity_of_model(*w, m.hurt);
@@ -482,7 +482,8 @@ TEST_CASE("world: GameSystem hooks run in order with deterministic registration"
 TEST_CASE("world: corrupt or empty maps fail cleanly") {
     auto w = std::make_unique<GameWorld>();
     std::vector<grim::u8> junk(100, 0x5A);
-    CHECK_FALSE(w->load_map_from_memory(grim::Span<const grim::u8>(junk.data(), junk.size()), "junk", GameWorldConfig()).ok());
+    CHECK_FALSE(
+        w->load_map_from_memory(grim::Span<const grim::u8>(junk.data(), junk.size()), "junk", GameWorldConfig()).ok());
     CHECK_FALSE(w->loaded());
     CHECK(w->add_player("x", kTeamNone, false) == -1);
     w->run_tick();  // no-op

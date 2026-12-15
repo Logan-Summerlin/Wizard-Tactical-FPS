@@ -21,8 +21,7 @@ Cvar r_shadows("r_shadows", "-1", CVAR_ARCHIVE, "Character shadows: -1 preset, 0
 Cvar r_drawshadows("r_drawshadows", "1", CVAR_ARCHIVE, "Character shadows: 0 off, 1 on (r_shadows picks the kind)",
                    0.0f, 1.0f);
 Cvar r_model_dlights("r_model_dlights", "-1", CVAR_ARCHIVE,
-                     "Dynamic lights per model when r_dlights_max does not exist (-1 = preset 2/4/6/8)", -1.0f,
-                     8.0f);
+                     "Dynamic lights per model when r_dlights_max does not exist (-1 = preset 2/4/6/8)", -1.0f, 8.0f);
 Cvar r_particle_density("r_particle_density", "-1", CVAR_ARCHIVE,
                         "Cosmetic particle density: -1 preset (0.5 Classic/Low, 1 Medium/High), else 0..1", -1.0f,
                         1.0f);
@@ -33,8 +32,8 @@ Cvar r_lod_bias("r_lod_bias", "0", CVAR_ARCHIVE, "Model LOD bias (positive = low
 Cvar r_drawmodels("r_drawmodels", "1", CVAR_CHEAT, "Draw models (developer)", 0.0f, 1.0f);
 Cvar r_draweffects("r_draweffects", "1", CVAR_CHEAT, "Draw sprites, particles, beams, trails and glows (developer)",
                    0.0f, 1.0f);
-Cvar viewmodel_fov("viewmodel_fov", "68", CVAR_ARCHIVE, "Horizontal field of view of the first-person viewmodel",
-                   54.0f, 110.0f);
+Cvar viewmodel_fov("viewmodel_fov", "68", CVAR_ARCHIVE, "Horizontal field of view of the first-person viewmodel", 54.0f,
+                   110.0f);
 
 namespace {
 
@@ -64,8 +63,8 @@ void stage_overlay(const RenderFrame& frame, void* user) {
     u32 n = 0;
     str_format(lines[n++], sizeof(lines[0]), "models %3u  draws %4u  tris %6u  props %3u  culled %3u", st.models,
                st.model_draws, st.model_tris, st.props, st.culled);
-    str_format(lines[n++], sizeof(lines[0]), "fx %3u  sprites %4u  parts %4u/%4u  beams %3u  trails %3u",
-               st.effects, st.sprites, st.particles, st.particles_alive, st.beams, st.trails);
+    str_format(lines[n++], sizeof(lines[0]), "fx %3u  sprites %4u  parts %4u/%4u  beams %3u  trails %3u", st.effects,
+               st.sprites, st.particles, st.particles_alive, st.beams, st.trails);
     str_format(lines[n++], sizeof(lines[0]), "decals %3u  glows %3u  shadows %3u  dlights %2u", st.decals, st.glows,
                st.shadows, st.dlights);
     str_format(lines[n++], sizeof(lines[0]), "fxquads %5u  fxbatches %3u", st.quads, st.batches);

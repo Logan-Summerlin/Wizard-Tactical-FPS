@@ -114,8 +114,7 @@ Status render_lightstyles_load(std::string_view gdf_path) {
         }
     }
     note_style_change();
-    log_debug("lightstyles: %u styles loaded from %.*s", loaded, static_cast<int>(gdf_path.size()),
-              gdf_path.data());
+    log_debug("lightstyles: %u styles loaded from %.*s", loaded, static_cast<int>(gdf_path.size()), gdf_path.data());
     return {};
 }
 

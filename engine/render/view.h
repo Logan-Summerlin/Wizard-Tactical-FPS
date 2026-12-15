@@ -33,21 +33,21 @@ struct RenderView {
     // --- inputs -------------------------------------------------------------
     Vec3 origin;
     Angles angles;
-    f32 fov_x_deg = 90.0f;     // horizontal FOV at this view's aspect (see render_fov_x)
-    f32 znear = 4.0f;          // inches
+    f32 fov_x_deg = 90.0f;  // horizontal FOV at this view's aspect (see render_fov_x)
+    f32 znear = 4.0f;       // inches
     f32 zfar = 16384.0f;
-    RenderViewport viewport;   // pixels; zero size = whole drawable
+    RenderViewport viewport;  // pixels; zero size = whole drawable
 
     // --- outputs of render_view_compute ---------------------------------------
-    RenderViewport pixels;     // resolved viewport (never zero-sized unless the drawable is)
-    f32 aspect = 1.0f;         // width / height of `pixels`
+    RenderViewport pixels;  // resolved viewport (never zero-sized unless the drawable is)
+    f32 aspect = 1.0f;      // width / height of `pixels`
     f32 fov_y_deg = 0.0f;
     bool depth_zero_to_one = false;
-    Vec3 forward, right, up;   // engine-space basis (angle_vectors)
-    Mat4 view;                 // engine space -> view space
-    Mat4 proj;                 // view space -> clip space
-    Mat4 view_proj;            // proj * view
-    Frustum frustum;           // world-space planes from view_proj
+    Vec3 forward, right, up;  // engine-space basis (angle_vectors)
+    Mat4 view;                // engine space -> view space
+    Mat4 proj;                // view space -> clip space
+    Mat4 view_proj;           // proj * view
+    Frustum frustum;          // world-space planes from view_proj
 };
 
 // Hor+ horizontal FOV in degrees for `aspect` from a FOV defined at 4:3

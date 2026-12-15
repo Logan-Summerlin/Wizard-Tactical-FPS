@@ -66,8 +66,8 @@ grim::Status ItemTable::load_gdf(std::string_view text, const char* source_name)
             continue;
         }
         if (find_id(name) >= 0) {
-            grim::log_warn("%s:%u: duplicate item '%.*s' ignored", source_name, node.line, static_cast<int>(name.size()),
-                           name.data());
+            grim::log_warn("%s:%u: duplicate item '%.*s' ignored", source_name, node.line,
+                           static_cast<int>(name.size()), name.data());
             continue;
         }
         if (count_ >= kMaxItemDefs) {
@@ -86,7 +86,8 @@ grim::Status ItemTable::load_gdf(std::string_view text, const char* source_name)
         const std::string_view side = node.get_str("side", "both");
         d.sides = side == "covenant" ? kItemSideCovenant : (side == "wardens" ? kItemSideWardens : kItemSideBoth);
         d.move_speed = sane_speed(node.get_f32("move_speed", 250.0f), 250.0f, d.name.c_str(), "move_speed");
-        d.move_speed_zoomed = sane_speed(node.get_f32("move_speed_zoomed", 0.0f), 0.0f, d.name.c_str(), "move_speed_zoomed");
+        d.move_speed_zoomed =
+            sane_speed(node.get_f32("move_speed_zoomed", 0.0f), 0.0f, d.name.c_str(), "move_speed_zoomed");
         f32 ward = node.get_f32("ward_points", 0.0f);
         if (!grim::is_finite(ward) || ward < 0.0f) ward = 0.0f;
         d.ward_points = ward > 1000.0f ? 1000.0f : ward;

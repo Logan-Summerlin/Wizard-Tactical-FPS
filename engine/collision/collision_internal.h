@@ -145,7 +145,7 @@ GRIM_FORCEINLINE ClipResult clip_box_to_brush(const Vec4* planes, u32 count, con
             if (f < leave) leave = f;
         }
         if (enter >= leave) return ClipResult::Miss;  // start_out is true whenever enter was set
-        if (enter > limit) return ClipResult::Miss;    // cannot beat the current best
+        if (enter > limit) return ClipResult::Miss;   // cannot beat the current best
     }
     if (!start_out) return end_out ? ClipResult::StartSolid : ClipResult::AllSolid;
     *out_enter = enter;

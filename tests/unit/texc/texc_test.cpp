@@ -59,7 +59,8 @@ void ref_decode_color(const uint8_t* blk, bool four_color_only, uint8_t out[16][
         pal[2][3] = 255;
         pal[3][3] = 0;
     }
-    const uint32_t bits = uint32_t(blk[4]) | (uint32_t(blk[5]) << 8) | (uint32_t(blk[6]) << 16) | (uint32_t(blk[7]) << 24);
+    const uint32_t bits =
+        uint32_t(blk[4]) | (uint32_t(blk[5]) << 8) | (uint32_t(blk[6]) << 16) | (uint32_t(blk[7]) << 24);
     for (int t = 0; t < 16; ++t) {
         const int idx = (bits >> (2 * t)) & 3;
         for (int c = 0; c < 4; ++c) out[t][c] = static_cast<uint8_t>(pal[idx][c]);
@@ -149,7 +150,8 @@ Image make_image(int w, int h, uint32_t seed, bool alpha) {
             const int n = static_cast<int>(rng() % 17) - 8;
             p[0] = static_cast<uint8_t>(std::clamp(x * 255 / std::max(1, w - 1) + n, 0, 255));
             p[1] = static_cast<uint8_t>(std::clamp(y * 255 / std::max(1, h - 1) + n, 0, 255));
-            p[2] = static_cast<uint8_t>(std::clamp(128 + static_cast<int>(60 * std::sin(x * 0.2) * std::cos(y * 0.15)) + n, 0, 255));
+            p[2] = static_cast<uint8_t>(
+                std::clamp(128 + static_cast<int>(60 * std::sin(x * 0.2) * std::cos(y * 0.15)) + n, 0, 255));
             p[3] = alpha ? static_cast<uint8_t>(std::clamp((x + y) * 255 / (w + h - 2), 0, 255)) : 255;
         }
     }
@@ -414,7 +416,8 @@ TEST_CASE("texc: alpha-tested mips preserve coverage") {
         const double x0 = ud(rng) * 64, y0 = ud(rng) * 64, ang = ud(rng) * 6.2831853, len = 8 + ud(rng) * 24;
         for (int i = 0; i * 0.25 < len; ++i) {  // multiples of 0.25 are exact: same steps as s += 0.25
             const double s = i * 0.25;
-            const int x = static_cast<int>(x0 + std::cos(ang) * s) & 63, y = static_cast<int>(y0 + std::sin(ang) * s) & 63;
+            const int x = static_cast<int>(x0 + std::cos(ang) * s) & 63,
+                      y = static_cast<int>(y0 + std::sin(ang) * s) & 63;
             img.px(x, y)[3] = 255;
         }
     }
@@ -487,9 +490,8 @@ TEST_CASE("texc: cube map faces sample correctly with engine directions") {
         double f[3], r[3], t[3];
     };
     const Conv conv[6] = {
-        {{1, 0, 0}, {0, -1, 0}, {0, 0, 1}},  {{-1, 0, 0}, {0, 1, 0}, {0, 0, 1}},
-        {{0, 1, 0}, {1, 0, 0}, {0, 0, 1}},   {{0, -1, 0}, {-1, 0, 0}, {0, 0, 1}},
-        {{0, 0, 1}, {0, 1, 0}, {1, 0, 0}},   {{0, 0, -1}, {0, -1, 0}, {1, 0, 0}},
+        {{1, 0, 0}, {0, -1, 0}, {0, 0, 1}},  {{-1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, {{0, 1, 0}, {1, 0, 0}, {0, 0, 1}},
+        {{0, -1, 0}, {-1, 0, 0}, {0, 0, 1}}, {{0, 0, 1}, {0, 1, 0}, {1, 0, 0}},  {{0, 0, -1}, {0, -1, 0}, {1, 0, 0}},
     };
     auto dot3 = [](const double* a, const double* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
     // What the viewer sees along d, per the asset convention.
@@ -541,9 +543,9 @@ TEST_CASE("texc: cube map faces sample correctly with engine directions") {
         CHECK(gf == ef);  // same face axis
         const uint8_t* want = sky[static_cast<size_t>(ef)].px(std::min(N - 1, int(u * N)), std::min(N - 1, int(v * N)));
         const uint8_t* got = cube[static_cast<size_t>(gf)].px(std::min(N - 1, int(s * N)), std::min(N - 1, int(t * N)));
-        CHECK_MESSAGE(std::memcmp(want, got, 4) == 0,
-                      "d=(" << d[0] << "," << d[1] << "," << d[2] << ") face " << ef << " want texel (" << int(u * N)
-                            << "," << int(v * N) << ")");
+        CHECK_MESSAGE(std::memcmp(want, got, 4) == 0, "d=(" << d[0] << "," << d[1] << "," << d[2] << ") face " << ef
+                                                            << " want texel (" << int(u * N) << "," << int(v * N)
+                                                            << ")");
     };
     // Named directions: forward, a little left and up -> ft left of centre, above centre.
     {
@@ -668,8 +670,8 @@ TEST_CASE("texc: command line") {
     CHECK(out.find("srgb palettized") != std::string::npos);
 
     // Options from build_content.py.
-    CHECK(run_cli({(dir / "wall.png").string(), "-o", (dir / "s.gtex").string(), "--palette", "0", "--format", "rgba8"}) ==
-          texc::kExitOk);
+    CHECK(run_cli({(dir / "wall.png").string(), "-o", (dir / "s.gtex").string(), "--palette", "0", "--format",
+                   "rgba8"}) == texc::kExitOk);
     CHECK(fsys::file_size(dir / "s.gtex") > 64 * 64 * 4);
 
     // Cube map from six faces.
@@ -684,8 +686,10 @@ TEST_CASE("texc: command line") {
 
     // Errors.
     CHECK(run_cli({}) == texc::kExitUsage);
-    CHECK(run_cli({(dir / "wall.png").string(), "-o", (dir / "x.gtex").string(), "--format", "bc7"}) == texc::kExitUsage);
-    CHECK(run_cli({(dir / "wall.png").string(), "-o", (dir / "x.gtex").string(), "--palette", "-3"}) == texc::kExitUsage);
+    CHECK(run_cli({(dir / "wall.png").string(), "-o", (dir / "x.gtex").string(), "--format", "bc7"}) ==
+          texc::kExitUsage);
+    CHECK(run_cli({(dir / "wall.png").string(), "-o", (dir / "x.gtex").string(), "--palette", "-3"}) ==
+          texc::kExitUsage);
     CHECK(run_cli({"--cubemap", (dir / "wall.png").string(), "-o", (dir / "x.gtex").string()}) == texc::kExitUsage);
     CHECK(run_cli({(dir / "missing.png").string(), "-o", (dir / "x.gtex").string()}, &out, &err) == texc::kExitError);
     CHECK(err.find("cannot load") != std::string::npos);

@@ -9,8 +9,8 @@
 #include "engine/core/gdf.h"
 #include "engine/core/log.h"
 #include "engine/core/string_util.h"
-#include "engine/fs/fs.h"
 #include "engine/formats/gbsp.h"
+#include "engine/fs/fs.h"
 
 namespace grim {
 namespace {
@@ -149,13 +149,14 @@ Status materials_load(const BspMap& map) {
         load_textures(m, name);
         if (m.albedo_missing) ++missing;
     }
-    log_info("world: %zu materials (%u from materials.gdf, %u missing textures), %u surface types", mats.size(),
-             [&] {
-                 u32 n = 0;
-                 for (const WorldMaterial& m : s.materials) n += m.desc.from_gdf ? 1u : 0u;
-                 return n;
-             }(),
-             missing, s.surface_count);
+    log_info(
+        "world: %zu materials (%u from materials.gdf, %u missing textures), %u surface types", mats.size(),
+        [&] {
+            u32 n = 0;
+            for (const WorldMaterial& m : s.materials) n += m.desc.from_gdf ? 1u : 0u;
+            return n;
+        }(),
+        missing, s.surface_count);
     return {};
 }
 

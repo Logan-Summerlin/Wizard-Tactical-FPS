@@ -142,7 +142,7 @@ TEST_CASE("pmove: surfing on the lab's 60 degree slope keeps speed and never gro
     }
     MESSAGE("surf: end " << r.s.origin.x << " " << r.s.origin.y << " " << r.s.origin.z << " vx " << r.s.velocity.x);
     CHECK(grounded == 0);
-    CHECK(min_speed > 850.0f);   // no friction on a surf ramp
+    CHECK(min_speed > 850.0f);    // no friction on a surf ramp
     CHECK(r.s.origin.z > 40.0f);  // still up on the ramp after 2 s
 }
 
@@ -309,8 +309,8 @@ TEST_CASE("pmove: crouch transition, smooth eye height and duck fatigue") {
 TEST_CASE("pmove: edge friction slows a player sliding toward a ledge") {
     auto slide_distance = [](f32 edgefriction) {
         auto w = make_world([](CollisionBuilder& b) {
-            b.add_box(Vec3(-2048, -512, -64), Vec3(0, 512, 0));      // platform ends at x = 0
-            b.add_box(Vec3(0, -512, -256), Vec3(2048, 512, -192));    // floor 192 below
+            b.add_box(Vec3(-2048, -512, -64), Vec3(0, 512, 0));     // platform ends at x = 0
+            b.add_box(Vec3(0, -512, -256), Vec3(2048, 512, -192));  // floor 192 below
         });
         game::MoveVars v;
         v.edgefriction = edgefriction;

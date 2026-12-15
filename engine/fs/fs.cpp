@@ -22,8 +22,8 @@ namespace grim {
 
 Cvar fs_verify_packs("fs_verify_packs", "0", CVAR_NONE,
                      "Verify the xxh64 content hash of every file read from a .gpk pack (0/1)", 0.0f, 1.0f);
-Cvar fs_hotreload("fs_hotreload", "1", CVAR_NONE,
-                  "Poll watched files for changes every 0.5 s (0/1; only in dev mode)", 0.0f, 1.0f);
+Cvar fs_hotreload("fs_hotreload", "1", CVAR_NONE, "Poll watched files for changes every 0.5 s (0/1; only in dev mode)",
+                  0.0f, 1.0f);
 
 namespace {
 
@@ -51,8 +51,8 @@ struct Mount {
 // Real entry names of one host directory, for case-insensitive lookups.
 struct DirCache {
     struct Entry {
-        u64 lower_hash;   // hash of the lower-cased name
-        u32 offset;       // into names
+        u64 lower_hash;  // hash of the lower-cased name
+        u32 offset;      // into names
         bool is_dir;
     };
     i64 mtime_ns = 0;
@@ -75,7 +75,7 @@ struct Signature {
 };
 
 struct Watch {
-    FsWatchId id = 0;   // 0 = removed (compacted after polling)
+    FsWatchId id = 0;  // 0 = removed (compacted after polling)
     FsWatchFn fn = nullptr;
     void* user = nullptr;
     bool pending = false;
@@ -88,9 +88,9 @@ struct FsState {
     std::shared_mutex mounts_mutex;
     Mount* mounts[kFsMaxMounts] = {};  // mount order
     u32 mount_count = 0;
-    u32 search[kFsMaxMounts] = {};     // indices into mounts, highest priority first
+    u32 search[kFsMaxMounts] = {};  // indices into mounts, highest priority first
     u32 search_count = 0;
-    u32 group_count = 0;               // game directories created so far
+    u32 group_count = 0;  // game directories created so far
     u32 next_serial = 1;
     char base_dir[kFsMaxRealPath] = {};
     char user_dir[kFsMaxRealPath] = {};
@@ -176,7 +176,7 @@ bool clean_real_path(std::string_view in, char* out, usize cap) {
             continue;
         }
         if (seg == ".." && root_len > 0) continue;  // cannot go above the root
-        const bool keep_as_updir = seg == "..";      // leading ".." of a relative path
+        const bool keep_as_updir = seg == "..";     // leading ".." of a relative path
         if (!keep_as_updir) {
             if (depth >= kMaxSegments) return false;
             stack[depth++] = n;
@@ -475,9 +475,9 @@ Status add_mount_locked(FsState& s, Mount* m) {
 struct Location {
     const Mount* mount = nullptr;
     u32 search_index = 0;
-    i32 entry = -1;               // pack entry
-    fs_os::FileStat st;           // loose file
-    char real[kFsMaxRealPath];    // loose file
+    i32 entry = -1;             // pack entry
+    fs_os::FileStat st;         // loose file
+    char real[kFsMaxRealPath];  // loose file
 };
 
 // Finds the mount that serves a normalised path (shared lock held).
@@ -571,9 +571,9 @@ struct ListCollector {
 };
 
 struct ListQuery {
-    const char* dir;      // normalised, "" = root
+    const char* dir;  // normalised, "" = root
     usize dir_len;
-    char ext[64];         // lower-case, without '.', "" = any
+    char ext[64];  // lower-case, without '.', "" = any
     usize ext_len;
     bool recursive;
     ListCollector* out;
@@ -603,7 +603,7 @@ void list_pack(const GpkReader& pack, const ListQuery& q) {
 struct LooseWalk {
     const ListQuery* q;
     const char* real_dir;
-    const char* vdir;   // virtual directory of real_dir ("" = root)
+    const char* vdir;  // virtual directory of real_dir ("" = root)
     u32 depth;
 };
 
@@ -929,7 +929,8 @@ Status fs_mount_game_dir(const char* real_dir) {
 }
 
 Status fs_mount_user_dir(const char* real_dir) {
-    if (!real_dir || real_dir[0] == '\0') return make_error(ErrorCode::InvalidArgument, "fs: empty user directory path");
+    if (!real_dir || real_dir[0] == '\0')
+        return make_error(ErrorCode::InvalidArgument, "fs: empty user directory path");
     Mount* m = mem_new<Mount>(MemTag::Core);
     m->kind = MountKind::Dir;
     m->group = kUserGroup;
@@ -1014,7 +1015,8 @@ Status fs_init(const FsConfig& config) {
     s.initialized = true;
     s.last_poll = time_seconds();
     log_info("fs: base '%s', user '%s', %u pack(s), pure checksum %016llx", s.base_dir,
-             s.user_dir[0] ? s.user_dir : "(none)", fs_pack_count(), static_cast<unsigned long long>(fs_pure_checksum()));
+             s.user_dir[0] ? s.user_dir : "(none)", fs_pack_count(),
+             static_cast<unsigned long long>(fs_pure_checksum()));
     return {};
 }
 

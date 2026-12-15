@@ -68,9 +68,7 @@ public:
     void write_i32(i32 value) { write_bits(static_cast<u32>(value), 32); }
     void write_signed(i32 value, u32 bits) { write_bits(static_cast<u32>(value), bits); }
     void write_var_u32(u32 value);
-    void write_var_i32(i32 value) {
-        write_var_u32((static_cast<u32>(value) << 1) ^ static_cast<u32>(value >> 31));
-    }
+    void write_var_i32(i32 value) { write_var_u32((static_cast<u32>(value) << 1) ^ static_cast<u32>(value >> 31)); }
     void write_f32(f32 value) { write_bits(std::bit_cast<u32>(value), 32); }
     void write_quantized(f32 value, f32 min, f32 max, u32 bits);
     void write_angle16(f32 degrees);

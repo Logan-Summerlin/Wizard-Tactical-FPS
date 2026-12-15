@@ -41,17 +41,17 @@ struct NetStats {
     u64 total_packets_in = 0;
     u64 total_packets_out = 0;
     u32 rtt_samples = 0;
-    u32 acked_packets = 0;    // unreliable packets acknowledged
-    u32 lost_packets = 0;     // unreliable packets declared lost
-    u32 stale_dropped = 0;    // out-of-order or duplicate unreliable packets dropped
-    u32 malformed = 0;        // packets that failed to parse
+    u32 acked_packets = 0;  // unreliable packets acknowledged
+    u32 lost_packets = 0;   // unreliable packets declared lost
+    u32 stale_dropped = 0;  // out-of-order or duplicate unreliable packets dropped
+    u32 malformed = 0;      // packets that failed to parse
 };
 
 class NetStatsTracker {
 public:
-    static constexpr u32 kBuckets = 10;           // per window
-    static constexpr f64 kBucketSeconds = 0.1;    // window = 1 s
-    static constexpr u32 kLossHistory = 256;      // resolved packets for loss_out_pct
+    static constexpr u32 kBuckets = 10;         // per window
+    static constexpr f64 kBucketSeconds = 0.1;  // window = 1 s
+    static constexpr u32 kLossHistory = 256;    // resolved packets for loss_out_pct
 
     void reset(f64 now);
 
@@ -94,8 +94,8 @@ private:
     f64 rttvar_ = 0.0;
     u64 loss_bits_[kLossHistory / 64] = {};
     u32 loss_pos_ = 0;
-    u32 loss_count_ = 0;   // resolved entries in the history (<= kLossHistory)
-    u32 loss_lost_ = 0;    // lost entries among them
+    u32 loss_count_ = 0;  // resolved entries in the history (<= kLossHistory)
+    u32 loss_lost_ = 0;   // lost entries among them
 };
 
 }  // namespace grim

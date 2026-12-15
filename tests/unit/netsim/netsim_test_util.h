@@ -33,7 +33,7 @@ using grim::Vec3;
 inline std::vector<u8> build_room_map(u64 checksum = 0x5EEDC0DE) {
     grim::CollisionBuilder col;
     const f32 h = 384.0f;
-    col.add_box(Vec3(-1056, -1056, -32), Vec3(1056, 1056, 0));    // floor
+    col.add_box(Vec3(-1056, -1056, -32), Vec3(1056, 1056, 0));     // floor
     col.add_box(Vec3(-1056, -1056, h), Vec3(1056, 1056, h + 32));  // ceiling
     col.add_box(Vec3(-1056, -1056, 0), Vec3(-1024, 1056, h));
     col.add_box(Vec3(1024, -1056, 0), Vec3(1056, 1056, h));
@@ -57,8 +57,8 @@ inline std::vector<u8> build_room_map(u64 checksum = 0x5EEDC0DE) {
     std::string ents = "{\n\"classname\" \"worldspawn\"\n\"message\" \"netsim room\"\n}\n";
     ents += "{\n\"classname\" \"func_door\"\n\"model\" \"*" + std::to_string(door) +
             "\"\n\"angle\" \"-1\"\n\"speed\" \"200\"\n\"lip\" \"8\"\n\"wait\" \"1\"\n}\n";
-    const int spawns[8][2] = {{-800, -200}, {800, 200}, {-200, 800}, {200, -800},
-                              {-600, 600}, {600, -400}, {0, 0},      {-500, -700}};
+    const int spawns[8][2] = {{-800, -200}, {800, 200},  {-200, 800}, {200, -800},
+                              {-600, 600},  {600, -400}, {0, 0},      {-500, -700}};
     for (const auto& s : spawns) {
         ents += "{\n\"classname\" \"info_player_start\"\n\"origin\" \"" + std::to_string(s[0]) + " " +
                 std::to_string(s[1]) + " 40\"\n\"angle\" \"" + std::to_string((s[0] + s[1]) % 360 + 360) + "\"\n}\n";
@@ -87,11 +87,11 @@ struct MemoryMaps final : game::MapProvider {
 struct SimOptions {
     u32 clients = 3;
     f64 seconds = 10.0;
-    f32 lag_ms = 50.0f;        // one way, both directions
+    f32 lag_ms = 50.0f;  // one way, both directions
     f32 loss_pct = 2.0f;
     f32 jitter_ms = 0.0f;
     u64 seed = 1;
-    u32 client_fps = 128;      // client frames per second (multiple of 64)
+    u32 client_fps = 128;  // client frames per second (multiple of 64)
     game::HeadlessBehavior behavior = game::HeadlessBehavior::Random;
 };
 
@@ -142,7 +142,8 @@ struct Sim {
         server->on_map_loaded(*world);
         for (u32 i = 0; i < o.clients; ++i) {
             client_links.push_back(std::make_unique<grim::LoopbackTransport>(*hub));
-            client_nets.push_back(std::make_unique<grim::FakeNetConditions>(*client_links.back(), 2000 + o.seed * 31 + i, &clock));
+            client_nets.push_back(
+                std::make_unique<grim::FakeNetConditions>(*client_links.back(), 2000 + o.seed * 31 + i, &clock));
             client_nets.back()->set_settings(fs);
             game::HeadlessConfig hc;
             hc.net.name.format("bot%u", i);

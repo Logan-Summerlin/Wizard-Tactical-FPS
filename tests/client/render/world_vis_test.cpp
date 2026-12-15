@@ -103,11 +103,11 @@ TEST_CASE("world vis: PVS + frustum culling give the expected faces") {
         CHECK(v.count(r.b_floor));
         CHECK(v.count(r.b_sky));
         CHECK(v.count(r.a_ceiling));
-        CHECK_FALSE(v.count(r.c_floor));        // not in A's PVS
+        CHECK_FALSE(v.count(r.c_floor));  // not in A's PVS
         CHECK_FALSE(v.count(r.c_water_near));
-        CHECK_FALSE(v.count(r.a_wall_east));    // behind the camera (frustum)
-        CHECK_FALSE(v.count(r.a_wall_back));    // back-facing
-        CHECK_FALSE(v.count(r.door_face));      // brush entity faces never come from leafs
+        CHECK_FALSE(v.count(r.a_wall_east));  // behind the camera (frustum)
+        CHECK_FALSE(v.count(r.a_wall_back));  // back-facing
+        CHECK_FALSE(v.count(r.door_face));    // brush entity faces never come from leafs
         CHECK(n > 0);
         CHECK(n <= fx.vis.max_indices());
     }

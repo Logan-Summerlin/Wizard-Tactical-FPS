@@ -15,7 +15,8 @@ bool is_liquid_texture(std::string_view name) { return !name.empty() && (name[0]
 bool is_alpha_texture(std::string_view name) { return !name.empty() && name[0] == '{'; }
 
 bool is_animated_texture(std::string_view name) {
-    return name.size() >= 2 && name[0] == '+' && ((name[1] >= '0' && name[1] <= '9') || (name[1] >= 'a' && name[1] <= 'j'));
+    return name.size() >= 2 && name[0] == '+' &&
+           ((name[1] >= '0' && name[1] <= '9') || (name[1] >= 'a' && name[1] <= 'j'));
 }
 
 bool is_tool_texture(std::string_view name) {
@@ -104,8 +105,8 @@ void texture_size_or_default(const fs::path& textures_dir, std::string_view name
     static std::set<std::string> warned;
     const std::string key = to_lower(name);
     if (warned.insert(key).second) {
-        warn("texture '%s' not found in '%s' (expected %s.png): using 64x64", key.c_str(), textures_dir.string().c_str(),
-             texture_file_stem(key).c_str());
+        warn("texture '%s' not found in '%s' (expected %s.png): using 64x64", key.c_str(),
+             textures_dir.string().c_str(), texture_file_stem(key).c_str());
     }
     *width = 64;
     *height = 64;

@@ -102,7 +102,8 @@ BuiltModel build_test_model() {
     h.pos_scale[0] = h.pos_scale[1] = h.pos_scale[2] = 40.0f;
     h.uv_scale[0] = h.uv_scale[1] = 1.0f;
     auto q = [](f32 v) { return static_cast<u16>(std::lround((v + 10.0f) / 40.0f * 65535.0f)); };
-    const Vec3 pos[6] = {Vec3(-2, 0, 5), Vec3(2, 0, 5), Vec3(2, 0, 15), Vec3(-2, 0, 15), Vec3(0, 0, 22), Vec3(0, 2, 24)};
+    const Vec3 pos[6] = {Vec3(-2, 0, 5),  Vec3(2, 0, 5),  Vec3(2, 0, 15),
+                         Vec3(-2, 0, 15), Vec3(0, 0, 22), Vec3(0, 2, 24)};
     const u8 vb[6] = {1, 1, 1, 1, 2, 2};
     std::vector<gmdl::Vertex> verts(6);
     for (size_t i = 0; i < 6; ++i) {
@@ -304,7 +305,8 @@ TEST_CASE("anim: octahedral normals round trip") {
             ox = (1.0f - std::fabs(oy)) * (x >= 0.0f ? 1.0f : -1.0f);
             oy = (1.0f - std::fabs(x)) * (oy >= 0.0f ? 1.0f : -1.0f);
         }
-        const Vec3 d = decode_oct_normal(static_cast<i16>(std::lround(ox * 32767.0f)), static_cast<i16>(std::lround(oy * 32767.0f)));
+        const Vec3 d = decode_oct_normal(static_cast<i16>(std::lround(ox * 32767.0f)),
+                                         static_cast<i16>(std::lround(oy * 32767.0f)));
         CHECK(dot(d, n) > 0.99999f);
     }
 }
@@ -485,7 +487,8 @@ TEST_CASE("anim: events crossed between two times") {
     CHECK(ev[3] == 1);  // 0.4
     // Half-open intervals: consecutive updates fire each event once.
     u32 fired = 0;
-    for (int i = 0; i < 100; ++i) fired += anim_events_crossed(m, 0, static_cast<f32>(i) * 0.01f, static_cast<f32>(i + 1) * 0.01f, true, ev);
+    for (int i = 0; i < 100; ++i)
+        fired += anim_events_crossed(m, 0, static_cast<f32>(i) * 0.01f, static_cast<f32>(i + 1) * 0.01f, true, ev);
     CHECK(fired == 10);  // 5 cycles x 2 events in [0, 1)
     // Non-looping: the last-frame event fires once the time passes the end.
     CHECK(anim_events_crossed(m, 1, 0.0f, 0.09f, false, ev) == 0);

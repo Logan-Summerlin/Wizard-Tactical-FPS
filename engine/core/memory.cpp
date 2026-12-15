@@ -15,8 +15,8 @@ namespace grim {
 
 static Cvar mem_assert_budgets("mem_assert_budgets", "0", CVAR_DEVELOPER,
                                "1 = assert when a memory tag exceeds its budget (dev builds)", 0.0f, 1.0f);
-static Cvar mem_strict("mem_strict", "0", CVAR_DEVELOPER,
-                       "1 = assert on heap allocations during steady-state frames", 0.0f, 1.0f);
+static Cvar mem_strict("mem_strict", "0", CVAR_DEVELOPER, "1 = assert on heap allocations during steady-state frames",
+                       0.0f, 1.0f);
 
 namespace {
 
@@ -32,22 +32,22 @@ struct TagInfo {
 // Budgets: PROJECT_PLAN 3.3 (client, minimum spec). Categories the plan does
 // not list are carved from its "driver and miscellaneous" and headroom rows.
 constexpr TagInfo kTagInfo[kMemTagCount] = {
-    {"core", 28 * kMiB},             // engine core 32 MB, minus the console's share
+    {"core", 28 * kMiB},  // engine core 32 MB, minus the console's share
     {"console", 4 * kMiB},
     {"map", 48 * kMiB},
     {"render.textures", 64 * kMiB},
     {"render.lightmaps", 32 * kMiB},
-    {"render.buffers", 32 * kMiB},   // not in the plan table: from driver/misc 96 MB
+    {"render.buffers", 32 * kMiB},  // not in the plan table: from driver/misc 96 MB
     {"models", 64 * kMiB},
     {"effects", 24 * kMiB},
-    {"audio.sfx", 48 * kMiB},        // audio 64 MB split: decoded SFX
-    {"audio.stream", 16 * kMiB},     //                    streaming + VoIP
+    {"audio.sfx", 48 * kMiB},     // audio 64 MB split: decoded SFX
+    {"audio.stream", 16 * kMiB},  //                    streaming + VoIP
     {"ui", 16 * kMiB},
-    {"network", 4 * kMiB},           // network + demo 8 MB split
+    {"network", 4 * kMiB},  // network + demo 8 MB split
     {"demo", 4 * kMiB},
-    {"game", 16 * kMiB},             // not in the plan table: from headroom
-    {"tools", 0},                    // offline tools: unbounded
-    {"temp", 0},                     // transient load buffers: unbounded (must drain)
+    {"game", 16 * kMiB},  // not in the plan table: from headroom
+    {"tools", 0},         // offline tools: unbounded
+    {"temp", 0},          // transient load buffers: unbounded (must drain)
 };
 
 struct TagCounters {
@@ -67,8 +67,8 @@ std::atomic<bool> g_steady_state{false};
 
 // Block header stored immediately before every user pointer.
 struct alignas(16) AllocHeader {
-    u64 size;      // requested size
-    u32 offset;    // user pointer - raw pointer
+    u64 size;    // requested size
+    u32 offset;  // user pointer - raw pointer
     u16 magic;
     u8 tag;
     u8 align_log2;
@@ -303,8 +303,9 @@ void mem_write_report(void (*write_line)(const char* line, void* user), void* us
         total_budget += static_cast<i64>(s.budget);
         if (s.budget > 0) {
             const f64 pct = 100.0 * static_cast<f64>(s.current) / static_cast<f64>(s.budget);
-            std::snprintf(line, sizeof(line), "%-22s %11.2f %11.2f %11.2f %5.1f%% %8lld%s", kTagInfo[i].name, mib(s.current),
-                          mib(s.peak), mib(static_cast<i64>(s.budget)), pct, static_cast<long long>(s.count),
+            std::snprintf(line, sizeof(line), "%-22s %11.2f %11.2f %11.2f %5.1f%% %8lld%s", kTagInfo[i].name,
+                          mib(s.current), mib(s.peak), mib(static_cast<i64>(s.budget)), pct,
+                          static_cast<long long>(s.count),
                           s.current > static_cast<i64>(s.budget) ? "  OVER BUDGET" : "");
         } else {
             std::snprintf(line, sizeof(line), "%-22s %11.2f %11.2f %11s %6s %8lld", kTagInfo[i].name, mib(s.current),
@@ -313,7 +314,8 @@ void mem_write_report(void (*write_line)(const char* line, void* user), void* us
         write_line(line, user);
     }
     write_line("---------------------- ----------- ----------- ----------- ------ --------", user);
-    std::snprintf(line, sizeof(line), "%-22s %11.2f %11s %11.2f", "total tracked", mib(total_current), "", mib(total_budget));
+    std::snprintf(line, sizeof(line), "%-22s %11.2f %11s %11.2f", "total tracked", mib(total_current), "",
+                  mib(total_budget));
     write_line(line, user);
     const usize resident = process_resident_bytes();
     if (resident > 0) {
@@ -411,8 +413,8 @@ void* Arena::alloc(usize size, usize align) {
 }
 
 void Arena::reset_to(ArenaMark mark) {
-    GRIM_ASSERTF(mark.offset <= used_, "Arena '%s': reset_to a mark (%zu) beyond the used size (%zu)", name_, mark.offset,
-                 used_);
+    GRIM_ASSERTF(mark.offset <= used_, "Arena '%s': reset_to a mark (%zu) beyond the used size (%zu)", name_,
+                 mark.offset, used_);
     if (mark.offset > used_) return;
 #if !defined(NDEBUG)
     // Debug builds poison released memory to expose use-after-reset.

@@ -85,12 +85,14 @@ Status gtex_parse(const void* data, usize size, const char* name, GtexImage* out
     if (reader.has_error()) return make_error(ErrorCode::Corrupt, "%s: truncated header (%zu bytes)", name, size);
     if (h.magic != gtex::kMagic) return make_error(ErrorCode::Corrupt, "%s: not a .gtex file (bad magic)", name);
     if (h.version != gtex::kVersion) {
-        return make_error(ErrorCode::Unsupported, "%s: .gtex version %u (expected %u)", name, h.version, gtex::kVersion);
+        return make_error(ErrorCode::Unsupported, "%s: .gtex version %u (expected %u)", name, h.version,
+                          gtex::kVersion);
     }
     if (h.width == 0 || h.height == 0 || h.width > kTextureMaxSize || h.height > kTextureMaxSize) {
         return make_error(ErrorCode::Corrupt, "%s: bad size %ux%u", name, h.width, h.height);
     }
-    if (gtex_mip_bytes(h.format, 1, 1) == 0) return make_error(ErrorCode::Unsupported, "%s: unknown format %u", name, h.format);
+    if (gtex_mip_bytes(h.format, 1, 1) == 0)
+        return make_error(ErrorCode::Unsupported, "%s: unknown format %u", name, h.format);
     const i32 full_mips = texture_full_mip_count(h.width, h.height);
     if (h.mip_count == 0 || h.mip_count > full_mips) {
         return make_error(ErrorCode::Corrupt, "%s: bad mip count %u (max %d)", name, h.mip_count, full_mips);
@@ -235,7 +237,8 @@ bool bc_decode_image(u8 format, const u8* src, usize src_size, i32 width, i32 he
     u8 texels[64];
     for (i32 by = 0; by < bh; ++by) {
         for (i32 bx = 0; bx < bw; ++bx) {
-            const u8* block = src + (static_cast<usize>(by) * static_cast<usize>(bw) + static_cast<usize>(bx)) * block_bytes;
+            const u8* block =
+                src + (static_cast<usize>(by) * static_cast<usize>(bw) + static_cast<usize>(bx)) * block_bytes;
             switch (format) {
                 case gtex::kFormatBC1: bc1_decode_block(block, texels); break;
                 case gtex::kFormatBC3: bc3_decode_block(block, texels); break;
@@ -247,7 +250,8 @@ bool bc_decode_image(u8 format, const u8* src, usize src_size, i32 width, i32 he
                 for (i32 tx = 0; tx < 4; ++tx) {
                     const i32 x = bx * 4 + tx;
                     if (x >= width) break;
-                    const usize d = (static_cast<usize>(y) * static_cast<usize>(width) + static_cast<usize>(x)) * channels;
+                    const usize d =
+                        (static_cast<usize>(y) * static_cast<usize>(width) + static_cast<usize>(x)) * channels;
                     std::memcpy(dst + d, texels + static_cast<usize>(ty * 4 + tx) * channels, channels);
                 }
             }
@@ -357,7 +361,8 @@ bool mip_build_chain(const u8* mip0, i32 width, i32 height, i32 channels, bool s
     }
     *out = Array<u8>(tag);
     out->resize_uninitialized(total);
-    std::memcpy(out->data(), mip0, static_cast<usize>(width) * static_cast<usize>(height) * static_cast<usize>(channels));
+    std::memcpy(out->data(), mip0,
+                static_cast<usize>(width) * static_cast<usize>(height) * static_cast<usize>(channels));
     usize offset = 0;
     for (i32 m = 1; m < mips; ++m) {
         const i32 pw = (width >> (m - 1)) > 0 ? (width >> (m - 1)) : 1;
@@ -387,7 +392,8 @@ Status image_decode_rgba8(const void* data, usize size, const char* name, MemTag
     if (w <= 0 || h <= 0 || w > kTextureMaxSize || h > kTextureMaxSize) {
         return make_error(ErrorCode::LimitExceeded, "%s: image size %dx%d out of range", name, w, h);
     }
-    stbi_uc* pixels = stbi_load_from_memory(static_cast<const stbi_uc*>(data), static_cast<int>(size), &w, &h, &comp, 4);
+    stbi_uc* pixels =
+        stbi_load_from_memory(static_cast<const stbi_uc*>(data), static_cast<int>(size), &w, &h, &comp, 4);
     if (!pixels) return make_error(ErrorCode::Corrupt, "%s: decode failed (%s)", name, stbi_failure_reason());
     const usize bytes = static_cast<usize>(w) * static_cast<usize>(h) * 4;
     out->pixels = Array<u8>(tag);
@@ -455,12 +461,36 @@ void cube_faces_source_to_api(const u8* const src[6], u8* const dst[6], i32 size
                 const f32 tc = 2.0f * (static_cast<f32>(row) + 0.5f) / n - 1.0f;
                 f32 d[3];
                 switch (face) {
-                    case 0: d[0] = 1.0f; d[1] = -tc; d[2] = -sc; break;   // +X
-                    case 1: d[0] = -1.0f; d[1] = -tc; d[2] = sc; break;   // -X
-                    case 2: d[0] = sc; d[1] = 1.0f; d[2] = tc; break;     // +Y
-                    case 3: d[0] = sc; d[1] = -1.0f; d[2] = -tc; break;   // -Y
-                    case 4: d[0] = sc; d[1] = -tc; d[2] = 1.0f; break;    // +Z
-                    default: d[0] = -sc; d[1] = -tc; d[2] = -1.0f; break; // -Z
+                    case 0:
+                        d[0] = 1.0f;
+                        d[1] = -tc;
+                        d[2] = -sc;
+                        break;  // +X
+                    case 1:
+                        d[0] = -1.0f;
+                        d[1] = -tc;
+                        d[2] = sc;
+                        break;  // -X
+                    case 2:
+                        d[0] = sc;
+                        d[1] = 1.0f;
+                        d[2] = tc;
+                        break;  // +Y
+                    case 3:
+                        d[0] = sc;
+                        d[1] = -1.0f;
+                        d[2] = -tc;
+                        break;  // -Y
+                    case 4:
+                        d[0] = sc;
+                        d[1] = -tc;
+                        d[2] = 1.0f;
+                        break;  // +Z
+                    default:
+                        d[0] = -sc;
+                        d[1] = -tc;
+                        d[2] = -1.0f;
+                        break;  // -Z
                 }
                 // The source face looking along the same axis; README (u, v).
                 const f32 df = d[0] * kF[face][0] + d[1] * kF[face][1] + d[2] * kF[face][2];

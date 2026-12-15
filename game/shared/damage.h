@@ -29,11 +29,11 @@ enum class DamageType : u8 {
     Storm,
     Arcane,
     Death,
-    Martial,    // melee
+    Martial,  // melee
     Fall,
-    Crush,      // movers
+    Crush,  // movers
     Drown,
-    Hazard,     // trigger_hurt generic
+    Hazard,  // trigger_hurt generic
     Telefrag,
     OutOfBounds,
     Count
@@ -41,47 +41,47 @@ enum class DamageType : u8 {
 const char* damage_type_name(DamageType type);
 
 enum DamageFlags : u32 {
-    kDamageNoWard = 1u << 0,        // ignores the ward (fall damage, hazards, crush)
+    kDamageNoWard = 1u << 0,  // ignores the ward (fall damage, hazards, crush)
     kDamageNoKnockback = 1u << 1,
-    kDamageArea = 1u << 2,          // splash/field: no hit group, area friendly-fire scale
-    kDamageInstantKill = 1u << 3,   // kills regardless of health and ward (lethal falls, out of bounds, telefrag)
-    kDamageNoTag = 1u << 4,         // does not apply the tagging slowdown
-    kDamageNoSelfScale = 1u << 5,   // full damage even when attacker == target
-    kDamageIgnoreGod = 1u << 6,     // hurts god-mode players (out of bounds)
+    kDamageArea = 1u << 2,         // splash/field: no hit group, area friendly-fire scale
+    kDamageInstantKill = 1u << 3,  // kills regardless of health and ward (lethal falls, out of bounds, telefrag)
+    kDamageNoTag = 1u << 4,        // does not apply the tagging slowdown
+    kDamageNoSelfScale = 1u << 5,  // full damage even when attacker == target
+    kDamageIgnoreGod = 1u << 6,    // hurts god-mode players (out of bounds)
     kDamageNoFriendlyScale = 1u << 7,
 };
 
 // One hit. amount is the raw damage before the hit-group multiplier.
 struct DamageInfo {
     f32 amount = 0.0f;
-    EntityHandle attacker;          // credited entity (a player, or invalid for the world)
-    EntityHandle inflictor;         // the projectile, trigger or mover that dealt it
-    u8 hit_group = kHitGeneric;     // HitGroup
+    EntityHandle attacker;       // credited entity (a player, or invalid for the world)
+    EntityHandle inflictor;      // the projectile, trigger or mover that dealt it
+    u8 hit_group = kHitGeneric;  // HitGroup
     DamageType type = DamageType::Generic;
-    u16 item = 0;                   // ItemTable id + 1 of the weapon (0 = none)
-    u32 flags = 0;                  // DamageFlags
-    f32 ward_penetration = 0.0f;    // fraction of damage that passes through the ward (0..1)
-    f32 headshot_mult = 0.0f;       // item's head multiplier; <= 0 uses kDefaultHeadMultiplier
-    f32 self_damage_scale = 1.0f;   // when attacker == target (Fireball 0.45)
-    Vec3 point;                     // impact point (events)
-    Vec3 direction;                 // unit direction of the hit (knockback, indicators); zero = none
-    f32 knockback = 0.0f;           // velocity change in u/s along direction (players)
+    u16 item = 0;                  // ItemTable id + 1 of the weapon (0 = none)
+    u32 flags = 0;                 // DamageFlags
+    f32 ward_penetration = 0.0f;   // fraction of damage that passes through the ward (0..1)
+    f32 headshot_mult = 0.0f;      // item's head multiplier; <= 0 uses kDefaultHeadMultiplier
+    f32 self_damage_scale = 1.0f;  // when attacker == target (Fireball 0.45)
+    Vec3 point;                    // impact point (events)
+    Vec3 direction;                // unit direction of the hit (knockback, indicators); zero = none
+    f32 knockback = 0.0f;          // velocity change in u/s along direction (players)
 };
 
 struct DamageResult {
-    f32 to_health = 0.0f;     // health removed
-    f32 to_ward = 0.0f;       // ward points removed
-    f32 absorbed = 0.0f;      // damage the ward stopped
-    f32 scaled = 0.0f;        // damage after multipliers, before the ward
+    f32 to_health = 0.0f;  // health removed
+    f32 to_ward = 0.0f;    // ward points removed
+    f32 absorbed = 0.0f;   // damage the ward stopped
+    f32 scaled = 0.0f;     // damage after multipliers, before the ward
     bool ward_hit = false;
     bool ward_broke = false;
     bool killed = false;
-    bool applied = false;     // false when the target ignored the hit (dead, god, not damageable)
+    bool applied = false;  // false when the target ignored the hit (dead, god, not damageable)
 };
 
 inline constexpr f32 kDefaultHealth = 100.0f;
 inline constexpr f32 kMaxWard = 100.0f;
-inline constexpr f32 kWardDrainRate = 0.5f;       // ward points lost per point of damage absorbed
+inline constexpr f32 kWardDrainRate = 0.5f;  // ward points lost per point of damage absorbed
 inline constexpr f32 kDefaultHeadMultiplier = 4.0f;
 inline constexpr f32 kChestMultiplier = 1.0f;
 inline constexpr f32 kArmMultiplier = 1.0f;

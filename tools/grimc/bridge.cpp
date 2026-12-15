@@ -111,7 +111,8 @@ ConvertStats run_bridge(const BridgeOptions& opt) {
 
     auto run_step = [&](const std::string& tool, std::vector<std::string> args) {
         const fs::path exe = ericw / executable_name(tool);
-        if (!fs::exists(exe, ec)) fail("%s not found in '%s' (--ericw)", executable_name(tool).c_str(), ericw.string().c_str());
+        if (!fs::exists(exe, ec))
+            fail("%s not found in '%s' (--ericw)", executable_name(tool).c_str(), ericw.string().c_str());
         args.insert(args.begin(), exe.string());
         const auto t0 = std::chrono::steady_clock::now();
         const ProcessResult r = run_process(args, work, env);
@@ -120,7 +121,8 @@ ConvertStats run_bridge(const BridgeOptions& opt) {
         write_file(log_path, log);  // overwrites qbsp's own <name>.log with the full transcript
         if (!r.started) fail("%s: %s", tool.c_str(), r.error.c_str());
         note("  %s: %.1f s", tool.c_str(), secs);
-        if (r.exit_code != 0) fail("%s failed with exit code %d (see %s)", tool.c_str(), r.exit_code, log_path.string().c_str());
+        if (r.exit_code != 0)
+            fail("%s failed with exit code %d (see %s)", tool.c_str(), r.exit_code, log_path.string().c_str());
         return r.output;
     };
 
@@ -133,7 +135,8 @@ ConvertStats run_bridge(const BridgeOptions& opt) {
     }
     std::vector<std::string> problems;
     for (const std::string& w : unexpected_warnings("qbsp", qbsp_out)) problems.push_back("qbsp: " + w);
-    if (!fs::exists(bsp_path, ec)) fail("qbsp did not write %s (see %s)", bsp_path.string().c_str(), log_path.string().c_str());
+    if (!fs::exists(bsp_path, ec))
+        fail("qbsp did not write %s (see %s)", bsp_path.string().c_str(), log_path.string().c_str());
 
     std::vector<std::string> vis_args;
     if (opt.fast) vis_args.push_back("-fast");

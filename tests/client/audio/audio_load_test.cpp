@@ -50,8 +50,8 @@ TEST_CASE("audio: WAV loads through the VFS at the device rate without loss") {
 
 TEST_CASE("audio: 44.1 and 22.05 kHz sounds are resampled to 48 kHz") {
     AudioFixture fx("resample");
-    fx.add_wav("sounds/s44.wav", sine(44100, 1000.0, 44100, 0.5), 1, 44100);   // 1 s at 1 kHz
-    fx.add_wav("sounds/s22.wav", sine(22050, 500.0, 22050, 0.5), 1, 22050);    // 1 s at 500 Hz
+    fx.add_wav("sounds/s44.wav", sine(44100, 1000.0, 44100, 0.5), 1, 44100);  // 1 s at 1 kHz
+    fx.add_wav("sounds/s22.wav", sine(22050, 500.0, 22050, 0.5), 1, 22050);   // 1 s at 500 Hz
     std::vector<grim::i16> st;
     const std::vector<grim::i16> left = sine(4410, 441.0, 44100, 0.4);
     const std::vector<grim::i16> right = sine(4410, 882.0, 44100, 0.2);
@@ -127,7 +127,8 @@ TEST_CASE("audio: sound definitions parse, validate and precache") {
     fx.add_wav("sounds/b.wav", sine(480, 500.0, kRate, 0.5));
     fx.add_text("sounds/test.gdf",
                 "// test definitions\n"
-                "sound \"Test/A\"   { file \"sounds/a.wav\"  volume 0.5  loop true  audible 1100  class footstep  priority 8 }\n"
+                "sound \"Test/A\"   { file \"sounds/a.wav\"  volume 0.5  loop true  audible 1100  class footstep  "
+                "priority 8 }\n"
                 "sound \"test/b\" {\n"
                 "    file \"sounds/b.wav\"\n"
                 "    volume 9          // clamped to 4\n"
@@ -167,7 +168,8 @@ TEST_CASE("audio: sound definitions parse, validate and precache") {
 
     CHECK(grim::sound_def_get(grim::sound_def_find("test/amb"))->sound_class == grim::SoundClass::World);
     CHECK(grim::sound_def_get(grim::sound_def_find("test/badclass"))->sound_class == grim::SoundClass::World);
-    CHECK(grim::sound_def_get(grim::sound_def_find("test/amb"))->audible == doctest::Approx(grim::kDefaultAudibleRadius));
+    CHECK(grim::sound_def_get(grim::sound_def_find("test/amb"))->audible ==
+          doctest::Approx(grim::kDefaultAudibleRadius));
     const grim::SoundDefId missing = grim::sound_def_find("test/missing");
     REQUIRE(missing.valid());
     CHECK_FALSE(grim::sound_def_get(missing)->sound.valid());
@@ -274,12 +276,13 @@ TEST_CASE("audio: corrupt and hostile sound data never crashes") {
     // Lying header fields: zero/huge channel counts, zero rate, giant data size.
     auto patched = [&](size_t offset, grim::u32 value, int bytes) {
         std::vector<grim::u8> b = good;
-        for (int i = 0; i < bytes; ++i) b[offset + static_cast<size_t>(i)] = static_cast<grim::u8>((value >> (8 * i)) & 0xFF);
+        for (int i = 0; i < bytes; ++i)
+            b[offset + static_cast<size_t>(i)] = static_cast<grim::u8>((value >> (8 * i)) & 0xFF);
         return b;
     };
     const std::vector<std::vector<grim::u8>> lies = {
-        patched(22, 0, 2), patched(22, 300, 2), patched(24, 0, 4), patched(40, 0x7FFFFFF0u, 4),
-        patched(34, 0, 2), patched(34, 13, 2), patched(16, 0xFFFFFFF0u, 4), patched(4, 0, 4),
+        patched(22, 0, 2), patched(22, 300, 2), patched(24, 0, 4),           patched(40, 0x7FFFFFF0u, 4),
+        patched(34, 0, 2), patched(34, 13, 2),  patched(16, 0xFFFFFFF0u, 4), patched(4, 0, 4),
     };
     int index = 0;
     for (const std::vector<grim::u8>& b : lies) {
@@ -300,7 +303,8 @@ TEST_CASE("audio: corrupt and hostile sound data never crashes") {
             const grim::u32 at = static_cast<grim::u32>(rng.range_i32(0, static_cast<grim::i32>(b.size()) - 1));
             b[at] = static_cast<grim::u8>(rng.next_u32());
         }
-        const size_t len = (iter % 3 == 0) ? static_cast<size_t>(rng.range_i32(1, static_cast<grim::i32>(b.size()))) : b.size();
+        const size_t len =
+            (iter % 3 == 0) ? static_cast<size_t>(rng.range_i32(1, static_cast<grim::i32>(b.size()))) : b.size();
         grim::Result<grim::SoundId> r = grim::sound_load_memory("fuzz" + std::to_string(iter), b.data(), len);
         if (r.ok()) {
             const grim::VoiceHandle h = grim::sound_play(r.value());

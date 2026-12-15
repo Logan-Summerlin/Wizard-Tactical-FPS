@@ -119,10 +119,9 @@ bool decode(const u8* data, u32 size, SnapshotDecodeOutput* out, SnapshotEntity*
 }
 
 bool headers_equal(const SnapshotHeader& a, const SnapshotHeader& b) {
-    return a.gamestate_id == b.gamestate_id && a.tick == b.tick && a.delta_tick == b.delta_tick &&
-           a.flags == b.flags && a.cmd_buffer == b.cmd_buffer && a.cmd_starved == b.cmd_starved &&
-           a.cmd_lost == b.cmd_lost && a.choked == b.choked && a.server_frame_us10 == b.server_frame_us10 &&
-           a.cs_serial == b.cs_serial;
+    return a.gamestate_id == b.gamestate_id && a.tick == b.tick && a.delta_tick == b.delta_tick && a.flags == b.flags &&
+           a.cmd_buffer == b.cmd_buffer && a.cmd_starved == b.cmd_starved && a.cmd_lost == b.cmd_lost &&
+           a.choked == b.choked && a.server_frame_us10 == b.server_frame_us10 && a.cs_serial == b.cs_serial;
 }
 
 void check_decoded(const u8* data, u32 size, const SnapshotDecodeOutput& o, const SnapshotEntity* ents) {

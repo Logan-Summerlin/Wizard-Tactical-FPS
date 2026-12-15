@@ -32,21 +32,21 @@
 
 namespace game {
 
-inline constexpr u32 kLagCompHistoryTicks = 64;                       // 1 s at 64 Hz
+inline constexpr u32 kLagCompHistoryTicks = 64;  // 1 s at 64 Hz
 inline constexpr u32 kLagCompMaxCharacters = kMaxPlayers + kMaxDummies;
-inline constexpr f32 kLagCompSnapDistance = 64.0f;                    // larger jumps between ticks = teleports
+inline constexpr f32 kLagCompSnapDistance = 64.0f;  // larger jumps between ticks = teleports
 
 struct LagCompRecord {
-    u32 handle = 0;          // packed EntityHandle (a freed/reused slot never matches)
-    Vec3 feet;               // model origin: hull bottom centre
-    f32 yaw = 0.0f;          // degrees
-    u16 entity = 0;          // entity index
-    u8 pose = 0;             // HitboxPose
+    u32 handle = 0;  // packed EntityHandle (a freed/reused slot never matches)
+    Vec3 feet;       // model origin: hull bottom centre
+    f32 yaw = 0.0f;  // degrees
+    u16 entity = 0;  // entity index
+    u8 pose = 0;     // HitboxPose
     u8 alive = 0;
 };
 
 struct LagCompFrame {
-    u32 tick = 0;            // time stamp (snapshot server_tick)
+    u32 tick = 0;  // time stamp (snapshot server_tick)
     u32 count = 0;
     LagCompRecord records[kLagCompMaxCharacters];  // ascending entity index
 };
@@ -61,7 +61,7 @@ public:
     u32 frame_count() const { return count_; }
     u32 newest_tick() const;
     u32 oldest_tick() const;
-    const LagCompFrame* frame_at(u32 tick) const;   // exact tick, nullptr if not stored
+    const LagCompFrame* frame_at(u32 tick) const;  // exact tick, nullptr if not stored
     // State of `entity` at fractional time `t` (ticks), interpolated between
     // the two frames around t. False when t is outside the history or the
     // entity (with this handle) is in neither frame.
@@ -69,7 +69,7 @@ public:
 
 private:
     LagCompFrame frames_[kLagCompHistoryTicks];
-    u32 head_ = 0;   // index of the next frame to write
+    u32 head_ = 0;  // index of the next frame to write
     u32 count_ = 0;
 };
 

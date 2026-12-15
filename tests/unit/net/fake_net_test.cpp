@@ -62,7 +62,8 @@ int parse_index(const Recorded& r) { return std::stoi(r.text()); }
 TEST_CASE("fake net: no conditions is a transparent pass-through") {
     FakeNetSettings none;
     FakePair p(none);
-    for (int i = 0; i < 10; ++i) REQUIRE(send_text(p.fake_client, p.to_server, NetChannel::Unreliable, std::to_string(i)));
+    for (int i = 0; i < 10; ++i)
+        REQUIRE(send_text(p.fake_client, p.to_server, NetChannel::Unreliable, std::to_string(i)));
     CHECK(p.fake_client.queued_outgoing() == 0);
     auto e = drain(p.server);
     REQUIRE(e.size() == 10);
@@ -93,7 +94,8 @@ TEST_CASE("fake net: jitter spreads delays uniformly around the lag and may reor
     const int n = 2000;
     // Everything is sent at t = 0, so the arrival time is the delay.
     FakePair q(s, 7);
-    for (int i = 0; i < n; ++i) REQUIRE(send_text(q.fake_client, q.to_server, NetChannel::Unreliable, std::to_string(i)));
+    for (int i = 0; i < n; ++i)
+        REQUIRE(send_text(q.fake_client, q.to_server, NetChannel::Unreliable, std::to_string(i)));
     auto e = q.run(0.2);
     REQUIRE(e.size() == static_cast<size_t>(n));
     double sum = 0.0, lo = 1e9, hi = -1e9;
@@ -116,7 +118,8 @@ TEST_CASE("fake net: unreliable loss rate matches the setting (fixed seed)") {
     s.loss_pct = 10.0f;
     FakePair p(s);
     const int n = 10000;
-    for (int i = 0; i < n; ++i) REQUIRE(send_text(p.fake_client, p.to_server, NetChannel::Unreliable, std::to_string(i)));
+    for (int i = 0; i < n; ++i)
+        REQUIRE(send_text(p.fake_client, p.to_server, NetChannel::Unreliable, std::to_string(i)));
     auto e = p.run(0.01);
     const double delivered = static_cast<double>(e.size());
     const double loss = 1.0 - delivered / n;
@@ -134,13 +137,15 @@ TEST_CASE("fake net: the same seed gives the same loss pattern") {
     std::vector<int> pattern[2];
     for (int run = 0; run < 2; ++run) {
         FakePair p(s, 1234);
-        for (int i = 0; i < 300; ++i) REQUIRE(send_text(p.fake_client, p.to_server, NetChannel::Unreliable, std::to_string(i)));
+        for (int i = 0; i < 300; ++i)
+            REQUIRE(send_text(p.fake_client, p.to_server, NetChannel::Unreliable, std::to_string(i)));
         for (const auto& r : p.run(0.05)) pattern[run].push_back(parse_index(r));
     }
     CHECK(pattern[0] == pattern[1]);
     FakePair other(s, 999);
     std::vector<int> different;
-    for (int i = 0; i < 300; ++i) REQUIRE(send_text(other.fake_client, other.to_server, NetChannel::Unreliable, std::to_string(i)));
+    for (int i = 0; i < 300; ++i)
+        REQUIRE(send_text(other.fake_client, other.to_server, NetChannel::Unreliable, std::to_string(i)));
     for (const auto& r : other.run(0.05)) different.push_back(parse_index(r));
     CHECK(different != pattern[0]);
 }
@@ -172,7 +177,8 @@ TEST_CASE("fake net: duplication creates extra unreliable copies") {
     s.duplicate_pct = 50.0f;
     FakePair p(s);
     const int n = 2000;
-    for (int i = 0; i < n; ++i) REQUIRE(send_text(p.fake_client, p.to_server, NetChannel::Unreliable, std::to_string(i)));
+    for (int i = 0; i < n; ++i)
+        REQUIRE(send_text(p.fake_client, p.to_server, NetChannel::Unreliable, std::to_string(i)));
     for (int i = 0; i < 10; ++i) REQUIRE(send_text(p.fake_client, p.to_server, NetChannel::Reliable, "r"));
     auto e = p.run(0.01);
     size_t reliable = 0;

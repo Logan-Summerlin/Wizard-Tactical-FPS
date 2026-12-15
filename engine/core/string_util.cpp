@@ -288,9 +288,7 @@ void TextBuilder::append_quoted_if_needed(std::string_view text) {
     append_char('"');
 }
 
-void TextBuilder::clear() {
-    chars_.clear();
-}
+void TextBuilder::clear() { chars_.clear(); }
 
 // ---------------------------------------------------------------------------
 // Tokenizer
@@ -397,7 +395,8 @@ bool Tokenizer::lex(Token* out) {
         while (pos_ < size) {
             const char d = text_[pos_];
             if (is_space_ascii(d) || d == '"' || is_punct(d)) break;
-            if (config_.comments && d == '/' && pos_ + 1 < size && (text_[pos_ + 1] == '/' || text_[pos_ + 1] == '*')) break;
+            if (config_.comments && d == '/' && pos_ + 1 < size && (text_[pos_ + 1] == '/' || text_[pos_ + 1] == '*'))
+                break;
             ++pos_;
         }
         token.text = text_.substr(start, pos_ - start);
@@ -440,8 +439,8 @@ bool Tokenizer::expect(std::string_view text) {
     }
     if (token.quoted || token.text != text) {
         char message[96];
-        str_format(message, sizeof(message), "expected '%.*s', found '%.*s'", static_cast<int>(text.size()), text.data(),
-                   static_cast<int>(token.text.size() > 32 ? 32 : token.text.size()), token.text.data());
+        str_format(message, sizeof(message), "expected '%.*s', found '%.*s'", static_cast<int>(text.size()),
+                   text.data(), static_cast<int>(token.text.size() > 32 ? 32 : token.text.size()), token.text.data());
         set_error(token.line, message);
         return false;
     }

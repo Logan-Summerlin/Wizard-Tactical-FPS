@@ -109,7 +109,8 @@ bool user_dir(char* out, usize cap) {
     const DWORD n = GetEnvironmentVariableW(L"APPDATA", wide, MAX_PATH);
     if (n == 0 || n >= MAX_PATH) return false;
     char utf8[MAX_PATH * 3];
-    const int len = WideCharToMultiByte(CP_UTF8, 0, wide, static_cast<int>(n), utf8, sizeof(utf8) - 1, nullptr, nullptr);
+    const int len =
+        WideCharToMultiByte(CP_UTF8, 0, wide, static_cast<int>(n), utf8, sizeof(utf8) - 1, nullptr, nullptr);
     if (len <= 0) return false;
     utf8[len] = '\0';
     for (int i = 0; i < len; ++i) {

@@ -20,13 +20,14 @@
 
 namespace game {
 
-grim::Cvar cl_drawhud("cl_drawhud", "1", grim::CVAR_ARCHIVE, "Draw the HUD; 0 hides it (render tests, screenshots)", 0.0f,
-                      1.0f);
+grim::Cvar cl_drawhud("cl_drawhud", "1", grim::CVAR_ARCHIVE, "Draw the HUD; 0 hides it (render tests, screenshots)",
+                      0.0f, 1.0f);
 grim::Cvar net_graph("net_graph", "0", grim::CVAR_ARCHIVE, "Network graph: 0 off, 1 summary, 2 + rates, 3 + prediction",
                      0.0f, 3.0f);
 grim::Cvar cl_showspeed("cl_showspeed", "0", grim::CVAR_ARCHIVE, "Shows the horizontal speed (u/s) under the crosshair",
                         0.0f, 1.0f);
-grim::Cvar cl_showfps("cl_showfps", "1", grim::CVAR_ARCHIVE, "Shows the frame rate in the top right corner", 0.0f, 1.0f);
+grim::Cvar cl_showfps("cl_showfps", "1", grim::CVAR_ARCHIVE, "Shows the frame rate in the top right corner", 0.0f,
+                      1.0f);
 
 namespace {
 
@@ -106,7 +107,7 @@ void draw_damage(const ClientFrame& frame, f32 cw, f32 ch) {
     grim::Vec3 fwd, right;
     grim::angle_vectors(frame.view_angles, &fwd, &right, nullptr);
     const grim::Vec3 d = s.damage_dir;
-    const f32 front = -grim::dot(d, fwd);   // the hit travels along d: it came from -d
+    const f32 front = -grim::dot(d, fwd);  // the hit travels along d: it came from -d
     const f32 side = -grim::dot(d, right);
     const Rgba8 base = s.ward_flash ? rgba8(90, 160, 255, 150) : rgba8(220, 20, 20, 150);
     const Rgba8 c = fade(base, s.damage_alpha);

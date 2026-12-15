@@ -9,8 +9,8 @@
 #include "engine/render/buffer.h"
 #include "engine/render/render.h"
 #include "engine/render/render_internal.h"
-#include "engine/render/view.h"
 #include "engine/render/shaders_gen/debug.glsl.h"
+#include "engine/render/view.h"
 
 namespace grim {
 namespace {
@@ -24,10 +24,10 @@ static_assert(sizeof(DebugVertex) == 16, "DebugVertex layout");
 struct DebugState {
     bool initialized = false;
     sg_shader shader{};
-    sg_pipeline pipelines[2] = {};   // [0] depth-tested, [1] no depth
+    sg_pipeline pipelines[2] = {};  // [0] depth-tested, [1] no depth
     StreamBuffer streams[2];
     u32 lines[2] = {};
-    u64 frame[2] = {~0ull, ~0ull};   // render frame the line counts belong to
+    u64 frame[2] = {~0ull, ~0ull};  // render frame the line counts belong to
     u32 last_total = 0;
     RenderStageId stage = 0;
 };

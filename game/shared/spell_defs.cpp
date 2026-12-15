@@ -99,28 +99,111 @@ namespace {
 // accepted silently (they belong to primitives of later phases). Anything
 // else is a typo and warns.
 constexpr const char* kItemKeys[] = {
-    "display_name", "slot",      "school",      "side",         "cost",      "kill_reward", "spellbook_pages",
-    "move_speed",   "move_speed_zoomed", "droppable", "viewmodel", "worldmodel", "archetype", "role",
-    "max_carry",    "ward_points", "coverage",  "upgrade_cost", "seal_time", "resource",    "primary_cast",
+    "display_name",
+    "slot",
+    "school",
+    "side",
+    "cost",
+    "kill_reward",
+    "spellbook_pages",
+    "move_speed",
+    "move_speed_zoomed",
+    "droppable",
+    "viewmodel",
+    "worldmodel",
+    "archetype",
+    "role",
+    "max_carry",
+    "ward_points",
+    "coverage",
+    "upgrade_cost",
+    "seal_time",
+    "resource",
+    "primary_cast",
     "alt_cast",
 };
 
 constexpr const char* kCastKeys[] = {
     // Phase 1 (parsed)
-    "delivery", "interval", "automatic", "range", "damage", "direct_damage", "backstab_damage", "backstab_mult",
-    "ward_pen", "falloff", "falloff_range", "headshot_mult", "penetration", "spread", "first_cast", "drift",
-    "on_hit", "on_water", "cast_fx", "cast_sound", "dlight", "tracer", "burst", "burst_interval", "speed",
-    "gravity", "radius", "lifetime", "projectile_fx", "view_kick", "windup", "telegraph", "charges_used",
-    "splash", "breaks", "loop_sound", "impact_sound", "impact_fx", "decal", "charge_time", "pellets",
-    "cone_angle", "knockback", "hit_sound",
+    "delivery",
+    "interval",
+    "automatic",
+    "range",
+    "damage",
+    "direct_damage",
+    "backstab_damage",
+    "backstab_mult",
+    "ward_pen",
+    "falloff",
+    "falloff_range",
+    "headshot_mult",
+    "penetration",
+    "spread",
+    "first_cast",
+    "drift",
+    "on_hit",
+    "on_water",
+    "cast_fx",
+    "cast_sound",
+    "dlight",
+    "tracer",
+    "burst",
+    "burst_interval",
+    "speed",
+    "gravity",
+    "radius",
+    "lifetime",
+    "projectile_fx",
+    "view_kick",
+    "windup",
+    "telegraph",
+    "charges_used",
+    "splash",
+    "breaks",
+    "loop_sound",
+    "impact_sound",
+    "impact_fx",
+    "decal",
+    "charge_time",
+    "pellets",
+    "cone_angle",
+    "knockback",
+    "hit_sound",
     // Later phases (schema only)
-    "spread_zoomed", "parts_fog", "draw_time", "min_draw", "speed_min_draw", "damage_min_draw", "action",
-    "zoom_levels", "glint", "tick_rate", "chain", "beam_fx", "trail", "throw", "throw_speed", "fuse", "bounce",
-    "bounces", "field", "parted_by", "parted_time", "extinguishes", "blind", "airburst", "on_touch", "explosion",
-    "stick", "summon", "health", "reveal", "pulse_times",
+    "spread_zoomed",
+    "parts_fog",
+    "draw_time",
+    "min_draw",
+    "speed_min_draw",
+    "damage_min_draw",
+    "action",
+    "zoom_levels",
+    "glint",
+    "tick_rate",
+    "chain",
+    "beam_fx",
+    "trail",
+    "throw",
+    "throw_speed",
+    "fuse",
+    "bounce",
+    "bounces",
+    "field",
+    "parted_by",
+    "parted_time",
+    "extinguishes",
+    "blind",
+    "airburst",
+    "on_touch",
+    "explosion",
+    "stick",
+    "summon",
+    "health",
+    "reveal",
+    "pulse_times",
 };
 
-constexpr const char* kResourceKeys[] = {"type",          "charges", "reserve",  "recharge_time",
+constexpr const char* kResourceKeys[] = {"type",           "charges",       "reserve", "recharge_time",
                                          "recharge_start", "overheat_time", "lockout", "cool_rate"};
 
 constexpr const char* kTopLevelKeys[] = {"item", "minion", "drift"};
@@ -148,7 +231,6 @@ u8 material_bit(std::string_view name) {
     if (name == "plaster") return kMaterialPlaster;
     return 0;
 }
-
 
 // ---- Deterministic pow for falloff -------------------------------------------------------------------
 // ln(x) for x in (0, 2]: 2 atanh((x - 1) / (x + 1)), series in z^2 (|z| <= 1/3).
@@ -381,7 +463,7 @@ f32 spell_falloff(f32 base, f32 distance, f32 range) {
 // ---- Penetration table -------------------------------------------------------------------------------
 
 void PenetrationTable::load_builtin() {
-    static constexpr f32 kBuiltin[] = {4.0f /*unknown*/, 4.0f /*stone*/, 1.0f /*wood*/, 2.0f /*metal*/,
+    static constexpr f32 kBuiltin[] = {4.0f /*unknown*/, 4.0f /*stone*/, 1.0f /*wood*/,    2.0f /*metal*/,
                                        4.0f /*dirt*/,    4.0f /*grass*/, 1.0f /*plaster*/, 0.5f /*water*/};
     *this = PenetrationTable{};
     for (f32 v : kBuiltin) resistance[count++] = v;
@@ -419,7 +501,8 @@ void SpellTable::clear() {
 void SpellTable::warn(const char* source, u32 line, const char* fmt, ...) {
     ++warnings_;
     if (warnings_ > kMaxLoggedWarnings) {
-        if (warnings_ == kMaxLoggedWarnings + 1) grim::log_warn("%s: more spell definition warnings (not shown)", source);
+        if (warnings_ == kMaxLoggedWarnings + 1)
+            grim::log_warn("%s: more spell definition warnings (not shown)", source);
         return;
     }
     char text[512];
@@ -489,14 +572,17 @@ void SpellTable::parse_drift(const grim::GdfNode& node, const char* source) {
             p.recovery = num(c, 0, 7.0f, 0.0f, 1000.0f, source, "drift");
         } else if (c.key == "pattern") {
             const usize n = c.list.size() / 2;
-            if (c.list.size() % 2 != 0) warn(source, c.line, "drift pattern has an odd number of values; the last is ignored");
-            if (n > kMaxDriftPoints) warn(source, c.line, "drift pattern longer than %u points; truncated", kMaxDriftPoints);
+            if (c.list.size() % 2 != 0)
+                warn(source, c.line, "drift pattern has an odd number of values; the last is ignored");
+            if (n > kMaxDriftPoints)
+                warn(source, c.line, "drift pattern longer than %u points; truncated", kMaxDriftPoints);
             p.count = 0;
             for (usize i = 0; i < n && p.count < kMaxDriftPoints; ++i) {
                 f32 up = 0.0f, right = 0.0f;
                 if (!parse_number(c.list[2 * i], &up) || !parse_number(c.list[2 * i + 1], &right) ||
                     grim::abs(up) > 45.0f || grim::abs(right) > 45.0f) {
-                    warn(source, c.line, "drift pattern point %u is not a pair of numbers within 45 degrees; pattern cut",
+                    warn(source, c.line,
+                         "drift pattern point %u is not a pair of numbers within 45 degrees; pattern cut",
                          static_cast<u32>(i));
                     break;
                 }
@@ -727,10 +813,12 @@ void SpellTable::parse_cast(const grim::GdfNode& node, const char* source, const
         } else if (key == "dlight") {
             c.dlight.enabled = true;
             if (const grim::GdfNode* col = k.find("color")) {
-                c.dlight.color = Vec3(num(*col, 0, 1.0f, 0.0f, 16.0f, source, what), num(*col, 1, 1.0f, 0.0f, 16.0f, source, what),
-                                      num(*col, 2, 1.0f, 0.0f, 16.0f, source, what));
+                c.dlight.color =
+                    Vec3(num(*col, 0, 1.0f, 0.0f, 16.0f, source, what), num(*col, 1, 1.0f, 0.0f, 16.0f, source, what),
+                         num(*col, 2, 1.0f, 0.0f, 16.0f, source, what));
             }
-            if (const grim::GdfNode* r = k.find("radius")) c.dlight.radius = num(*r, 0, 0.0f, 0.0f, 4096.0f, source, what);
+            if (const grim::GdfNode* r = k.find("radius"))
+                c.dlight.radius = num(*r, 0, 0.0f, 0.0f, 4096.0f, source, what);
             if (const grim::GdfNode* t = k.find("time")) c.dlight.time = num(*t, 0, 0.0f, 0.0f, 60.0f, source, what);
         } else if (key == "tracer") {
             c.tracer.beam.name.assign(k.get_str("beam"));
@@ -774,11 +862,13 @@ void SpellTable::parse_cast(const grim::GdfNode& node, const char* source, const
             for (const grim::GdfNode& sk : k.children()) {
                 if (sk.key == "radius") s.radius = num(sk, 0, 0.0f, 0.0f, 4096.0f, source, what);
                 else if (sk.key == "damage") s.damage = num(sk, 0, 0.0f, 0.0f, 10000.0f, source, what);
-                else if (sk.key == "self_damage_scale") s.self_damage_scale = num(sk, 0, 1.0f, 0.0f, 10.0f, source, what);
+                else if (sk.key == "self_damage_scale")
+                    s.self_damage_scale = num(sk, 0, 1.0f, 0.0f, 10.0f, source, what);
                 else if (sk.key == "knockback") s.knockback = num(sk, 0, 0.0f, 0.0f, 10000.0f, source, what);
                 else if (sk.key == "self_knockback") s.self_knockback = num(sk, 0, 0.0f, 0.0f, 10000.0f, source, what);
                 else if (sk.key == "falloff") {
-                    if (sk.value(0) != "linear") warn(source, sk.line, "%s splash: only 'falloff linear' is supported", what);
+                    if (sk.value(0) != "linear")
+                        warn(source, sk.line, "%s splash: only 'falloff linear' is supported", what);
                 } else {
                     warn(source, sk.line, "%s splash: unknown key '%.*s'", what, static_cast<int>(sk.key.size()),
                          sk.key.data());
@@ -788,7 +878,9 @@ void SpellTable::parse_cast(const grim::GdfNode& node, const char* source, const
         } else if (key == "breaks") {
             for (const std::string_view m : k.list) {
                 const u8 bit = material_bit(m);
-                if (!bit) warn(source, k.line, "%s: unknown material '%.*s' in breaks", what, static_cast<int>(m.size()), m.data());
+                if (!bit)
+                    warn(source, k.line, "%s: unknown material '%.*s' in breaks", what, static_cast<int>(m.size()),
+                         m.data());
                 c.breaks |= bit;
             }
         }
@@ -838,8 +930,9 @@ void SpellTable::parse_item(const grim::GdfNode& node, const char* source, u32 i
             parse_resource(c, source, item, d.resource);
         } else if (c.key == "primary_cast" || c.key == "alt_cast") {
             CastDef& cast = d.cast[c.key == "primary_cast" ? 0 : 1];
-            if (cast.defined) warn(source, c.line, "item %s: second '%.*s' block ignored", item,
-                                   static_cast<int>(c.key.size()), c.key.data());
+            if (cast.defined)
+                warn(source, c.line, "item %s: second '%.*s' block ignored", item, static_cast<int>(c.key.size()),
+                     c.key.data());
             else parse_cast(c, source, item, cast);
         }
     }
@@ -1005,11 +1098,33 @@ u64 SpellTable::item_hash(u32 item_id) const {
         s.u(c.charges_used | (static_cast<u32>(c.burst) << 8) | (static_cast<u32>(c.penetration) << 16) |
             (static_cast<u32>(c.pellets) << 24));
         s.u(c.breaks);
-        for (f32 v : {c.interval, c.burst_interval, c.charge_time, c.damage, c.backstab_damage, c.backstab_mult,
-                      c.headshot_mult, c.ward_pen, c.falloff_base, c.falloff_range, c.range, c.knockback,
-                      c.cone_angle, c.first_cast_idle, c.first_cast_spread, c.view_kick, c.speed, c.gravity,
-                      c.radius, c.lifetime, c.splash.radius, c.splash.damage, c.splash.self_damage_scale,
-                      c.splash.knockback, c.splash.self_knockback, c.electrify.radius, c.electrify.damage}) {
+        for (f32 v : {c.interval,
+                      c.burst_interval,
+                      c.charge_time,
+                      c.damage,
+                      c.backstab_damage,
+                      c.backstab_mult,
+                      c.headshot_mult,
+                      c.ward_pen,
+                      c.falloff_base,
+                      c.falloff_range,
+                      c.range,
+                      c.knockback,
+                      c.cone_angle,
+                      c.first_cast_idle,
+                      c.first_cast_spread,
+                      c.view_kick,
+                      c.speed,
+                      c.gravity,
+                      c.radius,
+                      c.lifetime,
+                      c.splash.radius,
+                      c.splash.damage,
+                      c.splash.self_damage_scale,
+                      c.splash.knockback,
+                      c.splash.self_knockback,
+                      c.electrify.radius,
+                      c.electrify.damage}) {
             s.f(v);
         }
         for (f32 v : c.spread.deg) s.f(v);

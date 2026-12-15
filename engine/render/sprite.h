@@ -50,11 +50,11 @@ enum class SpriteUsage : u8 { Effect, Particle, Beam, Decal, Hud };
 
 struct SpriteDef {
     char name[32] = {};
-    char texture[64] = {};       // VFS texture name without extension ("sprites/fireball")
+    char texture[64] = {};  // VFS texture name without extension ("sprites/fireball")
     u16 frames = 1;
     u16 columns = 1;
     u16 rows = 1;
-    u16 frame_width = 1;         // pixels (= world units at scale 1)
+    u16 frame_width = 1;  // pixels (= world units at scale 1)
     u16 frame_height = 1;
     f32 fps = 0.0f;
     bool loop = false;
@@ -76,8 +76,8 @@ Status sprite_defs_load(std::string_view path = "sprites/sprites.gdf");
 void sprite_defs_clear();
 
 u32 sprite_def_count();
-SpriteId sprite_find(std::string_view name);   // kSpriteNone when unknown
-const SpriteDef* sprite_def(SpriteId id);       // nullptr when invalid
+SpriteId sprite_find(std::string_view name);  // kSpriteNone when unknown
+const SpriteDef* sprite_def(SpriteId id);     // nullptr when invalid
 
 // Flipbook helpers (pure; tested).
 u32 sprite_frame_at(const SpriteDef& def, f32 time_seconds);
@@ -91,24 +91,24 @@ void sprite_frame_uv(const SpriteDef& def, u32 frame, Vec2* uv0, Vec2* uv1);
 
 enum SpriteDrawFlags : u32 {
     SPRITE_NONE = 0,
-    SPRITE_NO_DEPTH = 1u << 0,     // draw on top (glow layer)
-    SPRITE_VIEWMODEL = 1u << 1,    // drawn after the viewmodel with the viewmodel projection
-                                   // (first-person cast flares at the staff tip)
-    SPRITE_RANDOM_FRAME = 1u << 2, // frame chosen from `seed` (static variants)
+    SPRITE_NO_DEPTH = 1u << 0,      // draw on top (glow layer)
+    SPRITE_VIEWMODEL = 1u << 1,     // drawn after the viewmodel with the viewmodel projection
+                                    // (first-person cast flares at the staff tip)
+    SPRITE_RANDOM_FRAME = 1u << 2,  // frame chosen from `seed` (static variants)
 };
 
 struct SpriteDrawDesc {
     SpriteId sprite = kSpriteNone;
     Vec3 origin;
-    f32 scale = 1.0f;             // world size = frame size * scale
-    f32 rotation = 0.0f;          // degrees, in the view plane (facing) / about the axis (axial)
+    f32 scale = 1.0f;                           // world size = frame size * scale
+    f32 rotation = 0.0f;                        // degrees, in the view plane (facing) / about the axis (axial)
     Vec4 color = Vec4(1.0f, 1.0f, 1.0f, 1.0f);  // rgb tint and alpha (fade)
-    f32 time = 0.0f;              // playback time in seconds (frame = sprite_frame_at)
-    i32 frame = -1;               // >= 0 overrides `time`
-    Vec3 axis = Vec3(0.0f, 0.0f, 1.0f);   // axial orientation: the quad's +u axis
-    f32 min_pixels = 0.0f;        // the quad never projects smaller than this (pixels at 720p)
+    f32 time = 0.0f;                            // playback time in seconds (frame = sprite_frame_at)
+    i32 frame = -1;                             // >= 0 overrides `time`
+    Vec3 axis = Vec3(0.0f, 0.0f, 1.0f);         // axial orientation: the quad's +u axis
+    f32 min_pixels = 0.0f;                      // the quad never projects smaller than this (pixels at 720p)
     u32 flags = SPRITE_NONE;
-    u32 seed = 0;                 // SPRITE_RANDOM_FRAME
+    u32 seed = 0;  // SPRITE_RANDOM_FRAME
 };
 
 // Queues one sprite quad for this frame. Returns false when the sprite is

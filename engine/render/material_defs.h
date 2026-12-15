@@ -51,14 +51,14 @@ using MaterialFlagBits = u32;
 
 struct MaterialDef {
     FixedString<64> name;
-    FixedString<128> albedo;      // "" = default rule (textures/<name>)
-    FixedString<128> detail;      // "" = none
-    f32 detail_scale = 0.0f;      // 0 = no detail texture
-    FixedString<32> surface;      // "" = fallback rule
-    FixedString<128> skybox;      // sky materials
-    u32 flags = 0;                // gbsp::MaterialFlags from the `flags` statement
-    Vec2 scroll;                  // texture repeats per second
-    f32 alpha = -1.0f;            // < 0 = not set
+    FixedString<128> albedo;  // "" = default rule (textures/<name>)
+    FixedString<128> detail;  // "" = none
+    f32 detail_scale = 0.0f;  // 0 = no detail texture
+    FixedString<32> surface;  // "" = fallback rule
+    FixedString<128> skybox;  // sky materials
+    u32 flags = 0;            // gbsp::MaterialFlags from the `flags` statement
+    Vec2 scroll;              // texture repeats per second
+    f32 alpha = -1.0f;        // < 0 = not set
     bool warp = true;
     bool has_fog_color = false;
     Vec3 fog_color;
@@ -85,19 +85,19 @@ private:
 
 // Everything the renderer needs to know about one map material.
 struct MaterialResolved {
-    FixedString<128> albedo;       // VFS texture path without extension
-    FixedString<128> detail;       // "" = none
+    FixedString<128> albedo;  // VFS texture path without extension
+    FixedString<128> detail;  // "" = none
     f32 detail_scale = 0.0f;
-    u32 flags = 0;                 // gbsp::MaterialFlags (final)
+    u32 flags = 0;  // gbsp::MaterialFlags (final)
     FixedString<32> surface;
-    FixedString<128> skybox;       // "" = none
+    FixedString<128> skybox;  // "" = none
     Vec2 scroll;
-    f32 alpha = 0.6f;              // liquids: opacity at the default r_wateralpha
+    f32 alpha = 0.6f;  // liquids: opacity at the default r_wateralpha
     bool warp = true;
     bool has_fog_color = false;
     Vec3 fog_color;
-    i32 anim_frame = -1;           // '+N' names: N (0..9), else -1
-    bool from_gdf = false;         // a materials.gdf entry was found
+    i32 anim_frame = -1;    // '+N' names: N (0..9), else -1
+    bool from_gdf = false;  // a materials.gdf entry was found
 };
 
 // Flags implied by the name prefixes alone.

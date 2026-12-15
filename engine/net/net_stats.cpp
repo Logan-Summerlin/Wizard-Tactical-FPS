@@ -128,8 +128,8 @@ void NetStatsTracker::update(f64 now) {
     stats_.packets_in_per_sec = static_cast<f32>(static_cast<f64>(packets_in) / window);
     stats_.packets_out_per_sec = static_cast<f32>(static_cast<f64>(packets_out) / window);
     const u64 expected_in = packets_in + missing;
-    stats_.loss_in_pct = expected_in ? static_cast<f32>(100.0 * static_cast<f64>(missing) / static_cast<f64>(expected_in))
-                                     : 0.0f;
+    stats_.loss_in_pct =
+        expected_in ? static_cast<f32>(100.0 * static_cast<f64>(missing) / static_cast<f64>(expected_in)) : 0.0f;
     const u64 opportunities = packets_out + choked;
     stats_.choke_pct =
         opportunities ? static_cast<f32>(100.0 * static_cast<f64>(choked) / static_cast<f64>(opportunities)) : 0.0f;

@@ -15,10 +15,10 @@
 namespace grimc {
 
 struct ProcessResult {
-    bool started = false;     // false: the program could not be started (see error)
-    int exit_code = -1;       // exit status; 128 + signal number when killed (POSIX)
-    std::string output;       // stdout + stderr, interleaved as written
-    std::string error;        // why it could not be started
+    bool started = false;  // false: the program could not be started (see error)
+    int exit_code = -1;    // exit status; 128 + signal number when killed (POSIX)
+    std::string output;    // stdout + stderr, interleaved as written
+    std::string error;     // why it could not be started
 };
 
 // Runs argv[0] (a path) with arguments argv[1..] in directory `cwd`, with the

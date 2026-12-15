@@ -201,7 +201,8 @@ Status BspMap::validate_and_bind() {
         const LumpEntry& e = h.lumps[kLumpEntities];
         if (e.size > 0) {
             const char* text = reinterpret_cast<const char*>(data_ + e.offset);
-            if (text[e.size - 1] != '\0') return make_error(ErrorCode::Corrupt, "gbsp: entity text is not NUL-terminated");
+            if (text[e.size - 1] != '\0')
+                return make_error(ErrorCode::Corrupt, "gbsp: entity text is not NUL-terminated");
             entities_ = std::string_view(text, std::strlen(text));
         }
     }
@@ -437,7 +438,8 @@ Status BspMap::validate_and_bind() {
     }
     for (usize i = 0; i < brushes_.size(); ++i) {
         const Brush& b = brushes_[i];
-        if (b.num_sides < 4 || b.num_sides > kMaxBrushSides || !range_ok(b.first_side, b.num_sides, brush_sides_.size())) {
+        if (b.num_sides < 4 || b.num_sides > kMaxBrushSides ||
+            !range_ok(b.first_side, b.num_sides, brush_sides_.size())) {
             return make_error(ErrorCode::Corrupt, "gbsp: brush %zu side range [%u, +%u) invalid", i, b.first_side,
                               b.num_sides);
         }
@@ -448,24 +450,26 @@ Status BspMap::validate_and_bind() {
     {
         const LumpEntry& e = h.lumps[kLumpLightGrid];
         if (e.size > 0) {
-            if (e.size < sizeof(LightGridHeader)) return make_error(ErrorCode::Corrupt, "gbsp: light grid lump too small");
+            if (e.size < sizeof(LightGridHeader))
+                return make_error(ErrorCode::Corrupt, "gbsp: light grid lump too small");
             std::memcpy(&light_grid_header_, data_ + e.offset, sizeof(LightGridHeader));
             const LightGridHeader& g = light_grid_header_;
             u64 cells = 1;
             for (int k = 0; k < 3; ++k) {
                 if (g.dims[k] == 0 || g.dims[k] > kMaxLightGridCells) {
-                    return make_error(ErrorCode::Corrupt, "gbsp: light grid dims %u %u %u invalid", g.dims[0], g.dims[1],
-                                      g.dims[2]);
+                    return make_error(ErrorCode::Corrupt, "gbsp: light grid dims %u %u %u invalid", g.dims[0],
+                                      g.dims[1], g.dims[2]);
                 }
                 if (!std::isfinite(g.origin[k]) || !std::isfinite(g.cell_size[k]) || !(g.cell_size[k] > 0.0f)) {
                     return make_error(ErrorCode::Corrupt, "gbsp: light grid origin/cell size invalid");
                 }
                 cells *= g.dims[k];
-                if (cells > kMaxLightGridCells) return make_error(ErrorCode::LimitExceeded, "gbsp: light grid too large");
+                if (cells > kMaxLightGridCells)
+                    return make_error(ErrorCode::LimitExceeded, "gbsp: light grid too large");
             }
             if (e.size - sizeof(LightGridHeader) != cells * sizeof(LightGridCell)) {
-                return make_error(ErrorCode::Corrupt, "gbsp: light grid size %u does not match dims %u x %u x %u", e.size,
-                                  g.dims[0], g.dims[1], g.dims[2]);
+                return make_error(ErrorCode::Corrupt, "gbsp: light grid size %u does not match dims %u x %u x %u",
+                                  e.size, g.dims[0], g.dims[1], g.dims[2]);
             }
             static_assert(sizeof(LightGridHeader) % alignof(LightGridCell) == 0, "cell alignment");
             light_grid_cells_ = Span<const LightGridCell>(
@@ -486,7 +490,8 @@ Status BspMap::build_pvs() {
         has_vis_ = false;
         num_clusters_ = static_cast<u32>(max_cluster + 1);
     } else {
-        if (visibility_.size() < sizeof(VisHeader)) return make_error(ErrorCode::Corrupt, "gbsp: visibility lump too small");
+        if (visibility_.size() < sizeof(VisHeader))
+            return make_error(ErrorCode::Corrupt, "gbsp: visibility lump too small");
         VisHeader vh;
         std::memcpy(&vh, visibility_.data(), sizeof(vh));
         if (vh.num_clusters > kMaxClusters) return make_error(ErrorCode::LimitExceeded, "gbsp: too many clusters");
@@ -501,8 +506,8 @@ Status BspMap::build_pvs() {
                               vh.num_clusters);
         }
         num_clusters_ = vh.num_clusters;
-        row_offsets_ = Span<const u32>(reinterpret_cast<const u32*>(visibility_.data() + sizeof(VisHeader)),
-                                       vh.num_clusters);
+        row_offsets_ =
+            Span<const u32>(reinterpret_cast<const u32*>(visibility_.data() + sizeof(VisHeader)), vh.num_clusters);
         has_vis_ = (header_.flags & kHeaderHasVis) != 0;
     }
     row_bytes_ = (num_clusters_ + 7) / 8;
@@ -655,7 +660,8 @@ u32 BspMap::leafs_in_bounds(const Bounds& b, Span<i32> out) const {
 
 const u8* BspMap::decompress_cached_row(u32 cluster) const {
     for (u32 i = 0; i < kPvsCacheRows; ++i) {
-        if (cache_cluster_[i] == static_cast<i32>(cluster)) return cache_rows_.data() + static_cast<usize>(i) * row_bytes_;
+        if (cache_cluster_[i] == static_cast<i32>(cluster))
+            return cache_rows_.data() + static_cast<usize>(i) * row_bytes_;
     }
     const u32 slot = cache_next_;
     cache_next_ = (cache_next_ + 1) % kPvsCacheRows;
@@ -679,7 +685,8 @@ const u8* BspMap::pvs_row(i32 cluster) const {
 
 bool BspMap::cluster_visible(i32 from, i32 to) const {
     if (!has_vis_) return true;
-    if (from < 0 || to < 0 || static_cast<u32>(from) >= num_clusters_ || static_cast<u32>(to) >= num_clusters_) return true;
+    if (from < 0 || to < 0 || static_cast<u32>(from) >= num_clusters_ || static_cast<u32>(to) >= num_clusters_)
+        return true;
     const u8* row = pvs_row(from);
     return ((static_cast<u32>(row[static_cast<u32>(to) >> 3]) >> (static_cast<u32>(to) & 7u)) & 1u) != 0;
 }

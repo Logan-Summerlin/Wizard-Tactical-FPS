@@ -208,7 +208,8 @@ TEST_CASE("mover stress: a rider on a low-trigger plat for 300 rides does not dr
             }
             w->mover_close(plat, kNullEntity);
             ++rides;
-        } else if (mv->state == MoverState::Opening && rides >= 2 && bit_equal(w->collision().model_offset(m.plat), mv->pos1)) {
+        } else if (mv->state == MoverState::Opening && rides >= 2 &&
+                   bit_equal(w->collision().model_offset(m.plat), mv->pos1)) {
             // Back at the bottom: the rider's touch already restarted it this tick.
             if (!have_bottom) {
                 rel_bottom = rel;

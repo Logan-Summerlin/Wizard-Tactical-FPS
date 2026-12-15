@@ -9,7 +9,8 @@ constexpr u32 kFlags = grim::CVAR_REPLICATED | grim::CVAR_SERVER;
 
 // One cvar per MoveVars field, generated from the same X-macro as the struct
 // so names, defaults and ranges can never drift apart.
-#define GAME_SV_MOVE_CVAR(type, field, def, def_text, cvar, lo, hi, help) grim::Cvar(cvar, def_text, kFlags, help, lo, hi),
+#define GAME_SV_MOVE_CVAR(type, field, def, def_text, cvar, lo, hi, help) \
+    grim::Cvar(cvar, def_text, kFlags, help, lo, hi),
 grim::Cvar g_move_cvars[kMoveVarCount] = {GAME_MOVE_VARS(GAME_SV_MOVE_CVAR)};
 #undef GAME_SV_MOVE_CVAR
 

@@ -78,7 +78,7 @@ TEST_CASE("walls made of adjacent boxes: sliding along them is smooth") {
 
 TEST_CASE("thin brushes are never tunnelled through") {
     CollisionBuilder b;
-    b.add_box(Vec3(100, -50000, -50000), Vec3(101, 50000, 50000));  // 1-unit wall
+    b.add_box(Vec3(100, -50000, -50000), Vec3(101, 50000, 50000));     // 1-unit wall
     b.add_box(Vec3(-50000, -50000, 300), Vec3(50000, 50000, 300.5f));  // half-unit ceiling
     CollisionWorld w;
     REQUIRE(w.build(b.data()).ok());
@@ -88,8 +88,8 @@ TEST_CASE("thin brushes are never tunnelled through") {
         const Vec3 start{rng.range_f32(-200.0f, 84.0f - kEps), rng.range_f32(-200, 200), rng.range_f32(-200, 200)};
         const Vec3 vel{rng.range_f32(0.0f, 20000.0f), rng.range_f32(-5000, 5000), rng.range_f32(-5000, 5000)};
         Vec3 v = vel;
-        const Vec3 end = slide_move(w, start, v, kTickSecondsF, Vec3(-16, -16, -36), Vec3(16, 16, 36),
-                                    gbsp::kMaskPlayerSolid);
+        const Vec3 end =
+            slide_move(w, start, v, kTickSecondsF, Vec3(-16, -16, -36), Vec3(16, 16, 36), gbsp::kMaskPlayerSolid);
         CHECK(end.x + 16.0f < 100.0f);
         CHECK(end.z + 36.0f < 300.0f);
         // Rays too.
@@ -102,8 +102,8 @@ TEST_CASE("thin brushes are never tunnelled through") {
 TEST_CASE("inner corners and creases hold the box out") {
     CollisionBuilder b;
     b.add_box(Vec3(-512, -512, -16), Vec3(512, 512, 0));
-    b.add_box(Vec3(200, -512, 0), Vec3(232, 512, 256));    // wall +x
-    b.add_box(Vec3(-512, 200, 0), Vec3(200, 232, 256));    // wall +y meeting it
+    b.add_box(Vec3(200, -512, 0), Vec3(232, 512, 256));             // wall +x
+    b.add_box(Vec3(-512, 200, 0), Vec3(200, 232, 256));             // wall +y meeting it
     b.add_yawed_box(Vec3(-150, 100, 64), Vec3(100, 8, 64), 45.0f);  // diagonal wall
     CollisionWorld w;
     REQUIRE(w.build(b.data()).ok());
@@ -203,15 +203,15 @@ TEST_CASE("stairs: stepping traces find each tread") {
     for (int i = 0; i < 8; ++i) {
         // Trace a narrow box down onto the middle of step i.
         const f32 x = 16.0f * static_cast<f32>(i) + 8.0f;
-        const TraceResult tr = w.trace(Vec3(x, 0, 300), Vec3(x, 0, -10), Vec3(-2, -2, 0), Vec3(2, 2, 8),
-                                       gbsp::kMaskPlayerSolid);
+        const TraceResult tr =
+            w.trace(Vec3(x, 0, 300), Vec3(x, 0, -10), Vec3(-2, -2, 0), Vec3(2, 2, 8), gbsp::kMaskPlayerSolid);
         REQUIRE(tr.hit());
         CHECK(approx(tr.end_pos.z, 16.0f * static_cast<f32>(i + 1) + kEps, 1e-4f));
         CHECK(tr.brush == static_cast<i32>(b.global_brush_index(0, static_cast<u32>(i + 1))));
     }
     // Walking into the first step's riser is blocked by an 16-unit face.
-    const TraceResult tr = w.trace(Vec3(-50, 0, kEps), Vec3(50, 0, kEps), kPlayerMins, kPlayerMaxs,
-                                   gbsp::kMaskPlayerSolid);
+    const TraceResult tr =
+        w.trace(Vec3(-50, 0, kEps), Vec3(50, 0, kEps), kPlayerMins, kPlayerMaxs, gbsp::kMaskPlayerSolid);
     REQUIRE(tr.hit());
     CHECK(approx(tr.normal, Vec3(-1, 0, 0)));
     // Stepped up by 18 (sv_stepsize) the same move clears the first step.

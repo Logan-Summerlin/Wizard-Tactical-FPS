@@ -58,7 +58,8 @@ LightSample BspMap::sample_light_grid(Vec3 p) const {
         const f32 w = ((corner & 1u) ? t[0] : 1.0f - t[0]) * ((corner & 2u) ? t[1] : 1.0f - t[1]) *
                       ((corner & 4u) ? t[2] : 1.0f - t[2]);
         if (w <= 0.0f) continue;
-        const usize index = static_cast<usize>(x) + static_cast<usize>(g.dims[0]) * (y + static_cast<usize>(g.dims[1]) * z);
+        const usize index =
+            static_cast<usize>(x) + static_cast<usize>(g.dims[0]) * (y + static_cast<usize>(g.dims[1]) * z);
         const gbsp::LightGridCell& c = light_grid_cells_[index];
         if (cell_is_solid(c)) continue;
         const Vec3 amb(c.ambient[0], c.ambient[1], c.ambient[2]);

@@ -16,7 +16,7 @@ namespace game {
 
 namespace {
 
-constexpr f32 kNoclipSpeed = 640.0f;      // GameWorld noclip_move
+constexpr f32 kNoclipSpeed = 640.0f;  // GameWorld noclip_move
 constexpr f32 kNoclipWalkSpeed = 200.0f;
 constexpr f32 kItemDeploySeconds = 0.5f;  // GameWorld::select_item
 constexpr f32 kCharacterMargin = 24.0f;   // proximity margin around other hulls
@@ -32,8 +32,9 @@ grim::Bounds hull_bounds(const PmoveState& pm) {
 }
 
 grim::Bounds merge(const grim::Bounds& a, const grim::Bounds& b) {
-    return grim::Bounds(Vec3(grim::min(a.mins.x, b.mins.x), grim::min(a.mins.y, b.mins.y), grim::min(a.mins.z, b.mins.z)),
-                        Vec3(grim::max(a.maxs.x, b.maxs.x), grim::max(a.maxs.y, b.maxs.y), grim::max(a.maxs.z, b.maxs.z)));
+    return grim::Bounds(
+        Vec3(grim::min(a.mins.x, b.mins.x), grim::min(a.mins.y, b.mins.y), grim::min(a.mins.z, b.mins.z)),
+        Vec3(grim::max(a.maxs.x, b.maxs.x), grim::max(a.maxs.y, b.maxs.y), grim::max(a.maxs.z, b.maxs.z)));
 }
 
 // GameWorld::select_item for the predicted state. `last_held` is not
@@ -153,8 +154,8 @@ bool PredictionWorld::advance_movers(u32 tick, PmoveState& pm) {
         const bool rider = pmove_on_ground(pm) && pm.ground_model == m.model;
         bool hit = rider;
         if (!rider) {
-            const grim::TraceResult t = collision_->trace_model(static_cast<u32>(m.model), pm.origin, pm.origin, mins, maxs,
-                                                                grim::gbsp::kMaskPlayerSolid);
+            const grim::TraceResult t = collision_->trace_model(static_cast<u32>(m.model), pm.origin, pm.origin, mins,
+                                                                maxs, grim::gbsp::kMaskPlayerSolid);
             hit = t.start_solid || t.all_solid;
         }
         if (hit) {

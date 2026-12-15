@@ -46,7 +46,8 @@ private:
     bool lex(Tok& out) {
         const size_t n = text_.size();
         for (;;) {
-            while (pos_ < n && (text_[pos_] == ' ' || text_[pos_] == '\t' || text_[pos_] == '\r' || text_[pos_] == '\n')) {
+            while (pos_ < n &&
+                   (text_[pos_] == ' ' || text_[pos_] == '\t' || text_[pos_] == '\r' || text_[pos_] == '\n')) {
                 if (text_[pos_] == '\n') ++line_;
                 ++pos_;
             }
@@ -110,7 +111,8 @@ double expect_number(Lexer& lx, const char* what) {
 
 void expect_token(Lexer& lx, std::string_view s) {
     Tok t;
-    if (!lx.next(t)) lx.error(lx.line(), format("unexpected end of file, expected '%.*s'", static_cast<int>(s.size()), s.data()));
+    if (!lx.next(t))
+        lx.error(lx.line(), format("unexpected end of file, expected '%.*s'", static_cast<int>(s.size()), s.data()));
     if (!t.is(s)) {
         lx.error(t.line, format("expected '%.*s', got '%.*s'", static_cast<int>(s.size()), s.data(),
                                 static_cast<int>(t.text.size()), t.text.data()));
@@ -273,8 +275,8 @@ MapFile parse_map(std::string_view text, const std::string& source_name) {
                 continue;
             }
             if (!k.quoted) {
-                lx.error(k.line, format("expected a quoted key, got '%.*s'", static_cast<int>(k.text.size()),
-                                        k.text.data()));
+                lx.error(k.line,
+                         format("expected a quoted key, got '%.*s'", static_cast<int>(k.text.size()), k.text.data()));
             }
             Tok v;
             if (!lx.next(v) || !v.quoted) lx.error(k.line, "key without a quoted value");

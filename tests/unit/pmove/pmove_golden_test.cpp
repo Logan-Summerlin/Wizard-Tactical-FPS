@@ -134,35 +134,77 @@ std::vector<Scenario> scenarios() {
     auto add = [&](Scenario s) { out.push_back(std::move(s)); };
 
     // ---- Jumps ---------------------------------------------------------------------
-    add({"jump_flat", "Standing jump at the lab spawn: apex 44.97 + 1/32 on tick 21, lands on tick 43 (table B)", labw,
-         250, {}, 64, [](Runner& r) { r.spawn(lab::kSpawn); },
+    add({"jump_flat",
+         "Standing jump at the lab spawn: apex 44.97 + 1/32 on tick 21, lands on tick 43 (table B)",
+         labw,
+         250,
+         {},
+         64,
+         [](Runner& r) { r.spawn(lab::kSpawn); },
          [](Runner&, int n) { return cmd(0.0f, 0.0f, 0, 0, n == 0 ? game::kButtonJump : 0); },
          [](const Runner& r) { CHECK(r.on_ground()); }});
-    add({"crouch_jump_flat", "Crouch-jump (duck held from the jump tick): apex 62.97 + 1/32, lands crouched on tick 47",
-         labw, 250, {}, 64, [](Runner& r) { r.spawn(lab::kSpawn); },
+    add({"crouch_jump_flat",
+         "Crouch-jump (duck held from the jump tick): apex 62.97 + 1/32, lands crouched on tick 47",
+         labw,
+         250,
+         {},
+         64,
+         [](Runner& r) { r.spawn(lab::kSpawn); },
          [](Runner&, int n) { return cmd(0.0f, 0.0f, 0, 0, game::kButtonDuck | (n == 0 ? game::kButtonJump : 0)); },
          [](const Runner& r) { CHECK(game::pmove_ducked(r.s)); }});
 
     // ---- Ground speed ------------------------------------------------------------------
-    add({"accel_dagger", "Run from rest with the Dagger (250): 90% on tick 22, full speed on tick 31 (table D)", labw,
-         250, {}, 64, [](Runner& r) { r.spawn(lab::kSpawn); }, [](Runner&, int) { return cmd(0.0f, 0.0f, 127); },
+    add({"accel_dagger",
+         "Run from rest with the Dagger (250): 90% on tick 22, full speed on tick 31 (table D)",
+         labw,
+         250,
+         {},
+         64,
+         [](Runner& r) { r.spawn(lab::kSpawn); },
+         [](Runner&, int) { return cmd(0.0f, 0.0f, 127); },
          [](const Runner& r) { CHECK(r.speed2d() == doctest::Approx(250.0f)); }});
-    add({"release_stop_dagger", "Run 64 ticks then release: accurate (<= 85 u/s) on tick 14, stopped on tick 27",
-         labw, 250, {}, 104, [](Runner& r) { r.spawn(lab::kSpawn); },
+    add({"release_stop_dagger",
+         "Run 64 ticks then release: accurate (<= 85 u/s) on tick 14, stopped on tick 27",
+         labw,
+         250,
+         {},
+         104,
+         [](Runner& r) { r.spawn(lab::kSpawn); },
          [](Runner&, int n) { return cmd(0.0f, 0.0f, n < 64 ? 127 : 0); },
          [](const Runner& r) { CHECK(r.speed2d() == 0.0f); }});
-    add({"counterstrafe_dagger", "Strafe right 64 ticks then counter-strafe: accurate on tick 5, zero on tick 8", labw,
-         250, {}, 88, [](Runner& r) { r.spawn(lab::kSpawn); },
-         [](Runner&, int n) { return cmd(0.0f, 0.0f, 0, n < 64 ? 127 : -127); }, nullptr});
-    add({"crouch_walk_voidlance", "Crouch-walk with the Void Lance (200): 68 u/s reached (D-11 fix B)", labw, 200, {}, 96,
+    add({"counterstrafe_dagger",
+         "Strafe right 64 ticks then counter-strafe: accurate on tick 5, zero on tick 8",
+         labw,
+         250,
+         {},
+         88,
+         [](Runner& r) { r.spawn(lab::kSpawn); },
+         [](Runner&, int n) { return cmd(0.0f, 0.0f, 0, n < 64 ? 127 : -127); },
+         nullptr});
+    add({"crouch_walk_voidlance",
+         "Crouch-walk with the Void Lance (200): 68 u/s reached (D-11 fix B)",
+         labw,
+         200,
+         {},
+         96,
          [](Runner& r) { r.spawn(lab::kSpawn); },
          [](Runner&, int) { return cmd(0.0f, 0.0f, 127, 0, game::kButtonDuck); },
          [](const Runner& r) { CHECK(r.speed2d() == doctest::Approx(68.0f).epsilon(1e-3)); }});
-    add({"walk_dagger", "Walk with the Dagger: 130 u/s, silent", labw, 250, {}, 64,
+    add({"walk_dagger",
+         "Walk with the Dagger: 130 u/s, silent",
+         labw,
+         250,
+         {},
+         64,
          [](Runner& r) { r.spawn(lab::kSpawn); },
          [](Runner&, int) { return cmd(0.0f, 0.0f, 127, 0, game::kButtonWalk); },
          [](const Runner& r) { CHECK(r.speed2d() == doctest::Approx(130.0f).epsilon(1e-3)); }});
-    add({"tagged_run", "Running Dagger tagged at tick 64: 0.55x recovering over 0.4 s", labw, 250, {}, 128,
+    add({"tagged_run",
+         "Running Dagger tagged at tick 64: 0.55x recovering over 0.4 s",
+         labw,
+         250,
+         {},
+         128,
          [](Runner& r) { r.spawn(lab::kSpawn); },
          [](Runner& r, int n) {
              if (n == 64) game::pmove_apply_tag(r.s, r.vars);
@@ -172,17 +214,28 @@ std::vector<Scenario> scenarios() {
 
     // ---- Air strafing and bunny hopping -----------------------------------------------
     const f32 strip_y = lab::lane_cy(lab::kLaneBhop);
-    add({"strafe_jump_ideal_dagger", "Bhop strip: run, one ideal strafe-jump: landing speed 318.1 u/s (table F)", labw,
-         250, {}, 140, [strip_y](Runner& r) { r.spawn_on_floor(64.0f, strip_y, 0.0f); },
+    add({"strafe_jump_ideal_dagger",
+         "Bhop strip: run, one ideal strafe-jump: landing speed 318.1 u/s (table F)",
+         labw,
+         250,
+         {},
+         140,
+         [strip_y](Runner& r) { r.spawn_on_floor(64.0f, strip_y, 0.0f); },
          [](Runner& r, int n) {
              if (n < 64) return cmd(0.0f, 0.0f, 127);
              if (n == 64) return autostrafe_cmd(r.s, 0.0f, game::kButtonJump);
              return r.on_ground() ? cmd(0.0f) : autostrafe_cmd(r.s, 0.0f);
          },
          nullptr});
-    add({"bhop10_dagger_cap115", "Bhop strip: 10 perfect hops, cap 1.15 with the D-12 landing penalty (avg ~272)",
-         labw, 250, {}, 64 + 10 * 43 + 2, [strip_y](Runner& r) { r.spawn_on_floor(64.0f, strip_y, 0.0f); },
-         [](Runner& r, int n) { return bhop_next(r, n, 64); }, nullptr});
+    add({"bhop10_dagger_cap115",
+         "Bhop strip: 10 perfect hops, cap 1.15 with the D-12 landing penalty (avg ~272)",
+         labw,
+         250,
+         {},
+         64 + 10 * 43 + 2,
+         [strip_y](Runner& r) { r.spawn_on_floor(64.0f, strip_y, 0.0f); },
+         [](Runner& r, int n) { return bhop_next(r, n, 64); },
+         nullptr});
     {
         game::MoveVars v;
         v.bhop_cap = 0.0f;
@@ -198,9 +251,15 @@ std::vector<Scenario> scenarios() {
              250, v, 64 + 10 * 43 + 2, [strip_y](Runner& r) { r.spawn_on_floor(64.0f, strip_y, 0.0f); },
              [](Runner& r, int n) { return bhop_next(r, n, 64); }, nullptr});
     }
-    add({"landing_penalty_run", "Run, jump, land and keep running: speed dips to 0.8x and recovers over 0.5 s",
-         &open_world(), 250, {}, 160, [](Runner& r) { r.spawn_on_floor(0, 0, 0); },
-         [](Runner&, int n) { return cmd(0.0f, 0.0f, 127, 0, n == 64 ? game::kButtonJump : 0); }, nullptr});
+    add({"landing_penalty_run",
+         "Run, jump, land and keep running: speed dips to 0.8x and recovers over 0.5 s",
+         &open_world(),
+         250,
+         {},
+         160,
+         [](Runner& r) { r.spawn_on_floor(0, 0, 0); },
+         [](Runner&, int n) { return cmd(0.0f, 0.0f, 127, 0, n == 64 ? game::kButtonJump : 0); },
+         nullptr});
 
     // ---- Gaps (lane 1) --------------------------------------------------------------
     // Jump once, when the leading face of the hull reaches the edge (later
@@ -212,23 +271,25 @@ std::vector<Scenario> scenarios() {
         bool strafe;
         bool clears;
     };
-    for (const GapCase gc : {GapCase{"gap_160_jump", 2, false, true}, GapCase{"gap_192_jump", 3, false, false},
-                             GapCase{"gap_192_strafejump", 3, true, true},
-                             GapCase{"gap_224_strafejump", 4, true, false}}) {
+    for (const GapCase gc :
+         {GapCase{"gap_160_jump", 2, false, true}, GapCase{"gap_192_jump", 3, false, false},
+          GapCase{"gap_192_strafejump", 3, true, true}, GapCase{"gap_224_strafejump", 4, true, false}}) {
         const f32 edge = lab::gap_x(gc.index);
         const f32 width = lab::kGaps[gc.index];
         const bool strafe = gc.strafe;
         Scenario s;
         s.name = gc.name;
         s.description = std::string(strafe ? "Ideal strafe-jump" : "Plain running jump") + " over the " +
-                        std::to_string(static_cast<int>(width)) + " gap (Dagger, jump when the hull front reaches the edge): " +
+                        std::to_string(static_cast<int>(width)) +
+                        " gap (Dagger, jump when the hull front reaches the edge): " +
                         (gc.clears ? "clears" : "falls into the pit");
         s.world = labw;
         s.ticks = 120;
         s.setup = [edge, gap_y](Runner& r) { r.spawn_on_floor(edge - 220.0f, gap_y, 0.0f); };
         s.next = [edge, strafe](Runner& r, int) {
             const bool before_gap = r.s.origin.x + 16.0f < edge + 8.0f;
-            if (r.on_ground() && before_gap && r.s.origin.x + 16.0f >= edge) return cmd(0.0f, 0.0f, 127, 0, game::kButtonJump);
+            if (r.on_ground() && before_gap && r.s.origin.x + 16.0f >= edge)
+                return cmd(0.0f, 0.0f, 127, 0, game::kButtonJump);
             if (!r.on_ground() && strafe) return autostrafe_cmd(r.s, 0.0f);
             return cmd(0.0f, 0.0f, r.on_ground() && !before_gap ? 0 : 127);
         };
@@ -248,14 +309,15 @@ std::vector<Scenario> scenarios() {
         bool crouch;
         bool mounts;
     };
-    for (const LedgeCase lc : {LedgeCase{"ledge_40_jump", 1, false, true}, LedgeCase{"ledge_48_jump", 2, false, false},
-                               LedgeCase{"ledge_56_crouchjump", 3, true, true},
-                               LedgeCase{"ledge_64_crouchjump", 4, true, false}}) {
+    for (const LedgeCase lc :
+         {LedgeCase{"ledge_40_jump", 1, false, true}, LedgeCase{"ledge_48_jump", 2, false, false},
+          LedgeCase{"ledge_56_crouchjump", 3, true, true}, LedgeCase{"ledge_64_crouchjump", 4, true, false}}) {
         const f32 x0 = lab::ledge_x0(lc.index);
         const f32 h = lab::kLedges[lc.index];
         Scenario s;
         s.name = lc.name;
-        s.description = std::string(lc.crouch ? "Crouch-jump" : "Jump") + " onto the " + std::to_string(static_cast<int>(h)) +
+        s.description = std::string(lc.crouch ? "Crouch-jump" : "Jump") + " onto the " +
+                        std::to_string(static_cast<int>(h)) +
                         " ledge from standing against it: " + (lc.mounts ? "mounted" : "not mounted");
         s.world = labw;
         s.ticks = 96;
@@ -274,8 +336,8 @@ std::vector<Scenario> scenarios() {
         const f32 h = lab::kStepHeights[si];
         Scenario s;
         s.name = "stairs_" + std::to_string(static_cast<int>(h));
-        s.description = "Walk into the " + std::to_string(static_cast<int>(h)) + "-unit staircase: " +
-                        (h <= 18.0f ? "walked up (step-slide)" : "blocked (sv_stepsize 18)");
+        s.description = "Walk into the " + std::to_string(static_cast<int>(h)) +
+                        "-unit staircase: " + (h <= 18.0f ? "walked up (step-slide)" : "blocked (sv_stepsize 18)");
         s.world = labw;
         s.ticks = 128;
         s.setup = [si](Runner& r) { r.spawn_on_floor(lab::stairs_cx(si), lab::stairs_y0() - 64.0f, 0.0f); };
@@ -286,11 +348,13 @@ std::vector<Scenario> scenarios() {
         };
         add(s);
     }
-    add({"stairs_down_16", "Walk down the 16-unit staircase from its landing: snapped to every step, never airborne",
-         labw, 250, {}, 96,
-         [](Runner& r) {
-             r.spawn_on_floor(lab::stairs_cx(2), lab::stairs_y0() + 6.0f * 32.0f + 40.0f, 6.0f * 16.0f);
-         },
+    add({"stairs_down_16",
+         "Walk down the 16-unit staircase from its landing: snapped to every step, never airborne",
+         labw,
+         250,
+         {},
+         96,
+         [](Runner& r) { r.spawn_on_floor(lab::stairs_cx(2), lab::stairs_y0() + 6.0f * 32.0f + 40.0f, 6.0f * 16.0f); },
          [](Runner&, int) { return cmd(-90.0f, 0.0f, 127); },
          [](const Runner& r) { CHECK(r.feet() == doctest::Approx(kDistEpsilon).epsilon(1e-3)); }});
 
@@ -299,8 +363,9 @@ std::vector<Scenario> scenarios() {
         const f32 angle = lab::kSlopes[si];
         Scenario s;
         s.name = si == 0 ? "slope_30_walk" : "slope_46_slide";
-        s.description = si == 0 ? "Run up the 30 degree ramp onto the 128 platform"
-                                : "Run into the 46 degree ramp (normal z 0.695): never grounded on it, slides back on release";
+        s.description =
+            si == 0 ? "Run up the 30 degree ramp onto the 128 platform"
+                    : "Run into the 46 degree ramp (normal z 0.695): never grounded on it, slides back on release";
         s.world = labw;
         s.ticks = 224;
         s.setup = [si, angle](Runner& r) {
@@ -309,15 +374,24 @@ std::vector<Scenario> scenarios() {
         s.next = [](Runner&, int n) { return cmd(90.0f, 0.0f, n < 160 ? 127 : 0); };
         add(s);
     }
-    add({"ramp_launch_30", "Model B (D-13): 450 u/s up a 30 degree ramp leaves the ground (launch above 416 u/s)",
-         &ramp30_world(), 250, {}, 96,
+    add({"ramp_launch_30",
+         "Model B (D-13): 450 u/s up a 30 degree ramp leaves the ground (launch above 416 u/s)",
+         &ramp30_world(),
+         250,
+         {},
+         96,
          [](Runner& r) {
              r.spawn_on_floor(-40.0f, 0.0f, 0.0f);
              r.s.velocity = Vec3(450.0f, 0.0f, 0.0f);
          },
-         [](Runner&, int) { return cmd(0.0f, 0.0f, 127); }, nullptr});
-    add({"surf_60", "Surf the lab's 60 degree slope at 900 u/s holding into it: no friction, never grounded", labw, 250,
-         {}, 128,
+         [](Runner&, int) { return cmd(0.0f, 0.0f, 127); },
+         nullptr});
+    add({"surf_60",
+         "Surf the lab's 60 degree slope at 900 u/s holding into it: no friction, never grounded",
+         labw,
+         250,
+         {},
+         128,
          [](Runner& r) {
              const f32 run = lab::ramp_run(lab::kSurfHeight, lab::kSurfAngle);
              r.s = game::pmove_spawn_state(Vec3(1200.0f, lab::lane_y1(lab::kLaneSurf) - run * 0.5f, 260.0f));
@@ -328,11 +402,21 @@ std::vector<Scenario> scenarios() {
 
     // ---- Ladder and water (lane 5) ------------------------------------------------------
     const f32 ladder_front = lab::tower_y0() - 16.0f;
-    add({"ladder_climb", "Climb the func_ladder at 200 u/s and step onto the 320 tower", labw, 250, {}, 160,
+    add({"ladder_climb",
+         "Climb the func_ladder at 200 u/s and step onto the 320 tower",
+         labw,
+         250,
+         {},
+         160,
          [ladder_front](Runner& r) { r.spawn_on_floor(640.0f, ladder_front - 16.5f, 0.0f); },
          [](Runner&, int) { return cmd(90.0f, 0.0f, 127); },
          [](const Runner& r) { CHECK(r.feet() > lab::kLadderTowerZ - 1.0f); }});
-    add({"ladder_down_jumpoff", "Climb, look down (forward climbs down), jump off the ladder", labw, 250, {}, 96,
+    add({"ladder_down_jumpoff",
+         "Climb, look down (forward climbs down), jump off the ladder",
+         labw,
+         250,
+         {},
+         96,
          [ladder_front](Runner& r) { r.spawn_on_floor(640.0f, ladder_front - 16.5f, 0.0f); },
          [](Runner&, int n) {
              if (n < 40) return cmd(90.0f, 0.0f, 127);
@@ -340,7 +424,12 @@ std::vector<Scenario> scenarios() {
              return cmd(90.0f, 0.0f, 0, 0, n == 50 ? game::kButtonJump : 0);
          },
          nullptr});
-    add({"water_swim", "Walk into the pool, dive, swim, surface and water-jump out onto the far rim", labw, 250, {}, 420,
+    add({"water_swim",
+         "Walk into the pool, dive, swim, surface and water-jump out onto the far rim",
+         labw,
+         250,
+         {},
+         420,
          [](Runner& r) { r.spawn_on_floor(2048.0f, lab::kPoolY0 - 40.0f, 0.0f); },
          [](Runner&, int n) {
              if (n < 32) return cmd(90.0f, 0.0f, 127);
@@ -354,8 +443,13 @@ std::vector<Scenario> scenarios() {
          }});
 
     // ---- Crouching ------------------------------------------------------------------------
-    add({"duck_under_ceiling", "Crawl into a 48-unit tunnel, release duck inside (stays crouched, no jump), stand up outside",
-         &ceiling_world(), 250, {}, 420, [](Runner& r) { r.spawn_on_floor(-100.0f, 0.0f, 0.0f); },
+    add({"duck_under_ceiling",
+         "Crawl into a 48-unit tunnel, release duck inside (stays crouched, no jump), stand up outside",
+         &ceiling_world(),
+         250,
+         {},
+         420,
+         [](Runner& r) { r.spawn_on_floor(-100.0f, 0.0f, 0.0f); },
          [](Runner&, int n) {
              if (n < 20) return cmd(0.0f, 0.0f, 0, 0, game::kButtonDuck);
              if (n < 170) return cmd(0.0f, 0.0f, 127, 0, game::kButtonDuck);
@@ -366,8 +460,13 @@ std::vector<Scenario> scenarios() {
              CHECK_FALSE(game::pmove_ducked(r.s));
              CHECK(r.s.origin.x > 272.0f);
          }});
-    add({"duck_spam_fatigue", "Duck toggled every 4 ticks: the 3rd press fatigues, then a slow 0.5 s crouch",
-         &open_world(), 250, {}, 96, [](Runner& r) { r.spawn_on_floor(0, 0, 0); },
+    add({"duck_spam_fatigue",
+         "Duck toggled every 4 ticks: the 3rd press fatigues, then a slow 0.5 s crouch",
+         &open_world(),
+         250,
+         {},
+         96,
+         [](Runner& r) { r.spawn_on_floor(0, 0, 0); },
          [](Runner&, int n) {
              const bool held = n < 24 ? ((n / 4) % 2 == 0) : n >= 40;
              return cmd(0.0f, 0.0f, 0, 0, held ? game::kButtonDuck : 0);
@@ -375,31 +474,72 @@ std::vector<Scenario> scenarios() {
          nullptr});
 
     // ---- Edges, creases, falls, stuck ---------------------------------------------------------
-    add({"edge_friction", "Slide toward a ledge at 250 u/s with no input: edge friction stops it on the lip",
-         &edge_world(), 250, {}, 64,
+    add({"edge_friction",
+         "Slide toward a ledge at 250 u/s with no input: edge friction stops it on the lip",
+         &edge_world(),
+         250,
+         {},
+         64,
          [](Runner& r) {
              r.spawn_on_floor(-30.0f, 0.0f, 0.0f);
              r.s.velocity = Vec3(250.0f, 0.0f, 0.0f);
          },
-         [](Runner&, int) { return none(); }, [](const Runner& r) { CHECK(r.on_ground()); }});
-    add({"edge_walk_off", "Run off a 192 ledge: falls, lands without damage (impact < 580)", &edge_world(), 250, {}, 128,
-         [](Runner& r) { r.spawn_on_floor(-200.0f, 0.0f, 0.0f); }, [](Runner&, int) { return cmd(0.0f, 0.0f, 127); },
+         [](Runner&, int) { return none(); },
+         [](const Runner& r) { CHECK(r.on_ground()); }});
+    add({"edge_walk_off",
+         "Run off a 192 ledge: falls, lands without damage (impact < 580)",
+         &edge_world(),
+         250,
+         {},
+         128,
+         [](Runner& r) { r.spawn_on_floor(-200.0f, 0.0f, 0.0f); },
+         [](Runner&, int) { return cmd(0.0f, 0.0f, 127); },
          [](const Runner& r) { CHECK(r.feet() < -190.0f); }});
-    add({"corner_crease", "Run into a 60 degree V crease: slides into it and stops without jitter", &crease_world(), 250,
-         {}, 160, [](Runner& r) { r.spawn_on_floor(-200.0f, 30.0f, 0.0f); },
-         [](Runner&, int) { return cmd(0.0f, 0.0f, 127); }, nullptr});
-    add({"corner_box", "Run diagonally into an inside box corner: stops 1/32 off both walls", &corner_world(), 250, {},
-         128, [](Runner& r) { r.spawn_on_floor(0.0f, 0.0f, 0.0f); },
-         [](Runner&, int) { return cmd(45.0f, 0.0f, 127); }, nullptr});
-    add({"fall_256", "Drop 256 units: impact ~638 u/s, ~13 HP (table H)", &open_world(), 250, {}, 72,
+    add({"corner_crease",
+         "Run into a 60 degree V crease: slides into it and stops without jitter",
+         &crease_world(),
+         250,
+         {},
+         160,
+         [](Runner& r) { r.spawn_on_floor(-200.0f, 30.0f, 0.0f); },
+         [](Runner&, int) { return cmd(0.0f, 0.0f, 127); },
+         nullptr});
+    add({"corner_box",
+         "Run diagonally into an inside box corner: stops 1/32 off both walls",
+         &corner_world(),
+         250,
+         {},
+         128,
+         [](Runner& r) { r.spawn_on_floor(0.0f, 0.0f, 0.0f); },
+         [](Runner&, int) { return cmd(45.0f, 0.0f, 127); },
+         nullptr});
+    add({"fall_256",
+         "Drop 256 units: impact ~638 u/s, ~13 HP (table H)",
+         &open_world(),
+         250,
+         {},
+         72,
          [](Runner& r) { r.s = game::pmove_spawn_state(Vec3(0, 0, 256.0f + 36.0f + kDistEpsilon)); },
-         [](Runner&, int) { return none(); }, nullptr});
-    add({"fall_704", "Drop 704 units: impact ~1056 u/s, lethal (table H)", &open_world(), 250, {}, 100,
+         [](Runner&, int) { return none(); },
+         nullptr});
+    add({"fall_704",
+         "Drop 704 units: impact ~1056 u/s, lethal (table H)",
+         &open_world(),
+         250,
+         {},
+         100,
          [](Runner& r) { r.s = game::pmove_spawn_state(Vec3(0, 0, 704.0f + 36.0f + kDistEpsilon)); },
-         [](Runner&, int) { return none(); }, nullptr});
-    add({"stuck_nudge", "Start 6 units inside the floor: nudged 8 up on the first tick, then lands", &open_world(), 250,
-         {}, 24, [](Runner& r) { r.s = game::pmove_spawn_state(Vec3(0, 0, 30.0f)); },
-         [](Runner&, int) { return none(); }, [](const Runner& r) { CHECK(r.on_ground()); }});
+         [](Runner&, int) { return none(); },
+         nullptr});
+    add({"stuck_nudge",
+         "Start 6 units inside the floor: nudged 8 up on the first tick, then lands",
+         &open_world(),
+         250,
+         {},
+         24,
+         [](Runner& r) { r.s = game::pmove_spawn_state(Vec3(0, 0, 30.0f)); },
+         [](Runner&, int) { return none(); },
+         [](const Runner& r) { CHECK(r.on_ground()); }});
     return out;
 }
 

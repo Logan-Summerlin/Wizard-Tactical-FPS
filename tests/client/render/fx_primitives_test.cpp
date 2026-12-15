@@ -49,7 +49,8 @@ TEST_CASE("particle pool capacity, drops and gameplay reclaim") {
     CHECK(st.alive == 0);
 
     // Fill with cosmetic particles of increasing age fraction.
-    for (u32 i = 0; i < kMaxParticles; ++i) REQUIRE(particle_spawn(cosmetic_spark(1.0f + static_cast<f32>(i) * 0.001f)));
+    for (u32 i = 0; i < kMaxParticles; ++i)
+        REQUIRE(particle_spawn(cosmetic_spark(1.0f + static_cast<f32>(i) * 0.001f)));
     st = particle_pool_stats();
     CHECK(st.alive == kMaxParticles);
     CHECK(st.spawned == kMaxParticles);
@@ -116,7 +117,7 @@ TEST_CASE("particle simulation: lifetime, gravity, drag, invalid input") {
     CHECK(a.age == doctest::Approx(0.1f));
     CHECK(a.position.x == doctest::Approx(10.0f));
     CHECK(a.velocity.z == doctest::Approx(-kParticleGravity * 0.1f));  // gravity scale 1
-    CHECK(b.velocity.x == doctest::Approx(100.0f / 1.1f));               // drag 1/s
+    CHECK(b.velocity.x == doctest::Approx(100.0f / 1.1f));             // drag 1/s
     CHECK(b.velocity.z == doctest::Approx(0.0f));
 
     // The short-lived particle dies; the pool stays dense.
@@ -184,9 +185,9 @@ TEST_CASE("beam points: exact endpoints, bounded noise, no-noise straight line")
 
 TEST_CASE("beam noise re-randomises at 20 Hz") {
     const u32 s0 = beam_noise_seed(7u, 0.101f, 20.0f);
-    CHECK(beam_noise_seed(7u, 0.149f, 20.0f) == s0);   // same 50 ms window
-    CHECK(beam_noise_seed(7u, 0.151f, 20.0f) != s0);   // next window
-    CHECK(beam_noise_seed(8u, 0.101f, 20.0f) != s0);   // per-beam seed
+    CHECK(beam_noise_seed(7u, 0.149f, 20.0f) == s0);                            // same 50 ms window
+    CHECK(beam_noise_seed(7u, 0.151f, 20.0f) != s0);                            // next window
+    CHECK(beam_noise_seed(8u, 0.101f, 20.0f) != s0);                            // per-beam seed
     CHECK(beam_noise_seed(7u, 0.0f, 0.0f) == beam_noise_seed(7u, 5.0f, 0.0f));  // rate 0: static
 
     const Vec3 a(0.0f, 0.0f, 0.0f), b(256.0f, 0.0f, 0.0f);

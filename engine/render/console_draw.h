@@ -51,8 +51,8 @@ public:
     void draw(i32 width, i32 height, f64 time);
 
     // Layout options.
-    f32 height_fraction = 0.5f;   // of the screen when fully open
-    f32 slide_speed = 4.0f;       // screen fractions per second (0.25 s to open)
+    f32 height_fraction = 0.5f;  // of the screen when fully open
+    f32 slide_speed = 4.0f;      // screen fractions per second (0.25 s to open)
     Rgba8 background_top = rgba8(16, 14, 24, 235);
     Rgba8 background_bottom = rgba8(34, 26, 48, 235);
     Rgba8 accent = rgba8(226, 150, 52, 255);

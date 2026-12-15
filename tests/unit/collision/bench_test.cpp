@@ -119,7 +119,8 @@ TEST_CASE("benchmark: 100k traces in a 2000-brush world") {
         short_moves[static_cast<usize>(i)] = Query{s, s + d};
         // Hitscan: up to 4096 units in a random direction.
         const Vec3 dir = normalize(Vec3{rng.range_f32(-1, 1), rng.range_f32(-1, 1), rng.range_f32(-0.4f, 0.2f)});
-        long_rays[static_cast<usize>(i)] = Query{s + Vec3(0, 0, 64), s + Vec3(0, 0, 64) + dir * rng.range_f32(256, 4096)};
+        long_rays[static_cast<usize>(i)] =
+            Query{s + Vec3(0, 0, 64), s + Vec3(0, 0, 64) + dir * rng.range_f32(256, 4096)};
         positions[static_cast<usize>(i)] = Query{s, s};
     }
 

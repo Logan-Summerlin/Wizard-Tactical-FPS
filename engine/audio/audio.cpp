@@ -190,7 +190,8 @@ Status open_device() {
     }
     if (count == 0) return make_error(ErrorCode::Unsupported, "no audio backends");
 
-    ma_context* context = static_cast<ma_context*>(mem_alloc(sizeof(ma_context), alignof(ma_context), MemTag::AudioStream));
+    ma_context* context =
+        static_cast<ma_context*>(mem_alloc(sizeof(ma_context), alignof(ma_context), MemTag::AudioStream));
     ma_device* device = static_cast<ma_device*>(mem_alloc(sizeof(ma_device), alignof(ma_device), MemTag::AudioStream));
     if (!context || !device) {
         mem_free(context);
@@ -246,8 +247,8 @@ void start_output() {
     if (g_requested_null) {
         g_state.config.null_device = true;
         g_state.realtime_null = g_state.config.null_device_realtime;
-        log_info("audio: null device (%s), %u Hz, %u voices",
-                 g_state.realtime_null ? "realtime" : "offline", g_state.config.sample_rate, g_state.mixer->voice_count());
+        log_info("audio: null device (%s), %u Hz, %u voices", g_state.realtime_null ? "realtime" : "offline",
+                 g_state.config.sample_rate, g_state.mixer->voice_count());
         return;
     }
     Status st = open_device();
@@ -276,8 +277,8 @@ void resolve_config(const AudioConfig& in, AudioConfig* out) {
         log_warn("audio: %u output channels requested; only stereo is supported", in.channels);
         out->channels = 2;
     }
-    out->voices = in.voices ? (in.voices > kAudioMaxVoices ? kAudioMaxVoices : in.voices)
-                            : static_cast<u32>(snd_voices.i());
+    out->voices =
+        in.voices ? (in.voices > kAudioMaxVoices ? kAudioMaxVoices : in.voices) : static_cast<u32>(snd_voices.i());
     if (out->voices < kAudioMinVoices) out->voices = kAudioMinVoices;
     if (out->voices > kAudioMaxVoices) out->voices = kAudioMaxVoices;
     out->period_ms = in.period_ms ? (in.period_ms < 2 ? 2 : (in.period_ms > 100 ? 100 : in.period_ms))
@@ -339,8 +340,9 @@ i32 choose_victim(i32 key, f32 new_gain) {
         const VoiceRecord& rec = g_state.records[slot];
         if (!rec.active || rec.sound_class == SoundClass::Objective || rec.steal_key > key) continue;
         const f32 g = record_gain(rec);
-        const bool better = best < 0 || rec.steal_key < best_key ||
-                            (rec.steal_key == best_key && (g < best_gain || (g == best_gain && rec.start_order < best_order)));
+        const bool better =
+            best < 0 || rec.steal_key < best_key ||
+            (rec.steal_key == best_key && (g < best_gain || (g == best_gain && rec.start_order < best_order)));
         if (better) {
             best = static_cast<i32>(slot);
             best_key = rec.steal_key;
@@ -354,7 +356,8 @@ i32 choose_victim(i32 key, f32 new_gain) {
 
 VoiceHandle play(const SoundData& sound, const SoundDef* def, const PlayParams& p) {
     AudioState& s = g_state;
-    const SoundClass cls = p.sound_class < SoundClass::Count ? p.sound_class : (def ? def->sound_class : SoundClass::World);
+    const SoundClass cls =
+        p.sound_class < SoundClass::Count ? p.sound_class : (def ? def->sound_class : SoundClass::World);
     i32 priority = p.priority >= 0 ? p.priority : (def ? def->priority : kSoundPriorityDefault);
     priority = priority > kSoundPriorityMax ? kSoundPriorityMax : priority;
     const f32 radius = p.radius >= 0.0f ? sanitize(p.radius, 0.0f, 1.0e6f, kDefaultAudibleRadius)
@@ -583,7 +586,8 @@ void cmd_snd_list(const CmdArgs&) {
     u64 total = 0;
     for (u32 i = 0; i < s.sounds.size(); ++i) {
         const SoundInfo& info = s.sounds[i].info;
-        const f32 seconds = static_cast<f32>(info.frames) / static_cast<f32>(s.config.sample_rate ? s.config.sample_rate : 1);
+        const f32 seconds =
+            static_cast<f32>(info.frames) / static_cast<f32>(s.config.sample_rate ? s.config.sample_rate : 1);
         log_info("%4u %7.2fs %s %6u Hz %9llu B  %s", i + 1, static_cast<f64>(seconds), info.channels == 2 ? "st" : "mo",
                  info.source_rate, static_cast<unsigned long long>(info.bytes), info.path.c_str());
         total += info.bytes;
@@ -631,8 +635,7 @@ bool post_command(const Command& cmd) {
     const f64 now = time_seconds();
     if (now - g_state.last_queue_warning > kQueueWarningInterval) {
         g_state.last_queue_warning = now;
-        log_warn("audio: command queue full (%u commands); dropping or deferring requests",
-                 kAudioCommandQueueCapacity);
+        log_warn("audio: command queue full (%u commands); dropping or deferring requests", kAudioCommandQueueCapacity);
     }
     return false;
 }
@@ -855,8 +858,8 @@ AudioStats audio_stats() {
     st.mix_ms_last = static_cast<f32>(static_cast<f64>(m.stats().mix_ns_last.load(std::memory_order_relaxed)) * 1e-6);
     st.mix_ms_max = static_cast<f32>(static_cast<f64>(m.stats().mix_ns_max.load(std::memory_order_relaxed)) * 1e-6);
     if (st.callbacks > 0) {
-        st.mix_ms_avg = static_cast<f32>(static_cast<f64>(m.stats().mix_ns_total.load(std::memory_order_relaxed)) * 1e-6 /
-                                         static_cast<f64>(st.callbacks));
+        st.mix_ms_avg = static_cast<f32>(static_cast<f64>(m.stats().mix_ns_total.load(std::memory_order_relaxed)) *
+                                         1e-6 / static_cast<f64>(st.callbacks));
     }
     return st;
 }

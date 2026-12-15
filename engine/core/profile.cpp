@@ -23,7 +23,8 @@ void cmd_profile_counters(const CmdArgs& args) {
     GRIM_UNUSED(args);
     log_info("counter                      last ms    avg ms   peak ms  calls");
     for (ProfileCounter* c = profile_counter_first(); c; c = c->next()) {
-        log_info("%-26s %9.3f %9.3f %9.3f %6u", c->name(), c->last_ms(), c->average_ms(), c->peak_ms(), c->last_calls());
+        log_info("%-26s %9.3f %9.3f %9.3f %6u", c->name(), c->last_ms(), c->average_ms(), c->peak_ms(),
+                 c->last_calls());
     }
 }
 

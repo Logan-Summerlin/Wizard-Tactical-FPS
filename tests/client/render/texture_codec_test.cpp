@@ -133,7 +133,7 @@ TEST_CASE("BC1 three-colour block with transparent black") {
 
 TEST_CASE("BC1 endpoint expansion replicates bits") {
     u8 block[8] = {};
-    put_u16(block, 0x07E0);      // pure green, 6 bits all ones
+    put_u16(block, 0x07E0);  // pure green, 6 bits all ones
     put_u16(block + 2, 0x0000);
     u8 out[64];
     bc1_decode_block(block, out);
@@ -185,7 +185,7 @@ TEST_CASE("BC3 alpha block plus four-colour colour block") {
     CHECK(out[2] == 255);
     CHECK(out[4] == 255);
     CHECK(out[6] == 0);
-    CHECK(out[8] == 85);   // (2*blue + red)/3 -> r 85, b 170
+    CHECK(out[8] == 85);  // (2*blue + red)/3 -> r 85, b 170
     CHECK(out[10] == 170);
     CHECK(out[12] == 170);
     CHECK(out[14] == 85);
@@ -306,15 +306,15 @@ TEST_CASE("gtex_parse rejects every truncation and hostile header") {
         GtexImage img;
         return gtex_parse(f.data(), f.size(), "t", &img);
     };
-    CHECK(corrupt(0, 'X').code() == ErrorCode::Corrupt);         // magic
-    CHECK(corrupt(4, 2).code() == ErrorCode::Unsupported);       // version
-    CHECK_FALSE(corrupt(8, 0).ok());                             // width 8 -> 0
-    CHECK_FALSE(corrupt(12, 9).ok());                            // unknown format
-    CHECK_FALSE(corrupt(13, 5).ok());                            // 5 mips > full chain of 8x8 (4)
-    CHECK_FALSE(corrupt(13, 0).ok());                            // 0 mips
-    CHECK_FALSE(corrupt(14, 6).ok());                            // 6 faces without the cube flag
-    CHECK_FALSE(corrupt(28, 33).ok());                           // mip 0 byte_size wrong
-    CHECK_FALSE(corrupt(31, 0x80).ok());                         // huge byte_size
+    CHECK(corrupt(0, 'X').code() == ErrorCode::Corrupt);    // magic
+    CHECK(corrupt(4, 2).code() == ErrorCode::Unsupported);  // version
+    CHECK_FALSE(corrupt(8, 0).ok());                        // width 8 -> 0
+    CHECK_FALSE(corrupt(12, 9).ok());                       // unknown format
+    CHECK_FALSE(corrupt(13, 5).ok());                       // 5 mips > full chain of 8x8 (4)
+    CHECK_FALSE(corrupt(13, 0).ok());                       // 0 mips
+    CHECK_FALSE(corrupt(14, 6).ok());                       // 6 faces without the cube flag
+    CHECK_FALSE(corrupt(28, 33).ok());                      // mip 0 byte_size wrong
+    CHECK_FALSE(corrupt(31, 0x80).ok());                    // huge byte_size
     {
         // Oversized dimensions.
         GtexBuilder b;

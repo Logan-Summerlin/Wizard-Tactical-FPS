@@ -37,7 +37,8 @@ struct MapData {
         "\"fog_start\" \"100\"\n\"fog_end\" \"1100\"\n}\n"
         "{\n\"classname\" \"info_player_start\"\n\"origin\" \"256 0 36\"\n}\n"
         "{\n\"classname\" \"func_door\"\n\"model\" \"*1\"\n}\n"
-        "{\n\"classname\" \"env_fog_plane\"\n\"origin\" \"0 0 32\"\n\"fog_height\" \"24\"\n\"fog_density\" \"0.02\"\n}\n";
+        "{\n\"classname\" \"env_fog_plane\"\n\"origin\" \"0 0 32\"\n\"fog_height\" \"24\"\n\"fog_density\" "
+        "\"0.02\"\n}\n";
     std::vector<gbsp::Plane> planes;
     std::vector<gbsp::Material> materials;
     std::vector<gbsp::Vertex> vertices;
@@ -231,13 +232,13 @@ inline Rooms build_rooms(MapData& d) {
 
     // Static lightmap blocks for every lit world face (1 layer of 128).
     uint16_t x = 1;
-    for (uint32_t f : {r.a_floor_0, r.a_wall_east, r.a_wall_back, r.a_ceiling, r.a_grate, r.b_floor, r.c_floor, r.door_face}) {
+    for (uint32_t f :
+         {r.a_floor_0, r.a_wall_east, r.a_wall_back, r.a_ceiling, r.a_grate, r.b_floor, r.c_floor, r.door_face}) {
         d.set_lightmap(f, 0, x, 1, 2, 2, {0}, [](uint32_t, uint32_t, uint32_t, uint32_t) { return uint8_t(128); });
         x = static_cast<uint16_t>(x + 4);
     }
-    d.set_lightmap(r.a_floor_1, 1, 1, 1, 2, 2, {0, 1}, [](uint32_t l, uint32_t, uint32_t, uint32_t) {
-        return uint8_t(l == 0 ? 64 : 32);
-    });
+    d.set_lightmap(r.a_floor_1, 1, 1, 1, 2, 2, {0, 1},
+                   [](uint32_t l, uint32_t, uint32_t, uint32_t) { return uint8_t(l == 0 ? 64 : 32); });
     d.set_lightmap(r.a_floor_wall_p1, 1, 5, 1, 2, 2, {0, 2}, [](uint32_t, uint32_t, uint32_t, uint32_t) {
         return uint8_t(64);  // both styles at 64
     });
@@ -271,8 +272,8 @@ inline Rooms build_rooms(MapData& d) {
     };
     // Leaf face lists: A (with the door face, which must be ignored), B, C.
     // The east wall is also referenced by room B's list (a face in two leafs).
-    const std::vector<uint32_t> a = {r.a_floor_0, r.a_floor_1, r.a_floor_wall_p1, r.a_wall_east, r.a_wall_back,
-                                     r.a_ceiling, r.a_grate, r.door_face};
+    const std::vector<uint32_t> a = {r.a_floor_0,   r.a_floor_1, r.a_floor_wall_p1, r.a_wall_east,
+                                     r.a_wall_back, r.a_ceiling, r.a_grate,         r.door_face};
     const std::vector<uint32_t> b = {r.b_floor, r.b_sky, r.a_wall_east};
     const std::vector<uint32_t> c = {r.c_floor, r.c_water_near, r.c_water_far};
     d.leaf_faces.insert(d.leaf_faces.end(), a.begin(), a.end());

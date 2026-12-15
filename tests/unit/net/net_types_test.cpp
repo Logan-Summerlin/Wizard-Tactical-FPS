@@ -38,9 +38,10 @@ TEST_CASE("NetAddress parses IPv4, localhost and loopback") {
 
 TEST_CASE("NetAddress rejects malformed text and leaves the output alone") {
     const NetAddress sentinel = NetAddress::from_octets(1, 2, 3, 4, 5);
-    const char* bad[] = {"",           "   ",         "1.2.3",       "1.2.3.4.5",  "256.1.1.1",   "1.2.3.4:",
-                         "1.2.3.4:65536", "1.2.3.4:-1", "1..2.3",     "a.b.c.d",    "1.2.3.4:80x", "::1",
-                         "[::1]:80",   "1.2.3.4:1:2", "example.com", "1.2.3.04444", "+1.2.3.4",   "1.2.3.4 :5"};
+    const char* bad[] = {
+        "",         "   ",       "1.2.3",       "1.2.3.4.5", "256.1.1.1", "1.2.3.4:",    "1.2.3.4:65536", "1.2.3.4:-1",
+        "1..2.3",   "a.b.c.d",   "1.2.3.4:80x", "::1",       "[::1]:80",  "1.2.3.4:1:2", "example.com",   "1.2.3.04444",
+        "+1.2.3.4", "1.2.3.4 :5"};
     for (const char* text : bad) {
         NetAddress a = sentinel;
         CHECK_MESSAGE(!NetAddress::parse(text, &a), text);

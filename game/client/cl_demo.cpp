@@ -50,14 +50,14 @@ struct DemoState {
     bool active = false;
     bool timedemo = false;
     bool quit_when_done = false;
-    bool finished = false;   // playback reached the end (frame shows the last tick until stopdemo)
+    bool finished = false;  // playback reached the end (frame shows the last tick until stopdemo)
     bool quit = false;
     // Entity states of the last two ticks (interpolation), and the frame's output.
-    EntityState* prev = nullptr;       // kMaxEntities
-    EntityState* cur = nullptr;        // kMaxEntities
+    EntityState* prev = nullptr;  // kMaxEntities
+    EntityState* cur = nullptr;   // kMaxEntities
     u8* prev_valid = nullptr;
     u8* cur_valid = nullptr;
-    EntityState* out = nullptr;        // kMaxEntities (compacted)
+    EntityState* out = nullptr;  // kMaxEntities (compacted)
     u32 out_count = 0;
     PlayerState player_prev;
     PlayerState player_cur;
@@ -190,8 +190,9 @@ void write_report(DemoState& s) {
     j.appendf("  \"hash_mismatches\": %u,\n", r.mismatches);
     // A relit map cannot reproduce the recorded hashes (they cover the map checksum): null.
     j.appendf("  \"deterministic\": %s,\n",
-              !r.hashes_comparable ? "null"
-              : (r.complete && r.mismatches == 0 && r.final_hash == r.recorded_final_hash ? "true" : "false"));
+              !r.hashes_comparable
+                  ? "null"
+                  : (r.complete && r.mismatches == 0 && r.final_hash == r.recorded_final_hash ? "true" : "false"));
     j.appendf("  \"relit_map\": %s,\n", r.hashes_comparable ? "false" : "true");
     j.appendf("  \"world_tris_avg\": %.0f,\n", s.tris * inv);
     j.appendf("  \"draw_calls_avg\": %.1f,\n", s.draws * inv);
@@ -205,11 +206,12 @@ void write_report(DemoState& s) {
     if (grim::Status st = grim::fs_write_user(rel, j.c_str(), j.size()); !st) {
         grim::log_warn("timedemo: cannot write %s: %s", rel, st.error().message);
     }
-    grim::log_info("timedemo %s: %u frames %.2f s %.1f fps (median %.3f ms, p99 %.3f ms, 1%% low %.1f fps), %u ticks, "
-                   "peak RSS %.1f MB, %s",
-                   s.name.c_str(), n, seconds, fps, pct(0.5), pct(0.99), low1, r.ticks, rss_mb,
-                   !r.hashes_comparable ? "relit map: hashes not compared"
-                   : (r.mismatches == 0 ? "deterministic" : "HASH MISMATCH"));
+    grim::log_info(
+        "timedemo %s: %u frames %.2f s %.1f fps (median %.3f ms, p99 %.3f ms, 1%% low %.1f fps), %u ticks, "
+        "peak RSS %.1f MB, %s",
+        s.name.c_str(), n, seconds, fps, pct(0.5), pct(0.99), low1, r.ticks, rss_mb,
+        !r.hashes_comparable ? "relit map: hashes not compared"
+                             : (r.mismatches == 0 ? "deterministic" : "HASH MISMATCH"));
 }
 
 void finish(DemoState& s) {
@@ -218,8 +220,8 @@ void finish(DemoState& s) {
     const DemoPlaybackReport& r = s.play.report();
     grim::log_info("demo %s: end after %u ticks (%s)", s.name.c_str(), r.ticks,
                    !r.hashes_comparable ? "relit map: world hashes not compared"
-                   : (r.mismatches == 0 ? "re-simulation matches the recording"
-                                        : "re-simulation differs from the recording"));
+                                        : (r.mismatches == 0 ? "re-simulation matches the recording"
+                                                             : "re-simulation differs from the recording"));
     if (r.mismatches) {
         grim::log_warn("demo %s: %u tick(s) differ from the recording, first at tick %u", s.name.c_str(), r.mismatches,
                        r.first_mismatch_tick);
@@ -256,8 +258,8 @@ bool demo_viewer(std::string_view name, bool from_command_line) { return demo_st
 }  // namespace
 
 void demo_init() {
-    static grim::ConCommand timedemo_cmd("timedemo", cmd_timedemo,
-                                         "Plays a demo as fast as possible and reports the frame rate: timedemo <name>");
+    static grim::ConCommand timedemo_cmd(
+        "timedemo", cmd_timedemo, "Plays a demo as fast as possible and reports the frame rate: timedemo <name>");
     static grim::ConCommand stopdemo_cmd("stopdemo", cmd_stopdemo, "Stops demo playback");
     sv_set_demo_viewer(&demo_viewer);
 }
@@ -386,7 +388,8 @@ void demo_update(f64 dt, bool paused) {
             capture(s);
             continue;
         }
-        if (step == DemoPlayback::Step::Error) grim::log_error("demo %s: %s", s.name.c_str(), s.play.error().error().message);
+        if (step == DemoPlayback::Step::Error)
+            grim::log_error("demo %s: %s", s.name.c_str(), s.play.error().error().message);
         finish(s);
         break;
     }

@@ -500,7 +500,8 @@ TEST_CASE("map property: leafs_in_bounds is conservative and bounds_visible_from
             for (int s = 0; s < 24; ++s) {
                 Vec3 p;
                 if (s < 8) {
-                    p = Vec3((s & 1) ? b.maxs.x : b.mins.x, (s & 2) ? b.maxs.y : b.mins.y, (s & 4) ? b.maxs.z : b.mins.z);
+                    p = Vec3((s & 1) ? b.maxs.x : b.mins.x, (s & 2) ? b.maxs.y : b.mins.y,
+                             (s & 4) ? b.maxs.z : b.mins.z);
                 } else {
                     p = random_in(rng, b);
                 }

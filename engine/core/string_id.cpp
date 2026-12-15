@@ -53,8 +53,8 @@ void register_name(std::string_view text, u64 hash) {
         if (!e.text) break;
         if (e.hash == hash) {
             if (std::strlen(e.text) != text.size() || std::memcmp(e.text, text.data(), text.size()) != 0) {
-                log_error("StringId collision: '%s' and '%.*s' both hash to %016llx", e.text, static_cast<int>(text.size()),
-                          text.data(), static_cast<unsigned long long>(hash));
+                log_error("StringId collision: '%s' and '%.*s' both hash to %016llx", e.text,
+                          static_cast<int>(text.size()), text.data(), static_cast<unsigned long long>(hash));
             }
             return;
         }

@@ -36,6 +36,7 @@
 #include "apps/spellstrike/app_binds.h"
 #include "apps/spellstrike/app_console.h"
 #include "apps/spellstrike/app_scene.h"
+#include "engine/audio/audio.h"
 #include "engine/core/cmd.h"
 #include "engine/core/cmdline.h"
 #include "engine/core/cvar.h"
@@ -45,7 +46,6 @@
 #include "engine/core/string_util.h"
 #include "engine/core/time.h"
 #include "engine/fs/fs.h"
-#include "engine/audio/audio.h"
 #include "engine/platform/platform.h"
 #include "engine/render/font.h"
 #include "engine/render/render.h"
@@ -128,7 +128,7 @@ WindowMode window_mode_from_cvar() {
 }
 
 struct FrameTimes {
-    i32 target = 0;       // -benchframes
+    i32 target = 0;  // -benchframes
     i32 warmup = 30;
     i32 recorded = 0;
     f64 sum = 0.0;
@@ -153,10 +153,11 @@ void bench_record(FrameTimes& b, f64 ms) {
         const i32 k = b.target - 1 - b.target / 100;
         std::nth_element(b.samples, b.samples + k, b.samples + b.target);
         const f64 avg = b.sum / b.target;
-        log_info("benchframes: %d frames at %dx%d (vsync %s, fps_max %d): avg %.3f ms (%.1f fps), min %.3f, max %.3f, "
-                 "p99 %.3f ms",
-                 b.target, render_width(), render_height(), r_vsync.b() ? "on" : "off", fps_max.i(), avg,
-                 avg > 0.0 ? 1000.0 / avg : 0.0, b.min_ms, b.max_ms, b.samples[k]);
+        log_info(
+            "benchframes: %d frames at %dx%d (vsync %s, fps_max %d): avg %.3f ms (%.1f fps), min %.3f, max %.3f, "
+            "p99 %.3f ms",
+            b.target, render_width(), render_height(), r_vsync.b() ? "on" : "off", fps_max.i(), avg,
+            avg > 0.0 ? 1000.0 / avg : 0.0, b.min_ms, b.max_ms, b.samples[k]);
         g_quit = true;
     }
 }

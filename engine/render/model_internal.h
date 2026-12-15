@@ -14,7 +14,7 @@ struct RenderFrame;
 namespace grim::model_detail {
 
 struct MeshRange {
-    u32 first_index = 0;   // into the model's (rebased) index buffer
+    u32 first_index = 0;  // into the model's (rebased) index buffer
     u32 index_count = 0;
 };
 
@@ -22,15 +22,15 @@ struct ShadowCaster {
     sg_buffer vertex_buffer{};
     sg_buffer index_buffer{};
     bool index32 = false;
-    const MeshRange* meshes = nullptr;   // meshes of the selected LOD
+    const MeshRange* meshes = nullptr;  // meshes of the selected LOD
     u32 mesh_count = 0;
-    Vec4 world[3];                       // object -> world rows
+    Vec4 world[3];  // object -> world rows
     Vec4 pos_scale;
     Vec4 pos_offset;
-    const Vec4* bones = nullptr;         // 144 rows (48 bones x 3)
-    Vec3 origin;                         // instance origin (translation)
-    f32 radius = 16.0f;                  // horizontal radius of the world bounds
-    Vec3 light_dir;                      // light grid direction (toward the light)
+    const Vec4* bones = nullptr;  // 144 rows (48 bones x 3)
+    Vec3 origin;                  // instance origin (translation)
+    f32 radius = 16.0f;           // horizontal radius of the world bounds
+    Vec3 light_dir;               // light grid direction (toward the light)
     bool mirrored = false;
 };
 

@@ -12,7 +12,8 @@ std::vector<double> floats_of(const std::string& text, const char* what) {
     std::vector<double> out;
     for (std::string_view part : split_ws(text)) {
         double v = 0;
-        if (!parse_double(part, &v)) fail("malformed number '%.*s' in %s", static_cast<int>(part.size()), part.data(), what);
+        if (!parse_double(part, &v))
+            fail("malformed number '%.*s' in %s", static_cast<int>(part.size()), part.data(), what);
         out.push_back(v);
     }
     return out;
@@ -36,8 +37,8 @@ void put_u32(std::vector<u8>& out, u32 v) {
 void validate_texture_name(std::string_view name) {
     if (name.empty()) fail("empty texture name");
     if (name.size() > kMaxTextureName) {
-        fail("texture name '%.*s' is longer than %zu characters (bridge rule)", static_cast<int>(name.size()), name.data(),
-             kMaxTextureName);
+        fail("texture name '%.*s' is longer than %zu characters (bridge rule)", static_cast<int>(name.size()),
+             name.data(), kMaxTextureName);
     }
     for (char c : name) {
         if (c == ' ' || c == '\t' || (c >= 'A' && c <= 'Z') || static_cast<unsigned char>(c) < 32 || c == '"') {
@@ -49,7 +50,8 @@ void validate_texture_name(std::string_view name) {
 
 TranslateResult translate_for_ericw(MapFile& map, const MaterialDb& materials) {
     TranslateResult r;
-    if (map.entities.empty() || map.entities[0].classname() != "worldspawn") fail("the first entity must be worldspawn");
+    if (map.entities.empty() || map.entities[0].classname() != "worldspawn")
+        fail("the first entity must be worldspawn");
     MapEntity& world = map.entities[0];
     world.remove("wad");
     world.set("_wad", kBridgeWadName);
@@ -82,8 +84,10 @@ TranslateResult translate_for_ericw(MapFile& map, const MaterialDb& materials) {
         } else {
             const std::string a = e.get("angle", "0");
             const std::string p = e.get("pitch", "-90");
-            if (!a.empty() && !parse_double(a, &yaw)) fail("light_environment \"angle\" is not a number (line %d)", e.line);
-            if (!p.empty() && !parse_double(p, &pitch)) fail("light_environment \"pitch\" is not a number (line %d)", e.line);
+            if (!a.empty() && !parse_double(a, &yaw))
+                fail("light_environment \"angle\" is not a number (line %d)", e.line);
+            if (!p.empty() && !parse_double(p, &pitch))
+                fail("light_environment \"pitch\" is not a number (line %d)", e.line);
         }
         world.set("_sunlight", fmt_num(intensity));
         world.set("_sun_mangle", fmt_num(yaw) + " " + fmt_num(pitch) + " 0");

@@ -15,7 +15,7 @@ namespace {
 // the nominal distances 250 / 500 / 1000 / 2000 / 3000 u.
 struct Expect {
     f32 distance;
-    u32 chest[3];    // none, ward, ward + hood
+    u32 chest[3];  // none, ward, ward + hood
     u32 stomach[3];
     u32 head[3];
 };

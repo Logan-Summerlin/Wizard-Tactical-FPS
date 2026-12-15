@@ -50,7 +50,7 @@ struct ViewModel {
     ModelHandle handle;
     i32 clip = -1;
     f32 time = 0.0f;
-    bool one_shot = false;    // play `clip` once, then return to idle
+    bool one_shot = false;  // play `clip` once, then return to idle
     bool mirror = false;
 };
 
@@ -59,7 +59,7 @@ struct MvModel {
     Vec3 origin;
     f32 yaw = 0.0f;
     f32 scale = 1.0f;
-    i32 clip = -1;            // -1 = bind pose
+    i32 clip = -1;  // -1 = bind pose
     f32 time = 0.0f;
     Vec4 team;
     i32 lod = -1;
@@ -95,7 +95,7 @@ struct State {
     MvModel models[kMaxModels];
     u32 model_count = 0;
     ViewModel vm;
-    Vec4 team;                // applied to new models
+    Vec4 team;  // applied to new models
     i32 lod = -1;
     bool paused = false;
     f32 time_scale = 1.0f;
@@ -372,7 +372,8 @@ void cmd_fx(const CmdArgs& a) {
     }
     FxSpawnParams p = params_at_crosshair();
     if (a.argc() > 2) parse_f32(a.argv(2), &p.scale);
-    if (str_iequal(a.argv(1), "storm_bolt") || str_iequal(a.argv(1), "hex_bolt") || str_iequal(a.argv(1), "arcane_bolt")) {
+    if (str_iequal(a.argv(1), "storm_bolt") || str_iequal(a.argv(1), "hex_bolt") ||
+        str_iequal(a.argv(1), "arcane_bolt")) {
         p.origin = staff_tip(true);
         p.has_end = true;
     }
@@ -433,7 +434,7 @@ void cmd_vm_anim(const CmdArgs& a) {
     s.vm.one_shot = s.vm.clip >= 0 && !m->anim_loops(static_cast<u32>(s.vm.clip));
     if (a.argc() > 2) {
         parse_f32(a.argv(2), &s.vm.time);
-        s.vm.one_shot = false;   // frozen pose for screenshots
+        s.vm.one_shot = false;  // frozen pose for screenshots
         s.paused = true;
     }
 }
@@ -523,7 +524,8 @@ void cmd_props(const CmdArgs& a) {
     Vec3 right;
     angle_vectors(Angles(0.0f, s.angles.yaw, 0.0f), nullptr, &right, nullptr);
     for (i32 i = -2; i <= 2; ++i) {
-        MvModel* m = add_model("props/crate", base + right * (static_cast<f32>(i) * 48.0f), s.angles.yaw + static_cast<f32>(i) * 17.0f);
+        MvModel* m = add_model("props/crate", base + right * (static_cast<f32>(i) * 48.0f),
+                               s.angles.yaw + static_cast<f32>(i) * 17.0f);
         GRIM_UNUSED(m);
     }
     add_model("props/torch", base + right * -150.0f + Vec3(0, 0, 48.0f), s.angles.yaw + 180.0f);
@@ -567,7 +569,8 @@ void cmd_debug(const CmdArgs& a) {
     scene_print_stats();
     for (u32 i = 0; i < s.glow_count; ++i) {
         const Vec3 o = s.glows[i].origin;
-        log_info("env_glow %u at %.0f %.0f %.0f visible %d", i, o.x, o.y, o.z, render_scene_visible(s.origin, o) ? 1 : 0);
+        log_info("env_glow %u at %.0f %.0f %.0f visible %d", i, o.x, o.y, o.z,
+                 render_scene_visible(s.origin, o) ? 1 : 0);
     }
     for (u32 i = 0; i < s.model_count; ++i) {
         const MvModel& m = s.models[i];
@@ -582,11 +585,12 @@ void cmd_debug(const CmdArgs& a) {
         Mat4 ms[kMaxBones];
         SkinMatrix sk[kMaxBones];
         compute_model_space(*md, pose, std::span<Mat4>(ms, md->bone_count()));
-        compute_skin_matrices(*md, std::span<const Mat4>(ms, md->bone_count()), std::span<SkinMatrix>(sk, md->bone_count()));
+        compute_skin_matrices(*md, std::span<const Mat4>(ms, md->bone_count()),
+                              std::span<SkinMatrix>(sk, md->bone_count()));
         const u32 b = md->bone_count() > 6 ? 6 : 0;
         log_info("  bone %u (%s): %.3f %.3f %.3f %.3f | %.3f %.3f %.3f %.3f | %.3f %.3f %.3f %.3f", b, md->bone_name(b),
-                 sk[b].m[0], sk[b].m[1], sk[b].m[2], sk[b].m[3], sk[b].m[4], sk[b].m[5], sk[b].m[6], sk[b].m[7], sk[b].m[8],
-                 sk[b].m[9], sk[b].m[10], sk[b].m[11]);
+                 sk[b].m[0], sk[b].m[1], sk[b].m[2], sk[b].m[3], sk[b].m[4], sk[b].m[5], sk[b].m[6], sk[b].m[7],
+                 sk[b].m[8], sk[b].m[9], sk[b].m[10], sk[b].m[11]);
     }
 }
 
@@ -599,12 +603,15 @@ ConCommand mv_model_cmd("mv_model", cmd_model, "mv_model <name> [count]: spawns 
 ConCommand mv_anim_cmd("mv_anim", cmd_anim, "mv_anim <clip|index|bind> [all]: animation of the last (or all) models");
 ConCommand mv_time_cmd("mv_time", cmd_time, "mv_time <t>: freezes every animation at time t");
 ConCommand mv_play_cmd("mv_play", cmd_play, "Resumes animations");
-ConCommand mv_team_cmd("mv_team", cmd_team, "mv_team ember|azure|none|<r g b> [all|last]: team colour of new (and all / the last) models");
-ConCommand mv_lod_cmd("mv_lod", cmd_lod, "mv_lod <n|-1> [all|last]: LOD of new (and all / the last) models (-1 = automatic)");
+ConCommand mv_team_cmd("mv_team", cmd_team,
+                       "mv_team ember|azure|none|<r g b> [all|last]: team colour of new (and all / the last) models");
+ConCommand mv_lod_cmd("mv_lod", cmd_lod,
+                      "mv_lod <n|-1> [all|last]: LOD of new (and all / the last) models (-1 = automatic)");
 ConCommand mv_fx_cmd("mv_fx", cmd_fx, "mv_fx <effect> [scale]: spawns an effect at the crosshair");
 ConCommand mv_fx_loop_cmd("mv_fx_loop", cmd_fx_loop, "mv_fx_loop <effect> <interval>: respawns an effect");
 ConCommand mv_beam_cmd("mv_beam", cmd_beam, "mv_beam [effect]: lightning from left to right in front of the camera");
-ConCommand mv_viewmodel_cmd("mv_viewmodel", cmd_viewmodel, "mv_viewmodel <name|none> [clip] [left]: first-person model");
+ConCommand mv_viewmodel_cmd("mv_viewmodel", cmd_viewmodel,
+                            "mv_viewmodel <name|none> [clip] [left]: first-person model");
 ConCommand mv_vm_anim_cmd("mv_vm_anim", cmd_vm_anim, "mv_vm_anim <clip> [t]: viewmodel clip (t freezes)");
 ConCommand mv_fireball_cmd("mv_fireball", cmd_fireball, "Casts a Fireball (projectile + explosion on impact)");
 ConCommand mv_storm_cmd("mv_storm", cmd_storm, "Casts a Stormcaller bolt at the crosshair");
@@ -680,7 +687,8 @@ void stress_particles() {
         const f32 r = s.rng.range_f32(0.0f, 300.0f);
         p.origin = s.stress_center + Vec3(std::cos(a) * r, std::sin(a) * r, s.rng.range_f32(0.0f, 40.0f));
         p.sort_origin = s.stress_center;
-        p.velocity = Vec3(s.rng.range_f32(-60.0f, 60.0f), s.rng.range_f32(-60.0f, 60.0f), s.rng.range_f32(80.0f, 260.0f));
+        p.velocity =
+            Vec3(s.rng.range_f32(-60.0f, 60.0f), s.rng.range_f32(-60.0f, 60.0f), s.rng.range_f32(80.0f, 260.0f));
         p.life = s.rng.range_f32(1.0f, 2.5f);
         p.gravity = 0.3f;
         const bool puff = (i & 7) == 0;
@@ -701,8 +709,9 @@ void draw_hud() {
     const SceneStats& ss = render_scene_stats();
     char line[256];
     draw2d_set_canvas_native();
-    str_format(line, sizeof(line), "modelview  pos %.0f %.0f %.0f  ang %.0f %.0f  models %u  fx %u  particles %u  decals %u",
-               s.origin.x, s.origin.y, s.origin.z, s.angles.pitch, s.angles.yaw, s.model_count, fx_active_count(),
+    str_format(line, sizeof(line),
+               "modelview  pos %.0f %.0f %.0f  ang %.0f %.0f  models %u  fx %u  particles %u  decals %u", s.origin.x,
+               s.origin.y, s.origin.z, s.angles.pitch, s.angles.yaw, s.model_count, fx_active_count(),
                ss.particles_alive, ss.decals);
     draw2d_text(font, 8.0f, 8.0f, line, rgba8(230, 230, 200), 1.0f, TEXT_SHADOW);
     draw2d_text(font, 8.0f, 8.0f + font_line_height(font, 1.0f),
@@ -724,7 +733,8 @@ bool scene_init(const char* map_name) {
             log_error("modelview: %s", blob.error().message);
             return false;
         }
-        if (Status st_load = s.map.load(Span<const u8>(blob.value().data(), blob.value().size()), MemTag::Map, map_name);
+        if (Status st_load =
+                s.map.load(Span<const u8>(blob.value().data(), blob.value().size()), MemTag::Map, map_name);
             !st_load) {
             log_error("modelview: %s", st_load.error().message);
             return false;
@@ -764,14 +774,16 @@ bool scene_init(const char* map_name) {
                     const Vec3 c = s.entities.value_vec3(i, "rendercolor", Vec3(255.0f, 255.0f, 255.0f)) / 255.0f;
                     g.desc.color = Vec4(c, s.entities.value_f32(i, "renderamt", 200.0f) / 255.0f);
                     const SpriteDef* sd = sprite_def(g.desc.sprite);
-                    g.desc.size = (sd ? static_cast<f32>(sd->frame_width) : 64.0f) * s.entities.value_f32(i, "scale", 1.0f);
+                    g.desc.size =
+                        (sd ? static_cast<f32>(sd->frame_width) : 64.0f) * s.entities.value_f32(i, "scale", 1.0f);
                     g.desc.fade_distance = s.entities.value_f32(i, "fade_distance", 2048.0f);
                     g.desc.min_pixels = 2.0f;
                 }
             }
         }
-        log_info("modelview: map %s loaded (%u faces, %s, %u env_glow)", map_name, static_cast<u32>(s.map.faces().size()),
-                 s.world_loaded ? "world renderer" : "no world renderer", s.glow_count);
+        log_info("modelview: map %s loaded (%u faces, %s, %u env_glow)", map_name,
+                 static_cast<u32>(s.map.faces().size()), s.world_loaded ? "world renderer" : "no world renderer",
+                 s.glow_count);
     }
     return true;
 }
@@ -829,7 +841,8 @@ void scene_frame(f32 dt, f64 now) {
     RenderView& v = s.view;
     v.origin = s.origin;
     v.angles = s.angles;
-    const f32 aspect = render_height() > 0 ? static_cast<f32>(render_width()) / static_cast<f32>(render_height()) : 1.0f;
+    const f32 aspect =
+        render_height() > 0 ? static_cast<f32>(render_width()) / static_cast<f32>(render_height()) : 1.0f;
     v.fov_x_deg = render_fov_x(mv_fov.f(), aspect);
     render_view_compute(&v, render_width(), render_height(), render_depth_zero_to_one());
     render_set_view(v);
@@ -855,7 +868,8 @@ void scene_frame(f32 dt, f64 now) {
         inst.flags = m.flags;
         if (md->skinned()) {
             pose_set_bind(*md, pose);
-            if (m.clip >= 0) sample_anim(*md, static_cast<u32>(m.clip), m.time, md->anim_loops(static_cast<u32>(m.clip)), pose);
+            if (m.clip >= 0)
+                sample_anim(*md, static_cast<u32>(m.clip), m.time, md->anim_loops(static_cast<u32>(m.clip)), pose);
             compute_model_space(*md, pose, std::span<Mat4>(model_space, md->bone_count()));
             compute_skin_matrices(*md, std::span<const Mat4>(model_space, md->bone_count()),
                                   std::span<SkinMatrix>(skin, md->bone_count()));
@@ -882,7 +896,8 @@ void scene_frame(f32 dt, f64 now) {
             if (md->skinned()) {
                 pose_set_bind(*md, pose);
                 if (s.vm.clip >= 0) {
-                    sample_anim(*md, static_cast<u32>(s.vm.clip), s.vm.time, md->anim_loops(static_cast<u32>(s.vm.clip)), pose);
+                    sample_anim(*md, static_cast<u32>(s.vm.clip), s.vm.time,
+                                md->anim_loops(static_cast<u32>(s.vm.clip)), pose);
                 }
                 compute_model_space(*md, pose, std::span<Mat4>(model_space, md->bone_count()));
                 compute_skin_matrices(*md, std::span<const Mat4>(model_space, md->bone_count()),
@@ -932,7 +947,8 @@ void scene_setup_stress() {
         const f32 x = static_cast<f32>(i % 8) - 3.5f;
         const u32 row = i / 8;
         const f32 y = static_cast<f32>(row);
-        MvModel* m = add_model("characters/blockout", base + right * (x * 64.0f) + fwd * (y * 80.0f), s.angles.yaw + 180.0f);
+        MvModel* m =
+            add_model("characters/blockout", base + right * (x * 64.0f) + fwd * (y * 80.0f), s.angles.yaw + 180.0f);
         if (!m) break;
         const Model* md = model_data(m->handle);
         m->clip = md ? md->find_anim(i % 3 == 0 ? "run" : (i % 3 == 1 ? "walk" : "idle")) : -1;
@@ -952,17 +968,19 @@ void scene_setup_stress() {
         l.interval = 0.1f;
         l.timer = static_cast<f32>(i) * 0.005f;
     }
-    log_info("modelview: stress scene: %u models, %u beam loops, particle fountain of ~4000", s.model_count, s.loop_count);
+    log_info("modelview: stress scene: %u models, %u beam loops, particle fountain of ~4000", s.model_count,
+             s.loop_count);
 }
 
 void scene_print_stats() {
     const SceneStats& ss = render_scene_stats();
     const RenderStats& rs = render_stats_last();
-    log_info("stats: draws %u tris %u | models %u (draws %u, tris %u, props %u, culled %u) | particles %u alive %u | "
-             "beams %u trails %u decals %u glows %u fx %u shadows %u | fx quads %u batches %u | dlights %u",
-             rs.draw_calls, rs.triangles, ss.models, ss.model_draws, ss.model_tris, ss.props, ss.culled, ss.particles,
-             ss.particles_alive, ss.beams, ss.trails, ss.decals, ss.glows, ss.effects, ss.shadows, ss.quads, ss.batches,
-             rs.dlights);
+    log_info(
+        "stats: draws %u tris %u | models %u (draws %u, tris %u, props %u, culled %u) | particles %u alive %u | "
+        "beams %u trails %u decals %u glows %u fx %u shadows %u | fx quads %u batches %u | dlights %u",
+        rs.draw_calls, rs.triangles, ss.models, ss.model_draws, ss.model_tris, ss.props, ss.culled, ss.particles,
+        ss.particles_alive, ss.beams, ss.trails, ss.decals, ss.glows, ss.effects, ss.shadows, ss.quads, ss.batches,
+        rs.dlights);
 }
 
 const RenderView& scene_view() { return st().view; }

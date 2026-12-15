@@ -16,7 +16,7 @@ constexpr f64 kGlowEvictSeconds = 2.0;
 constexpr u32 kMaxProbe = 64;
 
 struct GlowEntry {
-    u32 id = 0;         // 0 = never used
+    u32 id = 0;  // 0 = never used
     f32 fade = 0.0f;
     f32 target = 1.0f;
     f64 last_seen = -1e9;
@@ -135,7 +135,7 @@ void build_glows(const Camera& cam) {
     u32 drawn = 0;
     const f32 dt = cam.dt > 0.0f ? cam.dt : 0.0f;
     for (u32 n = 0; n < s.count; ++n) {
-        const GlowDesc& g = s.glows[(n + s.trace_cursor) % s.count];   // rotate who gets the trace budget
+        const GlowDesc& g = s.glows[(n + s.trace_cursor) % s.count];  // rotate who gets the trace budget
         const bool vm = (g.flags & GLOW_VIEWMODEL) != 0;
         const f32 z = cam.depth(g.origin);
         if (!vm && z < 1.0f) continue;
@@ -177,8 +177,8 @@ void build_glows(const Camera& cam) {
         Vec2 uv0, uv1;
         sprite_frame_uv(*def, 0, &uv0, &uv1);
         const Vec4 c(g.color.x, g.color.y, g.color.z, alpha);
-        add_billboard(vm ? Layer::Viewmodel : Layer::Glow, Blend::Additive, def->texture_handle, 0.0f, cam, g.origin, half,
-                      half, g.rotation * kDegToRad, uv0, uv1, c);
+        add_billboard(vm ? Layer::Viewmodel : Layer::Glow, Blend::Additive, def->texture_handle, 0.0f, cam, g.origin,
+                      half, half, g.rotation * kDegToRad, uv0, uv1, c);
         ++drawn;
     }
     s.trace_cursor = s.count > 0 ? (s.trace_cursor + traces) % s.count : 0;

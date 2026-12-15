@@ -13,21 +13,18 @@ namespace {
 
 // Standing layout relative to the hull centre (z in -36..36).
 struct LayoutBox {
-    f32 forward;     // centre offset along the facing direction
-    f32 left;        // centre offset to the character's left
-    f32 half_fwd;    // half extent along the facing direction
-    f32 half_left;   // half extent sideways
-    f32 z0, z1;      // standing z range
+    f32 forward;    // centre offset along the facing direction
+    f32 left;       // centre offset to the character's left
+    f32 half_fwd;   // half extent along the facing direction
+    f32 half_left;  // half extent sideways
+    f32 z0, z1;     // standing z range
     u8 group;
 };
 
 constexpr LayoutBox kLayout[kMaxCharacterHitboxes] = {
-    {0.0f, 0.0f, 6.0f, 6.0f, 23.0f, 36.0f, kHitHead},
-    {0.0f, 0.0f, 8.0f, 9.0f, 6.0f, 23.0f, kHitChest},
-    {0.0f, 13.0f, 4.0f, 4.0f, 0.0f, 22.0f, kHitArm},
-    {0.0f, -13.0f, 4.0f, 4.0f, 0.0f, 22.0f, kHitArm},
-    {0.0f, 0.0f, 8.0f, 8.0f, -6.0f, 6.0f, kHitStomach},
-    {0.0f, 0.0f, 8.0f, 8.0f, -36.0f, -6.0f, kHitLeg},
+    {0.0f, 0.0f, 6.0f, 6.0f, 23.0f, 36.0f, kHitHead},   {0.0f, 0.0f, 8.0f, 9.0f, 6.0f, 23.0f, kHitChest},
+    {0.0f, 13.0f, 4.0f, 4.0f, 0.0f, 22.0f, kHitArm},    {0.0f, -13.0f, 4.0f, 4.0f, 0.0f, 22.0f, kHitArm},
+    {0.0f, 0.0f, 8.0f, 8.0f, -6.0f, 6.0f, kHitStomach}, {0.0f, 0.0f, 8.0f, 8.0f, -36.0f, -6.0f, kHitLeg},
 };
 
 constexpr f32 kStandHeight = 72.0f;
@@ -135,7 +132,8 @@ grim::Status CharacterHitboxModel::load_from_model(const grim::Model& model) {
     }
     static constexpr const char* kClips[kHitboxPoseCount] = {"idle", "run", "crouch_idle"};
     grim::Pose* pose = grim::mem_new<grim::Pose>(grim::MemTag::Temp);
-    grim::Mat4* bones = static_cast<grim::Mat4*>(grim::mem_alloc(sizeof(grim::Mat4) * grim::kMaxBones, 16, grim::MemTag::Temp));
+    grim::Mat4* bones =
+        static_cast<grim::Mat4*>(grim::mem_alloc(sizeof(grim::Mat4) * grim::kMaxBones, 16, grim::MemTag::Temp));
     grim::HitboxObb obbs[kMaxModelHitboxes];
     const u32 nb = model.bone_count();
     for (u32 p = 0; p < kHitboxPoseCount; ++p) {
@@ -167,9 +165,9 @@ u64 CharacterHitboxModel::hash() const {
     for (u32 p = 0; p < kHitboxPoseCount; ++p) {
         for (u32 i = 0; i < count_; ++i) {
             const ModelHitbox& m = boxes_[p][i];
-            const f32 v[15] = {m.center.x,     m.center.y,     m.center.z,     m.axes[0].x,   m.axes[0].y,
-                               m.axes[0].z,    m.axes[1].x,    m.axes[1].y,    m.axes[1].z,   m.axes[2].x,
-                               m.axes[2].y,    m.axes[2].z,    m.half_extents.x, m.half_extents.y, m.half_extents.z};
+            const f32 v[15] = {m.center.x,  m.center.y,  m.center.z,       m.axes[0].x,      m.axes[0].y,
+                               m.axes[0].z, m.axes[1].x, m.axes[1].y,      m.axes[1].z,      m.axes[2].x,
+                               m.axes[2].y, m.axes[2].z, m.half_extents.x, m.half_extents.y, m.half_extents.z};
             h.update(v, sizeof(v));
             h.update(&m.group, 1);
         }
@@ -213,7 +211,8 @@ bool trace_hitbox_set(Vec3 start, Vec3 end, const CharacterHitboxSet& set, f32 i
     const f32 grow = inflate > 0.0f ? inflate : 0.0f;
     // Broad phase against the bounds of every box.
     f32 tb = 0.0f;
-    if (!grim::ray_vs_aabb(start, delta, 1.0f, set.mins - Vec3(grow), set.maxs + Vec3(grow), &tb, nullptr)) return false;
+    if (!grim::ray_vs_aabb(start, delta, 1.0f, set.mins - Vec3(grow), set.maxs + Vec3(grow), &tb, nullptr))
+        return false;
     bool found = false;
     HitboxHit best;
     for (u32 i = 0; i < set.count && i < kMaxModelHitboxes; ++i) {

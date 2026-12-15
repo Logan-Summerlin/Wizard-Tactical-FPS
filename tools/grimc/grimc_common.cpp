@@ -78,7 +78,8 @@ std::vector<u8> read_file(const fs::path& path) {
     if (size < 0) fail("cannot read '%s'", path.string().c_str());
     in.seekg(0, std::ios::beg);
     std::vector<u8> data(static_cast<size_t>(size));
-    if (size > 0 && !in.read(reinterpret_cast<char*>(data.data()), size)) fail("cannot read '%s'", path.string().c_str());
+    if (size > 0 && !in.read(reinterpret_cast<char*>(data.data()), size))
+        fail("cannot read '%s'", path.string().c_str());
     return data;
 }
 

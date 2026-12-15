@@ -31,7 +31,7 @@ struct CompState {
     TrailHandle trail;
     bool started = false;
     bool done = false;
-    f32 rotation = 0.0f;     // degrees, random_rotation
+    f32 rotation = 0.0f;  // degrees, random_rotation
 };
 
 struct Instance {
@@ -39,13 +39,13 @@ struct Instance {
     u32 generation = 0;
     bool used = false;
     bool stopping = false;
-    bool updated = false;    // first fx_update ran (age starts advancing after it)
+    bool updated = false;  // first fx_update ran (age starts advancing after it)
     f32 age = 0.0f;
     f32 stop_age = 0.0f;
     u64 order = 0;
     u32 seed = 0;
     FxSpawnParams params;
-    Vec3 start;     // beam start (fx_set_endpoints) = origin by default
+    Vec3 start;  // beam start (fx_set_endpoints) = origin by default
     CompState comps[kMaxFxComponentsPerEffect];
 };
 
@@ -57,14 +57,14 @@ struct Shake {
 
 struct FxState {
     bool initialized = false;
-    Instance* instances = nullptr;   // kMaxFxInstances
+    Instance* instances = nullptr;  // kMaxFxInstances
     u32 next_generation = 1;
     u64 spawn_counter = 0;
     u32 seed_counter = 0x1234567u;
     u32 active = 0;
     Rng rng{0xF00DFACEull, 7};
     FxSoundEvent sounds[kMaxFxSoundEvents];
-    u32 sound_head = 0;    // oldest
+    u32 sound_head = 0;  // oldest
     u32 sound_count = 0;
     Shake shakes[kMaxShakesPerFrame];
     u32 shake_count = 0;
@@ -103,7 +103,7 @@ void free_instance(Instance& inst, bool destroy_trails) {
 
 void push_sound(const char* sound, Vec3 origin, i32 owner, FxId id) {
     FxState& s = fs();
-    if (s.sound_count == kMaxFxSoundEvents) {   // drop the oldest
+    if (s.sound_count == kMaxFxSoundEvents) {  // drop the oldest
         s.sound_head = (s.sound_head + 1) % kMaxFxSoundEvents;
         --s.sound_count;
     }
@@ -153,7 +153,8 @@ Vec3 axis_vector(const FxComponentDef& d, const Instance& inst, Rng& rng) {
 
 Vec3 component_origin(const FxComponentDef& d, const Instance& inst) {
     const f32 sc = d.scale_with_spawn ? inst.params.scale : 1.0f;
-    return inst.params.origin + d.offset * sc + normalize_or(inst.params.normal, Vec3(0.0f, 0.0f, 1.0f)) * (d.normal_offset * sc) +
+    return inst.params.origin + d.offset * sc +
+           normalize_or(inst.params.normal, Vec3(0.0f, 0.0f, 1.0f)) * (d.normal_offset * sc) +
            normalize_or(inst.params.direction, Vec3(1.0f, 0.0f, 0.0f)) * (d.direction_offset * sc);
 }
 
@@ -190,7 +191,8 @@ void emit_particles(const FxComponentDef& d, const Instance& inst, u32 count, Ve
             case FxShape::Sphere: p += random_unit(rng) * (d.radius * sc * std::cbrt(rng.next_f32())); break;
             case FxShape::Box:
                 p += Vec3(rng.range_f32(-d.extents.x, d.extents.x), rng.range_f32(-d.extents.y, d.extents.y),
-                          rng.range_f32(-d.extents.z, d.extents.z)) * sc;
+                          rng.range_f32(-d.extents.z, d.extents.z)) *
+                     sc;
                 break;
             case FxShape::Cone: {
                 Vec3 u, v;
@@ -203,7 +205,8 @@ void emit_particles(const FxComponentDef& d, const Instance& inst, u32 count, Ve
         }
         const Vec3 axis = axis_vector(d, inst, rng);
         const Vec3 dir = d.axis == FxAxis::Random ? axis : random_in_cone(rng, axis, d.cone_angle);
-        const f32 speed = rng.range_f32(d.speed_min, d.speed_max > d.speed_min ? d.speed_max : d.speed_min + 1e-6f) * sc;
+        const f32 speed =
+            rng.range_f32(d.speed_min, d.speed_max > d.speed_min ? d.speed_max : d.speed_min + 1e-6f) * sc;
         ParticleSpawn ps;
         ps.origin = p;
         ps.velocity = dir * speed + inst.params.velocity * d.inherit_velocity;
@@ -309,8 +312,9 @@ bool update_component(Instance& inst, u32 index, const FxComponentDef& d, f32 lo
         case FxComponentType::Beam: {
             BeamDesc b;
             b.start = inst.start + (origin - inst.params.origin);
-            b.end = inst.params.has_end ? inst.params.end
-                                        : b.start + normalize_or(inst.params.direction, Vec3(1.0f, 0.0f, 0.0f)) * 512.0f;
+            b.end = inst.params.has_end
+                        ? inst.params.end
+                        : b.start + normalize_or(inst.params.direction, Vec3(1.0f, 0.0f, 0.0f)) * 512.0f;
             b.sprite = d.sprite;
             b.width = d.width * sc;
             b.color = Vec4(component_color(d, inst, t), component_alpha(d, inst, t) * fade * pulse(d, inst.age));
@@ -393,12 +397,14 @@ bool update_component(Instance& inst, u32 index, const FxComponentDef& d, f32 lo
         }
         case FxComponentType::Shake: {
             if (s.shake_count < kMaxShakesPerFrame && d.amplitude > 0.0f) {
-                s.shakes[s.shake_count++] = Shake{origin, d.amplitude * (1.0f - t) * fade, d.radius > 0.0f ? d.radius : 512.0f};
+                s.shakes[s.shake_count++] =
+                    Shake{origin, d.amplitude * (1.0f - t) * fade, d.radius > 0.0f ? d.radius : 512.0f};
             }
             return true;
         }
         case FxComponentType::Sound: {
-            if (first && !(spawn_flags & FX_SPAWN_NO_SOUND)) push_sound(d.sound, origin, inst.params.owner_key, inst.def);
+            if (first && !(spawn_flags & FX_SPAWN_NO_SOUND))
+                push_sound(d.sound, origin, inst.params.owner_key, inst.def);
             return false;
         }
         case FxComponentType::Count: break;

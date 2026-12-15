@@ -99,8 +99,8 @@ enum Key : u16 {
     KEY_KP_DOWNARROW,   // 2
     KEY_KP_PGDN,        // 3
     KEY_KP_ENTER,
-    KEY_KP_INS,         // 0
-    KEY_KP_DEL,         // .
+    KEY_KP_INS,  // 0
+    KEY_KP_DEL,  // .
     KEY_KP_SLASH,
     KEY_KP_MINUS,
     KEY_KP_PLUS,

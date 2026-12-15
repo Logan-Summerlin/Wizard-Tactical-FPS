@@ -92,9 +92,9 @@ TEST_CASE("engine axes map to screen directions") {
 TEST_CASE("frustum and viewport") {
     const RenderView v = make_view(true);
     CHECK(v.frustum.test_point(Vec3(100.0f, 0.0f, 0.0f)));
-    CHECK_FALSE(v.frustum.test_point(Vec3(-100.0f, 0.0f, 0.0f)));  // behind
-    CHECK_FALSE(v.frustum.test_point(Vec3(2.0f, 0.0f, 0.0f)));     // before the near plane
-    CHECK_FALSE(v.frustum.test_point(Vec3(9000.0f, 0.0f, 0.0f)));  // beyond the far plane
+    CHECK_FALSE(v.frustum.test_point(Vec3(-100.0f, 0.0f, 0.0f)));   // behind
+    CHECK_FALSE(v.frustum.test_point(Vec3(2.0f, 0.0f, 0.0f)));      // before the near plane
+    CHECK_FALSE(v.frustum.test_point(Vec3(9000.0f, 0.0f, 0.0f)));   // beyond the far plane
     CHECK_FALSE(v.frustum.test_point(Vec3(100.0f, 0.0f, 500.0f)));  // above
     CHECK(v.pixels.width == 1280);
     CHECK(v.pixels.height == 720);

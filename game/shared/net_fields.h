@@ -67,26 +67,26 @@ enum class NetFieldKind : u8 {
 const char* net_field_kind_name(NetFieldKind kind);
 
 struct NetField {
-    const char* name;       // "origin.x" (diagnostics, cl_showerror)
-    u32 offset;             // byte offset in the struct
-    u8 size;                // field size in bytes: 1, 2 or 4
-    u8 bits;                // UInt/SInt/Fixed: wire bits (1..32); ignored otherwise
+    const char* name;  // "origin.x" (diagnostics, cl_showerror)
+    u32 offset;        // byte offset in the struct
+    u8 size;           // field size in bytes: 1, 2 or 4
+    u8 bits;           // UInt/SInt/Fixed: wire bits (1..32); ignored otherwise
     NetFieldKind kind;
-    f32 scale;              // Fixed: steps per unit (8 = 1/8 unit resolution)
+    f32 scale;  // Fixed: steps per unit (8 = 1/8 unit resolution)
 };
 
 struct NetFieldTable {
-    const char* name;       // "EntityState"
+    const char* name;  // "EntityState"
     const NetField* fields;
     u32 count;
-    u32 struct_size;        // sizeof the described struct
-    u32 lc_bits;            // bits of the "last changed" index (count fits)
+    u32 struct_size;  // sizeof the described struct
+    u32 lc_bits;      // bits of the "last changed" index (count fits)
 };
 
 // The built-in tables (static data, validated by net_fields_self_check()).
 const NetFieldTable& entity_state_fields();
 const NetFieldTable& player_state_fields();
-const NetFieldTable& game_event_fields();   // GameEvent without `tick` (written per tick group)
+const NetFieldTable& game_event_fields();  // GameEvent without `tick` (written per tick group)
 const NetFieldTable& usercmd_fields();
 
 // Validates every built-in table: offsets/sizes inside the struct, no field

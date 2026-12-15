@@ -68,10 +68,10 @@ using TouchFn = void (*)(GameWorld& world, EntityHandle self, EntityHandle other
 using UseFn = void (*)(GameWorld& world, EntityHandle self, EntityHandle activator);
 
 struct EntityFuncs {
-    ThinkFn think = nullptr;   // runs in step 5 when next_think <= tick (set EntityCore::next_think)
-    TouchFn touch = nullptr;   // a player touched this entity's volume/brush (step 4)
-    UseFn use = nullptr;       // +use, or fired as a target by name
-    void* user = nullptr;      // free for the owner of the entity
+    ThinkFn think = nullptr;  // runs in step 5 when next_think <= tick (set EntityCore::next_think)
+    TouchFn touch = nullptr;  // a player touched this entity's volume/brush (step 4)
+    UseFn use = nullptr;      // +use, or fired as a target by name
+    void* user = nullptr;     // free for the owner of the entity
 };
 
 // ---- Components -----------------------------------------------------------------------------
@@ -92,34 +92,34 @@ struct PlayerComponent {
     f32 health = 0.0f;
     f32 ward = 0.0f;
     bool has_hood = false;
-    u8 held_index = kNoHeldItem;          // inventory index
+    u8 held_index = kNoHeldItem;  // inventory index
     u8 last_held_index = kNoHeldItem;
     u8 inventory_count = 0;
-    u16 inventory[kMaxInventory] = {};    // ItemTable ids
-    u32 item_switch_tick = 0;             // deploy finishes (Spike D may refuse casts before it)
-    f32 speed_scale = 1.0f;               // status effects (Spike D writes it; pmove reads it)
+    u16 inventory[kMaxInventory] = {};  // ItemTable ids
+    u32 item_switch_tick = 0;           // deploy finishes (Spike D may refuse casts before it)
+    f32 speed_scale = 1.0f;             // status effects (Spike D writes it; pmove reads it)
     u32 status_end_tick[kStatusCount] = {};
-    u16 cheats = 0;                       // kEntNoclip | kEntGod
+    u16 cheats = 0;  // kEntNoclip | kEntGod
     // Commands.
-    UserCmd queue[kMaxCmdQueue] = {};     // pending commands (FIFO)
+    UserCmd queue[kMaxCmdQueue] = {};  // pending commands (FIFO)
     u32 queue_head = 0;
     u32 queue_count = 0;
-    UserCmd last_cmd{};                   // last executed command
+    UserCmd last_cmd{};  // last executed command
     u32 commands_executed = 0;
     // Life cycle and stats.
     u32 spawn_tick = 0;
     u32 death_tick = 0;
-    u32 respawn_tick = 0;                 // 0 = no respawn pending
+    u32 respawn_tick = 0;  // 0 = no respawn pending
     u16 kills = 0;
     u16 deaths = 0;
     f32 damage_dealt = 0.0f;
     f32 damage_taken = 0.0f;
     EntityHandle last_attacker;
     u32 next_lava_tick = 0;
-    Vec3 punch_angles;                    // view punch (Spike D drift); not decayed by the world
-    Angles forced_angles;                 // set by spawns/teleports
+    Vec3 punch_angles;     // view punch (Spike D drift); not decayed by the world
+    Angles forced_angles;  // set by spawns/teleports
     u32 forced_angles_seq = 0;
-    PlayerSpellState spell;               // owned by the spell system (Spike D)
+    PlayerSpellState spell;  // owned by the spell system (Spike D)
 };
 
 enum class MoverKind : u8 { Door, Plat, Portcullis };
@@ -129,54 +129,54 @@ enum class MoverState : u8 { Closed, Opening, Open, Closing };
 struct MoverComponent {
     MoverKind kind = MoverKind::Door;
     MoverState state = MoverState::Closed;
-    u8 sounds = 0;              // FGD "sounds" choice
-    bool toggle = false;        // door spawnflag 32: waits for the next trigger
-    bool use_only = false;      // door spawnflag 256: not opened by touch
-    bool low_trigger = false;   // plat spawnflag 1
-    bool use_opens = true;      // portcullis spawnflag 2 / doors without a targetname
+    u8 sounds = 0;             // FGD "sounds" choice
+    bool toggle = false;       // door spawnflag 32: waits for the next trigger
+    bool use_only = false;     // door spawnflag 256: not opened by touch
+    bool low_trigger = false;  // plat spawnflag 1
+    bool use_opens = true;     // portcullis spawnflag 2 / doors without a targetname
     u8 pad = 0;
     u32 spawnflags = 0;
-    Vec3 pos1;                  // closed offset (from the compiled position)
-    Vec3 pos2;                  // open offset
-    Vec3 offset;                // current offset
-    Vec3 move_from;             // current move
+    Vec3 pos1;       // closed offset (from the compiled position)
+    Vec3 pos2;       // open offset
+    Vec3 offset;     // current offset
+    Vec3 move_from;  // current move
     Vec3 move_to;
     u32 move_start_tick = 0;
-    u32 move_ticks = 0;         // ticks the current move takes (>= 1)
-    f32 speed = 100.0f;         // u/s
-    f32 wait = 3.0f;            // seconds open before returning (< 0: stays)
-    f32 dmg = 2.0f;             // crush damage per tick
+    u32 move_ticks = 0;  // ticks the current move takes (>= 1)
+    f32 speed = 100.0f;  // u/s
+    f32 wait = 3.0f;     // seconds open before returning (< 0: stays)
+    f32 dmg = 2.0f;      // crush damage per tick
     f32 lip = 8.0f;
-    f32 health = 0.0f;          // > 0: opens when damaged (doors)
-    u32 return_tick = 0;        // Open: start closing at this tick (0 = never)
-    u32 open_tick = 0;          // portcullis: open at this tick (0 = never)
-    u16 move_sound = 0;         // ConfigStrings sound ids
+    f32 health = 0.0f;    // > 0: opens when damaged (doors)
+    u32 return_tick = 0;  // Open: start closing at this tick (0 = never)
+    u32 open_tick = 0;    // portcullis: open at this tick (0 = never)
+    u16 move_sound = 0;   // ConfigStrings sound ids
     u16 stop_sound = 0;
     EntityHandle activator;
-    EntityHandle link_next;     // linked doors (touching doors move together), ring
-    u32 blocked_ticks = 0;      // consecutive ticks blocked
+    EntityHandle link_next;  // linked doors (touching doors move together), ring
+    u32 blocked_ticks = 0;   // consecutive ticks blocked
 };
 
 enum class TriggerKind : u8 { Hurt, Push, Teleport, BuyZone, Nexus, Water };
 
 struct TriggerComponent {
     TriggerKind kind = TriggerKind::Hurt;
-    u8 damage_type = 0;          // trigger_hurt FGD damagetype 0..5
-    u8 team = kTeamNone;         // func_buyzone
-    char site = 0;               // func_nexus 'A' / 'B'
-    u8 liquid = 0;               // func_water liquid 0 water, 1 murky, 2 lava
+    u8 damage_type = 0;   // trigger_hurt FGD damagetype 0..5
+    u8 team = kTeamNone;  // func_buyzone
+    char site = 0;        // func_nexus 'A' / 'B'
+    u8 liquid = 0;        // func_water liquid 0 water, 1 murky, 2 lava
     bool enabled = true;
-    bool once = false;           // trigger_push spawnflag 1
+    bool once = false;  // trigger_push spawnflag 1
     bool players_only = false;
     bool silent = false;         // trigger_teleport spawnflag 2
     bool keep_momentum = false;  // trigger_teleport spawnflag 4
     u16 target = 0;              // NameTable id of the destination (teleport)
     u32 spawnflags = 0;
-    f32 dmg = 10.0f;             // damage per second (hurt)
-    f32 speed = 1000.0f;         // push speed (u/s)
-    Vec3 push_dir;               // unit push direction
+    f32 dmg = 10.0f;      // damage per second (hurt)
+    f32 speed = 1000.0f;  // push speed (u/s)
+    Vec3 push_dir;        // unit push direction
     u32 next_hurt_tick[kMaxPlayers] = {};
-    u32 fired = 0;               // activations
+    u32 fired = 0;  // activations
 };
 
 struct DummyComponent {
@@ -188,16 +188,16 @@ struct DummyComponent {
     bool dead = false;
     bool ducked = false;
     u8 pad = 0;
-    f32 respawn_delay = 3.0f;    // seconds (< 0: never)
+    f32 respawn_delay = 3.0f;  // seconds (< 0: never)
     u32 respawn_tick = 0;
-    u32 spawnflags = 0;          // 1 strafe, 2 crouch
-    Vec3 home;                   // hull centre at rest (on the floor)
+    u32 spawnflags = 0;  // 1 strafe, 2 crouch
+    Vec3 home;           // hull centre at rest (on the floor)
     f32 yaw = 0.0f;
     // Damage report (Spike D's tests read these).
     u32 hits = 0;
-    f32 total_damage = 0.0f;     // health damage since the map started
+    f32 total_damage = 0.0f;  // health damage since the map started
     f32 last_damage = 0.0f;
-    f32 last_raw = 0.0f;         // scaled damage before the ward
+    f32 last_raw = 0.0f;  // scaled damage before the ward
     u8 last_group = kHitGeneric;
     u32 last_hit_tick = 0;
     EntityHandle last_attacker;
@@ -205,16 +205,16 @@ struct DummyComponent {
 
 struct BreakableComponent {
     f32 health = 100.0f;
-    u8 material = 0;             // FGD material 0 wood, 1 glass, 2 stone, 3 metal, 4 plaster
+    u8 material = 0;  // FGD material 0 wood, 1 glass, 2 stone, 3 metal, 4 plaster
     bool broken = false;
     u16 pad = 0;
-    u32 spawnflags = 0;          // 1 only fire, 2 immune to melee, 4 breaks when touched by a moving player
+    u32 spawnflags = 0;  // 1 only fire, 2 immune to melee, 4 breaks when touched by a moving player
 };
 
 struct LightComponent {
-    u8 style = 0;                // light style index 0..63
+    u8 style = 0;  // light style index 0..63
     bool on = true;
-    bool controller = false;     // light_style_controller
+    bool controller = false;  // light_style_controller
     u8 pad = 0;
     grim::FixedString<64> pattern;  // controller pattern ("" = lightstyles.gdf default)
 };
@@ -225,31 +225,31 @@ struct LightComponent {
 struct ProjectileComponent {
     Trajectory traj;
     EntityHandle owner;
-    u16 item = 0;               // ItemTable id + 1
-    u16 spell = 0;              // spell-system id
+    u16 item = 0;   // ItemTable id + 1
+    u16 spell = 0;  // spell-system id
     u32 expire_tick = 0;
-    u32 predict_id = 0;         // command number + slot of the cast (PROJECT_PLAN 8.5)
+    u32 predict_id = 0;  // command number + slot of the cast (PROJECT_PLAN 8.5)
     u32 flags = 0;
     f32 radius = 0.0f;
     f32 direct_damage = 0.0f;
     f32 splash_damage = 0.0f;
     f32 splash_radius = 0.0f;
     f32 ward_penetration = 0.0f;
-    u32 user[8] = {};           // spell-system scratch
+    u32 user[8] = {};  // spell-system scratch
 };
 
 struct SpawnPoint {
-    Vec3 origin;                // as authored (hull centre, 40 above the floor)
+    Vec3 origin;  // as authored (hull centre, 40 above the floor)
     f32 yaw = 0.0f;
-    u8 team = kTeamNone;        // kTeamNone for info_player_start
+    u8 team = kTeamNone;  // kTeamNone for info_player_start
     EntityHandle entity;
 };
 
 // ---- Traces --------------------------------------------------------------------------------
 struct WorldTrace {
-    grim::TraceResult tr;       // world/brush part (fraction, end_pos, normal, model, brush)
-    EntityHandle entity;        // hit entity: a character, a brush entity (mover/breakable), or invalid (world/miss)
-    u8 hit_group = kHitGeneric; // for characters
+    grim::TraceResult tr;        // world/brush part (fraction, end_pos, normal, model, brush)
+    EntityHandle entity;         // hit entity: a character, a brush entity (mover/breakable), or invalid (world/miss)
+    u8 hit_group = kHitGeneric;  // for characters
     bool hit_character = false;
 };
 
@@ -259,7 +259,7 @@ struct WorldTrace {
 class WorldInputRecorder {
 public:
     virtual ~WorldInputRecorder() = default;
-    virtual void on_tick_begin(u32 tick) = 0;   // first input of `tick` (or its start)
+    virtual void on_tick_begin(u32 tick) = 0;  // first input of `tick` (or its start)
     virtual void on_cmd(u32 slot, const UserCmd& cmd) = 0;
     virtual void on_add_player(u32 slot, u8 team, bool bot, std::string_view name) = 0;
     virtual void on_remove_player(u32 slot) = 0;
@@ -275,16 +275,16 @@ public:
 struct GameWorldConfig {
     MoveVars move_vars = move_vars_default();
     GameRules rules;
-    u64 rng_seed = 0x5350454C4C534545ull;     // "SPELLSEE"
-    const ItemTable* items = nullptr;          // borrowed; nullptr: the world's built-in table
-    const SurfaceTable* surfaces = nullptr;    // borrowed; nullptr: brush surfaces stay 0
+    u64 rng_seed = 0x5350454C4C534545ull;          // "SPELLSEE"
+    const ItemTable* items = nullptr;              // borrowed; nullptr: the world's built-in table
+    const SurfaceTable* surfaces = nullptr;        // borrowed; nullptr: brush surfaces stay 0
     const grim::GdfDocument* materials = nullptr;  // parsed materials.gdf for brush surfaces
 };
 
 // ---- The world ----------------------------------------------------------------------------------
 class GameWorld {
 public:
-    static constexpr f32 kUseRange = 72.0f;          // +use reach from the eye
+    static constexpr f32 kUseRange = 72.0f;  // +use reach from the eye
     static constexpr f32 kTeleportDropMax = 64.0f;
 
     GameWorld();
@@ -339,7 +339,7 @@ public:
 
     // -- Map data ----------------------------------------------------------------------------------
     std::string_view map_name() const { return map_name_.view(); }
-    u64 map_checksum() const;   // .gbsp source checksum
+    u64 map_checksum() const;  // .gbsp source checksum
     const grim::BspMap& bsp() const { return bsp_; }
     const grim::EntityList& map_entities() const { return map_entities_; }
     const grim::CollisionWorld& collision() const { return collision_; }
@@ -403,17 +403,17 @@ public:
     struct RadiusDamage {
         Vec3 center;
         f32 radius = 0.0f;
-        f32 damage = 0.0f;              // at the centre, linear falloff to 0 at radius
-        f32 knockback = 0.0f;           // u/s at the centre (others), linear falloff
-        f32 self_knockback = 0.0f;      // u/s at the centre for the attacker itself
+        f32 damage = 0.0f;          // at the centre, linear falloff to 0 at radius
+        f32 knockback = 0.0f;       // u/s at the centre (others), linear falloff
+        f32 self_knockback = 0.0f;  // u/s at the centre for the attacker itself
         f32 self_damage_scale = 1.0f;
         f32 ward_penetration = 0.0f;
         EntityHandle attacker;
         EntityHandle inflictor;
-        EntityHandle ignore;            // e.g. the entity hit directly
+        EntityHandle ignore;  // e.g. the entity hit directly
         DamageType type = DamageType::Generic;
         u16 item = 0;
-        u32 flags = 0;                  // extra DamageFlags (kDamageArea is always added)
+        u32 flags = 0;  // extra DamageFlags (kDamageArea is always added)
         bool require_line_of_sight = true;
     };
     // Damages every damageable entity whose bounds are within `radius`
@@ -443,7 +443,7 @@ public:
     char nexus_site_at(const grim::Bounds& box) const;
 
     // -- Targets and names ------------------------------------------------------------------------
-    u16 find_name(std::string_view name) const;     // NameTable id, 0 if unknown
+    u16 find_name(std::string_view name) const;  // NameTable id, 0 if unknown
     std::string_view name_text(u16 id) const;
     // Calls the use callback of every entity whose targetname is `name`, in index order.
     u32 fire_targets(u16 name, EntityHandle activator);
@@ -495,7 +495,7 @@ public:
     const TickStats& last_tick_stats() const { return stats_; }
 
 private:
-    friend struct WorldAccess;   // implementation helpers in the gw_*.cpp files
+    friend struct WorldAccess;  // implementation helpers in the gw_*.cpp files
 
     grim::Status finish_load(const GameWorldConfig& config);
     void reset_simulation(const GameWorldConfig& config);
@@ -521,7 +521,7 @@ private:
     grim::EntityList map_entities_;
     grim::CollisionWorld collision_;
     grim::Array<u8> brush_surfaces_;
-    grim::Array<i16> model_entity_;          // collision model -> entity index (-1 none)
+    grim::Array<i16> model_entity_;  // collision model -> entity index (-1 none)
     grim::FixedString<64> map_name_;
     ItemTable builtin_items_;
     const ItemTable* items_ = nullptr;

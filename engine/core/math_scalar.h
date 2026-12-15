@@ -112,9 +112,7 @@ u16 angle_to_u16(f32 degrees);
 // 16-bit step -> degrees in [0, 360).
 inline f32 u16_to_angle(u16 value) { return static_cast<f32>(value) * (360.0f / 65536.0f); }
 // 16-bit step -> degrees in [-180, 180).
-inline f32 u16_to_angle_signed(u16 value) {
-    return static_cast<f32>(static_cast<i16>(value)) * (360.0f / 65536.0f);
-}
+inline f32 u16_to_angle_signed(u16 value) { return static_cast<f32>(static_cast<i16>(value)) * (360.0f / 65536.0f); }
 
 // Fixed point: round(v * scale) (e.g. scale 8 = 1/8 unit resolution).
 inline i32 quantize_fixed(f32 value, f32 scale) { return round_to_i32(value * scale); }

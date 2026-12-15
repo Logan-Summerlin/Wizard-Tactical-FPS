@@ -282,12 +282,9 @@ void Mixer::apply(const Command& cmd) {
         case Cmd::StreamVolume:
             if (cmd.slot < kStreamCount) streams_[cmd.slot].volume = cmd.volume;
             break;
-        case Cmd::Fence:
-            fence_ack_.store(cmd.generation, std::memory_order_release);
-            break;
+        case Cmd::Fence: fence_ack_.store(cmd.generation, std::memory_order_release); break;
         case Cmd::None:
-        default:
-            break;
+        default: break;
     }
 }
 
@@ -428,7 +425,7 @@ bool Mixer::mix_voice(MixVoice& v, f32* acc, u32 n, bool* audible) {
     v.gain_r = target_r;
     v.env = env_end;
     if (v.env_rate > 0.0f && env_end >= 1.0f) v.env_rate = 0.0f;
-    if (produced < n) return false;                        // one-shot ended
+    if (produced < n) return false;                          // one-shot ended
     if (v.env_rate < 0.0f && env_end <= 0.0f) return false;  // fade-out complete
     return true;
 }

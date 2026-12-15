@@ -89,19 +89,19 @@ public:
 
 struct NetClientConfig {
     grim::FixedString<32> name = "player";
-    const grim::NetClock* clock = nullptr;   // nullptr = real clock (time_seconds)
-    MapProvider* maps = nullptr;             // nullptr = VfsMapProvider
-    f32 timeout_seconds = 0.0f;              // 0 = net_timeout cvar
-    bool use_cvars = true;                   // read the cl_* cvars every frame (else the fields below)
-    u32 rate = kDefaultRate;                 // `rate`
-    u8 interp_ticks = 2;                     // cl_interp_ratio (1..3)
-    u8 snapshot_rate = 64;                   // cl_snapshotrate
-    f32 smooth_time = 0.1f;                  // cl_smooth_time (0 = snap)
-    u32 show_error = 0;                      // cl_showerror (1: log mispredictions, 2: also field details)
-    f32 cmd_margin_ticks = 1.0f;             // cl_cmd_margin: target minimum depth of the server's command
-                                             // buffer in ticks (the command lead is steered towards it)
-    bool predict = true;                     // cl_predict
-    bool adaptive_lead = true;               // adjust the command lead from the server's buffer reports
+    const grim::NetClock* clock = nullptr;  // nullptr = real clock (time_seconds)
+    MapProvider* maps = nullptr;            // nullptr = VfsMapProvider
+    f32 timeout_seconds = 0.0f;             // 0 = net_timeout cvar
+    bool use_cvars = true;                  // read the cl_* cvars every frame (else the fields below)
+    u32 rate = kDefaultRate;                // `rate`
+    u8 interp_ticks = 2;                    // cl_interp_ratio (1..3)
+    u8 snapshot_rate = 64;                  // cl_snapshotrate
+    f32 smooth_time = 0.1f;                 // cl_smooth_time (0 = snap)
+    u32 show_error = 0;                     // cl_showerror (1: log mispredictions, 2: also field details)
+    f32 cmd_margin_ticks = 1.0f;            // cl_cmd_margin: target minimum depth of the server's command
+                                            // buffer in ticks (the command lead is steered towards it)
+    bool predict = true;                    // cl_predict
+    bool adaptive_lead = true;              // adjust the command lead from the server's buffer reports
 };
 
 // Prediction error categories (spike_netsim, net_graph).
@@ -125,9 +125,9 @@ struct NetClientStats {
     u32 last_snapshot_bytes = 0;
     u32 max_snapshot_bytes = 0;
     u64 snapshot_size_hist[kSnapshotSizeBuckets] = {};
-    u64 snapshots_stale = 0;        // older than the newest one (dropped)
+    u64 snapshots_stale = 0;  // older than the newest one (dropped)
     u64 snapshots_wrong_gamestate = 0;
-    u64 snapshots_no_base = 0;      // delta base missing (full snapshot requested)
+    u64 snapshots_no_base = 0;  // delta base missing (full snapshot requested)
     u64 snapshots_malformed = 0;
     u64 snapshots_from_baseline = 0;
     u64 gamestates = 0;
@@ -136,33 +136,33 @@ struct NetClientStats {
     u64 cmds_generated = 0;
     u64 cmd_packets = 0;
     u64 cmd_bytes = 0;
-    u64 cmd_bursts = 0;             // frames that generated more than one command
-    u64 cmd_resnaps = 0;            // command clock re-synchronisations
+    u64 cmd_bursts = 0;   // frames that generated more than one command
+    u64 cmd_resnaps = 0;  // command clock re-synchronisations
     // Prediction.
-    u64 pred_checked = 0;           // commands whose prediction was compared with the server
-    u64 pred_errors = 0;            // ... that differed by more than the threshold
+    u64 pred_checked = 0;  // commands whose prediction was compared with the server
+    u64 pred_errors = 0;   // ... that differed by more than the threshold
     u64 pred_errors_kind[kPredErrKinds] = {};
     f64 pred_error_sum[kPredErrKinds] = {};
     f32 pred_error_max[kPredErrKinds] = {};
-    u64 pred_exact_mismatch = 0;    // pmove state not bit-identical (any difference)
+    u64 pred_exact_mismatch = 0;  // pmove state not bit-identical (any difference)
     u64 reconciles = 0;
-    u64 replays = 0;                // commands re-simulated in reconciliations
+    u64 replays = 0;  // commands re-simulated in reconciliations
     u32 replays_max = 0;
-    u64 smoothing_snaps = 0;        // corrections too large to smooth
+    u64 smoothing_snaps = 0;  // corrections too large to smooth
     // Interpolation.
     u64 interp_frames = 0;
-    u64 interp_extrapolated = 0;    // frames past the newest snapshot (<= 2 ticks: extrapolated)
-    u64 interp_frozen = 0;          // frames more than 2 ticks past it (frozen): buffer underruns
-    u64 interp_underflow = 0;       // interpolation time older than every snapshot
-    u64 interp_backwards = 0;       // interpolation time went backwards (must stay 0)
+    u64 interp_extrapolated = 0;  // frames past the newest snapshot (<= 2 ticks: extrapolated)
+    u64 interp_frozen = 0;        // frames more than 2 ticks past it (frozen): buffer underruns
+    u64 interp_underflow = 0;     // interpolation time older than every snapshot
+    u64 interp_backwards = 0;     // interpolation time went backwards (must stay 0)
     // Events.
     u64 events_received = 0;
     u64 events_released = 0;
     u64 events_duplicate = 0;
     // Server feedback.
-    u64 server_starved = 0;         // the server repeated a command for us (from snapshot counters)
-    u64 server_lost = 0;            // commands the server never received
-    u64 server_choked = 0;          // snapshots the server skipped because of our rate
+    u64 server_starved = 0;  // the server repeated a command for us (from snapshot counters)
+    u64 server_lost = 0;     // commands the server never received
+    u64 server_choked = 0;   // snapshots the server skipped because of our rate
 };
 
 // net_graph 1-3 data (PROJECT_PLAN 8.11). fps is the renderer's.
@@ -171,16 +171,16 @@ struct NetGraph {
     f32 jitter_ms = 0.0f;
     f32 loss_in_pct = 0.0f;
     f32 loss_out_pct = 0.0f;
-    f32 choke_pct = 0.0f;               // snapshots the server skipped for our rate (last ~64 snapshots)
+    f32 choke_pct = 0.0f;  // snapshots the server skipped for our rate (last ~64 snapshots)
     f32 in_bytes_per_sec = 0.0f;
     f32 out_bytes_per_sec = 0.0f;
-    u32 snapshot_bytes = 0;             // last snapshot
+    u32 snapshot_bytes = 0;  // last snapshot
     f32 snapshot_bytes_avg = 0.0f;
     u64 prediction_errors = 0;
-    f32 last_prediction_error = 0.0f;   // units
-    f32 server_frame_ms = 0.0f;         // from the snapshot header
-    u32 server_cmd_buffer = 0;          // commands queued at the server
-    f32 command_lead_ticks = 0.0f;      // adaptive lead
+    f32 last_prediction_error = 0.0f;  // units
+    f32 server_frame_ms = 0.0f;        // from the snapshot header
+    u32 server_cmd_buffer = 0;         // commands queued at the server
+    f32 command_lead_ticks = 0.0f;     // adaptive lead
     f32 interp_ms = 0.0f;
     bool extrapolating = false;
     u32 snapshot_tick = 0;
@@ -188,10 +188,10 @@ struct NetGraph {
 
 // The predicted local player for rendering.
 struct LocalView {
-    bool valid = false;                 // a player exists (alive or dead)
-    bool predicted = false;             // origin comes from prediction (false: server state)
-    PlayerState state;                  // newest predicted (or server) state
-    Vec3 origin;                        // render origin: interpolated between ticks (alpha) + smoothing
+    bool valid = false;      // a player exists (alive or dead)
+    bool predicted = false;  // origin comes from prediction (false: server state)
+    PlayerState state;       // newest predicted (or server) state
+    Vec3 origin;             // render origin: interpolated between ticks (alpha) + smoothing
     Vec3 velocity;
     f32 view_offset = kEyeOffsetStand;  // eye height above origin (interpolated)
     Vec3 correction;                    // smoothing offset currently applied
@@ -206,11 +206,11 @@ struct PredictedEvent {
 
 class NetClient {
 public:
-    static constexpr u32 kCmdRing = 128;                    // commands kept for prediction (power of two)
+    static constexpr u32 kCmdRing = 128;  // commands kept for prediction (power of two)
     static constexpr u32 kEntityRingSize = kSnapshotBackup * kMaxSnapshotEntities;
     static constexpr u32 kEventQueue = 512;
     static constexpr u32 kMaxPredictedEvents = 16;
-    static constexpr f32 kErrorThreshold = 0.01f;           // units of origin (or u/s of velocity x 10)
+    static constexpr f32 kErrorThreshold = 0.01f;  // units of origin (or u/s of velocity x 10)
 
     NetClient();
     ~NetClient();
@@ -306,7 +306,7 @@ private:
     f64 now_seconds() const;
 
     NetClientConfig config_;
-    Impl* impl_ = nullptr;           // transport, connection, clock sync, rings (heap)
+    Impl* impl_ = nullptr;  // transport, connection, clock sync, rings (heap)
     NetClientState state_ = NetClientState::Disconnected;
     u32 disconnect_reason_ = 0;
     grim::FixedString<128> disconnect_text_;
@@ -345,13 +345,13 @@ private:
     u32 last_ack_ = 0;
     u32 last_cmd_number_ = 0;
     UserCmd last_cmd_{};
-    PlayerState predicted_;          // after the newest command
-    PlayerState predicted_prev_;     // after the command before it
+    PlayerState predicted_;       // after the newest command
+    PlayerState predicted_prev_;  // after the command before it
     bool have_prediction_ = false;
     u32 next_exec_tick_ = 0;
     u32 prev_forced_seq_ = 0;
     u8 prev_alive_ = 0;
-    u8 window_flags_ = 0;            // PredictFlags OR'ed over commands not yet compared
+    u8 window_flags_ = 0;  // PredictFlags OR'ed over commands not yet compared
     bool window_server_input_ = false;
 
     // Command clock.

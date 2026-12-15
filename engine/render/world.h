@@ -100,25 +100,25 @@ struct WorldStats {
     i32 camera_leaf = -1;
     i32 camera_cluster = -1;
     u32 camera_contents = 0;
-    bool draw_all = false;          // PVS not used this frame
+    bool draw_all = false;  // PVS not used this frame
     u32 pvs_leafs = 0;
     u32 visible_leafs = 0;
-    u32 surfaces = 0;               // world faces drawn (also in render_stats().surfaces)
-    u32 triangles = 0;              // world + brush entity triangles submitted
-    u32 batches = 0;                // world draw calls (opaque + alpha + sky + liquid + brush)
+    u32 surfaces = 0;   // world faces drawn (also in render_stats().surfaces)
+    u32 triangles = 0;  // world + brush entity triangles submitted
+    u32 batches = 0;    // world draw calls (opaque + alpha + sky + liquid + brush)
     u32 opaque_batches = 0;
     u32 alpha_batches = 0;
     u32 sky_faces = 0;
     u32 liquid_faces = 0;
-    u32 brush_models = 0;           // brush entities drawn
-    u32 dlights = 0;                // dynamic lights touching drawn world surfaces
-    u32 uniform_skips = 0;          // batch uniform uploads saved (identical data)
-    u32 index_bytes = 0;            // streamed index data this frame
-    f64 vis_ms = 0.0;               // CPU time of world.visibility
-    f64 lightstyle_ms = 0.0;        // CPU time of the last light style update
-    f64 lightstyle_max_ms = 0.0;    // worst update since load (or the last reset)
+    u32 brush_models = 0;         // brush entities drawn
+    u32 dlights = 0;              // dynamic lights touching drawn world surfaces
+    u32 uniform_skips = 0;        // batch uniform uploads saved (identical data)
+    u32 index_bytes = 0;          // streamed index data this frame
+    f64 vis_ms = 0.0;             // CPU time of world.visibility
+    f64 lightstyle_ms = 0.0;      // CPU time of the last light style update
+    f64 lightstyle_max_ms = 0.0;  // worst update since load (or the last reset)
     f64 lightstyle_avg_ms = 0.0;
-    u32 lightstyle_faces = 0;       // faces recomposited by the last update
+    u32 lightstyle_faces = 0;  // faces recomposited by the last update
 };
 // Statistics of the last completed frame.
 const WorldStats& world_stats();
@@ -127,13 +127,13 @@ const WorldStats& world_stats();
 // Cvars (render-world.md has the full table)
 // ---------------------------------------------------------------------------
 
-extern Cvar r_drawworld;    // 0 hides the world (cheat)
-extern Cvar r_novis;        // 1 ignores the PVS (cheat)
-extern Cvar r_lockpvs;      // 1 freezes the visible face set (cheat)
-extern Cvar r_fullbright;   // 1 ignores lightmaps (cheat)
-extern Cvar r_lightmap;     // 1 shows the lighting on white albedo (cheat)
-extern Cvar r_dlights;      // 0 disables dynamic lights on the world
-extern Cvar r_wateralpha;   // liquid opacity (default 0.6)
-extern Cvar r_fog;          // 0 disables fog (cheat)
+extern Cvar r_drawworld;   // 0 hides the world (cheat)
+extern Cvar r_novis;       // 1 ignores the PVS (cheat)
+extern Cvar r_lockpvs;     // 1 freezes the visible face set (cheat)
+extern Cvar r_fullbright;  // 1 ignores lightmaps (cheat)
+extern Cvar r_lightmap;    // 1 shows the lighting on white albedo (cheat)
+extern Cvar r_dlights;     // 0 disables dynamic lights on the world
+extern Cvar r_wateralpha;  // liquid opacity (default 0.6)
+extern Cvar r_fog;         // 0 disables fog (cheat)
 
 }  // namespace grim

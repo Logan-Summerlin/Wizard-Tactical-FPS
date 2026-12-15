@@ -33,9 +33,9 @@ static std::ostream& operator<<(std::ostream& os, const Vec3& v) {
 namespace {
 
 struct Slab {
-    Vec3 n;           // unit front normal
-    f32 front = 0.0f; // dot(n, x) <= front ...
-    f32 back = 0.0f;  // ... and dot(n, x) >= back: the solid
+    Vec3 n;            // unit front normal
+    f32 front = 0.0f;  // dot(n, x) <= front ...
+    f32 back = 0.0f;   // ... and dot(n, x) >= back: the solid
 };
 
 Vec3 slab_normal(Rng& rng, int kind) {
@@ -60,14 +60,9 @@ Vec3 slab_normal(Rng& rng, int kind) {
 
 i32 add_slab(CollisionBuilder& b, const Slab& s, f32 bound) {
     const Plane planes[8] = {
-        Plane(s.n, s.front),
-        Plane(-s.n, -s.back),
-        Plane(Vec3(1, 0, 0), bound),
-        Plane(Vec3(-1, 0, 0), bound),
-        Plane(Vec3(0, 1, 0), bound),
-        Plane(Vec3(0, -1, 0), bound),
-        Plane(Vec3(0, 0, 1), bound),
-        Plane(Vec3(0, 0, -1), bound),
+        Plane(s.n, s.front),          Plane(-s.n, -s.back),         Plane(Vec3(1, 0, 0), bound),
+        Plane(Vec3(-1, 0, 0), bound), Plane(Vec3(0, 1, 0), bound),  Plane(Vec3(0, -1, 0), bound),
+        Plane(Vec3(0, 0, 1), bound),  Plane(Vec3(0, 0, -1), bound),
     };
     return b.add_convex(Span<const Plane>(planes, 8));
 }
@@ -86,9 +81,18 @@ f64 ddist(Vec3 n, Vec3 p) {
 void random_hull(Rng& rng, int i, Vec3* mins, Vec3* maxs) {
     switch (i % 5) {
         case 0: *mins = *maxs = Vec3(); break;
-        case 1: *mins = Vec3(-0.25f, -0.25f, -0.25f); *maxs = Vec3(0.25f, 0.25f, 0.25f); break;
-        case 2: *mins = kPlayerMins; *maxs = kPlayerMaxs; break;
-        case 3: *mins = Vec3(-16, -16, 0); *maxs = Vec3(16, 16, 36); break;
+        case 1:
+            *mins = Vec3(-0.25f, -0.25f, -0.25f);
+            *maxs = Vec3(0.25f, 0.25f, 0.25f);
+            break;
+        case 2:
+            *mins = kPlayerMins;
+            *maxs = kPlayerMaxs;
+            break;
+        case 3:
+            *mins = Vec3(-16, -16, 0);
+            *maxs = Vec3(16, 16, 36);
+            break;
         default: {
             const Vec3 h{rng.range_f32(0.1f, 40.0f), rng.range_f32(0.1f, 40.0f), rng.range_f32(0.1f, 40.0f)};
             *mins = -h;
@@ -153,8 +157,8 @@ TEST_CASE("tunnel property: fast moves never pass through thin slabs of any orie
             CHECK(dot(tr.normal, s.n) > 0.999f);
             const f64 tol = 1e-3 * (1.0 + (std::fabs(ddist(s.n, start)) + std::fabs(ddist(s.n, end))) / 1000.0);
             const f64 end_gap = ddist(s.n, tr.end_pos + centre_off) - sup - s.front;
-            CHECK(end_gap >= -tol);                                                    // not inside
-            CHECK(end_gap <= std::fmax(static_cast<f64>(kEps), start_gap) + tol);     // stopped at the face
+            CHECK(end_gap >= -tol);                                                // not inside
+            CHECK(end_gap <= std::fmax(static_cast<f64>(kEps), start_gap) + tol);  // stopped at the face
         }
     }
     MESSAGE(moves, " fast moves, ", grazing, " grazing");

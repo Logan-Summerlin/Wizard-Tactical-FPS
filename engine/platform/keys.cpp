@@ -79,21 +79,11 @@ constexpr NamedKey kNamedKeys[] = {
 
 // Aliases accepted by key_from_name only (never returned by key_name).
 constexpr NamedKey kAliases[] = {
-    {KEY_BACKQUOTE, "BACKQUOTE"},
-    {KEY_BACKQUOTE, "TILDE"},
-    {KEY_ENTER, "RETURN"},
-    {KEY_ESCAPE, "ESC"},
-    {KEY_ALT, "LALT"},
-    {KEY_ALT, "RALT"},
-    {KEY_CTRL, "LCTRL"},
-    {KEY_CTRL, "RCTRL"},
-    {KEY_SHIFT, "LSHIFT"},
-    {KEY_SHIFT, "RSHIFT"},
-    {KEY_INS, "INSERT"},
-    {KEY_DEL, "DELETE"},
-    {KEY_PGUP, "PAGEUP"},
-    {KEY_PGDN, "PAGEDOWN"},
-    {KEY_KP_MULTIPLY, "KP_STAR"},
+    {KEY_BACKQUOTE, "BACKQUOTE"}, {KEY_BACKQUOTE, "TILDE"}, {KEY_ENTER, "RETURN"},
+    {KEY_ESCAPE, "ESC"},          {KEY_ALT, "LALT"},        {KEY_ALT, "RALT"},
+    {KEY_CTRL, "LCTRL"},          {KEY_CTRL, "RCTRL"},      {KEY_SHIFT, "LSHIFT"},
+    {KEY_SHIFT, "RSHIFT"},        {KEY_INS, "INSERT"},      {KEY_DEL, "DELETE"},
+    {KEY_PGUP, "PAGEUP"},         {KEY_PGDN, "PAGEDOWN"},   {KEY_KP_MULTIPLY, "KP_STAR"},
 };
 
 // Storage for the one-character names of printable keys ("a", "`", ...).

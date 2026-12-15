@@ -25,7 +25,7 @@ struct SpriteRecord {
     Vec4 color;
     f32 half_w;
     f32 half_h;
-    f32 rotation;     // radians
+    f32 rotation;  // radians
     f32 min_pixels;
     u32 flags;
     u16 frame;
@@ -173,7 +173,8 @@ Status sprite_defs_parse(std::string_view text, const char* source_name, bool lo
         s.defs[slot] = d;
     }
     if (load_textures) {
-        for (u32 i = 0; i < s.count; ++i) s.defs[i].texture_handle = texture_load(s.defs[i].texture, TEX_NONE, MemTag::Effects);
+        for (u32 i = 0; i < s.count; ++i)
+            s.defs[i].texture_handle = texture_load(s.defs[i].texture, TEX_NONE, MemTag::Effects);
     }
     if (warnings) *warnings = warn;
     return {};
@@ -185,7 +186,8 @@ Status sprite_defs_load(std::string_view path) {
     char name[128];
     str_copy(name, sizeof(name), path);
     const Blob& b = blob.value();
-    return sprite_defs_parse(std::string_view(reinterpret_cast<const char*>(b.data()), b.size()), name, render_initialized());
+    return sprite_defs_parse(std::string_view(reinterpret_cast<const char*>(b.data()), b.size()), name,
+                             render_initialized());
 }
 
 void sprite_defs_clear() {
@@ -294,7 +296,7 @@ void build_sprites(const Camera& cam) {
         if (!def) continue;
         const bool vm = (r.flags & SPRITE_VIEWMODEL) != 0;
         const f32 z = cam.depth(r.origin);
-        if (z < -64.0f && !vm) continue;   // well behind the camera
+        if (z < -64.0f && !vm) continue;  // well behind the camera
         Layer layer = Layer::Additive;
         Blend blend = Blend::Additive;
         switch (def->render) {

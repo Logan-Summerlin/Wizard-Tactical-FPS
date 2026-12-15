@@ -87,7 +87,7 @@ Status WorldVis::init(const BspMap& map, Span<const u32> material_flags, MemTag 
     for (u32 i = 0; i < nf; ++i) {
         const gbsp::Face& f = faces[i];
         const u32 mflags = f.material < material_flags.size() ? material_flags[f.material]
-                           : f.material < mats.size()        ? mats[f.material].flags
+                           : f.material < mats.size()         ? mats[f.material].flags
                                                               : 0u;
         WorldFaceKind kind = WorldFaceKind::Opaque;
         if (f.num_indices == 0 || (f.flags & gbsp::kFaceNoDraw) || (mflags & gbsp::kMatNoDraw)) {
@@ -581,7 +581,8 @@ u32 WorldVis::update(const WorldVisInput& in, u32* indices, u32 capacity) {
     // 1. Camera leaf and PVS.
     const auto leafs = map_->leafs();
     const i32 leaf = map_->leaf_for_point(in.eye);
-    const i32 cluster = (leaf >= 0 && static_cast<usize>(leaf) < leafs.size()) ? leafs[static_cast<usize>(leaf)].cluster : -1;
+    const i32 cluster =
+        (leaf >= 0 && static_cast<usize>(leaf) < leafs.size()) ? leafs[static_cast<usize>(leaf)].cluster : -1;
     const u32 contents = (leaf >= 0 && static_cast<usize>(leaf) < leafs.size())
                              ? leafs[static_cast<usize>(leaf)].contents
                              : static_cast<u32>(gbsp::kContentsSolid);
@@ -632,7 +633,8 @@ u32 WorldVis::update(const WorldVisInput& in, u32* indices, u32 capacity) {
                 }
                 slot_indices_[slot] += f.num_indices;
                 ++slot_faces_[slot];
-                if (face_candidates_[fi] & frame_lights_) test_face_lights(fi, face_candidates_[fi] & frame_lights_, in);
+                if (face_candidates_[fi] & frame_lights_)
+                    test_face_lights(fi, face_candidates_[fi] & frame_lights_, in);
                 frame_used_lights_ |= face_lights_[fi];
                 break;
             }
@@ -676,9 +678,9 @@ u32 WorldVis::update(const WorldVisInput& in, u32* indices, u32 capacity) {
         b.first_index = cursor;
         b.index_count = n;
         b.face_count = slot_faces_[slot];
-        b.light_mask = pick_lights(slot_light_mask_[slot],
-                                   &slot_light_strength_[static_cast<usize>(slot) * kMaxDynamicLights],
-                                   in.max_lights_per_batch);
+        b.light_mask =
+            pick_lights(slot_light_mask_[slot], &slot_light_strength_[static_cast<usize>(slot) * kMaxDynamicLights],
+                        in.max_lights_per_batch);
         if (slot_kind_[slot] == WorldFaceKind::Opaque) {
             ++opaque_count_;
         } else {

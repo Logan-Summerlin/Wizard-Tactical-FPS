@@ -32,7 +32,8 @@ namespace {
 using grim::Angles;
 using grim::Vec3;
 
-grim::Cvar fov_desired("fov_desired", "90", grim::CVAR_ARCHIVE, "Horizontal field of view at 4:3 (Hor+)", 60.0f, 110.0f);
+grim::Cvar fov_desired("fov_desired", "90", grim::CVAR_ARCHIVE, "Horizontal field of view at 4:3 (Hor+)", 60.0f,
+                       110.0f);
 grim::Cvar r_drawviewmodel("r_drawviewmodel", "1", grim::CVAR_ARCHIVE, "Draws the first-person model", 0.0f, 1.0f);
 grim::Cvar cl_righthand("cl_righthand", "1", grim::CVAR_ARCHIVE, "1 right-handed viewmodel, 0 left-handed", 0.0f, 1.0f);
 grim::Cvar cl_bob("cl_bob", "0.6", grim::CVAR_ARCHIVE, "Viewmodel bob while running (0 = off)", 0.0f, 2.0f);
@@ -43,7 +44,7 @@ constexpr const char* kFallbackViewmodel = "viewmodels/v_staff";
 constexpr u32 kMaxViewmodels = 16;
 
 struct EntityPresentation {
-    u32 handle = 0;            // EntityState::handle seen last (a new handle = a new entity)
+    u32 handle = 0;  // EntityState::handle seen last (a new handle = a new entity)
     u64 seen_frame = 0;
     // Characters.
     i32 clip = -1;

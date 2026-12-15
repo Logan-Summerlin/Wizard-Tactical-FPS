@@ -50,9 +50,9 @@ using grim::i32;
 using grim::u32;
 
 struct ClientConfig {
-    grim::FontHandle ui_font;      // console-style font (status lines, net_graph)
-    grim::FontHandle hud_font;     // HUD numbers (Classic pixel font)
-    bool audio = true;             // audio_init succeeded (sounds are played)
+    grim::FontHandle ui_font;   // console-style font (status lines, net_graph)
+    grim::FontHandle hud_font;  // HUD numbers (Classic pixel font)
+    bool audio = true;          // audio_init succeeded (sounds are played)
 };
 
 bool cl_init(const ClientConfig& config);

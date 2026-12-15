@@ -71,8 +71,8 @@ TEST_CASE("netfields: out-of-range values saturate instead of wrapping") {
 
 TEST_CASE("netfields: Float fields are bit-exact, including -0.0 and small integers") {
     const NetFieldTable& t = player_state_fields();
-    const f32 values[] = {0.0f, -0.0f, 1.0f, -1.0f, 4095.0f, -4096.0f, 4096.0f, 0.5f, 36.03125f,
-                          -1234.5678f, 1.0e-30f, 3.4e38f, 16383.875f, -7.0f};
+    const f32 values[] = {0.0f, -0.0f,     1.0f,        -1.0f,    4095.0f, -4096.0f,   4096.0f,
+                          0.5f, 36.03125f, -1234.5678f, 1.0e-30f, 3.4e38f, 16383.875f, -7.0f};
     for (f32 v : values) {
         PlayerState base{};
         PlayerState next = base;

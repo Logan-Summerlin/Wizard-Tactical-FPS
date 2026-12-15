@@ -27,8 +27,8 @@ enum ClientButton : u32 {
     kClBack,
     kClMoveLeft,
     kClMoveRight,
-    kClMoveUp,     // +moveup (swim up; also jump)
-    kClMoveDown,   // +movedown (swim down)
+    kClMoveUp,    // +moveup (swim up; also jump)
+    kClMoveDown,  // +movedown (swim down)
     kClJump,
     kClDuck,
     kClWalk,
@@ -72,7 +72,10 @@ public:
     void build_cmd(const NetClient& client, UserCmd& cmd) override;
     // Applies the server's forced view angles (spawn, teleport) once per change.
     void apply_forced_angles(const PlayerState& ps);
-    void reset() { forced_seq_ = 0; forced_valid_ = false; }
+    void reset() {
+        forced_seq_ = 0;
+        forced_valid_ = false;
+    }
 
 private:
     u32 forced_seq_ = 0;

@@ -27,11 +27,11 @@ inline constexpr u32 kMaxItemDefs = 64;
 
 enum class ItemSlot : u8 {
     None = 0,
-    Primary,     // foci (key 1)
-    Secondary,   // wands (key 2)
-    Melee,       // dagger, arming sword (key 3)
-    Utility,     // scrolls and runes (key 4)
-    Equipment,   // ward, hood, sigil (not held)
+    Primary,    // foci (key 1)
+    Secondary,  // wands (key 2)
+    Melee,      // dagger, arming sword (key 3)
+    Utility,    // scrolls and runes (key 4)
+    Equipment,  // ward, hood, sigil (not held)
 };
 const char* item_slot_name(ItemSlot slot);
 ItemSlot item_slot_from_name(std::string_view name);
@@ -48,15 +48,15 @@ struct ItemDef {
     grim::FixedString<64> viewmodel;     // "models/viewmodels/v_staff" (may be empty)
     grim::FixedString<64> worldmodel;
     ItemSlot slot = ItemSlot::None;
-    u8 sides = kItemSideBoth;            // ItemSideMask
-    u16 id = 0;                          // index in the table
-    f32 move_speed = 250.0f;             // u/s while held (PmoveInput::max_speed)
-    f32 move_speed_zoomed = 0.0f;        // u/s while zoomed (0 = same as move_speed)
-    f32 ward_points = 0.0f;              // equipment: ward granted
-    bool ward_hood = false;              // equipment: covers the head
+    u8 sides = kItemSideBoth;      // ItemSideMask
+    u16 id = 0;                    // index in the table
+    f32 move_speed = 250.0f;       // u/s while held (PmoveInput::max_speed)
+    f32 move_speed_zoomed = 0.0f;  // u/s while zoomed (0 = same as move_speed)
+    f32 ward_points = 0.0f;        // equipment: ward granted
+    bool ward_hood = false;        // equipment: covers the head
     bool droppable = true;
     u32 cost = 0;
-    u32 gdf_line = 0;                    // source line of the item block
+    u32 gdf_line = 0;  // source line of the item block
 };
 
 class ItemTable {

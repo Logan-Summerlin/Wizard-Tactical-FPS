@@ -32,8 +32,8 @@ GameWorld::~GameWorld() { unload(); }
 grim::Status GameWorld::load_map(std::string_view name, const GameWorldConfig& config) {
     unload();
     if (name.empty() || name.size() >= 64) {
-        return grim::make_error(grim::ErrorCode::InvalidArgument, "map name '%.*s' invalid", static_cast<int>(name.size()),
-                                name.data());
+        return grim::make_error(grim::ErrorCode::InvalidArgument, "map name '%.*s' invalid",
+                                static_cast<int>(name.size()), name.data());
     }
     for (char c : name) {
         const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' ||

@@ -118,10 +118,10 @@ struct MoveVarInfo {
     const char* cvar;          // replicated server cvar name ("sv_...")
     const char* default_text;  // default as cvar text
     const char* help;
-    f32 min_value;             // sanitiser / cvar range
+    f32 min_value;  // sanitiser / cvar range
     f32 max_value;
-    u32 offset;                // byte offset in MoveVars
-    bool is_u32;               // u32 switch/count (else f32)
+    u32 offset;   // byte offset in MoveVars
+    bool is_u32;  // u32 switch/count (else f32)
 };
 // kMoveVarCount entries in declaration order.
 const MoveVarInfo* move_var_infos();

@@ -25,9 +25,9 @@ struct DVec3 {
 };
 
 struct DPlane {
-    DVec3 n;       // unit normal
-    f64 d = 0.0;   // dot(n, p) == d on the plane; the brush is behind (dot < d)
-    u32 flags = 0; // gbsp::BrushSideFlags
+    DVec3 n;        // unit normal
+    f64 d = 0.0;    // dot(n, p) == d on the plane; the brush is behind (dot < d)
+    u32 flags = 0;  // gbsp::BrushSideFlags
 };
 
 inline f64 ddot(DVec3 a, DVec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }

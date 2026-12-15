@@ -32,11 +32,11 @@ enum class MapKind { Lab, Box, Generic };
 struct LabContext {
     const game::PmoveWorld* world = nullptr;
     MapKind kind = MapKind::Generic;
-    grim::Vec3 spawn;          // info_player_start origin (hull centre, 40 above the floor)
+    grim::Vec3 spawn;  // info_player_start origin (hull centre, 40 above the floor)
     float spawn_yaw = 0.0f;
-    std::string map_name;      // for the report header
-    game::MoveVars vars;       // defaults unless overridden
-    float item_speed = 250.0f; // Dagger
+    std::string map_name;       // for the report header
+    game::MoveVars vars;        // defaults unless overridden
+    float item_speed = 250.0f;  // Dagger
 };
 
 // Scenario names accepted by run_scenarios ("all" = every one that applies).

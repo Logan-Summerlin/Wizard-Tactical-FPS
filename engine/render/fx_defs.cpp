@@ -16,7 +16,7 @@ namespace {
 struct FxTable {
     FxDef defs[kMaxFxDefs];
     u32 count = 0;
-    FxComponentDef* components = nullptr;   // kMaxFxComponents (heap, MemTag::Effects)
+    FxComponentDef* components = nullptr;  // kMaxFxComponents (heap, MemTag::Effects)
     u32 component_count = 0;
 };
 
@@ -112,7 +112,8 @@ bool parse_key(Ctx& c, const GdfNode& k, FxComponentDef& d) {
         d.pulse_amount = clamp(f(1, 0.5f), 0.0f, 1.0f);
     }
     // Particles
-    else if (key == "count") d.count = static_cast<u16>(clamp(k.value_i32(0, 0), 0, 1024));
+    else if (key == "count")
+        d.count = static_cast<u16>(clamp(k.value_i32(0, 0), 0, 1024));
     else if (key == "rate") d.rate = clamp(f(0, 0.0f), 0.0f, 4096.0f);
     else if (key == "shape") {
         const std::string_view v = k.value(0);
@@ -141,7 +142,7 @@ bool parse_key(Ctx& c, const GdfNode& k, FxComponentDef& d) {
     } else if (key == "life") {
         d.life_min = max(f(0, 0.5f), 0.01f);
         d.life_max = max(f(1, d.life_min), d.life_min);
-        d.life = d.life_min;   // trails: point life
+        d.life = d.life_min;  // trails: point life
     } else if (key == "gravity") d.gravity = f(0, 0.0f);
     else if (key == "drag") d.drag = max(f(0, 0.0f), 0.0f);
     else if (key == "spin") {
@@ -187,7 +188,8 @@ bool parse_key(Ctx& c, const GdfNode& k, FxComponentDef& d) {
         }
     }
     // Shake
-    else if (key == "amplitude") d.amplitude = max(f(0, 0.0f), 0.0f);
+    else if (key == "amplitude")
+        d.amplitude = max(f(0, 0.0f), 0.0f);
     else if (key == "frequency") d.frequency = max(f(0, 20.0f), 0.0f);
     // Sound
     else if (key == "name") str_copy(d.sound, sizeof(d.sound), k.value(0));
@@ -235,7 +237,8 @@ Status fx_defs_parse(std::string_view text, const char* source_name, u32* warnin
     GRIM_TRY(gdf_parse(text, source_name, doc));
     FxTable& t = ft();
     if (!t.components) {
-        t.components = static_cast<FxComponentDef*>(mem_alloc(sizeof(FxComponentDef) * kMaxFxComponents, 16, MemTag::Effects));
+        t.components =
+            static_cast<FxComponentDef*>(mem_alloc(sizeof(FxComponentDef) * kMaxFxComponents, 16, MemTag::Effects));
         if (!t.components) return make_error(ErrorCode::OutOfMemory, "fx: cannot allocate the component table");
     }
     t.count = 0;

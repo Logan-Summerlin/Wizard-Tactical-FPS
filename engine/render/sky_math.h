@@ -65,16 +65,37 @@ inline SkyFaceUv sky_face_uv(Vec3 d) {
     f32 ma, sc, tc;
     if (ax >= ay && ax >= az) {
         ma = ax;
-        if (d.x >= 0.0f) { out.face = kSkyFt; sc = -d.y; tc = d.z; }
-        else             { out.face = kSkyBk; sc = d.y;  tc = d.z; }
+        if (d.x >= 0.0f) {
+            out.face = kSkyFt;
+            sc = -d.y;
+            tc = d.z;
+        } else {
+            out.face = kSkyBk;
+            sc = d.y;
+            tc = d.z;
+        }
     } else if (ay >= az) {
         ma = ay;
-        if (d.y >= 0.0f) { out.face = kSkyLf; sc = d.x;  tc = d.z; }
-        else             { out.face = kSkyRt; sc = -d.x; tc = d.z; }
+        if (d.y >= 0.0f) {
+            out.face = kSkyLf;
+            sc = d.x;
+            tc = d.z;
+        } else {
+            out.face = kSkyRt;
+            sc = -d.x;
+            tc = d.z;
+        }
     } else {
         ma = az;
-        if (d.z >= 0.0f) { out.face = kSkyUp; sc = d.y;  tc = d.x; }
-        else             { out.face = kSkyDn; sc = -d.y; tc = d.x; }
+        if (d.z >= 0.0f) {
+            out.face = kSkyUp;
+            sc = d.y;
+            tc = d.x;
+        } else {
+            out.face = kSkyDn;
+            sc = -d.y;
+            tc = d.x;
+        }
     }
     if (ma < 1e-6f) ma = 1e-6f;
     out.u = 0.5f + 0.5f * sc / ma;
@@ -130,16 +151,37 @@ inline SkyFaceUv sky_api_face_uv(Vec3 g) {
     f32 ma, sc, tc;
     if (ax >= ay && ax >= az) {
         ma = ax;
-        if (g.x >= 0.0f) { out.face = 0; sc = -g.z; tc = -g.y; }
-        else             { out.face = 1; sc = g.z;  tc = -g.y; }
+        if (g.x >= 0.0f) {
+            out.face = 0;
+            sc = -g.z;
+            tc = -g.y;
+        } else {
+            out.face = 1;
+            sc = g.z;
+            tc = -g.y;
+        }
     } else if (ay >= az) {
         ma = ay;
-        if (g.y >= 0.0f) { out.face = 2; sc = g.x; tc = g.z; }
-        else             { out.face = 3; sc = g.x; tc = -g.z; }
+        if (g.y >= 0.0f) {
+            out.face = 2;
+            sc = g.x;
+            tc = g.z;
+        } else {
+            out.face = 3;
+            sc = g.x;
+            tc = -g.z;
+        }
     } else {
         ma = az;
-        if (g.z >= 0.0f) { out.face = 4; sc = g.x;  tc = -g.y; }
-        else             { out.face = 5; sc = -g.x; tc = -g.y; }
+        if (g.z >= 0.0f) {
+            out.face = 4;
+            sc = g.x;
+            tc = -g.y;
+        } else {
+            out.face = 5;
+            sc = -g.x;
+            tc = -g.y;
+        }
     }
     if (ma < 1e-6f) ma = 1e-6f;
     out.u = 0.5f * (sc / ma + 1.0f);

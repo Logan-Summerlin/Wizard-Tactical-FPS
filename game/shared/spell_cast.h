@@ -49,11 +49,11 @@
 
 namespace game {
 
-inline constexpr u32 kMaxSpellShots = kMaxPellets;      // shots one command can produce
-inline constexpr u32 kMaxCastsPerStep = 4;              // casts per command (intervals shorter than a tick)
-inline constexpr f32 kAccurateSpeedFraction = 0.34f;    // PROJECT_PLAN 7.6 accurate-speed threshold
-inline constexpr f32 kWalkSpreadMargin = 0.10f;         // walk state up to (walk_scale + margin) x item speed
-inline constexpr f32 kViewKickRecovery = 10.0f;         // deg/s for view_kick items without a drift pattern
+inline constexpr u32 kMaxSpellShots = kMaxPellets;    // shots one command can produce
+inline constexpr u32 kMaxCastsPerStep = 4;            // casts per command (intervals shorter than a tick)
+inline constexpr f32 kAccurateSpeedFraction = 0.34f;  // PROJECT_PLAN 7.6 accurate-speed threshold
+inline constexpr f32 kWalkSpreadMargin = 0.10f;       // walk state up to (walk_scale + margin) x item speed
+inline constexpr f32 kViewKickRecovery = 10.0f;       // deg/s for view_kick items without a drift pattern
 inline constexpr u8 kSpellNoHeld = 0xFF;
 
 enum SpellStateFlags : u8 {
@@ -71,9 +71,9 @@ struct SpellCaster {
     PmoveState pm;
     u8 inventory_count = 0;
     u8 held_index = kSpellNoHeld;
-    u16 inventory[kMaxInventory] = {};     // ItemTable ids
-    u32 item_switch_tick = 0;              // the held item is ready (deployed) at this tick
-    f32 item_speed = 250.0f;               // held item's move speed
+    u16 inventory[kMaxInventory] = {};  // ItemTable ids
+    u32 item_switch_tick = 0;           // the held item is ready (deployed) at this tick
+    f32 item_speed = 250.0f;            // held item's move speed
     u32 status_end_tick[kStatusCount] = {};
 };
 
@@ -83,25 +83,25 @@ SpellCaster spell_caster_from_player_state(const PlayerState& ps);
 struct SpellStepParams {
     const SpellTable* spells = nullptr;
     const MoveVars* move_vars = nullptr;
-    u64 seed = 0;                          // match seed (GameWorld::rng_seed)
-    u32 tick = 0;                          // the tick that executes this command
+    u64 seed = 0;  // match seed (GameWorld::rng_seed)
+    u32 tick = 0;  // the tick that executes this command
 };
 
 struct SpellShot {
     CastDelivery delivery = CastDelivery::None;
-    u8 cast = 0;                           // 0 primary, 1 alt
-    u8 index = 0;                          // pellet / shot index within the command
-    u16 item_id = 0;                       // ItemTable id
+    u8 cast = 0;      // 0 primary, 1 alt
+    u8 index = 0;     // pellet / shot index within the command
+    u16 item_id = 0;  // ItemTable id
     u8 inventory_index = 0;
     SpellMoveState move_state = SpellMoveState::Stand;
-    bool first_cast = false;               // first-cast accuracy applied
-    u32 time = 0;                          // sub-ticks
+    bool first_cast = false;  // first-cast accuracy applied
+    u32 time = 0;             // sub-ticks
     u32 command_number = 0;
-    u32 predict_id = 0;                    // spell_predict_id(command_number, slot)
-    f32 spread = 0.0f;                     // degrees used
-    Vec3 origin;                           // eye
-    Vec3 dir;                              // unit, spread and drift applied
-    Vec3 aim;                              // unit, drift applied, no spread (tracers, debugging)
+    u32 predict_id = 0;  // spell_predict_id(command_number, slot)
+    f32 spread = 0.0f;   // degrees used
+    Vec3 origin;         // eye
+    Vec3 dir;            // unit, spread and drift applied
+    Vec3 aim;            // unit, drift applied, no spread (tracers, debugging)
 };
 
 enum SpellStepEvent : u32 {
@@ -113,23 +113,23 @@ enum SpellStepEvent : u32 {
     kStepChargeStart = 1u << 5,
     kStepChargeCancel = 1u << 6,
     kStepSwitched = 1u << 7,
-    kStepCharging = 1u << 8,               // a charge-up is in progress after the step
-    kStepRecharging = 1u << 9,             // a recharge is in progress after the step
+    kStepCharging = 1u << 8,    // a charge-up is in progress after the step
+    kStepRecharging = 1u << 9,  // a recharge is in progress after the step
 };
 
 struct SpellStepResult {
-    u32 events = 0;                        // SpellStepEvent bits
-    u32 casts = 0;                         // casts this command
+    u32 events = 0;  // SpellStepEvent bits
+    u32 casts = 0;   // casts this command
     u32 shot_count = 0;
     SpellShot shots[kMaxSpellShots];
-    u16 item_id = 0;                       // held item (ItemTable id) when held_valid
+    u16 item_id = 0;  // held item (ItemTable id) when held_valid
     bool held_valid = false;
     u8 inventory_index = 0;
-    u8 cast = 0;                           // cast index of the last cast
-    u16 charges = 0;                       // held item's charges after the step
-    u32 recharge_ticks = 0;                // kStepRechargeStart: duration
-    u32 charge_ticks = 0;                  // kStepChargeStart: required hold
-    Vec3 punch;                            // the caster's view punch after the step (pitch, yaw, roll)
+    u8 cast = 0;             // cast index of the last cast
+    u16 charges = 0;         // held item's charges after the step
+    u32 recharge_ticks = 0;  // kStepRechargeStart: duration
+    u32 charge_ticks = 0;    // kStepChargeStart: required hold
+    Vec3 punch;              // the caster's view punch after the step (pitch, yaw, roll)
 };
 
 // Fills charges and reserves for a new life (every inventory item with a

@@ -155,7 +155,8 @@ TEST_CASE("deterministic trigonometry accuracy sweep") {
     for (int i = 0; i < 200000; ++i) {
         const f32 y = rng.range_f32(-1000, 1000) * (rng.next_bool() ? 1.0f : 0.001f);
         const f32 x = rng.range_f32(-1000, 1000) * (rng.next_bool() ? 1.0f : 0.001f);
-        max_atan2 = std::max(max_atan2, std::fabs(static_cast<f64>(det_atan2(y, x)) - std::atan2(static_cast<f64>(y), static_cast<f64>(x))));
+        max_atan2 = std::max(max_atan2, std::fabs(static_cast<f64>(det_atan2(y, x)) -
+                                                  std::atan2(static_cast<f64>(y), static_cast<f64>(x))));
         const f32 t = rng.range_f32(-50, 50);
         max_atan = std::max(max_atan, std::fabs(static_cast<f64>(det_atan(t)) - std::atan(static_cast<f64>(t))));
         const f32 u = rng.range_f32(-1, 1);
@@ -336,7 +337,8 @@ TEST_CASE("Plane and Bounds") {
     CHECK(u == b);
     const Bounds moved = transform_bounds(Mat4::translation(Vec3(10, 0, 0)), b);
     CHECK(moved.mins == Vec3(9, 0, 3));
-    const Bounds rotated = transform_bounds(Mat4::rotation(Vec3(0, 0, 1), kHalfPi), Bounds(Vec3(0, 0, 0), Vec3(2, 1, 1)));
+    const Bounds rotated =
+        transform_bounds(Mat4::rotation(Vec3(0, 0, 1), kHalfPi), Bounds(Vec3(0, 0, 0), Vec3(2, 1, 1)));
     CHECK(approx(rotated.mins, Vec3(-1, 0, 0), 1e-5f));
     CHECK(approx(rotated.maxs, Vec3(0, 2, 1), 1e-5f));
 }
@@ -344,19 +346,20 @@ TEST_CASE("Plane and Bounds") {
 TEST_CASE("Frustum culling") {
     const Vec3 eye(0, 0, 0);
     const Frustum f = Frustum::from_camera(eye, Angles(0, 0, 0), deg_to_rad(90.0f), 4.0f / 3.0f, 4.0f, 1000.0f);
-    CHECK(f.test_point(Vec3(100, 0, 0)));                // straight ahead
-    CHECK_FALSE(f.test_point(Vec3(-100, 0, 0)));         // behind
-    CHECK_FALSE(f.test_point(Vec3(2, 0, 0)));            // closer than znear
-    CHECK_FALSE(f.test_point(Vec3(2000, 0, 0)));         // beyond zfar
-    CHECK(f.test_point(Vec3(100, 90, 0)));               // inside 45 degree half angle
-    CHECK_FALSE(f.test_point(Vec3(100, 110, 0)));        // outside to the left
-    CHECK(f.test_sphere(Vec3(100, 110, 0), 20.0f));      // sphere reaches in
+    CHECK(f.test_point(Vec3(100, 0, 0)));            // straight ahead
+    CHECK_FALSE(f.test_point(Vec3(-100, 0, 0)));     // behind
+    CHECK_FALSE(f.test_point(Vec3(2, 0, 0)));        // closer than znear
+    CHECK_FALSE(f.test_point(Vec3(2000, 0, 0)));     // beyond zfar
+    CHECK(f.test_point(Vec3(100, 90, 0)));           // inside 45 degree half angle
+    CHECK_FALSE(f.test_point(Vec3(100, 110, 0)));    // outside to the left
+    CHECK(f.test_sphere(Vec3(100, 110, 0), 20.0f));  // sphere reaches in
     CHECK(f.test_bounds(Bounds(Vec3(50, -5, -5), Vec3(60, 5, 5))));
     CHECK_FALSE(f.test_bounds(Bounds(Vec3(-60, -5, -5), Vec3(-50, 5, 5))));
     CHECK(f.test_bounds(Bounds(Vec3(-10, -10, -10), Vec3(10, 10, 10))));  // contains the eye region
 
     // Turned around (yaw 180) the result flips; also with D3D depth.
-    const Mat4 vp = perspective_hfov(deg_to_rad(90.0f), 4.0f / 3.0f, 4.0f, 1000.0f, true) * view_matrix(eye, Angles(0, 180, 0));
+    const Mat4 vp =
+        perspective_hfov(deg_to_rad(90.0f), 4.0f / 3.0f, 4.0f, 1000.0f, true) * view_matrix(eye, Angles(0, 180, 0));
     const Frustum back = Frustum::from_matrix(vp, true);
     CHECK(back.test_point(Vec3(-100, 0, 0)));
     CHECK_FALSE(back.test_point(Vec3(100, 0, 0)));

@@ -58,14 +58,14 @@ const char* window_mode_name(WindowMode mode);  // "windowed", "fullscreen", "bo
 
 struct WindowDesc {
     const char* title = "Spellstrike";
-    i32 width = 1280;           // windowed size in screen coordinates
+    i32 width = 1280;  // windowed size in screen coordinates
     i32 height = 720;
     WindowMode mode = WindowMode::Windowed;
     bool vsync = true;
-    i32 msaa_samples = 0;       // 0 or 1 = off; 2, 4 or 8 (GL: default framebuffer MSAA;
-                                // D3D11: the renderer creates the MSAA target)
+    i32 msaa_samples = 0;  // 0 or 1 = off; 2, 4 or 8 (GL: default framebuffer MSAA;
+                           // D3D11: the renderer creates the MSAA target)
     bool resizable = true;
-    bool hidden = false;        // create without showing (tests, tools)
+    bool hidden = false;  // create without showing (tests, tools)
 };
 
 // Creates the window (and on GL the 4.1 core context, current on this
@@ -126,8 +126,8 @@ bool gfx_debug_requested();
 
 enum class EventType : u8 {
     None,
-    Quit,           // window closed / OS quit request
-    KeyDown,        // key (incl. MOUSE1..5, MWHEELUP/DOWN); `repeat` for auto-repeat
+    Quit,     // window closed / OS quit request
+    KeyDown,  // key (incl. MOUSE1..5, MWHEELUP/DOWN); `repeat` for auto-repeat
     KeyUp,
     Text,           // UTF-8 text input (only while text_input_start() is active)
     MouseMotion,    // dx/dy: relative motion (raw counts in relative mode); x/y: cursor
@@ -140,13 +140,13 @@ inline constexpr usize kEventTextCapacity = 32;  // bytes incl. NUL; longer inpu
 
 struct Event {
     EventType type = EventType::None;
-    Key key = KEY_NONE;     // KeyDown / KeyUp
-    bool repeat = false;    // KeyDown auto-repeat
-    f32 dx = 0.0f;          // MouseMotion: relative motion
+    Key key = KEY_NONE;   // KeyDown / KeyUp
+    bool repeat = false;  // KeyDown auto-repeat
+    f32 dx = 0.0f;        // MouseMotion: relative motion
     f32 dy = 0.0f;
-    f32 x = 0.0f;           // MouseMotion / mouse keys: cursor position in window coordinates
+    f32 x = 0.0f;  // MouseMotion / mouse keys: cursor position in window coordinates
     f32 y = 0.0f;
-    i32 width = 0;          // WindowResized: drawable pixels
+    i32 width = 0;  // WindowResized: drawable pixels
     i32 height = 0;
     char text[kEventTextCapacity] = {};  // Text: NUL-terminated UTF-8 (never split inside a code point)
 };
@@ -199,8 +199,8 @@ void platform_message_box(const char* title, const char* message);
 // ---------------------------------------------------------------------------
 // Cvars (ARCHIVE; read by the app when it creates the window)
 // ---------------------------------------------------------------------------
-extern Cvar vid_width;    // windowed / fullscreen width
+extern Cvar vid_width;  // windowed / fullscreen width
 extern Cvar vid_height;
-extern Cvar vid_mode;     // 0 windowed, 1 fullscreen, 2 borderless
+extern Cvar vid_mode;  // 0 windowed, 1 fullscreen, 2 borderless
 
 }  // namespace grim

@@ -43,7 +43,7 @@ struct GridLight {
     int delay = 0;         // falloff formula
     double falloff = 0;    // _falloff (linear only)
     bool spot = false;
-    DVec3 spot_dir;        // unit direction the spot shines
+    DVec3 spot_dir;  // unit direction the spot shines
     double cone_outer_cos = -1;
     double cone_inner_cos = -1;
 };
@@ -52,8 +52,8 @@ struct GridSun {
     bool enabled = false;
     DVec3 to_sun{0, 0, 1};  // unit vector toward the sun
     DVec3 color{1, 1, 1};
-    double intensity = 0;   // ericw _sunlight
-    double dome = 0;        // ericw _sunlight2
+    double intensity = 0;  // ericw _sunlight
+    double dome = 0;       // ericw _sunlight2
     DVec3 dome_color{1, 1, 1};
 };
 
@@ -63,10 +63,10 @@ struct LightGridParams {
     size_t max_cells = 131072;  // 1 MB of cells
     std::vector<GridLight> lights;
     GridSun sun;
-    DVec3 min_light;            // floor in byte units (already * range scale * colour)
-    double range_scale = 0.5;   // ericw -rangescale default
+    DVec3 min_light;           // floor in byte units (already * range scale * colour)
+    double range_scale = 0.5;  // ericw -rangescale default
     double bounce_scale = 0.5;
-    int threads = 0;            // 0 = hardware concurrency
+    int threads = 0;  // 0 = hardware concurrency
 };
 
 struct LightGridCallbacks {

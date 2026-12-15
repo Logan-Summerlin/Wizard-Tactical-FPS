@@ -237,7 +237,8 @@ private:
     // NOLINTBEGIN(bugprone-sizeof-expression): see above
     T* allocate(usize count) {
         if (count > static_cast<usize>(-1) / sizeof(T)) mem_out_of_memory(static_cast<usize>(-1), MemTag::Core);
-        void* p = allocator_or_default()->alloc(count * sizeof(T), alignof(T) < kMemMinAlign ? kMemMinAlign : alignof(T));
+        void* p =
+            allocator_or_default()->alloc(count * sizeof(T), alignof(T) < kMemMinAlign ? kMemMinAlign : alignof(T));
         if (!p) mem_out_of_memory(count * sizeof(T), MemTag::Core);
         return static_cast<T*>(p);
     }
