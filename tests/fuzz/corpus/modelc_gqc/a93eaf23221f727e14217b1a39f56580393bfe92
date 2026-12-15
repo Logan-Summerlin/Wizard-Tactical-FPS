@@ -1,0 +1,4 @@
+/Ñß“œlocke.
+
+model bt {     hitbox { bone peLvis  group generic  mins -4 }
+}

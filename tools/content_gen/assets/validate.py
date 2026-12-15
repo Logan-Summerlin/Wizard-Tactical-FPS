@@ -1,0 +1,718 @@
+"""Validate every generated asset by re-opening the files on disk.
+
+Run:  python3 tools/content_gen/assets/validate.py      (or generate_assets.py,
+      which validates after generating). Exit status 0 = all checks passed.
+
+Checks
+------
+textures  exact names/sizes/modes, <= 64 colours, seamless tiling of tiling
+          materials, detail texture mean 128, sky faces seamless under the
+          documented cube convention, GL/D3D upload recipe self-test,
+          model atlases, preview sheet width
+sprites   RGBA, sheet size = grid x frame size, additive sprites black/
+          premultiplied with clear borders, sprites.gdf <-> files
+sounds    16-bit PCM mono, sample rate, peak -1 dBFS, seamless loops, silent
+          one-shot tails, loudness x volume near target, sounds.gdf <-> files
+models    glTF 2.0 structure (buffers, views, accessors, bounds, targets,
+          alignment), skins (joint indices, weights sum to 1, <= 2 influences),
+          triangle budgets, animations (LINEAR, 30 fps, unit quaternions,
+          valid targets), .gqc references (meshes, anims, bones, events)
+budget    total generated content < 15 MB
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import math
+import sys
+from pathlib import Path
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    __package__ = "assets"
+
+import numpy as np                       # noqa: E402
+from PIL import Image                    # noqa: E402
+
+from assets import common as C           # noqa: E402
+from assets import dsp as D              # noqa: E402
+from assets import gdf                   # noqa: E402
+from assets import sky as SKY            # noqa: E402
+from assets import sounds as SND         # noqa: E402
+from assets import sprites as SPR        # noqa: E402
+from assets import textures as TEX       # noqa: E402
+
+
+class Report:
+    def __init__(self):
+        self.errors: list[str] = []
+        self.warnings: list[str] = []
+        self.checks = 0
+
+    def check(self, cond: bool, msg: str) -> bool:
+        self.checks += 1
+        if not cond:
+            self.errors.append(msg)
+        return cond
+
+    def warn(self, msg: str):
+        self.warnings.append(msg)
+
+
+# ===========================================================================
+# Textures
+# ===========================================================================
+
+TILING = {"gb_floor", "gb_wall", "gb_ceil", "gb_orange", "gb_blue", "stone_brick1", "stone_floor1",
+          "stone_block1", "wood_plank1", "wood_beam1", "metal_plate1", "{grate1", "rock1", "dirt1", "grass1",
+          "plaster1", "roof_tile1", "water1", "ladder1", "detail_grain"}
+
+
+def _colours(im: Image.Image) -> int:
+    arr = np.asarray(im.convert("RGB")).reshape(-1, 3)
+    return len(np.unique(arr.view(np.dtype((np.void, 3)))))
+
+
+def _seam_ratio(arr: np.ndarray) -> float:
+    """Tiling check that is robust to features placed on the border (grid
+    lines, mortar joints): the wrap-around column/row step must look like the
+    interior steps, i.e. not exceed the strongest interior step."""
+    a = arr.astype(np.float64)
+    if a.ndim == 2:
+        a = a[..., None]
+    worst = 0.0
+    for axis in (0, 1):
+        b = np.moveaxis(a, axis, 0)                      # steps along this axis
+        steps = np.abs(np.diff(b, axis=0)).mean(axis=(1, 2))
+        wrap = np.abs(b[0] - b[-1]).mean()
+        worst = max(worst, wrap / max(steps.max(), 1e-6))
+    return worst
+
+
+def check_textures(r: Report):
+    root = C.content_dir() / "textures"
+    for spec in TEX.world_textures():
+        p = root / (spec.file + ".png")
+        if not r.check(p.exists(), f"texture missing: {p}"):
+            continue
+        im = Image.open(p)
+        r.check(im.size == (spec.width, spec.height), f"{p.name}: size {im.size} != {(spec.width, spec.height)}")
+        r.check(im.mode == spec.mode, f"{p.name}: mode {im.mode} != {spec.mode}")
+        r.check(_colours(im) <= C.TEXTURE_COLOURS, f"{p.name}: {_colours(im)} colours > {C.TEXTURE_COLOURS}")
+        if spec.mode == "RGBA":
+            a = np.asarray(im)[..., 3]
+            r.check(set(np.unique(a)) <= {0, 255}, f"{p.name}: alpha must be binary for alpha-tested textures")
+            r.check((a == 0).any() and (a == 255).any(), f"{p.name}: cut-out needs both holes and solid texels")
+        if spec.name in TILING:
+            ratio = _seam_ratio(np.asarray(im.convert("RGB")))
+            r.check(ratio <= 1.05, f"{p.name}: tiling seam ratio {ratio:.2f} (> 1.05)")
+    p = root / "detail_grain.png"
+    if r.check(p.exists(), "detail_grain.png missing"):
+        im = Image.open(p)
+        r.check(im.mode == "L" and im.size == (128, 128), f"detail_grain: {im.mode} {im.size}")
+        mean = float(np.asarray(im, np.float64).mean())
+        r.check(abs(mean - 128.0) <= 0.5, f"detail_grain mean {mean:.3f} not ~128")
+        r.check(_seam_ratio(np.asarray(im)) <= 1.05, "detail_grain does not tile")
+    # model textures
+    for rel, size, mode in (("models/blockout.png", 256, "RGB"), ("models/blockout_mp.png", 256, "RGBA"),
+                            ("models/v_staff.png", 256, "RGB"), ("models/props.png", 128, "RGB")):
+        p = root / rel
+        if r.check(p.exists(), f"model texture missing: {rel}"):
+            im = Image.open(p)
+            r.check(im.size == (size, size) and im.mode == mode, f"{rel}: {im.mode} {im.size}")
+            if mode == "RGB":
+                r.check(_colours(im) <= C.TEXTURE_COLOURS, f"{rel}: too many colours")
+    mp = root / "models/blockout_mp.png"
+    if mp.exists():
+        a = np.asarray(Image.open(mp))
+        r.check(a[..., 2].max() == 255, "blockout_mp: no team-colour (B) region")
+        r.check(a[..., 1].max() > 200, "blockout_mp: no self-illumination (G) region")
+    p = root / "_preview_sheet.png"
+    if r.check(p.exists(), "_preview_sheet.png missing"):
+        r.check(Image.open(p).size[0] <= 1024, "_preview_sheet wider than 1024")
+    check_sky(r)
+
+
+def check_sky(r: Report):
+    root = C.content_dir() / "textures" / "sky"
+    faces = {}
+    for f in SKY.FACES:
+        p = root / f"sky_dusk_{f}.png"
+        if not r.check(p.exists(), f"sky face missing: {p.name}"):
+            return
+        im = Image.open(p)
+        r.check(im.size == (256, 256) and im.mode == "RGB", f"{p.name}: {im.mode} {im.size}")
+        r.check(_colours(im) <= C.TEXTURE_COLOURS, f"{p.name}: too many colours")
+        faces[f] = np.asarray(im, np.float64)
+    n = 256
+
+    def texel(face, u, v):
+        i = min(n - 1, max(0, int(v * n)))
+        j = min(n - 1, max(0, int(u * n)))
+        return faces[face][i, j]
+
+    # seams: compare each edge texel with the neighbouring face's texel just across
+    for f in SKY.FACES:
+        F, R, T = (np.array(x, np.float64) for x in SKY.FACE_BASIS[f])
+        diffs, inner = [], []
+        for k in range(4, n - 4, 3):
+            c = (k + 0.5) / n * 2 - 1
+            for a, b, a_in in ((1.0 + 1.0 / n, c, 1.0 - 3.0 / n), (-1.0 - 1.0 / n, c, -1.0 + 3.0 / n),
+                               (c, 1.0 + 1.0 / n, None), (c, -1.0 - 1.0 / n, None)):
+                d_out = F + a * R + b * T
+                fo, uo, vo = SKY.sample_direction(d_out / np.linalg.norm(d_out))
+                ae, be = np.clip(a, -1 + 1.0 / n, 1 - 1.0 / n), np.clip(b, -1 + 1.0 / n, 1 - 1.0 / n)
+                d_in = F + ae * R + be * T
+                fi, ui, vi = SKY.sample_direction(d_in / np.linalg.norm(d_in))
+                diffs.append(np.abs(texel(fo, uo, vo) - texel(fi, ui, vi)).mean())
+                d_in2 = F + (ae - np.sign(a) * 2.0 / n if abs(a) > 1 else ae) * R + \
+                    (be - np.sign(b) * 2.0 / n if abs(b) > 1 else be) * T
+                f2, u2, v2 = SKY.sample_direction(d_in2 / np.linalg.norm(d_in2))
+                inner.append(np.abs(texel(fi, ui, vi) - texel(f2, u2, v2)).mean())
+        ratio = np.mean(diffs) / max(np.mean(inner), 1e-6)
+        r.check(np.mean(diffs) < 6.0 or ratio < 2.0,
+                f"sky face {f}: seam mismatch (mean edge diff {np.mean(diffs):.1f}, ratio {ratio:.2f})")
+    # GL/D3D upload recipe self-test (OpenGL 4.6 table 8.19)
+    gl = [np.asarray(im, np.float64) for im in
+          SKY.gl_face_images({f: Image.open(root / f"sky_dusk_{f}.png") for f in SKY.FACES})]
+    rng = np.random.default_rng(7)
+    ok = total = 0
+    for _ in range(400):
+        d = rng.standard_normal(3)
+        d /= np.linalg.norm(d)
+        face, u, v = SKY.sample_direction(d)
+        if min(u, v, 1 - u, 1 - v) < 0.02:
+            continue
+        gx, gy, gz = d[0], d[2], d[1]
+        ax = np.abs([gx, gy, gz])
+        m = int(np.argmax(ax))
+        if m == 0:
+            idx, sc, tc, ma = (0 if gx > 0 else 1), (-gz if gx > 0 else gz), -gy, ax[0]
+        elif m == 1:
+            idx, sc, tc, ma = (2 if gy > 0 else 3), gx, (gz if gy > 0 else -gz), ax[1]
+        else:
+            idx, sc, tc, ma = (4 if gz > 0 else 5), (gx if gz > 0 else -gx), -gy, ax[2]
+        s, t = 0.5 * (sc / ma + 1), 0.5 * (tc / ma + 1)
+        a = gl[idx][min(n - 1, int(t * n)), min(n - 1, int(s * n))]
+        b = texel(face, u, v)
+        total += 1
+        ok += int(np.abs(a - b).max() < 1e-6)
+    r.check(total > 0 and ok / total > 0.97, f"sky GL upload recipe mismatch ({ok}/{total} texels agree)")
+
+
+# ===========================================================================
+# Sprites
+# ===========================================================================
+
+def check_sprites(r: Report):
+    root = C.content_dir() / "sprites"
+    specs = {s.name: s for s in SPR.SPRITES}
+    for s in SPR.SPRITES:
+        p = root / (s.name + ".png")
+        if not r.check(p.exists(), f"sprite missing: {p.name}"):
+            continue
+        im = Image.open(p)
+        r.check(im.mode == "RGBA", f"{p.name}: mode {im.mode} (want RGBA)")
+        r.check(im.size == (s.width, s.height), f"{p.name}: size {im.size} != {(s.width, s.height)}")
+        r.check(s.frames <= s.columns * s.rows, f"{s.name}: more frames than grid cells")
+        a = np.asarray(im, np.float64) / 255.0
+        if s.render in ("additive", "glow") and s.name != "pixel":
+            # premultiplied-friendly: colour never exceeds alpha, borders are clear
+            r.check(float((a[..., :3].max(axis=2) - a[..., 3]).max()) <= 0.02,
+                    f"{s.name}: RGB exceeds alpha (not premultiplied-friendly)")
+            if s.usage != "beam":
+                for fi in range(s.frames):
+                    row, col = divmod(fi, s.columns)
+                    fr = a[row * s.frame_h:(row + 1) * s.frame_h, col * s.frame_w:(col + 1) * s.frame_w]
+                    border = np.concatenate([fr[0], fr[-1], fr[:, 0], fr[:, -1]])
+                    r.check(border[:, 3].max() < 0.02, f"{s.name} frame {fi}: non-zero alpha on the frame border")
+            else:
+                r.check(a[0, :, 3].max() < 0.02 and a[-1, :, 3].max() < 0.02, f"{s.name}: beam edges not clear")
+                r.check(_seam_ratio(np.asarray(im)[:, :, :3]) <= 1.05, f"{s.name}: beam does not tile along u")
+    gp = root / "sprites.gdf"
+    if not r.check(gp.exists(), "sprites.gdf missing"):
+        return
+    try:
+        blocks = gdf.parse(gp.read_text(encoding="utf-8"))
+    except gdf.ParseError as e:
+        r.check(False, f"sprites.gdf parse error: {e}")
+        return
+    seen = set()
+    for b in blocks:
+        r.check(b.type == "sprite", f"sprites.gdf: unexpected block type {b.type}")
+        s = specs.get(b.name)
+        if not r.check(s is not None, f"sprites.gdf: unknown sprite {b.name}"):
+            continue
+        seen.add(b.name)
+        tex = b.get("texture", [None])[0]
+        r.check(tex == f"sprites/{b.name}" and (C.content_dir() / (tex + ".png")).exists(),
+                f"sprites.gdf {b.name}: bad texture {tex}")
+        r.check(b.get("frames") == [s.frames], f"sprites.gdf {b.name}: frames")
+        r.check(b.get("columns") == [s.columns] and b.get("rows") == [s.rows], f"sprites.gdf {b.name}: grid")
+        r.check(b.get("frame_size") == [s.frame_w, s.frame_h], f"sprites.gdf {b.name}: frame_size")
+        r.check(b.get("render", [None])[0] in ("additive", "alpha", "alphatest", "glow"), f"sprites.gdf {b.name}: render")
+        r.check(b.get("orientation", [None])[0] in ("facing", "axial"), f"sprites.gdf {b.name}: orientation")
+        r.check(b.get("loop", [None])[0] in ("true", "false"), f"sprites.gdf {b.name}: loop")
+        r.check(isinstance(b.get("fps", [None])[0], (int, float)), f"sprites.gdf {b.name}: fps")
+    pngs = {p.stem for p in root.glob("*.png")}
+    r.check(pngs == seen, f"sprites.gdf / png mismatch: {sorted(pngs ^ seen)}")
+
+
+# ===========================================================================
+# Sounds
+# ===========================================================================
+
+def check_sounds(r: Report):
+    root = C.content_dir() / "sounds"
+    specs = {s.path: s for s in SND.SOUNDS}
+    gp = root / "sounds.gdf"
+    vols = {}
+    if r.check(gp.exists(), "sounds.gdf missing"):
+        try:
+            blocks = gdf.parse(gp.read_text(encoding="utf-8"))
+        except gdf.ParseError as e:
+            r.check(False, f"sounds.gdf parse error: {e}")
+            blocks = []
+        names = set()
+        for b in blocks:
+            r.check(b.type == "sound", f"sounds.gdf: unexpected block type {b.type}")
+            s = specs.get(b.name)
+            if not r.check(s is not None, f"sounds.gdf: unknown sound {b.name}"):
+                continue
+            names.add(b.name)
+            f = b.get("file", [None])[0]
+            r.check(f == f"sounds/{b.name}.wav" and (C.content_dir() / f).exists(), f"sounds.gdf {b.name}: bad file {f}")
+            vol = b.get("volume", [None])[0]
+            r.check(isinstance(vol, (int, float)) and 0 < vol <= 1.0, f"sounds.gdf {b.name}: volume {vol}")
+            vols[b.name] = float(vol or 0)
+            r.check(b.get("loop", [None])[0] == ("true" if s.loop else "false"), f"sounds.gdf {b.name}: loop flag")
+            r.check(b.get("audible", [None])[0] == s.audible, f"sounds.gdf {b.name}: audible")
+            r.check(b.get("class", [None])[0] in ("footstep", "spell", "world", "ui", "voice"), f"sounds.gdf {b.name}: class")
+            pr = b.get("priority", [None])[0]
+            r.check(isinstance(pr, int) and 0 <= pr <= 10, f"sounds.gdf {b.name}: priority")
+        wavs = {p.relative_to(root).with_suffix("").as_posix() for p in root.rglob("*.wav")}
+        r.check(wavs == names == set(specs), f"sounds.gdf / wav mismatch: {sorted((wavs | names) - (wavs & names))}")
+    for s in SND.SOUNDS:
+        p = root / (s.path + ".wav")
+        if not r.check(p.exists(), f"sound missing: {s.path}"):
+            continue
+        x, sr, ch, sw = D.read_wav(p)
+        r.check(ch == 1 and sw == 2, f"{s.path}: channels={ch} sampwidth={sw} (want mono 16-bit)")
+        r.check(sr == s.sr, f"{s.path}: rate {sr} != {s.sr}")
+        r.check(np.isfinite(x).all() and len(x) > 0, f"{s.path}: empty or non-finite")
+        peak_db = 20 * math.log10(max(np.abs(x).max(), 1e-9))
+        r.check(abs(peak_db - D.PEAK_DBFS) < 0.1, f"{s.path}: peak {peak_db:.2f} dBFS (want -1)")
+        if s.loop:
+            seam = abs(x[0] - x[-1])
+            typical = np.percentile(np.abs(np.diff(x)), 99.5)
+            r.check(seam <= typical + 1e-4, f"{s.path}: loop seam jump {seam:.4f} > {typical:.4f}")
+        else:
+            r.check(abs(x[-1]) < 0.01 and abs(x[0]) < 0.05, f"{s.path}: one-shot does not start/end near silence")
+        if s.path in vols and vols[s.path] > 0:
+            eff = D.loudness(x, sr, s.loop) + 20 * math.log10(vols[s.path])
+            if vols[s.path] >= 0.999 and eff < s.target - 1.5:
+                r.warn(f"{s.path}: {eff:.1f} LUFS at full volume, below target {s.target}")
+            else:
+                r.check(abs(eff - s.target) <= 1.5, f"{s.path}: effective loudness {eff:.1f} vs target {s.target}")
+
+
+# ===========================================================================
+# glTF
+# ===========================================================================
+
+COMP = {5120: ("<i1", 1), 5121: ("<u1", 1), 5122: ("<i2", 2), 5123: ("<u2", 2), 5125: ("<u4", 4), 5126: ("<f4", 4)}
+NCOMP = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT2": 4, "MAT3": 9, "MAT4": 16}
+
+
+class Gltf:
+    def __init__(self, path: Path):
+        self.path = path
+        self.doc = json.loads(path.read_text(encoding="utf-8"))
+        self.buffers = []
+        for b in self.doc.get("buffers", []):
+            uri = b.get("uri", "")
+            if uri.startswith("data:"):
+                self.buffers.append(base64.b64decode(uri.split(",", 1)[1]))
+            else:
+                self.buffers.append((path.parent / uri).read_bytes())
+
+    def accessor(self, i: int) -> np.ndarray:
+        acc = self.doc["accessors"][i]
+        view = self.doc["bufferViews"][acc["bufferView"]]
+        dt, size = COMP[acc["componentType"]]
+        n = NCOMP[acc["type"]]
+        start = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+        stride = view.get("byteStride", size * n)
+        buf = self.buffers[view["buffer"]]
+        if stride == size * n:
+            raw = np.frombuffer(buf, dt, count=acc["count"] * n, offset=start)
+            return raw.reshape(acc["count"], n) if n > 1 else raw
+        rows = [np.frombuffer(buf, dt, count=n, offset=start + k * stride) for k in range(acc["count"])]
+        return np.array(rows)
+
+
+def check_gltf_structure(r: Report, g: Gltf):
+    d = g.doc
+    name = g.path.name
+    r.check(d.get("asset", {}).get("version") == "2.0", f"{name}: asset.version must be 2.0")
+    r.check(len(d.get("buffers", [])) == 1 and d["buffers"][0].get("uri", "").startswith("data:"),
+            f"{name}: expected one embedded base64 buffer")
+    for bi, b in enumerate(d.get("buffers", [])):
+        r.check(len(g.buffers[bi]) == b["byteLength"], f"{name}: buffer {bi} byteLength mismatch")
+    vertex_views, index_views, other_views = set(), set(), set()
+    for m in d.get("meshes", []):
+        for p in m["primitives"]:
+            for a in p["attributes"].values():
+                vertex_views.add(d["accessors"][a]["bufferView"])
+            if "indices" in p:
+                index_views.add(d["accessors"][p["indices"]]["bufferView"])
+    for s in d.get("skins", []):
+        other_views.add(d["accessors"][s["inverseBindMatrices"]]["bufferView"])
+    for an in d.get("animations", []):
+        for smp in an["samplers"]:
+            other_views.add(d["accessors"][smp["input"]]["bufferView"])
+            other_views.add(d["accessors"][smp["output"]]["bufferView"])
+    for vi, v in enumerate(d["bufferViews"]):
+        end = v.get("byteOffset", 0) + v["byteLength"]
+        r.check(end <= len(g.buffers[v["buffer"]]), f"{name}: bufferView {vi} out of range")
+        if vi in vertex_views:
+            r.check(v.get("target") == 34962, f"{name}: vertex bufferView {vi} needs target ARRAY_BUFFER")
+            r.check(v.get("byteOffset", 0) % 4 == 0, f"{name}: vertex bufferView {vi} not 4-byte aligned")
+            if "byteStride" in v:
+                r.check(4 <= v["byteStride"] <= 252 and v["byteStride"] % 4 == 0, f"{name}: bad byteStride")
+        elif vi in index_views:
+            r.check(v.get("target") == 34963, f"{name}: index bufferView {vi} needs ELEMENT_ARRAY_BUFFER")
+            r.check("byteStride" not in v, f"{name}: index bufferView {vi} must not have byteStride")
+        elif vi in other_views:
+            r.check("target" not in v, f"{name}: animation/skin bufferView {vi} must not have a target")
+    for ai, acc in enumerate(d["accessors"]):
+        v = d["bufferViews"][acc["bufferView"]]
+        dt, size = COMP.get(acc["componentType"], (None, 0))
+        r.check(dt is not None and acc["type"] in NCOMP, f"{name}: accessor {ai} bad type")
+        if dt is None:
+            continue
+        elem = size * NCOMP[acc["type"]]
+        stride = v.get("byteStride", elem)
+        need = acc.get("byteOffset", 0) + stride * (acc["count"] - 1) + elem
+        r.check(need <= v["byteLength"], f"{name}: accessor {ai} overruns its bufferView")
+        r.check((v.get("byteOffset", 0) + acc.get("byteOffset", 0)) % size == 0, f"{name}: accessor {ai} misaligned")
+        data = g.accessor(ai).astype(np.float64)
+        if acc["componentType"] == 5126:
+            r.check(np.isfinite(data).all(), f"{name}: accessor {ai} has non-finite values")
+        if "min" in acc or "max" in acc:
+            flat = data.reshape(acc["count"], -1)
+            r.check(np.allclose(flat.min(axis=0), acc["min"], atol=1e-6) and
+                    np.allclose(flat.max(axis=0), acc["max"], atol=1e-6), f"{name}: accessor {ai} min/max mismatch")
+    for mi, m in enumerate(d.get("meshes", [])):
+        for p in m["primitives"]:
+            at = p["attributes"]
+            r.check("POSITION" in at, f"{name}: mesh {m.get('name')} has no POSITION")
+            pacc = d["accessors"][at["POSITION"]]
+            r.check("min" in pacc and "max" in pacc, f"{name}: POSITION accessor needs min/max")
+            r.check(pacc["type"] == "VEC3" and pacc["componentType"] == 5126, f"{name}: POSITION must be FLOAT VEC3")
+            nv = pacc["count"]
+            for key, acc_i in at.items():
+                r.check(d["accessors"][acc_i]["count"] == nv, f"{name}: {key} count != POSITION count")
+            if "NORMAL" in at:
+                nrm = g.accessor(at["NORMAL"]).astype(np.float64)
+                r.check(np.allclose(np.linalg.norm(nrm, axis=1), 1.0, atol=1e-3), f"{name}: normals not unit length")
+            if "TEXCOORD_0" in at:
+                uv = g.accessor(at["TEXCOORD_0"])
+                r.check(uv.min() >= 0.0 and uv.max() <= 1.0, f"{name}: UVs outside [0,1] atlas")
+            idx = g.accessor(p["indices"])
+            iacc = d["accessors"][p["indices"]]
+            r.check(iacc["componentType"] in (5121, 5123, 5125) and iacc["type"] == "SCALAR", f"{name}: bad index accessor")
+            r.check(len(idx) % 3 == 0 and idx.max() < nv, f"{name}: bad indices in {m.get('name')}")
+            r.check(p.get("mode", 4) == 4, f"{name}: primitives must be triangles")
+            if "material" in p:
+                r.check(p["material"] < len(d.get("materials", [])), f"{name}: bad material index")
+    # node hierarchy: every node has at most one parent, no cycles
+    parent = {}
+    for ni, n in enumerate(d["nodes"]):
+        for c in n.get("children", []):
+            r.check(c not in parent, f"{name}: node {c} has two parents")
+            parent[c] = ni
+        r.check("mesh" not in n or n["mesh"] < len(d["meshes"]), f"{name}: node {ni} bad mesh ref")
+        if "skin" in n:
+            r.check(n["skin"] < len(d.get("skins", [])) and "mesh" in n, f"{name}: node {ni} bad skin ref")
+    for ni in range(len(d["nodes"])):
+        seen, cur = set(), ni
+        while cur in parent:
+            r.check(cur not in seen, f"{name}: node cycle")
+            if cur in seen:
+                break
+            seen.add(cur)
+            cur = parent[cur]
+
+
+def check_skin(r: Report, g: Gltf, mesh_names=None):
+    d = g.doc
+    name = g.path.name
+    skins = d.get("skins", [])
+    if not r.check(len(skins) == 1, f"{name}: expected exactly one skin"):
+        return
+    skin = skins[0]
+    joints = skin["joints"]
+    r.check(len(set(joints)) == len(joints) and all(0 <= j < len(d["nodes"]) for j in joints), f"{name}: bad skin joints")
+    r.check(skin.get("skeleton") in joints, f"{name}: skin.skeleton must be a joint")
+    ibm = g.accessor(skin["inverseBindMatrices"])
+    iacc = d["accessors"][skin["inverseBindMatrices"]]
+    r.check(iacc["type"] == "MAT4" and iacc["componentType"] == 5126 and iacc["count"] == len(joints),
+            f"{name}: inverseBindMatrices must be FLOAT MAT4 x joints")
+    # IBM must invert the bind world transform of each joint
+    world = _node_world(d)
+    for k, j in enumerate(joints):
+        m = ibm[k].reshape(4, 4).T
+        r.check(np.allclose(m @ world[j], np.eye(4), atol=1e-4), f"{name}: IBM of joint {d['nodes'][j].get('name')} wrong")
+    for n in d["nodes"]:
+        if "skin" not in n:
+            continue
+        mesh = d["meshes"][n["mesh"]]
+        for p in mesh["primitives"]:
+            at = p["attributes"]
+            if not r.check("JOINTS_0" in at and "WEIGHTS_0" in at, f"{name}: skinned mesh lacks JOINTS_0/WEIGHTS_0"):
+                continue
+            jacc, wacc = d["accessors"][at["JOINTS_0"]], d["accessors"][at["WEIGHTS_0"]]
+            r.check(jacc["type"] == "VEC4" and jacc["componentType"] in (5121, 5123), f"{name}: JOINTS_0 type")
+            r.check(wacc["type"] == "VEC4" and wacc["componentType"] == 5126, f"{name}: WEIGHTS_0 type")
+            jv, wv = g.accessor(at["JOINTS_0"]), g.accessor(at["WEIGHTS_0"]).astype(np.float64)
+            r.check(jv.max() < len(joints), f"{name}: joint index >= joint count in {mesh['name']}")
+            r.check(np.allclose(wv.sum(axis=1), 1.0, atol=2e-3), f"{name}: weights do not sum to 1 in {mesh['name']}")
+            r.check(((wv > 0).sum(axis=1) <= 2).all(), f"{name}: more than 2 influences per vertex in {mesh['name']}")
+            r.check((wv >= 0).all(), f"{name}: negative weights")
+            # unused influence slots must point at joint 0 with weight 0
+            r.check(np.all(jv[wv == 0] == 0), f"{name}: zero-weight slots should use joint 0")
+
+
+def _node_world(d):
+    n = len(d["nodes"])
+    parent = {}
+    for i, node in enumerate(d["nodes"]):
+        for c in node.get("children", []):
+            parent[c] = i
+
+    def local(i):
+        node = d["nodes"][i]
+        if "matrix" in node:
+            return np.array(node["matrix"], np.float64).reshape(4, 4).T
+        t = np.array(node.get("translation", [0, 0, 0]), np.float64)
+        q = np.array(node.get("rotation", [0, 0, 0, 1]), np.float64)
+        s = np.array(node.get("scale", [1, 1, 1]), np.float64)
+        x, y, z, w = q
+        rm = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                       [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                       [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+        m = np.eye(4)
+        m[:3, :3] = rm * s[None, :]
+        m[:3, 3] = t
+        return m
+    cache = {}
+
+    def world(i):
+        if i not in cache:
+            cache[i] = (world(parent[i]) @ local(i)) if i in parent else local(i)
+        return cache[i]
+    return [world(i) for i in range(n)]
+
+
+def check_animations(r: Report, g: Gltf, expected: dict):
+    d = g.doc
+    name = g.path.name
+    anims = {a["name"]: a for a in d.get("animations", [])}
+    r.check(set(anims) == set(expected), f"{name}: animations {sorted(anims)} != {sorted(expected)}")
+    for an, a in anims.items():
+        for smp in a["samplers"]:
+            r.check(smp.get("interpolation", "LINEAR") == "LINEAR", f"{name}/{an}: interpolation must be LINEAR")
+            tin = d["accessors"][smp["input"]]
+            r.check("min" in tin and "max" in tin, f"{name}/{an}: sampler input needs min/max")
+            t = g.accessor(smp["input"]).astype(np.float64)
+            out = g.accessor(smp["output"]).astype(np.float64)
+            r.check(len(out) == len(t), f"{name}/{an}: sampler output count != input count")
+            r.check(np.all(np.diff(t) > 0), f"{name}/{an}: times not increasing")
+            # 30 fps keys; the final step may be shorter when the duration is not a whole frame
+            r.check(np.allclose(np.diff(t)[:-1], 1.0 / 30.0, atol=1e-5) and np.diff(t)[-1] <= 1.0 / 30.0 + 1e-5,
+                    f"{name}/{an}: not sampled at 30 fps")
+            if an in expected:
+                r.check(abs(t[-1] - expected[an]) < 1e-4 and abs(t[0]) < 1e-9,
+                        f"{name}/{an}: duration {t[-1]:.3f} != {expected[an]}")
+        for ch in a["channels"]:
+            tgt = ch["target"]
+            r.check(0 <= tgt.get("node", -1) < len(d["nodes"]), f"{name}/{an}: bad channel node")
+            r.check(tgt.get("path") in ("translation", "rotation", "scale"), f"{name}/{an}: bad channel path")
+            smp = a["samplers"][ch["sampler"]]
+            out_acc = d["accessors"][smp["output"]]
+            want = "VEC4" if tgt.get("path") == "rotation" else "VEC3"
+            r.check(out_acc["type"] == want, f"{name}/{an}: {tgt.get('path')} output must be {want}")
+            if tgt.get("path") == "rotation":
+                q = g.accessor(smp["output"]).astype(np.float64)
+                r.check(np.allclose(np.linalg.norm(q, axis=1), 1.0, atol=1e-3), f"{name}/{an}: non-unit quaternions")
+        targets = [(c["target"]["node"], c["target"]["path"]) for c in a["channels"]]
+        r.check(len(set(targets)) == len(targets), f"{name}/{an}: duplicate channel targets")
+
+
+def triangle_counts(g: Gltf) -> dict:
+    out = {}
+    for m in g.doc.get("meshes", []):
+        out[m["name"]] = sum(g.doc["accessors"][p["indices"]]["count"] // 3 for p in m["primitives"])
+    return out
+
+
+def check_gqc(r: Report, gqc: Path, g: Gltf):
+    try:
+        blocks = gdf.parse(gqc.read_text(encoding="utf-8"))
+    except gdf.ParseError as e:
+        r.check(False, f"{gqc.name}: parse error {e}")
+        return
+    if not r.check(len(blocks) == 1 and blocks[0].type == "model", f"{gqc.name}: expected one model block"):
+        return
+    b = blocks[0]
+    d = g.doc
+    src = b.get("source", [None])[0]
+    r.check(src is not None and (C.content_dir() / src).resolve() == g.path.resolve(), f"{gqc.name}: source {src}")
+    r.check(b.get("scale") == [39.3701], f"{gqc.name}: scale must be 39.3701")
+    mesh_names = {m["name"] for m in d["meshes"]}
+    node_names = {n.get("name") for n in d["nodes"]}
+    anim_frames = {}
+    for a in d.get("animations", []):
+        t = g.accessor(a["samplers"][0]["input"])
+        anim_frames[a["name"]] = len(t)
+    lods = b.get_all("lod")
+    r.check(len(lods) >= 1, f"{gqc.name}: no lod entries")
+    for i, lod in enumerate(lods):
+        r.check(lod[0] == i and lod[1] in mesh_names, f"{gqc.name}: lod {lod} does not name a glTF mesh")
+        if i > 0:
+            r.check(len(lod) == 3 and 0 < lod[2] < 1, f"{gqc.name}: lod {i} needs a min screen height fraction")
+    for an in b.get_all("anim"):
+        r.check(an[0] in anim_frames, f"{gqc.name}: anim {an[0]} not in glTF")
+        r.check(len(an) == 1 or an[1:] == ["loop"], f"{gqc.name}: anim flags {an[1:]}")
+    joint_names = set(node_names)
+    if d.get("skins"):
+        joint_names = {d["nodes"][j]["name"] for j in d["skins"][0]["joints"]}
+    for hb in b.get_all("hitbox"):
+        bone = hb.get("bone", [None])[0]
+        r.check(bone in joint_names, f"{gqc.name}: hitbox bone {bone} not a joint")
+        r.check(hb.get("group", [None])[0] in ("generic", "head", "chest", "stomach", "arm", "leg"),
+                f"{gqc.name}: bad hitbox group")
+        mins, maxs = hb.get("mins"), hb.get("maxs")
+        r.check(mins and maxs and len(mins) == 3 and len(maxs) == 3 and all(a < c for a, c in zip(mins, maxs)),
+                f"{gqc.name}: hitbox {bone} mins/maxs invalid")
+    for at in b.get_all("attachment"):
+        bone = at.get("bone", [None])[0]
+        r.check(bone in joint_names, f"{gqc.name}: attachment bone {bone} not found")
+        r.check(at.get("name") and len(at.get("offset", [])) == 3, f"{gqc.name}: attachment fields")
+    for ev in b.get_all("event"):
+        an = ev.get("anim", [None])[0]
+        fr = ev.get("frame", [None])[0]
+        r.check(an in anim_frames and isinstance(fr, int) and 0 <= fr < anim_frames.get(an, 0),
+                f"{gqc.name}: event {ev.entries} invalid")
+
+
+EXPECTED_BLOCKOUT_JOINTS = [
+    "root", "pelvis", "spine", "chest", "neck", "head",
+    "clavicle_l", "upper_arm_l", "forearm_l", "hand_l", "clavicle_r", "upper_arm_r", "forearm_r", "hand_r",
+    "thigh_l", "shin_l", "foot_l", "thigh_r", "shin_r", "foot_r",
+]
+
+
+def check_models(r: Report):
+    root = C.content_dir() / "models"
+    # --- blockout
+    p = root / "characters" / "blockout.gltf"
+    if r.check(p.exists(), "blockout.gltf missing"):
+        g = Gltf(p)
+        check_gltf_structure(r, g)
+        check_skin(r, g)
+        joints = [g.doc["nodes"][j]["name"] for j in g.doc["skins"][0]["joints"]]
+        r.check(15 <= len(joints) <= 20 and joints == EXPECTED_BLOCKOUT_JOINTS, f"blockout: joints {joints}")
+        tri = triangle_counts(g)
+        r.check(set(tri) == {"Body_LOD0", "Body_LOD1", "Body_LOD2"}, f"blockout: meshes {sorted(tri)}")
+        l0 = tri.get("Body_LOD0", 0)
+        r.check(1500 <= l0 <= 2200, f"blockout LOD0 {l0} tris outside 1500-2200")
+        r.check(0.4 <= tri.get("Body_LOD1", 0) / max(l0, 1) <= 0.65, f"blockout LOD1 ratio {tri.get('Body_LOD1', 0) / max(l0, 1):.2f}")
+        r.check(0.15 <= tri.get("Body_LOD2", 0) / max(l0, 1) <= 0.35, f"blockout LOD2 ratio {tri.get('Body_LOD2', 0) / max(l0, 1):.2f}")
+        skinned = [n for n in g.doc["nodes"] if "mesh" in n]
+        r.check(len(skinned) == 3 and all(n.get("skin") == 0 for n in skinned), "blockout: every LOD must use the skin")
+        pos = g.accessor(g.doc["meshes"][0]["primitives"][0]["attributes"]["POSITION"])
+        height = float(pos[:, 1].max() - min(0.0, pos[:, 1].min()))
+        r.check(abs(height - 72 / 39.3701) < 0.03, f"blockout height {height:.3f} m (want ~1.83)")
+        r.check(pos[:, 1].min() > -0.005, "blockout: geometry below the ground plane at bind pose")
+        mats = [m["name"] for m in g.doc.get("materials", [])]
+        r.check(mats == ["models/blockout"], f"blockout materials {mats}")
+        check_animations(r, g, {"idle": 2.0, "run": 0.8, "walk": 1.0, "crouch_idle": 2.0, "cast": 0.6,
+                                "death": 1.2, "jump": 0.4})
+        gq = p.with_suffix(".gqc")
+        if r.check(gq.exists(), "blockout.gqc missing"):
+            check_gqc(r, gq, g)
+    # --- viewmodel
+    p = root / "viewmodels" / "v_staff.gltf"
+    if r.check(p.exists(), "v_staff.gltf missing"):
+        g = Gltf(p)
+        check_gltf_structure(r, g)
+        check_skin(r, g)
+        joints = [g.doc["nodes"][j]["name"] for j in g.doc["skins"][0]["joints"]]
+        r.check(joints == ["root", "arm_r", "hand_r", "staff"], f"v_staff joints {joints}")
+        total = sum(triangle_counts(g).values())
+        r.check(2500 <= total <= 4000, f"v_staff {total} tris outside 2500-4000")
+        mats = [m["name"] for m in g.doc.get("materials", [])]
+        r.check(mats == ["models/v_staff"], f"v_staff materials {mats}")
+        check_animations(r, g, {"idle": 2.0, "cast": 0.35, "draw": 0.5, "inspect": 2.0})
+        gq = p.with_suffix(".gqc")
+        if r.check(gq.exists(), "v_staff.gqc missing"):
+            check_gqc(r, gq, g)
+    # --- props
+    for prop, lo, hi in (("crate", 12, 50), ("torch", 12, 1500)):
+        p = root / "props" / f"{prop}.gltf"
+        if not r.check(p.exists(), f"{prop}.gltf missing"):
+            continue
+        g = Gltf(p)
+        check_gltf_structure(r, g)
+        r.check(not g.doc.get("skins"), f"{prop}: rigid prop must not be skinned")
+        total = sum(triangle_counts(g).values())
+        r.check(lo <= total <= hi, f"{prop}: {total} tris outside {lo}-{hi}")
+        mats = [m["name"] for m in g.doc.get("materials", [])]
+        r.check(mats == ["models/props"], f"{prop} materials {mats}")
+        if prop == "crate":
+            pos = g.accessor(g.doc["meshes"][0]["primitives"][0]["attributes"]["POSITION"])
+            ext = (pos.max(axis=0) - pos.min(axis=0)) * 39.3701
+            r.check(np.allclose(ext, 32.0, atol=0.01), f"crate extents {ext} (want 32 in)")
+        gq = p.with_suffix(".gqc")
+        if r.check(gq.exists(), f"{prop}.gqc missing"):
+            check_gqc(r, gq, g)
+
+
+# ===========================================================================
+# Budget
+# ===========================================================================
+
+def check_budget(r: Report):
+    total = 0
+    root = C.content_dir()
+    for sub in ("textures", "sprites", "sounds", "models"):
+        for p in (root / sub).rglob("*"):
+            if p.is_file():
+                total += p.stat().st_size
+    r.check(total < 15 * 1024 * 1024, f"generated content is {total / 1e6:.1f} MB (budget 15 MB)")
+    return total
+
+
+def run(verbose: bool = True) -> bool:
+    r = Report()
+    check_textures(r)
+    check_sprites(r)
+    check_sounds(r)
+    check_models(r)
+    total = check_budget(r)
+    if verbose:
+        for w in r.warnings:
+            print(f"  warning: {w}")
+        for e in r.errors:
+            print(f"  FAIL: {e}")
+        status = "PASSED" if not r.errors else "FAILED"
+        print(f"validate: {status} -- {r.checks} checks, {len(r.errors)} failures, "
+              f"{len(r.warnings)} warnings, content {total / 1e6:.2f} MB")
+    return not r.errors
+
+
+if __name__ == "__main__":
+    sys.exit(0 if run() else 1)

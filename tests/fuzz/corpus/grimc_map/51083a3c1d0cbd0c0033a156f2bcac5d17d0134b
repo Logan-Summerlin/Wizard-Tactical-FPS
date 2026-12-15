@@ -1,0 +1,11 @@
+{
+"classname" "worldspawn"
+{
+( 0 0 0 ) ( 0 64 0 ) ( 64 0 0 ) gb_floor 0 0 0 1 1
+}
+}
+{
+"classname" "light_environment"
+"_light" "2550"
+"ple" "90"
+}

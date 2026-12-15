@@ -1,0 +1,686 @@
+// Server execution of spell shots (docs/design/spells.md 5).
+#include "game/server/sv_combat.h"
+
+#include "engine/core/log.h"
+#include "game/shared/effect_events.h"
+#include "game/shared/status.h"
+
+namespace game {
+
+namespace {
+
+constexpr f32 kMeleeHull = 4.0f;             // half size of the melee sweep (an 8-unit hull, spell-list-v1 2)
+constexpr u32 kMaxRadiusTargets = 256;
+
+const char* group_name(u8 g) { return hit_group_name(g); }
+
+u16 first_on_hit_id(const CastDef& c, OnHitKind kind) {
+    for (u32 i = 0; i < c.on_hit_count; ++i) {
+        if (c.on_hit[i].kind == kind) return c.on_hit[i].id;
+    }
+    return 0;
+}
+
+GameEvent* spell_event(GameWorld& w, u8 kind, bool alt, EntityHandle entity, u16 item_id) {
+    GameEvent* ev = w.push_event(GameEventType::Spell, entity);
+    if (!ev) return nullptr;
+    ev->flags = static_cast<u8>(kind | (alt ? kSpellEvAltFlag : 0));
+    ev->id2 = static_cast<u16>(item_id + 1u);
+    return ev;
+}
+
+void fx_event(GameWorld& w, EntityHandle source, u16 fx, Vec3 pos, Vec3 dir, f32 scale) {
+    if (!fx) return;
+    if (GameEvent* ev = w.push_event(GameEventType::Fx, source)) {
+        ev->id = fx;
+        ev->position = pos;
+        ev->normal = dir;
+        ev->fparam = scale;
+    }
+}
+
+void sound_event(GameWorld& w, EntityHandle source, u16 sound, Vec3 pos, u8 flags = 0) {
+    if (!sound) return;
+    if (GameEvent* ev = w.push_event(GameEventType::Sound, source)) {
+        ev->id = sound;
+        ev->position = pos;
+        ev->fparam = 1.0f;
+        ev->flags = flags;  // 1 = distant layer (play beyond the near sound's audible range)
+    }
+}
+
+bool is_dummy(const GameWorld& w, u32 index) { return w.dummies().get(index) != nullptr; }
+
+const char* ward_label(const GameWorld& w, u32 index) {
+    if (const DummyComponent* d = w.dummies().get(index)) return d->max_ward <= 0.0f ? "none" : (d->hood ? "ward+hood" : "ward");
+    if (const PlayerComponent* p = w.players().get(index)) return p->ward <= 0.0f ? "none" : (p->has_hood ? "ward+hood" : "ward");
+    return "-";
+}
+
+void log_hit(const SpellWorld& sw, EntityHandle attacker, const ItemSpellDef& def, EntityHandle target, u8 group,
+             f32 distance, f32 raw, const DamageResult& r, const char* how) {
+    if (!sw.settings.log_hits) return;
+    const GameWorld& w = *sw.world;
+    const u32 index = target.index();
+    f32 health = 0.0f, ward = 0.0f;
+    if (const DummyComponent* d = w.dummies().get(index)) {
+        health = d->health;
+        ward = d->ward;
+    } else if (const PlayerComponent* p = w.players().get(index)) {
+        health = p->health;
+        ward = p->ward;
+    }
+    grim::log_info("spell: tick %u %s %s -> %s %u (%s) %s at %.0f u: raw %.2f, scaled %.2f -> health -%.2f, ward -%.2f "
+                   "(now %.2f / %.2f)%s",
+                   w.tick(), w.entity(attacker) ? "player" : "?", def.name.c_str(), is_dummy(w, index) ? "dummy" : "player",
+                   index, ward_label(w, index), group_name(group), static_cast<double>(distance), static_cast<double>(raw),
+                   static_cast<double>(r.scaled), static_cast<double>(r.to_health), static_cast<double>(r.to_ward),
+                   static_cast<double>(health), static_cast<double>(ward), r.killed ? " KILLED" : how);
+}
+
+f32 yaw_of(const GameWorld& w, u32 index) {
+    if (const DummyComponent* d = w.dummies().get(index)) return d->yaw;
+    return w.entities().at(index).angles.yaw;
+}
+
+}  // namespace
+
+// ---- ServerSpellTraceWorld ------------------------------------------------------------------------
+
+bool ServerSpellTraceWorld::live_boxes(const GameWorld& w, const CharacterHitboxModel& model, u32 entity,
+                                       CharacterHitboxSet& out, LagCompRecord* record) {
+    if (entity >= kMaxEntities || !w.entities().live(entity)) return false;
+    const EntityCore& e = w.entities().at(entity);
+    Vec3 feet;
+    f32 yaw = 0.0f;
+    HitboxPose pose = HitboxPose::Idle;
+    bool alive = false;
+    if (const PlayerComponent* p = w.players().get(entity)) {
+        alive = p->alive && !e.has(kEntDead);
+        feet = p->pm.origin + Vec3(0.0f, 0.0f, pmove_hull_mins(p->pm).z);
+        yaw = e.angles.yaw;
+        pose = hitbox_pose_for_pmove(p->pm);
+    } else if (const DummyComponent* d = w.dummies().get(entity)) {
+        alive = !d->dead && !e.has(kEntDead);
+        feet = e.origin + Vec3(0.0f, 0.0f, e.mins.z);
+        yaw = d->yaw;
+        pose = d->ducked ? HitboxPose::Crouch
+                         : (grim::length2d(e.velocity) > kHitboxRunSpeed ? HitboxPose::Run : HitboxPose::Idle);
+    } else {
+        return false;
+    }
+    if (record) {
+        record->handle = w.entities().handle_of(entity).value;
+        record->feet = feet;
+        record->yaw = yaw;
+        record->entity = static_cast<u16>(entity);
+        record->pose = static_cast<u8>(pose);
+        record->alive = alive ? 1 : 0;
+    }
+    if (!alive) return false;
+    model.place(pose, feet, yaw, out);
+    return true;
+}
+
+void ServerSpellTraceWorld::use_live() {
+    rewound_ = nullptr;
+    count_ = 0;
+    if (!world_ || !model_) return;
+    const u32 hw = world_->entities().high_water();
+    for (u32 i = 1; i < hw && count_ < kLagCompMaxCharacters; ++i) {
+        if (!world_->players().has(i) && !world_->dummies().has(i)) continue;
+        if (live_boxes(*world_, *model_, i, sets_[count_])) entities_[count_++] = i;
+    }
+}
+
+grim::TraceResult ServerSpellTraceWorld::trace_brushes(Vec3 start, Vec3 end, Vec3 mins, Vec3 maxs, u32 mask) const {
+    return world_->collision().trace(start, end, mins, maxs, mask);
+}
+
+u32 ServerSpellTraceWorld::point_contents(Vec3 p) const { return world_->collision().point_contents(p); }
+
+u8 ServerSpellTraceWorld::brush_surface(i32 brush) const {
+    const grim::Span<const u8> s = world_->brush_surfaces();
+    return brush >= 0 && static_cast<usize>(brush) < s.size() ? s[static_cast<usize>(brush)] : 0;
+}
+
+u32 ServerSpellTraceWorld::character_count() const { return rewound_ ? rewound_->count() : count_; }
+
+const CharacterHitboxSet& ServerSpellTraceWorld::character_boxes(u32 i) const {
+    return rewound_ ? rewound_->boxes(i) : sets_[i < count_ ? i : 0];
+}
+
+u32 ServerSpellTraceWorld::character_entity(u32 i) const {
+    return rewound_ ? rewound_->entity(i) : entities_[i < count_ ? i : 0];
+}
+
+// ---- Statuses ----------------------------------------------------------------------------------------
+
+void combat_apply_statuses(SpellWorld& sw, EntityHandle target, EntityHandle attacker, const ItemSpellDef& def,
+                           const CastDef& cast) {
+    GameWorld& w = *sw.world;
+    const u32 tick = w.tick();
+    const u32 index = target.index();
+    PlayerComponent* p = w.players().get(index);
+    for (u32 i = 0; i < cast.on_hit_count; ++i) {
+        const OnHitEffect& e = cast.on_hit[i];
+        if (e.kind != OnHitKind::Status) continue;
+        const u32 ticks = seconds_to_ticks(e.seconds);
+        if (ticks == 0) continue;
+        u32 end = tick + ticks;
+        if (e.status == kStatusBurn && index < kMaxEntities) {
+            BurnState& b = sw.burns[index];
+            if (b.end_tick == 0 || b.next_tick > b.end_tick) b.next_tick = tick + kBurnTickInterval;
+            if (end > b.end_tick) b.end_tick = end;
+            end = b.end_tick;
+            b.attacker = attacker;
+            b.item = static_cast<u16>(def.item_id + 1u);
+            b.ward_pen = cast.ward_pen;
+        }
+        if (p) end = status_apply(p->status_end_tick, e.status, tick, e.seconds);
+        if (GameEvent* ev = spell_event(w, kSpellEvStatus, false, target, def.item_id)) {
+            ev->other = attacker;
+            ev->position = w.entities().at(index).origin;
+            ev->id = e.status;
+            ev->iparam = static_cast<i32>(end);
+            ev->fparam = e.seconds;
+        }
+    }
+}
+
+void combat_run_statuses(SpellWorld& sw) {
+    GameWorld& w = *sw.world;
+    const u32 tick = w.tick();
+    const u32 hw = w.entities().high_water();
+    for (u32 i = 0; i < hw && i < kMaxEntities; ++i) {
+        BurnState& b = sw.burns[i];
+        if (b.end_tick == 0) continue;
+        const EntityCore& e = w.entities().at(i);
+        if (e.type == EntityType::None || e.has(kEntDead) || !e.has(kEntDamageable)) {
+            b = BurnState{};
+            continue;
+        }
+        if (tick >= b.next_tick && b.next_tick <= b.end_tick) {
+            DamageInfo info;
+            info.amount = kBurnDamagePerTick;
+            info.attacker = w.entity(b.attacker) ? b.attacker : kNullEntity;
+            info.inflictor = info.attacker;
+            info.type = DamageType::Fire;
+            info.item = b.item;
+            info.flags = kDamageNoKnockback | kDamageNoTag;
+            info.ward_penetration = b.ward_pen;
+            info.point = e.origin;
+            b.next_tick += kBurnTickInterval;
+            w.apply_damage(w.entities().handle_of(i), info);
+        }
+        if (b.next_tick > b.end_tick) b = BurnState{};
+    }
+    for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
+        PlayerComponent* p = w.player(slot);
+        if (!p || !p->alive) continue;
+        p->speed_scale = status_speed_scale(p->status_end_tick, tick);
+    }
+}
+
+// ---- Hitscan, cone pellets, melee -------------------------------------------------------------------------
+
+namespace {
+
+void damage_brush_entity(SpellWorld& sw, EntityHandle attacker, const ItemSpellDef& def, const CastDef& cast, i32 model,
+                         f32 amount, Vec3 point, Vec3 dir) {
+    GameWorld& w = *sw.world;
+    if (model < 1) return;
+    const EntityHandle ent = w.entity_for_model(model);
+    if (!ent) return;
+    DamageInfo info;
+    info.amount = amount;
+    info.attacker = attacker;
+    info.inflictor = attacker;
+    info.type = def.damage_type;
+    info.item = static_cast<u16>(def.item_id + 1u);
+    info.ward_penetration = cast.ward_pen;
+    info.point = point;
+    info.direction = dir;
+    if (const BreakableComponent* b = w.breakables().get(ent.index())) {
+        if (b->material < 8 && (cast.breaks & (1u << b->material))) info.flags |= kDamageInstantKill;
+    }
+    w.apply_damage(ent, info);
+}
+
+void hitscan_shot(SpellWorld& sw, EntityHandle caster, bool lag_compensate, const ItemSpellDef& def,
+                  const SpellShot& shot, const UserCmd& cmd) {
+    GameWorld& w = *sw.world;
+    const CastDef& cd = def.cast[shot.cast];
+    bool rewound = false;
+    if (lag_compensate) {
+        const f32 t = LagCompensator::target_time(cmd, w.tick(), sw.settings.max_unlag, shot.time);
+        rewound = sw.lagcomp.rewind(sw.history, *sw.hitboxes, t, caster.index());
+    }
+    if (rewound) {
+        sw.trace.use_rewound(&sw.lagcomp);
+        ++sw.stats.rewinds;
+    } else {
+        sw.trace.use_live();
+    }
+    HitscanResult r;
+    hitscan_resolve(sw.trace, cd, shot.origin, shot.dir, caster.index(), sw.penetration, cd.electrify.enabled, &r);
+    sw.trace.stop_rewound();
+    sw.lagcomp.restore();
+    sw.live_dirty = true;
+
+    const u16 impact_fx = first_on_hit_id(cd, OnHitKind::Fx) ? first_on_hit_id(cd, OnHitKind::Fx) : cd.impact_fx.id;
+    const u16 decal_fx = first_on_hit_id(cd, OnHitKind::Decal) ? first_on_hit_id(cd, OnHitKind::Decal) : cd.decal.id;
+    EntityHandle hit_entity;
+    i32 tracer_flags = 0;
+    for (u32 k = 0; k < r.count; ++k) {
+        const HitscanImpact& imp = r.impacts[k];
+        if (imp.character) {
+            const EntityHandle target = w.entities().handle_of(imp.entity);
+            const f32 raw = spell_hit_damage(cd, imp.distance, imp.damage_scale);
+            DamageInfo info;
+            info.amount = raw;
+            info.attacker = caster;
+            info.inflictor = caster;
+            info.hit_group = cd.hit_groups ? imp.hit_group : static_cast<u8>(kHitGeneric);
+            info.type = def.damage_type;
+            info.item = static_cast<u16>(def.item_id + 1u);
+            info.ward_penetration = cd.ward_pen;
+            info.headshot_mult = cd.headshot_mult;
+            info.point = imp.point;
+            info.direction = shot.dir;
+            info.knockback = cd.knockback;
+            const DamageResult res = w.apply_damage(target, info);
+            if (res.applied) combat_apply_statuses(sw, target, caster, def, cd);
+            if (GameEvent* ev = w.push_event(GameEventType::Impact, target)) {
+                ev->other = caster;
+                ev->position = imp.point;
+                ev->normal = imp.normal;
+                ev->id = impact_fx;
+                ev->iparam = info.hit_group;
+                ev->fparam = res.to_health;
+            }
+            sound_event(w, target, cd.hit_sound.id, imp.point);
+            log_hit(sw, caster, def, target, info.hit_group, imp.distance, raw, res, imp.damage_scale < 1.0f ? " (through a wall)" : "");
+            ++sw.stats.character_hits;
+            hit_entity = target;
+            tracer_flags |= kTracerHitCharacter;
+        } else {
+            damage_brush_entity(sw, caster, def, cd, imp.model, spell_hit_damage(cd, imp.distance, imp.damage_scale),
+                                imp.point, shot.dir);
+            if (GameEvent* ev = w.push_event(GameEventType::Impact, imp.model >= 1 ? w.entity_for_model(imp.model) : kNullEntity)) {
+                ev->other = caster;
+                ev->position = imp.point;
+                ev->normal = imp.normal;
+                ev->id = impact_fx;
+                ev->id2 = imp.surface;
+            }
+            fx_event(w, kNullEntity, decal_fx, imp.point, imp.normal, 1.0f);
+            if (imp.penetrated) {
+                ++sw.stats.penetrations;
+                tracer_flags |= kTracerPenetrated;
+            }
+            ++sw.stats.world_hits;
+            tracer_flags |= kTracerHitWorld;
+        }
+    }
+    const f32 dist = grim::length(r.end - shot.origin);
+    if (GameEvent* ev = spell_event(w, kSpellEvTracer, shot.cast != 0, caster, def.item_id)) {
+        ev->other = hit_entity;
+        ev->position = shot.origin;
+        ev->normal = r.end;
+        ev->id = cd.tracer.beam.id;
+        ev->iparam = static_cast<i32>(cd.tracer.segments) | (tracer_flags << 8);
+        ev->fparam = cd.tracer.noise;
+        ev->fparam2 = dist;
+    }
+    // Storm meets water (PROJECT_PLAN 9.10): damage + Shock to characters in the water near the crossing point.
+    if (r.water && cd.electrify.enabled && cd.electrify.radius > 0.0f) {
+        EntityHandle targets[kMaxRadiusTargets];
+        const u32 n = w.entities_in_radius(r.water_point, cd.electrify.radius, targets, kMaxRadiusTargets);
+        u32 hits = 0;
+        for (u32 i = 0; i < n; ++i) {
+            const EntityCore* e = w.entity(targets[i]);
+            if (!e || (e->type != EntityType::Player && e->type != EntityType::Dummy)) continue;
+            const grim::Bounds b = e->abs_bounds();
+            if (!(w.collision().box_contents(b.mins, b.maxs, grim::gbsp::kMaskLiquid))) continue;
+            DamageInfo info;
+            info.amount = cd.electrify.damage;
+            info.attacker = caster;
+            info.inflictor = caster;
+            info.type = DamageType::Storm;
+            info.item = static_cast<u16>(def.item_id + 1u);
+            info.flags = kDamageNoKnockback | kDamageArea;
+            info.ward_penetration = cd.ward_pen;
+            info.point = r.water_point;
+            if (w.apply_damage(targets[i], info).applied) {
+                if (PlayerComponent* p = w.players().get(targets[i].index())) {
+                    status_apply(p->status_end_tick, kStatusShock, w.tick(), 0.25f);
+                }
+                ++hits;
+            }
+        }
+        if (GameEvent* ev = spell_event(w, kSpellEvElectrify, shot.cast != 0, caster, def.item_id)) {
+            ev->position = r.water_point;
+            ev->iparam = static_cast<i32>(hits);
+            ev->fparam = cd.electrify.radius;
+            ev->fparam2 = cd.electrify.damage;
+        }
+    }
+}
+
+void melee_shot(SpellWorld& sw, EntityHandle caster, bool lag_compensate, const ItemSpellDef& def, const SpellShot& shot,
+                const UserCmd& cmd) {
+    GameWorld& w = *sw.world;
+    const CastDef& cd = def.cast[shot.cast];
+    bool rewound = false;
+    if (lag_compensate) {
+        const f32 t = LagCompensator::target_time(cmd, w.tick(), sw.settings.max_unlag, shot.time);
+        rewound = sw.lagcomp.rewind(sw.history, *sw.hitboxes, t, caster.index());
+    }
+    if (rewound) {
+        sw.trace.use_rewound(&sw.lagcomp);
+        ++sw.stats.rewinds;
+    } else {
+        sw.trace.use_live();
+    }
+    const Vec3 end = shot.origin + shot.dir * cd.range;
+    const SpellHit h = spell_trace(sw.trace, shot.origin, end, kMeleeHull, grim::gbsp::kMaskShot, caster.index());
+    sw.trace.stop_rewound();
+    sw.lagcomp.restore();
+    sw.live_dirty = true;
+    bool backstab = false;
+    f32 dealt = 0.0f;
+    EntityHandle target;
+    if (h.hit && h.character) {
+        target = w.entities().handle_of(h.entity);
+        // Backstab: the attack direction is within 90 degrees of the victim's facing.
+        f32 s = 0.0f, c = 1.0f;
+        grim::det_sincos(grim::deg_to_rad(yaw_of(w, h.entity)), &s, &c);
+        backstab = shot.dir.x * c + shot.dir.y * s > 0.0f;
+        const f32 raw = backstab ? (cd.backstab_damage > 0.0f ? cd.backstab_damage : cd.damage * cd.backstab_mult) : cd.damage;
+        DamageInfo info;
+        info.amount = raw;
+        info.attacker = caster;
+        info.inflictor = caster;
+        info.hit_group = cd.hit_groups ? h.hit_group : static_cast<u8>(kHitGeneric);
+        info.type = def.damage_type;
+        info.item = static_cast<u16>(def.item_id + 1u);
+        info.ward_penetration = cd.ward_pen;
+        info.headshot_mult = cd.headshot_mult;
+        info.point = h.end;
+        info.direction = shot.dir;
+        info.knockback = cd.knockback;
+        const DamageResult res = w.apply_damage(target, info);
+        dealt = res.to_health;
+        if (res.applied) combat_apply_statuses(sw, target, caster, def, cd);
+        sound_event(w, target, cd.hit_sound.id, h.end);
+        log_hit(sw, caster, def, target, info.hit_group, grim::length(h.end - shot.origin), raw, res,
+                backstab ? " (backstab)" : "");
+        ++sw.stats.character_hits;
+    } else if (h.hit) {
+        damage_brush_entity(sw, caster, def, cd, h.model, cd.damage, h.end, shot.dir);
+        ++sw.stats.world_hits;
+    }
+    if (GameEvent* ev = spell_event(w, kSpellEvMelee, shot.cast != 0, caster, def.item_id)) {
+        ev->other = target;
+        ev->position = shot.origin;
+        ev->normal = shot.dir;
+        ev->iparam = (h.hit ? 1 : 0) | (backstab ? 2 : 0);
+        ev->fparam = cd.range;
+        ev->fparam2 = dealt;
+    }
+}
+
+void spawn_projectile(SpellWorld& sw, EntityHandle caster, const ItemSpellDef& def, const SpellShot& shot) {
+    GameWorld& w = *sw.world;
+    const CastDef& cd = def.cast[shot.cast];
+    const EntityHandle ph = w.spawn_entity(EntityType::Projectile, "spell_projectile");
+    if (!ph) return;
+    ProjectileComponent* pc = w.projectiles().add(ph.index());
+    if (!pc) {
+        grim::log_warn("spells: projectile pool full (%u), cast dropped", kMaxProjectiles);
+        w.free_entity(ph);
+        return;
+    }
+    const f32 gravity = projectile_gravity(cd, w.move_vars().gravity);
+    *pc = ProjectileComponent{};
+    pc->traj = projectile_trajectory(shot.origin, shot.dir, cd.speed, gravity, shot.time);
+    pc->owner = caster;
+    pc->item = static_cast<u16>(def.item_id + 1u);
+    pc->spell = static_cast<u16>(def.item_id * 2u + shot.cast);
+    const u32 life = seconds_to_ticks(cd.lifetime);
+    pc->expire_tick = w.tick() + (life > 0 ? life : 1u);
+    pc->predict_id = shot.predict_id;
+    pc->flags = shot.cast;
+    pc->radius = cd.radius;
+    pc->direct_damage = cd.damage;
+    pc->splash_damage = cd.splash.enabled ? cd.splash.damage : 0.0f;
+    pc->splash_radius = cd.splash.enabled ? cd.splash.radius : 0.0f;
+    pc->ward_penetration = cd.ward_pen;
+    pc->user[0] = shot.index;
+    pc->user[1] = shot.time;
+    EntityCore& e = *w.entity(ph);
+    const EntityCore* owner = w.entity(caster);
+    e.origin = shot.origin;
+    e.velocity = shot.dir * cd.speed;
+    e.owner = caster;
+    e.team = owner ? owner->team : static_cast<u8>(kTeamNone);
+    e.angles = grim::vec_to_angles(shot.dir);
+    e.mins = Vec3(-cd.radius);
+    e.maxs = Vec3(cd.radius);
+    // Replicated presentation (EntityState): anim_seq = flight fx, anim_cycle = trail fx (fx ids < 128),
+    // loop_sound, and the entity event Spell with parm = spell id (item id * 2 + cast) naming the definition.
+    e.anim_seq = cd.projectile_fx.sprite.id;
+    e.anim_cycle = static_cast<u8>(cd.projectile_fx.trail.id < 256 ? cd.projectile_fx.trail.id : 0);
+    e.loop_sound = cd.loop_sound.id;
+    w.entity_event(ph, GameEventType::Spell, static_cast<u8>(pc->spell < 256 ? pc->spell : 0));
+    if (GameEvent* ev = spell_event(w, kSpellEvProjectile, shot.cast != 0, caster, def.item_id)) {
+        ev->other = ph;
+        ev->position = shot.origin;
+        ev->normal = shot.dir;
+        ev->id = cd.projectile_fx.sprite.id;
+        ev->iparam = static_cast<i32>(shot.predict_id);
+        ev->fparam = cd.speed;
+        ev->fparam2 = cd.projectile_fx.scale;
+    }
+    ++sw.stats.projectiles;
+}
+
+}  // namespace
+
+void combat_execute_cast(SpellWorld& sw, u32 slot, const UserCmd& cmd, const SpellStepResult& step) {
+    GameWorld& w = *sw.world;
+    const PlayerComponent* p = w.player(slot);
+    const EntityHandle caster = w.player_handle(slot);
+    if (!p || !caster) return;
+    const bool lag_compensate = sw.settings.unlag && !p->bot;
+    u32 last_time = 0xFFFFFFFFu;
+    u8 last_cast = 0xFF;
+    for (u32 i = 0; i < step.shot_count; ++i) {
+        const SpellShot& shot = step.shots[i];
+        const ItemSpellDef* def = sw.spells.item(shot.item_id);
+        if (!def) continue;
+        const CastDef& cd = def->cast[shot.cast];
+        if (shot.time != last_time || shot.cast != last_cast) {
+            // New cast: flash, sounds, dynamic light.
+            last_time = shot.time;
+            last_cast = shot.cast;
+            ++sw.stats.casts;
+            if (GameEvent* ev = spell_event(w, kSpellEvCast, shot.cast != 0, caster, def->item_id)) {
+                ev->position = shot.origin;
+                ev->normal = shot.aim;
+                ev->id = cd.cast_fx.id;
+                ev->iparam = cd.dlight.enabled ? pack_rgb8(cd.dlight.color) : 0;
+                ev->fparam = cd.dlight.enabled ? cd.dlight.radius : 0.0f;
+                ev->fparam2 = cd.dlight.time;
+            }
+            fx_event(w, caster, cd.cast_fx.id, shot.origin, shot.aim, 1.0f);
+            sound_event(w, caster, cd.cast_sound.id, shot.origin);
+            sound_event(w, caster, cd.cast_sound.far_id, shot.origin, 1);
+        }
+        ++sw.stats.shots;
+        switch (shot.delivery) {
+            case CastDelivery::Hitscan:
+            case CastDelivery::Cone: hitscan_shot(sw, caster, lag_compensate, *def, shot, cmd); break;
+            case CastDelivery::Melee: melee_shot(sw, caster, lag_compensate, *def, shot, cmd); break;
+            case CastDelivery::Projectile: spawn_projectile(sw, caster, *def, shot); break;
+            default: break;
+        }
+        if (!w.player(slot) || !w.player(slot)->alive) break;  // e.g. killed by electrifying the water it stands in
+    }
+}
+
+// ---- Projectiles and explosions -----------------------------------------------------------------------------
+
+void combat_explode(SpellWorld& sw, EntityHandle attacker, EntityHandle inflictor, const ItemSpellDef& def,
+                    const CastDef& cast, Vec3 center, Vec3 normal, bool hit_world) {
+    GameWorld& w = *sw.world;
+    const SplashDef& s = cast.splash;
+    if (s.enabled) {
+        GameWorld::RadiusDamage rd;
+        rd.center = center;
+        rd.radius = s.radius;
+        rd.damage = s.damage;
+        rd.knockback = s.knockback;
+        rd.self_knockback = s.self_knockback;
+        rd.self_damage_scale = s.self_damage_scale;
+        rd.ward_penetration = cast.ward_pen;
+        rd.attacker = attacker;
+        rd.inflictor = inflictor;
+        rd.type = def.damage_type;
+        rd.item = static_cast<u16>(def.item_id + 1u);
+        rd.require_line_of_sight = true;
+        w.apply_radius_damage(rd);
+    }
+    // Materials the cast breaks (Fireball vs wood, PROJECT_PLAN 9.10).
+    if (cast.breaks) {
+        EntityHandle targets[kMaxRadiusTargets];
+        const f32 radius = grim::max(s.enabled ? s.radius : 0.0f, cast.radius + 8.0f);
+        const u32 n = w.entities_in_radius(center, radius, targets, kMaxRadiusTargets);
+        for (u32 i = 0; i < n; ++i) {
+            const BreakableComponent* b = w.breakables().get(targets[i].index());
+            if (!b || b->broken || b->material >= 8 || !(cast.breaks & (1u << b->material))) continue;
+            DamageInfo info;
+            info.amount = s.enabled ? s.damage : cast.damage;
+            info.attacker = attacker;
+            info.inflictor = inflictor;
+            info.type = def.damage_type;
+            info.item = static_cast<u16>(def.item_id + 1u);
+            info.flags = kDamageInstantKill;
+            info.point = center;
+            w.apply_damage(targets[i], info);
+        }
+    }
+    if (GameEvent* ev = spell_event(w, kSpellEvExplosion, false, attacker, def.item_id)) {
+        ev->other = inflictor;
+        ev->position = center;
+        ev->normal = normal;
+        ev->id = cast.impact_fx.id;
+        ev->iparam = cast.dlight.enabled ? pack_rgb8(cast.dlight.color) : 0;
+        ev->fparam = s.enabled ? s.radius : 0.0f;
+        ev->fparam2 = cast.dlight.enabled ? cast.dlight.radius : 0.0f;
+    }
+    fx_event(w, kNullEntity, cast.impact_fx.id, center, normal, 1.0f);
+    if (hit_world) fx_event(w, kNullEntity, cast.decal.id, center - normal * cast.radius, normal, 1.0f);
+    sound_event(w, kNullEntity, cast.impact_sound.id, center);
+    ++sw.stats.explosions;
+}
+
+void combat_run_projectiles(SpellWorld& sw) {
+    GameWorld& w = *sw.world;
+    const u32 tick = w.tick();
+    sw.live_dirty = true;
+    const u32 hw = w.entities().high_water();
+    for (u32 i = 0; i < hw; ++i) {
+        ProjectileComponent* pc = w.projectiles().get(i);
+        if (!pc || !w.entities().live(i)) continue;
+        const EntityHandle ph = w.entities().handle_of(i);
+        EntityCore& e = w.entities().at(i);
+        const ItemSpellDef* def = pc->item ? sw.spells.item(pc->item - 1u) : nullptr;
+        const u32 cast_index = pc->flags & 1u;
+        if (!def || !def->cast[cast_index].defined) {
+            w.free_entity(ph);
+            continue;
+        }
+        const CastDef& cd = def->cast[cast_index];
+        if (tick + 1 >= pc->expire_tick) {
+            if (GameEvent* ev = spell_event(w, kSpellEvFizzle, cast_index != 0, pc->owner, def->item_id)) {
+                ev->other = ph;
+                ev->position = e.origin;
+                ev->iparam = static_cast<i32>(pc->predict_id);
+            }
+            w.free_entity(ph);
+            continue;
+        }
+        if (sw.live_dirty) {
+            sw.trace.use_live();
+            sw.live_dirty = false;
+        }
+        Vec3 to;
+        const SpellHit hit = projectile_sweep(sw.trace, pc->traj, tick, e.origin, pc->radius, pc->owner.index(), &to);
+        if (!hit.hit) {
+            e.origin = to;
+            e.velocity = trajectory_velocity(pc->traj, tick + 1);
+            continue;
+        }
+        e.origin = hit.end;
+        if (hit.sky) {
+            w.free_entity(ph);
+            continue;
+        }
+        const EntityHandle owner = w.entity(pc->owner) ? pc->owner : kNullEntity;
+        const Vec3 dir = grim::normalize_or(trajectory_velocity(pc->traj, tick), Vec3(1.0f, 0.0f, 0.0f));
+        if (hit.character) {
+            const EntityHandle target = w.entities().handle_of(hit.entity);
+            DamageInfo info;
+            info.amount = pc->direct_damage;
+            info.attacker = owner;
+            info.inflictor = ph;
+            info.hit_group = cd.hit_groups ? hit.hit_group : static_cast<u8>(kHitGeneric);
+            info.type = def->damage_type;
+            info.item = pc->item;
+            info.ward_penetration = pc->ward_penetration;
+            info.headshot_mult = cd.headshot_mult;
+            info.point = hit.end;
+            info.direction = dir;
+            info.knockback = cd.knockback;
+            const DamageResult res = w.apply_damage(target, info);
+            if (res.applied) combat_apply_statuses(sw, target, owner, *def, cd);
+            if (GameEvent* ev = w.push_event(GameEventType::Impact, target)) {
+                ev->other = owner;
+                ev->position = hit.end;
+                ev->normal = hit.normal;
+                ev->id = cd.impact_fx.id;
+                ev->iparam = info.hit_group;
+                ev->fparam = res.to_health;
+            }
+            log_hit(sw, owner, *def, target, info.hit_group, grim::length(hit.end - pc->traj.base), pc->direct_damage, res,
+                    " (direct)");
+            ++sw.stats.character_hits;
+        } else {
+            damage_brush_entity(sw, owner, *def, cd, hit.model, pc->direct_damage, hit.end, dir);
+            ++sw.stats.world_hits;
+        }
+        combat_explode(sw, owner, ph, *def, cd, hit.end, hit.normal, !hit.character);
+        sw.live_dirty = true;
+        w.free_entity(ph);
+    }
+}
+
+void combat_record_history(SpellWorld& sw) {
+    GameWorld& w = *sw.world;
+    LagCompRecord recs[kLagCompMaxCharacters];
+    u32 n = 0;
+    CharacterHitboxSet scratch;
+    const u32 hw = w.entities().high_water();
+    for (u32 i = 1; i < hw && n < kLagCompMaxCharacters; ++i) {
+        if (!w.players().has(i) && !w.dummies().has(i)) continue;
+        LagCompRecord rec;
+        ServerSpellTraceWorld::live_boxes(w, *sw.hitboxes, i, scratch, &rec);
+        if (rec.handle == 0) continue;
+        recs[n++] = rec;
+    }
+    sw.history.record(w.tick() + 1, recs, n);
+}
+
+}  // namespace game

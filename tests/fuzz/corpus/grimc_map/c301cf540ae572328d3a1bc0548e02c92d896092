@@ -1,0 +1,14 @@
+{
+"classname" "worldspawn"
+{
+( 0 0 0 ) ( 0 64 0 ) ( 64 64 0 ) {g 0 0 0 1 1
+}
+}
+{
+"classname" "light_environment"
+"_light" "255 255 255 200"
+"pitch" "-;ª0ÿÿÿÿÿÿÿ	"
+}
+{
+"" "90"
+}

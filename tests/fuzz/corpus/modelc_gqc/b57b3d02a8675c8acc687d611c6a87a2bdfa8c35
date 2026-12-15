@@ -1,0 +1,5 @@
+model fuzboes {
+    source "fuzzbontf"
+    scale 1
+    lod 0 "body"
+  attachment { name tip  bone arm  offset 0 0 3  angles 0 9L 0 ana}}

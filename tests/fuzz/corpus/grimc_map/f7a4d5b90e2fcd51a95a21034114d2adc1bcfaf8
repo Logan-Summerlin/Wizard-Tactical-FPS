@@ -1,0 +1,30 @@
+// Game: Spellstrike
+// Format: Valve
+// entity 0
+{
+"classname" "worldspawn"
+"mapversion" "220"
+"message" "test_room -  fixture"
+"_minlight" "32"
+"_bouncescale" "0.5"
+// brush 0
+{
+( -768 -320 -32 ) ( 448 -320 -32 ) ( 448 512 -32 )oor [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 448 -320 0 ) ( 448 -320 -32 ) ( -768 -320 -32 ) gb_floor [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -768 512 -32 ) ( 4 85142 -32 ) ( 448 512 0 ) gb_floor [ 1 0 0 0 ] [ 0 0 0 -1 ] 0 1 1
+( -768 -320 -32 ) ( -7688 -256 0 ) ( 448 -256 288 ) gb_wall [ 0 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -768 -320 0 ) ( -768 -256 0 ) ( -768 -256 28 ) door_wood1 [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 16 -64 128 ) ( 16 -64 0 ) ( 0 -64 0 ) door_wood1 [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 0 64 0 ) ( 16 64 0 ) ( 16 64 128 ) door_wood1 [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1 1
+}
+}
+// entity 3
+{
+"classname" "info_player_start"
+"or”gin" "-416 0 40"
+"angle" "16 -64 0 ) door_w;od1 [ 1 200"
+"light" "300"
+"wait" "0.5"
+"style" "1"
+"_color" "255 200 150"
+}

@@ -1,0 +1,666 @@
+#!/usr/bin/env python3
+"""Regenerates the seed inputs of the fuzz corpora (tests/fuzz/corpus/<target>/seed_*).
+
+Seeds are small valid inputs that give the fuzzer a structured starting point:
+text files copied from the repository (content/defs, content/cfg, content/models,
+tests/data), inputs synthesised here (argv lists, operation streams, network
+packets, WAV/TGA/BMP files, glTF + .gqc for a skinned model, a tiny .map), and
+binary files compiled with the project's own tools from a build directory:
+
+    pakc    -> gpk seeds          texc   -> gtex / texc_info seeds
+    modelc  -> gmdl seeds         grimc  -> gbsp seeds (bridge, needs ericw-tools)
+    grimc bridge --keep -> the intermediate BSP2 files for grimc_bsp2
+
+Usage:
+    python3 tests/fuzz/make_seeds.py --build build/dev [--only gdf,gpk] [--ericw DIR]
+           [--out tests/fuzz/corpus] [--list]
+
+Only files named seed_* are written or replaced; the minimised corpus files
+that fuzzing adds (named by content hash) are left alone. Output is
+deterministic for a given tool build (no timestamps, fixed ordering). Targets
+whose tool is missing from --build are skipped with a message (exit status 1
+if anything was skipped, 2 on usage errors).
+
+Python >= 3.10, stdlib only.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import math
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import wave
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+EXE = ".exe" if os.name == "nt" else ""
+
+TARGETS = [
+    "gdf", "cmd", "console", "cmdline", "cvar", "bitstream", "string_util",
+    "gpk", "gbsp", "entities", "gmdl", "net", "gtex", "image", "sound",
+    "grimc_map", "grimc_bsp2", "modelc_gqc", "texc_info",
+]
+
+
+class Seeds:
+    def __init__(self, out: Path, build: Path | None, ericw: Path, verbose: bool):
+        self.out = out
+        self.build = build
+        self.ericw = ericw
+        self.verbose = verbose
+        self.skipped: list[str] = []
+        self.written = 0
+        self.tmp = Path(tempfile.mkdtemp(prefix="grim_seeds_"))
+
+    # -- helpers ---------------------------------------------------------------
+    def put(self, target: str, name: str, data: bytes | str) -> None:
+        if isinstance(data, str):
+            data = data.encode("utf-8")
+        d = self.out / target
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"seed_{name}").write_bytes(data)
+        self.written += 1
+        if self.verbose:
+            print(f"  {target}/seed_{name} ({len(data)} bytes)")
+
+    def clear(self, target: str) -> None:
+        d = self.out / target
+        if d.is_dir():
+            for f in d.glob("seed_*"):
+                f.unlink()
+
+    def tool(self, name: str) -> Path | None:
+        if self.build is None:
+            return None
+        for sub in ("bin", "bin/RelWithDebInfo", "bin/Debug", "bin/Release"):
+            p = self.build / sub / (name + EXE)
+            if p.exists():
+                return p
+        return None
+
+    def run(self, args: list) -> None:
+        subprocess.run([str(a) for a in args], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+    def skip(self, target: str, why: str) -> None:
+        self.skipped.append(f"{target}: {why}")
+        print(f"make_seeds: skipped {target}: {why}")
+
+
+def u8(v: int) -> bytes:
+    return struct.pack("<B", v & 0xFF)
+
+
+def u16(v: int) -> bytes:
+    return struct.pack("<H", v & 0xFFFF)
+
+
+def u32(v: int) -> bytes:
+    return struct.pack("<I", v & 0xFFFFFFFF)
+
+
+def chunk8(b: bytes | str) -> bytes:
+    if isinstance(b, str):
+        b = b.encode()
+    return u8(len(b)) + b[:255]
+
+
+def chunk16(b: bytes | str) -> bytes:
+    if isinstance(b, str):
+        b = b.encode()
+    return u16(len(b)) + b
+
+
+# ---------------------------------------------------------------------------
+# Text targets
+# ---------------------------------------------------------------------------
+GDF_SNIPPETS = {
+    "inline_blocks": 'resource { type charges   charges 30   reserve 90   recharge_time 2.5 }\n'
+                     'dlight { color 0.55 0.65 1.0  radius 180  time 0.06 }\n',
+    "allman_lists": 'item stormcaller_staff\n{\n    display_name "Stormcaller \\"Staff\\""\n'
+                    '    on_hit [ status shock 0.10   decal scorch_small   fx bolt_impact ]\n'
+                    '    falloff 0.98 per 500 /* block\ncomment */ // line comment\n}\n',
+    "nested": 'a { b { c { d 1 } } e "x" }\nempty {}\nlist []\n',
+    "errors": 'a { b\n} }\n[ x ]\n"quoted" key\n',
+}
+
+
+def gen_gdf(s: Seeds) -> None:
+    for f in sorted((ROOT / "content" / "defs").glob("*.gdf")):
+        if f.stat().st_size <= 8192:
+            s.put("gdf", f.stem + ".gdf", f.read_bytes())
+    snd = ROOT / "content" / "sounds" / "sounds.gdf"
+    if snd.exists():
+        s.put("gdf", "sounds.gdf", snd.read_bytes())
+    for name, text in GDF_SNIPPETS.items():
+        s.put("gdf", name, text)
+
+
+def gen_cmd(s: Seeds) -> None:
+    # byte 0: mode (low 3 bits: API, bits 3+: source); NUL-separated "path\ncontents" files.
+    cfg = ROOT / "content" / "cfg" / "default.cfg"
+    if cfg.exists():
+        s.put("cmd", "default_cfg", u8(0 | (2 << 3)) + cfg.read_bytes())
+    s.put("cmd", "alias_wait", u8(0) + b'alias a "echo one; wait; echo two"; alias b "a; b2"; alias b2 "echo x"; b\n'
+          b'set myvar 5; toggle myvar; incrementvar myvar 0 10 2; seta keep "a b"; reset myvar\n'
+          b'vstr keep; cvarlist my; cmdlist e; find var; help alias; unalias a; aliaslist\n')
+    s.put("cmd", "exec_files", u8(3) + b'exec first; exec second.cfg; exec missing\0first.cfg\necho in first; exec second\0'
+          b'second.cfg\nset fromfile 1 // comment\nwait 3; echo after wait\n')
+    s.put("cmd", "nested", u8(4) + b'fuzz_nested echo "a;b" ; fuzz_insert echo front; fuzz_add echo back; '
+          b'alias loop "loop"; loop\n')
+    s.put("cmd", "server_source", u8(2 | (3 << 3)) + b'set developer 1; echo hi; alias x y\n')
+    s.put("cmd", "lines", u8(5) + b'set a 1\n"quoted command" arg\n//comment only\n;;;\nwait 1000\necho end\n')
+
+
+def gen_console(s: Seeds) -> None:
+    ops = bytearray([8])
+    ops += u8(0) + chunk16("hello\nworld\r\n" + "x" * 300) + u8(2)
+    for c in b"echo hel":
+        ops += u8(2) + u8(c)
+    ops += u8(16) + u8(9) + u8(6) + u8(3) + chunk8("cvar") + u8(16) + u8(15) + u8(13) + u8(13) + u8(14)
+    ops += u8(18) + chunk16("set a; ech") + u8(17) + u16(9) + u8(16) + u8(15) + u8(1)
+    s.put("console", "edit_complete", bytes(ops))
+    ops = bytearray([1])
+    for i in range(70):
+        ops += u8(3) + chunk8(f"line {i}") + u8(15)
+    ops += u8(13) * 5 + u8(14) * 2 + u8(10) + u8(4) + u8(5) + u8(7) + u8(8) + u8(11) + u8(12) + u8(19)
+    s.put("console", "history", bytes(ops))
+
+
+def gen_cmdline(s: Seeds) -> None:
+    def argv(*a: str) -> bytes:
+        return b"\0".join(x.encode() for x in a)
+    s.put("cmdline", "typical", argv("spellstrike", "-dev", "-basedir", "../base", "+map", "gb_box", "+set",
+                                     "sv_cheats", "1", "-width", "1280", "+echo", 'say "hi"', "-5", "two words"))
+    s.put("cmdline", "edge", argv("a.exe", "+", "-", "+cmd", "", "x;y", "//c", "-.5", "+set", "v", "-flag", "+last"))
+
+
+def gen_cvar(s: Seeds) -> None:
+    ops = bytearray()
+    for i in range(9):
+        ops += u8(0) + u32(i) + chunk8(["1e30", "-11", " 0.3 ", "abc", "2147483647", "-2147483648", "nan", "true", "x" * 300][i])
+    ops += u8(4) + u32(6) + u32(1) + chunk8("changed")
+    ops += u8(6) + chunk8("newvar") + u32(2) + chunk8("hello")
+    ops += u8(7) + chunk8("user1") + chunk8("v") + u8(1)
+    ops += u8(8) + u8(1) + u8(5) + u32(5) + u32(1) + chunk8("0") + u8(8) + u8(0)
+    ops += u8(9) + u8(1) + u8(4) + u32(7) + u32(1) + chunk8("5") + u8(10) + u8(11) + u32(3)
+    ops += u8(1) + u32(1) + u32(0x7F800000) + u8(2) + u32(4) + u32(0x80000000) + u8(3) + u32(2)
+    s.put("cvar", "ops", bytes(ops))
+
+
+def gen_bitstream(s: Seeds) -> None:
+    data = bytes(range(256)) * 2
+    ops = bytearray()
+    for op in range(16):
+        ops += u8(op) + u8(13) + u8(5) + u8(7)
+    ops += u8(11) + u8(40) + u8(12) + u8(32) + u8(64)
+    ops += bytes(range(10)) * 3  # byte reader ops
+    ops += u8(100)  # round-trip buffer size
+    for kind in range(10):
+        ops += u8(kind) + u8(17) + u32(0xDEADBEEF) + u32(0x3F800000) + u32(0x41200000) + u8(9) + chunk8("abc") + u8(5)
+    s.put("bitstream", "all_ops", u16(len(data)) + data + bytes(ops))
+    s.put("bitstream", "empty_stream", u16(0) + bytes(range(16)) * 4)
+
+
+def gen_string_util(s: Seeds) -> None:
+    for i, (a, b) in enumerate([("123", "0x7fffffff"), ("-2147483648", "18446744073709551615"),
+                                ("1e-45", "3.4028235e38"), ("  trim me \t", "TRIM"),
+                                ("textures/./GB_Floor.GTEX", "a\\b//c/"), ("../x", "c:/y"),
+                                ('key "quoted \\"str\\"" { x } // c', "/* c */ y"), ("true", "On")]):
+        s.put("string_util", f"pair{i}", u8(32 + i * 20) + u8(i * 3) + a.encode() + b"\0" + b.encode())
+
+
+def gen_entities(s: Seeds, bsp: Path | None) -> None:
+    s.put("entities", "basic", '{\n"classname" "worldspawn"\n"message" "fuzz"\n}\n'
+          '{\n"classname" "info_player_warden"\n"origin" "128 -64 40"\n"angle" "90"\n}\n'
+          '{\n"classname" "func_door"\n"model" "*1"\n"angles" "0 90 0"\n"angle" "-1"\n"origin" "1 2 3"\n'
+          '"origin" "4 5 6"\n}\n')
+    s.put("entities", "edge", '{ "a" "" "" "b" }\n{\n}\n{ "classname" "light" "light" "300" "_color" "1 0.5 0" }')
+    if bsp and bsp.exists():
+        data = bsp.read_bytes()
+        off, length = struct.unpack_from("<ii", data, 4)
+        text = data[off:off + length].rstrip(b"\0")
+        s.put("entities", "bsp_lump", text)
+
+
+def gen_grimc_map(s: Seeds, tiny_map: str) -> None:
+    s.put("grimc_map", "tiny_valve.map", tiny_map)
+    s.put("grimc_map", "quake_format.map",
+          '{\n"classname" "worldspawn"\n{\n( 0 0 0 ) ( 0 64 0 ) ( 64 0 0 ) gb_floor 0 0 0 1 1\n'
+          '( 0 0 64 ) ( 64 0 64 ) ( 0 64 64 ) gb_floor 0 0 0 1 1\n( 0 0 0 ) ( 0 0 64 ) ( 0 64 0 ) gb_wall 0 0 0 1 1\n'
+          '( 64 0 0 ) ( 64 64 0 ) ( 64 0 64 ) gb_wall 0 0 0 1 1\n( 0 0 0 ) ( 64 0 0 ) ( 0 0 64 ) *water1 0 0 0 1 1\n'
+          '( 0 64 0 ) ( 0 64 64 ) ( 64 64 0 ) {grate 0 0 0 1 1\n}\n}\n'
+          '{\n"classname" "light_environment"\n"_light" "255 255 255 200"\n"pitch" "-45"\n"angle" "30"\n}\n'
+          '{\n"classname" "light_spot"\n"origin" "32 32 32"\n"_cone" "30"\n"angle" "90"\n}\n')
+
+
+def gen_modelc_gqc(s: Seeds) -> None:
+    for f in sorted((ROOT / "content" / "models").rglob("*.gqc")):
+        s.put("modelc_gqc", f.name, f.read_bytes())
+
+
+# ---------------------------------------------------------------------------
+# Synthesised binary inputs
+# ---------------------------------------------------------------------------
+def wav_bytes(channels: int, rate: int, width: int, frames: int) -> bytes:
+    import io
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(channels)
+        w.setsampwidth(width)
+        w.setframerate(rate)
+        data = bytearray()
+        for i in range(frames):
+            v = math.sin(i * 0.05)
+            for _ in range(channels):
+                if width == 1:
+                    data += u8(int(128 + 100 * v))
+                elif width == 2:
+                    data += struct.pack("<h", int(20000 * v))
+                elif width == 3:
+                    data += struct.pack("<i", int(4000000 * v))[:3]
+                else:
+                    data += struct.pack("<i", int(1e9 * v))
+        w.writeframes(bytes(data))
+    return buf.getvalue()
+
+
+def wav_float(channels: int, rate: int, frames: int) -> bytes:
+    data = b"".join(struct.pack("<f", math.sin(i * 0.1)) * channels for i in range(frames))
+    fmt = struct.pack("<HHIIHH", 3, channels, rate, rate * channels * 4, channels * 4, 32)
+    body = b"WAVE" + b"fmt " + u32(len(fmt)) + fmt + b"data" + u32(len(data)) + data
+    return b"RIFF" + u32(len(body)) + body
+
+
+def gen_sound(s: Seeds) -> None:
+    s.put("sound", "u8_mono_11025.wav", wav_bytes(1, 11025, 1, 300))
+    s.put("sound", "s16_stereo_44100.wav", wav_bytes(2, 44100, 2, 400))
+    s.put("sound", "s24_mono_48000.wav", wav_bytes(1, 48000, 3, 200))
+    s.put("sound", "s32_6ch_22050.wav", wav_bytes(6, 22050, 4, 100))
+    s.put("sound", "f32_stereo_32000.wav", wav_float(2, 32000, 256))
+    click = ROOT / "content" / "sounds" / "ui" / "click.wav"
+    if click.exists():
+        s.put("sound", "click.wav", click.read_bytes())
+
+
+def tga_bytes(w: int, h: int, alpha: bool, rle: bool) -> bytes:
+    bpp = 32 if alpha else 24
+    hdr = struct.pack("<BBBHHBHHHHBB", 0, 0, 10 if rle else 2, 0, 0, 0, 0, 0, w, h, bpp, 8 if alpha else 0)
+    px = bytearray()
+    for y in range(h):
+        if rle:
+            px += u8(0x80 | (w - 1)) + bytes([y * 20 % 256, 40, 200] + ([128] if alpha else []))
+        else:
+            for x in range(w):
+                px += bytes([x * 30 % 256, y * 30 % 256, 99] + ([x * 16 % 256] if alpha else []))
+    return hdr + bytes(px)
+
+
+def bmp_bytes(w: int, h: int) -> bytes:
+    row = (w * 3 + 3) & ~3
+    pixels = b"".join(bytes([x * 20 % 256, y * 20 % 256, 7] * 1)[:3] * 1 for y in range(h) for x in range(w))
+    rows = b"".join(pixels[y * w * 3:(y + 1) * w * 3] + b"\0" * (row - w * 3) for y in range(h))
+    info = struct.pack("<IiiHHIIiiII", 40, w, h, 1, 24, 0, len(rows), 2835, 2835, 0, 0)
+    head = b"BM" + u32(14 + 40 + len(rows)) + u32(0) + u32(54)
+    return head + info + rows
+
+
+def gen_image(s: Seeds) -> None:
+    for name in ("skip.png", "gb_floor.png"):
+        f = ROOT / "content" / "textures" / name
+        if f.exists():
+            s.put("image", name, f.read_bytes())
+    s.put("image", "rgba_8x4.tga", tga_bytes(8, 4, True, False))
+    s.put("image", "rgb_rle_6x3.tga", tga_bytes(6, 3, False, True))
+    s.put("image", "rgb_5x3.bmp", bmp_bytes(5, 3))
+
+
+def gen_net(s: Seeds) -> None:
+    magic = 0x4D495247
+    # server role (even byte), Hello -> accept -> unreliable traffic with acks.
+    ops = bytearray(b"127.0.0.1:27500\n") + u8(0)
+    ops += u8(3) + u8(0) + chunk8("player")
+    ops += u8(9 | 0x80) + u32(3) + u16(64) + chunk8("server info")
+    ops += u8(8) + chunk8("snapshot") + u8(8) + chunk8("snapshot2")
+    ops += u8(2) + u8(0x10) + u16(1) + u16(0) + u32(0) + u8(4) + chunk8("usercmd")
+    ops += u8(2) + u8(0x10) + u16(3) + u16(1) + u32(1) + u8(4) + chunk8("usercmd")
+    ops += u8(0) + chunk8(bytes([5]) + b"reliable payload") + u8(7) + u16(300) + u8(10) + u16(1) + u8(1)
+    ops += u8(0) + chunk8(bytes([6]) + u32(256) + chunk8("bye"))
+    s.put("net", "server_session", bytes(ops))
+    # client role (odd byte), already connected: Welcome then data, then a reject path.
+    ops = bytearray(b"loopback:2\n") + u8(3)
+    ops += u8(5) + u8(1) + u32(0)
+    ops += u8(4) + u8(0) + u32(7) + u16(64) + chunk8("welcome")
+    ops += u8(1) + chunk8(bytes([1 | 0x10]) + u16(5) + u16(0) + u32(0) + u8(0) + b"snap")
+    ops += u8(7) + u16(6000) + u8(13) + u8(0) + chunk8(bytes([4]) + u32(5) + chunk8("full"))
+    s.put("net", "client_session", bytes(ops))
+    raw = bytes([2]) + u32(magic) + u32(1) + chunk8("x" * 31)
+    s.put("net", "raw_hello", b"localhost\n" + u8(0) + u8(0) + chunk8(raw) + u8(12) + u8(0) + u8(11) + u32(2) + chunk8("t"))
+
+
+# ---------------------------------------------------------------------------
+# Tool-compiled binary seeds
+# ---------------------------------------------------------------------------
+TINY_MAP = """// Game: Spellstrike
+// Format: Valve
+{
+"classname" "worldspawn"
+"mapversion" "220"
+"_minlight" "16"
+%(brushes)s}
+{
+"classname" "info_player_warden"
+"origin" "0 0 40"
+"angle" "90"
+}
+{
+"classname" "light"
+"origin" "0 0 120"
+"light" "250"
+}
+{
+"classname" "func_door"
+"angle" "-1"
+%(door)s}
+"""
+
+
+def box_brush(x0, y0, z0, x1, y1, z1, tex: str, scale: int = 1) -> str:
+    def face(p0, p1, p2, u, v):
+        pts = " ".join("( %d %d %d )" % p for p in (p2, p1, p0))  # outward normal: cross(p0 - p1, p2 - p1)
+        return f"{pts} {tex} [ {u} 0 ] [ {v} 0 ] 0 {scale} {scale}\n"
+    out = "{\n"
+    out += face((x0, y0, z0), (x0, y1, z0), (x1, y0, z0), "1 0 0", "0 -1 0")  # bottom (-z)
+    out += face((x0, y0, z1), (x1, y0, z1), (x0, y1, z1), "1 0 0", "0 -1 0")  # top (+z)
+    out += face((x0, y0, z0), (x1, y0, z0), (x0, y0, z1), "1 0 0", "0 0 -1")  # -y
+    out += face((x0, y1, z0), (x0, y1, z1), (x1, y1, z0), "1 0 0", "0 0 -1")  # +y
+    out += face((x0, y0, z0), (x0, y0, z1), (x0, y1, z0), "0 1 0", "0 0 -1")  # -x
+    out += face((x1, y0, z0), (x1, y1, z0), (x1, y0, z1), "0 1 0", "0 0 -1")  # +x
+    return out + "}\n"
+
+
+def tiny_map_text() -> str:
+    walls = [
+        (-256, -256, -16, 256, 256, 0, "gb_floor"), (-256, -256, 192, 256, 256, 208, "gb_ceil"),
+        (-272, -256, 0, -256, 256, 192, "gb_wall"), (256, -256, 0, 272, 256, 192, "gb_wall"),
+        (-256, -272, 0, 256, -256, 192, "gb_wall"), (-256, 256, 0, 256, 272, 192, "gb_wall"),
+        (64, 64, 0, 128, 128, 32, "crate1"),
+    ]
+    brushes = "".join(box_brush(*w) for w in walls)
+    door = box_brush(-128, 128, 0, -64, 144, 96, "door_wood1")
+    return TINY_MAP % {"brushes": brushes, "door": door}
+
+
+def micro_map_text() -> str:
+    """A 256 x 256 room and a door with 8x texture scale (few luxels): a ~7 KB .gbsp,
+    so mutated map inputs stay small."""
+    walls = [
+        (-128, -128, -16, 128, 128, 0, "gb_floor"), (-128, -128, 128, 128, 128, 144, "gb_ceil"),
+        (-144, -128, 0, -128, 128, 128, "gb_wall"), (128, -128, 0, 144, 128, 128, "gb_wall"),
+        (-128, -144, 0, 128, -128, 128, "gb_wall"), (-128, 128, 0, 128, 144, 128, "gb_wall"),
+    ]
+    brushes = "".join(box_brush(*w, scale=8) for w in walls)
+    door = box_brush(-32, -32, 0, 32, -16, 64, "door_wood1", scale=8)
+    return ('// Game: Spellstrike\n// Format: Valve\n{\n"classname" "worldspawn"\n"mapversion" "220"\n' + brushes +
+            '}\n{\n"classname" "light"\n"origin" "0 0 64"\n"light" "200"\n}\n'
+            '{\n"classname" "func_door"\n' + door + '}\n')
+
+
+def bridge(s: Seeds, grimc: Path, name: str, text: str, extra: list[str]) -> tuple[Path, Path, Path]:
+    """Compiles map text with grimc bridge; returns (.map, .gbsp, BSP2 kept by --keep)."""
+    work = s.tmp / f"bridge_{name}"
+    work.mkdir()
+    map_path = s.tmp / f"{name}.map"
+    map_path.write_text(text, encoding="utf-8")
+    out = s.tmp / f"{name}.gbsp"
+    s.run([grimc, "bridge", map_path, "-o", out, "--textures", ROOT / "content" / "textures",
+           "--ericw", s.ericw, "--work", work, "--keep", "--fast", "--allow-warnings", *extra])
+    bsps = sorted(work.rglob("*.bsp"))
+    if not bsps:
+        raise subprocess.CalledProcessError(1, [str(grimc), "bridge --keep left no .bsp"], b"", b"")
+    return map_path, out, bsps[0]
+
+
+def gen_compiled(s: Seeds, targets: set[str]) -> Path | None:
+    """gbsp, grimc_bsp2 (+ returns the tiny BSP2 path for the entity seed)."""
+    grimc = s.tool("grimc")
+    want = targets & {"gbsp", "grimc_bsp2", "entities"}
+    if not want:
+        return None
+    if grimc is None or not (s.ericw / ("qbsp" + EXE)).exists():
+        for t in sorted(want - {"entities"}):
+            s.skip(t, "needs grimc in --build and ericw-tools (" + str(s.ericw) + ")")
+        return None
+    tiny_map, tiny_gbsp, tiny_bsp = bridge(s, grimc, "tiny", tiny_map_text(), [])
+    micro_map, micro_gbsp, micro_bsp = bridge(s, grimc, "micro", micro_map_text(), [])
+    if "gbsp" in targets:
+        s.put("gbsp", "tiny.gbsp", tiny_gbsp.read_bytes())
+        s.put("gbsp", "micro.gbsp", micro_gbsp.read_bytes())
+        _, nogrid, _ = bridge(s, grimc, "micro_nogrid", micro_map_text(), ["--no-light-grid"])
+        s.put("gbsp", "micro_nogrid.gbsp", nogrid.read_bytes())
+    # The bridge feeds ericw-tools a translated copy; the converter pairs with the SOURCE map.
+    if "grimc_bsp2" in targets:
+        for name, map_path, bsp_path, flags in (("tiny", tiny_map, tiny_bsp, 0), ("micro_grid", micro_map, micro_bsp, 1)):
+            text = map_path.read_bytes()
+            s.put("grimc_bsp2", name, u8(flags) + u32(len(text)) + text + bsp_path.read_bytes())
+    bsp = tiny_bsp
+    return bsp
+
+
+def gen_gpk(s: Seeds) -> None:
+    pakc = s.tool("pakc")
+    if pakc is None:
+        s.skip("gpk", "needs pakc in --build")
+        return
+    src = s.tmp / "pak_src"
+    (src / "textures").mkdir(parents=True)
+    (src / "defs").mkdir(parents=True)
+    (src / "textures" / "a.txt").write_bytes(b"hello " * 40)
+    (src / "defs" / "b.gdf").write_bytes((ROOT / "content" / "defs" / "economy.gdf").read_bytes())
+    (src / "raw.bin").write_bytes(bytes(range(64)))
+    (src / "empty.cfg").write_bytes(b"")
+    out = s.tmp / "seed.gpk"
+    s.run([pakc, "build", src, "-o", out, "--store", "bin", "-q"])
+    data = out.read_bytes()
+    s.put("gpk", "pak_plain", u8(0) + data)
+    s.put("gpk", "pak_fixup_verify", u8(0x0F) + data)
+    s.put("gpk", "pak_copy", u8(0x04) + data)
+
+
+def gen_gtex(s: Seeds) -> None:
+    texc = s.tool("texc")
+    if texc is None:
+        s.skip("gtex", "needs texc in --build")
+        s.skip("texc_info", "needs texc in --build")
+        return
+    png = ROOT / "content" / "textures" / "gb_floor.png"
+    for fmt in ("rgba8", "bc1", "bc3", "bc4", "r8"):
+        out = s.tmp / f"t_{fmt}.gtex"
+        s.run([texc, png, "-o", out, "--format", fmt, "--max-size", "16", "-q"])
+        s.put("gtex", f"{fmt}.gtex", out.read_bytes())
+        s.put("texc_info", f"{fmt}.gtex", out.read_bytes())
+    out = s.tmp / "nomips.gtex"
+    s.run([texc, png, "-o", out, "--format", "bc1", "--max-size", "8", "--no-mips", "-q"])
+    s.put("gtex", "bc1_nomips.gtex", out.read_bytes())
+    faces = [ROOT / "content" / "textures" / n for n in ("gb_blue.png",) * 6]
+    out = s.tmp / "cube.gtex"
+    s.run([texc, "--cubemap", *faces, "-o", out, "--format", "rgba8", "--max-size", "4", "-q"])
+    s.put("gtex", "cube.gtex", out.read_bytes())
+    s.put("texc_info", "cube.gtex", out.read_bytes())
+
+
+SKINNED_GQC = """model fuzzbones {
+    source "fuzzbones.gltf"
+    scale 1
+    lod 0 "body"
+    anim wave loop
+    anim nod
+    hitbox { bone root  group chest  mins -2 -2 0  maxs 2 2 4 }
+    hitbox { bone arm  group arm  mins -1 -1 0  maxs 1 1 3 }
+    attachment { name tip  bone arm  offset 0 0 3  angles 0 90 0 }
+    attachment { name base  bone root  offset 0 0 0 }
+    event { anim wave  frame 0  name footstep }
+    event { anim wave  frame 5  name cast_release }
+}
+"""
+
+
+def skinned_gltf() -> str:
+    # A two-bone strip (root -> arm), 8 vertices, 2 clips. glTF units/axes as exported by Blender.
+    pos, nrm, uv, joints, weights = [], [], [], [], []
+    for z in range(4):
+        for x in (-0.5, 0.5):
+            pos += [x, z * 1.0, 0.0]
+            nrm += [0.0, 0.0, 1.0]
+            uv += [x + 0.5, z / 3.0]
+            joints += [0, 1, 0, 0]
+            w = z / 3.0
+            weights += [1.0 - w, w, 0.0, 0.0]
+    idx = []
+    for z in range(3):
+        a = z * 2
+        idx += [a, a + 1, a + 3, a, a + 3, a + 2]
+    ibm = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
+           1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -1.5, 0, 1]
+    times = [0.0, 0.5, 1.0]
+    rots = [0, 0, 0, 1, 0, 0, 0.3826834, 0.9238795, 0, 0, 0, 1]
+    times2 = [0.0, 0.25]
+    rots2 = [0, 0, 0, 1, 0.2588190, 0, 0, 0.9659258]
+
+    blobs = []
+
+    def add(fmt: str, values: list) -> tuple[int, int]:
+        data = struct.pack("<" + fmt * len(values), *values)
+        off = sum(len(b) for b in blobs)
+        pad = (-off) % 4
+        if pad:
+            blobs.append(b"\0" * pad)
+            off += pad
+        blobs.append(data)
+        return off, len(data)
+
+    views = [add("f", pos), add("f", nrm), add("f", uv), add("B", joints), add("f", weights), add("H", idx),
+             add("f", ibm), add("f", times), add("f", rots), add("f", times2), add("f", rots2)]
+    buffer = b"".join(blobs)
+    acc = [
+        {"bufferView": 0, "componentType": 5126, "count": 8, "type": "VEC3", "min": [-0.5, 0, 0], "max": [0.5, 3, 0]},
+        {"bufferView": 1, "componentType": 5126, "count": 8, "type": "VEC3"},
+        {"bufferView": 2, "componentType": 5126, "count": 8, "type": "VEC2"},
+        {"bufferView": 3, "componentType": 5121, "count": 8, "type": "VEC4"},
+        {"bufferView": 4, "componentType": 5126, "count": 8, "type": "VEC4"},
+        {"bufferView": 5, "componentType": 5123, "count": len(idx), "type": "SCALAR"},
+        {"bufferView": 6, "componentType": 5126, "count": 2, "type": "MAT4"},
+        {"bufferView": 7, "componentType": 5126, "count": 3, "type": "SCALAR", "min": [0.0], "max": [1.0]},
+        {"bufferView": 8, "componentType": 5126, "count": 3, "type": "VEC4"},
+        {"bufferView": 9, "componentType": 5126, "count": 2, "type": "SCALAR", "min": [0.0], "max": [0.25]},
+        {"bufferView": 10, "componentType": 5126, "count": 2, "type": "VEC4"},
+    ]
+    doc = {
+        "asset": {"version": "2.0", "generator": "tests/fuzz/make_seeds.py"},
+        "scene": 0,
+        "scenes": [{"nodes": [0, 2]}],
+        "nodes": [
+            {"name": "root", "children": [1]},
+            {"name": "arm", "translation": [0, 1.5, 0]},
+            {"name": "body", "mesh": 0, "skin": 0},
+        ],
+        "skins": [{"joints": [0, 1], "inverseBindMatrices": 6, "skeleton": 0}],
+        "meshes": [{"name": "body", "primitives": [{
+            "attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2, "JOINTS_0": 3, "WEIGHTS_0": 4},
+            "indices": 5, "material": 0}]}],
+        "materials": [{"name": "models/props"}],
+        "animations": [
+            {"name": "wave", "samplers": [{"input": 7, "output": 8, "interpolation": "LINEAR"}],
+             "channels": [{"sampler": 0, "target": {"node": 1, "path": "rotation"}}]},
+            {"name": "nod", "samplers": [{"input": 9, "output": 10, "interpolation": "STEP"}],
+             "channels": [{"sampler": 0, "target": {"node": 0, "path": "rotation"}}]},
+        ],
+        "buffers": [{"byteLength": len(buffer),
+                     "uri": "data:application/octet-stream;base64," + base64.b64encode(buffer).decode()}],
+        "bufferViews": [{"buffer": 0, "byteOffset": o, "byteLength": n} for (o, n) in views],
+        "accessors": acc,
+    }
+    return json.dumps(doc, indent=1, sort_keys=True)
+
+
+def gen_gmdl(s: Seeds) -> None:
+    modelc = s.tool("modelc")
+    if modelc is None:
+        s.skip("gmdl", "needs modelc in --build")
+        return
+    for gqc in ("props/crate.gqc", "props/torch.gqc"):
+        out = s.tmp / (Path(gqc).stem + ".gmdl")
+        s.run([modelc, ROOT / "content" / "models" / gqc, "-o", out, "--content", ROOT / "content", "--quiet"])
+        s.put("gmdl", Path(gqc).stem, u8(0) + out.read_bytes())
+    d = s.tmp / "skinned"
+    d.mkdir()
+    (d / "fuzzbones.gltf").write_text(skinned_gltf(), encoding="utf-8")
+    (d / "fuzzbones.gqc").write_text(SKINNED_GQC, encoding="utf-8")
+    out = s.tmp / "fuzzbones.gmdl"
+    s.run([modelc, d / "fuzzbones.gqc", "-o", out, "--quiet"])
+    data = out.read_bytes()
+    s.put("gmdl", "skinned", u8(0) + data)
+    s.put("gmdl", "skinned_nogeometry", u8(1) + data)
+    s.put("modelc_gqc", "fuzzbones.gqc", SKINNED_GQC)
+
+
+# ---------------------------------------------------------------------------
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--build", help="build directory with pakc/texc/modelc/grimc in bin/")
+    ap.add_argument("--out", default=str(ROOT / "tests" / "fuzz" / "corpus"), help="corpus root")
+    ap.add_argument("--only", default="", help="comma-separated targets (default: all)")
+    ap.add_argument("--ericw", default=str(ROOT / "tools" / "bin" / "ericw-tools"), help="ericw-tools directory")
+    ap.add_argument("--list", action="store_true", help="list targets and exit")
+    ap.add_argument("-v", "--verbose", action="store_true")
+    args = ap.parse_args(argv)
+    if args.list:
+        print("\n".join(TARGETS))
+        return 0
+    targets = set(TARGETS)
+    if args.only:
+        targets = {t.strip() for t in args.only.split(",") if t.strip()}
+        unknown = targets - set(TARGETS)
+        if unknown:
+            print("make_seeds: unknown target(s): " + ", ".join(sorted(unknown)), file=sys.stderr)
+            return 2
+    build = Path(args.build).resolve() if args.build else None
+    s = Seeds(Path(args.out).resolve(), build, Path(args.ericw).resolve(), args.verbose)
+    try:
+        for t in sorted(targets):
+            s.clear(t)
+        simple = {"gdf": gen_gdf, "cmd": gen_cmd, "console": gen_console, "cmdline": gen_cmdline, "cvar": gen_cvar,
+                  "bitstream": gen_bitstream, "string_util": gen_string_util, "sound": gen_sound,
+                  "image": gen_image, "net": gen_net, "modelc_gqc": gen_modelc_gqc, "gpk": gen_gpk,
+                  "gmdl": gen_gmdl}
+        for t, fn in simple.items():
+            if t in targets:
+                fn(s)
+        if "gtex" in targets or "texc_info" in targets:
+            gen_gtex(s)
+        if "grimc_map" in targets:
+            gen_grimc_map(s, tiny_map_text())
+            test_room = ROOT / "tests" / "data" / "maps" / "test_room.map"
+            s.put("grimc_map", "test_room.map", test_room.read_bytes())
+        bsp = gen_compiled(s, targets)
+        if "entities" in targets:
+            gen_entities(s, bsp)
+    except subprocess.CalledProcessError as e:
+        print(f"make_seeds: {e.cmd[0]} failed ({e.returncode}): {e.stderr.decode(errors='replace')[-2000:]}",
+              file=sys.stderr)
+        return 2
+    finally:
+        shutil.rmtree(s.tmp, ignore_errors=True)
+    print(f"make_seeds: wrote {s.written} seed file(s) under {s.out}" +
+          (f"; skipped {len(s.skipped)}" if s.skipped else ""))
+    return 1 if s.skipped else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,455 @@
+// Game: Spellstrike
+// Format: Valve
+// spike_d.map -- Spike D spell range (docs/design/spike-d.md). Generated; the layout
+// mirrors tests/unit/spells/spell_test_util.h build_range_map(): shooter at (-1536, 0),
+// 15 training dummies at 250/500/1000/2000/3000 u x (no ward, ward, ward + hood),
+// each on its own bearing (-42..+42 degrees in 6 degree steps) so no dummy hides another.
+// entity 0
+{
+"classname" "worldspawn"
+"mapversion" "220"
+"message" "spike_d - Spike D spell range"
+"_minlight" "48"
+"_bouncescale" "0.5"
+// brush 0
+{
+( -1732 -2232 -32 ) ( 1632 -2232 -32 ) ( 1632 2232 -32 ) gb_floor [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 1632 2232 0 ) ( 1632 -2232 0 ) ( -1732 -2232 0 ) gb_floor [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 1632 -2232 0 ) ( 1632 -2232 -32 ) ( -1732 -2232 -32 ) gb_floor [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -1732 2232 -32 ) ( 1632 2232 -32 ) ( 1632 2232 0 ) gb_floor [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -1732 -2232 -32 ) ( -1732 2232 -32 ) ( -1732 2232 0 ) gb_floor [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1632 2232 0 ) ( 1632 2232 -32 ) ( 1632 -2232 -32 ) gb_floor [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+// brush 1
+{
+( -1732 -2232 640 ) ( 1632 -2232 640 ) ( 1632 2232 640 ) gb_ceil [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 1632 2232 672 ) ( 1632 -2232 672 ) ( -1732 -2232 672 ) gb_ceil [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 1632 -2232 672 ) ( 1632 -2232 640 ) ( -1732 -2232 640 ) gb_ceil [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -1732 2232 640 ) ( 1632 2232 640 ) ( 1632 2232 672 ) gb_ceil [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -1732 -2232 640 ) ( -1732 2232 640 ) ( -1732 2232 672 ) gb_ceil [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1632 2232 672 ) ( 1632 2232 640 ) ( 1632 -2232 640 ) gb_ceil [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+// brush 2
+{
+( -1732 -2232 0 ) ( -1700 -2232 0 ) ( -1700 2232 0 ) gb_wall [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -1700 2232 640 ) ( -1700 -2232 640 ) ( -1732 -2232 640 ) gb_wall [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -1700 -2232 640 ) ( -1700 -2232 0 ) ( -1732 -2232 0 ) gb_wall [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -1732 2232 0 ) ( -1700 2232 0 ) ( -1700 2232 640 ) gb_wall [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -1732 -2232 0 ) ( -1732 2232 0 ) ( -1732 2232 640 ) gb_wall [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -1700 2232 640 ) ( -1700 2232 0 ) ( -1700 -2232 0 ) gb_wall [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+// brush 3
+{
+( 1600 -2232 0 ) ( 1632 -2232 0 ) ( 1632 2232 0 ) gb_wall [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 1632 2232 640 ) ( 1632 -2232 640 ) ( 1600 -2232 640 ) gb_wall [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 1632 -2232 640 ) ( 1632 -2232 0 ) ( 1600 -2232 0 ) gb_wall [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1600 2232 0 ) ( 1632 2232 0 ) ( 1632 2232 640 ) gb_wall [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1600 -2232 0 ) ( 1600 2232 0 ) ( 1600 2232 640 ) gb_wall [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1632 2232 640 ) ( 1632 2232 0 ) ( 1632 -2232 0 ) gb_wall [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+// brush 4
+{
+( -1700 -2232 0 ) ( 1600 -2232 0 ) ( 1600 -2200 0 ) gb_wall [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 1600 -2200 640 ) ( 1600 -2232 640 ) ( -1700 -2232 640 ) gb_wall [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 1600 -2232 640 ) ( 1600 -2232 0 ) ( -1700 -2232 0 ) gb_wall [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -1700 -2200 0 ) ( 1600 -2200 0 ) ( 1600 -2200 640 ) gb_wall [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -1700 -2232 0 ) ( -1700 -2200 0 ) ( -1700 -2200 640 ) gb_wall [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1600 -2200 640 ) ( 1600 -2200 0 ) ( 1600 -2232 0 ) gb_wall [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+// brush 5
+{
+( -1700 2200 0 ) ( 1600 2200 0 ) ( 1600 2232 0 ) gb_wall [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 1600 2232 640 ) ( 1600 2200 640 ) ( -1700 2200 640 ) gb_wall [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 1600 2200 640 ) ( 1600 2200 0 ) ( -1700 2200 0 ) gb_wall [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -1700 2232 0 ) ( 1600 2232 0 ) ( 1600 2232 640 ) gb_wall [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -1700 2200 0 ) ( -1700 2232 0 ) ( -1700 2232 640 ) gb_wall [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1600 2232 640 ) ( 1600 2232 0 ) ( 1600 2200 0 ) gb_wall [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+}
+// entity 1
+{
+"classname" "info_player_start"
+"origin" "-1536 0 40"
+"angle" "0"
+}
+// entity 2
+{
+"classname" "info_player_start"
+"origin" "-1536 -160 40"
+"angle" "0"
+}
+// entity 3
+{
+"classname" "info_target_dummy"
+"origin" "-1350.21 -167.283 40"
+"angle" "138"
+"health" "100"
+"ward" "0"
+"respawn" "1"
+}
+// entity 4
+{
+"classname" "info_target_dummy"
+"origin" "-1333.75 -146.946 40"
+"angle" "144"
+"health" "100"
+"ward" "1"
+"respawn" "1"
+}
+// entity 5
+{
+"classname" "info_target_dummy"
+"origin" "-1319.49 -125 40"
+"angle" "150"
+"health" "100"
+"ward" "2"
+"respawn" "1"
+}
+// entity 6
+{
+"classname" "info_target_dummy"
+"origin" "-1079.23 -203.368 40"
+"angle" "156"
+"health" "100"
+"ward" "0"
+"respawn" "1"
+}
+// entity 7
+{
+"classname" "info_target_dummy"
+"origin" "-1060.47 -154.508 40"
+"angle" "162"
+"health" "100"
+"ward" "1"
+"respawn" "1"
+}
+// entity 8
+{
+"classname" "info_target_dummy"
+"origin" "-1046.93 -103.956 40"
+"angle" "168"
+"health" "100"
+"ward" "2"
+"respawn" "1"
+}
+// entity 9
+{
+"classname" "info_target_dummy"
+"origin" "-541.478 -104.528 40"
+"angle" "174"
+"health" "100"
+"ward" "0"
+"respawn" "1"
+}
+// entity 10
+{
+"classname" "info_target_dummy"
+"origin" "-536 0 40"
+"angle" "180"
+"health" "100"
+"ward" "1"
+"respawn" "1"
+}
+// entity 11
+{
+"classname" "info_target_dummy"
+"origin" "-541.478 104.528 40"
+"angle" "186"
+"health" "100"
+"ward" "2"
+"respawn" "1"
+}
+// entity 12
+{
+"classname" "info_target_dummy"
+"origin" "420.295 415.823 40"
+"angle" "192"
+"health" "100"
+"ward" "0"
+"respawn" "1"
+}
+// entity 13
+{
+"classname" "info_target_dummy"
+"origin" "366.113 618.034 40"
+"angle" "198"
+"health" "100"
+"ward" "1"
+"respawn" "1"
+}
+// entity 14
+{
+"classname" "info_target_dummy"
+"origin" "291.091 813.473 40"
+"angle" "204"
+"health" "100"
+"ward" "2"
+"respawn" "1"
+}
+// entity 15
+{
+"classname" "info_target_dummy"
+"origin" "1062.08 1500 40"
+"angle" "210"
+"health" "100"
+"ward" "0"
+"respawn" "1"
+}
+// entity 16
+{
+"classname" "info_target_dummy"
+"origin" "891.051 1763.36 40"
+"angle" "216"
+"health" "100"
+"ward" "1"
+"respawn" "1"
+}
+// entity 17
+{
+"classname" "info_target_dummy"
+"origin" "693.434 2007.39 40"
+"angle" "222"
+"health" "100"
+"ward" "2"
+"respawn" "1"
+}
+// entity 18
+{
+"classname" "light"
+"origin" "-1536 -1920 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 19
+{
+"classname" "light"
+"origin" "-1536 -1152 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 20
+{
+"classname" "light"
+"origin" "-1536 -384 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 21
+{
+"classname" "light"
+"origin" "-1536 384 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 22
+{
+"classname" "light"
+"origin" "-1536 1152 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 23
+{
+"classname" "light"
+"origin" "-1536 1920 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 24
+{
+"classname" "light"
+"origin" "-768 -1920 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 25
+{
+"classname" "light"
+"origin" "-768 -1152 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 26
+{
+"classname" "light"
+"origin" "-768 -384 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 27
+{
+"classname" "light"
+"origin" "-768 384 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 28
+{
+"classname" "light"
+"origin" "-768 1152 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 29
+{
+"classname" "light"
+"origin" "-768 1920 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 30
+{
+"classname" "light"
+"origin" "0 -1920 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 31
+{
+"classname" "light"
+"origin" "0 -1152 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 32
+{
+"classname" "light"
+"origin" "0 -384 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 33
+{
+"classname" "light"
+"origin" "0 384 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 34
+{
+"classname" "light"
+"origin" "0 1152 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 35
+{
+"classname" "light"
+"origin" "0 1920 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 36
+{
+"classname" "light"
+"origin" "768 -1920 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 37
+{
+"classname" "light"
+"origin" "768 -1152 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 38
+{
+"classname" "light"
+"origin" "768 -384 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 39
+{
+"classname" "light"
+"origin" "768 384 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 40
+{
+"classname" "light"
+"origin" "768 1152 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 41
+{
+"classname" "light"
+"origin" "768 1920 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 42
+{
+"classname" "light"
+"origin" "1536 -1920 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 43
+{
+"classname" "light"
+"origin" "1536 -1152 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 44
+{
+"classname" "light"
+"origin" "1536 -384 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 45
+{
+"classname" "light"
+"origin" "1536 384 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 46
+{
+"classname" "light"
+"origin" "1536 1152 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}
+// entity 47
+{
+"classname" "light"
+"origin" "1536 1920 600"
+"light" "350"
+"wait" "0.25"
+"_color" "255 246 232"
+}

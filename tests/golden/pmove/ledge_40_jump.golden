@@ -1,0 +1,27 @@
+# Spellstrike pmove golden trajectory (tests/unit/pmove/pmove_golden_test.cpp).
+# Compared with a tolerance of 1/64 unit and 1/64 u/s per sample; the state hash is informational.
+# Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
+name ledge_40_jump
+description Jump onto the 40 ledge from standing against it: mounted
+movevars 0x9f1e3856495e01b1
+item_speed 250
+ticks 96
+final_origin 783.210388 112.000000 76.031250 | 0x1.879aeep+9 0x1.cp+6 0x1.302p+6
+final_velocity 158.072647 0.000000 0.000000 | 0x1.3c2532p+7 0x0p+0 0x0p+0
+final_flags 0x1
+state_hash 0x86732fe8eb52b177
+samples 13
+#  tick     origin.x     origin.y     origin.z   velocity.x   velocity.y   velocity.z  flags
+s     0   559.968506   112.000000    40.125782    -0.030001     0.000000   255.799988 0x8
+s     8   559.968262   112.000000    65.850777    -0.030001     0.000000   155.799988 0x0
+s    16   560.905762   112.000000    79.075768    30.000000     0.000000    55.799988 0x0
+s    24   564.655762   112.000000    79.800743    30.000000     0.000000   -44.200012 0x0
+s    32   572.103943   112.000000    76.031250    97.921257     0.000000     0.000000 0x1
+s    40   589.437012   112.000000    76.031250   165.299469     0.000000     0.000000 0x1
+s    48   613.218567   112.000000    76.031250   207.024429     0.000000     0.000000 0x1
+s    56   641.186096   112.000000    76.031250   235.367493     0.000000     0.000000 0x1
+s    64   671.938354   112.000000    76.031250   250.000000     0.000000     0.000000 0x1
+s    72   703.188354   112.000000    76.031250   250.000000     0.000000     0.000000 0x1
+s    80   734.438354   112.000000    76.031250   250.000000     0.000000     0.000000 0x1
+s    88   764.205383   112.000000    76.031250   205.076218     0.000000     0.000000 0x1
+s    95   783.210388   112.000000    76.031250   158.072647     0.000000     0.000000 0x1

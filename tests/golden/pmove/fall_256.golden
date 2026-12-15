@@ -1,0 +1,24 @@
+# Spellstrike pmove golden trajectory (tests/unit/pmove/pmove_golden_test.cpp).
+# Compared with a tolerance of 1/64 unit and 1/64 u/s per sample; the state hash is informational.
+# Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
+name fall_256
+description Drop 256 units: impact ~638 u/s, ~13 HP (table H)
+movevars 0x9f1e3856495e01b1
+item_speed 250
+ticks 72
+final_origin 0.000000 0.000000 36.031250 | 0x0p+0 0x0p+0 0x1.204p+5
+final_velocity 0.000000 0.000000 0.000000 | 0x0p+0 0x0p+0 0x0p+0
+final_flags 0x1
+state_hash 0x54fb9bde1092a73f
+samples 10
+#  tick     origin.x     origin.y     origin.z   velocity.x   velocity.y   velocity.z  flags
+s     0     0.000000     0.000000   291.933594     0.000000     0.000000   -12.500000 0x0
+s     8     0.000000     0.000000   284.121094     0.000000     0.000000  -112.500000 0x0
+s    16     0.000000     0.000000   263.808594     0.000000     0.000000  -212.500000 0x0
+s    24     0.000000     0.000000   230.996094     0.000000     0.000000  -312.500000 0x0
+s    32     0.000000     0.000000   185.683594     0.000000     0.000000  -412.500000 0x0
+s    40     0.000000     0.000000   127.871094     0.000000     0.000000  -512.500000 0x0
+s    48     0.000000     0.000000    57.558594     0.000000     0.000000  -612.500000 0x0
+s    56     0.000000     0.000000    36.031250     0.000000     0.000000     0.000000 0x1
+s    64     0.000000     0.000000    36.031250     0.000000     0.000000     0.000000 0x1
+s    71     0.000000     0.000000    36.031250     0.000000     0.000000     0.000000 0x1

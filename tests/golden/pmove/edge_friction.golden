@@ -1,0 +1,23 @@
+# Spellstrike pmove golden trajectory (tests/unit/pmove/pmove_golden_test.cpp).
+# Compared with a tolerance of 1/64 unit and 1/64 u/s per sample; the state hash is informational.
+# Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
+name edge_friction
+description Slide toward a ledge at 250 u/s with no input: edge friction stops it on the lip
+movevars 0x9f1e3856495e01b1
+item_speed 250
+ticks 64
+final_origin -3.926451 0.000000 36.031250 | -0x1.f695fp+1 0x0p+0 0x1.204p+5
+final_velocity 0.000000 0.000000 0.000000 | 0x0p+0 0x0p+0 0x0p+0
+final_flags 0x1
+state_hash 0x592b27da305dce13
+samples 9
+#  tick     origin.x     origin.y     origin.z   velocity.x   velocity.y   velocity.z  flags
+s     0   -26.398926     0.000000    36.031250   230.468750     0.000000     0.000000 0x1
+s     8    -7.670059     0.000000    36.031250    84.363655     0.000000     0.000000 0x1
+s    16    -3.926451     0.000000    36.031250     0.000000     0.000000     0.000000 0x1
+s    24    -3.926451     0.000000    36.031250     0.000000     0.000000     0.000000 0x1
+s    32    -3.926451     0.000000    36.031250     0.000000     0.000000     0.000000 0x1
+s    40    -3.926451     0.000000    36.031250     0.000000     0.000000     0.000000 0x1
+s    48    -3.926451     0.000000    36.031250     0.000000     0.000000     0.000000 0x1
+s    56    -3.926451     0.000000    36.031250     0.000000     0.000000     0.000000 0x1
+s    63    -3.926451     0.000000    36.031250     0.000000     0.000000     0.000000 0x1

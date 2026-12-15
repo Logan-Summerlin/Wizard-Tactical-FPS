@@ -1,0 +1,1041 @@
+// Spell definitions from items.gdf (docs/design/spells.md 3).
+#include "game/shared/spell_defs.h"
+
+#include <cstdarg>
+#include <cstring>
+#include <type_traits>
+
+#include "engine/core/gdf.h"
+#include "engine/core/hash.h"
+#include "engine/core/log.h"
+#include "engine/core/string_util.h"
+#include "game/shared/status.h"
+
+namespace game {
+
+// ---- Names ----------------------------------------------------------------------------------------
+
+const char* spell_school_name(SpellSchool school) {
+    switch (school) {
+        case SpellSchool::None: return "none";
+        case SpellSchool::Fire: return "fire";
+        case SpellSchool::Frost: return "frost";
+        case SpellSchool::Storm: return "storm";
+        case SpellSchool::Arcane: return "arcane";
+        case SpellSchool::Death: return "death";
+        case SpellSchool::Martial: return "martial";
+        case SpellSchool::Wind: return "wind";
+    }
+    return "?";
+}
+
+SpellSchool spell_school_from_name(std::string_view name) {
+    if (name == "fire") return SpellSchool::Fire;
+    if (name == "frost") return SpellSchool::Frost;
+    if (name == "storm") return SpellSchool::Storm;
+    if (name == "arcane") return SpellSchool::Arcane;
+    if (name == "death") return SpellSchool::Death;
+    if (name == "martial") return SpellSchool::Martial;
+    if (name == "wind") return SpellSchool::Wind;
+    return SpellSchool::None;
+}
+
+DamageType spell_school_damage_type(SpellSchool school) {
+    switch (school) {
+        case SpellSchool::Fire: return DamageType::Fire;
+        case SpellSchool::Frost: return DamageType::Frost;
+        case SpellSchool::Storm: return DamageType::Storm;
+        case SpellSchool::Arcane: return DamageType::Arcane;
+        case SpellSchool::Death: return DamageType::Death;
+        case SpellSchool::Martial: return DamageType::Martial;
+        case SpellSchool::Wind:
+        case SpellSchool::None: return DamageType::Generic;
+    }
+    return DamageType::Generic;
+}
+
+const char* resource_type_name(ResourceType type) {
+    switch (type) {
+        case ResourceType::None: return "none";
+        case ResourceType::Charges: return "charges";
+        case ResourceType::PerCharge: return "per_charge";
+        case ResourceType::Heat: return "heat";
+        case ResourceType::Round: return "round";
+    }
+    return "?";
+}
+
+const char* cast_delivery_name(CastDelivery delivery) {
+    switch (delivery) {
+        case CastDelivery::None: return "none";
+        case CastDelivery::Hitscan: return "hitscan";
+        case CastDelivery::Projectile: return "projectile";
+        case CastDelivery::Melee: return "melee";
+        case CastDelivery::Cone: return "cone";
+        case CastDelivery::Beam: return "beam";
+        case CastDelivery::Thrown: return "thrown";
+        case CastDelivery::Action: return "action";
+    }
+    return "?";
+}
+
+const char* spell_move_state_name(SpellMoveState state) {
+    switch (state) {
+        case SpellMoveState::Stand: return "stand";
+        case SpellMoveState::Crouch: return "crouch";
+        case SpellMoveState::Walk: return "walk";
+        case SpellMoveState::Run: return "run";
+        case SpellMoveState::Air: return "air";
+        case SpellMoveState::Count: break;
+    }
+    return "?";
+}
+
+namespace {
+
+// ---- Schema (keys known to the loader) --------------------------------------------------------------
+// Keys that are part of the items.gdf schema (PROJECT_PLAN 10.2-10.3,
+// spell-list-v1.md). Keys parsed for Phase 1 are read below; the rest are
+// accepted silently (they belong to primitives of later phases). Anything
+// else is a typo and warns.
+constexpr const char* kItemKeys[] = {
+    "display_name", "slot",      "school",      "side",         "cost",      "kill_reward", "spellbook_pages",
+    "move_speed",   "move_speed_zoomed", "droppable", "viewmodel", "worldmodel", "archetype", "role",
+    "max_carry",    "ward_points", "coverage",  "upgrade_cost", "seal_time", "resource",    "primary_cast",
+    "alt_cast",
+};
+
+constexpr const char* kCastKeys[] = {
+    // Phase 1 (parsed)
+    "delivery", "interval", "automatic", "range", "damage", "direct_damage", "backstab_damage", "backstab_mult",
+    "ward_pen", "falloff", "falloff_range", "headshot_mult", "penetration", "spread", "first_cast", "drift",
+    "on_hit", "on_water", "cast_fx", "cast_sound", "dlight", "tracer", "burst", "burst_interval", "speed",
+    "gravity", "radius", "lifetime", "projectile_fx", "view_kick", "windup", "telegraph", "charges_used",
+    "splash", "breaks", "loop_sound", "impact_sound", "impact_fx", "decal", "charge_time", "pellets",
+    "cone_angle", "knockback", "hit_sound",
+    // Later phases (schema only)
+    "spread_zoomed", "parts_fog", "draw_time", "min_draw", "speed_min_draw", "damage_min_draw", "action",
+    "zoom_levels", "glint", "tick_rate", "chain", "beam_fx", "trail", "throw", "throw_speed", "fuse", "bounce",
+    "bounces", "field", "parted_by", "parted_time", "extinguishes", "blind", "airburst", "on_touch", "explosion",
+    "stick", "summon", "health", "reveal", "pulse_times",
+};
+
+constexpr const char* kResourceKeys[] = {"type",          "charges", "reserve",  "recharge_time",
+                                         "recharge_start", "overheat_time", "lockout", "cool_rate"};
+
+constexpr const char* kTopLevelKeys[] = {"item", "minion", "drift"};
+
+template <usize N>
+bool known(const char* const (&keys)[N], std::string_view key) {
+    for (const char* k : keys) {
+        if (key == k) return true;
+    }
+    return false;
+}
+
+bool parse_number(std::string_view s, f32* out) {
+    f32 v = 0.0f;
+    if (!grim::parse_f32(s, &v) || !grim::is_finite(v)) return false;
+    *out = v;
+    return true;
+}
+
+u8 material_bit(std::string_view name) {
+    if (name == "wood") return kMaterialWood;
+    if (name == "glass") return kMaterialGlass;
+    if (name == "stone") return kMaterialStone;
+    if (name == "metal") return kMaterialMetal;
+    if (name == "plaster") return kMaterialPlaster;
+    return 0;
+}
+
+
+// ---- Deterministic pow for falloff -------------------------------------------------------------------
+// ln(x) for x in (0, 2]: 2 atanh((x - 1) / (x + 1)), series in z^2 (|z| <= 1/3).
+f64 det_log_unit(f64 x) {
+    const f64 z = (x - 1.0) / (x + 1.0);
+    const f64 z2 = z * z;
+    f64 term = z;
+    f64 sum = 0.0;
+    for (int k = 0; k < 40; ++k) {
+        sum += term / static_cast<f64>(2 * k + 1);
+        term *= z2;
+    }
+    return 2.0 * sum;
+}
+
+// exp(y) for y <= 0: y = k ln2 + r with |r| <= ln2/2, Taylor series for e^r, exact scaling by 2^k.
+f64 det_exp_neg(f64 y) {
+    constexpr f64 kLn2 = 0.6931471805599453094;
+    if (y < -700.0) return 0.0;
+    const f64 kf = y / kLn2;
+    const i32 k = static_cast<i32>(kf < 0.0 ? kf - 0.5 : kf + 0.5);
+    const f64 r = y - static_cast<f64>(k) * kLn2;
+    f64 term = 1.0;
+    f64 sum = 1.0;
+    for (int n = 1; n < 24; ++n) {
+        term *= r / static_cast<f64>(n);
+        sum += term;
+    }
+    // Multiply by 2^k exactly (repeated halving/doubling is exact in binary).
+    if (k < 0) {
+        for (i32 i = 0; i < -k; ++i) sum *= 0.5;
+    } else {
+        for (i32 i = 0; i < k; ++i) sum *= 2.0;
+    }
+    return sum;
+}
+
+// ---- Built-in definitions (verbatim copies of the content/defs/items.gdf blocks) ----------------------
+constexpr const char kBuiltinGdf[] = R"GDF(
+item dagger {
+    school          martial
+    move_speed      250
+    primary_cast {
+        delivery        melee
+        interval        0.4
+        range           48
+        damage          25
+        backstab_damage 90
+        ward_pen        0.85
+        hit_sound       "spells/bolt_impact"
+    }
+    alt_cast {
+        delivery        melee
+        interval        1.0
+        range           32
+        damage          65
+        backstab_damage 180
+        ward_pen        0.85
+        hit_sound       "spells/bolt_impact"
+    }
+}
+
+item hex_wand {
+    school          death
+    move_speed      240
+    resource { type charges   charges 20   reserve 120   recharge_time 2.2 }
+    primary_cast {
+        delivery        hitscan
+        interval        0.15
+        automatic       false
+        range           8192
+        damage          28
+        falloff         0.85
+        falloff_range   500
+        headshot_mult   4.0
+        ward_pen        0.47
+        penetration     1
+        spread          { stand 0.45  crouch 0.35  walk 1.40  run 3.50  air 10.0 }
+        first_cast      { idle_time 0.4  spread 0.20 }
+        on_hit          [ decal scorch  fx bolt_impact ]
+        cast_fx         hex_cast
+        cast_sound      { sound "spells/hex_cast"  audible 2000 }
+        dlight          { color 0.55 0.85 0.35  radius 120  time 0.05 }
+        tracer          { beam hex_bolt  segments 6  noise 2 }
+    }
+    alt_cast {
+        delivery        hitscan
+        burst           3
+        burst_interval  0.06
+        interval        0.5
+        range           8192
+        damage          28
+        falloff         0.85
+        falloff_range   500
+        headshot_mult   4.0
+        ward_pen        0.47
+        penetration     1
+        spread          { stand 1.20  crouch 1.00  walk 2.00  run 4.50  air 12.0 }
+        cast_sound      { sound "spells/hex_cast"  audible 2000 }
+        tracer          { beam hex_bolt  segments 6  noise 2 }
+    }
+}
+
+item warden_wand {
+    school          arcane
+    move_speed      240
+    resource { type charges   charges 12   reserve 24   recharge_time 2.2 }
+    primary_cast {
+        delivery        hitscan
+        interval        0.17
+        automatic       false
+        range           8192
+        damage          35
+        falloff         0.88
+        falloff_range   500
+        headshot_mult   4.0
+        ward_pen        0.50
+        penetration     1
+        spread          { stand 0.35  crouch 0.25  walk 1.20  run 3.20  air 10.0 }
+        first_cast      { idle_time 0.4  spread 0.0 }
+        on_hit          [ decal scorch  fx bolt_impact ]
+        cast_fx         arcane_cast
+        cast_sound      { sound "spells/warden_cast"  audible 1800 }
+        dlight          { color 0.70 0.55 1.0  radius 110  time 0.05 }
+        tracer          { beam arcane_bolt  segments 6  noise 1 }
+    }
+}
+
+item fireball_staff {
+    school          fire
+    move_speed      215
+    resource { type charges   charges 4   reserve 12   recharge_time 2.8 }
+    primary_cast {
+        delivery        projectile
+        interval        1.0
+        automatic       false
+        charges_used    1
+        speed           1650
+        gravity         0.0
+        radius          8
+        lifetime        6.0
+        direct_damage   65
+        ward_pen        0.70
+        on_hit          [ status burn 3.0 ]
+        splash          { radius 160  damage 55  falloff linear  self_damage_scale 0.45  knockback 300  self_knockback 400 }
+        breaks          [ wood ]
+        cast_fx         fire_cast
+        cast_sound      { sound "spells/fireball_cast"  audible 2400 }
+        loop_sound      "spells/fireball_loop"
+        impact_sound    "spells/fireball_explode"
+        projectile_fx   { sprite fireball  scale 1.0  trail ember }
+        impact_fx       explosion_fire
+        decal           scorch
+        dlight          { color 1.0 0.55 0.2  radius 220  time 0.0 }
+    }
+    alt_cast {
+        delivery        projectile
+        charge_time     1.2
+        telegraph       true
+        charges_used    2
+        speed           1100
+        gravity         0.0
+        radius          12
+        lifetime        6.0
+        direct_damage   65
+        ward_pen        0.70
+        on_hit          [ status burn 3.0 ]
+        splash          { radius 220  damage 70  falloff linear  self_damage_scale 0.45  knockback 380  self_knockback 460 }
+        breaks          [ wood ]
+        cast_sound      { sound "spells/fireball_cast"  audible 3000 }
+        loop_sound      "spells/fireball_loop"
+        impact_sound    "spells/fireball_explode"
+        projectile_fx   { sprite fireball  scale 1.6  trail ember }
+        impact_fx       explosion_fire
+        decal           scorch
+        dlight          { color 1.0 0.5 0.15  radius 300  time 0.0 }
+    }
+}
+
+item stormcaller_staff {
+    school          storm
+    move_speed      221
+    resource { type charges   charges 30   reserve 90   recharge_time 2.5 }
+    primary_cast {
+        delivery        hitscan
+        interval        0.100
+        automatic       true
+        range           8192
+        damage          36
+        falloff         0.98
+        falloff_range   500
+        headshot_mult   4.0
+        ward_pen        0.775
+        penetration     2
+        spread          { stand 0.30  crouch 0.20  walk 1.10  run 6.0  air 14.0 }
+        first_cast      { idle_time 0.4  spread 0.0 }
+        drift           "drift/storm_arc_v1"
+        on_hit          [ status shock 0.10  decal scorch  fx bolt_impact ]
+        on_water        [ electrify radius 96 damage 15 ]
+        cast_fx         storm_cast
+        cast_sound      { sound "spells/storm_cast"  audible 2600  far_layer "spells/storm_cast_far" }
+        dlight          { color 0.55 0.65 1.0  radius 180  time 0.06 }
+        tracer          { beam storm_bolt  segments 12  noise 6 }
+    }
+}
+
+drift "drift/storm_arc_v1" {
+    view_punch      0.5
+    wander          0.35
+    recovery        7.0
+    pattern         [ 0 0  0.35 0  0.80 0.05  1.35 0.10  1.95 0.05  2.55 -0.05  3.10 -0.20  3.55 -0.35  3.90 -0.20  4.15 0.15  4.30 0.55  4.40 0.95  4.45 1.25  4.50 1.40  4.55 1.30  4.60 0.95  4.60 0.50  4.65 0.10  4.70 -0.30  4.75 -0.60 ]
+}
+)GDF";
+
+constexpr u32 kMaxLoggedWarnings = 48;
+
+}  // namespace
+
+std::string_view SpellTable::builtin_gdf() { return std::string_view(kBuiltinGdf, sizeof(kBuiltinGdf) - 1); }
+
+// ---- Falloff -------------------------------------------------------------------------------------------
+
+f32 spell_falloff(f32 base, f32 distance, f32 range) {
+    if (!(base < 1.0f) || !(range > 0.0f) || !(distance > 0.0f)) return 1.0f;
+    if (!(base > 0.0f)) return 0.0f;
+    const f64 y = static_cast<f64>(distance) / static_cast<f64>(range) * det_log_unit(static_cast<f64>(base));
+    return static_cast<f32>(det_exp_neg(y));
+}
+
+// ---- Penetration table -------------------------------------------------------------------------------
+
+void PenetrationTable::load_builtin() {
+    static constexpr f32 kBuiltin[] = {4.0f /*unknown*/, 4.0f /*stone*/, 1.0f /*wood*/, 2.0f /*metal*/,
+                                       4.0f /*dirt*/,    4.0f /*grass*/, 1.0f /*plaster*/, 0.5f /*water*/};
+    *this = PenetrationTable{};
+    for (f32 v : kBuiltin) resistance[count++] = v;
+}
+
+grim::Status PenetrationTable::load_gdf(std::string_view text, const char* source_name) {
+    load_builtin();
+    grim::GdfDocument doc(grim::MemTag::Temp);
+    GRIM_TRY(grim::gdf_parse(text, source_name, doc));
+    count = 1;
+    for (const grim::GdfNode& node : doc.root().children()) {
+        if (node.key != "surface") continue;
+        if (count >= kMaxPenetrationSurfaces) break;
+        f32 r = 4.0f;
+        const std::string_view name = node.value(0);
+        if (name == "wood" || name == "plaster") r = 1.0f;
+        if (name == "metal") r = 2.0f;
+        if (name == "glass" || name == "water") r = 0.5f;
+        const f32 v = node.get_f32("penetration", r);
+        resistance[count++] = grim::is_finite(v) && v > 0.0f ? grim::clamp(v, 0.01f, 1000.0f) : r;
+    }
+    return {};
+}
+
+// ---- SpellTable --------------------------------------------------------------------------------------------
+
+void SpellTable::clear() {
+    for (ItemSpellDef& d : defs_) d = ItemSpellDef{};
+    for (DriftPattern& p : drifts_) p = DriftPattern{};
+    drift_count_ = 0;
+    item_count_ = 0;
+    warnings_ = 0;
+}
+
+void SpellTable::warn(const char* source, u32 line, const char* fmt, ...) {
+    ++warnings_;
+    if (warnings_ > kMaxLoggedWarnings) {
+        if (warnings_ == kMaxLoggedWarnings + 1) grim::log_warn("%s: more spell definition warnings (not shown)", source);
+        return;
+    }
+    char text[512];
+    va_list args;
+    va_start(args, fmt);
+    grim::str_formatv(text, sizeof(text), fmt, args);
+    va_end(args);
+    grim::log_warn("%s:%u: %s", source, line, text);
+}
+
+f32 SpellTable::num(const grim::GdfNode& node, usize index, f32 fallback, f32 lo, f32 hi, const char* source,
+                    const char* what) {
+    const std::string_view s = node.value(index);
+    if (s.empty()) {
+        warn(source, node.line, "%s: '%.*s' needs a number, using %g", what, static_cast<int>(node.key.size()),
+             node.key.data(), static_cast<double>(fallback));
+        return fallback;
+    }
+    f32 v = 0.0f;
+    if (!parse_number(s, &v)) {
+        warn(source, node.line, "%s: '%.*s' value '%.*s' is not a number, using %g", what,
+             static_cast<int>(node.key.size()), node.key.data(), static_cast<int>(s.size()), s.data(),
+             static_cast<double>(fallback));
+        return fallback;
+    }
+    if (v < lo || v > hi) {
+        const f32 c = grim::clamp(v, lo, hi);
+        warn(source, node.line, "%s: '%.*s' %g outside [%g, %g], using %g", what, static_cast<int>(node.key.size()),
+             node.key.data(), static_cast<double>(v), static_cast<double>(lo), static_cast<double>(hi),
+             static_cast<double>(c));
+        return c;
+    }
+    return v;
+}
+
+i32 SpellTable::find_drift(std::string_view name) const {
+    for (u32 i = 0; i < drift_count_; ++i) {
+        if (drifts_[i].name.view() == name) return static_cast<i32>(i);
+    }
+    return -1;
+}
+
+void SpellTable::parse_drift(const grim::GdfNode& node, const char* source) {
+    const std::string_view name = node.value(0);
+    if (name.empty() || name.size() >= kSpellNameLength) {
+        warn(source, node.line, "drift block without a valid name, ignored");
+        return;
+    }
+    if (find_drift(name) >= 0) {
+        warn(source, node.line, "duplicate drift '%.*s' ignored", static_cast<int>(name.size()), name.data());
+        return;
+    }
+    if (drift_count_ >= kMaxDriftPatterns) {
+        warn(source, node.line, "more than %u drift patterns, '%.*s' ignored", kMaxDriftPatterns,
+             static_cast<int>(name.size()), name.data());
+        return;
+    }
+    DriftPattern& p = drifts_[drift_count_++];
+    p = DriftPattern{};
+    p.name.assign(name);
+    for (const grim::GdfNode& c : node.children()) {
+        if (c.key == "view_punch") {
+            p.view_punch = num(c, 0, 0.5f, 0.0f, 1.0f, source, "drift");
+        } else if (c.key == "wander") {
+            p.wander = num(c, 0, 0.0f, 0.0f, 10.0f, source, "drift");
+        } else if (c.key == "recovery") {
+            p.recovery = num(c, 0, 7.0f, 0.0f, 1000.0f, source, "drift");
+        } else if (c.key == "pattern") {
+            const usize n = c.list.size() / 2;
+            if (c.list.size() % 2 != 0) warn(source, c.line, "drift pattern has an odd number of values; the last is ignored");
+            if (n > kMaxDriftPoints) warn(source, c.line, "drift pattern longer than %u points; truncated", kMaxDriftPoints);
+            p.count = 0;
+            for (usize i = 0; i < n && p.count < kMaxDriftPoints; ++i) {
+                f32 up = 0.0f, right = 0.0f;
+                if (!parse_number(c.list[2 * i], &up) || !parse_number(c.list[2 * i + 1], &right) ||
+                    grim::abs(up) > 45.0f || grim::abs(right) > 45.0f) {
+                    warn(source, c.line, "drift pattern point %u is not a pair of numbers within 45 degrees; pattern cut",
+                         static_cast<u32>(i));
+                    break;
+                }
+                p.up[p.count] = up;
+                p.right[p.count] = right;
+                ++p.count;
+            }
+        } else {
+            warn(source, c.line, "drift '%.*s': unknown key '%.*s'", static_cast<int>(name.size()), name.data(),
+                 static_cast<int>(c.key.size()), c.key.data());
+        }
+    }
+}
+
+void SpellTable::parse_resource(const grim::GdfNode& node, const char* source, const char* item, ResourceDef& r) {
+    r = ResourceDef{};
+    const std::string_view type = node.get_str("type", "charges");
+    if (type == "charges") {
+        r.type = ResourceType::Charges;
+    } else if (type == "per_charge") {
+        r.type = ResourceType::PerCharge;
+    } else if (type == "heat") {
+        r.type = ResourceType::Heat;
+    } else if (type == "round") {
+        r.type = ResourceType::Round;
+    } else {
+        warn(source, node.line, "%s: unknown resource type '%.*s', using charges", item, static_cast<int>(type.size()),
+             type.data());
+        r.type = ResourceType::Charges;
+    }
+    for (const grim::GdfNode& c : node.children()) {
+        if (!known(kResourceKeys, c.key)) {
+            warn(source, c.line, "%s resource: unknown key '%.*s'", item, static_cast<int>(c.key.size()), c.key.data());
+            continue;
+        }
+        if (c.key == "charges") r.charges = static_cast<u16>(num(c, 0, 1.0f, 0.0f, 1000.0f, source, item));
+        if (c.key == "reserve") r.reserve = static_cast<u16>(num(c, 0, 0.0f, 0.0f, 10000.0f, source, item));
+        if (c.key == "recharge_time") r.recharge_time = num(c, 0, 2.0f, 0.0f, 60.0f, source, item);
+        if (c.key == "recharge_start") r.recharge_start = num(c, 0, 0.0f, 0.0f, 60.0f, source, item);
+        if (c.key == "overheat_time") r.overheat_time = num(c, 0, 4.0f, 0.0f, 60.0f, source, item);
+        if (c.key == "lockout") r.lockout = num(c, 0, 2.5f, 0.0f, 60.0f, source, item);
+        if (c.key == "cool_rate") r.cool_rate = num(c, 0, 1.0f, 0.0f, 100.0f, source, item);
+    }
+    if ((r.type == ResourceType::Charges || r.type == ResourceType::PerCharge) && r.charges == 0) {
+        warn(source, node.line, "%s: resource with 0 charges, using 1", item);
+        r.charges = 1;
+    }
+    if (r.type == ResourceType::Round && r.charges == 0) r.charges = 1;
+}
+
+namespace {
+
+void parse_sound(const grim::GdfNode& c, SoundRef& s) {
+    s = SoundRef{};
+    if (c.has_block) {
+        s.name.assign(c.get_str("sound"));
+        s.far_layer.assign(c.get_str("far_layer"));
+        const f32 a = c.get_f32("audible", 0.0f);
+        s.audible = grim::is_finite(a) ? grim::clamp(a, 0.0f, 65536.0f) : 0.0f;
+    } else {
+        s.name.assign(c.value(0));
+    }
+}
+
+}  // namespace
+
+void SpellTable::parse_cast(const grim::GdfNode& node, const char* source, const char* item, CastDef& c) {
+    c = CastDef{};
+    c.defined = true;
+    c.gdf_line = node.line;
+    char what[96];
+    grim::str_format(what, sizeof(what), "%s %.*s", item, static_cast<int>(node.key.size()), node.key.data());
+    bool have_interval = false;
+    bool have_falloff_range = false;
+    f32 falloff_range_inline = 0.0f;
+
+    for (const grim::GdfNode& k : node.children()) {
+        const std::string_view key = k.key;
+        if (!known(kCastKeys, key)) {
+            warn(source, k.line, "%s: unknown key '%.*s'", what, static_cast<int>(key.size()), key.data());
+            continue;
+        }
+        if (key == "delivery") {
+            const std::string_view d = k.value(0);
+            if (d == "hitscan") c.delivery = CastDelivery::Hitscan;
+            else if (d == "projectile") c.delivery = CastDelivery::Projectile;
+            else if (d == "melee") c.delivery = CastDelivery::Melee;
+            else if (d == "cone") c.delivery = CastDelivery::Cone;
+            else if (d == "beam") c.delivery = CastDelivery::Beam;
+            else if (d == "thrown") c.delivery = CastDelivery::Thrown;
+            else warn(source, k.line, "%s: unknown delivery '%.*s'", what, static_cast<int>(d.size()), d.data());
+        } else if (key == "action") {
+            if (c.delivery == CastDelivery::None) c.delivery = CastDelivery::Action;
+        } else if (key == "interval") {
+            c.interval = num(k, 0, 1.0f, 0.015625f, 60.0f, source, what);
+            have_interval = true;
+        } else if (key == "automatic" || key == "telegraph") {
+            bool v = false;
+            if (!grim::parse_bool(k.value(0), &v)) {
+                warn(source, k.line, "%s: '%.*s' needs true or false", what, static_cast<int>(key.size()), key.data());
+            }
+            (key == "automatic" ? c.automatic : c.telegraph) = v;
+        } else if (key == "range") {
+            c.range = num(k, 0, 8192.0f, 1.0f, 65536.0f, source, what);
+        } else if (key == "damage" || key == "direct_damage") {
+            c.damage = num(k, 0, 0.0f, 0.0f, 10000.0f, source, what);
+        } else if (key == "backstab_damage") {
+            c.backstab_damage = num(k, 0, 0.0f, 0.0f, 10000.0f, source, what);
+        } else if (key == "backstab_mult") {
+            c.backstab_mult = num(k, 0, 1.0f, 0.0f, 100.0f, source, what);
+        } else if (key == "ward_pen") {
+            c.ward_pen = num(k, 0, 0.0f, 0.0f, 1.0f, source, what);
+        } else if (key == "falloff") {
+            c.falloff_base = num(k, 0, 1.0f, 0.0f, 1.0f, source, what);
+            // The plan's form: "falloff 0.98 per 500".
+            if (k.value_count() >= 3 && k.value(1) == "per") {
+                falloff_range_inline = num(k, 2, 500.0f, 1.0f, 100000.0f, source, what);
+            } else if (k.value_count() > 1) {
+                warn(source, k.line, "%s: falloff expects '<base>' or '<base> per <distance>'", what);
+            }
+        } else if (key == "falloff_range") {
+            c.falloff_range = num(k, 0, 500.0f, 1.0f, 100000.0f, source, what);
+            have_falloff_range = true;
+        } else if (key == "headshot_mult") {
+            c.headshot_mult = num(k, 0, 4.0f, 0.0f, 100.0f, source, what);
+            c.hit_groups = true;
+        } else if (key == "penetration") {
+            c.penetration = static_cast<u8>(num(k, 0, 0.0f, 0.0f, 16.0f, source, what));
+        } else if (key == "spread") {
+            static constexpr const char* kStates[] = {"stand", "crouch", "walk", "run", "air"};
+            for (const grim::GdfNode& s : k.children()) {
+                bool found = false;
+                for (u32 i = 0; i < 5; ++i) {
+                    if (s.key == kStates[i]) {
+                        c.spread.deg[i] = num(s, 0, 0.0f, 0.0f, 90.0f, source, what);
+                        found = true;
+                    }
+                }
+                if (!found) {
+                    warn(source, s.line, "%s spread: unknown state '%.*s'", what, static_cast<int>(s.key.size()),
+                         s.key.data());
+                }
+            }
+        } else if (key == "first_cast") {
+            c.has_first_cast = true;
+            for (const grim::GdfNode& s : k.children()) {
+                if (s.key == "idle_time") {
+                    c.first_cast_idle = num(s, 0, 0.4f, 0.0f, 60.0f, source, what);
+                } else if (s.key == "spread") {
+                    c.first_cast_spread = num(s, 0, 0.0f, 0.0f, 90.0f, source, what);
+                } else {
+                    warn(source, s.line, "%s first_cast: unknown key '%.*s'", what, static_cast<int>(s.key.size()),
+                         s.key.data());
+                }
+            }
+        } else if (key == "drift") {
+            const std::string_view d = k.value(0);
+            c.drift = find_drift(d);
+            if (c.drift < 0) {
+                // Drift blocks may follow the items: resolved after the whole file is read.
+                c.drift = -2 - static_cast<i32>(k.line);
+            }
+        } else if (key == "on_hit") {
+            c.on_hit_count = 0;
+            const usize n = k.list.size();
+            for (usize i = 0; i < n;) {
+                const std::string_view kind = k.list[i];
+                if (c.on_hit_count >= kMaxOnHitEffects) {
+                    warn(source, k.line, "%s: more than %u on_hit effects", what, kMaxOnHitEffects);
+                    break;
+                }
+                OnHitEffect& e = c.on_hit[c.on_hit_count];
+                e = OnHitEffect{};
+                if (kind == "status" && i + 1 < n) {
+                    const i32 s = status_from_name(k.list[i + 1]);
+                    f32 seconds = 0.0f;
+                    const bool has_time = i + 2 < n && parse_number(k.list[i + 2], &seconds);
+                    if (s < 0) {
+                        warn(source, k.line, "%s: unknown status '%.*s'", what, static_cast<int>(k.list[i + 1].size()),
+                             k.list[i + 1].data());
+                    } else {
+                        e.kind = OnHitKind::Status;
+                        e.status = static_cast<u8>(s);
+                        e.seconds = grim::clamp(seconds, 0.0f, 60.0f);
+                        e.name.assign(k.list[i + 1]);
+                        ++c.on_hit_count;
+                    }
+                    i += has_time ? 3 : 2;
+                } else if ((kind == "decal" || kind == "fx" || kind == "sound") && i + 1 < n &&
+                           k.list[i + 1] != "status" && k.list[i + 1] != "decal" && k.list[i + 1] != "fx" &&
+                           k.list[i + 1] != "sound") {
+                    e.kind = kind == "decal" ? OnHitKind::Decal : (kind == "fx" ? OnHitKind::Fx : OnHitKind::Sound);
+                    e.name.assign(k.list[i + 1]);
+                    ++c.on_hit_count;
+                    i += 2;
+                } else {
+                    warn(source, k.line, "%s: on_hit entry '%.*s' not understood", what, static_cast<int>(kind.size()),
+                         kind.data());
+                    ++i;
+                }
+            }
+        } else if (key == "on_water") {
+            for (usize i = 0; i < k.list.size(); ++i) {
+                if (k.list[i] == "electrify") {
+                    c.electrify.enabled = true;
+                } else if (k.list[i] == "radius" && i + 1 < k.list.size()) {
+                    f32 v = 0.0f;
+                    if (parse_number(k.list[++i], &v)) c.electrify.radius = grim::clamp(v, 0.0f, 4096.0f);
+                } else if (k.list[i] == "damage" && i + 1 < k.list.size()) {
+                    f32 v = 0.0f;
+                    if (parse_number(k.list[++i], &v)) c.electrify.damage = grim::clamp(v, 0.0f, 1000.0f);
+                }
+            }
+        } else if (key == "cast_fx") {
+            c.cast_fx.name.assign(k.value(0));
+        } else if (key == "cast_sound") {
+            parse_sound(k, c.cast_sound);
+        } else if (key == "loop_sound") {
+            parse_sound(k, c.loop_sound);
+        } else if (key == "impact_sound") {
+            parse_sound(k, c.impact_sound);
+        } else if (key == "hit_sound") {
+            parse_sound(k, c.hit_sound);
+        } else if (key == "impact_fx") {
+            c.impact_fx.name.assign(k.value(0));
+        } else if (key == "decal") {
+            c.decal.name.assign(k.value(0));
+        } else if (key == "dlight") {
+            c.dlight.enabled = true;
+            if (const grim::GdfNode* col = k.find("color")) {
+                c.dlight.color = Vec3(num(*col, 0, 1.0f, 0.0f, 16.0f, source, what), num(*col, 1, 1.0f, 0.0f, 16.0f, source, what),
+                                      num(*col, 2, 1.0f, 0.0f, 16.0f, source, what));
+            }
+            if (const grim::GdfNode* r = k.find("radius")) c.dlight.radius = num(*r, 0, 0.0f, 0.0f, 4096.0f, source, what);
+            if (const grim::GdfNode* t = k.find("time")) c.dlight.time = num(*t, 0, 0.0f, 0.0f, 60.0f, source, what);
+        } else if (key == "tracer") {
+            c.tracer.beam.name.assign(k.get_str("beam"));
+            c.tracer.segments = static_cast<u8>(grim::clamp(k.get_i32("segments", 8), 1, 64));
+            const f32 noise = k.get_f32("noise", 0.0f);
+            c.tracer.noise = grim::is_finite(noise) ? grim::clamp(noise, 0.0f, 256.0f) : 0.0f;
+        } else if (key == "projectile_fx") {
+            c.projectile_fx.sprite.name.assign(k.get_str("sprite"));
+            c.projectile_fx.trail.name.assign(k.get_str("trail"));
+            const f32 scale = k.get_f32("scale", 1.0f);
+            c.projectile_fx.scale = grim::is_finite(scale) ? grim::clamp(scale, 0.01f, 100.0f) : 1.0f;
+        } else if (key == "burst") {
+            c.burst = static_cast<u8>(num(k, 0, 1.0f, 1.0f, 16.0f, source, what));
+        } else if (key == "burst_interval") {
+            c.burst_interval = num(k, 0, 0.05f, 0.0f, 10.0f, source, what);
+        } else if (key == "speed") {
+            c.speed = num(k, 0, 1000.0f, 1.0f, 100000.0f, source, what);
+        } else if (key == "gravity") {
+            c.gravity = num(k, 0, 0.0f, 0.0f, 10.0f, source, what);
+        } else if (key == "radius") {
+            c.radius = num(k, 0, 0.0f, 0.0f, 128.0f, source, what);
+        } else if (key == "lifetime") {
+            c.lifetime = num(k, 0, 5.0f, 0.015625f, 120.0f, source, what);
+        } else if (key == "view_kick") {
+            c.view_kick = num(k, 0, 0.0f, 0.0f, 45.0f, source, what);
+        } else if (key == "windup") {
+            c.windup = num(k, 0, 0.0f, 0.0f, 10.0f, source, what);
+        } else if (key == "charges_used") {
+            c.charges_used = static_cast<u8>(num(k, 0, 1.0f, 0.0f, 255.0f, source, what));
+        } else if (key == "charge_time") {
+            c.charge_time = num(k, 0, 0.0f, 0.0f, 60.0f, source, what);
+        } else if (key == "pellets") {
+            c.pellets = static_cast<u8>(num(k, 0, 1.0f, 1.0f, static_cast<f32>(kMaxPellets), source, what));
+        } else if (key == "cone_angle") {
+            c.cone_angle = num(k, 0, 0.0f, 0.0f, 90.0f, source, what);
+        } else if (key == "knockback") {
+            c.knockback = num(k, 0, 0.0f, 0.0f, 10000.0f, source, what);
+        } else if (key == "splash") {
+            SplashDef& s = c.splash;
+            s.enabled = true;
+            for (const grim::GdfNode& sk : k.children()) {
+                if (sk.key == "radius") s.radius = num(sk, 0, 0.0f, 0.0f, 4096.0f, source, what);
+                else if (sk.key == "damage") s.damage = num(sk, 0, 0.0f, 0.0f, 10000.0f, source, what);
+                else if (sk.key == "self_damage_scale") s.self_damage_scale = num(sk, 0, 1.0f, 0.0f, 10.0f, source, what);
+                else if (sk.key == "knockback") s.knockback = num(sk, 0, 0.0f, 0.0f, 10000.0f, source, what);
+                else if (sk.key == "self_knockback") s.self_knockback = num(sk, 0, 0.0f, 0.0f, 10000.0f, source, what);
+                else if (sk.key == "falloff") {
+                    if (sk.value(0) != "linear") warn(source, sk.line, "%s splash: only 'falloff linear' is supported", what);
+                } else {
+                    warn(source, sk.line, "%s splash: unknown key '%.*s'", what, static_cast<int>(sk.key.size()),
+                         sk.key.data());
+                }
+            }
+            if (!(s.radius > 0.0f)) s.enabled = false;
+        } else if (key == "breaks") {
+            for (const std::string_view m : k.list) {
+                const u8 bit = material_bit(m);
+                if (!bit) warn(source, k.line, "%s: unknown material '%.*s' in breaks", what, static_cast<int>(m.size()), m.data());
+                c.breaks |= bit;
+            }
+        }
+        // Remaining schema keys belong to later phases and are accepted as is.
+    }
+    if (falloff_range_inline > 0.0f && !have_falloff_range) c.falloff_range = falloff_range_inline;
+    if (c.delivery == CastDelivery::None) {
+        warn(source, node.line, "%s: no delivery; the cast is ignored", what);
+        c.defined = false;
+        return;
+    }
+    if (c.delivery == CastDelivery::Action) return;
+    if (!have_interval && c.charge_time <= 0.0f) {
+        // Casts without an interval (charge-ups) still need a refire gap.
+        c.interval = c.delivery == CastDelivery::Projectile ? 1.0f : 0.5f;
+    }
+    if (c.delivery == CastDelivery::Projectile && !(c.speed > 0.0f)) {
+        warn(source, node.line, "%s: projectile without a speed, using 1000", what);
+        c.speed = 1000.0f;
+    }
+    if (c.delivery == CastDelivery::Melee) {
+        c.spread = SpreadTable{};  // melee never spreads
+        if (c.range > 256.0f) c.range = 256.0f;
+    }
+    if (c.delivery == CastDelivery::Cone && c.cone_angle <= 0.0f) c.cone_angle = 5.0f;
+    if (c.burst > 1 && c.burst_interval <= 0.0f) c.burst_interval = grim::kTickSecondsF;
+}
+
+void SpellTable::parse_item(const grim::GdfNode& node, const char* source, u32 item_id) {
+    ItemSpellDef& d = defs_[item_id];
+    d = ItemSpellDef{};
+    d.item_id = static_cast<u16>(item_id);
+    d.name.assign(node.value(0));
+    const char* item = d.name.c_str();
+    for (const grim::GdfNode& c : node.children()) {
+        if (!known(kItemKeys, c.key)) {
+            warn(source, c.line, "item %s: unknown key '%.*s'", item, static_cast<int>(c.key.size()), c.key.data());
+            continue;
+        }
+        if (c.key == "school") {
+            d.school = spell_school_from_name(c.value(0));
+            if (d.school == SpellSchool::None && c.value(0) != "none") {
+                warn(source, c.line, "item %s: unknown school '%.*s'", item, static_cast<int>(c.value(0).size()),
+                     c.value(0).data());
+            }
+        } else if (c.key == "resource") {
+            parse_resource(c, source, item, d.resource);
+        } else if (c.key == "primary_cast" || c.key == "alt_cast") {
+            CastDef& cast = d.cast[c.key == "primary_cast" ? 0 : 1];
+            if (cast.defined) warn(source, c.line, "item %s: second '%.*s' block ignored", item,
+                                   static_cast<int>(c.key.size()), c.key.data());
+            else parse_cast(c, source, item, cast);
+        }
+    }
+    d.damage_type = spell_school_damage_type(d.school);
+    d.defined = (d.cast[0].defined && d.cast[0].delivery != CastDelivery::Action) ||
+                (d.cast[1].defined && d.cast[1].delivery != CastDelivery::Action);
+    if (d.defined) ++item_count_;
+}
+
+grim::Status SpellTable::load_gdf(std::string_view text, const char* source_name, const ItemTable& items) {
+    clear();
+    grim::GdfDocument doc(grim::MemTag::Temp);
+    if (grim::Status st = grim::gdf_parse(text, source_name, doc); !st) return st;
+    // Drift patterns first (items refer to them by name).
+    for (const grim::GdfNode& node : doc.root().children()) {
+        if (node.key == "drift") parse_drift(node, source_name);
+    }
+    for (const grim::GdfNode& node : doc.root().children()) {
+        if (!known(kTopLevelKeys, node.key)) {
+            warn(source_name, node.line, "unknown top-level statement '%.*s'", static_cast<int>(node.key.size()),
+                 node.key.data());
+            continue;
+        }
+        if (node.key != "item") continue;
+        const std::string_view name = node.value(0);
+        const i32 id = items.find_id(name);
+        if (id < 0) {
+            grim::log_debug("%s:%u: item '%.*s' is not in the item table; no spell definition", source_name, node.line,
+                            static_cast<int>(name.size()), name.data());
+            continue;
+        }
+        if (defs_[id].defined || defs_[id].name.size() != 0) {
+            warn(source_name, node.line, "duplicate item '%.*s' ignored", static_cast<int>(name.size()), name.data());
+            continue;
+        }
+        parse_item(node, source_name, static_cast<u32>(id));
+    }
+    // Resolve drift names that were not known yet (none in practice: drifts are read first).
+    for (ItemSpellDef& d : defs_) {
+        for (CastDef& c : d.cast) {
+            if (c.drift <= -2) {
+                warn(source_name, static_cast<u32>(-2 - c.drift), "item %s: unknown drift pattern", d.name.c_str());
+                c.drift = -1;
+            }
+        }
+    }
+    grim::log_info("%s: spell definitions for %u item(s), %u drift pattern(s), %u warning(s)", source_name, item_count_,
+                   drift_count_, warnings_);
+    return {};
+}
+
+void SpellTable::load_builtin(const ItemTable& items) {
+    const grim::Status st = load_gdf(builtin_gdf(), "builtin_spells.gdf", items);
+    GRIM_ASSERTF(st.ok(), "built-in spell definitions must parse");
+    GRIM_UNUSED(st);
+}
+
+namespace {
+
+template <typename Fn>
+void for_each_ref(ItemSpellDef& d, Fn&& fn) {
+    for (CastDef& c : d.cast) {
+        if (!c.defined) continue;
+        fn(c.cast_fx);
+        fn(c.impact_fx);
+        fn(c.decal);
+        fn(c.projectile_fx.sprite);
+        fn(c.projectile_fx.trail);
+        fn(c.tracer.beam);
+        fn(c.cast_sound);
+        fn(c.loop_sound);
+        fn(c.impact_sound);
+        fn(c.hit_sound);
+        for (u32 i = 0; i < c.on_hit_count; ++i) fn(c.on_hit[i]);
+    }
+}
+
+}  // namespace
+
+void SpellTable::register_ids(ConfigStrings& cs) {
+    for (ItemSpellDef& d : defs_) {
+        if (!d.defined) continue;
+        for_each_ref(d, [&](auto& ref) {
+            using T = std::remove_reference_t<decltype(ref)>;
+            if constexpr (std::is_same_v<T, FxRef>) {
+                ref.id = ref.name.empty() ? 0 : cs.fx_index(ref.name.view());
+            } else if constexpr (std::is_same_v<T, SoundRef>) {
+                ref.id = ref.name.empty() ? 0 : cs.sound_index(ref.name.view());
+                ref.far_id = ref.far_layer.empty() ? 0 : cs.sound_index(ref.far_layer.view());
+            } else {
+                if (ref.kind == OnHitKind::Fx || ref.kind == OnHitKind::Decal) ref.id = cs.fx_index(ref.name.view());
+                if (ref.kind == OnHitKind::Sound) ref.id = cs.sound_index(ref.name.view());
+            }
+        });
+    }
+}
+
+void SpellTable::lookup_ids(const ConfigStrings& cs) {
+    for (ItemSpellDef& d : defs_) {
+        if (!d.defined) continue;
+        for_each_ref(d, [&](auto& ref) {
+            using T = std::remove_reference_t<decltype(ref)>;
+            if constexpr (std::is_same_v<T, FxRef>) {
+                ref.id = ref.name.empty() ? 0 : cs.find_fx(ref.name.view());
+            } else if constexpr (std::is_same_v<T, SoundRef>) {
+                ref.id = ref.name.empty() ? 0 : cs.find_sound(ref.name.view());
+                ref.far_id = ref.far_layer.empty() ? 0 : cs.find_sound(ref.far_layer.view());
+            } else {
+                if (ref.kind == OnHitKind::Fx || ref.kind == OnHitKind::Decal) ref.id = cs.find_fx(ref.name.view());
+                if (ref.kind == OnHitKind::Sound) ref.id = cs.find_sound(ref.name.view());
+            }
+        });
+    }
+}
+
+namespace {
+
+struct DefHasher {
+    grim::Hasher64 h{0x5350454C4C444546ull};  // "SPELLDEF"
+    void f(f32 v) {
+        u32 bits = 0;
+        std::memcpy(&bits, &v, 4);
+        h.update(&bits, 4);
+    }
+    void u(u32 v) { h.update(&v, 4); }
+};
+
+}  // namespace
+
+namespace {
+
+void hash_drift(DefHasher& s, const DriftPattern& p) {
+    s.f(p.view_punch);
+    s.f(p.wander);
+    s.f(p.recovery);
+    s.u(p.count);
+    for (u32 k = 0; k < p.count; ++k) {
+        s.f(p.up[k]);
+        s.f(p.right[k]);
+    }
+}
+
+}  // namespace
+
+u64 SpellTable::item_hash(u32 item_id) const {
+    DefHasher s;
+    if (item_id >= kMaxItemDefs || !defs_[item_id].defined) return 0;
+    const ItemSpellDef& d = defs_[item_id];
+    s.u(static_cast<u32>(d.school));
+    const ResourceDef& r = d.resource;
+    s.u(static_cast<u32>(r.type));
+    s.u(r.charges);
+    s.u(r.reserve);
+    s.f(r.recharge_time);
+    s.f(r.recharge_start);
+    s.f(r.overheat_time);
+    s.f(r.lockout);
+    s.f(r.cool_rate);
+    for (const CastDef& c : d.cast) {
+        s.u(c.defined ? 1u : 0u);
+        if (!c.defined) continue;
+        s.u(static_cast<u32>(c.delivery) | (c.automatic ? 0x100u : 0u) | (c.hit_groups ? 0x200u : 0u));
+        s.u(c.charges_used | (static_cast<u32>(c.burst) << 8) | (static_cast<u32>(c.penetration) << 16) |
+            (static_cast<u32>(c.pellets) << 24));
+        s.u(c.breaks);
+        for (f32 v : {c.interval, c.burst_interval, c.charge_time, c.damage, c.backstab_damage, c.backstab_mult,
+                      c.headshot_mult, c.ward_pen, c.falloff_base, c.falloff_range, c.range, c.knockback,
+                      c.cone_angle, c.first_cast_idle, c.first_cast_spread, c.view_kick, c.speed, c.gravity,
+                      c.radius, c.lifetime, c.splash.radius, c.splash.damage, c.splash.self_damage_scale,
+                      c.splash.knockback, c.splash.self_knockback, c.electrify.radius, c.electrify.damage}) {
+            s.f(v);
+        }
+        for (f32 v : c.spread.deg) s.f(v);
+        s.u((c.has_first_cast ? 1u : 0u) | (c.splash.enabled ? 2u : 0u) | (c.electrify.enabled ? 4u : 0u) |
+            (c.drift >= 0 ? 8u : 0u));
+        if (const DriftPattern* p = drift(c.drift)) hash_drift(s, *p);
+        s.u(c.on_hit_count);
+        for (u32 i = 0; i < c.on_hit_count; ++i) {
+            s.u(static_cast<u32>(c.on_hit[i].kind) | (static_cast<u32>(c.on_hit[i].status) << 8));
+            s.f(c.on_hit[i].seconds);
+        }
+    }
+    return s.h.digest();
+}
+
+u64 SpellTable::sim_hash() const {
+    DefHasher s;
+    s.u(drift_count_);
+    for (u32 i = 0; i < drift_count_; ++i) hash_drift(s, drifts_[i]);
+    for (u32 id = 0; id < kMaxItemDefs; ++id) {
+        if (!defs_[id].defined) continue;
+        s.u(id);
+        const u64 h = item_hash(id);
+        s.h.update(&h, 8);
+    }
+    return s.h.digest();
+}
+
+}  // namespace game

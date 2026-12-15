@@ -1,0 +1,444 @@
+// spellstrike.fgd -- Spellstrike entity definitions for TrenchBroom (Valve FGD syntax)
+//
+// Entity set of PROJECT_PLAN §14.6. Conventions:
+//  * Units are inches; +X forward, +Y left, +Z up (Quake axes).
+//  * Player-sized point entities (spawns, teleport destinations, dummies) use a
+//    32x32x72 box centred on the origin; the game drops them to the floor.
+//  * "angle" is a yaw in degrees (0 = +X, 90 = +Y). Movers also accept
+//    -1 (up) and -2 (down).
+//  * Light directions use the ericw-tools / Source light convention:
+//    "yaw pitch roll" with pitch -90 pointing straight down.
+//  * Paths to sounds, sprites and models are relative to the game's base
+//    directory, without extension: "world/torch_loop", "sprites/glow_soft".
+//  * Light style numbers refer to content/defs/lightstyles.gdf.
+//
+// The Phase 1 map bridge (grimc bridge, ADR-0005) translates the Grimoire-only
+// entities for ericw-tools; see tools/content_gen/mapgen/README.md.
+
+// ---------------------------------------------------------------------------
+// Base classes
+// ---------------------------------------------------------------------------
+
+@BaseClass = Targetname
+[
+	targetname(target_source) : "Name" : : "Name other entities use to trigger this one."
+]
+
+@BaseClass = Target
+[
+	target(target_destination) : "Target" : : "Entity triggered or used as a destination."
+]
+
+@BaseClass = Angle
+[
+	angle(integer) : "Yaw" : 0 : "Facing direction in degrees (0 = +X / east, 90 = +Y / north)."
+]
+
+@BaseClass size(-16 -16 -36, 16 16 36) = PlayerHull []
+
+@BaseClass = Team
+[
+	team(choices) : "Team" : 0 =
+	[
+		0 : "Both teams"
+		1 : "Ashen Covenant (attackers)"
+		2 : "Lantern Wardens (defenders)"
+	]
+]
+
+@BaseClass = MoverSounds
+[
+	sounds(choices) : "Sounds" : 0 =
+	[
+		0 : "Silent"
+		1 : "Stone grind"
+		2 : "Metal chains (portcullis)"
+		3 : "Wooden creak"
+		4 : "Arcane hum"
+	]
+]
+
+@BaseClass = LightStyle
+[
+	style(choices) : "Light style" : 0 : "Animated brightness pattern (content/defs/lightstyles.gdf). Lights with a targetname get a switchable style 32-63 automatically." =
+	[
+		0 : "Normal"
+		1 : "Torch flicker"
+		2 : "Slow pulse"
+		3 : "Fast pulse"
+		4 : "Candle"
+		5 : "Fluorescent buzz"
+		6 : "Strobe"
+		7 : "Gentle breathe"
+		8 : "Lantern sway"
+		9 : "Flicker out"
+		10 : "Arcane throb"
+		11 : "Storm flash"
+	]
+]
+
+@BaseClass base(Targetname, LightStyle) = LightBase
+[
+	light(integer) : "Brightness" : 300 : "Light intensity (ericw-tools units; about 2x the luxel value at the light)."
+	_color(color255) : "Colour" : "255 255 255" : "Light colour, 0-255 per channel."
+	wait(float) : "Fade distance scale" : "1" : "Below 1 the light reaches further, above 1 it fades faster."
+	delay(choices) : "Falloff" : 0 =
+	[
+		0 : "Linear"
+		1 : "Inverse distance (1/x)"
+		2 : "Inverse square (1/x^2)"
+		3 : "None (infinite range)"
+		5 : "Inverse square, softened"
+	]
+	_falloff(integer) : "Linear falloff distance" : 0 : "Distance at which a linear light reaches zero (0 = use the brightness value)."
+	_deviance(float) : "Soft shadow radius" : "0" : "Jitter the light over this radius for soft shadows (ericw-tools)."
+	_samples(integer) : "Soft shadow samples" : 16 : "Samples used with _deviance."
+	spawnflags(flags) =
+	[
+		1 : "Start off (switchable lights only)" : 0
+	]
+]
+
+// ---------------------------------------------------------------------------
+// World
+// ---------------------------------------------------------------------------
+
+@SolidClass = worldspawn : "World"
+[
+	message(string) : "Map title"
+	_minlight(integer) : "Minimum light" : 32 : "Light floor for every surface (ericw units; 32 gives the 12% floor of §14.3)."
+	_minlight_color(color255) : "Minimum light colour" : "255 255 255"
+	_bouncescale(float) : "Bounce scale" : "0.5" : "Scale of bounced light (the bridge compiles without texture pixels, so keep it at 0.5)."
+	_dirt(choices) : "Ambient occlusion" : 0 =
+	[
+		0 : "Off"
+		1 : "On"
+	]
+]
+
+// ---------------------------------------------------------------------------
+// Players and game rules
+// ---------------------------------------------------------------------------
+
+@PointClass base(Angle, PlayerHull) color(80 255 80) = info_player_start : "Sandbox / practice start. Used by the single-player sandbox and as a fallback spawn." []
+
+@PointClass base(Angle, PlayerHull) color(255 140 40) = info_player_covenant : "Ashen Covenant (attacker) spawn point. Place at least 5, inside a func_buyzone." []
+
+@PointClass base(Angle, PlayerHull) color(70 140 255) = info_player_warden : "Lantern Wardens (defender) spawn point. Place at least 5, inside a func_buyzone." []
+
+@SolidClass base(Team) color(60 200 60) = func_buyzone : "Buy zone: players of the given team can buy while inside this volume (use the trigger texture)." []
+
+@SolidClass base(Targetname) color(255 60 60) = func_nexus : "Ley Nexus site: the Rift Seed can be planted and sealed inside this volume (use the trigger texture)."
+[
+	site(choices) : "Site" : "A" =
+	[
+		"A" : "Nexus A"
+		"B" : "Nexus B"
+	]
+]
+
+@PointClass base(Angle, PlayerHull) color(255 64 200) = info_target_dummy : "Training dummy for the sandbox: takes damage, shows hits, respawns."
+[
+	health(integer) : "Health" : 100
+	ward(choices) : "Ward" : 0 =
+	[
+		0 : "None"
+		1 : "Ward"
+		2 : "Ward + Hood"
+	]
+	respawn(float) : "Respawn delay (s)" : "3" : "Seconds after death before it stands up again (-1 = never)."
+	spawnflags(flags) =
+	[
+		1 : "Strafes left and right" : 0
+		2 : "Crouches periodically" : 0
+	]
+]
+
+@PointClass size(-16 -16 -16, 16 16 16) color(255 255 255) = info_map_params : "Map-wide parameters (one per map)."
+[
+	roundtime(integer) : "Round time (s)" : 115 : "Overrides mp_roundtime for this map (0 = use the cvar)."
+	palette(string) : "Palette" : "" : "Shared 256-colour palette name for the palette pass (r_palette_mode)."
+	skyname(string) : "Sky" : "sky_dusk" : "Sky cube map: textures/sky/<name>_{ft,bk,lf,rt,up,dn}."
+	fog_color(color255) : "Fog colour" : "48 52 72"
+	fog_start(integer) : "Fog start distance" : 1536
+	fog_end(integer) : "Fog end distance" : 6000
+	ambient_color(color255) : "Model ambient tint" : "255 255 255" : "Tint applied to the light grid for models."
+]
+
+@PointClass size(-8 -8 0, 8 8 16) color(255 200 0) = info_nav_hint : "Navigation / bot hint for the navmesh annotations (Phase 3)."
+[
+	hint(choices) : "Hint" : 0 =
+	[
+		0 : "Cover"
+		1 : "Sniper spot"
+		2 : "Choke point"
+		3 : "Plant spot"
+		4 : "Retake path"
+		5 : "Jump link"
+		6 : "Crouch-jump link"
+		7 : "Avoid"
+	]
+	team(choices) : "Team" : 0 =
+	[
+		0 : "Both teams"
+		1 : "Ashen Covenant"
+		2 : "Lantern Wardens"
+	]
+	radius(integer) : "Radius" : 64
+]
+
+// ---------------------------------------------------------------------------
+// Brush geometry
+// ---------------------------------------------------------------------------
+
+@SolidClass color(170 120 70) = func_detail : "Detail brushes: solid and lit like the world, but they do not seal the map or split visibility. Use for props, trim, pillars, walkways." []
+
+@SolidClass base(Targetname) color(200 200 255) = func_wall : "Solid brush entity that is not part of the world: does not seal or block visibility. Use for grates ({ textures) and toggled walls." []
+
+@SolidClass base(Targetname, Target, MoverSounds) color(0 255 255) = func_door : "Sliding door. Opens when touched or used, or when triggered if it has a targetname."
+[
+	angle(integer) : "Move direction" : 0 : "Yaw in degrees; -1 = up, -2 = down."
+	speed(integer) : "Speed (units/s)" : 100
+	lip(integer) : "Lip" : 8 : "Units of the door left visible when fully open."
+	wait(float) : "Close delay (s)" : "3" : "-1 = stays open."
+	dmg(integer) : "Crush damage" : 2 : "Damage per tick to anything blocking it."
+	health(integer) : "Health" : 0 : "Above 0: the door opens when damaged."
+	message(string) : "Message" : "" : "Shown to a player who touches a locked door."
+	spawnflags(flags) =
+	[
+		1 : "Starts open" : 0
+		4 : "Don't link with touching doors" : 0
+		32 : "Toggle (wait for the next trigger)" : 0
+		256 : "Use only (not opened by touch)" : 0
+	]
+]
+
+@SolidClass base(Targetname, MoverSounds) color(0 220 220) = func_portcullis : "Portcullis: a vertical gate driven by the round timer (opens open_delay seconds after the buy freeze ends, closes at round start)."
+[
+	open_delay(float) : "Open delay (s)" : "20" : "Seconds after the freeze time ends."
+	speed(integer) : "Speed (units/s)" : 48
+	lip(integer) : "Lip" : 8 : "Units left visible below the lintel when open."
+	height(integer) : "Travel" : 0 : "Distance moved up (0 = brush height minus lip)."
+	spawnflags(flags) =
+	[
+		1 : "Starts open" : 0
+		2 : "Also opens when used" : 0
+	]
+]
+
+@SolidClass base(Targetname, Target) color(220 160 80) = func_breakable : "Breakable barricade, door or window. Fire spells destroy wood (§9.10)."
+[
+	health(integer) : "Health" : 100
+	material(choices) : "Material" : 0 : "Breaking effects and sounds; also sets the bullet penetration resistance." =
+	[
+		0 : "Wood"
+		1 : "Glass"
+		2 : "Stone"
+		3 : "Metal"
+		4 : "Plaster"
+	]
+	spawnflags(flags) =
+	[
+		1 : "Only fire can break it" : 0
+		2 : "Immune to melee" : 0
+		4 : "Breaks when touched by a moving player" : 0
+	]
+]
+
+@SolidClass base(Targetname, MoverSounds) color(0 200 255) = func_plat : "Lift. Draw it in its raised position; it starts lowered and rises when a player stands on it."
+[
+	height(integer) : "Travel" : 0 : "Distance travelled (0 = brush height minus 8)."
+	speed(integer) : "Speed (units/s)" : 150
+	wait(float) : "Wait at the top (s)" : "3"
+	spawnflags(flags) =
+	[
+		1 : "Low trigger (only triggers at the bottom)" : 0
+	]
+]
+
+@SolidClass color(255 255 0) = func_ladder : "Climbable volume (200 u/s). The brush is drawn with its texture (ladder1); players can strafe or jump off." []
+
+@SolidClass color(0 255 0) = func_ivy : "Climbable ivy: behaves like func_ladder with rustling sounds. Use grass1 or an ivy texture." []
+
+@SolidClass base(Targetname) color(80 120 255) = func_water : "Water volume as a brush entity (swimmable; electrified by Storm spells)."
+[
+	liquid(choices) : "Liquid" : 0 =
+	[
+		0 : "Water"
+		1 : "Murky water"
+		2 : "Lava"
+	]
+	current_speed(integer) : "Current speed" : 0 : "Push along the angle direction (u/s)."
+	angle(integer) : "Current direction" : 0
+]
+
+// ---------------------------------------------------------------------------
+// Triggers
+// ---------------------------------------------------------------------------
+
+@SolidClass base(Targetname) color(255 80 0) = trigger_hurt : "Damages players inside the volume."
+[
+	dmg(integer) : "Damage per second" : 10
+	damagetype(choices) : "Damage type" : 0 =
+	[
+		0 : "Generic"
+		1 : "Fire (applies Burn)"
+		2 : "Frost (applies Chill)"
+		3 : "Crush / fall"
+		4 : "Drown"
+		5 : "Instant kill (out of bounds)"
+	]
+	spawnflags(flags) =
+	[
+		1 : "Start off" : 0
+		2 : "Players only" : 0
+	]
+]
+
+@SolidClass base(Targetname) color(255 160 0) = trigger_push : "Pushes players and objects (jump pads, wind)."
+[
+	angle(integer) : "Push direction" : 0 : "Yaw in degrees; -1 = up, -2 = down."
+	speed(integer) : "Speed (u/s)" : 1000
+	spawnflags(flags) =
+	[
+		1 : "Once only" : 0
+		2 : "Players only" : 0
+	]
+]
+
+@SolidClass base(Targetname, Target) color(255 0 255) = trigger_teleport : "Teleports players to the info_teleport_destination named by target."
+[
+	spawnflags(flags) =
+	[
+		1 : "Players only" : 1
+		2 : "Silent" : 0
+		4 : "Keep momentum" : 0
+	]
+]
+
+@PointClass base(Targetname, Angle, PlayerHull) color(255 0 255) = info_teleport_destination : "Teleport destination; players arrive facing its yaw." []
+
+// ---------------------------------------------------------------------------
+// Lights
+// ---------------------------------------------------------------------------
+
+@PointClass base(LightBase) size(-8 -8 -8, 8 8 8) color(255 255 0) = light : "Point light (baked into the lightmap and light grid)." []
+
+@PointClass base(LightBase) size(-8 -8 -8, 8 8 8) color(255 220 0) = light_spot : "Spot light. The bridge turns it into an ericw-tools light with mangle and cone."
+[
+	mangle(string) : "Direction" : "0 -90 0" : "Yaw pitch roll in degrees; pitch -90 points straight down."
+	_cone(integer) : "Outer cone (deg)" : 40 : "Full angle of the light cone."
+	_softangle(integer) : "Inner cone (deg)" : 0 : "Full angle of the fully lit inner cone (0 = hard edge)."
+]
+
+@PointClass size(-16 -16 -16, 16 16 16) color(200 220 255) = light_environment : "Sun / moon and sky dome (one per map; place anywhere). Lights every surface that sees a sky face."
+[
+	angle(integer) : "Yaw" : 0 : "Direction the light travels, in degrees."
+	pitch(integer) : "Pitch" : -60 : "-90 = straight down (noon), -10 = low (dusk)."
+	_light(integer) : "Brightness" : 200 : "Sun intensity (ericw _sunlight)."
+	_color(color255) : "Colour" : "255 255 255"
+	_ambient(integer) : "Sky dome brightness" : 0 : "Soft light from the whole sky (ericw _sunlight2)."
+	_ambient_color(color255) : "Sky dome colour" : "255 255 255"
+	_penumbra(float) : "Penumbra (deg)" : "0" : "Softens sun shadows."
+]
+
+@PointClass base(Targetname) size(-8 -8 -8, 8 8 8) color(255 128 255) = light_style_controller : "Runtime light style driver: when triggered, switches or replaces the pattern of one light style (not baked)."
+[
+	style(integer) : "Style" : 32 : "Light style index 0-63 (32-63 are switchable)."
+	pattern(string) : "Pattern" : "" : "Brightness letters a (dark) .. m (normal) .. z (double) at 10 Hz; empty = from lightstyles.gdf."
+	spawnflags(flags) =
+	[
+		1 : "Start off" : 0
+	]
+]
+
+// ---------------------------------------------------------------------------
+// Environment and effects
+// ---------------------------------------------------------------------------
+
+@PointClass base(Targetname) size(-8 -8 -8, 8 8 8) color(255 255 180) = env_glow : "Glow halo sprite that fades when occluded (lanterns, braziers, runes)."
+[
+	model(sprite) : "Sprite" : "sprites/glow_soft"
+	rendercolor(color255) : "Colour" : "255 255 255"
+	renderamt(integer) : "Brightness (0-255)" : 200
+	scale(float) : "Scale" : "1"
+	fade_distance(integer) : "Fade distance" : 2048 : "Fully faded beyond this distance."
+]
+
+@PointClass base(Targetname) size(-8 -8 -8, 8 8 8) color(255 200 120) = env_sprite : "Animated sprite (flames, sparks, magic)."
+[
+	model(sprite) : "Sprite" : "sprites/ember"
+	framerate(float) : "Frame rate" : "10"
+	scale(float) : "Scale" : "1"
+	rendermode(choices) : "Render mode" : 0 =
+	[
+		0 : "Additive"
+		1 : "Alpha blend"
+		2 : "Alpha test"
+	]
+	rendercolor(color255) : "Colour" : "255 255 255"
+	renderamt(integer) : "Opacity (0-255)" : 255
+	spawnflags(flags) =
+	[
+		1 : "Start off" : 0
+		2 : "Play once" : 0
+	]
+]
+
+@SolidClass base(Targetname) color(140 140 180) = env_fog_volume : "Fog inside this brush volume (cellars, marsh pockets)."
+[
+	fog_color(color255) : "Colour" : "64 64 80"
+	fog_density(float) : "Density" : "0.002" : "Exponential density per unit."
+	fog_max(float) : "Maximum opacity" : "0.85"
+]
+
+@PointClass base(Targetname) size(-16 -16 -4, 16 16 4) color(140 140 180) = env_fog_plane : "Ground fog layer: a horizontal fog slab whose top is at this entity's height."
+[
+	fog_color(color255) : "Colour" : "90 95 110"
+	fog_height(integer) : "Thickness" : 48
+	fog_density(float) : "Density" : "0.01"
+	radius(integer) : "Radius (0 = whole map)" : 0
+]
+
+@PointClass size(-8 -8 -8, 8 8 8) color(0 160 255) = env_cubemap : "Reflection probe for High-preset environment reflections."
+[
+	cubemapsize(choices) : "Resolution" : 64 =
+	[
+		32 : "32"
+		64 : "64"
+		128 : "128"
+		256 : "256"
+	]
+]
+
+@PointClass size(-16 -16 -16, 16 16 16) color(120 200 255) = env_3dsky_camera : "Origin of the 3D skybox: geometry around it is drawn behind the world, scaled up."
+[
+	scale(integer) : "Scale" : 16 : "World units per 3D sky unit."
+]
+
+@PointClass base(Targetname) size(-8 -8 -8, 8 8 8) color(30 200 255) = ambient_sound : "Positional ambient sound (looping unless flagged)."
+[
+	noise(sound) : "Sound" : "world/torch_loop" : "Sound name from sounds.gdf, e.g. world/wind_loop."
+	volume(float) : "Volume" : "1" : "0-1, multiplies the sound's own volume."
+	radius(integer) : "Radius" : 512 : "Audible distance in units."
+	pitch(integer) : "Pitch (%)" : 100
+	spawnflags(flags) =
+	[
+		1 : "Start silent" : 0
+		2 : "Play once (not looped)" : 0
+	]
+]
+
+@PointClass size(-16 -16 0, 16 16 32) color(200 200 200) model({ "path": model, "skin": skin, "scale": modelscale }) = prop_static : "Static model, baked into the world (lit by the light grid)."
+[
+	model(studio) : "Model" : "" : "Model path under models/, e.g. models/props/barrel.gltf."
+	angles(string) : "Pitch yaw roll" : "0 0 0"
+	modelscale(float) : "Scale" : "1"
+	skin(integer) : "Skin" : 0
+	solid(choices) : "Collision" : 1 =
+	[
+		0 : "Not solid"
+		1 : "Bounding box"
+		2 : "Model hull"
+	]
+]

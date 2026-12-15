@@ -1,0 +1,6 @@
+model zbones {
+ 1{ name tip  bone arm  of 0 3  angles 0 90 „ }
+    attachment { name base  bone root  offset 0 0 0 }
+    event { anim wkve  êname footstep }
+    event { anim wave  afarele se}
+a}

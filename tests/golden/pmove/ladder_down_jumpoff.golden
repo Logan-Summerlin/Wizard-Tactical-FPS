@@ -1,0 +1,27 @@
+# Spellstrike pmove golden trajectory (tests/unit/pmove/pmove_golden_test.cpp).
+# Compared with a tolerance of 1/64 unit and 1/64 u/s per sample; the state hash is informational.
+# Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
+name ladder_down_jumpoff
+description Climb, look down (forward climbs down), jump off the ladder
+movevars 0x9f1e3856495e01b1
+item_speed 250
+ticks 96
+final_origin 640.000000 1085.168457 36.031250 | 0x1.4p+9 0x1.0f4ac8p+10 0x1.204p+5
+final_velocity 0.000000 -73.447426 0.000000 | 0x0p+0 -0x1.25ca2ap+6 0x0p+0
+final_flags 0x1
+state_hash 0x68644d3cf15fbfcd
+samples 13
+#  tick     origin.x     origin.y     origin.z   velocity.x   velocity.y   velocity.z  flags
+s     0   640.000000  1231.835693    36.031250    -0.000001    21.484375     0.000000 0x1
+s     8   640.000000  1247.965576    57.906250     0.000000    -0.200012   200.000000 0x10
+s    16   640.000000  1247.965576    82.906250     0.000000    -0.200012   200.000000 0x10
+s    24   640.000000  1247.965576   107.906250     0.000000    -0.200012   200.000000 0x10
+s    32   640.000000  1247.965576   132.906250     0.000000    -0.200012   200.000000 0x10
+s    40   640.000000  1247.965576   151.656250     0.000000    -0.200012  -200.000000 0x10
+s    48   640.000000  1247.965576   126.656250     0.000000    -0.200012  -200.000000 0x10
+s    56   640.000000  1218.434326   118.746094     0.000012  -270.000000   -87.500000 0x0
+s    64   640.000000  1184.684326   101.558594     0.000012  -270.000000  -187.500000 0x0
+s    72   640.000000  1150.934326    71.871094     0.000012  -270.000000  -287.500000 0x0
+s    80   640.000000  1117.513916    36.031250     0.000000  -248.906250     0.000000 0x1
+s    88   640.000000  1095.561279    36.031250     0.000000  -129.841064     0.000000 0x1
+s    95   640.000000  1085.168457    36.031250     0.000000   -73.447426     0.000000 0x1

@@ -1,0 +1,169 @@
+# Continuous integration (ADR-0012). Every row of the ADR's CI table:
+#   - Linux GCC 13 (GL backend): build, unit + golden tests, design-tool checks
+#   - Linux Clang 18: build, unit + golden tests
+#   - Linux GCC with ASan + UBSan: unit + golden tests
+#   - Linux dedicated server only (no client libraries)
+#   - Linux MinGW-w64: syntax-only compile of the Windows/D3D11 code paths
+#   - Windows MSVC 2022 (D3D11 backend): build, unit tests
+#   - Content: fetch external tools, build all content (maps through the
+#     ericw-tools bridge), GDF/arsenal/design-doc checks, shader freshness
+#   - Nightly: rendering smoke + timedemo under Xvfb / Mesa llvmpipe
+# Performance gates run on the hardware lab only, never here
+# (docs/design/hardware-lab.md).
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"   # nightly smoke
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_MAXSIZE: 500M
+  CTEST_OUTPUT_ON_FAILURE: "1"
+
+jobs:
+  linux:
+    name: linux-${{ matrix.preset }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [linux-gcc, linux-clang, linux-asan, linux-server]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build ccache clang-18 \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
+            libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev
+
+      - name: ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.preset }}-${{ github.sha }}
+          restore-keys: ccache-${{ matrix.preset }}-
+
+      - name: Configure
+        run: >
+          cmake --preset ${{ matrix.preset }}
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }} -j 4
+
+      - name: Unit and golden tests
+        if: matrix.preset != 'linux-server'
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1:suppressions=${{ github.workspace }}/tools/ci/ubsan.supp
+        run: ctest --preset ${{ matrix.preset }} -j 2
+
+      - name: Server-only tests
+        if: matrix.preset == 'linux-server'
+        run: ctest --test-dir build/linux-server -j 2 --output-on-failure
+
+      - name: Design-tool checks
+        if: matrix.preset == 'linux-gcc'
+        run: |
+          python3 tools/design/check_arsenal.py
+          python3 tools/design/update_docs.py --check
+
+  mingw:
+    name: mingw-syntax (Windows code paths)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MinGW-w64
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends g++-mingw-w64-x86-64-posix
+      - name: Syntax-check engine/game/apps for Windows (D3D11 and GL)
+        run: python3 tools/ci/mingw_check.py --compiler x86_64-w64-mingw32-g++-posix -j 4
+
+  windows:
+    name: windows-msvc (D3D11)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake --preset windows-msvc
+      - name: Build
+        run: cmake --build --preset windows-msvc --parallel
+      - name: Unit tests
+        run: ctest --preset windows-msvc -j 2
+
+  content:
+    name: content (tools, maps, defs, shaders)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build ccache python3-numpy python3-pil
+      - name: Fetch external tools (sokol-shdc, ericw-tools)
+        run: python3 tools/fetch_tools.py
+      - name: Shaders are up to date
+        run: python3 tools/gen_shaders.py --check
+      - name: Generated placeholder assets validate
+        run: python3 tools/content_gen/generate_assets.py --validate-only
+      - name: Build tools (server preset, no client)
+        run: |
+          cmake --preset linux-server
+          cmake --build --preset linux-server -j 4 --target texc modelc grimc pakc
+      - name: Build all content
+        run: python3 tools/build_content.py --bin build/linux-server/bin --out build/linux-server/base -j 4 --pack
+      - name: Validate compiled maps
+        run: |
+          for m in build/linux-server/base/maps/*.gbsp; do
+            build/linux-server/bin/grimc validate "$m"
+          done
+      - name: Verify the pack
+        run: build/linux-server/bin/pakc verify build/linux-server/base/pak0.gpk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: base-content
+          path: build/linux-server/base
+          retention-days: 7
+
+  smoke:
+    name: nightly render smoke (Xvfb + llvmpipe)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build xvfb mesa-utils libgl1-mesa-dri python3-numpy python3-pil \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
+            libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev
+      - name: Fetch external tools
+        run: python3 tools/fetch_tools.py --only ericw
+      - name: Build
+        run: |
+          cmake --preset linux-gcc
+          cmake --build --preset linux-gcc -j 4
+          cmake --build build/linux-gcc --target content
+      - name: Smoke test and timedemo
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: xvfb-run -a -s "-screen 0 1280x720x24" python3 tools/ci/smoke.py --build build/linux-gcc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-results
+          path: build/linux-gcc/smoke
+          retention-days: 14

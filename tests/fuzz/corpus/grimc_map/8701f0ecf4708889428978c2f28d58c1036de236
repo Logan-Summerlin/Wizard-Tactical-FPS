@@ -1,0 +1,13 @@
+// Game: Spellstrike
+// Format: Valve
+// entity 0
+{
+"classname" "worldspawn"
+"mapversion" "220"
+"message" "test_room - icmrb/sgp test fixture"
+"_minlight" "32"
+"_bouncescale" "0.5"
+// brush 0
+{
+( -768768 512 -32 ) ( -768 1024 -32 ) ( -768 1024 0 ) stone_floorgb_wall [ 1 0 0 0  ] [ 0 0 -1 2 ] 0 1 24 288 ) gb_wall [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -70

@@ -1,0 +1,142 @@
+// surfaces.gdf -- surface types referenced by materials.gdf "surface".
+//
+// surface <type> {
+//     footsteps        [ "<sound>" ... ]   // random pick per step (sounds.gdf names)
+//     footstep_pitch   <f>                 // pitch multiplier (until dedicated sounds exist)
+//     footstep_volume  <f>                 // gain multiplier; walking is silent (§7.6)
+//     land_sound       "<sound>"
+//     impact_fx        <effect>            // spell/bolt impact effect name
+//     impact_sound     "<sound>"
+//     decal            <sprite>            // scorch mark left by bolts (sprites.gdf)
+//     penetration      <f>                 // resistance per 8 units of thickness (§9.9)
+//     ricochet         true|false          // bolts spark off it
+// }
+//
+// Penetration (§9.9): a bolt with penetration power P loses power equal to
+// resistance x thickness / 8 per layer and damage in proportion; when power
+// reaches 0 the bolt stops. Values from the plan: glass 0.5, wood 1, thin
+// metal 2, stone 4. Projectiles and cones never penetrate.
+//
+// Only stone and wood footstep sets exist so far (content/sounds/player);
+// other surfaces reuse them with a pitch/volume offset until their own
+// sounds are recorded.
+
+surface stone {
+    footsteps       [ "player/footstep_stone1" "player/footstep_stone2" "player/footstep_stone3" "player/footstep_stone4" ]
+    footstep_pitch  1.0
+    footstep_volume 1.0
+    land_sound      "player/land"
+    impact_fx       impact_stone
+    impact_sound    "spells/bolt_impact"
+    decal           scorch
+    penetration     4.0
+    ricochet        false
+}
+
+surface wood {
+    footsteps       [ "player/footstep_wood1" "player/footstep_wood2" ]
+    footstep_pitch  1.0
+    footstep_volume 1.0
+    land_sound      "player/land"
+    impact_fx       impact_wood
+    impact_sound    "spells/bolt_impact"
+    decal           scorch
+    penetration     1.0
+    ricochet        false
+}
+
+surface metal {
+    footsteps       [ "player/footstep_stone1" "player/footstep_stone3" ]
+    footstep_pitch  1.25
+    footstep_volume 1.1
+    land_sound      "player/land_hard"
+    impact_fx       impact_metal
+    impact_sound    "spells/bolt_impact"
+    decal           scorch
+    penetration     2.0
+    ricochet        true
+}
+
+surface dirt {
+    footsteps       [ "player/footstep_stone2" "player/footstep_stone4" ]
+    footstep_pitch  0.8
+    footstep_volume 0.75
+    land_sound      "player/land"
+    impact_fx       impact_dirt
+    impact_sound    "spells/bolt_impact"
+    decal           scorch
+    penetration     3.0
+    ricochet        false
+}
+
+surface grass {
+    footsteps       [ "player/footstep_stone2" "player/footstep_stone4" ]
+    footstep_pitch  0.75
+    footstep_volume 0.6
+    land_sound      "player/land"
+    impact_fx       impact_dirt
+    impact_sound    "spells/bolt_impact"
+    decal           scorch
+    penetration     3.0
+    ricochet        false
+}
+
+surface plaster {
+    footsteps       [ "player/footstep_stone1" "player/footstep_stone2" ]
+    footstep_pitch  1.1
+    footstep_volume 0.9
+    land_sound      "player/land"
+    impact_fx       impact_plaster
+    impact_sound    "spells/bolt_impact"
+    decal           scorch
+    penetration     1.5
+    ricochet        false
+}
+
+surface glass {
+    footsteps       [ "player/footstep_stone1" "player/footstep_stone3" ]
+    footstep_pitch  1.4
+    footstep_volume 0.9
+    land_sound      "player/land"
+    impact_fx       impact_glass
+    impact_sound    "spells/bolt_impact"
+    decal           scorch
+    penetration     0.5
+    ricochet        false
+}
+
+// Wading and swimming: splashes instead of footsteps; Storm spells hitting
+// water electrify it (§9.10).
+surface water {
+    footsteps       [ "world/water_splash" ]
+    footstep_pitch  1.0
+    footstep_volume 0.5
+    land_sound      "world/water_splash"
+    impact_fx       impact_water
+    impact_sound    "world/water_splash"
+    decal           none
+    penetration     0.25
+    ricochet        false
+}
+
+// Sky: bolts and projectiles vanish without an impact.
+surface sky {
+    footsteps       [ ]
+    land_sound      ""
+    impact_fx       none
+    impact_sound    ""
+    decal           none
+    penetration     1000.0
+    ricochet        false
+}
+
+// Tool textures: never hit as visible surfaces.
+surface none {
+    footsteps       [ ]
+    land_sound      ""
+    impact_fx       none
+    impact_sound    ""
+    decal           none
+    penetration     1000.0
+    ricochet        false
+}

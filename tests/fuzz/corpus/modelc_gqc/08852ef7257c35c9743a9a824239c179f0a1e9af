@@ -1,0 +1,6 @@
+?/mi
+model blokout {
+  source Ÿ
+  event { anim alk frame -0  name tstep}
+ event { anim n  frame 11  name ftep }  event { anim c:ast frame 6 name edea }   event {anim death frame 2 name oy_mrp }
+}

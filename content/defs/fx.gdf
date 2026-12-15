@@ -1,0 +1,796 @@
+// fx.gdf -- effect kits (PROJECT_PLAN 6.7, 10.3, 15.5; engine/render/fx.h).
+//
+// effect <name> {
+//     gameplay     true|false     // gameplay-relevant: never reduced by r_particle_density (6.11)
+//     placeholder  true|false     // informational: a simple stand-in until the art pass
+//     max_lifetime <s>            // safety cap for effects that live until fx_stop (default 30)
+//     <component> { ... }         // sprite glow particles beam trail decal dlight shake sound
+//     sound        "<name>"       // shorthand sound hint
+// }
+//
+// Component keys (all optional; docs/design/render-models-fx.md has the full
+// reference and the defaults):
+//   timing       delay  duration  fade_out           (seconds; duration 0 = automatic)
+//   placement    offset x y z  normal_offset  direction_offset
+//   appearance   sprite <name>  color r g b  color_end r g b  alpha <a> [end]  tint  blend
+//   sprite       scale <s> [end]  rotation  random_rotation  min_pixels  pulse <hz> <amount>
+//   glow         size  min_pixels  screen_size  fade_distance  occlusion  pulse
+//   particles    count  rate  shape point|sphere|box|cone  radius  extents  cone_angle
+//                axis normal|direction|back|up|random  speed <min max>  life <min max>
+//                size <start end>  gravity  drag  spin <min max>  random_frame  animate
+//                pixel  pixel_size <min max>  inherit_velocity  along_path  cosmetic
+//   beam         width  segments  noise  noise_rate  scroll  tile_length  branches  branch_length
+//   trail        width <head tail>  life  min_distance  max_points  min_pixels
+//   decal        size (half width)  depth  lifetime  random_rotation
+//   dlight       color  radius <start [end]>  intensity  flicker  flags [ viewmodel no_world no_models ]
+//   shake        amplitude  radius  duration
+//   sound        name "<sound>"  delay
+//
+// School colours (9.14): fire orange-red, storm electric blue-white, arcane
+// violet, death sickly green, frost cyan-white. Team colours never appear here.
+// Fully authored: the Fireball and Stormcaller kits (fire_cast, fireball,
+// ember, explosion_fire, scorch, storm_cast, storm_bolt, bolt_impact). Every
+// other effect is a placeholder built from the existing sprites.
+
+// ===========================================================================
+// Fireball (fireball_staff)
+// ===========================================================================
+
+// First- and third-person cast flare at the staff tip: small and brief (9.14).
+effect fire_cast {
+    glow {
+        sprite      flare_cast
+        size        36
+        color       1.0 0.62 0.25
+        alpha       1.0 0.0
+        duration    0.14
+        occlusion   false
+        random_rotation true
+    }
+    glow {
+        sprite      glow_soft
+        size        56
+        color       1.0 0.45 0.12
+        alpha       0.8 0.0
+        duration    0.18
+        occlusion   false
+    }
+    particles {
+        sprite      ember
+        count       6
+        shape       sphere
+        radius      2
+        axis        direction
+        cone_angle  40
+        speed       40 120
+        life        0.15 0.35
+        size        5 1
+        color       1.0 0.7 0.3
+        color_end   1.0 0.25 0.05
+        gravity     -0.1
+        cosmetic    true
+    }
+    dlight {
+        color       1.0 0.55 0.2
+        radius      140
+        intensity   1.2
+        duration    0.04
+        fade_out    0.08
+        flags       [ viewmodel ]
+    }
+}
+
+// The projectile: looping core, a glow that keeps it readable at range
+// (>= 4 px at 720p), the ember trail, ember sparks and its orange light
+// (items.gdf: radius 220). Attach with fx_set_origin / fx_set_motion and
+// fx_stop(h, false) on impact; spawn explosion_fire at the impact.
+effect fireball {
+    gameplay    true
+    max_lifetime 8
+    sprite {
+        sprite      fireball
+        scale       0.55
+        min_pixels  3
+        random_rotation true
+        fade_out    0.05
+    }
+    glow {
+        sprite      glow_soft
+        size        80
+        min_pixels  4
+        color       1.0 0.5 0.15
+        alpha       0.75
+        pulse       9 0.15
+        fade_out    0.05
+    }
+    trail {
+        sprite      beam_lightning
+        width       16 2
+        life        0.28
+        min_distance 16
+        color       1.0 0.55 0.18
+        color_end   0.9 0.15 0.02
+        alpha       0.9 0.0
+        min_pixels  2
+        blend       additive
+    }
+    particles {
+        sprite      ember
+        rate        70
+        along_path  true
+        shape       sphere
+        radius      6
+        axis        random
+        speed       10 50
+        life        0.3 0.7
+        size        7 2
+        color       1.0 0.75 0.35
+        color_end   0.9 0.2 0.02
+        gravity     -0.08
+        drag        1.5
+        cosmetic    true
+    }
+    dlight {
+        color       1.0 0.55 0.2
+        radius      220
+        intensity   1.0
+        flicker     0.12
+        fade_out    0.12
+    }
+}
+
+// Ember trail alone (projectile_fx trail "ember"): attach to any projectile.
+effect ember {
+    max_lifetime 10
+    trail {
+        sprite      beam_lightning
+        width       10 1
+        life        0.25
+        min_distance 14
+        color       1.0 0.55 0.18
+        color_end   0.9 0.15 0.02
+        alpha       0.85 0.0
+        blend       additive
+    }
+    particles {
+        sprite      ember
+        rate        40
+        along_path  true
+        shape       sphere
+        radius      4
+        axis        random
+        speed       5 30
+        life        0.25 0.6
+        size        6 2
+        color       1.0 0.7 0.3
+        color_end   0.9 0.2 0.02
+        gravity     -0.08
+        drag        1.5
+    }
+}
+
+// Fireball impact: additive flipbook, flash, sparks, pixel embers, smoke
+// puffs, a scorch decal, a bright orange light decaying over ~0.5 s and a
+// screen shake hint.
+effect explosion_fire {
+    gameplay    true
+    sprite {
+        sprite      explosion_fire
+        scale       2.2
+        normal_offset 20
+        random_rotation true
+        fade_out    0.1
+    }
+    sprite {
+        sprite      explosion_fire
+        scale       1.3
+        normal_offset 34
+        delay       0.06
+        random_rotation true
+        color       1.0 0.85 0.6
+        cosmetic    true
+    }
+    glow {
+        sprite      glow_soft
+        size        260
+        color       1.0 0.55 0.18
+        alpha       1.0 0.0
+        duration    0.25
+        normal_offset 16
+    }
+    particles {
+        sprite      spark
+        count       36
+        normal_offset 4
+        axis        normal
+        cone_angle  80
+        speed       220 520
+        life        0.35 0.8
+        size        5 1
+        color       1.0 0.85 0.45
+        color_end   1.0 0.3 0.05
+        gravity     1.0
+        drag        0.6
+        cosmetic    true
+    }
+    particles {
+        pixel       true
+        count       30
+        normal_offset 4
+        axis        normal
+        cone_angle  85
+        speed       150 420
+        life        0.5 1.1
+        size        1.5 1.0
+        pixel_size  1 3
+        color       1.0 0.7 0.2
+        color_end   0.8 0.15 0.0
+        alpha       1.0 0.6
+        gravity     0.9
+        cosmetic    true
+    }
+    particles {
+        sprite      smoke_puff
+        count       8
+        delay       0.12
+        normal_offset 24
+        shape       sphere
+        radius      24
+        axis        up
+        cone_angle  50
+        speed       20 60
+        life        0.9 1.5
+        size        40 110
+        random_frame true
+        random_rotation true
+        spin        -40 40
+        color       0.22 0.2 0.19
+        alpha       0.55 0.0
+        gravity     -0.05
+        drag        1.2
+        cosmetic    true
+    }
+    decal {
+        sprite      scorch
+        size        44
+        depth       24
+        random_rotation true
+    }
+    dlight {
+        color       1.0 0.55 0.2
+        intensity   2.4
+        radius      380 260
+        duration    0.06
+        fade_out    0.44
+    }
+    shake {
+        amplitude   6
+        radius      700
+        duration    0.5
+    }
+}
+
+// Scorch mark alone (items.gdf `decal scorch`, on_hit `decal scorch`).
+effect scorch {
+    decal {
+        sprite      scorch
+        size        14
+        depth       10
+        random_rotation true
+    }
+}
+
+// ===========================================================================
+// Stormcaller (stormcaller_staff)
+// ===========================================================================
+
+effect storm_cast {
+    glow {
+        sprite      flare_cast
+        size        28
+        color       0.75 0.85 1.0
+        alpha       1.0 0.0
+        duration    0.08
+        occlusion   false
+        random_rotation true
+    }
+    glow {
+        sprite      glow_soft
+        size        44
+        color       0.5 0.62 1.0
+        alpha       0.7 0.0
+        duration    0.1
+        occlusion   false
+    }
+    particles {
+        pixel       true
+        count       5
+        axis        direction
+        cone_angle  50
+        speed       60 180
+        life        0.08 0.2
+        size        1 1
+        pixel_size  1 2
+        color       0.8 0.9 1.0
+        cosmetic    true
+    }
+    dlight {
+        color       0.55 0.65 1.0
+        radius      130
+        duration    0.03
+        fade_out    0.04
+        flags       [ viewmodel ]
+    }
+}
+
+// The tracer (items.gdf tracer { beam storm_bolt segments 12 noise 6 }):
+// spawn with has_end = true (origin = staff tip, end = hit point). A jagged
+// blue-white bolt re-randomised at 20 Hz with one fork; at least 2 px wide at
+// any range.
+effect storm_bolt {
+    gameplay    true
+    beam {
+        sprite      beam_lightning
+        width       9
+        segments    12
+        noise       6
+        noise_rate  20
+        branches    1
+        branch_length 0.35
+        tile_length 96
+        scroll      3
+        color       0.72 0.82 1.0
+        alpha       1.0 0.7
+        duration    0.09
+        fade_out    0.06
+        min_pixels  2
+    }
+    beam {
+        sprite      beam_lightning
+        width       3
+        segments    12
+        noise       6
+        noise_rate  20
+        tile_length 96
+        color       1.0 1.0 1.0
+        alpha       0.9 0.5
+        duration    0.07
+        fade_out    0.04
+        min_pixels  1
+        cosmetic    true
+    }
+}
+
+// Bolt hit: blue-white flipbook burst, sparks, a small flash, a small
+// scorch and a 0.06 s blue-white light.
+effect bolt_impact {
+    sprite {
+        sprite      bolt_impact
+        scale       1.6
+        normal_offset 6
+        random_rotation true
+    }
+    glow {
+        sprite      glow_soft
+        size        64
+        color       0.6 0.72 1.0
+        alpha       0.9 0.0
+        duration    0.08
+        normal_offset 4
+    }
+    particles {
+        pixel       true
+        count       14
+        normal_offset 2
+        axis        normal
+        cone_angle  70
+        speed       140 360
+        life        0.15 0.45
+        size        1 1
+        pixel_size  1 2
+        color       0.8 0.9 1.0
+        color_end   0.4 0.5 1.0
+        gravity     0.6
+    }
+    particles {
+        sprite      spark
+        count       6
+        normal_offset 2
+        axis        normal
+        cone_angle  60
+        speed       100 260
+        life        0.1 0.25
+        size        4 1
+        color       0.75 0.85 1.0
+        cosmetic    true
+    }
+    decal {
+        sprite      scorch
+        size        8
+        depth       8
+        random_rotation true
+    }
+    dlight {
+        color       0.55 0.65 1.0
+        radius      140
+        duration    0.06
+        fade_out    0.02
+    }
+}
+
+// ===========================================================================
+// Placeholders: casts, tracers and impacts of the other items
+// ===========================================================================
+
+effect hex_cast {
+    placeholder true
+    glow { sprite flare_cast  size 26  color 0.55 0.9 0.35  alpha 1.0 0.0  duration 0.08  occlusion false }
+    dlight { color 0.55 0.85 0.35  radius 110  duration 0.03  fade_out 0.03 }
+}
+
+effect arcane_cast {
+    placeholder true
+    glow { sprite flare_cast  size 26  color 0.75 0.55 1.0  alpha 1.0 0.0  duration 0.08  occlusion false }
+    dlight { color 0.7 0.55 1.0  radius 110  duration 0.03  fade_out 0.03 }
+}
+
+// Hex Wand tracer (sickly green, 6 segments).
+effect hex_bolt {
+    placeholder true
+    gameplay    true
+    beam {
+        sprite      beam_lightning
+        width       5
+        segments    6
+        noise       2
+        color       0.55 0.95 0.35
+        duration    0.06
+        fade_out    0.05
+        min_pixels  2
+    }
+}
+
+// Warden Wand / Arcane Lancet tracer (violet).
+effect arcane_bolt {
+    placeholder true
+    gameplay    true
+    beam {
+        sprite      beam_lightning
+        width       5
+        segments    8
+        noise       1.5
+        color       0.75 0.55 1.0
+        duration    0.06
+        fade_out    0.05
+        min_pixels  2
+    }
+}
+
+// Chain Lightning Tome beam (attached: fx_set_endpoints every frame).
+effect chain_lightning {
+    placeholder true
+    gameplay    true
+    max_lifetime 10
+    beam {
+        sprite      beam_lightning
+        width       12
+        segments    16
+        noise       10
+        branches    2
+        branch_length 0.3
+        color       0.7 0.8 1.0
+        min_pixels  2
+        fade_out    0.08
+    }
+    dlight { color 0.55 0.65 1.0  radius 260  fade_out 0.1 }
+}
+
+// Void Lance lingering trail (items.gdf trail { linger 2.0 }): spawn with
+// has_end; the beam fades over 2 s.
+effect void_trail {
+    placeholder true
+    gameplay    true
+    beam {
+        sprite      beam_lightning
+        width       6
+        segments    24
+        noise       1
+        noise_rate  6
+        color       0.6 0.3 1.0
+        alpha       0.9 0.0
+        duration    2.0
+        min_pixels  2
+    }
+}
+
+effect void_impact {
+    placeholder true
+    sprite { sprite bolt_impact  scale 1.4  color 0.7 0.45 1.0  normal_offset 4 }
+    particles {
+        pixel       true
+        count       12
+        axis        normal
+        cone_angle  70
+        speed       120 300
+        life        0.2 0.5
+        pixel_size  1 2
+        color       0.75 0.5 1.0
+        gravity     0.4
+    }
+    dlight { color 0.6 0.3 1.0  radius 160  duration 0.08  fade_out 0.04 }
+}
+
+effect frost_impact {
+    placeholder true
+    sprite { sprite glow_soft  scale 0.8  color 0.6 0.9 1.0  alpha 1.0 0.0  duration 0.15  normal_offset 4 }
+    particles {
+        pixel       true
+        count       10
+        axis        normal
+        cone_angle  70
+        speed       80 220
+        life        0.2 0.5
+        pixel_size  1 2
+        color       0.75 0.95 1.0
+        gravity     0.8
+    }
+    decal { sprite frost_patch  size 10  random_rotation true }
+}
+
+// Hellfire Censer cone of flames.
+effect censer_flames {
+    placeholder true
+    gameplay    true
+    particles {
+        sprite      fireball
+        count       10
+        axis        direction
+        cone_angle  9
+        speed       500 700
+        life        0.35 0.6
+        size        20 60
+        random_frame true
+        random_rotation true
+        color       1.0 0.6 0.25
+        alpha       0.9 0.0
+        drag        1.5
+    }
+    glow { sprite flare_cast  size 30  color 1.0 0.5 0.15  alpha 1.0 0.0  duration 0.1  occlusion false }
+}
+
+// Gale Staff cone of wind.
+effect gale_blast {
+    placeholder true
+    gameplay    true
+    particles {
+        sprite      smoke_puff
+        count       10
+        axis        direction
+        cone_angle  10
+        speed       600 900
+        life        0.25 0.45
+        size        16 64
+        random_frame true
+        random_rotation true
+        color       0.85 0.9 0.85
+        alpha       0.35 0.0
+        drag        2.0
+    }
+}
+
+// Arcane Darts trail (projectile_fx trail "pixel"): violet pixel particles.
+effect pixel {
+    placeholder true
+    max_lifetime 4
+    particles {
+        pixel       true
+        rate        90
+        along_path  true
+        axis        random
+        speed       5 20
+        life        0.2 0.4
+        pixel_size  1 2
+        color       0.75 0.55 1.0
+        alpha       1.0 0.0
+    }
+}
+
+// ===========================================================================
+// Surface impacts (surfaces.gdf impact_fx) and generic effects
+// ===========================================================================
+
+effect impact_generic {
+    placeholder true
+    particles {
+        pixel       true
+        count       10
+        axis        normal
+        cone_angle  60
+        speed       80 220
+        life        0.2 0.5
+        pixel_size  1 2
+        color       0.85 0.8 0.7
+        gravity     0.8
+    }
+    particles {
+        sprite      smoke_puff
+        count       2
+        normal_offset 4
+        axis        normal
+        speed       10 30
+        life        0.4 0.7
+        size        8 24
+        random_frame true
+        color       0.5 0.48 0.45
+        alpha       0.4 0.0
+        cosmetic    true
+    }
+}
+
+effect impact_stone {
+    placeholder true
+    particles {
+        pixel       true
+        count       12
+        axis        normal
+        cone_angle  60
+        speed       100 260
+        life        0.25 0.6
+        pixel_size  1 2
+        color       0.62 0.6 0.56
+        gravity     1.0
+    }
+    particles { sprite smoke_puff  count 2  axis normal  speed 10 30  life 0.4 0.8  size 8 28  random_frame true  color 0.55 0.53 0.5  alpha 0.45 0.0 }
+}
+
+effect impact_wood {
+    placeholder true
+    particles {
+        pixel       true
+        count       10
+        axis        normal
+        cone_angle  50
+        speed       90 220
+        life        0.25 0.6
+        pixel_size  1 3
+        color       0.55 0.38 0.2
+        gravity     1.0
+    }
+}
+
+effect impact_metal {
+    placeholder true
+    particles {
+        sprite      spark
+        count       10
+        axis        normal
+        cone_angle  55
+        speed       180 420
+        life        0.15 0.4
+        size        3 1
+        color       1.0 0.9 0.6
+        gravity     1.0
+    }
+}
+
+effect impact_dirt {
+    placeholder true
+    particles {
+        pixel       true
+        count       10
+        axis        normal
+        cone_angle  45
+        speed       80 200
+        life        0.3 0.6
+        pixel_size  1 3
+        color       0.42 0.34 0.24
+        gravity     1.0
+    }
+    particles { sprite smoke_puff  count 3  axis normal  speed 10 40  life 0.5 0.9  size 10 34  random_frame true  color 0.45 0.38 0.3  alpha 0.5 0.0 }
+}
+
+effect impact_plaster {
+    placeholder true
+    particles {
+        pixel       true
+        count       10
+        axis        normal
+        cone_angle  60
+        speed       80 220
+        life        0.25 0.6
+        pixel_size  1 2
+        color       0.85 0.83 0.78
+        gravity     1.0
+    }
+    particles { sprite smoke_puff  count 3  axis normal  speed 10 30  life 0.5 0.9  size 10 32  random_frame true  color 0.8 0.78 0.74  alpha 0.5 0.0 }
+}
+
+effect impact_glass {
+    placeholder true
+    particles {
+        pixel       true
+        count       14
+        axis        normal
+        cone_angle  70
+        speed       120 300
+        life        0.3 0.7
+        pixel_size  1 2
+        color       0.8 0.9 0.95
+        gravity     1.0
+    }
+}
+
+effect impact_water {
+    placeholder true
+    particles {
+        pixel       true
+        count       16
+        axis        up
+        cone_angle  25
+        speed       120 260
+        life        0.3 0.6
+        pixel_size  1 3
+        color       0.6 0.7 0.8
+        alpha       0.8 0.0
+        gravity     1.0
+    }
+}
+
+// Landing dust puff at the feet (the game spawns it on hard landings).
+effect dust_land {
+    placeholder true
+    particles {
+        sprite      smoke_puff
+        count       6
+        shape       sphere
+        radius      12
+        axis        up
+        cone_angle  80
+        speed       30 80
+        life        0.5 0.9
+        size        12 40
+        random_frame true
+        random_rotation true
+        color       0.5 0.46 0.4
+        alpha       0.45 0.0
+        drag        2.0
+    }
+}
+
+// Optional small footstep puff (cosmetic).
+effect footstep_dust {
+    placeholder true
+    particles {
+        sprite      smoke_puff
+        count       2
+        axis        up
+        cone_angle  60
+        speed       10 30
+        life        0.3 0.5
+        size        6 18
+        random_frame true
+        color       0.5 0.46 0.4
+        alpha       0.3 0.0
+    }
+}
+
+// Respawn / summon flash.
+effect spawn_flash {
+    placeholder true
+    glow { sprite flare_cast  size 96  color 0.85 0.8 1.0  alpha 1.0 0.0  duration 0.35  random_rotation true }
+    particles {
+        pixel       true
+        count       24
+        shape       sphere
+        radius      24
+        axis        up
+        cone_angle  30
+        speed       60 180
+        life        0.4 0.8
+        pixel_size  1 2
+        color       0.9 0.85 1.0
+        gravity     -0.2
+    }
+    dlight { color 0.8 0.75 1.0  radius 180  duration 0.1  fade_out 0.3 }
+    sound "player/spawn"
+}

@@ -1,0 +1,168 @@
+"""Minimal glTF 2.0 writer: single .gltf JSON file with one embedded base64
+buffer. Follows the spec rules modelc/cgltf rely on:
+
+* one bufferView per accessor (tightly packed, so no byteStride needed);
+  bufferViews holding vertex attributes carry target ARRAY_BUFFER (34962),
+  index views ELEMENT_ARRAY_BUFFER (34963); animation and inverse-bind data
+  have no target;
+* every bufferView starts 4-byte aligned; accessor offsets are 0;
+* POSITION accessors and animation sampler inputs carry min/max;
+* JOINTS_0 is UNSIGNED_BYTE VEC4, WEIGHTS_0 is FLOAT VEC4 summing to 1;
+* indices are UNSIGNED_SHORT (or UNSIGNED_INT above 65535 vertices).
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+from pathlib import Path
+
+import numpy as np
+
+ARRAY_BUFFER = 34962
+ELEMENT_ARRAY_BUFFER = 34963
+
+BYTE = 5120
+UNSIGNED_BYTE = 5121
+SHORT = 5122
+UNSIGNED_SHORT = 5123
+UNSIGNED_INT = 5125
+FLOAT = 5126
+
+COMPONENT_SIZE = {BYTE: 1, UNSIGNED_BYTE: 1, SHORT: 2, UNSIGNED_SHORT: 2, UNSIGNED_INT: 4, FLOAT: 4}
+TYPE_COUNT = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
+NP_DTYPE = {UNSIGNED_BYTE: "<u1", UNSIGNED_SHORT: "<u2", UNSIGNED_INT: "<u4", FLOAT: "<f4", BYTE: "<i1", SHORT: "<i2"}
+
+
+def _r(x: float) -> float:
+    """Round floats written to JSON so output is stable and compact."""
+    v = round(float(x), 6)
+    return 0.0 if v == 0 else v
+
+
+class GltfBuilder:
+    def __init__(self, generator: str = "SPELLSTRIKE tools/content_gen (procedural)"):
+        self.buffer = bytearray()
+        self.doc = {
+            "asset": {"version": "2.0", "generator": generator},
+            "scene": 0,
+            "scenes": [{"nodes": []}],
+            "nodes": [],
+            "meshes": [],
+            "materials": [],
+            "buffers": [],
+            "bufferViews": [],
+            "accessors": [],
+        }
+
+    # ------------------------------------------------------------------ data
+    def _view(self, data: bytes, target: int | None) -> int:
+        while len(self.buffer) % 4:
+            self.buffer.append(0)
+        view = {"buffer": 0, "byteOffset": len(self.buffer), "byteLength": len(data)}
+        if target is not None:
+            view["target"] = target
+        self.buffer.extend(data)
+        self.doc["bufferViews"].append(view)
+        return len(self.doc["bufferViews"]) - 1
+
+    def accessor(self, arr, acc_type: str, component: int, target: int | None = None,
+                 minmax: bool = False, normalized: bool = False) -> int:
+        arr = np.ascontiguousarray(np.asarray(arr).astype(NP_DTYPE[component]))
+        count = arr.shape[0] if arr.ndim > 0 else 1
+        comps = TYPE_COUNT[acc_type]
+        assert arr.size == count * comps, (arr.shape, acc_type)
+        view = self._view(arr.tobytes(), target)
+        acc = {"bufferView": view, "componentType": component, "count": int(count), "type": acc_type}
+        if normalized:
+            acc["normalized"] = True
+        if minmax:
+            flat = arr.reshape(count, comps)
+            if component == FLOAT:
+                # exact float32 values (validators compare bounds bit-exactly)
+                acc["min"] = [float(v) for v in flat.min(axis=0)]
+                acc["max"] = [float(v) for v in flat.max(axis=0)]
+            else:
+                acc["min"] = [int(v) for v in flat.min(axis=0)]
+                acc["max"] = [int(v) for v in flat.max(axis=0)]
+        self.doc["accessors"].append(acc)
+        return len(self.doc["accessors"]) - 1
+
+    # -------------------------------------------------------------- objects
+    def add_material(self, name: str, image_uri: str | None = None) -> int:
+        mat = {"name": name, "pbrMetallicRoughness": {"metallicFactor": 0.0, "roughnessFactor": 1.0}}
+        if image_uri:
+            d = self.doc
+            d.setdefault("samplers", [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}])
+            d.setdefault("images", []).append({"uri": image_uri})
+            d.setdefault("textures", []).append({"sampler": 0, "source": len(d["images"]) - 1})
+            mat["pbrMetallicRoughness"]["baseColorTexture"] = {"index": len(d["textures"]) - 1}
+        self.doc["materials"].append(mat)
+        return len(self.doc["materials"]) - 1
+
+    def add_mesh(self, name: str, mesh, material: int) -> int:
+        """mesh: object with positions (N,3) normals (N,3) uvs (N,2)
+        indices (M,) and optional joints (N,4) weights (N,4)."""
+        attrs = {
+            "POSITION": self.accessor(mesh.positions, "VEC3", FLOAT, ARRAY_BUFFER, minmax=True),
+            "NORMAL": self.accessor(mesh.normals, "VEC3", FLOAT, ARRAY_BUFFER),
+            "TEXCOORD_0": self.accessor(mesh.uvs, "VEC2", FLOAT, ARRAY_BUFFER),
+        }
+        if mesh.joints is not None:
+            attrs["JOINTS_0"] = self.accessor(mesh.joints, "VEC4", UNSIGNED_BYTE, ARRAY_BUFFER)
+            attrs["WEIGHTS_0"] = self.accessor(mesh.weights, "VEC4", FLOAT, ARRAY_BUFFER)
+        idx_type = UNSIGNED_SHORT if len(mesh.positions) < 65535 else UNSIGNED_INT
+        ind = self.accessor(mesh.indices, "SCALAR", idx_type, ELEMENT_ARRAY_BUFFER)
+        self.doc["meshes"].append({
+            "name": name,
+            "primitives": [{"attributes": attrs, "indices": ind, "material": material, "mode": 4}],
+        })
+        return len(self.doc["meshes"]) - 1
+
+    def add_node(self, **node) -> int:
+        clean = {}
+        for k, v in node.items():
+            if v is None:
+                continue
+            if k in ("translation", "rotation", "scale"):
+                v = [_r(x) for x in v]
+            clean[k] = v
+        self.doc["nodes"].append(clean)
+        return len(self.doc["nodes"]) - 1
+
+    def add_skin(self, name: str, joints: list[int], inverse_bind: np.ndarray, skeleton: int) -> int:
+        acc = self.accessor(inverse_bind.reshape(len(joints), 16), "MAT4", FLOAT)
+        self.doc.setdefault("skins", []).append(
+            {"name": name, "joints": joints, "inverseBindMatrices": acc, "skeleton": skeleton})
+        return len(self.doc["skins"]) - 1
+
+    def add_animation(self, name: str, times: np.ndarray, channels: list[tuple[int, str, np.ndarray]]) -> int:
+        """channels: [(node, 'rotation'|'translation'|'scale', values (K, 3|4))]."""
+        t_acc = self.accessor(times.astype(np.float32), "SCALAR", FLOAT, minmax=True)
+        samplers, chans = [], []
+        for node, path, values in channels:
+            acc_type = "VEC4" if path == "rotation" else "VEC3"
+            out = self.accessor(values, acc_type, FLOAT)
+            samplers.append({"input": t_acc, "output": out, "interpolation": "LINEAR"})
+            chans.append({"sampler": len(samplers) - 1, "target": {"node": node, "path": path}})
+        self.doc.setdefault("animations", []).append({"name": name, "samplers": samplers, "channels": chans})
+        return len(self.doc["animations"]) - 1
+
+    def set_scene_nodes(self, nodes: list[int]):
+        self.doc["scenes"][0]["nodes"] = nodes
+
+    # ---------------------------------------------------------------- output
+    def to_json(self) -> dict:
+        while len(self.buffer) % 4:
+            self.buffer.append(0)
+        uri = "data:application/octet-stream;base64," + base64.b64encode(bytes(self.buffer)).decode("ascii")
+        doc = dict(self.doc)
+        doc["buffers"] = [{"byteLength": len(self.buffer), "uri": uri}]
+        if not doc["materials"]:
+            del doc["materials"]
+        return doc
+
+    def write(self, path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        text = json.dumps(self.to_json(), indent=1, separators=(",", ":"))
+        path.write_text(text + "\n", encoding="utf-8", newline="\n")

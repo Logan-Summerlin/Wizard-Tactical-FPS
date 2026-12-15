@@ -1,0 +1,16 @@
+{
+"classname" "worldspawn"
+{
+( 0 0 0 ) ( 0 64 0 ) (64 64 0 ) {grate 0 0 0 1 1
+}
+}
+{
+"classname" "light_environment"
+"_light" "255 2 55255 200"
+"pitch" "-01"
+"angle" "3 "
+}
+{
+"clas_mlnitgne" "30"
+"angle" "90"
+}

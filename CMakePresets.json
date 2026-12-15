@@ -1,0 +1,110 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 24, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
+    },
+    { "name": "linux-gcc",   "inherits": "base", "cacheVariables": { "CMAKE_C_COMPILER": "gcc",   "CMAKE_CXX_COMPILER": "g++" } },
+    { "name": "linux-clang", "inherits": "base", "cacheVariables": { "CMAKE_C_COMPILER": "clang", "CMAKE_CXX_COMPILER": "clang++" } },
+    {
+      "name": "linux-clang18", "inherits": "base", "hidden": true,
+      "description": "Clang 18 pinned: coverage, fuzzing and TSan need the matching compiler-rt and llvm-profdata-18 / llvm-cov-18",
+      "cacheVariables": { "CMAKE_C_COMPILER": "clang-18", "CMAKE_CXX_COMPILER": "clang++-18" }
+    },
+    {
+      "name": "linux-asan", "inherits": "linux-gcc",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "GRIM_SANITIZE": "address,undefined" }
+    },
+    {
+      "name": "linux-server", "inherits": "linux-gcc",
+      "description": "Headless: dedicated server, tools and tests only (no SDL3)",
+      "cacheVariables": { "GRIM_BUILD_CLIENT": "OFF" }
+    },
+    {
+      "name": "linux-debug", "inherits": "linux-gcc",
+      "description": "GCC, Debug (-O0), graphics API validation on by default (-gfxdebug)",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "GRIM_GFX_VALIDATION": "ON" }
+    },
+    {
+      "name": "linux-release", "inherits": "linux-gcc",
+      "description": "GCC, Release (-O3, NDEBUG)",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "linux-profile", "inherits": "linux-gcc",
+      "description": "GCC, RelWithDebInfo with the Tracy client and frame pointers (Tracy, perf --call-graph fp)",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo", "GRIM_TRACY": "ON", "GRIM_FRAME_POINTERS": "ON" }
+    },
+    {
+      "name": "linux-tsan", "inherits": "linux-clang18",
+      "description": "Clang 18, RelWithDebInfo, ThreadSanitizer on first- and third-party code",
+      "cacheVariables": { "GRIM_SANITIZE": "thread" }
+    },
+    {
+      "name": "linux-coverage", "inherits": "linux-clang18",
+      "description": "Clang 18, Debug, source-based coverage of first-party code (raw profiles in <build>/profraw)",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "GRIM_COVERAGE": "ON" }
+    },
+    {
+      "name": "linux-fuzz", "inherits": "linux-clang18",
+      "description": "Clang 18, RelWithDebInfo, libFuzzer instrumentation + ASan + UBSan on all code; fuzz targets use grim_fuzz_link()",
+      "cacheVariables": { "GRIM_FUZZ": "ON" }
+    },
+    {
+      "name": "dev", "inherits": "linux-gcc",
+      "description": "Local development against a prebuilt SDL3 (CMAKE_PREFIX_PATH=/opt/sdl3)",
+      "cacheVariables": { "GRIM_USE_SYSTEM_SDL3": "ON", "CMAKE_PREFIX_PATH": "/opt/sdl3",
+                          "CMAKE_C_COMPILER_LAUNCHER": "ccache", "CMAKE_CXX_COMPILER_LAUNCHER": "ccache" }
+    },
+    {
+      "name": "windows-msvc",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "linux-gcc", "configurePreset": "linux-gcc" },
+    { "name": "linux-clang", "configurePreset": "linux-clang" },
+    { "name": "linux-asan", "configurePreset": "linux-asan" },
+    { "name": "linux-server", "configurePreset": "linux-server" },
+    { "name": "linux-debug", "configurePreset": "linux-debug" },
+    { "name": "linux-release", "configurePreset": "linux-release" },
+    { "name": "linux-profile", "configurePreset": "linux-profile" },
+    { "name": "linux-tsan", "configurePreset": "linux-tsan" },
+    { "name": "linux-coverage", "configurePreset": "linux-coverage" },
+    { "name": "linux-fuzz", "configurePreset": "linux-fuzz" },
+    { "name": "dev", "configurePreset": "dev" },
+    { "name": "windows-msvc", "configurePreset": "windows-msvc", "configuration": "RelWithDebInfo" }
+  ],
+  "testPresets": [
+    { "name": "linux-gcc", "configurePreset": "linux-gcc", "output": { "outputOnFailure": true } },
+    { "name": "linux-clang", "configurePreset": "linux-clang", "output": { "outputOnFailure": true } },
+    {
+      "name": "linux-asan", "configurePreset": "linux-asan", "output": { "outputOnFailure": true },
+      "environment": { "ASAN_OPTIONS": "detect_leaks=1:abort_on_error=1",
+                       "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1:suppressions=${sourceDir}/tools/ci/ubsan.supp" }
+    },
+    { "name": "linux-debug", "configurePreset": "linux-debug", "output": { "outputOnFailure": true } },
+    { "name": "linux-release", "configurePreset": "linux-release", "output": { "outputOnFailure": true } },
+    { "name": "linux-profile", "configurePreset": "linux-profile", "output": { "outputOnFailure": true } },
+    {
+      "name": "linux-tsan", "configurePreset": "linux-tsan", "output": { "outputOnFailure": true },
+      "environment": { "TSAN_OPTIONS": "halt_on_error=1:second_deadlock_stack=1" }
+    },
+    { "name": "linux-coverage", "configurePreset": "linux-coverage", "output": { "outputOnFailure": true } },
+    {
+      "name": "linux-fuzz", "configurePreset": "linux-fuzz", "output": { "outputOnFailure": true },
+      "environment": { "ASAN_OPTIONS": "detect_leaks=1:abort_on_error=1",
+                       "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1:suppressions=${sourceDir}/tools/ci/ubsan.supp" }
+    },
+    { "name": "dev", "configurePreset": "dev", "output": { "outputOnFailure": true } },
+    { "name": "windows-msvc", "configurePreset": "windows-msvc", "configuration": "RelWithDebInfo", "output": { "outputOnFailure": true } }
+  ]
+}

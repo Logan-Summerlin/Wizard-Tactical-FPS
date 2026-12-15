@@ -1,0 +1,21 @@
+{
+"_minlight" "16"
+"_wad" "grim_bridge.wad"
+"classname" "worldspawn"
+"mapversion" "220"
+}
+{
+"angle" "90"
+"classname" "info_player_warden"
+"origin" "0 0 40"
+}
+{
+"classname" "light"
+"light" "250"
+"origin" "0 0 120"
+}
+{
+"angle" "-1"
+"classname" "func_door"
+"model" "*1"
+}
