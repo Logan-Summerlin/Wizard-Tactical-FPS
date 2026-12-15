@@ -234,8 +234,13 @@ public:
     static constexpr u32 kIndexMask = (1u << kLeafShift) - 1u;
     struct TraceAccum;  // per-query state (collision_trace.cpp)
     struct Segment;
+    struct BuildState;  // scratch arrays, statistics and counters of one build() (collision_world.cpp)
 
 private:
+    // The steps of build(): one model, one of its brushes, the model's BVH.
+    Status build_model(const CollisionData& data, usize mi, BuildState& state);
+    Status build_brush(const CollisionData& data, u32 bi, RtModel& rt, BuildState& state);
+    void build_model_bvh(RtModel& rt, BuildState& state);
     void update_model_transform(RtModel& m);
     void trace_one_model(u32 model_index, const Segment& world_seg, u32 mask, TraceAccum& acc) const;
     template <bool IsRay>

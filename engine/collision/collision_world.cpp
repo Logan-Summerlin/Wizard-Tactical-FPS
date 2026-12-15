@@ -292,11 +292,133 @@ void compute_node_contents(Array<CollisionWorld::RtNode>& nodes, const Array<Col
 
 bool vec_finite(const f32 v[3]) { return std::isfinite(v[0]) && std::isfinite(v[1]) && std::isfinite(v[2]); }
 
+// Checks the element counts of untrusted data against the limits above.
+Status check_limits(const CollisionData& data) {
+    if (data.models.size() > kMaxModels) {
+        return make_error(ErrorCode::LimitExceeded, "collision: %zu models (max %zu)", data.models.size(), kMaxModels);
+    }
+    if (data.brushes.size() > kMaxBrushes) {
+        return make_error(ErrorCode::LimitExceeded, "collision: %zu brushes (max %zu)", data.brushes.size(),
+                          kMaxBrushes);
+    }
+    if (data.sides.size() > kMaxSides) {
+        return make_error(ErrorCode::LimitExceeded, "collision: %zu brush sides (max %zu)", data.sides.size(),
+                          kMaxSides);
+    }
+    if (data.planes.size() > kMaxPlanes) {
+        return make_error(ErrorCode::LimitExceeded, "collision: %zu planes (max %zu)", data.planes.size(), kMaxPlanes);
+    }
+    return {};
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------------------
 // Build
 // ---------------------------------------------------------------------------
+
+// What build() carries from brush to brush and from model to model: scratch
+// arrays (reused, so they stop allocating once they have grown), the
+// statistics, and the brushes dropped so far. Its functions are the steps
+// of build() that need nothing but this data.
+struct CollisionWorld::BuildState {
+    BrushGeometry geo;                     // polytope of the current brush
+    Array<DPlane> dplanes{MemTag::Temp};   // every side of the current brush
+    Array<DPlane> kept{MemTag::Temp};      // the sides that touch the polytope, then the bevels added
+    Array<Vec4> kept_f32{MemTag::Temp};    // `kept` as the float planes the world stores
+    Array<BuildRef> refs{MemTag::Temp};    // BVH input: the brushes of the current model
+    Array<u32> order{MemTag::Temp};        // BVH output: those brushes in leaf order
+    Array<RtBrush> reorder{MemTag::Temp};  // the brushes copied in leaf order
+
+    CollisionStats stats;
+    // Problems are summarised once (a hostile file must not flood the log).
+    u32 too_many_sides = 0, first_too_many = 0;
+    u32 degenerate = 0, first_degenerate = 0;
+
+    // Fills `dplanes` with the plane of every side of brush `bi` (the first
+    // kMaxBrushSides of them), checking the indices on the way.
+    Status read_side_planes(const CollisionData& data, u32 bi) {
+        const gbsp::Brush& src = data.brushes[bi];
+        if (src.first_side > data.sides.size() || src.num_sides > data.sides.size() - src.first_side) {
+            return make_error(ErrorCode::Corrupt, "collision: brush %u side range %u+%u out of bounds (%zu)", bi,
+                              src.first_side, src.num_sides, data.sides.size());
+        }
+        dplanes.clear();
+        const u32 side_count = src.num_sides < kMaxBrushSides ? src.num_sides : kMaxBrushSides;
+        for (u32 s = 0; s < side_count; ++s) {
+            const gbsp::BrushSide& side = data.sides[src.first_side + s];
+            if (side.plane >= data.planes.size()) {
+                return make_error(ErrorCode::Corrupt, "collision: brush %u side %u plane %u out of bounds (%zu)", bi, s,
+                                  side.plane, data.planes.size());
+            }
+            const gbsp::Plane& pl = data.planes[side.plane];
+            DPlane dp;
+            if (!make_dplane(pl.normal, pl.dist, side.flags & gbsp::kSideBevel, &dp)) {
+                return make_error(ErrorCode::Corrupt, "collision: plane %u is degenerate or not finite", side.plane);
+            }
+            dplanes.push_back(dp);
+        }
+        return {};
+    }
+
+    // Keeps the planes that touch the polytope (drops redundant ones): in
+    // `kept` and, in the float form the world stores, in `kept_f32`. Expects
+    // `geo` to hold the polytope of `dplanes`.
+    void keep_touching_planes(const CollisionData& data, const gbsp::Brush& src) {
+        kept.clear();
+        kept_f32.clear();
+        for (u32 s = 0; s < dplanes.size(); ++s) {
+            if (!geo.plane_touches(s)) continue;
+            const gbsp::Plane& pl = data.planes[data.sides[src.first_side + s].plane];
+            const f64 len = std::sqrt(static_cast<f64>(pl.normal[0]) * pl.normal[0] +
+                                      static_cast<f64>(pl.normal[1]) * pl.normal[1] +
+                                      static_cast<f64>(pl.normal[2]) * pl.normal[2]);
+            Vec4 f(pl.normal[0], pl.normal[1], pl.normal[2], pl.dist);
+            if (std::fabs(len - 1.0) > 1e-5) {
+                // Not unit length: renormalise (rounding the distance outward).
+                f = Vec4(static_cast<f32>(dplanes[s].n.x), static_cast<f32>(dplanes[s].n.y),
+                         static_cast<f32>(dplanes[s].n.z), round_up_f32(dplanes[s].d));
+            }
+            kept.push_back(dplanes[s]);
+            kept_f32.push_back(f);
+        }
+    }
+
+    // Appends the axial and edge bevels the brush still needs to `kept` and
+    // `kept_f32`, and counts them.
+    void add_bevels() {
+        const u32 input_kept = static_cast<u32>(kept.size());
+        const u32 axial_added = geo.add_axial_bevels(kept);
+        const u32 edge_added = geo.add_edge_bevels(kept);
+        stats.axial_bevels_added += axial_added;
+        stats.edge_bevels_added += edge_added;
+        // Bevels: float normal, distance from the polytope with that
+        // exact normal, rounded outward, so they never cut the brush.
+        for (u32 k = input_kept; k < kept.size(); ++k) {
+            const DPlane& dp = kept[k];
+            const Vec4 nf(static_cast<f32>(dp.n.x), static_cast<f32>(dp.n.y), static_cast<f32>(dp.n.z), 0.0f);
+            f64 dmax = -1e300;
+            for (u32 v = 0; v < geo.vertex_count(); ++v) {
+                const DVec3 p = geo.vertices()[v];
+                const f64 d =
+                    static_cast<f64>(nf.x) * p.x + static_cast<f64>(nf.y) * p.y + static_cast<f64>(nf.z) * p.z;
+                dmax = d > dmax ? d : dmax;
+            }
+            kept_f32.push_back(Vec4(nf.x, nf.y, nf.z, round_up_f32(dmax)));
+        }
+    }
+
+    void log_dropped_brushes() const {
+        if (too_many_sides > 0) {
+            log_warn("collision: %u brushes with more than %u sides dropped (first: brush %u)", too_many_sides,
+                     kMaxBrushSides, first_too_many);
+        }
+        if (degenerate > 0) {
+            log_debug("collision: %u brushes without volume or unbounded dropped (first: brush %u)", degenerate,
+                      first_degenerate);
+        }
+    }
+};
 
 CollisionWorld::~CollisionWorld() { clear(); }
 
@@ -314,21 +436,7 @@ void CollisionWorld::clear() {
 Status CollisionWorld::build(const CollisionData& data, MemTag tag) {
     clear();
     Stopwatch watch;
-
-    if (data.models.size() > kMaxModels) {
-        return make_error(ErrorCode::LimitExceeded, "collision: %zu models (max %zu)", data.models.size(), kMaxModels);
-    }
-    if (data.brushes.size() > kMaxBrushes) {
-        return make_error(ErrorCode::LimitExceeded, "collision: %zu brushes (max %zu)", data.brushes.size(),
-                          kMaxBrushes);
-    }
-    if (data.sides.size() > kMaxSides) {
-        return make_error(ErrorCode::LimitExceeded, "collision: %zu brush sides (max %zu)", data.sides.size(),
-                          kMaxSides);
-    }
-    if (data.planes.size() > kMaxPlanes) {
-        return make_error(ErrorCode::LimitExceeded, "collision: %zu planes (max %zu)", data.planes.size(), kMaxPlanes);
-    }
+    GRIM_TRY(check_limits(data));
 
     planes_ = Array<Vec4>(tag);
     plane_flags_ = Array<u8>(tag);
@@ -344,177 +452,28 @@ Status CollisionWorld::build(const CollisionData& data, MemTag tag) {
     plane_flags_.reserve(planes_.capacity());
     nodes_.reserve(data.brushes.size() * 2 + model_total);
 
-    BrushGeometry geo;
-    Array<DPlane> dplanes(MemTag::Temp);
-    Array<DPlane> kept(MemTag::Temp);
-    Array<Vec4> kept_f32(MemTag::Temp);
-    Array<BuildRef> refs(MemTag::Temp);
-    Array<u32> order(MemTag::Temp);
-    Array<RtBrush> reorder(MemTag::Temp);
+    BuildState state;
     Array<Vec4> plane_scratch(MemTag::Temp);
-    dplanes.reserve(kMaxBrushPlanes);
-    kept.reserve(kMaxBrushPlanes);
-    kept_f32.reserve(kMaxBrushPlanes);
-
-    CollisionStats stats;
-    // Problems are summarised once (a hostile file must not flood the log).
-    u32 too_many_sides = 0, first_too_many = 0;
-    u32 degenerate = 0, first_degenerate = 0;
-    auto fail = [this](const Error& e) -> Status {
-        clear();
-        return e;
-    };
+    state.dplanes.reserve(kMaxBrushPlanes);
+    state.kept.reserve(kMaxBrushPlanes);
+    state.kept_f32.reserve(kMaxBrushPlanes);
 
     for (usize mi = 0; mi < model_total; ++mi) {
-        RtModel& rt = models_[mi];
-        rt = RtModel{};
-        u32 first = 0;
-        u32 num = static_cast<u32>(data.brushes.size());
-        if (!implicit_world) {
-            const gbsp::Model& src = data.models[mi];
-            first = src.first_brush;
-            num = src.num_brushes;
-            if (first > data.brushes.size() || num > data.brushes.size() - first) {
-                return fail(make_error(ErrorCode::Corrupt, "collision: model %zu brush range %u+%u out of bounds (%zu)",
-                                       mi, first, num, data.brushes.size()));
-            }
-            if (!vec_finite(src.origin)) {
-                return fail(make_error(ErrorCode::Corrupt, "collision: model %zu has a non-finite origin", mi));
-            }
-            rt.rotation_origin = Vec3(src.origin[0], src.origin[1], src.origin[2]);
+        const Status st = build_model(data, mi, state);
+        if (!st) {
+            clear();
+            return st;
         }
-        rt.first_brush = static_cast<u32>(brushes_.size());
-
-        for (u32 bi = first; bi < first + num; ++bi) {
-            const gbsp::Brush& src = data.brushes[bi];
-            if (src.first_side > data.sides.size() || src.num_sides > data.sides.size() - src.first_side) {
-                return fail(make_error(ErrorCode::Corrupt, "collision: brush %u side range %u+%u out of bounds (%zu)",
-                                       bi, src.first_side, src.num_sides, data.sides.size()));
-            }
-            dplanes.clear();
-            const u32 side_count = src.num_sides < kMaxBrushSides ? src.num_sides : kMaxBrushSides;
-            for (u32 s = 0; s < side_count; ++s) {
-                const gbsp::BrushSide& side = data.sides[src.first_side + s];
-                if (side.plane >= data.planes.size()) {
-                    return fail(make_error(ErrorCode::Corrupt,
-                                           "collision: brush %u side %u plane %u out of bounds (%zu)", bi, s,
-                                           side.plane, data.planes.size()));
-                }
-                const gbsp::Plane& pl = data.planes[side.plane];
-                DPlane dp;
-                if (!make_dplane(pl.normal, pl.dist, side.flags & gbsp::kSideBevel, &dp)) {
-                    return fail(
-                        make_error(ErrorCode::Corrupt, "collision: plane %u is degenerate or not finite", side.plane));
-                }
-                dplanes.push_back(dp);
-            }
-            if (src.contents == 0 || src.num_sides == 0) {
-                ++stats.dropped_brushes;  // never participates in any query
-                continue;
-            }
-            if (src.num_sides > kMaxBrushSides) {
-                if (too_many_sides++ == 0) first_too_many = bi;
-                ++stats.dropped_brushes;
-                continue;
-            }
-            if (!geo.compute(dplanes.data(), static_cast<u32>(dplanes.size()))) {
-                if (degenerate++ == 0) first_degenerate = bi;
-                ++stats.dropped_brushes;
-                continue;
-            }
-
-            // Keep the planes that touch the polytope (drops redundant ones).
-            kept.clear();
-            kept_f32.clear();
-            for (u32 s = 0; s < dplanes.size(); ++s) {
-                if (!geo.plane_touches(s)) continue;
-                const gbsp::Plane& pl = data.planes[data.sides[src.first_side + s].plane];
-                const f64 len = std::sqrt(static_cast<f64>(pl.normal[0]) * pl.normal[0] +
-                                          static_cast<f64>(pl.normal[1]) * pl.normal[1] +
-                                          static_cast<f64>(pl.normal[2]) * pl.normal[2]);
-                Vec4 f(pl.normal[0], pl.normal[1], pl.normal[2], pl.dist);
-                if (std::fabs(len - 1.0) > 1e-5) {
-                    // Not unit length: renormalise (rounding the distance outward).
-                    f = Vec4(static_cast<f32>(dplanes[s].n.x), static_cast<f32>(dplanes[s].n.y),
-                             static_cast<f32>(dplanes[s].n.z), round_up_f32(dplanes[s].d));
-                }
-                kept.push_back(dplanes[s]);
-                kept_f32.push_back(f);
-            }
-            const u32 input_kept = static_cast<u32>(kept.size());
-            const u32 axial_added = geo.add_axial_bevels(kept);
-            const u32 edge_added = geo.add_edge_bevels(kept);
-            stats.axial_bevels_added += axial_added;
-            stats.edge_bevels_added += edge_added;
-            // Bevels: float normal, distance from the polytope with that
-            // exact normal, rounded outward, so they never cut the brush.
-            for (u32 k = input_kept; k < kept.size(); ++k) {
-                const DPlane& dp = kept[k];
-                const Vec4 nf(static_cast<f32>(dp.n.x), static_cast<f32>(dp.n.y), static_cast<f32>(dp.n.z), 0.0f);
-                f64 dmax = -1e300;
-                for (u32 v = 0; v < geo.vertex_count(); ++v) {
-                    const DVec3 p = geo.vertices()[v];
-                    const f64 d =
-                        static_cast<f64>(nf.x) * p.x + static_cast<f64>(nf.y) * p.y + static_cast<f64>(nf.z) * p.z;
-                    dmax = d > dmax ? d : dmax;
-                }
-                kept_f32.push_back(Vec4(nf.x, nf.y, nf.z, round_up_f32(dmax)));
-            }
-
-            RtBrush rb;
-            rb.first_plane = static_cast<u32>(planes_.size());
-            rb.num_planes = static_cast<u16>(kept.size());
-            rb.contents = src.contents;
-            rb.source_index = static_cast<i32>(bi);
-            rb.mins = Vec3(round_down_f32(geo.mins().x), round_down_f32(geo.mins().y), round_down_f32(geo.mins().z));
-            rb.maxs = Vec3(round_up_f32(geo.maxs().x), round_up_f32(geo.maxs().y), round_up_f32(geo.maxs().z));
-            for (u32 k = 0; k < kept.size(); ++k) {
-                planes_.push_back(kept_f32[k]);
-                plane_flags_.push_back(static_cast<u8>(kept[k].flags & 0xFFu));
-                if (kept[k].flags & gbsp::kSideBevel) ++stats.bevel_planes;
-            }
-            brushes_.push_back(rb);
-            rt.contents |= src.contents;
-            rt.local_bounds.add_bounds(Bounds(rb.mins, rb.maxs));
-        }
-        rt.num_brushes = static_cast<u32>(brushes_.size()) - rt.first_brush;
-
-        // BVH over this model's brushes, then reorder them into leaf order.
-        if (rt.num_brushes > 0) {
-            refs.clear();
-            order.clear();
-            refs.reserve(rt.num_brushes);
-            for (u32 k = 0; k < rt.num_brushes; ++k) {
-                const RtBrush& b = brushes_[rt.first_brush + k];
-                refs.push_back(BuildRef{b.mins, b.maxs, (b.mins + b.maxs) * 0.5f, rt.first_brush + k});
-            }
-            const u32 first_node = static_cast<u32>(nodes_.size());
-            BvhBuilder builder(nodes_, refs, order);
-            rt.root = builder.build(rt.first_brush);
-            if (builder.max_depth() > stats.max_depth) stats.max_depth = builder.max_depth();
-            GRIM_ASSERT(order.size() == rt.num_brushes);
-            reorder.clear();
-            for (const u32 brush : order) reorder.push_back(brushes_[brush]);
-            for (u32 k = 0; k < order.size(); ++k) brushes_[rt.first_brush + k] = reorder[k];
-            compute_node_contents(nodes_, brushes_, first_node);
-        }
-        update_model_transform(rt);
     }
 
-    if (too_many_sides > 0) {
-        log_warn("collision: %u brushes with more than %u sides dropped (first: brush %u)", too_many_sides,
-                 kMaxBrushSides, first_too_many);
-    }
-    if (degenerate > 0) {
-        log_debug("collision: %u brushes without volume or unbounded dropped (first: brush %u)", degenerate,
-                  first_degenerate);
-    }
+    state.log_dropped_brushes();
     // Release the reservation slack (load time).
     planes_.shrink_to_fit();
     plane_flags_.shrink_to_fit();
     brushes_.shrink_to_fit();
     nodes_.shrink_to_fit();
 
+    CollisionStats& stats = state.stats;
     stats.models = static_cast<u32>(models_.size());
     stats.brushes = static_cast<u32>(brushes_.size());
     stats.planes = static_cast<u32>(planes_.size());
@@ -528,6 +487,99 @@ Status CollisionWorld::build(const CollisionData& data, MemTag tag) {
     log_debug("collision: %u models, %u brushes, %u planes, %u nodes in %.2f ms", stats.models, stats.brushes,
               stats.planes, stats.nodes, stats.build_ms);
     return {};
+}
+
+// Converts the brushes of model `mi` and builds its BVH. Data without models
+// has one implicit world model that takes every brush.
+Status CollisionWorld::build_model(const CollisionData& data, usize mi, BuildState& state) {
+    const bool implicit_world = data.models.empty();
+    RtModel& rt = models_[mi];
+    rt = RtModel{};
+    u32 first = 0;
+    u32 num = static_cast<u32>(data.brushes.size());
+    if (!implicit_world) {
+        const gbsp::Model& src = data.models[mi];
+        first = src.first_brush;
+        num = src.num_brushes;
+        if (first > data.brushes.size() || num > data.brushes.size() - first) {
+            return make_error(ErrorCode::Corrupt, "collision: model %zu brush range %u+%u out of bounds (%zu)", mi,
+                              first, num, data.brushes.size());
+        }
+        if (!vec_finite(src.origin)) {
+            return make_error(ErrorCode::Corrupt, "collision: model %zu has a non-finite origin", mi);
+        }
+        rt.rotation_origin = Vec3(src.origin[0], src.origin[1], src.origin[2]);
+    }
+    rt.first_brush = static_cast<u32>(brushes_.size());
+
+    for (u32 bi = first; bi < first + num; ++bi) GRIM_TRY(build_brush(data, bi, rt, state));
+    rt.num_brushes = static_cast<u32>(brushes_.size()) - rt.first_brush;
+
+    if (rt.num_brushes > 0) build_model_bvh(rt, state);
+    update_model_transform(rt);
+    return {};
+}
+
+// Converts brush `bi` and appends it, with its planes, to model `rt`. A brush
+// that can take part in no query is counted as dropped instead.
+Status CollisionWorld::build_brush(const CollisionData& data, u32 bi, RtModel& rt, BuildState& state) {
+    const gbsp::Brush& src = data.brushes[bi];
+    GRIM_TRY(state.read_side_planes(data, bi));
+    if (src.contents == 0 || src.num_sides == 0) {
+        ++state.stats.dropped_brushes;  // never participates in any query
+        return {};
+    }
+    if (src.num_sides > kMaxBrushSides) {
+        if (state.too_many_sides++ == 0) state.first_too_many = bi;
+        ++state.stats.dropped_brushes;
+        return {};
+    }
+    if (!state.geo.compute(state.dplanes.data(), static_cast<u32>(state.dplanes.size()))) {
+        if (state.degenerate++ == 0) state.first_degenerate = bi;
+        ++state.stats.dropped_brushes;
+        return {};
+    }
+    state.keep_touching_planes(data, src);
+    state.add_bevels();
+
+    RtBrush rb;
+    rb.first_plane = static_cast<u32>(planes_.size());
+    rb.num_planes = static_cast<u16>(state.kept.size());
+    rb.contents = src.contents;
+    rb.source_index = static_cast<i32>(bi);
+    rb.mins = Vec3(round_down_f32(state.geo.mins().x), round_down_f32(state.geo.mins().y),
+                   round_down_f32(state.geo.mins().z));
+    rb.maxs =
+        Vec3(round_up_f32(state.geo.maxs().x), round_up_f32(state.geo.maxs().y), round_up_f32(state.geo.maxs().z));
+    for (u32 k = 0; k < state.kept.size(); ++k) {
+        planes_.push_back(state.kept_f32[k]);
+        plane_flags_.push_back(static_cast<u8>(state.kept[k].flags & 0xFFu));
+        if (state.kept[k].flags & gbsp::kSideBevel) ++state.stats.bevel_planes;
+    }
+    brushes_.push_back(rb);
+    rt.contents |= src.contents;
+    rt.local_bounds.add_bounds(Bounds(rb.mins, rb.maxs));
+    return {};
+}
+
+// BVH over this model's brushes, then reorder them into leaf order.
+void CollisionWorld::build_model_bvh(RtModel& rt, BuildState& state) {
+    state.refs.clear();
+    state.order.clear();
+    state.refs.reserve(rt.num_brushes);
+    for (u32 k = 0; k < rt.num_brushes; ++k) {
+        const RtBrush& b = brushes_[rt.first_brush + k];
+        state.refs.push_back(BuildRef{b.mins, b.maxs, (b.mins + b.maxs) * 0.5f, rt.first_brush + k});
+    }
+    const u32 first_node = static_cast<u32>(nodes_.size());
+    BvhBuilder builder(nodes_, state.refs, state.order);
+    rt.root = builder.build(rt.first_brush);
+    if (builder.max_depth() > state.stats.max_depth) state.stats.max_depth = builder.max_depth();
+    GRIM_ASSERT(state.order.size() == rt.num_brushes);
+    state.reorder.clear();
+    for (const u32 brush : state.order) state.reorder.push_back(brushes_[brush]);
+    for (u32 k = 0; k < state.order.size(); ++k) brushes_[rt.first_brush + k] = state.reorder[k];
+    compute_node_contents(nodes_, brushes_, first_node);
 }
 
 // ---------------------------------------------------------------------------
