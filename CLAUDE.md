@@ -19,8 +19,9 @@ python3 tools/build_content.py --bin build/linux-gcc/bin --out build/linux-gcc/b
 
 `python3 tools/dev.py <task>` runs every check the way CI does: `build`,
 `lint`, `test`, `test-sanitize`, `test-tsan`, `test-render`, `test-replay`,
-`test-fuzz`, `benchmark`, `profile`, `coverage`, `verify` (`--json`,
-`--dry-run`, `--xvfb`). Display steps need Xvfb:
+`test-fuzz`, `benchmark`, `profile`, `coverage`, `validate` (project
+definitions; `--fix` regenerates the FGD and entity catalogue), `verify`
+(`--json`, `--dry-run`, `--xvfb`). Display steps need Xvfb:
 `xvfb-run -a -s "-screen 0 1280x720x24" ...`.
 
 Run the client: `build/linux-gcc/bin/spellstrike -basedir build/linux-gcc/base +map gb_box`
@@ -40,6 +41,8 @@ Follow [docs/design/quality.md](docs/design/quality.md) (ADR-0014). In short:
 5. Simulation changes: replay goldens pass (`dev.py test-replay`).
    Decoder/loader changes: fuzz target + corpus. Threading: `dev.py test-tsan`.
    Rendering/client changes: `dev.py test-render --xvfb`.
+   Map entities, `entities.gdf`, `game.gdf` or the spawner's classes and
+   defaults: `dev.py validate`.
 6. Docs updated (module design doc, ADR, open decisions).
 
 ## The standard task sequence
@@ -59,7 +62,16 @@ lint → docs → commit with the required trailers → push and watch CI
   fast-math. Compare simulation state with `grim::bit_equal`.
 * **Layering:** `engine/*` never includes `game/*`; `game/shared` never
   includes render/audio/platform/net; `game/server` never includes
-  render/audio/platform (architecture.md §2, enforced by `check_arch.py`).
+  render/audio/platform; `examples/*` use only non-graphical engine modules
+  (architecture.md §2, enforced by `check_arch.py`).
+* **General-purpose engine (ADR-0016):** the engine names no game
+  (`engine-no-game-identity`): identity comes from the project manifest
+  `content/game.gdf` (docs/design/projects.md). Map entities are declared
+  once in `content/defs/entities.gdf`; `editor/trenchbroom/spellstrike.fgd`
+  and `docs/design/entity-catalogue.md` are **generated** from it — edit the
+  schema, then `dev.py validate --fix` (docs/design/entity-schema.md). A new
+  spawnable class goes into the schema and `kSpawnClasses` in
+  `game/server/gw_spawn.cpp` together (unit_game checks both).
 * **Files:** adding a `.cpp` needs no CMake edit (globbed). `_win32/_posix`
   and `_gl/_d3d11` suffixes select platform/backend files; don't use them for
   anything else. Includes are repository-rooted (`"engine/core/log.h"`).
@@ -100,3 +112,5 @@ lint → docs → commit with the required trailers → push and watch CI
 | Simulation, movement, spells | game/shared, game/server | game.md, pmove.md, spells.md |
 | Game client | game/client, apps/spellstrike | client.md |
 | QA tools | tools/ci, tools/dev.py, tests/ | quality.md, tests/*/README.md |
+| Projects, manifest, entity schema | engine/core/project, engine/core/entity_schema, tools/defc, content/game.gdf, content/defs/entities.gdf | projects.md, entity-schema.md, engine-generalization.md |
+| Engine-only example project | examples/sandbox | examples/sandbox/README.md |

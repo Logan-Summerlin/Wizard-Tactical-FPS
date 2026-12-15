@@ -28,11 +28,16 @@ game/client/      client app: listen server + NetClient, input, camera, presenta
 game/client_net/  render-free client netcode: NetClient, prediction, interpolation, headless inputs
 apps/spellstrike/     client + listen server executable
 apps/spellstrike_ds/  headless dedicated server
+examples/sandbox/ a second project on the engine alone (ADR-0016): code/ (rules,
+                  sandbox_game), host/ (grim_sandbox), content/ (game.gdf, entity
+                  schema, map), editor/ (generated FGD); never includes game/
 tools/            grimc (maps), texc (textures), modelc (models), pakc (packs),
+                  defc (definitions: schema checks, FGD and catalogue generation),
                   content_gen/ (procedural placeholder content), build_content.py
-content/          source assets: maps/*.map, textures/*.png, models/*.gltf, sounds/*.wav,
-                  sprites/*.png, defs/*.gdf, cfg/*.cfg, fonts/*.ttf
-editor/trenchbroom/  TrenchBroom game configuration and FGD
+content/          source assets: game.gdf (project manifest), maps/*.map, textures/*.png,
+                  models/*.gltf, sounds/*.wav, sprites/*.png, defs/*.gdf (entities.gdf:
+                  the entity schema), cfg/*.cfg, fonts/*.ttf
+editor/trenchbroom/  TrenchBroom game configuration and FGD (generated from the entity schema)
 shaders/          GLSL with sokol-shdc annotations; generated headers live in
                   engine/render/shaders_gen/ and are committed
 tests/unit/       doctest unit tests (non-graphical), one sub-folder per module
@@ -64,9 +69,17 @@ game/shared      <- game/server, game/client_net, game/client, movelab
 game/server      <- game/client (listen server), spellstrike_ds, spike_netsim, movelab
 game/client_net  <- game/client, spike_netsim
 game/client      <- spellstrike                                          [client]
+sandbox_game     <- grim_sandbox, tests/unit/sandbox  (examples/sandbox: core, fs, bsp, collision only)
 ```
 
-* `engine/*` never includes or links `game/*`.
+* `engine/*` never includes or links `game/*`, and names no game: window
+  titles, SDL's application name and the user directory come from the
+  host's project manifest (`game.gdf`, [projects.md](projects.md)); rule
+  `engine-no-game-identity` rejects a game name in engine code or string
+  literals (ADR-0016).
+* `examples/*` (other projects) use only the non-graphical engine modules:
+  rules `layer-example-code`, `layer-example-host` and the link ban
+  `link-examples-engine-only` keep `game/*` and graphics out of them.
 * `game/shared` never includes render, audio, platform or net, nor
   `game/server` or the client netcode.
 * `game/server` and `game/client_net` use only the non-graphical engine
@@ -211,12 +224,21 @@ content/  --(tools/build_content.py: texc, modelc, grimc, pakc)-->  <build>/base
                                                                      defs/*.gdf
                                                                      fonts/*.ttf
                                                                      default.cfg
+                                                                     game.gdf
 ```
+
+* Before ericw-tools runs, `build_content.py` checks every map's entities
+  against `content/defs/entities.gdf` (`grimc entities --werror`,
+  [entity-schema.md](entity-schema.md)).
+* Hosts read `game.gdf` after mounting the base directory and before
+  mounting the user directory it names ([projects.md](projects.md) §2).
 
 * The VFS search path is `<basedir>` (default `<exe_dir>/../base`, override
   with `-basedir <path>`), then `*.gpk` packs found in it, then the user
-  directory (`~/.local/share/spellstrike`, `%APPDATA%/Spellstrike`). Later
-  entries override earlier ones.
+  directory named by the manifest's `user_dir` (SPELLSTRIKE:
+  `~/.local/share/Spellstrike` for the client, `~/.local/share/spellstrike`
+  for the dedicated server, `%APPDATA%/Spellstrike`). Later entries override
+  earlier ones.
 * Loaders try compiled formats first and fall back to source formats in dev
   builds (e.g. `textures/x.gtex`, then `textures/x.png`).
 * Map texture names follow the bridge rule: **≤ 15 characters, flat

@@ -181,8 +181,14 @@ clears every player's noclip/god.
 
 ### 5.3 Map entities
 
-Spawned in entity-lump order by `game/server/gw_spawn.cpp` (FGD:
-`editor/trenchbroom/spellstrike.fgd`). Every entity may have a
+Spawned in entity-lump order by `game/server/gw_spawn.cpp` through its
+table of registered classes (`kSpawnClasses`; `spawn_class_count()` /
+`spawn_class_name()`). The classes, keys, defaults and ranges are declared in
+the entity schema `content/defs/entities.gdf`, from which the FGD
+(`editor/trenchbroom/spellstrike.fgd`) is generated; `unit_game` checks that
+the schema and the table list the same classes and that the spawner's
+fallbacks equal the schema defaults ([entity-schema.md](entity-schema.md)).
+Every entity may have a
 `targetname` and a `target`; firing a target (`fire_targets(name)`) calls
 the `use` callback of every entity with that targetname in index order
 (recursion depth limited to 8). An unknown classname is ignored with one
