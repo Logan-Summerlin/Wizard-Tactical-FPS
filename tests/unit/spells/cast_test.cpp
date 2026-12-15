@@ -6,6 +6,7 @@
 #include <cstring>
 #include <vector>
 
+#include "engine/core/bit_equal.h"
 #include "engine/core/rng.h"
 #include "game/shared/items.h"
 #include "game/shared/spell_cast.h"
@@ -340,11 +341,11 @@ TEST_CASE("cast step: predicted cast equivalence (same state + command = identic
         b.st = replicated;
         const SpellStepResult ra = a.step(buttons, ff, pitch, yaw);
         const SpellStepResult rb = b.step(buttons, ff, pitch, yaw);
-        REQUIRE(std::memcmp(&a.st, &b.st, sizeof(PlayerSpellState)) == 0);
+        REQUIRE(grim::bit_equal(a.st, b.st));
         REQUIRE(ra.shot_count == rb.shot_count);
         REQUIRE(ra.events == rb.events);
         for (u32 i = 0; i < ra.shot_count; ++i) {
-            CHECK(std::memcmp(&ra.shots[i].dir, &rb.shots[i].dir, sizeof(Vec3)) == 0);
+            CHECK(grim::bit_equal(ra.shots[i].dir, rb.shots[i].dir));
             CHECK(ra.shots[i].time == rb.shots[i].time);
             CHECK(ra.shots[i].predict_id == rb.shots[i].predict_id);
         }
@@ -366,7 +367,7 @@ TEST_CASE("cast step: a caster built from the replicated PlayerState casts ident
     CHECK(c.slot == f.caster.slot);
     CHECK(c.held_index == f.caster.held_index);
     for (u32 i = 0; i < f.caster.inventory_count; ++i) CHECK(c.inventory[i] == f.caster.inventory[i]);
-    CHECK(std::memcmp(&c.pm, &f.caster.pm, sizeof(PmoveState)) == 0);
+    CHECK(grim::bit_equal(c.pm, f.caster.pm));
     CHECK(c.item_speed == f.caster.item_speed);
 }
 

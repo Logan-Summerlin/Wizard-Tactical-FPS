@@ -8,6 +8,7 @@
 #include <cstring>
 #include <vector>
 
+#include "engine/core/bit_equal.h"
 #include "engine/core/rng.h"
 #include "game/shared/net_fields.h"
 #include "netproto_test_util.h"
@@ -46,7 +47,7 @@ TEST_CASE("netfields: position, velocity and angle quantisation error bounds") {
         EntityState qq{};
         net_quantize_copy(t, &q, &qq);
         CHECK(net_first_difference(t, &q, &qq) == nullptr);
-        CHECK(std::memcmp(&q.origin, &qq.origin, sizeof(Vec3)) == 0);
+        CHECK(grim::bit_equal(q.origin, qq.origin));
     }
 }
 
@@ -150,7 +151,7 @@ TEST_CASE("netfields: random PlayerState deltas round-trip exactly") {
         REQUIRE(net_delta_read(r, t, &out, &out));  // in-place (aliased) decode
         CHECK(net_first_difference(t, &out, &next) == nullptr);
         // Every pmove field travels as an exact float or integer: bit-identical.
-        CHECK(std::memcmp(&out.pm, &next.pm, sizeof(PmoveState)) == 0);
+        CHECK(grim::bit_equal(out.pm, next.pm));
     }
 }
 

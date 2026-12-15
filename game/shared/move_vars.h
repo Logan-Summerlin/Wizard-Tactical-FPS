@@ -102,9 +102,11 @@ struct MoveVars {
 #undef GAME_MOVE_VAR_FIELD
 };
 
-#define GAME_MOVE_VAR_COUNT(type, field, def, def_text, cvar, lo, hi, help) +1
-inline constexpr u32 kMoveVarCount = 0 GAME_MOVE_VARS(GAME_MOVE_VAR_COUNT);
-#undef GAME_MOVE_VAR_COUNT
+// One enumerator per variable; the count is the enumerator after the last.
+#define GAME_MOVE_VAR_INDEX(type, field, def, def_text, cvar, lo, hi, help) kMoveVarIndex_##field,
+enum MoveVarIndex : u32 { GAME_MOVE_VARS(GAME_MOVE_VAR_INDEX) kMoveVarIndexCount };
+#undef GAME_MOVE_VAR_INDEX
+inline constexpr u32 kMoveVarCount = kMoveVarIndexCount;
 
 static_assert(std::is_trivially_copyable_v<MoveVars>, "MoveVars must be POD");
 static_assert(std::is_standard_layout_v<MoveVars>, "MoveVars must be standard layout");

@@ -677,18 +677,13 @@ u32 select_entities(NetServerState& s, const GameWorld& w, const SvClient& c, co
     for (u32 i = 1; i < s.state_high && n < kMaxSnapshotEntities; ++i) {
         if (!s.state_valid[i]) continue;
         const EntityState& e = s.states[i];
-        bool relevant = false;
-        if (i == own) {
-            relevant = true;
-        } else if (e.brush_model >= 0 && e.solid == static_cast<u8>(SolidKind::BrushModel)) {
-            relevant = true;  // collision for prediction (movers, walls, breakables)
-        } else if (static_cast<EntityType>(e.type) == EntityType::Player && team != kTeamNone && e.team == team) {
-            relevant = true;  // teammates: HUD and radar
-        } else if (!pvs) {
-            relevant = true;
-        } else {
-            relevant = w.bsp().bounds_visible_from(cluster, entity_bounds(e));
-        }
+        const bool relevant =
+            i == own ||
+            // collision for prediction (movers, walls, breakables)
+            (e.brush_model >= 0 && e.solid == static_cast<u8>(SolidKind::BrushModel)) ||
+            // teammates: HUD and radar
+            (static_cast<EntityType>(e.type) == EntityType::Player && team != kTeamNone && e.team == team) ||
+            !pvs || w.bsp().bounds_visible_from(cluster, entity_bounds(e));
         if (!relevant) continue;
         s.relevant[n].number = static_cast<u16>(i);
         s.relevant[n].state = e;

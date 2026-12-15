@@ -1,6 +1,6 @@
 // Dedicated server platform services, POSIX (see ds_sys.h).
 #include <poll.h>
-#include <signal.h>
+#include <signal.h>  // NOLINT(modernize-deprecated-headers): sigaction is POSIX, <csignal> does not declare it
 #include <unistd.h>
 
 #include <cstdlib>

@@ -146,6 +146,7 @@ public:
     static constexpr usize kStagingBytes = 64 * 1024;
 
     DemoWriter() = default;
+    ~DemoWriter() = default;
     DemoWriter(const DemoWriter&) = delete;
     DemoWriter& operator=(const DemoWriter&) = delete;
 

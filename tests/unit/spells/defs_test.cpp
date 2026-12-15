@@ -295,7 +295,8 @@ TEST_CASE("spell defs: deterministic falloff matches pow and the TTK table") {
     CHECK(spell_falloff(1.0f, 4000.0f, 500.0f) == 1.0f);
     CHECK(spell_falloff(0.98f, 500.0f, 500.0f) == doctest::Approx(0.98f).epsilon(1e-6));
     for (f32 base : {0.5f, 0.8f, 0.85f, 0.88f, 0.98f, 0.999f}) {
-        for (f32 d = 0.0f; d <= 8192.0f; d += 97.0f) {
+        for (u32 k = 0; k * 97u <= 8192u; ++k) {
+            const f32 d = static_cast<f32>(k * 97u);
             const f32 expect = static_cast<f32>(std::pow(static_cast<double>(base), static_cast<double>(d) / 500.0));
             CHECK(spell_falloff(base, d, 500.0f) == doctest::Approx(expect).epsilon(1e-6));
         }

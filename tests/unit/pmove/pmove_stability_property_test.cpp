@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "engine/core/bit_equal.h"
 #include "pmove_test_util.h"
 
 using namespace grim;
@@ -27,7 +28,7 @@ namespace {
 constexpr int kLongTicks = 100000;
 constexpr f32 kDriftTolerance = 1.0f / 64.0f;  // ADR-0012 golden tolerance
 
-bool bit_equal(Vec3 a, Vec3 b) { return std::memcmp(&a, &b, sizeof(Vec3)) == 0; }
+bool bit_equal(Vec3 a, Vec3 b) { return grim::bit_equal(a, b); }
 
 game::UserCmd idle(f32 yaw = 0.0f, u16 buttons = 0) { return cmd(yaw, 0.0f, 0, 0, buttons); }
 

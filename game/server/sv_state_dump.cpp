@@ -5,6 +5,7 @@
 #include <charconv>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 
 #include "engine/core/hash.h"
 #include "game/server/sv_spell.h"
@@ -100,7 +101,7 @@ constexpr FieldSpec kProjectileFields[] = {
 constexpr FieldSpec kBurnFields[] = {{"end", X}, {"next", X}, {"attacker", X}, {"item", X}, {"pen", F}};
 
 #define GRIM_DUMP_SPEC(kind, keyed, table) \
-    RecordSpec { kind, keyed, table, static_cast<u32>(sizeof(table) / sizeof(table[0])) }
+    RecordSpec { (kind), (keyed), (table), static_cast<u32>(std::size(table)) }
 
 constexpr RecordSpec kRecordSpecs[] = {
     GRIM_DUMP_SPEC("world", false, kWorldFields),
@@ -528,7 +529,7 @@ bool next_component(std::string_view& value, std::string_view* out) {
     }
     *out = value.substr(0, comma);
     value = value.substr(comma + 1);
-    if (value.empty()) value = std::string_view("", 0);  // keep a trailing empty component
+    if (value.empty()) value = std::string_view("");  // keep a trailing empty component (non-null data)
     return true;
 }
 

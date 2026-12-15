@@ -58,6 +58,7 @@ DamageResult GameWorld::apply_damage(EntityHandle target, const DamageInfo& info
 
     PlayerComponent* p = players_.get(index);
     DummyComponent* d = dummies_.get(index);
+    if (!p && !d) return r;  // a character always has one of the two; never trust it blindly
     if (p && !p->alive) return r;
     if (d && d->dead) return r;
     if (p && (p->cheats & kEntGod) && !(info.flags & kDamageIgnoreGod)) return r;

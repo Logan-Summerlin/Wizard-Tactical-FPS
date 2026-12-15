@@ -760,9 +760,10 @@ void print_table(const Options& o, const Result* results, u32 count, FILE* out) 
                      "| %s | %u/%u | %llu | %llu (%.3f%%) | %llu (%.3f%%) | %.2f (%u) | %.0f / %u / %u | %.2f / %.2f | %.2f | "
                      "%.3f / %.3f / %.3f | %.3f%% | %.2f | %s |\n",
                      r.cond.name, r.connected, r.clients,
-                     static_cast<unsigned long long>(r.unexpected_disconnects + r.server_disconnects),
+                     static_cast<unsigned long long>(r.unexpected_disconnects) +
+                         static_cast<unsigned long long>(r.server_disconnects),
                      static_cast<unsigned long long>(r.errors), r.rate_all * 100.0,
-                     static_cast<unsigned long long>(r.errors - r.kinds[game::kPredErrCharacter]), r.rate_excl * 100.0,
+                     static_cast<unsigned long long>(r.errors) - static_cast<unsigned long long>(r.kinds[game::kPredErrCharacter]), r.rate_excl * 100.0,
                      r.reconciles ? static_cast<f64>(r.replays) / static_cast<f64>(r.reconciles) : 0.0, r.replays_max,
                      r.snapshots ? static_cast<f64>(r.snapshot_bytes) / static_cast<f64>(r.snapshots) : 0.0,
                      snapshot_p95(r), r.snapshot_max, r.down_avg / 1000.0, r.down_peak / 1000.0, r.up_avg / 1000.0,

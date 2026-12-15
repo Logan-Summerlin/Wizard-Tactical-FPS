@@ -62,6 +62,7 @@ struct ItemDef {
 class ItemTable {
 public:
     ItemTable() = default;
+    ~ItemTable() = default;
     ItemTable(const ItemTable&) = delete;
     ItemTable& operator=(const ItemTable&) = delete;
 

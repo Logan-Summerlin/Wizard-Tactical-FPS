@@ -154,7 +154,7 @@ TEST_CASE("game: config strings precache order and serials") {
     cs->set(kCsLightStyles + 33, "a");
     CHECK(cs->hash() != h1);
     // A full range refuses further names.
-    for (u32 i = 0; i < kCsMaxFx + 4; ++i) cs->fx_index(("fx" + std::to_string(i)).c_str());
+    for (u32 i = 0; i < kCsMaxFx + 4; ++i) cs->fx_index("fx" + std::to_string(i));
     CHECK(cs->fx_index("one_more") == 0);
     CHECK(cs->find_fx("fx0") == 1);
 }

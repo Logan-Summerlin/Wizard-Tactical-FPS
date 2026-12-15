@@ -18,7 +18,8 @@ Checks:
   - bugprone-*
   # math/geometry APIs take several same-typed parameters by design (Vec3 a, Vec3 b; f32 min, f32 max): 195 hits, no bug
   - -bugprone-easily-swappable-parameters
-  # u32 x u32 offsets into buffers bounded far below 2^32 by format limits and loader checks (90 hits); revisit in QA-2
+  # u32 x u32 offsets into buffers bounded far below 2^32 by format limits and loader checks (90 hits, no bug;
+  # the loaders are fuzzed). QA-2 decision: stays off; revisit if any format or pool can exceed 4 GiB (quality.md 6)
   - -bugprone-implicit-widening-of-multiplication-result
   # covered by -Wconversion -Wsign-conversion (errors on GCC and Clang); this check also flags exact u16/i16 -> f32
   - -bugprone-narrowing-conversions
@@ -47,11 +48,12 @@ Checks:
   # C++ Core Guidelines: the checks that fit the engine subset (no owner<>,
   # bounds profile, vararg, magic numbers or global-variable bans: runtime
   # code uses fixed arrays, printf-style logging and module-level state).
-  # Measured but not enabled yet (QA-2 decides, see the b1-static report):
+  # Measured and not enabled (QA-2 decision, quality.md 6):
   # cppcoreguidelines-init-variables (77 locals declared before a switch/branch
-  # assigns them; uses of uninitialized values are already caught by
-  # -Wuninitialized/-Wsometimes-uninitialized and clang-analyzer core.uninitialized)
-  # and readability-inconsistent-declaration-parameter-name (19).
+  # assigns them; uses of uninitialized values are already errors through
+  # -Wuninitialized/-Wsometimes-uninitialized and clang-analyzer core.uninitialized,
+  # and forced dummy initialisers would hide exactly those reports)
+  # and readability-inconsistent-declaration-parameter-name (19, style only).
   - cppcoreguidelines-special-member-functions
   - cppcoreguidelines-slicing
   - cppcoreguidelines-virtual-class-destructor

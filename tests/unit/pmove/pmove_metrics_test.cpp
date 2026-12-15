@@ -10,7 +10,6 @@
 
 using namespace grim;
 using namespace pmtest;
-using movelab::lab::kSpawn;
 
 namespace {
 

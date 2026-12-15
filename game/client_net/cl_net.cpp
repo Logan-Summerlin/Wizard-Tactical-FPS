@@ -5,6 +5,7 @@
 #include <cstring>
 #include <new>
 
+#include "engine/core/bit_equal.h"
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
 #include "engine/core/string_util.h"
@@ -324,8 +325,6 @@ void NetClient::handle_message(const void* msg_ptr) {
             grim::log_debug("client %s: connected (%s)", config_.name.c_str(), m.text);
             return;
         case grim::NetMessageType::Rejected:
-            close(m.reason, m.text, false);
-            return;
         case grim::NetMessageType::Disconnected:
             close(m.reason, m.text, false);
             return;
@@ -620,7 +619,7 @@ void NetClient::reconcile(const Frame& frame) {
         const CmdSlot& s = impl_->cmds[ack % kCmdRing];
         if (s.valid && s.cmd.command_number == ack && s.state.alive && sp.alive) {
             ++stats_.pred_checked;
-            if (std::memcmp(&s.state.pm, &sp.pm, sizeof(PmoveState)) != 0) ++stats_.pred_exact_mismatch;
+            if (!grim::bit_equal(s.state.pm, sp.pm)) ++stats_.pred_exact_mismatch;
             const f32 err = grim::length(s.state.pm.origin - sp.pm.origin);
             const f32 verr = grim::length(s.state.pm.velocity - sp.pm.velocity);
             if (err > kErrorThreshold || verr > kErrorThreshold * 10.0f) {

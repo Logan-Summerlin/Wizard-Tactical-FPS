@@ -8,7 +8,6 @@
 #include "spell_test_util.h"
 
 using namespace game;
-using stest::Vec3;
 
 namespace {
 

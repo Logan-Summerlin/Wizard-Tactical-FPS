@@ -84,10 +84,10 @@ TEST_CASE("server map cycle stress: route bots keep their routes, map changes le
     REQUIRE(sv_map("cyc_a").ok());
     i32 route_slots[3];
     for (int i = 0; i < 3; ++i) {
-        route_slots[i] = sv_add_bot(("route" + std::to_string(i)).c_str(), "loop", kTeamNone);
+        route_slots[i] = sv_add_bot("route" + std::to_string(i), "loop", kTeamNone);
         REQUIRE(route_slots[i] >= 0);
     }
-    for (int i = 0; i < 3; ++i) REQUIRE(sv_add_bot(("wander" + std::to_string(i)).c_str(), "wander", kTeamNone) >= 0);
+    for (int i = 0; i < 3; ++i) REQUIRE(sv_add_bot("wander" + std::to_string(i), "wander", kTeamNone) >= 0);
     for (i32 s : route_slots) {
         REQUIRE(sv_bot(static_cast<u32>(s)));
         CHECK(sv_bot(static_cast<u32>(s))->behavior() == BotBehavior::Route);

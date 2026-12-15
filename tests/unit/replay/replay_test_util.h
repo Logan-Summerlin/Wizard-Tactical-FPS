@@ -190,7 +190,7 @@ inline bool read_file(const std::string& path, std::string* out) {
     const long size = std::ftell(f);
     std::fseek(f, 0, SEEK_SET);
     out->resize(size > 0 ? static_cast<size_t>(size) : 0);
-    const size_t n = out->empty() ? 0 : std::fread(&(*out)[0], 1, out->size(), f);
+    const size_t n = out->empty() ? 0 : std::fread(out->data(), 1, out->size(), f);
     std::fclose(f);
     return n == out->size();
 }

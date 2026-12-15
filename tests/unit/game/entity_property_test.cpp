@@ -314,10 +314,10 @@ void pool_model_run(u64 seed, u32 ops) {
         const u32 e = rng.next_below(range);
         if (kind < 45) {
             Comp* c = pool->add(e);
-            const bool can = e < kMaxEntities && (model.count(e) || model.size() < N);
+            const bool can = e < kMaxEntities && (model.contains(e) || model.size() < N);
             mismatches += (c != nullptr) == can ? 0u : 1u;
             if (c) {
-                if (model.count(e)) {
+                if (model.contains(e)) {
                     mismatches += (c->entity == e && c->payload == model[e]) ? 0u : 1u;  // existing returned
                 } else {
                     mismatches += c->entity == 0xFFFFFFFFu ? 0u : 1u;  // value-initialised
@@ -331,7 +331,7 @@ void pool_model_run(u64 seed, u32 ops) {
             model.erase(e);
         } else if (kind < 99) {
             const Comp* c = pool->get(e);
-            const bool has = model.count(e) != 0;
+            const bool has = model.contains(e) != 0;
             mismatches += pool->has(e) == has ? 0u : 1u;
             mismatches += (c != nullptr) == has ? 0u : 1u;
             if (c && has) mismatches += (c->entity == e && c->payload == model[e]) ? 0u : 1u;

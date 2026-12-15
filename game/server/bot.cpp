@@ -295,11 +295,8 @@ UserCmd BotBrain::think_route(const GameWorld& world, u32 slot, const PlayerComp
         if (target.pos.z > feet + 8.0f) jump = true;
     } else if (pmove_on_ground(p.pm)) {
         const f32 err = grim::abs(grim::angle_normalize180(heading - vel_yaw));
-        if (want_jump_) {
-            jump = true;
-        } else if (hop_ok && speed >= kMinHopSpeed && err < 30.0f) {
-            jump = true;
-        }
+        // A route jump, or a bunny-hop when fast and heading along the velocity.
+        if (want_jump_ || (hop_ok && speed >= kMinHopSpeed && err < 30.0f)) jump = true;
         if (target.flags & kRouteWalk) buttons |= kButtonWalk;
     } else {
         // Airborne.

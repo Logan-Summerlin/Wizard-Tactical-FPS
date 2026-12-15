@@ -12,7 +12,6 @@
 #include "test_support.h"
 
 using namespace game;
-using grim::Vec3;
 
 namespace {
 

@@ -3,6 +3,7 @@
 
 #include <cstring>
 
+#include "engine/core/bit_equal.h"
 #include "engine/core/hash.h"
 #include "engine/core/math.h"
 
@@ -20,7 +21,7 @@ bool fix(f32& v, f32 fallback, f32 lo, f32 hi) {
     const f32 old = v;
     if (!grim::is_finite(v)) v = fallback;
     v = grim::clamp(v, lo, hi);
-    return std::memcmp(&old, &v, sizeof(f32)) != 0;
+    return !grim::bit_equal(old, v);
 }
 
 bool fix_bool(u32& v) {

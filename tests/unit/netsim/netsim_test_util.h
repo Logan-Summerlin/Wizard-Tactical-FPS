@@ -96,6 +96,8 @@ struct SimOptions {
 };
 
 struct Sim {
+    Sim(const Sim&) = delete;
+    Sim& operator=(const Sim&) = delete;
     SimOptions opt;
     std::vector<u8> map_bytes;
     MemoryMaps maps;

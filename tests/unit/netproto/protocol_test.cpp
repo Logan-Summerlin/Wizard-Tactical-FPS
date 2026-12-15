@@ -9,6 +9,7 @@
 #include <memory>
 #include <vector>
 
+#include "engine/core/bit_equal.h"
 #include "engine/core/rng.h"
 #include "game/shared/net_snapshot.h"
 #include "netproto_test_util.h"
@@ -319,7 +320,7 @@ TEST_CASE("protocol: snapshot deltas against random bases decode to the new set"
         CHECK(out->header.delta_tick == in.header.delta_tick);
         CHECK(out->header.events_complete_tick == 999);
         CHECK(out->player.command_number == ps.command_number);
-        CHECK(std::memcmp(&out->player.pm, &ps.pm, sizeof(PmoveState)) == 0);
+        CHECK(grim::bit_equal(out->player.pm, ps.pm));
         check_same_set(decoded.data(), out->entity_count, quantised(next));
         // The encoder's frame record equals the new set.
         REQUIRE(res.frame_count == next.size());

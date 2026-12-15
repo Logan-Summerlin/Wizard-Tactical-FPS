@@ -259,6 +259,7 @@ struct PenetrationTable {
 class SpellTable {
 public:
     SpellTable() = default;
+    ~SpellTable() = default;
     SpellTable(const SpellTable&) = delete;
     SpellTable& operator=(const SpellTable&) = delete;
 

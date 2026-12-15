@@ -871,7 +871,7 @@ grim::Status SpellTable::load_gdf(std::string_view text, const char* source_name
                             static_cast<int>(name.size()), name.data());
             continue;
         }
-        if (defs_[id].defined || defs_[id].name.size() != 0) {
+        if (defs_[id].defined || !defs_[id].name.empty()) {
             warn(source_name, node.line, "duplicate item '%.*s' ignored", static_cast<int>(name.size()), name.data());
             continue;
         }

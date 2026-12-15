@@ -15,13 +15,13 @@
 #include <cmath>
 #include <cstring>
 
+#include "engine/core/bit_equal.h"
 #include "engine/core/hash.h"
 #include "game/shared/pmove.h"
 
 namespace game {
 
 using grim::Angles;
-using grim::dot;
 using grim::gbsp::kContentsLadder;
 using grim::gbsp::kContentsSolid;
 using grim::gbsp::kMaskLiquid;
@@ -854,7 +854,7 @@ f32 pmove_effective_speed(const PmoveState& state, const PmoveInput& input, cons
 }
 
 bool pmove_state_equal(const PmoveState& a, const PmoveState& b) {
-    return std::memcmp(&a, &b, sizeof(PmoveState)) == 0;
+    return grim::bit_equal(a, b);
 }
 
 grim::u64 pmove_state_hash(const PmoveState& state, grim::u64 seed) {

@@ -92,6 +92,8 @@ struct MapBuilder {
 struct SpellsOn {
     SpellsOn() { game::sv_spells_init(); }
     ~SpellsOn() { game::sv_spells_shutdown(); }
+    SpellsOn(const SpellsOn&) = delete;
+    SpellsOn& operator=(const SpellsOn&) = delete;
 };
 
 inline std::unique_ptr<game::GameWorld> make_world(const std::vector<u8>& bytes,

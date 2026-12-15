@@ -21,6 +21,7 @@
 #include <cstring>
 #include <vector>
 
+#include "engine/core/bit_equal.h"
 #include "engine/core/math.h"
 #include "engine/core/rng.h"
 #include "game/shared/net_fields.h"
@@ -166,8 +167,9 @@ void check_field_round_trips(const NetFieldTable& t, u64 seed) {
                         failures += (ok && out_v == (in_v > hi ? hi : in_v)) ? 0u : 1u;
                     } else {
                         if (f.size == 1) {
-                            in_v = static_cast<i8>(p[0]);
-                            out_v = static_cast<i8>(out[f.offset]);
+                            // Sign-extend the byte (two's complement) without a signed char.
+                            in_v = static_cast<i64>(p[0]) - (p[0] >= 0x80u ? 256 : 0);
+                            out_v = static_cast<i64>(out[f.offset]) - (out[f.offset] >= 0x80u ? 256 : 0);
                         } else if (f.size == 2) {
                             i16 a, b;
                             std::memcpy(&a, p, 2);
@@ -265,7 +267,7 @@ TEST_CASE("netfields property: delta chains equal a full encode and never accumu
                 failures += net_first_difference(et, &client, &expect) == nullptr ? 0u : 1u;
                 // Bit-exact on every sent field (re-quantising is idempotent).
                 const EntityState requant = quantised(et, client);
-                failures += std::memcmp(&requant.origin, &expect.origin, sizeof(Vec3)) == 0 ? 0u : 1u;
+                failures += grim::bit_equal(requant.origin, expect.origin) ? 0u : 1u;
                 // A full encode (from the default state) decodes to the same thing.
                 EntityState full = net_default_entity_state();
                 failures += apply_delta(et, net_default_entity_state(), next, &full) ? 0u : 1u;
@@ -284,7 +286,7 @@ TEST_CASE("netfields property: delta chains equal a full encode and never accumu
             next.command_number = server.command_number + 1;
             failures += apply_delta(pt, server, next, &client) ? 0u : 1u;
             failures += net_first_difference(pt, &client, &next) == nullptr ? 0u : 1u;
-            failures += std::memcmp(&client.pm, &next.pm, sizeof(PmoveState)) == 0 ? 0u : 1u;
+            failures += grim::bit_equal(client.pm, next.pm) ? 0u : 1u;
             server = next;
         }
         CHECK(failures == 0);

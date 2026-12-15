@@ -4,6 +4,7 @@
 
 #include <cstring>
 
+#include "engine/core/bit_equal.h"
 #include "engine/core/time.h"
 #include "game/server/sv_demo.h"
 #include "game/shared/effect_events.h"
@@ -73,7 +74,7 @@ TEST_CASE("world spells: the fireball flies along its replicated trajectory and 
     EntityState es;
     REQUIRE(w->fill_entity_state(index, es));
     CHECK(es.type == static_cast<u8>(EntityType::Projectile));
-    CHECK(std::memcmp(&es.pos, &pc.traj, sizeof(Trajectory)) == 0);
+    CHECK(grim::bit_equal(es.pos, pc.traj));
     CHECK(es.anim_seq == w->config_strings().find_fx("fireball"));
     CHECK(es.loop_sound == w->config_strings().find_sound("spells/fireball_loop"));
     CHECK(es.anim_cycle == w->config_strings().find_fx("ember"));
@@ -86,7 +87,7 @@ TEST_CASE("world spells: the fireball flies along its replicated trajectory and 
         const u32 now = w->tick();
         const Vec3 expected = trajectory_position(pc.traj, now);
         if (w->entities().live(index) && w->projectiles().get(index)) {
-            CHECK(std::memcmp(&w->entities().at(index).origin, &expected, sizeof(Vec3)) == 0);
+            CHECK(grim::bit_equal(w->entities().at(index).origin, expected));
         }
         stest::tick(*w, slot, stest::cmd(0.0f));
         for (const GameEvent& e : w->events()) {

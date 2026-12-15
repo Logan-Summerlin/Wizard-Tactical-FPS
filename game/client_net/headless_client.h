@@ -35,6 +35,7 @@ struct HeadlessConfig {
 class HeadlessClient {
 public:
     HeadlessClient() = default;
+    ~HeadlessClient() = default;
     HeadlessClient(const HeadlessClient&) = delete;
     HeadlessClient& operator=(const HeadlessClient&) = delete;
 

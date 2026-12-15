@@ -2,6 +2,7 @@
 // hashing and replication helpers (docs/design/game.md 5).
 #include <cstring>
 
+#include "engine/core/bit_equal.h"
 #include "engine/core/hash.h"
 #include "engine/core/log.h"
 #include "engine/core/string_util.h"
@@ -198,7 +199,7 @@ void GameWorld::set_move_vars(const MoveVars& vars) {
 void GameWorld::set_rules(const GameRules& rules) {
     GameRules r = rules;
     game_rules_sanitize(r);
-    if (std::memcmp(&r, &rules_, sizeof(GameRules)) == 0) return;
+    if (grim::bit_equal(r, rules_)) return;
     note_input();
     if (recorder_) recorder_->on_rules(r);
     rules_ = r;

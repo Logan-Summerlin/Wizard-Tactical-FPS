@@ -17,6 +17,7 @@
 #include <cstring>
 #include <vector>
 
+#include "engine/core/bit_equal.h"
 #include "game/shared/mover_push.h"
 #include "game_test_util.h"
 
@@ -25,7 +26,7 @@ using gtest::MapBuilder;
 
 namespace {
 
-bool bit_equal(Vec3 a, Vec3 b) { return std::memcmp(&a, &b, sizeof(Vec3)) == 0; }
+bool bit_equal(Vec3 a, Vec3 b) { return grim::bit_equal(a, b); }
 
 // A rider may differ from its starting offset to the platform by at most one
 // rider grid step (mover_push.h), plus float noise of the offset computation.
