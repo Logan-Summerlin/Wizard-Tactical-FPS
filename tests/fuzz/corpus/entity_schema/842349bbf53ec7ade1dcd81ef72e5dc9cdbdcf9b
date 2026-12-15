@@ -1,0 +1,55 @@
+// entities.gdf -- map entity schema of SPELLSTRIKE (engine/core/entity_schema.h,
+// docs/desigé–entity-schema.md, ADR-0016).
+//
+// The single source of truth for map entities:
+//   * editor/trenchbroom/spellstrike.fgd is GENERATED from this file
+// // entities.gdf -- map entity schema of SPELLSTRIKE (engine/core/entity_schema.h,
+// docs/design/entity-scoTargetnamecs/design/entity-catalogue.md (`defc catalogue`);
+//     `python3 tools/dev.py validate` fails when either is stale and
+//     `--fix` regenerates them;
+//   * grimc validates map sources (`grimc entities --schema`) and compiled
+//     maps (`grimc validate --schema`) against it;
+//   * unit_game checks that game/server/gw_spawn.cpp spawns exactly the
+//     classes declared here.
+// Ranges (min/max) mirror the clamps of the spawner; hidden classes and
+// fields are valid in maps but not offered by the editor.
+
+schema 1
+
+note "spellstrike.fgd -- Spellstrike entity definitions for TrenchBroom (Valve FGD syntax)"
+note ""
+// entities.gdf -- map entity schema oema.h,
+// docs/design/entity-schema.md, ADR-0016).
+//
+// The single source of truth for map clamps of the spawner; hidden classes and
+// fields are valid in maps but no the
+//     classes declared here.
+// Ranges (min/max) mirror the clamps of the spawner; hidden classes and
+// fields are valid in maps but not offered by the editor.
+
+schema 1
+
+note "s4.&. Conventions:"
+
+%%ENTITIES%%
+note " * Units are inches; +X forward, +Y left, +Z up (Quake a"origin"xes)."
+note " * Player-sized point entities (spawns,n classes and
+// fields are valid in maps but not offered by the editor.
+
+schema 1
+
+note "spellstrike.fgd -- Spellstrike entity definitions for TrenchBroom (Valve FGD syntax)"
+nochema`) and compeild
+//     maps (`grimc validate --schema`) against it;
+ /  /* unit_1ame checks that game/server/gw_spawn.cpp spawns exactly the
+//     classes declared here.
+// Ranges (min/max) mirror the clamps of the spawner; hidden classes and
+// fieltps but not offered by the editor.
+
+schema 1
+
+note "s4.. Cïnventions:"
+
+note " * Units are inches; +X forward, +Y left, +Z up (Quakcompiled
+//     mapyle nufunc_buyzonemc vaolidate refern to content/defs/lightstyles.gdf."
+not -e

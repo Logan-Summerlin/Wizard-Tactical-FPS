@@ -9,7 +9,7 @@ Compiles source assets with the Grimoire tools and copies data files:
   sprites/*.png            texc   -> sprites/*.gtex   (+ sprites.gdf copied)
   models/**/*.gqc          modelc -> models/**/*.gmdl
   maps/*.map               grimc bridge (ericw-tools) -> maps/*.gbsp
-  sounds/**, defs/**, fonts/**, cfg/*.cfg               copied
+  sounds/**, defs/**, fonts/**, cfg/*.cfg, game.gdf     copied
   maps/*.route.gdf         copied (bot routes, next to the .gbsp)
   tests/golden/replay/content/*.{gdem,checkpoints}
                            copied -> demos/ (timedemo / playdemo demos; the
@@ -183,6 +183,15 @@ class Builder:
     def maps(self) -> None:
         print("== maps")
         grimc = self.tool("grimc")
+        # Entities against the schema first (engine/core/entity_schema.h): a
+        # typo in a key or a dangling target fails here, before ericw-tools.
+        sources = sorted((CONTENT / "maps").glob("*.map"))
+        check = subprocess.run([str(grimc), "entities", "--schema", str(CONTENT / "defs" / "entities.gdf"),
+                                *map(str, sources), "--werror"], capture_output=True, text=True)
+        if check.returncode != 0:
+            print(check.stdout + check.stderr, end="")
+            self.failures.append("maps: entities do not match content/defs/entities.gdf (grimc entities)")
+            return
         if not (self.ericw / ("qbsp" + EXE)).exists():
             print(f"  skipping maps: ericw-tools not found in {self.ericw} (run tools/fetch_tools.py)")
             return
@@ -218,6 +227,9 @@ class Builder:
         self.copy_tree(CONTENT / "defs", self.out / "defs", ["*.gdf"])
         self.copy_tree(CONTENT / "fonts", self.out / "fonts", ["*.ttf", "*.txt"])
         self.copy_tree(CONTENT / "cfg", self.out, ["*.cfg"])
+        # Project manifest (engine/core/project.h): the hosts read <base>/game.gdf.
+        self.out.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(CONTENT / "game.gdf", self.out / "game.gdf")
         # Bot routes live next to the compiled map (maps/<map>.route.gdf).
         self.copy_tree(CONTENT / "maps", self.out / "maps", ["*.route.gdf"])
         # Bunny-hop demos of the shipping maps (replay goldens): timedemo / playdemo.

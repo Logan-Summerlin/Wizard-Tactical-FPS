@@ -1,0 +1,16 @@
+schema 1
+base B {
+    field targetname target_source { label "Lame" }
+    flag ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿ1 "One"
+}
+class thing point {
+    base B sprite { label "S"  required true }
+}
+
+%%ENTITIES%%
+{
+"classnchoice "x" chema 1
+ssing
+info_playe" ,x"
+"s"sprite"q"
+}

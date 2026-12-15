@@ -1,0 +1,964 @@
+// entities.gdf -- map entity schema of SPELLSTRIKE (engine/core/entity_schema.h,
+// docs/design/entity-schema.md, ADR-0016).
+//
+// The single source of truth for map entities:
+//   * editor/trenchbroom/spellstrike.fgd is GENERATED from this file
+//     (`defc fgd`), and docs/design/entity-catalogue.md (`defc catalogue`);
+//     `python3 tools/dev.py validate` fails when either is stale and
+//     `--fix` regenerates them;
+//   * grimc validates map sources (`grimc entities --schema`) and compiled
+//     maps (`grimc validate --schema`) against it;
+//   * unit_game checks that game/server/gw_spawn.cpp spawns exactly the
+//     classes declared here.
+// Ranges (min/max) mirror the clamps of the spawner; hidden classes and
+// fields are valid in maps but not offered by the editor.
+
+schema 1
+
+note "spellstrike.fgd -- Spellstrike entity definitions for TrenchBroom (Valve FGD syntax)"
+note ""
+note "Entity set of PROJECT_PLAN §14.6. Conventions:"
+note " * Units are inches; +X forward, +Y left, +Z up (Quake axes)."
+note " * Player-sized point entities (spawns, teleport destinations, dummies) use a"
+note "   32x32x72 box centred on the origin; the game drops them to the floor."
+note " * \"angle\" is a yaw in degrees (0 = +X, 90 = +Y). Movers also accept"
+note "   -1 (up) and -2 (down)."
+note " * Light directions use the ericw-tools / Source light convention:"
+note "   \"yaw pitch roll\" with pitch -90 pointing straight down."
+note " * Paths to sounds, sprites and models are relative to the game's base"
+note "   directory, without extension: \"world/torch_loop\", \"sprites/glow_soft\"."
+note " * Light style numbers refer to content/defs/lightstyles.gdf."
+note ""
+note "The Phase 1 map bridge (grimc bridge, ADR-0005) translates the Grimoire-only"
+note "entities for ericw-tools; see tools/content_gen/mapgen/README.md."
+
+section "Base classes"
+
+base Targetname {
+    field targetname target_source {
+        label   "Name"
+        help    "Name other entities use to trigger this one."
+    }
+}
+
+base Target {
+    field target target_destination {
+        label   "Target"
+        help    "Entity triggered or used as a destination."
+    }
+}
+
+base Angle {
+    field angle integer {
+        label   "Yaw"
+        default 0
+        help    "Facing direction in degrees (0 = +X / east, 90 = +Y / north)."
+    }
+}
+
+base PlayerHull {
+    size        -16 -16 -36 16 16 36
+}
+
+base Team {
+    field team choices {
+        label   "Team"
+        default 0
+        choice 0 "Both teams"
+        choice 1 "Ashen Covenant (attackers)"
+        choice 2 "Lantern Wardens (defenders)"
+    }
+}
+
+base MoverSounds {
+    field sounds choices {
+        label   "Sounds"
+        default 0
+        choice 0 "Silent"
+        choice 1 "Stone grind"
+        choice 2 "Metal chains (portcullis)"
+        choice 3 "Wooden creak"
+        choice 4 "Arcane hum"
+    }
+}
+
+base LightStyle {
+    field style choices {
+        label   "Light style"
+        default 0
+        help    "Animated brightness pattern (content/defs/lightstyles.gdf). Lights with a targetname get a switchable style 32-63 automatically."
+        choice 0 "Normal"
+        choice 1 "Torch flicker"
+        choice 2 "Slow pulse"
+        choice 3 "Fast pulse"
+        choice 4 "Candle"
+        choice 5 "Fluorescent buzz"
+        choice 6 "Strobe"
+        choice 7 "Gentle breathe"
+        choice 8 "Lantern sway"
+        choice 9 "Flicker out"
+        choice 10 "Arcane throb"
+        choice 11 "Storm flash"
+    }
+}
+
+base LightBase {
+    base        Targetname LightStyle
+    field light integer {
+        label   "Brightness"
+        default 300
+        help    "Light intensity (ericw-tools units; about 2x the luxel value at the light)."
+    }
+    field _color color255 {
+        label   "Colour"
+        default "255 255 255"
+        help    "Light colour, 0-255 per channel."
+    }
+    field wait float {
+        label   "Fade distance scale"
+        default "1"
+        help    "Below 1 the light reaches further, above 1 it fades faster."
+    }
+    field delay choices {
+        label   "Falloff"
+        default 0
+        choice 0 "Linear"
+        choice 1 "Inverse distance (1/x)"
+        choice 2 "Inverse square (1/x^2)"
+        choice 3 "None (infinite range)"
+        choice 5 "Inverse square, softened"
+    }
+    field _falloff integer {
+        label   "Linear falloff distance"
+        default 0
+        help    "Distance at which a linear light reaches zero (0 = use the brightness value)."
+    }
+    field _deviance float {
+        label   "Soft shadow radius"
+        default "0"
+        help    "Jitter the light over this radius for soft shadows (ericw-tools)."
+    }
+    field _samples integer {
+        label   "Soft shadow samples"
+        default 16
+        help    "Samples used with _deviance."
+    }
+    flag 1 "Start off (switchable lights only)"
+}
+
+section "World"
+
+class worldspawn solid {
+    field mapversion integer {
+        label   "Map format version"
+        help    "Written by TrenchBroom (220 = Valve)."
+        hidden  true
+    }
+    help        "World"
+    field message string {
+        label   "Map title"
+    }
+    field _minlight integer {
+        label   "Minimum light"
+        default 32
+        help    "Light floor for every surface (ericw units; 32 gives the 12% floor of §14.3)."
+    }
+    field _minlight_color color255 {
+        label   "Minimum light colour"
+        default "255 255 255"
+    }
+    field _bouncescale float {
+        label   "Bounce scale"
+        default "0.5"
+        help    "Scale of bounced light (the bridge compiles without texture pixels, so keep it at 0.5)."
+    }
+    field _dirt choices {
+        label   "Ambient occlusion"
+        default 0
+        choice 0 "Off"
+        choice 1 "On"
+    }
+}
+
+section "Players and game rules"
+
+class info_player_start point {
+    base        Angle PlayerHull
+    color       80 255 80
+    help        "Sandbox / practice start. Used by the single-player sandbox and as a fallback spawn."
+}
+
+class info_player_covenant point {
+    base        Angle PlayerHull
+    color       255 140 40
+    help        "Ashen Covenant (attacker) spawn point. Place at least 5, inside a func_buyzone."
+}
+
+class info_player_warden point {
+    base        Angle PlayerHull
+    color       70 140 255
+    help        "Lantern Wardens (defender) spawn point. Place at least 5, inside a func_buyzone."
+}
+
+class info_player_deathmatch point {
+    base        Angle PlayerHull
+    hidden      true
+    help        "Quake name of info_player_start, accepted for imported maps."
+}
+
+class func_buyzone solid {
+    base        Team
+    color       60 200 60
+    help        "Buy zone: players of the given team can buy while inside this volume (use the trigger texture)."
+}
+
+class func_nexus solid {
+    base        Targetname
+    color       255 60 60
+    help        "Ley Nexus site: the Rift Seed can be planted and sealed inside this volume (use the trigger texture)."
+    field site choices {
+        label   "Site"
+        default "A"
+        choice "A" "Nexus A"
+        choice "B" "Nexus B"
+    }
+}
+
+class info_target_dummy point {
+    base        Angle PlayerHull
+    color       255 64 200
+    help        "Training dummy for the sandbox: takes damage, shows hits, respawns."
+    field health integer {
+        label   "Health"
+        default 100
+        min 1
+        max 100000
+    }
+    field ward choices {
+        label   "Ward"
+        default 0
+        choice 0 "None"
+        choice 1 "Ward"
+        choice 2 "Ward + Hood"
+    }
+    field respawn float {
+        label   "Respawn delay (s)"
+        default "3"
+        help    "Seconds after death before it stands up again (-1 = never)."
+        min -1
+        max 3600
+    }
+    flag 1 "Strafes left and right"
+    flag 2 "Crouches periodically"
+}
+
+class info_map_params point {
+    size        -16 -16 -16 16 16 16
+    color       255 255 255
+    help        "Map-wide parameters (one per map)."
+    field roundtime integer {
+        label   "Round time (s)"
+        default 115
+        help    "Overrides mp_roundtime for this map (0 = use the cvar)."
+    }
+    field palette string {
+        label   "Palette"
+        default ""
+        help    "Shared 256-colour palette name for the palette pass (r_palette_mode)."
+    }
+    field skyname string {
+        label   "Sky"
+        default "sky_dusk"
+        help    "Sky cube map: textures/sky/<name>_{ft,bk,lf,rt,up,dn}."
+    }
+    field fog_color color255 {
+        label   "Fog colour"
+        default "48 52 72"
+    }
+    field fog_start integer {
+        label   "Fog start distance"
+        default 1536
+        min 0
+        max 1000000
+    }
+    field fog_end integer {
+        label   "Fog end distance"
+        default 6000
+        min 0
+        max 1000000
+    }
+    field ambient_color color255 {
+        label   "Model ambient tint"
+        default "255 255 255"
+        help    "Tint applied to the light grid for models."
+    }
+}
+
+class info_nav_hint point {
+    size        -8 -8 0 8 8 16
+    color       255 200 0
+    help        "Navigation / bot hint for the navmesh annotations (Phase 3)."
+    field hint choices {
+        label   "Hint"
+        default 0
+        choice 0 "Cover"
+        choice 1 "Sniper spot"
+        choice 2 "Choke point"
+        choice 3 "Plant spot"
+        choice 4 "Retake path"
+        choice 5 "Jump link"
+        choice 6 "Crouch-jump link"
+        choice 7 "Avoid"
+    }
+    field team choices {
+        label   "Team"
+        default 0
+        choice 0 "Both teams"
+        choice 1 "Ashen Covenant"
+        choice 2 "Lantern Wardens"
+    }
+    field radius integer {
+        label   "Radius"
+        default 64
+    }
+}
+
+section "Brush geometry"
+
+class func_detail solid {
+    color       170 120 70
+    help        "Detail brushes: solid and lit like the world, but they do not seal the map or split visibility. Use for props, trim, pillars, walkways."
+}
+
+class func_detail_wall solid {
+    hidden      true
+    help        "ericw-tools detail variant: like func_detail, but does not clip other world brushes."
+}
+
+class func_detail_illusionary solid {
+    hidden      true
+    help        "ericw-tools detail variant without collision."
+}
+
+class func_detail_fence solid {
+    hidden      true
+    help        "ericw-tools detail variant for alpha-tested fences."
+}
+
+class func_group solid {
+    hidden      true
+    help        "TrenchBroom group (merged into the world by the compiler)."
+}
+
+class func_wall solid {
+    base        Targetname
+    color       200 200 255
+    help        "Solid brush entity that is not part of the world: does not seal or block visibility. Use for grates ({ textures) and toggled walls."
+}
+
+class func_door solid {
+    base        Targetname Target MoverSounds
+    color       0 255 255
+    help        "Sliding door. Opens when touched or used, or when triggered if it has a targetname."
+    field angle integer {
+        label   "Move direction"
+        default 0
+        help    "Yaw in degrees; -1 = up, -2 = down."
+    }
+    field speed integer {
+        label   "Speed (units/s)"
+        default 100
+        min 1
+        max 10000
+    }
+    field lip integer {
+        label   "Lip"
+        default 8
+        help    "Units of the door left visible when fully open."
+        min -4096
+        max 4096
+    }
+    field wait float {
+        label   "Close delay (s)"
+        default "3"
+        help    "-1 = stays open."
+        min -1
+        max 3600
+    }
+    field dmg integer {
+        label   "Crush damage"
+        default 2
+        help    "Damage per tick to anything blocking it."
+        min 0
+        max 10000
+    }
+    field health integer {
+        label   "Health"
+        default 0
+        help    "Above 0: the door opens when damaged."
+        min 0
+        max 100000
+    }
+    field message string {
+        label   "Message"
+        default ""
+        help    "Shown to a player who touches a locked door."
+    }
+    flag 1 "Starts open"
+    flag 4 "Don't link with touching doors"
+    flag 32 "Toggle (wait for the next trigger)"
+    flag 256 "Use only (not opened by touch)"
+}
+
+class func_portcullis solid {
+    base        Targetname MoverSounds
+    color       0 220 220
+    help        "Portcullis: a vertical gate driven by the round timer (opens open_delay seconds after the buy freeze ends, closes at round start)."
+    field open_delay float {
+        label   "Open delay (s)"
+        default "20"
+        help    "Seconds after the freeze time ends."
+        min 0
+        max 3600
+    }
+    field speed integer {
+        label   "Speed (units/s)"
+        default 48
+        min 1
+        max 10000
+    }
+    field lip integer {
+        label   "Lip"
+        default 8
+        help    "Units left visible below the lintel when open."
+        min -4096
+        max 4096
+    }
+    field height integer {
+        label   "Travel"
+        default 0
+        help    "Distance moved up (0 = brush height minus lip)."
+        min 0
+        max 65536
+    }
+    flag 1 "Starts open"
+    flag 2 "Also opens when used"
+}
+
+class func_breakable solid {
+    base        Targetname Target
+    color       220 160 80
+    help        "Breakable barricade, door or window. Fire spells destroy wood (§9.10)."
+    field health integer {
+        label   "Health"
+        default 100
+        min 1
+        max 1000000
+    }
+    field material choices {
+        label   "Material"
+        default 0
+        help    "Breaking effects and sounds; also sets the bullet penetration resistance."
+        choice 0 "Wood"
+        choice 1 "Glass"
+        choice 2 "Stone"
+        choice 3 "Metal"
+        choice 4 "Plaster"
+    }
+    flag 1 "Only fire can break it"
+    flag 2 "Immune to melee"
+    flag 4 "Breaks when touched by a moving player"
+}
+
+class func_plat solid {
+    base        Targetname MoverSounds
+    color       0 200 255
+    help        "Lift. Draw it in its raised position; it starts lowered and rises when a player stands on it."
+    field height integer {
+        label   "Travel"
+        default 0
+        help    "Distance travelled (0 = brush height minus 8)."
+        min 0
+        max 65536
+    }
+    field speed integer {
+        label   "Speed (units/s)"
+        default 150
+        min 1
+        max 10000
+    }
+    field wait float {
+        label   "Wait at the top (s)"
+        default "3"
+        min 0
+        max 3600
+    }
+    flag 1 "Low trigger (only triggers at the bottom)"
+}
+
+class func_illusionary solid {
+    base        Targetname
+    hidden      true
+    help        "Brush entity without collision (Quake)."
+}
+
+class func_ladder solid {
+    color       255 255 0
+    help        "Climbable volume (200 u/s). The brush is drawn with its texture (ladder1); players can strafe or jump off."
+}
+
+class func_ivy solid {
+    color       0 255 0
+    help        "Climbable ivy: behaves like func_ladder with rustling sounds. Use grass1 or an ivy texture."
+}
+
+class func_water solid {
+    base        Targetname
+    color       80 120 255
+    help        "Water volume as a brush entity (swimmable; electrified by Storm spells)."
+    field liquid choices {
+        label   "Liquid"
+        default 0
+        choice 0 "Water"
+        choice 1 "Murky water"
+        choice 2 "Lava"
+    }
+    field current_speed integer {
+        label   "Current speed"
+        default 0
+        help    "Push along the angle direction (u/s)."
+    }
+    field angle integer {
+        label   "Current direction"
+        default 0
+    }
+}
+
+section "Triggers"
+
+class trigger_hurt solid {
+    base        Targetname
+    color       255 80 0
+    help        "Damages players inside the volume."
+    field dmg integer {
+        label   "Damage per second"
+        default 10
+        min 0
+        max 100000
+    }
+    field damagetype choices {
+        label   "Damage type"
+        default 0
+        choice 0 "Generic"
+        choice 1 "Fire (applies Burn)"
+        choice 2 "Frost (applies Chill)"
+        choice 3 "Crush / fall"
+        choice 4 "Drown"
+        choice 5 "Instant kill (out of bounds)"
+    }
+    flag 1 "Start off"
+    flag 2 "Players only"
+}
+
+class trigger_push solid {
+    base        Targetname
+    color       255 160 0
+    help        "Pushes players and objects (jump pads, wind)."
+    field angle integer {
+        label   "Push direction"
+        default 0
+        help    "Yaw in degrees; -1 = up, -2 = down."
+    }
+    field speed integer {
+        label   "Speed (u/s)"
+        default 1000
+        min 0
+        max 10000
+    }
+    flag 1 "Once only"
+    flag 2 "Players only"
+}
+
+class trigger_teleport solid {
+    base        Targetname Target
+    color       255 0 255
+    help        "Teleports players to the info_teleport_destination named by target."
+    flag 1 "Players only" on
+    flag 2 "Silent"
+    flag 4 "Keep momentum"
+}
+
+class info_teleport_destination point {
+    base        Targetname Angle PlayerHull
+    color       255 0 255
+    help        "Teleport destination; players arrive facing its yaw."
+}
+
+section "Lights"
+
+class light point {
+    base        LightBase
+    size        -8 -8 -8 8 8 8
+    color       255 255 0
+    help        "Point light (baked into the lightmap and light grid)."
+}
+
+class light_spot point {
+    base        LightBase
+    size        -8 -8 -8 8 8 8
+    color       255 220 0
+    help        "Spot light. The bridge turns it into an ericw-tools light with mangle and cone."
+    field mangle string {
+        label   "Direction"
+        default "0 -90 0"
+        help    "Yaw pitch roll in degrees; pitch -90 points straight down."
+    }
+    field _cone integer {
+        label   "Outer cone (deg)"
+        default 40
+        help    "Full angle of the light cone."
+    }
+    field _softangle integer {
+        label   "Inner cone (deg)"
+        default 0
+        help    "Full angle of the fully lit inner cone (0 = hard edge)."
+    }
+}
+
+class light_environment point {
+    size        -16 -16 -16 16 16 16
+    color       200 220 255
+    help        "Sun / moon and sky dome (one per map; place anywhere). Lights every surface that sees a sky face."
+    field angle integer {
+        label   "Yaw"
+        default 0
+        help    "Direction the light travels, in degrees."
+    }
+    field pitch integer {
+        label   "Pitch"
+        default -60
+        help    "-90 = straight down (noon), -10 = low (dusk)."
+    }
+    field _light integer {
+        label   "Brightness"
+        default 200
+        help    "Sun intensity (ericw _sunlight)."
+    }
+    field _color color255 {
+        label   "Colour"
+        default "255 255 255"
+    }
+    field _ambient integer {
+        label   "Sky dome brightness"
+        default 0
+        help    "Soft light from the whole sky (ericw _sunlight2)."
+    }
+    field _ambient_color color255 {
+        label   "Sky dome colour"
+        default "255 255 255"
+    }
+    field _penumbra float {
+        label   "Penumbra (deg)"
+        default "0"
+        help    "Softens sun shadows."
+    }
+}
+
+class light_style_controller point {
+    base        Targetname
+    size        -8 -8 -8 8 8 8
+    color       255 128 255
+    help        "Runtime light style driver: when triggered, switches or replaces the pattern of one light style (not baked)."
+    field style integer {
+        label   "Style"
+        default 32
+        help    "Light style index 0-63 (32-63 are switchable)."
+        min 0
+        max 63
+    }
+    field pattern string {
+        label   "Pattern"
+        default ""
+        help    "Brightness letters a (dark) .. m (normal) .. z (double) at 10 Hz; empty = from lightstyles.gdf."
+    }
+    flag 1 "Start off"
+}
+
+section "Environment and effects"
+
+class env_glow point {
+    base        Targetname
+    size        -8 -8 -8 8 8 8
+    color       255 255 180
+    help        "Glow halo sprite that fades when occluded (lanterns, braziers, runes)."
+    field model sprite {
+        label   "Sprite"
+        default "sprites/glow_soft"
+    }
+    field rendercolor color255 {
+        label   "Colour"
+        default "255 255 255"
+    }
+    field renderamt integer {
+        label   "Brightness (0-255)"
+        default 200
+    }
+    field scale float {
+        label   "Scale"
+        default "1"
+    }
+    field fade_distance integer {
+        label   "Fade distance"
+        default 2048
+        help    "Fully faded beyond this distance."
+    }
+}
+
+class env_sprite point {
+    base        Targetname
+    size        -8 -8 -8 8 8 8
+    color       255 200 120
+    help        "Animated sprite (flames, sparks, magic)."
+    field model sprite {
+        label   "Sprite"
+        default "sprites/ember"
+    }
+    field framerate float {
+        label   "Frame rate"
+        default "10"
+    }
+    field scale float {
+        label   "Scale"
+        default "1"
+    }
+    field rendermode choices {
+        label   "Render mode"
+        default 0
+        choice 0 "Additive"
+        choice 1 "Alpha blend"
+        choice 2 "Alpha test"
+    }
+    field rendercolor color255 {
+        label   "Colour"
+        default "255 255 255"
+    }
+    field renderamt integer {
+        label   "Opacity (0-255)"
+        default 255
+    }
+    flag 1 "Start off"
+    flag 2 "Play once"
+}
+
+class env_fog_volume solid {
+    base        Targetname
+    color       140 140 180
+    help        "Fog inside this brush volume (cellars, marsh pockets)."
+    field fog_color color255 {
+        label   "Colour"
+        default "64 64 80"
+    }
+    field fog_density float {
+        label   "Density"
+        default "0.002"
+        help    "Exponential density per unit."
+    }
+    field fog_max float {
+        label   "Maximum opacity"
+        default "0.85"
+    }
+}
+
+class env_fog_plane point {
+    base        Targetname
+    size        -16 -16 -4 16 16 4
+    color       140 140 180
+    help        "Ground fog layer: a horizontal fog slab whose top is at this entity's height."
+    field fog_color color255 {
+        label   "Colour"
+        default "90 95 110"
+    }
+    field fog_height integer {
+        label   "Thickness"
+        default 48
+    }
+    field fog_density float {
+        label   "Density"
+        default "0.01"
+    }
+    field radius integer {
+        label   "Radius (0 = whole map)"
+        default 0
+    }
+}
+
+class env_cubemap point {
+    size        -8 -8 -8 8 8 8
+    color       0 160 255
+    help        "Reflection probe for High-preset environment reflections."
+    field cubemapsize choices {
+        label   "Resolution"
+        default 64
+        choice 32 "32"
+        choice 64 "64"
+        choice 128 "128"
+        choice 256 "256"
+    }
+}
+
+class env_3dsky_camera point {
+    size        -16 -16 -16 16 16 16
+    color       120 200 255
+    help        "Origin of the 3D skybox: geometry around it is drawn behind the world, scaled up."
+    field scale integer {
+        label   "Scale"
+        default 16
+        help    "World units per 3D sky unit."
+    }
+}
+
+class ambient_sound point {
+    base        Targetname
+    size        -8 -8 -8 8 8 8
+    color       30 200 255
+    help        "Positional ambient sound (looping unless flagged)."
+    field noise sound {
+        label   "Sound"
+        default "world/torch_loop"
+        help    "Sound name from sounds.gdf, e.g. world/wind_loop."
+        required true
+    }
+    field volume float {
+        label   "Volume"
+        default "1"
+        help    "0-1, multiplies the sound's own volume."
+    }
+    field radius integer {
+        label   "Radius"
+        default 512
+        help    "Audible distance in units."
+    }
+    field pitch integer {
+        label   "Pitch (%)"
+        default 100
+    }
+    flag 1 "Start silent"
+    flag 2 "Play once (not looped)"
+}
+
+class prop_static point {
+    size        -16 -16 0 16 16 32
+    color       200 200 200
+    editor_model "{ \"path\": model, \"skin\": skin, \"scale\": modelscale }"
+    help        "Static model, baked into the world (lit by the light grid)."
+    field model studio {
+        label   "Model"
+        default ""
+        help    "Model path under models/, e.g. models/props/barrel.gltf."
+    }
+    field angles string {
+        label   "Pitch yaw roll"
+        default "0 0 0"
+    }
+    field modelscale float {
+        label   "Scale"
+        default "1"
+    }
+    field skin integer {
+        label   "Skin"
+        default 0
+    }
+    field solid choices {
+        label   "Collision"
+        default 1
+        choice 0 "Not solid"
+        choice 1 "Bounding box"
+        choice 2 "Model hull"
+    }
+}
+
+%%ENTITIES%%
+{
+"classname" "worldspawn"
+"mapversion" "220"
+"message" "gb_box - Spike B movement box"
+"_minlight" "32"
+"_bouncescale" "0.5"
+}
+{
+"classname" "info_player_start"
+"origin" "-896 -128 40"
+"angle" "0"
+}
+{
+"classname" "info_player_start"
+"origin" "-896 128 40"
+"angle" "0"
+}
+{
+"classname" "light"
+"origin" "-640 -640 448"
+"light" "220"
+"wait" "0.25"
+"_color" "255 248 236"
+}
+{
+"classname" "light"
+"origin" "-640 0 448"
+"light" "220"
+"wait" "0.25"
+"_color" "255 248 236"
+}
+{
+"classname" "light"
+"origin" "-640 640 448"
+"light" "220"
+"wait" "0.25"
+"_color" "255 248 236"
+}
+{
+"classname" "light"
+"origin" "0 -640 448"
+"light" "220"
+"wait" "0.25"
+"_color" "255 248 236"
+}
+{
+"classname" "light"
+"origin" "0 0 448"
+"light" "220"
+"wait" "0.25"
+"_color" "255 190 120"
+"style" "1"
+}
+{
+"classname" "light"
+"origin" "0 640 448"
+"light" "220"
+"wait" "0.25"
+"_color" "255 248 236"
+}
+{
+"classname" "light"
+"origin" "640 -640 448"
+"light" "220"
+"wait" "0.25"
+"_color" "255 248 236"
+}
+{
+"classname" "light"
+"origin" "640 0 448"
+"light" "220"
+"wait" "0.25"
+"_color" "255 248 236"
+}
+{
+"classname" "light"
+"origin" "640 640 448"
+"light" "220"
+"wait" "0.25"
+"_color" "255 248 236"
+}
+{
+"classname" "func_detail"
+}

@@ -78,9 +78,9 @@ from check_arch import Report, lex_cpp  # noqa: E402  (shared lexer and output c
 TOOL = "check_suppressions"
 DEFAULT_ROOT = Path(__file__).resolve().parents[2]
 
-CPP_ROOTS = ["engine", "game", "apps", "tools", "tests"]
+CPP_ROOTS = ["engine", "game", "apps", "examples", "tools", "tests"]
 CPP_EXTS = (".h", ".hpp", ".hh", ".inl", ".c", ".cc", ".cpp")
-CMAKE_ROOTS = ["CMakeLists.txt", "cmake", "engine", "game", "apps", "tools", "tests",
+CMAKE_ROOTS = ["CMakeLists.txt", "cmake", "engine", "game", "apps", "examples", "tools", "tests",
                "third_party/CMakeLists.txt", "third_party/vcpkg"]
 SUPP_GLOB = "tools/ci/*.supp"
 SKIP_DIRS = {".git", "third_party", "__pycache__", "node_modules"}

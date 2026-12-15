@@ -104,7 +104,8 @@ bool console_read_line(char* line, usize cap) {
     return got;
 }
 
-bool user_dir(char* out, usize cap) {
+bool user_dir(const char* name, char* out, usize cap) {
+    if (!name || !name[0]) return false;
     wchar_t wide[MAX_PATH];
     const DWORD n = GetEnvironmentVariableW(L"APPDATA", wide, MAX_PATH);
     if (n == 0 || n >= MAX_PATH) return false;
@@ -116,7 +117,7 @@ bool user_dir(char* out, usize cap) {
     for (int i = 0; i < len; ++i) {
         if (utf8[i] == '\\') utf8[i] = '/';
     }
-    grim::str_format(out, cap, "%s/Spellstrike", utf8);
+    grim::str_format(out, cap, "%s/%s", utf8, name);
     return true;
 }
 

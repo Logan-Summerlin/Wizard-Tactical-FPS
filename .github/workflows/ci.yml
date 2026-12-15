@@ -170,16 +170,28 @@ jobs:
       - name: Build tools (server preset, no client)
         run: |
           cmake --preset linux-server
-          cmake --build --preset linux-server -j 4 --target texc modelc grimc pakc
+          cmake --build --preset linux-server -j 4 --target texc modelc grimc pakc defc
+      - name: Project definitions (manifest, entity schema, generated FGD and catalogue, map entities)
+        run: python3 tools/dev.py validate --preset linux-server -j 4
       - name: Build all content
         run: python3 tools/build_content.py --bin build/linux-server/bin --out build/linux-server/base -j 4 --pack
       - name: Validate compiled maps
         run: |
           for m in build/linux-server/base/maps/*.gbsp; do
-            build/linux-server/bin/grimc validate "$m"
+            build/linux-server/bin/grimc validate "$m" --schema content/defs/entities.gdf
           done
       - name: Verify the pack
         run: build/linux-server/bin/pakc verify build/linux-server/base/pak0.gpk
+      - name: Sandbox example end to end (a second project on the engine alone, ADR-0016)
+        run: |
+          cmake --build --preset linux-server -j 4 --target grim_sandbox
+          mkdir -p build/linux-server/sandbox/maps
+          build/linux-server/bin/grimc bridge examples/sandbox/content/maps/coin_room.map \
+            -o build/linux-server/sandbox/maps/coin_room.gbsp --textures examples/sandbox/content/textures \
+            --ericw tools/bin/ericw-tools --work build/linux-server/sandbox/work
+          build/linux-server/bin/grimc validate build/linux-server/sandbox/maps/coin_room.gbsp \
+            --schema examples/sandbox/content/defs/entities.gdf
+          build/linux-server/bin/grim_sandbox -basedir examples/sandbox/content -game build/linux-server/sandbox
       - uses: actions/upload-artifact@v4
         with:
           name: base-content

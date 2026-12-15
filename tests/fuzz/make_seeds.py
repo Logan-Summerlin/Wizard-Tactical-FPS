@@ -46,8 +46,8 @@ ROOT = Path(__file__).resolve().parents[2]
 EXE = ".exe" if os.name == "nt" else ""
 
 TARGETS = [
-    "gdf", "cmd", "console", "cmdline", "cvar", "bitstream", "string_util",
-    "gpk", "gbsp", "entities", "gmdl", "net", "gtex", "image", "sound",
+    "gdf", "cmd", "console", "cmdline", "cvar", "bitstream", "string_util", "project",
+    "gpk", "gbsp", "entities", "entity_schema", "gmdl", "net", "gtex", "image", "sound",
     "grimc_map", "grimc_bsp2", "modelc_gqc", "texc_info",
     "netproto", "snapshot", "usercmd", "demo",
 ]
@@ -145,6 +145,63 @@ def gen_gdf(s: Seeds) -> None:
         s.put("gdf", "sounds.gdf", snd.read_bytes())
     for name, text in GDF_SNIPPETS.items():
         s.put("gdf", name, text)
+
+
+PROJECT_SNIPPETS = {
+    "minimal": 'manifest 1\nproject demo {\n    name "Demo"\n    version "1"\n    engine_api 1\n}\n',
+    "full": 'manifest 1\nproject arena_fps\n{\n    name "Arena"\n    version "2.0-rc+1"\n    engine_api 1\n'
+            '    content_version 7\n    user_dir "Arena Data"\n    start_map dm-box_2\n    tick_rate 64\n'
+            '    budget_profile low_end\n}\n',
+    "errors": 'manifest 1\nmanifest 2\nproject Bad-Id {\n    nmae "x"\n    tick_rate 64 128\n'
+              '    user_dir "../x"\n}\nproject two { }\n',
+    "future": 'manifest 9\nproject a { name "A" version "1" engine_api 99 }\n',
+}
+
+
+def gen_project(s: Seeds) -> None:
+    s.put("project", "game.gdf", (ROOT / "content" / "game.gdf").read_bytes())
+    for name, text in PROJECT_SNIPPETS.items():
+        s.put("project", name, text)
+
+
+ENTITY_SCHEMA_SNIPPETS = {
+    "small": 'schema 1\nbase B {\n    field targetname target_source { label "Name" }\n    flag 1 "One"\n}\n'
+             'class thing point {\n    base B\n    field n integer { label "N"  default 3  min 0  max 9 }\n'
+             '    field c choices {\n        label "C"\n        default 0\n        choice 0 "Zero"\n'
+             '        choice "x" "Ex"\n    }\n    field t target_destination { label "T" }\n'
+             '    field s sprite { label "S"  required true }\n}\n'
+             '\n%%ENTITIES%%\n'
+             '{\n"classname" "thing"\n"origin" "1 2 3"\n"targetname" "a"\n"t" "a"\n"n" "12"\n"c" "x"\n'
+             '"s" "sprites/x"\n"spawnflags" "3"\n}\n{\n"classname" "B"\n}\n{\n"n" "q"\n}\n',
+    "errors": 'schema 1\nsection "A"\nclass x solid {\n    base Missing\n    field n integer { label "N"  default q }\n}\n',
+}
+
+
+def gen_entity_schema(s: Seeds) -> None:
+    schema = (ROOT / "content" / "defs" / "entities.gdf").read_bytes()
+    s.put("entity_schema", "entities.gdf", schema)
+    demo = (ROOT / "content" / "maps" / "gb_box.map").read_text(encoding="utf-8")
+    # The entity text of a .map (brushes dropped) validated against the shipped schema.
+    ents, depth, keep = [], 0, []
+    for line in demo.splitlines():
+        t = line.strip()
+        if t.startswith("//"):
+            continue
+        if t == "{":
+            depth += 1
+            if depth == 1:
+                keep = ["{"]
+            continue
+        if t == "}":
+            if depth == 1:
+                ents.append("\n".join(keep + ["}"]))
+            depth -= 1
+            continue
+        if depth == 1:
+            keep.append(t)
+    s.put("entity_schema", "entities_gb_box", schema + b"\n%%ENTITIES%%\n" + "\n".join(ents).encode() + b"\n")
+    for name, text in ENTITY_SCHEMA_SNIPPETS.items():
+        s.put("entity_schema", name, text)
 
 
 def gen_cmd(s: Seeds) -> None:
@@ -656,7 +713,7 @@ def main(argv: list[str]) -> int:
         for t in sorted(targets):
             s.clear(t)
         simple = {"gdf": gen_gdf, "cmd": gen_cmd, "console": gen_console, "cmdline": gen_cmdline, "cvar": gen_cvar,
-                  "bitstream": gen_bitstream, "string_util": gen_string_util, "sound": gen_sound,
+                  "bitstream": gen_bitstream, "string_util": gen_string_util, "project": gen_project, "entity_schema": gen_entity_schema, "sound": gen_sound,
                   "image": gen_image, "net": gen_net, "modelc_gqc": gen_modelc_gqc, "gpk": gen_gpk,
                   "gmdl": gen_gmdl}
         for t, fn in simple.items():

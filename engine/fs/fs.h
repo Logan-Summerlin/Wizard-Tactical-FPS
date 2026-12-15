@@ -68,7 +68,7 @@ struct FsConfig {
     // fs_default_base_dir(). Must exist.
     const char* base_dir = nullptr;
     // Real path of the per-user writable directory (computed by the platform
-    // layer, e.g. ~/.local/share/spellstrike). Created if missing. nullptr or
+    // layer, e.g. ~/.local/share/<project>). Created if missing. nullptr or
     // "" means no user directory: fs_write_user then fails.
     const char* user_dir = nullptr;
     // Development mode: enables hot reload polling (fs_poll_watches).

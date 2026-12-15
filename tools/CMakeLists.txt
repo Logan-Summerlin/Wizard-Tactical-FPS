@@ -41,6 +41,7 @@ grim_tool(pakc   grim_core grim_fs tp_lz4 tp_xxhash)
 grim_tool(texc   grim_core grim_fs tp_stb tp_rgbcx)
 grim_tool(modelc grim_core grim_fs grim_anim tp_cgltf tp_meshoptimizer tp_stb)
 grim_tool(grimc  grim_core grim_fs grim_bsp grim_collision tp_stb tp_xxhash)
+grim_tool(defc   grim_core)
 
 # Spike B movement lab: headless pmove scenarios on compiled maps.
 grim_tool(movelab game_server game_shared grim_bsp grim_collision grim_fs grim_core)

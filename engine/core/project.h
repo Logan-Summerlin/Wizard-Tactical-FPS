@@ -1,0 +1,92 @@
+// Project manifest: game.gdf (ADR-0016, docs/design/projects.md).
+//
+// Every game built on Grimoire describes itself in one versioned GDF file at
+// the root of its content (content/game.gdf; the content build copies it to
+// <build>/base/game.gdf). The host executable reads it at start-up and takes
+// the project's identity from it instead of compiling a game name into the
+// engine:
+//
+//   manifest 1
+//   project spellstrike {
+//       name            "Spellstrike"      // window title, SDL app name, log lines
+//       version         "0.1.0"            // the game's own version
+//       engine_api      1                  // Grimoire API generation it targets
+//       content_version 1                  // bumped when old content no longer loads
+//       user_dir        "Spellstrike"      // per-user directory name (default: name)
+//       start_map       ""                 // map a host may load with no +map ("" = none)
+//       tick_rate       64                 // simulation profile (Hz)
+//       budget_profile  min_spec_720p      // hardware/memory budget profile (identifier)
+//   }
+//
+// Parsing is strict so a typo cannot silently change behaviour: unknown or
+// repeated keys, missing required keys (name, version, engine_api), keys with
+// blocks, lists or the wrong number of values are errors naming the line.
+// Values are checked too: the id is a lower-case identifier, user_dir a single
+// portable path segment, start_map a plain map name.
+//
+// project_manifest_check_host() is the compatibility gate between a manifest
+// and the executable that loads it (expected id, engine API window, supported
+// tick rate). Nothing here allocates outside the parse's temporary GDF arena;
+// ProjectManifest is plain fixed-size data.
+#pragma once
+
+#include <string_view>
+
+#include "engine/core/fixed_string.h"
+#include "engine/core/result.h"
+#include "engine/core/types.h"
+
+namespace grim {
+
+// Generation of the public engine API a project can target. Bump it when a
+// documented interface changes incompatibly (docs/design/projects.md §4).
+inline constexpr u32 kEngineApiVersion = 1;
+// Oldest generation this engine still accepts.
+inline constexpr u32 kEngineApiMinSupported = 1;
+// game.gdf format version understood by project_manifest_parse.
+inline constexpr u32 kProjectManifestVersion = 1;
+// Conventional virtual path of the manifest.
+inline constexpr const char* kProjectManifestPath = "game.gdf";
+
+struct ProjectManifest {
+    FixedString<32> id;       // [a-z][a-z0-9_]*, at most 31 characters
+    FixedString<64> name;     // display name, printable, at most 63 bytes
+    FixedString<32> version;  // [0-9][0-9A-Za-z.+-]*
+    u32 engine_api = kEngineApiVersion;
+    u32 content_version = 1;
+    FixedString<64> user_dir;   // one path segment; defaults to name
+    FixedString<64> start_map;  // "" = none; [A-Za-z0-9_-]+
+    u32 tick_rate = static_cast<u32>(kTickRate);
+    FixedString<32> budget_profile;  // "" = none; identifier
+};
+
+// What the executable that loads a manifest supports.
+struct ProjectHost {
+    std::string_view expected_id;                 // "" accepts any project
+    u32 tick_rate = static_cast<u32>(kTickRate);  // 0 accepts any rate (the host runs the manifest's)
+};
+
+// Parses and validates game.gdf text. Errors (InvalidArgument, Unsupported
+// for a newer manifest version) read "<source_name>:<line>: <what>".
+Result<ProjectManifest> project_manifest_parse(std::string_view text, const char* source_name);
+
+// Checks that `manifest` can run in `host`: the id matches, engine_api lies
+// in [kEngineApiMinSupported, kEngineApiVersion] and the tick rate is the
+// host's (any rate when host.tick_rate is 0). Unsupported on a mismatch.
+Status project_manifest_check_host(const ProjectManifest& manifest, const ProjectHost& host);
+
+// The manifest a host uses when its content has no game.gdf (old build
+// directories): the given id ("unnamed" when empty) and name, everything else
+// default.
+ProjectManifest project_manifest_fallback(std::string_view id, std::string_view name);
+
+// Validators shared with the tools (defc) and the schema loader.
+bool project_is_identifier(std::string_view s, usize max_length);  // [a-z][a-z0-9_]*
+// One path segment every supported OS accepts: no separators or : * ? " < > |,
+// no control characters, not "." / "..", no trailing dot or space, and not a
+// Windows reserved device name (CON, PRN, AUX, NUL, COM1-9, LPT1-9, in any
+// case, with or without an extension).
+bool project_is_path_segment(std::string_view s, usize max_length);
+bool project_is_map_name(std::string_view s, usize max_length);
+
+}  // namespace grim

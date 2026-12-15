@@ -4,7 +4,7 @@
 Formats with the repository's .clang-format, pinned to clang-format 18 (other
 major versions format differently, so they are refused with exit status 2).
 First-party files: *.c *.cc *.cpp *.cxx *.h *.hh *.hpp *.inl under engine/,
-game/, apps/, tools/, tests/ and editor/, never third_party/, build/,
+game/, apps/, examples/, tools/, tests/ and editor/, never third_party/, build/,
 engine/render/shaders_gen/ (generated) or tools/bin/ (fetched tools).
 
 Usage:
@@ -54,7 +54,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 TOOL = "format"
 REQUIRED_MAJOR = 18
-SOURCE_DIRS = ("engine", "game", "apps", "tools", "tests", "editor")
+SOURCE_DIRS = ("engine", "game", "apps", "examples", "tools", "tests", "editor")
 EXTENSIONS = (".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".inl")
 # Repo-relative prefixes (forward slashes) that are never formatted.
 EXCLUDED_PREFIXES = ("third_party/", "build/", "engine/render/shaders_gen/", "tools/bin/")

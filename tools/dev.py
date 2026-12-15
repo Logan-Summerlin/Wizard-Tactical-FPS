@@ -27,11 +27,14 @@ Tasks:
                  display: run under xvfb-run, or --xvfb)
   test-replay    replay goldens (ctest unit_replay + the content demos, replay.py)
   test-fuzz      linux-fuzz build + fuzz.py for --seconds per target (+ replay)
+  validate       project definitions of every project in PROJECTS (ADR-0016): the
+                 manifest (game.gdf), the entity schema, the generated FGD and entity
+                 catalogue (--fix regenerates them) and every map's entities
   benchmark      grim_bench against the committed baseline (bench.py, informational)
   profile        linux-profile build (Tracy, frame pointers) + timedemo of the
                  bunny-hop demo and a world benchmark; JSON results in --out
   coverage       linux-coverage build + coverage.py
-  verify         the Definition of Done: lint, test (GCC), test (Clang),
+  verify         the Definition of Done: lint, test (GCC), validate, test (Clang),
                  test-sanitize, test-replay, test-render (if a display or --xvfb)
 
 Usage:
@@ -39,6 +42,7 @@ Usage:
   python3 tools/dev.py verify --json out/verify.json --xvfb
   python3 tools/dev.py build --preset linux-clang --target spellstrike
   python3 tools/dev.py lint --full
+  python3 tools/dev.py validate --fix                # regenerate the FGD and the entity catalogue
   python3 tools/dev.py test-fuzz --seconds 30 --targets netproto,snapshot
   python3 tools/dev.py <task> --dry-run          # print the steps only
 
@@ -51,6 +55,7 @@ Options:
   --keep-going    run every step even after a failure
   --xvfb          wrap display steps in `xvfb-run -a -s "-screen 0 1280x720x24"`
   --full          lint: whole-tree clang-tidy instead of --changed
+  --fix           validate: rewrite generated files instead of checking them
   --seconds N     test-fuzz: seconds per target (default 60); profile: benchmark seconds
   --targets LIST  test-fuzz: comma-separated targets
   --out DIR       profile output (default build/linux-profile/profile)
@@ -79,7 +84,30 @@ CI = ROOT / "tools" / "ci"
 PY = sys.executable or "python3"
 XVFB = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24"]
 TASKS = ("build", "lint", "test", "test-sanitize", "test-tsan", "test-render", "test-replay", "test-fuzz",
-         "benchmark", "profile", "coverage", "verify")
+         "benchmark", "profile", "coverage", "validate", "verify")
+EXE = ".exe" if os.name == "nt" else ""
+
+
+@dataclass(frozen=True)
+class Project:
+    """A game project in this repository (engine/core/project.h, ADR-0016). Paths are
+    repository-relative; globs select the map sources whose entities `validate` checks."""
+    id: str
+    manifest: str
+    schema: str
+    fgd: str | None = None          # generated TrenchBroom FGD
+    catalogue: str | None = None    # generated Markdown entity catalogue
+    maps: tuple[str, ...] = ()
+
+
+PROJECTS = (
+    Project("spellstrike", "content/game.gdf", "content/defs/entities.gdf",
+            fgd="editor/trenchbroom/spellstrike.fgd", catalogue="docs/design/entity-catalogue.md",
+            maps=("content/maps/*.map", "tests/data/maps/*.map", "tests/data/maps/render/*.map")),
+    # The engine-only example project (examples/sandbox/README.md).
+    Project("sandbox", "examples/sandbox/content/game.gdf", "examples/sandbox/content/defs/entities.gdf",
+            fgd="examples/sandbox/editor/sandbox.fgd", maps=("examples/sandbox/content/maps/*.map",)),
+)
 
 
 @dataclass
@@ -365,9 +393,28 @@ def task_coverage(r: Runner, a: argparse.Namespace) -> None:
                             "-j", str(a.jobs)], json_arg=True))
 
 
+def task_validate(r: Runner, a: argparse.Namespace) -> None:
+    if not configure_and_build(r, a.preset, a.jobs, ["defc", "grimc"]):
+        return
+    b = build_dir(a.preset) / "bin"
+    defc, grimc = str(b / ("defc" + EXE)), str(b / ("grimc" + EXE))
+    check = [] if a.fix else ["--check"]
+    for p in PROJECTS:
+        r.run(Step(f"{p.id}: manifest", [defc, "manifest", p.manifest, "--id", p.id]))
+        r.run(Step(f"{p.id}: entity schema", [defc, "check", p.schema]))
+        if p.fgd:
+            r.run(Step(f"{p.id}: FGD", [defc, "fgd", p.schema, "-o", p.fgd] + check))
+        if p.catalogue:
+            r.run(Step(f"{p.id}: entity catalogue", [defc, "catalogue", p.schema, "-o", p.catalogue] + check))
+        maps = sorted({m.relative_to(ROOT).as_posix() for g in p.maps for m in ROOT.glob(g)})
+        r.run(Step(f"{p.id}: map entities", [grimc, "entities", "--schema", p.schema, *maps, "--werror"],
+                   skip_reason=None if maps else "no map sources"))
+
+
 def task_verify(r: Runner, a: argparse.Namespace) -> None:
     task_lint(r, a)
     task_test(r, a)
+    task_validate(r, a)  # after test: reuses its full build of the preset
     if a.preset != "linux-clang":
         if configure_and_build(r, "linux-clang", a.jobs):
             ctest(r, "linux-clang", a.jobs)
@@ -380,7 +427,7 @@ TASK_FNS: dict[str, Callable[[Runner, argparse.Namespace], None]] = {
     "build": task_build, "lint": task_lint, "test": task_test, "test-sanitize": task_test_sanitize,
     "test-tsan": task_test_tsan, "test-render": task_test_render, "test-replay": task_test_replay,
     "test-fuzz": task_test_fuzz, "benchmark": task_benchmark, "profile": task_profile, "coverage": task_coverage,
-    "verify": task_verify,
+    "validate": task_validate, "verify": task_verify,
 }
 
 
@@ -396,6 +443,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--keep-going", action="store_true")
     ap.add_argument("--xvfb", action="store_true")
     ap.add_argument("--full", action="store_true")
+    ap.add_argument("--fix", action="store_true")
     ap.add_argument("--seconds", type=int, default=None)
     ap.add_argument("--targets", default=None)
     ap.add_argument("--out", default=None)

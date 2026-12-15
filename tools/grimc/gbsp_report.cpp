@@ -6,6 +6,8 @@
 
 #include "engine/bsp/bsp_map.h"
 #include "engine/bsp/entity_list.h"
+#include "engine/bsp/entity_list_source.h"
+#include "tools/grimc/entity_check.h"
 
 namespace grimc {
 
@@ -268,7 +270,22 @@ int cmd_validate(const fs::path& path, const ValidateOptions& opt) {
         std::printf("%s: FAIL (does not load)\n", path.string().c_str());
         return 1;
     }
-    const GbspReport r = analyse_gbsp(map, opt);
+    GbspReport r = analyse_gbsp(map, opt);
+    if (!opt.schema_path.empty()) {
+        grim::EntitySchema schema(grim::MemTag::Temp);
+        load_entity_schema(opt.schema_path, schema);
+        grim::EntityList list;
+        if (grim::Status st = list.parse(map.entities_text(), grim::MemTag::Temp); !st) {
+            r.failures.push_back(std::string("entities: ") + st.error().message);
+        } else {
+            const EntityCheckResult ec = check_entities(schema, grim::EntityListSource(list), path.generic_string());
+            for (const std::string& line : ec.lines) {
+                (line.find(": error: ") != std::string::npos ? r.failures : r.notes).push_back(line);
+            }
+            r.notes.push_back("entity schema " + opt.schema_path + ": " + std::to_string(ec.counts.errors) +
+                              " error(s), " + std::to_string(ec.counts.warnings) + " warning(s)");
+        }
+    }
     std::printf("%s: structure OK (%zu bytes)\n", path.string().c_str(), bytes.size());
     std::printf(
         "  budgets: map data %.2f / %.0f MB, lightmap pages %zu / %u (%u static, %u dynamic), entities %u / %u\n",

@@ -59,7 +59,7 @@ from check_arch import Report  # noqa: E402  (shared output contract of the tool
 TOOL = "coverage"
 ROOT = Path(__file__).resolve().parents[2]
 IGNORE_REGEX = r"(^|/)(third_party|tests|build[^/]*)/"
-MODULE_ROOTS = ("engine", "game", "tools", "apps")
+MODULE_ROOTS = ("engine", "game", "tools", "apps", "examples")
 
 
 class InfraError(Exception):

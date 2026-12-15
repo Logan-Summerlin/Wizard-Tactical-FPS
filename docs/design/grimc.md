@@ -23,8 +23,14 @@ grimc bridge <map.map> -o <out.gbsp> --textures <content/textures> --ericw <dir>
 grimc convert --bsp <x.bsp> --map <x.map> [--lit <x.lit>] --textures <dir> -o <out.gbsp>
              [--materials <gdf>] [--threads N] [--no-light-grid]
 grimc info <file.gbsp>
-grimc validate <file.gbsp> [--max-dark-percent P]
+grimc validate <file.gbsp> [--max-dark-percent P] [--schema <entities.gdf>]
+grimc entities --schema <entities.gdf> <file.map|file.gbsp>... [--werror]
 ```
+
+`entities` checks map sources (before compilation) or compiled maps against a
+project's entity schema and prints `path:line: error|warning: class: key:
+message` ([entity-schema.md](entity-schema.md) §2 lists the rules);
+`build_content.py` runs it with `--werror` before ericw-tools.
 
 Exit status: 0 success, 1 failure, 2 usage error.
 
@@ -381,6 +387,11 @@ failing with exit status 1:
 | Entities | ≤ 512 (§14.1) |
 | Light floor: luxels of lit, drawn, non-sky, non-liquid faces whose nominal brightness (all style layers at 1.0, luminance) is below 12% of 1.0 (byte < 15.36) | ≤ 1% (`--max-dark-percent`) |
 | Spawn points (`info_player_start/covenant/warden/deathmatch`, `info_teleport_destination`) | in an open leaf |
+
+With `--schema`, the entity lump must also pass the entity schema: errors
+are failures, warnings are notes. The budget limits above are SPELLSTRIKE's;
+per-project budget profiles are the next step of
+[engine-generalization.md](engine-generalization.md).
 
 It also reports the PVS share visible from the spawn clusters. `info` prints
 lump sizes and counts, faces by kind, lightmap pages (static/dynamic, sizes),

@@ -60,15 +60,21 @@ bool console_read_line(char* line, usize cap) {
     return false;
 }
 
-bool user_dir(char* out, usize cap) {
+bool user_dir(const char* name, char* out, usize cap) {
+    char lower[64] = {};
+    grim::str_copy(lower, sizeof(lower), name ? name : "");
+    for (char* c = lower; *c; ++c) {
+        if (*c >= 'A' && *c <= 'Z') *c = static_cast<char>(*c - 'A' + 'a');
+    }
+    if (!lower[0]) return false;
     const char* xdg = std::getenv("XDG_DATA_HOME");
     if (xdg && xdg[0] == '/') {
-        grim::str_format(out, cap, "%s/spellstrike", xdg);
+        grim::str_format(out, cap, "%s/%s", xdg, lower);
         return true;
     }
     const char* home = std::getenv("HOME");
     if (!home || !home[0]) return false;
-    grim::str_format(out, cap, "%s/.local/share/spellstrike", home);
+    grim::str_format(out, cap, "%s/.local/share/%s", home, lower);
     return true;
 }
 

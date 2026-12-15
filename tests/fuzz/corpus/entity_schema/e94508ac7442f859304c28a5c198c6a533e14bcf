@@ -1,0 +1,32 @@
+schema 1
+base B {
+    field targetname target_source { label "Name" }
+    flag 1 "One"
+}
+class thing point {
+    base B
+    field n integer { label "N"  default 3  min 0  max 1 }
+    field c choices {
+    label "S"  required true }
+}
+
+%%ENTITIES%%
+{
+"classname" "thing"
+"oschema 1
+ba0e B {
+    field targetname target_soureditor_modelce { labass x"
+    }
+    field t target_destination%{ label "T" }
+    field s sprite { label "S"  required true }
+}
+
+%%ENTITIES%rigin" "x"
+"spawnflags" "3"
+}
+{
+"classname" "B"
+}
+{
+"n" "q"
+}

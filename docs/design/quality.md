@@ -52,6 +52,7 @@ hardware lab ([hardware-lab.md](hardware-lab.md)), per milestone.
    |---|---|
    | simulation (`game/shared`, `game/server`), pmove, movers, spells | `dev.py test-replay`; `tools/ci/mutate.py` on the file for logic-heavy changes |
    | parsers, loaders, network decoding | `dev.py test-fuzz --targets <name> --seconds 120` |
+   | map entities, the entity schema, a project manifest, the spawner's classes or defaults | `dev.py validate` (`--fix` regenerates the FGD and the catalogue) |
    | threads, jobs, audio mixer, net transports | `dev.py test-tsan` |
    | renderer, client presentation, HUD | `dev.py test-render --xvfb` |
    | hot paths (collision, pmove, snapshots, renderer loops) | `dev.py benchmark` (compare with the baseline) |
@@ -65,7 +66,7 @@ hardware lab ([hardware-lab.md](hardware-lab.md)), per milestone.
    `.git-blame-ignore-revs`).
 9. **Push and watch CI**; MSVC findings count like GCC/Clang ones.
 
-`python3 tools/dev.py verify --xvfb` runs steps 4–6 in one go.
+`python3 tools/dev.py verify --xvfb` runs steps 4–6 (and `validate`) in one go.
 
 ## 3. What runs where
 
@@ -73,7 +74,9 @@ hardware lab ([hardware-lab.md](hardware-lab.md)), per milestone.
 |---|---|:---:|:---:|:---:|
 | Build, unit, golden, fuzz-replay tests (GCC, Clang, ASan+UBSan, server-only, MSVC) | CMake presets, ctest | ✓ | | |
 | MinGW syntax check of the Windows code paths | `mingw_check.py` | ✓ | | |
-| Content build, map validation, pack verification | `build_content.py`, `grimc validate`, `pakc verify` | ✓ | | |
+| Content build, map validation, pack verification | `build_content.py`, `grimc validate --schema`, `pakc verify` | ✓ | | |
+| Project definitions of every project: manifest, entity schema, generated FGD and entity catalogue up to date, every map's entities (ADR-0016) | `dev.py validate` (`defc`, `grimc entities`) | ✓ | | |
+| Sandbox example end to end (a project on the engine alone: compile, validate, play to the end) | `grimc`, `grim_sandbox` | ✓ | | |
 | clang-format, clang-tidy (changed TUs), architecture, suppressions, trailers, tool tests, design docs | `lint` job | ✓ | | |
 | Short fuzzing (20 s per target) | `fuzz.py` | ✓ | | |
 | Render regression, client smoke + timedemo, replay goldens on real maps, 10-minute server soak | `render_check.py`, `smoke.py`, `replay.py`, `soak.py` | | ✓ | |
@@ -113,7 +116,8 @@ hardware lab ([hardware-lab.md](hardware-lab.md)), per milestone.
 | `benchmark` | `linux-release` `grim_bench` vs the baseline |
 | `profile` | `linux-profile` (Tracy, frame pointers), timedemo + world benchmark JSON |
 | `coverage` | `linux-coverage` + `coverage.py` |
-| `verify` | lint, GCC and Clang tests, sanitizers, replay, render |
+| `validate` | per project in `PROJECTS`: `defc manifest`, `defc check`, FGD and catalogue drift (`--fix` rewrites them), `grimc entities --werror` on its maps ([projects.md](projects.md), [entity-schema.md](entity-schema.md)) |
+| `verify` | lint, GCC tests, validate, Clang tests, sanitizers, replay, render |
 
 `--json PATH` writes `{"tool": "dev", "task", "ok", "summary",
 "duration_s", "preset", "steps": [...]}`; each step embeds its tool's own JSON

@@ -60,6 +60,21 @@ class DryRunTests(unittest.TestCase):
         fmt = next(s for s in doc["steps"] if s["name"] == "format")
         self.assertNotIn("--changed", fmt["command"])
 
+    def test_validate_checks_generated_files_unless_fix(self) -> None:
+        _, doc = run_dev("validate", "--dry-run", "--preset", "linux-gcc")
+        names = [s["name"] for s in doc["steps"]]
+        for p in dev.PROJECTS:
+            for step in ("manifest", "entity schema", "map entities"):
+                self.assertIn(f"{p.id}: {step}", names)
+        fgd = next(s for s in doc["steps"] if s["name"].endswith(": FGD"))
+        self.assertIn("--check", fgd["command"])
+        maps = next(s for s in doc["steps"] if s["name"].endswith(": map entities"))
+        self.assertIn("--werror", maps["command"])
+        self.assertIn("content/maps/gb_box.map", maps["command"])
+        _, doc = run_dev("validate", "--dry-run", "--preset", "linux-gcc", "--fix")
+        fgd = next(s for s in doc["steps"] if s["name"].endswith(": FGD"))
+        self.assertNotIn("--check", fgd["command"])
+
     def test_tool_steps_request_json(self) -> None:
         _, doc = run_dev("lint", "--dry-run")
         arch = next(s for s in doc["steps"] if s["name"] == "check_arch")

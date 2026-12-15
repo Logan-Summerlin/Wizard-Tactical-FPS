@@ -1,0 +1,28 @@
+// game.gdf -- SPELLSTRIKE project manifest (engine/core/project.h,
+// docs/design/projects.md, ADR-0016).
+//
+// The host executables (spellstrike, spellstrike_ds, modelview) read this
+// file from the game data at start-up and take the project's identity from
+// it: the engine itself names no game. tools/build_content.py copies it to
+// <build>/base/game.gdf; `python3 tools/dev.py validate` checks it.
+
+manifest 1
+
+project spellstrike {
+    name            "Spellstrike"
+    version         "0.1.0"
+    engine_api      1
+    content_version 1
+    // Per-user settings, logs, demos and benchmarks: SDL_GetPrefPath on the
+    // client (~/.local/share/Spellstrike, %APPDATA%\Spellstrike); the
+    // dedicated server uses the lower-case name under XDG_DATA_HOME on POSIX.
+    user_dir        "Spellstrike"
+    // The client opens on the title scene and the dedicated server waits for
+    // `map`: no start map.
+    start_map       ""
+    // ADR-0006: 64 Hz fixed tick.
+    tick_rate       64
+    // docs/design/hardware-lab.md: 60 FPS at 720p on the minimum-spec rig,
+    // 480 MB typical / 640 MB hard ceiling (PROJECT_PLAN §3).
+    budget_profile  min_spec_720p
+}

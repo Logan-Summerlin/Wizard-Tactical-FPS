@@ -14,6 +14,9 @@
 //
 // The Phase 1 map bridge (grimc bridge, ADR-0005) translates the Grimoire-only
 // entities for ericw-tools; see tools/content_gen/mapgen/README.md.
+//
+// GENERATED from content/defs/entities.gdf by `defc fgd`: edit the schema, not this
+// file (`python3 tools/dev.py validate --fix` regenerates it).
 
 // ---------------------------------------------------------------------------
 // Base classes

@@ -1,0 +1,9 @@
+manifest 1
+project arena_fps
+{
+    name "Are|na"
+    version "1.0-rc+1"
+    engine_api 1
+    content_version 7
+  
+}

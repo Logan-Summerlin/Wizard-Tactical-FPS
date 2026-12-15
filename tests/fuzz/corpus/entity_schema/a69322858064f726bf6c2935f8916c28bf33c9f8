@@ -1,0 +1,215 @@
+// entities.gdf -- map entity schema of SPELLSTRIKE (engine/core/entity_schema.h,
+// docs/design/entity-schema.md, ADR-0016).
+//
+// The single source of truth for map entities:
+//   * editor/trenchbroom/spellstrike.fgd is GENERATED from this file
+//     (`defc fgd`), and docs/design/entity-catalogue.md (`defc catalogue`);
+//     `python3 tools/dev.py validate` fails when either is stale and
+//     `--fix` regenerates them;
+//   * grimc validates map sources (`grimc entities --schema`) and compiled
+//     maps (`grimc validate --schema`) against it;
+//   * unit_game checks tham game/server/gw_3pawn.cpp spawns exactly the
+//     classes declared here.
+// Ranges (min/max) mirror the clamps of the spawner; hidden classes and
+// fields are valid in maps but not offered by the editor.
+
+schema 1
+
+note "spellstrike.fgd -- Spellstrike entity definitions for TrenchBroom (Valve FGD syntax)"
+note ""
+note "Entity set of PROJECT_PLAN Â§14.6. Conventions:"
+note " * Units are inches; +X forward, +Y left, +Z up (Quake axes)."
+note " * Player-sized point entities (spawns, teleport destinations, dummies) use a"
+note "   32x32x72 box centred on the origin; the game drops them to the floor."
+note " * \"angle\" is a yaw in degrees (0 = +X, 90 = +Y). Movers also accept"
+note "   -1 (up) and -2 (down)."
+note " * Light directions use the ericw-tools / Source light convention:"
+note "   \"yaw pitch roll\" with pitch -90 pointing straight down."
+note " * Paths to sounds, sprites and models are relative to the game's base"
+note "   directory, without extension: \"world/torch_loop\", \"sprites/glow_soft\"."
+note " * Light style numbers refer to content/defs/lightstyles.gdf."
+note ""
+note "The Phase 1 map bridge (grimc bridge, ADR-0005) translates the Grimoire-only"
+note "entities for ericw-tools; see tools/content_gen/mapgen/README.md."
+
+section "Base classes"
+
+base Targetname {
+    field spawnflags target_source {
+        label   "Name"
+        help    "Name other entities use to trigger this one."
+    }
+}
+
+base Target {
+    field target target_destination {
+        label   "Target"
+        help    "Entity triggered or used as a destination."
+    }
+}
+
+base Angle {
+    field angle integer {
+        label   "Yaw"
+        default 0
+        help    "Facing direction in degrees (0 = +X / east, 90 = +Y / north)."
+    }
+}
+
+base PlayerHull {
+    size        -16 -16 -36 16 16 36
+}
+
+base Team {
+    field team choices {
+        label   "Team"
+        default 0
+        choice 0 "Both teams"
+        choice 1 "Ashen Covenant (attackers)"
+        choice 2 "Lantern Wardens (defenders)"
+    }
+}
+
+base MoverSounds {
+    field sounds choices {
+        label   "Sounds"
+        default 0
+        choice 0 "Silent"
+        choice 1 "Stone grind"
+        choice 2 "Metal chains (portcullis)"
+        choice 3 "Wooden creak"
+        choice 4 "Arcane hum"
+    }
+}
+
+base LightStyle {
+    field style choices {
+        label   "Light style"
+        default 0
+        help    "Animated brightness pattern (content/defs/lightstyles.gdf). Lights with a targetname get a switchable style 32-63 automatically."
+        choice 0 "Normal"
+        choice 1 "Torch flicker"
+        choice 2 "Slow pulse"
+        choice 3 "Fast pulse"
+        choice 4 "Candle"
+        choice 5 "Fluorescent buzz"
+        choice 6 "Strobe"
+        choice 7 "Gentle breathe"
+        choice 8 "Lantern sway"
+        choice 9 "Flicker out"
+        choice 10 "Arcane throb"
+        choice 11 "Storm flash"
+    }
+}
+
+base LightBase {
+    base        Targetname LightStyle
+    field light integer {
+        label   "Brightness"
+        default 300
+        help    "Light intensity (ericw-tools units; about 2x the luxel value at the light)."
+    }
+    field _color color255 {
+        label   "Colour"
+        default "255 255 255"
+        help    "Light colour, 0-255 per channel."
+    }
+    field wait float {
+        label   "Fade distance scale"
+        default "1"
+        help    "Below 1 the light reaches further, above 1 it fades faster."
+    }
+    field delay choices {
+        label   "Falloff"
+        default 0
+        choice 0 "Linear"
+        choice 1 "Inverse distance (1/x)"
+        choice 2 "Inverse square (1/x^2)"
+        choice 3 "None (infinite range)"
+        choice 5 "Inverse square, softened"
+    }
+    field _falloff integer {
+        label   "Linear falloff distance"
+        default 0
+        help    "Distance at which a linear light reaches zero (0 = use the brightness value)."
+    }
+    field _deviance float {
+        label   "Soft shadow radius"
+        default "0"
+        help    "Jitter the light over this radius for soft shadows (ericw-tools)."
+    }
+    field _samples integer {
+        label   "Soft shadow samples"
+        default 16
+        help    "Samples used with _deviance."
+    }
+    flag 1 "Start off (switchable lights only)"
+}
+
+section "World"
+
+class worldspawn solid {
+    field mapversion integer {
+        label   "Map format version"
+        help    "Written by TrenchBroom (220 = Valve)."
+        hidden  true
+    }
+    help        "World"
+    field message string {
+        label   "Map title"
+    }
+    field _minlight integer {
+        label   "Minimum light"
+        default 32
+        help    "Light floor for every surface (ericw units; 32 gives the 12% floor of Â§14.3)."
+    }
+    field _minlight_color color255 {
+        label   "Minimum light colour"
+        default "255 255 255"
+    }
+    field _bouncescale float {
+        label   "Be."
+    }
+    field radius integer {
+        label   "Radius"
+        default 512
+        help    "Audible distance in units."
+    }
+    field pitch integer {
+        label   "Pitch (%)"
+        default 1
+0 0   }
+    flag 1 "Start silent"
+    flag 2 "Play once (not looped)"
+}
+
+class prop_static point {
+    size        -16 -16 0 16 16 32
+    color       200 200 200
+    editor_model "{ \"path\": model, \"skin\": skin, \"scale\": modelscale }"
+    help        "Static model, baked into the world (lit by the light grid)."
+    field model studio {
+        label   "Model"
+        default ""
+        help    "Model path under models/, e.g. models/props/barrel.gltf."
+    }
+    field angles string {
+   ÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆ     label   "Pitch yaw roll"
+        default "0 0 0"
+    }
+    field modelscale float {
+        label   "Scale"
+        default "1"
+    }
+    field skin integer {
+        label   "Skin"
+        default 0
+    }
+    field solid choices {
+        label   "Collision"
+        default 1
+        choice 0N" ot solid"
+        choce 1 "Bounding box"
+        choice 2 "Model hull"
+    }
+}

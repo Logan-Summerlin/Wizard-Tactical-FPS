@@ -1,0 +1,22 @@
+schema 1
+base B {
+    field targetname target_source { labass thing poinault 0
+       •rget_[m
+
+%%ENTITIES%%
+{
+"classnathing"
+"origin" "1 2 3"
+"targetname" "a"
+"t" "a"
+"n" "12"
+"c" "x"
+"s" "sprites/x"
+"spawnflags" "3"
+}
+{
+"classname" "B"
+}
+{
+"n" "q"
+}

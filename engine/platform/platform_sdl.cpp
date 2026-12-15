@@ -63,6 +63,8 @@ struct PlatformState {
     // focus-loss key releases) wait here and are returned before polling SDL.
     RingBuffer<Event, 512> pending;
     char user_dir_override[1024] = {};
+    char app_name[64] = {};       // "" = kPlatformDefaultAppName
+    char user_dir_name[64] = {};  // "" = kPlatformDefaultAppName
 };
 
 PlatformState& state() {
@@ -348,7 +350,7 @@ bool copy_path_without_trailing_separator(const char* path, char* out, usize cap
 bool platform_init() {
     PlatformState& s = state();
     if (s.initialized) return true;
-    SDL_SetHint(SDL_HINT_APP_NAME, "Spellstrike");
+    SDL_SetHint(SDL_HINT_APP_NAME, platform_app_name());
     SDL_SetHint(SDL_HINT_TIMER_RESOLUTION, "1");  // 1 ms sleeps on Windows (fps_max limiter)
     // Keep the window when alt-tabbing out of fullscreen (competitive players
     // tab out between rounds); the OS still minimises exclusive modes when needed.
@@ -435,7 +437,7 @@ bool window_create(const WindowDesc& desc) {
     // no multisampled visual for the default framebuffer).
     for (int attempt = 0; attempt < 2; ++attempt) {
         backend_before_create(desc, msaa);
-        SDL_Window* window = SDL_CreateWindow(desc.title ? desc.title : "Spellstrike", width, height, flags);
+        SDL_Window* window = SDL_CreateWindow(desc.title ? desc.title : platform_app_name(), width, height, flags);
         if (!window) {
             if (msaa > 1) {
                 log_warn("platform: no %dx MSAA window (%s); retrying without MSAA", msaa, SDL_GetError());
@@ -676,12 +678,32 @@ bool clipboard_set(const char* text) {
 // Paths and dialogs
 // ---------------------------------------------------------------------------
 
+void platform_set_app_name(const char* name) {
+    PlatformState& s = state();
+    str_copy(s.app_name, sizeof(s.app_name), name ? name : "");
+    if (s.initialized) SDL_SetHint(SDL_HINT_APP_NAME, platform_app_name());
+}
+
+const char* platform_app_name() {
+    const PlatformState& s = state();
+    return s.app_name[0] ? s.app_name : kPlatformDefaultAppName;
+}
+
+void platform_set_user_dir_name(const char* name) {
+    str_copy(state().user_dir_name, sizeof(state().user_dir_name), name ? name : "");
+}
+
+const char* platform_user_dir_name() {
+    const PlatformState& s = state();
+    return s.user_dir_name[0] ? s.user_dir_name : kPlatformDefaultAppName;
+}
+
 bool platform_user_dir(char* out, usize cap) {
     if (!out || cap == 0) return false;
     out[0] = '\0';
     PlatformState& s = state();
     if (s.user_dir_override[0]) return copy_path_without_trailing_separator(s.user_dir_override, out, cap);
-    char* pref = SDL_GetPrefPath("", "Spellstrike");
+    char* pref = SDL_GetPrefPath("", platform_user_dir_name());
     if (!pref) {
         log_warn("platform: SDL_GetPrefPath failed: %s", SDL_GetError());
         return false;
@@ -704,7 +726,7 @@ bool platform_exe_dir(char* out, usize cap) {
 }
 
 void platform_message_box(const char* title, const char* message) {
-    const char* t = title ? title : "Spellstrike";
+    const char* t = title ? title : platform_app_name();
     const char* m = message ? message : "";
     std::fprintf(stderr, "%s: %s\n", t, m);
     SDL_Window* window = platform_detail::window_state().window;
