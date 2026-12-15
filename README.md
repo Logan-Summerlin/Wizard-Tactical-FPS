@@ -17,6 +17,11 @@ server with prediction, HUD, Fireball and Stormcaller, bots, demos and
 `timedemo`). Gate measurements on the hardware lab are still to come. The
 newest report is in [docs/status/](docs/status/).
 
+From here the roadmap builds the game on the engine: engine and tool work is
+added only when a game feature of the current phase needs it, in a form any
+game could use ([PROJECT_PLAN §19](docs/PROJECT_PLAN.md#19-production-roadmap),
+[ADR-0018](docs/adr/ADR-0018-roadmap-scope.md)).
+
 ## New to the code?
 
 1. Build and run it: [BUILDING.md](BUILDING.md).

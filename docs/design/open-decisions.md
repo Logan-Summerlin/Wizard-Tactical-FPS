@@ -37,6 +37,10 @@ Phase 1, 120 days; Phase 2, 90 days; Phase 3 and 4, 150 days each):
 | D-8 | Voice chat | Open | Recommendation: in-house Opus (cross-store, server-moderated) | Network and server engineer | Phase 4 |
 | **D-9** | **Open-source the engine** | **DECIDED** (2026-12-14) | **Closed engine, open modding SDK; revisit after launch** | Technical director, producer | Phase 0 gate |
 | D-10 | Final title and faction names | Open | Naming exercise plus a trademark search on the shortlist | Producer (with legal counsel) | End of Phase 3 |
+| **D-30** | **Map compiler** (plan §23 #11) | **DECIDED** (2026-12-15), [ADR-0018](../adr/ADR-0018-roadmap-scope.md) | **Keep the ericw-tools bridge; no native compiler is scheduled.** It returns if a needed lighting or visibility feature cannot be produced, a full compile of a launch map exceeds 10 minutes, or ericw-tools can no longer be given to modders | Technical director, tools engineer | Decided |
+| D-31 | Menu layout (plan §23 #12) | Open, leaning to the recommendation | Anchor layout as in the HUD; the Clay library only if a menu needs flow layout | UI/UX designer, client engineer | Phase 2 |
+| D-32 | Server list and accounts (plan §23 #13) | Open, leaning to the recommendation | Store platform services; a master server or back end of our own only where the game ships without them, in a separate repository | Producer, network engineer | Phase 4 |
+| D-33 | In-game tuning editor, the Spell Workbench (plan §23 #14) | Open | Definition reload and the generated design reports first; decide from playtest tuning experience | Game designer, tools engineer | Phase 2 gate |
 
 ### D-2 record: hybrid archetypes with a Classic rule set
 
@@ -103,6 +107,12 @@ Phase 1, 120 days; Phase 2, 90 days; Phase 3 and 4, 150 days each):
 
 The plan is the lead's document. Status of the requested edits:
 
+* **Plan v0.2 (2026-12-15):** the lead asked for the plan to follow the
+  repository's current direction. It now states the engine/game boundary
+  (§5.11), scope rules for every phase (§19.0), what is built today (§19.1),
+  engine work per phase with the game need that pulls it, and a list of what
+  is not scheduled (§19.4). Decision record: ADR-0018; new entries D-30 to
+  D-33 above.
 * **Applied (2026-12-14):** §1 key decisions, §3.1 GPU row, §4.2, §4.4 (sokol
   row), §4.5, §5.10 (`shaders/` comment), §21 risk 4 and §23 #4 now say
   "OpenGL 4.1 core" and "GLSL 4.10" (D-23).

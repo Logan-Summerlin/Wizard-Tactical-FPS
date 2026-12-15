@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted |
+| **Status** | Accepted; the Phase 3 step "the native `grimc` replaces the bridge" is superseded by [ADR-0018](ADR-0018-roadmap-scope.md) (2026-12-15) |
 | **Date** | 2026-12-14 |
 | **Deciders** | Technical director, rendering engineer, tools engineer, level design lead |
 | **Supersedes** | — |

@@ -1,7 +1,7 @@
 # SPELLSTRIKE — Comprehensive Project Plan
 
-> **Working title:** SPELLSTRIKE · **Engine codename:** Grimoire · **Genre:** 5v5 round-based tactical FPS, medieval fantasy, magic-first
-> **Document status:** Draft v0.1 for review · **Date:** December 2026
+> **Working title:** SPELLSTRIKE · **Engine:** Grimoire (general-purpose; SPELLSTRIKE is its first game) · **Genre:** 5v5 round-based tactical FPS, medieval fantasy, magic-first
+> **Document status:** v0.2 · **Date:** December 2026. Revised on 2026-12-15 for the repository's current direction: third-party code through vcpkg (ADR-0015), a general-purpose engine (ADR-0016), one coding guide (ADR-0017) and scope rules for this roadmap (ADR-0018). What is built today is in [§19.1](#191-phases).
 >
 > Every name in this document (game, engine, factions, spells, maps) is a placeholder. Every number (prices, damage, timings, budgets) is an initial tuning target to be validated in playtests and on reference hardware, not a final value.
 
@@ -48,15 +48,18 @@ Movement follows the GoldSrc and Quake lineage: air strafing, strafe-jumping, cr
 
 The game runs on a custom engine, **Grimoire**. Grimoire deliberately caps its feature set at what a high-end PC engine could do around 2001: brush-built BSP worlds, PVS visibility, radiosity lightmaps, animated light styles, colored dynamic lights, sprite and beam effects, detail textures and cube-map reflections. Engineering practices are modern: data-oriented C++, automated tests, profiling and CI. This feature ceiling is what produces the look of *Counter-Strike 1.6*, *Half-Life*, *Quake II* and *Halo: Combat Evolved*, and it is also what lets a full 5v5 match run at **60+ FPS on a 2 GB RAM laptop with integrated graphics**.
 
+Grimoire is a **general-purpose engine**, and SPELLSTRIKE is the first game built on it ([ADR-0016](adr/ADR-0016-general-purpose-engine.md)). The engine names no game and knows no spell, team or round. Everything that makes this game SPELLSTRIKE lives in the game's own code (`game/`, `apps/`) and data (`content/`). The roadmap builds the game on the engine: it adds to the engine only what the game needs next and another game could use unchanged, and it adds nothing ahead of need ([§5.11](#511-the-enginegame-boundary), [§19.0](#190-scope-rules-for-every-phase)).
+
 ### Key decisions at a glance
 
 | Area | Decision | Short rationale |
 |---|---|---|
 | **Programming language** | **C++20**, restricted "engine subset" (no exceptions or RTTI at runtime, explicit memory) | Best performance and memory control, the ecosystem every library we need is written for, best debuggers and profilers, largest hiring pool. See [§4](#4-programming-language-and-technology-stack). |
-| Engine | Custom **Grimoire** engine, not Unreal, Unity or Godot | Exact fit for BSP/lightmap rendering and competitive netcode, and a footprint small enough for 2 GB machines. |
+| Engine | Custom **Grimoire** engine, not Unreal, Unity or Godot; **general-purpose**, with SPELLSTRIKE as its first game | Exact fit for BSP/lightmap rendering and competitive netcode, and a footprint small enough for 2 GB machines. The engine/game boundary is checked by tools ([§5.11](#511-the-enginegame-boundary)). |
+| **Scope** | Each phase builds the game. Engine and tool work is pulled by a game need of that phase, in a form any game could use; nothing is added before its first use | Keeps the codebase small and the engine reusable ([§19.0](#190-scope-rules-for-every-phase), [ADR-0018](adr/ADR-0018-roadmap-scope.md)). |
 | Platform layer | **SDL3** | Windowing, raw mouse input, gamepads, threads. Mature, zlib license. |
 | Graphics API | **sokol_gfx**: Direct3D 11 on Windows, OpenGL 4.1 core on Linux, Metal on macOS later. GLSL shaders cross-compiled with **sokol-shdc** | D3D11 has the most robust Intel/AMD integrated-GPU drivers on Windows; GL 4.1 core covers Linux and Steam Deck ([ADR-0004](adr/ADR-0004-sokol-gfx-rhi.md), D-23). |
-| World format | Brush-based **BSP + PVS + baked radiosity lightmaps**, authored in **TrenchBroom** | The defining technique of the target era. Doubles as an anti-wallhack relevancy structure for netcode. |
+| World format | Brush-based **BSP + PVS + baked radiosity lightmaps**, authored in **TrenchBroom**, compiled by `grimc` through the external **ericw-tools** | The defining technique of the target era. Doubles as an anti-wallhack relevancy structure for netcode. |
 | Netcode | Authoritative dedicated servers, **64 Hz tick**, Quake 3/Source-style delta snapshots, client prediction, lag compensation, server-side fog-of-war | Proven competitive-shooter model. |
 | Transport | **Valve GameNetworkingSockets** (BSD-3) behind an abstraction; **ENet** during prototyping | Encryption, reliability and optional Steam Datagram Relay. |
 | Audio | **miniaudio** plus a custom spatializer with BSP occlusion | Small, public-domain/MIT-0, fast. |
@@ -103,6 +106,7 @@ The game runs on a custom engine, **Grimoire**. Grimoire deliberately caps its f
 - Console ports and cross-play (the architecture keeps the door open; see the language choice).
 - User scripting on competitive servers.
 - Mobile.
+- Engine or tool features that no phase of this game needs: a second game, a generic gameplay framework, a level editor of our own, a scripting VM. The engine stays general so that these remain possible; this plan builds none of them ([§19.0](#190-scope-rules-for-every-phase)).
 
 ---
 
@@ -188,7 +192,7 @@ Target: **≤ 8 ms on the main thread**, which leaves headroom on a 2-core CPU f
 
 | Item | Value |
 |---|---|
-| Server tick rate | 64 Hz (128 Hz option for LAN and tournaments) |
+| Server tick rate | 64 Hz. The tick rate is a project setting in the manifest, so a 128 Hz option for LAN and tournaments needs no engine change; it is offered only if organisers ask for it |
 | Snapshot rate / command rate | 64/s each; each command packet carries the last 3 commands for loss resilience |
 | Downstream per client | 15–40 KB/s typical, `rate` cap 96 KB/s |
 | Upstream per client | ~6–8 KB/s |
@@ -228,7 +232,7 @@ Weighted 1–5 scores (5 is best) against the requirements of this specific proj
 
 **Decision: C++20, used as a restricted "engine subset."**
 
-- **Ecosystem fit.** Every library on our list (SDL3, sokol, miniaudio, GameNetworkingSockets, Recast/Detour, Embree, Tracy, Dear ImGui) is native C or C++. Nearly all public material on BSP renderers, Quake-family movement and Source-style netcode is in C or C++.
+- **Ecosystem fit.** Every library on our list (SDL3, sokol, miniaudio, GameNetworkingSockets, Recast/Detour, Tracy) is native C or C++. Nearly all public material on BSP renderers, Quake-family movement and Source-style netcode is in C or C++.
 - **Footprint.** No garbage collector and no runtime, so there are no GC hitches in a competitive shooter, and the 640 MB ceiling can be met.
 - **Tooling.** Visual Studio, RenderDoc, Tracy, PIX, perf, sanitizers and libFuzzer are all first-class.
 - **Reach.** Every console SDK is C++, so a later port stays possible.
@@ -247,10 +251,10 @@ Why not the runners-up:
 | Language | Use |
 |---|---|
 | **GLSL 4.10** | All shaders. Cross-compiled by sokol-shdc to HLSL 5 (D3D11), GLSL 4.10 and MSL. |
-| **Python 3** | Build and asset scripts, the Blender add-on (export presets, hitbox authoring), CI glue. |
+| **Python 3** | Build and asset scripts, design calculators (`tools/design`), CI checks (`tools/ci`, `tools/dev.py`). |
 | **GDF** (Grimoire Definition Format) | A KeyValues/SJSON-style text format for spells, items, archetypes, materials, effects and game-mode rules. Hot-reloadable. |
-| **Go** (optional) | Back-end web services (master server, matchmaking, stats) from Phase 4. |
-| **Luau** (post-launch, optional) | Sandboxed scripting for community game modes on non-competitive servers. |
+| **Go** (optional) | Back-end web services (master server, matchmaking, stats) from Phase 4, in a **separate repository**, and only where the store platform's own services do not cover the need ([§8.10](#810-server-infrastructure)). |
+| **Luau** (post-launch idea) | Sandboxed scripting for community game modes on non-competitive servers. **Not part of this plan:** no scripting VM is built before 1.0 (ADR-0010, ADR-0016). |
 
 ### 4.3 Build versus buy: why a custom engine
 
@@ -268,29 +272,32 @@ The period aesthetic is a **scope reducer**: we are building a 2001-class engine
 
 All runtime dependencies use permissive licenses (no GPL linkage), so commercial distribution stays open.
 
-| Library | Purpose | License | Used in |
-|---|---|---|---|
-| SDL3 | Window, raw mouse, keyboard, gamepad, threads, timers | zlib | Client |
-| sokol_gfx + sokol-shdc | Thin graphics API (D3D11, GL 4.1 core, Metal) and shader cross-compiler | zlib | Client, tools |
-| miniaudio | Audio device, mixing, resampling, decoding | Public domain / MIT-0 | Client |
-| Opus | Voice chat codec | BSD-3 | Client, server relay |
-| GameNetworkingSockets | Encrypted reliable and unreliable UDP; Steam Datagram Relay when on Steam | BSD-3 | Client, server |
-| ENet | Simple UDP channels during Phases 0–2 only | MIT | Prototype |
-| LZ4 / zstd | Pak compression (LZ4 at runtime, zstd for downloads and patches) | BSD-2 / BSD-3 | All |
-| xxHash | Asset IDs, checksums | BSD-2 | All |
-| Recast / Detour | Navmesh generation and pathfinding for minions and bots | zlib | Tools, server |
-| stb_image, stb_truetype, stb_vorbis | Image decoding (tools), font rasterization, Ogg decoding | Public domain / MIT | Tools, client |
-| cgltf | glTF 2.0 import | MIT | Tools |
-| meshoptimizer | Vertex cache optimization, quantization | MIT | Tools |
-| bc7enc_rdo / rgbcx | BC1/BC3/BC4 texture compression | MIT / public domain | Tools |
-| Embree | Ray tracing for the lightmap baker | Apache-2.0 | Tools only |
-| Dear ImGui | Developer tools and debug UI | MIT | Dev builds |
-| Tracy | Frame profiler | BSD-3 | Dev builds |
-| Clay | UI layout for menus | zlib | Client |
-| doctest | Unit tests | MIT | Tests |
-| Steamworks SDK | Distribution, auth, relay, Workshop | Proprietary (free) | Release |
-| *TrenchBroom* | Level editor (external application) | GPL-3, used as a separate tool, never linked | Content |
-| *ericw-tools* | Phase 1 bridge compiler for Quake-format BSP while our compiler is built | GPL, run as a separate process, never linked | Content (temporary) |
+**A library is added in the change that first uses it, never in advance** ([§19.0](#190-scope-rules-for-every-phase), rule 4; [ADR-0015](adr/ADR-0015-vcpkg-dependencies.md) says how). The Status column says where each one stands; `third_party/VERSIONS.md` has the pinned versions of the ones in use.
+
+| Library | Purpose | License | Used in | Status |
+|---|---|---|---|---|
+| SDL3 | Window, raw mouse, keyboard, gamepad, threads, timers | zlib | Client | In use |
+| sokol_gfx + sokol-shdc | Thin graphics API (D3D11, GL 4.1 core, Metal) and shader cross-compiler | zlib | Client, tools | In use |
+| miniaudio | Audio device, mixing, resampling, decoding | Public domain / MIT-0 | Client | In use |
+| ENet | Plain UDP channels for LAN, lab and internal play | MIT | Client, server | In use; replaced by GameNetworkingSockets for internet play |
+| LZ4 | Pack compression at runtime | BSD-2 | All | In use |
+| xxHash | Asset IDs, checksums | BSD-2 | All | In use |
+| stb_image, stb_truetype, stb_vorbis | Image decoding (tools), font rasterization, Ogg decoding | Public domain / MIT | Tools, client | In use |
+| cgltf | glTF 2.0 import | MIT | Tools | In use |
+| meshoptimizer | Vertex cache optimization, quantization | MIT | Tools | In use |
+| bc7enc_rdo / rgbcx | BC1/BC3/BC4 texture compression | MIT / public domain | Tools | In use |
+| Tracy | Frame profiler | BSD-3 | Dev builds | In use |
+| doctest | Unit tests | MIT | Tests | In use |
+| GameNetworkingSockets | Encrypted reliable and unreliable UDP; Steam Datagram Relay when on Steam | BSD-3 | Client, server | Planned: before the first internet playtest (Phase 2, ADR-0008) |
+| Recast / Detour | Navmesh generation and pathfinding for minions and bots | zlib | Tools, server | Planned: with the first minion (Phase 3) |
+| Opus | Voice chat codec | BSD-3 | Client, server relay | Planned: Phase 4, only if open decision 8 chooses in-house voice |
+| Steamworks SDK | Distribution, auth, relay, Workshop | Proprietary (free) | Release | Planned: Phase 5 |
+| Clay | UI layout for menus | zlib | Client | Only if a menu needs flow layout that the HUD's anchor layout cannot express ([§13.4](#134-technology)) |
+| Dear ImGui | Developer tools and debug UI | MIT | Dev builds | Only with the first in-game developer tool that the console and hot reload cannot replace ([§10.6](#106-tooling)) |
+| zstd | Compression of downloads and patches | BSD-3 | Tools, patcher | Only if patches are delivered outside a store platform |
+| Embree | Ray tracing for a native lightmap baker | Apache-2.0 | Tools only | Not scheduled: the native map compiler is deferred ([§14.5](#145-map-build-pipeline), ADR-0018) |
+| *TrenchBroom* | Level editor (external application) | GPL-3, used as a separate tool, never linked | Content | In use |
+| *ericw-tools* | The BSP, visibility and light compilers that `grimc` drives | GPL, run as a separate process, never linked | Content | In use |
 
 ### 4.5 Graphics API strategy
 
@@ -300,14 +307,17 @@ All runtime dependencies use permissive licenses (no GPL linkage), so commercial
 
 ### 4.6 C++ coding standard (summary)
 
-- **C++20** on MSVC 2022, Clang 17+ and GCC 13+. Builds use **CMake**; third-party libraries come from **vcpkg** in manifest mode, pinned to exact versions (`vcpkg.json`, `third_party/VERSIONS.md`; ADR-0015 replaced the original vendoring in `third_party/`).
+The binding standard is the [coding guide](design/coding-guide.md) ([ADR-0017](adr/ADR-0017-coding-guide.md)); this is its summary.
+
+- **Correct, then clear, then simple, then fast.** One job per function (clang-tidy rejects more than 150 lines or a cognitive complexity above 100), one definition of every constant, format and rule, and no code, option or dependency before something uses it.
+- **C++20** on MSVC 2022, Clang 18 and GCC 13. Builds use **CMake**; third-party libraries come from **vcpkg** in manifest mode, pinned to exact versions (`vcpkg.json`, `third_party/VERSIONS.md`; ADR-0015 replaced the original vendoring in `third_party/`).
 - **No exceptions and no RTTI** in runtime code (`-fno-exceptions -fno-rtti`). Errors are return values or `Result<T>`.
 - **No heap allocation in steady-state frames.** Engine containers (`FixedArray`, `Span`, `Pool<T>`, `HandleMap`, `StringId`) take explicit allocators. A debug allocator hook counts per-frame allocations and asserts on any.
 - **Data-oriented, POD-first.** Virtual functions only at module seams (RHI, transport, filesystem backends).
 - **Shared simulation code** (`game/shared`) must be deterministic given its inputs: no globals, no wall-clock reads, only seeded RNG streams keyed by `(tick, entity)`, `-ffp-contract=off` / `/fp:precise`, and never `-ffast-math`. Exact cross-platform bit-equality is *not* required, because the server is authoritative. Consistency just keeps prediction errors near zero.
 - **STL is allowed in tools**, and restricted in runtime hot paths.
-- clang-format, clang-tidy, warnings as errors. Every new module needs unit tests and a design note.
-- Architecture Decision Records (ADRs) live in `docs/adr/`. This plan's major choices become ADR-0001 through ADR-0013 in Phase 0 (content formats got their own record).
+- clang-format, clang-tidy, warnings as errors. Every new module needs unit tests and a design note. The Definition of Done is in [quality.md](design/quality.md) (ADR-0014).
+- Architecture Decision Records (ADRs) live in `docs/adr/`. This plan's major choices became ADR-0001 through ADR-0013 in Phase 0 (content formats got their own record). Later decisions: quality gates (0014), vcpkg (0015), the general-purpose engine (0016), the coding guide (0017) and this roadmap's scope rules (0018).
 
 ---
 
@@ -321,71 +331,88 @@ All runtime dependencies use permissive licenses (no GPL linkage), so commercial
 4. **Fixed-tick simulation, variable-rate rendering.** Simulation runs at 64 Hz on both sides. Rendering and mouse look run as fast as the hardware allows.
 5. **Budgets are code.** Memory, frame time and content limits are asserted in dev builds and checked in CI.
 6. **Everything tunable without recompiling:** cvars for engine and rules, GDF files for content.
+7. **A general-purpose engine with one production game.** `engine/` names no game and holds no game rule. SPELLSTRIKE is everything in `game/`, `apps/` and `content/`. A second, small project (`examples/sandbox`) is built on the engine alone and played to the end in CI, which tests the boundary on every commit ([§5.11](#511-the-enginegame-boundary), ADR-0016).
+8. **Pulled, not pushed.** A module, tool, option or library enters the tree in the change that first uses it. The roadmap schedules game features, and engine work follows from them ([§19.0](#190-scope-rules-for-every-phase)).
+9. **The smallest codebase that does the job.** Data before code, an existing module before a new one, an existing library before our own implementation, and code that nothing calls is deleted ([coding guide](design/coding-guide.md) §4 and §5).
 
 ### 5.2 Module map
+
+The map shows the tree as it is today. A dashed box or arrow is planned and does not exist yet. [architecture.md](design/architecture.md) has the exact dependency graph and is the working contract.
 
 ```mermaid
 flowchart TB
     subgraph Executables
         CL["spellstrike (client + listen server)"]
         DS["spellstrike_ds (headless dedicated server)"]
-        TL["tools: grimc, texc, modelc, sndc, pakc"]
+        SB["grim_sandbox (examples/sandbox: a second project, engine only)"]
+        TL["tools: grimc, texc, modelc, pakc, defc"]
     end
-    subgraph Game
-        GC["game/client: prediction, interpolation, view, HUD, effects"]
-        GSV["game/server: rules, economy, lag comp, relevancy, AI, bots"]
+    subgraph Game["Game: SPELLSTRIKE"]
+        GC["game/client: view, HUD, effects, input, demos"]
+        GCN["game/client_net: prediction, interpolation (no rendering)"]
+        GSV["game/server: rules, economy, lag compensation, relevancy, bots"]
         GSH["game/shared: pmove, spells, entities, damage, netfields"]
     end
-    subgraph Engine
-        CORE["core: memory, containers, math, cvars, console, jobs"]
-        PLAT["platform: SDL3 window, input, threads"]
+    subgraph Engine["Engine: Grimoire (names no game)"]
+        CORE["core: memory, containers, math, cvars, console, GDF, jobs"]
+        FMT["formats: on-disk layouts shared with the tools"]
         FS["fs: virtual filesystem, .gpk packs"]
+        BSP["bsp: map loading, PVS, light grid"]
+        COLL["collision: brush traces, hulls, hitboxes"]
+        ANIM["anim: skeletal sampling, blending"]
+        NET["net: transports, channels, fake lag and loss"]
+        PLAT["platform: SDL3 window, input"]
         REND["render: sokol_gfx RHI, world, models, effects, 2D"]
         AUD["audio: miniaudio mixer, 3D, occlusion"]
-        NET["net: transport, bitstreams, snapshots, delta codec"]
-        COLL["collision: brush traces, hulls, hitboxes"]
-        ANIM["anim: skeletal sampling, blending, hitbox poses"]
-        NAV["nav: Detour navmesh queries"]
+        NAV["nav: navmesh queries (planned, Phase 3)"]
     end
     CL --> GC
-    CL --> GSV
+    GC --> GCN
+    GC --> GSV
     DS --> GSV
-    GC --> GSH
+    GCN --> GSH
     GSV --> GSH
     GC --> REND
     GC --> AUD
-    GC --> NET
+    GCN --> NET
     GSV --> NET
-    GSV --> NAV
+    GSV -.-> NAV
+    GSH --> BSP
     GSH --> COLL
     GSH --> ANIM
-    GSH --> CORE
     REND --> PLAT
-    REND --> FS
-    AUD --> FS
-    NET --> CORE
+    SB --> BSP
+    SB --> COLL
+    TL --> BSP
+    TL --> FMT
+    BSP --> CORE
     COLL --> CORE
-    TL --> CORE
-    TL --> FS
+    NET --> CORE
+    FS --> CORE
+    style NAV stroke-dasharray: 5 5
 ```
 
 | Module | Responsibility | Key dependencies |
 |---|---|---|
-| `engine/core` | Arenas and pools, containers, SSE math, `StringId`, logging, cvars, console and command buffer, job system, profiling hooks, time | — |
-| `engine/platform` | Window, raw mouse input, keyboard, gamepad, clipboard, user paths, threads, high-resolution timer | SDL3 |
-| `engine/fs` | Virtual filesystem, search paths, `.gpk` packs, file watching for hot reload (dev builds) | LZ4, zstd, xxHash |
-| `engine/render` | RHI wrapper with budget tracking; world, model, sprite, particle, beam, decal and sky renderers; 2D batcher; fonts | sokol_gfx |
-| `engine/audio` | Mixer, voice management, 3D spatialization, occlusion, streaming, VoIP playback | miniaudio, Opus |
-| `engine/net` | Transport abstraction (GameNetworkingSockets, ENet, loopback), bitstreams, channels, netfield delta codec, clock sync, fake lag/loss | GNS / ENet |
+| `engine/core` | Arenas and pools, containers, math, `StringId`, logging, cvars, console and command buffer, the GDF parser, the project manifest and the entity schema, bitstreams, RNG, job system, profiling hooks, time | Tracy (profiling builds) |
+| `engine/formats` | The on-disk layouts that tools write and the runtime reads: `.gbsp`, `.gpk`, `.gtex`, `.gmdl`. Headers only | — |
+| `engine/fs` | Virtual filesystem, search paths, `.gpk` packs | LZ4, xxHash |
+| `engine/bsp` | `.gbsp` loading, leaf lookup, PVS, the entity lump, light grid queries | — |
 | `engine/collision` | Brush-model traces (point, ray, AABB sweep), point contents, movers, hitbox (OBB) raycasts | — |
 | `engine/anim` | Skeletal sampling, blending, upper/lower body layering, attachments, hitbox transforms | — |
-| `engine/nav` | Navmesh loading, path queries, steering helpers | Detour |
-| `game/shared` | Player movement (pmove), entity definitions, spell effect primitives, status effects, damage model, netfield declarations | core, collision, anim |
-| `game/server` | Authoritative tick loop, Sunder rules and economy, lag compensation, relevancy and fog-of-war, minion AI, bots, rcon and admin, server demos | shared, net, nav |
-| `game/client` | Prediction and reconciliation, interpolation, camera and viewmodel, effects, HUD, menus, sound events, demo playback | shared, render, audio, net |
-| `tools/*` | `grimc` (maps), `texc`, `modelc`, `sndc`, `pakc`, GDF validator | core, fs, plus Embree, Recast, cgltf, meshoptimizer, bc7enc |
+| `engine/net` | Transport abstraction (loopback, ENet; GameNetworkingSockets planned for Phase 2), channels, clock sync, fake lag and loss | ENet |
+| `engine/platform` | Window, raw mouse input, keyboard, clipboard, user paths. Gamepads are added with the first game feature that reads one | SDL3 |
+| `engine/render` | RHI wrapper with budget tracking; world, model, sprite, particle, beam, decal and sky renderers; 2D batcher; fonts | sokol_gfx |
+| `engine/audio` | Mixer, voice management, 3D spatialization, occlusion, streaming. Voice-chat playback is added only if open decision 8 chooses in-house voice | miniaudio |
+| `engine/nav` *(planned, Phase 3)* | Navmesh loading and path queries for any game's computer-controlled characters. Created together with the first minion | Detour |
+| `game/shared` | Player movement (pmove), entity definitions, spell effect primitives, status effects, damage model, netfield declarations | core, fs, bsp, collision, anim |
+| `game/server` | Authoritative tick loop, round rules and economy, lag compensation, relevancy, bots, server demos, the network server. Minion AI is added in Phase 3 | shared, net (and nav from Phase 3) |
+| `game/client_net` | Client netcode without rendering: connection, prediction and reconciliation, interpolation. The headless test client uses it | shared, net |
+| `game/client` | Camera and viewmodel, effects, HUD, input, sound events, demo playback, the in-process listen server. Menus are added in Phase 2 | client_net, server, render, audio, platform |
+| `tools/*` | `grimc` (maps), `texc` (textures), `modelc` (models), `pakc` (packs), `defc` (definition files: schema checks, generated editor file and catalogue) | core, fs, bsp, formats; cgltf, meshoptimizer, rgbcx, stb |
+| `examples/sandbox` | A second project that uses only the engine: its own rules, host, manifest, entity schema and map | core, fs, bsp, collision |
 
-**Dependency rules:** `engine/*` never includes `game/*`. `game/shared` never includes render, audio or net. `game/server` never includes render or audio, so the dedicated server binary links neither.
+**Dependency rules:** `engine/*` never includes `game/*` and names no game. `game/shared` never includes render, audio, platform or net. `game/server` and `game/client_net` never include render, audio or platform, so the dedicated server binary links none of them. `examples/*` and the tools use only non-graphical engine modules and never include `game/*` (`movelab`, which runs pmove headless, is the one recorded exception). `tools/ci/check_arch.py` checks every rule on each push; the rules are in `tools/ci/arch_rules.json`.
 
 ### 5.3 Executables and process model
 
@@ -393,7 +420,10 @@ flowchart TB
 |---|---|---|
 | `spellstrike` | Engine, `game/client`, and `game/server` for listen servers | Offline practice with bots runs a real server in-process over a **loopback transport**, so every mode exercises the networked code path. |
 | `spellstrike_ds` | Engine without render or audio, plus `game/server` | Headless on Linux and Windows; ~30 MB binary; ≤ 128 MB RAM per match; one process per match. |
-| `grimc`, `texc`, `modelc`, `sndc`, `pakc` | Tools | Command-line, used by artists, designers and CI. |
+| `grimc`, `texc`, `modelc`, `pakc`, `defc` | Tools | Command-line, used by artists, designers and CI. They take a project's files as arguments and contain nothing about SPELLSTRIKE. |
+| `grim_sandbox` | Engine without render or audio, plus the sandbox example's own rules | Headless. CI compiles its map through the real pipeline and plays it to the end. |
+
+A host executable takes its identity from the project manifest, `content/game.gdf`: display name, version, user directory, tick rate and budget profile ([projects.md](design/projects.md)). The engine code in `spellstrike` and `grim_sandbox` is the same.
 
 ### 5.4 Main loop and timing
 
@@ -496,7 +526,7 @@ NETFIELDS(EntityNetState,
 
 ### 5.8 Filesystem and packages
 
-- **Search path:** `base/` → active mod directory → user directory (`%APPDATA%/Spellstrike`, `~/.local/share/spellstrike`). Later entries override earlier ones, as in Quake and Half-Life.
+- **Search path:** `base/` → active mod directory → user directory (`%APPDATA%/Spellstrike`, `~/.local/share/Spellstrike`; the directory name is the manifest's `user_dir`). Later entries override earlier ones, as in Quake and Half-Life.
 - **`.gpk` packs:** a header, a table of contents sorted by path hash (xxHash64) with offsets, sizes and flags, and LZ4-compressed data chunks. Packs are memory-mapped and read sequentially at load, which suits slow HDD and eMMC storage.
 - **Pure servers (`sv_pure 1`):** the server sends the checksums of its pack manifest, and clients with modified textures, models, sounds or shaders are refused. This blocks the classic see-through-texture and bright-model cheats.
 
@@ -505,41 +535,82 @@ NETFIELDS(EntityNetState,
 The drop-down console (`~`) is a first-class feature, not a debug tool.
 
 - **Cvar flags:** `ARCHIVE` (saved to `config.cfg`), `CHEAT` (needs `sv_cheats 1`), `REPLICATED` (the server pushes the value to clients, used for anything prediction reads such as `sv_gravity` and `sv_airaccelerate`), `USERINFO`, and `COMPETITIVE_LOCKED` (clamped on ranked servers, such as brightness ranges).
-- **Commands:** `bind`, `unbind`, `alias`, `exec`, `connect`, `disconnect`, `map`, `changelevel`, `record`, `stop`, `playdemo`, `timedemo`, `net_graph`, `mem_report`, `screenshot`, `buy <item>`, `drop`, and a built-in `+jumpthrow`, so nobody needs alias tricks for consistent throws.
+- **Commands:** `bind`, `unbind`, `alias`, `exec`, `connect`, `disconnect`, `map`, `changelevel`, `record`, `stop`, `playdemo`, `timedemo`, `net_graph`, `mem_report`, `screenshot`, `buy <item>`, `drop`, and a built-in `+jumpthrow`, so nobody needs alias tricks for consistent throws. The engine provides the console, the cvar and command registries and the generic commands. Game commands (`buy`, `drop`, `+jumpthrow`, the round and economy cvars) are registered by the game's code.
 - Configs load in order: `default.cfg` → `config.cfg` → `autoexec.cfg`. Servers have `server.cfg`, per-mode configs and `mapcycle.txt`.
 - Mouse sensitivity uses the industry-standard yaw of **0.022°/count** (`m_yaw`, `m_pitch`), so players can bring their Quake, CS or Source sensitivity across unchanged.
 
 ### 5.10 Repository layout
 
+The layout today. [architecture.md §1](design/architecture.md#1-repository-layout) lists every directory.
+
 ```text
 Wizard-Tactical-FPS/
-├── CMakeLists.txt
+├── CMakeLists.txt, CMakePresets.json, cmake/, vcpkg.json
 ├── docs/
 │   ├── PROJECT_PLAN.md            (this document)
 │   ├── adr/                       Architecture Decision Records
-│   └── design/                    Per-feature design notes
-├── engine/
-│   ├── core/  platform/  fs/  render/  audio/
-│   ├── net/   collision/ anim/ nav/
-├── game/
+│   ├── design/                    One design note per module, the coding guide
+│   ├── status/                    Status and gate reports
+│   └── glossary.md
+├── engine/                        Grimoire: names no game
+│   ├── core/  formats/  fs/  bsp/  collision/  anim/  net/
+│   └── platform/  render/  audio/                       (client builds only)
+├── game/                          SPELLSTRIKE's code
 │   ├── shared/                    pmove, spells, entities, damage, netfields
-│   ├── server/                    rules, economy, lagcomp, relevancy, ai, bots
-│   └── client/                    prediction, interp, view, hud, ui, fx
+│   ├── server/                    rules, economy, lag compensation, relevancy, bots
+│   ├── client_net/                prediction, interpolation (no rendering)
+│   └── client/                    view, HUD, effects, input, demos
 ├── apps/
 │   ├── spellstrike/               client main
-│   └── spellstrike_ds/            dedicated server main
+│   ├── spellstrike_ds/            dedicated server main
+│   ├── modelview/                 engine tool: model and effect viewer
+│   └── spike_netsim/              netcode test harness
+├── examples/sandbox/              a second project on the engine alone
 ├── tools/
-│   ├── grimc/  texc/  modelc/  sndc/  pakc/
-│   └── blender_addon/
-├── content/                       source assets (Git LFS)
-│   ├── maps/  textures/  models/  sounds/  sprites/
-│   └── defs/                      GDF: spells, items, archetypes, materials, fx
-├── editor/trenchbroom/            game config, FGD entity definitions
+│   ├── grimc/  texc/  modelc/  pakc/  defc/             content compilers
+│   ├── movelab/  design/  content_gen/                  movement lab, design reports, placeholder content
+│   └── ci/, dev.py, build_content.py                    checks and the task runner
+├── content/                       SPELLSTRIKE's source assets
+│   ├── game.gdf                   the project manifest
+│   ├── maps/  textures/  models/  sounds/  sprites/  fonts/  cfg/
+│   └── defs/                      GDF: entities (the schema), items, archetypes, modes, economy, materials, fx
+├── editor/trenchbroom/            game configuration; the FGD is generated from the entity schema
 ├── shaders/                       GLSL 4.10 with sokol-shdc annotations
-├── tests/                         unit, golden movement, net simulation, fuzz
-├── third_party/                   dependency targets, vcpkg overlay ports/triplets, versions and licenses
+├── tests/                         unit, client, golden, replay, render, fuzz, bench
+├── third_party/                   dependency targets, vcpkg overlay ports and triplets, versions and licenses
 └── .github/workflows/             CI
 ```
+
+A directory is created with the first code that lives in it. `engine/nav/` (Phase 3) is the only engine module this plan still adds.
+
+### 5.11 The engine/game boundary
+
+Grimoire is a general-purpose engine and SPELLSTRIKE is one game on it. The roadmap keeps that true with three rules. They apply to every phase and every change.
+
+1. **Game knowledge stays in the game.** A spell, school, archetype, team, round rule, price, item, map-entity class or HUD element is defined in `game/`, `apps/` or `content/`. The engine never names one, never branches on one, and has no cvar, constant, limit or file format that only this game could use.
+2. **The engine gains general capabilities only.** When a game feature needs something the engine lacks, the engine gets the general capability and the game supplies the specifics as data or as game code. An area spell needs fog volumes: the renderer gets fog volumes that take a shape, a color and a density, and the Fog Scroll is a definition file that uses them.
+3. **The engine is not narrowed to fit the game.** The plan never removes or hard-codes an engine capability because SPELLSTRIKE uses only one value of it. A limit that is really this game's choice (64 Hz, 10 players, the minimum-spec budgets) is a project setting in the manifest or a game constant, not an engine constant.
+
+**The test for an engine change:** *would this change still make sense, unchanged, in a game with no spells and no rounds?* If yes, it may go into the engine. If no, it belongs in the game, or it must be split into a general part and a game part.
+
+The table applies the rules to this plan's sections.
+
+| Feature (section) | The engine provides | The game adds |
+|---|---|---|
+| Rendering ([§6](#6-rendering-the-late-90s-look)) | World, model, sprite, particle, beam, decal, sky, fog and 2D renderers; materials; quality presets | Effect and material definitions, school colors, the HUD, the visual-integrity policy for ranked play |
+| Movement ([§7](#7-movement-system)) | Collision traces, hulls, movers | `pmove` and all movement constants (`game/shared`). Another game writes its own controller, as the sandbox does |
+| Networking ([§8](#8-networking)) | Transports, channels, bitstreams, clock sync, fake lag and loss | The protocol, snapshots and netfield tables, prediction, lag compensation, relevancy |
+| Spells and gameplay ([§9](#9-gameplay-design), [§10](#10-spell-system-architecture)) | The GDF parser, hot reload, seeded random streams, deterministic math | Effect primitives, the cast state machine, items, economy, modes, archetypes |
+| AI ([§11](#11-ai-minions-and-bots)) | Navmesh queries (`engine/nav`, Phase 3), traces, PVS | Minion and bot behaviour, tactical knowledge of a map |
+| Audio ([§12](#12-audio)) | Mixer, 3D spatialization, occlusion, streaming, buses | Sound definitions, footstep and cast rules, the mix |
+| UI ([§13](#13-ui-and-hud)) | 2D batcher, fonts, the console, input events | HUD, menus, buy wheel, scoreboard |
+| Maps ([§14](#14-maps-and-level-design)) | `.gbsp` format, loader, PVS, light grid; `grimc` with a project's entity schema and budget profile | The entity classes, the map rules of a tactical shooter, the maps |
+| Tools ([§16](#16-tools-and-content-pipeline)) | Every compiler and checker. They take a project's files as input | Content, definition files, design reports (`tools/design`) |
+| Security ([§17](#17-security-and-anti-cheat)) | Pure-pack checksums, cvar flags, demo recording | Which cvars are locked, what a server validates, relevancy policy |
+
+Three tools keep the boundary: `check_arch.py` (include and link rules, rule `engine-no-game-identity`), the sandbox example in CI (it fails if the engine stops working without `game/`), and `dev.py validate` (one entity schema per project, with the editor file generated from it).
+
+**Shared gameplay code** (a `framework/` or `sdk/` layer between engine and game) is not part of this plan. Gameplay code moves out of `game/` only when a second project needs the same code, and then only the part both use (ADR-0016). Until then a general-looking helper in `game/` stays in `game/`.
 
 ---
 
@@ -604,7 +675,7 @@ The feature ceiling is an aesthetic, performance and scope decision at once. New
 **BSP and PVS.** The map compiler builds a BSP tree from brushes, generates portals, and computes a **Potentially Visible Set** per cluster of leaves (Quake's `vis`). At runtime, the camera leaf's PVS row eliminates most of the map before frustum culling. The **same PVS drives network relevancy** on the server ([§8.8](#88-relevancy-and-anti-wallhack-fog-of-war)), so one precomputation serves both rendering and anti-cheat.
 
 **Lightmaps.**
-- Baked by `grimc` using Embree ray tracing: direct light, sun and sky light, 2–4 radiosity bounces, ambient-occlusion "dirt," and 4× supersampling.
+- Baked by the ericw-tools `light` program, which `grimc` drives ([§14.5](#145-map-build-pipeline)): direct light, sun and sky light, bounced light, ambient-occlusion "dirt," and 4× supersampling.
 - Luxel size 16 units by default (8 for hero areas, 32 for large exterior faces), packed into 1024² atlas pages.
 - Stored as **RGBA8 RGBM** with range 4, which gives period-style overbright highlights near fire and spells without floating-point textures.
 - `r_lightmap_filter 0` gives nearest-filtered "chunky luxel" lighting for the Classic preset.
@@ -989,6 +1060,8 @@ Each tick, for each client, the server decides which entities to send:
 
 This approach, similar to the one Riot published for Valorant, means a wallhack can show at most what is already about to become visible.
 
+Relevancy is a **policy of the game server** (`game/server`). It is written with the engine's general queries (PVS lookup in `engine/bsp`, traces in `engine/collision`). The engine has no notion of teams, reveals or fog spells, and another game on Grimoire writes its own policy or sends everything.
+
 ### 8.9 Bandwidth estimate
 
 | Snapshot component (typical mid-round) | Bytes |
@@ -1006,10 +1079,10 @@ Worst case (a five-way fight with summons and utility): about 900 bytes per snap
 ### 8.10 Server infrastructure
 
 - **One process per match**, single-threaded, `spellstrike_ds +map ashford_keep +exec sunder_comp.cfg`. Linux containers for official servers, plain executables for the community.
-- **Community-first at launch:** a master server for the server browser (heartbeats, queries; clients ping servers directly), plus LAN discovery by broadcast.
-- **Official services (Phase 4–5):** authentication, stats, optional matchmaking with ranked play, and region selection. Built as small Go services, deployed with containers.
+- **Community-first at launch:** direct connect and LAN discovery by broadcast first (Phase 2). The internet server list uses the store platform's server-list service (Phase 5). A master server of our own is built only if the game ships somewhere without such a service.
+- **Official services (Phase 4–5):** authentication, stats, optional matchmaking with ranked play, and region selection. The platform's services are used where they cover the need. Anything beyond them is a small Go service in a **separate repository**, so no back-end code enters this codebase.
 - **Admin:** authenticated rcon, `mapcycle`, per-mode configs, HLDS-style structured logs for stats tools, and **server-side demo recording** of every match for review.
-- **Spectating and broadcast:** the "Seer Relay" fans out a delayed (configurable, default 90 s) snapshot stream to spectators and casters (Phase 4–5).
+- **Spectating and broadcast:** in-game spectating of live matches and demo playback are the baseline. The "Seer Relay", which fans out a delayed (default 90 s) stream to many spectators and casters, replays the server demo stream that already exists. It is built only when an event or community need asks for it (Phase 5 or later).
 
 ### 8.11 Diagnostics
 
@@ -1409,8 +1482,12 @@ flowchart LR
 
 ### 10.6 Tooling
 
-- **Spell Workbench** (ImGui, dev builds): edit any GDF value live in a running listen server; see Arcane Drift pattern plots, spread cones, time-to-kill tables against each ward level, and DPS curves by range; write changes back to GDF.
-- **GDF validator** (in CI): schema checks, reference checks (every referenced sound, effect and model exists), and economy sanity checks (for example, no item's kill reward exceeding its cost by more than a set threshold).
+Tuning uses what exists before anything new is built.
+
+- **Definition files and reload.** Every tunable value is in a GDF file. Phase 2 adds reloading of the definition files on a running listen server (the filesystem already watches files in dev builds), so a designer changes a number and sees it without a restart.
+- **Design reports** (`tools/design`, in CI): time-to-kill tables against each ward level, movement metrics and economy simulations are generated from the same definition files, and CI fails when a generated document is stale.
+- **Definition checks** (in CI): `defc` checks definition files against typed schemas. The entity schema is done; items, effects and materials follow as their files grow (Phase 2). Reference checks make sure every referenced sound, effect and model exists. The schema checker is engine tooling and knows no game. Rules about *this* game's numbers (for example, no item's kill reward exceeding its cost by more than a set threshold) are tests in the game's own test suite.
+- **Spell Workbench** (ImGui, dev builds; *conditional*): an in-game editor with Arcane Drift pattern plots and spread cones. It is built only if playtest tuning with reload and the reports proves too slow, and that is decided at the Phase 2 gate. Until then Dear ImGui is not a dependency.
 
 ---
 
@@ -1423,7 +1500,7 @@ A tiny finite-state machine on the server, thinking at 10 Hz:
 `Rise → Advance (along the throw direction, or toward a target corpse's killer) → Engage (enemy in sight within 600 units) → Guard (hold position) → Collapse (lifetime over or killed)`
 
 - **Perception:** line-of-sight traces to enemies within range at 10 Hz. Minions respect Fog Scrolls and Arcane Barriers, so they are blinded like players.
-- **Navigation:** Detour path queries on the navmesh baked by `grimc`, with simple separation steering among minions.
+- **Navigation:** Detour path queries on a navmesh baked by `grimc`, with simple separation steering among minions. Navmesh baking and queries are general engine features (`engine/nav`, added with the first minion in Phase 3): they know walkable surfaces and agent sizes, nothing about minions. The state machine above is game code.
 - **Combat:** melee only. A wind-up animation telegraphs each swing (0.4 s), so a skilled player can backpedal out of it.
 - **Budget:** at most 10 minions alive (both teams combined), at most 0.3 ms per server tick.
 
@@ -1432,7 +1509,7 @@ A tiny finite-state machine on the server, thinking at 10 Hz:
 Bots provide offline practice, fill empty slots in casual modes, and **drive automated testing**.
 
 - Bots submit **`UserCmd`s exactly like players**, so they exercise the real movement, casting, netcode and anti-cheat paths.
-- `grimc` bakes **tactical annotations** alongside the navmesh: hiding spots, sniper perches, chokepoints, Nexus approaches and plant spots, all computed from visibility analysis.
+- Bots start from what exists: per-map **route files** (`maps/<map>.route.gdf`) and the wander behaviour. From Phase 4 they add **tactical annotations**: hiding spots, sniper perches, chokepoints, Nexus approaches and plant spots, computed from the map's navmesh and visibility data. The annotation step is game-side code that reads the compiled map; `grimc` itself gains no knowledge of bomb sites or tactics ([§5.11](#511-the-enginegame-boundary)).
 - Behavior: a utility-AI layer chooses goals (buy, rush, default, retake, save) and a behavior layer executes them (path, check corners, use utility from a lineup table, engage).
 - Difficulty is set by reaction time, aim error model (with tracking lag and overshoot), utility knowledge and team coordination, never by cheating information.
 - Phase 4 adds radio chatter and simple teamwork ("I'll go A, you watch mid").
@@ -1448,8 +1525,8 @@ Nightly CI runs **headless bot matches** (a server plus 10 bot clients over real
 ### 12.1 Technology
 
 - **miniaudio** with a custom mixer graph: 48 voices (32 on minimum spec), with priority classes so gameplay-critical sounds are never stolen.
-- **3D:** distance attenuation curves per sound class, stereo panning, and a front/back low-pass cue (a cheap head-shadow approximation). Optional **HRTF** via Steam Audio (Apache-2.0) on the High audio preset.
-- **Occlusion:** 1–3 BSP traces per audible sound at 15 Hz. Occluded sounds get a 1.5 kHz low-pass and −6 dB. Phase 4 adds portal-path estimation for footsteps (sound "comes around the corner").
+- **3D:** distance attenuation curves per sound class, stereo panning, and a front/back low-pass cue (a cheap head-shadow approximation). **HRTF is not planned for 1.0** (ADR-0009 keeps it as a later option): it would add a large library for an optional preset.
+- **Occlusion:** 1–3 BSP traces per audible sound at 15 Hz. Occluded sounds get a 1.5 kHz low-pass and −6 dB. Portal-path estimation for footsteps (sound "comes around the corner") is added in Phase 4 only if playtests show that players misjudge footstep direction with the trace model.
 
 ### 12.2 Sound design rules
 
@@ -1508,8 +1585,8 @@ Counter-Strike-style options (style, size, gap, thickness, outline, dot, color, 
 
 ### 13.4 Technology
 
-- A custom 2D batcher on the render module (one dynamic buffer, one atlas per font and per UI sprite set).
-- **Clay** (zlib) for menu layout; the HUD is laid out with anchors from a GDF file, so it is moddable.
+- A custom 2D batcher on the render module (one dynamic buffer, one atlas per font and per UI sprite set). The engine provides the batcher, fonts and input events. The HUD and every menu are game code and game data.
+- The HUD is laid out with anchors from a GDF file, so it is moddable. **Menus start on the same anchor layout** (Phase 2). **Clay** (zlib) is added only if a menu needs flow layout that anchors cannot express, such as a long scrolling settings list.
 - Bitmap fonts: pixel fonts for the Classic HUD and stb_truetype-rasterized atlases at fixed sizes for menus. UTF-8 string tables for localization.
 
 ### 13.5 Accessibility
@@ -1570,28 +1647,43 @@ Post-launch candidates: **Frostmere Harbor** (a frozen port) and **Emberforge** 
 
 ```mermaid
 flowchart LR
-    TB["TrenchBroom .map (Valve 220) + FGD"] --> CSG["grimc: CSG and BSP"]
-    MAT["materials.gdf + textures"] --> CSG
-    CSG --> LEAK{"Leak check (pointfile)"}
+    TB["TrenchBroom .map (Valve 220) + generated FGD"] --> ENT["grimc entities: check against the entity schema"]
+    ENT --> ERICW["ericw-tools (separate programs): qbsp, vis, light"]
+    ERICW --> LEAK{"Leak check (pointfile)"}
     LEAK -- leak --> TB
-    LEAK -- sealed --> VIS["Portals and PVS"]
-    VIS --> LIGHT["Lightmaps, light grid, styles (Embree radiosity)"]
-    LIGHT --> NAV["Navmesh and tactical annotations (Recast)"]
-    NAV --> VAL["Validation: budgets, min light, timings, sightlines"]
+    LEAK -- sealed --> CONV["grimc convert: faces, lightmap atlas, PVS, collision brushes, light grid"]
+    MAT["materials.gdf + textures"] --> CONV
+    CONV --> NAV["Navmesh (Recast, from Phase 3)"]
+    NAV --> VAL["grimc validate: budgets, light floor, entities"]
     VAL --> GBSP["ashford_keep.gbsp"]
     GBSP --> PAK["pakc: .gpk pack + manifest"]
 ```
 
-- **Iteration speed:** `grimc -fast` (low-quality vis and single-bounce light) finishes in under 30 s for gray-box testing. A full-quality compile takes under 10 minutes on a workstation, and CI rebuilds all maps nightly.
-- **Phase 1 bridge:** until `grimc` is complete, maps are compiled with the external ericw-tools into Quake BSP2/BSPX, and a converter turns that into `.gbsp`. This lets renderer and gameplay work start on day one.
+- **The map compiler is `grimc` driving ericw-tools.** `grimc bridge` checks the map's entities against the project's schema, runs the external `qbsp`, `vis` and `light` programs, and converts their output into `.gbsp`: render faces, the lightmap atlas, PVS, collision brushes and the light grid for models. This pipeline builds every map today, and it is the pipeline for 1.0 ([grimc.md](design/grimc.md)).
+- **A native compiler is not scheduled.** The first version of this plan replaced ericw-tools in Phase 3 with our own CSG, BSP, visibility and radiosity code and the Embree library. That is a large amount of new code that would produce what the bridge already produces, so it is no longer on the roadmap ([ADR-0018](adr/ADR-0018-roadmap-scope.md)). It comes back only if one of these happens:
+  1. The game needs a lighting or visibility feature that ericw-tools cannot produce and the converter cannot add.
+  2. A full-quality compile of a launch map takes more than 10 minutes on a workstation.
+  3. A licence or maintenance problem stops us from giving modders ericw-tools as a separate program.
+- **Iteration speed:** `grimc bridge --fast` (fast vis, single-pass light) is the gray-box loop, with a target of under 30 s. A full-quality compile must stay under 10 minutes on a workstation, and CI rebuilds all maps nightly.
+- **Navmesh:** `grimc` adds a navmesh lump with Recast when the first minion needs it (Phase 3). Agent size and walkable slope are project settings, so the feature serves any game.
+- **Modders** get `grimc`, the generated editor files and the pinned ericw-tools release that `tools/fetch_tools.py` downloads (Phase 5).
 
-### 14.6 Entity set (FGD)
+### 14.6 Entity set
 
-`info_player_covenant`, `info_player_warden`, `func_buyzone`, `func_nexus` (A or B), `func_detail`, `func_wall`, `func_door`, `func_portcullis`, `func_breakable` (with material), `func_ladder` / `func_ivy`, `func_water`, `trigger_hurt`, `trigger_push`, `trigger_teleport` + `info_teleport_destination`, `light`, `light_spot`, `light_environment` (sun and sky), `light_style_controller`, `env_glow`, `env_sprite`, `env_fog_volume`, `env_fog_plane`, `env_cubemap`, `env_3dsky_camera`, `ambient_sound`, `prop_static`, `info_nav_hint`, `info_map_params` (round settings, palette and fog defaults).
+The entity classes are declared once, in `content/defs/entities.gdf` (the entity schema). The TrenchBroom FGD and the [entity catalogue](design/entity-catalogue.md) are generated from it, and every map is checked against it in the content build and in CI ([entity-schema.md](design/entity-schema.md)). The classes belong to SPELLSTRIKE. The engine knows the schema format and none of the classes.
+
+The set planned for 1.0: `info_player_covenant`, `info_player_warden`, `func_buyzone`, `func_nexus` (A or B), `func_detail`, `func_wall`, `func_door`, `func_portcullis`, `func_breakable` (with material), `func_ladder` / `func_ivy`, `func_water`, `trigger_hurt`, `trigger_push`, `trigger_teleport` + `info_teleport_destination`, `light`, `light_spot`, `light_environment` (sun and sky), `light_style_controller`, `env_glow`, `env_sprite`, `env_fog_volume`, `env_fog_plane`, `env_cubemap`, `env_3dsky_camera`, `ambient_sound`, `prop_static`, `info_nav_hint`, `info_map_params` (round settings, palette and fog defaults).
+
+**A class is added to the schema and to the spawner in the phase whose feature first uses it.** The catalogue lists the classes that exist today.
 
 ### 14.7 Automated map validation
 
-Run by `grimc` and CI: no leaks; PVS statistics and worst-case visible triangles per leaf; lightmap and memory budgets; the minimum light floor; **spawn-to-site timings computed from navmesh path lengths at run speed**; maximum sightline lengths; unreachable areas; stuck spots (hull tests on a grid); buy zone and Nexus coverage.
+Validation has two layers, split along the engine/game boundary.
+
+- **General checks, in `grimc validate`** (any project): the map loads; PVS statistics and worst-case visible triangles per leaf; map memory and lightmap pages against the project's **budget profile**; the minimum light floor; spawn points in open space; every entity against the project's schema. From Phase 3, with the navmesh: unreachable areas and stuck spots (hull tests on a grid).
+- **SPELLSTRIKE's map rules, as a check in the game's own tests** (Phase 3, with the first final-quality map): spawn-to-site timings computed from navmesh path lengths at run speed; maximum sightline lengths; buy zone and Nexus coverage. These rules read the compiled map through the engine's loader. They are not in `grimc`, which knows nothing about sites or rounds.
+
+Today `grimc validate` still carries SPELLSTRIKE's budget numbers as its defaults and a list of this game's spawn class names. Phase 2 moves both into the project's files (the budget profile named in the manifest, and the schema's class kinds), so the tool is as general as the engine.
 
 ---
 
@@ -1625,7 +1717,7 @@ Run by `grimc` and CI: no leaks; PVS statistics and worst-case visible triangles
 
 ### 15.4 Animation
 
-- 30 fps sampling, compressed with keyframe reduction in `modelc`. Animation events (footsteps, cast release, recharge sounds) are authored as markers in Blender.
+- 30 fps sampling, compressed with keyframe reduction in `modelc`. Animation events (footsteps, cast release, recharge sounds) are listed in the model's `.gqc` text file, next to its hitboxes and attachments.
 - **Third person:** 8-way locomotion for walk, run and crouch; jump and land; a cast set per focus type (wand, staff, tome, bow, lance, melee, thrown); recharge; plant and seal; 4 directional deaths; flinches. An **aim layer** uses a 9-pose pitch/yaw blend on the upper body.
 - **First person:** draw, idle (2 variants), cast, alt-cast or charge, recharge, inspect and holster for every item.
 - Server-side, only hitbox-relevant bones (about 15) are evaluated per player per tick, for lag compensation.
@@ -1639,21 +1731,26 @@ Run by `grimc` and CI: no leaks; PVS statistics and worst-case visible triangles
 
 ## 16. Tools and Content Pipeline
 
-| Tool | Input → output | Key features |
-|---|---|---|
-| **grimc** | `.map` (TrenchBroom, Valve 220) → `.gbsp` | CSG, BSP, portals, leak pointfile, PVS, Embree radiosity lightmaps, light styles, light grid, collision brushes, Recast navmesh and tactical annotations, validation ([§14.7](#147-automated-map-validation)); `-fast` mode |
-| **texc** | PNG / TGA → `.gtex` | Palette quantization, gamma-correct mips, BC1/BC3/BC4, material binding, TrenchBroom preview export |
-| **modelc** | glTF 2.0 + `.gqc` sidecar → `.gmdl` | Quantization (16-bit positions, oct-encoded normals), meshoptimizer, skeleton, animation compression, hitboxes, attachments, events, LODs |
-| **sndc** | WAV → PCM / ADPCM / Ogg | Loudness normalization, near/far layer pairing, loop points |
-| **pakc** | Directory trees → `.gpk` + manifest | LZ4 chunks, sorted TOC, checksums for `sv_pure`, delta patches with zstd |
-| **GDF validator** | `defs/*.gdf` | Schema, references, economy sanity |
-| **Blender add-on** (Python) | — | Export presets, hitbox editing (`.gqc`), animation event markers, viewmodel FOV preview |
-| **TrenchBroom game config** | — | FGD entity definitions, material browser, compile profiles calling `grimc` |
-| **In-engine tools** (ImGui, dev builds) | — | Spell Workbench, particle editor, light-style previewer, entity inspector, net graph, profiler (Tracy), `r_speeds` |
+Tools are general: each takes a project's files as arguments and contains nothing about SPELLSTRIKE. **A new tool is built only when content production is blocked or measurably slowed without it**, and the gate report records the measurement.
 
-**Hot reload in dev builds:** textures, materials, GDF definitions, effects and shaders reload in under 1 s without restarting the map. Maps reload with `map <name>` after a `-fast` compile.
+| Tool | Input → output | Key features | Status |
+|---|---|---|---|
+| **grimc** | `.map` (TrenchBroom, Valve 220) → `.gbsp` | Drives ericw-tools (BSP, PVS, lightmaps), converts to `.gbsp` (lightmap atlas, light styles, light grid, collision brushes), entity checks against the schema, validation ([§14.7](#147-automated-map-validation)); `--fast` mode | In use. Navmesh lump in Phase 3 |
+| **texc** | PNG / TGA → `.gtex` | Palette quantization, gamma-correct mips, BC1/BC3/BC4, cube maps | In use |
+| **modelc** | glTF 2.0 + `.gqc` sidecar → `.gmdl` | Quantization (16-bit positions, oct-encoded normals), meshoptimizer, skeleton, animation compression, hitboxes, attachments, events, LODs | In use |
+| **pakc** | Directory trees → `.gpk` + manifest | LZ4 chunks, sorted TOC, checksums for `sv_pure` | In use |
+| **defc** | `game.gdf`, `defs/*.gdf` | Manifest and schema checks; generates the editor's FGD and the entity catalogue; typed checks for the other definition files in Phase 2 | In use |
+| **TrenchBroom game config** | — | Generated FGD, material browser, compile profiles calling `grimc` | In use |
+| **`tools/dev.py`, `tools/ci`** | — | One command for every check CI runs: build, lint, tests, sanitizers, replay, render, fuzz, benchmarks, project validation | In use |
+| **`tools/design`** | Definition files → design documents | Time-to-kill tables, movement metrics, economy simulation; CI fails on a stale document | In use |
+| **Developer views** | — | Console, cvars, `r_speeds`, `net_graph`, `mem_report`, Tracy, the model and effect viewer (`modelview`) | In use |
+| **sndc** | WAV → PCM / ADPCM / Ogg | Loudness normalization, near/far layer pairing, loop points | Not scheduled ([§19.4](#194-not-scheduled)): sounds load as WAV and Ogg today |
+| **Blender add-on** (Python) | — | Export presets, hitbox editing (`.gqc`), animation event markers | Not scheduled ([§19.4](#194-not-scheduled)): glTF export and the `.gqc` text file work |
+| **In-engine editors** (ImGui) | — | Spell Workbench, particle editor, entity inspector | Not scheduled ([§19.4](#194-not-scheduled), [§10.6](#106-tooling)) |
 
-**Source control:** Git with **Git LFS** for binary source assets. Trunk-based development with short-lived branches, code review on every merge, and compiled packs built by CI (never committed).
+**Hot reload in dev builds:** textures reload without restarting the map, and the filesystem watches files for any loader that asks. Reload of GDF definitions and effects follows in Phase 2, when playtest tuning needs it ([§10.6](#106-tooling)). Maps reload with `map <name>` after a `--fast` compile.
+
+**Source control:** Git. Trunk-based development with short-lived branches, code review on every merge, and compiled packs built by CI (never committed). Source assets are small text and image files today and live in the repository; **Git LFS** is turned on when the first large binary source assets arrive (final-quality art, Phase 3).
 
 ---
 
@@ -1713,23 +1810,77 @@ Machines with more RAM can be limited for testing with `bcdedit /set truncatemem
 - **External playtests** from Phase 4 (closed alpha), with opt-in telemetry: heatmaps of kills and deaths, buy and win rates, round-end reasons, hit-registration disagreement samples, and frame-time distribution per GPU model.
 - **Feel panels:** experienced Counter-Strike, Valorant and Quake players evaluate movement and gunplay feel at every milestone.
 
+### 18.5 Codebase health at every gate
+
+A phase gate checks the codebase as well as the game. The gate report ([§19.0](#190-scope-rules-for-every-phase), rule 6) must show:
+
+- `python3 tools/dev.py lint` clean on the whole tree: formatting, clang-tidy with the coding guide's limits (no function over 150 lines or over a cognitive complexity of 100), the layering rules, suppressions with reasons.
+- **Nothing unused:** a scan for functions that nothing calls, no library in `vcpkg.json` without a user, and no CMake target that links a module it does not include. What the scan finds is deleted or gets a named first user in the next phase.
+- **The boundary holds:** `check_arch.py` passes, the sandbox example builds on the engine alone and plays to the end in CI, and `dev.py validate` passes for every project.
+- **Growth is explained:** lines of first-party code now and at the previous gate, every new module, tool and library with the feature that first uses it, and every engine change with the game need that pulled it.
+
 ---
 
 ## 19. Production Roadmap
 
 The roadmap assumes a January 2027 start and the staffing in [§20](#20-team-and-staffing). **Each phase ends in a go/no-go gate**, and a phase is not complete until its exit criteria are met on the reference hardware.
 
+From Phase 2 on, every phase is described by what **the game** gains. The engine and its tools already exist; they change only where a phase's game features need a general capability that is missing ([§19.0](#190-scope-rules-for-every-phase)).
+
+### 19.0 Scope rules for every phase
+
+These rules decide what may enter a phase. They are recorded in [ADR-0018](adr/ADR-0018-roadmap-scope.md).
+
+1. **A phase builds the game.** Every deliverable is something a player, designer, level designer or server operator uses by the end of the phase. Engine work is never a deliverable on its own.
+2. **Engine and tool work is pulled by a game need of the current phase, and it is built in general form.** It must pass the test in [§5.11](#511-the-enginegame-boundary). The phase table lists each engine item next to the game feature that needs it.
+3. **The engine is not narrowed.** No phase removes an engine capability or fixes one to SPELLSTRIKE's value. Where a general tool still carries this game's names or numbers, the next phase that touches the tool moves them into the project's files.
+4. **Nothing before its first use.** No module, library, tool, option, file format or abstraction is added for a later phase. A library enters `vcpkg.json` in the change that first calls it.
+5. **Reuse first.** To deliver a feature, try in this order: data in an existing definition file, then an existing engine module, then an existing library or external tool, then new code. New code that duplicates a working external tool needs an ADR.
+6. **Growth is measured at the gate.** The gate report lists the size of the codebase and its change since the last gate, every new module, tool and library with its first user, and every engine change with the need that pulled it ([§18.5](#185-codebase-health-at-every-gate)). Anything without a user is removed before the gate passes.
+7. **The 2001 feature ceiling still holds** ([§6.2](#62-the-2001-feature-ceiling)).
+
 ### 19.1 Phases
+
+**Where the project stands (December 2026).** The code was started ahead of the calendar below.
+
+| Phase | State |
+|---|---|
+| 0 | Engineering is done: Spikes A to D, ADR-0001 to ADR-0013 and the design documents. Still open: the hardware lab does not exist yet, so the gate's measurements on the minimum-spec rigs and the movement feel panel have not happened. |
+| 1 | Implemented: the engine core, renderer, audio, collision, movement with golden tests, the content compilers and a playable client. The gate stays open until it is measured on the lab; the measurement on a software rasterizer is in the [gate report](status/2026-12-15-wave4-gate-report.md) and does not decide the gate. |
+| 2 | Partly implemented, because the spikes needed it: dedicated, listen and loopback servers, user commands, delta-compressed snapshots, prediction and interpolation, lag compensation for hitscan and melee, PVS relevancy, `net_graph`, fake lag and loss, route-following bots, and two spells in the client (Fireball, Stormcaller). The rest is in the table below. |
+| 3 to 6 | Not started. Items, modes, archetypes and the economy exist as definition data; their rules are built in the phase that needs them. |
+
+After Phase 1 the engine has also been made general-purpose (ADR-0016), third-party code moved to vcpkg (ADR-0015), and the code was brought under one coding guide (ADR-0017). None of this changed the game's schedule.
+
+**What each phase builds.** Phases 0 and 1 built the foundation and are kept as a record. From Phase 2 on, every deliverable is a game feature or game content.
 
 | Phase | Months | Goal | Key deliverables | Exit criteria (gate) |
 |---|---|---|---|---|
 | **0. Pre-production: "Spikes"** | 0–2 | Prove the riskiest technology and lock decisions | ADR-0001 to ADR-0012 (language, libraries, formats, tick, transport); hardware lab; **Spike A:** SDL3 + sokol_gfx rendering a TrenchBroom map compiled by ericw-tools, with lightmaps and PVS; **Spike B:** pmove in a box map; **Spike C:** 10 headless clients plus server with prediction under fake lag; **Spike D:** Fireball and lightning bolt in gray-box; paper design for modes, economy and archetypes | Spike A at ≥ 200 FPS on the HD 520 rig with < 250 MB RAM; movement feel panel approves Spike B; Spike C stable at 100 ms / 2% loss; all ADRs signed |
 | **1. Engine foundation: "First Light"** | 2–6 | A playable, lit, moving single-player sandbox | Core (arenas, containers, cvars, console, fs, packs, logging, Tracy); platform and raw input; renderer v1 (world, light styles, dynamic lights, sky, models, sprites, particles, beams, decals, viewmodel, 2D, fonts); brush collision and movers; pmove v1 with golden tests; texc and modelc v1; BSP2 → `.gbsp` converter; audio v1; demo record and `timedemo` | Bunny-hop through a lit gray-box map on the minimum-spec rigs at ≥ 100 FPS at 720p and < 300 MB RAM; golden tests green on all compilers |
-| **2. Networked prototype: "First Blood"** | 6–9 | Feels-good online combat | Dedicated, listen and loopback servers; user commands, snapshots and delta compression; prediction, interpolation and lag compensation (hitscan, melee, fast and slow projectiles); 6 items (Hex Wand, Warden Wand, Stormcaller, Fireball, Longbow, Dagger); health and wards; Skirmish mode; scoreboard; `net_graph`; fake-lag tooling | 10-player internet Skirmish at 64 Hz; blind hit-registration satisfaction ≥ 80% at 80 ms; ≤ 40 KB/s per client; server ≤ 2 ms per tick; playtesters "want one more game" |
-| **3. Vertical slice: "Sunder"** | 9–14 | The full game loop, at shippable quality, on one map | Sunder rules, economy, buy menu, Rift Seed plant and seal; **Ashford Keep at final quality** plus one gray-box map; 12 items and 4 utilities (Fog, Sunburst, Dragonfire, Thunder); Grave Bell minions on the navmesh; 2 archetypes (Wizard, Warlock); one character model per faction; HUD v1, radar with spotting, kill feed, spectating; PVS and line-of-sight relevancy; **native `grimc`** with Embree lightmapper replaces ericw-tools | Weekly internal 5v5 nights; minimum spec 60 FPS with 1% lows ≥ 45 FPS and < 480 MB; external fun test: ≥ 4/5 average and ≥ 70% "would play again" |
-| **4. Closed alpha** | 14–19 | Content- and feature-complete for 1.0 | All 6 archetypes and signatures; full arsenal (14 items, 7 utilities); 3 maps; Spellbook, Arena, Retakes and Practice modes; bots; server browser and master server; rcon and admin; demos, spectating and Seer Relay; anti-cheat v1 and vendor integration; full settings, crosshair editor, accessibility; opt-in telemetry and crash reporting | 500-player closed alpha; crash rate < 0.5 per 100 play hours; all lab rigs certified; no blocker bugs open |
-| **5. Open beta** | 19–24 | Polish, balance, scale and launch readiness | Balance passes from telemetry; final audio and UI; localization (5 languages); Steam integration (auth, relay, Workshop for maps); optional matchmaking and ranked (see [§23](#23-open-decisions)); modding SDK (TrenchBroom config, FGD, `grimc`, documentation); load test with 200 concurrent servers | Launch readiness review: stability, performance, live-ops and support playbooks |
+| **2. Networked prototype: "First Blood"** | 6–9 | Feels-good online combat | **Skirmish mode** over the internet for 10 players; 6 items (Hex Wand, Warden Wand, Stormcaller, Fireball, Longbow, Dagger) with health and wards; lag compensation and prediction for fast and slow projectiles; scoreboard; main menu, connect and settings screens; reload of definition files for tuning; internal playtests twice a week | 10-player internet Skirmish at 64 Hz; blind hit-registration satisfaction ≥ 80% at 80 ms; ≤ 40 KB/s per client; server ≤ 2 ms per tick; playtesters "want one more game" |
+| **3. Vertical slice: "Sunder"** | 9–14 | The full game loop, at shippable quality, on one map | Sunder rules, economy, buy menu, Rift Seed plant and seal; **Ashford Keep at final quality** plus one gray-box map; 12 items and 4 utilities (Fog, Sunburst, Dragonfire, Thunder); Grave Bell minions; 2 archetypes (Wizard, Warlock); one character model per faction; HUD v1, radar with spotting, kill feed, spectating; line-of-sight relevancy on top of the PVS; the game's map rule checks ([§14.7](#147-automated-map-validation)) | Weekly internal 5v5 nights; minimum spec 60 FPS with 1% lows ≥ 45 FPS and < 480 MB; external fun test: ≥ 4/5 average and ≥ 70% "would play again" |
+| **4. Closed alpha** | 14–19 | Content- and feature-complete for 1.0 | All 6 archetypes and signatures; full arsenal (14 items, 7 utilities); 3 maps; Spellbook, Arena, Retakes and Practice modes; bots that play every mode; rcon and admin; spectating of live matches and demo review; anti-cheat v1 and vendor integration; full settings, crosshair editor, accessibility; voice chat (open decision 8); opt-in telemetry and crash reporting | 500-player closed alpha; crash rate < 0.5 per 100 play hours; all lab rigs certified; no blocker bugs open |
+| **5. Open beta** | 19–24 | Polish, balance, scale and launch readiness | Balance passes from telemetry; final audio and UI; localization (5 languages); store integration (accounts, server list, relay, Workshop for maps); optional matchmaking and ranked (see [§23](#23-open-decisions)); the modding kit: documentation for the tools that already exist (TrenchBroom config, generated FGD, `grimc`, `defc`); load test with 200 concurrent servers | Launch readiness review: stability, performance, live-ops and support playbooks |
 | **6. Launch and live** | 24+ | Grow and sustain | 1.0 release; a new map per quarter; a new archetype every six months; seasonal balance; community server and modding support; tournament tooling | KPIs: retention, concurrent players, server health, cheat-report resolution time |
+
+**What the engine and tools gain in each phase.** Each item is general, and each is listed with the game feature that pulls it. A phase adds nothing else to `engine/` or to the content compilers; a need found during the phase is added to this table with its reason before it is built.
+
+| Phase | Engine or tool item (general form) | Pulled by |
+|---|---|---|
+| 2 | GameNetworkingSockets as a third transport behind the existing transport interface (ADR-0008) | The internet playtest needs encrypted, authenticated connections |
+| 2 | Typed checks in `defc` for item, effect and material definition files, reusing the entity schema's value checks | Six items become playable and playtest tuning edits their definition files daily |
+| 2 | `grimc validate` takes its limits from the project's budget profile and its spawn classes from the schema | Rule 3: the tool carries this game's numbers and names; the sandbox project found it |
+| 3 | `engine/nav` and a navmesh lump baked by `grimc` (Recast and Detour) | Grave Bell minions must walk the map |
+| 3 | Renderer features of [§6](#6-rendering-the-late-90s-look) that the final-quality Ashford Keep uses and the renderer lacks. Each one is named in the gate report | The first final-quality map. Nothing in §6 is built for a map that does not use it |
+| 4 | Gamepad input in `engine/platform` | Steam Deck as a launch platform (open decision 4) |
+| 4 | Voice capture and playback in `engine/audio` with Opus, only if open decision 8 chooses in-house voice | Voice chat |
+| 4 | A crash-report hook in `engine/core` (a callback with the log tail and build id) | Opt-in crash reporting in the alpha |
+| 5 | Store services behind the existing platform and transport interfaces (Steamworks: accounts, server list, relay, Workshop) | Distribution on a store |
+| 5 | String tables for translated text (`engine/core`) | Localization |
+| 6 | Fixes, and whatever a live feature pulls under the same rules | — |
+
+Gameplay systems are absent from this table on purpose: rounds, economy, spells, archetypes, minion behaviour, bots, relevancy policy, HUD and menus are all game code and game data ([§5.11](#511-the-enginegame-boundary)).
 
 ### 19.2 Timeline
 
@@ -1756,6 +1907,8 @@ gantt
 
 ### 19.3 The first 90 days (Phase 0 and early Phase 1)
 
+This sprint plan is kept as a record; its engineering column is done (see the state table in [§19.1](#191-phases)). Dependencies are no longer vendored: they come from vcpkg (ADR-0015).
+
 Two-week sprints:
 
 | Sprint | Engineering | Design and art |
@@ -1766,6 +1919,25 @@ Two-week sprints:
 | **4** | Networking spike: loopback and UDP, user commands, snapshots, prediction, fake lag | Spell list v1 with numbers; time-to-kill calculator spreadsheet |
 | **5** | `modelc` (glTF → `.gmdl`), skinned rendering, hitboxes; first viewmodel; Fireball sprite with dynamic light and trail | First character blockout; first staff viewmodel; Fireball and lightning effect kits |
 | **6** | Hitscan lightning with lag compensation; Skirmish loop with 2–10 players; Playtest #1; **Phase 0 gate review** | Playtest #1 survey; Ashford Keep gray-box v1 |
+
+### 19.4 Not scheduled
+
+These items were in earlier versions of this plan or are common requests. None is built unless its condition is met; when one is, it enters the phase table above with its reason. This list is how the roadmap avoids growing the codebase ahead of need.
+
+| Item | Why it is not scheduled | Comes back when |
+|---|---|---|
+| Native map compiler in `grimc` (own CSG, BSP, PVS, radiosity; Embree) | The ericw-tools bridge builds every map | One of the three conditions in [§14.5](#145-map-build-pipeline) |
+| `sndc` sound compiler | WAV and Ogg files load directly | The audio memory budget ([§3.3](#33-memory-budget-client-minimum-spec)) is exceeded, or loudness differences between sounds become a recurring playtest finding |
+| Blender add-on | glTF export and the `.gqc` text file cover models, hitboxes and events | Artists name hitbox or event authoring as their largest time cost at a gate review |
+| In-engine editors (Spell Workbench, particle editor, entity inspector; Dear ImGui) | The console, cvars, file reload, `tools/design` and `modelview` cover tuning today | A named tuning job is shown to be too slow with them ([§10.6](#106-tooling)) |
+| Clay layout library | Menus use the HUD's anchor layout | A menu needs flow layout that anchors cannot express |
+| Master server and other back-end services of our own; Go | The store platform provides server lists, accounts and matchmaking | The game ships somewhere without those services. Such services live in a separate repository |
+| Seer Relay (mass spectating with a delay) | In-game spectating and server demos exist | An event needs more spectators than a game server can carry |
+| zstd delta patches in `pakc` | Store platforms deliver patches | The game is distributed outside a store |
+| HRTF audio, portal-path sound | Stereo panning with occlusion is the design | Playtests show players misjudging direction ([§12.1](#121-technology)) |
+| Metal backend (macOS) | Windows and Linux are the launch platforms | macOS becomes a target after launch |
+| Scripting VM (Luau) | Spells and modes are data plus C++ primitives (ADR-0010) | After 1.0, as its own decision |
+| `framework/` and `sdk/` layers, more example games | One game and the sandbox do not share gameplay code | A second project needs the same code as SPELLSTRIKE (ADR-0016) |
 
 ---
 
@@ -1789,11 +1961,11 @@ Two-week sprints:
 | UI/UX designer | 0.5 | 3 | HUD, menus, accessibility |
 | QA (including lab ownership) | 1 → 3 | 1 | Grows for alpha and beta |
 | Producer | 1 | 0 | Planning, gates, external partners |
-| Community and live-ops / DevOps | 1 | 4 | Servers, master server, community programs |
+| Community and live-ops / DevOps | 1 | 4 | Servers, platform services, community programs |
 
 ### 20.2 Lean alternative
 
-A **6–8 person** team (3 engineers, 1 designer who also builds levels, 2 artists, contracted audio and QA) can deliver the same plan in roughly **36–40 months** by cutting launch content to 2 maps and 4 archetypes, and deferring matchmaking, the Seer Relay and Spellbook mode to post-launch.
+A **6–8 person** team (3 engineers, 1 designer who also builds levels, 2 artists, contracted audio and QA) can deliver the same plan in roughly **36–40 months** by cutting launch content to 2 maps and 4 archetypes, and deferring matchmaking and Spellbook mode to post-launch.
 
 ---
 
@@ -1801,17 +1973,19 @@ A **6–8 person** team (3 engineers, 1 designer who also builds levels, 2 artis
 
 | # | Risk | Likelihood | Impact | Mitigation |
 |---|---|:-:|:-:|---|
-| 1 | Custom engine scope creep | High | High | The 2001 feature ceiling ([§6.2](#62-the-2001-feature-ceiling)) as a hard rule; mature libraries for everything that isn't core; phase gates; a technical director with veto power on new engine features |
+| 1 | Custom engine scope creep | High | High | The 2001 feature ceiling ([§6.2](#62-the-2001-feature-ceiling)) as a hard rule; the scope rules of [§19.0](#190-scope-rules-for-every-phase) (engine work only when a game feature of the current phase pulls it); mature libraries for everything that isn't core; phase gates; a technical director with veto power on new engine features |
 | 2 | Spell gameplay undermines tactical precision (splash spam, visual noise) | High | High | Hitscan bolt backbone; splash limited by charges, cost and self-damage; readability rules ([§9.14](#914-readability-and-feedback-rules)); playtests from Phase 2 |
 | 3 | Memory overruns on 2 GB machines | Medium | High | Per-category budgets enforced in code and CI; real 2 GB rigs; BC compression and LZ4; no streaming system to get wrong |
 | 4 | Integrated GPU driver bugs (especially Intel OpenGL on Windows) | Medium | Medium | D3D11 as the Windows default; GL 4.1 core fallback; driver workaround table; broad lab coverage |
 | 5 | Projectile netcode feels unfair | Medium | High | Early spike (Phase 0); per-class lag compensation strategy ([§8.7](#87-lag-compensation)); hit-registration telemetry; tunable caps |
 | 6 | Cheating | High | High | Server authority, fog of war, `sv_pure`, server demos, client anti-cheat vendor in Phase 4 |
 | 7 | Movement tech breaks tactical pacing | Medium | Medium | Bunny-hop cap and landing penalty as replicated cvars; uncapped play lives in Arena mode |
-| 8 | BSP and lightmap tooling takes longer than planned | Medium | Medium | ericw-tools bridge from day one; native `grimc` built in parallel; keep the format simple |
+| 8 | The map pipeline depends on an external compiler (ericw-tools) | Low | Medium | The version is pinned and fetched by `tools/fetch_tools.py`; `.gbsp` is our own format, so the converter is the only code that knows the external one; the conditions that bring back a native compiler are written down ([§14.5](#145-map-build-pipeline)) |
 | 9 | Hiring experienced engine programmers | Medium | High | Well-documented period techniques; clear ADRs and design docs; contractors with Quake/Source modding backgrounds |
 | 10 | Legal similarity to existing games | Low | High | Original names, maps and assets; clean-room implementation policy; trademark search on the final title ([§22](#22-legal-and-ip-guardrails)) |
 | 11 | Minion AI costs (CPU, bandwidth) | Low | Medium | Hard caps (10 alive), 10 Hz thinking, small net state |
+| 13 | Game features leak into the engine, or the engine is bent to fit this one game | Medium | High | The boundary rules and the test of [§5.11](#511-the-enginegame-boundary); `check_arch.py` on every push; the sandbox example built on the engine alone in CI; engine changes listed at each gate with the need that pulled them |
+| 14 | The codebase grows faster than its use (speculative tools, options and layers) | Medium | Medium | Scope rules 4 to 6 of [§19.0](#190-scope-rules-for-every-phase); the not-scheduled list ([§19.4](#194-not-scheduled)); the unused-code scan and size report at each gate ([§18.5](#185-codebase-health-at-every-gate)); the coding guide's limits enforced by clang-tidy |
 | 12 | Cold-start player population for a multiplayer-only game | High | High | Bots and offline play from day one; community servers and LAN; Arena and Skirmish for casual players; low price or free-to-play (see [§23](#23-open-decisions)); creator and modding outreach; regional playtest communities during alpha |
 
 ---
@@ -1842,6 +2016,10 @@ A **6–8 person** team (3 engineers, 1 designer who also builds levels, 2 artis
 | 8 | Voice chat | In-house Opus vs platform voice | **In-house Opus** (cross-store, server-moderated) | Phase 4 |
 | 9 | Open-source the engine | Closed vs open (GPL or permissive) | **Closed engine, open modding SDK**; revisit after launch | Phase 0 gate |
 | 10 | Final title and faction names | Placeholder names | Naming exercise plus trademark search | End of Phase 3 |
+| 11 | Map compiler | Keep the ericw-tools bridge vs build a native compiler | **Decided (ADR-0018): keep the bridge.** A native compiler returns only on the conditions in [§14.5](#145-map-build-pipeline) | Decided December 2026 |
+| 12 | Menu layout | Anchor layout (as the HUD) vs the Clay library | **Anchors first**; Clay only if a menu needs flow layout | Phase 2 |
+| 13 | Server list and accounts | Store platform services vs our own master server and back end | **Platform services**; our own only where the game ships without them, in a separate repository | Phase 4 |
+| 14 | In-game tuning editor (Spell Workbench) | Build it vs definition reload plus generated reports | **Reload and reports first**; decide at the Phase 2 gate from playtest tuning experience | Phase 2 gate |
 
 ---
 

@@ -141,6 +141,11 @@ Every rule, constant and format is written down once.
   ([ADR-0016](../adr/ADR-0016-general-purpose-engine.md)); beyond that rule,
   code becomes general when a second user exists (`examples/sandbox` is the
   second user of the engine).
+* **The roadmap follows the same rule.** A module, tool or library is added
+  in the phase whose game feature first uses it, and engine work is built in
+  a form any game could use
+  ([PROJECT_PLAN §19.0](../PROJECT_PLAN.md#190-scope-rules-for-every-phase),
+  [ADR-0018](../adr/ADR-0018-roadmap-scope.md)).
 
 ## 6. Where code goes
 

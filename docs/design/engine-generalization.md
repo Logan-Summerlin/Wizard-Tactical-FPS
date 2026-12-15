@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | Increment 1 implemented 2026-12-15; living document, updated with each increment |
 | **Owners** | Technical director, tools engineer, QA lead |
-| **Decision** | [ADR-0016](../adr/ADR-0016-general-purpose-engine.md) |
+| **Decision** | [ADR-0016](../adr/ADR-0016-general-purpose-engine.md); what the roadmap schedules of it: [ADR-0018](../adr/ADR-0018-roadmap-scope.md), [PROJECT_PLAN §19.0](../PROJECT_PLAN.md#190-scope-rules-for-every-phase) |
 | **Source** | *GRIMOIRE — General-Purpose Game Engine & Development Toolkit* (final high-level synthesis; builds on PROJECT_PLAN §§4–5, 16–19, the QA principles and the QA plan) |
 | **Related** | [projects.md](projects.md), [entity-schema.md](entity-schema.md), [architecture.md](architecture.md), [quality.md](quality.md), [examples/sandbox/README.md](../../examples/sandbox/README.md) |
 
@@ -174,6 +174,13 @@ Tracking of *engine edits per game* and *time to playable prototype* starts
 with the next reference game.
 
 ## Next increments (proposed order)
+
+The project plan schedules an increment only when a game feature of the
+current phase pulls it, or when it removes game-specific names or numbers
+from a general tool (ADR-0018). By that rule items 1 and 4 are in Phase 2 of
+[PROJECT_PLAN §19.1](../PROJECT_PLAN.md#191-phases); item 2 goes with the next
+change to the spawner; items 3 and 5 and further reference games wait for a
+second project ([§19.4](../PROJECT_PLAN.md#194-not-scheduled)).
 
 1. Per-project budget profiles for `grimc validate` (and the lab), named by
    `budget_profile` (found by the sandbox).

@@ -104,6 +104,13 @@ short:
   schema, then `dev.py validate --fix` (docs/design/entity-schema.md). A new
   spawnable class goes into the schema and `kSpawnClasses` in
   `game/server/gw_spawn.cpp` together (unit_game checks both).
+* **Scope (ADR-0018, PROJECT_PLAN §5.11 and §19.0):** a phase builds the
+  game. Game knowledge (spells, teams, rounds, prices, entity classes, HUD)
+  stays in `game/`, `apps/` and `content/`. An engine or tool change must
+  still make sense, unchanged, in a game with no spells and no rounds, and it
+  needs a game feature of the current phase that uses it. Add no module,
+  tool, option or library before its first use; PROJECT_PLAN §19.4 lists what
+  is not scheduled and what would bring each item back.
 * **Files:** adding a `.cpp` needs no CMake edit (globbed). `_win32/_posix`
   and `_gl/_d3d11` suffixes select platform/backend files; don't use them for
   anything else. Includes are repository-rooted (`"engine/core/log.h"`).

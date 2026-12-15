@@ -270,6 +270,9 @@ TrenchBroom .map (Valve 220)
 ericw-tools v0.18.1 writes an empty `BRUSHLIST`, so collision brushes come
 from the `.map` source, paired with BSP sub-models by entity order.
 
+The bridge began as the Phase 1 path and is now the map pipeline for 1.0: a
+native compiler is not scheduled ([ADR-0018](../adr/ADR-0018-roadmap-scope.md)).
+
 ## 8. Main loops
 
 Client (`game/client`, [client.md](client.md)):
