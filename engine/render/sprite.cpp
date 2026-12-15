@@ -207,6 +207,14 @@ SpriteId sprite_find(std::string_view name) {
 
 const SpriteDef* sprite_def(SpriteId id) { return id < st().count ? &st().defs[id] : nullptr; }
 
+SpriteId SpriteByName::get() {
+    if (looked_up_at_count_ != sprite_def_count()) {
+        id_ = sprite_find(name_);
+        looked_up_at_count_ = sprite_def_count();
+    }
+    return id_;
+}
+
 // ---------------------------------------------------------------------------
 // Flipbooks
 // ---------------------------------------------------------------------------

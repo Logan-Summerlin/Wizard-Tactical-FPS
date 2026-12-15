@@ -29,8 +29,7 @@ struct Trail {
 struct TrailState {
     Trail trails[kMaxTrails];
     u32 next_generation = 1;
-    SpriteId default_sprite = kSpriteNone;
-    u32 default_lookup_defs = 0xFFFFFFFFu;
+    SpriteByName default_sprite{"glow_soft"};
 };
 
 TrailState& tst() {
@@ -56,15 +55,6 @@ void push(Trail& t, Vec3 p) {
     np.pos = p;
     np.age = 0.0f;
     ++t.count;
-}
-
-SpriteId default_sprite() {
-    TrailState& s = tst();
-    if (s.default_lookup_defs != sprite_def_count()) {
-        s.default_sprite = sprite_find("glow_soft");
-        s.default_lookup_defs = sprite_def_count();
-    }
-    return s.default_sprite;
 }
 
 }  // namespace
@@ -149,7 +139,7 @@ void build_trails(const Camera& cam) {
     Vec4 colors[kMaxTrailPoints];
     for (Trail& t : tst().trails) {
         if (!t.used || t.count < 2) continue;
-        const SpriteId sid = t.desc.sprite != kSpriteNone ? t.desc.sprite : default_sprite();
+        const SpriteId sid = t.desc.sprite != kSpriteNone ? t.desc.sprite : tst().default_sprite.get();
         const SpriteDef* def = sprite_def(sid);
         if (!def) continue;
         Bounds bb;

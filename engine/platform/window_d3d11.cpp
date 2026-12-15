@@ -3,7 +3,6 @@
 // chain on window_native_handle() (render_backend_d3d11.cpp) and presents
 // with its own vsync setting (r_vsync). The GL entry points are no-ops.
 // -gfxdebug (gfx_debug_requested) makes the renderer use the D3D11 debug layer.
-#include "engine/core/cmdline.h"
 #include "engine/platform/platform_internal.h"
 
 namespace grim {
@@ -33,16 +32,6 @@ bool gl_swap_window() { return false; }
 void* gl_get_proc_address(const char* name) {
     GRIM_UNUSED(name);
     return nullptr;
-}
-
-bool gfx_debug_requested() {
-#if defined(GRIM_GFX_VALIDATION)
-    constexpr bool kDefault = true;
-#else
-    constexpr bool kDefault = false;
-#endif
-    if (cmdline_has("-nogfxdebug")) return false;
-    return kDefault || cmdline_has("-gfxdebug");
 }
 
 }  // namespace grim

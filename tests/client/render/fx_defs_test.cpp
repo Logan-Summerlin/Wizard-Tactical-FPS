@@ -186,6 +186,19 @@ TEST_CASE("sprite frame UVs") {
     CHECK(approx(a.y, 0.75f + half_texel));
 }
 
+TEST_CASE("SpriteByName follows the sprite table: unknown, found after a load, gone after a clear") {
+    sprite_defs_clear();
+    SpriteByName fallback{"good"};
+    CHECK(fallback.get() == kSpriteNone);
+    REQUIRE(sprite_defs_parse("sprite other {\n texture \"sprites/o\"\n}\nsprite good {\n texture \"sprites/a\"\n}\n",
+                              "test.gdf", false)
+                .ok());
+    CHECK(fallback.get() == sprite_find("good"));
+    CHECK(fallback.get() != kSpriteNone);
+    sprite_defs_clear();
+    CHECK(fallback.get() == kSpriteNone);
+}
+
 TEST_CASE("sprite definition parser validation") {
     u32 warnings = 0;
     const char* text =

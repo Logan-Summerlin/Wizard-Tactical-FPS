@@ -123,12 +123,6 @@ Vec3 random_unit(Rng& rng) {
     return Vec3(r * std::cos(a), r * std::sin(a), z);
 }
 
-void perpendiculars(Vec3 axis, Vec3* u, Vec3* v) {
-    const Vec3 helper = std::fabs(axis.z) < 0.9f ? Vec3(0.0f, 0.0f, 1.0f) : Vec3(1.0f, 0.0f, 0.0f);
-    *u = normalize(cross(axis, helper));
-    *v = cross(axis, *u);
-}
-
 // Uniform direction in the cone of half angle `angle_deg` around `axis`.
 Vec3 random_in_cone(Rng& rng, Vec3 axis, f32 angle_deg) {
     const f32 cos_max = std::cos(clamp(angle_deg, 0.0f, 180.0f) * kDegToRad);
@@ -136,7 +130,7 @@ Vec3 random_in_cone(Rng& rng, Vec3 axis, f32 angle_deg) {
     const f32 sn = std::sqrt(max(0.0f, 1.0f - c * c));
     const f32 phi = rng.range_f32(0.0f, kTwoPi);
     Vec3 u, v;
-    perpendiculars(axis, &u, &v);
+    perpendicular_basis(axis, &u, &v);
     return axis * c + (u * std::cos(phi) + v * std::sin(phi)) * sn;
 }
 
@@ -196,7 +190,7 @@ void emit_particles(const FxComponentDef& d, const Instance& inst, u32 count, Ve
                 break;
             case FxShape::Cone: {
                 Vec3 u, v;
-                perpendiculars(axis_vector(d, inst, rng), &u, &v);
+                perpendicular_basis(axis_vector(d, inst, rng), &u, &v);
                 const f32 r = d.radius * sc * std::sqrt(rng.next_f32());
                 const f32 a = rng.range_f32(0.0f, kTwoPi);
                 p += (u * std::cos(a) + v * std::sin(a)) * r;

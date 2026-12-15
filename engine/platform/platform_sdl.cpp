@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "engine/core/cmd.h"
+#include "engine/core/cmdline.h"
 #include "engine/core/log.h"
 #include "engine/core/ring_buffer.h"
 #include "engine/core/string_util.h"
@@ -628,6 +629,16 @@ void text_input_stop() {
     if (!window || !s.text_input) return;
     SDL_StopTextInput(window);
     s.text_input = false;
+}
+
+bool gfx_debug_requested() {
+#if defined(GRIM_GFX_VALIDATION)
+    constexpr bool kDefault = true;
+#else
+    constexpr bool kDefault = false;
+#endif
+    if (cmdline_has("-nogfxdebug")) return false;
+    return kDefault || cmdline_has("-gfxdebug");
 }
 
 bool clipboard_get(char* out, usize cap) {
