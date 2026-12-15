@@ -1,3 +1,5 @@
+// Entity schema: parser for entities.gdf and the checks of map entities
+// against it (see entity_schema.h).
 #include "engine/core/entity_schema.h"
 
 #include <cmath>

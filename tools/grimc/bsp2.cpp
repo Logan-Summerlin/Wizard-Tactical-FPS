@@ -1,3 +1,5 @@
+// Reads and validates an ericw-tools BSP2 file with its BSPX lumps (see
+// bsp2.h).
 #include "tools/grimc/bsp2.h"
 
 #include <cstring>

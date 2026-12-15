@@ -1,3 +1,5 @@
+// Converts a BSP2 and its .map source into a .gbsp, one named step per part
+// of the output (see convert.h).
 #include "tools/grimc/convert.h"
 
 #include <algorithm>

@@ -1,3 +1,5 @@
+// BspMap: loads a .gbsp and validates every lump before any query runs (see
+// bsp_map.h).
 #include "engine/bsp/bsp_map.h"
 
 #include <cmath>

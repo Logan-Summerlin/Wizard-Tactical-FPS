@@ -1,3 +1,5 @@
+// Computes the light grid that lights models: one cell at a time, on the
+// worker threads (see light_grid.h).
 #include "tools/grimc/light_grid.h"
 
 #include <algorithm>
