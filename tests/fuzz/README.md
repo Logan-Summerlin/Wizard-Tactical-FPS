@@ -12,6 +12,8 @@ the engine, the game protocol and the content tools (QA principles section 5).
 | `cvar` | cvar operations | `engine/core/cvar`: value parsing, ranges, flags/sources, user cvars, `cvar_write_archive` |
 | `bitstream` | stream bytes + read operations | `engine/core/bitstream`: `BitReader`, `ByteReader`, `BitWriter` round trip |
 | `string_util` | text pairs | `engine/core/string_util` parsers, comparisons, `Tokenizer`, `normalize_path` |
+| `project` | `game.gdf` text | `engine/core/project`: manifest parser and validators (invariants on every accepted manifest), host check |
+| `entity_schema` | schema text + optional `%%ENTITIES%%` entity lump | `engine/core/entity_schema`: schema parser (table and inheritance invariants), `entity_schema_validate` (counts match, deterministic) |
 | `gpk` | .gpk image | `engine/fs/gpk_reader` (`open_memory`, lookup, LZ4 reads); optional hash fix-up |
 | `gbsp` | .gbsp image | `engine/bsp/bsp_map` + queries (leaf, PVS, light grid), `entity_list`, `engine/collision` build + traces |
 | `entities` | entity lump text | `engine/bsp/entity_list` |

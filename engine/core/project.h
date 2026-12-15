@@ -62,8 +62,8 @@ struct ProjectManifest {
 
 // What the executable that loads a manifest supports.
 struct ProjectHost {
-    std::string_view expected_id;  // "" accepts any project
-    u32 tick_rate = static_cast<u32>(kTickRate);
+    std::string_view expected_id;                 // "" accepts any project
+    u32 tick_rate = static_cast<u32>(kTickRate);  // 0 accepts any rate (the host runs the manifest's)
 };
 
 // Parses and validates game.gdf text. Errors (InvalidArgument, Unsupported
@@ -72,15 +72,20 @@ Result<ProjectManifest> project_manifest_parse(std::string_view text, const char
 
 // Checks that `manifest` can run in `host`: the id matches, engine_api lies
 // in [kEngineApiMinSupported, kEngineApiVersion] and the tick rate is the
-// host's. Unsupported on a mismatch.
+// host's (any rate when host.tick_rate is 0). Unsupported on a mismatch.
 Status project_manifest_check_host(const ProjectManifest& manifest, const ProjectHost& host);
 
 // The manifest a host uses when its content has no game.gdf (old build
-// directories): the given id and name, everything else default.
+// directories): the given id ("unnamed" when empty) and name, everything else
+// default.
 ProjectManifest project_manifest_fallback(std::string_view id, std::string_view name);
 
 // Validators shared with the tools (defc) and the schema loader.
 bool project_is_identifier(std::string_view s, usize max_length);  // [a-z][a-z0-9_]*
+// One path segment every supported OS accepts: no separators or : * ? " < > |,
+// no control characters, not "." / "..", no trailing dot or space, and not a
+// Windows reserved device name (CON, PRN, AUX, NUL, COM1-9, LPT1-9, in any
+// case, with or without an extension).
 bool project_is_path_segment(std::string_view s, usize max_length);
 bool project_is_map_name(std::string_view s, usize max_length);
 

@@ -71,3 +71,19 @@ TEST_CASE("fs_project: missing, invalid and incompatible manifests") {
     CHECK(wrong.code() == grim::ErrorCode::Unsupported);
     grim::fs_shutdown();
 }
+
+TEST_CASE("fs_project: a host that accepts any tick rate loads a 32 Hz project") {
+    TempDir dir("project_rate");
+    write_file(dir.path() / "base" / "game.gdf",
+               "manifest 1\nproject slow {\n    name \"Slow\"\n    version \"1\"\n    engine_api 1\n"
+               "    tick_rate 32\n}\n");
+    REQUIRE(init_base(dir).ok());
+    grim::ProjectHost fixed;  // 64 Hz, like the SPELLSTRIKE hosts
+    CHECK(grim::fs_load_project_manifest(fixed).code() == grim::ErrorCode::Unsupported);
+    grim::ProjectHost any;
+    any.tick_rate = 0;  // like grim_sandbox and modelview
+    const grim::Result<grim::ProjectManifest> m = grim::fs_load_project_manifest(any);
+    REQUIRE(m.ok());
+    CHECK(m->tick_rate == 32);
+    grim::fs_shutdown();
+}

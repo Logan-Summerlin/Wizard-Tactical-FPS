@@ -156,6 +156,16 @@ TEST_CASE("project: value validation") {
         CHECK(error_of(with_line((std::string("user_dir ") + bad).c_str())).find("path segment") != std::string::npos);
     }
     CHECK(error_of(with_line("user_dir \"My Game 2\"")).empty());
+    // Windows reserved device names, any case, with or without an extension.
+    for (const char* dev : {"CON", "con", "Prn", "aux", "NUL", "COM1", "com9", "LPT1", "lpt9", "aux.txt", "Con.dat"}) {
+        CAPTURE(dev);
+        CHECK(error_of(with_line((std::string("user_dir \"") + dev + "\"").c_str())).find("path segment") !=
+              std::string::npos);
+    }
+    for (const char* ok : {"CONSOLE", "COM0", "COM10", "LPT", "auxiliary", "nul_data", "xcon"}) {
+        CAPTURE(ok);
+        CHECK(error_of(with_line((std::string("user_dir \"") + ok + "\"").c_str())).empty());
+    }
     // start_map
     CHECK(error_of(with_line("start_map \"maps/x\"")).find("map name") != std::string::npos);
     CHECK(error_of(with_line("start_map \"a b\"")).find("map name") != std::string::npos);
@@ -198,6 +208,18 @@ TEST_CASE("project: host compatibility") {
     ProjectHost fast_host;
     fast_host.tick_rate = 128;
     CHECK(project_manifest_check_host(fast, fast_host).ok());
+    // tick_rate 0: a host that runs whatever rate the manifest asks for.
+    ProjectHost any_rate;
+    any_rate.tick_rate = 0;
+    CHECK(project_manifest_check_host(fast, any_rate).ok());
+    CHECK(project_manifest_check_host(*m, any_rate).ok());
+}
+
+TEST_CASE("project: fallback identity of an engine tool (no expected id)") {
+    const ProjectManifest m = project_manifest_fallback("", "Grimoire");
+    CHECK(m.id.view() == "unnamed");
+    CHECK(project_is_identifier(m.id.view(), 31));
+    CHECK(m.user_dir.view() == "Grimoire");
 }
 
 TEST_CASE("project: fallback identity") {

@@ -349,3 +349,80 @@ TEST_CASE("entity schema: the shipped content/defs/entities.gdf parses") {
     CHECK(s.find_class("worldspawn"));
     CHECK(s.find_class("info_player_start"));
 }
+
+namespace {
+
+// 40 levels of diamonds: L<i+1>a and L<i+1>b both derive from L<i>a and L<i>b.
+// A walk without de-duplication visits 2^40 bases.
+std::string diamond_schema() {
+    std::string s =
+        "schema 1\nbase L0a {\n    field deep integer { label \"Deep\"  default 1 }\n    flag 1 \"Deep\"\n}\n"
+        "base L0b {\n    flag 2 \"Other\"\n}\n";
+    for (int i = 1; i <= 40; ++i) {
+        for (const char* side : {"a", "b"}) {
+            s += "base L" + std::to_string(i) + side + " {\n    base L" + std::to_string(i - 1) + "a L" +
+                 std::to_string(i - 1) + "b\n}\n";
+        }
+    }
+    s += "class top point {\n    base L40a L40b\n}\n";
+    return s;
+}
+
+}  // namespace
+
+TEST_CASE("entity schema: diamond-shaped base graphs resolve in linear time") {
+    EntitySchema s(MemTag::Temp);
+    const Status st = s.parse(diamond_schema(), "deep.gdf");
+    REQUIRE_MESSAGE(st.ok(), (st ? "" : st.error().message));
+    const SchemaClass& top = *s.find_class("top");
+    CHECK(s.ancestors(top).size() == 82);  // every base once
+    REQUIRE(s.find_field(top, "deep"));
+    CHECK(s.find_field(top, "missing") == nullptr);  // the worst case: every ancestor searched
+    CHECK(s.flag_mask(top) == 3u);
+    int n = 0;
+    s.for_each_field(top, [&](const SchemaField&) { ++n; });
+    CHECK(n == 1);
+    // Ancestors: depth-first in declaration order, first occurrence kept.
+    CHECK(s.class_at(s.ancestors(top)[0]).name == "L40a");
+    CHECK(s.class_at(s.ancestors(top)[1]).name == "L39a");
+
+    TestSource src;
+    src.add({{"classname", "top"}, {"origin", "0 0 0"}, {"deep", "2"}, {"nope", "1"}, {"spawnflags", "7"}});
+    SchemaValidation v;
+    validate(s, src, &v);
+    CHECK(v.errors == 0);
+    CHECK(v.warnings == 2);  // unknown key, undeclared bit 4
+}
+
+TEST_CASE("entity schema: integers may be written as whole floats, as the game reads them") {
+    EntitySchema s(MemTag::Temp);
+    REQUIRE(s.parse(kSchema, "t.gdf").ok());
+    const SchemaField& angle = *s.find_field(*s.find_class("thing"), "angle");
+    char why[192];
+    bool oor = false;
+    CHECK(entity_schema_check_value(s, angle, "90.0", why, sizeof(why), &oor));
+    CHECK(entity_schema_check_value(s, angle, " -2 ", why, sizeof(why), &oor));
+    CHECK(entity_schema_check_value(s, angle, "2147483647", why, sizeof(why), &oor));
+    CHECK_FALSE(entity_schema_check_value(s, angle, "22.5", why, sizeof(why), &oor));
+    CHECK_FALSE(entity_schema_check_value(s, angle, "3e9", why, sizeof(why), &oor));
+    CHECK_FALSE(entity_schema_check_value(s, angle, "", why, sizeof(why), &oor));
+    CHECK_FALSE(entity_schema_check_value(s, angle, "inf", why, sizeof(why), &oor));
+}
+
+TEST_CASE("entity schema: empty defaults only for text-like fields") {
+    for (const char* type : {"integer", "float", "color255"}) {
+        CAPTURE(type);
+        CHECK(parse_error(std::string("schema 1\nclass a point {\n    field x ") + type +
+                          " { label \"X\"  default \"\" }\n}\n")
+                  .find("empty default") != std::string::npos);
+    }
+    CHECK(parse_error("schema 1\nclass a point {\n    field x choices {\n        label \"X\"\n        default \"\"\n"
+                      "        choice 1 \"One\"\n    }\n}\n")
+              .find("empty default") != std::string::npos);
+    for (const char* type : {"string", "target_source", "target_destination", "sprite", "sound", "studio"}) {
+        CAPTURE(type);
+        CHECK(parse_error(std::string("schema 1\nclass a point {\n    field x ") + type +
+                          " { label \"X\"  default \"\" }\n}\n")
+                  .empty());
+    }
+}

@@ -195,8 +195,9 @@ int main(int argc, char** argv) {
     if (const char* user = cmdline_value("-userdir")) platform_set_user_dir_override(user);
 
     // --- filesystem and project manifest ----------------------------------------
-    // The base directory first, then game.gdf (the project's identity), then
-    // the user directory it names, mounted on top as before.
+    // The base directory and -game first, then game.gdf (the project's
+    // identity; a -game directory may override it), then the user directory
+    // it names, mounted on top as before.
     FsConfig fs_config;
     fs_config.base_dir = cmdline_value("-basedir");
     fs_config.dev_mode = cmdline_has("-dev");
@@ -206,6 +207,15 @@ int main(int argc, char** argv) {
         fatal(msg);
         platform_shutdown();
         return 1;
+    }
+    // -game <dir>: an extra game directory over the base (compiled maps,
+    // textures from texc, ...). The user directory stays on top.
+    if (const char* game = cmdline_value("-game")) {
+        if (Status st = fs_mount_game_dir(game); !st) {
+            log_warn("-game %s: %s", game, st.error().message);
+        } else {
+            log_info("game dir %s", game);
+        }
     }
     {
         ProjectHost host;
@@ -231,15 +241,6 @@ int main(int argc, char** argv) {
         log_warn("user directory %s: %s; settings will not be saved", user_dir, st.error().message);
     }
     fs_install_cmd_file_reader();
-    // -game <dir>: an extra game directory over the base (compiled maps,
-    // textures from texc, ...). The user directory stays on top.
-    if (const char* game = cmdline_value("-game")) {
-        if (Status st = fs_mount_game_dir(game); !st) {
-            log_warn("-game %s: %s", game, st.error().message);
-        } else {
-            log_info("game dir %s", game);
-        }
-    }
     char log_path[kFsMaxRealPath];
     char log_name[48];
     str_format(log_name, sizeof(log_name), "%s.log", g_project.id.c_str());

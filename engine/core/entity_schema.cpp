@@ -114,13 +114,15 @@ bool entity_schema_check_value(const EntitySchema& schema, const SchemaField& fi
     bool numeric = false;
     switch (field.type) {
         case SchemaFieldType::Integer: {
-            i32 v = 0;
-            if (!parse_integer(value, &v)) {
+            // Whole numbers in i32 range, also written as "90.0" (the game
+            // reads integers through value_i32 / value_angles, which accept them).
+            f64 v = 0.0;
+            if (!parse_number(value, &v) || v != std::floor(v) || v < -2147483648.0 || v > 2147483647.0) {
                 str_format(why, why_cap, "expects an integer, got \"%.*s\"",
                            static_cast<int>(value.size() > 40 ? 40 : value.size()), value.data());
                 return false;
             }
-            number = static_cast<f64>(v);
+            number = v;
             numeric = true;
             break;
         }
@@ -327,6 +329,22 @@ private:
             }
         }
         cls.base_count = static_cast<u32>(s_.bases_.size()) - cls.first_base;
+        // Flatten the inheritance once: each base, then its own ancestor list
+        // (already flat, bases are defined earlier), skipping classes seen.
+        cls.first_ancestor = static_cast<u32>(s_.ancestors_.size());
+        const auto add_ancestor = [&](u32 index) {
+            for (u32 i = cls.first_ancestor; i < s_.ancestors_.size(); ++i) {
+                if (s_.ancestors_[i] == index) return;
+            }
+            s_.ancestors_.push_back(index);
+        };
+        for (u32 i = cls.first_base; i < cls.first_base + cls.base_count; ++i) {
+            const u32 b = s_.bases_[i];
+            add_ancestor(b);
+            const SchemaClass& bc = s_.classes_[b];
+            for (u32 k = 0; k < bc.ancestor_count; ++k) add_ancestor(s_.ancestors_[bc.first_ancestor + k]);
+        }
+        cls.ancestor_count = static_cast<u32>(s_.ancestors_.size()) - cls.first_ancestor;
         cls.field_count = static_cast<u32>(s_.fields_.size()) - cls.first_field;
         cls.flag_count = static_cast<u32>(s_.flags_.size()) - cls.first_flag;
         s_.classes_.push_back(cls);
@@ -409,6 +427,13 @@ private:
         if (!seen_label) return error(n, "missing label");
         if (f.type == SchemaFieldType::Choices && f.choice_count == 0) return error(n, "choices field without choices");
         if (f.has_min && f.has_max && f.min > f.max) return error(n, "min is greater than max");
+        const bool empty_default_ok = f.type == SchemaFieldType::String || f.type == SchemaFieldType::TargetSource ||
+                                      f.type == SchemaFieldType::TargetDestination ||
+                                      f.type == SchemaFieldType::Sprite || f.type == SchemaFieldType::Sound ||
+                                      f.type == SchemaFieldType::Studio;
+        if (f.has_default && f.default_value.empty() && !empty_default_ok) {
+            return error(n, "an empty default is only allowed for string, target and resource fields");
+        }
         if (f.has_default && !f.default_value.empty()) {
             char why[192];
             bool out_of_range = false;
@@ -454,7 +479,7 @@ private:
 // ---- EntitySchema ------------------------------------------------------------------------------
 
 EntitySchema::EntitySchema(MemTag tag)
-    : doc_(tag), classes_(tag), fields_(tag), choices_(tag), flags_(tag), bases_(tag), notes_(tag) {}
+    : doc_(tag), classes_(tag), fields_(tag), choices_(tag), flags_(tag), bases_(tag), ancestors_(tag), notes_(tag) {}
 
 void EntitySchema::clear() {
     doc_.clear();
@@ -463,6 +488,7 @@ void EntitySchema::clear() {
     choices_.clear();
     flags_.clear();
     bases_.clear();
+    ancestors_.clear();
     notes_.clear();
 }
 
@@ -492,6 +518,10 @@ std::span<const u32> EntitySchema::bases(const SchemaClass& cls) const {
     return bases_.span().subspan(cls.first_base, cls.base_count);
 }
 
+std::span<const u32> EntitySchema::ancestors(const SchemaClass& cls) const {
+    return ancestors_.span().subspan(cls.first_ancestor, cls.ancestor_count);
+}
+
 const SchemaClass* EntitySchema::find_class(std::string_view name) const {
     for (const SchemaClass& c : classes_) {
         if (c.name == name) return &c;
@@ -503,9 +533,10 @@ const SchemaField* EntitySchema::find_field(const SchemaClass& cls, std::string_
     for (const SchemaField& f : fields(cls)) {
         if (f.name == key) return &f;
     }
-    // Bases were defined earlier in the file, so the recursion terminates.
-    for (const u32 b : bases(cls)) {
-        if (const SchemaField* f = find_field(classes_[b], key)) return f;
+    for (const u32 a : ancestors(cls)) {
+        for (const SchemaField& f : fields(classes_[a])) {
+            if (f.name == key) return &f;
+        }
     }
     return nullptr;
 }
@@ -513,7 +544,9 @@ const SchemaField* EntitySchema::find_field(const SchemaClass& cls, std::string_
 u32 EntitySchema::flag_mask(const SchemaClass& cls) const {
     u32 mask = 0;
     for (const SchemaFlag& f : flags(cls)) mask |= f.bit;
-    for (const u32 b : bases(cls)) mask |= flag_mask(classes_[b]);
+    for (const u32 a : ancestors(cls)) {
+        for (const SchemaFlag& f : flags(classes_[a])) mask |= f.bit;
+    }
     return mask;
 }
 

@@ -111,19 +111,24 @@ std::string_view owner_of(const grim::EntitySchema& s, const grim::SchemaClass& 
     for (const grim::SchemaField& own : s.fields(cls)) {
         if (&own == f) return cls.name;
     }
-    for (const grim::u32 b : s.bases(cls)) {
-        const std::string_view n = owner_of(s, s.class_at(b), f);
-        if (!n.empty()) return n;
+    for (const grim::u32 a : s.ancestors(cls)) {
+        for (const grim::SchemaField& own : s.fields(s.class_at(a))) {
+            if (&own == f) return s.class_at(a).name;
+        }
     }
     return {};
 }
 
-void flag_rows(std::ostringstream& o, const grim::EntitySchema& s, const grim::SchemaClass& cls) {
+void own_flag_rows(std::ostringstream& o, const grim::EntitySchema& s, const grim::SchemaClass& cls) {
     for (const grim::SchemaFlag& fl : s.flags(cls)) {
         o << "| " << fl.bit << " | " << cell(fl.label) << " | " << (fl.on ? "on" : "off") << " | " << cell(cls.name)
           << " |\n";
     }
-    for (const grim::u32 b : s.bases(cls)) flag_rows(o, s, s.class_at(b));
+}
+
+void flag_rows(std::ostringstream& o, const grim::EntitySchema& s, const grim::SchemaClass& cls) {
+    own_flag_rows(o, s, cls);
+    for (const grim::u32 a : s.ancestors(cls)) own_flag_rows(o, s, s.class_at(a));
 }
 
 // ---- Commands ---------------------------------------------------------------------------------
@@ -184,6 +189,9 @@ int emit(const std::string& path, const std::string& text, bool check, const cha
             err << "stale: " << path << " is missing (" << what << ")\n";
             return kExitError;
         }
+        // A Windows checkout may have CRLF line ends (core.autocrlf): compare
+        // the text, not the line-end convention.
+        std::erase(existing, '\r');
         if (existing != text) {
             err << "stale: " << path << " differs from the " << what
                 << " generated from the schema; run `python3 tools/dev.py validate --fix`\n";

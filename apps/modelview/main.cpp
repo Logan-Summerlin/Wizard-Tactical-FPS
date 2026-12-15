@@ -121,7 +121,7 @@ int main(int argc, char** argv) {
     // An engine tool: it opens any project's data (game.gdf with any id) and
     // shares that project's user directory.
     {
-        const Result<ProjectManifest> project = fs_load_project_manifest_or_fallback(ProjectHost{}, "Grimoire");
+        const Result<ProjectManifest> project = fs_load_project_manifest_or_fallback(ProjectHost{{}, 0}, "Grimoire");
         if (!project) {
             log_error("modelview: %s", project.error().message);
             fs_shutdown();

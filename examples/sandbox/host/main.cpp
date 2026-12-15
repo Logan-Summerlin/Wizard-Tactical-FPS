@@ -49,6 +49,7 @@ int main(int argc, char** argv) {
     // The project: identity and simulation profile from game.gdf.
     grim::ProjectHost host;
     host.expected_id = kProjectId;
+    host.tick_rate = 0;  // the sandbox runs at whatever rate the manifest asks for
     const grim::Result<grim::ProjectManifest> project = grim::fs_load_project_manifest(host);
     if (!project) return fail("game.gdf", project.error());
     grim::log_info("%s %s (Grimoire engine, API %u)", project->name.c_str(), project->version.c_str(),

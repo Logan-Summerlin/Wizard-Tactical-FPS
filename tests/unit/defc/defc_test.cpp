@@ -34,11 +34,14 @@ RunResult run(std::vector<std::string> args) {
 
 bool contains(const std::string& s, const std::string& needle) { return s.find(needle) != std::string::npos; }
 
+// Line ends normalised to LF (a Windows checkout may convert them).
 std::string read(const stdfs::path& p) {
     std::ifstream in(p, std::ios::binary);
     std::stringstream ss;
     ss << in.rdbuf();
-    return ss.str();
+    std::string s = ss.str();
+    std::erase(s, '\r');
+    return s;
 }
 
 void write(const stdfs::path& p, const std::string& text) {
@@ -187,6 +190,16 @@ TEST_CASE("defc: fgd / catalogue write, then --check detects drift") {
     CHECK(r.code == defc::kExitOk);
     CHECK(contains(r.out, "up to date"));
 
+    // CRLF line ends (core.autocrlf on Windows) are not drift.
+    std::string crlf;
+    for (const char c : read(fgd)) {
+        if (c == '\n') crlf += '\r';
+        crlf += c;
+    }
+    write(fgd, crlf);
+    r = run({"fgd", schema, "-o", fgd, "--check"});
+    CHECK_MESSAGE(r.code == defc::kExitOk, r.err);
+
     write(fgd, read(fgd) + "// hand edit\n");
     r = run({"fgd", schema, "-o", fgd, "--check"});
     CHECK(r.code == defc::kExitError);
@@ -203,6 +216,30 @@ TEST_CASE("defc: fgd / catalogue write, then --check detects drift") {
     CHECK(r.code == defc::kExitOk);
     CHECK(contains(r.out, "OK (3 classes") == false);
     CHECK(contains(r.out, "OK (4 classes, 1 hidden, 2 bases)"));
+}
+
+TEST_CASE("defc: catalogue of a diamond-shaped base graph lists each inherited key and flag once") {
+    std::string text = "schema 1\nbase R {\n    field k integer { label \"K\"  default 1 }\n    flag 1 \"F\"\n}\n";
+    std::string prev = "R";
+    for (int i = 0; i < 30; ++i) {  // 2^30 paths to R without de-duplication
+        const std::string a = "A" + std::to_string(i);
+        const std::string b = "B" + std::to_string(i);
+        text += "base " + a + " {\n    base " + prev + "\n}\nbase " + b + " {\n    base " + prev + "\n}\n";
+        text += "base J" + std::to_string(i) + " {\n    base " + a + " " + b + "\n}\n";
+        prev = "J" + std::to_string(i);
+    }
+    text += "class top point {\n    base " + prev + "\n}\n";
+    grim::EntitySchema s(grim::MemTag::Temp);
+    const grim::Status st = s.parse(text, "deep.gdf");
+    REQUIRE_MESSAGE(st.ok(), (st ? "" : st.error().message));
+    const std::string md = defc::catalogue_text(s, "deep.gdf");
+    const auto count = [&](const std::string& needle) {
+        size_t n = 0;
+        for (size_t at = md.find(needle); at != std::string::npos; at = md.find(needle, at + 1)) ++n;
+        return n;
+    };
+    CHECK(count("| `k` | integer |") == 1);
+    CHECK(count("| 1 | F | off | R |") == 1);
 }
 
 TEST_CASE("defc: schema and manifest errors") {

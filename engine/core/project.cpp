@@ -21,6 +21,20 @@ bool is_display_text(std::string_view s, usize max_length) {
     return s.front() != ' ' && s.back() != ' ';
 }
 
+char ascii_upper(char c) { return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c; }
+
+// CON, PRN, AUX, NUL, COM1-9, LPT1-9 (any case), alone or before a '.'.
+bool is_windows_device_name(std::string_view s) {
+    const usize dot = s.find('.');
+    const std::string_view stem = dot == std::string_view::npos ? s : s.substr(0, dot);
+    char up[5] = {};
+    if (stem.size() < 3 || stem.size() > 4) return false;
+    for (usize i = 0; i < stem.size(); ++i) up[i] = ascii_upper(stem[i]);
+    const std::string_view u(up, stem.size());
+    if (u == "CON" || u == "PRN" || u == "AUX" || u == "NUL") return true;
+    return u.size() == 4 && (u.substr(0, 3) == "COM" || u.substr(0, 3) == "LPT") && u[3] >= '1' && u[3] <= '9';
+}
+
 bool is_version(std::string_view s) {
     if (s.empty() || s.size() > 31 || !is_digit(s.front())) return false;
     for (const char c : s) {
@@ -149,6 +163,7 @@ bool project_is_identifier(std::string_view s, usize max_length) {
 
 bool project_is_path_segment(std::string_view s, usize max_length) {
     if (s.empty() || s.size() > max_length || s == "." || s == "..") return false;
+    if (is_windows_device_name(s)) return false;
     // Windows also rejects trailing dots and spaces; leading spaces are confusing everywhere.
     if (s.back() == '.' || s.back() == ' ' || s.front() == ' ') return false;
     for (const char ch : s) {
@@ -228,7 +243,7 @@ Status project_manifest_check_host(const ProjectManifest& manifest, const Projec
         return make_error(ErrorCode::Unsupported, "project '%s' targets engine API %u; this engine supports %u..%u",
                           manifest.id.c_str(), manifest.engine_api, kEngineApiMinSupported, kEngineApiVersion);
     }
-    if (manifest.tick_rate != host.tick_rate) {
+    if (host.tick_rate != 0 && manifest.tick_rate != host.tick_rate) {
         return make_error(ErrorCode::Unsupported, "project '%s' needs a %u Hz simulation; this program runs %u Hz",
                           manifest.id.c_str(), manifest.tick_rate, host.tick_rate);
     }
@@ -237,7 +252,7 @@ Status project_manifest_check_host(const ProjectManifest& manifest, const Projec
 
 ProjectManifest project_manifest_fallback(std::string_view id, std::string_view name) {
     ProjectManifest m;
-    m.id.assign(id);
+    m.id.assign(id.empty() ? std::string_view("unnamed") : id);
     m.name.assign(name);
     m.version.assign("0");
     m.user_dir.assign(name);

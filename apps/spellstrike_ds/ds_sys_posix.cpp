@@ -61,10 +61,10 @@ bool console_read_line(char* line, usize cap) {
 }
 
 bool user_dir(const char* name, char* out, usize cap) {
-    char lower[64];
+    char lower[64] = {};
     grim::str_copy(lower, sizeof(lower), name ? name : "");
-    for (char& c : lower) {
-        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    for (char* c = lower; *c; ++c) {
+        if (*c >= 'A' && *c <= 'Z') *c = static_cast<char>(*c - 'A' + 'a');
     }
     if (!lower[0]) return false;
     const char* xdg = std::getenv("XDG_DATA_HOME");

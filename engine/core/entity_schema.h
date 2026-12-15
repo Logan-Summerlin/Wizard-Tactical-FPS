@@ -28,7 +28,8 @@
 //       field health integer {
 //           label   "Health"
 //           default 100
-//           min 1   max 100000               // validation only: the game clamps
+//           min     1                        // validation only: the game clamps
+//           max     100000                   // (one statement per line in a block)
 //           required true                    // maps must set it
 //           hidden  true                     // valid key, not shown in the editor
 //       }
@@ -46,11 +47,17 @@
 // its class: unknown class (error), base class used directly (error), missing
 // classname or required key (error), value of the wrong type or not one of the
 // choices (error), target_destination naming no target_source (error),
-// resource paths with '\\', ':' or ".." (error); unknown key, repeated key,
-// value outside min/max and undeclared spawnflags bits (warnings). Keys every
-// entity may carry: classname, origin (point classes: three numbers), model
-// (solid classes: "*N" after compilation), spawnflags (classes with flags) and
-// editor bookkeeping keys starting with "_tb_" (TrenchBroom layers/groups).
+// resource paths with '\\', ':', ".." or a leading '/' (error); unknown key,
+// repeated key, value outside min/max and undeclared spawnflags bits
+// (warnings). Integers are whole numbers in i32 range ("90" and "90.0", like
+// the game reads them). Keys every entity may carry: classname, origin (point
+// classes: three numbers), model (solid classes: "*N" after compilation),
+// spawnflags (any class; bits it does not declare are a warning) and editor
+// bookkeeping keys starting with "_tb_" (TrenchBroom layers/groups).
+//
+// Inheritance is resolved once at parse time into each class's ancestor list
+// (bases depth-first in declaration order, each class once), so lookups are
+// linear in the number of ancestors even for diamond-shaped base graphs.
 //
 // Memory: load-time only. The schema owns its GDF document (all strings are
 // views into it) and a few grim::Arrays; validation allocates a temporary
@@ -131,6 +138,8 @@ struct SchemaClass {
     bool hidden = false;
     u32 first_base = 0;  // EntitySchema::bases(cls): class indices
     u32 base_count = 0;
+    u32 first_ancestor = 0;  // EntitySchema::ancestors(cls): class indices
+    u32 ancestor_count = 0;
     u32 first_field = 0;  // own fields
     u32 field_count = 0;
     u32 first_flag = 0;  // own flags
@@ -158,6 +167,9 @@ public:
     std::span<const SchemaFlag> flags(const SchemaClass& cls) const;    // own flags, file order
     std::span<const SchemaChoice> choices(const SchemaField& field) const;
     std::span<const u32> bases(const SchemaClass& cls) const;  // class indices, file order
+    // Every base reachable from `cls`, depth-first in declaration order, each
+    // once (the order find_field() searches after the class's own fields).
+    std::span<const u32> ancestors(const SchemaClass& cls) const;
     const SchemaClass& class_at(u32 index) const { return classes_[index]; }
 
     // Class by exact name (nullptr if none).
@@ -178,6 +190,11 @@ public:
 private:
     template <typename Fn>
     void visit_fields(const SchemaClass& cls, Array<std::string_view>& seen, Fn& fn) const {
+        visit_own_fields(cls, seen, fn);
+        for (const u32 a : ancestors(cls)) visit_own_fields(classes_[a], seen, fn);
+    }
+    template <typename Fn>
+    void visit_own_fields(const SchemaClass& cls, Array<std::string_view>& seen, Fn& fn) const {
         for (const SchemaField& f : fields(cls)) {
             bool dup = false;
             for (std::string_view s : seen) dup = dup || s == f.name;
@@ -185,7 +202,6 @@ private:
             seen.push_back(f.name);
             fn(f);
         }
-        for (const u32 b : bases(cls)) visit_fields(classes_[b], seen, fn);
     }
 
     friend class EntitySchemaParser;
@@ -195,6 +211,7 @@ private:
     Array<SchemaChoice> choices_;
     Array<SchemaFlag> flags_;
     Array<u32> bases_;
+    Array<u32> ancestors_;
     Array<std::string_view> notes_;
 };
 
