@@ -7,3 +7,24 @@
 - **Engine:** custom C++20 engine ("Grimoire"), targeting 60 FPS on 2 GB RAM machines with integrated graphics.
 
 📄 **Read the full project plan: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)**
+
+## Status
+
+Phase 0 ("Spikes") engineering and Phase 1 ("First Light") are implemented:
+the Grimoire engine core, renderer, audio, collision, movement, netcode, the
+dedicated server and a playable sandbox client (`apps/spellstrike`: listen
+server with prediction, HUD, Fireball and Stormcaller, bots, demos and
+`timedemo`). Gate measurements on the hardware lab are still to come. The
+newest report is in [docs/status/](docs/status/).
+
+## Building
+
+See **[BUILDING.md](BUILDING.md)** (requirements, presets, content, running the
+client and server, checks). Contributors and agents: [CLAUDE.md](CLAUDE.md)
+and the Definition of Done in [docs/design/quality.md](docs/design/quality.md).
+
+```bash
+cmake --preset linux-gcc && cmake --build --preset linux-gcc -j 4 && ctest --preset linux-gcc
+python3 tools/fetch_tools.py && python3 tools/build_content.py --bin build/linux-gcc/bin --out build/linux-gcc/base
+build/linux-gcc/bin/spellstrike -basedir build/linux-gcc/base +map ashford_gb
+```
