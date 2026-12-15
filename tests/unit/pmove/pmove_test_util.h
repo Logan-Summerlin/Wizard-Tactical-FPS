@@ -15,7 +15,11 @@
 
 namespace pmtest {
 
-using namespace grim;
+using grim::CollisionBuilder;
+using grim::CollisionWorld;
+using grim::f32;
+using grim::Status;
+using grim::Vec3;
 using movelab::cmd;
 using movelab::Runner;
 

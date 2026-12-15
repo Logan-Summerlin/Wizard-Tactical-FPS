@@ -363,6 +363,15 @@ class TokenRuleTest(ArchTestCase):
         self.assertEqual(checks(doc, "engine/fs/x.cpp"), ["runtime-allocating-std"])
         self.assertEqual(checks(doc, "tools/pakc/pak.cpp"), [])
 
+    def test_headers_do_not_open_namespaces(self):
+        header = ("#pragma once\nnamespace helper {\nusing namespace grim;\nusing grim::Vec3;\n"
+                  "inline int f() {\n    using namespace detail;\n    return 1;\n}\n}\n")
+        _, doc, _ = self.tree({"tests/unit/core/helper.h": header, "engine/fs/y.inl": "using namespace std;\n",
+                               "tests/unit/core/helper_test.cpp": "using namespace grim;\n"}).run(
+                                   "--check", "header-no-using-namespace")
+        self.assertEqual([(f["file"], f["line"]) for f in doc["findings"]],
+                         [("engine/fs/y.inl", 1), ("tests/unit/core/helper.h", 3)])
+
     def test_game_shared_tokens(self):
         code = ("float f(float a) { return std::sin(a) + cosf(a) + grim::det_sin(a) + v.pow(2) + std::sqrt(a); }\n"
                 "int r() { return rand() + std::rand(); }\n"

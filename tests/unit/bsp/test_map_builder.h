@@ -20,7 +20,8 @@
 
 namespace bsp_test {
 
-using namespace grim;
+namespace gbsp = grim::gbsp;
+using grim::GbspWriter;
 
 inline gbsp::Plane make_plane(float nx, float ny, float nz, float d) {
     gbsp::Plane p{};
