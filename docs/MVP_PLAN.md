@@ -1,8 +1,10 @@
 # SPELLSTRIKE — Offline MVP Plan: "Sunder vs Bots"
 
-> **Status:** proposal v1, 2026-12-15. Proposed scope change to the roadmap in
-> [PROJECT_PLAN §19](PROJECT_PLAN.md#19-production-roadmap). It takes effect when
-> milestone M0 records it as an ADR ([§9](#9-scope-rules-and-the-adr)).
+> **Status:** v2, **accepted** 2026-12-15 by
+> [ADR-0019](adr/ADR-0019-offline-mvp.md). It changes the order of the roadmap in
+> [PROJECT_PLAN §19](PROJECT_PLAN.md#19-production-roadmap): the offline MVP comes
+> before the rest of Phases 2 and 3. v2 adds the art decision (§4.6) and
+> accepts the open-decision outcomes in §10.
 >
 > **Inputs:** PROJECT_PLAN §9 (gameplay), §11 (bots), §13 (UI), §14 (maps),
 > §19.1 (Phases 2 and 3); [sunder-rules.md](design/sunder-rules.md),
@@ -17,7 +19,7 @@
 
 **One sentence:** a player downloads one archive, extracts it, double-clicks
 the game, and plays a complete 5v5 **Sunder** match on a finished
-**Ashford Keep** against nine bots (four teammates, five opponents), offline,
+**Ashford Keep** (final layout, temporary art) against nine bots (four teammates, five opponents), offline,
 from the main menu to the match-end screen.
 
 The MVP takes the offline, single-map parts of Phase 2 ("First Blood") and
@@ -44,6 +46,8 @@ offline play needs opponents), and leaves everything online for later.
   no accounts. (The loopback listen server and the existing `connect` console
   command stay; nothing is removed from the engine, §9.)
 * Not a content-complete game: one map, 12 items, 4 utilities, 2 archetypes.
+* Not final art: the map, characters, effects and sounds may be temporary
+  (§4.6). Final-quality art stays a Phase 3 deliverable.
 * Not the Phase 3 gate: the external fun test and hardware-lab measurements
   still belong to the Phase 3 gate. The MVP is a playtest build that gets
   the game there sooner.
@@ -62,7 +66,7 @@ From [PROJECT_PLAN §19.1](PROJECT_PLAN.md#191-phases) and the code:
 | Rules | `GameRules` with one mode, `Sandbox` (respawns, default loadout) | Sunder rules module, economy, Rift Seed, halftime, overtime |
 | Bots | `game/server/bot.cpp`: Idle, Wander and Route (bunny-hop route following); they never shoot | Everything a Sunder bot does: buy, navigate, fight, plant, Seal, use utility |
 | Navigation | None (`info_nav_hint` exists in the schema, unused) | `engine/nav` and a navmesh lump (planned for Phase 3) |
-| Map | `ashford_gb` (gray box): 5+5 spawns, 2 buy zones, 2 `func_nexus`, placeholder textures, a route file | Ashford Keep at final quality |
+| Map | `ashford_gb` (gray box): 5+5 spawns, 2 buy zones, 2 `func_nexus`, placeholder textures, a route file | Ashford Keep with final layout (§4.4) and temporary art (§4.6) |
 | Characters | `content/models/characters/blockout` | One model per faction, team colours, animations |
 | HUD and UI | HUD v0 (health, ward, items, kill feed, hit marker, net_graph), console, binds, `config.cfg` | HUD v1, buy menu, scoreboard, radar, spectating, main menu, settings, match flow screens |
 | Audio | Footsteps, two spell casts, UI feedback, world loops | Every MVP item and utility, objective sounds, minimal music |
@@ -90,15 +94,15 @@ From [PROJECT_PLAN §19.1](PROJECT_PLAN.md#191-phases) and the code:
 | Phase 3 item | MVP form |
 |---|---|
 | Sunder rules, economy, buy menu, Rift Seed plant and Seal | Yes, complete as in [sunder-rules.md](design/sunder-rules.md) and [economy.md](design/economy.md) |
-| Ashford Keep at final quality | Yes. **The only shipped map.** The extra gray-box map is deferred; the existing test maps stay for tests |
+| Ashford Keep at final quality | **Final layout, temporary art** (§4.6). **The only shipped map.** Final-quality art and the extra gray-box map are deferred; the existing test maps stay for tests |
 | 12 items and 4 utilities (Fog, Sunburst, Dragonfire, Thunder) | Yes (§4) |
 | Grave Bell minions | Yes, in M8 (§6) |
 | 2 archetypes (Wizard, Warlock) | Yes, in M8; `mp_archetypes 0` (Classic) also works |
-| One character model per faction | Yes |
+| One character model per faction | Yes, as temporary models with the team colour mask (§4.6) |
 | HUD v1, radar with spotting, kill feed, spectating | Yes |
 | The game's map rule checks (§14.7) | Yes, run on Ashford Keep in CI |
 | `engine/nav` with a Recast/Detour navmesh lump | Yes, pulled **first by bots** (then by Grave Bell skeletons) |
-| Renderer features that the final Ashford Keep needs | Yes, each one named in the milestone report |
+| Renderer features that the final Ashford Keep needs | **Deferred**: the MVP map has temporary art, so nothing pulls them yet (ADR-0018 rule 4) |
 | **Deferred:** line-of-sight relevancy on top of the PVS | It is an anti-wallhack measure for online clients; offline it protects nothing. Bots get their own fair perception (§5.3) |
 | **Deferred:** weekly internal 5v5 nights, external fun test | Replaced for now by offline playtests against bots (§8.3) |
 
@@ -171,8 +175,8 @@ items that need them, after the MVP.
 
 ### 4.4 Map: Ashford Keep (`ashford_keep`)
 
-The gray box `ashford_gb` becomes the final map `ashford_keep`
-(§14.4): great-hall throne room at Nexus A (warm light), courtyard chapel at
+The gray box `ashford_gb` becomes `ashford_keep`, with its **layout final**
+for the MVP and its art temporary (§4.6). The layout follows §14.4: great-hall throne room at Nexus A (warm light), courtyard chapel at
 Nexus B (cool light), gatehouse mid with a timed portcullis, long A ramparts,
 catacombs to B. It must pass:
 
@@ -187,6 +191,9 @@ catacombs to B. It must pass:
   chokes, sniper spots, retake paths, and the utility lineups bots use.
 
 ### 4.5 Art and audio
+
+The list below is what the game needs. In the MVP every item may be
+temporary (§4.6); the final versions are Phase 3 work.
 
 * **Characters:** one model per faction (Ashen Covenant, Lantern Wardens) with
   the team colour mask; animations for idle, run, walk, crouch, jump, cast
@@ -203,6 +210,47 @@ catacombs to B. It must pass:
 
 Every asset is original or licensed for redistribution; licences are
 recorded beside the asset, as the fonts' OFL files are today (§22).
+
+### 4.6 Decision: final layout, temporary art
+
+Decided in [ADR-0019](adr/ADR-0019-offline-mvp.md) (decision 4).
+
+**Final layout:** everything that decides play is final for the MVP and is
+not changed for art reasons later:
+
+* geometry and collision, lanes, sites, spawns, buy zones, sightlines, cover
+  and ledge heights, doors and the portcullis;
+* the §14.1 metrics and the §14.3 lighting rules (light floor; warm Nexus A,
+  cool Nexus B) as lighting *levels and colours*, even where the light sources
+  are placeholders;
+* the navmesh and every `info_nav_hint`;
+* `grimc validate` and the game's map rule checks pass.
+
+**Temporary art:** textures, props, character models, viewmodels, animations,
+effects and sounds may be placeholders: the existing placeholder sets,
+assets made by `tools/content_gen`, or simple original work. Temporary art
+must still be **readable**:
+
+* characters read team first: the blockout model with the team colour mask
+  (ember orange for the Covenant, azure blue for the Wardens) and a different
+  silhouette element per faction (a hood or a helm);
+* every spell uses its school colour (§9.14); casts and impacts have sounds;
+* plant chant, Rift pulse and Seal chant are audible map-wide;
+* surfaces say what they are where it matters to play (wood that breaks,
+  water, ledges and ladders);
+* texture names have at most 15 characters, and anything not made in the
+  project has its licence recorded.
+
+**What it changes:**
+
+* M7 shrinks from XL to L: it builds the final layout and a readable
+  temporary art pass, not final art.
+* The renderer gains nothing for the map in the MVP; features for the final
+  art wait for the final art (Phase 3).
+* When final art lands, the layout stays, but the map's materials and faces
+  change: its simulation hash, demos, replay goldens and render references are
+  regenerated then, each with a `Golden-Update` reason.
+* The playtester judges play (layout, rules, bots, items), not the look.
 
 ---
 
@@ -300,25 +348,27 @@ flowchart LR
     M3 --> M5[M5 Navmesh and bots v1]
     M2 --> M6[M6 Utilities]
     M5 --> M6
-    M1 --> M7[M7 Ashford Keep final, characters, audio]
+    M1 --> M7[M7 Ashford Keep final layout, temporary art]
     M6 --> M8[M8 Archetypes and Grave Bell]
     M4 --> M9[M9 Release candidate]
     M7 --> M9
     M8 --> M9
 ```
 
-M7 (art) runs in parallel from M1 on; it needs the gray-box layout frozen
-early (M5 depends on the layout for nav hints).
+M7 (layout and temporary art) runs in parallel from M1 on; it needs the
+layout frozen early (M5 depends on the layout for nav hints).
 
 ### M0 — Scope record (S)
 
-* ADR-0019 "Offline MVP" records this plan's scope against ADR-0018; PROJECT_PLAN
-  §19.1 gets a row pointing here; the engine/tool table gets the MVP pulls (§9).
-* Triage the open decisions the MVP needs (§10) with an owner and a deadline
-  milestone each.
+* ✅ [ADR-0019](adr/ADR-0019-offline-mvp.md) records this plan's scope against
+  ADR-0018 (accepted 2026-12-15).
+* ✅ PROJECT_PLAN §19.1 points here, and its engine/tool table has the MVP
+  pulls (§9).
+* ✅ The open decisions the MVP needs are decided (§10) and recorded in
+  [open-decisions.md](design/open-decisions.md).
 * Freeze the Ashford Keep layout (gray box) for M5 and M7.
 
-**Exit:** ADR merged; decisions triaged.
+**Exit:** ADR accepted and decisions recorded (done); layout frozen.
 
 ### M1 — Download and play (M)
 
@@ -354,7 +404,8 @@ the packaged smoke test passes in CI.
 * `drop` and pick-up of primaries and wands.
 * `defc` typed checks for item, effect and material files; definition reload
   in a running game (with `sv_cheats 1`).
-* Viewmodels, effects and sounds per item (placeholders allowed; finals in M7).
+* Viewmodels, effects and sounds per item (temporary art that meets §4.6;
+  final art is Phase 3).
 * Tests: damage and TTK against [ttk-tables.md](design/ttk-tables.md),
   spread and drift goldens, penetration cases, replay scenarios per item,
   fuzz corpus entries for the new definition keys.
@@ -449,22 +500,25 @@ by the playtester).
 **Exit:** bots use each utility at least once per match on average at Normal
 in headless runs; every interaction has a test.
 
-### M7 — Ashford Keep final, characters and audio (XL, parallel track)
+### M7 — Ashford Keep final layout, temporary art (L, parallel track)
 
-* Ashford Keep at final quality (§4.4) under the name `ashford_keep`; the
-  gray box stays as a test map.
-* Renderer features the map needs and the renderer lacks, each named in the
-  milestone report with the place in the map that uses it (§19.1 rule).
+* Ashford Keep with its final layout (§4.4) under the name `ashford_keep`;
+  the gray box stays as a test map.
+* A temporary art pass that meets the readability rules of §4.6: textures,
+  props, lighting colours, the two faction looks on the blockout character,
+  viewmodels, school-coloured effects, and sounds for every MVP item,
+  utility and objective (§4.5).
+* No renderer work for the map (§4.6).
 * The game's map rule checks (§14.7) in the game's tests, run on
   `ashford_keep` in CI.
-* Character models, viewmodels, effects and audio finals (§4.5).
 * Performance: `timedemo` and `-benchmap` on `ashford_keep` added to the
   benchmark set (informational on CI); a 5v5 bot match at the `low` preset
   is profiled for the §3.4 budgets.
 * Render references updated with `Golden-Update` reasons.
 
-**Exit:** the map passes every check in §4.4; the playtester rates the map's
-readability (who is where, which site, which team) as clear.
+**Exit:** the map passes every check in §4.4 and the readability rules of
+§4.6; the playtester rates the map's readability (who is where, which site,
+which team) as clear.
 
 ### M8 — Archetypes and Grave Bell (L)
 
@@ -616,6 +670,8 @@ python3 tools/package.py --build build/linux-release --content build/linux-relea
 - [ ] Bots at each difficulty buy, navigate, fight, plant, Seal, retake and use
       utility; no bot stays stuck for more than 10 s in 20 headless matches.
 - [ ] Settings persist; key rebinding works; the crosshair can be changed.
+- [ ] Ashford Keep has its final layout, and its temporary art meets the
+      readability rules of §4.6.
 - [ ] Playtester verdict after at least five full matches: the game is fun
       against Normal bots and "I want one more game" (the Phase 2 criterion,
       applied offline).
@@ -651,7 +707,8 @@ regression test (quality.md).
 
 ## 9. Scope rules and the ADR
 
-This plan changes the roadmap, so M0 records it as **ADR-0019** under
+This plan changes the roadmap, so it is recorded as
+[ADR-0019](adr/ADR-0019-offline-mvp.md) under
 [ADR-0018](adr/ADR-0018-roadmap-scope.md)'s rules:
 
 1. **A phase builds the game.** The MVP's deliverables are all things a
@@ -663,37 +720,48 @@ This plan changes the roadmap, so M0 records it as **ADR-0019** under
    | `engine/nav` and a navmesh lump baked by `grimc` (Recast, Detour) | Bots must walk Ashford Keep (M5); then Grave Bell skeletons (M8) |
    | `grimc validate` budgets and spawn classes from the project | Rule 3: M5 touches `grimc` for the navmesh |
    | Typed checks in `defc` for item, effect and material files | Twelve items are tuned daily against bots (M2) |
-   | Renderer features the final Ashford Keep uses (each named) | The first final-quality map (M7) |
    | The client finds `base/` next to the executable | The double-click playtest build (M1). General: any game on the engine wants it |
    | `tools/package.py` and the release workflow | The downloadable playtest build is an MVP deliverable (M1) |
+
+   The Phase 3 item "renderer features the final-quality Ashford Keep uses"
+   is not pulled: the MVP map has temporary art (§4.6).
 
 3. **The engine is not narrowed.** The network code, the dedicated server and
    `connect` stay and keep their tests; the MVP only does not expose them in
    menus.
 4. **Nothing before its first use.** GameNetworkingSockets, line-of-sight
-   relevancy, the Clay library, gamepad input, string tables and crash upload
-   stay out until the work that uses them.
+   relevancy, the Clay library, gamepad input, string tables, crash upload and
+   renderer features for final map art stay out until the work that uses
+   them.
 5. The milestone reports list code size, new modules and libraries with their
    first users (§18.5).
 
 ---
 
-## 10. Open decisions the MVP must close
+## 10. Decisions taken for the MVP
 
-| Decision | Needed by | Proposal for the MVP |
+All proposals were **accepted on 2026-12-15** (ADR-0019, decision 7) and are
+recorded in [open-decisions.md](design/open-decisions.md). Where a value is
+marked *provisional*, it is the MVP's default and is re-checked in the MVP
+playtests (§8.3); a change is a one-line definition or cvar edit plus its
+tests.
+
+| Decision | Applies from | Outcome for the MVP |
 |---|---|---|
-| D-6, D-12 bunny-hop cap and landing penalty | M2 | Keep the provisional values; confirm in the first bot-match playtests |
-| D-7 friendly fire | M3 | Provisional reduced values (33% / 50%); bots avoid team damage |
-| D-14 accurate-speed comparison | M2 | +0.5 u/s tolerance |
-| D-15 damage cancels plant and Seal | M3 | On, as provisional |
-| D-16 / D-4 platforms | M1 | Windows 10+ and Linux for the MVP build |
-| D-17 Stormcaller falloff, D-18 Longbow stomach, D-19 missing numbers | M2 | Decide from the TTK tables, then playtest |
-| D-20 primitives (draw, flash) | M2, M6 | As in the plan text |
-| D-21 ward top-up price | M3 | Full price; telemetry is not in the MVP, so revisit from playtests |
-| D-22 short formats | M3 | MR8 (first to 9) as the menu's "short match" |
-| D-26 fall damage after a fireball jump | M2 | Decide with the D-6 playtest |
-| D-31 menu layout | M4 | Anchor layout (no Clay) |
-| D-10 final names | — | Not needed: placeholders are fine for a private playtest build |
+| D-6, D-12 bunny-hop cap and landing penalty | M2 | *Provisional:* `sv_bhop_cap 1.15` with the landing penalty (`sv_landing_time 0.5`, `sv_landing_slow 0.80`), the current defaults |
+| D-7 friendly fire | M3 | *Provisional:* 33% direct, 50% area; bots avoid team damage |
+| D-14 accurate-speed comparison | M2 | +0.5 u/s tolerance, so crouch-walking is accurate |
+| D-15 damage cancels plant and Seal | M3 | *Provisional:* on (`mp_channel_interrupt_on_damage 1`), with the 50% Seal checkpoint |
+| D-4, D-16 platforms and minimum OS | M1 | MVP builds for Windows 10 and later, and Linux; Windows 10 stays the minimum. The launch-platform part of D-4 stays open until Phase 3 |
+| D-17 Stormcaller range falloff | M2 | *Provisional:* keep 0.98 per 500 u (Stormcaller and Lancet) as long-range softening |
+| D-18 Longbow stomach one-shot | M2 | *Provisional:* keep 88 damage; the unwarded stomach one-shot is accepted |
+| D-19 missing damage numbers | M2 | *Provisional:* the values in `content/defs/items.gdf` and the ttk-tables §11 assumptions are the starting numbers, tuned in playtests |
+| D-20 effect primitives (draw, flash) | M2, M6 | As in the plan text: draw resource in M2, flash target selector in M6 |
+| D-21 economy details | M3 | Ward top-up at full price; `mp_starting_loss_level 0` |
+| D-22 short formats | M3 | MR8 (first to 9) as the menu's "short match", next to the full MR12 |
+| D-26 fall damage after a fireball jump | M2 | *Provisional:* normal fall damage (today's behaviour) |
+| D-31 menu layout | M4 | Anchor layout as in the HUD; no Clay |
+| D-10 final names | — | Placeholder names are kept in MVP builds; the decision itself stays open until the end of Phase 3 |
 
 ---
 
@@ -702,7 +770,8 @@ This plan changes the roadmap, so M0 records it as **ADR-0019** under
 | Risk | Effect | Mitigation |
 |---|---|---|
 | Bots are the largest unknown (XL) | Offline play is only as good as its bots | Start nav and bots early (M5 right after M3); headless matches from the first bot build; tune difficulty from data in `bots.gdf` |
-| Final-quality art needs artists | M7 slips, or the map stays gray | Parallel track from M1; the MVP can ship with a "final layout, interim art" map if needed, stated in the release notes; only licensed or original assets |
+| Temporary art hides or creates readability problems | Playtest findings about visibility are wrong, or players cannot tell teams apart | The readability rules of §4.6 are acceptance criteria; final art and the external fun test stay Phase 3 gate items |
+| A layout change is needed after the freeze | Nav hints, map rule checks and bot tuning are redone | Freeze the layout in M0, before M5; any later change is recorded in the milestone report with its reason (ADR-0019 revisit trigger) |
 | A clean Windows machine misses something (runtime, D3D feature level, GPU driver) | The download does not start | Packaged smoke test on CI, plus a manual check on a clean Windows 10 VM and a real laptop with integrated graphics before each tag |
 | Unsigned executable warnings | A tester thinks the build is unsafe | `PLAYTEST.md` explains SmartScreen; checksums published |
 | Scope creep from Phase 4 (more items, modes, radio) | The MVP never finishes | §3.4 is the cut list; additions need an entry in this plan with a reason |
@@ -715,6 +784,7 @@ This plan changes the roadmap, so M0 records it as **ADR-0019** under
 
 In order: the online half of Phase 2 (GameNetworkingSockets, connect and
 server screens, internet Skirmish, the bandwidth and hit-registration gates,
-line-of-sight relevancy); the Phase 3 gate items (second gray-box map,
-weekly 5v5 nights, external fun test, lab measurements); then Phase 4 as
+line-of-sight relevancy); the Phase 3 gate items (final-quality art for
+Ashford Keep and the characters with the renderer features it needs, second
+gray-box map, weekly 5v5 nights, external fun test, lab measurements); then Phase 4 as
 planned, with its bot work already done.

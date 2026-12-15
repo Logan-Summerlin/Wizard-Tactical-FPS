@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted |
+| **Status** | Accepted; the last sentence of decision 7 (Recast added in Phase 3 with the first minion) is superseded by [ADR-0019](ADR-0019-offline-mvp.md) (2026-12-15): Recast comes with the offline MVP, pulled first by bots |
 | **Date** | 2026-12-15 |
 | **Deciders** | Technical director (requested the direction), tools engineer, producer |
 | **Supersedes** | ADR-0005, the "Phase 3: the native `grimc` replaces the bridge" step of its **Decision** and its first revisit trigger (the rest of ADR-0005 stands: BSP, PVS, lightmaps, `.gbsp` and the ericw-tools bridge) |

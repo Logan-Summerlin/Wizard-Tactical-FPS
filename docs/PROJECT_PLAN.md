@@ -289,7 +289,7 @@ All runtime dependencies use permissive licenses (no GPL linkage), so commercial
 | Tracy | Frame profiler | BSD-3 | Dev builds | In use |
 | doctest | Unit tests | MIT | Tests | In use |
 | GameNetworkingSockets | Encrypted reliable and unreliable UDP; Steam Datagram Relay when on Steam | BSD-3 | Client, server | Planned: before the first internet playtest (Phase 2, ADR-0008) |
-| Recast / Detour | Navmesh generation and pathfinding for minions and bots | zlib | Tools, server | Planned: with the first minion (Phase 3) |
+| Recast / Detour | Navmesh generation and pathfinding for minions and bots | zlib | Tools, server | Planned: with the first bots that navigate (offline MVP, ADR-0019) |
 | Opus | Voice chat codec | BSD-3 | Client, server relay | Planned: Phase 4, only if open decision 8 chooses in-house voice |
 | Steamworks SDK | Distribution, auth, relay, Workshop | Proprietary (free) | Release | Planned: Phase 5 |
 | Clay | UI layout for menus | zlib | Client | Only if a menu needs flow layout that the HUD's anchor layout cannot express ([§13.4](#134-technology)) |
@@ -364,7 +364,7 @@ flowchart TB
         PLAT["platform: SDL3 window, input"]
         REND["render: sokol_gfx RHI, world, models, effects, 2D"]
         AUD["audio: miniaudio mixer, 3D, occlusion"]
-        NAV["nav: navmesh queries (planned, Phase 3)"]
+        NAV["nav: navmesh queries (planned, offline MVP)"]
     end
     CL --> GC
     GC --> GCN
@@ -1500,7 +1500,7 @@ A tiny finite-state machine on the server, thinking at 10 Hz:
 `Rise → Advance (along the throw direction, or toward a target corpse's killer) → Engage (enemy in sight within 600 units) → Guard (hold position) → Collapse (lifetime over or killed)`
 
 - **Perception:** line-of-sight traces to enemies within range at 10 Hz. Minions respect Fog Scrolls and Arcane Barriers, so they are blinded like players.
-- **Navigation:** Detour path queries on a navmesh baked by `grimc`, with simple separation steering among minions. Navmesh baking and queries are general engine features (`engine/nav`, added with the first minion in Phase 3): they know walkable surfaces and agent sizes, nothing about minions. The state machine above is game code.
+- **Navigation:** Detour path queries on a navmesh baked by `grimc`, with simple separation steering among minions. Navmesh baking and queries are general engine features (`engine/nav`, added for bots in the offline MVP, ADR-0019): they know walkable surfaces and agent sizes, nothing about minions. The state machine above is game code.
 - **Combat:** melee only. A wind-up animation telegraphs each swing (0.4 s), so a skilled player can backpedal out of it.
 - **Budget:** at most 10 minions alive (both teams combined), at most 0.3 ms per server tick.
 
@@ -1509,7 +1509,7 @@ A tiny finite-state machine on the server, thinking at 10 Hz:
 Bots provide offline practice, fill empty slots in casual modes, and **drive automated testing**.
 
 - Bots submit **`UserCmd`s exactly like players**, so they exercise the real movement, casting, netcode and anti-cheat paths.
-- Bots start from what exists: per-map **route files** (`maps/<map>.route.gdf`) and the wander behaviour. From Phase 4 they add **tactical annotations**: hiding spots, sniper perches, chokepoints, Nexus approaches and plant spots, computed from the map's navmesh and visibility data. The annotation step is game-side code that reads the compiled map; `grimc` itself gains no knowledge of bomb sites or tactics ([§5.11](#511-the-enginegame-boundary)).
+- Bots start from what exists: per-map **route files** (`maps/<map>.route.gdf`) and the wander behaviour. In the offline MVP ([MVP_PLAN.md](MVP_PLAN.md)) they add **tactical annotations**: hiding spots, sniper perches, chokepoints, Nexus approaches and plant spots, computed from the map's navmesh and visibility data. The annotation step is game-side code that reads the compiled map; `grimc` itself gains no knowledge of bomb sites or tactics ([§5.11](#511-the-enginegame-boundary)).
 - Behavior: a utility-AI layer chooses goals (buy, rush, default, retake, save) and a behavior layer executes them (path, check corners, use utility from a lineup table, engage).
 - Difficulty is set by reaction time, aim error model (with tracking lag and overshoot), utility knowledge and team coordination, never by cheating information.
 - Phase 4 adds radio chatter and simple teamwork ("I'll go A, you watch mid").
@@ -1653,7 +1653,7 @@ flowchart LR
     LEAK -- leak --> TB
     LEAK -- sealed --> CONV["grimc convert: faces, lightmap atlas, PVS, collision brushes, light grid"]
     MAT["materials.gdf + textures"] --> CONV
-    CONV --> NAV["Navmesh (Recast, from Phase 3)"]
+    CONV --> NAV["Navmesh (Recast, from the offline MVP)"]
     NAV --> VAL["grimc validate: budgets, light floor, entities"]
     VAL --> GBSP["ashford_keep.gbsp"]
     GBSP --> PAK["pakc: .gpk pack + manifest"]
@@ -1665,7 +1665,7 @@ flowchart LR
   2. A full-quality compile of a launch map takes more than 10 minutes on a workstation.
   3. A licence or maintenance problem stops us from giving modders ericw-tools as a separate program.
 - **Iteration speed:** `grimc bridge --fast` (fast vis, single-pass light) is the gray-box loop, with a target of under 30 s. A full-quality compile must stay under 10 minutes on a workstation, and CI rebuilds all maps nightly.
-- **Navmesh:** `grimc` adds a navmesh lump with Recast when the first minion needs it (Phase 3). Agent size and walkable slope are project settings, so the feature serves any game.
+- **Navmesh:** `grimc` adds a navmesh lump with Recast when bots first need it (the offline MVP, ADR-0019). Agent size and walkable slope are project settings, so the feature serves any game.
 - **Modders** get `grimc`, the generated editor files and the pinned ericw-tools release that `tools/fetch_tools.py` downloads (Phase 5).
 
 ### 14.6 Entity set
@@ -1852,6 +1852,8 @@ These rules decide what may enter a phase. They are recorded in [ADR-0018](adr/A
 
 After Phase 1 the engine has also been made general-purpose (ADR-0016), third-party code moved to vcpkg (ADR-0015), and the code was brought under one coding guide (ADR-0017). None of this changed the game's schedule.
 
+**Next: the offline MVP ([MVP_PLAN.md](MVP_PLAN.md), [ADR-0019](adr/ADR-0019-offline-mvp.md)).** Before the rest of Phases 2 and 3, the project builds an offline MVP: a complete 5v5 Sunder match against bots on Ashford Keep with its final layout and temporary art, shipped as a downloadable playtest build for Windows and Linux. It takes the offline, single-map parts of Phases 2 and 3 and pulls Sunder bots forward from Phase 4. Online play (the rest of Phase 2) follows it; final-quality art and the external fun test stay Phase 3 gate items. The engine and tool items it pulls are marked "MVP" in the second table below.
+
 **What each phase builds.** Phases 0 and 1 built the foundation and are kept as a record. From Phase 2 on, every deliverable is a game feature or game content.
 
 | Phase | Months | Goal | Key deliverables | Exit criteria (gate) |
@@ -1868,10 +1870,11 @@ After Phase 1 the engine has also been made general-purpose (ADR-0016), third-pa
 
 | Phase | Engine or tool item (general form) | Pulled by |
 |---|---|---|
+| MVP | `engine/nav` and a navmesh lump baked by `grimc` (Recast and Detour), moved from Phase 3 (ADR-0019) | Bots must walk Ashford Keep in the offline MVP; then Grave Bell minions |
+| MVP | The client finds its content folder next to its executable; `tools/package.py` and a release workflow | The downloadable, double-click playtest build |
 | 2 | GameNetworkingSockets as a third transport behind the existing transport interface (ADR-0008) | The internet playtest needs encrypted, authenticated connections |
-| 2 | Typed checks in `defc` for item, effect and material definition files, reusing the entity schema's value checks | Six items become playable and playtest tuning edits their definition files daily |
-| 2 | `grimc validate` takes its limits from the project's budget profile and its spawn classes from the schema | Rule 3: the tool carries this game's numbers and names; the sandbox project found it |
-| 3 | `engine/nav` and a navmesh lump baked by `grimc` (Recast and Detour) | Grave Bell minions must walk the map |
+| 2 (in the MVP) | Typed checks in `defc` for item, effect and material definition files, reusing the entity schema's value checks | Six items become playable and playtest tuning edits their definition files daily |
+| 2 (in the MVP) | `grimc validate` takes its limits from the project's budget profile and its spawn classes from the schema | Rule 3: the tool carries this game's numbers and names; the sandbox project found it |
 | 3 | Renderer features of [§6](#6-rendering-the-late-90s-look) that the final-quality Ashford Keep uses and the renderer lacks. Each one is named in the gate report | The first final-quality map. Nothing in §6 is built for a map that does not use it |
 | 4 | Gamepad input in `engine/platform` | Steam Deck as a launch platform (open decision 4) |
 | 4 | Voice capture and playback in `engine/audio` with Opus, only if open decision 8 chooses in-house voice | Voice chat |
