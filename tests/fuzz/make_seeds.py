@@ -46,7 +46,7 @@ ROOT = Path(__file__).resolve().parents[2]
 EXE = ".exe" if os.name == "nt" else ""
 
 TARGETS = [
-    "gdf", "cmd", "console", "cmdline", "cvar", "bitstream", "string_util",
+    "gdf", "cmd", "console", "cmdline", "cvar", "bitstream", "string_util", "project",
     "gpk", "gbsp", "entities", "gmdl", "net", "gtex", "image", "sound",
     "grimc_map", "grimc_bsp2", "modelc_gqc", "texc_info",
     "netproto", "snapshot", "usercmd", "demo",
@@ -145,6 +145,23 @@ def gen_gdf(s: Seeds) -> None:
         s.put("gdf", "sounds.gdf", snd.read_bytes())
     for name, text in GDF_SNIPPETS.items():
         s.put("gdf", name, text)
+
+
+PROJECT_SNIPPETS = {
+    "minimal": 'manifest 1\nproject demo {\n    name "Demo"\n    version "1"\n    engine_api 1\n}\n',
+    "full": 'manifest 1\nproject arena_fps\n{\n    name "Arena"\n    version "2.0-rc+1"\n    engine_api 1\n'
+            '    content_version 7\n    user_dir "Arena Data"\n    start_map dm-box_2\n    tick_rate 64\n'
+            '    budget_profile low_end\n}\n',
+    "errors": 'manifest 1\nmanifest 2\nproject Bad-Id {\n    nmae "x"\n    tick_rate 64 128\n'
+              '    user_dir "../x"\n}\nproject two { }\n',
+    "future": 'manifest 9\nproject a { name "A" version "1" engine_api 99 }\n',
+}
+
+
+def gen_project(s: Seeds) -> None:
+    s.put("project", "game.gdf", (ROOT / "content" / "game.gdf").read_bytes())
+    for name, text in PROJECT_SNIPPETS.items():
+        s.put("project", name, text)
 
 
 def gen_cmd(s: Seeds) -> None:
@@ -656,7 +673,7 @@ def main(argv: list[str]) -> int:
         for t in sorted(targets):
             s.clear(t)
         simple = {"gdf": gen_gdf, "cmd": gen_cmd, "console": gen_console, "cmdline": gen_cmdline, "cvar": gen_cvar,
-                  "bitstream": gen_bitstream, "string_util": gen_string_util, "sound": gen_sound,
+                  "bitstream": gen_bitstream, "string_util": gen_string_util, "project": gen_project, "sound": gen_sound,
                   "image": gen_image, "net": gen_net, "modelc_gqc": gen_modelc_gqc, "gpk": gen_gpk,
                   "gmdl": gen_gmdl}
         for t, fn in simple.items():

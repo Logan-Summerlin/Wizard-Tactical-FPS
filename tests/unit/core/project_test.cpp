@@ -1,0 +1,222 @@
+// Tests for engine/core/project.h: game.gdf parsing, validation and the host
+// compatibility check. The shipped content/game.gdf must parse and fit the
+// SPELLSTRIKE hosts.
+#include <doctest.h>
+
+#include <fstream>
+#include <sstream>
+#include <string>
+
+#include "engine/core/project.h"
+
+using namespace grim;
+
+namespace {
+
+const char* kMinimal = R"GDF(manifest 1
+project sandbox {
+    name        "Grimoire Sandbox"
+    version     "1.2.3-dev"
+    engine_api  1
+}
+)GDF";
+
+std::string with_line(const char* line) {
+    std::string s = "manifest 1\nproject demo {\n    name \"Demo\"\n    version \"1\"\n    engine_api 1\n";
+    s += "    ";
+    s += line;
+    s += "\n}\n";
+    return s;
+}
+
+// Parses `text` and returns the error message ("" on success).
+std::string error_of(const std::string& text) {
+    const Result<ProjectManifest> m = project_manifest_parse(text, "t.gdf");
+    return m ? std::string() : std::string(m.error().message);
+}
+
+}  // namespace
+
+TEST_CASE("project: minimal manifest gets the documented defaults") {
+    const Result<ProjectManifest> m = project_manifest_parse(kMinimal, "game.gdf");
+    REQUIRE(m.ok());
+    CHECK(m->id.view() == "sandbox");
+    CHECK(m->name.view() == "Grimoire Sandbox");
+    CHECK(m->version.view() == "1.2.3-dev");
+    CHECK(m->engine_api == 1);
+    CHECK(m->content_version == 1);
+    CHECK(m->user_dir.view() == "Grimoire Sandbox");  // defaults to the name
+    CHECK(m->start_map.empty());
+    CHECK(m->tick_rate == static_cast<u32>(kTickRate));
+    CHECK(m->budget_profile.empty());
+}
+
+TEST_CASE("project: every key is read") {
+    const Result<ProjectManifest> m = project_manifest_parse(R"GDF(
+// comment
+manifest 1
+project arena_fps
+{
+    name            "Arena"
+    version         "2.0"
+    engine_api      1
+    content_version 7
+    user_dir        "ArenaData"
+    start_map       dm-box_2
+    tick_rate       64
+    budget_profile  low_end
+}
+)GDF",
+                                                             "game.gdf");
+    REQUIRE(m.ok());
+    CHECK(m->id.view() == "arena_fps");
+    CHECK(m->content_version == 7);
+    CHECK(m->user_dir.view() == "ArenaData");
+    CHECK(m->start_map.view() == "dm-box_2");
+    CHECK(m->budget_profile.view() == "low_end");
+}
+
+TEST_CASE("project: the shipped content/game.gdf is valid for the SPELLSTRIKE hosts") {
+    std::ifstream in(GRIM_SOURCE_DIR "/content/game.gdf", std::ios::binary);
+    REQUIRE(in.good());
+    std::stringstream ss;
+    ss << in.rdbuf();
+    const Result<ProjectManifest> m = project_manifest_parse(ss.str(), "content/game.gdf");
+    REQUIRE_MESSAGE(m.ok(), (m ? "" : m.error().message));
+    CHECK(m->id.view() == "spellstrike");
+    CHECK(m->user_dir.view() == "Spellstrike");  // existing installs keep their settings
+    ProjectHost host;
+    host.expected_id = "spellstrike";
+    CHECK(project_manifest_check_host(*m, host).ok());
+}
+
+TEST_CASE("project: structural errors name the line") {
+    CHECK(error_of("project x { name \"X\" version \"1\" engine_api 1 }\n").find("missing 'manifest") !=
+          std::string::npos);
+    CHECK(error_of("manifest 1\n").find("t.gdf:1: missing 'project") != std::string::npos);
+    CHECK(error_of("manifest 1\nmanifest 1\n").find("t.gdf:2: manifest: repeated key") != std::string::npos);
+    CHECK(error_of("manifest 1\nextra 3\n").find("t.gdf:2: extra: unknown top-level key") != std::string::npos);
+    CHECK(error_of("manifest x\n").find("expects one positive integer") != std::string::npos);
+    CHECK(error_of(std::string(kMinimal) + "project other {\n}\n").find("only one project") != std::string::npos);
+    CHECK(error_of("manifest 1\nproject a b { }\n").find("expects 'project <id>") != std::string::npos);
+    CHECK(error_of("manifest 1\nproject a\n").find("expects 'project <id>") != std::string::npos);
+    CHECK(error_of("manifest 1\nproject a [ x ] { }\n").find("expects 'project <id>") != std::string::npos);
+    CHECK(error_of("manifest 1\nproject {\n").size() > 0);  // GDF syntax error
+}
+
+TEST_CASE("project: a newer manifest version is Unsupported") {
+    const Result<ProjectManifest> m = project_manifest_parse("manifest 2\nproject a { }\n", "t.gdf");
+    REQUIRE_FALSE(m.ok());
+    CHECK(m.code() == ErrorCode::Unsupported);
+}
+
+TEST_CASE("project: required keys") {
+    CHECK(error_of("manifest 1\nproject a {\n    version \"1\"\n    engine_api 1\n}\n").find("'name'") !=
+          std::string::npos);
+    CHECK(error_of("manifest 1\nproject a {\n    name \"A\"\n    engine_api 1\n}\n").find("'version'") !=
+          std::string::npos);
+    CHECK(error_of("manifest 1\nproject a {\n    name \"A\"\n    version \"1\"\n}\n").find("'engine_api'") !=
+          std::string::npos);
+    // A name that cannot be a directory needs an explicit user_dir.
+    CHECK(error_of("manifest 1\nproject a {\n    name \"A/B\"\n    version \"1\"\n    engine_api 1\n}\n")
+              .find("set user_dir") != std::string::npos);
+    CHECK(error_of("manifest 1\nproject a {\n    name \"A/B\"\n    version \"1\"\n    engine_api 1\n"
+                   "    user_dir AB\n}\n")
+              .empty());
+}
+
+TEST_CASE("project: unknown, repeated and malformed keys") {
+    CHECK(error_of(with_line("nmae \"x\"")).find("t.gdf:6: nmae: unknown key") != std::string::npos);
+    CHECK(error_of(with_line("name \"again\"")).find("t.gdf:6: name: repeated key") != std::string::npos);
+    CHECK(error_of(with_line("tick_rate 64 128")).find("exactly one value") != std::string::npos);
+    CHECK(error_of(with_line("tick_rate 64 { }")).find("exactly one value") != std::string::npos);
+    CHECK(error_of(with_line("tick_rate [ 64 ]")).find("exactly one value") != std::string::npos);
+    CHECK(error_of(with_line("user_dir")).find("exactly one value") != std::string::npos);
+}
+
+TEST_CASE("project: value validation") {
+    // ids
+    CHECK(error_of("manifest 1\nproject Bad { }\n").find("id must be") != std::string::npos);
+    CHECK(error_of("manifest 1\nproject 9lives { }\n").find("id must be") != std::string::npos);
+    CHECK(error_of("manifest 1\nproject a-b { }\n").find("id must be") != std::string::npos);
+    CHECK(error_of("manifest 1\nproject abcdefghijabcdefghijabcdefghij12 { }\n").find("id must be") !=
+          std::string::npos);  // 32 characters
+    // integers
+    CHECK(error_of(with_line("tick_rate 0")).find("1..1000") != std::string::npos);
+    CHECK(error_of(with_line("tick_rate 1001")).find("1..1000") != std::string::npos);
+    CHECK(error_of(with_line("tick_rate -64")).find("1..1000") != std::string::npos);
+    CHECK(error_of(with_line("tick_rate 64.0")).find("1..1000") != std::string::npos);
+    CHECK(error_of(with_line("tick_rate 99999999999")).find("1..1000") != std::string::npos);
+    CHECK(error_of(with_line("content_version 0")).find(">= 1") != std::string::npos);
+    CHECK(error_of(with_line("tick_rate 1000")).empty());
+    // user_dir: one portable path segment
+    for (const char* bad : {"\"a/b\"", "\"a\\\\b\"", "\"c:\"", "\"..\"", "\".\"", "\"x.\"", "\"x \"", "\" x\"",
+                            "\"a*\"", "\"a?\"", "\"a|b\"", "\"<a>\"", "\"\""}) {
+        CAPTURE(bad);
+        CHECK(error_of(with_line((std::string("user_dir ") + bad).c_str())).find("path segment") != std::string::npos);
+    }
+    CHECK(error_of(with_line("user_dir \"My Game 2\"")).empty());
+    // start_map
+    CHECK(error_of(with_line("start_map \"maps/x\"")).find("map name") != std::string::npos);
+    CHECK(error_of(with_line("start_map \"a b\"")).find("map name") != std::string::npos);
+    CHECK(error_of(with_line("start_map \"\"")).empty());
+    // budget profile
+    CHECK(error_of(with_line("budget_profile Low")).find("identifier") != std::string::npos);
+    CHECK(error_of(with_line("budget_profile \"\"")).empty());
+    // name and version
+    CHECK(error_of("manifest 1\nproject a {\n    name \" A\"\n    version \"1\"\n    engine_api 1\n}\n")
+              .find("printable") != std::string::npos);
+    CHECK(error_of("manifest 1\nproject a {\n    name \"A\"\n    version \"v1\"\n    engine_api 1\n}\n")
+              .find("start with a digit") != std::string::npos);
+    CHECK(error_of("manifest 1\nproject a {\n    name \"A\"\n    version \"1 2\"\n    engine_api 1\n}\n")
+              .find("start with a digit") != std::string::npos);
+}
+
+TEST_CASE("project: host compatibility") {
+    Result<ProjectManifest> m = project_manifest_parse(kMinimal, "game.gdf");
+    REQUIRE(m.ok());
+    ProjectHost any;
+    CHECK(project_manifest_check_host(*m, any).ok());
+
+    ProjectHost other;
+    other.expected_id = "spellstrike";
+    const Status wrong_id = project_manifest_check_host(*m, other);
+    REQUIRE_FALSE(wrong_id.ok());
+    CHECK(wrong_id.code() == ErrorCode::Unsupported);
+    CHECK(std::string(wrong_id.error().message).find("'sandbox'") != std::string::npos);
+
+    ProjectManifest future = *m;
+    future.engine_api = kEngineApiVersion + 1;
+    CHECK(project_manifest_check_host(future, any).code() == ErrorCode::Unsupported);
+    ProjectManifest past = *m;
+    past.engine_api = kEngineApiMinSupported - 1;
+    CHECK(project_manifest_check_host(past, any).code() == ErrorCode::Unsupported);
+
+    ProjectManifest fast = *m;
+    fast.tick_rate = 128;
+    CHECK(project_manifest_check_host(fast, any).code() == ErrorCode::Unsupported);
+    ProjectHost fast_host;
+    fast_host.tick_rate = 128;
+    CHECK(project_manifest_check_host(fast, fast_host).ok());
+}
+
+TEST_CASE("project: fallback identity") {
+    const ProjectManifest m = project_manifest_fallback("spellstrike", "Spellstrike");
+    CHECK(m.id.view() == "spellstrike");
+    CHECK(m.name.view() == "Spellstrike");
+    CHECK(m.user_dir.view() == "Spellstrike");
+    ProjectHost host;
+    host.expected_id = "spellstrike";
+    CHECK(project_manifest_check_host(m, host).ok());
+}
+
+TEST_CASE("project: shared validators") {
+    CHECK(project_is_identifier("a_1", 8));
+    CHECK_FALSE(project_is_identifier("", 8));
+    CHECK_FALSE(project_is_identifier("_a", 8));
+    CHECK_FALSE(project_is_identifier("abcdefghi", 8));
+    CHECK(project_is_map_name("gb_box-2", 16));
+    CHECK_FALSE(project_is_map_name("x.gbsp", 16));
+    CHECK(project_is_path_segment("Spellstrike", 63));
+    CHECK_FALSE(project_is_path_segment("a\tb", 63));
+}

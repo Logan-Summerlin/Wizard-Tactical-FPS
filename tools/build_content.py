@@ -9,7 +9,7 @@ Compiles source assets with the Grimoire tools and copies data files:
   sprites/*.png            texc   -> sprites/*.gtex   (+ sprites.gdf copied)
   models/**/*.gqc          modelc -> models/**/*.gmdl
   maps/*.map               grimc bridge (ericw-tools) -> maps/*.gbsp
-  sounds/**, defs/**, fonts/**, cfg/*.cfg               copied
+  sounds/**, defs/**, fonts/**, cfg/*.cfg, game.gdf     copied
   maps/*.route.gdf         copied (bot routes, next to the .gbsp)
   tests/golden/replay/content/*.{gdem,checkpoints}
                            copied -> demos/ (timedemo / playdemo demos; the
@@ -218,6 +218,9 @@ class Builder:
         self.copy_tree(CONTENT / "defs", self.out / "defs", ["*.gdf"])
         self.copy_tree(CONTENT / "fonts", self.out / "fonts", ["*.ttf", "*.txt"])
         self.copy_tree(CONTENT / "cfg", self.out, ["*.cfg"])
+        # Project manifest (engine/core/project.h): the hosts read <base>/game.gdf.
+        self.out.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(CONTENT / "game.gdf", self.out / "game.gdf")
         # Bot routes live next to the compiled map (maps/<map>.route.gdf).
         self.copy_tree(CONTENT / "maps", self.out / "maps", ["*.route.gdf"])
         # Bunny-hop demos of the shipping maps (replay goldens): timedemo / playdemo.

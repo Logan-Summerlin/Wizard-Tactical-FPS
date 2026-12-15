@@ -54,6 +54,7 @@ grim_add_fuzz_target(cmdline     DEPS grim_core)
 grim_add_fuzz_target(cvar        DEPS grim_core)
 grim_add_fuzz_target(bitstream   DEPS grim_core)
 grim_add_fuzz_target(string_util DEPS grim_core)
+grim_add_fuzz_target(project     DEPS grim_core)
 # engine/fs, bsp, collision, anim, net
 grim_add_fuzz_target(gpk         DEPS grim_fs grim_core)
 grim_add_fuzz_target(gbsp        DEPS grim_collision grim_bsp grim_core)

@@ -6,7 +6,8 @@
 //                  [-ticks N] [-fast] [-stats N] [-log <file>] [+exec server.cfg] [+map ashford_gb] [+<command> ...]
 //
 //   -basedir   game directory (default <exe_dir>/../base)
-//   -userdir   per-user directory for demos/logs (default ~/.local/share/spellstrike, %APPDATA%/Spellstrike)
+//   -userdir   per-user directory for demos/logs (default: game.gdf user_dir under
+//              $XDG_DATA_HOME or ~/.local/share in lower case, %APPDATA% on Windows)
 //   -content   additionally mount a source content directory on top of base
 //              (development: e.g. -content content finds maps/*.route.gdf and defs/*.gdf)
 //   -port N    UDP port (default: the sv_port cvar, 27500; 0 = any free port)
@@ -34,16 +35,23 @@
 #include "engine/core/cmdline.h"
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
+#include "engine/core/project.h"
 #include "engine/core/string_util.h"
 #include "engine/core/tick_pacer.h"
 #include "engine/core/time.h"
 #include "engine/fs/fs.h"
+#include "engine/fs/fs_project.h"
 #include "engine/net/enet_transport.h"
 #include "engine/net/fake_net.h"
 #include "game/server/sv_main.h"
 #include "game/server/sv_net.h"
 
 namespace {
+
+// Project identity (game.gdf, ADR-0016): the manifest names the project; these
+// are the expected id and the fallback name for game data without one.
+constexpr const char* kProjectId = "spellstrike";
+constexpr const char* kProjectName = "Spellstrike";
 
 bool g_quit = false;
 
@@ -113,12 +121,10 @@ int main(int argc, char** argv) {
         if (!grim::log_open_file(log_path)) grim::log_warn("ds: cannot open log file '%s'", log_path);
     }
 
-    char user_dir[1024] = {};
-    const char* user = grim::cmdline_value("-userdir");
-    if (!user) user = ds::user_dir(user_dir, sizeof(user_dir)) ? user_dir : nullptr;
+    // Game data first, then the project manifest (game.gdf: the project's
+    // identity and its user directory name), then the user directory on top.
     grim::FsConfig fs;
     fs.base_dir = grim::cmdline_value("-basedir");
-    fs.user_dir = user;
     fs.dev_mode = grim::cmdline_has("-dev");
     if (grim::Status st = grim::fs_init(fs); !st) {
         grim::log_error("ds: %s (use -basedir <dir>)", st.error().message);
@@ -128,6 +134,23 @@ int main(int argc, char** argv) {
     if (const char* content = grim::cmdline_value("-content")) {
         if (grim::Status st = grim::fs_mount_dir(content); !st) {
             grim::log_warn("ds: -content: %s", st.error().message);
+        }
+    }
+    grim::ProjectHost host;
+    host.expected_id = kProjectId;
+    const grim::Result<grim::ProjectManifest> project = grim::fs_load_project_manifest_or_fallback(host, kProjectName);
+    if (!project) {
+        grim::log_error("ds: invalid game data: %s", project.error().message);
+        return 1;
+    }
+    grim::log_info("ds: %s %s (Grimoire engine, API %u)", project->name.c_str(), project->version.c_str(),
+                   grim::kEngineApiVersion);
+    char user_dir[1024] = {};
+    const char* user = grim::cmdline_value("-userdir");
+    if (!user) user = ds::user_dir(project->user_dir.c_str(), user_dir, sizeof(user_dir)) ? user_dir : nullptr;
+    if (user) {
+        if (grim::Status st = grim::fs_mount_user_dir(user); !st) {
+            grim::log_warn("ds: user dir %s: %s", user, st.error().message);
         }
     }
     grim::log_info("ds: base %s, user dir %s", grim::fs_base_dir(),

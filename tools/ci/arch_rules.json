@@ -682,6 +682,14 @@
       "why": "allocating standard containers are allowed in tools, tests and load-time code only (ADR-0001); runtime code uses grim::Array, FixedArray, Pool, HashMap and StringId so no per-frame path allocates behind the frame-allocation counter. Load-time exceptions are allowlisted file by file."
     },
     {
+      "id": "engine-no-game-identity",
+      "applies_to": [
+        "engine/**"
+      ],
+      "regex": "(?i)spell\\s*strike",
+      "why": "the engine names no game (ADR-0016): window titles, the SDL application name and the per-user directory come from the host's project manifest (game.gdf, engine/core/project.h) through platform_set_app_name / platform_set_user_dir_name. Comments may still cite SPELLSTRIKE as the example consumer."
+    },
+    {
       "id": "shared-no-cvars",
       "applies_to": [
         "game/shared/**"

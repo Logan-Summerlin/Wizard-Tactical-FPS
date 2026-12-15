@@ -45,6 +45,25 @@ void platform_shutdown();
 bool platform_initialized();
 
 // ---------------------------------------------------------------------------
+// Application identity (ADR-0016)
+// ---------------------------------------------------------------------------
+// The engine names no game. The host application passes the identity of its
+// project (game.gdf, engine/core/project.h) before it needs it; until then
+// both default to kPlatformDefaultAppName.
+//   app name: SDL's application name hint, the default window title and the
+//             default message-box title. May be set before or after
+//             platform_init().
+//   user directory name: the single path segment SDL_GetPrefPath appends for
+//             platform_user_dir(). Set it before calling platform_user_dir().
+// Values longer than 63 bytes are truncated; nullptr or "" restores the
+// default.
+inline constexpr const char* kPlatformDefaultAppName = "Grimoire";
+void platform_set_app_name(const char* name);
+const char* platform_app_name();
+void platform_set_user_dir_name(const char* name);
+const char* platform_user_dir_name();
+
+// ---------------------------------------------------------------------------
 // Window
 // ---------------------------------------------------------------------------
 
@@ -57,8 +76,8 @@ enum class WindowMode : u8 {
 const char* window_mode_name(WindowMode mode);  // "windowed", "fullscreen", "borderless"
 
 struct WindowDesc {
-    const char* title = "Spellstrike";
-    i32 width = 1280;  // windowed size in screen coordinates
+    const char* title = nullptr;  // nullptr: platform_app_name()
+    i32 width = 1280;             // windowed size in screen coordinates
     i32 height = 720;
     WindowMode mode = WindowMode::Windowed;
     bool vsync = true;
@@ -182,8 +201,8 @@ bool clipboard_set(const char* text);
 // ---------------------------------------------------------------------------
 
 // Writable per-user directory without a trailing separator:
-// SDL_GetPrefPath("", "Spellstrike"), e.g. ~/.local/share/Spellstrike or
-// %APPDATA%\Spellstrike (created by SDL), unless an override is set.
+// SDL_GetPrefPath("", platform_user_dir_name()), e.g. ~/.local/share/<name>
+// or %APPDATA%\<name> (created by SDL), unless an override is set.
 // Returns false if it cannot be determined (or does not fit `cap`).
 bool platform_user_dir(char* out, usize cap);
 // Overrides platform_user_dir (e.g. from `-userdir <path>`); nullptr or ""
@@ -193,7 +212,8 @@ void platform_set_user_dir_override(const char* dir);
 bool platform_exe_dir(char* out, usize cap);
 
 // Blocking error dialog for fatal start-up errors (falls back to stderr when
-// no dialog can be shown). Usable before platform_init().
+// no dialog can be shown). Usable before platform_init(). A null title uses
+// platform_app_name().
 void platform_message_box(const char* title, const char* message);
 
 // ---------------------------------------------------------------------------

@@ -36,9 +36,11 @@
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
 #include "engine/core/profile.h"
+#include "engine/core/project.h"
 #include "engine/core/string_util.h"
 #include "engine/core/time.h"
 #include "engine/fs/fs.h"
+#include "engine/fs/fs_project.h"
 #include "engine/platform/platform.h"
 #include "engine/render/font.h"
 #include "engine/render/render.h"
@@ -108,16 +110,30 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (const char* user = cmdline_value("-userdir")) platform_set_user_dir_override(user);
-    char user_dir[1024] = {};
-    platform_user_dir(user_dir, sizeof(user_dir));
     FsConfig fs_config;
     fs_config.base_dir = cmdline_value("-basedir");
-    fs_config.user_dir = user_dir[0] ? user_dir : nullptr;
     fs_config.dev_mode = cmdline_has("-dev");
     if (Status st = fs_init(fs_config); !st) {
         log_error("modelview: %s (use -basedir <path>)", st.error().message);
         platform_shutdown();
         return 1;
+    }
+    // An engine tool: it opens any project's data (game.gdf with any id) and
+    // shares that project's user directory.
+    {
+        const Result<ProjectManifest> project = fs_load_project_manifest_or_fallback(ProjectHost{}, "Grimoire");
+        if (!project) {
+            log_error("modelview: %s", project.error().message);
+            fs_shutdown();
+            platform_shutdown();
+            return 1;
+        }
+        platform_set_user_dir_name(project->user_dir.c_str());
+        log_info("modelview: project %s (%s %s)", project->id.c_str(), project->name.c_str(), project->version.c_str());
+    }
+    char user_dir[1024] = {};
+    if (platform_user_dir(user_dir, sizeof(user_dir))) {
+        if (Status st = fs_mount_user_dir(user_dir); !st) log_warn("modelview: user dir: %s", st.error().message);
     }
     fs_install_cmd_file_reader();
     // -game <dir>: an extra game directory over the base dir, as in the

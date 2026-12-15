@@ -17,9 +17,10 @@ void console_shutdown();
 // Returns false when no complete line is available.
 bool console_read_line(char* line, usize cap);
 
-// The per-user writable directory: $XDG_DATA_HOME/spellstrike or
-// ~/.local/share/spellstrike; %APPDATA%/Spellstrike on Windows (UTF-8).
-bool user_dir(char* out, usize cap);
+// The per-user writable directory for the project's user_dir name (game.gdf):
+// $XDG_DATA_HOME/<name> or ~/.local/share/<name> with the name in ASCII
+// lower case on POSIX; %APPDATA%/<name> on Windows (UTF-8).
+bool user_dir(const char* name, char* out, usize cap);
 
 // Ctrl+C / SIGTERM / console close set a flag instead of killing the process.
 void install_quit_handler();

@@ -75,7 +75,7 @@ EXE = ".exe" if os.name == "nt" else ""
 # seeds are never truncated, small enough to keep mutations effective.
 MAX_LEN = {
     "gdf": 32768, "cmd": 16384, "console": 4096, "cmdline": 4096, "cvar": 4096, "bitstream": 4096,
-    "string_util": 4096, "gpk": 65536, "gbsp": 131072, "entities": 32768, "gmdl": 32768, "net": 4096,
+    "string_util": 4096, "project": 4096, "gpk": 65536, "gbsp": 131072, "entities": 32768, "gmdl": 32768, "net": 4096,
     "gtex": 32768, "image": 65536, "sound": 65536, "grimc_map": 32768, "grimc_bsp2": 98304,
     "modelc_gqc": 8192, "texc_info": 32768,
     "netproto": 16384, "snapshot": 8192, "usercmd": 4096, "demo": 16384,

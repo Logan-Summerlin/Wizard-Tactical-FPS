@@ -1,0 +1,12 @@
+manifest 1
+project arena_fps
+{
+    name "Arena"
+    version "2.0-rc+1"
+    engine_api 1
+    content_version 7
+    user_dir "Arena Data"
+    start_map dm-box_2
+    tick_rate 64
+    budget_profile low_end
+}
