@@ -238,8 +238,35 @@ const SnapshotEntity* find(const SnapshotEntity* e, u32 n, u16 number) {
     return nullptr;
 }
 
-void generate(grim_fuzz::Reader& in) {
+// An encoder input made from the fuzz input, together with the storage `e`
+// points to (so it is never copied). The events are in g_events, the new entity
+// set in g_next, the config strings in g_cs. The read_* steps consume the input
+// in the order they are called; the check_* steps compare the decoded message
+// (g_out, g_ents) with what was asked for.
+struct GeneratedInput {
     SnapshotEncodeInput e;
+    // Option bits: 1 MoveVars, 2 GameRules, 4 config strings, 8 fuzzed config string serial,
+    // 16 no player, 32 fuzzed events_through_tick, 64 fuzzed byte budget.
+    u8 opts = 0;
+    MoveVars mv;
+    GameRules rules;
+    PlayerState player;
+    u32 event_count = 0;
+    u32 next_count = 0;
+
+    void read_header(grim_fuzz::Reader& in);
+    void read_settings(grim_fuzz::Reader& in);
+    void read_player(grim_fuzz::Reader& in);
+    void read_events(grim_fuzz::Reader& in);
+    void read_entities(grim_fuzz::Reader& in);
+
+    void check_fixed_part(const SnapshotEncodeResult& res) const;
+    void check_events(const SnapshotEncodeResult& res) const;
+    void check_entities(const SnapshotEncodeResult& res) const;
+};
+
+// The header fields (never gamestate 0 or tick 0), then the option bits.
+void GeneratedInput::read_header(grim_fuzz::Reader& in) {
     SnapshotHeader& h = e.header;
     h.gamestate_id = in.u16();
     if (h.gamestate_id == 0) h.gamestate_id = 1;
@@ -253,13 +280,17 @@ void generate(grim_fuzz::Reader& in) {
     h.cmd_lost = in.u16();
     h.choked = in.u16();
     h.server_frame_us10 = in.u16();
-    const u8 opts = in.u8();
-    MoveVars mv;
+    opts = in.u8();
+}
+
+// The optional blocks: MoveVars, GameRules, and config string changes with the
+// serial the header reports.
+void GeneratedInput::read_settings(grim_fuzz::Reader& in) {
+    SnapshotHeader& h = e.header;
     if ((opts & 1u) != 0) {
         game_fuzz::edit_move_vars(in, mv);
         e.move_vars = &mv;
     }
-    GameRules rules;
     if ((opts & 2u) != 0) {
         game_fuzz::edit_rules(in, rules);
         e.rules = &rules;
@@ -275,16 +306,23 @@ void generate(grim_fuzz::Reader& in) {
         e.cs_from_serial = in.u8() % (g_cs.serial() + 1);
     }
     h.cs_serial = (opts & 8u) != 0 ? in.u8() : g_cs.serial();
+}
+
+// The player state: the base's with a few fields edited, or no player.
+void GeneratedInput::read_player(grim_fuzz::Reader& in) {
     e.base_player = base_player();
-    PlayerState player = base_player_or_default();
+    player = base_player_or_default();
     if ((opts & 16u) == 0) {
         game_fuzz::edit_fields(in, player_state_fields(), &player, 8);
         game_fuzz::finitize(player_state_fields(), &player);
         e.player = &player;
     }
+}
 
-    // Events, ascending tick.
-    const u32 event_count = in.u8() % (kMaxGenEvents + 1);
+// Events, ascending tick.
+void GeneratedInput::read_events(grim_fuzz::Reader& in) {
+    const SnapshotHeader& h = e.header;
+    event_count = in.u8() % (kMaxGenEvents + 1);
     for (u32 i = 0; i < event_count; ++i) {
         GameEvent& ev = g_events[i];
         ev = GameEvent{};
@@ -297,9 +335,10 @@ void generate(grim_fuzz::Reader& in) {
     e.events = grim::Span<const SnapshotEvent>(g_events, event_count);
     e.events_from_tick = h.tick - 1u - in.u8();
     e.events_through_tick = (opts & 32u) != 0 ? h.tick - 1u - in.u8() % 4u : h.tick - 1u;
+}
 
-    // The new entity set: base entities kept / changed / removed, plus new ones.
-    u32 next_count = 0;
+// The new entity set: base entities kept / changed / removed, plus new ones.
+void GeneratedInput::read_entities(grim_fuzz::Reader& in) {
     for (u32 i = 0; i < g_base.count; ++i) {
         const u8 op = in.u8();
         if (op % 4u == 2u) continue;  // removed
@@ -324,91 +363,115 @@ void generate(grim_fuzz::Reader& in) {
     e.base_entities = base_frame();
     e.entities = grim::Span<const SnapshotEntity>(g_next, next_count);
     e.baselines = baselines();
-    const u32 budget = (opts & 64u) != 0 ? 32u + in.u16() % 2048u : kNetGamePayloadBytes;
-    e.budget_bytes = budget;
+}
 
-    const SnapshotEncodeResult res = net_write_snapshot(e, g_msg, kMsgBytes, g_frame, kMaxSnapshotEntities);
+// The decoded header, settings blocks, config strings and player are the ones
+// the encoder was given.
+void GeneratedInput::check_fixed_part(const SnapshotEncodeResult& res) const {
+    const SnapshotHeader& h = e.header;
+    const SnapshotHeader& d = g_out.header;
+
+    // Header.
+    const bool delta_ok = h.delta_tick < h.tick && h.tick - h.delta_tick <= 255;
+    u32 flags = h.flags & ~static_cast<u32>(kSnapMoveVars | kSnapRules | kSnapNoPlayer);
+    if (e.move_vars) flags |= kSnapMoveVars;
+    if (e.rules) flags |= kSnapRules;
+    if (!e.player) flags |= kSnapNoPlayer;
+    check(d.gamestate_id == h.gamestate_id && d.tick == h.tick && d.delta_tick == (delta_ok ? h.delta_tick : 0u) &&
+          d.flags == (flags & 0xFFu) && d.cmd_buffer == h.cmd_buffer && d.cmd_starved == h.cmd_starved &&
+          d.cmd_lost == h.cmd_lost && d.choked == h.choked && d.server_frame_us10 == h.server_frame_us10 &&
+          d.cs_serial == h.cs_serial && d.events_complete_tick == res.events_complete_tick);
+
+    // Settings blocks: written raw, delivered sanitised.
+    check(g_out.has_move_vars == (e.move_vars != nullptr) && g_out.has_rules == (e.rules != nullptr));
+    if (e.move_vars) {
+        MoveVars want = mv;
+        move_vars_sanitize(want);
+        check(move_vars_equal(want, g_out.move_vars));
+    }
+    if (e.rules) {
+        GameRules want = rules;
+        game_rules_sanitize(want);
+        check(game_fuzz::rules_bits_equal(want, g_out.rules));
+    }
+
+    // Config strings: every string modified in (from, cs_serial], unless they overflowed.
+    check(g_out.cs_count == res.cs_written);
+    if (res.cs_overflow || !e.config_strings || h.cs_serial <= e.cs_from_serial) {
+        check(res.cs_written == 0);
+    } else {
+        u32 k = 0;
+        for (u32 i = 0; i < kCsCount; ++i) {
+            const u32 ms = g_cs.modified_serial(i);
+            if (ms <= e.cs_from_serial || ms > h.cs_serial) continue;
+            check(k < g_out.cs_count);
+            const NetConfigString& c = g_out.cs[k++];
+            check(c.index == i && c.serial == ms && c.text == game_fuzz::net_text(g_cs.get(i)));
+        }
+        check(k == g_out.cs_count);
+    }
+
+    // Player.
+    check(
+        game_fuzz::wire_equal(player_state_fields(), &g_out.player, e.player ? e.player : &net_default_player_state()));
+}
+
+// Events: a prefix of the in-window candidates, whole ticks only.
+void GeneratedInput::check_events(const SnapshotEncodeResult& res) const {
+    const SnapshotHeader& h = e.header;
+    const SnapshotHeader& d = g_out.header;
+    check(g_out.event_count == res.events_written);
+    u32 k = 0;
+    for (u32 i = 0; i < event_count; ++i) {
+        const GameEvent& ev = g_events[i];
+        const bool in_window = ev.tick > e.events_from_tick && ev.tick <= e.events_through_tick && ev.tick < h.tick &&
+                               h.tick - ev.tick <= kMaxEventBack;
+        if (!in_window) continue;
+        if (k < g_out.event_count) {
+            check(g_out.events[k].tick == ev.tick);
+            check(game_fuzz::wire_equal(game_event_fields(), &g_out.events[k], &ev));
+        } else {
+            // Not sent: its tick must not be reported complete.
+            check(ev.tick > d.events_complete_tick);
+        }
+        ++k;
+    }
+    check(g_out.event_count <= k);
+}
+
+// Entities: exactly the frame the encoder reported.
+void GeneratedInput::check_entities(const SnapshotEncodeResult& res) const {
+    check(g_out.entity_count == res.frame_count && g_out.entity_updates == res.entities_written);
+    check(frames_equal(g_ents, g_frame, res.frame_count));
+    for (u32 i = 0; i < res.frame_count; ++i) {
+        const SnapshotEntity* want = find(g_next, next_count, g_frame[i].number);
+        check(want != nullptr);
+        const SnapshotEntity* old = find(g_base.frame, g_base.count, g_frame[i].number);
+        check(game_fuzz::wire_equal(entity_state_fields(), &g_frame[i].state, &want->state) ||
+              (old && game_fuzz::wire_equal(entity_state_fields(), &g_frame[i].state, &old->state)));
+    }
+    if (res.entities_deferred == 0) check(res.frame_count == next_count);
+}
+
+void generate(grim_fuzz::Reader& in) {
+    GeneratedInput gen;
+    gen.read_header(in);
+    gen.read_settings(in);
+    gen.read_player(in);
+    gen.read_events(in);
+    gen.read_entities(in);
+    const u32 budget = (gen.opts & 64u) != 0 ? 32u + in.u16() % 2048u : kNetGamePayloadBytes;
+    gen.e.budget_bytes = budget;
+
+    const SnapshotEncodeResult res = net_write_snapshot(gen.e, g_msg, kMsgBytes, g_frame, kMaxSnapshotEntities);
     check(res.bytes <= budget);
     u32 size = res.bytes;
     if (size > 0) {
         check(decode(g_msg, size, &g_out, g_ents));
         check_decoded(g_msg, size, g_out, g_ents);
-        const SnapshotHeader& d = g_out.header;
-
-        // Header.
-        const bool delta_ok = h.delta_tick < h.tick && h.tick - h.delta_tick <= 255;
-        u32 flags = h.flags & ~static_cast<u32>(kSnapMoveVars | kSnapRules | kSnapNoPlayer);
-        if (e.move_vars) flags |= kSnapMoveVars;
-        if (e.rules) flags |= kSnapRules;
-        if (!e.player) flags |= kSnapNoPlayer;
-        check(d.gamestate_id == h.gamestate_id && d.tick == h.tick && d.delta_tick == (delta_ok ? h.delta_tick : 0u) &&
-              d.flags == (flags & 0xFFu) && d.cmd_buffer == h.cmd_buffer && d.cmd_starved == h.cmd_starved &&
-              d.cmd_lost == h.cmd_lost && d.choked == h.choked && d.server_frame_us10 == h.server_frame_us10 &&
-              d.cs_serial == h.cs_serial && d.events_complete_tick == res.events_complete_tick);
-
-        // Settings blocks: written raw, delivered sanitised.
-        check(g_out.has_move_vars == (e.move_vars != nullptr) && g_out.has_rules == (e.rules != nullptr));
-        if (e.move_vars) {
-            MoveVars want = mv;
-            move_vars_sanitize(want);
-            check(move_vars_equal(want, g_out.move_vars));
-        }
-        if (e.rules) {
-            GameRules want = rules;
-            game_rules_sanitize(want);
-            check(game_fuzz::rules_bits_equal(want, g_out.rules));
-        }
-
-        // Config strings: every string modified in (from, cs_serial], unless they overflowed.
-        check(g_out.cs_count == res.cs_written);
-        if (res.cs_overflow || !e.config_strings || h.cs_serial <= e.cs_from_serial) {
-            check(res.cs_written == 0);
-        } else {
-            u32 k = 0;
-            for (u32 i = 0; i < kCsCount; ++i) {
-                const u32 ms = g_cs.modified_serial(i);
-                if (ms <= e.cs_from_serial || ms > h.cs_serial) continue;
-                check(k < g_out.cs_count);
-                const NetConfigString& c = g_out.cs[k++];
-                check(c.index == i && c.serial == ms && c.text == game_fuzz::net_text(g_cs.get(i)));
-            }
-            check(k == g_out.cs_count);
-        }
-
-        // Player.
-        check(game_fuzz::wire_equal(player_state_fields(), &g_out.player,
-                                    e.player ? e.player : &net_default_player_state()));
-
-        // Events: a prefix of the in-window candidates, whole ticks only.
-        check(g_out.event_count == res.events_written);
-        u32 k = 0;
-        for (u32 i = 0; i < event_count; ++i) {
-            const GameEvent& ev = g_events[i];
-            const bool in_window = ev.tick > e.events_from_tick && ev.tick <= e.events_through_tick &&
-                                   ev.tick < h.tick && h.tick - ev.tick <= kMaxEventBack;
-            if (!in_window) continue;
-            if (k < g_out.event_count) {
-                check(g_out.events[k].tick == ev.tick);
-                check(game_fuzz::wire_equal(game_event_fields(), &g_out.events[k], &ev));
-            } else {
-                // Not sent: its tick must not be reported complete.
-                check(ev.tick > d.events_complete_tick);
-            }
-            ++k;
-        }
-        check(g_out.event_count <= k);
-
-        // Entities: exactly the frame the encoder reported.
-        check(g_out.entity_count == res.frame_count && g_out.entity_updates == res.entities_written);
-        check(frames_equal(g_ents, g_frame, res.frame_count));
-        for (u32 i = 0; i < res.frame_count; ++i) {
-            const SnapshotEntity* want = find(g_next, next_count, g_frame[i].number);
-            check(want != nullptr);
-            const SnapshotEntity* old = find(g_base.frame, g_base.count, g_frame[i].number);
-            check(game_fuzz::wire_equal(entity_state_fields(), &g_frame[i].state, &want->state) ||
-                  (old && game_fuzz::wire_equal(entity_state_fields(), &g_frame[i].state, &old->state)));
-        }
-        if (res.entities_deferred == 0) check(res.frame_count == next_count);
+        gen.check_fixed_part(res);
+        gen.check_events(res);
+        gen.check_entities(res);
         check_reencode(g_out, g_ents);
     }
 
