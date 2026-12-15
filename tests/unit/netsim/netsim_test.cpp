@@ -358,6 +358,46 @@ struct RawClient {
 
 }  // namespace
 
+// Regression: sv_maxrate was documented and read but never applied, so a client could always
+// ask for (and get) up to kMaxRate.
+TEST_CASE("netsim: the server's rate cap overrides a higher client rate") {
+    SimOptions o;
+    o.clients = 2;
+    o.seconds = 6.0;
+    o.server_max_rate = 6000;
+    Sim sim(o);
+    // Client 0 keeps the default rate (above the cap); client 1 asks for less than the cap.
+    REQUIRE(sim.bots[0]->client().config().rate > o.server_max_rate);
+    NetClientConfig cfg = sim.bots[1]->client().config();
+    cfg.rate = 5000;
+    sim.bots[1]->client().set_config(cfg);
+    sim.run(o.seconds);
+    NetServerClientInfo capped, lower;
+    REQUIRE(sim.server->client_info(0, &capped));
+    REQUIRE(sim.server->client_info(1, &lower));
+    MESSAGE("cap 6000: " << capped.snapshots_sent << " snapshots sent, " << capped.snapshots_choked << " choked, "
+                         << capped.snapshot_bytes << " bytes");
+    CHECK(capped.rate == 6000);
+    CHECK(lower.rate == 5000);
+    CHECK(capped.snapshots_choked > 100);
+    CHECK(static_cast<double>(capped.snapshot_bytes) / o.seconds < 6000.0 * 1.2);
+    CHECK(sim.unexpected_disconnects() == 0);
+    CHECK(sim.bots[0]->client().state() == NetClientState::Active);
+}
+
+TEST_CASE("netsim: a server rate cap below the protocol minimum is raised to it") {
+    SimOptions o;
+    o.clients = 1;
+    o.seconds = 1.0;
+    o.server_max_rate = 100;
+    Sim sim(o);
+    sim.run(o.seconds);
+    NetServerClientInfo info;
+    REQUIRE(sim.server->client_info(0, &info));
+    CHECK(info.rate == kMinRate);
+    CHECK(sim.bots[0]->client().state() == NetClientState::Active);
+}
+
 TEST_CASE("netsim: hostile client input is validated, rejected or dropped") {
     SimOptions o;
     o.clients = 1;

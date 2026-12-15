@@ -91,7 +91,8 @@ struct SimOptions {
     f32 loss_pct = 2.0f;
     f32 jitter_ms = 0.0f;
     u64 seed = 1;
-    u32 client_fps = 128;  // client frames per second (multiple of 64)
+    u32 client_fps = 128;     // client frames per second (multiple of 64)
+    u32 server_max_rate = 0;  // the server's cap of a client's rate (sv_maxrate); 0 = none
     game::HeadlessBehavior behavior = game::HeadlessBehavior::Random;
 };
 
@@ -136,6 +137,7 @@ struct Sim {
         sc.max_clients = 8;
         sc.max_players = 8;
         sc.cmd_prebuffer = 2;
+        sc.max_rate = o.server_max_rate;
         sc.server_info = "netsim";
         server = std::make_unique<game::NetServer>();
         REQUIRE(server->start(*server_net, sc).ok());

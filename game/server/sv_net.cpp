@@ -181,6 +181,15 @@ struct NetServerState {
         return r < 1 ? 1 : r;
     }
     u32 max_rate() const { return config.use_cvars ? static_cast<u32>(sv_maxrate.i()) : config.max_rate; }
+    // Bytes per second this client's snapshots may use: its own `rate`, limited by the server's cap
+    // (sv_maxrate, 0 = none). Evaluated every tick, so a changed cap applies to connected clients;
+    // a cap below kMinRate counts as kMinRate, because less cannot carry a playable snapshot stream.
+    u32 effective_rate(u32 client_rate) const {
+        u32 cap = max_rate();
+        if (cap == 0) return client_rate;
+        if (cap < kMinRate) cap = kMinRate;
+        return client_rate < cap ? client_rate : cap;
+    }
     u32 cmd_max_buffer() const {
         u32 v = config.use_cvars ? static_cast<u32>(sv_cmd_maxbuffer.i()) : config.cmd_max_buffer;
         if (v < 2) v = 2;
@@ -384,7 +393,7 @@ void handle_begin(NetServerState& s, SvClient& c, const u8* data, u32 size) {
     c.cs_reliable_serial = s.gamestate_cs_serial;
     c.state = ClientState::Active;
     grim::log_info("net: client %u '%s' entered the game in slot %d (rate %u, %u snapshots/s)", c.index, c.name.c_str(),
-                   c.slot, c.rate, static_cast<u32>(grim::kTickRate) / c.snapshot_interval);
+                   c.slot, s.effective_rate(c.rate), static_cast<u32>(grim::kTickRate) / c.snapshot_interval);
 }
 
 // Inserts a validated command into the sorted buffer.
@@ -1031,8 +1040,9 @@ void NetServer::after_tick(GameWorld& world) {
         SvClient& c = s.clients[i];
         if (c.state != ClientState::Active) continue;
         // Refill the rate bucket.
-        c.rate_tokens += static_cast<f64>(c.rate) * grim::kTickSeconds;
-        const f64 burst = static_cast<f64>(c.rate) * kRateBurstSeconds;
+        const f64 rate = static_cast<f64>(s.effective_rate(c.rate));
+        c.rate_tokens += rate * grim::kTickSeconds;
+        const f64 burst = rate * kRateBurstSeconds;
         if (c.rate_tokens > burst) c.rate_tokens = burst;
         if (c.sent_any_snapshot && tick - c.last_snapshot_tick < c.snapshot_interval) continue;
         send_snapshot(s, world, c);
@@ -1086,7 +1096,7 @@ bool NetServer::client_info(u32 index, NetServerClientInfo* out) const {
     out->slot = c.slot;
     out->peer = c.peer;
     out->net = c.conn.stats();
-    out->rate = c.rate;
+    out->rate = s_->effective_rate(c.rate);
     out->cmd_buffer = c.cmd_count;
     out->cmd_buffer_avg =
         c.buffer_depth_samples ? static_cast<f64>(c.buffer_depth_sum) / static_cast<f64>(c.buffer_depth_samples) : 0.0;
