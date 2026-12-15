@@ -749,10 +749,10 @@ Status audio_restart() {
     if (!s.initialized) return make_error(ErrorCode::Internal, "audio is not initialised");
     close_device();  // the mixer has no consumer from here on
     resolve_config(g_requested, &s.config);
-    for (u32 i = 0; i < kStreamCount; ++i) {
-        s.rings[i].write_pos.store(0, std::memory_order_relaxed);
-        s.rings[i].read_pos.store(0, std::memory_order_relaxed);
-        s.rings[i].end_pos.store(~0ull, std::memory_order_relaxed);
+    for (auto& ring : s.rings) {
+        ring.write_pos.store(0, std::memory_order_relaxed);
+        ring.read_pos.store(0, std::memory_order_relaxed);
+        ring.end_pos.store(~0ull, std::memory_order_relaxed);
     }
     s.mixer->init(s.config.sample_rate, s.config.voices, s.rings);
     reset_records();

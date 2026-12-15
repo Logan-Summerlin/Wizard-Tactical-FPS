@@ -91,38 +91,38 @@ TrailHandle trail_create(const TrailDesc& desc, Vec3 start) {
     return TrailHandle{};
 }
 
-void trail_set_head(TrailHandle h, Vec3 p) {
-    Trail* t = get(h);
-    if (!t || !t->attached || !is_finite(p)) return;
+void trail_set_head(TrailHandle trail, Vec3 position) {
+    Trail* t = get(trail);
+    if (!t || !t->attached || !is_finite(position)) return;
     if (t->count < 2) {
-        push(*t, p);
+        push(*t, position);
         return;
     }
     // The newest point follows the head; once it is min_distance away from
     // the previous fixed point a new head point starts.
     TrailPoint& head = at(*t, t->count - 1);
     const TrailPoint& prev = at(*t, t->count - 2);
-    if (length_sq(p - prev.pos) >= t->desc.min_distance * t->desc.min_distance) {
+    if (length_sq(position - prev.pos) >= t->desc.min_distance * t->desc.min_distance) {
         head.age = 0.0f;
-        push(*t, p);
+        push(*t, position);
     } else {
-        head.pos = p;
+        head.pos = position;
         head.age = 0.0f;
     }
 }
 
-void trail_release(TrailHandle h) {
-    if (Trail* t = get(h)) t->attached = false;
+void trail_release(TrailHandle trail) {
+    if (Trail* t = get(trail)) t->attached = false;
 }
 
-void trail_destroy(TrailHandle h) {
-    if (Trail* t = get(h)) {
+void trail_destroy(TrailHandle trail) {
+    if (Trail* t = get(trail)) {
         t->used = false;
         t->count = 0;
     }
 }
 
-bool trail_alive(TrailHandle h) { return get(h) != nullptr; }
+bool trail_alive(TrailHandle trail) { return get(trail) != nullptr; }
 
 void trails_update(f32 dt) {
     if (!(dt > 0.0f)) return;

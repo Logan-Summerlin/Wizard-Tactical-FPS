@@ -238,7 +238,7 @@ public:
 private:
     void update_model_transform(RtModel& m);
     void trace_one_model(u32 model_index, const Segment& world_seg, u32 mask, TraceAccum& acc) const;
-    template <bool kRay>
+    template <bool IsRay>
     void trace_bvh(const RtModel& m, u32 model_index, const Segment& seg, u32 mask, TraceAccum& acc) const;
     u32 point_contents_model(const RtModel& m, Vec3 p, u32 mask) const;
     // Returns the OR of overlapping brush contents; stops at the first

@@ -208,7 +208,7 @@ public:
     ComponentPool() { clear(); }
 
     void clear() {
-        for (u32 i = 0; i < kMaxEntities; ++i) slot_of_[i] = kNoSlot;
+        for (u16& slot : slot_of_) slot = kNoSlot;
         for (u32 i = 0; i < N; ++i) entity_of_[i] = 0;
         count_ = 0;
     }

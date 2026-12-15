@@ -15,7 +15,7 @@ namespace texc {
 
 namespace {
 
-const char* kUsage =
+const char* const kUsage =
     "usage: texc <in.png|in.tga> -o <out.gtex> [options]\n"
     "       texc --cubemap <ft> <bk> <lf> <rt> <up> <dn> -o <out.gtex> [options]\n"
     "       texc --info <file.gtex> [--png <preview.png>]\n"
@@ -86,7 +86,7 @@ void info(const std::string& path, const std::string& png, std::ostream& out) {
     out << path << ": " << h.width << "x" << h.height << " " << format_name(fmt) << ", " << int(h.mip_count)
         << " mips, " << int(h.face_count) << " face(s), source " << h.source_width << "x" << h.source_height
         << ", flags";
-    static const char* kFlagNames[] = {"alpha_test", "cubemap", "fullbright", "srgb", "no_mips", "palettized"};
+    static const char* const kFlagNames[] = {"alpha_test", "cubemap", "fullbright", "srgb", "no_mips", "palettized"};
     for (int i = 0; i < 6; ++i) {
         if (h.flags & (1u << i)) out << " " << kFlagNames[i];
     }

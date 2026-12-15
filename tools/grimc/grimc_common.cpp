@@ -155,13 +155,13 @@ bool parse_doubles(std::string_view s, double* out, int n) {
     return true;
 }
 
-std::string fmt_num(double x) {
-    if (std::fabs(x - std::round(x)) < 1e-9) {
-        const long long r = std::llround(x);
+std::string fmt_num(double v) {
+    if (std::fabs(v - std::round(v)) < 1e-9) {
+        const long long r = std::llround(v);
         return r == 0 ? "0" : std::to_string(r);
     }
     char buf[64];
-    std::snprintf(buf, sizeof(buf), "%.6f", x);
+    std::snprintf(buf, sizeof(buf), "%.6f", v);
     std::string s(buf);
     while (!s.empty() && s.back() == '0') s.pop_back();
     if (!s.empty() && s.back() == '.') s.pop_back();

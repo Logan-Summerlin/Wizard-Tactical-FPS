@@ -72,8 +72,6 @@ void bench_trace(grim_bench::State& state, const std::vector<Query>& qs, Vec3 mi
     }
 }
 
-}  // namespace
-
 GRIM_BENCHMARK(bm_trace_ray, "collision/trace_ray_4096",
                "hitscan ray up to 4096 units from eye height through the 2000-brush city (spell traces)") {
     bench_trace(state, city().long_rays, kZero, kZero, gbsp::kMaskShot);
@@ -124,3 +122,5 @@ GRIM_BENCHMARK(bm_box_contents, "collision/box_contents",
         grim_bench::do_not_optimize(acc);
     }
 }
+
+}  // namespace

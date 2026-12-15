@@ -48,6 +48,7 @@ enum class Draw2DMode : u8 {
 enum class Blend2D : u8 { Alpha, Additive, Opaque };
 
 // Extra text flag for draw2d_text (font.h has TEXT_COLOR_CODES).
+// NOLINTNEXTLINE(readability-identifier-naming): named like the TextFlags enumerators it is combined with
 inline constexpr u32 TEXT_SHADOW = 1u << 8;  // 1-unit black drop shadow
 
 void draw2d_set_canvas_native();

@@ -17,9 +17,10 @@ class FixedString {
 
 public:
     FixedString() { data_[0] = '\0'; }
-    // NOLINTNEXTLINE(google-explicit-constructor,hicpp-explicit-conversions): implicit by design (views convert)
+    // NOLINTBEGIN(google-explicit-constructor,hicpp-explicit-conversions): implicit by design (text converts)
     FixedString(std::string_view text) { assign(text); }
     FixedString(const char* text) { assign(text ? std::string_view(text) : std::string_view()); }
+    // NOLINTEND(google-explicit-constructor,hicpp-explicit-conversions)
 
     static constexpr usize capacity() { return N - 1; }
     usize size() const { return length_; }
@@ -28,6 +29,7 @@ public:
     const char* c_str() const { return data_; }
     char* data() { return data_; }
     std::string_view view() const { return std::string_view(data_, length_); }
+    // NOLINTNEXTLINE(google-explicit-constructor,hicpp-explicit-conversions): implicit by design (text converts)
     operator std::string_view() const { return view(); }
 
     char operator[](usize i) const {

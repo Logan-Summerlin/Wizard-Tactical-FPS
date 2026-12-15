@@ -49,7 +49,7 @@ std::vector<grim::u8> cycle_map(const char* name, u64 checksum) {
 }
 
 // A square lap around the block (feet positions, z = 0).
-const char* kRoutes =
+const char* const kRoutes =
     "route loop {\n"
     "    description \"square lap\"\n"
     "    loop true\n"

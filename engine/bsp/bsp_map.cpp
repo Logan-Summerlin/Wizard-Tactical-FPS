@@ -223,7 +223,7 @@ Status BspMap::validate_and_bind() {
     GRIM_TRY(bind_lump(data_, h, kLumpLightmaps, "lightmaps", &lightmaps_));
 
     // All counts must fit the u32/i32 index space used by the format.
-    const usize kMaxCount = 0x7FFFFFFFu;
+    constexpr usize kMaxCount = 0x7FFFFFFFu;
     if (vertices_.size() > kMaxCount || indices_.size() > kMaxCount || faces_.size() > kMaxCount ||
         nodes_.size() > kMaxCount || leafs_.size() > kMaxCount || planes_.size() > kMaxCount) {
         return make_error(ErrorCode::LimitExceeded, "gbsp: element count exceeds the format limits");
@@ -311,8 +311,8 @@ Status BspMap::validate_and_bind() {
         }
         // Styles must be a prefix: once a layer is absent, all later ones are.
         bool ended = false;
-        for (u32 s = 0; s < kMaxLightStyles; ++s) {
-            if (f.styles[s] == kStyleUnused) {
+        for (const u8 style : f.styles) {
+            if (style == kStyleUnused) {
                 ended = true;
             } else if (ended) {
                 return make_error(ErrorCode::Corrupt, "gbsp: face %zu light styles are not a prefix", i);
@@ -361,8 +361,7 @@ Status BspMap::validate_and_bind() {
     for (usize i = 0; i < nodes_.size(); ++i) {
         const Node& n = nodes_[i];
         if (n.plane >= planes_.size()) return make_error(ErrorCode::Corrupt, "gbsp: node %zu plane out of range", i);
-        for (int c = 0; c < 2; ++c) {
-            const i32 child = n.children[c];
+        for (const i32 child : n.children) {
             if (child >= 0) {
                 if (static_cast<usize>(child) >= nodes_.size()) {
                     return make_error(ErrorCode::Corrupt, "gbsp: node %zu child %d out of range", i, child);
@@ -424,8 +423,8 @@ Status BspMap::validate_and_bind() {
             }
             visited[static_cast<usize>(it.node)] = 1;
             const Node& n = nodes_[static_cast<usize>(it.node)];
-            for (int c = 0; c < 2; ++c) {
-                if (n.children[c] >= 0) stack.push_back(Item{n.children[c], it.depth + 1});
+            for (const i32 child : n.children) {
+                if (child >= 0) stack.push_back(Item{child, it.depth + 1});
             }
         }
     }
@@ -544,7 +543,7 @@ Status BspMap::build_pvs() {
     if (!keep_matrix) {
         cache_rows_ = Array<u8>(tag_);
         cache_rows_.resize(static_cast<usize>(kPvsCacheRows) * row_bytes_);
-        for (u32 i = 0; i < kPvsCacheRows; ++i) cache_cluster_[i] = -1;
+        for (i32& cluster : cache_cluster_) cluster = -1;
         cache_next_ = 0;
     }
     return {};

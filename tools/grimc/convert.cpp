@@ -118,8 +118,8 @@ LightmapExtents compute_lightmap_extents(const std::vector<DVec3>& points, const
     return e;
 }
 
-ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const MaterialDb& mats,
-                          const ConvertOptions& opt) {
+ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const MaterialDb& material_db,
+                          const ConvertOptions& options) {
     ConvertResult result;
     ConvertStats& st = result.stats;
 
@@ -133,7 +133,7 @@ ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const Mate
     }
 
     // ---- Collision brushes and the sub-model pairing --------------------------
-    CollisionBuild col = build_collision(source, mats);
+    CollisionBuild col = build_collision(source, material_db);
     st.degenerate_brushes = static_cast<size_t>(col.degenerate);
     st.excluded_brushes = static_cast<size_t>(col.excluded);
 
@@ -212,10 +212,10 @@ ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const Mate
         gb::Material m{};
         const std::string n = name.substr(0, sizeof(m.name) - 1);
         std::memcpy(m.name, n.data(), n.size());
-        if (w == 0 || h == 0) texture_size_or_default(opt.textures_dir, name, &w, &h);
+        if (w == 0 || h == 0) texture_size_or_default(options.textures_dir, name, &w, &h);
         m.width = static_cast<u16>(std::clamp<u32>(w, 1, 65535));
         m.height = static_cast<u16>(std::clamp<u32>(h, 1, 65535));
-        m.flags = mats.material_flags(name);
+        m.flags = material_db.material_flags(name);
         materials.push_back(m);
         material_flags.push_back(m.flags);
         return static_cast<u32>(materials.size() - 1);
@@ -304,7 +304,7 @@ ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const Mate
                  overlaps);
     }
     std::vector<AtlasPage> pages;
-    const std::vector<AtlasPlacement> placements = pack_lightmaps(requests, opt.page_size, &pages);
+    const std::vector<AtlasPlacement> placements = pack_lightmaps(requests, options.page_size, &pages);
     std::vector<i32> face_request(nfaces, -1);
     for (size_t r = 0; r < request_face.size(); ++r)
         face_request[static_cast<size_t>(request_face[r])] = static_cast<i32>(r);
@@ -498,8 +498,7 @@ ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const Mate
     const i32 visleafs = bsp.models[0].visleafs;
     i32 max_leaf = visleafs;
     for (i32 n : node_order) {
-        for (int c = 0; c < 2; ++c) {
-            const i32 child = bsp.nodes[static_cast<size_t>(n)].children[c];
+        for (const i32 child : bsp.nodes[static_cast<size_t>(n)].children) {
             if (child < 0) max_leaf = std::max(max_leaf, -(child + 1));
         }
     }
@@ -641,7 +640,7 @@ ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const Mate
     // ---- Light grid -------------------------------------------------------------------------------
     gb::LightGridHeader grid_header{};
     std::vector<gb::LightGridCell> grid_cells;
-    if (opt.light_grid) {
+    if (options.light_grid) {
         std::vector<TraceBrush> trace_brushes;
         for (const CollisionBrush& cb : col.models[0].brushes) {
             if (!(cb.contents & (gb::kContentsSolid | gb::kContentsSky))) continue;
@@ -712,7 +711,7 @@ ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const Mate
 
         LightGridParams params;
         params.world_bounds = world;
-        params.threads = opt.threads;
+        params.threads = options.threads;
         int skipped = 0;
         collect_grid_lights(source, &params, &skipped);
         LightGridCallbacks cb;
@@ -743,7 +742,7 @@ ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const Mate
     if (has_vis) flags |= gb::kHeaderHasVis;
     if (bsp.has_rgb) flags |= gb::kHeaderHasColorLight;
     w.set_flags(flags);
-    w.set_source(opt.name, bsp.checksum);
+    w.set_source(options.name, bsp.checksum);
     w.set_entities(ent_text);
     w.set_planes(planes.planes());
     w.set_materials(materials);
@@ -759,7 +758,7 @@ ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const Mate
     w.set_brush_sides(sides);
     w.set_lightmap_pages(out_pages);
     w.set_lightmaps(lightmaps);
-    if (opt.light_grid && !grid_cells.empty()) w.set_light_grid(grid_header, grid_cells);
+    if (options.light_grid && !grid_cells.empty()) w.set_light_grid(grid_header, grid_cells);
     grim::Array<u8> file(grim::MemTag::Tools);
     if (const grim::Status s = w.write(file); !s) fail("%s", s.error().message);
     // Never write a .gbsp the engine rejects: values that are valid floats in
@@ -769,7 +768,7 @@ ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const Mate
         grim::BspMap check;
         const grim::Status loaded = check.load(grim::Span<const u8>(file.data(), file.size()), grim::MemTag::Tools);
         if (!loaded) {
-            fail("%s: converted map fails the engine's validation: %s", opt.name.c_str(), loaded.error().message);
+            fail("%s: converted map fails the engine's validation: %s", options.name.c_str(), loaded.error().message);
         }
     }
     result.file.assign(file.begin(), file.end());

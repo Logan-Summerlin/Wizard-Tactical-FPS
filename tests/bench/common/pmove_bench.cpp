@@ -136,8 +136,6 @@ void bench_pmove(grim_bench::State& state, Style style) {
     }
 }
 
-}  // namespace
-
 GRIM_BENCHMARK(bm_pmove_run, "pmove/tick_running",
                "one pmove_run tick: running and turning in a box room with crates, stairs and a ramp") {
     bench_pmove(state, Style::Run);
@@ -152,3 +150,5 @@ GRIM_BENCHMARK(bm_pmove_crouch, "pmove/tick_crouching",
                "one pmove_run tick: crouch-walking and turning (crouched hull, unduck room checks)") {
     bench_pmove(state, Style::Crouch);
 }
+
+}  // namespace

@@ -592,45 +592,45 @@ std::string_view last_value(const EntitySource& src, u32 e, std::string_view key
 
 }  // namespace
 
-SchemaValidation entity_schema_validate(const EntitySchema& schema, const EntitySource& src, SchemaDiagnosticFn fn,
+SchemaValidation entity_schema_validate(const EntitySchema& schema, const EntitySource& source, SchemaDiagnosticFn fn,
                                         void* user) {
     Reporter r{fn, user, {}};
-    const u32 count = src.entity_count();
+    const u32 count = source.entity_count();
 
     // Every name a target_source field declares, for the target check.
     Array<std::string_view> names(MemTag::Temp);
     for (u32 e = 0; e < count; ++e) {
-        const SchemaClass* cls = schema.find_class(last_value(src, e, "classname"));
+        const SchemaClass* cls = schema.find_class(last_value(source, e, "classname"));
         if (!cls) continue;
-        for (u32 p = 0; p < src.pair_count(e); ++p) {
-            const SchemaField* f = schema.find_field(*cls, src.key(e, p));
-            if (f && f->type == SchemaFieldType::TargetSource && !src.value(e, p).empty())
-                names.push_back(src.value(e, p));
+        for (u32 p = 0; p < source.pair_count(e); ++p) {
+            const SchemaField* f = schema.find_field(*cls, source.key(e, p));
+            if (f && f->type == SchemaFieldType::TargetSource && !source.value(e, p).empty())
+                names.push_back(source.value(e, p));
         }
     }
 
     for (u32 e = 0; e < count; ++e) {
-        const std::string_view cname = last_value(src, e, "classname");
+        const std::string_view cname = last_value(source, e, "classname");
         if (cname.empty()) {
-            r.report(SchemaSeverity::Error, src, e, cname, {}, "entity has no classname");
+            r.report(SchemaSeverity::Error, source, e, cname, {}, "entity has no classname");
             continue;
         }
         const SchemaClass* cls = schema.find_class(cname);
         if (!cls) {
-            r.report(SchemaSeverity::Error, src, e, cname, {}, "unknown entity class");
+            r.report(SchemaSeverity::Error, source, e, cname, {}, "unknown entity class");
             continue;
         }
         if (cls->kind == SchemaClassKind::Base) {
-            r.report(SchemaSeverity::Error, src, e, cname, {}, "a base class cannot be placed in a map");
+            r.report(SchemaSeverity::Error, source, e, cname, {}, "a base class cannot be placed in a map");
             continue;
         }
-        const u32 pairs = src.pair_count(e);
+        const u32 pairs = source.pair_count(e);
         for (u32 p = 0; p < pairs; ++p) {
-            const std::string_view key = src.key(e, p);
-            const std::string_view value = src.value(e, p);
+            const std::string_view key = source.key(e, p);
+            const std::string_view value = source.value(e, p);
             for (u32 q = p + 1; q < pairs; ++q) {
-                if (src.key(e, q) == key) {
-                    r.report(SchemaSeverity::Warning, src, e, cname, key, "key repeated; the last value wins");
+                if (source.key(e, q) == key) {
+                    r.report(SchemaSeverity::Warning, source, e, cname, key, "key repeated; the last value wins");
                     break;
                 }
             }
@@ -640,7 +640,7 @@ SchemaValidation entity_schema_validate(const EntitySchema& schema, const Entity
                 bool ok = split_words(value, xyz, 3) == 3;
                 f64 v = 0.0;
                 for (u32 i = 0; ok && i < 3; ++i) ok = parse_number(xyz[i], &v);
-                if (!ok) r.report(SchemaSeverity::Error, src, e, cname, key, "expects three numbers \"x y z\"");
+                if (!ok) r.report(SchemaSeverity::Error, source, e, cname, key, "expects three numbers \"x y z\"");
                 continue;
             }
             if (key == "model" && cls->kind == SchemaClassKind::Solid && !schema.find_field(*cls, key)) continue;
@@ -648,31 +648,31 @@ SchemaValidation entity_schema_validate(const EntitySchema& schema, const Entity
                 const u32 mask = schema.flag_mask(*cls);
                 i32 v = 0;
                 if (!parse_integer(value, &v) || v < 0) {
-                    r.report(SchemaSeverity::Error, src, e, cname, key, "expects a non-negative integer");
+                    r.report(SchemaSeverity::Error, source, e, cname, key, "expects a non-negative integer");
                 } else if ((static_cast<u32>(v) & ~mask) != 0) {
-                    r.report(SchemaSeverity::Warning, src, e, cname, key, "bits 0x%x are not declared by the class",
+                    r.report(SchemaSeverity::Warning, source, e, cname, key, "bits 0x%x are not declared by the class",
                              static_cast<u32>(v) & ~mask);
                 }
                 continue;
             }
             const SchemaField* f = schema.find_field(*cls, key);
             if (!f) {
-                r.report(SchemaSeverity::Warning, src, e, cname, key,
+                r.report(SchemaSeverity::Warning, source, e, cname, key,
                          "key is not part of the class (ignored by the game)");
                 continue;
             }
             char why[192];
             bool out_of_range = false;
             if (!entity_schema_check_value(schema, *f, value, why, sizeof(why), &out_of_range)) {
-                r.report(SchemaSeverity::Error, src, e, cname, key, "%s", why);
+                r.report(SchemaSeverity::Error, source, e, cname, key, "%s", why);
                 continue;
             }
-            if (out_of_range) r.report(SchemaSeverity::Warning, src, e, cname, key, "%s (the game clamps it)", why);
+            if (out_of_range) r.report(SchemaSeverity::Warning, source, e, cname, key, "%s (the game clamps it)", why);
             if (f->type == SchemaFieldType::TargetDestination && !value.empty()) {
                 bool found = false;
                 for (const std::string_view n : names) found = found || n == value;
                 if (!found) {
-                    r.report(SchemaSeverity::Error, src, e, cname, key, "target \"%.*s\" names no entity",
+                    r.report(SchemaSeverity::Error, source, e, cname, key, "target \"%.*s\" names no entity",
                              static_cast<int>(value.size() > 64 ? 64 : value.size()), value.data());
                 }
             }
@@ -680,9 +680,9 @@ SchemaValidation entity_schema_validate(const EntitySchema& schema, const Entity
         schema.for_each_field(*cls, [&](const SchemaField& f) {
             if (!f.required) return;
             for (u32 p = 0; p < pairs; ++p) {
-                if (src.key(e, p) == f.name) return;
+                if (source.key(e, p) == f.name) return;
             }
-            r.report(SchemaSeverity::Error, src, e, cname, f.name, "required key is missing");
+            r.report(SchemaSeverity::Error, source, e, cname, f.name, "required key is missing");
         });
     }
     return r.result;

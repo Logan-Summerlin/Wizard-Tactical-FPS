@@ -250,8 +250,6 @@ const std::vector<std::string>& identifiers() {
     return ids;
 }
 
-}  // namespace
-
 GRIM_BENCHMARK(bm_bitstream_write, "core/bitstream_write_snapshot",
                "encode one 32-entity snapshot (~900 bytes) with BitWriter: per-client per-tick server cost") {
     const SnapshotInput& in = snapshot_input();
@@ -335,7 +333,7 @@ GRIM_BENCHMARK(bm_hash_map_find, "core/hash_map_find_string_id",
     HashMap<StringId, u32> map(MemTag::Core);
     Rng rng(0xAB5Eu);
     StringId keys[2048];
-    for (u32 i = 0; i < 2048; ++i) keys[i] = StringId{rng.next_u64() | 1u};
+    for (StringId& key : keys) key = StringId{rng.next_u64() | 1u};
     for (u32 i = 0; i < 1024; ++i) map.insert(keys[i * 2], i);
     u32 i = 0;
     u64 acc = 0;
@@ -346,12 +344,10 @@ GRIM_BENCHMARK(bm_hash_map_find, "core/hash_map_find_string_id",
     }
 }
 
-namespace {
 struct PoolObject {
     f32 data[12];
     u32 id;
 };
-}  // namespace
 
 GRIM_BENCHMARK(bm_pool, "core/pool_alloc_free",
                "Pool<48-byte object> alloc + free in shuffled order, 256 live of 4096: decal/projectile churn") {
@@ -361,7 +357,7 @@ GRIM_BENCHMARK(bm_pool, "core/pool_alloc_free",
         return;
     }
     PoolObject* live[256] = {};
-    for (u32 k = 0; k < 256; ++k) live[k] = pool.alloc();
+    for (auto& slot : live) slot = pool.alloc();
     Rng rng(77);
     u32 order[256];
     for (u32& o : order) o = rng.next_below(256);
@@ -404,7 +400,6 @@ GRIM_BENCHMARK(bm_handle_map, "core/handle_map_add_get_remove",
     map.shutdown();
 }
 
-namespace {
 struct CmdLike {
     u32 number;
     u32 tick;
@@ -414,7 +409,6 @@ struct CmdLike {
     u16 buttons;
     u8 item, interp;
 };
-}  // namespace
 
 GRIM_BENCHMARK(bm_ring_buffer, "core/ring_buffer_push_pop",
                "RingBuffer<20-byte command, 64> push_back_overwrite + indexed read + pop: command history") {
@@ -432,3 +426,5 @@ GRIM_BENCHMARK(bm_ring_buffer, "core/ring_buffer_push_pop",
         grim_bench::do_not_optimize(acc);
     }
 }
+
+}  // namespace

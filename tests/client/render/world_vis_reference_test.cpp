@@ -26,6 +26,7 @@ using namespace grim;
 
 namespace grim {
 // Readable CAPTURE output (internal linkage: test-only printer).
+// NOLINTNEXTLINE(misc-use-anonymous-namespace): argument-dependent lookup must find it in namespace grim itself
 static std::ostream& operator<<(std::ostream& os, const Vec3& v) {
     return os << '(' << v.x << ' ' << v.y << ' ' << v.z << ')';
 }
@@ -44,8 +45,7 @@ std::set<u32> reference_faces(const BspMap& map, const WorldVis& vis, const Worl
     const u32 contents = leaf >= 0 ? leafs[static_cast<usize>(leaf)].contents : gbsp::kContentsSolid;
     const bool draw_all = in.novis || leaf <= 0 || cluster < 0 || (contents & gbsp::kContentsSolid) != 0;
     std::set<u32> out;
-    for (u32 l = 0; l < leafs.size(); ++l) {
-        const gbsp::Leaf& lf = leafs[l];
+    for (const gbsp::Leaf& lf : leafs) {
         if (!draw_all && (lf.cluster < 0 || !map.cluster_visible(cluster, lf.cluster))) continue;
         if (!in.frustum.test_bounds(Bounds(v3(lf.mins), v3(lf.maxs)))) continue;
         for (u32 k = 0; k < lf.num_leaf_faces; ++k) {

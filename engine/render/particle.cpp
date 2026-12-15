@@ -87,13 +87,13 @@ bool particles_init_pool() {
     return true;
 }
 
-bool particle_spawn(const ParticleSpawn& in) {
+bool particle_spawn(const ParticleSpawn& spawn) {
     ParticleState& s = ps();
     if (!s.parts) return false;
-    if (!(in.life > 0.0f) || !is_finite(in.origin) || !is_finite(in.velocity)) return false;
+    if (!(spawn.life > 0.0f) || !is_finite(spawn.origin) || !is_finite(spawn.velocity)) return false;
     u32 slot = s.alive;
     if (s.alive >= kMaxParticles) {
-        if (!(in.flags & PARTICLE_GAMEPLAY)) {
+        if (!(spawn.flags & PARTICLE_GAMEPLAY)) {
             ++s.stats.dropped;
             return false;
         }
@@ -107,26 +107,26 @@ bool particle_spawn(const ParticleSpawn& in) {
         ++s.alive;
     }
     Particle& p = s.parts[slot];
-    p.pos = in.origin;
-    p.vel = in.velocity;
-    p.sort_origin = in.sort_origin;
+    p.pos = spawn.origin;
+    p.vel = spawn.velocity;
+    p.sort_origin = spawn.sort_origin;
     p.age = 0.0f;
-    p.life = in.life;
-    p.inv_life = 1.0f / in.life;
-    p.c0 = in.color_start;
-    p.c1 = in.color_end;
-    p.size0 = in.size_start > 0.0f ? in.size_start : 0.0f;
-    p.size1 = in.size_end > 0.0f ? in.size_end : 0.0f;
-    p.rot = in.rotation * kDegToRad;
-    p.rot_speed = in.rotation_speed * kDegToRad;
-    p.gravity = is_finite(in.gravity) ? in.gravity : 0.0f;
-    p.drag = in.drag > 0.0f ? in.drag : 0.0f;
-    p.pix_min = in.pixel_min;
-    p.pix_max = in.pixel_max > in.pixel_min ? in.pixel_max : in.pixel_min;
-    p.sprite = in.sprite;
-    p.frame = in.frame;
-    p.kind = in.kind;
-    p.flags = in.flags;
+    p.life = spawn.life;
+    p.inv_life = 1.0f / spawn.life;
+    p.c0 = spawn.color_start;
+    p.c1 = spawn.color_end;
+    p.size0 = spawn.size_start > 0.0f ? spawn.size_start : 0.0f;
+    p.size1 = spawn.size_end > 0.0f ? spawn.size_end : 0.0f;
+    p.rot = spawn.rotation * kDegToRad;
+    p.rot_speed = spawn.rotation_speed * kDegToRad;
+    p.gravity = is_finite(spawn.gravity) ? spawn.gravity : 0.0f;
+    p.drag = spawn.drag > 0.0f ? spawn.drag : 0.0f;
+    p.pix_min = spawn.pixel_min;
+    p.pix_max = spawn.pixel_max > spawn.pixel_min ? spawn.pixel_max : spawn.pixel_min;
+    p.sprite = spawn.sprite;
+    p.frame = spawn.frame;
+    p.kind = spawn.kind;
+    p.flags = spawn.flags;
     p.pad = 0;
     ++s.stats.spawned;
     return true;

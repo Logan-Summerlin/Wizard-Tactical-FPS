@@ -333,11 +333,11 @@ void mip_downsample(const u8* src, i32 width, i32 height, i32 channels, bool srg
             for (int c = 0; c < 3; ++c) {
                 f32 sum = 0.0f;
                 f32 weight = 0.0f;
-                for (int i = 0; i < 4; ++i) {
+                for (const auto& texel : s) {
                     // Alpha weighting (premultiply-average-unpremultiply);
                     // all-transparent quads fall back to a plain average.
-                    const f32 w = alpha_sum > 0 ? static_cast<f32>(s[i][3]) : 1.0f;
-                    const f32 v = colour_srgb ? t.to_linear[s[i][c]] : static_cast<f32>(s[i][c]);
+                    const f32 w = alpha_sum > 0 ? static_cast<f32>(texel[3]) : 1.0f;
+                    const f32 v = colour_srgb ? t.to_linear[texel[c]] : static_cast<f32>(texel[c]);
                     sum += v * w;
                     weight += w;
                 }

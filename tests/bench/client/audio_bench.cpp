@@ -100,8 +100,6 @@ void bench_mix(grim_bench::State& state, u32 voices) {
     state.set_items_per_op(static_cast<double>(voices));
 }
 
-}  // namespace
-
 GRIM_BENCHMARK(bm_mix_8, "audio/mix_1024_frames_8_voices",
                "one 1024-frame mixer callback (21.3 ms at 48 kHz) with 8 looping voices: quiet moment") {
     bench_mix(state, 8);
@@ -111,3 +109,5 @@ GRIM_BENCHMARK(bm_mix_32, "audio/mix_1024_frames_32_voices",
                "one 1024-frame mixer callback with 32 looping voices: a 5v5 fight (budget: kAudioMaxVoices 64)") {
     bench_mix(state, 32);
 }
+
+}  // namespace

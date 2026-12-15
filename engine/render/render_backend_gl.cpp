@@ -81,6 +81,7 @@ constexpr GLenum kGlDebugSeverityNotification = 0x826B;
 // r_gfx_selftest: not a glEnable capability, so glEnable raises GL_INVALID_ENUM.
 constexpr GLenum kGlSelftestInvalidCap = 0xFFFF;
 
+// NOLINTBEGIN(readability-identifier-naming): each member is named after the gl* function it points to
 struct GlFunctions {
     PfnGetString GetString = nullptr;
     PfnReadPixels ReadPixels = nullptr;
@@ -97,6 +98,7 @@ struct GlFunctions {
     PfnPushDebugGroup PushDebugGroup = nullptr;
     PfnPopDebugGroup PopDebugGroup = nullptr;
 };
+// NOLINTEND(readability-identifier-naming)
 
 GlFunctions g_gl;
 i32 g_samples = 1;

@@ -135,11 +135,11 @@ TEST_CASE("fake net: the same seed gives the same loss pattern") {
     s.jitter_ms = 5.0f;
     s.lag_ms = 10.0f;
     std::vector<int> pattern[2];
-    for (int run = 0; run < 2; ++run) {
+    for (std::vector<int>& run : pattern) {
         FakePair p(s, 1234);
         for (int i = 0; i < 300; ++i)
             REQUIRE(send_text(p.fake_client, p.to_server, NetChannel::Unreliable, std::to_string(i)));
-        for (const auto& r : p.run(0.05)) pattern[run].push_back(parse_index(r));
+        for (const auto& r : p.run(0.05)) run.push_back(parse_index(r));
     }
     CHECK(pattern[0] == pattern[1]);
     FakePair other(s, 999);

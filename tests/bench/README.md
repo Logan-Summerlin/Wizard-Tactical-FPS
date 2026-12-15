@@ -105,7 +105,8 @@ committed files, so every machine runs the same work.
 ## Adding a benchmark
 
 ```cpp
-// In tests/bench/common/<module>_bench.cpp (or client/ for render/audio):
+// In tests/bench/common/<module>_bench.cpp (or client/ for render/audio), inside the file's
+// unnamed namespace:
 GRIM_BENCHMARK(bm_thing, "module/thing", "one line: the real situation this models") {
     const Fixture& f = fixture();               // seeded / committed input, built once
     for (auto _ : state) {

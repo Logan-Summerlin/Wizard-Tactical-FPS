@@ -494,7 +494,7 @@ Status CollisionWorld::build(const CollisionData& data, MemTag tag) {
             if (builder.max_depth() > stats.max_depth) stats.max_depth = builder.max_depth();
             GRIM_ASSERT(order.size() == rt.num_brushes);
             reorder.clear();
-            for (u32 k = 0; k < order.size(); ++k) reorder.push_back(brushes_[order[k]]);
+            for (const u32 brush : order) reorder.push_back(brushes_[brush]);
             for (u32 k = 0; k < order.size(); ++k) brushes_[rt.first_brush + k] = reorder[k];
             compute_node_contents(nodes_, brushes_, first_node);
         }

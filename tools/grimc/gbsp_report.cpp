@@ -16,9 +16,9 @@ namespace gb = grim::gbsp;
 namespace {
 
 const char* lump_name(u32 i) {
-    static const char* kNames[] = {"entities",    "planes",   "materials",  "vertices",   "indices", "faces",
-                                   "nodes",       "leafs",    "leaf_faces", "visibility", "models",  "brushes",
-                                   "brush_sides", "lm_pages", "lightmaps",  "light_grid"};
+    static const char* const kNames[] = {"entities",    "planes",   "materials",  "vertices",   "indices", "faces",
+                                         "nodes",       "leafs",    "leaf_faces", "visibility", "models",  "brushes",
+                                         "brush_sides", "lm_pages", "lightmaps",  "light_grid"};
     return i < sizeof(kNames) / sizeof(kNames[0]) ? kNames[i] : "?";
 }
 

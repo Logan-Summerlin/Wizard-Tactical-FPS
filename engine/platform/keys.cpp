@@ -88,8 +88,8 @@ constexpr NamedKey kAliases[] = {
 
 // Storage for the one-character names of printable keys ("a", "`", ...).
 struct CharNames {
-    char text[128][2];
-    constexpr CharNames() : text() {
+    char text[128][2]{};
+    constexpr CharNames() {
         for (int c = 0; c < 128; ++c) {
             text[c][0] = static_cast<char>(c);
             text[c][1] = '\0';

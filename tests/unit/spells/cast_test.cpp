@@ -320,7 +320,7 @@ TEST_CASE("cast step: Arcane Drift follows the learnable pattern, then recovers"
 TEST_CASE("cast step: predicted cast equivalence (same state + command = identical result)") {
     Fixture a, b;
     grim::Rng rng(77);
-    const u16 kButtons[] = {0, kButtonCast, kButtonCast, kButtonAlt, kButtonRecharge, kButtonCast | kButtonAlt};
+    constexpr u16 kButtons[] = {0, kButtonCast, kButtonCast, kButtonAlt, kButtonRecharge, kButtonCast | kButtonAlt};
     for (int t = 0; t < 4000; ++t) {
         const u16 buttons = kButtons[rng.next_below(6)];
         const u8 ff = static_cast<u8>(rng.next_below(256));

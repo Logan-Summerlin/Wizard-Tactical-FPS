@@ -74,8 +74,6 @@ bool ready(grim_bench::State& state, const ModelFixture& f) {
     return false;
 }
 
-}  // namespace
-
 GRIM_BENCHMARK(bm_anim_sample, "anim/sample_clip",
                "sample_anim of the 20-bone run clip at an advancing time (keyframe lerp + nlerp)") {
     const ModelFixture& f = fixture();
@@ -137,3 +135,5 @@ GRIM_BENCHMARK(bm_anim_hitboxes, "anim/server_hitboxes",
         grim_bench::do_not_optimize(count);
     }
 }
+
+}  // namespace

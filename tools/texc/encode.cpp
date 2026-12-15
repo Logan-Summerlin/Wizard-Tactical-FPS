@@ -60,8 +60,8 @@ const char* format_name(Format f) {
     return "?";
 }
 
-Format gtex_to_format(uint8_t f) {
-    switch (f) {
+Format gtex_to_format(uint8_t gtex_format) {
+    switch (gtex_format) {
         case gtex::kFormatBC1: return Format::BC1;
         case gtex::kFormatBC3: return Format::BC3;
         case gtex::kFormatBC4: return Format::BC4;

@@ -1028,10 +1028,10 @@ u32 model_pick_dlights(const DynamicLight* lights, u32 count, const Bounds& boun
     return n;
 }
 
-Vec3 model_viewmodel_to_world(const RenderView& view, Vec3 p, f32 viewmodel_fov_x_deg) {
-    const Vec3 v = transform_point(view.view, p);  // view space: camera looks down -Z
+Vec3 model_viewmodel_to_world(const RenderView& view, Vec3 viewmodel_point, f32 viewmodel_fov_x_deg) {
+    const Vec3 v = transform_point(view.view, viewmodel_point);  // view space: camera looks down -Z
     const f32 depth = -v.z;
-    if (!(depth > 1e-3f)) return p;
+    if (!(depth > 1e-3f)) return viewmodel_point;
     const f32 aspect = view.aspect > 0.0f ? view.aspect : 1.0f;
     const f32 tx_vm = std::tan(clamp(viewmodel_fov_x_deg, 1.0f, 179.0f) * 0.5f * kDegToRad);
     const f32 ty_vm = tx_vm / aspect;

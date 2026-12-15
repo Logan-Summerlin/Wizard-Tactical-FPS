@@ -114,11 +114,11 @@ struct DynamicCommand {
 DynamicCommand g_dynamic_commands[kMaxDynamicCommands];
 
 struct AliasEntry {
-    char name_[Cvar::kMaxNameLength];
+    char name_buf[Cvar::kMaxNameLength];
     char value[kAliasValueLength];
     u64 hash;
     bool used;
-    const char* name() const { return name_; }
+    const char* name() const { return name_buf; }
 };
 AliasEntry g_aliases[kMaxAliases];
 detail::NameIndex<AliasEntry, kAliasIndexSize> g_alias_index;
@@ -402,7 +402,7 @@ void cmd_alias(const CmdArgs& args) {
         u32 count = 0;
         for (const AliasEntry& a : g_aliases) {
             if (!a.used) continue;
-            log_info("%s : %s", a.name_, a.value);
+            log_info("%s : %s", a.name_buf, a.value);
             ++count;
         }
         log_info("%u alias(es)", count);
@@ -893,7 +893,7 @@ bool cmd_alias_set(std::string_view name, std::string_view text) {
     }
     for (AliasEntry& a : g_aliases) {
         if (a.used) continue;
-        str_copy(a.name_, sizeof(a.name_), name);
+        str_copy(a.name_buf, sizeof(a.name_buf), name);
         str_copy(a.value, sizeof(a.value), text);
         a.hash = detail::name_hash(name);
         if (!g_alias_index.insert(&a, a.hash)) break;
@@ -909,7 +909,7 @@ bool cmd_alias_remove(std::string_view name) {
     if (!a) return false;
     g_alias_index.remove(a, a->hash);
     a->used = false;
-    a->name_[0] = '\0';
+    a->name_buf[0] = '\0';
     return true;
 }
 
@@ -920,7 +920,7 @@ const char* cmd_alias_find(std::string_view name) {
 
 void cmd_alias_clear_all() {
     for (AliasEntry& a : g_aliases) {
-        if (a.used) cmd_alias_remove(a.name_);
+        if (a.used) cmd_alias_remove(a.name_buf);
     }
 }
 
@@ -950,8 +950,8 @@ usize cmd_complete(std::string_view prefix, void (*fn)(const char* match, void* 
         },
         &state);
     for (const AliasEntry& a : g_aliases) {
-        if (!a.used || !str_istarts_with(a.name_, prefix)) continue;
-        if (fn) fn(a.name_, user);
+        if (!a.used || !str_istarts_with(a.name_buf, prefix)) continue;
+        if (fn) fn(a.name_buf, user);
         ++count;
     }
     return count;

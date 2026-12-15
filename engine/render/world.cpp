@@ -42,12 +42,13 @@ Cvar r_dlights("r_dlights", "1", CVAR_ARCHIVE, "Dynamic lights on world surfaces
 Cvar r_wateralpha("r_wateralpha", "0.6", CVAR_ARCHIVE,
                   "Liquid opacity (scales each liquid's materials.gdf alpha, which is defined at 0.6)", 0.0f, 1.0f);
 Cvar r_fog("r_fog", "1", CVAR_CHEAT, "Map fog (distance fog, fog planes, fog volumes)", 0.0f, 1.0f);
-static Cvar r_skytest("r_skytest", "0", CVAR_CHEAT | CVAR_DEVELOPER,
-                      "Draw the sky cube map in every direction nothing else covers (check faces and seams; try "
-                      "r_drawworld 0)",
-                      0.0f, 1.0f);
 
 namespace {
+
+Cvar r_skytest("r_skytest", "0", CVAR_CHEAT | CVAR_DEVELOPER,
+               "Draw the sky cube map in every direction nothing else covers (check faces and seams; try "
+               "r_drawworld 0)",
+               0.0f, 1.0f);
 
 constexpr f32 kLiquidWarpAmplitude = 0.0625f;  // UV units (1/16 of a texture repeat)
 constexpr f32 kDefaultLiquidAlpha = 0.6f;      // r_wateralpha default = materials.gdf reference

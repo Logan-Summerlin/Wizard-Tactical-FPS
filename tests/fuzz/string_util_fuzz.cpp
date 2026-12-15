@@ -131,7 +131,7 @@ void trims(std::string_view s) {
 }
 
 void tokenize(std::string_view text, u8 cfg_bits) {
-    static const char* kPunct[] = {"{}()[]", "{}[]", "", "{}()':;,"};
+    static const char* const kPunct[] = {"{}()[]", "{}[]", "", "{}()':;,"};
     TokenizerConfig cfg;
     cfg.punctuation = kPunct[cfg_bits & 3u];
     cfg.comments = (cfg_bits & 4u) != 0;

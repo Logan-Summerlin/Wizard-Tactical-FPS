@@ -190,8 +190,7 @@ Bsp2File read_bsp2(const std::vector<u8>& bytes, const std::string& name) {
         if (n.plane < 0 || static_cast<size_t>(n.plane) >= bsp.planes.size())
             fail("%s: node %zu plane", name.c_str(), i);
         if (!finite3(n.mins) || !finite3(n.maxs)) fail("%s: node %zu bounds are not finite", name.c_str(), i);
-        for (int c = 0; c < 2; ++c) {
-            const i64 child = n.children[c];
+        for (const i64 child : n.children) {
             if (child >= 0 ? static_cast<size_t>(child) >= bsp.nodes.size()
                            : static_cast<u64>(-(child + 1)) >= bsp.leafs.size()) {
                 fail("%s: node %zu child %lld out of range", name.c_str(), i, static_cast<long long>(child));

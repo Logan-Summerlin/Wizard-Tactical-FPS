@@ -12,7 +12,7 @@ using namespace grim;
 
 namespace {
 
-const char* kSchema = R"GDF(schema 1
+const char* const kSchema = R"GDF(schema 1
 note "Header line"
 note ""
 section "Bases"

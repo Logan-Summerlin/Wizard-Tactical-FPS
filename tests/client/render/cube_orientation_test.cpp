@@ -102,8 +102,8 @@ TEST_CASE("cube faces: README source faces become engine-direction API faces") {
 
     // It is a permutation: every source texel appears exactly once.
     std::vector<int> seen(6 * kSize * kSize, 0);
-    for (int f = 0; f < 6; ++f)
-        for (int id : api[f]) {
+    for (const auto& face : api)
+        for (int id : face) {
             REQUIRE(id >= 0);
             REQUIRE(id < 6 * kSize * kSize);
             ++seen[static_cast<size_t>(id)];

@@ -47,7 +47,7 @@ inline u64 pitch_to_step(f32 pitch) {
 inline f32 flush_denormal(f32 v) { return (v < kDenormal && v > -kDenormal) ? 0.0f : v; }
 
 inline f32 soft_clip(f32 x) {
-    constexpr f32 t = kLimiterThreshold;
+    const f32 t = kLimiterThreshold;
     const f32 a = x < 0.0f ? -x : x;
     if (a <= t) return x;
     const f32 y = t + (1.0f - t) * std::tanh((a - t) / (1.0f - t));

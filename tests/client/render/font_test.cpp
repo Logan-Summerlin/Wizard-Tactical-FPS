@@ -30,8 +30,7 @@ void check_atlas_layout(const BakedFont& f) {
     CHECK(is_pow2(f.atlas_height));
     CHECK(f.pixels.size() == static_cast<usize>(f.atlas_width) * static_cast<usize>(f.atlas_height));
     std::vector<const FontGlyph*> rects;
-    for (u32 cp = 0; cp < kFontGlyphTableSize; ++cp) {
-        const FontGlyph& g = f.glyphs[cp];
+    for (const FontGlyph& g : f.glyphs) {
         if (!g.present) continue;
         CHECK(g.x + g.w <= f.atlas_width);
         CHECK(g.y + g.h <= f.atlas_height);

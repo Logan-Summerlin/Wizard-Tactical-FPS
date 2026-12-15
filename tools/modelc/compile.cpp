@@ -911,13 +911,13 @@ std::vector<uint8_t> compile_model(const CompileOptions& options, CompileReport*
 
     // Quantise, deduplicate and optimise each (LOD, material) group.
     double max_err = 0.0;
-    for (size_t l = 0; l < lods.size(); ++l) {
+    for (const auto& source_lod : lods) {
         grim::gmdl::Lod lod{};
         lod.first_mesh = static_cast<uint32_t>(out.meshes.size());
-        lod.screen_height = static_cast<float>(lods[l].screen_height);
+        lod.screen_height = static_cast<float>(source_lod.screen_height);
         LodReport lr;
-        lr.screen_height = lods[l].screen_height;
-        for (const Group& g : lods[l].groups) {
+        lr.screen_height = source_lod.screen_height;
+        for (const Group& g : source_lod.groups) {
             std::vector<grim::gmdl::Vertex> qv(g.vertices.size());
             for (size_t i = 0; i < g.vertices.size(); ++i) {
                 const SrcVertex& s = g.vertices[i];

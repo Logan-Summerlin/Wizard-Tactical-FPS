@@ -902,8 +902,8 @@ NetServer::NetServer() = default;
 NetServer::~NetServer() {
     if (s_) {
         if (g_current == this) g_current = nullptr;
-        for (u32 i = 0; i < kMaxPlayers; ++i) {
-            if (s_->clients[i].ring) grim::mem_free(s_->clients[i].ring);
+        for (SvClient& client : s_->clients) {
+            if (client.ring) grim::mem_free(client.ring);
         }
         grim::mem_free(s_->baselines);
         grim::mem_free(s_->gamestate_buffer);

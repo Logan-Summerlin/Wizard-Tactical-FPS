@@ -39,8 +39,10 @@ Cvar r_gamma("r_gamma", "1", CVAR_ARCHIVE | CVAR_COMPETITIVE_LOCKED,
 Cvar r_clearcolor("r_clearcolor", "0.08 0.08 0.1", CVAR_DEVELOPER, "Swapchain clear colour \"r g b\" (0..1)");
 Cvar r_speeds("r_speeds", "0", CVAR_NONE, "Render statistics overlay: 0 off, 1 counters, 2 counters + stage timings",
               0.0f, 2.0f);
-static Cvar r_debug_groups("r_debug_groups", "1", CVAR_NONE,
-                           "Graphics debug groups around render stages for RenderDoc / PIX captures (0/1)", 0.0f, 1.0f);
+namespace {
+Cvar r_debug_groups("r_debug_groups", "1", CVAR_NONE,
+                    "Graphics debug groups around render stages for RenderDoc / PIX captures (0/1)", 0.0f, 1.0f);
+}  // namespace
 Cvar r_fixed_time("r_fixed_time", "-1", CVAR_CHEAT,
                   "Freezes the render clock at <seconds> for reproducible screenshots (light styles, liquid warp, "
                   "animated and scrolling textures, sprites, decals, console cursor; frame dt 0); -1 = live",
@@ -170,6 +172,7 @@ GRIM_PRINTF_FMT(3, 0) void gfx_vreport(bool error, u64 key, const char* fmt, va_
 
 // Names of sokol's log items (also available in release builds, where sokol
 // passes no message text).
+// NOLINTNEXTLINE(cppcoreguidelines-macro-usage,readability-identifier-naming): sokol_gfx's _SG_LOG_ITEMS expands this exact name
 #define _SG_LOGITEM_XMACRO(item, msg) #item,
 const char* const kSgLogItemNames[] = {_SG_LOG_ITEMS};
 #undef _SG_LOGITEM_XMACRO
@@ -472,8 +475,7 @@ bool render_init(const RenderConfig& config) {
 void render_shutdown() {
     RenderState& s = rs();
     if (!s.initialized) return;
-    for (u32 i = 0; i < kRenderMaxStages; ++i) {
-        StageSlot& slot = s.stages[i];
+    for (StageSlot& slot : s.stages) {
         if (slot.counter_live) {
             slot.counter()->~ProfileCounter();
             slot.counter_live = false;

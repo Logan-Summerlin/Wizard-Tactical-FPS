@@ -105,7 +105,7 @@ Image load_image(const std::string& path);  // PNG/TGA/... via stb_image
 float srgb_to_linear(uint8_t v);
 uint8_t linear_to_srgb(float v);
 ImageF to_float(const Image& img, bool srgb);
-Image to_8bit(const ImageF& img, bool srgb);
+Image to_8bit(const ImageF& src, bool srgb);
 bool is_grayscale(const Image& img);
 bool has_alpha(const Image& img);
 // Area-weighted resample to w x h (any ratio). With alpha_weighted the colour

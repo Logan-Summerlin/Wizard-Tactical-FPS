@@ -142,7 +142,7 @@ public:
         return Angles(a.pitch, a.yaw, 0.0f);
     }
 
-    bool box_center(u32 dummy, u32 box, Vec3* out) {
+    bool box_center(u32 dummy, u32 box, Vec3* out) const {
         CharacterHitboxSet set;
         if (!ServerSpellTraceWorld::live_boxes(w_, *sw_.hitboxes, dummy, set) || box >= set.count) return false;
         *out = set.boxes[box].center;
@@ -403,6 +403,7 @@ public:
         return p.held_index < p.inventory_count ? sw_.spells.item(p.inventory[p.held_index]) : nullptr;
     }
 
+private:
     GameWorld& w_;
     SpellWorld& sw_;
     RangeReport& rep_;

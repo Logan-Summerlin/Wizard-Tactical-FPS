@@ -142,8 +142,6 @@ void spawn_particles(u32 count) {
     }
 }
 
-}  // namespace
-
 GRIM_BENCHMARK(bm_bc1, "render/bc1_decode_512",
                "decode a 512x512 BC1 mip to RGBA8: texture load on GPUs without S3TC (software fallback)") {
     bench_bc(state, gtex::kFormatBC1);
@@ -215,3 +213,5 @@ GRIM_BENCHMARK(bm_particles, "render/particles_update_2000",
     if (particle_pool_stats().alive != 2000) state.error("particles expired during the sample");
     state.set_items_per_op(2000.0);
 }
+
+}  // namespace

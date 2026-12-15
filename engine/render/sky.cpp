@@ -253,7 +253,7 @@ bool create_cube(const SkyFaceImages& faces, const char* label) {
     for (i32 m = 0; m < mips; ++m) {
         const i32 ms = (n >> m) > 0 ? (n >> m) : 1;
         const usize bytes = static_cast<usize>(ms) * static_cast<usize>(ms) * 4u;
-        for (u32 i = 0; i < 6; ++i) packed.append(Span<const u8>(chains[i].data() + offset, bytes));
+        for (const auto& chain : chains) packed.append(Span<const u8>(chain.data() + offset, bytes));
         offset += bytes;
     }
     sg_image_desc d{};

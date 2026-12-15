@@ -364,8 +364,9 @@ Bounds transform_bounds(const Mat4& m, const Bounds& b) {
     return Bounds(center - new_extents, center + new_extents);
 }
 
-Frustum Frustum::from_matrix(const Mat4& vp, bool depth_zero_to_one) {
-    const Vec4 r0 = vp.row(0), r1 = vp.row(1), r2 = vp.row(2), r3 = vp.row(3);
+Frustum Frustum::from_matrix(const Mat4& view_projection, bool depth_zero_to_one) {
+    const Vec4 r0 = view_projection.row(0), r1 = view_projection.row(1), r2 = view_projection.row(2),
+               r3 = view_projection.row(3);
     const Vec4 eq[kPlaneCount] = {
         r3 + r0,                           // left
         r3 - r0,                           // right

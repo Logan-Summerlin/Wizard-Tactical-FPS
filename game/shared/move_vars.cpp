@@ -90,8 +90,8 @@ bool move_vars_sanitize(MoveVars& vars) {
     // (fall_safe + 1 could exceed it; found by tests/fuzz netproto).
     if (!(vars.fall_fatal > vars.fall_safe)) {
         f32 fatal_max = 0.0f;
-        for (u32 i = 0; i < kMoveVarCount; ++i) {
-            if (kInfos[i].offset == offsetof(MoveVars, fall_fatal)) fatal_max = kInfos[i].max_value;
+        for (const MoveVarInfo& info : kInfos) {
+            if (info.offset == offsetof(MoveVars, fall_fatal)) fatal_max = info.max_value;
         }
         if (vars.fall_safe + 1.0f > fatal_max) vars.fall_safe = fatal_max - 1.0f;
         vars.fall_fatal = vars.fall_safe + 1.0f;

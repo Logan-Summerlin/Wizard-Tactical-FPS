@@ -54,7 +54,7 @@ struct ConvertResult {
 };
 
 // Throws Error on any inconsistency (pairing mismatch, corrupt data).
-ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const MaterialDb& materials,
+ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const MaterialDb& material_db,
                           const ConvertOptions& options);
 
 // Quake lightmap extents of a face polygon (texture-space positions).

@@ -160,8 +160,6 @@ bool check(grim_bench::State& state, const MapFixture& f) {
     return f.ok;
 }
 
-}  // namespace
-
 GRIM_BENCHMARK(bm_leaf_for_point, "bsp/leaf_for_point",
                "BSP descent to the leaf of a point (depth 11): camera / entity cluster lookup") {
     const MapFixture& f = fixture();
@@ -230,3 +228,5 @@ GRIM_BENCHMARK(bm_bounds_visible, "bsp/bounds_visible_from",
         grim_bench::do_not_optimize(acc);
     }
 }
+
+}  // namespace

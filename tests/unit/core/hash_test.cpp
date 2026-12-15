@@ -69,11 +69,11 @@ TEST_CASE("fnv1a64 and hash mixing") {
 }
 
 TEST_CASE("StringId literals, registry and collisions") {
-    constexpr StringId fire = "fireball"_sid;
-    static_assert(fire.value == fnv1a64("fireball"));
-    CHECK(make_string_id("fireball") == fire);
+    constexpr StringId kFire = "fireball"_sid;
+    static_assert(kFire.value == fnv1a64("fireball"));
+    CHECK(make_string_id("fireball") == kFire);
     CHECK_FALSE(StringId{}.is_valid());
-    CHECK(fire.is_valid());
+    CHECK(kFire.is_valid());
 
     const StringId runtime = string_id("frostshard");
     CHECK(runtime == "frostshard"_sid);

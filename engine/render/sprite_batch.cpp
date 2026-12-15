@@ -370,13 +370,7 @@ bool make_pipelines() {
     return true;
 }
 
-}  // namespace
-
-// ---------------------------------------------------------------------------
-// Recording
-// ---------------------------------------------------------------------------
-
-static Vertex* add_quad_impl(Layer layer, Blend blend, TextureHandle texture, f32 sort_depth, bool repeat) {
+Vertex* add_quad_impl(Layer layer, Blend blend, TextureHandle texture, f32 sort_depth, bool repeat) {
     BatchState& s = bs();
     Build& b = s.build;
     if (!s.building || !b.vertices) return nullptr;
@@ -393,6 +387,12 @@ static Vertex* add_quad_impl(Layer layer, Blend blend, TextureHandle texture, f3
     b.recs[q].key = make_key(layer, blend, sort_depth, tex, q);
     return b.vertices + q * 4;
 }
+
+}  // namespace
+
+// ---------------------------------------------------------------------------
+// Recording
+// ---------------------------------------------------------------------------
 
 Vertex* add_quad(Layer layer, Blend blend, TextureHandle texture, f32 sort_depth) {
     return add_quad_impl(layer, blend, texture, sort_depth, false);

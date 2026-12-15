@@ -281,8 +281,7 @@ bool parse_options(int argc, char** argv, Options& o) {
             return false;
         }
     }
-    if (o.loopback && o.connect) return false;
-    return true;
+    return !(o.loopback && o.connect);
 }
 
 game::HeadlessBehavior behavior_for(const Options& o, u32 index) {

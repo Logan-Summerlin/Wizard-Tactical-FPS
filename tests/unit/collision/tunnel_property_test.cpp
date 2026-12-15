@@ -25,6 +25,7 @@ using namespace coltest;
 
 namespace grim {
 // Readable CAPTURE output (internal linkage: test-only printer).
+// NOLINTNEXTLINE(misc-use-anonymous-namespace): argument-dependent lookup must find it in namespace grim itself
 static std::ostream& operator<<(std::ostream& os, const Vec3& v) {
     return os << '(' << v.x << ' ' << v.y << ' ' << v.z << ')';
 }

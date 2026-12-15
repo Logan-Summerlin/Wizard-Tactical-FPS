@@ -165,6 +165,7 @@ TEST_CASE("damage property: apply_damage accounting and self/friendly scaling bo
     grim::Rng rng(2024, 9);
     u32 failures = 0;
     // Records the first few failing lines (with the case index) for diagnosis.
+    // NOLINTNEXTLINE(cppcoreguidelines-macro-usage): needs __LINE__ and the expression text; undefined after the loop
 #define EXPECT(cond)                                                                                     \
     do {                                                                                                 \
         if (!(cond)) {                                                                                   \

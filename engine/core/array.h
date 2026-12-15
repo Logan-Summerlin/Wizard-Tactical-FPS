@@ -138,8 +138,10 @@ public:
     const T* end() const { return data_ + size_; }
     Span<T> span() { return Span<T>(data_, size_); }
     Span<const T> span() const { return Span<const T>(data_, size_); }
+    // NOLINTBEGIN(google-explicit-constructor): implicit by design, an Array is passed where a Span is taken
     operator Span<T>() { return span(); }
     operator Span<const T>() const { return span(); }
+    // NOLINTEND(google-explicit-constructor)
 
     // -- Modifiers -----------------------------------------------------------
     T& push_back(const T& value) { return emplace_back(value); }
