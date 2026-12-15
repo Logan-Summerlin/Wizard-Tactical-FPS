@@ -53,7 +53,6 @@ void log_error(const char* fmt, ...) GRIM_PRINTF_FMT(1, 2);
 bool log_enabled(LogLevel level);
 
 void log_set_min_level(LogLevel level);
-LogLevel log_min_level();
 
 // Registers a sink (max 16). Returns false if the table is full or the same
 // (fn, user) pair is already registered.

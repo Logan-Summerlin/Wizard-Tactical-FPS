@@ -58,7 +58,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     const std::string_view map_text = in.bytes(in.u32());
     const std::string_view bsp_bytes = in.rest();
     g_warnings.clear();
-    grimc::reset_warning_count();
 
     const std::vector<grimc::u8> bytes(bsp_bytes.begin(), bsp_bytes.end());
     grimc::Bsp2File bsp;

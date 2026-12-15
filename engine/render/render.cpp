@@ -54,7 +54,6 @@ ProfileCounter g_counter_frame("render.frame");
 
 struct StageSlot {
     bool active = false;
-    bool enabled = true;
     const char* name = "";
     i32 order = 0;
     RenderPhase phase = RenderPhase::Main;
@@ -256,7 +255,7 @@ void run_phase(RenderPhase phase, const RenderFrame& frame) {
     std::memcpy(order, s.sorted, count);
     for (u32 i = 0; i < count; ++i) {
         StageSlot& slot = s.stages[order[i]];
-        if (!slot.active || !slot.enabled || slot.phase != phase || !slot.fn) continue;
+        if (!slot.active || slot.phase != phase || !slot.fn) continue;
         if (phase == RenderPhase::Main) {
             sg_apply_viewport(0, 0, frame.width, frame.height, true);
             sg_apply_scissor_rect(0, 0, frame.width, frame.height, true);
@@ -305,8 +304,7 @@ void cmd_gfxinfo(const CmdArgs& args) {
     for (u32 i = 0; i < s.sorted_count; ++i) {
         const StageSlot& slot = s.stages[s.sorted[i]];
         static const char* const kPhase[] = {"pre", "main", "post"};
-        log_info("stage %2u:  %-5s %5d %s%s", stages++, kPhase[static_cast<int>(slot.phase)], slot.order, slot.name,
-                 slot.enabled ? "" : " (disabled)");
+        log_info("stage %2u:  %-5s %5d %s", stages++, kPhase[static_cast<int>(slot.phase)], slot.order, slot.name);
     }
 }
 
@@ -394,19 +392,6 @@ void gfx_validation_warning(u64 key, const char* fmt, ...) {
     va_start(args, fmt);
     gfx_vreport(false, key, fmt, args);
     va_end(args);
-}
-
-const char* sg_backend_label(sg_backend backend) {
-    switch (backend) {
-        case SG_BACKEND_GLCORE: return "GL";
-        case SG_BACKEND_GLES3: return "GLES3";
-        case SG_BACKEND_D3D11: return "D3D11";
-        case SG_BACKEND_METAL_MACOS: return "Metal";
-        case SG_BACKEND_WGPU: return "WebGPU";
-        case SG_BACKEND_VULKAN: return "Vulkan";
-        case SG_BACKEND_DUMMY: return "dummy";
-        default: return "?";
-    }
 }
 
 void stats_add_uploaded(usize bytes) { rs().stats.uploaded_bytes += static_cast<u32>(bytes); }
@@ -529,9 +514,7 @@ void render_resize(i32 width, i32 height) {
 // ---------------------------------------------------------------------------
 
 const char* render_backend_name() { return rs().info.name[0] ? rs().info.name : "none"; }
-const char* render_renderer_string() { return rs().info.renderer; }
 const char* render_vendor_string() { return rs().info.vendor; }
-const char* render_version_string() { return rs().info.version; }
 const char* render_description() { return rs().description; }
 bool render_depth_zero_to_one() { return rs().info.depth_zero_to_one; }
 bool render_origin_top_left() { return rs().initialized && sg_query_features().origin_top_left; }
@@ -677,15 +660,12 @@ i32 render_width() { return rs().width; }
 i32 render_height() { return rs().height; }
 
 void render_set_clear(const RenderClear& clear) { rs().clear = clear; }
-const RenderClear& render_clear() { return rs().clear; }
 
 // ---------------------------------------------------------------------------
 // Graphics API validation
 // ---------------------------------------------------------------------------
 
 u32 render_gfx_error_count() { return gv().errors.load(std::memory_order_relaxed); }
-bool render_gfx_strict() { return gv().strict; }
-bool render_gfx_debug_active() { return rs().initialized && backend_validation_active(); }
 
 int render_gfx_exit_code(int code) {
     const u32 errors = render_gfx_error_count();
@@ -724,7 +704,6 @@ RenderStageId render_register_stage(const char* name, i32 order, RenderStageFn f
         StageSlot& slot = s.stages[i];
         if (slot.active) continue;
         slot.active = true;
-        slot.enabled = true;
         slot.name = name ? name : "stage";
         slot.order = order;
         slot.phase = phase;
@@ -755,10 +734,6 @@ void render_unregister_stage(RenderStageId id) {
     RenderState& s = rs();
     s.sort_dirty = true;
     if (!s.in_frame) rebuild_stage_order();
-}
-
-void render_set_stage_enabled(RenderStageId id, bool enabled) {
-    if (StageSlot* slot = stage_from_id(id)) slot->enabled = enabled;
 }
 
 // ---------------------------------------------------------------------------

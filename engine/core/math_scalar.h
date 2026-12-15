@@ -121,8 +121,5 @@ inline f32 dequantize_fixed(i32 value, f32 scale) { return static_cast<f32>(valu
 // [min, max] -> 0..2^bits-1 (clamped, round to nearest; endpoints exact).
 u32 quantize_range(f32 value, f32 min, f32 max, u32 bits);
 f32 dequantize_range(u32 value, f32 min, f32 max, u32 bits);
-// [0, 1] -> 0..2^bits-1.
-inline u32 quantize_unorm(f32 value, u32 bits) { return quantize_range(value, 0.0f, 1.0f, bits); }
-inline f32 dequantize_unorm(u32 value, u32 bits) { return dequantize_range(value, 0.0f, 1.0f, bits); }
 
 }  // namespace grim

@@ -124,17 +124,6 @@ void trail_destroy(TrailHandle h) {
 
 bool trail_alive(TrailHandle h) { return get(h) != nullptr; }
 
-u32 trail_point_count(TrailHandle h) {
-    const Trail* t = get(h);
-    return t ? t->count : 0;
-}
-
-u32 trail_count() {
-    u32 n = 0;
-    for (const Trail& t : tst().trails) n += t.used ? 1u : 0u;
-    return n;
-}
-
 void trails_update(f32 dt) {
     if (!(dt > 0.0f)) return;
     if (dt > 0.25f) dt = 0.25f;

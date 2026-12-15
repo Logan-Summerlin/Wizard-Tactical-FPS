@@ -31,8 +31,6 @@ void sky_unload();
 bool sky_loaded();
 // "textures/sky/<name>" of the loaded sky ("" when none).
 std::string_view sky_name();
-// GPU bytes of the loaded cube (all faces and mips; tracked as RenderTextures).
-usize sky_gpu_bytes();
 
 // Draws `index_count` indices starting at element `first_index` of the
 // bound index buffer `ib` (+ byte offset) over the world vertex buffer.

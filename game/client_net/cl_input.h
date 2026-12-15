@@ -45,7 +45,6 @@ public:
     RouteInput() = default;
     // Copies the route. Returns false for an empty route.
     bool set_route(const Route& route, u64 seed = 1);
-    bool has_route() const { return route_.count > 0; }
     void build_cmd(const NetClient& client, UserCmd& cmd) override;
     u32 waypoint() const { return waypoint_; }
     u32 waypoints_reached() const { return reached_; }

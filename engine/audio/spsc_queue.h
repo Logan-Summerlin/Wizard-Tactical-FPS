@@ -65,8 +65,6 @@ public:
         const u32 head = head_.load(std::memory_order_acquire);
         return tail - head;
     }
-    // Free slots from the producer's point of view (may under-report).
-    u32 free_approx() const { return Capacity - size_approx(); }
 
     // Drops every item. Only while neither side is active.
     void reset() {

@@ -9,18 +9,15 @@ namespace grim::scene_detail {
 // model.cpp
 bool models_init();
 void models_shutdown();
-void models_clear_frame_data();
 // sprite.cpp (definitions are loaded by render_scene_init)
 void sprites_reset_frame();
 // sprite_batch.cpp is initialised through fx_batch::detail::init.
 // particle.cpp
 bool particles_init();
 void particles_shutdown();
-void particles_clear();
 // beam.cpp
 bool beams_init();
 void beams_shutdown();
-void beams_clear();
 // trail.cpp
 bool trails_init();
 void trails_shutdown();
@@ -39,6 +36,5 @@ void shadows_shutdown();
 // fx.cpp
 bool fx_init();
 void fx_shutdown();
-void fx_clear();
 
 }  // namespace grim::scene_detail

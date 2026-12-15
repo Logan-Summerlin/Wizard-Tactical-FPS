@@ -282,8 +282,6 @@ Mat3 to_mat3(const Quat& q) {
     return r;
 }
 
-Mat4 to_mat4(const Quat& q) { return Mat4::from_mat3(to_mat3(q)); }
-
 // ---------------------------------------------------------------------------
 // Angles
 // ---------------------------------------------------------------------------
@@ -314,15 +312,6 @@ Angles vec_to_angles(Vec3 dir) {
     const f32 horizontal = det_sqrt(dir.x * dir.x + dir.y * dir.y);
     a.pitch = -det_atan2(dir.z, horizontal) * kRadToDeg;
     return a;
-}
-
-Angles angles_normalize180(const Angles& a) {
-    return Angles(angle_normalize180(a.pitch), angle_normalize180(a.yaw), angle_normalize180(a.roll));
-}
-
-Angles angles_lerp(const Angles& from, const Angles& to, f32 t) {
-    return Angles(angle_lerp(from.pitch, to.pitch, t), angle_lerp(from.yaw, to.yaw, t),
-                  angle_lerp(from.roll, to.roll, t));
 }
 
 Mat3 angles_to_mat3(const Angles& angles) {

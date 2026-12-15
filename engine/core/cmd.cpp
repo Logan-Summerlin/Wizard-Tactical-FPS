@@ -984,10 +984,6 @@ usize cmd_complete_common_prefix(std::string_view prefix, char* out, usize cap) 
     return count;
 }
 
-void cmd_for_each(void (*fn)(const char* name, const char* help, u32 flags, void* user), void* user) {
-    for (ConCommand* c = g_commands.head; c; c = CmdRegistry::next(c)) fn(c->name(), c->help(), c->flags(), user);
-}
-
 const char* cmd_help(std::string_view name) {
     const ConCommand* c = find_command(name);
     return c ? c->help() : nullptr;

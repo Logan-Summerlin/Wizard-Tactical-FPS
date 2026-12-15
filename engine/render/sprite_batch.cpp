@@ -480,16 +480,6 @@ void add_ribbon(Layer layer, Blend blend, TextureHandle texture, f32 sort_depth,
     }
 }
 
-u32 quads_this_frame() {
-    touch_stats();
-    return bs().quads_frame;
-}
-
-u32 batches_this_frame() {
-    touch_stats();
-    return bs().batches_frame;
-}
-
 // ---------------------------------------------------------------------------
 // Lifetime
 // ---------------------------------------------------------------------------

@@ -237,19 +237,10 @@ void lightmaps_unload() {
     s.stats = LightmapStats{};
 }
 
-bool lightmaps_loaded() { return lm().map != nullptr; }
-u32 lightmap_page_count() { return static_cast<u32>(lm().pages.size()); }
-
 TextureHandle lightmap_page_texture(i32 page) {
     const LightmapState& s = lm();
     if (page < 0 || static_cast<usize>(page) >= s.pages.size()) return TextureHandle{};
     return s.pages[static_cast<usize>(page)];
-}
-
-bool lightmap_page_dynamic(i32 page) {
-    const LightmapState& s = lm();
-    return page >= 0 && static_cast<usize>(page) < s.page_dynamic.size() &&
-           s.page_dynamic[static_cast<usize>(page)] >= 0;
 }
 
 void lightmaps_update(bool force) {

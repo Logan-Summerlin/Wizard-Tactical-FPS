@@ -27,7 +27,6 @@ struct Plane {
     // the front side sees a, b, c counter-clockwise. Degenerate input yields
     // a zero normal.
     static Plane from_points(Vec3 a, Vec3 b, Vec3 c);
-    static Plane from_point_normal(Vec3 point, Vec3 unit_normal) { return Plane(unit_normal, dot(unit_normal, point)); }
     // Scales normal and dist so the normal has unit length.
     Plane normalized() const;
 };
@@ -38,7 +37,6 @@ struct Bounds {
 
     constexpr Bounds() = default;  // empty
     constexpr Bounds(Vec3 mins_, Vec3 maxs_) : mins(mins_), maxs(maxs_) {}
-    static constexpr Bounds empty_bounds() { return Bounds(); }
     static constexpr Bounds from_center_extents(Vec3 center, Vec3 half_size) {
         return Bounds(center - half_size, center + half_size);
     }

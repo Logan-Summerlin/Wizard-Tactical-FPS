@@ -70,19 +70,6 @@ const char* net_connection_state_name(NetConnectionState state) {
     return "invalid";
 }
 
-const char* net_message_type_name(NetMessageType type) {
-    switch (type) {
-        case NetMessageType::None: return "none";
-        case NetMessageType::ClientHello: return "client hello";
-        case NetMessageType::Connected: return "connected";
-        case NetMessageType::Rejected: return "rejected";
-        case NetMessageType::Unreliable: return "unreliable";
-        case NetMessageType::Reliable: return "reliable";
-        case NetMessageType::Disconnected: return "disconnected";
-    }
-    return "invalid";
-}
-
 // ---------------------------------------------------------------------------
 // Lifetime
 // ---------------------------------------------------------------------------

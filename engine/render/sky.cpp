@@ -432,7 +432,6 @@ void sky_unload() {
 
 bool sky_loaded() { return sk().image.id != SG_INVALID_ID; }
 std::string_view sky_name() { return sk().name.view(); }
-usize sky_gpu_bytes() { return sk().gpu_bytes; }
 
 void sky_draw(const RenderView& view, sg_buffer vb, sg_buffer ib, i32 ib_offset, u32 first_index, u32 index_count) {
     SkyState& s = sk();

@@ -85,7 +85,6 @@ ServerNetHook* sv_net_hook();
 GameRules sv_rules_from_cvars();
 GameWorldConfig sv_world_config();
 const ItemTable& sv_items();
-const RouteSet& sv_routes();  // routes of the current map
 
 // Bots. `behavior` is "idle", "wander" or a route name of the current map
 // ("" = the first route, else wander). Returns the slot or -1.

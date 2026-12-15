@@ -151,7 +151,6 @@ bool texture_update(TextureHandle texture, i32 x, i32 y, i32 width, i32 height, 
 // textures are never destroyed).
 void texture_release(TextureHandle texture);
 
-bool texture_valid(TextureHandle texture);
 // Info of a valid texture, or nullptr.
 const TextureInfo* texture_info(TextureHandle texture);
 // sokol objects; an invalid handle yields the placeholder's (never an
@@ -176,8 +175,5 @@ u32 texture_reload_count();
 sg_sampler render_sampler(SamplerKind kind);
 // Incremented whenever the samplers are recreated (filter cvars changed).
 u32 render_sampler_generation();
-
-// Filter selected by r_texture_filter: 0 nearest, 1 bilinear, 2 trilinear.
-i32 render_texture_filter_mode();
 
 }  // namespace grim

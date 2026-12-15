@@ -79,14 +79,12 @@ ModelHandle model_get(std::string_view name);
 // Decrements the reference count; the model and its GPU data are destroyed
 // at zero (not while a frame that references it is being built).
 void model_release(ModelHandle handle);
-bool model_valid(ModelHandle handle);
 // The loaded engine/anim Model (skeleton, clips, hit boxes, attachments,
 // bounds; geometry released after upload), or nullptr.
 const Model* model_data(ModelHandle handle);
 const char* model_name(ModelHandle handle);
 // True when the file was missing or corrupt and the placeholder is used.
 bool model_is_placeholder(ModelHandle handle);
-u32 model_cache_count();
 
 enum ModelFlags : u32 {
     MODEL_NONE = 0,

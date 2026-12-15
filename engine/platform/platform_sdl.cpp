@@ -378,8 +378,6 @@ void platform_shutdown() {
     s.pending.clear();
 }
 
-bool platform_initialized() { return state().initialized; }
-
 // ---------------------------------------------------------------------------
 // Window
 // ---------------------------------------------------------------------------
@@ -505,14 +503,6 @@ void window_drawable_size(i32* width, i32* height) {
     if (height) *height = h;
 }
 
-void window_size(i32* width, i32* height) {
-    int w = 0, h = 0;
-    SDL_Window* window = platform_detail::window_state().window;
-    if (window && !SDL_GetWindowSize(window, &w, &h)) w = h = 0;
-    if (width) *width = w;
-    if (height) *height = h;
-}
-
 bool window_is_minimized() {
     SDL_Window* window = platform_detail::window_state().window;
     return window && (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) != 0;
@@ -552,16 +542,9 @@ bool window_set_mode(WindowMode mode, i32 width, i32 height) {
     return true;
 }
 
-WindowMode window_mode() { return platform_detail::window_state().mode; }
-
 bool window_has_focus() {
     SDL_Window* window = platform_detail::window_state().window;
     return window && (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
-}
-
-void window_set_title(const char* title) {
-    SDL_Window* window = platform_detail::window_state().window;
-    if (window && title) SDL_SetWindowTitle(window, title);
 }
 
 i32 window_msaa_samples() { return platform_detail::window_state().msaa_samples; }
@@ -577,8 +560,6 @@ void window_set_vsync(bool enabled) {
     platform_detail::window_state().vsync = enabled;
     if (platform_detail::window_state().window) platform_detail::backend_set_vsync(enabled);
 }
-
-bool window_vsync() { return platform_detail::window_state().vsync; }
 
 // ---------------------------------------------------------------------------
 // Events
@@ -649,8 +630,6 @@ void text_input_stop() {
     s.text_input = false;
 }
 
-bool text_input_active() { return state().text_input; }
-
 bool clipboard_get(char* out, usize cap) {
     if (!out || cap == 0) return false;
     out[0] = '\0';
@@ -667,11 +646,6 @@ bool clipboard_get(char* out, usize cap) {
     }
     SDL_free(text);
     return out[0] != '\0';
-}
-
-bool clipboard_set(const char* text) {
-    if (!state().initialized || !text) return false;
-    return SDL_SetClipboardText(text);
 }
 
 // ---------------------------------------------------------------------------

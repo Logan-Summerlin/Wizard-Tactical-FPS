@@ -7,16 +7,6 @@
 
 namespace game {
 
-const char* headless_behavior_name(HeadlessBehavior behavior) {
-    switch (behavior) {
-        case HeadlessBehavior::Idle: return "idle";
-        case HeadlessBehavior::Random: return "random";
-        case HeadlessBehavior::Route: return "route";
-        case HeadlessBehavior::Scripted: return "scripted";
-    }
-    return "?";
-}
-
 grim::Status HeadlessClient::init(const HeadlessConfig& config) {
     config_ = config;
     random_.reset(config.seed);

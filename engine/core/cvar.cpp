@@ -322,6 +322,5 @@ void cvar_set_cheats_allowed(bool allowed) {
 
 bool cvar_cheats_allowed() { return g_cheats_allowed; }
 void cvar_set_replicated_locked(bool locked) { g_replicated_locked = locked; }
-bool cvar_replicated_locked() { return g_replicated_locked; }
 
 }  // namespace grim

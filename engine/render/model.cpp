@@ -907,8 +907,6 @@ void model_release(ModelHandle handle) {
     destroy_entry(*e);
 }
 
-bool model_valid(ModelHandle handle) { return entry_of(handle) != nullptr; }
-
 const Model* model_data(ModelHandle handle) {
     const ModelEntry* e = entry_of(handle);
     return e ? &e->model : nullptr;
@@ -922,14 +920,6 @@ const char* model_name(ModelHandle handle) {
 bool model_is_placeholder(ModelHandle handle) {
     const ModelEntry* e = entry_of(handle);
     return e && e->placeholder;
-}
-
-u32 model_cache_count() {
-    ModelState& s = ms();
-    if (!s.entries) return 0;
-    u32 n = 0;
-    for (u32 i = 0; i < kMaxModelCacheEntries; ++i) n += s.entries[i].used ? 1u : 0u;
-    return n;
 }
 
 Mat4 model_transform(Vec3 origin, const Angles& angles, f32 scale) {
@@ -1150,14 +1140,6 @@ void models_shutdown() {
     s.casters = nullptr;
     s.instance_count = 0;
     s.initialized = false;
-}
-
-void models_clear_frame_data() {
-    ModelState& s = ms();
-    s.instance_count = 0;
-    s.skinned_count = 0;
-    s.caster_count = 0;
-    s.prepared_frame = ~0ull;
 }
 
 }  // namespace scene_detail

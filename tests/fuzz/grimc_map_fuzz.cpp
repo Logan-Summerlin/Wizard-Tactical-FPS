@@ -75,7 +75,6 @@ extern "C" int LLVMFuzzerInitialize(int* argc, char*** argv) {
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     const std::string_view text(reinterpret_cast<const char*>(data), size);
     g_warnings.clear();
-    grimc::reset_warning_count();
     grimc::MapFile map;
     try {
         map = grimc::parse_map(text, "fuzz.map");

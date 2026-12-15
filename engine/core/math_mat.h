@@ -214,6 +214,5 @@ Quat slerp(const Quat& a, const Quat& b, f32 t);
 // Normalised linear interpolation along the shortest arc.
 Quat nlerp(const Quat& a, const Quat& b, f32 t);
 Mat3 to_mat3(const Quat& q);
-Mat4 to_mat4(const Quat& q);
 
 }  // namespace grim

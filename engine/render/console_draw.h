@@ -44,7 +44,6 @@ public:
     void scroll(i32 lines);
     void scroll_page(i32 pages);  // one page = the visible rows minus two
     void scroll_to_bottom() { scroll_ = 0; }
-    i32 scroll_offset() const { return scroll_; }
 
     // Records the console with draw2d (native pixel canvas). `time` drives the
     // cursor blink.

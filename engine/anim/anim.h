@@ -115,7 +115,6 @@ void compute_skin_matrices(const Model& model, std::span<const Mat4> model_space
 
 // Applies a skin matrix to a point / direction (CPU skinning, tests).
 Vec3 skin_transform_point(const SkinMatrix& m, Vec3 p);
-Vec3 skin_transform_vector(const SkinMatrix& m, Vec3 v);
 
 // Model-space transform of attachment `index` (bone matrix * attachment TRS).
 // `model_space` may be empty for rigid models.

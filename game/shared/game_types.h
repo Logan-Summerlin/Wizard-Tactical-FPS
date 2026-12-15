@@ -78,6 +78,5 @@ constexpr u32 seconds_to_ticks(f32 seconds) {
     const f32 t = seconds * static_cast<f32>(grim::kTickRate) + 0.5f;
     return t >= 4294967040.0f ? 0xFFFFFF00u : static_cast<u32>(t);
 }
-constexpr f32 ticks_to_seconds(u32 ticks) { return static_cast<f32>(ticks) * grim::kTickSecondsF; }
 
 }  // namespace game

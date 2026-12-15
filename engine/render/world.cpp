@@ -643,8 +643,6 @@ void world_shutdown() {
     s.initialized = false;
 }
 
-bool world_initialized() { return ws().initialized; }
-
 Status world_load(const BspMap& map) {
     WorldState& s = ws();
     if (!s.initialized && !world_init())
@@ -731,15 +729,12 @@ void world_unload() {
 }
 
 bool world_loaded() { return ws().map != nullptr; }
-const BspMap* world_map() { return ws().map; }
 const EntityList* world_entities() { return ws().map ? &ws().entities : nullptr; }
 
 void world_set_model_transform(u32 model, Vec3 offset, f32 yaw_deg) {
     ws().vis.set_model_transform(model, offset, yaw_deg);
 }
 void world_set_model_visible(u32 model, bool visible) { ws().vis.set_model_visible(model, visible); }
-bool world_model_visible(u32 model) { return ws().vis.model_visible(model); }
-Mat4 world_model_matrix(u32 model) { return ws().vis.model_matrix(model); }
 
 u32 world_camera_contents() {
     const WorldState& s = ws();
@@ -747,7 +742,6 @@ u32 world_camera_contents() {
 }
 
 i32 world_camera_leaf() { return ws().map ? ws().vis.stats().camera_leaf : -1; }
-bool world_leaf_visible(i32 leaf) { return ws().map && ws().vis.leaf_visible(leaf); }
 
 bool world_bounds_potentially_visible(const Bounds& bounds) {
     const WorldState& s = ws();
@@ -757,7 +751,6 @@ bool world_bounds_potentially_visible(const Bounds& bounds) {
     return s.map->bounds_visible_from(st.camera_cluster, bounds);
 }
 
-const WorldFog& world_fog() { return ws().fog; }
 const WorldStats& world_stats() { return ws().last_stats; }
 
 namespace {

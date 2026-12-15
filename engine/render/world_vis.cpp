@@ -180,7 +180,6 @@ Status WorldVis::init(const BspMap& map, Span<const u32> material_flags, MemTag 
     alloc_array(pvs_leafs_, tag, nl, 0u);
     alloc_array(leaf_light_stamp_, tag, nl, 0u);
     alloc_array(leaf_light_mask_, tag, nl, 0u);
-    alloc_array(leaf_vis_stamp_, tag, nl, 0u);
     liquids_ = Array<WorldLiquidDraw>(tag);
     liquids_.resize(liquid_total);
 
@@ -243,7 +242,6 @@ void WorldVis::shutdown() {
     pvs_leafs_.reset();
     leaf_light_stamp_.reset();
     leaf_light_mask_.reset();
-    leaf_vis_stamp_.reset();
     visible_faces_.reset();
     batches_.reset();
     liquids_.reset();
@@ -297,10 +295,6 @@ void WorldVis::set_model_visible(u32 model, bool visible) {
     model_state_[model].visible = visible;
 }
 
-bool WorldVis::model_visible(u32 model) const {
-    return model < model_state_.size() && (model == 0 || model_state_[model].visible);
-}
-
 const Mat4& WorldVis::model_matrix(u32 model) const {
     static const Mat4 kIdentity = Mat4::identity();
     return model < model_state_.size() ? model_state_[model].matrix : kIdentity;
@@ -312,11 +306,6 @@ Bounds WorldVis::model_world_bounds(u32 model) const {
     if (b.empty()) return b;
     if (model == 0) return b;
     return transform_bounds(model_state_[model].matrix, b);
-}
-
-bool WorldVis::leaf_visible(i32 leaf) const {
-    return leaf >= 0 && static_cast<usize>(leaf) < leaf_vis_stamp_.size() && frame_ != 0 &&
-           leaf_vis_stamp_[static_cast<usize>(leaf)] == frame_;
 }
 
 // ---------------------------------------------------------------------------
@@ -386,7 +375,6 @@ void WorldVis::collect_faces(const WorldVisInput& in) {
         const u32 l = pvs_leafs_[i];
         const gbsp::Leaf& leaf = leafs[l];
         if (!in.frustum.test_bounds(Bounds(v3(leaf.mins), v3(leaf.maxs)))) continue;
-        leaf_vis_stamp_[l] = frame_;
         ++stats_.visible_leafs;
         const u32 lmask = leaf_light_stamp_[l] == frame_ ? leaf_light_mask_[l] : 0u;
         for (u32 k = 0; k < leaf.num_leaf_faces; ++k) {
@@ -574,7 +562,6 @@ u32 WorldVis::update(const WorldVisInput& in, u32* indices, u32 capacity) {
         for (u32& s : face_stamp_) s = 0;
         for (u32& s : slot_stamp_) s = 0;
         for (u32& s : leaf_light_stamp_) s = 0;
-        for (u32& s : leaf_vis_stamp_) s = 0;
         frame_ = 1;
     }
 

@@ -1067,7 +1067,6 @@ void NetServer::print_status() {
 }
 
 u32 NetServer::max_clients() const { return s_ ? s_->max_clients : 0; }
-u32 NetServer::client_count() const { return s_ ? connected_clients(*s_) : 0; }
 
 u32 NetServer::active_count() const {
     if (!s_) return 0;
@@ -1109,8 +1108,6 @@ const NetServerStats& NetServer::stats() const {
 
 u16 NetServer::gamestate_id() const { return s_ ? s_->gamestate_id : 0; }
 grim::Transport* NetServer::transport() const { return s_ ? s_->transport : nullptr; }
-
-NetServer* sv_net_current() { return g_current; }
 
 u16 sv_net_port() { return static_cast<u16>(sv_port.i()); }
 

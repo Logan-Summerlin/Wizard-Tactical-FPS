@@ -127,7 +127,6 @@ public:
     // seen from above) about gbsp::Model::origin, like engine/collision.
     void set_model_transform(u32 model, Vec3 offset, f32 yaw_deg);
     void set_model_visible(u32 model, bool visible);
-    bool model_visible(u32 model) const;
     // Model -> world matrix (identity for the world / unknown models).
     const Mat4& model_matrix(u32 model) const;
     // World-space bounds of the model at its current transform.
@@ -152,8 +151,6 @@ public:
     Span<const WorldBatch> model_batches() const {
         return Span<const WorldBatch>(model_batches_.data(), model_batch_count_);
     }
-    // True when `leaf` passed the PVS and frustum tests in the last update().
-    bool leaf_visible(i32 leaf) const;
     // World faces drawn this frame (every kind), in collection order.
     Span<const u32> visible_faces() const { return Span<const u32>(visible_faces_.data(), visible_count_); }
     const WorldVisStats& stats() const { return stats_; }
@@ -224,8 +221,7 @@ private:
     bool pvs_valid_ = false;
     Array<u32> leaf_light_stamp_;
     Array<u32> leaf_light_mask_;
-    Array<u32> leaf_vis_stamp_;  // visframe: == frame_ when the leaf is visible this frame
-    bool lock_valid_ = false;    // a visible set exists for r_lockpvs
+    bool lock_valid_ = false;  // a visible set exists for r_lockpvs
 
     // Output.
     Array<u32> visible_faces_;

@@ -43,11 +43,6 @@ inline Vec3 angles_forward(const Angles& angles) {
 // vector yields yaw 0.
 Angles vec_to_angles(Vec3 dir);
 
-// Each component wrapped to (-180, 180].
-Angles angles_normalize180(const Angles& a);
-// Component-wise shortest-arc interpolation.
-Angles angles_lerp(const Angles& from, const Angles& to, f32 t);
-
 // Rotation matrix whose columns are forward, left, up in engine space
 // (model-to-world rotation for an entity with these angles).
 Mat3 angles_to_mat3(const Angles& angles);

@@ -39,7 +39,6 @@ namespace grim {
 
 class BspMap;
 class EntityList;
-struct WorldFog;
 
 // ---------------------------------------------------------------------------
 // Lifetime
@@ -48,7 +47,6 @@ struct WorldFog;
 // Creates the pipelines and registers the stages. Requires render_init().
 bool world_init();
 void world_shutdown();
-bool world_initialized();
 
 // Prepares `map` for rendering: materials and textures, lightmap pages,
 // light styles (defs/lightstyles.gdf), sky, fog, the static vertex buffer
@@ -58,7 +56,6 @@ bool world_initialized();
 Status world_load(const BspMap& map);
 void world_unload();
 bool world_loaded();
-const BspMap* world_map();
 // Entities of the loaded map (parsed once at load).
 const EntityList* world_entities();
 
@@ -74,9 +71,6 @@ void world_set_model_transform(u32 model, Vec3 offset, f32 yaw_deg);
 // Hidden models are neither drawn nor lit. All models start visible, except
 // env_fog_volume models (fog only).
 void world_set_model_visible(u32 model, bool visible);
-bool world_model_visible(u32 model);
-// Model -> world matrix (identity for model 0 and unknown models).
-Mat4 world_model_matrix(u32 model);
 
 // ---------------------------------------------------------------------------
 // Queries (valid after the frame's visibility stage ran; the last frame's
@@ -88,13 +82,9 @@ Mat4 world_model_matrix(u32 model);
 // the world or without a map).
 u32 world_camera_contents();
 i32 world_camera_leaf();
-// True when the leaf passed the PVS and frustum tests in the last frame.
-bool world_leaf_visible(i32 leaf);
 // PVS test of a box from the last rendered eye position (true when the PVS
 // is not in use: no map vis, camera in solid, r_novis).
 bool world_bounds_potentially_visible(const Bounds& bounds);
-// Fog settings of the loaded map (linear fog, planes, volumes).
-const WorldFog& world_fog();
 
 struct WorldStats {
     i32 camera_leaf = -1;

@@ -139,8 +139,6 @@ constexpr Vec3 clamp(Vec3 v, Vec3 lo, Vec3 hi) {
     return Vec3(clamp(v.x, lo.x, hi.x), clamp(v.y, lo.y, hi.y), clamp(v.z, lo.z, hi.z));
 }
 constexpr Vec3 abs(Vec3 a) { return Vec3(abs(a.x), abs(a.y), abs(a.z)); }
-constexpr f32 min_component(Vec3 a) { return min(a.x, min(a.y, a.z)); }
-constexpr f32 max_component(Vec3 a) { return max(a.x, max(a.y, a.z)); }
 inline bool nearly_equal(Vec3 a, Vec3 b, f32 tolerance = 1e-5f) {
     return nearly_equal(a.x, b.x, tolerance) && nearly_equal(a.y, b.y, tolerance) && nearly_equal(a.z, b.z, tolerance);
 }

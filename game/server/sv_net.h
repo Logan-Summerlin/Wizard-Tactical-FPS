@@ -145,7 +145,6 @@ public:
 
     // Clients are numbered 0..max_clients-1 (stable while connected).
     u32 max_clients() const;
-    u32 client_count() const;  // connections past the handshake
     u32 active_count() const;  // clients receiving snapshots
     bool client_info(u32 index, NetServerClientInfo* out) const;
     // Disconnects a client with kNetDisconnectKicked.
@@ -157,10 +156,6 @@ public:
 private:
     NetServerState* s_ = nullptr;
 };
-
-// The NetServer the net_clients / kick console commands act on (the last
-// started one; nullptr when none).
-NetServer* sv_net_current();
 
 // sv_port cvar (default 27500): the UDP port of the dedicated server.
 u16 sv_net_port();

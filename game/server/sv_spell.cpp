@@ -317,12 +317,6 @@ SpellWorld* sv_spell_world(const GameWorld& world) {
     return i >= 0 ? registry().states[i] : nullptr;
 }
 
-SpellWorld* sv_spells_attach(GameWorld& world) {
-    if (!world.loaded()) return nullptr;
-    if (SpellWorld* sw = sv_spell_world(world)) return sw;
-    return create_state(world);
-}
-
 const CharacterHitboxModel& sv_hitbox_model() {
     load_hitbox_model();
     return registry().hitboxes;

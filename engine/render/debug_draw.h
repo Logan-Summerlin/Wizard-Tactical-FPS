@@ -35,9 +35,6 @@ void debug_grid(Vec3 center, f32 half_extent, f32 step, Rgba8 color, u32 flags =
 // Circle in the plane with normal `axis`.
 void debug_circle(Vec3 center, Vec3 axis, f32 radius, Rgba8 color, u32 segments = 24, u32 flags = DEBUG_NONE);
 
-// Lines recorded in the last completed frame (both modes).
-u32 debug_draw_line_count();
-
 namespace render_detail {
 bool debug_draw_init();
 void debug_draw_shutdown();

@@ -166,7 +166,6 @@ void cvar_reset_all();
 void cvar_set_cheats_allowed(bool allowed);
 bool cvar_cheats_allowed();
 void cvar_set_replicated_locked(bool locked);
-bool cvar_replicated_locked();
 
 // True for names usable as cvar/command/alias identifiers: 1..63 characters
 // from [A-Za-z0-9_.+-], not starting with a digit or '.'.

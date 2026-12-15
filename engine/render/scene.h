@@ -42,11 +42,6 @@ class CollisionWorld;
 // when a GPU object cannot be created.
 bool render_scene_init();
 void render_scene_shutdown();
-bool render_scene_initialized();
-
-// Clears every live effect, particle, beam, trail, decal, glow cache entry
-// and the model cache entries nobody holds (map change). Definitions stay.
-void render_scene_clear();
 
 // ---------------------------------------------------------------------------
 // Map binding

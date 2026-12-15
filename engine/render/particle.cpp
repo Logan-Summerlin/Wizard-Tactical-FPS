@@ -249,8 +249,6 @@ void particles_shutdown() {
     s.alive = 0;
 }
 
-void particles_clear() { particles_clear_all(); }
-
 }  // namespace scene_detail
 
 }  // namespace grim

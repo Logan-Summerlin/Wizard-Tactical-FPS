@@ -93,15 +93,6 @@ const char* preset_name(GraphicsPreset preset) {
     return (i >= 0 && i < static_cast<int>(GraphicsPreset::Count)) ? kNames[i] : "?";
 }
 
-const char* preset_value(GraphicsPreset preset, std::string_view cvar) {
-    const int i = static_cast<int>(preset);
-    if (i < 0 || i >= static_cast<int>(GraphicsPreset::Count)) return "";
-    for (const PresetRow& row : kRows) {
-        if (str_iequal(cvar, row.cvar)) return row.values[i];
-    }
-    return "";
-}
-
 void preset_apply(GraphicsPreset preset) {
     const int i = static_cast<int>(preset);
     if (i < 0 || i >= static_cast<int>(GraphicsPreset::Count)) return;

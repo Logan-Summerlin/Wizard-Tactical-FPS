@@ -21,7 +21,6 @@ struct LightStyle {
 struct LightsState {
     DynamicLight dlights[kMaxDynamicLights];
     u32 dlight_count = 0;
-    u32 dropped = 0;
 
     LightStyle styles[kMaxLightStyles];
     f32 rate_hz = 10.0f;
@@ -54,17 +53,13 @@ bool render_add_dlight(const DynamicLight& light) {
     LightsState& s = ls();
     if (!(light.radius > 0.0f)) return true;
     if (light.color.x <= 0.0f && light.color.y <= 0.0f && light.color.z <= 0.0f) return true;
-    if (s.dlight_count >= kMaxDynamicLights) {
-        ++s.dropped;
-        return false;
-    }
+    if (s.dlight_count >= kMaxDynamicLights) return false;
     s.dlights[s.dlight_count++] = light;
     return true;
 }
 
 u32 render_dlight_count() { return ls().dlight_count; }
 const DynamicLight* render_dlights() { return ls().dlights; }
-u32 render_dlights_dropped() { return ls().dropped; }
 
 void render_lightstyles_reset() {
     LightsState& s = ls();
@@ -144,7 +139,6 @@ u64 render_lightstyle_frame() { return ls().style_frame; }
 void lights_begin_frame(f64 frame_time) {
     LightsState& s = ls();
     s.dlight_count = 0;
-    s.dropped = 0;
     // frame_time is r_fixed_time while the render clock is frozen, which
     // also wins over a time set by the game.
     if (!s.time_set || render_time_frozen(nullptr)) s.time = frame_time;

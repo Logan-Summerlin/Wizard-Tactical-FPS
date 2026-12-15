@@ -12,7 +12,6 @@ namespace game {
 struct WorldAccess {
     static grim::Array<i16>& model_entity(GameWorld& w) { return w.model_entity_; }
     static grim::FixedArray<SpawnPoint, kMaxSpawnPoints>& spawn_points(GameWorld& w) { return w.spawn_points_; }
-    static u32* spawn_cursor(GameWorld& w) { return w.spawn_cursor_; }
     static u16 intern(GameWorld& w, std::string_view s) { return w.intern_name(s); }
     static GameWorld::TickStats& stats(GameWorld& w) { return w.stats_; }
     static WorldInputRecorder* recorder(GameWorld& w) { return w.recorder_; }

@@ -10,7 +10,6 @@ namespace grimc {
 
 namespace {
 bool g_quiet = false;
-int g_warnings = 0;
 std::vector<std::string>* g_capture = nullptr;
 
 GRIM_PRINTF_FMT(1, 0) std::string vformat(const char* fmt, va_list args) {
@@ -56,7 +55,6 @@ void warn(const char* fmt, ...) {
     va_start(args, fmt);
     std::string s = vformat(fmt, args);
     va_end(args);
-    ++g_warnings;
     if (g_capture) g_capture->push_back(s);
     if (!g_quiet || !g_capture) {
         std::fprintf(stderr, "warning: %s\n", s.c_str());
@@ -66,8 +64,6 @@ void warn(const char* fmt, ...) {
 
 void set_quiet(bool q) { g_quiet = q; }
 bool quiet() { return g_quiet; }
-int warning_count() { return g_warnings; }
-void reset_warning_count() { g_warnings = 0; }
 void set_warning_capture(std::vector<std::string>* sink) { g_capture = sink; }
 
 std::vector<u8> read_file(const fs::path& path) {

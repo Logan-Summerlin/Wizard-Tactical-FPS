@@ -183,7 +183,6 @@ void build_beams(const Camera& cam) {
 namespace scene_detail {
 bool beams_init() { return true; }
 void beams_shutdown() { bms().count = 0; }
-void beams_clear() { bms().count = 0; }
 }  // namespace scene_detail
 
 }  // namespace grim

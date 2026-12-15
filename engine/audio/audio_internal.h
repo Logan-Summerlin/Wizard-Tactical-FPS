@@ -168,8 +168,6 @@ public:
 
     // Main thread.
     bool post(const Command& cmd) { return queue_.push(cmd); }
-    u32 queue_size() const { return queue_.size_approx(); }
-    void reset_queue() { queue_.reset(); }
 
     // Published state (any thread).
     u32 finished_generation(u32 slot) const { return finished_gen_[slot].load(std::memory_order_acquire); }
@@ -190,8 +188,6 @@ public:
         std::atomic<u32> voices_audible{0};
     };
     const Stats& stats() const { return stats_; }
-    // Published per stream: generation of the last stream that went idle.
-    u32 stream_idle_generation(u32 stream) const { return stream_idle_gen_[stream].load(std::memory_order_acquire); }
 
 private:
     void apply(const Command& cmd);
@@ -241,7 +237,6 @@ private:
     // std::atomic default construction value-initialises (C++20).
     std::atomic<u32> finished_gen_[kAudioMaxVoices];
     std::atomic<f32> published_gain_[kAudioMaxVoices];
-    std::atomic<u32> stream_idle_gen_[kStreamCount];
     std::atomic<u32> fence_ack_{0};
     Stats stats_;
 };

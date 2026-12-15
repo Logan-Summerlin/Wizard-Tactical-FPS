@@ -33,7 +33,6 @@ enum class ItemSlot : u8 {
     Utility,    // scrolls and runes (key 4)
     Equipment,  // ward, hood, sigil (not held)
 };
-const char* item_slot_name(ItemSlot slot);
 ItemSlot item_slot_from_name(std::string_view name);
 
 enum ItemSideMask : u8 {

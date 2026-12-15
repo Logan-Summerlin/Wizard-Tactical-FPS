@@ -50,7 +50,6 @@ struct DecalDesc {
 // Places a decal on the bound map's faces. Returns false when decals are off,
 // there is no map, the sprite is unknown or nothing was hit.
 bool decal_add(const DecalDesc& desc);
-u32 decal_count();
 // Removes every decal.
 void decals_clear_all();
 

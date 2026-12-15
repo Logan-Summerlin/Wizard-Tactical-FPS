@@ -386,13 +386,6 @@ inline StopResult measure_stop(Runner& r, f32 x, f32 y, f32 floor_z, f32 yaw) {
     return out;
 }
 
-// Time (ticks) from rest to 90% of a state's target speed (walk/duck).
-inline int measure_slow_state(Runner& r, f32 x, f32 y, f32 floor_z, u16 buttons, f32 target, int max_ticks = 256) {
-    r.spawn_on_floor(x, y, floor_z);
-    return ticks_until(r, cmd(0.0f, 0.0f, 127, 0, buttons), max_ticks,
-                       [&](Runner& rr) { return rr.speed2d() >= 0.9f * target; });
-}
-
 struct StrafeJumpResult {
     f32 takeoff = 0.0f;
     f32 landing = 0.0f;

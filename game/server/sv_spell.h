@@ -47,8 +47,6 @@ bool sv_spells_registered();
 // The spell state of a loaded world (nullptr when none: system not
 // registered when the map loaded, or the world is not loaded).
 SpellWorld* sv_spell_world(const GameWorld& world);
-// Creates the state for an already loaded world (normally on_map_load does it).
-SpellWorld* sv_spells_attach(GameWorld& world);
 
 // The process-wide character hit box model.
 const CharacterHitboxModel& sv_hitbox_model();

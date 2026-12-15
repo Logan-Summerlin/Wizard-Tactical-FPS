@@ -78,10 +78,6 @@ u32 CollisionBuilder::brush_count() const {
     return n;
 }
 
-u32 CollisionBuilder::model_brush_count(u32 model) const {
-    return model < models_.size() ? static_cast<u32>(models_[model].brushes.size()) : 0u;
-}
-
 u32 CollisionBuilder::global_brush_index(u32 model, u32 local) const {
     u32 base = 0;
     for (u32 i = 0; i < model && i < models_.size(); ++i) base += static_cast<u32>(models_[i].brushes.size());

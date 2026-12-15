@@ -89,8 +89,6 @@ bool font_bake_builtin(BakedFont* out);
 FontHandle font_load(std::string_view path, f32 pixel_height, u32 flags = FONT_NONE);
 // The built-in font (1x: 9 px lines). Valid after render_init.
 FontHandle font_builtin();
-// True when `font` is the built-in fallback (callers may want to scale it).
-bool font_is_builtin(FontHandle font);
 
 const FontMetrics& font_metrics(FontHandle font);
 // Glyph for a code point (falls back to '?' and then to an empty glyph).

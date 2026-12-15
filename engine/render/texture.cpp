@@ -945,8 +945,6 @@ void texture_release(TextureHandle texture) {
     if (r->info.refcount == 0) destroy_record(to_internal(texture));
 }
 
-bool texture_valid(TextureHandle texture) { return record(texture) != nullptr; }
-
 const TextureInfo* texture_info(TextureHandle texture) {
     TextureRecord* r = record(texture);
     return r ? &r->info : nullptr;
@@ -979,6 +977,5 @@ sg_sampler render_sampler(SamplerKind kind) {
 }
 
 u32 render_sampler_generation() { return ts().sampler_generation; }
-i32 render_texture_filter_mode() { return parse_filter_mode(); }
 
 }  // namespace grim

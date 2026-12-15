@@ -639,11 +639,6 @@ void fx_shutdown() {
     s.sound_count = 0;
 }
 
-void fx_clear() {
-    fx_stop_all();
-    fs().sound_count = 0;
-}
-
 }  // namespace scene_detail
 
 }  // namespace grim

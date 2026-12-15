@@ -51,7 +51,6 @@ Status materials_load(const BspMap& map);
 // Releases the textures of the current world.
 void materials_unload();
 
-u32 material_count();
 // nullptr for an index out of range.
 const WorldMaterial* material_get(u32 index);
 // Final gbsp::MaterialFlags of a material (0 out of range).
@@ -63,12 +62,5 @@ Vec2 material_uv_offset(u32 index, f64 time);
 
 // Surface type of a material (kSurfaceInvalid out of range).
 u32 material_surface(u32 index);
-std::string_view material_surface_name(u32 surface);
-// Id of a surface name, kSurfaceInvalid when unknown.
-u32 material_surface_find(std::string_view name);
-u32 material_surface_count();
-
-// The library parsed by the last materials_load (for tools and tests).
-const MaterialLibrary& material_library();
 
 }  // namespace grim

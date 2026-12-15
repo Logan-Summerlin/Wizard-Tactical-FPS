@@ -160,7 +160,6 @@ usize cmd_complete(std::string_view prefix, void (*fn)(const char* match, void* 
 usize cmd_complete_common_prefix(std::string_view prefix, char* out, usize cap);
 
 // -- Introspection --------------------------------------------------------------
-void cmd_for_each(void (*fn)(const char* name, const char* help, u32 flags, void* user), void* user);
 // Help text of a command, or nullptr.
 const char* cmd_help(std::string_view name);
 

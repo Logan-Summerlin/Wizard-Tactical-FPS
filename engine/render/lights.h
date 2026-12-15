@@ -55,7 +55,6 @@ struct DynamicLight {
 bool render_add_dlight(const DynamicLight& light);
 u32 render_dlight_count();
 const DynamicLight* render_dlights();  // render_dlight_count() entries
-u32 render_dlights_dropped();          // drops this frame
 
 // Attenuation helper shared by CPU-side consumers (light picking, tests).
 inline f32 dlight_attenuation(const DynamicLight& l, Vec3 p) {

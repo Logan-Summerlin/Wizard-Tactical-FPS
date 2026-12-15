@@ -442,8 +442,6 @@ const NetClient::Frame* NetClient::find_frame(u32 tick) const {
     return nullptr;
 }
 
-NetClient::Frame* NetClient::newest_frame() { return const_cast<Frame*>(find_frame(newest_tick_)); }
-
 void NetClient::handle_snapshot(const u8* data, u32 size, f64 now) {
     SnapshotHeader h;
     if (!net_read_snapshot_header(data, size, &h)) {

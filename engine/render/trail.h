@@ -54,8 +54,5 @@ void trail_destroy(TrailHandle trail);
 bool trail_alive(TrailHandle trail);
 // Ages every trail (fx_update calls it).
 void trails_update(f32 dt);
-u32 trail_count();
-// Live points of a trail (tests).
-u32 trail_point_count(TrailHandle trail);
 
 }  // namespace grim

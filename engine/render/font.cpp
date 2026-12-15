@@ -477,11 +477,6 @@ FontHandle font_load(std::string_view path, f32 pixel_height, u32 flags) {
 
 FontHandle font_builtin() { return FontHandle{fstate().builtin_id}; }
 
-bool font_is_builtin(FontHandle font) {
-    const FontRecord* r = get(font);
-    return r && r->builtin;
-}
-
 const FontMetrics& font_metrics(FontHandle font) {
     static const FontMetrics kEmpty{};
     const FontRecord* r = get_or_builtin(font);

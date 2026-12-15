@@ -62,8 +62,6 @@ enum SpellEventKind : u8 {
 inline constexpr u8 kSpellEvKindMask = 0x3F;
 inline constexpr u8 kSpellEvAltFlag = 0x80;
 
-const char* spell_event_name(u32 kind);
-
 enum TracerFlags : i32 {
     kTracerHitCharacter = 1,
     kTracerHitWorld = 2,

@@ -79,8 +79,6 @@ public:
 
     usize bits_written() const { return bit_pos_; }
     usize bytes_written() const { return (bit_pos_ + 7) / 8; }
-    usize capacity_bits() const { return capacity_bits_; }
-    usize remaining_bits() const { return capacity_bits_ - bit_pos_; }
     bool overflowed() const { return overflowed_; }
     const u8* data() const { return data_; }
 

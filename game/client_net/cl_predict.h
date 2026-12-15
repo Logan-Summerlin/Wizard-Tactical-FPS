@@ -76,8 +76,6 @@ public:
     // Prediction-risk flags for a hull moving from `from` to `to` during
     // `tick` (how far beyond the snapshot it is decides the margin).
     u8 proximity_flags(const PmoveState& from, const PmoveState& to, u32 tick) const;
-    u32 box_count() const { return box_count_; }
-    u32 mover_count() const { return mover_count_; }
 
 private:
     struct Mover {
