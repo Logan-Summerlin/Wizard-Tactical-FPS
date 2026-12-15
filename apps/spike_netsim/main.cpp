@@ -194,92 +194,163 @@ void usage() {
         "                    [--showerror 0-2] [--basedir DIR] [--content DIR] [--report FILE] [--verbose]\n");
 }
 
-bool parse_options(int argc, char** argv, Options& o) {
-    for (int i = 1; i < argc; ++i) {
-        const char* a = argv[i];
-        auto next = [&]() -> const char* { return i + 1 < argc ? argv[++i] : nullptr; };
-        auto num = [&](f64* out) -> bool {
-            const char* v = next();
-            f32 f = 0.0f;
-            if (!v || !grim::parse_f32(v, &f)) return false;
-            *out = f;
-            return true;
-        };
-        f64 v = 0.0;
-        if (!std::strcmp(a, "--clients")) {
-            if (!num(&v) || v < 1 || v > kMaxClients) return false;
-            o.clients = static_cast<u32>(v);
-        } else if (!std::strcmp(a, "--seconds")) {
-            if (!num(&v) || !(v > 0.0)) return false;
-            o.seconds = v;
-        } else if (!std::strcmp(a, "--warmup")) {
-            if (!num(&v) || v < 0.0) return false;
-            o.warmup = v;
-        } else if (!std::strcmp(a, "--map")) {
-            const char* m = next();
-            if (!m) return false;
-            o.map.assign(m);
-        } else if (!std::strcmp(a, "--lag")) {
-            if (!num(&v) || v < 0 || v > 2000) return false;
-            o.lag_ms = static_cast<f32>(v);
-        } else if (!std::strcmp(a, "--loss")) {
-            if (!num(&v) || v < 0 || v > 100) return false;
-            o.loss_pct = static_cast<f32>(v);
-        } else if (!std::strcmp(a, "--jitter")) {
-            if (!num(&v) || v < 0 || v > 1000) return false;
-            o.jitter_ms = static_cast<f32>(v);
-        } else if (!std::strcmp(a, "--dup")) {
-            if (!num(&v) || v < 0 || v > 100) return false;
-            o.dup_pct = static_cast<f32>(v);
-        } else if (!std::strcmp(a, "--matrix")) {
-            o.matrix = true;
-        } else if (!std::strcmp(a, "--connect")) {
-            o.connect = next();
-            if (!o.connect) return false;
-        } else if (!std::strcmp(a, "--port")) {
-            if (!num(&v) || v < 0 || v > 65535) return false;
-            o.port = static_cast<u16>(v);
-        } else if (!std::strcmp(a, "--transport")) {
-            const char* t = next();
-            if (!t) return false;
-            if (!std::strcmp(t, "loopback")) {
-                o.loopback = true;
-            } else if (std::strcmp(t, "enet") != 0) {
-                return false;
-            }
-        } else if (!std::strcmp(a, "--behavior")) {
-            const char* b = next();
-            if (!b) return false;
-            o.behavior.assign(b);
-        } else if (!std::strcmp(a, "--fps")) {
-            if (!num(&v) || v < 16 || v > 1000) return false;
-            o.fps = static_cast<u32>(v);
-        } else if (!std::strcmp(a, "--showerror")) {
-            if (!num(&v) || v < 0 || v > 2) return false;
-            o.show_error = static_cast<u32>(v);
-        } else if (!std::strcmp(a, "--bots")) {
-            if (!num(&v) || v < 0 || v > 20) return false;
-            o.bots = static_cast<u32>(v);
-        } else if (!std::strcmp(a, "--seed")) {
-            if (!num(&v) || v < 0) return false;
-            o.seed = static_cast<u64>(v);
-        } else if (!std::strcmp(a, "--basedir")) {
-            o.basedir = next();
-            if (!o.basedir) return false;
-        } else if (!std::strcmp(a, "--content")) {
-            o.content = next();
-            if (!o.content) return false;
-        } else if (!std::strcmp(a, "--report")) {
-            o.report = next();
-            if (!o.report) return false;
-        } else if (!std::strcmp(a, "--verbose")) {
-            o.verbose = true;
-        } else if (!std::strcmp(a, "-h") || !std::strcmp(a, "--help")) {
-            return false;
-        } else {
-            std::fprintf(stderr, "spike_netsim: unknown option '%s'\n", a);
-            return false;
+// The command line while it is parsed: `i` is the option being looked at; its
+// value, if it takes one, is the argument after it.
+struct ArgReader {
+    int argc = 0;
+    char** argv = nullptr;
+    int i = 1;
+
+    // Moves on to the option's value; nullptr when the command line ends there.
+    const char* next() { return i + 1 < argc ? argv[++i] : nullptr; }
+    // The option's value as a number; false when it is missing or not a number.
+    bool num(f64* out) {
+        const char* v = next();
+        f32 f = 0.0f;
+        if (!v || !grim::parse_f32(v, &f)) return false;
+        *out = f;
+        return true;
+    }
+};
+
+// What a group of options made of one argument.
+enum class ParsedOption {
+    NotMine,  // not an option of the group
+    Ok,       // stored in Options
+    Invalid,  // an option of the group with a missing or out-of-range value
+};
+
+// What to run: --clients, --seconds, --warmup, --map.
+ParsedOption parse_run_option(const char* a, ArgReader& args, Options& o) {
+    f64 v = 0.0;
+    if (!std::strcmp(a, "--clients")) {
+        if (!args.num(&v) || v < 1 || v > kMaxClients) return ParsedOption::Invalid;
+        o.clients = static_cast<u32>(v);
+    } else if (!std::strcmp(a, "--seconds")) {
+        if (!args.num(&v) || !(v > 0.0)) return ParsedOption::Invalid;
+        o.seconds = v;
+    } else if (!std::strcmp(a, "--warmup")) {
+        if (!args.num(&v) || v < 0.0) return ParsedOption::Invalid;
+        o.warmup = v;
+    } else if (!std::strcmp(a, "--map")) {
+        const char* m = args.next();
+        if (!m) return ParsedOption::Invalid;
+        o.map.assign(m);
+    } else {
+        return ParsedOption::NotMine;
+    }
+    return ParsedOption::Ok;
+}
+
+// The fake network conditions: --lag, --loss, --jitter, --dup, --matrix.
+ParsedOption parse_condition_option(const char* a, ArgReader& args, Options& o) {
+    f64 v = 0.0;
+    if (!std::strcmp(a, "--lag")) {
+        if (!args.num(&v) || v < 0 || v > 2000) return ParsedOption::Invalid;
+        o.lag_ms = static_cast<f32>(v);
+    } else if (!std::strcmp(a, "--loss")) {
+        if (!args.num(&v) || v < 0 || v > 100) return ParsedOption::Invalid;
+        o.loss_pct = static_cast<f32>(v);
+    } else if (!std::strcmp(a, "--jitter")) {
+        if (!args.num(&v) || v < 0 || v > 1000) return ParsedOption::Invalid;
+        o.jitter_ms = static_cast<f32>(v);
+    } else if (!std::strcmp(a, "--dup")) {
+        if (!args.num(&v) || v < 0 || v > 100) return ParsedOption::Invalid;
+        o.dup_pct = static_cast<f32>(v);
+    } else if (!std::strcmp(a, "--matrix")) {
+        o.matrix = true;
+    } else {
+        return ParsedOption::NotMine;
+    }
+    return ParsedOption::Ok;
+}
+
+// Where the server is and how to reach it: --connect, --port, --transport.
+ParsedOption parse_connection_option(const char* a, ArgReader& args, Options& o) {
+    f64 v = 0.0;
+    if (!std::strcmp(a, "--connect")) {
+        o.connect = args.next();
+        if (!o.connect) return ParsedOption::Invalid;
+    } else if (!std::strcmp(a, "--port")) {
+        if (!args.num(&v) || v < 0 || v > 65535) return ParsedOption::Invalid;
+        o.port = static_cast<u16>(v);
+    } else if (!std::strcmp(a, "--transport")) {
+        const char* t = args.next();
+        if (!t) return ParsedOption::Invalid;
+        if (!std::strcmp(t, "loopback")) {
+            o.loopback = true;
+        } else if (std::strcmp(t, "enet") != 0) {
+            return ParsedOption::Invalid;
         }
+    } else {
+        return ParsedOption::NotMine;
+    }
+    return ParsedOption::Ok;
+}
+
+// The headless clients and bots: --behavior, --fps, --showerror, --bots, --seed.
+ParsedOption parse_client_option(const char* a, ArgReader& args, Options& o) {
+    f64 v = 0.0;
+    if (!std::strcmp(a, "--behavior")) {
+        const char* b = args.next();
+        if (!b) return ParsedOption::Invalid;
+        o.behavior.assign(b);
+    } else if (!std::strcmp(a, "--fps")) {
+        if (!args.num(&v) || v < 16 || v > 1000) return ParsedOption::Invalid;
+        o.fps = static_cast<u32>(v);
+    } else if (!std::strcmp(a, "--showerror")) {
+        if (!args.num(&v) || v < 0 || v > 2) return ParsedOption::Invalid;
+        o.show_error = static_cast<u32>(v);
+    } else if (!std::strcmp(a, "--bots")) {
+        if (!args.num(&v) || v < 0 || v > 20) return ParsedOption::Invalid;
+        o.bots = static_cast<u32>(v);
+    } else if (!std::strcmp(a, "--seed")) {
+        if (!args.num(&v) || v < 0) return ParsedOption::Invalid;
+        o.seed = static_cast<u64>(v);
+    } else {
+        return ParsedOption::NotMine;
+    }
+    return ParsedOption::Ok;
+}
+
+// Files and output: --basedir, --content, --report, --verbose.
+ParsedOption parse_output_option(const char* a, ArgReader& args, Options& o) {
+    if (!std::strcmp(a, "--basedir")) {
+        o.basedir = args.next();
+        if (!o.basedir) return ParsedOption::Invalid;
+    } else if (!std::strcmp(a, "--content")) {
+        o.content = args.next();
+        if (!o.content) return ParsedOption::Invalid;
+    } else if (!std::strcmp(a, "--report")) {
+        o.report = args.next();
+        if (!o.report) return ParsedOption::Invalid;
+    } else if (!std::strcmp(a, "--verbose")) {
+        o.verbose = true;
+    } else {
+        return ParsedOption::NotMine;
+    }
+    return ParsedOption::Ok;
+}
+
+// Reads the command line into `o`. False when the caller should print the
+// usage and stop: a bad value, an unknown option (named on stderr), --help,
+// or --transport loopback together with --connect.
+bool parse_options(int argc, char** argv, Options& o) {
+    ArgReader args;
+    args.argc = argc;
+    args.argv = argv;
+    for (; args.i < argc; ++args.i) {
+        const char* a = argv[args.i];
+        ParsedOption parsed = parse_run_option(a, args, o);
+        if (parsed == ParsedOption::NotMine) parsed = parse_condition_option(a, args, o);
+        if (parsed == ParsedOption::NotMine) parsed = parse_connection_option(a, args, o);
+        if (parsed == ParsedOption::NotMine) parsed = parse_client_option(a, args, o);
+        if (parsed == ParsedOption::NotMine) parsed = parse_output_option(a, args, o);
+        if (parsed == ParsedOption::Invalid) return false;
+        if (parsed == ParsedOption::Ok) continue;
+        if (!std::strcmp(a, "-h") || !std::strcmp(a, "--help")) return false;
+        std::fprintf(stderr, "spike_netsim: unknown option '%s'\n", a);
+        return false;
     }
     return !(o.loopback && o.connect);
 }
