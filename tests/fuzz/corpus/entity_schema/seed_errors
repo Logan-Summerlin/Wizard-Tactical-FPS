@@ -1,0 +1,6 @@
+schema 1
+section "A"
+class x solid {
+    base Missing
+    field n integer { label "N"  default q }
+}

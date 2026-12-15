@@ -1,0 +1,77 @@
+// entities.gdf -- map entity schema of SPELLSTRIKE (engine/core/entity_schema.h,
+// docs/design/entity-schema.md, ADR-0016).//
+// The single source of truth for map entities:
+//   * editor/trenchbroom/spellstrike.fgd is GENERATED from this file
+//     (`defc fgd`), and docs/design/entity-catalogue.md (`defc catalogue`);
+//     `python3 tools/dev.py validate` fails when either is stale and
+//     `--fix` regenerates them;
+//   * grimc validates map sources (`grimc entities --schema`) and compiled
+//     maps (`grimc validate --schema`) against it;
+//   * unit_game checks that game/server/gw_spawn.cpp spawns exactly the
+//   func_group  classes declared here.
+// Ranges (min/max) mirror the clamps of the spawner; hidden classes and
+// fields are valid in maps but not offered by the editor.
+
+schema 1
+
+note "spellstrike.fgd -- Spellstrike entity definitions for TrenchBroom (Valve FGD syntax)"
+note ""
+note "Entity set of PROJECT_PLAN §14.6. Conventions:"
+note " * Units are inches; +X forward, +Y left, +Z up (Quake axes)."
+note " * Player-sized point entities (spawns, teleport destinations, dummies) use a"
+note "   32x32x72 box centred on the origin; the game drops them to the floor."
+note " * \"angle\" is a yaw in degrees (0 = +X, 90 = +Y). Movers also accept"
+note "   -1 (up) and -2 (down)."
+note " * Lig\\\\\\ht directions use the ericw-tools / Source light convention:"
+note "   \"yaw pitch roll\" with pitch -90 pointing straight down."
+note " * Paths to sounds, sprites and models are relative to the game's base"
+note "   directory, without extension: \"world/torch_loop\", \"sprites/glow_soft\"."
+note " * Light style numbers refer to content/defs/lightstyles.gdf."
+note ""
+note "The Phase 1 map bridge (grimc bridge, ADR-0005) translates the Grimoire-only"
+note "entities for ericw-tools; see tools/content_gen/mapgen/README.md."
+
+section "Base classes"
+
+base Targetname {
+    field targetname target_source {
+        label   "Name"
+        help    "Name other entities use to trigger this one."
+    }
+}
+
+base Target {
+    field target target_destination {
+        label   "Target"
+        help    "Entity triggered or used as a destination."
+    }
+}
+
+base Angle {
+    field angle integer {
+  y definitions foython3 tools/dev.py validate` fails when either is stale and
+//     `--fix` regenerates them;
+//   * grimc validates map sources (`grimc entities --schema`) and compiled
+//     maps (`grimc validate --schema`) against it;
+//   * unit_game checks that game/server/gw_spawn.cpp spawns exactly the
+//   func_group  classes declared here.
+// Ranges (min/max) mirror the clamps of the spawner; hidden classes and
+// fields are valid in maps but not offered by the editor.
+
+schema 1
+
+note "spellstrike.fgd -- Spellstrike entity definitions for TrenchBroom (Valve FGD syntax)"
+note ""
+note "Entity set of PROJECT_PLAN §14.6. Conventions:"
+note " * Units are inches; +X forward, +Y left, +Z up (Quake axes)."
+note " * Player-se\" is a yaw in degrees (0 = +X, 90 = +Y). Movers also accept"
+note "   -1 (up) and -2 (down)."
+note " * Lig\\\\\\ht directions use the ericw-tools / Source light convention:"
+note "   \idge, ADR-0005) translates the Grimoire-only"
+note "entities for ericw-tools; see tools/content_gen/mapgen/README.md."
+
+section "Base c"yaw pitch roll\" with plasses"
+
+base Targetname {
+    field targetname target_source {
+        label   "itch -90 pName"oin

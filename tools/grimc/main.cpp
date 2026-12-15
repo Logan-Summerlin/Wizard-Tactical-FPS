@@ -6,7 +6,8 @@
 //   grimc convert --bsp <x.bsp> --map <x.map> [--lit <x.lit>] --textures <dir>
 //         -o <out.gbsp> [--materials <materials.gdf>] [--threads N] [--no-light-grid]
 //   grimc info <file.gbsp>
-//   grimc validate <file.gbsp> [--max-dark-percent P]
+//   grimc validate <file.gbsp> [--max-dark-percent P] [--schema <entities.gdf>]
+//   grimc entities --schema <entities.gdf> <file.map|file.gbsp>... [--werror]
 //
 // Exit status: 0 on success, 1 on any failure, 2 on usage errors.
 // See docs/design/grimc.md.
@@ -16,6 +17,7 @@
 
 #include "engine/core/log.h"
 #include "tools/grimc/bridge.h"
+#include "tools/grimc/entity_check.h"
 #include "tools/grimc/gbsp_report.h"
 
 using namespace grimc;
@@ -31,7 +33,8 @@ void usage() {
                  "  grimc convert --bsp <x.bsp> --map <x.map> [--lit <x.lit>] --textures <dir> -o <out.gbsp>\n"
                  "               [--materials <gdf>] [--threads N] [--no-light-grid]\n"
                  "  grimc info <file.gbsp>\n"
-                 "  grimc validate <file.gbsp> [--max-dark-percent P]\n");
+                 "  grimc validate <file.gbsp> [--max-dark-percent P] [--schema <entities.gdf>]\n"
+                 "  grimc entities --schema <entities.gdf> <file.map|file.gbsp>... [--werror]\n");
 }
 
 struct Args {
@@ -54,9 +57,9 @@ struct Args {
 
 // Options taking a value; everything else starting with '-' is a flag.
 bool takes_value(const std::string& opt) {
-    static const char* kValued[] = {"-o",     "--out",       "--textures",        "--ericw",
-                                    "--work", "--materials", "--threads",         "--bsp",
-                                    "--map",  "--lit-file",  "--max-dark-percent"};
+    static const char* kValued[] = {"-o",     "--out",       "--textures",         "--ericw",
+                                    "--work", "--materials", "--threads",          "--bsp",
+                                    "--map",  "--lit-file",  "--max-dark-percent", "--schema"};
     for (const char* v : kValued) {
         if (opt == v) return true;
     }
@@ -190,7 +193,15 @@ int main(int argc, char** argv) {
             ValidateOptions vo;
             const std::string p = args.get("--max-dark-percent");
             if (!p.empty() && !parse_double(p, &vo.max_dark_percent)) fail("--max-dark-percent must be a number");
+            vo.schema_path = args.get("--schema");
             return cmd_validate(args.positional[0], vo);
+        }
+        if (cmd == "entities") {
+            if (args.positional.empty() || args.get("--schema").empty()) {
+                usage();
+                return 2;
+            }
+            return cmd_entities(args.positional, args.get("--schema"), args.has("--werror"));
         }
         if (cmd == "-h" || cmd == "--help" || cmd == "help") {
             usage();

@@ -8,6 +8,7 @@
 // dummies are created with pmove_spawn_state(origin) and dropped to the floor
 // (pmove_drop_to_floor), so they rest at floor + 36 + 1/32.
 #include <cstring>
+#include <iterator>
 
 #include "engine/core/log.h"
 #include "engine/core/string_util.h"
@@ -502,86 +503,85 @@ struct Spawner {
         if (h) w.entity(h)->flags |= kEntStatic | kEntHidden;
     }
 
-    void spawn(u32 i) {
-        const std::string_view cls = ents.classname(i);
-        if (cls == "worldspawn") {
-            w.config_strings().set(kCsMapTitle, ents.value(i, "message"));
-        } else if (cls == "info_player_start" || cls == "info_player_deathmatch") {
-            spawn_point(i, kTeamNone, "info_player_start");
-        } else if (cls == "info_player_covenant") {
-            spawn_point(i, kTeamCovenant, "info_player_covenant");
-        } else if (cls == "info_player_warden") {
-            spawn_point(i, kTeamWardens, "info_player_warden");
-        } else if (cls == "info_teleport_destination") {
-            info(i, "info_teleport_destination");
-        } else if (cls == "info_target_dummy") {
-            dummy(i);
-        } else if (cls == "info_map_params") {
-            map_params(i);
-        } else if (cls == "info_nav_hint") {
-            info(i, "info_nav_hint");
-        } else if (cls == "func_door") {
-            door(i, MoverKind::Door);
-        } else if (cls == "func_portcullis") {
-            door(i, MoverKind::Portcullis);
-        } else if (cls == "func_plat") {
-            plat(i);
-        } else if (cls == "func_wall") {
-            brush(i, "func_wall", true, false);
-        } else if (cls == "func_illusionary") {
-            brush(i, "func_illusionary", false, false);
-        } else if (cls == "func_breakable") {
-            breakable(i);
-        } else if (cls == "func_ladder") {
-            brush(i, "func_ladder", true, true);
-        } else if (cls == "func_ivy") {
-            brush(i, "func_ivy", true, true);
-        } else if (cls == "func_water") {
-            water(i);
-        } else if (cls == "func_buyzone") {
-            zone(i, TriggerKind::BuyZone);
-        } else if (cls == "func_nexus") {
-            zone(i, TriggerKind::Nexus);
-        } else if (cls == "func_detail" || starts_with(cls, "func_detail_") || cls == "func_group" ||
-                   cls == "light_environment") {
-            // Part of the world model (func_detail, func_group); baked sun and sky dome (light_environment).
-        } else if (cls == "trigger_hurt") {
-            trigger_hurt(i);
-        } else if (cls == "trigger_push") {
-            trigger_push(i);
-        } else if (cls == "trigger_teleport") {
-            trigger_teleport(i);
-        } else if (cls == "light") {
-            light(i, "light");
-        } else if (cls == "light_spot") {
-            light(i, "light_spot");
-        } else if (cls == "light_style_controller") {
-            light_controller(i);
-        } else if (cls == "env_glow") {
-            effect(i, "env_glow", false);
-        } else if (cls == "env_sprite") {
-            effect(i, "env_sprite", false);
-        } else if (cls == "env_fog_volume") {
-            effect(i, "env_fog_volume", true);
-        } else if (cls == "env_fog_plane") {
-            effect(i, "env_fog_plane", false);
-        } else if (cls == "env_cubemap") {
-            effect(i, "env_cubemap", false);
-        } else if (cls == "env_3dsky_camera") {
-            effect(i, "env_3dsky_camera", false);
-        } else if (cls == "ambient_sound") {
-            sound(i);
-        } else if (cls == "prop_static") {
-            prop(i);
-        } else if (cls.empty()) {
-            grim::log_warn("game: entity %u has no classname", i);
-        } else {
-            warn_once(cls, i);
-        }
-    }
+    void spawn(u32 i);
 };
 
+// ---- The spawn table ----------------------------------------------------------------------
+// Every map entity class the game spawns, by exact classname. This table is
+// the game's side of the entity schema (content/defs/entities.gdf): unit_game
+// checks that the schema declares exactly these classes (plus any class
+// starting with kSpawnWorldPrefix).
+using SpawnFn = void (*)(Spawner& s, u32 i);
+struct SpawnClass {
+    std::string_view classname;
+    SpawnFn fn;
+};
+
+void spawn_nothing(Spawner&, u32) {}  // part of the world model or baked by the compiler
+
+constexpr SpawnClass kSpawnClasses[] = {
+    {"worldspawn", [](Spawner& s, u32 i) { s.w.config_strings().set(kCsMapTitle, s.ents.value(i, "message")); }},
+    {"info_player_start", [](Spawner& s, u32 i) { s.spawn_point(i, kTeamNone, "info_player_start"); }},
+    {"info_player_deathmatch", [](Spawner& s, u32 i) { s.spawn_point(i, kTeamNone, "info_player_start"); }},
+    {"info_player_covenant", [](Spawner& s, u32 i) { s.spawn_point(i, kTeamCovenant, "info_player_covenant"); }},
+    {"info_player_warden", [](Spawner& s, u32 i) { s.spawn_point(i, kTeamWardens, "info_player_warden"); }},
+    {"info_teleport_destination", [](Spawner& s, u32 i) { s.info(i, "info_teleport_destination"); }},
+    {"info_target_dummy", [](Spawner& s, u32 i) { s.dummy(i); }},
+    {"info_map_params", [](Spawner& s, u32 i) { s.map_params(i); }},
+    {"info_nav_hint", [](Spawner& s, u32 i) { s.info(i, "info_nav_hint"); }},
+    {"func_door", [](Spawner& s, u32 i) { s.door(i, MoverKind::Door); }},
+    {"func_portcullis", [](Spawner& s, u32 i) { s.door(i, MoverKind::Portcullis); }},
+    {"func_plat", [](Spawner& s, u32 i) { s.plat(i); }},
+    {"func_wall", [](Spawner& s, u32 i) { s.brush(i, "func_wall", true, false); }},
+    {"func_illusionary", [](Spawner& s, u32 i) { s.brush(i, "func_illusionary", false, false); }},
+    {"func_breakable", [](Spawner& s, u32 i) { s.breakable(i); }},
+    {"func_ladder", [](Spawner& s, u32 i) { s.brush(i, "func_ladder", true, true); }},
+    {"func_ivy", [](Spawner& s, u32 i) { s.brush(i, "func_ivy", true, true); }},
+    {"func_water", [](Spawner& s, u32 i) { s.water(i); }},
+    {"func_buyzone", [](Spawner& s, u32 i) { s.zone(i, TriggerKind::BuyZone); }},
+    {"func_nexus", [](Spawner& s, u32 i) { s.zone(i, TriggerKind::Nexus); }},
+    {"func_detail", spawn_nothing},
+    {"func_group", spawn_nothing},
+    {"light_environment", spawn_nothing},  // baked sun and sky dome
+    {"trigger_hurt", [](Spawner& s, u32 i) { s.trigger_hurt(i); }},
+    {"trigger_push", [](Spawner& s, u32 i) { s.trigger_push(i); }},
+    {"trigger_teleport", [](Spawner& s, u32 i) { s.trigger_teleport(i); }},
+    {"light", [](Spawner& s, u32 i) { s.light(i, "light"); }},
+    {"light_spot", [](Spawner& s, u32 i) { s.light(i, "light_spot"); }},
+    {"light_style_controller", [](Spawner& s, u32 i) { s.light_controller(i); }},
+    {"env_glow", [](Spawner& s, u32 i) { s.effect(i, "env_glow", false); }},
+    {"env_sprite", [](Spawner& s, u32 i) { s.effect(i, "env_sprite", false); }},
+    {"env_fog_volume", [](Spawner& s, u32 i) { s.effect(i, "env_fog_volume", true); }},
+    {"env_fog_plane", [](Spawner& s, u32 i) { s.effect(i, "env_fog_plane", false); }},
+    {"env_cubemap", [](Spawner& s, u32 i) { s.effect(i, "env_cubemap", false); }},
+    {"env_3dsky_camera", [](Spawner& s, u32 i) { s.effect(i, "env_3dsky_camera", false); }},
+    {"ambient_sound", [](Spawner& s, u32 i) { s.sound(i); }},
+    {"prop_static", [](Spawner& s, u32 i) { s.prop(i); }},
+};
+
+void Spawner::spawn(u32 i) {
+    const std::string_view cls = ents.classname(i);
+    for (const SpawnClass& c : kSpawnClasses) {
+        if (c.classname == cls) {
+            c.fn(*this, i);
+            return;
+        }
+    }
+    if (starts_with(cls, kSpawnWorldPrefix)) return;  // ericw-tools detail variants: part of the world model
+    if (cls.empty()) {
+        grim::log_warn("game: entity %u has no classname", i);
+    } else {
+        warn_once(cls, i);
+    }
+}
+
 }  // namespace
+
+u32 spawn_class_count() { return static_cast<u32>(std::size(kSpawnClasses)); }
+
+std::string_view spawn_class_name(u32 index) {
+    return index < spawn_class_count() ? kSpawnClasses[index].classname : std::string_view();
+}
 
 void WorldAccess::spawn_map(GameWorld& w) {
     Spawner s(w);

@@ -1,0 +1,9 @@
+manifest 1
+project arena_fps
+{
+    name "Arkna"
+    engine_api 1
+    content_version 7
+    user_dir "A.0-ÿÿÿÿÿÿÿrc+1"
+   ole low_end
+}

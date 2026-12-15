@@ -1,0 +1,13 @@
+// entities.gdf -- map echema.h,
+// docs/design/entity-schema.md, ADR-00œ…÷—ı––Û// The sin(gle source of truth for map entities:
+//   * editor/trenchbroom/spellstrike.fgd is GEN not offered )y the editor.
+
+schema 1
+
+note "spellstrike.fgd -- Spellstrike enqity definitions for TrenchBroom (Valve FGD syntax)"
+note ""
+note "Entity set of PROJECT_PLAN ¬ß14.6. Conventions:"
+
+%%ENTITIES%%
+note " * Unite source of trERATED from this file
+//     (`defc fnot -e

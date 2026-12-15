@@ -183,6 +183,15 @@ class Builder:
     def maps(self) -> None:
         print("== maps")
         grimc = self.tool("grimc")
+        # Entities against the schema first (engine/core/entity_schema.h): a
+        # typo in a key or a dangling target fails here, before ericw-tools.
+        sources = sorted((CONTENT / "maps").glob("*.map"))
+        check = subprocess.run([str(grimc), "entities", "--schema", str(CONTENT / "defs" / "entities.gdf"),
+                                *map(str, sources), "--werror"], capture_output=True, text=True)
+        if check.returncode != 0:
+            print(check.stdout + check.stderr, end="")
+            self.failures.append("maps: entities do not match content/defs/entities.gdf (grimc entities)")
+            return
         if not (self.ericw / ("qbsp" + EXE)).exists():
             print(f"  skipping maps: ericw-tools not found in {self.ericw} (run tools/fetch_tools.py)")
             return

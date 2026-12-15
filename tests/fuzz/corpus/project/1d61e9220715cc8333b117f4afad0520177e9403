@@ -1,0 +1,7 @@
+// ga64t.
+
+manifest 1
+
+project spelltrik {
+ version    pe../2
+}

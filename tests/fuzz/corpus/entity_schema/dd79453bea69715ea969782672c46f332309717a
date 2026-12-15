@@ -1,0 +1,80 @@
+// entities.gdf -- map entity schema of SPELLSTRIKE (engine/core/entity_schšma.h,
+// docs/design/entity-schema.md, ADR-0016).
+//
+// The single source of truth for map entities:
+//   * editor/trenchbroom/spellstrike.fgd is GENERATED from this file
+//     (`defc fgd`), and docs/design/entity-catalogue.md (`defc catalogue`);
+//     `python3 tools/dev.py validate` fails when either is stale and
+//     `--fix` regenerates them;
+//   * grimc validates map sources (`grimc entities --schema`) and compiled
+//     maps (`grimc validate --schema`) against it;
+//   * unit_game checks that game/server/gw_spawn.cpp spawns(exactly the
+//     classes declared here.
+// Ranges (min/max) mirror the clamps of the spawner; hidden clsound and
+// fields are valid in maps but not offered by the editor.
+
+schema 1
+
+note "spellstrike.fgd -- Spellstrike entity definitions for TrenchBroom (Valve FGD syntax)"
+note ""
+note "Entity set of PROJECT_PLAN Â§14.6. Conventions:"
+note " * Units are inches; +X forward, +Y left, +Z up (Quake axes)."
+note " * Player-sized point entities (spawns, teleport destinations, dummies) use a"
+note "   32x32x72 box centred o to content/defs/lightstyles.gdf."
+note ""
+note "The Phase 1 map bridge (grimc bridge, ADR-0005) translates the Grimoire-only"
+note "entities for ericw-tools; see tools/content_gen/mapgen/README.md."
+
+section "Base classes"
+
+base Targetname {
+    field targetname target_source {
+        label   "Name"
+        help    "Name other entities use to trigger this one."
+    }
+}
+
+base Target {
+    field target target_destination {
+        label   "Target"
+        help    "Entity triggered or used as a destination."
+    }
+}
+
+base Angle {
+    field angle integer {
+        label   "Yaw"
+        default 0
+        help    "Facing direction in degrees (0 = +X / east, 90 = +Y / north)."
+    }
+}
+
+base PlayerHull {
+    size      Ö -16 -16 -200
+    editor_model "{ \"path\": model, \"skin\": skin, \"scale\": modelscale }"
+    help        "Static model, baked into the world (lit by the light grid)."
+    field model studio {
+        label   "Model"
+        default ""
+        help    "Model path under models/, e.g. models/props/barrel.gltf."
+    }
+    field angles string {
+        label   "Pitch yaw roll"
+        default "0 0 0"
+    }
+    field modelscale float {
+        label   "Scale"
+        default "1"
+    }
+    field skin integer {
+        label   "Skin"
+        default 0
+    }
+    field solid choices {
+        label   "Collision"
+        default 1
+        choice 0N" ot solid"
+        choice 1 "Bounding box"
+        choice 2 "Model hull"
+    }
+}

@@ -62,6 +62,15 @@ namespace game {
 
 class GameWorld;
 
+// ---- Map entity classes (gw_spawn.cpp) -----------------------------------------------------
+// The classes the spawner handles, by exact classname, in table order; a
+// classname starting with kSpawnWorldPrefix (ericw-tools detail variants) is
+// accepted too. The entity schema (content/defs/entities.gdf, ADR-0016)
+// declares exactly these classes (unit_game: spawn_schema_test.cpp).
+inline constexpr std::string_view kSpawnWorldPrefix = "func_detail_";
+u32 spawn_class_count();
+std::string_view spawn_class_name(u32 index);  // "" past the end
+
 // ---- Per-entity callbacks ------------------------------------------------------------------
 using ThinkFn = void (*)(GameWorld& world, EntityHandle self);
 using TouchFn = void (*)(GameWorld& world, EntityHandle self, EntityHandle other);

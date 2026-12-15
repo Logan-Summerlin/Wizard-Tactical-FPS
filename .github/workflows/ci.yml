@@ -170,13 +170,15 @@ jobs:
       - name: Build tools (server preset, no client)
         run: |
           cmake --preset linux-server
-          cmake --build --preset linux-server -j 4 --target texc modelc grimc pakc
+          cmake --build --preset linux-server -j 4 --target texc modelc grimc pakc defc
+      - name: Project definitions (manifest, entity schema, generated FGD and catalogue, map entities)
+        run: python3 tools/dev.py validate --preset linux-server -j 4
       - name: Build all content
         run: python3 tools/build_content.py --bin build/linux-server/bin --out build/linux-server/base -j 4 --pack
       - name: Validate compiled maps
         run: |
           for m in build/linux-server/base/maps/*.gbsp; do
-            build/linux-server/bin/grimc validate "$m"
+            build/linux-server/bin/grimc validate "$m" --schema content/defs/entities.gdf
           done
       - name: Verify the pack
         run: build/linux-server/bin/pakc verify build/linux-server/base/pak0.gpk

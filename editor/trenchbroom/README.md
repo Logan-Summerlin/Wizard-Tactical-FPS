@@ -7,7 +7,7 @@ TrenchBroom is used only as a separate program (§22).
 | File | Purpose |
 |---|---|
 | `GameConfig.cfg` | Game definition (config version 9): Valve format, loose PNG textures, FGD, tags, compile tools |
-| `spellstrike.fgd` | Entity definitions: the full §14.6 set (Valve FGD syntax) |
+| `spellstrike.fgd` | Entity definitions: the full §14.6 set (Valve FGD syntax). **Generated** from the entity schema `content/defs/entities.gdf` by `defc fgd`; edit the schema and run `python3 tools/dev.py validate --fix` ([entity-schema.md](../../docs/design/entity-schema.md)) |
 | `CompilationProfiles.cfg` | Default compile profiles (grimc bridge, fast bridge, Python validation) |
 | `GameEngineProfiles.cfg` | "Launch engine" profile (`+map <name>`) |
 | `initial_valve.map` | Starting map for *File > New* |
@@ -84,6 +84,10 @@ which performs the same ericw-tools steps as the bridge and prints leak,
 visibility and lighting statistics (see `content/maps/README.md`).
 
 ## Entity conventions (spellstrike.fgd)
+
+Every class, key and default is listed in the generated
+[entity catalogue](../../docs/design/entity-catalogue.md); `grimc entities`
+checks a map against the same schema before it is compiled.
 
 * Player-sized entities (spawns, teleport destinations, training dummies) use
   a 32 x 32 x 72 box centred on the origin; the game drops them to the floor.

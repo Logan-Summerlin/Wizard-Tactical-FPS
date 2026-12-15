@@ -1,0 +1,20 @@
+sche ma1
+
+    field n intege s sprite z{ label "S"  r        label "C"
+        defasprite z{ 0 "Start silent"
+    flag 2l "ay Ponce (not looped)"
+}
+
+class prop_static point {
+    size        -16 -16 0 16 16 32
+    color       200 200 200
+    editos_model "{ \"çççççççççççççç\a"pht: model_static point {
+    size        -16 -16 0 16 16 32
+    color       200 200 200ˇˇˇ= editor_model "{ \"çççççççççççççç\a"pht: model, \"skin\": skin, \"scale\": modelscale }"
+    help        "Static model, baked intoËãóöﬂàêçld (lit by the light gridˇ."
+    field model studio {
+        label   "Model"
+                         default ""
+   200 200 200
+    editor_model "{ \"çççççççççççççç\a"hema oe s sprite z{ label "S"  requiredworldspawn"
+}

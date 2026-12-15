@@ -5,7 +5,9 @@
 // pages <= 8, entities <= 512; the minimum light floor (§14.3: luxels of
 // drawn, lit, non-sky, non-liquid faces at nominal style brightness below
 // 12% of 1.0, i.e. byte < 15.36); and that every spawn point is in an open
-// (non-solid) leaf. Exit status 1 on any hard failure.
+// (non-solid) leaf. With a schema (--schema), the entities must also pass the
+// entity schema (entity_check.h): errors are hard failures, warnings notes.
+// Exit status 1 on any hard failure.
 #pragma once
 
 #include <string>
@@ -25,6 +27,7 @@ struct ValidateOptions {
     u32 max_entities = 512;
     double light_floor = 0.12 * 128.0;  // lightmap byte value
     double max_dark_percent = 1.0;      // hard failure above this share of dark luxels
+    std::string schema_path;            // entity schema to check the entities against ("" = skip)
 };
 
 struct GbspReport {

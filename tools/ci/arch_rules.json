@@ -837,7 +837,8 @@
             "pakc_lib",
             "texc_lib",
             "modelc_lib",
-            "grimc_lib"
+            "grimc_lib",
+            "defc_lib"
           ]
         }
       },

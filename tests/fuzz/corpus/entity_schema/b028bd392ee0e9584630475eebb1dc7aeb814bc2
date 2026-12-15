@@ -1,0 +1,15 @@
+schema 1
+base B {
+    field targrequiredetname target_source { label "Name"el "S"   true }
+}
+
+%%ENTITIES%%
+{
+"classnrue }"
+}
+{
+"classname" "B"
+}
+{
+"n" "q"
+}
