@@ -409,7 +409,7 @@ flowchart TB
 | `game/server` | Authoritative tick loop, round rules and economy, lag compensation, relevancy, bots, server demos, the network server. Minion AI is added in Phase 3 | shared, net (and nav from Phase 3) |
 | `game/client_net` | Client netcode without rendering: connection, prediction and reconciliation, interpolation. The headless test client uses it | shared, net |
 | `game/client` | Camera and viewmodel, effects, HUD, input, sound events, demo playback, the in-process listen server. Menus are added in Phase 2 | client_net, server, render, audio, platform |
-| `tools/*` | `grimc` (maps), `texc` (textures), `modelc` (models), `pakc` (packs), `defc` (definition files: schema checks, generated editor file and catalogue) | core, fs, bsp, formats; cgltf, meshoptimizer, rgbcx, stb |
+| `tools/*` | `grimc` (maps), `texc` (textures), `modelc` (models), `pakc` (packs), `defc` (definition files: schema checks, generated editor file and catalogue) | core, fs, bsp, anim, formats; cgltf, meshoptimizer, rgbcx, stb |
 | `examples/sandbox` | A second project that uses only the engine: its own rules, host, manifest, entity schema and map | core, fs, bsp, collision |
 
 **Dependency rules:** `engine/*` never includes `game/*` and names no game. `game/shared` never includes render, audio, platform or net. `game/server` and `game/client_net` never include render, audio or platform, so the dedicated server binary links none of them. `examples/*` and the tools use only non-graphical engine modules and never include `game/*` (`movelab`, which runs pmove headless, is the one recorded exception). `tools/ci/check_arch.py` checks every rule on each push; the rules are in `tools/ci/arch_rules.json`.
@@ -1659,7 +1659,7 @@ flowchart LR
     GBSP --> PAK["pakc: .gpk pack + manifest"]
 ```
 
-- **The map compiler is `grimc` driving ericw-tools.** `grimc bridge` checks the map's entities against the project's schema, runs the external `qbsp`, `vis` and `light` programs, and converts their output into `.gbsp`: render faces, the lightmap atlas, PVS, collision brushes and the light grid for models. This pipeline builds every map today, and it is the pipeline for 1.0 ([grimc.md](design/grimc.md)).
+- **The map compiler is `grimc` driving ericw-tools.** The content build runs `grimc entities`, which checks the map's entities against the project's schema, and then `grimc bridge`, which runs the external `qbsp`, `vis` and `light` programs and converts their output into `.gbsp`: render faces, the lightmap atlas, PVS, collision brushes and the light grid for models. This pipeline builds every map today, and it is the pipeline for 1.0 ([grimc.md](design/grimc.md)).
 - **A native compiler is not scheduled.** The first version of this plan replaced ericw-tools in Phase 3 with our own CSG, BSP, visibility and radiosity code and the Embree library. That is a large amount of new code that would produce what the bridge already produces, so it is no longer on the roadmap ([ADR-0018](adr/ADR-0018-roadmap-scope.md)). It comes back only if one of these happens:
   1. The game needs a lighting or visibility feature that ericw-tools cannot produce and the converter cannot add.
   2. A full-quality compile of a launch map takes more than 10 minutes on a workstation.
