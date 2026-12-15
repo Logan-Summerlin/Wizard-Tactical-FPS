@@ -448,6 +448,10 @@ New in this document (all server cvars, competitive defaults first):
 
 ## 13. Implementation notes (`game/server`)
 
+The implementation (MVP M3) is described in [sunder.md](sunder.md); its
+`SunderState` is the structure below with the score kept per side (swapped
+at halftime) and the Seal progress in units.
+
 * The rules module owns one `RoundState` value per match. Everything in it is
   ticks, integers and entity handles, so it can be serialized into demos and
   compared in tests:

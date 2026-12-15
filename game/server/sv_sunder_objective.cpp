@@ -112,7 +112,7 @@ void complete_plant(GameWorld& w, u32 slot) {
     s.rift_end_tick = w.tick() + sunder_ticks(rules_of(w).rift_timer);
     sunder_give_gold(w, slot, static_cast<i32>(rules_of(w).plant_reward), RewardReason::Plant);
     if (GameEvent* ev = sunder_event(w, ModeEventKind::Planted, w.player_handle(slot))) {
-        ev->iparam = s.rift_site;
+        ev->iparam = static_cast<i32>(static_cast<u8>(s.rift_site));
         ev->position = at;
     }
     grim::log_info("sunder: the Rift Seed is planted at Nexus %c (round %u, tick %u)", s.rift_site, s.round_number,

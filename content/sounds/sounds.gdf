@@ -47,3 +47,17 @@ sound "objective/sealed"        { file "sounds/objective/sealed.wav"  volume 0.7
 sound "objective/erupt"         { file "sounds/objective/erupt.wav"  volume 0.98  loop false  audible 4000  class world  priority 10 }
 sound "objective/seed_pickup"   { file "sounds/objective/seed_pickup.wav"  volume 0.53  loop false  audible 0  class ui  priority 10 }
 sound "world/item_pickup"       { file "sounds/world/item_pickup.wav"  volume 0.90  loop false  audible 800  class world  priority 6 }
+sound "player/spawn"            { file "sounds/player/spawn.wav"  volume 0.44  loop false  audible 900  class world  priority 6 }
+sound "spells/hex_cast"         { file "sounds/spells/hex_cast.wav"  volume 0.95  loop false  audible 2000  class spell  priority 9 }
+sound "spells/warden_cast"      { file "sounds/spells/warden_cast.wav"  volume 1.00  loop false  audible 1800  class spell  priority 9 }
+sound "spells/darts_cast"       { file "sounds/spells/darts_cast.wav"  volume 0.97  loop false  audible 2000  class spell  priority 9 }
+sound "spells/crossbow_cast"    { file "sounds/spells/crossbow_cast.wav"  volume 0.96  loop false  audible 400  class spell  priority 8 }
+sound "spells/frost_cast"       { file "sounds/spells/frost_cast.wav"  volume 0.91  loop false  audible 2200  class spell  priority 9 }
+sound "spells/censer_cast"      { file "sounds/spells/censer_cast.wav"  volume 0.78  loop false  audible 2400  class spell  priority 9 }
+sound "spells/gale_cast"        { file "sounds/spells/gale_cast.wav"  volume 0.82  loop false  audible 2400  class spell  priority 9 }
+sound "spells/bow_release"      { file "sounds/spells/bow_release.wav"  volume 1.00  loop false  audible 1800  class spell  priority 9 }
+sound "spells/lancet_cast"      { file "sounds/spells/lancet_cast.wav"  volume 0.95  loop false  audible 2000  class spell  priority 9 }
+sound "spells/lancet_cast_far"  { file "sounds/spells/lancet_cast_far.wav"  volume 0.49  loop false  audible 4000  class spell  priority 8 }
+sound "spells/chain_loop"       { file "sounds/spells/chain_loop.wav"  volume 0.51  loop true  audible 1500  class spell  priority 7 }
+sound "spells/void_cast"        { file "sounds/spells/void_cast.wav"  volume 0.76  loop false  audible 3000  class spell  priority 9 }
+sound "spells/void_cast_far"    { file "sounds/spells/void_cast_far.wav"  volume 0.53  loop false  audible 5000  class spell  priority 8 }

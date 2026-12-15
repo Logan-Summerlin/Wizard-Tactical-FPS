@@ -85,7 +85,8 @@ DEFAULT_MAX_LEN = 16384
 # Byte budget of the non-seed files each target keeps in tests/fuzz/corpus
 # (--merge), so the committed corpus stays under ~3 MB in total. Map formats
 # get more: a single valid .gbsp / BSP2 input is 10-30 KB.
-CORPUS_BUDGET = {"gbsp": 384 * 1024, "grimc_bsp2": 256 * 1024, "sound": 160 * 1024}
+# sunder_hud: config strings of at most 96 bytes need far less than the default.
+CORPUS_BUDGET = {"gbsp": 384 * 1024, "grimc_bsp2": 256 * 1024, "sound": 160 * 1024, "sunder_hud": 32 * 1024}
 DEFAULT_CORPUS_BUDGET = 96 * 1024
 
 ARTIFACT_KINDS = ("crash", "leak", "timeout", "oom", "slow-unit")

@@ -421,148 +421,166 @@ void write_sunder(grim::TextBuilder& out, const SunderState& s) {
     r.u("next_spot", s.next_spot_tick);
 }
 
-void write_entity(grim::TextBuilder& out, const GameWorld& w, const SpellWorld* sw, u32 index) {
+// The core record of every entity.
+void write_core(grim::TextBuilder& out, const GameWorld& w, u32 index) {
     const EntityCore& e = w.entities().at(index);
+    RecordWriter r(out, "ent", index);
+    r.u("gen", e.generation);
+    r.str("type", entity_type_name(e.type));
+    r.str("cls", e.classname ? e.classname : "");
+    r.str("tn", w.name_text(e.targetname));
+    r.str("tgt", w.name_text(e.target));
+    r.u("team", e.team);
+    r.hex("flags", e.flags, 4);
+    r.vec("origin", e.origin);
+    r.vec("velocity", e.velocity);
+    r.angles("angles", e.angles);
+    r.vec("mins", e.mins);
+    r.vec("maxs", e.maxs);
+    r.ref("owner", e.owner);
+    r.u("model", e.model_id);
+    r.i("brush", e.brush_model);
+    r.i("mapent", e.map_entity);
+    r.u("think", e.next_think);
+    r.hex("fx", e.effect_bits, 4);
+    r.u("loop", e.loop_sound);
     {
-        RecordWriter r(out, "ent", index);
-        r.u("gen", e.generation);
-        r.str("type", entity_type_name(e.type));
-        r.str("cls", e.classname ? e.classname : "");
-        r.str("tn", w.name_text(e.targetname));
-        r.str("tgt", w.name_text(e.target));
-        r.u("team", e.team);
-        r.hex("flags", e.flags, 4);
-        r.vec("origin", e.origin);
-        r.vec("velocity", e.velocity);
-        r.angles("angles", e.angles);
-        r.vec("mins", e.mins);
-        r.vec("maxs", e.maxs);
-        r.ref("owner", e.owner);
-        r.u("model", e.model_id);
-        r.i("brush", e.brush_model);
-        r.i("mapent", e.map_entity);
-        r.u("think", e.next_think);
-        r.hex("fx", e.effect_bits, 4);
-        r.u("loop", e.loop_sound);
-        {
-            char anim[32];
-            grim::str_format(anim, sizeof(anim), "%u,%u", e.anim_seq, e.anim_cycle);
-            r.raw("anim", anim);
-        }
-        {
-            char ev[48];
-            grim::str_format(ev, sizeof(ev), "%u,%u,%u", e.event_type, e.event_parm, e.event_seq);
-            r.raw("event", ev);
-        }
-        {
-            char spawn[48];
-            grim::str_format(spawn, sizeof(spawn), "%u,%u", e.spawn_index, e.spawn_tick);
-            r.raw("spawn", spawn);
-        }
+        char anim[32];
+        grim::str_format(anim, sizeof(anim), "%u,%u", e.anim_seq, e.anim_cycle);
+        r.raw("anim", anim);
     }
+    {
+        char ev[48];
+        grim::str_format(ev, sizeof(ev), "%u,%u,%u", e.event_type, e.event_parm, e.event_seq);
+        r.raw("event", ev);
+    }
+    {
+        char spawn[48];
+        grim::str_format(spawn, sizeof(spawn), "%u,%u", e.spawn_index, e.spawn_tick);
+        r.raw("spawn", spawn);
+    }
+}
+
+void write_mover(grim::TextBuilder& out, u32 index, const MoverComponent& m) {
+    RecordWriter r(out, "mover", index);
+    r.str("kind", mover_kind_name(m.kind));
+    r.str("state", mover_state_name(m.state));
+    r.vec("offset", m.offset);
+    r.vec("from", m.move_from);
+    r.vec("to", m.move_to);
+    r.vec("pos1", m.pos1);
+    r.vec("pos2", m.pos2);
+    r.u("start", m.move_start_tick);
+    r.u("ticks", m.move_ticks);
+    r.f("speed", m.speed);
+    r.f("wait", m.wait);
+    r.f("dmg", m.dmg);
+    r.u("return", m.return_tick);
+    r.u("open_tick", m.open_tick);
+    r.f("health", m.health);
+    r.u("blocked", m.blocked_ticks);
+    r.ref("activator", m.activator);
+    r.ref("link", m.link_next);
+}
+
+void write_trigger(grim::TextBuilder& out, u32 index, const TriggerComponent& t) {
+    RecordWriter r(out, "trigger", index);
+    r.str("kind", trigger_kind_name(t.kind));
+    r.b("enabled", t.enabled);
+    r.u("fired", t.fired);
+    // Pending hurt ticks per player slot (only the non-zero ones: "slot:tick,...").
+    grim::TextBuilder& o = r.text();
+    o.append(" next_hurt=");
+    bool any = false;
+    for (u32 s = 0; s < kMaxPlayers; ++s) {
+        if (!t.next_hurt_tick[s]) continue;
+        o.appendf(any ? ",%u:%u" : "%u:%u", s, t.next_hurt_tick[s]);
+        any = true;
+    }
+    if (!any) o.append_char('-');
+}
+
+void write_dummy(grim::TextBuilder& out, u32 index, const DummyComponent& d) {
+    RecordWriter r(out, "dummy", index);
+    r.f("health", d.health);
+    r.f("ward", d.ward);
+    r.b("dead", d.dead);
+    r.b("ducked", d.ducked);
+    r.u("respawn", d.respawn_tick);
+    r.u("hits", d.hits);
+    r.f("total", d.total_damage);
+    r.f("last", d.last_damage);
+    r.f("last_raw", d.last_raw);
+    r.u("group", d.last_group);
+    r.u("last_tick", d.last_hit_tick);
+    r.ref("attacker", d.last_attacker);
+    r.f("yaw", d.yaw);
+    r.vec("home", d.home);
+}
+
+void write_breakable(grim::TextBuilder& out, u32 index, const BreakableComponent& b) {
+    RecordWriter r(out, "breakable", index);
+    r.f("health", b.health);
+    r.b("broken", b.broken);
+}
+
+void write_light(grim::TextBuilder& out, u32 index, const LightComponent& l) {
+    RecordWriter r(out, "light", index);
+    r.u("style", l.style);
+    r.b("on", l.on);
+    r.str("pattern", l.pattern.view());
+}
+
+void write_dropped(grim::TextBuilder& out, u32 index, const DroppedItemComponent& d) {
+    RecordWriter r(out, "dropped", index);
+    r.u("item", d.item);
+    r.u("charges", d.charges);
+    r.u("reserve", d.reserve);
+    r.b("resting", d.resting);
+    r.b("fresh", d.fresh);
+    r.ref("dropper", d.dropper);
+    r.u("pickup", d.pickup_tick);
+    r.u("lock", d.dropper_lock_until);
+    r.u("spawn", d.spawn_tick);
+    r.u("rest", d.rest_tick);
+}
+
+void write_projectile(grim::TextBuilder& out, u32 index, const ProjectileComponent& pr) {
+    RecordWriter r(out, "projectile", index);
+    {
+        char traj[64];
+        grim::str_format(traj, sizeof(traj), "%s,%u,%u", trajectory_type_name(pr.traj.type), pr.traj.start_tick,
+                         pr.traj.duration);
+        r.raw("traj", traj);
+    }
+    r.f("gravity", pr.traj.gravity);
+    r.vec("base", pr.traj.base);
+    r.vec("delta", pr.traj.delta);
+    r.ref("owner", pr.owner);
+    r.u("item", pr.item);
+    r.u("spell", pr.spell);
+    r.u("expire", pr.expire_tick);
+    r.hex("predict", pr.predict_id, 8);
+    r.hex("flags", pr.flags, 8);
+    r.f("radius", pr.radius);
+    r.f("direct", pr.direct_damage);
+    r.f("splash", pr.splash_damage);
+    r.f("splash_radius", pr.splash_radius);
+    r.f("pen", pr.ward_penetration);
+    r.list("user", pr.user, 8);
+}
+
+// Every record of entity `index`: the core, then one per component it has.
+void write_entity(grim::TextBuilder& out, const GameWorld& w, const SpellWorld* sw, u32 index) {
+    write_core(out, w, index);
     if (const PlayerComponent* p = w.players().get(index)) write_player(out, w, p->slot, *p);
-    if (const MoverComponent* m = w.movers().get(index)) {
-        RecordWriter r(out, "mover", index);
-        r.str("kind", mover_kind_name(m->kind));
-        r.str("state", mover_state_name(m->state));
-        r.vec("offset", m->offset);
-        r.vec("from", m->move_from);
-        r.vec("to", m->move_to);
-        r.vec("pos1", m->pos1);
-        r.vec("pos2", m->pos2);
-        r.u("start", m->move_start_tick);
-        r.u("ticks", m->move_ticks);
-        r.f("speed", m->speed);
-        r.f("wait", m->wait);
-        r.f("dmg", m->dmg);
-        r.u("return", m->return_tick);
-        r.u("open_tick", m->open_tick);
-        r.f("health", m->health);
-        r.u("blocked", m->blocked_ticks);
-        r.ref("activator", m->activator);
-        r.ref("link", m->link_next);
-    }
-    if (const TriggerComponent* t = w.triggers().get(index)) {
-        RecordWriter r(out, "trigger", index);
-        r.str("kind", trigger_kind_name(t->kind));
-        r.b("enabled", t->enabled);
-        r.u("fired", t->fired);
-        // Pending hurt ticks per player slot (only the non-zero ones: "slot:tick,...").
-        grim::TextBuilder& o = r.text();
-        o.append(" next_hurt=");
-        bool any = false;
-        for (u32 s = 0; s < kMaxPlayers; ++s) {
-            if (!t->next_hurt_tick[s]) continue;
-            o.appendf(any ? ",%u:%u" : "%u:%u", s, t->next_hurt_tick[s]);
-            any = true;
-        }
-        if (!any) o.append_char('-');
-    }
-    if (const DummyComponent* d = w.dummies().get(index)) {
-        RecordWriter r(out, "dummy", index);
-        r.f("health", d->health);
-        r.f("ward", d->ward);
-        r.b("dead", d->dead);
-        r.b("ducked", d->ducked);
-        r.u("respawn", d->respawn_tick);
-        r.u("hits", d->hits);
-        r.f("total", d->total_damage);
-        r.f("last", d->last_damage);
-        r.f("last_raw", d->last_raw);
-        r.u("group", d->last_group);
-        r.u("last_tick", d->last_hit_tick);
-        r.ref("attacker", d->last_attacker);
-        r.f("yaw", d->yaw);
-        r.vec("home", d->home);
-    }
-    if (const BreakableComponent* b = w.breakables().get(index)) {
-        RecordWriter r(out, "breakable", index);
-        r.f("health", b->health);
-        r.b("broken", b->broken);
-    }
-    if (const LightComponent* l = w.lights().get(index)) {
-        RecordWriter r(out, "light", index);
-        r.u("style", l->style);
-        r.b("on", l->on);
-        r.str("pattern", l->pattern.view());
-    }
-    if (const DroppedItemComponent* d = w.dropped_items().get(index)) {
-        RecordWriter r(out, "dropped", index);
-        r.u("item", d->item);
-        r.u("charges", d->charges);
-        r.u("reserve", d->reserve);
-        r.b("resting", d->resting);
-        r.b("fresh", d->fresh);
-        r.ref("dropper", d->dropper);
-        r.u("pickup", d->pickup_tick);
-        r.u("lock", d->dropper_lock_until);
-        r.u("spawn", d->spawn_tick);
-        r.u("rest", d->rest_tick);
-    }
-    if (const ProjectileComponent* pr = w.projectiles().get(index)) {
-        RecordWriter r(out, "projectile", index);
-        {
-            char traj[64];
-            grim::str_format(traj, sizeof(traj), "%s,%u,%u", trajectory_type_name(pr->traj.type), pr->traj.start_tick,
-                             pr->traj.duration);
-            r.raw("traj", traj);
-        }
-        r.f("gravity", pr->traj.gravity);
-        r.vec("base", pr->traj.base);
-        r.vec("delta", pr->traj.delta);
-        r.ref("owner", pr->owner);
-        r.u("item", pr->item);
-        r.u("spell", pr->spell);
-        r.u("expire", pr->expire_tick);
-        r.hex("predict", pr->predict_id, 8);
-        r.hex("flags", pr->flags, 8);
-        r.f("radius", pr->radius);
-        r.f("direct", pr->direct_damage);
-        r.f("splash", pr->splash_damage);
-        r.f("splash_radius", pr->splash_radius);
-        r.f("pen", pr->ward_penetration);
-        r.list("user", pr->user, 8);
-    }
+    if (const MoverComponent* m = w.movers().get(index)) write_mover(out, index, *m);
+    if (const TriggerComponent* t = w.triggers().get(index)) write_trigger(out, index, *t);
+    if (const DummyComponent* d = w.dummies().get(index)) write_dummy(out, index, *d);
+    if (const BreakableComponent* b = w.breakables().get(index)) write_breakable(out, index, *b);
+    if (const LightComponent* l = w.lights().get(index)) write_light(out, index, *l);
+    if (const DroppedItemComponent* d = w.dropped_items().get(index)) write_dropped(out, index, *d);
+    if (const ProjectileComponent* pr = w.projectiles().get(index)) write_projectile(out, index, *pr);
     if (sw && sw->burns[index].end_tick != 0) {
         const BurnState& bs = sw->burns[index];
         RecordWriter r(out, "burn", index);

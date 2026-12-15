@@ -431,7 +431,8 @@ void put_raw(const char* dir, const char* name, const u8* data, u32 size) {
     game_fuzz::write_seed(dir, name, data, size);
 }
 
-void write_seeds(const char* dir) {
+// Seeds of encoded messages.
+void write_message_seeds(const char* dir) {
     {
         NetBegin m;
         m.gamestate_id = 3;
@@ -493,7 +494,10 @@ void write_seeds(const char* dir) {
         }
         put_raw(dir, "gamestate", g_encoded, net_write_gamestate(g, g_cs_in, g_base_in, g_encoded, kBufBytes));
     }
-    // Generator-mode descriptions (one per kind).
+}
+
+// Generator-mode descriptions (one per kind).
+void write_generator_seeds(const char* dir) {
     {
         game_fuzz::SeedBytes b;
         b.u8(0x80);
@@ -582,6 +586,11 @@ void write_seeds(const char* dir) {
         b.u8(0);  // no mutations
         game_fuzz::write_seed(dir, "gen_gamestate", b);
     }
+}
+
+void write_seeds(const char* dir) {
+    write_message_seeds(dir);
+    write_generator_seeds(dir);
 }
 
 }  // namespace

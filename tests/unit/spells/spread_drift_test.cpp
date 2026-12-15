@@ -10,12 +10,12 @@
 #include <doctest.h>
 
 #include <cmath>
-#include <cstdarg>
 #include <cstdio>
 #include <memory>
 #include <string>
 
 #include "engine/core/rng.h"
+#include "engine/core/string_util.h"
 #include "game/shared/move_vars.h"
 #include "game/shared/pmove.h"
 #include "game/shared/spell_cast.h"
@@ -36,90 +36,80 @@ std::string read_text(const std::string& path) {
     return text;
 }
 
-void appendf(std::string& out, const char* fmt, ...) GRIM_PRINTF_FMT(2, 3);
-void appendf(std::string& out, const char* fmt, ...) {
-    char buf[512];
-    va_list args;
-    va_start(args, fmt);
-    std::vsnprintf(buf, sizeof(buf), fmt, args);
-    va_end(args);
-    out += buf;
-}
-
 // The direction's offset from forward (+x) in degrees: yaw left, pitch up.
-void append_dir(std::string& out, grim::Vec3 d) {
-    appendf(out, " %.4f,%.4f", static_cast<double>(grim::rad_to_deg(std::atan2(d.y, d.x))),
-            static_cast<double>(grim::rad_to_deg(std::atan2(d.z, std::sqrt(d.x * d.x + d.y * d.y)))));
+void append_dir(grim::TextBuilder& out, grim::Vec3 d) {
+    out.appendf(" %.4f,%.4f", static_cast<double>(grim::rad_to_deg(std::atan2(d.y, d.x))),
+                static_cast<double>(grim::rad_to_deg(std::atan2(d.z, std::sqrt(d.x * d.x + d.y * d.y)))));
 }
 
-void append_cast(std::string& out, const char* name, const CastDef& c) {
-    appendf(out, "  %s %s", name, cast_delivery_name(c.delivery));
+void append_cast(grim::TextBuilder& out, const char* name, const CastDef& c) {
+    out.appendf("  %s %s", name, cast_delivery_name(c.delivery));
     for (u32 s = 0; s < static_cast<u32>(SpellMoveState::Count); ++s) {
-        appendf(out, " %s=%.3f", spell_move_state_name(static_cast<SpellMoveState>(s)),
-                static_cast<double>(spell_spread(c, static_cast<SpellMoveState>(s), false)));
+        out.appendf(" %s=%.3f", spell_move_state_name(static_cast<SpellMoveState>(s)),
+                    static_cast<double>(spell_spread(c, static_cast<SpellMoveState>(s), false)));
     }
     if (c.has_first_cast)
-        appendf(out, " first=%.3f@%.2fs", static_cast<double>(c.first_cast_spread),
-                static_cast<double>(c.first_cast_idle));
+        out.appendf(" first=%.3f@%.2fs", static_cast<double>(c.first_cast_spread),
+                    static_cast<double>(c.first_cast_idle));
     if (c.has_spread_zoomed) {
-        appendf(out, " zoomed=%.3f/%.3f", static_cast<double>(spell_spread(c, SpellMoveState::Stand, false, true)),
-                static_cast<double>(spell_spread(c, SpellMoveState::Run, false, true)));
+        out.appendf(" zoomed=%.3f/%.3f", static_cast<double>(spell_spread(c, SpellMoveState::Stand, false, true)),
+                    static_cast<double>(spell_spread(c, SpellMoveState::Run, false, true)));
     }
     if (c.draw.time > 0.0f) {
-        appendf(out, " draw=%.2f/%.2f speed_min=%.0f damage_min=%.0f", static_cast<double>(c.draw.time),
-                static_cast<double>(c.draw.min_time), static_cast<double>(c.draw.speed_min),
-                static_cast<double>(c.draw.damage_min));
+        out.appendf(" draw=%.2f/%.2f speed_min=%.0f damage_min=%.0f", static_cast<double>(c.draw.time),
+                    static_cast<double>(c.draw.min_time), static_cast<double>(c.draw.speed_min),
+                    static_cast<double>(c.draw.damage_min));
     }
     if (c.zoom.count) {
-        out += " zoom=";
-        for (u32 z = 0; z < c.zoom.count; ++z)
-            appendf(out, z ? ",%.2f" : "%.2f", static_cast<double>(c.zoom.levels[z]));
-        if (c.zoom.glint) out += " glint";
+        out.append(" zoom=");
+        for (u32 z = 0; z < c.zoom.count; ++z) out.appendf(z ? ",%.2f" : "%.2f", static_cast<double>(c.zoom.levels[z]));
+        if (c.zoom.glint) out.append(" glint");
     }
-    if (c.pellets > 1) appendf(out, " pellets=%u cone=%.2f", c.pellets, static_cast<double>(c.cone_angle));
-    out += "\n";
+    if (c.pellets > 1) out.appendf(" pellets=%u cone=%.2f", c.pellets, static_cast<double>(c.cone_angle));
+    out.append("\n");
     // Eight seeded directions per state (the same stream for every item: compare items by eye).
     for (u32 s = 0; s < static_cast<u32>(SpellMoveState::Count); ++s) {
         const f32 spread = spell_spread(c, static_cast<SpellMoveState>(s), false);
         if (!(spread > 0.0f)) continue;
         grim::Rng rng(0x5350524541440000ull + s);  // "SPREAD"
-        appendf(out, "    sample %s", spell_move_state_name(static_cast<SpellMoveState>(s)));
+        out.appendf("    sample %s", spell_move_state_name(static_cast<SpellMoveState>(s)));
         for (u32 k = 0; k < 8; ++k) {
             append_dir(out,
                        spell_spread_dir(grim::Vec3(1, 0, 0), grim::Vec3(0, -1, 0), grim::Vec3(0, 0, 1), spread, rng));
         }
-        out += "\n";
+        out.append("\n");
     }
 }
 
 std::string build_golden(const ItemTable& items, const SpellTable& spells) {
-    std::string out =
+    grim::TextBuilder out;
+    out.append(
         "# spread_drift.golden -- spread and Arcane Drift of every item (tests/unit/spells/spread_drift_test.cpp).\n"
         "# Generated from content/defs/items.gdf by grim_tests_spells --update-goldens; do not edit by hand.\n"
-        "# Spread: cone half-angle in degrees per movement state. Samples: yaw,pitch offsets in degrees.\n";
+        "# Spread: cone half-angle in degrees per movement state. Samples: yaw,pitch offsets in degrees.\n");
     for (u32 i = 0; i < items.count(); ++i) {
         const ItemSpellDef* def = spells.item(i);
         if (!def) continue;
-        appendf(out, "item %s\n", items.at(i).name.c_str());
+        out.appendf("item %s\n", items.at(i).name.c_str());
         if (def->cast[0].defined) append_cast(out, "primary", def->cast[0]);
         if (def->cast[1].defined) append_cast(out, "alt", def->cast[1]);
         for (const CastDef& c : def->cast) {
             if (const DriftPattern* d = c.defined ? spells.drift(c.drift) : nullptr) {
-                appendf(out, "  drift %s\n", d->name.c_str());
+                out.appendf("  drift %s\n", d->name.c_str());
             }
         }
     }
     for (u32 i = 0; i < spells.drift_count(); ++i) {
         const DriftPattern& d = *spells.drift(static_cast<i32>(i));
-        appendf(out, "drift %s punch=%.2f wander=%.2f recovery=%.2f points=%u\n ", d.name.c_str(),
-                static_cast<double>(d.view_punch), static_cast<double>(d.wander), static_cast<double>(d.recovery),
-                d.count);
+        out.appendf("drift %s punch=%.2f wander=%.2f recovery=%.2f points=%u\n ", d.name.c_str(),
+                    static_cast<double>(d.view_punch), static_cast<double>(d.wander), static_cast<double>(d.recovery),
+                    d.count);
         for (u32 k = 0; k < d.count; ++k) {
-            appendf(out, " %.2f,%.2f", static_cast<double>(d.up[k]), static_cast<double>(d.right[k]));
+            out.appendf(" %.2f,%.2f", static_cast<double>(d.up[k]), static_cast<double>(d.right[k]));
         }
-        out += "\n";
+        out.append("\n");
     }
-    return out;
+    return std::string(out.view());
 }
 
 }  // namespace

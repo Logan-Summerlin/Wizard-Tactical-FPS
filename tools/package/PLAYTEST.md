@@ -29,11 +29,23 @@ cd SPELLSTRIKE
 ./spellstrike
 ```
 
-The game starts straight into the gray-box Ashford map with nine bots that
-wander around (four on the Covenant team, five on the Wardens). They do not
-fight back yet: this build is about movement, spells and whether everything
-runs. Later builds add the Sunder rounds, a buy menu, the main menu and bots
-that play.
+The game starts straight into a **Sunder** match on the gray-box Ashford map
+with nine bots that wander around (four on the Covenant team with you, five
+on the Wardens). They do not fight back or play the objective yet: this build
+is about the rules, the economy, the twelve items and whether everything runs.
+Later builds add the main menu and bots that play.
+
+**Sunder in one paragraph.** Two teams of five play up to 24 rounds; the first
+to 13 wins (at 12-12, overtime). Each round starts with 15 s of freeze time in
+which you can buy (press **B**) but not move. The **Covenant** attack: one of
+them carries the **Rift Seed** and plants it at a Nexus (hold **E** inside the
+marked area); 40 s later it erupts and the Covenant win the round. The
+**Wardens** defend: they win by eliminating the Covenant, by letting the round
+time run out, or by **Sealing** the planted Rift (hold **E** on it; past the
+halfway mark the progress is kept if you are interrupted, and a Sealing Sigil
+makes it faster). You earn gold for winning, losing, kills, planting and
+Sealing; what you buy you keep while you survive. After round 12 the teams
+swap sides. Dead players watch a living teammate (left mouse switches).
 
 To quit, open the console with the key under Esc (`` ` ``) and type `quit`.
 
@@ -49,11 +61,13 @@ To quit, open the console with the key under Esc (`` ` ``) and type `quit`.
 | Left mouse | cast (primary) |
 | Right mouse | alternative cast, zoom or charge |
 | R | recharge from your reserve |
-| E | use (doors; later: plant and Seal) |
-| 1 to 5 | item slots (focus, wand, melee, scrolls and runes, signature) |
+| E (hold) | use: doors, plant the Rift Seed, Seal the Rift |
+| 1 to 5 | primary, wand, melee, utility, Rift Seed |
+| B | buy menu (number keys or the mouse; B or Esc closes it) |
+| G | drop the held item (teammates can pick it up) |
 | Q | last item |
 | Mouse wheel | previous / next item |
-| Tab (hold) | scoreboard |
+| Tab (hold) | scoreboard (kills, deaths, assists, gold, MVPs) |
 | `` ` `` (the key under Esc) | console |
 | F12 | screenshot |
 
@@ -69,16 +83,22 @@ Your settings are saved when you quit.
 | `cl_showspeed 1` | your movement speed |
 | `record <name>` | records a demo of the match (it restarts the map); `stop` ends it |
 | `version` | prints the build id and the graphics driver |
+| `buy <item>` | buys an item without the menu (for example `bind f "buy fireball_staff"`) |
 | `fov_desired 100` | field of view |
 | `quit` | exits |
 
 ## 4. Known issues
 
-* No main menu, no settings screen and no match rules yet: the game starts
-  straight into one map with wandering bots.
-* Esc, B (buy menu), G (drop), Y and U (chat) are bound but do nothing yet.
-* Temporary art and sounds everywhere.
-* Bots wander and do not fight.
+* No main menu and no settings screen yet: the game starts straight into a
+  Sunder match with wandering bots.
+* Bots wander: they do not fight, buy, plant or Seal. A round the Covenant do
+  not win by planting goes to the Wardens when the time runs out, so if
+  nobody plants the match ends 12-12 in overtime after overtime.
+* Scrolls, runes and other utilities, the archetypes and the Grave Bell are
+  not in this build: the buy menu lists the utilities as "not yet".
+* Esc, Y and U (chat) are bound but do nothing yet.
+* Temporary art and sounds everywhere; several items share the staff's
+  animations.
 * Linux: if the game says `libOpenGL.so.0` is missing (some minimal
   installs), run `sudo apt install libopengl0`.
 

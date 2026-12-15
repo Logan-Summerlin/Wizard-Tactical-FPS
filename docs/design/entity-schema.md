@@ -134,8 +134,41 @@ The sandbox does the same with its own table (`tests/unit/sandbox`).
 * The spawner still has its own fallbacks and clamps (checked against the
   schema by tests, not read from it). Reading them from the schema at map
   load is the next step once a second game shares spawn code.
-* Other definition files (`items.gdf`, `fx.gdf`, `materials.gdf`, ...) have
-  their own loaders; a general typed schema for them is on the roadmap
-  ([engine-generalization.md](engine-generalization.md) §5).
+* Other definition files keep their own tolerant runtime loaders; their
+  authoring check is `defc defs` (section 7). Checking that the sounds,
+  effects and models they name exist is not done yet.
 * No event/IO schema yet (`target`/`targetname` only): typed outputs and
   inputs are roadmap §5.
+
+## 7. Definition files: `defc defs`
+
+The same format types a project's **definition files** (MVP M2; PROJECT_PLAN
+10.6). `content/defs/defschema.gdf` describes the statements of `items.gdf`,
+`fx.gdf` and `materials.gdf`; `tools/dev.py` lists the schema and the files
+per project (`Project.def_schema`, `Project.defs`) and `dev.py validate` runs
+
+```bash
+defc defs content/defs/defschema.gdf content/defs/items.gdf content/defs/fx.gdf content/defs/materials.gdf --werror
+```
+
+The mapping (`tools/defc/defs_check.{h,cpp}`; the tool knows no game):
+
+* a top-level statement `<type> <name> { ... }` is checked against the
+  schema class `<type>` (`item`, `effect`, `material`, ...);
+* a block `<key> { ... }` inside class C against class `C__<key>`, else
+  `B__<key>` for each base B of C in `find_field` order, so a block shared
+  by several parents is declared once on a base (`primary_cast` and
+  `alt_cast` share the `Cast` base);
+* each value of `<key> v ...` or `<key> [ ... ]` against field `key` with
+  `entity_schema_check_value` (type, choices, range); `bool` fields are
+  choices of `true` and `false`;
+* required fields must be present in every block of their class.
+
+Unknown statements, blocks and keys, a statement without a value, and type or
+choice errors are errors; a value out of range is a warning (an error with
+`--werror`). Ranges are sanity limits against typing mistakes, not tuning
+targets: the game's rules about its numbers are tests
+(`tests/unit/spells/ttk_test.cpp`). Diagnostics read
+`<file>:<line>: error: <type> <name>: <block>: <key>: <message>`. Tests:
+`tests/unit/defc/defc_test.cpp`; the runtime loaders' robustness is fuzzed
+separately (`itemdefs_fuzz`).

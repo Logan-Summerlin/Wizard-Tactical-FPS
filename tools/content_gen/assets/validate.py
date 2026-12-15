@@ -660,6 +660,24 @@ def check_models(r: Report):
         gq = p.with_suffix(".gqc")
         if r.check(gq.exists(), "v_staff.gqc missing"):
             check_gqc(r, gq, g)
+    # --- item viewmodels (temporary art: the staff's skeleton, arm and atlas)
+    for name in ("v_dagger", "v_sword", "v_wand", "v_lance", "v_tome", "v_censer", "v_bow", "v_crossbow"):
+        p = root / "viewmodels" / f"{name}.gltf"
+        if not r.check(p.exists(), f"{name}.gltf missing"):
+            continue
+        g = Gltf(p)
+        check_gltf_structure(r, g)
+        check_skin(r, g)
+        joints = [g.doc["nodes"][j]["name"] for j in g.doc["skins"][0]["joints"]]
+        r.check(joints == ["root", "arm_r", "hand_r", "staff"], f"{name} joints {joints}")
+        total = sum(triangle_counts(g).values())
+        r.check(800 <= total <= 4000, f"{name} {total} tris outside 800-4000")
+        mats = [m["name"] for m in g.doc.get("materials", [])]
+        r.check(mats == ["models/v_staff"], f"{name} materials {mats}")
+        check_animations(r, g, {"idle": 2.0, "cast": 0.35, "draw": 0.5, "inspect": 2.0})
+        gq = p.with_suffix(".gqc")
+        if r.check(gq.exists(), f"{name}.gqc missing"):
+            check_gqc(r, gq, g)
     # --- props
     for prop, lo, hi in (("crate", 12, 50), ("torch", 12, 1500)):
         p = root / "props" / f"{prop}.gltf"

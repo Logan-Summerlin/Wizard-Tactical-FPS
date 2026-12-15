@@ -510,6 +510,148 @@ def world_item_pickup(rng, sr, variant):
 
 
 # ===========================================================================
+# arsenal (MVP M2; temporary sounds until Phase 3)
+# ===========================================================================
+
+def player_spawn(rng, sr, variant):
+    n = _n(sr, 0.9)
+    t = D.tvec(n, sr)
+    shimmer = D.fft_band(rng.standard_normal(n), sr, 2500, 9000)
+    shimmer *= D.env_points([(0, 0), (0.08, 1.0), (0.9, 0.0)], sr, n, 1.6) * 0.4
+    rise = np.sin(2 * np.pi * np.cumsum(330 + 330 * np.clip(t / 0.4, 0, 1)) / sr)
+    rise *= D.env_points([(0, 0), (0.05, 0.7), (0.5, 0.4), (0.9, 0.0)], sr, n)
+    x = shimmer + rise * 0.5 + _fm_bell(sr, n, 880.0, 0.35, 0.3, 0.4)
+    return D.fade_edges(x, sr, fade_out=0.05)
+
+
+def _arcane_zap(rng, sr, n, f0, f1, tau, index):
+    t = D.tvec(n, sr)
+    f = f1 + (f0 - f1) * np.exp(-t / tau)
+    mod = np.sin(2 * np.pi * np.cumsum(f * 2.01) / sr)
+    return np.sin(2 * np.pi * np.cumsum(f) / sr + index * np.exp(-t / (tau * 2)) * mod)
+
+
+def hex_cast(rng, sr, variant):
+    n = _n(sr, 0.4)
+    zap = _arcane_zap(rng, sr, n, 1400, 380, 0.04, 4.0) * D.exp_env(sr, n, 0.002, 0.08)
+    hiss = D.biquad(rng.standard_normal(n), "bandpass", 3200, sr, 1.2) * D.exp_env(sr, n, 0.001, 0.05)
+    x = zap * 0.8 + hiss * 0.6 + _click(rng, sr, n, 0.0, 2200, 0.9, 0.002, 0.7)
+    return D.fade_edges(D.soft_clip(x, 1.3), sr, fade_out=0.04)
+
+
+def warden_cast(rng, sr, variant):
+    n = _n(sr, 0.5)
+    zap = _arcane_zap(rng, sr, n, 900, 260, 0.05, 3.0) * D.exp_env(sr, n, 0.002, 0.1)
+    x = zap * 0.8 + _thump(sr, n, 0.0, 180, 90, 0.06, 0.6)
+    x += _fm_bell(sr, n, 620.0, 0.0, 0.12, 0.25)
+    return D.fade_edges(D.soft_clip(x, 1.3), sr, fade_out=0.05)
+
+
+def darts_cast(rng, sr, variant):
+    n = _n(sr, 0.3)
+    x = np.zeros(n)
+    for k in range(3):
+        t0 = 0.015 * k
+        x += _click(rng, sr, n, t0, 4200 - 600 * k, 1.5, 0.003, 0.7)
+        m = n - _n(sr, t0)
+        zip_ = D.biquad(rng.standard_normal(m), "bandpass", 2600 + 500 * k, sr, 3.0)
+        D.place(x, zip_ * D.exp_env(sr, m, 0.001, 0.04) * 0.5, _n(sr, t0))
+    return D.fade_edges(D.soft_clip(x, 1.2), sr, fade_out=0.03)
+
+
+def crossbow_cast(rng, sr, variant):
+    n = _n(sr, 0.35)
+    thunk = _thump(sr, n, 0.0, 240, 120, 0.03, 0.8)
+    string = D.damped_sine(180, 0.06, sr, n) * 0.4
+    x = thunk + string + _click(rng, sr, n, 0.0, 1800, 0.8, 0.002, 0.9)
+    return D.fade_edges(x, sr, fade_out=0.03)
+
+
+def frost_cast(rng, sr, variant):
+    n = _n(sr, 0.45)
+    t = D.tvec(n, sr)
+    crackle = _crackles(rng, sr, n, 140, 0.0, 0.25, 3000, 11000, 0.0015, 0.7)
+    breath = D.svf(rng.standard_normal(n), 2000 + 3000 * np.exp(-t / 0.1), sr, 1.0, "band")
+    breath *= D.exp_env(sr, n, 0.005, 0.12)
+    x = crackle + breath * 0.7 + _fm_bell(sr, n, 1760.0, 0.0, 0.08, 0.2)
+    return D.fade_edges(D.soft_clip(x, 1.2), sr, fade_out=0.04)
+
+
+def censer_cast(rng, sr, variant):
+    n = _n(sr, 0.7)
+    t = D.tvec(n, sr)
+    chain = _crackles(rng, sr, n, 40, 0.0, 0.2, 2500, 8000, 0.002, 0.5)
+    swing = D.svf(rng.standard_normal(n), 300 + 900 * np.sin(np.pi * np.clip(t / 0.5, 0, 1)), sr, 1.2, "band")
+    swing *= D.env_points([(0, 0), (0.15, 1.0), (0.6, 0.0)], sr, n)
+    x = chain + swing + _thump(sr, n, 0.05, 140, 60, 0.1, 0.6)
+    return D.fade_edges(D.soft_clip(x, 1.3), sr, fade_out=0.05)
+
+
+def gale_cast(rng, sr, variant):
+    n = _n(sr, 0.6)
+    t = D.tvec(n, sr)
+    fc = 500 + 2500 * D.env_points([(0, 0), (0.1, 1.0), (0.6, 0.2)], sr, n)
+    gust = D.svf(rng.standard_normal(n), fc, sr, 0.9, "band")
+    gust *= D.env_points([(0, 0), (0.03, 1.0), (0.2, 0.6), (0.6, 0.0)], sr, n, 1.4)
+    rumble = D.padded_fft_band(rng.standard_normal(n), sr, 40, 260) * D.exp_env(sr, n, 0.01, 0.15)
+    x = gust * 1.2 + rumble * 0.6
+    return D.fade_edges(D.soft_clip(x, 1.3), sr, fade_out=0.05)
+
+
+def bow_release(rng, sr, variant):
+    n = _n(sr, 0.4)
+    twang = D.damped_sine(110, 0.09, sr, n, chirp=-0.2) + D.damped_sine(220, 0.05, sr, n) * 0.4
+    swish = D.biquad(rng.standard_normal(n), "bandpass", 1800, sr, 1.5) * D.exp_env(sr, n, 0.004, 0.05)
+    x = twang * 0.8 + swish * 0.5 + _click(rng, sr, n, 0.0, 1200, 0.9, 0.002, 0.5)
+    return D.fade_edges(x, sr, fade_out=0.04)
+
+
+def lancet_cast(rng, sr, variant):
+    n = _n(sr, 0.5)
+    t = D.tvec(n, sr)
+    crack = D.biquad(rng.standard_normal(n) * D.exp_env(sr, n, 0.0002, 0.004), "highpass", 2500, sr) * 1.5
+    beam = _arcane_zap(rng, sr, n, 2600, 700, 0.02, 6.0) * D.exp_env(sr, n, 0.001, 0.07)
+    ring = np.sin(2 * np.pi * 2100 * t) * D.exp_env(sr, n, 0.001, 0.15) * 0.2
+    x = crack + beam * 0.7 + ring
+    return D.fade_edges(D.soft_clip(x, 1.4), sr, fade_out=0.05)
+
+
+def lancet_cast_far(rng, sr, variant):
+    n = _n(sr, 1.2)
+    x = D.brown(rng, n, sr, 40, 900) * D.env_points([(0, 0), (0.01, 1.0), (0.1, 0.4), (1.2, 0.0)], sr, n)
+    x += D.padded_fft_band(rng.standard_normal(n) * D.exp_env(sr, n, 0.001, 0.02), sr, 200, 2000) * 0.5
+    return D.fade_edges(D.soft_clip(x, 1.3), sr, fade_out=0.15)
+
+
+def chain_loop(rng, sr, variant):
+    n = _n(sr, 1.0)
+    sizzle = D.fft_band(D.white(rng, n), sr, 2500, 9000) * _periodic_mod(rng, n, (7, 13, 31), 0.6)
+    t = np.arange(n) / sr
+    hum = np.sign(np.sin(2 * np.pi * 120 * t)) * 0.25 + np.sin(2 * np.pi * 240 * t) * 0.2
+    hum = D.fft_band(hum, sr, 100, 3000)
+    crack = _crackles(rng, sr, n, 25, 0.0, 1.0, 1500, 9000, 0.002, 0.8, circular=True)
+    return sizzle * 0.6 + hum + crack
+
+
+def void_cast(rng, sr, variant):
+    n = _n(sr, 0.9)
+    t = D.tvec(n, sr)
+    boom = _thump(sr, n, 0.0, 120, 35, 0.2, 1.0)
+    suck = D.svf(rng.standard_normal(n), 3000 * np.exp(-t / 0.15) + 150, sr, 1.5, "band")
+    suck *= D.env_points([(0, 1.0), (0.4, 0.3), (0.9, 0.0)], sr, n)
+    tone = _arcane_zap(rng, sr, n, 300, 55, 0.12, 5.0) * D.exp_env(sr, n, 0.002, 0.25)
+    x = boom + suck * 0.6 + tone * 0.7
+    return D.fade_edges(D.soft_clip(x, 1.5), sr, fade_out=0.08)
+
+
+def void_cast_far(rng, sr, variant):
+    n = _n(sr, 1.8)
+    x = D.brown(rng, n, sr, 25, 400) * D.env_points([(0, 0), (0.02, 1.0), (0.2, 0.5), (1.8, 0.0)], sr, n)
+    x += _thump(sr, n, 0.0, 70, 30, 0.4, 0.7)
+    return D.fade_edges(D.soft_clip(x, 1.4), sr, fade_out=0.2)
+
+
+# ===========================================================================
 # registry
 # ===========================================================================
 
@@ -553,6 +695,20 @@ SOUNDS = [
     S("objective/erupt", SR, False, 4000, "world", 10, -8.0, objective_erupt),
     S("objective/seed_pickup", SR, False, 0, "ui", 10, -16.0, objective_seed_pickup),
     S("world/item_pickup", SR, False, 800, "world", 6, -18.0, world_item_pickup),
+    S("player/spawn", SR, False, 900, "world", 6, -18.0, player_spawn),
+    S("spells/hex_cast", SR, False, 2000, "spell", 9, -12.0, hex_cast),
+    S("spells/warden_cast", SR, False, 1800, "spell", 9, -12.0, warden_cast),
+    S("spells/darts_cast", SR, False, 2000, "spell", 9, -12.0, darts_cast),
+    S("spells/crossbow_cast", SR, False, 400, "spell", 8, -14.0, crossbow_cast),
+    S("spells/frost_cast", SR, False, 2200, "spell", 9, -12.0, frost_cast),
+    S("spells/censer_cast", SR, False, 2400, "spell", 9, -12.0, censer_cast),
+    S("spells/gale_cast", SR, False, 2400, "spell", 9, -11.0, gale_cast),
+    S("spells/bow_release", SR, False, 1800, "spell", 9, -13.0, bow_release),
+    S("spells/lancet_cast", SR, False, 2000, "spell", 9, -11.0, lancet_cast),
+    S("spells/lancet_cast_far", SR, False, 4000, "spell", 8, -15.0, lancet_cast_far),
+    S("spells/chain_loop", SR, True, 1500, "spell", 7, -18.0, chain_loop),
+    S("spells/void_cast", SR, False, 3000, "spell", 9, -10.0, void_cast),
+    S("spells/void_cast_far", SR, False, 5000, "spell", 8, -14.0, void_cast_far),
 ]
 
 

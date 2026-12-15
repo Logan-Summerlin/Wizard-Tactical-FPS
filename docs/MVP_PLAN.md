@@ -409,54 +409,77 @@ the packaged smoke test passes in CI.
 
 ### M2 — Combat: 12 items (L)
 
-* Runtime item table and definition files for all 12 items, Ward, Ward + Hood,
-  Sealing Sigil (§4.1).
-* New primitives: draw resource, zoom action, per-charge recharge, penetration
+* ✅ Runtime item table and definition files for all 12 items, Ward, Ward + Hood,
+  Sealing Sigil (§4.1; `content/defs/items.gdf`, `game/shared/items.h`,
+  `spell_defs.h`).
+* ✅ New primitives: draw resource, zoom action, per-charge recharge, penetration
   through materials (§9.9), the statuses Chill, Burn, Shock (aim punch),
-  knockback.
-* Spread per movement state and Arcane Drift patterns for every item
-  (D-14, D-19); view punch.
-* `drop` and pick-up of primaries and wands.
-* `defc` typed checks for item, effect and material files; definition reload
-  in a running game (with `sv_cheats 1`).
-* Viewmodels, effects and sounds per item (temporary art that meets §4.6;
-  final art is Phase 3).
-* Tests: damage and TTK against [ttk-tables.md](design/ttk-tables.md),
-  spread and drift goldens, penetration cases, replay scenarios per item,
-  fuzz corpus entries for the new definition keys.
+  knockback ([spells.md](design/spells.md) 3–5).
+* ✅ Spread per movement state and Arcane Drift patterns for every item
+  (D-14 with its +0.5 u/s tolerance, D-19); view punch.
+* ✅ `drop` and pick-up of primaries and wands (and the Rift Seed;
+  [game.md](design/game.md) 8).
+* ✅ `defc` typed checks for item, effect and material files (`defc defs`,
+  `content/defs/defschema.gdf`, run by `dev.py validate`;
+  [entity-schema.md](design/entity-schema.md) 7); definition reload in a
+  running game (`reload_defs`, with `sv_cheats 1`).
+* ✅ Viewmodels, effects and sounds per item (temporary art that meets §4.6;
+  final art is Phase 3): every item has its own viewmodel (the staff's arm
+  and clips holding the item), cast effects and cast sounds (far layers for
+  the Lancet, the Void Lance and the Stormcaller), the zoom glint.
+* ✅ Tests: damage and TTK against [ttk-tables.md](design/ttk-tables.md)
+  (`ttk_test.cpp`: every row of §3–5, three ward states), spread and drift
+  goldens (`spread_drift_test.cpp`, `tests/golden/spells/spread_drift.golden`),
+  penetration cases (`trace_test.cpp`, `defs_test.cpp`), the `arsenal` replay
+  scenario (every item given, cast, zoomed and drawn), fuzz targets and corpus
+  for the new definition keys (`itemdefs_fuzz`).
 
 **Exit:** every item can be equipped in the sandbox (a cheat-protected
 `give <item>` command is added for this and for the render and replay tests)
-and matches its TTK table; replay goldens pass.
+and matches its TTK table; replay goldens pass. **Met** on the Linux
+container (GCC; the Clang, sanitizer and MSVC runs are in the status report).
 
 ### M3 — The Sunder loop and HUD v1 (L)
 
-* `GameMode::Sunder` rules module in `game/server`, data from `modes.gdf` and
+* ✅ `GameMode::Sunder` rules module in `game/server`, data from `modes.gdf` and
   `economy.gdf`: warmup, freeze and buy time, live, plant, Rift timer, Seal
   with the 50% checkpoint, round end, halftime swap with economy reset,
   overtime MR3, match end. The tick order of
-  [sunder-rules.md](design/sunder-rules.md).
-* Economy: start gold, win and loss ladder, kill rewards per item, plant and
+  [sunder-rules.md](design/sunder-rules.md). Implementation:
+  [sunder.md](design/sunder.md).
+* ✅ Economy: start gold, win and loss ladder, kill rewards per item, plant and
   Seal rewards, Covenant-planted-and-lost bonus, cap.
-* Rift Seed: random carrier, drop on death, pick-up, glow, plant light and
+* ✅ Rift Seed: random carrier, drop on death, pick-up, glow, plant light and
   pulse.
-* Buy menu (B, number keys in the 1.6 tradition and the mouse), `buy <item>`
-  binds, buy zones and buy time.
-* Dead players spectate living teammates in first person.
-* HUD v1 (§13.1): score, round timer and Rift status, gold, health/ward/hood,
+* ✅ Buy menu (B, number keys in the 1.6 tradition and the mouse), `buy <item>`
+  binds, buy zones and buy time. Utilities are listed but not for sale until
+  M6 (they need the Thrown delivery).
+* ✅ Dead players spectate living teammates in first person.
+* ✅ HUD v1 (§13.1): score, round timer and Rift status, gold, health/ward/hood,
   charges, utility slots, plant and Seal progress bars, directional damage,
   kill feed with icons; radar with teammates, spotted enemies, the seed and
   Nexus outlines; scoreboard (Tab); round-end and halftime banners.
-* Match length from `mp_maxrounds` (appendix A; `modes.gdf` gives the
+* ✅ Match length from `mp_maxrounds` (appendix A; `modes.gdf` gives the
   default): the full MR12 and a short format for playtests (D-22: MR8, first
   to 9).
-* Tests: unit tests for every rule in sunder-rules.md including the
-  same-tick edge cases; replay goldens for plant, eruption, Seal, Seal
-  checkpoint, halftime and overtime; economy unit tests from economy.md's
-  tables.
+* ✅ Tests: unit tests for every rule in sunder-rules.md including the
+  same-tick edge cases (`sunder_rules_test.cpp`, `sunder_world_test.cpp`);
+  replay goldens for plant, eruption, Seal, Seal checkpoint, halftime and
+  overtime (`sunder_plant_eruption`, `sunder_seal`,
+  `sunder_halftime_overtime`); economy unit tests from economy.md's tables.
+* ✅ The playtest package starts a Sunder match (`playtest.cfg`).
 
 **Exit:** a full MR12 match runs to the end with `bot_add` placeholders
-(bots that wander), and a human can buy, plant and Seal.
+(bots that wander), and a human can buy, plant and Seal. **Met** on the
+Linux container: ten wander bots play 24 rounds to a 12–12 draw on
+`ashford_gb` (`mp_overtime_enable 0`; with overtime on, wander bots that
+never plant tie every overtime, as the rules say). A human player's inputs
+buy, plant and Seal in the world tests and the replay scenarios; the buy
+menu, HUD v1, radar, scoreboard and spectating were checked in the running
+client (Xvfb screenshots). A manual plant and Seal by a person at the
+keyboard is left to the first playtest. Not covered: timeouts,
+pauses, abandons and reconnects (sunder-rules.md 9) and `mp_overtime_limit`
+([sunder.md](design/sunder.md) 9).
 
 ### M4 — Menus, settings and match flow (M)
 

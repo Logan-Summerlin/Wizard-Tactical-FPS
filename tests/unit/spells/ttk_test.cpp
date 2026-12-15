@@ -71,8 +71,8 @@ u32 first_number(const std::string& cell) {
 
 // "1 blast (5/8 pellets)" -> 5; otherwise the leading count.
 u32 expected_count(const std::string& cell) {
-    const size_t paren = cell.find("(");
-    if (cell.rfind("1 blast", 0) == 0 && paren != std::string::npos) return first_number(cell.substr(paren + 1));
+    const size_t paren = cell.find('(');
+    if (cell.starts_with("1 blast") && paren != std::string::npos) return first_number(cell.substr(paren + 1));
     return first_number(cell);
 }
 
