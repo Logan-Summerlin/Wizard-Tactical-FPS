@@ -11,6 +11,10 @@ binary files compiled with the project's own tools from a build directory:
     modelc  -> gmdl seeds         grimc  -> gbsp seeds (bridge, needs ericw-tools)
     grimc bridge --keep -> the intermediate BSP2 files for grimc_bsp2
 
+The game protocol targets (netproto, snapshot, usercmd, demo) build their
+seeds with the game's real encoders: their own fuzz binary in --build writes
+them when run with GRIM_FUZZ_WRITE_SEEDS=<dir> (tests/fuzz/game_fuzz_common.h).
+
 Usage:
     python3 tests/fuzz/make_seeds.py --build build/dev [--only gdf,gpk] [--ericw DIR]
            [--out tests/fuzz/corpus] [--list]
@@ -45,7 +49,9 @@ TARGETS = [
     "gdf", "cmd", "console", "cmdline", "cvar", "bitstream", "string_util",
     "gpk", "gbsp", "entities", "gmdl", "net", "gtex", "image", "sound",
     "grimc_map", "grimc_bsp2", "modelc_gqc", "texc_info",
+    "netproto", "snapshot", "usercmd", "demo",
 ]
+GAME_TARGETS = ("netproto", "snapshot", "usercmd", "demo")
 
 
 class Seeds:
@@ -343,6 +349,20 @@ def gen_net(s: Seeds) -> None:
     s.put("net", "raw_hello", b"localhost\n" + u8(0) + u8(0) + chunk8(raw) + u8(12) + u8(0) + u8(11) + u32(2) + chunk8("t"))
 
 
+def gen_game(s: Seeds, target: str) -> None:
+    """Seeds of a game protocol target: written by its own fuzz binary (real encoders)."""
+    exe = s.tool(f"grim_fuzz_{target}")
+    if exe is None:
+        s.skip(target, f"grim_fuzz_{target} not built in --build")
+        return
+    out = s.tmp / f"game_{target}"
+    out.mkdir()
+    env = dict(os.environ, GRIM_FUZZ_WRITE_SEEDS=str(out))
+    subprocess.run([str(exe), str(out)], check=True, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    for f in sorted(out.iterdir()):
+        s.put(target, f.name, f.read_bytes())
+
+
 # ---------------------------------------------------------------------------
 # Tool-compiled binary seeds
 # ---------------------------------------------------------------------------
@@ -613,7 +633,7 @@ def gen_gmdl(s: Seeds) -> None:
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--build", help="build directory with pakc/texc/modelc/grimc in bin/")
+    ap.add_argument("--build", help="build directory with pakc/texc/modelc/grimc (and grim_fuzz_*) in bin/")
     ap.add_argument("--out", default=str(ROOT / "tests" / "fuzz" / "corpus"), help="corpus root")
     ap.add_argument("--only", default="", help="comma-separated targets (default: all)")
     ap.add_argument("--ericw", default=str(ROOT / "tools" / "bin" / "ericw-tools"), help="ericw-tools directory")
@@ -642,6 +662,9 @@ def main(argv: list[str]) -> int:
         for t, fn in simple.items():
             if t in targets:
                 fn(s)
+        for t in GAME_TARGETS:
+            if t in targets:
+                gen_game(s, t)
         if "gtex" in targets or "texc_info" in targets:
             gen_gtex(s)
         if "grimc_map" in targets:

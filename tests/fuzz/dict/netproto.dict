@@ -1,0 +1,7 @@
+# Game protocol (game/shared/net_protocol.h): message ids, protocol version, map name.
+"\x01"
+"\x02"
+"\x10"
+"\x11"
+"\x01\x00\x50\x53"
+"ashford_gb"
