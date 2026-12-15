@@ -31,6 +31,7 @@ for the Phase 0 gate** (§19.1, "all ADRs signed").
 | [0014](ADR-0014-quality-gates.md) | Quality gates, change control and the Definition of Done | Accepted | 2026-12-15 |
 | [0015](ADR-0015-vcpkg-dependencies.md) | Third-party dependencies through vcpkg instead of vendoring (supersedes the vendoring part of 0012) | Accepted | 2026-12-15 |
 | [0016](ADR-0016-general-purpose-engine.md) | Grow Grimoire into a general-purpose engine incrementally: project manifests, typed entity schemas, an engine-only example project | Accepted | 2026-12-15 |
+| [0017](ADR-0017-coding-guide.md) | One coding guide for the repository, adapted from a general C++20 guide and kept by tools (function size, naming, macros, headers) | Accepted | 2026-12-15 |
 
 Design-level decisions that are not architectural (rules, balance, business)
 are tracked in [docs/design/open-decisions.md](../design/open-decisions.md).

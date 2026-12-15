@@ -17,6 +17,22 @@ server with prediction, HUD, Fireball and Stormcaller, bots, demos and
 `timedemo`). Gate measurements on the hardware lab are still to come. The
 newest report is in [docs/status/](docs/status/).
 
+## New to the code?
+
+1. Build and run it: [BUILDING.md](BUILDING.md).
+2. Read sections 1 to 3 of the [coding guide](docs/design/coding-guide.md):
+   what matters most, how to find your way, and how code is kept simple here.
+3. Skim [architecture.md](docs/design/architecture.md) §1 and §2 for the
+   layout and which module may use which.
+4. Look up words you do not know in the [glossary](docs/glossary.md).
+
+A first change usually goes like this: find the module in the table of
+[CLAUDE.md](CLAUDE.md#where-things-are), read the comment at the top of its
+header and its design document, find its tests in `tests/unit/<module>/`,
+write a failing test, make it pass, then run `python3 tools/dev.py test` and
+`python3 tools/dev.py lint`. The full list of what "finished" means is the
+Definition of Done in [quality.md](docs/design/quality.md).
+
 ## Building
 
 See **[BUILDING.md](BUILDING.md)** (requirements, presets, content, running the

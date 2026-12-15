@@ -732,7 +732,7 @@
         "**/*.inl"
       ],
       "regex": "^using\\s+namespace\\b[^;]*;",
-      "why": "a header never opens a whole namespace for every file that includes it (coding-guide.md section 7): name what the header uses inside its own namespace ('using grim::Vec3;') or qualify the names. A using-directive inside a function body, and in a .cpp file, is fine."
+      "why": "a header never opens a whole namespace for every file that includes it (coding-guide.md section 6): name what the header uses inside its own namespace ('using grim::Vec3;') or qualify the names. A using-directive inside a function body, and in a .cpp file, is fine."
     },
     {
       "id": "shared-no-cvars",
