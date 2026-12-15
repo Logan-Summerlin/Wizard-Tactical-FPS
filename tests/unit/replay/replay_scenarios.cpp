@@ -928,6 +928,145 @@ private:
     bool ash_won_ = false;
 };
 
+// =====================================================================================================
+// (g) arsenal (MVP M2): every held item of content/defs/items.gdf, given with the cheat `give` and
+//     cast at training dummies: hitscan, projectiles, bursts, cones, draws, zoom, melee.
+// =====================================================================================================
+
+// content/defs/items.gdf, read once (the scenario replays the real definitions).
+const std::string& content_items_text() {
+    static const std::string text = [] {
+        std::string out;
+        std::FILE* f = std::fopen(grim_test::source_path("content/defs/items.gdf").c_str(), "rb");
+        REQUIRE(f);
+        char buf[4096];
+        for (size_t n; (n = std::fread(buf, 1, sizeof(buf), f)) > 0;) out.append(buf, n);
+        std::fclose(f);
+        return out;
+    }();
+    return text;
+}
+
+const game::ItemTable& content_items() {
+    static const game::ItemTable* table = [] {
+        auto* t = new game::ItemTable;  // process lifetime (the scenario's worlds borrow it)
+        REQUIRE(t->load_gdf(content_items_text(), "items.gdf").ok());
+        return t;
+    }();
+    return *table;
+}
+
+std::string_view arsenal_spell_defs() { return content_items_text(); }
+
+game::GameWorldConfig arsenal_config() {
+    game::GameWorldConfig cfg;
+    cfg.items = &content_items();
+    cfg.rules.cheats = 1;  // `give`
+    return cfg;
+}
+
+std::vector<u8> arsenal_map() {
+    MapBuilder b("replay: arsenal");
+    b.room(Vec3(-768, -512, 0), Vec3(768, 512, 384));
+    b.spawn(Vec3(-400, 0, 40), 0.0f);   // the caster (inside the Gale Staff's 450 u cone)
+    b.spawn(Vec3(-36, 300, 40), 0.0f);  // the blade, at melee reach of dummy 1
+    auto dummy = [&](Vec3 o, int ward) {
+        b.entity(K::kv("classname", "info_target_dummy") + K::kv("origin", K::vec(o)) + K::kv("angle", "180") +
+                 K::kv("ward", std::to_string(ward)) + K::kv("respawn", "0.5"));
+    };
+    dummy(Vec3(0, 0, 40), 1);    // 0: the caster's target (ward)
+    dummy(Vec3(0, 300, 40), 0);  // 1: the blade's target
+    return b.build("replay_arsenal");
+}
+
+constexpr u32 kArsenalStart = 16;
+constexpr u32 kArsenalSlot = 60;  // ticks per item: give, deploy, cast
+
+class ArsenalDriver final : public Driver {
+public:
+    void start(GameWorld& w) override {
+        REQUIRE(w.add_player("caster", game::kTeamNone, false) == 0);
+        REQUIRE(w.add_player("blade", game::kTeamNone, false) == 1);
+        caster_.slot = 0;
+        blade_.slot = 1;
+        items_ = &w.items();
+        const game::ItemTable& items = w.items();
+        for (u32 i = 0; i < items.count(); ++i) {
+            const game::ItemSlot s = items.at(i).slot;
+            if (s == game::ItemSlot::Melee && melee_count_ < 4) melee_[melee_count_++] = static_cast<u16>(i);
+            if ((s == game::ItemSlot::Primary || s == game::ItemSlot::Secondary) && ranged_count_ < 24) {
+                ranged_[ranged_count_++] = static_cast<u16>(i);
+            }
+        }
+    }
+    void inputs(GameWorld& w) override {
+        const u32 t = w.tick();
+        caster_.send(w, item_cmd(w, 0, ranged_, ranged_count_, Vec3(0, 0, 54), t));
+        blade_.send(w, item_cmd(w, 1, melee_, melee_count_, Vec3(0, 300, 54), t));
+    }
+    void observe(const GameWorld& w) override {
+        for (const GameEvent& e : w.events()) {
+            if (e.type != GameEventType::DamageTaken || e.id == 0 || e.id > 64) continue;
+            hit_items_ |= u64{1} << (e.id - 1u);
+        }
+    }
+    void coverage(std::vector<Coverage>& out) const override {
+        std::string missed;
+        auto hits = [&](const u16* list, u32 count) {
+            u32 n = 0;
+            for (u32 i = 0; i < count; ++i) {
+                const bool hit = ((hit_items_ >> list[i]) & 1u) != 0;
+                n += hit ? 1u : 0u;
+                if (!hit && items_) missed += " " + std::string(items_->at(list[i]).name.view());
+            }
+            return n;
+        };
+        const u32 ranged = hits(ranged_, ranged_count_);
+        const u32 melee = hits(melee_, melee_count_);
+        // Chain Lightning's beam is not executable before Phase 2: every other held item must hit.
+        out.push_back({"every executable focus and wand hits a dummy",
+                       ranged + 1 >= ranged_count_ && ranged_count_ >= 12,
+                       fmt("%u of %u items hit; missed:%s", ranged, ranged_count_, missed.c_str())});
+        out.push_back({"both melee items hit", melee == melee_count_ && melee_count_ == 2,
+                       fmt("%u of %u items hit", melee, melee_count_)});
+    }
+
+private:
+    // Item k of `list` from tick start + k * slot: give it, wait for the deploy, then cast at `aim`
+    // (taps; a draw is held and released).
+    UserCmd item_cmd(GameWorld& w, i32 slot, const u16* list, u32 count, Vec3 aim, u32 t) {
+        if (t < kArsenalStart) return cmd(0.0f);
+        const u32 k = (t - kArsenalStart) / kArsenalSlot;
+        const u32 phase = (t - kArsenalStart) % kArsenalSlot;
+        if (k >= count) return cmd(0.0f);
+        const u16 item = list[k];
+        if (phase == 0) w.player_action(static_cast<u32>(slot), game::PlayerAction::Give, static_cast<u16>(item + 1u));
+        const Vec3 eye = eye_of(w, slot);
+        UserCmd c = cmd(aim_yaw(eye, aim), aim_pitch(eye, aim));
+        if (phase < 33) return c;  // the deploy (0.5 s)
+        const game::SpellWorld* sw = game::sv_spell_world(w);
+        const game::ItemSpellDef* def = sw ? sw->spells.item(item) : nullptr;
+        const bool draw = def && def->cast[0].draw.time > 0.0f;
+        const bool zoom = def && def->cast[1].zoom.count > 0;
+        if (zoom && phase < 35) {
+            if (phase == 33) c.buttons = game::kButtonAlt;  // zoom in first (the Void Lance is accurate zoomed)
+            return c;
+        }
+        const bool press = draw ? phase < kArsenalSlot - 2 : (phase % 6) < 3;
+        if (press) c.buttons = game::kButtonCast;
+        c.fire_fraction = static_cast<u8>((t * 53u) & 0xFF);
+        return c;
+    }
+
+    Pad caster_, blade_;
+    u16 ranged_[24] = {};
+    u16 melee_[4] = {};
+    u32 ranged_count_ = 0;
+    u32 melee_count_ = 0;
+    u64 hit_items_ = 0;
+    const game::ItemTable* items_ = nullptr;
+};
+
 template <typename T>
 std::unique_ptr<Driver> make() {
     return std::make_unique<T>();
@@ -961,11 +1100,22 @@ const std::vector<Scenario>& scenarios() {
         {"sunder_halftime_overtime", "replay_sunder",
          "Sunder: eliminations, halftime side swap and economy reset, overtime (MR1), match end, a new match", 320,
          sunder_map, make<SunderFlowDriver>, flow_config},
+        {"arsenal", "replay_arsenal",
+         "every held item of items.gdf given and cast at dummies: hitscan, projectiles, bursts, cones, draws, melee",
+         880, arsenal_map, make<ArsenalDriver>, arsenal_config, arsenal_spell_defs},
     };
     return list;
 }
 
 game::GameWorldConfig scenario_config(const Scenario& s) { return s.config ? s.config() : game::GameWorldConfig(); }
+
+ScenarioDefinitions::ScenarioDefinitions(const Scenario& s) : active_(s.spell_defs != nullptr) {
+    if (active_) game::sv_spells_set_definitions_override(s.spell_defs());
+}
+
+ScenarioDefinitions::~ScenarioDefinitions() {
+    if (active_) game::sv_spells_set_definitions_override(game::SpellTable::builtin_gdf());
+}
 
 const Scenario* find_scenario(const std::string& name) {
     for (const Scenario& s : scenarios()) {

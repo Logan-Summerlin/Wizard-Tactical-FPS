@@ -1,0 +1,3 @@
+item x { slot primary primary_cast { delivery projectile draw_time 0.2 min_draw 0.9 }
+    alt_cast { action zoom zoom_levels [ ] } }
+item x { slot secondary alt_cast { action fly zoom_levels [ nan 0 -1 ] } }

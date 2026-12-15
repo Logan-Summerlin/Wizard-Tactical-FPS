@@ -642,3 +642,25 @@ TEST_CASE("sunder world: identical inputs give identical states (the module is d
     }
     CHECK(hashes[0] == hashes[1]);
 }
+
+TEST_CASE(
+    "definition reload (reload_defs): new numbers apply to the running world; a syntax error keeps the built-ins") {
+    Sim sim;
+    const u32 fireball = static_cast<u32>(sim.item("fireball_staff") - 1u);
+    const SpellWorld* sw = sv_spell_world(*sim.w);
+    REQUIRE(sw);
+    REQUIRE(sw->spells.item(fireball));
+    CHECK(sw->spells.item(fireball)->cast[0].damage == doctest::Approx(65.0f));
+    std::string tuned = sim.defs;
+    const size_t at = tuned.find("direct_damage   65");
+    REQUIRE(at != std::string::npos);
+    tuned.replace(at, 18, "direct_damage   70");
+    CHECK(sv_spells_reload(*sim.w, tuned, "items.gdf (tuned)"));
+    CHECK(sv_spell_world(*sim.w)->spells.item(fireball)->cast[0].damage == doctest::Approx(70.0f));
+    // The world keeps running with the new numbers.
+    sim.step(10);
+    CHECK_FALSE(sv_spells_reload(*sim.w, "item fireball_staff { primary_cast { ", "broken.gdf"));
+    REQUIRE(sv_spell_world(*sim.w)->spells.item(fireball));
+    CHECK(sv_spell_world(*sim.w)->spells.item(fireball)->cast[0].damage == doctest::Approx(65.0f));  // built-in
+    sim.step(10);
+}

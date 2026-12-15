@@ -49,7 +49,7 @@ TARGETS = [
     "gdf", "cmd", "console", "cmdline", "cvar", "bitstream", "string_util", "project",
     "gpk", "gbsp", "entities", "entity_schema", "gmdl", "net", "gtex", "image", "sound",
     "grimc_map", "grimc_bsp2", "modelc_gqc", "texc_info",
-    "netproto", "snapshot", "usercmd", "demo",
+    "netproto", "snapshot", "usercmd", "demo", "itemdefs", "sunder_hud",
 ]
 GAME_TARGETS = ("netproto", "snapshot", "usercmd", "demo")
 
@@ -145,6 +145,58 @@ def gen_gdf(s: Seeds) -> None:
         s.put("gdf", "sounds.gdf", snd.read_bytes())
     for name, text in GDF_SNIPPETS.items():
         s.put("gdf", name, text)
+
+
+# Item definitions with the MVP M2/M3 keys (itemdefs): draws, zoom, economy, objective.
+ITEMDEFS_SNIPPETS = {
+    "draw_zoom": """item bow { slot primary side both cost 1700 kill_reward 300 move_speed 230
+    resource { type charges charges 1 reserve 20 recharge_time 0.6 }
+    primary_cast { delivery projectile interval 1.15 draw_time 0.55 min_draw 0.3 speed 5500
+        speed_min_draw 2500 gravity 0.35 damage 88 damage_min_draw 45 headshot_mult 4 ward_pen 0.85
+        spread { stand 0.1 crouch 0.1 walk 2 run 6 air 10 } }
+    alt_cast { action zoom zoom_levels [ 2.0 ] glint false }
+}
+""",
+    "lance": """item lance { slot primary side both cost 4750 kill_reward 100 move_speed 200 move_speed_zoomed 150
+    resource { type charges charges 5 reserve 30 recharge_time 3.6 }
+    primary_cast { delivery hitscan interval 1.5 damage 115 headshot_mult 4 ward_pen 0.975 penetration 3
+        spread { stand 4 crouch 3.5 walk 6 run 10 air 18 }
+        spread_zoomed { stand 0 crouch 0 walk 0.6 run 5 air 15 } }
+    alt_cast { action zoom zoom_levels [ 2.5 6.0 9.0 12.0 ] glint true }
+}
+""",
+    "economy": """item ward_hood { slot equipment side both cost 1000 upgrade_cost 350 ward_points 100 }
+item sigil { slot equipment side wardens cost 400 seal_time 5.0 }
+item scroll { slot utility side both cost 300 max_carry 2 }
+item rift_seed { slot objective side covenant cost 0 move_speed 250 droppable true }
+item bad { slot nowhere side nobody cost -5 max_carry 0 upgrade_cost 99999999 kill_reward -1 seal_time -3 }
+""",
+    "bad_draw": """item x { slot primary primary_cast { delivery projectile draw_time 0.2 min_draw 0.9 }
+    alt_cast { action zoom zoom_levels [ ] } }
+item x { slot secondary alt_cast { action fly zoom_levels [ nan 0 -1 ] } }
+""",
+}
+
+
+def gen_itemdefs(s: Seeds) -> None:
+    s.put("itemdefs", "items.gdf", (ROOT / "content" / "defs" / "items.gdf").read_bytes())
+    for name, text in ITEMDEFS_SNIPPETS.items():
+        s.put("itemdefs", name + ".gdf", text)
+
+
+def gen_sunder_hud(s: Seeds) -> None:
+    # Text form (first byte bit 7 clear): what a server writes, and broken variants.
+    texts = {
+        "live": "3 0 0 0 7 4 2 0 3 0 1234 1300 0 0 0 0 205 0 0 0 0 640 24 0 0",
+        "planted": "4 0 0 1 27 14 12 1 2 0 0 0 9000 66 1 8700 205 3 8800 320 2 640 24 1 0",
+        "matchend": "8 3 1 0 24 13 11 0 4 9999 0 0 0 0 0 0 205 0 0 0 0 640 24 0 1",
+        "garbage": "9 9 9 99999999999 -1 x",
+        "short": "1 2 3",
+    }
+    for name, text in texts.items():
+        s.put("sunder_hud", name, b"\x00" + text.encode())
+    # Round-trip form (bit 7 set): bytes picked into a SunderState.
+    s.put("sunder_hud", "state", bytes([0x80] + list(range(1, 64))))
 
 
 PROJECT_SNIPPETS = {
@@ -715,7 +767,7 @@ def main(argv: list[str]) -> int:
         simple = {"gdf": gen_gdf, "cmd": gen_cmd, "console": gen_console, "cmdline": gen_cmdline, "cvar": gen_cvar,
                   "bitstream": gen_bitstream, "string_util": gen_string_util, "project": gen_project, "entity_schema": gen_entity_schema, "sound": gen_sound,
                   "image": gen_image, "net": gen_net, "modelc_gqc": gen_modelc_gqc, "gpk": gen_gpk,
-                  "gmdl": gen_gmdl}
+                  "gmdl": gen_gmdl, "itemdefs": gen_itemdefs, "sunder_hud": gen_sunder_hud}
         for t, fn in simple.items():
             if t in targets:
                 fn(s)

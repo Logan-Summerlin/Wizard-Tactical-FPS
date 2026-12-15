@@ -98,12 +98,16 @@ class Project:
     fgd: str | None = None          # generated TrenchBroom FGD
     catalogue: str | None = None    # generated Markdown entity catalogue
     maps: tuple[str, ...] = ()
+    def_schema: str | None = None   # typed schema of the definition files (`defc defs`)
+    defs: tuple[str, ...] = ()      # definition files checked against it
 
 
 PROJECTS = (
     Project("spellstrike", "content/game.gdf", "content/defs/entities.gdf",
             fgd="editor/trenchbroom/spellstrike.fgd", catalogue="docs/design/entity-catalogue.md",
-            maps=("content/maps/*.map", "tests/data/maps/*.map", "tests/data/maps/render/*.map")),
+            maps=("content/maps/*.map", "tests/data/maps/*.map", "tests/data/maps/render/*.map"),
+            def_schema="content/defs/defschema.gdf",
+            defs=("content/defs/items.gdf", "content/defs/fx.gdf", "content/defs/materials.gdf")),
     # The engine-only example project (examples/sandbox/README.md).
     Project("sandbox", "examples/sandbox/content/game.gdf", "examples/sandbox/content/defs/entities.gdf",
             fgd="examples/sandbox/editor/sandbox.fgd", maps=("examples/sandbox/content/maps/*.map",)),
@@ -406,6 +410,8 @@ def task_validate(r: Runner, a: argparse.Namespace) -> None:
             r.run(Step(f"{p.id}: FGD", [defc, "fgd", p.schema, "-o", p.fgd] + check))
         if p.catalogue:
             r.run(Step(f"{p.id}: entity catalogue", [defc, "catalogue", p.schema, "-o", p.catalogue] + check))
+        if p.def_schema:
+            r.run(Step(f"{p.id}: definitions", [defc, "defs", p.def_schema, *p.defs, "--werror"]))
         maps = sorted({m.relative_to(ROOT).as_posix() for g in p.maps for m in ROOT.glob(g)})
         r.run(Step(f"{p.id}: map entities", [grimc, "entities", "--schema", p.schema, *maps, "--werror"],
                    skip_reason=None if maps else "no map sources"))

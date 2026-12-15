@@ -49,6 +49,7 @@ struct LiveRun {
 };
 
 LiveRun run_live(const Scenario& s, const std::vector<u8>& map) {
+    const ScenarioDefinitions defs(s);
     auto w = make_world(map, s.map_name, scenario_config(s));
     std::unique_ptr<Driver> driver = s.make_driver();
     driver->start(*w);
@@ -80,6 +81,7 @@ struct Replayed {
 };
 
 void replay(const Scenario& s, const std::vector<u8>& map, const std::vector<u8>& demo, Replayed* out) {
+    const ScenarioDefinitions defs(s);
     const game::GameWorldConfig cfg = scenario_config(s);
     auto w = make_world(map, s.map_name, cfg);
     game::ReplayOptions opt;
@@ -262,6 +264,7 @@ TEST_CASE("replay: sunder_plant_eruption (buy, plant, eruption, next round)") {
     verify_scenario("sunder_plant_eruption");
 }
 TEST_CASE("replay: sunder_seal (Seal, 50% checkpoint, resumed Seal)") { verify_scenario("sunder_seal"); }
+TEST_CASE("replay: arsenal (every held item given and cast)") { verify_scenario("arsenal"); }
 TEST_CASE("replay: sunder_halftime_overtime (halftime, overtime, match end)") {
     verify_scenario("sunder_halftime_overtime");
 }
@@ -284,8 +287,8 @@ TEST_CASE("replay: the golden set stays small (< 1.5 MB) and every scenario has 
     }
     CHECK_FALSE(ec);
     MESSAGE("replay golden set: " << total << " bytes");
-    // 1 MB until MVP M3; the three Sunder scenarios (plant and eruption, Seal, halftime and overtime)
-    // brought the set to about 1.27 MB (tests/golden/replay/README.md).
+    // 1 MB until MVP M2/M3: the arsenal and the three Sunder scenarios brought the set to about
+    // 1.41 MB (tests/golden/replay/README.md).
     CHECK(total < 1536u * 1024u);
 }
 
@@ -305,6 +308,7 @@ TEST_CASE("replay: trace a scenario's live run" * doctest::skip()) {
     const Scenario* s = find_scenario(name);
     REQUIRE(s);
     const std::vector<u8> map = s->build_map();
+    const ScenarioDefinitions defs(*s);
     auto w = make_world(map, s->map_name, scenario_config(*s));
     std::unique_ptr<Driver> driver = s->make_driver();
     driver->start(*w);

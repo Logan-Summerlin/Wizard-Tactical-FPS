@@ -44,6 +44,21 @@ struct Scenario {
     // Sunder scenarios run their mode with short timers. The settings-drift
     // check compares the recording with this, not with GameRules().
     game::GameWorldConfig (*config)() = nullptr;
+    // Spell definitions when not the built-in ones (the arsenal replays content/defs/items.gdf).
+    std::string_view (*spell_defs)() = nullptr;
+};
+
+// Installs the scenario's spell definitions for the worlds loaded during its
+// lifetime (ReplayEnvironment installs the built-in ones).
+class ScenarioDefinitions {
+public:
+    explicit ScenarioDefinitions(const Scenario& s);
+    ~ScenarioDefinitions();
+    ScenarioDefinitions(const ScenarioDefinitions&) = delete;
+    ScenarioDefinitions& operator=(const ScenarioDefinitions&) = delete;
+
+private:
+    bool active_ = false;
 };
 
 const std::vector<Scenario>& scenarios();

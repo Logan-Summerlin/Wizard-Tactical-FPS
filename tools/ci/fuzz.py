@@ -78,7 +78,7 @@ MAX_LEN = {
     "string_util": 4096, "project": 4096, "gpk": 65536, "gbsp": 131072, "entities": 32768, "entity_schema": 65536, "gmdl": 32768, "net": 4096,
     "gtex": 32768, "image": 65536, "sound": 65536, "grimc_map": 32768, "grimc_bsp2": 98304,
     "modelc_gqc": 8192, "texc_info": 32768,
-    "netproto": 16384, "snapshot": 8192, "usercmd": 4096, "demo": 16384,
+    "netproto": 16384, "snapshot": 8192, "usercmd": 4096, "demo": 16384, "itemdefs": 65536, "sunder_hud": 512,
 }
 DEFAULT_MAX_LEN = 16384
 

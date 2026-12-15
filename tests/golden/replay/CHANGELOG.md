@@ -46,7 +46,7 @@ Appended by `tools/ci/replay.py --update --reason`.
 - state dumps gain the records `sunder`, `economy` (per player) and `dropped`,
   written only in GameMode::Sunder or when a dropped item exists, so the
   existing goldens are byte-identical.
-- the golden set budget goes from 1 MB to 1.5 MB (the set is now about 1.27 MB).
+- the golden set budget goes from 1 MB to 1.5 MB (the set was then about 1.27 MB).
 - recorded by: gcc 13.3.0 (build directory `build/linux-gcc`)
 - `tests/golden/replay/sunder_plant_eruption.checkpoints`: new, final hash 0xd0ca8a578aa22072
 - `tests/golden/replay/sunder_seal.checkpoints`: new, final hash 0x4bb51a387cb8929c
@@ -74,3 +74,14 @@ Appended by `tools/ci/replay.py --update --reason`.
 - `tests/golden/replay/sunder_plant_eruption.checkpoints`: final hash 0xd0ca8a578aa22072 -> 0xd0ca8a578aa22072 (unchanged)
 - `tests/golden/replay/sunder_seal.checkpoints`: final hash 0x4bb51a387cb8929c -> 0x4bb51a387cb8929c (unchanged)
 - commit trailer: `Golden-Update: items.gdf gained the Rift Seed (MVP M3): the demos' item data hash changed`; independent review required (README.md)
+
+## 2026-12-15: arsenal replay scenario (MVP M2)
+
+- reason: MVP M2 asks for a replay scenario per item; `arsenal` gives and
+  casts every held item of `content/defs/items.gdf` (hitscan, projectiles,
+  bursts, cones, draws, zoom, melee) at training dummies. Scenarios may now
+  name their own spell definitions (`Scenario::spell_defs`).
+- recorded by: gcc 13.3.0 (build directory `build/linux-gcc`)
+- `tests/golden/replay/arsenal.checkpoints`: new, final hash 0x0ba4582157b192ce
+- the golden set is now about 1.41 MB (budget 1.5 MB).
+- commit trailer: `Golden-Update: MVP M2 arsenal replay scenario (every held item given and cast)`; independent review required (README.md)

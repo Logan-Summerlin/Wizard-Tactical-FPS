@@ -1,0 +1,7 @@
+item bow { slot primary side both cost 1700 kill_reward 300 move_speed 230
+    resource { type charges charges 1 reserve 20 recharge_time 0.6 }
+    primary_cast { delivery projectile interval 1.15 draw_time 0.55 min_draw 0.3 speed 5500
+        speed_min_draw 2500 gravity 0.35 damage 88 damage_min_draw 45 headshot_mult 4 ward_pen 0.85
+        spread { stand 0.1 crouch 0.1 walk 2 run 6 air 10 } }
+    alt_cast { action zoom zoom_levels [ 2.0 ] glint false }
+}

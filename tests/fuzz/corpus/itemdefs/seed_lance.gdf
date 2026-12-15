@@ -1,0 +1,7 @@
+item lance { slot primary side both cost 4750 kill_reward 100 move_speed 200 move_speed_zoomed 150
+    resource { type charges charges 5 reserve 30 recharge_time 3.6 }
+    primary_cast { delivery hitscan interval 1.5 damage 115 headshot_mult 4 ward_pen 0.975 penetration 3
+        spread { stand 4 crouch 3.5 walk 6 run 10 air 18 }
+        spread_zoomed { stand 0 crouch 0 walk 0.6 run 5 air 15 } }
+    alt_cast { action zoom zoom_levels [ 2.5 6.0 9.0 12.0 ] glint true }
+}
