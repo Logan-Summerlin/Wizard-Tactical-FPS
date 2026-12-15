@@ -22,11 +22,15 @@
 #include "game/client/cl_input.h"
 #include "game/client/cl_local.h"
 #include "game/client_net/cl_net.h"
+#include "game/server/sv_cvars.h"
 #include "game/server/sv_main.h"
 #include "game/server/sv_net.h"
 
 namespace game {
 namespace {
+
+// Listen server ticks run per client frame at most (0.125 s of world time).
+constexpr u32 kMaxServerTicksPerFrame = 8;
 
 grim::Cvar cl_name("name", "player", grim::CVAR_ARCHIVE | grim::CVAR_USERINFO, "Player name");
 
@@ -127,6 +131,14 @@ void bind_map(const grim::BspMap& map, const grim::CollisionWorld* collision, u6
     s.input.reset();
 }
 
+}  // namespace
+
+void cl_demo_world_released(const GameWorld& world) {
+    if (cs().bound_map == &world.bsp()) unbind_map();
+}
+
+namespace {
+
 // Config string light styles (switchable lights) into the renderer.
 void apply_light_styles(const ConfigStrings& strings) {
     ClientState& s = cs();
@@ -177,10 +189,14 @@ void disconnect_all(const char* reason) {
     if (s.server && s.listen) s.server->poll_idle();  // deliver the disconnect
     stop_listen_server();
     if (s.enet) {
+        if (s.net) s.net->release_transport();  // it would keep polling the deleted transport
         s.enet->flush();
         s.enet->shutdown();
         grim::mem_delete(s.enet);
         s.enet = nullptr;
+        // Back to local play: the listen server's sv_cheats decides again.
+        grim::cvar_set_replicated_locked(false);
+        grim::cvar_set_cheats_allowed(sv_cheats.b());
     }
     unbind_map();
 }
@@ -268,6 +284,11 @@ void cmd_connect(const grim::CmdArgs& args) {
         s.enet = nullptr;
         return;
     }
+    // Connected to a remote server: replicated cvars (sv_cheats, the move vars) are the server's,
+    // and cheats are off until its rules say otherwise.
+    grim::cvar_set_replicated_locked(true);
+    grim::cvar_set_cheats_allowed(false);
+    freecam_revoke_cheats();
     s.last_server.assign(args.argv(1));
     grim::log_info("connecting to %s ...", args.argv(1));
 }
@@ -362,6 +383,12 @@ bool cl_init(const ClientConfig& config) {
     s.net = grim::mem_new<NetClient>(grim::MemTag::Network);
     if (grim::Status st = s.net->init(net_config()); !st) {
         grim::log_error("client: %s", st.error().message);
+        // Undo what this function set up (cl_shutdown does nothing before initialized).
+        demo_shutdown();
+        view_shutdown();
+        freecam_shutdown();
+        grim::mem_delete(s.net);
+        s.net = nullptr;
         return false;
     }
     s.hub = grim::mem_new<grim::LoopbackHub>(grim::MemTag::Network);
@@ -432,7 +459,13 @@ void cl_update(f64 dt) {
     if (!s.listen && !s.enet) start_listen_server();
 
     // Cheats on a remote server follow the server's rules (a listen server's sv_cheats sets them itself).
-    if (s.enet && s.net->active()) grim::cvar_set_cheats_allowed(s.net->rules().cheats != 0);
+    // Without them, whatever a cheat turned on goes off at once (it could have been enabled in the
+    // same command buffer as a local sv_cheats change, before the server's rules arrived).
+    if (s.enet && s.net->active()) {
+        const bool allowed = s.net->rules().cheats != 0;
+        grim::cvar_set_cheats_allowed(allowed);
+        if (!allowed) freecam_revoke_cheats();
+    }
 
     cl_input_set_enabled(!freecam_active());
     if (s.listen && sv_running()) {
@@ -441,10 +474,12 @@ void cl_update(f64 dt) {
         } else {
             s.server_step.accumulate(dt);
             u32 ticks = 0;
-            while (s.server_step.step() && ticks < 8) {
+            while (ticks < kMaxServerTicksPerFrame && s.server_step.step()) {
                 sv_frame();
                 ++ticks;
             }
+            // Below ~8 FPS the world slows down instead of fast-forwarding a backlog later.
+            if (ticks == kMaxServerTicksPerFrame) s.server_step.drop_whole_steps();
         }
     } else if (s.listen) {
         s.server->poll_idle();

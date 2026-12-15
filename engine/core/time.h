@@ -13,6 +13,8 @@
 // numbers and kTickSeconds.
 #pragma once
 
+#include <cmath>
+
 #include "engine/core/types.h"
 
 namespace grim {
@@ -70,6 +72,17 @@ public:
     f32 alpha() const {
         const f64 a = accumulator_ / step_;
         return static_cast<f32>(a < 0.0 ? 0.0 : (a >= 1.0 ? 0.99999994 : a));
+    }
+
+    // Drops the whole steps still accumulated (keeps the fraction of the next
+    // one): for a caller that caps its ticks per frame, so a slow stretch is
+    // skipped instead of being fast-forwarded later. Returns the steps dropped.
+    u64 drop_whole_steps() {
+        if (!(accumulator_ >= step_)) return 0;
+        const f64 whole = std::floor(accumulator_ / step_);
+        accumulator_ -= whole * step_;
+        if (accumulator_ < 0.0) accumulator_ = 0.0;
+        return static_cast<u64>(whole);
     }
 
     void reset() {

@@ -202,6 +202,13 @@ void NetClient::disconnect(const char* reason) {
     close(kNetGameDisconnectUser, reason ? reason : "disconnect", true);
 }
 
+void NetClient::release_transport() {
+    if (!impl_) return;
+    disconnect("transport released");
+    if (impl_->transport) impl_->transport->flush();
+    impl_->transport = nullptr;
+}
+
 void NetClient::close(u32 reason, const char* text, bool expected) {
     if (state_ == NetClientState::Disconnected) return;
     state_ = NetClientState::Disconnected;

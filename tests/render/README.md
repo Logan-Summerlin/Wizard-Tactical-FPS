@@ -64,8 +64,9 @@ options, console commands and cvars. The game client (`apps/spellstrike`,
 replaced the Phase 0 viewer, **keeps them with the same meaning**
 (engine side: [render.md §9](../../docs/design/render.md#9-screenshots-automation-r_speeds)).
 Cheat-protected ones (`r_fixed_time`, `setviewpos`, `model_offset`,
+`testdlight`, `lightstyle`, `lightstyle_time`, `benchmark_world`,
 `r_gfx_selftest`) need `sv_cheats 1` on the client's listen server; both
-tools pass it first. While `r_fixed_time` freezes the render clock the listen
+tools pass it first (`-benchmap` is a command-line option and needs no cheats). While `r_fixed_time` freezes the render clock the listen
 server does not tick, so the world stands still and no screenshot depends on
 frame timing; until a snapshot arrives the camera is the free camera at the
 spawn (the old viewer's spawn view, no viewmodel):
@@ -80,11 +81,11 @@ spawn (the old viewer's spawn view, no viewmodel):
 | `map <name>` | loads `maps/<name>.gbsp` synchronously (server, client and world renderer: the loopback handshake is pumped before `map` returns) and spawns at the first `info_player_*` |
 | `setviewpos x y z pitch yaw` | camera = eye position, degrees, positive pitch looks down (activates the free camera: no viewmodel) |
 | `r_fixed_time <s>` (cheat) | **render-time freeze**: `RenderFrame::time` = s, `dt` = 0, light style clock = s (wins over the game's clock). Freezes light styles, liquid warp, animated / scrolling textures, sprite animation, decal fade, the console cursor. `-1` = live. Implemented in `engine/render` (`render_time_frozen()`), so the game client gets it for free |
-| `lightstyle_time <s>` | viewer: light style clock only (kept; `r_fixed_time` supersedes it) |
+| `lightstyle_time <s>` (cheat) | viewer: light style clock only (kept; `r_fixed_time` supersedes it) |
 | `cl_drawhud 0` | hides the HUD and the free camera's status line (which shows frame times); not the console, `r_speeds` or the viewmodel |
 | `screenshot <name>` | reads back the **next** finished frame (after 2D) as `<name>.png`; anything changed later in the same frame's command buffer is still in that frame, so always `screenshot x; wait 1` before changing the scene |
 | `world_stats` | logs one line `world_stats: leaf L cluster C draw_all 0/1 pvs_leafs N visible_leafs N surfaces N triangles N batches N sky_faces N liquid_faces N brush_models N dlights N` for the last frame (keys stable, new ones appended) |
-| `testdlight r g b radius` | a dynamic light 64 units in front of the camera |
+| `testdlight r g b radius` (cheat) | a dynamic light 64 units in front of the camera |
 | `model_offset <n> x y z [yaw]` | moves brush entity `*n` |
 | `quit` | clean exit (exit code 0, or 3 under `-gfxstrict` with validation errors) |
 | `r_*` cvars | `r_novis`, `r_fullbright`, `r_lightmap`, `r_lightmap_filter`, `r_texture_filter`, `r_anisotropy`, `r_fog`, `r_wateralpha`, `r_speeds`, `r_dlights`, `r_gamma`, `r_vsync`, `r_gfx_selftest` (one deliberate validation error) |

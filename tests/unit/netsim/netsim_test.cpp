@@ -281,6 +281,44 @@ TEST_CASE("netsim: running into a door: mover prediction") {
     CHECK(s.pred_errors <= 20);
 }
 
+// Regression (Wave 4 scenario run): `connect host; disconnect` in the game
+// client deleted the ENet transport while the disconnected NetClient still
+// polled it every frame ("pure virtual method called").
+TEST_CASE("netsim: a released transport is never used again") {
+    SimOptions o;
+    o.clients = 1;
+    Sim sim(o);
+    sim.run(0.5);
+    auto link = std::make_unique<grim::LoopbackTransport>(*sim.hub);
+    NetClient client;
+    NetClientConfig cfg = sim.bots[0]->client().config();
+    cfg.name = "late";
+    REQUIRE(client.init(cfg).ok());
+    REQUIRE(client.connect(*link, grim::NetAddress::loopback()).ok());
+    for (int i = 0; i < 64; ++i) {
+        client.update(sim.clock.now(), nullptr);
+        sim.run(1.0 / 64.0);
+    }
+    CHECK(client.state() != NetClientState::Disconnected);
+    client.disconnect("leaving");
+    client.release_transport();
+    link.reset();  // destroyed: any later call through it would be a use after free
+    for (int i = 0; i < 8; ++i) {
+        client.update(sim.clock.now(), nullptr);
+        sim.run(1.0 / 64.0);
+    }
+    CHECK(client.state() == NetClientState::Disconnected);
+    // The client connects again over a new transport.
+    auto link2 = std::make_unique<grim::LoopbackTransport>(*sim.hub);
+    REQUIRE(client.connect(*link2, grim::NetAddress::loopback()).ok());
+    for (int i = 0; i < 64; ++i) {
+        client.update(sim.clock.now(), nullptr);
+        sim.run(1.0 / 64.0);
+    }
+    CHECK(client.state() != NetClientState::Disconnected);
+    client.release_transport();
+}
+
 namespace {
 
 // A hand-driven connection that speaks the protocol badly on purpose.

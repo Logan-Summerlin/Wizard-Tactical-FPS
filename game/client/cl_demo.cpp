@@ -34,6 +34,7 @@
 #include "engine/render/render.h"
 #include "engine/render/world.h"
 #include "game/client/cl_demo.h"
+#include "game/client/cl_local.h"
 #include "game/client/cl_sysmem.h"
 #include "game/server/sv_main.h"
 #include "game/server/sv_replay.h"
@@ -133,6 +134,7 @@ void capture(DemoState& s) {
 // Accepts a relit build of the demo's map when the demo ships its checkpoints
 // (map_sim_hash); see the top of the file.
 grim::Status prepare_relit_map(DemoState& s, const DemoHeader& header) {
+    s.play.accept_map_checksum(0);  // never inherit another demo's acceptance
     const GameWorldConfig cfg = sv_world_config();
     if (!s.world->loaded() || s.world->map_name() != header.map_name.view()) {
         GRIM_TRY(s.world->load_map(header.map_name.view(), cfg));
@@ -257,7 +259,9 @@ void cmd_stopdemo(const grim::CmdArgs&) {
 }
 
 // game/server's `playdemo` calls this in the client (visual playback).
-bool demo_viewer(std::string_view name, bool from_command_line) { return demo_start(name, false, from_command_line); }
+// A visual playdemo never quits the client, also from the command line (only
+// timedemo does: tests/render/README.md section 2, client.md section 6).
+bool demo_viewer(std::string_view name, bool /*from_command_line*/) { return demo_start(name, false, false); }
 
 }  // namespace
 
@@ -356,7 +360,10 @@ void demo_stop() {
         if (grim::Cvar* fps = grim::cvar_find("fps_max")) fps->set(s.saved_fps_max.view());
     }
     if (s.play.active()) s.play.end();
-    if (s.world) grim::mem_delete(s.world);
+    if (s.world) {
+        cl_demo_world_released(*s.world);
+        grim::mem_delete(s.world);
+    }
     s.world = nullptr;
     s.bytes.reset();
     free_buffers(s);

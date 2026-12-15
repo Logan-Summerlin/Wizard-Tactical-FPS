@@ -226,6 +226,10 @@ public:
     grim::Status connect(grim::Transport& transport, const grim::NetAddress& address);
     // Polite disconnect (reason text to the server). The state becomes Disconnected.
     void disconnect(const char* reason = "disconnect");
+    // Forgets the borrowed transport: call before destroying it. A disconnected
+    // client keeps polling its transport (so the disconnect notice still goes
+    // out) until this or the next connect(). Disconnects first if needed.
+    void release_transport();
     // One client frame at local time `now` (seconds, from config.clock or
     // time_seconds). `input` may be null (no commands are generated).
     void update(f64 now, CmdSource* input);

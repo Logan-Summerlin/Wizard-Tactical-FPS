@@ -50,6 +50,7 @@ struct BenchCounter {
 struct Bench {
     bool active = false;
     bool from_cmdline = false;
+    bool cmdline_pending = false;  // -benchmap armed benchmap_start (one shot)
     f64 seconds = 30.0;
     f64 elapsed = 0.0;
     u32 warmup = 0;
@@ -512,6 +513,21 @@ void cmd_benchmark(const CmdArgs& args) {
     bench_start(seconds);
 }
 
+// -benchmap's start: benchmark_world is a cheat, but a benchmark asked for on
+// the command line is the user's own local run. Only the option arms this one
+// shot, so typing benchmap_start does nothing.
+void cmd_benchmap_start(const CmdArgs& args) {
+    Bench& b = vs().bench;
+    if (!b.cmdline_pending) {
+        log_warn("benchmap_start: only the -benchmap command-line option starts this benchmark");
+        return;
+    }
+    b.cmdline_pending = false;
+    f32 seconds = 30.0f;
+    if (args.argc() >= 2) parse_f32(args.argv(1), &seconds);
+    bench_start(seconds);
+}
+
 void cmd_freecam(const CmdArgs& args) {
     if (args.argc() >= 2) {
         freecam_set_active(args.argv(1)[0] != '0');
@@ -556,17 +572,20 @@ void freecam_init(FontHandle hud_font) {
                                      "Places the free camera: setviewpos x y z [pitch yaw]", CMD_CHEAT);
     static ConCommand freecam_cmd("freecam", cmd_freecam, "Detaches the camera from the player: freecam [0|1]",
                                   CMD_CHEAT);
-    static ConCommand testdlight_cmd(
-        "testdlight", cmd_testdlight,
-        "Adds a dynamic light in front of the camera: testdlight [r g b] [radius] | clear");
+    static ConCommand testdlight_cmd("testdlight", cmd_testdlight,
+                                     "Adds a dynamic light in front of the camera: testdlight [r g b] [radius] | clear",
+                                     CMD_CHEAT);
     static ConCommand styletime_cmd("lightstyle_time", cmd_lightstyle_time,
-                                    "Freezes the light style clock at <seconds> (-1 = live)");
+                                    "Freezes the light style clock at <seconds> (-1 = live)", CMD_CHEAT);
     static ConCommand lightstyle_cmd("lightstyle", cmd_lightstyle,
-                                     "Shows or sets a light style pattern: lightstyle <n> [pattern]");
+                                     "Shows or sets a light style pattern: lightstyle <n> [pattern]", CMD_CHEAT);
     static ConCommand model_cmd("model_offset", cmd_model_offset,
                                 "Moves a brush entity: model_offset <n> <x> <y> <z> [yaw] [hide]", CMD_CHEAT);
+    static ConCommand benchmap_cmd("benchmap_start", cmd_benchmap_start,
+                                   "Starts the benchmark of the -benchmap command-line option (internal)");
     static ConCommand bench_cmd("benchmark_world", cmd_benchmark,
-                                "Flies the benchmark path for [seconds] (30) and writes benchmarks/<map>.json");
+                                "Flies the benchmark path for [seconds] (30) and writes benchmarks/<map>.json",
+                                CMD_CHEAT);
 }
 
 void freecam_shutdown() {
@@ -597,6 +616,14 @@ void freecam_map_unloaded() {
     s.map_name.clear();
     s.test_light_count = 0;
     s.active = false;
+}
+
+void freecam_revoke_cheats() {
+    CamState& s = vs();
+    s.active = false;
+    s.test_light_count = 0;
+    s.fixed_style_time = -1.0;
+    if (s.bench.active && !s.bench.from_cmdline) bench_finish();
 }
 
 bool freecam_active() { return vs().active || vs().bench.active; }
@@ -706,8 +733,9 @@ bool freecam_quit_requested() { return vs().quit; }
 void freecam_queue_cmdline_benchmark(const char* map, f32 seconds) {
     if (!map || !map[0]) return;
     vs().bench.from_cmdline = true;
+    vs().bench.cmdline_pending = true;
     char text[192];
-    str_format(text, sizeof(text), "map %s\nbenchmark_world %.1f\n", map, static_cast<f64>(seconds));
+    str_format(text, sizeof(text), "map %s\nbenchmap_start %.1f\n", map, static_cast<f64>(seconds));
     cbuf_add_text(text, grim::CmdSource::CommandLine);
 }
 

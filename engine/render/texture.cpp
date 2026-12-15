@@ -720,7 +720,7 @@ TextureHandle texture_load(std::string_view name, u32 flags, MemTag tag) {
     char key[kMaxNameLength];
     if (!make_key(name, key, sizeof(key))) {
         log_warn("render: invalid texture name '%.*s'", static_cast<int>(name.size()), name.data());
-        return (flags & TEX_NO_PLACEHOLDER) ? TextureHandle{} : to_public(s.placeholder);
+        return (flags & (TEX_NO_PLACEHOLDER | TEX_OPTIONAL)) ? TextureHandle{} : to_public(s.placeholder);
     }
     const u64 key_hash = hash_string(key);
     const bool use_cache = !(flags & TEX_NO_CACHE);

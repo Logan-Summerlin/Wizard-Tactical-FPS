@@ -72,7 +72,11 @@ client (bots live in the world); ADR-0011's 4 MiB network budget holds.
 over ENet; `disconnect` leaves (the listen server comes back idle, ready for
 the next `map`); `reconnect` repeats the last `connect` (or restarts the
 local map). Remote clients take their cheat permission from the server's
-replicated rules.
+replicated rules: while connected, replicated cvars (`sv_cheats`, the move
+vars) are locked against local changes (`cvar_set_replicated_locked`), and
+when the server disallows cheats the free camera, test lights, a frozen
+light style clock and a console benchmark are turned off at once
+(`freecam_revoke_cheats`).
 
 Every user command crosses the loopback, so the local player is predicted
 and reconciled exactly like a remote one; `net_graph 3` shows the
@@ -132,7 +136,8 @@ the user directory). Demos are re-simulated, never stored as snapshots:
   Playback disconnects the live game, runs a separate `GameWorld` through
   `DemoPlayback` at 64 ticks/s, and draws it through the normal presentation
   (entity origins interpolated between the last two ticks, the watched
-  player's command angles). `stopdemo` ends it.
+  player's command angles). `stopdemo` ends it. The client stays open at the
+  end, also after `+playdemo` on the command line (only `timedemo` quits).
 * `timedemo <name>`: one tick per rendered frame with vsync and `fps_max`
   off; at the end `benchmarks/timedemo_<name>.json` (frames, seconds, average
   fps, median / p95 / p99 / max frame time, 1% low, simulation ms per tick,
@@ -162,7 +167,9 @@ The contract of [tests/render/README.md §2](../../tests/render/README.md#2-the-
 is kept, with two clarifications:
 
 * Cheat-protected items (`r_fixed_time`, `setviewpos`, `freecam`,
-  `model_offset`, `r_gfx_selftest`) need `sv_cheats 1` on the listen server.
+  `model_offset`, `testdlight`, `lightstyle`, `lightstyle_time`,
+  `benchmark_world`, `r_gfx_selftest`) need `sv_cheats 1` on the listen
+  server.
   `render_check.py` and `smoke.py` pass it.
 * While `r_fixed_time` freezes the render clock, the listen server does not
   tick (the world stands still). Render-test screenshots therefore do not

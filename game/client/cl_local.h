@@ -82,4 +82,14 @@ void hud_draw(const ClientFrame& frame, const HudNet& net, i32 width, i32 height
 // Player name of a slot from the config strings ("" when empty).
 std::string_view cl_player_name(const ConfigStrings& cs, u32 slot);
 
+// ---- cl_main.cpp: map binding ------------------------------------------------------------------
+
+class GameWorld;
+
+// cl_demo.cpp calls this before it frees a playback world: when the world
+// renderer, the scene or the free camera show that world's map, they are
+// unbound now (not at the next frame), so nothing reads the freed map and a
+// new world at the same address is bound afresh.
+void cl_demo_world_released(const GameWorld& world);
+
 }  // namespace game

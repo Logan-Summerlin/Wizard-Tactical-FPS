@@ -42,6 +42,8 @@ grim::Cvar cl_drawothers("cl_drawothers", "1", grim::CVAR_CHEAT, "Draws other ch
 constexpr const char* kCharacterModel = "characters/blockout";
 constexpr const char* kFallbackViewmodel = "viewmodels/v_staff";
 constexpr u32 kMaxViewmodels = 16;
+// Brush models whose visibility the client tracks (indices beyond are always shown).
+constexpr u32 kMaxTrackedBrushModels = 4096;
 
 struct EntityPresentation {
     u32 handle = 0;  // EntityState::handle seen last (a new handle = a new entity)
@@ -59,7 +61,6 @@ struct EntityPresentation {
     bool brush_applied = false;
     Vec3 brush_origin;
     f32 brush_yaw = 0.0f;
-    bool brush_hidden = false;
 };
 
 struct ViewmodelCache {
@@ -69,6 +70,10 @@ struct ViewmodelCache {
 
 struct ViewState {
     EntityPresentation ents[kMaxEntities];
+    // Brush models the client has hidden in the world renderer. Kept per model,
+    // not per entity presentation: a hidden func_wall that leaves the PVS drops
+    // its presentation, and must still be shown again when it comes back.
+    u64 brush_hidden[kMaxTrackedBrushModels / 64] = {};
     u64 frame = 0;
     grim::ModelHandle character;
     ViewmodelCache viewmodels[kMaxViewmodels];
@@ -383,9 +388,15 @@ void update_brush(EntityPresentation& p, const EntityState& es) {
     if (es.brush_model <= 0) return;
     const u32 model = static_cast<u32>(es.brush_model);
     const bool hidden = (es.effect_bits & kEfHidden) != 0;
-    if (!p.brush_applied || hidden != p.brush_hidden) {
-        if (p.brush_applied || hidden) grim::world_set_model_visible(model, !hidden);
-        p.brush_hidden = hidden;
+    if (model < kMaxTrackedBrushModels) {
+        // Push only changes, so a shown brush entity never overrides model_offset ... hide.
+        ViewState& s = vw();
+        u64& word = s.brush_hidden[model / 64];
+        const u64 bit = u64{1} << (model % 64);
+        if (hidden != ((word & bit) != 0)) {
+            grim::world_set_model_visible(model, !hidden);
+            word = hidden ? (word | bit) : (word & ~bit);
+        }
     }
     const bool moved = es.type == static_cast<u8>(EntityType::Mover);
     if (!moved) {
@@ -534,6 +545,7 @@ void view_reset() {
         p = EntityPresentation{};
     }
     for (u32& w : s.projectile_fx_pending) w = 0;
+    for (u64& w : s.brush_hidden) w = 0;  // a newly bound map shows every brush model
     s.vm_clip = -1;
     s.vm_model = {};
     s.vm_one_shot = false;

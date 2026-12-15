@@ -292,6 +292,27 @@ TEST_CASE("demo: a recorded session re-simulates bit-identically") {
     CHECK(partial.ticks == 400);
 }
 
+// Regression (review of the game client): the client reuses one DemoPlayback
+// for every demo, and an accepted relit checksum used to outlive end(), so a
+// later demo on another build of the same map name played without its check.
+TEST_CASE("demo: an accepted relit checksum applies to one playback only") {
+    const std::vector<grim::u8> map = demo_map();
+    u64 hash = 0;
+    const std::vector<grim::u8> demo = record_session(map, 64, &hash, true);
+    const grim::Span<const grim::u8> span(demo.data(), demo.size());
+    MapBuilder other;
+    other.room(Vec3(-512, -512, 0), Vec3(512, 512, 256));
+    const std::vector<grim::u8> other_map = other.build("demo_map", 0x99);
+    auto w = gtest::make_world(other_map, GameWorldConfig(), "demo_map");
+    DemoPlayback p;
+    p.accept_map_checksum(w->map_checksum());
+    REQUIRE(p.begin(*w, span, GameWorldConfig()).ok());
+    CHECK_FALSE(p.report().hashes_comparable);
+    p.end();
+    // Next playback, no acceptance: refused again.
+    CHECK(p.begin(*w, span, GameWorldConfig()).code() == grim::ErrorCode::Unsupported);
+}
+
 TEST_CASE("demo: zero heap allocations per tick with players, movers and triggers") {
     const std::vector<grim::u8> map = demo_map();
     auto w = gtest::make_world(map, GameWorldConfig(), "demo_map");

@@ -11,6 +11,9 @@
 // No viewmodel is drawn in the free camera.
 //
 // Commands:
+// Every command below except viewpos is a cheat (sv_cheats 1 on the listen
+// server, or a remote server that allows cheats): they change what the
+// player can see.
 //   setviewpos x y z [pitch yaw]  places and activates the free camera (cheat)
 //   viewpos                       prints "x y z pitch yaw" of the current view
 //   freecam [0|1]                 toggles / sets the free camera (cheat while connected to a
@@ -51,6 +54,11 @@ void freecam_shutdown();
 // and deactivates the explicit free camera.
 void freecam_map_loaded(const grim::BspMap& map, const char* name, f64 load_ms);
 void freecam_map_unloaded();
+
+// Cheats were taken away (a remote server without sv_cheats): turns off the
+// free camera, the test lights, a frozen light style clock and a console
+// benchmark (a -benchmap one is local and keeps running).
+void freecam_revoke_cheats();
 
 // Explicit free camera (setviewpos, `freecam 1`, a running benchmark).
 bool freecam_active();
