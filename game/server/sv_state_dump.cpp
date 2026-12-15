@@ -623,7 +623,13 @@ DumpClass state_dump_field_class(std::string_view kind, std::string_view field) 
 // ---- Public: writing ------------------------------------------------------------------------------------------
 
 u64 map_simulation_hash(const grim::BspMap& bsp) {
-    grim::Hasher64 h(0x4D41505349484831ull);  // "MAPSIHH1"
+    // Version 2: only what the simulation reads (collision lumps, entities,
+    // materials, and the face plane/material/flags/bounds that
+    // compute_brush_surfaces matches against brushes). Version 1 also hashed
+    // render vertices, faces with their lightmap placement, the BSP tree and
+    // the PVS; ericw's vis is not deterministic either (two compiles of
+    // ashford_gb differed in one PVS byte), so v1 refused relit maps.
+    grim::Hasher64 h(0x4D41505349484832ull);  // "MAPSIHH2"
     auto add = [&h](const void* data, usize bytes) {
         const u64 n = bytes;
         h.update(&n, sizeof(n));
@@ -633,16 +639,18 @@ u64 map_simulation_hash(const grim::BspMap& bsp) {
     add(ents.data(), ents.size());
     add(bsp.planes().data(), bsp.planes().size_bytes());
     add(bsp.materials().data(), bsp.materials().size_bytes());
-    add(bsp.vertices().data(), bsp.vertices().size_bytes());
-    add(bsp.indices().data(), bsp.indices().size_bytes());
-    add(bsp.faces().data(), bsp.faces().size_bytes());
-    add(bsp.nodes().data(), bsp.nodes().size_bytes());
-    add(bsp.leafs().data(), bsp.leafs().size_bytes());
-    add(bsp.leaf_faces().data(), bsp.leaf_faces().size_bytes());
-    add(bsp.visibility_data().data(), bsp.visibility_data().size_bytes());
     add(bsp.models().data(), bsp.models().size_bytes());
     add(bsp.brushes().data(), bsp.brushes().size_bytes());
     add(bsp.brush_sides().data(), bsp.brush_sides().size_bytes());
+    const u64 faces = bsp.faces().size();
+    h.update(&faces, sizeof(faces));
+    for (const grim::gbsp::Face& f : bsp.faces()) {
+        h.update(&f.plane, sizeof(f.plane));
+        h.update(&f.material, sizeof(f.material));
+        h.update(&f.flags, sizeof(f.flags));
+        h.update(f.mins, sizeof(f.mins));
+        h.update(f.maxs, sizeof(f.maxs));
+    }
     return h.digest();
 }
 

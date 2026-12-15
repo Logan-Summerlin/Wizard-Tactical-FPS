@@ -8,11 +8,11 @@ interval 64
 final_hash 0x888df5741e08c890
 recorded_by gcc 13.3.0
 spells_hash 0x91ab7018e0d2140f
-map_sim_hash 0x7704859ac67d7919
+map_sim_hash 0xe7d9164aef8b8750
 reason initial recording of the replay goldens (QA-2a g1-replay)
 statedump 1
 tick 0
-world map=replay_corridor map_sim=0x7704859ac67d7919 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
+world map=replay_corridor map_sim=0xe7d9164aef8b8750 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0xdce08272cbc7aaeb serial=32
@@ -31,7 +31,7 @@ ent 34 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin
 end
 statedump 1
 tick 64
-world map=replay_corridor map_sim=0x7704859ac67d7919 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
+world map=replay_corridor map_sim=0xe7d9164aef8b8750 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0xdce08272cbc7aaeb serial=32
@@ -50,7 +50,7 @@ ent 34 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin
 end
 statedump 1
 tick 128
-world map=replay_corridor map_sim=0x7704859ac67d7919 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
+world map=replay_corridor map_sim=0xe7d9164aef8b8750 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0xdce08272cbc7aaeb serial=32
@@ -69,7 +69,7 @@ ent 34 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin
 end
 statedump 1
 tick 192
-world map=replay_corridor map_sim=0x7704859ac67d7919 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
+world map=replay_corridor map_sim=0xe7d9164aef8b8750 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0xdce08272cbc7aaeb serial=32
@@ -88,7 +88,7 @@ ent 34 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin
 end
 statedump 1
 tick 256
-world map=replay_corridor map_sim=0x7704859ac67d7919 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
+world map=replay_corridor map_sim=0xe7d9164aef8b8750 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0xdce08272cbc7aaeb serial=32
@@ -107,7 +107,7 @@ ent 34 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin
 end
 statedump 1
 tick 320
-world map=replay_corridor map_sim=0x7704859ac67d7919 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
+world map=replay_corridor map_sim=0xe7d9164aef8b8750 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0xdce08272cbc7aaeb serial=32
@@ -126,7 +126,7 @@ ent 34 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin
 end
 statedump 1
 tick 384
-world map=replay_corridor map_sim=0x7704859ac67d7919 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
+world map=replay_corridor map_sim=0xe7d9164aef8b8750 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0xdce08272cbc7aaeb serial=32
@@ -145,7 +145,7 @@ ent 34 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin
 end
 statedump 1
 tick 448
-world map=replay_corridor map_sim=0x7704859ac67d7919 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
+world map=replay_corridor map_sim=0xe7d9164aef8b8750 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0xdce08272cbc7aaeb serial=32
@@ -164,7 +164,7 @@ ent 34 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin
 end
 statedump 1
 tick 512
-world map=replay_corridor map_sim=0x7704859ac67d7919 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
+world map=replay_corridor map_sim=0xe7d9164aef8b8750 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0xdce08272cbc7aaeb serial=32
@@ -183,7 +183,7 @@ ent 34 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin
 end
 statedump 1
 tick 576
-world map=replay_corridor map_sim=0x7704859ac67d7919 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
+world map=replay_corridor map_sim=0xe7d9164aef8b8750 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0xdce08272cbc7aaeb serial=32
@@ -202,7 +202,7 @@ ent 34 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin
 end
 statedump 1
 tick 640
-world map=replay_corridor map_sim=0x7704859ac67d7919 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
+world map=replay_corridor map_sim=0xe7d9164aef8b8750 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0xdce08272cbc7aaeb serial=32
@@ -221,7 +221,7 @@ ent 34 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin
 end
 statedump 1
 tick 704
-world map=replay_corridor map_sim=0x7704859ac67d7919 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
+world map=replay_corridor map_sim=0xe7d9164aef8b8750 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0xdce08272cbc7aaeb serial=32
@@ -240,7 +240,7 @@ ent 34 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin
 end
 statedump 1
 tick 768
-world map=replay_corridor map_sim=0x7704859ac67d7919 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
+world map=replay_corridor map_sim=0xe7d9164aef8b8750 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0xdce08272cbc7aaeb serial=32
@@ -259,7 +259,7 @@ ent 34 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin
 end
 statedump 1
 tick 832
-world map=replay_corridor map_sim=0x7704859ac67d7919 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
+world map=replay_corridor map_sim=0xe7d9164aef8b8750 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0xdce08272cbc7aaeb serial=32
@@ -278,7 +278,7 @@ ent 34 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin
 end
 statedump 1
 tick 896
-world map=replay_corridor map_sim=0x7704859ac67d7919 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
+world map=replay_corridor map_sim=0xe7d9164aef8b8750 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0xdce08272cbc7aaeb serial=32
@@ -297,7 +297,7 @@ ent 34 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin
 end
 statedump 1
 tick 960
-world map=replay_corridor map_sim=0x7704859ac67d7919 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
+world map=replay_corridor map_sim=0xe7d9164aef8b8750 seed=0x5350454c4c534545 sim=1 live=5 high_water=35 players=2 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0xdce08272cbc7aaeb serial=32

@@ -72,15 +72,18 @@ f64 dump_class_tolerance(DumpClass cls, const DumpTolerances& tol);
 // Comparison class of `field` in records of `kind` (Exact for unknown names).
 DumpClass state_dump_field_class(std::string_view kind, std::string_view field);
 
-// Identity of a compiled map for simulation purposes: xxHash64 of every .gbsp
-// lump except the lighting ones (lightmaps, lightmap pages, light grid). A
-// GDEM demo names its map by the .gbsp source checksum, which covers the
-// whole .bsp including lightmaps; ericw's light is not deterministic (two
-// compiles of the same .map differ only in the lightmaps lump), so a
-// recompiled map has a new checksum although nothing the simulation reads
-// changed. State dumps print this hash instead of the checksum, and
-// replay_demo() (sv_replay.h) accepts such a relit map when this hash matches
-// the recorded one while refusing any map whose geometry or entities differ.
+// Identity of a compiled map for simulation purposes: a hash of exactly what
+// the simulation reads from the .gbsp (entities, planes, materials, models,
+// brushes, brush sides, and each face's plane, material, flags and bounds),
+// leaving out render and network data (vertices, indices, lightmap placement,
+// the BSP tree, the PVS, lighting). A GDEM demo names its map by the .gbsp
+// source checksum, which covers the whole .bsp; ericw's light and vis are not
+// deterministic (two compiles of the same .map differ in the lightmaps and,
+// sometimes, in PVS bits), so a recompiled map has a new checksum although
+// nothing the simulation reads changed. State dumps print this hash instead
+// of the checksum, and replay_demo() (sv_replay.h) accepts such a relit map
+// when this hash matches the recorded one while refusing any map whose
+// collision, surfaces or entities differ.
 u64 map_simulation_hash(const grim::BspMap& bsp);
 
 // Appends the canonical dump of `world` ("statedump" .. "end", newline

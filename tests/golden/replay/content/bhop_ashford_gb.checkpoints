@@ -8,11 +8,11 @@ interval 256
 final_hash 0xabb7dab38909df64
 recorded_by gcc 13.3.0
 spells_hash 0xffc94af5710f9946
-map_sim_hash 0xb73dc888afbe5188
+map_sim_hash 0xd737205cb7faa950
 reason initial recording of the replay goldens (QA-2a g1-replay)
 statedump 1
 tick 0
-world map=ashford_gb map_sim=0xb73dc888afbe5188 seed=0x5350454c4c534545 sim=1 live=42 high_water=73 players=1 projectiles=0 names=0
+world map=ashford_gb map_sim=0xd737205cb7faa950 seed=0x5350454c4c534545 sim=1 live=42 high_water=73 players=1 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0x5ab3fb07c9f93c16 serial=89
@@ -74,7 +74,7 @@ ent 72 gen=1 type=info cls=info_map_params tn= tgt= team=0 flags=0x0018 origin=0
 end
 statedump 1
 tick 256
-world map=ashford_gb map_sim=0xb73dc888afbe5188 seed=0x5350454c4c534545 sim=1 live=42 high_water=73 players=1 projectiles=0 names=0
+world map=ashford_gb map_sim=0xd737205cb7faa950 seed=0x5350454c4c534545 sim=1 live=42 high_water=73 players=1 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0x5ab3fb07c9f93c16 serial=89
@@ -136,7 +136,7 @@ ent 72 gen=1 type=info cls=info_map_params tn= tgt= team=0 flags=0x0018 origin=0
 end
 statedump 1
 tick 512
-world map=ashford_gb map_sim=0xb73dc888afbe5188 seed=0x5350454c4c534545 sim=1 live=42 high_water=73 players=1 projectiles=0 names=0
+world map=ashford_gb map_sim=0xd737205cb7faa950 seed=0x5350454c4c534545 sim=1 live=42 high_water=73 players=1 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0x5ab3fb07c9f93c16 serial=89
@@ -198,7 +198,7 @@ ent 72 gen=1 type=info cls=info_map_params tn= tgt= team=0 flags=0x0018 origin=0
 end
 statedump 1
 tick 768
-world map=ashford_gb map_sim=0xb73dc888afbe5188 seed=0x5350454c4c534545 sim=1 live=42 high_water=73 players=1 projectiles=0 names=0
+world map=ashford_gb map_sim=0xd737205cb7faa950 seed=0x5350454c4c534545 sim=1 live=42 high_water=73 players=1 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0x5ab3fb07c9f93c16 serial=89
@@ -260,7 +260,7 @@ ent 72 gen=1 type=info cls=info_map_params tn= tgt= team=0 flags=0x0018 origin=0
 end
 statedump 1
 tick 1024
-world map=ashford_gb map_sim=0xb73dc888afbe5188 seed=0x5350454c4c534545 sim=1 live=42 high_water=73 players=1 projectiles=0 names=0
+world map=ashford_gb map_sim=0xd737205cb7faa950 seed=0x5350454c4c534545 sim=1 live=42 high_water=73 players=1 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0x5ab3fb07c9f93c16 serial=89
@@ -322,7 +322,7 @@ ent 72 gen=1 type=info cls=info_map_params tn= tgt= team=0 flags=0x0018 origin=0
 end
 statedump 1
 tick 1280
-world map=ashford_gb map_sim=0xb73dc888afbe5188 seed=0x5350454c4c534545 sim=1 live=42 high_water=73 players=1 projectiles=0 names=0
+world map=ashford_gb map_sim=0xd737205cb7faa950 seed=0x5350454c4c534545 sim=1 live=42 high_water=73 players=1 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0x5ab3fb07c9f93c16 serial=89
