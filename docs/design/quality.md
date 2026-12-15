@@ -127,8 +127,12 @@ report. `--dry-run` prints the plan. Exit status 0 / 1 (a step failed) / 2.
   `-Wunused-parameter`, `-Wmissing-field-initializers`, GCC's
   `-Wmissing-declarations`/`-Wduplicated-*`/`-Wlogical-op`, Clang's
   `-Wshadow-all`/`-Wmissing-prototypes`/...) on every first-party target
-  since QA-2 (`GRIM_STRICT_WARNINGS_EXEMPT` is empty). MSVC: `/W4` with the
-  strict conversions (C4244, C4267) and unused parameters (C4100) enabled.
+  since QA-2 (`GRIM_STRICT_WARNINGS_EXEMPT` is empty). MSVC: `/W4 /WX` with
+  the strict conversions (C4244, C4267) and unused parameters (C4100)
+  enabled; the `windows-msvc` CI job also fails on any `D####` (command line)
+  or `LNK####` warning, which `/WX` does not cover. Targets set their own
+  exception model (CMake's default `/EHsc` is removed from
+  `CMAKE_CXX_FLAGS`).
 * **clang-tidy 18** (`.clang-tidy`): bugprone, clang-analyzer, concurrency,
   performance, portability and selected core-guidelines, modernize,
   readability and misc checks; every disabled check carries its reason. QA-2

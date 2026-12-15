@@ -219,10 +219,19 @@ function(grim_apply_flags target kind)
     endif()
 endfunction()
 
+# MSVC: CMake puts /EHsc in CMAKE_CXX_FLAGS, which clashes with RUNTIME's /EHs-c-
+# (D9025 "overriding '/EHs' with '/EHs-'" on every file, a warning /WX does not
+# catch). Every target states its exception model instead: RUNTIME /EHs-c-,
+# TOOL and TEST /EHsc (grim_apply_flags), third-party C++ /EHsc (below).
+if(MSVC)
+    string(REPLACE "/EHsc" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+endif()
+
 # Third-party code: compile quietly, never with -Werror.
 function(grim_third_party_flags target)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W0 /utf-8)  # vendored code: not ours to fix (ADR-0012)
+        target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/EHsc>)
         target_compile_definitions(${target} PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX WIN32_LEAN_AND_MEAN)
     else()
         target_compile_options(${target} PRIVATE -w)  # vendored code: not ours to fix (ADR-0012)

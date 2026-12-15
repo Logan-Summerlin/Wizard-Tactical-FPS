@@ -108,19 +108,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Configure
-        run: cmake --preset windows-msvc -DGRIM_WERROR=OFF   # TEMPORARY (QA-2 MSVC warning census)
+        run: cmake --preset windows-msvc
       - name: Build
         shell: pwsh
-        run: cmake --build --preset windows-msvc --parallel 2>&1 | Tee-Object -FilePath build-msvc.log
-      - name: Warning census (TEMPORARY)
+        run: |
+          cmake --build --preset windows-msvc --parallel 2>&1 | Tee-Object -FilePath build-msvc.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: No MSVC warnings (compiler, command line, linker)
+        # /WX already turns C#### into errors; this also catches D#### command-line and LNK####
+        # warnings, which /WX does not cover (quality.md section 1: 0 warnings on MSVC).
         shell: pwsh
         run: |
-          $w = Select-String -Path build-msvc.log -Pattern "warning C\d{4}" | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique
+          $w = Select-String -Path build-msvc.log -Pattern "warning [A-Z]+\d{4}" | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique
           Write-Output "MSVC warnings: $($w.Count)"
           $w | ForEach-Object { Write-Output $_ }
           if ($w.Count -gt 0) { exit 1 }
       - name: Unit tests
-        if: always()
         run: ctest --preset windows-msvc -j 2
 
   content:
