@@ -52,8 +52,7 @@ Checks:
   # cppcoreguidelines-init-variables (77 locals declared before a switch/branch
   # assigns them; uses of uninitialized values are already errors through
   # -Wuninitialized/-Wsometimes-uninitialized and clang-analyzer core.uninitialized,
-  # and forced dummy initialisers would hide exactly those reports)
-  # and readability-inconsistent-declaration-parameter-name (19, style only).
+  # and forced dummy initialisers would hide exactly those reports).
   - cppcoreguidelines-special-member-functions
   - cppcoreguidelines-slicing
   - cppcoreguidelines-virtual-class-destructor
@@ -135,6 +134,30 @@ Checks:
   - misc-misleading-identifier
   - misc-header-include-cycle
   - misc-coroutine-hostile-raii
+  # Coding guide (docs/design/coding-guide.md, ADR-0017): the rules a reader relies on, kept by a
+  # machine instead of by review. Each was measured on the whole tree before it was enabled; the
+  # checks that were measured and left out are listed with their reasons in the guide's section 12.
+  #   KISS: one job per function. Limits are in CheckOptions below.
+  - readability-function-size
+  - readability-function-cognitive-complexity
+  - readability-simplify-boolean-expr
+  - readability-else-after-return
+  #   Names: architecture.md section 4 (snake_case functions and variables, PascalCase types,
+  #   kPascalCase constants, trailing underscore on private members); a parameter has the same
+  #   name in the declaration and in the definition.
+  - readability-identifier-naming
+  - readability-inconsistent-declaration-parameter-name
+  #   Types and interfaces: no silent conversions through one-argument constructors; members get
+  #   their default where they are declared; no unused parameters.
+  - google-explicit-constructor
+  - modernize-use-default-member-init
+  - misc-unused-parameters
+  #   Modern C++: range-based for where the index is not needed; constants, inline functions and
+  #   templates instead of macros (only GRIM_*/GAME_* macros remain); file-local helpers live in an
+  #   unnamed namespace, not behind `static`.
+  - modernize-loop-convert
+  - cppcoreguidelines-macro-usage
+  - misc-use-anonymous-namespace
 WarningsAsErrors: '*'
 # First-party headers only; tools/ci/tidy.py passes an exact --header-filter.
 # Third-party headers are -isystem (never reported); generated shader headers
@@ -151,3 +174,58 @@ CheckOptions:
   # glibc's list: getenv is only unsafe against setenv (never called) and readdir only on a
   # shared DIR* (never shared); strerror, localtime, rand & co. stay flagged.
   concurrency-mt-unsafe.FunctionSet: glibc
+  # Function size (coding guide section 3). 150 lines is the hard limit; the guide asks for about
+  # 60 and says when the limit drops to 100. Lines are counted from the signature to the closing
+  # brace, comments and blank lines included. The statement, branch, parameter and nesting limits
+  # stay at clang-tidy's defaults (800 statements, others off): the line limit is reached first.
+  readability-function-size.LineThreshold: 150
+  # Cognitive complexity counts branches, loops and their nesting (a flat switch is cheap, nested
+  # loops with conditions are not). clang-tidy's default of 25 flagged 243 functions, most of
+  # them flat parsers and validators; 100 catches the functions nobody can hold in their head.
+  readability-function-cognitive-complexity.Threshold: 100
+  # Code inside a macro is not counted: every doctest CHECK and every GRIM_TRY expands to a branch,
+  # which would make each long test case and each loader "complex".
+  readability-function-cognitive-complexity.IgnoreMacros: true
+  # `!(a && b)` often reads closer to the rule it states than `!a || !b`: no De Morgan rewrites.
+  readability-simplify-boolean-expr.SimplifyDeMorgan: false
+  # Macros are for what the language cannot do (asserts with file/line, format attributes, token
+  # pasting); they carry the GRIM_ or GAME_ prefix so a reader can tell a macro from a function.
+  cppcoreguidelines-macro-usage.AllowedRegexp: '^(GRIM|GAME)_'
+  # Naming (architecture.md section 4). Enumerators are not configured: scoped enums use
+  # PascalCase and the bit-flag enums that mirror console/file-format names use UPPER_CASE.
+  # The *IgnoredRegexp values must match the whole name (clang-tidy anchors them).
+  readability-identifier-naming.NamespaceCase: lower_case
+  readability-identifier-naming.ClassCase: CamelCase
+  readability-identifier-naming.StructCase: CamelCase
+  readability-identifier-naming.UnionCase: CamelCase
+  readability-identifier-naming.EnumCase: CamelCase
+  readability-identifier-naming.TypeAliasCase: CamelCase
+  readability-identifier-naming.TypeTemplateParameterCase: CamelCase
+  readability-identifier-naming.FunctionCase: lower_case
+  readability-identifier-naming.VariableCase: lower_case
+  readability-identifier-naming.ParameterCase: lower_case
+  readability-identifier-naming.MemberCase: lower_case
+  readability-identifier-naming.PrivateMemberSuffix: '_'
+  readability-identifier-naming.ProtectedMemberSuffix: '_'
+  readability-identifier-naming.GlobalConstantCase: CamelCase
+  readability-identifier-naming.GlobalConstantPrefix: k
+  readability-identifier-naming.ConstexprVariableCase: CamelCase
+  readability-identifier-naming.ConstexprVariablePrefix: k
+  readability-identifier-naming.StaticConstantCase: CamelCase
+  readability-identifier-naming.StaticConstantPrefix: k
+  # A function-local `static const` that is initialised at run time (a lazily built table, a
+  # "built once" flag) may keep a plain variable name; compile-time constants are kPascalCase.
+  readability-identifier-naming.StaticConstantIgnoredRegexp: '[a-z][a-z0-9_]*'
+  readability-identifier-naming.ClassConstantCase: CamelCase
+  readability-identifier-naming.ClassConstantPrefix: k
+  readability-identifier-naming.ValueTemplateParameterCase: CamelCase
+  readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
+  # The fixed-width aliases (u8, i32, f32, usize, ...) and the STL-compatible `value_type`.
+  readability-identifier-naming.TypeAliasIgnoredRegexp: '([iuf](8|16|32|64)|[iu]size|value_type)'
+  # Forward declarations of ENet's own structs (engine/net keeps enet.h out of its header).
+  readability-identifier-naming.StructIgnoredRegexp: '_ENet.*'
+  # libFuzzer's entry points have fixed names.
+  readability-identifier-naming.FunctionIgnoredRegexp: 'LLVMFuzzer.*'
+  # A constructor parameter may carry a trailing underscore when it initialises a public member
+  # of the same name (Vec3(f32 x_, f32 y_, f32 z_) : x(x_), y(y_), z(z_)).
+  readability-identifier-naming.ParameterIgnoredRegexp: '[a-z][a-z0-9_]*_'
