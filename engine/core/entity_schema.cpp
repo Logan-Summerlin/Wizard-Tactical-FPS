@@ -238,117 +238,151 @@ private:
 
     bool parse_bool_value(const GdfNode& n, bool* out) const { return plain(n, 1) && parse_bool(n.value(0), out); }
 
+    // The keys a class block may hold only once (size and color record that in
+    // the class itself).
+    struct ClassKeysSeen {
+        bool base = false;
+        bool help = false;
+        bool model = false;
+        bool hidden = false;
+    };
+
     Status parse_class(const GdfNode& n, std::string_view section) {
         SchemaClass cls;
         cls.line = n.line;
         cls.section = section;
         const bool is_base = n.key == "base";
+        GRIM_TRY(parse_class_header(n, is_base, &cls));
+
+        cls.first_base = static_cast<u32>(s_.bases_.size());
+        cls.first_field = static_cast<u32>(s_.fields_.size());
+        cls.first_flag = static_cast<u32>(s_.flags_.size());
+        ClassKeysSeen seen;
+        for (const GdfNode& c : n.children()) GRIM_TRY(parse_class_key(c, is_base, &cls, &seen));
+        cls.base_count = static_cast<u32>(s_.bases_.size()) - cls.first_base;
+        flatten_ancestors(&cls);
+        cls.field_count = static_cast<u32>(s_.fields_.size()) - cls.first_field;
+        cls.flag_count = static_cast<u32>(s_.flags_.size()) - cls.first_flag;
+        s_.classes_.push_back(cls);
+        return {};
+    }
+
+    // The statement that opens a class, 'base <Name> {' or
+    // 'class <name> point|solid {': sets the kind and the name of `cls`.
+    Status parse_class_header(const GdfNode& n, bool is_base, SchemaClass* cls) const {
         if (is_base) {
             if (n.value_count() != 1 || !n.has_block || n.has_list) return error(n, "expects 'base <Name> { ... }'");
-            cls.kind = SchemaClassKind::Base;
+            cls->kind = SchemaClassKind::Base;
         } else {
             if (n.value_count() != 2 || !n.has_block || n.has_list) {
                 return error(n, "expects 'class <name> point|solid { ... }'");
             }
             if (n.value(1) == "point") {
-                cls.kind = SchemaClassKind::Point;
+                cls->kind = SchemaClassKind::Point;
             } else if (n.value(1) == "solid") {
-                cls.kind = SchemaClassKind::Solid;
+                cls->kind = SchemaClassKind::Solid;
             } else {
                 return error(n, "kind must be 'point' or 'solid'");
             }
         }
-        cls.name = n.value(0);
-        if (!is_name(cls.name)) return error(n, "name must be [A-Za-z_][A-Za-z0-9_]* (63 max)");
-        if (s_.find_class(cls.name)) return error(n, "class or base defined twice");
+        cls->name = n.value(0);
+        if (!is_name(cls->name)) return error(n, "name must be [A-Za-z_][A-Za-z0-9_]* (63 max)");
+        if (s_.find_class(cls->name)) return error(n, "class or base defined twice");
+        return {};
+    }
 
-        cls.first_base = static_cast<u32>(s_.bases_.size());
-        cls.first_field = static_cast<u32>(s_.fields_.size());
-        cls.first_flag = static_cast<u32>(s_.flags_.size());
-        bool seen_base = false;
-        bool seen_help = false;
-        bool seen_model = false;
-        bool seen_hidden = false;
-        for (const GdfNode& c : n.children()) {
-            if (c.key == "base") {
-                if (seen_base) return error(c, "repeated key");
-                seen_base = true;
-                if (c.value_count() == 0 || c.has_block || c.has_list)
-                    return error(c, "expects one or more base names");
-                for (const std::string_view b : c.values) {
-                    const SchemaClass* bc = s_.find_class(b);
-                    if (!bc || bc->kind != SchemaClassKind::Base) return error(c, "names a base not defined above");
-                    for (u32 i = cls.first_base; i < s_.bases_.size(); ++i) {
-                        if (s_.classes_[s_.bases_[i]].name == b) return error(c, "lists a base twice");
-                    }
-                    s_.bases_.push_back(static_cast<u32>(bc - s_.classes_.data()));
-                }
-            } else if (c.key == "help") {
-                if (seen_help) return error(c, "repeated key");
-                seen_help = true;
-                if (!plain(c, 1) || !is_fgd_text(c.value(0))) return error(c, "expects one string without quotes");
-                cls.help = c.value(0);
-            } else if (c.key == "size") {
-                if (cls.has_size) return error(c, "repeated key");
-                if (!plain(c, 6)) return error(c, "expects six integers: mins xyz maxs xyz");
-                for (usize i = 0; i < 6; ++i) {
-                    i32 v = 0;
-                    if (!parse_i32(c.value(i), &v)) return error(c, "expects six integers: mins xyz maxs xyz");
-                    cls.size[i] = c.value(i);
-                }
-                cls.has_size = true;
-            } else if (c.key == "color") {
-                if (cls.has_color) return error(c, "repeated key");
-                if (!plain(c, 3)) return error(c, "expects three integers 0-255");
-                for (usize i = 0; i < 3; ++i) {
-                    i32 v = 0;
-                    if (!parse_i32(c.value(i), &v) || v < 0 || v > 255) return error(c, "expects three integers 0-255");
-                    cls.color[i] = c.value(i);
-                }
-                cls.has_color = true;
-            } else if (c.key == "editor_model") {
-                if (seen_model) return error(c, "repeated key");
-                seen_model = true;
-                if (!plain(c, 1) || c.value(0).empty()) return error(c, "expects one expression string");
-                for (const char ch : c.value(0)) {
-                    if (ch == '\n' || ch == '\r' || ch == '(' || ch == ')')
-                        return error(c, "expression may not contain newlines or parentheses");
-                }
-                cls.editor_model = c.value(0);
-            } else if (c.key == "hidden") {
-                if (is_base) return error(c, "base classes are never offered by the editor");
-                if (seen_hidden) return error(c, "repeated key");
-                seen_hidden = true;
-                if (!parse_bool_value(c, &cls.hidden)) return error(c, "expects true or false");
-            } else if (c.key == "field") {
-                GRIM_TRY(parse_field(c, cls));
-            } else if (c.key == "flag") {
-                GRIM_TRY(parse_flag(c, cls));
-            } else {
-                return error(c, "unknown key (expected base, help, size, color, editor_model, hidden, field or flag)");
+    // One statement of a class block.
+    Status parse_class_key(const GdfNode& c, bool is_base, SchemaClass* cls, ClassKeysSeen* seen) {
+        if (c.key == "base") return parse_class_bases(c, *cls, seen);
+        const Result<bool> handled = parse_class_editor_key(c, is_base, cls, seen);
+        GRIM_TRY(handled);
+        if (handled.value()) return {};
+        if (c.key == "field") return parse_field(c, *cls);
+        if (c.key == "flag") return parse_flag(c, *cls);
+        return error(c, "unknown key (expected base, help, size, color, editor_model, hidden, field or flag)");
+    }
+
+    // 'base <Name>...' inside a class block: appends the class indices of the
+    // named bases to the schema's base table.
+    Status parse_class_bases(const GdfNode& c, const SchemaClass& cls, ClassKeysSeen* seen) {
+        if (seen->base) return error(c, "repeated key");
+        seen->base = true;
+        if (c.value_count() == 0 || c.has_block || c.has_list) return error(c, "expects one or more base names");
+        for (const std::string_view b : c.values) {
+            const SchemaClass* bc = s_.find_class(b);
+            if (!bc || bc->kind != SchemaClassKind::Base) return error(c, "names a base not defined above");
+            for (u32 i = cls.first_base; i < s_.bases_.size(); ++i) {
+                if (s_.classes_[s_.bases_[i]].name == b) return error(c, "lists a base twice");
             }
+            s_.bases_.push_back(static_cast<u32>(bc - s_.classes_.data()));
         }
-        cls.base_count = static_cast<u32>(s_.bases_.size()) - cls.first_base;
-        // Flatten the inheritance once: each base, then its own ancestor list
-        // (already flat, bases are defined earlier), skipping classes seen.
-        cls.first_ancestor = static_cast<u32>(s_.ancestors_.size());
+        return {};
+    }
+
+    // The keys that say how the editor shows the class: help, size, color,
+    // editor_model and hidden. Returns false when `c` is none of them.
+    Result<bool> parse_class_editor_key(const GdfNode& c, bool is_base, SchemaClass* cls, ClassKeysSeen* seen) const {
+        if (c.key == "help") {
+            if (seen->help) return error(c, "repeated key");
+            seen->help = true;
+            if (!plain(c, 1) || !is_fgd_text(c.value(0))) return error(c, "expects one string without quotes");
+            cls->help = c.value(0);
+        } else if (c.key == "size") {
+            if (cls->has_size) return error(c, "repeated key");
+            if (!plain(c, 6)) return error(c, "expects six integers: mins xyz maxs xyz");
+            for (usize i = 0; i < 6; ++i) {
+                i32 v = 0;
+                if (!parse_i32(c.value(i), &v)) return error(c, "expects six integers: mins xyz maxs xyz");
+                cls->size[i] = c.value(i);
+            }
+            cls->has_size = true;
+        } else if (c.key == "color") {
+            if (cls->has_color) return error(c, "repeated key");
+            if (!plain(c, 3)) return error(c, "expects three integers 0-255");
+            for (usize i = 0; i < 3; ++i) {
+                i32 v = 0;
+                if (!parse_i32(c.value(i), &v) || v < 0 || v > 255) return error(c, "expects three integers 0-255");
+                cls->color[i] = c.value(i);
+            }
+            cls->has_color = true;
+        } else if (c.key == "editor_model") {
+            if (seen->model) return error(c, "repeated key");
+            seen->model = true;
+            if (!plain(c, 1) || c.value(0).empty()) return error(c, "expects one expression string");
+            for (const char ch : c.value(0)) {
+                if (ch == '\n' || ch == '\r' || ch == '(' || ch == ')')
+                    return error(c, "expression may not contain newlines or parentheses");
+            }
+            cls->editor_model = c.value(0);
+        } else if (c.key == "hidden") {
+            if (is_base) return error(c, "base classes are never offered by the editor");
+            if (seen->hidden) return error(c, "repeated key");
+            seen->hidden = true;
+            if (!parse_bool_value(c, &cls->hidden)) return error(c, "expects true or false");
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    // Flattens the inheritance once: each base, then its own ancestor list
+    // (already flat, bases are defined earlier), skipping classes seen.
+    // Expects the base list of `cls` to be complete.
+    void flatten_ancestors(SchemaClass* cls) {
+        cls->first_ancestor = static_cast<u32>(s_.ancestors_.size());
         const auto add_ancestor = [&](u32 index) {
-            for (u32 i = cls.first_ancestor; i < s_.ancestors_.size(); ++i) {
+            for (u32 i = cls->first_ancestor; i < s_.ancestors_.size(); ++i) {
                 if (s_.ancestors_[i] == index) return;
             }
             s_.ancestors_.push_back(index);
         };
-        for (u32 i = cls.first_base; i < cls.first_base + cls.base_count; ++i) {
+        for (u32 i = cls->first_base; i < cls->first_base + cls->base_count; ++i) {
             const u32 b = s_.bases_[i];
             add_ancestor(b);
             const SchemaClass& bc = s_.classes_[b];
             for (u32 k = 0; k < bc.ancestor_count; ++k) add_ancestor(s_.ancestors_[bc.first_ancestor + k]);
         }
-        cls.ancestor_count = static_cast<u32>(s_.ancestors_.size()) - cls.first_ancestor;
-        cls.field_count = static_cast<u32>(s_.fields_.size()) - cls.first_field;
-        cls.flag_count = static_cast<u32>(s_.flags_.size()) - cls.first_flag;
-        s_.classes_.push_back(cls);
-        return {};
+        cls->ancestor_count = static_cast<u32>(s_.ancestors_.size()) - cls->first_ancestor;
     }
 
     Status parse_field(const GdfNode& n, const SchemaClass& cls) {
