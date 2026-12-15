@@ -387,9 +387,10 @@ line options, form the render test contract that `render_check.py` and
 | `vid_width`, `vid_height`, `vid_mode` | 1280, 720, 0 | window size and mode (0 windowed, 1 fullscreen, 2 borderless) |
 | `fps_max`, `con_font_size`, `scene_textures` | 0, 16, 1 | client app (`apps/spellstrike`) |
 
-Commands: `screenshot`, `gfxinfo`, `vid_apply` (applies `vid_*` at runtime),
-and in the client app `quit`/`exit`, `version`, `toggleconsole`, `clear`,
-`bind`, `unbind`, `unbindall`, `bindlist`.
+Commands: `screenshot`, `gfxinfo`, `vid_apply` (applies `vid_*` at runtime);
+`toggleconsole` and `clear` in every application that uses `ConsoleHost`
+(the client and `modelview`); and in the client app `quit`/`exit`,
+`version`, `bind`, `unbind`, `unbindall`, `bindlist`.
 
 ## 11. Platform layer notes
 
