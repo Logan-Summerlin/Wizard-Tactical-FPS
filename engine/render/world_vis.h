@@ -177,12 +177,28 @@ private:
         Mat4 matrix;
     };
 
+    // The steps of init(), in the order it runs them.
+    Status classify_faces(const BspMap& map, Span<const u32> material_flags, MemTag tag, u32* liquid_faces);
+    void mark_two_sided_liquids(const BspMap& map);
+    void build_slots(const BspMap& map, MemTag tag);
+    void alloc_frame_arrays(const BspMap& map, MemTag tag, u32 liquid_total);
+    void build_model_faces(const BspMap& map, MemTag tag);
+
+    // The steps of update() (the numbers in the comment at the top of this file).
+    bool locate_camera(const WorldVisInput& in, i32* camera_cluster);
     void collect_pvs_leafs(i32 cluster, bool draw_all);
     void assign_lights(const WorldVisInput& in, bool draw_all, i32 camera_cluster);
     void collect_faces(const WorldVisInput& in);
+    void restamp_locked_faces();
+    void count_visible_faces(const WorldVisInput& in);
     void test_face_lights(u32 face, u32 candidates, const WorldVisInput& in);
     u32 pick_lights(u32 mask, const f32* strength, u32 max_lights) const;
     void collect_models(const WorldVisInput& in, bool draw_all, i32 camera_cluster);
+    u32 build_batches(const WorldVisInput& in, u32 capacity);
+    void emit_batch_faces(u32* indices, u32 batch_end);
+    void emit_sky(u32* indices, u32 capacity, u32* cursor);
+    void emit_liquids(u32* indices, u32 capacity, u32* cursor);
+    void emit_model_batches(u32* indices, u32 capacity, u32* cursor);
     u32 emit_face(u32 face, u32* indices, u32 capacity, u32* cursor);
 
     const BspMap* map_ = nullptr;
