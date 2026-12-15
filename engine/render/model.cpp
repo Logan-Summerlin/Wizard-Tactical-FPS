@@ -221,7 +221,8 @@ void load_material(const char* material, MeshGpu* mesh) {
     mesh->albedo = texture_load(path, TEX_NONE, MemTag::Models);
     char mp_path[176];
     str_format(mp_path, sizeof(mp_path), "%s_mp", path);
-    mesh->mp = texture_load(mp_path, TEX_NO_PLACEHOLDER | TEX_LINEAR_DATA, MemTag::Models);
+    // The multipurpose map is optional (most placeholder art has none).
+    mesh->mp = texture_load(mp_path, TEX_OPTIONAL | TEX_LINEAR_DATA, MemTag::Models);
 }
 
 bool upload_entry(ModelEntry& e) {

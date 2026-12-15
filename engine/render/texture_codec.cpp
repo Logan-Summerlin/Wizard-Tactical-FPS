@@ -379,7 +379,7 @@ bool mip_build_chain(const u8* mip0, i32 width, i32 height, i32 channels, bool s
 // Images
 // ---------------------------------------------------------------------------
 
-Status image_decode_rgba8(const void* data, usize size, const char* name, MemTag tag, DecodedImage* out) {
+Status image_decode_rgba8(const void* data, usize size, const char* name, MemTag tag, DecodedImage* out, i32 max_size) {
     if (!out) return make_error(ErrorCode::InvalidArgument, "image_decode_rgba8: null output");
     *out = DecodedImage{};
     if (!name) name = "?";
@@ -389,7 +389,8 @@ Status image_decode_rgba8(const void* data, usize size, const char* name, MemTag
     if (!stbi_info_from_memory(static_cast<const stbi_uc*>(data), static_cast<int>(size), &w, &h, &comp)) {
         return make_error(ErrorCode::Corrupt, "%s: unsupported or corrupt image (%s)", name, stbi_failure_reason());
     }
-    if (w <= 0 || h <= 0 || w > kTextureMaxSize || h > kTextureMaxSize) {
+    if (max_size > kTextureMaxSize) max_size = kTextureMaxSize;
+    if (w <= 0 || h <= 0 || w > max_size || h > max_size) {
         return make_error(ErrorCode::LimitExceeded, "%s: image size %dx%d out of range", name, w, h);
     }
     stbi_uc* pixels =

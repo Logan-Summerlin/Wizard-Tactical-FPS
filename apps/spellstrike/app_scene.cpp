@@ -82,7 +82,8 @@ void scene_init(const SceneFonts& fonts, u32 max_textures) {
     // Cube maps cannot be shown by the 2D shader; load them to exercise the
     // loader (compiled .gtex cube first, then the six source faces).
     for (const char* cube : {"textures/sky/sky_dusk", "textures/test_cube"}) {
-        const TextureHandle h = texture_load(cube, TEX_CUBEMAP | TEX_NO_PLACEHOLDER);
+        // test_cube is an optional developer asset (absent from the shipping content).
+        const TextureHandle h = texture_load(cube, TEX_CUBEMAP | TEX_OPTIONAL);
         if (const TextureInfo* info = texture_info(h)) {
             log_info("scene: cube map %s: %dx%d, %d mips, %zu KiB", cube, info->width, info->height, info->mip_count,
                      info->gpu_bytes / 1024);

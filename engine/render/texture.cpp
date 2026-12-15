@@ -738,12 +738,12 @@ TextureHandle texture_load(std::string_view name, u32 flags, MemTag tag) {
     const Handle h = load_from_files(key, flags, tag, &found);
     if (!s.textures.valid(h)) {
         if (s.reported_missing.insert(key_hash, 1)) {
-            if (!found) {
+            if (!found && !(flags & TEX_OPTIONAL)) {
                 log_warn("render: texture '%s' not found (.gtex/.png/.tga)%s", key,
                          (flags & TEX_NO_PLACEHOLDER) ? "" : "; using the checker");
             }
         }
-        if (flags & TEX_NO_PLACEHOLDER) return TextureHandle{};
+        if (flags & (TEX_NO_PLACEHOLDER | TEX_OPTIONAL)) return TextureHandle{};
         return to_public(s.placeholder);
     }
     if (use_cache) cache_insert(h, key);

@@ -451,6 +451,16 @@ TEST_CASE("PNG encode/decode round trip and corrupt images") {
     for (u8& b : garbage) b = static_cast<u8>(rng());
     DecodedImage bad;
     CHECK_FALSE(image_decode_rgba8(garbage.data(), garbage.size(), "g", MemTag::Temp, &bad).ok());
+
+    // A caller-supplied size limit rejects before decoding; a limit above
+    // kTextureMaxSize is clamped to it.
+    DecodedImage limited;
+    const Status small = image_decode_rgba8(png.data(), png.size(), "t.png", MemTag::Temp, &limited, 6);
+    CHECK_FALSE(small.ok());
+    CHECK(small.error().code == ErrorCode::LimitExceeded);
+    CHECK(limited.pixels.empty());
+    CHECK(image_decode_rgba8(png.data(), png.size(), "t.png", MemTag::Temp, &limited, 7).ok());
+    CHECK(image_decode_rgba8(png.data(), png.size(), "t.png", MemTag::Temp, &limited, kTextureMaxSize * 2).ok());
 }
 
 TEST_CASE("missing-texture checker") {

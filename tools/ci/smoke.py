@@ -11,7 +11,8 @@ Steps (each one a separate process with a fresh user directory):
                    screenshot of the first map frame. Asserts: exit code 0, no
                    ERROR / FATAL log line, 0 graphics validation errors, the
                    benchmark JSON with frames > 0, peak RSS < --max-rss-mb, a
-                   non-blank screenshot.
+                   non-blank screenshot, no "texture '...' not found"
+                   warning (a shipping run asks only for content that exists).
   selftest         negative control: +sv_cheats 1 +r_gfx_selftest (a cheat command) under -gfxstrict must exit 3
                    with exactly the validation error it triggers (proves the
                    validation layer and the exit-code path work).
@@ -166,6 +167,16 @@ def error_lines(log: str) -> list[str]:
     return [ln for ln in log.splitlines() if ln.startswith(("ERROR: ", "FATAL: "))]
 
 
+MISSING_ASSET = re.compile(r"^WARNING: (?:render: texture|world: sky cube map|materials: detail texture) '([^']+)'[^\n]* not found",
+                           re.M)
+
+
+def missing_assets(log: str) -> list[str]:
+    """Assets a shipping client run asked for and did not find (optional
+    ones load with TEX_OPTIONAL and are never reported)."""
+    return [m.group(1) for m in MISSING_ASSET.finditer(log)]
+
+
 def gfx_errors(log: str) -> int | None:
     m = re.search(r"render: shut down \((\d+) graphics validation error", log)
     return int(m.group(1)) if m else None
@@ -301,6 +312,12 @@ def main(argv: list[str] | None = None) -> int:
                                  "max_rss_mb": round(p.max_rss_mb, 1) if p.max_rss_mb is not None else None,
                                  "log": rel(d / "log.txt"), "command": repro}
         ok = common_checks(name, "spellstrike", p, entry, repro)
+        missing = missing_assets(p.log)
+        entry["missing_assets"] = missing
+        for a in missing[:5]:
+            report.add("missing-asset", f"{name}: the client asked for '{a}', which the content does not provide", "spellstrike",
+                       repro=repro)
+        ok = ok and not missing
         ge = gfx_errors(p.log)
         entry["gfx_validation_errors"] = ge
         if ge is None:

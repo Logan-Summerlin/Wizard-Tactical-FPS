@@ -81,6 +81,7 @@ enum TextureFlags : u32 {
     TEX_NO_PLACEHOLDER = 1u << 2,  // return an invalid handle instead of the checker
     TEX_LINEAR_DATA = 1u << 3,     // not colour (masks, normal maps): mips average raw values
     TEX_NO_CACHE = 1u << 4,        // load a private copy (not shared through the cache)
+    TEX_OPTIONAL = 1u << 5,        // a missing file is expected: no warning, invalid handle (implies NO_PLACEHOLDER)
 };
 
 enum class TexturePixelFormat : u8 { RGBA8, R8 };

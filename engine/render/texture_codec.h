@@ -99,8 +99,11 @@ struct DecodedImage {
 };
 
 // Decodes PNG / TGA / (any format stb_image supports) bytes to RGBA8.
-// Rejects images larger than kTextureMaxSize.
-Status image_decode_rgba8(const void* data, usize size, const char* name, MemTag tag, DecodedImage* out);
+// Rejects images wider or taller than `max_size` (at most kTextureMaxSize)
+// before decoding a pixel; callers that cannot afford a 256 MB decode (the
+// fuzz target) pass a smaller limit.
+Status image_decode_rgba8(const void* data, usize size, const char* name, MemTag tag, DecodedImage* out,
+                          i32 max_size = kTextureMaxSize);
 
 // Encodes RGBA8 (or RGB8 with channels == 3) as PNG into `out`.
 bool image_encode_png(const u8* pixels, i32 width, i32 height, i32 channels, Array<u8>* out);

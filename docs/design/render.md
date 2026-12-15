@@ -210,7 +210,10 @@ left, +Z up, positive pitch looks down), `fov_x_deg`, `znear` (4), `zfar`
 (`texture_release`). It tries `<name>.gtex`, then `<name>.png`/`.tga` (source
 fallback with CPU mips: box filter in linear light, colour weighted by alpha),
 then returns the magenta/black checker (logged once per name) unless
-`TEX_NO_PLACEHOLDER`. `TEX_CUBEMAP` loads a 6-face `.gtex` or
+`TEX_NO_PLACEHOLDER`. `TEX_OPTIONAL` is for assets that may legitimately be
+absent (a model's `_mp` multipurpose map, the developer `test_cube`): no
+warning and an invalid handle; `tools/ci/smoke.py` fails a shipping map run
+that logs any other missing texture. `TEX_CUBEMAP` loads a 6-face `.gtex` or
 `<name>_ft/_bk/_lf/_rt/_up/_dn.png` (faces +X, −X, +Y, −Y, +Z, −Z of the
 engine axes, uploaded as API faces 0..5 in that order; the sky shader converts
 its engine-space direction into the cube lookup vector). Other flags:

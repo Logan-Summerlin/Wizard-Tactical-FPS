@@ -39,7 +39,8 @@ FAKE_CLIENT = textwrap.dedent("""\
     #!{python}
     # Fake spellstrike / modelview for tools/ci tests: understands -userdir, -width,
     # -height, -benchmap, +commands. Env: FAKE_VALUE (grey level), FAKE_NOISE (random
-    # pixels), FAKE_EXIT (exit code), FAKE_ERROR (log an ERROR line).
+    # pixels), FAKE_EXIT (exit code), FAKE_ERROR (log an ERROR line), FAKE_MISSING
+    # (log a missing-texture warning).
     import json, os, random, sys
     from PIL import Image
     a = sys.argv[1:]
@@ -89,6 +90,8 @@ FAKE_CLIENT = textwrap.dedent("""\
                   open(os.path.join(user, "benchmarks", bm + ".json"), "w"))
     if os.environ.get("FAKE_ERROR"):
         print("ERROR: something broke")
+    if os.environ.get("FAKE_MISSING"):
+        print("WARNING: render: texture '%s' not found (.gtex/.png/.tga)" % os.environ["FAKE_MISSING"])
     errors = int(os.environ.get("FAKE_GFX_ERRORS", errors))
     print("render: shut down (%d graphics validation error(s))" % errors)
     sys.exit(int(os.environ.get("FAKE_EXIT", "3" if errors and "-gfxstrict" in a else "0")))
@@ -378,7 +381,8 @@ class SmokeTest(unittest.TestCase):
         p = mock.patch.dict(os.environ, {"DISPLAY": ":fake"}, clear=False)
         p.start()
         self.addCleanup(p.stop)
-        for k in ("FAKE_VALUE", "FAKE_NOISE", "FAKE_EXIT", "FAKE_ERROR", "FAKE_GFX_ERRORS", "FAKE_FRAMES", "FAKE_NOVIS_DIFF"):
+        for k in ("FAKE_VALUE", "FAKE_NOISE", "FAKE_EXIT", "FAKE_ERROR", "FAKE_GFX_ERRORS", "FAKE_FRAMES", "FAKE_NOVIS_DIFF",
+                  "FAKE_MISSING"):
             os.environ.pop(k, None)
 
     def tearDown(self) -> None:
@@ -416,6 +420,12 @@ class SmokeTest(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("benchmark", {f["check"] for f in rep["findings"]})
         os.environ.pop("FAKE_FRAMES")
+        os.environ["FAKE_MISSING"] = "textures/models/v_staff_mp"
+        code, out, rep = self.smoke("--skip", "modelview,modelview_bench")
+        self.assertEqual(code, 1, out)
+        self.assertIn("missing-asset", {f["check"] for f in rep["findings"]})
+        self.assertIn("v_staff_mp", out)
+        os.environ.pop("FAKE_MISSING")
         code, out, rep = self.smoke("--skip", "modelview,modelview_bench", "--max-rss-mb", "0.001")
         self.assertEqual(code, 1, out)
         self.assertIn("memory", {f["check"] for f in rep["findings"]})
