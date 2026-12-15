@@ -210,6 +210,10 @@ void hook_player_cmd(GameWorld& w, EntityHandle h, const UserCmd& cmd, void*) {
         if (r.events & kStepCharging) bits |= kEfSpellCharging;
         if (r.events & kStepRecharging) bits |= kEfSpellRecharging;
         e->effect_bits = bits;
+        // A zoomed scope that glints (Void Lance) is visible to everyone who can see the holder.
+        const ItemSpellDef* held = r.held_valid ? sw->spells.item(r.item_id) : nullptr;
+        const bool glint = held && p->spell.zoom > 0 && held->cast[1].zoom.glint;
+        e->mode_bits = static_cast<u16>(glint ? (e->mode_bits | kMbZoomGlint) : (e->mode_bits & ~kMbZoomGlint));
     }
     if (r.events & kStepDryFire) push_step_event(w, h, kSpellEvDryFire, r, r.charges);
     if (r.events & kStepRechargeStart)
@@ -231,6 +235,20 @@ void hook_tick_end(GameWorld& w, void*) {
     if (!sw) return;
     combat_run_projectiles(*sw);
     combat_record_history(*sw);
+}
+
+// An item entered a player's inventory: a fresh one (bought, given) gets its full charges.
+void hook_item_added(GameWorld& w, EntityHandle h, u32 index, bool fresh, void*) {
+    SpellWorld* sw = sv_spell_world(w);
+    PlayerComponent* p = w.players().get(h.index());
+    if (!sw || !p || !fresh || index >= p->inventory_count) return;
+    const ItemSpellDef* def = sw->spells.item(p->inventory[index]);
+    if (!def) return;
+    const ResourceDef& r = def->resource;
+    if (r.type == ResourceType::Charges || r.type == ResourceType::PerCharge || r.type == ResourceType::Round) {
+        p->spell.charges[index] = r.charges;
+        p->spell.reserve[index] = r.reserve;
+    }
 }
 
 void hook_entity_free(GameWorld& w, EntityHandle h, void*) {
@@ -324,6 +342,19 @@ const CharacterHitboxModel& sv_hitbox_model() {
 
 void sv_spells_set_definitions_override(std::string_view gdf_text) { registry().override_text = gdf_text; }
 
+bool sv_spells_reload(GameWorld& world, std::string_view gdf_text, const char* source) {
+    SpellWorld* sw = sv_spell_world(world);
+    if (!sw) return false;
+    if (grim::Status st = sw->spells.load_gdf(gdf_text, source, world.items()); !st) {
+        grim::log_error("spells: %s; keeping the built-in definitions", st.error().message);
+        sw->spells.load_builtin(world.items());
+        sw->spells.register_ids(world.config_strings());
+        return false;
+    }
+    sw->spells.register_ids(world.config_strings());
+    return true;
+}
+
 void sv_spells_init() {
     Registry& r = registry();
     GameSystem s;
@@ -337,6 +368,7 @@ void sv_spells_init() {
     s.on_player_death = hook_player_death;
     s.on_tick_end = hook_tick_end;
     s.on_entity_free = hook_entity_free;
+    s.on_item_added = hook_item_added;
     r.registered = register_game_system(s);
     // Reference the command objects so static linking keeps them.
     GRIM_UNUSED(g_spell_info);

@@ -24,16 +24,25 @@ Plan references: §5.4 (main loop), §6.9 (first-person view), §8.1–8.6, §8.
 ## 1. Process and main loop
 
 ```text
-main:  cmdline -> memory -> platform -> fs (-basedir, -game) -> binds + default.cfg,
+main:  cmdline -> memory -> (-version: fs, game.gdf, version line, exit)
+       -> platform -> fs (-basedir, -game) -> binds + default.cfg,
        config.cfg, autoexec.cfg -> window -> render_init -> fonts ->
        render_scene_init -> world_init -> audio_init (-nosound: null device) ->
-       cl_init -> +commands
+       cl_init -> +commands and -benchmap, or playtest.cfg when there are none
 frame: poll events (console first, then binds; mouse motion -> cl_mouse_motion)
        -> cbuf_execute -> cl_update(dt) -> render_begin_frame
        -> cl_draw (or the title scene without a map) -> render_end_frame
        -> cl_end_frame (benchmark / timedemo samples) -> fps_max sleep
 exit:  cl_shutdown -> audio -> world -> render scene -> render -> window -> fs
 ```
+
+Without `-basedir` the base directory is `<exe_dir>/base` (a playtest
+package) or else `<exe_dir>/../base` (a build tree); when neither exists the
+error box lists both. `playtest.cfg` exists only in playtest packages
+([packaging.md](packaging.md)): it is what the game does when started with no
+arguments until the main menu exists (MVP M4). The build id (CMake
+`SPELLSTRIKE_BUILD_ID`, `dev` by default) is in the first log line, the
+`version` command, the window title and the console overlay.
 
 `cl_update(dt)`:
 

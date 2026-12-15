@@ -22,7 +22,8 @@
 //     u64  items_hash      ItemTable::sim_hash() (item move speeds)
 //     char map_name[64]    NUL-padded
 //     u32  movevar_count   kMoveVarCount, then movevar_count x u32 field bits
-//     u32  rules_count     kGameRulesFieldCount, then rules_count x u32 field bits
+//     u32  rules_count     kGameRulesFieldCount, then rules_count x u32 field bits (a reader
+//                          accepts 8..kGameRulesFieldCount: fields a Phase 1 demo lacks keep their defaults)
 //     u32  player_count    <= kMaxPlayers, then per player:
 //          u8 slot, u8 team, u8 flags (DemoPlayerFlags), u8 name_len (< 32), name bytes
 //   Body: a sequence of ops, each starting with a u8 opcode
@@ -36,6 +37,7 @@
 //     0x08 TickEnd      u64 world state hash after the tick
 //     0x09 KillPlayer   u8 slot                       console "kill" (GameWorld::kill_player)
 //     0x0A FireTargets  u8 len (1..63), name          console "ent_fire" (GameWorld::console_fire)
+//     0x0B PlayerAction u8 slot, u8 action, u16 arg    give / drop / buy / sell / ready (GameWorld::player_action)
 //   Trailer
 //     0xFF End          u32 tick_count, u64 final_hash, u64 body_hash, u32 'MEDG'
 //                       body_hash: Hasher64 (seed kDemoBodyHashSeed) of every byte of the
@@ -88,6 +90,7 @@ enum class DemoOpType : u8 {
     TickEnd = 0x08,
     KillPlayer = 0x09,
     FireTargets = 0x0A,
+    PlayerAction = 0x0B,
     End = 0xFF,
 };
 
@@ -118,7 +121,9 @@ struct DemoHeader {
 struct DemoOp {
     DemoOpType type = DemoOpType::None;
     u32 tick = 0;                // Tick
-    u8 slot = 0;                 // Cmd, AddPlayer, RemovePlayer, Cheats, KillPlayer
+    u8 slot = 0;                 // Cmd, AddPlayer, RemovePlayer, Cheats, KillPlayer, PlayerAction
+    u8 action = 0;               // PlayerAction (game::PlayerAction)
+    u16 arg = 0;                 // PlayerAction (item id + 1 for give/buy/sell)
     u8 team = 0;                 // AddPlayer
     u8 flags = 0;                // AddPlayer (DemoPlayerFlags)
     u16 cheats = 0;              // Cheats (EntityFlags)
@@ -174,6 +179,7 @@ public:
     void cheats(u8 slot, u16 flags);
     void kill_player(u8 slot);
     void fire_targets(std::string_view targetname);  // 1..63 chars (longer is cut, empty ignored)
+    void player_action(u8 slot, u8 action, u16 arg);
     void tick_end(u64 world_hash);
     // Writes the trailer and flushes; the writer becomes inactive.
     bool finish(u64 final_hash);

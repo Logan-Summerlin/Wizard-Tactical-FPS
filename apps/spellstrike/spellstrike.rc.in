@@ -1,0 +1,34 @@
+// Windows resources of the client (docs/design/packaging.md, MVP_PLAN 7.3):
+// the icon (tools/package/make_icon.py) and the version information shown in
+// Explorer's Properties > Details. apps/CMakeLists.txt configures this file
+// with the project version and SPELLSTRIKE_BUILD_ID.
+#include <winver.h>
+
+1 ICON "@SPELLSTRIKE_ICON@"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     @SPELLSTRIKE_VERSION_COMMAS@
+PRODUCTVERSION  @SPELLSTRIKE_VERSION_COMMAS@
+FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
+FILEFLAGS       0
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_APP
+FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "FileDescription", "SPELLSTRIKE"
+            VALUE "FileVersion", "@PROJECT_VERSION@"
+            VALUE "InternalName", "spellstrike"
+            VALUE "OriginalFilename", "SPELLSTRIKE.exe"
+            VALUE "ProductName", "SPELLSTRIKE"
+            VALUE "ProductVersion", "@PROJECT_VERSION@ (build @SPELLSTRIKE_BUILD_ID@)"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

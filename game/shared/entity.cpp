@@ -49,6 +49,20 @@ const char* team_name(u8 team) {
     }
 }
 
+const char* player_action_name(u8 action) {
+    switch (static_cast<PlayerAction>(action)) {
+        case PlayerAction::Give: return "give";
+        case PlayerAction::Drop: return "drop";
+        case PlayerAction::Buy: return "buy";
+        case PlayerAction::Sell: return "sell";
+        case PlayerAction::Ready: return "ready";
+        case PlayerAction::Unready: return "unready";
+        case PlayerAction::None:
+        case PlayerAction::Count: break;
+    }
+    return "?";
+}
+
 const char* hit_group_name(u8 group) {
     switch (group) {
         case kHitGeneric: return "generic";

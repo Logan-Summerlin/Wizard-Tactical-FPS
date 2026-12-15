@@ -43,7 +43,7 @@ namespace game {
 
 // NetConnectionConfig::protocol_version of the game protocol (Hello/Welcome
 // reject other values). Bump on any wire change.
-inline constexpr u32 kNetGameProtocol = 0x53500001u;  // "SP" v1
+inline constexpr u32 kNetGameProtocol = 0x53500002u;  // "SP" v2: client commands, game-mode state
 
 // Unreliable payload budget (engine/net kNetMaxUnreliablePayload = 1,200 - 10 header bytes).
 inline constexpr u32 kNetGamePayloadBytes = 1190;
@@ -67,6 +67,7 @@ enum NetMessageId : u8 {
     kSvcSnapshot = 3,       // unreliable
     kClcBegin = 16,         // reliable: the client loaded the gamestate's map
     kClcMove = 17,          // unreliable: user commands
+    kClcCommand = 18,       // reliable: a console command for the server (buy, sell, drop, give, ready)
 };
 
 const char* net_message_name(u8 id);
@@ -90,6 +91,18 @@ struct NetBegin {
 };
 u32 net_write_begin(const NetBegin& msg, u8* out, u32 capacity);
 bool net_read_begin(const u8* data, u32 size, NetBegin* out);
+
+// kClcCommand: one console command line for the server ("buy fog_scroll").
+// At most kNetMaxClientCommand printable characters; the server parses and
+// validates it (game/server/sv_net.cpp: whitelist of player commands).
+inline constexpr u32 kNetMaxClientCommand = 127;
+struct NetClientCommand {
+    u16 gamestate_id = 0;
+    grim::FixedString<kNetMaxClientCommand + 1> text;
+};
+u32 net_write_client_command(const NetClientCommand& msg, u8* out, u32 capacity);
+// Rejects empty, over-long or non-printable text.
+bool net_read_client_command(const u8* data, u32 size, NetClientCommand* out);
 
 // kClcMove: up to kCmdsPerPacket commands, oldest first, consecutive command
 // numbers. The first is delta-encoded against a zero UserCmd, each next one

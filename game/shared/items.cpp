@@ -15,7 +15,22 @@ ItemSlot item_slot_from_name(std::string_view name) {
     if (name == "melee") return ItemSlot::Melee;
     if (name == "utility") return ItemSlot::Utility;
     if (name == "equipment") return ItemSlot::Equipment;
+    if (name == "objective") return ItemSlot::Objective;
     return ItemSlot::None;
+}
+
+const char* item_slot_name(ItemSlot slot) {
+    switch (slot) {
+        case ItemSlot::Primary: return "primary";
+        case ItemSlot::Secondary: return "secondary";
+        case ItemSlot::Melee: return "melee";
+        case ItemSlot::Utility: return "utility";
+        case ItemSlot::Equipment: return "equipment";
+        case ItemSlot::Objective: return "objective";
+        case ItemSlot::None:
+        case ItemSlot::Count: break;
+    }
+    return "";
 }
 
 void ItemTable::clear() {
@@ -37,6 +52,9 @@ f32 sane_speed(f32 v, f32 fallback, const char* item, const char* key) {
     }
     return v;
 }
+
+// Gold amounts: negative -> 0, at most 65535 (PlayerState carries gold in 16 bits).
+u32 sane_gold(i32 v) { return v <= 0 ? 0u : (v > 65535 ? 65535u : static_cast<u32>(v)); }
 
 }  // namespace
 
@@ -81,8 +99,13 @@ grim::Status ItemTable::load_gdf(std::string_view text, const char* source_name)
         d.ward_points = ward > 1000.0f ? 1000.0f : ward;
         d.ward_hood = node.get_str("coverage") == "body_and_head";
         d.droppable = node.get_bool("droppable", true);
-        const i32 cost = node.get_i32("cost", 0);
-        d.cost = cost > 0 ? static_cast<u32>(cost) : 0u;
+        d.cost = sane_gold(node.get_i32("cost", 0));
+        d.upgrade_cost = sane_gold(node.get_i32("upgrade_cost", 0));
+        d.kill_reward = sane_gold(node.get_i32("kill_reward", 0));
+        const i32 carry = node.get_i32("max_carry", 1);
+        d.max_carry = static_cast<u8>(carry < 1 ? 1 : (carry > 4 ? 4 : carry));
+        const f32 seal = node.get_f32("seal_time", 0.0f);
+        d.seal_time = grim::is_finite(seal) && seal > 0.0f ? (seal > 120.0f ? 120.0f : seal) : 0.0f;
         d.gdf_line = node.line;
         nodes_[count_] = &node;
         ++count_;
@@ -141,8 +164,52 @@ u64 ItemTable::sim_hash() const {
         h.update(&bits, 4);
         std::memcpy(&bits, &d.move_speed_zoomed, 4);
         h.update(&bits, 4);
+        // Economy fields (MVP M3): hashed only when set, so Phase 1 tables keep their hash.
+        const u32 extra[] = {d.cost, d.upgrade_cost, d.kill_reward, d.max_carry != 1 ? d.max_carry : 0u};
+        for (const u32 v : extra) {
+            if (v) h.update(&v, 4);
+        }
+        if (d.seal_time > 0.0f) {
+            std::memcpy(&bits, &d.seal_time, 4);
+            h.update(&bits, 4);
+        }
     }
     return h.digest();
+}
+
+u32 item_slot_order(ItemSlot slot) {
+    switch (slot) {
+        case ItemSlot::Primary: return 1;
+        case ItemSlot::Secondary: return 2;
+        case ItemSlot::Melee: return 3;
+        case ItemSlot::Utility: return 4;
+        case ItemSlot::Objective: return 5;
+        case ItemSlot::Equipment: return 6;
+        case ItemSlot::None:
+        case ItemSlot::Count: break;
+    }
+    return 7;
+}
+
+u32 inventory_select_index(const ItemTable& items, const u16* inventory, u32 count, u32 held, u32 last_held,
+                           u8 item_select) {
+    if (count == 0 || item_select == 0) return count;
+    const u32 cur = held < count ? held : 0;
+    if (item_select == kItemSelectNext) return (cur + 1) % count;
+    if (item_select == kItemSelectPrev) return (cur + count - 1) % count;
+    if (item_select == kItemSelectLast) return last_held < count ? last_held : count;
+    if (item_select >= 1 && item_select <= count) return item_select - 1u;
+    if (item_select > kItemSelectSlotBase && item_select < kItemSelectSlotBase + static_cast<u8>(ItemSlot::Count)) {
+        const ItemSlot want = static_cast<ItemSlot>(item_select - kItemSelectSlotBase);
+        // Holding an item of this slot: the next one of the slot (cycle); else the first.
+        const bool holding = held < count && items.at(inventory[held]).slot == want;
+        const u32 start = holding ? held + 1 : 0;
+        for (u32 k = 0; k < count; ++k) {
+            const u32 i = (start + k) % count;
+            if (items.at(inventory[i]).slot == want) return i;
+        }
+    }
+    return count;
 }
 
 u32 sandbox_loadout(const ItemTable& items, u16* out, u32 capacity) {

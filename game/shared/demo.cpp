@@ -36,6 +36,12 @@ template <typename T>
 void words_to_struct(const u32* words, T& s) {
     std::memcpy(static_cast<void*>(&s), words, sizeof(T));
 }
+// GameRules from `count` words: the fields a shorter (older) demo does not store keep their defaults.
+void words_to_rules(const u32* words, u32 count, GameRules& rules) {
+    rules = GameRules{};
+    std::memcpy(static_cast<void*>(&rules), words, static_cast<usize>(count) * 4u);
+}
+bool rules_count_ok(u32 count) { return count >= kGameRulesPhase1FieldCount && count <= kGameRulesFieldCount; }
 constexpr u32 kMoveVarWords = sizeof(MoveVars) / 4;
 static_assert(kMoveVarWords == kMoveVarCount, "MoveVars: one 4-byte word per field");
 
@@ -106,7 +112,7 @@ bool DemoWriter::begin(const DemoHeader& h, SinkFn sink, void* user) {
     char name[64] = {};
     grim::str_copy(name, sizeof(name), h.map_name.view());
     put(name, sizeof(name));
-    u32 words[64];
+    u32 words[kMoveVarWords > kGameRulesFieldCount ? kMoveVarWords : kGameRulesFieldCount];
     put_value<u32>(kMoveVarWords);
     struct_to_words(h.move_vars, words);
     put(words, kMoveVarWords * 4);
@@ -218,6 +224,13 @@ void DemoWriter::fire_targets(std::string_view targetname) {
     put(targetname.data(), n);
 }
 
+void DemoWriter::player_action(u8 slot, u8 action, u16 arg) {
+    put_value<u8>(static_cast<u8>(DemoOpType::PlayerAction));
+    put_value<u8>(slot);
+    put_value<u8>(action);
+    put_value<u16>(arg);
+}
+
 void DemoWriter::tick_end(u64 world_hash) {
     put_value<u8>(static_cast<u8>(DemoOpType::TickEnd));
     put_value<u64>(world_hash);
@@ -307,19 +320,19 @@ grim::Status DemoReader::open(grim::Span<const grim::u8> bytes) {
         return grim::make_error(grim::ErrorCode::Unsupported, "demo: %u movement variables, this build has %u",
                                 mv_count, kMoveVarWords);
     }
-    u32 words[64];
+    u32 words[kMoveVarWords > kGameRulesFieldCount ? kMoveVarWords : kGameRulesFieldCount];
     for (u32 i = 0; i < mv_count; ++i) words[i] = get_u32_le(p + pos + i * 4);
     words_to_struct(words, h.move_vars);
     pos += mv_count * 4;
     if (!need(4)) return grim::make_error(grim::ErrorCode::Corrupt, "demo: header truncated (rules)");
     const u32 rules_count = get_u32_le(p + pos);
     pos += 4;
-    if (rules_count != kGameRulesFieldCount || !need(rules_count * 4ull)) {
+    if (!rules_count_ok(rules_count) || !need(rules_count * 4ull)) {
         return grim::make_error(grim::ErrorCode::Unsupported, "demo: %u rule fields, this build has %u", rules_count,
                                 kGameRulesFieldCount);
     }
     for (u32 i = 0; i < rules_count; ++i) words[i] = get_u32_le(p + pos + i * 4);
-    words_to_struct(words, h.rules);
+    words_to_rules(words, rules_count, h.rules);
     pos += rules_count * 4;
     if (!need(4)) return grim::make_error(grim::ErrorCode::Corrupt, "demo: header truncated (players)");
     h.player_count = get_u32_le(p + pos);
@@ -420,10 +433,10 @@ bool DemoReader::next(DemoOp* op) {
             if (!need(4)) return fail("truncated rules op");
             const u32 count = get_u32_le(p + pos_);
             pos_ += 4;
-            if (count != kGameRulesFieldCount || !need(count * 4ull)) return fail("rules count %u", count);
+            if (!rules_count_ok(count) || !need(count * 4ull)) return fail("rules count %u", count);
             u32 words[kGameRulesFieldCount];
             for (u32 i = 0; i < count; ++i) words[i] = get_u32_le(p + pos_ + i * 4);
-            words_to_struct(words, op->rules);
+            words_to_rules(words, count, op->rules);
             pos_ += count * 4;
             op->type = DemoOpType::Rules;
             break;
@@ -454,6 +467,18 @@ bool DemoReader::next(DemoOp* op) {
             pos_ += len;
             break;
         }
+        case DemoOpType::PlayerAction:
+            if (!need(4)) return fail("truncated player-action op");
+            op->type = DemoOpType::PlayerAction;
+            op->slot = p[pos_];
+            op->action = p[pos_ + 1];
+            op->arg = get_u16_le(p + pos_ + 2);
+            pos_ += 4;
+            if (op->slot >= kMaxPlayers) return fail("player-action slot %u", op->slot);
+            if (op->action == 0 || op->action >= static_cast<u8>(PlayerAction::Count)) {
+                return fail("player action %u", op->action);
+            }
+            break;
         case DemoOpType::TickEnd:
             if (!need(8)) return fail("truncated tick-end op");
             op->type = DemoOpType::TickEnd;

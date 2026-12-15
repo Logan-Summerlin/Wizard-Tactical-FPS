@@ -42,12 +42,13 @@ struct Excluded {
 // Bytes of each struct that are intentionally not netfields.
 const Excluded kEntityStateExcluded[] = {
     {offsetof(EntityState, number), sizeof(u16), "number: sent as the entity gap in the snapshot"},
-    {offsetof(EntityState, pad0), sizeof(u16), "padding"},
     {offsetof(EntityState, pos) + offsetof(Trajectory, pad), 3, "Trajectory padding"},
 };
 const Excluded kPlayerStateExcluded[] = {
     {offsetof(PlayerState, server_tick), sizeof(u32), "server_tick: the snapshot header tick"},
     {offsetof(PlayerState, pad), sizeof(u16), "padding"},
+    {offsetof(PlayerState, pad2), sizeof(u16), "padding"},
+    {offsetof(PlayerState, spell) + offsetof(PlayerSpellState, pad0), 3, "PlayerSpellState padding"},
 };
 const Excluded kGameEventExcluded[] = {
     {offsetof(GameEvent, tick), sizeof(u32), "tick: written once per tick group"},

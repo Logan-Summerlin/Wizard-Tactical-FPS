@@ -22,12 +22,8 @@ grim::Cvar sv_seed("sv_seed", "0", grim::CVAR_SERVER, "World RNG seed for the ne
 grim::Cvar sv_dummy_report("sv_dummy_report", "0", grim::CVAR_SERVER,
                            "Logs every hit on a training dummy (damage, hit group, ward)", 0.0f, 1.0f);
 
-namespace {
-
-void on_cheats_changed(grim::Cvar& cvar) { grim::cvar_set_cheats_allowed(cvar.b()); }
-
-// "all", a slot number, or a player name.
-i32 resolve_player(const char* arg, bool default_first) {
+// A slot number or a player name; empty: the first human (else the first player) when default_first.
+i32 sv_resolve_player(const char* arg, bool default_first) {
     GameWorld* w = sv_world();
     if (!w) return -1;
     if (!arg || !arg[0]) {
@@ -49,6 +45,12 @@ i32 resolve_player(const char* arg, bool default_first) {
     }
     return -1;
 }
+
+namespace {
+
+void on_cheats_changed(grim::Cvar& cvar) { grim::cvar_set_cheats_allowed(cvar.b()); }
+
+i32 resolve_player(const char* arg, bool default_first) { return sv_resolve_player(arg, default_first); }
 
 u8 parse_team(const char* arg) {
     if (!arg || !arg[0]) return kTeamNone;
@@ -99,7 +101,12 @@ void cmd_status(const grim::CmdArgs&) {
     if (ServerNetHook* hook = sv_net_hook()) hook->print_status();
 }
 
-void cmd_bot_add(const grim::CmdArgs& args) { sv_add_bot(args.argv(1), args.argv(2), parse_team(args.argv(3))); }
+void cmd_bot_add(const grim::CmdArgs& args) {
+    u8 team = parse_team(args.argv(3));
+    // Sunder without a team: the smaller side, so `bot_add` fills both teams.
+    if (team == kTeamNone && sv_world() && game_rules_sunder(sv_world()->rules())) team = sv_smaller_team();
+    sv_add_bot(args.argv(1), args.argv(2), team);
+}
 
 void cmd_bot_kick(const grim::CmdArgs& args) {
     GameWorld* w = sv_world();

@@ -133,6 +133,7 @@ struct EntityCore {
     u8 event_parm = 0;
     u8 event_seq = 0;            // incremented per entity event (2-bit parity on the wire)
     u16 spawn_index = 0;         // order of creation within the map (diagnostics)
+    u16 mode_bits = 0;           // EntityModeBits (entity_state.h): set by game modes, replicated
     u32 spawn_tick = 0;          // tick the entity was created
     const char* classname = "";  // static string (FGD class name or a runtime name)
 

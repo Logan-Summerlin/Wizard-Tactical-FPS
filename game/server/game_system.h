@@ -36,6 +36,10 @@
 //   on_tick_end       step 6, after movers, players and thinks: move
 //                     projectiles, expire fields.
 //   on_entity_free    before an entity is freed (free_entity / remove_player).
+//   on_player_action  a recorded player action the world does not handle
+//                     itself (buy, sell, ready, unready: game modes).
+//   on_item_added     an item entered a player's inventory (give, buy,
+//                     pick-up): `fresh` items get their full charges.
 #pragma once
 
 #include "game/server/game_world.h"
@@ -58,6 +62,8 @@ struct GameSystem {
                       void* user) = nullptr;
     void (*on_tick_end)(GameWorld& world, void* user) = nullptr;
     void (*on_entity_free)(GameWorld& world, EntityHandle entity, void* user) = nullptr;
+    void (*on_player_action)(GameWorld& world, EntityHandle player, PlayerAction action, u16 arg, void* user) = nullptr;
+    void (*on_item_added)(GameWorld& world, EntityHandle player, u32 inventory_index, bool fresh, void* user) = nullptr;
 };
 
 // Registers (or replaces, by name) a system. Returns false when the table is full or the name is empty.

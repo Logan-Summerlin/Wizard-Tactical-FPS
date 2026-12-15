@@ -5,7 +5,7 @@
 //                  [-port N] [-ip <address>] [-nonet]
 //                  [-ticks N] [-fast] [-stats N] [-log <file>] [+exec server.cfg] [+map ashford_gb] [+<command> ...]
 //
-//   -basedir   game directory (default <exe_dir>/../base)
+//   -basedir   game directory (default <exe_dir>/base, else <exe_dir>/../base)
 //   -userdir   per-user directory for demos/logs (default: game.gdf user_dir under
 //              $XDG_DATA_HOME or ~/.local/share in lower case, %APPDATA% on Windows)
 //   -content   additionally mount a source content directory on top of base
@@ -45,6 +45,12 @@
 #include "engine/net/fake_net.h"
 #include "game/server/sv_main.h"
 #include "game/server/sv_net.h"
+
+// Build id of a playtest package (apps/CMakeLists.txt, MVP_PLAN 7.1); the
+// fallback serves syntax-only checks (tools/ci/mingw_check.py).
+#ifndef GAME_BUILD_ID
+#define GAME_BUILD_ID "dev"
+#endif
 
 namespace {
 
@@ -140,8 +146,8 @@ bool init_filesystem() {
         grim::log_error("ds: invalid game data: %s", project.error().message);
         return false;
     }
-    grim::log_info("ds: %s %s (Grimoire engine, API %u)", project->name.c_str(), project->version.c_str(),
-                   grim::kEngineApiVersion);
+    grim::log_info("ds: %s %s (build %s), Grimoire engine API %u", project->name.c_str(), project->version.c_str(),
+                   GAME_BUILD_ID, grim::kEngineApiVersion);
     char user_dir[1024] = {};
     const char* user = grim::cmdline_value("-userdir");
     if (!user) user = ds::user_dir(project->user_dir.c_str(), user_dir, sizeof(user_dir)) ? user_dir : nullptr;

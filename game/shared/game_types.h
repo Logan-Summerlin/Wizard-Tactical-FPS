@@ -37,6 +37,7 @@ inline constexpr u32 kMaxBreakables = 128;       // func_breakable (and other he
 inline constexpr u32 kMaxProjectiles = 512;      // Spike D projectiles
 inline constexpr u32 kMaxLights = 256;           // switchable lights + light_style_controller
 inline constexpr u32 kMaxSpawnPoints = 64;       // info_player_* (all teams)
+inline constexpr u32 kMaxDroppedItems = 96;      // items lying on the ground (drops, the Rift Seed)
 inline constexpr u32 kMaxInventory = 8;          // items carried by one player
 inline constexpr u32 kMaxNames = 512;            // distinct targetname/target strings per map
 inline constexpr u32 kMaxNameLength = 64;        // including the terminator
@@ -55,6 +56,26 @@ enum Team : u8 {
 };
 
 const char* team_name(u8 team);  // "none", "covenant", "wardens", "?"
+// The other side of a two-team mode (Covenant <-> Wardens; kTeamNone stays).
+constexpr u8 team_opponent(u8 team) {
+    return team == kTeamCovenant ? kTeamWardens : (team == kTeamWardens ? kTeamCovenant : kTeamNone);
+}
+
+// ---- Player actions ---------------------------------------------------------------
+// Inputs of a player that are not part of a UserCmd: console commands sent
+// reliably by the client (`give`, `drop`, `buy`, `sell`, `ready`), applied by
+// GameWorld::player_action and recorded in demos (op PlayerAction).
+enum class PlayerAction : u8 {
+    None = 0,
+    Give,     // arg = item id + 1 (cheat: needs sv_cheats)
+    Drop,     // drops the held item (arg unused)
+    Buy,      // arg = item id + 1 (the mode validates and charges)
+    Sell,     // arg = item id + 1 (refund, sunder-rules.md 3.2)
+    Ready,    // warmup ready-up
+    Unready,  //
+    Count,
+};
+const char* player_action_name(u8 action);  // "give", "drop", ... "?"
 
 // ---- Hit groups (PROJECT_PLAN 9.6) -------------------------------------------------
 // Same numbering as gmdl::HitGroup (model hitboxes) so lag-compensated

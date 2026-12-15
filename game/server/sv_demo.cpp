@@ -199,6 +199,9 @@ DemoPlayback::Step DemoPlayback::step() {
             case DemoOpType::Cheats: w.set_player_cheats(op.slot, op.cheats); break;
             case DemoOpType::KillPlayer: w.kill_player(op.slot); break;
             case DemoOpType::FireTargets: w.console_fire(op.name.view()); break;
+            case DemoOpType::PlayerAction:
+                w.player_action(op.slot, static_cast<PlayerAction>(op.action), op.arg);
+                break;
             case DemoOpType::TickEnd: {
                 w.run_tick();
                 const u64 hash = w.state_hash();

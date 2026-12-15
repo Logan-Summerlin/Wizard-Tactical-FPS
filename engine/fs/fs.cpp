@@ -832,26 +832,31 @@ bool fs_executable_dir(char* out, usize cap) {
     return clean_real_path(exe, out, cap);
 }
 
-bool fs_default_base_dir(char* out, usize cap) {
-    char exe_dir[kFsMaxRealPath];
-    if (!fs_executable_dir(exe_dir, sizeof(exe_dir))) return false;
-    char candidate[kFsMaxRealPath];
+bool fs_base_dir_candidate(const char* exe_dir, u32 index, char* out, usize cap) {
+    static constexpr const char* kRelative[kFsBaseDirCandidates] = {"base", "../base"};
+    if (!exe_dir || index >= kFsBaseDirCandidates) return false;
+    char joined[kFsMaxRealPath];
     char cleaned[kFsMaxRealPath];
-    fs_os::FileStat st;
-    // <exe_dir>/../base: build tree layout (<build>/bin/x, <build>/base).
-    if (join_path(candidate, sizeof(candidate), exe_dir, "../base") &&
-        clean_real_path(candidate, cleaned, sizeof(cleaned)) && fs_os::stat(cleaned, &st) && st.is_dir) {
-        return str_copy(out, cap, cleaned) < cap - 1;
-    }
-    // <exe_dir>/base: shipping layout with the executable next to base/.
-    if (join_path(candidate, sizeof(candidate), exe_dir, "base") && fs_os::stat(candidate, &st) && st.is_dir) {
-        return str_copy(out, cap, candidate) < cap - 1;
-    }
-    if (!join_path(candidate, sizeof(candidate), exe_dir, "../base") ||
-        !clean_real_path(candidate, cleaned, sizeof(cleaned))) {
+    if (!join_path(joined, sizeof(joined), exe_dir, kRelative[index]) ||
+        !clean_real_path(joined, cleaned, sizeof(cleaned))) {
         return false;
     }
     return str_copy(out, cap, cleaned) < cap - 1;
+}
+
+bool fs_find_base_dir(const char* exe_dir, char* out, usize cap) {
+    for (u32 i = 0; i < kFsBaseDirCandidates; ++i) {
+        if (!fs_base_dir_candidate(exe_dir, i, out, cap)) return false;
+        fs_os::FileStat st;
+        if (fs_os::stat(out, &st) && st.is_dir) return true;
+    }
+    return true;  // out holds the last candidate
+}
+
+bool fs_default_base_dir(char* out, usize cap) {
+    char exe_dir[kFsMaxRealPath];
+    if (!fs_executable_dir(exe_dir, sizeof(exe_dir))) return false;
+    return fs_find_base_dir(exe_dir, out, cap);
 }
 
 Status fs_mount_dir(const char* real_dir) {

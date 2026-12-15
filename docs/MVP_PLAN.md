@@ -375,18 +375,33 @@ layout frozen early (M5 depends on the layout for nav hints).
 The packaging pipeline comes first so that every later milestone is a
 playable download.
 
-* `tools/package.py`: builds the release layout from a build directory and a
-  content directory, writes the archive and a SHA-256 file (§7.2).
-* The client finds `base/` next to the executable (§7.2) and starts with no
-  arguments.
-* Windows: the release build uses the Windows GUI subsystem (no console
-  window), has an icon and version info, and needs no redistributable (§7.3).
-* CI: a `release` workflow (§7.4) builds both packages, runs the packaged
-  smoke test, and publishes a GitHub Release on a `mvp-*` tag.
-* `PLAYTEST.md` in the archive: how to start, controls, known issues, where
-  the logs are, how to report a bug.
-* Until M4 the build starts straight into `ashford_gb` with wandering bots
-  (`+map` in a shipped `autoexec`), so the pipeline has something to ship.
+* ✅ `tools/package.py`: builds the release layout from a build directory and a
+  content directory, writes the archive and a SHA-256 file (§7.2;
+  [packaging.md](design/packaging.md)).
+* ✅ The client finds `base/` next to the executable (§7.2) and starts with no
+  arguments; `-version` prints the build id and exits.
+* ✅ Windows: the release build uses the Windows GUI subsystem (no console
+  window), has an icon and version info, and needs no redistributable (§7.3;
+  static runtime, [ADR-0020](adr/ADR-0020-static-runtime-release-packages.md),
+  preset `windows-release`). Written but not built here: the MSVC build runs
+  only in CI.
+* ✅ CI: a `release` workflow (§7.4) builds both packages, runs the packaged
+  smoke test (`tools/ci/package_smoke.py`), and publishes a GitHub Release on
+  a `mvp-*` tag. Not run yet: it runs on the first tag or manual dispatch.
+* ✅ `PLAYTEST.md` in the archive: how to start, controls, known issues, where
+  the logs are, how to report a bug (`tools/package/PLAYTEST.md`).
+* ✅ Until M4 the build starts straight into `ashford_gb` with nine wandering
+  bots (a shipped `base/playtest.cfg`, run only when the command line has no
+  `+commands` or `-benchmap`, so build trees and tests are unaffected), so the
+  pipeline has something to ship.
+
+Verified on the Linux development container: a `linux-release` package built,
+extracted and run with no arguments (map, nine bots, exit 0, 0 graphics
+validation errors, no missing asset), `-benchmap ashford_gb`, `-version` and a
+60 s dedicated-server run with the shipped bots. Still open for the exit
+check below: the Windows build and both packaged smoke tests on CI, and the
+manual double-click tests on clean Windows 10/11 and Ubuntu 22.04/24.04
+machines.
 
 **Exit:** a tagged build downloads, extracts and runs by double-click on a
 clean Windows 10 and Windows 11 machine and on Ubuntu 22.04 and 24.04;
@@ -580,7 +595,9 @@ SPELLSTRIKE/
   SPELLSTRIKE.exe        (spellstrike on Linux)
   base/
     pak0.gpk             all compiled content in one pack
-    cfg/default.cfg
+    default.cfg          the configs (also in the pack)
+    playtest.cfg         the no-argument start until M4
+  spellstrike_ds         the dedicated server (smoke test, LAN)
   PLAYTEST.md
   LICENSES/              third-party and asset licences
 ```

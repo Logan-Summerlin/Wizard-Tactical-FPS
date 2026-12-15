@@ -871,6 +871,22 @@ item sealing_sigil {
 }
 
 // ===========================================================================
+// Objective (Sunder)
+// ===========================================================================
+
+// The Rift Seed (sunder-rules.md 4): one Covenant player carries it, assigned
+// at the start of each round. Select it (key 5) and hold cast or use on a Ley
+// Nexus to plant. It drops on death and with `drop`; never bought.
+item rift_seed {
+    display_name    "Rift Seed"
+    slot            objective
+    side            covenant
+    cost            0
+    move_speed      250
+    droppable       true
+}
+
+// ===========================================================================
 // Arcane Drift patterns (§9.9)
 // ===========================================================================
 //

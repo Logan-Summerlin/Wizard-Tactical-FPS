@@ -61,4 +61,9 @@ void sv_spells_set_definitions_override(std::string_view gdf_text);
 // expected numbers (0 = matches ttk-tables.md).
 u32 sv_spike_d_range(std::string_view what);
 
+// Replaces the spell definitions of a running world (`reload_defs`, MVP M2):
+// same items, new numbers. Returns false (and loads the built-ins) on a GDF
+// syntax error.
+bool sv_spells_reload(GameWorld& world, std::string_view gdf_text, const char* source);
+
 }  // namespace game

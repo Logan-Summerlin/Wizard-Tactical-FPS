@@ -113,5 +113,47 @@ grim::Status sv_demo_bot(std::string_view map, std::string_view route, f32 secon
 // Forces the cvar-backed console commands and cvars of game/server into the
 // link (static libraries drop unreferenced objects). sv_init calls it.
 void sv_commands_link();
+void sv_player_commands_link();
+
+// Player commands (game/server/sv_player_cmds.cpp): "give <item>", "drop",
+// "buy <item>", "sell <item>", "ready", "unready" for the player in `slot`
+// (a network client's command, kClcCommand). False when unknown or refused.
+bool sv_player_command(u32 slot, std::string_view line);
+// The game client of a remote server installs a forwarder: the player
+// commands typed in its console go to the server instead of a local world.
+using PlayerCommandForwarder = void (*)(const char* line);
+void sv_set_player_command_forwarder(PlayerCommandForwarder forwarder);
+
+// ---- Game modes (game/server/sv_mode.cpp) -------------------------------------------------
+// The buy menu of defs/modes.gdf (`mode sunder { buy_menu { primary [ ... ] ... } }`):
+// categories in menu order, item names in each.
+inline constexpr u32 kBuyMenuCategories = 6;
+inline constexpr u32 kBuyMenuItems = 10;
+struct BuyMenuCategory {
+    grim::FixedString<32> name;  // "primary", "secondary", "utility", "equipment"
+    u32 count = 0;
+    grim::FixedString<32> items[kBuyMenuItems];
+};
+struct BuyMenu {
+    u32 count = 0;
+    BuyMenuCategory categories[kBuyMenuCategories];
+};
+// Reads defs/modes.gdf and defs/economy.gdf (sv_init does; again after fs changes).
+void sv_mode_load_definitions();
+const BuyMenu& sv_buy_menu();
+bool sv_buy_menu_has(std::string_view item);
+// The mode cvar (mp_mode) and the Sunder rules: definitions, then the mp_* cvars a user changed.
+GameMode sv_mode_from_cvar();
+void sv_mode_apply_cvars(GameRules& rules);
+u32 sv_mode_cvars_modified();
+// The side a joining human gets in Sunder (mp_humanteam; auto = the smaller team), kTeamNone otherwise.
+u8 sv_join_team();
+// The side with fewer players (ties: the Covenant).
+u8 sv_smaller_team();
+
+// Re-reads defs/items.gdf into the running game (`reload_defs`, cheat):
+// the item list must be unchanged (names and order); costs, speeds and the
+// cast numbers take effect at once. Refused while recording a demo.
+grim::Status sv_reload_definitions();
 
 }  // namespace game

@@ -61,7 +61,7 @@ the engine tool `modelview`. Start-up:
 1. `platform_set_app_name(<built-in name>)` (client: message boxes before the
    manifest is read), `platform_init`.
 2. `fs_init` with the base directory only (`-basedir`, default
-   `<exe>/../base`), then the extra game directories (`-game`, `-content`),
+   `<exe>/base`, else `<exe>/../base`), then the extra game directories (`-game`, `-content`),
    so a game directory may override `game.gdf` like any other file.
 3. `fs_load_project_manifest_or_fallback(host, <built-in name>)` with
    `ProjectHost{expected_id, tick_rate}`:

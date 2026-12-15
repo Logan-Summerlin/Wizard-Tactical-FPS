@@ -77,6 +77,9 @@ public:
     void on_cheats(u32 slot, u16 cheats) override { writer_.cheats(static_cast<u8>(slot), cheats); }
     void on_kill_player(u32 slot) override { writer_.kill_player(static_cast<u8>(slot)); }
     void on_fire_targets(std::string_view targetname) override { writer_.fire_targets(targetname); }
+    void on_player_action(u32 slot, PlayerAction action, u16 arg) override {
+        writer_.player_action(static_cast<u8>(slot), static_cast<u8>(action), arg);
+    }
     void on_tick_end(u32 tick, u64 state_hash) override {
         GRIM_UNUSED(tick);
         writer_.tick_end(state_hash);

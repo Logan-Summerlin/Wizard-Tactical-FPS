@@ -1,0 +1,146 @@
+// The player's console commands that change the simulation outside of
+// UserCmds (MVP M2/M3): give, drop, buy, sell, ready, unready, and the
+// definition reload. Each becomes a recorded GameWorld::player_action.
+//
+// On a listen server (and the dedicated server's console) the command acts
+// on the named player, by default the first human. A client of a remote
+// server forwards the command (kClcCommand); the server runs
+// sv_player_command() for the sender's slot.
+#include "engine/core/cmd.h"
+#include "engine/core/log.h"
+#include "engine/core/string_util.h"
+#include "game/server/sv_cvars.h"
+#include "game/server/sv_main.h"
+
+namespace game {
+
+namespace {
+
+PlayerCommandForwarder g_forwarder = nullptr;
+
+// An item by name ("fog_scroll") or display name ("Fog Scroll"), case-insensitive. -1 when unknown.
+i32 find_item(const ItemTable& items, std::string_view name) {
+    const i32 exact = items.find_id(name);
+    if (exact >= 0) return exact;
+    for (u32 i = 0; i < items.count(); ++i) {
+        if (grim::str_iequal(items.at(i).name.view(), name) ||
+            grim::str_iequal(items.at(i).display_name.view(), name)) {
+            return static_cast<i32>(i);
+        }
+    }
+    return -1;
+}
+
+struct ParsedCommand {
+    PlayerAction action = PlayerAction::None;
+    bool needs_item = false;
+};
+
+ParsedCommand parse_name(std::string_view verb) {
+    if (verb == "give") return {PlayerAction::Give, true};
+    if (verb == "drop") return {PlayerAction::Drop, false};
+    if (verb == "buy") return {PlayerAction::Buy, true};
+    if (verb == "sell") return {PlayerAction::Sell, true};
+    if (verb == "ready") return {PlayerAction::Ready, false};
+    if (verb == "unready") return {PlayerAction::Unready, false};
+    return {};
+}
+
+// Applies one player command to `slot`. `item` is the item argument ("" when none).
+bool apply(u32 slot, const ParsedCommand& pc, std::string_view verb, std::string_view item) {
+    GameWorld* w = sv_world();
+    if (!w) return false;
+    u16 arg = 0;
+    if (pc.needs_item) {
+        const i32 id = find_item(w->items(), item);
+        if (id < 0) {
+            grim::log_info("%.*s: unknown item '%.*s'", static_cast<int>(verb.size()), verb.data(),
+                           static_cast<int>(item.size()), item.data());
+            return false;
+        }
+        arg = static_cast<u16>(id + 1);
+    }
+    if (pc.action == PlayerAction::Give) {
+        // Rule cvars normally reach the world at the next frame; `sv_cheats 1; give x` needs them now.
+        w->set_rules(sv_rules_from_cvars());
+    }
+    if (!w->player_action(slot, pc.action, arg)) {
+        grim::log_info("%.*s: refused", static_cast<int>(verb.size()), verb.data());
+        return false;
+    }
+    return true;
+}
+
+// Console form: "<verb> [item] [player]".
+void cmd_player(const grim::CmdArgs& args) {
+    const std::string_view verb = args.argv(0);
+    const ParsedCommand pc = parse_name(verb);
+    if (pc.action == PlayerAction::None) return;
+    if (!sv_world()) {
+        // Connected to a remote server: it acts on our own player.
+        if (g_forwarder) {
+            char line[160];
+            grim::str_format(line, sizeof(line), "%.*s %s", static_cast<int>(verb.size()), verb.data(), args.argv(1));
+            g_forwarder(line);
+        } else {
+            grim::log_info("%.*s: no game running", static_cast<int>(verb.size()), verb.data());
+        }
+        return;
+    }
+    if (pc.needs_item && args.argc() < 2) {
+        grim::log_info("usage: %.*s <item> [player]", static_cast<int>(verb.size()), verb.data());
+        return;
+    }
+    const i32 slot = sv_resolve_player(args.argv(pc.needs_item ? 2 : 1), true);
+    if (slot < 0) {
+        grim::log_info("%.*s: no such player", static_cast<int>(verb.size()), verb.data());
+        return;
+    }
+    apply(static_cast<u32>(slot), pc, verb, args.argv(1));
+}
+
+void cmd_reload_defs(const grim::CmdArgs&) {
+    if (grim::Status st = sv_reload_definitions(); !st) {
+        grim::log_warn("reload_defs: %s", st.error().message);
+    }
+}
+
+grim::ConCommand g_give("give", cmd_player, "Gives an item (cheat): give <item> [player]", grim::CMD_CHEAT);
+grim::ConCommand g_drop("drop", cmd_player, "Drops the held item (a focus, a wand or the Rift Seed): drop [player]");
+grim::ConCommand g_buy("buy", cmd_player, "Buys an item: buy <item> [player]");
+grim::ConCommand g_sell("sell", cmd_player, "Sells an item bought this round back (freeze time): sell <item> [player]");
+grim::ConCommand g_ready("ready", cmd_player, "Warmup: ready to start the match: ready [player]");
+grim::ConCommand g_unready("unready", cmd_player, "Warmup: not ready: unready [player]");
+grim::ConCommand g_reload_defs("reload_defs", cmd_reload_defs,
+                               "Reloads defs/items.gdf into the running game (same items, new numbers)",
+                               grim::CMD_CHEAT);
+
+}  // namespace
+
+bool sv_player_command(u32 slot, std::string_view line) {
+    // "<verb> [item]": the player of `slot` only (a remote client cannot name another player).
+    const usize sp = line.find(' ');
+    const std::string_view verb = line.substr(0, sp);
+    std::string_view item = sp == std::string_view::npos ? std::string_view() : line.substr(sp + 1);
+    while (!item.empty() && item.front() == ' ') item.remove_prefix(1);
+    const usize end = item.find(' ');
+    if (end != std::string_view::npos) item = item.substr(0, end);
+    const ParsedCommand pc = parse_name(verb);
+    if (pc.action == PlayerAction::None) return false;
+    if (pc.action == PlayerAction::Give && !sv_cheats.b()) return false;
+    return apply(slot, pc, verb, item);
+}
+
+void sv_set_player_command_forwarder(PlayerCommandForwarder forwarder) { g_forwarder = forwarder; }
+
+void sv_player_commands_link() {
+    GRIM_UNUSED(g_give);
+    GRIM_UNUSED(g_drop);
+    GRIM_UNUSED(g_buy);
+    GRIM_UNUSED(g_sell);
+    GRIM_UNUSED(g_ready);
+    GRIM_UNUSED(g_unready);
+    GRIM_UNUSED(g_reload_defs);
+}
+
+}  // namespace game

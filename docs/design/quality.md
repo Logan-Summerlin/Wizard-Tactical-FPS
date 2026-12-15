@@ -86,6 +86,7 @@ hardware lab ([hardware-lab.md](hardware-lab.md)), per milestone.
 | Benchmarks against the baseline (informational) | `bench.py` | | ✓ | |
 | Frame-rate, memory and load-time gates | `benchmark_world`, `timedemo`, hardware-lab protocol | | | ✓ |
 | Mutation score of collision and pmove | `mutate.py` | on demand | | |
+| Playtest packages: build both, smoke-test the extracted archives (`-version`, `-benchmap`, the no-argument start, a 60 s server with bots), publish on `mvp-*` tags (packaging.md) | `release` workflow, `package.py`, `package_smoke.py` | on tag / dispatch | | |
 
 ## 4. Test kinds
 
@@ -97,7 +98,7 @@ hardware lab ([hardware-lab.md](hardware-lab.md)), per milestone.
 | Golden | `tests/golden/pmove`, `tests/golden/replay`, `tests/golden/render` | movement streams (1/64 u), replay checkpoints, reference images |
 | Fuzz | `tests/fuzz/` (23 targets) | every loader, parser and network decoder |
 | Stress / concurrency | `*_stress_test.cpp`, TSan preset | job system, audio queues, mover cycles, map cycles |
-| End to end | `smoke.py`, `soak.py`, `spike_netsim`, `spike_d_range` | client per map, dedicated server, netcode gate |
+| End to end | `smoke.py`, `soak.py`, `package_smoke.py`, `spike_netsim`, `spike_d_range` | client per map, dedicated server, the extracted playtest package, netcode gate |
 | Benchmarks | `tests/bench/` | `grim_bench`, `grim_client_bench`, `timedemo`, `benchmark_world` |
 | Mutation | `mutate.py` | share of injected bugs the tests catch |
 

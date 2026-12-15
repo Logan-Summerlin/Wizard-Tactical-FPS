@@ -90,9 +90,18 @@ bool fs_dev_mode();
 
 // Directory of the running executable ("/opt/game/bin"). false if unknown.
 bool fs_executable_dir(char* out, usize cap);
-// Default base directory derived from the executable path: <exe_dir>/../base
-// if that directory exists, else <exe_dir>/base if it exists, else
-// <exe_dir>/../base. ".." segments are collapsed lexically.
+// Where the default base directory is looked for, in this order:
+//   0: <exe_dir>/base     a shipped game (the executable next to base/)
+//   1: <exe_dir>/../base  a build tree (<build>/bin/<exe> and <build>/base)
+inline constexpr u32 kFsBaseDirCandidates = 2;
+// Writes candidate `index` for an executable in `exe_dir`, ".." segments
+// collapsed lexically. false when index >= kFsBaseDirCandidates or the path
+// does not fit. Hosts list the candidates when no game data is found.
+bool fs_base_dir_candidate(const char* exe_dir, u32 index, char* out, usize cap);
+// The first candidate of `exe_dir` that is an existing directory, else the
+// last candidate (fs_init then reports it as not found).
+bool fs_find_base_dir(const char* exe_dir, char* out, usize cap);
+// fs_find_base_dir for the directory of the running executable.
 bool fs_default_base_dir(char* out, usize cap);
 
 // Starts a new game directory with the loose files of `real_dir`. It

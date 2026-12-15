@@ -120,11 +120,16 @@ The table holds at most 64 mounts (`kFsMaxMounts`).
 
 ### Base and user directories
 
-* `fs_default_base_dir(out, cap)`: `<exe_dir>/../base` if it exists (build
-  tree: `<build>/bin/spellstrike` + `<build>/base`), else `<exe_dir>/base` if
-  it exists (shipping layout), else `<exe_dir>/../base`. `..` is collapsed
-  lexically. `fs_executable_dir` uses `/proc/self/exe`,
-  `_NSGetExecutablePath` or `GetModuleFileNameW`.
+* `fs_default_base_dir(out, cap)`: the first existing directory of
+  `kFsBaseDirCandidates` places, `<exe_dir>/base` (a shipped game: the
+  executable next to `base/`, [packaging.md](packaging.md)) and then
+  `<exe_dir>/../base` (build tree: `<build>/bin/spellstrike` +
+  `<build>/base`); when neither exists, the last one, which `fs_init` reports
+  as not found. `fs_find_base_dir(exe_dir, ...)` is the same for a given
+  directory (unit tests), and `fs_base_dir_candidate(exe_dir, i, ...)` names
+  candidate `i`, so a host's "no game data" message can list every folder it
+  looked in. `..` is collapsed lexically. `fs_executable_dir` uses
+  `/proc/self/exe`, `_NSGetExecutablePath` or `GetModuleFileNameW`.
 * `-basedir <path>` (architecture.md §6) is read by the app and passed as
   `FsConfig::base_dir`.
 * The user directory (`~/.local/share/spellstrike`, `%APPDATA%/Spellstrike`)

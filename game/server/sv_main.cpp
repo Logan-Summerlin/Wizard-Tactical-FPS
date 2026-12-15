@@ -10,6 +10,7 @@
 #include "game/server/sv_cvars.h"
 #include "game/server/sv_movevars.h"
 #include "game/server/sv_spell.h"
+#include "game/server/sv_sunder.h"
 
 namespace game {
 
@@ -46,7 +47,7 @@ ServerState& state() {
 
 u32 rules_modified_count() {
     return sv_respawn_time.modified_count() + mp_friendlyfire.modified_count() + sv_fall_damage.modified_count() +
-           sv_cheats.modified_count();
+           sv_cheats.modified_count() + sv_mode_cvars_modified();
 }
 
 bool valid_file_name(std::string_view name) {
@@ -138,7 +139,10 @@ void configure_bot(u32 slot, std::string_view behavior) {
 bool sv_init(const ServerConfig& config) {
     ServerState& s = state();
     sv_commands_link();
+    sv_player_commands_link();
+    sv_mode_load_definitions();
     sv_spells_init();  // Spike D: the "spells" GameSystem (game/server/sv_spell.h)
+    sv_sunder_init();  // MVP M3: the "sunder" GameSystem (game/server/sv_sunder.h)
     s.config = config;
     s.initialized = true;
     if (grim::fs_exists("defs/items.gdf")) {
@@ -197,6 +201,7 @@ GameRules sv_rules_from_cvars() {
     r.friendly_fire = mp_friendlyfire.b() ? 1u : 0u;
     r.fall_damage = sv_fall_damage.b() ? 1u : 0u;
     r.cheats = sv_cheats.b() ? 1u : 0u;
+    sv_mode_apply_cvars(r);
     game_rules_sanitize(r);
     return r;
 }
@@ -215,6 +220,34 @@ GameWorldConfig sv_world_config() {
 }
 
 const ItemTable& sv_items() { return state().items; }
+
+grim::Status sv_reload_definitions() {
+    ServerState& s = state();
+    if (!s.world || !s.world->loaded()) return grim::make_error(grim::ErrorCode::InvalidArgument, "no map running");
+    if (sv_recording()) {
+        return grim::make_error(grim::ErrorCode::InvalidArgument, "not while recording a demo (stop first)");
+    }
+    grim::Result<grim::Blob> text = grim::fs_read_text("defs/items.gdf", grim::MemTag::Temp);
+    if (!text) return text.error();
+    // The item list must stay the same: ids are inventory contents and config strings.
+    ItemTable* fresh = grim::mem_new<ItemTable>(grim::MemTag::Game);
+    grim::Status st = fresh->load_gdf(text->text(), "defs/items.gdf");
+    bool same = st.ok() && fresh->count() == s.items.count();
+    for (u32 i = 0; same && i < fresh->count(); ++i) same = fresh->at(i).name.view() == s.items.at(i).name.view();
+    grim::mem_delete(fresh);
+    if (!st) return st;
+    if (!same) {
+        return grim::make_error(grim::ErrorCode::InvalidArgument,
+                                "items were added, removed or reordered; reload the map (`map`) instead");
+    }
+    GRIM_TRY(s.items.load_gdf(text->text(), "defs/items.gdf"));
+    if (!sv_spells_reload(*s.world, text->text(), "defs/items.gdf")) {
+        return grim::make_error(grim::ErrorCode::Corrupt, "spell definitions: see the log");
+    }
+    grim::log_info("reload_defs: %u items reloaded (item hash %016llx)", s.items.count(),
+                   static_cast<unsigned long long>(s.items.sim_hash()));
+    return {};
+}
 
 // ---- Map -------------------------------------------------------------------------------------------
 

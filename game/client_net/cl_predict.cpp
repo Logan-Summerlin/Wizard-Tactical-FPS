@@ -269,6 +269,7 @@ u8 predict_player_cmd(PlayerState& ps, const UserCmd& cmd_in, u32 exec_tick, Pre
     if (events) events->clear();
     UserCmd cmd = cmd_in;
     usercmd_sanitize(cmd);
+    usercmd_apply_mode_flags(cmd, ps.mode_flags);  // as GameWorld::run_player_cmd does
     u8 flags = 0;
     const bool noclip = (ps.flags & kEntNoclip) != 0;
     PmoveState scratch = ps.pm;

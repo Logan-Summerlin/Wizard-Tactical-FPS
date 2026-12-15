@@ -70,7 +70,7 @@ enum class CastDelivery : u8 {
     Action,      // non-cast alt action such as zoom (parsed; not a cast)
 };
 const char* cast_delivery_name(CastDelivery delivery);
-// Deliveries the Phase 1 cast step executes.
+// Deliveries the cast step executes.
 inline bool cast_delivery_executable(CastDelivery d) {
     return d == CastDelivery::Hitscan || d == CastDelivery::Projectile || d == CastDelivery::Melee ||
            d == CastDelivery::Cone;
@@ -162,6 +162,26 @@ struct ElectrifyDef {
     f32 damage = 15.0f;
 };
 
+// Draw (Hunter's Longbow, PROJECT_PLAN 9.7; D-20): hold to draw, release after
+// min_time to cast; damage and speed grow linearly from the *_min values at
+// min_time to the full values at draw_time.
+struct DrawDef {
+    f32 time = 0.0f;      // seconds to a full draw (0 = not a draw cast)
+    f32 min_time = 0.0f;  // the earliest release that casts
+    f32 speed_min = 0.0f;
+    f32 damage_min = 0.0f;
+};
+
+inline constexpr u32 kMaxZoomLevels = 3;
+// Zoom action (alt_cast { action zoom  zoom_levels [ 2.5 6.0 ] }): each alt press steps to the next level, then back
+// to unzoomed. Zoomed casts use spread_zoomed and the item's move_speed_zoomed.
+struct ZoomDef {
+    u8 count = 0;        // levels (0 = no zoom)
+    bool glint = false;  // zoomed holders show a scope glint (PROJECT_PLAN 9.14)
+    u16 pad = 0;
+    f32 levels[kMaxZoomLevels] = {};  // magnification per level (FOV divisor)
+};
+
 struct CastDef {
     bool defined = false;
     CastDelivery delivery = CastDelivery::None;
@@ -192,6 +212,10 @@ struct CastDef {
     f32 cone_angle = 0.0f;  // cone half-angle (degrees)
     // Accuracy.
     SpreadTable spread;
+    bool has_spread_zoomed = false;
+    SpreadTable spread_zoomed;  // while the item is zoomed (Void Lance)
+    DrawDef draw;
+    ZoomDef zoom;  // alt_cast `action zoom`
     bool has_first_cast = false;
     f32 first_cast_idle = 0.0f;    // seconds standing still and not casting ...
     f32 first_cast_spread = 0.0f;  // ... for this spread (degrees)
