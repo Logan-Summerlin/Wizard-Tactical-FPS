@@ -193,20 +193,40 @@ Status BspMap::load(Span<const u8> bytes, MemTag tag, std::string_view name) {
     return {};
 }
 
+// Runs the checks in a fixed order. A step may rely on the ones before it (the
+// tree walk follows child indices that validate_nodes() has range-checked), and
+// the first problem found in this order is the error load() reports.
 Status BspMap::validate_and_bind() {
+    GRIM_TRY(bind_entity_text());
+    GRIM_TRY(bind_lumps());
+    GRIM_TRY(validate_planes());
+    GRIM_TRY(validate_materials());
+    GRIM_TRY(validate_vertices_and_indices());
+    GRIM_TRY(validate_lightmap_pages());
+    GRIM_TRY(validate_faces());
+    GRIM_TRY(validate_leafs());
+    GRIM_TRY(validate_nodes());
+    GRIM_TRY(validate_models());
+    GRIM_TRY(validate_tree_shape());
+    GRIM_TRY(validate_brushes());
+    GRIM_TRY(bind_light_grid());
+    return {};
+}
+
+Status BspMap::bind_entity_text() {
+    const LumpEntry& e = header_.lumps[kLumpEntities];
+    if (e.size == 0) return {};
+    const char* text = reinterpret_cast<const char*>(data_ + e.offset);
+    if (text[e.size - 1] != '\0') return make_error(ErrorCode::Corrupt, "gbsp: entity text is not NUL-terminated");
+    entities_ = std::string_view(text, std::strlen(text));
+    return {};
+}
+
+// Points the span of every array lump into the copied file. The element
+// counts come from the lump sizes; what the lumps hold is checked by the
+// steps that follow.
+Status BspMap::bind_lumps() {
     const Header& h = header_;
-
-    // --- Entities -----------------------------------------------------------
-    {
-        const LumpEntry& e = h.lumps[kLumpEntities];
-        if (e.size > 0) {
-            const char* text = reinterpret_cast<const char*>(data_ + e.offset);
-            if (text[e.size - 1] != '\0')
-                return make_error(ErrorCode::Corrupt, "gbsp: entity text is not NUL-terminated");
-            entities_ = std::string_view(text, std::strlen(text));
-        }
-    }
-
     GRIM_TRY(bind_lump(data_, h, kLumpPlanes, "planes", &planes_));
     GRIM_TRY(bind_lump(data_, h, kLumpMaterials, "materials", &materials_));
     GRIM_TRY(bind_lump(data_, h, kLumpVertices, "vertices", &vertices_));
@@ -228,8 +248,10 @@ Status BspMap::validate_and_bind() {
         nodes_.size() > kMaxCount || leafs_.size() > kMaxCount || planes_.size() > kMaxCount) {
         return make_error(ErrorCode::LimitExceeded, "gbsp: element count exceeds the format limits");
     }
+    return {};
+}
 
-    // --- Planes ---------------------------------------------------------------
+Status BspMap::validate_planes() const {
     for (usize i = 0; i < planes_.size(); ++i) {
         const gbsp::Plane& p = planes_[i];
         if (!finite3(p.normal) || !std::isfinite(p.dist)) {
@@ -241,8 +263,10 @@ Status BspMap::validate_and_bind() {
         }
         if (p.type > 3) return make_error(ErrorCode::Corrupt, "gbsp: plane %zu has type %u", i, p.type);
     }
+    return {};
+}
 
-    // --- Materials --------------------------------------------------------------
+Status BspMap::validate_materials() const {
     for (usize i = 0; i < materials_.size(); ++i) {
         const Material& m = materials_[i];
         if (std::memchr(m.name, '\0', sizeof(m.name)) == nullptr) {
@@ -252,8 +276,10 @@ Status BspMap::validate_and_bind() {
             return make_error(ErrorCode::Corrupt, "gbsp: material %zu has a zero size", i);
         }
     }
+    return {};
+}
 
-    // --- Vertices and indices -----------------------------------------------------
+Status BspMap::validate_vertices_and_indices() const {
     for (usize i = 0; i < vertices_.size(); ++i) {
         const Vertex& v = vertices_[i];
         bool ok = finite3(v.pos) && finite3(v.normal);
@@ -268,84 +294,102 @@ Status BspMap::validate_and_bind() {
             return make_error(ErrorCode::Corrupt, "gbsp: index %zu (%u) out of range", i, indices_[i]);
         }
     }
+    return {};
+}
 
-    // --- Lightmap pages -------------------------------------------------------------
+Status BspMap::validate_lightmap_pages() const {
     for (usize i = 0; i < lightmap_pages_.size(); ++i) {
         const LightmapPage& p = lightmap_pages_[i];
         if (p.width == 0 || p.height == 0 || p.width > kMaxLightmapPageSize || p.height > kMaxLightmapPageSize) {
             return make_error(ErrorCode::Corrupt, "gbsp: lightmap page %zu has size %ux%u", i, p.width, p.height);
         }
     }
+    return {};
+}
 
-    // --- Faces --------------------------------------------------------------------
+Status BspMap::validate_faces() const {
     for (usize i = 0; i < faces_.size(); ++i) {
         const Face& f = faces_[i];
-        if (f.num_indices % 3 != 0 || !range_ok(f.first_index, f.num_indices, indices_.size())) {
-            return make_error(ErrorCode::Corrupt, "gbsp: face %zu index range [%u, +%u) invalid", i, f.first_index,
-                              f.num_indices);
-        }
-        if (!range_ok(f.first_vertex, f.num_vertices, vertices_.size())) {
-            return make_error(ErrorCode::Corrupt, "gbsp: face %zu vertex range [%u, +%u) invalid", i, f.first_vertex,
-                              f.num_vertices);
-        }
-        for (u32 k = 0; k < f.num_indices; ++k) {
-            const u32 index = indices_[f.first_index + k];
-            if (index < f.first_vertex || index - f.first_vertex >= f.num_vertices) {
-                return make_error(ErrorCode::Corrupt, "gbsp: face %zu references vertex %u outside its range", i,
-                                  index);
-            }
-        }
-        if (f.plane >= planes_.size()) return make_error(ErrorCode::Corrupt, "gbsp: face %zu plane out of range", i);
-        if (f.material >= materials_.size()) {
-            return make_error(ErrorCode::Corrupt, "gbsp: face %zu material out of range", i);
-        }
-        if (!valid_bounds(f.mins, f.maxs) && f.num_vertices > 0) {
-            return make_error(ErrorCode::Corrupt, "gbsp: face %zu has invalid bounds", i);
-        }
-        for (int r = 0; r < 2; ++r) {
-            for (int c = 0; c < 4; ++c) {
-                if (!std::isfinite(f.tex_vecs[r][c]) || !std::isfinite(f.lm_vecs[r][c])) {
-                    return make_error(ErrorCode::Corrupt, "gbsp: face %zu has non-finite texture vectors", i);
-                }
-            }
-        }
-        // Styles must be a prefix: once a layer is absent, all later ones are.
-        bool ended = false;
-        for (const u8 style : f.styles) {
-            if (style == kStyleUnused) {
-                ended = true;
-            } else if (ended) {
-                return make_error(ErrorCode::Corrupt, "gbsp: face %zu light styles are not a prefix", i);
-            }
-        }
-        if (f.lm_page >= 0) {
-            if (static_cast<usize>(f.lm_page) >= lightmap_pages_.size()) {
-                return make_error(ErrorCode::Corrupt, "gbsp: face %zu lightmap page %d out of range", i, f.lm_page);
-            }
-            const LightmapPage& page = lightmap_pages_[static_cast<usize>(f.lm_page)];
-            if (f.lm_w == 0 || f.lm_h == 0 || static_cast<u32>(f.lm_x) + f.lm_w > page.width ||
-                static_cast<u32>(f.lm_y) + f.lm_h > page.height) {
-                return make_error(ErrorCode::Corrupt, "gbsp: face %zu lightmap block outside its page", i);
-            }
-            const u32 layers = face_layer_count(f);
-            if (layers == 0) return make_error(ErrorCode::Corrupt, "gbsp: face %zu is lit but has no styles", i);
-            const u64 bytes = static_cast<u64>(f.lm_w) * f.lm_h * 3u * layers;
-            if (f.lm_offset == kNone || !range_ok(f.lm_offset, bytes, lightmaps_.size())) {
-                return make_error(ErrorCode::Corrupt, "gbsp: face %zu lightmap data out of range", i);
-            }
-        } else if (f.lm_page != -1) {
-            return make_error(ErrorCode::Corrupt, "gbsp: face %zu lightmap page %d invalid", i, f.lm_page);
+        GRIM_TRY(validate_face_geometry(i, f));
+        GRIM_TRY(validate_face_lightmap(i, f));
+    }
+    return {};
+}
+
+// Face `i`: its index and vertex ranges, plane, material, bounds and texture
+// vectors.
+Status BspMap::validate_face_geometry(usize i, const Face& f) const {
+    if (f.num_indices % 3 != 0 || !range_ok(f.first_index, f.num_indices, indices_.size())) {
+        return make_error(ErrorCode::Corrupt, "gbsp: face %zu index range [%u, +%u) invalid", i, f.first_index,
+                          f.num_indices);
+    }
+    if (!range_ok(f.first_vertex, f.num_vertices, vertices_.size())) {
+        return make_error(ErrorCode::Corrupt, "gbsp: face %zu vertex range [%u, +%u) invalid", i, f.first_vertex,
+                          f.num_vertices);
+    }
+    for (u32 k = 0; k < f.num_indices; ++k) {
+        const u32 index = indices_[f.first_index + k];
+        if (index < f.first_vertex || index - f.first_vertex >= f.num_vertices) {
+            return make_error(ErrorCode::Corrupt, "gbsp: face %zu references vertex %u outside its range", i, index);
         }
     }
+    if (f.plane >= planes_.size()) return make_error(ErrorCode::Corrupt, "gbsp: face %zu plane out of range", i);
+    if (f.material >= materials_.size()) {
+        return make_error(ErrorCode::Corrupt, "gbsp: face %zu material out of range", i);
+    }
+    if (!valid_bounds(f.mins, f.maxs) && f.num_vertices > 0) {
+        return make_error(ErrorCode::Corrupt, "gbsp: face %zu has invalid bounds", i);
+    }
+    for (int r = 0; r < 2; ++r) {
+        for (int c = 0; c < 4; ++c) {
+            if (!std::isfinite(f.tex_vecs[r][c]) || !std::isfinite(f.lm_vecs[r][c])) {
+                return make_error(ErrorCode::Corrupt, "gbsp: face %zu has non-finite texture vectors", i);
+            }
+        }
+    }
+    return {};
+}
 
-    // --- Leaf faces ------------------------------------------------------------------
+// Face `i`: its light styles and, when it is lit, its block in a lightmap
+// page and its luxel data.
+Status BspMap::validate_face_lightmap(usize i, const Face& f) const {
+    // Styles must be a prefix: once a layer is absent, all later ones are.
+    bool ended = false;
+    for (const u8 style : f.styles) {
+        if (style == kStyleUnused) {
+            ended = true;
+        } else if (ended) {
+            return make_error(ErrorCode::Corrupt, "gbsp: face %zu light styles are not a prefix", i);
+        }
+    }
+    if (f.lm_page >= 0) {
+        if (static_cast<usize>(f.lm_page) >= lightmap_pages_.size()) {
+            return make_error(ErrorCode::Corrupt, "gbsp: face %zu lightmap page %d out of range", i, f.lm_page);
+        }
+        const LightmapPage& page = lightmap_pages_[static_cast<usize>(f.lm_page)];
+        if (f.lm_w == 0 || f.lm_h == 0 || static_cast<u32>(f.lm_x) + f.lm_w > page.width ||
+            static_cast<u32>(f.lm_y) + f.lm_h > page.height) {
+            return make_error(ErrorCode::Corrupt, "gbsp: face %zu lightmap block outside its page", i);
+        }
+        const u32 layers = face_layer_count(f);
+        if (layers == 0) return make_error(ErrorCode::Corrupt, "gbsp: face %zu is lit but has no styles", i);
+        const u64 bytes = static_cast<u64>(f.lm_w) * f.lm_h * 3u * layers;
+        if (f.lm_offset == kNone || !range_ok(f.lm_offset, bytes, lightmaps_.size())) {
+            return make_error(ErrorCode::Corrupt, "gbsp: face %zu lightmap data out of range", i);
+        }
+    } else if (f.lm_page != -1) {
+        return make_error(ErrorCode::Corrupt, "gbsp: face %zu lightmap page %d invalid", i, f.lm_page);
+    }
+    return {};
+}
+
+// The leaf faces lump (face indices), then the leafs that reference it.
+Status BspMap::validate_leafs() const {
     for (usize i = 0; i < leaf_faces_.size(); ++i) {
         if (leaf_faces_[i] >= faces_.size()) {
             return make_error(ErrorCode::Corrupt, "gbsp: leaf face %zu (%u) out of range", i, leaf_faces_[i]);
         }
     }
-
-    // --- Leafs -------------------------------------------------------------------------
     for (usize i = 0; i < leafs_.size(); ++i) {
         const Leaf& l = leafs_[i];
         if (!range_ok(l.first_leaf_face, l.num_leaf_faces, leaf_faces_.size())) {
@@ -356,8 +400,10 @@ Status BspMap::validate_and_bind() {
         }
         if (!finite_bounds(l.mins, l.maxs)) return make_error(ErrorCode::Corrupt, "gbsp: leaf %zu bounds", i);
     }
+    return {};
+}
 
-    // --- Nodes ---------------------------------------------------------------------------
+Status BspMap::validate_nodes() const {
     for (usize i = 0; i < nodes_.size(); ++i) {
         const Node& n = nodes_[i];
         if (n.plane >= planes_.size()) return make_error(ErrorCode::Corrupt, "gbsp: node %zu plane out of range", i);
@@ -376,8 +422,12 @@ Status BspMap::validate_and_bind() {
         }
         if (!finite_bounds(n.mins, n.maxs)) return make_error(ErrorCode::Corrupt, "gbsp: node %zu bounds", i);
     }
+    return {};
+}
 
-    // --- Models -------------------------------------------------------------------------
+// Checks every model and binds head_node_, the root of the world's BSP tree
+// (model 0; -1 when the map has no tree).
+Status BspMap::validate_models() {
     if (models_.empty()) return make_error(ErrorCode::Corrupt, "gbsp: no models (model 0 is the world)");
     for (usize i = 0; i < models_.size(); ++i) {
         const Model& m = models_[i];
@@ -400,36 +450,42 @@ Status BspMap::validate_and_bind() {
     }
     if (head_node_ < -1) return make_error(ErrorCode::Corrupt, "gbsp: world head node %d invalid", head_node_);
     if (!nodes_.empty() && head_node_ < 0) return make_error(ErrorCode::Corrupt, "gbsp: nodes without a head node");
+    return {};
+}
 
-    // --- Tree shape: every node reached once, bounded depth ---------------------------------
-    if (head_node_ >= 0) {
-        Array<u8> visited(MemTag::Temp);
-        visited.resize(nodes_.size(), 0);
-        struct Item {
-            i32 node;
-            u32 depth;
-        };
-        Array<Item> stack(MemTag::Temp);
-        stack.reserve(256);
-        stack.push_back(Item{head_node_, 1});
-        while (!stack.empty()) {
-            const Item it = stack.back();
-            stack.pop_back();
-            if (it.depth > kMaxTreeDepth) {
-                return make_error(ErrorCode::Corrupt, "gbsp: BSP tree deeper than %u", kMaxTreeDepth);
-            }
-            if (visited[static_cast<usize>(it.node)]) {
-                return make_error(ErrorCode::Corrupt, "gbsp: node %d reached twice (cycle or shared subtree)", it.node);
-            }
-            visited[static_cast<usize>(it.node)] = 1;
-            const Node& n = nodes_[static_cast<usize>(it.node)];
-            for (const i32 child : n.children) {
-                if (child >= 0) stack.push_back(Item{child, it.depth + 1});
-            }
+// Tree shape: every node reached once, bounded depth. Expects the nodes and
+// head_node_ to be range-checked.
+Status BspMap::validate_tree_shape() const {
+    if (head_node_ < 0) return {};
+    Array<u8> visited(MemTag::Temp);
+    visited.resize(nodes_.size(), 0);
+    struct Item {
+        i32 node;
+        u32 depth;
+    };
+    Array<Item> stack(MemTag::Temp);
+    stack.reserve(256);
+    stack.push_back(Item{head_node_, 1});
+    while (!stack.empty()) {
+        const Item it = stack.back();
+        stack.pop_back();
+        if (it.depth > kMaxTreeDepth) {
+            return make_error(ErrorCode::Corrupt, "gbsp: BSP tree deeper than %u", kMaxTreeDepth);
+        }
+        if (visited[static_cast<usize>(it.node)]) {
+            return make_error(ErrorCode::Corrupt, "gbsp: node %d reached twice (cycle or shared subtree)", it.node);
+        }
+        visited[static_cast<usize>(it.node)] = 1;
+        const Node& n = nodes_[static_cast<usize>(it.node)];
+        for (const i32 child : n.children) {
+            if (child >= 0) stack.push_back(Item{child, it.depth + 1});
         }
     }
+    return {};
+}
 
-    // --- Brushes ---------------------------------------------------------------------------
+// The brush sides lump, then the brushes that reference it.
+Status BspMap::validate_brushes() const {
     for (usize i = 0; i < brush_sides_.size(); ++i) {
         if (brush_sides_[i].plane >= planes_.size()) {
             return make_error(ErrorCode::Corrupt, "gbsp: brush side %zu plane out of range", i);
@@ -444,39 +500,36 @@ Status BspMap::validate_and_bind() {
         }
         if (!valid_bounds(b.mins, b.maxs)) return make_error(ErrorCode::Corrupt, "gbsp: brush %zu bounds invalid", i);
     }
+    return {};
+}
 
-    // --- Light grid ------------------------------------------------------------------------
-    {
-        const LumpEntry& e = h.lumps[kLumpLightGrid];
-        if (e.size > 0) {
-            if (e.size < sizeof(LightGridHeader))
-                return make_error(ErrorCode::Corrupt, "gbsp: light grid lump too small");
-            std::memcpy(&light_grid_header_, data_ + e.offset, sizeof(LightGridHeader));
-            const LightGridHeader& g = light_grid_header_;
-            u64 cells = 1;
-            for (int k = 0; k < 3; ++k) {
-                if (g.dims[k] == 0 || g.dims[k] > kMaxLightGridCells) {
-                    return make_error(ErrorCode::Corrupt, "gbsp: light grid dims %u %u %u invalid", g.dims[0],
-                                      g.dims[1], g.dims[2]);
-                }
-                if (!std::isfinite(g.origin[k]) || !std::isfinite(g.cell_size[k]) || !(g.cell_size[k] > 0.0f)) {
-                    return make_error(ErrorCode::Corrupt, "gbsp: light grid origin/cell size invalid");
-                }
-                cells *= g.dims[k];
-                if (cells > kMaxLightGridCells)
-                    return make_error(ErrorCode::LimitExceeded, "gbsp: light grid too large");
-            }
-            if (e.size - sizeof(LightGridHeader) != cells * sizeof(LightGridCell)) {
-                return make_error(ErrorCode::Corrupt, "gbsp: light grid size %u does not match dims %u x %u x %u",
-                                  e.size, g.dims[0], g.dims[1], g.dims[2]);
-            }
-            static_assert(sizeof(LightGridHeader) % alignof(LightGridCell) == 0, "cell alignment");
-            light_grid_cells_ = Span<const LightGridCell>(
-                reinterpret_cast<const LightGridCell*>(data_ + e.offset + sizeof(LightGridHeader)),
-                static_cast<usize>(cells));
-            has_light_grid_ = true;
+// The light grid is optional: an empty lump leaves the map without one.
+Status BspMap::bind_light_grid() {
+    const LumpEntry& e = header_.lumps[kLumpLightGrid];
+    if (e.size == 0) return {};
+    if (e.size < sizeof(LightGridHeader)) return make_error(ErrorCode::Corrupt, "gbsp: light grid lump too small");
+    std::memcpy(&light_grid_header_, data_ + e.offset, sizeof(LightGridHeader));
+    const LightGridHeader& g = light_grid_header_;
+    u64 cells = 1;
+    for (int k = 0; k < 3; ++k) {
+        if (g.dims[k] == 0 || g.dims[k] > kMaxLightGridCells) {
+            return make_error(ErrorCode::Corrupt, "gbsp: light grid dims %u %u %u invalid", g.dims[0], g.dims[1],
+                              g.dims[2]);
         }
+        if (!std::isfinite(g.origin[k]) || !std::isfinite(g.cell_size[k]) || !(g.cell_size[k] > 0.0f)) {
+            return make_error(ErrorCode::Corrupt, "gbsp: light grid origin/cell size invalid");
+        }
+        cells *= g.dims[k];
+        if (cells > kMaxLightGridCells) return make_error(ErrorCode::LimitExceeded, "gbsp: light grid too large");
     }
+    if (e.size - sizeof(LightGridHeader) != cells * sizeof(LightGridCell)) {
+        return make_error(ErrorCode::Corrupt, "gbsp: light grid size %u does not match dims %u x %u x %u", e.size,
+                          g.dims[0], g.dims[1], g.dims[2]);
+    }
+    static_assert(sizeof(LightGridHeader) % alignof(LightGridCell) == 0, "cell alignment");
+    light_grid_cells_ = Span<const LightGridCell>(
+        reinterpret_cast<const LightGridCell*>(data_ + e.offset + sizeof(LightGridHeader)), static_cast<usize>(cells));
+    has_light_grid_ = true;
     return {};
 }
 
