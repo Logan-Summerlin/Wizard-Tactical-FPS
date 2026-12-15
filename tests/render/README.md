@@ -59,10 +59,15 @@ A full run (49 cases, 47 with references, both apps) takes about 25 s on the
 ## 2. The render test contract
 
 render_check.py and smoke.py drive the client only through these command-line
-options, console commands and cvars. The real game client that replaces the
-Phase 0 viewer (`apps/spellstrike`, `app_viewer.cpp`) **must keep them with the
-same meaning** (cheat-protected ones may require `sv_cheats 1`, which a local
-listen server or the viewer grants):
+options, console commands and cvars. The game client (`apps/spellstrike`,
+`game/client`, [docs/design/client.md](../../docs/design/client.md)), which
+replaced the Phase 0 viewer, **keeps them with the same meaning**.
+Cheat-protected ones (`r_fixed_time`, `setviewpos`, `model_offset`,
+`r_gfx_selftest`) need `sv_cheats 1` on the client's listen server; both
+tools pass it first. While `r_fixed_time` freezes the render clock the listen
+server does not tick, so the world stands still and no screenshot depends on
+frame timing; until a snapshot arrives the camera is the free camera at the
+spawn (the old viewer's spawn view, no viewmodel):
 
 | Item | Meaning |
 |---|---|
@@ -71,8 +76,8 @@ listen server or the viewer grants):
 | `-width N -height N -windowed -nomessagebox` | exact drawable size, no dialogs |
 | `-gfxdebug -gfxstrict` | graphics API validation on; exit code 3 when any validation error was counted |
 | `+cmd args ...` | console commands after the configs, executed in order; `wait N` defers the rest by N frames |
-| `map <name>` | loads `maps/<name>.gbsp` synchronously and spawns at the first `info_player_*` |
-| `setviewpos x y z pitch yaw` | camera = eye position, degrees, positive pitch looks down |
+| `map <name>` | loads `maps/<name>.gbsp` synchronously (server, client and world renderer: the loopback handshake is pumped before `map` returns) and spawns at the first `info_player_*` |
+| `setviewpos x y z pitch yaw` | camera = eye position, degrees, positive pitch looks down (activates the free camera: no viewmodel) |
 | `r_fixed_time <s>` (cheat) | **render-time freeze**: `RenderFrame::time` = s, `dt` = 0, light style clock = s (wins over the game's clock). Freezes light styles, liquid warp, animated / scrolling textures, sprite animation, decal fade, the console cursor. `-1` = live. Implemented in `engine/render` (`render_time_frozen()`), so the game client gets it for free |
 | `lightstyle_time <s>` | viewer: light style clock only (kept; `r_fixed_time` supersedes it) |
 | `cl_drawhud 0` | hides the HUD (the viewer's status line shows frame times) |
@@ -84,6 +89,7 @@ listen server or the viewer grants):
 | `r_*` cvars | `r_novis`, `r_fullbright`, `r_lightmap`, `r_lightmap_filter`, `r_texture_filter`, `r_anisotropy`, `r_fog`, `r_wateralpha`, `r_speeds`, `r_dlights`, `r_gamma`, `r_vsync`, `r_gfx_selftest` (one deliberate validation error) |
 | `-benchmap <map> -benchseconds N` | smoke.py: load, fly the benchmark path N s, write the JSON (`frames`, `rss_peak_mb`, ...), quit |
 | `cmdlist <filter>` | smoke.py probes for a `timedemo` command |
+| `timedemo <name>` | plays `demos/<name>.gdem` one tick per frame, writes `benchmarks/timedemo_<name>.json`, quits when given on the command line |
 | log format | `ERROR: ` / `FATAL: ` prefixes for error lines; `render: GL \| <renderer> \| <version>` names the renderer (profile); `render: shut down (N graphics validation error(s))` at exit |
 
 modelview (development tool) has its own small contract: `-basedir`, `-game`,

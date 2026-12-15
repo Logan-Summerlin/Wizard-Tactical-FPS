@@ -432,7 +432,9 @@ def case_argv(case: Case, build: Build, game: Path, user: Path, perturb: list[st
     if case.app == "spellstrike":
         argv = [str(build.exe("spellstrike")), "-basedir", str(build.base), "-game", str(game), "-userdir", str(user),
                 "-width", str(w), "-height", str(h), "-windowed", "-nomessagebox", "-gfxdebug", "-gfxstrict"]
-        pre = [f"r_fixed_time {case.time:g}"] + [f"{k} {v}" for k, v in case.cvars] + [f"map {case.map}"]
+        # sv_cheats 1 first: the game client's listen server grants the cheat-protected
+        # contract items (r_fixed_time, setviewpos, model_offset) only with it.
+        pre = ["sv_cheats 1", f"r_fixed_time {case.time:g}"] + [f"{k} {v}" for k, v in case.cvars] + [f"map {case.map}"]
         if case.camera:
             pre.append("setviewpos " + " ".join(f"{v:g}" for v in case.camera))
     else:

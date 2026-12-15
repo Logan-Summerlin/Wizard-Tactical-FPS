@@ -1,5 +1,5 @@
-// Peak resident set size on Windows (see app_sysmem.h).
-#include "apps/spellstrike/app_sysmem.h"
+// Peak resident set size on Windows (see cl_sysmem.h).
+#include "game/client/cl_sysmem.h"
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -12,7 +12,7 @@
 // (Windows 7+), so no psapi.lib link dependency is needed.
 #include <psapi.h>
 
-namespace app {
+namespace game {
 
 grim::usize sysmem_peak_resident_bytes() {
     PROCESS_MEMORY_COUNTERS counters;
@@ -24,4 +24,4 @@ grim::usize sysmem_peak_resident_bytes() {
     return 0;
 }
 
-}  // namespace app
+}  // namespace game

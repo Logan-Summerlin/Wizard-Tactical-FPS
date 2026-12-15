@@ -1,5 +1,5 @@
-// Peak resident set size on POSIX systems (see app_sysmem.h).
-#include "apps/spellstrike/app_sysmem.h"
+// Peak resident set size on POSIX systems (see cl_sysmem.h).
+#include "game/client/cl_sysmem.h"
 
 #include <fcntl.h>
 #include <sys/resource.h>
@@ -8,7 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 
-namespace app {
+namespace game {
 
 grim::usize sysmem_peak_resident_bytes() {
 #if defined(__linux__)
@@ -39,4 +39,4 @@ grim::usize sysmem_peak_resident_bytes() {
     return 0;
 }
 
-}  // namespace app
+}  // namespace game

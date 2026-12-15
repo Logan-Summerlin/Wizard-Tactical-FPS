@@ -437,8 +437,11 @@ difference is reported (`DemoPlaybackReport::mismatches`, first tick).
 
 Server use: `record <name>` restarts the map (a demo always starts at tick
 0) and writes `<userdir>/demos/<name>.gdem` (through a `.tmp` file renamed
-on `stop`); `playdemo <name>` re-simulates it in a separate world and
-prints DETERMINISTIC or MISMATCH; `demo_bot <map> <route> <seconds> <name>`
+on `stop`); `demo_verify <name>` re-simulates it in a separate world and
+prints DETERMINISTIC or MISMATCH (`playdemo <name>` does the same on the
+dedicated server; in the game client it plays the demo visually through the
+viewer the client installs with `sv_set_demo_viewer`, see
+[client.md §6](client.md#6-demos)); `demo_bot <map> <route> <seconds> <name>`
 produces a bot demo headlessly (12.2).
 
 **Client playback recipe** (timedemo / watching a demo, no networking):
@@ -549,7 +552,8 @@ Movement cvars (`sv_gravity`, `sv_maxspeed`, ...) belong to pmove
 | `bot_add [name] [idle\|wander\|<route>] [none\|covenant\|wardens]` | add a bot (route `""` = the map's first route) |
 | `bot_kick <name\|slot\|all>` | remove bots |
 | `record <name>` / `stop` | record a demo (restarts the map) / finish it |
-| `playdemo <name>` | re-simulate and verify a demo |
+| `playdemo <name>` | dedicated server: re-simulate and verify a demo; game client: play it ([client.md](client.md)) |
+| `demo_verify <name>` | re-simulate and verify a demo (every build) |
 | `demo_bot <map> <route> <seconds> <name>` | map + one route bot + record + run + verify, back to back |
 | `noclip [player]`, `god [player]` | cheats (`sv_cheats 1`) |
 | `kill [player]` | suicide (recorded) |

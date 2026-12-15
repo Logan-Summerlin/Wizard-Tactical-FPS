@@ -100,6 +100,10 @@ struct DemoPlaybackReport {
     u64 final_hash = 0;          // world hash after the last tick
     u64 recorded_final_hash = 0; // from the trailer (0 when the demo is incomplete)
     bool complete = false;       // the trailer was read
+    // False when the map is a relit build of the recorded one (accept_map_checksum):
+    // the world hash covers the map checksum, so the recorded hashes cannot match and
+    // mismatches are not counted. Verify such playback with state-dump checkpoints.
+    bool hashes_comparable = true;
     f64 seconds = 0.0;           // wall time spent in step()
 };
 

@@ -1,11 +1,10 @@
-// Spike A map viewer and world benchmark (see app_viewer.h).
-#include "apps/spellstrike/app_viewer.h"
+// Free camera and world benchmark of the game client (see cl_freecam.h).
+#include "game/client/cl_freecam.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 
-#include "apps/spellstrike/app_sysmem.h"
 #include "engine/bsp/bsp_map.h"
 #include "engine/bsp/entity_list.h"
 #include "engine/core/cmd.h"
@@ -25,8 +24,11 @@
 #include "engine/render/texture.h"
 #include "engine/render/view.h"
 #include "engine/render/world.h"
+#include "game/client/cl_hud.h"
+#include "game/client/cl_input.h"
+#include "game/client/cl_sysmem.h"
 
-namespace app {
+namespace game {
 namespace {
 
 using namespace grim;
@@ -37,13 +39,9 @@ constexpr u32 kMaxPathPoints = 256;
 constexpr u32 kMaxCounters = 64;
 constexpr u32 kWarmupFrames = 30;
 
-Cvar viewer_speed("viewer_speed", "400", CVAR_ARCHIVE, "Free-fly camera speed of the map viewer (units/s)", 10.0f,
-                  10000.0f);
+Cvar viewer_speed("viewer_speed", "400", CVAR_ARCHIVE, "Free camera speed (units/s)", 10.0f, 10000.0f);
 Cvar benchmark_speed("benchmark_speed", "400", CVAR_NONE, "Camera speed of benchmark_world (units/s)", 10.0f,
                      10000.0f);
-// Render test contract (tests/render/README.md): the status line shows frame
-// times, so reference screenshots hide it. The game client keeps the name.
-Cvar cl_drawhud("cl_drawhud", "1", CVAR_NONE, "Draw the HUD (map viewer: the status line); 0 hides it", 0.0f, 1.0f);
 
 struct BenchCounter {
     ProfileCounter* counter = nullptr;
@@ -79,55 +77,34 @@ struct Bench {
     FixedString<32> saved_fps_max;
 };
 
-struct ViewerState {
-    BspMap map;
+struct CamState {
+    const BspMap* map = nullptr;   // the client's map (borrowed between map_loaded and map_unloaded)
     FixedString<64> map_name;
     FontHandle font;
     Vec3 origin;
     Angles angles;
-    bool fwd = false, back = false, left = false, right = false, up = false, down = false, walk = false;
+    bool active = false;           // explicit free camera
     DynamicLight test_lights[kMaxTestLights];
     u32 test_light_count = 0;
-    f64 style_time = 0.0;
     f64 fixed_style_time = -1.0;
-    f64 map_load_ms = 0.0;         // last load_map: read + validate + world_load
+    f64 map_load_ms = 0.0;         // last map load: read + validate + world_load
     f64 first_map_frame_s = -1.0;  // time_seconds() at the first frame drawn with a map
     Bench bench;
     bool quit = false;
-    Cvar* sensitivity = nullptr;
-    Cvar* m_yaw = nullptr;
-    Cvar* m_pitch = nullptr;
-    Cvar* fov = nullptr;
 };
 
-ViewerState& vs() {
-    static ViewerState s;
+CamState& vs() {
+    static CamState s;
     return s;
 }
 
-Cvar* shared_cvar(const char* name, const char* value) {
-    if (Cvar* c = cvar_find(name)) return c;
-    return cvar_create_user(name, value);
-}
-
-f32 cvar_or(Cvar* c, f32 fallback) { return c ? c->f() : fallback; }
-
-// ---------------------------------------------------------------------------
-// Map loading
-// ---------------------------------------------------------------------------
-
-void unload_map() {
-    ViewerState& s = vs();
-    world_unload();
-    s.map.unload();
-    s.map_name.clear();
-    s.test_light_count = 0;
-}
+bool map_ready() { return vs().map != nullptr && world_loaded(); }
 
 void spawn_camera() {
-    ViewerState& s = vs();
+    CamState& s = vs();
+    if (!s.map) return;
     const EntityList* ents = world_entities();
-    s.origin = s.map.world_bounds().center();
+    s.origin = s.map->world_bounds().center();
     s.angles = Angles();
     if (!ents) return;
     for (const char* cls : {"info_player_start", "info_player_covenant", "info_player_warden", "info_player_deathmatch"}) {
@@ -138,41 +115,6 @@ void spawn_camera() {
         s.angles = Angles(0.0f, a.yaw, 0.0f);
         return;
     }
-}
-
-bool load_map(const char* name) {
-    ViewerState& s = vs();
-    char base[64];
-    std::string_view n(name);
-    if (str_starts_with(n, "maps/")) n = n.substr(5);
-    if (str_iends_with(n, ".gbsp")) n = n.substr(0, n.size() - 5);
-    str_copy(base, sizeof(base), n);
-    char path[kFsMaxPath];
-    str_format(path, sizeof(path), "maps/%s.gbsp", base);
-    const u64 t0 = time_nanoseconds();
-    auto blob = fs_read(path, MemTag::Temp);
-    if (!blob) {
-        log_error("map: %s", blob.error().message);
-        return false;
-    }
-    unload_map();
-    if (Status st = s.map.load(blob.value().span(), MemTag::Map, base); !st) {
-        log_error("map: %s: %s", path, st.error().message);
-        return false;
-    }
-    blob.value().reset();
-    if (Status st = world_load(s.map); !st) {
-        log_error("map: %s: %s", path, st.error().message);
-        s.map.unload();
-        return false;
-    }
-    s.map_name.assign(base);
-    spawn_camera();
-    s.map_load_ms = static_cast<f64>(time_nanoseconds() - t0) * 1e-6;
-    log_info("map %s: %.1f ms, map data %.2f MB, %u clusters%s", base, s.map_load_ms,
-             static_cast<f64>(s.map.memory_bytes()) / (1024.0 * 1024.0), s.map.num_clusters(),
-             s.map.has_vis() ? "" : " (no vis)");
-    return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -192,7 +134,7 @@ bool segment_clear(const BspMap& map, Vec3 a, Vec3 b) {
 }
 
 void build_path(Bench& b) {
-    ViewerState& s = vs();
+    CamState& s = vs();
     b.point_count = 0;
     b.cut_count = 0;
     Vec3 candidates[kMaxPathPoints];
@@ -207,13 +149,13 @@ void build_path(Bench& b) {
                 if ((pass == 0 && !spawn) || (pass == 1 && !light)) continue;
                 Vec3 p = ents->origin(e);
                 if (spawn) p.z += kEyeAboveOrigin;
-                if (s.map.leaf_contents_for_point(p) & gbsp::kContentsSolid) continue;
+                if (s.map->leaf_contents_for_point(p) & gbsp::kContentsSolid) continue;
                 candidates[n++] = p;
             }
         }
     }
     if (n < 2) {
-        const Bounds wb = s.map.world_bounds();
+        const Bounds wb = s.map->world_bounds();
         n = 0;
         candidates[n++] = wb.center();
         candidates[n++] = wb.center() + Vec3(wb.extents().x * 0.5f, 0.0f, 0.0f);
@@ -235,7 +177,7 @@ void build_path(Bench& b) {
                 best_any = i;
                 best_any_d = d;
             }
-            if ((best == n || d < best_d) && segment_clear(s.map, candidates[current], candidates[i])) {
+            if ((best == n || d < best_d) && segment_clear(*s.map, candidates[current], candidates[i])) {
                 best = i;
                 best_d = d;
             }
@@ -249,7 +191,7 @@ void build_path(Bench& b) {
         b.points[b.point_count++] = candidates[best];
     }
     // Close the loop (a cut too when the way back crosses solid).
-    const bool closing_cut = !segment_clear(s.map, b.points[b.point_count - 1], b.points[0]);
+    const bool closing_cut = !segment_clear(*s.map, b.points[b.point_count - 1], b.points[0]);
     b.cut[b.point_count - 1] = closing_cut;
     b.cut_count += closing_cut ? 1u : 0u;
     b.cumulative[0] = 0.0f;
@@ -288,7 +230,7 @@ Vec3 path_point(const Bench& b, f64 distance) {
 }
 
 void bench_place_camera(Bench& b) {
-    ViewerState& s = vs();
+    CamState& s = vs();
     const Vec3 p = path_point(b, b.distance);
     const Vec3 ahead = path_point(b, b.distance + 256.0);
     s.origin = p;
@@ -302,7 +244,7 @@ void bench_place_camera(Bench& b) {
 }
 
 void bench_start(f64 seconds) {
-    ViewerState& s = vs();
+    CamState& s = vs();
     Bench& b = s.bench;
     if (!world_loaded()) {
         log_warn("benchmark_world: load a map first (map <name>)");
@@ -361,7 +303,7 @@ f64 percentile_sorted(const f64* sorted, u32 n, f64 p) {
 }
 
 void bench_finish() {
-    ViewerState& s = vs();
+    CamState& s = vs();
     Bench& b = s.bench;
     b.active = false;
     r_vsync.set_i(b.saved_vsync);
@@ -475,31 +417,16 @@ void bench_finish() {
 // Commands
 // ---------------------------------------------------------------------------
 
-void cmd_map(const CmdArgs& args) {
-    if (args.argc() < 2) {
-        log_info("usage: map <name>   (maps/<name>.gbsp)");
-        if (vs().map.loaded()) log_info("current map: %s", vs().map_name.c_str());
-        return;
-    }
-    load_map(args.argv(1));
-}
-
-void cmd_disconnect(const CmdArgs& args) {
-    GRIM_UNUSED(args);
-    if (vs().bench.active) bench_finish();
-    unload_map();
-}
-
 void cmd_viewpos(const CmdArgs& args) {
     GRIM_UNUSED(args);
-    const ViewerState& s = vs();
+    const CamState& s = vs();
     log_info("viewpos: %.1f %.1f %.1f %.1f %.1f  (leaf %d, contents 0x%x)", static_cast<f64>(s.origin.x),
              static_cast<f64>(s.origin.y), static_cast<f64>(s.origin.z), static_cast<f64>(s.angles.pitch),
              static_cast<f64>(s.angles.yaw), world_camera_leaf(), world_camera_contents());
 }
 
 void cmd_setviewpos(const CmdArgs& args) {
-    ViewerState& s = vs();
+    CamState& s = vs();
     if (args.argc() < 4) {
         log_info("usage: setviewpos x y z [pitch yaw]");
         return;
@@ -513,10 +440,11 @@ void cmd_setviewpos(const CmdArgs& args) {
     }
     s.origin = Vec3(v[0], v[1], v[2]);
     s.angles = Angles(clamp(v[3], -89.0f, 89.0f), v[4], 0.0f);
+    freecam_set_active(true);
 }
 
 void cmd_testdlight(const CmdArgs& args) {
-    ViewerState& s = vs();
+    CamState& s = vs();
     if (args.argc() >= 2 && str_iequal(args.argv(1), "clear")) {
         s.test_light_count = 0;
         log_info("testdlight: cleared");
@@ -542,9 +470,9 @@ void cmd_testdlight(const CmdArgs& args) {
 }
 
 void cmd_lightstyle_time(const CmdArgs& args) {
-    ViewerState& s = vs();
+    CamState& s = vs();
     if (args.argc() < 2) {
-        log_info("lightstyle_time %.2f (%s)", s.style_time, s.fixed_style_time >= 0.0 ? "fixed" : "live");
+        log_info("lightstyle_time %.2f (%s)", s.fixed_style_time, s.fixed_style_time >= 0.0 ? "fixed" : "live");
         return;
     }
     f32 t = -1.0f;
@@ -583,37 +511,17 @@ void cmd_benchmark(const CmdArgs& args) {
     bench_start(seconds);
 }
 
-// Movement buttons (only registered when nobody else owns the names).
-void bt_fwd_down(const CmdArgs&) { vs().fwd = true; }
-void bt_fwd_up(const CmdArgs&) { vs().fwd = false; }
-void bt_back_down(const CmdArgs&) { vs().back = true; }
-void bt_back_up(const CmdArgs&) { vs().back = false; }
-void bt_left_down(const CmdArgs&) { vs().left = true; }
-void bt_left_up(const CmdArgs&) { vs().left = false; }
-void bt_right_down(const CmdArgs&) { vs().right = true; }
-void bt_right_up(const CmdArgs&) { vs().right = false; }
-void bt_up_down(const CmdArgs&) { vs().up = true; }
-void bt_up_up(const CmdArgs&) { vs().up = false; }
-void bt_down_down(const CmdArgs&) { vs().down = true; }
-void bt_down_up(const CmdArgs&) { vs().down = false; }
-void bt_walk_down(const CmdArgs&) { vs().walk = true; }
-void bt_walk_up(const CmdArgs&) { vs().walk = false; }
+void cmd_freecam(const CmdArgs& args) {
+    if (args.argc() >= 2) {
+        freecam_set_active(args.argv(1)[0] != '0');
+    } else {
+        freecam_set_active(!vs().active);
+    }
+    log_info("freecam %s", vs().active ? "on" : "off");
+}
 
-struct ButtonCmd {
-    const char* name;
-    CmdFn fn;
-};
-constexpr ButtonCmd kButtons[] = {
-    {"+forward", bt_fwd_down},     {"-forward", bt_fwd_up},     {"+back", bt_back_down},
-    {"-back", bt_back_up},         {"+moveleft", bt_left_down}, {"-moveleft", bt_left_up},
-    {"+moveright", bt_right_down}, {"-moveright", bt_right_up}, {"+jump", bt_up_down},
-    {"-jump", bt_up_up},           {"+duck", bt_down_down},     {"-duck", bt_down_up},
-    {"+walk", bt_walk_down},       {"-walk", bt_walk_up},
-};
-
-void draw_hud(i32 width, i32 height, f64 smoothed_ms) {
-    ViewerState& s = vs();
-    GRIM_UNUSED(height);
+void draw_status(f64 smoothed_ms) {
+    CamState& s = vs();
     if (!cl_drawhud.b()) return;
     draw2d_set_canvas_native();
     const f32 lh = font_line_height(s.font, 1.0f);
@@ -622,7 +530,8 @@ void draw_hud(i32 width, i32 height, f64 smoothed_ms) {
         str_format(line, sizeof(line), "^3benchmark_world^7 %s  %.1f / %.0f s  %.2f ms  %.0f fps", s.map_name.c_str(),
                    s.bench.elapsed, s.bench.seconds, smoothed_ms, smoothed_ms > 0.0 ? 1000.0 / smoothed_ms : 0.0);
     } else {
-        str_format(line, sizeof(line), "^8%s^7  %.0f %.0f %.0f  pitch %.0f yaw %.0f  |  %.2f ms  %.0f fps  |  r_speeds 1, ` console",
+        str_format(line, sizeof(line),
+                   "^8%s^7 freecam  %.0f %.0f %.0f  pitch %.0f yaw %.0f  |  %.2f ms  %.0f fps  |  freecam 0, ` console",
                    s.map_name.c_str(), static_cast<f64>(s.origin.x), static_cast<f64>(s.origin.y),
                    static_cast<f64>(s.origin.z), static_cast<f64>(s.angles.pitch), static_cast<f64>(s.angles.yaw),
                    smoothed_ms, smoothed_ms > 0.0 ? 1000.0 / smoothed_ms : 0.0);
@@ -630,7 +539,6 @@ void draw_hud(i32 width, i32 height, f64 smoothed_ms) {
     const f32 w = font_text_width(s.font, line, 1.0f, TEXT_COLOR_CODES);
     draw2d_rect(4.0f, 4.0f, w + 12.0f, lh + 6.0f, rgba8(0, 0, 0, 150));
     draw2d_text(s.font, 10.0f, 7.0f, line, kRgbaWhite, 1.0f, TEXT_COLOR_CODES);
-    GRIM_UNUSED(width);
 }
 
 }  // namespace
@@ -639,13 +547,14 @@ void draw_hud(i32 width, i32 height, f64 smoothed_ms) {
 // Public
 // ---------------------------------------------------------------------------
 
-void viewer_init(FontHandle hud_font) {
-    ViewerState& s = vs();
+void freecam_init(FontHandle hud_font) {
+    CamState& s = vs();
     s.font = hud_font;
-    static ConCommand map_cmd("map", cmd_map, "Loads a map: map <name> (maps/<name>.gbsp)");
-    static ConCommand disconnect_cmd("disconnect", cmd_disconnect, "Unloads the current map");
     static ConCommand viewpos_cmd("viewpos", cmd_viewpos, "Prints the camera position and angles");
-    static ConCommand setviewpos_cmd("setviewpos", cmd_setviewpos, "Moves the camera: setviewpos x y z [pitch yaw]");
+    static ConCommand setviewpos_cmd("setviewpos", cmd_setviewpos,
+                                     "Places the free camera: setviewpos x y z [pitch yaw]", CMD_CHEAT);
+    static ConCommand freecam_cmd("freecam", cmd_freecam, "Detaches the camera from the player: freecam [0|1]",
+                                  CMD_CHEAT);
     static ConCommand testdlight_cmd("testdlight", cmd_testdlight,
                                      "Adds a dynamic light in front of the camera: testdlight [r g b] [radius] | clear");
     static ConCommand styletime_cmd("lightstyle_time", cmd_lightstyle_time,
@@ -653,80 +562,116 @@ void viewer_init(FontHandle hud_font) {
     static ConCommand lightstyle_cmd("lightstyle", cmd_lightstyle,
                                      "Shows or sets a light style pattern: lightstyle <n> [pattern]");
     static ConCommand model_cmd("model_offset", cmd_model_offset,
-                                "Moves a brush entity: model_offset <n> <x> <y> <z> [yaw] [hide]");
+                                "Moves a brush entity: model_offset <n> <x> <y> <z> [yaw] [hide]", CMD_CHEAT);
     static ConCommand bench_cmd("benchmark_world", cmd_benchmark,
                                 "Flies the benchmark path for [seconds] (30) and writes benchmarks/<map>.json");
-    for (const ButtonCmd& b : kButtons) {
-        if (!cmd_exists(b.name)) cmd_register(b.name, b.fn, "map viewer movement");
-    }
-    s.sensitivity = shared_cvar("sensitivity", "2");
-    s.m_yaw = shared_cvar("m_yaw", "0.022");
-    s.m_pitch = shared_cvar("m_pitch", "0.022");
-    s.fov = shared_cvar("fov_desired", "90");
 }
 
-void viewer_shutdown() {
-    ViewerState& s = vs();
+void freecam_shutdown() {
+    CamState& s = vs();
     if (s.bench.frame_ms) {
         mem_free(s.bench.frame_ms);
         s.bench.frame_ms = nullptr;
     }
     s.bench.active = false;
-    unload_map();
+    freecam_map_unloaded();
 }
 
-bool viewer_map_loaded() { return vs().map.loaded() && world_loaded(); }
-
-void viewer_mouse_motion(f32 dx, f32 dy) {
-    ViewerState& s = vs();
-    if (!viewer_map_loaded() || s.bench.active) return;
-    const f32 sens = cvar_or(s.sensitivity, 2.0f);
-    s.angles.yaw -= dx * sens * cvar_or(s.m_yaw, 0.022f);
-    s.angles.pitch = clamp(s.angles.pitch + dy * sens * cvar_or(s.m_pitch, 0.022f), -89.0f, 89.0f);
-    s.angles.yaw = std::fmod(s.angles.yaw, 360.0f);
+void freecam_map_loaded(const BspMap& map, const char* name, f64 load_ms) {
+    CamState& s = vs();
+    if (s.bench.active) bench_finish();
+    s.map = &map;
+    s.map_name.assign(name ? name : "");
+    s.map_load_ms = load_ms;
+    s.active = false;
+    s.test_light_count = 0;
+    spawn_camera();
 }
 
-void viewer_frame(f32 dt, i32 width, i32 height, f64 smoothed_ms) {
-    ViewerState& s = vs();
-    if (!viewer_map_loaded() || width <= 0 || height <= 0) return;
+void freecam_map_unloaded() {
+    CamState& s = vs();
+    if (s.bench.active) bench_finish();
+    s.map = nullptr;
+    s.map_name.clear();
+    s.test_light_count = 0;
+    s.active = false;
+}
+
+bool freecam_active() { return vs().active || vs().bench.active; }
+
+void freecam_set_active(bool active) {
+    CamState& s = vs();
+    if (active && !s.active) {
+        // Start where the player's eye is (the client keeps the camera updated while inactive).
+        cl_input_release_all();
+    }
+    s.active = active;
+}
+
+bool freecam_benchmark_active() { return vs().bench.active; }
+
+void freecam_mouse_motion(f32 dx, f32 dy) {
+    CamState& s = vs();
+    if (s.bench.active) return;
+    const Angles d = cl_mouse_delta(dx, dy);
+    s.angles.yaw = std::fmod(s.angles.yaw + d.yaw, 360.0f);
+    s.angles.pitch = clamp(s.angles.pitch + d.pitch, -89.0f, 89.0f);
+}
+
+void freecam_update(f32 dt) {
+    CamState& s = vs();
+    if (!map_ready()) return;
     if (s.first_map_frame_s < 0.0) s.first_map_frame_s = time_seconds();
-
     if (s.bench.active) {
         if (s.bench.warmup == 0) s.bench.distance += static_cast<f64>(benchmark_speed.f()) * dt;
         bench_place_camera(s.bench);
-    } else {
-        // Free fly (noclip): forward follows the view pitch, strafing stays level.
-        Vec3 fwd, right;
-        angle_vectors(s.angles, &fwd, &right, nullptr);
-        Vec3 move;
-        if (s.fwd) move += fwd;
-        if (s.back) move -= fwd;
-        if (s.right) move += right;
-        if (s.left) move -= right;
-        if (s.up) move += Vec3(0.0f, 0.0f, 1.0f);
-        if (s.down) move -= Vec3(0.0f, 0.0f, 1.0f);
-        if (length_sq(move) > 0.0f) {
-            const f32 speed = viewer_speed.f() * (s.walk ? 0.35f : 1.0f);
-            s.origin += normalize(move) * (speed * dt);
-        }
+        return;
     }
-
-    // Light style clock: frozen by lightstyle_time, else real time.
-    s.style_time += dt;
-    render_set_lightstyle_time(s.fixed_style_time >= 0.0 ? s.fixed_style_time : s.style_time);
-
-    for (u32 i = 0; i < s.test_light_count; ++i) render_add_dlight(s.test_lights[i]);
-
-    RenderView view;
-    view.origin = s.origin;
-    view.angles = s.angles;
-    view.fov_x_deg = render_fov_x(cvar_or(s.fov, 90.0f), static_cast<f32>(width) / static_cast<f32>(height));
-    render_set_view(view);
-    draw_hud(width, height, smoothed_ms);
+    if (!s.active) return;
+    // Free fly (noclip): forward follows the view pitch, strafing stays level.
+    Vec3 fwd, right;
+    angle_vectors(s.angles, &fwd, &right, nullptr);
+    Vec3 move;
+    if (cl_button_down(kClForward)) move += fwd;
+    if (cl_button_down(kClBack)) move -= fwd;
+    if (cl_button_down(kClMoveRight)) move += right;
+    if (cl_button_down(kClMoveLeft)) move -= right;
+    if (cl_button_down(kClJump) || cl_button_down(kClMoveUp)) move += Vec3(0.0f, 0.0f, 1.0f);
+    if (cl_button_down(kClDuck) || cl_button_down(kClMoveDown)) move -= Vec3(0.0f, 0.0f, 1.0f);
+    if (length_sq(move) > 0.0f) {
+        const f32 speed = viewer_speed.f() * (cl_button_down(kClWalk) ? 0.35f : 1.0f);
+        s.origin += normalize(move) * (speed * dt);
+    }
 }
 
-void viewer_end_frame(f64 frame_ms) {
-    ViewerState& s = vs();
+void freecam_add_lights() {
+    CamState& s = vs();
+    for (u32 i = 0; i < s.test_light_count; ++i) render_add_dlight(s.test_lights[i]);
+}
+
+Vec3 freecam_origin() { return vs().origin; }
+Angles freecam_angles() { return vs().angles; }
+
+void freecam_set_view(Vec3 origin, const Angles& angles) {
+    CamState& s = vs();
+    s.origin = origin;
+    s.angles = Angles(clamp(angles.pitch, -89.0f, 89.0f), angles.yaw, 0.0f);
+}
+
+f64 freecam_lightstyle_time(f64 live_seconds) {
+    const CamState& s = vs();
+    return s.fixed_style_time >= 0.0 ? s.fixed_style_time : live_seconds;
+}
+
+void freecam_draw_status(i32 width, i32 height, f64 smoothed_ms) {
+    GRIM_UNUSED(width);
+    GRIM_UNUSED(height);
+    if (!map_ready()) return;
+    draw_status(smoothed_ms);
+}
+
+void freecam_end_frame(f64 frame_ms) {
+    CamState& s = vs();
     Bench& b = s.bench;
     if (!b.active) return;
     if (b.warmup > 0) {
@@ -754,14 +699,14 @@ void viewer_end_frame(f64 frame_ms) {
     if (b.elapsed >= b.seconds || b.frames >= b.capacity) bench_finish();
 }
 
-bool viewer_quit_requested() { return vs().quit; }
+bool freecam_quit_requested() { return vs().quit; }
 
-void viewer_queue_cmdline_benchmark(const char* map, f32 seconds) {
+void freecam_queue_cmdline_benchmark(const char* map, f32 seconds) {
     if (!map || !map[0]) return;
     vs().bench.from_cmdline = true;
     char text[192];
     str_format(text, sizeof(text), "map %s\nbenchmark_world %.1f\n", map, static_cast<f64>(seconds));
-    cbuf_add_text(text, CmdSource::CommandLine);
+    cbuf_add_text(text, grim::CmdSource::CommandLine);
 }
 
-}  // namespace app
+}  // namespace game

@@ -1,0 +1,507 @@
+// The game client (see cl_main.h): listen server, NetClient, map binding,
+// frame assembly and the client console commands.
+#include "game/client/cl_main.h"
+
+#include "engine/core/cmd.h"
+#include "engine/core/cvar.h"
+#include "engine/core/fixed_string.h"
+#include "engine/core/log.h"
+#include "engine/core/memory.h"
+#include "engine/core/string_util.h"
+#include "engine/core/time.h"
+#include "engine/net/enet_transport.h"
+#include "engine/net/loopback_transport.h"
+#include "engine/render/fx.h"
+#include "engine/render/lights.h"
+#include "engine/render/render.h"
+#include "engine/render/scene.h"
+#include "engine/render/world.h"
+#include "game/client/cl_demo.h"
+#include "game/client/cl_freecam.h"
+#include "game/client/cl_hud.h"
+#include "game/client/cl_input.h"
+#include "game/client/cl_local.h"
+#include "game/client_net/cl_net.h"
+#include "game/server/sv_main.h"
+#include "game/server/sv_net.h"
+
+namespace game {
+namespace {
+
+grim::Cvar cl_name("name", "player", grim::CVAR_ARCHIVE | grim::CVAR_USERINFO, "Player name");
+
+constexpr u32 kSyncPumpRounds = 64;  // loopback handshake rounds of a synchronous `map`
+
+// Forwards everything to the NetServer and, after a map load, pumps the local
+// loopback connection so `map` returns with the client's map loaded.
+class ListenHook final : public ServerNetHook {
+public:
+    NetServer* server = nullptr;
+    void (*after_map_loaded)() = nullptr;
+
+    void on_map_loaded(GameWorld& world) override {
+        server->on_map_loaded(world);
+        if (after_map_loaded) after_map_loaded();
+    }
+    void on_map_unloading(GameWorld& world) override { server->on_map_unloading(world); }
+    void before_tick(GameWorld& world) override { server->before_tick(world); }
+    void after_tick(GameWorld& world) override { server->after_tick(world); }
+    void print_status() override { server->print_status(); }
+};
+
+struct ClientState {
+    ClientConfig config;
+    bool initialized = false;
+    // Networking.
+    NetClient* net = nullptr;
+    ClientInput input;
+    grim::LoopbackHub* hub = nullptr;
+    grim::LoopbackTransport* sv_loop = nullptr;
+    grim::LoopbackTransport* cl_loop = nullptr;
+    NetServer* server = nullptr;
+    ListenHook hook;
+    bool listen = false;                 // the listen server is running (sv_* hosts the world)
+    grim::EnetTransport* enet = nullptr; // remote connection
+    grim::FixedString<64> last_server;   // `reconnect`
+    grim::FixedTimestep server_step;
+    // The map bound to the world renderer.
+    const grim::BspMap* bound_map = nullptr;
+    u64 bound_generation = 0;
+    u64 demo_generation = 0;
+    u32 bound_cs_serial = 0xFFFFFFFFu;
+    grim::FixedString<grim::kMaxLightStyleLength + 1> default_styles[kCsMaxLightStyles];
+    // Clocks.
+    f64 client_time = 0.0;
+    f32 frame_dt = 0.0f;
+    bool quit = false;
+};
+
+ClientState& cs() {
+    static ClientState s;
+    return s;
+}
+
+f64 now_seconds() { return grim::time_seconds(); }
+
+NetClientConfig net_config() {
+    NetClientConfig c;
+    c.name.assign(cl_name.view().substr(0, 31));
+    c.use_cvars = true;
+    return c;
+}
+
+// ---- Map binding -----------------------------------------------------------------------------------------------
+
+void unbind_map() {
+    ClientState& s = cs();
+    if (!s.bound_map) return;
+    view_reset();
+    grim::fx_stop_all();
+    freecam_map_unloaded();
+    grim::render_scene_set_map(nullptr, nullptr);
+    grim::world_unload();
+    s.bound_map = nullptr;
+    s.bound_generation = 0;
+    s.bound_cs_serial = 0xFFFFFFFFu;
+}
+
+void bind_map(const grim::BspMap& map, const grim::CollisionWorld* collision, u64 generation) {
+    ClientState& s = cs();
+    unbind_map();
+    const u64 t0 = grim::time_nanoseconds();
+    if (grim::Status st = grim::world_load(map); !st) {
+        grim::log_error("client: world renderer: %s", st.error().message);
+        return;
+    }
+    grim::render_scene_set_map(&map, collision);
+    s.bound_map = &map;
+    s.bound_generation = generation;
+    // The light style patterns of defs/lightstyles.gdf (world_load loaded them):
+    // a config string "" means "back to the default".
+    for (u32 i = 0; i < kCsMaxLightStyles; ++i) s.default_styles[i].assign(grim::render_lightstyle_pattern(i));
+    const f64 ms = static_cast<f64>(grim::time_nanoseconds() - t0) * 1e-6;
+    const grim::FixedString<64> name(map.name());
+    freecam_map_loaded(map, name.c_str(), ms);
+    hud_reset();
+    cl_input_release_all();
+    s.input.reset();
+}
+
+// Config string light styles (switchable lights) into the renderer.
+void apply_light_styles(const ConfigStrings& strings) {
+    ClientState& s = cs();
+    if (strings.serial() == s.bound_cs_serial) return;
+    s.bound_cs_serial = strings.serial();
+    for (u32 i = 0; i < kCsMaxLightStyles; ++i) {
+        std::string_view want = strings.get(kCsLightStyles + i);
+        if (want.empty()) want = s.default_styles[i].view();
+        if (grim::render_lightstyle_pattern(i) != want) grim::render_set_lightstyle(i, want);
+    }
+}
+
+// Binds whatever the client should show: the demo world, else the NetClient's map.
+void sync_map_binding() {
+    ClientState& s = cs();
+    if (const GameWorld* w = demo_world()) {
+        if (s.bound_map != &w->bsp() || s.bound_generation != s.demo_generation) {
+            bind_map(w->bsp(), &w->collision(), s.demo_generation);
+        }
+        return;
+    }
+    if (s.net && s.net->map_loaded() && s.net->state() != NetClientState::Disconnected) {
+        const u64 gen = s.net->stats().map_loads + 1;  // a new map load gives a new generation
+        if (s.bound_map != &s.net->map() || s.bound_generation != gen) bind_map(s.net->map(), &s.net->collision(), gen);
+        return;
+    }
+    unbind_map();
+}
+
+// ---- Connections ------------------------------------------------------------------------------------------------
+
+void stop_listen_server() {
+    ClientState& s = cs();
+    if (!s.listen) return;
+    if (s.server) {
+        s.server->stop("server shutting down");
+        for (int i = 0; i < 4; ++i) s.server->poll_idle();
+    }
+    // With the hook still installed, so the NetServer forgets the world before it is destroyed.
+    sv_shutdown();  // destroys the world; `map` starts a new one
+    sv_set_net_hook(nullptr);
+    s.listen = false;
+}
+
+void disconnect_all(const char* reason) {
+    ClientState& s = cs();
+    if (s.net && s.net->state() != NetClientState::Disconnected) s.net->disconnect(reason);
+    if (s.server && s.listen) s.server->poll_idle();  // deliver the disconnect
+    stop_listen_server();
+    if (s.enet) {
+        s.enet->flush();
+        s.enet->shutdown();
+        grim::mem_delete(s.enet);
+        s.enet = nullptr;
+    }
+    unbind_map();
+}
+
+// Pumps the loopback until the client has loaded the server's map (or gives up).
+void pump_local() {
+    ClientState& s = cs();
+    if (!s.listen || !s.net || !s.server) return;
+    for (u32 i = 0; i < kSyncPumpRounds; ++i) {
+        s.net->update(now_seconds(), nullptr);
+        s.server->poll_idle();
+        const NetClientState st = s.net->state();
+        if ((st == NetClientState::Primed || st == NetClientState::Active) && s.net->map_loaded() &&
+            s.net->gamestate().map_name.view() == (sv_world() ? sv_world()->map_name() : std::string_view())) {
+            break;
+        }
+        if (st == NetClientState::Disconnected) break;
+    }
+    sync_map_binding();
+}
+
+// After game/server's `map` (or map_restart) loaded a world: start the listen
+// server's network side on first use, connect the local client, pump.
+void on_server_map_loaded() {
+    ClientState& s = cs();
+    if (!s.listen) return;
+    if (s.net->state() == NetClientState::Disconnected) {
+        if (grim::Status st = s.net->connect(*s.cl_loop, grim::NetAddress::loopback()); !st) {
+            grim::log_error("client: loopback connect: %s", st.error().message);
+            return;
+        }
+    }
+    s.server_step = grim::FixedTimestep();
+    pump_local();
+}
+
+bool start_listen_server() {
+    ClientState& s = cs();
+    if (s.listen) return true;
+    if (s.enet || (s.net && s.net->state() != NetClientState::Disconnected)) disconnect_all("starting a local game");
+    if (!s.sv_loop->is_active()) {
+        if (grim::Status st = s.sv_loop->listen(0, kMaxPlayers); !st) {
+            grim::log_error("client: listen server: %s", st.error().message);
+            return false;
+        }
+    }
+    sv_init(ServerConfig{.dedicated = false});
+    NetServerConfig nc;
+    nc.server_info.assign("listen server");
+    // Loopback only: the local player is the one network client (bots live in the
+    // world, not on the network). Keeps the client inside its Network budget (ADR-0011).
+    nc.max_clients = 1;
+    if (!s.server->running()) {
+        if (grim::Status st = s.server->start(*s.sv_loop, nc); !st) {
+            grim::log_error("client: listen server: %s", st.error().message);
+            return false;
+        }
+    }
+    s.hook.server = s.server;
+    s.hook.after_map_loaded = &on_server_map_loaded;
+    sv_set_net_hook(&s.hook);
+    s.listen = true;
+    return true;
+}
+
+// ---- Commands ------------------------------------------------------------------------------------------------------
+
+void cmd_connect(const grim::CmdArgs& args) {
+    ClientState& s = cs();
+    if (args.argc() < 2) {
+        grim::log_info("usage: connect <host[:port]>   (default port %u)", grim::kNetDefaultPort);
+        return;
+    }
+    grim::NetAddress address;
+    if (!grim::NetAddress::parse(args.argv(1), &address)) {
+        grim::log_error("connect: cannot resolve '%s'", args.argv(1));
+        return;
+    }
+    demo_stop();
+    disconnect_all("connecting elsewhere");
+    s.enet = grim::mem_new<grim::EnetTransport>(grim::MemTag::Network);
+    if (grim::Status st = s.net->connect(*s.enet, address); !st) {
+        grim::log_error("connect: %s", st.error().message);
+        grim::mem_delete(s.enet);
+        s.enet = nullptr;
+        return;
+    }
+    s.last_server.assign(args.argv(1));
+    grim::log_info("connecting to %s ...", args.argv(1));
+}
+
+void cmd_reconnect(const grim::CmdArgs&) {
+    ClientState& s = cs();
+    if (s.last_server.empty()) {
+        if (s.listen && sv_world()) {
+            grim::cbuf_insert_text("map_restart\n");
+        } else {
+            grim::log_info("reconnect: no server to reconnect to");
+        }
+        return;
+    }
+    char text[96];
+    grim::str_format(text, sizeof(text), "connect %s\n", s.last_server.c_str());
+    grim::cbuf_insert_text(text);
+}
+
+void cmd_disconnect(const grim::CmdArgs&) {
+    demo_stop();
+    disconnect_all("disconnect");
+}
+
+// The listen server normally starts on its own (cl_init, after a demo or a
+// disconnect); game/server's `map` then loads into it and ListenHook connects
+// the local client.
+void cmd_listen(const grim::CmdArgs&) { start_listen_server(); }
+
+// ---- Frame -------------------------------------------------------------------------------------------------------------
+
+bool build_net_frame(ClientFrame* f) {
+    ClientState& s = cs();
+    NetClient& n = *s.net;
+    if (!n.map_loaded() || n.state() == NetClientState::Disconnected || s.bound_map != &n.map()) return false;
+    f->map = &n.map();
+    f->cs = &n.config_strings();
+    f->items = &sv_items();
+    f->entities = n.entity_count() ? grim::Span<const EntityState>(&n.entity(0), n.entity_count())
+                                   : grim::Span<const EntityState>();
+    f->own_entity = n.own_entity();
+    const LocalView& lv = n.local_view();
+    f->has_player = lv.valid;
+    if (lv.valid) {
+        f->player = lv.state;
+        f->player_origin = lv.origin;
+        f->view_height = lv.view_offset;
+        f->player_velocity = lv.velocity;
+    }
+    f->view_angles = cl_view_angles();
+    f->events = n.events();
+    f->server_tick = n.latest_snapshot_tick();
+    f->server_time = n.interpolation_tick() * grim::kTickSeconds;
+    return true;
+}
+
+HudNet hud_net() {
+    ClientState& s = cs();
+    HudNet h;
+    if (!s.net || !s.net->active()) return h;
+    h.level = static_cast<u32>(net_graph.i());
+    h.show = h.level > 0;
+    const NetGraph& g = s.net->net_graph();
+    h.ping_ms = g.ping_ms;
+    h.jitter_ms = g.jitter_ms;
+    h.loss_in = g.loss_in_pct;
+    h.loss_out = g.loss_out_pct;
+    h.choke = g.choke_pct;
+    h.in_rate = g.in_bytes_per_sec;
+    h.out_rate = g.out_bytes_per_sec;
+    h.snapshot_bytes = g.snapshot_bytes;
+    h.prediction_errors = g.prediction_errors;
+    h.last_error = g.last_prediction_error;
+    h.server_ms = g.server_frame_ms;
+    h.lead_ticks = g.command_lead_ticks;
+    h.interp_ms = g.interp_ms;
+    h.extrapolating = g.extrapolating;
+    return h;
+}
+
+}  // namespace
+
+bool cl_init(const ClientConfig& config) {
+    ClientState& s = cs();
+    if (s.initialized) return true;
+    s.config = config;
+    cl_input_init();
+    freecam_init(config.ui_font);
+    hud_init(config.ui_font, config.hud_font);
+    view_init();
+    demo_init();
+    s.net = grim::mem_new<NetClient>(grim::MemTag::Network);
+    if (grim::Status st = s.net->init(net_config()); !st) {
+        grim::log_error("client: %s", st.error().message);
+        return false;
+    }
+    s.hub = grim::mem_new<grim::LoopbackHub>(grim::MemTag::Network);
+    s.sv_loop = grim::mem_new<grim::LoopbackTransport>(grim::MemTag::Network, *s.hub);
+    s.cl_loop = grim::mem_new<grim::LoopbackTransport>(grim::MemTag::Network, *s.hub);
+    s.server = grim::mem_new<NetServer>(grim::MemTag::Network);
+    static grim::ConCommand connect_cmd("connect", cmd_connect, "Joins a server: connect <host[:port]>");
+    static grim::ConCommand disconnect_cmd("disconnect", cmd_disconnect, "Leaves the game (stops the local server)");
+    static grim::ConCommand reconnect_cmd("reconnect", cmd_reconnect, "Reconnects to the last server");
+    static grim::ConCommand listen_cmd("listen", cmd_listen, "Starts the listen server (map does this on its own)");
+    // `map` (game/server) needs the listen server running: start it now so the
+    // first `map` hooks the local client in. It is idle until a map loads.
+    start_listen_server();
+    s.initialized = true;
+    return true;
+}
+
+void cl_shutdown() {
+    ClientState& s = cs();
+    if (!s.initialized) return;
+    demo_shutdown();
+    disconnect_all("quit");
+    view_shutdown();
+    freecam_shutdown();
+    if (s.server) grim::mem_delete(s.server);
+    if (s.cl_loop) grim::mem_delete(s.cl_loop);
+    if (s.sv_loop) grim::mem_delete(s.sv_loop);
+    if (s.hub) grim::mem_delete(s.hub);
+    if (s.net) grim::mem_delete(s.net);
+    s.server = nullptr;
+    s.cl_loop = s.sv_loop = nullptr;
+    s.hub = nullptr;
+    s.net = nullptr;
+    s.initialized = false;
+}
+
+void cl_mouse_motion(f32 dx, f32 dy) {
+    if (demo_active()) return;
+    if (freecam_active()) {
+        freecam_mouse_motion(dx, dy);
+    } else {
+        cl_input_mouse(dx, dy);
+    }
+}
+
+void cl_focus_lost() { cl_input_release_all(); }
+
+bool cl_wants_mouse() { return grim::world_loaded() && !demo_active(); }
+
+void cl_update(f64 dt) {
+    ClientState& s = cs();
+    if (!s.initialized) return;
+    s.frame_dt = static_cast<f32>(dt > 0.25 ? 0.25 : (dt > 0.0 ? dt : 0.0));
+    const bool paused = grim::render_time_frozen(nullptr);
+    if (!paused) s.client_time += static_cast<f64>(s.frame_dt);
+
+    // A demo replaces the game (Quake: playdemo disconnects).
+    if (demo_active()) {
+        if (s.listen || (s.net && s.net->state() != NetClientState::Disconnected) || s.enet) {
+            disconnect_all("playing a demo");
+            ++s.demo_generation;
+        }
+        demo_update(dt, paused);
+        sync_map_binding();
+        return;
+    }
+    // The listen server comes back when a demo ends or after `disconnect` (idle until `map`).
+    if (!s.listen && !s.enet) start_listen_server();
+
+    // Cheats on a remote server follow the server's rules (a listen server's sv_cheats sets them itself).
+    if (s.enet && s.net->active()) grim::cvar_set_cheats_allowed(s.net->rules().cheats != 0);
+
+    cl_input_set_enabled(!freecam_active());
+    if (s.listen && sv_running()) {
+        if (paused) {
+            s.server->poll_idle();  // keep the connection alive; the world stands still
+        } else {
+            s.server_step.accumulate(dt);
+            u32 ticks = 0;
+            while (s.server_step.step() && ticks < 8) {
+                sv_frame();
+                ++ticks;
+            }
+        }
+    } else if (s.listen) {
+        s.server->poll_idle();
+    }
+    s.net->update(now_seconds(), paused ? nullptr : &s.input);
+    if (s.net->has_server_player()) s.input.apply_forced_angles(s.net->server_player());
+    sync_map_binding();
+}
+
+bool cl_has_world() { return grim::world_loaded() && cs().bound_map != nullptr; }
+
+void cl_draw(i32 width, i32 height, f64 smoothed_ms) {
+    ClientState& s = cs();
+    if (!cl_has_world() || width <= 0 || height <= 0) return;
+    ClientFrame frame;
+    const bool from_demo = demo_frame(&frame);
+    if (!from_demo && !build_net_frame(&frame)) {
+        // Loaded but no frame yet (between gamestates): the free camera at the spawn.
+        frame = ClientFrame{};
+        frame.map = s.bound_map;
+    }
+    freecam_update(s.frame_dt);
+    const bool free_camera = freecam_active() || !frame.has_player;
+    frame.first_person = !free_camera;
+    if (!freecam_active() && frame.has_player) {
+        // Keep the free camera on the player's eye: `freecam 1` / viewpos start there.
+        freecam_set_view(frame.player_origin + grim::Vec3(0.0f, 0.0f, frame.view_height), frame.view_angles);
+    }
+    if (frame.cs) apply_light_styles(*frame.cs);
+    const grim::RenderView view = view_compute(frame, free_camera, width, height);
+    grim::render_set_lightstyle_time(freecam_lightstyle_time(from_demo ? frame.server_time : s.client_time));
+    grim::render_set_view(view);
+    view_play_events(frame, view);
+    view_draw_scene(frame, view, s.frame_dt);
+
+    grim::FixedString<160> status;
+    if (from_demo) {
+        status.assign(demo_status());
+    } else if (sv_recording()) {
+        status.assign("^1REC^7");
+    } else if (s.net->state() != NetClientState::Active) {
+        status.format("%s ...", net_client_state_name(s.net->state()));
+    }
+    if (freecam_active()) {
+        freecam_draw_status(width, height, smoothed_ms);
+    } else {
+        hud_draw(frame, from_demo ? HudNet{} : hud_net(), width, height, smoothed_ms, s.frame_dt, status.view());
+    }
+}
+
+void cl_end_frame(f64 frame_ms) {
+    freecam_end_frame(frame_ms);
+    demo_end_frame(frame_ms);
+}
+
+bool cl_quit_requested() { return cs().quit || freecam_quit_requested() || demo_quit_requested(); }
+
+void cl_queue_cmdline_benchmark(const char* map, f32 seconds) { freecam_queue_cmdline_benchmark(map, seconds); }
+
+}  // namespace game

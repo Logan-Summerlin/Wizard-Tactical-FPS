@@ -136,6 +136,7 @@ grim::Status DemoPlayback::begin(GameWorld& world, grim::Span<const u8> bytes, c
                                 h.map_name.c_str(), static_cast<unsigned long long>(world.map_checksum()),
                                 static_cast<unsigned long long>(h.map_checksum));
     }
+    const bool relit = world.map_checksum() != h.map_checksum;
     GRIM_TRY(world.restart(cfg));
     if (world.items().sim_hash() != h.items_hash) {
         return grim::make_error(grim::ErrorCode::Unsupported,
@@ -153,6 +154,7 @@ grim::Status DemoPlayback::begin(GameWorld& world, grim::Span<const u8> bytes, c
             return grim::make_error(grim::ErrorCode::Corrupt, "demo: cannot add player %u (slot %u)", i, pl.slot);
         }
     }
+    report_.hashes_comparable = !relit;
     world_ = &world;
     return {};
 }
@@ -199,7 +201,7 @@ DemoPlayback::Step DemoPlayback::step() {
             case DemoOpType::TickEnd: {
                 w.run_tick();
                 const u64 hash = w.state_hash();
-                if (hash != op.hash) {
+                if (report_.hashes_comparable && hash != op.hash) {
                     if (report_.mismatches == 0) {
                         report_.first_mismatch_tick = w.tick() - 1;
                         grim::log_warn("demo: world state differs from the recording at tick %u", w.tick() - 1);

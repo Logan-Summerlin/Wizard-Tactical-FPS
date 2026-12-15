@@ -12,7 +12,7 @@ Steps (each one a separate process with a fresh user directory):
                    ERROR / FATAL log line, 0 graphics validation errors, the
                    benchmark JSON with frames > 0, peak RSS < --max-rss-mb, a
                    non-blank screenshot.
-  selftest         negative control: +r_gfx_selftest under -gfxstrict must exit 3
+  selftest         negative control: +sv_cheats 1 +r_gfx_selftest (a cheat command) under -gfxstrict must exit 3
                    with exactly the validation error it triggers (proves the
                    validation layer and the exit-code path work).
   modelview        modelview -map <first map> with models, an animation and the
@@ -372,7 +372,8 @@ def main(argv: list[str] | None = None) -> int:
         name = "selftest"
         d, u = step_dir(name)
         argv_ = [client, "-basedir", str(base), "-userdir", str(u), "-width", "640", "-height", "360", "-windowed",
-                 "-nomessagebox", "-gfxdebug", "-gfxstrict", "+cmdlist", "timedemo", "+r_gfx_selftest", "+wait", "5", "+quit"]
+                 "-nomessagebox", "-gfxdebug", "-gfxstrict", "+sv_cheats", "1", "+cmdlist", "timedemo", "+r_gfx_selftest",
+                 "+wait", "5", "+quit"]
         repro = " ".join(shlex.quote(a) for a in argv_)
         p = run(argv_, d, timeout)
         entry = {"step": name, "exit_code": p.exit_code, "duration_s": round(p.duration, 2), "log": rel(d / "log.txt"),

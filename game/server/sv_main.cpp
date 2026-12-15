@@ -412,6 +412,13 @@ bool sv_stop_record() {
     return ok;
 }
 
+namespace {
+DemoViewerFn g_demo_viewer = nullptr;
+}  // namespace
+
+void sv_set_demo_viewer(DemoViewerFn viewer) { g_demo_viewer = viewer; }
+DemoViewerFn sv_demo_viewer() { return g_demo_viewer; }
+
 grim::Status sv_playdemo(std::string_view name, DemoPlaybackReport* report) {
     if (!valid_file_name(name)) {
         return grim::make_error(grim::ErrorCode::InvalidArgument, "playdemo: invalid demo name '%.*s'",

@@ -134,13 +134,25 @@ void cmd_stop(const grim::CmdArgs&) {
     if (!sv_stop_record()) grim::log_info("stop: not recording");
 }
 
-void cmd_playdemo(const grim::CmdArgs& args) {
+void cmd_demo_verify(const grim::CmdArgs& args) {
     if (args.argc() < 2) {
-        grim::log_info("usage: playdemo <name>   (re-simulates demos/<name>.gdem and checks determinism)");
+        grim::log_info("usage: demo_verify <name>   (re-simulates demos/<name>.gdem and checks determinism)");
         return;
     }
     DemoPlaybackReport report;
     if (grim::Status st = sv_playdemo(args.argv(1), &report); !st) grim::log_error("%s", st.error().message);
+}
+
+void cmd_playdemo(const grim::CmdArgs& args) {
+    if (args.argc() < 2) {
+        grim::log_info("usage: playdemo <name>   (plays demos/<name>.gdem; a dedicated server verifies it)");
+        return;
+    }
+    if (DemoViewerFn viewer = sv_demo_viewer()) {
+        viewer(args.argv(1), args.source() == grim::CmdSource::CommandLine);
+        return;
+    }
+    cmd_demo_verify(args);
 }
 
 void cmd_demo_bot(const grim::CmdArgs& args) {
@@ -248,7 +260,10 @@ grim::ConCommand g_bot_add("bot_add", cmd_bot_add,
 grim::ConCommand g_bot_kick("bot_kick", cmd_bot_kick, "Removes bots: bot_kick <name|slot|all>");
 grim::ConCommand g_record("record", cmd_record, "Records a demo: record <name> (restarts the map)");
 grim::ConCommand g_stop("stop", cmd_stop, "Stops recording");
-grim::ConCommand g_playdemo("playdemo", cmd_playdemo, "Re-simulates a demo and checks determinism: playdemo <name>");
+grim::ConCommand g_playdemo("playdemo", cmd_playdemo,
+                             "Plays a demo (client) or re-simulates it and checks determinism (server): playdemo <name>");
+grim::ConCommand g_demo_verify("demo_verify", cmd_demo_verify,
+                               "Re-simulates a demo and checks determinism: demo_verify <name>");
 grim::ConCommand g_demo_bot("demo_bot", cmd_demo_bot,
                             "Records a bot demo headless: demo_bot <map> <route> <seconds> <name>");
 grim::ConCommand g_noclip("noclip", cmd_noclip, "Toggles noclip: noclip [player]", grim::CMD_CHEAT);

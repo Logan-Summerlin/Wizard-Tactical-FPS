@@ -24,7 +24,8 @@ engine/net/       transports (loopback, ENet UDP), fake lag/loss, channels
 engine/nav/       (Phase 3) Detour navmesh queries
 game/shared/      deterministic simulation: pmove, entities, spells, damage, usercmds
 game/server/      authoritative world: tick loop, entity think, movers, spells, net server
-game/client/      client app: input/binds, prediction, camera, effects, HUD, demos
+game/client/      client app: listen server + NetClient, input, camera, presentation, HUD, demos
+game/client_net/  render-free client netcode: NetClient, prediction, interpolation, headless inputs
 apps/spellstrike/     client + listen server executable
 apps/spellstrike_ds/  headless dedicated server
 tools/            grimc (maps), texc (textures), modelc (models), pakc (packs),
@@ -156,19 +157,21 @@ from the `.map` source, paired with BSP sub-models by entity order.
 
 ## 8. Main loops
 
-Client (`game/client`):
+Client (`game/client`, [client.md](client.md)):
 
 ```text
-init: core → fs → platform window → render → audio → console/config → map
-loop: pump events → mouse look (every frame) → accumulate dt
-      while accumulator >= 1/64: build UserCmd → simulate tick (server world)
-      interpolate local player → effects → render → audio listener → present
+init: core -> fs -> configs -> platform window -> render -> render scene -> world -> audio -> client
+loop: pump events -> mouse look (every frame) -> console commands
+      -> listen server: sv_frame() per accumulated 1/64 s (game/server, NetServer)
+      -> NetClient::update: snapshots in, reconcile, build + send UserCmds, predict, interpolate
+      -> view (predicted eye or free camera) -> events -> models/effects -> viewmodel -> HUD -> present
 ```
 
-In Phase 1 the sandbox simulates locally through `game/server`'s world
-directly (a listen server without a transport). Spike C exercises the same
-simulation through `engine/net` with prediction. Phase 2 routes the client
-through the loopback transport.
+The Phase 1 sandbox already runs through the loopback transport: the
+client's listen server is a `NetServer` on a `LoopbackTransport`, and the
+local player is predicted and reconciled like a remote one (the plan had
+this for Phase 2; doing it now keeps one client code path). Spike C
+exercises the same code with fake lag and ten headless clients.
 
 ## 9. Console and cvars
 
