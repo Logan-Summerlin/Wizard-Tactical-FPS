@@ -1,3 +1,4 @@
+// defc commands: manifest and schema checks, FGD and entity catalogue generation (see defc.h).
 #include "tools/defc/defc.h"
 
 #include <cmath>

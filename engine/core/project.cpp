@@ -1,3 +1,4 @@
+// Project manifest: the strict game.gdf parser, the host check and the built-in fallback (see project.h).
 #include "engine/core/project.h"
 
 #include "engine/core/gdf.h"

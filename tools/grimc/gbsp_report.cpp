@@ -1,3 +1,4 @@
+// `grimc info` and `grimc validate`: statistics and checks of a compiled .gbsp (see gbsp_report.h).
 #include "tools/grimc/gbsp_report.h"
 
 #include <algorithm>

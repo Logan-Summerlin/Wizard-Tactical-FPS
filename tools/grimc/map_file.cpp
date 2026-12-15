@@ -1,3 +1,4 @@
+// .map source files: the parser and the writer (see map_file.h).
 #include "tools/grimc/map_file.h"
 
 #include <ranges>

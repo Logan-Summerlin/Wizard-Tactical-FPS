@@ -1,3 +1,4 @@
+// PVS rows: run-length compression, decompression and bit counting (see bsp_vis.h).
 #include "engine/bsp/bsp_vis.h"
 
 #include <bit>

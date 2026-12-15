@@ -1,3 +1,4 @@
+// Rewrites a .map into what ericw-tools accepts and builds the names-only texture WAD (see bridge_translate.h).
 #include "tools/grimc/bridge_translate.h"
 
 #include <algorithm>

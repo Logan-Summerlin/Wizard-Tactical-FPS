@@ -1,3 +1,4 @@
+// grimc shared helpers: errors and warnings, file reading and writing, text and number parsing (see grimc_common.h).
 #include "tools/grimc/grimc_common.h"
 
 #include <cstdarg>

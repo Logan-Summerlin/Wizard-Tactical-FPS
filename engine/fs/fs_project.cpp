@@ -1,3 +1,4 @@
+// Reads game.gdf through the virtual filesystem and parses it (see fs_project.h).
 #include "engine/fs/fs_project.h"
 
 #include "engine/core/log.h"
