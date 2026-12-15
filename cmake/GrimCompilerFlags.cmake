@@ -34,25 +34,18 @@
 # the QA-1 report of agent b1-static):
 #   GRIM_STRICT_WARNINGS         ON: first-party targets get GRIM_STRICT_FLAGS_*
 #                                on top of -Wall -Wextra (errors with GRIM_WERROR).
-#   GRIM_STRICT_WARNINGS_EXEMPT  targets that keep the base set only. Default:
-#                                game code and its tests (being written while
-#                                QA-1 ran, including tests/unit/pmove and
-#                                tests/unit/replay; QA-2 fixes it and empties
-#                                the list).
-# Targets that include game/ headers but are not exempt (spellstrike, movelab)
-# see strict warnings in those headers too.
+#   GRIM_STRICT_WARNINGS_EXEMPT  targets that keep the base set only. Empty since
+#                                QA-2 (game code and its tests were brought under
+#                                the strict set); kept as an escape hatch for a
+#                                newly vendored-in or generated target, which must
+#                                carry a written reason (tools/ci/check_suppressions.py).
 
 option(GRIM_STRICT_WARNINGS "Strict warning set (-Wshadow -Wconversion -Wsign-conversion ...) on first-party targets" ON)
-set(_grim_strict_exempt_default
-    "game_shared;game_server;game_client_net;game_client;spellstrike_ds;spike_netsim;grim_tests_game;grim_tests_spells;grim_tests_netproto;grim_tests_netsim;grim_tests_replay;grim_tests_pmove;grim_tests")
-set(GRIM_STRICT_WARNINGS_EXEMPT "${_grim_strict_exempt_default}"
-    CACHE STRING "Targets without the strict warning set (';'-separated)")
-# Build directories configured during QA-1 cached an earlier default without
-# grim_tests_pmove; bring exactly that value up to date (QA-2: delete this).
-if(GRIM_STRICT_WARNINGS_EXEMPT STREQUAL
-   "game_shared;game_server;game_client_net;game_client;spellstrike_ds;spike_netsim;grim_tests_game;grim_tests_spells;grim_tests_netproto;grim_tests_netsim;grim_tests_replay;grim_tests")
-    set(GRIM_STRICT_WARNINGS_EXEMPT "${_grim_strict_exempt_default}" CACHE STRING
-        "Targets without the strict warning set (';'-separated)" FORCE)
+set(GRIM_STRICT_WARNINGS_EXEMPT "" CACHE STRING "Targets without the strict warning set (';'-separated)")
+# Build directories configured before QA-2 cached the old game-code exemption
+# list in this variable; drop exactly those values so they pick up the strict set.
+if(GRIM_STRICT_WARNINGS_EXEMPT MATCHES "^game_shared;game_server;game_client_net;game_client;spellstrike_ds;spike_netsim;grim_tests_game")
+    set(GRIM_STRICT_WARNINGS_EXEMPT "" CACHE STRING "Targets without the strict warning set (';'-separated)" FORCE)
 endif()
 
 # Flags with zero or few (fixed) findings in non-game code, or bug-prone ones.
@@ -179,24 +172,13 @@ function(grim_apply_flags target kind)
     else()
         target_compile_options(${target} PRIVATE
             -Wall -Wextra
-            # Base set only: both are re-enabled by GRIM_STRICT_FLAGS_COMMON for every target that is
-            # not in GRIM_STRICT_WARNINGS_EXEMPT (game code, being written during QA-1; QA-2 drops these).
-            -Wno-unused-parameter            # reason: game code has 1 finding (GCC 13 and Clang 18)
-            -Wno-missing-field-initializers  # reason: transitional for exempt game targets (0 findings today)
             -ffp-contract=off
             -fno-math-errno
         )
-        if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-            # reason: re-enabled by GRIM_STRICT_FLAGS_CLANG; off only for the exempt game targets until QA-2.
-            # (-Wno-c99-designator was removed: 0 findings in all 376 TUs with Clang 18, and C99-only
-            # designators are errors on MSVC, so the warning protects the Windows build.)
-            target_compile_options(${target} PRIVATE -Wno-unused-private-field)
-        endif()
         if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
             # reason: -Wstringop-overflow gives optimiser-dependent false positives on fixed-size buffer
-            # copies (0 findings at -O3 today, b1-static); -Wclass-memaccess is re-enabled by
-            # GRIM_STRICT_FLAGS_GNU and stays off for the exempt game targets until QA-2.
-            target_compile_options(${target} PRIVATE -Wno-stringop-overflow -Wno-class-memaccess)
+            # copies (0 findings at -O3 today, b1-static).
+            target_compile_options(${target} PRIVATE -Wno-stringop-overflow)
         endif()
         _grim_strict_warnings(${target})  # after the -Wno-* above, so re-enabled flags win
         if(GRIM_WERROR)

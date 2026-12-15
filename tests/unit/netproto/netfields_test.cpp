@@ -158,7 +158,7 @@ TEST_CASE("netfields: hostile delta input never reads out of bounds") {
     grim::Rng rng(17, 4);
     std::vector<u8> bytes;
     for (int i = 0; i < 20000; ++i) {
-        const u32 n = rng.range_i32(0, 64);
+        const u32 n = static_cast<u32>(rng.range_i32(0, 64));
         bytes.resize(n);
         for (u8& b : bytes) b = static_cast<u8>(rng.next_u32());
         grim::BitReader r(bytes.data(), bytes.size());

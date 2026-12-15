@@ -168,7 +168,7 @@ TEST_CASE("pmove: lab ladder - climb at 200 u/s, get off on top, jump off") {
     CHECK(climb_vz == doctest::Approx(200.0f));
     CHECK(r.feet() == doctest::Approx(lab::kLadderTowerZ + kDistEpsilon).epsilon(1e-3));
     CHECK(r.on_ground());
-    CHECK(climb_ticks * kTickSecondsF < 2.0f);
+    CHECK(static_cast<f32>(climb_ticks) * kTickSecondsF < 2.0f);
 
     // Climb half way, look down past sv_ladder_down_pitch: forward goes down.
     REQUIRE(r.spawn_on_floor(640.0f, face - 16.0f - 0.5f, 0.0f));

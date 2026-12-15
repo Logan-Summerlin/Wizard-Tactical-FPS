@@ -2,6 +2,7 @@
 // memory; every input goes through the world's recorded input API.
 #include "replay_scenarios.h"
 
+#include <cstdarg>
 #include <cstdio>
 
 #include "game/server/bot.h"
@@ -58,9 +59,13 @@ f32 flat_distance(Vec3 a, Vec3 b) {
     return grim::det_sqrt(dx * dx + dy * dy);
 }
 
-std::string fmt(const char* f, double a, double b = 0.0) {
+std::string fmt(const char* f, ...) GRIM_PRINTF_FMT(1, 2);
+std::string fmt(const char* f, ...) {
     char buf[160];
-    std::snprintf(buf, sizeof(buf), f, a, b);
+    va_list args;
+    va_start(args, f);
+    std::vsnprintf(buf, sizeof(buf), f, args);
+    va_end(args);
     return buf;
 }
 
@@ -125,11 +130,11 @@ public:
     }
     void coverage(std::vector<Coverage>& out) const override {
         const game::BotStats& s = runner_.stats();
-        out.push_back({"route bot bunny-hops (>= 5 jumps)", s.jumps >= 5, fmt("%g jumps", s.jumps)});
+        out.push_back({"route bot bunny-hops (>= 5 jumps)", s.jumps >= 5, fmt("%u jumps", s.jumps)});
         out.push_back({"air strafing gains speed beyond the dagger's 250 u/s", max_speed_ > 260.0f,
                        fmt("max %.1f u/s", max_speed_)});
         out.push_back({"bot reaches waypoints without skipping", s.waypoints_reached >= 2 && s.skipped_waypoints == 0,
-                       fmt("%g reached, %g skipped", s.waypoints_reached, s.skipped_waypoints)});
+                       fmt("%u reached, %u skipped", s.waypoints_reached, s.skipped_waypoints)});
         out.push_back({"crosses the step", crossed_step_, ""});
         out.push_back({"landing penalty (D-12) engages", landing_penalty_, ""});
         out.push_back({"wander bot roams", wander_travel_ > 100.0f, fmt("%.0f u from its spawn", wander_travel_)});
@@ -244,11 +249,11 @@ public:
     }
     void coverage(std::vector<Coverage>& out) const override {
         out.push_back(
-            {"players touch (hulls within 0.5 u)", contact_ticks_ > 30, fmt("%g contact ticks", contact_ticks_)});
+            {"players touch (hulls within 0.5 u)", contact_ticks_ > 30, fmt("%u contact ticks", contact_ticks_)});
         out.push_back({"a player stands on another player's head", stood_on_player_, ""});
         out.push_back({"a player joins and leaves mid-demo", joined_ && left_, ""});
         out.push_back(
-            {"console kill and respawn", kills_ >= 1 && spawns_ >= 1, fmt("%g kills, %g spawns", kills_, spawns_)});
+            {"console kill and respawn", kills_ >= 1 && spawns_ >= 1, fmt("%u kills, %u spawns", kills_, spawns_)});
     }
 
 private:
@@ -363,14 +368,14 @@ public:
     }
     void coverage(std::vector<Coverage>& out) const override {
         out.push_back(
-            {"movers start (door, plat; door reverses)", mover_starts_ >= 4, fmt("%g starts", mover_starts_)});
+            {"movers start (door, plat; door reverses)", mover_starts_ >= 4, fmt("%u starts", mover_starts_)});
         out.push_back({"the plat carries its rider up to the ledge", rode_plat_, ""});
         out.push_back({"trigger_push launches the traveller", pushed_, ""});
-        out.push_back({"trigger_teleport teleports", teleports_ >= 1, fmt("%g teleports", teleports_)});
+        out.push_back({"trigger_teleport teleports", teleports_ >= 1, fmt("%u teleports", teleports_)});
         out.push_back({"trigger_hurt damages the traveller", hurt_damage_ >= 10.0f, fmt("%.1f damage", hurt_damage_)});
         out.push_back({"the closing door is blocked by the blocker (crush)", door_blocked_ && crush_damage_ > 0.0f,
                        fmt("%.1f crush damage", crush_damage_)});
-        out.push_back({"console ent_fire toggles a light style", light_events_ >= 2, fmt("%g events", light_events_)});
+        out.push_back({"console ent_fire toggles a light style", light_events_ >= 2, fmt("%u events", light_events_)});
         out.push_back({"console kill", kills_ >= 1, ""});
     }
 
@@ -512,15 +517,15 @@ public:
         if (const game::SpellWorld* sw = game::sv_spell_world(w)) rewinds_ = sw->stats.rewinds;
     }
     void coverage(std::vector<Coverage>& out) const override {
-        out.push_back({"stormcaller bolts (hitscan tracers)", tracers_ >= 20, fmt("%g tracers", tracers_)});
+        out.push_back({"stormcaller bolts (hitscan tracers)", tracers_ >= 20, fmt("%u tracers", tracers_)});
         out.push_back({"bolts hit the moving runner (lag compensated)", runner_bolted_ >= 1 && rewinds_ > 0,
-                       fmt("%g hits, %g rewinds", runner_bolted_, rewinds_)});
-        out.push_back({"wards absorb hits", ward_hits_ >= 3, fmt("%g ward hits", ward_hits_)});
+                       fmt("%u hits, %u rewinds", runner_bolted_, rewinds_)});
+        out.push_back({"wards absorb hits", ward_hits_ >= 3, fmt("%u ward hits", ward_hits_)});
         out.push_back({"fireballs fly and explode (after a manual recharge)", projectiles_ >= 5 && explosions_ >= 4,
-                       fmt("%g projectiles, %g explosions", projectiles_, explosions_)});
-        out.push_back({"a direct fireball hit burns", burns_ >= 1, fmt("%g burn statuses", burns_)});
+                       fmt("%u projectiles, %u explosions", projectiles_, explosions_)});
+        out.push_back({"a direct fireball hit burns", burns_ >= 1, fmt("%u burn statuses", burns_)});
         out.push_back({"fireball jump: self damage and knockback", self_hits_ >= 1 && fireball_jump_,
-                       fmt("%g self hits", self_hits_)});
+                       fmt("%u self hits", self_hits_)});
     }
 
 private:
@@ -612,7 +617,7 @@ public:
                        fmt("z range %.3f", lift_max_z_ - lift_min_z_)});
         out.push_back(
             {"the plat carries its rider", plat_max_z_ > 8.0f + 36.0f + 90.0f, fmt("max z %.3f", plat_max_z_)});
-        out.push_back({"movers cycle repeatedly", mover_starts_ >= 9, fmt("%g starts", mover_starts_)});
+        out.push_back({"movers cycle repeatedly", mover_starts_ >= 9, fmt("%u starts", mover_starts_)});
         out.push_back({"vertical movers never move the rider sideways (exact)", !lift_moved_sideways_, ""});
         out.push_back(
             {"an idle player does not drift (exact position and zero velocity)", !idle_drifted_ && !idle_moving_, ""});

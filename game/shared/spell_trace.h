@@ -33,7 +33,7 @@ public:
     virtual grim::TraceResult trace_brushes(Vec3 start, Vec3 end, Vec3 mins, Vec3 maxs, u32 mask) const = 0;
     virtual u32 point_contents(Vec3 p) const = 0;
     // Surface id (surfaces.gdf, 1-based; 0 unknown) of a collision brush (TraceResult::brush).
-    virtual u8 brush_surface(i32 brush) const { return 0; }
+    virtual u8 brush_surface(i32 /*brush*/) const { return 0; }
     // Characters that can be hit: count, and the i-th one's entity index and hit boxes.
     virtual u32 character_count() const = 0;
     virtual const CharacterHitboxSet& character_boxes(u32 i) const = 0;

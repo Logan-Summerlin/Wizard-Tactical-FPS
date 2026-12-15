@@ -349,7 +349,7 @@ TEST_CASE("world spells: tick cost with 10 casting players (informational)") {
         for (int i = 0; i < 10; ++i) {
             // Stormcallers hold the trigger; fireball casters press it once per 70 ticks.
             const u16 b = (i % 2) == 0 || (t % 70) < 2 ? kButtonCast : 0;
-            game::UserCmd c = stest::cmd(-35.0f + static_cast<f32>((t + 7 * i) % 70), 1.0f, 0, 0, b);
+            game::UserCmd c = stest::cmd(-35.0f + static_cast<f32>((t + 7 * static_cast<u32>(i)) % 70), 1.0f, 0, 0, b);
             if (t == 0) c.item_select = (i % 2) ? 1 : 2;  // half fireballs, half stormcallers
             c.command_number = ++numbers[i];
             c.tick = w->tick();
