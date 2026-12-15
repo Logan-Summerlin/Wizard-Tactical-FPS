@@ -17,6 +17,10 @@ set(_links_bsp       grim_bsp grim_core)
 set(_links_collision grim_collision grim_bsp grim_core)
 set(_links_anim      grim_anim grim_fs grim_core)
 set(_links_net       grim_net grim_core)
+if(TARGET grimc_lib)
+    # map_property_test traces grimc's collision lumps with the engine's CollisionWorld.
+    set(_links_grimc grimc_lib grim_collision)
+endif()
 set(_links_sandbox   sandbox_game)        # examples/sandbox (ADR-0016): engine only, no game/
 
 function(grim_add_test_exe name main_src)

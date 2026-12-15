@@ -17,7 +17,7 @@ if(GRIM_BUILD_CLIENT)
     file(GLOB _mv_srcs CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/modelview/*.cpp")
     if(_mv_srcs)
         grim_add_executable(modelview DIR "${CMAKE_CURRENT_SOURCE_DIR}/modelview"
-                            DEPS grim_render grim_audio grim_platform grim_bsp grim_collision grim_anim grim_fs grim_core)
+                            DEPS grim_render grim_platform grim_bsp grim_collision grim_anim grim_fs grim_core)
     endif()
 
     file(GLOB _cl_srcs CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/spellstrike/*.cpp")
