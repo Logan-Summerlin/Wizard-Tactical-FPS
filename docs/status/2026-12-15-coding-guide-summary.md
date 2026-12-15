@@ -137,13 +137,20 @@ before it was merged:
 | Renderer, client and server entry points, console | 49 reference images before and after (48 bit-identical; `hud_rspeeds` differs only in masked timing text); client logs; real key events into old and new client | identical |
 | `spike_netsim` option parser | 2,003,080 command lines | identical |
 
-**Not run here:**
+**Not run:**
 
-* **MSVC.** Nothing in this VM builds with it; CI's `windows-msvc` job is the
-  check. A MinGW syntax pass over the Windows-only files is part of
-  `dev.py lint`. Two things to watch in that job: designated initialisers on
-  aggregates with reference members (the spell split), and
-  `u32 dims[3]` in `build_light_grid`, now initialised.
+* **CI.** GitHub Actions started no job for any push of this branch. Every
+  job ends within three seconds with no steps and a message from GitHub
+  about the account's billing or spending limit; it is not a build or test
+  failure. Runs on `main` end the same way (`cc8c818`, `d504c9a`); the last
+  run that started was at 14:02 UTC on 2026-12-15. The checks in the table
+  above were run locally with `dev.py`, the way CI runs them.
+* **MSVC.** Nothing in this VM builds with it, and CI's `windows-msvc` job,
+  which is the check, did not start (see above). So no MSVC build of this
+  branch exists yet. A MinGW syntax pass over the Windows-only files is part
+  of `dev.py lint` and passes. Two things to watch when the job runs:
+  designated initialisers on aggregates with reference members (the spell
+  split), and `u32 dims[3]` in `build_light_grid`, now initialised.
 * **The hardware lab.** The benchmark gates are measured on the lab
   ([hardware-lab.md](../design/hardware-lab.md)); the numbers below are from
   this VM and are informational. The splits add function calls in loaders
@@ -299,7 +306,9 @@ clean-up): `fx_update` (80 lines, cc 81), `fx_defs_parse` (102),
 
 ## What remains
 
-* CI on the push, `windows-msvc` in particular.
+* CI: once GitHub Actions starts jobs again, re-run the workflow on this
+  branch and read `windows-msvc` in particular. Until then the first
+  Definition of Done item (0 warnings on MSVC) is open.
 * The lead's confirmation of the native-compiler deferral (ADR-0018).
 * The items under "Noticed, not fixed".
 * Phase 2 clean-up from the plan: budget profile and schema-driven spawn
