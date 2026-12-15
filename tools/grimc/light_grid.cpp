@@ -170,14 +170,16 @@ void collect_grid_lights(const MapFile& source, LightGridParams* params, int* sk
     }
 }
 
-LightGridResult build_light_grid(const LightGridParams& params, const LightGridCallbacks& cb) {
-    LightGridResult result;
-    if (params.world_bounds.empty()) return result;
-    const DVec3 size = params.world_bounds.maxs - params.world_bounds.mins;
+namespace {
+
+// Grows the cell size from params.cell_size until a grid over a world of `size` units has at
+// most params.max_cells cells. Returns false if no grid fits; otherwise *cell_out is the cell
+// size and dims[] the number of cells along each axis.
+bool fit_grid(const LightGridParams& params, DVec3 size, DVec3* cell_out, u32* dims) {
     DVec3 cell = params.cell_size;
     // Counted in double, with enough steps for float-range bounds (~700): a cell
     // count above 2^32 must not reach the u32 cast, and the grid must fit.
-    if (!std::isfinite(size.x) || !std::isfinite(size.y) || !std::isfinite(size.z)) return result;
+    if (!std::isfinite(size.x) || !std::isfinite(size.y) || !std::isfinite(size.z)) return false;
     double dims_d[3];
     bool fits = false;
     for (int iter = 0; iter < 8192 && !fits; ++iter) {
@@ -189,9 +191,170 @@ LightGridResult build_light_grid(const LightGridParams& params, const LightGridC
         fits = total <= static_cast<double>(params.max_cells);
         if (!fits) cell = cell * 1.125;
     }
-    if (!fits) return result;  // degenerate parameters (cell size or max_cells not positive)
-    u32 dims[3];
+    if (!fits) return false;  // degenerate parameters (cell size or max_cells not positive)
     for (int k = 0; k < 3; ++k) dims[k] = static_cast<u32>(dims_d[k]);
+    *cell_out = cell;
+    return true;
+}
+
+// What lighting a cell reads: the inputs and the fitted grid. Shared by the worker threads,
+// which never change it.
+struct GridInputs {
+    const LightGridParams& params;
+    const LightGridCallbacks& cb;
+    DVec3 cell;               // cell size of the fitted grid
+    std::vector<DVec3> dome;  // ray directions of the sky dome
+    double reach;             // length of the bounce rays: longer than the world's diagonal
+};
+
+// Shared by the worker threads: the next cell to light, and what they count.
+struct GridCounters {
+    std::atomic<size_t> next{0};
+    std::atomic<size_t> solid{0}, nudged{0};
+};
+
+// Looks for an open point among a few positions inside the cell, nudged from its centre along
+// each axis. Returns false if all of them are in solid; otherwise *p is the first open one.
+bool find_nudged_point(const GridInputs& grid, DVec3 centre, DVec3* p) {
+    bool open = false;
+    static const double kOffsets[] = {0.25, -0.25, 0.45, -0.45};
+    for (double f : kOffsets) {
+        for (int axis = 0; axis < 3 && !open; ++axis) {
+            DVec3 q = centre;
+            q[axis] += f * grid.cell[axis];
+            if (!grid.cb.point_solid(q)) {
+                *p = q;
+                open = true;
+            }
+        }
+        if (open) break;
+    }
+    return open;
+}
+
+// Adds the light of every 'light' / 'light_spot' that reaches p to *directed, and its direction
+// weighted by luminance to *dir_sum.
+void add_point_lights(const GridInputs& grid, DVec3 p, DVec3* directed, DVec3* dir_sum) {
+    const double rs = grid.params.range_scale;
+    for (const GridLight& l : grid.params.lights) {
+        const DVec3 to_light = l.origin - p;
+        const double dist = length(to_light);
+        double value = light_value_at(l, dist);
+        if (value <= 0.5) continue;
+        const DVec3 dir = dist > 1e-6 ? to_light * (1.0 / dist) : DVec3(0, 0, 1);
+        if (l.spot) {
+            const double c = dot(l.spot_dir, -dir);
+            if (c < l.cone_outer_cos) continue;
+            if (l.cone_inner_cos > l.cone_outer_cos && c < l.cone_inner_cos) {
+                value *= (c - l.cone_outer_cos) / (l.cone_inner_cos - l.cone_outer_cos);
+            }
+        }
+        // Stop just short of the light so lights touching a wall still count.
+        const DVec3 end = dist > 2.0 ? l.origin - dir * 1.0 : l.origin;
+        if (grid.cb.blocked(p, end)) continue;
+        const DVec3 contrib = l.color * (value * rs);
+        *directed = *directed + contrib;
+        *dir_sum = *dir_sum + dir * luminance(contrib);
+    }
+}
+
+// Adds the sun, if p sees it, to *directed and *dir_sum. Returns the ambient light of the sky
+// dome at p (zero without a sun or a dome).
+DVec3 add_sun_light(const GridInputs& grid, DVec3 p, DVec3* directed, DVec3* dir_sum) {
+    const LightGridParams& params = grid.params;
+    const double rs = params.range_scale;
+    DVec3 ambient_extra;
+    if (params.sun.enabled) {
+        if (params.sun.intensity > 0 && grid.cb.sees_sky(p, params.sun.to_sun)) {
+            const DVec3 contrib = params.sun.color * (params.sun.intensity * rs);
+            *directed = *directed + contrib;
+            *dir_sum = *dir_sum + params.sun.to_sun * luminance(contrib);
+        }
+        if (params.sun.dome > 0) {
+            int seen = 0;
+            for (const DVec3& d : grid.dome) seen += grid.cb.sees_sky(p, d) ? 1 : 0;
+            ambient_extra =
+                params.sun.dome_color * (params.sun.dome * rs * seen / static_cast<double>(grid.dome.size()));
+        }
+    }
+    return ambient_extra;
+}
+
+// The ambient light at p: the sky dome's light (ambient_extra) plus the bounce estimate, and at
+// least the map's minimum light.
+DVec3 ambient_light(const GridInputs& grid, DVec3 p, DVec3 ambient_extra) {
+    const DVec3 axes[6] = {DVec3(1, 0, 0),  DVec3(-1, 0, 0), DVec3(0, 1, 0),
+                           DVec3(0, -1, 0), DVec3(0, 0, 1),  DVec3(0, 0, -1)};
+    // Bounce estimate from the surfaces around the cell.
+    DVec3 bounce_sum;
+    int hits = 0;
+    for (const DVec3& a : axes) {
+        DVec3 rgb;
+        if (grid.cb.surface_light(p, p + a * grid.reach, &rgb)) {
+            bounce_sum = bounce_sum + rgb;
+            ++hits;
+        }
+    }
+    DVec3 ambient = ambient_extra;
+    if (hits > 0) ambient = ambient + bounce_sum * (grid.params.bounce_scale / hits);
+    ambient = vmax(ambient, grid.params.min_light);
+    return ambient;
+}
+
+// Stores the light of an open cell as bytes.
+void write_cell(DVec3 ambient, DVec3 directed, DVec3 dir_sum, grim::gbsp::LightGridCell* c) {
+    c->ambient[0] = to_byte(ambient.x);
+    c->ambient[1] = to_byte(ambient.y);
+    c->ambient[2] = to_byte(ambient.z);
+    c->directed[0] = to_byte(directed.x);
+    c->directed[1] = to_byte(directed.y);
+    c->directed[2] = to_byte(directed.z);
+    encode_grid_direction(length(dir_sum) > 1e-9 ? dir_sum : DVec3(0, 0, 1), &c->dir_lat, &c->dir_lon);
+    // Never write the all-zero "solid" pattern for open space.
+    if ((c->ambient[0] | c->ambient[1] | c->ambient[2] | c->directed[0] | c->directed[1] | c->directed[2] | c->dir_lat |
+         c->dir_lon) == 0) {
+        c->ambient[0] = c->ambient[1] = c->ambient[2] = 1;
+    }
+}
+
+// Lights the cell `index` of the grid in *result: samples the light at an open point inside the
+// cell and writes it. A cell with no open point is counted as solid and stays all-zero.
+void light_cell(const GridInputs& grid, size_t index, LightGridResult* result, GridCounters* counters) {
+    const auto& h = result->header;
+    const DVec3 cell = grid.cell;
+    const u32 x = static_cast<u32>(index % h.dims[0]);
+    const u32 y = static_cast<u32>((index / h.dims[0]) % h.dims[1]);
+    const u32 z = static_cast<u32>(index / (static_cast<size_t>(h.dims[0]) * h.dims[1]));
+    const DVec3 centre(h.origin[0] + x * cell.x, h.origin[1] + y * cell.y, h.origin[2] + z * cell.z);
+
+    // Find an open sample point inside the cell.
+    DVec3 p = centre;
+    bool open = !grid.cb.point_solid(centre);
+    if (!open) {
+        open = find_nudged_point(grid, centre, &p);
+        if (open) counters->nudged.fetch_add(1);
+    }
+    if (!open) {
+        counters->solid.fetch_add(1);
+        return;  // all-zero cell
+    }
+
+    DVec3 directed, dir_sum;
+    add_point_lights(grid, p, &directed, &dir_sum);
+    const DVec3 ambient_extra = add_sun_light(grid, p, &directed, &dir_sum);
+    const DVec3 ambient = ambient_light(grid, p, ambient_extra);
+    write_cell(ambient, directed, dir_sum, &result->cells[index]);
+}
+
+}  // namespace
+
+LightGridResult build_light_grid(const LightGridParams& params, const LightGridCallbacks& cb) {
+    LightGridResult result;
+    if (params.world_bounds.empty()) return result;
+    const DVec3 size = params.world_bounds.maxs - params.world_bounds.mins;
+    DVec3 cell;
+    u32 dims[3] = {0, 0, 0};
+    if (!fit_grid(params, size, &cell, dims)) return result;
     auto& h = result.header;
     for (int k = 0; k < 3; ++k) {
         h.origin[k] = static_cast<float>(params.world_bounds.mins[k] + cell[k] * 0.5);
@@ -201,108 +364,13 @@ LightGridResult build_light_grid(const LightGridParams& params, const LightGridC
     const size_t count = static_cast<size_t>(dims[0]) * dims[1] * dims[2];
     result.cells.assign(count, grim::gbsp::LightGridCell{});
 
-    const std::vector<DVec3> dome = dome_directions();
-    const DVec3 axes[6] = {DVec3(1, 0, 0),  DVec3(-1, 0, 0), DVec3(0, 1, 0),
-                           DVec3(0, -1, 0), DVec3(0, 0, 1),  DVec3(0, 0, -1)};
-    const double reach = length(size) + 256.0;
-    const double rs = params.range_scale;
-
-    std::atomic<size_t> next{0};
-    std::atomic<size_t> solid{0}, nudged{0};
+    const GridInputs grid{params, cb, cell, dome_directions(), length(size) + 256.0};
+    GridCounters counters;
     auto worker = [&]() {
         for (;;) {
-            const size_t index = next.fetch_add(1);
+            const size_t index = counters.next.fetch_add(1);
             if (index >= count) break;
-            const u32 x = static_cast<u32>(index % dims[0]);
-            const u32 y = static_cast<u32>((index / dims[0]) % dims[1]);
-            const u32 z = static_cast<u32>(index / (static_cast<size_t>(dims[0]) * dims[1]));
-            const DVec3 centre(h.origin[0] + x * cell.x, h.origin[1] + y * cell.y, h.origin[2] + z * cell.z);
-
-            // Find an open sample point inside the cell.
-            DVec3 p = centre;
-            bool open = !cb.point_solid(centre);
-            if (!open) {
-                static const double kOffsets[] = {0.25, -0.25, 0.45, -0.45};
-                for (double f : kOffsets) {
-                    for (int axis = 0; axis < 3 && !open; ++axis) {
-                        DVec3 q = centre;
-                        q[axis] += f * cell[axis];
-                        if (!cb.point_solid(q)) {
-                            p = q;
-                            open = true;
-                        }
-                    }
-                    if (open) break;
-                }
-                if (open) nudged.fetch_add(1);
-            }
-            if (!open) {
-                solid.fetch_add(1);
-                continue;  // all-zero cell
-            }
-
-            DVec3 directed, dir_sum;
-            for (const GridLight& l : params.lights) {
-                const DVec3 to_light = l.origin - p;
-                const double dist = length(to_light);
-                double value = light_value_at(l, dist);
-                if (value <= 0.5) continue;
-                const DVec3 dir = dist > 1e-6 ? to_light * (1.0 / dist) : DVec3(0, 0, 1);
-                if (l.spot) {
-                    const double c = dot(l.spot_dir, -dir);
-                    if (c < l.cone_outer_cos) continue;
-                    if (l.cone_inner_cos > l.cone_outer_cos && c < l.cone_inner_cos) {
-                        value *= (c - l.cone_outer_cos) / (l.cone_inner_cos - l.cone_outer_cos);
-                    }
-                }
-                // Stop just short of the light so lights touching a wall still count.
-                const DVec3 end = dist > 2.0 ? l.origin - dir * 1.0 : l.origin;
-                if (cb.blocked(p, end)) continue;
-                const DVec3 contrib = l.color * (value * rs);
-                directed = directed + contrib;
-                dir_sum = dir_sum + dir * luminance(contrib);
-            }
-            DVec3 ambient_extra;
-            if (params.sun.enabled) {
-                if (params.sun.intensity > 0 && cb.sees_sky(p, params.sun.to_sun)) {
-                    const DVec3 contrib = params.sun.color * (params.sun.intensity * rs);
-                    directed = directed + contrib;
-                    dir_sum = dir_sum + params.sun.to_sun * luminance(contrib);
-                }
-                if (params.sun.dome > 0) {
-                    int seen = 0;
-                    for (const DVec3& d : dome) seen += cb.sees_sky(p, d) ? 1 : 0;
-                    ambient_extra =
-                        params.sun.dome_color * (params.sun.dome * rs * seen / static_cast<double>(dome.size()));
-                }
-            }
-            // Bounce estimate from the surfaces around the cell.
-            DVec3 bounce_sum;
-            int hits = 0;
-            for (const DVec3& a : axes) {
-                DVec3 rgb;
-                if (cb.surface_light(p, p + a * reach, &rgb)) {
-                    bounce_sum = bounce_sum + rgb;
-                    ++hits;
-                }
-            }
-            DVec3 ambient = ambient_extra;
-            if (hits > 0) ambient = ambient + bounce_sum * (params.bounce_scale / hits);
-            ambient = vmax(ambient, params.min_light);
-
-            grim::gbsp::LightGridCell& c = result.cells[index];
-            c.ambient[0] = to_byte(ambient.x);
-            c.ambient[1] = to_byte(ambient.y);
-            c.ambient[2] = to_byte(ambient.z);
-            c.directed[0] = to_byte(directed.x);
-            c.directed[1] = to_byte(directed.y);
-            c.directed[2] = to_byte(directed.z);
-            encode_grid_direction(length(dir_sum) > 1e-9 ? dir_sum : DVec3(0, 0, 1), &c.dir_lat, &c.dir_lon);
-            // Never write the all-zero "solid" pattern for open space.
-            if ((c.ambient[0] | c.ambient[1] | c.ambient[2] | c.directed[0] | c.directed[1] | c.directed[2] |
-                 c.dir_lat | c.dir_lon) == 0) {
-                c.ambient[0] = c.ambient[1] = c.ambient[2] = 1;
-            }
+            light_cell(grid, index, &result, &counters);
         }
     };
     int threads = params.threads > 0 ? params.threads : static_cast<int>(std::thread::hardware_concurrency());
@@ -314,8 +382,8 @@ LightGridResult build_light_grid(const LightGridParams& params, const LightGridC
         for (int i = 0; i < threads; ++i) pool.emplace_back(worker);
         for (std::thread& t : pool) t.join();
     }
-    result.solid_cells = solid.load();
-    result.nudged_cells = nudged.load();
+    result.solid_cells = counters.solid.load();
+    result.nudged_cells = counters.nudged.load();
     return result;
 }
 
