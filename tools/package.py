@@ -58,7 +58,8 @@ PACK = "pak0.gpk"
 PLATFORMS = ("linux", "windows")
 # Build id: the same rule as SPELLSTRIKE_BUILD_ID in apps/CMakeLists.txt.
 VERSION_RE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z.+-]*$")
-MILESTONE_RE = re.compile(r"^[a-z][a-z0-9]*$")
+# Milestone: a name (m1, rc2) or a release number (1.0, the mvp-1.0 tag of MVP_PLAN M9).
+MILESTONE_RE = re.compile(r"^[a-z0-9]+(\.[a-z0-9]+)*$")
 # Asset licence files in the content directory (fonts/ShareTechMono-OFL.txt, ...).
 ASSET_LICENCE_RE = re.compile(r"(?i)(ofl|licen[cs]e|copying)")
 # executable name in <build>/bin -> name in the package, per platform.
@@ -91,7 +92,7 @@ def git_commit() -> tuple[str, datetime.date]:
 
 def default_version(milestone: str) -> str:
     if not MILESTONE_RE.match(milestone):
-        raise Error(f"--milestone '{milestone}': lower-case letters and digits, starting with a letter (e.g. m1)")
+        raise Error(f"--milestone '{milestone}': lower-case letters and digits, parts separated by '.' (e.g. m1 or 1.0)")
     short, date = git_commit()
     return f"{milestone}-{date:%Y%m%d}-{short}"
 

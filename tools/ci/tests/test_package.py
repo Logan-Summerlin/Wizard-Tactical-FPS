@@ -156,6 +156,13 @@ class PackageTest(unittest.TestCase):
             package.resolve_version("m1 final", None, "m1")
         with self.assertRaises(package.Error):
             package.resolve_version(None, None, "M1")
+        with self.assertRaises(package.Error):
+            package.resolve_version(None, None, "1.")
+
+    def test_release_number_milestone(self) -> None:
+        # The release workflow takes the milestone from the tag: mvp-1.0 -> 1.0 (MVP_PLAN M9).
+        with mock.patch.object(package, "git_commit", return_value=("ab12cd3", datetime.date(2027, 2, 10))):
+            self.assertEqual(package.resolve_version(None, None, "1.0"), "1.0-20270210-ab12cd3")
 
     # --- refusals --------------------------------------------------------------
 

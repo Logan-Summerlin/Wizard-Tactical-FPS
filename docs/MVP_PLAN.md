@@ -710,6 +710,11 @@ The human playtest of archetypes is still to come.
 
 * Bug fixing from the playtest log (§8.3); balance pass on bot matches and
   human playtests; known-issues list in `PLAYTEST.md`.
+* ✅ `PLAYTEST.md` brought up to the M8 build (Ashford Keep, bots that play,
+  utilities, archetypes, Q/X keys, known issues); the testers' guide
+  [PLAYTESTING.md](../PLAYTESTING.md) (what to play, what feedback helps, a
+  report template) leads the release notes; the release tag `mvp-1.0` is a
+  valid milestone (`1.0`).
 * Every acceptance check in §8 passes.
 * Tag `mvp-1.0`; the release notes list what is in the build and what was
   cut.
