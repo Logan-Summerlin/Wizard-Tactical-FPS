@@ -96,7 +96,7 @@ without opening a window (exit code 0; 1 when the data is missing).
 
 `.github/workflows/release.yml` runs on `mvp-*` tags and on manual dispatch
 (input: the milestone). The milestone of a tag is its second part (`mvp-m1`,
-`mvp-m1-rc2` → `m1`).
+`mvp-m1-rc2` → `m1`; the release tag `mvp-1.0` → `1.0`).
 
 | Job | Runner | What it does |
 |---|---|---|
@@ -106,7 +106,7 @@ without opening a window (exit code 0; 1 when the data is missing).
 | `windows` | windows-2022 | `windows-release` with the build id, the two executables, no MSVC warnings, `package.py`, `dumpbin` shows no runtime DLL |
 | `smoke-linux` | ubuntu-22.04 | checksum, extract, `package_smoke.py` under Xvfb: `-version`, `-benchmap <map> -benchseconds 10`, the no-argument start (the main menu) and an offline match with nine bots for 1800 frames each, a 60 s dedicated-server run with ten bots |
 | `smoke-windows` | windows-2022 | checksum, extract, `package_smoke.py --steps version,server` (required); the client steps are informational (the runner may have no D3D11 device) |
-| `publish` | ubuntu-24.04 | tags only: a GitHub pre-release with both archives, the checksums and the newest status report as notes |
+| `publish` | ubuntu-24.04 | tags only: a GitHub pre-release with both archives, the checksums, and as notes the testers' guide ([PLAYTESTING.md](../../PLAYTESTING.md)) and the newest MVP milestone report (`docs/status/*-mvp-*.md`) |
 
 Archives stay as workflow artifacts for 30 days, so an untagged dispatch run
 can be tested too. The smoke test uses the Play Offline map of the

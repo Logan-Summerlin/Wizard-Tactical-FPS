@@ -5,13 +5,13 @@
 # GitHub Release with both archives and their checksums.
 #   version   the build id <milestone>-<date>-<short commit> (tools/package.py
 #             --print-version); the milestone is the tag's second part
-#             (mvp-m1 or mvp-m1-rc2 -> m1) or the dispatch input
+#             (mvp-m1 or mvp-m1-rc2 -> m1, mvp-1.0 -> 1.0) or the dispatch input
 #   content   tools (linux-server preset) and all content with --pack
 #   linux     ubuntu-22.04 (glibc 2.35, the oldest supported Linux), GCC 13,
 #             linux-release (C++ runtime linked in), package
 #   windows   windows-2022, MSVC windows-release (/MT, GUI subsystem), package
 #   smoke-*   tools/ci/package_smoke.py on the extracted archives
-#   publish   tags only: the GitHub Release
+#   publish   tags only: the GitHub Release; notes: PLAYTESTING.md and the newest MVP status report
 # Third-party libraries come from vcpkg as in ci.yml (.github/actions/setup-vcpkg).
 name: release
 
@@ -264,15 +264,18 @@ jobs:
           pattern: package-*
           path: dist
           merge-multiple: true
-      - name: Release notes (the newest status report)
+      # The milestone reports only: other reports of the same day (tooling, sessions) sort after them.
+      - name: Release notes (the playtest guide, then the newest MVP milestone report)
         run: |
-          report=$(ls docs/status/*.md 2>/dev/null | sort | tail -n 1)
+          report=$(ls docs/status/*-mvp-*.md 2>/dev/null | sort | tail -n 1)
           {
             echo "Playtest build ${{ needs.version.outputs.id }}. Download the archive for your system,"
             echo "extract it and start the game; PLAYTEST.md inside says how. Check a download with"
             echo "sha256sum -c <archive>.sha256."
             echo
-            if [ -n "$report" ]; then echo "Status report: $report"; echo; cat "$report"; fi
+            cat PLAYTESTING.md
+            echo
+            if [ -n "$report" ]; then echo "---"; echo; echo "Status report: $report"; echo; cat "$report"; fi
           } > notes.md
       - name: Create the release
         env:

@@ -160,6 +160,11 @@ TEST_CASE("world: players spawn on spawn points (hull centre convention) and ski
     CHECK(w->held_item(0)->name == "fireball_staff");
     CHECK(w->player_max_speed(*a) == 215.0f);
     CHECK(w->config_strings().get(kCsPlayers + 2) == "c\\covenant\\1");
+    // A team change rewrites the info with no extra fields (an empty view: no null %.*s argument).
+    w->set_player_team(2, kTeamWardens);
+    CHECK(w->config_strings().get(kCsPlayers + 2) == "c\\wardens\\1");
+    w->set_player_team(2, kTeamCovenant);
+    CHECK(w->config_strings().get(kCsPlayers + 2) == "c\\covenant\\1");
     // Item switching through UserCmd::item_select.
     UserCmd sel = gtest::cmd(0.0f);
     sel.item_select = 4;

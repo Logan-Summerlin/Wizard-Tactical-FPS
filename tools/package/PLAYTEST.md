@@ -31,11 +31,12 @@ cd SPELLSTRIKE
 The game opens the **main menu**. The first start uses a borderless window
 at your desktop resolution and the Medium graphics preset; change them in
 **Settings**. **Play Offline** chooses your side (or Auto), the bots'
-difficulty and the match length (Short: first to 9 of 16 rounds; Full: first
-to 13 of 24), then **Start** loads a **Sunder** match on the gray-box Ashford
-map with nine bots, so both teams have five players. The bots wander around:
-they do not fight back or play the objective yet, so this build is about the
-rules, the economy, the items and whether everything runs.
+difficulty (Easy, Normal, Hard), the match length (Short: first to 9 of 16
+rounds; Full: first to 13 of 24), whether archetypes are on and which one you
+play, then **Start** loads a **Sunder** match on **Ashford Keep** with nine
+bots, so both teams have five players. The bots buy, fight, throw utilities,
+plant, Seal and use their archetypes' spells. The map's layout is final; its
+art is temporary.
 
 **Esc** opens the pause menu (the match waits while it is open): Resume,
 Settings, Controls or Leave match, which brings you back to the main menu.
@@ -55,6 +56,16 @@ Sealing; what you buy you keep while you survive. After round 12 the teams
 swap sides (after round 8 in a short match). Dead players watch a living
 teammate (left mouse switches).
 
+**Archetypes** (on by default; Off plays the Classic rules). Each player is a
+**Wizard** or a **Warlock** (at most two of each per team; a player without
+a pick gets a random one). Each has one free **signature spell** per round on
+**Q**: the Wizard raises an **Arcane Barrier** (hold Q to place it, let go to
+raise it), the Warlock fires a **Hex Mark** that reveals and weakens the
+first enemy it hits. Anyone can buy the **Grave Bell** (500 gold), a
+utility that summons two Skeletons. Pick your archetype in the menu, or type
+`archetype wizard` (or `warlock`) in the console during warmup, freeze time
+or halftime.
+
 To quit, choose **Quit** in the main menu.
 
 ## 2. Controls
@@ -71,9 +82,10 @@ To quit, choose **Quit** in the main menu.
 | R | recharge from your reserve |
 | E (hold) | use: doors, plant the Rift Seed, Seal the Rift |
 | 1 to 5 | primary, wand, melee, utility, Rift Seed |
+| Q | archetype signature spell (hold to aim the Wizard's Barrier) |
 | B | buy menu (number keys or the mouse; B or Esc closes it) |
 | G | drop the held item (teammates can pick it up) |
-| Q | last item |
+| X | last item |
 | Mouse wheel | previous / next item |
 | Tab (hold) | scoreboard (kills, deaths, assists, gold, MVPs) |
 | Esc | pause menu (in a match), back (in a menu) |
@@ -97,20 +109,21 @@ The menus work with the arrow keys, Enter and Esc or with the mouse.
 | `record <name>` | records a demo of the match (it restarts the map); `stop` ends it |
 | `version` | prints the build id and the graphics driver |
 | `buy <item>` | buys an item without the menu (for example `bind f "buy fireball_staff"`) |
+| `archetype <wizard\|warlock\|auto>` | picks your archetype (warmup, freeze time, halftime) |
 | `fov_desired 100` | field of view |
 | `quit` | exits |
 
 ## 4. Known issues
 
-* Bots wander: they do not fight, buy, plant or Seal. A round the Covenant do
-  not win by planting goes to the Wardens when the time runs out, so if
-  nobody plants the match ends 12-12 in overtime after overtime.
-* Scrolls, runes and other utilities, the archetypes and the Grave Bell are
-  not in this build: the buy menu lists the utilities as "not yet".
-* Y and U (chat) are bound but do nothing yet.
-* Archetypes are shown in Play Offline but are not in this build.
 * Temporary art and sounds everywhere; several items share the staff's
-  animations.
+  animations. Please judge the play, not the look.
+* Hard bots are weaker on attack on Ashford Keep than intended.
+* There is no archetype picker with counts per team yet: use the Play
+  Offline menu or the `archetype` console command.
+* Fog is a fixed-size sphere and fire a fixed-size disc: they do not flow
+  around walls or through doors.
+* Y and U (chat) are bound but do nothing yet.
+* Items marked "not yet" in the buy menu are not in this build.
 * Linux: if the game says `libOpenGL.so.0` is missing (some minimal
   installs), run `sudo apt install libopengl0`.
 
