@@ -29,7 +29,7 @@ bool usable(const GameWorld& w, u16 id) {
     const SpellWorld* sw = sv_spell_world(w);
     const ItemSpellDef* def = sw ? sw->spells.item(id) : nullptr;
     if (!def) return w.items().at(id).slot == ItemSlot::Equipment || w.items().at(id).slot == ItemSlot::Melee;
-    return cast_delivery_executable(def->cast[0].delivery);
+    return cast_executable(def->cast[0]);
 }
 
 u32 count_of(const PlayerComponent& p, u16 id) {

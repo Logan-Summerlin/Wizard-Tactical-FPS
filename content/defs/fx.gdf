@@ -904,3 +904,257 @@ effect zoom_glint {
     max_lifetime 600
     glow { sprite flare_cast  screen_size 10  color 1.0 0.95 0.8  alpha 0.9  pulse 3 0.3 }
 }
+
+// ===========================================================================
+// Utilities (MVP M6; docs/design/utilities.md 5): thrown items in flight,
+// their bursts and the fields they leave. Placeholders from the existing
+// sprites until the art pass (M7).
+// ===========================================================================
+
+// A Fog Scroll in flight: a pale arcane glint with a short trail.
+effect scroll_thrown {
+    gameplay    true
+    placeholder true
+    max_lifetime 12
+    glow { sprite glow_soft  size 22  min_pixels 3  color 0.8 0.8 0.9  alpha 0.85 }
+    trail {
+        sprite      beam_lightning
+        width       3 1
+        life        0.15
+        min_distance 8
+        color       0.85 0.85 0.95
+        alpha       0.5 0.0
+        blend       additive
+    }
+}
+
+// A rune in flight (Sunburst, Thunder): a violet-white glint.
+effect rune_thrown {
+    gameplay    true
+    placeholder true
+    max_lifetime 12
+    glow { sprite glow_soft  size 20  min_pixels 3  color 0.85 0.7 1.0  alpha 0.9  pulse 6 0.3 }
+    trail {
+        sprite      beam_lightning
+        width       3 1
+        life        0.12
+        min_distance 8
+        color       0.85 0.75 1.0
+        alpha       0.5 0.0
+        blend       additive
+    }
+}
+
+// A Dragonfire Flask in flight: an orange glint dripping embers.
+effect flask_thrown {
+    gameplay    true
+    placeholder true
+    max_lifetime 12
+    glow { sprite glow_soft  size 24  min_pixels 3  color 1.0 0.5 0.15  alpha 0.9  pulse 8 0.2 }
+    particles {
+        sprite      ember
+        rate        30
+        along_path  true
+        shape       point
+        axis        random
+        speed       5 20
+        life        0.2 0.5
+        size        4 1
+        color       1.0 0.6 0.2
+        color_end   0.8 0.15 0.02
+        gravity     0.3
+        cosmetic    true
+    }
+}
+
+// A Fog Scroll blooming: a quick puff before the cloud (fog_cloud) fills in.
+effect fog_burst {
+    gameplay    true
+    placeholder true
+    particles {
+        sprite      smoke_puff
+        count       24
+        shape       sphere
+        radius      32
+        axis        random
+        speed       90 180
+        life        0.8 1.2
+        size        60 170
+        random_frame true
+        random_rotation true
+        color       0.75 0.75 0.8
+        alpha       0.9 0.0
+        drag        2.0
+    }
+}
+
+// The fog field (radius 144, 18 s): a dense cloud of overlapping puffs that
+// hides what is behind it. Never thinned by r_particle_density (gameplay).
+// Short-lived puffs emitted all the time, so the cloud thins out within about
+// a second when the client stops it while Thunder parts it. A camera inside
+// the cloud sees only fog (game/client/cl_hud.cpp).
+effect fog_cloud {
+    gameplay    true
+    placeholder true
+    max_lifetime 30
+    particles {
+        sprite      smoke_puff
+        count       56
+        shape       sphere
+        radius      100
+        axis        random
+        speed       5 25
+        life        1.0 1.4
+        size        170 210
+        random_frame true
+        random_rotation true
+        spin        -8 8
+        color       0.72 0.72 0.76
+        alpha       0.95 0.8
+        drag        1.0
+    }
+    particles {
+        sprite      smoke_puff
+        rate        60
+        shape       sphere
+        radius      100
+        axis        random
+        speed       5 20
+        life        0.9 1.3
+        size        170 210
+        random_frame true
+        random_rotation true
+        spin        -8 8
+        color       0.72 0.72 0.76
+        alpha       0.95 0.8
+        drag        1.0
+    }
+}
+
+// The Sunburst: a white flare, a bright light and sparks (the blindness itself is the Blind status).
+effect sunburst_flash {
+    gameplay    true
+    placeholder true
+    glow {
+        sprite      glow_soft
+        size        900
+        color       1.0 1.0 0.92
+        alpha       1.0 0.0
+        duration    0.35
+    }
+    particles {
+        sprite      spark
+        count       40
+        shape       sphere
+        radius      8
+        axis        random
+        speed       250 600
+        life        0.25 0.6
+        size        5 1
+        color       1.0 1.0 0.9
+        color_end   1.0 0.85 0.5
+        drag        1.0
+        cosmetic    true
+    }
+    dlight { color 1.0 0.97 0.85  intensity 3.0  radius 900 300  duration 0.08  fade_out 0.4 }
+}
+
+// A Dragonfire Flask shattering: glass sparks and a burst of flame (the pool is fire_pool).
+effect flask_shatter {
+    gameplay    true
+    placeholder true
+    sprite {
+        sprite      explosion_fire
+        scale       1.2
+        normal_offset 12
+        random_rotation true
+        fade_out    0.1
+    }
+    particles {
+        sprite      spark
+        count       24
+        axis        normal
+        cone_angle  80
+        speed       150 400
+        life        0.3 0.7
+        size        4 1
+        color       1.0 0.8 0.5
+        color_end   1.0 0.3 0.05
+        gravity     1.0
+        cosmetic    true
+    }
+}
+
+// The fire pool (radius 150, 7 s): flames and embers over the ground and a flickering light.
+effect fire_pool {
+    gameplay    true
+    placeholder true
+    max_lifetime 12
+    glow { sprite glow_soft  size 340  color 1.0 0.45 0.1  alpha 0.55  pulse 3 0.2  occlusion false }
+    particles {
+        sprite      fireball
+        rate        40
+        shape       box
+        extents     120 120 2
+        axis        up
+        speed       20 60
+        life        0.4 0.8
+        size        48 16
+        random_frame true
+        color       1.0 0.8 0.5
+        gravity     -0.15
+    }
+    particles {
+        sprite      ember
+        rate        40
+        shape       box
+        extents     130 130 2
+        axis        up
+        speed       40 120
+        life        0.5 1.2
+        size        5 1
+        color       1.0 0.7 0.3
+        color_end   0.9 0.2 0.02
+        gravity     -0.2
+        cosmetic    true
+    }
+    dlight { color 1.0 0.5 0.15  intensity 1.4  radius 320  flicker 0.2 }
+}
+
+// The Thunder Rune's blast (radius 350): a blue-white crack, dust and a shake.
+effect thunder_blast {
+    gameplay    true
+    placeholder true
+    sprite {
+        sprite      bolt_impact
+        scale       3.5
+        normal_offset 16
+        random_rotation true
+        color       0.75 0.85 1.0
+        fade_out    0.2
+    }
+    glow {
+        sprite      glow_soft
+        size        600
+        color       0.6 0.75 1.0
+        alpha       1.0 0.0
+        duration    0.25
+    }
+    particles {
+        sprite      smoke_puff
+        count       14
+        shape       sphere
+        radius      24
+        axis        random
+        speed       200 400
+        life        0.6 1.0
+        size        50 140
+        random_frame true
+        random_rotation true
+        color       0.5 0.5 0.52
+        alpha       0.6 0.0
+        drag        2.0
+        cosmetic    true
+    }
+    shake { amplitude 5  radius 900  duration 0.5 }
+}

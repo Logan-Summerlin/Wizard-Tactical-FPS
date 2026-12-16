@@ -10,7 +10,7 @@
 //                    strings, surface penetration from defs/surfaces.gdf,
 //                    clears the lag compensation history and burns.
 //   on_map_unload    frees it.
-//   on_tick_begin    burn damage, status speed scales.
+//   on_tick_begin    burn damage, status speed scales, fields (fire damage, parted fog, expiry).
 //   on_player_spawn  fills charges and reserves (spell_state_reset).
 //   on_player_cmd    spell_step() for the command, then the shots
 //                    (combat_execute_cast): casting happens here, after pmove.
@@ -47,6 +47,10 @@ bool sv_spells_registered();
 // The spell state of a loaded world (nullptr when none: system not
 // registered when the map loaded, or the world is not loaded).
 SpellWorld* sv_spell_world(const GameWorld& world);
+
+// Whether fog hides `to` from `from` in this world (combat_vision_blocked; false without a
+// spell system). Bot sight and radar spotting use it on top of their world traces.
+bool sv_vision_blocked(const GameWorld& world, Vec3 from, Vec3 to);
 
 // The process-wide character hit box model.
 const CharacterHitboxModel& sv_hitbox_model();

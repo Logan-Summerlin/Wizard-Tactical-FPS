@@ -7,6 +7,7 @@
 
 #include "tools/grimc/bridge_translate.h"
 #include "tools/grimc/process.h"
+#include "tools/grimc/project_settings.h"
 
 namespace grimc {
 
@@ -177,6 +178,9 @@ ConvertStats run_bridge(const BridgeOptions& opt) {
     copt.textures_dir = opt.textures_dir;
     copt.light_grid = opt.light_grid;
     copt.threads = opt.threads;
+    const ProjectSettings project = load_project_settings(opt.project_gdf, opt.schema_gdf);
+    const NavBakeOptions nav = project.nav_options();
+    if (project.manifest.nav.enabled) copt.nav = &nav;
     const auto t_convert = std::chrono::steady_clock::now();
     ConvertResult cr = convert_bsp(bsp, source, materials, copt);
     note("  convert: %.1f s", std::chrono::duration<double>(std::chrono::steady_clock::now() - t_convert).count());

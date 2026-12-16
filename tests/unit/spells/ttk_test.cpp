@@ -22,17 +22,6 @@ using namespace game;
 
 namespace {
 
-std::string read_text(const char* rel) {
-    const std::string path = grim_test::source_path(rel);
-    std::FILE* f = std::fopen(path.c_str(), "rb");
-    REQUIRE(f);
-    std::string text;
-    char buf[4096];
-    for (size_t n; (n = std::fread(buf, 1, sizeof(buf), f)) > 0;) text.append(buf, n);
-    std::fclose(f);
-    return text;
-}
-
 std::string trim(const std::string& s) {
     const size_t a = s.find_first_not_of(' ');
     const size_t b = s.find_last_not_of(' ');
@@ -124,12 +113,12 @@ constexpr RowSpec kRows[] = {
 }  // namespace
 
 TEST_CASE("ttk: every item's shots to kill match docs/design/ttk-tables.md (no ward, ward, ward + hood)") {
-    const std::string defs = read_text("content/defs/items.gdf");
+    const std::string defs = grim_test::read_source_text("content/defs/items.gdf");
     auto items = std::make_unique<ItemTable>();
     auto spells = std::make_unique<SpellTable>();
     REQUIRE(items->load_gdf(defs, "items.gdf").ok());
     REQUIRE(spells->load_gdf(defs, "items.gdf", *items).ok());
-    const std::string md = read_text("docs/design/ttk-tables.md");
+    const std::string md = grim_test::read_source_text("docs/design/ttk-tables.md");
     struct Section {
         const char* heading;
         Target target;

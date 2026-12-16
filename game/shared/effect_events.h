@@ -72,6 +72,8 @@ enum TracerFlags : i32 {
 enum SpellEffectBits : u16 {
     kEfSpellCharging = 1u << 12,    // charging a telegraphed cast (Greater Fireball glow, PROJECT_PLAN 9.14)
     kEfSpellRecharging = 1u << 13,  // recharge animation
+    kEfFieldParted = 1u << 14,      // an area field (fog) is parted (Thunder Rune): draw it thinned, it blocks no sight
+    kEfFieldFog = 1u << 15,         // an area field that blocks sight: a camera inside it sees only fog
 };
 
 // (r << 16) | (g << 8) | b, channels clamped to [0, 1].

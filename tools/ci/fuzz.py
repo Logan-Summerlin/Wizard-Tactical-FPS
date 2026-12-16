@@ -79,14 +79,17 @@ MAX_LEN = {
     "gtex": 32768, "image": 65536, "sound": 65536, "grimc_map": 32768, "grimc_bsp2": 98304,
     "modelc_gqc": 8192, "texc_info": 32768,
     "netproto": 16384, "snapshot": 8192, "usercmd": 4096, "demo": 16384, "itemdefs": 65536, "sunder_hud": 512,
+    "navmesh": 16384,
 }
 DEFAULT_MAX_LEN = 16384
 
 # Byte budget of the non-seed files each target keeps in tests/fuzz/corpus
 # (--merge), so the committed corpus stays under ~3 MB in total. Map formats
 # get more: a single valid .gbsp / BSP2 input is 10-30 KB.
-# sunder_hud: config strings of at most 96 bytes need far less than the default.
-CORPUS_BUDGET = {"gbsp": 384 * 1024, "grimc_bsp2": 256 * 1024, "sound": 160 * 1024, "sunder_hud": 32 * 1024}
+# sunder_hud: config strings of at most 96 bytes need far less than the default; navmesh:
+# one small Detour tile per input.
+CORPUS_BUDGET = {"gbsp": 384 * 1024, "grimc_bsp2": 256 * 1024, "sound": 160 * 1024, "sunder_hud": 32 * 1024,
+                 "navmesh": 24 * 1024}
 DEFAULT_CORPUS_BUDGET = 96 * 1024
 
 ARTIFACT_KINDS = ("crash", "leak", "timeout", "oom", "slow-unit")

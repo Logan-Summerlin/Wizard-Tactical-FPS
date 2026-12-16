@@ -40,7 +40,7 @@ endmacro()
 grim_tool(pakc   grim_core grim_fs tp_lz4 tp_xxhash)
 grim_tool(texc   grim_formats tp_stb tp_rgbcx)
 grim_tool(modelc grim_core grim_anim tp_cgltf tp_meshoptimizer tp_stb)
-grim_tool(grimc  grim_core grim_bsp tp_stb tp_xxhash)
+grim_tool(grimc  grim_core grim_bsp grim_nav tp_stb tp_xxhash tp_recast tp_detour)
 grim_tool(defc   grim_core)
 
 # Spike B movement lab: headless pmove scenarios on compiled maps.

@@ -168,6 +168,10 @@ struct SchemaField {
     u32 line = 0;
 };
 
+// SchemaClass::roles bits and their names in the schema.
+inline constexpr u32 kRoleSpawnPoint = 1u << 0;  // "spawn_point"
+inline constexpr u32 kRoleNavBlocker = 1u << 1;  // "nav_blocker"
+
 struct SchemaClass {
     std::string_view name;
     SchemaClassKind kind = SchemaClassKind::Point;
@@ -179,6 +183,10 @@ struct SchemaClass {
     bool has_size = false;
     bool has_color = false;
     bool hidden = false;
+    // What engine tools treat the class as (`role <name>`; not inherited):
+    // kRoleSpawnPoint (grimc validate checks it stands in open space),
+    // kRoleNavBlocker (a brush entity the navmesh bake treats as a wall).
+    u32 roles = 0;
     u32 first_base = 0;  // EntitySchema::bases(cls): class indices
     u32 base_count = 0;
     u32 first_ancestor = 0;  // EntitySchema::ancestors(cls): class indices

@@ -131,6 +131,11 @@ void BspMap::unload() {
     cache_next_ = 0;
 }
 
+Span<const u8> BspMap::lump_bytes(u32 lump) const {
+    if (!data_ || lump >= kLumpCount || header_.lumps[lump].size == 0) return {};
+    return Span<const u8>(data_ + header_.lumps[lump].offset, header_.lumps[lump].size);
+}
+
 usize BspMap::memory_bytes() const {
     return size_ + pvs_matrix_.capacity() + all_visible_row_.capacity() + cache_rows_.capacity();
 }

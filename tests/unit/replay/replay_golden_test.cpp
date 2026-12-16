@@ -294,9 +294,17 @@ TEST_CASE("replay: sunder_plant_eruption (buy, plant, eruption, next round)") {
 }
 TEST_CASE("replay: sunder_seal (Seal, 50% checkpoint, resumed Seal)") { verify_scenario("sunder_seal"); }
 TEST_CASE("replay: arsenal (every held item given and cast)") { verify_scenario("arsenal"); }
+TEST_CASE("replay: utility_throws (fire, fog, Thunder, Sunburst and their interactions)") {
+    verify_scenario("utility_throws");
+}
 TEST_CASE("replay: sunder_halftime_overtime (halftime, overtime, match end)") {
     verify_scenario("sunder_halftime_overtime");
 }
+
+TEST_CASE("replay: bots_plant (a Sunder bot plants, the Rift erupts)") { verify_scenario("bots_plant"); }
+TEST_CASE("replay: bots_seal (a Warden bot Seals a planted Rift)") { verify_scenario("bots_seal"); }
+TEST_CASE("replay: bots_retake (Warden bots retake a site and Seal)") { verify_scenario("bots_retake"); }
+TEST_CASE("replay: bots_save (a Warden bot saves on a lost round)") { verify_scenario("bots_save"); }
 
 TEST_CASE("replay: scripted scenarios load (tests/data/replay)") {
     (void)scenarios();

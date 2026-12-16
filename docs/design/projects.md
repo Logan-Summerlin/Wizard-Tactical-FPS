@@ -31,6 +31,21 @@ project spellstrike {
     start_map       ""
     tick_rate       64
     budget_profile  min_spec_720p
+    nav {
+        agent_radius    24
+        agent_height    72
+        agent_climb     18
+        agent_max_slope 45
+        cell_size       8
+        cell_height     2
+    }
+}
+
+budget min_spec_720p {
+    map_memory_mb    48
+    lightmap_pages   8
+    entities         512
+    max_dark_percent 1
 }
 ```
 
@@ -45,7 +60,9 @@ project spellstrike {
 | `user_dir` | no (`name`) | Per-user directory name | one portable path segment: no `/ \ : * ? " < > \|`, not `.`/`..`, no trailing dot or space, not a Windows device name (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`9`, `LPT1`–`9`, any case, any extension) |
 | `start_map` | no (`""`) | Map a host may load when the command line names none | `""` or `[A-Za-z0-9_-]+` |
 | `tick_rate` | no (64) | Simulation profile (Hz) | 1..1000; a host that runs a fixed rate (the SPELLSTRIKE hosts: 64) refuses any other; a host with `ProjectHost::tick_rate = 0` (`grim_sandbox`, `modelview`) runs the manifest's rate |
-| `budget_profile` | no (`""`) | Hardware/memory budget profile ([hardware-lab.md](hardware-lab.md)) | `""` or an identifier; informational today |
+| `budget_profile` | no (`""`) | Hardware/memory budget profile ([hardware-lab.md](hardware-lab.md)); `grimc validate --project` checks maps against the `budget` block it names | `""` or an identifier; once the manifest has any `budget` block, it must name one of them |
+| `nav { ... }` | no (no navmesh) | The navigation agent grimc bakes every map's navmesh for ([nav.md](nav.md) 1): `agent_radius` (1–512), `agent_height` (1–1024), `agent_climb` (0–256, below the height), `agent_max_slope` (1–89 degrees), `cell_size`, `cell_height` (1–64), one per line | integers |
+| `budget <id> { ... }` (top level, any number) | no | A map budget profile: `map_memory_mb`, `lightmap_pages`, `entities`, `max_dark_percent` ([grimc.md](grimc.md) 5); without one grimc uses its own defaults (SPELLSTRIKE's values) | integers; ids unique |
 
 Parsing is strict: unknown keys (`nmae`), repeated keys, blocks or lists, and
 values out of the rules above are errors of the form

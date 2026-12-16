@@ -657,9 +657,12 @@ item fog_scroll {
         delivery        thrown
         throw           { long 1.0  medium 0.65  short 0.4 }
         throw_speed     750
+        gravity         0.55
         fuse            rest
         bounce          0.45
-        field           { radius 144  duration 18  blocks_vision true  tag fog }
+        field           { radius 144  duration 18  blocks_vision true  tag fog  fx fog_cloud }
+        projectile_fx   { sprite glow_soft  scale 0.3  effect scroll_thrown }
+        impact_fx       fog_burst
         parted_by       [ thunder_rune gale_staff ]
         parted_time     3.0
         extinguishes    [ fire ]
@@ -681,9 +684,13 @@ item sunburst_rune {
         delivery        thrown
         throw           { long 1.0  medium 0.65  short 0.4 }
         throw_speed     800
+        gravity         0.55
         fuse            1.6
         bounce          0.5
         blind           { max_duration 4.5  range 2048  min_dot -0.2  afterimage 1.0  muffle true }
+        projectile_fx   { sprite glow_soft  scale 0.3  effect rune_thrown }
+        impact_fx       sunburst_flash
+        dlight          { color 1.0 0.95 0.8  radius 700  time 0.0 }
     }
 }
 
@@ -702,11 +709,15 @@ item dragonfire_flask {
         delivery        thrown
         throw           { long 1.0  medium 0.65  short 0.4 }
         throw_speed     700
+        gravity         0.55
         fuse            impact
         airburst        2.0
-        field           { radius 150  duration 7  dps 35  tag fire }
+        field           { radius 150  duration 7  dps 35  tag fire  fx fire_pool }
         on_touch        [ status burn 3.0 ]
         breaks          [ wood ]
+        projectile_fx   { sprite glow_soft  scale 0.3  effect flask_thrown }
+        impact_fx       flask_shatter
+        dlight          { color 1.0 0.5 0.15  radius 300  time 0.0 }
     }
 }
 
@@ -725,10 +736,14 @@ item thunder_rune {
         delivery        thrown
         throw           { long 1.0  medium 0.65  short 0.4 }
         throw_speed     750
+        gravity         0.55
         fuse            1.6
         bounce          0.45
         explosion       { radius 350  damage 98  falloff linear  ward_pen 0.6  self_damage_scale 1.0 }
         parts_fog       3.0
+        projectile_fx   { sprite glow_soft  scale 0.3  effect rune_thrown }
+        impact_fx       thunder_blast
+        dlight          { color 0.7 0.8 1.0  radius 500  time 0.0 }
     }
 }
 

@@ -110,3 +110,32 @@ Appended by `tools/ci/replay.py --update --reason`.
 - `tests/golden/replay/sunder_drop_pickup.checkpoints`: new, final hash 0x09c96cc98938414f
 - 11 other golden(s) unchanged (files kept)
 - commit trailer: `Golden-Update: New scripted scenario sunder_drop_pickup (tests/data/replay): a sale, the Rift Seed dropped, picked up by a teammate and planted`; independent review required (README.md)
+
+## 2026-12-16 08:21 UTC: MVP M5: Sunder bot scenarios (plant, Seal, retake, save)
+
+- new scenarios on an in-memory two-site map with a navmesh baked by grimc (`replay_bots`): the bot director
+  thinks every tick like `sv_frame`; scripted Covenant humans (god until the plant) where bots must react
+- recorded by: gcc 13.3.0 (build directory `build/linux-gcc`); Clang 18 records byte-identical demos
+- `tests/golden/replay/bots_plant.checkpoints`: new, final hash 0x996af6ef4d2223e9
+- `tests/golden/replay/bots_seal.checkpoints`: new, final hash 0x8522dd30f1c8ecb4
+- `tests/golden/replay/bots_retake.checkpoints`: new, final hash 0x6689d22cb6f3dd40
+- `tests/golden/replay/bots_save.checkpoints`: new, final hash 0x4cb2c252854c295e
+- 12 other golden(s) unchanged (files kept)
+- the golden set is now about 1.43 MiB (budget 1.5 MiB).
+- commit trailer: `Golden-Update: MVP M5 Sunder bot replay scenarios (plant, Seal, retake, save)`; independent review required (README.md)
+
+## 2026-12-16 09:40 UTC: MVP M6: utilities: new utility_throws scenario; arsenal re-recorded (items.gdf gained the utilities' effects, so the config strings differ at tick 0)
+
+- recorded by: gcc 13.3.0 (build directory `build/linux-gcc`)
+- `tests/golden/replay/arsenal.checkpoints`: final hash 0x0ba4582157b192ce -> 0xb129aa629f905be2 (changed)
+- `tests/golden/replay/content/bhop_ashford_gb.checkpoints`: final hash 0xc5fc67a86d29b27b -> 0xee5e172a531e28f9 (changed)
+- `tests/golden/replay/content/bhop_lab_movement.checkpoints`: final hash 0xeb64eacb3fd83c6b -> 0x98987e83fc722aaf (changed)
+- `tests/golden/replay/utility_throws.checkpoints`: new, final hash 0xd12d2eee2c8c76e2
+- 13 other golden(s) unchanged (files kept)
+- `utility_throws` (496 ticks): the four utilities thrown with the bots' throw solver; coverage checks that the fire
+  burns a player, fog puts it out, Thunder parts the fog and a Sunburst blinds a watcher. Clang 18 replays it and the
+  re-recorded `arsenal` with 0 hash mismatches.
+- the two content demos were rewritten by `--update`: their headers carry the spell definitions' hash and this
+  build's map checksum; before the update they replayed with only informational header notes (no state difference).
+- the golden set is now about 1.50 MiB (budget 1.5 MiB): the next scenario needs room made first.
+- commit trailer: `Golden-Update: MVP M6: utilities: new utility_throws scenario; arsenal re-recorded (items.gdf gained the utilities' effects, so the config strings differ at tick 0)`; independent review required (README.md)

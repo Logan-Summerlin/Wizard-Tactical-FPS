@@ -87,11 +87,28 @@ GameRules sv_rules_from_cvars();
 GameWorldConfig sv_world_config();
 const ItemTable& sv_items();
 
-// Bots. `behavior` is "idle", "wander" or a route name of the current map
-// ("" = the first route, else wander). Returns the slot or -1.
-i32 sv_add_bot(std::string_view name, std::string_view behavior, u8 team);
+// Bots. `behavior` is "sunder" (the Sunder bot of docs/design/bots.md: a
+// Sunder map with a navmesh), "idle", "wander" or a route name of the
+// current map ("" = the first route, else wander). `difficulty` 0-2 (Sunder
+// bots; -1 = the bot_difficulty cvar). Returns the slot or -1.
+i32 sv_add_bot(std::string_view name, std::string_view behavior, u8 team, i32 difficulty = -1);
 bool sv_remove_player(u32 slot);
 BotBrain* sv_bot(u32 slot);  // nullptr when the slot is not a bot
+// The Sunder bots of the running server (never nullptr after sv_init).
+class BotDirector;
+const BotDirector* sv_bot_director();
+// The behaviour `bot_fill` and `mp_bots` give new bots ("sunder" on a Sunder
+// map with a navmesh, else "wander"), and the next unused bot name.
+std::string_view sv_default_bot_behavior();
+std::string_view sv_next_bot_name();
+
+// Bot population (game/server/sv_bots.cpp). `mp_bots 1`: sv_frame keeps both
+// Sunder teams at `mp_team_size` players with bots (sv_bots_balance), and a
+// joining human takes a bot's place (sv_bots_make_room: removes a bot of
+// `team`, else of the other team; false when there is none or mp_bots is 0).
+bool sv_bots_auto();
+void sv_bots_balance();
+bool sv_bots_make_room(u8 team);
 
 // Demos (<userdir>/demos/<name>.gdem). Recording restarts the map at tick 0
 // keeping the players (a demo always starts from a fresh map).

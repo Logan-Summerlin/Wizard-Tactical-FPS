@@ -39,6 +39,10 @@ silently testing less.
 | `arsenal` | 880 | MVP M2: every held item of `content/defs/items.gdf` (the real definitions, not the built-in ones) is given with the cheat `give` and cast at a warded dummy 400 u away: hitscan wands and foci, projectiles (bursts, the Fireball, the Longbow's partial draw), cones (Hellfire Censer, Gale Staff), the Void Lance and Longbow zoom; a second player hits a dummy with both melee items. A change to an item definition changes this golden on purpose |
 | `sunder_drop_pickup` (scripted) | 560 | Sunder, from `tests/data/replay/sunder_drop_pickup.replay.gdf`: a Warden buys a ward in the freeze time and sells it back, the Covenant carrier drops the Rift Seed, a teammate walks over it (pick-up), takes it in hand and plants it on Nexus A |
 | `sunder_halftime_overtime` | 320 | Sunder MR1 with overtime MR1: eliminations (console kills), halftime (side swap, economy reset), 1-1 to overtime (10,000 gold), overtime side swap, match end, a new match starting |
+| `bots_plant` | 760 | Sunder bots (MVP M5) on a two-site map with a navmesh baked by grimc: a Covenant bot alone carries the seed onto a Nexus and plants; the Rift erupts |
+| `bots_seal` | 960 | a Warden bot fights a god-mode scripted planter, then (the planter killed) walks to the planted Rift and Seals: the Wardens win by the Seal |
+| `bots_retake` | 960 | two Warden bots retake a site: they kill the planter and a guard (both lose god at the plant), then Seal |
+| `bots_save` | 800 | a 3 s Rift: too late to Seal, the Warden bot saves (runs from the Rift without fighting) and survives outside the blast radius |
 
 ## What the tests check
 

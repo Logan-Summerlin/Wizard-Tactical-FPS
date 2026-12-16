@@ -279,13 +279,22 @@ TEST_CASE("fixture: lightmaps, styles and pages") {
         }
     }
     // Light values: the minlight floor (byte 16) holds everywhere.
-    const GbspReport r = analyse_gbsp(m, ValidateOptions{});
+    ValidateOptions vo;
+    vo.spawn_classes = {"info_player_start"};  // the schema's `role spawn_point` classes
+    const GbspReport r = analyse_gbsp(m, vo);
     CHECK(r.failures.empty());
     CHECK(r.dark_luxels == 0);
     CHECK(r.min_luxel >= 15.9);
     CHECK(r.spawns == 1);
     CHECK(r.spawns_in_solid == 0);
     CHECK(r.spawn_visible_percent < 100.0);
+    // Spawn classes come from the project: without them nothing is a spawn point.
+    CHECK(analyse_gbsp(m, ValidateOptions{}).spawns == 0);
+    // A project that bakes navmeshes requires one; the fixture has none.
+    vo.require_navmesh = true;
+    const GbspReport nav = analyse_gbsp(m, vo);
+    REQUIRE(nav.failures.size() == 1);
+    CHECK(nav.failures[0].find("has none") != std::string::npos);
 }
 
 TEST_CASE("fixture: light grid") {

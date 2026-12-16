@@ -471,3 +471,52 @@ TEST_CASE("netsim: hostile client input is validated, rejected or dropped") {
     CHECK(sim.unexpected_disconnects() == 0);
     CHECK(sim.bots[0]->client().state() == NetClientState::Active);
 }
+
+namespace {
+
+// The listen server stands still for `seconds` while the clients' clock runs
+// on and they send no commands (a pause menu); the connections stay serviced.
+void pause_server(Sim& sim, f64 seconds, bool resync) {
+    const u32 frames = static_cast<u32>(seconds * 128.0);
+    for (u32 f = 0; f < frames; ++f) {
+        sim.clock.advance(1.0 / 128.0);
+        sim.server->poll_idle();
+        for (auto& b : sim.bots) b->client().update(sim.clock.now(), nullptr);
+    }
+    if (resync) {
+        for (auto& b : sim.bots) b->client().resync_clock();
+    }
+}
+
+}  // namespace
+
+TEST_CASE("netsim: after a paused listen server the command clock restarts without a burst") {
+    for (const bool resync : {false, true}) {
+        SimOptions o;
+        o.lag_ms = 0.0f;
+        o.loss_pct = 0.0f;
+        o.clients = 1;
+        Sim sim(o);
+        sim.run(3.0);
+        const NetClient& c = sim.bots[0]->client();
+        const u64 resnaps = c.stats().cmd_resnaps;
+        const u64 bursts = c.stats().cmd_bursts;
+        NetServerClientInfo before;
+        sim.server->client_info(0, &before);
+        pause_server(sim, 10.0, resync);
+        sim.run(3.0);
+        NetServerClientInfo after;
+        sim.server->client_info(0, &after);
+        MESSAGE("resync " << resync << ": resnaps " << c.stats().cmd_resnaps - resnaps << ", lead " << c.command_lead()
+                          << ", overflow " << after.cmds_overflow - before.cmds_overflow << ", bursts "
+                          << c.stats().cmd_bursts - bursts);
+        CHECK(c.state() == NetClientState::Active);
+        if (resync) {
+            // Regression (MVP M4 pause menu): without the resync the gap's commands
+            // reach the server in a burst and the lead drifts to compensate.
+            CHECK(c.stats().cmd_resnaps == resnaps);
+            CHECK(c.stats().cmd_bursts == bursts);
+            CHECK(after.cmds_overflow == before.cmds_overflow);
+        }
+    }
+}

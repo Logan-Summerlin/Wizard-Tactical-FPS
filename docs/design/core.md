@@ -200,7 +200,7 @@ int n = r_dlights_max.i();           // also f(), b(), str()
   | `READONLY` | only `CvarSource::Code` |
   | `CHEAT` | requires `cvar_set_cheats_allowed(true)` (sv_cheats) unless Code/Server; disabling cheats resets cheat cvars |
   | `REPLICATED` | the only kind `Server` may set; refused for local sources while `cvar_set_replicated_locked(true)` |
-  | `ARCHIVE` | written by `cvar_write_archive` as `seta name "value"` when not default |
+  | `ARCHIVE` | written by `cvar_write_archive` as `seta name "value"` when not at its baseline: the default, or the value recorded by `cvar_set_archive_baseline(true)` (the client records it after `default.cfg`, so config.cfg keeps every difference from that file too) |
   | `DEVELOPER` | hidden from lists/completion unless `developer >= 1` |
   | `USERINFO`, `SERVER`, `COMPETITIVE_LOCKED` | informational for the net/game layers |
 

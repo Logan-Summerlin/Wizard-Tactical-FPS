@@ -80,7 +80,8 @@ TEST_CASE("bsp corrupt: the unmodified file loads") {
 
 TEST_CASE("bsp corrupt: header") {
     CHECK_FALSE(load_mutated([](Array<u8>& f) { f[0] ^= 0xFF; }));  // magic
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { f[4] = 2; }));      // version
+    CHECK_FALSE(load_mutated([](Array<u8>& f) { f[4] = 1; }));      // version 1 (no NavMesh lump)
+    CHECK_FALSE(load_mutated([](Array<u8>& f) { f[4] = 3; }));      // a newer version
     CHECK_FALSE(load_mutated([](Array<u8>& f) { f[12] = 3; }));     // lump count
     CHECK_FALSE(load_mutated([](Array<u8>& f) { f.resize(sizeof(gbsp::Header) - 1); }));
     CHECK_FALSE(load_mutated([](Array<u8>& f) {

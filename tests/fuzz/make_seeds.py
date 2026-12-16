@@ -47,7 +47,7 @@ EXE = ".exe" if os.name == "nt" else ""
 
 TARGETS = [
     "gdf", "cmd", "console", "cmdline", "cvar", "bitstream", "string_util", "project",
-    "gpk", "gbsp", "entities", "entity_schema", "gmdl", "net", "gtex", "image", "sound",
+    "gpk", "gbsp", "navmesh", "entities", "entity_schema", "gmdl", "net", "gtex", "image", "sound",
     "grimc_map", "grimc_bsp2", "modelc_gqc", "texc_info",
     "netproto", "snapshot", "usercmd", "demo", "itemdefs", "sunder_hud",
 ]
@@ -572,22 +572,38 @@ def bridge(s: Seeds, grimc: Path, name: str, text: str, extra: list[str]) -> tup
     return map_path, out, bsps[0]
 
 
+GBSP_LUMP_NAVMESH = 16  # engine/formats/gbsp.h kLumpNavMesh
+
+
+def gbsp_lump(image: bytes, index: int) -> bytes:
+    """One lump of a .gbsp v2 image (header: magic, version, flags, lump_count, then (offset, size) pairs)."""
+    offset, size = struct.unpack_from("<II", image, 16 + index * 8)
+    return image[offset:offset + size]
+
+
 def gen_compiled(s: Seeds, targets: set[str]) -> Path | None:
     """gbsp, grimc_bsp2 (+ returns the tiny BSP2 path for the entity seed)."""
     grimc = s.tool("grimc")
-    want = targets & {"gbsp", "grimc_bsp2", "entities"}
+    want = targets & {"gbsp", "navmesh", "grimc_bsp2", "entities"}
     if not want:
         return None
     if grimc is None or not (s.ericw / ("qbsp" + EXE)).exists():
         for t in sorted(want - {"entities"}):
             s.skip(t, "needs grimc in --build and ericw-tools (" + str(s.ericw) + ")")
         return None
-    tiny_map, tiny_gbsp, tiny_bsp = bridge(s, grimc, "tiny", tiny_map_text(), [])
-    micro_map, micro_gbsp, micro_bsp = bridge(s, grimc, "micro", micro_map_text(), [])
+    # The project's nav block bakes a NavMesh lump into every seed map (format v2).
+    project = ["--project", ROOT / "content" / "game.gdf", "--schema", ROOT / "content" / "defs" / "entities.gdf"]
+    tiny_map, tiny_gbsp, tiny_bsp = bridge(s, grimc, "tiny", tiny_map_text(), project)
+    micro_map, micro_gbsp, micro_bsp = bridge(s, grimc, "micro", micro_map_text(), project)
+    if "navmesh" in targets:
+        for name, gbsp in (("tiny", tiny_gbsp), ("micro", micro_gbsp)):
+            lump = gbsp_lump(gbsp.read_bytes(), GBSP_LUMP_NAVMESH)
+            if lump:
+                s.put("navmesh", name, lump)
     if "gbsp" in targets:
         s.put("gbsp", "tiny.gbsp", tiny_gbsp.read_bytes())
         s.put("gbsp", "micro.gbsp", micro_gbsp.read_bytes())
-        _, nogrid, _ = bridge(s, grimc, "micro_nogrid", micro_map_text(), ["--no-light-grid"])
+        _, nogrid, _ = bridge(s, grimc, "micro_nogrid", micro_map_text(), ["--no-light-grid", *project])
         s.put("gbsp", "micro_nogrid.gbsp", nogrid.read_bytes())
     # The bridge feeds ericw-tools a translated copy; the converter pairs with the SOURCE map.
     if "grimc_bsp2" in targets:

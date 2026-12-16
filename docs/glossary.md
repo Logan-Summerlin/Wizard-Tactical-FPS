@@ -40,6 +40,8 @@ repeated here.
 | **Delta compression** | Sending only what changed since a snapshot the receiver is known to have. |
 | **Rate** | The number of bytes per second a client asks the server to send it at most (`rate`, capped by `sv_maxrate`). |
 | **Job system** | The engine's pool of worker threads (`engine/core/jobs.h`). Runtime code starts no threads of its own. |
+| **Thrown delivery, fuse, field** | How a utility is cast (MVP M6, `docs/design/utilities.md`): it is thrown at one of three strengths, flies and bounces, and goes off when its *fuse* says (a timer, coming to rest, the first impact). A *field* is the area it leaves (a fog cloud, a fire pool) for some seconds. |
+| **Lineup** | A throw aimed so that the utility goes off at a chosen spot. The bots compute theirs from where they stand (`bot_aim_throw`). |
 | **Stage (render)** | One step of drawing a frame (world, models, effects, HUD), registered with the renderer and run in order. |
 | **Backend** | The graphics API underneath the renderer: OpenGL (`_gl` files) or Direct3D 11 (`_d3d11` files). |
 

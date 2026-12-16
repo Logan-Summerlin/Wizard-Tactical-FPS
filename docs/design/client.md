@@ -1,4 +1,4 @@
-# Game client (Phase 1 Wave 3D, MVP M2–M3)
+# Game client (Phase 1 Wave 3D, MVP M2–M4)
 
 The playable sandbox: `apps/spellstrike` with the game client in
 `game/client`. It replaces the Phase 0 map viewer and is the "listen server
@@ -13,6 +13,12 @@ Plan references: §5.4 (main loop), §6.9 (first-person view), §8.1–8.6, §8.
 |---|---|
 | `game/client/cl_main.{h,cpp}` | Lifetime, the listen server (`NetServer` over a `LoopbackTransport`), the `NetClient`, map binding, frame assembly, `connect` / `disconnect` / `reconnect` |
 | `game/client/cl_input.{h,cpp}` | Key buttons (`+forward` ...), item selection, mouse look, `ClientInput` (the `CmdSource` of the local player) |
+| `game/client/cl_binds.{h,cpp}` | Key bindings (`bind`, `unbind`, `unbindall`, `bindlist`; Quake semantics), `binds_find` for the key settings |
+| `game/client/cl_menu.{h,cpp}` | The menus (section 8): state, navigation, Esc, `togglemenu`, `menu_open`, main, Play Offline, pause, settings index, credits |
+| `game/client/cl_menu_settings.cpp` | The settings pages (video, audio, mouse, keys, crosshair and HUD) and the controls help |
+| `game/client/cl_menu_draw.cpp` | Drawing of the menus and their mouse hit test |
+| `game/client/cl_menu_matchend.cpp` | The match-end table (built from the player config strings) and its drawing |
+| `game/client/cl_crosshair.cpp` | The crosshair of both HUDs and the settings preview (`cl_crosshair_*`) |
 | `game/client/cl_view.cpp` | Camera, character models and animation, brush movers, projectile and loop effects, the viewmodel, event sounds and effects |
 | `game/client/cl_hud.{h,cpp}` | HUD v0, `net_graph`, kill feed, damage and hit feedback; dispatches to HUD v1 in Sunder |
 | `game/client/cl_hud_sunder.cpp` | HUD v1 (Sunder): score, clock, Rift status, gold, item slots, plant and Seal bars, banners, hints, scoreboard ([sunder.md](sunder.md) 7) |
@@ -23,28 +29,35 @@ Plan references: §5.4 (main loop), §6.9 (first-person view), §8.1–8.6, §8.
 | `game/client/cl_freecam.{h,cpp}` | The free camera, `setviewpos`, `testdlight`, `model_offset`, `benchmark_world` (the former Spike A viewer) |
 | `game/client/cl_local.h` | `ClientFrame` and the interfaces between those files |
 | `apps/spellstrike/main.cpp` | Process: platform, files, configs, window, renderer, audio, console, binds, the main loop |
-| `tests/client/game/` | Input and command tests (no window) |
+| `tests/client/game/` | Input, command and menu tests (no window) |
 
 ## 1. Process and main loop
 
 ```text
 main:  cmdline -> memory -> (-version: fs, game.gdf, version line, exit)
        -> platform -> fs (-basedir, -game) -> binds + default.cfg,
-       config.cfg, autoexec.cfg -> window -> render_init -> fonts ->
-       render_scene_init -> world_init -> audio_init (-nosound: null device) ->
-       cl_init -> +commands and -benchmap, or playtest.cfg when there are none
-frame: poll events (console first, then binds; mouse motion -> cl_mouse_motion)
-       -> cbuf_execute -> cl_update(dt) -> render_begin_frame
-       -> cl_draw (or the title scene without a map) -> render_end_frame
+       [firstrun.cfg], config.cfg, autoexec.cfg -> window -> render_init ->
+       fonts -> render_scene_init -> world_init -> audio_init (-nosound: null
+       device) -> cl_init -> +commands and -benchmap, or the main menu when
+       there are none
+frame: poll events (console first, then the menus and the buy menu, then
+       binds; mouse motion -> cl_mouse_motion) -> cbuf_execute -> cl_update(dt)
+       -> render_begin_frame -> cl_draw (or the title scene without a map)
+       -> cl_draw_menu -> render_end_frame
        -> cl_end_frame (benchmark / timedemo samples) -> fps_max sleep
 exit:  cl_shutdown -> audio -> world -> render scene -> render -> window -> fs
 ```
 
 Without `-basedir` the base directory is `<exe_dir>/base` (a playtest
 package) or else `<exe_dir>/../base` (a build tree); when neither exists the
-error box lists both. `playtest.cfg` exists only in playtest packages
-([packaging.md](packaging.md)): it is what the game does when started with no
-arguments until the main menu exists (MVP M4). The build id (CMake
+error box lists both. A command line with no `+commands` and no `-benchmap`
+opens the main menu (section 8; [packaging.md](packaging.md)); when the user
+directory has no `config.cfg` yet, that start also runs `firstrun.cfg`
+after `default.cfg` (borderless at the desktop resolution, the `medium`
+preset, the default sensitivity). Scripted starts (tests, benchmarks) get
+neither, so they behave as before. `config.cfg` (binds and archived cvars)
+is written on exit and by `writeconfig`, which leaving the settings runs.
+The build id (CMake
 `SPELLSTRIKE_BUILD_ID`, `dev` by default) is in the first log line, the
 `version` command, the window title and the console overlay.
 
@@ -54,7 +67,7 @@ arguments until the main menu exists (MVP M4). The build id (CMake
    demo advances (section 6).
 2. Listen server: `sv_frame()` once per 64 Hz tick of the accumulated frame
    time (at most 8 per frame), else `NetServer::poll_idle()` (no map, or
-   paused, see below).
+   paused: `r_fixed_time` (section 7) or an open menu, section 8).
 3. `NetClient::update(now, &input)`: receive the gamestate and snapshots,
    reconcile, generate the due user commands (`ClientInput::build_cmd`),
    predict, interpolate, release events.
@@ -104,7 +117,10 @@ counters). Item selection (`slot1`..`slot8`, `invnext`, `invprev`,
 melee, utility, Rift Seed; utilities cycle), `slot6`..`slot8` by inventory
 index. While the buy menu is open it takes the number keys, Esc and the mouse
 (`cl_key_event` and `cl_mouse_position` run before the binds; the mouse is
-released from relative mode). Player commands (`buy`, `drop`, `give`, ...)
+released from relative mode). The menus (section 8) come before the buy menu
+once open and take every key press. `m_rawinput 0` applies the system's
+pointer speed and acceleration to relative motion
+(`set_relative_mouse_raw`, engine/platform); `m_pitch` below 0 inverts. Player commands (`buy`, `drop`, `give`, ...)
 run on the listen server, or travel to a remote server as `kClcCommand`. While input is disabled (free camera) commands carry
 only the view angles; requests made meanwhile are dropped. The view angles
 are floats updated every frame from the mouse (`sensitivity`, `m_yaw`,
@@ -119,7 +135,9 @@ once per `forced_angles_seq`.
 | Camera | predicted render origin + eye height, view angles + punch | free camera: section 7; dead: 40° roll |
 | Characters (players, dummies) | interpolated `EntityState` | `characters/blockout`, team colour, clip from state (idle, walk, run, crouch_idle, jump, death), hit flash on `kEfHurt` |
 | Brush movers | `EntityState` origin offset + yaw | pushed only on change, so a static brush entity never overrides `model_offset` |
-| Projectiles | the Spell/Projectile event's flight fx, attached | joined mid-flight: `fireball` |
+| Projectiles, thrown items | the Spell/Projectile event's flight fx, attached | joined mid-flight: the entity's `anim_seq` (else `fireball`) |
+| Area fields (fog, fire pools) | the field's look (`anim_seq` = fx id) while the entity lasts | a parted fog cloud (`kEfFieldParted`) stops emitting and thins out; utilities.md 5 |
+| Fog cover, Blind whiteout | the view inside an unparted fog cloud (`view_fog_cover`); `status_blind_whiteout` of the viewed player | drawn by the HUD even with `cl_drawhud 0` (fog under the HUD, the whiteout over everything) |
 | Loop sounds | `EntityState::loop_sound` | started/stopped/moved per entity |
 | Viewmodel | the held item's `viewmodel` (temporary art for every item: the staff's arm and clips holding a dagger, sword, wand, lance, tome, censer, bow or crossbow), else `viewmodels/v_staff` (logged once per missing model) | idle / draw / cast / recharge clips, run bob (`cl_bob`), `cl_righthand`, `r_drawviewmodel`; zoom divides the FOV by `spell_zoom_factor` |
 | Dropped items | `DroppedItem` entities | the item's viewmodel on its side (temporary: items have no world models yet); the Rift Seed is a glow (`rift_seed_glow`) instead; the planted Rift pulses faster as the eruption nears (`objective/rift_pulse`, dynamic light) |
@@ -140,8 +158,14 @@ team colours and the item's initials as its icon. HUD v0 remains for the
 sandbox:
 
 `cl_drawhud 0` hides the HUD, the free camera's status line and the
-benchmark line; the console, the `r_speeds` overlay and the viewmodel
-(`r_drawviewmodel`) are separate. Integer-scaled 640×360 canvas. Bottom left: health and ward bars (hood
+benchmark line (not the fog cover and the whiteout: gameplay, utilities.md
+5); the console, the `r_speeds` overlay and the viewmodel
+(`r_drawviewmodel`) are separate. Integer-scaled 640×360 canvas: the largest
+integer scale that keeps it on screen, or at most `cl_hud_scale` when that
+is set (`hud_canvas_scale`). The crosshair of both HUDs comes from
+`cl_crosshair_style` (cross, cross and dot, dot, T), `_size`, `_gap`,
+`_thickness` (HUD units), `_color` (`"r g b [a]"`) and `_outline`; the
+defaults draw the HUD v0 crosshair. Bottom left: health and ward bars (hood
 marker). Bottom right: held item, charges / reserve, recharge, deploy or
 heat. Centre: crosshair, hit marker (white, headshot yellow, kill red),
 `cl_showspeed`. Edges: damage flash toward the attacker (blue while the ward
@@ -202,11 +226,85 @@ is kept, with two clarifications:
   depend on frame timing: no snapshot arrives, and the camera is the free
   camera at the spawn or wherever `setviewpos` put it.
 
-## 8. Not yet
+## 8. Menus and settings (MVP M4)
 
-Menus (M4), chat, the crosshair editor, free-roaming spectator modes,
+The menus are game code on the HUD's anchor layout (D-31: the integer-scaled
+640×360 canvas, rows anchored to its centre and edges, no UI library).
+`cl_menu.h` describes the interface. A screen is a list of rows built every
+frame from the cvars and the binds (`menu_rows`), so the menu always shows
+what the game uses; keyboard (arrows, Enter, Esc, Backspace) and mouse
+(hover, click, wheel; clicking a slider's bar sets it) act on the same rows,
+and every change is a console command or a `cvar_set` with the console's
+rules (`COMPETITIVE_LOCKED` and the rest apply).
+
+| Screen | Rows |
+|---|---|
+| Main | Play Offline, Settings, Controls, Credits, Quit; the version and build id in the corner |
+| Play Offline | Side (`mp_humanteam`: auto, covenant, wardens), Bot difficulty (`bot_difficulty`), Match length (`ui_offline_rounds`: 16 short MR8, 24 full MR12), Archetypes (shown, disabled until M8), Start |
+| Pause (Esc in a game) | Resume, Settings, Controls, Leave match (`mp_bots 0; disconnect`, back to the main menu) |
+| Settings | Video, Audio, Mouse, Keys, Crosshair and HUD |
+| Video | `r_preset` (the preset the cvars match, `preset_matching`, or Custom), window mode and resolution (`vid_mode`, `vid_width`, `vid_height`; the display's modes, `display_mode_sizes`; applied together by Apply, `vid_apply`), `fov_desired`, brightness (`r_gamma`) |
+| Audio | `volume`, `snd_sfxvolume`, `snd_musicvolume` |
+| Mouse | `sensitivity`, invert (the sign of `m_pitch`), raw input (`m_rawinput`) |
+| Keys | 25 actions with their keys; Enter waits for a key (Esc cancels, `` ` `` is the console's), a third key replaces an action's two, Backspace clears |
+| Crosshair and HUD | the `cl_crosshair_*` cvars with a live preview, `cl_hud_scale` |
+| Controls | every action and its keys (read-only) |
+| Match end | the winner, the score and per player kills, deaths, assists and MVPs; Back to menu |
+
+**Start** runs `mp_mode sunder; mp_maxrounds N; mp_humanteam X;
+bot_difficulty D; mp_bots 1; map <ui_offline_map>` after one frame that shows
+"Loading" (`offline_start_commands`). The server fills both teams to
+`mp_team_size` (5) with bots around the human. `ui_offline_map` is data: a
+`default.cfg` line, not archived, so M7 changes that one value to
+`ashford_keep`.
+
+**Esc** is not rebindable: with no menu open it opens the pause menu (a game
+is shown) or the main menu (none is); inside a menu it goes back (to the
+settings index, then the main or pause menu). `togglemenu` (bound to Esc in
+`default.cfg`, usable on any key) does the same and `menu_open <screen>`
+opens a screen by name. While a menu is open it takes every key press, except
+keys bound to `screenshot` or `toggleconsole`; releases still reach the
+binds, so held `+commands` end. Opening a menu releases every held button.
+The console (`` ` ``) stays on top of the menus.
+
+**Pausing.** While a menu is open the local game does not run: the listen
+server does not tick (`sv_frame` is skipped, the connection is kept alive)
+and the client sends no user commands, exactly as under `r_fixed_time`, so
+prediction stays consistent and the round clock stands still; when the world
+resumes the client re-syncs its clock (`NetClient::resync_clock`,
+[netcode.md](netcode.md) 6.2) instead of bursting the gap's commands. Connected to a
+remote server (`connect`), the menu opens but the game goes on; the local
+player only sends view angles. Demos pause too.
+
+**Flow.** A new world on screen (Start, or `map` in the console) closes the
+menu. When the world goes away (Leave match, a lost connection) the main
+menu returns, unless the session is scripted and nobody opened a menu (tests
+are unaffected). When the frame's Sunder state enters `MatchEnd`, the client
+copies the final table (`match_end_build`) and opens the match-end screen;
+offline the server waits there (the menu pauses it), so no new match starts
+underneath; Esc closes the screen and lets the server go on to the next
+warmup.
+
+**Saving.** Leaving the settings runs `writeconfig` (also run on exit):
+`config.cfg` in the user directory holds the binds and every archived cvar
+that differs from its value after `default.cfg` (`cvar_set_archive_baseline`,
+recorded before `firstrun.cfg` and `config.cfg` run), so menu changes survive
+restarts, also a value `default.cfg` overrides (the Medium preset's
+`r_dlights_max 6` against `default.cfg`'s 4).
+
+Engine pieces the menus use, general to any game: `display_mode_sizes` and
+`set_relative_mouse_raw` (engine/platform), `preset_matching`
+(engine/render/presets.h), `cvar_set_archive_baseline` (engine/core/cvar.h),
+`to_upper_ascii` (engine/core/string_util.h).
+
+## 9. Not yet
+
+Chat, crosshair codes and the remaining crosshair options of PROJECT_PLAN
+13.3 (alpha, dynamic spread), the HUD styles (Classic / Clean), the
+gameplay and accessibility settings pages, free-roaming spectator modes,
 client-side lag-compensation display and sound occlusion tuning are later
-work. Item selection by slot key is not predicted (the server confirms it a
+work. The title scene behind the main menu is still the bootstrap texture
+grid. Item selection by slot key is not predicted (the server confirms it a
 round trip later). The listen server is loopback only (`connect` joins
 dedicated servers over ENet; LAN listen servers come with Phase 2 server
 browsing).

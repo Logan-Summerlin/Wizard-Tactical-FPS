@@ -198,11 +198,14 @@ class Builder:
         jobs = []
         for m in sorted((CONTENT / "maps").glob("*.map")):
             out = self.out / "maps" / (m.stem + ".gbsp")
-            if not self.stale(out, [m], grimc):
+            # The manifest's nav block and the schema's roles decide the navmesh bake.
+            project = [CONTENT / "game.gdf", CONTENT / "defs" / "entities.gdf"]
+            if not self.stale(out, [m, *project], grimc):
                 self.skipped += 1
                 continue
             cmd = [grimc, "bridge", m, "-o", out, "--textures", CONTENT / "textures",
-                   "--ericw", self.ericw, "--work", self.work / "maps" / m.stem]
+                   "--ericw", self.ericw, "--work", self.work / "maps" / m.stem,
+                   "--project", project[0], "--schema", project[1]]
             if self.fast:
                 cmd.append("--fast")
             jobs.append((f"maps/{m.name}", cmd, out))

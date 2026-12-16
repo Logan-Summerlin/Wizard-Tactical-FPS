@@ -7,6 +7,7 @@
 #include "engine/core/cvar.h"
 #include "engine/core/log.h"
 #include "engine/core/string_util.h"
+#include "engine/platform/platform.h"
 #include "game/server/game_world.h"
 
 namespace game {
@@ -16,8 +17,9 @@ grim::Cvar sensitivity("sensitivity", "2", grim::CVAR_ARCHIVE, "Mouse sensitivit
 grim::Cvar m_yaw("m_yaw", "0.022", grim::CVAR_ARCHIVE, "Degrees of yaw per mouse count and sensitivity unit");
 grim::Cvar m_pitch("m_pitch", "0.022", grim::CVAR_ARCHIVE,
                    "Degrees of pitch per mouse count and sensitivity unit (negative inverts)");
-grim::Cvar m_rawinput("m_rawinput", "1", grim::CVAR_ARCHIVE, "Raw mouse input (platform setting, read at start-up)",
-                      0.0f, 1.0f);
+grim::Cvar m_rawinput("m_rawinput", "1", grim::CVAR_ARCHIVE,
+                      "Raw mouse input: 1 device counts, 0 with the system's pointer speed and acceleration", 0.0f,
+                      1.0f);
 
 struct Button {
     u8 held = 0;      // keys holding it down (a key's press and release come in pairs)
@@ -137,7 +139,8 @@ void cl_input_init() {
     grim::cmd_register("invnext", cmd_invnext, "selects the next item");
     grim::cmd_register("invprev", cmd_invprev, "selects the previous item");
     grim::cmd_register("lastinv", cmd_lastinv, "selects the previously held item");
-    GRIM_UNUSED(m_rawinput);
+    m_rawinput.set_on_change([](grim::Cvar& cvar) { grim::set_relative_mouse_raw(cvar.b()); });
+    grim::set_relative_mouse_raw(m_rawinput.b());
 }
 
 void cl_input_release_all() {

@@ -412,6 +412,33 @@ bool apply_fullscreen_mode(SDL_Window* window, i32 width, i32 height) {
 
 }  // namespace
 
+u32 display_mode_sizes(DisplaySize* out, u32 capacity) {
+    SDL_Window* window = platform_detail::window_state().window;
+    SDL_DisplayID display = window ? SDL_GetDisplayForWindow(window) : 0;
+    if (display == 0) display = SDL_GetPrimaryDisplay();
+    if (display == 0) return 0;
+    int count = 0;
+    SDL_DisplayMode** modes = SDL_GetFullscreenDisplayModes(display, &count);
+    if (!modes) return 0;
+    u32 n = 0;
+    // Insertion into the sorted output (a display has a few dozen modes).
+    for (int i = 0; i < count; ++i) {
+        const DisplaySize size{modes[i]->w, modes[i]->h};
+        u32 at = 0;
+        while (at < n &&
+               (out[at].width < size.width || (out[at].width == size.width && out[at].height < size.height))) {
+            ++at;
+        }
+        const bool known = at < n && out[at].width == size.width && out[at].height == size.height;
+        if (known || n >= capacity) continue;
+        for (u32 j = n; j > at; --j) out[j] = out[j - 1];
+        out[at] = size;
+        ++n;
+    }
+    SDL_free(static_cast<void*>(modes));
+    return n;
+}
+
 bool window_create(const WindowDesc& desc) {
     using namespace platform_detail;
     if (!platform_init()) return false;
@@ -615,6 +642,8 @@ void set_relative_mouse(bool enabled) {
 }
 
 bool relative_mouse() { return state().relative_mouse; }
+
+void set_relative_mouse_raw(bool raw) { SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, raw ? "0" : "1"); }
 
 void text_input_start() {
     PlatformState& s = state();

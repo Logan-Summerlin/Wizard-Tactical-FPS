@@ -9,7 +9,7 @@
 # by dropping a file into tests/unit/<module>/; new directories are picked up
 # automatically (link set below, default = all non-client modules).
 
-set(GRIM_ALL_SERVER_LIBS game_server game_client_net game_shared grim_net grim_collision grim_bsp grim_anim grim_fs grim_core)
+set(GRIM_ALL_SERVER_LIBS game_server game_client_net game_shared grim_net grim_nav grim_collision grim_bsp grim_anim grim_fs grim_core)
 
 set(_links_core      grim_core)
 set(_links_fs        grim_fs grim_core)
@@ -19,9 +19,14 @@ set(_links_anim      grim_anim grim_fs grim_core)
 set(_links_net       grim_net grim_core)
 if(TARGET grimc_lib)
     # map_property_test traces grimc's collision lumps with the engine's CollisionWorld.
-    set(_links_grimc grimc_lib grim_collision)
+    set(_links_grimc grimc_lib grim_collision grim_nav)
 endif()
 set(_links_sandbox   sandbox_game)        # examples/sandbox (ADR-0016): engine only, no game/
+if(TARGET grimc_lib)
+    # The bot tests and the bot replay scenarios bake their maps' navmeshes with grimc, as content builds do.
+    set(_links_bots ${GRIM_ALL_SERVER_LIBS} grimc_lib)
+    set(_links_replay ${GRIM_ALL_SERVER_LIBS} grimc_lib)
+endif()
 
 function(grim_add_test_exe name main_src)
     add_executable(${name} ${ARGN} ${main_src})
@@ -44,6 +49,9 @@ foreach(_dir IN LISTS _unit_dirs)
     get_filename_component(_mod "${_dir}" NAME)
     if(_mod STREQUAL "sandbox" AND NOT TARGET sandbox_game)
         continue()  # GRIM_BUILD_EXAMPLES=OFF
+    endif()
+    if((_mod STREQUAL "bots" OR _mod STREQUAL "replay") AND NOT TARGET grimc_lib)
+        continue()  # GRIM_BUILD_TOOLS=OFF: no navmesh bake
     endif()
     file(GLOB_RECURSE _srcs CONFIGURE_DEPENDS "${_dir}/*.cpp")
     if(NOT _srcs)

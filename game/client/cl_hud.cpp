@@ -9,7 +9,8 @@
 // line (demo, recording, connecting) sits top left.
 //
 // Every element is drawn on an integer-scaled 640x360 canvas so the Classic
-// pixel font stays crisp at any resolution. Nothing allocates.
+// pixel font stays crisp at any resolution; cl_hud_scale makes the scale
+// smaller than the largest that fits (hud_canvas_scale). Nothing allocates.
 #include <cmath>
 
 #include "engine/core/cvar.h"
@@ -18,6 +19,8 @@
 #include "engine/render/draw2d.h"
 #include "game/client/cl_hud.h"
 #include "game/client/cl_local.h"
+#include "game/client/cl_menu.h"
+#include "game/shared/status.h"
 
 namespace game {
 
@@ -34,6 +37,9 @@ namespace {
 
 using grim::Rgba8;
 using grim::rgba8;
+
+grim::Cvar cl_hud_scale("cl_hud_scale", "0", grim::CVAR_ARCHIVE,
+                        "HUD scale: 0 = the largest integer scale that fits, N = at most N", 0.0f, 8.0f);
 
 constexpr i32 kCanvasW = 640;
 constexpr i32 kCanvasH = 360;
@@ -73,14 +79,14 @@ HudState& hs() {
 
 Rgba8 fade(Rgba8 c, f32 a) { return grim::with_alpha(c, static_cast<u8>(grim::clamp(a, 0.0f, 1.0f) * c.a)); }
 
-void text_right(grim::FontHandle font, f32 right, f32 y, std::string_view text, Rgba8 color) {
-    const f32 w = grim::font_text_width(font, text, 1.0f, grim::TEXT_COLOR_CODES);
-    grim::draw2d_text(font, right - w, y, text, color, 1.0f, grim::TEXT_COLOR_CODES | grim::TEXT_SHADOW);
+void text_right(grim::FontHandle font, f32 right, f32 y, std::string_view text, Rgba8 color, f32 scale = 1.0f) {
+    const f32 w = grim::font_text_width(font, text, scale, grim::TEXT_COLOR_CODES);
+    grim::draw2d_text(font, right - w, y, text, color, scale, grim::TEXT_COLOR_CODES | grim::TEXT_SHADOW);
 }
 
-void text_center(grim::FontHandle font, f32 cx, f32 y, std::string_view text, Rgba8 color) {
-    const f32 w = grim::font_text_width(font, text, 1.0f, grim::TEXT_COLOR_CODES);
-    grim::draw2d_text(font, cx - w * 0.5f, y, text, color, 1.0f, grim::TEXT_COLOR_CODES | grim::TEXT_SHADOW);
+void text_center(grim::FontHandle font, f32 cx, f32 y, std::string_view text, Rgba8 color, f32 scale = 1.0f) {
+    const f32 w = grim::font_text_width(font, text, scale, grim::TEXT_COLOR_CODES);
+    grim::draw2d_text(font, cx - w * 0.5f, y, text, color, scale, grim::TEXT_COLOR_CODES | grim::TEXT_SHADOW);
 }
 
 void bar(f32 x, f32 y, f32 w, f32 h, f32 frac, Rgba8 fill) {
@@ -91,11 +97,7 @@ void bar(f32 x, f32 y, f32 w, f32 h, f32 frac, Rgba8 fill) {
 
 void draw_crosshair(f32 cx, f32 cy, bool alive) {
     if (!alive) return;
-    const Rgba8 c = rgba8(120, 255, 140, 230);
-    grim::draw2d_rect(cx - 6.0f, cy - 0.5f, 4.0f, 1.0f, c);
-    grim::draw2d_rect(cx + 2.0f, cy - 0.5f, 4.0f, 1.0f, c);
-    grim::draw2d_rect(cx - 0.5f, cy - 6.0f, 1.0f, 4.0f, c);
-    grim::draw2d_rect(cx - 0.5f, cy + 2.0f, 1.0f, 4.0f, c);
+    crosshair_draw(crosshair_from_cvars(), cx, cy);
     HudState& s = hs();
     if (s.hit_alpha > 0.0f) {
         const Rgba8 h = s.hit_kill ? rgba8(255, 60, 60) : (s.hit_headshot ? rgba8(255, 220, 60) : grim::kRgbaWhite);
@@ -124,6 +126,20 @@ void draw_damage(const ClientFrame& frame, f32 cw, f32 ch) {
     if (!has_dir || front < -0.5f) grim::draw2d_rect(0.0f, ch - t, cw, t, c);
     if (!has_dir || side > 0.5f) grim::draw2d_rect(cw - t, 0.0f, t, ch, c);
     if (!has_dir || side < -0.5f) grim::draw2d_rect(0.0f, 0.0f, t, ch, c);
+}
+
+// Screen covers that hiding the HUD does not remove (gameplay, MVP M6): the fog around a camera
+// inside a cloud, under the HUD, and a Blind's whiteout over everything.
+void draw_fog_cover(f32 cw, f32 ch) {
+    const f32 cover = view_fog_cover();
+    if (cover > 0.0f) grim::draw2d_rect(0.0f, 0.0f, cw, ch, rgba8(178, 178, 186, static_cast<u8>(cover * 248.0f)));
+}
+
+void draw_whiteout(const ClientFrame& frame, f32 cw, f32 ch) {
+    if (!frame.has_player || !frame.player.alive) return;
+    const f32 time = static_cast<f32>(frame.server_time / grim::kTickSeconds);
+    const f32 white = status_blind_whiteout(frame.player.status_end_tick, time);
+    if (white > 0.0f) grim::draw2d_rect(0.0f, 0.0f, cw, ch, rgba8(255, 255, 250, static_cast<u8>(white * 255.0f)));
 }
 
 void draw_vitals(const ClientFrame& frame, f32 ch) {
@@ -267,14 +283,14 @@ void draw_net(const HudNet& n, f32 ch) {
 
 grim::FontHandle hud_font_ui() { return hs().ui; }
 grim::FontHandle hud_font_big() { return hs().big; }
-void hud_text(grim::FontHandle font, f32 x, f32 y, std::string_view text, grim::Rgba8 color) {
-    grim::draw2d_text(font, x, y, text, color, 1.0f, grim::TEXT_COLOR_CODES | grim::TEXT_SHADOW);
+void hud_text(grim::FontHandle font, f32 x, f32 y, std::string_view text, grim::Rgba8 color, f32 scale) {
+    grim::draw2d_text(font, x, y, text, color, scale, grim::TEXT_COLOR_CODES | grim::TEXT_SHADOW);
 }
-void hud_text_right(grim::FontHandle font, f32 right, f32 y, std::string_view text, grim::Rgba8 color) {
-    text_right(font, right, y, text, color);
+void hud_text_right(grim::FontHandle font, f32 right, f32 y, std::string_view text, grim::Rgba8 color, f32 scale) {
+    text_right(font, right, y, text, color, scale);
 }
-void hud_text_center(grim::FontHandle font, f32 cx, f32 y, std::string_view text, grim::Rgba8 color) {
-    text_center(font, cx, y, text, color);
+void hud_text_center(grim::FontHandle font, f32 cx, f32 y, std::string_view text, grim::Rgba8 color, f32 scale) {
+    text_center(font, cx, y, text, color, scale);
 }
 void hud_bar(f32 x, f32 y, f32 w, f32 h, f32 frac, grim::Rgba8 fill) { bar(x, y, w, h, frac, fill); }
 grim::Rgba8 hud_team_color(u8 team) { return team_text_color(team); }
@@ -344,11 +360,18 @@ void hud_draw(const ClientFrame& frame, const HudNet& net, i32 width, i32 height
     s.damage_alpha = grim::max(0.0f, s.damage_alpha - dt * 1.5f);
     s.hit_alpha = grim::max(0.0f, s.hit_alpha - dt * 4.0f);
     s.center_time = grim::max(0.0f, s.center_time - dt);
-    if (!cl_drawhud.b() || width <= 0 || height <= 0) return;
-    grim::draw2d_set_canvas(kCanvasW, kCanvasH, grim::Draw2DMode::IntegerScaled);
+    if (width <= 0 || height <= 0) return;
+    const i32 k = hud_canvas_scale(width, height, cl_hud_scale.i());
+    grim::draw2d_set_canvas(width / k, height / k, grim::Draw2DMode::IntegerScaled);
     const grim::Vec2 canvas = grim::draw2d_canvas_size();
     const f32 cw = canvas.x;
     const f32 ch = canvas.y;
+    draw_fog_cover(cw, ch);
+    if (!cl_drawhud.b()) {
+        draw_whiteout(frame, cw, ch);
+        grim::draw2d_set_canvas_native();
+        return;
+    }
     const f32 cx = std::floor(cw * 0.5f) + 0.5f;
     const f32 cy = std::floor(ch * 0.5f) + 0.5f;
 
@@ -397,6 +420,7 @@ void hud_draw(const ClientFrame& frame, const HudNet& net, i32 width, i32 height
         grim::draw2d_text(s.ui, 6.0f, 4.0f, status_line, rgba8(255, 230, 160), 1.0f,
                           grim::TEXT_COLOR_CODES | grim::TEXT_SHADOW);
     }
+    draw_whiteout(frame, cw, ch);
     grim::draw2d_set_canvas_native();
 }
 
@@ -412,6 +436,20 @@ std::string_view cl_player_field(const ConfigStrings& cs, u32 slot, u32 index) {
     }
     const usize end = entry.find('\\');
     return end == std::string_view::npos ? entry : entry.substr(0, end);
+}
+
+u32 cl_player_field_u32(const ConfigStrings& cs, u32 slot, u32 index) {
+    u32 n = 0;
+    for (char c : cl_player_field(cs, slot, index)) {
+        if (c < '0' || c > '9') break;
+        n = n * 10u + static_cast<u32>(c - '0');
+    }
+    return n;
+}
+
+i32 hud_canvas_scale(i32 width, i32 height, i32 setting) {
+    const i32 fit = grim::max(1, grim::min(width / kCanvasW, height / kCanvasH));
+    return setting > 0 ? grim::min(setting, fit) : fit;
 }
 
 u8 cl_player_team(const ConfigStrings& cs, u32 slot) {

@@ -2,16 +2,18 @@
 // docs/design/sunder.md): match start, kits and the seed carrier, buying and
 // selling, kill rewards, plant, Seal with its checkpoint, damage interrupts,
 // the eruption, eliminations (same-tick deaths), seed drops, pick-ups and
-// returns, halftime and overtime. The pure rules tables are in
+// returns, halftime and overtime, radar spotting through fog. The pure rules tables are in
 // tests/unit/game/sunder_rules_test.cpp.
 #include <doctest.h>
 
 #include <cstdio>
 #include <string>
 
+#include "game/server/sv_combat.h"
 #include "game/server/sv_sunder.h"
 #include "game/server/sv_sunder_internal.h"
 #include "spell_test_util.h"
+#include "test_support.h"
 
 using namespace game;
 using stest::cmd;
@@ -19,17 +21,6 @@ using stest::MapBuilder;
 using stest::place;
 
 namespace {
-
-std::string read_text(const char* rel) {
-    std::string path = std::string(GRIM_SOURCE_DIR) + "/" + rel;
-    std::FILE* f = std::fopen(path.c_str(), "rb");
-    REQUIRE(f);
-    std::string out;
-    char buf[4096];
-    for (usize n; (n = std::fread(buf, 1, sizeof(buf), f)) > 0;) out.append(buf, n);
-    std::fclose(f);
-    return out;
-}
 
 constexpr f32 kNexusHalf = 256.0f;
 const Vec3 kNexusCentre(0, 0, 40);
@@ -78,7 +69,7 @@ SunderRules short_rules() {
 // Registers the spells and Sunder systems, loads items.gdf and a Sunder world.
 struct Sim {
     stest::SpellsOn spells;
-    std::string defs = read_text("content/defs/items.gdf");
+    std::string defs = grim_test::read_source_text("content/defs/items.gdf");
     ItemTable items;
     std::unique_ptr<GameWorld> w;
     u32 mode_counts[static_cast<u32>(ModeEventKind::Count)] = {};
@@ -261,20 +252,28 @@ TEST_CASE("sunder world: buying and selling are validated by the server") {
     Sim sim;
     sim.until(MatchPhase::FreezeTime);
     sim.step();
-    // Too expensive, the other side's item, not for sale (utilities need M6, melee, the seed).
+    // Too expensive, the other side's item, not for sale (melee, the seed).
     CHECK_FALSE(sim.buy(kCov0, "frostshard_staff"));
     CHECK(sim.last_refusal() == BuyRefusal::NoGold);
     CHECK_FALSE(sim.buy(kCov0, "gale_staff"));
     CHECK(sim.last_refusal() == BuyRefusal::WrongSide);
     CHECK_FALSE(sim.buy(kWar0, "hellfire_censer"));
     CHECK(sim.last_refusal() == BuyRefusal::WrongSide);
-    CHECK_FALSE(sim.buy(kCov0, "fog_scroll"));
-    CHECK(sim.last_refusal() == BuyRefusal::NotForSale);
     CHECK_FALSE(sim.buy(kCov0, "rift_seed"));
     CHECK(sim.last_refusal() == BuyRefusal::NotForSale);
     CHECK_FALSE(sim.buy(kCov0, "sealing_sigil"));
     CHECK(sim.last_refusal() == BuyRefusal::WrongSide);
     CHECK(sim.p(kCov0).gold == 800);
+
+    // A utility (M6): 300, max_carry 1, sold back for the full price.
+    REQUIRE(sim.buy(kCov0, "fog_scroll"));
+    CHECK(sim.p(kCov0).gold == 500);
+    CHECK(sim.w->find_inventory_item(kCov0, static_cast<u16>(sim.item("fog_scroll") - 1)) >= 0);
+    CHECK_FALSE(sim.buy(kCov0, "fog_scroll"));
+    CHECK(sim.last_refusal() == BuyRefusal::Full);
+    sim.w->player_action(kCov0, PlayerAction::Sell, sim.item("fog_scroll"));
+    CHECK(sim.p(kCov0).gold == 800);
+    CHECK(sim.w->find_inventory_item(kCov0, static_cast<u16>(sim.item("fog_scroll") - 1)) < 0);
 
     // A ward: 650, once.
     REQUIRE(sim.buy(kCov0, "ward"));
@@ -666,4 +665,28 @@ TEST_CASE(
     REQUIRE(sv_spell_world(*sim.w)->spells.item(fireball));
     CHECK(sv_spell_world(*sim.w)->spells.item(fireball)->cast[0].damage == doctest::Approx(65.0f));  // built-in
     sim.step(10);
+}
+
+TEST_CASE("sunder world: fog hides players from the radar's spotting") {
+    Sim sim;
+    sim.until_live();
+    sim.kill(kCov1);
+    sim.kill(kWar1);
+    place(*sim.w, kCov0, Vec3(-700, -600, 40));
+    place(*sim.w, kWar0, Vec3(0, -600, 40));
+    sim.set_cmd(kCov0, cmd(0.0f));
+    sim.set_cmd(kWar0, cmd(180.0f));
+    auto spotted_by_covenant = [&]() {
+        return (sim.w->entities().at(GameWorld::player_entity_index(kWar0)).mode_bits & kMbSpottedByCovenant) != 0;
+    };
+    sim.step(8);
+    REQUIRE(spotted_by_covenant());
+    // A fog cloud between them (MVP M6): the radar loses the Warden.
+    SpellWorld* sw = sv_spell_world(*sim.w);
+    REQUIRE(sw);
+    const ItemSpellDef* fog = sw->spells.item(sim.item("fog_scroll") - 1u);
+    REQUIRE(fog);
+    combat_go_off(*sw, kNullEntity, kNullEntity, *fog, Vec3(-350, -600, 0), Vec3(0, 0, 1));
+    sim.step(8);
+    CHECK_FALSE(spotted_by_covenant());
 }

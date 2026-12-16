@@ -1,0 +1,94 @@
+// Types shared by the Sunder bot brain and the director (docs/design/bots.md):
+// a bot's output, what a team knows, a bot's sight, a team's plan, the
+// read-only context a brain thinks with.
+#pragma once
+
+#include "game/server/bot_annotations.h"
+#include "game/server/bot_defs.h"
+#include "game/server/game_world.h"
+
+namespace game {
+
+class SpellTable;
+
+// What a utility is for the bots' rules (bot_utility.h utility_kind: from its definition).
+enum class UtilityKind : u8 { None = 0, Fog, Flash, Fire, Blast, Count };
+
+// What a bot does this tick.
+struct BotOutput {
+    UserCmd cmd{};
+    PlayerAction action = PlayerAction::None;  // a player action between ticks (buy, drop)
+    u16 action_arg = 0;
+    i8 blocked_by = -1;                     // a teammate it has been stuck behind for a second (asks it to step aside)
+    UtilityKind claim = UtilityKind::None;  // it starts a throw of this kind at claim_at (teammates leave it)
+    Vec3 claim_at;
+};
+
+// A teammate asked this bot to step aside (bots.md 5): until `until`, away from `from`.
+struct BotYield {
+    u32 until = 0;
+    Vec3 from;
+};
+
+// What a team knows about one enemy (bots.md 3).
+struct EnemyInfo {
+    Vec3 pos;              // last known feet position
+    u32 tick = 0;          // when it was last seen or heard (0 = never)
+    bool seen = false;     // the last report was a sighting (else a sound)
+    bool visible = false;  // a teammate sees it now
+};
+
+struct TeamKnowledge {
+    EnemyInfo enemy[kMaxPlayers];
+};
+
+// One bot's sight (refreshed at 10 Hz).
+struct BotSight {
+    bool visible[kMaxPlayers] = {};
+    u32 first_seen[kMaxPlayers] = {};  // tick the current sighting began
+};
+
+enum class BotEconomy : u8 { Pistol, Eco, Force, Full };
+enum class BotStyle : u8 { Default, Rush };
+const char* bot_economy_name(BotEconomy e);
+
+// A team's plan for one round (bots.md 4).
+struct TeamPlan {
+    u16 round = 0xFFFF;  // round number the plan was made for
+    BotEconomy economy = BotEconomy::Pistol;
+    // Covenant.
+    char site = 'A';
+    BotStyle style = BotStyle::Default;
+    u32 execute_tick = 0;  // default style: the team moves onto the site from this tick
+    // Wardens: the site each slot holds ('A', 'B', or 'M' for the rotator) and which hold.
+    char hold_site[kMaxPlayers] = {};
+    u8 hold_index[kMaxPlayers] = {};
+    char rotate_to = 0;  // a site the Wardens rotate to (enemies seen there), 0 = none
+    // Throws teammates have started, per UtilityKind: where, and until when the claim holds.
+    Vec3 claim_at[static_cast<u32>(UtilityKind::Count)];
+    u32 claim_until[static_cast<u32>(UtilityKind::Count)] = {};
+};
+
+// Per-bot statistics for tests and the headless matches.
+struct BotRunStats {
+    u32 max_stuck_ticks = 0;  // longest time wanting to move without moving
+    u32 stuck_reports = 0;    // times it was stuck for 10 s
+    u32 casts = 0;
+    u32 buys = 0;
+    u32 plants_started = 0;
+    u32 seals_started = 0;
+};
+
+// Read-only view a brain thinks with.
+struct BotContext {
+    const GameWorld& world;
+    const BotAnnotations& ann;
+    const BotDefs& defs;
+    const SpellTable* spells;  // nullptr: no spell system
+    const TeamPlan& plan;
+    const TeamKnowledge& know;
+    const BotSight& sight;
+    const BotYield& yield;
+};
+
+}  // namespace game

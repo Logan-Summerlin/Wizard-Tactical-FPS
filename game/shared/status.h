@@ -12,7 +12,8 @@
 // | Chill  | speed x (1 - kChillSlow) | refreshes (stacks not modelled yet) |
 // | Rime   | speed x (1 - kRimeSlow)  | refreshes |
 // | Shock  | aim punch: the view and casts flinch up by up to kShockFlinchDegrees, fading over kShockFlinchTicks | refreshes |
-// | Marked, Blind, Revealed | timers only (later phases) | refreshes |
+// | Blind  | whiteout on the client, fading over the last kBlindFadeSeconds (Sunburst Rune, M6) | max of the expiries |
+// | Marked, Revealed | timers only (later phases) | refreshes |
 #pragma once
 
 #include <string_view>
@@ -28,6 +29,11 @@ inline constexpr f32 kChillSlow = 0.20f;          // -20 % speed
 inline constexpr f32 kRimeSlow = 0.45f;           // -45 % speed inside a Rime field
 inline constexpr f32 kShockFlinchDegrees = 2.0f;  // aim punch upward at the hit
 inline constexpr u32 kShockFlinchTicks = 8;       // fades linearly over this many ticks
+inline constexpr f32 kBlindFadeSeconds = 1.0f;    // a Blind's whiteout fades out over its last second
+
+// Strength 0..1 of a Blind's whiteout at `time` (in ticks, fractional for the client's frame):
+// 1 until the last kBlindFadeSeconds, then fading linearly to 0 at the expiry.
+f32 status_blind_whiteout(const u32* end_ticks, f32 time);
 
 const char* status_name(u32 status);
 // -1 when unknown.

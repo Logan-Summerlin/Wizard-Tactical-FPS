@@ -78,7 +78,7 @@ const char* unavailable(const ClientFrame& f, const ItemDef& def, u32 id) {
     if (!(def.sides & side)) return "other side";
     if (def.slot != ItemSlot::Equipment) {
         const ItemSpellDef* spell = cl_spells(*f.items).item(id);
-        if (spell && !cast_delivery_executable(spell->cast[0].delivery)) return "not yet";
+        if (spell && !cast_executable(spell->cast[0])) return "not yet";
     }
     if (def.slot == ItemSlot::Equipment && def.seal_time > 0.0f && (p.mode_flags & kModeHasSigil)) return "owned";
     if (p.gold < def.cost && !(def.ward_hood && p.ward >= 100 && !p.has_hood && p.gold >= def.upgrade_cost)) {

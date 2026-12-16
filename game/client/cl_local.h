@@ -1,6 +1,7 @@
 // Internal interfaces between the game client's files (cl_main.cpp,
 // cl_view.cpp, cl_hud.cpp, cl_hud_sunder.cpp, cl_radar.cpp, cl_buymenu.cpp,
-// cl_defs.cpp, cl_demo.cpp). Not used outside game/client.
+// cl_crosshair.cpp, cl_defs.cpp, cl_demo.cpp; the menus have cl_menu.h).
+// Not used outside game/client and its tests.
 //
 // A ClientFrame is what one rendered frame shows, independent of where it
 // came from: the NetClient (live game, listen or remote) or a demo playback
@@ -74,6 +75,8 @@ void view_play_events(const ClientFrame& frame, const grim::RenderView& view);
 // Records the entity models, brush mover transforms, projectile effects and
 // the viewmodel; advances effects (fx_update) and the audio listener.
 void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32 dt);
+// 0..1: how far the last drawn view is inside a fog cloud (the HUD covers the screen with fog).
+f32 view_fog_cover();
 
 // ---- cl_hud.cpp: 2D -----------------------------------------------------------------------------
 
@@ -92,12 +95,14 @@ struct HudNet {
 };
 
 void hud_init(grim::FontHandle ui_font, grim::FontHandle hud_font);
-// Drawing helpers shared by the HUD files (canvas units, shadowed text with colour codes).
+// Drawing helpers shared by the HUD and menu files (canvas units, shadowed
+// text with colour codes; `scale` multiplies the font's size).
 grim::FontHandle hud_font_ui();
 grim::FontHandle hud_font_big();
-void hud_text(grim::FontHandle font, f32 x, f32 y, std::string_view text, grim::Rgba8 color);
-void hud_text_right(grim::FontHandle font, f32 right, f32 y, std::string_view text, grim::Rgba8 color);
-void hud_text_center(grim::FontHandle font, f32 cx, f32 y, std::string_view text, grim::Rgba8 color);
+void hud_text(grim::FontHandle font, f32 x, f32 y, std::string_view text, grim::Rgba8 color, f32 scale = 1.0f);
+void hud_text_right(grim::FontHandle font, f32 right, f32 y, std::string_view text, grim::Rgba8 color,
+                    f32 scale = 1.0f);
+void hud_text_center(grim::FontHandle font, f32 cx, f32 y, std::string_view text, grim::Rgba8 color, f32 scale = 1.0f);
 void hud_bar(f32 x, f32 y, f32 w, f32 h, f32 frac, grim::Rgba8 fill);
 grim::Rgba8 hud_team_color(u8 team);
 void hud_reset();
@@ -126,6 +131,30 @@ std::string_view cl_player_name(const ConfigStrings& cs, u32 slot);
 // 0 = name, 1 = team, ... ("" when missing).
 std::string_view cl_player_field(const ConfigStrings& cs, u32 slot, u32 index);
 u8 cl_player_team(const ConfigStrings& cs, u32 slot);
+// A numeric field of a player config string (the leading digits; 0 when missing).
+u32 cl_player_field_u32(const ConfigStrings& cs, u32 slot, u32 index);
+
+// ---- cl_crosshair.cpp: the crosshair (cl_crosshair_* cvars) ------------------------------------
+
+inline constexpr u8 kCrosshairCross = 0;
+inline constexpr u8 kCrosshairCrossDot = 1;
+inline constexpr u8 kCrosshairDot = 2;
+inline constexpr u8 kCrosshairT = 3;  // no top arm
+
+struct Crosshair {
+    u8 style = kCrosshairCross;
+    f32 size = 4.0f;  // arm length, canvas units
+    f32 gap = 2.0f;   // from the centre to the arms
+    f32 thickness = 1.0f;
+    grim::Rgba8 color = grim::rgba8(120, 255, 140, 230);
+    bool outline = false;
+};
+// The crosshair the cvars describe now.
+Crosshair crosshair_from_cvars();
+// "r g b" or "r g b a" (0..255 each; alpha defaults to 230); false when malformed.
+bool crosshair_parse_color(std::string_view text, grim::Rgba8* out);
+// Draws `c` centred on (cx, cy), canvas units.
+void crosshair_draw(const Crosshair& c, f32 cx, f32 cy);
 
 // ---- cl_hud_sunder.cpp: HUD v1 of Sunder (PROJECT_PLAN 13.1) ------------------------------------
 

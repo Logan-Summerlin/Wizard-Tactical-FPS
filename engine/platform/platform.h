@@ -104,6 +104,16 @@ bool window_is_minimized();
 bool window_set_mode(WindowMode mode, i32 width, i32 height);
 bool window_has_focus();
 
+// The sizes of the exclusive fullscreen modes of the window's display (the
+// primary display before a window exists), smallest first, each size once
+// (refresh rates and pixel densities folded). Writes at most `capacity` and
+// returns how many were written; 0 when SDL reports no display.
+struct DisplaySize {
+    i32 width = 0;
+    i32 height = 0;
+};
+u32 display_mode_sizes(DisplaySize* out, u32 capacity);
+
 // MSAA sample count of the window's default framebuffer (GL) or the value
 // requested at creation (D3D11, where the renderer owns the MSAA target).
 // 1 when MSAA is off.
@@ -178,6 +188,10 @@ bool key_is_down(Key key);
 // Relative mode hides and confines the cursor and reports raw deltas.
 void set_relative_mouse(bool enabled);
 bool relative_mouse();
+// Relative motion as raw device counts (true, the default) or with the
+// system's pointer speed and acceleration applied (false). Applies at once
+// and may be called before platform_init().
+void set_relative_mouse_raw(bool raw);
 
 // Text events are produced only between start and stop (the console and chat
 // fields turn it on; gameplay keeps it off so IMEs stay out of the way).

@@ -1,12 +1,15 @@
 // `grimc info` and `grimc validate` for .gbsp files.
 //
 // validate loads the file with grim::BspMap (full structural validation) and
-// checks PROJECT_PLAN budgets (§3.3, §14.1): map data <= 48 MB, lightmap
-// pages <= 8, entities <= 512; the minimum light floor (§14.3: luxels of
-// drawn, lit, non-sky, non-liquid faces at nominal style brightness below
-// 12% of 1.0, i.e. byte < 15.36); and that every spawn point is in an open
-// (non-solid) leaf. With a schema (--schema), the entities must also pass the
-// entity schema (entity_check.h): errors are hard failures, warnings notes.
+// checks the project's budget profile (`--project game.gdf`; without one the
+// defaults below, which are SPELLSTRIKE's min_spec_720p): map data, lightmap
+// pages, entities, and the light floor (luxels of drawn, lit, non-sky,
+// non-liquid faces at nominal style brightness below 12% of 1.0, i.e. byte <
+// 15.36). With a schema (--schema), the entities must pass the entity schema
+// (entity_check.h; errors are hard failures, warnings notes) and every point
+// of a `role spawn_point` class must stand in an open (non-solid) leaf. When
+// the manifest has a `nav` block, the map must carry a navmesh that loads,
+// and every spawn point must be on it and reach every other one.
 // Exit status 1 on any hard failure.
 #pragma once
 
@@ -25,9 +28,11 @@ struct ValidateOptions {
     u64 max_map_bytes = 48ull * 1024 * 1024;
     u32 max_lightmap_pages = 8;
     u32 max_entities = 512;
-    double light_floor = 0.12 * 128.0;  // lightmap byte value
-    double max_dark_percent = 1.0;      // hard failure above this share of dark luxels
-    std::string schema_path;            // entity schema to check the entities against ("" = skip)
+    double light_floor = 0.12 * 128.0;       // lightmap byte value
+    double max_dark_percent = 1.0;           // hard failure above this share of dark luxels
+    std::string schema_path;                 // entity schema to check the entities against ("" = skip)
+    std::vector<std::string> spawn_classes;  // classes checked as spawn points (the schema's roles)
+    bool require_navmesh = false;            // the project bakes navmeshes (manifest `nav` block)
 };
 
 struct GbspReport {
@@ -44,6 +49,7 @@ struct GbspReport {
     double dark_percent = 0;
     double min_luxel = 0, mean_luxel = 0;
     u32 spawns = 0, spawns_in_solid = 0;
+    u32 nav_polys = 0, nav_reachable_polys = 0, spawns_off_nav = 0, spawns_unconnected = 0;
     double spawn_visible_percent = 100.0;  // average PVS share visible from spawn clusters
     std::vector<std::string> failures;     // hard failures (validate)
     std::vector<std::string> notes;

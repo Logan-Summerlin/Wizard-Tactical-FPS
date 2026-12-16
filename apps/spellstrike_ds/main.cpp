@@ -3,7 +3,8 @@
 //
 //   spellstrike_ds [-basedir <dir>] [-userdir <dir>] [-content <dir>] [-dev]
 //                  [-port N] [-ip <address>] [-nonet]
-//                  [-ticks N] [-fast] [-stats N] [-log <file>] [+exec server.cfg] [+map ashford_gb] [+<command> ...]
+//                  [-ticks N] [-matches N] [-fast] [-stats N] [-log <file>] [+exec server.cfg] [+map ashford_gb]
+//                  [+<command> ...]
 //
 //   -basedir   game directory (default <exe_dir>/base, else <exe_dir>/../base)
 //   -userdir   per-user directory for demos/logs (default: game.gdf user_dir under
@@ -14,6 +15,8 @@
 //   -ip        interface to bind (default every interface; e.g. 127.0.0.1)
 //   -nonet     no networking (offline simulation, demo generation)
 //   -ticks N   run N server ticks (loop iterations), then quit (tests, CI)
+//   -matches N quit once N Sunder matches have ended (headless bot matches,
+//              tools/ci/bot_matches.py; with -ticks, whichever comes first)
 //   -fast      run ticks back to back without real-time pacing (headless demo generation)
 //   -stats N   every N seconds log one "ds: stats:" line (key=value: tick time, allocating
 //              ticks, tracked heap and resident memory of the interval; tools/ci/soak.py)
@@ -69,7 +72,8 @@ grim::ConCommand g_exit_cmd("exit", cmd_quit, "Stops the server");
 void print_usage() {
     std::printf(
         "usage: spellstrike_ds [-basedir <dir>] [-userdir <dir>] [-content <dir>] [-dev] [-port N] [-ip <addr>]\n"
-        "                      [-nonet] [-ticks N] [-fast] [-stats N] [-log <file>] [+exec server.cfg] [+map <name>]\n"
+        "                      [-nonet] [-ticks N] [-matches N] [-fast] [-stats N] [-log <file>] [+exec server.cfg]\n"
+        "                      [+map <name>]\n"
         "                      [+<command> ...]\n");
 }
 
@@ -289,6 +293,15 @@ void wait_for_next_tick(grim::TickPacer* pacer, grim::u64* behind_warnings) {
 // buffer, one server tick when a map is loaded, then the wait for the next
 // tick boundary. Returns when the server is asked to quit or after -ticks N
 // iterations.
+// True once `limit` Sunder matches have ended (counts entries into MatchEnd).
+bool matches_done(grim::i32 limit, grim::i32* ended, bool* in_match_end) {
+    if (limit <= 0 || !game::sv_running()) return false;
+    const bool end = game::sv_world()->sunder().phase == game::MatchPhase::MatchEnd;
+    if (end && !*in_match_end) ++*ended;
+    *in_match_end = end;
+    return *ended >= limit;
+}
+
 void run_server_loop(const Network& network, grim::i32 tick_limit, bool fast, TickStats* ticks) {
     // Periodic stats (-stats N seconds): one key=value line per interval.
     const grim::i32 stats_seconds = grim::cmdline_int("-stats", 0);
@@ -300,6 +313,9 @@ void run_server_loop(const Network& network, grim::i32 tick_limit, bool fast, Ti
     pacer.start(grim::time_seconds());
     grim::u64 iterations = 0;
     grim::u64 behind_warnings = 0;
+    const grim::i32 match_limit = grim::cmdline_int("-matches", 0);
+    grim::i32 matches_ended = 0;
+    bool in_match_end = false;
     while (!g_quit && !ds::quit_requested()) {
         read_console_lines();
         grim::cbuf_execute();
@@ -313,6 +329,10 @@ void run_server_loop(const Network& network, grim::i32 tick_limit, bool fast, Ti
         ++iterations;
         if (stats.stats_every && iterations % stats.stats_every == 0) log_interval_stats(&stats, *ticks, pacer);
         if (tick_limit > 0 && iterations >= static_cast<grim::u64>(tick_limit)) break;
+        if (matches_done(match_limit, &matches_ended, &in_match_end)) {
+            grim::log_info("ds: %d match(es) ended, quitting (-matches)", matches_ended);
+            break;
+        }
         if (fast) continue;
         wait_for_next_tick(&pacer, &behind_warnings);
     }

@@ -69,6 +69,11 @@ grim::Status GameWorld::load_map_from_memory(grim::Span<const u8> gbsp, std::str
 grim::Status GameWorld::finish_load(const GameWorldConfig& config) {
     GRIM_TRY(build_world_collision(bsp_, collision_));
     GRIM_TRY(map_entities_.parse(bsp_.entities_text()));
+    // The navmesh is for bots and minions only: a bad one costs them their paths, not the map.
+    if (grim::Status st = nav_.load(bsp_.lump_bytes(grim::gbsp::kLumpNavMesh)); !st) {
+        grim::log_warn("game: %.*s: %s (bots have no paths)", static_cast<int>(map_name_.size()), map_name_.data(),
+                       st.error().message);
+    }
     items_ = config.items ? config.items : &builtin_items_;
     buy_menu_ = config.buy_menu;
     if (config.surfaces) {
@@ -108,6 +113,7 @@ void GameWorld::unload() {
     loaded_ = false;
     collision_.clear();
     map_entities_.clear();
+    nav_.unload();
     bsp_.unload();
     brush_surfaces_.reset();
     model_entity_.reset();

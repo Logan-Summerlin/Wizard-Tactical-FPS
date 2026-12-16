@@ -90,6 +90,30 @@ struct BurnState {
     f32 ward_pen = 0.0f;
 };
 
+// ProjectileComponent::flags bit of a thrown item (bit 0 is the cast index). Its user[] words:
+// [0] the tick it goes off, [1] bounces, [2] 1 while at rest.
+inline constexpr u32 kProjectileThrown = 1u << 4;
+
+// An area field (fog, fire pool; docs/design/utilities.md 3). One AreaField entity each.
+inline constexpr u32 kMaxFields = 32;
+inline constexpr u32 kFieldDamageInterval = 16;  // ticks between field damage applications (0.25 s)
+struct FieldState {
+    EntityHandle entity;  // invalid: a free slot
+    EntityHandle owner;   // the thrower (kill credit)
+    Vec3 center;          // fog: the cloud's centre; fire: the pool on the floor
+    f32 radius = 0.0f;
+    f32 dps = 0.0f;
+    f32 touch_seconds = 0.0f;
+    u32 end_tick = 0;
+    u32 parted_until = 0;  // fog: blocks no sight before this tick (Thunder)
+    u32 next_damage_tick = 0;
+    u16 item = 0;         // ItemTable id + 1
+    u8 tag = 0;           // FieldTag
+    u8 extinguishes = 0;  // FieldTag mask of fields it puts out
+    u8 touch_status = 0;
+    bool blocks_vision = false;
+};
+
 struct SpellWorld {
     GameWorld* world = nullptr;
     SpellTable spells;
@@ -100,9 +124,16 @@ struct SpellWorld {
     ServerSpellTraceWorld trace;
     bool live_dirty = true;  // the live character table must be rebuilt
     BurnState burns[kMaxEntities];
+    FieldState fields[kMaxFields];
     CombatSettings settings;
     CombatStats stats;
 };
+
+// Event helpers shared by the combat code (sv_combat.cpp, sv_thrown.cpp).
+GameEvent* combat_spell_event(GameWorld& w, u8 kind, bool alt, EntityHandle entity, u16 item_id);
+void combat_fx_event(GameWorld& w, EntityHandle source, u16 fx, Vec3 pos, Vec3 dir, f32 scale);
+// flags 1 = the distant layer (played beyond the near sound's audible range).
+void combat_sound_event(GameWorld& w, EntityHandle source, u16 sound, Vec3 pos, u8 flags = 0);
 
 // Executes the shots of one spell_step result for the player in `slot`.
 void combat_execute_cast(SpellWorld& sw, u32 slot, const UserCmd& cmd, const SpellStepResult& step);
@@ -113,6 +144,29 @@ void combat_run_statuses(SpellWorld& sw);
 // Records this tick's lag compensation frame (time stamp world.tick() + 1).
 void combat_record_history(SpellWorld& sw);
 
+// Thrown items (sv_thrown.cpp; docs/design/utilities.md): spawns one from a Thrown shot, moves
+// one (entity index `index`) a tick: bounces, rest, its fuse; it goes off with its field, flash or
+// blast.
+void combat_spawn_thrown(SpellWorld& sw, EntityHandle caster, const ItemSpellDef& def, const SpellShot& shot);
+void combat_run_thrown(SpellWorld& sw, u32 index);
+// A Thrown item of `def` goes off at `at` on a surface of normal `normal`: its field, its flash,
+// its blast (parting fog), then the explosion's events and breakables. `inflictor` is the
+// thrown entity (kNullEntity for none).
+void combat_go_off(SpellWorld& sw, EntityHandle owner, EntityHandle inflictor, const ItemSpellDef& def, Vec3 at,
+                   Vec3 normal);
+// Fields for the current tick: fire damage and statuses, parted fog, expiry.
+void combat_run_fields(SpellWorld& sw);
+// Whether fog (a field that blocks vision and is not parted) hides `b` from `a`: the segment runs
+// at least kFogBlockLength through a cloud.
+inline constexpr f32 kFogBlockLength = 48.0f;
+bool combat_vision_blocked(const SpellWorld& sw, Vec3 a, Vec3 b);
+// The fog field containing `p` (nullptr when none).
+const FieldState* combat_fog_at(const SpellWorld& sw, Vec3 p);
+
+// Applies one status to `target` (players: status_end_tick; burns: SpellWorld::burns) and emits
+// a Status event.
+void combat_apply_status(SpellWorld& sw, EntityHandle target, EntityHandle attacker, const ItemSpellDef& def, u8 status,
+                         f32 seconds, f32 ward_pen);
 // Applies a cast's on_hit statuses to `target` (players: status_end_tick;
 // burns: SpellWorld::burns) and emits Status events.
 void combat_apply_statuses(SpellWorld& sw, EntityHandle target, EntityHandle attacker, const ItemSpellDef& def,

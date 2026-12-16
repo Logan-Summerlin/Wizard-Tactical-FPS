@@ -1,4 +1,4 @@
-// .gbsp: Grimoire compiled map format, version 1.
+// .gbsp: Grimoire compiled map format, version 2 (version 1 had no NavMesh lump).
 //
 // Produced by `grimc` (Phase 1: converted from ericw-tools BSP2 + BSPX output;
 // Phase 3: native compiler). Consumed by engine/bsp (render, collision,
@@ -17,7 +17,7 @@
 namespace grim::gbsp {
 
 constexpr uint32_t kMagic = 0x50534247u;  // "GBSP"
-constexpr uint32_t kVersion = 1;
+constexpr uint32_t kVersion = 2;
 constexpr uint32_t kNone = 0xFFFFFFFFu;
 
 enum LumpId : uint32_t {
@@ -39,6 +39,7 @@ enum LumpId : uint32_t {
     kLumpLightmapPages,  // LightmapPage[]
     kLumpLightmaps,      // uint8_t[]: RGB luxel samples, see Face::lm_offset
     kLumpLightGrid,      // LightGridHeader followed by LightGridCell[dims.x * dims.y * dims.z]
+    kLumpNavMesh,        // NavMeshHeader followed by one Detour tile (engine/nav); empty = no navmesh
     kLumpCount
 };
 
@@ -262,5 +263,32 @@ struct LightGridCell {
     uint8_t dir_lon;
 };
 static_assert(sizeof(LightGridCell) == 8, "gbsp::LightGridCell layout");
+
+// --- Navigation -----------------------------------------------------------
+
+// The NavMesh lump: this header, then `data_size` bytes of one Detour
+// navigation tile (dtCreateNavMeshData output, Recast/Detour 1.6 layout, in
+// Detour's Y-up axes: detour (x, y, z) = world (x, z, -y)). grimc bakes it
+// from the collision brushes with the agent of the project manifest
+// (docs/design/nav.md); engine/nav validates every count and index before
+// Detour sees the tile. The agent values are world units and degrees.
+constexpr uint32_t kNavMagic = 0x56414E47u;  // "GNAV"
+constexpr uint32_t kNavVersion = 1;
+
+struct NavMeshHeader {
+    uint32_t magic;    // kNavMagic
+    uint32_t version;  // kNavVersion
+    uint32_t data_size;
+    uint32_t poly_count;    // polygons in the tile (informational, checked against the tile)
+    float agent_radius;     // the navmesh keeps this far from walls
+    float agent_height;     // headroom it needs
+    float agent_climb;      // highest step it walks up
+    float agent_max_slope;  // steepest walkable floor (degrees)
+    float cell_size;        // voxel size of the bake (horizontal)
+    float cell_height;      // voxel size of the bake (vertical)
+    float bounds_min[3];    // world bounds of the walkable surface
+    float bounds_max[3];
+};
+static_assert(sizeof(NavMeshHeader) == 64, "gbsp::NavMeshHeader layout");
 
 }  // namespace grim::gbsp

@@ -107,6 +107,11 @@ f32 spell_draw_power(const DrawDef& draw, u32 held_ticks) {
     return static_cast<f32>(held_ticks - min_ticks) / static_cast<f32>(full_ticks - min_ticks);
 }
 
+ThrowStrength spell_throw_strength(bool primary, bool alt) {
+    if (primary && alt) return ThrowStrength::Medium;
+    return alt ? ThrowStrength::Short : ThrowStrength::Long;
+}
+
 f32 spell_zoom_factor(const ItemSpellDef& def, u8 zoom) {
     const ZoomDef& z = def.cast[1].zoom;
     if (zoom == 0 || zoom > z.count) return 1.0f;
@@ -338,7 +343,7 @@ void step_charge_up(CastStep& step, ShotSource& src, u32 k) {
     PlayerSpellState& st = step.st;
     SpellStepResult* out = step.out;
     const CastDef& cd = step.def->cast[k];
-    if (!cd.defined || !spell_cast_is_charged(cd) || !cast_delivery_executable(cd.delivery)) return;
+    if (!cd.defined || !spell_cast_is_charged(cd) || !cast_executable(cd)) return;
     const bool down = k ? step.a_down : step.p_down;
     const bool this_cast = ((st.flags & kSpellFlagLastAlt) != 0) == (k == 1);
     // A draw casts from its minimum draw on; a charge-up only when fully charged.
@@ -413,7 +418,9 @@ void cast_from_trigger(CastStep& step, ShotSource& src, u32 k, bool edge) {
 void pull_trigger(CastStep& step, ShotSource& src) {
     for (u32 k = 0; k < 2; ++k) {
         const CastDef& cd = step.def->cast[k];
-        if (!cd.defined || !cast_delivery_executable(cd.delivery) || spell_cast_is_charged(cd)) continue;
+        if (!cd.defined || !cast_executable(cd) || spell_cast_is_charged(cd) || cd.delivery == CastDelivery::Thrown) {
+            continue;
+        }
         const bool down = k ? step.a_down : step.p_down;
         const bool edge = k ? step.a_edge : step.p_edge;
         if (!down) continue;
@@ -421,6 +428,31 @@ void pull_trigger(CastStep& step, ShotSource& src) {
         cast_from_trigger(step, src, k, edge);
         break;  // one trigger per command
     }
+}
+
+// A thrown item (MVP M6; docs/design/utilities.md 2): holding the primary, the alt or both
+// winds up (charge_start_tick); letting go of every button throws the item with the strength of
+// the buttons the previous command held: the primary alone long, the alt alone short, both
+// medium. The shot's power is the strength's speed factor.
+void step_throw(CastStep& step, ShotSource& src) {
+    PlayerSpellState& st = step.st;
+    const CastDef& cd = step.def->cast[0];
+    if (!cast_executable(cd)) return;
+    if (step.p_down || step.a_down) {
+        if (st.charge_start_tick == 0 && st.next_cast_tick < step.tick_end && step.out->casts == 0) {
+            st.charge_start_tick = step.tick + 1;
+            step.out->events |= kStepChargeStart;
+        }
+        return;
+    }
+    if (st.charge_start_tick == 0) return;
+    st.charge_start_tick = 0;
+    const bool was_primary = (st.flags & kSpellFlagPrimaryDown) != 0;
+    const bool was_alt = (st.flags & kSpellFlagAltDown) != 0;
+    step.power = cd.thrown.strength[static_cast<u32>(spell_throw_strength(was_primary, was_alt))];
+    do_cast(step, src, 0, step.now, true);
+    step.power = 1.0f;
+    st.next_cast_tick = step.now + interval_subticks(cd.interval);
 }
 
 // Casting with a deployed item: a running burst, charge-up casts and the triggers, then the
@@ -433,6 +465,11 @@ void step_casts(CastStep& step) {
                    .flinch = status_flinch_pitch(step.caster.status_end_tick, step.tick),
                    .eye = spell_eye(step.caster.pm)};
 
+    // Thrown items wind up and throw on release; nothing else applies to them.
+    if (step.def->cast[0].delivery == CastDelivery::Thrown) {
+        step_throw(step, src);
+        return;
+    }
     // 3. A running burst.
     continue_burst(step, src);
     // 4. Charge-up casts (hold, release to cast: Greater Fireball).

@@ -10,19 +10,25 @@ Steps (each a separate process with a fresh user directory under --out):
   benchmap   client -gfxdebug -gfxstrict -benchmap <map> -benchseconds N:
              exit 0, no ERROR / FATAL line, 0 graphics validation errors, no
              missing asset, benchmarks/<map>.json with frames > 0.
-  playtest   client with no scripted arguments (only -userdir, window size,
-             -gfxdebug -gfxstrict, -benchframes N): the no-argument start, so
-             base/playtest.cfg loads its map and adds its bots. Same checks as
-             benchmap, plus "map: <map> ready", one "bot_add:" line per
-             bot_add of playtest.cfg and the client's "connected to" line.
-  server     spellstrike_ds -nonet -ticks <64 * --server-seconds> +exec
-             playtest.cfg: the shipped map with the shipped bots for N seconds
-             in real time: exit 0, no error line, every bot added, the
-             "ds: <ticks> ticks on <map>" summary.
+  menu       client with no scripted arguments (only -userdir, window size,
+             -gfxdebug -gfxstrict, -benchframes N): the no-argument start opens
+             the main menu ("menu: main") and loads no map. Same checks as
+             benchmap.
+  playtest   client with the console commands of the menu's Play Offline
+             (+mp_mode sunder +mp_maxrounds 16 +mp_bots 1 +map <map>) for N
+             frames: same checks as benchmap, plus "map: <map> ready", the
+             client's "connected to" line and nine "bot_add:" lines (both
+             teams of mp_team_size 5 filled around the player).
+  server     spellstrike_ds -nonet -ticks <64 * --server-seconds> with the same
+             commands: the map with ten bots for N seconds in real time: exit 0,
+             no error line, every bot added, the "ds: <ticks> ticks on <map>"
+             summary.
+
+<map> is the Play Offline map: ui_offline_map in the package's base/default.cfg.
 
 Usage:
     xvfb-run -a -s "-screen 0 1280x720x24" python3 tools/ci/package_smoke.py --package dist/SPELLSTRIKE \\
-        [--build-id m1-20261215-ab12cd3] [--steps version,benchmap,playtest,server] [--json out.json]
+        [--build-id m1-20261215-ab12cd3] [--steps version,benchmap,menu,playtest,server] [--json out.json]
 
 Options:
   --package DIR        the extracted SPELLSTRIKE folder
@@ -30,7 +36,7 @@ Options:
   --steps LIST         steps to run (default all; e.g. version,server on a
                        machine without a graphics device)
   --bench-seconds N    benchmap seconds (default 10)
-  --playtest-frames N  frames of the playtest step after 30 warm-up frames (default 1800)
+  --playtest-frames N  frames of the menu and playtest steps after 30 warm-up frames (default 1800)
   --server-seconds N   dedicated server run (default 60)
   --timeout S          per process (default 300)
   --out DIR            output directory (default <package>/../package_smoke)
@@ -53,12 +59,15 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from smoke import error_lines, gfx_errors, missing_assets, run  # noqa: E402  (path set up above)
+from package import offline_map  # noqa: E402  (path set up above)
+from smoke import error_lines, gfx_errors, missing_assets, run  # noqa: E402
 
 TOOL = "package_smoke"
-STEPS = ("version", "benchmap", "playtest", "server")
+STEPS = ("version", "benchmap", "menu", "playtest", "server")
 TICK_RATE = 64
+TEAM_SIZE = 5  # mp_team_size: mp_bots fills both teams to it
 
 
 class InfraError(Exception):
@@ -72,16 +81,20 @@ def executable(package: Path, names: tuple[str, ...]) -> Path:
     raise InfraError(f"none of {', '.join(names)} in {package}")
 
 
-def playtest_config(package: Path) -> tuple[str, int]:
-    """(map, number of bot_add lines) of base/playtest.cfg."""
-    cfg = package / "base" / "playtest.cfg"
+def package_map(package: Path) -> str:
+    """The Play Offline map of the package (base/default.cfg)."""
+    cfg = package / "base" / "default.cfg"
     if not cfg.is_file():
         raise InfraError(f"{cfg} not found: not a playtest package (tools/package.py)")
-    text = cfg.read_text(encoding="utf-8")
-    m = re.search(r"^\s*map\s+(\S+)", text, re.M)
-    if not m:
-        raise InfraError(f"{cfg} loads no map")
-    return m.group(1), len(re.findall(r"^\s*bot_add\b", text, re.M))
+    name = offline_map(cfg)
+    if not name:
+        raise InfraError(f"{cfg} sets no ui_offline_map")
+    return name
+
+
+def offline_commands(map_name: str) -> list[str]:
+    """What the menu's Start runs (game/client/cl_menu.cpp, offline_start_commands), as +commands."""
+    return ["+mp_mode", "sunder", "+mp_maxrounds", "16", "+mp_bots", "1", "+map", map_name]
 
 
 def check_process(name: str, p: Any, findings: list[str]) -> None:
@@ -108,20 +121,36 @@ def client_args(user: Path) -> list[str]:
             "-gfxstrict"]
 
 
+def step_argv(step: str, ctx: dict[str, Any], user: Path) -> list[str]:
+    client = [str(ctx["client"]), *client_args(user)]
+    if step == "version":
+        return [str(ctx["client"]), "-nomessagebox", "-version"]
+    if step == "benchmap":
+        return [*client, "-benchmap", ctx["map"], "-benchseconds", str(ctx["bench_seconds"])]
+    if step == "menu":
+        return [*client, "-benchframes", str(ctx["playtest_frames"])]
+    if step == "playtest":
+        return [*client, "-benchframes", str(ctx["playtest_frames"]), *offline_commands(ctx["map"])]
+    ticks = TICK_RATE * ctx["server_seconds"]
+    return [str(ctx["server"]), "-nonet", "-userdir", str(user), "-ticks", str(ticks), *offline_commands(ctx["map"])]
+
+
+def check_match(step: str, log: str, map_name: str, findings: list[str]) -> None:
+    """The offline match: the map, and both teams filled with bots around the human (if any)."""
+    want = 2 * TEAM_SIZE - (1 if step == "playtest" else 0)
+    added = len(re.findall(r"^bot_add: ", log, re.M))
+    if added != want:
+        findings.append(f"{step}: {added} bot(s) added, expected {want}")
+    if not re.search(rf"map: {re.escape(map_name)} ready", log):
+        findings.append(f"{step}: map {map_name} was not loaded")
+
+
 def run_step(step: str, ctx: dict[str, Any], findings: list[str]) -> dict[str, Any]:
     d = ctx["out"] / step
     user = d / "user"
     user.mkdir(parents=True)
-    map_name, bots = ctx["map"], ctx["bots"]
-    if step == "version":
-        argv = [str(ctx["client"]), "-nomessagebox", "-version"]
-    elif step == "benchmap":
-        argv = [str(ctx["client"]), *client_args(user), "-benchmap", map_name, "-benchseconds", str(ctx["bench_seconds"])]
-    elif step == "playtest":
-        argv = [str(ctx["client"]), *client_args(user), "-benchframes", str(ctx["playtest_frames"])]
-    else:
-        ticks = TICK_RATE * ctx["server_seconds"]
-        argv = [str(ctx["server"]), "-nonet", "-userdir", str(user), "-ticks", str(ticks), "+exec", "playtest.cfg"]
+    map_name = ctx["map"]
+    argv = step_argv(step, ctx, user)
     p = run(argv, d, ctx["timeout"])
     n = len(findings)
     check_process(step, p, findings)
@@ -129,19 +158,20 @@ def run_step(step: str, ctx: dict[str, Any], findings: list[str]) -> dict[str, A
         base = (ctx["package"] / "base").resolve().as_posix()
         if base not in p.log.replace("\\", "/"):
             findings.append(f"version: the log does not name the package's base folder {base}")
-    if step in ("benchmap", "playtest"):
+    if step in ("benchmap", "menu", "playtest"):
         check_rendering(step, p, findings)
     if step == "benchmap":
         bench = user / "benchmarks" / f"{map_name}.json"
         frames = json.loads(bench.read_text(encoding="utf-8")).get("frames", 0) if bench.is_file() else 0
         if frames <= 0:
             findings.append(f"benchmap: no benchmark with frames > 0 ({bench})")
+    if step == "menu":
+        if not re.search(r"^menu: main$", p.log, re.M):
+            findings.append("menu: the no-argument start did not open the main menu")
+        if re.search(r"^map: \S+ ready", p.log, re.M):
+            findings.append("menu: the no-argument start loaded a map")
     if step in ("playtest", "server"):
-        added = len(re.findall(r"^bot_add: ", p.log, re.M))
-        if added != bots:
-            findings.append(f"{step}: {added} bot(s) added, playtest.cfg adds {bots}")
-        if not re.search(rf"map: {re.escape(map_name)} ready", p.log):
-            findings.append(f"{step}: map {map_name} was not loaded")
+        check_match(step, p.log, map_name, findings)
     if step == "playtest" and "connected to" not in p.log:
         findings.append("playtest: the client did not connect to its listen server")
     if step == "server" and not re.search(rf"ds: {TICK_RATE * ctx['server_seconds']} ticks on {re.escape(map_name)}",
@@ -174,14 +204,14 @@ def make_context(args: argparse.Namespace, steps: list[str]) -> dict[str, Any]:
     package = Path(args.package).resolve()
     if not (package / "base").is_dir():
         raise InfraError(f"{package}/base not found: --package is the extracted SPELLSTRIKE folder")
-    needs_display = {"benchmap", "playtest"} & set(steps)
+    needs_display = {"benchmap", "menu", "playtest"} & set(steps)
     if needs_display and sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
         raise InfraError("no display (DISPLAY unset): run under xvfb-run -a -s '-screen 0 1280x720x24'")
-    map_name, bots = playtest_config(package)
+    map_name = package_map(package)
     out = Path(args.out).resolve() if args.out else package.parent / "package_smoke"
     for s in steps:
         shutil.rmtree(out / s, ignore_errors=True)  # only this tool's own step folders
-    return {"package": package, "map": map_name, "bots": bots, "out": out, "build_id": args.build_id,
+    return {"package": package, "map": map_name, "out": out, "build_id": args.build_id,
             "client": executable(package, ("SPELLSTRIKE.exe", "spellstrike")),
             "server": executable(package, ("spellstrike_ds.exe", "spellstrike_ds")),
             "bench_seconds": args.bench_seconds, "playtest_frames": args.playtest_frames,

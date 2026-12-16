@@ -108,4 +108,27 @@ void preset_apply(GraphicsPreset preset) {
     log_debug("r_preset %s: %u cvars set", kNames[i], applied);
 }
 
+bool preset_matching(GraphicsPreset* out) {
+    for (int i = 0; i < static_cast<int>(GraphicsPreset::Count); ++i) {
+        bool all = true;
+        for (const PresetRow& row : kRows) {
+            const Cvar* c = cvar_find(row.cvar);
+            if (!c) continue;
+            // Numeric cvars compare by value ("1" and "1.0" are the same setting).
+            f32 want = 0.0f;
+            const bool same = c->is_numeric() && parse_f32(row.values[i], &want) ? c->f() == want
+                                                                                 : str_iequal(c->view(), row.values[i]);
+            if (!same) {
+                all = false;
+                break;
+            }
+        }
+        if (all) {
+            *out = static_cast<GraphicsPreset>(i);
+            return true;
+        }
+    }
+    return false;
+}
+
 }  // namespace grim
