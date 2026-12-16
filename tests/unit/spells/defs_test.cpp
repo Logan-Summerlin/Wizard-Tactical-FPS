@@ -60,12 +60,12 @@ TEST_CASE("spell defs: content/defs/items.gdf loads every cast block without war
     CHECK(f.gravity == 0.0f);
     CHECK(f.radius == doctest::Approx(8.0f));
     CHECK(f.lifetime == doctest::Approx(6.0f));
-    CHECK(f.damage == doctest::Approx(65.0f));
+    CHECK(f.damage == doctest::Approx(32.5f));
     CHECK(f.ward_pen == doctest::Approx(0.70f));
     CHECK_FALSE(f.hit_groups);
     REQUIRE(f.splash.enabled);
     CHECK(f.splash.radius == doctest::Approx(160.0f));
-    CHECK(f.splash.damage == doctest::Approx(55.0f));
+    CHECK(f.splash.damage == doctest::Approx(27.5f));
     CHECK(f.splash.self_damage_scale == doctest::Approx(0.45f));
     CHECK(f.splash.knockback == doctest::Approx(300.0f));
     CHECK(f.splash.self_knockback == doctest::Approx(400.0f));
@@ -93,7 +93,7 @@ TEST_CASE("spell defs: content/defs/items.gdf loads every cast block without war
     CHECK(g.charges_used == 2);
     CHECK(g.speed == doctest::Approx(1100.0f));
     CHECK(g.splash.radius == doctest::Approx(220.0f));
-    CHECK(g.splash.damage == doctest::Approx(70.0f));
+    CHECK(g.splash.damage == doctest::Approx(35.0f));
 
     const ItemSpellDef* st = t->spells.item(static_cast<u32>(t->items.find_id("stormcaller_staff")));
     REQUIRE(st);
@@ -105,7 +105,7 @@ TEST_CASE("spell defs: content/defs/items.gdf loads every cast block without war
     CHECK(s.delivery == CastDelivery::Hitscan);
     CHECK(s.automatic);
     CHECK(s.interval == doctest::Approx(0.1f));
-    CHECK(s.damage == doctest::Approx(36.0f));
+    CHECK(s.damage == doctest::Approx(18.0f));
     CHECK(s.falloff_base == doctest::Approx(0.98f));
     CHECK(s.falloff_range == doctest::Approx(500.0f));
     CHECK(s.headshot_mult == doctest::Approx(4.0f));
@@ -145,7 +145,7 @@ TEST_CASE("spell defs: content/defs/items.gdf loads every cast block without war
     REQUIRE(dagger);
     CHECK(dagger->resource.type == ResourceType::None);
     CHECK(dagger->cast[0].delivery == CastDelivery::Melee);
-    CHECK(dagger->cast[0].backstab_damage == doctest::Approx(90.0f));
+    CHECK(dagger->cast[0].backstab_damage == doctest::Approx(45.0f));
     const ItemSpellDef* hex = t->spells.item(static_cast<u32>(t->items.find_id("hex_wand")));
     REQUIRE(hex);
     CHECK(hex->cast[1].burst == 3);

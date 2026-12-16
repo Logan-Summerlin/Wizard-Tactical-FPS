@@ -42,10 +42,20 @@ struct TeamKnowledge {
     EnemyInfo enemy[kMaxPlayers];
 };
 
-// One bot's sight (refreshed at 10 Hz).
+// The latest enemy one bot heard (footsteps, a cast) or was hit by (bots.md 3): where it
+// seemed to be, with the hearing error. The bot turns toward it while it sees nobody.
+struct BotAlert {
+    Vec3 pos;             // the enemy's eye position as heard
+    u32 tick = 0;         // when (0 = never)
+    i8 slot = -1;         // the enemy
+    f32 distance = 0.0f;  // how far away it was
+};
+
+// One bot's sight (refreshed at 10 Hz) and hearing (every tick).
 struct BotSight {
     bool visible[kMaxPlayers] = {};
     u32 first_seen[kMaxPlayers] = {};  // tick the current sighting began
+    BotAlert alert;
 };
 
 enum class BotEconomy : u8 { Pistol, Eco, Force, Full };

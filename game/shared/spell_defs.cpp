@@ -291,8 +291,8 @@ item dagger {
         delivery        melee
         interval        0.4
         range           48
-        damage          25
-        backstab_damage 90
+        damage          12.5
+        backstab_damage 45
         ward_pen        0.85
         hit_sound       "spells/bolt_impact"
     }
@@ -300,8 +300,8 @@ item dagger {
         delivery        melee
         interval        1.0
         range           32
-        damage          65
-        backstab_damage 180
+        damage          32.5
+        backstab_damage 90
         ward_pen        0.85
         hit_sound       "spells/bolt_impact"
     }
@@ -316,7 +316,7 @@ item hex_wand {
         interval        0.15
         automatic       false
         range           8192
-        damage          28
+        damage          14
         falloff         0.85
         falloff_range   500
         headshot_mult   4.0
@@ -336,7 +336,7 @@ item hex_wand {
         burst_interval  0.06
         interval        0.5
         range           8192
-        damage          28
+        damage          14
         falloff         0.85
         falloff_range   500
         headshot_mult   4.0
@@ -357,7 +357,7 @@ item warden_wand {
         interval        0.17
         automatic       false
         range           8192
-        damage          35
+        damage          17.5
         falloff         0.88
         falloff_range   500
         headshot_mult   4.0
@@ -386,10 +386,10 @@ item fireball_staff {
         gravity         0.0
         radius          8
         lifetime        6.0
-        direct_damage   65
+        direct_damage   32.5
         ward_pen        0.70
         on_hit          [ status burn 3.0 ]
-        splash          { radius 160  damage 55  falloff linear  self_damage_scale 0.45  knockback 300  self_knockback 400 }
+        splash          { radius 160  damage 27.5  falloff linear  self_damage_scale 0.45  knockback 300  self_knockback 400 }
         breaks          [ wood ]
         cast_fx         fire_cast
         cast_sound      { sound "spells/fireball_cast"  audible 2400 }
@@ -409,10 +409,10 @@ item fireball_staff {
         gravity         0.0
         radius          12
         lifetime        6.0
-        direct_damage   65
+        direct_damage   32.5
         ward_pen        0.70
         on_hit          [ status burn 3.0 ]
-        splash          { radius 220  damage 70  falloff linear  self_damage_scale 0.45  knockback 380  self_knockback 460 }
+        splash          { radius 220  damage 35  falloff linear  self_damage_scale 0.45  knockback 380  self_knockback 460 }
         breaks          [ wood ]
         cast_sound      { sound "spells/fireball_cast"  audible 3000 }
         loop_sound      "spells/fireball_loop"
@@ -433,7 +433,7 @@ item stormcaller_staff {
         interval        0.100
         automatic       true
         range           8192
-        damage          36
+        damage          18
         falloff         0.98
         falloff_range   500
         headshot_mult   4.0
@@ -443,7 +443,7 @@ item stormcaller_staff {
         first_cast      { idle_time 0.4  spread 0.0 }
         drift           "drift/storm_arc_v1"
         on_hit          [ status shock 0.10  decal scorch  fx bolt_impact ]
-        on_water        [ electrify radius 96 damage 15 ]
+        on_water        [ electrify radius 96 damage 7.5 ]
         cast_fx         storm_cast
         cast_sound      { sound "spells/storm_cast"  audible 2600  far_layer "spells/storm_cast_far" }
         dlight          { color 0.55 0.65 1.0  radius 180  time 0.06 }

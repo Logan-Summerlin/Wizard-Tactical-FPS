@@ -43,6 +43,8 @@ private:
     void plan_wardens(const GameWorld& w, TeamPlan& p);
     void update_sight(const GameWorld& w, u32 slot);
     void hear(const GameWorld& w);
+    void hit_by(const GameWorld& w, const GameEvent& ev);
+    void report_sound(const GameWorld& w, u32 slot, u32 src, f32 d);
     void update_rotation(const GameWorld& w);
     void monitor(const GameWorld& w);
 

@@ -19,11 +19,15 @@ struct Expect {
     u32 stomach[3];
     u32 head[3];
 };
+// Damage halved after the 2026-12-16 playtest (open-decisions.md D-34): 18 per bolt.
 constexpr Expect kStormExpect[] = {
-    {250.0f, {3, 4, 4}, {3, 3, 3}, {1, 1, 1}},  {500.0f, {3, 4, 4}, {3, 3, 3}, {1, 1, 1}},
-    {1000.0f, {3, 4, 4}, {3, 3, 3}, {1, 1, 1}}, {2000.0f, {4, 4, 4}, {3, 4, 4}, {1, 1, 1}},
-    {3000.0f, {4, 5, 5}, {3, 4, 4}, {1, 1, 2}},
+    {250.0f, {6, 8, 8}, {5, 6, 6}, {2, 2, 2}},  {500.0f, {6, 8, 8}, {5, 6, 6}, {2, 2, 2}},
+    {1000.0f, {6, 8, 8}, {5, 6, 6}, {2, 2, 2}}, {2000.0f, {7, 8, 8}, {5, 7, 7}, {2, 2, 2}},
+    {3000.0f, {7, 9, 9}, {6, 7, 7}, {2, 2, 3}},
 };
+constexpr f32 kStormDamage = 18.0f;     // items.gdf stormcaller_staff
+constexpr f32 kFireballDirect = 32.5f;  // items.gdf fireball_staff: direct ...
+constexpr f32 kFireballSplash = 27.5f;  // ... and splash at the centre
 
 const Expect* expect_for(f32 distance) {
     for (const Expect& e : kStormExpect) {
@@ -58,47 +62,50 @@ TEST_CASE("spike d acceptance: stormcaller and fireball vs training dummies matc
             if (r.group == kHitChest) CHECK(r.hits == e->chest[r.ward]);
             if (r.group == kHitStomach) CHECK(r.hits == e->stomach[r.ward]);
             if (r.group == kHitHead) CHECK(r.hits == e->head[r.ward]);
-            if (r.group == kHitLeg && r.ward == 0 && r.distance < 1100.0f) CHECK(r.hits == 4u);  // ttk-tables 3: legs 4
-            if (r.group == kHitLeg && r.ward == 1 && r.distance < 1100.0f) CHECK(r.hits == 5u);  // ttk-tables 4: legs 5
-            // Per-hit numbers (ttk-tables 2 and 6.1): chest 36 x 0.98^(d/500); warded chest x 0.775.
+            if (r.group == kHitLeg && r.ward == 0 && r.distance < 1100.0f) CHECK(r.hits == 8u);  // ttk-tables 3: legs 8
+            if (r.group == kHitLeg && r.ward == 1 && r.distance < 1100.0f)
+                CHECK(r.hits == 10u);  // ttk-tables 4: legs 10
+            // Per-hit numbers (ttk-tables 2 and 6.1): chest 18 x 0.98^(d/500); warded chest x 0.775.
             if (r.group == kHitChest) {
-                const f32 raw = 36.0f * spell_falloff(0.98f, r.distance, 500.0f);
+                const f32 raw = kStormDamage * spell_falloff(0.98f, r.distance, 500.0f);
                 CHECK(r.first_health == doctest::Approx(r.ward ? raw * 0.775f : raw).epsilon(0.001));
                 if (r.ward) CHECK(r.first_ward == doctest::Approx(raw * 0.225f * 0.5f).epsilon(0.001));
             }
         }
         if (r.item.view() == "stormcaller_staff" && r.spray) {
-            // 3 bolts at 0.100 s: the killing bolt 0.2 s after the first (ttk-tables 3).
-            CHECK(r.hits == 3u);
-            CHECK(r.ttk == doctest::Approx(0.2).epsilon(0.01));
+            // 6 bolts at 0.100 s: the killing bolt 0.5 s after the first (ttk-tables 3).
+            CHECK(r.hits == 6u);
+            CHECK(r.ttk == doctest::Approx(0.5).epsilon(0.01));
         }
         if (r.item.view() == "fireball_staff" && !r.splash_only) {
             ++fireball_rows;
-            // ttk-tables 9: direct 65 + splash up to 55 = 120 kills unwarded; warded targets keep 16 HP
-            // (84 to health, 18 to ward) when the splash is at full strength. The splash is measured to the
-            // dummy's hull, so a fireball touching a hand or the head box outside the hull loses a little.
-            CHECK(r.hits == (r.ward ? 2u : 1u));
+            // ttk-tables 9: direct 32.5 + splash up to 27.5 = 60 leaves an unwarded target 40 HP; a warded
+            // one loses 42 to health and 9 to the ward per fireball when the splash is at full strength. The
+            // splash is measured to the dummy's hull, so a fireball touching a hand or the head box outside
+            // the hull loses a little.
+            const f32 full = kFireballDirect + kFireballSplash;
+            CHECK(r.hits == (r.ward ? 3u : 2u));
             if (r.ward) {
-                CHECK(r.first_health <= 84.0f + 0.01f);
-                CHECK(r.first_health >= 84.0f - 0.7f * 55.0f * 0.1f);
-                CHECK(r.first_ward <= 18.0f + 0.01f);
+                CHECK(r.first_health <= full * 0.7f + 0.01f);
+                CHECK(r.first_health >= full * 0.7f - 0.7f * kFireballSplash * 0.1f);
+                CHECK(r.first_ward <= full * 0.3f * 0.5f + 0.01f);
             } else {
-                CHECK(r.first_health <= 120.0f + 0.01f);
-                CHECK(r.first_health >= 120.0f - 55.0f * 0.1f);
+                CHECK(r.first_health <= full + 0.01f);
+                CHECK(r.first_health >= full - kFireballSplash * 0.1f);
             }
         }
     }
     CHECK(storm_rows == 60);
     CHECK(fireball_rows == 15);
 
-    // Fireball jumping (PROJECT_PLAN 7.7): about 25 HP and a useful height.
+    // Fireball jumping (PROJECT_PLAN 7.7): about 12 HP (27.5 splash x 0.45) and a useful height.
     REQUIRE(rep->jump_done);
     MESSAGE("fireball jump: plain jump " << rep->jump_plain_height << " u; fireball at the feet: +" << rep->blast_height
                                          << " u, " << rep->blast_self_damage << " HP; jump + fireball: +"
                                          << rep->jump_height << " u, " << rep->jump_self_damage << " HP + "
                                          << rep->jump_fall_damage << " HP fall damage");
-    CHECK(rep->jump_self_damage == doctest::Approx(24.75f).epsilon(0.05));
-    CHECK(rep->blast_self_damage == doctest::Approx(24.75f).epsilon(0.05));
+    CHECK(rep->jump_self_damage == doctest::Approx(kFireballSplash * 0.45f).epsilon(0.05));
+    CHECK(rep->blast_self_damage == doctest::Approx(kFireballSplash * 0.45f).epsilon(0.05));
     CHECK(rep->jump_height > rep->jump_plain_height + 100.0f);
     CHECK(rep->blast_height > 60.0f);
     delete rep;

@@ -271,7 +271,7 @@ rules are in [archetypes.md](archetypes.md).
 | Frost meets fire: whichever lands second wins | `frost` field spawned on a `fire` field removes the fire, and vice versa |
 | Fog extinguishes fire inside it | `fog` field removes `fire` fields it overlaps |
 | Thunder Rune or Gale parts fog for 3 s | `blast` impacts cut a 3 s hole in `fog` fields within their radius |
-| Storm magic electrifies water | `storm` impacts on water contents spawn an electrify field (radius 96, 15 damage, Shock) |
+| Storm magic electrifies water | `storm` impacts on water contents spawn an electrify field (radius 96, 7.5 damage, Shock) |
 | Fire breaks wood | `wood_breaker` impacts damage `func_breakable` with material wood |
 | Sunburst inside fog | A Sunburst whose centre is inside a `fog` field blinds only players inside that field |
 

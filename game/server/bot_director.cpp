@@ -4,6 +4,8 @@
 
 #include "engine/core/log.h"
 #include "game/server/sv_spell.h"
+#include "game/shared/effect_events.h"
+#include "game/shared/spell_defs.h"
 #include "game/shared/status.h"
 
 namespace game {
@@ -16,10 +18,11 @@ constexpr u32 kSightTicks = 6;           // ~10 Hz per bot
 constexpr u32 kClaimFlightTicks = 192;   // a claimed throw's flight and bloom (3 s)
 constexpr u32 kYieldTicks = 64;          // a bot asked to step aside does so for a second
 constexpr f32 kFootstepRange = 1100.0f;  // PROJECT_PLAN 12.2
-constexpr f32 kCastHearRange = 2000.0f;
-constexpr f32 kRotateRadius = 1000.0f;  // enemies this close to a site make Wardens rotate
-constexpr u32 kRotateMemory = 64 * 4;   // ... when seen within 4 s
-constexpr f32 kRegroupSeconds = 4.0f;   // the Covenant executes this long after it can have staged at the earliest
+constexpr f32 kCastHearRange = 2000.0f;  // a cast whose item gives no audible distance
+constexpr f32 kHearError = 0.15f;        // a heard position is off by up to this share of the distance
+constexpr f32 kRotateRadius = 1000.0f;   // enemies this close to a site make Wardens rotate
+constexpr u32 kRotateMemory = 64 * 4;    // ... when seen within 4 s
+constexpr f32 kRegroupSeconds = 4.0f;    // the Covenant executes this long after it can have staged at the earliest
 
 Vec3 view_dir(const PlayerComponent& p) {
     const Angles a = usercmd_angles(p.last_cmd);
@@ -251,34 +254,82 @@ void BotDirector::update_sight(const GameWorld& w, u32 slot) {
     }
 }
 
-// Footsteps and casts the bots' teams hear: a position with an error that
-// grows with the distance (bots.md 3).
+namespace {
+
+// How far a sound event of a player carries for the bots (bots.md 3), 0 when the event makes
+// no sound they react to. A cast carries as far as its item's cast sound says (`audible`:
+// the near-silent Hand Crossbow 400 u, a Stormcaller 2,600 u); signatures and items without
+// one, kCastHearRange.
+f32 heard_range(const GameEvent& ev, const SpellWorld* sw) {
+    if (ev.type == GameEventType::Footstep) return ev.iparam != 0 ? kFootstepRange : 0.0f;
+    if (ev.type != GameEventType::Spell) return 0.0f;
+    const u8 kind = ev.flags & kSpellEvKindMask;
+    if (kind == kSpellEvSignature) return ev.iparam == kSignatureEvCast ? kCastHearRange : 0.0f;
+    if (kind != kSpellEvCast && kind != kSpellEvMelee) return 0.0f;
+    const ItemSpellDef* def = (sw && ev.id2 != 0) ? sw->spells.item(ev.id2 - 1u) : nullptr;
+    const f32 audible = def ? def->cast[(ev.flags & kSpellEvAltFlag) != 0 ? 1 : 0].cast_sound.audible : 0.0f;
+    return audible > 0.0f ? audible : kCastHearRange;
+}
+
+}  // namespace
+
+// Footsteps and casts the bots hear, and the enemies that hit them: a position with an error
+// that grows with the distance (bots.md 3). Each bot that hears one turns toward it (its alert);
+// its team knows of the enemy at once (voice).
 void BotDirector::hear(const GameWorld& w) {
+    const SpellWorld* sw = sv_spell_world(w);
     for (const GameEvent& ev : w.events()) {
-        const bool step = ev.type == GameEventType::Footstep && ev.iparam != 0;
-        const bool spell = ev.type == GameEventType::Spell;
-        if (!step && !spell) continue;
+        if (ev.type == GameEventType::DamageTaken) {
+            hit_by(w, ev);
+            continue;
+        }
+        const f32 range = heard_range(ev, sw);
+        if (range <= 0.0f) continue;
         const i32 src = w.player_slot(ev.entity);
         const PlayerComponent* q = src >= 0 ? w.player(static_cast<u32>(src)) : nullptr;
         if (!q || !q->alive) continue;
-        const f32 range = step ? kFootstepRange : kCastHearRange;
         for (u32 s = 0; s < kMaxPlayers; ++s) {
             const PlayerComponent* me = w.player(s);
-            if (!active_[s] || !me || !me->alive || me->team == q->team) continue;
+            if (!active_[s] || !me || !me->alive || me->team == q->team || q->team == kTeamNone) continue;
             const f32 d = grim::length(q->pm.origin - me->pm.origin);
-            if (d > range) continue;
-            EnemyInfo& e = know_[me->team].enemy[src];
-            if (e.tick == w.tick() && e.seen) break;
-            grim::Rng rng = grim::rng_stream(w.rng_seed(), w.tick(), static_cast<u64>(src) * 32u + s);
-            const f32 err = d * 0.15f;
-            const f32 ex = rng.range_f32(-err, err);  // one draw per statement (argument order)
-            const f32 ey = rng.range_f32(-err, err);
-            e.pos = bot_feet(*q) + Vec3(ex, ey, 0.0f);
-            e.tick = w.tick();
-            e.seen = false;
-            break;
+            if (d <= range) report_sound(w, s, static_cast<u32>(src), d);
         }
     }
+}
+
+// A bot hit by an enemy knows where the hit came from (the damage indicator a player sees).
+void BotDirector::hit_by(const GameWorld& w, const GameEvent& ev) {
+    const i32 victim = w.player_slot(ev.entity);
+    const i32 attacker = w.player_slot(ev.other);
+    if (victim < 0 || attacker < 0 || !active_[victim]) return;
+    const PlayerComponent* me = w.player(static_cast<u32>(victim));
+    const PlayerComponent* q = w.player(static_cast<u32>(attacker));
+    if (!me || !q || !me->alive || !q->alive || me->team == q->team) return;
+    report_sound(w, static_cast<u32>(victim), static_cast<u32>(attacker), grim::length(q->pm.origin - me->pm.origin));
+}
+
+// Bot `slot` heard enemy `src` at distance `d`: its alert and its team's knowledge.
+void BotDirector::report_sound(const GameWorld& w, u32 slot, u32 src, f32 d) {
+    const PlayerComponent* me = w.player(slot);
+    const PlayerComponent* q = w.player(src);
+    grim::Rng rng = grim::rng_stream(w.rng_seed(), w.tick(), static_cast<u64>(src) * 32u + slot);
+    const f32 err = d * kHearError;
+    const f32 ex = rng.range_f32(-err, err);  // one draw per statement (argument order)
+    const f32 ey = rng.range_f32(-err, err);
+    const Vec3 off(ex, ey, 0.0f);
+    BotAlert& a = sight_[slot].alert;
+    // A nearer sound wins over one heard in the same tick (a cast and a step of different enemies).
+    if (a.tick != w.tick() || d < a.distance) {
+        a.pos = bot_eye(*q) + off;
+        a.tick = w.tick();
+        a.slot = static_cast<i8>(src);
+        a.distance = d;
+    }
+    EnemyInfo& e = know_[me->team].enemy[src];
+    if (e.tick == w.tick()) return;  // seen, or heard by a teammate, this tick
+    e.pos = bot_feet(*q) + off;
+    e.tick = w.tick();
+    e.seen = false;
 }
 
 // Wardens rotate to a site where the team knows of two or more enemies (nearest to it).
