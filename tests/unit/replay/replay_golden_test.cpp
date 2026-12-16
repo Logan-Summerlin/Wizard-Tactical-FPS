@@ -297,6 +297,8 @@ TEST_CASE("replay: arsenal (every held item given and cast)") { verify_scenario(
 TEST_CASE("replay: utility_throws (fire, fog, Thunder, Sunburst and their interactions)") {
     verify_scenario("utility_throws");
 }
+TEST_CASE("replay: signatures (Barrier rises, blocks, breaks; Hex Mark, its refund)") { verify_scenario("signatures"); }
+TEST_CASE("replay: minions (Grave Bell Skeletons rise, advance, swing, die)") { verify_scenario("minions"); }
 TEST_CASE("replay: sunder_halftime_overtime (halftime, overtime, match end)") {
     verify_scenario("sunder_halftime_overtime");
 }
@@ -402,6 +404,23 @@ TEST_CASE("replay: trace a scenario's live run" * doctest::skip()) {
             char buf[96];
             std::snprintf(buf, sizeof(buf), " | mover%u st%d z%.1f", i, static_cast<int>(m->state),
                           static_cast<double>(m->offset.z));
+            line += buf;
+        }
+        for (u32 i = 0; i < w->entities().high_water(); ++i) {
+            const game::MinionComponent* m = w->minions().get(i);
+            const game::BarrierComponent* b = w->barriers().get(i);
+            if (!m && !b) continue;
+            char buf[96];
+            if (m) {
+                std::snprintf(buf, sizeof(buf), " | minion%u st%d (%.0f %.0f %.0f) hp%.0f", i,
+                              static_cast<int>(m->state), static_cast<double>(m->pm.origin.x),
+                              static_cast<double>(m->pm.origin.y), static_cast<double>(m->pm.origin.z),
+                              static_cast<double>(m->health));
+            } else {
+                std::snprintf(buf, sizeof(buf), " | barrier%u (%.0f %.0f) hp%.0f%s", i, static_cast<double>(b->base.x),
+                              static_cast<double>(b->base.y), static_cast<double>(b->health),
+                              b->broken ? " broken" : "");
+            }
             line += buf;
         }
         MESSAGE(line << " |" << events);

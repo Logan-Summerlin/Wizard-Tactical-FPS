@@ -13,15 +13,15 @@ namespace game {
 
 namespace {
 
-constexpr f32 kSideBySide = 40.0f;     // summoned minions stand this far apart across the throw
-constexpr f32 kCornerReached = 20.0f;  // a path corner counts as reached this close (2D)
-constexpr f32 kHullReach = 16.0f;      // a swing reaches attack_range past the hull's edge
-constexpr f32 kSwingMargin = 1.25f;    // the target must still be this close when the swing lands
+constexpr f32 kSideBySide = 40.0f;      // summoned minions stand this far apart across the throw
+constexpr f32 kCornerReached = 20.0f;   // a path corner counts as reached this close (2D)
+constexpr f32 kHullReach = 16.0f;       // a swing reaches attack_range past the hull's edge
+constexpr f32 kSwingMargin = 1.25f;     // the target must still be this close when the swing lands
 constexpr f32 kEngageVertical = 72.0f;  // swings reach this far up or down
-constexpr f32 kStuckDistance = 16.0f;  // slower than this (u/s) while walking for a second: re-plan
-constexpr f32 kCorpseSeconds = 1.5f;   // a collapsed minion lies this long, then is removed
-constexpr u32 kLoseTargetTicks = 128;  // a target out of sight this long is given up (2 s)
-constexpr u32 kReplanTicks = 64;       // an engaging minion re-plans its path every second
+constexpr f32 kStuckDistance = 16.0f;   // slower than this (u/s) while walking for a second: re-plan
+constexpr f32 kCorpseSeconds = 1.5f;    // a collapsed minion lies this long, then is removed
+constexpr u32 kLoseTargetTicks = 128;   // a target out of sight this long is given up (2 s)
+constexpr u32 kReplanTicks = 64;        // an engaging minion re-plans its path every second
 
 struct Registry {
     MinionTable defs;
@@ -98,12 +98,25 @@ void enforce_caps(GameWorld& w, u8 team, u32 kind) {
 
 // ---- Navigation ---------------------------------------------------------------------------------------------
 
+// Without a navmesh: straight along `dir` until the hull meets a wall.
+u32 plan_straight(const GameWorld& w, Vec3 from, Vec3 dir, f32 advance, Vec3* path) {
+    const Vec3 lift(0.0f, 0.0f, -kHullStandMins.z + 1.0f);
+    const grim::TraceResult tr = w.collision().trace(from + lift, from + lift + dir * advance, kHullStandMins,
+                                                     kHullStandMaxs, grim::gbsp::kMaskPlayerSolid);
+    if (tr.start_solid) return 0;
+    path[0] = from;
+    path[1] = tr.end_pos - lift;
+    return 2;
+}
+
 // The point `advance` walking units along `dir` from `from`: straight along the mesh while that
 // is clear, else the end of a path toward the point the throw points at, cut at that length.
+// A map without a navmesh: straight until a wall (plan_straight).
 u32 plan_advance(const GameWorld& w, Vec3 from, Vec3 dir, f32 advance, Vec3* path) {
     const grim::NavMesh& nav = w.nav();
+    if (!nav.loaded()) return plan_straight(w, from, dir, advance, path);
     Vec3 start;
-    if (!nav.loaded() || !nav.find_nearest(from, &start)) return 0;
+    if (!nav.find_nearest(from, &start)) return 0;
     const Vec3 far = start + dir * advance;
     f32 frac = 0.0f;
     nav.raycast(start, far, &frac);
@@ -138,8 +151,9 @@ void plan_to(GameWorld& w, MinionComponent& m, Vec3 goal) {
     m.path_index = 1;
     m.path_tick = w.tick();
     Vec3 corners[kMaxMinionPath];
-    const grim::NavPath p = w.nav().loaded() ? w.nav().find_path(m.pm.origin, goal, grim::Span<Vec3>(corners, kMaxMinionPath))
-                                             : grim::NavPath{};
+    const grim::NavPath p = w.nav().loaded()
+                                ? w.nav().find_path(m.pm.origin, goal, grim::Span<Vec3>(corners, kMaxMinionPath))
+                                : grim::NavPath{};
     if (p.count < 2) {
         m.path[0] = m.pm.origin;
         m.path[1] = goal;

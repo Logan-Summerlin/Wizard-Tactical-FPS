@@ -24,14 +24,16 @@ struct World {
     std::unique_ptr<GameWorld> w;
     u32 command = 0;
 
-    World() {
+    // `nav`: the test map with its navmesh (else the map alone: minions walk straight).
+    explicit World(bool nav = true) {
         sv_minions_init();
         REQUIRE(items.load_gdf(defs, "items.gdf").ok());
         sv_spells_set_definitions_override(defs);
         GameWorldConfig cfg;
         cfg.items = &items;
-        w = stest::make_world(btest::build_map(false), cfg, "bots_test");
-        REQUIRE(w->nav().loaded());
+        w = stest::make_world(nav ? btest::build_map(false) : btest::build_map_bytes(false, std::string()), cfg,
+                              "bots_test");
+        REQUIRE(w->nav().loaded() == nav);
     }
     ~World() {
         w.reset();
@@ -107,9 +109,14 @@ TEST_CASE("minions: the skeleton of items.gdf equals the built-in one") {
     CHECK(a.sight_range == 600.0f);
     CHECK(a.cap_per_team == 4);
     CHECK(a.kill_reward == 50);
-    for (const auto& [x, y] : {std::pair{a.health, b.health}, {a.move_speed, b.move_speed}, {a.damage, b.damage},
-                               {a.attack_interval, b.attack_interval}, {a.attack_range, b.attack_range},
-                               {a.sight_range, b.sight_range}, {a.windup, b.windup}, {a.rise_time, b.rise_time},
+    for (const auto& [x, y] : {std::pair{a.health, b.health},
+                               {a.move_speed, b.move_speed},
+                               {a.damage, b.damage},
+                               {a.attack_interval, b.attack_interval},
+                               {a.attack_range, b.attack_range},
+                               {a.sight_range, b.sight_range},
+                               {a.windup, b.windup},
+                               {a.rise_time, b.rise_time},
                                {a.think_rate, b.think_rate}}) {
         CHECK(x == y);
     }
@@ -142,6 +149,26 @@ TEST_CASE("minions: a Grave Bell raises two skeletons that rise, advance along t
     // Both are solid characters the world collides with and traces.
     CharacterHitbox boxes[kMaxCharacterHitboxes];
     CHECK(t.w->character_hitboxes(h, boxes) > 0);
+}
+
+TEST_CASE("minions: on a map without a navmesh they walk straight along the throw until a wall") {
+    World t(false);
+    const u32 owner = t.add("owner", kTeamCovenant, Vec3(-1700, 600, 40));
+    // From x -1000 toward the middle wall (x -64..64, y -256..256): the path at y 0 meets it ...
+    REQUIRE(t.summon(owner, Vec3(-1000, 0, 0), Vec3(1, 0, 0)) == 2);
+    const Vec3 start = t.minion(0)->pm.origin;
+    t.run(64 * 7);
+    const MinionComponent* m = t.minion(0);
+    CHECK(m->state == MinionState::Guard);
+    CHECK(m->pm.origin.x > start.x + 800.0f);
+    CHECK(m->pm.origin.x < -64.0f);  // stopped at the wall
+    // ... at y 600 nothing is in the way: the full 1,500 u.
+    World u(false);
+    const u32 o2 = u.add("owner", kTeamCovenant, Vec3(-1700, 600, 40));
+    REQUIRE(u.summon(o2, Vec3(-1000, 600, 0), Vec3(1, 0, 0)) == 2);
+    const Vec3 s2 = u.minion(0)->pm.origin;
+    u.run(64 * 9);
+    CHECK(u.minion(0)->pm.origin.x > s2.x + 1300.0f);
 }
 
 TEST_CASE("minions: they engage an enemy in sight, swing after a 0.4 s wind-up; backpedalling dodges it") {
@@ -253,7 +280,8 @@ TEST_CASE("minions: fog hides an enemy from them") {
     CHECK(u.minion(0)->state == MinionState::Engage);
 }
 
-TEST_CASE("minions: in Sunder an enemy minion pays 50, a minion's kill pays its owner, the round's end collapses them") {
+TEST_CASE(
+    "minions: in Sunder an enemy minion pays 50, a minion's kill pays its owner, the round's end collapses them") {
     btest::BotSim sim;
     sv_minions_init();
     const i32 cov = sim.w->add_player("cov", kTeamCovenant, false);
