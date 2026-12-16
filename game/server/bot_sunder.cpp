@@ -32,14 +32,41 @@ constexpr f32 kStuckDistance = 32.0f;    // moved less than this in a window: st
 constexpr f32 kMaxEngageRange = 3500.0f;
 constexpr f32 kSettleSeconds = 0.35f;  // aim error halves about this often
 constexpr f32 kTick = static_cast<f32>(grim::kTickSeconds);
-constexpr u32 kThrowCheckTicks = 16;    // the utility rules are looked at this often
-constexpr u32 kThrowAgainTicks = 128;   // after a throw starts (thrown or given up), the next one waits
-constexpr f32 kGateWaitRange = 320.0f;  // a timed gate this far ahead, the way blocked: wait for it
-constexpr f32 kGateMargin = 16.0f;      // (the gate's box grown by a hull's half width)
-constexpr f32 kStepLift = 18.0f;        // walls are looked for a step above the feet ...
-constexpr f32 kWallProbe = 24.0f;       // ... this far along the way
-constexpr u32 kPickCheckTicks = 32;     // an archetype pick is looked at this often while picks are open
-constexpr u8 kBuySteps = 7;             // primary, armour, sigil, then up to four utilities
+constexpr u32 kThrowCheckTicks = 16;       // the utility rules are looked at this often
+constexpr u32 kThrowAgainTicks = 128;      // after a throw starts (thrown or given up), the next one waits
+constexpr f32 kGateWaitRange = 320.0f;     // a timed gate this far ahead, the way blocked: wait for it
+constexpr f32 kBarrierCheckSpeed = 40.0f;  // a bot slower than this looks for a Barrier in its way
+constexpr f32 kGateMargin = 16.0f;         // (the gate's box grown by a hull's half width)
+constexpr f32 kStepLift = 18.0f;           // walls are looked for a step above the feet ...
+constexpr f32 kWallProbe = 24.0f;          // ... this far along the way
+constexpr u32 kPickCheckTicks = 32;        // an archetype pick is looked at this often while picks are open
+constexpr u8 kBuySteps = 7;                // primary, armour, sigil, then up to four utilities
+constexpr f32 kRunSpeed = 250.0f;          // walking-time estimates (u/s)
+// Hearing (bots.md 3): a bot that sees nobody turns toward an enemy it heard this recently, or
+// toward one its team saw or heard this close to it (a teammate's call).
+constexpr u32 kAlertTicks = 64 * 3;
+constexpr u32 kCalloutTicks = 64 * 2;
+constexpr f32 kCalloutRange = 900.0f;
+constexpr u32 kSealHoldTicks = 64;      // a close sound this recent keeps a Warden from starting a Seal ...
+constexpr f32 kSealHoldRange = 800.0f;  // ... when this close
+// Retakes (bots.md 5): the Wardens regroup before they clear a site the enemy holds.
+constexpr f32 kRetakeClearRadius = 1000.0f;  // an enemy known this close to the Rift holds the site ...
+constexpr u32 kRetakeMemoryTicks = 64 * 5;   // ... when seen or heard this recently
+constexpr f32 kRetakeGroupSlack = 400.0f;    // grouped: this much further out than the Wardens' entry
+constexpr f32 kRegroupMaxSeconds = 10.0f;    // after the plant, stop waiting for teammates
+constexpr f32 kWatchRange = 3000.0f;         // the sealer watches the last enemy known this close ...
+constexpr u32 kWatchMemoryTicks = 64 * 20;   // ... within this long
+constexpr f32 kSneakRange = 800.0f;          // retaking Wardens walk silently this close to a known enemy
+constexpr f32 kSealMargin = 3.0f;            // seconds of slack before a Seal must start, whatever the site holds
+// Human-like aim and movement (bots.gdf).
+constexpr f32 kPreAimNear = 96.0f;   // a path corner this close says little about where an enemy comes from
+constexpr f32 kPreAimMove = 64.0f;   // the pre-aim is re-planned when the enemy moved this far ...
+constexpr u32 kPreAimTicks = 16;     // ... or after this long
+constexpr f32 kSprayRange = 600.0f;  // automatic items are held down (no bursts) closer than this
+constexpr f32 kIdleSway = 1.5f;      // degrees the view wanders out of a fight
+constexpr f32 kNoiseEase = 0.15f;    // seconds the wander takes to ease toward its next goal
+constexpr f32 kWalkWobble = 10.0f;   // degrees a walk drifts off the path, at most
+constexpr f32 kWobbleNear = 128.0f;  // no wobble this close to the next path corner
 
 const char* const kGoalNames[] = {"idle", "buy",    "stage",  "execute", "plant", "guard", "pickup",
                                   "hold", "rotate", "retake", "seal",    "save",  "hunt"};
@@ -180,6 +207,33 @@ i32 pick_utility(const BotContext& ctx, const BotItemList& list, const PlayerCom
     return -1;
 }
 
+// The enemy behind the bot's alert (bots.md 3) when it is alive and was heard within `ticks`.
+bool alert_live(const BotContext& ctx, const PlayerComponent& p, u32 ticks) {
+    const GameWorld& w = ctx.world;
+    const BotAlert& a = ctx.sight.alert;
+    const PlayerComponent* q = a.slot >= 0 ? w.player(static_cast<u32>(a.slot)) : nullptr;
+    return q && q->alive && q->team != p.team && a.tick != 0 && w.tick() - a.tick <= ticks;
+}
+
+// The enemy the team knows of (seen or heard within `max_age` ticks) nearest to `pos` within
+// `radius`: its last known feet position in `at`.
+bool known_enemy_near(const BotContext& ctx, const PlayerComponent& p, Vec3 pos, f32 radius, u32 max_age, Vec3* at) {
+    const GameWorld& w = ctx.world;
+    f32 best = radius;
+    bool found = false;
+    for (u32 o = 0; o < kMaxPlayers; ++o) {
+        const PlayerComponent* q = w.player(o);
+        const EnemyInfo& e = ctx.know.enemy[o];
+        if (!q || !q->alive || q->team == p.team || e.tick == 0 || w.tick() - e.tick > max_age) continue;
+        const f32 d = grim::length(e.pos - pos);
+        if (d >= best) continue;
+        best = d;
+        *at = e.pos;
+        found = true;
+    }
+    return found;
+}
+
 }  // namespace
 
 Vec3 bot_slide_along_walls(const GameWorld& w, const PlayerComponent& p, Vec3 dir) {
@@ -262,7 +316,9 @@ BotOutput SunderBot::think(const BotContext& ctx, u32 slot) {
     pick_archetype(ctx, p, slot, &out);
     if ((p.mode_flags & kModeCanBuy) != 0 && out.action == PlayerAction::None) buy(ctx, p, slot, &out);
     choose_target(ctx, p);
-    const bool fighting = target_ >= 0 && !avoids_fight(w, p);
+    // A bot notices a new enemy halfway through its reaction time (the view starts to turn then).
+    engaged_ = target_ >= 0 && w.tick() >= notice_tick_;
+    const bool fighting = engaged_ && !avoids_fight(w, p);
     if (fighting) {
         thrower_.cancel();
         barrier_.cancel();
@@ -278,7 +334,11 @@ BotOutput SunderBot::think(const BotContext& ctx, u32 slot) {
         if (goal_ == BotGoal::Plant || goal_ == BotGoal::Seal) channel(ctx, p, &out);
     }
     if (out.cmd.item_select == 0 && goal_ != BotGoal::Plant && !throwing) select_item(ctx, p, &out);
-    aim(ctx, p, kTick);
+    alerted_ = !fighting && !throwing && !raising && goal_ != BotGoal::Plant && face_alert(ctx, p);
+    // The view wanders a little: by the skill's floor in a fight, less out of one, not at all
+    // while lining up a throw or a Barrier (those aim at a point).
+    const f32 sway = (throwing || raising) ? 0.0f : (fighting ? ctx.defs.skill(difficulty_).aim_floor : kIdleSway);
+    aim(ctx, kTick, sway);
     usercmd_set_angles(out.cmd, grim::Angles(pitch_, yaw_, 0.0f));
     return out;
 }
@@ -388,51 +448,7 @@ void SunderBot::decide_wardens(const BotContext& ctx, const PlayerComponent& p, 
     const GameWorld& w = ctx.world;
     const SunderState& s = w.sunder();
     if (s.phase == MatchPhase::RiftPlanted) {
-        const EntityCore* rift = seed_entity(w);
-        if (!rift) return;
-        // Too late to Seal: save (rift time left below the Seal time and the walk).
-        const f32 left = static_cast<f32>(s.rift_end_tick - w.tick()) * kTick;
-        const f32 dist = grim::length(rift->origin - p.pm.origin);
-        const f32 need = w.rules().sunder.seal_time * 0.6f + dist / 250.0f;
-        if (s.rift_end_tick > w.tick() && left < need && s.sealer != slot + 1) {
-            const Vec3 away = ctx.ann.spawn_center(kTeamWardens);
-            set_goal(BotGoal::Save, away);
-            return;
-        }
-        // One Warden Seals (the closest; or whoever is already sealing): the others guard around the Rift.
-        // The closest by walking distance at the plant keeps the job (no flip-flopping as bots move).
-        if (sealer_round_ != round_) {
-            const f32 mine = grim::length(rift->origin - p.pm.origin);
-            sealer_round_ = round_;
-            is_sealer_ = true;
-            for (u32 o = 0; o < kMaxPlayers && is_sealer_; ++o) {
-                const PlayerComponent* q = w.player(o);
-                if (!q || o == slot || !q->alive || q->team != p.team) continue;
-                const f32 d = grim::length(rift->origin - q->pm.origin);
-                is_sealer_ = !(d < mine || (d == mine && o < slot));
-            }
-        }
-        // Take over when the chosen sealer died (nobody alive closer is sealing).
-        const bool closest = s.sealer == slot + 1 || (s.sealer == 0 && (is_sealer_ || alive_count(w, p.team) == 1));
-        if (!closest) {
-            // Cover the sealer: the site's holds nearest to the Rift.
-            const BotSite& site = ctx.ann.nearest_site(rift->origin);
-            Vec3 guard = rift->origin;
-            f32 best = 1.0e9f;
-            for (u32 k = 0; k < site.hold_count; ++k) {
-                const f32 d = grim::length(site.hold[k].pos - rift->origin) + static_cast<f32>((k + slot) % 3) * 200.0f;
-                if (d < best) {
-                    best = d;
-                    guard = site.hold[k].pos;
-                }
-            }
-            set_goal(BotGoal::Retake, guard);
-            watch_ = rift->origin;
-            return;
-        }
-        // The sealer walks right up to the Rift (channel() presses use once within reach).
-        set_goal(BotGoal::Seal, rift->origin);
-        watch_ = rift->origin;
+        decide_retake(ctx, p, slot);
         return;
     }
     if (decide_hunt(ctx, p)) return;
@@ -457,6 +473,96 @@ void SunderBot::decide_wardens(const BotContext& ctx, const PlayerComponent& p, 
     set_goal(BotGoal::Hold, at);
     // Look from the hold across the site, toward where attackers come from.
     watch_ = hs->center + (ctx.ann.spawn_center(kTeamCovenant) - hs->center) * 0.25f;
+}
+
+// Wardens after a plant (bots.md 5): save when it is too late; otherwise one Warden Seals while
+// the others cover it, but not into an enemy holding the site: the Wardens first regroup at their
+// entry, then clear the enemies the team knows of near the Rift, together. When the Seal must
+// start now to beat the Rift, the sealer goes regardless.
+void SunderBot::decide_retake(const BotContext& ctx, const PlayerComponent& p, u32 slot) {
+    const GameWorld& w = ctx.world;
+    const SunderState& s = w.sunder();
+    const SunderRules& rules = w.rules().sunder;
+    const EntityCore* rift = seed_entity(w);
+    if (!rift) return;
+    // Too late to Seal: save (rift time left below the Seal time and the walk).
+    const f32 left = static_cast<f32>(s.rift_end_tick - w.tick()) * kTick;
+    const f32 dist = grim::length(rift->origin - p.pm.origin);
+    const f32 need = rules.seal_time * 0.6f + dist / kRunSpeed;
+    if (s.rift_end_tick > w.tick() && left < need && s.sealer != slot + 1) {
+        set_goal(BotGoal::Save, ctx.ann.spawn_center(kTeamWardens));
+        return;
+    }
+    // One Warden Seals (the closest; or whoever is already sealing): the others guard around the Rift.
+    // The closest at the plant keeps the job (no flip-flopping as bots move).
+    if (sealer_round_ != round_) {
+        sealer_round_ = round_;
+        is_sealer_ = true;
+        for (u32 o = 0; o < kMaxPlayers && is_sealer_; ++o) {
+            const PlayerComponent* q = w.player(o);
+            if (!q || o == slot || !q->alive || q->team != p.team) continue;
+            const f32 d = grim::length(rift->origin - q->pm.origin);
+            is_sealer_ = !(d < dist || (d == dist && o < slot));
+        }
+    }
+    const bool sealing = s.sealer == slot + 1;
+    const f32 seal_time = (p.mode_flags & kModeHasSigil) != 0 ? rules.seal_time_sigil : rules.seal_time;
+    seal_urgent_ = left < seal_time + dist / kRunSpeed + kSealMargin;
+    const BotSite& site = ctx.ann.nearest_site(rift->origin);
+    // The site is held: regroup at the Wardens' entry, then clear it together.
+    Vec3 threat;
+    if (!sealing && !seal_urgent_ &&
+        known_enemy_near(ctx, p, rift->origin, kRetakeClearRadius, kRetakeMemoryTicks, &threat)) {
+        const bool go = retake_grouped(ctx, p, rift->origin) || rules.rift_timer - left > kRegroupMaxSeconds;
+        set_goal(BotGoal::Retake, go ? threat : site.warden_entry);
+        watch_ = go ? threat : rift->origin;
+        return;
+    }
+    // Watch for the enemy where the team last knew one, else where the Covenant comes from.
+    watch_ = known_enemy_near(ctx, p, rift->origin, kWatchRange, kWatchMemoryTicks, &threat) ? threat : site.stage;
+    // Take over when the chosen sealer died (nobody alive closer is sealing).
+    const bool closest = sealing || (s.sealer == 0 && (is_sealer_ || alive_count(w, p.team) == 1));
+    if (closest) {
+        // The sealer walks right up to the Rift (channel() presses use once within reach).
+        set_goal(BotGoal::Seal, rift->origin);
+        return;
+    }
+    // Cover the sealer: the site's holds nearest to the Rift.
+    Vec3 guard = rift->origin;
+    f32 best = 1.0e9f;
+    for (u32 k = 0; k < site.hold_count; ++k) {
+        const f32 d = grim::length(site.hold[k].pos - rift->origin) + static_cast<f32>((k + slot) % 3) * 200.0f;
+        if (d < best) {
+            best = d;
+            guard = site.hold[k].pos;
+        }
+    }
+    set_goal(BotGoal::Retake, guard);
+    watch_ = rift->origin;
+}
+
+// Retaking Wardens walk (+walk: silent footsteps) on the last stretch toward an enemy the team knows
+// of, unless the Seal must start now (playtest 2026-12-16: the guards heard them coming).
+bool SunderBot::sneaks(const BotContext& ctx, const PlayerComponent& p) const {
+    if (p.team != kTeamWardens || ctx.world.sunder().phase != MatchPhase::RiftPlanted || seal_urgent_) return false;
+    if (goal_ != BotGoal::Retake && goal_ != BotGoal::Seal) return false;
+    Vec3 at;
+    return known_enemy_near(ctx, p, bot_feet(p), kSneakRange, kRetakeMemoryTicks, &at);
+}
+
+// Whether enough Wardens are close to retake together: two (or every one alive) no further from
+// the Rift than the Wardens' entry plus a margin.
+bool SunderBot::retake_grouped(const BotContext& ctx, const PlayerComponent& p, Vec3 rift) const {
+    const GameWorld& w = ctx.world;
+    const BotSite& site = ctx.ann.nearest_site(rift);
+    const f32 reach = grim::length(site.warden_entry - rift) + kRetakeGroupSlack;
+    const u32 need = grim::min(2u, alive_count(w, p.team));
+    u32 near = 0;
+    for (u32 o = 0; o < kMaxPlayers; ++o) {
+        const PlayerComponent* q = w.player(o);
+        if (q && q->alive && q->team == p.team && grim::length(q->pm.origin - rift) <= reach) ++near;
+    }
+    return near >= need;
 }
 
 // The last enemies alive: go where the team last knew one to be.
@@ -621,12 +727,14 @@ void SunderBot::move(const BotContext& ctx, const PlayerComponent& p, BotOutput*
     Vec3 dir;
     if (wants_move) follow_path(ctx, p, &dir);
     // A timed gate ahead that is not open yet, the way blocked (the gate or teammates queueing at
-    // it): wait without counting as stuck or asking teammates to step aside (they cannot).
+    // it), or an Arcane Barrier across the way (the navmesh does not know it; it dissolves within its
+    // duration): wait without counting as stuck or asking teammates to step aside (they cannot).
     const bool waiting =
-        wants_move && timed_gate_ahead(ctx.world, p.pm.origin, dir) && sweep_ahead(ctx.world, p).tr.hit();
+        wants_move && ((timed_gate_ahead(ctx.world, p.pm.origin, dir) && sweep_ahead(ctx.world, p).tr.hit()) ||
+                       barrier_ahead(ctx.world, p));
     track_stuck(ctx.world, p, wants_move && !waiting, out);
     if (waiting) {
-        if (target_ < 0) {
+        if (!engaged_) {
             want_yaw_ = yaw_between(Vec3(), dir);
             want_pitch_ = 0.0f;
         }
@@ -634,7 +742,7 @@ void SunderBot::move(const BotContext& ctx, const PlayerComponent& p, BotOutput*
     }
     if (wants_move && (dir.x != 0.0f || dir.y != 0.0f)) {
         const f32 move_yaw = yaw_between(Vec3(), dir);
-        if (target_ < 0) {
+        if (!engaged_) {
             // Look where it goes, a little ahead; on the last stretch look at what it will watch.
             const bool near_goal = grim::length2d(goal_pos_ - feet) < 256.0f && look_valid_;
             if (near_goal) {
@@ -647,10 +755,11 @@ void SunderBot::move(const BotContext& ctx, const PlayerComponent& p, BotOutput*
         const f32 delta = (move_yaw - yaw_) * kDeg2Rad;
         out->cmd.forward = static_cast<i8>(grim::det_cos(delta) * 127.0f);
         out->cmd.side = static_cast<i8>(-grim::det_sin(delta) * 127.0f);
+        if (sneaks(ctx, p)) out->cmd.buttons |= kButtonWalk;
         return;
     }
-    if (target_ < 0 && (goal_ == BotGoal::Hold || goal_ == BotGoal::Guard || goal_ == BotGoal::Stage ||
-                        goal_ == BotGoal::Hunt || goal_ == BotGoal::Execute)) {
+    if (!engaged_ && (goal_ == BotGoal::Hold || goal_ == BotGoal::Guard || goal_ == BotGoal::Stage ||
+                      goal_ == BotGoal::Hunt || goal_ == BotGoal::Execute)) {
         look_at(bot_eye(p), watch_);
     }
     look_valid_ = true;
@@ -723,7 +832,7 @@ void SunderBot::follow_path(const BotContext& ctx, const PlayerComponent& p, Vec
         if (d >= kCornerSkip || (d >= kCornerReach && !hull_clear(w, p, corners_[corner_ + 1]))) break;
         ++corner_;
     }
-    *move_dir = bot_slide_along_walls(w, p, corners_[corner_] - feet);
+    *move_dir = bot_slide_along_walls(w, p, wobble(w.tick(), corners_[corner_] - feet));
     move_dir->z = 0.0f;
     avoid_characters(w, p, move_dir);
 }
@@ -773,6 +882,24 @@ void SunderBot::avoid_characters(const GameWorld& w, const PlayerComponent& p, V
     }
 }
 
+// A little randomness in a walk: the way to the next corner turned by a drift of up to
+// kWalkWobble degrees that eases toward a new value every 0.5-1.25 s; none near the corner,
+// so doorways and corners are taken as planned.
+Vec3 SunderBot::wobble(u32 tick, Vec3 dir) {
+    if (tick >= wobble_next_tick_) {
+        grim::Rng rng = grim::rng_stream(seed_, tick, 17);
+        wobble_next_tick_ = tick + 32 + rng.next_below(48);
+        wobble_goal_ = rng.range_f32(-kWalkWobble, kWalkWobble);
+    }
+    wobble_ += (wobble_goal_ - wobble_) * 0.05f;
+    const f32 len = grim::length2d(dir);
+    const f32 scale = grim::clamp((len - kWobbleNear) / kWobbleNear, 0.0f, 1.0f);
+    const f32 a = wobble_ * scale * kDeg2Rad;
+    const f32 c = grim::det_cos(a);
+    const f32 sn = grim::det_sin(a);
+    return Vec3(dir.x * c - dir.y * sn, dir.x * sn + dir.y * c, 0.0f);
+}
+
 // What is in the way of a bot: a hull sweep 48 units toward its next corner.
 WorldTrace SunderBot::sweep_ahead(const GameWorld& w, const PlayerComponent& p) const {
     Vec3 dir = (corner_ < corner_count_ ? corners_[corner_] : goal_pos_) - bot_feet(p);
@@ -781,6 +908,13 @@ WorldTrace SunderBot::sweep_ahead(const GameWorld& w, const PlayerComponent& p) 
     const Vec3 end = p.pm.origin + (len > 0.0f ? dir * (48.0f / len) : Vec3());
     return w.trace_hull(p.pm.origin, end, pmove_hull_mins(p.pm), pmove_hull_maxs(p.pm), w.player_handle(p.slot),
                         grim::gbsp::kMaskPlayerSolid);
+}
+
+// An Arcane Barrier in the way of a bot that is barely moving (a hull sweep toward its next corner).
+bool SunderBot::barrier_ahead(const GameWorld& w, const PlayerComponent& p) const {
+    if (grim::length2d(p.pm.velocity) >= kBarrierCheckSpeed || w.barriers().size() == 0) return false;
+    const WorldTrace tr = sweep_ahead(w, p);
+    return tr.entity && w.barriers().get(tr.entity.index()) != nullptr;
 }
 
 // Whether another live player's hull overlaps this bot's; `away` is the 2D
@@ -889,9 +1023,12 @@ void SunderBot::choose_target(const BotContext& ctx, const PlayerComponent& p) {
     if (best < 0) return;
     const BotSkill& skill = ctx.defs.skill(difficulty_);
     grim::Rng rng = grim::rng_stream(seed_, w.tick(), static_cast<u64>(best) + 7);
-    const f32 reaction = skill.reaction * rng.range_f32(0.8f, 1.2f);
+    // Human reactions vary, with a longer tail on the slow side.
+    const f32 reaction = skill.reaction * rng.range_f32(0.85f, 1.35f);
     const u32 seen = ctx.sight.first_seen[best];
+    notice_tick_ = seen + seconds_to_ticks(reaction * 0.5f);
     ready_tick_ = seen + seconds_to_ticks(reaction);
+    track_slot_ = -1;
     const f32 a = rng.range_f32(0.0f, grim::kTwoPi);
     const f32 r = skill.aim_error * rng.range_f32(0.5f, 1.0f);
     err_yaw_ = grim::det_cos(a) * r;
@@ -908,25 +1045,30 @@ void SunderBot::fight(const BotContext& ctx, const PlayerComponent& p, u32 slot,
     const GameWorld& w = ctx.world;
     const PlayerComponent* q = w.player(static_cast<u32>(target_));
     if (!q) return;
-    // Aim point: head or chest, led for slow projectiles.
-    Vec3 point = q->pm.origin + Vec3(0.0f, 0.0f, aim_head_ ? pmove_hull_eye_offset(q->pm) : 8.0f);
+    // Aim point: head or chest, as the aim tracks it (lagging a moving target), led for slow projectiles.
+    const Vec3 point = q->pm.origin + Vec3(0.0f, 0.0f, aim_head_ ? pmove_hull_eye_offset(q->pm) : 8.0f);
+    track(ctx.defs.skill(difficulty_), *q, point);
+    Vec3 aim_at = track_pos_;
     const CastDef* cast_def = primary_cast(ctx, p);
     if (cast_def && cast_def->delivery == CastDelivery::Projectile && cast_def->speed > 1.0f) {
-        const f32 t = grim::length(point - bot_eye(p)) / cast_def->speed;
-        point += q->pm.velocity * t;
+        const f32 t = grim::length(aim_at - bot_eye(p)) / cast_def->speed;
+        aim_at += track_vel_ * t;
     }
-    look_at(bot_eye(p), point);
+    look_at(bot_eye(p), aim_at);
     want_yaw_ += err_yaw_;
     want_pitch_ += err_pitch_;
-    // Strafe while not ready, or always for bots that do not stop to cast.
+    // Strafe while not ready, or always for bots that do not stop to cast; a strafe's speed varies
+    // and one in five stands still.
     const bool ready = w.tick() >= ready_tick_;
     if (!(ready && stop_to_cast_)) {
         if (w.tick() >= strafe_until_) {
             grim::Rng rng = grim::rng_stream(seed_, w.tick(), slot);
             strafe_until_ = w.tick() + 24 + rng.next_below(28);
             strafe_dir_ = rng.next_bool() ? 1 : -1;
+            const bool still = rng.next_below(5) == 0;
+            strafe_amount_ = still ? 0 : static_cast<i8>(70 + rng.next_below(58));
         }
-        out->cmd.side = static_cast<i8>(strafe_dir_ * 127);
+        out->cmd.side = static_cast<i8>(strafe_dir_ * strafe_amount_);
     }
     step_aside(ctx, p, out);  // a teammate behind still gets past a fighting bot
     track_stuck(w, p, false, out);
@@ -941,16 +1083,114 @@ bool SunderBot::avoids_fight(const GameWorld& w, const PlayerComponent& p) const
     return q && grim::length(q->pm.origin - p.pm.origin) > kSaveFightRange;
 }
 
-// Turns the view toward want_* at the skill's turn rate; the aim error settles.
-void SunderBot::aim(const BotContext& ctx, const PlayerComponent& p, f32 dt) {
-    GRIM_UNUSED(p);
+// The aim follows a filtered estimate of the target's aim point and velocity: a human's aim lags
+// a moving target by about the skill's track_lag (a strafing target is hard to stay on).
+void SunderBot::track(const BotSkill& skill, const PlayerComponent& q, Vec3 point) {
+    if (track_slot_ != target_) {
+        track_slot_ = target_;
+        track_pos_ = point;
+        track_vel_ = Vec3();
+    }
+    const f32 k = skill.track_lag > kTick ? kTick / skill.track_lag : 1.0f;
+    track_pos_ += (point - track_pos_) * k;
+    track_vel_ += (q.pm.velocity - track_vel_) * k;
+}
+
+// A bot that sees nobody turns toward the enemy it heard (or was hit by) a moment ago; else toward
+// an enemy its team saw or heard close to it (bots.md 3). It pre-aims where that enemy would come
+// out: the first corner of the walking path toward it, not the wall in between. True when it turned.
+bool SunderBot::face_alert(const BotContext& ctx, const PlayerComponent& p) {
+    const GameWorld& w = ctx.world;
+    const Vec3 feet = bot_feet(p);
+    const Vec3 eye_height = bot_eye(p) - feet;
+    Vec3 heard;
+    if (alert_live(ctx, p, kAlertTicks)) {
+        heard = ctx.sight.alert.pos - eye_height;
+    } else if (!known_enemy_near(ctx, p, feet, kCalloutRange, kCalloutTicks, &heard)) {
+        aware_ = false;
+        return false;
+    }
+    // Placing a sound (or a call) takes a reaction: the view turns once the skill's reaction time has
+    // passed since the bot became aware of an enemy it does not see.
+    if (!aware_) {
+        aware_ = true;
+        react_tick_ = w.tick() + seconds_to_ticks(ctx.defs.skill(difficulty_).reaction);
+    }
+    if (w.tick() < react_tick_) return false;
+    look_at(bot_eye(p), pre_aim(w, feet, heard) + eye_height);
+    return true;
+}
+
+// Where an enemy at `at` (feet) would come into view of a bot at `feet`: the first corner of the
+// walking path between them at least kPreAimNear away (the enemy itself on a straight path, or
+// off the mesh). Re-planned when the enemy moved kPreAimMove or every kPreAimTicks.
+Vec3 SunderBot::pre_aim(const GameWorld& w, Vec3 feet, Vec3 at) {
+    if (w.tick() < pre_aim_tick_ && grim::length(at - pre_aim_for_) < kPreAimMove) return pre_aim_;
+    pre_aim_tick_ = w.tick() + kPreAimTicks;
+    pre_aim_for_ = at;
+    pre_aim_ = at;
+    Vec3 corners[4];
+    const grim::NavPath path = w.nav().find_path(feet, at, grim::Span<Vec3>(corners, 4));
+    for (u32 i = 1; i < path.count; ++i) {
+        if (grim::length2d(corners[i] - feet) < kPreAimNear) continue;
+        pre_aim_ = corners[i];
+        break;
+    }
+    return pre_aim_;
+}
+
+// Turns the view toward want_* (plus the wander, `sway` degrees) at the skill's turn rate; the
+// aim error settles. The wander drifts to a new point every 0.25-0.6 s, so a bot's aim never
+// rests exactly on a target and its idle view moves like a hand on a mouse.
+void SunderBot::aim(const BotContext& ctx, f32 dt, f32 sway) {
     const BotSkill& skill = ctx.defs.skill(difficulty_);
-    const f32 rate = target_ >= 0 ? skill.turn_rate : skill.turn_rate * 0.6f;
-    yaw_ = step_toward(yaw_, want_yaw_, rate * dt);
-    pitch_ = grim::clamp(pitch_ + grim::clamp(want_pitch_ - pitch_, -rate * dt, rate * dt), -80.0f, 80.0f);
+    const u32 tick = ctx.world.tick();
+    if (tick >= noise_next_tick_) {
+        grim::Rng rng = grim::rng_stream(seed_, tick, 13);
+        noise_next_tick_ = tick + 16 + rng.next_below(24);
+        const f32 a = rng.range_f32(0.0f, grim::kTwoPi);  // one draw per statement (argument order)
+        const f32 r = rng.range_f32(0.3f, 1.0f);
+        noise_goal_yaw_ = grim::det_cos(a) * r;
+        noise_goal_pitch_ = grim::det_sin(a) * r * 0.6f;
+    }
+    const f32 ease = grim::min(1.0f, dt / kNoiseEase);
+    noise_yaw_ += (noise_goal_yaw_ - noise_yaw_) * ease;
+    noise_pitch_ += (noise_goal_pitch_ - noise_pitch_) * ease;
+    sway_yaw_ = noise_yaw_ * sway;
+    // A fight or a sound turns the view at the skill's rate; looking around on the way, slower.
+    const f32 rate = (engaged_ || alerted_) ? skill.turn_rate : skill.turn_rate * 0.6f;
+    yaw_ = step_toward(yaw_, wrap180(want_yaw_ + sway_yaw_), rate * dt);
+    const f32 pitch_to = want_pitch_ + noise_pitch_ * sway;
+    pitch_ = grim::clamp(pitch_ + grim::clamp(pitch_to - pitch_, -rate * dt, rate * dt), -80.0f, 80.0f);
     const f32 settle = 1.0f - dt / kSettleSeconds * 0.7f;
     err_yaw_ *= settle;
     err_pitch_ *= settle;
+}
+
+// Whether the trigger may be pressed this tick at a human rate: a non-automatic item at most every
+// tap_interval (varied), an automatic one in bursts of burst_time with burst_pause between them
+// beyond kSprayRange (closer, players hold the trigger down).
+bool SunderBot::trigger_ready(const BotSkill& skill, const CastDef& def, u32 tick, f32 distance) {
+    if (!def.automatic) {
+        if (tick < next_press_tick_) return false;
+        grim::Rng rng = grim::rng_stream(seed_, tick, 19);
+        next_press_tick_ = tick + seconds_to_ticks(skill.tap_interval * rng.range_f32(0.85f, 1.3f));
+        return true;
+    }
+    if (distance < kSprayRange) {
+        burst_pause_until_ = 0;
+        burst_end_tick_ = tick + 1;
+        return true;
+    }
+    if (tick < burst_pause_until_) return false;
+    if (!attack_held_) {
+        grim::Rng rng = grim::rng_stream(seed_, tick, 23);
+        burst_end_tick_ = tick + seconds_to_ticks(skill.burst_time * rng.range_f32(0.7f, 1.3f));
+    }
+    if (tick < burst_end_tick_) return true;
+    grim::Rng rng = grim::rng_stream(seed_, tick, 29);
+    burst_pause_until_ = tick + seconds_to_ticks(skill.burst_pause * rng.range_f32(0.8f, 1.3f));
+    return false;
 }
 
 // Casts when the reaction time has passed and the view is on the target
@@ -995,13 +1235,16 @@ void SunderBot::cast(const BotContext& ctx, const PlayerComponent& p, BotOutput*
         attack_held_ = false;
         return;
     }
-    if (def->automatic || !attack_held_) {
-        out->cmd.buttons |= kButtonCast;
-        attack_held_ = true;
-        ++stats_.casts;
-    } else {
-        attack_held_ = false;  // release so the next tick presses again
+    // A non-automatic item is released between presses; an automatic one between bursts.
+    const BotSkill& skill = ctx.defs.skill(difficulty_);
+    const bool press = (def->automatic || !attack_held_) && trigger_ready(skill, *def, w.tick(), dist);
+    if (!press) {
+        attack_held_ = false;
+        return;
     }
+    out->cmd.buttons |= kButtonCast;
+    attack_held_ = true;
+    ++stats_.casts;
 }
 
 // The reaction time has passed and the view is on `q` (within its size at that distance).
@@ -1010,7 +1253,8 @@ bool SunderBot::on_target(const GameWorld& w, const PlayerComponent& p, const Pl
     const f32 dist = grim::length(q.pm.origin - eye);
     const f32 tolerance = grim::det_atan2(18.0f, dist < 1.0f ? 1.0f : dist) * kRad2Deg + 0.75f;
     const f32 off = std::fabs(wrap180(yaw_between(eye, q.pm.origin) - yaw_));
-    return w.tick() >= ready_tick_ && off < tolerance + std::fabs(err_yaw_) * 0.5f;
+    // Like a player, it fires when the view is close enough: the error and the wander make it miss.
+    return w.tick() >= ready_tick_ && off < tolerance + (std::fabs(err_yaw_) + std::fabs(sway_yaw_)) * 0.5f;
 }
 
 // Holds the best item that can cast: primary, wand, then melee. Recharges
@@ -1067,7 +1311,11 @@ void SunderBot::channel(const BotContext& ctx, const PlayerComponent& p, BotOutp
     if (!rift || grim::length2d(rift->origin - p.pm.origin) > 56.0f) return;
     out->cmd.forward = 0;
     out->cmd.side = 0;
-    look_at(bot_eye(p), rift->origin + Vec3(0.0f, 0.0f, 12.0f));
+    // The Seal needs no aim: watch where the enemy comes from (face_alert turns to a sound).
+    look_at(bot_eye(p), watch_ + (bot_eye(p) - bot_feet(p)));
+    // An enemy heard close a moment ago: do not start a Seal into it, unless the clock says so.
+    const bool heard_close = alert_live(ctx, p, kSealHoldTicks) && ctx.sight.alert.distance < kSealHoldRange;
+    if (heard_close && !seal_urgent_ && w.sunder().sealer != p.slot + 1) return;
     out->cmd.buttons |= kButtonUse;
     if ((p.mode_flags & kModeSealing) == 0) ++stats_.seals_started;
 }

@@ -5,18 +5,18 @@ demo arsenal.gdem
 map replay_arsenal
 ticks 880
 interval 64
-final_hash 0x575ebc5b97c9dd15
+final_hash 0xd97d6c5104179002
 recorded_by gcc 13.3.0
-spells_hash 0xaa9e26fad2776990
+spells_hash 0xd194c49896267659
 map_sim_hash 0x82aa905446fee1eb
-reason MVP M8: new signatures and minions scenarios; arsenal and utility_throws re-recorded for the Grave Bell's cast (gravity, bounce, summon, cosmetics) in items.gdf
+reason playtest 2026-12-16: weapon damage halved (D-34) and human-like Sunder bots (hearing, retake, aim); bot scenarios at Hard, signatures shooters adjusted
 statedump 1
 tick 0
 world map=replay_arsenal map_sim=0x82aa905446fee1eb seed=0x5350454c4c534545 sim=1 live=7 high_water=37 players=2 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=1 dummy_respawn_scale=1
 cs hash=0xd8aa9e9a2b25ffbb serial=102
-spells defs_hash=0xaa9e26fad2776990 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
+spells defs_hash=0xd194c49896267659 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
 ent 0 gen=1 type=world cls=worldspawn tn= tgt= team=0 flags=0x0011 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=0 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=0,0
 ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0023 origin=-400,0,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=5,0
 player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=0 cmd=0 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,0,0 forced=0,0,0 forced_seq=1
@@ -39,22 +39,22 @@ world =
 movevars =
 rules =
 cs =
-spells defs_hash=0xaa9e26fad2776990 casts=2 shots=2 character_hits=2 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+spells defs_hash=0xd194c49896267659 casts=2 shots=2 character_hits=2 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-400,0,36.03125 velocity=0,0,0 angles=1.439209,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
-player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=2 last_held=0 inv=11,12,2,0 switch_tick=48 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=64 cmd=64 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=11.579857 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=2 last_held=0 inv=11,12,2,0 switch_tick=48 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=64 cmd=64 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=5.7899284 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 0 =
 spell 0 charges=4,30,19,0,0,0,0,0 reserve=12,90,120,0,0,0,0,0 next_cast=15966 recharge_end=0 charge_start=0 cast_seq=1 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x83
 ent 2 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-36,300,36.03125 velocity=0,0,0 angles=15.567627,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=6,0
-player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,0 switch_tick=48 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=64 cmd=64 view=15.567627,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=25 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,0 switch_tick=48 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=64 cmd=64 view=15.567627,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=12.5 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 1 =
 spell 1 charges=4,30,20,0,0,0,0,0 reserve=12,90,120,0,0,0,0,0 next_cast=20062 recharge_end=0 charge_start=0 cast_seq=1 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x84
 ent 33 =
 ent 34 =
 ent 35 =
-dummy 35 health=88.42014 ward=93.47093 dead=0 ducked=0 respawn=0 hits=1 total=11.579857 last=11.579857 last_raw=24.637993 group=2 last_tick=52 attacker=1:1 yaw=180 home=0,0,36.03125
+dummy 35 health=94.21007 ward=96.735466 dead=0 ducked=0 respawn=0 hits=1 total=5.7899284 last=5.7899284 last_raw=12.318996 group=2 last_tick=52 attacker=1:1 yaw=180 home=0,0,36.03125
 ent 36 =
-dummy 36 health=75 ward=0 dead=0 ducked=0 respawn=0 hits=1 total=25 last=25 last_raw=25 group=0 last_tick=52 attacker=2:1 yaw=180 home=0,300,36.03125
+dummy 36 health=87.5 ward=0 dead=0 ducked=0 respawn=0 hits=1 total=12.5 last=12.5 last_raw=12.5 group=0 last_tick=52 attacker=2:1 yaw=180 home=0,300,36.03125
 end
 statedump 1
 tick 128
@@ -62,22 +62,22 @@ world =
 movevars =
 rules =
 cs =
-spells defs_hash=0xaa9e26fad2776990 casts=6 shots=6 character_hits=6 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+spells defs_hash=0xd194c49896267659 casts=6 shots=6 character_hits=6 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 =
-player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=2 last_held=0 inv=11,12,3,0 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=128 cmd=128 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=54.809532 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=2 last_held=0 inv=11,12,3,0 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=128 cmd=128 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=27.404766 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 0 =
 spell 0 charges=4,30,10,0,0,0,0,0 reserve=12,90,24,0,0,0,0,0 next_cast=34701 recharge_end=0 charge_start=0 cast_seq=4 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x83
 ent 2 =
-player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=128 cmd=128 view=15.567627,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=65 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=128 cmd=128 view=15.567627,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=32.5 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 1 =
 spell 1 charges=4,30,20,0,0,0,0,0 reserve=12,90,120,0,0,0,0,0 next_cast=37731 recharge_end=0 charge_start=0 cast_seq=2 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x84
 ent 33 =
 ent 34 =
 ent 35 =
-dummy 35 health=45.19047 ward=71.11696 dead=0 ducked=0 respawn=0 hits=4 total=54.809532 last=15.82486 last_raw=31.64972 group=2 last_tick=124 attacker=1:1 yaw=180 home=0,0,36.03125
+dummy 35 health=72.59523 ward=85.55848 dead=0 ducked=0 respawn=0 hits=4 total=27.404766 last=7.91243 last_raw=15.82486 group=2 last_tick=124 attacker=1:1 yaw=180 home=0,0,36.03125
 ent 36 =
-dummy 36 health=35 ward=0 dead=0 ducked=0 respawn=0 hits=2 total=65 last=40 last_raw=40 group=0 last_tick=112 attacker=2:1 yaw=180 home=0,300,36.03125
+dummy 36 health=67.5 ward=0 dead=0 ducked=0 respawn=0 hits=2 total=32.5 last=20 last_raw=20 group=0 last_tick=112 attacker=2:1 yaw=180 home=0,300,36.03125
 end
 statedump 1
 tick 192
@@ -85,20 +85,20 @@ world map=replay_arsenal map_sim=0x82aa905446fee1eb seed=0x5350454c4c534545 sim=
 movevars =
 rules =
 cs =
-spells defs_hash=0xaa9e26fad2776990 casts=9 shots=9 character_hits=9 world_hits=0 projectiles=3 explosions=3 rewinds=0 penetrations=0 history=64
+spells defs_hash=0xd194c49896267659 casts=9 shots=9 character_hits=9 world_hits=0 projectiles=3 explosions=3 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 =
-player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=2 last_held=0 inv=11,12,4,0 switch_tick=168 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=192 cmd=192 view=1.439209,0,0 move=0,0,0 buttons=0x0001 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=90.80953 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=2 last_held=0 inv=11,12,4,0 switch_tick=168 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=192 cmd=192 view=1.439209,0,0 move=0,0,0 buttons=0x0001 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=45.404766 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 0 =
 spell 0 charges=4,30,3,0,0,0,0,0 reserve=12,90,24,0,0,0,0,0 next_cast=54018 recharge_end=0 charge_start=0 cast_seq=7 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x93
 ent 2 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-36,300,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=6,0
-player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=192 cmd=192 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=65 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=192 cmd=192 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=32.5 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 1 =
 spell 1 =
 ent 33 =
 ent 34 =
 ent 35 =
-dummy 35 health=9.190472 ward=59.11696 dead=0 ducked=0 respawn=0 hits=7 total=90.80953 last=12 last_raw=20 group=2 last_tick=183 attacker=1:1 yaw=180 home=0,0,36.03125
+dummy 35 health=54.59523 ward=79.55848 dead=0 ducked=0 respawn=0 hits=7 total=45.404766 last=6 last_raw=10 group=2 last_tick=183 attacker=1:1 yaw=180 home=0,0,36.03125
 ent 36 =
 dummy 36 =
 end
@@ -108,20 +108,20 @@ world map=replay_arsenal map_sim=0x82aa905446fee1eb seed=0x5350454c4c534545 sim=
 movevars =
 rules =
 cs =
-spells defs_hash=0xaa9e26fad2776990 casts=10 shots=10 character_hits=10 world_hits=0 projectiles=4 explosions=4 rewinds=0 penetrations=0 history=64
+spells defs_hash=0xd194c49896267659 casts=10 shots=10 character_hits=10 world_hits=0 projectiles=4 explosions=4 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 =
-player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=2 last_held=0 inv=11,12,5,0 switch_tick=228 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=256 cmd=256 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=143.30954 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=2 last_held=0 inv=11,12,5,0 switch_tick=228 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=256 cmd=256 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=71.65477 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 0 =
 spell 0 charges=4,30,0,0,0,0,0,0 reserve=12,90,12,0,0,0,0,0 next_cast=85614 recharge_end=0 charge_start=0 cast_seq=8 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x83
 ent 2 =
-player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=256 cmd=256 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=65 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=256 cmd=256 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=32.5 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 1 =
 spell 1 =
 ent 33 =
 ent 34 =
-ent 35 gen=1 type=dummy cls=info_target_dummy tn= tgt= team=0 flags=0x0004 origin=0,0,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=1 brush=-1 mapent=3 think=0 fx=0x0002 loop=0 anim=0,0 event=5,6,1 spawn=3,0
-dummy 35 health=0 ward=50.36696 dead=1 ducked=0 respawn=269 hits=8 total=143.30954 last=52.5 last_raw=70 group=2 last_tick=237 attacker=1:1 yaw=180 home=0,0,36.03125
+ent 35 =
+dummy 35 health=28.34523 ward=75.18348 dead=0 ducked=0 respawn=0 hits=8 total=71.65477 last=26.25 last_raw=35 group=2 last_tick=237 attacker=1:1 yaw=180 home=0,0,36.03125
 ent 36 =
 dummy 36 =
 end
@@ -131,20 +131,20 @@ world =
 movevars =
 rules =
 cs =
-spells defs_hash=0xaa9e26fad2776990 casts=12 shots=12 character_hits=12 world_hits=0 projectiles=4 explosions=4 rewinds=0 penetrations=0 history=64
+spells defs_hash=0xd194c49896267659 casts=12 shots=12 character_hits=12 world_hits=0 projectiles=4 explosions=4 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 =
-player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=2 inv=12,7,6,0 switch_tick=348 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=320 cmd=320 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=403.7388 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=2 inv=12,7,6,0 switch_tick=348 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=320 cmd=320 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=201.8694 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 0 =
 spell 0 charges=30,30,5,0,0,0,0,0 reserve=90,120,35,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=10 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x82
 ent 2 =
-player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=320 cmd=320 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=65 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=320 cmd=320 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=32.5 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 1 =
 spell 1 =
 ent 33 =
 ent 34 =
-ent 35 gen=1 type=dummy cls=info_target_dummy tn= tgt= team=0 flags=0x0004 origin=0,0,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=1 brush=-1 mapent=3 think=0 fx=0x0003 loop=0 anim=0,0 event=5,3,2 spawn=3,0
-dummy 35 health=0 ward=98.15017 dead=1 ducked=0 respawn=342 hits=10 total=403.7388 last=211.27652 last_raw=211.27652 group=1 last_tick=310 attacker=1:1 yaw=180 home=0,0,36.03125
+ent 35 gen=1 type=dummy cls=info_target_dummy tn= tgt= team=0 flags=0x0004 origin=0,0,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=1 brush=-1 mapent=3 think=0 fx=0x0002 loop=0 anim=0,0 event=5,3,1 spawn=3,0
+dummy 35 health=0 ward=74.25856 dead=1 ducked=0 respawn=342 hits=10 total=201.8694 last=105.63826 last_raw=105.63826 group=1 last_tick=310 attacker=1:1 yaw=180 home=0,0,36.03125
 ent 36 =
 dummy 36 =
 end
@@ -154,20 +154,20 @@ world map=replay_arsenal map_sim=0x82aa905446fee1eb seed=0x5350454c4c534545 sim=
 movevars =
 rules =
 cs =
-spells defs_hash=0xaa9e26fad2776990 casts=16 shots=16 character_hits=16 world_hits=0 projectiles=8 explosions=8 rewinds=0 penetrations=0 history=64
+spells defs_hash=0xd194c49896267659 casts=16 shots=16 character_hits=16 world_hits=0 projectiles=8 explosions=8 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 =
-player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=7,8,6,0 switch_tick=408 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=384 cmd=384 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=466.13882 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=7,8,6,0 switch_tick=408 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=384 cmd=384 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=233.06941 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 0 =
 spell 0 charges=26,7,5,0,0,0,0,0 reserve=120,28,35,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=14 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x82
 ent 2 =
-player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=384 cmd=384 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=65 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=384 cmd=384 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=32.5 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 1 =
 spell 1 =
 ent 33 =
 ent 34 =
-ent 35 gen=1 type=dummy cls=info_target_dummy tn= tgt= team=0 flags=0x0003 origin=0,0,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=1 brush=-1 mapent=3 think=0 fx=0x0000 loop=0 anim=0,0 event=5,3,2 spawn=3,0
-dummy 35 health=37.600006 ward=79.20001 dead=0 ducked=0 respawn=0 hits=14 total=466.13882 last=15.6 last_raw=26 group=2 last_tick=375 attacker=1:1 yaw=180 home=0,0,36.03125
+ent 35 gen=1 type=dummy cls=info_target_dummy tn= tgt= team=0 flags=0x0003 origin=0,0,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=1 brush=-1 mapent=3 think=0 fx=0x0001 loop=0 anim=0,0 event=5,3,1 spawn=3,0
+dummy 35 health=68.79999 ward=89.600006 dead=0 ducked=0 respawn=0 hits=14 total=233.06941 last=7.8 last_raw=13 group=2 last_tick=375 attacker=1:1 yaw=180 home=0,0,36.03125
 ent 36 =
 dummy 36 =
 end
@@ -177,20 +177,20 @@ world =
 movevars =
 rules =
 cs =
-spells defs_hash=0xaa9e26fad2776990 casts=17 shots=24 character_hits=18 world_hits=1 projectiles=8 explosions=8 rewinds=0 penetrations=0 history=64
+spells defs_hash=0xd194c49896267659 casts=17 shots=24 character_hits=18 world_hits=1 projectiles=8 explosions=8 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 =
-player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=8,9,6,0 switch_tick=468 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=448 cmd=448 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=484.34488 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=8,9,6,0 switch_tick=468 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=448 cmd=448 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=242.67244 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 0 =
 spell 0 charges=6,6,5,0,0,0,0,0 reserve=28,24,35,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=15 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x82
 ent 2 =
-player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=448 cmd=448 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=65 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=448 cmd=448 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=32.5 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 1 =
 spell 1 =
 ent 33 =
 ent 34 =
 ent 35 =
-dummy 35 health=19.393955 ward=76.16993 dead=0 ducked=0 respawn=0 hits=18 total=484.34488 last=0.5 last_raw=1 group=0 last_tick=444 attacker=1:1 yaw=180 home=0,0,36.03125
+dummy 35 health=59.19696 ward=87.83496 dead=0 ducked=0 respawn=0 hits=18 total=242.67244 last=0.5 last_raw=1 group=0 last_tick=444 attacker=1:1 yaw=180 home=0,0,36.03125
 burn 35 end=604 next=460 attacker=1:1 item=9 pen=0.5
 ent 36 =
 dummy 36 =
@@ -201,20 +201,20 @@ world =
 movevars =
 rules =
 cs =
-spells defs_hash=0xaa9e26fad2776990 casts=18 shots=33 character_hits=19 world_hits=2 projectiles=8 explosions=8 rewinds=0 penetrations=0 history=64
+spells defs_hash=0xd194c49896267659 casts=18 shots=33 character_hits=19 world_hits=2 projectiles=8 explosions=8 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 =
-player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=9,10,6,0 switch_tick=528 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=512 cmd=512 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=490.7631 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=9,10,6,0 switch_tick=528 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=512 cmd=512 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=246.88155 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 0 =
 spell 0 charges=5,1,5,0,0,0,0,0 reserve=24,20,35,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=16 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x82
 ent 2 =
-player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=512 cmd=512 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=65 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=512 cmd=512 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=32.5 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 1 =
 spell 1 =
 ent 33 =
 ent 34 =
 ent 35 =
-dummy 35 health=12.975732 ward=72.960815 dead=0 ducked=0 respawn=0 hits=23 total=490.7631 last=0.5 last_raw=1 group=0 last_tick=508 attacker=1:1 yaw=180 home=0,0,36.03125
+dummy 35 health=54.98785 ward=85.73041 dead=0 ducked=0 respawn=0 hits=23 total=246.88155 last=0.5 last_raw=1 group=0 last_tick=508 attacker=1:1 yaw=180 home=0,0,36.03125
 burn 35 end=604 next=524 attacker=1:1 item=9 pen=0.5
 ent 36 =
 dummy 36 =
@@ -225,20 +225,21 @@ world map=replay_arsenal map_sim=0x82aa905446fee1eb seed=0x5350454c4c534545 sim=
 movevars =
 rules =
 cs =
-spells defs_hash=0xaa9e26fad2776990 casts=19 shots=34 character_hits=20 world_hits=2 projectiles=9 explosions=9 rewinds=0 penetrations=0 history=64
+spells defs_hash=0xd194c49896267659 casts=19 shots=34 character_hits=20 world_hits=2 projectiles=9 explosions=9 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 =
-player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=10,11,6,0 switch_tick=588 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=576 cmd=576 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=539.6506 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=10,11,6,0 switch_tick=588 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=576 cmd=576 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=296.26904 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 0 =
 spell 0 charges=0,4,5,0,0,0,0,0 reserve=20,12,35,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=17 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x82
 ent 2 =
-player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=576 cmd=576 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=65 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=576 cmd=576 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=32.5 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 1 =
 spell 1 =
 ent 33 =
 ent 34 =
-ent 35 gen=1 type=dummy cls=info_target_dummy tn= tgt= team=0 flags=0x0004 origin=0,0,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=1 brush=-1 mapent=3 think=0 fx=0x0002 loop=0 anim=0,0 event=5,6,3 spawn=3,0
-dummy 35 health=0 ward=68.029564 dead=1 ducked=0 respawn=593 hits=27 total=539.6506 last=47.3875 last_raw=55.75 group=2 last_tick=561 attacker=1:1 yaw=180 home=0,0,36.03125
+ent 35 =
+dummy 35 health=5.6003494 ward=80.54916 dead=0 ducked=0 respawn=0 hits=28 total=296.26904 last=0.5 last_raw=1 group=0 last_tick=572 attacker=1:1 yaw=180 home=0,0,36.03125
+burn 35 end=604 next=588 attacker=1:1 item=9 pen=0.5
 ent 36 =
 dummy 36 =
 end
@@ -248,21 +249,20 @@ world map=replay_arsenal map_sim=0x82aa905446fee1eb seed=0x5350454c4c534545 sim=
 movevars =
 rules =
 cs =
-spells defs_hash=0xaa9e26fad2776990 casts=20 shots=35 character_hits=21 world_hits=2 projectiles=10 explosions=10 rewinds=0 penetrations=0 history=64
+spells defs_hash=0xd194c49896267659 casts=20 shots=35 character_hits=21 world_hits=2 projectiles=10 explosions=10 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 =
-player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=11,12,6,0 switch_tick=648 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=640 cmd=640 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=623.70355 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=11,12,6,0 switch_tick=648 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=640 cmd=640 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=320.01904 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 0 =
 spell 0 charges=3,30,5,0,0,0,0,0 reserve=12,90,35,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=18 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x82
 ent 2 =
-player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=640 cmd=640 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=65 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=640 cmd=640 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=32.5 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 1 =
 spell 1 =
 ent 33 =
 ent 34 =
-ent 35 gen=1 type=dummy cls=info_target_dummy tn= tgt= team=0 flags=0x0003 origin=0,0,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=1 brush=-1 mapent=3 think=0 fx=0x0081 loop=0 anim=0,0 event=5,6,3 spawn=3,0
-dummy 35 health=15.9470415 ward=81.98865 dead=0 ducked=0 respawn=0 hits=31 total=623.70355 last=0.7 last_raw=1 group=0 last_tick=639 attacker=1:1 yaw=180 home=0,0,36.03125
-burn 35 end=799 next=655 attacker=1:1 item=12 pen=0.7
+ent 35 gen=1 type=dummy cls=info_target_dummy tn= tgt= team=0 flags=0x0023 origin=0,0,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=1 brush=-1 mapent=3 think=0 fx=0x0000 loop=0 anim=0,0 event=5,1,2 spawn=3,0
+dummy 35 health=100 ward=100 dead=0 ducked=0 respawn=0 hits=31 total=320.01904 last=22.75 last_raw=32.5 group=0 last_tick=607 attacker=1:1 yaw=180 home=0,0,36.03125
 ent 36 =
 dummy 36 =
 end
@@ -272,20 +272,20 @@ world =
 movevars =
 rules =
 cs =
-spells defs_hash=0xaa9e26fad2776990 casts=24 shots=39 character_hits=22 world_hits=5 projectiles=10 explosions=10 rewinds=0 penetrations=0 history=64
+spells defs_hash=0xd194c49896267659 casts=24 shots=39 character_hits=25 world_hits=2 projectiles=10 explosions=10 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 =
-player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=12,13,6,0 switch_tick=708 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=704 cmd=704 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=651.16345 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=12,13,6,0 switch_tick=708 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=704 cmd=704 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=489.1991 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 0 =
 spell 0 charges=26,25,5,0,0,0,0,0 reserve=90,75,35,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=22 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x82
 ent 2 =
-player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=704 cmd=704 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=65 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=704 cmd=704 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=32.5 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 1 =
 spell 1 =
 ent 33 =
 ent 34 =
-ent 35 gen=1 type=dummy cls=info_target_dummy tn= tgt= team=0 flags=0x0003 origin=0,0,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=1 brush=-1 mapent=3 think=0 fx=0x0000 loop=0 anim=0,0 event=5,3,4 spawn=3,0
-dummy 35 health=100 ward=100 dead=0 ducked=0 respawn=0 hits=32 total=651.16345 last=27.459892 last_raw=35.43212 group=2 last_tick=652 attacker=1:1 yaw=180 home=0,0,36.03125
+ent 35 gen=1 type=dummy cls=info_target_dummy tn= tgt= team=0 flags=0x0004 origin=0,0,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=1 brush=-1 mapent=3 think=0 fx=0x0002 loop=0 anim=0,0 event=5,3,3 spawn=3,0
+dummy 35 health=0 ward=96.01388 dead=1 ducked=0 respawn=704 hits=35 total=489.1991 last=70.86009 last_raw=70.86009 group=1 last_tick=672 attacker=1:1 yaw=180 home=0,0,36.03125
 ent 36 =
 dummy 36 =
 end
@@ -295,20 +295,20 @@ world =
 movevars =
 rules =
 cs =
-spells defs_hash=0xaa9e26fad2776990 casts=28 shots=43 character_hits=26 world_hits=5 projectiles=10 explosions=10 rewinds=0 penetrations=0 history=64
+spells defs_hash=0xd194c49896267659 casts=28 shots=43 character_hits=29 world_hits=2 projectiles=10 explosions=10 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 =
-player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=13,14,6,0 switch_tick=768 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=768 cmd=768 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=742.10626 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=13,14,6,0 switch_tick=768 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=768 cmd=768 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=534.67053 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 0 =
 spell 0 charges=21,0,5,0,0,0,0,0 reserve=75,0,35,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=26 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x82
 ent 2 =
-player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=768 cmd=768 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=65 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=768 cmd=768 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=32.5 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 1 =
 spell 1 =
 ent 33 =
 ent 34 =
-ent 35 =
-dummy 35 health=9.057156 ward=80.51224 dead=0 ducked=0 respawn=0 hits=36 total=742.10626 last=22.735783 last_raw=32.47969 group=2 last_tick=730 attacker=1:1 yaw=180 home=0,0,36.03125
+ent 35 gen=1 type=dummy cls=info_target_dummy tn= tgt= team=0 flags=0x0003 origin=0,0,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=1 brush=-1 mapent=3 think=0 fx=0x0001 loop=0 anim=0,0 event=5,3,3 spawn=3,0
+dummy 35 health=54.52858 ward=90.25613 dead=0 ducked=0 respawn=0 hits=39 total=534.67053 last=11.367891 last_raw=16.239845 group=2 last_tick=730 attacker=1:1 yaw=180 home=0,0,36.03125
 ent 36 =
 dummy 36 =
 end
@@ -321,11 +321,11 @@ cs =
 spells =
 ent 0 =
 ent 1 =
-player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=14,15,6,0 switch_tick=828 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=832 cmd=832 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=742.10626 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=14,15,6,0 switch_tick=828 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=832 cmd=832 view=1.439209,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=534.67053 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 0 =
 spell 0 charges=0,5,5,0,0,0,0,0 reserve=0,30,35,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=26 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x82
 ent 2 =
-player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=832 cmd=832 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=65 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=832 cmd=832 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=32.5 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 1 =
 spell 1 =
 ent 33 =
@@ -341,20 +341,20 @@ world =
 movevars =
 rules =
 cs =
-spells defs_hash=0xaa9e26fad2776990 casts=29 shots=44 character_hits=27 world_hits=5 projectiles=10 explosions=10 rewinds=0 penetrations=0 history=64
+spells defs_hash=0xd194c49896267659 casts=29 shots=44 character_hits=30 world_hits=2 projectiles=10 explosions=10 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-400,0,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
-player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=14,15,6,0 switch_tick=828 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=880 cmd=880 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=854.23126 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 0 slot=0 name=caster team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=14,15,6,0 switch_tick=828 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=880 cmd=880 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=646.79553 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 0 =
 spell 0 charges=0,4,5,0,0,0,0,0 reserve=0,30,35,0,0,0,0,0 next_cast=237632 recharge_end=0 charge_start=0 cast_seq=27 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x82
 ent 2 =
-player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=880 cmd=880 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=65 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 1 slot=1 name=blade team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=3 last_held=0 inv=11,12,2,1 switch_tick=108 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=880 cmd=880 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=32.5 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 pmove 1 =
 spell 1 =
 ent 33 =
 ent 34 =
-ent 35 gen=1 type=dummy cls=info_target_dummy tn= tgt= team=0 flags=0x0003 origin=0,0,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=1 brush=-1 mapent=3 think=0 fx=0x0001 loop=0 anim=0,0 event=5,4,5 spawn=3,0
-dummy 35 health=100 ward=100 dead=0 ducked=0 respawn=0 hits=37 total=854.23126 last=112.125 last_raw=115 group=2 last_tick=832 attacker=1:1 yaw=180 home=0,0,36.03125
+ent 35 gen=1 type=dummy cls=info_target_dummy tn= tgt= team=0 flags=0x0003 origin=0,0,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=1 brush=-1 mapent=3 think=0 fx=0x0000 loop=0 anim=0,0 event=5,4,4 spawn=3,0
+dummy 35 health=100 ward=100 dead=0 ducked=0 respawn=0 hits=40 total=646.79553 last=112.125 last_raw=115 group=2 last_tick=832 attacker=1:1 yaw=180 home=0,0,36.03125
 ent 36 =
 dummy 36 =
 end

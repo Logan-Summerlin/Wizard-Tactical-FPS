@@ -588,11 +588,15 @@ def render(arsenal: list[Attack], csv_path: Path) -> str:
     w("")
     w("Breakpoints (distance at which one more bolt is needed), found by bisection on the same float model:")
     w("")
+    def more(group: str, state: str) -> str:
+        n = hits_to_kill(storm, group, state, 0.0)
+        return f"{n} → {n + 1} bolts"
+
     bp_rows = [
-        ["Chest, no ward: 3 → 4 bolts", f"{storm_bp['chest_none']:.0f} u", f"{alt_bp['chest_none']:.0f} u"],
-        ["Chest, ward: 4 → 5 bolts", f"{storm_bp['chest_ward']:.0f} u", f"{alt_bp['chest_ward']:.0f} u"],
-        ["Head through a Hood stops one-shotting", f"{storm_bp['head_hood']:.0f} u", f"{alt_bp['head_hood']:.0f} u"],
-        ["Head, no hood, stops one-shotting",
+        [f"Chest, no ward: {more('chest', 'none')}", f"{storm_bp['chest_none']:.0f} u", f"{alt_bp['chest_none']:.0f} u"],
+        [f"Chest, ward: {more('chest', 'ward')}", f"{storm_bp['chest_ward']:.0f} u", f"{alt_bp['chest_ward']:.0f} u"],
+        [f"Head through a Hood: {more('head', 'hood')}", f"{storm_bp['head_hood']:.0f} u", f"{alt_bp['head_hood']:.0f} u"],
+        [f"Head, no hood: {more('head', 'none')}",
          "never (≤ 20,000 u)" if math.isinf(storm_bp['head_none']) else f"{storm_bp['head_none']:.0f} u",
          "never (≤ 20,000 u)" if math.isinf(alt_bp['head_none']) else f"{alt_bp['head_none']:.0f} u"],
     ]
@@ -648,12 +652,14 @@ def render(arsenal: list[Attack], csv_path: Path) -> str:
     n_pass = sum(1 for c in checks if c.verdict == "PASS")
     n_fall = sum(1 for c in checks if c.verdict != "PASS" and c.cause == "falloff")
     others = [i + 1 for i, c in enumerate(checks) if c.verdict != "PASS" and c.cause != "falloff"]
+    body = hits_to_kill(storm, "chest", "none", 0.0)
+    hood = hits_to_kill(storm, "head", "hood", 0.0)
     w(f"**Summary:** {n_pass} of {len(checks)} targets pass unconditionally. "
       f"{n_fall} hold only at close and medium range because of the Stormcaller's range falloff: "
-      f"its 3-bolt body kill ends at {storm_bp['chest_none']:.0f} u and its hooded one-shot at "
+      f"its {body}-bolt body kill ends at {storm_bp['chest_none']:.0f} u and its hooded {hood}-bolt head kill at "
       f"{storm_bp['head_hood']:.0f} u, both inside the 3,000 u typical sightline. "
       "Either accept this as intended long-range softening (and say so in §9.15), or change the falloff to "
-      f"0.99 per 500 (3-bolt kill to {alt_bp['chest_none']:.0f} u, hooded one-shot to {alt_bp['head_hood']:.0f} u)."
+      f"0.99 per 500 ({body}-bolt kill to {alt_bp['chest_none']:.0f} u, hooded head kill to {alt_bp['head_hood']:.0f} u)."
       + (f" Other partial or failed targets: #{', #'.join(map(str, others))} (see notes)." if others else "")
       + " These decisions are tracked in [open-decisions.md](open-decisions.md).")
     w("")

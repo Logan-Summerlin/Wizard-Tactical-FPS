@@ -33,13 +33,18 @@ struct BotItemList {
 };
 
 struct BotSkill {
-    f32 reaction = 0.3f;     // seconds from first sight to the first cast
-    f32 aim_error = 3.5f;    // degrees at the first cast
-    f32 turn_rate = 320.0f;  // degrees per second
-    f32 overshoot = 0.2f;    // share of a flick that overshoots
-    f32 head_chance = 0.3f;  // share of engagements aimed at the head
-    f32 stop_chance = 0.5f;  // share of casts made standing still
-    BotItemList utility;     // utilities it throws (M6)
+    f32 reaction = 0.45f;     // seconds from first sight to the first cast (the view starts turning halfway)
+    f32 aim_error = 6.0f;     // degrees at the first cast
+    f32 aim_floor = 1.6f;     // degrees the aim keeps wandering by while it tracks (never settles below)
+    f32 track_lag = 0.15f;    // seconds the aim lags a moving target by
+    f32 turn_rate = 260.0f;   // degrees per second
+    f32 overshoot = 0.25f;    // share of a flick that overshoots
+    f32 head_chance = 0.2f;   // share of engagements aimed at the head
+    f32 stop_chance = 0.5f;   // share of casts made standing still
+    f32 tap_interval = 0.3f;  // seconds between presses of a non-automatic item (at least)
+    f32 burst_time = 0.45f;   // automatic items fire in bursts this long ...
+    f32 burst_pause = 0.35f;  // ... with pauses this long between them
+    BotItemList utility;      // utilities it throws (M6)
 };
 
 struct BotBuyList {

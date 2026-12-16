@@ -1,11 +1,13 @@
 // SunderBot: one bot's brain in a Sunder match (docs/design/bots.md 5).
 //
 // Each tick think() turns the context (the world, the map annotations, the
-// team's plan and knowledge, the bot's sight) into a UserCmd and at most one
-// player action (a purchase). Goals are re-chosen at 10 Hz; movement follows
-// navmesh paths; aim follows the skill model of defs/bots.gdf (reaction,
-// aim error that settles, turn rate, overshoot, head chance, stopping to
-// cast). Owned and run by BotDirector; deterministic for a given seed.
+// team's plan and knowledge, the bot's sight and hearing) into a UserCmd and
+// at most one player action (a purchase). Goals are re-chosen at 10 Hz;
+// movement follows navmesh paths with a little wobble; a bot that sees nobody
+// turns toward what it heard; aim follows the human-like skill model of
+// defs/bots.gdf (reaction, aim error that settles to a wandering floor,
+// tracking lag, turn rate, overshoot, head chance, stopping to cast, trigger
+// rates). Owned and run by BotDirector; deterministic for a given seed.
 #pragma once
 
 #include "engine/core/rng.h"
@@ -14,6 +16,8 @@
 #include "game/server/bot_utility.h"
 
 namespace game {
+
+struct CastDef;
 
 enum class BotGoal : u8 {
     Idle,     // warmup, freeze time, dead
@@ -63,6 +67,9 @@ private:
     void decide(const BotContext& ctx, const PlayerComponent& p, u32 slot);
     void decide_covenant(const BotContext& ctx, const PlayerComponent& p, u32 slot);
     void decide_wardens(const BotContext& ctx, const PlayerComponent& p, u32 slot);
+    void decide_retake(const BotContext& ctx, const PlayerComponent& p, u32 slot);
+    bool retake_grouped(const BotContext& ctx, const PlayerComponent& p, Vec3 rift) const;
+    bool sneaks(const BotContext& ctx, const PlayerComponent& p) const;
     bool decide_hunt(const BotContext& ctx, const PlayerComponent& p);
     void set_goal(BotGoal goal, Vec3 pos);
 
@@ -70,16 +77,22 @@ private:
     void buy(const BotContext& ctx, const PlayerComponent& p, u32 slot, BotOutput* out);
     void move(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
     void follow_path(const BotContext& ctx, const PlayerComponent& p, Vec3* move_dir);
+    Vec3 wobble(u32 tick, Vec3 dir);
     void avoid_characters(const GameWorld& w, const PlayerComponent& p, Vec3* dir);
     void track_stuck(const GameWorld& w, const PlayerComponent& p, bool wants_move, BotOutput* out);
     void report_stuck(const GameWorld& w, const PlayerComponent& p, u32 tick) const;
     WorldTrace sweep_ahead(const GameWorld& w, const PlayerComponent& p) const;
+    bool barrier_ahead(const GameWorld& w, const PlayerComponent& p) const;
     bool overlapped_by(const GameWorld& w, const PlayerComponent& p, Vec3* away) const;
     bool step_aside(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
     void fight(const BotContext& ctx, const PlayerComponent& p, u32 slot, BotOutput* out);
     void choose_target(const BotContext& ctx, const PlayerComponent& p);
     bool avoids_fight(const GameWorld& w, const PlayerComponent& p) const;
-    void aim(const BotContext& ctx, const PlayerComponent& p, f32 dt);
+    void track(const BotSkill& skill, const PlayerComponent& q, Vec3 point);
+    bool face_alert(const BotContext& ctx, const PlayerComponent& p);
+    Vec3 pre_aim(const GameWorld& w, Vec3 feet, Vec3 at);
+    void aim(const BotContext& ctx, f32 dt, f32 sway);
+    bool trigger_ready(const BotSkill& skill, const CastDef& def, u32 tick, f32 distance);
     void cast(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
     void select_item(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
     void channel(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
@@ -121,15 +134,39 @@ private:
     Vec3 yield_dir_;
     u16 sealer_round_ = 0xFFFF;  // round is_sealer_ was decided for
     bool is_sealer_ = false;     // this Warden Seals the Rift; the others guard
+    bool seal_urgent_ = false;   // the Seal must start now to beat the Rift: no regrouping or clearing
+    f32 wobble_ = 0.0f;          // degrees the walk turns off the path, easing toward wobble_goal_
+    f32 wobble_goal_ = 0.0f;
+    u32 wobble_next_tick_ = 0;
 
     // Aim and casting.
     f32 yaw_ = 0.0f;  // current view (degrees)
     f32 pitch_ = 0.0f;
     f32 want_yaw_ = 0.0f;  // where the view turns to
     f32 want_pitch_ = 0.0f;
-    i32 target_ = -1;     // enemy slot engaged, -1 none
-    u32 ready_tick_ = 0;  // first cast allowed (reaction)
-    f32 err_yaw_ = 0.0f;  // aim error (degrees), settles over time
+    i32 target_ = -1;       // enemy slot seen (engaged from notice_tick_), -1 none
+    bool engaged_ = false;  // fighting target_ this tick
+    bool alerted_ = false;  // turned toward a sound this tick
+    bool aware_ = false;    // knows of an enemy it does not see (a sound, a call) ...
+    u32 react_tick_ = 0;    // ... and turns toward it from here
+    u32 notice_tick_ = 0;   // the view starts turning to target_ (half the reaction)
+    u32 ready_tick_ = 0;    // first cast allowed (reaction)
+    i32 track_slot_ = -1;   // the enemy track_pos_ follows
+    Vec3 track_pos_;        // where the aim believes the target's aim point is (lags a moving target)
+    Vec3 track_vel_;        // ... and its velocity (for leading projectiles)
+    f32 noise_yaw_ = 0.0f;  // the aim's wander (unit amplitude, scaled by the sway), easing toward a goal
+    f32 noise_pitch_ = 0.0f;
+    f32 noise_goal_yaw_ = 0.0f;
+    f32 noise_goal_pitch_ = 0.0f;
+    u32 noise_next_tick_ = 0;
+    Vec3 pre_aim_;      // face_alert: where the heard enemy would come into view ...
+    Vec3 pre_aim_for_;  // ... for an enemy here
+    u32 pre_aim_tick_ = 0;
+    f32 sway_yaw_ = 0.0f;        // degrees of wander applied to the view last tick
+    u32 next_press_tick_ = 0;    // a non-automatic item is pressed again from here
+    u32 burst_end_tick_ = 0;     // an automatic item's burst ends here ...
+    u32 burst_pause_until_ = 0;  // ... and the next starts after this
+    f32 err_yaw_ = 0.0f;         // aim error (degrees), settles over time
     f32 err_pitch_ = 0.0f;
     bool aim_head_ = false;
     bool stop_to_cast_ = false;
@@ -137,6 +174,7 @@ private:
     u32 attack_start_tick_ = 0;
     u32 strafe_until_ = 0;
     i8 strafe_dir_ = 1;
+    i8 strafe_amount_ = 127;  // side move of this strafe (some strafes stand still)
     bool look_valid_ = false;
     Vec3 watch_;  // where a holding bot looks
 

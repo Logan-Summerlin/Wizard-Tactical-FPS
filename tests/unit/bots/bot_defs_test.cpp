@@ -41,6 +41,11 @@ TEST_CASE("bot defs: the shipped bots.gdf and the built-in copy agree") {
         CHECK(a.overshoot == b.overshoot);
         CHECK(a.head_chance == b.head_chance);
         CHECK(a.stop_chance == b.stop_chance);
+        CHECK(a.aim_floor == b.aim_floor);
+        CHECK(a.track_lag == b.track_lag);
+        CHECK(a.tap_interval == b.tap_interval);
+        CHECK(a.burst_time == b.burst_time);
+        CHECK(a.burst_pause == b.burst_pause);
         check_list_equal(a.utility, b.utility);
     }
     for (const u8 team : {kTeamCovenant, kTeamWardens}) {
@@ -69,6 +74,21 @@ TEST_CASE("bot defs: harder bots react faster, aim closer and turn quicker") {
     CHECK(easy.turn_rate < normal.turn_rate);
     CHECK(normal.turn_rate < hard.turn_rate);
     CHECK(hard.head_chance > easy.head_chance);
+    CHECK(easy.aim_floor > normal.aim_floor);
+    CHECK(normal.aim_floor > hard.aim_floor);
+    CHECK(easy.track_lag > normal.track_lag);
+    CHECK(normal.track_lag > hard.track_lag);
+    CHECK(easy.tap_interval > normal.tap_interval);
+    CHECK(normal.tap_interval > hard.tap_interval);
+    // Human-like (playtest 2026-12-16): no level reacts faster than an average player, no level's
+    // aim settles exactly on a target, and none presses a trigger more than about five times a second.
+    for (const BotSkill* s : {&easy, &normal, &hard}) {
+        CHECK(s->reaction >= 0.25f);
+        CHECK(s->aim_floor > 0.0f);
+        CHECK(s->track_lag > 0.0f);
+        CHECK(s->tap_interval >= 0.2f);
+        CHECK(s->burst_pause > 0.0f);
+    }
     // Every team buys something with a full economy, and names cover a full server of bots.
     CHECK(defs.buy(kTeamCovenant).primary.count > 0);
     CHECK(defs.buy(kTeamWardens).primary.count > 0);

@@ -686,18 +686,18 @@ TEST_CASE(
     const SpellWorld* sw = sv_spell_world(*sim.w);
     REQUIRE(sw);
     REQUIRE(sw->spells.item(fireball));
-    CHECK(sw->spells.item(fireball)->cast[0].damage == doctest::Approx(65.0f));
+    CHECK(sw->spells.item(fireball)->cast[0].damage == doctest::Approx(32.5f));
     std::string tuned = sim.defs;
-    const size_t at = tuned.find("direct_damage   65");
+    const size_t at = tuned.find("direct_damage   32.5");
     REQUIRE(at != std::string::npos);
-    tuned.replace(at, 18, "direct_damage   70");
+    tuned.replace(at, 20, "direct_damage   70");
     CHECK(sv_spells_reload(*sim.w, tuned, "items.gdf (tuned)"));
     CHECK(sv_spell_world(*sim.w)->spells.item(fireball)->cast[0].damage == doctest::Approx(70.0f));
     // The world keeps running with the new numbers.
     sim.step(10);
     CHECK_FALSE(sv_spells_reload(*sim.w, "item fireball_staff { primary_cast { ", "broken.gdf"));
     REQUIRE(sv_spell_world(*sim.w)->spells.item(fireball));
-    CHECK(sv_spell_world(*sim.w)->spells.item(fireball)->cast[0].damage == doctest::Approx(65.0f));  // built-in
+    CHECK(sv_spell_world(*sim.w)->spells.item(fireball)->cast[0].damage == doctest::Approx(32.5f));  // built-in
     sim.step(10);
 }
 

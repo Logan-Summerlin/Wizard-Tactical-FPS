@@ -941,7 +941,7 @@ These are deliberately supported, documented, and covered by golden tests so the
 | Strafe-jumping / bunny-hopping | ✅ Capped at 1.15× | Uncapped in Arena mode (`sv_bhop_cap 0`) |
 | Crouch-jumping | ✅ | Mounts ledges up to about 62 units (design ledges at 56) |
 | Surfing and ramp sliding | ✅ | Emerges from slope rules; maps may include surfable ramps |
-| **Fireball jumping** | ✅ | Self-knockback from Fireball splash (a nod to Quake's rocket jump); costs about 25 HP |
+| **Fireball jumping** | ✅ | Self-knockback from Fireball splash (a nod to Quake's rocket jump); costs about 12 HP |
 | Jump-throw | ✅ | Built-in `+jumpthrow` bind for consistent throws |
 | Boosting (standing on teammates) | ✅ | Player hulls are solid to teammates; enables boost spots |
 | Ladders and ivy | ✅ | Climb at 200 u/s; can strafe off |
@@ -1227,38 +1227,42 @@ float ApplyDamage(Target& t, float raw, HitGroup hg, float ward_pen) {
 
 All values are **initial tuning targets**. Kill rewards are listed in [§9.12](#912-economy).
 
+**Playtest change (2026-12-16):** every weapon's damage was halved (melee, wands, foci, and their
+electrify), except the Void Lance, the Hunter's Longbow and the utilities (scrolls, runes, the
+Skeletons they raise). The numbers below are the halved ones.
+
 **Melee** (free, always carried)
 
 | Item | Attacks | Range | Speed |
 |---|---|---|---|
-| **Dagger** | Slash 25 (0.4 s) / Stab 65 (1.0 s); backstab slash 90, backstab stab 180 | 48 / 32 units | 250 |
-| **Arming Sword** (Knight) | Slash 40 (0.55 s) / Overhead 100 (1.1 s, visibly telegraphed); backstab ×2 | 64 units | 240 |
+| **Dagger** | Slash 12.5 (0.4 s) / Stab 32.5 (1.0 s); backstab slash 45, backstab stab 90 | 48 / 32 units | 250 |
+| **Arming Sword** (Knight) | Slash 20 (0.55 s) / Overhead 50 (1.1 s, visibly telegraphed); backstab ×2 | 64 units | 240 |
 
 **Wands** (secondary slot)
 
 | Item | Side | Cost | Delivery | Damage | Head | Ward pen | Interval | Charges / reserve | Recharge | Speed |
 |---|---|---:|---|---:|---|---:|---|---|---|---:|
-| **Hex Wand** | Covenant | 0 | Hitscan bolt; alt-fire 3-bolt burst | 28 | ×4 | 47% | 0.15 s | 20 / 120 | 2.2 s | 240 |
-| **Warden Wand** | Wardens | 0 | Hitscan bolt; precise first shot, quiet | 35 | ×4 | 50% | 0.17 s | 12 / 24 | 2.2 s | 240 |
-| **Arcane Darts** | Both | 300 | 3-dart burst, 6,000 u/s projectiles | 3 × 20 | ×3 | 60% | 0.5 s | 6 / 24 bursts | 2.4 s | 240 |
-| **Hand Crossbow** | Both | 500 | Bolt, 4,500 u/s, slight drop, **near-silent** | 70 | ×3 | 75% | 1.6 s reload | 1 / 12 | — | 240 |
-| **Thunder Rod** | Both | 700 | Heavy hitscan bolt; big kick | 63 | ×4 | 93% | 0.25 s | 7 / 35 | 2.2 s | 230 |
+| **Hex Wand** | Covenant | 0 | Hitscan bolt; alt-fire 3-bolt burst | 14 | ×4 | 47% | 0.15 s | 20 / 120 | 2.2 s | 240 |
+| **Warden Wand** | Wardens | 0 | Hitscan bolt; precise first shot, quiet | 17.5 | ×4 | 50% | 0.17 s | 12 / 24 | 2.2 s | 240 |
+| **Arcane Darts** | Both | 300 | 3-dart burst, 6,000 u/s projectiles | 3 × 10 | ×3 | 60% | 0.5 s | 6 / 24 bursts | 2.4 s | 240 |
+| **Hand Crossbow** | Both | 500 | Bolt, 4,500 u/s, slight drop, **near-silent** | 35 | ×3 | 75% | 1.6 s reload | 1 / 12 | — | 240 |
+| **Thunder Rod** | Both | 700 | Heavy hitscan bolt; big kick | 31.5 | ×4 | 93% | 0.25 s | 7 / 35 | 2.2 s | 230 |
 
 **Primary foci** (primary slot)
 
 | Item | Side | Cost | Role | Delivery | Damage | Head | Ward pen | Interval | Charges / reserve | Speed |
 |---|---|---:|---|---|---|---|---:|---|---|---:|
-| **Frostshard Staff** | Both | 1,250 | SMG | 5,000 u/s shards; *Chill* on hit | 26 | ×3 | 60% | 0.075 s | 30 / 120 | 240 |
-| **Hellfire Censer** | Covenant | 1,100 | Close range | Cone, 8 flame pellets, 500 units; *Burn* | 8 × 14 | ×1.5 | 50% | 0.85 s | 7 / 28 (per charge) | 230 |
-| **Gale Staff** | Wardens | 1,200 | Close range | Cone, 9 wind pellets, 450 units; knockback | 9 × 13 | ×1.5 | 50% | 0.9 s | 6 / 24 (per charge) | 230 |
+| **Frostshard Staff** | Both | 1,250 | SMG | 5,000 u/s shards; *Chill* on hit | 13 | ×3 | 60% | 0.075 s | 30 / 120 | 240 |
+| **Hellfire Censer** | Covenant | 1,100 | Close range | Cone, 8 flame pellets, 500 units; *Burn* | 8 × 7 | ×1.5 | 50% | 0.85 s | 7 / 28 (per charge) | 230 |
+| **Gale Staff** | Wardens | 1,200 | Close range | Cone, 9 wind pellets, 450 units; knockback | 9 × 6.5 | ×1.5 | 50% | 0.9 s | 6 / 24 (per charge) | 230 |
 | **Hunter's Longbow** | Both | 1,700 | Scout sniper | Arrow with drop, 5,500 u/s at full draw (0.55 s); 2× zoom | 88 | ×4 | 85% | Draw + 0.6 s nock | 1 / 20 | 230 |
-| **Fireball Staff** | Both | 2,100 | Heavy / splash | 1,650 u/s fireball; splash radius 160; self-knockback | 65 direct + up to 55 splash | — | 70% | 1.0 s | 4 / 12 | 215 |
-| **Stormcaller Staff** | Covenant | 2,700 | Rifle | Hitscan lightning bolt; penetration 2 | 36 | ×4 | 77.5% | 0.100 s | 30 / 90 | 221 |
-| **Arcane Lancet** | Wardens | 3,000 | Rifle | Hitscan arcane bolt; less drift, quieter; penetration 2 | 33 | ×4 | 70% | 0.090 s | 25 / 75 | 225 |
-| **Chain Lightning Tome** | Both | 3,500 | Heavy beam | Continuous beam, 20 ticks/s, 1,400 units; arcs to 1 more enemy within 220 units for 50% | 9 per tick | ×1.5 | 80% | Heat: 4 s to overheat | Heat | 200 |
+| **Fireball Staff** | Both | 2,100 | Heavy / splash | 1,650 u/s fireball; splash radius 160; self-knockback | 32.5 direct + up to 27.5 splash | — | 70% | 1.0 s | 4 / 12 | 215 |
+| **Stormcaller Staff** | Covenant | 2,700 | Rifle | Hitscan lightning bolt; penetration 2 | 18 | ×4 | 77.5% | 0.100 s | 30 / 90 | 221 |
+| **Arcane Lancet** | Wardens | 3,000 | Rifle | Hitscan arcane bolt; less drift, quieter; penetration 2 | 16.5 | ×4 | 70% | 0.090 s | 25 / 75 | 225 |
+| **Chain Lightning Tome** | Both | 3,500 | Heavy beam | Continuous beam, 20 ticks/s, 1,400 units; arcs to 1 more enemy within 220 units for 50% | 4.5 per tick | ×1.5 | 80% | Heat: 4 s to overheat | Heat | 200 |
 | **Void Lance** | Both | 4,750 | AWP-class sniper | Hitscan beam; 2.5× / 6× zoom; inaccurate unzoomed; lingering violet trail reveals the shooter; enemies see a charge glint while zoomed; penetration 3 | 115 | ×4 | 97.5% | 1.5 s re-attune | 5 / 30 | 200 (150 zoomed) |
 
-*Fireball alt-fire:* hold for 1.2 s to cast a **Greater Fireball** (spends 2 charges, 1,100 u/s, splash radius 220, up to 70 splash damage).
+*Fireball alt-fire:* hold for 1.2 s to cast a **Greater Fireball** (spends 2 charges, 1,100 u/s, splash radius 220, up to 35 splash damage).
 
 **Scrolls and runes** (utility; carry 4, or 5 as a Mage)
 
@@ -1297,7 +1301,7 @@ There are only a few, and all are visible, consistent and learnable. These are s
 | Frost meets fire | A Rime field extinguishes Dragonfire in its radius, and Dragonfire thrown onto a Rime field melts it: **whichever lands second wins** |
 | Fog meets fire | Fog extinguishes fire pools inside it (the mist is water) |
 | Thunder Rune or Gale blast meets fog | Parts the fog in the blast radius for 3 s |
-| Storm magic meets water | A Storm bolt or Chain Lightning hitting water electrifies it: 15 damage plus *Shock* to anyone standing in it within 96 units |
+| Storm magic meets water | A Storm bolt or Chain Lightning hitting water electrifies it: 7.5 damage plus *Shock* to anyone standing in it within 96 units |
 | Fire meets wood | Fireball and Dragonfire destroy wooden barricades and doors flagged as breakable |
 | Sunburst meets fog | A Sunburst inside fog lights it up, blinding only the players inside the cloud |
 
@@ -1376,6 +1380,11 @@ There is no gold. Each player builds **5 Spellbooks** before the match, each wit
 
 ### 9.15 Balance philosophy
 
+The time-to-kill targets in this table predate the 2026-12-16 playtest, which halved weapon damage
+except the Void Lance, the Longbow and the utilities (§9.8): the rifle, Frostshard and Fireball
+targets no longer hold (see [ttk-tables.md §10](design/ttk-tables.md#10-balance-targets-check-915)).
+New targets are an open decision ([open-decisions.md](design/open-decisions.md)).
+
 | Target | Value |
 |---|---|
 | Rifle time-to-kill (unwarded body) | Stormcaller 3 bolts (about 0.2 s), Lancet 4 bolts (about 0.27 s); **one headshot kills** (Stormcaller even through a Hood) |
@@ -1421,7 +1430,7 @@ item stormcaller_staff {
         delivery        hitscan
         interval        0.100
         automatic       true
-        damage          36
+        damage          18
         falloff         0.98 per 500
         headshot_mult   4.0
         ward_pen        0.775
@@ -1430,7 +1439,7 @@ item stormcaller_staff {
         first_cast      { idle_time 0.4  spread 0.0 }
         drift           "drift/storm_arc_v1"
         on_hit          [ status shock 0.10   decal scorch_small   fx bolt_impact ]
-        on_water        [ electrify radius 96 damage 15 ]
+        on_water        [ electrify radius 96 damage 7.5 ]
         cast_fx         storm_cast
         cast_sound      { sound "storm/cast"  audible 2600  far_layer "storm/cast_far" }
         dlight          { color 0.55 0.65 1.0  radius 180  time 0.06 }

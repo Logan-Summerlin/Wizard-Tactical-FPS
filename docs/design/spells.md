@@ -193,7 +193,7 @@ penetration scale`, then `apply_damage` with the hit group (when the cast has
 statuses follow. Cones are N hitscan pellets inside `cone_angle`; melee is an
 8-unit box sweep with no spread and a backstab rule (attack direction within
 90 degrees of the victim's facing). Storm bolts crossing a liquid surface
-electrify it (`on_water`: 15 damage + Shock to characters in the water within
+electrify it (`on_water`: 7.5 damage + Shock to characters in the water within
 96 units).
 
 ### 5.2 Projectile

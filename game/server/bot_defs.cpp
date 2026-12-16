@@ -11,31 +11,46 @@ namespace {
 // The built-in copy of content/defs/bots.gdf (kept equal to it by bot_defs_test).
 constexpr std::string_view kBuiltin = R"GDF(
 skill easy {
-    reaction    0.45
-    aim_error   6
-    turn_rate   200
-    overshoot   0.35
-    head_chance 0
-    stop_chance 0
-    utility     [ fog_scroll ]
+    reaction     0.55
+    aim_error    9
+    aim_floor    2.5
+    track_lag    0.22
+    turn_rate    170
+    overshoot    0.4
+    head_chance  0
+    stop_chance  0
+    tap_interval 0.40
+    burst_time   0.30
+    burst_pause  0.50
+    utility      [ fog_scroll ]
 }
 skill normal {
-    reaction    0.30
-    aim_error   3.5
-    turn_rate   320
-    overshoot   0.2
-    head_chance 0.3
-    stop_chance 0.5
-    utility     [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell ]
+    reaction     0.42
+    aim_error    6
+    aim_floor    1.6
+    track_lag    0.15
+    turn_rate    260
+    overshoot    0.25
+    head_chance  0.2
+    stop_chance  0.5
+    tap_interval 0.30
+    burst_time   0.45
+    burst_pause  0.35
+    utility      [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell ]
 }
 skill hard {
-    reaction    0.20
-    aim_error   2
-    turn_rate   480
-    overshoot   0.1
-    head_chance 0.7
-    stop_chance 1
-    utility     [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell ]
+    reaction     0.30
+    aim_error    4
+    aim_floor    0.9
+    track_lag    0.10
+    turn_rate    380
+    overshoot    0.15
+    head_chance  0.45
+    stop_chance  1
+    tap_interval 0.22
+    burst_time   0.60
+    burst_pause  0.25
+    utility      [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell ]
 }
 names [ Ash Briar Cinder Dusk Ember Flint Gale Hollow Iris Jinx Kestrel Lark Moss Nettle Onyx Pike ]
 buy covenant {
@@ -75,10 +90,15 @@ f32 clamped(const grim::GdfNode& block, std::string_view key, f32 fallback, f32 
 void read_skill(const grim::GdfNode& n, const ItemTable& items, const char* source, BotSkill* s) {
     s->reaction = clamped(n, "reaction", s->reaction, 0.0f, 5.0f);
     s->aim_error = clamped(n, "aim_error", s->aim_error, 0.0f, 45.0f);
+    s->aim_floor = clamped(n, "aim_floor", s->aim_floor, 0.0f, 20.0f);
+    s->track_lag = clamped(n, "track_lag", s->track_lag, 0.0f, 2.0f);
     s->turn_rate = clamped(n, "turn_rate", s->turn_rate, 30.0f, 3600.0f);
     s->overshoot = clamped(n, "overshoot", s->overshoot, 0.0f, 1.0f);
     s->head_chance = clamped(n, "head_chance", s->head_chance, 0.0f, 1.0f);
     s->stop_chance = clamped(n, "stop_chance", s->stop_chance, 0.0f, 1.0f);
+    s->tap_interval = clamped(n, "tap_interval", s->tap_interval, 0.0f, 5.0f);
+    s->burst_time = clamped(n, "burst_time", s->burst_time, 0.05f, 10.0f);
+    s->burst_pause = clamped(n, "burst_pause", s->burst_pause, 0.0f, 5.0f);
     if (const grim::GdfNode* u = n.find("utility")) read_list(*u, items, source, &s->utility);
 }
 

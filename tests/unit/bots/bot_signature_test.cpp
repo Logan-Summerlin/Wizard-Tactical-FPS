@@ -253,3 +253,50 @@ TEST_CASE("bot signatures: five a side with archetypes finish a match; Barriers 
     CHECK(marks > 0);
     CHECK(marked_ticks > 0);
 }
+
+TEST_CASE("bot signatures: a bot whose way a Barrier blocks waits for it without counting as stuck") {
+    // Regression (headless match, seed 1007): a Covenant bot walked into its teammate's Barrier, which
+    // the navmesh does not know, for the Barrier's 10 s and was reported stuck.
+    BotSim sim(btest::short_rules(), false, 7, true);
+    const i32 wizard = add_buyer(sim, "wizard", kTeamCovenant, nullptr);
+    const u32 bot = static_cast<u32>(sim.add("walker", kTeamCovenant));
+    sim.w->player_action(static_cast<u32>(wizard), PlayerAction::Archetype,
+                         static_cast<u16>(archetype_id("wizard") + 1));
+    REQUIRE(sim.until(MatchPhase::Live, 64 * 30));
+    REQUIRE(sim.w->player(static_cast<u32>(wizard))->signature_charges == 1);
+    // The Barrier rises right in front of the spawn door's far side (no room for a hull between it and
+    // the partition), across the way of the bot (still in the spawn room).
+    stest::place(*sim.w, static_cast<u32>(wizard), Vec3(btest::kPartitionX + 400.0f, 0.0f, 40.0f));
+    stest::place(*sim.w, bot, Vec3(btest::kPartitionX - 500.0f, -300.0f, 40.0f));
+    const Vec3 at(btest::kPartitionX + 60.0f, 0.0f, 0.0f);
+    Context c;
+    BotBarrierCaster caster;
+    caster.start(at, sim.w->tick());
+    drive(sim, static_cast<u32>(wizard), BotBarrierCaster::kGiveUpTicks,
+          [&](f32 yaw, f32 pitch, f32* want_yaw, f32* want_pitch, BotOutput* out) {
+              return caster.run(c.of(sim), *sim.w->player(static_cast<u32>(wizard)), yaw, pitch, want_yaw, want_pitch,
+                                out);
+          });
+    REQUIRE(caster.raised() == 1);
+    sim.step();
+    REQUIRE(sim.w->barriers().size() == 1);
+    // While it stands the bot cannot pass; it waits, and goes through once the Barrier is gone.
+    bool reached = false;
+    f32 furthest = -1.0e9f;
+    for (u32 t = 0; t < 64 * 8 && sim.w->barriers().size() > 0; ++t) {
+        sim.step();
+        const f32 x = sim.w->player(bot)->pm.origin.x;
+        reached = reached || x > btest::kPartitionX - 100.0f;
+        furthest = grim::max(furthest, x);
+    }
+    CHECK(reached);
+    CHECK(furthest < at.x);
+    CHECK(sim.director.bot(bot).stats().max_stuck_ticks < 128u);
+    CHECK(sim.director.bot(bot).stats().stuck_reports == 0);
+    bool through = false;
+    for (u32 t = 0; t < 64 * 12 && !through; ++t) {
+        sim.step();
+        through = sim.w->player(bot)->pm.origin.x > btest::kPartitionX + 200.0f;
+    }
+    CHECK(through);
+}

@@ -1236,7 +1236,10 @@ const Vec3 kBarrierFloor(-250, 0, 0);  // the floor point the Wizard raises its 
 constexpr u32 kBarrierPress = 24;      // the signature key held from here ...
 constexpr u32 kBarrierRelease = 30;    // ... and let go: the Barrier rises
 constexpr u32 kRunnerRunFrom = 60;     // the runner runs at the Wizard (into the Barrier) until kRunnerBack
-constexpr u32 kWizardFireFrom = 300;   // the Wizard shoots at the runner through the Barrier until it breaks
+// Since weapon damage was halved (open-decisions.md D-34) one Stormcaller needs more than a charge to break
+// the Barrier: the Warlock shoots through it too (until it breaks), recharges, and the scenario runs longer
+// for the Marked runner's kill.
+constexpr u32 kWizardFireFrom = 300;   // the Wizard and the Warlock shoot at the runner through the Barrier
 constexpr u32 kRunnerBack = 420;       // the runner walks back to its spot and stands
 constexpr u32 kMarkPress = 620;        // the Warlock's Hex Mark at the standing runner (flies at the press)
 constexpr u32 kWarlockFireFrom = 650;  // ... then the Warlock shoots the Marked runner
@@ -1331,9 +1334,14 @@ private:
         const Vec3 target = eye_of(w, 2) - Vec3(0, 0, 16);
         UserCmd c = cmd(aim_yaw(eye, target), aim_pitch(eye, target));
         if (t == 2) c.item_select = select(w, 1);
+        if (t >= kWizardFireFrom && t < kRunnerBack && !broken_) c.buttons = game::kButtonCast;
+        if (t == kRunnerBack) c.buttons = game::kButtonRecharge;  // a full charge for the Marked runner
         if (t == kMarkPress) c.buttons = game::kButtonSpell;
         const PlayerComponent* r = player(w, 2);
-        if (t >= kWarlockFireFrom && r && r->alive && !killed_) c.buttons = game::kButtonCast;
+        // Single presses: the drift settles between bolts, so they stay on the runner 1,000 u away.
+        if (t >= kWarlockFireFrom && r && r->alive && !killed_ && (t - kWarlockFireFrom) % 12u == 0) {
+            c.buttons = game::kButtonCast;
+        }
         return c;
     }
     UserCmd runner_cmd(GameWorld& w, u32 t) {
@@ -1576,7 +1584,9 @@ protected:
     i32 add_bot(GameWorld& w, const char* name, u8 team) {
         const i32 slot = w.add_player(name, team, true);
         REQUIRE(slot >= 0);
-        director_.add_bot(static_cast<u32>(slot), game::BotDifficulty::Normal,
+        // Hard: since the human-like levels of the 2026-12-16 playtest a Normal bot's wand needs more than the
+        // 15 s of a scenario for the retake's two kills and the Seal; the scenarios test plans, not aim.
+        director_.add_bot(static_cast<u32>(slot), game::BotDifficulty::Hard,
                           u64{0x9E3779B97F4A7C15} * static_cast<u64>(slot + 1));
         return slot;
     }
@@ -1784,7 +1794,7 @@ const std::vector<Scenario>& scenarios() {
             {"signatures", "replay_signatures",
              "M8 signatures: a Barrier rises, blocks a runner and the shots, breaks under fire; the Hex Mark Marks "
              "the runner, its kill refunds the charge",
-             760, signatures_map, make<SignaturesDriver>, signatures_config, arsenal_spell_defs},
+             960, signatures_map, make<SignaturesDriver>, signatures_config, arsenal_spell_defs},
             {"minions", "replay_minions",
              "M8 Grave Bell: two Skeletons rise, advance, engage and swing; a headshot and body hits kill them", 900,
              minions_map, make<MinionsDriver>, arsenal_config, arsenal_spell_defs},

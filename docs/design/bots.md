@@ -81,8 +81,22 @@ whether a teammate sees it now (`TeamKnowledge`).
   line from the bot's eye to the enemy's eye, chest or feet (blocked by the
   world, closed doors and fog that is not parted: `sv_vision_blocked`,
   utilities.md §6). A blinded bot sees nothing.
-* **Hearing:** running footsteps (1,100 u) and casts (2,000 u) give a last
-  known position with an error of 15% of the distance (seeded).
+* **Hearing** (every tick): running footsteps (1,100 u) and casts give a
+  last known position with an error of 15% of the distance (seeded). A cast
+  carries as far as its item's cast sound says (`audible` in `items.gdf`:
+  the Hand Crossbow 400 u, the Warden Wand 1,800 u, the Stormcaller 2,600 u;
+  2,000 u for a signature or an item without one). An enemy that hits a bot
+  is known to it the same way (the damage indicator a player sees).
+* **Alerts:** each bot keeps the latest enemy it heard or was hit by
+  (`BotSight::alert`, the nearer one when two sound in the same tick). A bot
+  that is not fighting, throwing or planting turns toward it for 3 s; without
+  one, toward an enemy its team saw or heard within 900 u of it in the last
+  2 s (a teammate's call). Placing a sound takes the skill's reaction time
+  before the view turns (then at the full turn rate), and the bot pre-aims
+  where the enemy would come out: the first corner (at least 96 u away) of
+  the walking path toward it, not the wall in between. Walking on, it looks
+  that way while it moves (playtest 2026-12-16: bots noticed nothing they did
+  not see).
 * **Sharing:** what one bot sees or hears is known to its team at once
   (players share it on voice).
 
@@ -120,7 +134,20 @@ the team last knew one). After a plant:
   next takes over if it dies), the others cover it from the holds nearest
   the Rift; when the Rift's time left is below 60% of the Seal time plus the
   walk, the Wardens save: they run toward their spawn and take no fight
-  beyond 400 units.
+  beyond 400 units;
+* **retakes** (playtest 2026-12-16: a lone sealer walked into the guards):
+  while the team knows of an enemy within 1,000 u of the Rift (seen or heard
+  in the last 5 s), no Warden Seals. They regroup at the Wardens' entry until
+  two of them (or every one alive) are no further from the Rift than the
+  entry plus 400 u, or 10 s have passed since the plant; then all of them,
+  the sealer too, go to where the nearest of those enemies was last known.
+  Within 800 u of an enemy the team knows of, retaking Wardens walk
+  (`+walk`, silent footsteps). When the site is clear the sealer Seals,
+  watching where an enemy was last known (the Seal needs no aim; else the
+  Covenant's stage point), and does not start a Seal within a second of
+  hearing an enemy closer than 800 u. When the Seal must start now to beat
+  the Rift (time left below the Seal time, the walk at 250 u/s and 3 s), the
+  sealer goes regardless.
 
 **Movement.** Paths come from the navmesh (re-planned when the goal moves
 96 units, every 2 s and after a stall). A bot skips path corners it can
@@ -130,7 +157,10 @@ length (`bot_slide_along_walls`): pressed into the edge of a doorway, pmove
 alone slid a bot along it at a crawl. In front of a timed portcullis that
 is about to open (its open time set, or rising) with its way blocked (the
 gate or teammates queueing at it), a bot waits: it neither counts as stuck
-nor asks teammates to step aside. Local
+nor asks teammates to step aside. So does a bot (below 40 u/s) whose way an
+Arcane Barrier blocks: the navmesh does not know Barriers, and one dissolves
+within its 10 s (a Covenant bot walked into its teammate's Barrier for 10 s
+in a headless match, seed 1007). Local
 avoidance: a character within 48 units on the way makes the bot steer 60°,
 then 90°, to the side that is clear of walls and characters, right first,
 so two bots meeting head-on pass each other; the chosen side is kept for
@@ -144,11 +174,25 @@ Sealing on its spot does not). A bot whose hull overlaps another player's
 walks straight out of it. A bot still stuck after 10 s logs
 `bots: <name> stuck for 10 s at ..., blocked by ...` (the headless check).
 
+**Movement noise.** A walk drifts up to 10° off the path (a new drift every
+0.5–1.25 s, eased; none within 128 u of the next corner, so doorways are
+taken as planned).
+
 **Fighting.** The target is the closest enemy the bot sees; a new target
-starts the reaction clock and draws an aim error that settles while it
-tracks. Projectiles are led. Bots strafe between casts, and stop to cast
-with the skill's chance; automatic items hold the trigger, the others
-re-press; charge items are drawn; empty items recharge.
+starts the reaction clock. The bot notices it halfway through its reaction
+time (until then it carries on, and its view does not turn), and draws an
+aim error that settles while it tracks, down to a floor that keeps
+wandering (a new point every 0.25–0.6 s: the aim never rests on a target).
+The aim follows a filtered estimate of the target that lags a moving one
+by the skill's `track_lag`; projectiles are led by the estimated velocity.
+A bot fires when its view is within the target's size plus half its error
+and wander, so it misses like a player. Bots strafe between casts (at a
+random speed; one strafe in five stands still), and stop to cast with the
+skill's chance; non-automatic items are pressed at most every
+`tap_interval` (varied by −15% to +30%), automatic ones fire in bursts of
+`burst_time` with `burst_pause` between them (each varied) beyond 600 u and
+are held down closer; charge items are drawn; empty items recharge. Out of a
+fight the view wanders by 1.5°.
 
 **Channels.** The carrier presses use with its feet inside the Nexus;
 the sealer presses it within 56 units of the Rift. Damage interrupts both
@@ -158,11 +202,20 @@ the sealer presses it within 56 units of the Rift. Damage interrupts both
 
 | Setting | Easy | Normal | Hard |
 |---|---|---|---|
-| Reaction (first sight to first cast) | 450 ms | 300 ms | 200 ms |
-| Aim error at the first cast (cone) | 6° | 3.5° | 2° |
-| Tracking (turn rate, overshoot) | 200°/s, 35% | 320°/s, 20% | 480°/s, 10% |
-| Aims at the head | never | 30% | 70% |
+| Reaction (first sight to first cast; ×0.85–1.35; the view turns after half) | 550 ms | 420 ms | 300 ms |
+| Aim error at the first cast (cone) | 9° | 6° | 4° |
+| Aim floor (the wander that never settles) | 2.5° | 1.6° | 0.9° |
+| Tracking lag behind a moving target | 220 ms | 150 ms | 100 ms |
+| Tracking (turn rate, overshoot) | 170°/s, 40% | 260°/s, 25% | 380°/s, 15% |
+| Aims at the head | never | 20% | 45% |
 | Stops before casting | no | half the time | always |
+| Presses of a non-automatic item, at least every | 400 ms | 300 ms | 220 ms |
+| Bursts of an automatic item (burst, pause) | 300 ms, 500 ms | 450 ms, 350 ms | 600 ms, 250 ms |
+
+The playtest of 2026-12-16 found the M5–M8 levels (200–450 ms reactions, an
+error that settled to nothing, a trigger pressed every other tick) too fast
+and too accurate even on Easy: the levels above aim at an average human
+player.
 
 ## 6. Utilities (M6)
 
@@ -232,7 +285,13 @@ fills the slot again. `bot_fill` fills both teams once; `bot_difficulty`
   of view, blindness and fog (`bot_perception_test`), the throw solver and
   the utility kinds (`bot_utility_test`), the annotations and hints
   (`bot_annotations_test`), a carrier walking to plant, five a side finishing
-  a match with no bot stuck, and determinism (`bot_sunder_test`); M7–M8:
+  a match with no bot stuck, and determinism (`bot_sunder_test`); hearing
+  footsteps (after the reaction time), casts at their item's range and a hit
+  from behind, the retake (no Seal into a held site, the silent walk in, a
+  Seal when it must start now), human trigger rates, bursts at range and
+  spraying up close, and an aim that never rests (`bot_awareness_test`,
+  playtest 2026-12-16); waiting at a Barrier across the way
+  (`bot_signature_test`); M7–M8:
   walking along a wall, waiting at a timed gate and the post-plant spots
   (`bot_sunder_test`, on a variant of the map with a timed portcullis and
   hints, and the doorway regression on the compiled `ashford_keep`), the
@@ -240,7 +299,8 @@ fills the slot again. `bot_fill` fills both teams once; `bot_difficulty`
   the Barrier and Hex Mark rules, the Grave Bell throw and a match with
   archetypes (`bot_signature_test`).
 * Replay scenarios with bots (`tests/golden/replay/README.md`): `bots_plant`,
-  `bots_seal`, `bots_retake`, `bots_save`.
+  `bots_seal`, `bots_retake`, `bots_save` (Hard bots since the 2026-12-16
+  playtest, so the retake's two kills and the Seal fit the 15 s scenario).
 * Headless matches (`tools/ci/bot_matches.py`; `dev.py test-bots`; the
   nightly `nightly-bots` job): ten bots play full MR12 matches on
   `spellstrike_ds -nonet -fast`, one process per match and seed; a run
@@ -251,6 +311,23 @@ fills the slot again. `bot_fill` fills both teams once; `bot_difficulty`
   rounds at Normal, Hard bots win fewer than 80% of their rounds against
   Easy bots, or Normal bots throw one of the four utilities less than once
   per match on average (MVP_PLAN M6 exit).
+
+**Playtest 2026-12-16** (weapon damage halved, D-34; the hearing, retake
+and human-like aim above), `ashford_keep`, GCC 13, this VM: 20 Normal
+matches from seed 1000 passed every check with the Covenant at 50.6% of the
+rounds (M8: 39.8%), no bot stuck, two demos deterministic; the 10
+Hard-vs-Easy matches on `ashford_gb`: Hard at 93.5%. Rounds by outcome (20
+matches; M8 in brackets): no plant, Wardens eliminate 127 (156), Covenant
+eliminate 16 (5); planted, the Wardens Seal 93 (131), the Rift erupts 17
+(62), the Wardens die on the retake 192 (123). **Open:** a lone Warden no
+longer runs at the Rift, but bot against bot the Covenant now wins 69% of
+the planted rounds (M8: 58.5%): with slower, less accurate aim and half the
+damage, fights last longer and the side holding positions (after a plant,
+the Covenant guards) wins more of them. Measured contributions (each mechanism
+turned off alone, 20 matches, before the reaction delay on sounds and the
+close-range spray were added): hearing alerts and trigger rates about 11
+points each. Candidates: Warden utility on every retake, Covenant guards
+that peek less, or a shorter Seal.
 
 Since M8 the headless matches play with archetypes on (`--archetypes 1`,
 as `server.cfg`; `--archetypes 0` is the Classic rule set) and also count

@@ -149,7 +149,7 @@ TEST_CASE("world spells: splash falloff, line of sight, ward and self damage") {
     for (u32 k = 0; k < n; ++k) {
         const DummyComponent* d = w->dummies().get(before[k].index);
         const f32 dd = dist(before[k].bounds);
-        const f32 raw = 55.0f * radius_damage_falloff(dd, 160.0f);
+        const f32 raw = 27.5f * radius_damage_falloff(dd, 160.0f);  // items.gdf: splash 27.5
         const f32 got = before[k].health - d->health;
         INFO("dummy " << before[k].index << " at " << dd << " u");
         const Vec3 origin = w->entities().at(before[k].index).origin;
@@ -162,9 +162,9 @@ TEST_CASE("world spells: splash falloff, line of sight, ward and self damage") {
             CHECK(got == doctest::Approx(raw).epsilon(1e-5));
         }
     }
-    // The caster: 55 x falloff x 0.45 self damage, knockback away from the centre at 400 x falloff.
+    // The caster: 27.5 x falloff x 0.45 self damage, knockback away from the centre at 400 x falloff.
     const f32 fall = radius_damage_falloff(dist(pb), 160.0f);
-    CHECK(hp0 - p.health == doctest::Approx(55.0f * fall * 0.45f).epsilon(1e-4));
+    CHECK(hp0 - p.health == doctest::Approx(27.5f * fall * 0.45f).epsilon(1e-4));
     CHECK(grim::length(p.pm.velocity) == doctest::Approx(400.0f * fall).epsilon(1e-3));
     CHECK(stest::count_spell_events(*w, kSpellEvExplosion) == 1);
 }
@@ -202,7 +202,7 @@ TEST_CASE("world spells: direct fireball hit burns: 12 damage over 3 s") {
         }
     }
     REQUIRE(hit_tick);
-    CHECK(1000.0f - after_hit == doctest::Approx(120.0f).epsilon(0.05));
+    CHECK(1000.0f - after_hit == doctest::Approx(60.0f).epsilon(0.05));  // direct 32.5 + splash 27.5
     CHECK(after_hit - w->dummies().get(target)->health == doctest::Approx(12.0f));
 }
 
@@ -238,7 +238,7 @@ TEST_CASE("world spells: stormcaller bolts hit the aimed hit group of the model 
             found = true;
             CHECK((e.iparam & 0xFF) == groups[k]);
             const f32 dist = grim::length(e.position - eye);
-            CHECK(e.fparam == doctest::Approx(36.0f * spell_falloff(0.98f, dist, 500.0f) * mult[k]).epsilon(1e-5));
+            CHECK(e.fparam == doctest::Approx(18.0f * spell_falloff(0.98f, dist, 500.0f) * mult[k]).epsilon(1e-5));
             if (groups[k] == kHitHead) CHECK(((e.iparam >> 8) & kDmgEvHeadshot) != 0);
         }
         CHECK(found);
@@ -378,7 +378,7 @@ namespace {
 // primitive, lag compensation, fireball jumps). The same value on GCC, Clang and MSVC proves
 // cross-compiler determinism; update only with a reviewed behaviour change
 // (grim_tests_spells --update-goldens prints the new value).
-constexpr u64 kGoldenSpellHash = 0x80f7274b9c80064cull;
+constexpr u64 kGoldenSpellHash = 0xaa6175c55fc71df5ull;
 
 u64 scripted_fight_hash() {
     const auto map = stest::build_range_map();
