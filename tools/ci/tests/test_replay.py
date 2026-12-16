@@ -138,6 +138,24 @@ class ParsingTests(unittest.TestCase):
         self.assertNotIn("values:", f.message)
         self.assertEqual(r.scenarios[0]["status"], "fail")
 
+    def test_doctest_update_lines(self):
+        out = ("x.cpp:1: MESSAGE: REPLAY-UPDATED scenario=spells ticks=960 final_hash=0x1\n"
+               "x.cpp:1: MESSAGE: REPLAY-UNCHANGED scenario=arsenal final_hash=0x2\n"
+               "[doctest] test cases: 2 | 2 passed | 0 failed | 0 skipped\n")
+        r = replay.parse_doctest(out)
+        self.assertEqual([u["scenario"] for u in r.updated], ["spells"])
+        self.assertEqual([u["scenario"] for u in r.unchanged], ["arsenal"])
+
+    def test_same_golden_content_ignores_provenance_only(self):
+        old = "replay-checkpoints 2\nticks 10\nrecorded_by gcc 13\nreason first\nstatedump 1\ntick 0\nend\n"
+        new = old.replace("gcc 13", "clang 18").replace("reason first", "reason second")
+        self.assertTrue(replay.same_golden_content(old, new))
+        self.assertTrue(replay.same_golden_content(old, new.replace("\n", "\r\n")))
+        self.assertFalse(replay.same_golden_content(old, new.replace("ticks 10", "ticks 11")))
+        self.assertFalse(replay.same_golden_content(old, new.replace("tick 0", "tick 1")))
+        # A dump line that happens to start with "reason " is content, not provenance.
+        self.assertFalse(replay.same_golden_content(old + "reason x\n", old + "reason y\n"))
+
     def test_doctest_without_summary(self):
         self.assertFalse(replay.parse_doctest("Segmentation fault\n").have_summary)
 

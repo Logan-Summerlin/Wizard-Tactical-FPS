@@ -30,8 +30,10 @@ Usage:
              ctest scenarios (grim_tests_replay --update-goldens with
              GRIM_REPLAY_UPDATE_REASON) and the content demos
              (spellstrike_ds +demo_bot <map> bhop 20 <name> with -content, then
-             +replay_checkpoints), appends an entry to
-             tests/golden/replay/CHANGELOG.md and verifies the result. Commit
+             +replay_checkpoints), keeps every golden whose re-recording differs
+             only in its `reason` / `recorded_by` header lines, appends an entry
+             naming the changed files to tests/golden/replay/CHANGELOG.md (none
+             when nothing changed) and verifies the result. Commit
              with the trailer "Golden-Update: <reason>" and get an
              independent review of the diff (tools/ci/check_goldens.py).
   --keep-actual DIR   keep the actual checkpoint files of this run (diagnosis).
@@ -48,6 +50,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as _dt
+import hashlib
 import os
 import re
 import shlex
@@ -131,7 +134,7 @@ _SUMMARY_RE = re.compile(
     r"\[doctest\] test cases:\s*(\d+)\s*\|\s*(\d+) passed\s*\|\s*(\d+) failed\s*\|\s*(\d+) skipped")
 _TEST_CASE_RE = re.compile(r"^TEST CASE:\s+(.*)$")
 _ERROR_RE = re.compile(r"^(?P<file>.+?):(?P<line>\d+): (?P<kind>FATAL ERROR|ERROR): (?P<msg>.*)$")
-_MESSAGE_RE = re.compile(r": MESSAGE: (?P<tag>REPLAY(?:-UPDATED|-HASH|-NOTE)?) (?P<rest>.*)$")
+_MESSAGE_RE = re.compile(r": MESSAGE: (?P<tag>REPLAY(?:-UPDATED|-UNCHANGED|-HASH|-NOTE)?) (?P<rest>.*)$")
 
 
 @dataclass
@@ -152,11 +155,12 @@ class DoctestResult:
     failures: list[DoctestFailure] | None = None
     scenarios: list[dict[str, str]] | None = None   # REPLAY lines
     updated: list[dict[str, str]] | None = None     # REPLAY-UPDATED lines
+    unchanged: list[dict[str, str]] | None = None   # REPLAY-UNCHANGED lines (update kept the files)
     notes: list[str] | None = None                  # REPLAY-HASH / REPLAY-NOTE lines
 
 
 def parse_doctest(output: str) -> DoctestResult:
-    r = DoctestResult(failures=[], scenarios=[], updated=[], notes=[])
+    r = DoctestResult(failures=[], scenarios=[], updated=[], unchanged=[], notes=[])
     test_case = ""
     lines = output.splitlines()
     i = 0
@@ -184,6 +188,8 @@ def parse_doctest(output: str) -> DoctestResult:
                 r.scenarios.append(parse_kv(rest))
             elif tag == "REPLAY-UPDATED":
                 r.updated.append(parse_kv(rest))
+            elif tag == "REPLAY-UNCHANGED":
+                r.unchanged.append(parse_kv(rest))
             else:
                 r.notes.append(f"{tag} {rest}")
         m = _SUMMARY_RE.search(line)
@@ -307,8 +313,10 @@ def run_ctest_part(rep: Report, args, actual_dir: Path) -> None:
             m = re.match(r"scenario=(\S+): ", msg)
             golden = rel(GOLDEN_DIR / f"{m.group(1)}.checkpoints") if m else rel(GOLDEN_DIR)
             rep.add("replay-note", msg, file=golden, line=1, severity="info", subsystem="tests/replay")
-    for u in r.updated:
+    for _ in r.updated:
         rep.count("ctest_updated")
+    for _ in r.unchanged:
+        rep.count("ctest_unchanged")
     if code != 0 and not r.failures:
         rep.add("ctest-run", f"grim_tests_replay exited with {code} ({r.failed} failed test cases)",
                 file=rel(exe), subsystem="tests/replay", repro=repro)
@@ -446,21 +454,55 @@ def update_content(rep: Report, args) -> None:
                         f"{' | '.join(out.strip().splitlines()[-3:])}", file=rel(cp), subsystem="tests/replay")
                 Path(str(cp) + ".new").unlink(missing_ok=True)
                 continue
-            shutil.copyfile(demo_tmp, CONTENT_DIR / f"{name}.gdem")
-            os.replace(str(cp) + ".new", cp)
+            new_cp = Path(str(cp) + ".new")
+            demo = CONTENT_DIR / f"{name}.gdem"
+            if (demo.is_file() and cp.is_file() and demo.read_bytes() == demo_tmp.read_bytes()
+                    and same_golden_content(cp.read_text(encoding="utf-8"), new_cp.read_text(encoding="utf-8"))):
+                new_cp.unlink()  # only the reason or the recording compiler would change: keep the golden
+                rep.count("content_unchanged")
+                continue
+            shutil.copyfile(demo_tmp, demo)
+            os.replace(new_cp, cp)
             rep.count("content_updated")
 
 
-def append_changelog(reason: str, before: dict[str, str], after: dict[str, str], compiler: str, build: str) -> None:
+def same_golden_content(old: str, new: str) -> bool:
+    """Whether two checkpoint files differ only in the header lines that say who recorded them and why
+    (`reason`, `recorded_by`): an update keeps such a file (the C++ side does the same for the scenarios)."""
+    def strip(text: str) -> list[str]:
+        lines = text.replace("\r\n", "\n").split("\n")
+        cut = next((i for i, ln in enumerate(lines) if ln.startswith("statedump")), len(lines))
+        head = [ln for ln in lines[:cut] if not ln.startswith(("reason ", "recorded_by "))]
+        return head + lines[cut:]
+    return strip(old) == strip(new)
+
+
+def golden_digests() -> dict[str, str]:
+    """sha256 of every golden file (demos and checkpoints), by repository-relative path."""
+    files = [p for p in sorted(GOLDEN_DIR.glob("*")) + sorted(CONTENT_DIR.glob("*"))
+             if p.suffix in (".gdem", ".checkpoints") and p.is_file()]
+    return {rel(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
+
+
+def append_changelog(reason: str, before: dict[str, str], after: dict[str, str], changed: set[str], compiler: str,
+                     build: str) -> None:
+    """One entry per update: the checkpoint files whose contents changed (`changed`, repository-relative
+    paths of .gdem/.checkpoints files) with their final hashes; unchanged goldens are counted only."""
     stamp = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     lines = [f"\n## {stamp}: {reason}", "",
              f"- recorded by: {compiler or 'unknown compiler'} (build directory `{build}`)"]
+    kept = 0
     for path in sorted(set(before) | set(after)):
+        if path not in changed and path.replace(".checkpoints", ".gdem") not in changed:
+            kept += 1
+            continue
         old, new = before.get(path, "-"), after.get(path, "-")
         if old == "-":
             lines.append(f"- `{path}`: new, final hash {new}")
         else:
             lines.append(f"- `{path}`: final hash {old} -> {new} ({'unchanged' if old == new else 'changed'})")
+    if kept:
+        lines.append(f"- {kept} other golden(s) unchanged (files kept)")
     lines.append(f"- commit trailer: `Golden-Update: {reason}`; independent review required (README.md)")
     if not CHANGELOG.exists():
         CHANGELOG.write_text("# Replay golden changelog\n\nAppended by `tools/ci/replay.py --update --reason`.\n",
@@ -516,6 +558,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.update:
             before = final_hashes()
+            digests_before = golden_digests()
             urep = Report(TOOL)  # the update runs: their errors count, their scenario lines do not
             if args.only in (None, "ctest"):
                 run_ctest_part(urep, args, actual_dir)
@@ -523,7 +566,7 @@ def main(argv: list[str] | None = None) -> int:
                 update_content(urep, args)
             rep.findings += [f for f in urep.findings if f["severity"] == "error"]
             rep.skipped += urep.skipped
-            for key in ("ctest_updated", "content_updated"):
+            for key in ("ctest_updated", "ctest_unchanged", "content_updated", "content_unchanged"):
                 if urep.counts.get(key):
                     rep.count(key, urep.counts[key])
             after = final_hashes()
@@ -532,10 +575,13 @@ def main(argv: list[str] | None = None) -> int:
                 compiler = checkpoint_header(cp).get("recorded_by", "")
                 if compiler:
                     break
-            updated = rep.counts.get("ctest_updated", 0) + rep.counts.get("content_updated", 0)
-            if updated:
-                append_changelog(args.reason, before, after, compiler, rel(build))
-            rep.count("golden_files_changed", sum(1 for k in after if before.get(k) != after[k]))
+            digests_after = golden_digests()
+            changed = {k for k in digests_after if digests_before.get(k) != digests_after[k]}
+            if changed:
+                append_changelog(args.reason, before, after, changed, compiler, rel(build))
+            else:
+                print("replay: no golden changed (every re-recording matched the committed files)")
+            rep.count("golden_files_changed", len(changed))
             # Verify what was written.
             args.update = False
             vrep = Report(TOOL)
@@ -547,8 +593,9 @@ def main(argv: list[str] | None = None) -> int:
             rep.skipped += vrep.skipped
             for k, v in vrep.counts.items():
                 rep.count(k, v)
-            print("replay: goldens updated; commit with the trailer "
-                  f"'Golden-Update: {args.reason}' and get an independent review (tests/golden/replay/README.md)")
+            if changed:
+                print("replay: goldens updated; commit with the trailer "
+                      f"'Golden-Update: {args.reason}' and get an independent review (tests/golden/replay/README.md)")
         else:
             if args.only in (None, "ctest"):
                 run_ctest_part(rep, args, actual_dir)

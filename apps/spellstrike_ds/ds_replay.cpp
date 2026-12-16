@@ -263,7 +263,7 @@ void cmd_replay_check(const grim::CmdArgs& args) {
     h.map_sim_hash = r.map_sim_hash;
     h.reason.assign("replay_check output (not a golden)");
     game::checkpoints_write_header(h, actual_text);
-    actual_text.append(r.dumps.view());
+    game::checkpoints_write_dumps(r.dumps.view(), actual_text);
     if (args.argc() >= 4) {
         if (!write_file(args.argv(3), actual_text.view())) {
             grim::log_warn("replay_check: cannot write '%s'", args.argv(3));
@@ -346,7 +346,7 @@ void cmd_replay_checkpoints(const grim::CmdArgs& args) {
     h.reason.assign(reason.view().substr(0, 255));
     grim::TextBuilder text(grim::MemTag::Temp);
     game::checkpoints_write_header(h, text);
-    text.append(r.dumps.view());
+    game::checkpoints_write_dumps(r.dumps.view(), text);
     if (!write_file(out_path, text.view())) {
         grim::log_error("replay_checkpoints: cannot write '%s'", out_path);
         return;

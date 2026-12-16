@@ -9,9 +9,10 @@ compiler, without compiled content, and (nightly) on the real maps.
 | Path | Contents |
 |---|---|
 | `<scenario>.gdem` | the recorded inputs of a programmatic scenario (GDEM v1, `game/shared/demo.h`) |
-| `<scenario>.checkpoints` | canonical state dumps of its re-simulation every 64 ticks and at the last tick, plus a header (ticks, final world hash, recording compiler, spell definition hash, map simulation hash, reason) |
+| `<scenario>.checkpoints` | canonical state dumps of its re-simulation every 64 ticks and at the last tick, plus a header (ticks, final world hash, recording compiler, spell definition hash, map simulation hash, reason); compact (version 2): a record unchanged since the previous checkpoint is written `<key> =` |
 | `content/<name>.gdem`, `.checkpoints` | bunny-hop bot demos on the compiled maps (`ashford_gb`, `lab_movement`), checkpoints every 256 ticks |
-| `CHANGELOG.md` | every golden update: date, reason, compiler, old and new final hashes |
+| `CHANGELOG.md` | every golden update: date, reason, compiler, old and new final hashes of the files that changed |
+| `../../data/replay/<scenario>.replay.gdf` | the script of a scripted scenario (no code: "Scripted scenarios" below) |
 
 Code: `game/server/sv_state_dump.{h,cpp}` (dump writer, parser, comparator),
 `game/server/sv_replay.{h,cpp}` (checkpoint files, replay with checkpoints,
@@ -36,6 +37,7 @@ silently testing less.
 | `sunder_plant_eruption` | 760 | Sunder (MVP M3): a Warden buys a ward in the freeze time (a recorded player action), the Covenant carrier selects the Rift Seed (key 5), runs onto Nexus A and plants (3.2 s), the Rift erupts after 5 s: the Warden next to the Nexus dies, the one beyond the 600 u radius lives; round income, the next round's respawns and seed assignment |
 | `sunder_seal` | 832 | Sunder: a plant, then a Warden seals for 250 ticks of a 384-unit Seal, lets go (the 50% checkpoint keeps 192), seals again to the end: the Wardens win by the Seal |
 | `arsenal` | 880 | MVP M2: every held item of `content/defs/items.gdf` (the real definitions, not the built-in ones) is given with the cheat `give` and cast at a warded dummy 400 u away: hitscan wands and foci, projectiles (bursts, the Fireball, the Longbow's partial draw), cones (Hellfire Censer, Gale Staff), the Void Lance and Longbow zoom; a second player hits a dummy with both melee items. A change to an item definition changes this golden on purpose |
+| `sunder_drop_pickup` (scripted) | 560 | Sunder, from `tests/data/replay/sunder_drop_pickup.replay.gdf`: a Warden buys a ward in the freeze time and sells it back, the Covenant carrier drops the Rift Seed, a teammate walks over it (pick-up), takes it in hand and plants it on Nexus A |
 | `sunder_halftime_overtime` | 320 | Sunder MR1 with overtime MR1: eliminations (console kills), halftime (side swap, economy reset), 1-1 to overtime (10,000 gold), overtime side swap, match end, a new match starting |
 
 ## What the tests check
@@ -197,7 +199,11 @@ Goldens change only on purpose, never as a reaction to a failing test:
    `GRIM_REPLAY_UPDATE_REASON`, regenerates the content demos
    (`spellstrike_ds -content content +demo_bot <map> bhop 20 <name>`, then
    `+replay_checkpoints`), appends an entry to `CHANGELOG.md` and verifies the
-   result. Without a reason nothing is updated.
+   result. Without a reason nothing is updated. A golden whose re-recording
+   differs from the committed files only in its `reason` and `recorded_by`
+   header lines is kept as it is (`REPLAY-UNCHANGED`), so an update rewrites
+   exactly the goldens the change affects and the CHANGELOG entry names only
+   those; when nothing changed, no entry is written.
 3. Review the diff: the checkpoints are text, so the reviewer sees which
    fields of which entities changed, and by how much. A scenario whose coverage
    list fails after the change must be redesigned, not re-recorded.
@@ -210,15 +216,54 @@ and the regression test.
 
 ## Adding a scenario
 
-Add a map builder and a `Driver` to `replay_scenarios.cpp` (inputs only through
+Most scenarios need no code: write a script (next section). A scenario that
+needs a new map, a bot brain or inputs that react to the game state is code:
+add a map builder and a `Driver` to `replay_scenarios.cpp` (inputs only through
 `set_player_cmd`, `add_player`/`remove_player`, `kill_player`, `console_fire`,
 `set_move_vars`/`set_rules`; never write world state directly), list what it
-covers, add a `TEST_CASE` calling `verify_scenario("<name>")`, keep it at most
-15 s (960 ticks) and the whole set (including `content/`) under 1.5 MB (checked
-by a test; 1 MB until the arsenal and Sunder scenarios of MVP M2 and M3 took
-the set to about 1.41 MB), record it with `replay.py --update --reason`. A scenario that needs
-other rules or items than the defaults gives `Scenario::config` (the Sunder
-scenarios: `GameMode::Sunder` with short timers and an item table with the
-Rift Seed); its settings-drift check compares against that configuration.
-`Scenario::spell_defs` replaces the built-in spell definitions (the arsenal
-replays `content/defs/items.gdf`).
+covers, add a `TEST_CASE` calling `verify_scenario("<name>")`, and give its map
+and configuration a name in `kMaps` / `kConfigs` so scripts can use them too.
+Either way, keep it at most 15 s (960 ticks) and the whole set (including
+`content/`) under 1.5 MB (checked by a test; 1 MB until the arsenal and Sunder
+scenarios of MVP M2 and M3 took the set to about 1.41 MB; compact checkpoints
+brought it to 0.97 MB), and record it with `replay.py --update --reason`. A
+scenario that needs other rules or items than the defaults gives
+`Scenario::config` (the Sunder scenarios: `GameMode::Sunder` with short timers
+and an item table with the Rift Seed); its settings-drift check compares
+against that configuration. `Scenario::spell_defs` replaces the built-in spell
+definitions (the arsenal replays `content/defs/items.gdf`).
+
+## Scripted scenarios
+
+`tests/data/replay/<name>.replay.gdf` is a scenario in data: a map and a
+configuration by name, the players, inputs at ticks and the coverage it must
+keep. The format is documented in `tests/unit/replay/replay_script.h`; an
+example:
+
+```text
+scenario sunder_drop_pickup
+covers   "Sunder (scripted): a purchase sold back, the Rift Seed dropped, picked up and planted"
+map      sunder                 // corridor collisions movers spells drift sunder arsenal
+config   sunder                 // sunder plant seal flow arsenal (optional)
+ticks    560
+player carrier covenant         // slot order; none|covenant|wardens [bot]
+player mate covenant
+player keeper wardens
+at 20  keeper action buy ward   // give drop buy sell ready unready [item]
+at 56  carrier select objective // one tick: a slot name, next, prev or last
+at 72  carrier cmd yaw 180 forward 127           // held until the player's next cmd
+at 208 mate cmd toward 0 0 stop 24 forward 127 buttons use
+at 300 keeper kill              // and: at <tick> world fire <targetname>
+expect event planted == 1       // game or mode events counted over the run
+expect at 559 keeper alive == 1 // alive health ward gold kills deaths x y z
+```
+
+Every script becomes a scenario of `grim_tests_replay` ("replay: scripted
+scenarios"), verified exactly like the programmatic ones (replay, determinism,
+live run, coverage, settings drift); its goldens are
+`tests/golden/replay/<name>.gdem` / `.checkpoints`. A script that does not
+parse fails "replay: scripted scenarios load" with the file and line. Write the
+script, run
+`GRIM_REPLAY_TRACE=<name> grim_tests_replay -tc="replay: trace*" --no-skip`
+to see where the players go, then record it with
+`replay.py --update --reason "..."` (only the new scenario is written).

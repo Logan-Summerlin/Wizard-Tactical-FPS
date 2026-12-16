@@ -5,7 +5,9 @@
 // what the regression test replays.
 #pragma once
 
+#include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -39,13 +41,15 @@ struct Scenario {
     const char* covers;    // one line for the README / logs
     u32 ticks;             // <= 15 s (960 ticks)
     std::vector<u8> (*build_map)();
-    std::unique_ptr<Driver> (*make_driver)();
+    std::function<std::unique_ptr<Driver>()> make_driver;
     // The world configuration (rules, item table) when not the defaults: the
     // Sunder scenarios run their mode with short timers. The settings-drift
     // check compares the recording with this, not with GameRules().
     game::GameWorldConfig (*config)() = nullptr;
     // Spell definitions when not the built-in ones (the arsenal replays content/defs/items.gdf).
     std::string_view (*spell_defs)() = nullptr;
+    // The script of a scripted scenario ("tests/data/replay/<name>.replay.gdf"; replay_script.h), else nullptr.
+    const char* script = nullptr;
 };
 
 // Installs the scenario's spell definitions for the worlds loaded during its
@@ -61,7 +65,28 @@ private:
     bool active_ = false;
 };
 
+// Every scenario: the programmatic ones of replay_scenarios.cpp, then the
+// scripted ones of tests/data/replay/*.replay.gdf (replay_script.h).
 const std::vector<Scenario>& scenarios();
+
+// The maps, world configurations and spell definitions a scripted scenario
+// may name (`map`, `config`, `spells`), from replay_scenarios.cpp.
+struct NamedMap {
+    const char* name;      // as scripts name it ("sunder")
+    const char* map_name;  // in-memory map name recorded in the demo ("replay_sunder")
+    std::vector<u8> (*build)();
+};
+struct NamedConfig {
+    const char* name;
+    game::GameWorldConfig (*config)();
+};
+struct NamedSpellDefs {
+    const char* name;
+    std::string_view (*defs)();
+};
+std::span<const NamedMap> scenario_maps();
+std::span<const NamedConfig> scenario_configs();
+std::span<const NamedSpellDefs> scenario_spell_defs();
 // The scenario's world configuration (GameWorldConfig() when it has none).
 game::GameWorldConfig scenario_config(const Scenario& s);
 const Scenario* find_scenario(const std::string& name);

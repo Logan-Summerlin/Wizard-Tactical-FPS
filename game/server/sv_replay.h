@@ -5,7 +5,7 @@
 // demo's re-simulation at fixed tick intervals and at its last tick, plus a
 // header describing the recording:
 //
-//   replay-checkpoints 1
+//   replay-checkpoints 2
 //   demo corridor_bhop.gdem
 //   map corridor
 //   ticks 960
@@ -21,7 +21,18 @@
 //   end
 //   statedump 1
 //   tick 64
+//   world =                  (version 2: the same record as in the previous checkpoint)
+//   ent 0 =
+//   ent 1 gen=1 type=player ...
 //   ...
+//
+// Compact checkpoints (version 2, checkpoints_write_dumps): a record line that
+// is byte-identical to the line with the same key in the previous checkpoint is
+// written as "<key> =". The key is the record's kind plus its id when it has
+// one ("ent 12", "player 0", "world"; the first match wins). Spawn points,
+// idle dummies, untouched triggers and the settings records repeat in every
+// checkpoint, so this halves the files. The parser expands the markers, so
+// comparisons always see whole dumps; version 1 files (no markers) still read.
 //
 // replay_demo() re-simulates a demo through DemoPlayback, collects the world
 // hash of every tick next to the recorded one and writes dumps at the
@@ -42,7 +53,7 @@
 
 namespace game {
 
-inline constexpr u32 kCheckpointsVersion = 1;
+inline constexpr u32 kCheckpointsVersion = 2;  // reads 1 and 2
 inline constexpr u32 kDefaultCheckpointInterval = 64;
 
 // Compiler and build of this binary ("gcc 13.3.0", "clang 18.1.3", "msvc 19.40.33811").
@@ -69,16 +80,22 @@ struct Checkpoint {
     u32 line = 0;           // first line of the dump in the file (1-based)
 };
 
-// A parsed checkpoint file (views into the text, which must outlive it).
+// A parsed checkpoint file. The checkpoints view `storage`: the dumps with every
+// carried record expanded (line breaks normalised to '\n').
 struct CheckpointFile {
     CheckpointHeader header;
     grim::Array<Checkpoint> checkpoints{grim::MemTag::Temp};
+    grim::TextBuilder storage{grim::MemTag::Temp};
     const Checkpoint* find(u32 tick) const;
 };
 
 grim::Status checkpoints_parse(std::string_view text, CheckpointFile* out);
 // Header lines (up to and excluding the first dump).
 void checkpoints_write_header(const CheckpointHeader& header, grim::TextBuilder& out);
+// Appends `dumps` (concatenated state dumps, ReplayResult::dumps) in the
+// compact form of version 2: records unchanged since the previous dump become
+// "<key> =".
+void checkpoints_write_dumps(std::string_view dumps, grim::TextBuilder& out);
 
 // ---- Replay -------------------------------------------------------------------------------------
 struct ReplayOptions {
