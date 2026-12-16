@@ -174,3 +174,11 @@ Appended by `tools/ci/replay.py --update --reason`.
 - `tests/golden/replay/utility_throws.checkpoints`: final hash 0xc8cfa17b034060c1 -> 0x13918b010b26ae6b (changed)
 - 2 other golden(s) unchanged (files kept)
 - commit trailer: `Golden-Update: MVP M8: new signatures and minions scenarios; arsenal and utility_throws re-recorded for the Grave Bell's cast (gravity, bounce, summon, cosmetics) in items.gdf`; independent review required (README.md)
+
+## 2026-12-16 11:58 UTC: MVP M8: the Grave Bell's cast and the Skeleton add config strings (sounds, effects, model); the simulation is unchanged
+
+- recorded by: gcc 13.3.0 (build directory `build/linux-gcc`)
+- `tests/golden/replay/content/bhop_ashford_keep.checkpoints`: final hash 0x5360fda34fefb6c2 -> 0x9c8fec6a56660688 (changed)
+- `tests/golden/replay/content/bhop_lab_movement.checkpoints`: final hash 0x1b5e925460701f1d -> 0x84d220284a2f2e8b (changed)
+- 17 other golden(s) unchanged (files kept)
+- commit trailer: `Golden-Update: MVP M8: the Grave Bell's cast and the Skeleton add config strings (sounds, effects, model); the simulation is unchanged`; independent review required (README.md)
