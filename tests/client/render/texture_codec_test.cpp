@@ -463,6 +463,25 @@ TEST_CASE("PNG encode/decode round trip and corrupt images") {
     CHECK(image_decode_rgba8(png.data(), png.size(), "t.png", MemTag::Temp, &limited, kTextureMaxSize * 2).ok());
 }
 
+TEST_CASE("a PNG whose first IDAT chunk is empty is corrupt (fuzz regression: stb_image null + 0)") {
+    const u8 px[4] = {1, 2, 3, 4};
+    Array<u8> png(MemTag::Temp);
+    REQUIRE(image_encode_png(px, 1, 1, 4, &png));
+    // Signature (8 bytes) and IHDR (25 bytes), then an empty IDAT, then the rest.
+    const usize after_ihdr = 8 + 25;
+    REQUIRE(png.size() > after_ihdr);
+    REQUIRE(std::memcmp(png.data() + 12, "IHDR", 4) == 0);
+    const u8 empty_idat[12] = {0, 0, 0, 0, 'I', 'D', 'A', 'T', 0x35, 0xAF, 0x06, 0x1E};
+    std::vector<u8> bad(png.data(), png.data() + after_ihdr);
+    bad.insert(bad.end(), empty_idat, empty_idat + sizeof(empty_idat));
+    bad.insert(bad.end(), png.data() + after_ihdr, png.data() + png.size());
+    DecodedImage img;
+    const Status st = image_decode_rgba8(bad.data(), bad.size(), "t.png", MemTag::Temp, &img);
+    REQUIRE_FALSE(st.ok());
+    CHECK(st.error().code == ErrorCode::Corrupt);
+    CHECK(img.pixels.empty());
+}
+
 TEST_CASE("missing-texture checker") {
     u8 px[16 * 16 * 4];
     texture_make_checker(px, 16, 16, 8);
