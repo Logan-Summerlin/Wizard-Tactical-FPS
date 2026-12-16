@@ -60,6 +60,14 @@ class DryRunTests(unittest.TestCase):
         fmt = next(s for s in doc["steps"] if s["name"] == "format")
         self.assertNotIn("--changed", fmt["command"])
 
+    def test_lint_touched_checks_uncommitted_files(self) -> None:
+        _, doc = run_dev("lint", "--dry-run", "--touched")
+        for name in ("format", "tidy"):
+            step = next(s for s in doc["steps"] if s["name"] == name)
+            self.assertIn("--changed --base HEAD", step["command"])
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(dev.main(["lint", "--dry-run", "--touched", "--full", "-q"]), 2)
+
     def test_validate_checks_generated_files_unless_fix(self) -> None:
         _, doc = run_dev("validate", "--dry-run", "--preset", "linux-gcc")
         names = [s["name"] for s in doc["steps"]]

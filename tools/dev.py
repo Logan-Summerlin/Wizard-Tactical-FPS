@@ -15,7 +15,8 @@ contract) when it has one.
 
 Tasks:
   build          configure (if needed) and build a preset            [--preset, --target]
-  lint           clang-format, clang-tidy (--changed unless --full), architecture,
+  lint           clang-format, clang-tidy (--changed unless --full; --touched: only files
+                 changed since the last commit), architecture,
                  suppressions, golden trailers, Python tool tests, design-doc checks,
                  shader freshness (when sokol-shdc is fetched), MinGW syntax check
                  (when the cross compiler is installed)
@@ -42,6 +43,7 @@ Usage:
   python3 tools/dev.py verify --json out/verify.json --xvfb
   python3 tools/dev.py build --preset linux-clang --target spellstrike
   python3 tools/dev.py lint --full
+  python3 tools/dev.py lint --touched                # format + tidy on uncommitted changes only (seconds)
   python3 tools/dev.py validate --fix                # regenerate the FGD and the entity catalogue
   python3 tools/dev.py test-fuzz --seconds 30 --targets netproto,snapshot
   python3 tools/dev.py <task> --dry-run          # print the steps only
@@ -54,7 +56,9 @@ Options:
   --dry-run       print the commands, run nothing
   --keep-going    run every step even after a failure
   --xvfb          wrap display steps in `xvfb-run -a -s "-screen 0 1280x720x24"`
-  --full          lint: whole-tree clang-tidy instead of --changed
+  --full          lint: whole-tree clang-format and clang-tidy instead of --changed
+  --touched       lint: clang-format and clang-tidy only on files changed since the last
+                  commit (working tree and untracked files: --changed --base HEAD)
   --fix           validate: rewrite generated files instead of checking them
   --seconds N     test-fuzz: seconds per target (default 60); profile: benchmark seconds
   --targets LIST  test-fuzz: comma-separated targets
@@ -255,8 +259,16 @@ def task_build(r: Runner, a: argparse.Namespace) -> None:
     configure_and_build(r, a.preset, a.jobs, a.target)
 
 
+def changed_scope(a: argparse.Namespace) -> list[str]:
+    """The file selection of format.py and tidy.py: the whole tree (--full), the files changed
+    since the last commit (--touched), else the files changed on the branch."""
+    if a.full:
+        return []
+    return ["--changed", "--base", "HEAD"] if a.touched else ["--changed"]
+
+
 def task_lint(r: Runner, a: argparse.Namespace) -> None:
-    r.run(Step("format", [PY, str(CI / "format.py"), "--check"] + ([] if a.full else ["--changed"]), json_arg=True))
+    r.run(Step("format", [PY, str(CI / "format.py"), "--check"] + changed_scope(a), json_arg=True))
     tidy_build = next((d for d in (ROOT / "build/linux-clang", ROOT / "build/dev") if (d / "compile_commands.json").is_file()),
                       None)
     tidy_skip = None
@@ -264,9 +276,7 @@ def task_lint(r: Runner, a: argparse.Namespace) -> None:
         tidy_skip = "clang-tidy 18 not installed"
     elif tidy_build is None:
         tidy_skip = "no compile_commands.json (configure linux-clang with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON)"
-    tidy_cmd = [PY, str(CI / "tidy.py"), "--build", str(tidy_build or ""), "-j", str(a.jobs)]
-    if not a.full:
-        tidy_cmd.append("--changed")
+    tidy_cmd = [PY, str(CI / "tidy.py"), "--build", str(tidy_build or ""), "-j", str(a.jobs)] + changed_scope(a)
     r.run(Step("tidy", tidy_cmd, json_arg=True, skip_reason=tidy_skip))
     r.run(Step("check_arch", [PY, str(CI / "check_arch.py")], json_arg=True))
     r.run(Step("check_suppressions", [PY, str(CI / "check_suppressions.py")], json_arg=True))
@@ -449,6 +459,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--keep-going", action="store_true")
     ap.add_argument("--xvfb", action="store_true")
     ap.add_argument("--full", action="store_true")
+    ap.add_argument("--touched", action="store_true")
     ap.add_argument("--fix", action="store_true")
     ap.add_argument("--seconds", type=int, default=None)
     ap.add_argument("--targets", default=None)
@@ -457,6 +468,9 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     a.preset_explicit = a.preset
     a.preset = a.preset or default_preset()
+    if a.full and a.touched:
+        print("dev: --full and --touched exclude each other", file=sys.stderr)
+        return 2
     if a.xvfb and not have("xvfb-run"):
         print("dev: --xvfb needs xvfb-run", file=sys.stderr)
         return 2

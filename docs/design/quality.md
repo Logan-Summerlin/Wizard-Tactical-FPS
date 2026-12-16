@@ -59,7 +59,10 @@ hardware lab ([hardware-lab.md](hardware-lab.md)), per milestone.
    | memory or lifetime code | `dev.py test-sanitize` |
 
 6. **Lint**: `python3 tools/dev.py lint` (format, tidy on changed files,
-   architecture, suppressions, trailers, tool tests, design docs).
+   architecture, suppressions, trailers, tool tests, design docs). While
+   iterating, `dev.py lint --touched` checks format and tidy on the files
+   changed since the last commit only (seconds to a minute instead of the
+   whole branch); run the plain `lint` before pushing.
 7. **Document**: design doc, ADR amendment or new ADR, open decisions.
 8. **Commit** with the required trailers (section 1, item 7). One logical
    change per commit; a whole-tree reformat is its own commit (listed in
@@ -107,7 +110,7 @@ hardware lab ([hardware-lab.md](hardware-lab.md)), per milestone.
 | Task | Runs |
 |---|---|
 | `build` | configure + build a preset |
-| `lint` | format, tidy (`--changed`; `--full` for the tree), arch, suppressions, goldens, tool tests, design docs, shaders, MinGW |
+| `lint` | format, tidy (`--changed`: the branch; `--touched`: uncommitted files only; `--full`: the tree), arch, suppressions, goldens, tool tests, design docs, shaders, MinGW |
 | `test` | build + ctest (default preset `dev` when ccache is installed, else `linux-gcc`) |
 | `test-sanitize` | `linux-asan` + ctest |
 | `test-tsan` | `linux-tsan` + ctest, `spike_netsim`, dedicated server with bots |
