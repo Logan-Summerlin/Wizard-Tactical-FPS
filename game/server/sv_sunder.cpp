@@ -119,6 +119,31 @@ void clear_round_entities(GameWorld& w) {
     w.sunder().seed = kNullEntity;
 }
 
+// Timed portcullises (func_portcullis without "starts open"; PROJECT_PLAN 14.4): every round
+// starts with them closing, and they open open_delay seconds after the freeze time ends.
+template <typename Fn>
+void for_each_timed_gate(GameWorld& w, Fn fn) {
+    const u32 hw = w.entities().high_water();
+    for (u32 i = 0; i < hw; ++i) {
+        MoverComponent* m = w.movers().get(i);
+        if (m && m->kind == MoverKind::Portcullis && !(m->spawnflags & 1u)) fn(w.entities().handle_of(i), *m);
+    }
+}
+
+void close_gates(GameWorld& w) {
+    for_each_timed_gate(w, [&w](EntityHandle h, MoverComponent& m) {
+        m.open_tick = 0;
+        w.mover_close(h, kNullEntity);
+    });
+}
+
+void time_gates(GameWorld& w) {
+    for_each_timed_gate(w, [&w](EntityHandle, MoverComponent& m) {
+        m.open_tick = w.tick() + seconds_to_ticks(m.open_delay);
+        if (m.open_tick == 0) m.open_tick = 1;
+    });
+}
+
 // ---- Phases ------------------------------------------------------------------------------------------------
 
 void start_round(GameWorld& w);
@@ -189,6 +214,7 @@ void start_round(GameWorld& w) {
     SunderScratch& sc = sunder_scratch(w);
     stash_survivors(w);
     clear_round_entities(w);
+    close_gates(w);
     ++s.round_number;
     s.result = RoundEndReason::None;
     s.winner = kTeamNone;
@@ -230,6 +256,7 @@ void go_live(GameWorld& w) {
     s.phase_end_tick = 0;
     s.live_end_tick = ticks_after(w, rules_of(w).round_time);
     s.buy_end_tick = ticks_after(w, rules_of(w).buy_time);
+    time_gates(w);
     sunder_event(w, ModeEventKind::RoundLive, kNullEntity);
 }
 

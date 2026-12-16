@@ -215,6 +215,7 @@ struct Spawner {
             if (!(m->spawnflags & 1u)) {
                 // Sandbox: the buy freeze "ends" when the map starts.
                 const f32 delay = key_f32(ents, i, "open_delay", 20.0f, 0.0f, 3600.0f);
+                m->open_delay = delay;
                 m->open_tick = seconds_to_ticks(delay);
                 if (m->open_tick == 0) m->open_tick = 1;
             }
