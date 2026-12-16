@@ -1,0 +1,8 @@
+# Line endings: every text file is LF in every checkout, Windows included
+# (where Git's core.autocrlf would otherwise write CRLF). Tests compare text
+# files byte for byte with what the code writes (goldens, map sources, the
+# generated FGD and catalogue), so a CRLF checkout fails them.
+* text=auto eol=lf
+
+# Fuzz corpus and regression inputs are bytes, whatever they look like.
+tests/fuzz/** -text
