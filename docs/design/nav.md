@@ -96,17 +96,30 @@ sees a byte, `nav_check_tile` checks:
   detail mesh per polygon;
 * that the section sizes, computed in Detour's order with its 4-byte
   alignment, add up to exactly the tile's byte count;
-* finite header values and a non-empty bounding box;
+* finite header values and a non-empty bounding box, at least one unit
+  wide and deep (Detour divides query positions by the tile size into an
+  int tile coordinate), and small enough for the BV tree's 16-bit
+  quantization (`bvQuantFactor` times each extent);
 * every vertex and detail vertex finite and inside the tile bounds (plus a
   margin);
 * per polygon: 3–6 vertices, ground type, vertex indices in range,
   internal neighbours in range, its detail mesh and every detail triangle
-  index in range;
+  index in range, and at least one detail triangle edge flagged as the
+  polygon's boundary (Detour's closest point on the polygon follows those
+  edges and reads through a null pointer without one);
 * every BV node's polygon index, and every escape index inside the tree.
+
+These checks keep Detour's reads in bounds; they do not prove that the
+polygons fit together. Two query guards cover the rest: `find_nearest`
+(and so every query that starts from a point) refuses coordinates beyond
+±1e8, and `raycast` runs Detour's polygon walk itself, stopping after
+`poly_count() + 1` polygons (Detour's own `raycast` has no step limit and
+never returns on polygons whose shared edges disagree).
 
 `tests/fuzz/navmesh_fuzz.cpp` feeds hostile lumps to `load` and runs the
 queries on whatever loads; `navmesh_test` corrupts a baked lump
-(truncation, magic, polygon count, a vertex index) and checks the refusal.
+(truncation, magic, polygon count, a vertex index, detail edge flags, the
+tile size, the BV quantization) and checks the refusal.
 
 ## 3. Queries
 
@@ -115,7 +128,7 @@ queries on whatever loads; `navmesh_test` corrupts a baked lump
 | `find_nearest(p, extents, &out, &ref)` | the closest point of the mesh within a box around `p` |
 | `find_path(start, goal, corners)` | a corridor (A*, at most 512 polygons, 4096 search nodes) and its straight-path corners; `partial` when the goal is unreachable (the path ends at the closest reachable point) |
 | `path_length(a, b)` | walking distance (negative: no complete path); long paths are measured in legs of 64 corners |
-| `raycast(a, b, &fraction)` | a straight walk along the surface: blocked by walls and mesh edges |
+| `raycast(a, b, &fraction)` | a straight walk along the surface: blocked by walls and mesh edges (Detour's walk, run by engine/nav with a step limit: §2) |
 | `reachable_poly_count(p)` | flood fill from `p` (coverage checks) |
 | `poly_center(i)` | tools and tests |
 

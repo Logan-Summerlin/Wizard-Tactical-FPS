@@ -121,6 +121,13 @@ TEST_CASE("navmesh: the bake covers the floor and paths go around walls") {
     CHECK_FALSE(nav.raycast(Vec3(-300, -300, 10), Vec3(300, -300, 10), &fraction));
     CHECK(fraction < 0.6f);
     CHECK(nav.raycast(Vec3(-400, -400, 10), Vec3(-400, 0, 10)));
+
+    // Far beyond any map, queries find nothing (fuzz regression: Detour's
+    // int tile coordinate of the point overflowed).
+    CHECK_FALSE(nav.find_nearest(Vec3(3.0e9f, 0, 0), &on));
+    CHECK(nav.find_path(Vec3(-300, -300, 10), Vec3(0, -1.0e20f, 10), corners).count == 0);
+    CHECK_FALSE(nav.raycast(Vec3(1.0e30f, 0, 0), Vec3(-400, 0, 10), &fraction));
+    CHECK(fraction == 0.0f);
 }
 
 TEST_CASE("navmesh: polygons no spawn point reaches are left out of queries") {
@@ -203,6 +210,39 @@ TEST_CASE("navmesh: malformed lumps are refused before Detour reads them") {
     const grim::u16 huge = 0xFFFE;
     std::memcpy(&bad[polys_at + 4], &huge, sizeof(huge));  // first polygon, first vertex index
     CHECK(refused(bad));
+    // Detail triangles without polygon-boundary edge flags (fuzz regression:
+    // Detour's closest point on the polygon then reads through a null pointer).
+    // Sections after the polygons: links (12 bytes), detail meshes (12),
+    // detail vertices (12), detail triangles (4: three indices and the flags).
+    const auto align4 = [](size_t n) { return (n + 3) & ~size_t{3}; };
+    const size_t tris_at = polys_at + align4(32 * static_cast<size_t>(counts[6])) +
+                           align4(12 * static_cast<size_t>(counts[8])) + align4(12 * static_cast<size_t>(counts[9])) +
+                           align4(12 * static_cast<size_t>(counts[10]));
+    REQUIRE(tris_at + 4 * static_cast<size_t>(counts[11]) <= good.size());
+    bad = good;
+    for (int t = 0; t < counts[11]; ++t) bad[tris_at + 4 * static_cast<size_t>(t) + 3] = 0;
+    CHECK(refused(bad));
+    // Fuzz regressions: a sliver tile (Detour's tile coordinate of a query
+    // overflows an int) and a BV quantization factor too large for 16 bits.
+    // dtMeshHeader: 15 ints, walkable height/radius/climb, bmin, bmax, bvQuantFactor.
+    const size_t bmin_at = sizeof(h) + 72;
+    const size_t bmax_at = sizeof(h) + 84;
+    const size_t quant_at = sizeof(h) + 96;
+    const auto refusal = [&](const std::vector<u8>& bytes) {
+        grim::NavMesh m;
+        const grim::Status st = m.load(grim::Span<const u8>(bytes.data(), bytes.size()));
+        return st ? std::string() : std::string(st.error().message);
+    };
+    bad = good;
+    f32 x = 0.0f;
+    std::memcpy(&x, &bad[bmin_at], sizeof(x));
+    x += 0.5f;
+    std::memcpy(&bad[bmax_at], &x, sizeof(x));
+    CHECK(refusal(bad).find("narrower than one unit") != std::string::npos);
+    bad = good;
+    const f32 quant = 1.0e5f;
+    std::memcpy(&bad[quant_at], &quant, sizeof(quant));
+    CHECK(refusal(bad).find("BV quantization") != std::string::npos);
     // The good lump still loads after all that.
     load(good, nav);
 }

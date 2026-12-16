@@ -3,9 +3,11 @@
 #include "engine/nav/nav_mesh.h"
 
 #include <DetourAlloc.h>
+#include <DetourCommon.h>
 #include <DetourNavMesh.h>
 #include <DetourNavMeshQuery.h>
 
+#include <cmath>
 #include <cstring>
 
 #include "engine/core/memory.h"
@@ -34,6 +36,15 @@ void to_dt(Vec3 v, f32* out) {
 }
 
 Vec3 from_dt(const f32* v) { return {v[0], -v[2], v[1]}; }
+
+// Detour turns a query box into int tile coordinates ((p - origin) / tile
+// width, the tile at least one unit wide: nav_check_tile): far beyond any
+// map that overflows. Queries outside this range find nothing.
+constexpr f32 kMaxQueryCoord = 1.0e8f;
+
+bool in_query_range(Vec3 v) {
+    return std::fabs(v.x) <= kMaxQueryCoord && std::fabs(v.y) <= kMaxQueryCoord && std::fabs(v.z) <= kMaxQueryCoord;
+}
 
 void extents_to_dt(Vec3 e, f32* out) {
     out[0] = e.x;
@@ -102,7 +113,7 @@ Status NavMesh::load(Span<const u8> lump) {
 u32 NavMesh::poly_count() const { return loaded() ? header_.poly_count : 0; }
 
 bool NavMesh::find_nearest(Vec3 p, Vec3 extents, Vec3* out, NavPolyRef* ref) const {
-    if (!loaded()) return false;
+    if (!loaded() || !in_query_range(p) || !in_query_range(extents)) return false;
     f32 center[3];
     f32 half[3];
     f32 nearest[3];
@@ -173,29 +184,59 @@ f32 NavMesh::path_length(Vec3 start, Vec3 goal) const {
     return -1.0f;
 }
 
+// dtNavMeshQuery::raycast's walk, bounded. Detour walks from polygon to
+// polygon until the ray ends or leaves the mesh, with no step limit: on a
+// tile whose polygons do not fit together (a hostile lump that passes
+// nav_check_tile) it never returns. A straight ray crosses each polygon of a
+// sound mesh at most once, so this walk stops after poly_count() + 1 steps.
+// It is Detour's loop for the one tile this module loads (internal links
+// only, no off-mesh connections) and computes the same values.
 bool NavMesh::raycast(Vec3 start, Vec3 end, f32* fraction) const {
-    NavPolyRef start_ref = 0;
+    if (fraction) *fraction = 0.0f;
+    NavPolyRef ref = 0;
     Vec3 s;
-    if (!find_nearest(start, kDefaultSearchExtents, &s, &start_ref)) {
-        if (fraction) *fraction = 0.0f;
-        return false;
-    }
+    if (!find_nearest(start, kDefaultSearchExtents, &s, &ref)) return false;
     f32 sp[3];
     f32 ep[3];
     to_dt(s, sp);
     to_dt(end, ep);
     const dtQueryFilter filter;
-    f32 t = 0.0f;
-    f32 normal[3];
-    dtPolyRef visited[64];
-    int nvisited = 0;
-    if (dtStatusFailed(query_->raycast(start_ref, sp, ep, &filter, &t, normal, visited, &nvisited, 64))) {
-        if (fraction) *fraction = 0.0f;
-        return false;
+    f32 reached = 0.0f;  // the farthest polygon exit along the ray
+    for (u32 step = 0; ref != 0 && step <= poly_count(); ++step) {
+        const dtMeshTile* tile = nullptr;
+        const dtPoly* poly = nullptr;
+        mesh_->getTileAndPolyByRefUnsafe(ref, &tile, &poly);
+        f32 verts[DT_VERTS_PER_POLYGON * 3];
+        for (u32 i = 0; i < poly->vertCount; ++i) dtVcopy(&verts[i * 3], &tile->verts[poly->verts[i] * 3]);
+        f32 tmin = 0.0f;
+        f32 tmax = 0.0f;
+        int seg_min = -1;
+        int seg_max = -1;
+        if (!dtIntersectSegmentPoly2D(sp, ep, verts, poly->vertCount, tmin, tmax, seg_min, seg_max)) break;
+        if (tmax > reached) reached = tmax;
+        if (seg_max == -1) {  // the ray ends inside this polygon
+            if (fraction) *fraction = 1.0f;
+            return true;
+        }
+        dtPolyRef next = 0;  // the neighbour across the exit edge (0: a wall or the mesh edge)
+        for (unsigned int l = poly->firstLink; l != DT_NULL_LINK; l = tile->links[l].next) {
+            const dtLink& link = tile->links[l];
+            if (static_cast<int>(link.edge) != seg_max) continue;
+            const dtMeshTile* next_tile = nullptr;
+            const dtPoly* next_poly = nullptr;
+            mesh_->getTileAndPolyByRefUnsafe(link.ref, &next_tile, &next_poly);
+            // dtQueryFilter::passFilter (defined inside Detour's source): the polygon's flags.
+            if ((next_poly->flags & filter.getIncludeFlags()) == 0 ||
+                (next_poly->flags & filter.getExcludeFlags()) != 0) {
+                continue;
+            }
+            next = link.ref;
+            break;
+        }
+        ref = next;
     }
-    const bool clear = t > 1.0f;  // Detour: FLT_MAX when the ray reached the end
-    if (fraction) *fraction = clear ? 1.0f : t;
-    return clear;
+    if (fraction) *fraction = reached;
+    return false;
 }
 
 u32 NavMesh::reachable_poly_count(Vec3 p) const {
