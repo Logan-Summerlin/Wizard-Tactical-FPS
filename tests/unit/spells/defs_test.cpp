@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <memory>
 #include <string>
 
 #include "engine/core/rng.h"
@@ -316,6 +317,28 @@ drift "drift/odd" {
         delete fuzz;
     }
     delete t;
+}
+
+TEST_CASE("spell defs: min_draw is at most draw_time on every cast, actions too (fuzz regression)") {
+    ItemTable items;
+    items.load_builtin();
+    auto t = std::make_unique<SpellTable>();
+    REQUIRE(t->load_gdf(R"(
+item stormcaller_staff {
+    primary_cast { delivery hitscan  draw_time 1  min_draw 2 }
+    alt_cast { action zoom  zoom_levels [ 2.0 ]  draw_time 1  min_draw 2 }
+}
+)",
+                        "draw.gdf", items)
+                .ok());
+    CHECK(t->warnings() == 2);
+    const ItemSpellDef* s = t->item(static_cast<u32>(items.find_id("stormcaller_staff")));
+    REQUIRE(s);
+    for (const CastDef& c : s->cast) {
+        REQUIRE(c.defined);
+        CHECK(c.draw.min_time == c.draw.time);
+    }
+    CHECK(s->cast[1].delivery == CastDelivery::Action);
 }
 
 TEST_CASE("spell defs: deterministic falloff matches pow and the TTK table") {

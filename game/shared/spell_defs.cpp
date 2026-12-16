@@ -1159,6 +1159,12 @@ void SpellTable::parse_cast(const grim::GdfNode& node, const char* source, const
         c.defined = false;
         return;
     }
+    // On every cast, actions included (their draw keys are hashed with the table).
+    if (c.draw.time > 0.0f && c.draw.min_time > c.draw.time) {
+        warn(source, node.line, "%s: min_draw %.2f > draw_time %.2f, using draw_time", what,
+             static_cast<double>(c.draw.min_time), static_cast<double>(c.draw.time));
+        c.draw.min_time = c.draw.time;
+    }
     if (c.delivery == CastDelivery::Action) {
         if (c.zoom.count == 0) warn(source, node.line, "%s: an action without zoom_levels does nothing", what);
         return;
@@ -1166,11 +1172,6 @@ void SpellTable::parse_cast(const grim::GdfNode& node, const char* source, const
     if (c.draw.time > 0.0f) {
         // A draw: the release casts, so the refire gap is one tick unless given.
         if (!seen.have_interval) c.interval = grim::kTickSecondsF;
-        if (c.draw.min_time > c.draw.time) {
-            warn(source, node.line, "%s: min_draw %.2f > draw_time %.2f, using draw_time", what,
-                 static_cast<double>(c.draw.min_time), static_cast<double>(c.draw.time));
-            c.draw.min_time = c.draw.time;
-        }
         if (!(c.draw.speed_min > 0.0f)) c.draw.speed_min = c.speed;
         if (!(c.draw.damage_min > 0.0f)) c.draw.damage_min = c.damage;
     } else if (!seen.have_interval && c.charge_time <= 0.0f) {
