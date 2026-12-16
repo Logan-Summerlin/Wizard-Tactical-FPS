@@ -193,8 +193,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/pkg"
           tar xzf dist/*.tar.gz -C "$RUNNER_TEMP/pkg"
       # ashford_keep (MVP_PLAN §4.4) does not exist yet: the benchmark and the
-      # playtest run use ashford_gb, the map the package's playtest.cfg loads.
-      - name: Smoke test (version, -benchmap ashford_gb 10 s, no-argument start with bots, 60 s server)
+      # offline match use the Play Offline map of the package's default.cfg
+      # (ui_offline_map, ashford_gb until M7).
+      - name: Smoke test (version, -benchmap 10 s, no-argument start to the main menu, offline match with bots, 60 s server)
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: >
@@ -228,8 +229,8 @@ jobs:
           if ($want -ne $have) { Write-Output "checksum mismatch: $have, expected $want"; exit 1 }
           Expand-Archive $zip.FullName -DestinationPath "$env:RUNNER_TEMP/pkg"
       # Required: the client finds its data and exits cleanly with -version (no
-      # window), and the dedicated server runs the shipped map with the shipped
-      # bots for 60 s.
+      # window), and the dedicated server runs the Play Offline map with both
+      # teams of bots for 60 s.
       - name: Smoke test (version, 60 s server with bots)
         run: >
           python tools/ci/package_smoke.py --package "${{ runner.temp }}/pkg/SPELLSTRIKE"
@@ -237,11 +238,11 @@ jobs:
           --out "${{ runner.temp }}/smoke" --json "${{ runner.temp }}/smoke/package_smoke.json"
       # Informational: the runner has no GPU; the client steps need the D3D11
       # device of the Microsoft Basic Render Driver, which a runner may lack.
-      - name: Client smoke test (benchmap, no-argument start; informational)
+      - name: Client smoke test (benchmap, main menu, offline match; informational)
         continue-on-error: true
         run: >
           python tools/ci/package_smoke.py --package "${{ runner.temp }}/pkg/SPELLSTRIKE"
-          --steps benchmap,playtest --bench-seconds 10
+          --steps benchmap,menu,playtest --bench-seconds 10
           --out "${{ runner.temp }}/smoke" --json "${{ runner.temp }}/smoke/package_smoke_client.json"
       - uses: actions/upload-artifact@v4
         if: always()

@@ -393,7 +393,7 @@ playable download.
 * ✅ Until M4 the build starts straight into `ashford_gb` with nine wandering
   bots (a shipped `base/playtest.cfg`, run only when the command line has no
   `+commands` or `-benchmap`, so build trees and tests are unaffected), so the
-  pipeline has something to ship.
+  pipeline has something to ship. M4 replaced it with the main menu.
 
 Verified on the Linux development container: a `linux-release` package built,
 extracted and run with no arguments (map, nine bots, exit 0, 0 graphics
@@ -467,7 +467,8 @@ container (GCC; the Clang, sanitizer and MSVC runs are in the status report).
   replay goldens for plant, eruption, Seal, Seal checkpoint, halftime and
   overtime (`sunder_plant_eruption`, `sunder_seal`,
   `sunder_halftime_overtime`); economy unit tests from economy.md's tables.
-* ✅ The playtest package starts a Sunder match (`playtest.cfg`).
+* ✅ The playtest package starts a Sunder match (`playtest.cfg`; since M4 the
+  main menu's Play Offline).
 
 **Exit:** a full MR12 match runs to the end with `bot_add` placeholders
 (bots that wander), and a human can buy, plant and Seal. **Met** on the
@@ -483,25 +484,52 @@ pauses, abandons and reconnects (sunder-rules.md 9) and `mp_overtime_limit`
 
 ### M4 — Menus, settings and match flow (M)
 
-Built on the HUD's anchor layout (D-31; no new UI library).
+Built on the HUD's anchor layout (D-31; no new UI library). Implementation:
+[client.md](design/client.md) 8 (`game/client/cl_menu*.cpp`).
 
-* **Main menu:** Play Offline, Settings, Controls help, Credits, Quit; version
-  and build id in a corner.
-* **Play Offline:** side (Covenant, Wardens, auto), bot difficulty, match
+* ✅ **Main menu:** Play Offline, Settings, Controls help, Credits, Quit; version
+  and build id in a corner. It opens when the command line has no `+commands`
+  and no `-benchmap` (the playtest package's double-click start; scripted
+  starts, render and smoke tests are unchanged); the title scene stays the
+  backdrop.
+* ✅ **Play Offline:** side (Covenant, Wardens, auto), bot difficulty, match
   length (short or full), archetypes on/off (after M8); Start loads
-  `ashford_keep` with nine bots.
-* **Pause menu (Esc):** resume, settings, leave match. Offline, the listen
-  server pauses while the menu is open.
-* **Settings:** video (preset from §6.10, resolution, window mode, FOV,
+  `ashford_keep` with nine bots. *Until M7* the map is `ashford_gb`: one
+  value, `ui_offline_map` in `default.cfg`, which the packager and the
+  package smoke test read too. Start runs console commands (`mp_mode sunder`,
+  `mp_maxrounds 16|24`, `mp_humanteam`, `bot_difficulty`, `mp_bots 1`,
+  `map`); archetypes are shown, disabled.
+* ✅ **Pause menu (Esc):** resume, settings, leave match. Offline, the listen
+  server pauses while the menu is open (no `sv_frame` ticks, no user commands,
+  as under `r_fixed_time`); connected to a remote server it does not. Also
+  Controls. Esc itself is not rebindable.
+* ✅ **Settings:** video (preset from §6.10, resolution, window mode, FOV,
   brightness), audio (master, effects, music), mouse (sensitivity, invert,
   raw input), full key rebinding, crosshair (style, size, gap, thickness,
-  colour, outline), HUD scale. Saved in `config.cfg` in the user directory.
-* **Match-end screen:** winner, score, per-player kills, deaths, assists,
-  MVPs, then back to the menu.
-* First-run defaults: borderless window at desktop resolution, sensible
-  sensitivity, the `medium` preset.
+  colour, outline), HUD scale. Saved in `config.cfg` in the user directory
+  (on leaving the settings and on exit; checked across a restart). New:
+  `cl_crosshair_*` (both HUDs), `cl_hud_scale`, `m_rawinput` now works
+  (SDL's relative system scale), the preset the cvars match
+  (`preset_matching`), the display's mode sizes, `writeconfig`, and
+  config.cfg now keeps values that `default.cfg` overrides
+  (`cvar_set_archive_baseline`).
+* ✅ **Match-end screen:** winner, score, per-player kills, deaths, assists,
+  MVPs, then back to the menu. Offline the server waits while it is shown, so
+  no new match starts underneath.
+* ✅ First-run defaults: borderless window at desktop resolution, sensible
+  sensitivity, the `medium` preset (`firstrun.cfg`, run only without a
+  `config.cfg` and without a scripted command line).
+* ✅ The package opens the main menu with no arguments (`playtest.cfg` is
+  gone); the package smoke test checks the menu start and plays an offline
+  match through the same console commands as Start.
 
-**Exit:** a new player reaches a match and back without the console.
+**Exit:** a new player reaches a match and back without the console. **Met**
+on the Linux container under Xvfb with real key events (XTest): main menu →
+Play Offline → Start (nine bots) → Esc (paused: the round clock stood still)
+→ Settings → Mouse (sensitivity changed) → back → Leave match → main menu →
+Quit, then the change was still there after a restart; the match-end screen
+after a short match (`mp_maxrounds 2`). Screenshots of every screen were
+checked. Not verified: Windows (D3D11) and a real monitor's display modes.
 
 ### M5 — Navigation and bots v1 (XL)
 
@@ -619,7 +647,7 @@ SPELLSTRIKE/
   base/
     pak0.gpk             all compiled content in one pack
     default.cfg          the configs (also in the pack)
-    playtest.cfg         the no-argument start until M4
+    firstrun.cfg         the settings of the first start (M4)
   spellstrike_ds         the dedicated server (smoke test, LAN)
   PLAYTEST.md
   LICENSES/              third-party and asset licences

@@ -225,6 +225,12 @@ void NetClient::close(u32 reason, const char* text, bool expected) {
     view_.valid = false;
 }
 
+void NetClient::resync_clock() {
+    if (!impl_) return;
+    impl_->sync.reset();
+    cmd_clock_valid_ = false;
+}
+
 void NetClient::reset_game_state() {
     if (!impl_) return;
     for (Frame& f : impl_->frames) f = Frame{};

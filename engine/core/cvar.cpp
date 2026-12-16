@@ -8,6 +8,7 @@
 
 #include "engine/core/array.h"
 #include "engine/core/cmd.h"
+#include "engine/core/hash.h"
 #include "engine/core/log.h"
 #include "engine/core/math_scalar.h"
 #include "engine/core/name_index.h"
@@ -111,6 +112,8 @@ Cvar::Cvar(const char* name, const char* default_value, u32 flags, const char* h
 }
 
 Cvar::~Cvar() { CvarRegistry::get().remove(this); }
+
+bool Cvar::is_baseline() const { return has_baseline_ ? hash_string(view()) == baseline_hash_ : is_default(); }
 
 bool Cvar::is_default() const {
     if (std::strcmp(value_, default_) == 0) return true;
@@ -290,7 +293,7 @@ void cvar_write_archive(TextBuilder& out) {
     Array<Cvar*> list(MemTag::Console);
     cvar_for_each([&](Cvar& c) {
         if (!c.has_flag(CVAR_ARCHIVE)) return;
-        if (!c.has_flag(CVAR_USER_CREATED) && c.is_default()) return;
+        if (!c.has_flag(CVAR_USER_CREATED) && c.is_baseline()) return;
         list.push_back(&c);
     });
     std::sort(list.begin(), list.end(),
@@ -304,6 +307,13 @@ void cvar_write_archive(TextBuilder& out) {
         }
         out.appendf("seta %s \"%s\"\n", c->name(), value);
     }
+}
+
+void cvar_set_archive_baseline(bool record) {
+    cvar_for_each([record](Cvar& c) {
+        c.has_baseline_ = record;
+        c.baseline_hash_ = record ? hash_string(c.view()) : 0;
+    });
 }
 
 void cvar_reset_all() {

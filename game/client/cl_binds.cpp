@@ -1,12 +1,12 @@
-// Key bindings for the bootstrap client (see app_binds.h).
-#include "apps/spellstrike/app_binds.h"
+// Key bindings of the game client (see cl_binds.h).
+#include "game/client/cl_binds.h"
 
 #include <cstring>
 
 #include "engine/core/cmd.h"
 #include "engine/core/log.h"
 
-namespace app {
+namespace game {
 namespace {
 
 using namespace grim;
@@ -103,6 +103,17 @@ const char* binds_get(Key key) {
     return cmd[0] ? cmd : nullptr;
 }
 
+u32 binds_find(std::string_view command, Key* out, u32 capacity) {
+    u32 n = 0;
+    for (u32 k = 1; k < KEY_COUNT; ++k) {
+        const char* cmd = binds_get(static_cast<Key>(k));
+        if (!cmd || !str_iequal(cmd, command)) continue;
+        if (n < capacity) out[n] = static_cast<Key>(k);
+        ++n;
+    }
+    return n;
+}
+
 void binds_clear() {
     for (auto& c : bs().commands) c[0] = '\0';
 }
@@ -150,4 +161,4 @@ void binds_write(TextBuilder& out) {
     }
 }
 
-}  // namespace app
+}  // namespace game

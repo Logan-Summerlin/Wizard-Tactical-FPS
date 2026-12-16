@@ -3,8 +3,8 @@
 tools/ci/package_smoke.py and tools/package/make_icon.py: the release layout
 inside the Linux tar.gz and the Windows zip, the checksum file, the licences,
 the version rules (build id from CMakeCache.txt, mismatch, the default
-<milestone>-<date>-<commit>), the refusals (no pack, stale pack, missing map,
-missing licence), and the smoke test's checks against fake executables. The
+<milestone>-<date>-<commit>), the refusals (no pack, stale pack, no or a
+missing Play Offline map, missing licence), and the smoke test's checks against fake executables. The
 build and content directories and the executables are fakes, so no build, GPU
 or git history is needed (the smoke test cases are POSIX only).
 
@@ -68,7 +68,8 @@ class PackageTest(unittest.TestCase):
             (share / "copyright").write_text(f"{port} licence\n", encoding="utf-8")
 
     def make_content(self) -> None:
-        for rel, text in {"default.cfg": "bind w +forward\n", "server.cfg": "hostname x\n", "game.gdf": "manifest 1\n",
+        for rel, text in {"default.cfg": "bind w +forward\nui_offline_map      \"ashford_gb\"\n",
+                          "server.cfg": "hostname x\n", "game.gdf": "manifest 1\n",
                           "maps/ashford_gb.gbsp": "GBSP", "fonts/Mono-OFL.txt": "SIL Open Font License\n",
                           "fonts/Mono.ttf": "ttf"}.items():
             (self.content / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -96,9 +97,8 @@ class PackageTest(unittest.TestCase):
         with tarfile.open(archive) as t:
             members = {m.name: m for m in t.getmembers()}
             notes = t.extractfile("SPELLSTRIKE/PLAYTEST.md").read().decode()
-            playtest = t.extractfile("SPELLSTRIKE/base/playtest.cfg").read().decode()
         for name in ("SPELLSTRIKE/spellstrike", "SPELLSTRIKE/spellstrike_ds", "SPELLSTRIKE/base/pak0.gpk",
-                     "SPELLSTRIKE/base/default.cfg", "SPELLSTRIKE/base/server.cfg", "SPELLSTRIKE/base/playtest.cfg",
+                     "SPELLSTRIKE/base/default.cfg", "SPELLSTRIKE/base/server.cfg",
                      "SPELLSTRIKE/PLAYTEST.md", "SPELLSTRIKE/LICENSES/README.txt", "SPELLSTRIKE/LICENSES/sdl3.txt",
                      "SPELLSTRIKE/LICENSES/enet.txt", "SPELLSTRIKE/LICENSES/fonts/Mono-OFL.txt"):
             self.assertIn(name, members)
@@ -107,7 +107,7 @@ class PackageTest(unittest.TestCase):
         self.assertNotIn("SPELLSTRIKE/LICENSES/doctest.txt", members, "test-only libraries are not shipped")
         self.assertIn("m1-20261215-abc1234", notes)
         self.assertNotIn("@BUILD_ID@", notes)
-        self.assertIn("map ashford_gb", playtest)
+        self.assertNotIn("SPELLSTRIKE/base/playtest.cfg", members, "the no-argument start is the main menu (M4)")
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
         self.assertEqual((self.out / (archive.name + ".sha256")).read_text(), f"{digest}  {archive.name}\n")
 
@@ -172,11 +172,19 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("default.cfg", log)
 
-    def test_missing_map_of_the_playtest_config(self) -> None:
+    def test_missing_play_offline_map(self) -> None:
         (self.content / "maps" / "ashford_gb.gbsp").unlink()
         code, log = self.run_tool("--version", "v1")
         self.assertEqual(code, 1)
         self.assertIn("ashford_gb", log)
+
+    def test_no_play_offline_map(self) -> None:
+        (self.content / "default.cfg").write_text("bind w +forward\n", encoding="utf-8")
+        old = time.time() - 100
+        os.utime(self.content / "default.cfg", (old, old))
+        code, log = self.run_tool("--version", "v1")
+        self.assertEqual(code, 1)
+        self.assertIn("ui_offline_map", log)
 
     def test_missing_licence(self) -> None:
         (self.build / "vcpkg_installed" / "x64-test" / "share" / "sdl3" / "copyright").unlink()
@@ -199,7 +207,7 @@ class PackageTest(unittest.TestCase):
 
 
 # A fake client / dedicated server: prints what the real ones log for each
-# step; $FAKE_FAIL injects a failure (exit3, missing, nobots).
+# step; $FAKE_FAIL injects a failure (exit3, missing, nobots, nomenu).
 FAKE_EXE = textwrap.dedent("""\
     #!{python}
     import json, os, sys
@@ -216,13 +224,16 @@ FAKE_EXE = textwrap.dedent("""\
         bench = Path(value("-userdir")) / "benchmarks"
         bench.mkdir(parents=True)
         (bench / (value("-benchmap") + ".json")).write_text(json.dumps({{"frames": 10}}))
-    else:
-        print("map: ashford_gb ready in 5.0 ms")
-        for i in range(2 if fail == "nobots" else 3):
+    elif "+map" in args:
+        print("map: " + value("+map") + " ready in 5.0 ms")
+        bots = 10 if value("-ticks") else 9
+        for i in range(bots - 1 if fail == "nobots" else bots):
             print("bot_add: 'b%d' in slot %d (wander)" % (i, i))
         print("net: connected to loopback:1")
         if value("-ticks"):
             print("ds: " + value("-ticks") + " ticks on ashford_gb: avg 0.1 ms")
+    elif fail != "nomenu":
+        print("menu: main")
     if fail == "missing":
         print("WARNING: render: texture 'textures/x' not found")
     print("render: shut down (0 graphics validation error(s))")
@@ -236,7 +247,7 @@ class PackageSmokeTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.pkg = Path(self.tmp.name) / "SPELLSTRIKE"
         (self.pkg / "base").mkdir(parents=True)
-        (self.pkg / "base" / "playtest.cfg").write_text("// test\nmap ashford_gb\nbot_add a\nbot_add b\nbot_add c\n")
+        (self.pkg / "base" / "default.cfg").write_text('// test\nui_offline_map "ashford_gb"\n')
         for exe in ("spellstrike", "spellstrike_ds"):
             (self.pkg / exe).write_text(FAKE_EXE.format(python=sys.executable))
             (self.pkg / exe).chmod(0o755)
@@ -244,7 +255,7 @@ class PackageSmokeTest(unittest.TestCase):
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
-    def smoke(self, fail: str = "", steps: str = "version,benchmap,playtest,server") -> tuple[int, str]:
+    def smoke(self, fail: str = "", steps: str = "version,benchmap,menu,playtest,server") -> tuple[int, str]:
         out = io.StringIO()
         with mock.patch.dict(os.environ, {"FAKE_FAIL": fail, "DISPLAY": ":99"}), redirect_stdout(out), \
                 redirect_stderr(out):
@@ -255,15 +266,20 @@ class PackageSmokeTest(unittest.TestCase):
     def test_all_steps_pass(self) -> None:
         code, log = self.smoke()
         self.assertEqual(code, 0, log)
-        self.assertIn("4/4 step(s) passed", log)
+        self.assertIn("5/5 step(s) passed", log)
         self.assertTrue((self.pkg.parent / "package_smoke" / "server" / "log.txt").is_file())
 
     def test_failures_are_reported(self) -> None:
         for fail, needle in (("exit3", "graphics validation"), ("missing", "missing asset 'textures/x'"),
-                             ("nobots", "2 bot(s) added, playtest.cfg adds 3")):
+                             ("nobots", "8 bot(s) added, expected 9")):
             code, log = self.smoke(fail, steps="playtest")
             self.assertEqual(code, 1, fail)
             self.assertIn(needle, log)
+        code, log = self.smoke("nobots", steps="server")
+        self.assertIn("9 bot(s) added, expected 10", log)
+        code, log = self.smoke("nomenu", steps="menu")
+        self.assertEqual(code, 1)
+        self.assertIn("did not open the main menu", log)
 
     def test_wrong_build_id(self) -> None:
         out = io.StringIO()
@@ -273,7 +289,7 @@ class PackageSmokeTest(unittest.TestCase):
         self.assertIn("does not name build m9-x", out.getvalue())
 
     def test_not_a_package(self) -> None:
-        (self.pkg / "base" / "playtest.cfg").unlink()
+        (self.pkg / "base" / "default.cfg").unlink()
         code, log = self.smoke(steps="version")
         self.assertEqual(code, 2)
         self.assertIn("not a playtest package", log)

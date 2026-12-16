@@ -167,6 +167,31 @@ TEST_CASE("cvar_write_archive writes changed ARCHIVE cvars sorted") {
     test_sensitivity.reset();
 }
 
+TEST_CASE("cvar_write_archive compares with the baseline a defaults config set") {
+    test_sensitivity.set("4");  // what a game's default.cfg sets
+    cvar_set_archive_baseline(true);
+    CHECK(test_sensitivity.is_baseline());
+    {
+        TextBuilder out;
+        cvar_write_archive(out);
+        CHECK(std::string(out.c_str()).find("test_sensitivity") == std::string::npos);
+    }
+    test_sensitivity.reset();  // the user chose the registered default: it must be saved
+    CHECK_FALSE(test_sensitivity.is_baseline());
+    {
+        TextBuilder out;
+        cvar_write_archive(out);
+        CHECK(
+            std::string(out.c_str()).find("seta test_sensitivity \"" + std::string(test_sensitivity.view()) + "\"\n") !=
+            std::string::npos);
+    }
+    cvar_set_archive_baseline(false);  // back to the registered defaults
+    CHECK(test_sensitivity.is_baseline());
+    TextBuilder out;
+    cvar_write_archive(out);
+    CHECK(std::string(out.c_str()).find("test_sensitivity") == std::string::npos);
+}
+
 TEST_CASE("locally scoped cvars unregister on destruction") {
     {
         Cvar scoped("test_scoped", "1", CVAR_NONE, "scoped");

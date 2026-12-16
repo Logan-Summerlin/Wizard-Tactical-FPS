@@ -13,8 +13,8 @@ Layout inside the archive:
     spellstrike | SPELLSTRIKE.exe   the client (finds base/ next to itself)
     spellstrike_ds[.exe]            the dedicated server (release smoke test, LAN games)
     base/pak0.gpk                   all compiled content (build_content.py --pack)
-    base/*.cfg                      the configs of the content directory (also in the pack)
-    base/playtest.cfg               the no-argument start (tools/package/playtest.cfg)
+    base/*.cfg                      the configs of the content directory (also in the pack);
+                                    default.cfg names the Play Offline map (ui_offline_map)
     PLAYTEST.md                     how to start, controls, known issues, bug reports
     LICENSES/                       third-party licences (vcpkg's copyright files of the
                                     libraries in the client: vcpkg.json's dependencies and
@@ -33,7 +33,7 @@ game must name the same build. --print-version prints the default id; the
 release workflow passes it to CMake (-DSPELLSTRIKE_BUILD_ID) before building.
 
 Exit status: 0 ok, 1 error (missing build output or content, stale pack,
-missing licence, version mismatch). Python >= 3.10, stdlib only.
+no Play Offline map, missing licence, version mismatch). Python >= 3.10, stdlib only.
 """
 from __future__ import annotations
 
@@ -144,8 +144,16 @@ def runtime_ports(manifest: Path) -> list[str]:
 
 # --- staging -------------------------------------------------------------------
 
-def check_content(content: Path, template: Path) -> Path:
-    """The pack must exist, be newer than every loose file, and hold the maps the template loads."""
+def offline_map(default_cfg: Path) -> str:
+    """The map of the main menu's Play Offline: the ui_offline_map line of default.cfg ("" when missing)."""
+    if not default_cfg.is_file():
+        return ""
+    m = re.search(r'^\s*ui_offline_map\s+"?([^"\s]+)', default_cfg.read_text(encoding="utf-8"), re.M)
+    return m.group(1) if m else ""
+
+
+def check_content(content: Path) -> Path:
+    """The pack must exist, be newer than every loose file, and hold the map Play Offline loads."""
     pack = content / PACK
     if not pack.is_file():
         raise Error(f"{pack} not found: build the content with "
@@ -156,10 +164,11 @@ def check_content(content: Path, template: Path) -> Path:
     if newer:
         raise Error(f"{pack} is older than {len(newer)} file(s) of the content directory (first: {newer[0]}): "
                     f"rebuild it with tools/build_content.py --pack")
-    maps = re.findall(r"^\s*map\s+(\S+)", template.read_text(encoding="utf-8"), re.M)
-    for m in maps:
-        if not (content / "maps" / f"{m}.gbsp").is_file():
-            raise Error(f"{template.name} loads map '{m}', but {content / 'maps' / (m + '.gbsp')} does not exist")
+    m = offline_map(content / "default.cfg")
+    if not m:
+        raise Error(f"{content / 'default.cfg'} sets no ui_offline_map (the map of the main menu's Play Offline)")
+    if not (content / "maps" / f"{m}.gbsp").is_file():
+        raise Error(f"default.cfg: Play Offline loads map '{m}', but {content / 'maps' / (m + '.gbsp')} does not exist")
     return pack
 
 
@@ -189,8 +198,7 @@ def collect_licences(build: Path, cache: dict[str, str], content: Path, dest: Pa
 
 def stage(args: argparse.Namespace, version: str, cache: dict[str, str]) -> Path:
     build, content, out = Path(args.build).resolve(), Path(args.content).resolve(), Path(args.out).resolve()
-    template = TEMPLATES / "playtest.cfg"
-    pack = check_content(content, template)
+    pack = check_content(content)
     bindir = find_bin_dir(build, args.platform, args.config)
     root = out / TOP
     if root.exists():
@@ -205,7 +213,6 @@ def stage(args: argparse.Namespace, version: str, cache: dict[str, str]) -> Path
     shutil.copy2(pack, base / PACK)
     for cfg in sorted(content.glob("*.cfg")):
         shutil.copy2(cfg, base / cfg.name)
-    shutil.copy2(template, base / template.name)
     notes = (TEMPLATES / "PLAYTEST.md").read_text(encoding="utf-8").replace("@BUILD_ID@", version)
     (root / "PLAYTEST.md").write_text(notes, encoding="utf-8", newline="\n")
     lines = collect_licences(build, cache, content, root / "LICENSES")

@@ -91,6 +91,9 @@ public:
     f32 min_value() const { return min_; }
     f32 max_value() const { return max_; }
     bool is_default() const;
+    // The value cvar_write_archive leaves out: the default, or the value
+    // recorded by cvar_set_archive_baseline(true).
+    bool is_baseline() const;
 
     // Direct (code) setters: never refused, but clamped to the range.
     void set(const char* value);
@@ -109,6 +112,7 @@ public:
 
 private:
     friend struct CvarRegistry;
+    friend void cvar_set_archive_baseline(bool record);
 
     void apply(std::string_view value, bool notify);
 
@@ -125,6 +129,8 @@ private:
     bool registered_ = false;
     u32 modified_count_ = 0;
     u32 length_ = 0;
+    bool has_baseline_ = false;
+    u64 baseline_hash_ = 0;  // hash_string of the recorded baseline value
     u64 name_hash_ = 0;
     ChangeFn on_change_ = nullptr;
     Cvar* next_ = nullptr;
@@ -156,9 +162,16 @@ void cvar_for_each(F&& fn) {
 u32 cvar_count();
 
 // Appends `seta name "value"` lines (sorted by name) for every ARCHIVE cvar
-// whose value differs from its default. User-created ARCHIVE cvars are always
-// written. Double quotes inside values are replaced by single quotes.
+// whose value differs from its baseline (its default, see below). User-created
+// ARCHIVE cvars are always written. Double quotes inside values are replaced
+// by single quotes.
 void cvar_write_archive(TextBuilder& out);
+// true: records every cvar's current value as its baseline. A host calls it
+// after its defaults config (a game's default.cfg) and before the user's saved
+// settings, so a setting the user changed back to the registered default, but
+// that the defaults config sets otherwise, is still saved. false: the
+// registered defaults are the baselines again.
+void cvar_set_archive_baseline(bool record);
 
 // Resets every cvar to its default (user cvars to their creation value).
 void cvar_reset_all();

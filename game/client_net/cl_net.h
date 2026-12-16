@@ -278,6 +278,12 @@ public:
     u32 predicted_event_count() const { return predicted_event_count_; }
     const PredictedEvent& predicted_event(u32 i) const { return predicted_events_[i]; }
 
+    // The server's world stood still while the local clock ran on (a paused
+    // listen server): forgets the clock estimate and restarts the command
+    // clock, so both start again from the next snapshot instead of producing
+    // the commands of the gap in a burst. Call when the pause ends.
+    void resync_clock();
+
     // -- Statistics -------------------------------------------------------------------------------------
     const NetClientStats& stats() const { return stats_; }
     void reset_stats();
