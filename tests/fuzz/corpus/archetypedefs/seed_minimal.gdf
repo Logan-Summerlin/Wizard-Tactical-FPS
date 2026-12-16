@@ -1,0 +1,2 @@
+archetype wizard { display_name "Wizard" school arcane signature wall passive { recharge_time_mult 0.85 } }
+signature wall { delivery barrier charges 1 range 900 size 256 128 16 rise_time 0.75 health 600 duration 10 }

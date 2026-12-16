@@ -69,6 +69,7 @@ grim_add_fuzz_target(snapshot    DEPS game_shared grim_core)
 grim_add_fuzz_target(usercmd     DEPS game_shared grim_core)
 grim_add_fuzz_target(demo        DEPS game_shared grim_core)
 grim_add_fuzz_target(itemdefs    DEPS game_shared grim_core)
+grim_add_fuzz_target(archetypedefs DEPS game_shared grim_core)
 grim_add_fuzz_target(sunder_hud  DEPS game_shared grim_core)
 
 if(GRIM_BUILD_CLIENT)
