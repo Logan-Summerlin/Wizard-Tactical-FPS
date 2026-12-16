@@ -57,11 +57,12 @@ function(grim_add_bench_exe name)
     set_tests_properties(${B_TEST} PROPERTIES WORKING_DIRECTORY "${GRIM_ROOT_DIR}" LABELS bench)
 endfunction()
 
-# grim_bench: core, fs, bsp, collision, anim and game/shared pmove. The
-# animation benchmarks compile content/models/characters/blockout.gqc in
-# process, so they need the model compiler library (GRIM_BUILD_TOOLS);
-# without it they report "skipped".
-set(_grim_bench_deps grim_core grim_fs grim_bsp grim_collision grim_anim game_shared)
+# grim_bench: core, fs, bsp, collision, anim, game/shared pmove and the
+# server's minion budget (game_server: a GameWorld tick with the minions at
+# their cap, MVP M8). The animation benchmarks compile
+# content/models/characters/blockout.gqc in process, so they need the model
+# compiler library (GRIM_BUILD_TOOLS); without it they report "skipped".
+set(_grim_bench_deps grim_core grim_fs grim_bsp grim_collision grim_anim game_shared game_server)
 grim_add_bench_exe(grim_bench DIR common TEST bench_smoke DEPS ${_grim_bench_deps})
 if(TARGET modelc_lib)
     target_link_libraries(grim_bench PRIVATE modelc_lib)
