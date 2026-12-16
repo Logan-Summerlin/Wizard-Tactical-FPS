@@ -30,7 +30,8 @@ Tasks:
   test-fuzz      linux-fuzz build + fuzz.py for --seconds per target (+ replay)
   validate       project definitions of every project in PROJECTS (ADR-0016): the
                  manifest (game.gdf), the entity schema, the generated FGD and entity
-                 catalogue (--fix regenerates them) and every map's entities
+                 catalogue (--fix regenerates them), the definition files (typed, and every
+                 sound, effect, model and texture they name exists) and every map's entities
   benchmark      grim_bench against the committed baseline (bench.py, informational)
   profile        linux-profile build (Tracy, frame pointers) + timedemo of the
                  bunny-hop demo and a world benchmark; JSON results in --out
@@ -104,6 +105,7 @@ class Project:
     maps: tuple[str, ...] = ()
     def_schema: str | None = None   # typed schema of the definition files (`defc defs`)
     defs: tuple[str, ...] = ()      # definition files checked against it
+    content: str | None = None      # content directory: every asset the definitions name must exist in it
 
 
 PROJECTS = (
@@ -111,7 +113,7 @@ PROJECTS = (
             fgd="editor/trenchbroom/spellstrike.fgd", catalogue="docs/design/entity-catalogue.md",
             maps=("content/maps/*.map", "tests/data/maps/*.map", "tests/data/maps/render/*.map"),
             def_schema="content/defs/defschema.gdf",
-            defs=("content/defs/items.gdf", "content/defs/fx.gdf", "content/defs/materials.gdf")),
+            defs=("content/defs/items.gdf", "content/defs/fx.gdf", "content/defs/materials.gdf"), content="content"),
     # The engine-only example project (examples/sandbox/README.md).
     Project("sandbox", "examples/sandbox/content/game.gdf", "examples/sandbox/content/defs/entities.gdf",
             fgd="examples/sandbox/editor/sandbox.fgd", maps=("examples/sandbox/content/maps/*.map",)),
@@ -421,7 +423,8 @@ def task_validate(r: Runner, a: argparse.Namespace) -> None:
         if p.catalogue:
             r.run(Step(f"{p.id}: entity catalogue", [defc, "catalogue", p.schema, "-o", p.catalogue] + check))
         if p.def_schema:
-            r.run(Step(f"{p.id}: definitions", [defc, "defs", p.def_schema, *p.defs, "--werror"]))
+            refs = ["--content", p.content] if p.content else []
+            r.run(Step(f"{p.id}: definitions", [defc, "defs", p.def_schema, *p.defs, "--werror", *refs]))
         maps = sorted({m.relative_to(ROOT).as_posix() for g in p.maps for m in ROOT.glob(g)})
         r.run(Step(f"{p.id}: map entities", [grimc, "entities", "--schema", p.schema, *maps, "--werror"],
                    skip_reason=None if maps else "no map sources"))

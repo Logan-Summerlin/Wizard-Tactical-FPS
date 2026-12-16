@@ -42,7 +42,7 @@ grim::Cvar cl_drawothers("cl_drawothers", "1", grim::CVAR_CHEAT, "Draws other ch
 
 constexpr const char* kCharacterModel = "characters/blockout";
 constexpr const char* kFallbackViewmodel = "viewmodels/v_staff";
-constexpr u32 kMaxViewmodels = 16;
+constexpr u32 kMaxViewmodels = 32;  // more than the items of items.gdf: every name is cached
 // Brush models whose visibility the client tracks (indices beyond are always shown).
 constexpr u32 kMaxTrackedBrushModels = 4096;
 
@@ -113,7 +113,8 @@ grim::ModelHandle viewmodel_for(std::string_view name) {
     for (u32 i = 0; i < s.viewmodel_count; ++i) {
         if (s.viewmodels[i].name.view() == name) return s.viewmodels[i].handle;
     }
-    // Most items have no art yet: check the file first so model_get does not warn per item.
+    // Check the file first so a missing model is reported once here (the
+    // substitution is cached below), not by model_get on every call.
     char path[96];
     grim::str_format(path, sizeof(path), "models/%.*s.gmdl", static_cast<int>(name.size()), name.data());
     grim::ModelHandle h = grim::fs_exists(path) ? grim::model_get(name) : grim::ModelHandle();
@@ -121,9 +122,11 @@ grim::ModelHandle viewmodel_for(std::string_view name) {
         if (h.valid()) grim::model_release(h);
         h = name == kFallbackViewmodel ? grim::ModelHandle() : viewmodel_for(kFallbackViewmodel);
         if (h.valid() && s.viewmodel_count < kMaxViewmodels) {
-            // Cache the substitution under the item's name too (one model_get per item).
+            // Cache the substitution under the item's name too (one model_get and one warning per model).
             for (u32 i = 0; i < s.viewmodel_count; ++i) {
                 if (s.viewmodels[i].handle == h) {
+                    grim::log_warn("viewmodel: %s is missing or not loadable; drawing %s in its place", path,
+                                   kFallbackViewmodel);
                     s.viewmodels[s.viewmodel_count].name.assign(name);
                     s.viewmodels[s.viewmodel_count].handle = h;
                     ++s.viewmodel_count;

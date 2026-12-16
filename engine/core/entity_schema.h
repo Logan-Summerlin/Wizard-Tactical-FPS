@@ -43,6 +43,27 @@
 // Field types (FGD spelling): string integer float choices color255
 // target_source target_destination sprite sound studio.
 //
+// Asset references (checked by `defc defs --content <dir>`, not by map
+// validation): an `asset` statement names a kind of asset and says where one
+// lives, relative to the project's content directory; a field that names such
+// assets says `refers <kind>`:
+//
+//   asset model {                            // before the fields that refer to it
+//       help    "A model source"
+//       file    "{}.gltf"                    // {} = the value; several: every file must exist
+//   }
+//   asset sound {
+//       defined_in "sounds/sounds.gdf" sound // a top-level `sound "<value>"` statement of that GDF file
+//   }
+//   field viewmodel studio { label "Viewmodel"  refers model }
+//   field on_hit string {                    // a list mini-language: the value after a word
+//       label  "On-hit effects"
+//       refers effect after fx decal         // [ decal scorch  fx bolt_impact ] -> scorch, bolt_impact
+//   }
+//
+// A field may have several `refers` statements (one per kind). An empty value
+// refers to nothing.
+//
 // Validation (entity_schema_validate) checks every entity of a map against
 // its class: unknown class (error), base class used directly (error), missing
 // classname or required key (error), value of the wrong type or not one of the
@@ -107,6 +128,26 @@ struct SchemaFlag {
     bool on = false;  // default state in the editor
 };
 
+// A kind of asset (`asset <name> { ... }`): `file` patterns ({} = the value) that
+// must all exist, or a GDF file whose top-level `<statement> <value>` defines it.
+struct SchemaAsset {
+    std::string_view name;
+    std::string_view help;
+    u32 first_file = 0;  // EntitySchema::asset_files(asset): patterns
+    u32 file_count = 0;
+    std::string_view defined_in;  // GDF path relative to the content directory ("" = files)
+    std::string_view statement;   // top-level key in it
+    u32 line = 0;
+};
+
+// `refers <asset> [after <word>...]` of a field: every value names an asset of
+// that kind, or (with words) only the value that follows one of the words.
+struct SchemaRef {
+    u32 asset = 0;       // index into EntitySchema::assets()
+    u32 first_word = 0;  // EntitySchema::ref_words(ref)
+    u32 word_count = 0;
+};
+
 struct SchemaField {
     std::string_view name;
     SchemaFieldType type = SchemaFieldType::String;
@@ -122,6 +163,8 @@ struct SchemaField {
     f64 max = 0.0;
     u32 first_choice = 0;  // EntitySchema::choices(field)
     u32 choice_count = 0;
+    u32 first_ref = 0;  // EntitySchema::refs(field)
+    u32 ref_count = 0;
     u32 line = 0;
 };
 
@@ -166,6 +209,11 @@ public:
     std::span<const SchemaField> fields(const SchemaClass& cls) const;  // own fields, file order
     std::span<const SchemaFlag> flags(const SchemaClass& cls) const;    // own flags, file order
     std::span<const SchemaChoice> choices(const SchemaField& field) const;
+    std::span<const SchemaAsset> assets() const { return assets_.span(); }
+    std::span<const std::string_view> asset_files(const SchemaAsset& asset) const;
+    std::span<const SchemaRef> refs(const SchemaField& field) const;
+    std::span<const std::string_view> ref_words(const SchemaRef& ref) const;
+    const SchemaAsset* find_asset(std::string_view name) const;
     std::span<const u32> bases(const SchemaClass& cls) const;  // class indices, file order
     // Every base reachable from `cls`, depth-first in declaration order, each
     // once (the order find_field() searches after the class's own fields).
@@ -213,6 +261,10 @@ private:
     Array<u32> bases_;
     Array<u32> ancestors_;
     Array<std::string_view> notes_;
+    Array<SchemaAsset> assets_;
+    Array<std::string_view> asset_files_;
+    Array<SchemaRef> refs_;
+    Array<std::string_view> ref_words_;
 };
 
 // ---- Validation ------------------------------------------------------------------

@@ -226,6 +226,12 @@ ENTITY_SCHEMA_SNIPPETS = {
              '{\n"classname" "thing"\n"origin" "1 2 3"\n"targetname" "a"\n"t" "a"\n"n" "12"\n"c" "x"\n'
              '"s" "sprites/x"\n"spawnflags" "3"\n}\n{\n"classname" "B"\n}\n{\n"n" "q"\n}\n',
     "errors": 'schema 1\nsection "A"\nclass x solid {\n    base Missing\n    field n integer { label "N"  default q }\n}\n',
+    # Asset kinds and references (defc defs --content).
+    "assets": 'schema 1\nasset model {\n    help "M"\n    file "{}.gltf" "{}.gqc"\n}\n'
+              'asset sound {\n    defined_in "sounds/sounds.gdf" sound\n}\n'
+              'class thing point {\n    field m studio {\n        label "M"\n        refers model\n    }\n'
+              '    field l string {\n        label "L"\n        refers sound after sound noise\n'
+              '        refers model after mesh\n    }\n}\n',
 }
 
 
@@ -252,6 +258,7 @@ def gen_entity_schema(s: Seeds) -> None:
         if depth == 1:
             keep.append(t)
     s.put("entity_schema", "entities_gb_box", schema + b"\n%%ENTITIES%%\n" + "\n".join(ents).encode() + b"\n")
+    s.put("entity_schema", "defschema.gdf", (ROOT / "content" / "defs" / "defschema.gdf").read_bytes())
     for name, text in ENTITY_SCHEMA_SNIPPETS.items():
         s.put("entity_schema", name, text)
 

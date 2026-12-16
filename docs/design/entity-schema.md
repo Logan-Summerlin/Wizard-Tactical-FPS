@@ -135,8 +135,9 @@ The sandbox does the same with its own table (`tests/unit/sandbox`).
   schema by tests, not read from it). Reading them from the schema at map
   load is the next step once a second game shares spawn code.
 * Other definition files keep their own tolerant runtime loaders; their
-  authoring check is `defc defs` (section 7). Checking that the sounds,
-  effects and models they name exist is not done yet.
+  authoring check is `defc defs` (section 7), which also checks that the
+  sounds, effects, models and textures they name exist. Map entities'
+  resource keys (`noise`, `model`) are not checked against the content yet.
 * No event/IO schema yet (`target`/`targetname` only): typed outputs and
   inputs are roadmap §5.
 
@@ -148,7 +149,7 @@ The same format types a project's **definition files** (MVP M2; PROJECT_PLAN
 per project (`Project.def_schema`, `Project.defs`) and `dev.py validate` runs
 
 ```bash
-defc defs content/defs/defschema.gdf content/defs/items.gdf content/defs/fx.gdf content/defs/materials.gdf --werror
+defc defs content/defs/defschema.gdf content/defs/items.gdf content/defs/fx.gdf content/defs/materials.gdf --werror --content content
 ```
 
 The mapping (`tools/defc/defs_check.{h,cpp}`; the tool knows no game):
@@ -172,3 +173,42 @@ targets: the game's rules about its numbers are tests
 `<file>:<line>: error: <type> <name>: <block>: <key>: <message>`. Tests:
 `tests/unit/defc/defc_test.cpp`; the runtime loaders' robustness is fuzzed
 separately (`itemdefs_fuzz`).
+
+### 7.1 Asset references
+
+`--content <dir>` (`Project.content`) also checks that every asset a
+definition names exists. The schema says what an asset is and where it lives
+(engine/core/entity_schema.h); the tool knows no game:
+
+```text
+asset model {
+    file    "{}.gltf"                      // {} = the value; with several patterns every file must exist
+}
+asset sound {
+    defined_in "sounds/sounds.gdf" sound   // a top-level `sound "<value>"` statement of that file
+}
+field viewmodel studio {
+    label   "Viewmodel"
+    refers  model                          // every value names a model
+}
+field on_hit string {
+    label   "On-hit effects"
+    refers  effect after fx decal          // only the value after `fx` or `decal`:
+    refers  sound after sound              // [ status burn 3.0  decal scorch  fx bolt_impact ]
+}
+```
+
+`defschema.gdf` declares `model`, `texture`, `skybox` (six faces), `sound`,
+`sprite`, `effect`, `drift` and `minion`, and marks every field that names one:
+item viewmodels and world models, cast effects, decals, beams and trails,
+sounds and distant layers, drift patterns, minions, the `fx` / `decal` /
+`sound` entries of `on_hit` and `on_touch`, effect sprites and sounds,
+material textures and the sky box. A missing asset is an error naming the
+file that should exist:
+`items.gdf:40: error: item dagger: worldmodel: no model 'models/props/w_dagger' (content/models/props/w_dagger.gltf)`.
+The check found six `worldmodel` entries naming world models that were never
+made (dropped items are drawn with their viewmodel); they were removed.
+
+At run time, an item whose viewmodel is missing is drawn with
+`viewmodels/v_staff`, and the client logs it once per model
+(`viewmodel: models/viewmodels/v_bow.gmdl is missing or not loadable; drawing viewmodels/v_staff in its place`).

@@ -1,0 +1,1417 @@
+// defschema.gdf -- typed schema of the definition files items.gdf, fx.gdf and
+// materials.gdf (MVP M2; docs/design/entity-schema.md section 7).
+//
+// The entity-schema format (engine/core/entity_schema.h), read by
+// `defc defs <this file> <definition files>` (`python3 tools/dev.py validate`):
+//   * a top-level statement `<type> <name> { ... }` of a definition file is
+//     checked against class `<type>`;
+//   * a block `<key> { ... }` inside class C against class `C__<key>`, else
+//     `B__<key>` for each base B of C (so primary_cast and alt_cast share Cast);
+//   * every value of a key (several values or a `[ list ]`) against the field's
+//     type, choices and range; unknown keys and blocks are errors, values out of
+//     range warnings (errors with --werror).
+// Ranges are sanity limits for typing mistakes, not the tuning targets: the
+// game's own rules about its numbers are tests (tests/unit/spells/ttk_test.cpp).
+// `bool` fields are choices of true and false. Point/solid kinds mean nothing here.
+//
+// Asset references: a field with `refers <kind>` names assets of a kind declared
+// by an `asset` statement below; `defc defs --content content` (dev.py validate)
+// checks that every one exists. `refers <kind> after <word>...` checks only the
+// value after one of the words (the on_hit / on_touch lists).
+
+schema 1
+
+asset model {
+    help    "A model source under content/ (tools/modelc builds it)"
+    file    "{}.gltf"
+}
+asset texture {
+    help    "A texture under content/"
+    file    "{}.png"
+}
+asset skybox {
+    help    "The six faces of a sky box under content/"
+    file    "{}_ft.png" "{}_bk.png" "{}_lf.png" "{}_rt.png" "{}_up.png" "{}_dn.png"
+}
+asset sound {
+    help    "A sound of sounds/sounds.gdf"
+    defined_in "sounds/sounds.gdf" sound
+}
+asset sprite {
+    help    "A sprite of sprites/sprites.gdf"
+    defined_in "sprites/sprites.gdf" sprite
+}
+asset effect {
+    help    "An effect of defs/fx.gdf"
+    defined_in "defs/fx.gdf" effect
+}
+asset drift {
+    help    "A drift pattern of defs/items.gdf"
+    defined_in "defs/items.gdf" drift
+}
+asset minion {
+    help    "A minion of defs/items.gdf"
+    defined_in "defs/items.gdf" minion
+}
+
+section "items.gdf: items, minions, drift patterns"
+
+class item point {
+    help "An item: a focus, wand, melee weapon, utility, equipment or the objective."
+    field display_name string {
+        label   "Display name"
+        required true
+    }
+    field slot choices {
+        label   "Inventory slot"
+        required true
+        choice  primary "Primary"
+        choice  secondary "Secondary"
+        choice  melee "Melee"
+        choice  utility "Utility"
+        choice  equipment "Equipment"
+        choice  objective "Objective"
+    }
+    field school choices {
+        label   "School"
+        choice  none "None"
+        choice  fire "Fire"
+        choice  frost "Frost"
+        choice  storm "Storm"
+        choice  arcane "Arcane"
+        choice  death "Death"
+        choice  martial "Martial"
+        choice  wind "Wind"
+    }
+    field side choices {
+        label   "Side"
+        choice  both "Both"
+        choice  covenant "Covenant"
+        choice  wardens "Wardens"
+    }
+    field cost integer {
+        label   "Price in gold"
+        min     0
+        max     16000
+    }
+    field upgrade_cost integer {
+        label   "Upgrade price over the lesser item"
+        min     0
+        max     16000
+    }
+    field kill_reward integer {
+        label   "Gold for a kill with it"
+        min     0
+        max     16000
+    }
+    field max_carry integer {
+        label   "Most of it one player carries"
+        min     1
+        max     8
+    }
+    field spellbook_pages integer {
+        label   "Spellbook pages"
+        min     0
+        max     10
+    }
+    field move_speed float {
+        label   "Move speed while held (u/s)"
+        min     50
+        max     400
+    }
+    field move_speed_zoomed float {
+        label   "Move speed while zoomed (u/s)"
+        min     50
+        max     400
+    }
+    field droppable choices {
+        label   "Can be dropped"
+        choice  true "Yes"
+        choice  false "No"
+    }
+    field viewmodel studio {
+        refers  model
+        label   "First-person model"
+    }
+    field worldmodel studio {
+        refers  model
+        label   "World model"
+    }
+    field archetype string {
+        label   "Archetype that owns it"
+    }
+    field role string {
+        label   "Role (design notes)"
+    }
+    field ward_points float {
+        label   "Ward points it gives"
+        min     0
+        max     100
+    }
+    field coverage choices {
+        label   "Ward coverage"
+        choice  body "Body"
+        choice  body_and_head "Body and head"
+    }
+    field seal_time float {
+        label   "Seal time with it (s)"
+        min     0
+        max     60
+    }
+}
+
+class item__resource point {
+    field type choices {
+        label   "Resource"
+        choice  none "None"
+        choice  charges "Charges"
+        choice  per_charge "Per charge"
+        choice  heat "Heat"
+        choice  round "Round"
+    }
+    field charges integer {
+        label   "Charges"
+        min     0
+        max     255
+    }
+    field reserve integer {
+        label   "Reserve"
+        min     0
+        max     999
+    }
+    field recharge_time float {
+        label   "Recharge time (s)"
+        min     0
+        max     30
+    }
+    field recharge_start float {
+        label   "Delay before a per-charge recharge (s)"
+        min     0
+        max     30
+    }
+    field overheat_time float {
+        label   "Seconds of casting to overheat"
+        min     0
+        max     60
+    }
+    field lockout float {
+        label   "Overheat lockout (s)"
+        min     0
+        max     30
+    }
+    field cool_rate float {
+        label   "Cooling per second"
+        min     0
+        max     30
+    }
+}
+
+base Cast {
+    help "primary_cast and alt_cast"
+    field delivery choices {
+        label   "Delivery"
+        choice  hitscan "Hitscan"
+        choice  projectile "Projectile"
+        choice  melee "Melee"
+        choice  cone "Cone"
+        choice  beam "Beam"
+        choice  thrown "Thrown"
+        choice  action "Action"
+    }
+    field action choices {
+        label   "Alt action"
+        choice  zoom "Zoom"
+    }
+    field zoom_levels float {
+        label   "Zoom magnifications"
+        min     1
+        max     20
+    }
+    field glint choices {
+        label   "Zoomed holders glint"
+        choice  true "Yes"
+        choice  false "No"
+    }
+    field interval float {
+        label   "Seconds between casts"
+        min     0
+        max     10
+    }
+    field automatic choices {
+        label   "Hold to repeat"
+        choice  true "Yes"
+        choice  false "No"
+    }
+    field telegraph choices {
+        label   "Visible charge-up"
+        choice  true "Yes"
+        choice  false "No"
+    }
+    field charges_used integer {
+        label   "Charges per cast"
+        min     0
+        max     10
+    }
+    field burst integer {
+        label   "Casts per trigger pull"
+        min     1
+        max     10
+    }
+    field burst_interval float {
+        label   "Seconds between burst casts"
+        min     0
+        max     2
+    }
+    field charge_time float {
+        label   "Charge-up (s)"
+        min     0
+        max     10
+    }
+    field windup float {
+        label   "Wind-up (s)"
+        min     0
+        max     5
+    }
+    field draw_time float {
+        label   "Full draw (s)"
+        min     0
+        max     10
+    }
+    field min_draw float {
+        label   "Earliest release (s)"
+        min     0
+        max     10
+    }
+    field speed_min_draw float {
+        label   "Projectile speed at the minimum draw"
+        min     0
+        max     20000
+    }
+    field damage_min_draw float {
+        label   "Damage at the minimum draw"
+        min     0
+        max     1000
+    }
+    field range float {
+        label   "Reach (u)"
+        min     0
+        max     16384
+    }
+    field damage float {
+        label   "Damage per hit"
+        min     0
+        max     1000
+    }
+    field direct_damage float {
+        label   "Direct hit damage"
+        min     0
+        max     1000
+    }
+    field backstab_damage float {
+        label   "Damage from behind"
+        min     0
+        max     1000
+    }
+    field backstab_mult float {
+        label   "Backstab multiplier"
+        min     0
+        max     10
+    }
+    field headshot_mult float {
+        label   "Head multiplier"
+        min     0
+        max     10
+    }
+    field ward_pen float {
+        label   "Fraction through a ward"
+        min     0
+        max     1
+    }
+    field falloff float {
+        label   "Damage multiplier per falloff range"
+        min     0
+        max     1
+    }
+    field falloff_range float {
+        label   "Falloff range (u)"
+        min     1
+        max     16384
+    }
+    field penetration integer {
+        label   "Wall penetration power"
+        min     0
+        max     8
+    }
+    field pellets integer {
+        label   "Cone pellets"
+        min     1
+        max     32
+    }
+    field cone_angle float {
+        label   "Cone half-angle (deg)"
+        min     0
+        max     90
+    }
+    field knockback float {
+        label   "Knockback (u/s)"
+        min     0
+        max     2000
+    }
+    field view_kick float {
+        label   "View kick (deg)"
+        min     0
+        max     30
+    }
+    field speed float {
+        label   "Projectile speed (u/s)"
+        min     0
+        max     20000
+    }
+    field gravity float {
+        label   "Gravity scale"
+        min     -4
+        max     4
+    }
+    field radius float {
+        label   "Projectile radius (u)"
+        min     0
+        max     256
+    }
+    field lifetime float {
+        label   "Projectile lifetime (s)"
+        min     0
+        max     60
+    }
+    field health float {
+        label   "Projectile health"
+        min     0
+        max     1000
+    }
+    field bounces integer {
+        label   "Bounces"
+        min     0
+        max     16
+    }
+    field tick_rate float {
+        label   "Beam ticks per second"
+        min     0
+        max     128
+    }
+    field throw_speed float {
+        label   "Throw speed (u/s)"
+        min     0
+        max     4000
+    }
+    field fuse string {
+        label   "Fuse: seconds, impact or rest"
+    }
+    field bounce float {
+        label   "Bounce restitution"
+        min     0
+        max     1
+    }
+    field stick choices {
+        label   "Sticks where it lands"
+        choice  true "Yes"
+        choice  false "No"
+    }
+    field airburst float {
+        label   "Airburst time (s)"
+        min     0
+        max     30
+    }
+    field pulse_times float {
+        label   "Pulse times (s)"
+        min     0
+        max     60
+    }
+    field parts_fog float {
+        label   "Seconds it parts fog"
+        min     0
+        max     30
+    }
+    field parted_by string {
+        label   "Items that part it"
+    }
+    field parted_time float {
+        label   "Parted for (s)"
+        min     0
+        max     30
+    }
+    field extinguishes string {
+        label   "Field tags it puts out"
+    }
+    field on_hit string {
+        refers  effect after fx decal
+        refers  sound after sound
+        label   "On-hit effects"
+    }
+    field on_touch string {
+        refers  effect after fx decal
+        refers  sound after sound
+        label   "On-touch effects"
+    }
+    field on_water string {
+        label   "In water"
+    }
+    field drift string {
+        refers  drift
+        label   "Drift pattern name"
+    }
+    field breaks string {
+        label   "Breakable materials it destroys"
+    }
+    field cast_fx string {
+        refers  effect
+        label   "Cast effect"
+    }
+    field impact_fx string {
+        refers  effect
+        label   "Impact effect"
+    }
+    field decal string {
+        refers  effect
+        label   "Impact decal"
+    }
+    field hit_sound sound {
+        refers  sound
+        label   "Hit sound"
+    }
+    field loop_sound sound {
+        refers  sound
+        label   "Flight loop sound"
+    }
+    field impact_sound sound {
+        refers  sound
+        label   "Impact sound"
+    }
+}
+
+class item__primary_cast point {
+    base Cast
+}
+
+class item__alt_cast point {
+    base Cast
+}
+
+base Spread {
+    field stand float {
+        label   "Stand (deg)"
+        min     0
+        max     90
+    }
+    field crouch float {
+        label   "Crouch (deg)"
+        min     0
+        max     90
+    }
+    field walk float {
+        label   "Walk (deg)"
+        min     0
+        max     90
+    }
+    field run float {
+        label   "Run (deg)"
+        min     0
+        max     90
+    }
+    field air float {
+        label   "Air (deg)"
+        min     0
+        max     90
+    }
+}
+
+base Cast__spread {
+    base Spread
+}
+
+base Cast__spread_zoomed {
+    base Spread
+}
+
+base Cast__first_cast {
+    field idle_time float {
+        label   "Idle time (s)"
+        min     0
+        max     10
+    }
+    field spread float {
+        label   "Spread (deg)"
+        min     0
+        max     90
+    }
+}
+
+base Cast__cast_sound {
+    field sound sound {
+        refers  sound
+        label   "Sound"
+    }
+    field audible float {
+        label   "Audible distance (u)"
+        min     0
+        max     16384
+    }
+    field far_layer sound {
+        refers  sound
+        label   "Distant layer"
+    }
+}
+
+base Cast__dlight {
+    field color float {
+        label   "Colour (linear)"
+        min     0
+        max     8
+    }
+    field radius float {
+        label   "Radius (u)"
+        min     0
+        max     4096
+    }
+    field time float {
+        label   "Time (s)"
+        min     0
+        max     10
+    }
+}
+
+base Cast__tracer {
+    field beam string {
+        refers  effect
+        label   "Beam effect"
+    }
+    field segments integer {
+        label   "Segments"
+        min     1
+        max     64
+    }
+    field noise float {
+        label   "Noise"
+        min     0
+        max     64
+    }
+}
+
+base Cast__projectile_fx {
+    field sprite sprite {
+        refers  sprite
+        label   "Sprite"
+    }
+    field scale float {
+        label   "Scale"
+        min     0
+        max     16
+    }
+    field trail string {
+        refers  effect
+        label   "Trail effect"
+    }
+}
+
+base Cast__beam_fx {
+    field sprite sprite {
+        refers  sprite
+        label   "Sprite"
+    }
+    field segments integer {
+        label   "Segments"
+        min     1
+        max     64
+    }
+    field noise float {
+        label   "Noise"
+        min     0
+        max     64
+    }
+}
+
+base Cast__trail {
+    field sprite sprite {
+        refers  sprite
+        label   "Sprite"
+    }
+    field color float {
+        label   "Colour (linear)"
+        min     0
+        max     8
+    }
+    field linger float {
+        label   "Linger (s)"
+        min     0
+        max     30
+    }
+}
+
+base Cast__splash {
+    field radius float {
+        label   "Radius (u)"
+        min     0
+        max     4096
+    }
+    field damage float {
+        label   "Damage at the centre"
+        min     0
+        max     1000
+    }
+    field falloff choices {
+        label   "Falloff"
+        choice  linear "Linear"
+        choice  none "None"
+    }
+    field ward_pen float {
+        label   "Fraction through a ward"
+        min     0
+        max     1
+    }
+    field self_damage_scale float {
+        label   "Self damage scale"
+        min     0
+        max     4
+    }
+    field knockback float {
+        label   "Knockback (u/s)"
+        min     0
+        max     2000
+    }
+    field self_knockback float {
+        label   "Self knockback (u/s)"
+        min     0
+        max     2000
+    }
+}
+
+base Cast__explosion {
+    field radius float {
+        label   "Radius (u)"
+        min     0
+        max     4096
+    }
+    field damage float {
+        label   "Damage at the centre"
+        min     0
+        max     1000
+    }
+    field falloff choices {
+        label   "Falloff"
+        choice  linear "Linear"
+        choice  none "None"
+    }
+    field ward_pen float {
+        label   "Fraction through a ward"
+        min     0
+        max     1
+    }
+    field self_damage_scale float {
+        label   "Self damage scale"
+        min     0
+        max     4
+    }
+    field knockback float {
+        label   "Knockback (u/s)"
+        min     0
+        max     2000
+    }
+    field self_knockback float {
+        label   "Self knockback (u/s)"
+        min     0
+        max     2000
+    }
+}
+
+base Cast__chain {
+    field count integer {
+        label   "Jumps"
+        min     0
+        max     16
+    }
+    field radius float {
+        label   "Jump radius (u)"
+        min     0
+        max     4096
+    }
+    field damage_mult float {
+        label   "Damage per jump"
+        min     0
+        max     1
+    }
+}
+
+base Cast__throw {
+    field long float {
+        label   "Long throw"
+        min     0
+        max     4
+    }
+    field medium float {
+        label   "Medium throw"
+        min     0
+        max     4
+    }
+    field short float {
+        label   "Short throw"
+        min     0
+        max     4
+    }
+}
+
+base Cast__field {
+    field radius float {
+        label   "Radius (u)"
+        min     0
+        max     4096
+    }
+    field duration float {
+        label   "Duration (s)"
+        min     0
+        max     120
+    }
+    field blocks_vision choices {
+        label   "Blocks vision"
+        choice  true "Yes"
+        choice  false "No"
+    }
+    field tag string {
+        label   "Tag"
+    }
+    field dps float {
+        label   "Damage per second"
+        min     0
+        max     1000
+    }
+    field slow float {
+        label   "Slow"
+        min     0
+        max     1
+    }
+    field no_jump choices {
+        label   "No jumping"
+        choice  true "Yes"
+        choice  false "No"
+    }
+    field loud_footsteps choices {
+        label   "Loud footsteps"
+        choice  true "Yes"
+        choice  false "No"
+    }
+}
+
+base Cast__blind {
+    field max_duration float {
+        label   "Longest blind (s)"
+        min     0
+        max     30
+    }
+    field range float {
+        label   "Range (u)"
+        min     0
+        max     16384
+    }
+    field min_dot float {
+        label   "Facing threshold"
+        min     -1
+        max     1
+    }
+    field afterimage float {
+        label   "Afterimage (s)"
+        min     0
+        max     30
+    }
+    field muffle choices {
+        label   "Muffles sound"
+        choice  true "Yes"
+        choice  false "No"
+    }
+}
+
+base Cast__summon {
+    field minion string {
+        refers  minion
+        label   "Minion"
+    }
+    field count integer {
+        label   "Count"
+        min     0
+        max     16
+    }
+    field lifetime float {
+        label   "Lifetime (s)"
+        min     0
+        max     600
+    }
+    field advance float {
+        label   "Advance (u)"
+        min     0
+        max     16384
+    }
+}
+
+base Cast__reveal {
+    field radius float {
+        label   "Radius (u)"
+        min     0
+        max     16384
+    }
+    field duration float {
+        label   "Duration (s)"
+        min     0
+        max     60
+    }
+    field line_of_sight choices {
+        label   "Needs line of sight"
+        choice  true "Yes"
+        choice  false "No"
+    }
+}
+
+class minion point {
+    help "A summoned minion."
+    field display_name string {
+        label   "Display name"
+        required true
+    }
+    field health float {
+        label   "Health"
+        min     1
+        max     10000
+    }
+    field move_speed float {
+        label   "Move speed (u/s)"
+        min     0
+        max     1000
+    }
+    field damage float {
+        label   "Damage"
+        min     0
+        max     1000
+    }
+    field attack_interval float {
+        label   "Attack interval (s)"
+        min     0
+        max     30
+    }
+    field attack_range float {
+        label   "Attack range (u)"
+        min     0
+        max     4096
+    }
+    field sight_range float {
+        label   "Sight range (u)"
+        min     0
+        max     16384
+    }
+    field advance float {
+        label   "Advance (u)"
+        min     0
+        max     16384
+    }
+    field cap_per_team integer {
+        label   "Cap per team"
+        min     0
+        max     32
+    }
+    field kill_reward integer {
+        label   "Gold for killing it"
+        min     0
+        max     16000
+    }
+    field owner_kill_reward integer {
+        label   "Gold to its owner per kill"
+        min     0
+        max     16000
+    }
+    field think_rate float {
+        label   "Thinks per second"
+        min     0
+        max     128
+    }
+    field lifetime float {
+        label   "Lifetime (s)"
+        min     0
+        max     600
+    }
+}
+
+class drift point {
+    help "An Arcane Drift pattern."
+    field view_punch float {
+        label   "Camera share of the drift"
+        min     0
+        max     1
+    }
+    field wander float {
+        label   "Wander per cast (deg)"
+        min     0
+        max     10
+    }
+    field recovery float {
+        label   "Recovery (deg/s)"
+        min     0
+        max     100
+    }
+    field pattern float {
+        label   "Pattern points: up right ... (deg)"
+        min     -30
+        max     30
+    }
+}
+
+section "fx.gdf: effect kits"
+
+class effect point {
+    help "An effect kit (engine/render/fx.h)."
+    field gameplay choices {
+        label   "Gameplay-relevant"
+        choice  true "Yes"
+        choice  false "No"
+    }
+    field placeholder choices {
+        label   "Placeholder art"
+        choice  true "Yes"
+        choice  false "No"
+    }
+    field max_lifetime float {
+        label   "Safety lifetime (s)"
+        min     0
+        max     3600
+    }
+    field sound sound {
+        refers  sound
+        label   "Sound hint"
+    }
+}
+
+base Component {
+    field delay float {
+        label   "Delay (s)"
+        min     0
+        max     60
+    }
+    field duration float {
+        label   "Duration (s)"
+        min     0
+        max     600
+    }
+    field fade_out float {
+        label   "Fade-out (s)"
+        min     0
+        max     60
+    }
+    field offset float {
+        label   "Offset (u)"
+        min     -4096
+        max     4096
+    }
+    field normal_offset float {
+        label   "Offset along the normal (u)"
+        min     -4096
+        max     4096
+    }
+    field direction_offset float {
+        label   "Offset along the direction (u)"
+        min     -4096
+        max     4096
+    }
+    field sprite sprite {
+        refers  sprite
+        label   "Sprite"
+    }
+    field color float {
+        label   "Colour (linear)"
+        min     0
+        max     8
+    }
+    field color_end float {
+        label   "End colour (linear)"
+        min     0
+        max     8
+    }
+    field alpha float {
+        label   "Alpha (start end)"
+        min     0
+        max     1
+    }
+    field tint choices {
+        label   "Tinted by the spawner"
+        choice  true "Yes"
+        choice  false "No"
+    }
+    field blend choices {
+        label   "Blend"
+        choice  alpha "Alpha"
+        choice  additive "Additive"
+        choice  opaque "Opaque"
+    }
+    field cosmetic choices {
+        label   "Cosmetic (density setting)"
+        choice  true "Yes"
+        choice  false "No"
+    }
+    field min_pixels float {
+        label   "Smallest size on screen (px)"
+        min     0
+        max     256
+    }
+    field random_rotation choices {
+        label   "Random rotation"
+        choice  true "Yes"
+        choice  false "No"
+    }
+    field pulse float {
+        label   "Pulse: hz amount"
+        min     0
+        max     100
+    }
+}
+
+class effect__sprite point {
+    base Component
+    field scale float {
+        label   "Scale (start end)"
+        min     0
+        max     64
+    }
+    field rotation float {
+        label   "Rotation (deg)"
+        min     -360
+        max     360
+    }
+}
+
+class effect__glow point {
+    base Component
+    field size float {
+        label   "Size (u)"
+        min     0
+        max     8192
+    }
+    field screen_size float {
+        label   "Size on screen (px at 720p)"
+        min     0
+        max     1024
+    }
+    field fade_distance float {
+        label   "Fade distance (u)"
+        min     0
+        max     16384
+    }
+    field occlusion choices {
+        label   "Occluded by the world"
+        choice  true "Yes"
+        choice  false "No"
+    }
+}
+
+class effect__particles point {
+    base Component
+    field count integer {
+        label   "Count"
+        min     0
+        max     4096
+    }
+    field rate float {
+        label   "Per second"
+        min     0
+        max     4096
+    }
+    field shape choices {
+        label   "Shape"
+        choice  point "Point"
+        choice  sphere "Sphere"
+        choice  box "Box"
+        choice  cone "Cone"
+    }
+    field radius float {
+        label   "Radius (u)"
+        min     0
+        max     4096
+    }
+    field extents float {
+        label   "Box extents (u)"
+        min     0
+        max     4096
+    }
+    field cone_angle float {
+        label   "Cone angle (deg)"
+        min     0
+        max     180
+    }
+    field axis choices {
+        label   "Axis"
+        choice  normal "Normal"
+        choice  direction "Direction"
+        choice  back "Back"
+        choice  up "Up"
+        choice  random "Random"
+    }
+    field speed float {
+        label   "Speed: min max (u/s)"
+        min     -10000
+        max     10000
+    }
+    field life float {
+        label   "Life: min max (s)"
+        min     0
+        max     60
+    }
+    field size float {
+        label   "Size: start end (u)"
+        min     0
+        max     4096
+    }
+    field gravity float {
+        label   "Gravity scale"
+        min     -10
+        max     10
+    }
+    field drag float {
+        label   "Drag"
+        min     0
+        max     100
+    }
+    field spin float {
+        label   "Spin: min max (deg/s)"
+        min     -3600
+        max     3600
+    }
+    field random_frame choices {
+        label   "Random frame"
+        choice  true "Yes"
+        choice  false "No"
+    }
+    field animate choices {
+        label   "Animate"
+        choice  true "Yes"
+        choice  false "No"
+    }
+    field pixel choices {
+        label   "Pixel particles"
+        choice  true "Yes"
+        choice  false "No"
+    }
+    field pixel_size float {
+        label   "Pixel size: min max"
+        min     0
+        max     64
+    }
+    field inherit_velocity float {
+        label   "Inherited velocity"
+        min     0
+        max     4
+    }
+    field along_path choices {
+        label   "Spawned along the path"
+        choice  true "Yes"
+        choice  false "No"
+    }
+}
+
+class effect__beam point {
+    base Component
+    field width float {
+        label   "Width (u)"
+        min     0
+        max     1024
+    }
+    field segments integer {
+        label   "Segments"
+        min     1
+        max     256
+    }
+    field noise float {
+        label   "Noise"
+        min     0
+        max     256
+    }
+    field noise_rate float {
+        label   "Noise rate (hz)"
+        min     0
+        max     256
+    }
+    field scroll float {
+        label   "Scroll"
+        min     -256
+        max     256
+    }
+    field tile_length float {
+        label   "Tile length (u)"
+        min     0
+        max     4096
+    }
+    field branches integer {
+        label   "Branches"
+        min     0
+        max     16
+    }
+    field branch_length float {
+        label   "Branch length"
+        min     0
+        max     1
+    }
+}
+
+class effect__trail point {
+    base Component
+    field width float {
+        label   "Width: head tail (u)"
+        min     0
+        max     1024
+    }
+    field life float {
+        label   "Life (s)"
+        min     0
+        max     60
+    }
+    field min_distance float {
+        label   "Point spacing (u)"
+        min     0
+        max     1024
+    }
+    field max_points integer {
+        label   "Most points"
+        min     0
+        max     4096
+    }
+}
+
+class effect__decal point {
+    base Component
+    field size float {
+        label   "Half width (u)"
+        min     0
+        max     1024
+    }
+    field depth float {
+        label   "Depth (u)"
+        min     0
+        max     1024
+    }
+    field lifetime float {
+        label   "Lifetime (s)"
+        min     0
+        max     3600
+    }
+}
+
+class effect__dlight point {
+    base Component
+    field radius float {
+        label   "Radius: start end (u)"
+        min     0
+        max     16384
+    }
+    field intensity float {
+        label   "Intensity"
+        min     0
+        max     64
+    }
+    field flicker float {
+        label   "Flicker"
+        min     0
+        max     1
+    }
+    field flags choices {
+        label   "Flags"
+        choice  viewmodel "Viewmodel"
+        choice  no_world "No world"
+        choice  no_models "No models"
+    }
+}
+
+class effect__shake point {
+    base Component
+    field amplitude float {
+        label   "Amplitude"
+        min     0
+        max     100
+    }
+    field radius float {
+        label   "Radius (u)"
+        min     0
+        max     16384
+    }
+}
+
+class effect__sound point {
+    base Component
+    field name sound {
+        refers  sound
+        label   "Sound"
+    }
+}
+
+section "materials.gdf: world materials"
+
+class material point {
+    help "A world material by map texture name."
+    field albedo string {
+        refers  texture
+        label   "Albedo texture"
+    }
+    field surface choices {
+        label   "Surface (surfaces.gdf)"
+        choice  stone "Stone"
+        choice  wood "Wood"
+        choice  metal "Metal"
+        choice  dirt "Dirt"
+        choice  grass "Grass"
+        choice  plaster "Plaster"
+        choice  glass "Glass"
+        choice  water "Water"
+        choice  sky "Sky"
+        choice  none "None"
+    }
+    field detail string {
+        refers  texture
+        label   "Detail texture"
+    }
+    field detail_scale float {
+        label   "Detail repeats per albedo repeat"
+        min     0
+        max     64
+    }
+    field flags choices {
+        label   "Flags"
+        choice  alphatest "Alphatest"
+        choice  fullbright "Fullbright"
+        choice  nodraw "Nodraw"
+        choice  sky "Sky"
+        choice  liquid "Liquid"
+    }
+    field lightmap_scale integer {
+        label   "Units per luxel"
+        min     1
+        max     256
+    }
+    field alpha float {
+        label   "Alpha"
+        min     0
+        max     1
+    }
+    field warp choices {
+        label   "Liquid warp"
+        choice  true "Yes"
+        choice  false "No"
+    }
+    field fog_color float {
+        label   "Fog colour"
+        min     0
+        max     1
+    }
+    field skybox string {
+        refers  skybox
+        label   "Sky box texture prefix"
+    }
+    field contents choices {
+        label   "Contents"
+        choice  solid "Solid"
+        choice  playerclip "Playerclip"
+        choice  skip "Skip"
+        choice  hint "Hint"
+        choice  trigger "Trigger"
+        choice  origin "Origin"
+    }
+}
+

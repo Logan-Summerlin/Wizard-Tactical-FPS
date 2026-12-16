@@ -13,8 +13,46 @@
 // Ranges are sanity limits for typing mistakes, not the tuning targets: the
 // game's own rules about its numbers are tests (tests/unit/spells/ttk_test.cpp).
 // `bool` fields are choices of true and false. Point/solid kinds mean nothing here.
+//
+// Asset references: a field with `refers <kind>` names assets of a kind declared
+// by an `asset` statement below; `defc defs --content content` (dev.py validate)
+// checks that every one exists. `refers <kind> after <word>...` checks only the
+// value after one of the words (the on_hit / on_touch lists).
 
 schema 1
+
+asset model {
+    help    "A model source under content/ (tools/modelc builds it)"
+    file    "{}.gltf"
+}
+asset texture {
+    help    "A texture under content/"
+    file    "{}.png"
+}
+asset skybox {
+    help    "The six faces of a sky box under content/"
+    file    "{}_ft.png" "{}_bk.png" "{}_lf.png" "{}_rt.png" "{}_up.png" "{}_dn.png"
+}
+asset sound {
+    help    "A sound of sounds/sounds.gdf"
+    defined_in "sounds/sounds.gdf" sound
+}
+asset sprite {
+    help    "A sprite of sprites/sprites.gdf"
+    defined_in "sprites/sprites.gdf" sprite
+}
+asset effect {
+    help    "An effect of defs/fx.gdf"
+    defined_in "defs/fx.gdf" effect
+}
+asset drift {
+    help    "A drift pattern of defs/items.gdf"
+    defined_in "defs/items.gdf" drift
+}
+asset minion {
+    help    "A minion of defs/items.gdf"
+    defined_in "defs/items.gdf" minion
+}
 
 section "items.gdf: items, minions, drift patterns"
 
@@ -92,9 +130,11 @@ class item point {
         choice  false "No"
     }
     field viewmodel studio {
+        refers  model
         label   "First-person model"
     }
     field worldmodel studio {
+        refers  model
         label   "World model"
     }
     field archetype string {
@@ -402,36 +442,47 @@ base Cast {
         label   "Field tags it puts out"
     }
     field on_hit string {
+        refers  effect after fx decal
+        refers  sound after sound
         label   "On-hit effects"
     }
     field on_touch string {
+        refers  effect after fx decal
+        refers  sound after sound
         label   "On-touch effects"
     }
     field on_water string {
         label   "In water"
     }
     field drift string {
+        refers  drift
         label   "Drift pattern name"
     }
     field breaks string {
         label   "Breakable materials it destroys"
     }
     field cast_fx string {
+        refers  effect
         label   "Cast effect"
     }
     field impact_fx string {
+        refers  effect
         label   "Impact effect"
     }
     field decal string {
+        refers  effect
         label   "Impact decal"
     }
     field hit_sound sound {
+        refers  sound
         label   "Hit sound"
     }
     field loop_sound sound {
+        refers  sound
         label   "Flight loop sound"
     }
     field impact_sound sound {
+        refers  sound
         label   "Impact sound"
     }
 }
@@ -495,6 +546,7 @@ base Cast__first_cast {
 
 base Cast__cast_sound {
     field sound sound {
+        refers  sound
         label   "Sound"
     }
     field audible float {
@@ -503,6 +555,7 @@ base Cast__cast_sound {
         max     16384
     }
     field far_layer sound {
+        refers  sound
         label   "Distant layer"
     }
 }
@@ -527,6 +580,7 @@ base Cast__dlight {
 
 base Cast__tracer {
     field beam string {
+        refers  effect
         label   "Beam effect"
     }
     field segments integer {
@@ -543,6 +597,7 @@ base Cast__tracer {
 
 base Cast__projectile_fx {
     field sprite sprite {
+        refers  sprite
         label   "Sprite"
     }
     field scale float {
@@ -551,12 +606,14 @@ base Cast__projectile_fx {
         max     16
     }
     field trail string {
+        refers  effect
         label   "Trail effect"
     }
 }
 
 base Cast__beam_fx {
     field sprite sprite {
+        refers  sprite
         label   "Sprite"
     }
     field segments integer {
@@ -573,6 +630,7 @@ base Cast__beam_fx {
 
 base Cast__trail {
     field sprite sprite {
+        refers  sprite
         label   "Sprite"
     }
     field color float {
@@ -770,6 +828,7 @@ base Cast__blind {
 
 base Cast__summon {
     field minion string {
+        refers  minion
         label   "Minion"
     }
     field count integer {
@@ -919,6 +978,7 @@ class effect point {
         max     3600
     }
     field sound sound {
+        refers  sound
         label   "Sound hint"
     }
 }
@@ -955,6 +1015,7 @@ base Component {
         max     4096
     }
     field sprite sprite {
+        refers  sprite
         label   "Sprite"
     }
     field color float {
@@ -1276,6 +1337,7 @@ class effect__shake point {
 class effect__sound point {
     base Component
     field name sound {
+        refers  sound
         label   "Sound"
     }
 }
@@ -1285,6 +1347,7 @@ section "materials.gdf: world materials"
 class material point {
     help "A world material by map texture name."
     field albedo string {
+        refers  texture
         label   "Albedo texture"
     }
     field surface choices {
@@ -1301,6 +1364,7 @@ class material point {
         choice  none "None"
     }
     field detail string {
+        refers  texture
         label   "Detail texture"
     }
     field detail_scale float {
@@ -1337,6 +1401,7 @@ class material point {
         max     1
     }
     field skybox string {
+        refers  skybox
         label   "Sky box texture prefix"
     }
     field contents choices {

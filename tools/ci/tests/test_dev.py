@@ -76,6 +76,8 @@ class DryRunTests(unittest.TestCase):
                 self.assertIn(f"{p.id}: {step}", names)
         fgd = next(s for s in doc["steps"] if s["name"].endswith(": FGD"))
         self.assertIn("--check", fgd["command"])
+        defs = next(s for s in doc["steps"] if s["name"] == "spellstrike: definitions")
+        self.assertIn("--content content", defs["command"])
         maps = next(s for s in doc["steps"] if s["name"].endswith(": map entities"))
         self.assertIn("--werror", maps["command"])
         self.assertIn("content/maps/gb_box.map", maps["command"])
