@@ -87,12 +87,18 @@ GameRules sv_rules_from_cvars();
 GameWorldConfig sv_world_config();
 const ItemTable& sv_items();
 
-// Bots. `behavior` is "idle", "wander" or a route name of the current map
-// ("" = the first route, else wander). Returns the slot or -1.
-i32 sv_add_bot(std::string_view name, std::string_view behavior, u8 team);
+// Bots. `behavior` is "sunder" (the Sunder bot of docs/design/bots.md: a
+// Sunder map with a navmesh), "idle", "wander" or a route name of the
+// current map ("" = the first route, else wander). `difficulty` 0-2 (Sunder
+// bots; -1 = the bot_difficulty cvar). Returns the slot or -1.
+i32 sv_add_bot(std::string_view name, std::string_view behavior, u8 team, i32 difficulty = -1);
 bool sv_remove_player(u32 slot);
 BotBrain* sv_bot(u32 slot);  // nullptr when the slot is not a bot
-// The behaviour `bot_fill` and `mp_bots` give new bots, and the next unused bot name.
+// The Sunder bots of the running server (never nullptr after sv_init).
+class BotDirector;
+const BotDirector* sv_bot_director();
+// The behaviour `bot_fill` and `mp_bots` give new bots ("sunder" on a Sunder
+// map with a navmesh, else "wander"), and the next unused bot name.
 std::string_view sv_default_bot_behavior();
 std::string_view sv_next_bot_name();
 

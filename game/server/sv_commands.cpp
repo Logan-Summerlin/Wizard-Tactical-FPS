@@ -2,6 +2,7 @@
 #include "engine/core/cmd.h"
 #include "engine/core/log.h"
 #include "engine/core/string_util.h"
+#include "game/server/bot_director.h"
 #include "game/server/game_system.h"
 #include "game/server/sv_cvars.h"
 #include "game/server/sv_main.h"
@@ -91,12 +92,15 @@ void cmd_status(const grim::CmdArgs&) {
         const PlayerComponent* p = w->player(slot);
         if (!p) continue;
         const BotBrain* bot = sv_bot(slot);
-        grim::log_info("  %2u %-16s %-8s %s hp %3.0f ward %3.0f  pos %7.1f %7.1f %7.1f  speed %5.0f  k/d %u/%u%s%s",
-                       slot, p->name.c_str(), team_name(p->team), p->alive ? "alive" : "dead ",
-                       static_cast<double>(p->health), static_cast<double>(p->ward),
-                       static_cast<double>(p->pm.origin.x), static_cast<double>(p->pm.origin.y),
-                       static_cast<double>(p->pm.origin.z), static_cast<double>(grim::length2d(p->pm.velocity)),
-                       p->kills, p->deaths, bot ? "  bot " : "", bot ? bot_behavior_name(bot->behavior()) : "");
+        const BotDirector* director = sv_bot_director();
+        const bool sunder_bot = director && director->has_bot(slot);
+        grim::log_info(
+            "  %2u %-16s %-8s %s hp %3.0f ward %3.0f  pos %7.1f %7.1f %7.1f  speed %5.0f  k/d %u/%u%s%s", slot,
+            p->name.c_str(), team_name(p->team), p->alive ? "alive" : "dead ", static_cast<double>(p->health),
+            static_cast<double>(p->ward), static_cast<double>(p->pm.origin.x), static_cast<double>(p->pm.origin.y),
+            static_cast<double>(p->pm.origin.z), static_cast<double>(grim::length2d(p->pm.velocity)), p->kills,
+            p->deaths, bot ? "  bot " : "",
+            sunder_bot ? bot_goal_name(director->bot(slot).goal()) : (bot ? bot_behavior_name(bot->behavior()) : ""));
     }
     if (ServerNetHook* hook = sv_net_hook()) hook->print_status();
 }
@@ -105,7 +109,15 @@ void cmd_bot_add(const grim::CmdArgs& args) {
     u8 team = parse_team(args.argv(3));
     // Sunder without a team: the smaller side, so `bot_add` fills both teams.
     if (team == kTeamNone && sv_world() && game_rules_sunder(sv_world()->rules())) team = sv_smaller_team();
-    sv_add_bot(args.argv(1), args.argv(2), team);
+    i32 difficulty = -1;
+    if (args.argc() > 4 && (!grim::parse_i32(args.argv(4), &difficulty) || difficulty < 0 || difficulty > 2)) {
+        grim::log_warn("bot_add: difficulty must be 0 (easy), 1 (normal) or 2 (hard)");
+        return;
+    }
+    // No behaviour: the Sunder bot on a Sunder map with a navmesh, else the first route or wander.
+    const std::string_view behavior = args.argc() > 2 ? std::string_view(args.argv(2)) : std::string_view();
+    sv_add_bot(args.argv(1), behavior.empty() && sv_default_bot_behavior() == "sunder" ? "sunder" : behavior, team,
+               difficulty);
 }
 
 void cmd_bot_kick(const grim::CmdArgs& args) {
@@ -331,8 +343,9 @@ grim::ConCommand g_map("map", cmd_map, "Loads a map: map <name>");
 grim::ConCommand g_map_restart("map_restart", cmd_map_restart,
                                "Restarts the current map at tick 0 keeping the players");
 grim::ConCommand g_status("status", cmd_status, "Prints the map, tick time and players");
-grim::ConCommand g_bot_add("bot_add", cmd_bot_add,
-                           "Adds a bot: bot_add [name] [idle|wander|<route>] [none|covenant|wardens]");
+grim::ConCommand g_bot_add(
+    "bot_add", cmd_bot_add,
+    "Adds a bot: bot_add [name] [sunder|idle|wander|<route>] [none|covenant|wardens] [difficulty 0-2]");
 grim::ConCommand g_bot_kick("bot_kick", cmd_bot_kick, "Removes bots: bot_kick <name|slot|all>");
 grim::ConCommand g_bot_goto("bot_goto", cmd_bot_goto,
                             "Sends a bot straight to a Nexus, the planted Rift or a point (cheat): bot_goto <bot> "

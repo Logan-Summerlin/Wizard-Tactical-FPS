@@ -110,3 +110,16 @@ Appended by `tools/ci/replay.py --update --reason`.
 - `tests/golden/replay/sunder_drop_pickup.checkpoints`: new, final hash 0x09c96cc98938414f
 - 11 other golden(s) unchanged (files kept)
 - commit trailer: `Golden-Update: New scripted scenario sunder_drop_pickup (tests/data/replay): a sale, the Rift Seed dropped, picked up by a teammate and planted`; independent review required (README.md)
+
+## 2026-12-16 08:21 UTC: MVP M5: Sunder bot scenarios (plant, Seal, retake, save)
+
+- new scenarios on an in-memory two-site map with a navmesh baked by grimc (`replay_bots`): the bot director
+  thinks every tick like `sv_frame`; scripted Covenant humans (god until the plant) where bots must react
+- recorded by: gcc 13.3.0 (build directory `build/linux-gcc`); Clang 18 records byte-identical demos
+- `tests/golden/replay/bots_plant.checkpoints`: new, final hash 0x996af6ef4d2223e9
+- `tests/golden/replay/bots_seal.checkpoints`: new, final hash 0x8522dd30f1c8ecb4
+- `tests/golden/replay/bots_retake.checkpoints`: new, final hash 0x6689d22cb6f3dd40
+- `tests/golden/replay/bots_save.checkpoints`: new, final hash 0x4cb2c252854c295e
+- 12 other golden(s) unchanged (files kept)
+- the golden set is now about 1.43 MiB (budget 1.5 MiB).
+- commit trailer: `Golden-Update: MVP M5 Sunder bot replay scenarios (plant, Seal, retake, save)`; independent review required (README.md)

@@ -25,7 +25,7 @@ are refused).
 
 `python3 tools/dev.py <task>` runs every check the way CI does: `build`,
 `lint`, `test`, `test-sanitize`, `test-tsan`, `test-render`, `test-replay`,
-`test-fuzz`, `benchmark`, `profile`, `coverage`, `validate` (project
+`test-fuzz`, `test-bots` (headless bot matches), `benchmark`, `profile`, `coverage`, `validate` (project
 definitions; `--fix` regenerates the FGD and entity catalogue), `verify`
 (`--json`, `--dry-run`, `--xvfb`). Display steps need Xvfb:
 `xvfb-run -a -s "-screen 0 1280x720x24" ...`.

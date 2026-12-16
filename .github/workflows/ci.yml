@@ -16,6 +16,8 @@
 #     soak (Xvfb + Mesa llvmpipe)
 #   - nightly-tsan: ThreadSanitizer tests, spike_netsim and the dedicated
 #     server with live bots
+#   - nightly-bots: 20 headless MR12 matches of ten Sunder bots and 10
+#     Hard-vs-Easy matches (bot_matches.py, MVP_PLAN 5.5; docs/design/bots.md 7)
 #   - nightly-coverage, nightly-fuzz (10 min per target), nightly-bench
 #     (informational: timings on shared runners are not gates)
 # LLVM 18 (clang, clang-tidy, clang-format, compiler-rt, llvm-cov) is
@@ -378,6 +380,40 @@ jobs:
         with:
           name: nightly-tsan
           path: build/tsan.json
+          retention-days: 14
+
+  nightly-bots:
+    name: nightly headless bot matches (MR12, Sunder bots)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build python3-numpy python3-pil
+      - name: Fetch external tools
+        run: python3 tools/fetch_tools.py --only ericw
+      - uses: ./.github/actions/setup-vcpkg
+        with:
+          key: nightly-bots
+      - name: Build the dedicated server and tools, content
+        run: |
+          cmake --preset linux-server
+          cmake --build --preset linux-server -j 4 --target spellstrike_ds texc modelc grimc pakc defc
+          python3 tools/build_content.py --bin build/linux-server/bin --out build/linux-server/base -j 4
+      - name: Bot matches (failure and balance checks)
+        run: |
+          python3 tools/ci/bot_matches.py --build build/linux-server --base build/linux-server/base \
+            --matches 20 --skill-matches 10 --demos 2 --check-balance -j 4 \
+            --json build/bot_matches.json --keep-logs build/bot_matches_logs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightly-bots
+          path: |
+            build/bot_matches.json
+            build/bot_matches_logs
           retention-days: 14
 
   nightly-coverage:

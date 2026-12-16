@@ -31,7 +31,8 @@ passes both, so every map in `<build>/base/maps` carries its navmesh.
 
 ```text
 manifest nav block       SPELLSTRIKE value     meaning
-agent_radius             16                    the mesh keeps this far from walls (player hull half width)
+agent_radius             24                    the mesh keeps this far from walls (the 32-unit hull's half diagonal, 22.6, rounded up:
+                                               paths keep a hull clear of wall corners whichever way it faces)
 agent_height             72                    headroom (standing hull)
 agent_climb              18                    highest step (pmove sv_stepsize)
 agent_max_slope          45                    steepest floor in degrees (pmove: normal z >= 0.7, 45.6 degrees)
@@ -66,13 +67,13 @@ cell_size / cell_height  8 / 2                 voxel size of the bake (world uni
    writes a navmesh the engine refuses. The bake is deterministic (same map
    and options, same bytes; tested).
 
-Results on the shipped maps (`grimc validate --project`):
+Results on the shipped maps (`grimc validate --project ... --schema ...`):
 
 | Map | Polygons | Reachable from the spawns |
 |---|---:|---:|
-| ashford_gb | 743 | 313 |
-| gb_box | 122 | 77 |
-| lab_movement | 681 | 218 |
+| ashford_gb | 715 | 351 |
+| gb_box | 123 | 87 |
+| lab_movement | 693 | 233 |
 | spike_d | 130 | 65 |
 
 Not baked: ladders, jumps and the platform as links (no off-mesh

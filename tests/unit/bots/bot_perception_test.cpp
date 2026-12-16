@@ -1,0 +1,94 @@
+// Bot sight (game/server/bot_director.h bot_can_see, bots.md 3): a clear
+// line to the head, chest or feet inside the field of view; walls hide,
+// so does looking the other way and blindness; the director's per-bot
+// sight follows.
+#include <doctest.h>
+
+#include "bot_test_util.h"
+
+using namespace game;
+using btest::BotSim;
+
+namespace {
+
+void face(GameWorld& w, u32 slot, f32 yaw) {
+    PlayerComponent* p = w.player(slot);
+    REQUIRE(p);
+    usercmd_set_angles(p->last_cmd, grim::Angles(0.0f, yaw, 0.0f));
+}
+
+// Perception only: the director updates, the brains do not think (the views stay as set).
+void perceive(BotSim& sim, u32 ticks) {
+    for (u32 t = 0; t < ticks; ++t) {
+        sim.director.update(*sim.w);
+        sim.w->run_tick();
+    }
+}
+
+}  // namespace
+
+TEST_CASE("bot perception: field of view, walls and blindness") {
+    BotSim sim;
+    const u32 viewer = static_cast<u32>(sim.add("viewer", kTeamCovenant));
+    const u32 target = static_cast<u32>(sim.add("target", kTeamWardens));
+    GameWorld& w = *sim.w;
+    REQUIRE(sim.until(MatchPhase::FreezeTime, 64 * 10));
+
+    // In the open, 600 units ahead: seen.
+    stest::place(w, viewer, Vec3(-600, 600, 40));
+    stest::place(w, target, Vec3(0, 600, 40));
+    face(w, viewer, 0.0f);
+    CHECK(bot_can_see(w, *w.player(viewer), target));
+    // Turned away (behind), or beyond the 120 degree field of view: not seen.
+    face(w, viewer, 180.0f);
+    CHECK_FALSE(bot_can_see(w, *w.player(viewer), target));
+    face(w, viewer, 70.0f);
+    CHECK_FALSE(bot_can_see(w, *w.player(viewer), target));
+    face(w, viewer, 50.0f);
+    CHECK(bot_can_see(w, *w.player(viewer), target));
+
+    // The middle wall between them: not seen; past its end: seen again.
+    stest::place(w, viewer, Vec3(-400, 0, 40));
+    stest::place(w, target, Vec3(400, 0, 40));
+    face(w, viewer, 0.0f);
+    CHECK_FALSE(bot_can_see(w, *w.player(viewer), target));
+    stest::place(w, target, Vec3(400, 800, 40));
+    face(w, viewer, 45.0f);
+    CHECK(bot_can_see(w, *w.player(viewer), target));
+
+    // A blinded viewer sees nothing.
+    PlayerComponent* v = w.player(viewer);
+    v->status_end_tick[kStatusBlind] = w.tick() + 64;
+    CHECK_FALSE(bot_can_see(w, *v, target));
+    v->status_end_tick[kStatusBlind] = 0;
+
+    // A dead target is not seen.
+    w.player(target)->alive = false;
+    CHECK_FALSE(bot_can_see(w, *w.player(viewer), target));
+}
+
+TEST_CASE("bot perception: the director's sight and team knowledge follow what bots see") {
+    BotSim sim;
+    const u32 viewer = static_cast<u32>(sim.add("viewer", kTeamCovenant));
+    const u32 target = static_cast<u32>(sim.add("target", kTeamWardens));
+    REQUIRE(sim.until(MatchPhase::FreezeTime, 64 * 10));
+    GameWorld& w = *sim.w;
+    stest::place(w, viewer, Vec3(-400, 0, 40));
+    stest::place(w, target, Vec3(400, 0, 40));
+    face(w, viewer, 0.0f);
+    face(w, target, 180.0f);
+    perceive(sim, 16);  // sight refreshes at ~10 Hz
+    CHECK_FALSE(sim.director.sight(viewer).visible[target]);
+    CHECK(sim.director.knowledge(kTeamCovenant).enemy[target].tick == 0);
+
+    stest::place(w, target, Vec3(400, 600, 40));
+    stest::place(w, viewer, Vec3(-400, 600, 40));
+    face(w, viewer, 0.0f);
+    face(w, target, 180.0f);
+    perceive(sim, 16);
+    CHECK(sim.director.sight(viewer).visible[target]);
+    const EnemyInfo& known = sim.director.knowledge(kTeamCovenant).enemy[target];
+    CHECK(known.seen);
+    CHECK(known.tick > 0);
+    CHECK(grim::length2d(known.pos - Vec3(400, 600, 0)) < 32.0f);
+}

@@ -28,6 +28,9 @@ Tasks:
                  display: run under xvfb-run, or --xvfb)
   test-replay    replay goldens (ctest unit_replay + the content demos, replay.py)
   test-fuzz      linux-fuzz build + fuzz.py for --seconds per target (+ replay)
+  test-bots      build + content + bot_matches.py: 20 headless MR12 matches of ten Sunder
+                 bots and 10 Hard-vs-Easy matches, the failure and balance checks of
+                 MVP_PLAN 5.5 (docs/design/bots.md 7), two demos re-simulated
   validate       project definitions of every project in PROJECTS (ADR-0016): the
                  manifest (game.gdf), the entity schema, the generated FGD and entity
                  catalogue (--fix regenerates them), the definition files (typed, and every
@@ -89,7 +92,7 @@ CI = ROOT / "tools" / "ci"
 PY = sys.executable or "python3"
 XVFB = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24"]
 TASKS = ("build", "lint", "test", "test-sanitize", "test-tsan", "test-render", "test-replay", "test-fuzz",
-         "benchmark", "profile", "coverage", "validate", "verify")
+         "test-bots", "benchmark", "profile", "coverage", "validate", "verify")
 EXE = ".exe" if os.name == "nt" else ""
 
 
@@ -355,6 +358,18 @@ def task_test_replay(r: Runner, a: argparse.Namespace) -> None:
     r.run(Step("replay", [PY, str(CI / "replay.py"), "--build", str(b), "--base", str(b / "base")], json_arg=True))
 
 
+def task_test_bots(r: Runner, a: argparse.Namespace) -> None:
+    preset = a.preset
+    if not configure_and_build(r, preset, a.jobs):
+        return
+    b = build_dir(preset)
+    if not (b / "base" / "maps" / "ashford_gb.gbsp").is_file() and not content(r, preset, a.jobs):
+        return
+    r.run(Step("bot_matches", [PY, str(CI / "bot_matches.py"), "--build", str(b), "--base", str(b / "base"),
+                               "--matches", "20", "--skill-matches", "10", "--demos", "2", "--check-balance",
+                               "-j", str(a.jobs)], json_arg=True, timeout=3600))
+
+
 def task_test_fuzz(r: Runner, a: argparse.Namespace) -> None:
     if not configure_and_build(r, "linux-fuzz", a.jobs):
         return
@@ -446,7 +461,7 @@ def task_verify(r: Runner, a: argparse.Namespace) -> None:
 TASK_FNS: dict[str, Callable[[Runner, argparse.Namespace], None]] = {
     "build": task_build, "lint": task_lint, "test": task_test, "test-sanitize": task_test_sanitize,
     "test-tsan": task_test_tsan, "test-render": task_test_render, "test-replay": task_test_replay,
-    "test-fuzz": task_test_fuzz, "benchmark": task_benchmark, "profile": task_profile, "coverage": task_coverage,
+    "test-fuzz": task_test_fuzz, "test-bots": task_test_bots, "benchmark": task_benchmark, "profile": task_profile, "coverage": task_coverage,
     "validate": task_validate, "verify": task_verify,
 }
 

@@ -298,6 +298,11 @@ TEST_CASE("replay: sunder_halftime_overtime (halftime, overtime, match end)") {
     verify_scenario("sunder_halftime_overtime");
 }
 
+TEST_CASE("replay: bots_plant (a Sunder bot plants, the Rift erupts)") { verify_scenario("bots_plant"); }
+TEST_CASE("replay: bots_seal (a Warden bot Seals a planted Rift)") { verify_scenario("bots_seal"); }
+TEST_CASE("replay: bots_retake (Warden bots retake a site and Seal)") { verify_scenario("bots_retake"); }
+TEST_CASE("replay: bots_save (a Warden bot saves on a lost round)") { verify_scenario("bots_save"); }
+
 TEST_CASE("replay: scripted scenarios load (tests/data/replay)") {
     (void)scenarios();
     for (const std::string& e : scripted_scenario_errors()) FAIL_CHECK(e);

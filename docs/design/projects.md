@@ -32,7 +32,7 @@ project spellstrike {
     tick_rate       64
     budget_profile  min_spec_720p
     nav {
-        agent_radius    16
+        agent_radius    24
         agent_height    72
         agent_climb     18
         agent_max_slope 45

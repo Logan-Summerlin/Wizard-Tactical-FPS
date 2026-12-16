@@ -22,6 +22,11 @@ if(TARGET grimc_lib)
     set(_links_grimc grimc_lib grim_collision grim_nav)
 endif()
 set(_links_sandbox   sandbox_game)        # examples/sandbox (ADR-0016): engine only, no game/
+if(TARGET grimc_lib)
+    # The bot tests and the bot replay scenarios bake their maps' navmeshes with grimc, as content builds do.
+    set(_links_bots ${GRIM_ALL_SERVER_LIBS} grimc_lib)
+    set(_links_replay ${GRIM_ALL_SERVER_LIBS} grimc_lib)
+endif()
 
 function(grim_add_test_exe name main_src)
     add_executable(${name} ${ARGN} ${main_src})
@@ -44,6 +49,9 @@ foreach(_dir IN LISTS _unit_dirs)
     get_filename_component(_mod "${_dir}" NAME)
     if(_mod STREQUAL "sandbox" AND NOT TARGET sandbox_game)
         continue()  # GRIM_BUILD_EXAMPLES=OFF
+    endif()
+    if((_mod STREQUAL "bots" OR _mod STREQUAL "replay") AND NOT TARGET grimc_lib)
+        continue()  # GRIM_BUILD_TOOLS=OFF: no navmesh bake
     endif()
     file(GLOB_RECURSE _srcs CONFIGURE_DEPENDS "${_dir}/*.cpp")
     if(NOT _srcs)

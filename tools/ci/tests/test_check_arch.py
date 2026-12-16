@@ -46,9 +46,11 @@ add_library(grim_sdl3 INTERFACE)
 target_link_libraries(grim_sdl3 INTERFACE SDL3::SDL3-static)
 add_library(tp_doctest INTERFACE)
 add_library(tp_cgltf INTERFACE)
+add_library(tp_detour INTERFACE)
 add_library(tp_enet INTERFACE)
 add_library(tp_meshoptimizer INTERFACE)
 add_library(tp_miniaudio INTERFACE)
+add_library(tp_recast INTERFACE)
 add_library(tp_rgbcx INTERFACE)
 add_library(tp_stb INTERFACE)
 add_library(tp_tracy INTERFACE)
@@ -240,8 +242,8 @@ class LayeringTest(ArchTestCase):
         self.assertEqual(checks(doc, "engine/formats/gbsp.cpp"), ["header-only"])
 
     def test_unknown_component(self):
-        _, doc, _ = self.tree({"engine/nav/nav.cpp": '#include "engine/core/log.h"\n'}).run()
-        self.assertIn("unknown-component", checks(doc, "engine/nav/nav.cpp"))
+        _, doc, _ = self.tree({"engine/scripting/vm.cpp": '#include "engine/core/log.h"\n'}).run()
+        self.assertIn("unknown-component", checks(doc, "engine/scripting/vm.cpp"))
 
     def test_wildcard_component_per_tool(self):
         checker = ca.ArchChecker(Path("."), RULES, ca.Report("t"))

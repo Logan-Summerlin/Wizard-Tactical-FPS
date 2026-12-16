@@ -1,0 +1,112 @@
+// Team-level bot decisions (game/server/bot_director.h, bots.md 4): the
+// economy a team plays from its gold, losses and the score, and the round
+// plans (site choice varies between rounds but repeats for the same seed).
+#include <doctest.h>
+
+#include "bot_test_util.h"
+
+using namespace game;
+using btest::BotSim;
+
+namespace {
+
+void set_gold(GameWorld& w, u8 team, u32 gold) {
+    for (u32 s = 0; s < kMaxPlayers; ++s) {
+        PlayerComponent* p = w.player(s);
+        if (p && p->team == team) p->gold = gold;
+    }
+}
+
+}  // namespace
+
+TEST_CASE("bot team: the economy follows the round, the gold and the losses (bots.md 4)") {
+    BotSim sim;
+    for (int i = 0; i < 2; ++i) sim.add("c", kTeamCovenant);
+    for (int i = 0; i < 2; ++i) sim.add("w", kTeamWardens);
+    GameWorld& w = *sim.w;
+    SunderState& s = sim.s();
+
+    // The first round of each half is a pistol round, whatever the gold.
+    s.round_number = 1;
+    set_gold(w, kTeamCovenant, 16000);
+    CHECK(bot_team_economy(w, kTeamCovenant) == BotEconomy::Pistol);
+    s.round_number = static_cast<u16>(w.rules().sunder.max_rounds / 2 + 1);
+    CHECK(bot_team_economy(w, kTeamCovenant) == BotEconomy::Pistol);
+
+    s.round_number = 2;
+    CHECK(bot_team_economy(w, kTeamCovenant) == BotEconomy::Full);
+    set_gold(w, kTeamCovenant, 3700);
+    CHECK(bot_team_economy(w, kTeamCovenant) == BotEconomy::Full);
+    set_gold(w, kTeamCovenant, 3699);
+    CHECK(bot_team_economy(w, kTeamCovenant) == BotEconomy::Eco);
+
+    // Enough for a force buy: only after three losses in a row, or facing match point.
+    set_gold(w, kTeamCovenant, 2500);
+    s.loss_level[kTeamCovenant] = 2;
+    CHECK(bot_team_economy(w, kTeamCovenant) == BotEconomy::Eco);
+    s.loss_level[kTeamCovenant] = 3;
+    CHECK(bot_team_economy(w, kTeamCovenant) == BotEconomy::Force);
+    s.loss_level[kTeamCovenant] = 0;
+    s.score[kTeamWardens] = static_cast<u8>(w.rules().sunder.max_rounds / 2);  // one round from winning
+    CHECK(bot_team_economy(w, kTeamCovenant) == BotEconomy::Force);
+    set_gold(w, kTeamCovenant, 1999);
+    CHECK(bot_team_economy(w, kTeamCovenant) == BotEconomy::Eco);
+}
+
+TEST_CASE("bot team: round plans pick both sites over a match and repeat for the same seed") {
+    const auto plans = [](u64 seed) {
+        game::SunderRules r = btest::short_rules();
+        r.max_rounds = 12;
+        BotSim sim(r, true, seed);
+        for (int i = 0; i < 3; ++i) sim.add("c", kTeamCovenant);
+        for (int i = 0; i < 3; ++i) sim.add("w", kTeamWardens);
+        std::string sites;
+        for (u32 round = 0; round < 8; ++round) {
+            REQUIRE(sim.until(MatchPhase::Live, 64 * 120));
+            const TeamPlan& p = sim.director.plan(kTeamCovenant);
+            CHECK(p.round == sim.s().round_number);
+            sites += p.site;
+            // The Wardens split over both sites with a rotator ('M').
+            u32 a = 0;
+            u32 b = 0;
+            u32 m = 0;
+            for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
+                const PlayerComponent* pl = sim.w->player(slot);
+                if (!pl || pl->team != kTeamWardens) continue;
+                const char site = sim.director.plan(kTeamWardens).hold_site[slot];
+                a += site == 'A' ? 1u : 0u;
+                b += site == 'B' ? 1u : 0u;
+                m += site == 'M' ? 1u : 0u;
+            }
+            CHECK(a == 1);
+            CHECK(b == 1);
+            CHECK(m == 1);
+            if (sim.s().phase == MatchPhase::MatchEnd) break;
+            REQUIRE(sim.until(MatchPhase::RoundEnd, 64 * 120));
+        }
+        return sites;
+    };
+    const std::string first = plans(11);
+    CAPTURE(first);
+    CHECK(first.find('A') != std::string::npos);
+    CHECK(first.find('B') != std::string::npos);
+    CHECK(plans(11) == first);
+}
+
+TEST_CASE("bot team: a human Warden counts as a holder of the site nearest to them (MVP_PLAN 5.4)") {
+    BotSim sim;
+    sim.add("c", kTeamCovenant);
+    const i32 human = sim.w->add_player("human", kTeamWardens, false);
+    REQUIRE(human >= 0);
+    const u32 b1 = static_cast<u32>(sim.add("w1", kTeamWardens));
+    const u32 b2 = static_cast<u32>(sim.add("w2", kTeamWardens));
+    REQUIRE(sim.until(MatchPhase::FreezeTime, 64 * 10));
+    stest::place(*sim.w, static_cast<u32>(human), btest::kNexusA + Vec3(0, 0, 40));
+    sim.step();
+    const TeamPlan& p = sim.director.plan(kTeamWardens);
+    REQUIRE(p.round == sim.s().round_number);
+    // The human holds A: the two bots take B and the rotator's place.
+    const char s1 = p.hold_site[b1];
+    const char s2 = p.hold_site[b2];
+    CHECK(((s1 == 'B' && s2 == 'M') || (s1 == 'M' && s2 == 'B')));
+}

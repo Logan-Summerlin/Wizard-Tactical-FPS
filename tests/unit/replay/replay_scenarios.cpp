@@ -7,12 +7,15 @@
 #include <cstdarg>
 #include <cstdio>
 
+#include "engine/bsp/bsp_map.h"
 #include "engine/core/string_util.h"
 #include "game/server/bot.h"
+#include "game/server/bot_director.h"
 #include "game/shared/effect_events.h"
 #include "game/shared/route.h"
 #include "game/shared/status.h"
 #include "game/shared/sunder.h"
+#include "tools/grimc/navmesh_bake.h"
 
 namespace rtest {
 
@@ -732,8 +735,9 @@ u32 count_mode(const GameWorld& w, game::ModeEventKind kind) {
     return n;
 }
 
-// The Covenant carrier: select the seed, run onto Nexus A, hold use until it is planted, then run `away`.
-UserCmd plant_cmd(const GameWorld& w, i32 slot, Vec3 away, bool* selected) {
+// The Covenant carrier: select the seed, run onto the Nexus at `nexus`, hold use until it is planted,
+// then run `away`.
+UserCmd plant_cmd(const GameWorld& w, i32 slot, Vec3 away, bool* selected, Vec3 nexus = kSunderNexus) {
     const PlayerComponent* p = player(w, slot);
     if (!p || !p->alive) return cmd(0.0f);
     const game::MatchPhase phase = w.sunder().phase;
@@ -748,7 +752,7 @@ UserCmd plant_cmd(const GameWorld& w, i32 slot, Vec3 away, bool* selected) {
         return c;
     }
     const Vec3 me = origin_of(w, slot);
-    if (flat_distance(me, kSunderNexus) > 24.0f) return run_to(me, kSunderNexus);
+    if (flat_distance(me, nexus) > 24.0f) return run_to(me, nexus);
     return cmd(0.0f, 0.0f, 0, 0, game::kButtonUse);
 }
 
@@ -1069,6 +1073,228 @@ private:
     const game::ItemTable* items_ = nullptr;
 };
 
+// =====================================================================================================
+// (h) Sunder bots (MVP M5, docs/design/bots.md 7): the Sunder map with a navmesh baked by grimc, the
+//     bot director thinking every tick like sv_frame, scripted humans for what bots must react to.
+// =====================================================================================================
+
+// The Sunder room with two sites (bots need both): Nexus A at +y, Nexus B at -y, a crate between
+// them; the navmesh baked by grimc as content builds do.
+const Vec3 kBotsNexusA(0, 300, 0);
+std::vector<u8> bots_map() {
+    MapBuilder b("replay: bots");
+    b.room(Vec3(-1024, -512, 0), Vec3(1024, 512, 384));
+    const u32 cov_zone = b.model_box(Vec3(-1024, -512, 0), Vec3(-300, 512, 128), grim::gbsp::kContentsBuyZone);
+    const u32 war_zone = b.model_box(Vec3(300, -512, 0), Vec3(1024, 512, 128), grim::gbsp::kContentsBuyZone);
+    const u32 nexus_a = b.model_box(Vec3(-128, 172, 0), Vec3(128, 428, 128), grim::gbsp::kContentsNexus);
+    const u32 nexus_b = b.model_box(Vec3(-128, -428, 0), Vec3(128, -172, 128), grim::gbsp::kContentsNexus);
+    b.world_box(Vec3(-64, -64, 0), Vec3(64, 64, 96));  // a crate in the middle
+    b.entity(K::kv("classname", "func_buyzone") + K::kv("model", K::model(cov_zone)) + K::kv("team", "1"));
+    b.entity(K::kv("classname", "func_buyzone") + K::kv("model", K::model(war_zone)) + K::kv("team", "2"));
+    b.entity(K::kv("classname", "func_nexus") + K::kv("model", K::model(nexus_a)) + K::kv("site", "A"));
+    b.entity(K::kv("classname", "func_nexus") + K::kv("model", K::model(nexus_b)) + K::kv("site", "B"));
+    b.spawn(Vec3(-450, 0, 40), 0.0f, "info_player_covenant");
+    b.spawn(Vec3(-450, 160, 40), 0.0f, "info_player_covenant");
+    b.spawn(Vec3(600, 0, 40), 180.0f, "info_player_warden");
+    b.spawn(Vec3(600, 160, 40), 180.0f, "info_player_warden");
+    const std::vector<u8> bytes = b.build("replay_bots");
+    grim::BspMap map;
+    REQUIRE(map.load(grim::Span<const u8>(bytes.data(), bytes.size()), grim::MemTag::Tools).ok());
+    grimc::NavBakeOptions o;
+    o.agent.enabled = true;
+    o.agent.agent_radius = 24;  // content/game.gdf
+    o.spawn_classes = {"info_player_covenant", "info_player_warden"};
+    const grimc::NavBakeResult r = grimc::bake_navmesh(map, o);
+    REQUIRE(!r.lump.empty());
+    return grimc::gbsp_with_lump(bytes, grim::gbsp::kLumpNavMesh, r.lump);
+}
+
+game::GameWorldConfig bots_config(f32 rift_timer, f32 seal_time, f32 rift_radius) {
+    game::GameWorldConfig cfg = sunder_base_config();
+    cfg.rules.cheats = 1;  // god for the scripted humans until the plant
+    cfg.rules.sunder.rift_timer = rift_timer;
+    cfg.rules.sunder.seal_time = seal_time;
+    cfg.rules.sunder.seal_time_sigil = seal_time;
+    cfg.rules.sunder.rift_radius = rift_radius;
+    return cfg;
+}
+game::GameWorldConfig bots_plant_config() { return bots_config(5.0f, 4.0f, 600.0f); }
+game::GameWorldConfig bots_seal_config() { return bots_config(12.0f, 3.0f, 600.0f); }
+game::GameWorldConfig bots_retake_config() { return bots_config(12.0f, 2.0f, 600.0f); }
+game::GameWorldConfig bots_save_config() { return bots_config(3.0f, 6.0f, 450.0f); }
+
+// Runs Sunder bots like sv_frame: the director's update, then each bot's action and command.
+class BotDriver : public Driver {
+public:
+    void observe(const GameWorld& w) override {
+        planted_ += count_mode(w, game::ModeEventKind::Planted);
+        seal_starts_ += count_mode(w, game::ModeEventKind::SealStart);
+        sealed_ += count_mode(w, game::ModeEventKind::Sealed);
+        for (const GameEvent& e : w.events()) {
+            if (e.type == GameEventType::Mode && e.flags == static_cast<u8>(game::ModeEventKind::RoundEnd) &&
+                round_end_reason_ < 0) {
+                round_end_reason_ = e.iparam;
+                round_winner_ = e.id;
+            }
+            if (e.type == GameEventType::Kill && is_bot(w, w.player_slot(e.other))) ++bot_kills_;
+            if (e.type == GameEventType::Spell && is_bot(w, w.player_slot(e.entity))) ++bot_casts_;
+        }
+        for (u32 slot = 0; slot < game::kMaxPlayers; ++slot) {
+            if (!director_.has_bot(slot)) continue;
+            const game::BotGoal g = director_.bot(slot).goal();
+            if (g == game::BotGoal::Plant) planting_bot_ = true;
+            if (g == game::BotGoal::Seal) sealing_bot_ = true;
+            if (g == game::BotGoal::Save) saving_bot_ = true;
+        }
+    }
+
+protected:
+    void start_bots(GameWorld& w) {
+        defs_.load_builtin(w.items());
+        director_.on_map_loaded(w, defs_);
+    }
+    i32 add_bot(GameWorld& w, const char* name, u8 team) {
+        const i32 slot = w.add_player(name, team, true);
+        REQUIRE(slot >= 0);
+        director_.add_bot(static_cast<u32>(slot), game::BotDifficulty::Normal,
+                          u64{0x9E3779B97F4A7C15} * static_cast<u64>(slot + 1));
+        return slot;
+    }
+    void bot_inputs(GameWorld& w) {
+        director_.update(w);
+        for (u32 slot = 0; slot < game::kMaxPlayers; ++slot) {
+            if (!director_.has_bot(slot)) continue;
+            const game::BotOutput out = director_.think(w, slot);
+            if (out.action != game::PlayerAction::None) w.player_action(slot, out.action, out.action_arg);
+            w.set_player_cmd(slot, out.cmd);
+        }
+    }
+    bool is_bot(const GameWorld& w, i32 slot) const {
+        GRIM_UNUSED(w);
+        return slot >= 0 && director_.has_bot(static_cast<u32>(slot));
+    }
+    bool ended_with(game::RoundEndReason reason, u8 winner) const {
+        return round_end_reason_ == static_cast<i32>(reason) && round_winner_ == winner;
+    }
+
+    game::BotDefs defs_;
+    game::BotDirector director_;
+    u32 planted_ = 0, seal_starts_ = 0, sealed_ = 0, bot_kills_ = 0, bot_casts_ = 0;
+    i32 round_end_reason_ = -1;
+    u32 round_winner_ = 0;
+    bool planting_bot_ = false, sealing_bot_ = false, saving_bot_ = false;
+};
+
+// A Covenant bot alone: it carries the seed onto Nexus A and plants; the Rift erupts.
+class BotPlantDriver final : public BotDriver {
+public:
+    void start(GameWorld& w) override {
+        start_bots(w);
+        REQUIRE(add_bot(w, "carrier", game::kTeamCovenant) == 0);
+    }
+    void inputs(GameWorld& w) override { bot_inputs(w); }
+    void coverage(std::vector<Coverage>& out) const override {
+        out.push_back({"a Sunder bot carries the seed to Nexus A and plants it", planting_bot_ && planted_ == 1,
+                       fmt("plant goal %d, %u plants", planting_bot_ ? 1 : 0, planted_)});
+        out.push_back({"the Rift erupts: the Covenant wins the round",
+                       ended_with(game::RoundEndReason::Eruption, game::kTeamCovenant),
+                       fmt("reason %d, winner %u", round_end_reason_, round_winner_)});
+    }
+};
+
+// Scripted Covenant humans (god until the plant) and Warden bots: the humans plant, then the
+// guards die (`guards_die`: console kills; else they lose god and the bots must kill them).
+class BotPostPlantDriver final : public BotDriver {
+public:
+    BotPostPlantDriver(u32 wardens, bool guard, bool guards_die, bool save = false)
+        : wardens_(wardens), guard_(guard), guards_die_(guards_die), save_(save) {}
+    void start(GameWorld& w) override {
+        start_bots(w);
+        REQUIRE(w.add_player("planter", game::kTeamCovenant, false) == 0);
+        planter_.slot = 0;
+        if (guard_) {
+            REQUIRE(w.add_player("guard", game::kTeamCovenant, false) == 1);
+            guardian_.slot = 1;
+        }
+        for (u32 i = 0; i < wardens_; ++i) add_bot(w, i == 0 ? "warden" : "warden2", game::kTeamWardens);
+    }
+    void inputs(GameWorld& w) override {
+        const game::SunderState& s = w.sunder();
+        if (w.tick() == 0) {
+            w.set_player_cheats(0, game::kEntGod);
+            if (guard_) w.set_player_cheats(1, game::kEntGod);
+        }
+        if (s.phase == game::MatchPhase::RiftPlanted && !after_plant_) {
+            after_plant_ = true;
+            for (const i32 slot : {planter_.slot, guardian_.slot}) {
+                if (slot < 0) continue;
+                if (guards_die_) {
+                    w.kill_player(static_cast<u32>(slot));
+                } else {
+                    w.set_player_cheats(static_cast<u32>(slot), 0);
+                }
+            }
+        }
+        // After the plant the planter stays near the site (the bots must find it there).
+        planter_.send(w, plant_cmd(w, 0, Vec3(-320, 440, 0), &selected_, kBotsNexusA));
+        if (guard_) {
+            const Vec3 post(-200, 380, 0);
+            const Vec3 me = origin_of(w, 1);
+            const bool live = s.phase == game::MatchPhase::Live || s.phase == game::MatchPhase::RiftPlanted;
+            guardian_.send(w, live && flat_distance(me, post) > 24.0f ? run_to(me, post) : cmd(0.0f));
+        }
+        bot_inputs(w);
+    }
+    void observe(const GameWorld& w) override {
+        BotDriver::observe(w);
+        if (w.sunder().phase == game::MatchPhase::RoundEnd && !round_over_) {
+            round_over_ = true;
+            for (u32 slot = 0; slot < game::kMaxPlayers; ++slot) {
+                const PlayerComponent* p = w.player(slot);
+                if (p && director_.has_bot(slot) && p->alive) ++wardens_alive_;
+            }
+        }
+    }
+    void coverage(std::vector<Coverage>& out) const override {
+        out.push_back({"the scripted Covenant plants (bots shoot at god-mode humans)", planted_ == 1 && bot_casts_ > 0,
+                       fmt("%u plants, %u bot casts", planted_, bot_casts_)});
+        if (!guards_die_) {
+            out.push_back({"the Warden bots retake: they kill the Covenant guarding the Rift", bot_kills_ >= 2,
+                           fmt("%u bot kills", bot_kills_)});
+        }
+        if (saving_expected()) {
+            out.push_back({"too late to Seal: the Warden bot saves instead", saving_bot_ && seal_starts_ == 0,
+                           fmt("save goal %d, %u Seal starts", saving_bot_ ? 1 : 0, seal_starts_)});
+            out.push_back(
+                {"the Rift erupts and the saving bot survives outside the blast",
+                 ended_with(game::RoundEndReason::Eruption, game::kTeamCovenant) && wardens_alive_ == 1,
+                 fmt("reason %d, winner %u, wardens alive %u", round_end_reason_, round_winner_, wardens_alive_)});
+            return;
+        }
+        out.push_back({"a Warden bot Seals the Rift: the Wardens win by the Seal",
+                       sealing_bot_ && sealed_ == 1 && ended_with(game::RoundEndReason::Seal, game::kTeamWardens),
+                       fmt("seal goal %d, %u seals, reason %d, winner %u", sealing_bot_ ? 1 : 0, sealed_,
+                           round_end_reason_, round_winner_)});
+    }
+
+private:
+    bool saving_expected() const { return wardens_ == 1 && !guard_ && guards_die_ && save_; }
+
+    u32 wardens_ = 1;
+    bool guard_ = false;
+    bool guards_die_ = true;
+    bool save_ = false;
+    Pad planter_, guardian_;
+    bool selected_ = false;
+    bool after_plant_ = false;
+    bool round_over_ = false;
+    u32 wardens_alive_ = 0;
+};
+
+std::unique_ptr<Driver> make_bot_seal() { return std::make_unique<BotPostPlantDriver>(1, false, true); }
+std::unique_ptr<Driver> make_bot_retake() { return std::make_unique<BotPostPlantDriver>(2, true, false); }
+std::unique_ptr<Driver> make_bot_save() { return std::make_unique<BotPostPlantDriver>(1, false, true, true); }
+
 template <typename T>
 std::unique_ptr<Driver> make() {
     return std::make_unique<T>();
@@ -1125,6 +1351,18 @@ const std::vector<Scenario>& scenarios() {
              "every held item of items.gdf given and cast at dummies: hitscan, projectiles, bursts, cones, draws, "
              "melee",
              880, arsenal_map, make<ArsenalDriver>, arsenal_config, arsenal_spell_defs},
+            {"bots_plant", "replay_bots",
+             "Sunder bot (M5): a Covenant bot alone carries the seed onto Nexus A, plants, the Rift erupts", 760,
+             bots_map, make<BotPlantDriver>, bots_plant_config},
+            {"bots_seal", "replay_bots",
+             "Sunder bot (M5): a Warden bot fights a god-mode planter, then walks to the planted Rift and Seals", 960,
+             bots_map, make_bot_seal, bots_seal_config},
+            {"bots_retake", "replay_bots",
+             "Sunder bots (M5): two Warden bots retake a planted Nexus from two Covenant players, then Seal", 960,
+             bots_map, make_bot_retake, bots_retake_config},
+            {"bots_save", "replay_bots",
+             "Sunder bot (M5): too late to Seal, a Warden bot saves (runs, no fight) and survives the eruption", 800,
+             bots_map, make_bot_save, bots_save_config},
         };
         scripted_scenarios_append(all);
         return all;

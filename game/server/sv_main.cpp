@@ -7,6 +7,7 @@
 #include "engine/core/string_util.h"
 #include "engine/core/time.h"
 #include "engine/fs/fs.h"
+#include "game/server/bot_director.h"
 #include "game/server/sv_cvars.h"
 #include "game/server/sv_movevars.h"
 #include "game/server/sv_spell.h"
@@ -18,6 +19,8 @@ namespace {
 
 struct BotSlot {
     bool active = false;
+    bool sunder = false;  // run by the BotDirector (behaviour "sunder"), not `brain`
+    BotDifficulty difficulty = BotDifficulty::Normal;
     BotBrain brain;
     grim::FixedString<32> behavior;   // effective behavior on this map ("wander" when the route is missing)
     grim::FixedString<32> requested;  // behavior asked for by bot_add: kept across map changes
@@ -33,6 +36,8 @@ struct ServerState {
     bool have_materials = false;
     RouteSet routes;
     BotSlot bots[kMaxPlayers];
+    BotDirector* director = nullptr;  // the Sunder bots (bot_director.h)
+    BotDefs bot_defs;                 // defs/bots.gdf
     DemoRecorder* recorder = nullptr;
     ServerNetHook* hook = nullptr;
     ServerTiming timing;
@@ -102,14 +107,28 @@ u32 collect_players(PlayerRecord* out) {
     return n;
 }
 
-void configure_bot(u32 slot, std::string_view behavior) {
+void configure_bot(u32 slot, std::string_view behavior, BotDifficulty difficulty) {
     ServerState& s = state();
     BotSlot& b = s.bots[slot];
     b.active = true;
+    b.sunder = false;
+    b.difficulty = difficulty;
     b.brain = BotBrain();
     b.behavior.assign(behavior);
     b.requested.assign(behavior);
+    s.director->remove_bot(slot);
     const u64 seed = s.world ? s.world->rng_seed() ^ (0x9E3779B97F4A7C15ull * (slot + 1)) : slot;
+    if (behavior == "sunder") {
+        if (s.world && s.world->nav().loaded() && game_rules_sunder(s.world->rules())) {
+            b.sunder = true;
+            s.director->add_bot(slot, difficulty, seed);
+            return;
+        }
+        grim::log_warn("server: sunder bots need a Sunder map with a navmesh; the bot wanders");
+        b.brain.set_wander(seed);
+        b.behavior.assign("wander");
+        return;
+    }
     if (behavior == "idle") {
         b.brain.set_idle();
         return;
@@ -134,6 +153,28 @@ void configure_bot(u32 slot, std::string_view behavior) {
 
 }  // namespace
 
+namespace {
+
+// defs/bots.gdf through the VFS, else the built-in values.
+void load_bot_defs() {
+    ServerState& s = state();
+    s.bot_defs.load_builtin(s.items);
+    if (!grim::fs_exists("defs/bots.gdf")) return;
+    grim::Result<grim::Blob> text = grim::fs_read_text("defs/bots.gdf", grim::MemTag::Temp);
+    if (!text) return;
+    if (grim::Status st = s.bot_defs.load(text->text(), "defs/bots.gdf", s.items); !st) {
+        grim::log_warn("server: %s; built-in bot definitions", st.error().message);
+        s.bot_defs.load_builtin(s.items);
+    }
+}
+
+BotDifficulty difficulty_of(i32 level) {
+    const i32 v = level < 0 ? bot_difficulty.i() : level;
+    return static_cast<BotDifficulty>(v < 0 ? 0 : (v > 2 ? 2 : v));
+}
+
+}  // namespace
+
 // ---- Init ------------------------------------------------------------------------------------------
 
 bool sv_init(const ServerConfig& config) {
@@ -145,6 +186,7 @@ bool sv_init(const ServerConfig& config) {
     sv_sunder_init();  // MVP M3: the "sunder" GameSystem (game/server/sv_sunder.h)
     s.config = config;
     s.initialized = true;
+    if (!s.director) s.director = grim::mem_new<BotDirector>(grim::MemTag::Game);
     if (grim::fs_exists("defs/items.gdf")) {
         grim::Result<grim::Blob> text = grim::fs_read_text("defs/items.gdf", grim::MemTag::Temp);
         if (text) {
@@ -188,6 +230,10 @@ void sv_shutdown() {
         s.recorder = nullptr;
     }
     for (BotSlot& b : s.bots) b.active = false;
+    if (s.director) {
+        grim::mem_delete(s.director);
+        s.director = nullptr;
+    }
     s.routes.clear();
     s.hook = nullptr;
     s.initialized = false;
@@ -245,7 +291,8 @@ grim::Status sv_reload_definitions() {
     if (!sv_spells_reload(*s.world, text->text(), "defs/items.gdf")) {
         return grim::make_error(grim::ErrorCode::Corrupt, "spell definitions: see the log");
     }
-    grim::log_info("reload_defs: %u items reloaded (item hash %016llx)", s.items.count(),
+    load_bot_defs();
+    grim::log_info("reload_defs: %u items and defs/bots.gdf reloaded (item hash %016llx)", s.items.count(),
                    static_cast<unsigned long long>(s.items.sim_hash()));
     return {};
 }
@@ -263,9 +310,13 @@ grim::Status sv_map(std::string_view name) {
     PlayerRecord players[kMaxPlayers];
     const u32 n = collect_players(players);
     grim::FixedString<32> behaviors[kMaxPlayers];
+    BotDifficulty difficulties[kMaxPlayers] = {};
     // The requested behavior, not the effective one: a route bot that wandered on
     // a map without its route takes the route again where it exists.
-    for (u32 i = 0; i < n; ++i) behaviors[i] = s.bots[players[i].slot].requested;
+    for (u32 i = 0; i < n; ++i) {
+        behaviors[i] = s.bots[players[i].slot].requested;
+        difficulties[i] = s.bots[players[i].slot].difficulty;
+    }
     sv_stop_record();
     if (s.world && s.world->loaded() && s.hook) s.hook->on_map_unloading(*s.world);
     if (!s.world) s.world = grim::mem_new<GameWorld>(grim::MemTag::Game);
@@ -276,11 +327,13 @@ grim::Status sv_map(std::string_view name) {
         return st;
     }
     load_routes(name);
+    load_bot_defs();
+    s.director->on_map_loaded(*s.world, s.bot_defs);
     s.movevars_modified = sv_movevars_modified_count();
     s.rules_modified = rules_modified_count();
     for (u32 i = 0; i < n; ++i) {
         if (!players[i].bot) continue;
-        sv_add_bot(players[i].name.view(), behaviors[i].view(), players[i].team);
+        sv_add_bot(players[i].name.view(), behaviors[i].view(), players[i].team, static_cast<i32>(difficulties[i]));
     }
     sv_reset_timing();
     grim::log_info("map: %.*s ready in %.1f ms", static_cast<int>(name.size()), name.data(),
@@ -296,11 +349,19 @@ grim::Status sv_restart() {
     const u32 n = collect_players(players);
     if (s.hook) s.hook->on_map_unloading(*s.world);
     GRIM_TRY(s.world->restart(sv_world_config()));
+    s.director->on_map_loaded(*s.world, s.bot_defs);
     s.movevars_modified = sv_movevars_modified_count();
     s.rules_modified = rules_modified_count();
     for (u32 i = 0; i < n; ++i) {
         s.world->add_player(players[i].name.view(), players[i].team, players[i].bot, players[i].slot);
-        if (players[i].bot && s.bots[players[i].slot].active) s.bots[players[i].slot].brain.restart();
+        BotSlot& b = s.bots[players[i].slot];
+        if (!players[i].bot || !b.active) continue;
+        if (b.sunder) {
+            const u64 seed = s.world->rng_seed() ^ (0x9E3779B97F4A7C15ull * (players[i].slot + 1u));
+            s.director->add_bot(players[i].slot, b.difficulty, seed);
+        } else {
+            b.brain.restart();
+        }
     }
     sv_reset_timing();
     if (s.hook) s.hook->on_map_loaded(*s.world);
@@ -323,15 +384,32 @@ void sv_frame() {
     const f64 t0 = grim::time_seconds();
     if (s.hook) s.hook->before_tick(w);
     if (sv_bots_auto()) sv_bots_balance();  // after joins and leaves, before the brains think
+    s.director->update(w);
     for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
         BotSlot& b = s.bots[slot];
         if (!b.active) continue;
         const PlayerComponent* p = w.player(slot);
         if (!p || !p->bot) {
             b.active = false;
+            s.director->remove_bot(slot);
             continue;
         }
-        w.set_player_cmd(slot, b.brain.think(w, slot));
+        if (!b.sunder) {
+            w.set_player_cmd(slot, b.brain.think(w, slot));
+            continue;
+        }
+        const BotOutput out = s.director->think(w, slot);
+        if (out.action != PlayerAction::None) w.player_action(slot, out.action, out.action_arg);
+        w.set_player_cmd(slot, out.cmd);
+        if ((bot_debug.i() == static_cast<i32>(slot) || bot_debug.i() == kBotDebugAll) && w.tick() % 32 == 0) {
+            char line[384];
+            s.director->bot(slot).describe(line, sizeof(line));
+            grim::log_info("bot_debug %s%s t%u: pos (%.3f %.3f %.3f) speed %.0f cmd f%d s%d b%x | %s", p->name.c_str(),
+                           p->alive ? "" : " (dead)", w.tick(), static_cast<double>(p->pm.origin.x),
+                           static_cast<double>(p->pm.origin.y), static_cast<double>(p->pm.origin.z),
+                           static_cast<double>(grim::length2d(p->pm.velocity)), out.cmd.forward, out.cmd.side,
+                           out.cmd.buttons, line);
+        }
     }
     const u32 mv = sv_movevars_modified_count();
     if (mv != s.movevars_modified) {
@@ -366,7 +444,7 @@ ServerNetHook* sv_net_hook() { return state().hook; }
 
 // ---- Players and bots ----------------------------------------------------------------------------------
 
-i32 sv_add_bot(std::string_view name, std::string_view behavior, u8 team) {
+i32 sv_add_bot(std::string_view name, std::string_view behavior, u8 team, i32 difficulty) {
     ServerState& s = state();
     if (!sv_running()) {
         grim::log_warn("bot_add: no map running");
@@ -386,9 +464,11 @@ i32 sv_add_bot(std::string_view name, std::string_view behavior, u8 team) {
         grim::log_warn("bot_add: no free player slot");
         return -1;
     }
-    configure_bot(static_cast<u32>(slot), behavior);
-    grim::log_info("bot_add: '%s' in slot %d (%s)", s.world->player(static_cast<u32>(slot))->name.c_str(), slot,
-                   s.bots[slot].behavior.c_str());
+    const BotDifficulty skill = difficulty_of(difficulty);
+    configure_bot(static_cast<u32>(slot), behavior, skill);
+    grim::log_info("bot_add: '%s' in slot %d (%s%s%s)", s.world->player(static_cast<u32>(slot))->name.c_str(), slot,
+                   s.bots[slot].behavior.c_str(), s.bots[slot].sunder ? ", " : "",
+                   s.bots[slot].sunder ? bot_difficulty_name(skill) : "");
     return slot;
 }
 
@@ -396,17 +476,22 @@ bool sv_remove_player(u32 slot) {
     ServerState& s = state();
     if (!sv_running() || slot >= kMaxPlayers) return false;
     s.bots[slot].active = false;
+    s.director->remove_bot(slot);
     return s.world->remove_player(slot);
 }
 
-std::string_view sv_default_bot_behavior() { return "wander"; }
+std::string_view sv_default_bot_behavior() {
+    const GameWorld* w = sv_world();
+    return w && w->nav().loaded() && game_rules_sunder(w->rules()) ? "sunder" : "wander";
+}
+
+const BotDirector* sv_bot_director() { return state().director; }
 
 std::string_view sv_next_bot_name() {
-    // Placeholder names until defs/bots.gdf (M5); the first one no player uses.
-    static constexpr const char* kNames[] = {"Ash",    "Briar", "Cinder", "Dusk",    "Ember", "Flint", "Gale",
-                                             "Hollow", "Iris",  "Jinx",   "Kestrel", "Lark",  "Moss",  "Nettle"};
+    // The first defs/bots.gdf name no player uses.
     ServerState& s = state();
-    for (const char* name : kNames) {
+    for (u32 i = 0; i < s.bot_defs.name_count(); ++i) {
+        const std::string_view name = s.bot_defs.name(i);
         bool used = false;
         for (u32 slot = 0; slot < kMaxPlayers && s.world && !used; ++slot) {
             const PlayerComponent* p = s.world->player(slot);

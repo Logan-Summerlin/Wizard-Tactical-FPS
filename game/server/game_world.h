@@ -46,6 +46,7 @@
 #include "engine/core/fixed_string.h"
 #include "engine/core/log.h"
 #include "engine/core/rng.h"
+#include "engine/nav/nav_mesh.h"
 #include "game/shared/buy_menu.h"
 #include "game/shared/config_strings.h"
 #include "game/shared/damage.h"
@@ -394,6 +395,8 @@ public:
     const grim::BspMap& bsp() const { return bsp_; }
     const grim::EntityList& map_entities() const { return map_entities_; }
     const grim::CollisionWorld& collision() const { return collision_; }
+    // The map's navmesh (not loaded() when the map has none): bot and minion paths (docs/design/nav.md).
+    const grim::NavMesh& nav() const { return nav_; }
     grim::CollisionWorld& collision() { return collision_; }
     const ItemTable& items() const { return *items_; }
     grim::Span<const u8> brush_surfaces() const { return brush_surfaces_.span(); }
@@ -606,6 +609,7 @@ private:
 
     // Map.
     grim::BspMap bsp_;
+    grim::NavMesh nav_;
     grim::EntityList map_entities_;
     grim::CollisionWorld collision_;
     grim::Array<u8> brush_surfaces_;

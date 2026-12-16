@@ -1,0 +1,67 @@
+// bots.gdf -- the Sunder bots' skill levels, names and buy lists
+// (docs/design/bots.md 5, MVP_PLAN 5.2). game/server/bot_defs.cpp reads it
+// when a map loads and on `reload_defs`; a missing or broken file falls back
+// to the same values built in. Difficulty changes reaction and aim, never
+// what a bot knows.
+
+// Skill levels: bot_difficulty 0 = easy, 1 = normal, 2 = hard.
+//   reaction     seconds from first sight to the first cast
+//   aim_error    degrees (cone) of the aim error at the first cast; it settles with tracking
+//   turn_rate    degrees per second the aim turns toward a target
+//   overshoot    share of a flick that overshoots before settling
+//   head_chance  share of engagements aimed at the head
+//   stop_chance  share of casts made after stopping (counter-strafing)
+//   utility      utilities the level throws (MVP M6)
+skill easy {
+    reaction    0.45
+    aim_error   6
+    turn_rate   200
+    overshoot   0.35
+    head_chance 0
+    stop_chance 0
+    utility     [ fog_scroll ]
+}
+
+skill normal {
+    reaction    0.30
+    aim_error   3.5
+    turn_rate   320
+    overshoot   0.2
+    head_chance 0.3
+    stop_chance 0.5
+    utility     [ fog_scroll sunburst_rune dragonfire_flask thunder_rune ]
+}
+
+skill hard {
+    reaction    0.20
+    aim_error   2
+    turn_rate   480
+    overshoot   0.1
+    head_chance 0.7
+    stop_chance 1
+    utility     [ fog_scroll sunburst_rune dragonfire_flask thunder_rune ]
+}
+
+// Names given to bots that join without one (bot_fill, mp_bots).
+names [ Ash Briar Cinder Dusk Ember Flint Gale Hollow Iris Jinx Kestrel Lark Moss Nettle Onyx Pike ]
+
+// What a bot buys, per side, in order of preference within each list.
+//   primary   a full buy: the first one the bot can afford
+//   force     a forced buy (the team is short of gold but must fight)
+//   armour    after the primary
+//   utility   with what is left (MVP M6)
+//   sigil     Wardens with gold to spare
+buy covenant {
+    primary [ stormcaller_staff fireball_staff hunters_longbow frostshard_staff hellfire_censer ]
+    force   [ frostshard_staff hellfire_censer thunder_rod ]
+    armour  [ ward_hood ward ]
+    utility [ fog_scroll sunburst_rune thunder_rune dragonfire_flask ]
+}
+
+buy wardens {
+    primary [ arcane_lancet fireball_staff hunters_longbow frostshard_staff gale_staff ]
+    force   [ frostshard_staff gale_staff thunder_rod ]
+    armour  [ ward_hood ward ]
+    utility [ fog_scroll sunburst_rune dragonfire_flask thunder_rune ]
+    sigil   [ sealing_sigil ]
+}

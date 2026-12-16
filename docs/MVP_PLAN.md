@@ -533,22 +533,39 @@ checked. Not verified: Windows (D3D11) and a real monitor's display modes.
 
 ### M5 — Navigation and bots v1 (XL)
 
-* `engine/nav` (general form: walkable surfaces, agent sizes; nothing about
+Implementation: [nav.md](design/nav.md) (engine/nav, the bake) and
+[bots.md](design/bots.md) (`game/server/bot_*`).
+
+* ✅ `engine/nav` (general form: walkable surfaces, agent sizes; nothing about
   bots or sites), Recast and Detour from vcpkg with a `tp_*` target and
   `arch_rules.json` entry; `grimc` bakes a navmesh lump with agent size and
-  slope from the project manifest. Fuzz target for the lump loader.
-* `grimc validate` reads its budgets and spawn classes from the project
-  (Phase 2 rule-3 item).
-* Game-side annotation step: reads `info_nav_hint` entities and the navmesh,
-  builds the bot tables (holds, plant spots, chokes, lineups).
-* Bots v1: everything in §5 except utility use; Easy, Normal and Hard.
-* `bot_fill`/`mp_bots` style commands so the server fills both teams to five;
+  slope from the project manifest. Fuzz target for the lump loader. The agent
+  radius is 24 (the hull's half diagonal), so paths keep a hull clear of
+  corners.
+* ✅ `grimc validate` reads its budgets and spawn classes from the project
+  (Phase 2 rule-3 item): `budget <id>` blocks in `game.gdf`, schema roles
+  `spawn_point` and `nav_blocker`.
+* ✅ Game-side annotation step: reads `info_nav_hint` entities and the navmesh,
+  builds the bot tables (holds, plant spots, chokes, stage and entry points;
+  `bot_annotations hints` prints the derived points as hint entities).
+  Utility lineups come with M6.
+* ✅ Bots v1: everything in §5 except utility use; Easy, Normal and Hard
+  (`content/defs/bots.gdf`). A human Warden counts as a holder (§5.4).
+* ✅ `bot_fill`/`mp_bots` style commands so the server fills both teams to five;
   bots take the human's place when the human leaves a slot.
-* Headless bot matches in nightly CI (§5.5).
+* ✅ Headless bot matches in nightly CI (§5.5): `tools/ci/bot_matches.py`,
+  `dev.py test-bots`, the `nightly-bots` job. Unit tests per layer
+  (`tests/unit/bots`) and four replay scenarios with bots (plant, Seal,
+  retake, save).
 
 **Exit:** ten bots finish 20 headless MR12 matches without a failure in §5.5;
 a human at Normal difficulty has fun but does not win every round (judged
-by the playtester).
+by the playtester). **Met** for the headless part on this container (GCC 13):
+20 Normal matches and 6 Hard-vs-Easy matches from seed 1000 with no failure
+(no crash, no stuck bot, no still round, no economy anomaly, every match
+ended, two recorded demos re-simulated identically), the Covenant winning
+41.7% of the rounds and Hard bots 83.9% against Easy; a second run from seed
+5000 (20 + 10 matches) passed with 39.5% and 88.4%. The playtester's judgement is still to come.
 
 ### M6 — Utilities (M)
 

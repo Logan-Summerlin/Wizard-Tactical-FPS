@@ -298,7 +298,7 @@ budget small {
     const Result<ProjectManifest> shipped = project_manifest_parse(ss.str(), "content/game.gdf");
     REQUIRE(shipped.ok());
     CHECK(shipped->nav.enabled);
-    CHECK(shipped->nav.agent_radius == 16);
+    CHECK(shipped->nav.agent_radius == 24);
     CHECK(shipped->nav.agent_height == 72);
     CHECK(shipped->budget.defined);
 }
