@@ -160,7 +160,7 @@ EntityHandle GameWorld::spawn_dropped_item(u16 item_id, Vec3 origin, Vec3 veloci
     if (!h) return kNullEntity;
     DroppedItemComponent* d = dropped_.add(h.index());
     if (!d) {
-        grim::log_warn("game: dropped item pool full (%u); item removed", kMaxDroppedItems);
+        game_log(*this, grim::LogLevel::Warn, "game: dropped item pool full (%u); item removed", kMaxDroppedItems);
         free_entity(h);
         return kNullEntity;
     }

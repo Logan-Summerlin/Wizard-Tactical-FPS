@@ -447,7 +447,7 @@ void spawn_projectile(SpellWorld& sw, EntityHandle caster, const ItemSpellDef& d
     if (!ph) return;
     ProjectileComponent* pc = w.projectiles().add(ph.index());
     if (!pc) {
-        grim::log_warn("spells: projectile pool full (%u), cast dropped", kMaxProjectiles);
+        game_log(w, grim::LogLevel::Warn, "spells: projectile pool full (%u), cast dropped", kMaxProjectiles);
         w.free_entity(ph);
         return;
     }

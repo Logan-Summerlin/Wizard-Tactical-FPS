@@ -44,6 +44,7 @@
 #include "engine/core/array.h"
 #include "engine/core/fixed_array.h"
 #include "engine/core/fixed_string.h"
+#include "engine/core/log.h"
 #include "engine/core/rng.h"
 #include "game/shared/config_strings.h"
 #include "game/shared/damage.h"
@@ -645,5 +646,15 @@ private:
 
     u16 intern_name(std::string_view name);
 };
+
+// ---- Game log ---------------------------------------------------------------------------------
+// A log line about the simulation, prefixed with where in the match it
+// happened: "[tick 669 0:10.45] ..." (the tick being simulated and the world
+// time m:ss.cc), plus " r3" in a Sunder round, so a server log shows how far
+// a match got. For lines about loading and the console, use grim::log_*.
+// Formats into stack buffers (no allocation); nothing when `level` is off.
+void game_log(const GameWorld& w, grim::LogLevel level, const char* fmt, ...) GRIM_PRINTF_FMT(3, 4);
+// The prefix alone ("[tick 669 0:10.45 r3]", without a trailing space).
+void game_log_prefix(const GameWorld& w, char* out, usize capacity);
 
 }  // namespace game

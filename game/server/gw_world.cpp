@@ -1,6 +1,7 @@
 // GameWorld: life cycle, inputs, the tick, names, entities, events, state
 // hashing and replication helpers (docs/design/game.md 5).
 #include <cmath>
+#include <cstdarg>
 #include <cstddef>
 #include <cstring>
 
@@ -614,6 +615,33 @@ u64 GameWorld::state_hash() const {
     s.pod(config_strings_.hash());
     if (game_rules_sunder(rules_)) s.pod(sunder_);
     return s.h.digest();
+}
+
+// ---- Game log ---------------------------------------------------------------------------------
+
+void game_log_prefix(const GameWorld& w, char* out, usize capacity) {
+    const u32 hundredths = static_cast<u32>(w.time() * 100.0 + 0.5);
+    const u32 minutes = hundredths / 6000u;
+    const u32 rest = hundredths % 6000u;
+    const u16 round = game_rules_sunder(w.rules()) ? w.sunder().round_number : u16{0};
+    if (round) {
+        grim::str_format(out, capacity, "[tick %u %u:%02u.%02u r%u]", w.tick(), minutes, rest / 100u, rest % 100u,
+                         round);
+    } else {
+        grim::str_format(out, capacity, "[tick %u %u:%02u.%02u]", w.tick(), minutes, rest / 100u, rest % 100u);
+    }
+}
+
+void game_log(const GameWorld& w, grim::LogLevel level, const char* fmt, ...) {
+    if (!grim::log_enabled(level)) return;
+    char prefix[64];
+    game_log_prefix(w, prefix, sizeof(prefix));
+    char message[1024];
+    va_list args;
+    va_start(args, fmt);
+    grim::str_formatv(message, sizeof(message), fmt, args);
+    va_end(args);
+    grim::log_write(level, "%s %s", prefix, message);
 }
 
 }  // namespace game

@@ -220,7 +220,6 @@ i32 BotBrain::join_waypoint(const GameWorld& world, const PlayerComponent& p) co
 }
 
 UserCmd BotBrain::think_route(const GameWorld& world, u32 slot, const PlayerComponent& p) {
-    GRIM_UNUSED(slot);
     const u32 tick = world.tick();
     if (finished_) {
         jump_was_held_ = false;
@@ -249,8 +248,10 @@ UserCmd BotBrain::think_route(const GameWorld& world, u32 slot, const PlayerComp
         }
         if (!reached && tick - last_progress_tick_ >= kSkipTicks) {
             ++stats_.skipped_waypoints;
-            grim::log_warn("bot: no progress toward waypoint %u of route '%s' for %u ticks, skipping it", waypoint_,
-                           route_.name.c_str(), kSkipTicks);
+            game_log(world, grim::LogLevel::Warn,
+                     "bot: slot %u: no progress toward waypoint %u of route '%s' for %u "
+                     "ticks, skipping it",
+                     slot, waypoint_, route_.name.c_str(), kSkipTicks);
             reached = true;
         } else if (reached) {
             ++stats_.waypoints_reached;

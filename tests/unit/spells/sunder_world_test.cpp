@@ -222,6 +222,9 @@ TEST_CASE("sunder world: the match starts after the countdown with kits, gold an
     sim.until(MatchPhase::FreezeTime);
     CHECK(sim.s().round_number == 1);
     CHECK(sim.s().match_started == 1);
+    char prefix[64];
+    game_log_prefix(*sim.w, prefix, sizeof(prefix));
+    CHECK(std::string(prefix).ends_with(" r1]"));  // game log lines name the round
     CHECK(sim.count(ModeEventKind::MatchStart) == 1);
     for (u32 slot = 0; slot < 4; ++slot) {
         INFO(slot);

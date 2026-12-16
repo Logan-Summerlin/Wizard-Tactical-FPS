@@ -115,8 +115,7 @@ void complete_plant(GameWorld& w, u32 slot) {
         ev->iparam = static_cast<i32>(static_cast<u8>(s.rift_site));
         ev->position = at;
     }
-    grim::log_info("sunder: the Rift Seed is planted at Nexus %c (round %u, tick %u)", s.rift_site, s.round_number,
-                   w.tick());
+    game_log(w, grim::LogLevel::Info, "sunder: the Rift Seed is planted at Nexus %c", s.rift_site);
 }
 
 // The seed back to a safe place (sunder-rules.md 4.4).

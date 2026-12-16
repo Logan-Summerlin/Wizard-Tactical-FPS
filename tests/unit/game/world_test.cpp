@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <cstring>
+#include <string>
 
 #include "game/server/game_system.h"
 #include "game/shared/demo.h"
@@ -463,6 +464,26 @@ TEST_CASE("world: setpos and setang (cheats) move and turn a living player") {
 
     REQUIRE(w->kill_player(0));
     CHECK_FALSE(w->set_player_pose(0, kPoseAll, up, grim::Angles()));  // dead
+}
+
+TEST_CASE("world: game log lines carry the tick and the world time") {
+    const SandboxMap m = build_sandbox();
+    auto w = gtest::make_world(m.bytes);
+    char prefix[64];
+    game_log_prefix(*w, prefix, sizeof(prefix));
+    CHECK(std::string(prefix) == "[tick 0 0:00.00]");
+    for (u32 t = 0; t < 64 * 75 + 29; ++t) w->run_tick();  // 75.45 s
+    game_log_prefix(*w, prefix, sizeof(prefix));
+    CHECK(std::string(prefix) == "[tick 4829 1:15.45]");
+
+    struct Capture {
+        std::string line;
+        static void sink(grim::LogLevel, const char* line, void* user) { static_cast<Capture*>(user)->line = line; }
+    } cap;
+    REQUIRE(grim::log_add_sink(&Capture::sink, &cap));
+    game_log(*w, grim::LogLevel::Info, "sunder: round %u to the %s", 3u, "wardens");
+    grim::log_remove_sink(&Capture::sink, &cap);
+    CHECK(cap.line.find("[tick 4829 1:15.45] sunder: round 3 to the wardens") != std::string::npos);
 }
 
 TEST_CASE("world: GameSystem hooks run in order with deterministic registration") {

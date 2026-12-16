@@ -169,6 +169,11 @@ reliable update per client.
   with the same hash are in the same state.
 * `GameSystem::on_map_load` runs after the map spawned and after every
   restart; `on_map_unload` before unload/restart.
+* `game_log(world, level, fmt, ...)` writes a log line about the
+  simulation with the world's time in front: `[tick 4829 1:15.45] ...`, plus
+  ` r3` inside a Sunder round (`game_log_prefix` builds the prefix). Server
+  game code logs through it, so a line in a server log can be matched to a
+  demo or replay tick.
 
 ### 5.2 Settings
 
