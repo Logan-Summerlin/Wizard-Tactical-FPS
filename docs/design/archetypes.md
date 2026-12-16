@@ -336,7 +336,9 @@ arc (the `Guard` status of [spell-list-v1.md §9](spell-list-v1.md#9-gaps-found-
 
 The Wizard and the Warlock are playable; the other four archetypes stay
 paper designs (their keys parse and are ignored). The rules above hold
-except where this section says otherwise.
+except where this section says otherwise. As in the item and spell
+definitions, an `archetype` or `signature` block whose name is missing or
+longer than 31 characters is ignored with a warning.
 
 | Part | Code |
 |---|---|

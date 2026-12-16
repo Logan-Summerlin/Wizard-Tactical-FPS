@@ -112,6 +112,9 @@ constexpr std::string_view kLaterKeys[] = {"fantasy",
                                            "limit_cvar",
                                            "change_window"};
 
+// Archetype and signature names are keys (FixedString<32>): never empty, never truncated.
+bool valid_name(std::string_view name) { return !name.empty() && name.size() < 32; }
+
 bool later_key(std::string_view key) {
     for (const std::string_view k : kLaterKeys) {
         if (k == key) return true;
@@ -252,6 +255,10 @@ void ArchetypeTable::parse_passive(const grim::GdfNode& node, const char* source
 }
 
 void ArchetypeTable::parse_archetype(const grim::GdfNode& node, const char* source) {
+    if (!valid_name(node.value(0))) {
+        warn(source, node.line, "archetype name missing or longer than 31 characters, ignored");
+        return;
+    }
     if (count_ >= kMaxArchetypes) {
         warn(source, node.line, "more than %u archetypes", kMaxArchetypes);
         return;
@@ -279,6 +286,10 @@ void ArchetypeTable::parse_archetype(const grim::GdfNode& node, const char* sour
 }
 
 void ArchetypeTable::parse_signature(const grim::GdfNode& node, const char* source) {
+    if (!valid_name(node.value(0))) {
+        warn(source, node.line, "signature name missing or longer than 31 characters, ignored");
+        return;
+    }
     if (signature_count_ >= kMaxSignatures) {
         warn(source, node.line, "more than %u signatures", kMaxSignatures);
         return;

@@ -153,6 +153,25 @@ TEST_CASE("archetypes: the file parses; the built-in table equals its playable p
     CHECK(hex->refund_on_kill);
 }
 
+TEST_CASE("archetypes: a block without a valid name is ignored (fuzz regression)") {
+    // A nameless archetype broke the table's "every archetype has a name"
+    // rule, and a nameless signature was the one an archetype without a
+    // signature key resolved to.
+    ArchetypeTable t;
+    REQUIRE(t.load_gdf("archetype {\n}\n"
+                       "archetype a_name_of_thirty_two_characters_ {\n}\n"
+                       "signature {\n delivery projectile\n}\n"
+                       "archetype plain {\n}\n",
+                       "t.gdf")
+                .ok());
+    CHECK(t.warnings() == 3);
+    REQUIRE(t.count() == 1);
+    CHECK(t.at(0).name.view() == "plain");
+    CHECK(t.signature_count() == 0);
+    CHECK(t.signature_of(0) == nullptr);
+    CHECK_FALSE(t.at(0).playable);
+}
+
 TEST_CASE("archetypes: off (Classic), nobody gets one; on, a pick respects the team's limit") {
     SUBCASE("Classic") {
         World t;
