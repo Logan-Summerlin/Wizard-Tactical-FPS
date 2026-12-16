@@ -140,6 +140,7 @@ struct OfflineOptions {
     u8 side = kTeamNone;  // kTeamNone = auto (the smaller team)
     i32 difficulty = 1;   // 0 easy, 1 normal, 2 hard
     i32 max_rounds = 24;  // 16 = short (MR8), 24 = full (MR12)
+    bool archetypes = true;  // mp_archetypes (MVP M8); off = the Classic rule set
 };
 // The console commands of Start: a Sunder match on `map` with the human on
 // `side` and both teams filled with bots ("mp_mode sunder\n...map <map>\n").

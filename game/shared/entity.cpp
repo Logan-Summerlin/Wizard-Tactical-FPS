@@ -57,6 +57,7 @@ const char* player_action_name(u8 action) {
         case PlayerAction::Sell: return "sell";
         case PlayerAction::Ready: return "ready";
         case PlayerAction::Unready: return "unready";
+        case PlayerAction::Archetype: return "archetype";
         case PlayerAction::None:
         case PlayerAction::Count: break;
     }

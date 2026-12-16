@@ -29,6 +29,10 @@
 // | Status      | victim  | attacker   | victim origin   | -               | StatusEffect| item + 1 | expiry tick           | seconds         | -            |
 // | Electrify   | attacker| -          | water point     | -               | -           | item + 1 | characters hit        | radius          | damage       |
 // | Melee       | caster  | hit entity | eye             | aim direction   | -           | item + 1 | hit (0/1) | backstab<<1 | range       | damage       |
+// | Signature   | player  | spawned    | where           | aim direction   | sig. + 1    | -        | SignatureEventResult  | heal amount     | -            |
+//
+// A Status event of a Hex Mark (MVP M8) carries no item (id2 0) and the point the bolt was
+// cast from in `normal` (the victim's tether).
 //
 // RGB8 = (r << 16) | (g << 8) | b with each channel clamp(c, 0, 1) * 255.
 // Tracer flags: 1 = hit a character, 2 = hit the world, 4 = penetrated a wall.
@@ -57,9 +61,19 @@ enum SpellEventKind : u8 {
     kSpellEvStatus,
     kSpellEvElectrify,
     kSpellEvMelee,
+    kSpellEvSignature,  // archetypes (MVP M8): a signature cast, refused, refunded; an archetype pick refused; a heal
     kSpellEvCount,
 };
 inline constexpr u8 kSpellEvKindMask = 0x3F;
+
+// GameEvent::iparam of a kSpellEvSignature event (id = the signature index + 1, 0 = none).
+enum SignatureEventResult : i32 {
+    kSignatureEvCast = 0,         // other = the Barrier or the bolt
+    kSignatureEvRefused = 1,      // no charge, not now, no room: the charge is kept
+    kSignatureEvRefund = 2,       // a Marked enemy died to the caster's team: a charge back
+    kSignatureEvPickRefused = 3,  // an archetype pick was refused (the team's limit, or not now)
+    kSignatureEvHeal = 4,         // Soul Siphon: fparam = health gained
+};
 inline constexpr u8 kSpellEvAltFlag = 0x80;
 
 enum TracerFlags : i32 {

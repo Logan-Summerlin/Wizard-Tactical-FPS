@@ -119,7 +119,7 @@ void hitscan_resolve(const SpellTraceWorld& world, const CastDef& cast, Vec3 ori
             break;
         }
         imp.surface = world.brush_surface(h.brush);
-        if (h.start_solid || !(power > 0.0f)) break;
+        if (h.start_solid || !(power > 0.0f) || h.model == kTraceModelBarrier) break;
         // Penetration: the layer's cost must stay below the remaining power.
         const f32 resistance = grim::max(resistances.at(imp.surface), 0.01f);
         const f32 max_thickness = power * 8.0f / resistance;

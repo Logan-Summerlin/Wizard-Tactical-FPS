@@ -208,7 +208,7 @@ constexpr const char* kCastKeys[] = {
 // Gameplay keys of later phases: a cast that uses one is parsed but not executed (not for sale).
 // Cosmetic keys (trail, beam_fx) and fog's parted_by / parted_time (the blast's parts_fog is the
 // rule) do not count.
-constexpr const char* kLaterCastKeys[] = {"tick_rate", "chain", "bounces", "summon", "health", "reveal", "pulse_times"};
+constexpr const char* kLaterCastKeys[] = {"tick_rate", "chain", "bounces", "health", "reveal", "pulse_times"};
 
 constexpr const char* kResourceKeys[] = {"type",           "charges",       "reserve", "recharge_time",
                                          "recharge_start", "overheat_time", "lockout", "cool_rate"};
@@ -1096,6 +1096,22 @@ bool SpellTable::parse_cast_thrown_key(const grim::GdfNode& k, const char* sourc
         if (!(s.radius > 0.0f)) s.enabled = false;
     } else if (key == "parts_fog") {
         t.parts_fog = num(k, 0, 0.0f, 0.0f, 30.0f, source, what);
+    } else if (key == "summon") {
+        SummonDef& m = t.summon;
+        m.enabled = true;
+        for (const grim::GdfNode& mk : k.children()) {
+            if (mk.key == "minion") m.minion.assign(mk.value(0));
+            else if (mk.key == "count") m.count = static_cast<u8>(num(mk, 0, 2.0f, 1.0f, 8.0f, source, what));
+            else if (mk.key == "lifetime") m.lifetime = num(mk, 0, 20.0f, 0.1f, 600.0f, source, what);
+            else if (mk.key == "advance") m.advance = num(mk, 0, 1500.0f, 0.0f, 8192.0f, source, what);
+            else
+                warn(source, mk.line, "%s summon: unknown key '%.*s'", what, static_cast<int>(mk.key.size()),
+                     mk.key.data());
+        }
+        if (m.minion.empty() || m.count == 0) {
+            warn(source, k.line, "%s: summon needs a minion and a count", what);
+            m.enabled = false;
+        }
     } else if (key == "extinguishes") {
         for (const std::string_view tag : k.list) {
             const u8 bit = field_tag_bit(tag);
@@ -1352,6 +1368,11 @@ void hash_thrown(DefHasher& s, const ThrownDef& t) {
     const BlindDef& b = t.blind;
     s.u(b.enabled ? 1u : 0u);
     for (f32 v : {b.max_duration, b.range, b.min_dot}) s.f(v);
+    const SummonDef& m = t.summon;
+    if (!m.enabled) return;  // items without one keep their hashes
+    s.u(m.count);
+    for (f32 v : {m.lifetime, m.advance}) s.f(v);
+    s.h.update(m.minion.view());
 }
 
 }  // namespace

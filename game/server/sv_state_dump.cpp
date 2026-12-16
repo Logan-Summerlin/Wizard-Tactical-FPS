@@ -343,6 +343,15 @@ void write_player(grim::TextBuilder& out, const GameWorld& w, u32 slot, const Pl
         r.u("round_kills", p.round_kills);
         r.ref("last_enemy", p.last_enemy_attacker);
     }
+    if (game_rules_archetypes(w.rules())) {
+        RecordWriter r(out, "archetype", slot);
+        r.u("archetype", p.archetype);
+        r.u("charges", p.signature_charges);
+        r.hex("flags", p.signature_flags, 2);
+        r.ref("marked_by", p.marked_by);
+        r.f("marked_mult", p.marked_damage_mult);
+        r.vec("marked_from", p.marked_from);
+    }
     {
         const PmoveState& pm = p.pm;
         RecordWriter r(out, "pmove", slot);
@@ -570,6 +579,34 @@ void write_projectile(grim::TextBuilder& out, u32 index, const ProjectileCompone
     r.list("user", pr.user, 8);
 }
 
+void write_minion(grim::TextBuilder& out, u32 index, const MinionComponent& m) {
+    RecordWriter r(out, "minion", index);
+    r.u("kind", m.kind);
+    r.u("state", static_cast<u32>(m.state));
+    r.b("dead", m.dead);
+    r.f("health", m.health);
+    r.ref("owner", m.owner);
+    r.ref("target", m.target);
+    r.u("end", m.end_tick);
+    r.u("swing", m.swing_tick);
+    r.u("next_swing", m.next_swing_tick);
+    r.u("path", m.path_count);
+    r.vec("goal", m.goal);
+    r.vec("origin", m.pm.origin);
+    r.vec("velocity", m.pm.velocity);
+}
+
+void write_barrier(grim::TextBuilder& out, u32 index, const BarrierComponent& b) {
+    RecordWriter r(out, "barrier", index);
+    r.vec("base", b.base);
+    r.vec("half", b.half);
+    r.f("health", b.health);
+    r.u("start", b.start_tick);
+    r.u("end", b.end_tick);
+    r.u("free", b.free_tick);
+    r.b("broken", b.broken);
+}
+
 // Every record of entity `index`: the core, then one per component it has.
 void write_entity(grim::TextBuilder& out, const GameWorld& w, const SpellWorld* sw, u32 index) {
     write_core(out, w, index);
@@ -581,6 +618,8 @@ void write_entity(grim::TextBuilder& out, const GameWorld& w, const SpellWorld* 
     if (const LightComponent* l = w.lights().get(index)) write_light(out, index, *l);
     if (const DroppedItemComponent* d = w.dropped_items().get(index)) write_dropped(out, index, *d);
     if (const ProjectileComponent* pr = w.projectiles().get(index)) write_projectile(out, index, *pr);
+    if (const MinionComponent* m = w.minions().get(index)) write_minion(out, index, *m);
+    if (const BarrierComponent* b = w.barriers().get(index)) write_barrier(out, index, *b);
     if (sw && sw->burns[index].end_tick != 0) {
         const BurnState& bs = sw->burns[index];
         RecordWriter r(out, "burn", index);
@@ -802,6 +841,10 @@ void state_dump_write(const GameWorld& w, grim::TextBuilder& out) {
         r.u("fall_damage", g.fall_damage);
         r.u("cheats", g.cheats);
         r.f("dummy_respawn_scale", g.dummy_respawn_scale);
+        if (game_rules_archetypes(g)) {
+            r.u("archetypes", g.archetypes);
+            r.u("archetype_limit", g.archetype_limit);
+        }
     }
     {
         // Hash of every config string except the map checksum (relit maps, see above).
@@ -809,6 +852,7 @@ void state_dump_write(const GameWorld& w, grim::TextBuilder& out) {
         for (u32 i = 0; i < kCsCount; ++i) {
             if (i == kCsMapChecksum) continue;
             const std::string_view text = w.config_strings().get(i);
+            if (i >= kCsArchetypes && text.empty()) continue;  // strings added since M8 only when used
             const u32 len = static_cast<u32>(text.size());
             h.update(&i, sizeof(i));
             h.update(&len, sizeof(len));

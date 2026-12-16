@@ -61,6 +61,12 @@ grim::Cvar mp_maxmoney("mp_maxmoney", "16000", grim::CVAR_SERVER, "Gold cap", 0.
 grim::Cvar mp_starting_loss_level("mp_starting_loss_level", "0", grim::CVAR_SERVER,
                                   "Loss level at the start of each half (economy.md 7)", 0.0f, 4.0f);
 grim::Cvar mp_buy_refund("mp_buy_refund", "1", grim::CVAR_SERVER, "Sell-back during the freeze time", 0.0f, 1.0f);
+// Archetypes (docs/design/archetypes.md): off unless asked for, so scripted runs and tests play the
+// Classic rule set; server.cfg and the main menu's Play Offline turn them on.
+grim::Cvar mp_archetypes("mp_archetypes", "0", grim::CVAR_SERVER,
+                         "Archetypes: passives and signature spells (0 = the Classic rule set)", 0.0f, 1.0f);
+grim::Cvar mp_archetype_limit("mp_archetype_limit", "2", grim::CVAR_SERVER,
+                              "Players of one team that may share an archetype", 1.0f, 5.0f);
 grim::Cvar mp_tkpenalty_gold("mp_tkpenalty_gold", "300", grim::CVAR_SERVER, "Gold a team kill costs", 0.0f, 65535.0f);
 
 // A cvar with the SunderRules field it sets and the GDF key that gives its default.
@@ -213,12 +219,14 @@ void sv_mode_apply_cvars(GameRules& rules) {
         if (rc.f) rules.sunder.*rc.f = rc.cvar->f();
         if (rc.u) rules.sunder.*rc.u = rc.cvar->i() < 0 ? 0u : static_cast<u32>(rc.cvar->i());
     }
+    rules.archetypes = mp_archetypes.b() ? 1u : 0u;
+    rules.archetype_limit = static_cast<u32>(mp_archetype_limit.i() < 1 ? 1 : mp_archetype_limit.i());
 }
 
 u32 sv_mode_cvars_modified() {
     u32 n = mp_mode.modified_count();
     for (const RuleCvar& rc : kRuleCvars) n += rc.cvar->modified_count();
-    return n;
+    return n + mp_archetypes.modified_count() + mp_archetype_limit.modified_count();
 }
 
 GameMode sv_mode_from_cvar() {

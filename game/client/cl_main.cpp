@@ -584,8 +584,10 @@ void cl_draw(i32 width, i32 height, f64 smoothed_ms) {
     }
     freecam_update(s.frame_dt);
     if (!from_demo) {
+        frame.collision = &s.net->collision();
         choose_spectated(frame);
         menu_observe(frame);
+        archetype_frame(frame);
     }
     const bool free_camera = freecam_active() || !frame.has_player;
     frame.first_person = !free_camera;

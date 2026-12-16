@@ -105,14 +105,14 @@ void reset_player_round(PlayerComponent& p) {
     p.mode_flags = static_cast<u16>(p.mode_flags & (kModeHasSigil | kModeReady));
 }
 
-// Clears every dropped item, the planted Rift, projectiles and thrown items in flight and the
-// fields on the ground (a new round starts clean).
+// Clears every dropped item, the planted Rift, projectiles and thrown items in flight, the
+// fields on the ground, minions and Barriers (a new round starts clean).
 void clear_round_entities(GameWorld& w) {
     const u32 hw = w.entities().high_water();
     for (u32 i = 0; i < hw; ++i) {
         const EntityCore& e = w.entities().at(i);
         if (e.type == EntityType::DroppedItem || e.type == EntityType::RiftSeed || e.type == EntityType::Projectile ||
-            e.type == EntityType::AreaField) {
+            e.type == EntityType::AreaField || e.type == EntityType::Minion || e.type == EntityType::Barrier) {
             w.free_entity(w.entities().handle_of(i));
         }
     }
@@ -527,10 +527,22 @@ void reward_kill(GameWorld& w, u32 victim_slot, const DamageInfo& info) {
     credit_assists(w, *v, killer);
 }
 
+// Destroying an enemy minion pays its kill reward (PROJECT_PLAN 9.11: 50 gold).
+void reward_minion_kill(GameWorld& w, EntityHandle victim, const DamageInfo& info) {
+    const MinionComponent* m = w.minions().get(victim.index());
+    const EntityCore* e = w.entity(victim);
+    const i32 killer = w.player_slot(info.attacker);
+    if (!m || !e || killer < 0 || w.player(static_cast<u32>(killer))->team == e->team) return;
+    sunder_give_gold(w, static_cast<u32>(killer), static_cast<i32>(m->kill_reward), RewardReason::Kill);
+}
+
 void hook_player_death(GameWorld& w, EntityHandle victim, const DamageInfo& info, void*) {
     if (!game_rules_sunder(w.rules())) return;
     const i32 slot = w.player_slot(victim);
-    if (slot < 0) return;
+    if (slot < 0) {
+        if (w.minions().has(victim.index()) && !sunder_scratch(w).erupting) reward_minion_kill(w, victim, info);
+        return;
+    }
     PlayerComponent* p = w.player(static_cast<u32>(slot));
     const SunderState& s = w.sunder();
     sunder_cancel_channel_of(w, static_cast<u32>(slot));

@@ -118,8 +118,8 @@ TEST_CASE_FIXTURE(MenuFixture, "menu: screens open by name; unknown names are re
     CHECK(menu_screen() == MenuScreen::Keys);
 }
 
-TEST_CASE_FIXTURE(MenuFixture, "menu: Play Offline changes the side, difficulty and length cvars") {
-    run("mp_humanteam auto; bot_difficulty 1; ui_offline_rounds 16");
+TEST_CASE_FIXTURE(MenuFixture, "menu: Play Offline changes the side, difficulty, length and archetype cvars") {
+    run("mp_humanteam auto; bot_difficulty 1; ui_offline_rounds 16; ui_offline_archetypes 1; cl_archetype auto");
     menu_open(MenuScreen::PlayOffline);
     CHECK(row_at(0).value == "Auto");
     press(grim::KEY_RIGHTARROW);
@@ -133,9 +133,20 @@ TEST_CASE_FIXTURE(MenuFixture, "menu: Play Offline changes the side, difficulty 
     press(grim::KEY_DOWNARROW);
     press(grim::KEY_ENTER);
     CHECK(cvar("ui_offline_rounds") == "24");
-    // Archetypes are shown but disabled until M8: the cursor skips them to Start.
-    CHECK_FALSE(row_at(3).enabled);
+    // Archetypes (MVP M8): on, the player's pick cycles auto, wizard, warlock; off, the pick is disabled.
+    CHECK(row_at(3).value == "On");
     press(grim::KEY_DOWNARROW);
+    CHECK(row_at(4).enabled);
+    press(grim::KEY_DOWNARROW);
+    press(grim::KEY_RIGHTARROW);
+    CHECK(cvar("cl_archetype") == "wizard");
+    press(grim::KEY_RIGHTARROW);
+    CHECK(cvar("cl_archetype") == "warlock");
+    press(grim::KEY_UPARROW);
+    press(grim::KEY_ENTER);
+    CHECK(cvar("ui_offline_archetypes") == "0");
+    CHECK_FALSE(row_at(4).enabled);
+    press(grim::KEY_DOWNARROW);  // skips the disabled pick
     CHECK(row_at(menu_cursor()).label == "Start");
     run("ui_offline_map \"\"");  // default.cfg names the map; without it Start refuses
     press(grim::KEY_ENTER);
@@ -147,7 +158,7 @@ TEST_CASE_FIXTURE(MenuFixture, "menu: Play Offline changes the side, difficulty 
     menu_frame(true);    // the map is up
     CHECK_FALSE(menu_is_open());
     CHECK_FALSE(menu_loading());
-    run("mp_humanteam auto; bot_difficulty 1; ui_offline_rounds 16");
+    run("mp_humanteam auto; bot_difficulty 1; ui_offline_rounds 16; ui_offline_archetypes 1; cl_archetype auto");
 }
 
 TEST_CASE("menu: Start runs a Sunder match with bots on the offline map") {
@@ -155,13 +166,16 @@ TEST_CASE("menu: Start runs a Sunder match with bots on the offline map") {
     OfflineOptions o;
     REQUIRE(offline_start_commands(o, "ashford_gb", text, sizeof(text)));
     CHECK(std::string(text) ==
-          "mp_mode sunder\nmp_maxrounds 24\nmp_humanteam auto\nbot_difficulty 1\nmp_bots 1\nmap ashford_gb\n");
+          "mp_mode sunder\nmp_maxrounds 24\nmp_humanteam auto\nbot_difficulty 1\nmp_archetypes 1\nmp_bots 1\n"
+          "map ashford_gb\n");
     o.side = kTeamWardens;
     o.difficulty = 7;  // clamped to hard
     o.max_rounds = 16;
+    o.archetypes = false;  // the Classic rule set
     REQUIRE(offline_start_commands(o, "ashford_keep", text, sizeof(text)));
     CHECK(std::string(text) ==
-          "mp_mode sunder\nmp_maxrounds 16\nmp_humanteam wardens\nbot_difficulty 2\nmp_bots 1\nmap ashford_keep\n");
+          "mp_mode sunder\nmp_maxrounds 16\nmp_humanteam wardens\nbot_difficulty 2\nmp_archetypes 0\nmp_bots 1\n"
+          "map ashford_keep\n");
     CHECK_FALSE(offline_start_commands(o, "", text, sizeof(text)));
     CHECK_FALSE(offline_start_commands(o, "ashford_gb", text, 32));  // does not fit
 }

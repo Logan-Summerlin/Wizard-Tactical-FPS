@@ -23,6 +23,7 @@
 #include "engine/render/view.h"
 #include "engine/render/world.h"
 #include "game/client/cl_freecam.h"
+#include "game/client/cl_input.h"
 #include "game/client/cl_local.h"
 #include "game/shared/effect_events.h"
 #include "game/shared/spell_cast.h"
@@ -81,6 +82,8 @@ struct ViewState {
     u64 brush_hidden[kMaxTrackedBrushModels / 64] = {};
     u64 frame = 0;
     grim::ModelHandle character;
+    grim::ModelHandle barrier;  // the Arcane Barrier (MVP M8); looked up once
+    bool barrier_looked_up = false;
     ViewmodelCache viewmodels[kMaxViewmodels];
     u32 viewmodel_count = 0;
     // Viewmodel animation.
@@ -208,6 +211,9 @@ std::string_view entity_name(const ClientFrame& f, u32 entity_index) {
         const std::string_view n = cl_player_name(*f.cs, entity_index - 1);
         if (!n.empty()) return n;
     }
+    for (const EntityState& es : f.entities) {
+        if (es.number == entity_index && es.type == static_cast<u8>(EntityType::Minion)) return "Skeleton";
+    }
     return entity_index == 0 ? "the world" : "dummy";
 }
 
@@ -274,6 +280,11 @@ void spell_event(const ClientFrame& f, const GameEvent& e) {
         case kSpellEvRechargeStart:
             if (is_own(f, e.entity) && f.first_person) viewmodel_play("recharge");
             break;
+        case kSpellEvSignature:
+            if (is_own(f, e.entity) && e.iparam == kSignatureEvRefused) play_sound_ui("spells/dryfire");
+            hud_archetype_event(f, e);
+            break;
+        case kSpellEvStatus: hud_archetype_event(f, e); break;
         default: break;
     }
 }
@@ -396,6 +407,8 @@ i32 character_clip(const grim::Model& m, const EntityState& es, i32 current) {
     const f32 speed = grim::length2d(es.velocity);
     if (es.effect_bits & kEfDead) {
         want = "death";
+    } else if (es.type == static_cast<u8>(EntityType::Minion) && es.anim_cycle == 255) {
+        want = "cast";  // a skeleton's swing wind-up (the telegraph)
     } else if (!(es.effect_bits & kEfOnGround) && es.type == static_cast<u8>(EntityType::Player)) {
         want = "jump";
     } else if (es.duck_frac > 127) {
@@ -409,7 +422,9 @@ i32 character_clip(const grim::Model& m, const EntityState& es, i32 current) {
     return c >= 0 ? c : current;
 }
 
-void draw_character(EntityPresentation& p, const EntityState& es, f32 dt) {
+// Draws a character. `color` is its team colour (a minion: the undead tint); `flags` adds model
+// flags (a Marked enemy: seen through walls).
+void draw_character(EntityPresentation& p, const EntityState& es, f32 dt, grim::Vec4 color, u32 flags = 0) {
     const grim::ModelHandle h = character_model();
     const grim::Model* m = grim::model_data(h);
     if (!m) return;
@@ -424,8 +439,8 @@ void draw_character(EntityPresentation& p, const EntityState& es, f32 dt) {
     inst.model = h;
     const Vec3 feet = es.origin + Vec3(0.0f, 0.0f, static_cast<f32>(es.mins[2]));
     inst.transform = grim::model_transform(feet, Angles(0.0f, es.angles[1], 0.0f));
-    inst.team_color = team_color(es.team);
-    inst.flags = grim::MODEL_LIGHT_ORIGIN;
+    inst.team_color = color;
+    inst.flags = grim::MODEL_LIGHT_ORIGIN | flags;
     inst.light_origin = es.origin;
     if (es.effect_bits & kEfHurt) inst.flags |= grim::MODEL_FULLBRIGHT;  // one-tick hit flash
     static grim::Pose pose;
@@ -443,6 +458,59 @@ void draw_character(EntityPresentation& p, const EntityState& es, f32 dt) {
         inst.skin = skin;
         inst.skin_count = bones;
     }
+    grim::render_add_model(inst);
+}
+
+// The undead tint of minions (Death school, sickly green; distinct from both team colours).
+constexpr grim::Vec4 kUndeadTint(0.45f, 0.9f, 0.3f, 1.0f);
+// The colour a Hex Mark gives its target for the marking team (Death school green, seen through walls).
+constexpr grim::Vec4 kMarkedTint(0.55f, 1.0f, 0.35f, 1.0f);
+
+// An Arcane Barrier (MVP M8): its model at the entity origin (the base sinks below the floor while
+// it rises and when it goes down), violet, fullbright and a little translucent.
+// The Barrier's model ("models/props/barrier"), looked up once (none when the file is missing).
+grim::ModelHandle barrier_model(std::string_view name) {
+    ViewState& s = vw();
+    if (s.barrier_looked_up || name.empty()) return s.barrier;
+    s.barrier_looked_up = true;
+    char path[96];
+    const std::string_view rel = grim::str_starts_with(name, "models/") ? name.substr(7) : name;
+    grim::str_format(path, sizeof(path), "models/%.*s.gmdl", static_cast<int>(rel.size()), rel.data());
+    if (grim::fs_exists(path)) s.barrier = grim::model_get(rel);
+    return s.barrier;
+}
+
+void draw_barrier(const ClientFrame& f, const EntityState& es) {
+    const grim::ModelHandle model = barrier_model(f.cs ? f.cs->model_name(es.model_id) : std::string_view());
+    if (!model.valid()) return;
+    grim::ModelInstance inst;
+    inst.model = model;
+    inst.transform = grim::model_transform(es.origin, Angles(0.0f, es.angles[1], 0.0f));
+    inst.flags = grim::MODEL_FULLBRIGHT | grim::MODEL_NO_SHADOW;
+    inst.alpha = (es.effect_bits & kEfDead) ? 0.45f : 0.8f;
+    if (es.effect_bits & kEfHurt) inst.alpha = 1.0f;  // a hit flashes it
+    grim::render_add_model(inst);
+}
+
+// While the own Wizard holds the signature key: a faint ghost of the Barrier where it would stand
+// (the server decides; characters in the way still refuse it).
+void draw_barrier_ghost(const ClientFrame& f, const grim::RenderView& view) {
+    if (!f.cs || !f.collision || !f.has_player || !f.player.alive || f.spectated || !cl_button_down(kClSpell)) return;
+    u8 archetype = 0;
+    u8 charges = 0;
+    if (!cl_archetype_state(*f.cs, f.player.slot, &archetype, &charges) || charges == 0) return;
+    const ArchetypeTable& t = cl_archetypes();
+    const SignatureDef* sig = archetype ? t.signature_of(static_cast<i32>(archetype - 1u)) : nullptr;
+    if (!sig || sig->delivery != SignatureDelivery::Barrier) return;
+    BarrierPlacement place;
+    if (!barrier_placement(*f.collision, *sig, 0.7f, view.origin, grim::angles_forward(view.angles), &place)) return;
+    const grim::ModelHandle model = barrier_model(sig->model.view());
+    if (!model.valid()) return;
+    grim::ModelInstance inst;
+    inst.model = model;
+    inst.transform = grim::model_transform(place.base, Angles(0.0f, place.yaw, 0.0f));
+    inst.flags = grim::MODEL_FULLBRIGHT | grim::MODEL_NO_SHADOW;
+    inst.alpha = 0.3f;
     grim::render_add_model(inst);
 }
 
@@ -684,6 +752,9 @@ void view_shutdown() {
     s.viewmodel_count = 0;
     if (s.character.valid()) grim::model_release(s.character);
     s.character = {};
+    if (s.barrier.valid()) grim::model_release(s.barrier);
+    s.barrier = {};
+    s.barrier_looked_up = false;
     s.vm_model = {};
     s.initialized = false;
 }
@@ -758,13 +829,23 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
             case EntityType::Dummy: {
                 const bool shown = es.number != frame.own_entity && es.number != frame.spectated && cl_drawothers.b() &&
                                    !(es.effect_bits & kEfHidden);
-                if (shown) draw_character(p, es, dt);
+                // A Hex Mark of our team: the target is drawn in the curse's colour through walls.
+                const u8 own_team = frame.has_player ? frame.player.team : static_cast<u8>(kTeamNone);
+                const bool marked = (es.mode_bits & mode_bit_marked_by(own_team)) != 0 && !(es.effect_bits & kEfDead);
+                if (shown) {
+                    draw_character(p, es, dt, marked ? kMarkedTint : team_color(es.team),
+                                   marked ? grim::MODEL_DEPTH_HACK | grim::MODEL_FULLBRIGHT : 0u);
+                }
                 // The glint of a zoomed long-range focus, seen by everyone else.
                 const bool glint = shown && (es.mode_bits & kMbZoomGlint) && !(es.effect_bits & kEfDead);
                 set_mode_fx(p, glint ? kModeFxGlint : kModeFxNone,
                             es.origin + Vec3(0.0f, 0.0f, es.duck_frac > 127 ? kEyeOffsetDuck : kEyeOffsetStand));
                 break;
             }
+            case EntityType::Minion:
+                if (cl_drawothers.b()) draw_character(p, es, dt, kUndeadTint);
+                break;
+            case EntityType::Barrier: draw_barrier(frame, es); break;
             case EntityType::DroppedItem: draw_dropped_item(p, frame, es); break;
             case EntityType::RiftSeed: draw_rift(p, frame, es); break;
             case EntityType::Projectile: update_projectile(p, frame, es); break;
@@ -789,7 +870,7 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
         me.duck_frac = static_cast<u8>(grim::clamp(frame.player.pm.duck_amount, 0.0f, 1.0f) * 255.0f);
         if (frame.player.pm.ground_model != -1) me.effect_bits |= kEfOnGround;
         if (!frame.player.alive) me.effect_bits |= kEfDead;
-        draw_character(s.ents[frame.own_entity], me, dt);
+        draw_character(s.ents[frame.own_entity], me, dt, team_color(me.team));
         s.ents[frame.own_entity].seen_frame = s.frame;
     }
     // Entities that left the frame.
@@ -798,6 +879,7 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
             drop_presentation(p);
         }
     }
+    draw_barrier_ghost(frame, view);
     draw_viewmodel(frame, view, dt);
     freecam_add_lights();
     grim::fx_update(dt, view);

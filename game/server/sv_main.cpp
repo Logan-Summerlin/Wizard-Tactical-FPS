@@ -8,6 +8,8 @@
 #include "engine/core/time.h"
 #include "engine/fs/fs.h"
 #include "game/server/bot_director.h"
+#include "game/server/sv_archetypes.h"
+#include "game/server/sv_minions.h"
 #include "game/server/sv_cvars.h"
 #include "game/server/sv_movevars.h"
 #include "game/server/sv_spell.h"
@@ -184,6 +186,8 @@ bool sv_init(const ServerConfig& config) {
     sv_mode_load_definitions();
     sv_spells_init();  // Spike D: the "spells" GameSystem (game/server/sv_spell.h)
     sv_sunder_init();  // MVP M3: the "sunder" GameSystem (game/server/sv_sunder.h)
+    sv_archetypes_init();  // MVP M8: the "archetypes" GameSystem (game/server/sv_archetypes.h)
+    sv_minions_init();     // MVP M8: the "minions" GameSystem (game/server/sv_minions.h)
     s.config = config;
     s.initialized = true;
     if (!s.director) s.director = grim::mem_new<BotDirector>(grim::MemTag::Game);

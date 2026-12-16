@@ -784,8 +784,13 @@ item grave_bell {
         delivery        thrown
         throw           { long 1.0  medium 0.65  short 0.4 }
         throw_speed     650
+        gravity         0.55
         fuse            rest
+        bounce          0.35
         summon          { minion skeleton  count 2  lifetime 20  advance 1500 }
+        projectile_fx   { sprite glow_soft  scale 0.3  effect grave_bell_thrown }
+        impact_fx       grave_bell_ring
+        impact_sound    "spells/grave_bell_toll"
     }
 }
 
@@ -829,6 +834,12 @@ minion skeleton {
     kill_reward     50
     owner_kill_reward 300
     think_rate      10
+    windup          0.4
+    rise_time       1.0
+    model           "models/characters/blockout"
+    rise_sound      "minions/skeleton_rise"
+    swing_sound     "minions/skeleton_swing"
+    death_sound     "minions/skeleton_collapse"
 }
 
 minion thrall {

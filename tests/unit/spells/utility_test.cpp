@@ -166,11 +166,20 @@ TEST_CASE("utilities: the four utilities parse into thrown definitions; later ut
     CHECK(thunder.thrown.parts_fog == 3.0f);
 
     // Utilities whose effects belong to later phases are parsed but neither executed nor sold.
-    for (const char* later : {"rime_rune", "grave_bell", "scrying_eye"}) {
+    for (const char* later : {"rime_rune", "scrying_eye"}) {
         INFO(later);
         CHECK(t.def(later).cast[0].delivery == CastDelivery::Thrown);
         CHECK_FALSE(cast_executable(t.def(later).cast[0]));
     }
+    // The Grave Bell (MVP M8): rests, then raises two skeletons that advance 1,500 u.
+    const CastDef& bell = t.def("grave_bell").cast[0];
+    CHECK(cast_executable(bell));
+    CHECK(bell.thrown.fuse == FuseKind::Rest);
+    CHECK(bell.thrown.summon.enabled);
+    CHECK(bell.thrown.summon.minion.view() == "skeleton");
+    CHECK(bell.thrown.summon.count == 2);
+    CHECK(bell.thrown.summon.lifetime == 20.0f);
+    CHECK(bell.thrown.summon.advance == 1500.0f);
 }
 
 TEST_CASE("utilities: primary throws long, alt short, both medium; the item leaves the inventory") {

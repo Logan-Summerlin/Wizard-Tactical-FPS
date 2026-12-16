@@ -10,6 +10,7 @@
 #include "engine/core/string_util.h"
 #include "engine/fs/fs.h"
 #include "game/server/game_system.h"
+#include "game/server/sv_archetypes.h"
 #include "game/shared/effect_events.h"
 #include "game/shared/status.h"
 
@@ -198,6 +199,7 @@ void hook_player_cmd(GameWorld& w, EntityHandle h, const UserCmd& cmd, void*) {
     c.item_switch_tick = p->item_switch_tick;
     c.item_speed = w.player_max_speed(*p);
     for (u32 i = 0; i < kStatusCount; ++i) c.status_end_tick[i] = p->status_end_tick[i];
+    c.recharge_scale = sv_archetype_recharge_scale(w, *p);
     SpellStepParams params;
     params.spells = &sw->spells;
     params.move_vars = &w.move_vars();

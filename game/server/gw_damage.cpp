@@ -4,12 +4,15 @@
 
 #include "engine/core/log.h"
 #include "game/server/gw_internal.h"
+#include "game/shared/status.h"
 
 namespace game {
 
 namespace {
 
-bool is_character(const EntityCore& e) { return e.type == EntityType::Player || e.type == EntityType::Dummy; }
+bool is_character(const EntityCore& e) {
+    return e.type == EntityType::Player || e.type == EntityType::Dummy || e.type == EntityType::Minion;
+}
 
 f32 distance_to_bounds(Vec3 p, const grim::Bounds& b) {
     const Vec3 c(grim::clamp(p.x, b.mins.x, b.maxs.x), grim::clamp(p.y, b.mins.y, b.maxs.y),
@@ -54,13 +57,16 @@ DamageResult GameWorld::apply_damage(EntityHandle target, const DamageInfo& info
         WorldAccess::systems_damage(*this, target, info, r);
         return r;
     }
+    if (BarrierComponent* b = barriers_.get(index)) return WorldAccess::damage_barrier(*this, target, *b, info);
     if (!is_character(*e) || !e->has(kEntDamageable)) return r;
 
     PlayerComponent* p = players_.get(index);
     DummyComponent* d = dummies_.get(index);
-    if (!p && !d) return r;  // a character always has one of the two; never trust it blindly
+    MinionComponent* mn = minions_.get(index);
+    if (!p && !d && !mn) return r;  // a character always has one of the three; never trust it blindly
     if (p && !p->alive) return r;
     if (d && d->dead) return r;
+    if (mn && mn->dead) return r;
     if (p && (p->cheats & kEntGod) && !(info.flags & kDamageIgnoreGod)) return r;
 
     const bool area = (info.flags & kDamageArea) != 0;
@@ -68,6 +74,8 @@ DamageResult GameWorld::apply_damage(EntityHandle target, const DamageInfo& info
     f32 dmg = info.amount * hit_group_multiplier(group, info.headshot_mult);
     const bool self_hit = info.attacker.valid() && info.attacker == target;
     if (self_hit && !(info.flags & kDamageNoSelfScale)) dmg *= info.self_damage_scale;
+    // A Hex Mark: more damage from every source while it lasts (archetypes.md 3).
+    if (p && status_active(p->status_end_tick, kStatusMarked, tick_)) dmg *= p->marked_damage_mult;
     bool friendly = false;
     if (!self_hit && info.attacker.valid()) {
         const EntityCore* a = entities_.core(info.attacker);
@@ -85,16 +93,18 @@ DamageResult GameWorld::apply_damage(EntityHandle target, const DamageInfo& info
     if (!(dmg >= 0.0f)) dmg = 0.0f;
     if (dmg > std::numeric_limits<f32>::max()) dmg = std::numeric_limits<f32>::max();
 
-    f32 health = p ? p->health : d->health;
-    f32 ward = p ? p->ward : d->ward;
-    const bool hood = p ? p->has_hood : d->hood;
-    if (info.flags & kDamageInstantKill) {
+    f32 health = p ? p->health : (d ? d->health : mn->health);
+    f32 ward = p ? p->ward : (d ? d->ward : 0.0f);
+    const bool hood = p ? p->has_hood : (d ? d->hood : false);
+    // Minions die to any headshot (PROJECT_PLAN 9.11) and wear no ward.
+    const bool minion_head = mn && group == kHitHead && dmg > 0.0f;
+    if ((info.flags & kDamageInstantKill) || minion_head) {
         r.scaled = dmg;
         r.to_health = health > 0.0f ? health : 0.0f;
         health = 0.0f;
         r.killed = true;
         r.applied = true;
-    } else if (info.flags & kDamageNoWard) {
+    } else if ((info.flags & kDamageNoWard) || mn) {
         f32 no_ward = 0.0f;
         r = damage_apply_ward(dmg, group, 1.0f, false, &health, &no_ward);
     } else {
@@ -106,6 +116,8 @@ DamageResult GameWorld::apply_damage(EntityHandle target, const DamageInfo& info
         p->damage_taken += r.to_health;
         p->last_attacker = info.attacker;
         if (!(info.flags & kDamageNoTag) && r.scaled > 0.0f) pmove_apply_tag(p->pm, move_vars_);
+    } else if (mn) {
+        mn->health = health;
     } else {
         d->health = health;
         d->ward = ward;
@@ -148,6 +160,35 @@ DamageResult GameWorld::apply_damage(EntityHandle target, const DamageInfo& info
     return r;
 }
 
+DamageResult WorldAccess::damage_barrier(GameWorld& w, EntityHandle target, BarrierComponent& b,
+                                         const DamageInfo& info) {
+    DamageResult r;
+    EntityCore* e = w.entity(target);
+    if (!e || b.broken || !e->has(kEntDamageable)) return r;
+    const f32 dmg = (info.flags & kDamageInstantKill) ? b.health : info.amount;
+    r.scaled = dmg;
+    r.to_health = grim::min(dmg, b.health);
+    r.applied = true;
+    b.health -= dmg;
+    if (b.health <= 0.0f) {
+        b.health = 0.0f;
+        b.broken = true;
+        r.killed = true;
+        e->flags = static_cast<u16>((e->flags & ~(kEntSolid | kEntDamageable)) | kEntDead);
+    }
+    e->effect_bits |= kEfHurt;
+    if (GameEvent* ev = w.push_event(GameEventType::DamageTaken, target)) {
+        ev->other = info.attacker;
+        ev->position = info.point;
+        ev->normal = info.direction;
+        ev->id = info.item;
+        ev->iparam = static_cast<i32>(kHitGeneric) | ((r.killed ? kDmgEvKilled : 0) << 8);
+        ev->fparam = r.to_health;
+    }
+    systems_damage(w, target, info, r);
+    return r;
+}
+
 void GameWorld::kill(EntityHandle target, const DamageInfo& info) {
     DamageInfo k = info;
     k.flags |= kDamageInstantKill | kDamageIgnoreGod | kDamageNoKnockback;
@@ -177,6 +218,11 @@ void WorldAccess::character_died(GameWorld& w, EntityHandle victim, const Damage
         }
         p->queue_count = 0;  // pending input belongs to the old life
         p->queue_head = 0;
+    } else if (MinionComponent* mn = w.minions().get(victim.index())) {
+        mn->dead = true;
+        mn->health = 0.0f;
+        mn->death_tick = tick;
+        mn->state = MinionState::Collapse;
     } else if (DummyComponent* d = w.dummies().get(victim.index())) {
         d->dead = true;
         d->health = 0.0f;
@@ -276,12 +322,81 @@ u32 GameWorld::character_hitboxes(EntityHandle h, CharacterHitbox* out) const {
         if (d->dead) return 0;
         return game::character_hitboxes(e->origin, e->angles.yaw, e->mins, e->maxs, d->ducked ? 1.0f : 0.0f, out);
     }
+    if (const MinionComponent* m = minions_.get(h.index())) {
+        if (m->dead) return 0;
+        return game::character_hitboxes(e->origin, e->angles.yaw, e->mins, e->maxs, 0.0f, out);
+    }
     return 0;
 }
+
+u32 GameWorld::barrier_boxes(grim::Bounds* out, EntityHandle* owners, u32 capacity) const {
+    u32 n = 0;
+    if (barriers_.size() == 0) return 0;
+    const u32 hw = entities_.high_water();
+    for (u32 i = 0; i < hw && n < capacity; ++i) {
+        const EntityCore& e = entities_.at(i);
+        if (e.type != EntityType::Barrier || !e.has(kEntSolid) || e.has(kEntDead) || !barriers_.has(i)) continue;
+        if (!(e.maxs.z > e.mins.z)) continue;  // not risen yet
+        out[n] = e.abs_bounds();
+        if (owners) owners[n] = entities_.handle_of(i);
+        ++n;
+    }
+    return n;
+}
+
+EntityHandle GameWorld::barrier_at(Vec3 p, f32 tolerance) const {
+    grim::Bounds walls[kMaxBarriers];
+    EntityHandle owners[kMaxBarriers];
+    const u32 n = barrier_boxes(walls, owners, kMaxBarriers);
+    for (u32 k = 0; k < n; ++k) {
+        const Vec3 lo = walls[k].mins - Vec3(tolerance);
+        const Vec3 hi = walls[k].maxs + Vec3(tolerance);
+        if (p.x >= lo.x && p.y >= lo.y && p.z >= lo.z && p.x <= hi.x && p.y <= hi.y && p.z <= hi.z) return owners[k];
+    }
+    return kNullEntity;
+}
+
+f32 GameWorld::trace_barriers(Vec3 start, Vec3 end, f32 radius, EntityHandle* hit, Vec3* normal) const {
+    grim::Bounds walls[kMaxBarriers];
+    EntityHandle owners[kMaxBarriers];
+    const u32 n = barrier_boxes(walls, owners, kMaxBarriers);
+    f32 best = 1.0f;
+    const Vec3 r(radius);
+    for (u32 k = 0; k < n; ++k) {
+        const grim::TraceResult tr = grim::trace_box_vs_aabb(start, end, -r, r, walls[k].mins, walls[k].maxs);
+        if (!(tr.fraction < best)) continue;
+        best = tr.fraction;
+        if (hit) *hit = owners[k];
+        if (normal) *normal = tr.normal;
+    }
+    return best;
+}
+
+namespace {
+
+// A Barrier nearer than the trace's hit becomes the hit (a solid box with no brush).
+void clip_to_barriers(const GameWorld& w, Vec3 start, Vec3 end, f32 radius, WorldTrace& out) {
+    EntityHandle wall;
+    Vec3 n;
+    const f32 f = w.trace_barriers(start, end, radius, &wall, &n);
+    if (!(f < out.tr.fraction)) return;
+    out.tr = grim::TraceResult{};
+    out.tr.fraction = f;
+    out.tr.end_pos = start + (end - start) * f;
+    out.tr.normal = n;
+    out.tr.plane_dist = dot(n, out.tr.end_pos);
+    out.tr.contents = grim::gbsp::kContentsSolid;
+    out.tr.model = -1;
+    out.tr.brush = -1;
+    out.entity = wall;
+}
+
+}  // namespace
 
 WorldTrace GameWorld::trace_shot(Vec3 start, Vec3 end, EntityHandle ignore, u32 mask) const {
     WorldTrace out;
     out.tr = collision_.trace(start, end, Vec3(), Vec3(), mask);
+    clip_to_barriers(*this, start, end, 0.0f, out);
     f32 best = out.tr.fraction;
     const Vec3 delta = end - start;
     const u32 hw = entities_.high_water();
@@ -322,6 +437,7 @@ WorldTrace GameWorld::trace_shot(Vec3 start, Vec3 end, EntityHandle ignore, u32 
 WorldTrace GameWorld::trace_hull(Vec3 start, Vec3 end, Vec3 mins, Vec3 maxs, EntityHandle ignore, u32 mask) const {
     WorldTrace out;
     out.tr = collision_.trace(start, end, mins, maxs, mask);
+    clip_to_barriers(*this, start, end, grim::max(grim::max(maxs.x, maxs.y), maxs.z), out);
     const u32 hw = entities_.high_water();
     for (u32 i = 0; i < hw; ++i) {
         const EntityCore& e = entities_.at(i);

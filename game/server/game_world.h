@@ -140,6 +140,14 @@ struct PlayerComponent {
     Angles forced_angles;  // set by spawns/teleports
     u32 forced_angles_seq = 0;
     PlayerSpellState spell;  // owned by the spell system (Spike D)
+    // Archetypes (docs/design/archetypes.md; game/server/sv_archetypes.cpp owns them).
+    u8 archetype = 0;          // ArchetypeTable id + 1 (0: none: the Classic rule set, or not chosen yet)
+    u8 signature_charges = 0;  // signature casts left this round
+    u8 signature_flags = 0;    // sv_archetypes.cpp: the button was down, a cast is held
+    u8 pad_archetype = 0;
+    EntityHandle marked_by;           // the caster of the Hex Mark on this player (kStatusMarked)
+    f32 marked_damage_mult = 1.0f;    // damage taken while Marked
+    Vec3 marked_from;                 // where the marking bolt was cast (the victim's tether)
 };
 
 enum class MoverKind : u8 { Door, Plat, Portcullis };
@@ -229,6 +237,55 @@ struct BreakableComponent {
     bool broken = false;
     u16 pad = 0;
     u32 spawnflags = 0;  // 1 only fire, 2 immune to melee, 4 breaks when touched by a moving player
+};
+
+// A summoned minion (PROJECT_PLAN 9.11, 11.1; game/server/sv_minions.cpp drives it). The world
+// stores it, collides with it, traces its hit boxes and damages it like a character; any
+// headshot kills it.
+enum class MinionState : u8 { Rise = 0, Advance, Engage, Guard, Collapse };
+inline constexpr u32 kMaxMinionPath = 16;
+struct MinionComponent {
+    u8 kind = 0;  // MinionTable id
+    MinionState state = MinionState::Rise;
+    bool dead = false;
+    u8 path_count = 0;
+    u8 path_index = 0;
+    u8 pad[3] = {};
+    f32 health = 0.0f;
+    f32 max_health = 0.0f;
+    u32 kill_reward = 0;   // gold for destroying it (Sunder)
+    u16 item = 0;          // ItemTable id + 1 of what raised it (kill credit: its kill_reward)
+    u16 pad2 = 0;
+    EntityHandle owner;    // the player who raised it: its kills are credited to them
+    EntityHandle target;   // the enemy it engages
+    u32 state_tick = 0;    // entered the current state
+    u32 end_tick = 0;      // collapses at this tick
+    u32 next_think_tick = 0;
+    u32 swing_tick = 0;    // a swing lands at this tick (0 = none: the wind-up telegraphs it)
+    u32 next_swing_tick = 0;
+    u32 death_tick = 0;
+    u32 path_tick = 0;     // when the path was planned
+    Vec3 dir;              // advance direction (unit, horizontal)
+    Vec3 goal;             // advance goal, then the guard spot
+    Vec3 path[kMaxMinionPath];
+    PmoveState pm;         // moves with pmove and a command it makes itself
+};
+
+// An Arcane Barrier (archetypes.md 2; game/server/sv_archetypes.cpp drives it). Its entity's
+// bounds are its current box (it rises from the floor): the world collides players, minions,
+// shots and sight with it while it is solid, and damages it at face value.
+struct BarrierComponent {
+    Vec3 base;            // the floor point under its centre
+    Vec3 half;            // half extents at full height on the world axes (z: half the height)
+    f32 health = 0.0f;
+    f32 max_health = 0.0f;
+    u32 start_tick = 0;   // cast
+    u32 rise_ticks = 0;
+    u32 end_tick = 0;     // stops blocking and sinks away
+    u32 free_tick = 0;    // gone
+    u16 signature = 0;    // ArchetypeTable signature index + 1
+    bool broken = false;
+    u8 pad = 0;
 };
 
 struct LightComponent {
@@ -428,6 +485,10 @@ public:
     ComponentPool<ProjectileComponent, kMaxProjectiles>& projectiles() { return projectiles_; }
     ComponentPool<DroppedItemComponent, kMaxDroppedItems>& dropped_items() { return dropped_; }
     const ComponentPool<DroppedItemComponent, kMaxDroppedItems>& dropped_items() const { return dropped_; }
+    ComponentPool<MinionComponent, kMaxMinions>& minions() { return minions_; }
+    const ComponentPool<MinionComponent, kMaxMinions>& minions() const { return minions_; }
+    ComponentPool<BarrierComponent, kMaxBarriers>& barriers() { return barriers_; }
+    const ComponentPool<BarrierComponent, kMaxBarriers>& barriers() const { return barriers_; }
     const ComponentPool<PlayerComponent, kMaxPlayers>& players() const { return players_; }
     const ComponentPool<MoverComponent, kMaxMovers>& movers() const { return movers_; }
     const ComponentPool<TriggerComponent, kMaxTriggers>& triggers() const { return triggers_; }
@@ -513,16 +574,25 @@ public:
     void kill(EntityHandle target, const DamageInfo& info);
 
     // -- Queries ------------------------------------------------------------------------------------
-    // Ray from start to end against the world (mask) and the hit boxes of
-    // alive characters (players, dummies), ignoring `ignore`. The nearest hit wins.
+    // Ray from start to end against the world (mask), standing Arcane Barriers and the hit
+    // boxes of alive characters (players, dummies, minions), ignoring `ignore`. The nearest hit wins.
     WorldTrace trace_shot(Vec3 start, Vec3 end, EntityHandle ignore, u32 mask = grim::gbsp::kMaskShot) const;
-    // Box sweep against the world and alive characters' hulls (projectiles with a radius).
+    // Box sweep against the world, Barriers and alive characters' hulls (projectiles with a radius).
     WorldTrace trace_hull(Vec3 start, Vec3 end, Vec3 mins, Vec3 maxs, EntityHandle ignore,
                           u32 mask = grim::gbsp::kMaskShot) const;
     // Damageable entities whose bounds intersect the sphere, in index order.
     u32 entities_in_radius(Vec3 center, f32 radius, EntityHandle* out, u32 capacity) const;
-    // Hit boxes of a character (player or dummy); 0 if not a live character.
+    // Hit boxes of a character (player, dummy or minion); 0 if not a live character.
     u32 character_hitboxes(EntityHandle h, CharacterHitbox* out) const;
+    // The solid boxes of the standing Barriers (world space), in entity index order; the count.
+    u32 barrier_boxes(grim::Bounds* out, EntityHandle* owners, u32 capacity) const;
+    // The nearest Barrier the segment (a box of half size `radius`) hits: its fraction along
+    // start-end (1 = none), the entity and the surface normal.
+    f32 trace_barriers(Vec3 start, Vec3 end, f32 radius, EntityHandle* hit, Vec3* normal) const;
+    // The Barrier whose box, grown by `tolerance`, holds `p` (invalid when none).
+    EntityHandle barrier_at(Vec3 p, f32 tolerance) const;
+    // Hulls of the other characters and the Barriers for a pmove of `skip` (players, minions).
+    u32 build_character_boxes(EntityHandle skip, PmoveBox* boxes, u32* owners, u32 capacity) const;
     // Zones: is the box inside a func_buyzone of `team` (or any team when kTeamNone)?
     bool in_buy_zone(const grim::Bounds& box, u8 team) const;
     // 'A', 'B' or 0.
@@ -605,7 +675,6 @@ private:
     void handle_pmove_events(u32 slot, const PmoveEvents& ev);
     void noclip_move(PlayerComponent& p, const UserCmd& cmd);
     void sync_player_core(u32 slot);
-    u32 build_character_boxes(EntityHandle skip, PmoveBox* boxes, u32* owners, u32 capacity) const;
 
     // Map.
     grim::BspMap bsp_;
@@ -635,6 +704,8 @@ private:
     ComponentPool<LightComponent, kMaxLights> lights_;
     ComponentPool<ProjectileComponent, kMaxProjectiles> projectiles_;
     ComponentPool<DroppedItemComponent, kMaxDroppedItems> dropped_;
+    ComponentPool<MinionComponent, kMaxMinions> minions_;
+    ComponentPool<BarrierComponent, kMaxBarriers> barriers_;
     grim::FixedArray<SpawnPoint, kMaxSpawnPoints> spawn_points_;
     u32 spawn_cursor_[kTeamCount] = {};
     grim::FixedString<kMaxNameLength> names_[kMaxNames];

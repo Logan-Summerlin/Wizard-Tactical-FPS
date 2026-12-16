@@ -710,7 +710,10 @@ u32 select_entities(NetServerState& s, const GameWorld& w, const SvClient& c, co
             // collision for prediction (movers, walls, breakables)
             (e.brush_model >= 0 && e.solid == static_cast<u8>(SolidKind::BrushModel)) ||
             // teammates: HUD and radar
-            (static_cast<EntityType>(e.type) == EntityType::Player && team != kTeamNone && e.team == team) || !pvs ||
+            (static_cast<EntityType>(e.type) == EntityType::Player && team != kTeamNone && e.team == team) ||
+            // a Hex Mark of the client's team shows its target through walls; Barriers are walls to predict
+            (e.mode_bits & mode_bit_marked_by(team)) != 0 || static_cast<EntityType>(e.type) == EntityType::Barrier ||
+            !pvs ||
             w.bsp().bounds_visible_from(cluster, entity_bounds(e));
         if (!relevant) continue;
         s.relevant[n].number = static_cast<u16>(i);

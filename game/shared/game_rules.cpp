@@ -1,6 +1,7 @@
 // GameRules helpers.
 #include "game/shared/game_rules.h"
 
+#include <cstddef>
 #include <cstring>
 
 #include "engine/core/bit_equal.h"
@@ -13,8 +14,12 @@ u64 game_rules_hash(const GameRules& rules) {
     u8 bytes[sizeof(GameRules)];
     std::memcpy(bytes, &rules, sizeof(GameRules));  // 4-byte fields, no padding; little-endian targets
     // The Sunder block is read only in Sunder: the sandbox hashes the Phase 1 fields (as before it existed).
-    const usize n = game_rules_sunder(rules) ? sizeof(GameRules) : kGameRulesPhase1FieldCount * 4u;
-    return grim::hash_bytes(bytes, n, 0x52554C4553303031ull);  // "RULES001"
+    const usize n = game_rules_sunder(rules) ? offsetof(GameRules, archetypes) : kGameRulesPhase1FieldCount * 4u;
+    const u64 h = grim::hash_bytes(bytes, n, 0x52554C4553303031ull);  // "RULES001"
+    // The archetype fields only when archetypes are on, so Classic hashes stay as they were.
+    if (!game_rules_archetypes(rules)) return h;
+    return grim::hash_bytes(bytes + offsetof(GameRules, archetypes), sizeof(GameRules) - offsetof(GameRules, archetypes),
+                            h);
 }
 
 namespace {
@@ -105,6 +110,8 @@ bool game_rules_sanitize(GameRules& rules) {
     changed |= fix_bool(rules.cheats);
     changed |= fix(rules.dummy_respawn_scale, defaults.dummy_respawn_scale, 0.0f, 100.0f);
     changed |= sanitize_sunder(rules.sunder);
+    changed |= fix_bool(rules.archetypes);
+    changed |= fix_u32(rules.archetype_limit, 1, 5);
     return changed;
 }
 

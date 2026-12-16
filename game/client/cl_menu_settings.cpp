@@ -119,6 +119,7 @@ constexpr KeyAction kKeyActions[] = {
     {"+attack2", "Alt cast / zoom"},
     {"+reload", "Recharge"},
     {"+use", "Use, plant, seal"},
+    {"+spell", "Signature spell"},
     {"slot1", "Focus"},
     {"slot2", "Wand"},
     {"slot3", "Melee"},

@@ -1,5 +1,5 @@
 // The player's console commands that change the simulation outside of
-// UserCmds (MVP M2/M3): give, drop, buy, sell, ready, unready, the cheats
+// UserCmds (MVP M2/M3, M8): give, drop, buy, sell, ready, unready, archetype, the cheats
 // setpos and setang, and the definition reload. Each becomes a recorded
 // GameWorld::player_action (setpos / setang: GameWorld::set_player_pose).
 //
@@ -10,6 +10,7 @@
 #include "engine/core/cmd.h"
 #include "engine/core/log.h"
 #include "engine/core/string_util.h"
+#include "game/server/sv_archetypes.h"
 #include "game/server/sv_cvars.h"
 #include "game/server/sv_main.h"
 #include "game/shared/demo.h"
@@ -36,6 +37,7 @@ i32 find_item(const ItemTable& items, std::string_view name) {
 struct ParsedCommand {
     PlayerAction action = PlayerAction::None;
     bool needs_item = false;
+    bool needs_archetype = false;  // an archetype name, or "auto" / "random"
 };
 
 ParsedCommand parse_name(std::string_view verb) {
@@ -45,6 +47,7 @@ ParsedCommand parse_name(std::string_view verb) {
     if (verb == "sell") return {PlayerAction::Sell, true};
     if (verb == "ready") return {PlayerAction::Ready, false};
     if (verb == "unready") return {PlayerAction::Unready, false};
+    if (verb == "archetype") return {PlayerAction::Archetype, false, true};
     return {};
 }
 
@@ -57,6 +60,15 @@ bool apply(u32 slot, const ParsedCommand& pc, std::string_view verb, std::string
         const i32 id = find_item(w->items(), item);
         if (id < 0) {
             grim::log_info("%.*s: unknown item '%.*s'", static_cast<int>(verb.size()), verb.data(),
+                           static_cast<int>(item.size()), item.data());
+            return false;
+        }
+        arg = static_cast<u16>(id + 1);
+    }
+    if (pc.needs_archetype && !grim::str_iequal(item, "auto") && !grim::str_iequal(item, "random")) {
+        const i32 id = sv_archetype_find(item);
+        if (id < 0) {
+            grim::log_info("archetype: unknown or not playable '%.*s' (wizard, warlock, auto)",
                            static_cast<int>(item.size()), item.data());
             return false;
         }
@@ -89,11 +101,12 @@ void cmd_player(const grim::CmdArgs& args) {
         }
         return;
     }
-    if (pc.needs_item && args.argc() < 2) {
-        grim::log_info("usage: %.*s <item> [player]", static_cast<int>(verb.size()), verb.data());
+    if ((pc.needs_item || pc.needs_archetype) && args.argc() < 2) {
+        grim::log_info("usage: %.*s <%s> [player]", static_cast<int>(verb.size()), verb.data(),
+                       pc.needs_item ? "item" : "archetype|auto");
         return;
     }
-    const i32 slot = sv_resolve_player(args.argv(pc.needs_item ? 2 : 1), true);
+    const i32 slot = sv_resolve_player(args.argv(pc.needs_item || pc.needs_archetype ? 2 : 1), true);
     if (slot < 0) {
         grim::log_info("%.*s: no such player", static_cast<int>(verb.size()), verb.data());
         return;
@@ -172,6 +185,9 @@ grim::ConCommand g_buy("buy", cmd_player, "Buys an item: buy <item> [player]");
 grim::ConCommand g_sell("sell", cmd_player, "Sells an item bought this round back (freeze time): sell <item> [player]");
 grim::ConCommand g_ready("ready", cmd_player, "Warmup: ready to start the match: ready [player]");
 grim::ConCommand g_unready("unready", cmd_player, "Warmup: not ready: unready [player]");
+grim::ConCommand g_archetype("archetype", cmd_player,
+                             "Chooses an archetype (warmup, halftime, a half's first freeze time): archetype "
+                             "<wizard|warlock|auto> [player]");
 grim::ConCommand g_setpos("setpos", cmd_pose, "Moves a player (cheat): setpos <x> <y> <z> [player]", grim::CMD_CHEAT);
 grim::ConCommand g_setang("setang", cmd_pose, "Turns a player's view (cheat): setang <pitch> <yaw> <roll> [player]",
                           grim::CMD_CHEAT);
@@ -214,6 +230,7 @@ void sv_player_commands_link() {
     GRIM_UNUSED(g_sell);
     GRIM_UNUSED(g_ready);
     GRIM_UNUSED(g_unready);
+    GRIM_UNUSED(g_archetype);
     GRIM_UNUSED(g_reload_defs);
     GRIM_UNUSED(g_setpos);
     GRIM_UNUSED(g_setang);

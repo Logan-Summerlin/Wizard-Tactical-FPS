@@ -44,6 +44,9 @@ struct WorldAccess {
     // gw_players.cpp
     static void dummy_think(GameWorld& w, u32 index);
     static void character_died(GameWorld& w, EntityHandle victim, const DamageInfo& info);
+    // An Arcane Barrier takes damage at face value (no ward, no hit groups); at 0 it breaks: it
+    // stops blocking at once and sv_archetypes removes it.
+    static DamageResult damage_barrier(GameWorld& w, EntityHandle target, BarrierComponent& b, const DamageInfo& info);
 
     // System hooks (gw_world.cpp).
     static void systems_player_spawn(GameWorld& w, EntityHandle player);

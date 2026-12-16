@@ -940,6 +940,33 @@ class minion point {
         min     0
         max     600
     }
+    field windup float {
+        label   "Swing wind-up (s)"
+        help    "The telegraph before a swing lands (PROJECT_PLAN 11.1: 0.4 s)."
+        min     0
+        max     10
+    }
+    field rise_time float {
+        label   "Rise time (s)"
+        min     0
+        max     10
+    }
+    field model string {
+        label   "Model"
+        refers  model
+    }
+    field rise_sound string {
+        label   "Rise sound"
+        refers  sound
+    }
+    field swing_sound string {
+        label   "Swing sound"
+        refers  sound
+    }
+    field death_sound string {
+        label   "Collapse sound"
+        refers  sound
+    }
 }
 
 class drift point {

@@ -77,9 +77,11 @@ struct SpellCaster {
     u32 item_switch_tick = 0;           // the held item is ready (deployed) at this tick
     f32 item_speed = 250.0f;            // held item's move speed
     u32 status_end_tick[kStatusCount] = {};
+    f32 recharge_scale = 1.0f;  // recharge times x this (the Wizard's Studious: 0.85; archetypes.md 2)
 };
 
-// Builds a caster from the replicated PlayerState (client prediction).
+// Builds a caster from the replicated PlayerState (client prediction; the caller sets
+// recharge_scale from the player's archetype).
 SpellCaster spell_caster_from_player_state(const PlayerState& ps);
 
 struct SpellStepParams {

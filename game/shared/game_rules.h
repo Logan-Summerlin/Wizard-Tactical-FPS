@@ -87,6 +87,10 @@ struct GameRules {
     // Fields above are the Phase 1 rules: a demo recorded before the Sunder block
     // existed stores only those 8 words (DemoReader fills the rest with defaults).
     SunderRules sunder;
+    // Archetypes (docs/design/archetypes.md; MVP M8). A demo recorded before these
+    // fields existed reads the defaults: the Classic rule set.
+    u32 archetypes = 0;       // mp_archetypes: 1 = passives and signatures, 0 = Classic
+    u32 archetype_limit = 2;  // mp_archetype_limit: players of one team sharing an archetype
 };
 static_assert(std::is_trivially_copyable_v<GameRules>, "GameRules must be POD");
 static_assert(sizeof(GameRules) % 4 == 0 && alignof(GameRules) == 4, "GameRules: 4-byte fields only");
@@ -97,6 +101,7 @@ inline constexpr u32 kGameRulesPhase1FieldCount = 8;
 static_assert(offsetof(GameRules, sunder) == kGameRulesPhase1FieldCount * 4, "Phase 1 rules come first");
 
 inline bool game_rules_sunder(const GameRules& rules) { return rules.mode == static_cast<u32>(GameMode::Sunder); }
+inline bool game_rules_archetypes(const GameRules& rules) { return rules.archetypes != 0; }
 
 // xxHash64 of every field's bits (little-endian).
 u64 game_rules_hash(const GameRules& rules);

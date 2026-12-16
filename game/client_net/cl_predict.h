@@ -45,7 +45,7 @@ struct PredictParams {
 
 class PredictionWorld {
 public:
-    static constexpr u32 kMaxBoxes = kMaxPlayers + kMaxDummies;
+    static constexpr u32 kMaxBoxes = kMaxCharacters + kMaxBarriers;
     static constexpr u32 kMaxMovers = 128;
 
     void set_collision(grim::CollisionWorld* world) { collision_ = world; }

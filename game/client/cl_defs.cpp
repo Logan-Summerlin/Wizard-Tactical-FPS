@@ -1,4 +1,5 @@
-// Definitions the game client reads for itself (see cl_local.h): the spell
+// Definitions the game client reads for itself (see cl_local.h): the
+// archetypes (the HUD's signature slot, the Barrier's preview), the spell
 // table of the item table it shows (zoom levels for the field of view, cast
 // deliveries for the buy menu), and the frame's mode helpers. A remote client
 // has no server world, so it loads defs/items.gdf from its own content.
@@ -12,6 +13,7 @@ namespace game {
 namespace {
 
 struct DefsState {
+    ArchetypeTable* archetypes = nullptr;
     SpellTable* spells = nullptr;
     const ItemTable* items = nullptr;  // the table `spells` was loaded for
     u32 item_count = 0;
@@ -43,9 +45,22 @@ const SpellTable& cl_spells(const ItemTable& items) {
     return *s.spells;
 }
 
+const ArchetypeTable& cl_archetypes() {
+    DefsState& s = ds();
+    if (s.archetypes) return *s.archetypes;
+    s.archetypes = grim::mem_new<ArchetypeTable>(grim::MemTag::Game);
+    if (grim::fs_initialized() && grim::fs_exists("defs/archetypes.gdf")) {
+        grim::Result<grim::Blob> text = grim::fs_read_text("defs/archetypes.gdf", grim::MemTag::Temp);
+        if (text && s.archetypes->load_gdf(text->text(), "defs/archetypes.gdf").ok()) return *s.archetypes;
+    }
+    s.archetypes->load_builtin();
+    return *s.archetypes;
+}
+
 void cl_defs_shutdown() {
     DefsState& s = ds();
     if (s.spells) grim::mem_delete(s.spells);
+    if (s.archetypes) grim::mem_delete(s.archetypes);
     s = DefsState{};
 }
 

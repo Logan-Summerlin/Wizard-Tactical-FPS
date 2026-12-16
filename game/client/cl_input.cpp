@@ -72,7 +72,7 @@ constexpr ButtonCommand kButtonCommands[] = {
     {"use", kClUse, "use (doors, plant, seal)"},
     {"showscores", kClShowScores, "show the scoreboard"},
     {"inspect", kClInspect, "inspect the held item"},
-    {"spell", kClSpell, "signature spell / quick cast"},
+    {"spell", kClSpell, "signature spell (archetypes)"},
 };
 
 // One down/up handler pair per button: a CmdFn cannot carry user data, so the

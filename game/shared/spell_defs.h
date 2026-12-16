@@ -223,6 +223,17 @@ struct BlindDef {
     f32 min_dot = -0.2f;  // view direction . direction to the burst at which the blindness reaches 0
 };
 
+// Minions raised where a thrown item goes off (the Grave Bell, MVP M8; PROJECT_PLAN 9.11):
+// summon { minion skeleton  count 2  lifetime 20  advance 1500 }. They advance along the throw.
+struct SummonDef {
+    bool enabled = false;
+    u8 count = 0;
+    u16 pad = 0;
+    f32 lifetime = 20.0f;   // seconds before they collapse
+    f32 advance = 1500.0f;  // walking units along the throw before they guard
+    SpellName minion;       // a `minion` block of items.gdf ("skeleton")
+};
+
 // Thrown delivery (PROJECT_PLAN 10.3 Thrown): a gravity projectile that bounces, then goes off.
 struct ThrownDef {
     FuseKind fuse = FuseKind::Timer;
@@ -236,6 +247,7 @@ struct ThrownDef {
     f32 parts_fog = 0.0f;  // the blast parts fog fields it reaches for this many seconds
     FieldDef field;
     BlindDef blind;
+    SummonDef summon;
 };
 
 struct CastDef {
@@ -302,7 +314,7 @@ struct CastDef {
 };
 
 // Casts the cast step executes: an executable delivery and no gameplay key of a later phase
-// (a Rime field's slow, a Grave Bell's summon, a Scrying Eye's reveal).
+// (a Rime field's slow, a Scrying Eye's reveal).
 inline bool cast_executable(const CastDef& c) { return cast_delivery_executable(c.delivery) && !c.later_phase; }
 
 struct ResourceDef {
