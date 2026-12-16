@@ -9,7 +9,7 @@ final_hash 0x09c96cc98938414f
 recorded_by gcc 13.3.0
 spells_hash 0x91ab7018e0d2140f
 map_sim_hash 0x81b44143177bd340
-reason New scripted scenario sunder_drop_pickup (tests/data/replay): a sale, the Rift Seed dropped, picked up by a teammate and planted
+reason MVP M8: new signatures and minions scenarios; arsenal and utility_throws re-recorded for the Grave Bell's cast (gravity, bounce, summon, cosmetics) in items.gdf
 statedump 1
 tick 0
 world map=replay_sunder map_sim=0x81b44143177bd340 seed=0x5350454c4c534545 sim=1 live=11 high_water=40 players=3 projectiles=0 names=0

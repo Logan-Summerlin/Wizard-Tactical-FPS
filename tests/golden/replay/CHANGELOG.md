@@ -151,3 +151,26 @@ Appended by `tools/ci/replay.py --update --reason`.
 - 13 other golden(s) unchanged (files kept); every changed state dump differs only in the config string hash and the world hashes that cover it
 - the golden set is now 1,568,896 bytes (budget 1,572,864): the next scenario needs room made first.
 - commit trailer: `Golden-Update: MVP M7: arsenal and utility_throws re-recorded (items.gdf gained cast and impact sounds and cast effects, so the config strings differ at tick 0); the content demo bhop_ashford_gb is replaced by a 16 s bhop_ashford_keep (the shipped map's timedemo; the golden set budget)`; independent review required (README.md)
+
+## 2026-12-16 10:58 UTC: MVP M8: new signatures and minions scenarios; arsenal and utility_throws re-recorded for the Grave Bell's cast (gravity, bounce, summon, cosmetics) in items.gdf
+
+- recorded by: gcc 13.3.0 (build directory `build/linux-gcc`)
+- `tests/golden/replay/arsenal.checkpoints`: final hash 0x107bb8664e7bed66 -> 0x575ebc5b97c9dd15 (changed)
+- `tests/golden/replay/bhop_corridor.checkpoints`: final hash 0x888df5741e08c890 -> 0x888df5741e08c890 (unchanged)
+- `tests/golden/replay/bots_plant.checkpoints`: final hash 0x996af6ef4d2223e9 -> 0x996af6ef4d2223e9 (unchanged)
+- `tests/golden/replay/bots_retake.checkpoints`: final hash 0x6689d22cb6f3dd40 -> 0x6689d22cb6f3dd40 (unchanged)
+- `tests/golden/replay/bots_save.checkpoints`: final hash 0x4cb2c252854c295e -> 0x4cb2c252854c295e (unchanged)
+- `tests/golden/replay/bots_seal.checkpoints`: final hash 0x8522dd30f1c8ecb4 -> 0x8522dd30f1c8ecb4 (unchanged)
+- `tests/golden/replay/idle_mover_drift.checkpoints`: final hash 0xfbc710ab709371c0 -> 0xfbc710ab709371c0 (unchanged)
+- `tests/golden/replay/minions.checkpoints`: new, final hash 0xe75ad7a6fb8d9e97
+- `tests/golden/replay/movers_triggers.checkpoints`: final hash 0xf794599ed92fa98e -> 0xf794599ed92fa98e (unchanged)
+- `tests/golden/replay/player_collisions.checkpoints`: final hash 0xa019be209b3f3aed -> 0xa019be209b3f3aed (unchanged)
+- `tests/golden/replay/signatures.checkpoints`: new, final hash 0xa8cb4d0bca37137c
+- `tests/golden/replay/spells.checkpoints`: final hash 0xccafa7e8544252e7 -> 0xccafa7e8544252e7 (unchanged)
+- `tests/golden/replay/sunder_drop_pickup.checkpoints`: final hash 0x09c96cc98938414f -> 0x09c96cc98938414f (unchanged)
+- `tests/golden/replay/sunder_halftime_overtime.checkpoints`: final hash 0xe4b7e38fa8c10b69 -> 0xe4b7e38fa8c10b69 (unchanged)
+- `tests/golden/replay/sunder_plant_eruption.checkpoints`: final hash 0xd0ca8a578aa22072 -> 0xd0ca8a578aa22072 (unchanged)
+- `tests/golden/replay/sunder_seal.checkpoints`: final hash 0x4bb51a387cb8929c -> 0x4bb51a387cb8929c (unchanged)
+- `tests/golden/replay/utility_throws.checkpoints`: final hash 0xc8cfa17b034060c1 -> 0x13918b010b26ae6b (changed)
+- 2 other golden(s) unchanged (files kept)
+- commit trailer: `Golden-Update: MVP M8: new signatures and minions scenarios; arsenal and utility_throws re-recorded for the Grave Bell's cast (gravity, bounce, summon, cosmetics) in items.gdf`; independent review required (README.md)

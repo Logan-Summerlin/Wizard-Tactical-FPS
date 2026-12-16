@@ -323,7 +323,7 @@ TEST_CASE("replay: scripted scenarios (tests/data/replay/*.replay.gdf)") {
     MESSAGE(n << " scripted scenario(s)");
 }
 
-TEST_CASE("replay: the golden set stays small (< 1.5 MB) and every scenario has one") {
+TEST_CASE("replay: the golden set stays small (< 2 MB) and every scenario has one") {
     for (const Scenario& s : scenarios()) {
         CHECK(s.ticks <= 15u * 64u);
         for (const char* ext : {".gdem", ".checkpoints"}) {
@@ -345,7 +345,9 @@ TEST_CASE("replay: the golden set stays small (< 1.5 MB) and every scenario has 
     // compact checkpoints (version 2) halved the checkpoint files, which leaves room for new
     // scenarios (tests/golden/replay/README.md). An update rewrites the content demos after this
     // test: replay.py's verification run checks the budget.
-    if (update_reason().empty()) CHECK(total < 1536u * 1024u);
+    // 2 MB since MVP M8: the set had reached 1.50 MB with the M5-M7 bot, utility and content demos, and
+    // the signature and minion scenarios add about 0.16 MB.
+    if (update_reason().empty()) CHECK(total < 2048u * 1024u);
 }
 
 // Diagnostics for scenario authors (skipped by default): prints the players'

@@ -9,7 +9,7 @@ final_hash 0x6689d22cb6f3dd40
 recorded_by gcc 13.3.0
 spells_hash 0x91ab7018e0d2140f
 map_sim_hash 0xb13c7c76cbf9f1da
-reason MVP M5: Sunder bot scenarios (plant, Seal, retake, save)
+reason MVP M8: new signatures and minions scenarios; arsenal and utility_throws re-recorded for the Grave Bell's cast (gravity, bounce, summon, cosmetics) in items.gdf
 statedump 1
 tick 0
 world map=replay_bots map_sim=0xb13c7c76cbf9f1da seed=0x5350454c4c534545 sim=1 live=13 high_water=41 players=4 projectiles=0 names=0
