@@ -241,7 +241,7 @@ rules (`COMPETITIVE_LOCKED` and the rest apply).
 | Screen | Rows |
 |---|---|
 | Main | Play Offline, Settings, Controls, Credits, Quit; the version and build id in the corner |
-| Play Offline | Side (`mp_humanteam`: auto, covenant, wardens), Bot difficulty (`bot_difficulty`), Match length (`ui_offline_rounds`: 16 short MR8, 24 full MR12), Archetypes (shown, disabled until M8), Start |
+| Play Offline | Side (`mp_humanteam`: auto, covenant, wardens), Bot difficulty (`bot_difficulty`), Match length (`ui_offline_rounds`: 16 short MR8, 24 full MR12), Archetypes (`ui_offline_archetypes`: On, Off = the Classic rule set; M8), Your archetype (`cl_archetype`: auto, wizard, warlock; disabled with archetypes off), Start |
 | Pause (Esc in a game) | Resume, Settings, Controls, Leave match (`mp_bots 0; disconnect`, back to the main menu) |
 | Settings | Video, Audio, Mouse, Keys, Crosshair and HUD |
 | Video | `r_preset` (the preset the cvars match, `preset_matching`, or Custom), window mode and resolution (`vid_mode`, `vid_width`, `vid_height`; the display's modes, `display_mode_sizes`; applied together by Apply, `vid_apply`), `fov_desired`, brightness (`r_gamma`) |
@@ -253,7 +253,7 @@ rules (`COMPETITIVE_LOCKED` and the rest apply).
 | Match end | the winner, the score and per player kills, deaths, assists and MVPs; Back to menu |
 
 **Start** runs `mp_mode sunder; mp_maxrounds N; mp_humanteam X;
-bot_difficulty D; mp_bots 1; map <ui_offline_map>` after one frame that shows
+bot_difficulty D; mp_archetypes A; mp_bots 1; map <ui_offline_map>` after one frame that shows
 "Loading" (`offline_start_commands`). The server fills both teams to
 `mp_team_size` (5) with bots around the human. `ui_offline_map` is data: a
 `default.cfg` line, not archived; since M7 it names the shipped map
@@ -298,7 +298,29 @@ Engine pieces the menus use, general to any game: `display_mode_sizes` and
 (engine/render/presets.h), `cvar_set_archive_baseline` (engine/core/cvar.h),
 `to_upper_ascii` (engine/core/string_util.h).
 
-## 9. Not yet
+## 9. Archetypes (MVP M8)
+
+With archetypes on ([archetypes.md §9](archetypes.md#9-implementation-mvp-m8)):
+
+* **The pick.** `cl_archetype` (archived: auto, wizard, warlock) is sent as
+  the `archetype` command once per game state when the player first appears
+  (`archetype_frame`); the server's refusal (a closed pick window, the
+  team's limit) shows on the HUD.
+* **The signature.** `+spell` (`kButtonSpell`) is bound to `Q` in
+  `default.cfg` (`lastinv` moves to `X`) and listed as "Signature spell" in
+  the Keys page. Held as a Wizard, the view shows the Barrier's ghost where
+  the release would put it (the client runs the server's placement on its
+  own collision world); a refused cast plays the dry-fire click.
+* **HUD** (`cl_hud_archetype.cpp`, HUD v1 and v0): the signature slot (key,
+  name, charges from `kCsArchetypes`), "release to raise the Barrier" while
+  held, the Marked warning with a tether toward where the curse came from,
+  and short messages for a refund, Soul Siphon and a refused pick.
+* **The world.** Barriers are drawn with their model (fullbright, more
+  transparent while rising and sinking); Skeletons in the undead tint
+  ([minions.md](minions.md)); an enemy Marked by the player's team in the
+  Marked tint, through walls (depth hack), and as a radar dot.
+
+## 10. Not yet
 
 Chat, crosshair codes and the remaining crosshair options of PROJECT_PLAN
 13.3 (alpha, dynamic spread), the HUD styles (Classic / Clean), the

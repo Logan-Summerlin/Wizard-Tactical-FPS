@@ -1,6 +1,6 @@
-# Utilities: thrown scrolls, runes and flasks (MVP M6)
+# Utilities: thrown scrolls, runes, flasks and the Grave Bell (MVP M6, M8)
 
-How the four utilities of the MVP work: the Thrown delivery, the fields
+How the utilities of the MVP work (four in M6, the Grave Bell in M8): the Thrown delivery, the fields
 they leave, the flash, how they interact, what clients draw and how it is
 tested. The items are in `content/defs/items.gdf` (`slot utility`); the plan
 is [MVP_PLAN.md](../MVP_PLAN.md) §4.2 and M6, the design
@@ -15,6 +15,7 @@ utilities is [bots.md](bots.md) §6.
 | Sunburst Rune | 200 (2 max) | 800 u/s | 1.6 s after the throw | flash: Blind up to 4.5 s by view angle and distance |
 | Dragonfire Flask | 400 | 700 u/s | on the first impact, or 2 s in the air | fire pool: radius 150 u, 7 s, 35 damage/s and Burn 3 s; breaks wood |
 | Thunder Rune | 300 | 750 u/s | 1.6 s after the throw | blast: 98 damage at the centre, linear to 0 at 350 u, ward penetration 0.6; parts fog for 3 s |
+| Grave Bell (M8) | 500 | 650 u/s | at rest (gravity × 0.55, bounce 0.35) | rings and raises two Skeletons that walk on 1,500 u along the throw and last 20 s ([minions.md](minions.md)) |
 
 | Part | Code |
 |---|---|
@@ -36,10 +37,11 @@ utilities is [bots.md](bots.md) §6.
   (`fog`, `fire`, `frost`) and an `extinguishes` mask; what parts fog is a
   blast's `parts_fog`. No code names an item (PROJECT_PLAN §10.3).
 * **Utilities that need later runtime work are not for sale.** A cast that
-  uses a gameplay key of a later phase (the Rime field's `slow`, the Grave
-  Bell's `summon`, the Scrying Eye's `reveal`; `kLaterCastKeys`) is parsed
-  but not executed (`cast_executable`): the buy menu shows it as "not yet"
-  and the server refuses it.
+  uses a gameplay key of a later phase (the Rime field's `slow`, the Scrying
+  Eye's `reveal`; `kLaterCastKeys`) is parsed but not executed
+  (`cast_executable`): the buy menu shows it as "not yet" and the server
+  refuses it. The Grave Bell's `summon` is executable since M8: when the
+  bell goes off, `sv_minions_summon` raises its minions.
 
 ## 2. The Thrown delivery
 
@@ -167,7 +169,7 @@ Fog hides players from everything that looks (MVP_PLAN M6):
 ## 7. Tests
 
 * `tests/unit/spells/utility_test.cpp`: the definitions (and that later
-  utilities are not executable), throw strengths through the cast step,
+  utilities are not executable; the Grave Bell's summon is), throw strengths through the cast step,
   bounce with friction, rest, stick, impact, the airburst and the 1.6 s
   fuse, the flash angle and distance table and the whiteout fade, and each
   interaction: fog extinguishes fire (both orders), Thunder parts fog for
@@ -182,7 +184,8 @@ Fog hides players from everything that looks (MVP_PLAN M6):
 * Replay golden `utility_throws` (`tests/golden/replay/README.md`): the
   four utilities thrown with the bots' solver, with coverage checks that
   the fire burns a player, fog puts it out, Thunder parts the fog and the
-  Sunburst blinds a watcher.
+  Sunburst blinds a watcher. Replay golden `minions`: the Grave Bell's
+  Skeletons ([minions.md](minions.md)).
 
 ## 8. Known limits
 
@@ -192,4 +195,4 @@ Fog hides players from everything that looks (MVP_PLAN M6):
 * The fog's look is a placeholder particle cloud (M7 replaces the art);
   the server's 48 u rule and the client's cover decide what is hidden.
 * `afterimage` and `muffle` (Sunburst), `parted_by`/`parted_time` (fog),
-  and the Rime, Grave Bell and Scrying Eye runtime come after the MVP.
+  and the Rime and Scrying Eye runtime come after the MVP.

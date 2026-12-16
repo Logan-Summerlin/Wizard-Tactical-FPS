@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Phase 0 paper design, v1 (2026-12-14). Wizard and Warlock ship in Phase 3, the rest in Phase 4 |
+| **Status** | Phase 0 paper design, v1 (2026-12-14). Wizard and Warlock implemented in MVP M8 (§9); the rest in Phase 4 |
 | **Owners** | Game designer (systems and balance); gameplay engineers implement; VFX and sound give each signature its kit |
 | **Inputs** | [PROJECT_PLAN §9.5](../PROJECT_PLAN.md#95-archetypes), §9.6–9.11, §10.3 (primitives), §23 #2 |
 | **Decision** | Hybrid archetypes with the `mp_archetypes 0` Classic rule set: **decided** ([open-decisions.md](open-decisions.md) D-2) |
@@ -331,3 +331,90 @@ the signatures are implemented): the Barrier's placement refusals and
 non-walkable top, Blink's pitch clamp and arrival spread penalty, the Hex Mark
 victim tether, the Hawk's damage-ends-flight rule, and the Bulwark's frontal
 arc (the `Guard` status of [spell-list-v1.md §9](spell-list-v1.md#9-gaps-found-while-mapping-items-to-primitives)).
+
+## 9. Implementation (MVP M8)
+
+The Wizard and the Warlock are playable; the other four archetypes stay
+paper designs (their keys parse and are ignored). The rules above hold
+except where this section says otherwise.
+
+| Part | Code |
+|---|---|
+| Definitions (archetypes, signatures, passives), the Barrier's placement geometry | `game/shared/archetypes.{h,cpp}`, `content/defs/archetypes.gdf` |
+| The `archetypes` GameSystem: picks, passives, the Barrier, the Hex Mark | `game/server/sv_archetypes.{h,cpp}` |
+| Rules and cvars (`mp_archetypes`, `mp_archetype_limit`) | `game/shared/game_rules.{h,cpp}`, `game/server/sv_mode.cpp` |
+| Barriers and Marks in damage, traces, sight and relevancy | `game/server/gw_damage.cpp`, `gw_players.cpp`, `sv_combat.cpp`, `sv_thrown.cpp`, `sv_net.cpp` |
+| HUD, the pick, the Barrier and its ghost, Marked enemies | `game/client/cl_hud_archetype.cpp`, `cl_view.cpp`, `cl_radar.cpp`, `cl_menu.cpp` |
+| Bots | `game/server/bot_signature.{h,cpp}` ([bots.md §9](bots.md#9-archetypes-and-signatures-m8)) |
+
+**Rules and cvars.** `GameRules::archetypes` and `archetype_limit` (1–5),
+set from `mp_archetypes` and `mp_archetype_limit`. The cvar defaults to
+**0** in code, so scripted runs, demos and tests are Classic unless they
+ask; the shipped `server.cfg` and the offline menu (`ui_offline_archetypes`,
+on by default) turn archetypes on. With them off the system does nothing,
+and the world's state hash and state dumps leave the archetype fields out,
+so Classic recordings are unchanged.
+
+**Picks.** The recorded player action `archetype <wizard|warlock|auto>`
+(the console command of the same name; `auto` is a random pick), accepted
+during warmup, the countdown, halftime, an overtime intro and the freeze
+time of a half's first round (in a sandbox world, always); else refused
+with a signature event the HUD shows. A player who spawns without an
+archetype gets a random one the team's limit allows (seeded stream); with a
+limit of 2 and two playable archetypes, a team's fifth player plays the
+Classic loadout. The client's choice is `cl_archetype` (auto, wizard,
+warlock: the Play Offline menu's "Your archetype"), sent once per game
+state. There is no picker panel with counts yet: the menu row, the console
+command and the HUD's slot are the interface.
+
+**Signature input.** The signature is `kButtonSpell`, bound to `+spell` on
+`Q` (not a new `+signature` command: the button already existed). One
+charge per round, restored at every spawn, never stacked; cast during Live
+and RiftPlanted, and in warmup (practice); refused, keeping the charge,
+without a charge, in another phase, while planting or Sealing, or for a
+Barrier the placement refuses. Every cast, refusal and refund is a spell
+event of kind `kSpellEvSignature` (`effect_events.h`).
+
+**Arcane Barrier.** Held, the key shows a ghost where the release would
+put it (the client runs the same `barrier_placement` on its own collision
+world); released, the server places it (`sv_barrier_placement`): the floor
+point under the view, up to 900 u (a view at a wall drops from 8 u in front
+of it), with 128 u of headroom, a walkable floor and no overlap with a
+living player or minion, the Rift Seed (16 u) or the planted Rift (64 u).
+**Difference:** the wall's long axis snaps to the world axis nearest to
+perpendicular of the view (an axis-aligned box: collision, hit boxes and
+prediction need no rotated boxes). It is an entity `arcane_barrier`
+(`EntityType::Barrier`, `BarrierComponent`) that rises over 0.75 s, blocks
+movement (a box in pmove and in client prediction), shots (traces stop at
+it, hitscan never penetrates it) and sight (bots, minions, Hex Mark lines),
+takes damage at face value and breaks at 0, stands 10 s and sinks over
+0.5 s, always relevant to every client.
+
+**Hex Mark.** A bolt (a projectile flagged `kProjectileSignature`) swept
+each tick through characters and the world: the first enemy player hit is
+Marked for 4 s (`kStatusMarked`, `marked_damage_mult` 1.10 applied in
+`apply_damage`, `marked_by`); a minion or a Barrier absorbs it. While
+Marked, the entity carries the mode bit of the marking team
+(`kMbMarkedByCovenant` / `kMbMarkedByWardens`), is relevant to that team's
+clients whatever the PVS, and their clients draw it through walls in the
+Marked tint (radar: a dot); the victim's HUD shows the warning and a tether
+toward the cast. A Marked player killed by the Warlock's team refunds one
+charge (at most 2).
+
+**Passives.** Studious scales recharge and per-charge refill times by 0.85
+(`SpellCaster::recharge_scale`); Soul Siphon heals 15 per kill, never above
+100.
+
+**Config string.** `kCsArchetypes`: per player slot one character for the
+archetype and one for the charges (HUD, scoreboard, the client's own
+Studious prediction); empty with archetypes off.
+
+**Tests.** `tests/unit/spells/archetype_test.cpp` (definitions and the
+built-in copy, the Classic rule set and the limit, charges per life,
+Studious and Soul Siphon, the Barrier's rise, blocking, breaking, duration
+and refusals, the Hex Mark's Mark, bonus, mode bits, refund, lapse and
+absorption); the replay scenario `signatures`
+([tests/golden/replay/README.md](../../tests/golden/replay/README.md));
+`tests/unit/bots/bot_signature_test.cpp`; the offline menu rows
+(`tests/client/game/cl_menu_test.cpp`).
+
