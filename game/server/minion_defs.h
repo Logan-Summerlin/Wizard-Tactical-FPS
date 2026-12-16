@@ -24,17 +24,17 @@ struct MinionDef {
     grim::FixedString<32> name;          // "skeleton"
     grim::FixedString<48> display_name;  // "Skeleton"
     f32 health = 60.0f;
-    f32 move_speed = 230.0f;       // u/s
-    f32 damage = 20.0f;            // per swing
-    f32 attack_interval = 1.0f;    // seconds between swings
-    f32 attack_range = 64.0f;      // reach of a swing, from its hull's edge
-    f32 sight_range = 600.0f;      // sees and engages enemies this close
-    f32 lifetime = 20.0f;          // when the summon does not say
-    f32 windup = 0.4f;             // the telegraph before a swing lands
-    f32 rise_time = 1.0f;          // standing up before it acts
-    f32 think_rate = 10.0f;        // decisions per second
-    u32 cap_per_team = 4;          // alive per team; the oldest collapses
-    u32 kill_reward = 50;          // gold for destroying it
+    f32 move_speed = 230.0f;     // u/s
+    f32 damage = 20.0f;          // per swing
+    f32 attack_interval = 1.0f;  // seconds between swings
+    f32 attack_range = 64.0f;    // reach of a swing, from its hull's edge
+    f32 sight_range = 600.0f;    // sees and engages enemies this close
+    f32 lifetime = 20.0f;        // when the summon does not say
+    f32 windup = 0.4f;           // the telegraph before a swing lands
+    f32 rise_time = 1.0f;        // standing up before it acts
+    f32 think_rate = 10.0f;      // decisions per second
+    u32 cap_per_team = 4;        // alive per team; the oldest collapses
+    u32 kill_reward = 50;        // gold for destroying it
     SpellName model;
     SpellName rise_sound;
     SpellName swing_sound;

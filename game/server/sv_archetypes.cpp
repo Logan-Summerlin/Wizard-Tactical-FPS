@@ -18,9 +18,9 @@ namespace game {
 
 namespace {
 
-constexpr f32 kRiftClearance = 64.0f;    // a Barrier keeps this far from the planted Rift (its Seal range)
-constexpr f32 kSeedClearance = 16.0f;    // and this far from a dropped seed
-constexpr u8 kSignatureDown = 1u << 0;   // PlayerComponent::signature_flags: the button was down last command
+constexpr f32 kRiftClearance = 64.0f;   // a Barrier keeps this far from the planted Rift (its Seal range)
+constexpr f32 kSeedClearance = 16.0f;   // and this far from a dropped seed
+constexpr u8 kSignatureDown = 1u << 0;  // PlayerComponent::signature_flags: the button was down last command
 
 struct Registry {
     ArchetypeTable table;
@@ -164,8 +164,8 @@ void cast_barrier(GameWorld& w, u32 slot, const SignatureDef& sig, const UserCmd
         signature_event(w, h, kSignatureEvRefused, sig_index);  // a refused cast keeps the charge
         return;
     }
-    const EntityHandle eh = w.barriers().size() < kMaxBarriers ? w.spawn_entity(EntityType::Barrier, "arcane_barrier")
-                                                               : kNullEntity;
+    const EntityHandle eh =
+        w.barriers().size() < kMaxBarriers ? w.spawn_entity(EntityType::Barrier, "arcane_barrier") : kNullEntity;
     BarrierComponent* b = eh ? w.barriers().add(eh.index()) : nullptr;
     if (!b) {
         if (eh) w.free_entity(eh);
@@ -386,7 +386,8 @@ void hook_player_cmd(GameWorld& w, EntityHandle h, const UserCmd& cmd, void*) {
     PlayerComponent& p = *w.player(static_cast<u32>(slot));
     const bool down = (cmd.buttons & kButtonSpell) != 0;
     const bool was = (p.signature_flags & kSignatureDown) != 0;
-    p.signature_flags = static_cast<u8>(down ? (p.signature_flags | kSignatureDown) : (p.signature_flags & ~kSignatureDown));
+    p.signature_flags =
+        static_cast<u8>(down ? (p.signature_flags | kSignatureDown) : (p.signature_flags & ~kSignatureDown));
     const SignatureDef* sig = signature_of(p);
     if (!sig || !p.alive || down == was) return;
     // The Barrier is placed when the key is let go (a held key shows its ghost); the bolt flies at the press.

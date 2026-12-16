@@ -18,10 +18,10 @@
 
 namespace game {
 
+namespace {
+
 grim::Cvar cl_archetype("cl_archetype", "auto", grim::CVAR_ARCHIVE,
                         "Your archetype when archetypes are on: auto, wizard or warlock (sent as `archetype`)");
-
-namespace {
 
 using grim::rgba8;
 using grim::Rgba8;
@@ -29,8 +29,8 @@ using grim::Rgba8;
 constexpr f32 kMessageSeconds = 2.5f;
 
 struct ArchetypeHudState {
-    Vec3 marked_from;          // where the Hex Mark on us was cast (the tether)
-    f32 heal_time = 0.0f;      // Soul Siphon "+15" fades
+    Vec3 marked_from;      // where the Hex Mark on us was cast (the tether)
+    f32 heal_time = 0.0f;  // Soul Siphon "+15" fades
     f32 heal_amount = 0.0f;
     const ConfigStrings* sent_cs = nullptr;  // the gamestate the pick was sent for
     u32 sent_serial = 0;
@@ -130,7 +130,8 @@ void hud_archetype_draw(const ClientFrame& frame, f32 cw, f32 ch, f32 dt) {
     const f32 y = ch - 28.0f;
     hud_text(hud_font_ui(), x, y - 4.0f, a->display_name.view(), rgba8(200, 190, 170));
     hud_text(hud_font_ui(), x, y + 8.0f, text, color);
-    for (u32 i = 0; i < charges && i < 4; ++i) hud_bar(x + static_cast<f32>(i) * 8.0f, y + 20.0f, 6.0f, 4.0f, 1.0f, color);
+    for (u32 i = 0; i < charges && i < 4; ++i)
+        hud_bar(x + static_cast<f32>(i) * 8.0f, y + 20.0f, 6.0f, 4.0f, 1.0f, color);
     if (s.heal_time > 0.0f) {
         grim::str_format(text, sizeof(text), "+%.0f", static_cast<f64>(s.heal_amount));
         hud_text(hud_font_big(), 24.0f, y - 22.0f, text,

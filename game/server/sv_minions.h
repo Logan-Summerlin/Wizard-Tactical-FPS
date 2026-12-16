@@ -43,11 +43,11 @@ u32 sv_minions_summon(GameWorld& world, EntityHandle owner, u16 item, const Summ
 
 // Server time spent on minions (the PROJECT_PLAN 11.1 budget: 0.3 ms per tick at the cap).
 struct MinionTiming {
-    u32 alive = 0;       // after the last tick
-    f64 last_ms = 0.0;   // the last tick
-    f64 max_ms = 0.0;    // since the map loaded
+    u32 alive = 0;      // after the last tick
+    f64 last_ms = 0.0;  // the last tick
+    f64 max_ms = 0.0;   // since the map loaded
     f64 total_ms = 0.0;
-    u64 ticks = 0;       // ticks with at least one minion
+    u64 ticks = 0;  // ticks with at least one minion
 };
 const MinionTiming& sv_minion_timing();
 

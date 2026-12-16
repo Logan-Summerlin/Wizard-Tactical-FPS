@@ -28,13 +28,13 @@ using grim::usize;
 inline constexpr u32 kGameSimVersion = 1;
 
 // ---- Capacities (PROJECT_PLAN 5.6) ------------------------------------------------
-inline constexpr u32 kMaxEntities = 2048;        // EntityHandle index is 11 bits
-inline constexpr u32 kMaxPlayers = 32;           // humans + bots (player slots 0..31)
-inline constexpr u32 kMaxMovers = 128;           // func_door / func_plat / func_portcullis
-inline constexpr u32 kMaxTriggers = 256;         // trigger_*, func_buyzone, func_nexus, func_water
-inline constexpr u32 kMaxDummies = 64;           // info_target_dummy
-inline constexpr u32 kMaxMinions = 16;           // skeletons (Grave Bell; PROJECT_PLAN 9.11: at most 10 alive)
-inline constexpr u32 kMaxBarriers = 16;          // Arcane Barriers (archetypes.md 2)
+inline constexpr u32 kMaxEntities = 2048;  // EntityHandle index is 11 bits
+inline constexpr u32 kMaxPlayers = 32;     // humans + bots (player slots 0..31)
+inline constexpr u32 kMaxMovers = 128;     // func_door / func_plat / func_portcullis
+inline constexpr u32 kMaxTriggers = 256;   // trigger_*, func_buyzone, func_nexus, func_water
+inline constexpr u32 kMaxDummies = 64;     // info_target_dummy
+inline constexpr u32 kMaxMinions = 16;     // skeletons (Grave Bell; PROJECT_PLAN 9.11: at most 10 alive)
+inline constexpr u32 kMaxBarriers = 16;    // Arcane Barriers (archetypes.md 2)
 inline constexpr u32 kMaxCharacters = kMaxPlayers + kMaxDummies + kMaxMinions;  // hit boxes and hulls
 inline constexpr u32 kMaxBreakables = 128;       // func_breakable (and other health brushes)
 inline constexpr u32 kMaxProjectiles = 512;      // Spike D projectiles
@@ -70,10 +70,10 @@ constexpr u8 team_opponent(u8 team) {
 // GameWorld::player_action and recorded in demos (op PlayerAction).
 enum class PlayerAction : u8 {
     None = 0,
-    Give,     // arg = item id + 1 (cheat: needs sv_cheats)
-    Drop,     // drops the held item (arg unused)
-    Buy,      // arg = item id + 1 (the mode validates and charges)
-    Sell,     // arg = item id + 1 (refund, sunder-rules.md 3.2)
+    Give,       // arg = item id + 1 (cheat: needs sv_cheats)
+    Drop,       // drops the held item (arg unused)
+    Buy,        // arg = item id + 1 (the mode validates and charges)
+    Sell,       // arg = item id + 1 (refund, sunder-rules.md 3.2)
     Ready,      // warmup ready-up
     Unready,    //
     Archetype,  // arg = ArchetypeTable id + 1 (0 = a random one; docs/design/archetypes.md 1)

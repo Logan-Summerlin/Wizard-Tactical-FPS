@@ -18,8 +18,8 @@ u64 game_rules_hash(const GameRules& rules) {
     const u64 h = grim::hash_bytes(bytes, n, 0x52554C4553303031ull);  // "RULES001"
     // The archetype fields only when archetypes are on, so Classic hashes stay as they were.
     if (!game_rules_archetypes(rules)) return h;
-    return grim::hash_bytes(bytes + offsetof(GameRules, archetypes), sizeof(GameRules) - offsetof(GameRules, archetypes),
-                            h);
+    return grim::hash_bytes(bytes + offsetof(GameRules, archetypes),
+                            sizeof(GameRules) - offsetof(GameRules, archetypes), h);
 }
 
 namespace {

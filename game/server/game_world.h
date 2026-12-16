@@ -145,9 +145,9 @@ struct PlayerComponent {
     u8 signature_charges = 0;  // signature casts left this round
     u8 signature_flags = 0;    // sv_archetypes.cpp: the button was down, a cast is held
     u8 pad_archetype = 0;
-    EntityHandle marked_by;           // the caster of the Hex Mark on this player (kStatusMarked)
-    f32 marked_damage_mult = 1.0f;    // damage taken while Marked
-    Vec3 marked_from;                 // where the marking bolt was cast (the victim's tether)
+    EntityHandle marked_by;         // the caster of the Hex Mark on this player (kStatusMarked)
+    f32 marked_damage_mult = 1.0f;  // damage taken while Marked
+    Vec3 marked_from;               // where the marking bolt was cast (the victim's tether)
 };
 
 enum class MoverKind : u8 { Door, Plat, Portcullis };
@@ -254,37 +254,37 @@ struct MinionComponent {
     u8 pad[3] = {};
     f32 health = 0.0f;
     f32 max_health = 0.0f;
-    u32 kill_reward = 0;   // gold for destroying it (Sunder)
-    u16 item = 0;          // ItemTable id + 1 of what raised it (kill credit: its kill_reward)
+    u32 kill_reward = 0;  // gold for destroying it (Sunder)
+    u16 item = 0;         // ItemTable id + 1 of what raised it (kill credit: its kill_reward)
     u16 pad2 = 0;
-    EntityHandle owner;    // the player who raised it: its kills are credited to them
-    EntityHandle target;   // the enemy it engages
-    u32 state_tick = 0;    // entered the current state
-    u32 end_tick = 0;      // collapses at this tick
+    EntityHandle owner;   // the player who raised it: its kills are credited to them
+    EntityHandle target;  // the enemy it engages
+    u32 state_tick = 0;   // entered the current state
+    u32 end_tick = 0;     // collapses at this tick
     u32 next_think_tick = 0;
-    u32 swing_tick = 0;    // a swing lands at this tick (0 = none: the wind-up telegraphs it)
+    u32 swing_tick = 0;  // a swing lands at this tick (0 = none: the wind-up telegraphs it)
     u32 next_swing_tick = 0;
     u32 death_tick = 0;
-    u32 path_tick = 0;     // when the path was planned
-    Vec3 dir;              // advance direction (unit, horizontal)
-    Vec3 goal;             // advance goal, then the guard spot
+    u32 path_tick = 0;  // when the path was planned
+    Vec3 dir;           // advance direction (unit, horizontal)
+    Vec3 goal;          // advance goal, then the guard spot
     Vec3 path[kMaxMinionPath];
-    PmoveState pm;         // moves with pmove and a command it makes itself
+    PmoveState pm;  // moves with pmove and a command it makes itself
 };
 
 // An Arcane Barrier (archetypes.md 2; game/server/sv_archetypes.cpp drives it). Its entity's
 // bounds are its current box (it rises from the floor): the world collides players, minions,
 // shots and sight with it while it is solid, and damages it at face value.
 struct BarrierComponent {
-    Vec3 base;            // the floor point under its centre
-    Vec3 half;            // half extents at full height on the world axes (z: half the height)
+    Vec3 base;  // the floor point under its centre
+    Vec3 half;  // half extents at full height on the world axes (z: half the height)
     f32 health = 0.0f;
     f32 max_health = 0.0f;
-    u32 start_tick = 0;   // cast
+    u32 start_tick = 0;  // cast
     u32 rise_ticks = 0;
-    u32 end_tick = 0;     // stops blocking and sinks away
-    u32 free_tick = 0;    // gone
-    u16 signature = 0;    // ArchetypeTable signature index + 1
+    u32 end_tick = 0;   // stops blocking and sinks away
+    u32 free_tick = 0;  // gone
+    u16 signature = 0;  // ArchetypeTable signature index + 1
     bool broken = false;
     u8 pad = 0;
 };

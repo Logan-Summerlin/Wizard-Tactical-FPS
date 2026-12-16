@@ -76,13 +76,41 @@ signature hex_mark {
 constexpr u32 kMaxLoggedWarnings = 32;
 
 // Keys of the archetypes and signatures of later phases: parsed, not applied (no warning).
-constexpr std::string_view kLaterKeys[] = {
-    "fantasy", "melee", "utility_slots", "minion_lifetime_mult", "grave_bell_cost", "ward_cost_mult",
-    "ward_hood_cost_mult", "walk_scale", "landing_volume_mult", "bow_draw_time_mult", "blocks", "gravity",
-    "visible_through_walls", "distance", "travel_time", "keep_horizontal_speed", "audible", "flash",
-    "corpse_range", "line_of_sight", "minion", "fallback_minion", "fallback_count", "max_active_time",
-    "block_projectiles", "block_melee", "block_hitscan", "move_speed", "allow_casting", "bash", "spot_on_radar",
-    "dive", "enabled_cvar", "limit_cvar", "change_window"};
+constexpr std::string_view kLaterKeys[] = {"fantasy",
+                                           "melee",
+                                           "utility_slots",
+                                           "minion_lifetime_mult",
+                                           "grave_bell_cost",
+                                           "ward_cost_mult",
+                                           "ward_hood_cost_mult",
+                                           "walk_scale",
+                                           "landing_volume_mult",
+                                           "bow_draw_time_mult",
+                                           "blocks",
+                                           "gravity",
+                                           "visible_through_walls",
+                                           "distance",
+                                           "travel_time",
+                                           "keep_horizontal_speed",
+                                           "audible",
+                                           "flash",
+                                           "corpse_range",
+                                           "line_of_sight",
+                                           "minion",
+                                           "fallback_minion",
+                                           "fallback_count",
+                                           "max_active_time",
+                                           "block_projectiles",
+                                           "block_melee",
+                                           "block_hitscan",
+                                           "move_speed",
+                                           "allow_casting",
+                                           "bash",
+                                           "spot_on_radar",
+                                           "dive",
+                                           "enabled_cvar",
+                                           "limit_cvar",
+                                           "change_window"};
 
 bool later_key(std::string_view key) {
     for (const std::string_view k : kLaterKeys) {
@@ -154,8 +182,8 @@ const char* signature_delivery_name(SignatureDelivery d) {
 
 bool barrier_placement(const grim::CollisionWorld& world, const SignatureDef& sig, f32 standable_normal, Vec3 eye,
                        Vec3 forward, BarrierPlacement* out) {
-    constexpr f32 kDrop = 512.0f;     // aimed at a wall or the air: the floor this far below at most
-    constexpr f32 kPullBack = 8.0f;   // ... measured this far back from the wall
+    constexpr f32 kDrop = 512.0f;    // aimed at a wall or the air: the floor this far below at most
+    constexpr f32 kPullBack = 8.0f;  // ... measured this far back from the wall
     const Vec3 end = eye + forward * sig.range;
     const grim::TraceResult tr = world.trace(eye, end, Vec3(), Vec3(), grim::gbsp::kMaskShot);
     if (tr.start_solid) return false;

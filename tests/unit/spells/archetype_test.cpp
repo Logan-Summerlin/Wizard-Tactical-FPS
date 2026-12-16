@@ -68,7 +68,9 @@ struct World {
         return s;
     }
     static u16 archetype_arg(const char* name) { return static_cast<u16>(sv_archetype_find(name) + 1); }
-    void look(u32 slot, f32 yaw, f32 pitch = 0.0f, u16 buttons = 0) { cmds[slot] = stest::cmd(yaw, pitch, 0, 0, buttons); }
+    void look(u32 slot, f32 yaw, f32 pitch = 0.0f, u16 buttons = 0) {
+        cmds[slot] = stest::cmd(yaw, pitch, 0, 0, buttons);
+    }
     void look_at(u32 slot, Vec3 target, u16 buttons = 0) {
         const grim::Angles a = grim::vec_to_angles(target - spell_eye(w->player(slot)->pm));
         cmds[slot] = stest::cmd(a.yaw, a.pitch, 0, 0, buttons);

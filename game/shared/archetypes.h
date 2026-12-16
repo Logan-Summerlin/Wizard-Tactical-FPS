@@ -43,17 +43,17 @@ struct SignatureDef {
     bool refund_on_kill = false;
     u32 kill_reward = 300;
     // Barrier: a box centred on the floor point under the crosshair.
-    f32 range = 900.0f;                          // the floor point at most this far from the eye
-    Vec3 size = Vec3(256.0f, 128.0f, 16.0f);     // width (across the view), height, thickness
-    f32 rise_time = 0.75f;                       // seconds from the floor to its full height
+    f32 range = 900.0f;                       // the floor point at most this far from the eye
+    Vec3 size = Vec3(256.0f, 128.0f, 16.0f);  // width (across the view), height, thickness
+    f32 rise_time = 0.75f;                    // seconds from the floor to its full height
     f32 health = 600.0f;
-    f32 duration = 10.0f;       // seconds standing, from the cast
-    f32 dissolve_time = 0.5f;   // seconds it takes to sink away at the end (no longer blocks)
+    f32 duration = 10.0f;      // seconds standing, from the cast
+    f32 dissolve_time = 0.5f;  // seconds it takes to sink away at the end (no longer blocks)
     // Projectile: a straight bolt (no gravity).
     f32 speed = 3000.0f;
     f32 radius = 4.0f;
     f32 lifetime = 1.0f;
-    u8 status = kStatusMarked;     // applied to the first enemy player hit
+    u8 status = kStatusMarked;  // applied to the first enemy player hit
     f32 status_duration = 4.0f;
     f32 damage_taken_mult = 1.10f;  // while the status lasts
     // Cosmetics (names; the server registers them as config strings).
@@ -64,16 +64,18 @@ struct SignatureDef {
     SpellName model;
     u32 gdf_line = 0;
 
-    bool executable() const { return delivery == SignatureDelivery::Barrier || delivery == SignatureDelivery::Projectile; }
+    bool executable() const {
+        return delivery == SignatureDelivery::Barrier || delivery == SignatureDelivery::Projectile;
+    }
 };
 
 // Passive modifiers (archetypes.md 8). The MVP applies the Wizard's and the
 // Warlock's; the other archetypes' keys are parsed and ignored.
 struct PassiveDef {
-    grim::FixedString<48> name;      // "Studious"
-    f32 recharge_time_mult = 1.0f;   // Charges reloads and PerCharge refills (not heat, not draws)
-    f32 heal_on_kill = 0.0f;         // health per kill credited to the player ...
-    f32 heal_max_health = 100.0f;    // ... never above this
+    grim::FixedString<48> name;     // "Studious"
+    f32 recharge_time_mult = 1.0f;  // Charges reloads and PerCharge refills (not heat, not draws)
+    f32 heal_on_kill = 0.0f;        // health per kill credited to the player ...
+    f32 heal_max_health = 100.0f;   // ... never above this
 };
 
 struct ArchetypeDef {
@@ -118,7 +120,7 @@ public:
     u32 signature_count() const { return signature_count_; }
     const SignatureDef& signature(u32 index) const { return signatures_[index < signature_count_ ? index : 0]; }
     const SignatureDef* signature_of(i32 archetype_id) const;  // nullptr when none
-    i32 find_signature(std::string_view name) const;          // -1 when missing
+    i32 find_signature(std::string_view name) const;           // -1 when missing
     // Playable archetype ids in file order.
     u32 playable_count() const;
     i32 playable_id(u32 n) const;  // the n-th playable archetype id, -1 past the end
