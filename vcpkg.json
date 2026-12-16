@@ -7,6 +7,7 @@
   "dependencies": [
     "enet",
     "lz4",
+    "recastnavigation",
     "stb",
     "xxhash"
   ],
@@ -47,6 +48,7 @@
     { "name": "lz4", "version": "1.10.0" },
     { "name": "meshoptimizer", "version": "0.24" },
     { "name": "miniaudio", "version": "0.11.26" },
+    { "name": "recastnavigation", "version": "1.6.0", "port-version": 1 },
     { "name": "xxhash", "version": "0.8.3" }
   ]
 }

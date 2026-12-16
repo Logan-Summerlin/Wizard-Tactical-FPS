@@ -69,6 +69,61 @@ Error at_key(const char* source, const GdfNode& node, const char* what) {
 // A plain `key value` statement: exactly one value, no block, no list.
 bool is_scalar(const GdfNode& n) { return n.value_count() == 1 && !n.has_block && !n.has_list; }
 
+// `key value` statements of a block with integer values: `nav` and `budget`.
+struct UintKey {
+    std::string_view name;
+    u32 lo;
+    u32 hi;
+};
+
+template <usize N>
+Status parse_uint_block(const GdfNode& block, const char* source, const UintKey (&keys)[N], u32* const (&out)[N]) {
+    bool seen[N] = {};
+    for (const GdfNode& n : block.children()) {
+        usize key = N;
+        for (usize k = 0; k < N; ++k) {
+            if (n.key == keys[k].name) key = k;
+        }
+        if (key == N) return at_key(source, n, "unknown key");
+        if (seen[key]) return at_key(source, n, "repeated key");
+        seen[key] = true;
+        if (!is_scalar(n)) return at_key(source, n, "expects exactly one value");
+        if (!parse_uint(n.value(0), keys[key].lo, keys[key].hi, out[key])) {
+            return at_key(source, n, "value out of range");
+        }
+    }
+    return {};
+}
+
+Status parse_nav_block(const GdfNode& block, const char* source, ProjectNav& nav) {
+    if (block.value_count() != 0 || !block.has_block || block.has_list) {
+        return at_key(source, block, "expects 'nav { ... }'");
+    }
+    static constexpr UintKey kNavKeys[] = {
+        {"agent_radius", 1, 512},   {"agent_height", 1, 1024}, {"agent_climb", 0, 256},
+        {"agent_max_slope", 1, 89}, {"cell_size", 1, 64},      {"cell_height", 1, 64},
+    };
+    u32* const out[] = {&nav.agent_radius,    &nav.agent_height, &nav.agent_climb,
+                        &nav.agent_max_slope, &nav.cell_size,    &nav.cell_height};
+    GRIM_TRY(parse_uint_block(block, source, kNavKeys, out));
+    if (nav.agent_climb >= nav.agent_height) return at_key(source, block, "agent_climb must be below agent_height");
+    nav.enabled = true;
+    return {};
+}
+
+Status parse_budget_block(const GdfNode& block, const char* source, ProjectBudget& budget) {
+    static constexpr UintKey kBudgetKeys[] = {
+        {"map_memory_mb", 1, 65536},
+        {"lightmap_pages", 1, 4096},
+        {"entities", 1, 1000000},
+        {"max_dark_percent", 0, 100},
+    };
+    u32* const out[] = {&budget.map_memory_mb, &budget.lightmap_pages, &budget.entities, &budget.max_dark_percent};
+    GRIM_TRY(parse_uint_block(block, source, kBudgetKeys, out));
+    budget.defined = true;
+    return {};
+}
+
 enum Key : u32 {
     kKeyName,
     kKeyVersion,
@@ -87,7 +142,14 @@ constexpr std::string_view kKeyNames[kKeyCount] = {
 
 Status parse_project_block(const GdfNode& project, const char* source, ProjectManifest& m) {
     const GdfNode* seen[kKeyCount] = {};
+    bool seen_nav = false;
     for (const GdfNode& n : project.children()) {
+        if (n.key == "nav") {
+            if (seen_nav) return at_key(source, n, "repeated key");
+            seen_nav = true;
+            GRIM_TRY(parse_nav_block(n, source, m.nav));
+            continue;
+        }
         u32 key = kKeyCount;
         for (u32 k = 0; k < kKeyCount; ++k) {
             if (n.key == kKeyNames[k]) key = k;
@@ -152,6 +214,31 @@ Status parse_project_block(const GdfNode& project, const char* source, ProjectMa
     return {};
 }
 
+// Checks every `budget <id> { ... }` block and keeps the one budget_profile names.
+Status parse_budgets(const GdfNode& root, const char* source, u32 count, ProjectManifest& m) {
+    for (const GdfNode& n : root.children()) {
+        if (n.key != "budget") continue;
+        if (n.value_count() != 1 || !n.has_block || n.has_list)
+            return at_key(source, n, "expects 'budget <id> { ... }'");
+        if (!project_is_identifier(n.value(0), decltype(m.budget_profile)::capacity())) {
+            return at_key(source, n, "id must be [a-z][a-z0-9_]* (31 max)");
+        }
+        for (const GdfNode& o : root.children()) {
+            if (&o != &n && o.key == "budget" && o.value_count() == 1 && o.value(0) == n.value(0) && o.line < n.line) {
+                return at_key(source, n, "repeated budget profile");
+            }
+        }
+        ProjectBudget b;
+        GRIM_TRY(parse_budget_block(n, source, b));
+        if (n.value(0) == m.budget_profile.view()) m.budget = b;
+    }
+    if (count > 0 && !m.budget_profile.empty() && !m.budget.defined) {
+        return make_error(ErrorCode::InvalidArgument, "%s: budget_profile '%s' names no budget block", source,
+                          m.budget_profile.c_str());
+    }
+    return {};
+}
+
 }  // namespace
 
 bool project_is_identifier(std::string_view s, usize max_length) {
@@ -201,6 +288,7 @@ Result<ProjectManifest> project_manifest_parse(std::string_view text, const char
 
     const GdfNode* version = nullptr;
     const GdfNode* project = nullptr;
+    u32 budgets = 0;
     for (const GdfNode& n : doc.root().children()) {
         if (n.key == "manifest") {
             if (version) return at_key(source, n, "repeated key");
@@ -208,8 +296,10 @@ Result<ProjectManifest> project_manifest_parse(std::string_view text, const char
         } else if (n.key == "project") {
             if (project) return at_key(source, n, "only one project per manifest");
             project = &n;
+        } else if (n.key == "budget") {
+            ++budgets;
         } else {
-            return at_key(source, n, "unknown top-level key (expected 'manifest' or 'project')");
+            return at_key(source, n, "unknown top-level key (expected 'manifest', 'project' or 'budget')");
         }
     }
     if (!version) return at(source, 1, "missing 'manifest <version>' line");
@@ -231,6 +321,7 @@ Result<ProjectManifest> project_manifest_parse(std::string_view text, const char
     }
     m.id.assign(project->value(0));
     GRIM_TRY(parse_project_block(*project, source, m));
+    GRIM_TRY(parse_budgets(doc.root(), source, budgets, m));
     return m;
 }
 

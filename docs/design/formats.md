@@ -72,6 +72,7 @@ Cross-lump indices are `u32`, with `kNone = 0xFFFFFFFF` for "none".
 | 13 | LightmapPages | `LightmapPage` | 8 | `width`, `height` (u16), `flags` (`kPageDynamic`) |
 | 14 | Lightmaps | `u8[]` | — | RGB luxel samples (section 2.5) |
 | 15 | LightGrid | `LightGridHeader` + `LightGridCell[]` | 40 + 8 each | Section 2.6 |
+| 16 | NavMesh | `NavMeshHeader` + one Detour tile | 64 + … | Format version 2 (MVP M5): the navmesh grimc bakes for the project's agent; empty = none. engine/nav validates the tile before Detour reads it ([nav.md](nav.md)) |
 
 ### 2.3 Faces
 

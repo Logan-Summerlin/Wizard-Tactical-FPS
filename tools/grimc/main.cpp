@@ -3,10 +3,16 @@
 //   grimc bridge <map.map> -o <out.gbsp> --textures <dir> --ericw <dir>
 //         [--work <dir>] [--materials <materials.gdf>] [--fast] [--keep] [--lit]
 //         [--threads N] [--allow-warnings] [--no-light-grid]
+//         [--project <game.gdf>] [--schema <entities.gdf>]
 //   grimc convert --bsp <x.bsp> --map <x.map> [--lit <x.lit>] --textures <dir>
 //         -o <out.gbsp> [--materials <materials.gdf>] [--threads N] [--no-light-grid]
+//         [--project <game.gdf>] [--schema <entities.gdf>]
 //   grimc info <file.gbsp>
-//   grimc validate <file.gbsp> [--max-dark-percent P] [--schema <entities.gdf>]
+//   grimc validate <file.gbsp> [--max-dark-percent P] [--schema <entities.gdf>] [--project <game.gdf>]
+//
+// --project: the manifest's `nav` block bakes a navmesh (bridge, convert)
+// and requires one (validate); its budget profile sets validate's limits.
+// --schema: the class roles (spawn points, navmesh blockers).
 //   grimc entities --schema <entities.gdf> <file.map|file.gbsp>... [--werror]
 //
 // Exit status: 0 on success, 1 on any failure, 2 on usage errors.
@@ -19,6 +25,7 @@
 #include "tools/grimc/bridge.h"
 #include "tools/grimc/entity_check.h"
 #include "tools/grimc/gbsp_report.h"
+#include "tools/grimc/project_settings.h"
 
 using namespace grimc;
 
@@ -29,11 +36,13 @@ void usage() {
                  "usage:\n"
                  "  grimc bridge <map.map> -o <out.gbsp> --textures <dir> --ericw <dir> [--work <dir>]\n"
                  "               [--materials <gdf>] [--fast] [--keep] [--lit] [--threads N]\n"
-                 "               [--allow-warnings] [--no-light-grid]\n"
+                 "               [--allow-warnings] [--no-light-grid] [--project <game.gdf>] [--schema <gdf>]\n"
                  "  grimc convert --bsp <x.bsp> --map <x.map> [--lit <x.lit>] --textures <dir> -o <out.gbsp>\n"
-                 "               [--materials <gdf>] [--threads N] [--no-light-grid]\n"
+                 "               [--materials <gdf>] [--threads N] [--no-light-grid] [--project <game.gdf>]\n"
+                 "               [--schema <gdf>]\n"
                  "  grimc info <file.gbsp>\n"
                  "  grimc validate <file.gbsp> [--max-dark-percent P] [--schema <entities.gdf>]\n"
+                 "               [--project <game.gdf>]\n"
                  "  grimc entities --schema <entities.gdf> <file.map|file.gbsp>... [--werror]\n");
 }
 
@@ -57,9 +66,9 @@ struct Args {
 
 // Options taking a value; everything else starting with '-' is a flag.
 bool takes_value(const std::string& opt) {
-    static const char* const kValued[] = {"-o",     "--out",       "--textures",         "--ericw",
-                                          "--work", "--materials", "--threads",          "--bsp",
-                                          "--map",  "--lit-file",  "--max-dark-percent", "--schema"};
+    static const char* const kValued[] = {
+        "-o",    "--out",      "--textures",         "--ericw",  "--work",   "--materials", "--threads", "--bsp",
+        "--map", "--lit-file", "--max-dark-percent", "--schema", "--project"};
     for (const char* v : kValued) {
         if (opt == v) return true;
     }
@@ -96,6 +105,25 @@ int threads_of(const Args& a) {
     return n;
 }
 
+// validate's limits: the project's budget profile, then --max-dark-percent.
+ValidateOptions validate_options(const Args& a) {
+    ValidateOptions vo;
+    const ProjectSettings project = load_project_settings(a.get("--project"), a.get("--schema"));
+    const grim::ProjectBudget& b = project.manifest.budget;
+    if (b.defined) {
+        vo.max_map_bytes = static_cast<u64>(b.map_memory_mb) * 1024u * 1024u;
+        vo.max_lightmap_pages = b.lightmap_pages;
+        vo.max_entities = b.entities;
+        vo.max_dark_percent = static_cast<double>(b.max_dark_percent);
+    }
+    const std::string p = a.get("--max-dark-percent");
+    if (!p.empty() && !parse_double(p, &vo.max_dark_percent)) fail("--max-dark-percent must be a number");
+    vo.schema_path = a.get("--schema");
+    vo.spawn_classes = project.spawn_classes;
+    vo.require_navmesh = project.manifest.nav.enabled;
+    return vo;
+}
+
 int cmd_bridge(const Args& a) {
     BridgeOptions o;
     if (a.positional.size() != 1) {
@@ -114,6 +142,8 @@ int cmd_bridge(const Args& a) {
     o.allow_warnings = a.has("--allow-warnings");
     o.light_grid = !a.has("--no-light-grid");
     o.threads = threads_of(a);
+    o.project_gdf = a.get("--project");
+    o.schema_gdf = a.get("--schema");
     if (o.out_path.empty() || o.ericw_dir.empty()) {
         usage();
         return 2;
@@ -157,6 +187,9 @@ int cmd_convert(const Args& a) {
     o.textures_dir = textures;
     o.threads = threads_of(a);
     o.light_grid = !a.has("--no-light-grid");
+    const ProjectSettings project = load_project_settings(a.get("--project"), a.get("--schema"));
+    const NavBakeOptions nav = project.nav_options();
+    if (project.manifest.nav.enabled) o.nav = &nav;
     const ConvertResult r = convert_bsp(bsp, source, materials, o);
     write_file(out, r.file.data(), r.file.size());
     note("wrote %s (%zu bytes): %zu faces, %zu brushes, %zu static + %zu dynamic pages", out.c_str(), r.file.size(),
@@ -190,11 +223,7 @@ int main(int argc, char** argv) {
                 usage();
                 return 2;
             }
-            ValidateOptions vo;
-            const std::string p = args.get("--max-dark-percent");
-            if (!p.empty() && !parse_double(p, &vo.max_dark_percent)) fail("--max-dark-percent must be a number");
-            vo.schema_path = args.get("--schema");
-            return cmd_validate(args.positional[0], vo);
+            return cmd_validate(args.positional[0], validate_options(args));
         }
         if (cmd == "entities") {
             if (args.positional.empty() || args.get("--schema").empty()) {

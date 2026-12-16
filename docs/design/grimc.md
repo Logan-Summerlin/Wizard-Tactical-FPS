@@ -386,12 +386,19 @@ failing with exit status 1:
 | Lightmap pages | ≤ 8 (§3.3) |
 | Entities | ≤ 512 (§14.1) |
 | Light floor: luxels of lit, drawn, non-sky, non-liquid faces whose nominal brightness (all style layers at 1.0, luminance) is below 12% of 1.0 (byte < 15.36) | ≤ 1% (`--max-dark-percent`) |
-| Spawn points (`info_player_start/covenant/warden/deathmatch`, `info_teleport_destination`) | in an open leaf |
+| Spawn points (the schema's `role spawn_point` classes; SPELLSTRIKE: `info_player_start/covenant/warden/deathmatch`, `info_teleport_destination`) | in an open leaf |
+| Navmesh (when the manifest has a `nav` block) | the lump loads; every spawn point is on the mesh and walks to the first one ([nav.md](nav.md) 4) |
 
-With `--schema`, the entity lump must also pass the entity schema: errors
-are failures, warnings are notes. The budget limits above are SPELLSTRIKE's;
-per-project budget profiles are the next step of
-[engine-generalization.md](engine-generalization.md).
+The limits come from the project (MVP M5, PROJECT_PLAN §14.7):
+`--project game.gdf` reads the manifest's budget profile (`budget <id>`
+block named by `budget_profile`; without one, the defaults in the table,
+which are SPELLSTRIKE's) and its `nav` block; `--schema entities.gdf`
+supplies the spawn classes (class roles, [entity-schema.md](entity-schema.md))
+and checks the entity lump: errors are failures, warnings are notes.
+Without a schema, spawn points are not checked. grimc names no game class.
+
+`grimc bridge` and `grimc convert` take the same two options to bake the
+navmesh ([nav.md](nav.md) 1).
 
 It also reports the PVS share visible from the spawn clusters. `info` prints
 lump sizes and counts, faces by kind, lightmap pages (static/dynamic, sizes),

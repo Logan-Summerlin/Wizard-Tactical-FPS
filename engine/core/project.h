@@ -16,7 +16,19 @@
 //       start_map       ""                 // map a host may load with no +map ("" = none)
 //       tick_rate       64                 // simulation profile (Hz)
 //       budget_profile  min_spec_720p      // hardware/memory budget profile (identifier)
+//       nav {                              // optional: grimc bakes a navmesh for this agent
+//           agent_radius    16             // world units and degrees, one key per line:
+//           agent_height    72             // agent_climb, agent_max_slope, cell_size and
+//           ...                            // cell_height too (docs/design/nav.md)
+//       }
 //   }
+//   budget min_spec_720p {                 // optional: the map limits grimc validate checks
+//       map_memory_mb   48                 // also lightmap_pages, entities, max_dark_percent
+//   }
+//
+// A budget_profile must name a `budget` block of the manifest when the
+// manifest has any; with none the tools use their own defaults (the values
+// above).
 //
 // Parsing is strict so a typo cannot silently change behaviour: unknown or
 // repeated keys, missing required keys (name, version, engine_api), keys with
@@ -48,6 +60,26 @@ inline constexpr u32 kProjectManifestVersion = 1;
 // Conventional virtual path of the manifest.
 inline constexpr const char* kProjectManifestPath = "game.gdf";
 
+// The navigation agent (`nav` block): what grimc bakes the navmesh for.
+struct ProjectNav {
+    bool enabled = false;  // the manifest has a nav block
+    u32 agent_radius = 16;
+    u32 agent_height = 72;
+    u32 agent_climb = 18;
+    u32 agent_max_slope = 45;  // degrees
+    u32 cell_size = 8;
+    u32 cell_height = 2;
+};
+
+// A map budget profile (`budget <id>` block).
+struct ProjectBudget {
+    bool defined = false;  // the manifest defines the profile named by budget_profile
+    u32 map_memory_mb = 48;
+    u32 lightmap_pages = 8;
+    u32 entities = 512;
+    u32 max_dark_percent = 1;
+};
+
 struct ProjectManifest {
     FixedString<32> id;       // [a-z][a-z0-9_]*, at most 31 characters
     FixedString<64> name;     // display name, printable, at most 63 bytes
@@ -58,6 +90,8 @@ struct ProjectManifest {
     FixedString<64> start_map;  // "" = none; [A-Za-z0-9_-]+
     u32 tick_rate = static_cast<u32>(kTickRate);
     FixedString<32> budget_profile;  // "" = none; identifier
+    ProjectNav nav;
+    ProjectBudget budget;  // the profile named by budget_profile (defaults when not defined)
 };
 
 // What the executable that loads a manifest supports.

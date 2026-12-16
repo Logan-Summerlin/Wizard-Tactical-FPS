@@ -25,6 +25,7 @@
 #include "tools/grimc/bsp2.h"
 #include "tools/grimc/map_file.h"
 #include "tools/grimc/materials.h"
+#include "tools/grimc/navmesh_bake.h"
 
 namespace grimc {
 
@@ -34,6 +35,8 @@ struct ConvertOptions {
     u32 page_size = 1024;
     bool light_grid = true;
     int threads = 0;
+    // Bake the NavMesh lump for this agent (navmesh_bake.h); nullptr: no navmesh.
+    const NavBakeOptions* nav = nullptr;
 };
 
 struct ConvertStats {
@@ -46,6 +49,7 @@ struct ConvertStats {
     u32 grid_dims[3] = {0, 0, 0};
     size_t grid_solid_cells = 0;
     bool has_vis = false, has_rgb = false;
+    size_t nav_polys = 0, nav_reachable_polys = 0, nav_spawns_off_mesh = 0;
 };
 
 struct ConvertResult {

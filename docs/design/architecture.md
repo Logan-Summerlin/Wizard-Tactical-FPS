@@ -21,7 +21,7 @@ engine/anim/      .gmdl skeleton + animation sampling and blending
 engine/render/    sokol_gfx RHI, world, models, effects, 2D, fonts           [client]
 engine/audio/     miniaudio device, mixer, 3D spatialisation, occlusion      [client]
 engine/net/       transports (loopback, ENet UDP), fake lag/loss, channels
-engine/nav/       (Phase 3) Detour navmesh queries
+engine/nav/       navmesh loading, validation and Detour path queries (MVP M5, nav.md)
 game/shared/      deterministic simulation: pmove, entities, spells, damage, usercmds
 game/server/      authoritative world: tick loop, entity think, movers, spells, net server
 game/client/      client app: listen server + NetClient, input, camera, presentation, HUD, demos
@@ -63,6 +63,7 @@ bsp              <- render, game/shared, grimc, movelab                 (bsp its
 collision        <- render (glow occlusion, decals), game/shared, movelab  (core only; never bsp)
 anim             <- render (skinning), game/shared (hitboxes), modelc
 net              <- game/server, game/client_net, game/client
+nav              <- game/server, grimc                                  (nav itself: core only; Detour inside)
 platform         <- render, game/client, modelview                      [client]
 render, audio    <- game/client, modelview                               [client]
 game/shared      <- game/server, game/client_net, game/client, movelab

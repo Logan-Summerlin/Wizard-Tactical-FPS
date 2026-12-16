@@ -20,6 +20,8 @@ grim_add_module(grim_anim      DIR "${CMAKE_CURRENT_SOURCE_DIR}/anim"
                 DEPS grim_core grim_fs)
 grim_add_module(grim_net       DIR "${CMAKE_CURRENT_SOURCE_DIR}/net"
                 DEPS grim_core PRIVATE_DEPS tp_enet)
+grim_add_module(grim_nav       DIR "${CMAKE_CURRENT_SOURCE_DIR}/nav"
+                DEPS grim_core PRIVATE_DEPS tp_detour)
 
 if(GRIM_BUILD_CLIENT)
     grim_add_module(grim_platform DIR "${CMAKE_CURRENT_SOURCE_DIR}/platform"

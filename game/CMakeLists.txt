@@ -4,7 +4,7 @@
 grim_add_module(game_shared DIR "${CMAKE_CURRENT_SOURCE_DIR}/shared"
                 DEPS grim_core grim_bsp grim_collision grim_anim)
 grim_add_module(game_server DIR "${CMAKE_CURRENT_SOURCE_DIR}/server"
-                DEPS game_shared grim_net)
+                DEPS game_shared grim_net grim_nav)
 # Client-side netcode without render/audio (connection, prediction,
 # reconciliation, interpolation): linked by game_client and by headless
 # clients (Spike C net simulation, bots, tests).

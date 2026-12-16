@@ -42,6 +42,7 @@ bases are errors naming the line.
 | `color r g b` | class | Editor colour, 0–255 |
 | `editor_model "<expr>"` | class | FGD `model(...)` expression, verbatim |
 | `hidden true` | class | Valid in maps, not offered by the editor (aliases such as `info_player_deathmatch`, compiler entities such as `func_group`) |
+| `role spawn_point` / `role nav_blocker` | class | What the engine tools treat the class as (not inherited): `grimc validate` checks that every `spawn_point` stands in open space; the navmesh bake treats the brushes of a `nav_blocker` solid class (`func_wall`, `func_plat`, `func_breakable`) as walls, and ignores other brush entities (doors stay passable) ([nav.md](nav.md) 1) |
 | `field <key> <type> { ... }` | class | A key (below) |
 | `flag <bit> "<label>" [on\|off]` | class | A `spawnflags` bit (a power of two) and its editor default |
 

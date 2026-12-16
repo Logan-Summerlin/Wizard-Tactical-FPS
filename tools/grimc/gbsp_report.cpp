@@ -8,6 +8,7 @@
 #include "engine/bsp/bsp_map.h"
 #include "engine/bsp/entity_list.h"
 #include "engine/bsp/entity_list_source.h"
+#include "engine/nav/nav_mesh.h"
 #include "tools/grimc/entity_check.h"
 
 namespace grimc {
@@ -41,9 +42,48 @@ bool load(const fs::path& path, grim::BspMap& map, std::vector<u8>& bytes) {
     return true;
 }
 
-bool is_spawn_class(std::string_view c) {
-    return c == "info_player_start" || c == "info_player_covenant" || c == "info_player_warden" ||
-           c == "info_player_deathmatch" || c == "info_teleport_destination";
+bool is_spawn_class(const ValidateOptions& opt, std::string_view c) {
+    return std::find(opt.spawn_classes.begin(), opt.spawn_classes.end(), c) != opt.spawn_classes.end();
+}
+
+// The navmesh loads, and every spawn point is on it and reaches the first one.
+void check_navmesh(const grim::BspMap& map, const grim::EntityList& ents, const ValidateOptions& opt, GbspReport* r) {
+    grim::NavMesh nav;
+    if (const grim::Status s = nav.load(map.lump_bytes(gb::kLumpNavMesh)); !s) {
+        r->failures.push_back(std::string("navmesh: ") + s.error().message);
+        return;
+    }
+    if (!nav.loaded()) {
+        r->failures.push_back("the project bakes navmeshes (game.gdf nav) but the map has none");
+        return;
+    }
+    r->nav_polys = nav.poly_count();
+    bool have_first = false;
+    grim::Vec3 first;
+    for (u32 i = 0; i < ents.count(); ++i) {
+        if (!is_spawn_class(opt, ents.classname(i))) continue;
+        const grim::Vec3 o = ents.origin(i);
+        grim::Vec3 on;
+        if (!nav.find_nearest(o, &on)) {
+            ++r->spawns_off_nav;
+            r->failures.push_back(grimc::format("%.*s at (%g %g %g) is not on the navmesh",
+                                                static_cast<int>(ents.classname(i).size()), ents.classname(i).data(),
+                                                o.x, o.y, o.z));
+            continue;
+        }
+        if (!have_first) {
+            have_first = true;
+            first = o;
+            r->nav_reachable_polys = nav.reachable_poly_count(o);
+            continue;
+        }
+        if (nav.path_length(first, o) < 0.0f) {
+            ++r->spawns_unconnected;
+            r->failures.push_back(grimc::format("%.*s at (%g %g %g) cannot walk to the first spawn point",
+                                                static_cast<int>(ents.classname(i).size()), ents.classname(i).data(),
+                                                o.x, o.y, o.z));
+        }
+    }
 }
 
 }  // namespace
@@ -67,7 +107,7 @@ GbspReport analyse_gbsp(const grim::BspMap& map, const ValidateOptions& opt) {
         double spawn_visible = 0;
         u32 spawn_clusters = 0;
         for (u32 i = 0; i < ents.count(); ++i) {
-            if (!is_spawn_class(ents.classname(i))) continue;
+            if (!is_spawn_class(opt, ents.classname(i))) continue;
             ++r.spawns;
             const grim::Vec3 o = ents.origin(i);
             const u32 contents = map.leaf_contents_for_point(o);
@@ -84,6 +124,7 @@ GbspReport analyse_gbsp(const grim::BspMap& map, const ValidateOptions& opt) {
             }
         }
         if (spawn_clusters) r.spawn_visible_percent = spawn_visible / spawn_clusters;
+        if (opt.require_navmesh) check_navmesh(map, ents, opt, &r);
     }
 
     // PVS statistics over open leafs' clusters.
@@ -299,6 +340,11 @@ int cmd_validate(const fs::path& path, const ValidateOptions& opt) {
                 r.spawns_in_solid, r.spawn_visible_percent, 100.0 - r.spawn_visible_percent);
     std::printf("  pvs: average %.1f of %u clusters visible (%.1f%%)\n", r.avg_visible_clusters, map.num_clusters(),
                 r.avg_visible_percent);
+    if (opt.require_navmesh) {
+        std::printf("  navmesh: %u polygons, %u reachable from the spawns; %u spawn(s) off the mesh, %u unconnected\n",
+                    r.nav_polys, r.nav_reachable_polys, r.spawns_off_nav, r.spawns_unconnected);
+    }
+    if (opt.spawn_classes.empty()) std::printf("  note: no schema roles: spawn points not checked\n");
     for (const std::string& n : r.notes) std::printf("  note: %s\n", n.c_str());
     for (const std::string& f : r.failures) std::printf("  FAIL: %s\n", f.c_str());
     std::printf("%s: %s\n", path.string().c_str(), r.failures.empty() ? "PASS" : "FAIL");

@@ -1046,6 +1046,24 @@ std::vector<u8> write_gbsp(const Bsp2File& bsp, const ConvertOptions& options, c
     return std::vector<u8>(file.begin(), file.end());
 }
 
+// Bakes the NavMesh lump from the written map's collision and puts it into the file.
+void add_navmesh(const NavBakeOptions& nav, ConvertResult* result) {
+    grim::BspMap map;
+    const grim::Status loaded =
+        map.load(grim::Span<const u8>(result->file.data(), result->file.size()), grim::MemTag::Tools);
+    if (!loaded) fail("%s", loaded.error().message);
+    const NavBakeResult r = bake_navmesh(map, nav);
+    result->stats.nav_polys = r.polys;
+    result->stats.nav_reachable_polys = r.reachable_polys;
+    result->stats.nav_spawns_off_mesh = r.spawns_off_mesh;
+    if (r.lump.empty()) {
+        warn("navmesh: nothing walkable; the map has no navmesh");
+        return;
+    }
+    if (r.spawns_off_mesh > 0) warn("navmesh: %zu spawn point(s) have no walkable floor below them", r.spawns_off_mesh);
+    result->file = gbsp_with_lump(result->file, gb::kLumpNavMesh, r.lump);
+}
+
 }  // namespace
 
 ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const MaterialDb& material_db,
@@ -1072,6 +1090,7 @@ ConvertResult convert_bsp(const Bsp2File& bsp, const MapFile& source, const Mate
         add_light_grid(lit, source, sub.col, options.threads, &lumps, st);
     }
     result.file = write_gbsp(bsp, options, materials, lumps, st);
+    if (options.nav) add_navmesh(*options.nav, &result);
     return result;
 }
 

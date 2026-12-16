@@ -99,6 +99,10 @@ public:
     Span<const gbsp::LightmapPage> lightmap_pages() const { return lightmap_pages_; }
     Span<const u8> lightmap_data() const { return lightmaps_; }
     Span<const u8> visibility_data() const { return visibility_; }
+    // The raw bytes of any lump (bounds checked at load; empty for an empty
+    // lump, an unknown id or no map). For lumps other modules interpret, such
+    // as the NavMesh lump (engine/nav validates it).
+    Span<const u8> lump_bytes(u32 lump) const;
     // nullptr when the map has no light grid.
     const gbsp::LightGridHeader* light_grid_header() const { return has_light_grid_ ? &light_grid_header_ : nullptr; }
     Span<const gbsp::LightGridCell> light_grid_cells() const { return light_grid_cells_; }

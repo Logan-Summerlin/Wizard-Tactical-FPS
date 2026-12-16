@@ -304,7 +304,27 @@ private:
         if (handled.value()) return {};
         if (c.key == "field") return parse_field(c, *cls);
         if (c.key == "flag") return parse_flag(c, *cls);
-        return error(c, "unknown key (expected base, help, size, color, editor_model, hidden, field or flag)");
+        if (c.key == "role") return parse_role(c, is_base, cls);
+        return error(c, "unknown key (expected base, help, size, color, editor_model, hidden, role, field or flag)");
+    }
+
+    // 'role spawn_point|nav_blocker' (repeatable for different roles).
+    Status parse_role(const GdfNode& c, bool is_base, SchemaClass* cls) const {
+        if (is_base) return error(c, "roles belong to classes, not bases");
+        if (!plain(c, 1)) return error(c, "expects one role: spawn_point or nav_blocker");
+        u32 bit = 0;
+        if (c.value(0) == "spawn_point") {
+            bit = kRoleSpawnPoint;
+        } else if (c.value(0) == "nav_blocker") {
+            bit = kRoleNavBlocker;
+        } else {
+            return error(c, "unknown role (expected spawn_point or nav_blocker)");
+        }
+        if (bit == kRoleNavBlocker && cls->kind != SchemaClassKind::Solid)
+            return error(c, "nav_blocker needs a solid class");
+        if ((cls->roles & bit) != 0) return error(c, "repeated role");
+        cls->roles |= bit;
+        return {};
     }
 
     // 'base <Name>...' inside a class block: appends the class indices of the

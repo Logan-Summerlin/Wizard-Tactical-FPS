@@ -242,3 +242,85 @@ TEST_CASE("project: shared validators") {
     CHECK(project_is_path_segment("Spellstrike", 63));
     CHECK_FALSE(project_is_path_segment("a\tb", 63));
 }
+
+TEST_CASE("project: the nav block and budget profiles (MVP M5)") {
+    const char* const text = R"GDF(manifest 1
+project demo {
+    name            "Demo"
+    version         "1"
+    engine_api      1
+    budget_profile  small
+    nav {
+        agent_radius    20
+        agent_height    80
+        agent_climb     24
+        agent_max_slope 40
+        cell_size       6
+        cell_height     3
+    }
+}
+budget big {
+    map_memory_mb    96
+}
+budget small {
+    map_memory_mb    16
+    lightmap_pages   4
+    entities         256
+    max_dark_percent 2
+}
+)GDF";
+    const Result<ProjectManifest> m = project_manifest_parse(text, "game.gdf");
+    REQUIRE_MESSAGE(m.ok(), (m ? "" : m.error().message));
+    CHECK(m->nav.enabled);
+    CHECK(m->nav.agent_radius == 20);
+    CHECK(m->nav.agent_height == 80);
+    CHECK(m->nav.agent_climb == 24);
+    CHECK(m->nav.agent_max_slope == 40);
+    CHECK(m->nav.cell_size == 6);
+    CHECK(m->nav.cell_height == 3);
+    CHECK(m->budget.defined);  // the profile budget_profile names
+    CHECK(m->budget.map_memory_mb == 16);
+    CHECK(m->budget.lightmap_pages == 4);
+    CHECK(m->budget.entities == 256);
+    CHECK(m->budget.max_dark_percent == 2);
+
+    // Without the blocks: no navmesh, default budget numbers, not defined.
+    const Result<ProjectManifest> plain = project_manifest_parse(kMinimal, "game.gdf");
+    REQUIRE(plain.ok());
+    CHECK_FALSE(plain->nav.enabled);
+    CHECK_FALSE(plain->budget.defined);
+    CHECK(plain->budget.map_memory_mb == 48);
+
+    // The shipped manifest bakes for the player hull and defines its profile.
+    std::ifstream in(GRIM_SOURCE_DIR "/content/game.gdf", std::ios::binary);
+    std::stringstream ss;
+    ss << in.rdbuf();
+    const Result<ProjectManifest> shipped = project_manifest_parse(ss.str(), "content/game.gdf");
+    REQUIRE(shipped.ok());
+    CHECK(shipped->nav.enabled);
+    CHECK(shipped->nav.agent_radius == 16);
+    CHECK(shipped->nav.agent_height == 72);
+    CHECK(shipped->budget.defined);
+}
+
+TEST_CASE("project: nav and budget errors") {
+    CHECK(error_of(with_line("nav {\n        agent_radius 0\n    }")).find("agent_radius: value out of range") !=
+          std::string::npos);
+    CHECK(error_of(with_line("nav {\n        agent_slope 40\n    }")).find("agent_slope: unknown key") !=
+          std::string::npos);
+    CHECK(error_of(with_line("nav {\n        agent_height 30\n        agent_climb 30\n    }"))
+              .find("agent_climb must be below agent_height") != std::string::npos);
+    CHECK(error_of(with_line("nav {\n    }\n    nav {\n    }")).find("nav: repeated key") != std::string::npos);
+    CHECK(error_of(with_line("nav 3")).find("expects 'nav { ... }'") != std::string::npos);
+    // A budget_profile must name a defined profile once the manifest defines any.
+    CHECK(error_of(with_line("budget_profile big") + "budget small {\n    entities 10\n}\n")
+              .find("names no budget block") != std::string::npos);
+    CHECK(error_of(with_line("budget_profile small") + "budget small {\n    entities 10\n}\nbudget small {\n}\n")
+              .find("repeated budget profile") != std::string::npos);
+    CHECK(
+        error_of(with_line("budget_profile small") + "budget small {\n    pages 10\n}\n").find("pages: unknown key") !=
+        std::string::npos);
+    CHECK(error_of(with_line("budget_profile small") + "budget Small {\n}\n").find("id must be") != std::string::npos);
+    // Naming a profile that no block defines is fine when the manifest defines none (tool defaults).
+    CHECK(error_of(with_line("budget_profile anything")).empty());
+}

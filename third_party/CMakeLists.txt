@@ -70,6 +70,15 @@ if(WIN32)
     target_link_libraries(tp_enet INTERFACE ws2_32 winmm)
 endif()
 
+# --- Recast & Detour (zlib): navigation meshes (MVP M5, docs/design/nav.md) --
+# Detour (queries, tile building) is runtime code in engine/nav; Recast (the
+# voxel bake) runs only in grimc. Both come from one vcpkg port.
+find_package(recastnavigation CONFIG REQUIRED)
+add_library(tp_detour INTERFACE)
+target_link_libraries(tp_detour INTERFACE RecastNavigation::Detour)
+add_library(tp_recast INTERFACE)
+target_link_libraries(tp_recast INTERFACE RecastNavigation::Recast)
+
 # --- Tracy (BSD-3): profiler client, dev builds only -----------------------
 # engine/core/profile.h includes <tracy/Tracy.hpp> only when TRACY_ENABLE is
 # defined, which Tracy::TracyClient does (PUBLIC).

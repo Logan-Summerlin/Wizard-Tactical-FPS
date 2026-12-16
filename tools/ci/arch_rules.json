@@ -49,6 +49,9 @@
       "path": "engine/net"
     },
     {
+      "path": "engine/nav"
+    },
+    {
       "path": "engine/platform"
     },
     {
@@ -120,7 +123,8 @@
       "engine/bsp",
       "engine/collision",
       "engine/anim",
-      "engine/net"
+      "engine/net",
+      "engine/nav"
     ],
     "engine_all": [
       "engine/formats",
@@ -130,6 +134,7 @@
       "engine/collision",
       "engine/anim",
       "engine/net",
+      "engine/nav",
       "engine/platform",
       "engine/render",
       "engine/audio"
@@ -216,6 +221,17 @@
         "engine/core"
       ],
       "why": "engine/net (transports, channels, fake lag) is game-agnostic and used by game/server and the client netcode (architecture.md section 2, ADR-0008)."
+    },
+    {
+      "id": "layer-nav",
+      "from": [
+        "engine/nav"
+      ],
+      "may_include": [
+        "engine/formats",
+        "engine/core"
+      ],
+      "why": "engine/nav answers path queries on a map's navmesh lump (docs/design/nav.md): it needs the format header and core only; the game hands it the lump bytes, so it does not depend on engine/bsp, and it knows nothing about bots, minions or sites (MVP_PLAN M5, ADR-0016)."
     },
     {
       "id": "layer-platform",
@@ -605,6 +621,27 @@
       "why": "ENet is the prototype transport behind grim::Transport (ADR-0008); only engine/net sees it so it can be replaced without touching game code."
     },
     {
+      "id": "thirdparty-detour",
+      "headers": [
+        "detour*.h"
+      ],
+      "only_in": [
+        "engine/nav/**",
+        "tools/grimc/navmesh_bake.*"
+      ],
+      "why": "Detour (navmesh queries and tile building) is wrapped by engine/nav (docs/design/nav.md); grimc's bake builds the tile with dtCreateNavMeshData. Everything else asks engine/nav, so the Detour API and its Y-up axes stay in one module."
+    },
+    {
+      "id": "thirdparty-recast",
+      "headers": [
+        "recast*.h"
+      ],
+      "only_in": [
+        "tools/grimc/navmesh_bake.*"
+      ],
+      "why": "Recast voxelises map geometry into a navmesh: a build-time step of grimc only (docs/design/nav.md 1); runtime code never bakes."
+    },
+    {
       "id": "thirdparty-tracy",
       "headers": [
         "tracy/*",
@@ -814,6 +851,9 @@
         "cgltf.h",
         "cgltf_write.h"
       ],
+      "tp_detour": [
+        "Detour*.h"
+      ],
       "tp_doctest": [
         "doctest.h",
         "doctest/*"
@@ -832,6 +872,9 @@
       ],
       "tp_miniaudio": [
         "miniaudio.h"
+      ],
+      "tp_recast": [
+        "Recast*.h"
       ],
       "tp_rgbcx": [
         "rgbcx.h",

@@ -35,6 +35,8 @@ struct BridgeOptions {
     bool allow_warnings = false;
     bool light_grid = true;
     int threads = 0;
+    fs::path project_gdf;  // game.gdf: its `nav` block bakes the navmesh ("" = none)
+    fs::path schema_gdf;   // entity schema: the class roles the bake uses ("" = none)
 };
 
 // Throws Error on any failure.

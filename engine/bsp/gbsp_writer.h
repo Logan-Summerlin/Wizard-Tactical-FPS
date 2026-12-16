@@ -60,6 +60,9 @@ public:
     // Light grid: header + cells (dims[0] * dims[1] * dims[2] cells, x fastest).
     void set_light_grid(const gbsp::LightGridHeader& header, Span<const gbsp::LightGridCell> cells);
 
+    // The NavMesh lump bytes (gbsp::NavMeshHeader + tile; engine/nav).
+    void set_nav_mesh(Span<const u8> v) { set_raw(gbsp::kLumpNavMesh, v.data(), v.size()); }
+
     // Any lump by id (the bytes are referenced, not copied).
     void set_raw(gbsp::LumpId id, const void* data, usize bytes);
 

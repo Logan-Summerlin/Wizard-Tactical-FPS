@@ -9,7 +9,7 @@
 # by dropping a file into tests/unit/<module>/; new directories are picked up
 # automatically (link set below, default = all non-client modules).
 
-set(GRIM_ALL_SERVER_LIBS game_server game_client_net game_shared grim_net grim_collision grim_bsp grim_anim grim_fs grim_core)
+set(GRIM_ALL_SERVER_LIBS game_server game_client_net game_shared grim_net grim_nav grim_collision grim_bsp grim_anim grim_fs grim_core)
 
 set(_links_core      grim_core)
 set(_links_fs        grim_fs grim_core)
@@ -19,7 +19,7 @@ set(_links_anim      grim_anim grim_fs grim_core)
 set(_links_net       grim_net grim_core)
 if(TARGET grimc_lib)
     # map_property_test traces grimc's collision lumps with the engine's CollisionWorld.
-    set(_links_grimc grimc_lib grim_collision)
+    set(_links_grimc grimc_lib grim_collision grim_nav)
 endif()
 set(_links_sandbox   sandbox_game)        # examples/sandbox (ADR-0016): engine only, no game/
 

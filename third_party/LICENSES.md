@@ -18,6 +18,7 @@ program) are never enabled.
 | meshoptimizer | MIT | `meshoptimizer` | modelc |
 | LZ4 | BSD-2-Clause | `lz4` | all |
 | xxHash | BSD-2-Clause | `xxhash` | all |
+| Recast & Detour | Zlib | `recastnavigation` | client, server (Detour: navmesh queries), grimc (Recast: the bake) |
 | ENet | MIT | `enet` | client, server (prototype transport) |
 | doctest | MIT | `doctest` | tests |
 | Tracy | BSD-3-Clause | `tracy` (overlay) | dev builds with `GRIM_TRACY=ON` |
