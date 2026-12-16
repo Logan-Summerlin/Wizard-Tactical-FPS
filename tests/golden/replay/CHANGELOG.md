@@ -139,3 +139,15 @@ Appended by `tools/ci/replay.py --update --reason`.
   build's map checksum; before the update they replayed with only informational header notes (no state difference).
 - the golden set is now about 1.50 MiB (budget 1.5 MiB): the next scenario needs room made first.
 - commit trailer: `Golden-Update: MVP M6: utilities: new utility_throws scenario; arsenal re-recorded (items.gdf gained the utilities' effects, so the config strings differ at tick 0)`; independent review required (README.md)
+
+## 2026-12-16 10:50 UTC: MVP M7: arsenal and utility_throws re-recorded (items.gdf gained cast and impact sounds and cast effects, so the config strings differ at tick 0); the content demo bhop_ashford_gb is replaced by a 16 s bhop_ashford_keep (the shipped map's timedemo; the golden set budget)
+
+- recorded by: gcc 13.3.0 (build directory `build/linux-gcc`)
+- `tests/golden/replay/arsenal.checkpoints`: final hash 0xb129aa629f905be2 -> 0x107bb8664e7bed66 (changed)
+- `tests/golden/replay/content/bhop_ashford_gb.checkpoints`: removed (the demo and its checkpoints; `ashford_gb` stays a test map)
+- `tests/golden/replay/content/bhop_ashford_keep.checkpoints`: new, final hash 0x5360fda34fefb6c2
+- `tests/golden/replay/content/bhop_lab_movement.checkpoints`: final hash 0x98987e83fc722aaf -> 0x1b5e925460701f1d (changed: the content demos load content/defs/items.gdf, so their config strings changed too)
+- `tests/golden/replay/utility_throws.checkpoints`: final hash 0xd12d2eee2c8c76e2 -> 0xc8cfa17b034060c1 (changed)
+- 13 other golden(s) unchanged (files kept); every changed state dump differs only in the config string hash and the world hashes that cover it
+- the golden set is now 1,568,896 bytes (budget 1,572,864): the next scenario needs room made first.
+- commit trailer: `Golden-Update: MVP M7: arsenal and utility_throws re-recorded (items.gdf gained cast and impact sounds and cast effects, so the config strings differ at tick 0); the content demo bhop_ashford_gb is replaced by a 16 s bhop_ashford_keep (the shipped map's timedemo; the golden set budget)`; independent review required (README.md)

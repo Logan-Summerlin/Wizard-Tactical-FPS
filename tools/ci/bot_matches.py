@@ -24,7 +24,7 @@ Balance (reported, and checked with --check-balance):
 
 Usage:
   python3 tools/ci/bot_matches.py --build build/linux-gcc --base build/linux-gcc/base
-      [--matches 20] [--map ashford_gb] [--difficulty normal] [--rounds 24]
+      [--matches 20] [--map ashford_keep] [--difficulty normal] [--rounds 24]
       [--skill-matches 4] [--seed 1000] [--demos 2] [--check-balance] [-j 4]
       [--json out.json] [--keep-logs DIR]
 
@@ -196,7 +196,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--build", required=True, help="build directory with bin/spellstrike_ds")
     ap.add_argument("--base", required=True, help="compiled content (base/)")
-    ap.add_argument("--map", default="ashford_gb")
+    ap.add_argument("--map", default="ashford_keep")
     ap.add_argument("--matches", type=int, default=20)
     ap.add_argument("--difficulty", choices=sorted(DIFFICULTIES), default="normal")
     ap.add_argument("--rounds", type=int, default=24, help="mp_maxrounds (24 = MR12)")
