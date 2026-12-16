@@ -92,6 +92,17 @@ const ItemTable& sv_items();
 i32 sv_add_bot(std::string_view name, std::string_view behavior, u8 team);
 bool sv_remove_player(u32 slot);
 BotBrain* sv_bot(u32 slot);  // nullptr when the slot is not a bot
+// The behaviour `bot_fill` and `mp_bots` give new bots, and the next unused bot name.
+std::string_view sv_default_bot_behavior();
+std::string_view sv_next_bot_name();
+
+// Bot population (game/server/sv_bots.cpp). `mp_bots 1`: sv_frame keeps both
+// Sunder teams at `mp_team_size` players with bots (sv_bots_balance), and a
+// joining human takes a bot's place (sv_bots_make_room: removes a bot of
+// `team`, else of the other team; false when there is none or mp_bots is 0).
+bool sv_bots_auto();
+void sv_bots_balance();
+bool sv_bots_make_room(u8 team);
 
 // Demos (<userdir>/demos/<name>.gdem). Recording restarts the map at tick 0
 // keeping the players (a demo always starts from a fresh map).

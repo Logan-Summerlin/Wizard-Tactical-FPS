@@ -322,6 +322,7 @@ void sv_frame() {
     GameWorld& w = *s.world;
     const f64 t0 = grim::time_seconds();
     if (s.hook) s.hook->before_tick(w);
+    if (sv_bots_auto()) sv_bots_balance();  // after joins and leaves, before the brains think
     for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
         BotSlot& b = s.bots[slot];
         if (!b.active) continue;
@@ -396,6 +397,24 @@ bool sv_remove_player(u32 slot) {
     if (!sv_running() || slot >= kMaxPlayers) return false;
     s.bots[slot].active = false;
     return s.world->remove_player(slot);
+}
+
+std::string_view sv_default_bot_behavior() { return "wander"; }
+
+std::string_view sv_next_bot_name() {
+    // Placeholder names until defs/bots.gdf (M5); the first one no player uses.
+    static constexpr const char* kNames[] = {"Ash",    "Briar", "Cinder", "Dusk",    "Ember", "Flint", "Gale",
+                                             "Hollow", "Iris",  "Jinx",   "Kestrel", "Lark",  "Moss",  "Nettle"};
+    ServerState& s = state();
+    for (const char* name : kNames) {
+        bool used = false;
+        for (u32 slot = 0; slot < kMaxPlayers && s.world && !used; ++slot) {
+            const PlayerComponent* p = s.world->player(slot);
+            used = p && grim::str_iequal(p->name.view(), name);
+        }
+        if (!used) return name;
+    }
+    return {};
 }
 
 BotBrain* sv_bot(u32 slot) {

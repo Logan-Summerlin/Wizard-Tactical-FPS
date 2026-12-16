@@ -15,6 +15,7 @@ extern grim::Cvar mp_friendlyfire;  // GameRules::friendly_fire
 extern grim::Cvar sv_fall_damage;   // GameRules::fall_damage
 extern grim::Cvar sv_seed;          // world RNG seed for the next map ("0" = default)
 extern grim::Cvar sv_dummy_report;  // log every hit on a training dummy
+extern grim::Cvar bot_difficulty;   // skill of new bots: 0 easy, 1 normal, 2 hard (sv_bots.cpp)
 
 // A slot number or a player name ("" = the first human player, else the first
 // player, when `default_first`); -1 when there is no such player.

@@ -369,6 +369,7 @@ void handle_begin(NetServerState& s, SvClient& c, const u8* data, u32 size) {
         if (!p || p->bot || p->name.view() != c.name.view()) c.slot = -1;
     }
     if (c.slot < 0) {
+        if (w.player_count() >= s.max_players()) sv_bots_make_room(sv_join_team());
         if (w.player_count() >= s.max_players()) {
             drop_client(s, c, kNetGameDisconnectWorldFull, "server is full (sv_maxplayers)");
             return;
