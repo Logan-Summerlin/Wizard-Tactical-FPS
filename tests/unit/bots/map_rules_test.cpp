@@ -17,7 +17,6 @@
 #include "game/server/map_rules.h"
 
 using namespace game;
-using stest::MapBuilder;
 
 namespace {
 

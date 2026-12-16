@@ -20,6 +20,24 @@ f32 distance_to_bounds(Vec3 p, const grim::Bounds& b) {
     return grim::length(p - c);
 }
 
+// A func_breakable: spawnflag 1 only fire hurts it, 2 martial damage does not.
+DamageResult damage_breakable(GameWorld& w, EntityHandle target, BreakableComponent& b, const DamageInfo& info) {
+    DamageResult r;
+    if (b.broken) return r;
+    if ((b.spawnflags & 1u) && info.type != DamageType::Fire) return r;
+    if ((b.spawnflags & 2u) && info.type == DamageType::Martial) return r;
+    r.scaled = info.amount;
+    r.to_health = info.amount;
+    b.health -= info.amount;
+    r.applied = true;
+    if (b.health <= 0.0f || (info.flags & kDamageInstantKill)) {
+        r.killed = true;
+        WorldAccess::breakable_break(w, target, info.attacker);
+    }
+    WorldAccess::systems_damage(w, target, info, r);
+    return r;
+}
+
 }  // namespace
 
 // ---- Damage -----------------------------------------------------------------------------------------
@@ -42,21 +60,7 @@ DamageResult GameWorld::apply_damage(EntityHandle target, const DamageInfo& info
         r.applied = true;
         return r;
     }
-    if (BreakableComponent* b = breakables_.get(index)) {
-        if (b->broken) return r;
-        if ((b->spawnflags & 1u) && info.type != DamageType::Fire) return r;
-        if ((b->spawnflags & 2u) && info.type == DamageType::Martial) return r;
-        r.scaled = info.amount;
-        r.to_health = info.amount;
-        b->health -= info.amount;
-        r.applied = true;
-        if (b->health <= 0.0f || (info.flags & kDamageInstantKill)) {
-            r.killed = true;
-            WorldAccess::breakable_break(*this, target, info.attacker);
-        }
-        WorldAccess::systems_damage(*this, target, info, r);
-        return r;
-    }
+    if (BreakableComponent* b = breakables_.get(index)) return damage_breakable(*this, target, *b, info);
     if (BarrierComponent* b = barriers_.get(index)) return WorldAccess::damage_barrier(*this, target, *b, info);
     if (!is_character(*e) || !e->has(kEntDamageable)) return r;
 

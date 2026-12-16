@@ -45,11 +45,11 @@ Vec3 point_short_of(const grim::NavMesh& nav, Vec3 from, Vec3 site, f32 back) {
     return corners[path.count - 1];
 }
 
-// Seconds from the Covenant spawn centre to `stage` at a run after the freeze time, waiting at the
-// timed gates on the way (the map rules' route timing); 0 when there is no path.
-f32 stage_seconds(const GameWorld& w, Vec3 spawn, Vec3 stage) {
+// Seconds from `start` (the Covenant spawn centre) to `goal` (a stage point) at a run after the
+// freeze time, waiting at the timed gates on the way (the map rules' route timing); 0 without a path.
+f32 stage_seconds(const GameWorld& w, Vec3 start, Vec3 goal) {
     Vec3 corners[kMaxRouteCorners];
-    const grim::NavPath path = w.nav().find_path(spawn, stage, grim::Span<Vec3>(corners, kMaxRouteCorners));
+    const grim::NavPath path = w.nav().find_path(start, goal, grim::Span<Vec3>(corners, kMaxRouteCorners));
     if (path.count < 2) return 0.0f;
     const MapRuleLimits lim;
     MapGate gates[kMaxMapGates];
