@@ -37,7 +37,6 @@ item dagger {
     move_speed      250
     droppable       false
     viewmodel       "models/viewmodels/v_dagger"
-    worldmodel      "models/props/w_dagger"
 
     // Slash: fast, light.
     primary_cast {
@@ -74,7 +73,6 @@ item arming_sword {
     move_speed      240
     droppable       false
     viewmodel       "models/viewmodels/v_sword"
-    worldmodel      "models/props/w_sword"
 
     primary_cast {
         delivery        melee
@@ -111,7 +109,6 @@ item hex_wand {
     spellbook_pages 0
     move_speed      240
     viewmodel       "models/viewmodels/v_wand"
-    worldmodel      "models/props/w_wand"
 
     resource { type charges   charges 20   reserve 120   recharge_time 2.2 }
 
@@ -164,7 +161,6 @@ item warden_wand {
     spellbook_pages 0
     move_speed      240
     viewmodel       "models/viewmodels/v_wand"
-    worldmodel      "models/props/w_wand"
 
     resource { type charges   charges 12   reserve 24   recharge_time 2.2 }
 
@@ -443,7 +439,6 @@ item fireball_staff {
     spellbook_pages 3
     move_speed      215
     viewmodel       "models/viewmodels/v_staff"
-    worldmodel      "models/props/w_staff"
 
     resource { type charges   charges 4   reserve 12   recharge_time 2.8 }
 
@@ -507,7 +502,6 @@ item stormcaller_staff {
     spellbook_pages 4
     move_speed      221
     viewmodel       "models/viewmodels/v_staff"
-    worldmodel      "models/props/w_staff"
 
     resource { type charges   charges 30   reserve 90   recharge_time 2.5 }
 

@@ -185,6 +185,73 @@ TEST_CASE("bot: wander and idle bots are deterministic and stay in the world") {
     CHECK(hashes[0] == hashes[1]);
 }
 
+// Regression: a route set in the middle of a match (bot_goto) skipped its first waypoint at once,
+// because the progress windows started at tick 0 ("no progress for 10 s").
+TEST_CASE("bot: a goto set late in a match runs to its point and stays") {
+    auto w = gtest::make_world(corridor_map(), GameWorldConfig(), "corridor");
+    REQUIRE(w->add_player("walker", kTeamNone, true) == 0);
+    BotBrain brain;
+    brain.set_idle();
+    for (u32 t = 0; t < 64 * 12; ++t) {
+        w->set_player_cmd(0, brain.think(*w, 0));
+        w->run_tick();
+    }
+    const Vec3 target(600.0f, 100.0f, 0.0f);
+    brain.set_goto(target, "goto test");
+    CHECK(brain.behavior() == BotBehavior::Route);
+    for (u32 t = 0; t < 64 * 6; ++t) {
+        w->set_player_cmd(0, brain.think(*w, 0));
+        w->run_tick();
+    }
+    CHECK(brain.finished());
+    CHECK(brain.stats().skipped_waypoints == 0);
+    CHECK(brain.stats().jumps == 0);  // runs, no bunny hops
+    const Vec3 o = w->player(0)->pm.origin;
+    CHECK(grim::length2d(o - target) < 48.0f);
+}
+
+TEST_CASE("bot: use holds +use standing still, the objective item in hand") {
+    ItemTable items;
+    REQUIRE(items
+                .load_gdf("item dagger { display_name \"Dagger\" slot melee side both move_speed 250 }\n"
+                          "item rift_seed { display_name \"Rift Seed\" slot objective side both move_speed 250 }\n",
+                          "bot test items")
+                .ok());
+    GameWorldConfig cfg;
+    cfg.rules.cheats = 1;
+    cfg.items = &items;
+    auto w = gtest::make_world(corridor_map(), cfg, "corridor");
+    REQUIRE(w->add_player("planter", kTeamNone, true) == 0);
+    BotBrain brain;
+    brain.set_goto(Vec3(900.0f, 0.0f, 0.0f), "goto test");
+    brain.set_use(true);
+    CHECK(brain.use());
+    REQUIRE(w->player_action(0, PlayerAction::Give, static_cast<u16>(items.find_id("dagger") + 1)));
+    // Standing still with use held, although a goto is set.
+    UserCmd c = brain.think(*w, 0);
+    CHECK(c.buttons == kButtonUse);
+    CHECK(c.forward == 0);
+    CHECK(c.side == 0);
+    CHECK(c.item_select == 0);
+    // The objective item, not in hand, is taken in hand first.
+    REQUIRE(w->player_action(0, PlayerAction::Give, static_cast<u16>(items.find_id("rift_seed") + 1)));
+    REQUIRE(w->player_action(0, PlayerAction::Give, static_cast<u16>(items.find_id("dagger") + 1)));
+    c = brain.think(*w, 0);
+    CHECK(c.buttons == 0);
+    CHECK(c.item_select != 0);
+    w->set_player_cmd(0, c);
+    for (u32 t = 0; t < 32; ++t) {
+        w->run_tick();
+        w->set_player_cmd(0, brain.think(*w, 0));
+    }
+    const PlayerComponent* p = w->player(0);
+    REQUIRE(p->held_index < p->inventory_count);
+    CHECK(items.at(p->inventory[p->held_index]).slot == ItemSlot::Objective);
+    CHECK(brain.think(*w, 0).buttons == kButtonUse);
+    brain.set_use(false);
+    CHECK(brain.think(*w, 0).forward != 0);  // back to the goto
+}
+
 TEST_CASE("bot: shipped route files parse") {
     for (const char* name : {"lab_movement", "ashford_gb"}) {
         std::vector<grim::u8> text;

@@ -233,6 +233,8 @@ jobs:
         run: python3 tools/ci/check_arch.py
       - name: Suppression reasons
         run: python3 tools/ci/check_suppressions.py
+      - name: Documentation references in comments
+        run: python3 tools/ci/check_doc_refs.py
       - name: Golden and gate trailers
         run: python3 tools/ci/check_goldens.py --base "${{ steps.range.outputs.base }}" --head "${{ github.sha }}"
       - name: Python tool tests

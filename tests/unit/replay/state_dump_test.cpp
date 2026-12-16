@@ -321,6 +321,65 @@ TEST_CASE("checkpoints: file round trip, lookup and comparison") {
     CHECK_FALSE(game::checkpoints_parse(text + dumps.substr(0, dumps.find("end\n") + 4), &g).ok());  // tick 0 twice
 }
 
+TEST_CASE("replay: compact checkpoints carry unchanged records and expand to the same dumps") {
+    std::string dumps;
+    std::vector<std::string> each;
+    run_scenario("idle_mover_drift", 192, [&](const game::GameWorld& w) {
+        if (w.tick() % 64 == 0) {
+            each.push_back(dump_text(w));
+            dumps += each.back();
+        }
+    });
+    REQUIRE(each.size() == 4);
+    game::CheckpointHeader h;
+    h.demo.assign("x.gdem");
+    h.ticks = 192;
+    grim::TextBuilder full(grim::MemTag::Temp);
+    game::checkpoints_write_header(h, full);
+    const size_t header_size = full.size();
+    full.append(dumps);
+    grim::TextBuilder compact(grim::MemTag::Temp);
+    game::checkpoints_write_header(h, compact);
+    game::checkpoints_write_dumps(dumps, compact);
+    const std::string compact_text(compact.view());
+    CHECK(compact_text.starts_with("replay-checkpoints 2\n"));
+    // The idle player, the spawn points and the settings repeat: well under the full size.
+    CHECK(compact.size() - header_size < (full.size() - header_size) * 3 / 4);
+    CHECK(compact_text.find("\nrules =\n") != std::string::npos);
+    // The first dump is always whole.
+    const size_t second = compact_text.find("statedump 1\ntick 64\n");
+    REQUIRE(second != std::string::npos);
+    CHECK(compact_text.substr(0, second).find(" =\n") == std::string::npos);
+
+    game::CheckpointFile c, f;
+    REQUIRE(game::checkpoints_parse(compact_text, &c).ok());
+    REQUIRE(game::checkpoints_parse(std::string(full.view()), &f).ok());
+    REQUIRE(c.checkpoints.size() == 4);
+    for (size_t i = 0; i < each.size(); ++i) {
+        CHECK(std::string(c.checkpoints[i].text) == each[i]);
+        CHECK(c.checkpoints[i].line == f.checkpoints[i].line);  // one line per record: file lines stay
+    }
+    game::CheckpointCompareResult r;
+    game::checkpoints_compare(f, c, game::DumpTolerances(), &r);
+    CHECK(r.ok());
+    CHECK(r.identical == 4);
+
+    game::CheckpointFile g;
+    // A carried record needs a previous checkpoint that has it.
+    const std::string first_dump = each[0];
+    std::string orphan = "replay-checkpoints 2\n" + first_dump;
+    orphan.replace(orphan.find("rules "), orphan.find('\n', orphan.find("rules ")) - orphan.find("rules "), "rules =");
+    CHECK_FALSE(game::checkpoints_parse(orphan, &g).ok());
+    std::string unknown = compact_text;
+    unknown.replace(unknown.find("\nrules =\n") + 1, 7, "nosuch 5 =");
+    CHECK_FALSE(game::checkpoints_parse(unknown, &g).ok());
+    // Version 1 files (whole dumps) still read.
+    std::string v1 = std::string(full.view());
+    v1.replace(0, 20, "replay-checkpoints 1");
+    REQUIRE(game::checkpoints_parse(v1, &g).ok());
+    CHECK(g.checkpoints.size() == 4);
+}
+
 TEST_CASE("replay: settings drift names the changed default") {
     game::DemoHeader h;
     h.move_vars = game::move_vars_default();

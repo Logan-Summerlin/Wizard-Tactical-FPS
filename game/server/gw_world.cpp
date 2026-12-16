@@ -1,5 +1,7 @@
 // GameWorld: life cycle, inputs, the tick, names, entities, events, state
 // hashing and replication helpers (docs/design/game.md 5).
+#include <cmath>
+#include <cstdarg>
 #include <cstddef>
 #include <cstring>
 
@@ -9,6 +11,7 @@
 #include "engine/core/string_util.h"
 #include "engine/fs/fs.h"
 #include "game/server/gw_internal.h"
+#include "game/shared/demo.h"
 #include "game/shared/world_collision.h"
 
 namespace game {
@@ -67,6 +70,7 @@ grim::Status GameWorld::finish_load(const GameWorldConfig& config) {
     GRIM_TRY(build_world_collision(bsp_, collision_));
     GRIM_TRY(map_entities_.parse(bsp_.entities_text()));
     items_ = config.items ? config.items : &builtin_items_;
+    buy_menu_ = config.buy_menu;
     if (config.surfaces) {
         compute_brush_surfaces(bsp_, config.materials, *config.surfaces, brush_surfaces_);
     } else {
@@ -89,6 +93,7 @@ grim::Status GameWorld::restart(const GameWorldConfig& config) {
         if (s.on_map_unload) s.on_map_unload(*this, s.user);
     }
     items_ = config.items ? config.items : items_;
+    buy_menu_ = config.buy_menu ? config.buy_menu : buy_menu_;
     reset_simulation(config);
     return {};
 }
@@ -171,6 +176,7 @@ void GameWorld::reset_simulation(const GameWorldConfig& config) {
     for (u32 i = 0; i < items_->count() && i + 1 < kCsMaxItems; ++i) {
         config_strings_.set(kCsItems + i + 1, items_->at(i).name.view());
     }
+    buy_menu_write(game_rules_sunder(rules_) ? buy_menu_ : nullptr, *items_, config_strings_);
 
     WorldAccess::spawn_map(*this);
 
@@ -212,6 +218,7 @@ void GameWorld::set_rules(const GameRules& rules) {
         // A new mode starts from its first phase (the mode's system takes over at the next tick).
         sunder_ = SunderState{};
         config_strings_.set(kCsMode, game_rules_sunder(rules_) ? "sunder" : "sandbox");
+        buy_menu_write(game_rules_sunder(rules_) ? buy_menu_ : nullptr, *items_, config_strings_);
     }
     if (!rules_.cheats) {
         // Cheats switched off: clear every player's cheat flags (recorded as such).
@@ -284,6 +291,37 @@ bool GameWorld::player_action(u32 slot, PlayerAction action, u16 arg) {
     for (u32 i = 0; i < game_system_count(); ++i) {
         const GameSystem& s = game_system(i);
         if (s.on_player_action) s.on_player_action(*this, h, action, arg, s.user);
+    }
+    return true;
+}
+
+bool GameWorld::set_player_pose(u32 slot, u8 parts, Vec3 origin, Angles angles) {
+    PlayerComponent* p = player(slot);
+    if (!p || !p->alive || !rules_.cheats || parts == 0 || (parts & ~kPoseAll) != 0) return false;
+    const f32 values[6] = {origin.x, origin.y, origin.z, angles.pitch, angles.yaw, angles.roll};
+    for (const f32 v : values) {
+        if (!std::isfinite(v)) return false;
+    }
+    note_input();
+    if (recorder_) recorder_->on_set_pose(slot, parts, origin, angles);
+    EntityCore& e = entities_.at(player_entity_index(slot));
+    if (parts & kPoseOrigin) {
+        // Like a spawn at `origin`, keeping the crouch (pmove categorises the ground next tick).
+        const u32 ducked = p->pm.flags & static_cast<u32>(kPmDucked);
+        PmoveState st = pmove_spawn_state(origin);
+        st.flags = (st.flags & ~static_cast<u32>(kPmOnGround)) | ducked |
+                   (p->pm.flags & static_cast<u32>(kPmJumpHeld | kPmDuckHeld));
+        if (ducked) st.view_offset = kEyeOffsetDuck;
+        p->pm = st;
+        e.origin = p->pm.origin;
+        e.velocity = Vec3();
+        e.flags |= kEntTeleported;  // clients snap instead of interpolating
+    }
+    if (parts & kPoseAngles) {
+        p->forced_angles = angles;
+        ++p->forced_angles_seq;
+        usercmd_set_angles(p->last_cmd, angles);
+        e.angles = Angles(0.0f, angles.yaw, 0.0f);
     }
     return true;
 }
@@ -581,6 +619,33 @@ u64 GameWorld::state_hash() const {
     s.pod(config_strings_.hash());
     if (game_rules_sunder(rules_)) s.pod(sunder_);
     return s.h.digest();
+}
+
+// ---- Game log ---------------------------------------------------------------------------------
+
+void game_log_prefix(const GameWorld& w, char* out, usize capacity) {
+    const u32 hundredths = static_cast<u32>(w.time() * 100.0 + 0.5);
+    const u32 minutes = hundredths / 6000u;
+    const u32 rest = hundredths % 6000u;
+    const u16 round = game_rules_sunder(w.rules()) ? w.sunder().round_number : u16{0};
+    if (round) {
+        grim::str_format(out, capacity, "[tick %u %u:%02u.%02u r%u]", w.tick(), minutes, rest / 100u, rest % 100u,
+                         round);
+    } else {
+        grim::str_format(out, capacity, "[tick %u %u:%02u.%02u]", w.tick(), minutes, rest / 100u, rest % 100u);
+    }
+}
+
+void game_log(const GameWorld& w, grim::LogLevel level, const char* fmt, ...) {
+    if (!grim::log_enabled(level)) return;
+    char prefix[64];
+    game_log_prefix(w, prefix, sizeof(prefix));
+    char message[1024];
+    va_list args;
+    va_start(args, fmt);
+    grim::str_formatv(message, sizeof(message), fmt, args);
+    va_end(args);
+    grim::log_write(level, "%s %s", prefix, message);
 }
 
 }  // namespace game

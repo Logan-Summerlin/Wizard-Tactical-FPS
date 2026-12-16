@@ -17,7 +17,7 @@ Plan references: §5.4 (main loop), §6.9 (first-person view), §8.1–8.6, §8.
 | `game/client/cl_hud.{h,cpp}` | HUD v0, `net_graph`, kill feed, damage and hit feedback; dispatches to HUD v1 in Sunder |
 | `game/client/cl_hud_sunder.cpp` | HUD v1 (Sunder): score, clock, Rift status, gold, item slots, plant and Seal bars, banners, hints, scoreboard ([sunder.md](sunder.md) 7) |
 | `game/client/cl_radar.cpp` | The radar (Nexus outlines, teammates, spotted enemies, the seed, the Rift) |
-| `game/client/cl_buymenu.cpp` | The buy menu (`buymenu`, B): categories and items by number key or mouse; runs `buy <item>` |
+| `game/client/cl_buymenu.cpp` | The buy menu (`buymenu`, B): the server's menu from the `kCsBuyMenu` config strings; categories and items by number key or mouse; runs `buy <item>` |
 | `game/client/cl_defs.cpp` | The client's lazily loaded `SpellTable` (zoom factors, draw state, "not yet" items) |
 | `game/client/cl_demo.{h,cpp}` | `playdemo` (visual) and `timedemo` (benchmark with a JSON report) |
 | `game/client/cl_freecam.{h,cpp}` | The free camera, `setviewpos`, `testdlight`, `model_offset`, `benchmark_world` (the former Spike A viewer) |
@@ -121,7 +121,7 @@ once per `forced_angles_seq`.
 | Brush movers | `EntityState` origin offset + yaw | pushed only on change, so a static brush entity never overrides `model_offset` |
 | Projectiles | the Spell/Projectile event's flight fx, attached | joined mid-flight: `fireball` |
 | Loop sounds | `EntityState::loop_sound` | started/stopped/moved per entity |
-| Viewmodel | the held item's `viewmodel` (temporary art for every item: the staff's arm and clips holding a dagger, sword, wand, lance, tome, censer, bow or crossbow), else `viewmodels/v_staff` | idle / draw / cast / recharge clips, run bob (`cl_bob`), `cl_righthand`, `r_drawviewmodel`; zoom divides the FOV by `spell_zoom_factor` |
+| Viewmodel | the held item's `viewmodel` (temporary art for every item: the staff's arm and clips holding a dagger, sword, wand, lance, tome, censer, bow or crossbow), else `viewmodels/v_staff` (logged once per missing model) | idle / draw / cast / recharge clips, run bob (`cl_bob`), `cl_righthand`, `r_drawviewmodel`; zoom divides the FOV by `spell_zoom_factor` |
 | Dropped items | `DroppedItem` entities | the item's viewmodel on its side (temporary: items have no world models yet); the Rift Seed is a glow (`rift_seed_glow`) instead; the planted Rift pulses faster as the eruption nears (`objective/rift_pulse`, dynamic light) |
 | Spectating | a dead player's view follows a living teammate (`ClientFrame::spectated`) | first person at the teammate's origin and angles; attack cycles |
 | Events | Sound, Fx, Impact, DamageTaken, Kill, Footstep, Jump, Land, Mover*, Water, Message, Spell (Cast, Tracer, Projectile, Explosion, Fizzle, DryFire, RechargeStart), ItemPickup / ItemDrop, Mode (Sunder: round start / end, plant, Seal, eruption, buy, rewards) | sounds by config-string name (`sounds.gdf`), effects by name (`fx.gdf`), cast/explosion dynamic lights |

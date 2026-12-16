@@ -4,7 +4,7 @@
 // docs/design/movement-metrics.md as Markdown.
 //
 //   movelab <map.gbsp> [--scenario all|jump|crouchjump|ledges|bhop|strafe|stairs|surf|ladder|water|accel|stop|slopes]
-//           [--report out.md] [--item <speed>]
+//           [--report <out.md>] [--item <speed>]
 //   movelab --builtin [...]          (CollisionBuilder replica of lab_movement, no map needed)
 //
 // Map kinds (see MapKind): the entity lump decides. lab_movement is

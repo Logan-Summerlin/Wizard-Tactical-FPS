@@ -279,8 +279,8 @@ void after_round_end(GameWorld& w) {
             set_phase(w, MatchPhase::MatchEnd, rules_of(w).match_end_duration);
             s.winner = winner;
             if (GameEvent* ev = sunder_event(w, ModeEventKind::MatchEnd, kNullEntity)) ev->id = winner;
-            grim::log_info("sunder: match over after %u rounds: Covenant %u - Wardens %u", s.round_number,
-                           s.score[kTeamCovenant], s.score[kTeamWardens]);
+            game_log(w, grim::LogLevel::Info, "sunder: match over after %u rounds: Covenant %u - Wardens %u",
+                     s.round_number, s.score[kTeamCovenant], s.score[kTeamWardens]);
             return;
     }
 }
@@ -638,8 +638,8 @@ void sunder_end_round(GameWorld& w, RoundEndReason reason, u8 winner) {
         ev->id = winner;
         ev->iparam = static_cast<i32>(reason);
     }
-    grim::log_info("sunder: round %u to the %s (%s): Covenant %u - Wardens %u", s.round_number, team_name(winner),
-                   round_end_reason_name(reason), s.score[kTeamCovenant], s.score[kTeamWardens]);
+    game_log(w, grim::LogLevel::Info, "sunder: round %u to the %s (%s): Covenant %u - Wardens %u", s.round_number,
+             team_name(winner), round_end_reason_name(reason), s.score[kTeamCovenant], s.score[kTeamWardens]);
     set_phase(w, MatchPhase::RoundEnd, r.round_end_delay);
     if (reason == RoundEndReason::Eruption) sunder_erupt(w);
 }

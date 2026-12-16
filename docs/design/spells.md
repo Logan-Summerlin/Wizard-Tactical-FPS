@@ -281,18 +281,41 @@ spell id (item x 2 + cast). Player telegraphs: `kEfSpellCharging`,
 
 ## 8. How to add an item
 
-1. Write the `item` block in `content/defs/items.gdf` (schema in section 3).
-   A hitscan, cone, melee or projectile item needs no code: pick the
-   delivery, resource and numbers; reference fx from `fx.gdf` and sounds from
-   `sounds.gdf`; add a `drift` block for an automatic focus.
-2. Run `grim_tests_spells` (the items.gdf test fails on any warning) and
-   `spell_info <item>` on a server to read back what was parsed.
-3. Check the numbers on the range: `spellstrike_ds ... +map spike_d
-   +spike_d_range` prints hits to kill per hit group and range (extend the
-   harness trial list for new items).
-4. Behaviour the primitives cannot express (beams with heat, thrown runes,
-   fields, summons, zoom) becomes a new primitive in `sv_combat` + a delivery
-   in `spell_step`, reviewed as code (ADR-0010).
+`python3 tools/new_item.py <name> --like <item> [--display "Name"]` clones an
+existing item into the places that must agree (steps 1–3 below: its
+`items.gdf` block, its `arsenal.csv` rows and the buy menu), reusing the
+template's viewmodel, sounds and effects so `give <name>` works at once, and
+prints the rest of this list. `--dry-run` shows what it would change.
+
+| # | Place | What |
+|---|---|---|
+| 1 | `content/defs/items.gdf` | the `item` block (schema in section 3; `defschema.gdf` types it). A hitscan, cone, melee or projectile item needs no code: pick the delivery, resource and numbers; reference effects from `fx.gdf` and sounds from `sounds.gdf`; add a `drift` block for an automatic focus |
+| 2 | `tools/design/arsenal.csv` | one row per attack with the same numbers (`check_arsenal.py` compares them; an attack mapped by name, like the dagger's `stab`, also needs `CAST_FOR_ATTACK` there) |
+| 3 | `content/defs/modes.gdf` | the Sunder `buy_menu` list of its category, if it can be bought |
+| 4 | `content/defs/fx.gdf` | its cast, impact, trail or beam effects, if it does not reuse existing ones |
+| 5 | `tools/content_gen/assets/sounds.py` (`SOUNDS`), `models.py` (`ITEM_VIEWMODELS`) | its own sounds and viewmodel (temporary art: the staff's arm holding it); `python3 tools/content_gen/generate_assets.py` writes them under `content/` |
+| 6 | `docs/design/ttk-tables.md` (and `economy.md`, `movement-metrics.md`) | generated: `python3 tools/design/update_docs.py` |
+| 7 | `tests/golden/spells/spread_drift.golden` | every item's spread cone and drift: `grim_tests_spells -tc="spread and drift*" --update-goldens` |
+| 8 | `tests/golden/replay/arsenal.*` | the arsenal replay gives and casts every held item: `tools/ci/replay.py --update --reason "..."` |
+
+Then check:
+
+* `python3 tools/dev.py validate`: the typed definitions, and that every
+  sound, effect, model and texture the item names exists
+  ([entity-schema.md](entity-schema.md) 7.1);
+* ctest: `ttk_test` compares the item with `ttk-tables.md`, the items test
+  fails on any definition warning; `spell_info <item>` on a server reads
+  back what was parsed;
+* the numbers on the range: `spellstrike_ds ... +map spike_d
+  +spike_d_range` prints hits to kill per hit group and range (extend the
+  harness trial list for new items);
+* in the client: `give <name>` (cheat) and the viewmodel; a missing model
+  is logged once (`viewmodel: ... is missing`).
+
+Commit the goldens of steps 7 and 8 with a `Golden-Update:` trailer that
+names the item. Behaviour the primitives cannot express (beams with heat,
+thrown runes, fields, summons, zoom) becomes a new primitive in `sv_combat` +
+a delivery in `spell_step`, reviewed as code (ADR-0010).
 
 ## 9. Known limits
 

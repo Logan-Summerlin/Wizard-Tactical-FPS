@@ -30,6 +30,12 @@
 #   otherwise                   x64-linux-grim; x64-windows-static-md on Windows
 #                               (x64-windows-static with GRIM_STATIC_RUNTIME: /MT, ADR-0020)
 # GRIM_VCPKG_TRIPLET overrides the choice (e.g. a triplet of your own).
+#
+# GRIM_VCPKG_GIT_ASSETS (default: the environment variable of the same name)
+# makes vcpkg get GitHub archive downloads through tools/vcpkg_git_assets.py,
+# which rebuilds them with `git archive` from a clone (vcpkg still checks their
+# SHA512): for networks that refuse GitHub's archive URLs but allow git clones
+# (tools/setup_env.py --git-assets). An X_VCPKG_ASSET_SOURCES of your own wins.
 
 option(GRIM_VCPKG "Get third-party dependencies through vcpkg (manifest mode, ADR-0015)" ON)
 set(GRIM_VCPKG_TRIPLET "" CACHE STRING "vcpkg target triplet; empty: chosen from the instrumentation options (cmake/GrimVcpkg.cmake)")
@@ -55,6 +61,20 @@ if(NOT CMAKE_TOOLCHAIN_FILE)
     endif()
     set(CMAKE_TOOLCHAIN_FILE "${_grim_vcpkg_root}/scripts/buildsystems/vcpkg.cmake"
         CACHE FILEPATH "vcpkg toolchain (cmake/GrimVcpkg.cmake)")
+endif()
+
+# --- asset source for networks without GitHub archive downloads ---------------
+set(_grim_git_assets_default OFF)
+if("$ENV{GRIM_VCPKG_GIT_ASSETS}" MATCHES "^(1|ON|on|TRUE|true|YES|yes)$")
+    set(_grim_git_assets_default ON)
+endif()
+option(GRIM_VCPKG_GIT_ASSETS "vcpkg: rebuild GitHub archive downloads with git (tools/vcpkg_git_assets.py)"
+       ${_grim_git_assets_default})
+if(GRIM_VCPKG_GIT_ASSETS AND NOT DEFINED ENV{X_VCPKG_ASSET_SOURCES})
+    find_program(GRIM_PYTHON3 NAMES python3 python REQUIRED)
+    get_filename_component(_grim_git_assets "${CMAKE_CURRENT_LIST_DIR}/../tools/vcpkg_git_assets.py" ABSOLUTE)
+    # vcpkg substitutes {url}, {sha512} and {dst}; it runs the install from this process's environment.
+    set(ENV{X_VCPKG_ASSET_SOURCES} "x-script,${GRIM_PYTHON3} ${_grim_git_assets} {url} {sha512} {dst}")
 endif()
 
 # --- triplet -----------------------------------------------------------------

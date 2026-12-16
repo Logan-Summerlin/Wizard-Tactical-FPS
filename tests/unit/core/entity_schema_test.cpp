@@ -233,6 +233,79 @@ TEST_CASE("entity schema: field and flag errors") {
     CHECK(s.find_class("thing") == nullptr);
 }
 
+TEST_CASE("entity schema: asset kinds and field references") {
+    EntitySchema s(MemTag::Temp);
+    REQUIRE(s.parse(R"GDF(schema 1
+asset model {
+    help "A model"
+    file "{}.gltf"
+}
+asset sky {
+    file "{}_ft.png" "{}_bk.png"
+}
+asset sound {
+    defined_in "sounds/sounds.gdf" sound
+}
+class thing point {
+    field model studio {
+        label "Model"
+        refers model
+    }
+    field on_hit string {
+        label "On hit"
+        refers sound after sound noise
+        refers model after mesh
+    }
+    field plain string { label "Plain" }
+}
+)GDF",
+                    "t.gdf")
+                .ok());
+    REQUIRE(s.assets().size() == 3);
+    const SchemaAsset* sky = s.find_asset("sky");
+    REQUIRE(sky);
+    REQUIRE(s.asset_files(*sky).size() == 2);
+    CHECK(s.asset_files(*sky)[1] == "{}_bk.png");
+    const SchemaAsset* sound = s.find_asset("sound");
+    REQUIRE(sound);
+    CHECK(sound->defined_in == "sounds/sounds.gdf");
+    CHECK(sound->statement == "sound");
+    CHECK(s.find_asset("texture") == nullptr);
+    const SchemaClass* thing = s.find_class("thing");
+    REQUIRE(thing);
+    const SchemaField* model = s.find_field(*thing, "model");
+    REQUIRE(model);
+    REQUIRE(s.refs(*model).size() == 1);
+    CHECK(s.assets()[s.refs(*model)[0].asset].name == "model");
+    CHECK(s.ref_words(s.refs(*model)[0]).empty());
+    const SchemaField* on_hit = s.find_field(*thing, "on_hit");
+    REQUIRE(on_hit);
+    REQUIRE(s.refs(*on_hit).size() == 2);
+    REQUIRE(s.ref_words(s.refs(*on_hit)[0]).size() == 2);
+    CHECK(s.ref_words(s.refs(*on_hit)[0])[1] == "noise");
+    CHECK(s.refs(*s.find_field(*thing, "plain")).empty());
+
+    const auto bad = [](const char* text) { return parse_error(std::string("schema 1\n") + text); };
+    CHECK(bad("asset a {\n    help \"x\"\n}\n").find("either file patterns or defined_in") != std::string::npos);
+    CHECK(bad("asset a {\n    file \"x.png\"\n}\n").find("holds {}") != std::string::npos);
+    CHECK(bad("asset a {\n    file \"../{}.png\"\n}\n").find("holds {}") != std::string::npos);
+    CHECK(bad("asset a {\n    file \"{}.png\"\n    defined_in \"x.gdf\" s\n}\n").find("either") != std::string::npos);
+    CHECK(bad("asset a {\n    file \"{}\"\n}\nasset a {\n    file \"{}\"\n}\n").find("defined twice") !=
+          std::string::npos);
+    CHECK(bad("asset a {\n    colour 1\n}\n").find("unknown key") != std::string::npos);
+    const std::string field_head = "asset m {\n    file \"{}\"\n}\nclass c point {\n    field f ";
+    CHECK(bad((field_head + "string {\n        label \"F\"\n        refers nothing\n    }\n}\n").c_str())
+              .find("not declared above") != std::string::npos);
+    CHECK(bad((field_head + "integer {\n        label \"F\"\n        refers m\n    }\n}\n").c_str())
+              .find("only string, sprite, sound and studio") != std::string::npos);
+    CHECK(bad((field_head + "string {\n        label \"F\"\n        refers m before x\n    }\n}\n").c_str())
+              .find("refers <asset> [after") != std::string::npos);
+    CHECK(bad((field_head + "string {\n        label \"F\"\n        refers m\n        refers m\n    }\n}\n").c_str())
+              .find("same asset kind twice") != std::string::npos);
+    CHECK(parse_error("asset m {\n    file \"{}\"\n}\n").find("'schema <version>' must come first") !=
+          std::string::npos);
+}
+
 TEST_CASE("entity schema: a valid map has no findings") {
     EntitySchema s(MemTag::Temp);
     REQUIRE(s.parse(kSchema, "t.gdf").ok());

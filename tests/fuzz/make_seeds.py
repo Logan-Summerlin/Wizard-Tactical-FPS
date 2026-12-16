@@ -197,6 +197,16 @@ def gen_sunder_hud(s: Seeds) -> None:
         s.put("sunder_hud", name, b"\x00" + text.encode())
     # Round-trip form (bit 7 set): bytes picked into a SunderState.
     s.put("sunder_hud", "state", bytes([0x80] + list(range(1, 64))))
+    # Buy menu text form (0x40): kCsBuyMenu lines, then kCsItems names 1, 2, ...
+    menus = {
+        "buy_menu": "primary 4 5\nsecondary 2 3\nequipment 1\n\n\n\ndagger\nhex_wand\nwarden_wand\n"
+                    "fireball_staff\nstormcaller_staff",
+        "buy_menu_bad": "primary 4 99\nwands x\n\n\n\n\ndagger",
+    }
+    for name, text in menus.items():
+        s.put("sunder_hud", name, b"\x40" + text.encode())
+    # Buy menu round-trip form (0xC0): bytes picked into a BuyMenu.
+    s.put("sunder_hud", "buy_menu_state", bytes([0xC0] + list(range(1, 48))))
 
 
 PROJECT_SNIPPETS = {
@@ -226,6 +236,12 @@ ENTITY_SCHEMA_SNIPPETS = {
              '{\n"classname" "thing"\n"origin" "1 2 3"\n"targetname" "a"\n"t" "a"\n"n" "12"\n"c" "x"\n'
              '"s" "sprites/x"\n"spawnflags" "3"\n}\n{\n"classname" "B"\n}\n{\n"n" "q"\n}\n',
     "errors": 'schema 1\nsection "A"\nclass x solid {\n    base Missing\n    field n integer { label "N"  default q }\n}\n',
+    # Asset kinds and references (defc defs --content).
+    "assets": 'schema 1\nasset model {\n    help "M"\n    file "{}.gltf" "{}.gqc"\n}\n'
+              'asset sound {\n    defined_in "sounds/sounds.gdf" sound\n}\n'
+              'class thing point {\n    field m studio {\n        label "M"\n        refers model\n    }\n'
+              '    field l string {\n        label "L"\n        refers sound after sound noise\n'
+              '        refers model after mesh\n    }\n}\n',
 }
 
 
@@ -252,6 +268,7 @@ def gen_entity_schema(s: Seeds) -> None:
         if depth == 1:
             keep.append(t)
     s.put("entity_schema", "entities_gb_box", schema + b"\n%%ENTITIES%%\n" + "\n".join(ents).encode() + b"\n")
+    s.put("entity_schema", "defschema.gdf", (ROOT / "content" / "defs" / "defschema.gdf").read_bytes())
     for name, text in ENTITY_SCHEMA_SNIPPETS.items():
         s.put("entity_schema", name, text)
 

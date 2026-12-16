@@ -44,7 +44,9 @@
 #include "engine/core/array.h"
 #include "engine/core/fixed_array.h"
 #include "engine/core/fixed_string.h"
+#include "engine/core/log.h"
 #include "engine/core/rng.h"
+#include "game/shared/buy_menu.h"
 #include "game/shared/config_strings.h"
 #include "game/shared/damage.h"
 #include "game/shared/entity.h"
@@ -302,6 +304,7 @@ public:
     virtual void on_kill_player(u32 slot) = 0;
     virtual void on_fire_targets(std::string_view targetname) = 0;
     virtual void on_player_action(u32 slot, PlayerAction action, u16 arg) = 0;
+    virtual void on_set_pose(u32 slot, u8 parts, Vec3 origin, Angles angles) = 0;
     virtual void on_tick_end(u32 tick, u64 state_hash) = 0;
 };
 
@@ -313,6 +316,7 @@ struct GameWorldConfig {
     const ItemTable* items = nullptr;              // borrowed; nullptr: the world's built-in table
     const SurfaceTable* surfaces = nullptr;        // borrowed; nullptr: brush surfaces stay 0
     const grim::GdfDocument* materials = nullptr;  // parsed materials.gdf for brush surfaces
+    const BuyMenu* buy_menu = nullptr;             // borrowed; the kCsBuyMenu strings in Sunder (nullptr: none)
 };
 
 // ---- The world ----------------------------------------------------------------------------------
@@ -368,6 +372,13 @@ public:
     // rest by the GameSystems (on_player_action). Returns false when refused
     // by the world (no such player, not alive, no cheats, unknown action).
     bool player_action(u32 slot, PlayerAction action, u16 arg);
+    // "setpos" / "setang" (cheats only; recorded as demo op SetPose): moves a
+    // living player to `origin` (kPoseOrigin: velocity cleared, no telefrag,
+    // no drop to the floor) and/or turns its view to `angles` (kPoseAngles:
+    // the forced angles the client adopts, like a spawn). `parts` is
+    // DemoPoseParts. False when refused (no cheats, no such player, dead,
+    // non-finite values, no parts).
+    bool set_player_pose(u32 slot, u8 parts, Vec3 origin, Angles angles);
 
     // Simulates one 64 Hz tick (see the order above). Never allocates.
     void run_tick();
@@ -602,6 +613,7 @@ private:
     grim::FixedString<64> map_name_;
     ItemTable builtin_items_;
     const ItemTable* items_ = nullptr;
+    const BuyMenu* buy_menu_ = nullptr;
     bool loaded_ = false;
 
     // Simulation state.
@@ -637,5 +649,15 @@ private:
 
     u16 intern_name(std::string_view name);
 };
+
+// ---- Game log ---------------------------------------------------------------------------------
+// A log line about the simulation, prefixed with where in the match it
+// happened: "[tick 669 0:10.45] ..." (the tick being simulated and the world
+// time m:ss.cc), plus " r3" in a Sunder round, so a server log shows how far
+// a match got. For lines about loading and the console, use grim::log_*.
+// Formats into stack buffers (no allocation); nothing when `level` is off.
+void game_log(const GameWorld& w, grim::LogLevel level, const char* fmt, ...) GRIM_PRINTF_FMT(3, 4);
+// The prefix alone ("[tick 669 0:10.45 r3]", without a trailing space).
+void game_log_prefix(const GameWorld& w, char* out, usize capacity);
 
 }  // namespace game

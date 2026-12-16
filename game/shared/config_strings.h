@@ -31,20 +31,21 @@ inline constexpr u32 kCsMaxSounds = 256;
 inline constexpr u32 kCsMaxFx = 128;
 inline constexpr u32 kCsMaxLightStyles = 64;
 inline constexpr u32 kCsMaxItems = 64;
+inline constexpr u32 kCsMaxBuyMenu = 6;
 
 enum ConfigStringIndex : u32 {
-    kCsVersion = 0,        // "spellstrike sim <kGameSimVersion>"
-    kCsMapName = 1,        // map name ("ashford_gb")
-    kCsMapChecksum = 2,    // .gbsp source checksum, 16 hex digits
-    kCsMode = 3,           // rules module ("sandbox")
-    kCsMapTitle = 4,       // worldspawn "message"
-    kCsSky = 5,            // info_map_params skyname
-    kCsFog = 6,            // "r g b start end" from info_map_params
-    kCsPalette = 7,        // info_map_params palette
-    kCsRoundTime = 8,      // info_map_params roundtime
-    kCsModeState = 9,      // game mode HUD state (Sunder: sunder_hud_encode)
-    kCsGameReserved = 10,  // 10..15 free for modes
-    kCsModels = 16,
+    kCsVersion = 0,      // "spellstrike sim <kGameSimVersion>"
+    kCsMapName = 1,      // map name ("ashford_gb")
+    kCsMapChecksum = 2,  // .gbsp source checksum, 16 hex digits
+    kCsMode = 3,         // rules module ("sandbox")
+    kCsMapTitle = 4,     // worldspawn "message"
+    kCsSky = 5,          // info_map_params skyname
+    kCsFog = 6,          // "r g b start end" from info_map_params
+    kCsPalette = 7,      // info_map_params palette
+    kCsRoundTime = 8,    // info_map_params roundtime
+    kCsModeState = 9,    // game mode HUD state (Sunder: sunder_hud_encode)
+    kCsBuyMenu = 10,     // 10..15: the mode's buy menu, "<category> <item id + 1> ..." (buy_menu.h)
+    kCsModels = kCsBuyMenu + kCsMaxBuyMenu,
     kCsSounds = kCsModels + kCsMaxModels,
     kCsFx = kCsSounds + kCsMaxSounds,
     kCsLightStyles = kCsFx + kCsMaxFx,  // pattern per style 0..63 ("" = lightstyles.gdf default)

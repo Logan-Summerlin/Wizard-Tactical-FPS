@@ -1,6 +1,7 @@
 // The player's console commands that change the simulation outside of
-// UserCmds (MVP M2/M3): give, drop, buy, sell, ready, unready, and the
-// definition reload. Each becomes a recorded GameWorld::player_action.
+// UserCmds (MVP M2/M3): give, drop, buy, sell, ready, unready, the cheats
+// setpos and setang, and the definition reload. Each becomes a recorded
+// GameWorld::player_action (setpos / setang: GameWorld::set_player_pose).
 //
 // On a listen server (and the dedicated server's console) the command acts
 // on the named player, by default the first human. A client of a remote
@@ -11,6 +12,7 @@
 #include "engine/core/string_util.h"
 #include "game/server/sv_cvars.h"
 #include "game/server/sv_main.h"
+#include "game/shared/demo.h"
 
 namespace game {
 
@@ -99,6 +101,65 @@ void cmd_player(const grim::CmdArgs& args) {
     apply(static_cast<u32>(slot), pc, verb, args.argv(1));
 }
 
+// "setpos x y z" / "setang pitch yaw roll": parts and the three numbers. False when malformed.
+bool parse_pose(std::string_view verb, const char* const* nums, u8* parts, Vec3* origin, Angles* angles) {
+    f32 v[3] = {};
+    for (u32 i = 0; i < 3; ++i) {
+        if (!nums[i] || !grim::parse_f32(nums[i], &v[i])) return false;
+    }
+    if (verb == "setpos") {
+        *parts = kPoseOrigin;
+        *origin = Vec3(v[0], v[1], v[2]);
+    } else {
+        *parts = kPoseAngles;
+        *angles = Angles(v[0], v[1], v[2]);
+    }
+    return true;
+}
+
+bool apply_pose(u32 slot, std::string_view verb, u8 parts, Vec3 origin, Angles angles) {
+    GameWorld* w = sv_world();
+    if (!w) return false;
+    // Rule cvars normally reach the world at the next frame; `sv_cheats 1; setpos ...` needs them now.
+    w->set_rules(sv_rules_from_cvars());
+    if (!w->set_player_pose(slot, parts, origin, angles)) {
+        grim::log_info("%.*s: refused (needs sv_cheats 1 and a living player)", static_cast<int>(verb.size()),
+                       verb.data());
+        return false;
+    }
+    return true;
+}
+
+// Console form: "setpos <x> <y> <z> [player]", "setang <pitch> <yaw> <roll> [player]".
+void cmd_pose(const grim::CmdArgs& args) {
+    const std::string_view verb = args.argv(0);
+    const char* const nums[3] = {args.argv(1), args.argv(2), args.argv(3)};
+    u8 parts = 0;
+    Vec3 origin;
+    Angles angles;
+    if (!parse_pose(verb, nums, &parts, &origin, &angles)) {
+        grim::log_info("usage: %s [player]", verb == "setpos" ? "setpos <x> <y> <z>" : "setang <pitch> <yaw> <roll>");
+        return;
+    }
+    if (!sv_world()) {
+        if (!g_forwarder) {
+            grim::log_info("%.*s: no game running", static_cast<int>(verb.size()), verb.data());
+            return;
+        }
+        char line[160];
+        grim::str_format(line, sizeof(line), "%.*s %s %s %s", static_cast<int>(verb.size()), verb.data(), nums[0],
+                         nums[1], nums[2]);
+        g_forwarder(line);
+        return;
+    }
+    const i32 slot = sv_resolve_player(args.argv(4), true);
+    if (slot < 0) {
+        grim::log_info("%.*s: no such player", static_cast<int>(verb.size()), verb.data());
+        return;
+    }
+    apply_pose(static_cast<u32>(slot), verb, parts, origin, angles);
+}
+
 void cmd_reload_defs(const grim::CmdArgs&) {
     if (grim::Status st = sv_reload_definitions(); !st) {
         grim::log_warn("reload_defs: %s", st.error().message);
@@ -111,6 +172,9 @@ grim::ConCommand g_buy("buy", cmd_player, "Buys an item: buy <item> [player]");
 grim::ConCommand g_sell("sell", cmd_player, "Sells an item bought this round back (freeze time): sell <item> [player]");
 grim::ConCommand g_ready("ready", cmd_player, "Warmup: ready to start the match: ready [player]");
 grim::ConCommand g_unready("unready", cmd_player, "Warmup: not ready: unready [player]");
+grim::ConCommand g_setpos("setpos", cmd_pose, "Moves a player (cheat): setpos <x> <y> <z> [player]", grim::CMD_CHEAT);
+grim::ConCommand g_setang("setang", cmd_pose, "Turns a player's view (cheat): setang <pitch> <yaw> <roll> [player]",
+                          grim::CMD_CHEAT);
 grim::ConCommand g_reload_defs("reload_defs", cmd_reload_defs,
                                "Reloads defs/items.gdf into the running game (same items, new numbers)",
                                grim::CMD_CHEAT);
@@ -121,6 +185,16 @@ bool sv_player_command(u32 slot, std::string_view line) {
     // "<verb> [item]": the player of `slot` only (a remote client cannot name another player).
     const usize sp = line.find(' ');
     const std::string_view verb = line.substr(0, sp);
+    if (verb == "setpos" || verb == "setang") {
+        if (!sv_cheats.b()) return false;
+        grim::CmdArgs args;
+        args.tokenize(line);
+        const char* const nums[3] = {args.argv(1), args.argv(2), args.argv(3)};
+        u8 parts = 0;
+        Vec3 origin;
+        Angles angles;
+        return parse_pose(verb, nums, &parts, &origin, &angles) && apply_pose(slot, verb, parts, origin, angles);
+    }
     std::string_view item = sp == std::string_view::npos ? std::string_view() : line.substr(sp + 1);
     while (!item.empty() && item.front() == ' ') item.remove_prefix(1);
     const usize end = item.find(' ');
@@ -141,6 +215,8 @@ void sv_player_commands_link() {
     GRIM_UNUSED(g_ready);
     GRIM_UNUSED(g_unready);
     GRIM_UNUSED(g_reload_defs);
+    GRIM_UNUSED(g_setpos);
+    GRIM_UNUSED(g_setang);
 }
 
 }  // namespace game

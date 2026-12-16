@@ -27,12 +27,14 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <string>
 #include <vector>
 
 #include "game/server/sv_demo.h"
 #include "replay_scenarios.h"
+#include "replay_script.h"
 
 using namespace rtest;
 
@@ -99,8 +101,25 @@ std::string token(std::string_view s) {
 std::string checkpoints_text(const game::CheckpointHeader& h, std::string_view dumps) {
     grim::TextBuilder t(grim::MemTag::Temp);
     game::checkpoints_write_header(h, t);
-    t.append(dumps);
+    game::checkpoints_write_dumps(dumps, t);
     return std::string(t.view());
+}
+
+// The checkpoint text without the header lines that say who recorded it and why: an update
+// that changes only those keeps the committed file.
+std::string without_provenance(std::string_view text) {
+    std::string out;
+    while (!text.empty()) {
+        const size_t nl = text.find('\n');
+        const std::string_view line = text.substr(0, nl == std::string_view::npos ? text.size() : nl + 1);
+        text.remove_prefix(line.size());
+        if (line.starts_with("statedump")) {
+            out.append(line).append(text);
+            break;
+        }
+        if (!line.starts_with("reason ") && !line.starts_with("recorded_by ")) out.append(line);
+    }
+    return out;
 }
 
 game::CheckpointHeader header_for(const Scenario& s, const game::ReplayResult& r, const std::string& reason) {
@@ -128,6 +147,16 @@ void update_golden(const Scenario& s, const std::vector<u8>& map, const std::str
     // The re-simulation must reproduce the live run exactly within one build.
     REQUIRE(std::string(rp.result.dumps.view()) == live.dumps);
     const std::string text = checkpoints_text(header_for(s, rp.result, reason), rp.result.dumps.view());
+    // Unchanged goldens keep their files (and their recorded reason): only the scenarios a change
+    // affects are rewritten.
+    std::string old_demo, old_text;
+    if (read_file(golden_path(s.name, ".gdem"), &old_demo) &&
+        read_file(golden_path(s.name, ".checkpoints"), &old_text) && old_demo.size() == live.demo.size() &&
+        std::memcmp(old_demo.data(), live.demo.data(), live.demo.size()) == 0 &&
+        without_provenance(old_text) == without_provenance(text)) {
+        MESSAGE("REPLAY-UNCHANGED scenario=" << std::string(s.name) << " final_hash=" << hex64(rp.result.final_hash));
+        return;
+    }
     REQUIRE(write_file(golden_path(s.name, ".gdem"), live.demo.data(), live.demo.size()));
     REQUIRE(write_file(golden_path(s.name, ".checkpoints"), text.data(), text.size()));
     MESSAGE("REPLAY-UPDATED scenario=" << std::string(s.name) << " ticks=" << rp.result.ticks
@@ -269,6 +298,21 @@ TEST_CASE("replay: sunder_halftime_overtime (halftime, overtime, match end)") {
     verify_scenario("sunder_halftime_overtime");
 }
 
+TEST_CASE("replay: scripted scenarios load (tests/data/replay)") {
+    (void)scenarios();
+    for (const std::string& e : scripted_scenario_errors()) FAIL_CHECK(e);
+}
+
+TEST_CASE("replay: scripted scenarios (tests/data/replay/*.replay.gdf)") {
+    u32 n = 0;
+    for (const Scenario& s : scenarios()) {
+        if (!s.script) continue;
+        ++n;
+        SUBCASE(s.name) { verify_scenario(s.name); }
+    }
+    MESSAGE(n << " scripted scenario(s)");
+}
+
 TEST_CASE("replay: the golden set stays small (< 1.5 MB) and every scenario has one") {
     for (const Scenario& s : scenarios()) {
         CHECK(s.ticks <= 15u * 64u);
@@ -287,9 +331,11 @@ TEST_CASE("replay: the golden set stays small (< 1.5 MB) and every scenario has 
     }
     CHECK_FALSE(ec);
     MESSAGE("replay golden set: " << total << " bytes");
-    // 1 MB until MVP M2/M3: the arsenal and the three Sunder scenarios brought the set to about
-    // 1.41 MB (tests/golden/replay/README.md).
-    CHECK(total < 1536u * 1024u);
+    // 1.5 MB since MVP M2/M3 (the arsenal and the three Sunder scenarios brought the set to 1.41 MB);
+    // compact checkpoints (version 2) halved the checkpoint files, which leaves room for new
+    // scenarios (tests/golden/replay/README.md). An update rewrites the content demos after this
+    // test: replay.py's verification run checks the budget.
+    if (update_reason().empty()) CHECK(total < 1536u * 1024u);
 }
 
 // Diagnostics for scenario authors (skipped by default): prints the players'

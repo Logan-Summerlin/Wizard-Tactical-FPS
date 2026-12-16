@@ -2,6 +2,8 @@
 // memory; every input goes through the world's recorded input API.
 #include "replay_scenarios.h"
 
+#include "replay_script.h"
+
 #include <cstdarg>
 #include <cstdio>
 
@@ -1072,38 +1074,61 @@ std::unique_ptr<Driver> make() {
     return std::make_unique<T>();
 }
 
+constexpr NamedMap kMaps[] = {
+    {"corridor", "replay_corridor", corridor_map}, {"collisions", "replay_collisions", collisions_map},
+    {"movers", "replay_movers", movers_map},       {"spells", "replay_spells", spells_map},
+    {"drift", "replay_drift", drift_map},          {"sunder", "replay_sunder", sunder_map},
+    {"arsenal", "replay_arsenal", arsenal_map},
+};
+constexpr NamedConfig kConfigs[] = {
+    {"sunder", sunder_base_config}, {"plant", plant_config},     {"seal", seal_config},
+    {"flow", flow_config},          {"arsenal", arsenal_config},
+};
+constexpr NamedSpellDefs kSpellDefs[] = {{"content", arsenal_spell_defs}};
+
 }  // namespace
 
+std::span<const NamedMap> scenario_maps() { return kMaps; }
+std::span<const NamedConfig> scenario_configs() { return kConfigs; }
+std::span<const NamedSpellDefs> scenario_spell_defs() { return kSpellDefs; }
+
 const std::vector<Scenario>& scenarios() {
-    static const std::vector<Scenario> list = {
-        {"bhop_corridor", "replay_corridor",
-         "route bot bunny-hopping a corridor (step, block, landing penalty, air strafing), wander bot", 960,
-         corridor_map, make<BhopDriver>},
-        {"player_collisions", "replay_collisions",
-         "players colliding head-on, sliding, pushing, standing on a head; join, leave, console kill, respawn", 640,
-         collisions_map, make<CollisionsDriver>},
-        {"movers_triggers", "replay_movers",
-         "door (touch, crush, reverse), plat with a rider, trigger_push/teleport/hurt, ent_fire light, kill", 960,
-         movers_map, make<MoversDriver>},
-        {"spells", "replay_spells",
-         "fireball (projectile, direct, splash, knockback, self damage, burn), stormcaller (hitscan, falloff, ward, "
-         "hood, lag compensation) on dummies and a moving player",
-         960, spells_map, make<SpellsDriver>},
-        {"idle_mover_drift", "replay_drift",
-         "15 s idle, riders on a cycling lift and plat (numerical drift), idle and strafing dummies", 960, drift_map,
-         make<DriftDriver>},
-        {"sunder_plant_eruption", "replay_sunder",
-         "Sunder: a purchase, the plant at Nexus A, the eruption (blast radius), round income, the next round", 760,
-         sunder_map, make<SunderPlantDriver>, plant_config},
-        {"sunder_seal", "replay_sunder", "Sunder: plant, a Seal cancelled at its 50% checkpoint, resumed and completed",
-         832, sunder_map, make<SunderSealDriver>, seal_config},
-        {"sunder_halftime_overtime", "replay_sunder",
-         "Sunder: eliminations, halftime side swap and economy reset, overtime (MR1), match end, a new match", 320,
-         sunder_map, make<SunderFlowDriver>, flow_config},
-        {"arsenal", "replay_arsenal",
-         "every held item of items.gdf given and cast at dummies: hitscan, projectiles, bursts, cones, draws, melee",
-         880, arsenal_map, make<ArsenalDriver>, arsenal_config, arsenal_spell_defs},
-    };
+    static const std::vector<Scenario> list = [] {
+        std::vector<Scenario> all = {
+            {"bhop_corridor", "replay_corridor",
+             "route bot bunny-hopping a corridor (step, block, landing penalty, air strafing), wander bot", 960,
+             corridor_map, make<BhopDriver>},
+            {"player_collisions", "replay_collisions",
+             "players colliding head-on, sliding, pushing, standing on a head; join, leave, console kill, respawn", 640,
+             collisions_map, make<CollisionsDriver>},
+            {"movers_triggers", "replay_movers",
+             "door (touch, crush, reverse), plat with a rider, trigger_push/teleport/hurt, ent_fire light, kill", 960,
+             movers_map, make<MoversDriver>},
+            {"spells", "replay_spells",
+             "fireball (projectile, direct, splash, knockback, self damage, burn), stormcaller (hitscan, falloff, "
+             "ward, "
+             "hood, lag compensation) on dummies and a moving player",
+             960, spells_map, make<SpellsDriver>},
+            {"idle_mover_drift", "replay_drift",
+             "15 s idle, riders on a cycling lift and plat (numerical drift), idle and strafing dummies", 960,
+             drift_map, make<DriftDriver>},
+            {"sunder_plant_eruption", "replay_sunder",
+             "Sunder: a purchase, the plant at Nexus A, the eruption (blast radius), round income, the next round", 760,
+             sunder_map, make<SunderPlantDriver>, plant_config},
+            {"sunder_seal", "replay_sunder",
+             "Sunder: plant, a Seal cancelled at its 50% checkpoint, resumed and completed", 832, sunder_map,
+             make<SunderSealDriver>, seal_config},
+            {"sunder_halftime_overtime", "replay_sunder",
+             "Sunder: eliminations, halftime side swap and economy reset, overtime (MR1), match end, a new match", 320,
+             sunder_map, make<SunderFlowDriver>, flow_config},
+            {"arsenal", "replay_arsenal",
+             "every held item of items.gdf given and cast at dummies: hitscan, projectiles, bursts, cones, draws, "
+             "melee",
+             880, arsenal_map, make<ArsenalDriver>, arsenal_config, arsenal_spell_defs},
+        };
+        scripted_scenarios_append(all);
+        return all;
+    }();
     return list;
 }
 

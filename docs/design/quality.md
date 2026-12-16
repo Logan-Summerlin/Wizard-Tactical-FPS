@@ -23,7 +23,7 @@ everything marked **CI**.
 | 3 | New behaviour has tests: unit or property tests for logic, a regression test for every bug fixed (and the minimised input under `tests/fuzz/regressions/` for fuzz finds) | review; ctest |
 | 4 | clang-format clean; clang-tidy clean on the changed translation units | **CI** `lint`; `dev.py lint` |
 | 5 | Architecture rules hold (module dependencies, include roots, banned APIs in runtime code) | **CI** `lint` (`check_arch.py`) |
-| 6 | Every new suppression (`NOLINT`, `#pragma warning`, `-Wno-*`, sanitizer or test skip) carries a written reason | **CI** `lint` (`check_suppressions.py`) |
+| 6 | Every new suppression (`NOLINT`, `#pragma warning`, `-Wno-*`, sanitizer or test skip) carries a written reason; every document, section and ADR a comment cites exists | **CI** `lint` (`check_suppressions.py`, `check_doc_refs.py`) |
 | 7 | Approved outputs and gate configuration change only with a trailer: `Golden-Update: <reason>` (tests/golden, bench baselines), `QA-Gate-Change: <reason>` (.clang-tidy, .clang-format, sanitizer suppressions, arch rules, compiler flags, check tools, deleted fuzz regressions) | **CI** `lint` (`check_goldens.py`) |
 | 8 | Deterministic simulation stays deterministic: replay goldens within tolerance, two replays bit-identical | **CI** ctest `unit_replay`; nightly `replay.py` on the compiled maps |
 | 9 | Loaders and decoders that read untrusted bytes have a fuzz target; its corpus replays clean | **CI** `fuzz_replay_*` ctests, `fuzz-short`; nightly 10 min per target |
@@ -59,7 +59,10 @@ hardware lab ([hardware-lab.md](hardware-lab.md)), per milestone.
    | memory or lifetime code | `dev.py test-sanitize` |
 
 6. **Lint**: `python3 tools/dev.py lint` (format, tidy on changed files,
-   architecture, suppressions, trailers, tool tests, design docs).
+   architecture, suppressions, trailers, tool tests, design docs). While
+   iterating, `dev.py lint --touched` checks format and tidy on the files
+   changed since the last commit only (seconds to a minute instead of the
+   whole branch); run the plain `lint` before pushing.
 7. **Document**: design doc, ADR amendment or new ADR, open decisions.
 8. **Commit** with the required trailers (section 1, item 7). One logical
    change per commit; a whole-tree reformat is its own commit (listed in
@@ -77,7 +80,7 @@ hardware lab ([hardware-lab.md](hardware-lab.md)), per milestone.
 | Content build, map validation, pack verification | `build_content.py`, `grimc validate --schema`, `pakc verify` | ✓ | | |
 | Project definitions of every project: manifest, entity schema, generated FGD and entity catalogue up to date, every map's entities (ADR-0016) | `dev.py validate` (`defc`, `grimc entities`) | ✓ | | |
 | Sandbox example end to end (a project on the engine alone: compile, validate, play to the end) | `grimc`, `grim_sandbox` | ✓ | | |
-| clang-format, clang-tidy (changed TUs), architecture, suppressions, trailers, tool tests, design docs | `lint` job | ✓ | | |
+| clang-format, clang-tidy (changed TUs), architecture, suppressions, cited documents and sections, trailers, tool tests, design docs | `lint` job | ✓ | | |
 | Short fuzzing (20 s per target) | `fuzz.py` | ✓ | | |
 | Render regression, client smoke + timedemo, replay goldens on real maps, 10-minute server soak | `render_check.py`, `smoke.py`, `replay.py`, `soak.py` | | ✓ | |
 | ThreadSanitizer: tests, `spike_netsim` (10 clients, bots), dedicated server with live bots | `dev.py test-tsan` | | ✓ | |
@@ -107,7 +110,7 @@ hardware lab ([hardware-lab.md](hardware-lab.md)), per milestone.
 | Task | Runs |
 |---|---|
 | `build` | configure + build a preset |
-| `lint` | format, tidy (`--changed`; `--full` for the tree), arch, suppressions, goldens, tool tests, design docs, shaders, MinGW |
+| `lint` | format, tidy (`--changed`: the branch; `--touched`: uncommitted files only; `--full`: the tree), arch, suppressions, doc references, goldens, tool tests, design docs, shaders, MinGW |
 | `test` | build + ctest (default preset `dev` when ccache is installed, else `linux-gcc`) |
 | `test-sanitize` | `linux-asan` + ctest |
 | `test-tsan` | `linux-tsan` + ctest, `spike_netsim`, dedicated server with bots |

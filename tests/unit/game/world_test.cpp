@@ -3,9 +3,12 @@
 // replication structs and extension hooks.
 #include <doctest.h>
 
+#include <cmath>
 #include <cstring>
+#include <string>
 
 #include "game/server/game_system.h"
+#include "game/shared/demo.h"
 #include "game_test_util.h"
 
 using namespace game;
@@ -423,6 +426,94 @@ struct HookLog {
 HookLog g_log;
 
 }  // namespace
+
+TEST_CASE("world: setpos and setang (cheats) move and turn a living player") {
+    const SandboxMap m = build_sandbox();
+    auto w = gtest::make_world(m.bytes);
+    REQUIRE(w->add_player("p", kTeamCovenant, false) == 0);
+    w->run_tick();
+    PlayerComponent* p = w->player(0);
+    const Vec3 spawn = p->pm.origin;
+    const Vec3 up = spawn + Vec3(0.0f, 0.0f, 48.0f);
+    CHECK_FALSE(w->set_player_pose(0, kPoseOrigin, up, grim::Angles()));  // no cheats
+    GameRules rules = w->rules();
+    rules.cheats = 1;
+    w->set_rules(rules);
+    CHECK_FALSE(w->set_player_pose(3, kPoseOrigin, up, grim::Angles()));  // no such player
+    CHECK_FALSE(w->set_player_pose(0, 0, up, grim::Angles()));            // nothing to set
+    CHECK_FALSE(w->set_player_pose(0, 0x80, up, grim::Angles()));
+    CHECK_FALSE(w->set_player_pose(0, kPoseOrigin, Vec3(std::nanf(""), 0.0f, 0.0f), grim::Angles()));
+    CHECK(p->pm.origin == spawn);
+
+    const u32 seq = p->forced_angles_seq;
+    REQUIRE(w->set_player_pose(0, kPoseOrigin, up, grim::Angles(10.0f, 20.0f, 0.0f)));
+    CHECK(p->pm.origin == up);
+    CHECK(p->pm.velocity == Vec3());
+    CHECK(p->forced_angles_seq == seq);  // origin only
+    CHECK(w->entity(w->player_handle(0))->origin == up);
+    for (u32 t = 0; t < 64; ++t) w->run_tick();
+    CHECK(p->pm.origin.x == spawn.x);  // it falls back to the floor, straight down
+    CHECK(p->pm.origin.y == spawn.y);
+    CHECK(p->pm.origin.z == doctest::Approx(spawn.z).epsilon(0.001));
+
+    REQUIRE(w->set_player_pose(0, kPoseAngles, Vec3(), grim::Angles(-20.0f, 135.0f, 0.0f)));
+    CHECK(p->forced_angles_seq == seq + 1);
+    CHECK(p->forced_angles.pitch == -20.0f);
+    CHECK(p->forced_angles.yaw == 135.0f);
+    CHECK(p->pm.origin.x == spawn.x);  // angles only
+
+    REQUIRE(w->kill_player(0));
+    CHECK_FALSE(w->set_player_pose(0, kPoseAll, up, grim::Angles()));  // dead
+}
+
+TEST_CASE("world: game log lines carry the tick and the world time") {
+    const SandboxMap m = build_sandbox();
+    auto w = gtest::make_world(m.bytes);
+    char prefix[64];
+    game_log_prefix(*w, prefix, sizeof(prefix));
+    CHECK(std::string(prefix) == "[tick 0 0:00.00]");
+    for (u32 t = 0; t < 64 * 75 + 29; ++t) w->run_tick();  // 75.45 s
+    game_log_prefix(*w, prefix, sizeof(prefix));
+    CHECK(std::string(prefix) == "[tick 4829 1:15.45]");
+
+    struct Capture {
+        std::string line;
+        static void sink(grim::LogLevel, const char* line, void* user) { static_cast<Capture*>(user)->line = line; }
+    } cap;
+    REQUIRE(grim::log_add_sink(&Capture::sink, &cap));
+    game_log(*w, grim::LogLevel::Info, "sunder: round %u to the %s", 3u, "wardens");
+    grim::log_remove_sink(&Capture::sink, &cap);
+    CHECK(cap.line.find("[tick 4829 1:15.45] sunder: round 3 to the wardens") != std::string::npos);
+}
+
+TEST_CASE("world: the buy menu is in the config strings while the mode is Sunder") {
+    BuyMenu menu;
+    menu.count = 1;
+    menu.categories[0].name.assign("secondary");
+    menu.categories[0].count = 1;
+    menu.categories[0].items[0].assign("hex_wand");
+    const SandboxMap m = build_sandbox();
+    GameWorldConfig cfg;
+    cfg.buy_menu = &menu;
+    auto w = gtest::make_world(m.bytes, cfg);
+    CHECK(w->config_strings().get(kCsBuyMenu).empty());  // sandbox: no menu
+
+    GameRules rules = w->rules();
+    rules.mode = static_cast<u32>(GameMode::Sunder);
+    w->set_rules(rules);
+    BuyMenu got;
+    REQUIRE(buy_menu_decode(w->config_strings(), &got));
+    REQUIRE(got.count == 1);
+    CHECK(got.categories[0].items[0].view() == "hex_wand");
+
+    cfg.rules = rules;
+    REQUIRE(w->restart(cfg).ok());
+    CHECK(!w->config_strings().get(kCsBuyMenu).empty());
+
+    rules.mode = static_cast<u32>(GameMode::Sandbox);
+    w->set_rules(rules);
+    CHECK(w->config_strings().get(kCsBuyMenu).empty());
+}
 
 TEST_CASE("world: GameSystem hooks run in order with deterministic registration") {
     g_log = HookLog{};

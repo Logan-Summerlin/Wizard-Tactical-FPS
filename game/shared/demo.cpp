@@ -1,6 +1,8 @@
 // GDEM demo writer and reader (docs/design/game.md 10).
 #include "game/shared/demo.h"
 
+#include <bit>
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -231,6 +233,14 @@ void DemoWriter::player_action(u8 slot, u8 action, u16 arg) {
     put_value<u16>(arg);
 }
 
+void DemoWriter::set_pose(u8 slot, u8 parts, grim::Vec3 origin, grim::Angles angles) {
+    const f32 values[6] = {origin.x, origin.y, origin.z, angles.pitch, angles.yaw, angles.roll};
+    put_value<u8>(static_cast<u8>(DemoOpType::SetPose));
+    put_value<u8>(slot);
+    put_value<u8>(parts);
+    for (const f32 v : values) put_value<u32>(std::bit_cast<u32>(v));
+}
+
 void DemoWriter::tick_end(u64 world_hash) {
     put_value<u8>(static_cast<u8>(DemoOpType::TickEnd));
     put_value<u64>(world_hash);
@@ -441,6 +451,48 @@ bool DemoReader::next(DemoOp* op) {
             op->type = DemoOpType::Rules;
             break;
         }
+        case DemoOpType::TickEnd:
+            if (!need(8)) return fail("truncated tick-end op");
+            op->type = DemoOpType::TickEnd;
+            op->hash = get_u64_le(p + pos_);
+            pos_ += 8;
+            break;
+        case DemoOpType::End: {
+            if (!need(4 + 8 + 8 + 4)) return fail("truncated trailer");
+            body_hash_.update(p + start, 1 + 4 + 8);  // opcode, tick_count, final_hash
+            const u64 body = body_hash_.digest();
+            op->type = DemoOpType::End;
+            op->tick_count = get_u32_le(p + pos_);
+            op->hash = get_u64_le(p + pos_ + 4);
+            const u64 recorded_body = get_u64_le(p + pos_ + 12);
+            const u32 magic = get_u32_le(p + pos_ + 20);
+            pos_ += 24;
+            if (magic != kDemoTrailerMagic) return fail("bad trailer magic");
+            if (recorded_body != body) return fail("body checksum mismatch (file damaged)");
+            trailer_ticks_ = op->tick_count;
+            trailer_hash_ = op->hash;
+            complete_ = true;
+            done_ = true;
+            return true;
+        }
+        default: {
+            bool handled = false;
+            if (!next_console_op(static_cast<DemoOpType>(code), op, &handled)) {
+                return handled ? false : fail("unknown op 0x%02x", code);
+            }
+            break;
+        }
+    }
+    body_hash_.update(p + start, pos_ - start);
+    return true;
+}
+
+bool DemoReader::next_console_op(DemoOpType type, DemoOp* op, bool* handled) {
+    const u8* p = bytes_.data();
+    const usize size = bytes_.size();
+    auto need = [&](usize n) { return n <= size - pos_; };
+    *handled = true;
+    switch (type) {
         case DemoOpType::Cheats:
             if (!need(3)) return fail("truncated cheats op");
             op->type = DemoOpType::Cheats;
@@ -479,33 +531,26 @@ bool DemoReader::next(DemoOp* op) {
                 return fail("player action %u", op->action);
             }
             break;
-        case DemoOpType::TickEnd:
-            if (!need(8)) return fail("truncated tick-end op");
-            op->type = DemoOpType::TickEnd;
-            op->hash = get_u64_le(p + pos_);
-            pos_ += 8;
+        case DemoOpType::SetPose: {
+            if (!need(2 + 6 * 4)) return fail("truncated set-pose op");
+            op->type = DemoOpType::SetPose;
+            op->slot = p[pos_];
+            op->pose_parts = p[pos_ + 1];
+            f32 v[6];
+            for (u32 i = 0; i < 6; ++i) v[i] = std::bit_cast<f32>(get_u32_le(p + pos_ + 2 + i * 4));
+            pos_ += 2 + 6 * 4;
+            if (op->slot >= kMaxPlayers) return fail("set-pose slot %u", op->slot);
+            if (op->pose_parts == 0 || (op->pose_parts & ~kPoseAll) != 0)
+                return fail("set-pose parts %u", op->pose_parts);
+            for (const f32 x : v) {
+                if (!std::isfinite(x)) return fail("set-pose value not finite");
+            }
+            op->origin = grim::Vec3(v[0], v[1], v[2]);
+            op->angles = grim::Angles(v[3], v[4], v[5]);
             break;
-        case DemoOpType::End: {
-            if (!need(4 + 8 + 8 + 4)) return fail("truncated trailer");
-            body_hash_.update(p + start, 1 + 4 + 8);  // opcode, tick_count, final_hash
-            const u64 body = body_hash_.digest();
-            op->type = DemoOpType::End;
-            op->tick_count = get_u32_le(p + pos_);
-            op->hash = get_u64_le(p + pos_ + 4);
-            const u64 recorded_body = get_u64_le(p + pos_ + 12);
-            const u32 magic = get_u32_le(p + pos_ + 20);
-            pos_ += 24;
-            if (magic != kDemoTrailerMagic) return fail("bad trailer magic");
-            if (recorded_body != body) return fail("body checksum mismatch (file damaged)");
-            trailer_ticks_ = op->tick_count;
-            trailer_hash_ = op->hash;
-            complete_ = true;
-            done_ = true;
-            return true;
         }
-        default: return fail("unknown op 0x%02x", code);
+        default: *handled = false; return false;
     }
-    body_hash_.update(p + start, pos_ - start);
     return true;
 }
 

@@ -8,6 +8,10 @@
 //   defc catalogue <entities.gdf> -o <out.md> [--check]
 //                                                     Markdown entity catalogue
 //   defc manifest <game.gdf> [--id <project>]         check a project manifest
+//   defc defs <defschema.gdf> <definitions.gdf>... [--werror] [--content <dir>]
+//                                                     typed checks of definition files
+//                                                     (defs_check.h); --content also checks
+//                                                     that every referenced asset exists
 //
 // --check compares with the existing output instead of writing it and fails
 // (exit 1, "stale: ...") when they differ: CI runs it through

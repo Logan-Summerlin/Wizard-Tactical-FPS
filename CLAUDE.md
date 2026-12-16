@@ -19,6 +19,10 @@ python3 tools/fetch_tools.py        # sokol-shdc + ericw-tools (content and shad
 python3 tools/build_content.py --bin build/linux-gcc/bin --out build/linux-gcc/base -j 4
 ```
 
+A fresh Ubuntu machine or container: `python3 tools/setup_env.py` (packages,
+MinGW, tools, warm vcpkg cache; `--git-assets` where GitHub archive downloads
+are refused).
+
 `python3 tools/dev.py <task>` runs every check the way CI does: `build`,
 `lint`, `test`, `test-sanitize`, `test-tsan`, `test-render`, `test-replay`,
 `test-fuzz`, `benchmark`, `profile`, `coverage`, `validate` (project
@@ -38,8 +42,10 @@ Follow [docs/design/quality.md](docs/design/quality.md) (ADR-0014). In short:
    applies to every first-party target).
 2. All ctests pass; ASan + UBSan clean (`dev.py test-sanitize`).
 3. Tests for new behaviour; a regression test for every bug fixed.
-4. `dev.py lint` clean: clang-format 18, clang-tidy 18 on changed files,
-   `check_arch.py`, `check_suppressions.py`, `check_goldens.py`, tool tests.
+4. `dev.py lint` clean (`lint --touched` while iterating: only uncommitted
+   files): clang-format 18, clang-tidy 18 on changed files,
+   `check_arch.py`, `check_suppressions.py`, `check_doc_refs.py` (cited docs
+   and sections exist), `check_goldens.py`, tool tests.
 5. Simulation changes: replay goldens pass (`dev.py test-replay`).
    Decoder/loader changes: fuzz target + corpus. Threading: `dev.py test-tsan`.
    Rendering/client changes: `dev.py test-render --xvfb`.

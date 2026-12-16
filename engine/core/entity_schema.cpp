@@ -217,8 +217,11 @@ public:
                 if (!version) return error(n, "'schema <version>' must come first");
                 GRIM_TRY(parse_class(n, section));
                 section = {};
+            } else if (n.key == "asset") {
+                if (!version) return error(n, "'schema <version>' must come first");
+                GRIM_TRY(parse_asset(n));
             } else {
-                return error(n, "unknown top-level key (expected schema, note, section, base or class)");
+                return error(n, "unknown top-level key (expected schema, note, section, asset, base or class)");
             }
         }
         if (!version) return make_error(ErrorCode::InvalidArgument, "%s:1: missing 'schema <version>' line", source_);
@@ -406,61 +409,12 @@ private:
                          "sound studio)");
         }
         f.first_choice = static_cast<u32>(s_.choices_.size());
-        bool seen_label = false;
-        bool seen_help = false;
-        bool seen_hidden = false;
-        bool seen_required = false;
-        for (const GdfNode& c : n.children()) {
-            if (c.key == "label") {
-                if (seen_label) return error(c, "repeated key");
-                seen_label = true;
-                if (!plain(c, 1) || c.value(0).empty() || !is_fgd_text(c.value(0)))
-                    return error(c, "expects one non-empty string without quotes");
-                f.label = c.value(0);
-            } else if (c.key == "help") {
-                if (seen_help) return error(c, "repeated key");
-                seen_help = true;
-                if (!plain(c, 1) || !is_fgd_text(c.value(0))) return error(c, "expects one string without quotes");
-                f.help = c.value(0);
-            } else if (c.key == "default") {
-                if (f.has_default) return error(c, "repeated key");
-                if (!plain(c, 1) || !is_fgd_text(c.value(0))) return error(c, "expects one value without quotes");
-                f.default_value = c.value(0);
-                f.has_default = true;
-            } else if (c.key == "min" || c.key == "max") {
-                const bool is_min = c.key == "min";
-                if (is_min ? f.has_min : f.has_max) return error(c, "repeated key");
-                if (f.type != SchemaFieldType::Integer && f.type != SchemaFieldType::Float) {
-                    return error(c, "only integer and float fields have a range");
-                }
-                f64 v = 0.0;
-                if (!plain(c, 1) || !parse_number(c.value(0), &v)) return error(c, "expects one number");
-                (is_min ? f.min : f.max) = v;
-                (is_min ? f.has_min : f.has_max) = true;
-            } else if (c.key == "hidden") {
-                if (seen_hidden) return error(c, "repeated key");
-                seen_hidden = true;
-                if (!parse_bool_value(c, &f.hidden)) return error(c, "expects true or false");
-            } else if (c.key == "required") {
-                if (seen_required) return error(c, "repeated key");
-                seen_required = true;
-                if (!parse_bool_value(c, &f.required)) return error(c, "expects true or false");
-            } else if (c.key == "choice") {
-                if (f.type != SchemaFieldType::Choices) return error(c, "only choices fields have choices");
-                if (!plain(c, 2) || c.value(0).empty() || !is_fgd_text(c.value(0)) || c.value(1).empty() ||
-                    !is_fgd_text(c.value(1))) {
-                    return error(c, "expects 'choice <value> \"<label>\"'");
-                }
-                for (u32 i = f.first_choice; i < s_.choices_.size(); ++i) {
-                    if (s_.choices_[i].value == c.value(0)) return error(c, "choice value listed twice");
-                }
-                s_.choices_.push_back(SchemaChoice{c.value(0), c.value(1)});
-            } else {
-                return error(c, "unknown key (expected label, help, default, min, max, hidden, required or choice)");
-            }
-        }
+        f.first_ref = static_cast<u32>(s_.refs_.size());
+        FieldKeysSeen seen;
+        for (const GdfNode& c : n.children()) GRIM_TRY(parse_field_key(c, &f, &seen));
         f.choice_count = static_cast<u32>(s_.choices_.size()) - f.first_choice;
-        if (!seen_label) return error(n, "missing label");
+        f.ref_count = static_cast<u32>(s_.refs_.size()) - f.first_ref;
+        if (!seen.label) return error(n, "missing label");
         if (f.type == SchemaFieldType::Choices && f.choice_count == 0) return error(n, "choices field without choices");
         if (f.has_min && f.has_max && f.min > f.max) return error(n, "min is greater than max");
         const bool empty_default_ok = f.type == SchemaFieldType::String || f.type == SchemaFieldType::TargetSource ||
@@ -480,6 +434,141 @@ private:
             }
         }
         s_.fields_.push_back(f);
+        return {};
+    }
+
+    // The keys a field block may hold only once (default, min and max record that in the field).
+    struct FieldKeysSeen {
+        bool label = false;
+        bool help = false;
+        bool hidden = false;
+        bool required = false;
+    };
+
+    // One statement of a field block.
+    Status parse_field_key(const GdfNode& c, SchemaField* f, FieldKeysSeen* seen) {
+        if (c.key == "label") {
+            if (seen->label) return error(c, "repeated key");
+            seen->label = true;
+            if (!plain(c, 1) || c.value(0).empty() || !is_fgd_text(c.value(0)))
+                return error(c, "expects one non-empty string without quotes");
+            f->label = c.value(0);
+        } else if (c.key == "help") {
+            if (seen->help) return error(c, "repeated key");
+            seen->help = true;
+            if (!plain(c, 1) || !is_fgd_text(c.value(0))) return error(c, "expects one string without quotes");
+            f->help = c.value(0);
+        } else if (c.key == "default") {
+            if (f->has_default) return error(c, "repeated key");
+            if (!plain(c, 1) || !is_fgd_text(c.value(0))) return error(c, "expects one value without quotes");
+            f->default_value = c.value(0);
+            f->has_default = true;
+        } else if (c.key == "min" || c.key == "max") {
+            return parse_field_range(c, f);
+        } else if (c.key == "hidden" || c.key == "required") {
+            bool& once = c.key == "hidden" ? seen->hidden : seen->required;
+            if (once) return error(c, "repeated key");
+            once = true;
+            if (!parse_bool_value(c, c.key == "hidden" ? &f->hidden : &f->required))
+                return error(c, "expects true or false");
+        } else if (c.key == "choice") {
+            return parse_choice(c, *f);
+        } else if (c.key == "refers") {
+            return parse_ref(c, *f);
+        } else {
+            return error(c,
+                         "unknown key (expected label, help, default, min, max, hidden, required, choice or refers)");
+        }
+        return {};
+    }
+
+    Status parse_field_range(const GdfNode& c, SchemaField* f) const {
+        const bool is_min = c.key == "min";
+        if (is_min ? f->has_min : f->has_max) return error(c, "repeated key");
+        if (f->type != SchemaFieldType::Integer && f->type != SchemaFieldType::Float) {
+            return error(c, "only integer and float fields have a range");
+        }
+        f64 v = 0.0;
+        if (!plain(c, 1) || !parse_number(c.value(0), &v)) return error(c, "expects one number");
+        (is_min ? f->min : f->max) = v;
+        (is_min ? f->has_min : f->has_max) = true;
+        return {};
+    }
+
+    Status parse_choice(const GdfNode& c, const SchemaField& f) {
+        if (f.type != SchemaFieldType::Choices) return error(c, "only choices fields have choices");
+        if (!plain(c, 2) || c.value(0).empty() || !is_fgd_text(c.value(0)) || c.value(1).empty() ||
+            !is_fgd_text(c.value(1))) {
+            return error(c, "expects 'choice <value> \"<label>\"'");
+        }
+        for (u32 i = f.first_choice; i < s_.choices_.size(); ++i) {
+            if (s_.choices_[i].value == c.value(0)) return error(c, "choice value listed twice");
+        }
+        s_.choices_.push_back(SchemaChoice{c.value(0), c.value(1)});
+        return {};
+    }
+
+    // 'refers <asset> [after <word>...]'.
+    Status parse_ref(const GdfNode& c, const SchemaField& f) {
+        if (c.has_block || c.has_list || c.value_count() == 0 || c.value_count() == 2 ||
+            (c.value_count() > 2 && c.value(1) != "after")) {
+            return error(c, "expects 'refers <asset> [after <word>...]'");
+        }
+        if (f.type != SchemaFieldType::String && f.type != SchemaFieldType::Sprite &&
+            f.type != SchemaFieldType::Sound && f.type != SchemaFieldType::Studio) {
+            return error(c, "only string, sprite, sound and studio fields refer to assets");
+        }
+        const SchemaAsset* asset = s_.find_asset(c.value(0));
+        if (!asset) return error(c, "names an asset kind not declared above");
+        SchemaRef ref;
+        ref.asset = static_cast<u32>(asset - s_.assets_.data());
+        for (u32 i = f.first_ref; i < s_.refs_.size(); ++i) {
+            if (s_.refs_[i].asset == ref.asset) return error(c, "refers to the same asset kind twice");
+        }
+        ref.first_word = static_cast<u32>(s_.ref_words_.size());
+        for (usize i = 2; i < c.value_count(); ++i) {
+            if (!is_name(c.value(i))) return error(c, "after: words are [A-Za-z_][A-Za-z0-9_]*");
+            s_.ref_words_.push_back(c.value(i));
+        }
+        ref.word_count = static_cast<u32>(s_.ref_words_.size()) - ref.first_word;
+        s_.refs_.push_back(ref);
+        return {};
+    }
+
+    // 'asset <name> { help ...  file <pattern>...  defined_in <gdf> <statement> }'.
+    Status parse_asset(const GdfNode& n) {
+        if (n.value_count() != 1 || !n.has_block || n.has_list) return error(n, "expects 'asset <name> { ... }'");
+        SchemaAsset a;
+        a.line = n.line;
+        a.name = n.value(0);
+        if (!is_name(a.name)) return error(n, "name must be [A-Za-z_][A-Za-z0-9_]* (63 max)");
+        if (s_.find_asset(a.name)) return error(n, "asset kind defined twice");
+        a.first_file = static_cast<u32>(s_.asset_files_.size());
+        for (const GdfNode& c : n.children()) {
+            if (c.key == "help") {
+                if (!plain(c, 1) || !a.help.empty()) return error(c, "expects one string (once)");
+                a.help = c.value(0);
+            } else if (c.key == "file") {
+                if (c.value_count() == 0 || c.has_block || c.has_list) return error(c, "expects one or more patterns");
+                for (const std::string_view pattern : c.values) {
+                    if (pattern.find("{}") == std::string_view::npos || !is_resource_path(pattern))
+                        return error(c, "a pattern holds {} and is a relative path without '\\', ':' or \"..\"");
+                    s_.asset_files_.push_back(pattern);
+                }
+            } else if (c.key == "defined_in") {
+                if (!plain(c, 2) || !a.defined_in.empty() || c.value(0).empty() || !is_resource_path(c.value(0)) ||
+                    !is_name(c.value(1))) {
+                    return error(c, "expects 'defined_in <relative gdf path> <statement>' (once)");
+                }
+                a.defined_in = c.value(0);
+                a.statement = c.value(1);
+            } else {
+                return error(c, "unknown key (expected help, file or defined_in)");
+            }
+        }
+        a.file_count = static_cast<u32>(s_.asset_files_.size()) - a.first_file;
+        if ((a.file_count == 0) == a.defined_in.empty()) return error(n, "needs either file patterns or defined_in");
+        s_.assets_.push_back(a);
         return {};
     }
 
@@ -515,7 +604,18 @@ private:
 // ---- EntitySchema ------------------------------------------------------------------------------
 
 EntitySchema::EntitySchema(MemTag tag)
-    : doc_(tag), classes_(tag), fields_(tag), choices_(tag), flags_(tag), bases_(tag), ancestors_(tag), notes_(tag) {}
+    : doc_(tag),
+      classes_(tag),
+      fields_(tag),
+      choices_(tag),
+      flags_(tag),
+      bases_(tag),
+      ancestors_(tag),
+      notes_(tag),
+      assets_(tag),
+      asset_files_(tag),
+      refs_(tag),
+      ref_words_(tag) {}
 
 void EntitySchema::clear() {
     doc_.clear();
@@ -526,6 +626,10 @@ void EntitySchema::clear() {
     bases_.clear();
     ancestors_.clear();
     notes_.clear();
+    assets_.clear();
+    asset_files_.clear();
+    refs_.clear();
+    ref_words_.clear();
 }
 
 Status EntitySchema::parse(std::string_view text, const char* source_name) {
@@ -548,6 +652,25 @@ std::span<const SchemaFlag> EntitySchema::flags(const SchemaClass& cls) const {
 
 std::span<const SchemaChoice> EntitySchema::choices(const SchemaField& field) const {
     return choices_.span().subspan(field.first_choice, field.choice_count);
+}
+
+std::span<const std::string_view> EntitySchema::asset_files(const SchemaAsset& asset) const {
+    return asset_files_.span().subspan(asset.first_file, asset.file_count);
+}
+
+std::span<const SchemaRef> EntitySchema::refs(const SchemaField& field) const {
+    return refs_.span().subspan(field.first_ref, field.ref_count);
+}
+
+std::span<const std::string_view> EntitySchema::ref_words(const SchemaRef& ref) const {
+    return ref_words_.span().subspan(ref.first_word, ref.word_count);
+}
+
+const SchemaAsset* EntitySchema::find_asset(std::string_view name) const {
+    for (const SchemaAsset& a : assets_) {
+        if (a.name == name) return &a;
+    }
+    return nullptr;
 }
 
 std::span<const u32> EntitySchema::bases(const SchemaClass& cls) const {

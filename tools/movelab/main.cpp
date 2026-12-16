@@ -1,7 +1,7 @@
 // movelab: Spike B movement lab command line (see movelab.h).
 //
 //   movelab <map.gbsp> [--scenario all|jump|crouchjump|ledges|bhop|strafe|stairs|surf|ladder|water|accel|stop|slopes|falls]
-//           [--report out.md] [--item <move speed>]
+//           [--report <out.md>] [--item <move speed>]
 //   movelab --builtin [same options]   built-in replica of lab_movement (no map file)
 //
 // Exit status: 0 success, 1 failure (map not loadable, features missing),
@@ -27,7 +27,7 @@ namespace {
 
 void usage() {
     std::fprintf(stderr,
-                 "usage: movelab <map.gbsp> [--scenario NAME[,NAME...]] [--report out.md] [--item SPEED]\n"
+                 "usage: movelab <map.gbsp> [--scenario NAME[,NAME...]] [--report <out.md>] [--item SPEED]\n"
                  "       movelab --builtin [...]\n"
                  "scenarios: all");
     for (const std::string& n : movelab::scenario_names()) std::fprintf(stderr, " %s", n.c_str());

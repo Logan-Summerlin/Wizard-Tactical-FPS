@@ -202,6 +202,7 @@ DemoPlayback::Step DemoPlayback::step() {
             case DemoOpType::PlayerAction:
                 w.player_action(op.slot, static_cast<PlayerAction>(op.action), op.arg);
                 break;
+            case DemoOpType::SetPose: w.set_player_pose(op.slot, op.pose_parts, op.origin, op.angles); break;
             case DemoOpType::TickEnd: {
                 w.run_tick();
                 const u64 hash = w.state_hash();

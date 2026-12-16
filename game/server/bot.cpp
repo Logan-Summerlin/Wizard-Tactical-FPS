@@ -56,6 +56,32 @@ bool BotBrain::set_route(const Route& route) {
     return true;
 }
 
+void BotBrain::set_goto(Vec3 target, std::string_view name) {
+    Route r;
+    r.name.assign(name);
+    r.count = 1;
+    r.points[0].pos = target;
+    r.points[0].radius = 24.0f;
+    r.points[0].flags = kRouteRun | kRoutePrecise;
+    set_route(r);
+}
+
+UserCmd BotBrain::think_use(const GameWorld& world, const PlayerComponent& p) {
+    UserCmd c = base_cmd(world, 0.0f, yaw_);
+    c.buttons = kButtonUse;
+    // Planting needs the Rift Seed in hand: select it first, press use from the next tick.
+    for (u32 i = 0; i < p.inventory_count; ++i) {
+        if (world.items().at(p.inventory[i]).slot != ItemSlot::Objective) continue;
+        if (p.held_index != i) {
+            c.item_select = static_cast<u8>(i + 1);
+            c.buttons = 0;
+        }
+        break;
+    }
+    jump_was_held_ = false;
+    return c;
+}
+
 void BotBrain::restart() {
     waypoint_ = 0;
     from_previous_ = false;
@@ -71,6 +97,9 @@ void BotBrain::restart() {
     run_until_tick_ = 0;
     have_last_pos_ = false;
     stats_ = BotStats{};
+    // Not 0: a route set in the middle of a match (bot_goto) would count the time since tick 0 as
+    // "no progress" and skip its first waypoint at once.
+    restart_windows_ = true;
 }
 
 UserCmd BotBrain::base_cmd(const GameWorld& world, f32 pitch, f32 yaw) {
@@ -132,10 +161,11 @@ UserCmd BotBrain::think(const GameWorld& world, u32 slot) {
             run_until_tick_ = 0;
         }
     }
-    if (p->forced_angles_seq != spawn_seq_) {
-        // Spawned or teleported: face where the server put us, restart the progress windows.
+    if (p->forced_angles_seq != spawn_seq_ || restart_windows_) {
+        // Spawned or teleported (face where the server put us), or a new route: restart the progress windows.
+        if (p->forced_angles_seq != spawn_seq_) yaw_ = p->forced_angles.yaw;
         spawn_seq_ = p->forced_angles_seq;
-        yaw_ = p->forced_angles.yaw;
+        restart_windows_ = false;
         window_start_tick_ = world.tick();
         window_best_dist_ = 1e30f;
         waypoint_start_tick_ = world.tick();
@@ -143,6 +173,7 @@ UserCmd BotBrain::think(const GameWorld& world, u32 slot) {
         have_last_pos_ = false;
     }
     track(*p);
+    if (use_) return think_use(world, *p);
     switch (behavior_) {
         case BotBehavior::Route:
             if (joining_ && world.tick() >= join_check_tick_) {
@@ -189,7 +220,6 @@ i32 BotBrain::join_waypoint(const GameWorld& world, const PlayerComponent& p) co
 }
 
 UserCmd BotBrain::think_route(const GameWorld& world, u32 slot, const PlayerComponent& p) {
-    GRIM_UNUSED(slot);
     const u32 tick = world.tick();
     if (finished_) {
         jump_was_held_ = false;
@@ -218,8 +248,10 @@ UserCmd BotBrain::think_route(const GameWorld& world, u32 slot, const PlayerComp
         }
         if (!reached && tick - last_progress_tick_ >= kSkipTicks) {
             ++stats_.skipped_waypoints;
-            grim::log_warn("bot: no progress toward waypoint %u of route '%s' for %u ticks, skipping it", waypoint_,
-                           route_.name.c_str(), kSkipTicks);
+            game_log(world, grim::LogLevel::Warn,
+                     "bot: slot %u: no progress toward waypoint %u of route '%s' for %u "
+                     "ticks, skipping it",
+                     slot, waypoint_, route_.name.c_str(), kSkipTicks);
             reached = true;
         } else if (reached) {
             ++stats_.waypoints_reached;

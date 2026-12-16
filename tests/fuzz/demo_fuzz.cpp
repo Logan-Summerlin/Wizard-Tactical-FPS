@@ -22,6 +22,7 @@
 // cut at a fuzzed length delivers exactly the ops that end before the cut,
 // with an error iff the cut is inside an op and complete() only for the
 // whole file; a flipped byte never crashes the reader.
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -30,6 +31,7 @@
 #include <string_view>
 #include <vector>
 
+#include "engine/core/bit_equal.h"
 #include "engine/core/hash.h"
 #include "game/shared/demo.h"
 #include "tests/fuzz/fuzz_common.h"
@@ -115,6 +117,9 @@ bool ops_equal(const DemoOp& a, const DemoOp& b) {
         case DemoOpType::TickEnd: return a.hash == b.hash;
         case DemoOpType::FireTargets: return a.name == b.name;
         case DemoOpType::PlayerAction: return a.slot == b.slot && a.action == b.action && a.arg == b.arg;
+        case DemoOpType::SetPose:
+            return a.slot == b.slot && a.pose_parts == b.pose_parts && grim::bit_equal(a.origin, b.origin) &&
+                   grim::bit_equal(a.angles, b.angles);
         case DemoOpType::End: return a.tick_count == b.tick_count && a.hash == b.hash;
         case DemoOpType::None: return true;
     }
@@ -134,6 +139,7 @@ void write_op(DemoWriter& w, const DemoOp& op) {
         case DemoOpType::KillPlayer: w.kill_player(op.slot); break;
         case DemoOpType::FireTargets: w.fire_targets(op.name.view()); break;
         case DemoOpType::PlayerAction: w.player_action(op.slot, op.action, op.arg); break;
+        case DemoOpType::SetPose: w.set_pose(op.slot, op.pose_parts, op.origin, op.angles); break;
         case DemoOpType::End:
         case DemoOpType::None: break;
     }
@@ -311,7 +317,7 @@ GeneratedOps generate_ops(grim_fuzz::Reader& in) {
     while (!in.empty() && count < kMaxOps && !invalid) {
         DemoOp op;
         const u8 kind = in.u8();
-        switch (kind % 11u) {
+        switch (kind % 12u) {
             case 0:
                 op.type = DemoOpType::Tick;
                 op.tick = in.u32();
@@ -359,6 +365,19 @@ GeneratedOps generate_ops(grim_fuzz::Reader& in) {
                 op.name.assign(printable_text(in, kDemoMaxTargetLength));
                 if (op.name.empty()) continue;  // the writer ignores empty names
                 break;
+            case 10: {
+                op.type = DemoOpType::SetPose;
+                op.slot = static_cast<u8>(in.u8() % kMaxPlayers);
+                op.pose_parts = static_cast<u8>(1u + in.u8() % kPoseAll);
+                f32 v[6];
+                for (f32& x : v) {
+                    x = in.f32();
+                    if (!std::isfinite(x)) x = 0.0f;  // the reader rejects non-finite values (invalid_op territory)
+                }
+                op.origin = grim::Vec3(v[0], v[1], v[2]);
+                op.angles = grim::Angles(v[3], v[4], v[5]);
+                break;
+            }
             default:
                 // One op the reader must reject.
                 invalid = true;
@@ -437,6 +456,67 @@ void generated(grim_fuzz::Reader& in) {
 
 // ---- Seeds --------------------------------------------------------------------------------------------------------
 
+// The generated form (generate_ops): a short demo with one of each op, then the same with an invalid op.
+void write_generated_seeds(const char* dir, const UserCmd& c) {
+    game_fuzz::SeedBytes b;
+    b.u8(0x80);
+    b.u32(kGameSimVersion);
+    b.u32(0);
+    b.u64(1);
+    b.u64(2);
+    b.u64(3);
+    b.u64(4);
+    b.chunk8("ashford_gb");
+    b.u8(1);  // one MoveVars edit
+    b.u8(2);
+    b.f32(300.0f);
+    b.u8(0);
+    b.u8(1);  // one player
+    b.u8(3);
+    b.u8(1);
+    b.u8(0);
+    b.chunk8("player");
+    b.u64(0xFEEDu);  // final hash
+    b.u32(1000);     // cut
+    b.u32(77);       // flip position
+    b.u8(0x10);
+    b.u8(0);  // tick
+    b.u32(1);
+    b.u8(1);  // cmd
+    b.u8(3);
+    b.cmd(c);
+    b.u8(2);  // add player
+    b.u8(4);
+    b.u8(2);
+    b.u8(1);
+    b.chunk8("bot");
+    b.u8(3);  // remove
+    b.u8(4);
+    b.u8(4);  // movevars
+    b.u8(1);
+    b.u8(0);
+    b.f32(1.5f);
+    b.u8(5);  // rules
+    b.u8(0);
+    b.u8(6);  // cheats
+    b.u8(3);
+    b.u16(1);
+    b.u8(9);  // fire
+    b.chunk8("door_1");
+    b.u8(8);  // kill
+    b.u8(3);
+    b.u8(10);  // setpos / setang
+    b.u8(3);
+    b.u8(2);
+    for (const f32 v : {64.0f, -32.0f, 40.0f, 10.0f, 90.0f, 0.0f}) b.f32(v);
+    b.u8(7);  // tick end
+    b.u64(0x77);
+    game_fuzz::write_seed(dir, "gen_all_ops", b);
+    b.u8(11);  // + an invalid op
+    b.u8(0);
+    game_fuzz::write_seed(dir, "gen_invalid_op", b);
+}
+
 void write_seeds(const char* dir) {
     DemoHeader h;
     h.start_tick = 0;
@@ -493,6 +573,15 @@ void write_seeds(const char* dir) {
             kill.type = DemoOpType::KillPlayer;
             kill.slot = 5;
         }
+        if (t == 9) {
+            DemoOp& pose = g_ops[n++];
+            pose = DemoOp{};
+            pose.type = DemoOpType::SetPose;
+            pose.slot = 0;
+            pose.pose_parts = kPoseAll;
+            pose.origin = grim::Vec3(100.0f, -50.0f, 40.0f);
+            pose.angles = grim::Angles(-15.0f, 45.0f, 0.0f);
+        }
         if (t == 10) {
             DemoOp& rm = g_ops[n++];
             rm = DemoOp{};
@@ -528,60 +617,7 @@ void write_seeds(const char* dir) {
     seed.insert(seed.end(), g_file.begin(), g_file.end());
     game_fuzz::write_seed(dir, "truncated.gdem", seed.data(), seed.size());
 
-    // Generated form: a short demo with one of each op, then an invalid op.
-    game_fuzz::SeedBytes b;
-    b.u8(0x80);
-    b.u32(kGameSimVersion);
-    b.u32(0);
-    b.u64(1);
-    b.u64(2);
-    b.u64(3);
-    b.u64(4);
-    b.chunk8("ashford_gb");
-    b.u8(1);  // one MoveVars edit
-    b.u8(2);
-    b.f32(300.0f);
-    b.u8(0);
-    b.u8(1);  // one player
-    b.u8(3);
-    b.u8(1);
-    b.u8(0);
-    b.chunk8("player");
-    b.u64(0xFEEDu);  // final hash
-    b.u32(1000);     // cut
-    b.u32(77);       // flip position
-    b.u8(0x10);
-    b.u8(0);  // tick
-    b.u32(1);
-    b.u8(1);  // cmd
-    b.u8(3);
-    b.cmd(c);
-    b.u8(2);  // add player
-    b.u8(4);
-    b.u8(2);
-    b.u8(1);
-    b.chunk8("bot");
-    b.u8(3);  // remove
-    b.u8(4);
-    b.u8(4);  // movevars
-    b.u8(1);
-    b.u8(0);
-    b.f32(1.5f);
-    b.u8(5);  // rules
-    b.u8(0);
-    b.u8(6);  // cheats
-    b.u8(3);
-    b.u16(1);
-    b.u8(9);  // fire
-    b.chunk8("door_1");
-    b.u8(8);  // kill
-    b.u8(3);
-    b.u8(7);  // tick end
-    b.u64(0x77);
-    game_fuzz::write_seed(dir, "gen_all_ops", b);
-    b.u8(10);  // + an invalid op
-    b.u8(0);
-    game_fuzz::write_seed(dir, "gen_invalid_op", b);
+    write_generated_seeds(dir, c);
 }
 
 }  // namespace

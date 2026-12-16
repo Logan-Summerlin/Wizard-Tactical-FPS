@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <sstream>
 #include <string_view>
 #include <vector>
@@ -139,6 +140,7 @@ struct Args {
     std::vector<std::string> positional;
     std::string out_path;
     std::string id;
+    std::string content;  // defs: content directory for the asset reference checks
     bool check = false;
     bool werror = false;
 };
@@ -150,6 +152,8 @@ bool parse_args(int argc, const char* const* argv, int first, Args* a, std::ostr
             a->out_path = argv[++i];
         } else if (arg == "--id" && i + 1 < argc) {
             a->id = argv[++i];
+        } else if (arg == "--content" && i + 1 < argc) {
+            a->content = argv[++i];
         } else if (arg == "--check") {
             a->check = true;
         } else if (arg == "--werror") {
@@ -170,7 +174,7 @@ void usage(std::ostream& err) {
            "  defc fgd <entities.gdf> -o <out.fgd> [--check]\n"
            "  defc catalogue <entities.gdf> -o <out.md> [--check]\n"
            "  defc manifest <game.gdf> [--id <project>]\n"
-           "  defc defs <defschema.gdf> <definitions.gdf>... [--werror]\n";
+           "  defc defs <defschema.gdf> <definitions.gdf>... [--werror] [--content <dir>]\n";
 }
 
 bool load_schema(const std::string& path, grim::EntitySchema& schema, std::ostream& err) {
@@ -364,6 +368,8 @@ int run_defs(const Args& a, std::ostream& out, std::ostream& err) {
     }
     grim::EntitySchema schema(grim::MemTag::Temp);
     if (!load_schema(a.positional[0], schema, err)) return kExitError;
+    std::unique_ptr<AssetIndex> assets;
+    if (!a.content.empty()) assets = std::make_unique<AssetIndex>(a.content);
     bool failed = false;
     for (size_t i = 1; i < a.positional.size(); ++i) {
         const std::string& path = a.positional[i];
@@ -379,10 +385,11 @@ int run_defs(const Args& a, std::ostream& out, std::ostream& err) {
             failed = true;
             continue;
         }
-        const DefsCheckResult r = defs_check(schema, doc, path, err);
+        const DefsCheckResult r = defs_check(schema, doc, path, err, assets.get());
         failed = failed || r.errors > 0 || (a.werror && r.warnings > 0);
-        out << path << ": " << r.statements << " statements, " << r.errors << " errors, " << r.warnings
-            << " warnings\n";
+        out << path << ": " << r.statements << " statements, " << r.errors << " errors, " << r.warnings << " warnings";
+        if (assets) out << ", " << r.references << " asset references";
+        out << "\n";
     }
     return failed ? kExitError : kExitOk;
 }

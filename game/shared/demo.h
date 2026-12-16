@@ -38,6 +38,8 @@
 //     0x09 KillPlayer   u8 slot                       console "kill" (GameWorld::kill_player)
 //     0x0A FireTargets  u8 len (1..63), name          console "ent_fire" (GameWorld::console_fire)
 //     0x0B PlayerAction u8 slot, u8 action, u16 arg    give / drop / buy / sell / ready (GameWorld::player_action)
+//     0x0C SetPose      u8 slot, u8 parts (DemoPoseParts), 3 x f32 origin, 3 x f32 angles (pitch yaw roll),
+//                       floats as their IEEE-754 bits    console "setpos" / "setang" (GameWorld::set_player_pose)
 //   Trailer
 //     0xFF End          u32 tick_count, u64 final_hash, u64 body_hash, u32 'MEDG'
 //                       body_hash: Hasher64 (seed kDemoBodyHashSeed) of every byte of the
@@ -78,6 +80,13 @@ enum DemoPlayerFlags : u8 {
     kDemoPlayerBot = 1u << 0,
 };
 
+// What a SetPose op sets (GameWorld::set_player_pose).
+enum DemoPoseParts : u8 {
+    kPoseOrigin = 1u << 0,
+    kPoseAngles = 1u << 1,
+    kPoseAll = kPoseOrigin | kPoseAngles,
+};
+
 enum class DemoOpType : u8 {
     None = 0,
     Tick = 0x01,
@@ -91,6 +100,7 @@ enum class DemoOpType : u8 {
     KillPlayer = 0x09,
     FireTargets = 0x0A,
     PlayerAction = 0x0B,
+    SetPose = 0x0C,
     End = 0xFF,
 };
 
@@ -121,9 +131,12 @@ struct DemoHeader {
 struct DemoOp {
     DemoOpType type = DemoOpType::None;
     u32 tick = 0;                // Tick
-    u8 slot = 0;                 // Cmd, AddPlayer, RemovePlayer, Cheats, KillPlayer, PlayerAction
+    u8 slot = 0;                 // Cmd, AddPlayer, RemovePlayer, Cheats, KillPlayer, PlayerAction, SetPose
     u8 action = 0;               // PlayerAction (game::PlayerAction)
     u16 arg = 0;                 // PlayerAction (item id + 1 for give/buy/sell)
+    u8 pose_parts = 0;           // SetPose (DemoPoseParts)
+    grim::Vec3 origin;           // SetPose
+    grim::Angles angles;         // SetPose
     u8 team = 0;                 // AddPlayer
     u8 flags = 0;                // AddPlayer (DemoPlayerFlags)
     u16 cheats = 0;              // Cheats (EntityFlags)
@@ -180,6 +193,7 @@ public:
     void kill_player(u8 slot);
     void fire_targets(std::string_view targetname);  // 1..63 chars (longer is cut, empty ignored)
     void player_action(u8 slot, u8 action, u16 arg);
+    void set_pose(u8 slot, u8 parts, grim::Vec3 origin, grim::Angles angles);
     void tick_end(u64 world_hash);
     // Writes the trailer and flushes; the writer becomes inactive.
     bool finish(u64 final_hash);
@@ -230,6 +244,9 @@ public:
 
 private:
     bool fail(const char* fmt, ...) GRIM_PRINTF_FMT(2, 3);
+    // The console-input ops (Cheats, KillPlayer, FireTargets, PlayerAction,
+    // SetPose) at pos_ (after the opcode). False: not one of them, or failed().
+    bool next_console_op(DemoOpType type, DemoOp* op, bool* handled);
 
     grim::Span<const grim::u8> bytes_;
     usize pos_ = 0;

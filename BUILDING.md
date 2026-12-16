@@ -28,6 +28,24 @@ sudo apt-get install -y --no-install-recommends ninja-build ccache clang-18 llvm
   libdbus-1-dev libudev-dev pkg-config xvfb mesa-utils libgl1-mesa-dri python3-numpy python3-pil
 ```
 
+`tools/setup_env.py` does all of section 1 and 2's set-up in one go on
+Ubuntu 24.04 (also as a cloud environment's setup script): the packages above
+plus clang-format/clang-tidy 18 and the MinGW-w64 cross compiler (the Windows
+syntax check of `dev.py lint`), `tools/fetch_tools.py`, and a configure of
+`linux-gcc` and `linux-asan`, which fills vcpkg's binary cache for both
+triplets (so `dev.py test-sanitize` does not rebuild the libraries later):
+
+```bash
+python3 tools/setup_env.py [--no-apt] [--presets "linux-gcc linux-asan linux-clang"] [--git-assets]
+```
+
+Networks that refuse GitHub's archive downloads (`github.com/<owner>/<repo>/archive/...`)
+but allow `git clone`: configure with `GRIM_VCPKG_GIT_ASSETS=1` in the
+environment (or `-DGRIM_VCPKG_GIT_ASSETS=ON`; `setup_env.py --git-assets`).
+vcpkg then gets those archives through `tools/vcpkg_git_assets.py`, which
+rebuilds them with `git archive` from a clone; vcpkg still checks every
+archive's SHA512, so the sources are the pinned ones.
+
 ## 2. Build and test
 
 Once per checkout (and again when `builtin-baseline` in `vcpkg.json` changes),
@@ -106,7 +124,8 @@ Maps: `gb_box`, `ashford_gb`, `lab_movement`, `spike_d`. Keys (default.cfg):
 WASD, SPACE jump, CTRL crouch, SHIFT walk, MOUSE1 cast, MOUSE2 alt cast, R
 recharge, 1–5 items, Q last item, ` console. Useful console commands:
 `bot_add [name] [idle|wander|<route>] [covenant|wardens]`, `sv_cheats 1` then
-`noclip`, `god`, `freecam`, `setviewpos`; `net_graph 3`, `cl_showspeed 1`;
+`noclip`, `god`, `freecam`, `setviewpos`, `setpos`, `setang`, `bot_goto`,
+`bot_use`; `net_graph 3`, `cl_showspeed 1`;
 `record <name>` / `stop`, `playdemo <name>`, `timedemo bhop_ashford_gb`
 (writes `benchmarks/timedemo_<name>.json` in the user directory). Client
 options: `-width N -height N`, `-windowed`, `-nosound`, `-userdir <dir>`,

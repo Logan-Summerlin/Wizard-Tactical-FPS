@@ -82,8 +82,8 @@ void WorldAccess::trigger_touch(GameWorld& w, EntityHandle self, EntityHandle ot
             const EntityCore* dest = find_destination(w, t->target);
             if (!dest) {
                 if (t->fired == 0) {
-                    grim::log_warn("game: trigger_teleport target '%.*s' not found",
-                                   static_cast<int>(w.name_text(t->target).size()), w.name_text(t->target).data());
+                    game_log(w, grim::LogLevel::Warn, "game: trigger_teleport target '%.*s' not found",
+                             static_cast<int>(w.name_text(t->target).size()), w.name_text(t->target).data());
                 }
                 ++t->fired;
                 break;
@@ -264,8 +264,8 @@ void WorldAccess::breakable_break(GameWorld& w, EntityHandle self, EntityHandle 
 u32 GameWorld::fire_targets(u16 name, EntityHandle activator) {
     if (name == 0) return 0;
     if (fire_depth_ >= kMaxFireDepth) {
-        grim::log_warn("game: target chain for '%.*s' too deep (loop?), cut", static_cast<int>(name_text(name).size()),
-                       name_text(name).data());
+        game_log(*this, grim::LogLevel::Warn, "game: target chain for '%.*s' too deep (loop?), cut",
+                 static_cast<int>(name_text(name).size()), name_text(name).data());
         return 0;
     }
     ++fire_depth_;

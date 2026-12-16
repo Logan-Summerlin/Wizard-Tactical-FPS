@@ -1,5 +1,5 @@
 // Status effects (PROJECT_PLAN 9.10 "Status effects", 10.3 ApplyStatus;
-// docs/design/spells.md 5.6).
+// docs/design/spells.md 5.4).
 //
 // A status is an expiry tick per StatusEffect (PlayerComponent /
 // PlayerState::status_end_tick, 0 = inactive), so every effect is a pure

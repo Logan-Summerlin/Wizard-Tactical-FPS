@@ -2,6 +2,7 @@
 #include "game/server/sv_replay.h"
 
 #include <cstring>
+#include <utility>
 
 #include "engine/core/log.h"
 #include "game/server/sv_spell.h"
@@ -74,6 +75,58 @@ void dump_now(const GameWorld& world, ReplayResult* out) {
     ++out->dump_count;
 }
 
+// ---- Compact checkpoints (version 2) ----------------------------------------------------------------
+// A record that is byte-identical to the record with the same key in the
+// previous checkpoint is written as "<key> =" (sv_replay.h).
+
+// One line of an (expanded) dump: offsets into its text.
+struct RecordLine {
+    u32 offset = 0;
+    u32 length = 0;
+    u32 key_length = 0;
+};
+
+// The key of a record line: its kind, plus its id when the second token is not a field ("ent 12",
+// "player 0", "world"). The key is a prefix of the line.
+std::string_view record_key(std::string_view line) {
+    const usize sp = line.find(' ');
+    if (sp == std::string_view::npos) return line;
+    const usize sp2 = line.find(' ', sp + 1);
+    const std::string_view second = line.substr(sp + 1, sp2 == std::string_view::npos ? sp2 : sp2 - sp - 1);
+    if (second.empty() || second.find('=') != std::string_view::npos) return line.substr(0, sp);
+    return line.substr(0, sp2 == std::string_view::npos ? line.size() : sp2);
+}
+
+// Lines that are never carried over: the dump frame and comments.
+bool is_frame_line(std::string_view key) {
+    return key.empty() || key[0] == '#' || key == "end" || key.starts_with("statedump") || key.starts_with("tick ");
+}
+
+// "<key> =": the record is the same as in the previous checkpoint.
+bool is_carry_marker(std::string_view line) {
+    if (line.size() < 3 || !line.ends_with(" =")) return false;
+    return record_key(line).size() == line.size() - 2;
+}
+
+std::string_view line_at(std::string_view base, const RecordLine& r) { return base.substr(r.offset, r.length); }
+
+// The record of `prev` (offsets into `base`) whose key is `key`, else nullptr. The first match wins, so
+// the writer and the reader always resolve a key to the same line.
+const RecordLine* find_record(std::string_view base, const grim::Array<RecordLine>& prev, std::string_view key) {
+    for (const RecordLine& r : prev) {
+        if (r.key_length == key.size() && base.substr(r.offset, r.key_length) == key) return &r;
+    }
+    return nullptr;
+}
+
+void add_record_line(grim::Array<RecordLine>& lines, usize offset, std::string_view line) {
+    RecordLine r;
+    r.offset = static_cast<u32>(offset);
+    r.length = static_cast<u32>(line.size());
+    r.key_length = static_cast<u32>(record_key(line).size());
+    lines.push_back(r);
+}
+
 }  // namespace
 
 const char* replay_build_compiler() { return kCompiler; }
@@ -87,9 +140,94 @@ const Checkpoint* CheckpointFile::find(u32 tick) const {
     return nullptr;
 }
 
+namespace {
+
+// One dump of a checkpoint file, from "statedump" to "end": its lines are appended to `out->storage`
+// with carried records ("<key> =") replaced by the record of the previous dump (`prev`, offsets into
+// the storage). On return `rest` and `line_no` are past the dump and `prev` holds its lines.
+grim::Status parse_one_dump(std::string_view& rest, u32& line_no, CheckpointFile* out, grim::Array<RecordLine>& prev,
+                            Checkpoint* cp) {
+    grim::TextBuilder& storage = out->storage;
+    grim::Array<RecordLine> lines(grim::MemTag::Temp);
+    bool have_tick = false;
+    bool ended = false;
+    while (rest.data() && !rest.empty() && !ended) {
+        usize consumed = 0;
+        std::string_view line = next_line(rest, &consumed);
+        ++line_no;
+        std::string_view key, value;
+        const bool has_key = split_key(line, &key, &value);
+        const RecordLine* carried = nullptr;
+        if (is_carry_marker(line)) {
+            const std::string_view rkey = record_key(line);
+            carried = find_record(storage.view(), prev, rkey);
+            if (!carried) {
+                return grim::make_error(grim::ErrorCode::Corrupt,
+                                        "checkpoints line %u: '%.*s =' but the previous checkpoint has no such record",
+                                        line_no, static_cast<int>(rkey.size()), rkey.data());
+            }
+        } else if (has_key && !have_tick && key == "tick") {
+            if (!grim::parse_u32(value, &cp->tick)) {
+                return grim::make_error(grim::ErrorCode::Corrupt, "checkpoints line %u: bad tick", line_no);
+            }
+            have_tick = true;
+        }
+        ended = has_key && key == "end";
+        // A carried record is in the storage itself: make room first, then view it.
+        storage.reserve(storage.size() + (carried ? carried->length : line.size()) + 1);
+        if (carried) line = line_at(storage.view(), *carried);
+        const usize offset = storage.size();
+        storage.append(line);
+        storage.append_char('\n');
+        add_record_line(lines, offset, storage.view().substr(offset, line.size()));
+    }
+    if (!have_tick || !ended) {
+        return grim::make_error(grim::ErrorCode::Corrupt, "checkpoints line %u: dump without %s", cp->line,
+                                have_tick ? "'end'" : "'tick'");
+    }
+    prev = std::move(lines);
+    return {};
+}
+
+grim::Status parse_dumps(std::string_view rest, u32 line_no, CheckpointFile* out) {
+    grim::Array<RecordLine> prev(grim::MemTag::Temp);
+    grim::Array<usize> starts(grim::MemTag::Temp);  // storage offsets of the dumps (views are set at the end)
+    while (rest.data() && !rest.empty()) {
+        const std::string_view before = rest;
+        usize consumed = 0;
+        const std::string_view line = next_line(rest, &consumed);
+        ++line_no;
+        std::string_view key, value;
+        if (!split_key(line, &key, &value) || key[0] == '#') continue;
+        if (key != "statedump") {
+            return grim::make_error(grim::ErrorCode::Corrupt, "checkpoints line %u: expected 'statedump'", line_no);
+        }
+        rest = before;
+        --line_no;
+        Checkpoint cp;
+        cp.line = line_no + 1;
+        starts.push_back(out->storage.size());
+        GRIM_TRY(parse_one_dump(rest, line_no, out, prev, &cp));
+        if (out->find(cp.tick)) {
+            return grim::make_error(grim::ErrorCode::Corrupt, "checkpoints line %u: tick %u appears twice", cp.line,
+                                    cp.tick);
+        }
+        out->checkpoints.push_back(cp);
+    }
+    const std::string_view all = out->storage.view();
+    for (usize i = 0; i < out->checkpoints.size(); ++i) {
+        const usize end = i + 1 < starts.size() ? starts[i + 1] : all.size();
+        out->checkpoints[i].text = all.substr(starts[i], end - starts[i]);
+    }
+    return {};
+}
+
+}  // namespace
+
 grim::Status checkpoints_parse(std::string_view text, CheckpointFile* out) {
     out->header = CheckpointHeader{};
     out->checkpoints.clear();
+    out->storage.clear();
     u32 line_no = 0;
     bool have_magic = false;
     std::string_view rest = text;
@@ -107,7 +245,7 @@ grim::Status checkpoints_parse(std::string_view text, CheckpointFile* out) {
                 return grim::make_error(grim::ErrorCode::Corrupt,
                                         "checkpoints line %u: expected 'replay-checkpoints <version>'", line_no);
             }
-            if (version != kCheckpointsVersion) {
+            if (version == 0 || version > kCheckpointsVersion) {
                 return grim::make_error(grim::ErrorCode::Unsupported,
                                         "checkpoints: version %u, this build reads version %u", version,
                                         kCheckpointsVersion);
@@ -147,50 +285,7 @@ grim::Status checkpoints_parse(std::string_view text, CheckpointFile* out) {
         }
     }
     if (!have_magic) return grim::make_error(grim::ErrorCode::Corrupt, "checkpoints: empty file");
-    // Dumps.
-    while (rest.data() && !rest.empty()) {
-        const char* start = rest.data();
-        usize consumed = 0;
-        std::string_view line = next_line(rest, &consumed);
-        ++line_no;
-        std::string_view key, value;
-        if (!split_key(line, &key, &value) || key[0] == '#') continue;
-        if (key != "statedump") {
-            return grim::make_error(grim::ErrorCode::Corrupt, "checkpoints line %u: expected 'statedump'", line_no);
-        }
-        Checkpoint cp;
-        cp.line = line_no;
-        bool have_tick = false;
-        bool ended = false;
-        usize length = consumed;
-        while (rest.data() && !rest.empty()) {
-            line = next_line(rest, &consumed);
-            ++line_no;
-            length += consumed;
-            if (!split_key(line, &key, &value)) continue;
-            if (!have_tick && key == "tick") {
-                if (!grim::parse_u32(value, &cp.tick)) {
-                    return grim::make_error(grim::ErrorCode::Corrupt, "checkpoints line %u: bad tick", line_no);
-                }
-                have_tick = true;
-            }
-            if (key == "end") {
-                ended = true;
-                break;
-            }
-        }
-        if (!have_tick || !ended) {
-            return grim::make_error(grim::ErrorCode::Corrupt, "checkpoints line %u: dump without %s", cp.line,
-                                    have_tick ? "'end'" : "'tick'");
-        }
-        if (out->find(cp.tick)) {
-            return grim::make_error(grim::ErrorCode::Corrupt, "checkpoints line %u: tick %u appears twice", cp.line,
-                                    cp.tick);
-        }
-        cp.text = std::string_view(start, length);
-        out->checkpoints.push_back(cp);
-    }
-    return {};
+    return parse_dumps(rest, line_no, out);
 }
 
 void checkpoints_write_header(const CheckpointHeader& h, grim::TextBuilder& out) {
@@ -206,6 +301,31 @@ void checkpoints_write_header(const CheckpointHeader& h, grim::TextBuilder& out)
     out.appendf("spells_hash 0x%016llx\n", static_cast<unsigned long long>(h.spells_hash));
     out.appendf("map_sim_hash 0x%016llx\n", static_cast<unsigned long long>(h.map_sim_hash));
     out.appendf("reason %s\n", h.reason.empty() ? "(none given)" : h.reason.c_str());
+}
+
+void checkpoints_write_dumps(std::string_view dumps, grim::TextBuilder& out) {
+    grim::Array<RecordLine> prev(grim::MemTag::Temp);
+    grim::Array<RecordLine> cur(grim::MemTag::Temp);
+    std::string_view rest = dumps;
+    while (rest.data() && !rest.empty()) {
+        const usize offset = static_cast<usize>(rest.data() - dumps.data());
+        usize consumed = 0;
+        const std::string_view line = next_line(rest, &consumed);
+        const std::string_view key = record_key(line);
+        if (key.starts_with("statedump")) {
+            prev = std::move(cur);
+            cur = grim::Array<RecordLine>(grim::MemTag::Temp);
+        }
+        add_record_line(cur, offset, line);
+        const RecordLine* before = is_frame_line(key) ? nullptr : find_record(dumps, prev, key);
+        if (before && line_at(dumps, *before) == line) {
+            out.append(key);
+            out.append(" =\n");
+        } else {
+            out.append(line);
+            out.append_char('\n');
+        }
+    }
 }
 
 // ---- Replay ------------------------------------------------------------------------------------------------

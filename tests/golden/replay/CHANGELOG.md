@@ -85,3 +85,28 @@ Appended by `tools/ci/replay.py --update --reason`.
 - `tests/golden/replay/arsenal.checkpoints`: new, final hash 0x0ba4582157b192ce
 - the golden set is now about 1.41 MB (budget 1.5 MB).
 - commit trailer: `Golden-Update: MVP M2 arsenal replay scenario (every held item given and cast)`; independent review required (README.md)
+
+## 2026-12-16 01:40 UTC: Compact checkpoints (version 2): records unchanged since the previous checkpoint are written as '<key> ='; every expanded dump and the simulation are unchanged
+
+- recorded by: gcc 13.3.0 (build directory `build/linux-gcc`)
+- `tests/golden/replay/arsenal.checkpoints`: final hash 0x0ba4582157b192ce -> 0x0ba4582157b192ce (unchanged)
+- `tests/golden/replay/bhop_corridor.checkpoints`: final hash 0x888df5741e08c890 -> 0x888df5741e08c890 (unchanged)
+- `tests/golden/replay/content/bhop_ashford_gb.checkpoints`: final hash 0xca6333b8f80a6f3a -> 0xc5fc67a86d29b27b (changed)
+- `tests/golden/replay/content/bhop_lab_movement.checkpoints`: final hash 0xa731ef2ae7a297e9 -> 0xeb64eacb3fd83c6b (changed)
+- `tests/golden/replay/idle_mover_drift.checkpoints`: final hash 0xfbc710ab709371c0 -> 0xfbc710ab709371c0 (unchanged)
+- `tests/golden/replay/movers_triggers.checkpoints`: final hash 0xf794599ed92fa98e -> 0xf794599ed92fa98e (unchanged)
+- `tests/golden/replay/player_collisions.checkpoints`: final hash 0xa019be209b3f3aed -> 0xa019be209b3f3aed (unchanged)
+- `tests/golden/replay/spells.checkpoints`: final hash 0xccafa7e8544252e7 -> 0xccafa7e8544252e7 (unchanged)
+- `tests/golden/replay/sunder_halftime_overtime.checkpoints`: final hash 0xe4b7e38fa8c10b69 -> 0xe4b7e38fa8c10b69 (unchanged)
+- `tests/golden/replay/sunder_plant_eruption.checkpoints`: final hash 0xd0ca8a578aa22072 -> 0xd0ca8a578aa22072 (unchanged)
+- `tests/golden/replay/sunder_seal.checkpoints`: final hash 0x4bb51a387cb8929c -> 0x4bb51a387cb8929c (unchanged)
+- the 5 older scenario demos and both content demos were re-recorded as well: their headers had fewer `GameRules` fields (recorded before MVP M3) and the content demos carry this build's map checksum; the replays are unchanged.
+- the golden set is now about 0.97 MB (budget 1.5 MB).
+- commit trailer: `Golden-Update: Compact checkpoints (version 2): records unchanged since the previous checkpoint are written as '<key> ='; every expanded dump and the simulation are unchanged`; independent review required (README.md)
+
+## 2026-12-16 01:48 UTC: New scripted scenario sunder_drop_pickup (tests/data/replay): a sale, the Rift Seed dropped, picked up by a teammate and planted
+
+- recorded by: gcc 13.3.0 (build directory `build/linux-gcc`)
+- `tests/golden/replay/sunder_drop_pickup.checkpoints`: new, final hash 0x09c96cc98938414f
+- 11 other golden(s) unchanged (files kept)
+- commit trailer: `Golden-Update: New scripted scenario sunder_drop_pickup (tests/data/replay): a sale, the Rift Seed dropped, picked up by a teammate and planted`; independent review required (README.md)

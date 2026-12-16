@@ -74,6 +74,8 @@ std::vector<grim::u8> record_session(const std::vector<grim::u8>& map, u32 ticks
             mv.gravity = 600.0f;
             w->set_move_vars(mv);
         }
+        if (t == 100) CHECK(w->set_player_pose(0, kPoseOrigin, Vec3(64.0f, -32.0f, 60.0f), grim::Angles()));
+        if (t == 110) CHECK(w->set_player_pose(1, kPoseAll, Vec3(-64.0f, 32.0f, 40.0f), grim::Angles(10, 90, 0)));
         if (t == 150) w->set_player_cheats(0, kEntNoclip);
         if (t == 180) w->set_player_cheats(0, 0);
         if (t == 250) {

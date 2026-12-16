@@ -15,8 +15,9 @@ contract) when it has one.
 
 Tasks:
   build          configure (if needed) and build a preset            [--preset, --target]
-  lint           clang-format, clang-tidy (--changed unless --full), architecture,
-                 suppressions, golden trailers, Python tool tests, design-doc checks,
+  lint           clang-format, clang-tidy (--changed unless --full; --touched: only files
+                 changed since the last commit), architecture,
+                 suppressions, documentation references in comments, golden trailers, Python tool tests, design-doc checks,
                  shader freshness (when sokol-shdc is fetched), MinGW syntax check
                  (when the cross compiler is installed)
   test           build + ctest of a preset (default: dev if ccache is installed, else linux-gcc)
@@ -29,7 +30,8 @@ Tasks:
   test-fuzz      linux-fuzz build + fuzz.py for --seconds per target (+ replay)
   validate       project definitions of every project in PROJECTS (ADR-0016): the
                  manifest (game.gdf), the entity schema, the generated FGD and entity
-                 catalogue (--fix regenerates them) and every map's entities
+                 catalogue (--fix regenerates them), the definition files (typed, and every
+                 sound, effect, model and texture they name exists) and every map's entities
   benchmark      grim_bench against the committed baseline (bench.py, informational)
   profile        linux-profile build (Tracy, frame pointers) + timedemo of the
                  bunny-hop demo and a world benchmark; JSON results in --out
@@ -42,6 +44,7 @@ Usage:
   python3 tools/dev.py verify --json out/verify.json --xvfb
   python3 tools/dev.py build --preset linux-clang --target spellstrike
   python3 tools/dev.py lint --full
+  python3 tools/dev.py lint --touched                # format + tidy on uncommitted changes only (seconds)
   python3 tools/dev.py validate --fix                # regenerate the FGD and the entity catalogue
   python3 tools/dev.py test-fuzz --seconds 30 --targets netproto,snapshot
   python3 tools/dev.py <task> --dry-run          # print the steps only
@@ -54,7 +57,9 @@ Options:
   --dry-run       print the commands, run nothing
   --keep-going    run every step even after a failure
   --xvfb          wrap display steps in `xvfb-run -a -s "-screen 0 1280x720x24"`
-  --full          lint: whole-tree clang-tidy instead of --changed
+  --full          lint: whole-tree clang-format and clang-tidy instead of --changed
+  --touched       lint: clang-format and clang-tidy only on files changed since the last
+                  commit (working tree and untracked files: --changed --base HEAD)
   --fix           validate: rewrite generated files instead of checking them
   --seconds N     test-fuzz: seconds per target (default 60); profile: benchmark seconds
   --targets LIST  test-fuzz: comma-separated targets
@@ -100,6 +105,7 @@ class Project:
     maps: tuple[str, ...] = ()
     def_schema: str | None = None   # typed schema of the definition files (`defc defs`)
     defs: tuple[str, ...] = ()      # definition files checked against it
+    content: str | None = None      # content directory: every asset the definitions name must exist in it
 
 
 PROJECTS = (
@@ -107,7 +113,7 @@ PROJECTS = (
             fgd="editor/trenchbroom/spellstrike.fgd", catalogue="docs/design/entity-catalogue.md",
             maps=("content/maps/*.map", "tests/data/maps/*.map", "tests/data/maps/render/*.map"),
             def_schema="content/defs/defschema.gdf",
-            defs=("content/defs/items.gdf", "content/defs/fx.gdf", "content/defs/materials.gdf")),
+            defs=("content/defs/items.gdf", "content/defs/fx.gdf", "content/defs/materials.gdf"), content="content"),
     # The engine-only example project (examples/sandbox/README.md).
     Project("sandbox", "examples/sandbox/content/game.gdf", "examples/sandbox/content/defs/entities.gdf",
             fgd="examples/sandbox/editor/sandbox.fgd", maps=("examples/sandbox/content/maps/*.map",)),
@@ -255,8 +261,16 @@ def task_build(r: Runner, a: argparse.Namespace) -> None:
     configure_and_build(r, a.preset, a.jobs, a.target)
 
 
+def changed_scope(a: argparse.Namespace) -> list[str]:
+    """The file selection of format.py and tidy.py: the whole tree (--full), the files changed
+    since the last commit (--touched), else the files changed on the branch."""
+    if a.full:
+        return []
+    return ["--changed", "--base", "HEAD"] if a.touched else ["--changed"]
+
+
 def task_lint(r: Runner, a: argparse.Namespace) -> None:
-    r.run(Step("format", [PY, str(CI / "format.py"), "--check"] + ([] if a.full else ["--changed"]), json_arg=True))
+    r.run(Step("format", [PY, str(CI / "format.py"), "--check"] + changed_scope(a), json_arg=True))
     tidy_build = next((d for d in (ROOT / "build/linux-clang", ROOT / "build/dev") if (d / "compile_commands.json").is_file()),
                       None)
     tidy_skip = None
@@ -264,12 +278,11 @@ def task_lint(r: Runner, a: argparse.Namespace) -> None:
         tidy_skip = "clang-tidy 18 not installed"
     elif tidy_build is None:
         tidy_skip = "no compile_commands.json (configure linux-clang with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON)"
-    tidy_cmd = [PY, str(CI / "tidy.py"), "--build", str(tidy_build or ""), "-j", str(a.jobs)]
-    if not a.full:
-        tidy_cmd.append("--changed")
+    tidy_cmd = [PY, str(CI / "tidy.py"), "--build", str(tidy_build or ""), "-j", str(a.jobs)] + changed_scope(a)
     r.run(Step("tidy", tidy_cmd, json_arg=True, skip_reason=tidy_skip))
     r.run(Step("check_arch", [PY, str(CI / "check_arch.py")], json_arg=True))
     r.run(Step("check_suppressions", [PY, str(CI / "check_suppressions.py")], json_arg=True))
+    r.run(Step("check_doc_refs", [PY, str(CI / "check_doc_refs.py")], json_arg=True))
     r.run(Step("check_goldens", [PY, str(CI / "check_goldens.py")], json_arg=True))
     r.run(Step("tool tests", [PY, "-m", "unittest", "discover", "-s", "tools/ci/tests", "-q"]))
     r.run(Step("check_arsenal", [PY, "tools/design/check_arsenal.py"]))
@@ -411,7 +424,8 @@ def task_validate(r: Runner, a: argparse.Namespace) -> None:
         if p.catalogue:
             r.run(Step(f"{p.id}: entity catalogue", [defc, "catalogue", p.schema, "-o", p.catalogue] + check))
         if p.def_schema:
-            r.run(Step(f"{p.id}: definitions", [defc, "defs", p.def_schema, *p.defs, "--werror"]))
+            refs = ["--content", p.content] if p.content else []
+            r.run(Step(f"{p.id}: definitions", [defc, "defs", p.def_schema, *p.defs, "--werror", *refs]))
         maps = sorted({m.relative_to(ROOT).as_posix() for g in p.maps for m in ROOT.glob(g)})
         r.run(Step(f"{p.id}: map entities", [grimc, "entities", "--schema", p.schema, *maps, "--werror"],
                    skip_reason=None if maps else "no map sources"))
@@ -449,6 +463,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--keep-going", action="store_true")
     ap.add_argument("--xvfb", action="store_true")
     ap.add_argument("--full", action="store_true")
+    ap.add_argument("--touched", action="store_true")
     ap.add_argument("--fix", action="store_true")
     ap.add_argument("--seconds", type=int, default=None)
     ap.add_argument("--targets", default=None)
@@ -457,6 +472,9 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     a.preset_explicit = a.preset
     a.preset = a.preset or default_preset()
+    if a.full and a.touched:
+        print("dev: --full and --touched exclude each other", file=sys.stderr)
+        return 2
     if a.xvfb and not have("xvfb-run"):
         print("dev: --xvfb needs xvfb-run", file=sys.stderr)
         return 2

@@ -198,7 +198,7 @@ i32 GameWorld::select_spawn_point(u8 team) {
     for (u32 k = 0; k < other_count; ++k) {
         if (!occupied(other[k])) return static_cast<i32>(other[k]);
     }
-    grim::log_debug("game: every spawn point is occupied (team %s)", team_name(team));
+    game_log(*this, grim::LogLevel::Debug, "game: every spawn point is occupied (team %s)", team_name(team));
     if (own_count) {
         spawn_cursor_[t] = start + 1;
         return static_cast<i32>(own[start]);
@@ -486,8 +486,9 @@ void GameWorld::handle_pmove_events(u32 slot, const PmoveEvents& ev) {
         }
     }
     if (ev.has(kPmEvStuck))
-        grim::log_debug("game: player %u stuck at %.1f %.1f %.1f", slot, static_cast<double>(p->pm.origin.x),
-                        static_cast<double>(p->pm.origin.y), static_cast<double>(p->pm.origin.z));
+        game_log(*this, grim::LogLevel::Debug, "game: player %u stuck at %.1f %.1f %.1f", slot,
+                 static_cast<double>(p->pm.origin.x), static_cast<double>(p->pm.origin.y),
+                 static_cast<double>(p->pm.origin.z));
     if (ev.has(kPmEvFallDamage) && rules_.fall_damage) {
         DamageInfo info;
         info.amount = ev.fall_damage;

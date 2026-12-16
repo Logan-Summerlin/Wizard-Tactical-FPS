@@ -77,6 +77,9 @@ public:
     void on_cheats(u32 slot, u16 cheats) override { writer_.cheats(static_cast<u8>(slot), cheats); }
     void on_kill_player(u32 slot) override { writer_.kill_player(static_cast<u8>(slot)); }
     void on_fire_targets(std::string_view targetname) override { writer_.fire_targets(targetname); }
+    void on_set_pose(u32 slot, u8 parts, Vec3 origin, Angles angles) override {
+        writer_.set_pose(static_cast<u8>(slot), parts, origin, angles);
+    }
     void on_player_action(u32 slot, PlayerAction action, u16 arg) override {
         writer_.player_action(static_cast<u8>(slot), static_cast<u8>(action), arg);
     }

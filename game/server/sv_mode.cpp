@@ -199,16 +199,6 @@ void sv_mode_load_definitions() {
 
 const BuyMenu& sv_buy_menu() { return mode_state().menu; }
 
-bool sv_buy_menu_has(std::string_view item) {
-    const BuyMenu& m = mode_state().menu;
-    for (u32 c = 0; c < m.count; ++c) {
-        for (u32 i = 0; i < m.categories[c].count; ++i) {
-            if (m.categories[c].items[i].view() == item) return true;
-        }
-    }
-    return false;
-}
-
 void sv_mode_apply_cvars(GameRules& rules) {
     ModeState& ms = mode_state();
     if (!ms.loaded) sv_mode_load_definitions();

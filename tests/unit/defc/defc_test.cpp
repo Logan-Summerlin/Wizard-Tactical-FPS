@@ -336,11 +336,77 @@ base Part__inner {
     stdfs::remove_all(dir);
 }
 
+TEST_CASE("defc: defs --content reports every referenced asset that does not exist") {
+    TempDir t;
+    const stdfs::path content = t.path / "content";
+    stdfs::create_directories(content / "models");
+    stdfs::create_directories(content / "sky");
+    write(content / "models" / "staff.gltf", "{}");
+    for (const char* face : {"ft", "bk"}) write(content / "sky" / (std::string("dusk_") + face + ".png"), "");
+    write(content / "sounds.gdf", "sound \"spells/cast\" { file \"x.wav\" }\n");
+    write(t.path / "schema.gdf", R"(schema 1
+asset model {
+    file "{}.gltf"
+}
+asset skybox {
+    file "{}_ft.png" "{}_bk.png"
+}
+asset sound {
+    defined_in "sounds.gdf" sound
+}
+class thing point {
+    field model studio {
+        label "Model"
+        refers model
+    }
+    field sky string {
+        label "Sky"
+        refers skybox
+    }
+    field noise sound {
+        label "Noise"
+        refers sound
+    }
+    field on_hit string {
+        label "On hit"
+        refers sound after sound
+    }
+}
+)");
+    write(t.path / "good.gdf",
+          "thing a {\n model \"models/staff\"\n sky \"sky/dusk\"\n noise \"spells/cast\"\n"
+          " on_hit [ status burn 3 sound spells/cast ]\n}\nthing b {\n model \"\"\n}\n");
+    write(t.path / "bad.gdf",
+          "thing c {\n model \"models/axe\"\n sky \"sky/dawn\"\n noise \"spells/hum\"\n"
+          " on_hit [ sound spells/none burn ]\n}\n");
+    RunResult r =
+        run({"defs", (t.path / "schema.gdf").string(), (t.path / "good.gdf").string(), "--content", content.string()});
+    INFO(r.err);
+    CHECK(r.code == 0);
+    // model, sky, noise, the on_hit sound; the empty model refers to nothing.
+    CHECK(contains(r.out, "2 statements, 0 errors, 0 warnings, 4 asset references"));
+    r = run({"defs", (t.path / "schema.gdf").string(), (t.path / "bad.gdf").string(), "--content", content.string()});
+    CHECK(r.code == 1);
+    for (const std::string& expected :
+         {":2: error: thing c: model: no model 'models/axe' (" + content.string() + "/models/axe.gltf)",
+          ":3: error: thing c: sky: no skybox 'sky/dawn' (" + content.string() + "/sky/dawn_ft.png)",
+          ":4: error: thing c: noise: no sound 'spells/hum' in " + content.string() + "/sounds.gdf",
+          std::string(":5: error: thing c: on_hit: no sound 'spells/none'")}) {
+        INFO(expected);
+        CHECK(contains(r.err, expected));
+    }
+    CHECK_FALSE(contains(r.err, "'burn'"));  // only the value after `sound`
+    // Without --content the references are not checked.
+    CHECK(run({"defs", (t.path / "schema.gdf").string(), (t.path / "bad.gdf").string()}).code == 0);
+}
+
 TEST_CASE("defc: the shipped item, effect and material definitions pass the shipped definition schema") {
     const stdfs::path root = GRIM_SOURCE_DIR;
     const RunResult r =
         run({"defs", (root / "content/defs/defschema.gdf").string(), (root / "content/defs/items.gdf").string(),
-             (root / "content/defs/fx.gdf").string(), (root / "content/defs/materials.gdf").string(), "--werror"});
+             (root / "content/defs/fx.gdf").string(), (root / "content/defs/materials.gdf").string(), "--werror",
+             "--content", (root / "content").string()});
     INFO(r.err);
     CHECK(r.code == 0);
+    CHECK(contains(r.out, "asset references"));
 }
