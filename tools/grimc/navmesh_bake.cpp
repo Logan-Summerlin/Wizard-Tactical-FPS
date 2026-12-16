@@ -114,6 +114,10 @@ struct RecastMeshes {
     rcContourSet* cset = nullptr;
     rcPolyMesh* pmesh = nullptr;
     rcPolyMeshDetail* dmesh = nullptr;
+    // Owns the Recast allocations: a copy would free them twice.
+    RecastMeshes() = default;
+    RecastMeshes(const RecastMeshes&) = delete;
+    RecastMeshes& operator=(const RecastMeshes&) = delete;
     ~RecastMeshes() {
         rcFreeHeightField(hf);
         rcFreeCompactHeightfield(chf);

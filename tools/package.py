@@ -164,7 +164,8 @@ def check_content(content: Path) -> Path:
                    if f.is_file() and f.suffix != ".gpk" and f.stat().st_mtime > pack_time)
     if newer:
         raise Error(f"{pack} is older than {len(newer)} file(s) of the content directory (first: {newer[0]}): "
-                    f"rebuild it with tools/build_content.py --pack")
+                    f"rebuild it with tools/build_content.py --pack, and copy the directory only with its "
+                    f"file times (tar, cp -p; a workflow artifact loses them)")
     m = offline_map(content / "default.cfg")
     if not m:
         raise Error(f"{content / 'default.cfg'} sets no ui_offline_map (the map of the main menu's Play Offline)")

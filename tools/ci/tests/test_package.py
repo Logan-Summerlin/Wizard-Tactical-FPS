@@ -178,6 +178,21 @@ class PackageTest(unittest.TestCase):
         code, log = self.run_tool("--version", "v1")
         self.assertEqual(code, 1)
         self.assertIn("default.cfg", log)
+        self.assertIn("file times", log)
+
+    def test_content_through_a_tar_keeps_the_pack_newest(self) -> None:
+        # Regression: the release workflow moved the content between jobs as a
+        # workflow artifact, which rewrote every file time, so pak0.gpk looked
+        # older than the loose files. It now travels as a tar (release.yml).
+        archive = self.dir / "release-content.tar"
+        with tarfile.open(archive, "w") as t:
+            t.add(self.content, ".")
+        self.content = self.dir / "content-build"
+        self.content.mkdir()
+        with tarfile.open(archive) as t:
+            t.extractall(self.content, filter="data")
+        code, log = self.run_tool("--version", "v1")
+        self.assertEqual(code, 0, log)
 
     def test_missing_play_offline_map(self) -> None:
         (self.content / "maps" / "ashford_gb.gbsp").unlink()

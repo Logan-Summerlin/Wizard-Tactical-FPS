@@ -6,7 +6,8 @@
 #   version   the build id <milestone>-<date>-<short commit> (tools/package.py
 #             --print-version); the milestone is the tag's second part
 #             (mvp-m1 or mvp-m1-rc2 -> m1, mvp-1.0 -> 1.0) or the dispatch input
-#   content   tools (linux-server preset) and all content with --pack
+#   content   tools (linux-server preset) and all content with --pack, as a tar
+#             (an artifact's files lose their times; package.py compares them)
 #   linux     ubuntu-22.04 (glibc 2.35, the oldest supported Linux), GCC 13,
 #             linux-release (C++ runtime linked in), package
 #   windows   windows-2022, MSVC windows-release (/MT, GUI subsystem), package
@@ -80,10 +81,15 @@ jobs:
         run: python3 tools/build_content.py --bin build/linux-server/bin --out build/linux-server/base -j 4 --pack
       - name: Verify the pack
         run: build/linux-server/bin/pakc verify build/linux-server/base/pak0.gpk
+      # A tar keeps the file times: package.py refuses a pak0.gpk older than a
+      # loose file, and download-artifact writes every file with the download
+      # time, in no particular order.
+      - name: Archive the content (file times kept)
+        run: tar -cf release-content.tar -C build/linux-server/base .
       - uses: actions/upload-artifact@v4
         with:
           name: release-content
-          path: build/linux-server/base
+          path: release-content.tar
           retention-days: 7
 
   linux:
@@ -113,7 +119,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: release-content
-          path: content-build
+      - name: Extract the content
+        run: mkdir content-build && tar -xf release-content.tar -C content-build
       - name: Package
         run: python3 tools/package.py --build build/linux-release --content content-build --out dist --platform linux
       - uses: actions/upload-artifact@v4
@@ -150,7 +157,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: release-content
-          path: content-build
+      # Windows' own tar (bsdtar) keeps the file times too.
+      - name: Extract the content
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory content-build | Out-Null
+          tar -xf release-content.tar -C content-build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Package
         run: python tools/package.py --build build/windows-release --config Release --content content-build --out dist --platform windows
       - name: The client needs no MSVC runtime DLL (static /MT)

@@ -1,0 +1,12 @@
+item zz {
+ slot primary
+ primary_cast {
+  delivery hitscan
+ }
+ alt_cast {
+  action zoom
+  zoom_levels [ 2.0 ]
+  draw_time 1
+  min_draw 2
+ }
+}

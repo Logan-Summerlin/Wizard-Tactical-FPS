@@ -379,12 +379,41 @@ bool mip_build_chain(const u8* mip0, i32 width, i32 height, i32 channels, bool s
 // Images
 // ---------------------------------------------------------------------------
 
+namespace {
+
+u32 load_be32(const u8* p) {
+    return (static_cast<u32>(p[0]) << 24) | (static_cast<u32>(p[1]) << 16) | (static_cast<u32>(p[2]) << 8) | p[3];
+}
+
+// A PNG whose first IDAT chunk is empty. stb_image (the pinned version and
+// upstream's master) then reads zero bytes to a null pointer plus zero:
+// undefined behaviour, which the fuzz build's UBSan stops on
+// (tests/fuzz/README.md: guard third-party bugs in our wrapper). No PNG
+// writer emits such a file.
+bool png_first_idat_is_empty(const u8* data, usize size) {
+    static constexpr u8 kSignature[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+    if (size < sizeof(kSignature) || std::memcmp(data, kSignature, sizeof(kSignature)) != 0) return false;
+    usize at = sizeof(kSignature);
+    while (size - at >= 12) {  // length, type, CRC
+        const u32 length = load_be32(data + at);
+        if (std::memcmp(data + at + 4, "IDAT", 4) == 0) return length == 0;
+        if (length > size - at - 12) return false;
+        at += 12 + length;
+    }
+    return false;
+}
+
+}  // namespace
+
 Status image_decode_rgba8(const void* data, usize size, const char* name, MemTag tag, DecodedImage* out, i32 max_size) {
     if (!out) return make_error(ErrorCode::InvalidArgument, "image_decode_rgba8: null output");
     *out = DecodedImage{};
     if (!name) name = "?";
     if (!data || size == 0) return make_error(ErrorCode::Corrupt, "%s: empty image file", name);
     if (size > 0x7FFFFFFFu) return make_error(ErrorCode::LimitExceeded, "%s: image file too large", name);
+    if (png_first_idat_is_empty(static_cast<const u8*>(data), size)) {
+        return make_error(ErrorCode::Corrupt, "%s: PNG with an empty first IDAT chunk", name);
+    }
     int w = 0, h = 0, comp = 0;
     if (!stbi_info_from_memory(static_cast<const stbi_uc*>(data), static_cast<int>(size), &w, &h, &comp)) {
         return make_error(ErrorCode::Corrupt, "%s: unsupported or corrupt image (%s)", name, stbi_failure_reason());

@@ -101,7 +101,7 @@ without opening a window (exit code 0; 1 when the data is missing).
 | Job | Runner | What it does |
 |---|---|---|
 | `version` | ubuntu-24.04 | the build id (`package.py --print-version`) |
-| `content` | ubuntu-24.04 | content tools (`linux-server`), `build_content.py --pack`, `pakc verify`; the content is the same on every platform |
+| `content` | ubuntu-24.04 | content tools (`linux-server`), `build_content.py --pack`, `pakc verify`, the `release-content` artifact as a tar (an artifact's files lose their times, and `package.py` compares them); the content is the same on every platform |
 | `linux` | ubuntu-22.04 | GCC 13 from the toolchain PPA, `linux-release` with the build id, the two executables, `package.py` |
 | `windows` | windows-2022 | `windows-release` with the build id, the two executables, no MSVC warnings, `package.py`, `dumpbin` shows no runtime DLL |
 | `smoke-linux` | ubuntu-22.04 | checksum, extract, `package_smoke.py` under Xvfb: `-version`, `-benchmap <map> -benchseconds 10`, the no-argument start (the main menu) and an offline match with nine bots for 1800 frames each, a 60 s dedicated-server run with ten bots |
@@ -135,7 +135,7 @@ xvfb-run -a -s "-screen 0 1280x720x24" python3 tools/ci/package_smoke.py --packa
 ```
 
 Windows (Developer PowerShell; the content can come from a Linux build or the
-`release-content` artifact):
+`release-content` artifact: extract its `release-content.tar` with `tar -xf`, which keeps the file times):
 
 ```powershell
 cmake --preset windows-release -DSPELLSTRIKE_BUILD_ID=$(python tools/package.py --print-version)
@@ -144,7 +144,8 @@ python tools/package.py --build build/windows-release --config Release --content
 ```
 
 `package.py` refuses a content directory without `pak0.gpk`, a pack older
-than any loose file next to it (rebuild with `--pack`), a `default.cfg`
+than any loose file next to it (rebuild with `--pack`; copy a content
+directory only with its file times), a `default.cfg`
 without `ui_offline_map` or naming a map that does not exist, a missing
 executable and a library without a licence file. It replaces only `<out>/SPELLSTRIKE` and the archive it writes.
 

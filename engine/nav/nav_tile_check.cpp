@@ -15,6 +15,10 @@ namespace {
 
 constexpr u32 kMaxCount = 1u << 22;  // per section; Detour's 32-bit refs leave 22 bits for polygons in one tile
 
+// The edge flags of a detail triangle (its fourth byte): two bits per edge.
+constexpr u8 kAnyBoundaryEdge =
+    DT_DETAIL_EDGE_BOUNDARY | (DT_DETAIL_EDGE_BOUNDARY << 2) | (DT_DETAIL_EDGE_BOUNDARY << 4);
+
 usize align4(usize n) { return (n + 3u) & ~usize{3}; }
 
 // Section offsets and sizes in Detour's order (dtNavMesh::addTile).
@@ -87,6 +91,17 @@ Status check_header(const dtMeshHeader& h, usize size, u32 expected_polys) {
     if (!(h.bmax[0] > h.bmin[0]) || !(h.bmax[1] >= h.bmin[1]) || !(h.bmax[2] > h.bmin[2]) || !(h.bvQuantFactor > 0)) {
         return make_error(ErrorCode::Corrupt, "navmesh: empty tile bounds");
     }
+    // Detour divides query positions by the tile's width and depth (as an
+    // int tile coordinate) and quantizes query boxes inside the tile to 16
+    // bits for the BV tree: both overflow on a sliver tile or a huge factor.
+    if (h.bmax[0] - h.bmin[0] < 1.0f || h.bmax[2] - h.bmin[2] < 1.0f) {
+        return make_error(ErrorCode::Corrupt, "navmesh: tile narrower than one unit");
+    }
+    for (int axis = 0; axis < 3; ++axis) {
+        if (h.bvQuantFactor * (h.bmax[axis] - h.bmin[axis]) + 1.0f > 65535.0f) {
+            return make_error(ErrorCode::Corrupt, "navmesh: tile too large for its BV quantization");
+        }
+    }
     return {};
 }
 
@@ -123,6 +138,7 @@ Status check_polys(const dtPoly* polys, const dtPolyDetail* details, const u8* t
             static_cast<u64>(d.triBase) + d.triCount > static_cast<u64>(h.detailTriCount) || d.triCount == 0) {
             return make_error(ErrorCode::Corrupt, "navmesh: polygon %u detail mesh out of range", p);
         }
+        bool boundary = false;
         for (u32 t = 0; t < d.triCount; ++t) {
             const u8* tri = tris + (static_cast<usize>(d.triBase) + t) * 4;
             for (u32 k = 0; k < 3; ++k) {
@@ -130,7 +146,12 @@ Status check_polys(const dtPoly* polys, const dtPolyDetail* details, const u8* t
                     return make_error(ErrorCode::Corrupt, "navmesh: polygon %u detail triangle out of range", p);
                 }
             }
+            boundary = boundary || (tri[3] & kAnyBoundaryEdge) != 0;
         }
+        // Detour's closest point on a polygon walks the boundary edges of its
+        // detail mesh and reads through a null pointer when there is none.
+        // Recast flags the polygon's outline in every detail mesh.
+        if (!boundary) return make_error(ErrorCode::Corrupt, "navmesh: polygon %u detail mesh has no boundary edge", p);
     }
     return {};
 }

@@ -1,5 +1,6 @@
 """Unit tests for tools/ci/check_goldens.py: trailer logic on a temporary git
-repository with real commits.
+repository with real commits; and the .gitattributes line-ending rules that
+keep goldens byte-identical in a Windows checkout.
 
     python3 -m unittest discover -s tools/ci/tests
 """
@@ -278,6 +279,32 @@ class HelperTest(unittest.TestCase):
     def test_gate_since_is_a_full_hash_or_empty(self):
         # A short or symbolic ref would silently stop matching (or match the wrong commit).
         self.assertRegex(cg.GATE_SINCE, r"^([0-9a-f]{40})?$")
+
+
+@unittest.skipUnless(shutil.which("git"), "git not installed")
+class LineEndingsTest(unittest.TestCase):
+    """.gitattributes: goldens and sources check out with LF on Windows too.
+
+    Regression: with Git's core.autocrlf (the Windows runners' default) the
+    golden spread_drift.golden and the sandbox's coin_room.map came out with
+    CRLF, and unit_spells and unit_sandbox failed on windows-msvc."""
+
+    ROOT = CI_DIR.parents[1]
+
+    def attrs(self, path: str) -> dict[str, str]:
+        out = subprocess.run(["git", "check-attr", "text", "eol", "--", path], cwd=self.ROOT,
+                             capture_output=True, text=True)
+        if out.returncode != 0:
+            self.skipTest("not a git checkout")
+        return {k: v for _, k, v in (line.split(": ", 2) for line in out.stdout.splitlines())}
+
+    def test_text_files_are_lf(self):
+        for path in ("tests/golden/spells/spread_drift.golden", "examples/sandbox/content/maps/coin_room.map",
+                     "content/defs/items.gdf", "engine/core/log.h"):
+            self.assertEqual(self.attrs(path)["eol"], "lf", path)
+
+    def test_fuzz_inputs_are_never_converted(self):
+        self.assertEqual(self.attrs("tests/fuzz/regressions/gdf/x")["text"], "unset")
 
 
 if __name__ == "__main__":
