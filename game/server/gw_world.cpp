@@ -70,6 +70,7 @@ grim::Status GameWorld::finish_load(const GameWorldConfig& config) {
     GRIM_TRY(build_world_collision(bsp_, collision_));
     GRIM_TRY(map_entities_.parse(bsp_.entities_text()));
     items_ = config.items ? config.items : &builtin_items_;
+    buy_menu_ = config.buy_menu;
     if (config.surfaces) {
         compute_brush_surfaces(bsp_, config.materials, *config.surfaces, brush_surfaces_);
     } else {
@@ -92,6 +93,7 @@ grim::Status GameWorld::restart(const GameWorldConfig& config) {
         if (s.on_map_unload) s.on_map_unload(*this, s.user);
     }
     items_ = config.items ? config.items : items_;
+    buy_menu_ = config.buy_menu ? config.buy_menu : buy_menu_;
     reset_simulation(config);
     return {};
 }
@@ -174,6 +176,7 @@ void GameWorld::reset_simulation(const GameWorldConfig& config) {
     for (u32 i = 0; i < items_->count() && i + 1 < kCsMaxItems; ++i) {
         config_strings_.set(kCsItems + i + 1, items_->at(i).name.view());
     }
+    buy_menu_write(game_rules_sunder(rules_) ? buy_menu_ : nullptr, *items_, config_strings_);
 
     WorldAccess::spawn_map(*this);
 
@@ -215,6 +218,7 @@ void GameWorld::set_rules(const GameRules& rules) {
         // A new mode starts from its first phase (the mode's system takes over at the next tick).
         sunder_ = SunderState{};
         config_strings_.set(kCsMode, game_rules_sunder(rules_) ? "sunder" : "sandbox");
+        buy_menu_write(game_rules_sunder(rules_) ? buy_menu_ : nullptr, *items_, config_strings_);
     }
     if (!rules_.cheats) {
         // Cheats switched off: clear every player's cheat flags (recorded as such).

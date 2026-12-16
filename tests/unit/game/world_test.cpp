@@ -486,6 +486,35 @@ TEST_CASE("world: game log lines carry the tick and the world time") {
     CHECK(cap.line.find("[tick 4829 1:15.45] sunder: round 3 to the wardens") != std::string::npos);
 }
 
+TEST_CASE("world: the buy menu is in the config strings while the mode is Sunder") {
+    BuyMenu menu;
+    menu.count = 1;
+    menu.categories[0].name.assign("secondary");
+    menu.categories[0].count = 1;
+    menu.categories[0].items[0].assign("hex_wand");
+    const SandboxMap m = build_sandbox();
+    GameWorldConfig cfg;
+    cfg.buy_menu = &menu;
+    auto w = gtest::make_world(m.bytes, cfg);
+    CHECK(w->config_strings().get(kCsBuyMenu).empty());  // sandbox: no menu
+
+    GameRules rules = w->rules();
+    rules.mode = static_cast<u32>(GameMode::Sunder);
+    w->set_rules(rules);
+    BuyMenu got;
+    REQUIRE(buy_menu_decode(w->config_strings(), &got));
+    REQUIRE(got.count == 1);
+    CHECK(got.categories[0].items[0].view() == "hex_wand");
+
+    cfg.rules = rules;
+    REQUIRE(w->restart(cfg).ok());
+    CHECK(!w->config_strings().get(kCsBuyMenu).empty());
+
+    rules.mode = static_cast<u32>(GameMode::Sandbox);
+    w->set_rules(rules);
+    CHECK(w->config_strings().get(kCsBuyMenu).empty());
+}
+
 TEST_CASE("world: GameSystem hooks run in order with deterministic registration") {
     g_log = HookLog{};
     GameSystem s;

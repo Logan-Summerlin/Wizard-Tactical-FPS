@@ -25,6 +25,7 @@
 #include "game/server/bot.h"
 #include "game/server/game_world.h"
 #include "game/server/sv_demo.h"
+#include "game/shared/buy_menu.h"
 #include "game/shared/route.h"
 
 namespace game {
@@ -125,23 +126,10 @@ using PlayerCommandForwarder = void (*)(const char* line);
 void sv_set_player_command_forwarder(PlayerCommandForwarder forwarder);
 
 // ---- Game modes (game/server/sv_mode.cpp) -------------------------------------------------
-// The buy menu of defs/modes.gdf (`mode sunder { buy_menu { primary [ ... ] ... } }`):
-// categories in menu order, item names in each.
-inline constexpr u32 kBuyMenuCategories = 6;
-inline constexpr u32 kBuyMenuItems = 10;
-struct BuyMenuCategory {
-    grim::FixedString<32> name;  // "primary", "secondary", "utility", "equipment"
-    u32 count = 0;
-    grim::FixedString<32> items[kBuyMenuItems];
-};
-struct BuyMenu {
-    u32 count = 0;
-    BuyMenuCategory categories[kBuyMenuCategories];
-};
 // Reads defs/modes.gdf and defs/economy.gdf (sv_init does; again after fs changes).
 void sv_mode_load_definitions();
+// The buy menu of defs/modes.gdf (`mode sunder { buy_menu { ... } }`); sv_world_config passes it to the world.
 const BuyMenu& sv_buy_menu();
-bool sv_buy_menu_has(std::string_view item);
 // The mode cvar (mp_mode) and the Sunder rules: definitions, then the mp_* cvars a user changed.
 GameMode sv_mode_from_cvar();
 void sv_mode_apply_cvars(GameRules& rules);

@@ -216,6 +216,7 @@ GameWorldConfig sv_world_config() {
     cfg.items = &s.items;
     cfg.surfaces = &s.surfaces;
     cfg.materials = s.have_materials ? &s.materials : nullptr;
+    cfg.buy_menu = &sv_buy_menu();
     return cfg;
 }
 

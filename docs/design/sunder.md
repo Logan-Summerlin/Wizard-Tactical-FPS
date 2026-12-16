@@ -106,9 +106,14 @@ are not implemented (unlimited overtimes, no swap at the start); timeouts,
 pauses and abandons (sunder-rules.md 9) are not either.
 
 The **buy menu** is `modes.gdf`'s `buy_menu` block (category → item list),
-read by `sv_mode_load_definitions()` (`sv_buy_menu()`). The client draws it
-from its own copy of the file (every client host runs `sv_init`); a pure
-server makes both copies the same. Only what the menu lists can be bought.
+read by `sv_mode_load_definitions()` (`sv_buy_menu()`). `sv_world_config`
+passes it to the world (`GameWorldConfig::buy_menu`), which writes it to
+the `kCsBuyMenu` config strings while the mode is Sunder
+(`game/shared/buy_menu.h`: one string per category, the category name and
+the item ids, `"primary 12 7 9"`). The client draws the menu it decodes from
+those strings, so a remote client shows the server's menu, not its own
+`modes.gdf`. The server does not check `buy` against the menu: any item for
+sale on the player's side can be bought by name (9, known gaps).
 
 ## 3. Economy
 
@@ -170,6 +175,7 @@ the freeze time (`mp_buy_refund`). The client never predicts gold.
 |---|---|
 | `kCsMode` | `sunder` or `sandbox` |
 | `kCsModeState` | `sunder_hud_encode`: phase, round, scores, loss levels, the phase / live / buy / Rift end ticks, the site, planter and Seal channel (start tick, base, rate, total), max rounds, the match winner. Written when it changes; the client computes remaining time from the server tick. `sunder_hud_decode` rejects anything malformed (fuzzed: `sunder_hud_fuzz`). |
+| `kCsBuyMenu` .. `+5` | the buy menu, one category per string: `<category> <item id + 1> ...` (`buy_menu_write`); `buy_menu_decode` resolves the ids through `kCsItems` and rejects anything malformed (fuzzed: `sunder_hud_fuzz`). Empty outside Sunder. |
 | `kCsPlayers + slot` | `name\team\bot\kills\deaths\assists\gold\mvps\alive` |
 
 Mode events (`GameEventType::Mode`, `ModeEventKind`) drive sounds, banners,
@@ -201,7 +207,8 @@ with `kClcCommand`; the server runs them for the sender's slot.
 | `tests/unit/game/sunder_rules_test.cpp` | durations in ticks, round evaluation (same-tick rows of sunder-rules.md 5.1), MR12 / MR8 / overtime flow, income and the loss ladder, Seal checkpoint arithmetic, HUD encode / decode |
 | `tests/unit/spells/sunder_world_test.cpp` | a world with short timers: match start, kits, carrier, freeze; buying, selling, refusals; kill rewards, income, elimination; team and world kills; same-tick deaths; plant; Seal with checkpoint and Sigil, damage cancel; eruption; seed drop, lava return, pick-up; halftime; overtime; HUD and scoreboard strings; determinism; `reload_defs` |
 | Replay goldens `sunder_plant_eruption`, `sunder_seal`, `sunder_halftime_overtime` | the whole loop through recorded inputs, bit for bit (tests/golden/replay/README.md) |
-| `sunder_hud_fuzz` | the HUD string decoder |
+| `tests/unit/game/buy_menu_test.cpp`, `world_test.cpp` | the buy menu strings: write, decode, malformed strings refused; written only in Sunder |
+| `sunder_hud_fuzz` | the HUD string and buy menu decoders |
 
 By hand: `cfg/dev_sunder.cfg` (`+exec dev_sunder.cfg`, client or dedicated
 server) starts Sunder on `ashford_gb` with short timers (1 s plant, 3 s Seal,
@@ -232,5 +239,7 @@ with overtime on, overtimes repeat forever, as the rules say).
 * The HUD string holds tick numbers: past about 43 hours of one map it no
   longer fits its config string and `sunder_hud_encode` fails cleanly (the
   HUD keeps the last state).
+* `buy` is not checked against the buy menu: an item for sale that the menu
+  does not list can still be bought from the console.
 * The client's mouse position for the buy menu assumes window coordinates
   equal drawable pixels (not true on high-DPI macOS windows).

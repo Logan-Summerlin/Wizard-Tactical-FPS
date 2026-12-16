@@ -129,7 +129,8 @@ a client's last acknowledged serial; `hash()` covers the whole table.
 | 3 `kCsMode` | `"sandbox"` |
 | 4 `kCsMapTitle` | worldspawn `message` |
 | 5-8 | info_map_params: sky, fog (`"r g b start end"`), palette, round time |
-| 9-15 | reserved for modes |
+| 9 `kCsModeState` | game mode HUD state (Sunder: `sunder_hud_encode`) |
+| 10-15 `kCsBuyMenu` | the mode's buy menu, `<category> <item id + 1> ...` per category (`game/shared/buy_menu.h`; Sunder only, from `GameWorldConfig::buy_menu`) |
 | 16.. `kCsModels` (256) | model names; `model_index(name)` finds or adds (1-based, case-insensitive) |
 | 272.. `kCsSounds` (256) | sound names (`sound_index`) |
 | 528.. `kCsFx` (128) | effect names (`fx_index`) |

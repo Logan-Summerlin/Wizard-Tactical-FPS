@@ -46,6 +46,7 @@
 #include "engine/core/fixed_string.h"
 #include "engine/core/log.h"
 #include "engine/core/rng.h"
+#include "game/shared/buy_menu.h"
 #include "game/shared/config_strings.h"
 #include "game/shared/damage.h"
 #include "game/shared/entity.h"
@@ -315,6 +316,7 @@ struct GameWorldConfig {
     const ItemTable* items = nullptr;              // borrowed; nullptr: the world's built-in table
     const SurfaceTable* surfaces = nullptr;        // borrowed; nullptr: brush surfaces stay 0
     const grim::GdfDocument* materials = nullptr;  // parsed materials.gdf for brush surfaces
+    const BuyMenu* buy_menu = nullptr;             // borrowed; the kCsBuyMenu strings in Sunder (nullptr: none)
 };
 
 // ---- The world ----------------------------------------------------------------------------------
@@ -611,6 +613,7 @@ private:
     grim::FixedString<64> map_name_;
     ItemTable builtin_items_;
     const ItemTable* items_ = nullptr;
+    const BuyMenu* buy_menu_ = nullptr;
     bool loaded_ = false;
 
     // Simulation state.

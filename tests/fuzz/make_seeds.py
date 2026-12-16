@@ -197,6 +197,16 @@ def gen_sunder_hud(s: Seeds) -> None:
         s.put("sunder_hud", name, b"\x00" + text.encode())
     # Round-trip form (bit 7 set): bytes picked into a SunderState.
     s.put("sunder_hud", "state", bytes([0x80] + list(range(1, 64))))
+    # Buy menu text form (0x40): kCsBuyMenu lines, then kCsItems names 1, 2, ...
+    menus = {
+        "buy_menu": "primary 4 5\nsecondary 2 3\nequipment 1\n\n\n\ndagger\nhex_wand\nwarden_wand\n"
+                    "fireball_staff\nstormcaller_staff",
+        "buy_menu_bad": "primary 4 99\nwands x\n\n\n\n\ndagger",
+    }
+    for name, text in menus.items():
+        s.put("sunder_hud", name, b"\x40" + text.encode())
+    # Buy menu round-trip form (0xC0): bytes picked into a BuyMenu.
+    s.put("sunder_hud", "buy_menu_state", bytes([0xC0] + list(range(1, 48))))
 
 
 PROJECT_SNIPPETS = {

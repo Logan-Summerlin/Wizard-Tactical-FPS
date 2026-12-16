@@ -7,6 +7,10 @@
 //     1-9 then buy an item; 0 goes back, then closes; Esc or B closes;
 //   * the mouse: the cursor is free while the menu is open; click an entry.
 //
+// The menu is the server's: decoded from the kCsBuyMenu config strings of the
+// frame (game/shared/buy_menu.h), so a remote client shows what the server
+// sells, whatever its own modes.gdf says.
+//
 // Buying runs the console command `buy <item>`, so a purchase is the same
 // recorded player action whether it comes from the menu, a bind or the
 // console. The server validates it (gold, side, slots, zone, time); the
@@ -15,7 +19,7 @@
 #include "engine/core/string_util.h"
 #include "engine/render/draw2d.h"
 #include "game/client/cl_local.h"
-#include "game/server/sv_main.h"
+#include "game/shared/buy_menu.h"
 
 namespace game {
 
@@ -41,6 +45,7 @@ struct MenuState {
     Row rows[kMaxRows];
     u32 row_count = 0;
     bool open_requested = false;
+    BuyMenu menu;  // decoded from the frame's config strings (last draw)
 };
 
 MenuState& ms() {
@@ -87,16 +92,16 @@ u32 shown_price(const PlayerState& p, const ItemDef& def) {
     return def.cost;
 }
 
-void buy(const ItemDef& def) {
+void buy(std::string_view item) {
     char line[64];
-    grim::str_format(line, sizeof(line), "buy %s\n", def.name.c_str());
+    grim::str_format(line, sizeof(line), "buy %.*s\n", static_cast<int>(item.size()), item.data());
     grim::cbuf_add_text(line);
 }
 
 // Runs the entry that answers to number key `key` (0-9).
 void choose(i32 key) {
     MenuState& s = ms();
-    const BuyMenu& menu = sv_buy_menu();
+    const BuyMenu& menu = s.menu;
     if (key == 0) {
         if (s.category < 0) {
             buymenu_close();
@@ -110,10 +115,7 @@ void choose(i32 key) {
         return;
     }
     const BuyMenuCategory& cat = menu.categories[s.category];
-    if (key - 1 >= static_cast<i32>(cat.count)) return;
-    const ItemTable& items = sv_items();
-    const i32 id = items.find_id(cat.items[key - 1].view());
-    if (id >= 0) buy(items.at(static_cast<u32>(id)));
+    if (key - 1 < static_cast<i32>(cat.count)) buy(cat.items[key - 1].view());
 }
 
 void add_row(f32 x, f32 y, i32 key) {
@@ -216,8 +218,8 @@ void buymenu_mouse(f32 x, f32 y) {
 
 void buymenu_draw(const ClientFrame& frame, f32 ch, f32 scale) {
     MenuState& s = ms();
-    const bool can_buy =
-        frame.has_player && frame.player.alive && (frame.player.mode_flags & kModeCanBuy) && frame.items;
+    const bool can_buy = frame.has_player && frame.player.alive && (frame.player.mode_flags & kModeCanBuy) &&
+                         frame.items && frame.cs && buy_menu_decode(*frame.cs, &s.menu) && s.menu.count > 0;
     if (s.open_requested) {
         s.open_requested = false;
         if (can_buy) {
@@ -234,7 +236,8 @@ void buymenu_draw(const ClientFrame& frame, f32 ch, f32 scale) {
     }
     s.scale = scale > 0.0f ? scale : 1.0f;
     s.row_count = 0;
-    const BuyMenu& menu = sv_buy_menu();
+    const BuyMenu& menu = s.menu;
+    if (s.category >= static_cast<i32>(menu.count)) s.category = -1;
     const f32 x = 24.0f;
     const f32 rows = static_cast<f32>(s.category < 0 ? menu.count : menu.categories[s.category].count) + 3.0f;
     const f32 h = rows * kRowHeight + 20.0f;

@@ -24,7 +24,7 @@ the engine, the game protocol and the content tools (QA principles section 5).
 | `usercmd` | UserCmds + angles + delta bit stream | `game/shared/usercmd` (sanitize, set_angles, equality, hash), demo `usercmd_serialize`, UserCmd netfield deltas |
 | `demo` | .gdem file (optional body-hash fix-up), or ops to write | `game/shared/demo`: `DemoReader` on hostile files, `DemoWriter` -> `DemoReader` round trips, truncation, rewrite |
 | `itemdefs` | items.gdf text | `game/shared/items` and `spell_defs`: `ItemTable::load_gdf`, `SpellTable::load_gdf` with the MVP M2/M3 keys (draw, zoom, spread_zoomed, economy, objective slot); table invariants, deterministic reloads |
-| `sunder_hud` | the `kCsModeState` string, or bytes for a `SunderState` | `game/shared/sunder`: `sunder_hud_decode` on hostile config strings (ranges, Seal progress), encode -> decode round trips |
+| `sunder_hud` | the `kCsModeState` string, or bytes for a `SunderState`; the `kCsBuyMenu` and `kCsItems` strings, or bytes for a `BuyMenu` | `game/shared/sunder`: `sunder_hud_decode` on hostile config strings (ranges, Seal progress), encode -> decode round trips; `game/shared/buy_menu`: `buy_menu_decode` (limits, names resolved through `kCsItems`), write -> decode round trips |
 | `gtex` (client) | .gtex image | `engine/render/texture_codec`: `gtex_parse`, BC decoding, mip generation |
 | `image` (client) | PNG/TGA/BMP/... | `image_decode_rgba8` (our wrapper around stb_image) |
 | `sound` (client) | WAV/FLAC/MP3/Ogg | `engine/audio` `sound_load_memory` (miniaudio decoders behind our validation) |
