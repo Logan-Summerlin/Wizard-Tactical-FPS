@@ -1,5 +1,6 @@
 // GameWorld: life cycle, inputs, the tick, names, entities, events, state
 // hashing and replication helpers (docs/design/game.md 5).
+#include <cmath>
 #include <cstddef>
 #include <cstring>
 
@@ -9,6 +10,7 @@
 #include "engine/core/string_util.h"
 #include "engine/fs/fs.h"
 #include "game/server/gw_internal.h"
+#include "game/shared/demo.h"
 #include "game/shared/world_collision.h"
 
 namespace game {
@@ -284,6 +286,37 @@ bool GameWorld::player_action(u32 slot, PlayerAction action, u16 arg) {
     for (u32 i = 0; i < game_system_count(); ++i) {
         const GameSystem& s = game_system(i);
         if (s.on_player_action) s.on_player_action(*this, h, action, arg, s.user);
+    }
+    return true;
+}
+
+bool GameWorld::set_player_pose(u32 slot, u8 parts, Vec3 origin, Angles angles) {
+    PlayerComponent* p = player(slot);
+    if (!p || !p->alive || !rules_.cheats || parts == 0 || (parts & ~kPoseAll) != 0) return false;
+    const f32 values[6] = {origin.x, origin.y, origin.z, angles.pitch, angles.yaw, angles.roll};
+    for (const f32 v : values) {
+        if (!std::isfinite(v)) return false;
+    }
+    note_input();
+    if (recorder_) recorder_->on_set_pose(slot, parts, origin, angles);
+    EntityCore& e = entities_.at(player_entity_index(slot));
+    if (parts & kPoseOrigin) {
+        // Like a spawn at `origin`, keeping the crouch (pmove categorises the ground next tick).
+        const u32 ducked = p->pm.flags & static_cast<u32>(kPmDucked);
+        PmoveState st = pmove_spawn_state(origin);
+        st.flags = (st.flags & ~static_cast<u32>(kPmOnGround)) | ducked |
+                   (p->pm.flags & static_cast<u32>(kPmJumpHeld | kPmDuckHeld));
+        if (ducked) st.view_offset = kEyeOffsetDuck;
+        p->pm = st;
+        e.origin = p->pm.origin;
+        e.velocity = Vec3();
+        e.flags |= kEntTeleported;  // clients snap instead of interpolating
+    }
+    if (parts & kPoseAngles) {
+        p->forced_angles = angles;
+        ++p->forced_angles_seq;
+        usercmd_set_angles(p->last_cmd, angles);
+        e.angles = Angles(0.0f, angles.yaw, 0.0f);
     }
     return true;
 }

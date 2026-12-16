@@ -127,6 +127,76 @@ void cmd_bot_kick(const grim::CmdArgs& args) {
     sv_remove_player(static_cast<u32>(slot));
 }
 
+// The bot of the console argument, else -1 (with a warning naming the command).
+i32 resolve_bot(const char* cmd, const char* arg) {
+    const i32 slot = resolve_player(arg, false);
+    if (slot < 0 || !sv_bot(static_cast<u32>(slot))) {
+        grim::log_warn("%s: no bot '%s'", cmd, arg);
+        return -1;
+    }
+    return slot;
+}
+
+// Where bot_goto sends a bot (feet position): a Nexus by its site letter, the planted Rift, or "x y z".
+bool goto_target(const GameWorld& w, const grim::CmdArgs& args, Vec3* out) {
+    const char* site = args.argv(2);
+    if (args.argc() >= 5) {
+        return grim::parse_f32(args.argv(2), &out->x) && grim::parse_f32(args.argv(3), &out->y) &&
+               grim::parse_f32(args.argv(4), &out->z);
+    }
+    for (u32 i = 0; i < w.entities().high_water(); ++i) {
+        const TriggerComponent* t = w.triggers().get(i);
+        const bool nexus = t && t->kind == TriggerKind::Nexus && grim::str_iequal(std::string_view(&t->site, 1), site);
+        const EntityCore& e = w.entities().at(i);
+        const bool rift = grim::str_iequal(site, "rift") && e.type == EntityType::RiftSeed &&
+                          grim::str_iequal(e.classname, "rift_planted");
+        if (!nexus && !rift) continue;
+        const grim::Bounds b = e.abs_bounds();
+        *out = rift ? e.origin : Vec3((b.mins.x + b.maxs.x) * 0.5f, (b.mins.y + b.maxs.y) * 0.5f, b.mins.z);
+        return true;
+    }
+    return false;
+}
+
+void cmd_bot_goto(const grim::CmdArgs& args) {
+    GameWorld* w = sv_world();
+    if (!w || (args.argc() != 3 && args.argc() != 5)) {
+        grim::log_info("usage: bot_goto <bot> <site letter|rift|x y z>   (runs straight there; no path finding)");
+        return;
+    }
+    const i32 slot = resolve_bot("bot_goto", args.argv(1));
+    if (slot < 0) return;
+    Vec3 target;
+    if (!goto_target(*w, args, &target)) {
+        grim::log_warn("bot_goto: no site '%s' on this map (a Nexus letter, rift once planted, or x y z)",
+                       args.argv(2));
+        return;
+    }
+    char name[32];
+    grim::str_format(name, sizeof(name), "goto %s", args.argc() == 3 ? args.argv(2) : "point");
+    sv_bot(static_cast<u32>(slot))->set_goto(target, name);
+    grim::log_info("bot_goto: %s -> %.0f %.0f %.0f", w->player(static_cast<u32>(slot))->name.c_str(),
+                   static_cast<double>(target.x), static_cast<double>(target.y), static_cast<double>(target.z));
+}
+
+void cmd_bot_use(const grim::CmdArgs& args) {
+    if (!sv_world() || args.argc() < 2) {
+        grim::log_info("usage: bot_use <bot> [1|0]   (holds use, standing still: plant / Seal; no value toggles)");
+        return;
+    }
+    const i32 slot = resolve_bot("bot_use", args.argv(1));
+    if (slot < 0) return;
+    BotBrain* bot = sv_bot(static_cast<u32>(slot));
+    bool on = !bot->use();
+    if (args.argc() >= 3 && !grim::parse_bool(args.argv(2), &on)) {
+        grim::log_info("bot_use: '%s' is not 1 or 0", args.argv(2));
+        return;
+    }
+    bot->set_use(on);
+    grim::log_info("bot_use: %s %s use", sv_world()->player(static_cast<u32>(slot))->name.c_str(),
+                   on ? "holds" : "releases");
+}
+
 void cmd_record(const grim::CmdArgs& args) {
     if (args.argc() < 2) {
         grim::log_info("usage: record <name>   (writes <userdir>/demos/<name>.gdem; restarts the map)");
@@ -264,6 +334,13 @@ grim::ConCommand g_status("status", cmd_status, "Prints the map, tick time and p
 grim::ConCommand g_bot_add("bot_add", cmd_bot_add,
                            "Adds a bot: bot_add [name] [idle|wander|<route>] [none|covenant|wardens]");
 grim::ConCommand g_bot_kick("bot_kick", cmd_bot_kick, "Removes bots: bot_kick <name|slot|all>");
+grim::ConCommand g_bot_goto("bot_goto", cmd_bot_goto,
+                            "Sends a bot straight to a Nexus, the planted Rift or a point (cheat): bot_goto <bot> "
+                            "<A|B|rift|x y z>",
+                            grim::CMD_CHEAT);
+grim::ConCommand g_bot_use("bot_use", cmd_bot_use,
+                           "Makes a bot hold use, standing still: plant or Seal (cheat): bot_use <bot> [1|0]",
+                           grim::CMD_CHEAT);
 grim::ConCommand g_record("record", cmd_record, "Records a demo: record <name> (restarts the map)");
 grim::ConCommand g_stop("stop", cmd_stop, "Stops recording");
 grim::ConCommand g_playdemo(

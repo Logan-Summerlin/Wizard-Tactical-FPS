@@ -3,9 +3,11 @@
 // replication structs and extension hooks.
 #include <doctest.h>
 
+#include <cmath>
 #include <cstring>
 
 #include "game/server/game_system.h"
+#include "game/shared/demo.h"
 #include "game_test_util.h"
 
 using namespace game;
@@ -423,6 +425,45 @@ struct HookLog {
 HookLog g_log;
 
 }  // namespace
+
+TEST_CASE("world: setpos and setang (cheats) move and turn a living player") {
+    const SandboxMap m = build_sandbox();
+    auto w = gtest::make_world(m.bytes);
+    REQUIRE(w->add_player("p", kTeamCovenant, false) == 0);
+    w->run_tick();
+    PlayerComponent* p = w->player(0);
+    const Vec3 spawn = p->pm.origin;
+    const Vec3 up = spawn + Vec3(0.0f, 0.0f, 48.0f);
+    CHECK_FALSE(w->set_player_pose(0, kPoseOrigin, up, grim::Angles()));  // no cheats
+    GameRules rules = w->rules();
+    rules.cheats = 1;
+    w->set_rules(rules);
+    CHECK_FALSE(w->set_player_pose(3, kPoseOrigin, up, grim::Angles()));  // no such player
+    CHECK_FALSE(w->set_player_pose(0, 0, up, grim::Angles()));            // nothing to set
+    CHECK_FALSE(w->set_player_pose(0, 0x80, up, grim::Angles()));
+    CHECK_FALSE(w->set_player_pose(0, kPoseOrigin, Vec3(std::nanf(""), 0.0f, 0.0f), grim::Angles()));
+    CHECK(p->pm.origin == spawn);
+
+    const u32 seq = p->forced_angles_seq;
+    REQUIRE(w->set_player_pose(0, kPoseOrigin, up, grim::Angles(10.0f, 20.0f, 0.0f)));
+    CHECK(p->pm.origin == up);
+    CHECK(p->pm.velocity == Vec3());
+    CHECK(p->forced_angles_seq == seq);  // origin only
+    CHECK(w->entity(w->player_handle(0))->origin == up);
+    for (u32 t = 0; t < 64; ++t) w->run_tick();
+    CHECK(p->pm.origin.x == spawn.x);  // it falls back to the floor, straight down
+    CHECK(p->pm.origin.y == spawn.y);
+    CHECK(p->pm.origin.z == doctest::Approx(spawn.z).epsilon(0.001));
+
+    REQUIRE(w->set_player_pose(0, kPoseAngles, Vec3(), grim::Angles(-20.0f, 135.0f, 0.0f)));
+    CHECK(p->forced_angles_seq == seq + 1);
+    CHECK(p->forced_angles.pitch == -20.0f);
+    CHECK(p->forced_angles.yaw == 135.0f);
+    CHECK(p->pm.origin.x == spawn.x);  // angles only
+
+    REQUIRE(w->kill_player(0));
+    CHECK_FALSE(w->set_player_pose(0, kPoseAll, up, grim::Angles()));  // dead
+}
 
 TEST_CASE("world: GameSystem hooks run in order with deterministic registration") {
     g_log = HookLog{};

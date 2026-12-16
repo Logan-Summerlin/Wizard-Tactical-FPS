@@ -25,6 +25,13 @@
 //           strafe for air_wishcap < accelerate x wish speed / 64), jumps on
 //           the first grounded tick, and runs (no hops) toward `run`/`walk`
 //           points, through tight spots, and for 3 s after getting stuck.
+//   Goto    (bot_goto, a cheat for testing in the client) a one-point route:
+//           runs straight to a position (no path finding: walls stop it) and
+//           settles on it.
+//
+// Independently of the behaviour, set_use(true) (bot_use) makes the bot stand
+// still holding +use, with the Rift Seed in hand when it carries it: it
+// plants on a Nexus or Seals a planted Rift (Sunder) until set_use(false).
 #pragma once
 
 #include "engine/core/rng.h"
@@ -66,6 +73,11 @@ public:
     void set_wander(u64 seed);
     // Copies the route. Returns false for an empty route.
     bool set_route(const Route& route);
+    // A route of one `run precise` point at `target` (feet position) named `name`.
+    void set_goto(Vec3 target, std::string_view name);
+    // Hold +use, standing still (see above).
+    void set_use(bool on) { use_ = on; }
+    bool use() const { return use_; }
     BotBehavior behavior() const { return behavior_; }
     // Route bot looking for a route point in sight (wandering meanwhile).
     bool joining() const { return joining_; }
@@ -86,6 +98,7 @@ private:
     i32 join_waypoint(const GameWorld& world, const PlayerComponent& p) const;
     UserCmd think_route(const GameWorld& world, u32 slot, const PlayerComponent& p);
     UserCmd think_wander(const GameWorld& world, u32 slot, const PlayerComponent& p);
+    UserCmd think_use(const GameWorld& world, const PlayerComponent& p);
     UserCmd base_cmd(const GameWorld& world, f32 pitch, f32 yaw);
     void track(const PlayerComponent& p);
 
@@ -98,6 +111,8 @@ private:
     bool from_previous_ = false;  // heading to waypoint_ from waypoint_ - 1 (enables the overshoot test)
     u32 join_check_tick_ = 0;
     bool finished_ = false;
+    bool use_ = false;              // bot_use: hold +use
+    bool restart_windows_ = false;  // restart(): the progress windows start at the next think's tick
     bool jump_was_held_ = false;
     bool want_jump_ = false;
     u32 command_number_ = 0;

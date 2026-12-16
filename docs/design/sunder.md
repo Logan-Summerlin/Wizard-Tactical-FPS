@@ -203,6 +203,19 @@ with `kClcCommand`; the server runs them for the sender's slot.
 | Replay goldens `sunder_plant_eruption`, `sunder_seal`, `sunder_halftime_overtime` | the whole loop through recorded inputs, bit for bit (tests/golden/replay/README.md) |
 | `sunder_hud_fuzz` | the HUD string decoder |
 
+By hand: `cfg/dev_sunder.cfg` (`+exec dev_sunder.cfg`, client or dedicated
+server) starts Sunder on `ashford_gb` with short timers (1 s plant, 3 s Seal,
+12 s to the eruption, MR2), cheats on and two idle bots, Ash (Covenant, who
+gets the seed) and Ember (Wardens). The cheats `setpos`, `setang`, `bot_goto`
+and `bot_use` ([game.md](game.md) 12.2) drive them; checked on the
+dedicated server:
+
+```text
+setpos -1000 1300 40 Ash; bot_goto Ash A; bot_use Ash 1     -> sunder: the Rift Seed is planted at Nexus A
+bot_use Ash 0; setpos -1000 1250 40 Ember; bot_goto Ember rift; bot_use Ember 1
+                                                            -> sunder: round 1 to the wardens (seal)
+```
+
 A full MR12 match with ten wander bots runs to the end on the dedicated
 server: `spellstrike_ds -nonet -fast -ticks 240000 +mp_mode sunder
 +mp_overtime_enable 0 +map ashford_gb +bot_add ...` (wander bots never

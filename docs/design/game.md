@@ -449,12 +449,14 @@ map (name, checksum), the simulation version, tick rate, RNG seed, the
 MoveVars and GameRules field bits, the item table hash and the players at
 tick 0; the body holds per tick the commands each player executed (in
 execution order), players joining and leaving, settings and cheat changes,
-console kills and target firings, and the world state hash after the tick;
+console kills, target firings, player actions and `setpos` / `setang`, and
+the world state hash after the tick;
 a trailer holds the tick count, the final hash and a checksum of the whole
 file. All values are little-endian; the byte layout is documented at the
 top of `demo.h` (opcodes 0x01 Tick, 0x02 Cmd, 0x03 AddPlayer, 0x04
 RemovePlayer, 0x05 MoveVars, 0x06 Rules, 0x07 Cheats, 0x08 TickEnd, 0x09
-KillPlayer, 0x0A FireTargets, 0xFF End). The reader treats files as hostile
+KillPlayer, 0x0A FireTargets, 0x0B PlayerAction, 0x0C SetPose, 0xFF End).
+The reader treats files as hostile
 (every length, slot and count bounds-checked; unknown opcodes, version or
 tick rate mismatches are clear errors; a truncated demo plays up to its last
 complete tick).
@@ -585,11 +587,14 @@ Movement cvars (`sv_gravity`, `sv_maxspeed`, ...) belong to pmove
 | `status` | map, tick, timing, players |
 | `bot_add [name] [idle\|wander\|<route>] [none\|covenant\|wardens]` | add a bot (route `""` = the map's first route) |
 | `bot_kick <name\|slot\|all>` | remove bots |
+| `bot_goto <bot> <A\|B\|rift\|x y z>` | cheat: the bot runs straight to a Nexus, the planted Rift or a point (feet position) and stays there; no path finding (walls stop it: `setpos <x y z> <bot>` first) |
+| `bot_use <bot> [1\|0]` | cheat: the bot holds use standing still, with the Rift Seed in hand when it carries it: plants on a Nexus, Seals a planted Rift (no value toggles) |
 | `record <name>` / `stop` | record a demo (restarts the map) / finish it |
 | `playdemo <name>` | dedicated server: re-simulate and verify a demo; game client: play it ([client.md](client.md)) |
 | `demo_verify <name>` | re-simulate and verify a demo (every build) |
 | `demo_bot <map> <route> <seconds> <name>` | map + one route bot + record + run + verify, back to back |
 | `noclip [player]`, `god [player]` | cheats (`sv_cheats 1`) |
+| `setpos <x> <y> <z> [player]`, `setang <pitch> <yaw> <roll> [player]` | cheat: move a living player (velocity cleared, no telefrag) or turn its view; recorded (`GameWorld::set_player_pose`, demo op SetPose); a remote client's own player through the server |
 | `kill [player]` | suicide (recorded) |
 | `give <item> [player]` | cheat: adds an item by name or display name (recorded player action) |
 | `drop [player]` | drops the held focus, wand or Rift Seed (recorded) |

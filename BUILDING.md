@@ -124,7 +124,8 @@ Maps: `gb_box`, `ashford_gb`, `lab_movement`, `spike_d`. Keys (default.cfg):
 WASD, SPACE jump, CTRL crouch, SHIFT walk, MOUSE1 cast, MOUSE2 alt cast, R
 recharge, 1–5 items, Q last item, ` console. Useful console commands:
 `bot_add [name] [idle|wander|<route>] [covenant|wardens]`, `sv_cheats 1` then
-`noclip`, `god`, `freecam`, `setviewpos`; `net_graph 3`, `cl_showspeed 1`;
+`noclip`, `god`, `freecam`, `setviewpos`, `setpos`, `setang`, `bot_goto`,
+`bot_use`; `net_graph 3`, `cl_showspeed 1`;
 `record <name>` / `stop`, `playdemo <name>`, `timedemo bhop_ashford_gb`
 (writes `benchmarks/timedemo_<name>.json` in the user directory). Client
 options: `-width N -height N`, `-windowed`, `-nosound`, `-userdir <dir>`,

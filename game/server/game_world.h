@@ -302,6 +302,7 @@ public:
     virtual void on_kill_player(u32 slot) = 0;
     virtual void on_fire_targets(std::string_view targetname) = 0;
     virtual void on_player_action(u32 slot, PlayerAction action, u16 arg) = 0;
+    virtual void on_set_pose(u32 slot, u8 parts, Vec3 origin, Angles angles) = 0;
     virtual void on_tick_end(u32 tick, u64 state_hash) = 0;
 };
 
@@ -368,6 +369,13 @@ public:
     // rest by the GameSystems (on_player_action). Returns false when refused
     // by the world (no such player, not alive, no cheats, unknown action).
     bool player_action(u32 slot, PlayerAction action, u16 arg);
+    // "setpos" / "setang" (cheats only; recorded as demo op SetPose): moves a
+    // living player to `origin` (kPoseOrigin: velocity cleared, no telefrag,
+    // no drop to the floor) and/or turns its view to `angles` (kPoseAngles:
+    // the forced angles the client adopts, like a spawn). `parts` is
+    // DemoPoseParts. False when refused (no cheats, no such player, dead,
+    // non-finite values, no parts).
+    bool set_player_pose(u32 slot, u8 parts, Vec3 origin, Angles angles);
 
     // Simulates one 64 Hz tick (see the order above). Never allocates.
     void run_tick();

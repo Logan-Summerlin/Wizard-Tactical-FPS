@@ -97,7 +97,7 @@ UserCmd random_usercmd(grim::Rng& rng) {
 // Writes one random op through `w` and returns what the reader must return.
 DemoOp write_random_op(grim::Rng& rng, DemoWriter& w) {
     DemoOp op;
-    switch (rng.next_below(11)) {
+    switch (rng.next_below(12)) {
         case 0:
             op.type = DemoOpType::Tick;
             op.tick = rng.next_u32();
@@ -168,6 +168,14 @@ DemoOp write_random_op(grim::Rng& rng, DemoWriter& w) {
             op.arg = static_cast<u16>(rng.next_u32());
             w.player_action(op.slot, op.action, op.arg);
             break;
+        case 10:
+            op.type = DemoOpType::SetPose;
+            op.slot = static_cast<u8>(rng.next_below(kMaxPlayers));
+            op.pose_parts = static_cast<u8>(1 + rng.next_below(kPoseAll));
+            op.origin = grim::Vec3(finite_f32(rng), finite_f32(rng), finite_f32(rng));
+            op.angles = grim::Angles(finite_f32(rng), finite_f32(rng), finite_f32(rng));
+            w.set_pose(op.slot, op.pose_parts, op.origin, op.angles);
+            break;
         default:
             op.type = DemoOpType::TickEnd;
             op.hash = rng.next_u64();
@@ -191,6 +199,9 @@ bool same_op(const DemoOp& a, const DemoOp& b) {
         case DemoOpType::Cheats: return a.slot == b.slot && a.cheats == b.cheats;
         case DemoOpType::FireTargets: return a.name.view() == b.name.view();
         case DemoOpType::PlayerAction: return a.slot == b.slot && a.action == b.action && a.arg == b.arg;
+        case DemoOpType::SetPose:
+            return a.slot == b.slot && a.pose_parts == b.pose_parts && grim::bit_equal(a.origin, b.origin) &&
+                   grim::bit_equal(a.angles, b.angles);
         case DemoOpType::TickEnd: return a.hash == b.hash;
         default: return false;
     }
