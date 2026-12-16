@@ -133,3 +133,18 @@ TEST_CASE("bot team: enemies between the sites make the Wardens rotate to the ne
     CHECK(sim.director.plan(kTeamWardens).rotate_to == 'A');
     CHECK_FALSE(to_b);
 }
+
+TEST_CASE("bot team: the Covenant executes no earlier than it can have staged behind a timed gate") {
+    const std::vector<u8> map = btest::gated_map();
+    for (const u64 seed : {1u, 2u, 3u, 4u}) {
+        BotSim sim(btest::short_rules(), true, seed, false, &map);
+        sim.add("c", kTeamCovenant);
+        sim.add("w", kTeamWardens);
+        REQUIRE(sim.until(MatchPhase::Live, 64 * 30));
+        const TeamPlan& p = sim.director.plan(kTeamCovenant);
+        const BotSite* site = sim.director.annotations().site(p.site);
+        REQUIRE(site);
+        CAPTURE(seed);
+        CHECK(p.execute_tick >= sim.w->tick() + seconds_to_ticks(site->stage_seconds + 4.0f) - 2u);
+    }
+}

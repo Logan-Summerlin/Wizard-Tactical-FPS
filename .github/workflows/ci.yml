@@ -16,8 +16,9 @@
 #     soak (Xvfb + Mesa llvmpipe)
 #   - nightly-tsan: ThreadSanitizer tests, spike_netsim and the dedicated
 #     server with live bots
-#   - nightly-bots: 20 headless MR12 matches of ten Sunder bots and 10
-#     Hard-vs-Easy matches (bot_matches.py, MVP_PLAN 5.5; docs/design/bots.md 8)
+#   - nightly-bots: 20 headless MR12 matches of ten Sunder bots on ashford_keep
+#     and 10 Hard-vs-Easy matches on ashford_gb (bot_matches.py, MVP_PLAN 5.5;
+#     docs/design/bots.md 8)
 #   - nightly-coverage, nightly-fuzz (10 min per target), nightly-bench
 #     (informational: timings on shared runners are not gates)
 # LLVM 18 (clang, clang-tidy, clang-format, compiler-rt, llvm-cov) is
@@ -410,14 +411,19 @@ jobs:
       - name: Bot matches (failure and balance checks)
         run: |
           python3 tools/ci/bot_matches.py --build build/linux-server --base build/linux-server/base \
-            --matches 20 --skill-matches 10 --demos 2 --check-balance -j 4 \
+            --map ashford_keep --matches 20 --demos 2 --check-balance -j 4 \
             --json build/bot_matches.json --keep-logs build/bot_matches_logs
+          # The skill check on the gray box (ashford_keep's skill gap is open: docs/design/bots.md 8).
+          python3 tools/ci/bot_matches.py --build build/linux-server --base build/linux-server/base \
+            --map ashford_gb --matches 0 --skill-matches 10 --check-balance -j 4 \
+            --json build/bot_matches_skill.json --keep-logs build/bot_matches_logs/skill
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: nightly-bots
           path: |
             build/bot_matches.json
+            build/bot_matches_skill.json
             build/bot_matches_logs
           retention-days: 14
 

@@ -44,9 +44,12 @@ struct BotSite {
     u32 hold_count = 0;
     BotPoint retake[kMaxSitePoints];  // where Wardens gather to retake
     u32 retake_count = 0;
+    BotPoint guard[kMaxSitePoints];  // Covenant post-plant positions (cover hints with team covenant)
+    u32 guard_count = 0;
     Vec3 stage;         // where the Covenant waits before an execute: on its path to the site, kStageBack short of it
     Vec3 warden_entry;  // where Wardens come onto the site: on their path, kEntryBack short of it
     f32 path_from_spawn[kTeamCount] = {};  // walking distance from each team's spawn centre (-1: none)
+    f32 stage_seconds = 0.0f;              // from the Covenant spawn centre to `stage` at a run, waiting at timed gates
 };
 
 class BotAnnotations {

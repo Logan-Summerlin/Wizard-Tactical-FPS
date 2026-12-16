@@ -3,6 +3,7 @@
 #include "game/server/bot_annotations.h"
 
 #include "engine/core/log.h"
+#include "game/server/map_rules.h"
 #include "game/shared/pmove.h"
 
 namespace game {
@@ -13,6 +14,7 @@ constexpr Vec3 kSnapExtents{96.0f, 96.0f, 128.0f};
 constexpr f32 kHoldMin = 384.0f;  // derived holds: this far from the site centre ...
 constexpr f32 kHoldMax = 768.0f;  // ... at most this far
 constexpr u32 kHoldDirections = 16;
+constexpr u32 kMaxRouteCorners = 64;  // corners of a spawn-to-stage route
 
 bool snap(const grim::NavMesh& nav, Vec3 p, Vec3* out) { return nav.find_nearest(p, kSnapExtents, out); }
 
@@ -41,6 +43,18 @@ Vec3 point_short_of(const grim::NavMesh& nav, Vec3 from, Vec3 site, f32 back) {
         left -= seg;
     }
     return corners[path.count - 1];
+}
+
+// Seconds from the Covenant spawn centre to `stage` at a run after the freeze time, waiting at the
+// timed gates on the way (the map rules' route timing); 0 when there is no path.
+f32 stage_seconds(const GameWorld& w, Vec3 spawn, Vec3 stage) {
+    Vec3 corners[kMaxRouteCorners];
+    const grim::NavPath path = w.nav().find_path(spawn, stage, grim::Span<Vec3>(corners, kMaxRouteCorners));
+    if (path.count < 2) return 0.0f;
+    const MapRuleLimits lim;
+    MapGate gates[kMaxMapGates];
+    const u32 gate_count = map_rule_gates(w, lim, gates, kMaxMapGates);
+    return map_route_seconds(corners, path.count, gates, gate_count, lim.run_speed);
 }
 
 }  // namespace
@@ -108,7 +122,11 @@ void BotAnnotations::add_hint(BotSite& s, NavHintKind kind, const BotPoint& p) {
     switch (kind) {
         case NavHintKind::PlantSpot: push_point(s.plant, &s.plant_count, kMaxSitePoints, p); break;
         case NavHintKind::Cover:
-            if (p.team != kTeamCovenant) push_point(s.hold, &s.hold_count, kMaxSitePoints, p);
+            if (p.team == kTeamCovenant) {
+                push_point(s.guard, &s.guard_count, kMaxSitePoints, p);
+            } else {
+                push_point(s.hold, &s.hold_count, kMaxSitePoints, p);
+            }
             break;
         case NavHintKind::RetakePath: push_point(s.retake, &s.retake_count, kMaxSitePoints, p); break;
         default: break;
@@ -159,6 +177,7 @@ void BotAnnotations::derive(const GameWorld& w) {
         s.stage = point_short_of(nav, spawn_[kTeamCovenant], s.center, kStageBack);
         s.warden_entry = point_short_of(nav, spawn_[kTeamWardens], s.center, kEntryBack);
         for (u32 t = kTeamCovenant; t < kTeamCount; ++t) s.path_from_spawn[t] = nav.path_length(spawn_[t], s.center);
+        s.stage_seconds = stage_seconds(w, spawn_[kTeamCovenant], s.stage);
     }
     if (site_count_ == 2) {
         const Vec3 m = (sites_[0].center + sites_[1].center) * 0.5f;

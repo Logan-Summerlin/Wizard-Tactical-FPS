@@ -33,6 +33,11 @@ enum class BotGoal : u8 {
 };
 const char* bot_goal_name(BotGoal goal);
 
+// The way `dir` (2D) a bot walks when a wall stands within a short step of it: along the wall
+// at the same length, instead of into it (pmove would slide, slowly, along it; a bot pressed into
+// the edge of a doorway never got through). `dir` unchanged when nothing is in the way. Exposed for tests.
+Vec3 bot_slide_along_walls(const GameWorld& w, const PlayerComponent& p, Vec3 dir);
+
 class SunderBot {
 public:
     static constexpr u32 kMaxCorners = 32;

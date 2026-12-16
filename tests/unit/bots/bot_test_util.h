@@ -16,6 +16,8 @@
 
 #include <doctest.h>
 
+#include <cstdio>
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <vector>
@@ -47,6 +49,35 @@ inline constexpr f32 kWallHalf = 64.0f;  // the middle wall: x -64..64, y -256..
 inline const Vec3 kNexusA(800.0f, 500.0f, 0.0f);
 inline const Vec3 kNexusB(800.0f, -500.0f, 0.0f);
 inline constexpr f32 kNexusHalf = 192.0f;
+
+// A file's bytes (false when missing or empty).
+inline bool read_bytes(const std::string& path, std::vector<u8>* out) {
+    std::FILE* f = std::fopen(path.c_str(), "rb");
+    if (!f) return false;
+    u8 buf[65536];
+    for (size_t n; (n = std::fread(buf, 1, sizeof(buf), f)) > 0;) out->insert(out->end(), buf, buf + n);
+    std::fclose(f);
+    return !out->empty();
+}
+
+// <base>/maps/<map>.gbsp of a compiled content tree: $GRIM_MAP_RULES_BASE, else build/<preset>/base
+// of the usual presets ("" when none). Tests of the shipped map skip without one, unless
+// $GRIM_MAP_RULES_REQUIRED is set (CI's content job): then they fail.
+inline std::string find_compiled_map(const char* map) {
+    std::vector<std::string> bases;
+    if (const char* env = std::getenv("GRIM_MAP_RULES_BASE")) bases.emplace_back(env);
+    for (const char* preset : {"linux-gcc", "linux-clang", "linux-server", "dev", "linux-release", "bsp"}) {
+        bases.push_back(grim_test::source_path("build/") + preset + "/base");
+    }
+    for (const std::string& base : bases) {
+        const std::string path = base + "/maps/" + map + ".gbsp";
+        if (std::FILE* f = std::fopen(path.c_str(), "rb")) {
+            std::fclose(f);
+            return path;
+        }
+    }
+    return std::string();
+}
 
 inline std::vector<u8> build_map_bytes(bool dummy, const std::string& extra_entities) {
     MapBuilder b;
@@ -95,6 +126,63 @@ inline std::vector<u8> build_map(bool dummy = true, const std::string& extra_ent
     return grimc::gbsp_with_lump(bytes, grim::gbsp::kLumpNavMesh, r.lump);
 }
 
+inline constexpr f32 kGateDelay = 5.0f;
+inline constexpr f32 kGateSpeed = 144.0f;  // 72 units up in 0.5 s
+
+// The bots' test map with a timed portcullis in the spawn door (x = -1200; open_delay 5 s) and
+// hints (a plant spot, holds, a Covenant post-plant spot and a retake per site, a choke, a sniper spot).
+inline std::vector<u8> gated_map() {
+    MapBuilder b;
+    b.room(Vec3(-2048, -1024, 0), Vec3(2048, 1024, 384));
+    b.world_box(Vec3(kPartitionX - 32, -1024, 0), Vec3(kPartitionX + 32, -kDoorHalf, 384));
+    b.world_box(Vec3(kPartitionX - 32, kDoorHalf, 0), Vec3(kPartitionX + 32, 1024, 384));
+    const u32 gate = b.model_box(Vec3(kPartitionX - 8, -kDoorHalf, 0), Vec3(kPartitionX + 8, kDoorHalf, 160));
+    const u32 cov_zone = b.model_box(Vec3(-2048, -1024, 0), Vec3(-1500, 1024, 128), grim::gbsp::kContentsBuyZone);
+    const u32 war_zone = b.model_box(Vec3(1500, -1024, 0), Vec3(2048, 1024, 128), grim::gbsp::kContentsBuyZone);
+    const Vec3 h(kNexusHalf, kNexusHalf, 0.0f);
+    const u32 nexus_a = b.model_box(kNexusA - h, kNexusA + h + Vec3(0, 0, 128), grim::gbsp::kContentsNexus);
+    const u32 nexus_b = b.model_box(kNexusB - h, kNexusB + h + Vec3(0, 0, 128), grim::gbsp::kContentsNexus);
+    const auto kv = MapBuilder::kv;
+    b.entity(kv("classname", "func_portcullis") + kv("model", "*" + std::to_string(gate)) + kv("open_delay", "5") +
+             kv("speed", "144") + kv("lip", "8"));
+    b.entity(kv("classname", "func_buyzone") + kv("model", "*" + std::to_string(cov_zone)) + kv("team", "1"));
+    b.entity(kv("classname", "func_buyzone") + kv("model", "*" + std::to_string(war_zone)) + kv("team", "2"));
+    b.entity(kv("classname", "func_nexus") + kv("model", "*" + std::to_string(nexus_a)) + kv("site", "A"));
+    b.entity(kv("classname", "func_nexus") + kv("model", "*" + std::to_string(nexus_b)) + kv("site", "B"));
+    for (int i = 0; i < 5; ++i) {
+        const f32 y = -400.0f + 200.0f * static_cast<f32>(i);
+        b.entity(kv("classname", "info_player_covenant") + kv("origin", MapBuilder::vec(Vec3(-1800, y, 40))) +
+                 kv("angle", "0"));
+        b.entity(kv("classname", "info_player_warden") + kv("origin", MapBuilder::vec(Vec3(1800, y, 40))) +
+                 kv("angle", "180"));
+    }
+    // Hints: a plant spot per site, holds, a Covenant post-plant spot, retakes, a choke, a sniper spot.
+    const auto hint = [&](int kind, int team, Vec3 at) {
+        b.entity(kv("classname", "info_nav_hint") + kv("origin", MapBuilder::vec(at)) +
+                 kv("hint", std::to_string(kind)) + kv("team", std::to_string(team)));
+    };
+    for (const Vec3 site : {kNexusA, kNexusB}) {
+        hint(3, 0, site + Vec3(0, 0, 8));
+        hint(0, 2, site + Vec3(300, 120, 8));
+        hint(0, 2, site + Vec3(300, -120, 8));
+        hint(0, 1, site + Vec3(-400, 0, 8));
+        hint(4, 2, site + Vec3(500, 0, 8));
+    }
+    hint(2, 0, Vec3(kPartitionX + 100, 0, 8));
+    hint(1, 0, Vec3(-1700, 800, 8));
+    const std::vector<u8> bytes = b.build("map_rules_test", 0x3A95);
+    grim::BspMap map;
+    REQUIRE(map.load(grim::Span<const u8>(bytes.data(), bytes.size()), grim::MemTag::Tools).ok());
+    grimc::NavBakeOptions o;
+    o.agent.enabled = true;
+    o.agent.agent_radius = 24;
+    o.spawn_classes = {"info_player_covenant", "info_player_warden"};
+    o.blocker_classes = {"func_wall"};
+    const grimc::NavBakeResult r = grimc::bake_navmesh(map, o);
+    REQUIRE(!r.lump.empty());
+    return grimc::gbsp_with_lump(bytes, grim::gbsp::kLumpNavMesh, r.lump);
+}
+
 inline game::SunderRules short_rules() {
     game::SunderRules r;
     r.countdown_time = 0.5f;
@@ -115,6 +203,7 @@ inline game::SunderRules short_rules() {
 struct BotSim {
     stest::SpellsOn spells;
     std::string item_text = grim_test::read_source_text("content/defs/items.gdf");
+    std::string archetype_text = grim_test::read_source_text("content/defs/archetypes.gdf");
     game::ItemTable items;
     game::BotDefs defs;
     std::unique_ptr<game::GameWorld> w;
@@ -122,11 +211,12 @@ struct BotSim {
     u32 stuck_reports = 0;
 
     // `archetypes`: GameRules::archetypes (mp_archetypes), with the limit of 2 per team.
+    // `map`: the map's bytes (with a navmesh) instead of build_map(dummy).
     explicit BotSim(const game::SunderRules& rules = short_rules(), bool dummy = true, u64 seed = 7,
-                    bool archetypes = false) {
+                    bool archetypes = false, const std::vector<u8>* map = nullptr) {
         game::sv_sunder_init();
         game::sv_archetypes_init();  // as sv_init: idle while the rules have archetypes off
-        game::sv_archetypes_set_definitions_override(grim_test::read_source_text("content/defs/archetypes.gdf"));
+        game::sv_archetypes_set_definitions_override(archetype_text);  // a view: the text lives as long as the sim
         game::sv_minions_init();
         REQUIRE(items.load_gdf(item_text, "items.gdf").ok());
         game::sv_spells_set_definitions_override(item_text);
@@ -138,7 +228,7 @@ struct BotSim {
         cfg.rules.sunder = rules;
         cfg.rules.archetypes = archetypes ? 1u : 0u;
         cfg.rng_seed = seed;
-        w = stest::make_world(build_map(dummy), cfg, "bots_test");
+        w = stest::make_world(map ? *map : build_map(dummy), cfg, "bots_test");
         REQUIRE(w->nav().loaded());
         director.on_map_loaded(*w, defs);
     }

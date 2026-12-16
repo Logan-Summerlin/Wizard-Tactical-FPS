@@ -3,6 +3,7 @@
 #include "game/server/bot_sunder.h"
 
 #include <cmath>
+#include <utility>
 
 #include "engine/core/log.h"
 #include "engine/core/string_util.h"
@@ -31,10 +32,14 @@ constexpr f32 kStuckDistance = 32.0f;    // moved less than this in a window: st
 constexpr f32 kMaxEngageRange = 3500.0f;
 constexpr f32 kSettleSeconds = 0.35f;  // aim error halves about this often
 constexpr f32 kTick = static_cast<f32>(grim::kTickSeconds);
-constexpr u32 kThrowCheckTicks = 16;   // the utility rules are looked at this often
-constexpr u32 kThrowAgainTicks = 128;  // after a throw starts (thrown or given up), the next one waits
-constexpr u32 kPickCheckTicks = 32;    // an archetype pick is looked at this often while picks are open
-constexpr u8 kBuySteps = 7;            // primary, armour, sigil, then up to four utilities
+constexpr u32 kThrowCheckTicks = 16;    // the utility rules are looked at this often
+constexpr u32 kThrowAgainTicks = 128;   // after a throw starts (thrown or given up), the next one waits
+constexpr f32 kGateWaitRange = 320.0f;  // a timed gate this far ahead, the way blocked: wait for it
+constexpr f32 kGateMargin = 16.0f;      // (the gate's box grown by a hull's half width)
+constexpr f32 kStepLift = 18.0f;        // walls are looked for a step above the feet ...
+constexpr f32 kWallProbe = 24.0f;       // ... this far along the way
+constexpr u32 kPickCheckTicks = 32;     // an archetype pick is looked at this often while picks are open
+constexpr u8 kBuySteps = 7;             // primary, armour, sigil, then up to four utilities
 
 const char* const kGoalNames[] = {"idle", "buy",    "stage",  "execute", "plant", "guard", "pickup",
                                   "hold", "rotate", "retake", "seal",    "save",  "hunt"};
@@ -120,6 +125,46 @@ bool hull_clear(const GameWorld& w, const PlayerComponent& p, Vec3 corner) {
                 .hit();
 }
 
+// Whether the 2D segment a-b crosses `box` (slab test, z ignored).
+bool segment_crosses_2d(Vec3 a, Vec3 b, const grim::Bounds& box) {
+    const f32 o[2] = {a.x, a.y};
+    const f32 d[2] = {b.x - a.x, b.y - a.y};
+    const f32 lo[2] = {box.mins.x, box.mins.y};
+    const f32 hi[2] = {box.maxs.x, box.maxs.y};
+    f32 t0 = 0.0f;
+    f32 t1 = 1.0f;
+    for (u32 k = 0; k < 2; ++k) {
+        if (grim::abs(d[k]) < 1.0e-6f) {
+            if (o[k] < lo[k] || o[k] > hi[k]) return false;
+            continue;
+        }
+        f32 ta = (lo[k] - o[k]) / d[k];
+        f32 tb = (hi[k] - o[k]) / d[k];
+        if (ta > tb) std::swap(ta, tb);
+        t0 = grim::max(t0, ta);
+        t1 = grim::min(t1, tb);
+        if (t0 > t1) return false;
+    }
+    return true;
+}
+
+// A timed portcullis about to open (its open time set, or rising) across the way from `from`
+// along `dir` within kGateWaitRange: the bot waits for it.
+bool timed_gate_ahead(const GameWorld& w, Vec3 from, Vec3 dir) {
+    const f32 len = grim::length2d(dir);
+    if (len < 1.0f) return false;
+    const Vec3 to = from + Vec3(dir.x, dir.y, 0.0f) * (kGateWaitRange / len);
+    const u32 hw = w.entities().high_water();
+    for (u32 i = 0; i < hw; ++i) {
+        const MoverComponent* m = w.movers().get(i);
+        if (!m || m->kind != MoverKind::Portcullis || !w.entities().live(i)) continue;
+        if (m->state != MoverState::Opening && m->open_tick == 0) continue;
+        const grim::Bounds b = w.entities().at(i).abs_bounds().expanded(Vec3(kGateMargin, kGateMargin, 0.0f));
+        if (segment_crosses_2d(from, to, b)) return true;
+    }
+    return false;
+}
+
 // A utility the bot's level throws, not owned yet, that it can afford: the list starts at a place
 // that depends on the slot, so a team buys a mix. -1 when none.
 i32 pick_utility(const BotContext& ctx, const BotItemList& list, const PlayerComponent& p, u32 slot,
@@ -136,6 +181,27 @@ i32 pick_utility(const BotContext& ctx, const BotItemList& list, const PlayerCom
 }
 
 }  // namespace
+
+Vec3 bot_slide_along_walls(const GameWorld& w, const PlayerComponent& p, Vec3 dir) {
+    const f32 len = grim::length2d(dir);
+    if (len < 1.0f) return dir;
+    const Vec3 d(dir.x / len, dir.y / len, 0.0f);
+    // Lifted by a step: stairs and kerbs are not walls.
+    const Vec3 start = p.pm.origin + Vec3(0.0f, 0.0f, kStepLift);
+    const grim::TraceResult tr = w.collision().trace(start, start + d * kWallProbe, pmove_hull_mins(p.pm),
+                                                     pmove_hull_maxs(p.pm), grim::gbsp::kMaskPlayerSolid);
+    if (!tr.hit() || tr.start_solid || grim::abs(tr.normal.z) > 0.7f) return dir;
+    Vec3 n(tr.normal.x, tr.normal.y, 0.0f);
+    const f32 nl = grim::length2d(n);
+    if (nl < 0.01f) return dir;
+    n = n * (1.0f / nl);
+    const f32 into = grim::dot(d, n);
+    if (into >= 0.0f) return dir;
+    const Vec3 along = d - n * into;
+    const f32 al = grim::length2d(along);
+    if (al < 0.1f) return dir;  // straight into the wall: nothing to slide along
+    return along * (len / al);
+}
 
 const char* bot_goal_name(BotGoal goal) {
     const u32 i = static_cast<u32>(goal);
@@ -264,7 +330,13 @@ void SunderBot::decide_covenant(const BotContext& ctx, const PlayerComponent& p,
             watch_ = rift_pos;
             return;
         }
-        // Guard the Rift from the site's holds (spread by slot), watching where the Wardens come from.
+        // Guard the Rift from the mapper's post-plant positions, watching the Rift (a Sealing Warden
+        // must stand at it); without any, from the site's holds watching where the Wardens come from.
+        if (site.guard_count > 0) {
+            set_goal(BotGoal::Guard, site.guard[(slot + hold_slot_) % site.guard_count].pos);
+            watch_ = rift_pos;
+            return;
+        }
         const Vec3 around = site.hold[(slot + hold_slot_) % (site.hold_count ? site.hold_count : 1)].pos;
         set_goal(BotGoal::Guard, site.hold_count ? around : rift_pos);
         watch_ = site.warden_entry;
@@ -548,7 +620,18 @@ void SunderBot::move(const BotContext& ctx, const PlayerComponent& p, BotOutput*
     const bool wants_move = goal_ != BotGoal::Idle && goal_ != BotGoal::Buy && !at_goal && !frozen;
     Vec3 dir;
     if (wants_move) follow_path(ctx, p, &dir);
-    track_stuck(ctx.world, p, wants_move, out);
+    // A timed gate ahead that is not open yet, the way blocked (the gate or teammates queueing at
+    // it): wait without counting as stuck or asking teammates to step aside (they cannot).
+    const bool waiting =
+        wants_move && timed_gate_ahead(ctx.world, p.pm.origin, dir) && sweep_ahead(ctx.world, p).tr.hit();
+    track_stuck(ctx.world, p, wants_move && !waiting, out);
+    if (waiting) {
+        if (target_ < 0) {
+            want_yaw_ = yaw_between(Vec3(), dir);
+            want_pitch_ = 0.0f;
+        }
+        return;
+    }
     if (wants_move && (dir.x != 0.0f || dir.y != 0.0f)) {
         const f32 move_yaw = yaw_between(Vec3(), dir);
         if (target_ < 0) {
@@ -640,7 +723,7 @@ void SunderBot::follow_path(const BotContext& ctx, const PlayerComponent& p, Vec
         if (d >= kCornerSkip || (d >= kCornerReach && !hull_clear(w, p, corners_[corner_ + 1]))) break;
         ++corner_;
     }
-    *move_dir = corners_[corner_] - feet;
+    *move_dir = bot_slide_along_walls(w, p, corners_[corner_] - feet);
     move_dir->z = 0.0f;
     avoid_characters(w, p, move_dir);
 }

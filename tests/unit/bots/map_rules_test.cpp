@@ -21,64 +21,9 @@ using stest::MapBuilder;
 
 namespace {
 
-constexpr f32 kGateDelay = 5.0f;
-constexpr f32 kGateSpeed = 144.0f;  // 72 units up in 0.5 s
-
-// The bots' test map with a timed portcullis in the spawn door (x = -1200).
-std::vector<u8> gated_map() {
-    MapBuilder b;
-    b.room(Vec3(-2048, -1024, 0), Vec3(2048, 1024, 384));
-    b.world_box(Vec3(btest::kPartitionX - 32, -1024, 0), Vec3(btest::kPartitionX + 32, -btest::kDoorHalf, 384));
-    b.world_box(Vec3(btest::kPartitionX - 32, btest::kDoorHalf, 0), Vec3(btest::kPartitionX + 32, 1024, 384));
-    const u32 gate = b.model_box(Vec3(btest::kPartitionX - 8, -btest::kDoorHalf, 0),
-                                 Vec3(btest::kPartitionX + 8, btest::kDoorHalf, 160));
-    const u32 cov_zone = b.model_box(Vec3(-2048, -1024, 0), Vec3(-1500, 1024, 128), grim::gbsp::kContentsBuyZone);
-    const u32 war_zone = b.model_box(Vec3(1500, -1024, 0), Vec3(2048, 1024, 128), grim::gbsp::kContentsBuyZone);
-    const Vec3 h(btest::kNexusHalf, btest::kNexusHalf, 0.0f);
-    const u32 nexus_a =
-        b.model_box(btest::kNexusA - h, btest::kNexusA + h + Vec3(0, 0, 128), grim::gbsp::kContentsNexus);
-    const u32 nexus_b =
-        b.model_box(btest::kNexusB - h, btest::kNexusB + h + Vec3(0, 0, 128), grim::gbsp::kContentsNexus);
-    const auto kv = MapBuilder::kv;
-    b.entity(kv("classname", "func_portcullis") + kv("model", "*" + std::to_string(gate)) + kv("open_delay", "5") +
-             kv("speed", "144") + kv("lip", "8"));
-    b.entity(kv("classname", "func_buyzone") + kv("model", "*" + std::to_string(cov_zone)) + kv("team", "1"));
-    b.entity(kv("classname", "func_buyzone") + kv("model", "*" + std::to_string(war_zone)) + kv("team", "2"));
-    b.entity(kv("classname", "func_nexus") + kv("model", "*" + std::to_string(nexus_a)) + kv("site", "A"));
-    b.entity(kv("classname", "func_nexus") + kv("model", "*" + std::to_string(nexus_b)) + kv("site", "B"));
-    for (int i = 0; i < 5; ++i) {
-        const f32 y = -400.0f + 200.0f * static_cast<f32>(i);
-        b.entity(kv("classname", "info_player_covenant") + kv("origin", MapBuilder::vec(Vec3(-1800, y, 40))) +
-                 kv("angle", "0"));
-        b.entity(kv("classname", "info_player_warden") + kv("origin", MapBuilder::vec(Vec3(1800, y, 40))) +
-                 kv("angle", "180"));
-    }
-    // Hints: a plant spot per site, holds, a Covenant post-plant spot, retakes, a choke, a sniper spot.
-    const auto hint = [&](int kind, int team, Vec3 at) {
-        b.entity(kv("classname", "info_nav_hint") + kv("origin", MapBuilder::vec(at)) +
-                 kv("hint", std::to_string(kind)) + kv("team", std::to_string(team)));
-    };
-    for (const Vec3 site : {btest::kNexusA, btest::kNexusB}) {
-        hint(3, 0, site + Vec3(0, 0, 8));
-        hint(0, 2, site + Vec3(300, 120, 8));
-        hint(0, 2, site + Vec3(300, -120, 8));
-        hint(0, 1, site + Vec3(-400, 0, 8));
-        hint(4, 2, site + Vec3(500, 0, 8));
-    }
-    hint(2, 0, Vec3(btest::kPartitionX + 100, 0, 8));
-    hint(1, 0, Vec3(-1700, 800, 8));
-    const std::vector<u8> bytes = b.build("map_rules_test", 0x3A95);
-    grim::BspMap map;
-    REQUIRE(map.load(grim::Span<const u8>(bytes.data(), bytes.size()), grim::MemTag::Tools).ok());
-    grimc::NavBakeOptions o;
-    o.agent.enabled = true;
-    o.agent.agent_radius = 24;
-    o.spawn_classes = {"info_player_covenant", "info_player_warden"};
-    o.blocker_classes = {"func_wall"};
-    const grimc::NavBakeResult r = grimc::bake_navmesh(map, o);
-    REQUIRE(!r.lump.empty());
-    return grimc::gbsp_with_lump(bytes, grim::gbsp::kLumpNavMesh, r.lump);
-}
+using btest::gated_map;
+using btest::kGateDelay;
+using btest::kGateSpeed;
 
 void print_report(const char* map, const MapRulesReport& r) {
     for (u32 i = 0; i < r.count; ++i) {
@@ -89,32 +34,6 @@ void print_report(const char* map, const MapRulesReport& r) {
     MESSAGE(std::string(map) << ": longest sightline from (" << r.sightline_from.x << " " << r.sightline_from.y << " "
                              << r.sightline_from.z << ") to (" << r.sightline_to.x << " " << r.sightline_to.y << " "
                              << r.sightline_to.z << ")");
-}
-
-bool read_file(const std::string& path, std::vector<u8>* out) {
-    std::FILE* f = std::fopen(path.c_str(), "rb");
-    if (!f) return false;
-    u8 buf[65536];
-    for (size_t n; (n = std::fread(buf, 1, sizeof(buf), f)) > 0;) out->insert(out->end(), buf, buf + n);
-    std::fclose(f);
-    return !out->empty();
-}
-
-// <base>/maps/<map>.gbsp from $GRIM_MAP_RULES_BASE or a build tree ("" when none).
-std::string find_compiled_map(const char* map) {
-    std::vector<std::string> bases;
-    if (const char* env = std::getenv("GRIM_MAP_RULES_BASE")) bases.emplace_back(env);
-    for (const char* preset : {"linux-gcc", "linux-clang", "linux-server", "dev", "linux-release", "bsp"}) {
-        bases.push_back(grim_test::source_path("build/") + preset + "/base");
-    }
-    for (const std::string& base : bases) {
-        const std::string path = base + "/maps/" + map + ".gbsp";
-        if (std::FILE* f = std::fopen(path.c_str(), "rb")) {
-            std::fclose(f);
-            return path;
-        }
-    }
-    return std::string();
 }
 
 }  // namespace
@@ -172,14 +91,14 @@ TEST_CASE("map rules: the checks of a small map, with the portcullis in the spaw
 }
 
 TEST_CASE("map rules: ashford_keep passes every rule (needs the compiled map)") {
-    const std::string path = find_compiled_map("ashford_keep");
+    const std::string path = btest::find_compiled_map("ashford_keep");
     if (path.empty()) {
         if (std::getenv("GRIM_MAP_RULES_REQUIRED")) FAIL("no compiled ashford_keep.gbsp (set GRIM_MAP_RULES_BASE)");
         MESSAGE("skipping: no compiled ashford_keep.gbsp (tools/build_content.py, or set GRIM_MAP_RULES_BASE)");
         return;
     }
     std::vector<u8> bytes;
-    REQUIRE(read_file(path, &bytes));
+    REQUIRE(btest::read_bytes(path, &bytes));
     const std::unique_ptr<GameWorld> w = stest::make_world(bytes, GameWorldConfig(), "ashford_keep");
     REQUIRE(w->nav().loaded());
     const MapRulesReport r = map_rules_check(*w);
