@@ -346,9 +346,9 @@ void GameWorld::run_player_cmd(u32 slot, const UserCmd& cmd_in) {
     if (p->cheats & kEntNoclip) {
         noclip_move(*p, cmd);
     } else {
-        PmoveBox boxes[kMaxPlayers + kMaxDummies];
-        u32 owners[kMaxPlayers + kMaxDummies];
-        const u32 nboxes = build_character_boxes(h, boxes, owners, kMaxPlayers + kMaxDummies);
+        PmoveBox boxes[kMaxCharacters + kMaxBarriers];
+        u32 owners[kMaxCharacters + kMaxBarriers];
+        const u32 nboxes = build_character_boxes(h, boxes, owners, kMaxCharacters + kMaxBarriers);
         CollisionPmoveWorld pw(&collision_);
         pw.set_boxes(grim::Span<const PmoveBox>(boxes, nboxes));
         pw.set_brush_surfaces(brush_surfaces_.span());
@@ -435,12 +435,23 @@ u32 GameWorld::build_character_boxes(EntityHandle skip, PmoveBox* boxes, u32* ow
     const u32 hw = entities_.high_water();
     for (u32 i = 0; i < hw && n < capacity; ++i) {
         const DummyComponent* d = dummies_.get(i);
-        if (!d || d->dead || i == skip.index()) continue;
+        const MinionComponent* m = minions_.get(i);
+        if ((!d || d->dead) && (!m || m->dead)) continue;
+        if (i == skip.index()) continue;
         const EntityCore& e = entities_.at(i);
         boxes[n].mins = e.origin + e.mins;
         boxes[n].maxs = e.origin + e.maxs;
         boxes[n].contents = grim::gbsp::kContentsSolid;
         owners[n++] = i;
+    }
+    grim::Bounds walls[kMaxBarriers];
+    EntityHandle wall_owner[kMaxBarriers];
+    const u32 nb = barrier_boxes(walls, wall_owner, kMaxBarriers);
+    for (u32 k = 0; k < nb && n < capacity; ++k) {
+        boxes[n].mins = walls[k].mins;
+        boxes[n].maxs = walls[k].maxs;
+        boxes[n].contents = grim::gbsp::kContentsSolid;
+        owners[n++] = wall_owner[k].index();
     }
     return n;
 }
@@ -668,6 +679,11 @@ bool GameWorld::fill_entity_state(u32 index, EntityState& out) const {
         out.health_frac = to_unorm8(d->max_health > 0.0f ? d->health / d->max_health : 0.0f);
         out.duck_frac = d->ducked ? 255 : 0;
         if (d->dead) out.effect_bits |= kEfDead;
+    } else if (const MinionComponent* mn = minions_.get(index)) {
+        out.health_frac = to_unorm8(mn->max_health > 0.0f ? mn->health / mn->max_health : 0.0f);
+        if (mn->dead) out.effect_bits |= kEfDead;
+    } else if (const BarrierComponent* wall = barriers_.get(index)) {
+        out.health_frac = to_unorm8(wall->max_health > 0.0f ? wall->health / wall->max_health : 0.0f);
     } else if (const BreakableComponent* b = breakables_.get(index)) {
         out.health_frac = b->broken ? 0 : 255;
     } else if (const MoverComponent* m = movers_.get(index)) {

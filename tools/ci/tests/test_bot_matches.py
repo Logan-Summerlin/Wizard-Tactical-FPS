@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Unit tests for tools/ci/bot_matches.py: server log parsing (round winners,
-match end, stuck bots, anomalies, sanitizer reports, utility throws), the
+match end, stuck bots, anomalies, sanitizer reports, utility throws,
+signature casts), the
 server command line and the balance checks, on synthetic logs (no server
 needed).
 
@@ -29,6 +30,10 @@ LOG = """\
 [     0.65] I: bots: Ash (normal) throws fog
 [     0.66] I: bots: Briar (normal) throws thunder
 [     0.67] I: bots: Cinder (easy) throws fog
+[     0.68] I: bots: Dusk (normal) throws grave_bell
+[     0.69] I: bots: Ember (normal) raises the barrier
+[     0.69] I: bots: Flint (normal) throws the hex_mark
+[     0.69] I: bots: Gale (normal) throws the hex_mark
 [     0.70] I: bots: round 3 won by wardens: 2 easy, 0 normal, 3 hard bot(s)
 [     0.80] I: [tick 900 0:14.06 r3] sunder: match over after 3 rounds: Covenant 1 - Wardens 2
 """
@@ -36,7 +41,7 @@ LOG = """\
 
 def args(**kv) -> argparse.Namespace:
     base = dict(build="build", base="base", map="ashford_gb", max_minutes=1.0, rounds=24, difficulty="normal",
-                check_balance=True)
+                check_balance=True, archetypes=1)
     base.update(kv)
     return argparse.Namespace(**base)
 
@@ -54,7 +59,8 @@ class ParseTest(unittest.TestCase):
         checks = [f.split("]")[0] + "]" for f in m.findings]
         self.assertEqual(checks, ["[stuck]", "[still]", "[economy]"])
         self.assertIn("Ash", m.findings[0])
-        self.assertEqual(m.throws["normal"], {"fog": 1, "sunburst": 0, "fire": 0, "thunder": 1})
+        self.assertEqual(m.throws["normal"], {"fog": 1, "sunburst": 0, "fire": 0, "thunder": 1, "grave_bell": 1})
+        self.assertEqual(m.signatures["normal"], {"barrier": 1, "hex_mark": 2})
         self.assertEqual(m.throws["easy"]["fog"], 1)
 
     def test_sanitizer_report_is_a_crash(self) -> None:
@@ -78,7 +84,11 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("+bot_difficulty") + 1], "2")
         self.assertEqual(cmd[cmd.index("+mp_bots") + 1], "1")
         self.assertEqual(cmd[cmd.index("-ticks") + 1], str(60 * 64))
+        self.assertEqual(cmd[cmd.index("+mp_archetypes") + 1], "1")
+        self.assertLess(cmd.index("+mp_archetypes"), cmd.index("+map"))
         self.assertNotIn("+record", cmd)
+        classic = bot_matches.ds_command(args(archetypes=0), Match(0, 1, "normal"), Path("u"))
+        self.assertEqual(classic[classic.index("+mp_archetypes") + 1], "0")
 
     def test_skill_matches_add_five_hard_and_five_easy_bots(self) -> None:
         m = Match(0, 1, "skill")
@@ -96,6 +106,7 @@ class BalanceTest(unittest.TestCase):
         n = Match(0, 1, "normal")
         n.side_wins = {"covenant": cov, "wardens": war}
         n.throws["normal"] = {u: throws for u in bot_matches.UTILITIES}
+        n.signatures["normal"] = {s: throws for s in bot_matches.SIGNATURES}
         out = [n]
         if hard or easy:
             s = Match(1, 2, "skill")
@@ -122,7 +133,8 @@ class BalanceTest(unittest.TestCase):
 
     def test_each_utility_at_least_once_per_match(self) -> None:
         result, findings = bot_matches.balance(args(), self.matches(50, 50))
-        self.assertEqual(result["throws_per_match"], {"fog": 1.0, "sunburst": 1.0, "fire": 1.0, "thunder": 1.0})
+        self.assertEqual(result["throws_per_match"],
+                         {"fog": 1.0, "sunburst": 1.0, "fire": 1.0, "thunder": 1.0, "grave_bell": 1.0})
         self.assertEqual(findings, [])
         m = self.matches(50, 50)
         m[0].throws["normal"]["fire"] = 0
@@ -130,8 +142,24 @@ class BalanceTest(unittest.TestCase):
         self.assertEqual(len(findings), 1)
         self.assertIn("[utility]", findings[0])
         self.assertIn("fire", findings[0])
-        # Easy bots throw only fog: no utility check at easy.
+        # Easy bots throw only fog: no utility check at easy (the signature check stays).
+        _, findings = bot_matches.balance(args(difficulty="easy", archetypes=0), self.matches(50, 50, throws=0))
+        self.assertEqual(findings, [])
         _, findings = bot_matches.balance(args(difficulty="easy"), self.matches(50, 50, throws=0))
+        self.assertEqual(len(findings), 2)
+        self.assertTrue(all("[signature]" in f for f in findings))
+
+    def test_each_signature_at_least_once_per_match_with_archetypes(self) -> None:
+        result, findings = bot_matches.balance(args(), self.matches(50, 50))
+        self.assertEqual(result["signatures_per_match"], {"barrier": 1.0, "hex_mark": 1.0})
+        self.assertEqual(findings, [])
+        m = self.matches(50, 50)
+        m[0].signatures["normal"]["barrier"] = 0
+        _, findings = bot_matches.balance(args(), m)
+        self.assertEqual(len(findings), 1)
+        self.assertIn("[signature]", findings[0])
+        result, findings = bot_matches.balance(args(archetypes=0), m)
+        self.assertNotIn("signatures_per_match", result)
         self.assertEqual(findings, [])
 
     def test_balance_is_only_reported_without_check_balance(self) -> None:

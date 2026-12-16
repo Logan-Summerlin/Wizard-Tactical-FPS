@@ -197,7 +197,7 @@ void finish_recharge(CastStep& step) {
             --step.rs;
         }
         if (step.ch < r.charges && step.rs > 0) {
-            st.recharge_end_tick = step.tick + ticks_at_least_one(r.recharge_time);
+            st.recharge_end_tick = step.tick + ticks_at_least_one(r.recharge_time * step.caster.recharge_scale);
         } else {
             st.recharge_end_tick = 0;
             step.out->events |= kStepRechargeDone;
@@ -220,7 +220,7 @@ void start_recharge(CastStep& step) {
     if (r.type != ResourceType::Charges && r.type != ResourceType::PerCharge) return;
     if (step.ch >= r.charges || step.rs == 0 || st.recharge_end_tick != 0) return;
     const f32 secs = r.type == ResourceType::PerCharge ? r.recharge_start + r.recharge_time : r.recharge_time;
-    const u32 n = ticks_at_least_one(secs);
+    const u32 n = ticks_at_least_one(secs * step.caster.recharge_scale);
     st.recharge_end_tick = step.tick + n;
     st.zoom = 0;  // recharging takes the scope down
     step.out->recharge_ticks = n;

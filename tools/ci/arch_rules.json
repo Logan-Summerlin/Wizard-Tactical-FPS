@@ -461,9 +461,10 @@
       "may_include": [
         "@engine_nongraphical",
         "game/shared",
+        "game/server",
         "tools/*"
       ],
-      "why": "tests/bench (harness) and tests/bench/common are grim_bench: micro-benchmarks of the non-graphical modules, of game/shared pmove (deterministic simulation, committed and stable) and of tool libraries used to build fixtures in process (modelc compiles the benchmark character); never client modules, so the linux-server preset can build it (tests/bench/README.md)."
+      "why": "tests/bench (harness) and tests/bench/common are grim_bench: micro-benchmarks of the non-graphical modules, of game/shared pmove (deterministic simulation, committed and stable), of the server's minion budget (a GameWorld tick with the minions at their cap, MVP M8) and of tool libraries used to build fixtures in process (modelc compiles the benchmark character); never client modules, so the linux-server preset can build it (tests/bench/README.md)."
     },
     {
       "id": "layer-tests-bench-client",

@@ -16,6 +16,7 @@
 #include "engine/render/draw2d.h"
 #include "engine/render/font.h"
 #include "engine/render/view.h"
+#include "game/shared/archetypes.h"
 #include "game/shared/config_strings.h"
 #include "game/shared/entity_state.h"
 #include "game/shared/game_events.h"
@@ -46,6 +47,8 @@ struct ClientFrame {
     u32 spectated = 0;
     grim::Vec3 spectate_origin;  // the teammate's eye
     grim::Angles spectate_angles;
+    // The map's collision (live frames; nullptr for demos): the client's previews (the Barrier's ghost).
+    const grim::CollisionWorld* collision = nullptr;
 };
 
 // The frame's rules module is Sunder (kCsMode "sunder").
@@ -59,6 +62,8 @@ bool cl_frame_sunder_hud(const ClientFrame& frame, SunderHud* out);
 // built-in ones), loaded on first use and again when the item table changes:
 // zoom levels, buy menu checks. Never null.
 const SpellTable& cl_spells(const ItemTable& items);
+// The archetype definitions (defs/archetypes.gdf, else built in), loaded on first use. Never null.
+const ArchetypeTable& cl_archetypes();
 void cl_defs_shutdown();
 
 // ---- cl_view.cpp: presentation ------------------------------------------------------------------
@@ -77,6 +82,12 @@ void view_play_events(const ClientFrame& frame, const grim::RenderView& view);
 void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32 dt);
 // 0..1: how far the last drawn view is inside a fog cloud (the HUD covers the screen with fog).
 f32 view_fog_cover();
+
+// ---- cl_music.cpp: music and the objective's map-wide sounds -----------------------------------
+
+// Once per frame: `frame` is the drawn frame, nullptr when no world is loaded (the menu theme).
+void music_update(const ClientFrame* frame);
+void music_shutdown();
 
 // ---- cl_hud.cpp: 2D -----------------------------------------------------------------------------
 
@@ -155,6 +166,15 @@ Crosshair crosshair_from_cvars();
 bool crosshair_parse_color(std::string_view text, grim::Rgba8* out);
 // Draws `c` centred on (cx, cy), canvas units.
 void crosshair_draw(const Crosshair& c, f32 cx, f32 cy);
+
+// ---- cl_hud_archetype.cpp: archetypes (MVP M8) ----------------------------------------------------
+// The archetype (ArchetypeTable id + 1, 0 none) and signature charges of player `slot` from
+// kCsArchetypes; false while archetypes are off or the string is malformed.
+bool cl_archetype_state(const ConfigStrings& cs, u32 slot, u8* archetype, u8* charges);
+// Sends the player's pick (cl_archetype) once per gamestate with archetypes on.
+void archetype_frame(const ClientFrame& frame);
+void hud_archetype_event(const ClientFrame& frame, const GameEvent& e);
+void hud_archetype_draw(const ClientFrame& frame, f32 cw, f32 ch, f32 dt);
 
 // ---- cl_hud_sunder.cpp: HUD v1 of Sunder (PROJECT_PLAN 13.1) ------------------------------------
 

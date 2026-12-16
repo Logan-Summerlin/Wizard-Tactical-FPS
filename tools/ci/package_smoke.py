@@ -15,7 +15,7 @@ Steps (each a separate process with a fresh user directory under --out):
              the main menu ("menu: main") and loads no map. Same checks as
              benchmap.
   playtest   client with the console commands of the menu's Play Offline
-             (+mp_mode sunder +mp_maxrounds 16 +mp_bots 1 +map <map>) for N
+             (+mp_mode sunder +mp_maxrounds 16 +mp_archetypes 1 +mp_bots 1 +map <map>) for N
              frames: same checks as benchmap, plus "map: <map> ready", the
              client's "connected to" line and nine "bot_add:" lines (both
              teams of mp_team_size 5 filled around the player).
@@ -94,7 +94,7 @@ def package_map(package: Path) -> str:
 
 def offline_commands(map_name: str) -> list[str]:
     """What the menu's Start runs (game/client/cl_menu.cpp, offline_start_commands), as +commands."""
-    return ["+mp_mode", "sunder", "+mp_maxrounds", "16", "+mp_bots", "1", "+map", map_name]
+    return ["+mp_mode", "sunder", "+mp_maxrounds", "16", "+mp_archetypes", "1", "+mp_bots", "1", "+map", map_name]
 
 
 def check_process(name: str, p: Any, findings: list[str]) -> None:

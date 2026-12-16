@@ -109,6 +109,11 @@ bool ServerSpellTraceWorld::live_boxes(const GameWorld& w, const CharacterHitbox
         yaw = d->yaw;
         pose = d->ducked ? HitboxPose::Crouch
                          : (grim::length2d(e.velocity) > kHitboxRunSpeed ? HitboxPose::Run : HitboxPose::Idle);
+    } else if (const MinionComponent* m = w.minions().get(entity)) {
+        alive = !m->dead && !e.has(kEntDead);
+        feet = e.origin + Vec3(0.0f, 0.0f, e.mins.z);
+        yaw = e.angles.yaw;
+        pose = grim::length2d(e.velocity) > kHitboxRunSpeed ? HitboxPose::Run : HitboxPose::Idle;
     } else {
         return false;
     }
@@ -131,13 +136,27 @@ void ServerSpellTraceWorld::use_live() {
     if (!world_ || !model_) return;
     const u32 hw = world_->entities().high_water();
     for (u32 i = 1; i < hw && count_ < kLagCompMaxCharacters; ++i) {
-        if (!world_->players().has(i) && !world_->dummies().has(i)) continue;
+        if (!world_->players().has(i) && !world_->dummies().has(i) && !world_->minions().has(i)) continue;
         if (live_boxes(*world_, *model_, i, sets_[count_])) entities_[count_++] = i;
     }
 }
 
 grim::TraceResult ServerSpellTraceWorld::trace_brushes(Vec3 start, Vec3 end, Vec3 mins, Vec3 maxs, u32 mask) const {
-    return world_->collision().trace(start, end, mins, maxs, mask);
+    grim::TraceResult tr = world_->collision().trace(start, end, mins, maxs, mask);
+    if (!(mask & grim::gbsp::kContentsSolid)) return tr;
+    // Arcane Barriers stop spells like a wall that is not a brush (kTraceModelBarrier).
+    Vec3 n;
+    const f32 f = world_->trace_barriers(start, end, grim::max(grim::max(maxs.x, maxs.y), maxs.z), nullptr, &n);
+    if (!(f < tr.fraction)) return tr;
+    tr = grim::TraceResult{};
+    tr.fraction = f;
+    tr.end_pos = start + (end - start) * f;
+    tr.normal = n;
+    tr.plane_dist = grim::dot(n, tr.end_pos);
+    tr.contents = grim::gbsp::kContentsSolid;
+    tr.model = kTraceModelBarrier;
+    tr.brush = -1;
+    return tr;
 }
 
 u32 ServerSpellTraceWorld::point_contents(Vec3 p) const { return world_->collision().point_contents(p); }
@@ -237,8 +256,7 @@ namespace {
 void damage_brush_entity(SpellWorld& sw, EntityHandle attacker, const ItemSpellDef& def, const CastDef& cast, i32 model,
                          f32 amount, Vec3 point, Vec3 dir) {
     GameWorld& w = *sw.world;
-    if (model < 1) return;
-    const EntityHandle ent = w.entity_for_model(model);
+    const EntityHandle ent = model == kTraceModelBarrier ? w.barrier_at(point, 2.0f) : w.entity_for_model(model);
     if (!ent) return;
     DamageInfo info;
     info.amount = amount;
@@ -623,6 +641,7 @@ void combat_run_projectiles(SpellWorld& sw) {
             combat_run_thrown(sw, i);
             continue;
         }
+        if (pc->flags & kProjectileSignature) continue;  // sv_archetypes moves its bolts
         const EntityHandle ph = w.entities().handle_of(i);
         EntityCore& e = w.entities().at(i);
         const ItemSpellDef* def = pc->item ? sw.spells.item(pc->item - 1u) : nullptr;
@@ -703,7 +722,7 @@ void combat_record_history(SpellWorld& sw) {
     CharacterHitboxSet scratch;
     const u32 hw = w.entities().high_water();
     for (u32 i = 1; i < hw && n < kLagCompMaxCharacters; ++i) {
-        if (!w.players().has(i) && !w.dummies().has(i)) continue;
+        if (!w.players().has(i) && !w.dummies().has(i) && !w.minions().has(i)) continue;
         LagCompRecord rec;
         ServerSpellTraceWorld::live_boxes(w, *sw.hitboxes, i, scratch, &rec);
         if (rec.handle == 0) continue;

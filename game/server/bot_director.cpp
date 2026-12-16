@@ -19,6 +19,7 @@ constexpr f32 kFootstepRange = 1100.0f;  // PROJECT_PLAN 12.2
 constexpr f32 kCastHearRange = 2000.0f;
 constexpr f32 kRotateRadius = 1000.0f;  // enemies this close to a site make Wardens rotate
 constexpr u32 kRotateMemory = 64 * 4;   // ... when seen within 4 s
+constexpr f32 kRegroupSeconds = 4.0f;   // the Covenant executes this long after it can have staged at the earliest
 
 Vec3 view_dir(const PlayerComponent& p) {
     const Angles a = usercmd_angles(p.last_cmd);
@@ -26,6 +27,13 @@ Vec3 view_dir(const PlayerComponent& p) {
     const f32 pitch = a.pitch * grim::kPi / 180.0f;
     const f32 c = grim::det_cos(pitch);
     return Vec3(grim::det_cos(yaw) * c, grim::det_sin(yaw) * c, -grim::det_sin(pitch));
+}
+
+// Whether `q` is Marked by a player of `team` (Hex Mark, archetypes.md 3).
+bool marked_for(const GameWorld& w, const PlayerComponent& q, u8 team) {
+    if (!status_active(q.status_end_tick, kStatusMarked, w.tick())) return false;
+    const EntityCore* by = w.entity(q.marked_by);
+    return by && by->team == team;
 }
 
 u32 team_gold(const GameWorld& w, u8 team, u32* members) {
@@ -175,7 +183,10 @@ void BotDirector::plan_covenant(const GameWorld& w, TeamPlan& p) {
     if (walk > 0.0f && walk < kStageBack * 1.5f) p.style = BotStyle::Rush;
     const SunderState& s = w.sunder();
     const u32 live_start = s.phase_end_tick;  // the freeze time ends here
-    p.execute_tick = live_start + seconds_to_ticks(rng.range_f32(12.0f, 26.0f));
+    // Not before the team can have reached the staging point (a timed gate on the way holds it).
+    const f32 after = rng.range_f32(12.0f, 26.0f);
+    const f32 staged = target ? target->stage_seconds + kRegroupSeconds : 0.0f;
+    p.execute_tick = live_start + seconds_to_ticks(grim::max(after, staged));
 }
 
 // Wardens 2-1-2: two per site and a rotator in the middle (a human counts as
@@ -230,6 +241,12 @@ void BotDirector::update_sight(const GameWorld& w, u32 slot) {
             e.pos = bot_feet(*q);
             e.tick = w.tick();
             e.seen = true;
+        } else if (enemy && marked_for(w, *q, me->team)) {
+            // The team sees a Marked enemy through walls (Hex Mark, archetypes.md 3): a report, not a sighting.
+            EnemyInfo& e = know.enemy[o];
+            e.pos = bot_feet(*q);
+            e.tick = w.tick();
+            e.seen = false;
         }
     }
 }
@@ -264,7 +281,7 @@ void BotDirector::hear(const GameWorld& w) {
     }
 }
 
-// Wardens rotate to a site where the team knows of two or more enemies.
+// Wardens rotate to a site where the team knows of two or more enemies (nearest to it).
 void BotDirector::update_rotation(const GameWorld& w) {
     TeamPlan& p = plans_[kTeamWardens];
     if (!ann_.ready() || w.sunder().phase != MatchPhase::Live) return;
@@ -277,7 +294,8 @@ void BotDirector::update_rotation(const GameWorld& w) {
             const EnemyInfo& e = k.enemy[o];
             if (!q || !q->alive || q->team != kTeamCovenant || e.tick == 0 || w.tick() - e.tick > kRotateMemory)
                 continue;
-            if (grim::length2d(e.pos - site.center) < kRotateRadius) ++near;
+            // Each enemy counts for its nearest site only: one between the sites must not flip the rotation.
+            if (grim::length2d(e.pos - site.center) < kRotateRadius && &ann_.nearest_site(e.pos) == &site) ++near;
         }
         if (near >= 2 && p.rotate_to != site.letter) {
             p.rotate_to = site.letter;

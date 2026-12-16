@@ -1158,3 +1158,165 @@ effect thunder_blast {
     }
     shake { amplitude 5  radius 900  duration 0.5 }
 }
+
+// ===========================================================================
+// MVP M7: school colours for every MVP item (temporary art, MVP_PLAN 4.6)
+// ===========================================================================
+
+// Frostshard Staff cast flare (frost: cyan-white).
+effect frost_cast {
+    placeholder true
+    glow { sprite flare_cast  size 24  color 0.65 0.92 1.0  alpha 1.0 0.0  duration 0.06  occlusion false }
+    dlight { color 0.6 0.9 1.0  radius 90  duration 0.03  fade_out 0.03 }
+}
+
+// Void Lance cast flare (arcane: violet, larger: strong magic reveals its caster, 9.14).
+effect void_cast {
+    placeholder true
+    gameplay    true
+    glow { sprite flare_cast  size 48  color 0.65 0.35 1.0  alpha 1.0 0.0  duration 0.12  occlusion false }
+    particles {
+        sprite      spark
+        count       8
+        shape       point
+        axis        direction
+        cone_angle  20
+        speed       150 400
+        life        0.1 0.25
+        size        3 1
+        color       0.8 0.55 1.0
+        cosmetic    true
+    }
+    dlight { color 0.6 0.3 1.0  radius 180  duration 0.05  fade_out 0.06 }
+}
+
+// A Thunder Rune in flight (storm: electric blue-white; the Sunburst keeps rune_thrown).
+effect storm_rune_thrown {
+    gameplay    true
+    placeholder true
+    max_lifetime 12
+    glow { sprite glow_soft  size 20  min_pixels 3  color 0.6 0.75 1.0  alpha 0.9  pulse 9 0.35 }
+    trail {
+        sprite      beam_lightning
+        width       3 1
+        life        0.12
+        min_distance 8
+        color       0.7 0.82 1.0
+        alpha       0.5 0.0
+        blend       additive
+    }
+}
+
+// ===========================================================================
+// MVP M8 placeholders: the Hex Mark (death: sickly green), the Arcane Barrier
+// (arcane: violet), the Grave Bell and its Skeletons (death)
+// ===========================================================================
+
+// The Hex Mark's curse bolt in flight (3,000 u/s).
+effect hex_mark_bolt {
+    gameplay    true
+    placeholder true
+    max_lifetime 4
+    glow { sprite glow_soft  size 18  min_pixels 3  color 0.5 0.95 0.3  alpha 0.95  pulse 10 0.3 }
+    trail {
+        sprite      beam_lightning
+        width       4 1
+        life        0.15
+        min_distance 8
+        color       0.45 0.9 0.3
+        alpha       0.6 0.0
+        blend       additive
+    }
+}
+
+// The Hex Mark hitting (or brushing) something: a green puff and a brand flash.
+effect hex_mark_hit {
+    gameplay    true
+    placeholder true
+    sprite { sprite bolt_impact  scale 1.2  color 0.55 1.0 0.35  normal_offset 4  fade_out 0.15 }
+    particles {
+        sprite      smoke_puff
+        count       6
+        shape       sphere
+        radius      6
+        axis        random
+        speed       30 90
+        life        0.4 0.8
+        size        10 36
+        random_frame true
+        color       0.35 0.7 0.25
+        alpha       0.6 0.0
+        drag        2.0
+        cosmetic    true
+    }
+    dlight { color 0.45 0.9 0.3  radius 140  duration 0.06  fade_out 0.15 }
+}
+
+// A Skeleton rising: green-black grave dust at its feet.
+effect skeleton_rise {
+    gameplay    true
+    placeholder true
+    particles {
+        sprite      smoke_puff
+        count       14
+        shape       sphere
+        radius      16
+        axis        up
+        speed       40 120
+        life        0.6 1.2
+        size        20 70
+        random_frame true
+        random_rotation true
+        color       0.2 0.32 0.18
+        alpha       0.8 0.0
+        drag        1.5
+    }
+    glow { sprite glow_soft  size 90  color 0.45 0.9 0.3  alpha 0.8 0.0  duration 0.5  occlusion false }
+}
+
+// A Grave Bell in flight (death: a dull green glow with a faint trail).
+effect grave_bell_thrown {
+    gameplay    true
+    placeholder true
+    max_lifetime 12
+    glow { sprite glow_soft  size 22  min_pixels 3  color 0.45 0.85 0.3  alpha 0.9  pulse 4 0.3 }
+    trail {
+        sprite      beam_lightning
+        width       3 1
+        life        0.12
+        min_distance 8
+        color       0.4 0.75 0.28
+        alpha       0.45 0.0
+        blend       additive
+    }
+}
+
+// The Grave Bell ringing where it landed: a green ring pulse on the floor.
+effect grave_bell_ring {
+    gameplay    true
+    placeholder true
+    sprite { sprite glow_soft  scale 4.0 7.0  color 0.45 0.95 0.3  alpha 0.8 0.0  duration 0.6  normal_offset 2 }
+    glow { sprite flare_cast  size 70  color 0.55 1.0 0.35  alpha 1.0 0.0  duration 0.25  occlusion false }
+    dlight { color 0.45 0.9 0.3  radius 260  duration 0.1  fade_out 0.5 }
+}
+
+// The Arcane Barrier's shimmer while it rises and stands (violet sparks drifting up).
+effect barrier_shimmer {
+    gameplay    true
+    placeholder true
+    max_lifetime 12
+    particles {
+        sprite      spark
+        rate        40
+        shape       box
+        extents     4 128 8
+        axis        up
+        speed       20 60
+        life        0.4 0.9
+        size        3 1
+        color       0.8 0.6 1.0
+        color_end   0.5 0.25 0.9
+        cosmetic    true
+    }
+    dlight { color 0.65 0.4 1.0  radius 200  intensity 0.8  pulse 2.0 0.2 }
+}

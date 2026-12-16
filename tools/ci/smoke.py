@@ -41,7 +41,7 @@ Usage:
 Options:
   --build DIR        build directory with bin/ (or bin/<config>/) and base/ (content target)
   --config NAME      multi-config generators: binaries in DIR/bin/NAME
-  --maps LIST        comma-separated maps (default gb_box,lab_movement,ashford_gb)
+  --maps LIST        comma-separated maps (default gb_box,lab_movement,ashford_gb,ashford_keep)
   --seconds N        benchmark seconds per map (default 4)
   --max-rss-mb MB    peak resident memory limit per client run (default 300)
   --server-ticks N   dedicated server ticks (default 320 = 5 s)
@@ -200,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build", required=False)
     ap.add_argument("--config")
-    ap.add_argument("--maps", default="gb_box,lab_movement,ashford_gb")
+    ap.add_argument("--maps", default="gb_box,lab_movement,ashford_gb,ashford_keep")
     ap.add_argument("--seconds", type=float, default=4.0)
     ap.add_argument("--max-rss-mb", type=float, default=300.0)
     ap.add_argument("--server-ticks", type=int, default=320)

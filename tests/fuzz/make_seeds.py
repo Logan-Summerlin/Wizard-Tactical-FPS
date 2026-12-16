@@ -49,7 +49,7 @@ TARGETS = [
     "gdf", "cmd", "console", "cmdline", "cvar", "bitstream", "string_util", "project",
     "gpk", "gbsp", "navmesh", "entities", "entity_schema", "gmdl", "net", "gtex", "image", "sound",
     "grimc_map", "grimc_bsp2", "modelc_gqc", "texc_info",
-    "netproto", "snapshot", "usercmd", "demo", "itemdefs", "sunder_hud",
+    "netproto", "snapshot", "usercmd", "demo", "itemdefs", "archetypedefs", "sunder_hud",
 ]
 GAME_TARGETS = ("netproto", "snapshot", "usercmd", "demo")
 
@@ -147,7 +147,8 @@ def gen_gdf(s: Seeds) -> None:
         s.put("gdf", name, text)
 
 
-# Item definitions with the MVP M2/M3 keys (itemdefs): draws, zoom, economy, objective.
+# Item definitions with the MVP M2/M3 keys (itemdefs): draws, zoom, economy, objective; thrown
+# utilities (M6) and summons and minions (M8).
 ITEMDEFS_SNIPPETS = {
     "draw_zoom": """item bow { slot primary side both cost 1700 kill_reward 300 move_speed 230
     resource { type charges charges 1 reserve 20 recharge_time 0.6 }
@@ -171,6 +172,40 @@ item scroll { slot utility side both cost 300 max_carry 2 }
 item rift_seed { slot objective side covenant cost 0 move_speed 250 droppable true }
 item bad { slot nowhere side nobody cost -5 max_carry 0 upgrade_cost 99999999 kill_reward -1 seal_time -3 }
 """,
+    "thrown": """item fog {
+    slot utility
+    cost 300
+    primary_cast {
+        delivery thrown
+        throw { long 1.0  medium 0.65  short 0.4 }
+        throw_speed 750
+        gravity 0.55
+        fuse rest
+        bounce 0.45
+        field { radius 144  duration 18  blocks_vision true  tag fog  fx fog_cloud }
+        projectile_fx { sprite glow_soft  scale 0.3  effect scroll_thrown }
+        extinguishes [ fire ]
+    }
+}
+item flask {
+    slot utility
+    primary_cast {
+        delivery thrown
+        throw_speed 700
+        fuse impact
+        airburst 2.0
+        stick true
+        field { radius 150  duration 7  dps 35  tag fire  slow 0.4 }
+        on_touch [ status burn 3.0 ]
+        blind { max_duration 4.5  range 2048  min_dot -0.2  afterimage 1 }
+        explosion { radius 350  damage 98  falloff linear  ward_pen 0.6 }
+        parts_fog 3.0
+        summon { minion skeleton  count 2  lifetime 20  advance 1500 }
+    }
+}
+item bell { slot utility primary_cast { delivery thrown fuse rest summon { minion skeleton count 99 lifetime -1 advance nan } } }
+minion skeleton { health 60 move_speed 230 damage 20 windup 0.4 rise_time 1.0 cap_per_team 4 }
+""",
     "bad_draw": """item x { slot primary primary_cast { delivery projectile draw_time 0.2 min_draw 0.9 }
     alt_cast { action zoom zoom_levels [ ] } }
 item x { slot secondary alt_cast { action fly zoom_levels [ nan 0 -1 ] } }
@@ -182,6 +217,30 @@ def gen_itemdefs(s: Seeds) -> None:
     s.put("itemdefs", "items.gdf", (ROOT / "content" / "defs" / "items.gdf").read_bytes())
     for name, text in ITEMDEFS_SNIPPETS.items():
         s.put("itemdefs", name + ".gdf", text)
+
+
+# Archetype definitions (archetypedefs, MVP M8): the shipped file and broken variants.
+ARCHETYPEDEFS_SNIPPETS = {
+    "minimal": """archetype wizard { display_name "Wizard" school arcane signature wall passive { recharge_time_mult 0.85 } }
+signature wall { delivery barrier charges 1 range 900 size 256 128 16 rise_time 0.75 health 600 duration 10 }
+""",
+    "bolt": """archetype warlock { school death signature mark passive { heal_on_kill 15 heal_max_health 100 } }
+signature mark { delivery projectile charges 1 max_charges 2 refund_on_kill true speed 3000 radius 4 lifetime 1
+    status marked status_duration 4 damage_taken_mult 1.1 }
+""",
+    "bad": """archetype a { signature missing passive { recharge_time_mult -1 heal_on_kill nan } }
+archetype a { signature s }
+signature s { delivery teleport charges 0 max_charges 0 size 1 2 range inf }
+signature t { delivery barrier charges 9 max_charges 1 size [ 1 ] health -5 }
+archetype_limit 99
+""",
+}
+
+
+def gen_archetypedefs(s: Seeds) -> None:
+    s.put("archetypedefs", "archetypes.gdf", (ROOT / "content" / "defs" / "archetypes.gdf").read_bytes())
+    for name, text in ARCHETYPEDEFS_SNIPPETS.items():
+        s.put("archetypedefs", name + ".gdf", text)
 
 
 def gen_sunder_hud(s: Seeds) -> None:
@@ -800,7 +859,8 @@ def main(argv: list[str]) -> int:
         simple = {"gdf": gen_gdf, "cmd": gen_cmd, "console": gen_console, "cmdline": gen_cmdline, "cvar": gen_cvar,
                   "bitstream": gen_bitstream, "string_util": gen_string_util, "project": gen_project, "entity_schema": gen_entity_schema, "sound": gen_sound,
                   "image": gen_image, "net": gen_net, "modelc_gqc": gen_modelc_gqc, "gpk": gen_gpk,
-                  "gmdl": gen_gmdl, "itemdefs": gen_itemdefs, "sunder_hud": gen_sunder_hud}
+                  "gmdl": gen_gmdl, "itemdefs": gen_itemdefs, "archetypedefs": gen_archetypedefs,
+                  "sunder_hud": gen_sunder_hud}
         for t, fn in simple.items():
             if t in targets:
                 fn(s)

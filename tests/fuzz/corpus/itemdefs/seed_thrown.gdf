@@ -26,6 +26,8 @@ item flask {
         blind { max_duration 4.5  range 2048  min_dot -0.2  afterimage 1 }
         explosion { radius 350  damage 98  falloff linear  ward_pen 0.6 }
         parts_fog 3.0
-        summon { minion skeleton }
+        summon { minion skeleton  count 2  lifetime 20  advance 1500 }
     }
 }
+item bell { slot utility primary_cast { delivery thrown fuse rest summon { minion skeleton count 99 lifetime -1 advance nan } } }
+minion skeleton { health 60 move_speed 230 damage 20 windup 0.4 rise_time 1.0 cap_per_team 4 }

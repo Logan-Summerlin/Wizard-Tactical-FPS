@@ -126,7 +126,7 @@ recharge, 1–5 items, Q last item, ` console. Useful console commands:
 `bot_add [name] [idle|wander|<route>] [covenant|wardens]`, `sv_cheats 1` then
 `noclip`, `god`, `freecam`, `setviewpos`, `setpos`, `setang`, `bot_goto`,
 `bot_use`; `net_graph 3`, `cl_showspeed 1`;
-`record <name>` / `stop`, `playdemo <name>`, `timedemo bhop_ashford_gb`
+`record <name>` / `stop`, `playdemo <name>`, `timedemo bhop_ashford_keep`
 (writes `benchmarks/timedemo_<name>.json` in the user directory). Client
 options: `-width N -height N`, `-windowed`, `-nosound`, `-userdir <dir>`,
 `-gfxdebug -gfxstrict` (graphics validation; exit code 3 on errors).

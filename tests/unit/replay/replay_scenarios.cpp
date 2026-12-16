@@ -12,6 +12,7 @@
 #include "game/server/bot.h"
 #include "game/server/bot_director.h"
 #include "game/server/bot_utility.h"
+#include "game/server/sv_archetypes.h"
 #include "game/server/sv_combat.h"
 #include "game/shared/effect_events.h"
 #include "game/shared/route.h"
@@ -1209,6 +1210,290 @@ private:
 };
 
 // =====================================================================================================
+// (g3) signatures (MVP M8, docs/design/archetypes.md): a Wizard and a Warlock picked with the recorded
+//      `archetype` action. The Wizard raises its Arcane Barrier in front of a running enemy: it rises,
+//      blocks the runner, stops the Wizard's shots and breaks under them. The Warlock's Hex Mark Marks
+//      the runner (+10% damage taken); the Warlock kills it and gets the charge back.
+// =====================================================================================================
+
+game::GameWorldConfig signatures_config() {
+    game::GameWorldConfig cfg = arsenal_config();  // the game's items, `give`
+    cfg.rules.archetypes = 1;
+    cfg.rules.archetype_limit = 2;
+    return cfg;
+}
+
+std::vector<u8> signatures_map() {
+    MapBuilder b("replay: signatures");
+    b.room(Vec3(-1024, -512, 0), Vec3(1024, 512, 384));
+    b.spawn(Vec3(-600, 0, 40), 0.0f);    // the Wizard
+    b.spawn(Vec3(-600, 250, 40), 0.0f);  // the Warlock
+    b.spawn(Vec3(400, 0, 40), 180.0f);   // the runner
+    return b.build("replay_signatures");
+}
+
+const Vec3 kBarrierFloor(-250, 0, 0);  // the floor point the Wizard raises its Barrier on
+constexpr u32 kBarrierPress = 24;      // the signature key held from here ...
+constexpr u32 kBarrierRelease = 30;    // ... and let go: the Barrier rises
+constexpr u32 kRunnerRunFrom = 60;     // the runner runs at the Wizard (into the Barrier) until kRunnerBack
+constexpr u32 kWizardFireFrom = 300;   // the Wizard shoots at the runner through the Barrier until it breaks
+constexpr u32 kRunnerBack = 420;       // the runner walks back to its spot and stands
+constexpr u32 kMarkPress = 620;        // the Warlock's Hex Mark at the standing runner (flies at the press)
+constexpr u32 kWarlockFireFrom = 650;  // ... then the Warlock shoots the Marked runner
+
+class SignaturesDriver final : public Driver {
+public:
+    void start(GameWorld& w) override {
+        REQUIRE(w.add_player("wizard", game::kTeamCovenant, false) == 0);
+        REQUIRE(w.add_player("warlock", game::kTeamCovenant, false) == 1);
+        REQUIRE(w.add_player("runner", game::kTeamWardens, false) == 2);
+        wizard_.slot = 0;
+        warlock_.slot = 1;
+        runner_.slot = 2;
+        const i32 staff = w.items().find_id("stormcaller_staff");
+        REQUIRE(staff >= 0);
+        staff_ = static_cast<u16>(staff);
+    }
+    void inputs(GameWorld& w) override {
+        const u32 t = w.tick();
+        if (t == 1) {
+            w.player_action(0, game::PlayerAction::Archetype, static_cast<u16>(game::sv_archetype_find("wizard") + 1));
+            w.player_action(1, game::PlayerAction::Archetype, static_cast<u16>(game::sv_archetype_find("warlock") + 1));
+            w.player_action(0, game::PlayerAction::Give, static_cast<u16>(staff_ + 1u));
+            w.player_action(1, game::PlayerAction::Give, static_cast<u16>(staff_ + 1u));
+        }
+        wizard_.send(w, wizard_cmd(w, t));
+        warlock_.send(w, warlock_cmd(w, t));
+        runner_.send(w, runner_cmd(w, t));
+    }
+    void observe(const GameWorld& w) override {
+        const PlayerComponent* runner = player(w, 2);
+        const PlayerComponent* warlock = player(w, 1);
+        if (warlock && warlock->signature_charges == 0) mark_spent_ = mark_spent_ || warlock->archetype != 0;
+        bool standing = false;
+        for (u32 i = 0; i < w.entities().high_water(); ++i) {
+            const game::BarrierComponent* b = w.barriers().get(i);
+            if (!b || !w.entities().live(i)) continue;
+            raised_ = true;
+            standing = !b->broken && !(w.entities().at(i).effect_bits & game::kEfDead);
+            if (b->broken) broken_ = true;
+            if (b->health < b->max_health) damaged_ = true;
+            if (standing && runner && runner->alive && w.tick() < kRunnerBack) {
+                min_runner_x_ = grim::min(min_runner_x_, runner->pm.origin.x);
+                barrier_x_ = b->base.x;
+            }
+        }
+        if (runner && runner->alive && game::status_active(runner->status_end_tick, game::kStatusMarked, w.tick())) {
+            marked_ = true;
+            if (game::mode_bit_marked_by(game::kTeamCovenant) & w.entities().at(w.player_handle(2).index()).mode_bits)
+                mark_bit_ = true;
+        }
+        for (const GameEvent& e : w.events()) {
+            if (e.type == GameEventType::DamageTaken && e.entity == w.player_handle(2) &&
+                e.other == w.player_handle(1) && marked_ && e.fparam > 0.0f) {
+                ++marked_hits_;
+            }
+            if (e.type == GameEventType::Kill && e.entity == w.player_handle(2) && e.other == w.player_handle(1)) {
+                killed_ = true;
+            }
+        }
+        if (killed_ && mark_spent_ && warlock && warlock->signature_charges == 1) refunded_ = true;
+    }
+    void coverage(std::vector<Coverage>& out) const override {
+        out.push_back({"the Wizard's Barrier rises", raised_, raised_ ? "yes" : "no"});
+        const bool blocked = raised_ && min_runner_x_ > barrier_x_;
+        out.push_back({"the Barrier blocks the runner", blocked,
+                       fmt("runner x >= %.0f, barrier at %.0f", static_cast<double>(min_runner_x_),
+                           static_cast<double>(barrier_x_))});
+        out.push_back({"the Barrier stops the Wizard's shots", damaged_, damaged_ ? "yes" : "no"});
+        out.push_back({"the Barrier breaks under fire", broken_, broken_ ? "yes" : "no"});
+        out.push_back({"the Hex Mark Marks the runner (mode bit)", marked_ && mark_bit_, marked_ ? "yes" : "no"});
+        out.push_back({"the Warlock hits the Marked runner", marked_hits_ > 0, fmt("%u hit(s)", marked_hits_)});
+        out.push_back({"killing the Marked runner refunds the charge", refunded_, refunded_ ? "yes" : "no"});
+    }
+
+private:
+    UserCmd wizard_cmd(GameWorld& w, u32 t) {
+        const Vec3 eye = eye_of(w, 0);
+        if (t >= kBarrierPress && t < kWizardFireFrom) {
+            UserCmd c = cmd(aim_yaw(eye, kBarrierFloor), aim_pitch(eye, kBarrierFloor));
+            if (t < kBarrierRelease) c.buttons = game::kButtonSpell;
+            return c;
+        }
+        const Vec3 target = eye_of(w, 2) - Vec3(0, 0, 20);
+        UserCmd c = cmd(aim_yaw(eye, target), aim_pitch(eye, target));
+        if (t == 2) c.item_select = select(w, 0);
+        if (t >= kWizardFireFrom && t < kRunnerBack && !broken_) c.buttons = game::kButtonCast;
+        return c;
+    }
+    UserCmd warlock_cmd(GameWorld& w, u32 t) {
+        const Vec3 eye = eye_of(w, 1);
+        const Vec3 target = eye_of(w, 2) - Vec3(0, 0, 16);
+        UserCmd c = cmd(aim_yaw(eye, target), aim_pitch(eye, target));
+        if (t == 2) c.item_select = select(w, 1);
+        if (t == kMarkPress) c.buttons = game::kButtonSpell;
+        const PlayerComponent* r = player(w, 2);
+        if (t >= kWarlockFireFrom && r && r->alive && !killed_) c.buttons = game::kButtonCast;
+        return c;
+    }
+    UserCmd runner_cmd(GameWorld& w, u32 t) {
+        const Vec3 at = origin_of(w, 2);
+        if (t >= kRunnerRunFrom && t < kRunnerBack) return run_to(at, Vec3(-900, 0, 0));
+        if (t >= kRunnerBack && flat_distance(at, Vec3(400, 0, 0)) > 24.0f) return run_to(at, Vec3(400, 0, 0));
+        return cmd(180.0f);
+    }
+    u8 select(const GameWorld& w, u32 slot) const {
+        const i32 index = w.find_inventory_item(slot, staff_);
+        return index >= 0 ? static_cast<u8>(index + 1) : 0;
+    }
+
+    Pad wizard_, warlock_, runner_;
+    u16 staff_ = 0;
+    bool raised_ = false, damaged_ = false, broken_ = false;
+    f32 min_runner_x_ = 1.0e9f, barrier_x_ = 0.0f;
+    bool marked_ = false, mark_bit_ = false, mark_spent_ = false, killed_ = false, refunded_ = false;
+    u32 marked_hits_ = 0;
+};
+
+// =====================================================================================================
+// (g4) minions (MVP M8, docs/design/minions.md): a Grave Bell thrown with the bots' solver raises two
+//      Skeletons; they rise, advance along the throw, engage a Warden and swing after their wind-up;
+//      the Warden kills one with a headshot and the other with body hits; the corpses go.
+// =====================================================================================================
+
+std::vector<u8> minions_map() {
+    MapBuilder b("replay: minions");
+    b.room(Vec3(-1024, -512, 0), Vec3(1024, 512, 384));
+    b.spawn(Vec3(-800, 0, 40), 0.0f);   // the thrower
+    b.spawn(Vec3(450, 0, 40), 180.0f);  // the Warden
+    return b.build("replay_minions");
+}
+
+const Vec3 kBellTarget(-350, 0, 0);
+constexpr u32 kBellAim = 30;
+constexpr u32 kBellHold = 4;
+constexpr u32 kWardenFireFrom = 480;  // the Warden lets the Skeletons come and swing, then shoots
+
+class MinionsDriver final : public Driver {
+public:
+    void start(GameWorld& w) override {
+        REQUIRE(w.add_player("thrower", game::kTeamCovenant, false) == 0);
+        REQUIRE(w.add_player("warden", game::kTeamWardens, false) == 1);
+        thrower_.slot = 0;
+        warden_.slot = 1;
+        const i32 bell = w.items().find_id("grave_bell");
+        const i32 staff = w.items().find_id("stormcaller_staff");
+        REQUIRE(bell >= 0);
+        REQUIRE(staff >= 0);
+        bell_ = static_cast<u16>(bell);
+        staff_ = static_cast<u16>(staff);
+    }
+    void inputs(GameWorld& w) override {
+        const u32 t = w.tick();
+        if (t == 1) {
+            w.player_action(0, game::PlayerAction::Give, static_cast<u16>(bell_ + 1u));
+            w.player_action(1, game::PlayerAction::Give, static_cast<u16>(staff_ + 1u));
+        }
+        thrower_.send(w, thrower_cmd(w, t));
+        warden_.send(w, warden_cmd(w, t));
+    }
+    void observe(const GameWorld& w) override {
+        u32 alive = 0;
+        for (u32 i = 0; i < w.entities().high_water(); ++i) {
+            const game::MinionComponent* m = w.minions().get(i);
+            if (!m || !w.entities().live(i)) continue;
+            seen_ |= 1u << (i % 32u);
+            if (!m->dead) ++alive;
+            if (m->state == game::MinionState::Advance) advanced_ = true;
+            if (m->state == game::MinionState::Engage) engaged_ = true;
+            if (m->swing_tick != 0) swung_ = true;
+            far_ = grim::max(far_, m->pm.origin.x - kBellTarget.x);
+        }
+        max_alive_ = grim::max(max_alive_, alive);
+        if (max_alive_ == 2 && alive == 0 && w.minions().size() == 0) gone_ = true;
+        for (const GameEvent& e : w.events()) {
+            if (e.type != GameEventType::DamageTaken) continue;
+            // A Skeleton's swing is credited to its owner (the thrower) with the Grave Bell.
+            if (e.entity == w.player_handle(1) && e.other == w.player_handle(0) && e.fparam > 0.0f) hit_warden_ = true;
+            const bool killed = ((e.iparam >> 8) & game::kDmgEvKilled) != 0;
+            if (w.player_slot(e.other) == 1 && killed) {
+                if (e.fparam >= 59.0f) ++one_shot_;  // a headshot takes all of the 60 health at once
+                else ++worn_;
+            }
+        }
+    }
+    void coverage(std::vector<Coverage>& out) const override {
+        out.push_back({"the Grave Bell raises two Skeletons", max_alive_ == 2, fmt("%u alive at most", max_alive_)});
+        out.push_back({"they advance along the throw", advanced_ && far_ > 300.0f,
+                       fmt("%.0f u past the bell", static_cast<double>(far_))});
+        out.push_back({"they engage the Warden and swing", engaged_ && swung_, engaged_ ? "engaged" : "no"});
+        out.push_back({"a swing hits the Warden", hit_warden_, hit_warden_ ? "yes" : "no"});
+        out.push_back({"a headshot kills one at once", one_shot_ >= 1, fmt("%u", one_shot_)});
+        out.push_back({"body hits wear one down", worn_ >= 1, fmt("%u", worn_)});
+        out.push_back({"the corpses are removed", gone_, gone_ ? "yes" : "no"});
+    }
+
+private:
+    UserCmd thrower_cmd(GameWorld& w, u32 t) {
+        UserCmd c = cmd(aim_.yaw, aim_.pitch);
+        if (t == 2) {
+            const i32 index = w.find_inventory_item(0, bell_);
+            if (index >= 0) c.item_select = static_cast<u8>(index + 1);
+        }
+        if (t == kBellAim) {
+            game::SpellWorld& live = *game::sv_spell_world(w);
+            const game::ItemSpellDef* def = live.spells.item(bell_);
+            REQUIRE(def);
+            live.trace.use_live();
+            const f32 g = game::projectile_gravity(def->cast[0], w.move_vars().gravity);
+            aimed_ = game::bot_aim_throw(live.trace, def->cast[0], g, eye_of(w, 0), kBellTarget, 120.0f, 200.0f,
+                                         w.tick(), w.player_handle(0).index(), &aim_);
+            c = cmd(aim_.yaw, aim_.pitch);
+        }
+        if (aimed_ && t > kBellAim && t <= kBellAim + kBellHold) {
+            const bool primary = aim_.strength != game::ThrowStrength::Short;
+            const bool alt = aim_.strength != game::ThrowStrength::Long;
+            c.buttons = static_cast<u16>((primary ? game::kButtonCast : 0) | (alt ? game::kButtonAlt : 0));
+        }
+        return c;
+    }
+    // The Warden waits, then shoots the nearest Skeleton: the first in the head, the next in the body.
+    UserCmd warden_cmd(GameWorld& w, u32 t) {
+        const Vec3 eye = eye_of(w, 1);
+        UserCmd c = cmd(180.0f);
+        if (t == 2) {
+            const i32 index = w.find_inventory_item(1, staff_);
+            if (index >= 0) c.item_select = static_cast<u8>(index + 1);
+        }
+        if (t < kWardenFireFrom) return c;
+        f32 best = 1.0e9f;
+        Vec3 target;
+        for (u32 i = 0; i < w.entities().high_water(); ++i) {
+            const game::MinionComponent* m = w.minions().get(i);
+            if (!m || m->dead || !w.entities().live(i) || m->state == game::MinionState::Rise) continue;
+            const f32 d = flat_distance(m->pm.origin, eye);
+            if (d >= best) continue;
+            best = d;
+            const f32 height = one_shot_ == 0 ? game::pmove_hull_eye_offset(m->pm) : 0.0f;
+            target = m->pm.origin + Vec3(0, 0, height);
+        }
+        if (best > 1.0e8f) return c;
+        c = cmd(aim_yaw(eye, target), aim_pitch(eye, target));
+        // Single presses (one shot per press) so each hit is counted on its own.
+        c.buttons = (t % 8u) == 0 ? game::kButtonCast : 0;
+        return c;
+    }
+
+    Pad thrower_, warden_;
+    u16 bell_ = 0, staff_ = 0;
+    game::ThrowAim aim_;
+    bool aimed_ = false;
+    u32 seen_ = 0, max_alive_ = 0, one_shot_ = 0, worn_ = 0;
+    bool advanced_ = false, engaged_ = false, swung_ = false, hit_warden_ = false, gone_ = false;
+    f32 far_ = 0.0f;
+};
+
+// =====================================================================================================
 // (h) Sunder bots (MVP M5, docs/design/bots.md 8): the Sunder map with a navmesh baked by grimc, the
 //     bot director thinking every tick like sv_frame, scripted humans for what bots must react to.
 // =====================================================================================================
@@ -1436,14 +1721,20 @@ std::unique_ptr<Driver> make() {
 }
 
 constexpr NamedMap kMaps[] = {
-    {"corridor", "replay_corridor", corridor_map}, {"collisions", "replay_collisions", collisions_map},
-    {"movers", "replay_movers", movers_map},       {"spells", "replay_spells", spells_map},
-    {"drift", "replay_drift", drift_map},          {"sunder", "replay_sunder", sunder_map},
-    {"arsenal", "replay_arsenal", arsenal_map},    {"utility", "replay_utility", utility_map},
+    {"corridor", "replay_corridor", corridor_map},
+    {"collisions", "replay_collisions", collisions_map},
+    {"movers", "replay_movers", movers_map},
+    {"spells", "replay_spells", spells_map},
+    {"drift", "replay_drift", drift_map},
+    {"sunder", "replay_sunder", sunder_map},
+    {"arsenal", "replay_arsenal", arsenal_map},
+    {"utility", "replay_utility", utility_map},
+    {"signatures", "replay_signatures", signatures_map},
+    {"minions", "replay_minions", minions_map},
 };
 constexpr NamedConfig kConfigs[] = {
     {"sunder", sunder_base_config}, {"plant", plant_config},     {"seal", seal_config},
-    {"flow", flow_config},          {"arsenal", arsenal_config},
+    {"flow", flow_config},          {"arsenal", arsenal_config}, {"signatures", signatures_config},
 };
 constexpr NamedSpellDefs kSpellDefs[] = {{"content", arsenal_spell_defs}};
 
@@ -1490,6 +1781,13 @@ const std::vector<Scenario>& scenarios() {
              "the four utilities thrown with the bots' solver: fire on a player, fog puts it out, Thunder parts the "
              "fog, a Sunburst blinds a watcher",
              496, utility_map, make<UtilityDriver>, arsenal_config, arsenal_spell_defs},
+            {"signatures", "replay_signatures",
+             "M8 signatures: a Barrier rises, blocks a runner and the shots, breaks under fire; the Hex Mark Marks "
+             "the runner, its kill refunds the charge",
+             760, signatures_map, make<SignaturesDriver>, signatures_config, arsenal_spell_defs},
+            {"minions", "replay_minions",
+             "M8 Grave Bell: two Skeletons rise, advance, engage and swing; a headshot and body hits kill them", 900,
+             minions_map, make<MinionsDriver>, arsenal_config, arsenal_spell_defs},
             {"bots_plant", "replay_bots",
              "Sunder bot (M5): a Covenant bot alone carries the seed onto Nexus A, plants, the Rift erupts", 760,
              bots_map, make<BotPlantDriver>, bots_plant_config},

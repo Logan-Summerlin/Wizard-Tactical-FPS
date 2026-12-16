@@ -1,0 +1,3 @@
+archetype warlock { school death signature mark passive { heal_on_kill 15 heal_max_health 100 } }
+signature mark { delivery projectile charges 1 max_charges 2 refund_on_kill true speed 3000 radius 4 lifetime 1
+    status marked status_duration 4 damage_taken_mult 1.1 }

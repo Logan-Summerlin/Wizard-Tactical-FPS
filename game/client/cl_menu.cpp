@@ -17,6 +17,8 @@ namespace {
 
 // The value is data: default.cfg sets it (not archived, so a new build's map reaches every player).
 grim::Cvar ui_offline_map("ui_offline_map", "", grim::CVAR_NONE, "Map of the menu's Play Offline (set in default.cfg)");
+grim::Cvar ui_offline_archetypes("ui_offline_archetypes", "1", grim::CVAR_ARCHIVE,
+                                 "Play Offline with archetypes (1) or the Classic rule set (0): mp_archetypes");
 grim::Cvar ui_offline_rounds("ui_offline_rounds", "16", grim::CVAR_ARCHIVE,
                              "Play Offline match length: mp_maxrounds 16 (short, MR8) or 24 (full, MR12)", 2.0f, 60.0f);
 
@@ -31,7 +33,14 @@ static_assert(sizeof(kScreenNames) / sizeof(kScreenNames[0]) == static_cast<usiz
 // Row ids of the screens built here.
 enum MainRow : u8 { kMainPlay, kMainSettings, kMainHelp, kMainCredits, kMainQuit };
 enum PauseRow : u8 { kPauseResume, kPauseSettings, kPauseHelp, kPauseLeave };
-enum OfflineRow : u8 { kOfflineSide, kOfflineDifficulty, kOfflineLength, kOfflineArchetypes, kOfflineStart };
+enum OfflineRow : u8 {
+    kOfflineSide,
+    kOfflineDifficulty,
+    kOfflineLength,
+    kOfflineArchetypes,
+    kOfflineArchetype,
+    kOfflineStart
+};
 constexpr u8 kSettingsPage = 0;  // + the page's index in kSettingsPages
 enum MatchEndRow : u8 { kMatchEndMenu };
 constexpr u8 kBack = 255;  // "Back" on every sub-screen
@@ -112,15 +121,26 @@ const char* side_label(std::string_view team) {
 
 constexpr const char* kDifficulty[] = {"Easy", "Normal", "Hard"};
 
+// The archetypes a player can pick (MVP M8: the Wizard and the Warlock), "auto" first.
+constexpr const char* kArchetypes[] = {"auto", "wizard", "warlock"};
+
+const char* archetype_label(std::string_view name) {
+    if (grim::str_iequal(name, "wizard")) return "Wizard (Arcane Barrier)";
+    if (grim::str_iequal(name, "warlock")) return "Warlock (Hex Mark)";
+    return "Auto";
+}
+
 void offline_rows(MenuRows* out) {
     out->add(MenuRowKind::Value, kOfflineSide, "Side").value.assign(side_label(cvar_text("mp_humanteam")));
     const i32 d = grim::clamp(cvar_int("bot_difficulty", 1), 0, 2);
     out->add(MenuRowKind::Value, kOfflineDifficulty, "Bot difficulty").value.assign(kDifficulty[d]);
     out->add(MenuRowKind::Value, kOfflineLength, "Match length")
         .value.assign(ui_offline_rounds.i() <= 16 ? "Short (MR8)" : "Full (MR12)");
-    MenuRow& arch = out->add(MenuRowKind::Value, kOfflineArchetypes, "Archetypes");
-    arch.value.assign("Off (after M8)");
-    arch.enabled = false;  // the archetypes arrive with MVP_PLAN M8
+    const bool archetypes = ui_offline_archetypes.b();
+    out->add(MenuRowKind::Value, kOfflineArchetypes, "Archetypes").value.assign(archetypes ? "On" : "Off (Classic)");
+    MenuRow& pick = out->add(MenuRowKind::Value, kOfflineArchetype, "Your archetype");
+    pick.value.assign(archetype_label(cvar_text("cl_archetype")));
+    pick.enabled = archetypes;
     out->add(MenuRowKind::Button, kOfflineStart, "Start");
     out->add(MenuRowKind::Button, kBack, "Back");
 }
@@ -187,6 +207,7 @@ void start_offline() {
                  : (grim::str_iequal(side, "wardens") ? static_cast<u8>(kTeamWardens) : static_cast<u8>(kTeamNone));
     o.difficulty = cvar_int("bot_difficulty", 1);
     o.max_rounds = ui_offline_rounds.i();
+    o.archetypes = ui_offline_archetypes.b();
     char text[256];
     if (!offline_start_commands(o, ui_offline_map.view(), text, sizeof(text))) {
         grim::log_warn("Play Offline: no map (ui_offline_map, set in default.cfg)");
@@ -219,6 +240,15 @@ void adjust_offline(u8 id, i32 direction) {
         set_cvar("bot_difficulty", value);
     } else if (id == kOfflineLength) {
         set_cvar("ui_offline_rounds", ui_offline_rounds.i() <= 16 ? "24" : "16");
+    } else if (id == kOfflineArchetypes) {
+        set_cvar("ui_offline_archetypes", ui_offline_archetypes.b() ? "0" : "1");
+    } else if (id == kOfflineArchetype) {
+        const std::string_view now = cvar_text("cl_archetype");
+        i32 i = 0;
+        for (i32 k = 0; k < 3; ++k) {
+            if (grim::str_iequal(now, kArchetypes[k])) i = k;
+        }
+        set_cvar("cl_archetype", kArchetypes[(i + 3 + direction) % 3]);
     }
 }
 
@@ -540,10 +570,10 @@ void menu_adjust(i32 direction) {
 bool offline_start_commands(const OfflineOptions& options, std::string_view map, char* out, usize capacity) {
     const char* side = options.side == kTeamCovenant ? "covenant" : (options.side == kTeamWardens ? "wardens" : "auto");
     const usize n = grim::str_format(out, capacity,
-                                     "mp_mode sunder\nmp_maxrounds %d\nmp_humanteam %s\nbot_difficulty %d\nmp_bots 1\n"
-                                     "map %.*s\n",
+                                     "mp_mode sunder\nmp_maxrounds %d\nmp_humanteam %s\nbot_difficulty %d\n"
+                                     "mp_archetypes %d\nmp_bots 1\nmap %.*s\n",
                                      options.max_rounds, side, grim::clamp(options.difficulty, 0, 2),
-                                     static_cast<int>(map.size()), map.data());
+                                     options.archetypes ? 1 : 0, static_cast<int>(map.size()), map.data());
     return !map.empty() && n + 1 < capacity;
 }
 

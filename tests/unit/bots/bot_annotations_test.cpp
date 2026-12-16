@@ -78,3 +78,27 @@ TEST_CASE("bot annotations: info_nav_hint points are read, points off the mesh d
     REQUIRE(site_a->plant_count >= 1);
     CHECK(grim::length2d(site_a->plant[0].pos - Vec3(760, 560, 0)) < 16.0f);
 }
+
+TEST_CASE("bot annotations: Covenant cover hints are post-plant spots; the staging time counts a timed gate") {
+    stest::SpellsOn spells;
+    GameWorldConfig cfg;
+    cfg.rules.mode = static_cast<u32>(GameMode::Sunder);
+    auto w = stest::make_world(btest::gated_map(), cfg, "gated");
+    BotAnnotations a;
+    a.build(*w);
+    REQUIRE(a.ready());
+    for (const char letter : {'A', 'B'}) {
+        const BotSite* site = a.site(letter);
+        REQUIRE(site);
+        CAPTURE(letter);
+        // The Covenant cover hint 400 u west of the Nexus is a post-plant spot, not a Warden hold.
+        REQUIRE(site->guard_count == 1);
+        CHECK(grim::length2d(site->guard[0].pos - (site->center + Vec3(-400, 0, 0))) < 32.0f);
+        for (u32 i = 0; i < site->hold_count; ++i)
+            CHECK(grim::length2d(site->hold[i].pos - site->guard[0].pos) > 32.0f);
+        // From the Covenant spawn through the gate (open 5 s after the freeze time, 0.5 s to rise)
+        // to the staging point: at least the gate's time, plus the walk beyond it.
+        CHECK(site->stage_seconds > btest::kGateDelay + 0.5f);
+        CHECK(site->stage_seconds < btest::kGateDelay + 0.5f + 10.0f);
+    }
+}

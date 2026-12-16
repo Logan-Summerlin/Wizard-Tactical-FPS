@@ -25,6 +25,9 @@ inline constexpr u32 kSpellTraceMask = grim::gbsp::kMaskShot | grim::gbsp::kCont
 inline constexpr u32 kMaxHitscanImpacts = 6;  // wall layers + the final hit
 inline constexpr u32 kMaxPenetrationLayers = 4;
 inline constexpr u32 kNoEntity = 0xFFFFFFFFu;
+// TraceResult::model of a solid that is not a brush (an Arcane Barrier, archetypes.md 2): bolts
+// never penetrate it.
+inline constexpr i32 kTraceModelBarrier = -2;
 
 class SpellTraceWorld {
 public:

@@ -297,6 +297,8 @@ TEST_CASE("replay: arsenal (every held item given and cast)") { verify_scenario(
 TEST_CASE("replay: utility_throws (fire, fog, Thunder, Sunburst and their interactions)") {
     verify_scenario("utility_throws");
 }
+TEST_CASE("replay: signatures (Barrier rises, blocks, breaks; Hex Mark, its refund)") { verify_scenario("signatures"); }
+TEST_CASE("replay: minions (Grave Bell Skeletons rise, advance, swing, die)") { verify_scenario("minions"); }
 TEST_CASE("replay: sunder_halftime_overtime (halftime, overtime, match end)") {
     verify_scenario("sunder_halftime_overtime");
 }
@@ -321,7 +323,7 @@ TEST_CASE("replay: scripted scenarios (tests/data/replay/*.replay.gdf)") {
     MESSAGE(n << " scripted scenario(s)");
 }
 
-TEST_CASE("replay: the golden set stays small (< 1.5 MB) and every scenario has one") {
+TEST_CASE("replay: the golden set stays small (< 2 MB) and every scenario has one") {
     for (const Scenario& s : scenarios()) {
         CHECK(s.ticks <= 15u * 64u);
         for (const char* ext : {".gdem", ".checkpoints"}) {
@@ -343,7 +345,9 @@ TEST_CASE("replay: the golden set stays small (< 1.5 MB) and every scenario has 
     // compact checkpoints (version 2) halved the checkpoint files, which leaves room for new
     // scenarios (tests/golden/replay/README.md). An update rewrites the content demos after this
     // test: replay.py's verification run checks the budget.
-    if (update_reason().empty()) CHECK(total < 1536u * 1024u);
+    // 2 MB since MVP M8: the set had reached 1.50 MB with the M5-M7 bot, utility and content demos, and
+    // the signature and minion scenarios add about 0.16 MB.
+    if (update_reason().empty()) CHECK(total < 2048u * 1024u);
 }
 
 // Diagnostics for scenario authors (skipped by default): prints the players'
@@ -402,6 +406,23 @@ TEST_CASE("replay: trace a scenario's live run" * doctest::skip()) {
             char buf[96];
             std::snprintf(buf, sizeof(buf), " | mover%u st%d z%.1f", i, static_cast<int>(m->state),
                           static_cast<double>(m->offset.z));
+            line += buf;
+        }
+        for (u32 i = 0; i < w->entities().high_water(); ++i) {
+            const game::MinionComponent* m = w->minions().get(i);
+            const game::BarrierComponent* b = w->barriers().get(i);
+            if (!m && !b) continue;
+            char buf[96];
+            if (m) {
+                std::snprintf(buf, sizeof(buf), " | minion%u st%d (%.0f %.0f %.0f) hp%.0f", i,
+                              static_cast<int>(m->state), static_cast<double>(m->pm.origin.x),
+                              static_cast<double>(m->pm.origin.y), static_cast<double>(m->pm.origin.z),
+                              static_cast<double>(m->health));
+            } else {
+                std::snprintf(buf, sizeof(buf), " | barrier%u (%.0f %.0f) hp%.0f%s", i, static_cast<double>(b->base.x),
+                              static_cast<double>(b->base.y), static_cast<double>(b->health),
+                              b->broken ? " broken" : "");
+            }
             line += buf;
         }
         MESSAGE(line << " |" << events);

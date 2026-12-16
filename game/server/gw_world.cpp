@@ -126,6 +126,8 @@ void GameWorld::unload() {
     lights_.clear();
     projectiles_.clear();
     dropped_.clear();
+    minions_.clear();
+    barriers_.clear();
     spawn_points_.clear();
     config_strings_.clear();
     events_.clear();
@@ -145,6 +147,8 @@ void GameWorld::reset_simulation(const GameWorldConfig& config) {
     lights_.clear();
     projectiles_.clear();
     dropped_.clear();
+    minions_.clear();
+    barriers_.clear();
     spawn_points_.clear();
     for (u32& c : spawn_cursor_) c = 0;
     for (u32 i = 0; i < name_count_; ++i) names_[i].clear();
@@ -483,6 +487,8 @@ void GameWorld::free_entity(EntityHandle h) {
     lights_.remove(index);
     projectiles_.remove(index);
     dropped_.remove(index);
+    minions_.remove(index);
+    barriers_.remove(index);
     funcs_[index] = EntityFuncs{};
     entities_.free(h);
 }
@@ -576,6 +582,15 @@ u64 GameWorld::state_hash() const {
             // PlayerSpellState up to the zoom level (the Phase 1 layout), then the zoom when used.
             s.h.update(&p->spell, offsetof(PlayerSpellState, zoom));
             if (p->spell.zoom) s.pod(p->spell.zoom);
+            // Archetype fields only when used, so Classic hashes stay comparable.
+            if (p->archetype || p->signature_charges || p->signature_flags || p->marked_by.valid()) {
+                s.pod(p->archetype);
+                s.pod(p->signature_charges);
+                s.pod(p->signature_flags);
+                s.pod(p->marked_by.value);
+                s.pod(p->marked_damage_mult);
+                s.vec(p->marked_from);
+            }
             // Game-mode fields only when used, so sandbox hashes stay comparable.
             if (p->gold || p->mode_flags || p->assists || p->mvps) {
                 s.pod(p->gold);
@@ -621,6 +636,20 @@ u64 GameWorld::state_hash() const {
         }
         if (const ProjectileComponent* pr = projectiles_.get(i)) s.pod(*pr);
         if (const DroppedItemComponent* d = dropped_.get(i)) s.pod(*d);
+        if (const MinionComponent* m = minions_.get(i)) {
+            s.pod(m->kind);
+            s.pod(static_cast<u8>(m->state));
+            s.pod(m->dead);
+            s.pod(m->health);
+            s.pod(m->owner.value);
+            s.pod(m->target.value);
+            s.pod(m->end_tick);
+            s.pod(m->swing_tick);
+            s.pod(m->next_swing_tick);
+            s.vec(m->goal);
+            s.pod(m->pm);
+        }
+        if (const BarrierComponent* b = barriers_.get(i)) s.pod(*b);
     }
     s.pod(config_strings_.hash());
     if (game_rules_sunder(rules_)) s.pod(sunder_);

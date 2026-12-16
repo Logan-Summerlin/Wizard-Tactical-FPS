@@ -31,7 +31,7 @@ definitions; `--fix` regenerates the FGD and entity catalogue), `verify`
 `xvfb-run -a -s "-screen 0 1280x720x24" ...`.
 
 Run the client: `build/linux-gcc/bin/spellstrike -basedir build/linux-gcc/base +map gb_box`
-(`+sv_cheats 1` for cheat commands; `+timedemo bhop_ashford_gb` benchmarks).
+(`+sv_cheats 1` for cheat commands; `+timedemo bhop_ashford_keep` benchmarks).
 Dedicated server: `build/linux-gcc/bin/spellstrike_ds -basedir ... +map ashford_gb`.
 
 ## Definition of Done

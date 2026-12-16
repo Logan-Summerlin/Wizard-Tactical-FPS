@@ -7,13 +7,14 @@
 //
 // What a utility does comes from its definition (a field that blocks sight is
 // fog, a Blind is a flash, a fire field is fire, a blast that parts fog is a
-// Thunder rune), so the rules name no item. The rules (bots.md 6): fog on
+// Thunder rune, one that summons minions a Grave Bell), so the rules name no item. The rules (bots.md 6): fog on
 // the Wardens' entry when the Covenant executes and on the Rift for a Warden
 // retake; a Sunburst over cover onto an enemy the team knows about before
 // walking into them; Dragonfire on a plant spot with enemies on it, and on the
 // Rift while a Warden Seals; Thunder on enemies standing together or holding
 // the site or Rift the bot goes for, and on the other team's fog in its way
-// (it parts it). A bot throws only the utilities of its skill level
+// (it parts it); a Grave Bell (M8) on the target site as the Covenant's
+// execute starts and on the Rift for a Warden retake. A bot throws only the utilities of its skill level
 // (bots.gdf `utility`).
 //
 // The aim (bot_aim_throw) is a lineup computed from where the bot stands: the

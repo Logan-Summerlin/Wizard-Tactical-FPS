@@ -119,11 +119,16 @@ void draw_entities(const RadarFrame& rf, const ClientFrame& f, u8 team) {
             if (es.team == team) {
                 dot(rf, es.origin, es.number == f.spectated ? 5.0f : 4.0f, hud_team_color(es.team));
                 if ((es.mode_bits & kMbSeedCarrier) && team == kTeamCovenant) ring(rf, es.origin, 8.0f, seed_color);
+            } else if (es.mode_bits & mode_bit_marked_by(team)) {
+                // A Hex Mark of our team: seen through walls (MVP M8).
+                dot(rf, es.origin, 4.0f, rgba8(150, 255, 110));
             } else if (es.mode_bits & spotted) {
                 dot(rf, es.origin, 4.0f, rgba8(255, 60, 50));
             }
         } else if (type == EntityType::DroppedItem && is_seed(f, es.held_item)) {
             if (team == kTeamCovenant || (es.mode_bits & spotted)) dot(rf, es.origin, 5.0f, seed_color);
+        } else if (type == EntityType::Minion && !(es.effect_bits & kEfDead)) {
+            if (es.team == team || (es.mode_bits & spotted)) dot(rf, es.origin, 3.0f, rgba8(150, 220, 110));
         } else if (type == EntityType::RiftSeed) {
             dot(rf, es.origin, 6.0f, seed_color);
             ring(rf, es.origin, 10.0f, rgba8(255, 255, 255, 200));

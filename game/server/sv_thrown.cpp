@@ -15,7 +15,10 @@
 // once; a blast with `parts_fog` parts the fog fields it reaches.
 #include "game/server/sv_combat.h"
 
+#include <cstring>
+
 #include "engine/core/log.h"
+#include "game/server/sv_minions.h"
 #include "game/shared/effect_events.h"
 #include "game/shared/projectile.h"
 #include "game/shared/status.h"
@@ -160,12 +163,34 @@ void part_fog(SpellWorld& sw, Vec3 at, f32 radius, f32 seconds) {
     }
 }
 
+// The horizontal direction a thrown item was thrown in (user[3], user[4]: its x and y bits), else
+// the owner's view: minions advance along it.
+Vec3 throw_direction(const GameWorld& w, EntityHandle owner, EntityHandle inflictor) {
+    if (const ProjectileComponent* pc = w.projectiles().get(inflictor.index()); pc && w.entity(inflictor)) {
+        f32 x = 0.0f;
+        f32 y = 0.0f;
+        std::memcpy(&x, &pc->user[3], 4);
+        std::memcpy(&y, &pc->user[4], 4);
+        const Vec3 d(x, y, 0.0f);
+        if (grim::length_sq(d) > 1e-6f) return grim::normalize(d);
+    }
+    if (const EntityCore* o = w.entity(owner)) {
+        const Vec3 f = grim::angles_forward(Angles(0.0f, o->angles.yaw, 0.0f));
+        return Vec3(f.x, f.y, 0.0f);
+    }
+    return Vec3(1.0f, 0.0f, 0.0f);
+}
+
 }  // namespace
 
 void combat_go_off(SpellWorld& sw, EntityHandle owner, EntityHandle inflictor, const ItemSpellDef& def, Vec3 at,
                    Vec3 normal) {
     const CastDef& cd = def.cast[0];
     const ThrownDef& t = cd.thrown;
+    if (t.summon.enabled) {
+        sv_minions_summon(*sw.world, owner, static_cast<u16>(def.item_id + 1u), t.summon, at,
+                          throw_direction(*sw.world, owner, inflictor));
+    }
     if (t.field.enabled) spawn_field(sw, owner, def, cd, at);
     if (t.blind.enabled) flash(sw, owner, def, t.blind, at + normal * kBlastUp);
     if (t.parts_fog > 0.0f && cd.splash.enabled) part_fog(sw, at, cd.splash.radius, t.parts_fog);
@@ -200,6 +225,10 @@ void combat_spawn_thrown(SpellWorld& sw, EntityHandle caster, const ItemSpellDef
     pc->item = static_cast<u16>(def.item_id + 1u);
     pc->spell = static_cast<u16>(def.item_id * 2u);
     pc->user[0] = start + (fuse > 0 ? fuse : 1u);
+    // The throw's horizontal direction (minions advance along it).
+    const Vec3 flat = grim::normalize_or(Vec3(shot.dir.x, shot.dir.y, 0.0f), Vec3(1.0f, 0.0f, 0.0f));
+    std::memcpy(&pc->user[3], &flat.x, 4);
+    std::memcpy(&pc->user[4], &flat.y, 4);
     pc->expire_tick = pc->user[0] + 1u;
     pc->predict_id = shot.predict_id;
     pc->flags = kProjectileThrown;
@@ -309,6 +338,8 @@ void combat_run_fields(SpellWorld& sw) {
 }
 
 bool combat_vision_blocked(const SpellWorld& sw, Vec3 a, Vec3 b) {
+    // An Arcane Barrier is opaque (archetypes.md 2).
+    if (sw.world->trace_barriers(a, b, 0.0f, nullptr, nullptr) < 1.0f) return true;
     const u32 tick = sw.world->tick();
     for (const FieldState& f : sw.fields) {
         if (fog_blocking(f, tick) && chord_length(a, b, f.center, f.radius) >= kFogBlockLength) return true;

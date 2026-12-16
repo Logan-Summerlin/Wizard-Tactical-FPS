@@ -20,6 +20,9 @@ viewmodels/v_staff.gltf    first-person arm + staff, 4 joints, 4 animations
 viewmodels/v_<item>.gltf   the staff's arm and animations holding another item (ITEM_VIEWMODELS)
 props/crate.gltf           rigid 32x32x32 in crate
 props/torch.gltf           rigid wall torch
+props/barrier.gltf         rigid Arcane Barrier slab (MVP M8)
+characters/covenant.gltf   the blockout with a pointed hood (Ashen Covenant, MVP M7)
+characters/warden.gltf     the blockout with a round helm and crest (Lantern Wardens, MVP M7)
 """
 
 from __future__ import annotations
@@ -835,32 +838,90 @@ BLOCKOUT_EVENTS = [
 ]
 
 
-def generate_blockout():
-    sk = make_skeleton(BLOCKOUT_JOINTS)
-    meshes_in = [build_blockout_mesh(sk, lod).build() for lod in range(3)]
+def _write_character(name: str, sk: Skeleton, meshes_in, hit_mesh, notes):
+    """Writes a skinned character (glTF + .gqc) with the blockout's animations,
+    attachments and events. Hit boxes come from `hit_mesh` (the bare blockout),
+    so headgear never changes them: the server traces one hit box table."""
     meshes_m = []
     for lod, m in enumerate(meshes_in):
         mm = type(m)(m.positions * INCH_TO_M, m.normals, m.uvs, m.indices, m.joints, m.weights)
         meshes_m.append((f"Body_LOD{lod}", mm))
-    path = C.out_path("models", "characters", "blockout.gltf")
-    mesh0 = meshes_in[0]
+    path = C.out_path("models", "characters", f"{name}.gltf")
 
     def clamped(func):
-        return lambda sk_, t, dur: ground_clamp(sk_, mesh0, *func(sk_, t, dur))
+        return lambda sk_, t, dur: ground_clamp(sk_, hit_mesh, *func(sk_, t, dur))
     anims = [(n, d, loop, clamped(f)) for n, d, loop, f in BLOCKOUT_ANIMS]
     _export_skeletal(path, sk, meshes_m, "models/blockout", "../../textures/models/blockout.png", anims)
     hit = []
     for bone, group, extra in BLOCKOUT_HITBOXES:
-        lo, hi = _hitbox_from_mesh(meshes_in[0], sk, bone, extra)
+        lo, hi = _hitbox_from_mesh(hit_mesh, sk, bone, extra)
         hit.append((bone, group, lo, hi))
     att = [(n, b, _to_engine(o)) for n, b, o in BLOCKOUT_ATTACHMENTS]
-    _write_gqc(path.with_suffix(".gqc"), "blockout", "models/characters/blockout.gltf",
+    _write_gqc(path.with_suffix(".gqc"), name, f"models/characters/{name}.gltf",
                [(0, "Body_LOD0"), (1, "Body_LOD1", 0.25), (2, "Body_LOD2", 0.1)],
-               [(a[0], a[2], a[1]) for a in BLOCKOUT_ANIMS], hit, att, BLOCKOUT_EVENTS,
-               ["Character blockout: 72 in tall, T-pose bind, 20 joints, 3 LODs bound to one skin.",
-                "Material \"models/blockout\" -> textures/models/blockout.png (+ blockout_mp.png).",
-                "Hitboxes are tight AABBs of the LOD0 vertices dominated by each bone (bind pose)."])
-    return ["models/characters/blockout.gltf", "models/characters/blockout.gqc"], sk, meshes_in
+               [(a[0], a[2], a[1]) for a in BLOCKOUT_ANIMS], hit, att, BLOCKOUT_EVENTS, notes)
+    return [f"models/characters/{name}.gltf", f"models/characters/{name}.gqc"]
+
+
+def generate_blockout():
+    sk = make_skeleton(BLOCKOUT_JOINTS)
+    meshes_in = [build_blockout_mesh(sk, lod).build() for lod in range(3)]
+    files = _write_character("blockout", sk, meshes_in, meshes_in[0],
+                             ["Character blockout: 72 in tall, T-pose bind, 20 joints, 3 LODs bound to one skin.",
+                              "Material \"models/blockout\" -> textures/models/blockout.png (+ blockout_mp.png).",
+                              "Hitboxes are tight AABBs of the LOD0 vertices dominated by each bone (bind pose)."])
+    return files, sk, meshes_in
+
+
+# ===========================================================================
+# Faction characters (MVP M7 temporary art, MVP_PLAN 4.6): the blockout with
+# a silhouette element per faction, team colour first. Ashen Covenant: a
+# pointed hood in the team panel's cloth (ember on the team mask); Lantern
+# Wardens: a round helm with a crest (metal with the team band, azure crest).
+# ===========================================================================
+
+def add_hood(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
+    hed = _j(sk, "head")
+    sides = (14, 10, 7)[lod]
+    # y, side radius, front radius, z offset (back), keep: the face stays in front of the cowl
+    rows = [(62.0, 5.0, 4.8, -1.6, 2), (65.0, 5.1, 5.0, -1.4, 1), (68.5, 5.0, 5.0, -1.1, 2),
+            (71.0, 4.5, 4.5, -1.4, 1), (73.0, 3.3, 3.1, -2.2, 2), (74.6, 1.5, 1.3, -3.4, 1), (75.4, 0.3, 0.3, -4.4, 2)]
+    rings = [Ring((0.0, y, z), rs, rf, i / (len(rows) - 1), hed, hed, 1.0, keep)
+             for i, (y, rs, rf, z, keep) in enumerate(rows)]
+    mb.tube(rings, sides, (0, 1, 0), (0, 0, 1), "tabard", lod, smooth_angle=70)
+
+
+def add_helm(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
+    hed = _j(sk, "head")
+    sides = (14, 10, 7)[lod]
+    rows = [(65.6, 4.9, 5.3, 0.2, 2), (66.4, 4.6, 5.0, 0.2, 2), (68.5, 4.5, 4.9, 0.1, 1),
+            (70.6, 4.1, 4.5, 0.0, 2), (72.0, 3.2, 3.5, -0.1, 1), (72.9, 1.7, 1.9, -0.1, 2)]
+    rings = [Ring((0.0, y, z), rs, rf, i / (len(rows) - 1), hed, hed, 1.0, keep)
+             for i, (y, rs, rf, z, keep) in enumerate(rows)]
+    mb.tube(rings, sides, (0, 1, 0), (0, 0, 1), "pauldron", lod, cap_end="pauldron", smooth_angle=60,
+            bulge_end=0.4)
+    # crest: a team-coloured ridge from brow to nape
+    mb.box((0.0, 74.0, -0.4), (0.5, 1.4, 3.6), rects={"*": "tabard"}, joint=(hed, hed, 1.0))
+
+
+FACTION_CHARACTERS = [
+    ("covenant", add_hood, "Ashen Covenant: the blockout with a pointed hood (team cloth: ember)."),
+    ("warden", add_helm, "Lantern Wardens: the blockout with a round helm and a crest (team band: azure)."),
+]
+
+
+def generate_faction_characters(sk: Skeleton, blockout_lod0) -> list[str]:
+    out = []
+    for name, headgear, note in FACTION_CHARACTERS:
+        meshes = []
+        for lod in range(3):
+            mb = build_blockout_mesh(sk, lod)
+            headgear(mb, sk, lod)
+            meshes.append(mb.build())
+        out += _write_character(name, sk, meshes, blockout_lod0,
+                                [note, "Same skeleton, animations, attachments and hit boxes as blockout.gqc",
+                                 "(hit boxes from the bare blockout: headgear is not a target)."])
+    return out
 
 
 # ===========================================================================
@@ -1352,6 +1413,15 @@ def build_torch() -> MeshBuilder:
     return mb
 
 
+def build_barrier() -> MeshBuilder:
+    """The Arcane Barrier (M8): a slab 256 wide (engine +Y = glTF +X), 16 thick
+    (engine +X = glTF +Z), 128 tall, origin at the centre of its base."""
+    mb = MeshBuilder(L.BARRIER_SIZE, L.BARRIER, skinned=False)
+    mb.box((0.0, 64.0, 0.0), (128.0, 64.0, 8.0), rects={"*": "barrier_edge", "+z": "barrier_face",
+                                                         "-z": "barrier_face"})
+    return mb
+
+
 def generate_props():
     out = []
     crate = build_crate().build()
@@ -1371,11 +1441,20 @@ def generate_props():
                 "the torch sticks out along +Z (engine +X). 'bone root' on a rigid model = the model origin.",
                 "Material \"models/props\" -> textures/models/props.png. Attach a fire sprite/light at 'flame'."])
     out += ["models/props/torch.gltf", "models/props/torch.gqc"]
+    barrier = build_barrier().build()
+    p = C.out_path("models", "props", "barrier.gltf")
+    _export_rigid(p, "barrier", barrier, "models/barrier", "../../textures/models/barrier.png")
+    _write_gqc(p.with_suffix(".gqc"), "barrier", "models/props/barrier.gltf", [(0, "barrier")], [], [], [], [],
+               ["Rigid prop: the Arcane Barrier (MVP M8), 256 wide along engine +Y, 16 thick along +X,",
+                "128 tall; origin at the centre of its base. Material \"models/barrier\" ->",
+                "textures/models/barrier.png (violet glyphs; the client draws it fullbright, translucent)."])
+    out += ["models/props/barrier.gltf", "models/props/barrier.gqc"]
     return out, crate, torch
 
 
 def generate() -> list[str]:
-    a, _, _ = generate_blockout()
+    a, sk, meshes = generate_blockout()
+    a += generate_faction_characters(sk, meshes[0])
     b, _, _ = generate_v_staff()
     c, _, _ = generate_props()
     return a + b + generate_item_viewmodels() + c

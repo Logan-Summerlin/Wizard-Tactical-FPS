@@ -22,6 +22,8 @@
 #include "engine/core/hash.h"
 #include "engine/core/math.h"
 #include "game/server/game_world.h"
+#include "game/server/sv_archetypes.h"
+#include "game/server/sv_minions.h"
 #include "game/server/sv_replay.h"
 #include "game/server/sv_spell.h"
 #include "game/server/sv_state_dump.h"
@@ -141,9 +143,13 @@ struct ReplayEnvironment {
         grim::cvar_set("sv_hitbox_model", "", grim::CvarSource::Code);
         game::sv_spells_set_definitions_override(game::SpellTable::builtin_gdf());
         game::sv_spells_init();
-        game::sv_sunder_init();  // as sv_init: idle outside GameMode::Sunder
+        game::sv_sunder_init();      // as sv_init: idle outside GameMode::Sunder
+        game::sv_archetypes_init();  // ... idle while the rules have archetypes off
+        game::sv_minions_init();
     }
     ~ReplayEnvironment() {
+        game::sv_minions_shutdown();
+        game::sv_archetypes_shutdown();
         game::sv_sunder_shutdown();
         game::sv_spells_set_definitions_override(std::string_view());
         if (!spells_were_registered) game::sv_spells_shutdown();

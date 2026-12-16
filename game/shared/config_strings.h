@@ -53,7 +53,10 @@ enum ConfigStringIndex : u32 {
     // "\kills\deaths\assists\gold\mvps\alive".
     kCsPlayers = kCsLightStyles + kCsMaxLightStyles,
     kCsItems = kCsPlayers + kMaxPlayers,  // item name per ItemTable id + 1
-    kCsCount = kCsItems + kCsMaxItems,
+    // Archetypes (sv_archetypes.h; "" while they are off): two characters per player slot, the
+    // archetype ('0' none, '1' + ArchetypeTable id) and the signature charges ('0'..'9').
+    kCsArchetypes = kCsItems + kCsMaxItems,
+    kCsCount = kCsArchetypes + 1,
 };
 
 class ConfigStrings {

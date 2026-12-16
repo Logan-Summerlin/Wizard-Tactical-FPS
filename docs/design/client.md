@@ -133,7 +133,7 @@ once per `forced_angles_seq`.
 | Element | Source | Notes |
 |---|---|---|
 | Camera | predicted render origin + eye height, view angles + punch | free camera: section 7; dead: 40° roll |
-| Characters (players, dummies) | interpolated `EntityState` | `characters/blockout`, team colour, clip from state (idle, walk, run, crouch_idle, jump, death), hit flash on `kEfHurt` |
+| Characters (players, dummies) | interpolated `EntityState` | the team's model (`characters/covenant`: hood, `characters/warden`: helm; the blockout skeleton and clips, MVP M7 temporary art; `characters/blockout` when a team has none), team colour, clip from state (idle, walk, run, crouch_idle, jump, death), hit flash on `kEfHurt` |
 | Brush movers | `EntityState` origin offset + yaw | pushed only on change, so a static brush entity never overrides `model_offset` |
 | Projectiles, thrown items | the Spell/Projectile event's flight fx, attached | joined mid-flight: the entity's `anim_seq` (else `fireball`) |
 | Area fields (fog, fire pools) | the field's look (`anim_seq` = fx id) while the entity lasts | a parted fog cloud (`kEfFieldParted`) stops emitting and thins out; utilities.md 5 |
@@ -144,6 +144,7 @@ once per `forced_angles_seq`.
 | Spectating | a dead player's view follows a living teammate (`ClientFrame::spectated`) | first person at the teammate's origin and angles; attack cycles |
 | Events | Sound, Fx, Impact, DamageTaken, Kill, Footstep, Jump, Land, Mover*, Water, Message, Spell (Cast, Tracer, Projectile, Explosion, Fizzle, DryFire, RechargeStart), ItemPickup / ItemDrop, Mode (Sunder: round start / end, plant, Seal, eruption, buy, rewards) | sounds by config-string name (`sounds.gdf`), effects by name (`fx.gdf`), cast/explosion dynamic lights |
 | Light styles | config strings `kCsLightStyles` | "" restores the `lightstyles.gdf` pattern |
+| Music, objective chants | `cl_music.cpp`: no world: `music/menu_theme.wav`; a Sunder round with 10 s or less on the round clock or the Rift timer: `music/last_ten.wav` (music bus, `snd_musicvolume`); a plant or a Seal in progress (`SunderHud` planter / sealer): `objective/plant_chant` / `objective/seal_chant` as 2D loops, heard map-wide | MVP M7 temporary audio (MVP_PLAN 4.5) |
 
 Per-entity presentation state lives in fixed tables indexed by entity number
 and is dropped when an entity leaves the frame or its handle changes. Nothing
@@ -200,7 +201,7 @@ the user directory). Demos are re-simulated, never stored as snapshots:
 * Relit maps: the light and vis compilers are not deterministic, so a rebuilt map has
   another checksum than the recording. With `demos/<name>.checkpoints` next
   to the demo (the replay goldens ship them, `build_content.py` copies the
-  bunny-hop demos of `ashford_gb` and `lab_movement` into `base/demos`) and
+  bunny-hop demos of `ashford_keep` and `lab_movement` into `base/demos`) and
   an equal map simulation hash, the demo plays; the per-tick world hashes
   then cover a different checksum and are not compared
   (`"deterministic": null`, `"relit_map": true`).
@@ -240,7 +241,7 @@ rules (`COMPETITIVE_LOCKED` and the rest apply).
 | Screen | Rows |
 |---|---|
 | Main | Play Offline, Settings, Controls, Credits, Quit; the version and build id in the corner |
-| Play Offline | Side (`mp_humanteam`: auto, covenant, wardens), Bot difficulty (`bot_difficulty`), Match length (`ui_offline_rounds`: 16 short MR8, 24 full MR12), Archetypes (shown, disabled until M8), Start |
+| Play Offline | Side (`mp_humanteam`: auto, covenant, wardens), Bot difficulty (`bot_difficulty`), Match length (`ui_offline_rounds`: 16 short MR8, 24 full MR12), Archetypes (`ui_offline_archetypes`: On, Off = the Classic rule set; M8), Your archetype (`cl_archetype`: auto, wizard, warlock; disabled with archetypes off), Start |
 | Pause (Esc in a game) | Resume, Settings, Controls, Leave match (`mp_bots 0; disconnect`, back to the main menu) |
 | Settings | Video, Audio, Mouse, Keys, Crosshair and HUD |
 | Video | `r_preset` (the preset the cvars match, `preset_matching`, or Custom), window mode and resolution (`vid_mode`, `vid_width`, `vid_height`; the display's modes, `display_mode_sizes`; applied together by Apply, `vid_apply`), `fov_desired`, brightness (`r_gamma`) |
@@ -252,10 +253,10 @@ rules (`COMPETITIVE_LOCKED` and the rest apply).
 | Match end | the winner, the score and per player kills, deaths, assists and MVPs; Back to menu |
 
 **Start** runs `mp_mode sunder; mp_maxrounds N; mp_humanteam X;
-bot_difficulty D; mp_bots 1; map <ui_offline_map>` after one frame that shows
+bot_difficulty D; mp_archetypes A; mp_bots 1; map <ui_offline_map>` after one frame that shows
 "Loading" (`offline_start_commands`). The server fills both teams to
 `mp_team_size` (5) with bots around the human. `ui_offline_map` is data: a
-`default.cfg` line, not archived, so M7 changes that one value to
+`default.cfg` line, not archived; since M7 it names the shipped map
 `ashford_keep`.
 
 **Esc** is not rebindable: with no menu open it opens the pause menu (a game
@@ -297,7 +298,29 @@ Engine pieces the menus use, general to any game: `display_mode_sizes` and
 (engine/render/presets.h), `cvar_set_archive_baseline` (engine/core/cvar.h),
 `to_upper_ascii` (engine/core/string_util.h).
 
-## 9. Not yet
+## 9. Archetypes (MVP M8)
+
+With archetypes on ([archetypes.md §9](archetypes.md#9-implementation-mvp-m8)):
+
+* **The pick.** `cl_archetype` (archived: auto, wizard, warlock) is sent as
+  the `archetype` command once per game state when the player first appears
+  (`archetype_frame`); the server's refusal (a closed pick window, the
+  team's limit) shows on the HUD.
+* **The signature.** `+spell` (`kButtonSpell`) is bound to `Q` in
+  `default.cfg` (`lastinv` moves to `X`) and listed as "Signature spell" in
+  the Keys page. Held as a Wizard, the view shows the Barrier's ghost where
+  the release would put it (the client runs the server's placement on its
+  own collision world); a refused cast plays the dry-fire click.
+* **HUD** (`cl_hud_archetype.cpp`, HUD v1 and v0): the signature slot (key,
+  name, charges from `kCsArchetypes`), "release to raise the Barrier" while
+  held, the Marked warning with a tether toward where the curse came from,
+  and short messages for a refund, Soul Siphon and a refused pick.
+* **The world.** Barriers are drawn with their model (fullbright, more
+  transparent while rising and sinking); Skeletons in the undead tint
+  ([minions.md](minions.md)); an enemy Marked by the player's team in the
+  Marked tint, through walls (depth hack), and as a radar dot.
+
+## 10. Not yet
 
 Chat, crosshair codes and the remaining crosshair options of PROJECT_PLAN
 13.3 (alpha, dynamic spread), the HUD styles (Classic / Clean), the

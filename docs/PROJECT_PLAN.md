@@ -2093,6 +2093,9 @@ A **6–8 person** team (3 engineers, 1 designer who also builds levels, 2 artis
 | **Focus** | A primary spell item (staff, tome, lance, bow) |
 | **Arcane Drift** | This game's recoil: a learnable spread pattern for automatic spells |
 | **Rift Seed / Ley Nexus / Seal** | This game's bomb / bomb site / defuse |
+| **Archetype / signature** | A player's class: one passive and one free signature spell with a charge per round (the Wizard's Arcane Barrier, the Warlock's Hex Mark); `mp_archetypes 0` is the Classic rule set without them |
+| **Marked** | The Hex Mark's status: 4 s of +10% damage taken, visible to the marking team through walls |
+| **Minion** | A small server-driven character a spell or utility raises (the Grave Bell's Skeletons) |
 | **GDF** | Grimoire Definition Format: text files defining spells, items, materials and rules |
 | **FGD** | Entity definition file format read by TrenchBroom |
 | **RHI** | Rendering Hardware Interface: the thin wrapper over the graphics API |

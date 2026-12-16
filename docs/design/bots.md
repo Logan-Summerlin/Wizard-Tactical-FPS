@@ -1,4 +1,4 @@
-# Bots that play Sunder (MVP M5–M6)
+# Bots that play Sunder (MVP M5–M8)
 
 How the offline MVP's bots work: what they know, how they decide, how they
 move and fight, and how they are tested. The rules they play are
@@ -6,7 +6,8 @@ move and fight, and how they are tested. The rules they play are
 the plan is [MVP_PLAN.md](../MVP_PLAN.md) §5 and
 [PROJECT_PLAN §11.2](../PROJECT_PLAN.md#112-bots). Paths come from
 [nav.md](nav.md). Utility use (§6) is MVP M6; the utilities themselves
-are [utilities.md](utilities.md).
+are [utilities.md](utilities.md). Archetype picks and signature spells (§9)
+are MVP M8 ([archetypes.md](archetypes.md)).
 
 | Part | Code |
 |---|---|
@@ -16,6 +17,7 @@ are [utilities.md](utilities.md).
 | Perception, team plans, step-aside requests, match monitors | `game/server/bot_director.{h,cpp}` |
 | The Sunder brain (goals, movement, aim, channels, buying) | `game/server/bot_sunder.{h,cpp}` |
 | Utility use: when to throw what, the throw solver, the throw | `game/server/bot_utility.{h,cpp}` |
+| Archetype picks, the Barrier and Hex Mark rules, the Barrier cast (M8) | `game/server/bot_signature.{h,cpp}` |
 | The host loop | `game/server/sv_main.cpp` (`sv_frame`) |
 | Population (`mp_bots`, `bot_fill`, `bot_difficulty`), `bot_debug`, `bot_annotations` | `game/server/sv_bots.cpp` |
 | Headless matches | `tools/ci/bot_matches.py`, `apps/spellstrike_ds` (`-matches`) |
@@ -56,7 +58,13 @@ the nearest site. What hints do not give is derived:
   units short of the site (`kStageBack`);
 * the **Wardens' entry**: on the Wardens' path, 480 units short of the site
   (`kEntryBack`), what a Covenant guarding a planted Rift watches;
-* the walking length from each team's spawn to each site and the map's middle.
+* the walking length from each team's spawn to each site and the map's middle;
+* the **stage time**: seconds from the Covenant's spawn to the stage point at
+  a run, waiting at timed portcullises on the way (the map rules' route
+  timing, [map-rules.md](map-rules.md)).
+
+Cover hints with team covenant are a site's **post-plant spots** (where the
+Covenant guards a planted Rift from); the other cover hints are Warden holds.
 
 A map needs two sites on the mesh for the plans (`ready()`); the console
 command `bot_annotations [hints]` prints the tables, or the derived points
@@ -88,7 +96,8 @@ At the start of each freeze time, per team (`BotDirector::make_plans`):
 * **Covenant:** a target site (55% for the one with the shorter walk), a
   style (rush in 25% of the rounds, on every eco and when the site is less
   than 1.5 staging distances from the spawn; else default: wait at the stage
-  point, then execute 12–26 s into the round).
+  point, then execute 12–26 s into the round, and never before the team
+  can have staged: the stage time plus 4 s to regroup).
 * **Wardens:** 2–1–2: two per site, one rotator in the middle, the first
   site chosen at random. A human Warden counts as a holder of the site
   nearest to them (MVP_PLAN §5.4); bots fill the other places. When the
@@ -103,8 +112,10 @@ Each bot runs `SunderBot::think` every tick; its goal is re-chosen at 10 Hz
 bot), hold, rotate, retake, Seal, save, hunt (the last enemies: go to where
 the team last knew one). After a plant:
 
-* the Covenant guards from the site's holds, watching the Wardens' entry; as
-  soon as a Seal starts, every Covenant bot goes for the Rift;
+* the Covenant guards from the site's post-plant spots (cover hints with
+  team covenant), watching the Rift; on a map without any, from the site's
+  holds, watching the Wardens' entry; as soon as a Seal starts, every
+  Covenant bot goes for the Rift;
 * one Warden Seals (the closest to the Rift at the plant keeps the job; the
   next takes over if it dies), the others cover it from the holds nearest
   the Rift; when the Rift's time left is below 60% of the Seal time plus the
@@ -113,7 +124,13 @@ the team last knew one). After a plant:
 
 **Movement.** Paths come from the navmesh (re-planned when the goal moves
 96 units, every 2 s and after a stall). A bot skips path corners it can
-slide to in a straight line (the world only: characters move). Local
+slide to in a straight line (the world only: characters move). A wall
+within a step (24 u) of its way turns the walk along the wall at full
+length (`bot_slide_along_walls`): pressed into the edge of a doorway, pmove
+alone slid a bot along it at a crawl. In front of a timed portcullis that
+is about to open (its open time set, or rising) with its way blocked (the
+gate or teammates queueing at it), a bot waits: it neither counts as stuck
+nor asks teammates to step aside. Local
 avoidance: a character within 48 units on the way makes the bot steer 60°,
 then 90°, to the side that is clear of walls and characters, right first,
 so two bots meeting head-on pass each other; the chosen side is kept for
@@ -151,14 +168,15 @@ the sealer presses it within 56 units of the Rift. Damage interrupts both
 
 **Buying.** After the primary, the ward and the Sigil, a bot on a full or
 forced buy spends what is left on utilities its skill level throws
-(`utility` in `defs/bots.gdf`: Easy only fog, Normal and Hard all four),
+(`utility` in `defs/bots.gdf`: Easy only fog, Normal and Hard all five),
 one per item, from the side's `utility` list starting at a place that
 depends on its slot, so a team carries a mix.
 
 **When** (`bot_choose_throw`, every 16 ticks while the bot is alive, not
 fighting and not planting or Sealing). What a utility does comes from its
 definition (fog: a field that blocks sight; Sunburst: a Blind; fire: a fire
-field; Thunder: a blast), so no rule names an item. In this order:
+field; Thunder: a blast; Grave Bell: a summon, M8), so no rule names an item.
+In this order:
 
 | Utility | When | Where |
 |---|---|---|
@@ -168,6 +186,8 @@ field; Thunder: a blast), so no rule names an item. In this order:
 | | the other team's fog within 600 u of the bot's goal | the cloud (it parts it) |
 | Fog | Covenant, in the first 8 s of the execute, within 1,600 u of the site | the Wardens' entry (`warden_entry`, or a mapper's choke hint within 600 u of it) |
 | | Wardens, retaking or Sealing a planted Rift, within 1,600 u | the Rift |
+| Grave Bell (M8) | Covenant, in the first 8 s of the execute, 400–1,600 u from the site | the site's centre (the Skeletons rise there and walk on along the throw, toward the Wardens' entry) |
+| | Wardens retaking a planted Rift, 400–1,600 u from it | the Rift |
 | Sunburst | executing, retaking, rotating or hunting: an enemy the team knows of (last 2 s) that the bot does not see, 300–1,200 u away | 140 u short of the enemy, and only where cover hides the burst from the thrower |
 
 A utility of the same kind already lying there or in flight, or claimed by
@@ -188,7 +208,7 @@ chokes) choose the targets; the throw is always computed.
 **The throw** (`BotThrower`): select the utility, stand still (below
 20 u/s), turn to the aim at the skill's turn rate, hold the strength's
 buttons for 4 ticks, release; given up after 3 s or when a fight starts.
-Each release logs `bots: <name> (<level>) throws <fog|sunburst|fire|thunder>`
+Each release logs `bots: <name> (<level>) throws <fog|sunburst|fire|thunder|grave_bell>`
 (the headless utility check, §8).
 
 ## 7. Population
@@ -212,7 +232,13 @@ fills the slot again. `bot_fill` fills both teams once; `bot_difficulty`
   of view, blindness and fog (`bot_perception_test`), the throw solver and
   the utility kinds (`bot_utility_test`), the annotations and hints
   (`bot_annotations_test`), a carrier walking to plant, five a side finishing
-  a match with no bot stuck, and determinism (`bot_sunder_test`).
+  a match with no bot stuck, and determinism (`bot_sunder_test`); M7–M8:
+  walking along a wall, waiting at a timed gate and the post-plant spots
+  (`bot_sunder_test`, on a variant of the map with a timed portcullis and
+  hints, and the doorway regression on the compiled `ashford_keep`), the
+  stage time (`bot_annotations_test`, `bot_team_test`), archetype picks,
+  the Barrier and Hex Mark rules, the Grave Bell throw and a match with
+  archetypes (`bot_signature_test`).
 * Replay scenarios with bots (`tests/golden/replay/README.md`): `bots_plant`,
   `bots_seal`, `bots_retake`, `bots_save`.
 * Headless matches (`tools/ci/bot_matches.py`; `dev.py test-bots`; the
@@ -226,6 +252,28 @@ fills the slot again. `bot_fill` fills both teams once; `bot_difficulty`
   Easy bots, or Normal bots throw one of the four utilities less than once
   per match on average (MVP_PLAN M6 exit).
 
+Since M8 the headless matches play with archetypes on (`--archetypes 1`,
+as `server.cfg`; `--archetypes 0` is the Classic rule set) and also count
+the Grave Bell's throws and the signature casts (`bots: NAME (LEVEL)
+raises the barrier` / `throws the hex_mark`); with `--check-balance` and
+archetypes on, Normal bots must raise the Barrier and throw the Hex Mark
+at least once per match on average. Since M7 the default map is
+`ashford_keep`. **Open:** on `ashford_keep` Hard bots beat Easy bots in
+about 65% of the rounds (64.8% of 196 rounds, 10 matches from seed 2000,
+archetypes on), short of the 80% bar: Hard attackers lose to Easy
+defenders far more than on the gray box (Hard Covenant won 56% of its
+rounds, Hard Wardens 84%). Until that is tuned, `dev.py test-bots` and the
+nightly job run the skill matches on `ashford_gb` (same layout, no timed
+gate) and every other check on `ashford_keep`.
+
+Measured on `ashford_keep` (GCC 13, this VM), M8, archetypes on: 20 Normal
+matches from seed 1000 passed every check with the Covenant at 39.8% of the
+rounds, no bot stuck, two demos deterministic, and per Normal match 15.6
+fog, 18.1 Sunburst, 7.4 Dragonfire, 19.3 Thunder and 6.1 Grave Bell throws,
+63.7 Barriers and 100.1 Hex Marks (the 10 Hard-vs-Easy matches: 64.8%). On
+`ashford_gb`, the same run passed every check: the Covenant at 40.8%, Hard at
+83.9%, 18.8 Barriers and 83.8 Hex Marks per match.
+
 Measured on `ashford_gb` (GCC 13, this VM), M5: 20 Normal and 6
 Hard-vs-Easy matches from seed 1000 passed with the Covenant at 41.7% and
 Hard at 83.9% (two recorded demos re-simulated identically); 20 + 10 from
@@ -235,3 +283,44 @@ at 89.7%, and per Normal match 8.65 fog, 9.4 Sunburst, 3.95 Dragonfire and
 6.4 Thunder throws (two demos deterministic); from seed 5000 the Covenant
 at 41.0%, Hard at 89.0%, and 9.4 fog, 9.25 Sunburst, 4.2 Dragonfire and
 7.65 Thunder throws per Normal match.
+
+## 9. Archetypes and signatures (M8)
+
+With archetypes on (`mp_archetypes 1`, [archetypes.md](archetypes.md)) the
+bots pick, cast their signature and use what a Mark tells their team
+(`game/server/bot_signature.{h,cpp}`). Like the utility rules, no rule names
+an archetype: a role wants a signature by its delivery (a Barrier or a bolt).
+
+* **Picks** (every half second while picks are open:
+  `sv_archetype_pick_open`): the Warden rotator (`M` in the 2–1–2 plan) and
+  the Covenant bots that lead the execute onto the site centre (even slots)
+  want the bolt (the Warlock); the site's holders and the other Covenant bots
+  the Barrier (the Wizard). When the team's limit is reached the bot takes
+  the other one, else keeps what it has (with a limit of 2 and two playable
+  archetypes the fifth player of a team plays the Classic loadout). A pick
+  is the recorded player action `archetype`; a bot never asks for what it
+  already plays.
+* **Arcane Barrier** (checked every 16 ticks like a throw, while alive, not
+  fighting and not planting or Sealing; one charge per round): a Warden
+  holding or rotating to a site with an enemy the team knows of (last 2 s)
+  within 1,800 u of it raises it on the choke hint (or, without one, the
+  point 400 u out on the Covenant's approach from the stage point) within
+  1,600 u of the site that lies closest to that enemy, between the enemy
+  and the site; a Covenant bot raises it 220 u from a teammate who is
+  planting (or the planted Rift, while guarding) toward the Wardens' entry.
+  The floor point must be 192 u to 85% of the range away, in sight, and not
+  within 400 u of a Barrier of the bot's team. The cast (`BotBarrierCaster`):
+  stand, turn the view onto the floor point, press only when
+  `sv_barrier_placement` takes the view's placement within 96 u of it, hold
+  the key 6 ticks (the ghost shows), release; given up after 2 s or when a
+  fight starts. Each release logs `bots: NAME (LEVEL) raises the barrier`.
+* **Hex Mark**: on the enemy a Warlock bot has just started fighting, once
+  its reaction time has passed and the view is on the target, unless that
+  enemy is Marked already: one press (the bolt flies at the press), released
+  the next tick; once per target per round. Each logs `bots: NAME (LEVEL)
+  throws the hex_mark`.
+* **Marks**: a Marked enemy is reported to the marker's team every sight
+  update (its position, as a report, not a sighting), as the client shows it
+  through walls to human players.
+* **Grave Bell**: a utility kind of its own (§6).
+

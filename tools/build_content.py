@@ -9,7 +9,8 @@ Compiles source assets with the Grimoire tools and copies data files:
   sprites/*.png            texc   -> sprites/*.gtex   (+ sprites.gdf copied)
   models/**/*.gqc          modelc -> models/**/*.gmdl
   maps/*.map               grimc bridge (ericw-tools) -> maps/*.gbsp
-  sounds/**, defs/**, fonts/**, cfg/*.cfg, game.gdf     copied
+  sounds/**, music/**, defs/**, fonts/**, cfg/*.cfg, game.gdf
+                           copied
   maps/*.route.gdf         copied (bot routes, next to the .gbsp)
   tests/golden/replay/content/*.{gdem,checkpoints}
                            copied -> demos/ (timedemo / playdemo demos; the
@@ -227,6 +228,7 @@ class Builder:
     def copy(self) -> None:
         print("== data files")
         self.copy_tree(CONTENT / "sounds", self.out / "sounds", ["*.wav", "*.ogg", "*.gdf"])
+        self.copy_tree(CONTENT / "music", self.out / "music", ["*.wav", "*.ogg"])  # streamed by the client
         self.copy_tree(CONTENT / "defs", self.out / "defs", ["*.gdf"])
         self.copy_tree(CONTENT / "fonts", self.out / "fonts", ["*.ttf", "*.txt"])
         self.copy_tree(CONTENT / "cfg", self.out, ["*.cfg"])

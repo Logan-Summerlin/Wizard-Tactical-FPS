@@ -105,18 +105,43 @@ void reset_player_round(PlayerComponent& p) {
     p.mode_flags = static_cast<u16>(p.mode_flags & (kModeHasSigil | kModeReady));
 }
 
-// Clears every dropped item, the planted Rift, projectiles and thrown items in flight and the
-// fields on the ground (a new round starts clean).
+// Clears every dropped item, the planted Rift, projectiles and thrown items in flight, the
+// fields on the ground, minions and Barriers (a new round starts clean).
 void clear_round_entities(GameWorld& w) {
     const u32 hw = w.entities().high_water();
     for (u32 i = 0; i < hw; ++i) {
         const EntityCore& e = w.entities().at(i);
         if (e.type == EntityType::DroppedItem || e.type == EntityType::RiftSeed || e.type == EntityType::Projectile ||
-            e.type == EntityType::AreaField) {
+            e.type == EntityType::AreaField || e.type == EntityType::Minion || e.type == EntityType::Barrier) {
             w.free_entity(w.entities().handle_of(i));
         }
     }
     w.sunder().seed = kNullEntity;
+}
+
+// Timed portcullises (func_portcullis without "starts open"; PROJECT_PLAN 14.4): every round
+// starts with them closing, and they open open_delay seconds after the freeze time ends.
+template <typename Fn>
+void for_each_timed_gate(GameWorld& w, Fn fn) {
+    const u32 hw = w.entities().high_water();
+    for (u32 i = 0; i < hw; ++i) {
+        MoverComponent* m = w.movers().get(i);
+        if (m && m->kind == MoverKind::Portcullis && !(m->spawnflags & 1u)) fn(w.entities().handle_of(i), *m);
+    }
+}
+
+void close_gates(GameWorld& w) {
+    for_each_timed_gate(w, [&w](EntityHandle h, MoverComponent& m) {
+        m.open_tick = 0;
+        w.mover_close(h, kNullEntity);
+    });
+}
+
+void time_gates(GameWorld& w) {
+    for_each_timed_gate(w, [&w](EntityHandle, MoverComponent& m) {
+        m.open_tick = w.tick() + seconds_to_ticks(m.open_delay);
+        if (m.open_tick == 0) m.open_tick = 1;
+    });
 }
 
 // ---- Phases ------------------------------------------------------------------------------------------------
@@ -189,6 +214,7 @@ void start_round(GameWorld& w) {
     SunderScratch& sc = sunder_scratch(w);
     stash_survivors(w);
     clear_round_entities(w);
+    close_gates(w);
     ++s.round_number;
     s.result = RoundEndReason::None;
     s.winner = kTeamNone;
@@ -230,6 +256,7 @@ void go_live(GameWorld& w) {
     s.phase_end_tick = 0;
     s.live_end_tick = ticks_after(w, rules_of(w).round_time);
     s.buy_end_tick = ticks_after(w, rules_of(w).buy_time);
+    time_gates(w);
     sunder_event(w, ModeEventKind::RoundLive, kNullEntity);
 }
 
@@ -527,10 +554,22 @@ void reward_kill(GameWorld& w, u32 victim_slot, const DamageInfo& info) {
     credit_assists(w, *v, killer);
 }
 
+// Destroying an enemy minion pays its kill reward (PROJECT_PLAN 9.11: 50 gold).
+void reward_minion_kill(GameWorld& w, EntityHandle victim, const DamageInfo& info) {
+    const MinionComponent* m = w.minions().get(victim.index());
+    const EntityCore* e = w.entity(victim);
+    const i32 killer = w.player_slot(info.attacker);
+    if (!m || !e || killer < 0 || w.player(static_cast<u32>(killer))->team == e->team) return;
+    sunder_give_gold(w, static_cast<u32>(killer), static_cast<i32>(m->kill_reward), RewardReason::Kill);
+}
+
 void hook_player_death(GameWorld& w, EntityHandle victim, const DamageInfo& info, void*) {
     if (!game_rules_sunder(w.rules())) return;
     const i32 slot = w.player_slot(victim);
-    if (slot < 0) return;
+    if (slot < 0) {
+        if (w.minions().has(victim.index()) && !sunder_scratch(w).erupting) reward_minion_kill(w, victim, info);
+        return;
+    }
     PlayerComponent* p = w.player(static_cast<u32>(slot));
     const SunderState& s = w.sunder();
     sunder_cancel_channel_of(w, static_cast<u32>(slot));

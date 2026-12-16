@@ -10,6 +10,7 @@
 
 #include "engine/core/rng.h"
 #include "game/server/bot_context.h"
+#include "game/server/bot_signature.h"
 #include "game/server/bot_utility.h"
 
 namespace game {
@@ -32,6 +33,11 @@ enum class BotGoal : u8 {
 };
 const char* bot_goal_name(BotGoal goal);
 
+// The way `dir` (2D) a bot walks when a wall stands within a short step of it: along the wall
+// at the same length, instead of into it (pmove would slide, slowly, along it; a bot pressed into
+// the edge of a doorway never got through). `dir` unchanged when nothing is in the way. Exposed for tests.
+Vec3 bot_slide_along_walls(const GameWorld& w, const PlayerComponent& p, Vec3 dir);
+
 class SunderBot {
 public:
     static constexpr u32 kMaxCorners = 32;
@@ -46,6 +52,7 @@ public:
     // Ticks the bot has wanted to move without moving (0 when moving).
     u32 stuck_ticks() const { return stuck_ticks_; }
     const BotThrower& thrower() const { return thrower_; }
+    const BotBarrierCaster& barrier_caster() const { return barrier_; }
 
     BotOutput think(const BotContext& ctx, u32 slot);
     // One line of state for `bot_debug` (goal, path, aim, stuck time).
@@ -78,6 +85,10 @@ private:
     void channel(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
     void look_at(Vec3 from, Vec3 to);
     bool throw_utility(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
+    void pick_archetype(const BotContext& ctx, const PlayerComponent& p, u32 slot, BotOutput* out);
+    bool raise_barrier(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
+    bool hex_mark(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
+    bool on_target(const GameWorld& w, const PlayerComponent& p, const PlayerComponent& q) const;
 
     BotDifficulty difficulty_ = BotDifficulty::Normal;
     u64 seed_ = 0;
@@ -136,6 +147,13 @@ private:
     // Utilities (bot_utility.h).
     BotThrower thrower_;
     u32 next_throw_tick_ = 0;
+
+    // Archetypes and signatures (bot_signature.h).
+    u32 next_pick_tick_ = 0;
+    BotBarrierCaster barrier_;
+    u32 next_barrier_tick_ = 0;
+    i32 hex_target_ = -1;      // the enemy the Hex Mark was thrown at this round
+    bool spell_held_ = false;  // the signature key pressed last tick (released on the next)
 
     BotRunStats stats_;
 };

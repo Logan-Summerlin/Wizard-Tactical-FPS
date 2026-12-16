@@ -9,8 +9,14 @@ calls, triangles, allocations per frame, map load time) come from the client's
 
 | Executable | Sources | Links | Built when |
 |---|---|---|---|
-| `grim_bench` | `bench.cpp`, `bench_alloc.cpp`, `common/*.cpp` | core, fs, bsp, collision, anim, game_shared (+ `modelc_lib`) | `GRIM_BUILD_TESTS` |
+| `grim_bench` | `bench.cpp`, `bench_alloc.cpp`, `common/*.cpp` | core, fs, bsp, collision, anim, game_shared, game_server (+ `modelc_lib`) | `GRIM_BUILD_TESTS` |
 | `grim_client_bench` | `bench.cpp`, `bench_alloc.cpp`, `client/*.cpp` | render, audio (no window, no device) | `GRIM_BUILD_TESTS` and `GRIM_BUILD_CLIENT` |
+
+The minion budget (MVP M8; PROJECT_PLAN 11.1: 0.3 ms per server tick with the
+minions at their cap) is `server/world_tick_8_minions` minus its baseline
+`server/world_tick_4_players`: one GameWorld tick with eight Skeletons (both
+teams' caps) engaging and swinging, and the same tick without them
+(`common/minion_bench.cpp`; about 0.044 ms on the dev VM, informational).
 
 ctest `bench_smoke` / `bench_client_smoke` run every benchmark once
 (`--samples 1 --min-time 0.001`, a fraction of a second) in every build, so the

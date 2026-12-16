@@ -1,8 +1,14 @@
 // The Sunder bot brain on a test map (game/server/bot_sunder.h, bots.md 5):
 // a lone carrier walks through the spawn door, past the training dummy and
 // around the wall to plant; five a side queue through one door without
-// getting stuck and finish a match; the same seed plays the same match.
+// getting stuck and finish a match; the same seed plays the same match; a wall in the
+// way turns the walk along it (the doorway regression on ashford_keep).
 #include <doctest.h>
+
+#include <cstdlib>
+#include <memory>
+#include <string>
+#include <vector>
 
 #include "bot_test_util.h"
 #include "engine/core/bit_equal.h"
@@ -75,4 +81,99 @@ TEST_CASE("bot sunder: the same seed plays the same match") {
     const std::vector<Vec3> b = play(3);
     REQUIRE(a.size() == b.size());
     for (size_t i = 0; i < a.size(); ++i) CHECK(grim::bit_equal(a[i], b[i]));
+}
+
+TEST_CASE("bot sunder: a wall in the way turns the walk along it, at the same length") {
+    BotSim sim;
+    const i32 slot = sim.w->add_player("p", kTeamCovenant, false);
+    REQUIRE(slot >= 0);
+    // 1 u west of the middle wall's west face (x -64).
+    stest::place(*sim.w, static_cast<u32>(slot), Vec3(-btest::kWallHalf - 17.0f, 0.0f, 40.0f));
+    const PlayerComponent& p = *sim.w->player(static_cast<u32>(slot));
+    const Vec3 into(100.0f, 30.0f, 0.0f);
+    const Vec3 along = bot_slide_along_walls(*sim.w, p, into);
+    CHECK(grim::abs(along.x) < 0.01f);
+    CHECK(along.y > 0.0f);
+    CHECK(grim::length2d(along) == doctest::Approx(grim::length2d(into)));
+    // Away from the wall, along it, or straight into it (nothing to slide along): unchanged.
+    for (const Vec3 d : {Vec3(-100, 30, 0), Vec3(0, 100, 0), Vec3(100, 0, 0)}) {
+        CAPTURE(d);
+        CHECK(grim::bit_equal(bot_slide_along_walls(*sim.w, p, d), d));
+    }
+}
+
+TEST_CASE("bot sunder: a bot pressed against a wall beside a doorway walks through it (needs ashford_keep)") {
+    // Regression (headless matches on ashford_keep): a bot pressed against the chapel's wall next to
+    // its doorway walked straight at the next path corner beyond it; pmove slid it along the wall at
+    // a crawl and the bot reported being stuck for 10 s. It now walks along the wall.
+    const std::string path = btest::find_compiled_map("ashford_keep");
+    if (path.empty()) {
+        if (std::getenv("GRIM_MAP_RULES_REQUIRED")) FAIL("no compiled ashford_keep.gbsp (set GRIM_MAP_RULES_BASE)");
+        MESSAGE("skipping: no compiled ashford_keep.gbsp (tools/build_content.py, or set GRIM_MAP_RULES_BASE)");
+        return;
+    }
+    std::vector<u8> bytes;
+    REQUIRE(btest::read_bytes(path, &bytes));
+    const auto walk = [&bytes](bool slide) {
+        const std::unique_ptr<GameWorld> w = stest::make_world(bytes, GameWorldConfig(), "ashford_keep");
+        const i32 s = w->add_player("p", kTeamWardens, false);
+        REQUIRE(s >= 0);
+        const u32 slot = static_cast<u32>(s);
+        PlayerComponent* p = w->player(slot);
+        p->pm = pmove_spawn_state(Vec3(1266.89f, 1296.031f, 36.031f));  // where the bot stood stuck
+        w->entity(w->player_handle(slot))->origin = p->pm.origin;
+        const Vec3 corner(1376.0f, 1024.0f, 36.0f);  // its next path corner, through the doorway (x >= 1280)
+        for (u32 t = 0; t < 64; ++t) {
+            Vec3 dir = corner - p->pm.origin;
+            if (slide) dir = bot_slide_along_walls(*w, *p, dir);
+            UserCmd c = stest::cmd(grim::rad_to_deg(grim::det_atan2(dir.y, dir.x)), 0.0f, 127, 0, 0);
+            c.command_number = t + 1;
+            c.tick = w->tick();
+            w->set_player_cmd(slot, c);
+            w->run_tick();
+            p = w->player(slot);
+        }
+        return p->pm.origin;
+    };
+    const Vec3 pushed = walk(false);
+    const Vec3 slid = walk(true);
+    CAPTURE(pushed);
+    CAPTURE(slid);
+    CHECK(pushed.y > 1280.0f);  // pressing into the wall: still beside the doorway after a second
+    CHECK(slid.y < 1200.0f);    // along it: through the doorway within a second
+}
+
+TEST_CASE("bot sunder: bots wait at a timed gate without counting as stuck, then go through") {
+    // Regression (ashford_keep): Covenant bots queueing at the closed portcullis counted as stuck,
+    // asked the bots in front to step aside and jammed the doorway after it opened.
+    const std::vector<u8> map = btest::gated_map();
+    BotSim sim(btest::short_rules(), true, 7, false, &map);
+    std::vector<u32> cov;
+    for (int i = 0; i < 5; ++i) cov.push_back(static_cast<u32>(sim.add("c", kTeamCovenant)));
+    REQUIRE(sim.until(MatchPhase::Live, 64 * 30));
+    // The gate opens 5 s into the round; 6 s later every bot is through it.
+    sim.step(64 * 11);
+    for (const u32 slot : cov) {
+        CAPTURE(slot);
+        const PlayerComponent* p = sim.w->player(slot);
+        REQUIRE(p);
+        CHECK(p->pm.origin.x > btest::kPartitionX + 48.0f);
+        CHECK(sim.director.bot(slot).stats().max_stuck_ticks < 128u);
+    }
+}
+
+TEST_CASE("bot sunder: after the plant the Covenant guards from the map's post-plant spots") {
+    const std::vector<u8> map = btest::gated_map();
+    BotSim sim(btest::short_rules(), true, 7, false, &map);
+    const u32 carrier = static_cast<u32>(sim.add("c", kTeamCovenant));
+    const u32 other = static_cast<u32>(sim.add("c2", kTeamCovenant));
+    REQUIRE(sim.until(MatchPhase::RiftPlanted, 64 * 90));
+    sim.step(12);  // a decision after the plant
+    const BotSite& site = sim.director.annotations().nearest_site(sim.w->entity(sim.s().seed)->origin);
+    REQUIRE(site.guard_count == 1);
+    for (const u32 slot : {carrier, other}) {
+        CAPTURE(slot);
+        CHECK(sim.director.bot(slot).goal() == BotGoal::Guard);
+        CHECK(grim::length2d(sim.director.bot(slot).goal_pos() - site.guard[0].pos) < 1.0f);
+    }
 }

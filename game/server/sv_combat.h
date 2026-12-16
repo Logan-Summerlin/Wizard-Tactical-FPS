@@ -93,6 +93,9 @@ struct BurnState {
 // ProjectileComponent::flags bit of a thrown item (bit 0 is the cast index). Its user[] words:
 // [0] the tick it goes off, [1] bounces, [2] 1 while at rest.
 inline constexpr u32 kProjectileThrown = 1u << 4;
+// ProjectileComponent::flags bit of a signature bolt (the Hex Mark; sv_archetypes.cpp moves it,
+// not combat_run_projectiles). user[0] = the signature index + 1.
+inline constexpr u32 kProjectileSignature = 1u << 5;
 
 // An area field (fog, fire pool; docs/design/utilities.md 3). One AreaField entity each.
 inline constexpr u32 kMaxFields = 32;
@@ -156,8 +159,8 @@ void combat_go_off(SpellWorld& sw, EntityHandle owner, EntityHandle inflictor, c
                    Vec3 normal);
 // Fields for the current tick: fire damage and statuses, parted fog, expiry.
 void combat_run_fields(SpellWorld& sw);
-// Whether fog (a field that blocks vision and is not parted) hides `b` from `a`: the segment runs
-// at least kFogBlockLength through a cloud.
+// Whether something a spell made hides `b` from `a`: an Arcane Barrier on the segment, or fog (a
+// field that blocks vision and is not parted) the segment runs at least kFogBlockLength through.
 inline constexpr f32 kFogBlockLength = 48.0f;
 bool combat_vision_blocked(const SpellWorld& sw, Vec3 a, Vec3 b);
 // The fog field containing `p` (nullptr when none).

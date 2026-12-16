@@ -86,8 +86,10 @@ void PredictionWorld::prepare(grim::Span<const SnapshotEntity> entities, u32 own
     for (const SnapshotEntity& e : entities) {
         const EntityState& s = e.state;
         const EntityType type = static_cast<EntityType>(s.type);
-        if ((type == EntityType::Player || type == EntityType::Dummy) && s.solid == static_cast<u8>(SolidKind::Box) &&
-            e.number != own_number && !(s.effect_bits & (kEfDead | kEfNoclip)) && box_count_ < kMaxBoxes) {
+        const bool boxed = type == EntityType::Player || type == EntityType::Dummy || type == EntityType::Minion ||
+                           type == EntityType::Barrier;
+        if (boxed && s.solid == static_cast<u8>(SolidKind::Box) && e.number != own_number &&
+            !(s.effect_bits & (kEfDead | kEfNoclip)) && box_count_ < kMaxBoxes) {
             PmoveBox& b = boxes_[box_count_];
             b.mins = s.origin + Vec3(s.mins[0], s.mins[1], s.mins[2]);
             b.maxs = s.origin + Vec3(s.maxs[0], s.maxs[1], s.maxs[2]);

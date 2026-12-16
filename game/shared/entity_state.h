@@ -72,7 +72,14 @@ enum EntityModeBits : u16 {
     kMbZoomGlint = 1u << 3,          // characters: zoomed with a glinting scope (Void Lance)
     kMbChannelling = 1u << 4,        // characters: planting or sealing
     kMbRiftPlanted = 1u << 5,        // the Rift Seed entity is a planted Rift (light, pulse)
+    kMbMarkedByCovenant = 1u << 6,   // characters: a Covenant Hex Mark is on it (seen through walls by the Covenant)
+    kMbMarkedByWardens = 1u << 7,    // characters: a Wardens' Hex Mark is on it
 };
+// The marked bit of a team's Hex Mark.
+constexpr u16 mode_bit_marked_by(u8 team) {
+    return team == kTeamCovenant ? static_cast<u16>(kMbMarkedByCovenant)
+                                 : (team == kTeamWardens ? static_cast<u16>(kMbMarkedByWardens) : u16{0});
+}
 // The spotted bit a team's sight sets.
 constexpr u16 mode_bit_spotted_by(u8 team) {
     return team == kTeamCovenant ? static_cast<u16>(kMbSpottedByCovenant)
@@ -171,7 +178,7 @@ enum PlayerModeFlags : u16 {
 // What the mode flags take away from a command, applied by the server before
 // it runs the command and by client prediction alike: frozen and rooted
 // players do not move or jump (they may look and crouch), rooted players do
-// not switch items, and casting is off with kModeNoCast.
+// not switch items, and casting (signatures too) is off with kModeNoCast.
 inline void usercmd_apply_mode_flags(UserCmd& cmd, u16 mode_flags) {
     if (mode_flags & (kModeFrozen | kModeRooted)) {
         cmd.forward = 0;
@@ -180,7 +187,9 @@ inline void usercmd_apply_mode_flags(UserCmd& cmd, u16 mode_flags) {
         cmd.buttons = static_cast<u16>(cmd.buttons & ~kButtonJump);
     }
     if (mode_flags & kModeRooted) cmd.item_select = 0;
-    if (mode_flags & kModeNoCast) cmd.buttons = static_cast<u16>(cmd.buttons & ~(kButtonCast | kButtonAlt));
+    if (mode_flags & kModeNoCast) {
+        cmd.buttons = static_cast<u16>(cmd.buttons & ~(kButtonCast | kButtonAlt | kButtonSpell));
+    }
 }
 
 // The local player's full predicted state (snapshot "local player" block,

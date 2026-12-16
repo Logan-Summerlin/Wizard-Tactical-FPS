@@ -10,7 +10,7 @@ compiler, without compiled content, and (nightly) on the real maps.
 |---|---|
 | `<scenario>.gdem` | the recorded inputs of a programmatic scenario (GDEM v1, `game/shared/demo.h`) |
 | `<scenario>.checkpoints` | canonical state dumps of its re-simulation every 64 ticks and at the last tick, plus a header (ticks, final world hash, recording compiler, spell definition hash, map simulation hash, reason); compact (version 2): a record unchanged since the previous checkpoint is written `<key> =` |
-| `content/<name>.gdem`, `.checkpoints` | bunny-hop bot demos on the compiled maps (`ashford_gb`, `lab_movement`), checkpoints every 256 ticks |
+| `content/<name>.gdem`, `.checkpoints` | bunny-hop bot demos on the compiled maps (`ashford_keep`, the shipped map since MVP M7, and `lab_movement`), checkpoints every 256 ticks |
 | `CHANGELOG.md` | every golden update: date, reason, compiler, old and new final hashes of the files that changed |
 | `../../data/replay/<scenario>.replay.gdf` | the script of a scripted scenario (no code: "Scripted scenarios" below) |
 
@@ -228,9 +228,10 @@ add a map builder and a `Driver` to `replay_scenarios.cpp` (inputs only through
 covers, add a `TEST_CASE` calling `verify_scenario("<name>")`, and give its map
 and configuration a name in `kMaps` / `kConfigs` so scripts can use them too.
 Either way, keep it at most 15 s (960 ticks) and the whole set (including
-`content/`) under 1.5 MB (checked by a test; 1 MB until the arsenal and Sunder
+`content/`) under 2 MB (checked by a test; 1 MB until the arsenal and Sunder
 scenarios of MVP M2 and M3 took the set to about 1.41 MB; compact checkpoints
-brought it to 0.97 MB), and record it with `replay.py --update --reason`. A
+brought it to 0.97 MB; 1.5 MB until MVP M8, whose signature and minion
+scenarios took the set from 1.50 MB to about 1.66 MB), and record it with `replay.py --update --reason`. A
 scenario that needs other rules or items than the defaults gives
 `Scenario::config` (the Sunder scenarios: `GameMode::Sunder` with short timers
 and an item table with the Rift Seed); its settings-drift check compares

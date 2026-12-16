@@ -383,6 +383,7 @@ void hud_draw(const ClientFrame& frame, const HudNet& net, i32 width, i32 height
         draw_crosshair(cx, cy, p.alive != 0);
         draw_vitals(frame, ch);
         draw_item(frame, cw, ch);
+        hud_archetype_draw(frame, cw, ch, dt);
         if (cl_showspeed.b()) {
             char text[32];
             grim::str_format(text, sizeof(text), "%.0f", static_cast<f64>(grim::length2d(frame.player_velocity)));

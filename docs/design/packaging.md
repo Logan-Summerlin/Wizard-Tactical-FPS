@@ -61,7 +61,7 @@ and are not shipped.
   the first such start (no `config.cfg` yet) also runs `firstrun.cfg`
   (borderless at the desktop resolution, the `medium` preset). Play Offline
   starts a Sunder match on the map that `default.cfg` names
-  (`ui_offline_map`, `ashford_gb` until `ashford_keep` exists, M7) with
+  (`ui_offline_map`, `ashford_keep` since MVP M7) with
   both teams filled with bots (`mp_bots 1`). Scripted command lines (render
   and smoke tests, benchmarks) get neither the menu nor the first-run
   settings. Until M4 a shipped `playtest.cfg` loaded the map with bots
@@ -109,8 +109,8 @@ without opening a window (exit code 0; 1 when the data is missing).
 | `publish` | ubuntu-24.04 | tags only: a GitHub pre-release with both archives, the checksums and the newest status report as notes |
 
 Archives stay as workflow artifacts for 30 days, so an untagged dispatch run
-can be tested too. `ashford_keep` (MVP_PLAN §4.4) does not exist yet; the
-smoke test uses the Play Offline map of the package's `default.cfg`.
+can be tested too. The smoke test uses the Play Offline map of the
+package's `default.cfg` (`ashford_keep`, MVP_PLAN §4.4).
 
 `package_smoke.py` fails on a non-zero exit code, an `ERROR` / `FATAL` log
 line, graphics validation errors (`-gfxdebug -gfxstrict`), a missing asset,

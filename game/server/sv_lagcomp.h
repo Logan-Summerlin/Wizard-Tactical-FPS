@@ -33,7 +33,7 @@
 namespace game {
 
 inline constexpr u32 kLagCompHistoryTicks = 64;  // 1 s at 64 Hz
-inline constexpr u32 kLagCompMaxCharacters = kMaxPlayers + kMaxDummies;
+inline constexpr u32 kLagCompMaxCharacters = kMaxCharacters;
 inline constexpr f32 kLagCompSnapDistance = 64.0f;  // larger jumps between ticks = teleports
 
 struct LagCompRecord {
