@@ -84,6 +84,8 @@ class DryRunTests(unittest.TestCase):
         _, doc = run_dev("validate", "--dry-run", "--preset", "linux-gcc", "--fix")
         fgd = next(s for s in doc["steps"] if s["name"].endswith(": FGD"))
         self.assertNotIn("--check", fgd["command"])
+        # The game's map rules on the shipped map: run when it is compiled, skipped otherwise.
+        self.assertIn(f"map rules: {dev.SHIPPED_MAP}", [s["name"] for s in doc["steps"]])
 
     def test_tool_steps_request_json(self) -> None:
         _, doc = run_dev("lint", "--dry-run")

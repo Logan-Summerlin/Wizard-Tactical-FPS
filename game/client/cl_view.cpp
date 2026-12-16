@@ -41,7 +41,10 @@ grim::Cvar cl_righthand("cl_righthand", "1", grim::CVAR_ARCHIVE, "1 right-handed
 grim::Cvar cl_bob("cl_bob", "0.6", grim::CVAR_ARCHIVE, "Viewmodel bob while running (0 = off)", 0.0f, 2.0f);
 grim::Cvar cl_drawothers("cl_drawothers", "1", grim::CVAR_CHEAT, "Draws other characters (developer)", 0.0f, 1.0f);
 
-constexpr const char* kCharacterModel = "characters/blockout";
+// Character models by team (MVP_PLAN 4.6: team first): the blockout for no team, the hooded
+// Covenant, the helmed Wardens. All share the blockout's skeleton, animations and hit boxes.
+constexpr const char* kCharacterModels[kTeamCount] = {"characters/blockout", "characters/covenant",
+                                                      "characters/warden"};
 constexpr const char* kFallbackViewmodel = "viewmodels/v_staff";
 constexpr u32 kMaxViewmodels = 32;  // more than the items of items.gdf: every name is cached
 // Brush models whose visibility the client tracks (indices beyond are always shown).
@@ -81,7 +84,7 @@ struct ViewState {
     // its presentation, and must still be shown again when it comes back.
     u64 brush_hidden[kMaxTrackedBrushModels / 64] = {};
     u64 frame = 0;
-    grim::ModelHandle character;
+    grim::ModelHandle characters[kTeamCount];
     grim::ModelHandle barrier;  // the Arcane Barrier (MVP M8); looked up once
     bool barrier_looked_up = false;
     ViewmodelCache viewmodels[kMaxViewmodels];
@@ -103,10 +106,13 @@ ViewState& vw() {
     return s;
 }
 
-grim::ModelHandle character_model() {
+// The model of a team's characters; the blockout when the team's model is missing.
+grim::ModelHandle character_model(u8 team) {
     ViewState& s = vw();
-    if (!s.character.valid()) s.character = grim::model_get(kCharacterModel);
-    return s.character;
+    const u32 t = team < kTeamCount ? team : static_cast<u32>(kTeamNone);
+    if (!s.characters[t].valid()) s.characters[t] = grim::model_get(kCharacterModels[t]);
+    if (t != kTeamNone && !grim::model_data(s.characters[t])) return character_model(kTeamNone);
+    return s.characters[t];
 }
 
 // Viewmodel of an item: the item's own model, else the staff (placeholder art).
@@ -422,10 +428,11 @@ i32 character_clip(const grim::Model& m, const EntityState& es, i32 current) {
     return c >= 0 ? c : current;
 }
 
-// Draws a character. `color` is its team colour (a minion: the undead tint); `flags` adds model
-// flags (a Marked enemy: seen through walls).
-void draw_character(EntityPresentation& p, const EntityState& es, f32 dt, grim::Vec4 color, u32 flags = 0) {
-    const grim::ModelHandle h = character_model();
+// Draws a character with the model of team `look` (a minion: the blockout, kTeamNone). `color` is
+// its team colour (a minion: the undead tint); `flags` adds model flags (a Marked enemy: seen
+// through walls).
+void draw_character(EntityPresentation& p, const EntityState& es, f32 dt, u8 look, grim::Vec4 color, u32 flags = 0) {
+    const grim::ModelHandle h = character_model(look);
     const grim::Model* m = grim::model_data(h);
     if (!m) return;
     const i32 clip = character_clip(*m, es, p.clip);
@@ -750,8 +757,10 @@ void view_shutdown() {
         if (first && s.viewmodels[i].handle.valid()) grim::model_release(s.viewmodels[i].handle);
     }
     s.viewmodel_count = 0;
-    if (s.character.valid()) grim::model_release(s.character);
-    s.character = {};
+    for (grim::ModelHandle& c : s.characters) {
+        if (c.valid()) grim::model_release(c);
+        c = {};
+    }
     if (s.barrier.valid()) grim::model_release(s.barrier);
     s.barrier = {};
     s.barrier_looked_up = false;
@@ -833,7 +842,7 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
                 const u8 own_team = frame.has_player ? frame.player.team : static_cast<u8>(kTeamNone);
                 const bool marked = (es.mode_bits & mode_bit_marked_by(own_team)) != 0 && !(es.effect_bits & kEfDead);
                 if (shown) {
-                    draw_character(p, es, dt, marked ? kMarkedTint : team_color(es.team),
+                    draw_character(p, es, dt, es.team, marked ? kMarkedTint : team_color(es.team),
                                    marked ? grim::MODEL_DEPTH_HACK | grim::MODEL_FULLBRIGHT : 0u);
                 }
                 // The glint of a zoomed long-range focus, seen by everyone else.
@@ -843,7 +852,7 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
                 break;
             }
             case EntityType::Minion:
-                if (cl_drawothers.b()) draw_character(p, es, dt, kUndeadTint);
+                if (cl_drawothers.b()) draw_character(p, es, dt, kTeamNone, kUndeadTint);
                 break;
             case EntityType::Barrier: draw_barrier(frame, es); break;
             case EntityType::DroppedItem: draw_dropped_item(p, frame, es); break;
@@ -870,7 +879,7 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
         me.duck_frac = static_cast<u8>(grim::clamp(frame.player.pm.duck_amount, 0.0f, 1.0f) * 255.0f);
         if (frame.player.pm.ground_model != -1) me.effect_bits |= kEfOnGround;
         if (!frame.player.alive) me.effect_bits |= kEfDead;
-        draw_character(s.ents[frame.own_entity], me, dt, team_color(me.team));
+        draw_character(s.ents[frame.own_entity], me, dt, me.team, team_color(me.team));
         s.ents[frame.own_entity].seen_frame = s.frame;
     }
     // Entities that left the frame.

@@ -175,10 +175,11 @@ struct MoverComponent {
     f32 wait = 3.0f;     // seconds open before returning (< 0: stays)
     f32 dmg = 2.0f;      // crush damage per tick
     f32 lip = 8.0f;
-    f32 health = 0.0f;    // > 0: opens when damaged (doors)
-    u32 return_tick = 0;  // Open: start closing at this tick (0 = never)
-    u32 open_tick = 0;    // portcullis: open at this tick (0 = never)
-    u16 move_sound = 0;   // ConfigStrings sound ids
+    f32 health = 0.0f;      // > 0: opens when damaged (doors)
+    u32 return_tick = 0;    // Open: start closing at this tick (0 = never)
+    u32 open_tick = 0;      // portcullis: open at this tick (0 = never)
+    f32 open_delay = 0.0f;  // portcullis: seconds after the freeze time ends (Sunder) or the map start
+    u16 move_sound = 0;     // ConfigStrings sound ids
     u16 stop_sound = 0;
     EntityHandle activator;
     EntityHandle link_next;  // linked doors (touching doors move together), ring

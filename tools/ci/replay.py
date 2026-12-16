@@ -75,7 +75,7 @@ EXE = ".exe" if os.name == "nt" else ""
 # Content goldens: (name, map, route, seconds). Generated with
 # spellstrike_ds -content content +demo_bot <map> <route> <seconds> <name>.
 CONTENT_DEMOS = [
-    ("bhop_ashford_gb", "ashford_gb", "bhop", 20),
+    ("bhop_ashford_keep", "ashford_keep", "bhop", 16),  # 16 s: the golden set budget (README.md)
     ("bhop_lab_movement", "lab_movement", "bhop", 20),
 ]
 CONTENT_INTERVAL = 256  # checkpoint interval of the content goldens (ticks)

@@ -38,8 +38,8 @@ Checks (each failure is one finding):
 
 Usage:
   python3 tools/ci/soak.py --build build/dev --base build/dev/base [--content content]
-      [--minutes 10] [--bots 10] [--map ashford_gb] [--map-cycle-minutes 2]
-      [--maps ashford_gb,lab_movement,gb_box] [--net-clients 6 --lag 50 --loss 2]
+      [--minutes 10] [--bots 10] [--map ashford_keep] [--map-cycle-minutes 2]
+      [--maps ashford_keep,lab_movement,gb_box] [--net-clients 6 --lag 50 --loss 2]
       [--sample-seconds 5] [--stats-seconds 5] [--warmup-minutes 1] [--settle-seconds 15]
       [--max-growth-kib-per-min 256] [--max-rss-mib 128] [--max-p99-ms 2.0]
       [--max-alloc-ticks-per-min 2] [--json results.json] [--log soak.log] [--quiet]
@@ -79,7 +79,7 @@ from pathlib import Path
 TOOL = "soak"
 ROOT = Path(__file__).resolve().parents[2]
 
-DEFAULT_MAPS = ("ashford_gb", "lab_movement", "gb_box")
+DEFAULT_MAPS = ("ashford_keep", "lab_movement", "gb_box")
 BOT_BEHAVIORS = ("bhop", "rotate", "wander")  # cycled; a route missing on a map falls back to wander
 
 RE_PORT = re.compile(r"enet: listening on [0-9.]+:(\d+)")

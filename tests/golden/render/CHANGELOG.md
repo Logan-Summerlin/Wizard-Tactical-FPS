@@ -13,3 +13,9 @@ Appended by `tools/ci/render_check.py --update --reason ...`; newest last. See R
 - Reason: game client replaces the map viewer: the model/effects renderer is initialised, so r_speeds 1 shows its models/fx counter panel and the texture totals include the effect atlases
 - Renderer: GL | llvmpipe (LLVM 20.1.2, 256 bits) | 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5
 - Cases: hud_rspeeds
+
+## 2026-12-16: profile llvmpipe, 5 case(s)
+
+- Reason: MVP M7: new references for the shipped map ashford_keep (spawn banners, both sites, the timed portcullis) and the faction models
+- Renderer: GL | llvmpipe (LLVM 20.1.2, 256 bits) | 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5
+- Cases: ship_keep_spawn, ship_keep_hall, ship_keep_court, ship_keep_gate, mv_factions

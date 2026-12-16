@@ -83,6 +83,12 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
 // 0..1: how far the last drawn view is inside a fog cloud (the HUD covers the screen with fog).
 f32 view_fog_cover();
 
+// ---- cl_music.cpp: music and the objective's map-wide sounds -----------------------------------
+
+// Once per frame: `frame` is the drawn frame, nullptr when no world is loaded (the menu theme).
+void music_update(const ClientFrame* frame);
+void music_shutdown();
+
 // ---- cl_hud.cpp: 2D -----------------------------------------------------------------------------
 
 struct HudNet {

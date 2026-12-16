@@ -133,7 +133,7 @@ once per `forced_angles_seq`.
 | Element | Source | Notes |
 |---|---|---|
 | Camera | predicted render origin + eye height, view angles + punch | free camera: section 7; dead: 40° roll |
-| Characters (players, dummies) | interpolated `EntityState` | `characters/blockout`, team colour, clip from state (idle, walk, run, crouch_idle, jump, death), hit flash on `kEfHurt` |
+| Characters (players, dummies) | interpolated `EntityState` | the team's model (`characters/covenant`: hood, `characters/warden`: helm; the blockout skeleton and clips, MVP M7 temporary art; `characters/blockout` when a team has none), team colour, clip from state (idle, walk, run, crouch_idle, jump, death), hit flash on `kEfHurt` |
 | Brush movers | `EntityState` origin offset + yaw | pushed only on change, so a static brush entity never overrides `model_offset` |
 | Projectiles, thrown items | the Spell/Projectile event's flight fx, attached | joined mid-flight: the entity's `anim_seq` (else `fireball`) |
 | Area fields (fog, fire pools) | the field's look (`anim_seq` = fx id) while the entity lasts | a parted fog cloud (`kEfFieldParted`) stops emitting and thins out; utilities.md 5 |
@@ -144,6 +144,7 @@ once per `forced_angles_seq`.
 | Spectating | a dead player's view follows a living teammate (`ClientFrame::spectated`) | first person at the teammate's origin and angles; attack cycles |
 | Events | Sound, Fx, Impact, DamageTaken, Kill, Footstep, Jump, Land, Mover*, Water, Message, Spell (Cast, Tracer, Projectile, Explosion, Fizzle, DryFire, RechargeStart), ItemPickup / ItemDrop, Mode (Sunder: round start / end, plant, Seal, eruption, buy, rewards) | sounds by config-string name (`sounds.gdf`), effects by name (`fx.gdf`), cast/explosion dynamic lights |
 | Light styles | config strings `kCsLightStyles` | "" restores the `lightstyles.gdf` pattern |
+| Music, objective chants | `cl_music.cpp`: no world: `music/menu_theme.wav`; a Sunder round with 10 s or less on the round clock or the Rift timer: `music/last_ten.wav` (music bus, `snd_musicvolume`); a plant or a Seal in progress (`SunderHud` planter / sealer): `objective/plant_chant` / `objective/seal_chant` as 2D loops, heard map-wide | MVP M7 temporary audio (MVP_PLAN 4.5) |
 
 Per-entity presentation state lives in fixed tables indexed by entity number
 and is dropped when an entity leaves the frame or its handle changes. Nothing
@@ -200,7 +201,7 @@ the user directory). Demos are re-simulated, never stored as snapshots:
 * Relit maps: the light and vis compilers are not deterministic, so a rebuilt map has
   another checksum than the recording. With `demos/<name>.checkpoints` next
   to the demo (the replay goldens ship them, `build_content.py` copies the
-  bunny-hop demos of `ashford_gb` and `lab_movement` into `base/demos`) and
+  bunny-hop demos of `ashford_keep` and `lab_movement` into `base/demos`) and
   an equal map simulation hash, the demo plays; the per-tick world hashes
   then cover a different checksum and are not compared
   (`"deterministic": null`, `"relit_map": true`).
@@ -255,7 +256,7 @@ rules (`COMPETITIVE_LOCKED` and the rest apply).
 bot_difficulty D; mp_bots 1; map <ui_offline_map>` after one frame that shows
 "Loading" (`offline_start_commands`). The server fills both teams to
 `mp_team_size` (5) with bots around the human. `ui_offline_map` is data: a
-`default.cfg` line, not archived, so M7 changes that one value to
+`default.cfg` line, not archived; since M7 it names the shipped map
 `ashford_keep`.
 
 **Esc** is not rebindable: with no menu open it opens the pause menu (a game

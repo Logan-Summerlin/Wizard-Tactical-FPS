@@ -652,6 +652,269 @@ def void_cast_far(rng, sr, variant):
 
 
 # ===========================================================================
+# Ashford Keep temporary audio (MVP M7): far cast layers, the dagger, the
+# utilities, the plant and Seal chants
+# ===========================================================================
+
+def _far_layer(rng, sr, lo, hi, dur, boom=0.0):
+    """The distant layer of a cast: the near sound's band, dulled and smeared
+    by distance, with an optional low thump (heard beyond the near layer)."""
+    n = _n(sr, dur)
+    x = D.brown(rng, n, sr, lo, hi) * D.env_points([(0, 0), (0.015, 1.0), (dur * 0.2, 0.45), (dur, 0.0)], sr, n)
+    if boom:
+        x += _thump(sr, n, 0.0, 110, 45, dur * 0.2, boom)
+    return D.fade_edges(D.soft_clip(x, 1.3), sr, fade_out=dur * 0.12)
+
+
+def hex_cast_far(rng, sr, variant):
+    return _far_layer(rng, sr, 200, 1600, 0.8)
+
+
+def warden_cast_far(rng, sr, variant):
+    return _far_layer(rng, sr, 120, 1100, 0.8, boom=0.3)
+
+
+def frost_cast_far(rng, sr, variant):
+    return _far_layer(rng, sr, 400, 2400, 0.8)
+
+
+def censer_cast_far(rng, sr, variant):
+    return _far_layer(rng, sr, 60, 900, 1.0, boom=0.4)
+
+
+def gale_cast_far(rng, sr, variant):
+    return _far_layer(rng, sr, 60, 700, 1.0)
+
+
+def bow_release_far(rng, sr, variant):
+    return _far_layer(rng, sr, 150, 1200, 0.6)
+
+
+def fireball_cast_far(rng, sr, variant):
+    return _far_layer(rng, sr, 40, 700, 1.2, boom=0.6)
+
+
+def dagger_swing(rng, sr, variant):
+    n = _n(sr, 0.3)
+    t = D.tvec(n, sr)
+    whoosh = D.svf(rng.standard_normal(n), 900 + 2600 * np.sin(np.pi * np.clip(t / 0.18, 0, 1)), sr, 1.4, "band")
+    whoosh *= D.env_points([(0, 0), (0.06, 1.0), (0.2, 0.0)], sr, n, 1.3)
+    ring = D.damped_sine(3400, 0.04, sr, n, 0.02) * 0.15
+    return D.fade_edges(whoosh + ring, sr, fade_out=0.03)
+
+
+def rune_throw(rng, sr, variant):
+    n = _n(sr, 0.35)
+    t = D.tvec(n, sr)
+    swish = D.svf(rng.standard_normal(n), 600 + 1800 * np.exp(-t / 0.12), sr, 1.1, "band")
+    swish *= D.env_points([(0, 0), (0.04, 1.0), (0.3, 0.0)], sr, n)
+    flap = _crackles(rng, sr, n, 60, 0.0, 0.15, 800, 4000, 0.003, 0.4)
+    return D.fade_edges(swish + flap, sr, fade_out=0.03)
+
+
+def fog_burst(rng, sr, variant):
+    n = _n(sr, 1.4)
+    t = D.tvec(n, sr)
+    hiss = D.svf(rng.standard_normal(n), 3500 * np.exp(-t / 0.4) + 400, sr, 0.8, "band")
+    hiss *= D.env_points([(0, 0), (0.05, 1.0), (0.4, 0.5), (1.4, 0.0)], sr, n)
+    whump = _thump(sr, n, 0.0, 140, 60, 0.12, 0.6)
+    return D.fade_edges(hiss + whump, sr, fade_out=0.15)
+
+
+def sunburst_flash(rng, sr, variant):
+    n = _n(sr, 1.0)
+    crack = D.biquad(rng.standard_normal(n) * D.exp_env(sr, n, 0.0002, 0.006), "highpass", 2000, sr) * 1.3
+    x = crack
+    for f, tau, amp in ((1568.0, 0.5, 0.5), (2349.3, 0.4, 0.4), (3136.0, 0.3, 0.3)):
+        x += _fm_bell(sr, n, f, 0.0, tau, amp)
+    return D.fade_edges(D.soft_clip(x, 1.2), sr, fade_out=0.08)
+
+
+def flask_shatter(rng, sr, variant):
+    n = _n(sr, 1.2)
+    glass = _crackles(rng, sr, n, 900, 0.0, 0.12, 3500, 12000, 0.0015, 1.0) * D.exp_env(sr, n, 0.0005, 0.1)
+    t = D.tvec(n, sr)
+    roar = D.svf(rng.standard_normal(n), 300 + 1200 * np.exp(-t / 0.3), sr, 0.9, "band")
+    roar *= D.env_points([(0, 0), (0.06, 1.0), (0.5, 0.4), (1.2, 0.0)], sr, n)
+    x = glass + roar + _thump(sr, n, 0.02, 160, 60, 0.15, 0.7)
+    return D.fade_edges(D.soft_clip(x, 1.3), sr, fade_out=0.12)
+
+
+def thunder_blast(rng, sr, variant):
+    n = _n(sr, 1.8)
+    crack = D.biquad(rng.standard_normal(n) * D.exp_env(sr, n, 0.0002, 0.01), "highpass", 1200, sr) * 1.4
+    boom = _thump(sr, n, 0.0, 90, 30, 0.5, 1.2)
+    rumble = D.brown(rng, n, sr, 25, 500) * D.env_points([(0, 0), (0.03, 1.0), (0.6, 0.4), (1.8, 0.0)], sr, n)
+    zap = _arcane_zap(rng, sr, n, 2400, 300, 0.03, 5.0) * D.exp_env(sr, n, 0.001, 0.08) * 0.5
+    return D.fade_edges(D.soft_clip(crack + boom + rumble + zap, 1.5), sr, fade_out=0.2)
+
+
+def _chant(rng, sr, root, dur, cycles, bright):
+    """A sustained choir-like chant loop: detuned voices on a root and fifth,
+    a slow vowel sweep, all with integer cycle counts so the loop is seamless."""
+    n = _n(sr, dur)
+    t = np.arange(n) / sr
+    x = np.zeros(n)
+    for ratio, amp in ((1.0, 0.6), (1.5, 0.35), (2.0, 0.25), (3.0, 0.1 * bright)):
+        for det in (-1, 1):
+            f = round(root * ratio * dur + det * 2) / dur      # whole cycles per loop
+            x += np.sin(2 * np.pi * f * t + rng.uniform(0, 6.28)) * amp
+    breath = D.fft_band(D.white(rng, n), sr, 600, 4000) * 0.08
+    vowel = _periodic_mod(rng, n, cycles, 0.35)
+    return (x * vowel + breath) * 0.5
+
+
+def plant_chant(rng, sr, variant):
+    return _chant(rng, sr, 110.0, 4.0, (1, 2, 3), 1.0)
+
+
+def seal_chant(rng, sr, variant):
+    return _chant(rng, sr, 164.81, 4.0, (2, 3, 5), 2.0)
+
+
+# ===========================================================================
+# Archetypes, signatures and minions (MVP M8; temporary sounds)
+# ===========================================================================
+
+def barrier_rise(rng, sr, variant):
+    n = _n(sr, 0.9)
+    t = D.tvec(n, sr)
+    shimmer = D.fft_band(rng.standard_normal(n), sr, 2000, 8000) * D.env_points([(0, 0), (0.7, 1.0), (0.9, 0.0)], sr, n)
+    rise = np.sin(2 * np.pi * np.cumsum(220 + 440 * np.clip(t / 0.75, 0, 1)) / sr)
+    rise *= D.env_points([(0, 0), (0.1, 0.6), (0.75, 1.0), (0.9, 0.0)], sr, n)
+    x = shimmer * 0.4 + rise * 0.6 + _fm_bell(sr, n, 660.0, 0.7, 0.2, 0.4)
+    return D.fade_edges(x, sr, fade_out=0.05)
+
+
+def barrier_break(rng, sr, variant):
+    n = _n(sr, 1.1)
+    glass = _crackles(rng, sr, n, 1200, 0.0, 0.25, 2500, 11000, 0.002, 1.0) * D.exp_env(sr, n, 0.0005, 0.2)
+    x = glass
+    for f, tau in ((880.0, 0.4), (1318.5, 0.3), (1975.5, 0.2)):
+        x += D.damped_sine(f, tau, sr, n, 0.0, chirp=-0.6) * 0.3
+    return D.fade_edges(D.soft_clip(x + _thump(sr, n, 0.0, 180, 80, 0.08, 0.5), 1.2), sr, fade_out=0.1)
+
+
+def hex_mark_cast(rng, sr, variant):
+    n = _n(sr, 0.6)
+    t = D.tvec(n, sr)
+    whisper = D.svf(rng.standard_normal(n), 1800 + 900 * np.sin(2 * np.pi * 9 * t), sr, 3.0, "band")
+    whisper *= D.env_points([(0, 0), (0.05, 1.0), (0.45, 0.0)], sr, n)
+    zap = _arcane_zap(rng, sr, n, 700, 140, 0.08, 5.0) * D.exp_env(sr, n, 0.002, 0.15)
+    return D.fade_edges(D.soft_clip(whisper * 0.7 + zap * 0.7, 1.3), sr, fade_out=0.05)
+
+
+def hex_mark_hit(rng, sr, variant):
+    n = _n(sr, 0.7)
+    hiss = D.biquad(rng.standard_normal(n), "highpass", 3000, sr) * D.exp_env(sr, n, 0.002, 0.2)
+    sizzle = _crackles(rng, sr, n, 400, 0.0, 0.4, 2000, 9000, 0.002, 0.5)
+    tone = D.damped_sine(233.0, 0.3, sr, n, 0.0, chirp=-0.5) * 0.4
+    return D.fade_edges(hiss * 0.6 + sizzle + tone, sr, fade_out=0.06)
+
+
+def _bone_rattle(rng, sr, n, t0, t1, rate, amp):
+    return _crackles(rng, sr, n, rate, t0, t1, 900, 5000, 0.004, amp)
+
+
+def skeleton_rise(rng, sr, variant):
+    n = _n(sr, 1.2)
+    t = D.tvec(n, sr)
+    rattle = _bone_rattle(rng, sr, n, 0.0, 0.9, 90, 0.9)
+    groan = D.svf(D.saw(70 + 15 * np.sin(2 * np.pi * 1.5 * t), sr, n), 400 + 300 * np.sin(np.pi * np.clip(t / 1.2, 0, 1)),
+                  sr, 2.0, "band")
+    groan *= D.env_points([(0, 0), (0.2, 0.8), (0.9, 0.6), (1.2, 0.0)], sr, n)
+    earth = D.brown(rng, n, sr, 30, 300) * D.exp_env(sr, n, 0.01, 0.3) * 0.6
+    return D.fade_edges(D.soft_clip(rattle + groan + earth, 1.3), sr, fade_out=0.1)
+
+
+def skeleton_swing(rng, sr, variant):
+    n = _n(sr, 0.6)
+    t = D.tvec(n, sr)
+    creak = D.svf(D.saw(110 + 60 * np.clip(t / 0.4, 0, 1), sr, n), 900, sr, 4.0, "band")
+    creak *= D.env_points([(0, 0), (0.05, 0.5), (0.38, 0.7), (0.42, 0.0)], sr, n)
+    whoosh = D.svf(rng.standard_normal(n), 500 + 2500 * np.exp(-np.abs(t - 0.45) / 0.05), sr, 1.2, "band")
+    whoosh *= D.env_points([(0, 0), (0.38, 0.1), (0.45, 1.0), (0.6, 0.0)], sr, n)
+    return D.fade_edges(creak * 0.6 + whoosh, sr, fade_out=0.04)
+
+
+def skeleton_collapse(rng, sr, variant):
+    n = _n(sr, 1.0)
+    clatter = _bone_rattle(rng, sr, n, 0.0, 0.6, 160, 1.0) * D.exp_env(sr, n, 0.001, 0.35)
+    thud = _thump(sr, n, 0.05, 150, 70, 0.08, 0.6) + _thump(sr, n, 0.22, 120, 60, 0.06, 0.4)
+    return D.fade_edges(D.soft_clip(clatter + thud, 1.2), sr, fade_out=0.08)
+
+
+def grave_bell_toll(rng, sr, variant):
+    n = _n(sr, 2.5)
+    x = np.zeros(n)
+    for ratio, tau, amp in ((0.5, 2.0, 0.6), (1.0, 1.6, 0.8), (1.19, 1.2, 0.4), (1.5, 1.0, 0.35), (2.0, 0.8, 0.3),
+                            (2.66, 0.5, 0.2)):
+        x += D.damped_sine(196.0 * ratio, tau, sr, n, 0.0, phase=rng.uniform(0, 6.28)) * amp
+    x += _click(rng, sr, n, 0.0, 1200, 0.8, 0.004, 0.6)
+    return D.fade_edges(D.soft_clip(x, 1.2), sr, fade_out=0.3)
+
+
+# ===========================================================================
+# music (content/music/*.wav; streamed by the client, not in sounds.gdf)
+# ===========================================================================
+
+def _music_note(sr, n, f, t0, dur, amp, rng):
+    """A plucked-and-bowed note: FM bell attack plus a soft sustained pad."""
+    out = _fm_bell(sr, n, f, t0, dur * 0.5, amp * 0.6)
+    m = _n(sr, dur)
+    i0 = _n(sr, t0)
+    tt = D.tvec(m, sr)
+    pad = (np.sin(2 * np.pi * f * tt) + 0.3 * np.sin(2 * np.pi * f * 2.001 * tt)) * amp * 0.25
+    pad *= np.sin(np.pi * np.clip(tt / dur, 0, 1)) ** 2
+    return D.place(out, pad, i0, circular=True)
+
+
+def menu_theme(rng, sr):
+    """A slow minor-key theme over a drone, 24 s; the last second's tails
+    crossfade into the start, so it loops seamlessly."""
+    dur = 25.0
+    n = _n(sr, dur)
+    t = np.arange(n) / sr
+    drone = (np.sin(2 * np.pi * 55.0 * t) * 0.5 + np.sin(2 * np.pi * 82.5 * t) * 0.3) * _periodic_mod(rng, n, (1, 2), 0.2)
+    melody = [(220.0, 0), (261.63, 2), (246.94, 4), (196.0, 6), (220.0, 8), (293.66, 10), (261.63, 12),
+              (246.94, 14), (220.0, 16), (196.0, 18), (174.61, 20), (220.0, 22)]
+    x = drone * 0.4
+    for f, t0 in melody:
+        x = x + _music_note(sr, n, f, float(t0), 2.4, 0.5, rng)
+        x = x + _music_note(sr, n, f * 0.5, float(t0), 2.4, 0.25, rng)
+    return D.crossfade_loop(x, _n(sr, 1.0))
+
+
+def last_ten_bed(rng, sr):
+    """The last ten seconds: a pulsing low drone at 120 bpm, 4 s loop."""
+    dur = 4.0
+    n = _n(sr, dur)
+    t = np.arange(n) / sr
+    drone = np.sin(2 * np.pi * 55.0 * t) * 0.5 + np.sin(2 * np.pi * 58.25 * t) * 0.25
+    pulse = np.zeros(n)
+    for k in range(8):
+        pulse += _thump(sr, n, k * 0.5, 90, 45, 0.12, 0.8)
+    tick = np.zeros(n)
+    for k in range(8):
+        D.place(tick, D.damped_sine(1760, 0.03, sr, _n(sr, 0.1)) * 0.25, _n(sr, k * 0.5 + 0.25), circular=True)
+    return drone * 0.5 + pulse + tick
+
+
+MUSIC = [("menu_theme", SR_LO, -20.0, menu_theme), ("last_ten", SR_LO, -18.0, last_ten_bed)]
+
+
+def generate_music() -> list[str]:
+    written = []
+    for name, sr, target, func in MUSIC:
+        rng = C.rng_for(f"music/{name}")
+        x, _ = D.master(func(rng, sr), sr, target, loop=True)
+        path = C.out_path("music", name + ".wav")
+        D.write_wav(path, x, sr)
+        written.append(C.rel_content(path))
+    return written
+
+
+# ===========================================================================
 # registry
 # ===========================================================================
 
@@ -690,7 +953,7 @@ SOUNDS = [
     S("ui/round_win", SR, False, 0, "ui", 10, -14.0, ui_round_win),
     S("ui/round_lose", SR, False, 0, "ui", 10, -14.0, ui_round_lose),
     S("objective/planted", SR, False, 0, "ui", 10, -11.0, objective_planted),
-    S("objective/rift_pulse", SR, False, 1500, "world", 9, -16.0, objective_rift_pulse),
+    S("objective/rift_pulse", SR, False, 4000, "world", 10, -16.0, objective_rift_pulse),  # map-wide (MVP §4.6)
     S("objective/sealed", SR, False, 0, "ui", 10, -12.0, objective_sealed),
     S("objective/erupt", SR, False, 4000, "world", 10, -8.0, objective_erupt),
     S("objective/seed_pickup", SR, False, 0, "ui", 10, -16.0, objective_seed_pickup),
@@ -709,6 +972,32 @@ SOUNDS = [
     S("spells/chain_loop", SR, True, 1500, "spell", 7, -18.0, chain_loop),
     S("spells/void_cast", SR, False, 3000, "spell", 9, -10.0, void_cast),
     S("spells/void_cast_far", SR, False, 5000, "spell", 8, -14.0, void_cast_far),
+    # MVP M7: far layers, the dagger, the utilities, the chants (objective sounds are never culled:
+    # the chants are 2D loops at priority 10).
+    S("spells/hex_cast_far", SR_LO, False, 4000, "spell", 8, -16.0, hex_cast_far),
+    S("spells/warden_cast_far", SR_LO, False, 4000, "spell", 8, -16.0, warden_cast_far),
+    S("spells/frost_cast_far", SR_LO, False, 4000, "spell", 8, -16.0, frost_cast_far),
+    S("spells/censer_cast_far", SR_LO, False, 4000, "spell", 8, -16.0, censer_cast_far),
+    S("spells/gale_cast_far", SR_LO, False, 4000, "spell", 8, -16.0, gale_cast_far),
+    S("spells/bow_release_far", SR_LO, False, 3500, "spell", 8, -17.0, bow_release_far),
+    S("spells/fireball_cast_far", SR_LO, False, 4500, "spell", 8, -15.0, fireball_cast_far),
+    S("spells/dagger_swing", SR, False, 600, "spell", 7, -18.0, dagger_swing),
+    S("spells/rune_throw", SR, False, 800, "spell", 7, -18.0, rune_throw),
+    S("spells/fog_burst", SR, False, 1500, "spell", 8, -14.0, fog_burst),
+    S("spells/sunburst_flash", SR, False, 2048, "spell", 9, -12.0, sunburst_flash),
+    S("spells/flask_shatter", SR, False, 1800, "spell", 9, -12.0, flask_shatter),
+    S("spells/thunder_blast", SR, False, 3000, "spell", 9, -9.0, thunder_blast),
+    S("objective/plant_chant", SR_LO, True, 0, "ui", 10, -20.0, plant_chant),
+    S("objective/seal_chant", SR_LO, True, 0, "ui", 10, -20.0, seal_chant),
+    # MVP M8: the Arcane Barrier, the Hex Mark, the Grave Bell and its Skeletons.
+    S("spells/barrier_rise", SR, False, 2000, "spell", 9, -13.0, barrier_rise),
+    S("spells/barrier_break", SR, False, 2000, "spell", 9, -12.0, barrier_break),
+    S("spells/hex_mark_cast", SR, False, 2500, "spell", 9, -12.0, hex_mark_cast),
+    S("spells/hex_mark_hit", SR, False, 1500, "spell", 8, -13.0, hex_mark_hit),
+    S("minions/skeleton_rise", SR, False, 2500, "world", 9, -12.0, skeleton_rise),
+    S("minions/skeleton_swing", SR, False, 1200, "world", 8, -14.0, skeleton_swing),
+    S("minions/skeleton_collapse", SR, False, 1500, "world", 8, -14.0, skeleton_collapse),
+    S("spells/grave_bell_toll", SR_LO, False, 3000, "spell", 9, -11.0, grave_bell_toll),
 ]
 
 
@@ -763,4 +1052,4 @@ def generate() -> list[str]:
     gdf = C.out_path("sounds", "sounds.gdf")
     write_gdf(gdf, results)
     written.append(C.rel_content(gdf))
-    return written
+    return written + generate_music()

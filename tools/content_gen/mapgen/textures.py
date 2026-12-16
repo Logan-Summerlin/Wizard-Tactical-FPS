@@ -54,6 +54,16 @@ WORLD_TEXTURES: dict[str, tuple[int, int]] = {
     "ladder1": (64, 128),
     "*water1": (128, 128),
     "sky_dusk": (128, 128),
+    # Ashford Keep set (MVP M7 temporary art).
+    "ak_cobble": (128, 128),
+    "ak_wall": (128, 128),
+    "ak_trim": (64, 64),
+    "ak_nexus_a": (128, 128),
+    "ak_nexus_b": (128, 128),
+    "ak_banner_cov": (64, 128),
+    "ak_banner_war": (64, 128),
+    "ak_sign_a": (64, 64),
+    "ak_sign_b": (64, 64),
 }
 
 #: Editor/compiler tool textures (64x64 placeholders, never drawn in game).

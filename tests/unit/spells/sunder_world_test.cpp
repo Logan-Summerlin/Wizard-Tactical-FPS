@@ -25,9 +25,12 @@ namespace {
 constexpr f32 kNexusHalf = 256.0f;
 const Vec3 kNexusCentre(0, 0, 40);
 const Vec3 kLavaCentre(0, 800, 40);
+// A timed portcullis at -y (160 tall: it rises 152 units, 0.475 s at 320 u/s).
+const Vec3 kGateMins(-64, -900, 0);
+const Vec3 kGateMaxs(64, -884, 160);
 
 // A 4096 x 2048 room: Covenant spawns and buy zone at -x, Wardens at +x,
-// Nexus A in the middle, a lava pool at +y.
+// Nexus A in the middle, a lava pool at +y, a timed portcullis at -y.
 std::vector<u8> build_sunder_map() {
     MapBuilder b;
     b.room(Vec3(-2048, -1024, 0), Vec3(2048, 1024, 512));
@@ -36,6 +39,9 @@ std::vector<u8> build_sunder_map() {
     const u32 nexus =
         b.model_box(Vec3(-kNexusHalf, -kNexusHalf, 0), Vec3(kNexusHalf, kNexusHalf, 128), grim::gbsp::kContentsNexus);
     b.world_box(Vec3(-128, 700, 0), Vec3(128, 900, 48), grim::gbsp::kContentsLava);
+    const u32 gate = b.model_box(kGateMins, kGateMaxs);
+    b.entity(MapBuilder::kv("classname", "func_portcullis") + MapBuilder::kv("model", "*" + std::to_string(gate)) +
+             MapBuilder::kv("open_delay", "2") + MapBuilder::kv("speed", "320") + MapBuilder::kv("lip", "8"));
     b.entity(MapBuilder::kv("classname", "func_buyzone") + MapBuilder::kv("model", "*" + std::to_string(cov_zone)) +
              MapBuilder::kv("team", "1"));
     b.entity(MapBuilder::kv("classname", "func_buyzone") + MapBuilder::kv("model", "*" + std::to_string(war_zone)) +
@@ -574,6 +580,34 @@ TEST_CASE("sunder world: halftime swaps the sides and resets the economy") {
     CHECK(sim.s().loss_level[kTeamCovenant] == 0);
     CHECK(sim.s().loss_level[kTeamWardens] == 0);
     CHECK(sim.p(sim.carrier()).team == kTeamCovenant);
+}
+
+TEST_CASE("sunder world: the portcullis closes at every round start and opens open_delay s into the round") {
+    SunderRules r = short_rules();
+    r.round_time = 5.0f;
+    Sim sim(r);
+    MoverComponent* gate = nullptr;
+    for (u32 i = 0; i < sim.w->entities().high_water() && !gate; ++i) {
+        MoverComponent* m = sim.w->movers().get(i);
+        if (m && m->kind == MoverKind::Portcullis) gate = m;
+    }
+    REQUIRE(gate);
+    CHECK(gate->open_delay == doctest::Approx(2.0f));
+    for (u32 round = 1; round <= 2; ++round) {
+        INFO(round);
+        sim.until(MatchPhase::FreezeTime);
+        sim.step(64);  // the freeze time lasts 1 s: the gate went down and stays down
+        CHECK(gate->state == MoverState::Closed);
+        sim.until(MatchPhase::Live);
+        CHECK(gate->open_tick == sim.w->tick() + seconds_to_ticks(2.0f) - 1u);
+        sim.step(seconds_to_ticks(2.0f) - 2u);
+        CHECK(gate->state == MoverState::Closed);
+        sim.step(2);
+        CHECK(gate->state == MoverState::Opening);
+        sim.step(64);
+        CHECK(gate->state == MoverState::Open);
+        sim.until(MatchPhase::RoundEnd);
+    }
 }
 
 TEST_CASE("sunder world: a draw after regulation goes to overtime with overtime money; MR3 decides it") {
