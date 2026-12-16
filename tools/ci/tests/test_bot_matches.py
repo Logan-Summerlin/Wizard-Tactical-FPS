@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Unit tests for tools/ci/bot_matches.py: server log parsing (round winners,
-match end, stuck bots, anomalies, sanitizer reports), the server command line
-and the balance checks, on synthetic logs (no server needed).
+match end, stuck bots, anomalies, sanitizer reports, utility throws), the
+server command line and the balance checks, on synthetic logs (no server
+needed).
 
 Usage:
     python3 tools/ci/tests/test_bot_matches.py   (or: python3 -m unittest discover -s tools/ci/tests)
@@ -25,6 +26,9 @@ LOG = """\
 [     0.40] I: bots: round 2 won by wardens: 0 easy, 5 normal, 0 hard bot(s)
 [     0.50] W: bots: anomaly: no bot moved for 30 s in round 3
 [     0.60] W: bots: anomaly: Ash has 17000 gold (cap 16000)
+[     0.65] I: bots: Ash (normal) throws fog
+[     0.66] I: bots: Briar (normal) throws thunder
+[     0.67] I: bots: Cinder (easy) throws fog
 [     0.70] I: bots: round 3 won by wardens: 2 easy, 0 normal, 3 hard bot(s)
 [     0.80] I: [tick 900 0:14.06 r3] sunder: match over after 3 rounds: Covenant 1 - Wardens 2
 """
@@ -50,6 +54,8 @@ class ParseTest(unittest.TestCase):
         checks = [f.split("]")[0] + "]" for f in m.findings]
         self.assertEqual(checks, ["[stuck]", "[still]", "[economy]"])
         self.assertIn("Ash", m.findings[0])
+        self.assertEqual(m.throws["normal"], {"fog": 1, "sunburst": 0, "fire": 0, "thunder": 1})
+        self.assertEqual(m.throws["easy"]["fog"], 1)
 
     def test_sanitizer_report_is_a_crash(self) -> None:
         m = Match(0, 1, "normal")
@@ -86,9 +92,10 @@ class CommandTest(unittest.TestCase):
 
 
 class BalanceTest(unittest.TestCase):
-    def matches(self, cov: int, war: int, hard: int = 0, easy: int = 0) -> list[Match]:
+    def matches(self, cov: int, war: int, hard: int = 0, easy: int = 0, throws: int = 1) -> list[Match]:
         n = Match(0, 1, "normal")
         n.side_wins = {"covenant": cov, "wardens": war}
+        n.throws["normal"] = {u: throws for u in bot_matches.UTILITIES}
         out = [n]
         if hard or easy:
             s = Match(1, 2, "skill")
@@ -112,6 +119,20 @@ class BalanceTest(unittest.TestCase):
         self.assertEqual(findings, [])
         _, findings = bot_matches.balance(args(), self.matches(50, 50, hard=79, easy=21))
         self.assertIn("[skill]", findings[0])
+
+    def test_each_utility_at_least_once_per_match(self) -> None:
+        result, findings = bot_matches.balance(args(), self.matches(50, 50))
+        self.assertEqual(result["throws_per_match"], {"fog": 1.0, "sunburst": 1.0, "fire": 1.0, "thunder": 1.0})
+        self.assertEqual(findings, [])
+        m = self.matches(50, 50)
+        m[0].throws["normal"]["fire"] = 0
+        _, findings = bot_matches.balance(args(), m)
+        self.assertEqual(len(findings), 1)
+        self.assertIn("[utility]", findings[0])
+        self.assertIn("fire", findings[0])
+        # Easy bots throw only fog: no utility check at easy.
+        _, findings = bot_matches.balance(args(difficulty="easy"), self.matches(50, 50, throws=0))
+        self.assertEqual(findings, [])
 
     def test_balance_is_only_reported_without_check_balance(self) -> None:
         _, findings = bot_matches.balance(args(check_balance=False), self.matches(10, 90, hard=1, easy=99))

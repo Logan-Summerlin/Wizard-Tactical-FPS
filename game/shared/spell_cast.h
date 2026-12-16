@@ -157,6 +157,9 @@ f32 spell_spread(const CastDef& cast, SpellMoveState state, bool first_cast, boo
 inline bool spell_cast_is_charged(const CastDef& c) { return c.charge_time > 0.0f || c.draw.time > 0.0f; }
 // Draw power of a release after `held_ticks` (0 at the minimum draw, 1 at a full draw).
 f32 spell_draw_power(const DrawDef& draw, u32 held_ticks);
+// The strength of a throw released after holding these buttons: the primary alone long, the alt
+// alone short, both medium.
+ThrowStrength spell_throw_strength(bool primary, bool alt);
 // The zoom magnification of the held item's alt cast at `zoom` (1 = not zoomed).
 f32 spell_zoom_factor(const ItemSpellDef& def, u8 zoom);
 // Uniform direction inside a cone of half-angle `spread_deg` around `forward`

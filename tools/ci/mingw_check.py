@@ -31,8 +31,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 # Directories under the vcpkg include directory that are include roots too:
-# tests include <doctest.h>, Tracy's CMake package exports include/tracy.
-DEPS_SUBDIRS = ["", "doctest", "tracy"]
+# tests include <doctest.h>, Tracy's CMake package exports include/tracy,
+# Recast and Detour's exports include/recastnavigation (engine/nav).
+DEPS_SUBDIRS = ["", "doctest", "tracy", "recastnavigation"]
 
 
 def find_deps(root: Path = ROOT) -> Path | None:

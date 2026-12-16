@@ -20,6 +20,7 @@
 #include "game/client/cl_hud.h"
 #include "game/client/cl_local.h"
 #include "game/client/cl_menu.h"
+#include "game/shared/status.h"
 
 namespace game {
 
@@ -125,6 +126,20 @@ void draw_damage(const ClientFrame& frame, f32 cw, f32 ch) {
     if (!has_dir || front < -0.5f) grim::draw2d_rect(0.0f, ch - t, cw, t, c);
     if (!has_dir || side > 0.5f) grim::draw2d_rect(cw - t, 0.0f, t, ch, c);
     if (!has_dir || side < -0.5f) grim::draw2d_rect(0.0f, 0.0f, t, ch, c);
+}
+
+// Screen covers that hiding the HUD does not remove (gameplay, MVP M6): the fog around a camera
+// inside a cloud, under the HUD, and a Blind's whiteout over everything.
+void draw_fog_cover(f32 cw, f32 ch) {
+    const f32 cover = view_fog_cover();
+    if (cover > 0.0f) grim::draw2d_rect(0.0f, 0.0f, cw, ch, rgba8(178, 178, 186, static_cast<u8>(cover * 248.0f)));
+}
+
+void draw_whiteout(const ClientFrame& frame, f32 cw, f32 ch) {
+    if (!frame.has_player || !frame.player.alive) return;
+    const f32 time = static_cast<f32>(frame.server_time / grim::kTickSeconds);
+    const f32 white = status_blind_whiteout(frame.player.status_end_tick, time);
+    if (white > 0.0f) grim::draw2d_rect(0.0f, 0.0f, cw, ch, rgba8(255, 255, 250, static_cast<u8>(white * 255.0f)));
 }
 
 void draw_vitals(const ClientFrame& frame, f32 ch) {
@@ -345,12 +360,18 @@ void hud_draw(const ClientFrame& frame, const HudNet& net, i32 width, i32 height
     s.damage_alpha = grim::max(0.0f, s.damage_alpha - dt * 1.5f);
     s.hit_alpha = grim::max(0.0f, s.hit_alpha - dt * 4.0f);
     s.center_time = grim::max(0.0f, s.center_time - dt);
-    if (!cl_drawhud.b() || width <= 0 || height <= 0) return;
+    if (width <= 0 || height <= 0) return;
     const i32 k = hud_canvas_scale(width, height, cl_hud_scale.i());
     grim::draw2d_set_canvas(width / k, height / k, grim::Draw2DMode::IntegerScaled);
     const grim::Vec2 canvas = grim::draw2d_canvas_size();
     const f32 cw = canvas.x;
     const f32 ch = canvas.y;
+    draw_fog_cover(cw, ch);
+    if (!cl_drawhud.b()) {
+        draw_whiteout(frame, cw, ch);
+        grim::draw2d_set_canvas_native();
+        return;
+    }
     const f32 cx = std::floor(cw * 0.5f) + 0.5f;
     const f32 cy = std::floor(ch * 0.5f) + 0.5f;
 
@@ -399,6 +420,7 @@ void hud_draw(const ClientFrame& frame, const HudNet& net, i32 width, i32 height
         grim::draw2d_text(s.ui, 6.0f, 4.0f, status_line, rgba8(255, 230, 160), 1.0f,
                           grim::TEXT_COLOR_CODES | grim::TEXT_SHADOW);
     }
+    draw_whiteout(frame, cw, ch);
     grim::draw2d_set_canvas_native();
 }
 

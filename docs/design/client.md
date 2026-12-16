@@ -135,7 +135,9 @@ once per `forced_angles_seq`.
 | Camera | predicted render origin + eye height, view angles + punch | free camera: section 7; dead: 40° roll |
 | Characters (players, dummies) | interpolated `EntityState` | `characters/blockout`, team colour, clip from state (idle, walk, run, crouch_idle, jump, death), hit flash on `kEfHurt` |
 | Brush movers | `EntityState` origin offset + yaw | pushed only on change, so a static brush entity never overrides `model_offset` |
-| Projectiles | the Spell/Projectile event's flight fx, attached | joined mid-flight: `fireball` |
+| Projectiles, thrown items | the Spell/Projectile event's flight fx, attached | joined mid-flight: the entity's `anim_seq` (else `fireball`) |
+| Area fields (fog, fire pools) | the field's look (`anim_seq` = fx id) while the entity lasts | a parted fog cloud (`kEfFieldParted`) stops emitting and thins out; utilities.md 5 |
+| Fog cover, Blind whiteout | the view inside an unparted fog cloud (`view_fog_cover`); `status_blind_whiteout` of the viewed player | drawn by the HUD even with `cl_drawhud 0` (fog under the HUD, the whiteout over everything) |
 | Loop sounds | `EntityState::loop_sound` | started/stopped/moved per entity |
 | Viewmodel | the held item's `viewmodel` (temporary art for every item: the staff's arm and clips holding a dagger, sword, wand, lance, tome, censer, bow or crossbow), else `viewmodels/v_staff` (logged once per missing model) | idle / draw / cast / recharge clips, run bob (`cl_bob`), `cl_righthand`, `r_drawviewmodel`; zoom divides the FOV by `spell_zoom_factor` |
 | Dropped items | `DroppedItem` entities | the item's viewmodel on its side (temporary: items have no world models yet); the Rift Seed is a glow (`rift_seed_glow`) instead; the planted Rift pulses faster as the eruption nears (`objective/rift_pulse`, dynamic light) |
@@ -156,7 +158,8 @@ team colours and the item's initials as its icon. HUD v0 remains for the
 sandbox:
 
 `cl_drawhud 0` hides the HUD, the free camera's status line and the
-benchmark line; the console, the `r_speeds` overlay and the viewmodel
+benchmark line (not the fog cover and the whiteout: gameplay, utilities.md
+5); the console, the `r_speeds` overlay and the viewmodel
 (`r_drawviewmodel`) are separate. Integer-scaled 640×360 canvas: the largest
 integer scale that keeps it on screen, or at most `cl_hud_scale` when that
 is set (`hud_canvas_scale`). The crosshair of both HUDs comes from

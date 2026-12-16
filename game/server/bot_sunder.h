@@ -10,6 +10,7 @@
 
 #include "engine/core/rng.h"
 #include "game/server/bot_context.h"
+#include "game/server/bot_utility.h"
 
 namespace game {
 
@@ -44,6 +45,7 @@ public:
     const BotRunStats& stats() const { return stats_; }
     // Ticks the bot has wanted to move without moving (0 when moving).
     u32 stuck_ticks() const { return stuck_ticks_; }
+    const BotThrower& thrower() const { return thrower_; }
 
     BotOutput think(const BotContext& ctx, u32 slot);
     // One line of state for `bot_debug` (goal, path, aim, stuck time).
@@ -75,6 +77,7 @@ private:
     void select_item(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
     void channel(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
     void look_at(Vec3 from, Vec3 to);
+    bool throw_utility(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
 
     BotDifficulty difficulty_ = BotDifficulty::Normal;
     u64 seed_ = 0;
@@ -129,6 +132,10 @@ private:
     // Buying.
     u32 next_buy_tick_ = 0;
     u8 buy_step_ = 0;
+
+    // Utilities (bot_utility.h).
+    BotThrower thrower_;
+    u32 next_throw_tick_ = 0;
 
     BotRunStats stats_;
 };

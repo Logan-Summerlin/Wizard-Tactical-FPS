@@ -5,6 +5,7 @@
 #include <doctest.h>
 
 #include "bot_test_util.h"
+#include "game/server/sv_combat.h"
 
 using namespace game;
 using btest::BotSim;
@@ -91,4 +92,28 @@ TEST_CASE("bot perception: the director's sight and team knowledge follow what b
     CHECK(known.seen);
     CHECK(known.tick > 0);
     CHECK(grim::length2d(known.pos - Vec3(400, 600, 0)) < 32.0f);
+}
+
+TEST_CASE("bot perception: fog hides a target until Thunder parts it") {
+    BotSim sim;
+    const u32 viewer = static_cast<u32>(sim.add("viewer", kTeamCovenant));
+    const u32 target = static_cast<u32>(sim.add("target", kTeamWardens));
+    REQUIRE(sim.until(MatchPhase::FreezeTime, 64 * 10));
+    GameWorld& w = *sim.w;
+    SpellWorld* sw = sv_spell_world(w);
+    REQUIRE(sw);
+    stest::place(w, viewer, Vec3(-600, 600, 40));
+    stest::place(w, target, Vec3(0, 600, 40));
+    face(w, viewer, 0.0f);
+    REQUIRE(bot_can_see(w, *w.player(viewer), target));
+    // A fog cloud between them (MVP M6): not seen.
+    const ItemSpellDef* fog = sw->spells.item(static_cast<u32>(w.items().find_id("fog_scroll")));
+    const ItemSpellDef* thunder = sw->spells.item(static_cast<u32>(w.items().find_id("thunder_rune")));
+    REQUIRE(fog);
+    REQUIRE(thunder);
+    combat_go_off(*sw, kNullEntity, kNullEntity, *fog, Vec3(-300, 600, 0), Vec3(0, 0, 1));
+    CHECK_FALSE(bot_can_see(w, *w.player(viewer), target));
+    // Parted by a Thunder blast: seen through it.
+    combat_go_off(*sw, kNullEntity, kNullEntity, *thunder, Vec3(-300, 900, 0), Vec3(0, 0, 1));
+    CHECK(bot_can_see(w, *w.player(viewer), target));
 }

@@ -78,8 +78,12 @@ name, so ids line up). Per item: `school` (-> `DamageType`), `resource`
   **draw** block (`draw { time min_time speed_min damage_min }`, Hunter's
   Longbow and Greater Fireball), the **zoom** action (`alt_cast { action zoom
   zoom_levels [ 2.5 6.0 ] glint true }`), `spread_zoomed` and the item's
-  `move_speed_zoomed`. Later-phase keys (thrown, field, beam chain...) are
-  accepted silently; anything else warns with `file:line`. `defc defs`
+  `move_speed_zoomed`. Since MVP M6 the **Thrown** delivery and its keys
+  (`throw`, `fuse`, `bounce`, `stick`, `airburst`, `field`, `on_touch`,
+  `blind`, `explosion`, `parts_fog`, `extinguishes`; utilities.md). Keys of
+  later phases (beam `chain`, `summon`, `reveal`...) are accepted silently;
+  a cast that uses one of their gameplay keys is not executed
+  (`cast_executable`); anything else warns with `file:line`. `defc defs`
   checks the same files against `content/defs/defschema.gdf` (section 3.1).
 * **Robustness.** Only a GDF syntax error fails the load. Malformed or
   out-of-range numbers warn and fall back or clamp (each key has a range),
@@ -319,9 +323,12 @@ a delivery in `spell_step`, reviewed as code (ADR-0010).
 
 ## 9. Known limits
 
-Beam, Thrown, AreaField, Summon, Barrier, Blink, Familiar and Reveal are
-parsed but not executed (Chain Lightning's beam and the utilities: MVP M6
-and later; the buy menu shows them as not yet available); Chill does not
+Beam, Summon, Barrier, Blink, Familiar and Reveal are parsed but not
+executed, nor is any cast that uses a gameplay key of a later phase
+(Chain Lightning's beam, the Rime Rune's slowing field, the Grave Bell, the
+Scrying Eye; the buy menu shows them as not yet available). Thrown and
+AreaField are executed since MVP M6 for the four MVP utilities
+([utilities.md](utilities.md), with its own known limits); Chill does not
 stack; burn kill credit uses the burn's recorded attacker; slow projectiles
 get no latency catch-up yet; `next_cast_tick` in sub-ticks wraps after 72
 hours of one map; dummies take statuses only as Burn; `defc defs` checks

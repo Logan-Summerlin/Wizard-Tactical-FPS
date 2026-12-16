@@ -66,14 +66,14 @@ enum class CastDelivery : u8 {
     Melee,       // short ray, no spread, backstab (Dagger, Arming Sword)
     Cone,        // N hitscan pellets inside a cone (Hellfire Censer, Gale Staff)
     Beam,        // continuous beam with ticks and heat (parsed; Phase 2)
-    Thrown,      // thrown rune/scroll (parsed; Phase 3)
+    Thrown,      // thrown rune/scroll: bounces, a fuse, then a field, a flash or a blast (MVP M6)
     Action,      // non-cast alt action such as zoom (parsed; not a cast)
 };
 const char* cast_delivery_name(CastDelivery delivery);
 // Deliveries the cast step executes.
 inline bool cast_delivery_executable(CastDelivery d) {
     return d == CastDelivery::Hitscan || d == CastDelivery::Projectile || d == CastDelivery::Melee ||
-           d == CastDelivery::Cone;
+           d == CastDelivery::Cone || d == CastDelivery::Thrown;
 }
 
 // Movement states of the spread table (PROJECT_PLAN 7.6).
@@ -88,6 +88,19 @@ enum MaterialMask : u8 {
     kMaterialMetal = 1u << 3,
     kMaterialPlaster = 1u << 4,
 };
+
+// Field tags of the elemental interactions (PROJECT_PLAN 9.10: tag rules between fields and impacts).
+enum FieldTag : u8 {
+    kFieldTagFog = 1u << 0,
+    kFieldTagFire = 1u << 1,
+    kFieldTagFrost = 1u << 2,
+};
+
+// When a thrown item goes off: after `fuse` seconds, when it comes to rest, or on its first impact.
+enum class FuseKind : u8 { Timer = 0, Rest, Impact };
+
+// Throw strengths (MVP_PLAN M6: primary long, alt short, both medium).
+enum class ThrowStrength : u8 { Long = 0, Medium, Short, Count };
 
 // ---- Definition structs ------------------------------------------------------------------------
 using SpellName = grim::FixedString<kSpellNameLength>;
@@ -142,9 +155,12 @@ struct TracerDef {
 };
 
 struct ProjectileFxDef {
-    FxRef sprite;  // flight effect ("fireball")
+    FxRef sprite;  // flight sprite, also the flight effect of that name ("fireball")
+    FxRef effect;  // the flight effect when its name is not the sprite's ("scroll_thrown")
     FxRef trail;   // trail effect ("ember")
     f32 scale = 1.0f;
+    // The effect drawn along the flight (EntityState::anim_seq, the Projectile event's id).
+    u16 flight_fx() const { return effect.id ? effect.id : sprite.id; }
 };
 
 struct SplashDef {
@@ -182,12 +198,53 @@ struct ZoomDef {
     f32 levels[kMaxZoomLevels] = {};  // magnification per level (FOV divisor)
 };
 
+// An area field (PROJECT_PLAN 10.3 AreaField): a sphere on the ground for `duration` seconds.
+struct FieldDef {
+    bool enabled = false;
+    bool blocks_vision = false;  // fog: no line of sight through it (players, bots, radar)
+    bool later_phase = false;    // has an effect of a later phase (the Rime field's slow)
+    u8 tag = 0;                  // FieldTag
+    u8 touch_status = 0;         // StatusEffect of characters inside (on_touch [ status burn 3.0 ])
+    f32 radius = 0.0f;
+    f32 duration = 0.0f;
+    f32 dps = 0.0f;            // damage per second to characters inside (fire)
+    f32 touch_seconds = 0.0f;  // its seconds; 0: no status (kStatusBurn is 0, so not touch_status)
+    FxRef fx;                  // the field's look, drawn by the client while it lasts ("fog_cloud")
+};
+
+// The flash target selector (D-20; PROJECT_PLAN 10.3 ApplyStatus `flash`): every player with a
+// line of sight to the burst is blinded for max_duration x angle factor x distance factor
+// (spell_flash_duration). The client draws the Blind as a whiteout that fades over its last
+// kBlindFadeSeconds (status.h); `afterimage` and `muffle` are schema only (after the MVP).
+struct BlindDef {
+    bool enabled = false;
+    f32 max_duration = 4.5f;
+    f32 range = 2048.0f;  // no blindness from this distance on
+    f32 min_dot = -0.2f;  // view direction . direction to the burst at which the blindness reaches 0
+};
+
+// Thrown delivery (PROJECT_PLAN 10.3 Thrown): a gravity projectile that bounces, then goes off.
+struct ThrownDef {
+    FuseKind fuse = FuseKind::Timer;
+    bool stick = false;   // stops where it first hits
+    u8 extinguishes = 0;  // FieldTag mask of fields this item's field puts out
+    u8 pad = 0;
+    f32 strength[static_cast<u32>(ThrowStrength::Count)] = {1.0f, 0.65f, 0.4f};  // x speed
+    f32 fuse_time = 1.6f;  // FuseKind::Timer: seconds after the throw
+    f32 bounce = 0.45f;    // restitution: share of the speed kept along the normal
+    f32 airburst = 0.0f;   // FuseKind::Impact: goes off in the air after this many seconds (0 = never)
+    f32 parts_fog = 0.0f;  // the blast parts fog fields it reaches for this many seconds
+    FieldDef field;
+    BlindDef blind;
+};
+
 struct CastDef {
     bool defined = false;
     CastDelivery delivery = CastDelivery::None;
-    bool automatic = false;   // holds to repeat (else one cast per press)
-    bool telegraph = false;   // charge-up visible to enemies
-    bool hit_groups = false;  // damage uses the hit group multiplier (headshot_mult given)
+    bool automatic = false;    // holds to repeat (else one cast per press)
+    bool telegraph = false;    // charge-up visible to enemies
+    bool hit_groups = false;   // damage uses the hit group multiplier (headshot_mult given)
+    bool later_phase = false;  // uses a gameplay key of a later phase (kLaterCastKeys): not executed
     u8 charges_used = 1;
     u8 burst = 1;        // casts per trigger pull (each spends charges_used)
     u8 penetration = 0;  // wall penetration power (PROJECT_PLAN 9.9)
@@ -226,8 +283,9 @@ struct CastDef {
     f32 gravity = 0.0f;   // x MoveVars::gravity
     f32 radius = 0.0f;    // collision half-size (box) against the world, hit box inflation
     f32 lifetime = 5.0f;  // seconds before it fizzles
-    SplashDef splash;
+    SplashDef splash;     // also the thrown `explosion` block
     ElectrifyDef electrify;
+    ThrownDef thrown;  // delivery Thrown (speed = throw_speed, gravity 1, lifetime: the fuse limit)
     OnHitEffect on_hit[kMaxOnHitEffects];
     // Cosmetics (client only; ids resolved by register_ids / lookup_ids).
     FxRef cast_fx;
@@ -242,6 +300,10 @@ struct CastDef {
     TracerDef tracer;
     u32 gdf_line = 0;
 };
+
+// Casts the cast step executes: an executable delivery and no gameplay key of a later phase
+// (a Rime field's slow, a Grave Bell's summon, a Scrying Eye's reveal).
+inline bool cast_executable(const CastDef& c) { return cast_delivery_executable(c.delivery) && !c.later_phase; }
 
 struct ResourceDef {
     ResourceType type = ResourceType::None;
@@ -342,6 +404,9 @@ private:
     bool parse_cast_cosmetic_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
     bool parse_cast_number_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
     bool parse_cast_impact_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
+    bool parse_cast_thrown_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
+    void parse_field(const grim::GdfNode& k, const char* source, const char* what, FieldDef& f);
+    void parse_blind(const grim::GdfNode& k, const char* source, const char* what, BlindDef& b);
     void parse_on_hit(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
     void parse_resource(const grim::GdfNode& node, const char* source, const char* item, ResourceDef& r);
     void parse_drift(const grim::GdfNode& node, const char* source);
@@ -359,6 +424,12 @@ private:
 // (range-reduced series), so client and server agree bit for bit. base in
 // (0, 1], distance >= 0; returns 1 for base >= 1 or range <= 0.
 f32 spell_falloff(f32 base, f32 distance, f32 range);
+
+// Blindness of a flash (D-20 flash selector; docs/design/utilities.md 4): `distance` from the
+// burst to the eye, `dot` = view direction . direction to the burst. Full blindness up to a
+// quarter of the range and within 60 degrees of the view; linear to 0 at the range and at
+// min_dot. Returns seconds (0 below a quarter second).
+f32 spell_flash_duration(const BlindDef& b, f32 distance, f32 dot);
 
 // Damage of one hitscan/melee/cone hit before hit-group multipliers: damage x falloff x penetration scale.
 inline f32 spell_hit_damage(const CastDef& c, f32 distance, f32 penetration_scale) {

@@ -11,6 +11,8 @@
 #include "engine/core/string_util.h"
 #include "game/server/bot.h"
 #include "game/server/bot_director.h"
+#include "game/server/bot_utility.h"
+#include "game/server/sv_combat.h"
 #include "game/shared/effect_events.h"
 #include "game/shared/route.h"
 #include "game/shared/status.h"
@@ -941,15 +943,7 @@ private:
 
 // content/defs/items.gdf, read once (the scenario replays the real definitions).
 const std::string& content_items_text() {
-    static const std::string text = [] {
-        std::string out;
-        std::FILE* f = std::fopen(grim_test::source_path("content/defs/items.gdf").c_str(), "rb");
-        REQUIRE(f);
-        char buf[4096];
-        for (size_t n; (n = std::fread(buf, 1, sizeof(buf), f)) > 0;) out.append(buf, n);
-        std::fclose(f);
-        return out;
-    }();
+    static const std::string text = grim_test::read_source_text("content/defs/items.gdf");
     return text;
 }
 
@@ -1074,7 +1068,148 @@ private:
 };
 
 // =====================================================================================================
-// (h) Sunder bots (MVP M5, docs/design/bots.md 7): the Sunder map with a navmesh baked by grimc, the
+// (g2) utility_throws (MVP M6, docs/design/utilities.md): the four utilities given with `give` and
+//      thrown with the bots' throw solver (bot_utility.h): Dragonfire on a player, fog over the fire
+//      (it goes out), Thunder parting the fog, a Sunburst in front of a watching player.
+// =====================================================================================================
+
+std::vector<u8> utility_map() {
+    MapBuilder b("replay: utilities");
+    b.room(Vec3(-768, -512, 0), Vec3(768, 512, 512));
+    b.spawn(Vec3(-500, 0, 40), 0.0f);      // the thrower
+    b.spawn(Vec3(450, 300, 40), 180.0f);   // the watcher (the Sunburst)
+    b.spawn(Vec3(250, -200, 40), 180.0f);  // the victim (fire, Thunder)
+    return b.build("replay_utility");
+}
+
+constexpr u32 kUtilityStart = 16;
+constexpr u32 kUtilitySlot = 104;  // ticks per utility: give, deploy, aim, hold, release, effect
+constexpr u32 kUtilityAim = 40;    // phase of the slot the throw is aimed in
+constexpr u32 kUtilityHold = 4;    // ticks the buttons are held before the release
+
+struct UtilityThrow {
+    const char* item;
+    Vec3 target;
+    f32 tolerance;
+};
+constexpr UtilityThrow kUtilityThrows[] = {
+    {"dragonfire_flask", Vec3(250, -200, 0), 80.0f},  // on the victim
+    {"fog_scroll", Vec3(250, -120, 0), 80.0f},        // over the fire: it goes out
+    {"thunder_rune", Vec3(250, 120, 0), 80.0f},       // next to the fog: parted for 3 s
+    {"sunburst_rune", Vec3(-50, 150, 64), 150.0f},    // in front of the watcher
+};
+
+class UtilityDriver final : public Driver {
+public:
+    void start(GameWorld& w) override {
+        REQUIRE(w.add_player("thrower", game::kTeamNone, false) == 0);
+        REQUIRE(w.add_player("watcher", game::kTeamNone, false) == 1);
+        REQUIRE(w.add_player("victim", game::kTeamNone, false) == 2);
+        thrower_.slot = 0;
+        watcher_.slot = 1;
+        victim_.slot = 2;
+        for (u32 k = 0; k < 4; ++k) {
+            const i32 id = w.items().find_id(kUtilityThrows[k].item);
+            REQUIRE(id >= 0);
+            items_[k] = static_cast<u16>(id);
+        }
+    }
+    void inputs(GameWorld& w) override {
+        const u32 t = w.tick();
+        thrower_.send(w, throw_cmd(w, t));
+        watcher_.send(w, cmd(aim_yaw(eye_of(w, 1), eye_of(w, 0)), 0.0f));
+        victim_.send(w, cmd(180.0f));
+    }
+    void observe(const GameWorld& w) override {
+        const game::SpellWorld* sw = game::sv_spell_world(w);
+        for (const GameEvent& e : w.events()) {
+            if (e.type != GameEventType::Spell) continue;
+            const u8 kind = e.flags & game::kSpellEvKindMask;
+            for (u32 k = 0; k < 4; ++k) {
+                if (kind == game::kSpellEvProjectile && e.id2 == items_[k] + 1u) thrown_ |= 1u << k;
+            }
+            if (kind == game::kSpellEvStatus && e.id == game::kStatusBlind && e.entity.index() == player_entity(w, 1)) {
+                blinded_ = true;
+            }
+        }
+        for (const GameEvent& e : w.events()) {
+            if (e.type == GameEventType::DamageTaken && e.entity.index() == player_entity(w, 2) &&
+                e.id == items_[0] + 1u) {
+                burned_ = true;
+            }
+        }
+        if (!sw) return;
+        bool fire = false;
+        u32 fire_end = 0;
+        for (const game::FieldState& f : sw->fields) {
+            if (!f.entity.valid()) continue;
+            if (f.tag & game::kFieldTagFire) {
+                fire = true;
+                fire_end = f.end_tick;
+            }
+            if (f.blocks_vision && f.parted_until > w.tick()) parted_ = true;
+        }
+        if (fire_seen_ && !fire && w.tick() + 1 < fire_end_) extinguished_ = true;
+        fire_seen_ = fire_seen_ || fire;
+        if (fire) fire_end_ = fire_end;
+    }
+    void coverage(std::vector<Coverage>& out) const override {
+        out.push_back({"all four utilities thrown", thrown_ == 0xF, fmt("thrown mask 0x%x", thrown_)});
+        out.push_back({"the fire pool burns the victim", burned_, burned_ ? "yes" : "no"});
+        out.push_back({"fog puts the fire out early", extinguished_, extinguished_ ? "yes" : "no"});
+        out.push_back({"Thunder parts the fog", parted_, parted_ ? "yes" : "no"});
+        out.push_back({"the Sunburst blinds the watcher", blinded_, blinded_ ? "yes" : "no"});
+    }
+
+private:
+    static u32 player_entity(const GameWorld& w, u32 slot) { return w.player_handle(slot).index(); }
+
+    // Utility k from tick start + k * slot: give it, select it, aim with the solver, hold, release.
+    UserCmd throw_cmd(GameWorld& w, u32 t) {
+        if (t < kUtilityStart) return cmd(0.0f);
+        const u32 k = (t - kUtilityStart) / kUtilitySlot;
+        const u32 phase = (t - kUtilityStart) % kUtilitySlot;
+        if (k >= 4) return cmd(0.0f);
+        if (phase == 0) w.player_action(0, game::PlayerAction::Give, static_cast<u16>(items_[k] + 1u));
+        UserCmd c = cmd(aim_.yaw, aim_.pitch);
+        if (phase == 1) {
+            const i32 index = w.find_inventory_item(0, items_[k]);
+            if (index >= 0) c.item_select = static_cast<u8>(index + 1);
+        }
+        if (phase == kUtilityAim) {
+            const game::SpellWorld* sw = game::sv_spell_world(w);
+            const game::ItemSpellDef* def = sw ? sw->spells.item(items_[k]) : nullptr;
+            REQUIRE(def);
+            game::SpellWorld& live = *game::sv_spell_world(w);
+            live.trace.use_live();
+            const f32 g = game::projectile_gravity(def->cast[0], w.move_vars().gravity);
+            aimed_ = game::bot_aim_throw(live.trace, def->cast[0], g, eye_of(w, 0), kUtilityThrows[k].target,
+                                         kUtilityThrows[k].tolerance, 200.0f, w.tick(), player_entity(w, 0), &aim_);
+            c = cmd(aim_.yaw, aim_.pitch);
+        }
+        if (aimed_ && phase > kUtilityAim && phase <= kUtilityAim + kUtilityHold) {
+            const bool primary = aim_.strength != game::ThrowStrength::Short;
+            const bool alt = aim_.strength != game::ThrowStrength::Long;
+            c.buttons = static_cast<u16>((primary ? game::kButtonCast : 0) | (alt ? game::kButtonAlt : 0));
+        }
+        return c;
+    }
+
+    Pad thrower_, watcher_, victim_;
+    u16 items_[4] = {};
+    game::ThrowAim aim_;
+    bool aimed_ = false;
+    u32 thrown_ = 0;
+    bool burned_ = false;
+    bool fire_seen_ = false;
+    u32 fire_end_ = 0;
+    bool extinguished_ = false;
+    bool parted_ = false;
+    bool blinded_ = false;
+};
+
+// =====================================================================================================
+// (h) Sunder bots (MVP M5, docs/design/bots.md 8): the Sunder map with a navmesh baked by grimc, the
 //     bot director thinking every tick like sv_frame, scripted humans for what bots must react to.
 // =====================================================================================================
 
@@ -1304,7 +1439,7 @@ constexpr NamedMap kMaps[] = {
     {"corridor", "replay_corridor", corridor_map}, {"collisions", "replay_collisions", collisions_map},
     {"movers", "replay_movers", movers_map},       {"spells", "replay_spells", spells_map},
     {"drift", "replay_drift", drift_map},          {"sunder", "replay_sunder", sunder_map},
-    {"arsenal", "replay_arsenal", arsenal_map},
+    {"arsenal", "replay_arsenal", arsenal_map},    {"utility", "replay_utility", utility_map},
 };
 constexpr NamedConfig kConfigs[] = {
     {"sunder", sunder_base_config}, {"plant", plant_config},     {"seal", seal_config},
@@ -1351,6 +1486,10 @@ const std::vector<Scenario>& scenarios() {
              "every held item of items.gdf given and cast at dummies: hitscan, projectiles, bursts, cones, draws, "
              "melee",
              880, arsenal_map, make<ArsenalDriver>, arsenal_config, arsenal_spell_defs},
+            {"utility_throws", "replay_utility",
+             "the four utilities thrown with the bots' solver: fire on a player, fog puts it out, Thunder parts the "
+             "fog, a Sunburst blinds a watcher",
+             496, utility_map, make<UtilityDriver>, arsenal_config, arsenal_spell_defs},
             {"bots_plant", "replay_bots",
              "Sunder bot (M5): a Covenant bot alone carries the seed onto Nexus A, plants, the Rift erupts", 760,
              bots_map, make<BotPlantDriver>, bots_plant_config},

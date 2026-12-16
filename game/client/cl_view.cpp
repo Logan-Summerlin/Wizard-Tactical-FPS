@@ -91,6 +91,7 @@ struct ViewState {
     f32 bob_time = 0.0f;
     u32 projectile_fx_pending[kMaxEntities / 32] = {};  // projectile entities whose flight fx came from an event
     grim::FxId projectile_fx_id[kMaxEntities] = {};
+    f32 fog_cover = 0.0f;  // 0..1: how deep the camera is inside an unparted fog field this frame
     bool initialized = false;
 };
 
@@ -481,9 +482,10 @@ void update_projectile(EntityPresentation& p, const ClientFrame& f, const Entity
     const u32 n = es.number;
     const bool pending = (s.projectile_fx_pending[n / 32] >> (n % 32)) & 1u;
     if (!p.fx.valid() || !grim::fx_alive(p.fx)) {
-        grim::FxId id = pending ? s.projectile_fx_id[n] : static_cast<grim::FxId>(0);
+        // The flight fx comes from the cast event, or from the entity (anim_seq) when joined mid-flight.
+        const grim::FxId id = pending ? s.projectile_fx_id[n] : static_cast<grim::FxId>(es.anim_seq);
         std::string_view name = f.cs ? f.cs->fx_name(id) : std::string_view();
-        if (name.empty()) name = "fireball";  // joined mid-flight: the only projectile spell of Phase 1
+        if (name.empty()) name = "fireball";
         grim::FxSpawnParams fp;
         fp.origin = es.origin;
         fp.direction = grim::length_sq(es.velocity) > 1e-6f ? grim::normalize(es.velocity) : Vec3(1.0f, 0.0f, 0.0f);
@@ -496,6 +498,32 @@ void update_projectile(EntityPresentation& p, const ClientFrame& f, const Entity
         const Vec3 dir = grim::length_sq(es.velocity) > 1e-6f ? grim::normalize(es.velocity) : Vec3(1.0f, 0.0f, 0.0f);
         grim::fx_set_motion(p.fx, es.origin, dir, es.velocity);
     }
+}
+
+// An area field (fog, a fire pool): its look (anim_seq = fx id) while it lasts. A parted fog
+// cloud stops emitting and thins out; it fills in again when it closes. A camera inside an
+// unparted fog cloud is covered by it (view_fog_cover).
+void update_field(EntityPresentation& p, const ClientFrame& f, const EntityState& es, Vec3 eye) {
+    constexpr f32 kFogEdge = 32.0f;  // the cover ramps up over this depth inside the cloud
+    const bool parted = (es.effect_bits & kEfFieldParted) != 0;
+    if (parted) {
+        if (p.fx.valid()) grim::fx_stop(p.fx, false);
+        p.fx = {};
+        return;
+    }
+    if (es.effect_bits & kEfFieldFog) {
+        const f32 depth = static_cast<f32>(es.maxs[0]) - grim::length(eye - es.origin);
+        vw().fog_cover = grim::max(vw().fog_cover, grim::clamp(depth / kFogEdge, 0.0f, 1.0f));
+    }
+    if (p.fx.valid() && grim::fx_alive(p.fx)) return;
+    const std::string_view name = f.cs ? f.cs->fx_name(es.anim_seq) : std::string_view();
+    if (name.empty()) return;
+    grim::FxSpawnParams fp;
+    fp.origin = es.origin;
+    fp.direction = Vec3(0.0f, 0.0f, 1.0f);
+    fp.normal = Vec3(0.0f, 0.0f, 1.0f);
+    fp.owner_key = static_cast<i32>(es.number);
+    p.fx = grim::fx_spawn(name, fp);
 }
 
 void update_loop_sound(EntityPresentation& p, const ClientFrame& f, const EntityState& es) {
@@ -705,6 +733,8 @@ grim::RenderView view_compute(const ClientFrame& frame, bool free_camera, i32 wi
     return view;
 }
 
+f32 view_fog_cover() { return vw().fog_cover; }
+
 void view_play_events(const ClientFrame& frame, const grim::RenderView& view) {
     GRIM_UNUSED(view);
     for (const GameEvent& e : frame.events) event(frame, e);
@@ -713,6 +743,7 @@ void view_play_events(const ClientFrame& frame, const grim::RenderView& view) {
 void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32 dt) {
     ViewState& s = vw();
     ++s.frame;
+    s.fog_cover = 0.0f;
     for (const EntityState& es : frame.entities) {
         if (es.number >= kMaxEntities) continue;
         EntityPresentation& p = s.ents[es.number];
@@ -737,6 +768,7 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
             case EntityType::DroppedItem: draw_dropped_item(p, frame, es); break;
             case EntityType::RiftSeed: draw_rift(p, frame, es); break;
             case EntityType::Projectile: update_projectile(p, frame, es); break;
+            case EntityType::AreaField: update_field(p, frame, es, view.origin); break;
             case EntityType::Mover:
             case EntityType::Brush: update_brush(p, es); break;
             default: break;

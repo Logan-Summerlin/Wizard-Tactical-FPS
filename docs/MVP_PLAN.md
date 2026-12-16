@@ -453,7 +453,7 @@ container (GCC; the Clang, sanitizer and MSVC runs are in the status report).
   pulse.
 * ✅ Buy menu (B, number keys in the 1.6 tradition and the mouse), `buy <item>`
   binds, buy zones and buy time. Utilities are listed but not for sale until
-  M6 (they need the Thrown delivery).
+  M6 (they need the Thrown delivery); on sale since M6.
 * ✅ Dead players spectate living teammates in first person.
 * ✅ HUD v1 (§13.1): score, round timer and Rift status, gold, health/ward/hood,
   charges, utility slots, plant and Seal progress bars, directional damage,
@@ -548,7 +548,7 @@ Implementation: [nav.md](design/nav.md) (engine/nav, the bake) and
 * ✅ Game-side annotation step: reads `info_nav_hint` entities and the navmesh,
   builds the bot tables (holds, plant spots, chokes, stage and entry points;
   `bot_annotations hints` prints the derived points as hint entities).
-  Utility lineups come with M6.
+  Utility lineups came with M6 (computed by the bots' throw solver).
 * ✅ Bots v1: everything in §5 except utility use; Easy, Normal and Hard
   (`content/defs/bots.gdf`). A human Warden counts as a holder (§5.4).
 * ✅ `bot_fill`/`mp_bots` style commands so the server fills both teams to five;
@@ -569,19 +569,34 @@ ended, two recorded demos re-simulated identically), the Covenant winning
 
 ### M6 — Utilities (M)
 
-* Thrown delivery with fuse, bounce, stick and shatter; trajectory and
-  throw strengths (primary long, alt short, both medium).
-* Fog Scroll, Sunburst Rune, Dragonfire Flask, Thunder Rune and their
-  interactions (§4.2); fog blocks sight in the renderer, for bot perception
-  and for the radar's spotting.
-* Bot utility: lineups from nav hints, fog on chokes during executes and
-  retakes, Sunburst before a peek, Dragonfire on plant spots, Thunder on
-  stacked enemies.
-* Tests: deterministic throws (replay goldens), interaction unit tests,
-  flash angle and distance table.
+Implementation: [utilities.md](design/utilities.md) (the delivery, fields,
+the flash, interactions) and [bots.md](design/bots.md) §6 (bot use).
+
+* ✅ Thrown delivery with fuse, bounce, stick and shatter (an impact fuse);
+  trajectory and throw strengths (primary long, alt short, both medium).
+* ✅ Fog Scroll, Sunburst Rune, Dragonfire Flask, Thunder Rune and their
+  interactions (§4.2, rules by field tag); fog blocks sight in the renderer
+  (the cloud and a fog cover inside it), for bot perception and for the
+  radar's spotting. Utilities whose effects come later (Rime, Grave Bell,
+  Scrying Eye) are not for sale.
+* ✅ Bot utility: lineups computed by the throw solver from where the bot
+  stands, toward annotation points and nav hints (fog on the Wardens' entry
+  during executes and on the Rift during retakes, Sunburst over cover
+  before walking into a known enemy, Dragonfire on plant spots and on a
+  Seal, Thunder on stacked enemies and site holders, and on enemy fog).
+* ✅ Tests: deterministic throws (replay golden `utility_throws`),
+  interaction unit tests (`tests/unit/spells/utility_test.cpp`, fog in bot
+  sight and the radar), flash angle and distance table.
 
 **Exit:** bots use each utility at least once per match on average at Normal
-in headless runs; every interaction has a test.
+in headless runs; every interaction has a test. **Met** on this container
+(GCC 13): 20 Normal and 10 Hard-vs-Easy matches from seed 1000 passed every
+check with 8.65 fog, 9.4 Sunburst, 3.95 Dragonfire and 6.4 Thunder throws
+per Normal match (Covenant 43.6% of the rounds, Hard 89.7% against Easy,
+two demos deterministic); from seed 5000: 9.4, 9.25, 4.2 and 7.65 (41.0%,
+89.0%). The four interactions of §4.2 each have a unit test, and the replay
+golden covers them together. `bot_matches.py --check-balance` now fails
+when a utility falls under once per match.
 
 ### M7 — Ashford Keep final layout, temporary art (L, parallel track)
 

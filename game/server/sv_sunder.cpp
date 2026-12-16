@@ -105,13 +105,16 @@ void reset_player_round(PlayerComponent& p) {
     p.mode_flags = static_cast<u16>(p.mode_flags & (kModeHasSigil | kModeReady));
 }
 
-// Clears every dropped item and the planted Rift (a new round starts clean).
+// Clears every dropped item, the planted Rift, projectiles and thrown items in flight and the
+// fields on the ground (a new round starts clean).
 void clear_round_entities(GameWorld& w) {
     const u32 hw = w.entities().high_water();
     for (u32 i = 0; i < hw; ++i) {
         const EntityCore& e = w.entities().at(i);
-        if (e.type == EntityType::DroppedItem || e.type == EntityType::RiftSeed)
+        if (e.type == EntityType::DroppedItem || e.type == EntityType::RiftSeed || e.type == EntityType::Projectile ||
+            e.type == EntityType::AreaField) {
             w.free_entity(w.entities().handle_of(i));
+        }
     }
     w.sunder().seed = kNullEntity;
 }

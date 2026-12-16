@@ -294,6 +294,9 @@ TEST_CASE("replay: sunder_plant_eruption (buy, plant, eruption, next round)") {
 }
 TEST_CASE("replay: sunder_seal (Seal, 50% checkpoint, resumed Seal)") { verify_scenario("sunder_seal"); }
 TEST_CASE("replay: arsenal (every held item given and cast)") { verify_scenario("arsenal"); }
+TEST_CASE("replay: utility_throws (fire, fog, Thunder, Sunburst and their interactions)") {
+    verify_scenario("utility_throws");
+}
 TEST_CASE("replay: sunder_halftime_overtime (halftime, overtime, match end)") {
     verify_scenario("sunder_halftime_overtime");
 }

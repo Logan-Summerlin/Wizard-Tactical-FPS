@@ -31,6 +31,9 @@ constexpr f32 kStuckDistance = 32.0f;    // moved less than this in a window: st
 constexpr f32 kMaxEngageRange = 3500.0f;
 constexpr f32 kSettleSeconds = 0.35f;  // aim error halves about this often
 constexpr f32 kTick = static_cast<f32>(grim::kTickSeconds);
+constexpr u32 kThrowCheckTicks = 16;   // the utility rules are looked at this often
+constexpr u32 kThrowAgainTicks = 128;  // after a throw starts (thrown or given up), the next one waits
+constexpr u8 kBuySteps = 7;            // primary, armour, sigil, then up to four utilities
 
 const char* const kGoalNames[] = {"idle", "buy",    "stage",  "execute", "plant", "guard", "pickup",
                                   "hold", "rotate", "retake", "seal",    "save",  "hunt"};
@@ -116,6 +119,21 @@ bool hull_clear(const GameWorld& w, const PlayerComponent& p, Vec3 corner) {
                 .hit();
 }
 
+// A utility the bot's level throws, not owned yet, that it can afford: the list starts at a place
+// that depends on the slot, so a team buys a mix. -1 when none.
+i32 pick_utility(const BotContext& ctx, const BotItemList& list, const PlayerComponent& p, u32 slot,
+                 BotDifficulty difficulty) {
+    const BotItemList& allowed = ctx.defs.skill(difficulty).utility;
+    for (u32 k = 0; k < list.count; ++k) {
+        const u16 id = list.ids[(k + slot) % list.count];
+        bool throws = false;
+        for (u32 a = 0; a < allowed.count; ++a) throws = throws || allowed.ids[a] == id;
+        const ItemDef& d = ctx.world.items().at(id);
+        if (throws && !owns(p, id) && d.cost <= p.gold) return id;
+    }
+    return -1;
+}
+
 }  // namespace
 
 const char* bot_goal_name(BotGoal goal) {
@@ -175,13 +193,18 @@ BotOutput SunderBot::think(const BotContext& ctx, u32 slot) {
     }
     if ((p.mode_flags & kModeCanBuy) != 0) buy(ctx, p, slot, &out);
     choose_target(ctx, p);
-    if (target_ >= 0 && !avoids_fight(w, p)) {
+    const bool fighting = target_ >= 0 && !avoids_fight(w, p);
+    if (fighting) thrower_.cancel();
+    const bool throwing = !fighting && throw_utility(ctx, p, &out);
+    if (fighting) {
         fight(ctx, p, slot, &out);
+    } else if (throwing) {
+        track_stuck(w, p, false, &out);  // standing still to throw
     } else {
         move(ctx, p, &out);
         if (goal_ == BotGoal::Plant || goal_ == BotGoal::Seal) channel(ctx, p, &out);
     }
-    if (out.cmd.item_select == 0 && goal_ != BotGoal::Plant) select_item(ctx, p, &out);
+    if (out.cmd.item_select == 0 && goal_ != BotGoal::Plant && !throwing) select_item(ctx, p, &out);
     aim(ctx, p, kTick);
     usercmd_set_angles(out.cmd, grim::Angles(pitch_, yaw_, 0.0f));
     return out;
@@ -377,12 +400,36 @@ bool SunderBot::decide_hunt(const BotContext& ctx, const PlayerComponent& p) {
     return true;
 }
 
+// ---- Utilities -----------------------------------------------------------------------------------
+
+// Starts a throw when the rules call for one (bot_utility.h) and runs it. True while throwing
+// (the bot stands still and keeps the utility in hand).
+bool SunderBot::throw_utility(const BotContext& ctx, const PlayerComponent& p, BotOutput* out) {
+    const GameWorld& w = ctx.world;
+    if (!thrower_.active() && w.tick() >= next_throw_tick_ && goal_ != BotGoal::Plant && goal_ != BotGoal::Seal) {
+        next_throw_tick_ = w.tick() + kThrowCheckTicks;
+        BotThrowRequest request;
+        if (bot_choose_throw(ctx, p, difficulty_, goal_, goal_pos_, &request)) {
+            thrower_.start(request, w.tick());
+            out->claim = request.kind;
+            out->claim_at = request.target;
+            next_throw_tick_ = w.tick() + kThrowAgainTicks;
+        }
+    }
+    const bool throwing = thrower_.run(ctx, p, yaw_, pitch_, &want_yaw_, &want_pitch_, out);
+    if (thrower_.released()) {
+        grim::log_info("bots: %s (%s) throws %s", p.name.c_str(), bot_difficulty_name(difficulty_),
+                       utility_kind_name(thrower_.last_kind()));
+    }
+    return throwing;
+}
+
 // ---- Buying --------------------------------------------------------------------------------------
 
 // One purchase per call, a few ticks apart: the team's economy picks the list.
 void SunderBot::buy(const BotContext& ctx, const PlayerComponent& p, u32 slot, BotOutput* out) {
     const GameWorld& w = ctx.world;
-    if (w.tick() < next_buy_tick_ || buy_step_ >= 5) return;
+    if (w.tick() < next_buy_tick_ || buy_step_ >= kBuySteps) return;
     next_buy_tick_ = w.tick() + 4 + (slot % 4);
     const BotBuyList& lists = ctx.defs.buy(p.team);
     const ItemTable& items = w.items();
@@ -412,7 +459,10 @@ void SunderBot::buy(const BotContext& ctx, const PlayerComponent& p, u32 slot, B
         case 2:  // a Sigil for a Warden with gold to spare
             if (eco == BotEconomy::Full) item = pick(lists.sigil, 1000);
             break;
-        default: break;
+        default:  // utilities with what is left (M6): those its level throws, from a slot's place in the list
+            if (eco == BotEconomy::Full || eco == BotEconomy::Force)
+                item = pick_utility(ctx, lists.utility, p, slot, difficulty_);
+            break;
     }
     if (item < 0) return;
     out->action = PlayerAction::Buy;

@@ -75,6 +75,8 @@ void view_play_events(const ClientFrame& frame, const grim::RenderView& view);
 // Records the entity models, brush mover transforms, projectile effects and
 // the viewmodel; advances effects (fx_update) and the audio listener.
 void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32 dt);
+// 0..1: how far the last drawn view is inside a fog cloud (the HUD covers the screen with fog).
+f32 view_fog_cover();
 
 // ---- cl_hud.cpp: 2D -----------------------------------------------------------------------------
 

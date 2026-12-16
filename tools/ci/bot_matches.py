@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Headless bot matches (MVP_PLAN 5.5, docs/design/bots.md 7).
+"""Headless bot matches (MVP_PLAN 5.5, docs/design/bots.md 8).
 
 Runs full Sunder matches of ten Sunder bots on the dedicated server
 (spellstrike_ds -nonet -fast -matches 1), one process per match with its own
@@ -17,6 +17,10 @@ Balance (reported, and checked with --check-balance):
   sides      over the --difficulty matches, each side wins 35-65% of the rounds
   skill      with --skill-matches N, N more matches of five Hard bots against
              five Easy bots: the Hard bots win >= 80% of the rounds
+  utility    over the --difficulty matches, bots of that level throw each
+             utility (fog, sunburst, fire, thunder; "bots: NAME (LEVEL) throws
+             KIND") at least once per match on average (MVP_PLAN M6 exit);
+             Easy bots throw only fog, so the check needs normal or hard
 
 Usage:
   python3 tools/ci/bot_matches.py --build build/linux-gcc --base build/linux-gcc/base
@@ -52,6 +56,8 @@ RE_ROUND = re.compile(r"bots: round (\d+) won by (covenant|wardens): (\d+) easy,
 RE_OVER = re.compile(r"sunder: match over after (\d+) rounds: Covenant (\d+) - Wardens (\d+)")
 RE_STUCK = re.compile(r"bots: (.+) stuck for 10 s at")
 RE_ANOMALY = re.compile(r"bots: anomaly: (.+)")
+RE_THROW = re.compile(r"bots: .+ \((easy|normal|hard)\) throws (fog|sunburst|fire|thunder)")
+UTILITIES = ("fog", "sunburst", "fire", "thunder")
 RE_VERIFY = re.compile(r"playdemo .*: (DETERMINISTIC|MISMATCH|incomplete demo)")
 
 
@@ -67,6 +73,8 @@ class Match:
     score: tuple[int, int] = (0, 0)
     side_wins: dict[str, int] = field(default_factory=lambda: {"covenant": 0, "wardens": 0})
     skill_wins: dict[str, int] = field(default_factory=lambda: {"easy": 0, "normal": 0, "hard": 0})
+    throws: dict[str, dict[str, int]] = field(
+        default_factory=lambda: {d: {u: 0 for u in UTILITIES} for d in DIFFICULTIES})
     findings: list[str] = field(default_factory=list)
     demo: str | None = None
     deterministic: bool | None = None
@@ -98,6 +106,8 @@ def parse(m: Match, text: str) -> None:
             for skill, n in zip(("easy", "normal", "hard"), (r.group(3), r.group(4), r.group(5))):
                 if int(n) >= 3:
                     m.skill_wins[skill] += 1
+        elif r := RE_THROW.search(line):
+            m.throws[r.group(1)][r.group(2)] += 1
         elif r := RE_OVER.search(line):
             m.ended = True
             m.rounds = int(r.group(1))
@@ -163,6 +173,14 @@ def balance(a: argparse.Namespace, matches: list[Match]) -> tuple[dict, list[str
     if a.check_balance and cov + war and not 35.0 <= share(cov, cov + war) <= 65.0:
         findings.append(f"balance: [sides] the Covenant won {share(cov, cov + war):.1f}% of {cov + war} rounds "
                         f"(35-65% expected at {a.difficulty})")
+    if normal:
+        per_match = {u: round(sum(m.throws[a.difficulty][u] for m in normal) / len(normal), 2) for u in UTILITIES}
+        result["throws_per_match"] = per_match
+        if a.check_balance and a.difficulty != "easy":
+            for u, n in per_match.items():
+                if n < 1.0:
+                    findings.append(f"balance: [utility] {a.difficulty} bots threw {u} {n:.2f} times per match "
+                                    f"(>= 1 expected)")
     skill = [m for m in matches if m.kind == "skill"]
     if skill:
         hard = sum(m.skill_wins["hard"] for m in skill)
@@ -216,6 +234,8 @@ def main() -> int:
                f"covenant {bal['covenant_percent']}% of rounds at {a.difficulty}")
     if "hard_percent" in bal:
         summary += f"; hard beat easy in {bal['hard_percent']}% of rounds"
+    if "throws_per_match" in bal:
+        summary += "; throws per match " + " ".join(f"{u} {n:g}" for u, n in bal["throws_per_match"].items())
     if a.demos:
         summary += f"; {sum(1 for m in matches if m.deterministic)} of {a.demos} demo(s) deterministic"
     ok = not findings
@@ -226,7 +246,7 @@ def main() -> int:
             "findings": findings, "balance": bal,
             "matches": [{"index": m.index, "seed": m.seed, "kind": m.kind, "rc": m.rc, "ended": m.ended,
                          "rounds": m.rounds, "score": m.score, "side_wins": m.side_wins,
-                         "skill_wins": m.skill_wins, "seconds": round(m.seconds, 1),
+                         "skill_wins": m.skill_wins, "throws": m.throws, "seconds": round(m.seconds, 1),
                          "deterministic": m.deterministic, "findings": m.findings} for m in matches],
         }, indent=2) + "\n", encoding="utf-8")
     return 0 if ok else 1

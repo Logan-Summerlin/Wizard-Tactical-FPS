@@ -157,6 +157,7 @@ void hook_tick_begin(GameWorld& w, void*) {
     if (!sw) return;
     refresh_settings(*sw);
     combat_run_statuses(*sw);
+    combat_run_fields(*sw);
 }
 
 void hook_player_spawn(GameWorld& w, EntityHandle h, void*) {
@@ -253,7 +254,11 @@ void hook_item_added(GameWorld& w, EntityHandle h, u32 index, bool fresh, void*)
 
 void hook_entity_free(GameWorld& w, EntityHandle h, void*) {
     SpellWorld* sw = sv_spell_world(w);
-    if (sw && h.index() < kMaxEntities) sw->burns[h.index()] = BurnState{};
+    if (!sw) return;
+    if (h.index() < kMaxEntities) sw->burns[h.index()] = BurnState{};
+    for (FieldState& f : sw->fields) {
+        if (f.entity == h) f = FieldState{};
+    }
 }
 
 // ---- Commands -----------------------------------------------------------------------------------------
@@ -333,6 +338,11 @@ grim::ConCommand g_spike_d_range("spike_d_range", cmd_spike_d_range,
 SpellWorld* sv_spell_world(const GameWorld& world) {
     const i32 i = find_slot(world);
     return i >= 0 ? registry().states[i] : nullptr;
+}
+
+bool sv_vision_blocked(const GameWorld& world, Vec3 from, Vec3 to) {
+    const SpellWorld* sw = sv_spell_world(world);
+    return sw && combat_vision_blocked(*sw, from, to);
 }
 
 const CharacterHitboxModel& sv_hitbox_model() {

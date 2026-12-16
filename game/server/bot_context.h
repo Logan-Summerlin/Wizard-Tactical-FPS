@@ -11,12 +11,17 @@ namespace game {
 
 class SpellTable;
 
+// What a utility is for the bots' rules (bot_utility.h utility_kind: from its definition).
+enum class UtilityKind : u8 { None = 0, Fog, Flash, Fire, Blast, Count };
+
 // What a bot does this tick.
 struct BotOutput {
     UserCmd cmd{};
     PlayerAction action = PlayerAction::None;  // a player action between ticks (buy, drop)
     u16 action_arg = 0;
-    i8 blocked_by = -1;  // a teammate it has been stuck behind for a second (asks it to step aside)
+    i8 blocked_by = -1;                     // a teammate it has been stuck behind for a second (asks it to step aside)
+    UtilityKind claim = UtilityKind::None;  // it starts a throw of this kind at claim_at (teammates leave it)
+    Vec3 claim_at;
 };
 
 // A teammate asked this bot to step aside (bots.md 5): until `until`, away from `from`.
@@ -59,6 +64,9 @@ struct TeamPlan {
     char hold_site[kMaxPlayers] = {};
     u8 hold_index[kMaxPlayers] = {};
     char rotate_to = 0;  // a site the Wardens rotate to (enemies seen there), 0 = none
+    // Throws teammates have started, per UtilityKind: where, and until when the claim holds.
+    Vec3 claim_at[static_cast<u32>(UtilityKind::Count)];
+    u32 claim_until[static_cast<u32>(UtilityKind::Count)] = {};
 };
 
 // Per-bot statistics for tests and the headless matches.

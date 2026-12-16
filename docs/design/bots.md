@@ -5,7 +5,8 @@ move and fight, and how they are tested. The rules they play are
 [sunder-rules.md](sunder-rules.md) ([sunder.md](sunder.md) for the code);
 the plan is [MVP_PLAN.md](../MVP_PLAN.md) §5 and
 [PROJECT_PLAN §11.2](../PROJECT_PLAN.md#112-bots). Paths come from
-[nav.md](nav.md). Utility use (throws, lineups) is MVP M6.
+[nav.md](nav.md). Utility use (§6) is MVP M6; the utilities themselves
+are [utilities.md](utilities.md).
 
 | Part | Code |
 |---|---|
@@ -14,6 +15,7 @@ the plan is [MVP_PLAN.md](../MVP_PLAN.md) §5 and
 | Shared types (output, team knowledge, sight, plans, context) | `game/server/bot_context.h` |
 | Perception, team plans, step-aside requests, match monitors | `game/server/bot_director.{h,cpp}` |
 | The Sunder brain (goals, movement, aim, channels, buying) | `game/server/bot_sunder.{h,cpp}` |
+| Utility use: when to throw what, the throw solver, the throw | `game/server/bot_utility.{h,cpp}` |
 | The host loop | `game/server/sv_main.cpp` (`sv_frame`) |
 | Population (`mp_bots`, `bot_fill`, `bot_difficulty`), `bot_debug`, `bot_annotations` | `game/server/sv_bots.cpp` |
 | Headless matches | `tools/ci/bot_matches.py`, `apps/spellstrike_ds` (`-matches`) |
@@ -69,7 +71,8 @@ whether a teammate sees it now (`TeamKnowledge`).
 * **Sight** (`bot_can_see`, every 6 ticks per bot, staggered by slot): an
   enemy within 120° of the bot's view and 4,000 units, with a clear shot
   line from the bot's eye to the enemy's eye, chest or feet (blocked by the
-  world and closed doors; from M6 by fog). A blinded bot sees nothing.
+  world, closed doors and fog that is not parted: `sv_vision_blocked`,
+  utilities.md §6). A blinded bot sees nothing.
 * **Hearing:** running footsteps (1,100 u) and casts (2,000 u) give a last
   known position with an error of 15% of the distance (seeded).
 * **Sharing:** what one bot sees or hears is known to its team at once
@@ -144,7 +147,51 @@ the sealer presses it within 56 units of the Rift. Damage interrupts both
 | Aims at the head | never | 30% | 70% |
 | Stops before casting | no | half the time | always |
 
-## 6. Population
+## 6. Utilities (M6)
+
+**Buying.** After the primary, the ward and the Sigil, a bot on a full or
+forced buy spends what is left on utilities its skill level throws
+(`utility` in `defs/bots.gdf`: Easy only fog, Normal and Hard all four),
+one per item, from the side's `utility` list starting at a place that
+depends on its slot, so a team carries a mix.
+
+**When** (`bot_choose_throw`, every 16 ticks while the bot is alive, not
+fighting and not planting or Sealing). What a utility does comes from its
+definition (fog: a field that blocks sight; Sunburst: a Blind; fire: a fire
+field; Thunder: a blast), so no rule names an item. In this order:
+
+| Utility | When | Where |
+|---|---|---|
+| Dragonfire | Wardens, before a plant: the team knows of an enemy (seen or heard in the last 2 s) within 450 u of a plant spot | that plant spot |
+| | Covenant, after the plant: a Warden is Sealing | the Rift |
+| Thunder | the team knows of two enemies within 450 u of each other (last 4 s), or of one holding the site the bot executes on or the Rift it retakes (within 500 u), 450–1,400 u away (out of its own blast) | between them / on it |
+| | the other team's fog within 600 u of the bot's goal | the cloud (it parts it) |
+| Fog | Covenant, in the first 8 s of the execute, within 1,600 u of the site | the Wardens' entry (`warden_entry`, or a mapper's choke hint within 600 u of it) |
+| | Wardens, retaking or Sealing a planted Rift, within 1,600 u | the Rift |
+| Sunburst | executing, retaking, rotating or hunting: an enemy the team knows of (last 2 s) that the bot does not see, 300–1,200 u away | 140 u short of the enemy, and only where cover hides the burst from the thrower |
+
+A utility of the same kind already lying there or in flight, or claimed by
+a teammate who has started a throw (the director keeps the team's claims,
+`TeamPlan::claim_*`), is not thrown again. After a throw starts the bot
+waits 2 s before the next.
+
+**Lineups** (`bot_aim_throw`). A lineup is computed from where the bot
+stands: for each strength (short, medium, long) and each arc (low, then
+high, at most 75° up), the ballistic aim to the target, flown with the
+server's own `thrown_simulate` against the map's brushes, then up to three
+secant corrections of the aimed distance (bounces, rolls and fuses make
+where it goes off any function of it). The first throw that goes off within
+the request's tolerance (120–200 u; a Sunburst may burst up to 240 u above
+or below) is used; none: the bot gives up. Mapper hints (`info_nav_hint`
+chokes) choose the targets; the throw is always computed.
+
+**The throw** (`BotThrower`): select the utility, stand still (below
+20 u/s), turn to the aim at the skill's turn rate, hold the strength's
+buttons for 4 ticks, release; given up after 3 s or when a fight starts.
+Each release logs `bots: <name> (<level>) throws <fog|sunburst|fire|thunder>`
+(the headless utility check, §8).
+
+## 7. Population
 
 `mp_bots 1` keeps both Sunder teams at `mp_team_size` players (5): before
 the brains think, the host removes the last-joined bot of a team that is
@@ -156,13 +203,14 @@ fills the slot again. `bot_fill` fills both teams once; `bot_difficulty`
 `bot_add <name> sunder <team> [difficulty]` adds one Sunder bot by hand.
 `bot_debug <slot>` logs a bot's state twice a second (64: every bot).
 
-## 7. Tests
+## 8. Tests
 
 * Unit tests (`tests/unit/bots`, on a programmatic two-site map whose
   navmesh grimc bakes, with a spawn door, a training dummy and a wall):
   the definitions and their built-in copy (`bot_defs_test`), economy, site
   choice and the human holder (`bot_team_test`), sight through walls, field
-  of view and blindness (`bot_perception_test`), the annotations and hints
+  of view, blindness and fog (`bot_perception_test`), the throw solver and
+  the utility kinds (`bot_utility_test`), the annotations and hints
   (`bot_annotations_test`), a carrier walking to plant, five a side finishing
   a match with no bot stuck, and determinism (`bot_sunder_test`).
 * Replay scenarios with bots (`tests/golden/replay/README.md`): `bots_plant`,
@@ -174,10 +222,16 @@ fills the slot again. `bot_fill` fills both teams once; `bot_difficulty`
   a round both sides are alive in where no bot moved for 30 s, a bot stuck
   for 10 s, gold above the cap or a buy without the gold. With
   `--check-balance` it also fails when a side wins outside 35–65% of the
-  rounds at Normal, or Hard bots win fewer than 80% of their rounds against
-  Easy bots.
+  rounds at Normal, Hard bots win fewer than 80% of their rounds against
+  Easy bots, or Normal bots throw one of the four utilities less than once
+  per match on average (MVP_PLAN M6 exit).
 
-Measured on `ashford_gb` (GCC 13, this VM): 20 Normal and 6 Hard-vs-Easy
-matches from seed 1000 passed with the Covenant at 41.7% and Hard at 83.9%
-(two recorded demos re-simulated identically); 20 + 10 from seed 5000 with
-the Covenant at 39.5% and Hard at 88.4%.
+Measured on `ashford_gb` (GCC 13, this VM), M5: 20 Normal and 6
+Hard-vs-Easy matches from seed 1000 passed with the Covenant at 41.7% and
+Hard at 83.9% (two recorded demos re-simulated identically); 20 + 10 from
+seed 5000 with the Covenant at 39.5% and Hard at 88.4%. M6, with
+utilities: 20 + 10 from seed 1000 passed with the Covenant at 43.6%, Hard
+at 89.7%, and per Normal match 8.65 fog, 9.4 Sunburst, 3.95 Dragonfire and
+6.4 Thunder throws (two demos deterministic); from seed 5000 the Covenant
+at 41.0%, Hard at 89.0%, and 9.4 fog, 9.25 Sunburst, 4.2 Dragonfire and
+7.65 Thunder throws per Normal match.

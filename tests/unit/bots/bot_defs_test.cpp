@@ -6,7 +6,7 @@
 #include "bot_test_util.h"
 
 using namespace game;
-using btest::read_text;
+using grim_test::read_source_text;
 
 namespace {
 
@@ -16,7 +16,7 @@ void check_list_equal(const BotItemList& a, const BotItemList& b) {
 }
 
 struct Defs {
-    std::string item_text = read_text("content/defs/items.gdf");
+    std::string item_text = read_source_text("content/defs/items.gdf");
     ItemTable items;
     Defs() { REQUIRE(items.load_gdf(item_text, "items.gdf").ok()); }
 };
@@ -26,7 +26,7 @@ struct Defs {
 TEST_CASE("bot defs: the shipped bots.gdf and the built-in copy agree") {
     Defs d;
     BotDefs file;
-    const grim::Status st = file.load(read_text("content/defs/bots.gdf"), "bots.gdf", d.items);
+    const grim::Status st = file.load(read_source_text("content/defs/bots.gdf"), "bots.gdf", d.items);
     REQUIRE_MESSAGE(st.ok(), (st ? "" : st.error().message));
     BotDefs builtin;
     builtin.load_builtin(d.items);

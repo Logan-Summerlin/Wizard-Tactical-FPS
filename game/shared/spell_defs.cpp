@@ -178,31 +178,37 @@ constexpr const char* kCastKeys[] = {
     "action",
     "zoom_levels",
     "glint",
-    // Later phases (schema only)
-    "parts_fog",
-    "tick_rate",
-    "chain",
-    "beam_fx",
-    "trail",
+    // MVP M6 (parsed): the thrown delivery, fields, the flash, the blast
     "throw",
     "throw_speed",
     "fuse",
     "bounce",
-    "bounces",
+    "stick",
+    "airburst",
     "field",
+    "on_touch",
+    "blind",
+    "explosion",
+    "parts_fog",
+    "extinguishes",
+    // Later phases (schema only; kLaterCastKeys mark the cast later_phase)
+    "tick_rate",
+    "chain",
+    "beam_fx",
+    "trail",
+    "bounces",
     "parted_by",
     "parted_time",
-    "extinguishes",
-    "blind",
-    "airburst",
-    "on_touch",
-    "explosion",
-    "stick",
     "summon",
     "health",
     "reveal",
     "pulse_times",
 };
+
+// Gameplay keys of later phases: a cast that uses one is parsed but not executed (not for sale).
+// Cosmetic keys (trail, beam_fx) and fog's parted_by / parted_time (the blast's parts_fog is the
+// rule) do not count.
+constexpr const char* kLaterCastKeys[] = {"tick_rate", "chain", "bounces", "summon", "health", "reveal", "pulse_times"};
 
 constexpr const char* kResourceKeys[] = {"type",           "charges",       "reserve", "recharge_time",
                                          "recharge_start", "overheat_time", "lockout", "cool_rate"};
@@ -222,6 +228,13 @@ bool parse_number(std::string_view s, f32* out) {
     if (!grim::parse_f32(s, &v) || !grim::is_finite(v)) return false;
     *out = v;
     return true;
+}
+
+u8 field_tag_bit(std::string_view name) {
+    if (name == "fog") return kFieldTagFog;
+    if (name == "fire") return kFieldTagFire;
+    if (name == "frost") return kFieldTagFrost;
+    return 0;
 }
 
 u8 material_bit(std::string_view name) {
@@ -451,6 +464,20 @@ constexpr u32 kMaxLoggedWarnings = 48;
 }  // namespace
 
 std::string_view SpellTable::builtin_gdf() { return std::string_view(kBuiltinGdf, sizeof(kBuiltinGdf) - 1); }
+
+// ---- Flash -----------------------------------------------------------------------------------------------
+
+f32 spell_flash_duration(const BlindDef& b, f32 distance, f32 dot) {
+    constexpr f32 kFullDistance = 0.25f;  // share of the range at full strength
+    constexpr f32 kFullDot = 0.5f;        // within 60 degrees of the view: full strength
+    constexpr f32 kMinSeconds = 0.25f;
+    if (!b.enabled || !(distance < b.range) || !(dot > b.min_dot)) return 0.0f;
+    const f32 near = b.range * kFullDistance;
+    const f32 dist_factor = distance <= near ? 1.0f : (b.range - distance) / (b.range - near);
+    const f32 angle_factor = dot >= kFullDot ? 1.0f : (dot - b.min_dot) / (kFullDot - b.min_dot);
+    const f32 seconds = b.max_duration * dist_factor * angle_factor;
+    return seconds < kMinSeconds ? 0.0f : seconds;
+}
 
 // ---- Falloff -------------------------------------------------------------------------------------------
 
@@ -893,6 +920,7 @@ bool SpellTable::parse_cast_cosmetic_key(const grim::GdfNode& k, const char* sou
     } else if (key == "projectile_fx") {
         c.projectile_fx.sprite.name.assign(k.get_str("sprite"));
         c.projectile_fx.trail.name.assign(k.get_str("trail"));
+        c.projectile_fx.effect.name.assign(k.get_str("effect"));
         const f32 scale = k.get_f32("scale", 1.0f);
         c.projectile_fx.scale = grim::is_finite(scale) ? grim::clamp(scale, 0.01f, 100.0f) : 1.0f;
     } else {
@@ -971,6 +999,117 @@ bool SpellTable::parse_cast_impact_key(const grim::GdfNode& k, const char* sourc
     return true;
 }
 
+// field { radius 144  duration 18  blocks_vision true  dps 35  tag fog  fx fog_cloud }
+void SpellTable::parse_field(const grim::GdfNode& k, const char* source, const char* what, FieldDef& f) {
+    f.enabled = true;
+    for (const grim::GdfNode& fk : k.children()) {
+        if (fk.key == "radius") f.radius = num(fk, 0, 0.0f, 0.0f, 2048.0f, source, what);
+        else if (fk.key == "duration") f.duration = num(fk, 0, 0.0f, 0.0f, 120.0f, source, what);
+        else if (fk.key == "dps") f.dps = num(fk, 0, 0.0f, 0.0f, 1000.0f, source, what);
+        else if (fk.key == "blocks_vision") f.blocks_vision = fk.value(0) == "true";
+        else if (fk.key == "fx") f.fx.name.assign(fk.value(0));
+        else if (fk.key == "tag") {
+            f.tag = field_tag_bit(fk.value(0));
+            if (!f.tag)
+                warn(source, fk.line, "%s field: unknown tag '%.*s'", what, static_cast<int>(fk.value(0).size()),
+                     fk.value(0).data());
+        } else if (fk.key == "slow" || fk.key == "no_jump" || fk.key == "loud_footsteps") {
+            // The Rime field's effects (after the MVP): the cast waits for them.
+            f.later_phase = true;
+        } else {
+            warn(source, fk.line, "%s field: unknown key '%.*s'", what, static_cast<int>(fk.key.size()), fk.key.data());
+        }
+    }
+    if (!(f.radius > 0.0f) || !(f.duration > 0.0f)) f.enabled = false;
+}
+
+// blind { max_duration 4.5  range 2048  min_dot -0.2  afterimage 1.0  muffle true }
+void SpellTable::parse_blind(const grim::GdfNode& k, const char* source, const char* what, BlindDef& b) {
+    b.enabled = true;
+    for (const grim::GdfNode& bk : k.children()) {
+        if (bk.key == "max_duration") b.max_duration = num(bk, 0, 4.5f, 0.0f, 30.0f, source, what);
+        else if (bk.key == "range") b.range = num(bk, 0, 2048.0f, 1.0f, 16384.0f, source, what);
+        else if (bk.key == "min_dot") b.min_dot = num(bk, 0, -0.2f, -1.0f, 0.49f, source, what);
+        else if (bk.key != "afterimage" && bk.key != "muffle")  // schema only (after the MVP)
+            warn(source, bk.line, "%s blind: unknown key '%.*s'", what, static_cast<int>(bk.key.size()), bk.key.data());
+    }
+}
+
+// Cast keys of the thrown delivery: strengths, fuse, bounce, and what it does when it goes off.
+bool SpellTable::parse_cast_thrown_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c) {
+    const std::string_view key = k.key;
+    ThrownDef& t = c.thrown;
+    if (key == "throw") {
+        for (const grim::GdfNode& tk : k.children()) {
+            const u32 i = tk.key == "long" ? 0u : (tk.key == "medium" ? 1u : (tk.key == "short" ? 2u : 3u));
+            if (i < 3) t.strength[i] = num(tk, 0, t.strength[i], 0.05f, 2.0f, source, what);
+            else
+                warn(source, tk.line, "%s throw: unknown strength '%.*s'", what, static_cast<int>(tk.key.size()),
+                     tk.key.data());
+        }
+    } else if (key == "throw_speed") {
+        c.speed = num(k, 0, 750.0f, 1.0f, 4000.0f, source, what);
+    } else if (key == "fuse") {
+        if (k.value(0) == "rest") t.fuse = FuseKind::Rest;
+        else if (k.value(0) == "impact") t.fuse = FuseKind::Impact;
+        else {
+            t.fuse = FuseKind::Timer;
+            t.fuse_time = num(k, 0, 1.6f, 0.0f, 30.0f, source, what);
+        }
+    } else if (key == "bounce") {
+        t.bounce = num(k, 0, 0.45f, 0.0f, 1.0f, source, what);
+    } else if (key == "stick") {
+        t.stick = k.value(0) == "true";
+    } else if (key == "airburst") {
+        t.airburst = num(k, 0, 0.0f, 0.0f, 30.0f, source, what);
+    } else if (key == "field") {
+        parse_field(k, source, what, t.field);
+    } else if (key == "on_touch") {
+        // on_touch [ status burn 3.0 ]: the field's status on characters inside.
+        const i32 s = k.list.size() >= 2 && k.list[0] == "status" ? status_from_name(k.list[1]) : -1;
+        f32 seconds = 0.0f;
+        if (s < 0 || k.list.size() < 3 || !parse_number(k.list[2], &seconds)) {
+            warn(source, k.line, "%s: on_touch expects [ status <name> <seconds> ]", what);
+        } else {
+            t.field.touch_status = static_cast<u8>(s);
+            t.field.touch_seconds = grim::clamp(seconds, 0.0f, 60.0f);
+        }
+    } else if (key == "blind") {
+        parse_blind(k, source, what, t.blind);
+    } else if (key == "explosion") {
+        // explosion { radius 350  damage 98  falloff linear  ward_pen 0.6  self_damage_scale 1.0 }: the splash.
+        SplashDef& s = c.splash;
+        s.enabled = true;
+        for (const grim::GdfNode& ek : k.children()) {
+            if (ek.key == "radius") s.radius = num(ek, 0, 0.0f, 0.0f, 4096.0f, source, what);
+            else if (ek.key == "damage") s.damage = num(ek, 0, 0.0f, 0.0f, 10000.0f, source, what);
+            else if (ek.key == "ward_pen") c.ward_pen = num(ek, 0, 0.0f, 0.0f, 1.0f, source, what);
+            else if (ek.key == "self_damage_scale") s.self_damage_scale = num(ek, 0, 1.0f, 0.0f, 10.0f, source, what);
+            else if (ek.key == "falloff") {
+                if (ek.value(0) != "linear")
+                    warn(source, ek.line, "%s explosion: only 'falloff linear' is supported", what);
+            } else {
+                warn(source, ek.line, "%s explosion: unknown key '%.*s'", what, static_cast<int>(ek.key.size()),
+                     ek.key.data());
+            }
+        }
+        if (!(s.radius > 0.0f)) s.enabled = false;
+    } else if (key == "parts_fog") {
+        t.parts_fog = num(k, 0, 0.0f, 0.0f, 30.0f, source, what);
+    } else if (key == "extinguishes") {
+        for (const std::string_view tag : k.list) {
+            const u8 bit = field_tag_bit(tag);
+            if (!bit)
+                warn(source, k.line, "%s: unknown tag '%.*s' in extinguishes", what, static_cast<int>(tag.size()),
+                     tag.data());
+            t.extinguishes |= bit;
+        }
+    } else {
+        return false;
+    }
+    return true;
+}
+
 void SpellTable::parse_cast(const grim::GdfNode& node, const char* source, const char* item, CastDef& c) {
     c = CastDef{};
     c.defined = true;
@@ -993,8 +1132,11 @@ void SpellTable::parse_cast(const grim::GdfNode& node, const char* source, const
         if (parse_cast_cosmetic_key(k, source, what, c)) continue;
         if (parse_cast_number_key(k, source, what, c)) continue;
         if (parse_cast_impact_key(k, source, what, c)) continue;
+        if (parse_cast_thrown_key(k, source, what, c)) continue;
         // Remaining schema keys belong to later phases and are accepted as is.
+        if (known(kLaterCastKeys, key)) c.later_phase = true;
     }
+    if (c.thrown.field.later_phase) c.later_phase = true;
     if (seen.falloff_range_inline > 0.0f && !seen.have_falloff_range) c.falloff_range = seen.falloff_range_inline;
     if (c.delivery == CastDelivery::None) {
         warn(source, node.line, "%s: no delivery; the cast is ignored", what);
@@ -1123,6 +1265,8 @@ void for_each_ref(ItemSpellDef& d, Fn&& fn) {
         fn(c.decal);
         fn(c.projectile_fx.sprite);
         fn(c.projectile_fx.trail);
+        fn(c.projectile_fx.effect);
+        fn(c.thrown.field.fx);
         fn(c.tracer.beam);
         fn(c.cast_sound);
         fn(c.loop_sound);
@@ -1197,6 +1341,19 @@ void hash_drift(DefHasher& s, const DriftPattern& p) {
     }
 }
 
+void hash_thrown(DefHasher& s, const ThrownDef& t) {
+    s.u(static_cast<u32>(t.fuse) | (t.stick ? 0x100u : 0u) | (static_cast<u32>(t.extinguishes) << 16));
+    for (f32 v : t.strength) s.f(v);
+    for (f32 v : {t.fuse_time, t.bounce, t.airburst, t.parts_fog}) s.f(v);
+    const FieldDef& f = t.field;
+    s.u((f.enabled ? 1u : 0u) | (f.blocks_vision ? 2u : 0u) | (static_cast<u32>(f.tag) << 8) |
+        (static_cast<u32>(f.touch_status) << 16));
+    for (f32 v : {f.radius, f.duration, f.dps, f.touch_seconds}) s.f(v);
+    const BlindDef& b = t.blind;
+    s.u(b.enabled ? 1u : 0u);
+    for (f32 v : {b.max_duration, b.range, b.min_dot}) s.f(v);
+}
+
 }  // namespace
 
 u64 SpellTable::item_hash(u32 item_id) const {
@@ -1264,6 +1421,8 @@ u64 SpellTable::item_hash(u32 item_id) const {
             s.u(c.zoom.count | (c.zoom.glint ? 0x100u : 0u));
             for (u32 i = 0; i < c.zoom.count; ++i) s.f(c.zoom.levels[i]);
         }
+        // MVP M6 values, hashed only for thrown casts (the other items keep their hash).
+        if (c.delivery == CastDelivery::Thrown) hash_thrown(s, c.thrown);
         s.u(c.on_hit_count);
         for (u32 i = 0; i < c.on_hit_count; ++i) {
             s.u(static_cast<u32>(c.on_hit[i].kind) | (static_cast<u32>(c.on_hit[i].status) << 8));

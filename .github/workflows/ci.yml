@@ -17,7 +17,7 @@
 #   - nightly-tsan: ThreadSanitizer tests, spike_netsim and the dedicated
 #     server with live bots
 #   - nightly-bots: 20 headless MR12 matches of ten Sunder bots and 10
-#     Hard-vs-Easy matches (bot_matches.py, MVP_PLAN 5.5; docs/design/bots.md 7)
+#     Hard-vs-Easy matches (bot_matches.py, MVP_PLAN 5.5; docs/design/bots.md 8)
 #   - nightly-coverage, nightly-fuzz (10 min per target), nightly-bench
 #     (informational: timings on shared runners are not gates)
 # LLVM 18 (clang, clang-tidy, clang-format, compiler-rt, llvm-cov) is

@@ -84,7 +84,7 @@ hardware lab ([hardware-lab.md](hardware-lab.md)), per milestone.
 | Short fuzzing (20 s per target) | `fuzz.py` | ✓ | | |
 | Render regression, client smoke + timedemo, replay goldens on real maps, 10-minute server soak | `render_check.py`, `smoke.py`, `replay.py`, `soak.py` | | ✓ | |
 | ThreadSanitizer: tests, `spike_netsim` (10 clients, bots), dedicated server with live bots | `dev.py test-tsan` | | ✓ | |
-| Headless bot matches: 20 MR12 matches of ten Sunder bots and 10 Hard-vs-Easy matches; crash, desync, end, stuck, still, economy and balance checks (MVP_PLAN 5.5, bots.md 7) | `dev.py test-bots` (`bot_matches.py`) | | ✓ | |
+| Headless bot matches: 20 MR12 matches of ten Sunder bots and 10 Hard-vs-Easy matches; crash, desync, end, stuck, still, economy and balance checks, each utility at least once per Normal match (MVP_PLAN 5.5 and M6, bots.md 8) | `dev.py test-bots` (`bot_matches.py`) | | ✓ | |
 | Coverage (line/function/region, engine and tools) | `coverage.py` | | ✓ | |
 | Long fuzzing (10 min per target), corpus merge | `fuzz.py` | | ✓ | |
 | Benchmarks against the baseline (informational) | `bench.py` | | ✓ | |

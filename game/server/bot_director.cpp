@@ -13,6 +13,7 @@ namespace {
 constexpr f32 kViewRange = 4000.0f;
 constexpr f32 kHalfFovCos = 0.5f;        // 120 degree field of view
 constexpr u32 kSightTicks = 6;           // ~10 Hz per bot
+constexpr u32 kClaimFlightTicks = 192;   // a claimed throw's flight and bloom (3 s)
 constexpr u32 kYieldTicks = 64;          // a bot asked to step aside does so for a second
 constexpr f32 kFootstepRange = 1100.0f;  // PROJECT_PLAN 12.2
 constexpr f32 kCastHearRange = 2000.0f;
@@ -98,7 +99,7 @@ bool bot_can_see(const GameWorld& w, const PlayerComponent& viewer, u32 target_s
     const Vec3 points[3] = {bot_eye(*q), q->pm.origin + Vec3(0.0f, 0.0f, 8.0f), bot_feet(*q) + Vec3(0.0f, 0.0f, 12.0f)};
     for (const Vec3& pt : points) {
         const WorldTrace tr = w.trace_shot(eye, pt, me);
-        if (tr.entity == them || (!tr.tr.hit() && !tr.hit_character)) return true;
+        if ((tr.entity == them || (!tr.tr.hit() && !tr.hit_character)) && !sv_vision_blocked(w, eye, pt)) return true;
     }
     return false;
 }
@@ -370,6 +371,12 @@ BotOutput BotDirector::think(const GameWorld& world, u32 slot) {
     // A bot stuck behind a teammate bot asks it to step aside for a second.
     if (out.blocked_by >= 0 && active_[out.blocked_by]) {
         yield_[out.blocked_by] = BotYield{world.tick() + kYieldTicks, p->pm.origin};
+    }
+    // A throw it starts: teammates leave that spot to it while it is under way and lands.
+    if (out.claim != UtilityKind::None) {
+        const u32 k = static_cast<u32>(out.claim);
+        plans_[team].claim_at[k] = out.claim_at;
+        plans_[team].claim_until[k] = world.tick() + BotThrower::kThrowGiveUpTicks + kClaimFlightTicks;
     }
     return out;
 }

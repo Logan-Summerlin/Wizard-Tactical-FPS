@@ -55,7 +55,7 @@ private:
     SunderBot bots_[kMaxPlayers];
     bool active_[kMaxPlayers] = {};
     u16 planned_round_ = 0xFFFF;
-    // Headless-match checks (bots.md 7): motion, economy, round winners.
+    // Headless-match checks (bots.md 8): motion, economy, round winners.
     Vec3 sample_pos_[kMaxPlayers];
     u32 last_motion_tick_ = 0;
     u16 still_reported_round_ = 0xFFFF;

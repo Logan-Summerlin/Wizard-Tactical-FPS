@@ -1,6 +1,6 @@
 // Helpers for tests/unit/bots: a small Sunder map with a baked navmesh
 // (grimc's bake, as content builds do) and a world that runs the Sunder bots
-// the way the server does (docs/design/bots.md 7).
+// the way the server does (docs/design/bots.md 8).
 //
 //   +-------------------------------------------------------------+
 //   | Covenant spawn |door|  dummy   [wall]          [Nexus A]     |
@@ -16,7 +16,6 @@
 
 #include <doctest.h>
 
-#include <cstdio>
 #include <memory>
 #include <string>
 #include <vector>
@@ -24,6 +23,7 @@
 #include "engine/bsp/bsp_map.h"
 #include "game/server/bot_director.h"
 #include "game/server/sv_sunder.h"
+#include "test_support.h"
 #include "tools/grimc/navmesh_bake.h"
 #include "unit/spells/spell_test_util.h"
 
@@ -36,17 +36,6 @@ using grim::u64;
 using grim::u8;
 using grim::Vec3;
 using stest::MapBuilder;
-
-inline std::string read_text(const char* rel) {
-    const std::string path = std::string(GRIM_SOURCE_DIR) + "/" + rel;
-    std::FILE* f = std::fopen(path.c_str(), "rb");
-    REQUIRE(f);
-    std::string out;
-    char buf[4096];
-    for (size_t n; (n = std::fread(buf, 1, sizeof(buf), f)) > 0;) out.append(buf, n);
-    std::fclose(f);
-    return out;
-}
 
 // The map's layout (the tests aim at these).
 inline constexpr f32 kPartitionX = -1200.0f;
@@ -123,7 +112,7 @@ inline game::SunderRules short_rules() {
 // each bot's command and action.
 struct BotSim {
     stest::SpellsOn spells;
-    std::string item_text = read_text("content/defs/items.gdf");
+    std::string item_text = grim_test::read_source_text("content/defs/items.gdf");
     game::ItemTable items;
     game::BotDefs defs;
     std::unique_ptr<game::GameWorld> w;
@@ -134,7 +123,7 @@ struct BotSim {
         game::sv_sunder_init();
         REQUIRE(items.load_gdf(item_text, "items.gdf").ok());
         game::sv_spells_set_definitions_override(item_text);
-        REQUIRE(defs.load(read_text("content/defs/bots.gdf"), "bots.gdf", items).ok());
+        REQUIRE(defs.load(grim_test::read_source_text("content/defs/bots.gdf"), "bots.gdf", items).ok());
         game::GameWorldConfig cfg;
         cfg.items = &items;
         cfg.rules.mode = static_cast<u32>(game::GameMode::Sunder);

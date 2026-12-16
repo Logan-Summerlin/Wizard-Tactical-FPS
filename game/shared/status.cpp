@@ -47,4 +47,10 @@ f32 status_flinch_pitch(const u32* end_ticks, u32 tick) {
     return -kShockFlinchDegrees * static_cast<f32>(t) / static_cast<f32>(kShockFlinchTicks);
 }
 
+f32 status_blind_whiteout(const u32* end_ticks, f32 time) {
+    const f32 left = (static_cast<f32>(end_ticks[kStatusBlind]) - time) * grim::kTickSecondsF;
+    if (end_ticks[kStatusBlind] == 0 || left <= 0.0f) return 0.0f;
+    return left >= kBlindFadeSeconds ? 1.0f : left / kBlindFadeSeconds;
+}
+
 }  // namespace game

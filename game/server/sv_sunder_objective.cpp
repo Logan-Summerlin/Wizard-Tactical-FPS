@@ -2,6 +2,7 @@
 // Seal channels, the eruption and radar spotting (sunder-rules.md 4, 5;
 // docs/design/sunder.md 4-5).
 #include "engine/core/log.h"
+#include "game/server/sv_spell.h"
 #include "game/server/sv_sunder_internal.h"
 
 namespace game {
@@ -394,7 +395,8 @@ void sunder_run_spotting(GameWorld& w) {
             const Vec3 to = target - eye;
             const f32 len = grim::length(to);
             if (len < 1.0f) return true;
-            return grim::dot(fwd, to / len) >= kSpotFovCos && line_of_sight(w, eye, target);
+            return grim::dot(fwd, to / len) >= kSpotFovCos && line_of_sight(w, eye, target) &&
+                   !sv_vision_blocked(w, eye, target);
         };
         for (u32 t = 0; t < kMaxPlayers; ++t) {
             const PlayerComponent* target = w.player(t);

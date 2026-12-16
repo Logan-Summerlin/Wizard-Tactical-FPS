@@ -30,7 +30,8 @@ Tasks:
   test-fuzz      linux-fuzz build + fuzz.py for --seconds per target (+ replay)
   test-bots      build + content + bot_matches.py: 20 headless MR12 matches of ten Sunder
                  bots and 10 Hard-vs-Easy matches, the failure and balance checks of
-                 MVP_PLAN 5.5 (docs/design/bots.md 7), two demos re-simulated
+                 MVP_PLAN 5.5 and the utility check of M6 (docs/design/bots.md 8), two
+                 demos re-simulated
   validate       project definitions of every project in PROJECTS (ADR-0016): the
                  manifest (game.gdf), the entity schema, the generated FGD and entity
                  catalogue (--fix regenerates them), the definition files (typed, and every

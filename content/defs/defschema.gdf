@@ -609,6 +609,10 @@ base Cast__projectile_fx {
         refers  effect
         label   "Trail effect"
     }
+    field effect string {
+        refers  effect
+        label   "Flight effect (default: the effect named like the sprite)"
+    }
 }
 
 base Cast__beam_fx {
@@ -780,6 +784,10 @@ base Cast__field {
         label   "Damage per second"
         min     0
         max     1000
+    }
+    field fx string {
+        refers  effect
+        label   "Look (an effect, drawn while the field lasts)"
     }
     field slow float {
         label   "Slow"

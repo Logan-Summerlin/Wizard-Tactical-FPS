@@ -1,6 +1,6 @@
 // Bot population of the server host (MVP_PLAN M5): `bot_difficulty`, the
 // `mp_bots` team filling, `bot_fill`, and a bot giving up its place to a
-// joining human (docs/design/bots.md 6).
+// joining human (docs/design/bots.md 7).
 //
 // The world knows nothing about this: the host adds and removes bot players
 // between ticks like `bot_add` / `bot_kick` do, so demos record the changes.
