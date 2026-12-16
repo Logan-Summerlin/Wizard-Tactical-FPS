@@ -410,6 +410,7 @@ number of findings on the whole tree at the time:
 | Rule of five, `override`, `nullptr`, `using`, casts | clang-tidy (`cppcoreguidelines-special-member-functions`, `modernize-*`, `cppcoreguidelines-pro-type-cstyle-cast`) |
 | Layering, banned runtime APIs, header ownership, link dependencies, no `using namespace` in headers (§6, §7) | `tools/ci/check_arch.py` |
 | Suppressions have reasons (§9) | `tools/ci/check_suppressions.py` |
+| Cited documents, sections and ADRs exist (§9, keep comments true) | `tools/ci/check_doc_refs.py` |
 | Memory errors, undefined behaviour, data races | ASan + UBSan on every push, TSan nightly |
 | Untrusted input (§8) | fuzz targets, corpus replay in every build |
 | Determinism | replay goldens (`dev.py test-replay`) |

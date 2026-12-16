@@ -44,7 +44,8 @@ Follow [docs/design/quality.md](docs/design/quality.md) (ADR-0014). In short:
 3. Tests for new behaviour; a regression test for every bug fixed.
 4. `dev.py lint` clean (`lint --touched` while iterating: only uncommitted
    files): clang-format 18, clang-tidy 18 on changed files,
-   `check_arch.py`, `check_suppressions.py`, `check_goldens.py`, tool tests.
+   `check_arch.py`, `check_suppressions.py`, `check_doc_refs.py` (cited docs
+   and sections exist), `check_goldens.py`, tool tests.
 5. Simulation changes: replay goldens pass (`dev.py test-replay`).
    Decoder/loader changes: fuzz target + corpus. Threading: `dev.py test-tsan`.
    Rendering/client changes: `dev.py test-render --xvfb`.

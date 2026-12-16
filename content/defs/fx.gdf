@@ -896,7 +896,7 @@ effect rift_eruption {
     shake { amplitude 6  radius 2500  duration 1.2 }
 }
 
-// The glint of a zoomed long-range focus (spells.md 9.14): a small bright
+// The glint of a zoomed long-range focus (PROJECT_PLAN 9.14): a small bright
 // flare at the caster's eye, constant on screen, while zoomed.
 effect zoom_glint {
     gameplay    true

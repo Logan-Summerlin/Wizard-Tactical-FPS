@@ -17,7 +17,7 @@ Tasks:
   build          configure (if needed) and build a preset            [--preset, --target]
   lint           clang-format, clang-tidy (--changed unless --full; --touched: only files
                  changed since the last commit), architecture,
-                 suppressions, golden trailers, Python tool tests, design-doc checks,
+                 suppressions, documentation references in comments, golden trailers, Python tool tests, design-doc checks,
                  shader freshness (when sokol-shdc is fetched), MinGW syntax check
                  (when the cross compiler is installed)
   test           build + ctest of a preset (default: dev if ccache is installed, else linux-gcc)
@@ -282,6 +282,7 @@ def task_lint(r: Runner, a: argparse.Namespace) -> None:
     r.run(Step("tidy", tidy_cmd, json_arg=True, skip_reason=tidy_skip))
     r.run(Step("check_arch", [PY, str(CI / "check_arch.py")], json_arg=True))
     r.run(Step("check_suppressions", [PY, str(CI / "check_suppressions.py")], json_arg=True))
+    r.run(Step("check_doc_refs", [PY, str(CI / "check_doc_refs.py")], json_arg=True))
     r.run(Step("check_goldens", [PY, str(CI / "check_goldens.py")], json_arg=True))
     r.run(Step("tool tests", [PY, "-m", "unittest", "discover", "-s", "tools/ci/tests", "-q"]))
     r.run(Step("check_arsenal", [PY, "tools/design/check_arsenal.py"]))
