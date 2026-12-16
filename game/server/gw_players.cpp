@@ -259,8 +259,11 @@ void GameWorld::set_player_info(u32 slot, std::string_view extra) {
     const PlayerComponent* p = player(slot);
     if (!p) return;
     char info[kConfigStringLength];
+    // An empty view's data() may be null, and %.*s must not get a null pointer even with precision 0
+    // (GCC 13 -O3 rejects it: -Wformat-overflow in the linux-release build).
+    const char* extra_text = extra.empty() ? "" : extra.data();
     grim::str_format(info, sizeof(info), "%s\\%s\\%d%.*s", p->name.c_str(), team_name(p->team), p->bot ? 1 : 0,
-                     static_cast<int>(extra.size()), extra.data());
+                     static_cast<int>(extra.size()), extra_text);
     config_strings_.set(kCsPlayers + slot, info);
 }
 
