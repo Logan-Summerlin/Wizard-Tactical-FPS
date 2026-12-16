@@ -437,5 +437,33 @@ def paint_props():
     return ["textures/models/props.png"]
 
 
+def paint_barrier():
+    """The Arcane Barrier (MVP M8): a violet field of warding glyphs (Arcane school colour) with a
+    bright rim; the client draws it fullbright and translucent."""
+    rng = C.rng_for("modeltex/barrier")
+    size = L.BARRIER_SIZE
+    img = _canvas(size)
+    R = L.BARRIER
+    rect = R["barrier_face"]
+    u, v = _uv(rect)
+    h, w = u.shape
+    field = N.fbm(rng, h, w, 6, 4)
+    face = C.lerp(C.rgb((60, 24, 120)), C.rgb((150, 90, 240)), field[..., None])
+    grid = (np.abs(((u * 8) % 1.0) - 0.5) < 0.03) | (np.abs(((v * 4) % 1.0) - 0.5) < 0.04)
+    face[grid] = C.rgb((200, 160, 255))
+    for k in range(8):
+        cx, cy = (k + 0.5) / 8, 0.5
+        ring = np.abs(np.sqrt(((u - cx) * 8) ** 2 + ((v - cy) * 4) ** 2) - 0.28) < 0.05
+        face[ring] = C.rgb((235, 215, 255))
+    rim = np.minimum(v, 1 - v) < 0.06
+    face[rim] = C.rgb((220, 190, 255))
+    _paint(img, rect, face)
+    rect = R["barrier_edge"]
+    u, v = _uv(rect)
+    _paint(img, rect, np.broadcast_to(C.rgb((225, 195, 255)), u.shape + (3,)).copy())
+    C.finish_rgb(img, C.out_path("textures", "models", "barrier.png"), supersample=S)
+    return ["textures/models/barrier.png"]
+
+
 def generate() -> list[str]:
-    return paint_blockout() + paint_v_staff() + paint_props()
+    return paint_blockout() + paint_v_staff() + paint_props() + paint_barrier()

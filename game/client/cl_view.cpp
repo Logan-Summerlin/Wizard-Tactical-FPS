@@ -40,7 +40,10 @@ grim::Cvar cl_righthand("cl_righthand", "1", grim::CVAR_ARCHIVE, "1 right-handed
 grim::Cvar cl_bob("cl_bob", "0.6", grim::CVAR_ARCHIVE, "Viewmodel bob while running (0 = off)", 0.0f, 2.0f);
 grim::Cvar cl_drawothers("cl_drawothers", "1", grim::CVAR_CHEAT, "Draws other characters (developer)", 0.0f, 1.0f);
 
-constexpr const char* kCharacterModel = "characters/blockout";
+// Character models by team (MVP_PLAN 4.6: team first): the blockout for no team, the hooded
+// Covenant, the helmed Wardens. All share the blockout's skeleton, animations and hit boxes.
+constexpr const char* kCharacterModels[kTeamCount] = {"characters/blockout", "characters/covenant",
+                                                      "characters/warden"};
 constexpr const char* kFallbackViewmodel = "viewmodels/v_staff";
 constexpr u32 kMaxViewmodels = 32;  // more than the items of items.gdf: every name is cached
 // Brush models whose visibility the client tracks (indices beyond are always shown).
@@ -80,7 +83,7 @@ struct ViewState {
     // its presentation, and must still be shown again when it comes back.
     u64 brush_hidden[kMaxTrackedBrushModels / 64] = {};
     u64 frame = 0;
-    grim::ModelHandle character;
+    grim::ModelHandle characters[kTeamCount];
     ViewmodelCache viewmodels[kMaxViewmodels];
     u32 viewmodel_count = 0;
     // Viewmodel animation.
@@ -100,10 +103,13 @@ ViewState& vw() {
     return s;
 }
 
-grim::ModelHandle character_model() {
+// The model of a team's characters; the blockout when the team's model is missing.
+grim::ModelHandle character_model(u8 team) {
     ViewState& s = vw();
-    if (!s.character.valid()) s.character = grim::model_get(kCharacterModel);
-    return s.character;
+    const u32 t = team < kTeamCount ? team : static_cast<u32>(kTeamNone);
+    if (!s.characters[t].valid()) s.characters[t] = grim::model_get(kCharacterModels[t]);
+    if (t != kTeamNone && !grim::model_data(s.characters[t])) return character_model(kTeamNone);
+    return s.characters[t];
 }
 
 // Viewmodel of an item: the item's own model, else the staff (placeholder art).
@@ -410,7 +416,7 @@ i32 character_clip(const grim::Model& m, const EntityState& es, i32 current) {
 }
 
 void draw_character(EntityPresentation& p, const EntityState& es, f32 dt) {
-    const grim::ModelHandle h = character_model();
+    const grim::ModelHandle h = character_model(es.team);
     const grim::Model* m = grim::model_data(h);
     if (!m) return;
     const i32 clip = character_clip(*m, es, p.clip);
@@ -682,8 +688,10 @@ void view_shutdown() {
         if (first && s.viewmodels[i].handle.valid()) grim::model_release(s.viewmodels[i].handle);
     }
     s.viewmodel_count = 0;
-    if (s.character.valid()) grim::model_release(s.character);
-    s.character = {};
+    for (grim::ModelHandle& c : s.characters) {
+        if (c.valid()) grim::model_release(c);
+        c = {};
+    }
     s.vm_model = {};
     s.initialized = false;
 }

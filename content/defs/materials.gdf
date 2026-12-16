@@ -185,6 +185,70 @@ material "rune_glow1" {
     lightmap_scale  16
 }
 
+// ---------------------------------------------------------------------------
+// Ashford Keep set (MVP M7 temporary art, MVP_PLAN 4.6): cobbles, the keep's
+// walls, ledge trim, the site floor markers (8-unit luxels: hero areas), the
+// team banners at the spawns and the A / B plaques at the site entrances.
+// ---------------------------------------------------------------------------
+
+material "ak_cobble" {
+    albedo          "textures/ak_cobble"
+    surface         stone
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
+material "ak_wall" {
+    albedo          "textures/ak_wall"
+    surface         stone
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
+material "ak_trim" {
+    albedo          "textures/ak_trim"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_nexus_a" {
+    albedo          "textures/ak_nexus_a"
+    surface         stone
+    lightmap_scale  8
+}
+
+material "ak_nexus_b" {
+    albedo          "textures/ak_nexus_b"
+    surface         stone
+    lightmap_scale  8
+}
+
+material "ak_banner_cov" {
+    albedo          "textures/ak_banner_cov"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_banner_war" {
+    albedo          "textures/ak_banner_war"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_sign_a" {
+    albedo          "textures/ak_sign_a"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_sign_b" {
+    albedo          "textures/ak_sign_b"
+    surface         wood
+    lightmap_scale  16
+}
+
 // Water: a liquid volume; the surface is drawn from both sides with a warp.
 material "*water1" {
     albedo          "textures/water1"

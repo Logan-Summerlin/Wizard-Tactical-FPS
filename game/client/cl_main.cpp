@@ -472,6 +472,7 @@ void cl_shutdown() {
     if (!s.initialized) return;
     demo_shutdown();
     disconnect_all("quit");
+    music_shutdown();
     view_shutdown();
     freecam_shutdown();
     cl_defs_shutdown();
@@ -568,6 +569,7 @@ void cl_update(f64 dt) {
     if (s.net->has_server_player()) s.input.apply_forced_angles(s.net->server_player());
     sync_map_binding();
     menu_frame(cl_has_world());
+    if (!cl_has_world()) music_update(nullptr);
 }
 
 bool cl_has_world() { return grim::world_loaded() && cs().bound_map != nullptr; }
@@ -599,6 +601,7 @@ void cl_draw(i32 width, i32 height, f64 smoothed_ms) {
     grim::render_set_view(view);
     view_play_events(frame, view);
     view_draw_scene(frame, view, s.frame_dt);
+    music_update(&frame);
 
     grim::FixedString<160> status;
     if (from_demo) {

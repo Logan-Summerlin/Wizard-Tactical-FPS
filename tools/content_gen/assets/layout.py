@@ -57,6 +57,15 @@ PROPS = {
     "crate_top":   (0, 64, 64, 64),
 }
 
+# --------------------------------------------------------------------------
+# textures/models/barrier.png, 128 x 128 (the Arcane Barrier, MVP M8)
+# --------------------------------------------------------------------------
+BARRIER_SIZE = 128
+BARRIER = {
+    "barrier_face": (0, 0, 128, 64),   # front and back: violet glyph field
+    "barrier_edge": (0, 64, 128, 16),  # top and sides: bright rim
+}
+
 INSET_PX = 1.0   # keep UVs this far inside a rect so mips/bilinear never bleed
 
 

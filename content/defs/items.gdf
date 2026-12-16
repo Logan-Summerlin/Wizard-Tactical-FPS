@@ -46,6 +46,7 @@ item dagger {
         damage          25
         backstab_damage 90
         ward_pen        0.85
+        cast_sound      { sound "spells/dagger_swing"  audible 600 }
         hit_sound       "spells/bolt_impact"
     }
     // Stab: slow, heavy.
@@ -56,6 +57,7 @@ item dagger {
         damage          65
         backstab_damage 180
         ward_pen        0.85
+        cast_sound      { sound "spells/dagger_swing"  audible 600 }
         hit_sound       "spells/bolt_impact"
     }
 }
@@ -127,7 +129,7 @@ item hex_wand {
         first_cast      { idle_time 0.4  spread 0.20 }
         on_hit          [ decal scorch  fx bolt_impact ]
         cast_fx         hex_cast
-        cast_sound      { sound "spells/hex_cast"  audible 2000 }
+        cast_sound      { sound "spells/hex_cast"  audible 2000  far_layer "spells/hex_cast_far" }
         dlight          { color 0.55 0.85 0.35  radius 120  time 0.05 }
         tracer          { beam hex_bolt  segments 6  noise 2 }
     }
@@ -145,7 +147,7 @@ item hex_wand {
         ward_pen        0.47
         penetration     1
         spread          { stand 1.20  crouch 1.00  walk 2.00  run 4.50  air 12.0 }
-        cast_sound      { sound "spells/hex_cast"  audible 2000 }
+        cast_sound      { sound "spells/hex_cast"  audible 2000  far_layer "spells/hex_cast_far" }
         tracer          { beam hex_bolt  segments 6  noise 2 }
     }
 }
@@ -179,7 +181,7 @@ item warden_wand {
         first_cast      { idle_time 0.4  spread 0.0 }
         on_hit          [ decal scorch  fx bolt_impact ]
         cast_fx         arcane_cast
-        cast_sound      { sound "spells/warden_cast"  audible 1800 }
+        cast_sound      { sound "spells/warden_cast"  audible 1800  far_layer "spells/warden_cast_far" }
         dlight          { color 0.70 0.55 1.0  radius 110  time 0.05 }
         tracer          { beam arcane_bolt  segments 6  noise 1 }
     }
@@ -279,6 +281,7 @@ item thunder_rod {
         on_water        [ electrify radius 96 damage 15 ]
         cast_sound      { sound "spells/storm_cast"  audible 2600  far_layer "spells/storm_cast_far" }
         dlight          { color 0.55 0.65 1.0  radius 200  time 0.07 }
+        cast_fx         storm_cast
         tracer          { beam storm_bolt  segments 10  noise 8 }
     }
 }
@@ -317,7 +320,8 @@ item frostshard_staff {
         first_cast      { idle_time 0.3  spread 0.40 }
         drift           "drift/frost_v1"
         on_hit          [ status chill 0.5  fx frost_impact ]
-        cast_sound      { sound "spells/frost_cast"  audible 2200 }
+        cast_sound      { sound "spells/frost_cast"  audible 2200  far_layer "spells/frost_cast_far" }
+        cast_fx         frost_cast
         projectile_fx   { sprite frost_patch  scale 0.25 }
         dlight          { color 0.6 0.9 1.0  radius 90  time 0.04 }
     }
@@ -350,7 +354,7 @@ item hellfire_censer {
         headshot_mult   1.5
         ward_pen        0.50
         on_hit          [ status burn 3.0 ]
-        cast_sound      { sound "spells/censer_cast"  audible 2400 }
+        cast_sound      { sound "spells/censer_cast"  audible 2400  far_layer "spells/censer_cast_far" }
         cast_fx         censer_flames
         dlight          { color 1.0 0.5 0.15  radius 240  time 0.15 }
     }
@@ -383,7 +387,7 @@ item gale_staff {
         ward_pen        0.50
         knockback       260
         parts_fog       3.0
-        cast_sound      { sound "spells/gale_cast"  audible 2400 }
+        cast_sound      { sound "spells/gale_cast"  audible 2400  far_layer "spells/gale_cast_far" }
         cast_fx         gale_blast
     }
 }
@@ -418,7 +422,7 @@ item hunters_longbow {
         ward_pen        0.85
         spread          { stand 0.05  crouch 0.03  walk 1.20  run 4.00  air 10.0 }
         on_hit          [ fx bolt_impact ]
-        cast_sound      { sound "spells/bow_release"  audible 1800 }
+        cast_sound      { sound "spells/bow_release"  audible 1800  far_layer "spells/bow_release_far" }
     }
     alt_cast {
         action          zoom
@@ -457,7 +461,7 @@ item fireball_staff {
         splash          { radius 160  damage 55  falloff linear  self_damage_scale 0.45  knockback 300  self_knockback 400 }
         breaks          [ wood ]
         cast_fx         fire_cast
-        cast_sound      { sound "spells/fireball_cast"  audible 2400 }
+        cast_sound      { sound "spells/fireball_cast"  audible 2400  far_layer "spells/fireball_cast_far" }
         loop_sound      "spells/fireball_loop"
         impact_sound    "spells/fireball_explode"
         projectile_fx   { sprite fireball  scale 1.0  trail ember }
@@ -480,7 +484,7 @@ item fireball_staff {
         on_hit          [ status burn 3.0 ]
         splash          { radius 220  damage 70  falloff linear  self_damage_scale 0.45  knockback 380  self_knockback 460 }
         breaks          [ wood ]
-        cast_sound      { sound "spells/fireball_cast"  audible 3000 }
+        cast_sound      { sound "spells/fireball_cast"  audible 3000  far_layer "spells/fireball_cast_far" }
         loop_sound      "spells/fireball_loop"
         impact_sound    "spells/fireball_explode"
         projectile_fx   { sprite fireball  scale 1.6  trail ember }
@@ -628,6 +632,7 @@ item void_lance {
         spread_zoomed   { stand 0.0  crouch 0.0  walk 0.6  run 5.0  air 15.0 }
         on_hit          [ decal scorch  fx void_impact ]
         cast_sound      { sound "spells/void_cast"  audible 3000  far_layer "spells/void_cast_far" }
+        cast_fx         void_cast
         trail           { sprite beam_lightning  color 0.6 0.3 1.0  linger 2.0 }
         dlight          { color 0.6 0.3 1.0  radius 260  time 0.12 }
     }
@@ -663,6 +668,8 @@ item fog_scroll {
         field           { radius 144  duration 18  blocks_vision true  tag fog  fx fog_cloud }
         projectile_fx   { sprite glow_soft  scale 0.3  effect scroll_thrown }
         impact_fx       fog_burst
+        impact_sound    "spells/fog_burst"
+        cast_sound      { sound "spells/rune_throw"  audible 800 }
         parted_by       [ thunder_rune gale_staff ]
         parted_time     3.0
         extinguishes    [ fire ]
@@ -690,6 +697,8 @@ item sunburst_rune {
         blind           { max_duration 4.5  range 2048  min_dot -0.2  afterimage 1.0  muffle true }
         projectile_fx   { sprite glow_soft  scale 0.3  effect rune_thrown }
         impact_fx       sunburst_flash
+        impact_sound    "spells/sunburst_flash"
+        cast_sound      { sound "spells/rune_throw"  audible 800 }
         dlight          { color 1.0 0.95 0.8  radius 700  time 0.0 }
     }
 }
@@ -717,6 +726,8 @@ item dragonfire_flask {
         breaks          [ wood ]
         projectile_fx   { sprite glow_soft  scale 0.3  effect flask_thrown }
         impact_fx       flask_shatter
+        impact_sound    "spells/flask_shatter"
+        cast_sound      { sound "spells/rune_throw"  audible 800 }
         dlight          { color 1.0 0.5 0.15  radius 300  time 0.0 }
     }
 }
@@ -741,8 +752,10 @@ item thunder_rune {
         bounce          0.45
         explosion       { radius 350  damage 98  falloff linear  ward_pen 0.6  self_damage_scale 1.0 }
         parts_fog       3.0
-        projectile_fx   { sprite glow_soft  scale 0.3  effect rune_thrown }
+        projectile_fx   { sprite glow_soft  scale 0.3  effect storm_rune_thrown }
         impact_fx       thunder_blast
+        impact_sound    "spells/thunder_blast"
+        cast_sound      { sound "spells/rune_throw"  audible 800 }
         dlight          { color 0.7 0.8 1.0  radius 500  time 0.0 }
     }
 }

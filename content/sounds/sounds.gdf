@@ -9,55 +9,78 @@
 // audible   max audible distance in units; 0 = 2D/local sound (UI)
 // priority  higher = more important; voices with lower priority are stolen first
 
-sound "player/footstep_stone1"  { file "sounds/player/footstep_stone1.wav"  volume 0.90  loop false  audible 1100  class footstep  priority 8 }
-sound "player/footstep_stone2"  { file "sounds/player/footstep_stone2.wav"  volume 0.92  loop false  audible 1100  class footstep  priority 8 }
-sound "player/footstep_stone3"  { file "sounds/player/footstep_stone3.wav"  volume 0.93  loop false  audible 1100  class footstep  priority 8 }
-sound "player/footstep_stone4"  { file "sounds/player/footstep_stone4.wav"  volume 1.00  loop false  audible 1100  class footstep  priority 8 }
-sound "player/footstep_wood1"   { file "sounds/player/footstep_wood1.wav"  volume 0.88  loop false  audible 1100  class footstep  priority 8 }
-sound "player/footstep_wood2"   { file "sounds/player/footstep_wood2.wav"  volume 0.94  loop false  audible 1100  class footstep  priority 8 }
-sound "player/jump"             { file "sounds/player/jump.wav"  volume 0.51  loop false  audible 800  class footstep  priority 7 }
-sound "player/land"             { file "sounds/player/land.wav"  volume 0.94  loop false  audible 1100  class footstep  priority 8 }
-sound "player/land_hard"        { file "sounds/player/land_hard.wav"  volume 0.72  loop false  audible 1400  class footstep  priority 8 }
-sound "player/hurt"             { file "sounds/player/hurt.wav"  volume 1.00  loop false  audible 1200  class voice  priority 7 }
-sound "spells/fireball_cast"    { file "sounds/spells/fireball_cast.wav"  volume 0.68  loop false  audible 2400  class spell  priority 9 }
-sound "spells/fireball_loop"    { file "sounds/spells/fireball_loop.wav"  volume 0.62  loop true  audible 900  class spell  priority 6 }
-sound "spells/fireball_explode" { file "sounds/spells/fireball_explode.wav"  volume 0.67  loop false  audible 3000  class spell  priority 9 }
-sound "spells/storm_cast"       { file "sounds/spells/storm_cast.wav"  volume 0.69  loop false  audible 2600  class spell  priority 9 }
-sound "spells/storm_cast_far"   { file "sounds/spells/storm_cast_far.wav"  volume 0.40  loop false  audible 3000  class spell  priority 8 }
-sound "spells/bolt_impact"      { file "sounds/spells/bolt_impact.wav"  volume 0.92  loop false  audible 1500  class spell  priority 7 }
-sound "spells/dryfire"          { file "sounds/spells/dryfire.wav"  volume 1.00  loop false  audible 400  class spell  priority 5 }  // 22050 Hz
-sound "world/door_move"         { file "sounds/world/door_move.wav"  volume 0.55  loop true  audible 1500  class world  priority 4 }
-sound "world/door_stop"         { file "sounds/world/door_stop.wav"  volume 0.63  loop false  audible 1500  class world  priority 4 }  // 22050 Hz
-sound "world/plat_move"         { file "sounds/world/plat_move.wav"  volume 0.41  loop true  audible 1500  class world  priority 4 }
-sound "world/torch_loop"        { file "sounds/world/torch_loop.wav"  volume 0.27  loop true  audible 400  class world  priority 2 }  // 22050 Hz
-sound "world/wind_loop"         { file "sounds/world/wind_loop.wav"  volume 0.17  loop true  audible 2048  class world  priority 1 }  // 22050 Hz
-sound "world/water_splash"      { file "sounds/world/water_splash.wav"  volume 0.83  loop false  audible 1000  class world  priority 6 }
-sound "ui/click"                { file "sounds/ui/click.wav"  volume 1.00  loop false  audible 0  class ui  priority 10 }
-sound "ui/hitmarker"            { file "sounds/ui/hitmarker.wav"  volume 0.99  loop false  audible 0  class ui  priority 10 }
-sound "ui/headshot"             { file "sounds/ui/headshot.wav"  volume 1.00  loop false  audible 0  class ui  priority 10 }
-sound "ui/kill_confirm"         { file "sounds/ui/kill_confirm.wav"  volume 0.68  loop false  audible 0  class ui  priority 10 }
-sound "ui/ward_break"           { file "sounds/ui/ward_break.wav"  volume 0.92  loop false  audible 0  class ui  priority 10 }
-sound "ui/buy"                  { file "sounds/ui/buy.wav"  volume 0.53  loop false  audible 0  class ui  priority 10 }
-sound "ui/round_start"          { file "sounds/ui/round_start.wav"  volume 0.51  loop false  audible 0  class ui  priority 10 }
-sound "ui/round_win"            { file "sounds/ui/round_win.wav"  volume 0.63  loop false  audible 0  class ui  priority 10 }
-sound "ui/round_lose"           { file "sounds/ui/round_lose.wav"  volume 0.75  loop false  audible 0  class ui  priority 10 }
-sound "objective/planted"       { file "sounds/objective/planted.wav"  volume 0.94  loop false  audible 0  class ui  priority 10 }
-sound "objective/rift_pulse"    { file "sounds/objective/rift_pulse.wav"  volume 1.00  loop false  audible 1500  class world  priority 9 }
-sound "objective/sealed"        { file "sounds/objective/sealed.wav"  volume 0.76  loop false  audible 0  class ui  priority 10 }
-sound "objective/erupt"         { file "sounds/objective/erupt.wav"  volume 0.98  loop false  audible 4000  class world  priority 10 }
-sound "objective/seed_pickup"   { file "sounds/objective/seed_pickup.wav"  volume 0.53  loop false  audible 0  class ui  priority 10 }
-sound "world/item_pickup"       { file "sounds/world/item_pickup.wav"  volume 0.90  loop false  audible 800  class world  priority 6 }
-sound "player/spawn"            { file "sounds/player/spawn.wav"  volume 0.44  loop false  audible 900  class world  priority 6 }
-sound "spells/hex_cast"         { file "sounds/spells/hex_cast.wav"  volume 0.95  loop false  audible 2000  class spell  priority 9 }
-sound "spells/warden_cast"      { file "sounds/spells/warden_cast.wav"  volume 1.00  loop false  audible 1800  class spell  priority 9 }
-sound "spells/darts_cast"       { file "sounds/spells/darts_cast.wav"  volume 0.97  loop false  audible 2000  class spell  priority 9 }
-sound "spells/crossbow_cast"    { file "sounds/spells/crossbow_cast.wav"  volume 0.96  loop false  audible 400  class spell  priority 8 }
-sound "spells/frost_cast"       { file "sounds/spells/frost_cast.wav"  volume 0.91  loop false  audible 2200  class spell  priority 9 }
-sound "spells/censer_cast"      { file "sounds/spells/censer_cast.wav"  volume 0.78  loop false  audible 2400  class spell  priority 9 }
-sound "spells/gale_cast"        { file "sounds/spells/gale_cast.wav"  volume 0.82  loop false  audible 2400  class spell  priority 9 }
-sound "spells/bow_release"      { file "sounds/spells/bow_release.wav"  volume 1.00  loop false  audible 1800  class spell  priority 9 }
-sound "spells/lancet_cast"      { file "sounds/spells/lancet_cast.wav"  volume 0.95  loop false  audible 2000  class spell  priority 9 }
-sound "spells/lancet_cast_far"  { file "sounds/spells/lancet_cast_far.wav"  volume 0.49  loop false  audible 4000  class spell  priority 8 }
-sound "spells/chain_loop"       { file "sounds/spells/chain_loop.wav"  volume 0.51  loop true  audible 1500  class spell  priority 7 }
-sound "spells/void_cast"        { file "sounds/spells/void_cast.wav"  volume 0.76  loop false  audible 3000  class spell  priority 9 }
-sound "spells/void_cast_far"    { file "sounds/spells/void_cast_far.wav"  volume 0.53  loop false  audible 5000  class spell  priority 8 }
+sound "player/footstep_stone1"    { file "sounds/player/footstep_stone1.wav"  volume 0.90  loop false  audible 1100  class footstep  priority 8 }
+sound "player/footstep_stone2"    { file "sounds/player/footstep_stone2.wav"  volume 0.92  loop false  audible 1100  class footstep  priority 8 }
+sound "player/footstep_stone3"    { file "sounds/player/footstep_stone3.wav"  volume 0.93  loop false  audible 1100  class footstep  priority 8 }
+sound "player/footstep_stone4"    { file "sounds/player/footstep_stone4.wav"  volume 1.00  loop false  audible 1100  class footstep  priority 8 }
+sound "player/footstep_wood1"     { file "sounds/player/footstep_wood1.wav"  volume 0.88  loop false  audible 1100  class footstep  priority 8 }
+sound "player/footstep_wood2"     { file "sounds/player/footstep_wood2.wav"  volume 0.94  loop false  audible 1100  class footstep  priority 8 }
+sound "player/jump"               { file "sounds/player/jump.wav"  volume 0.51  loop false  audible 800  class footstep  priority 7 }
+sound "player/land"               { file "sounds/player/land.wav"  volume 0.94  loop false  audible 1100  class footstep  priority 8 }
+sound "player/land_hard"          { file "sounds/player/land_hard.wav"  volume 0.72  loop false  audible 1400  class footstep  priority 8 }
+sound "player/hurt"               { file "sounds/player/hurt.wav"  volume 1.00  loop false  audible 1200  class voice  priority 7 }
+sound "spells/fireball_cast"      { file "sounds/spells/fireball_cast.wav"  volume 0.68  loop false  audible 2400  class spell  priority 9 }
+sound "spells/fireball_loop"      { file "sounds/spells/fireball_loop.wav"  volume 0.62  loop true  audible 900  class spell  priority 6 }
+sound "spells/fireball_explode"   { file "sounds/spells/fireball_explode.wav"  volume 0.67  loop false  audible 3000  class spell  priority 9 }
+sound "spells/storm_cast"         { file "sounds/spells/storm_cast.wav"  volume 0.69  loop false  audible 2600  class spell  priority 9 }
+sound "spells/storm_cast_far"     { file "sounds/spells/storm_cast_far.wav"  volume 0.40  loop false  audible 3000  class spell  priority 8 }
+sound "spells/bolt_impact"        { file "sounds/spells/bolt_impact.wav"  volume 0.92  loop false  audible 1500  class spell  priority 7 }
+sound "spells/dryfire"            { file "sounds/spells/dryfire.wav"  volume 1.00  loop false  audible 400  class spell  priority 5 }  // 22050 Hz
+sound "world/door_move"           { file "sounds/world/door_move.wav"  volume 0.55  loop true  audible 1500  class world  priority 4 }
+sound "world/door_stop"           { file "sounds/world/door_stop.wav"  volume 0.63  loop false  audible 1500  class world  priority 4 }  // 22050 Hz
+sound "world/plat_move"           { file "sounds/world/plat_move.wav"  volume 0.41  loop true  audible 1500  class world  priority 4 }
+sound "world/torch_loop"          { file "sounds/world/torch_loop.wav"  volume 0.27  loop true  audible 400  class world  priority 2 }  // 22050 Hz
+sound "world/wind_loop"           { file "sounds/world/wind_loop.wav"  volume 0.17  loop true  audible 2048  class world  priority 1 }  // 22050 Hz
+sound "world/water_splash"        { file "sounds/world/water_splash.wav"  volume 0.83  loop false  audible 1000  class world  priority 6 }
+sound "ui/click"                  { file "sounds/ui/click.wav"  volume 1.00  loop false  audible 0  class ui  priority 10 }
+sound "ui/hitmarker"              { file "sounds/ui/hitmarker.wav"  volume 0.99  loop false  audible 0  class ui  priority 10 }
+sound "ui/headshot"               { file "sounds/ui/headshot.wav"  volume 1.00  loop false  audible 0  class ui  priority 10 }
+sound "ui/kill_confirm"           { file "sounds/ui/kill_confirm.wav"  volume 0.68  loop false  audible 0  class ui  priority 10 }
+sound "ui/ward_break"             { file "sounds/ui/ward_break.wav"  volume 0.92  loop false  audible 0  class ui  priority 10 }
+sound "ui/buy"                    { file "sounds/ui/buy.wav"  volume 0.53  loop false  audible 0  class ui  priority 10 }
+sound "ui/round_start"            { file "sounds/ui/round_start.wav"  volume 0.51  loop false  audible 0  class ui  priority 10 }
+sound "ui/round_win"              { file "sounds/ui/round_win.wav"  volume 0.63  loop false  audible 0  class ui  priority 10 }
+sound "ui/round_lose"             { file "sounds/ui/round_lose.wav"  volume 0.75  loop false  audible 0  class ui  priority 10 }
+sound "objective/planted"         { file "sounds/objective/planted.wav"  volume 0.94  loop false  audible 0  class ui  priority 10 }
+sound "objective/rift_pulse"      { file "sounds/objective/rift_pulse.wav"  volume 1.00  loop false  audible 4000  class world  priority 10 }
+sound "objective/sealed"          { file "sounds/objective/sealed.wav"  volume 0.76  loop false  audible 0  class ui  priority 10 }
+sound "objective/erupt"           { file "sounds/objective/erupt.wav"  volume 0.98  loop false  audible 4000  class world  priority 10 }
+sound "objective/seed_pickup"     { file "sounds/objective/seed_pickup.wav"  volume 0.53  loop false  audible 0  class ui  priority 10 }
+sound "world/item_pickup"         { file "sounds/world/item_pickup.wav"  volume 0.90  loop false  audible 800  class world  priority 6 }
+sound "player/spawn"              { file "sounds/player/spawn.wav"  volume 0.44  loop false  audible 900  class world  priority 6 }
+sound "spells/hex_cast"           { file "sounds/spells/hex_cast.wav"  volume 0.95  loop false  audible 2000  class spell  priority 9 }
+sound "spells/warden_cast"        { file "sounds/spells/warden_cast.wav"  volume 1.00  loop false  audible 1800  class spell  priority 9 }
+sound "spells/darts_cast"         { file "sounds/spells/darts_cast.wav"  volume 0.97  loop false  audible 2000  class spell  priority 9 }
+sound "spells/crossbow_cast"      { file "sounds/spells/crossbow_cast.wav"  volume 0.96  loop false  audible 400  class spell  priority 8 }
+sound "spells/frost_cast"         { file "sounds/spells/frost_cast.wav"  volume 0.91  loop false  audible 2200  class spell  priority 9 }
+sound "spells/censer_cast"        { file "sounds/spells/censer_cast.wav"  volume 0.78  loop false  audible 2400  class spell  priority 9 }
+sound "spells/gale_cast"          { file "sounds/spells/gale_cast.wav"  volume 0.82  loop false  audible 2400  class spell  priority 9 }
+sound "spells/bow_release"        { file "sounds/spells/bow_release.wav"  volume 1.00  loop false  audible 1800  class spell  priority 9 }
+sound "spells/lancet_cast"        { file "sounds/spells/lancet_cast.wav"  volume 0.95  loop false  audible 2000  class spell  priority 9 }
+sound "spells/lancet_cast_far"    { file "sounds/spells/lancet_cast_far.wav"  volume 0.49  loop false  audible 4000  class spell  priority 8 }
+sound "spells/chain_loop"         { file "sounds/spells/chain_loop.wav"  volume 0.51  loop true  audible 1500  class spell  priority 7 }
+sound "spells/void_cast"          { file "sounds/spells/void_cast.wav"  volume 0.76  loop false  audible 3000  class spell  priority 9 }
+sound "spells/void_cast_far"      { file "sounds/spells/void_cast_far.wav"  volume 0.53  loop false  audible 5000  class spell  priority 8 }
+sound "spells/hex_cast_far"       { file "sounds/spells/hex_cast_far.wav"  volume 0.38  loop false  audible 4000  class spell  priority 8 }  // 22050 Hz
+sound "spells/warden_cast_far"    { file "sounds/spells/warden_cast_far.wav"  volume 0.37  loop false  audible 4000  class spell  priority 8 }  // 22050 Hz
+sound "spells/frost_cast_far"     { file "sounds/spells/frost_cast_far.wav"  volume 0.35  loop false  audible 4000  class spell  priority 8 }  // 22050 Hz
+sound "spells/censer_cast_far"    { file "sounds/spells/censer_cast_far.wav"  volume 0.38  loop false  audible 4000  class spell  priority 8 }  // 22050 Hz
+sound "spells/gale_cast_far"      { file "sounds/spells/gale_cast_far.wav"  volume 0.38  loop false  audible 4000  class spell  priority 8 }  // 22050 Hz
+sound "spells/bow_release_far"    { file "sounds/spells/bow_release_far.wav"  volume 0.37  loop false  audible 3500  class spell  priority 8 }  // 22050 Hz
+sound "spells/fireball_cast_far"  { file "sounds/spells/fireball_cast_far.wav"  volume 0.43  loop false  audible 4500  class spell  priority 8 }  // 22050 Hz
+sound "spells/dagger_swing"       { file "sounds/spells/dagger_swing.wav"  volume 0.81  loop false  audible 600  class spell  priority 7 }
+sound "spells/rune_throw"         { file "sounds/spells/rune_throw.wav"  volume 0.76  loop false  audible 800  class spell  priority 7 }
+sound "spells/fog_burst"          { file "sounds/spells/fog_burst.wav"  volume 0.87  loop false  audible 1500  class spell  priority 8 }
+sound "spells/sunburst_flash"     { file "sounds/spells/sunburst_flash.wav"  volume 0.62  loop false  audible 2048  class spell  priority 9 }
+sound "spells/flask_shatter"      { file "sounds/spells/flask_shatter.wav"  volume 0.79  loop false  audible 1800  class spell  priority 9 }
+sound "spells/thunder_blast"      { file "sounds/spells/thunder_blast.wav"  volume 0.66  loop false  audible 3000  class spell  priority 9 }
+sound "objective/plant_chant"     { file "sounds/objective/plant_chant.wav"  volume 0.30  loop true  audible 0  class ui  priority 10 }  // 22050 Hz
+sound "objective/seal_chant"      { file "sounds/objective/seal_chant.wav"  volume 0.30  loop true  audible 0  class ui  priority 10 }  // 22050 Hz
+sound "spells/barrier_rise"       { file "sounds/spells/barrier_rise.wav"  volume 0.72  loop false  audible 2000  class spell  priority 9 }
+sound "spells/barrier_break"      { file "sounds/spells/barrier_break.wav"  volume 0.79  loop false  audible 2000  class spell  priority 9 }
+sound "spells/hex_mark_cast"      { file "sounds/spells/hex_mark_cast.wav"  volume 0.62  loop false  audible 2500  class spell  priority 9 }
+sound "spells/hex_mark_hit"       { file "sounds/spells/hex_mark_hit.wav"  volume 0.98  loop false  audible 1500  class spell  priority 8 }
+sound "minions/skeleton_rise"     { file "sounds/minions/skeleton_rise.wav"  volume 0.78  loop false  audible 2500  class world  priority 9 }
+sound "minions/skeleton_swing"    { file "sounds/minions/skeleton_swing.wav"  volume 0.93  loop false  audible 1200  class world  priority 8 }
+sound "minions/skeleton_collapse" { file "sounds/minions/skeleton_collapse.wav"  volume 0.88  loop false  audible 1500  class world  priority 8 }
+sound "spells/grave_bell_toll"    { file "sounds/spells/grave_bell_toll.wav"  volume 0.58  loop false  audible 3000  class spell  priority 9 }  // 22050 Hz
