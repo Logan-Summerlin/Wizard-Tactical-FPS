@@ -18,14 +18,19 @@ Balance (reported, and checked with --check-balance):
   skill      with --skill-matches N, N more matches of five Hard bots against
              five Easy bots: the Hard bots win >= 80% of the rounds
   utility    over the --difficulty matches, bots of that level throw each
-             utility (fog, sunburst, fire, thunder; "bots: NAME (LEVEL) throws
-             KIND") at least once per match on average (MVP_PLAN M6 exit);
-             Easy bots throw only fog, so the check needs normal or hard
+             utility (fog, sunburst, fire, thunder, grave_bell; "bots: NAME
+             (LEVEL) throws KIND") at least once per match on average (MVP_PLAN
+             M6 and M8 exits); Easy bots throw only fog, so the check needs
+             normal or hard
+  signature  with archetypes on (--archetypes 1, the default: the shipped
+             server.cfg), bots of that level raise the Barrier and throw the
+             Hex Mark ("bots: NAME (LEVEL) raises the barrier" / "throws the
+             hex_mark") at least once per match on average (MVP_PLAN M8)
 
 Usage:
   python3 tools/ci/bot_matches.py --build build/linux-gcc --base build/linux-gcc/base
       [--matches 20] [--map ashford_gb] [--difficulty normal] [--rounds 24]
-      [--skill-matches 4] [--seed 1000] [--demos 2] [--check-balance] [-j 4]
+      [--skill-matches 4] [--seed 1000] [--demos 2] [--archetypes 1] [--check-balance] [-j 4]
       [--json out.json] [--keep-logs DIR]
 
 Output: one line per finding, "match N: [check] message", then
@@ -56,8 +61,10 @@ RE_ROUND = re.compile(r"bots: round (\d+) won by (covenant|wardens): (\d+) easy,
 RE_OVER = re.compile(r"sunder: match over after (\d+) rounds: Covenant (\d+) - Wardens (\d+)")
 RE_STUCK = re.compile(r"bots: (.+) stuck for 10 s at")
 RE_ANOMALY = re.compile(r"bots: anomaly: (.+)")
-RE_THROW = re.compile(r"bots: .+ \((easy|normal|hard)\) throws (fog|sunburst|fire|thunder)")
-UTILITIES = ("fog", "sunburst", "fire", "thunder")
+RE_THROW = re.compile(r"bots: .+ \((easy|normal|hard)\) throws (fog|sunburst|fire|thunder|grave_bell)$")
+UTILITIES = ("fog", "sunburst", "fire", "thunder", "grave_bell")
+RE_SIGNATURE = re.compile(r"bots: .+ \((easy|normal|hard)\) (?:raises the|throws the) (barrier|hex_mark)$")
+SIGNATURES = ("barrier", "hex_mark")
 RE_VERIFY = re.compile(r"playdemo .*: (DETERMINISTIC|MISMATCH|incomplete demo)")
 
 
@@ -75,6 +82,8 @@ class Match:
     skill_wins: dict[str, int] = field(default_factory=lambda: {"easy": 0, "normal": 0, "hard": 0})
     throws: dict[str, dict[str, int]] = field(
         default_factory=lambda: {d: {u: 0 for u in UTILITIES} for d in DIFFICULTIES})
+    signatures: dict[str, dict[str, int]] = field(
+        default_factory=lambda: {d: {s: 0 for s in SIGNATURES} for d in DIFFICULTIES})
     findings: list[str] = field(default_factory=list)
     demo: str | None = None
     deterministic: bool | None = None
@@ -86,7 +95,7 @@ def ds_command(a: argparse.Namespace, m: Match, userdir: Path) -> list[str]:
     cmd = [ds, "-basedir", a.base, "-userdir", str(userdir), "-log", str(userdir / "server.log"),
            "-nonet", "-fast", "-matches", "1",
            "-ticks", str(ticks), "+sv_seed", str(m.seed), "+mp_mode", "sunder",
-           "+mp_maxrounds", str(a.rounds), "+map", a.map]
+           "+mp_maxrounds", str(a.rounds), "+mp_archetypes", str(a.archetypes), "+map", a.map]
     if m.kind == "skill":
         # Five Hard bots and five Easy bots; they keep their skill when the sides swap.
         for i in range(5):
@@ -106,8 +115,10 @@ def parse(m: Match, text: str) -> None:
             for skill, n in zip(("easy", "normal", "hard"), (r.group(3), r.group(4), r.group(5))):
                 if int(n) >= 3:
                     m.skill_wins[skill] += 1
-        elif r := RE_THROW.search(line):
+        elif r := RE_THROW.search(line.rstrip()):
             m.throws[r.group(1)][r.group(2)] += 1
+        elif r := RE_SIGNATURE.search(line.rstrip()):
+            m.signatures[r.group(1)][r.group(2)] += 1
         elif r := RE_OVER.search(line):
             m.ended = True
             m.rounds = int(r.group(1))
@@ -181,6 +192,13 @@ def balance(a: argparse.Namespace, matches: list[Match]) -> tuple[dict, list[str
                 if n < 1.0:
                     findings.append(f"balance: [utility] {a.difficulty} bots threw {u} {n:.2f} times per match "
                                     f"(>= 1 expected)")
+        if a.archetypes:
+            sig = {s: round(sum(m.signatures[a.difficulty][s] for m in normal) / len(normal), 2) for s in SIGNATURES}
+            result["signatures_per_match"] = sig
+            for s, n in sig.items():
+                if a.check_balance and n < 1.0:
+                    findings.append(f"balance: [signature] {a.difficulty} bots cast {s} {n:.2f} times per match "
+                                    f"(>= 1 expected)")
     skill = [m for m in matches if m.kind == "skill"]
     if skill:
         hard = sum(m.skill_wins["hard"] for m in skill)
@@ -206,6 +224,8 @@ def main() -> int:
     ap.add_argument("--demos", type=int, default=0, help="record and verify the first N matches")
     ap.add_argument("--max-minutes", type=float, default=90.0, help="game time a match may take")
     ap.add_argument("--timeout", type=float, default=600.0, help="wall-clock seconds per server process")
+    ap.add_argument("--archetypes", type=int, choices=(0, 1), default=1,
+                    help="mp_archetypes (1: passives and signatures, as server.cfg; 0: the Classic rule set)")
     ap.add_argument("--check-balance", action="store_true", help="fail on the side and skill balance checks")
     ap.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--json")
@@ -236,6 +256,8 @@ def main() -> int:
         summary += f"; hard beat easy in {bal['hard_percent']}% of rounds"
     if "throws_per_match" in bal:
         summary += "; throws per match " + " ".join(f"{u} {n:g}" for u, n in bal["throws_per_match"].items())
+    if "signatures_per_match" in bal:
+        summary += "; signatures per match " + " ".join(f"{s} {n:g}" for s, n in bal["signatures_per_match"].items())
     if a.demos:
         summary += f"; {sum(1 for m in matches if m.deterministic)} of {a.demos} demo(s) deterministic"
     ok = not findings
@@ -246,7 +268,8 @@ def main() -> int:
             "findings": findings, "balance": bal,
             "matches": [{"index": m.index, "seed": m.seed, "kind": m.kind, "rc": m.rc, "ended": m.ended,
                          "rounds": m.rounds, "score": m.score, "side_wins": m.side_wins,
-                         "skill_wins": m.skill_wins, "throws": m.throws, "seconds": round(m.seconds, 1),
+                         "skill_wins": m.skill_wins, "throws": m.throws, "signatures": m.signatures,
+                         "seconds": round(m.seconds, 1),
                          "deterministic": m.deterministic, "findings": m.findings} for m in matches],
         }, indent=2) + "\n", encoding="utf-8")
     return 0 if ok else 1

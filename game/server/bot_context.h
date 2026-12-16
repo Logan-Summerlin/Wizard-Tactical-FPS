@@ -12,7 +12,7 @@ namespace game {
 class SpellTable;
 
 // What a utility is for the bots' rules (bot_utility.h utility_kind: from its definition).
-enum class UtilityKind : u8 { None = 0, Fog, Flash, Fire, Blast, Count };
+enum class UtilityKind : u8 { None = 0, Fog, Flash, Fire, Blast, Summon, Count };
 
 // What a bot does this tick.
 struct BotOutput {
@@ -77,6 +77,8 @@ struct BotRunStats {
     u32 buys = 0;
     u32 plants_started = 0;
     u32 seals_started = 0;
+    u32 barriers = 0;   // Arcane Barriers raised (M8)
+    u32 hex_marks = 0;  // Hex Marks thrown (M8)
 };
 
 // Read-only view a brain thinks with.

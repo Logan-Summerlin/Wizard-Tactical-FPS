@@ -37,8 +37,9 @@ constexpr f32 kHoldRadius = 500.0f;          // an enemy this close to the site 
 constexpr f32 kFogOnGoal = 600.0f;           // an enemy fog cloud this close to the bot's goal is in the way
 constexpr f32 kBlastSafe = 450.0f;           // Thunder only beyond the thrower's own blast
 constexpr f32 kBlastMax = 1400.0f;
+constexpr f32 kSummonMin = 400.0f;  // a Grave Bell lands this far ahead at least
 
-const char* const kKindNames[] = {"none", "fog", "sunburst", "fire", "thunder"};
+const char* const kKindNames[] = {"none", "fog", "sunburst", "fire", "thunder", "grave_bell"};
 static_assert(sizeof(kKindNames) / sizeof(kKindNames[0]) == static_cast<u32>(UtilityKind::Count), "kind names");
 
 // The map's brushes for the throw solver (thrown items in flight ignore no character, but a plan
@@ -184,6 +185,31 @@ bool choose_fog(const BotContext& ctx, const Thrower& t, BotThrowRequest* out) {
     return false;
 }
 
+// Grave Bell: on the target site as the Covenant's execute starts (the Skeletons rise there and walk
+// on along the throw, toward the Wardens' entry), on the Rift for a Warden retake.
+bool choose_summon(const BotContext& ctx, const Thrower& t, BotThrowRequest* out) {
+    const PlayerComponent& p = t.p;
+    const GameWorld& w = ctx.world;
+    const SunderState& s = w.sunder();
+    Vec3 at;
+    if (p.team == kTeamCovenant && (t.goal == BotGoal::Execute || t.goal == BotGoal::Plant) &&
+        s.phase == MatchPhase::Live && w.tick() >= ctx.plan.execute_tick &&
+        w.tick() - ctx.plan.execute_tick < kExecuteWindowTicks) {
+        const BotSite* site = ctx.ann.site(ctx.plan.site);
+        if (!site) return false;
+        at = site->center;
+    } else if (p.team == kTeamWardens && s.phase == MatchPhase::RiftPlanted && t.goal == BotGoal::Retake) {
+        const EntityCore* rift = w.entity(s.seed);
+        if (!rift) return false;
+        at = rift->origin;
+    } else {
+        return false;
+    }
+    const f32 dist = grim::length(at - p.pm.origin);
+    if (dist < kSummonMin || dist > kSiteReach) return false;
+    return request(ctx, t, UtilityKind::Summon, at, 250.0f, out);
+}
+
 // Sunburst: an enemy the team knows about, out of sight behind cover, on the way in.
 bool choose_flash(const BotContext& ctx, const Thrower& t, BotThrowRequest* out) {
     const PlayerComponent& p = t.p;
@@ -285,6 +311,7 @@ bool choose_blast(const BotContext& ctx, const Thrower& t, BotThrowRequest* out)
 UtilityKind utility_kind(const CastDef& cd) {
     if (cd.delivery != CastDelivery::Thrown) return UtilityKind::None;
     const ThrownDef& t = cd.thrown;
+    if (t.summon.enabled) return UtilityKind::Summon;
     if (t.field.enabled && t.field.blocks_vision) return UtilityKind::Fog;
     if (t.blind.enabled) return UtilityKind::Flash;
     if (t.field.enabled && (t.field.tag & kFieldTagFire)) return UtilityKind::Fire;
@@ -342,7 +369,7 @@ bool bot_choose_throw(const BotContext& ctx, const PlayerComponent& p, BotDiffic
     if (status_active(p.status_end_tick, kStatusBlind, ctx.world.tick())) return false;
     const Thrower t{p, ctx.defs.skill(difficulty), goal, goal_pos};
     return choose_fire(ctx, t, out) || choose_blast(ctx, t, out) || choose_fog(ctx, t, out) ||
-           choose_flash(ctx, t, out);
+           choose_summon(ctx, t, out) || choose_flash(ctx, t, out);
 }
 
 // ---- The throw ---------------------------------------------------------------------------------

@@ -22,6 +22,8 @@
 
 #include "engine/bsp/bsp_map.h"
 #include "game/server/bot_director.h"
+#include "game/server/sv_archetypes.h"
+#include "game/server/sv_minions.h"
 #include "game/server/sv_sunder.h"
 #include "test_support.h"
 #include "tools/grimc/navmesh_bake.h"
@@ -119,8 +121,13 @@ struct BotSim {
     game::BotDirector director;
     u32 stuck_reports = 0;
 
-    explicit BotSim(const game::SunderRules& rules = short_rules(), bool dummy = true, u64 seed = 7) {
+    // `archetypes`: GameRules::archetypes (mp_archetypes), with the limit of 2 per team.
+    explicit BotSim(const game::SunderRules& rules = short_rules(), bool dummy = true, u64 seed = 7,
+                    bool archetypes = false) {
         game::sv_sunder_init();
+        game::sv_archetypes_init();  // as sv_init: idle while the rules have archetypes off
+        game::sv_archetypes_set_definitions_override(grim_test::read_source_text("content/defs/archetypes.gdf"));
+        game::sv_minions_init();
         REQUIRE(items.load_gdf(item_text, "items.gdf").ok());
         game::sv_spells_set_definitions_override(item_text);
         REQUIRE(defs.load(grim_test::read_source_text("content/defs/bots.gdf"), "bots.gdf", items).ok());
@@ -129,6 +136,7 @@ struct BotSim {
         cfg.rules.mode = static_cast<u32>(game::GameMode::Sunder);
         cfg.rules.respawn_time = -1.0f;
         cfg.rules.sunder = rules;
+        cfg.rules.archetypes = archetypes ? 1u : 0u;
         cfg.rng_seed = seed;
         w = stest::make_world(build_map(dummy), cfg, "bots_test");
         REQUIRE(w->nav().loaded());
@@ -137,6 +145,9 @@ struct BotSim {
     ~BotSim() {
         w.reset();
         game::sv_spells_set_definitions_override({});
+        game::sv_minions_shutdown();
+        game::sv_archetypes_set_definitions_override({});
+        game::sv_archetypes_shutdown();
         game::sv_sunder_shutdown();
     }
     BotSim(const BotSim&) = delete;

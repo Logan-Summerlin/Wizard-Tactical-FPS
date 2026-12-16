@@ -26,7 +26,7 @@ skill normal {
     overshoot   0.2
     head_chance 0.3
     stop_chance 0.5
-    utility     [ fog_scroll sunburst_rune dragonfire_flask thunder_rune ]
+    utility     [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell ]
 }
 skill hard {
     reaction    0.20
@@ -35,20 +35,20 @@ skill hard {
     overshoot   0.1
     head_chance 0.7
     stop_chance 1
-    utility     [ fog_scroll sunburst_rune dragonfire_flask thunder_rune ]
+    utility     [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell ]
 }
 names [ Ash Briar Cinder Dusk Ember Flint Gale Hollow Iris Jinx Kestrel Lark Moss Nettle Onyx Pike ]
 buy covenant {
     primary [ stormcaller_staff fireball_staff hunters_longbow frostshard_staff hellfire_censer ]
     force   [ frostshard_staff hellfire_censer thunder_rod ]
     armour  [ ward_hood ward ]
-    utility [ fog_scroll sunburst_rune thunder_rune dragonfire_flask ]
+    utility [ fog_scroll sunburst_rune thunder_rune dragonfire_flask grave_bell ]
 }
 buy wardens {
     primary [ arcane_lancet fireball_staff hunters_longbow frostshard_staff gale_staff ]
     force   [ frostshard_staff gale_staff thunder_rod ]
     armour  [ ward_hood ward ]
-    utility [ fog_scroll sunburst_rune dragonfire_flask thunder_rune ]
+    utility [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell ]
     sigil   [ sealing_sigil ]
 }
 )GDF";

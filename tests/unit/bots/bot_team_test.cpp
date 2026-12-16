@@ -110,3 +110,26 @@ TEST_CASE("bot team: a human Warden counts as a holder of the site nearest to th
     const char s2 = p.hold_site[b2];
     CHECK(((s1 == 'B' && s2 == 'M') || (s1 == 'M' && s2 == 'B')));
 }
+
+TEST_CASE("bot team: enemies between the sites make the Wardens rotate to the nearer one only") {
+    // Regression: an enemy within the rotate radius of both sites counted for both, and the
+    // rotation flipped between them at every update.
+    BotSim sim;
+    const i32 c1 = sim.w->add_player("c1", kTeamCovenant, false);
+    const i32 c2 = sim.w->add_player("c2", kTeamCovenant, false);
+    REQUIRE(c1 >= 0);
+    REQUIRE(c2 >= 0);
+    sim.add("w1", kTeamWardens);
+    sim.add("w2", kTeamWardens);
+    REQUIRE(sim.until(MatchPhase::Live, 64 * 30));
+    // Both closer to A (y +500) than to B (y -500), within 1,000 u of each.
+    stest::place(*sim.w, static_cast<u32>(c1), Vec3(800.0f, 120.0f, 40.0f));
+    stest::place(*sim.w, static_cast<u32>(c2), Vec3(760.0f, 60.0f, 40.0f));
+    bool to_b = false;
+    for (u32 t = 0; t < 32; ++t) {
+        sim.step();
+        to_b = to_b || sim.director.plan(kTeamWardens).rotate_to == 'B';
+    }
+    CHECK(sim.director.plan(kTeamWardens).rotate_to == 'A');
+    CHECK_FALSE(to_b);
+}

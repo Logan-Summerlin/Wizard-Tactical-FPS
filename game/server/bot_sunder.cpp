@@ -33,6 +33,7 @@ constexpr f32 kSettleSeconds = 0.35f;  // aim error halves about this often
 constexpr f32 kTick = static_cast<f32>(grim::kTickSeconds);
 constexpr u32 kThrowCheckTicks = 16;   // the utility rules are looked at this often
 constexpr u32 kThrowAgainTicks = 128;  // after a throw starts (thrown or given up), the next one waits
+constexpr u32 kPickCheckTicks = 32;    // an archetype pick is looked at this often while picks are open
 constexpr u8 kBuySteps = 7;            // primary, armour, sigil, then up to four utilities
 
 const char* const kGoalNames[] = {"idle", "buy",    "stage",  "execute", "plant", "guard", "pickup",
@@ -173,6 +174,7 @@ BotOutput SunderBot::think(const BotContext& ctx, u32 slot) {
         buy_step_ = 0;
         have_path_ = false;
         target_ = -1;
+        hex_target_ = -1;
         hold_slot_ = static_cast<u8>(grim::rng_stream(seed_, round_, 1).next_below(4));
     }
     if (p.spawn_tick == w.tick() || p.forced_angles_seq != 0) {
@@ -191,15 +193,20 @@ BotOutput SunderBot::think(const BotContext& ctx, u32 slot) {
         next_decide_tick_ = w.tick() + kDecideTicks;
         decide(ctx, p, slot);
     }
-    if ((p.mode_flags & kModeCanBuy) != 0) buy(ctx, p, slot, &out);
+    pick_archetype(ctx, p, slot, &out);
+    if ((p.mode_flags & kModeCanBuy) != 0 && out.action == PlayerAction::None) buy(ctx, p, slot, &out);
     choose_target(ctx, p);
     const bool fighting = target_ >= 0 && !avoids_fight(w, p);
-    if (fighting) thrower_.cancel();
-    const bool throwing = !fighting && throw_utility(ctx, p, &out);
+    if (fighting) {
+        thrower_.cancel();
+        barrier_.cancel();
+    }
+    const bool raising = !fighting && raise_barrier(ctx, p, &out);
+    const bool throwing = !fighting && !raising && throw_utility(ctx, p, &out);
     if (fighting) {
         fight(ctx, p, slot, &out);
-    } else if (throwing) {
-        track_stuck(w, p, false, &out);  // standing still to throw
+    } else if (throwing || raising) {
+        track_stuck(w, p, false, &out);  // standing still to throw or raise the Barrier
     } else {
         move(ctx, p, &out);
         if (goal_ == BotGoal::Plant || goal_ == BotGoal::Seal) channel(ctx, p, &out);
@@ -422,6 +429,59 @@ bool SunderBot::throw_utility(const BotContext& ctx, const PlayerComponent& p, B
                        utility_kind_name(thrower_.last_kind()));
     }
     return throwing;
+}
+
+// ---- Archetypes and signatures -----------------------------------------------------------------------
+
+// While picks are open: the archetype the bot's role calls for (bot_signature.h), a few ticks apart.
+void SunderBot::pick_archetype(const BotContext& ctx, const PlayerComponent& p, u32 slot, BotOutput* out) {
+    const GameWorld& w = ctx.world;
+    if (w.tick() < next_pick_tick_) return;
+    next_pick_tick_ = w.tick() + kPickCheckTicks;
+    const u16 arg = bot_archetype_pick(ctx, p, slot);
+    if (arg == 0) return;
+    out->action = PlayerAction::Archetype;
+    out->action_arg = arg;
+}
+
+// Starts a Barrier when the rules call for one and runs its cast. True while casting (the bot
+// stands still, the view on the floor point).
+bool SunderBot::raise_barrier(const BotContext& ctx, const PlayerComponent& p, BotOutput* out) {
+    const GameWorld& w = ctx.world;
+    if (!barrier_.active() && !thrower_.active() && w.tick() >= next_barrier_tick_ && goal_ != BotGoal::Plant &&
+        goal_ != BotGoal::Seal) {
+        next_barrier_tick_ = w.tick() + kThrowCheckTicks;
+        Vec3 at;
+        if (bot_choose_barrier(ctx, p, goal_, goal_pos_, &at)) {
+            barrier_.start(at, w.tick());
+            next_barrier_tick_ = w.tick() + kThrowAgainTicks;
+        }
+    }
+    const bool raising = barrier_.run(ctx, p, yaw_, pitch_, &want_yaw_, &want_pitch_, out);
+    if (barrier_.released()) {
+        ++stats_.barriers;
+        grim::log_info("bots: %s (%s) raises the barrier", p.name.c_str(), bot_difficulty_name(difficulty_));
+    }
+    return raising;
+}
+
+// The Hex Mark on the enemy the bot has just started fighting: one press once the view is on it
+// (the bolt flies at the press), released the next tick. True on the press.
+bool SunderBot::hex_mark(const BotContext& ctx, const PlayerComponent& p, BotOutput* out) {
+    const GameWorld& w = ctx.world;
+    if (spell_held_) {
+        spell_held_ = false;
+        return false;
+    }
+    const PlayerComponent* q = w.player(static_cast<u32>(target_));
+    if (!q || hex_target_ == target_ || !bot_hex_mark_wanted(ctx, p, static_cast<u32>(target_))) return false;
+    if (!on_target(w, p, *q)) return false;
+    out->cmd.buttons |= kButtonSpell;
+    spell_held_ = true;
+    hex_target_ = target_;
+    ++stats_.hex_marks;
+    grim::log_info("bots: %s (%s) throws the hex_mark", p.name.c_str(), bot_difficulty_name(difficulty_));
+    return true;
 }
 
 // ---- Buying --------------------------------------------------------------------------------------
@@ -787,6 +847,7 @@ void SunderBot::fight(const BotContext& ctx, const PlayerComponent& p, u32 slot,
     }
     step_aside(ctx, p, out);  // a teammate behind still gets past a fighting bot
     track_stuck(w, p, false, out);
+    if (hex_mark(ctx, p, out)) return;
     cast(ctx, p, out);
 }
 
@@ -825,11 +886,8 @@ void SunderBot::cast(const BotContext& ctx, const PlayerComponent& p, BotOutput*
         attack_held_ = false;
         return;
     }
-    const Vec3 eye = bot_eye(p);
-    const f32 dist = grim::length(q->pm.origin - eye);
-    const f32 tolerance = grim::det_atan2(18.0f, dist < 1.0f ? 1.0f : dist) * kRad2Deg + 0.75f;
-    const f32 off = std::fabs(wrap180(yaw_between(eye, q->pm.origin) - yaw_));
-    const bool on_target = w.tick() >= ready_tick_ && off < tolerance + std::fabs(err_yaw_) * 0.5f;
+    const f32 dist = grim::length(q->pm.origin - bot_eye(p));
+    const bool aimed = on_target(w, p, *q);
     if (def->delivery == CastDelivery::Melee && dist > def->range + 32.0f) {
         attack_held_ = false;
         return;
@@ -842,7 +900,7 @@ void SunderBot::cast(const BotContext& ctx, const PlayerComponent& p, BotOutput*
             attack_start_tick_ = w.tick();
         }
         const bool drawn = static_cast<f32>(w.tick() - attack_start_tick_) * kTick >= need;
-        if (drawn && on_target) {
+        if (drawn && aimed) {
             attack_held_ = false;
             ++stats_.casts;
             return;  // released: the cast happens on release
@@ -850,7 +908,7 @@ void SunderBot::cast(const BotContext& ctx, const PlayerComponent& p, BotOutput*
         out->cmd.buttons |= kButtonCast;
         return;
     }
-    if (!on_target) {
+    if (!aimed) {
         attack_held_ = false;
         return;
     }
@@ -861,6 +919,15 @@ void SunderBot::cast(const BotContext& ctx, const PlayerComponent& p, BotOutput*
     } else {
         attack_held_ = false;  // release so the next tick presses again
     }
+}
+
+// The reaction time has passed and the view is on `q` (within its size at that distance).
+bool SunderBot::on_target(const GameWorld& w, const PlayerComponent& p, const PlayerComponent& q) const {
+    const Vec3 eye = bot_eye(p);
+    const f32 dist = grim::length(q.pm.origin - eye);
+    const f32 tolerance = grim::det_atan2(18.0f, dist < 1.0f ? 1.0f : dist) * kRad2Deg + 0.75f;
+    const f32 off = std::fabs(wrap180(yaw_between(eye, q.pm.origin) - yaw_));
+    return w.tick() >= ready_tick_ && off < tolerance + std::fabs(err_yaw_) * 0.5f;
 }
 
 // Holds the best item that can cast: primary, wand, then melee. Recharges

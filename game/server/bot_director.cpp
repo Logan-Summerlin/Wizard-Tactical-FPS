@@ -28,6 +28,13 @@ Vec3 view_dir(const PlayerComponent& p) {
     return Vec3(grim::det_cos(yaw) * c, grim::det_sin(yaw) * c, -grim::det_sin(pitch));
 }
 
+// Whether `q` is Marked by a player of `team` (Hex Mark, archetypes.md 3).
+bool marked_for(const GameWorld& w, const PlayerComponent& q, u8 team) {
+    if (!status_active(q.status_end_tick, kStatusMarked, w.tick())) return false;
+    const EntityCore* by = w.entity(q.marked_by);
+    return by && by->team == team;
+}
+
 u32 team_gold(const GameWorld& w, u8 team, u32* members) {
     u32 sum = 0;
     *members = 0;
@@ -230,6 +237,12 @@ void BotDirector::update_sight(const GameWorld& w, u32 slot) {
             e.pos = bot_feet(*q);
             e.tick = w.tick();
             e.seen = true;
+        } else if (enemy && marked_for(w, *q, me->team)) {
+            // The team sees a Marked enemy through walls (Hex Mark, archetypes.md 3): a report, not a sighting.
+            EnemyInfo& e = know.enemy[o];
+            e.pos = bot_feet(*q);
+            e.tick = w.tick();
+            e.seen = false;
         }
     }
 }
@@ -264,7 +277,7 @@ void BotDirector::hear(const GameWorld& w) {
     }
 }
 
-// Wardens rotate to a site where the team knows of two or more enemies.
+// Wardens rotate to a site where the team knows of two or more enemies (nearest to it).
 void BotDirector::update_rotation(const GameWorld& w) {
     TeamPlan& p = plans_[kTeamWardens];
     if (!ann_.ready() || w.sunder().phase != MatchPhase::Live) return;
@@ -277,7 +290,8 @@ void BotDirector::update_rotation(const GameWorld& w) {
             const EnemyInfo& e = k.enemy[o];
             if (!q || !q->alive || q->team != kTeamCovenant || e.tick == 0 || w.tick() - e.tick > kRotateMemory)
                 continue;
-            if (grim::length2d(e.pos - site.center) < kRotateRadius) ++near;
+            // Each enemy counts for its nearest site only: one between the sites must not flip the rotation.
+            if (grim::length2d(e.pos - site.center) < kRotateRadius && &ann_.nearest_site(e.pos) == &site) ++near;
         }
         if (near >= 2 && p.rotate_to != site.letter) {
             p.rotate_to = site.letter;
