@@ -2,8 +2,7 @@
 
 Thank you for playing. This is an early, offline playtest build of
 SPELLSTRIKE, a tactical shooter where the guns are spells. Everything you see
-is unfinished: the map and effects are temporary art, and there is no main
-menu yet. What we want to learn is whether the core loop is fun, and what
+is unfinished: the map and effects are temporary art. What we want to learn is whether the core loop is fun, and what
 breaks.
 
 ## 1. Start the game
@@ -29,14 +28,22 @@ cd SPELLSTRIKE
 ./spellstrike
 ```
 
-The game starts straight into a **Sunder** match on the gray-box Ashford map
-with nine bots that wander around (four on the Covenant team with you, five
-on the Wardens). They do not fight back or play the objective yet: this build
-is about the rules, the economy, the twelve items and whether everything runs.
-Later builds add the main menu and bots that play.
+The game opens the **main menu**. The first start uses a borderless window
+at your desktop resolution and the Medium graphics preset; change them in
+**Settings**. **Play Offline** chooses your side (or Auto), the bots'
+difficulty and the match length (Short: first to 9 of 16 rounds; Full: first
+to 13 of 24), then **Start** loads a **Sunder** match on the gray-box Ashford
+map with nine bots, so both teams have five players. The bots wander around:
+they do not fight back or play the objective yet, so this build is about the
+rules, the economy, the items and whether everything runs.
+
+**Esc** opens the pause menu (the match waits while it is open): Resume,
+Settings, Controls or Leave match, which brings you back to the main menu.
+When the match ends, a table shows the winner and everyone's kills, deaths,
+assists and MVPs; **Back to menu** returns to the main menu.
 
 **Sunder in one paragraph.** Two teams of five play up to 24 rounds; the first
-to 13 wins (at 12-12, overtime). Each round starts with 15 s of freeze time in
+to 13 wins (at 12-12, overtime; a short match: 16 rounds, first to 9). Each round starts with 15 s of freeze time in
 which you can buy (press **B**) but not move. The **Covenant** attack: one of
 them carries the **Rift Seed** and plants it at a Nexus (hold **E** inside the
 marked area); 40 s later it erupts and the Covenant win the round. The
@@ -45,9 +52,10 @@ time run out, or by **Sealing** the planted Rift (hold **E** on it; past the
 halfway mark the progress is kept if you are interrupted, and a Sealing Sigil
 makes it faster). You earn gold for winning, losing, kills, planting and
 Sealing; what you buy you keep while you survive. After round 12 the teams
-swap sides. Dead players watch a living teammate (left mouse switches).
+swap sides (after round 8 in a short match). Dead players watch a living
+teammate (left mouse switches).
 
-To quit, open the console with the key under Esc (`` ` ``) and type `quit`.
+To quit, choose **Quit** in the main menu.
 
 ## 2. Controls
 
@@ -68,11 +76,16 @@ To quit, open the console with the key under Esc (`` ` ``) and type `quit`.
 | Q | last item |
 | Mouse wheel | previous / next item |
 | Tab (hold) | scoreboard (kills, deaths, assists, gold, MVPs) |
+| Esc | pause menu (in a match), back (in a menu) |
 | `` ` `` (the key under Esc) | console |
 | F12 | screenshot |
 
-Mouse sensitivity: open the console and type `sensitivity 2.5` (any number).
-Your settings are saved when you quit.
+Every key can be changed in **Settings > Keys** (Enter, then the new key;
+Backspace clears). **Settings** also has the video options (preset, window
+mode, resolution, field of view, brightness), the volumes, the mouse
+(sensitivity, invert, raw input), the crosshair (with a preview) and the HUD
+scale. Your settings are saved when you leave the settings and when you quit.
+The menus work with the arrow keys, Enter and Esc or with the mouse.
 
 ## 3. Useful console commands
 
@@ -89,14 +102,13 @@ Your settings are saved when you quit.
 
 ## 4. Known issues
 
-* No main menu and no settings screen yet: the game starts straight into a
-  Sunder match with wandering bots.
 * Bots wander: they do not fight, buy, plant or Seal. A round the Covenant do
   not win by planting goes to the Wardens when the time runs out, so if
   nobody plants the match ends 12-12 in overtime after overtime.
 * Scrolls, runes and other utilities, the archetypes and the Grave Bell are
   not in this build: the buy menu lists the utilities as "not yet".
-* Esc, Y and U (chat) are bound but do nothing yet.
+* Y and U (chat) are bound but do nothing yet.
+* Archetypes are shown in Play Offline but are not in this build.
 * Temporary art and sounds everywhere; several items share the staff's
   animations.
 * Linux: if the game says `libOpenGL.so.0` is missing (some minimal

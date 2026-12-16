@@ -49,5 +49,9 @@ bool preset_from_name(std::string_view name, GraphicsPreset* out);
 const char* preset_name(GraphicsPreset preset);
 // Applies a preset's table now (what changing r_preset does).
 void preset_apply(GraphicsPreset preset);
+// The preset whose table the registered cvars match now (a settings menu
+// shows it; r_preset itself is not archived); false when they match none
+// (individual values were changed).
+bool preset_matching(GraphicsPreset* out);
 
 }  // namespace grim

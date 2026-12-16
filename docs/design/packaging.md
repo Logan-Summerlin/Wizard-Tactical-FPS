@@ -8,13 +8,13 @@ the runtime decision is [ADR-0020](../adr/ADR-0020-static-runtime-release-packag
 | Part | Where |
 |---|---|
 | Packager | `tools/package.py` |
-| Package templates | `tools/package/playtest.cfg`, `tools/package/PLAYTEST.md` |
+| Package template | `tools/package/PLAYTEST.md` |
 | Icon generator, icon, Windows resources | `tools/package/make_icon.py`, `apps/spellstrike/spellstrike.ico`, `apps/spellstrike/spellstrike.rc.in` |
 | Package smoke test | `tools/ci/package_smoke.py` |
 | Tool tests | `tools/ci/tests/test_package.py` |
 | Release workflow | `.github/workflows/release.yml` |
 | Base directory search | `engine/fs` (`fs_default_base_dir`, [fs.md](fs.md)) |
-| Build id, `-version`, `playtest.cfg` | `apps/spellstrike/main.cpp`, `apps/CMakeLists.txt` ([client.md](client.md)) |
+| Build id, `-version`, the no-argument start | `apps/spellstrike/main.cpp`, `apps/CMakeLists.txt`, `game/client/cl_menu.cpp` ([client.md](client.md)) |
 
 ## 1. Layout
 
@@ -24,9 +24,9 @@ SPELLSTRIKE/
   spellstrike_ds[.exe]   the dedicated server (smoke test, LAN games)
   base/
     pak0.gpk             all compiled content in one pack
-    default.cfg          the configs (also inside the pack; here to read)
-    server.cfg
-    playtest.cfg         the no-argument start (section 2)
+    default.cfg          the configs (also inside the pack; here to read):
+    firstrun.cfg         default.cfg also names the Play Offline map,
+    server.cfg           firstrun.cfg holds the first start's settings
   PLAYTEST.md            how to start, controls, known issues, bug reports
   LICENSES/              third-party and asset licences, README.txt
 ```
@@ -57,12 +57,15 @@ and are not shipped.
   build replaces the old folder without losing settings.
 * **No arguments.** The client runs `default.cfg`, `config.cfg` and
   `autoexec.cfg` as always. When the command line has no `+commands` and no
-  `-benchmap`, it then runs `playtest.cfg` once the client is up. Only
-  packages have that file (`tools/package.py` copies
-  `tools/package/playtest.cfg`), so build trees, render tests, smoke tests
-  and developers never get an automatic map load. Until the main menu exists
-  (MVP M4) it loads `ashford_gb` and adds nine wandering bots (four Covenant,
-  five Wardens); M3 and M4 replace it.
+  `-benchmap`, it opens the main menu (MVP M4, [client.md](client.md) 8);
+  the first such start (no `config.cfg` yet) also runs `firstrun.cfg`
+  (borderless at the desktop resolution, the `medium` preset). Play Offline
+  starts a Sunder match on the map that `default.cfg` names
+  (`ui_offline_map`, `ashford_gb` until `ashford_keep` exists, M7) with
+  both teams filled with bots (`mp_bots 1`). Scripted command lines (render
+  and smoke tests, benchmarks) get neither the menu nor the first-run
+  settings. Until M4 a shipped `playtest.cfg` loaded the map with bots
+  instead; it no longer exists.
 * **Windows.** The `windows-release` preset links the client for the GUI
   subsystem (`SPELLSTRIKE_GUI_SUBSYSTEM`; `main()` stays the entry point via
   `/ENTRY:mainCRTStartup`), so no console window opens; the in-game console
@@ -101,19 +104,23 @@ without opening a window (exit code 0; 1 when the data is missing).
 | `content` | ubuntu-24.04 | content tools (`linux-server`), `build_content.py --pack`, `pakc verify`; the content is the same on every platform |
 | `linux` | ubuntu-22.04 | GCC 13 from the toolchain PPA, `linux-release` with the build id, the two executables, `package.py` |
 | `windows` | windows-2022 | `windows-release` with the build id, the two executables, no MSVC warnings, `package.py`, `dumpbin` shows no runtime DLL |
-| `smoke-linux` | ubuntu-22.04 | checksum, extract, `package_smoke.py` under Xvfb: `-version`, `-benchmap ashford_gb -benchseconds 10`, the no-argument start for 1800 frames, a 60 s dedicated-server run with the shipped bots |
+| `smoke-linux` | ubuntu-22.04 | checksum, extract, `package_smoke.py` under Xvfb: `-version`, `-benchmap <map> -benchseconds 10`, the no-argument start (the main menu) and an offline match with nine bots for 1800 frames each, a 60 s dedicated-server run with ten bots |
 | `smoke-windows` | windows-2022 | checksum, extract, `package_smoke.py --steps version,server` (required); the client steps are informational (the runner may have no D3D11 device) |
 | `publish` | ubuntu-24.04 | tags only: a GitHub pre-release with both archives, the checksums and the newest status report as notes |
 
 Archives stay as workflow artifacts for 30 days, so an untagged dispatch run
 can be tested too. `ashford_keep` (MVP_PLAN §4.4) does not exist yet; the
-smoke test uses the map that `playtest.cfg` loads.
+smoke test uses the Play Offline map of the package's `default.cfg`.
 
 `package_smoke.py` fails on a non-zero exit code, an `ERROR` / `FATAL` log
 line, graphics validation errors (`-gfxdebug -gfxstrict`), a missing asset,
-a benchmark without frames, a bot count that differs from `playtest.cfg`, a
-log that does not name the package's `base/` folder (proof that it found its
-data next to itself) or the expected build id.
+a benchmark without frames, a no-argument start without the main menu (the
+`menu: main` log line) or with a map, an offline match without its map or
+with another bot count than both teams of five need (nine with the player,
+ten on the dedicated server), a log that does not name the package's `base/`
+folder (proof that it found its data next to itself) or the expected build
+id. The offline match runs the console commands of the menu's Start
+(`+mp_mode sunder +mp_maxrounds 16 +mp_bots 1 +map <map>`).
 
 ## 5. Building a package locally
 
@@ -137,9 +144,9 @@ python tools/package.py --build build/windows-release --config Release --content
 ```
 
 `package.py` refuses a content directory without `pak0.gpk`, a pack older
-than any loose file next to it (rebuild with `--pack`), a missing map that
-`playtest.cfg` loads, a missing executable and a library without a licence
-file. It replaces only `<out>/SPELLSTRIKE` and the archive it writes.
+than any loose file next to it (rebuild with `--pack`), a `default.cfg`
+without `ui_offline_map` or naming a map that does not exist, a missing
+executable and a library without a licence file. It replaces only `<out>/SPELLSTRIKE` and the archive it writes.
 
 The icon is regenerated with `python3 tools/package/make_icon.py`; the tool
 tests check that the committed `.ico` matches the generator.

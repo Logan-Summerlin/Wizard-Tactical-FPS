@@ -21,6 +21,7 @@
 #include "game/client/cl_hud.h"
 #include "game/client/cl_input.h"
 #include "game/client/cl_local.h"
+#include "game/client/cl_menu.h"
 #include "game/client_net/cl_net.h"
 #include "game/server/sv_cvars.h"
 #include "game/server/sv_main.h"
@@ -78,6 +79,7 @@ struct ClientState {
     u32 bound_cs_serial = 0xFFFFFFFFu;
     grim::FixedString<grim::kMaxLightStyleLength + 1> default_styles[kCsMaxLightStyles];
     // Clocks.
+    bool paused = false;  // the local world stood still last frame
     f64 client_time = 0.0;
     f32 frame_dt = 0.0f;
     bool quit = false;
@@ -431,6 +433,12 @@ bool cl_init(const ClientConfig& config) {
     sv_set_player_command_forwarder(forward_player_command);
     freecam_init(config.ui_font);
     hud_init(config.ui_font, config.hud_font);
+    MenuConfig menu;
+    menu.ui_font = config.ui_font;
+    menu.big_font = config.hud_font.valid() ? config.hud_font : config.ui_font;
+    menu.title = config.title;
+    menu.version = config.version;
+    menu_init(menu);
     view_init();
     demo_init();
     s.net = grim::mem_new<NetClient>(grim::MemTag::Network);
@@ -490,21 +498,30 @@ void cl_mouse_motion(f32 dx, f32 dy) {
 }
 
 bool cl_key_event(grim::Key key, bool down, f32 x, f32 y) {
-    if (demo_active() || freecam_active()) return false;
-    return buymenu_key(key, down, x, y);
+    // An open buy menu closes on Esc before the pause menu would open.
+    const bool game_keys = !menu_is_open() && !demo_active() && !freecam_active();
+    if (game_keys && buymenu_key(key, down, x, y)) return true;
+    return menu_key(key, down, x, y);
 }
 
-void cl_mouse_position(f32 x, f32 y) { buymenu_mouse(x, y); }
+void cl_mouse_position(f32 x, f32 y) {
+    menu_mouse(x, y);
+    buymenu_mouse(x, y);
+}
 
 void cl_focus_lost() { cl_input_release_all(); }
 
-bool cl_wants_mouse() { return grim::world_loaded() && !demo_active() && !buymenu_is_open(); }
+bool cl_wants_mouse() { return grim::world_loaded() && !demo_active() && !buymenu_is_open() && !menu_is_open(); }
 
 void cl_update(f64 dt) {
     ClientState& s = cs();
     if (!s.initialized) return;
     s.frame_dt = static_cast<f32>(dt > 0.25 ? 0.25 : (dt > 0.0 ? dt : 0.0));
-    const bool paused = grim::render_time_frozen(nullptr);
+    // A frozen render clock (render tests) or an open menu in a local game stops the world.
+    const bool paused = grim::render_time_frozen(nullptr) || (menu_is_open() && !s.enet);
+    // The world resumes: the client's clock ran on meanwhile, so it re-syncs from the next snapshot.
+    if (s.paused && !paused && s.listen) s.net->resync_clock();
+    s.paused = paused;
     if (!paused) s.client_time += static_cast<f64>(s.frame_dt);
 
     // A demo replaces the game (Quake: playdemo disconnects).
@@ -515,6 +532,7 @@ void cl_update(f64 dt) {
         }
         demo_update(dt, paused);
         sync_map_binding();
+        menu_frame(cl_has_world());
         return;
     }
     // The listen server comes back when a demo ends or after `disconnect` (idle until `map`).
@@ -529,7 +547,7 @@ void cl_update(f64 dt) {
         if (!allowed) freecam_revoke_cheats();
     }
 
-    cl_input_set_enabled(!freecam_active());
+    cl_input_set_enabled(!freecam_active() && !menu_is_open());
     if (s.listen && sv_running()) {
         if (paused) {
             s.server->poll_idle();  // keep the connection alive; the world stands still
@@ -549,6 +567,7 @@ void cl_update(f64 dt) {
     s.net->update(now_seconds(), paused ? nullptr : &s.input);
     if (s.net->has_server_player()) s.input.apply_forced_angles(s.net->server_player());
     sync_map_binding();
+    menu_frame(cl_has_world());
 }
 
 bool cl_has_world() { return grim::world_loaded() && cs().bound_map != nullptr; }
@@ -564,7 +583,10 @@ void cl_draw(i32 width, i32 height, f64 smoothed_ms) {
         frame.map = s.bound_map;
     }
     freecam_update(s.frame_dt);
-    if (!from_demo) choose_spectated(frame);
+    if (!from_demo) {
+        choose_spectated(frame);
+        menu_observe(frame);
+    }
     const bool free_camera = freecam_active() || !frame.has_player;
     frame.first_person = !free_camera;
     if (!freecam_active() && frame.has_player) {
@@ -592,6 +614,8 @@ void cl_draw(i32 width, i32 height, f64 smoothed_ms) {
         hud_draw(frame, from_demo ? HudNet{} : hud_net(), width, height, smoothed_ms, s.frame_dt, status.view());
     }
 }
+
+void cl_draw_menu(i32 width, i32 height) { menu_draw(width, height); }
 
 void cl_end_frame(f64 frame_ms) {
     freecam_end_frame(frame_ms);

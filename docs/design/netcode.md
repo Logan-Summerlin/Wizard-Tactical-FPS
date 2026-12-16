@@ -338,6 +338,13 @@ is a server buffer of 1–2 commands at any latency (spike_netsim averages:
 1.2 at 0 ms, 1.6 at 100 ms / 2%, 1.8 at 200 ms / 5%; about 3 with 10 ms of
 jitter) and an input latency of RTT + 1–2 ticks. `NetClientConfig::adaptive_lead = false` disables the loop.
 
+A listen server that stops ticking for a while (the client's pause menu,
+[client.md](client.md) 8) leaves the client's local clock ahead of every
+later snapshot. `NetClient::resync_clock()`, called when the world resumes,
+resets `ClockSync` and the command clock so both start again from the next
+snapshot; without it the gap would end in a resnap, a burst of commands and
+a lead that drifts to compensate (regression test in `netsim_test.cpp`).
+
 ## 7. Prediction and reconciliation
 
 ### 7.1 What is predicted

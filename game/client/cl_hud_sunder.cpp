@@ -329,16 +329,6 @@ struct ScoreRow {
     u32 kills = 0;
 };
 
-u32 field_u32(const ConfigStrings& cs, u32 slot, u32 index) {
-    const std::string_view v = cl_player_field(cs, slot, index);
-    u32 n = 0;
-    for (char c : v) {
-        if (c < '0' || c > '9') break;
-        n = n * 10u + static_cast<u32>(c - '0');
-    }
-    return n;
-}
-
 // One team's table: name, kills, deaths, assists, gold (own team only), MVPs.
 f32 draw_team_table(const ClientFrame& f, u8 team, f32 x, f32 y, f32 w, bool show_gold, bool sunder) {
     const ConfigStrings& cs = *f.cs;
@@ -346,7 +336,7 @@ f32 draw_team_table(const ClientFrame& f, u8 team, f32 x, f32 y, f32 w, bool sho
     u32 n = 0;
     for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
         if (cl_player_name(cs, slot).empty() || cl_player_team(cs, slot) != team) continue;
-        rows[n++] = ScoreRow{slot, field_u32(cs, slot, 3)};
+        rows[n++] = ScoreRow{slot, cl_player_field_u32(cs, slot, 3)};
     }
     // Most kills first (insertion sort: at most 32 rows).
     for (u32 i = 1; i < n; ++i) {
@@ -368,7 +358,7 @@ f32 draw_team_table(const ClientFrame& f, u8 team, f32 x, f32 y, f32 w, bool sho
     y += 12.0f;
     for (u32 i = 0; i < n; ++i) {
         const u32 slot = rows[i].slot;
-        const bool alive = !sunder || field_u32(cs, slot, 8) != 0;
+        const bool alive = !sunder || cl_player_field_u32(cs, slot, 8) != 0;
         const bool me = f.has_player && f.player.slot == slot;
         const Rgba8 c = !alive ? rgba8(140, 140, 140) : (me ? rgba8(255, 240, 160) : rgba8(235, 235, 235));
         if (me) grim::draw2d_rect(x - 2.0f, y - 1.0f, w + 4.0f, 11.0f, rgba8(255, 255, 255, 30));
@@ -379,14 +369,14 @@ f32 draw_team_table(const ClientFrame& f, u8 team, f32 x, f32 y, f32 w, bool sho
         hud_text(ui, x, y, text, c);
         if (sunder) {
             for (u32 col = 0; col < 3; ++col) {
-                grim::str_format(text, sizeof(text), "%u", field_u32(cs, slot, 3 + col));
+                grim::str_format(text, sizeof(text), "%u", cl_player_field_u32(cs, slot, 3 + col));
                 hud_text_right(ui, x + w - 150.0f + 25.0f * static_cast<f32>(col), y, text, c);
             }
             if (show_gold) {
-                grim::str_format(text, sizeof(text), "%u", field_u32(cs, slot, 6));
+                grim::str_format(text, sizeof(text), "%u", cl_player_field_u32(cs, slot, 6));
                 hud_text_right(ui, x + w - 45.0f, y, text, rgba8(140, 230, 120));
             }
-            grim::str_format(text, sizeof(text), "%u", field_u32(cs, slot, 7));
+            grim::str_format(text, sizeof(text), "%u", cl_player_field_u32(cs, slot, 7));
             hud_text_right(ui, x + w - 4.0f, y, text, c);
         }
         y += 11.0f;
