@@ -46,6 +46,9 @@ edge case in the mesh builder).
   colours and glow; no error in the log.
 * Every one of the 26 modules was looked at on its preview sheets (idle and
   cast for all viewmodels, turnaround and face for the characters).
+* CI on the push of `ce8ef12`: lint, content, fuzz (20 s per target),
+  linux-gcc, linux-clang, linux-asan, linux-server, mingw-syntax and
+  windows-msvc all passed.
 
 ## Not verified / open
 
@@ -64,6 +67,15 @@ edge case in the mesh builder).
 * Windows: only what CI's `windows-msvc` job builds and tests. `dev.py
   test-bots` and TSan were not run: no simulation, bot or threading code
   changed.
+* The `release` workflow was run on the branch (build
+  `m1-20261218-ce8ef12`): both packages are built. Windows package: the
+  required smoke steps pass, and of the informational client steps the
+  benchmark and the offline match with bots pass. Two failures are the
+  same as on every run on `main` since 2026-12-16 and were not
+  investigated here: the Linux package's client exits with code 127 at
+  start on the bare test runner (its server runs), so the workflow ends
+  red; and the informational Windows step "no-argument start opens the
+  main menu" fails.
 
 ## Known limits
 
