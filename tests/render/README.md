@@ -158,7 +158,8 @@ Default tolerances (chosen from the measurements in section 6): pixel
 threshold 16, at most 0.2% of the pixels above it, mean absolute difference
 <= 1.0, SSIM >= 0.995, |mean luma difference| <= 0.5. Identical renders give
 0 / 0 / 1.0 / 0. The modelview model and effect cases (`mv_props`, `mv_skinned`,
-`mv_team`, `mv_viewmodel`, `mv_fireball`, `mv_particles`, `mv_beam`) use
+`mv_team`, `mv_factions`, `mv_roster`, `mv_viewmodel`, `mv_viewmodel_item`,
+`mv_fireball`, `mv_particles`, `mv_beam`) use
 `max_frac_above` 0.0005: their subject covers a small part of the frame, so a
 whole-frame 0.2% would let a change of the model itself (e.g. its texture
 filtering: 150-400 pixels) pass.
@@ -181,7 +182,7 @@ filtering: 150-400 pixels) pass.
 | rt_trans | `trans_water_above`, `trans_water_opaque`, `trans_water_below`, `trans_grate` | translucent warped water, alpha test |
 | rt_vis | `vis_room_a` (+`_novis`), `vis_hall` (+`_novis`) | PVS: identical images with `r_novis 1`, culling ratio checks |
 | shipping | `ship_gb_box_spawn`, `ship_gb_box_overview`, `ship_lab_water`, `ship_lab_corridor`, `ship_ash_spawn`, `ship_ash_hall`, `ship_ash_court` | the three shipping maps from `<build>/base` |
-| modelview | `mv_props`, `mv_skinned`, `mv_team`, `mv_viewmodel` | static / instanced and skinned models at a frozen animation time, team colours, viewmodel |
+| modelview | `mv_props`, `mv_skinned`, `mv_team`, `mv_factions`, `mv_roster`, `mv_viewmodel`, `mv_viewmodel_item` | static / instanced and skinned models at a frozen animation time, team colours, the faction models, two roster characters, the staff viewmodel and an item viewmodel in its recharge clip |
 | | `mv_explosion`, `mv_fireball`, `mv_beam`, `mv_particles`, `mv_decals` | effects at a fixed simulation step: sprites, particles, glow, trail, lightning beam, decals on a lit world |
 | | `mv_hud`, `mv_console` | 2D: HUD text, console with scrollback and input line |
 

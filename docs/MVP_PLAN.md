@@ -98,7 +98,7 @@ From [PROJECT_PLAN §19.1](PROJECT_PLAN.md#191-phases) and the code:
 | 12 items and 4 utilities (Fog, Sunburst, Dragonfire, Thunder) | Yes (§4) |
 | Grave Bell minions | Yes, in M8 (§6) |
 | 2 archetypes (Wizard, Warlock) | Yes, in M8; `mp_archetypes 0` (Classic) also works |
-| One character model per faction | Yes, as temporary models with the team colour mask (§4.6) |
+| One character model per faction | Yes, as temporary models with the team colour mask (§4.6). Five per faction since 2026-12-18 (the roster, [client.md](design/client.md) 4.1) |
 | HUD v1, radar with spotting, kill feed, spectating | Yes |
 | The game's map rule checks (§14.7) | Yes, run on Ashford Keep in CI |
 | `engine/nav` with a Recast/Detour navmesh lump | Yes, pulled **first by bots** (then by Grave Bell skeletons) |
@@ -237,10 +237,12 @@ effects and sounds may be placeholders: the existing placeholder sets,
 assets made by `tools/content_gen`, or simple original work. Temporary art
 must still be **readable**:
 
-* characters read team first: robed mages on the blockout skeleton with the
-  team colour mask (ember orange for the Covenant, azure blue for the Wardens)
-  and a different silhouette per faction (a hood and a cloak, or a pointed hat
-  and a mantle);
+* characters read team first: mages on the blockout skeleton with the team
+  colour mask (ember orange for the Covenant, azure blue for the Wardens)
+  over at least 16% of the surface. Since 2026-12-18 each side has five
+  characters of its own (the roster, [client.md](design/client.md) 4.1), so a
+  faction no longer has one silhouette: the team colour and the faction's
+  palette carry the team read. The next playtest checks that it is enough;
 * every spell uses its school colour (§9.14); casts and impacts have sounds;
 * plant chant, Rift pulse and Seal chant are audible map-wide;
 * surfaces say what they are where it matters to play (wood that breaks,
@@ -432,8 +434,10 @@ the packaged smoke test passes in CI.
   running game (`reload_defs`, with `sv_cheats 1`).
 * ✅ Viewmodels, effects and sounds per item (temporary art that meets §4.6;
   final art is Phase 3): every item has its own viewmodel (the staff's arm
-  and clips holding the item), cast effects and cast sounds (far layers for
-  the Lancet, the Void Lance and the Stormcaller), the zoom glint.
+  and clips holding the item; since 2026-12-18 a model, an atlas and clips of
+  its own per item, with a recharge clip, [client.md](design/client.md) 4.2),
+  cast effects and cast sounds (far layers for the Lancet, the Void Lance
+  and the Stormcaller), the zoom glint.
 * ✅ Tests: damage and TTK against [ttk-tables.md](design/ttk-tables.md)
   (`ttk_test.cpp`: every row of §3–5, three ward states), spread and drift
   goldens (`spread_drift_test.cpp`, `tests/golden/spells/spread_drift.golden`),

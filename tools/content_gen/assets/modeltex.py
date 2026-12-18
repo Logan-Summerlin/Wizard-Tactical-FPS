@@ -9,6 +9,8 @@ warden.png       256x256  Lantern Warden mage: robe, sleeves, cape, mantle, hat
 <faction>_mp.png 256x256  their multipurpose maps; the team mask covers the
                           trim, linings and headgear
 v_staff.png      256x256  first-person arm, gloved hand and staff
+v_<item>.png     256x256  an item viewmodel's atlas and v_<item>_mp.png (the viewmodels package)
+<character>.png  512x512  a roster character's atlas and <character>_mp.png (the characters package)
 props.png        128x128  crate + wall torch atlas
 
 UV regions come from layout.py, shared with models.py. Albedo maps are
@@ -458,8 +460,28 @@ def paint_mage(look: MageLook):
 # Staff viewmodel
 # ===========================================================================
 
-def paint_v_staff():
-    rng = C.rng_for("modeltex/v_staff")
+# The colours of the staff viewmodel's atlas. The item viewmodels (assets/viewmodels) repaint
+# the same atlas layout with their own palette; a ramp is [(position 0..1, colour), ...].
+VSTAFF_PALETTE = {
+    "sleeve": (64, 56, 62),            # forearm cloth
+    "cuff": (48, 40, 48),              # cuff band (and the cloth end cap)
+    "trim": (156, 124, 64),            # embroidery on the cuff
+    "glove": (76, 54, 40),             # palm and back of the hand
+    "stitch": (120, 96, 70),
+    "skin": (178, 134, 106),           # finger tips
+    "wrap": (98, 70, 46),              # leather grip wrap
+    "wood": [(0.0, (36, 24, 18)), (0.4, (66, 44, 30)), (0.75, (92, 64, 42)), (1.0, (116, 84, 56))],
+    "wood_cap": (60, 42, 28),
+    "metal": (96, 84, 64),
+    "crystal": [(0.0, (90, 30, 150)), (0.5, (170, 90, 240)), (0.8, (220, 180, 255)), (1.0, (250, 240, 255))],
+    "crystal_edge": (245, 230, 255),
+}
+
+
+def paint_v_staff_image(name: str, palette: dict) -> np.ndarray:
+    """The viewmodel atlas (layout.VSTAFF) at the painting resolution in `palette`; `name` seeds
+    the noise ("v_staff" for the staff itself)."""
+    rng = C.rng_for(f"modeltex/{name}")
     size = L.VSTAFF_SIZE
     img = _canvas(size)
     R = L.VSTAFF
@@ -467,27 +489,27 @@ def paint_v_staff():
     rect = R["sleeve"]
     u, v = _uv(rect)
     h, w = u.shape
-    sl = _cloth(rng, h, w, (64, 56, 62))
+    sl = _cloth(rng, h, w, palette["sleeve"])
     folds = C.normalize01(N.spectral(rng, h, w, beta=2.2, aniso=(1.0, 5.0)))
     sl *= (0.82 + 0.3 * folds)[..., None]
     cuff = C.smoothstep(0.80, 0.82, v)
-    sl = C.lerp(sl, _cloth(rng, h, w, (48, 40, 48)), cuff[..., None])
+    sl = C.lerp(sl, _cloth(rng, h, w, palette["cuff"]), cuff[..., None])
     emb = ((np.abs(v - 0.88) < 0.025) & (np.abs(((u * 16) % 1.0) - 0.5) < 0.3)).astype(np.float32)
-    sl = C.lerp(sl, C.rgb((156, 124, 64)), emb[..., None])
+    sl = C.lerp(sl, C.rgb(palette["trim"]), emb[..., None])
     _paint(img, rect, sl)
 
     rect = R["hand"]
     u, v = _uv(rect)
     h, w = u.shape
-    glove = _leather(rng, h, w, (76, 54, 40))
+    glove = _leather(rng, h, w, palette["glove"])
     stitch = ((np.abs(u - 0.5) < 0.01) | (np.abs(v - 0.15) < 0.01)) & (((u + v) * 40 % 1.0) < 0.5)
-    glove[stitch] = C.rgb((120, 96, 70))
+    glove[stitch] = C.rgb(palette["stitch"])
     _paint(img, rect, glove)
 
     rect = R["finger"]
     u, v = _uv(rect)
     h, w = u.shape
-    fing = _skin(rng, h, w)
+    fing = _skin(rng, h, w, palette["skin"])
     crease = (np.abs(v - 0.35) < 0.02) | (np.abs(v - 0.68) < 0.02)
     fing[crease] *= 0.8
     nail = (v > 0.86) & (np.abs(u - 0.5) < 0.18)
@@ -497,7 +519,7 @@ def paint_v_staff():
     rect = R["wrap"]
     u, v = _uv(rect)
     h, w = u.shape
-    wrap = _leather(rng, h, w, (98, 70, 46))
+    wrap = _leather(rng, h, w, palette["wrap"])
     spiral = ((u + v * 3.0) % 0.25) / 0.25
     wrap *= (0.75 + 0.3 * np.sin(spiral * np.pi))[..., None]
     _paint(img, rect, wrap)
@@ -506,8 +528,7 @@ def paint_v_staff():
     u, v = _uv(rect)
     h, w = u.shape
     grain = _grain(rng, h, w, along_x=False, stretch=16.0, rings=2 * np.pi / (3.0 * S))
-    wood = C.ramp(np.clip(0.4 + (grain - 0.5) * 0.8, 0, 1),
-                  [(0.0, (36, 24, 18)), (0.4, (66, 44, 30)), (0.75, (92, 64, 42)), (1.0, (116, 84, 56))])
+    wood = C.ramp(np.clip(0.4 + (grain - 0.5) * 0.8, 0, 1), palette["wood"])
     for k in range(4):
         ku, kv = rng.uniform(0.1, 0.9), rng.uniform(0.1, 0.9)
         r = np.sqrt(((u - ku) * w) ** 2 + ((v - kv) * h / 3.0) ** 2) / S
@@ -517,7 +538,7 @@ def paint_v_staff():
     rect = R["metal"]
     u, v = _uv(rect)
     h, w = u.shape
-    met = _metal(rng, h, w, (96, 84, 64))
+    met = _metal(rng, h, w, palette["metal"])
     eng = (np.abs(((v * 6) % 1.0) - 0.5) < 0.04) | (np.abs(((u * 8 + v * 2) % 1.0) - 0.5) < 0.03)
     met[eng] *= 0.6
     _paint(img, rect, met)
@@ -527,19 +548,22 @@ def paint_v_staff():
     h, w = u.shape
     facets = np.abs(((u * 6) % 1.0) - 0.5) * 2
     core = np.exp(-((v - 0.5) / 0.35) ** 2)
-    cry = C.ramp(np.clip(0.35 + 0.5 * core - 0.25 * facets + 0.1 * N.fbm(rng, h, w, 4, 3), 0, 1),
-                 [(0.0, (90, 30, 150)), (0.5, (170, 90, 240)), (0.8, (220, 180, 255)), (1.0, (250, 240, 255))])
+    cry = C.ramp(np.clip(0.35 + 0.5 * core - 0.25 * facets + 0.1 * N.fbm(rng, h, w, 4, 3), 0, 1), palette["crystal"])
     edges = (facets > 0.92).astype(np.float32)
-    cry = C.lerp(cry, C.rgb((245, 230, 255)), (0.6 * edges)[..., None])
+    cry = C.lerp(cry, C.rgb(palette["crystal_edge"]), (0.6 * edges)[..., None])
     _paint(img, rect, cry)
 
-    for name, layer in (("cap_skin", lambda hh, ww: _skin(rng, hh, ww)),
-                        ("cap_wood", lambda hh, ww: _leather(rng, hh, ww, (60, 42, 28))),
-                        ("cap_metal", lambda hh, ww: _metal(rng, hh, ww, (96, 84, 64))),
-                        ("cap_cloth", lambda hh, ww: _cloth(rng, hh, ww, (48, 40, 48)))):
-        hh, ww = _uv(R[name])[0].shape
-        _paint(img, R[name], layer(hh, ww))
+    for cap, layer in (("cap_skin", lambda hh, ww: _skin(rng, hh, ww, palette["skin"])),
+                       ("cap_wood", lambda hh, ww: _leather(rng, hh, ww, palette["wood_cap"])),
+                       ("cap_metal", lambda hh, ww: _metal(rng, hh, ww, palette["metal"])),
+                       ("cap_cloth", lambda hh, ww: _cloth(rng, hh, ww, palette["cuff"]))):
+        hh, ww = _uv(R[cap])[0].shape
+        _paint(img, R[cap], layer(hh, ww))
+    return img
 
+
+def paint_v_staff():
+    img = paint_v_staff_image("v_staff", VSTAFF_PALETTE)
     C.finish_rgb(img, C.out_path("textures", "models", "v_staff.png"), supersample=S)
     return ["textures/models/v_staff.png"]
 
@@ -631,4 +655,7 @@ def paint_barrier():
 
 def generate() -> list[str]:
     mages = [f for look in MAGE_LOOKS for f in paint_mage(look)]
-    return paint_blockout() + mages + paint_v_staff() + paint_props() + paint_barrier()
+    # Imported here: both packages build on this module.
+    from . import characters, viewmodels
+    return (paint_blockout() + mages + characters.generate_textures() + paint_v_staff() +
+            viewmodels.generate_textures() + paint_props() + paint_barrier())

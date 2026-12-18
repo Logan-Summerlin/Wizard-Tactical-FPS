@@ -300,7 +300,7 @@ prints the rest of this list. `--dry-run` shows what it would change.
 | 2 | `tools/design/arsenal.csv` | one row per attack with the same numbers (`check_arsenal.py` compares them; an attack mapped by name, like the dagger's `stab`, also needs `CAST_FOR_ATTACK` there) |
 | 3 | `content/defs/modes.gdf` | the Sunder `buy_menu` list of its category, if it can be bought |
 | 4 | `content/defs/fx.gdf` | its cast, impact, trail or beam effects, if it does not reuse existing ones |
-| 5 | `tools/content_gen/assets/sounds.py` (`SOUNDS`), `models.py` (`ITEM_VIEWMODELS`) | its own sounds and viewmodel (temporary art: the staff's arm holding it); `python3 tools/content_gen/generate_assets.py` writes them under `content/` |
+| 5 | `tools/content_gen/assets/sounds.py` (`SOUNDS`), `assets/viewmodels/<item>.py` (listed in `ITEMS` of the package's `__init__.py`) | its own sounds and viewmodel: the object in the hand, its atlas and its clips ([the package's guide](../../tools/content_gen/assets/viewmodels/README.md)); `python3 tools/content_gen/generate_assets.py` writes them under `content/` |
 | 6 | `docs/design/ttk-tables.md` (and `economy.md`, `movement-metrics.md`) | generated: `python3 tools/design/update_docs.py` |
 | 7 | `tests/golden/spells/spread_drift.golden` | every item's spread cone and drift: `grim_tests_spells -tc="spread and drift*" --update-goldens` |
 | 8 | `tests/golden/replay/arsenal.*` | the arsenal replay gives and casts every held item: `tools/ci/replay.py --update --reason "..."` |

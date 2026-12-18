@@ -20,6 +20,8 @@ Plan references: §5.4 (main loop), §6.9 (first-person view), §8.1–8.6, §8.
 | `game/client/cl_menu_matchend.cpp` | The match-end table (built from the player config strings) and its drawing |
 | `game/client/cl_crosshair.cpp` | The crosshair of both HUDs and the settings preview (`cl_crosshair_*`) |
 | `game/client/cl_view.cpp` | Camera, character models and animation, brush movers, projectile and loop effects, the viewmodel, event sounds and effects |
+| `game/client/cl_roster.{h,cpp}` | The playable characters: which character model a team and a player slot select (section 4.1) |
+| `game/client/cl_viewmodel_anim.{h,cpp}` | Which clip of the held item's first-person model plays and how far in it is (section 4.2) |
 | `game/client/cl_hud.{h,cpp}` | HUD v0, `net_graph`, kill feed, damage and hit feedback; dispatches to HUD v1 in Sunder |
 | `game/client/cl_hud_sunder.cpp` | HUD v1 (Sunder): score, clock, Rift status, gold, item slots, plant and Seal bars, banners, hints, scoreboard ([sunder.md](sunder.md) 7) |
 | `game/client/cl_radar.cpp` | The radar (Nexus outlines, teammates, spotted enemies, the seed, the Rift) |
@@ -29,7 +31,7 @@ Plan references: §5.4 (main loop), §6.9 (first-person view), §8.1–8.6, §8.
 | `game/client/cl_freecam.{h,cpp}` | The free camera, `setviewpos`, `testdlight`, `model_offset`, `benchmark_world` (the former Spike A viewer) |
 | `game/client/cl_local.h` | `ClientFrame` and the interfaces between those files |
 | `apps/spellstrike/main.cpp` | Process: platform, files, configs, window, renderer, audio, console, binds, the main loop |
-| `tests/client/game/` | Input, command and menu tests (no window) |
+| `tests/client/game/` | Input, command, menu, roster and viewmodel clip tests (no window) |
 
 ## 1. Process and main loop
 
@@ -133,13 +135,13 @@ once per `forced_angles_seq`.
 | Element | Source | Notes |
 |---|---|---|
 | Camera | predicted render origin + eye height, view angles + punch | free camera: section 7; dead: 40° roll |
-| Characters (players, dummies) | interpolated `EntityState` | the team's model (robed mages: `characters/covenant` with a hood and a long cloak, `characters/warden` with a brimmed pointed hat, a mantle and a cape; the blockout skeleton, clips and hit boxes, MVP M7 temporary art; `characters/blockout` when a team has none), team colour, clip from state (idle, walk, run, crouch_idle, jump, death), hit flash on `kEfHurt` |
+| Characters (players, dummies) | interpolated `EntityState` | one of the team's five roster characters, chosen by the entity number (section 4.1); `characters/blockout` when the entity has no team; team colour, clip from state (idle, walk, run, crouch_idle, jump, death), hit flash on `kEfHurt` |
 | Brush movers | `EntityState` origin offset + yaw | pushed only on change, so a static brush entity never overrides `model_offset` |
 | Projectiles, thrown items | the Spell/Projectile event's flight fx, attached | joined mid-flight: the entity's `anim_seq` (else `fireball`) |
 | Area fields (fog, fire pools) | the field's look (`anim_seq` = fx id) while the entity lasts | a parted fog cloud (`kEfFieldParted`) stops emitting and thins out; utilities.md 5 |
 | Fog cover, Blind whiteout | the view inside an unparted fog cloud (`view_fog_cover`); `status_blind_whiteout` of the viewed player | drawn by the HUD even with `cl_drawhud 0` (fog under the HUD, the whiteout over everything) |
 | Loop sounds | `EntityState::loop_sound` | started/stopped/moved per entity |
-| Viewmodel | the held item's `viewmodel` (temporary art for every item: the staff's arm and clips holding a dagger, sword, wand, lance, tome, censer, bow or crossbow), else `viewmodels/v_staff` (logged once per missing model) | idle / draw / cast / recharge clips, run bob (`cl_bob`), `cl_righthand`, `r_drawviewmodel`; zoom divides the FOV by `spell_zoom_factor` |
+| Viewmodel | the held item's `viewmodel`: every wand, staff, focus and weapon has a model with clips of its own (`viewmodels/v_<item>`); an item without one, such as a utility, gets `viewmodels/v_staff` (logged once per missing model) | the clips of section 4.2, run bob (`cl_bob`), `cl_righthand`, `r_drawviewmodel`; zoom divides the FOV by `spell_zoom_factor` |
 | Dropped items | `DroppedItem` entities | the item's viewmodel on its side (temporary: items have no world models yet); the Rift Seed is a glow (`rift_seed_glow`) instead; the planted Rift pulses faster as the eruption nears (`objective/rift_pulse`, dynamic light) |
 | Spectating | a dead player's view follows a living teammate (`ClientFrame::spectated`) | first person at the teammate's origin and angles; attack cycles |
 | Events | Sound, Fx, Impact, DamageTaken, Kill, Footstep, Jump, Land, Mover*, Water, Message, Spell (Cast, Tracer, Projectile, Explosion, Fizzle, DryFire, RechargeStart), ItemPickup / ItemDrop, Mode (Sunder: round start / end, plant, Seal, eruption, buy, rewards) | sounds by config-string name (`sounds.gdf`), effects by name (`fx.gdf`), cast/explosion dynamic lights |
@@ -149,6 +151,67 @@ once per `forced_angles_seq`.
 Per-entity presentation state lives in fixed tables indexed by entity number
 and is dropped when an entity leaves the frame or its handle changes. Nothing
 allocates per frame.
+
+### 4.1 The character roster
+
+Each team has five characters of its own (`cl_roster.cpp`; the art is
+described in [tools/content_gen/README.md](../../tools/content_gen/README.md)):
+
+| Ashen Covenant (attackers) | Lantern Wardens (defenders) |
+|---|---|
+| `characters/cinder_witch` | `characters/star_scholar` |
+| `characters/grave_warlock` | `characters/frost_oracle` |
+| `characters/blood_hexer` | `characters/lantern_knight` |
+| `characters/storm_oni` | `characters/gale_dancer` |
+| `characters/thorn_shaman` | `characters/moon_priestess` |
+
+* **Who shows which.** A player shows character `slot % 5` of the player's
+  team (`roster_model`). Nothing is sent: every client draws the same
+  character for the same player, and five team-mates in slots that follow
+  each other, or in every second slot, get five different characters. A
+  dummy is drawn the same way from its entity number. The choice is not the
+  player's yet (section 10).
+* **The look changes nothing else.** Every roster model starts with the
+  blockout's 20 joints at the blockout's positions and has its seven clips,
+  hit boxes, attachments and events (`validate.py` compares each `.gqc` with
+  `blockout.gqc`), so the server still traces the one hit box table of
+  `sv_hitbox_model`. A character's own joints (hair, hat tips, sleeves,
+  charms) come after those 20 and only swing.
+* **Team first.** The model's team mask takes the team colour
+  (MVP_PLAN 4.6); the roster's kit requires it on at least 16% of each
+  character's surface.
+* **Loading and fallbacks.** The first character drawn loads the ten roster
+  models and the three older ones (`characters/covenant`,
+  `characters/warden`, `characters/blockout`) at once, so a player who comes
+  into view later costs no load. A roster model that is missing is replaced
+  by the team's older model, and that by the blockout.
+
+### 4.2 Viewmodel clips
+
+`cl_viewmodel_anim.h` picks the clip; `cl_view.cpp` samples it. The clips a
+model may have, and what the content tools guarantee about them, are listed
+in [tools/content_gen/assets/viewmodels/README.md](../../tools/content_gen/assets/viewmodels/README.md).
+
+| Clip | Starts when | Notes |
+|---|---|---|
+| `idle` | nothing else plays | loops |
+| `draw` | another item's model is held, or a new life begins | 0.5 s, the deploy time |
+| `cast` | a `Cast` spell event of the own player | a new cast starts it again |
+| `cast_alt` | a `Cast` event with `kSpellEvAltFlag` | a model without it plays `cast` |
+| `recharge` | a `RechargeStart` event, or the item is seen recharging while idle | played at the speed that makes it end with the recharge (the event's tick count, or `recharge_end_tick`), between a quarter and four times its authored speed; started again while the item goes on recharging, so the Hellfire Censer and the Gale Staff repeat it once per charge. From idle it starts only when at least 40% of its length is left |
+| `inspect` | the inspect key (`+inspect`, `F` in `default.cfg`) goes down while idle | any event above interrupts it |
+
+* A clip other than `idle` ends on `idle`'s first frame, so the change back
+  needs no blending. While the item is empty and has a reserve, a finished
+  clip keeps its last frame for up to 0.25 s instead: the Hand Crossbow's
+  `cast` ends without a bolt, and the bolt must not flash back in during the
+  frames before the server's recharge event arrives.
+* A clip that interrupts another starts from the pose on the screen: the
+  difference between that pose and the new clip's first frame is added to
+  the new clip and fades out over 0.12 s. A cast out of idle has no such
+  difference and plays exactly as authored.
+* Only the own player's first-person view has a viewmodel; other players
+  hold nothing (items have no world models yet).
 
 ## 5. HUD v0 (`cl_drawhud 0` hides it)
 
@@ -327,7 +390,11 @@ Chat, crosshair codes and the remaining crosshair options of PROJECT_PLAN
 gameplay and accessibility settings pages, free-roaming spectator modes,
 client-side lag-compensation display and sound occlusion tuning are later
 work. The title scene behind the main menu is still the bootstrap texture
-grid. Item selection by slot key is not predicted (the server confirms it a
-round trip later). The listen server is loopback only (`connect` joins
+grid. A player cannot choose a character: the roster character follows from
+the slot (section 4.1); a choice would travel in the user info like the
+archetype. Other players' characters hold nothing, and a dropped item is its
+viewmodel lying on its side, arm included: items have no world models. Item
+selection by slot key is not predicted (the server confirms it a round trip
+later). The listen server is loopback only (`connect` joins
 dedicated servers over ENet; LAN listen servers come with Phase 2 server
 browsing).

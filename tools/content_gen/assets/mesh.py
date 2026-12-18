@@ -225,6 +225,8 @@ class MeshBuilder:
                         N.append(n)
                         UV.append(part.uv[v])
                         j0, j1, w0 = part.jw[v]
+                        if w0 <= 0.0:                 # all of it on the second joint: one influence
+                            j0, w0 = j1, 1.0
                         if w0 >= 1.0 or j0 == j1:
                             J.append((j0, 0, 0, 0))
                             W.append((1.0, 0.0, 0.0, 0.0))

@@ -25,6 +25,8 @@
 #include "game/client/cl_freecam.h"
 #include "game/client/cl_input.h"
 #include "game/client/cl_local.h"
+#include "game/client/cl_roster.h"
+#include "game/client/cl_viewmodel_anim.h"
 #include "game/shared/effect_events.h"
 #include "game/shared/spell_cast.h"
 
@@ -41,11 +43,6 @@ grim::Cvar cl_righthand("cl_righthand", "1", grim::CVAR_ARCHIVE, "1 right-handed
 grim::Cvar cl_bob("cl_bob", "0.6", grim::CVAR_ARCHIVE, "Viewmodel bob while running (0 = off)", 0.0f, 2.0f);
 grim::Cvar cl_drawothers("cl_drawothers", "1", grim::CVAR_CHEAT, "Draws other characters (developer)", 0.0f, 1.0f);
 
-// Character models by team (MVP_PLAN 4.6: team first): the blockout for no team, the hooded and
-// cloaked Covenant, the Wardens in a pointed hat and a mantle (both robed mages). All share the
-// blockout's skeleton, animations and hit boxes.
-constexpr const char* kCharacterModels[kTeamCount] = {"characters/blockout", "characters/covenant",
-                                                      "characters/warden"};
 constexpr const char* kFallbackViewmodel = "viewmodels/v_staff";
 constexpr u32 kMaxViewmodels = 32;  // more than the items of items.gdf: every name is cached
 // Brush models whose visibility the client tracks (indices beyond are always shown).
@@ -85,16 +82,24 @@ struct ViewState {
     // its presentation, and must still be shown again when it comes back.
     u64 brush_hidden[kMaxTrackedBrushModels / 64] = {};
     u64 frame = 0;
-    grim::ModelHandle characters[kTeamCount];
+    // Character models (cl_roster.h): the roster of each team and the one model a team falls
+    // back to. Loaded together when the first character is drawn.
+    grim::ModelHandle roster[kTeamCount][kRosterPerTeam];
+    grim::ModelHandle team_models[kTeamCount];
+    bool characters_loaded = false;
     grim::ModelHandle barrier;  // the Arcane Barrier (MVP M8); looked up once
     bool barrier_looked_up = false;
     ViewmodelCache viewmodels[kMaxViewmodels];
     u32 viewmodel_count = 0;
-    // Viewmodel animation.
+    // Viewmodel animation (cl_viewmodel_anim.h).
     grim::ModelHandle vm_model;
-    i32 vm_clip = -1;
-    f32 vm_time = 0.0f;
-    bool vm_one_shot = false;
+    ViewmodelClips vm_clips;  // of vm_model
+    ViewmodelAnim vm_anim;
+    grim::Pose vm_pose;     // the pose drawn last: where a clip that interrupts another starts from
+    grim::Pose vm_offset;   // that pose relative to the new clip's first frame (fades out)
+    u32 vm_fades_seen = 0;  // ViewmodelAnim::fades when vm_offset was captured
+    bool vm_pose_valid = false;
+    bool inspect_was_down = false;
     f32 bob_time = 0.0f;
     u32 projectile_fx_pending[kMaxEntities / 32] = {};  // projectile entities whose flight fx came from an event
     grim::FxId projectile_fx_id[kMaxEntities] = {};
@@ -107,13 +112,33 @@ ViewState& vw() {
     return s;
 }
 
-// The model of a team's characters; the blockout when the team's model is missing.
-grim::ModelHandle character_model(u8 team) {
+bool model_usable(grim::ModelHandle h) { return grim::model_data(h) && !grim::model_is_placeholder(h); }
+
+// Loads every character model at once (the first character drawn pays for all of them, so a
+// player who comes into view later costs no load).
+void load_characters() {
     ViewState& s = vw();
+    s.characters_loaded = true;
+    for (u32 t = 0; t < kTeamCount; ++t) {
+        s.team_models[t] = grim::model_get(roster_team_model(static_cast<u8>(t)));
+        if (t == kTeamNone) continue;
+        for (u32 i = 0; i < kRosterPerTeam; ++i) {
+            s.roster[t][i] = grim::model_get(roster_model_at(static_cast<u8>(t), i));
+        }
+    }
+}
+
+// The model of the character in `slot` of `team` (MVP_PLAN 4.6: team first): one of the team's
+// roster, else the team's one model, else the blockout. All share the blockout's skeleton,
+// animation clips and hit boxes.
+grim::ModelHandle character_model(u8 team, u32 slot) {
+    ViewState& s = vw();
+    if (!s.characters_loaded) load_characters();
     const u32 t = team < kTeamCount ? team : static_cast<u32>(kTeamNone);
-    if (!s.characters[t].valid()) s.characters[t] = grim::model_get(kCharacterModels[t]);
-    if (t != kTeamNone && !grim::model_data(s.characters[t])) return character_model(kTeamNone);
-    return s.characters[t];
+    if (t == kTeamNone) return s.team_models[kTeamNone];
+    const grim::ModelHandle own = s.roster[t][slot % kRosterPerTeam];
+    if (model_usable(own)) return own;
+    return model_usable(s.team_models[t]) ? s.team_models[t] : s.team_models[kTeamNone];
 }
 
 // Viewmodel of an item: the item's own model, else the staff (placeholder art).
@@ -234,15 +259,10 @@ std::string_view entity_name(const ClientFrame& f, u32 entity_index) {
 
 bool is_own(const ClientFrame& f, EntityHandle h) { return f.own_entity != 0 && h.index() == f.own_entity; }
 
-void viewmodel_play(std::string_view clip) {
+// Starts a clip of the held item's model (`real_seconds` > 0 stretches it to that length).
+void viewmodel_play(ViewmodelClip clip, f32 real_seconds = 0.0f) {
     ViewState& s = vw();
-    const grim::Model* m = grim::model_data(s.vm_model);
-    if (!m) return;
-    const i32 c = m->find_anim(clip);
-    if (c < 0) return;
-    s.vm_clip = c;
-    s.vm_time = 0.0f;
-    s.vm_one_shot = !m->anim_loops(static_cast<u32>(c));
+    if (grim::model_data(s.vm_model)) viewmodel_anim_play(s.vm_anim, s.vm_clips, clip, real_seconds);
 }
 
 void spell_event(const ClientFrame& f, const GameEvent& e) {
@@ -253,7 +273,9 @@ void spell_event(const ClientFrame& f, const GameEvent& e) {
         case kSpellEvCast:
             spawn_fx(f, e.id, e.position, e.normal, e.normal, 1.0f, owner);
             flash_light(flash_origin(e.position, e.normal, 24.0f), e.iparam, e.fparam);
-            if (is_own(f, e.entity) && f.first_person) viewmodel_play("cast");
+            if (is_own(f, e.entity) && f.first_person) {
+                viewmodel_play((e.flags & kSpellEvAltFlag) ? ViewmodelClip::CastAlt : ViewmodelClip::Cast);
+            }
             break;
         case kSpellEvTracer: {
             if (!f.cs) break;
@@ -293,7 +315,10 @@ void spell_event(const ClientFrame& f, const GameEvent& e) {
             if (is_own(f, e.entity)) play_sound_ui("spells/dryfire");
             break;
         case kSpellEvRechargeStart:
-            if (is_own(f, e.entity) && f.first_person) viewmodel_play("recharge");
+            // iparam: the recharge's length in ticks (an archetype can shorten it).
+            if (is_own(f, e.entity) && f.first_person) {
+                viewmodel_play(ViewmodelClip::Recharge, static_cast<f32>(e.iparam) / static_cast<f32>(grim::kTickRate));
+            }
             break;
         case kSpellEvSignature:
             if (is_own(f, e.entity) && e.iparam == kSignatureEvRefused) play_sound_ui("spells/dryfire");
@@ -437,11 +462,12 @@ i32 character_clip(const grim::Model& m, const EntityState& es, i32 current) {
     return c >= 0 ? c : current;
 }
 
-// Draws a character with the model of team `look` (a minion: the blockout, kTeamNone). `color` is
-// its team colour (a minion: the undead tint); `flags` adds model flags (a Marked enemy: seen
-// through walls).
+// Draws a character with the model of team `look` (a minion: the blockout, kTeamNone); which of
+// the team's characters follows from the entity number (a player's slot + 1). `color` is its team
+// colour (a minion: the undead tint); `flags` adds model flags (a Marked enemy: seen through
+// walls).
 void draw_character(EntityPresentation& p, const EntityState& es, f32 dt, u8 look, grim::Vec4 color, u32 flags = 0) {
-    const grim::ModelHandle h = character_model(look);
+    const grim::ModelHandle h = character_model(look, es.number > 0 ? es.number - 1u : 0u);
     const grim::Model* m = grim::model_data(h);
     if (!m) return;
     const i32 clip = character_clip(*m, es, p.clip);
@@ -696,29 +722,90 @@ void drop_presentation(EntityPresentation& p) {
     p = EntityPresentation{};
 }
 
-void draw_viewmodel(const ClientFrame& f, const grim::RenderView& view, f32 dt) {
+// The clips of a first-person model by role.
+ViewmodelClips viewmodel_clips_of(const grim::Model& m) {
+    ViewmodelClips c;
+    for (u32 i = 0; i < kViewmodelClipCount; ++i) {
+        c.index[i] = m.find_anim(viewmodel_clip_name(static_cast<ViewmodelClip>(i)));
+        if (c.index[i] >= 0) c.seconds[i] = m.anim_duration(static_cast<u32>(c.index[i]));
+    }
+    return c;
+}
+
+// Seconds until the held item's running recharge completes (0: none).
+f32 recharge_seconds_left(const ClientFrame& f) {
+    const u32 end = f.player.spell.recharge_end_tick;
+    if (end <= f.server_tick) return 0.0f;
+    return static_cast<f32>(end - f.server_tick) / static_cast<f32>(grim::kTickRate);
+}
+
+// The pose of the playing clip in `pose`. A clip that has just interrupted another keeps, fading
+// out, the difference between the pose drawn last and its own first frame.
+void viewmodel_pose(ViewState& s, const grim::Model& m, grim::Pose& pose) {
+    grim::pose_set_bind(m, pose);
+    const i32 clip = viewmodel_anim_clip_index(s.vm_anim, s.vm_clips);
+    if (clip < 0) return;
+    const u32 c = static_cast<u32>(clip);
+    if (s.vm_anim.fades != s.vm_fades_seen) {
+        s.vm_fades_seen = s.vm_anim.fades;
+        grim::sample_anim(m, c, 0.0f, false, pose);
+        s.vm_offset.bone_count = s.vm_pose_valid ? pose.bone_count : 0;
+        for (u32 b = 0; b < s.vm_offset.bone_count; ++b) {
+            s.vm_offset.translation[b] = s.vm_pose.translation[b] - pose.translation[b];
+            s.vm_offset.rotation[b] = s.vm_pose.rotation[b] * grim::conjugate(pose.rotation[b]);
+        }
+    }
+    grim::sample_anim(m, c, s.vm_anim.time, viewmodel_anim_loops(s.vm_anim), pose);
+    const f32 weight = viewmodel_anim_fade_weight(s.vm_anim);
+    if (weight > 0.0f && s.vm_offset.bone_count == pose.bone_count) {
+        for (u32 b = 0; b < pose.bone_count; ++b) {
+            pose.translation[b] += s.vm_offset.translation[b] * weight;
+            pose.rotation[b] = grim::nlerp(grim::Quat::identity(), s.vm_offset.rotation[b], weight) * pose.rotation[b];
+        }
+    }
+    s.vm_pose = pose;
+    s.vm_pose_valid = true;
+}
+
+// The model of the held item; a newly held one starts its draw clip.
+grim::ModelHandle held_viewmodel(const ClientFrame& f) {
     ViewState& s = vw();
     const PlayerState& ps = f.player;
-    if (!f.first_person || !f.has_player || !ps.alive || !r_drawviewmodel.b()) return;
     std::string_view name;
     if (ps.held_index < ps.inventory_count && ps.held_index < kMaxInventory && f.items) {
         const u16 item = ps.inventory[ps.held_index];
         if (item && item - 1u < f.items->count()) name = f.items->at(item - 1u).viewmodel.view();
     }
     const grim::ModelHandle h = viewmodel_for(name);
-    if (h != s.vm_model) {
-        s.vm_model = h;
-        s.vm_clip = -1;
-        viewmodel_play("draw");
-    }
+    if (h == s.vm_model) return h;
+    const grim::Model* m = grim::model_data(h);
+    s.vm_model = h;
+    s.vm_clips = m ? viewmodel_clips_of(*m) : ViewmodelClips{};
+    s.vm_anim = ViewmodelAnim{};
+    s.vm_fades_seen = 0;
+    s.vm_pose_valid = false;
+    viewmodel_play(ViewmodelClip::Draw);
+    return h;
+}
+
+void draw_viewmodel(const ClientFrame& f, const grim::RenderView& view, f32 dt) {
+    ViewState& s = vw();
+    const PlayerState& ps = f.player;
+    const bool inspect_down = cl_button_down(kClInspect);
+    const bool inspect = inspect_down && !s.inspect_was_down;
+    s.inspect_was_down = inspect_down;
+    if (f.has_player && !ps.alive) s.vm_model = {};  // the next life draws the item again
+    if (!f.first_person || !f.has_player || !ps.alive || !r_drawviewmodel.b()) return;
+    const grim::ModelHandle h = held_viewmodel(f);
     const grim::Model* m = grim::model_data(h);
     if (!m) return;
-    s.vm_time += dt;
-    if (s.vm_clip < 0 || (s.vm_one_shot && s.vm_time >= m->anim_duration(static_cast<u32>(s.vm_clip)))) {
-        s.vm_clip = m->find_anim("idle");
-        s.vm_time = 0.0f;
-        s.vm_one_shot = false;
-    }
+    ViewmodelFrame step;
+    step.dt = dt;
+    step.recharge_seconds = recharge_seconds_left(f);
+    step.recharge_due = step.recharge_seconds <= 0.0f && ps.held_index < kMaxInventory &&
+                        ps.spell.charges[ps.held_index] == 0 && ps.spell.reserve[ps.held_index] > 0;
+    step.inspect = inspect;
+    viewmodel_anim_advance(s.vm_anim, s.vm_clips, step);
     // Bob: a small figure-eight while running on the ground.
     const f32 speed = grim::length2d(f.player_velocity);
     const bool ground = ps.pm.ground_model != -1;
@@ -736,10 +823,7 @@ void draw_viewmodel(const ClientFrame& f, const grim::RenderView& view, f32 dt) 
     static grim::SkinMatrix skin[grim::kMaxBones];
     if (m->skinned()) {
         const u32 bones = m->bone_count();
-        grim::pose_set_bind(*m, pose);
-        if (s.vm_clip >= 0) {
-            grim::sample_anim(*m, static_cast<u32>(s.vm_clip), s.vm_time, !s.vm_one_shot, pose);
-        }
+        viewmodel_pose(s, *m, pose);
         grim::compute_model_space(*m, pose, std::span<grim::Mat4>(model_space, bones));
         grim::compute_skin_matrices(*m, std::span<const grim::Mat4>(model_space, bones),
                                     std::span<grim::SkinMatrix>(skin, bones));
@@ -766,10 +850,15 @@ void view_shutdown() {
         if (first && s.viewmodels[i].handle.valid()) grim::model_release(s.viewmodels[i].handle);
     }
     s.viewmodel_count = 0;
-    for (grim::ModelHandle& c : s.characters) {
-        if (c.valid()) grim::model_release(c);
-        c = {};
+    for (u32 t = 0; t < kTeamCount; ++t) {
+        if (s.team_models[t].valid()) grim::model_release(s.team_models[t]);
+        s.team_models[t] = {};
+        for (grim::ModelHandle& c : s.roster[t]) {
+            if (c.valid()) grim::model_release(c);
+            c = {};
+        }
     }
+    s.characters_loaded = false;
     if (s.barrier.valid()) grim::model_release(s.barrier);
     s.barrier = {};
     s.barrier_looked_up = false;
@@ -785,9 +874,9 @@ void view_reset() {
     }
     for (u32& w : s.projectile_fx_pending) w = 0;
     for (u64& w : s.brush_hidden) w = 0;  // a newly bound map shows every brush model
-    s.vm_clip = -1;
     s.vm_model = {};
-    s.vm_one_shot = false;
+    s.vm_anim = ViewmodelAnim{};
+    s.vm_pose_valid = false;
 }
 
 grim::RenderView view_compute(const ClientFrame& frame, bool free_camera, i32 width, i32 height) {

@@ -8,8 +8,8 @@ Checks
 textures  exact names/sizes/modes, <= 64 colours, seamless tiling of tiling
           materials, detail texture mean 128, sky faces seamless under the
           documented cube convention, GL/D3D upload recipe self-test,
-          model atlases (the faction atlases need a large team-colour mask),
-          preview sheet width
+          model atlases (the faction and roster atlases need a team-colour
+          mask), preview sheet width
 sprites   RGBA, sheet size = grid x frame size, additive sprites black/
           premultiplied with clear borders, sprites.gdf <-> files
 sounds    16-bit PCM mono, sample rate, peak -1 dBFS, seamless loops, silent
@@ -19,8 +19,13 @@ models    glTF 2.0 structure (buffers, views, accessors, bounds, targets,
           triangle budgets, animations (LINEAR, 30 fps, unit quaternions,
           valid targets), .gqc references (meshes, anims, bones, events);
           the faction characters keep the blockout's rig, animations and
-          .gqc entries, stay under twice its triangles and above the floor
-budget    total generated content < 15 MB
+          .gqc entries, stay under twice its triangles and above the floor;
+          the roster characters (the characters package) keep the blockout's
+          joints, clips, hit boxes, attachments and events and are the ones
+          game/client/cl_roster.cpp names; every item of the viewmodels
+          package has its model with the clips its module lists, and
+          items.gdf gives the item that model
+budget    total generated content < 32 MB
 """
 
 from __future__ import annotations
@@ -28,6 +33,7 @@ from __future__ import annotations
 import base64
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -38,6 +44,8 @@ if __package__ in (None, ""):
 import numpy as np                       # noqa: E402
 from PIL import Image                    # noqa: E402
 
+from assets import characters as CH      # noqa: E402
+from assets.characters import kit as CK  # noqa: E402
 from assets import common as C           # noqa: E402
 from assets import dsp as D              # noqa: E402
 from assets import gdf                   # noqa: E402
@@ -45,6 +53,7 @@ from assets import sky as SKY            # noqa: E402
 from assets import sounds as SND         # noqa: E402
 from assets import sprites as SPR        # noqa: E402
 from assets import textures as TEX       # noqa: E402
+from assets import viewmodels as VM      # noqa: E402
 
 
 class Report:
@@ -124,6 +133,10 @@ def check_textures(r: Report):
     atlases = [("models/v_staff.png", 256, "RGB"), ("models/props.png", 128, "RGB")]
     for name in CHARACTERS:
         atlases += [(f"models/{name}.png", 256, "RGB"), (f"models/{name}_mp.png", 256, "RGBA")]
+    for name in CH.ROSTER:
+        atlases += [(f"models/{name}.png", 512, "RGB"), (f"models/{name}_mp.png", 512, "RGBA")]
+    for item in VM.ITEMS:
+        atlases += [(f"models/v_{item}.png", 256, "RGB"), (f"models/v_{item}_mp.png", 256, "RGBA")]
     for rel, size, mode in atlases:
         p = root / rel
         if r.check(p.exists(), f"model texture missing: {rel}"):
@@ -131,12 +144,14 @@ def check_textures(r: Report):
             r.check(im.size == (size, size) and im.mode == mode, f"{rel}: {im.mode} {im.size}")
             if mode == "RGB":
                 r.check(_colours(im) <= C.TEXTURE_COLOURS, f"{rel}: too many colours")
-    for name in CHARACTERS:
+    for name in CHARACTERS + CH.ROSTER:
         mp = root / f"models/{name}_mp.png"
         if not mp.exists():
             continue
         a = np.asarray(Image.open(mp))
         r.check(a[..., 2].max() == 255, f"{name}_mp: no team-colour (B) region")
+        if name in CH.ROSTER:        # how much of her surface it covers is checked by characters/kit.py
+            continue
         r.check(a[..., 1].max() > 200, f"{name}_mp: no self-illumination (G) region")
         if name in FACTION_CHARACTERS:
             # players tell the teams apart by the colour of the robes
@@ -713,6 +728,108 @@ def _check_faction_character(r: Report, name: str, blockout: Gltf):
                 f"{name}.gqc: lods, anims, hit boxes, attachments or events differ from blockout.gqc")
 
 
+ROSTER_MAX_TRIANGLES = {"Body_LOD0": 9200, "Body_LOD1": 2500, "Body_LOD2": 950}   # LOD0 with its outline shell
+MAX_BONES = 48                                                                    # gmdl::kMaxBones
+ROSTER_MAX_SINK = (CK.MAX_SINK + CK.OUTLINE + 0.05) / 39.3701                     # metres
+
+
+def _gqc_entries(gqc: Path, keys: tuple) -> list | None:
+    """The entries of a .gqc under `keys`, in order; None if it cannot be read."""
+    body = _gqc_body(gqc)
+    return None if body is None else [e for e in body if e[0] in keys]
+
+
+def _check_roster_character(r: Report, name: str, blockout: Gltf):
+    """A roster character (assets/characters): the blockout's joints first, then her own swinging
+    ones; the blockout's clips, hit boxes, attachments and events (the server traces one hit box
+    table for every character); three LODs under the kit's triangle limits; nothing below the floor."""
+    p = blockout.path.with_name(f"{name}.gltf")
+    if not r.check(p.exists(), f"{name}.gltf missing"):
+        return
+    g = Gltf(p)
+    check_gltf_structure(r, g)
+    check_skin(r, g)
+    joints = [g.doc["nodes"][j]["name"] for j in g.doc["skins"][0]["joints"]]
+    base = len(EXPECTED_BLOCKOUT_JOINTS)
+    r.check(joints[:base] == EXPECTED_BLOCKOUT_JOINTS, f"{name}: the first joints are not the blockout's")
+    r.check(len(joints) <= MAX_BONES and len(set(joints)) == len(joints), f"{name}: {len(joints)} joints")
+    rig, base_rig = _rig(g), _rig(blockout)
+    r.check(all(np.allclose(rig[("bind", j)], base_rig[("bind", j)], atol=1e-6) for j in EXPECTED_BLOCKOUT_JOINTS
+                if ("bind", j) in rig), f"{name}: a blockout joint has moved (the hit boxes would not fit)")
+    tri = triangle_counts(g)
+    r.check(set(tri) == set(ROSTER_MAX_TRIANGLES), f"{name}: meshes {sorted(tri)}")
+    for lod, limit in ROSTER_MAX_TRIANGLES.items():
+        r.check(0 < tri.get(lod, 0) <= limit, f"{name} {lod}: {tri.get(lod, 0)} tris (limit {limit})")
+    skinned = [n for n in g.doc["nodes"] if "mesh" in n]
+    r.check(len(skinned) == 3 and all(n.get("skin") == 0 for n in skinned), f"{name}: every LOD must use the skin")
+    mats = [m["name"] for m in g.doc.get("materials", [])]
+    r.check(mats == [f"models/{name}"], f"{name} materials {mats}")
+    check_animations(r, g, CHARACTER_ANIMS)
+    for a in g.doc.get("animations", []):
+        if a["name"] == "death":                 # the corpse lies on its clothes
+            continue
+        low = _lowest_point(g, a)                # the kit's limit, plus the outline shell around the body
+        r.check(low > -ROSTER_MAX_SINK, f"{name}/{a['name']}: cloth, hair or feet {-low:.3f} m below the floor")
+    gq = p.with_suffix(".gqc")
+    if r.check(gq.exists(), f"{name}.gqc missing"):
+        check_gqc(r, gq, g)
+        shared = ("anim", "hitbox", "attachment", "event")
+        own = _gqc_entries(gq, shared)
+        r.check(own is not None and own == _gqc_entries(blockout.path.with_suffix(".gqc"), shared),
+                f"{name}.gqc: anims, hit boxes, attachments or events differ from blockout.gqc")
+
+
+def check_roster_table(r: Report):
+    """game/client/cl_roster.cpp draws the models the characters package generates, in its order."""
+    src = C.REPO_ROOT / "game" / "client" / "cl_roster.cpp"
+    if not r.check(src.exists(), f"{src.name} missing"):
+        return
+    text = src.read_text(encoding="utf-8")
+    for table, names in (("kCovenant", CH.COVENANT), ("kWardens", CH.WARDENS)):
+        m = re.search(rf"{table}\[kRosterPerTeam\] = \{{(.*?)\}};", text, re.S)
+        found = re.findall(r'"characters/(\w+)"', m.group(1)) if m else []
+        r.check(tuple(found) == tuple(names), f"cl_roster.cpp {table} {found} != characters package {list(names)}")
+
+
+def _check_item_viewmodel(r: Report, item: str, root: Path):
+    """An item's first-person model (assets/viewmodels): the shared arm rig first, a model and atlas
+    of its own, and exactly the clips its module lists, at their lengths."""
+    name = f"v_{item}"
+    p = root / "viewmodels" / f"{name}.gltf"
+    if not r.check(p.exists(), f"{name}.gltf missing"):
+        return
+    g = Gltf(p)
+    check_gltf_structure(r, g)
+    check_skin(r, g)
+    joints = [g.doc["nodes"][j]["name"] for j in g.doc["skins"][0]["joints"]]
+    r.check(joints[:4] == ["root", "arm_r", "hand_r", "staff"] and len(joints) <= MAX_BONES, f"{name} joints {joints}")
+    total = sum(triangle_counts(g).values())
+    r.check(800 <= total <= 4000, f"{name} {total} tris outside 800-4000")
+    mats = [m["name"] for m in g.doc.get("materials", [])]
+    r.check(mats == [f"models/{name}"], f"{name} materials {mats}")
+    mod = VM.load(item)
+    r.check(mod.NAME == name, f"{item}.py: NAME {mod.NAME!r} is not {name!r}")
+    check_animations(r, g, {clip: seconds for clip, seconds, _loop, _fn in mod.ANIMS})
+    gq = p.with_suffix(".gqc")
+    if r.check(gq.exists(), f"{name}.gqc missing"):
+        check_gqc(r, gq, g)
+
+
+def check_item_table(r: Report):
+    """Every item with a module in the viewmodels package is an item of items.gdf that names the
+    module's model, and items.gdf names no viewmodel that is not generated."""
+    path = C.CONTENT_DIR / "defs" / "items.gdf"  # written by hand: the repository's, wherever the art goes
+    if not r.check(path.exists(), "defs/items.gdf missing"):
+        return
+    used = {b.name: b.get("viewmodel", [""])[0] for b in gdf.parse(path.read_text(encoding="utf-8")) if b.type == "item"}
+    for item in VM.ITEMS:
+        r.check(used.get(item) == f"models/viewmodels/v_{item}",
+                f"items.gdf: item {item} has viewmodel {used.get(item)!r}, not models/viewmodels/v_{item}")
+    generated = {f"models/viewmodels/v_{item}" for item in VM.ITEMS} | {"models/viewmodels/v_staff", ""}
+    for item, model in used.items():
+        r.check(model in generated, f"items.gdf: item {item} names {model}, which is not generated")
+
+
 def check_models(r: Report):
     root = C.content_dir() / "models"
     # --- blockout
@@ -743,6 +860,9 @@ def check_models(r: Report):
             check_gqc(r, gq, g)
         for name in FACTION_CHARACTERS:
             _check_faction_character(r, name, g)
+        for name in CH.ROSTER:
+            _check_roster_character(r, name, g)
+    check_roster_table(r)
     # --- viewmodel
     p = root / "viewmodels" / "v_staff.gltf"
     if r.check(p.exists(), "v_staff.gltf missing"):
@@ -759,24 +879,10 @@ def check_models(r: Report):
         gq = p.with_suffix(".gqc")
         if r.check(gq.exists(), "v_staff.gqc missing"):
             check_gqc(r, gq, g)
-    # --- item viewmodels (temporary art: the staff's skeleton, arm and atlas)
-    for name in ("v_dagger", "v_sword", "v_wand", "v_lance", "v_tome", "v_censer", "v_bow", "v_crossbow"):
-        p = root / "viewmodels" / f"{name}.gltf"
-        if not r.check(p.exists(), f"{name}.gltf missing"):
-            continue
-        g = Gltf(p)
-        check_gltf_structure(r, g)
-        check_skin(r, g)
-        joints = [g.doc["nodes"][j]["name"] for j in g.doc["skins"][0]["joints"]]
-        r.check(joints == ["root", "arm_r", "hand_r", "staff"], f"{name} joints {joints}")
-        total = sum(triangle_counts(g).values())
-        r.check(800 <= total <= 4000, f"{name} {total} tris outside 800-4000")
-        mats = [m["name"] for m in g.doc.get("materials", [])]
-        r.check(mats == ["models/v_staff"], f"{name} materials {mats}")
-        check_animations(r, g, {"idle": 2.0, "cast": 0.35, "draw": 0.5, "inspect": 2.0})
-        gq = p.with_suffix(".gqc")
-        if r.check(gq.exists(), f"{name}.gqc missing"):
-            check_gqc(r, gq, g)
+    # --- item viewmodels
+    for item in VM.ITEMS:
+        _check_item_viewmodel(r, item, root)
+    check_item_table(r)
     # --- props
     for prop, lo, hi in (("crate", 12, 50), ("torch", 12, 1500)):
         p = root / "props" / f"{prop}.gltf"
@@ -802,6 +908,11 @@ def check_models(r: Report):
 # Budget
 # ===========================================================================
 
+# Most of it is the models: a roster character is about 1 MB of glTF (three LODs, an outline shell
+# and seven clips for up to 48 joints, stored as text), an item viewmodel about 0.4 MB.
+BUDGET_BYTES = 32 * 1024 * 1024
+
+
 def check_budget(r: Report):
     total = 0
     root = C.content_dir()
@@ -809,7 +920,7 @@ def check_budget(r: Report):
         for p in (root / sub).rglob("*"):
             if p.is_file():
                 total += p.stat().st_size
-    r.check(total < 15 * 1024 * 1024, f"generated content is {total / 1e6:.1f} MB (budget 15 MB)")
+    r.check(total < BUDGET_BYTES, f"generated content is {total / 1e6:.1f} MB (budget {BUDGET_BYTES >> 20} MB)")
     return total
 
 

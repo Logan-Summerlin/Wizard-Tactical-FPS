@@ -1717,6 +1717,11 @@ Today `grimc validate` still carries SPELLSTRIKE's budget numbers as its default
 | Skybox | — | 6 × 256² (Low) / 6 × 512² (High) | Plus optional 3D sky props |
 | Decals | — | 64²–128² | Scorch, frost, glyph, blood |
 
+The MVP's ten roster characters are above the player character row (about
+4,500 triangles at LOD 0, twice that with their outline shell). The deviation
+and its options are open decision D-36
+([open-decisions.md](design/open-decisions.md)).
+
 ### 15.3 Texture guidelines
 
 - Paint or source at 2–4× the target resolution, then let `texc` downsample and quantize. Keep hand-tuned contrast and crisp edges, the period look of HL1 and Quake II textures.
