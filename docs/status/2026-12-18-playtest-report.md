@@ -1,7 +1,7 @@
 # Playtest 2026-12-17: five comments — 2026-12-18
 
-Work on `claude/intelligent-bardeen-8nm07s`. CI still does not run (billing),
-so the `windows-msvc` job is unchecked.
+Work on `claude/intelligent-bardeen-8nm07s`. CI runs again: every job of
+the push of `050475d` passed, `windows-msvc` included.
 
 | Comment | Commit | What changed | Where |
 |---|---|---|---|
@@ -40,11 +40,14 @@ matches). A bot blocked by a character now walks round it
   the floor on the near side of the crate dark and lights its own side.
 * The new regression tests (the detour round a blocking character, a light
   behind a wall) were checked to fail without their fix.
+* CI on the push of `050475d`: lint, content, fuzz (20 s per target),
+  linux-gcc, linux-clang, linux-asan, linux-server, mingw-syntax and
+  windows-msvc all passed.
 
 ## Not verified / open
 
-* Windows (MSVC): only the MinGW syntax check ran. TSan was not run: no
-  threading code changed.
+* Windows: the CI job builds and runs the tests with MSVC; nobody played
+  the Windows build. TSan was not run: no threading code changed.
 * Not played by a person: every check is a test, a headless match or a
   screenshot. The rates, the one-shot headshots and the plays need the next
   playtest (D-35).
