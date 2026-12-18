@@ -143,11 +143,34 @@ release the page; on a real GPU the upload is a queued driver copy.
    grimc emits one side), classified by material flags into opaque,
    alpha-tested, sky, liquid or skip (`nodraw`, triggers).
 4. **Dynamic lights** (`render_dlights()`, sphere vs. leaf bounds, refined by
-   the PVS of the light's cluster) produce a per-face candidate mask; each
-   batch keeps the strongest `r_dlights_max` (luminance x attenuation at the
-   nearest point of the batch bounds; at most 8, the shader's slots).
-5. **Batches:** faces are bucketed per slot (material x lightmap page x
-   dlight mask), sorted, and their indices written into one `u32` scratch
+   the PVS of the light's cluster) produce a per-face candidate mask. A
+   light touches a face when its sphere reaches the face's bounds from the
+   front **and a line from the light to the face is clear**
+   (`WorldVisInput::light_reaches` = `render_scene_visible`, a ray through
+   the collision world to up to six points of the part of the face's bounds
+   inside the light's radius: the nearest to the light, the centre and the
+   four corners, each 1 unit off the surface and 2 units inside the bounds;
+   the first clear line ends the test). So a cast flash behind a wall
+   does not light the floor on the near side of the wall; the PVS alone
+   only keeps light out of rooms that cannot see the light's room. The
+   test is per face, not per pixel: a face the light reaches in part is lit
+   as a whole, so light still bends round a corner or a crate by the size
+   of one face. Two points were too few: the map compiler cuts a floor
+   along the sides of what stands on it, so the nearest point of the floor
+   beside a crate is at the crate's foot, and whole floor faces stayed dark
+   next to a light that plainly reached them. Cost on the development VM
+   (informational): 72 lines for four radius-300 lights on `ashford_keep`
+   (+0.05 ms a frame), 724 lines for eight radius-800 lights in the great
+   hall (+0.3 to 0.7 ms). A light
+   inside something solid (it does not reach its own position) is not
+   tested, and neither is anything without a collision world.
+5. **Batches:** faces are bucketed per slot (material x lightmap page);
+   within a slot the faces no light touches form one batch and the lit
+   faces one batch per set of lights, so a face draws with exactly the
+   lights that reach it (at most `r_dlights_max`, the strongest by luminance
+   x attenuation at the nearest point of the face bounds; at most 8, the
+   shader's slots; at most 4096 lit faces a frame, the rest draw unlit).
+   The batches are sorted and their indices written into one `u32` scratch
    array uploaded into the frame's `StreamBuffer`. Index layout: `[opaque]
    [alpha-tested] [sky] [liquids, back to front] [brush entity batches]`.
 6. **Brush entities** (models >= 1): culled by world-space bounds against the
@@ -322,5 +345,9 @@ see [render.md §9](render.md#9-screenshots-automation-r_speeds).
   multisampled default framebuffer); D3D11 compiled (MinGW syntax check) but
   not run.
 * Dynamic lights do not light liquids; no 3D sky, no `env_cubemap` probes.
+* The line-of-sight test of a dynamic light is per face, not per pixel: a
+  face lit through a doorway is lit as a whole, and a floor that runs under
+  a `func_detail` brush (a pillar, a crate) is one face on both sides of
+  it. Brush entities take lights by their bounds, without the test.
 * Light style timings above are llvmpipe numbers; the HD 520 numbers come
   from the hardware lab.

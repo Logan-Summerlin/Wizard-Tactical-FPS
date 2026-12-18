@@ -197,6 +197,14 @@ Vec3 unpack_rgb8(i32 rgb) {
                 static_cast<f32>(v & 0xFFu) / 255.0f);
 }
 
+// Where a cast's flash light stands: `ahead` units from `from` along `dir`, but 4 units short of
+// a wall in between, so the flash of a caster who faces a wall stays on the caster's side of it.
+Vec3 flash_origin(Vec3 from, Vec3 dir, f32 ahead) {
+    const grim::SceneTrace tr = grim::render_scene_trace(from, from + dir * ahead);
+    if (!tr.hit) return from + dir * ahead;
+    return from + dir * grim::max(ahead * tr.fraction - 4.0f, 0.0f);
+}
+
 void flash_light(Vec3 origin, i32 rgb, f32 radius) {
     if (!(radius > 0.0f) || rgb == 0) return;
     grim::DynamicLight l;
@@ -244,7 +252,7 @@ void spell_event(const ClientFrame& f, const GameEvent& e) {
     switch (kind) {
         case kSpellEvCast:
             spawn_fx(f, e.id, e.position, e.normal, e.normal, 1.0f, owner);
-            flash_light(e.position + e.normal * 24.0f, e.iparam, e.fparam);
+            flash_light(flash_origin(e.position, e.normal, 24.0f), e.iparam, e.fparam);
             if (is_own(f, e.entity) && f.first_person) viewmodel_play("cast");
             break;
         case kSpellEvTracer: {

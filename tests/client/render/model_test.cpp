@@ -188,6 +188,17 @@ TEST_CASE("dynamic light picking per model") {
     CHECK(out[1] == 1);
     // The same lights on a world model: all three.
     CHECK(model_pick_dlights(vm_lights, 3, vm_box, 8, false, eye, out) == 3);
+
+    // With a line-of-sight test (a wall along x = 50): only the lights on the model's side,
+    // and the viewmodel only the lights that reach the eye.
+    const auto wall = [](Vec3 from, Vec3 to) { return (from.x < 50.0f) == (to.x < 50.0f); };
+    n = model_pick_dlights(lights, 7, box, 8, false, Vec3(), out, wall);
+    REQUIRE(n == 1);
+    CHECK(out[0] == 1);
+    CHECK(model_pick_dlights(vm_lights, 3, vm_box, 8, true, eye, out, wall) == 0);
+    // A light inside something solid (it does not reach its own position) is not tested.
+    const auto solid = [](Vec3, Vec3) { return false; };
+    CHECK(model_pick_dlights(lights, 7, box, 8, false, Vec3(), out, solid) == 4);
 }
 
 TEST_CASE("CPU skinning reference matches the animation module") {

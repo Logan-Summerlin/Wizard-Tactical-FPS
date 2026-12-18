@@ -44,7 +44,6 @@ effect fire_cast {
         color       1.0 0.62 0.25
         alpha       1.0 0.0
         duration    0.14
-        occlusion   false
         random_rotation true
     }
     glow {
@@ -53,7 +52,6 @@ effect fire_cast {
         color       1.0 0.45 0.12
         alpha       0.8 0.0
         duration    0.18
-        occlusion   false
     }
     particles {
         sprite      ember
@@ -291,7 +289,6 @@ effect storm_cast {
         color       0.75 0.85 1.0
         alpha       1.0 0.0
         duration    0.08
-        occlusion   false
         random_rotation true
     }
     glow {
@@ -300,7 +297,6 @@ effect storm_cast {
         color       0.5 0.62 1.0
         alpha       0.7 0.0
         duration    0.1
-        occlusion   false
     }
     particles {
         pixel       true
@@ -424,13 +420,13 @@ effect bolt_impact {
 
 effect hex_cast {
     placeholder true
-    glow { sprite flare_cast  size 26  color 0.55 0.9 0.35  alpha 1.0 0.0  duration 0.08  occlusion false }
+    glow { sprite flare_cast  size 26  color 0.55 0.9 0.35  alpha 1.0 0.0  duration 0.08 }
     dlight { color 0.55 0.85 0.35  radius 110  duration 0.03  fade_out 0.03 }
 }
 
 effect arcane_cast {
     placeholder true
-    glow { sprite flare_cast  size 26  color 0.75 0.55 1.0  alpha 1.0 0.0  duration 0.08  occlusion false }
+    glow { sprite flare_cast  size 26  color 0.75 0.55 1.0  alpha 1.0 0.0  duration 0.08 }
     dlight { color 0.7 0.55 1.0  radius 110  duration 0.03  fade_out 0.03 }
 }
 
@@ -555,7 +551,7 @@ effect censer_flames {
         alpha       0.9 0.0
         drag        1.5
     }
-    glow { sprite flare_cast  size 30  color 1.0 0.5 0.15  alpha 1.0 0.0  duration 0.1  occlusion false }
+    glow { sprite flare_cast  size 30  color 1.0 0.5 0.15  alpha 1.0 0.0  duration 0.1 }
 }
 
 // Gale Staff cone of wind.
@@ -1090,7 +1086,7 @@ effect fire_pool {
     gameplay    true
     placeholder true
     max_lifetime 12
-    glow { sprite glow_soft  size 340  color 1.0 0.45 0.1  alpha 0.55  pulse 3 0.2  occlusion false }
+    glow { sprite glow_soft  size 340  color 1.0 0.45 0.1  alpha 0.55  pulse 3 0.2 }
     particles {
         sprite      fireball
         rate        40
@@ -1166,7 +1162,7 @@ effect thunder_blast {
 // Frostshard Staff cast flare (frost: cyan-white).
 effect frost_cast {
     placeholder true
-    glow { sprite flare_cast  size 24  color 0.65 0.92 1.0  alpha 1.0 0.0  duration 0.06  occlusion false }
+    glow { sprite flare_cast  size 24  color 0.65 0.92 1.0  alpha 1.0 0.0  duration 0.06 }
     dlight { color 0.6 0.9 1.0  radius 90  duration 0.03  fade_out 0.03 }
 }
 
@@ -1174,7 +1170,7 @@ effect frost_cast {
 effect void_cast {
     placeholder true
     gameplay    true
-    glow { sprite flare_cast  size 48  color 0.65 0.35 1.0  alpha 1.0 0.0  duration 0.12  occlusion false }
+    glow { sprite flare_cast  size 48  color 0.65 0.35 1.0  alpha 1.0 0.0  duration 0.12 }
     particles {
         sprite      spark
         count       8
@@ -1271,7 +1267,7 @@ effect skeleton_rise {
         alpha       0.8 0.0
         drag        1.5
     }
-    glow { sprite glow_soft  size 90  color 0.45 0.9 0.3  alpha 0.8 0.0  duration 0.5  occlusion false }
+    glow { sprite glow_soft  size 90  color 0.45 0.9 0.3  alpha 0.8 0.0  duration 0.5 }
 }
 
 // A Grave Bell in flight (death: a dull green glow with a faint trail).
@@ -1296,7 +1292,7 @@ effect grave_bell_ring {
     gameplay    true
     placeholder true
     sprite { sprite glow_soft  scale 4.0 7.0  color 0.45 0.95 0.3  alpha 0.8 0.0  duration 0.6  normal_offset 2 }
-    glow { sprite flare_cast  size 70  color 0.55 1.0 0.35  alpha 1.0 0.0  duration 0.25  occlusion false }
+    glow { sprite flare_cast  size 70  color 0.55 1.0 0.35  alpha 1.0 0.0  duration 0.25 }
     dlight { color 0.45 0.9 0.3  radius 260  duration 0.1  fade_out 0.5 }
 }
 

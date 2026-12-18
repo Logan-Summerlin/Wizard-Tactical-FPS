@@ -13,7 +13,8 @@
 namespace grim {
 namespace {
 
-constexpr f32 kBackfaceEpsilon = 0.01f;  // faces this close behind their plane are left to the GPU
+constexpr f32 kBackfaceEpsilon = 0.01f;      // faces this close behind their plane are left to the GPU
+constexpr u32 kDroppedOffset = 0xFFFFFFFFu;  // an index range that did not fit in the frame's index array
 
 inline Vec3 v3(const float* p) { return Vec3(p[0], p[1], p[2]); }
 
@@ -177,8 +178,11 @@ void WorldVis::build_slots(const BspMap& map, MemTag tag) {
     alloc_array(slot_light_mask_, tag, nslots, 0u);
     alloc_array(slot_light_strength_, tag, static_cast<usize>(nslots) * kMaxDynamicLights, 0.0f);
     alloc_array(touched_slots_, tag, nslots, 0u);
+    // A batch per slot for the unlit faces, and at most one per lit face.
     batches_ = Array<WorldBatch>(tag);
-    batches_.resize(nslots);
+    batches_.resize(nslots + kWorldMaxLitFaces);
+    lit_faces_ = Array<LitFace>(tag);
+    lit_faces_.resize(kWorldMaxLitFaces);
 }
 
 // Per-frame arrays: what update() fills for faces, leafs and liquids.
@@ -274,6 +278,7 @@ void WorldVis::shutdown() {
     leaf_light_mask_.reset();
     visible_faces_.reset();
     batches_.reset();
+    lit_faces_.reset();
     liquids_.reset();
     model_state_.reset();
     model_faces_.reset();
@@ -367,6 +372,7 @@ void WorldVis::collect_pvs_leafs(i32 cluster, bool draw_all) {
 
 void WorldVis::assign_lights(const WorldVisInput& in) {
     frame_lights_ = 0;
+    sight_lights_ = 0;
     if (!in.lights || in.max_lights_per_batch == 0) return;
     const u32 count = in.light_count < kMaxDynamicLights ? in.light_count : kMaxDynamicLights;
     const auto leafs = map_->leafs();
@@ -374,6 +380,9 @@ void WorldVis::assign_lights(const WorldVisInput& in) {
         const DynamicLight& l = in.lights[i];
         if ((l.flags & kDLightNoWorld) || !(l.radius > 0.0f) || !is_finite(l.radius)) continue;
         frame_lights_ |= 1u << i;
+        // A light inside something solid (an impact at a wall) reaches nothing by a line:
+        // it lights by its sphere alone.
+        if (in.light_reaches && in.light_reaches(l.origin, l.origin)) sight_lights_ |= 1u << i;
         const i32 light_cluster = map_->cluster_for_point(l.origin);
         const Bounds sphere = Bounds::from_center_extents(l.origin, Vec3(l.radius, l.radius, l.radius));
         const u32 bit = 1u << i;
@@ -429,6 +438,41 @@ void WorldVis::collect_faces(const WorldVisInput& in) {
     }
 }
 
+namespace {
+
+constexpr f32 kLightSightLift = 1.0f;   // the line to a face ends this far off its surface
+constexpr f32 kLightSightInset = 2.0f;  // and this far inside the face's bounds: clear of what the face touches
+
+// Whether light `l` reaches the face with bounds `fb` on the plane (n, dist): a clear line to
+// one of six points of the part of the bounds inside the light's radius -- the nearest to the
+// light, the centre and the four corners across the plane's two wide axes -- each moved onto
+// the plane and kLightSightLift off it on the light's side. Six, because the map compiler cuts
+// a floor along the sides of what stands on it: the nearest point of such a face is often at
+// the foot of the thing that hides the rest of the face.
+bool light_reaches_face(const WorldVisInput& in, const DynamicLight& l, const Bounds& fb, Vec3 n, f32 dist) {
+    const f32 lift = dot(n, l.origin) - dist >= 0.0f ? kLightSightLift : -kLightSightLift;
+    const auto reaches = [&](Vec3 p) { return in.light_reaches(l.origin, p - n * (dot(n, p) - dist - lift)); };
+    const Vec3 reach(l.radius, l.radius, l.radius);
+    const Vec3 inset(kLightSightInset, kLightSightInset, kLightSightInset);
+    const Vec3 mid = (max(fb.mins, l.origin - reach) + min(fb.maxs, l.origin + reach)) * 0.5f;
+    const Vec3 lo = min(max(fb.mins, l.origin - reach) + inset, mid);
+    const Vec3 hi = max(min(fb.maxs, l.origin + reach) - inset, mid);
+    if (reaches(clamp(l.origin, lo, hi)) || reaches(mid)) return true;
+    const Vec3 an(std::fabs(n.x), std::fabs(n.y), std::fabs(n.z));
+    const usize flat = an.x >= an.y && an.x >= an.z ? 0 : (an.y >= an.z ? 1 : 2);  // the plane's thin axis
+    const usize u = (flat + 1) % 3;
+    const usize v = (flat + 2) % 3;
+    for (u32 corner = 0; corner < 4; ++corner) {
+        Vec3 p = mid;
+        p[u] = (corner & 1u) ? hi[u] : lo[u];
+        p[v] = (corner & 2u) ? hi[v] : lo[v];
+        if (reaches(p)) return true;
+    }
+    return false;
+}
+
+}  // namespace
+
 void WorldVis::test_face_lights(u32 face, u32 candidates, const WorldVisInput& in) {
     const gbsp::Face& f = map_->faces()[face];
     const gbsp::Plane& p = map_->planes()[f.plane];
@@ -444,6 +488,7 @@ void WorldVis::test_face_lights(u32 face, u32 candidates, const WorldVisInput& i
         if (std::fabs(pd) >= l.radius) continue;
         const f32 s = light_strength(l, fb);
         if (s <= 0.0f) continue;
+        if ((sight_lights_ & (1u << i)) && !light_reaches_face(in, l, fb, n, p.dist)) continue;
         face_lights_[face] |= 1u << i;
         if (slot == kWorldNoSlot) continue;
         f32& dst = slot_light_strength_[static_cast<usize>(slot) * kMaxDynamicLights + i];
@@ -628,11 +673,16 @@ void WorldVis::count_visible_faces(const WorldVisInput& in) {
                     slot_light_mask_[slot] = 0;
                     touched_slots_[touched_count_++] = slot;
                 }
-                slot_indices_[slot] += f.num_indices;
-                ++slot_faces_[slot];
                 if (face_candidates_[fi] & frame_lights_)
                     test_face_lights(fi, face_candidates_[fi] & frame_lights_, in);
+                if (lit_count_ == lit_faces_.size()) face_lights_[fi] = 0;  // past the frame's limit: unlit
                 frame_used_lights_ |= face_lights_[fi];
+                if (face_lights_[fi] != 0) {
+                    lit_faces_[lit_count_++] = LitFace{(u64{slot} << 32) | face_lights_[fi], fi, 0};
+                } else {
+                    slot_indices_[slot] += f.num_indices;
+                    ++slot_faces_[slot];
+                }
                 break;
             }
             case WorldFaceKind::Sky: ++stats_.sky_faces; break;
@@ -649,54 +699,91 @@ void WorldVis::count_visible_faces(const WorldVisInput& in) {
         }
     }
     stats_.visible_faces = visible_count_;
+    stats_.lit_faces = lit_count_;
 }
 
-// Step 4b: one batch per used slot, in slot order (opaque slots sort before
-// alpha-tested ones), each with its range of the index array and its
-// strongest lights. A slot that does not fit in `capacity` is dropped.
-// Returns the end of the batches' index range.
+void WorldVis::add_batch(u32 slot, u32 first_index, u32 index_count, u32 face_count, u32 light_mask) {
+    WorldBatch& b = batches_[opaque_count_ + alpha_count_];
+    b.slot = slot;
+    b.material = slot_material_[slot];
+    b.page = slot_page_[slot];
+    b.first_index = first_index;
+    b.index_count = index_count;
+    b.face_count = face_count;
+    b.light_mask = light_mask;
+    if (slot_kind_[slot] == WorldFaceKind::Opaque) {
+        ++opaque_count_;
+    } else {
+        ++alpha_count_;
+    }
+}
+
+// One batch for the lit faces from lit_faces_[first] on that share its key (slot and lights),
+// with the strongest of those lights. Returns the entry after them. Faces that do not fit in
+// `capacity` are dropped.
+u32 WorldVis::add_lit_batch(const WorldVisInput& in, u32 first, u32 capacity, u32* cursor) {
+    const auto faces = map_->faces();
+    const u64 key = lit_faces_[first].key;
+    u32 end = first;
+    u32 n = 0;
+    for (; end < lit_count_ && lit_faces_[end].key == key; ++end) {
+        lit_faces_[end].offset = *cursor + n;
+        n += faces[lit_faces_[end].face].num_indices;
+    }
+    if (*cursor > capacity || n > capacity - *cursor) {
+        stats_.overflow += end - first;
+        for (u32 i = first; i < end; ++i) lit_faces_[i].offset = kDroppedOffset;
+        return end;
+    }
+    const u32 slot = static_cast<u32>(key >> 32);
+    const u32 lights =
+        pick_lights(static_cast<u32>(key), &slot_light_strength_[static_cast<usize>(slot) * kMaxDynamicLights],
+                    in.max_lights_per_batch);
+    add_batch(slot, *cursor, n, end - first, lights);
+    *cursor += n;
+    return end;
+}
+
+// Step 4b: the batches, in slot order (opaque slots sort before alpha-tested ones): per used
+// slot one of its unlit faces, then one per set of lights of its lit faces. Each gets its range
+// of the index array. Faces that do not fit in `capacity` are dropped. Returns the end of the
+// batches' index range.
 u32 WorldVis::build_batches(const WorldVisInput& in, u32 capacity) {
     std::sort(touched_slots_.data(), touched_slots_.data() + touched_count_);
+    std::sort(lit_faces_.data(), lit_faces_.data() + lit_count_,
+              [](const LitFace& a, const LitFace& b) { return a.key != b.key ? a.key < b.key : a.face < b.face; });
     u32 cursor = 0;
-    u32 nb = 0;
+    u32 lit = 0;
     for (u32 t = 0; t < touched_count_; ++t) {
         const u32 slot = touched_slots_[t];
         const u32 n = slot_indices_[slot];
+        slot_cursor_[slot] = kDroppedOffset;
         if (cursor > capacity || n > capacity - cursor) {
             stats_.overflow += slot_faces_[slot];
-            slot_cursor_[slot] = 0xFFFFFFFFu;  // dropped
-            continue;
+        } else if (slot_faces_[slot] > 0) {
+            add_batch(slot, cursor, n, slot_faces_[slot], 0);
+            slot_cursor_[slot] = cursor;
+            cursor += n;
         }
-        WorldBatch& b = batches_[nb++];
-        b.slot = slot;
-        b.material = slot_material_[slot];
-        b.page = slot_page_[slot];
-        b.first_index = cursor;
-        b.index_count = n;
-        b.face_count = slot_faces_[slot];
-        b.light_mask =
-            pick_lights(slot_light_mask_[slot], &slot_light_strength_[static_cast<usize>(slot) * kMaxDynamicLights],
-                        in.max_lights_per_batch);
-        if (slot_kind_[slot] == WorldFaceKind::Opaque) {
-            ++opaque_count_;
-        } else {
-            ++alpha_count_;
-        }
-        slot_cursor_[slot] = cursor;
-        cursor += n;
+        while (lit < lit_count_ && (lit_faces_[lit].key >> 32) == slot) lit = add_lit_batch(in, lit, capacity, &cursor);
     }
     return cursor;
 }
 
-// Copies the indices of every batched face into its slot's range.
+// Copies the indices of every batched face into its batch's range: an unlit face into its
+// slot's, a lit face to its own offset.
 void WorldVis::emit_batch_faces(u32* indices, u32 batch_end) {
     for (u32 i = 0; i < visible_count_; ++i) {
         const u32 fi = visible_faces_[i];
         const WorldFaceKind kind = face_kind_[fi];
         if (kind != WorldFaceKind::Opaque && kind != WorldFaceKind::AlphaTest) continue;
         const u32 slot = face_slot_[fi];
-        if (slot_cursor_[slot] == 0xFFFFFFFFu) continue;
+        if (face_lights_[fi] != 0 || slot_cursor_[slot] == kDroppedOffset) continue;
         emit_face(fi, indices, batch_end, &slot_cursor_[slot]);
+    }
+    for (u32 i = 0; i < lit_count_; ++i) {
+        u32 offset = lit_faces_[i].offset;
+        if (offset != kDroppedOffset) emit_face(lit_faces_[i].face, indices, batch_end, &offset);
     }
 }
 
@@ -743,6 +830,7 @@ u32 WorldVis::update(const WorldVisInput& in, u32* indices, u32 capacity) {
     opaque_count_ = alpha_count_ = 0;
     sky_first_ = sky_count_ = 0;
     liquid_count_ = 0;
+    lit_count_ = 0;
     model_draw_count_ = model_batch_count_ = model_visible_count_ = 0;
     frame_used_lights_ = 0;
     if (!map_) return 0;

@@ -2,7 +2,7 @@
 // synthetic three-room map of world_test_map.h: PVS + frustum + back-face
 // culling give the expected face sets; batches group by (material, page),
 // sorted, within the index buffer; sky / liquid lists; brush entities;
-// dynamic light assignment.
+// dynamic light assignment, with and without a line-of-sight test.
 #include <doctest.h>
 
 #include <algorithm>
@@ -56,7 +56,28 @@ struct Fixture {
         for (u32 f : vis.visible_faces()) s.insert(f);
         return s;
     }
+
+    // The opaque batch whose index range holds `face` (null: not drawn in one).
+    const WorldBatch* batch_of(u32 face) const {
+        const gbsp::Face& f = map.faces()[face];
+        const u32* want = map.indices().data() + f.first_index;
+        for (const WorldBatch& b : vis.opaque_batches()) {
+            const u32* first = indices.data() + b.first_index;
+            const u32* last = first + b.index_count;
+            if (std::search(first, last, want, want + f.num_indices) != last) return &b;
+        }
+        return nullptr;
+    }
 };
+
+// WorldVisInput::light_reaches for a wall along x = 0, between rooms A and B (a point on the
+// plane is in the wall).
+bool wall_between_a_and_b(Vec3 from, Vec3 to) { return from.x * to.x > 0.0f; }
+// ... and for a light inside something solid: it does not even reach its own position.
+bool reaches_nothing(Vec3, Vec3) { return false; }
+
+// Something low stands on the floor and hides all of it but the strip y > 100; the air above is clear.
+bool floor_hidden_but_a_strip(Vec3, Vec3 to) { return to.y > 100.0f || to.z > 32.0f; }
 
 }  // namespace
 
@@ -320,19 +341,23 @@ TEST_CASE("world vis: dynamic lights per batch") {
     in.light_count = 1;
     in.max_lights_per_batch = 4;
     fx.run(in);
-    bool saw_a = false, saw_b = false;
+    bool saw_a = false;
     for (const WorldBatch& b : fx.vis.opaque_batches()) {
         if (b.slot == fx.vis.face_slot(r.a_floor_1) || b.slot == fx.vis.face_slot(r.a_floor_wall_p1)) {
             CHECK(b.light_mask == 0);
             saw_a = true;
         }
-        if (b.slot == fx.vis.face_slot(r.b_floor)) {
-            CHECK(b.light_mask == 1);
-            saw_b = true;
-        }
     }
     CHECK(saw_a);
-    CHECK(saw_b);
+    // a_floor_0 shares b_floor's slot: the slot's unlit faces and its lit faces are two batches.
+    const WorldBatch* lit = fx.batch_of(r.b_floor);
+    const WorldBatch* unlit = fx.batch_of(r.a_floor_0);
+    REQUIRE(lit);
+    REQUIRE(unlit);
+    CHECK(lit->light_mask == 1);
+    CHECK(unlit->light_mask == 0);
+    CHECK(lit->slot == unlit->slot);
+    CHECK(fx.vis.stats().lit_faces >= 1);
     in = fx.input(Vec3(256, -100, 200), 0.0f, 80.0f, 170.0f);
     in.max_lights_per_batch = 4;
 
@@ -346,6 +371,79 @@ TEST_CASE("world vis: dynamic lights per batch") {
     in.max_lights_per_batch = 0;
     fx.run(in);
     for (const WorldBatch& b : fx.vis.opaque_batches()) CHECK(b.light_mask == 0);
+}
+
+// Regression: a wand's cast flash behind a wall lit the floor on the near side of the wall (the
+// PVS only keeps light out of rooms that cannot see the light's room).
+TEST_CASE("world vis: a dynamic light does not light faces behind a wall") {
+    Fixture fx;
+    const auto& r = fx.rooms;
+    // In room B next to room A: the sphere reaches both floors, and A is in B's PVS.
+    DynamicLight lights[2];
+    lights[0].origin = Vec3(-40, -128, 64);
+    lights[0].radius = 300.0f;
+    lights[1] = lights[0];
+    lights[1].origin.x = 40.0f;                                         // the same in room A
+    WorldVisInput in = fx.input(Vec3(0, 0, 200), 0.0f, 89.0f, 170.0f);  // over the border, looking down
+    in.novis = true;
+    in.lights = lights;
+    in.light_count = 1;
+    const auto mask = [&](u32 face) {
+        const WorldBatch* b = fx.batch_of(face);
+        REQUIRE(b);
+        return b->light_mask;
+    };
+
+    // No test: the light is on both floors (they share a slot: one lit batch).
+    fx.run(in);
+    CHECK(mask(r.b_floor) == 1);
+    CHECK(mask(r.a_floor_0) == 1);
+    CHECK(fx.batch_of(r.b_floor) == fx.batch_of(r.a_floor_0));
+
+    // With a wall between the rooms: only the floor on the light's side.
+    in.light_reaches = wall_between_a_and_b;
+    fx.run(in);
+    CHECK(mask(r.b_floor) == 1);
+    CHECK(mask(r.a_floor_0) == 0);
+    CHECK(mask(r.a_floor_wall_p1) == 0);
+    CHECK(fx.vis.stats().lights_world == 1);
+
+    // A light on each side: every face draws with the lights that reach it, no others.
+    in.light_count = 2;
+    fx.run(in);
+    CHECK(mask(r.b_floor) == 1);
+    CHECK(mask(r.a_floor_0) == 2);
+    CHECK(mask(r.a_floor_wall_p1) == 2);
+    CHECK(fx.vis.stats().lights_world == 2);
+
+    // A light inside something solid lights by its sphere, as without the test.
+    in.light_count = 1;
+    in.light_reaches = reaches_nothing;
+    fx.run(in);
+    CHECK(mask(r.b_floor) == 1);
+    CHECK(mask(r.a_floor_0) == 1);
+}
+
+// Regression (playtest 2026-12-17): with two sample points (the nearest and the centre) a floor
+// face beside a crate stayed dark, because both points were at the crate's foot.
+TEST_CASE("world vis: a dynamic light lights a face it reaches only at a corner") {
+    Fixture fx;
+    const auto& r = fx.rooms;
+    DynamicLight light;
+    light.origin = Vec3(-40, -128, 64);  // over room B's floor (x -512..0, y -256..256)
+    light.radius = 300.0f;
+    WorldVisInput in = fx.input(Vec3(0, 0, 200), 0.0f, 89.0f, 170.0f);
+    in.novis = true;
+    in.lights = &light;
+    in.light_count = 1;
+    in.light_reaches = floor_hidden_but_a_strip;
+    fx.run(in);
+    const WorldBatch* b = fx.batch_of(r.b_floor);
+    REQUIRE(b);
+    CHECK(b->light_mask == 1);  // the corners at y = 170 are in sight
+    const WorldBatch* a = fx.batch_of(r.a_floor_0);
+    REQUIRE(a);
+    CHECK(a->light_mask == 0);  // y -256..0: no point of it is
 }
 
 TEST_CASE("world vis: shutdown and empty input") {

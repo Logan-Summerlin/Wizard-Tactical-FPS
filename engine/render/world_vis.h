@@ -19,11 +19,18 @@
 //      from both sides) and by their bounds against the frustum.
 //   4. opaque and alpha-tested faces are grouped by (material, lightmap
 //      page) "slots" (sorted by kind, then material, then page) and their
-//      u32 indices copied into the caller's index array: one batch per used
-//      slot. Sky faces form one list, liquid faces are sorted back to front.
-//   5. each batch gets the (at most max_lights_per_batch) strongest dynamic
-//      lights touching its faces: strength = luminance(colour) x the light's
-//      attenuation at the closest point of the face bounds.
+//      u32 indices copied into the caller's index array: per used slot one
+//      batch of the faces no dynamic light touches, then one batch per set
+//      of lights for the faces lit this frame. Sky faces form one list,
+//      liquid faces are sorted back to front.
+//   5. a light touches a face when its sphere reaches the face's bounds from
+//      the front and, with WorldVisInput::light_reaches, a line from the
+//      light to the face is clear (six points of the part of the face
+//      within the light's radius: the nearest, the centre and four
+//      corners): light does not pass through a wall onto the floor behind
+//      it. A lit batch draws with its faces' lights, at most
+//      max_lights_per_batch: the strongest, strength = luminance(colour) x
+//      the light's attenuation at the closest point of the face bounds.
 //   6. brush entities (models >= 1): visible flag, frustum and PVS
 //      (BspMap::bounds_visible_from) tests on their transformed bounds;
 //      faces culled by plane side in model space; per model one batch per
@@ -50,6 +57,8 @@ enum class WorldFaceKind : u8 { Skip = 0, Opaque, AlphaTest, Sky, Liquid };
 
 inline constexpr u32 kWorldMaxLightsPerBatch = 8;
 inline constexpr u32 kWorldNoSlot = 0xFFFFFFFFu;
+// World faces the dynamic lights of one frame can light; faces past it draw unlit.
+inline constexpr u32 kWorldMaxLitFaces = 4096;
 
 struct WorldBatch {
     u32 slot = 0;
@@ -84,6 +93,10 @@ struct WorldVisInput {
     const DynamicLight* lights = nullptr;
     u32 light_count = 0;           // at most kMaxDynamicLights are used
     u32 max_lights_per_batch = 4;  // r_dlights_max (clamped to kWorldMaxLightsPerBatch)
+    // Whether nothing solid lies between a light at `from` and the point `to`. Null: no test
+    // (a light reaches every face in its sphere). A light that does not reach its own
+    // position (it is inside something solid) is not tested either.
+    bool (*light_reaches)(Vec3 from, Vec3 to) = nullptr;
 };
 
 struct WorldVisStats {
@@ -104,6 +117,7 @@ struct WorldVisStats {
     u32 model_triangles = 0;
     u32 model_batches = 0;
     u32 lights_world = 0;  // lights touching at least one visible face or model
+    u32 lit_faces = 0;     // world faces drawn with a dynamic light
     u32 overflow = 0;      // faces dropped for lack of index space (should stay 0)
 };
 
@@ -168,6 +182,13 @@ public:
     WorldFaceKind slot_kind(u32 slot) const { return slot_kind_[slot]; }
 
 private:
+    // A world face drawn with dynamic lights this frame.
+    struct LitFace {
+        u64 key = 0;  // slot << 32 | lights: faces with the same key share a batch
+        u32 face = 0;
+        u32 offset = 0;  // where its indices go in the frame's index array
+    };
+
     struct ModelState {
         Vec3 offset;
         f32 yaw = 0.0f;
@@ -193,6 +214,8 @@ private:
     void count_visible_faces(const WorldVisInput& in);
     void test_face_lights(u32 face, u32 candidates, const WorldVisInput& in);
     u32 pick_lights(u32 mask, const f32* strength, u32 max_lights) const;
+    void add_batch(u32 slot, u32 first_index, u32 index_count, u32 face_count, u32 light_mask);
+    u32 add_lit_batch(const WorldVisInput& in, u32 first, u32 capacity, u32* cursor);
     void collect_models(const WorldVisInput& in, bool draw_all, i32 camera_cluster);
     u32 build_batches(const WorldVisInput& in, u32 capacity);
     void emit_batch_faces(u32* indices, u32 batch_end);
@@ -243,6 +266,8 @@ private:
     Array<u32> visible_faces_;
     u32 visible_count_ = 0;
     Array<WorldBatch> batches_;
+    Array<LitFace> lit_faces_;  // per frame: the faces dynamic lights touch, sorted by key for the batches
+    u32 lit_count_ = 0;
     u32 opaque_count_ = 0;
     u32 alpha_count_ = 0;
     u32 sky_first_ = 0;
@@ -263,6 +288,7 @@ private:
     u32 model_visible_count_ = 0;
 
     u32 frame_lights_ = 0;       // lights considered this frame (bits)
+    u32 sight_lights_ = 0;       // ... of them, those whose line to a face is tested
     u32 frame_used_lights_ = 0;  // lights touching something drawn this frame
     WorldVisStats stats_;
 };
