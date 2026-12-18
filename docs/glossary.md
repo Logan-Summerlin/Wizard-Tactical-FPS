@@ -42,6 +42,8 @@ repeated here.
 | **Job system** | The engine's pool of worker threads (`engine/core/jobs.h`). Runtime code starts no threads of its own. |
 | **Thrown delivery, fuse, field** | How a utility is cast (MVP M6, `docs/design/utilities.md`): it is thrown at one of three strengths, flies and bounces, and goes off when its *fuse* says (a timer, coming to rest, the first impact). A *field* is the area it leaves (a fog cloud, a fire pool) for some seconds. |
 | **Lineup** | A throw aimed so that the utility goes off at a chosen spot. The bots compute theirs from where they stand (`bot_aim_throw`). |
+| **Play (bots)** | What the Covenant's bots do in one round: a site, a formation (stack: one group; split: two groups on two routes; lurk: one bot waits at the other site; fake: two bots show at the other site first), a tempo (rush, default, late) and a route for each group ([bots.md](design/bots.md) §4). |
+| **Route (bots)** | One of the map's lanes from the Covenant's spawn to a site, found on the navmesh when the map loads (`game/server/bot_routes.h`). A bot on a route walks to the route's via point first. |
 | **Stage (render)** | One step of drawing a frame (world, models, effects, HUD), registered with the renderer and run in order. |
 | **Backend** | The graphics API underneath the renderer: OpenGL (`_gl` files) or Direct3D 11 (`_d3d11` files). |
 

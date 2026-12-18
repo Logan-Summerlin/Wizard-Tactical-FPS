@@ -5,35 +5,35 @@ demo sunder_drop_pickup.gdem
 map replay_sunder
 ticks 560
 interval 64
-final_hash 0x09c96cc98938414f
+final_hash 0xe6622b7e3a49834f
 recorded_by gcc 13.3.0
-spells_hash 0xace0f70859215142
+spells_hash 0x451521a844aa4c28
 map_sim_hash 0x81b44143177bd340
-reason playtest 2026-12-16: weapon damage halved (D-34) and human-like Sunder bots (hearing, retake, aim); bot scenarios at Hard, signatures shooters adjusted
+reason Playtest 2026-12-17 (D-35): every item casts once per press at a slower rate with more damage per cast and fewer charges; no draw, burst or Greater Fireball. The Covenant bots follow a play (formation, tempo, route) and walk around a blocking character
 statedump 1
 tick 0
 world map=replay_sunder map_sim=0x81b44143177bd340 seed=0x5350454c4c534545 sim=1 live=11 high_water=40 players=3 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=1 respawn_time=-1 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0xeb669fc5712add7b serial=38
-spells defs_hash=0xace0f70859215142 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
+spells defs_hash=0x451521a844aa4c28 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
 sunder phase=warmup result=none winner=0 ot=0 round=0 score=0,0,0 loss=0,0,0 ot_base=0,0,0 planter=0 sealer=0 round_planter=0 site=0 started=0 phase_end=0 live_end=0 buy_end=0 rift_end=0 result_tick=0 plant_start=0 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=0,0,0 seed=- safe=0,0,0 safe_valid=0 next_spot=0
 ent 0 gen=1 type=world cls=worldspawn tn= tgt= team=0 flags=0x0011 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=0 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=0,0
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0023 origin=-300,0,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=8,0
 player 0 slot=0 name=carrier team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=1,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=0 cmd=0 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,0,0 forced=0,0,0 forced_seq=1
 economy 0 gold=16000 mode_flags=0x0000 assists=0 mvps=0 round_kills=0 last_enemy=-
 pmove 0 origin=-300,0,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
-spell 0 charges=20,0,0,0,0,0,0,0 reserve=120,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
+spell 0 charges=10,0,0,0,0,0,0,0 reserve=60,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
 ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0023 origin=-300,160,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=9,0
 player 1 slot=1 name=mate team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=1,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=0 cmd=0 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,0,0 forced=0,0,0 forced_seq=1
 economy 1 gold=16000 mode_flags=0x0000 assists=0 mvps=0 round_kills=0 last_enemy=-
 pmove 1 origin=-300,160,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
-spell 1 charges=20,0,0,0,0,0,0,0 reserve=120,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
+spell 1 charges=10,0,0,0,0,0,0,0 reserve=60,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
 ent 3 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0023 origin=600,0,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=10,0
 player 2 slot=2 name=keeper team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=2,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=0 cmd=0 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,0,0 forced=0,180,0 forced_seq=1
 economy 2 gold=16000 mode_flags=0x0000 assists=0 mvps=0 round_kills=0 last_enemy=-
 pmove 2 origin=600,0,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
-spell 2 charges=12,0,0,0,0,0,0,0 reserve=24,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
+spell 2 charges=6,0,0,0,0,0,0,0 reserve=12,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
 ent 33 gen=1 type=trigger cls=func_buyzone tn= tgt= team=1 flags=0x0018 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=-1024,-512,0 maxs=-200,512,128 owner=- model=1 brush=1 mapent=1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=1,0
 trigger 33 kind=buyzone enabled=1 fired=0 next_hurt=-
 ent 34 gen=1 type=trigger cls=func_buyzone tn= tgt= team=2 flags=0x0018 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=200,-512,0 maxs=1024,512,128 owner=- model=2 brush=2 mapent=2 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=2,0
@@ -51,14 +51,14 @@ world =
 movevars =
 rules =
 cs hash=0x69c26d6d66792644 serial=49
-spells defs_hash=0xace0f70859215142 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+spells defs_hash=0x451521a844aa4c28 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 sunder phase=live result=none winner=0 ot=0 round=1 score=0,0,0 loss=0,0,0 ot_base=0,0,0 planter=0 sealer=0 round_planter=0 site=0 started=1 phase_end=0 live_end=7408 buy_end=1328 rift_end=0 result_tick=0 plant_start=0 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=0,0,0 seed=- safe=-300,0,4.03125 safe_valid=1 next_spot=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-300,0,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0008 loop=0 anim=0,0 event=0,0,0 spawn=8,0
 player 0 slot=0 name=carrier team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=2 last_held=0 inv=1,0,6 switch_tick=88 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=64 cmd=64 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=16 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=2
 economy 0 gold=800 mode_flags=0x0008 assists=0 mvps=0 round_kills=0 last_enemy=-
 pmove 0 =
-spell 0 charges=20,0,0,0,0,0,0,0 reserve=120,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x83
+spell 0 charges=10,0,0,0,0,0,0,0 reserve=60,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x83
 ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-300,160,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0008 loop=0 anim=0,0 event=0,0,0 spawn=9,0
 player 1 slot=1 name=mate team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=1,0 switch_tick=16 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=64 cmd=64 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=16 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=2
 economy 1 gold=800 mode_flags=0x0008 assists=0 mvps=0 round_kills=0 last_enemy=-
@@ -93,7 +93,7 @@ ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-405.7259
 player 0 slot=0 name=carrier team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=0 inv=1,0 switch_tick=96 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=128 cmd=128 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=16 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=2
 economy 0 =
 pmove 0 origin=-405.72595,-9.242836e-06,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=25.725952 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
-spell 0 charges=20,0,0,0,0,0,0,0 reserve=120,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
+spell 0 charges=10,0,0,0,0,0,0,0 reserve=60,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
 ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-300,15.32914,36.03125 velocity=2.861971e-06,-240,0 angles=0,270,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0008 loop=0 anim=0,0 event=0,0,0 spawn=9,0
 player 1 slot=1 name=mate team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=1,0 switch_tick=16 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=128 cmd=128 view=0,270,0 move=127,0,0 buttons=0x0000 queue=0 spawn_tick=16 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=2
 economy 1 =
@@ -207,7 +207,7 @@ ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-65.88768
 player 1 slot=1 name=mate team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=2 last_held=0 inv=1,0,6 switch_tick=296 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=320 cmd=320 view=0,0.29663086,0 move=0,0,0 buttons=0x0020 queue=0 spawn_tick=16 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=2
 economy 1 gold=800 mode_flags=0x0024 assists=0 mvps=0 round_kills=0 last_enemy=-
 pmove 1 origin=-65.88768,-0.34197357,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=36.677906 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
-spell 1 charges=20,0,0,0,0,0,0,0 reserve=120,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x83
+spell 1 charges=10,0,0,0,0,0,0,0 reserve=60,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x83
 ent 3 =
 player 2 slot=2 name=keeper team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=2,0 switch_tick=16 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=320 cmd=320 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=16 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=2
 economy 2 =
@@ -312,7 +312,7 @@ ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-55.05719
 player 1 slot=1 name=mate team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=0 inv=1,0 switch_tick=534 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=512 cmd=512 view=0,0.29663086,0 move=127,0,0 buttons=0x0020 queue=0 spawn_tick=16 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=2
 economy 1 gold=1100 mode_flags=0x0000 assists=0 mvps=0 round_kills=0 last_enemy=-
 pmove 1 origin=-55.057198,-0.28590164,36.03125 velocity=129.6351,0.67115086,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=47.50853 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
-spell 1 charges=20,0,0,0,0,0,0,0 reserve=120,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
+spell 1 charges=10,0,0,0,0,0,0,0 reserve=60,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
 ent 3 =
 player 2 slot=2 name=keeper team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=2,0 switch_tick=16 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=512 cmd=512 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=16 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=2
 economy 2 gold=800 mode_flags=0x0000 assists=0 mvps=0 round_kills=0 last_enemy=-

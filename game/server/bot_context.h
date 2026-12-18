@@ -59,17 +59,56 @@ struct BotSight {
 };
 
 enum class BotEconomy : u8 { Pistol, Eco, Force, Full };
-enum class BotStyle : u8 { Default, Rush };
 const char* bot_economy_name(BotEconomy e);
+
+// How the Covenant's bots are grouped on their way to the site (bots.md 4).
+enum class BotFormation : u8 {
+    Stack,  // everyone takes one route
+    Split,  // the second group takes another route to the same site
+    Lurk,   // one bot waits on a route to the other site and comes over with the execute
+    Fake,   // two bots show at the other site before the execute, then come over
+    Count,
+};
+// When the Covenant moves onto the site.
+enum class BotTempo : u8 {
+    Rush,     // at once, without staging
+    Default,  // staged, 12-26 s into the round
+    Late,     // staged, 30-42 s into the round
+    Count,
+};
+const char* bot_formation_name(BotFormation f);
+const char* bot_tempo_name(BotTempo t);
+
+// Where a group of the Covenant goes before the execute: a route (BotSite::route) to a site.
+struct BotApproach {
+    char site = 'A';
+    u8 route = 0;
+};
+inline bool operator==(BotApproach a, BotApproach b) { return a.site == b.site && a.route == b.route; }
+
+// The Covenant's play for one round (bots.md 4): the site it plants on, how the team is
+// grouped, each group's approach and the tempo.
+struct BotPlay {
+    char site = 'A';
+    BotFormation formation = BotFormation::Stack;
+    BotTempo tempo = BotTempo::Default;
+    // [0]: the main group (with the carrier), a route to `site`. [1]: the second group: another
+    // route to `site` (split) or a route to the other site (lurk, fake); as [0] for a stack.
+    BotApproach approach[2];
+};
+inline bool operator==(const BotPlay& a, const BotPlay& b) {
+    return a.site == b.site && a.formation == b.formation && a.tempo == b.tempo && a.approach[0] == b.approach[0] &&
+           a.approach[1] == b.approach[1];
+}
 
 // A team's plan for one round (bots.md 4).
 struct TeamPlan {
     u16 round = 0xFFFF;  // round number the plan was made for
     BotEconomy economy = BotEconomy::Pistol;
     // Covenant.
-    char site = 'A';
-    BotStyle style = BotStyle::Default;
-    u32 execute_tick = 0;  // default style: the team moves onto the site from this tick
+    BotPlay play;
+    u8 group[kMaxPlayers] = {};  // the group of each Covenant bot: 0 main, 1 second
+    u32 execute_tick = 0;        // staged tempos: every group moves onto play.site from this tick
     // Wardens: the site each slot holds ('A', 'B', or 'M' for the rotator) and which hold.
     char hold_site[kMaxPlayers] = {};
     u8 hold_index[kMaxPlayers] = {};

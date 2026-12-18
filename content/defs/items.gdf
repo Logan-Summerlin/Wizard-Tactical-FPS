@@ -112,42 +112,25 @@ item hex_wand {
     move_speed      240
     viewmodel       "models/viewmodels/v_wand"
 
-    resource { type charges   charges 20   reserve 120   recharge_time 2.2 }
+    resource { type charges   charges 10   reserve 60   recharge_time 2.2 }
 
     primary_cast {
         delivery        hitscan
-        interval        0.15
+        interval        0.375
         automatic       false
         range           8192
-        damage          14
+        damage          28
         falloff         0.85
         falloff_range   500
         headshot_mult   4.0
         ward_pen        0.47
         penetration     1
         spread          { stand 0.45  crouch 0.35  walk 1.40  run 3.50  air 10.0 }
-        first_cast      { idle_time 0.4  spread 0.20 }
+        first_cast      { idle_time 0.65  spread 0.20 }
         on_hit          [ decal scorch  fx bolt_impact ]
         cast_fx         hex_cast
         cast_sound      { sound "spells/hex_cast"  audible 2000  far_layer "spells/hex_cast_far" }
         dlight          { color 0.55 0.85 0.35  radius 120  time 0.05 }
-        tracer          { beam hex_bolt  segments 6  noise 2 }
-    }
-    // Three-bolt burst: each bolt spends a charge.
-    alt_cast {
-        delivery        hitscan
-        burst           3
-        burst_interval  0.06
-        interval        0.5
-        range           8192
-        damage          14
-        falloff         0.85
-        falloff_range   500
-        headshot_mult   4.0
-        ward_pen        0.47
-        penetration     1
-        spread          { stand 1.20  crouch 1.00  walk 2.00  run 4.50  air 12.0 }
-        cast_sound      { sound "spells/hex_cast"  audible 2000  far_layer "spells/hex_cast_far" }
         tracer          { beam hex_bolt  segments 6  noise 2 }
     }
 }
@@ -164,21 +147,21 @@ item warden_wand {
     move_speed      240
     viewmodel       "models/viewmodels/v_wand"
 
-    resource { type charges   charges 12   reserve 24   recharge_time 2.2 }
+    resource { type charges   charges 6   reserve 12   recharge_time 2.2 }
 
     primary_cast {
         delivery        hitscan
-        interval        0.17
+        interval        0.43
         automatic       false
         range           8192
-        damage          17.5
+        damage          36
         falloff         0.88
         falloff_range   500
         headshot_mult   4.0
         ward_pen        0.50
         penetration     1
         spread          { stand 0.35  crouch 0.25  walk 1.20  run 3.20  air 10.0 }
-        first_cast      { idle_time 0.4  spread 0.0 }
+        first_cast      { idle_time 0.7  spread 0.0 }
         on_hit          [ decal scorch  fx bolt_impact ]
         cast_fx         arcane_cast
         cast_sound      { sound "spells/warden_cast"  audible 1800  far_layer "spells/warden_cast_far" }
@@ -261,14 +244,14 @@ item thunder_rod {
     move_speed      230
     viewmodel       "models/viewmodels/v_wand"
 
-    resource { type charges   charges 7   reserve 35   recharge_time 2.2 }
+    resource { type charges   charges 4   reserve 20   recharge_time 2.2 }
 
     primary_cast {
         delivery        hitscan
-        interval        0.25
+        interval        0.6
         automatic       false
         range           8192
-        damage          31.5
+        damage          63
         falloff         0.80
         falloff_range   500
         headshot_mult   4.0
@@ -276,7 +259,7 @@ item thunder_rod {
         penetration     2
         view_kick       2.4
         spread          { stand 0.40  crouch 0.30  walk 1.60  run 4.00  air 11.0 }
-        first_cast      { idle_time 0.5  spread 0.15 }
+        first_cast      { idle_time 0.85  spread 0.15 }
         on_hit          [ status shock 0.10  decal scorch  fx bolt_impact ]
         on_water        [ electrify radius 96 damage 7.5 ]
         cast_sound      { sound "spells/storm_cast"  audible 2600  far_layer "spells/storm_cast_far" }
@@ -303,21 +286,21 @@ item frostshard_staff {
     move_speed      240
     viewmodel       "models/viewmodels/v_staff"
 
-    resource { type charges   charges 30   reserve 120   recharge_time 2.6 }
+    resource { type charges   charges 10   reserve 40   recharge_time 2.6 }
 
     primary_cast {
         delivery        projectile
-        interval        0.075
-        automatic       true
+        interval        0.3
+        automatic       false
         speed           5000
         gravity         0.0
         radius          2
         lifetime        2.0
-        damage          13
+        damage          36
         headshot_mult   3.0
         ward_pen        0.60
         spread          { stand 0.70  crouch 0.55  walk 1.40  run 3.20  air 9.0 }
-        first_cast      { idle_time 0.3  spread 0.40 }
+        first_cast      { idle_time 0.55  spread 0.40 }
         drift           "drift/frost_v1"
         on_hit          [ status chill 0.5  fx frost_impact ]
         cast_sound      { sound "spells/frost_cast"  audible 2200  far_layer "spells/frost_cast_far" }
@@ -344,7 +327,7 @@ item hellfire_censer {
 
     primary_cast {
         delivery        cone
-        interval        0.85
+        interval        0.75
         pellets         8
         cone_angle      9.0
         range           500
@@ -376,7 +359,7 @@ item gale_staff {
 
     primary_cast {
         delivery        cone
-        interval        0.9
+        interval        0.75
         pellets         9
         cone_angle      10.0
         range           450
@@ -392,7 +375,7 @@ item gale_staff {
     }
 }
 
-// Scout sniper: draw to charge (§9.7).
+// Scout sniper: a flat shot every 1.2 s (no draw since the playtest of 2026-12-17, D-35).
 item hunters_longbow {
     display_name    "Hunter's Longbow"
     slot            primary
@@ -405,19 +388,17 @@ item hunters_longbow {
     move_speed      230
     viewmodel       "models/viewmodels/v_bow"
 
-    resource { type charges   charges 1   reserve 20   recharge_time 0.6 }
+    resource { type charges   charges 5   reserve 15   recharge_time 2.4 }
 
     primary_cast {
         delivery        projectile
-        draw_time       0.55
-        min_draw        0.3
+        interval        1.2
+        automatic       false
         speed           5500
-        speed_min_draw  2500
         gravity         0.35
         radius          1
         lifetime        4.0
         damage          88
-        damage_min_draw 45
         headshot_mult   4.0
         ward_pen        0.85
         spread          { stand 0.05  crouch 0.03  walk 1.20  run 4.00  air 10.0 }
@@ -448,7 +429,7 @@ item fireball_staff {
 
     primary_cast {
         delivery        projectile
-        interval        1.0
+        interval        0.75
         automatic       false
         charges_used    1
         speed           1650
@@ -469,29 +450,6 @@ item fireball_staff {
         decal           scorch
         dlight          { color 1.0 0.55 0.2  radius 220  time 0.0 }
     }
-    // Greater Fireball: hold 1.2 s; telegraphed glow (§9.14); 2 charges.
-    alt_cast {
-        delivery        projectile
-        charge_time     1.2
-        telegraph       true
-        charges_used    2
-        speed           1100
-        gravity         0.0
-        radius          12
-        lifetime        6.0
-        direct_damage   32.5
-        ward_pen        0.70
-        on_hit          [ status burn 3.0 ]
-        splash          { radius 220  damage 35  falloff linear  self_damage_scale 0.45  knockback 380  self_knockback 460 }
-        breaks          [ wood ]
-        cast_sound      { sound "spells/fireball_cast"  audible 3000  far_layer "spells/fireball_cast_far" }
-        loop_sound      "spells/fireball_loop"
-        impact_sound    "spells/fireball_explode"
-        projectile_fx   { sprite fireball  scale 1.6  trail ember }
-        impact_fx       explosion_fire
-        decal           scorch
-        dlight          { color 1.0 0.5 0.15  radius 300  time 0.0 }
-    }
 }
 
 // Rifle (§10.2 reference definition).
@@ -507,21 +465,21 @@ item stormcaller_staff {
     move_speed      221
     viewmodel       "models/viewmodels/v_staff"
 
-    resource { type charges   charges 30   reserve 90   recharge_time 2.5 }
+    resource { type charges   charges 10   reserve 30   recharge_time 2.5 }
 
     primary_cast {
         delivery        hitscan
-        interval        0.100
-        automatic       true
+        interval        0.5
+        automatic       false
         range           8192
-        damage          18
+        damage          56
         falloff         0.98
         falloff_range   500
         headshot_mult   4.0
         ward_pen        0.775
         penetration     2
         spread          { stand 0.30  crouch 0.20  walk 1.10  run 6.0  air 14.0 }
-        first_cast      { idle_time 0.4  spread 0.0 }
+        first_cast      { idle_time 0.75  spread 0.0 }
         drift           "drift/storm_arc_v1"
         on_hit          [ status shock 0.10  decal scorch  fx bolt_impact ]
         on_water        [ electrify radius 96 damage 7.5 ]
@@ -545,21 +503,21 @@ item arcane_lancet {
     move_speed      225
     viewmodel       "models/viewmodels/v_staff"
 
-    resource { type charges   charges 25   reserve 75   recharge_time 2.4 }
+    resource { type charges   charges 8   reserve 24   recharge_time 2.4 }
 
     primary_cast {
         delivery        hitscan
-        interval        0.090
-        automatic       true
+        interval        0.46
+        automatic       false
         range           8192
-        damage          16.5
+        damage          54
         falloff         0.98
         falloff_range   500
         headshot_mult   4.0
         ward_pen        0.70
         penetration     2
         spread          { stand 0.28  crouch 0.18  walk 1.00  run 5.5  air 13.0 }
-        first_cast      { idle_time 0.4  spread 0.0 }
+        first_cast      { idle_time 0.7  spread 0.0 }
         drift           "drift/lancet_v1"
         on_hit          [ decal scorch  fx bolt_impact ]
         cast_fx         arcane_cast

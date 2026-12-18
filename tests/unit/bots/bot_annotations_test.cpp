@@ -43,9 +43,10 @@ TEST_CASE("bot annotations: sites, plant spots, holds and the staging point are 
             CHECK(sim.w->nav().path_length(s->hold[i].pos, s->center) > 0.0f);
         }
         // The Covenant stages on its way in, short of the site; the Wardens' entry is near the site.
-        const f32 stage_left = sim.w->nav().path_length(s->stage, s->center);
+        const f32 stage_left = sim.w->nav().path_length(s->route[0].stage, s->center);
         CHECK(stage_left == doctest::Approx(kStageBack).epsilon(0.05));
-        CHECK(sim.w->nav().path_length(a.spawn_center(kTeamCovenant), s->stage) < s->path_from_spawn[kTeamCovenant]);
+        CHECK(sim.w->nav().path_length(a.spawn_center(kTeamCovenant), s->route[0].stage) <
+              s->path_from_spawn[kTeamCovenant]);
         CHECK(sim.w->nav().path_length(s->warden_entry, s->center) == doctest::Approx(kEntryBack).epsilon(0.05));
         CHECK(s->path_from_spawn[kTeamCovenant] > s->path_from_spawn[kTeamWardens]);
     }
@@ -98,7 +99,7 @@ TEST_CASE("bot annotations: Covenant cover hints are post-plant spots; the stagi
             CHECK(grim::length2d(site->hold[i].pos - site->guard[0].pos) > 32.0f);
         // From the Covenant spawn through the gate (open 5 s after the freeze time, 0.5 s to rise)
         // to the staging point: at least the gate's time, plus the walk beyond it.
-        CHECK(site->stage_seconds > btest::kGateDelay + 0.5f);
-        CHECK(site->stage_seconds < btest::kGateDelay + 0.5f + 10.0f);
+        CHECK(site->route[0].stage_seconds > btest::kGateDelay + 0.5f);
+        CHECK(site->route[0].stage_seconds < btest::kGateDelay + 0.5f + 10.0f);
     }
 }

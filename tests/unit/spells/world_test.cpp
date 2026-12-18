@@ -230,7 +230,7 @@ TEST_CASE("world spells: stormcaller bolts hit the aimed hit group of the model 
     for (u32 k = 0; k < 4; ++k) {
         const Vec3 eye = spell_eye(w->player(static_cast<u32>(slot))->pm);
         const grim::Angles a = grim::vec_to_angles(set.boxes[boxes[k]].center - eye);
-        for (int t = 0; t < 30; ++t) stest::tick(*w, slot, stest::cmd(a.yaw, a.pitch));  // idle: first-cast accuracy
+        for (int t = 0; t < 52; ++t) stest::tick(*w, slot, stest::cmd(a.yaw, a.pitch));  // idle: first-cast accuracy
         stest::tick(*w, slot, stest::cmd(a.yaw, a.pitch, 0, 0, kButtonCast));
         bool found = false;
         for (const GameEvent& e : w->events()) {
@@ -238,7 +238,7 @@ TEST_CASE("world spells: stormcaller bolts hit the aimed hit group of the model 
             found = true;
             CHECK((e.iparam & 0xFF) == groups[k]);
             const f32 dist = grim::length(e.position - eye);
-            CHECK(e.fparam == doctest::Approx(18.0f * spell_falloff(0.98f, dist, 500.0f) * mult[k]).epsilon(1e-5));
+            CHECK(e.fparam == doctest::Approx(56.0f * spell_falloff(0.98f, dist, 500.0f) * mult[k]).epsilon(1e-5));
             if (groups[k] == kHitHead) CHECK(((e.iparam >> 8) & kDmgEvHeadshot) != 0);
         }
         CHECK(found);
@@ -316,7 +316,8 @@ TEST_CASE("world spells: casting, projectiles, explosions and lag compensation n
     u32 allocs = 0;
     u32 number = 1000;
     for (u32 t = 0; t < 64 * 10; ++t) {
-        game::UserCmd c = stest::cmd(-40.0f + static_cast<f32>(t % 80), 1.0f, 0, 0, (t % 20) < 12 ? kButtonCast : 0);
+        // A press every 4 ticks: each item casts as often as it can.
+        game::UserCmd c = stest::cmd(-40.0f + static_cast<f32>(t % 80), 1.0f, 0, 0, (t % 4) < 2 ? kButtonCast : 0);
         if (t == 0) c.item_select = 2;    // stormcaller staff
         if (t == 200) c.item_select = 1;  // fireball staff
         if (t == 450) c.item_select = 3;  // hex wand
@@ -329,7 +330,7 @@ TEST_CASE("world spells: casting, projectiles, explosions and lag compensation n
     }
     const SpellWorld* sw = sv_spell_world(*w);
     REQUIRE(sw);
-    CHECK(sw->stats.casts > 20);
+    CHECK(sw->stats.casts > 10);
     CHECK(sw->stats.rewinds > 0);
     CHECK(sw->stats.explosions > 0);
     CHECK(allocs == 0);
@@ -350,8 +351,8 @@ TEST_CASE("world spells: tick cost with 10 casting players (informational)") {
     const grim::f64 t0 = grim::time_seconds();
     for (u32 t = 0; t < ticks; ++t) {
         for (int i = 0; i < 10; ++i) {
-            // Stormcallers hold the trigger; fireball casters press it once per 70 ticks.
-            const u16 b = (i % 2) == 0 || (t % 70) < 2 ? kButtonCast : 0;
+            // Stormcallers press as fast as the staff casts; fireball casters once per 70 ticks.
+            const u16 b = ((i % 2) == 0 ? (t % 4) < 2 : (t % 70) < 2) ? kButtonCast : 0;
             game::UserCmd c = stest::cmd(-35.0f + static_cast<f32>((t + 7 * static_cast<u32>(i)) % 70), 1.0f, 0, 0, b);
             if (t == 0) c.item_select = (i % 2) ? 1 : 2;  // half fireballs, half stormcallers
             c.command_number = ++numbers[i];
@@ -378,7 +379,7 @@ namespace {
 // primitive, lag compensation, fireball jumps). The same value on GCC, Clang and MSVC proves
 // cross-compiler determinism; update only with a reviewed behaviour change
 // (grim_tests_spells --update-goldens prints the new value).
-constexpr u64 kGoldenSpellHash = 0xaa6175c55fc71df5ull;
+constexpr u64 kGoldenSpellHash = 0x999b91c4ce13fe8aull;
 
 u64 scripted_fight_hash() {
     const auto map = stest::build_range_map();

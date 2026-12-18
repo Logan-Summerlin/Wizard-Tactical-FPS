@@ -134,17 +134,23 @@ looks the same from either side.
 | Slot | Item | Side | Cost | New runtime work |
 |---|---|---|---:|---|
 | Melee | Dagger | Both | free | Backstab, stab/slash (exists; finish feel and sounds) |
-| Wand | Hex Wand | Covenant | 0 | Alt-fire 3-bolt burst |
+| Wand | Hex Wand | Covenant | 0 | — (the alt-fire 3-bolt burst was removed, D-35) |
 | Wand | Warden Wand | Wardens | 0 | — |
 | Wand | Thunder Rod | Both | 700 | Heavy hitscan, view kick |
 | Primary | Frostshard Staff | Both | 1,250 | *Chill* status |
 | Primary | Hellfire Censer | Covenant | 1,100 | Per-charge recharge, *Burn* |
 | Primary | Gale Staff | Wardens | 1,200 | Per-charge recharge, knockback |
-| Primary | Hunter's Longbow | Both | 1,700 | **Draw** resource, 2× zoom, drop (D-18) |
-| Primary | Fireball Staff | Both | 2,100 | Greater Fireball (draw); self-knockback (D-26) |
+| Primary | Hunter's Longbow | Both | 1,700 | 2× zoom, drop (D-18); the **draw** was removed (D-35: flat damage) |
+| Primary | Fireball Staff | Both | 2,100 | Self-knockback (D-26); the Greater Fireball (draw) was removed (D-35) |
 | Primary | Stormcaller Staff | Covenant | 2,700 | Penetration 2; drift pattern (D-17) |
 | Primary | Arcane Lancet | Wardens | 3,000 | Penetration 2; drift pattern |
 | Primary | Void Lance | Both | 4,750 | 2.5×/6× zoom, charge glint, violet trail, penetration 3 |
+
+Since the playtest of 2026-12-17 (D-35) every item casts once per press
+with a flat damage: nothing fires while the trigger is held, nothing is
+charged or drawn. The Void Lance casts every 1.5 s and the Longbow every
+1.2 s; the others at 2 to 5 times the Void Lance's rate (0.75 s to 0.30 s
+between casts, `content/defs/items.gdf`, [ttk-tables.md](design/ttk-tables.md)).
 
 ### 4.2 Utilities (4) and equipment (3)
 

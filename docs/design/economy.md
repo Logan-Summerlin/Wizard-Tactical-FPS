@@ -159,18 +159,18 @@ pistol rounds interesting:
 
 | Item | Side | Cost | Kill reward | Pays for itself after | Chest, no ward | Chest, ward | Speed |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Hex Wand | covenant | 0 | 300 | free | 8 (1.050 s) | 16 (2.250 s) | 240 |
-| Warden Wand | wardens | 0 | 300 | free | 6 (0.850 s) | 12 (1.870 s) | 240 |
+| Hex Wand | covenant | 0 | 300 | free | 4 (1.125 s) | 8 (2.625 s) | 240 |
+| Warden Wand | wardens | 0 | 300 | free | 3 (0.860 s) | 6 (2.150 s) | 240 |
 | Arcane Darts | both | 300 | 300 | 1 kill | 10 darts / 4 bursts (1.50 s) | 17 darts / 6 bursts (2.55 s) | 240 |
 | Hand Crossbow | both | 500 | 300 | 2 kills | 3 (3.200 s) | 4 (4.800 s) | 240 |
-| Thunder Rod | both | 700 | 300 | 3 kills | 4 (0.750 s) | 4 (0.750 s) | 230 |
-| Hellfire Censer | covenant | 1100 | 900 | 2 kills | 2 blasts (0.85 s) | 4 blasts (2.55 s) | 230 |
-| Gale Staff | wardens | 1200 | 900 | 2 kills | 2 blasts (0.90 s) | 4 blasts (2.70 s) | 230 |
-| Frostshard Staff | both | 1250 | 600 | 3 kills | 8 (0.525 s) | 13 (0.900 s) | 240 |
-| Hunter's Longbow | both | 1700 | 300 | 6 kills | 2 (1.150 s) | 2 (1.150 s) | 230 |
-| Fireball Staff | both | 2100 | 300 | 7 kills | 2 (1.000 s) | 3 (2.000 s) | 215 |
-| Stormcaller Staff | covenant | 2700 | 300 | 9 kills | 6 (0.500 s) | 8 (0.700 s) | 221 |
-| Arcane Lancet | wardens | 3000 | 300 | 10 kills | 7 (0.540 s) | 9 (0.720 s) | 225 |
+| Thunder Rod | both | 700 | 300 | 3 kills | 2 (0.600 s) | 2 (0.600 s) | 230 |
+| Hellfire Censer | covenant | 1100 | 900 | 2 kills | 2 blasts (0.75 s) | 4 blasts (2.25 s) | 230 |
+| Gale Staff | wardens | 1200 | 900 | 2 kills | 2 blasts (0.75 s) | 4 blasts (2.25 s) | 230 |
+| Frostshard Staff | both | 1250 | 600 | 3 kills | 3 (0.600 s) | 5 (1.200 s) | 240 |
+| Hunter's Longbow | both | 1700 | 300 | 6 kills | 2 (1.200 s) | 2 (1.200 s) | 230 |
+| Fireball Staff | both | 2100 | 300 | 7 kills | 2 (0.750 s) | 3 (1.500 s) | 215 |
+| Stormcaller Staff | covenant | 2700 | 300 | 9 kills | 2 (0.500 s) | 3 (1.000 s) | 221 |
+| Arcane Lancet | wardens | 3000 | 300 | 10 kills | 2 (0.460 s) | 3 (0.920 s) | 225 |
 | Chain Lightning Tome | both | 3500 | 300 | 12 kills | 23 ticks (1.10 s) | 28 ticks (1.35 s) | 200 |
 | Void Lance | both | 4750 | 100 | 48 kills | 1 | 1 | 200 |
 

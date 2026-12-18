@@ -5,34 +5,34 @@ demo signatures.gdem
 map replay_signatures
 ticks 960
 interval 64
-final_hash 0xd759b657e65e375e
+final_hash 0xee1fdd9694bfffe4
 recorded_by gcc 13.3.0
-spells_hash 0xd194c49896267659
+spells_hash 0x4e5aa2c7ec032867
 map_sim_hash 0x38205f941bcfa7d3
-reason playtest 2026-12-16: weapon damage halved (D-34) and human-like Sunder bots (hearing, retake, aim); bot scenarios at Hard, signatures shooters adjusted
+reason Playtest 2026-12-17 (D-35): every item casts once per press at a slower rate with more damage per cast and fewer charges; no draw, burst or Greater Fireball. The Covenant bots follow a play (formation, tempo, route) and walk around a blocking character
 statedump 1
 tick 0
 world map=replay_signatures map_sim=0x38205f941bcfa7d3 seed=0x5350454c4c534545 sim=1 live=7 high_water=36 players=3 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=1 dummy_respawn_scale=1 archetypes=1 archetype_limit=2
 cs hash=0xf3e29cbf3291fa31 serial=102
-spells defs_hash=0xd194c49896267659 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
+spells defs_hash=0x4e5aa2c7ec032867 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
 ent 0 gen=1 type=world cls=worldspawn tn= tgt= team=0 flags=0x0011 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=0 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=0,0
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0023 origin=-600,0,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=4,0
 player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=0 cmd=0 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,0,0 forced=0,0,0 forced_seq=1
 archetype 0 archetype=2 charges=1 flags=0x00 marked_by=- marked_mult=1 marked_from=0,0,0
 pmove 0 origin=-600,0,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
-spell 0 charges=4,30,20,0,0,0,0,0 reserve=12,90,120,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
+spell 0 charges=4,10,10,0,0,0,0,0 reserve=12,30,60,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
 ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0023 origin=-600,250,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=5,0
 player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=0 cmd=0 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,0,0 forced=0,0,0 forced_seq=1
 archetype 1 archetype=2 charges=1 flags=0x00 marked_by=- marked_mult=1 marked_from=0,0,0
 pmove 1 origin=-600,250,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
-spell 1 charges=4,30,20,0,0,0,0,0 reserve=12,90,120,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
+spell 1 charges=4,10,10,0,0,0,0,0 reserve=12,30,60,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
 ent 3 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0023 origin=400,0,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=6,0
 player 2 slot=2 name=runner team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=0 cmd=0 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,0,0 forced=0,180,0 forced_seq=1
 archetype 2 archetype=2 charges=1 flags=0x00 marked_by=- marked_mult=1 marked_from=0,0,0
 pmove 2 origin=400,0,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
-spell 2 charges=4,30,20,0,0,0,0,0 reserve=12,90,120,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
+spell 2 charges=4,10,10,0,0,0,0,0 reserve=12,30,60,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
 ent 33 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin=-600,0,40 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=1,0
 ent 34 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin=-600,250,40 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=2 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=2,0
 ent 35 gen=1 type=info cls=info_player_start tn= tgt= team=0 flags=0x0018 origin=400,0,40 velocity=0,0,0 angles=0,180,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=-1 mapent=3 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=3,0
@@ -43,18 +43,18 @@ world map=replay_signatures map_sim=0x38205f941bcfa7d3 seed=0x5350454c4c534545 s
 movevars =
 rules =
 cs hash=0x1a955bdb60ebee17 serial=107
-spells defs_hash=0xd194c49896267659 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+spells defs_hash=0x4e5aa2c7ec032867 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,0,36.03125 velocity=0,0,0 angles=10.365601,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=4,0
 player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=64 cmd=64 view=10.365601,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 archetype 0 archetype=1 charges=0 flags=0x00 marked_by=- marked_mult=1 marked_from=0,0,0
 pmove 0 =
-spell 0 charges=30,30,20,0,0,0,0,0 reserve=90,90,120,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
-ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,250,36.03125 velocity=0,0,0 angles=0.8898926,345.943,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
-player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=64 cmd=64 view=0.8898926,345.943,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+spell 0 charges=10,10,10,0,0,0,0,0 reserve=30,30,60,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
+ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,250,36.03125 velocity=0,0,0 angles=1.9061279,316.6864,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
+player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=64 cmd=64 view=1.9061279,316.6864,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 archetype 1 =
 pmove 1 =
-spell 1 charges=30,30,20,0,0,0,0,0 reserve=90,90,120,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
+spell 1 charges=10,10,10,0,0,0,0,0 reserve=30,30,60,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
 ent 3 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0003 origin=397.69897,-2.0116202e-07,36.03125 velocity=-55.15625,-4.8219126e-06,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=6,0
 player 2 slot=2 name=runner team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=64 cmd=64 view=0,180,0 move=127,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
 archetype 2 =
@@ -79,8 +79,8 @@ player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0
 archetype 0 =
 pmove 0 =
 spell 0 =
-ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,250,36.03125 velocity=0,0,0 angles=1.0821533,342.78992,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
-player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=128 cmd=128 view=1.0821533,342.78992,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+ent 2 =
+player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=128 cmd=128 view=1.9061279,316.6864,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 archetype 1 =
 pmove 1 =
 spell 1 =
@@ -108,8 +108,8 @@ player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0
 archetype 0 =
 pmove 0 =
 spell 0 =
-ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,250,36.03125 velocity=0,0,0 angles=1.4282227,337.11548,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
-player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=192 cmd=192 view=1.4282227,337.11548,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+ent 2 =
+player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=192 cmd=192 view=1.9061279,316.6864,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 archetype 1 =
 pmove 1 =
 spell 1 =
@@ -130,18 +130,18 @@ world =
 movevars =
 rules =
 cs =
-spells =
+spells defs_hash=0x4e5aa2c7ec032867 casts=4 shots=4 character_hits=0 world_hits=4 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 ent 0 =
-ent 1 =
-player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=256 cmd=256 view=10.365601,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,0,36.03125 velocity=0,0,0 angles=2.5543213,12.875977,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=4,0
+player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=256 cmd=256 view=2.5543213,12.875977,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=-0.4,-0.025,0 forced=0,0,0 forced_seq=1
 archetype 0 =
 pmove 0 =
-spell 0 =
-ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,250,36.03125 velocity=0,0,0 angles=2.0269775,326.46973,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
-player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=256 cmd=256 view=2.0269775,326.46973,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+spell 0 charges=8,10,10,0,0,0,0,0 reserve=30,30,60,0,0,0,0,0 next_cast=72704 recharge_end=0 charge_start=0 cast_seq=2 heat=0 drift=0.8,0.05 drift_index=2 burst=0 flags=0x81
+ent 2 =
+player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=256 cmd=256 view=1.9061279,316.6864,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=-0.4,-0.025,0 forced=0,0,0 forced_seq=1
 archetype 1 =
 pmove 1 =
-spell 1 =
+spell 1 charges=8,10,10,0,0,0,0,0 reserve=30,30,60,0,0,0,0,0 next_cast=72704 recharge_end=0 charge_start=0 cast_seq=2 heat=0 drift=0.8,0.05 drift_index=2 burst=0 flags=0x81
 ent 3 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0003 origin=-226.07718,-5.473352e-05,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=6,0
 player 2 slot=2 name=runner team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=256 cmd=256 view=0,180,0 move=127,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
 archetype 2 =
@@ -151,7 +151,7 @@ ent 33 =
 ent 34 =
 ent 35 =
 ent 36 =
-barrier 36 =
+barrier 36 base=-250.10843,0,0.03125 half=8,128,64 health=379.68085 start=30 end=670 free=703 broken=0
 end
 statedump 1
 tick 320
@@ -159,18 +159,18 @@ world =
 movevars =
 rules =
 cs =
-spells defs_hash=0xd194c49896267659 casts=8 shots=8 character_hits=0 world_hits=8 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+spells defs_hash=0x4e5aa2c7ec032867 casts=8 shots=8 character_hits=0 world_hits=8 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 ent 0 =
-ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,0,36.03125 velocity=0,0,0 angles=3.0596924,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=4,0
-player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=320 cmd=320 view=3.0596924,0,0 move=0,0,0 buttons=0x0001 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=-0.975,-0.025,0 forced=0,0,0 forced_seq=1
+ent 1 =
+player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=320 cmd=320 view=2.5543213,12.875977,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=-0.975,-0.025,0 forced=0,0,0 forced_seq=1
 archetype 0 =
 pmove 0 =
-spell 0 charges=26,30,20,0,0,0,0,0 reserve=90,90,120,0,0,0,0,0 next_cast=83352 recharge_end=0 charge_start=0 cast_seq=4 heat=0 drift=1.95,0.05 drift_index=4 burst=0 flags=0x91
-ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,250,36.03125 velocity=0,0,0 angles=2.0379639,326.23352,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
-player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=320 cmd=320 view=2.0379639,326.23352,0 move=0,0,0 buttons=0x0001 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=-0.975,-0.025,0 forced=0,0,0 forced_seq=1
+spell 0 charges=6,10,10,0,0,0,0,0 reserve=30,30,60,0,0,0,0,0 next_cast=89088 recharge_end=0 charge_start=0 cast_seq=4 heat=0 drift=1.95,0.05 drift_index=4 burst=0 flags=0x81
+ent 2 =
+player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=320 cmd=320 view=1.9061279,316.6864,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=-0.975,-0.025,0 forced=0,0,0 forced_seq=1
 archetype 1 =
 pmove 1 =
-spell 1 charges=26,30,20,0,0,0,0,0 reserve=90,90,120,0,0,0,0,0 next_cast=83352 recharge_end=0 charge_start=0 cast_seq=4 heat=0 drift=1.95,0.05 drift_index=4 burst=0 flags=0x91
+spell 1 charges=6,10,10,0,0,0,0,0 reserve=30,30,60,0,0,0,0,0 next_cast=89088 recharge_end=0 charge_start=0 cast_seq=4 heat=0 drift=1.95,0.05 drift_index=4 burst=0 flags=0x81
 ent 3 =
 player 2 slot=2 name=runner team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=320 cmd=320 view=0,180,0 move=127,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
 archetype 2 =
@@ -179,60 +179,60 @@ spell 2 =
 ent 33 =
 ent 34 =
 ent 35 =
-ent 36 gen=1 type=barrier cls=arcane_barrier tn= tgt= team=1 flags=0x0003 origin=-250.10843,0,0.03125 velocity=0,0,0 angles=0,0,0 mins=-8,-128,0 maxs=8,128,128 owner=1:1 model=1 brush=-1 mapent=-1 think=0 fx=0x0080 loop=0 anim=0,0 event=0,0,0 spawn=7,30
-barrier 36 base=-250.10843,0,0.03125 half=8,128,64 health=458.1752 start=30 end=670 free=703 broken=0
+ent 36 =
+barrier 36 base=-250.10843,0,0.03125 half=8,128,64 health=159.36415 start=30 end=670 free=703 broken=0
 end
 statedump 1
 tick 384
 world =
 movevars =
 rules =
-cs =
-spells defs_hash=0xd194c49896267659 casts=28 shots=28 character_hits=0 world_hits=28 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+cs hash=0x8e0f987aafa05255 serial=108
+spells defs_hash=0x4e5aa2c7ec032867 casts=12 shots=12 character_hits=0 world_hits=12 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 =
-player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=384 cmd=384 view=3.0596924,0,0 move=0,0,0 buttons=0x0001 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=-2.275,-0.65,0 forced=0,0,0 forced_seq=1
+player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=384 cmd=384 view=2.5543213,12.875977,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=-1.55,0.1,0 forced=0,0,0 forced_seq=1
 archetype 0 =
 pmove 0 =
-spell 0 charges=16,30,20,0,0,0,0,0 reserve=90,90,120,0,0,0,0,0 next_cast=99732 recharge_end=0 charge_start=0 cast_seq=14 heat=0 drift=4.55,1.3 drift_index=14 burst=0 flags=0x91
+spell 0 charges=4,10,10,0,0,0,0,0 reserve=30,30,60,0,0,0,0,0 next_cast=105472 recharge_end=0 charge_start=0 cast_seq=6 heat=0 drift=3.1,-0.2 drift_index=6 burst=0 flags=0x81
 ent 2 =
-player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=384 cmd=384 view=2.0379639,326.23352,0 move=0,0,0 buttons=0x0001 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=-2.275,-0.65,0 forced=0,0,0 forced_seq=1
+player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=384 cmd=384 view=1.9061279,316.6864,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=-1.55,0.1,0 forced=0,0,0 forced_seq=1
 archetype 1 =
 pmove 1 =
-spell 1 charges=16,30,20,0,0,0,0,0 reserve=90,90,120,0,0,0,0,0 next_cast=99732 recharge_end=0 charge_start=0 cast_seq=14 heat=0 drift=4.55,1.3 drift_index=14 burst=0 flags=0x91
-ent 3 =
+spell 1 charges=4,10,10,0,0,0,0,0 reserve=30,30,60,0,0,0,0,0 next_cast=105472 recharge_end=0 charge_start=0 cast_seq=6 heat=0 drift=3.1,-0.2 drift_index=6 burst=0 flags=0x81
+ent 3 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0003 origin=-228.3782,-5.493468e-05,36.03125 velocity=-55.15625,-4.8219126e-06,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=6,0
 player 2 slot=2 name=runner team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=384 cmd=384 view=0,180,0 move=127,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
 archetype 2 =
-pmove 2 =
+pmove 2 origin=-228.3782,-5.493468e-05,36.03125 velocity=-55.15625,-4.8219126e-06,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=68.378204 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
 spell 2 =
 ent 33 =
 ent 34 =
 ent 35 =
-ent 36 =
-barrier 36 base=-250.10843,0,0.03125 half=8,128,64 health=103.62436 start=30 end=670 free=703 broken=0
+ent 36 gen=1 type=barrier cls=arcane_barrier tn= tgt= team=1 flags=0x0004 origin=-250.10843,0,-7.726326 velocity=0,0,0 angles=0,0,0 mins=-8,-128,7.757576 maxs=8,128,128 owner=1:1 model=1 brush=-1 mapent=-1 think=0 fx=0x0002 loop=0 anim=0,0 event=0,0,0 spawn=7,30
+barrier 36 base=-250.10843,0,0.03125 half=8,128,64 health=0 start=30 end=381 free=414 broken=1
 end
 statedump 1
 tick 448
 world map=replay_signatures map_sim=0x38205f941bcfa7d3 seed=0x5350454c4c534545 sim=1 live=7 high_water=37 players=3 projectiles=0 names=0
 movevars =
 rules =
-cs hash=0x8e0f987aafa05255 serial=108
-spells defs_hash=0xd194c49896267659 casts=34 shots=34 character_hits=0 world_hits=34 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+cs =
+spells =
 ent 0 =
 ent 1 =
-player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=448 cmd=448 view=3.0596924,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=-0.13800551,-0.0029678608,0 forced=0,0,0 forced_seq=1
+player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=448 cmd=448 view=2.5543213,12.875977,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 archetype 0 =
 pmove 0 =
-spell 0 charges=13,30,20,0,0,0,0,0 reserve=90,90,120,0,0,0,0,0 next_cast=104646 recharge_end=0 charge_start=0 cast_seq=17 heat=0 drift=0.27601102,0.0059357216 drift_index=17 burst=0 flags=0x81
-ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,250,36.03125 velocity=0,0,0 angles=2.0379639,326.22803,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x2009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
-player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=448 cmd=448 view=2.0379639,326.22803,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=-0.13800551,-0.0029678608,0 forced=0,0,0 forced_seq=1
+spell 0 charges=4,10,10,0,0,0,0,0 reserve=30,30,60,0,0,0,0,0 next_cast=105472 recharge_end=0 charge_start=0 cast_seq=6 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
+ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,250,36.03125 velocity=0,0,0 angles=2.3620605,319.85596,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x2009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
+player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=448 cmd=448 view=2.3620605,319.85596,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 archetype 1 =
 pmove 1 =
-spell 1 charges=13,30,20,0,0,0,0,0 reserve=90,90,120,0,0,0,0,0 next_cast=104646 recharge_end=580 charge_start=0 cast_seq=17 heat=0 drift=0.27601102,0.0059357216 drift_index=17 burst=0 flags=0x81
-ent 3 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0003 origin=-223.13704,-5.8823673e-05,36.03125 velocity=191.81503,-2.6315283e-07,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=6,0
+spell 1 charges=4,10,10,0,0,0,0,0 reserve=30,30,60,0,0,0,0,0 next_cast=105472 recharge_end=580 charge_start=0 cast_seq=6 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
+ent 3 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0003 origin=-300.65744,-6.545041e-05,36.03125 velocity=187.48492,-2.7528006e-07,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=6,0
 player 2 slot=2 name=runner team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=448 cmd=448 view=0,0,0 move=127,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
 archetype 2 =
-pmove 2 origin=-223.13704,-5.8823673e-05,36.03125 velocity=191.81503,-2.6315283e-07,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=65.24632 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
+pmove 2 origin=-300.65744,-6.545041e-05,36.03125 velocity=187.48492,-2.7528006e-07,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=55.97635 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
 spell 2 =
 ent 33 =
 ent 34 =
@@ -246,20 +246,20 @@ rules =
 cs =
 spells =
 ent 0 =
-ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,0,36.03125 velocity=0,0,0 angles=1.9500732,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=4,0
-player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=512 cmd=512 view=1.9500732,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+ent 1 =
+player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=512 cmd=512 view=2.5543213,12.875977,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 archetype 0 =
 pmove 0 =
-spell 0 charges=13,30,20,0,0,0,0,0 reserve=90,90,120,0,0,0,0,0 next_cast=104646 recharge_end=0 charge_start=0 cast_seq=17 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
-ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,250,36.03125 velocity=0,0,0 angles=1.4337158,336.9397,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x2009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
-player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=512 cmd=512 view=1.4337158,336.9397,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+spell 0 =
+ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,250,36.03125 velocity=0,0,0 angles=1.6149902,333.85803,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x2009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
+player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=512 cmd=512 view=1.6149902,333.85803,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 archetype 1 =
 pmove 1 =
-spell 1 charges=13,30,20,0,0,0,0,0 reserve=90,90,120,0,0,0,0,0 next_cast=104646 recharge_end=580 charge_start=0 cast_seq=17 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
-ent 3 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0003 origin=-9.390579,-5.8871938e-05,36.03125 velocity=215,-1.4428414e-09,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=6,0
+spell 1 =
+ent 3 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0003 origin=-87.32883,-6.550088e-05,36.03125 velocity=215,-1.5093338e-09,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=6,0
 player 2 slot=2 name=runner team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=512 cmd=512 view=0,0,0 move=127,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
 archetype 2 =
-pmove 2 origin=-9.390579,-5.8871938e-05,36.03125 velocity=215,-1.4428414e-09,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=38.992783 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
+pmove 2 origin=-87.32883,-6.550088e-05,36.03125 velocity=215,-1.5093338e-09,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=29.304962 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
 spell 2 =
 ent 33 =
 ent 34 =
@@ -273,20 +273,20 @@ rules =
 cs =
 spells =
 ent 0 =
-ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,0,36.03125 velocity=0,0,0 angles=1.4282227,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=4,0
-player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=576 cmd=576 view=1.4282227,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+ent 1 =
+player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=576 cmd=576 view=2.5543213,12.875977,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 archetype 0 =
 pmove 0 =
 spell 0 =
-ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,250,36.03125 velocity=0,0,0 angles=1.0931396,342.69104,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x2009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
-player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=576 cmd=576 view=1.0931396,342.69104,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,250,36.03125 velocity=0,0,0 angles=1.1975098,340.9552,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x2009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
+player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=576 cmd=576 view=1.1975098,340.9552,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 archetype 1 =
 pmove 1 =
 spell 1 =
-ent 3 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0003 origin=205.60942,-5.887219e-05,36.03125 velocity=215,-7.910959e-12,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=6,0
+ent 3 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0003 origin=127.67117,-6.5501124e-05,36.03125 velocity=215,-8.275525e-12,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=6,0
 player 2 slot=2 name=runner team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=576 cmd=576 view=0,0,0 move=127,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
 archetype 2 =
-pmove 2 origin=205.60942,-5.887219e-05,36.03125 velocity=215,-7.910959e-12,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=13.992783 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
+pmove 2 origin=127.67117,-6.5501124e-05,36.03125 velocity=215,-8.275525e-12,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=4.304962 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
 spell 2 =
 ent 33 =
 ent 34 =
@@ -294,82 +294,82 @@ ent 35 =
 end
 statedump 1
 tick 640
+world =
+movevars =
+rules =
+cs =
+spells =
+ent 0 =
+ent 1 =
+player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=640 cmd=640 view=2.5543213,12.875977,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+archetype 0 =
+pmove 0 =
+spell 0 =
+ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,250,36.03125 velocity=0,0,0 angles=0.9448242,345.09705,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
+player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=640 cmd=640 view=0.9448242,345.09705,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+archetype 1 =
+pmove 1 =
+spell 1 charges=10,10,10,0,0,0,0,0 reserve=24,30,60,0,0,0,0,0 next_cast=105472 recharge_end=0 charge_start=0 cast_seq=6 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
+ent 3 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0003 origin=342.67117,-6.5501124e-05,36.03125 velocity=215,-4.5373898e-14,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=6,0
+player 2 slot=2 name=runner team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=640 cmd=640 view=0,0,0 move=127,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
+archetype 2 =
+pmove 2 origin=342.67117,-6.5501124e-05,36.03125 velocity=215,-4.5373898e-14,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=59.304962 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
+spell 2 =
+ent 33 =
+ent 34 =
+ent 35 =
+end
+statedump 1
+tick 704
 world map=replay_signatures map_sim=0x38205f941bcfa7d3 seed=0x5350454c4c534545 sim=1 live=8 high_water=38 players=3 projectiles=1 names=0
 movevars =
 rules =
 cs hash=0x1bd35bd0621e0d91 serial=111
 spells =
 ent 0 =
-ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,0,36.03125 velocity=0,0,0 angles=1.1425781,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=4,0
-player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=640 cmd=640 view=1.1425781,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+ent 1 =
+player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=704 cmd=704 view=2.5543213,12.875977,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 archetype 0 =
 pmove 0 =
 spell 0 =
-ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,250,36.03125 velocity=0,0,0 angles=0.8898926,345.98694,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
-player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=640 cmd=640 view=0.8898926,345.98694,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,250,36.03125 velocity=0,0,0 angles=0.8843994,346.08032,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
+player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=704 cmd=704 view=0.8843994,346.08032,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 archetype 1 archetype=2 charges=0 flags=0x00 marked_by=- marked_mult=1 marked_from=0,0,0
 pmove 1 =
-spell 1 charges=30,30,20,0,0,0,0,0 reserve=73,90,120,0,0,0,0,0 next_cast=104646 recharge_end=0 charge_start=0 cast_seq=17 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
-ent 3 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0003 origin=402.81,-5.887219e-05,36.03125 velocity=74.67495,-4.3375002e-14,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=6,0
-player 2 slot=2 name=runner team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=640 cmd=640 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
+spell 1 =
+ent 3 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0003 origin=408.52695,-6.5501124e-05,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=6,0
+player 2 slot=2 name=runner team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=704 cmd=704 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
 archetype 2 =
-pmove 2 origin=402.81,-5.887219e-05,36.03125 velocity=74.67495,-4.3375002e-14,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=51.19336 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
+pmove 2 origin=408.52695,-6.5501124e-05,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=45.160736 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
 spell 2 =
 ent 33 =
 ent 34 =
 ent 35 =
-ent 37 gen=1 type=projectile cls=signature_bolt tn= tgt= team=1 flags=0x0000 origin=306.7185,12.224716,48.84191 velocity=2901.4993,-760.8809,-48.605885 angles=0.92834467,-14.694214,0 mins=-4,-4,-4 maxs=4,4,4 owner=2:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=35,0 event=0,0,0 spawn=8,620
-projectile 37 traj=linear,620,0 gravity=0 base=-600,250,64.03125 delta=2901.4993,-760.8809,-48.605885 owner=2:1 item=0 spell=0 expire=684 predict=0x00000000 flags=0x00000020 radius=4 direct=0 splash=0 splash_radius=0 pen=0 user=2,0,0,0,0,0,0,0
-end
-statedump 1
-tick 704
-world map=replay_signatures map_sim=0x38205f941bcfa7d3 seed=0x5350454c4c534545 sim=1 live=7 high_water=38 players=3 projectiles=0 names=0
-movevars =
-rules =
-cs hash=0x5d9af01687d3a350 serial=113
-spells defs_hash=0xd194c49896267659 casts=39 shots=39 character_hits=5 world_hits=34 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
-ent 0 =
-ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,0,36.03125 velocity=0,0,0 angles=1.137085,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=4,0
-player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=704 cmd=704 view=1.137085,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
-archetype 0 =
-pmove 0 =
-spell 0 =
-ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,250,36.03125 velocity=0,0,0 angles=0.8843994,346.08582,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
-player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=704 cmd=704 view=0.8843994,346.08582,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=99.695946 taken=0 attacker=- lava_tick=0 punch=-0.175,-0,0 forced=0,0,0 forced_seq=1
-archetype 1 =
-pmove 1 =
-spell 1 charges=25,30,20,0,0,0,0,0 reserve=73,90,120,0,0,0,0,0 next_cast=180326 recharge_end=0 charge_start=0 cast_seq=22 heat=0 drift=0.35,0 drift_index=1 burst=0 flags=0x81
-ent 3 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0003 origin=409.1996,-5.887219e-05,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=6,0
-player 2 slot=2 name=runner team=2 bot=0 alive=1 health=0.30405235 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,704,897,0,0,0,0 cheats=0x0000 cmds=704 cmd=704 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=99.695946 attacker=2:1 lava_tick=0 punch=-0.25,-0,0 forced=0,180,0 forced_seq=1
-archetype 2 archetype=2 charges=1 flags=0x00 marked_by=2:1 marked_mult=1.1 marked_from=-600,250,64.03125
-pmove 2 origin=409.1996,-5.887219e-05,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0.30625 wj_timer=0 ladder_cd=0 fall_speed=0 step=57.582947 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
-spell 2 =
-ent 33 =
-ent 34 =
-ent 35 =
+ent 37 gen=1 type=projectile cls=signature_bolt tn= tgt= team=1 flags=0x0000 origin=-418.02783,204.90013,61.137177 velocity=2911.555,-721.59784,-46.305206 angles=0.88439935,-13.919678,0 mins=-4,-4,-4 maxs=4,4,4 owner=2:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=35,0 event=0,0,0 spawn=8,700
+projectile 37 traj=linear,700,0 gravity=0 base=-600,250,64.03125 delta=2911.555,-721.59784,-46.305206 owner=2:1 item=0 spell=0 expire=764 predict=0x00000000 flags=0x00000020 radius=4 direct=0 splash=0 splash_radius=0 pen=0 user=2,0,0,0,0,0,0,0
 end
 statedump 1
 tick 768
-world =
+world map=replay_signatures map_sim=0x38205f941bcfa7d3 seed=0x5350454c4c534545 sim=1 live=7 high_water=38 players=3 projectiles=0 names=0
 movevars =
 rules =
 cs hash=0x6b32a2a6b047444a serial=114
-spells defs_hash=0xd194c49896267659 casts=40 shots=40 character_hits=6 world_hits=34 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+spells defs_hash=0x4e5aa2c7ec032867 casts=14 shots=14 character_hits=2 world_hits=12 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 =
-player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=768 cmd=768 view=1.137085,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=768 cmd=768 view=2.5543213,12.875977,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 archetype 0 =
 pmove 0 =
 spell 0 =
 ent 2 =
-player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=768 cmd=768 view=0.8843994,346.08582,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=1 deaths=0 dealt=118.68731 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=768 cmd=768 view=0.8843994,346.08032,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=1 deaths=0 dealt=118.1657 taken=0 attacker=- lava_tick=0 punch=-0.4,-0.025,0 forced=0,0,0 forced_seq=1
 archetype 1 archetype=2 charges=1 flags=0x00 marked_by=- marked_mult=1 marked_from=0,0,0
 pmove 1 =
-spell 1 charges=24,30,20,0,0,0,0,0 reserve=73,90,120,0,0,0,0,0 next_cast=183398 recharge_end=0 charge_start=0 cast_seq=23 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
-ent 3 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0004 origin=409.1996,-5.887219e-05,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x000b loop=0 anim=0,0 event=5,3,1 spawn=6,0
-player 2 slot=2 name=runner team=2 bot=0 alive=0 health=0 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,716,0,0,0,0,0 cheats=0x0000 cmds=710 cmd=768 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=710 respawn_tick=902 kills=0 deaths=1 dealt=0 taken=118.68731 attacker=2:1 lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
+spell 1 charges=8,10,10,0,0,0,0,0 reserve=24,30,60,0,0,0,0,0 next_cast=203264 recharge_end=0 charge_start=0 cast_seq=8 heat=0 drift=0.8,0.05 drift_index=2 burst=0 flags=0x81
+ent 3 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0004 origin=408.52695,-6.5501124e-05,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x000b loop=0 anim=0,0 event=5,3,1 spawn=6,0
+player 2 slot=2 name=runner team=2 bot=0 alive=0 health=0 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,768,0,0,0,0,0 cheats=0x0000 cmds=762 cmd=768 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=762 respawn_tick=954 kills=0 deaths=1 dealt=0 taken=118.1657 attacker=2:1 lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
 archetype 2 archetype=2 charges=1 flags=0x00 marked_by=- marked_mult=1.1 marked_from=-600,250,64.03125
-pmove 2 origin=409.1996,-5.887219e-05,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0.4 wj_timer=0 ladder_cd=0 fall_speed=0 step=57.582947 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
+pmove 2 origin=408.52695,-6.5501124e-05,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0.4 wj_timer=0 ladder_cd=0 fall_speed=0 step=45.160736 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
 spell 2 =
 ent 33 =
 ent 34 =
@@ -384,17 +384,17 @@ cs =
 spells =
 ent 0 =
 ent 1 =
-player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=832 cmd=832 view=1.137085,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=832 cmd=832 view=2.5543213,12.875977,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 archetype 0 =
 pmove 0 =
 spell 0 =
 ent 2 =
-player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=832 cmd=832 view=0.8843994,346.08582,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=1 deaths=0 dealt=118.68731 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=832 cmd=832 view=0.8843994,346.08032,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=1 deaths=0 dealt=118.1657 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 archetype 1 =
 pmove 1 =
-spell 1 =
+spell 1 charges=8,10,10,0,0,0,0,0 reserve=24,30,60,0,0,0,0,0 next_cast=203264 recharge_end=0 charge_start=0 cast_seq=8 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
 ent 3 =
-player 2 slot=2 name=runner team=2 bot=0 alive=0 health=0 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,716,0,0,0,0,0 cheats=0x0000 cmds=710 cmd=832 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=710 respawn_tick=902 kills=0 deaths=1 dealt=0 taken=118.68731 attacker=2:1 lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
+player 2 slot=2 name=runner team=2 bot=0 alive=0 health=0 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,768,0,0,0,0,0 cheats=0x0000 cmds=762 cmd=832 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=762 respawn_tick=954 kills=0 deaths=1 dealt=0 taken=118.1657 attacker=2:1 lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
 archetype 2 =
 pmove 2 =
 spell 2 =
@@ -411,17 +411,17 @@ cs =
 spells =
 ent 0 =
 ent 1 =
-player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=896 cmd=896 view=1.137085,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=896 cmd=896 view=2.5543213,12.875977,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 archetype 0 =
 pmove 0 =
 spell 0 =
 ent 2 =
-player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=896 cmd=896 view=0.8843994,346.08582,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=1 deaths=0 dealt=118.68731 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=896 cmd=896 view=0.8843994,346.08032,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=1 deaths=0 dealt=118.1657 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 archetype 1 =
 pmove 1 =
 spell 1 =
 ent 3 =
-player 2 slot=2 name=runner team=2 bot=0 alive=0 health=0 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,716,0,0,0,0,0 cheats=0x0000 cmds=710 cmd=896 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=710 respawn_tick=902 kills=0 deaths=1 dealt=0 taken=118.68731 attacker=2:1 lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
+player 2 slot=2 name=runner team=2 bot=0 alive=0 health=0 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,768,0,0,0,0,0 cheats=0x0000 cmds=762 cmd=896 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=762 respawn_tick=954 kills=0 deaths=1 dealt=0 taken=118.1657 attacker=2:1 lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=1
 archetype 2 =
 pmove 2 =
 spell 2 =
@@ -437,18 +437,18 @@ rules =
 cs =
 spells =
 ent 0 =
-ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,0,36.03125 velocity=0,0,0 angles=1.1480713,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=4,0
-player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=960 cmd=960 view=1.1480713,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+ent 1 =
+player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=960 cmd=960 view=2.5543213,12.875977,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 archetype 0 =
 pmove 0 =
 spell 0 =
 ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,250,36.03125 velocity=0,0,0 angles=0.8898926,345.96497,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
-player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=960 cmd=960 view=0.8898926,345.96497,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=1 deaths=0 dealt=118.68731 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
+player 1 slot=1 name=warlock team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=960 cmd=960 view=0.8898926,345.96497,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=1 deaths=0 dealt=118.1657 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
 archetype 1 =
 pmove 1 =
 spell 1 =
 ent 3 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0003 origin=400,0,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0008 loop=0 anim=0,0 event=5,3,1 spawn=6,0
-player 2 slot=2 name=runner team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=902 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=767 cmd=960 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=902 death_tick=710 respawn_tick=0 kills=0 deaths=1 dealt=0 taken=118.68731 attacker=- lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=2
+player 2 slot=2 name=runner team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=954 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=767 cmd=960 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=954 death_tick=762 respawn_tick=0 kills=0 deaths=1 dealt=0 taken=118.1657 attacker=- lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=2
 archetype 2 archetype=2 charges=1 flags=0x00 marked_by=- marked_mult=1 marked_from=-600,250,64.03125
 pmove 2 origin=400,0,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
 spell 2 =

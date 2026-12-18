@@ -59,6 +59,15 @@ Vec3 eye_of(const GameWorld& w, i32 slot) {
     return p ? p->pm.origin + Vec3(0.0f, 0.0f, game::pmove_hull_eye_offset(p->pm)) : Vec3();
 }
 
+// The cast button for a script that casts as fast as its item allows: every item casts once per
+// press and a press before the refire time is wasted, so it is a fresh press (even ticks only: the
+// button is up on the odd ones) once the held item can cast again.
+u16 tap(const GameWorld& w, i32 slot) {
+    const PlayerComponent* p = player(w, slot);
+    const bool ready = p && p->spell.next_cast_tick < (w.tick() + 1) * game::kSubTicks;
+    return ready && (w.tick() % 2u) == 0 ? game::kButtonCast : 0;
+}
+
 // Run toward `to` (horizontal), optional extra buttons.
 UserCmd run_to(Vec3 from, Vec3 to, u16 buttons = 0, grim::i8 fwd = 127) {
     return cmd(aim_yaw(from, to), 0.0f, fwd, 0, buttons);
@@ -443,30 +452,35 @@ public:
     }
     void inputs(GameWorld& w) override {
         const u32 t = w.tick();
-        // Storm: stormcaller (inventory index 1), bursts at dummies at 500/1000/1500 u, the runner, the strafer.
+        // Storm: stormcaller (inventory index 1), taps at dummies at 500/1000/1500 u, the runner, the strafer.
         {
             UserCmd c = cmd(0.0f);
             if (t == 0) c.item_select = 2;
             Vec3 target;
             bool fire = false;
             f32 height = 14.0f;  // chest above the hull centre
-            if (t >= 64 && t < 160) fire = dummy_origin(w, 0, &target);
-            if (t >= 200 && t < 300) fire = dummy_origin(w, 1, &target);
-            if (t >= 340 && t < 440) {
+            // The staff holds 10 bolts and casts one per 0.5 s: 8 in the first four windows, a recharge
+            // (2.5 s), then the strafer.
+            if (t >= 64 && t < 120) fire = dummy_origin(w, 0, &target);
+            if (t >= 200 && t < 290) fire = dummy_origin(w, 1, &target);
+            if (t >= 340 && t < 400) {
                 fire = dummy_origin(w, 2, &target);
                 height = 30.0f;  // head: the hood takes it
             }
-            if (t >= 480 && t < 600 && player(w, 2) && player(w, 2)->alive) {
-                target = origin_of(w, 2);
-                height = -24.0f;  // legs: no instant headshot kill, the runner keeps running
+            if (t >= 480 && t < 510 && player(w, 2) && player(w, 2)->alive) {
+                // Where this client sees the runner: 2 ticks back (its interpolation delay). The window
+                // lets one bolt out: a second one in the chest would kill, and the runner keeps running.
+                target = origin_of(w, 2) - player(w, 2)->pm.velocity * (2.0f * grim::kTickSecondsF);
                 fire = true;
             }
             if (t >= 680 && t < 800) fire = dummy_origin(w, 4, &target);
             if (fire) {
                 const Vec3 eye = eye_of(w, 0);
                 const Vec3 aim = target + Vec3(0, 0, height);
-                c = cmd(aim_yaw(eye, aim), aim_pitch(eye, aim), 0, 0, (t % 6) < 3 ? game::kButtonCast : 0);
+                c = cmd(aim_yaw(eye, aim), aim_pitch(eye, aim), 0, 0, tap(w, 0));
                 c.fire_fraction = static_cast<u8>((t * 37u) & 0xFF);
+            } else if (t >= 512 && t < 514) {
+                c.buttons = game::kButtonRecharge;
             }
             storm_.send(w, c);
         }
@@ -527,7 +541,7 @@ public:
         if (const game::SpellWorld* sw = game::sv_spell_world(w)) rewinds_ = sw->stats.rewinds;
     }
     void coverage(std::vector<Coverage>& out) const override {
-        out.push_back({"stormcaller bolts (hitscan tracers)", tracers_ >= 20, fmt("%u tracers", tracers_)});
+        out.push_back({"stormcaller bolts (hitscan tracers)", tracers_ >= 10, fmt("%u tracers", tracers_)});
         out.push_back({"bolts hit the moving runner (lag compensated)", runner_bolted_ >= 1 && rewinds_ > 0,
                        fmt("%u hits, %u rewinds", runner_bolted_, rewinds_)});
         out.push_back({"wards absorb hits", ward_hits_ >= 3, fmt("%u ward hits", ward_hits_)});
@@ -939,7 +953,7 @@ private:
 
 // =====================================================================================================
 // (g) arsenal (MVP M2): every held item of content/defs/items.gdf, given with the cheat `give` and
-//     cast at training dummies: hitscan, projectiles, bursts, cones, draws, zoom, melee.
+//     cast at training dummies: hitscan, projectiles, cones, zoom, melee.
 // =====================================================================================================
 
 // content/defs/items.gdf, read once (the scenario replays the real definitions).
@@ -1236,13 +1250,15 @@ const Vec3 kBarrierFloor(-250, 0, 0);  // the floor point the Wizard raises its 
 constexpr u32 kBarrierPress = 24;      // the signature key held from here ...
 constexpr u32 kBarrierRelease = 30;    // ... and let go: the Barrier rises
 constexpr u32 kRunnerRunFrom = 60;     // the runner runs at the Wizard (into the Barrier) until kRunnerBack
-// Since weapon damage was halved (open-decisions.md D-34) one Stormcaller needs more than a charge to break
-// the Barrier: the Warlock shoots through it too (until it breaks), recharges, and the scenario runs longer
-// for the Marked runner's kill.
-constexpr u32 kWizardFireFrom = 300;   // the Wizard and the Warlock shoot at the runner through the Barrier
+// One Stormcaller needs more than a charge to break the Barrier (600 health, 10 bolts of 56): the Warlock
+// shoots it too (until it breaks), recharges, and the scenario runs on for the Marked runner's kill. Both
+// aim at a wing of the Barrier, 80 u to the side of the runner behind it: two bolts kill, and the bolt after
+// the one that breaks the Barrier must not.
+const Vec3 kBarrierWing(0, 80, 48);
+constexpr u32 kWizardFireFrom = 220;   // the Wizard and the Warlock shoot at the Barrier
 constexpr u32 kRunnerBack = 420;       // the runner walks back to its spot and stands
-constexpr u32 kMarkPress = 620;        // the Warlock's Hex Mark at the standing runner (flies at the press)
-constexpr u32 kWarlockFireFrom = 650;  // ... then the Warlock shoots the Marked runner
+constexpr u32 kMarkPress = 700;        // the Warlock's Hex Mark at the standing runner (flies at the press)
+constexpr u32 kWarlockFireFrom = 730;  // ... then the Warlock shoots the Marked runner
 
 class SignaturesDriver final : public Driver {
 public:
@@ -1323,25 +1339,24 @@ private:
             if (t < kBarrierRelease) c.buttons = game::kButtonSpell;
             return c;
         }
-        const Vec3 target = eye_of(w, 2) - Vec3(0, 0, 20);
+        const Vec3 target = kBarrierFloor + kBarrierWing;
         UserCmd c = cmd(aim_yaw(eye, target), aim_pitch(eye, target));
         if (t == 2) c.item_select = select(w, 0);
-        if (t >= kWizardFireFrom && t < kRunnerBack && !broken_) c.buttons = game::kButtonCast;
+        if (t >= kWizardFireFrom && t < kRunnerBack && !broken_) c.buttons = tap(w, 0);
         return c;
     }
     UserCmd warlock_cmd(GameWorld& w, u32 t) {
         const Vec3 eye = eye_of(w, 1);
-        const Vec3 target = eye_of(w, 2) - Vec3(0, 0, 16);
+        const bool at_barrier = t < kRunnerBack;
+        const Vec3 target =
+            at_barrier ? kBarrierFloor + Vec3(0, -kBarrierWing.y, kBarrierWing.z) : eye_of(w, 2) - Vec3(0, 0, 16);
         UserCmd c = cmd(aim_yaw(eye, target), aim_pitch(eye, target));
         if (t == 2) c.item_select = select(w, 1);
-        if (t >= kWizardFireFrom && t < kRunnerBack && !broken_) c.buttons = game::kButtonCast;
+        if (t >= kWizardFireFrom && at_barrier && !broken_) c.buttons = tap(w, 1);
         if (t == kRunnerBack) c.buttons = game::kButtonRecharge;  // a full charge for the Marked runner
         if (t == kMarkPress) c.buttons = game::kButtonSpell;
         const PlayerComponent* r = player(w, 2);
-        // Single presses: the drift settles between bolts, so they stay on the runner 1,000 u away.
-        if (t >= kWarlockFireFrom && r && r->alive && !killed_ && (t - kWarlockFireFrom) % 12u == 0) {
-            c.buttons = game::kButtonCast;
-        }
+        if (t >= kWarlockFireFrom && r && r->alive && !killed_) c.buttons = tap(w, 1);
         return c;
     }
     UserCmd runner_cmd(GameWorld& w, u32 t) {
@@ -1482,13 +1497,13 @@ private:
             const f32 d = flat_distance(m->pm.origin, eye);
             if (d >= best) continue;
             best = d;
-            const f32 height = one_shot_ == 0 ? game::pmove_hull_eye_offset(m->pm) : 0.0f;
+            // The head first, then the chest: a stomach bolt kills a Skeleton at once too.
+            const f32 height = one_shot_ == 0 ? game::pmove_hull_eye_offset(m->pm) : 14.0f;
             target = m->pm.origin + Vec3(0, 0, height);
         }
         if (best > 1.0e8f) return c;
         c = cmd(aim_yaw(eye, target), aim_pitch(eye, target));
-        // Single presses (one shot per press) so each hit is counted on its own.
-        c.buttons = (t % 8u) == 0 ? game::kButtonCast : 0;
+        c.buttons = tap(w, 1);
         return c;
     }
 

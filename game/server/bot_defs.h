@@ -41,9 +41,7 @@ struct BotSkill {
     f32 overshoot = 0.25f;    // share of a flick that overshoots
     f32 head_chance = 0.2f;   // share of engagements aimed at the head
     f32 stop_chance = 0.5f;   // share of casts made standing still
-    f32 tap_interval = 0.3f;  // seconds between presses of a non-automatic item (at least)
-    f32 burst_time = 0.45f;   // automatic items fire in bursts this long ...
-    f32 burst_pause = 0.35f;  // ... with pauses this long between them
+    f32 tap_interval = 0.3f;  // seconds between presses of the trigger (at least); see trigger_ready()
     BotItemList utility;      // utilities it throws (M6)
 };
 

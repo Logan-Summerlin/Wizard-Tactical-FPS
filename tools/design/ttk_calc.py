@@ -87,7 +87,7 @@ class Attack:
 
     @property
     def label(self) -> str:
-        default = {"primary", "burst", "blast", "full_draw", "beam", "direct", "slash", "bash", "swing"}
+        default = {"primary", "burst", "blast", "beam", "direct", "slash", "bash", "swing"}
         if self.attack in default and self.item_id not in ("dagger", "arming_sword", "fireball_staff"):
             return self.name
         return f"{self.name} ({self.attack.replace('_', ' ')})"
@@ -417,8 +417,7 @@ def section_area(arsenal: list[Attack]) -> str:
     by_id = {(a.item_id, a.attack): a for a in arsenal}
     # Explosions: single application at the centre.
     rows = []
-    for key in [("thunder_rune", "blast"), ("fireball_staff", "splash_only"), ("fireball_staff", "greater_splash"),
-                ("fireball_staff", "direct")]:
+    for key in [("thunder_rune", "blast"), ("fireball_staff", "splash_only"), ("fireball_staff", "direct")]:
         a = by_id[key]
         cells = [a.label, dmg_str(a.damage), f"{a.ward_pen * 100:g}%"]
         for state in ("none", "ward"):
@@ -461,7 +460,7 @@ def balance_checks(by_id: dict, storm_bp: dict, alt_bp: dict) -> list[Check]:
     al = by_id[("arcane_lancet", "primary")]
     fs = by_id[("frostshard_staff", "primary")]
     vl = by_id[("void_lance", "primary")]
-    lb = by_id[("hunters_longbow", "full_draw")]
+    lb = by_id[("hunters_longbow", "primary")]
     fb = by_id[("fireball_staff", "direct")]
     checks = []
 

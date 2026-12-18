@@ -65,7 +65,7 @@ TEST_CASE("bot team: round plans pick both sites over a match and repeat for the
             REQUIRE(sim.until(MatchPhase::Live, 64 * 120));
             const TeamPlan& p = sim.director.plan(kTeamCovenant);
             CHECK(p.round == sim.s().round_number);
-            sites += p.site;
+            sites += p.play.site;
             // The Wardens split over both sites with a rotator ('M').
             u32 a = 0;
             u32 b = 0;
@@ -142,9 +142,9 @@ TEST_CASE("bot team: the Covenant executes no earlier than it can have staged be
         sim.add("w", kTeamWardens);
         REQUIRE(sim.until(MatchPhase::Live, 64 * 30));
         const TeamPlan& p = sim.director.plan(kTeamCovenant);
-        const BotSite* site = sim.director.annotations().site(p.site);
+        const BotSite* site = sim.director.annotations().site(p.play.site);
         REQUIRE(site);
         CAPTURE(seed);
-        CHECK(p.execute_tick >= sim.w->tick() + seconds_to_ticks(site->stage_seconds + 4.0f) - 2u);
+        CHECK(p.execute_tick >= sim.w->tick() + seconds_to_ticks(site->route[0].stage_seconds + 4.0f) - 2u);
     }
 }

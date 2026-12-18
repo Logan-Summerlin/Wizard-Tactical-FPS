@@ -19,13 +19,13 @@ struct Expect {
     u32 stomach[3];
     u32 head[3];
 };
-// Damage halved after the 2026-12-16 playtest (open-decisions.md D-34): 18 per bolt.
+// One bolt every 0.5 s since the 2026-12-17 playtest (open-decisions.md D-35): 56 per bolt.
 constexpr Expect kStormExpect[] = {
-    {250.0f, {6, 8, 8}, {5, 6, 6}, {2, 2, 2}},  {500.0f, {6, 8, 8}, {5, 6, 6}, {2, 2, 2}},
-    {1000.0f, {6, 8, 8}, {5, 6, 6}, {2, 2, 2}}, {2000.0f, {7, 8, 8}, {5, 7, 7}, {2, 2, 2}},
-    {3000.0f, {7, 9, 9}, {6, 7, 7}, {2, 2, 3}},
+    {250.0f, {2, 3, 3}, {2, 2, 2}, {1, 1, 1}},  {500.0f, {2, 3, 3}, {2, 2, 2}, {1, 1, 1}},
+    {1000.0f, {2, 3, 3}, {2, 2, 2}, {1, 1, 1}}, {2000.0f, {2, 3, 3}, {2, 2, 2}, {1, 1, 1}},
+    {3000.0f, {3, 3, 3}, {2, 3, 3}, {1, 1, 1}},
 };
-constexpr f32 kStormDamage = 18.0f;     // items.gdf stormcaller_staff
+constexpr f32 kStormDamage = 56.0f;     // items.gdf stormcaller_staff
 constexpr f32 kFireballDirect = 32.5f;  // items.gdf fireball_staff: direct ...
 constexpr f32 kFireballSplash = 27.5f;  // ... and splash at the centre
 
@@ -55,26 +55,25 @@ TEST_CASE("spike d acceptance: stormcaller and fireball vs training dummies matc
         const RangeRow& r = rep->row[i];
         INFO("row " << i << " item " << r.item.c_str() << " dummy " << r.dummy << " ward " << int(r.ward) << " group "
                     << int(r.group) << " distance " << r.distance);
-        if (r.item.view() == "stormcaller_staff" && !r.spray) {
+        if (r.item.view() == "stormcaller_staff" && !r.rapid) {
             ++storm_rows;
             const Expect* e = expect_for(r.distance);
             REQUIRE(e);
             if (r.group == kHitChest) CHECK(r.hits == e->chest[r.ward]);
             if (r.group == kHitStomach) CHECK(r.hits == e->stomach[r.ward]);
             if (r.group == kHitHead) CHECK(r.hits == e->head[r.ward]);
-            if (r.group == kHitLeg && r.ward == 0 && r.distance < 1100.0f) CHECK(r.hits == 8u);  // ttk-tables 3: legs 8
-            if (r.group == kHitLeg && r.ward == 1 && r.distance < 1100.0f)
-                CHECK(r.hits == 10u);  // ttk-tables 4: legs 10
-            // Per-hit numbers (ttk-tables 2 and 6.1): chest 18 x 0.98^(d/500); warded chest x 0.775.
+            if (r.group == kHitLeg && r.ward == 0 && r.distance < 1100.0f) CHECK(r.hits == 3u);  // ttk-tables 3: legs 3
+            if (r.group == kHitLeg && r.ward == 1 && r.distance < 1100.0f) CHECK(r.hits == 4u);  // ttk-tables 4: legs 4
+            // Per-hit numbers (ttk-tables 2 and 6.1): chest 56 x 0.98^(d/500); warded chest x 0.775.
             if (r.group == kHitChest) {
                 const f32 raw = kStormDamage * spell_falloff(0.98f, r.distance, 500.0f);
                 CHECK(r.first_health == doctest::Approx(r.ward ? raw * 0.775f : raw).epsilon(0.001));
                 if (r.ward) CHECK(r.first_ward == doctest::Approx(raw * 0.225f * 0.5f).epsilon(0.001));
             }
         }
-        if (r.item.view() == "stormcaller_staff" && r.spray) {
-            // 6 bolts at 0.100 s: the killing bolt 0.5 s after the first (ttk-tables 3).
-            CHECK(r.hits == 6u);
+        if (r.item.view() == "stormcaller_staff" && r.rapid) {
+            // 2 bolts at 0.5 s: the killing bolt 0.5 s after the first (ttk-tables 3).
+            CHECK(r.hits == 2u);
             CHECK(r.ttk == doctest::Approx(0.5).epsilon(0.01));
         }
         if (r.item.view() == "fireball_staff" && !r.splash_only) {

@@ -8,14 +8,15 @@
 //
 // The shooter is a player "spike_d" added at the map's first spawn point
 // (removed afterwards). For each dummy it can see:
-//   * Stormcaller taps: one bolt per 0.45 s (first-cast accuracy, no drift)
+//   * Stormcaller taps: one bolt per 0.8 s (first-cast accuracy, no drift)
 //     aimed at the centre of the head, chest, stomach (pelvis) or left thigh
 //     box until the dummy dies: hits to kill vs. the float model of
 //     ttk-tables.md (falloff 0.98 per 500 u from the measured distance).
-//   * Fireball: direct hits (65 + up to 55 splash) until the dummy dies,
+//   * Fireball: direct hits (32.5 + up to 27.5 splash) until the dummy dies,
 //     and one splash-only cast at the floor 64 u in front of the nearest dummy.
-//   * A Stormcaller spray (automatic fire with drift compensation) at the
-//     nearest unwarded dummy: TTK from the first to the killing bolt.
+//   * Rapid Stormcaller taps (a press whenever it can refire, with drift
+//     compensation) at the nearest unwarded dummy: TTK from the first to the
+//     killing bolt.
 // Then the Fireball jump: look down, jump and cast in the same command,
 // report the height gained and the self damage.
 //
@@ -40,7 +41,7 @@ struct RangeRow {
     u8 group = 0;      // aimed hit group (kHitGeneric for Fireball)
     u8 hit_group = 0;  // group actually reported by the first hit
     bool splash_only = false;
-    bool spray = false;
+    bool rapid = false;   // tapped at the refire rate instead of with first-cast accuracy
     f32 distance = 0.0f;  // eye to first impact
     u32 casts = 0;
     u32 hits = 0;           // hits until the kill (or until the trial ended)

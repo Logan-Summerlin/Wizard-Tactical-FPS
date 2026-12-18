@@ -1,9 +1,9 @@
 // Bot annotations: what the Sunder bots know about a map's layout
 // (docs/design/bots.md 2): the two sites (Nexus volumes) with their plant
 // spots and holds per side, choke points, sniper spots and retake paths,
-// the spawn and buy zone centres per team. Built once per map load from the
-// compiled map: `info_nav_hint` points where the mapper placed them, the
-// rest derived from the Nexus volumes and the navmesh. Every point lies on
+// the Covenant's routes to each site, the spawn centres per team. Built once
+// per map load from the compiled map: `info_nav_hint` points where the mapper
+// placed them, the rest derived from the Nexus volumes and the navmesh. Every point lies on
 // the navmesh (snapped; points off it are dropped).
 //
 //   BotAnnotations a;
@@ -27,11 +27,21 @@ inline constexpr u32 kMaxSitePoints = 8;
 inline constexpr f32 kStageBack = 900.0f;  // walking distance from a site to the Covenant's staging point
 inline constexpr f32 kEntryBack = 480.0f;  // walking distance from a site to where the Wardens come onto it
 inline constexpr u32 kMaxMapPoints = 32;
+inline constexpr u32 kMaxSiteRoutes = 4;
 
 struct BotPoint {
     Vec3 pos;             // on the navmesh (feet height)
     u8 team = kTeamNone;  // kTeamNone: both
     f32 radius = 64.0f;
+};
+
+// One way the Covenant walks from its spawn to a site (bot_routes.h).
+struct BotRoute {
+    Vec3 via;    // a point of this route's own lane: a bot on the route walks to it first, then on to the site
+    Vec3 stage;  // where a group on the route waits before an execute: on the route, kStageBack short of the site
+    bool stage_past_via = false;  // `stage` lies between `via` and the site
+    f32 length = 0.0f;            // walking distance from the Covenant spawn centre to the site centre
+    f32 stage_seconds = 0.0f;     // from the spawn centre to `stage` at a run, waiting at timed gates
 };
 
 struct BotSite {
@@ -46,10 +56,10 @@ struct BotSite {
     u32 retake_count = 0;
     BotPoint guard[kMaxSitePoints];  // Covenant post-plant positions (cover hints with team covenant)
     u32 guard_count = 0;
-    Vec3 stage;         // where the Covenant waits before an execute: on its path to the site, kStageBack short of it
-    Vec3 warden_entry;  // where Wardens come onto the site: on their path, kEntryBack short of it
+    BotRoute route[kMaxSiteRoutes];        // the Covenant's ways to the site; route[0] is the shortest
+    u32 route_count = 0;                   // at least 1 once built
+    Vec3 warden_entry;                     // where Wardens come onto the site: on their path, kEntryBack short of it
     f32 path_from_spawn[kTeamCount] = {};  // walking distance from each team's spawn centre (-1: none)
-    f32 stage_seconds = 0.0f;              // from the Covenant spawn centre to `stage` at a run, waiting at timed gates
 };
 
 class BotAnnotations {

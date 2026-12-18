@@ -1,11 +1,14 @@
 // The shared cast step: resources, refire, sub-tick casts, bursts, charge-ups,
-// spread by movement state, drift, prediction equivalence.
+// spread by movement state, drift, prediction equivalence. The shipped items
+// cast once per press; the casts that repeat while held, burst or charge up
+// are tested with the definitions of cast_primitives_gdf.h.
 #include <doctest.h>
 
 #include <cmath>
 #include <cstring>
 #include <vector>
 
+#include "cast_primitives_gdf.h"
 #include "engine/core/bit_equal.h"
 #include "engine/core/rng.h"
 #include "game/shared/items.h"
@@ -25,10 +28,15 @@ struct Fixture {
     u32 tick = 100;
     u32 number = 0;
 
-    Fixture() {
+    // `primitives`: the definitions of cast_primitives_gdf.h instead of the built-in (shipped) ones.
+    explicit Fixture(bool primitives = false) {
         items.load_builtin();
         spells = new SpellTable;
-        spells->load_builtin(items);
+        if (primitives) {
+            REQUIRE(spells->load_gdf(cast_test::kPrimitiveItemsGdf, "cast_primitives.gdf", items).ok());
+        } else {
+            spells->load_builtin(items);
+        }
         caster.slot = 3;
         caster.pm = pmove_spawn_state(Vec3(0, 0, 36.03125f));
         caster.pm.flags |= kPmOnGround;
@@ -77,8 +85,36 @@ f32 angle_between_deg(Vec3 a, Vec3 b) {
 
 }  // namespace
 
-TEST_CASE("cast step: stormcaller charges, refire in sub-ticks, auto recharge from the reserve") {
+TEST_CASE("cast step: the stormcaller casts once per press, at most every 0.5 s (D-35)") {
     Fixture f;
+    CHECK(f.st.charges[f.held()] == 10);
+    CHECK(f.st.reserve[f.held()] == 30);
+    // Holding the trigger casts once.
+    u32 casts = 0;
+    u32 first_time = 0;
+    for (int t = 0; t < 64 * 2; ++t) {
+        const SpellStepResult r = f.step(kButtonCast);
+        if (r.shot_count > 0) first_time = r.shots[0].time;
+        casts += r.casts;
+    }
+    CHECK(casts == 1);
+    CHECK(f.st.charges[f.held()] == 9);
+    // A press every other tick: one cast per 0.5 s (8192 sub-ticks), at the refire time exactly when a
+    // press falls in its tick, else one tick later.
+    std::vector<u32> times{first_time};
+    for (int t = 0; t < 64 * 3 && times.size() < 5; ++t) {
+        const SpellStepResult r = f.step((t % 2) == 0 ? kButtonCast : 0);
+        for (u32 i = 0; i < r.shot_count; ++i) times.push_back(r.shots[i].time);
+    }
+    REQUIRE(times.size() == 5);
+    for (size_t i = 2; i < times.size(); ++i) {
+        CHECK(times[i] - times[i - 1] >= 8192u);
+        CHECK(times[i] - times[i - 1] <= 8192u + kSubTicks);
+    }
+}
+
+TEST_CASE("cast step: a cast that repeats while held: charges, refire in sub-ticks, auto recharge") {
+    Fixture f(true);
     CHECK(f.st.charges[f.held()] == 30);
     CHECK(f.st.reserve[f.held()] == 90);
     std::vector<u32> times;
@@ -116,7 +152,7 @@ TEST_CASE("cast step: manual recharge, item switch cancels it, deploy blocks cas
     Fixture f;
     for (int t = 0; t < 40; ++t) f.step(kButtonCast);
     const u16 left = f.st.charges[f.held()];
-    CHECK(left < 30);
+    CHECK(left == 9);
     f.step(0);
     const SpellStepResult r = f.step(kButtonRecharge);
     CHECK((r.events & kStepRechargeStart) != 0);
@@ -152,9 +188,9 @@ TEST_CASE("cast step: semi-automatic fireball, interval and sub-tick press time"
     u32 casts = 0;
     for (int t = 0; t < 100; ++t) casts += f.step(kButtonCast).casts;
     CHECK(casts == 0);
-    // Pressing again before 1.0 s does nothing; after it, it casts.
+    // Pressing again before 0.75 s does nothing; after it, it casts.
     f.step(0);
-    f.tick = (a.shots[0].time + spell_seconds_to_subticks(1.0f)) / kSubTicks - 2;  // just before the refire
+    f.tick = (a.shots[0].time + spell_seconds_to_subticks(0.75f)) / kSubTicks - 2;  // just before the refire
     CHECK(f.step(kButtonCast).casts == 0);
     f.step(0);
     f.step(0);
@@ -175,8 +211,20 @@ TEST_CASE("cast step: semi-automatic fireball, interval and sub-tick press time"
     CHECK(((dry.events & kStepRechargeStart) != 0 || f.st.recharge_end_tick != 0));
 }
 
-TEST_CASE("cast step: hex wand alt burst and Greater Fireball charge-up") {
+TEST_CASE("cast step: no shipped item has an alt cast that bursts or charges up (D-35)") {
     Fixture f;
+    for (const char* name : {"hex_wand", "fireball_staff"}) {
+        f.hold(name);
+        f.step(0);
+        u32 casts = 0;
+        for (int t = 0; t < 100; ++t) casts += f.step(kButtonAlt).casts;
+        casts += f.step(0).casts;
+        CHECK(casts == 0);
+    }
+}
+
+TEST_CASE("cast step: a burst alt cast and a charge-up cast") {
+    Fixture f(true);
     f.hold("hex_wand");
     f.step(0);
     std::vector<u32> times;
@@ -256,7 +304,7 @@ TEST_CASE("cast step: movement states and spread cone statistics (seeded)") {
         CHECK(sum / n == doctest::Approx(spread * 2.0 / 3.0).epsilon(0.03));
         CHECK(static_cast<double>(inner) / n == doctest::Approx(0.25).epsilon(0.1));
     }
-    // First-cast accuracy: standing still and idle for 0.4 s -> perfectly on target.
+    // First-cast accuracy: standing still and idle for 0.75 s -> perfectly on target.
     f.caster.pm.velocity = Vec3();
     f.caster.pm.flags = kPmOnGround;
     f.step(0);
@@ -266,12 +314,9 @@ TEST_CASE("cast step: movement states and spread cone statistics (seeded)") {
     CHECK(first.shots[0].first_cast);
     CHECK(first.shots[0].spread == 0.0f);
     CHECK(angle_between_deg(first.shots[0].dir, first.shots[0].aim) < 1e-3f);
-    // The second bolt of the spray is not a first cast.
-    f.step(kButtonCast);
-    f.step(kButtonCast);
-    f.step(kButtonCast);
-    f.step(kButtonCast);
-    f.step(kButtonCast);
+    // A second bolt as soon as the staff can cast again (0.5 s) is not a first cast.
+    f.step(0);
+    f.tick += 32;
     const SpellStepResult second = f.step(kButtonCast);
     REQUIRE(second.shot_count == 1);
     CHECK_FALSE(second.shots[0].first_cast);
@@ -286,7 +331,7 @@ TEST_CASE("cast step: movement states and spread cone statistics (seeded)") {
 }
 
 TEST_CASE("cast step: Arcane Drift follows the learnable pattern, then recovers") {
-    Fixture f;
+    Fixture f(true);
     const ItemSpellDef* d = f.spells->item(f.caster.inventory[f.held()]);
     const DriftPattern* p = f.spells->drift(d->cast[0].drift);
     REQUIRE(p);
@@ -318,7 +363,7 @@ TEST_CASE("cast step: Arcane Drift follows the learnable pattern, then recovers"
 }
 
 TEST_CASE("cast step: predicted cast equivalence (same state + command = identical result)") {
-    Fixture a, b;
+    Fixture a(true), b(true);  // every kind of cast
     grim::Rng rng(77);
     constexpr u16 kButtons[] = {0, kButtonCast, kButtonCast, kButtonAlt, kButtonRecharge, kButtonCast | kButtonAlt};
     for (int t = 0; t < 4000; ++t) {

@@ -75,8 +75,11 @@ name, so ids line up). Per item: `school` (-> `DamageType`), `resource`
   (status / decal / fx / sound), on_water electrify, cone pellets, and the
   cosmetics (cast_fx, cast_sound with far layer, loop/impact/hit sounds,
   impact_fx, decal, projectile_fx, dlight, tracer). Since MVP M2 also the
-  **draw** block (`draw { time min_time speed_min damage_min }`, Hunter's
-  Longbow and Greater Fireball), the **zoom** action (`alt_cast { action zoom
+  **draw** block (`draw { time min_time speed_min damage_min }`; no shipped
+  item has one since D-35, like `automatic`, bursts and `charge_time`: the
+  MVP's items cast once per press with a flat damage, and the unit tests
+  keep these primitives working on definitions of their own,
+  `tests/unit/spells/cast_primitives_gdf.h`), the **zoom** action (`alt_cast { action zoom
   zoom_levels [ 2.5 6.0 ] glint true }`), `spread_zoomed` and the item's
   `move_speed_zoomed`. Since MVP M6 the **Thrown** delivery and its keys
   (`throw`, `fuse`, `bounce`, `stick`, `airburst`, `field`, `on_touch`,
@@ -221,7 +224,7 @@ falloff to the target's bounds, line of sight from the centre, area damage =
 no hit group, the cast's ward penetration), knockback to others and
 `self_knockback` / `self_damage_scale` for the caster (Fireball jumping), the
 Explosion event, impact fx, decal and sound. The directly hit character also
-takes the splash (65 + up to 55).
+takes the splash (32.5 + up to 27.5 since D-34).
 
 ### 5.4 Status effects
 

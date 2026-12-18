@@ -13,6 +13,8 @@ are MVP M8 ([archetypes.md](archetypes.md)).
 |---|---|
 | Skill levels, names, buy lists (`defs/bots.gdf`) | `game/server/bot_defs.{h,cpp}`, `content/defs/bots.gdf` |
 | Map annotations (sites, plant spots, holds, stage and entry points, chokes) | `game/server/bot_annotations.{h,cpp}` |
+| The Covenant's routes to a site, a bot's detour around a character | `game/server/bot_routes.{h,cpp}` |
+| The Covenant's plays (formation, tempo, routes) | `game/server/bot_plays.{h,cpp}` |
 | Shared types (output, team knowledge, sight, plans, context) | `game/server/bot_context.h` |
 | Perception, team plans, step-aside requests, match monitors | `game/server/bot_director.{h,cpp}` |
 | The Sunder brain (goals, movement, aim, channels, buying) | `game/server/bot_sunder.{h,cpp}` |
@@ -54,14 +56,41 @@ the nearest site. What hints do not give is derived:
 * a site without plant-spot hints plants at its Nexus centre;
 * up to four holds per site: points on the mesh in 16 directions at 384 and
   768 units (alternating) with a line of sight to the centre and a path to it;
-* the **stage point**: on the Covenant's path from its spawn, 900 walking
-  units short of the site (`kStageBack`);
+* the Covenant's **routes** to the site (below), each with its **stage
+  point**, 900 walking units short of the site (`kStageBack`), and its
+  **stage time**: seconds from the Covenant's spawn to the stage point at a
+  run, waiting at timed portcullises on the way (the map rules' route
+  timing, [map-rules.md](map-rules.md));
 * the **Wardens' entry**: on the Wardens' path, 480 units short of the site
   (`kEntryBack`), what a Covenant guarding a planted Rift watches;
-* the walking length from each team's spawn to each site and the map's middle;
-* the **stage time**: seconds from the Covenant's spawn to the stage point at
-  a run, waiting at timed portcullises on the way (the map rules' route
-  timing, [map-rules.md](map-rules.md)).
+* the walking length from each team's spawn to each site and the map's middle.
+
+**Routes** (`bot_derive_routes`, up to 4 per site, `BotSite::route`). Route
+0 is the shortest way from the Covenant's spawn; the others are the map's
+other lanes to the site. No hint marks them: they are found on the navmesh.
+A route is the shortest way from the spawn through one **via** point to the
+site; every navmesh polygon's centre is a candidate via, tried from the
+shortest route to the longest. One is kept when its route
+
+* is at most 1.5 times as long as the shortest,
+* stays 300 u clear of the site's centre before the via (it does not walk
+  through the site and come back),
+* really goes through the via (the shortest way between the points 400 u
+  before and after it is no shortcut past it: no dead end),
+* runs **apart** from every route kept before for 600 u or more. A point
+  of it is apart when it is further than 192 u from the other route and no
+  straight walk on the same floor leads to it: only walls make another
+  lane, so a wide arc through an open yard or the other side of a pillar is
+  the same route.
+
+A bot on a route walks to the via first, then to its goal (§5). On
+`ashford_keep` this gives three routes per site: to A through mid and the
+A link, through mid and the Wardens' side, and long A over the rampart; to
+B through mid and the B link, through the catacombs, and the deep flank
+through the Wardens' spawn (2,960–4,980 u, stage times 15–23 s). A room
+without walls between spawn and site has one route. The derivation makes
+two path queries per navmesh polygon and site (tens of milliseconds on
+`ashford_keep`, at map load).
 
 Cover hints with team covenant are a site's **post-plant spots** (where the
 Covenant guards a planted Rift from); the other cover hints are Warden holds.
@@ -107,16 +136,48 @@ At the start of each freeze time, per team (`BotDirector::make_plans`):
 * **Economy** (`bot_team_economy`): the first round of each half is a
   pistol round; an average of 3,700 gold or more buys fully; 2,000 or more
   forces after three losses in a row or facing match point; otherwise eco.
-* **Covenant:** a target site (55% for the one with the shorter walk), a
-  style (rush in 25% of the rounds, on every eco and when the site is less
-  than 1.5 staging distances from the spawn; else default: wait at the stage
-  point, then execute 12–26 s into the round, and never before the team
-  can have staged: the stage time plus 4 s to regroup).
+* **Covenant:** a **play** (`bot_choose_play`, below): a target site, a
+  formation, a tempo and the route of each group.
 * **Wardens:** 2–1–2: two per site, one rotator in the middle, the first
   site chosen at random. A human Warden counts as a holder of the site
   nearest to them (MVP_PLAN §5.4); bots fill the other places. When the
   team knows of two enemies within 1,000 units of a site (seen or heard in
   the last 4 s), the Wardens rotate there.
+
+**The Covenant's plays** (playtest 2026-12-17: the attackers stacked up and
+walked one of two paths as a group of five, every round). A play is
+
+* the **site**: 55% for the one with the shorter walk;
+* the **formation**: who goes where.
+
+  | Formation | Main group | Second group | Chance |
+  |---|---|---|---|
+  | stack | everyone, one route | none | 30% |
+  | split | three (the carrier with them) | two (one of 2–3 bots) on another route to the same site | 30% |
+  | lurk | four | one bot waits on a route to the **other** site and comes over at the execute | 20% |
+  | fake | three | two show at the other site, then come over at the execute | 20% |
+
+  A split needs a second route to the site and two bots; a lurk three bots;
+  a fake four; lurk and fake are not played in a rush (nobody waits for the
+  second group). The chances are shared among the formations the round
+  allows. The carrier is always in the main group; the second group is
+  drawn at random from the others;
+* the **tempo**: rush (25%, every eco, and when the site is less than 1.5
+  staging distances from the spawn: no staging), default (50%: execute
+  12–26 s into the round) or late (25%: at 26–37% of the round time, 30–43 s
+  of 115 s). The execute is never before both groups can have staged: the
+  longer stage time plus 4 s to regroup;
+* the **route** of each group, drawn from the routes of its site.
+
+A play is never the same as the previous round's (up to 8 redraws). On
+`ashford_keep` (three routes per site) five bots that can buy have 126
+plays: per site 9 stacks (3 routes × 3 tempos), 18 splits (6 pairs of
+routes × 3 tempos), 18 lurks and 18 fakes (3 routes × the 3 routes of the
+other site × 2 tempos); 600 drawn rounds gave 117 different ones in the unit
+test. The server log names each: `bots: round 7: covenant full, split A
+(routes 0 and 2), late; wardens full`. **Open:** a human on the Covenant is
+not told the play (no HUD line, no radio call): the bots stage and execute
+by their plan wherever the human goes.
 
 ## 5. The brain
 
@@ -149,6 +210,17 @@ the team last knew one). After a plant:
   the Rift (time left below the Seal time, the walk at 250 u/s and 3 s), the
   sealer goes regardless.
 
+**The approach.** A Covenant bot follows its group's approach (site and
+route, `SunderBot::decide_approach`): it leads its path to the route's via
+point until it is within 96 u of it on the same floor (`walk_route`), then
+to its goal. Until the execute tick (unless the tempo is rush) the goal is
+the route's stage point, spread out for everyone but the carrier; from then
+on it is the play's site: the carrier plants, the others execute. A second
+group that staged at the other site (lurk, fake) drops its route at the
+execute and takes the shortest way over. A bot that leaves the approach
+(a planted Rift, a dropped seed, the hunt for the last enemies) is off its
+route for the rest of the round.
+
 **Movement.** Paths come from the navmesh (re-planned when the goal moves
 96 units, every 2 s and after a stall). A bot skips path corners it can
 slide to in a straight line (the world only: characters move). A wall
@@ -170,8 +242,15 @@ in a second jumps and strafes, re-plans, and, when a teammate is in its way,
 asks that bot to step aside: the director passes the request on and the
 teammate walks across the asker's way for a second (right, left or away,
 chosen once per request; fighting bots step aside too, a bot planting or
-Sealing on its spot does not). A bot whose hull overlaps another player's
-walks straight out of it. A bot still stuck after 10 s logs
+Sealing on its spot does not). When the character in its way is not a
+player (a Skeleton guarding a gap does not step aside), the bot takes a
+**detour** (`bot_find_detour`): of the walks through one navmesh polygon
+centre within 1,024 u that stay 48 u clear of the blocker, the shortest;
+it walks to that point first (for at most 8 s), then on. In a headless
+match (seed 1007) a Warden stood for 10 s behind his team's two Skeletons
+in the 80 u gap between a pillar and the wall of the great hall; with the
+blocker in the only way there is no detour and the bot keeps trying. A bot
+whose hull overlaps another player's walks straight out of it. A bot still stuck after 10 s logs
 `bots: <name> stuck for 10 s at ..., blocked by ...` (the headless check).
 
 **Movement noise.** A walk drifts up to 10° off the path (a new drift every
@@ -188,11 +267,13 @@ by the skill's `track_lag`; projectiles are led by the estimated velocity.
 A bot fires when its view is within the target's size plus half its error
 and wander, so it misses like a player. Bots strafe between casts (at a
 random speed; one strafe in five stands still), and stop to cast with the
-skill's chance; non-automatic items are pressed at most every
-`tap_interval` (varied by −15% to +30%), automatic ones fire in bursts of
-`burst_time` with `burst_pause` between them (each varied) beyond 600 u and
-are held down closer; charge items are drawn; empty items recharge. Out of a
-fight the view wanders by 1.5°.
+skill's chance. Every item of the MVP casts once per press (playtest
+2026-12-17: no automatic fire, no charged or drawn casts), and a press
+before the item can cast again is wasted, so a bot presses when its item is
+ready, at a human rate (`trigger_ready`): at most every `tap_interval`
+(varied by −15% to +30%), and up to half a `tap_interval` late after an
+item slower than that. Empty items recharge. Out of a fight the view
+wanders by 1.5°.
 
 **Channels.** The carrier presses use with its feet inside the Nexus;
 the sealer presses it within 56 units of the Rift. Damage interrupts both
@@ -209,8 +290,7 @@ the sealer presses it within 56 units of the Rift. Damage interrupts both
 | Tracking (turn rate, overshoot) | 170°/s, 40% | 260°/s, 25% | 380°/s, 15% |
 | Aims at the head | never | 20% | 45% |
 | Stops before casting | no | half the time | always |
-| Presses of a non-automatic item, at least every | 400 ms | 300 ms | 220 ms |
-| Bursts of an automatic item (burst, pause) | 300 ms, 500 ms | 450 ms, 350 ms | 600 ms, 250 ms |
+| Presses of the trigger, at least every (and up to half of it late) | 400 ms | 300 ms | 220 ms |
 
 The playtest of 2026-12-16 found the M5–M8 levels (200–450 ms reactions, an
 error that settled to nothing, a trigger pressed every other tick) too fast
@@ -288,10 +368,15 @@ fills the slot again. `bot_fill` fills both teams once; `bot_difficulty`
   a match with no bot stuck, and determinism (`bot_sunder_test`); hearing
   footsteps (after the reaction time), casts at their item's range and a hit
   from behind, the retake (no Seal into a held site, the silent walk in, a
-  Seal when it must start now), human trigger rates, bursts at range and
-  spraying up close, and an aim that never rests (`bot_awareness_test`,
-  playtest 2026-12-16); waiting at a Barrier across the way
-  (`bot_signature_test`); M7–M8:
+  Seal when it must start now), a human trigger rate where every press
+  casts, and an aim that never rests (`bot_awareness_test`, playtests
+  2026-12-16 and 2026-12-17); waiting at a Barrier across the way
+  (`bot_signature_test`); the routes of a map of two lanes, of an open room
+  and of the compiled `ashford_keep`, 15 or more different plays with every
+  formation and tempo and none twice in a row, what a small team and an eco
+  round may play, and a split, a fake and a lurk staged and walked by five
+  bots (`bot_plays_test`, on a map of two lanes); the detour around a
+  character in a gap (`bot_sunder_test`); M7–M8:
   walking along a wall, waiting at a timed gate and the post-plant spots
   (`bot_sunder_test`, on a variant of the map with a timed portcullis and
   hints, and the doorway regression on the compiled `ashford_keep`), the
@@ -311,6 +396,18 @@ fills the slot again. `bot_fill` fills both teams once; `bot_difficulty`
   rounds at Normal, Hard bots win fewer than 80% of their rounds against
   Easy bots, or Normal bots throw one of the four utilities less than once
   per match on average (MVP_PLAN M6 exit).
+
+**Playtest 2026-12-17** (press-to-fire wands at a third to a half of the
+old rate of fire, D-35; the Covenant's plays, §4; the detour, §5),
+`ashford_keep`, GCC 13, this VM: 20 Normal matches from seed 1000 passed
+every check: 441 rounds, the Covenant at 59.6% of them (50.6% before), no
+bot stuck, two demos deterministic. The Covenant's share is inside the
+35–65% gate but 9 points up: the Wardens' 2–1–2 hold and their rotation
+were made for one group on the shortest path. What part of it comes from
+the plays and what from the slower wands was not measured. The Hard-vs-Easy
+matches were not rerun (they were below their bar before, see below).
+**Open:** Warden bots that read a split or a fake (hold the rotator until
+the seed is seen, rotate on the second contact).
 
 **Playtest 2026-12-16** (weapon damage halved, D-34; the hearing, retake
 and human-like aim above), `ashford_keep`, GCC 13, this VM: 20 Normal

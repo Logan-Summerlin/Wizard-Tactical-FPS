@@ -20,8 +20,6 @@ skill easy {
     head_chance  0
     stop_chance  0
     tap_interval 0.40
-    burst_time   0.30
-    burst_pause  0.50
     utility      [ fog_scroll ]
 }
 skill normal {
@@ -34,8 +32,6 @@ skill normal {
     head_chance  0.2
     stop_chance  0.5
     tap_interval 0.30
-    burst_time   0.45
-    burst_pause  0.35
     utility      [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell ]
 }
 skill hard {
@@ -48,8 +44,6 @@ skill hard {
     head_chance  0.45
     stop_chance  1
     tap_interval 0.22
-    burst_time   0.60
-    burst_pause  0.25
     utility      [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell ]
 }
 names [ Ash Briar Cinder Dusk Ember Flint Gale Hollow Iris Jinx Kestrel Lark Moss Nettle Onyx Pike ]
@@ -97,8 +91,6 @@ void read_skill(const grim::GdfNode& n, const ItemTable& items, const char* sour
     s->head_chance = clamped(n, "head_chance", s->head_chance, 0.0f, 1.0f);
     s->stop_chance = clamped(n, "stop_chance", s->stop_chance, 0.0f, 1.0f);
     s->tap_interval = clamped(n, "tap_interval", s->tap_interval, 0.0f, 5.0f);
-    s->burst_time = clamped(n, "burst_time", s->burst_time, 0.05f, 10.0f);
-    s->burst_pause = clamped(n, "burst_pause", s->burst_pause, 0.0f, 5.0f);
     if (const grim::GdfNode* u = n.find("utility")) read_list(*u, items, source, &s->utility);
 }
 
