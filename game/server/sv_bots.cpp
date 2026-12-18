@@ -83,6 +83,13 @@ void print_point(const char* what, char site, const BotPoint& p, bool as_entity,
                    static_cast<double>(p.pos.y), static_cast<double>(p.pos.z), team_name(p.team));
 }
 
+void print_route(char site, u32 index, const BotRoute& r) {
+    grim::log_info("  %c route %u: via (%.0f %.0f %.0f), stage (%.0f %.0f %.0f) after %.1f s, %.0f u", site, index,
+                   static_cast<double>(r.via.x), static_cast<double>(r.via.y), static_cast<double>(r.via.z),
+                   static_cast<double>(r.stage.x), static_cast<double>(r.stage.y), static_cast<double>(r.stage.z),
+                   static_cast<double>(r.stage_seconds), static_cast<double>(r.length));
+}
+
 void cmd_bot_annotations(const grim::CmdArgs& args) {
     const BotDirector* d = sv_bot_director();
     GameWorld* w = sv_world();
@@ -94,12 +101,11 @@ void cmd_bot_annotations(const grim::CmdArgs& args) {
     for (u32 i = 0; i < a.site_count(); ++i) {
         const BotSite& s = a.site_at(i);
         if (!hints) {
-            grim::log_info(
-                "site %c: centre (%.0f %.0f %.0f), stage (%.0f %.0f %.0f), walk from covenant %.0f, wardens %.0f",
-                s.letter, static_cast<double>(s.center.x), static_cast<double>(s.center.y),
-                static_cast<double>(s.center.z), static_cast<double>(s.stage.x), static_cast<double>(s.stage.y),
-                static_cast<double>(s.stage.z), static_cast<double>(s.path_from_spawn[kTeamCovenant]),
-                static_cast<double>(s.path_from_spawn[kTeamWardens]));
+            grim::log_info("site %c: centre (%.0f %.0f %.0f), walk from covenant %.0f, wardens %.0f", s.letter,
+                           static_cast<double>(s.center.x), static_cast<double>(s.center.y),
+                           static_cast<double>(s.center.z), static_cast<double>(s.path_from_spawn[kTeamCovenant]),
+                           static_cast<double>(s.path_from_spawn[kTeamWardens]));
+            for (u32 k = 0; k < s.route_count; ++k) print_route(s.letter, k, s.route[k]);
         }
         for (u32 k = 0; k < s.plant_count; ++k) print_point("plant", s.letter, s.plant[k], hints, 3, 0);
         for (u32 k = 0; k < s.hold_count; ++k) print_point("hold", s.letter, s.hold[k], hints, 0, 2);

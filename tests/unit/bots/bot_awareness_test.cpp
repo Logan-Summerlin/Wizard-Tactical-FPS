@@ -252,7 +252,9 @@ TEST_CASE("bot retake: when the Seal must start now, the Warden goes for it what
     CHECK(r.sim.director.bot(r.warden).goal() == BotGoal::Seal);
 }
 
-TEST_CASE("bot aim: a bot presses a semi-automatic wand at a human rate and its aim never rests") {
+// Every item casts once per press (playtest 2026-12-17, D-35) and a press before the refire time is
+// wasted: a bot presses when its wand can cast again, never faster than a person.
+TEST_CASE("bot aim: a bot presses its wand at a human rate, every press casts and its aim never rests") {
     BotSim sim;
     const u32 bot = static_cast<u32>(sim.add("shooter", kTeamWardens));
     const u32 human = static_cast<u32>(sim.w->add_player("target", kTeamCovenant, false));
@@ -262,7 +264,11 @@ TEST_CASE("bot aim: a bot presses a semi-automatic wand at a human rate and its 
     stest::place(w, human, Vec3(800, 700, 40));
     w.player(human)->health = 1.0e6f;  // keeps standing to be shot at
     const BotSkill& skill = sim.defs.skill(BotDifficulty::Normal);
-    const u32 min_gap = seconds_to_ticks(skill.tap_interval * 0.85f);
+    const ItemSpellDef* wand_def = sv_spell_world(w)->spells.item(static_cast<u32>(w.items().find_id("warden_wand")));
+    REQUIRE(wand_def);
+    const CastDef& wand = wand_def->cast[0];
+    const u32 min_gap = seconds_to_ticks(grim::max(skill.tap_interval * 0.85f, wand.interval));
+    const u32 casts_before = w.player(bot)->spell.cast_seq;
     u32 presses = 0;
     u32 last_press = 0;
     u32 shortest = 0xFFFFFFFFu;
@@ -294,64 +300,10 @@ TEST_CASE("bot aim: a bot presses a semi-automatic wand at a human rate and its 
     REQUIRE(presses >= 3);
     CHECK(shortest >= min_gap);
     CHECK(presses <= 64 * 4 / min_gap + 1);
+    CHECK(w.player(bot)->spell.cast_seq - casts_before == presses);  // no press was wasted
+    // Not more than half a tap interval late either: the wand is used at close to its rate.
+    CHECK(presses >= 64 * 4 / (min_gap + seconds_to_ticks(skill.tap_interval * 0.5f) + 2));
     // The view keeps wandering a little around the target (the skill's aim floor).
     REQUIRE(off_n > 0);
     CHECK(off_sum / static_cast<f32>(off_n) > 0.1f);
-}
-
-namespace {
-
-// The ticks a Warden bot with a Stormcaller holds the trigger while it fights a standing enemy `distance`
-// away, out of `ticks`, and the longest run of held ticks.
-void hold_pattern(f32 distance, u32 ticks, u32* held, u32* longest) {
-    BotSim sim;
-    const u32 bot = static_cast<u32>(sim.add("shooter", kTeamWardens));
-    const u32 human = static_cast<u32>(sim.w->add_player("target", kTeamCovenant, false));
-    REQUIRE(sim.until(MatchPhase::Live, 64 * 10));
-    GameWorld& w = *sim.w;
-    GameRules rules = w.rules();
-    rules.cheats = 1;
-    w.set_rules(rules);
-    REQUIRE(w.player_action(bot, PlayerAction::Give, static_cast<u16>(w.items().find_id("stormcaller_staff") + 1)));
-    stest::place(w, bot, Vec3(200, 700, 40));
-    stest::place(w, human, Vec3(200 + distance, 700, 40));
-    w.player(human)->health = 1.0e6f;
-    static u32 number = 0;
-    *held = 0;
-    *longest = 0;
-    u32 run = 0;
-    for (u32 t = 0; t < ticks; ++t) {
-        sim.director.update(w);
-        const BotOutput out = sim.director.think(w, bot);
-        w.set_player_cmd(bot, out.cmd);
-        UserCmd c = stest::cmd(180.0f);
-        c.command_number = ++number;
-        c.tick = w.tick();
-        w.set_player_cmd(human, c);
-        w.run_tick();
-        const bool down = (out.cmd.buttons & kButtonCast) != 0;
-        run = down ? run + 1 : 0;
-        *held += down ? 1u : 0u;
-        *longest = grim::max(*longest, run);
-    }
-}
-
-}  // namespace
-
-TEST_CASE("bot aim: an automatic item is held down up close and fired in bursts at range") {
-    f32 burst_time = 0.0f;
-    {
-        BotSim sim;
-        burst_time = sim.defs.skill(BotDifficulty::Normal).burst_time;
-    }
-    const u32 burst_max = seconds_to_ticks(burst_time * 1.3f) + 1;
-    u32 held_far = 0;
-    u32 longest_far = 0;
-    hold_pattern(1200.0f, 64 * 4, &held_far, &longest_far);
-    REQUIRE(held_far > 0);
-    CHECK(longest_far <= burst_max);
-    u32 held_near = 0;
-    u32 longest_near = 0;
-    hold_pattern(300.0f, 64 * 4, &held_near, &longest_near);
-    CHECK(longest_near > burst_max);
 }

@@ -24,6 +24,7 @@
 #include "engine/render/material.h"
 #include "engine/render/presets.h"
 #include "engine/render/render.h"
+#include "engine/render/scene.h"
 #include "engine/render/shaders_gen/liquid.glsl.h"
 #include "engine/render/shaders_gen/world.glsl.h"
 #include "engine/render/sky.h"
@@ -336,6 +337,7 @@ void stage_visibility(const RenderFrame& frame, void* user) {
     in.lights = s.lights;
     in.light_count = s.light_count;
     in.max_lights_per_batch = static_cast<u32>(r_dlights_max.i() > 0 ? r_dlights_max.i() : 0);
+    in.light_reaches = render_scene_visible;
     const u32 count = s.vis.update(in, s.scratch_indices.data(), static_cast<u32>(s.scratch_indices.size()));
 
     s.ib_buffer = sg_buffer{};

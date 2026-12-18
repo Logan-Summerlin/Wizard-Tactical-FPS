@@ -77,8 +77,8 @@ To quit, choose **Quit** in the main menu.
 | Space | jump |
 | Ctrl | crouch |
 | Shift | walk (quiet) |
-| Left mouse | cast (primary) |
-| Right mouse | alternative cast, zoom or charge |
+| Left mouse | cast: one cast per press (nothing fires while the button is held) |
+| Right mouse | alternative cast (the dagger's stab, a short throw) or zoom |
 | R | recharge from your reserve |
 | E (hold) | use: doors, plant the Rift Seed, Seal the Rift |
 | 1 to 5 | primary, wand, melee, utility, Rift Seed |

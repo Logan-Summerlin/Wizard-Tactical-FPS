@@ -134,17 +134,23 @@ looks the same from either side.
 | Slot | Item | Side | Cost | New runtime work |
 |---|---|---|---:|---|
 | Melee | Dagger | Both | free | Backstab, stab/slash (exists; finish feel and sounds) |
-| Wand | Hex Wand | Covenant | 0 | Alt-fire 3-bolt burst |
+| Wand | Hex Wand | Covenant | 0 | — (the alt-fire 3-bolt burst was removed, D-35) |
 | Wand | Warden Wand | Wardens | 0 | — |
 | Wand | Thunder Rod | Both | 700 | Heavy hitscan, view kick |
 | Primary | Frostshard Staff | Both | 1,250 | *Chill* status |
 | Primary | Hellfire Censer | Covenant | 1,100 | Per-charge recharge, *Burn* |
 | Primary | Gale Staff | Wardens | 1,200 | Per-charge recharge, knockback |
-| Primary | Hunter's Longbow | Both | 1,700 | **Draw** resource, 2× zoom, drop (D-18) |
-| Primary | Fireball Staff | Both | 2,100 | Greater Fireball (draw); self-knockback (D-26) |
+| Primary | Hunter's Longbow | Both | 1,700 | 2× zoom, drop (D-18); the **draw** was removed (D-35: flat damage) |
+| Primary | Fireball Staff | Both | 2,100 | Self-knockback (D-26); the Greater Fireball (draw) was removed (D-35) |
 | Primary | Stormcaller Staff | Covenant | 2,700 | Penetration 2; drift pattern (D-17) |
 | Primary | Arcane Lancet | Wardens | 3,000 | Penetration 2; drift pattern |
 | Primary | Void Lance | Both | 4,750 | 2.5×/6× zoom, charge glint, violet trail, penetration 3 |
+
+Since the playtest of 2026-12-17 (D-35) every item casts once per press
+with a flat damage: nothing fires while the trigger is held, nothing is
+charged or drawn. The Void Lance casts every 1.5 s and the Longbow every
+1.2 s; the others at 2 to 5 times the Void Lance's rate (0.75 s to 0.30 s
+between casts, `content/defs/items.gdf`, [ttk-tables.md](design/ttk-tables.md)).
 
 ### 4.2 Utilities (4) and equipment (3)
 
@@ -231,9 +237,10 @@ effects and sounds may be placeholders: the existing placeholder sets,
 assets made by `tools/content_gen`, or simple original work. Temporary art
 must still be **readable**:
 
-* characters read team first: the blockout model with the team colour mask
-  (ember orange for the Covenant, azure blue for the Wardens) and a different
-  silhouette element per faction (a hood or a helm);
+* characters read team first: robed mages on the blockout skeleton with the
+  team colour mask (ember orange for the Covenant, azure blue for the Wardens)
+  and a different silhouette per faction (a hood and a cloak, or a pointed hat
+  and a mantle);
 * every spell uses its school colour (§9.14); casts and impacts have sounds;
 * plant chant, Rift pulse and Seal chant are audible map-wide;
 * surfaces say what they are where it matters to play (wood that breaks,
@@ -615,7 +622,8 @@ layout decisions), [content/maps/README.md](../content/maps/README.md)
 * ✅ A temporary art pass (§4.6), all from `tools/content_gen`: the Ashford
   Keep texture set, team banners and site plaques, braziers; the faction
   looks (hood for the Covenant, helm for the Wardens, on the blockout
-  skeleton with the team colour); school-coloured casts for the items that
+  skeleton with the team colour; robes, cloaks and a pointed hat for the
+  Wardens since the playtest of 2026-12-17); school-coloured casts for the items that
   lacked them; far cast layers, dagger and throw sounds, the four utility
   impacts, plant and Seal chants (2D, map-wide), the Rift pulse audible
   map-wide, the menu theme and the last-ten-seconds bed. Viewmodels and the

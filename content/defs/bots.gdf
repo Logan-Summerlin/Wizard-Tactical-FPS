@@ -16,9 +16,8 @@
 //   overshoot    share of a flick that overshoots before settling
 //   head_chance  share of engagements aimed at the head
 //   stop_chance  share of casts made after stopping (counter-strafing)
-//   tap_interval seconds between presses of a non-automatic item, at least
-//   burst_time   automatic items fire in bursts this long (seconds) ...
-//   burst_pause  ... with pauses this long between them
+//   tap_interval seconds between presses of the trigger, at least; half of it at most is how late
+//                the press after a slower item can cast again comes
 //   utility      utilities the level throws (MVP M6)
 skill easy {
     reaction     0.55
@@ -30,8 +29,6 @@ skill easy {
     head_chance  0
     stop_chance  0
     tap_interval 0.40
-    burst_time   0.30
-    burst_pause  0.50
     utility      [ fog_scroll ]
 }
 
@@ -45,8 +42,6 @@ skill normal {
     head_chance  0.2
     stop_chance  0.5
     tap_interval 0.30
-    burst_time   0.45
-    burst_pause  0.35
     utility      [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell ]
 }
 
@@ -60,8 +55,6 @@ skill hard {
     head_chance  0.45
     stop_chance  1
     tap_interval 0.22
-    burst_time   0.60
-    burst_pause  0.25
     utility      [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell ]
 }
 

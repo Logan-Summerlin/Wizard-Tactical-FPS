@@ -154,7 +154,7 @@
      "commands": ["mv_team ember", "mv_model characters/covenant 1", "mv_team azure", "mv_model characters/warden 1", "mv_anim idle all", "mv_time 0.5"],
      "subsystem": "engine/render/model",
      "tolerance": {"max_frac_above": 0.0005},
-     "purpose": "the faction models (MVP M7): the hooded Covenant in ember, the helmed Warden in azure"},
+     "purpose": "the faction models (MVP M7), robed mages: the hooded, cloaked Covenant in ember, the Warden in a brimmed pointed hat, mantle and cape in azure"},
     {"name": "mv_explosion", "app": "modelview", "camera": [-160, 0, 56, 30, 0], "commands": ["mv_fx explosion_fire"], "wait": 12,
      "subsystem": "engine/render/fx",
      "regions": [{"name": "fireball core brighter than the background", "type": "brighter", "a": [280, 140, 80, 60], "b": [20, 300, 100, 40], "min_diff": 100}],

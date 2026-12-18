@@ -12,6 +12,7 @@
 
 #include "bot_test_util.h"
 #include "engine/core/bit_equal.h"
+#include "game/server/bot_routes.h"
 
 using namespace game;
 using btest::BotSim;
@@ -141,6 +142,76 @@ TEST_CASE("bot sunder: a bot pressed against a wall beside a doorway walks throu
     CAPTURE(slid);
     CHECK(pushed.y > 1280.0f);  // pressing into the wall: still beside the doorway after a second
     CHECK(slid.y < 1200.0f);    // along it: through the doorway within a second
+}
+
+namespace {
+
+// The bots' room with the way round the north end of the middle wall narrowed to a gap one bot
+// wide, and a training dummy standing in it: the shortest way to Nexus A is blocked by a
+// character that never moves. The way round the south end of the wall is free.
+constexpr f32 kGapSouth = 256.0f;  // the middle wall's north end
+constexpr f32 kGapNorth = 336.0f;
+const Vec3 kGapDummy(0.0f, (kGapSouth + kGapNorth) * 0.5f, 40.0f);
+
+std::vector<u8> blocked_gap_map() {
+    stest::MapBuilder b;
+    b.room(Vec3(-2048, -1024, 0), Vec3(2048, 1024, 384));
+    b.world_box(Vec3(-btest::kWallHalf, -kGapSouth, 0), Vec3(btest::kWallHalf, kGapSouth, 384));
+    b.world_box(Vec3(-btest::kWallHalf, kGapNorth, 0), Vec3(btest::kWallHalf, 1024, 384));
+    btest::add_sunder_entities(b);
+    const auto kv = stest::MapBuilder::kv;
+    b.entity(kv("classname", "info_target_dummy") + kv("origin", stest::MapBuilder::vec(kGapDummy)) +
+             kv("angle", "180") + kv("health", "100000"));
+    return btest::with_navmesh(b.build("bots_gap_test", 0x6A9));
+}
+
+}  // namespace
+
+TEST_CASE("bot routes: a detour leads around a character in a gap, and there is none in the only way") {
+    const std::vector<u8> map = blocked_gap_map();
+    BotSim sim(btest::short_rules(), false, 7, false, &map);
+    const grim::NavMesh& nav = sim.w->nav();
+    // West of the gap, against the dummy: the way to Nexus A is round the south end of the wall.
+    const Vec3 at_gap(-40.0f, kGapDummy.y, 0.0f);
+    Vec3 via;
+    REQUIRE(bot_find_detour(nav, at_gap, btest::kNexusA, kGapDummy, &via));
+    CHECK(via.y < -kGapSouth);
+    // With the south end walled up too, the dummy stands in the only way.
+    stest::MapBuilder b;
+    b.room(Vec3(-2048, -1024, 0), Vec3(2048, 1024, 384));
+    b.world_box(Vec3(-btest::kWallHalf, -1024, 0), Vec3(btest::kWallHalf, kGapSouth, 384));
+    b.world_box(Vec3(-btest::kWallHalf, kGapNorth, 0), Vec3(btest::kWallHalf, 1024, 384));
+    btest::add_sunder_entities(b);
+    const std::vector<u8> closed = btest::with_navmesh(b.build("bots_closed_test", 0x6AA));
+    BotSim only(btest::short_rules(), false, 7, false, &closed);
+    CHECK_FALSE(bot_find_detour(only.w->nav(), at_gap, btest::kNexusA, kGapDummy, &via));
+}
+
+// Regression: a Warden stood for 10 s behind his team's Skeleton, which guarded the gap between a
+// pillar and the wall that his path went through (headless match, seed 1007).
+TEST_CASE("bot sunder: a bot walks around a character that blocks a gap on its path") {
+    const std::vector<u8> map = blocked_gap_map();
+    game::SunderRules rules = btest::short_rules();
+    rules.round_time = 115.0f;  // room for a late execute and the way round
+    // A round whose plan sends the lone carrier through the gap: the shortest route to A.
+    std::unique_ptr<BotSim> sim;
+    u32 slot = 0;
+    for (u64 seed = 1; seed <= 32 && !sim; ++seed) {
+        auto s = std::make_unique<BotSim>(rules, false, seed, false, &map);
+        slot = static_cast<u32>(s->add("carrier", kTeamCovenant));
+        REQUIRE(s->until(MatchPhase::Live, 64 * 30));
+        const BotPlay& play = s->director.plan(kTeamCovenant).play;
+        if (play.site == 'A' && play.approach[0].route == 0) sim = std::move(s);
+    }
+    REQUIRE(sim);
+    const BotSite* a = sim->director.annotations().site('A');
+    REQUIRE(a);
+    REQUIRE(a->route[0].via.y > 0.0f);  // through the gap
+    REQUIRE(sim->until(MatchPhase::RiftPlanted, 64 * 110));
+    const SunderBot& bot = sim->director.bot(slot);
+    CHECK(sim->s().rift_site == 'A');
+    CHECK(bot.stats().max_stuck_ticks >= 64);  // it did run into the dummy
+    CHECK(bot.stats().stuck_reports == 0);
 }
 
 TEST_CASE("bot sunder: bots wait at a timed gate without counting as stuck, then go through") {

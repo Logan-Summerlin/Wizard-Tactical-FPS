@@ -3,7 +3,7 @@
 #include "game/server/bot_annotations.h"
 
 #include "engine/core/log.h"
-#include "game/server/map_rules.h"
+#include "game/server/bot_routes.h"
 #include "game/shared/pmove.h"
 
 namespace game {
@@ -14,7 +14,6 @@ constexpr Vec3 kSnapExtents{96.0f, 96.0f, 128.0f};
 constexpr f32 kHoldMin = 384.0f;  // derived holds: this far from the site centre ...
 constexpr f32 kHoldMax = 768.0f;  // ... at most this far
 constexpr u32 kHoldDirections = 16;
-constexpr u32 kMaxRouteCorners = 64;  // corners of a spawn-to-stage route
 
 bool snap(const grim::NavMesh& nav, Vec3 p, Vec3* out) { return nav.find_nearest(p, kSnapExtents, out); }
 
@@ -43,18 +42,6 @@ Vec3 point_short_of(const grim::NavMesh& nav, Vec3 from, Vec3 site, f32 back) {
         left -= seg;
     }
     return corners[path.count - 1];
-}
-
-// Seconds from `start` (the Covenant spawn centre) to `goal` (a stage point) at a run after the
-// freeze time, waiting at the timed gates on the way (the map rules' route timing); 0 without a path.
-f32 stage_seconds(const GameWorld& w, Vec3 start, Vec3 goal) {
-    Vec3 corners[kMaxRouteCorners];
-    const grim::NavPath path = w.nav().find_path(start, goal, grim::Span<Vec3>(corners, kMaxRouteCorners));
-    if (path.count < 2) return 0.0f;
-    const MapRuleLimits lim;
-    MapGate gates[kMaxMapGates];
-    const u32 gate_count = map_rule_gates(w, lim, gates, kMaxMapGates);
-    return map_route_seconds(corners, path.count, gates, gate_count, lim.run_speed);
 }
 
 }  // namespace
@@ -158,7 +145,8 @@ void BotAnnotations::read_hints(const GameWorld& w) {
 }
 
 // What the hints left out: a plant spot at the Nexus centre, holds on the
-// mesh around each site with a view of it, the map's middle, path lengths.
+// mesh around each site with a view of it, the Covenant's routes, the map's
+// middle, path lengths.
 void BotAnnotations::derive(const GameWorld& w) {
     const grim::NavMesh& nav = w.nav();
     for (u32 si = 0; si < site_count_; ++si) {
@@ -174,10 +162,9 @@ void BotAnnotations::derive(const GameWorld& w) {
             push_point(s.hold, &s.hold_count, kMaxSitePoints, BotPoint{at, kTeamWardens});
         }
         if (s.retake_count == 0) push_point(s.retake, &s.retake_count, kMaxSitePoints, BotPoint{s.center});
-        s.stage = point_short_of(nav, spawn_[kTeamCovenant], s.center, kStageBack);
+        bot_derive_routes(w, spawn_[kTeamCovenant], &s);
         s.warden_entry = point_short_of(nav, spawn_[kTeamWardens], s.center, kEntryBack);
         for (u32 t = kTeamCovenant; t < kTeamCount; ++t) s.path_from_spawn[t] = nav.path_length(spawn_[t], s.center);
-        s.stage_seconds = stage_seconds(w, spawn_[kTeamCovenant], s.stage);
     }
     if (site_count_ == 2) {
         const Vec3 m = (sites_[0].center + sites_[1].center) * 0.5f;

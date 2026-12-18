@@ -314,11 +314,18 @@ stores rows top first, so `uv` samples the uploaded texture directly.
 | Model | LOD0 / LOD1 / LOD2 (verts, tris) | Bones | Clips | Hit boxes | Attach. | Events | Bytes |
 |---|---|---:|---:|---:|---:|---:|---:|
 | characters/blockout | 1566/2116, 1070/1118, 532/458 | 20 | 7 | 16 | 6 | 6 | 188,720 |
+| characters/covenant (hooded robe, long cloak) | 1884/2666, 1327/1544, 761/630 | 20 | 7 | 16 | 6 | 6 | 211,680 |
+| characters/warden (pointed hat, mantle, cape) | 1730/2302, 1219/1324, 697/590 | 20 | 7 | 16 | 6 | 6 | 201,424 |
 | viewmodels/v_staff | 2392/2828 | 4 | 4 | 0 | 2 | 1 | 77,936 |
 | props/crate | 24/12 | 0 | 0 | 0 | 0 | 0 | 816 |
 | props/torch | 192/184 | 0 | 0 | 0 | 1 | 0 | 5,264 |
 
-Blockout culling bounds `(-52.4, -35.8, 0) - (31.2, 35.8, 74.9)` (the death
+The faction mages share the blockout's skeleton, clips, hit boxes,
+attachments and events; their robes, cloaks and headgear are cloth sheets
+skinned to the same bones (`tools/content_gen/assets/models.py`), so the
+silhouette is a little larger than the hit boxes (the tip of the Warden's
+hat stands 4 u above the head box) and cloth can pass through the floor in
+the death clip. Blockout culling bounds `(-52.4, -35.8, 0) - (31.2, 35.8, 74.9)` (the death
 clip lies down along -X; bind pose `(-5.1, -35.8, 0.1) - (7.7, 35.8, 72.2)`).
 Each model compiles in < 20 ms; all 37 textures + the sky + 13 sprites in
 about 1 s with `build_content.py -j 2` (total output 1.9 MB).

@@ -7,7 +7,9 @@
 
 #include "engine/core/log.h"
 #include "engine/core/string_util.h"
+#include "game/server/bot_routes.h"
 #include "game/shared/pmove.h"
+#include "game/shared/projectile.h"
 #include "game/shared/spell_defs.h"
 #include "game/shared/status.h"
 
@@ -25,6 +27,10 @@ constexpr f32 kGoalReach = 40.0f;        // standing at a precise goal (plant sp
 constexpr f32 kAreaReach = 112.0f;       // ... at an area goal (stage, hold, guard): teammates crowd it
 constexpr u32 kCrowdedTicks = 128;       // stuck this long near an area goal: arrived
 constexpr f32 kRepathMove = 96.0f;       // the goal moved this far: new path
+constexpr u32 kDetourTicks = 64 * 8;     // a detour around a character is given up after this long
+constexpr f32 kDetourReach = 48.0f;      // ... and done this close to its point (2D)
+constexpr f32 kViaReach = 96.0f;         // a route's via point counts as passed this close (2D) ...
+constexpr f32 kViaHeight = 64.0f;        // ... on the same floor
 constexpr u32 kStuckWindow = 64;         // 1 s
 constexpr u32 kAvoidKeepTicks = 24;      // local avoidance keeps a side this long
 constexpr f32 kSaveFightRange = 400.0f;  // a saving bot fights back only closer than this
@@ -62,7 +68,6 @@ constexpr f32 kSealMargin = 3.0f;            // seconds of slack before a Seal m
 constexpr f32 kPreAimNear = 96.0f;   // a path corner this close says little about where an enemy comes from
 constexpr f32 kPreAimMove = 64.0f;   // the pre-aim is re-planned when the enemy moved this far ...
 constexpr u32 kPreAimTicks = 16;     // ... or after this long
-constexpr f32 kSprayRange = 600.0f;  // automatic items are held down (no bursts) closer than this
 constexpr f32 kIdleSway = 1.5f;      // degrees the view wanders out of a fight
 constexpr f32 kNoiseEase = 0.15f;    // seconds the wander takes to ease toward its next goal
 constexpr f32 kWalkWobble = 10.0f;   // degrees a walk drifts off the path, at most
@@ -257,6 +262,10 @@ Vec3 bot_slide_along_walls(const GameWorld& w, const PlayerComponent& p, Vec3 di
     return along * (len / al);
 }
 
+bool bot_carries_seed(const GameWorld& w, const PlayerComponent& p) {
+    return inventory_with(w, p, ItemSlot::Objective) >= 0;
+}
+
 const char* bot_goal_name(BotGoal goal) {
     const u32 i = static_cast<u32>(goal);
     return i < static_cast<u32>(BotGoal::Count) ? kGoalNames[i] : "?";
@@ -271,6 +280,7 @@ void SunderBot::reset(u64 seed, BotDifficulty difficulty) {
 void SunderBot::set_goal(BotGoal goal, Vec3 pos) {
     goal_ = goal;
     goal_pos_ = pos;
+    walk_to_ = pos;
 }
 
 void SunderBot::look_at(Vec3 from, Vec3 to) {
@@ -293,6 +303,8 @@ BotOutput SunderBot::think(const BotContext& ctx, u32 slot) {
         round_ = s.round_number;
         buy_step_ = 0;
         have_path_ = false;
+        detour_until_ = 0;
+        on_route_ = true;
         target_ = -1;
         hex_target_ = -1;
         hold_slot_ = static_cast<u8>(grim::rng_stream(seed_, round_, 1).next_below(4));
@@ -377,9 +389,10 @@ void SunderBot::decide(const BotContext& ctx, const PlayerComponent& p, u32 slot
 void SunderBot::decide_covenant(const BotContext& ctx, const PlayerComponent& p, u32 slot) {
     const GameWorld& w = ctx.world;
     const SunderState& s = w.sunder();
-    const BotSite* target = ctx.ann.site(ctx.plan.site);
+    const BotSite* target = ctx.ann.site(ctx.plan.play.site);
     if (!target) target = &ctx.ann.site_at(0);
     if (s.phase == MatchPhase::RiftPlanted) {
+        on_route_ = false;
         const BotSite* planted = ctx.ann.site(s.rift_site);
         const BotSite& site = planted ? *planted : *target;
         const EntityCore* rift = seed_entity(w);
@@ -402,13 +415,6 @@ void SunderBot::decide_covenant(const BotContext& ctx, const PlayerComponent& p,
         watch_ = site.warden_entry;
         return;
     }
-    if (inventory_with(w, p, ItemSlot::Objective) >= 0) {
-        const BotPoint& spot = target->plant[hold_slot_ % target->plant_count];
-        const bool execute = ctx.plan.style == BotStyle::Rush || w.tick() >= ctx.plan.execute_tick;
-        set_goal(execute ? BotGoal::Plant : BotGoal::Stage, execute ? spot.pos : target->stage);
-        watch_ = target->center;
-        return;
-    }
     // A dropped seed: the closest Covenant bot fetches it.
     const EntityCore* seed = seed_entity(w);
     if (seed && seed_carrier(w) < 0 && seed->type != EntityType::RiftSeed) {
@@ -421,27 +427,66 @@ void SunderBot::decide_covenant(const BotContext& ctx, const PlayerComponent& p,
             closest = !(d < mine || (d == mine && o < slot));
         }
         if (closest) {
+            on_route_ = false;
             set_goal(BotGoal::Pickup, seed->origin);
             return;
         }
     }
-    if (decide_hunt(ctx, p)) return;
-    const bool execute = ctx.plan.style == BotStyle::Rush || w.tick() >= ctx.plan.execute_tick;
-    if (!execute) {
-        // Spread out a little around the staging point.
-        grim::Rng rng = grim::rng_stream(seed_, round_, 2);
-        const f32 dx = rng.range_f32(-96.0f, 96.0f);  // one draw per statement (argument order)
-        const f32 dy = rng.range_f32(-96.0f, 96.0f);
-        Vec3 at = target->stage + Vec3(dx, dy, 0.0f);
-        if (!w.nav().find_nearest(at, &at)) at = target->stage;
-        set_goal(BotGoal::Stage, at);
-        watch_ = target->center;
+    if (!bot_carries_seed(w, p) && decide_hunt(ctx, p)) {
+        on_route_ = false;
         return;
     }
-    const u32 n = target->hold_count;
-    const Vec3 at = n ? target->hold[(slot + hold_slot_) % n].pos : target->center;
-    set_goal(BotGoal::Execute, (slot % 2 == 0) ? target->center : at);
-    watch_ = target->center;
+    decide_approach(ctx, p, slot, *target);
+}
+
+// The round's play (bots.md 4): the bot walks its group's route, waits at the route's staging
+// point until the execute, then moves onto the target site (the carrier to a plant spot). The
+// carrier always belongs to the main group.
+void SunderBot::decide_approach(const BotContext& ctx, const PlayerComponent& p, u32 slot, const BotSite& target) {
+    const GameWorld& w = ctx.world;
+    const TeamPlan& plan = ctx.plan;
+    const bool carrier = bot_carries_seed(w, p);
+    const BotApproach approach = plan.play.approach[carrier || plan.group[slot] == 0 ? 0 : 1];
+    const BotSite* from = ctx.ann.site(approach.site);
+    if (!from) from = &target;
+    const BotRoute& route = from->route[approach.route < from->route_count ? approach.route : 0];
+    const Vec3 feet = bot_feet(p);
+    if (plan.play.tempo != BotTempo::Rush && w.tick() < plan.execute_tick) {
+        Vec3 at = route.stage;
+        if (!carrier) {
+            // Spread out a little around the staging point.
+            grim::Rng rng = grim::rng_stream(seed_, round_, 2);
+            const f32 dx = rng.range_f32(-96.0f, 96.0f);  // one draw per statement (argument order)
+            const f32 dy = rng.range_f32(-96.0f, 96.0f);
+            if (!w.nav().find_nearest(route.stage + Vec3(dx, dy, 0.0f), &at)) at = route.stage;
+        }
+        set_goal(BotGoal::Stage, at);
+        walk_route(route, feet, route.stage_past_via);
+        watch_ = from->center;
+        return;
+    }
+    if (carrier) {
+        set_goal(BotGoal::Plant, target.plant[hold_slot_ % target.plant_count].pos);
+    } else {
+        const u32 n = target.hold_count;
+        const Vec3 at = n ? target.hold[(slot + hold_slot_) % n].pos : target.center;
+        set_goal(BotGoal::Execute, (slot % 2 == 0) ? target.center : at);
+    }
+    // A group that waited at the other site (lurk, fake) comes over the shortest way.
+    if (from != &target) on_route_ = false;
+    walk_route(route, feet, true);
+    watch_ = target.center;
+}
+
+// Leads the path to the route's via point while the bot is short of it and its goal lies
+// beyond it (`beyond_via`); the goal set before stays what the bot is going for.
+void SunderBot::walk_route(const BotRoute& route, Vec3 feet, bool beyond_via) {
+    if (!on_route_) return;
+    if (grim::length2d(route.via - feet) < kViaReach && std::fabs(route.via.z - feet.z) < kViaHeight) {
+        on_route_ = false;
+        return;
+    }
+    if (beyond_via) walk_to_ = route.via;
 }
 
 void SunderBot::decide_wardens(const BotContext& ctx, const PlayerComponent& p, u32 slot) {
@@ -519,7 +564,8 @@ void SunderBot::decide_retake(const BotContext& ctx, const PlayerComponent& p, u
         return;
     }
     // Watch for the enemy where the team last knew one, else where the Covenant comes from.
-    watch_ = known_enemy_near(ctx, p, rift->origin, kWatchRange, kWatchMemoryTicks, &threat) ? threat : site.stage;
+    watch_ =
+        known_enemy_near(ctx, p, rift->origin, kWatchRange, kWatchMemoryTicks, &threat) ? threat : site.route[0].stage;
     // Take over when the chosen sealer died (nobody alive closer is sealing).
     const bool closest = sealing || (s.sealer == 0 && (is_sealer_ || alive_count(w, p.team) == 1));
     if (closest) {
@@ -807,23 +853,24 @@ bool SunderBot::step_aside(const BotContext& ctx, const PlayerComponent& p, BotO
     return true;
 }
 
-// Steers along the navmesh path to goal_pos_ (re-planned when the goal moves,
-// every 2 s, and when the corners run out). `move_dir` is the 2D direction.
+// Steers along the navmesh path to walk_to_, or to a detour's point first (re-planned when the
+// target moves, every 2 s, and when the corners run out). `move_dir` is the 2D direction.
 void SunderBot::follow_path(const BotContext& ctx, const PlayerComponent& p, Vec3* move_dir) {
     const GameWorld& w = ctx.world;
     const Vec3 feet = bot_feet(p);
-    const bool stale = !have_path_ || grim::length(goal_pos_ - path_goal_) > kRepathMove ||
+    const Vec3 target = path_target(w.tick(), feet);
+    const bool stale = !have_path_ || grim::length(target - path_goal_) > kRepathMove ||
                        w.tick() - path_tick_ > kRepathTicks || corner_ >= corner_count_;
     if (stale) {
-        const grim::NavPath path = w.nav().find_path(feet, goal_pos_, grim::Span<Vec3>(corners_, kMaxCorners));
+        const grim::NavPath path = w.nav().find_path(feet, target, grim::Span<Vec3>(corners_, kMaxCorners));
         corner_count_ = path.count;
         corner_ = corner_count_ > 1 ? 1 : 0;
-        path_goal_ = goal_pos_;
+        path_goal_ = target;
         path_tick_ = w.tick();
         have_path_ = corner_count_ > 0;
     }
     if (!have_path_) {
-        *move_dir = goal_pos_ - feet;  // off the mesh: straight at it
+        *move_dir = target - feet;  // off the mesh: straight at it
         move_dir->z = 0.0f;
         return;
     }
@@ -835,6 +882,28 @@ void SunderBot::follow_path(const BotContext& ctx, const PlayerComponent& p, Vec
     *move_dir = bot_slide_along_walls(w, p, wobble(w.tick(), corners_[corner_] - feet));
     move_dir->z = 0.0f;
     avoid_characters(w, p, move_dir);
+}
+
+// Where the path leads: walk_to_, or the point of a detour around a character first, until the
+// bot is there, walk_to_ has moved or the detour's time is up.
+Vec3 SunderBot::path_target(u32 tick, Vec3 feet) {
+    if (tick >= detour_until_) return walk_to_;
+    const bool there = grim::length2d(detour_ - feet) < kDetourReach && std::fabs(detour_.z - feet.z) < kViaHeight;
+    if (there || grim::length(walk_to_ - detour_goal_) > kRepathMove) {
+        detour_until_ = 0;
+        return walk_to_;
+    }
+    return detour_;
+}
+
+// A character that is not a player stands in the way and the bot has not moved for a second (a
+// Skeleton guarding a gap: it does not step aside, and steering past it found no room): the
+// bot takes the way around it, when the navmesh has one.
+void SunderBot::start_detour(const GameWorld& w, const PlayerComponent& p, EntityHandle blocker) {
+    const EntityCore* e = w.entity(blocker);
+    if (!e || !bot_find_detour(w.nav(), bot_feet(p), walk_to_, e->origin, &detour_)) return;
+    detour_goal_ = walk_to_;
+    detour_until_ = w.tick() + kDetourTicks;
 }
 
 // Local avoidance: a character (teammate, dummy) within 48 units along the
@@ -902,7 +971,7 @@ Vec3 SunderBot::wobble(u32 tick, Vec3 dir) {
 
 // What is in the way of a bot: a hull sweep 48 units toward its next corner.
 WorldTrace SunderBot::sweep_ahead(const GameWorld& w, const PlayerComponent& p) const {
-    Vec3 dir = (corner_ < corner_count_ ? corners_[corner_] : goal_pos_) - bot_feet(p);
+    Vec3 dir = (corner_ < corner_count_ ? corners_[corner_] : walk_to_) - bot_feet(p);
     dir.z = 0.0f;
     const f32 len = grim::length(dir);
     const Vec3 end = p.pm.origin + (len > 0.0f ? dir * (48.0f / len) : Vec3());
@@ -983,6 +1052,7 @@ void SunderBot::track_stuck(const GameWorld& w, const PlayerComponent& p, bool w
             const i32 other = w.player_slot(tr.entity);
             const PlayerComponent* q = other >= 0 ? w.player(static_cast<u32>(other)) : nullptr;
             if (q && q->team == p.team) out->blocked_by = static_cast<i8>(other);
+            if (tr.hit_character && other < 0) start_detour(w, p, tr.entity);
         }
     }
     if (tick < unstick_until_) {
@@ -1167,35 +1237,20 @@ void SunderBot::aim(const BotContext& ctx, f32 dt, f32 sway) {
     err_pitch_ *= settle;
 }
 
-// Whether the trigger may be pressed this tick at a human rate: a non-automatic item at most every
-// tap_interval (varied), an automatic one in bursts of burst_time with burst_pause between them
-// beyond kSprayRange (closer, players hold the trigger down).
-bool SunderBot::trigger_ready(const BotSkill& skill, const CastDef& def, u32 tick, f32 distance) {
-    if (!def.automatic) {
-        if (tick < next_press_tick_) return false;
-        grim::Rng rng = grim::rng_stream(seed_, tick, 19);
-        next_press_tick_ = tick + seconds_to_ticks(skill.tap_interval * rng.range_f32(0.85f, 1.3f));
-        return true;
-    }
-    if (distance < kSprayRange) {
-        burst_pause_until_ = 0;
-        burst_end_tick_ = tick + 1;
-        return true;
-    }
-    if (tick < burst_pause_until_) return false;
-    if (!attack_held_) {
-        grim::Rng rng = grim::rng_stream(seed_, tick, 23);
-        burst_end_tick_ = tick + seconds_to_ticks(skill.burst_time * rng.range_f32(0.7f, 1.3f));
-    }
-    if (tick < burst_end_tick_) return true;
-    grim::Rng rng = grim::rng_stream(seed_, tick, 29);
-    burst_pause_until_ = tick + seconds_to_ticks(skill.burst_pause * rng.range_f32(0.8f, 1.3f));
-    return false;
+// Whether the trigger may be pressed this tick. Every item casts once per press and a press before
+// it can cast again is wasted, so the bot presses when the item is ready, at a human rate: at most
+// every tap_interval (varied), and up to half a tap_interval late after an item slower than that.
+bool SunderBot::trigger_ready(const BotSkill& skill, const CastDef& def, const PlayerComponent& p, u32 tick) {
+    if (tick < next_press_tick_ || p.spell.next_cast_tick >= (tick + 1) * kSubTicks) return false;
+    grim::Rng rng = grim::rng_stream(seed_, tick, 19);
+    const f32 tap = skill.tap_interval * rng.range_f32(0.85f, 1.3f);
+    const f32 refire = def.interval + skill.tap_interval * rng.range_f32(0.0f, 0.5f);
+    next_press_tick_ = tick + seconds_to_ticks(grim::max(tap, refire));
+    return true;
 }
 
 // Casts when the reaction time has passed and the view is on the target
-// (within the target's size at that distance). Non-automatic items need a
-// fresh press per cast; draw items are held, then released.
+// (within the target's size at that distance): a fresh press per cast.
 void SunderBot::cast(const BotContext& ctx, const PlayerComponent& p, BotOutput* out) {
     const GameWorld& w = ctx.world;
     const PlayerComponent* q = w.player(static_cast<u32>(target_));
@@ -1215,29 +1270,13 @@ void SunderBot::cast(const BotContext& ctx, const PlayerComponent& p, BotOutput*
         attack_held_ = false;
         return;
     }
-    if (def->draw.time > 0.0f || def->charge_time > 0.0f) {
-        // Hold to draw; release on target once drawn far enough.
-        const f32 need = def->draw.time > 0.0f ? def->draw.time * 0.75f : def->charge_time;
-        if (!attack_held_) {
-            attack_held_ = true;
-            attack_start_tick_ = w.tick();
-        }
-        const bool drawn = static_cast<f32>(w.tick() - attack_start_tick_) * kTick >= need;
-        if (drawn && aimed) {
-            attack_held_ = false;
-            ++stats_.casts;
-            return;  // released: the cast happens on release
-        }
-        out->cmd.buttons |= kButtonCast;
-        return;
-    }
     if (!aimed) {
         attack_held_ = false;
         return;
     }
-    // A non-automatic item is released between presses; an automatic one between bursts.
+    // The trigger is released between presses.
     const BotSkill& skill = ctx.defs.skill(difficulty_);
-    const bool press = (def->automatic || !attack_held_) && trigger_ready(skill, *def, w.tick(), dist);
+    const bool press = !attack_held_ && trigger_ready(skill, *def, p, w.tick());
     if (!press) {
         attack_held_ = false;
         return;

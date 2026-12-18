@@ -19,18 +19,18 @@
 | Dagger (stab) † | 32.5 | — | 85% | 32.5 | 32.5 | 27.62 | 2.44 | 1 s |
 | Arming Sword (slash) † | 20 | — | 85% | 20 | 20 | 17 | 1.5 | 0.55 s |
 | Arming Sword (overhead) † | 50 | — | 85% | 50 | 50 | 42.5 | 3.75 | 1.1 s |
-| Hex Wand | 14 | ×4 | 47% | 56 | 14 | 6.58 | 3.71 | 0.15 s |
-| Warden Wand | 17.5 | ×4 | 50% | 70 | 17.5 | 8.75 | 4.38 | 0.17 s |
+| Hex Wand | 28 | ×4 | 47% | 112 | 28 | 13.16 | 7.42 | 0.375 s |
+| Warden Wand | 36 | ×4 | 50% | 144 | 36 | 18 | 9 | 0.43 s |
 | Arcane Darts | 10 × 3 | ×3 | 60% | 30 | 10 | 6 | 2 | 0.5 s |
 | Hand Crossbow | 35 | ×3 | 75% | 105 | 35 | 26.25 | 4.38 | 1.6 s |
-| Thunder Rod | 31.5 | ×4 | 93% | 126 | 31.5 | 29.3 | 1.1 | 0.25 s |
-| Frostshard Staff | 13 | ×3 | 60% | 39 | 13 | 7.8 | 2.6 | 0.075 s |
-| Hellfire Censer | 7 × 8 | ×1.5 | 50% | 10.5 | 7 | 3.5 | 1.75 | 0.85 s |
-| Gale Staff | 6.5 × 9 | ×1.5 | 50% | 9.75 | 6.5 | 3.25 | 1.62 | 0.9 s |
-| Hunter's Longbow | 88 | ×4 | 85% | 352 | 88 | 74.8 | 6.6 | 1.15 s |
-| Fireball Staff (direct) † | 60 | — | 70% | 60 | 60 | 42 | 9 | 1 s |
-| Stormcaller Staff | 18 | ×4 | 77.5% | 72 | 18 | 13.95 | 2.03 | 0.1 s |
-| Arcane Lancet | 16.5 | ×4 | 70% | 66 | 16.5 | 11.55 | 2.47 | 0.09 s |
+| Thunder Rod | 63 | ×4 | 93% | 252 | 63 | 58.59 | 2.21 | 0.6 s |
+| Frostshard Staff | 36 | ×3 | 60% | 108 | 36 | 21.6 | 7.2 | 0.3 s |
+| Hellfire Censer | 7 × 8 | ×1.5 | 50% | 10.5 | 7 | 3.5 | 1.75 | 0.75 s |
+| Gale Staff | 6.5 × 9 | ×1.5 | 50% | 9.75 | 6.5 | 3.25 | 1.62 | 0.75 s |
+| Hunter's Longbow | 88 | ×4 | 85% | 352 | 88 | 74.8 | 6.6 | 1.2 s |
+| Fireball Staff (direct) † | 60 | — | 70% | 60 | 60 | 42 | 9 | 0.75 s |
+| Stormcaller Staff | 56 | ×4 | 77.5% | 224 | 56 | 43.4 | 6.3 | 0.5 s |
+| Arcane Lancet | 54 | ×4 | 70% | 216 | 54 | 37.8 | 8.1 | 0.46 s |
 | Chain Lightning Tome | 4.5 | ×1.5 | 80% | 6.75 | 4.5 | 3.6 | 0.45 | 0.05 s |
 | Void Lance | 115 | ×4 | 97.5% | 460 | 115 | 112.12 | 1.44 | 1.5 s |
 | Shield Bash (Bulwark) † | 20 | — | 85% | 20 | 20 | 17 | 1.5 | 0.8 s |
@@ -45,18 +45,18 @@ Cell format: hits to kill (TTK). `1` means a one-hit kill.
 | Dagger (stab) † | 4 (3.000 s) | 4 (3.000 s) | 4 (3.000 s) | 4 (3.000 s) |
 | Arming Sword (slash) † | 5 (2.200 s) | 5 (2.200 s) | 5 (2.200 s) | 5 (2.200 s) |
 | Arming Sword (overhead) † | 2 (1.100 s) | 2 (1.100 s) | 2 (1.100 s) | 2 (1.100 s) |
-| Hex Wand | 2 (0.150 s) | 8 (1.050 s) | 6 (0.750 s) | 10 (1.350 s) |
-| Warden Wand | 2 (0.170 s) | 6 (0.850 s) | 5 (0.680 s) | 8 (1.190 s) |
+| Hex Wand | 1 | 4 (1.125 s) | 3 (0.750 s) | 5 (1.500 s) |
+| Warden Wand | 1 | 3 (0.860 s) | 3 (0.860 s) | 4 (1.290 s) |
 | Arcane Darts | 4 darts / 2 bursts (0.50 s) | 10 darts / 4 bursts (1.50 s) | 8 darts / 3 bursts (1.05 s) | 14 darts / 5 bursts (2.05 s) |
 | Hand Crossbow | 1 | 3 (3.200 s) | 3 (3.200 s) | 4 (4.800 s) |
-| Thunder Rod | 1 | 4 (0.750 s) | 3 (0.500 s) | 5 (1.000 s) |
-| Frostshard Staff | 3 (0.150 s) | 8 (0.525 s) | 7 (0.450 s) | 11 (0.750 s) |
-| Hellfire Censer | 2 blasts (0.85 s) | 2 blasts (0.85 s) | 2 blasts (0.85 s) | 3 blasts (1.70 s) |
-| Gale Staff | 2 blasts (0.90 s) | 2 blasts (0.90 s) | 2 blasts (0.90 s) | 3 blasts (1.80 s) |
-| Hunter's Longbow | 1 | 2 (1.150 s) | 1 | 2 (1.150 s) |
-| Fireball Staff (direct) † | 2 (1.000 s) | 2 (1.000 s) | 2 (1.000 s) | 2 (1.000 s) |
-| Stormcaller Staff | 2 (0.100 s) | 6 (0.500 s) | 5 (0.400 s) | 8 (0.700 s) |
-| Arcane Lancet | 2 (0.090 s) | 7 (0.540 s) | 5 (0.360 s) | 9 (0.720 s) |
+| Thunder Rod | 1 | 2 (0.600 s) | 2 (0.600 s) | 3 (1.200 s) |
+| Frostshard Staff | 1 | 3 (0.600 s) | 3 (0.600 s) | 4 (0.900 s) |
+| Hellfire Censer | 2 blasts (0.75 s) | 2 blasts (0.75 s) | 2 blasts (0.75 s) | 3 blasts (1.50 s) |
+| Gale Staff | 2 blasts (0.75 s) | 2 blasts (0.75 s) | 2 blasts (0.75 s) | 3 blasts (1.50 s) |
+| Hunter's Longbow | 1 | 2 (1.200 s) | 1 | 2 (1.200 s) |
+| Fireball Staff (direct) † | 2 (0.750 s) | 2 (0.750 s) | 2 (0.750 s) | 2 (0.750 s) |
+| Stormcaller Staff | 1 | 2 (0.500 s) | 2 (0.500 s) | 3 (1.000 s) |
+| Arcane Lancet | 1 | 2 (0.460 s) | 2 (0.460 s) | 3 (0.920 s) |
 | Chain Lightning Tome | 15 ticks (0.70 s) | 23 ticks (1.10 s) | 18 ticks (0.85 s) | 30 ticks (1.45 s) |
 | Void Lance | 1 | 1 | 1 | 2 (1.500 s) |
 | Shield Bash (Bulwark) † | 5 (3.200 s) | 5 (3.200 s) | 5 (3.200 s) | 5 (3.200 s) |
@@ -71,18 +71,18 @@ Cell format: hits to kill (TTK). `1` means a one-hit kill.
 | Dagger (stab) † | 4 (3.000 s) | 4 (3.000 s) | 4 (3.000 s) | 4 (3.000 s) |
 | Arming Sword (slash) † | 6 (2.750 s) | 6 (2.750 s) | 6 (2.750 s) | 6 (2.750 s) |
 | Arming Sword (overhead) † | 3 (2.200 s) | 3 (2.200 s) | 3 (2.200 s) | 3 (2.200 s) |
-| Hex Wand | 2 (0.150 s) | 16 (2.250 s) | 13 (1.800 s) | 21 (3.000 s) |
-| Warden Wand | 2 (0.170 s) | 12 (1.870 s) | 10 (1.530 s) | 16 (2.550 s) |
+| Hex Wand | 1 | 8 (2.625 s) | 7 (2.250 s) | 11 (3.750 s) |
+| Warden Wand | 1 | 6 (2.150 s) | 5 (1.720 s) | 8 (3.010 s) |
 | Arcane Darts | 4 darts / 2 bursts (0.50 s) | 17 darts / 6 bursts (2.55 s) | 14 darts / 5 bursts (2.05 s) | 23 darts / 8 bursts (3.55 s) |
 | Hand Crossbow | 1 | 4 (4.800 s) | 4 (4.800 s) | 6 (8.000 s) |
-| Thunder Rod | 1 | 4 (0.750 s) | 3 (0.500 s) | 5 (1.000 s) |
-| Frostshard Staff | 3 (0.150 s) | 13 (0.900 s) | 11 (0.750 s) | 18 (1.275 s) |
-| Hellfire Censer | 2 blasts (0.85 s) | 4 blasts (2.55 s) | 3 blasts (1.70 s) | 5 blasts (3.40 s) |
-| Gale Staff | 2 blasts (0.90 s) | 4 blasts (2.70 s) | 3 blasts (1.80 s) | 5 blasts (3.60 s) |
-| Hunter's Longbow | 1 | 2 (1.150 s) | 2 (1.150 s) | 2 (1.150 s) |
-| Fireball Staff (direct) † | 3 (2.000 s) | 3 (2.000 s) | 3 (2.000 s) | 3 (2.000 s) |
-| Stormcaller Staff | 2 (0.100 s) | 8 (0.700 s) | 6 (0.500 s) | 10 (0.900 s) |
-| Arcane Lancet | 2 (0.090 s) | 9 (0.720 s) | 7 (0.540 s) | 12 (0.990 s) |
+| Thunder Rod | 1 | 2 (0.600 s) | 2 (0.600 s) | 3 (1.200 s) |
+| Frostshard Staff | 1 | 5 (1.200 s) | 4 (0.900 s) | 7 (1.800 s) |
+| Hellfire Censer | 2 blasts (0.75 s) | 4 blasts (2.25 s) | 3 blasts (1.50 s) | 5 blasts (3.00 s) |
+| Gale Staff | 2 blasts (0.75 s) | 4 blasts (2.25 s) | 3 blasts (1.50 s) | 5 blasts (3.00 s) |
+| Hunter's Longbow | 1 | 2 (1.200 s) | 2 (1.200 s) | 2 (1.200 s) |
+| Fireball Staff (direct) † | 3 (1.500 s) | 3 (1.500 s) | 3 (1.500 s) | 3 (1.500 s) |
+| Stormcaller Staff | 1 | 3 (1.000 s) | 2 (0.500 s) | 4 (1.500 s) |
+| Arcane Lancet | 1 | 3 (0.920 s) | 3 (0.920 s) | 4 (1.380 s) |
 | Chain Lightning Tome | 15 ticks (0.70 s) | 28 ticks (1.35 s) | 23 ticks (1.10 s) | 38 ticks (1.85 s) |
 | Void Lance | 1 | 1 | 1 | 2 (1.500 s) |
 | Shield Bash (Bulwark) † | 6 (4.000 s) | 6 (4.000 s) | 6 (4.000 s) | 6 (4.000 s) |
@@ -97,18 +97,18 @@ Cell format: hits to kill (TTK). `1` means a one-hit kill.
 | Dagger (stab) † | 4 (3.000 s) | 4 (3.000 s) | 4 (3.000 s) | 4 (3.000 s) |
 | Arming Sword (slash) † | 6 (2.750 s) | 6 (2.750 s) | 6 (2.750 s) | 6 (2.750 s) |
 | Arming Sword (overhead) † | 3 (2.200 s) | 3 (2.200 s) | 3 (2.200 s) | 3 (2.200 s) |
-| Hex Wand | 4 (0.450 s) | 16 (2.250 s) | 13 (1.800 s) | 21 (3.000 s) |
-| Warden Wand | 3 (0.340 s) | 12 (1.870 s) | 10 (1.530 s) | 16 (2.550 s) |
+| Hex Wand | 2 (0.375 s) | 8 (2.625 s) | 7 (2.250 s) | 11 (3.750 s) |
+| Warden Wand | 2 (0.430 s) | 6 (2.150 s) | 5 (1.720 s) | 8 (3.010 s) |
 | Arcane Darts | 6 darts / 2 bursts (0.60 s) | 17 darts / 6 bursts (2.55 s) | 14 darts / 5 bursts (2.05 s) | 23 darts / 8 bursts (3.55 s) |
 | Hand Crossbow | 2 (1.600 s) | 4 (4.800 s) | 4 (4.800 s) | 6 (8.000 s) |
-| Thunder Rod | 1 | 4 (0.750 s) | 3 (0.500 s) | 5 (1.000 s) |
-| Frostshard Staff | 5 (0.300 s) | 13 (0.900 s) | 11 (0.750 s) | 18 (1.275 s) |
-| Hellfire Censer | 3 blasts (1.70 s) | 4 blasts (2.55 s) | 3 blasts (1.70 s) | 5 blasts (3.40 s) |
-| Gale Staff | 3 blasts (1.80 s) | 4 blasts (2.70 s) | 3 blasts (1.80 s) | 5 blasts (3.60 s) |
-| Hunter's Longbow | 1 | 2 (1.150 s) | 2 (1.150 s) | 2 (1.150 s) |
-| Fireball Staff (direct) † | 3 (2.000 s) | 3 (2.000 s) | 3 (2.000 s) | 3 (2.000 s) |
-| Stormcaller Staff | 2 (0.100 s) | 8 (0.700 s) | 6 (0.500 s) | 10 (0.900 s) |
-| Arcane Lancet | 3 (0.180 s) | 9 (0.720 s) | 7 (0.540 s) | 12 (0.990 s) |
+| Thunder Rod | 1 | 2 (0.600 s) | 2 (0.600 s) | 3 (1.200 s) |
+| Frostshard Staff | 2 (0.300 s) | 5 (1.200 s) | 4 (0.900 s) | 7 (1.800 s) |
+| Hellfire Censer | 3 blasts (1.50 s) | 4 blasts (2.25 s) | 3 blasts (1.50 s) | 5 blasts (3.00 s) |
+| Gale Staff | 3 blasts (1.50 s) | 4 blasts (2.25 s) | 3 blasts (1.50 s) | 5 blasts (3.00 s) |
+| Hunter's Longbow | 1 | 2 (1.200 s) | 2 (1.200 s) | 2 (1.200 s) |
+| Fireball Staff (direct) † | 3 (1.500 s) | 3 (1.500 s) | 3 (1.500 s) | 3 (1.500 s) |
+| Stormcaller Staff | 1 | 3 (1.000 s) | 2 (0.500 s) | 4 (1.500 s) |
+| Arcane Lancet | 1 | 3 (0.920 s) | 3 (0.920 s) | 4 (1.380 s) |
 | Chain Lightning Tome | 19 ticks (0.90 s) | 28 ticks (1.35 s) | 23 ticks (1.10 s) | 38 ticks (1.85 s) |
 | Void Lance | 1 | 1 | 1 | 2 (1.500 s) |
 | Shield Bash (Bulwark) † | 6 (4.000 s) | 6 (4.000 s) | 6 (4.000 s) | 6 (4.000 s) |
@@ -119,25 +119,25 @@ Cell format: hits to kill (TTK). `1` means a one-hit kill.
 
 | Distance (u) | Chest raw | Chest, no ward | Chest, ward | Stomach, ward | 1 head, no hood | 1 head, hood |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 18 | 6 (0.500 s) | 8 (0.700 s) | 6 (0.500 s) | no | no |
-| 250 | 17.82 | 6 (0.500 s) | 8 (0.700 s) | 6 (0.500 s) | no | no |
-| 500 | 17.64 | 6 (0.500 s) | 8 (0.700 s) | 6 (0.500 s) | no | no |
-| 1000 | 17.29 | 6 (0.500 s) | 8 (0.700 s) | 6 (0.500 s) | no | no |
-| 1500 | 16.94 | 6 (0.500 s) | 8 (0.700 s) | 7 (0.600 s) | no | no |
-| 2000 | 16.6 | 7 (0.600 s) | 8 (0.700 s) | 7 (0.600 s) | no | no |
-| 2500 | 16.27 | 7 (0.600 s) | 8 (0.700 s) | 7 (0.600 s) | no | no |
-| 3000 | 15.95 | 7 (0.600 s) | 9 (0.800 s) | 7 (0.600 s) | no | no |
-| 3500 | 15.63 | 7 (0.600 s) | 9 (0.800 s) | 7 (0.600 s) | no | no |
-| 4000 | 15.31 | 7 (0.600 s) | 9 (0.800 s) | 7 (0.600 s) | no | no |
+| 0 | 56 | 2 (0.500 s) | 3 (1.000 s) | 2 (0.500 s) | kills | kills |
+| 250 | 55.44 | 2 (0.500 s) | 3 (1.000 s) | 2 (0.500 s) | kills | kills |
+| 500 | 54.88 | 2 (0.500 s) | 3 (1.000 s) | 2 (0.500 s) | kills | kills |
+| 1000 | 53.78 | 2 (0.500 s) | 3 (1.000 s) | 2 (0.500 s) | kills | kills |
+| 1500 | 52.71 | 2 (0.500 s) | 3 (1.000 s) | 2 (0.500 s) | kills | kills |
+| 2000 | 51.65 | 2 (0.500 s) | 3 (1.000 s) | 2 (0.500 s) | kills | kills |
+| 2500 | 50.62 | 2 (0.500 s) | 3 (1.000 s) | 3 (1.000 s) | kills | kills |
+| 3000 | 49.61 | 3 (1.000 s) | 3 (1.000 s) | 3 (1.000 s) | kills | kills |
+| 3500 | 48.62 | 3 (1.000 s) | 3 (1.000 s) | 3 (1.000 s) | kills | kills |
+| 4000 | 47.64 | 3 (1.000 s) | 3 (1.000 s) | 3 (1.000 s) | kills | kills |
 
 Breakpoints (distance at which one more bolt is needed), found by bisection on the same float model:
 
 | Breakpoint | Falloff 0.98 / 500 (plan) | What-if: 0.99 / 500 |
 | --- | ---: | ---: |
-| Chest, no ward: 6 → 7 bolts | 1905 u | 3829 u |
-| Chest, ward: 8 → 9 bolts | 2716 u | 5460 u |
-| Head through a Hood: 2 → 3 bolts | 2716 u | 5460 u |
-| Head, no hood: 2 → 3 bolts | 9025 u | 18141 u |
+| Chest, no ward: 2 → 3 bolts | 2805 u | 5638 u |
+| Chest, ward: 3 → 4 bolts | 6531 u | 13129 u |
+| Head through a Hood: 1 → 2 bolts | 13651 u | inf u |
+| Head, no hood: 1 → 2 bolts | 19960 u | never (≤ 20,000 u) |
 
 Map metrics for context ([§14.1](../PROJECT_PLAN.md#141-scale-and-metrics)): typical sightline ≤ 3,000 u, maximum 4,000 u.
 
@@ -147,20 +147,20 @@ The plan gives a falloff only for the Stormcaller. `content/defs/items.gdf` also
 
 | Item | Falloff | Checked to | Chest, no ward | Chest, ward | Head, no hood | Head, hood |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Hex Wand | 0.85 per 500 u | 4,000 u | 8 → 9 bolts at 349 u | 16 → 17 bolts at 158 u | 2 bolts at 0 u, 3 from 349 u | 4 bolts at 0 u, 5 from 158 u |
-| Warden Wand | 0.88 per 500 u | 4,000 u | 6 → 7 bolts at 191 u | 12 → 13 bolts at 191 u | 2 bolts at 0 u, 3 from 1,316 u | 3 bolts at 0 u, 4 from 191 u |
-| Thunder Rod | 0.8 per 500 u | 4,000 u | 4 → 5 bolts at 518 u | 4 → 5 bolts at 355 u | one-shots up to 518 u | one-shots up to 355 u |
+| Hex Wand | 0.85 per 500 u | 4,000 u | 4 → 5 bolts at 349 u | 8 → 9 bolts at 158 u | one-shots up to 349 u | 2 bolts at 0 u, 3 from 158 u |
+| Warden Wand | 0.88 per 500 u | 4,000 u | 3 → 4 bolts at 301 u | 6 → 7 bolts at 301 u | one-shots up to 1,426 u | 2 bolts at 0 u, 3 from 1,426 u |
+| Thunder Rod | 0.8 per 500 u | 4,000 u | 2 → 3 bolts at 518 u | 2 → 3 bolts at 355 u | one-shots up to 2,071 u | one-shots up to 1,908 u |
 | Hellfire Censer | 0.5 per 500 u | 500 u | 2 → 3 blasts at 82 u | 4 → 5 blasts at 82 u | 2 blasts at 0 u, 3 from 374 u | 3 blasts at 0 u, 4 from 167 u |
 | Gale Staff | 0.5 per 450 u | 450 u | 2 → 3 blasts at 102 u | 4 → 5 blasts at 102 u | 2 blasts at 0 u, 3 from 365 u | 3 blasts at 0 u, 4 from 178 u |
-| Stormcaller Staff | 0.98 per 500 u | 4,000 u | 6 → 7 bolts at 1,905 u | 8 → 9 bolts at 2,716 u | 2 bolts at 0 u | 2 bolts at 0 u, 3 from 2,716 u |
-| Arcane Lancet | 0.98 per 500 u | 4,000 u | 7 → 8 bolts at 3,566 u | 9 → 10 bolts at 959 u | 2 bolts at 0 u | 3 bolts at 0 u |
+| Stormcaller Staff | 0.98 per 500 u | 4,000 u | 2 → 3 bolts at 2,805 u | 3 bolts at every range | kills at every range | kills at every range |
+| Arcane Lancet | 0.98 per 500 u | 4,000 u | 2 → 3 bolts at 1,905 u | 3 → 4 bolts at 3,112 u | kills at every range | kills at every range |
 
 **Check the content assumptions:** these short-range breakpoints come from falloffs the plan does not specify. They are strong design statements (pistols and cones lose their kill thresholds quickly) and need a design sign-off ([open-decisions.md](open-decisions.md) D-19):
 
-* Hex Wand: the 8-bolt unwarded body kill holds only within 349 u.
-* Warden Wand: the 6-bolt unwarded body kill holds only within 191 u.
-* Thunder Rod: the 4-bolt unwarded body kill holds only within 518 u.
-* Thunder Rod: the unhooded one-shot headshot holds only within 518 u.
+* Hex Wand: the 4-bolt unwarded body kill holds only within 349 u.
+* Hex Wand: the unhooded one-shot headshot holds only within 349 u.
+* Warden Wand: the 3-bolt unwarded body kill holds only within 301 u.
+* Thunder Rod: the 2-bolt unwarded body kill holds only within 518 u.
 * Hellfire Censer: the 2-blast unwarded body kill holds only within 82 u.
 * Gale Staff: the 2-blast unwarded body kill holds only within 102 u.
 
@@ -170,17 +170,17 @@ Hex Mark ([§9.5](../PROJECT_PLAN.md#95-archetypes)) makes the target take +10% 
 
 | Item | Chest, no ward | Marked | Chest, ward | Marked | Marked 1 head vs hood | Breakpoint? |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Hex Wand | 8 (1.050 s) | 7 (0.900 s) | 16 (2.250 s) | 14 (1.950 s) | no | **yes** |
-| Warden Wand | 6 (0.850 s) | 6 (0.850 s) | 12 (1.870 s) | 11 (1.700 s) | no | **yes** |
+| Hex Wand | 4 (1.125 s) | 4 (1.125 s) | 8 (2.625 s) | 7 (2.250 s) | no | **yes** |
+| Warden Wand | 3 (0.860 s) | 3 (0.860 s) | 6 (2.150 s) | 6 (2.150 s) | no | no |
 | Arcane Darts | 10 darts / 4 bursts (1.50 s) | 10 darts / 4 bursts (1.50 s) | 17 darts / 6 bursts (2.55 s) | 16 darts / 6 bursts (2.50 s) | no | **yes** |
 | Hand Crossbow | 3 (3.200 s) | 3 (3.200 s) | 4 (4.800 s) | 4 (4.800 s) | no | no |
-| Thunder Rod | 4 (0.750 s) | 3 (0.500 s) | 4 (0.750 s) | 4 (0.750 s) | kills | **yes** |
-| Frostshard Staff | 8 (0.525 s) | 7 (0.450 s) | 13 (0.900 s) | 12 (0.825 s) | no | **yes** |
-| Hellfire Censer | 2 blasts (0.85 s) | 2 blasts (0.85 s) | 4 blasts (2.55 s) | 4 blasts (2.55 s) | no | **yes** |
-| Gale Staff | 2 blasts (0.90 s) | 2 blasts (0.90 s) | 4 blasts (2.70 s) | 4 blasts (2.70 s) | no | **yes** |
-| Hunter's Longbow | 2 (1.150 s) | 2 (1.150 s) | 2 (1.150 s) | 2 (1.150 s) | kills | no |
-| Stormcaller Staff | 6 (0.500 s) | 6 (0.500 s) | 8 (0.700 s) | 7 (0.600 s) | no | **yes** |
-| Arcane Lancet | 7 (0.540 s) | 6 (0.450 s) | 9 (0.720 s) | 8 (0.630 s) | no | **yes** |
+| Thunder Rod | 2 (0.600 s) | 2 (0.600 s) | 2 (0.600 s) | 2 (0.600 s) | kills | no |
+| Frostshard Staff | 3 (0.600 s) | 3 (0.600 s) | 5 (1.200 s) | 5 (1.200 s) | no | no |
+| Hellfire Censer | 2 blasts (0.75 s) | 2 blasts (0.75 s) | 4 blasts (2.25 s) | 4 blasts (2.25 s) | no | **yes** |
+| Gale Staff | 2 blasts (0.75 s) | 2 blasts (0.75 s) | 4 blasts (2.25 s) | 4 blasts (2.25 s) | no | **yes** |
+| Hunter's Longbow | 2 (1.200 s) | 2 (1.200 s) | 2 (1.200 s) | 2 (1.200 s) | kills | no |
+| Stormcaller Staff | 2 (0.500 s) | 2 (0.500 s) | 3 (1.000 s) | 3 (1.000 s) | kills | no |
+| Arcane Lancet | 2 (0.460 s) | 2 (0.460 s) | 3 (0.920 s) | 3 (0.920 s) | kills | no |
 | Chain Lightning Tome | 23 ticks (1.10 s) | 21 ticks (1.00 s) | 28 ticks (1.35 s) | 26 ticks (1.25 s) | no | **yes** |
 | Void Lance | 1 | 1 | 1 | 1 | kills | no |
 
@@ -194,18 +194,18 @@ Minions ([§9.11](../PROJECT_PLAN.md#911-minions-and-necromancy)) have no ward a
 | Dagger (stab) | 2 (1.000 s) | 5 (4.000 s) |
 | Arming Sword (slash) | 3 (1.100 s) | 8 (3.850 s) |
 | Arming Sword (overhead) | 2 (1.100 s) | 3 (2.200 s) |
-| Hex Wand | 5 (0.600 s) | 11 (1.500 s) |
-| Warden Wand | 4 (0.510 s) | 9 (1.360 s) |
+| Hex Wand | 3 (0.750 s) | 6 (1.875 s) |
+| Warden Wand | 2 (0.430 s) | 5 (1.720 s) |
 | Arcane Darts | 6 darts / 2 bursts (0.60 s) | 15 darts / 5 bursts (2.10 s) |
 | Hand Crossbow | 2 (1.600 s) | 5 (6.400 s) |
-| Thunder Rod | 2 (0.250 s) | 5 (1.000 s) |
-| Frostshard Staff | 5 (0.300 s) | 12 (0.825 s) |
-| Hellfire Censer | 2 blasts (0.85 s) | 3 blasts (1.70 s) |
-| Gale Staff | 2 blasts (0.90 s) | 3 blasts (1.80 s) |
-| Hunter's Longbow | 1 | 2 (1.150 s) |
-| Fireball Staff (direct) | 1 | 3 (2.000 s) |
-| Stormcaller Staff | 4 (0.300 s) | 9 (0.800 s) |
-| Arcane Lancet | 4 (0.270 s) | 10 (0.810 s) |
+| Thunder Rod | 1 | 3 (1.200 s) |
+| Frostshard Staff | 2 (0.300 s) | 5 (1.200 s) |
+| Hellfire Censer | 2 blasts (0.75 s) | 3 blasts (1.50 s) |
+| Gale Staff | 2 blasts (0.75 s) | 3 blasts (1.50 s) |
+| Hunter's Longbow | 1 | 2 (1.200 s) |
+| Fireball Staff (direct) | 1 | 3 (1.500 s) |
+| Stormcaller Staff | 2 (0.500 s) | 3 (1.000 s) |
+| Arcane Lancet | 2 (0.460 s) | 3 (0.920 s) |
 | Chain Lightning Tome | 14 ticks (0.65 s) | 34 ticks (1.65 s) |
 | Void Lance | 1 | 2 (1.500 s) |
 
@@ -223,7 +223,6 @@ Damage dealt *by* minions and Shield Bash to a player (100 HP):
 | --- | ---: | ---: | ---: | ---: |
 | Thunder Rune | 98 | 60% | 2 HP | 41.2 HP, 80.4 ward |
 | Fireball Staff (splash only) | 27.5 | 70% | 72.5 HP | 80.75 HP, 95.88 ward |
-| Fireball Staff (greater splash) | 35 | 70% | 65 HP | 75.5 HP, 94.75 ward |
 | Fireball Staff (direct) | 60 | 70% | 40 HP | 58 HP, 91 ward |
 
 | Field | Damage per second | Target | Time standing in the field to die |
@@ -237,18 +236,18 @@ Damage dealt *by* minions and Shield Bash to a player (100 HP):
 
 | # | Target | Computed | Verdict | Notes |
 | --- | --- | --- | --- | --- |
-| 1 | Stormcaller, unwarded body: 3 bolts, about 0.2 s | 6 bolts, 0.500 s at 0 u; 4 bolts beyond 1905 u | **MISMATCH** | Holds to 1905 u only: range falloff (0.98 per 500) makes it 4 bolts on long sightlines (typical max 3,000 u, §14.1). |
-| 2 | Lancet, unwarded body: 4 bolts, about 0.27 s | 7 bolts, 0.540 s | **MISMATCH** |  |
-| 3 | One headshot kills (rifles, unwarded or Ward without Hood) | Stormcaller: 72 dmg, Lancet: 66 dmg | **MISMATCH** |  |
-| 4 | Stormcaller one-shots the head even through a Hood (Lancet does not) | Stormcaller 55.8 to health at 0 u, kills up to 2716 u; Lancet leaves 53.8 HP | **MISMATCH** | Holds to 2716 u only (falloff). With falloff 0.99 per 500 the hood one-shot holds to 5460 u. |
-| 5 | Stormcaller, warded body: 4 bolts, about 0.3 s | 8 bolts, 0.700 s at 0 u; 5 bolts beyond 2716 u | **MISMATCH** | Holds to 2716 u only (falloff). |
-| 6 | Lancet, warded body: 5 bolts, about 0.36 s | 9 bolts, 0.720 s | **MISMATCH** |  |
-| 7 | Frostshard, unwarded body: 4 shards, about 0.23 s | 8 shards, 0.525 s | **MISMATCH** |  |
+| 1 | Stormcaller, unwarded body: 3 bolts, about 0.2 s | 2 bolts, 0.500 s at 0 u; 4 bolts beyond 2805 u | **MISMATCH** | Holds to 2805 u only: range falloff (0.98 per 500) makes it 4 bolts on long sightlines (typical max 3,000 u, §14.1). |
+| 2 | Lancet, unwarded body: 4 bolts, about 0.27 s | 2 bolts, 0.460 s | **MISMATCH** |  |
+| 3 | One headshot kills (rifles, unwarded or Ward without Hood) | Stormcaller: 224 dmg, Lancet: 216 dmg | **PASS** |  |
+| 4 | Stormcaller one-shots the head even through a Hood (Lancet does not) | Stormcaller 173.6 to health at 0 u, kills up to 13651 u; Lancet leaves -51.2 HP | **MISMATCH** | Holds to 13651 u only (falloff). With falloff 0.99 per 500 the hood one-shot holds to inf u. |
+| 5 | Stormcaller, warded body: 4 bolts, about 0.3 s | 3 bolts, 1.000 s at 0 u; 5 bolts beyond 6531 u | **MISMATCH** | Holds to 6531 u only (falloff). |
+| 6 | Lancet, warded body: 5 bolts, about 0.36 s | 3 bolts, 0.920 s | **MISMATCH** |  |
+| 7 | Frostshard, unwarded body: 4 shards, about 0.23 s | 3 shards, 0.600 s | **MISMATCH** |  |
 | 8 | Void Lance: one body shot kills unless hit in the legs | chest/arms/stomach kill in every ward state; legs deal 86.25 (no kill) | **PASS** |  |
 | 9 | Longbow: headshot kills; two body shots | head kills in every ward state; chest needs 2 in every ward state; exceptions: stomach with no ward: 1 | **PARTIAL** | A stomach arrow deals 110 and one-shots unwarded targets. Accept (a reward for precise aim, like the Void Lance), or lower the Longbow to 79 damage (stomach 98.75) to make it strictly two body shots. |
 | 10 | Fireball: direct hit plus splash kills unwarded; warded players need a follow-up | unwarded: 40 HP; warded: 58 HP left | **MISMATCH** |  |
 
-**Summary:** 1 of 10 targets pass unconditionally. 3 hold only at close and medium range because of the Stormcaller's range falloff: its 6-bolt body kill ends at 1905 u and its hooded 2-bolt head kill at 2716 u, both inside the 3,000 u typical sightline. Either accept this as intended long-range softening (and say so in §9.15), or change the falloff to 0.99 per 500 (6-bolt kill to 3829 u, hooded head kill to 5460 u). Other partial or failed targets: #2, #3, #6, #7, #9, #10 (see notes). These decisions are tracked in [open-decisions.md](open-decisions.md).
+**Summary:** 2 of 10 targets pass unconditionally. 3 hold only at close and medium range because of the Stormcaller's range falloff: its 2-bolt body kill ends at 2805 u and its hooded 1-bolt head kill at 13651 u, both inside the 3,000 u typical sightline. Either accept this as intended long-range softening (and say so in §9.15), or change the falloff to 0.99 per 500 (2-bolt kill to 5638 u, hooded head kill to inf u). Other partial or failed targets: #2, #6, #7, #9, #10 (see notes). These decisions are tracked in [open-decisions.md](open-decisions.md).
 
 ## 11. Assumptions (values not given in the plan)
 

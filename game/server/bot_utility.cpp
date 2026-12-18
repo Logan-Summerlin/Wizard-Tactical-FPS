@@ -167,7 +167,7 @@ bool choose_fog(const BotContext& ctx, const Thrower& t, BotThrowRequest* out) {
     if (p.team == kTeamCovenant && (goal == BotGoal::Execute || goal == BotGoal::Plant) &&
         s.phase == MatchPhase::Live && w.tick() >= ctx.plan.execute_tick &&
         w.tick() - ctx.plan.execute_tick < kExecuteWindowTicks) {
-        const BotSite* site = ctx.ann.site(ctx.plan.site);
+        const BotSite* site = ctx.ann.site(ctx.plan.play.site);
         if (!site || grim::length(site->center - p.pm.origin) > kSiteReach) return false;
         // A mapper's choke hint near the entry wins over the derived entry point.
         Vec3 at = site->warden_entry;
@@ -195,7 +195,7 @@ bool choose_summon(const BotContext& ctx, const Thrower& t, BotThrowRequest* out
     if (p.team == kTeamCovenant && (t.goal == BotGoal::Execute || t.goal == BotGoal::Plant) &&
         s.phase == MatchPhase::Live && w.tick() >= ctx.plan.execute_tick &&
         w.tick() - ctx.plan.execute_tick < kExecuteWindowTicks) {
-        const BotSite* site = ctx.ann.site(ctx.plan.site);
+        const BotSite* site = ctx.ann.site(ctx.plan.play.site);
         if (!site) return false;
         at = site->center;
     } else if (p.team == kTeamWardens && s.phase == MatchPhase::RiftPlanted && t.goal == BotGoal::Retake) {
@@ -263,7 +263,7 @@ bool choose_fire(const BotContext& ctx, const Thrower& t, BotThrowRequest* out) 
 bool holds_objective(const BotContext& ctx, const Thrower& t, Vec3 at) {
     const GameWorld& w = ctx.world;
     if (t.goal == BotGoal::Execute) {
-        const BotSite* site = ctx.ann.site(ctx.plan.site);
+        const BotSite* site = ctx.ann.site(ctx.plan.play.site);
         return site && grim::length(at - site->center) < kHoldRadius;
     }
     if (t.goal == BotGoal::Retake || t.goal == BotGoal::Seal) {

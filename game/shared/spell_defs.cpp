@@ -310,40 +310,24 @@ item dagger {
 item hex_wand {
     school          death
     move_speed      240
-    resource { type charges   charges 20   reserve 120   recharge_time 2.2 }
+    resource { type charges   charges 10   reserve 60   recharge_time 2.2 }
     primary_cast {
         delivery        hitscan
-        interval        0.15
+        interval        0.375
         automatic       false
         range           8192
-        damage          14
+        damage          28
         falloff         0.85
         falloff_range   500
         headshot_mult   4.0
         ward_pen        0.47
         penetration     1
         spread          { stand 0.45  crouch 0.35  walk 1.40  run 3.50  air 10.0 }
-        first_cast      { idle_time 0.4  spread 0.20 }
+        first_cast      { idle_time 0.65  spread 0.20 }
         on_hit          [ decal scorch  fx bolt_impact ]
         cast_fx         hex_cast
         cast_sound      { sound "spells/hex_cast"  audible 2000 }
         dlight          { color 0.55 0.85 0.35  radius 120  time 0.05 }
-        tracer          { beam hex_bolt  segments 6  noise 2 }
-    }
-    alt_cast {
-        delivery        hitscan
-        burst           3
-        burst_interval  0.06
-        interval        0.5
-        range           8192
-        damage          14
-        falloff         0.85
-        falloff_range   500
-        headshot_mult   4.0
-        ward_pen        0.47
-        penetration     1
-        spread          { stand 1.20  crouch 1.00  walk 2.00  run 4.50  air 12.0 }
-        cast_sound      { sound "spells/hex_cast"  audible 2000 }
         tracer          { beam hex_bolt  segments 6  noise 2 }
     }
 }
@@ -351,20 +335,20 @@ item hex_wand {
 item warden_wand {
     school          arcane
     move_speed      240
-    resource { type charges   charges 12   reserve 24   recharge_time 2.2 }
+    resource { type charges   charges 6   reserve 12   recharge_time 2.2 }
     primary_cast {
         delivery        hitscan
-        interval        0.17
+        interval        0.43
         automatic       false
         range           8192
-        damage          17.5
+        damage          36
         falloff         0.88
         falloff_range   500
         headshot_mult   4.0
         ward_pen        0.50
         penetration     1
         spread          { stand 0.35  crouch 0.25  walk 1.20  run 3.20  air 10.0 }
-        first_cast      { idle_time 0.4  spread 0.0 }
+        first_cast      { idle_time 0.7  spread 0.0 }
         on_hit          [ decal scorch  fx bolt_impact ]
         cast_fx         arcane_cast
         cast_sound      { sound "spells/warden_cast"  audible 1800 }
@@ -379,7 +363,7 @@ item fireball_staff {
     resource { type charges   charges 4   reserve 12   recharge_time 2.8 }
     primary_cast {
         delivery        projectile
-        interval        1.0
+        interval        0.75
         automatic       false
         charges_used    1
         speed           1650
@@ -400,47 +384,25 @@ item fireball_staff {
         decal           scorch
         dlight          { color 1.0 0.55 0.2  radius 220  time 0.0 }
     }
-    alt_cast {
-        delivery        projectile
-        charge_time     1.2
-        telegraph       true
-        charges_used    2
-        speed           1100
-        gravity         0.0
-        radius          12
-        lifetime        6.0
-        direct_damage   32.5
-        ward_pen        0.70
-        on_hit          [ status burn 3.0 ]
-        splash          { radius 220  damage 35  falloff linear  self_damage_scale 0.45  knockback 380  self_knockback 460 }
-        breaks          [ wood ]
-        cast_sound      { sound "spells/fireball_cast"  audible 3000 }
-        loop_sound      "spells/fireball_loop"
-        impact_sound    "spells/fireball_explode"
-        projectile_fx   { sprite fireball  scale 1.6  trail ember }
-        impact_fx       explosion_fire
-        decal           scorch
-        dlight          { color 1.0 0.5 0.15  radius 300  time 0.0 }
-    }
 }
 
 item stormcaller_staff {
     school          storm
     move_speed      221
-    resource { type charges   charges 30   reserve 90   recharge_time 2.5 }
+    resource { type charges   charges 10   reserve 30   recharge_time 2.5 }
     primary_cast {
         delivery        hitscan
-        interval        0.100
-        automatic       true
+        interval        0.5
+        automatic       false
         range           8192
-        damage          18
+        damage          56
         falloff         0.98
         falloff_range   500
         headshot_mult   4.0
         ward_pen        0.775
         penetration     2
         spread          { stand 0.30  crouch 0.20  walk 1.10  run 6.0  air 14.0 }
-        first_cast      { idle_time 0.4  spread 0.0 }
+        first_cast      { idle_time 0.75  spread 0.0 }
         drift           "drift/storm_arc_v1"
         on_hit          [ status shock 0.10  decal scorch  fx bolt_impact ]
         on_water        [ electrify radius 96 damage 7.5 ]

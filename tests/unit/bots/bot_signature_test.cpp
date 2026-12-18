@@ -196,7 +196,7 @@ TEST_CASE("bot signatures: a Covenant bot throws its Grave Bell onto the site as
     stest::place(*sim.w, static_cast<u32>(slot), from);
     sim.step();
     Context c;
-    c.plan.site = 'A';
+    c.plan.play.site = 'A';
     c.plan.execute_tick = sim.w->tick() + 64;
     const PlayerComponent& p = *sim.w->player(static_cast<u32>(slot));
     BotThrowRequest req;

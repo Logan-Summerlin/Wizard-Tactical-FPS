@@ -769,7 +769,7 @@ def render_price_power() -> str:
     arsenal = ttk_calc.load_arsenal(HERE / "arsenal.csv")
     rows = []
     for a in arsenal:
-        if a.category not in ("wand", "primary") or a.attack in ("splash_only", "greater_splash"):
+        if a.category not in ("wand", "primary") or a.attack == "splash_only":
             continue
         un = ttk_calc.hits_to_kill(a, "chest", "none")
         wd = ttk_calc.hits_to_kill(a, "chest", "ward")

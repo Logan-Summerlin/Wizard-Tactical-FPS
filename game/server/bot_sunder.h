@@ -3,7 +3,8 @@
 // Each tick think() turns the context (the world, the map annotations, the
 // team's plan and knowledge, the bot's sight and hearing) into a UserCmd and
 // at most one player action (a purchase). Goals are re-chosen at 10 Hz;
-// movement follows navmesh paths with a little wobble; a bot that sees nobody
+// movement follows navmesh paths with a little wobble (a Covenant bot walks
+// its group's route of the round's play: through the route's via point); a bot that sees nobody
 // turns toward what it heard; aim follows the human-like skill model of
 // defs/bots.gdf (reaction, aim error that settles to a wandering floor,
 // tracking lag, turn rate, overshoot, head chance, stopping to cast, trigger
@@ -22,7 +23,7 @@ struct CastDef;
 enum class BotGoal : u8 {
     Idle,     // warmup, freeze time, dead
     Buy,      // freeze / buy time: shopping
-    Stage,    // Covenant: wait at the approach until the execute
+    Stage,    // Covenant: wait on its group's route until the execute
     Execute,  // Covenant: move onto the target site
     Plant,    // carrier: plant at the plant spot
     Guard,    // Covenant after the plant: hold around the Rift
@@ -36,6 +37,9 @@ enum class BotGoal : u8 {
     Count,
 };
 const char* bot_goal_name(BotGoal goal);
+
+// Whether `p` carries the Rift Seed.
+bool bot_carries_seed(const GameWorld& w, const PlayerComponent& p);
 
 // The way `dir` (2D) a bot walks when a wall stands within a short step of it: along the wall
 // at the same length, instead of into it (pmove would slide, slowly, along it; a bot pressed into
@@ -66,6 +70,8 @@ private:
     // Goal selection (10 Hz) and the goal's position.
     void decide(const BotContext& ctx, const PlayerComponent& p, u32 slot);
     void decide_covenant(const BotContext& ctx, const PlayerComponent& p, u32 slot);
+    void decide_approach(const BotContext& ctx, const PlayerComponent& p, u32 slot, const BotSite& target);
+    void walk_route(const BotRoute& route, Vec3 feet, bool beyond_via);
     void decide_wardens(const BotContext& ctx, const PlayerComponent& p, u32 slot);
     void decide_retake(const BotContext& ctx, const PlayerComponent& p, u32 slot);
     bool retake_grouped(const BotContext& ctx, const PlayerComponent& p, Vec3 rift) const;
@@ -77,6 +83,8 @@ private:
     void buy(const BotContext& ctx, const PlayerComponent& p, u32 slot, BotOutput* out);
     void move(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
     void follow_path(const BotContext& ctx, const PlayerComponent& p, Vec3* move_dir);
+    Vec3 path_target(u32 tick, Vec3 feet);
+    void start_detour(const GameWorld& w, const PlayerComponent& p, EntityHandle blocker);
     Vec3 wobble(u32 tick, Vec3 dir);
     void avoid_characters(const GameWorld& w, const PlayerComponent& p, Vec3* dir);
     void track_stuck(const GameWorld& w, const PlayerComponent& p, bool wants_move, BotOutput* out);
@@ -92,7 +100,7 @@ private:
     bool face_alert(const BotContext& ctx, const PlayerComponent& p);
     Vec3 pre_aim(const GameWorld& w, Vec3 feet, Vec3 at);
     void aim(const BotContext& ctx, f32 dt, f32 sway);
-    bool trigger_ready(const BotSkill& skill, const CastDef& def, u32 tick, f32 distance);
+    bool trigger_ready(const BotSkill& skill, const CastDef& def, const PlayerComponent& p, u32 tick);
     void cast(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
     void select_item(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
     void channel(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
@@ -111,6 +119,8 @@ private:
     // Goal.
     BotGoal goal_ = BotGoal::Idle;
     Vec3 goal_pos_;
+    Vec3 walk_to_;          // where the path leads now: goal_pos_, or the via point of the bot's route first
+    bool on_route_ = true;  // Covenant: still short of its route's via point (false once passed, or off the route)
     u32 next_decide_tick_ = 0;
     u8 hold_slot_ = 0;  // which plan position (rotates for variety)
 
@@ -121,6 +131,9 @@ private:
     Vec3 path_goal_;
     u32 path_tick_ = 0;
     bool have_path_ = false;
+    Vec3 detour_;           // a character blocks the path: walk here first (bot_find_detour) ...
+    Vec3 detour_goal_;      // ... while walk_to_ stays here ...
+    u32 detour_until_ = 0;  // ... and until this tick (0: no detour)
 
     // Stuck tracking.
     Vec3 window_pos_;
@@ -162,16 +175,13 @@ private:
     Vec3 pre_aim_;      // face_alert: where the heard enemy would come into view ...
     Vec3 pre_aim_for_;  // ... for an enemy here
     u32 pre_aim_tick_ = 0;
-    f32 sway_yaw_ = 0.0f;        // degrees of wander applied to the view last tick
-    u32 next_press_tick_ = 0;    // a non-automatic item is pressed again from here
-    u32 burst_end_tick_ = 0;     // an automatic item's burst ends here ...
-    u32 burst_pause_until_ = 0;  // ... and the next starts after this
-    f32 err_yaw_ = 0.0f;         // aim error (degrees), settles over time
+    f32 sway_yaw_ = 0.0f;      // degrees of wander applied to the view last tick
+    u32 next_press_tick_ = 0;  // the trigger is pressed again from here
+    f32 err_yaw_ = 0.0f;       // aim error (degrees), settles over time
     f32 err_pitch_ = 0.0f;
     bool aim_head_ = false;
     bool stop_to_cast_ = false;
     bool attack_held_ = false;
-    u32 attack_start_tick_ = 0;
     u32 strafe_until_ = 0;
     i8 strafe_dir_ = 1;
     i8 strafe_amount_ = 127;  // side move of this strafe (some strafes stand still)

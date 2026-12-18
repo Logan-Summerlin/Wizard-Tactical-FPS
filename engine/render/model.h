@@ -142,8 +142,13 @@ u32 model_select_lod(const Model& model, f32 screen_fraction, f32 bias);
 // light, times the colour's luminance; the strongest win (ties: lower
 // index). Writes indices into `out` sorted by decreasing strength and
 // returns how many.
+// `reaches` (optional): whether nothing solid lies between a light at `from`
+// and the point `to`. With it a light counts only when it reaches the point
+// of the bounds closest to it or their centre (the viewmodel: the eye), so a
+// light behind a wall does not light the model. A light that does not reach
+// its own position (inside something solid) is not tested.
 u32 model_pick_dlights(const DynamicLight* lights, u32 count, const Bounds& bounds, u32 max_lights, bool viewmodel,
-                       Vec3 eye, u32* out);
+                       Vec3 eye, u32* out, bool (*reaches)(Vec3 from, Vec3 to) = nullptr);
 
 // First-person helper: maps a world-space point of the viewmodel (e.g. the
 // staff tip attachment, placed with the viewmodel's transform at the eye) to

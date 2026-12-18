@@ -2,7 +2,10 @@
 // (see bot_director.h, docs/design/bots.md 3-4).
 #include "game/server/bot_director.h"
 
+#include <utility>
+
 #include "engine/core/log.h"
+#include "game/server/bot_plays.h"
 #include "game/server/sv_spell.h"
 #include "game/shared/effect_events.h"
 #include "game/shared/spell_defs.h"
@@ -23,6 +26,10 @@ constexpr f32 kHearError = 0.15f;        // a heard position is off by up to thi
 constexpr f32 kRotateRadius = 1000.0f;   // enemies this close to a site make Wardens rotate
 constexpr u32 kRotateMemory = 64 * 4;    // ... when seen within 4 s
 constexpr f32 kRegroupSeconds = 4.0f;    // the Covenant executes this long after it can have staged at the earliest
+constexpr f32 kExecuteFrom = 12.0f;      // a staged execute starts this long into the round ...
+constexpr f32 kExecuteTo = 26.0f;        // ... at the latest
+constexpr f32 kLateFrom = 0.26f;         // a late one, as a share of the round time (30-42 s of 115 s)
+constexpr f32 kLateTo = 0.37f;
 
 Vec3 view_dir(const PlayerComponent& p) {
     const Angles a = usercmd_angles(p.last_cmd);
@@ -123,6 +130,7 @@ void BotDirector::on_map_loaded(const GameWorld& world, const BotDefs& defs) {
     for (BotSight& s : sight_) s = BotSight{};
     for (BotYield& y : yield_) y = BotYield{};
     planned_round_ = 0xFFFF;
+    have_last_play_ = false;
     still_reported_round_ = 0xFFFF;
     reported_round_end_ = 0xFFFF;
     last_motion_tick_ = world.tick();
@@ -164,32 +172,58 @@ void BotDirector::make_plans(const GameWorld& w) {
         know_[team] = TeamKnowledge{};
     }
     const TeamPlan& c = plans_[kTeamCovenant];
-    grim::log_info("bots: round %u: covenant %s, site %c, %s; wardens %s", s.round_number, bot_economy_name(c.economy),
-                   c.site, c.style == BotStyle::Rush ? "rush" : "default",
+    char play[96];
+    bot_describe_play(c.play, play, sizeof(play));
+    grim::log_info("bots: round %u: covenant %s, %s; wardens %s", s.round_number, bot_economy_name(c.economy), play,
                    bot_economy_name(plans_[kTeamWardens].economy));
 }
 
-// Covenant: a site (the shorter walk is a little likelier), rush or default,
-// and when the default executes (15-35 s into the round).
+// Covenant: the round's play (bot_plays.h: site, formation, routes, tempo), who is in the second
+// group, and when a staged play executes.
 void BotDirector::plan_covenant(const GameWorld& w, TeamPlan& p) {
+    if (!ann_.ready()) return;
     grim::Rng rng = round_rng(w, kTeamCovenant);
-    if (ann_.ready()) {
-        const f32 a = ann_.site_at(0).path_from_spawn[kTeamCovenant];
-        const f32 b = ann_.site_at(1).path_from_spawn[kTeamCovenant];
-        const f32 bias = (a > 0.0f && b > 0.0f) ? (a < b ? 0.55f : 0.45f) : 0.5f;
-        p.site = rng.next_f32() < bias ? ann_.site_at(0).letter : ann_.site_at(1).letter;
+    u32 bots = 0;
+    for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
+        const PlayerComponent* pl = w.player(slot);
+        if (pl && pl->team == kTeamCovenant && active_[slot]) ++bots;
     }
-    p.style = (p.economy == BotEconomy::Eco || rng.next_f32() < 0.25f) ? BotStyle::Rush : BotStyle::Default;
-    // A site closer than the staging distance leaves no room to stage: rush it.
-    const BotSite* target = ann_.site(p.site);
-    const f32 walk = target ? target->path_from_spawn[kTeamCovenant] : 0.0f;
-    if (walk > 0.0f && walk < kStageBack * 1.5f) p.style = BotStyle::Rush;
-    const SunderState& s = w.sunder();
-    const u32 live_start = s.phase_end_tick;  // the freeze time ends here
-    // Not before the team can have reached the staging point (a timed gate on the way holds it).
-    const f32 after = rng.range_f32(12.0f, 26.0f);
-    const f32 staged = target ? target->stage_seconds + kRegroupSeconds : 0.0f;
-    p.execute_tick = live_start + seconds_to_ticks(grim::max(after, staged));
+    p.play = bot_choose_play(ann_, p.economy, bots, have_last_play_ ? &last_play_ : nullptr, &rng);
+    last_play_ = p.play;
+    have_last_play_ = true;
+    assign_groups(w, p, &rng);
+    // Not before every group can have reached its staging point (a timed gate on the way holds it).
+    const f32 r = rng.next_f32();
+    const f32 round = w.rules().sunder.round_time;
+    const f32 after = p.play.tempo == BotTempo::Late ? round * grim::lerp(kLateFrom, kLateTo, r)
+                                                     : grim::lerp(kExecuteFrom, kExecuteTo, r);
+    f32 staged = 0.0f;
+    for (const BotApproach& approach : p.play.approach) {
+        const BotSite* site = ann_.site(approach.site);
+        if (site) staged = grim::max(staged, site->route[approach.route].stage_seconds);
+    }
+    const u32 live_start = w.sunder().phase_end_tick;  // the freeze time ends here
+    p.execute_tick = live_start + seconds_to_ticks(grim::max(after, staged + kRegroupSeconds));
+}
+
+// The second group of the play: bots drawn at random, never the seed's carrier (it plants with the
+// main group).
+void BotDirector::assign_groups(const GameWorld& w, TeamPlan& p, grim::Rng* rng) const {
+    u8 pool[kMaxPlayers];
+    u32 n = 0;
+    u32 bots = 0;
+    for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
+        const PlayerComponent* pl = w.player(slot);
+        if (!pl || pl->team != kTeamCovenant || !active_[slot]) continue;
+        ++bots;
+        if (!bot_carries_seed(w, *pl)) pool[n++] = static_cast<u8>(slot);
+    }
+    const u32 second = grim::min(bot_second_group_size(p.play.formation, bots), n);
+    for (u32 i = 0; i < second; ++i) {
+        const u32 pick = i + rng->next_below(n - i);
+        std::swap(pool[i], pool[pick]);
+        p.group[pool[i]] = 1;
+    }
 }
 
 // Wardens 2-1-2: two per site and a rotator in the middle (a human counts as

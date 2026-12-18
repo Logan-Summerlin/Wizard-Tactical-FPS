@@ -40,6 +40,7 @@ public:
 private:
     void make_plans(const GameWorld& w);
     void plan_covenant(const GameWorld& w, TeamPlan& p);
+    void assign_groups(const GameWorld& w, TeamPlan& p, grim::Rng* rng) const;
     void plan_wardens(const GameWorld& w, TeamPlan& p);
     void update_sight(const GameWorld& w, u32 slot);
     void hear(const GameWorld& w);
@@ -57,6 +58,8 @@ private:
     SunderBot bots_[kMaxPlayers];
     bool active_[kMaxPlayers] = {};
     u16 planned_round_ = 0xFFFF;
+    BotPlay last_play_;  // the Covenant's play of the round before (not played twice in a row)
+    bool have_last_play_ = false;
     // Headless-match checks (bots.md 8): motion, economy, round winners.
     Vec3 sample_pos_[kMaxPlayers];
     u32 last_motion_tick_ = 0;

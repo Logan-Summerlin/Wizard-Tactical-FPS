@@ -41,8 +41,9 @@ grim::Cvar cl_righthand("cl_righthand", "1", grim::CVAR_ARCHIVE, "1 right-handed
 grim::Cvar cl_bob("cl_bob", "0.6", grim::CVAR_ARCHIVE, "Viewmodel bob while running (0 = off)", 0.0f, 2.0f);
 grim::Cvar cl_drawothers("cl_drawothers", "1", grim::CVAR_CHEAT, "Draws other characters (developer)", 0.0f, 1.0f);
 
-// Character models by team (MVP_PLAN 4.6: team first): the blockout for no team, the hooded
-// Covenant, the helmed Wardens. All share the blockout's skeleton, animations and hit boxes.
+// Character models by team (MVP_PLAN 4.6: team first): the blockout for no team, the hooded and
+// cloaked Covenant, the Wardens in a pointed hat and a mantle (both robed mages). All share the
+// blockout's skeleton, animations and hit boxes.
 constexpr const char* kCharacterModels[kTeamCount] = {"characters/blockout", "characters/covenant",
                                                       "characters/warden"};
 constexpr const char* kFallbackViewmodel = "viewmodels/v_staff";
@@ -196,6 +197,14 @@ Vec3 unpack_rgb8(i32 rgb) {
                 static_cast<f32>(v & 0xFFu) / 255.0f);
 }
 
+// Where a cast's flash light stands: `ahead` units from `from` along `dir`, but 4 units short of
+// a wall in between, so the flash of a caster who faces a wall stays on the caster's side of it.
+Vec3 flash_origin(Vec3 from, Vec3 dir, f32 ahead) {
+    const grim::SceneTrace tr = grim::render_scene_trace(from, from + dir * ahead);
+    if (!tr.hit) return from + dir * ahead;
+    return from + dir * grim::max(ahead * tr.fraction - 4.0f, 0.0f);
+}
+
 void flash_light(Vec3 origin, i32 rgb, f32 radius) {
     if (!(radius > 0.0f) || rgb == 0) return;
     grim::DynamicLight l;
@@ -243,7 +252,7 @@ void spell_event(const ClientFrame& f, const GameEvent& e) {
     switch (kind) {
         case kSpellEvCast:
             spawn_fx(f, e.id, e.position, e.normal, e.normal, 1.0f, owner);
-            flash_light(e.position + e.normal * 24.0f, e.iparam, e.fparam);
+            flash_light(flash_origin(e.position, e.normal, 24.0f), e.iparam, e.fparam);
             if (is_own(f, e.entity) && f.first_person) viewmodel_play("cast");
             break;
         case kSpellEvTracer: {

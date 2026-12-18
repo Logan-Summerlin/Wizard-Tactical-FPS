@@ -123,6 +123,8 @@ face edge is seamless with its neighbour under the convention above.
 |---|---|---|
 | `blockout.png` | 256×256 RGB | character albedo atlas: head (face at u = 0.5), torso, arm, leg, hand, foot, neck, caps, tabard, pauldron, belt, plus a painted legend |
 | `blockout_mp.png` | 256×256 RGBA | multipurpose map (PROJECT_PLAN §6.5): **R** specular/reflection mask (pauldrons, buckle, strap), **G** self-illumination (chest rune gem), **B** team change-colour mask (tabard panel and pauldron band), **A** detail-texture mask (cloth/leather 1.0, metal 0.6, skin 0.35) |
+| `covenant.png`, `warden.png` | 256×256 RGB | faction mage atlases, one layout (`MAGE` in `assets/layout.py`): head, robe above the waist (torso), robe below it (skirt, front at u = 0.25), sleeve, cloak outside and lining, headgear (hood, or hat crown), mantle, hat brim, belt, hand, foot, neck, dark insides (shadow), caps. The Covenant's cloth is ash brown with dark piping, the Wardens' is grey-blue with brass piping |
+| `covenant_mp.png`, `warden_mp.png` | 256×256 RGBA | their multipurpose maps. **B** team mask (about a quarter of each atlas): the stripe down the front of the robe, the hem band, the cuffs, the cloak's border, sigil and lining, the whole hood (Covenant), the hat, the underside of its brim and the mantle (Wardens). **G**: the amulet gem. **R**: amulet setting, belt buckle, hat band buckle, mantle clasp |
 | `v_staff.png` | 256×256 RGB | viewmodel atlas: sleeve, gloved hand, fingers, leather grip, staff wood, metal, glowing violet crystal |
 | `props.png` | 128×128 RGB | crate face, crate top, torch wood, torch iron, pitch-soaked torch head |
 
@@ -290,6 +292,39 @@ vertex.
   ×2 → leg; tight AABBs of the LOD0 vertices weighted ≥ 0.5 to each bone, so
   neighbouring boxes meet at the blend rings.
 
+### `characters/covenant.gltf`, `characters/warden.gltf` — the faction mages (temporary art, MVP M7)
+
+Robed mages on the blockout's rig: the same 20 joints, animations,
+attachments, events and hit boxes (the `.gqc` files differ from
+`blockout.gqc` only in the model name and source). Hit boxes are the bare
+blockout's, so cloth and headgear are not targets. Each has its own material
+and atlas (`models/covenant`, `models/warden`); `blockout.png` is not used.
+
+| Model | `Body_LOD0` | `Body_LOD1` | `Body_LOD2` | Outfit |
+|---|---|---|---|---|
+| `covenant` (Ashen Covenant, attackers) | 2666 tris | 1544 | 630 | deep pointed hood with a cowl over the shoulders, all in the team colour; cloak down the back to the ankles |
+| `warden` (Lantern Wardens, defenders) | 2302 tris | 1324 | 590 | pointed hat with a wide brim and a shoulder mantle, both in the team colour; cape to the knees that ends in a point |
+
+* Shared (`build_mage_mesh`): the blockout's torso, neck, head, hands and
+  feet; a floor-length robe (a skirt from the waist to 3 in above the floor)
+  with a belt; wide sleeves that open into a bell at the wrist. **The legs
+  are not in the mesh**: only the boots show under the hem.
+* Cloth is skinned to the existing joints, two per vertex
+  (`_hang_weights`): below the hips a vertex follows the pelvis and the foot
+  of its own side, with the foot's share growing toward the hem; the hem
+  itself follows only the feet (blended from one foot to the other across
+  the middle 8 in), so it strides with the legs and stays above the floor.
+  A cloak follows the chest and spine on the back and hangs like the skirt
+  below the hips, so the two never cross. Hood and hat follow the head;
+  cowl and mantle follow the chest.
+* Hood and cloak are open sheets with a second, inward-facing side (models
+  are drawn with back-face culling): the hood's inside is dark, the cloak's
+  lining is the team colour.
+* Known limits of cloth without cloth bones: in `death` the corpse lies on
+  its cloak, which ends up under the floor (up to 5 in); in `crouch_idle`
+  the robe bunches at the knees; in `cast` the raised sleeve passes through
+  the cowl or mantle at the shoulder.
+
 ### `viewmodels/v_staff.gltf` — first-person staff (2828 tris)
 
 * Joints: `root` (0, 0, 0) → `arm_r` (elbow, −7.7, −11.4, −0.4 in) → `hand_r`
@@ -366,7 +401,10 @@ loop seams, silent one-shot tails, loudness × volume vs target,
 accessor bounds, normals, UV range, node hierarchy), skins (inverse binds,
 joint indices < joint count, weights sum to 1, ≤ 2 influences), triangle
 budgets, animations (LINEAR, 30 fps, durations, unit quaternions, valid
-targets), `.gqc` references (meshes, animations, bones, event frames); total
+targets), `.gqc` references (meshes, animations, bones, event frames); the
+faction mages (skeleton, animation keys and `.gqc` entries equal to the
+blockout's, at most twice its triangles per LOD, no vertex below the floor in
+any animation but `death`, team mask over at least 15% of the atlas); total
 size < 15 MB.
 
 ## Package layout
@@ -379,12 +417,12 @@ assets/noise.py        tileable noise: spectral, value/fBm, cellular, warps, 3D 
 assets/textures.py     world, gray-box, tool, detail textures; preview sheet
 assets/sky.py          dusk cubemap, face convention, GL recipe
 assets/layout.py       UV atlas rects shared by models and model textures
-assets/modeltex.py     blockout / blockout_mp / v_staff / props atlases
+assets/modeltex.py     blockout, faction mage, v_staff and props atlases
 assets/sprites.py      sprites + sprites.gdf
 assets/dsp.py          filters, envelopes, loudness, WAV I/O
 assets/sounds.py       sound designs + sounds.gdf
 assets/quat.py         quaternion helpers
-assets/mesh.py         tubes/boxes with UVs, skin weights, auto-smooth normals
+assets/mesh.py         tubes, boxes and cloth sheets with UVs, skin weights, auto-smooth normals
 assets/gltf.py         glTF 2.0 writer
 assets/models.py       skeletons, IK, animations, meshes, .gqc writer
 assets/gdf.py          minimal GDF reader (validator only)

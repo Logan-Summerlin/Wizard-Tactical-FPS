@@ -79,12 +79,9 @@ inline std::string find_compiled_map(const char* map) {
     return std::string();
 }
 
-inline std::vector<u8> build_map_bytes(bool dummy, const std::string& extra_entities) {
-    MapBuilder b;
-    b.room(Vec3(-2048, -1024, 0), Vec3(2048, 1024, 384));
-    b.world_box(Vec3(kPartitionX - 32, -1024, 0), Vec3(kPartitionX + 32, -kDoorHalf, 384));
-    b.world_box(Vec3(kPartitionX - 32, kDoorHalf, 0), Vec3(kPartitionX + 32, 1024, 384));
-    b.world_box(Vec3(-kWallHalf, -256, 0), Vec3(kWallHalf, 256, 384));
+// What every bots test map has: a buy zone at each end of the room, the two Nexus volumes and five
+// spawns a side.
+inline void add_sunder_entities(MapBuilder& b) {
     const u32 cov_zone = b.model_box(Vec3(-2048, -1024, 0), Vec3(-1500, 1024, 128), grim::gbsp::kContentsBuyZone);
     const u32 war_zone = b.model_box(Vec3(1500, -1024, 0), Vec3(2048, 1024, 128), grim::gbsp::kContentsBuyZone);
     const Vec3 h(kNexusHalf, kNexusHalf, 0.0f);
@@ -102,18 +99,10 @@ inline std::vector<u8> build_map_bytes(bool dummy, const std::string& extra_enti
         b.entity(kv("classname", "info_player_warden") + kv("origin", MapBuilder::vec(Vec3(1800, y, 40))) +
                  kv("angle", "180"));
     }
-    if (dummy) {
-        b.entity(kv("classname", "info_target_dummy") + kv("origin", MapBuilder::vec(kDummy)) + kv("angle", "180") +
-                 kv("health", "100000"));
-    }
-    b.ents += extra_entities;
-    return b.build("bots_test", 0xB075);
 }
 
-// The map with a navmesh lump baked for the shipped manifest's agent;
-// `extra_entities`: more entity text (info_nav_hint points).
-inline std::vector<u8> build_map(bool dummy = true, const std::string& extra_entities = std::string()) {
-    const std::vector<u8> bytes = build_map_bytes(dummy, extra_entities);
+// `bytes` with a navmesh lump baked for the shipped manifest's agent.
+inline std::vector<u8> with_navmesh(const std::vector<u8>& bytes) {
     grim::BspMap map;
     REQUIRE(map.load(grim::Span<const u8>(bytes.data(), bytes.size()), grim::MemTag::Tools).ok());
     grimc::NavBakeOptions o;
@@ -124,6 +113,41 @@ inline std::vector<u8> build_map(bool dummy = true, const std::string& extra_ent
     const grimc::NavBakeResult r = grimc::bake_navmesh(map, o);
     REQUIRE(!r.lump.empty());
     return grimc::gbsp_with_lump(bytes, grim::gbsp::kLumpNavMesh, r.lump);
+}
+
+inline std::vector<u8> build_map_bytes(bool dummy, const std::string& extra_entities) {
+    MapBuilder b;
+    b.room(Vec3(-2048, -1024, 0), Vec3(2048, 1024, 384));
+    b.world_box(Vec3(kPartitionX - 32, -1024, 0), Vec3(kPartitionX + 32, -kDoorHalf, 384));
+    b.world_box(Vec3(kPartitionX - 32, kDoorHalf, 0), Vec3(kPartitionX + 32, 1024, 384));
+    b.world_box(Vec3(-kWallHalf, -256, 0), Vec3(kWallHalf, 256, 384));
+    add_sunder_entities(b);
+    const auto kv = MapBuilder::kv;
+    if (dummy) {
+        b.entity(kv("classname", "info_target_dummy") + kv("origin", MapBuilder::vec(kDummy)) + kv("angle", "180") +
+                 kv("health", "100000"));
+    }
+    b.ents += extra_entities;
+    return b.build("bots_test", 0xB075);
+}
+
+// The map with a navmesh lump; `extra_entities`: more entity text (info_nav_hint points).
+inline std::vector<u8> build_map(bool dummy = true, const std::string& extra_entities = std::string()) {
+    return with_navmesh(build_map_bytes(dummy, extra_entities));
+}
+
+// A map of two lanes: no spawn door and no middle wall, but a long wall along the middle of the
+// room (x -1200..600, 128 thick). The Covenant reaches each site north or south of it: two
+// routes a site (game/server/bot_routes.h).
+inline constexpr f32 kLaneWallHalf = 64.0f;
+inline constexpr f32 kLaneWallEnd = 600.0f;
+
+inline std::vector<u8> lanes_map() {
+    MapBuilder b;
+    b.room(Vec3(-2048, -1024, 0), Vec3(2048, 1024, 384));
+    b.world_box(Vec3(kPartitionX, -kLaneWallHalf, 0), Vec3(kLaneWallEnd, kLaneWallHalf, 384));
+    add_sunder_entities(b);
+    return with_navmesh(b.build("bots_lanes_test", 0x1A9E5));
 }
 
 inline constexpr f32 kGateDelay = 5.0f;
@@ -137,25 +161,10 @@ inline std::vector<u8> gated_map() {
     b.world_box(Vec3(kPartitionX - 32, -1024, 0), Vec3(kPartitionX + 32, -kDoorHalf, 384));
     b.world_box(Vec3(kPartitionX - 32, kDoorHalf, 0), Vec3(kPartitionX + 32, 1024, 384));
     const u32 gate = b.model_box(Vec3(kPartitionX - 8, -kDoorHalf, 0), Vec3(kPartitionX + 8, kDoorHalf, 160));
-    const u32 cov_zone = b.model_box(Vec3(-2048, -1024, 0), Vec3(-1500, 1024, 128), grim::gbsp::kContentsBuyZone);
-    const u32 war_zone = b.model_box(Vec3(1500, -1024, 0), Vec3(2048, 1024, 128), grim::gbsp::kContentsBuyZone);
-    const Vec3 h(kNexusHalf, kNexusHalf, 0.0f);
-    const u32 nexus_a = b.model_box(kNexusA - h, kNexusA + h + Vec3(0, 0, 128), grim::gbsp::kContentsNexus);
-    const u32 nexus_b = b.model_box(kNexusB - h, kNexusB + h + Vec3(0, 0, 128), grim::gbsp::kContentsNexus);
     const auto kv = MapBuilder::kv;
     b.entity(kv("classname", "func_portcullis") + kv("model", "*" + std::to_string(gate)) + kv("open_delay", "5") +
              kv("speed", "144") + kv("lip", "8"));
-    b.entity(kv("classname", "func_buyzone") + kv("model", "*" + std::to_string(cov_zone)) + kv("team", "1"));
-    b.entity(kv("classname", "func_buyzone") + kv("model", "*" + std::to_string(war_zone)) + kv("team", "2"));
-    b.entity(kv("classname", "func_nexus") + kv("model", "*" + std::to_string(nexus_a)) + kv("site", "A"));
-    b.entity(kv("classname", "func_nexus") + kv("model", "*" + std::to_string(nexus_b)) + kv("site", "B"));
-    for (int i = 0; i < 5; ++i) {
-        const f32 y = -400.0f + 200.0f * static_cast<f32>(i);
-        b.entity(kv("classname", "info_player_covenant") + kv("origin", MapBuilder::vec(Vec3(-1800, y, 40))) +
-                 kv("angle", "0"));
-        b.entity(kv("classname", "info_player_warden") + kv("origin", MapBuilder::vec(Vec3(1800, y, 40))) +
-                 kv("angle", "180"));
-    }
+    add_sunder_entities(b);
     // Hints: a plant spot per site, holds, a Covenant post-plant spot, retakes, a choke, a sniper spot.
     const auto hint = [&](int kind, int team, Vec3 at) {
         b.entity(kv("classname", "info_nav_hint") + kv("origin", MapBuilder::vec(at)) +
@@ -170,17 +179,7 @@ inline std::vector<u8> gated_map() {
     }
     hint(2, 0, Vec3(kPartitionX + 100, 0, 8));
     hint(1, 0, Vec3(-1700, 800, 8));
-    const std::vector<u8> bytes = b.build("map_rules_test", 0x3A95);
-    grim::BspMap map;
-    REQUIRE(map.load(grim::Span<const u8>(bytes.data(), bytes.size()), grim::MemTag::Tools).ok());
-    grimc::NavBakeOptions o;
-    o.agent.enabled = true;
-    o.agent.agent_radius = 24;
-    o.spawn_classes = {"info_player_covenant", "info_player_warden"};
-    o.blocker_classes = {"func_wall"};
-    const grimc::NavBakeResult r = grimc::bake_navmesh(map, o);
-    REQUIRE(!r.lump.empty());
-    return grimc::gbsp_with_lump(bytes, grim::gbsp::kLumpNavMesh, r.lump);
+    return with_navmesh(b.build("map_rules_test", 0x3A95));
 }
 
 inline game::SunderRules short_rules() {

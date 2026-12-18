@@ -19,3 +19,9 @@ Appended by `tools/ci/render_check.py --update --reason ...`; newest last. See R
 - Reason: MVP M7: new references for the shipped map ashford_keep (spawn banners, both sites, the timed portcullis) and the faction models
 - Renderer: GL | llvmpipe (LLVM 20.1.2, 256 bits) | 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5
 - Cases: ship_keep_spawn, ship_keep_hall, ship_keep_court, ship_keep_gate, mv_factions
+
+## 2026-12-18: profile llvmpipe, 1 case(s)
+
+- Reason: Playtest 2026-12-17: the faction models wear mage outfits (Covenant: hooded robe and long cloak; Wardens: pointed hat, mantle and cape)
+- Renderer: GL | llvmpipe (LLVM 20.1.2, 256 bits) | 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5
+- Cases: mv_factions

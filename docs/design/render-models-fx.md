@@ -110,7 +110,9 @@ The skin matrices (`compute_skin_matrices`, 3x4, up to 48 bones) are copied.
   for the viewmodel): `ambient + directed * wrap(N.L)` with wrap = max((N.L + 0.5) / 1.5, 0), plus the N strongest
   dynamic lights (`model_pick_dlights`: attenuation at the closest point of the world bounds × luminance;
   `kDLightNoModels` skipped; the viewmodel only takes `kDLightViewmodel` lights or lights whose radius reaches
-  the eye). Per-vertex variant on Classic/Low, per-pixel on Medium/High, Blinn specular (mask R) on High.
+  the eye; a light counts only when `render_scene_visible` gives it a clear line to the closest point of the
+  bounds or their centre, for the viewmodel to the eye, so a flash behind a wall lights no model on the near
+  side). Per-vertex variant on Classic/Low, per-pixel on Medium/High, Blinn specular (mask R) on High.
   `MODEL_FULLBRIGHT` ignores lighting.
 * Programs: `model_skin_vl/pl` (GPU skinning, 2 bones per vertex), `model_inst_vl/pl` (instanced props). Up to 8
   dynamic lights per draw.
@@ -156,7 +158,9 @@ trace through the bound collision world (stopping 4 units short); the visibility
 fades toward the trace result over 0.1 s. At most 128 traces per frame (round robin), 1024 cached ids, entries
 dropped after 2 s unseen. Size: `screen_size` (constant pixels at 720p) or `size` world units with a `min_pixels`
 floor (readability: a projectile core stays ≥ 2 px at 3000 units at 720p; the kits use 3–4 px).
-`fade_distance` fades env_glow halos with distance. `GLOW_NO_OCCLUSION`, `GLOW_VIEWMODEL`.
+`fade_distance` fades env_glow halos with distance. `GLOW_NO_OCCLUSION`, `GLOW_VIEWMODEL`. A glow is drawn
+without a depth test, so one with `occlusion false` shows through walls: no effect of `fx.gdf` sets it (the
+cast flares did until the playtest of 2026-12-17; a viewmodel-layer glow is never occluded either way).
 
 Map `env_glow` entities are the game's job: read them from the entity list and call `glow_add` each frame
 (modelview does this, see `apps/modelview/mv_scene.cpp`).

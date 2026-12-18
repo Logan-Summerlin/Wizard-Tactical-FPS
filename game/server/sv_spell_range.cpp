@@ -10,7 +10,7 @@ namespace game {
 
 namespace {
 
-constexpr u32 kTapGapTicks = 29;  // 0.45 s between taps: first-cast accuracy (0.4 s idle)
+constexpr u32 kTapGapTicks = 51;  // 0.8 s between taps: first-cast accuracy (0.75 s idle)
 constexpr u32 kMaxTapsPerTrial = 12;
 constexpr u32 kMaxFireballsPerTrial = 4;
 constexpr u32 kRespawnWaitTicks = 64 * 30;
@@ -224,13 +224,15 @@ public:
         rep_.mismatches += row->ok ? 0u : 1u;
     }
 
-    void storm_spray(u32 dummy) {
+    // Taps as fast as the item refires (one press per cast: no item is automatic), pulling down
+    // against the Arcane Drift: the time from the first to the killing bolt.
+    void storm_rapid(u32 dummy) {
         const ItemSpellDef* d = held_def();
         if (!d || !fresh(dummy)) return;
         RangeRow* row = new_row("stormcaller_staff", dummy);
         if (!row) return;
         row->group = kHitChest;
-        row->spray = true;
+        row->rapid = true;
         refill();
         idle(kTapGapTicks);
         const DummyComponent* dc = w_.dummies().get(dummy);
@@ -240,7 +242,7 @@ public:
         const u32 iv = spell_seconds_to_subticks(c.interval);
         u32 first_cast_time = 0, kill_cast_time = 0;
         bool first = true;
-        for (u32 t = 0; t < 64 * 3; ++t) {
+        for (u32 t = 0; t < 64 * 6; ++t) {
             Vec3 point;
             if (!box_center(dummy, kBoxChest, &point)) break;
             Angles view = aim_at(point);
@@ -249,9 +251,11 @@ public:
             view.pitch += s.drift_pitch;
             view.yaw += s.drift_yaw;
             const u32 seq = s.cast_seq;
+            // A fresh press in the tick the refire time falls in; released on every other tick.
+            const bool press = s.next_cast_tick < (w_.tick() + 1) * kSubTicks;
             Hit hit;
             Vec3 impact = point;
-            step(make(view, kButtonCast), target, &hit, &impact);
+            step(make(view, press ? kButtonCast : 0), target, &hit, &impact);
             const PlayerSpellState& after = me().spell;
             if (after.cast_seq != seq) {
                 ++row->casts;
@@ -322,7 +326,7 @@ public:
                 ++waited;
             }
             idle(4);
-            // Respect the 1.0 s interval before the next cast.
+            // Wait out the refire interval before the next cast.
             for (u32 i = waited + 5; i < 70; ++i) step(make(view, 0), target, &hit, &impact);
             if (cast == 0) first_center_ = explosion_center_;
             if (hit.health > 0.0f || hit.killed) {
@@ -465,7 +469,7 @@ u32 spike_d_range_run(GameWorld& world, std::string_view what, RangeReport* repo
         for (u32 k = 0; k < n; ++k) {
             const DummyComponent* d = world.dummies().get(dummies[k]);
             if (d && d->max_ward <= 0.0f) {
-                hs.storm_spray(dummies[k]);
+                hs.storm_rapid(dummies[k]);
                 break;
             }
         }
@@ -493,7 +497,7 @@ void spike_d_range_print(const RangeReport& rep) {
                    "casts", "hits", "model", "1st hp", "model hp", "ttk s", "result");
     for (u32 i = 0; i < rep.rows; ++i) {
         const RangeRow& r = rep.row[i];
-        const char* aim = r.spray ? "spray" : (r.splash_only ? "splash" : hit_group_name(r.group));
+        const char* aim = r.rapid ? "rapid" : (r.splash_only ? "splash" : hit_group_name(r.group));
         grim::log_info("  %-18s %6u %-9s %-7s %8.0f %5u %5u %6u %9.2f %9.2f %8.3f  %s%s", r.item.c_str(), r.dummy,
                        kWard[r.ward < 3 ? r.ward : 0], aim, static_cast<double>(r.distance), r.casts, r.hits,
                        r.expected_hits, static_cast<double>(r.first_health),

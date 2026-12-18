@@ -117,7 +117,7 @@ bool warden_barrier(const BotContext& ctx, const PlayerComponent& p, const Signa
             if (i < n) {
                 c = ctx.ann.choke(i).pos;
             } else {
-                const Vec3 out = site.stage - site.center;
+                const Vec3 out = site.route[0].stage - site.center;
                 const f32 len = grim::length(out);
                 c = site.center + (len > 1.0f ? out * (grim::min(kApproachBack, len) / len) : Vec3());
                 if (!w.nav().find_nearest(c, &c)) continue;

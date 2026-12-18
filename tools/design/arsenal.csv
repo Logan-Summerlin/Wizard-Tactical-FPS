@@ -35,20 +35,19 @@ dagger,backstab_stab,Dagger,melee,both,0,1500,0,melee,90,1,1.0,0,0.85,1.0,0,,,,2
 arming_sword,slash,Arming Sword,melee,both,0,1500,0,melee,20,1,1.0,0,0.85,0.55,0,,,,240,0,,,64,,,ward_pen;hit_groups,Knight only
 arming_sword,overhead,Arming Sword,melee,both,0,1500,0,melee,50,1,1.0,0,0.85,1.1,0,,,,240,0,,,64,,,ward_pen;hit_groups,Knight only; visibly telegraphed
 arming_sword,backstab_slash,Arming Sword,melee,both,0,1500,0,melee,40,1,1.0,0,0.85,0.55,0,,,,240,0,,,64,,,ward_pen;hit_groups,Backstab x2
-hex_wand,primary,Hex Wand,wand,covenant,0,300,0,hitscan,14,1,4.0,1,0.47,0.15,0,20,120,2.2,240,1,0.85,500,,,,falloff_base;falloff_dist,Covenant default wand; alt-fire 3-bolt burst
-warden_wand,primary,Warden Wand,wand,wardens,0,300,0,hitscan,17.5,1,4.0,1,0.50,0.17,0,12,24,2.2,240,1,0.88,500,,,,falloff_base;falloff_dist,Wardens default wand; precise first shot; quiet
+hex_wand,primary,Hex Wand,wand,covenant,0,300,0,hitscan,28,1,4.0,1,0.47,0.375,0,10,60,2.2,240,1,0.85,500,,,,falloff_base;falloff_dist,Covenant default wand
+warden_wand,primary,Warden Wand,wand,wardens,0,300,0,hitscan,36,1,4.0,1,0.50,0.43,0,6,12,2.2,240,1,0.88,500,,,,falloff_base;falloff_dist,Wardens default wand; precise first shot; quiet
 arcane_darts,burst,Arcane Darts,wand,both,300,300,1,projectile,10,3,3.0,1,0.60,0.5,0.05,6,24,2.4,240,0,,,,6000,,count_spacing_s,3-dart burst; charges count bursts
 hand_crossbow,primary,Hand Crossbow,wand,both,500,300,1,projectile,35,1,3.0,1,0.75,1.6,0,1,12,1.6,240,0,,,,4500,,recharge_s,Near-silent; slight drop; 1.6 s reload between shots
-thunder_rod,primary,Thunder Rod,wand,both,700,300,1,hitscan,31.5,1,4.0,1,0.93,0.25,0,7,35,2.2,230,2,0.80,500,,,,falloff_base;falloff_dist,Heavy bolt; big kick
-frostshard_staff,primary,Frostshard Staff,primary,both,1250,600,2,projectile,13,1,3.0,1,0.60,0.075,0,30,120,2.6,240,0,,,,5000,,recharge_s,SMG; Chill on hit
-hellfire_censer,blast,Hellfire Censer,primary,covenant,1100,900,2,cone,7,8,1.5,1,0.50,0.85,0,7,28,0.5,230,0,0.5,500,500,,,recharge_s;falloff_base;falloff_dist,Close range; Burn; per-charge recharge
-gale_staff,blast,Gale Staff,primary,wardens,1200,900,2,cone,6.5,9,1.5,1,0.50,0.9,0,6,24,0.55,230,0,0.5,450,450,,,recharge_s;falloff_base;falloff_dist,Close range; knockback; per-charge recharge
-hunters_longbow,full_draw,Hunter's Longbow,primary,both,1700,300,3,projectile,88,1,4.0,1,0.85,1.15,0,1,20,0.6,230,0,,,,5500,,recharge_s,Scout sniper; full draw 0.55 s + 0.6 s nock; 2x zoom
-fireball_staff,direct,Fireball Staff,primary,both,2100,300,3,splash,60,1,1.0,0,0.70,1.0,0,4,12,2.8,215,0,,,,1650,,recharge_s,32.5 direct + up to 27.5 splash (radius 160); no hit groups; self-knockback
-fireball_staff,splash_only,Fireball Staff,primary,both,2100,300,3,explosion,27.5,1,1.0,0,0.70,1.0,0,4,12,,215,0,,,,1650,,,Maximum splash at the centre; radius 160
-fireball_staff,greater_splash,Fireball Staff,primary,both,2100,300,3,explosion,35,1,1.0,0,0.70,1.2,0,4,12,,215,0,,,,1100,,,Alt-fire Greater Fireball: 1.2 s hold; 2 charges; splash radius 220
-stormcaller_staff,primary,Stormcaller Staff,primary,covenant,2700,300,4,hitscan,18,1,4.0,1,0.775,0.100,0,30,90,2.5,221,2,0.98,500,,,,,Rifle; recharge 2.5 s and falloff from the section 10.2 GDF example
-arcane_lancet,primary,Arcane Lancet,primary,wardens,3000,300,4,hitscan,16.5,1,4.0,1,0.70,0.090,0,25,75,2.4,225,2,0.98,500,,,,recharge_s;falloff_base;falloff_dist,Rifle; less drift; quieter
+thunder_rod,primary,Thunder Rod,wand,both,700,300,1,hitscan,63,1,4.0,1,0.93,0.6,0,4,20,2.2,230,2,0.80,500,,,,falloff_base;falloff_dist,Heavy bolt; big kick
+frostshard_staff,primary,Frostshard Staff,primary,both,1250,600,2,projectile,36,1,3.0,1,0.60,0.3,0,10,40,2.6,240,0,,,,5000,,recharge_s,Fastest focus; Chill on hit
+hellfire_censer,blast,Hellfire Censer,primary,covenant,1100,900,2,cone,7,8,1.5,1,0.50,0.75,0,7,28,0.5,230,0,0.5,500,500,,,recharge_s;falloff_base;falloff_dist,Close range; Burn; per-charge recharge
+gale_staff,blast,Gale Staff,primary,wardens,1200,900,2,cone,6.5,9,1.5,1,0.50,0.75,0,6,24,0.55,230,0,0.5,450,450,,,recharge_s;falloff_base;falloff_dist,Close range; knockback; per-charge recharge
+hunters_longbow,primary,Hunter's Longbow,primary,both,1700,300,3,projectile,88,1,4.0,1,0.85,1.2,0,5,15,2.4,230,0,,,,5500,,recharge_s,Scout sniper; flat damage (no draw: D-35); 2x zoom
+fireball_staff,direct,Fireball Staff,primary,both,2100,300,3,splash,60,1,1.0,0,0.70,0.75,0,4,12,2.8,215,0,,,,1650,,recharge_s,32.5 direct + up to 27.5 splash (radius 160); no hit groups; self-knockback
+fireball_staff,splash_only,Fireball Staff,primary,both,2100,300,3,explosion,27.5,1,1.0,0,0.70,0.75,0,4,12,,215,0,,,,1650,,,Maximum splash at the centre; radius 160
+stormcaller_staff,primary,Stormcaller Staff,primary,covenant,2700,300,4,hitscan,56,1,4.0,1,0.775,0.5,0,10,30,2.5,221,2,0.98,500,,,,,Rifle; recharge 2.5 s and falloff from the section 10.2 GDF example
+arcane_lancet,primary,Arcane Lancet,primary,wardens,3000,300,4,hitscan,54,1,4.0,1,0.70,0.46,0,8,24,2.4,225,2,0.98,500,,,,recharge_s;falloff_base;falloff_dist,Rifle; less drift; quieter
 chain_lightning_tome,beam,Chain Lightning Tome,primary,both,3500,300,4,beam,4.5,1,1.5,1,0.80,0.05,0,,,,200,0,,,1400,,,,20 ticks/s; heat 4 s to overheat; arcs to 1 more enemy within 220 for 50%
 void_lance,primary,Void Lance,primary,both,4750,100,5,hitscan,115,1,4.0,1,0.975,1.5,0,5,30,3.6,200,3,,,,,,recharge_s,AWP-class; 150 u/s zoomed; charge glint while zoomed
 fog_scroll,throw,Fog Scroll,utility,both,300,300,1,thrown,0,1,1.0,0,1.0,0,0,,,,,0,,,,,1,,Fog radius 144 for 18 s; extinguishes fire

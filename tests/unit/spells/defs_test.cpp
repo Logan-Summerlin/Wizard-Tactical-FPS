@@ -55,7 +55,7 @@ TEST_CASE("spell defs: content/defs/items.gdf loads every cast block without war
     const CastDef& f = fb->cast[0];
     CHECK(f.delivery == CastDelivery::Projectile);
     CHECK_FALSE(f.automatic);
-    CHECK(f.interval == doctest::Approx(1.0f));
+    CHECK(f.interval == doctest::Approx(0.75f));
     CHECK(f.speed == doctest::Approx(1650.0f));
     CHECK(f.gravity == 0.0f);
     CHECK(f.radius == doctest::Approx(8.0f));
@@ -85,27 +85,19 @@ TEST_CASE("spell defs: content/defs/items.gdf loads every cast block without war
     CHECK(f.cast_sound.audible == doctest::Approx(2400.0f));
     CHECK(f.dlight.enabled);
     CHECK(f.dlight.radius == doctest::Approx(220.0f));
-    // Greater Fireball (alt): hold 1.2 s, 2 charges.
-    const CastDef& g = fb->cast[1];
-    CHECK(g.delivery == CastDelivery::Projectile);
-    CHECK(g.charge_time == doctest::Approx(1.2f));
-    CHECK(g.telegraph);
-    CHECK(g.charges_used == 2);
-    CHECK(g.speed == doctest::Approx(1100.0f));
-    CHECK(g.splash.radius == doctest::Approx(220.0f));
-    CHECK(g.splash.damage == doctest::Approx(35.0f));
+    CHECK_FALSE(fb->cast[1].defined);  // no Greater Fireball: the MVP has no charged cast (D-35)
 
     const ItemSpellDef* st = t->spells.item(static_cast<u32>(t->items.find_id("stormcaller_staff")));
     REQUIRE(st);
     CHECK(st->damage_type == DamageType::Storm);
-    CHECK(st->resource.charges == 30);
-    CHECK(st->resource.reserve == 90);
+    CHECK(st->resource.charges == 10);
+    CHECK(st->resource.reserve == 30);
     CHECK(st->resource.recharge_time == doctest::Approx(2.5f));
     const CastDef& s = st->cast[0];
     CHECK(s.delivery == CastDelivery::Hitscan);
-    CHECK(s.automatic);
-    CHECK(s.interval == doctest::Approx(0.1f));
-    CHECK(s.damage == doctest::Approx(18.0f));
+    CHECK_FALSE(s.automatic);
+    CHECK(s.interval == doctest::Approx(0.5f));
+    CHECK(s.damage == doctest::Approx(56.0f));
     CHECK(s.falloff_base == doctest::Approx(0.98f));
     CHECK(s.falloff_range == doctest::Approx(500.0f));
     CHECK(s.headshot_mult == doctest::Approx(4.0f));
@@ -119,7 +111,7 @@ TEST_CASE("spell defs: content/defs/items.gdf loads every cast block without war
     CHECK(s.spread.deg[3] == doctest::Approx(6.0f));
     CHECK(s.spread.deg[4] == doctest::Approx(14.0f));
     CHECK(s.has_first_cast);
-    CHECK(s.first_cast_idle == doctest::Approx(0.4f));
+    CHECK(s.first_cast_idle == doctest::Approx(0.75f));
     CHECK(s.first_cast_spread == 0.0f);
     const DriftPattern* dp = t->spells.drift(s.drift);
     REQUIRE(dp);
@@ -140,7 +132,7 @@ TEST_CASE("spell defs: content/defs/items.gdf loads every cast block without war
     CHECK(s.tracer.segments == 12);
     CHECK(s.cast_sound.far_layer.view() == "spells/storm_cast_far");
 
-    // Phase 1 defaults: the dagger is melee with a backstab, the Hex Wand alt is a 3-bolt burst.
+    // Phase 1 defaults: the dagger is melee with a backstab, the Hex Wand has one cast.
     const ItemSpellDef* dagger = t->spells.item(static_cast<u32>(t->items.find_id("dagger")));
     REQUIRE(dagger);
     CHECK(dagger->resource.type == ResourceType::None);
@@ -148,8 +140,8 @@ TEST_CASE("spell defs: content/defs/items.gdf loads every cast block without war
     CHECK(dagger->cast[0].backstab_damage == doctest::Approx(45.0f));
     const ItemSpellDef* hex = t->spells.item(static_cast<u32>(t->items.find_id("hex_wand")));
     REQUIRE(hex);
-    CHECK(hex->cast[1].burst == 3);
-    CHECK(hex->cast[1].burst_interval == doctest::Approx(0.06f));
+    CHECK(hex->cast[0].interval == doctest::Approx(0.375f));
+    CHECK_FALSE(hex->cast[1].defined);
     // Per-charge refill and cones are data too.
     const ItemSpellDef* censer = t->spells.item(static_cast<u32>(t->items.find_id("hellfire_censer")));
     REQUIRE(censer);
@@ -158,6 +150,44 @@ TEST_CASE("spell defs: content/defs/items.gdf loads every cast block without war
     CHECK(censer->cast[0].pellets == 8);
     // Equipment has no spells.
     CHECK(t->spells.item(static_cast<u32>(t->items.find_id("ward"))) == nullptr);
+    delete t;
+}
+
+// Playtest of 2026-12-17 (open-decisions.md D-35): no full auto, no charged casts; every wand but the
+// snipers casts 2 to 5 times as fast as the Void Lance.
+TEST_CASE("spell defs: the MVP arsenal is semi-automatic, uncharged and inside the fire rate band") {
+    const std::string text = read_file("content/defs/items.gdf");
+    Tables* t = new Tables;
+    REQUIRE(t->items.load_gdf(text, "items.gdf").ok());
+    REQUIRE(t->spells.load_gdf(text, "items.gdf", t->items).ok());
+    const ItemSpellDef* lance = t->spells.item(static_cast<u32>(t->items.find_id("void_lance")));
+    REQUIRE(lance);
+    const f32 lance_interval = lance->cast[0].interval;
+    CHECK(lance_interval == doctest::Approx(1.5f));
+    f32 fastest = lance_interval, slowest = 0.0f;
+    for (const char* name :
+         {"hex_wand", "warden_wand", "thunder_rod", "frostshard_staff", "hellfire_censer", "gale_staff",
+          "hunters_longbow", "fireball_staff", "stormcaller_staff", "arcane_lancet", "void_lance"}) {
+        INFO(name);
+        const ItemSpellDef* d = t->spells.item(static_cast<u32>(t->items.find_id(name)));
+        REQUIRE(d);
+        for (const CastDef& c : d->cast) {
+            if (!c.defined || c.zoom.count > 0) continue;  // the zoom action is not a cast
+            CHECK_FALSE(c.automatic);
+            CHECK(c.charge_time == 0.0f);
+            CHECK(c.draw.time == 0.0f);
+            CHECK(c.burst <= 1);
+            const std::string_view item(name);
+            if (item == "void_lance" || item == "hunters_longbow") continue;  // the snipers
+            CHECK(c.interval >= lance_interval / 5.0f - 0.001f);
+            CHECK(c.interval <= lance_interval / 2.0f + 0.001f);
+            fastest = c.interval < fastest ? c.interval : fastest;
+            slowest = c.interval > slowest ? c.interval : slowest;
+        }
+    }
+    // A spectrum: the band is used from end to end.
+    CHECK(fastest == doctest::Approx(lance_interval / 5.0f));
+    CHECK(slowest == doctest::Approx(lance_interval / 2.0f));
     delete t;
 }
 

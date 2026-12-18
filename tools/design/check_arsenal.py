@@ -115,7 +115,6 @@ def load_csv() -> list[dict]:
 CAST_FOR_ATTACK = {
     ("dagger", "slash"): "primary_cast", ("dagger", "stab"): "alt_cast", ("dagger", "backstab_stab"): "alt_cast",
     ("arming_sword", "slash"): "primary_cast", ("arming_sword", "overhead"): "alt_cast",
-    ("fireball_staff", "greater_splash"): "alt_cast",
 }
 
 
@@ -170,7 +169,7 @@ def compare(rows: list[dict], doc: Node) -> list[Finding]:
         if it is None:
             out.append(Finding("MISMATCH", label, "(block)", "present", "missing"))
             continue
-        if atk in ("slash", "primary", "burst", "blast", "full_draw", "direct", "beam", "throw", "field", "equip"):
+        if atk in ("slash", "primary", "burst", "blast", "direct", "beam", "throw", "field", "equip"):
             check(iid, "cost", r["cost"], it.get("cost"))
             check(iid, "kill_reward", r["kill_reward"], it.get("kill_reward")) if r["category"] != "equipment" else None
             check(iid, "pages", r["pages"], it.get("spellbook_pages"))
@@ -212,8 +211,7 @@ def compare(rows: list[dict], doc: Node) -> list[Finding]:
             else:
                 check(label, "splash damage", r["damage"], None if splash is None else f"{splash:g}")
             check(label, "ward_pen", r["ward_pen"], cast.get("ward_pen"))
-            check(label, "interval_s", r["interval_s"],
-                  cast.get("interval") if atk == "direct" else cast.get("charge_time"))
+            check(label, "interval_s", r["interval_s"], cast.get("interval"))
             continue
         check(label, "damage", r["damage"], cast.get("damage"))
         check(label, "ward_pen", r["ward_pen"], cast.get("ward_pen"))

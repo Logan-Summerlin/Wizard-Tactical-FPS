@@ -368,8 +368,8 @@ void prepare(const RenderFrame& frame) {
         r.light = render_scene_light_at(lp);
         r.dlight_count = 0;
         if (!(r.flags & (MODEL_NO_DLIGHTS | MODEL_FULLBRIGHT)) && max_dl > 0 && light_count > 0) {
-            r.dlight_count =
-                model_pick_dlights(lights, light_count, r.world_bounds, max_dl, vm, view.origin, r.dlights);
+            r.dlight_count = model_pick_dlights(lights, light_count, r.world_bounds, max_dl, vm, view.origin, r.dlights,
+                                                render_scene_visible);
         }
         // Shadow caster.
         if (shadow_mode != ShadowMode::Off && !vm && !(r.flags & (MODEL_NO_SHADOW | MODEL_PROP)) && r.alpha > 0.0f &&
@@ -712,7 +712,7 @@ void stage_props(const RenderFrame& frame, void* user) {
         tmp.dlight_count = 0;
         if (max_dl > 0 && render_dlight_count() > 0) {
             tmp.dlight_count = model_pick_dlights(render_dlights(), render_dlight_count(), g.bounds, max_dl, false,
-                                                  view.origin, tmp.dlights);
+                                                  view.origin, tmp.dlights, render_scene_visible);
         }
         model_vs_dlights_t dl;
         fill_dlights(tmp, view.origin, &dl);
@@ -995,7 +995,7 @@ u32 model_select_lod(const Model& model, f32 screen_fraction, f32 bias) {
 }
 
 u32 model_pick_dlights(const DynamicLight* lights, u32 count, const Bounds& bounds, u32 max_lights, bool viewmodel,
-                       Vec3 eye, u32* out) {
+                       Vec3 eye, u32* out, bool (*reaches)(Vec3 from, Vec3 to)) {
     if (!lights || !out || max_lights == 0 || bounds.empty()) return 0;
     if (max_lights > kMaxModelDlights) max_lights = kMaxModelDlights;
     f32 strength[kMaxModelDlights];
@@ -1011,6 +1011,10 @@ u32 model_pick_dlights(const DynamicLight* lights, u32 count, const Bounds& boun
         const f32 lum = 0.299f * l.color.x + 0.587f * l.color.y + 0.114f * l.color.z;
         const f32 s = att * (lum > 0.0f ? lum : 0.0f);
         if (!(s > 0.0f)) continue;
+        if (reaches && reaches(l.origin, l.origin) && !reaches(l.origin, viewmodel ? eye : closest) &&
+            !reaches(l.origin, viewmodel ? eye : bounds.center())) {
+            continue;  // behind a wall
+        }
         // Insert sorted (strongest first); ties keep the lower index first.
         u32 k = n < max_lights ? n : max_lights;
         if (k == max_lights && !(s > strength[max_lights - 1])) continue;

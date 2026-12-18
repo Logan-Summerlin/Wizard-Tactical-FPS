@@ -8,7 +8,8 @@ Checks
 textures  exact names/sizes/modes, <= 64 colours, seamless tiling of tiling
           materials, detail texture mean 128, sky faces seamless under the
           documented cube convention, GL/D3D upload recipe self-test,
-          model atlases, preview sheet width
+          model atlases (the faction atlases need a large team-colour mask),
+          preview sheet width
 sprites   RGBA, sheet size = grid x frame size, additive sprites black/
           premultiplied with clear borders, sprites.gdf <-> files
 sounds    16-bit PCM mono, sample rate, peak -1 dBFS, seamless loops, silent
@@ -16,7 +17,9 @@ sounds    16-bit PCM mono, sample rate, peak -1 dBFS, seamless loops, silent
 models    glTF 2.0 structure (buffers, views, accessors, bounds, targets,
           alignment), skins (joint indices, weights sum to 1, <= 2 influences),
           triangle budgets, animations (LINEAR, 30 fps, unit quaternions,
-          valid targets), .gqc references (meshes, anims, bones, events)
+          valid targets), .gqc references (meshes, anims, bones, events);
+          the faction characters keep the blockout's rig, animations and
+          .gqc entries, stay under twice its triangles and above the floor
 budget    total generated content < 15 MB
 """
 
@@ -63,6 +66,9 @@ class Report:
 # ===========================================================================
 # Textures
 # ===========================================================================
+
+FACTION_CHARACTERS = ("covenant", "warden")
+CHARACTERS = ("blockout",) + FACTION_CHARACTERS      # each has an albedo atlas and a multipurpose map
 
 TILING = {"gb_floor", "gb_wall", "gb_ceil", "gb_orange", "gb_blue", "stone_brick1", "stone_floor1",
           "stone_block1", "wood_plank1", "wood_beam1", "metal_plate1", "{grate1", "rock1", "dirt1", "grass1",
@@ -115,19 +121,27 @@ def check_textures(r: Report):
         r.check(abs(mean - 128.0) <= 0.5, f"detail_grain mean {mean:.3f} not ~128")
         r.check(_seam_ratio(np.asarray(im)) <= 1.05, "detail_grain does not tile")
     # model textures
-    for rel, size, mode in (("models/blockout.png", 256, "RGB"), ("models/blockout_mp.png", 256, "RGBA"),
-                            ("models/v_staff.png", 256, "RGB"), ("models/props.png", 128, "RGB")):
+    atlases = [("models/v_staff.png", 256, "RGB"), ("models/props.png", 128, "RGB")]
+    for name in CHARACTERS:
+        atlases += [(f"models/{name}.png", 256, "RGB"), (f"models/{name}_mp.png", 256, "RGBA")]
+    for rel, size, mode in atlases:
         p = root / rel
         if r.check(p.exists(), f"model texture missing: {rel}"):
             im = Image.open(p)
             r.check(im.size == (size, size) and im.mode == mode, f"{rel}: {im.mode} {im.size}")
             if mode == "RGB":
                 r.check(_colours(im) <= C.TEXTURE_COLOURS, f"{rel}: too many colours")
-    mp = root / "models/blockout_mp.png"
-    if mp.exists():
+    for name in CHARACTERS:
+        mp = root / f"models/{name}_mp.png"
+        if not mp.exists():
+            continue
         a = np.asarray(Image.open(mp))
-        r.check(a[..., 2].max() == 255, "blockout_mp: no team-colour (B) region")
-        r.check(a[..., 1].max() > 200, "blockout_mp: no self-illumination (G) region")
+        r.check(a[..., 2].max() == 255, f"{name}_mp: no team-colour (B) region")
+        r.check(a[..., 1].max() > 200, f"{name}_mp: no self-illumination (G) region")
+        if name in FACTION_CHARACTERS:
+            # players tell the teams apart by the colour of the robes
+            team = float((a[..., 2] > 127).mean())
+            r.check(team >= 0.15, f"{name}_mp: team-colour mask covers {team:.0%} of the atlas (< 15%)")
     p = root / "_preview_sheet.png"
     if r.check(p.exists(), "_preview_sheet.png missing"):
         r.check(Image.open(p).size[0] <= 1024, "_preview_sheet wider than 1024")
@@ -615,6 +629,90 @@ EXPECTED_BLOCKOUT_JOINTS = [
 ]
 
 
+CHARACTER_ANIMS = {"idle": 2.0, "run": 0.8, "walk": 1.0, "crouch_idle": 2.0, "cast": 0.6, "death": 1.2, "jump": 0.4}
+
+
+def _rig(g: Gltf) -> dict:
+    """A character's bind pose and animation keys by joint name: what two
+    models on the same rig have in common."""
+    d = g.doc
+    names = [n.get("name") for n in d["nodes"]]
+    rig = {("bind", names[j]): np.array(d["nodes"][j].get("translation", [0, 0, 0])) for j in d["skins"][0]["joints"]}
+    for a in d.get("animations", []):
+        for ch in a["channels"]:
+            tgt = ch["target"]
+            rig[(a["name"], names[tgt["node"]], tgt["path"])] = g.accessor(a["samplers"][ch["sampler"]]["output"])
+    return rig
+
+
+def _lowest_point(g: Gltf, anim: dict) -> float:
+    """Height in metres of the lowest LOD0 vertex over the keys of an
+    animation, skinned the way the engine does it."""
+    d = g.doc
+    skin = d["skins"][0]
+    ibm = g.accessor(skin["inverseBindMatrices"]).astype(np.float64).reshape(-1, 4, 4).transpose(0, 2, 1)
+    at = next(m for m in d["meshes"] if m["name"] == "Body_LOD0")["primitives"][0]["attributes"]
+    pos = g.accessor(at["POSITION"]).astype(np.float64)
+    pos = np.c_[pos, np.ones(len(pos))]
+    jv, wv = g.accessor(at["JOINTS_0"]), g.accessor(at["WEIGHTS_0"]).astype(np.float64)
+    keys = [(ch["target"]["node"], ch["target"]["path"], g.accessor(anim["samplers"][ch["sampler"]]["output"]))
+            for ch in anim["channels"]]
+    lowest = math.inf
+    for frame in range(len(keys[0][2])):
+        nodes = [dict(n) for n in d["nodes"]]
+        for node, path, out in keys:
+            nodes[node][path] = out[frame]
+        world = _node_world({"nodes": nodes})
+        mats = np.array([world[j] @ ibm[k] for k, j in enumerate(skin["joints"])])
+        y = sum(wv[:, c] * np.einsum("nj,nj->n", mats[jv[:, c], 1, :], pos) for c in range(4))
+        lowest = min(lowest, float(y.min()))
+    return lowest
+
+
+def _gqc_body(gqc: Path) -> list | None:
+    """What a .gqc says besides naming its source file; None if it cannot be read."""
+    try:
+        return [e for e in gdf.parse(gqc.read_text(encoding="utf-8"))[0].entries if e[0] != "source"]
+    except (OSError, IndexError, gdf.ParseError):
+        return None
+
+
+def _check_faction_character(r: Report, name: str, blockout: Gltf):
+    """A faction model is the blockout's rig (skeleton, animations, hit boxes,
+    attachments, events) under its own robed mesh and atlas."""
+    p = blockout.path.with_name(f"{name}.gltf")
+    if not r.check(p.exists(), f"{name}.gltf missing"):
+        return
+    g = Gltf(p)
+    check_gltf_structure(r, g)
+    check_skin(r, g)
+    joints = [g.doc["nodes"][j]["name"] for j in g.doc["skins"][0]["joints"]]
+    rig, base = _rig(g), _rig(blockout)
+    same_rig = joints == EXPECTED_BLOCKOUT_JOINTS and rig.keys() == base.keys()
+    r.check(same_rig and all(np.array_equal(rig[k], base[k]) for k in rig),
+            f"{name}: skeleton or animations differ from the blockout's")
+    tri, base_tri = triangle_counts(g), triangle_counts(blockout)
+    r.check(tri.keys() == base_tri.keys(), f"{name}: meshes {sorted(tri)}")
+    for lod, count in tri.items():
+        r.check(count <= 2 * base_tri.get(lod, 0), f"{name} {lod}: {count} tris, over twice the blockout's")
+    skinned = [n for n in g.doc["nodes"] if "mesh" in n]
+    r.check(len(skinned) == 3 and all(n.get("skin") == 0 for n in skinned), f"{name}: every LOD must use the skin")
+    mats = [m["name"] for m in g.doc.get("materials", [])]
+    r.check(mats == [f"models/{name}"], f"{name} materials {mats}")
+    check_animations(r, g, CHARACTER_ANIMS)
+    for a in g.doc.get("animations", []):
+        if a["name"] == "death":                 # the corpse lies on its cloak
+            continue
+        low = _lowest_point(g, a)
+        r.check(low > -0.005, f"{name}/{a['name']}: cloth or feet {-low:.3f} m below the floor")
+    gq = p.with_suffix(".gqc")
+    if r.check(gq.exists(), f"{name}.gqc missing"):
+        check_gqc(r, gq, g)
+        body = _gqc_body(gq)
+        r.check(body is not None and body == _gqc_body(blockout.path.with_suffix(".gqc")),
+                f"{name}.gqc: lods, anims, hit boxes, attachments or events differ from blockout.gqc")
+
+
 def check_models(r: Report):
     root = C.content_dir() / "models"
     # --- blockout
@@ -639,11 +737,12 @@ def check_models(r: Report):
         r.check(pos[:, 1].min() > -0.005, "blockout: geometry below the ground plane at bind pose")
         mats = [m["name"] for m in g.doc.get("materials", [])]
         r.check(mats == ["models/blockout"], f"blockout materials {mats}")
-        check_animations(r, g, {"idle": 2.0, "run": 0.8, "walk": 1.0, "crouch_idle": 2.0, "cast": 0.6,
-                                "death": 1.2, "jump": 0.4})
+        check_animations(r, g, CHARACTER_ANIMS)
         gq = p.with_suffix(".gqc")
         if r.check(gq.exists(), "blockout.gqc missing"):
             check_gqc(r, gq, g)
+        for name in FACTION_CHARACTERS:
+            _check_faction_character(r, name, g)
     # --- viewmodel
     p = root / "viewmodels" / "v_staff.gltf"
     if r.check(p.exists(), "v_staff.gltf missing"):

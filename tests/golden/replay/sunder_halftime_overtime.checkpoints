@@ -5,30 +5,30 @@ demo sunder_halftime_overtime.gdem
 map replay_sunder
 ticks 320
 interval 64
-final_hash 0xe4b7e38fa8c10b69
+final_hash 0x25c536685fef4eac
 recorded_by gcc 13.3.0
-spells_hash 0xace0f70859215142
+spells_hash 0x451521a844aa4c28
 map_sim_hash 0x81b44143177bd340
-reason playtest 2026-12-16: weapon damage halved (D-34) and human-like Sunder bots (hearing, retake, aim); bot scenarios at Hard, signatures shooters adjusted
+reason Playtest 2026-12-17 (D-35): every item casts once per press at a slower rate with more damage per cast and fewer charges; no draw, burst or Greater Fireball. The Covenant bots follow a play (formation, tempo, route) and walk around a blocking character
 statedump 1
 tick 0
 world map=replay_sunder map_sim=0x81b44143177bd340 seed=0x5350454c4c534545 sim=1 live=10 high_water=40 players=2 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=1 respawn_time=-1 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
 cs hash=0x58e9ae0ed6c94497 serial=37
-spells defs_hash=0xace0f70859215142 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
+spells defs_hash=0x451521a844aa4c28 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
 sunder phase=warmup result=none winner=0 ot=0 round=0 score=0,0,0 loss=0,0,0 ot_base=0,0,0 planter=0 sealer=0 round_planter=0 site=0 started=0 phase_end=0 live_end=0 buy_end=0 rift_end=0 result_tick=0 plant_start=0 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=0,0,0 seed=- safe=0,0,0 safe_valid=0 next_spot=0
 ent 0 gen=1 type=world cls=worldspawn tn= tgt= team=0 flags=0x0011 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=0 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=0,0
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0023 origin=-300,0,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=8,0
 player 0 slot=0 name=ash team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=1,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=0 cmd=0 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,0,0 forced=0,0,0 forced_seq=1
 economy 0 gold=16000 mode_flags=0x0000 assists=0 mvps=0 round_kills=0 last_enemy=-
 pmove 0 origin=-300,0,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
-spell 0 charges=20,0,0,0,0,0,0,0 reserve=120,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
+spell 0 charges=10,0,0,0,0,0,0,0 reserve=60,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
 ent 2 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0023 origin=600,0,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=9,0
 player 1 slot=1 name=birch team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=2,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=0 cmd=0 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,0,0 forced=0,180,0 forced_seq=1
 economy 1 gold=16000 mode_flags=0x0000 assists=0 mvps=0 round_kills=0 last_enemy=-
 pmove 1 origin=600,0,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
-spell 1 charges=12,0,0,0,0,0,0,0 reserve=24,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
+spell 1 charges=6,0,0,0,0,0,0,0 reserve=12,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
 ent 33 gen=1 type=trigger cls=func_buyzone tn= tgt= team=1 flags=0x0018 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=-1024,-512,0 maxs=-200,512,128 owner=- model=1 brush=1 mapent=1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=1,0
 trigger 33 kind=buyzone enabled=1 fired=0 next_hurt=-
 ent 34 gen=1 type=trigger cls=func_buyzone tn= tgt= team=2 flags=0x0018 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=200,-512,0 maxs=1024,512,128 owner=- model=2 brush=2 mapent=2 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=2,0
@@ -46,7 +46,7 @@ world map=replay_sunder map_sim=0x81b44143177bd340 seed=0x5350454c4c534545 sim=1
 movevars =
 rules =
 cs hash=0x28807d1ee828837d serial=48
-spells defs_hash=0xace0f70859215142 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+spells defs_hash=0x451521a844aa4c28 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 sunder phase=halftime result=elimination winner=2 ot=0 round=1 score=0,0,1 loss=0,1,0 ot_base=0,0,0 planter=0 sealer=0 round_planter=0 site=0 started=1 phase_end=72 live_end=7392 buy_end=1312 rift_end=0 result_tick=40 plant_start=0 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=0,0,0 seed=40:1 safe=-300,160,4.03125 safe_valid=1 next_spot=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0004 origin=-300,160,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x000a loop=0 anim=0,0 event=5,0,1 spawn=8,0
@@ -72,7 +72,7 @@ ent 39 =
 ent 40 gen=1 type=dropped_item cls=dropped_item tn= tgt= team=1 flags=0x0000 origin=-300,160,14.9375 velocity=0,0,-200 angles=0,0,0 mins=-6,-6,0 maxs=6,6,8 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=10,40
 dropped 40 item=7 charges=0 reserve=0 resting=0 fresh=0 dropper=- pickup=56 lock=0 spawn=40 rest=0
 ent 41 gen=1 type=dropped_item cls=dropped_item tn= tgt= team=0 flags=0x0000 origin=-300,160,14.9375 velocity=0,0,-200 angles=0,0,0 mins=-6,-6,0 maxs=6,6,8 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=11,40
-dropped 41 item=2 charges=20 reserve=120 resting=0 fresh=0 dropper=- pickup=56 lock=0 spawn=40 rest=0
+dropped 41 item=2 charges=10 reserve=60 resting=0 fresh=0 dropper=- pickup=56 lock=0 spawn=40 rest=0
 end
 statedump 1
 tick 128
@@ -87,7 +87,7 @@ ent 1 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0003 origin=600,0,36.
 player 0 slot=0 name=ash team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=2,0 switch_tick=72 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=96 cmd=128 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=72 death_tick=40 respawn_tick=0 kills=0 deaths=1 dealt=0 taken=100 attacker=- lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=3
 economy 0 gold=4050 mode_flags=0x0003 assists=0 mvps=1 round_kills=0 last_enemy=-
 pmove 0 origin=600,0,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
-spell 0 charges=12,0,0,0,0,0,0,0 reserve=24,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
+spell 0 charges=6,0,0,0,0,0,0,0 reserve=12,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
 ent 2 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0004 origin=-300,0,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x000b loop=0 anim=0,0 event=5,0,1 spawn=9,0
 player 1 slot=1 name=birch team=1 bot=0 alive=0 health=0 ward=0 hood=0 held=255 last_held=255 inv= switch_tick=128 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=96 cmd=128 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=72 death_tick=96 respawn_tick=0 kills=0 deaths=1 dealt=0 taken=100 attacker=2:1 lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=3
 economy 1 gold=2200 mode_flags=0x0003 assists=0 mvps=1 round_kills=0 last_enemy=-
@@ -106,7 +106,7 @@ ent 39 =
 ent 42 gen=1 type=dropped_item cls=dropped_item tn= tgt= team=1 flags=0x0000 origin=-300,0,3.6453125 velocity=0,0,41.25 angles=0,0,0 mins=-6,-6,0 maxs=6,6,8 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=12,96
 dropped 42 item=7 charges=0 reserve=0 resting=0 fresh=0 dropper=- pickup=112 lock=0 spawn=96 rest=0
 ent 43 gen=1 type=dropped_item cls=dropped_item tn= tgt= team=0 flags=0x0000 origin=-300,0,3.6453125 velocity=0,0,41.25 angles=0,0,0 mins=-6,-6,0 maxs=6,6,8 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=13,96
-dropped 43 item=2 charges=20 reserve=120 resting=0 fresh=0 dropper=- pickup=112 lock=0 spawn=96 rest=0
+dropped 43 item=2 charges=10 reserve=60 resting=0 fresh=0 dropper=- pickup=112 lock=0 spawn=96 rest=0
 end
 statedump 1
 tick 192
@@ -121,12 +121,12 @@ ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-300,0,36
 player 0 slot=0 name=ash team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=1,0,6 switch_tick=184 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=160 cmd=192 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=184 death_tick=40 respawn_tick=0 kills=0 deaths=1 dealt=0 taken=100 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=5
 economy 0 gold=10000 mode_flags=0x000b assists=0 mvps=2 round_kills=0 last_enemy=-
 pmove 0 origin=-300,0,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
-spell 0 charges=20,0,0,0,0,0,0,0 reserve=120,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
+spell 0 charges=10,0,0,0,0,0,0,0 reserve=60,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
 ent 2 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0003 origin=600,0,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=5,0,2 spawn=9,0
 player 1 slot=1 name=birch team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=2,0 switch_tick=184 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=128 cmd=192 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=184 death_tick=152 respawn_tick=0 kills=0 deaths=2 dealt=0 taken=200 attacker=- lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=5
 economy 1 gold=10000 mode_flags=0x000b assists=0 mvps=1 round_kills=0 last_enemy=-
 pmove 1 origin=600,0,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
-spell 1 charges=12,0,0,0,0,0,0,0 reserve=24,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
+spell 1 charges=6,0,0,0,0,0,0,0 reserve=12,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
 ent 33 =
 trigger 33 =
 ent 34 =
@@ -168,7 +168,7 @@ ent 37 =
 ent 38 =
 ent 39 =
 ent 46 gen=1 type=dropped_item cls=dropped_item tn= tgt= team=0 flags=0x0000 origin=600,0,0.03125 velocity=0,0,0 angles=0,0,0 mins=-6,-6,0 maxs=6,6,8 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=16,208
-dropped 46 item=3 charges=12 reserve=24 resting=1 fresh=0 dropper=- pickup=224 lock=0 spawn=208 rest=249
+dropped 46 item=3 charges=6 reserve=12 resting=1 fresh=0 dropper=- pickup=224 lock=0 spawn=208 rest=249
 end
 statedump 1
 tick 320
@@ -188,7 +188,7 @@ ent 2 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0003 origin=600,160,3
 player 1 slot=1 name=birch team=2 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=2,0 switch_tick=272 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=192 cmd=320 view=0,180,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=272 death_tick=208 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=300 attacker=- lava_tick=0 punch=0,-0,0 forced=0,180,0 forced_seq=6
 economy 1 gold=4050 mode_flags=0x0003 assists=0 mvps=1 round_kills=0 last_enemy=-
 pmove 1 origin=600,160,36.03125 velocity=0,0,0 ground_normal=0,0,1 wj_velocity=0,0,0 view_offset=28 duck=0 fatigue=0 press_age=1000,1000 landing=0 tag=0 wj_timer=0 ladder_cd=0 fall_speed=0 step=0 ground_model=0 ground_brush=0 ground_contents=0x00000001 flags=0x00000001 water=0 water_contents=0x00000000 air_ticks=0
-spell 1 charges=12,0,0,0,0,0,0,0 reserve=24,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
+spell 1 charges=6,0,0,0,0,0,0,0 reserve=12,0,0,0,0,0,0,0 next_cast=0 recharge_end=0 charge_start=0 cast_seq=0 heat=0 drift=0,0 drift_index=0 burst=0 flags=0x81
 ent 33 =
 trigger 33 =
 ent 34 =
@@ -202,5 +202,5 @@ ent 39 =
 ent 47 gen=1 type=dropped_item cls=dropped_item tn= tgt= team=1 flags=0x0000 origin=-300,160,14.9375 velocity=0,0,-200 angles=0,0,0 mins=-6,-6,0 maxs=6,6,8 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=17,296
 dropped 47 item=7 charges=0 reserve=0 resting=0 fresh=0 dropper=- pickup=312 lock=0 spawn=296 rest=0
 ent 48 gen=1 type=dropped_item cls=dropped_item tn= tgt= team=0 flags=0x0000 origin=-300,160,14.9375 velocity=0,0,-200 angles=0,0,0 mins=-6,-6,0 maxs=6,6,8 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=18,296
-dropped 48 item=2 charges=20 reserve=120 resting=0 fresh=0 dropper=- pickup=312 lock=0 spawn=296 rest=0
+dropped 48 item=2 charges=10 reserve=60 resting=0 fresh=0 dropper=- pickup=312 lock=0 spawn=296 rest=0
 end
