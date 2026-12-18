@@ -404,8 +404,8 @@ every check: 441 rounds, the Covenant at 59.6% of them (50.6% before), no
 bot stuck, two demos deterministic. The Covenant's share is inside the
 35–65% gate but 9 points up: the Wardens' 2–1–2 hold and their rotation
 were made for one group on the shortest path. What part of it comes from
-the plays and what from the slower wands was not measured. The Hard-vs-Easy
-matches were not rerun (they were below their bar before, see below).
+the plays and what from the slower wands was not measured. The 10
+Hard-vs-Easy matches on `ashford_gb`: Hard at 97.0% (93.5% before).
 **Open:** Warden bots that read a split or a fake (hold the rotator until
 the seed is seen, rotate on the second contact).
 
