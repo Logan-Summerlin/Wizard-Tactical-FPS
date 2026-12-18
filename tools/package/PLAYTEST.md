@@ -85,6 +85,7 @@ To quit, choose **Quit** in the main menu.
 | Q | archetype signature spell (hold to aim the Wizard's Barrier) |
 | B | buy menu (number keys or the mouse; B or Esc closes it) |
 | G | drop the held item (teammates can pick it up) |
+| F | look at the held item (its inspect animation) |
 | X | last item |
 | Mouse wheel | previous / next item |
 | Tab (hold) | scoreboard (kills, deaths, assists, gold, MVPs) |
@@ -108,15 +109,21 @@ The menus work with the arrow keys, Enter and Esc or with the mouse.
 | `cl_showspeed 1` | your movement speed |
 | `record <name>` | records a demo of the match (it restarts the map); `stop` ends it |
 | `version` | prints the build id and the graphics driver |
-| `buy <item>` | buys an item without the menu (for example `bind f "buy fireball_staff"`) |
+| `buy <item>` | buys an item without the menu (for example `bind h "buy fireball_staff"`) |
 | `archetype <wizard\|warlock\|auto>` | picks your archetype (warmup, freeze time, halftime) |
 | `fov_desired 100` | field of view |
 | `quit` | exits |
 
 ## 4. Known issues
 
-* Temporary art and sounds everywhere; several items share the staff's
-  animations. Please judge the play, not the look.
+* Temporary art and sounds everywhere. Every wand, staff, bow and blade has
+  its own model and animations in your hand; the utilities (scrolls, runes,
+  flasks, the bell) still show the plain staff. Each team has five different
+  characters; which one a player is follows from the player's slot and
+  cannot be chosen yet. Other players' hands are empty, and a dropped item
+  lies on the ground with an arm attached.
+* If you played an earlier build, F is not bound yet (your saved keys win):
+  bind **Inspect item** in **Settings > Keys**.
 * Hard bots are weaker on attack on Ashford Keep than intended.
 * There is no archetype picker with counts per team yet: use the Play
   Offline menu or the `archetype` console command.

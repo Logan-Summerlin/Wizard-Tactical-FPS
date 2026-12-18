@@ -316,11 +316,15 @@ stores rows top first, so `uv` samples the uploaded texture directly.
 | characters/blockout | 1566/2116, 1070/1118, 532/458 | 20 | 7 | 16 | 6 | 6 | 188,720 |
 | characters/covenant (hooded robe, long cloak) | 1884/2666, 1327/1544, 761/630 | 20 | 7 | 16 | 6 | 6 | 211,680 |
 | characters/warden (pointed hat, mantle, cape) | 1730/2302, 1219/1324, 697/590 | 20 | 7 | 16 | 6 | 6 | 201,424 |
+| characters/`<roster>` (ten models; [client.md §4.1](client.md#41-the-character-roster)) | LOD0 7,806–9,088 tris with the outline shell, LOD1 1,518–2,170, LOD2 584–914 | 25–34 | 7 | 16 | 6 | 6 | 374,272–455,296 |
 | viewmodels/v_staff | 2392/2828 | 4 | 4 | 0 | 2 | 1 | 77,936 |
+| viewmodels/`v_<item>` (sixteen models; [client.md §4.2](client.md#42-viewmodel-clips)) | 1,718–2,574 tris | 4–14 | 5–6 | 0 | 2 | 1–2 | 71,936–150,720 |
 | props/crate | 24/12 | 0 | 0 | 0 | 0 | 0 | 816 |
 | props/torch | 192/184 | 0 | 0 | 0 | 1 | 0 | 5,264 |
 
-The faction mages share the blockout's skeleton, clips, hit boxes,
+The roster characters and the item viewmodels are listed one by one in
+[tools/content_gen/README.md](../../tools/content_gen/README.md). The
+faction mages share the blockout's skeleton, clips, hit boxes,
 attachments and events; their robes, cloaks and headgear are cloth sheets
 skinned to the same bones (`tools/content_gen/assets/models.py`), so the
 silhouette is a little larger than the hit boxes (the tip of the Warden's

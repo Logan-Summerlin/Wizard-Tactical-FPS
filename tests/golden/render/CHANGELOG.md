@@ -25,3 +25,9 @@ Appended by `tools/ci/render_check.py --update --reason ...`; newest last. See R
 - Reason: Playtest 2026-12-17: the faction models wear mage outfits (Covenant: hooded robe and long cloak; Wardens: pointed hat, mantle and cape)
 - Renderer: GL | llvmpipe (LLVM 20.1.2, 256 bits) | 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5
 - Cases: mv_factions
+
+## 2026-12-18: profile llvmpipe, 2 case(s)
+
+- Reason: New cases for the character roster and the per-item viewmodels: two roster characters in their team colours (mv_roster) and the Fireball Staff viewmodel in its recharge clip (mv_viewmodel_item)
+- Renderer: GL | llvmpipe (LLVM 20.1.2, 256 bits) | 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5
+- Cases: mv_roster, mv_viewmodel_item

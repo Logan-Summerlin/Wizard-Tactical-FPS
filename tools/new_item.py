@@ -12,7 +12,7 @@ The clone uses the template's viewmodel, sounds and effects, so it is
 playable at once (`give <name>`). What stays to do is printed at the end and
 listed in spells.md section 8: the numbers (items.gdf and arsenal.csv together;
 check_arsenal.py compares them), art and sounds of its own
-(tools/content_gen/assets/models.py ITEM_VIEWMODELS, sounds.py SOUNDS, fx.gdf),
+(a module in tools/content_gen/assets/viewmodels, sounds.py SOUNDS, fx.gdf),
 the generated design documents (tools/design/update_docs.py writes
 ttk-tables.md), `dev.py validate`, and the two goldens that cover every item
 (the spread/drift golden and the arsenal replay).
@@ -127,7 +127,7 @@ def next_steps(name: str, like: str, buy_menu: bool) -> str:
         f"Next steps for '{name}' (docs/design/spells.md section 8):",
         f"  1. Tune the item: content/defs/items.gdf and tools/design/arsenal.csv together "
         f"(python3 tools/design/check_arsenal.py).",
-        "  2. Own art and sounds, if any: tools/content_gen/assets/models.py (ITEM_VIEWMODELS), sounds.py "
+        "  2. Own art and sounds, if any: tools/content_gen/assets/viewmodels (README.md there), sounds.py "
         "(SOUNDS), content/defs/fx.gdf; then python3 tools/content_gen/generate_assets.py.",
         "  3. python3 tools/design/update_docs.py (ttk-tables.md and the other generated tables).",
         "  4. python3 tools/dev.py validate (typed definitions and every referenced asset).",

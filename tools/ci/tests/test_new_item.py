@@ -40,7 +40,7 @@ class CloneTests(unittest.TestCase):
         block = out[start:end]
         self.assertIn('display_name    "Storm Wand"', block)
         self.assertNotIn("Hex Wand", block)
-        self.assertIn('viewmodel       "models/viewmodels/v_wand"', block)
+        self.assertIn('viewmodel       "models/viewmodels/v_hex_wand"', block)
         self.assertTrue(block.rstrip().endswith("}"))
         # Right after the template, with a note line in between.
         _, hex_end = new_item.item_block_span(out, "hex_wand")

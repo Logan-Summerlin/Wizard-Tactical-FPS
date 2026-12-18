@@ -16,13 +16,14 @@ rotations below are therefore expressed about model axes:
 Models
 ------
 characters/blockout.gltf   skinned humanoid, 20 joints, Body_LOD0/1/2, 7 animations
-viewmodels/v_staff.gltf    first-person arm + staff, 4 joints, 4 animations
-viewmodels/v_<item>.gltf   the staff's arm and animations holding another item (ITEM_VIEWMODELS)
+viewmodels/v_staff.gltf    first-person arm + staff, 4 joints, 4 animations (drawn for an item without a model)
+viewmodels/v_<item>.gltf   one first-person model per held item, with clips of its own (the viewmodels package)
 props/crate.gltf           rigid 32x32x32 in crate
 props/torch.gltf           rigid wall torch
 props/barrier.gltf         rigid Arcane Barrier slab (MVP M8)
 characters/covenant.gltf   robed mage on the blockout's rig: deep pointed hood, long cloak (Ashen Covenant, MVP M7)
 characters/warden.gltf     robed mage on the blockout's rig: brimmed pointed hat, mantle, cape (Lantern Wardens, MVP M7)
+characters/<name>.gltf     the roster: ten mages on the blockout's rig, five per side (the characters package)
 """
 
 from __future__ import annotations
@@ -1401,12 +1402,10 @@ def generate_v_staff():
 
 
 # ===========================================================================
-# Item viewmodels (MVP M2; temporary art until Phase 3)
+# Shapes the item viewmodels share (the viewmodels package builds the items)
 # ===========================================================================
 #
-# Every item viewmodel reuses the staff viewmodel's skeleton, arm, animations
-# and texture atlas; only the held object differs. The object is skinned to
-# the "staff" joint and built around the grip point G on the grip axis
+# An item's object is built around the grip point G on the grip axis
 # STAFF_DIR, so the hand closes around it as it does around the staff.
 
 def _item_frame(sk: Skeleton):
@@ -1448,165 +1447,6 @@ def _crystal(mb, centre, d, scale, joint):
              for i, (a, r) in enumerate(prof)]
     mb.tube(rings, 8, d, (0, 1, 0), "crystal", cap_start="crystal", cap_end="crystal", smooth_angle=20,
             phase=math.pi / 8)
-
-
-def _blade(mb, G, d, up, side, joint, length, width, guard):
-    """Guard, flat diamond-section blade and pommel: dagger and sword."""
-    _grip(mb, G, d, joint)
-    _along(mb, G, d, up, [(-3.8, 0.4, 0.4), (-3.4, 0.85, 0.85), (-2.9, 0.75, 0.75)], 10, "metal", joint,
-           cap_start="cap_metal", cap_end="cap_metal")
-    mb.box(G + d * 2.95, (guard, 0.45, 0.35), axes=(side, up, d), rects={"*": "metal"}, joint=(joint, joint, 1.0))
-    tip = 3.3 + length
-    _along(mb, G, d, up, [(3.3, width, 0.18), (3.3 + 0.7 * length, width * 0.85, 0.15),
-                          (3.3 + 0.92 * length, width * 0.45, 0.1), (tip, 0.03, 0.03)],
-           4, "metal", joint, cap_start="cap_metal", smooth_angle=10)
-    return tip
-
-
-def _v_dagger(mb, sk):
-    joint, G, d, up, side = _item_frame(sk)
-    return d * _blade(mb, G, d, up, side, joint, 7.5, 0.72, 1.6)
-
-
-def _v_sword(mb, sk):
-    joint, G, d, up, side = _item_frame(sk)
-    return d * _blade(mb, G, d, up, side, joint, 17.0, 0.9, 2.6)
-
-
-def _v_wand(mb, sk):
-    joint, G, d, up, side = _item_frame(sk)
-    _grip(mb, G, d, joint, -2.6, 2.2)
-    _along(mb, G, d, up, [(-3.6, 0.35, 0.35), (-3.3, 0.48, 0.48), (2.4, 0.44, 0.44), (8.2, 0.3, 0.3)], 12, "wood",
-           joint, cap_start="cap_wood", cap_end="cap_wood")
-    _along(mb, G, d, up, [(7.9, 0.3, 0.3), (8.2, 0.42, 0.42), (8.8, 0.42, 0.42), (9.0, 0.28, 0.28)], 10, "metal",
-           joint, cap_end="cap_metal")
-    _crystal(mb, G + d * 10.0, d, 0.45, joint)
-    return d * 10.0
-
-
-def _v_lance(mb, sk):
-    joint, G, d, up, side = _item_frame(sk)
-    _grip(mb, G, d, joint)
-    _along(mb, G, d, up, [(-24.0, 0.62, 0.62), (-3.0, 0.6, 0.6), (2.8, 0.58, 0.58), (9.0, 0.52, 0.52)], 14,
-           "wood", joint, cap_start="cap_wood")
-    _along(mb, G, d, up, [(8.6, 0.56, 0.56), (9.2, 0.95, 0.95), (10.2, 0.8, 0.8), (13.5, 0.35, 0.35),
-                          (17.0, 0.03, 0.03)], 6, "metal", joint, smooth_angle=20)
-    for k in range(2):
-        ang = math.pi / 2 + k * math.pi
-        radial = up * math.cos(ang) + side * math.sin(ang)
-        _through(mb, [G + d * 9.2 + radial * 0.8, G + d * 10.5 + radial * 1.9, G + d * 12.5 + radial * 1.5],
-                 0.14, d, "metal", joint)
-    _crystal(mb, G + d * 9.8, d, 0.35, joint)
-    return d * 17.0
-
-
-def _v_tome(mb, sk):
-    joint, G, d, up, side = _item_frame(sk)
-    _grip(mb, G, d, joint, -2.2, 2.2)
-    centre = G + d * 4.9 + up * 0.3
-    mb.box(centre, (2.5, 0.7, 2.7), axes=(side, up, d), rects={"*": "wood"}, joint=(joint, joint, 1.0))
-    mb.box(centre + up * 0.02, (2.4, 0.58, 2.62), axes=(side, up, d), rects={"*": "cap_cloth"},
-           joint=(joint, joint, 1.0))
-    for a in (2.6, 7.2):
-        mb.box(G + d * a + up * 0.3, (2.6, 0.76, 0.2), axes=(side, up, d), rects={"*": "metal"},
-               joint=(joint, joint, 1.0))
-    _crystal(mb, centre + up * 0.8, up, 0.3, joint)
-    return centre - G + up * 1.2
-
-
-def _v_censer(mb, sk):
-    joint, G, d, up, side = _item_frame(sk)
-    _grip(mb, G, d, joint)
-    _along(mb, G, d, up, [(-3.4, 0.4, 0.4), (-3.1, 0.5, 0.5), (5.0, 0.42, 0.42)], 12, "wood", joint,
-           cap_start="cap_wood")
-    _along(mb, G, d, up, [(4.8, 0.45, 0.45), (5.2, 0.7, 0.7), (5.8, 0.5, 0.5)], 10, "metal", joint,
-           cap_end="cap_metal")
-    hook = G + d * 5.6
-    down = np.array([0.0, -1.0, 0.0])
-    links = [hook + down * (0.8 * i) + d * (0.15 * i) for i in range(4)]
-    _through(mb, links, 0.12, d, "metal", joint, sides=5, caps=False)
-    centre = links[-1] + down * 1.4
-    prof = [(-1.4, 0.05), (-1.1, 0.8), (-0.45, 1.15), (0.0, 1.2), (0.45, 1.1), (1.05, 0.75), (1.35, 0.28)]
-    rings = [Ring(tuple(centre - down * a), r, r, i / (len(prof) - 1), joint) for i, (a, r) in enumerate(prof)]
-    mb.tube(rings, 12, -down, d, "metal", cap_start="cap_metal", cap_end="cap_metal", smooth_angle=50)
-    band = [Ring(tuple(centre - down * a), r, r, i / 2, joint) for i, (a, r) in enumerate(((-0.2, 1.21),
-                                                                                           (0.0, 1.26), (0.2, 1.21)))]
-    mb.tube(band, 12, -down, d, "crystal", smooth_angle=50)
-    return centre - G
-
-
-def _v_bow(mb, sk):
-    joint, G, d, up, side = _item_frame(sk)
-    _grip(mb, G, d, joint, -2.4, 2.4)
-    centre = G + d * 0.9
-    pts = [centre + up * t - d * (0.012 * t * t) for t in np.linspace(-17.0, 17.0, 13)]
-    radii = [0.5 - 0.02 * abs(i - 6) for i in range(13)]
-    rings = [Ring(tuple(p), r * 0.9, r * 0.6, i / 12, joint) for i, (p, r) in enumerate(zip(pts, radii))]
-    mb.tube(rings, 8, up, d, "wood", cap_start="cap_wood", cap_end="cap_wood", smooth_angle=60)
-    _through(mb, [pts[0], centre - d * 4.4, pts[-1]], 0.05, side, "finger", joint, sides=4, caps=False)
-    _through(mb, [centre - d * 4.4 + side * 0.2, centre + d * 6.0 + side * 0.2], 0.13, side, "wood", joint)
-    return centre + d * 6.0 - G
-
-
-def _v_crossbow(mb, sk):
-    joint, G, d, up, side = _item_frame(sk)
-    _grip(mb, G, d, joint, -2.4, 2.4)
-    stock_c = G + d * 3.5 + up * 1.4
-    mb.box(stock_c, (0.7, 0.65, 7.5), axes=(side, up, d), rects={"*": "wood"}, joint=(joint, joint, 1.0))
-    front = G + d * 10.5 + up * 1.6
-    pts = [front + side * t - d * (0.05 * t * t) for t in np.linspace(-5.5, 5.5, 9)]
-    rings = [Ring(tuple(p), 0.32, 0.5, i / 8, joint) for i, p in enumerate(pts)]
-    mb.tube(rings, 6, side, up, "metal", cap_start="cap_metal", cap_end="cap_metal", smooth_angle=60)
-    nock = G + d * 4.0 + up * 2.2
-    _through(mb, [pts[0], nock, pts[-1]], 0.05, up, "finger", joint, sides=4, caps=False)
-    _through(mb, [nock, G + d * 12.5 + up * 2.2], 0.14, up, "wood", joint)
-    _along(mb, G + up * 2.2, d, up, [(12.4, 0.2, 0.2), (12.6, 0.3, 0.3), (13.6, 0.02, 0.02)], 4, "metal",
-           joint)
-    return d * 13.6 + up * 2.2
-
-
-ITEM_VIEWMODELS = [
-    # name, builder, what it shows
-    ("v_dagger", _v_dagger, "a dagger"),
-    ("v_sword", _v_sword, "a sword"),
-    ("v_wand", _v_wand, "a wand"),
-    ("v_lance", _v_lance, "a void lance"),
-    ("v_tome", _v_tome, "a tome"),
-    ("v_censer", _v_censer, "a censer on a chain"),
-    ("v_bow", _v_bow, "a longbow"),
-    ("v_crossbow", _v_crossbow, "a hand crossbow"),
-]
-
-
-def generate_item_viewmodel(name, builder, shows):
-    sk = make_skeleton(VSTAFF_JOINTS)
-    mb = MeshBuilder(L.VSTAFF_SIZE, L.VSTAFF, skinned=True)
-    tip = builder(mb, sk)
-    _v_arm(mb, sk)
-    mesh_in = mb.build()
-    mm = type(mesh_in)(mesh_in.positions * INCH_TO_M, mesh_in.normals, mesh_in.uvs, mesh_in.indices,
-                       mesh_in.joints, mesh_in.weights)
-    path = C.out_path("models", "viewmodels", f"{name}.gltf")
-    _export_skeletal(path, sk, [(name, mm)], "models/v_staff", "../../textures/models/v_staff.png",
-                     VSTAFF_ANIMS, translate_joints=("root",))
-    G = sk.world[sk.index["staff"]]
-    att = [("focus_tip", "staff", _to_engine(tip)),
-           ("hand_r", "hand_r", _to_engine(G - sk.world[sk.index["hand_r"]]))]
-    _write_gqc(path.with_suffix(".gqc"), name, f"models/viewmodels/{name}.gltf",
-               [(0, name)], [(a[0], a[2], a[1]) for a in VSTAFF_ANIMS], [], att,
-               [("cast", 1, "cast_release")],
-               [f"First-person viewmodel: {shows}. Temporary art (MVP M2): the staff viewmodel's",
-                "skeleton, arm, animations and texture atlas with another object in the hand.",
-                "Material \"models/v_staff\" -> textures/models/v_staff.png. No hitboxes (viewmodel)."])
-    return [f"models/viewmodels/{name}.gltf", f"models/viewmodels/{name}.gqc"], sk, mesh_in
-
-
-def generate_item_viewmodels():
-    out = []
-    for name, builder, shows in ITEM_VIEWMODELS:
-        files, _, _ = generate_item_viewmodel(name, builder, shows)
-        out += files
-    return out
 
 
 # ===========================================================================
@@ -1700,4 +1540,6 @@ def generate() -> list[str]:
     a += generate_faction_characters(sk, meshes[0])
     b, _, _ = generate_v_staff()
     c, _, _ = generate_props()
-    return a + b + generate_item_viewmodels() + c
+    # Imported here: both packages build on this module.
+    from . import characters, viewmodels
+    return a + characters.generate() + b + viewmodels.generate() + c

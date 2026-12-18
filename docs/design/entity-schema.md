@@ -212,4 +212,4 @@ made (dropped items are drawn with their viewmodel); they were removed.
 
 At run time, an item whose viewmodel is missing is drawn with
 `viewmodels/v_staff`, and the client logs it once per model
-(`viewmodel: models/viewmodels/v_bow.gmdl is missing or not loadable; drawing viewmodels/v_staff in its place`).
+(`viewmodel: models/viewmodels/v_hunters_longbow.gmdl is missing or not loadable; drawing viewmodels/v_staff in its place`).

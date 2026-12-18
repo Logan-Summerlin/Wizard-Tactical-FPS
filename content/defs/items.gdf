@@ -74,7 +74,7 @@ item arming_sword {
     spellbook_pages 0
     move_speed      240
     droppable       false
-    viewmodel       "models/viewmodels/v_sword"
+    viewmodel       "models/viewmodels/v_arming_sword"
 
     primary_cast {
         delivery        melee
@@ -110,7 +110,7 @@ item hex_wand {
     kill_reward     300
     spellbook_pages 0
     move_speed      240
-    viewmodel       "models/viewmodels/v_wand"
+    viewmodel       "models/viewmodels/v_hex_wand"
 
     resource { type charges   charges 10   reserve 60   recharge_time 2.2 }
 
@@ -145,7 +145,7 @@ item warden_wand {
     kill_reward     300
     spellbook_pages 0
     move_speed      240
-    viewmodel       "models/viewmodels/v_wand"
+    viewmodel       "models/viewmodels/v_warden_wand"
 
     resource { type charges   charges 6   reserve 12   recharge_time 2.2 }
 
@@ -179,7 +179,7 @@ item arcane_darts {
     kill_reward     300
     spellbook_pages 1
     move_speed      240
-    viewmodel       "models/viewmodels/v_wand"
+    viewmodel       "models/viewmodels/v_arcane_darts"
 
     resource { type charges   charges 6   reserve 24   recharge_time 2.4 }
 
@@ -213,7 +213,7 @@ item hand_crossbow {
     kill_reward     300
     spellbook_pages 1
     move_speed      240
-    viewmodel       "models/viewmodels/v_crossbow"
+    viewmodel       "models/viewmodels/v_hand_crossbow"
 
     resource { type charges   charges 1   reserve 12   recharge_time 1.6 }
 
@@ -242,7 +242,7 @@ item thunder_rod {
     kill_reward     300
     spellbook_pages 1
     move_speed      230
-    viewmodel       "models/viewmodels/v_wand"
+    viewmodel       "models/viewmodels/v_thunder_rod"
 
     resource { type charges   charges 4   reserve 20   recharge_time 2.2 }
 
@@ -284,7 +284,7 @@ item frostshard_staff {
     kill_reward     600
     spellbook_pages 2
     move_speed      240
-    viewmodel       "models/viewmodels/v_staff"
+    viewmodel       "models/viewmodels/v_frostshard_staff"
 
     resource { type charges   charges 10   reserve 40   recharge_time 2.6 }
 
@@ -320,7 +320,7 @@ item hellfire_censer {
     kill_reward     900
     spellbook_pages 2
     move_speed      230
-    viewmodel       "models/viewmodels/v_censer"
+    viewmodel       "models/viewmodels/v_hellfire_censer"
 
     // Charges refill one at a time and the refill can be interrupted to cast.
     resource { type per_charge   charges 7   reserve 28   recharge_time 0.5   recharge_start 0.4 }
@@ -353,7 +353,7 @@ item gale_staff {
     kill_reward     900
     spellbook_pages 2
     move_speed      230
-    viewmodel       "models/viewmodels/v_staff"
+    viewmodel       "models/viewmodels/v_gale_staff"
 
     resource { type per_charge   charges 6   reserve 24   recharge_time 0.55   recharge_start 0.4 }
 
@@ -386,7 +386,7 @@ item hunters_longbow {
     kill_reward     300
     spellbook_pages 3
     move_speed      230
-    viewmodel       "models/viewmodels/v_bow"
+    viewmodel       "models/viewmodels/v_hunters_longbow"
 
     resource { type charges   charges 5   reserve 15   recharge_time 2.4 }
 
@@ -423,7 +423,7 @@ item fireball_staff {
     kill_reward     300
     spellbook_pages 3
     move_speed      215
-    viewmodel       "models/viewmodels/v_staff"
+    viewmodel       "models/viewmodels/v_fireball_staff"
 
     resource { type charges   charges 4   reserve 12   recharge_time 2.8 }
 
@@ -463,7 +463,7 @@ item stormcaller_staff {
     kill_reward     300
     spellbook_pages 4
     move_speed      221
-    viewmodel       "models/viewmodels/v_staff"
+    viewmodel       "models/viewmodels/v_stormcaller_staff"
 
     resource { type charges   charges 10   reserve 30   recharge_time 2.5 }
 
@@ -501,7 +501,7 @@ item arcane_lancet {
     kill_reward     300
     spellbook_pages 4
     move_speed      225
-    viewmodel       "models/viewmodels/v_staff"
+    viewmodel       "models/viewmodels/v_arcane_lancet"
 
     resource { type charges   charges 8   reserve 24   recharge_time 2.4 }
 
@@ -538,7 +538,7 @@ item chain_lightning_tome {
     kill_reward     300
     spellbook_pages 4
     move_speed      200
-    viewmodel       "models/viewmodels/v_tome"
+    viewmodel       "models/viewmodels/v_chain_lightning_tome"
 
     resource { type heat   overheat_time 4.0   lockout 2.5   cool_rate 1.6 }
 
@@ -571,7 +571,7 @@ item void_lance {
     spellbook_pages 5
     move_speed      200
     move_speed_zoomed 150
-    viewmodel       "models/viewmodels/v_lance"
+    viewmodel       "models/viewmodels/v_void_lance"
 
     resource { type charges   charges 5   reserve 30   recharge_time 3.6 }
 
