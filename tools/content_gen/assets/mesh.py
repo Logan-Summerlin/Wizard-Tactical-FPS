@@ -1,7 +1,8 @@
 """Mesh building blocks for the procedural models: elliptical tubes with
-per-ring skin weights (limbs, torso, staff), caps, boxes and free triangles,
-all UV-mapped into atlas rects from layout.py. Normals are computed with an
-auto-smooth angle per part (hard edges above the angle)."""
+per-ring skin weights (limbs, torso, staff), caps, boxes, cloth sheets with
+per-vertex skin weights (robes, cloaks) and free triangles, all UV-mapped
+into atlas rects from layout.py. Normals are computed with an auto-smooth
+angle per part (hard edges above the angle)."""
 
 from __future__ import annotations
 
@@ -153,6 +154,34 @@ class MeshBuilder:
             part.tris.append((base, base + 1, base + 2))
             part.tris.append((base, base + 2, base + 3))
         self.parts.append(part)
+
+    # ----------------------------------------------------------------- sheet
+    def sheet(self, rows, rect: str, back_rect: str | None = None, smooth_angle: float = 60.0):
+        """Cloth: a grid of quads with skin weights per vertex. rows is
+        [(v, [(position, (j0, j1, w0)), ...]), ...] from the top edge down,
+        every row with the same number of points; u runs along a row from 0
+        to 1. The front is the side that sees u grow to the right and v grow
+        downward (the texture as painted). A closed shape (a skirt) repeats
+        each row's first point at its end. back_rect adds the other side with
+        its own normals (a lining), mirrored in u."""
+        ncol = len(rows[0][1])
+        pos, jw, front_uv, back_uv, tris = [], [], [], [], []
+        for v, points in rows:
+            for j, (p, w) in enumerate(points):
+                u = j / (ncol - 1)
+                pos.append(p)
+                jw.append(w)
+                front_uv.append(self._uv(rect, u, v))
+                if back_rect:
+                    back_uv.append(self._uv(back_rect, 1.0 - u, v))
+        for i in range(len(rows) - 1):
+            for j in range(ncol - 1):
+                a = i * ncol + j
+                d = a + ncol
+                tris += [(a, d, d + 1), (a, d + 1, a + 1)]
+        self.triangles(pos, front_uv, tris, jw, smooth_angle)
+        if back_rect:
+            self.triangles(pos, back_uv, [(a, c, b) for a, b, c in tris], jw, smooth_angle)
 
     # ----------------------------------------------------------- free tris
     def triangles(self, positions, uvs, tris, jw, smooth_angle=30.0):

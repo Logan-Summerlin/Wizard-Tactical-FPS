@@ -41,8 +41,9 @@ grim::Cvar cl_righthand("cl_righthand", "1", grim::CVAR_ARCHIVE, "1 right-handed
 grim::Cvar cl_bob("cl_bob", "0.6", grim::CVAR_ARCHIVE, "Viewmodel bob while running (0 = off)", 0.0f, 2.0f);
 grim::Cvar cl_drawothers("cl_drawothers", "1", grim::CVAR_CHEAT, "Draws other characters (developer)", 0.0f, 1.0f);
 
-// Character models by team (MVP_PLAN 4.6: team first): the blockout for no team, the hooded
-// Covenant, the helmed Wardens. All share the blockout's skeleton, animations and hit boxes.
+// Character models by team (MVP_PLAN 4.6: team first): the blockout for no team, the hooded and
+// cloaked Covenant, the Wardens in a pointed hat and a mantle (both robed mages). All share the
+// blockout's skeleton, animations and hit boxes.
 constexpr const char* kCharacterModels[kTeamCount] = {"characters/blockout", "characters/covenant",
                                                       "characters/warden"};
 constexpr const char* kFallbackViewmodel = "viewmodels/v_staff";

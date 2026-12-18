@@ -237,9 +237,10 @@ effects and sounds may be placeholders: the existing placeholder sets,
 assets made by `tools/content_gen`, or simple original work. Temporary art
 must still be **readable**:
 
-* characters read team first: the blockout model with the team colour mask
-  (ember orange for the Covenant, azure blue for the Wardens) and a different
-  silhouette element per faction (a hood or a helm);
+* characters read team first: robed mages on the blockout skeleton with the
+  team colour mask (ember orange for the Covenant, azure blue for the Wardens)
+  and a different silhouette per faction (a hood and a cloak, or a pointed hat
+  and a mantle);
 * every spell uses its school colour (§9.14); casts and impacts have sounds;
 * plant chant, Rift pulse and Seal chant are audible map-wide;
 * surfaces say what they are where it matters to play (wood that breaks,
@@ -621,7 +622,8 @@ layout decisions), [content/maps/README.md](../content/maps/README.md)
 * ✅ A temporary art pass (§4.6), all from `tools/content_gen`: the Ashford
   Keep texture set, team banners and site plaques, braziers; the faction
   looks (hood for the Covenant, helm for the Wardens, on the blockout
-  skeleton with the team colour); school-coloured casts for the items that
+  skeleton with the team colour; robes, cloaks and a pointed hat for the
+  Wardens since the playtest of 2026-12-17); school-coloured casts for the items that
   lacked them; far cast layers, dagger and throw sounds, the four utility
   impacts, plant and Seal chants (2D, map-wide), the Rift pulse audible
   map-wide, the menu theme and the last-ten-seconds bed. Viewmodels and the

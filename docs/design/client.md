@@ -133,7 +133,7 @@ once per `forced_angles_seq`.
 | Element | Source | Notes |
 |---|---|---|
 | Camera | predicted render origin + eye height, view angles + punch | free camera: section 7; dead: 40° roll |
-| Characters (players, dummies) | interpolated `EntityState` | the team's model (`characters/covenant`: hood, `characters/warden`: helm; the blockout skeleton and clips, MVP M7 temporary art; `characters/blockout` when a team has none), team colour, clip from state (idle, walk, run, crouch_idle, jump, death), hit flash on `kEfHurt` |
+| Characters (players, dummies) | interpolated `EntityState` | the team's model (robed mages: `characters/covenant` with a hood and a long cloak, `characters/warden` with a brimmed pointed hat, a mantle and a cape; the blockout skeleton, clips and hit boxes, MVP M7 temporary art; `characters/blockout` when a team has none), team colour, clip from state (idle, walk, run, crouch_idle, jump, death), hit flash on `kEfHurt` |
 | Brush movers | `EntityState` origin offset + yaw | pushed only on change, so a static brush entity never overrides `model_offset` |
 | Projectiles, thrown items | the Spell/Projectile event's flight fx, attached | joined mid-flight: the entity's `anim_seq` (else `fireball`) |
 | Area fields (fog, fire pools) | the field's look (`anim_seq` = fx id) while the entity lasts | a parted fog cloud (`kEfFieldParted`) stops emitting and thins out; utilities.md 5 |

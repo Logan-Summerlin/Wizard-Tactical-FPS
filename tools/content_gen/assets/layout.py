@@ -28,6 +28,33 @@ BLOCKOUT = {
 }
 
 # --------------------------------------------------------------------------
+# textures/models/covenant.png and warden.png (+ *_mp.png), 256 x 256: the
+# robed faction mages. Both atlases use this layout; the body rects have the
+# blockout's names, so the shared body parts map into either atlas.
+# --------------------------------------------------------------------------
+MAGE_SIZE = 256
+MAGE = {
+    "head":     (0, 0, 128, 64),     # as the blockout's
+    "torso":    (0, 64, 128, 80),    # robe from the neck (top) to the waist, front at u = 0.5
+    "skirt":    (0, 144, 128, 112),  # waist (top) to hem, from the model's right side: front at u = 0.25
+    "sleeve":   (128, 0, 64, 96),    # wraps the arm, shoulder at top, cuff at bottom
+    "cloak":    (192, 0, 64, 128),   # outside of the cloak or cape, shoulders at top
+    "headgear": (128, 96, 64, 80),   # hood: tip (top) to cowl, back at u = 0.5; hat crown: tip to band
+    "hand":     (128, 176, 64, 32),
+    "foot":     (128, 208, 64, 32),
+    "neck":     (128, 240, 64, 16),  # skin: the neck and the wrists inside the cuffs
+    "mantle":   (192, 128, 64, 48),  # shoulder mantle, neck at top, front at u = 0.5
+    "brim":     (192, 176, 64, 24),  # top of the hat brim, rim at top
+    "belt":     (192, 200, 64, 16),
+    "lining":   (192, 216, 32, 24),  # team colour: inside of the cloak or cape, underside of the hat brim
+    "shadow":   (224, 216, 32, 24),  # unlit insides: hood, cuffs, under the hem and the mantle
+    "cap_cloth":   (192, 240, 16, 16),
+    "cap_skin":    (208, 240, 16, 16),
+    "cap_leather": (224, 240, 16, 16),
+    "cap_hair":    (240, 240, 16, 16),
+}
+
+# --------------------------------------------------------------------------
 # textures/models/v_staff.png, 256 x 256
 # --------------------------------------------------------------------------
 VSTAFF_SIZE = 256

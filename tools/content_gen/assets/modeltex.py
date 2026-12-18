@@ -4,6 +4,10 @@ blockout.png     256x256  character blockout albedo (readable body regions)
 blockout_mp.png  256x256  multipurpose map (PROJECT_PLAN 6.5):
                           R = specular/reflection mask, G = self-illumination,
                           B = team change-colour mask, A = detail-texture mask
+covenant.png     256x256  Ashen Covenant mage: robe, sleeves, cloak, hood
+warden.png       256x256  Lantern Warden mage: robe, sleeves, cape, mantle, hat
+<faction>_mp.png 256x256  their multipurpose maps; the team mask covers the
+                          trim, linings and headgear
 v_staff.png      256x256  first-person arm, gloved hand and staff
 props.png        128x128  crate + wall torch atlas
 
@@ -13,8 +17,10 @@ map is stored unquantised (it is a set of masks)."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 
 from . import common as C
 from . import font
@@ -81,7 +87,7 @@ def _hline(u, v, v0, v1):
 
 
 # ===========================================================================
-# Character blockout
+# Character atlases: shared pieces
 # ===========================================================================
 
 ROBE = (78, 66, 58)
@@ -91,27 +97,42 @@ LEATHER = (92, 66, 44)
 BOOT = (62, 46, 34)
 TROUSER = (62, 58, 54)
 HAIR = (50, 38, 30)
+BRASS = (150, 128, 80)
 TEAM_GREY = (196, 196, 196)
 TEAM_SIGIL = (120, 120, 120)
 
 
-def paint_blockout():
-    rng = C.rng_for("modeltex/blockout")
-    size = L.BLOCKOUT_SIZE
-    img = _canvas(size)
-    mp = np.zeros((size * S, size * S, 4), np.float32)   # R spec, G illum, B team, A detail
-    R = L.BLOCKOUT
+class _Atlas:
+    """A character albedo atlas and its multipurpose map (R spec, G illum,
+    B team, A detail), painted one rect at a time at 2x."""
 
-    def put(name, layer, spec=0.04, illum=0.0, team=0.0, detail=1.0):
-        rect = R[name]
-        _paint(img, rect, layer)
+    def __init__(self, size: int, rects: dict):
+        self.rects = rects
+        self.img = _canvas(size)
+        self.mp = np.zeros((size * S, size * S, 4), np.float32)
+
+    def put(self, name, layer, spec=0.04, illum=0.0, team=0.0, detail=1.0):
+        rect = self.rects[name]
+        _paint(self.img, rect, layer)
         ys, xs = _region(rect)
         for ch, val in enumerate((spec, illum, team, detail)):
-            mp[ys, xs, ch] = val
+            self.mp[ys, xs, ch] = val
 
-    # ---- head: hair cap + face at u = 0.5
-    rect = R["head"]
-    u, v = _uv(rect)
+    def masks(self, name) -> np.ndarray:
+        """The multipurpose map of a rect (a view: assign channels in place)."""
+        ys, xs = _region(self.rects[name])
+        return self.mp[ys, xs]
+
+    def save(self, name: str) -> list[str]:
+        C.finish_rgb(self.img, C.out_path("textures", "models", f"{name}.png"), supersample=S)
+        mp_im = Image.fromarray(C.to_u8(C.downsample(self.mp, S)), "RGBA")
+        C.save_png(mp_im, C.out_path("textures", "models", f"{name}_mp.png"))
+        return [f"textures/models/{name}.png", f"textures/models/{name}_mp.png"]
+
+
+def _put_head(atlas: _Atlas, rng) -> None:
+    """Hair cap + face at u = 0.5."""
+    u, v = _uv(atlas.rects["head"])
     h, w = u.shape
     skin = _skin(rng, h, w)
     hair = _cloth(rng, h, w, HAIR, var=0.2, weave=False)
@@ -137,9 +158,67 @@ def paint_blockout():
     head = C.lerp(head, hair * 1.6, (0.35 * stubble)[..., None])
     mouth = ((np.abs(u - 0.5) < 0.028) & (np.abs(v - 0.735) < 0.007)).astype(np.float32)
     head = C.lerp(head, C.rgb((112, 66, 56)), mouth[..., None])
-    put("head", head, spec=0.08, detail=0.35)
-    ys, xs = _region(rect)
-    mp[ys, xs, 3] = np.where(hair_m > 0.5, 1.0, 0.35)
+    atlas.put("head", head, spec=0.08, detail=0.35)
+    atlas.masks("head")[..., 3] = np.where(hair_m > 0.5, 1.0, 0.35)
+
+
+def _put_extremities(atlas: _Atlas, rng) -> None:
+    """Hands (skin), feet (boots), neck and the end caps."""
+    R = atlas.rects
+    u, v = _uv(R["hand"])
+    h, w = u.shape
+    hand = _skin(rng, h, w)
+    knuck = (np.abs(v - 0.55) < 0.03) | ((v > 0.6) & (np.abs(((u * 8) % 1.0) - 0.5) < 0.05))
+    hand[knuck] *= 0.82
+    atlas.put("hand", hand, spec=0.08, detail=0.35)
+
+    u, v = _uv(R["foot"])
+    h, w = u.shape
+    foot = _leather(rng, h, w, BOOT)
+    sole = (np.minimum(u, 1 - u) < 0.12).astype(np.float32)
+    foot = C.lerp(foot, C.rgb((34, 28, 24)), sole[..., None])
+    laces = (np.abs(u - 0.5) < 0.05) & (((v * 10) % 1.0) < 0.3) & (v < 0.6)
+    foot[laces] = C.rgb((40, 30, 22))
+    atlas.put("foot", foot, spec=0.2)
+
+    atlas.put("neck", _skin(rng, *_uv(R["neck"])[0].shape), spec=0.08, detail=0.35)
+    for name, col, fn in (("cap_cloth", ROBE_DARK, _cloth), ("cap_skin", None, None),
+                          ("cap_leather", BOOT, _leather), ("cap_hair", HAIR, _cloth)):
+        hh, ww = _uv(R[name])[0].shape
+        if fn is None:
+            layer = _skin(rng, hh, ww)
+        else:
+            layer = fn(rng, hh, ww, col)
+        atlas.put(name, layer, detail=0.35 if name == "cap_skin" else 1.0)
+
+
+def _put_belt(atlas: _Atlas, rng) -> None:
+    """Leather belt with a buckle at the front (u = 0.5)."""
+    u, v = _uv(atlas.rects["belt"])
+    h, w = u.shape
+    belt = _leather(rng, h, w, (70, 50, 34))
+    buckle = (np.abs(u - 0.5) < 0.05) & (np.abs(v - 0.5) < 0.38)
+    belt[buckle] = C.rgb((160, 140, 90))
+    atlas.put("belt", belt, spec=0.25)
+    atlas.masks("belt")[..., 0] = np.where(buckle, 1.0, 0.25)
+
+
+def _sigil(u, v, centre_v: float):
+    """The original team sigil: a rhombus over a vertical flame-stroke."""
+    d = np.abs(u - 0.5) * 1.0 + np.abs(v - centre_v) * 0.62
+    stroke = (np.abs(u - 0.5) < 0.035 * (0.9 + centre_v - v)) & (v > centre_v + 0.08) & (v < centre_v + 0.5)
+    return ((d < 0.16) & ~(d < 0.11)) | stroke
+
+
+# ===========================================================================
+# Character blockout
+# ===========================================================================
+
+def paint_blockout():
+    rng = C.rng_for("modeltex/blockout")
+    atlas = _Atlas(L.BLOCKOUT_SIZE, L.BLOCKOUT)
+    R = L.BLOCKOUT
+    _put_head(atlas, rng)
 
     # ---- torso: gambeson robe, collar, strap, front seam, rune pendant
     rect = R["torso"]
@@ -161,12 +240,12 @@ def paint_blockout():
     pend = np.sqrt(((u - 0.5) * 4.0) ** 2 + ((v - 0.24) * 2.6) ** 2)
     gem = (pend < 0.085).astype(np.float32)
     setting = ((pend >= 0.085) & (pend < 0.12)).astype(np.float32)
-    torso = C.lerp(torso, C.rgb((150, 128, 80)), setting[..., None])
+    torso = C.lerp(torso, C.rgb(BRASS), setting[..., None])
     torso = C.lerp(torso, C.rgb((200, 150, 255)), gem[..., None])
-    put("torso", torso, spec=0.05)
-    ys, xs = _region(rect)
-    mp[ys, xs, 0] = np.maximum(mp[ys, xs, 0], np.maximum(setting * 0.8, strap * 0.25))
-    mp[ys, xs, 1] = gem
+    atlas.put("torso", torso, spec=0.05)
+    m = atlas.masks("torso")
+    m[..., 0] = np.maximum(m[..., 0], np.maximum(setting * 0.8, strap * 0.25))
+    m[..., 1] = gem
 
     # ---- arms: cloth sleeve, leather bracer with lacing
     rect = R["arm"]
@@ -181,9 +260,8 @@ def paint_blockout():
     arm = C.lerp(arm, C.rgb((44, 32, 24)), lace[..., None])
     edge = np.exp(-np.minimum(np.abs(v - 0.57), np.abs(v - 0.96)) / 0.01) * 0.3
     arm *= (1.0 - edge)[..., None]
-    put("arm", arm, spec=0.05)
-    ys, xs = _region(rect)
-    mp[ys, xs, 0] = bracer * 0.25
+    atlas.put("arm", arm, spec=0.05)
+    atlas.masks("arm")[..., 0] = bracer * 0.25
 
     # ---- legs: trousers, knee patch, boots
     rect = R["leg"]
@@ -196,39 +274,10 @@ def paint_blockout():
     leg = C.lerp(leg, _leather(rng, h, w, BOOT), boot[..., None])
     fold = (np.abs(v - 0.65) < 0.012).astype(np.float32)
     leg *= (1.0 - 0.35 * fold)[..., None]
-    put("leg", leg, spec=0.04)
-    ys, xs = _region(rect)
-    mp[ys, xs, 0] = boot * 0.2
+    atlas.put("leg", leg, spec=0.04)
+    atlas.masks("leg")[..., 0] = boot * 0.2
 
-    # ---- hands (skin), feet (boots), neck, caps
-    rect = R["hand"]
-    u, v = _uv(rect)
-    h, w = u.shape
-    hand = _skin(rng, h, w)
-    knuck = (np.abs(v - 0.55) < 0.03) | ((v > 0.6) & (np.abs(((u * 8) % 1.0) - 0.5) < 0.05))
-    hand[knuck] *= 0.82
-    put("hand", hand, spec=0.08, detail=0.35)
-
-    rect = R["foot"]
-    u, v = _uv(rect)
-    h, w = u.shape
-    foot = _leather(rng, h, w, BOOT)
-    sole = (np.minimum(u, 1 - u) < 0.12).astype(np.float32)
-    foot = C.lerp(foot, C.rgb((34, 28, 24)), sole[..., None])
-    laces = (np.abs(u - 0.5) < 0.05) & (((v * 10) % 1.0) < 0.3) & (v < 0.6)
-    foot[laces] = C.rgb((40, 30, 22))
-    put("foot", foot, spec=0.2)
-
-    rect = R["neck"]
-    put("neck", _skin(rng, *_uv(rect)[0].shape), spec=0.08, detail=0.35)
-    for name, col, fn in (("cap_cloth", ROBE_DARK, _cloth), ("cap_skin", None, None),
-                          ("cap_leather", BOOT, _leather), ("cap_hair", HAIR, _cloth)):
-        hh, ww = _uv(R[name])[0].shape
-        if fn is None:
-            layer = _skin(rng, hh, ww)
-        else:
-            layer = fn(rng, hh, ww, col)
-        put(name, layer, detail=0.35 if name == "cap_skin" else 1.0)
+    _put_extremities(atlas, rng)
 
     # ---- tabard: team change-colour panel with an original sigil
     rect = R["tabard"]
@@ -237,13 +286,9 @@ def paint_blockout():
     tab = _cloth(rng, h, w, TEAM_GREY, var=0.06)
     trim = (np.minimum(u, 1 - u) < 0.08) | (v > 0.93)
     tab[trim] = _cloth(rng, h, w, ROBE_DARK)[trim]
-    # sigil: a rhombus over a vertical flame-stroke
-    sig = (np.abs(u - 0.5) * 1.0 + np.abs(v - 0.3) * 0.62 < 0.16) & ~(np.abs(u - 0.5) * 1.0 + np.abs(v - 0.3) * 0.62 < 0.11)
-    stroke = (np.abs(u - 0.5) < 0.035 * (1.2 - v)) & (v > 0.38) & (v < 0.8)
-    tab[sig | stroke] = C.rgb(TEAM_SIGIL)
-    put("tabard", tab, spec=0.02)
-    ys, xs = _region(rect)
-    mp[ys, xs, 2] = np.where(trim, 0.0, 1.0)
+    tab[_sigil(u, v, 0.3)] = C.rgb(TEAM_SIGIL)
+    atlas.put("tabard", tab, spec=0.02)
+    atlas.masks("tabard")[..., 2] = np.where(trim, 0.0, 1.0)
 
     # ---- pauldrons: metal with a team-colour band and rivets
     rect = R["pauldron"]
@@ -254,40 +299,159 @@ def paint_blockout():
     pa[band] = _cloth(rng, h, w, TEAM_GREY, var=0.05, weave=False)[band]
     riv = (np.abs(v - 0.85) < 0.05) & (np.abs(((u * 12) % 1.0) - 0.5) < 0.12)
     pa[riv] = C.rgb((150, 150, 156))
-    put("pauldron", pa, spec=0.75, detail=0.6)
-    ys, xs = _region(rect)
-    mp[ys, xs, 2] = band.astype(np.float32)
-    mp[ys, xs, 0] = np.where(band, 0.1, 0.75)
+    atlas.put("pauldron", pa, spec=0.75, detail=0.6)
+    m = atlas.masks("pauldron")
+    m[..., 2] = band.astype(np.float32)
+    m[..., 0] = np.where(band, 0.1, 0.75)
 
-    # ---- belt with a buckle at the front (u = 0.5)
-    rect = R["belt"]
-    u, v = _uv(rect)
-    h, w = u.shape
-    belt = _leather(rng, h, w, (70, 50, 34))
-    buckle = (np.abs(u - 0.5) < 0.05) & (np.abs(v - 0.5) < 0.38)
-    belt[buckle] = C.rgb((160, 140, 90))
-    put("belt", belt, spec=0.25)
-    ys, xs = _region(rect)
-    mp[ys, xs, 0] = np.where(buckle, 1.0, 0.25)
+    _put_belt(atlas, rng)
 
     # ---- legend (documentation only; not referenced by any UV)
     rect = R["legend"]
     ys, xs = _region(rect)
-    img[ys, xs] = C.rgb((28, 28, 32))
-    mp[ys, xs] = 0.0
+    atlas.mp[ys, xs] = 0.0
     leg_img = np.zeros((rect[3], rect[2], 3), np.float32) + C.rgb((28, 28, 32))
     lines = [("BLOCKOUT ATLAS", (0.9, 0.85, 0.7)), ("HEAD TORSO ARM LEG", (0.7, 0.7, 0.7)),
              ("HAND FOOT NECK CAPS", (0.7, 0.7, 0.7)), ("TABARD+BAND = TEAM", (0.55, 0.75, 1.0)),
              ("MP: R SPEC G ILLUM", (0.7, 0.7, 0.7)), ("    B TEAM A DETAIL", (0.7, 0.7, 0.7))]
     for i, (txt, col) in enumerate(lines):
         font.draw_text(leg_img, txt, 4, 6 + i * 12, col)
-    img[ys, xs] = np.kron(leg_img, np.ones((S, S, 1), np.float32))
+    atlas.img[ys, xs] = np.kron(leg_img, np.ones((S, S, 1), np.float32))
+    return atlas.save("blockout")
 
-    alb = C.finish_rgb(img, C.out_path("textures", "models", "blockout.png"), supersample=S)
-    mp_ds = C.downsample(mp, S)
-    mp_im = Image.fromarray(C.to_u8(mp_ds), "RGBA")
-    C.save_png(mp_im, C.out_path("textures", "models", "blockout_mp.png"))
-    return ["textures/models/blockout.png", "textures/models/blockout_mp.png"]
+
+# ===========================================================================
+# Faction mages (robes, cloaks, hood or hat)
+# ===========================================================================
+
+@dataclass(frozen=True)
+class MageLook:
+    name: str           # atlas name: textures/models/<name>.png (+ <name>_mp.png)
+    robe: tuple         # robe, sleeves
+    robe_dark: tuple    # robe edges
+    cloak: tuple        # outside of the cloak or cape
+    piping: tuple       # thin line beside every team-colour band
+    hat: bool           # headgear rect: False = hood and cowl, True = hat crown with a band
+
+
+MAGE_LOOKS = [
+    MageLook("covenant", robe=(74, 62, 58), robe_dark=(46, 38, 36), cloak=(50, 44, 46), piping=(30, 24, 22),
+             hat=False),
+    MageLook("warden", robe=(104, 106, 114), robe_dark=(66, 68, 78), cloak=(78, 82, 96), piping=BRASS, hat=True),
+]
+
+
+def _folded(rng, h, w, colour, depth=0.24, along_u=False):
+    """Cloth with soft folds running down the rect (or around it: sleeves)."""
+    aniso = (1.0, 6.0) if along_u else (6.0, 1.0)
+    folds = C.normalize01(N.spectral(rng, h, w, beta=2.2, aniso=aniso))
+    return _cloth(rng, h, w, colour) * (1.0 - depth + 2.0 * depth * folds)[..., None]
+
+
+def _band(x, lo, hi):
+    return ((x >= lo) & (x < hi)).astype(np.float32)
+
+
+def _put_team_cloth(atlas: _Atlas, name: str, layer, team, piping, colour) -> None:
+    """Paints a cloth rect with a team-colour mask and the piping beside it.
+    The albedo under the mask is the team grey with the cloth's own shading."""
+    shade = (C.luminance(layer) / max(float(C.luminance(layer).mean()), 1e-6))[..., None]
+    layer = C.lerp(layer, C.rgb(TEAM_GREY) * np.clip(shade, 0.6, 1.25), team[..., None])
+    layer = C.lerp(layer, np.broadcast_to(C.rgb(colour), layer.shape), piping[..., None])
+    atlas.put(name, layer, spec=0.03)
+    atlas.masks(name)[..., 2] = team * (1.0 - piping)
+
+
+def paint_mage(look: MageLook):
+    rng = C.rng_for(f"modeltex/{look.name}")
+    atlas = _Atlas(L.MAGE_SIZE, L.MAGE)
+    R = L.MAGE
+    _put_head(atlas, rng)
+
+    # ---- robe above the waist: team stripe down the front, an amulet on it
+    u, v = _uv(R["torso"])
+    h, w = u.shape
+    front = np.abs(u - 0.5)
+    torso = _folded(rng, h, w, look.robe, depth=0.14)
+    torso = C.lerp(torso, C.rgb(look.robe_dark), _band(v, 0.0, 0.06)[..., None])
+    pend = np.sqrt(((u - 0.5) * 4.0) ** 2 + ((v - 0.5) * 2.5) ** 2)
+    gem = (pend < 0.065).astype(np.float32)
+    setting = _band(pend, 0.065, 0.1)
+    _put_team_cloth(atlas, "torso", torso, _band(front, 0.0, 0.05), _band(front, 0.05, 0.068), look.piping)
+    ys, xs = _region(R["torso"])
+    atlas.img[ys, xs] = C.lerp(C.lerp(atlas.img[ys, xs], C.rgb(BRASS), setting[..., None]),
+                               C.rgb((200, 150, 255)), gem[..., None])
+    m = atlas.masks("torso")
+    m[..., 0] = np.maximum(m[..., 0], setting * 0.8)
+    m[..., 1] = gem
+    m[..., 2] *= 1.0 - np.maximum(gem, setting)
+
+    # ---- robe below the waist: the stripe continues (front at u = 0.25), team hem band
+    u, v = _uv(R["skirt"])
+    h, w = u.shape
+    front = np.abs(u - 0.25)
+    skirt = _folded(rng, h, w, look.robe, depth=0.22)
+    skirt *= (1.0 - 0.2 * C.smoothstep(0.7, 1.0, v))[..., None]              # dust toward the hem
+    skirt = C.lerp(skirt, C.rgb(look.robe_dark), _band(v, 0.965, 1.0)[..., None])
+    team = np.maximum(_band(front, 0.0, 0.04), _band(v, 0.86, 0.965)) * _band(v, 0.0, 0.965)
+    piping = np.maximum(_band(front, 0.04, 0.058) * _band(v, 0.0, 0.86), _band(v, 0.84, 0.86))
+    _put_team_cloth(atlas, "skirt", skirt, team, piping, look.piping)
+
+    # ---- sleeves: team cuff band
+    u, v = _uv(R["sleeve"])
+    h, w = u.shape
+    sleeve = _folded(rng, h, w, look.robe, depth=0.18, along_u=True)
+    sleeve = C.lerp(sleeve, C.rgb(look.robe_dark), _band(v, 0.96, 1.0)[..., None])
+    _put_team_cloth(atlas, "sleeve", sleeve, _band(v, 0.82, 0.96), _band(v, 0.8, 0.82), look.piping)
+
+    # ---- cloak or cape, outside: team border and sigil; the lining is all team colour
+    u, v = _uv(R["cloak"])
+    h, w = u.shape
+    edge = np.minimum(np.minimum(u, 1 - u) * 0.5, (1 - v))      # the rect is twice as tall as wide
+    cloak = _folded(rng, h, w, look.cloak, depth=0.2)
+    team = np.maximum(_band(edge, 0.0, 0.055), _sigil(u, (v - 0.12) * 2.0, 0.3).astype(np.float32))
+    _put_team_cloth(atlas, "cloak", cloak, team, _band(edge, 0.055, 0.072), look.piping)
+    hh, ww = _uv(R["lining"])[0].shape
+    _put_team_cloth(atlas, "lining", _cloth(rng, hh, ww, look.cloak), np.ones((hh, ww), np.float32),
+                    np.zeros((hh, ww), np.float32), look.piping)
+    atlas.img[_region(R["lining"])] *= 0.8
+    hh, ww = _uv(R["shadow"])[0].shape
+    atlas.put("shadow", np.broadcast_to(C.rgb(look.robe_dark) * 0.7, (hh, ww, 3)).copy(), spec=0.0)
+
+    # ---- headgear in the team colour
+    u, v = _uv(R["headgear"])
+    h, w = u.shape
+    cloth = _folded(rng, h, w, look.robe, depth=0.16)
+    ones = np.ones((h, w), np.float32)
+    if look.hat:
+        # crown: a leather band with a buckle above the brim
+        band = _band(v, 0.8, 0.95)
+        buckle = band * _band(np.abs(u - 0.5), 0.0, 0.07) * _band(v, 0.82, 0.93)
+        _put_team_cloth(atlas, "headgear", cloth, ones - band, np.zeros((h, w), np.float32), look.piping)
+        ys, xs = _region(R["headgear"])
+        leather = C.lerp(_leather(rng, h, w, (58, 42, 30)), C.rgb((170, 148, 92)), buckle[..., None])
+        atlas.img[ys, xs] = C.lerp(atlas.img[ys, xs], leather, band[..., None])
+        atlas.masks("headgear")[..., 0] = np.maximum(band * 0.25, buckle)
+    else:
+        # hood: piping on the face opening (the sheet's two ends) and on the cowl's edge
+        rim = np.maximum(_band(np.minimum(u, 1 - u), 0.0, 0.05) * _band(v, 0.25, 0.75), _band(v, 0.96, 1.0))
+        _put_team_cloth(atlas, "headgear", cloth, ones, rim, look.piping)
+
+    # ---- shoulder mantle (clasp at the front) and the top of the hat brim
+    u, v = _uv(R["mantle"])
+    h, w = u.shape
+    clasp = (np.sqrt(((u - 0.5) * 3.0) ** 2 + ((v - 0.16) * 1.6) ** 2) < 0.12).astype(np.float32)
+    _put_team_cloth(atlas, "mantle", _folded(rng, h, w, look.robe, depth=0.16), np.ones((h, w), np.float32),
+                    np.maximum(_band(v, 0.86, 0.93), clasp), look.piping)
+    atlas.masks("mantle")[..., 0] = np.maximum(0.03, clasp * 0.9)
+    u, v = _uv(R["brim"])
+    h, w = u.shape
+    _put_team_cloth(atlas, "brim", _cloth(rng, h, w, look.robe), np.ones((h, w), np.float32),
+                    _band(v, 0.0, 0.14), look.piping)
+
+    _put_belt(atlas, rng)
+    _put_extremities(atlas, rng)
+    return atlas.save(look.name)
 
 
 # ===========================================================================
@@ -466,4 +630,5 @@ def paint_barrier():
 
 
 def generate() -> list[str]:
-    return paint_blockout() + paint_v_staff() + paint_props() + paint_barrier()
+    mages = [f for look in MAGE_LOOKS for f in paint_mage(look)]
+    return paint_blockout() + mages + paint_v_staff() + paint_props() + paint_barrier()

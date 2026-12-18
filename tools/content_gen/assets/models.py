@@ -21,8 +21,8 @@ viewmodels/v_<item>.gltf   the staff's arm and animations holding another item (
 props/crate.gltf           rigid 32x32x32 in crate
 props/torch.gltf           rigid wall torch
 props/barrier.gltf         rigid Arcane Barrier slab (MVP M8)
-characters/covenant.gltf   the blockout with a pointed hood (Ashen Covenant, MVP M7)
-characters/warden.gltf     the blockout with a round helm and crest (Lantern Wardens, MVP M7)
+characters/covenant.gltf   robed mage on the blockout's rig: deep pointed hood, long cloak (Ashen Covenant, MVP M7)
+characters/warden.gltf     robed mage on the blockout's rig: brimmed pointed hat, mantle, cape (Lantern Wardens, MVP M7)
 """
 
 from __future__ import annotations
@@ -171,46 +171,44 @@ def _j(sk, name):
     return sk.index[name]
 
 
-def build_blockout_mesh(sk: Skeleton, lod: int) -> MeshBuilder:
-    mb = MeshBuilder(L.BLOCKOUT_SIZE, L.BLOCKOUT, skinned=True)
-    J = lambda n: _j(sk, n)  # noqa: E731
-    sides = {
-        "torso": (14, 7, 7), "neck": (10, 6, 4), "head": (16, 8, 7), "arm": (10, 6, 5),
-        "hand": (8, 5, 4), "thumb": (6, 4, 0), "leg": (10, 6, 6), "foot": (8, 5, 4),
-        "pauldron": (10, 6, 0), "belt": (14, 8, 0),
-    }
+# Tube sides of each body part at LOD 0, 1, 2 (0 = the LOD leaves the part out).
+BODY_SIDES = {
+    "torso": (14, 7, 7), "neck": (10, 6, 4), "head": (16, 8, 7), "arm": (10, 6, 5),
+    "hand": (8, 5, 4), "thumb": (6, 4, 0), "leg": (10, 6, 6), "foot": (8, 5, 4),
+    "pauldron": (10, 6, 0), "belt": (14, 8, 0),
+}
 
-    def S(part):
-        return sides[part][lod]
+TORSO_ROWS = [
+    # y,    rs,  rf,  z-off, j0, j1, w0, keep
+    (32.5, 5.6, 4.2, 0.0, "pelvis", "pelvis", 1.0, 2),
+    (35.0, 6.6, 4.6, 0.0, "pelvis", "pelvis", 1.0, 1),
+    (38.5, 7.0, 4.8, 0.0, "pelvis", "pelvis", 1.0, 2),
+    (41.5, 6.4, 4.4, 0.0, "pelvis", "spine", 0.5, 1),
+    (44.5, 6.2, 4.4, 0.1, "spine", "spine", 1.0, 2),
+    (47.5, 6.7, 4.8, 0.2, "spine", "chest", 0.5, 1),
+    (50.5, 7.4, 5.2, 0.3, "chest", "chest", 1.0, 2),
+    (54.0, 8.0, 5.4, 0.4, "chest", "chest", 1.0, 1),
+    (57.0, 8.2, 4.9, 0.1, "chest", "chest", 1.0, 2),
+    (59.2, 7.0, 4.2, 0.0, "chest", "chest", 1.0, 1),
+    (60.6, 3.6, 3.0, 0.0, "chest", "neck", 0.5, 2),
+]
 
-    # ---- torso (axis +Y, front +Z; u = 0.25 on the model's right)
-    pel, spi, che, nec = J("pelvis"), J("spine"), J("chest"), J("neck")
-    torso = [
-        # y,    rs,  rf,  z-off, j0, j1, w0, keep
-        (32.5, 5.6, 4.2, 0.0, pel, pel, 1.0, 2),
-        (35.0, 6.6, 4.6, 0.0, pel, pel, 1.0, 1),
-        (38.5, 7.0, 4.8, 0.0, pel, pel, 1.0, 2),
-        (41.5, 6.4, 4.4, 0.0, pel, spi, 0.5, 1),
-        (44.5, 6.2, 4.4, 0.1, spi, spi, 1.0, 2),
-        (47.5, 6.7, 4.8, 0.2, spi, che, 0.5, 1),
-        (50.5, 7.4, 5.2, 0.3, che, che, 1.0, 2),
-        (54.0, 8.0, 5.4, 0.4, che, che, 1.0, 1),
-        (57.0, 8.2, 4.9, 0.1, che, che, 1.0, 2),
-        (59.2, 7.0, 4.2, 0.0, che, che, 1.0, 1),
-        (60.6, 3.6, 3.0, 0.0, che, nec, 0.5, 2),
-    ]
-    y0, y1 = torso[0][0], torso[-1][0]
-    rings = [Ring((0.0, y, z), rs, rf, (y1 - y) / (y1 - y0), j0, j1, w0, keep)
-             for y, rs, rf, z, j0, j1, w0, keep in torso]
-    mb.tube(rings, S("torso"), (0, 1, 0), (0, 0, 1), "torso", lod,
+
+def _add_torso(mb: MeshBuilder, sk: Skeleton, lod: int, rows) -> None:
+    """Torso tube (axis +Y, front +Z; u = 0.25 on the model's right) through `rows`."""
+    y0, y1 = rows[0][0], rows[-1][0]
+    rings = [Ring((0.0, y, z), rs, rf, (y1 - y) / (y1 - y0), _j(sk, j0), _j(sk, j1), w0, keep)
+             for y, rs, rf, z, j0, j1, w0, keep in rows]
+    mb.tube(rings, BODY_SIDES["torso"][lod], (0, 1, 0), (0, 0, 1), "torso", lod,
             cap_start="cap_cloth", cap_end="cap_cloth", bulge_start=0.6, bulge_end=0.3)
 
-    # ---- neck
-    hed = J("head")
+
+def _add_neck_and_head(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
+    che, nec, hed = _j(sk, "chest"), _j(sk, "neck"), _j(sk, "head")
     neck = [Ring((0, 59.5, 0.2), 2.3, 2.4, 0.0, che, nec, 0.5),
             Ring((0, 61.5, 0.3), 2.2, 2.3, 0.5, nec, nec, 1.0, keep=0),
             Ring((0, 63.5, 0.4), 2.3, 2.4, 1.0, nec, hed, 0.5)]
-    mb.tube(neck, S("neck"), (0, 1, 0), (0, 0, 1), "neck", lod)
+    mb.tube(neck, BODY_SIDES["neck"][lod], (0, 1, 0), (0, 0, 1), "neck", lod)
 
     # ---- head (v = 0 at the crown, 1 at the chin)
     head = [
@@ -222,82 +220,102 @@ def build_blockout_mesh(sk: Skeleton, lod: int) -> MeshBuilder:
              for y, rs, rf, z, keep in head]
     if lod > 0:
         rings[-2] = Ring((0, 71.7, -0.1), 2.0, 2.3, (72.0 - 71.7) / 9.4, hed, hed, 1.0, 2)
-    mb.tube(rings, S("head"), (0, 1, 0), (0, 0, 1), "head", lod,
+    mb.tube(rings, BODY_SIDES["head"][lod], (0, 1, 0), (0, 0, 1), "head", lod,
             cap_start="cap_skin", cap_end="cap_hair", bulge_start=0.3, bulge_end=0.2)
 
-    for side, sgn in (("l", 1.0), ("r", -1.0)):
-        cla, upp, fore, hand = J(f"clavicle_{side}"), J(f"upper_arm_{side}"), J(f"forearm_{side}"), J(f"hand_{side}")
-        thi, shi, foo = J(f"thigh_{side}"), J(f"shin_{side}"), J(f"foot_{side}")
-        # ---- arm (axis along +-X, front +Z)
-        arm = [
-            (5.0, 3.0, 3.0, upp, cla, 0.4, 2), (8.0, 2.9, 2.9, upp, cla, 0.85, 1),
-            (11.5, 2.6, 2.7, upp, upp, 1.0, 2), (15.0, 2.2, 2.4, upp, upp, 1.0, 0),
-            (17.3, 2.0, 2.1, upp, fore, 0.75, 1), (18.5, 2.0, 2.05, upp, fore, 0.5, 2),
-            (19.7, 2.05, 2.1, fore, upp, 0.75, 1), (23.0, 2.1, 2.2, fore, fore, 1.0, 0),
-            (27.0, 1.5, 1.8, fore, fore, 1.0, 1), (28.6, 1.4, 1.7, fore, hand, 0.5, 2),
-        ]
-        rings = [Ring((sgn * x, 58.0, 0.0), rs, rf, (x - 5.0) / (28.6 - 5.0), j0, j1, w0, keep)
-                 for x, rs, rf, j0, j1, w0, keep in arm]
-        mb.tube(rings, S("arm"), (sgn, 0, 0), (0, 0, 1), "arm", lod, cap_end="cap_skin")
 
-        # ---- hand (palm down, thickness along Y, width along Z)
-        hand_r = [(28.2, 0.9, 1.5, hand, fore, 0.7, 2), (30.0, 1.05, 1.85, hand, hand, 1.0, 1),
-                  (32.3, 0.95, 1.9, hand, hand, 1.0, 2), (34.2, 0.7, 1.7, hand, hand, 1.0, 1),
-                  (35.6, 0.4, 1.3, hand, hand, 1.0, 2)]
-        rings = [Ring((sgn * x, 58.0, 0.0), rs, rf, (x - 28.2) / (35.6 - 28.2), j0, j1, w0, keep)
-                 for x, rs, rf, j0, j1, w0, keep in hand_r]
-        mb.tube(rings, S("hand"), (sgn, 0, 0), (0, 0, 1), "hand", lod,
-                cap_start="cap_skin", cap_end="cap_skin", bulge_end=0.2)
-        if S("thumb"):
-            a = np.array([sgn * 29.5, 57.6, 1.5])
-            b = np.array([sgn * 32.4, 57.3, 3.1])
-            ax = b - a
-            thumb = [Ring(tuple(a), 0.55, 0.55, 0.0, hand), Ring(tuple((a + b) / 2), 0.5, 0.5, 0.5, hand),
-                     Ring(tuple(b), 0.42, 0.42, 1.0, hand)]
-            mb.tube(thumb, S("thumb"), ax, (0, 1, 0), "hand", lod, cap_start="cap_skin", cap_end="cap_skin",
-                    bulge_end=0.25)
+def _add_arm(mb: MeshBuilder, sk: Skeleton, lod: int, side: str, sgn: float) -> None:
+    """Bare arm (axis along +-X, front +Z)."""
+    cla, upp, fore, hand = (_j(sk, f"{n}_{side}") for n in ("clavicle", "upper_arm", "forearm", "hand"))
+    arm = [
+        (5.0, 3.0, 3.0, upp, cla, 0.4, 2), (8.0, 2.9, 2.9, upp, cla, 0.85, 1),
+        (11.5, 2.6, 2.7, upp, upp, 1.0, 2), (15.0, 2.2, 2.4, upp, upp, 1.0, 0),
+        (17.3, 2.0, 2.1, upp, fore, 0.75, 1), (18.5, 2.0, 2.05, upp, fore, 0.5, 2),
+        (19.7, 2.05, 2.1, fore, upp, 0.75, 1), (23.0, 2.1, 2.2, fore, fore, 1.0, 0),
+        (27.0, 1.5, 1.8, fore, fore, 1.0, 1), (28.6, 1.4, 1.7, fore, hand, 0.5, 2),
+    ]
+    rings = [Ring((sgn * x, 58.0, 0.0), rs, rf, (x - 5.0) / (28.6 - 5.0), j0, j1, w0, keep)
+             for x, rs, rf, j0, j1, w0, keep in arm]
+    mb.tube(rings, BODY_SIDES["arm"][lod], (sgn, 0, 0), (0, 0, 1), "arm", lod, cap_end="cap_skin")
 
-        # ---- leg (axis -Y, front +Z)
-        leg = [
-            (38.5, 4.4, 4.8, 0.0, pel, thi, 0.6, 2), (35.5, 4.3, 4.6, 0.1, thi, pel, 0.8, 1),
-            (31.0, 3.9, 4.3, 0.2, thi, thi, 1.0, 2), (26.0, 3.3, 3.6, 0.2, thi, thi, 1.0, 0),
-            (22.0, 2.6, 2.9, 0.2, thi, shi, 0.75, 1), (20.5, 2.5, 2.8, 0.25, thi, shi, 0.5, 2),
-            (19.0, 2.5, 2.8, 0.1, shi, thi, 0.75, 1), (15.0, 2.5, 3.0, -0.3, shi, shi, 1.0, 2),
-            (10.0, 2.0, 2.3, -0.1, shi, shi, 1.0, 0), (5.5, 1.7, 1.9, 0.0, shi, shi, 1.0, 1),
-            (3.8, 1.6, 1.8, 0.0, shi, foo, 0.5, 2),
-        ]
-        rings = [Ring((sgn * 4.0, y, z), rs, rf, (38.5 - y) / (38.5 - 3.8), j0, j1, w0, keep)
-                 for y, rs, rf, z, j0, j1, w0, keep in leg]
-        mb.tube(rings, S("leg"), (0, -1, 0), (0, 0, 1), "leg", lod, cap_end="cap_leather")
 
-        # ---- foot (axis +Z, front +Y: laces on top at u = 0.5, sole at the seam)
-        foot = [(-2.6, 1.5, 1.6, 2.0, 2), (-1.0, 1.7, 2.1, 2.2, 1), (1.5, 1.8, 1.9, 2.0, 2),
-                (4.0, 1.9, 1.5, 1.6, 1), (6.2, 1.8, 1.1, 1.2, 2), (7.4, 1.4, 0.8, 0.9, 2)]
-        rings = [Ring((sgn * 4.0, cy, z), rs, rf, (z + 2.6) / 10.0, foo, foo, 1.0, keep)
-                 for z, rs, rf, cy, keep in foot]
-        mb.tube(rings, S("foot"), (0, 0, 1), (0, 1, 0), "foot", lod,
-                cap_start="cap_leather", cap_end="cap_leather", bulge_end=0.3)
+def _add_hand(mb: MeshBuilder, sk: Skeleton, lod: int, side: str, sgn: float) -> None:
+    """Hand (palm down, thickness along Y, width along Z) and thumb."""
+    fore, hand = _j(sk, f"forearm_{side}"), _j(sk, f"hand_{side}")
+    hand_r = [(28.2, 0.9, 1.5, hand, fore, 0.7, 2), (30.0, 1.05, 1.85, hand, hand, 1.0, 1),
+              (32.3, 0.95, 1.9, hand, hand, 1.0, 2), (34.2, 0.7, 1.7, hand, hand, 1.0, 1),
+              (35.6, 0.4, 1.3, hand, hand, 1.0, 2)]
+    rings = [Ring((sgn * x, 58.0, 0.0), rs, rf, (x - 28.2) / (35.6 - 28.2), j0, j1, w0, keep)
+             for x, rs, rf, j0, j1, w0, keep in hand_r]
+    mb.tube(rings, BODY_SIDES["hand"][lod], (sgn, 0, 0), (0, 0, 1), "hand", lod,
+            cap_start="cap_skin", cap_end="cap_skin", bulge_end=0.2)
+    if BODY_SIDES["thumb"][lod]:
+        a = np.array([sgn * 29.5, 57.6, 1.5])
+        b = np.array([sgn * 32.4, 57.3, 3.1])
+        ax = b - a
+        thumb = [Ring(tuple(a), 0.55, 0.55, 0.0, hand), Ring(tuple((a + b) / 2), 0.5, 0.5, 0.5, hand),
+                 Ring(tuple(b), 0.42, 0.42, 1.0, hand)]
+        mb.tube(thumb, BODY_SIDES["thumb"][lod], ax, (0, 1, 0), "hand", lod, cap_start="cap_skin",
+                cap_end="cap_skin", bulge_end=0.25)
 
-        # ---- pauldron (dome over the shoulder; team band in the texture)
-        if S("pauldron"):
-            ctr = np.array([sgn * 8.0, 58.4, 0.0])
-            a = np.array([sgn * 0.5, 1.0, 0.0])
-            a /= np.linalg.norm(a)
-            R = 3.9
-            rings = []
-            for k, phi in enumerate((0.35, 0.85, 1.25, 1.62)):
-                rings.append(Ring(tuple(ctr + a * R * math.cos(phi)), R * math.sin(phi), R * math.sin(phi) * 1.05,
-                                  k / 3.0, upp, cla, 0.5))
-            mb.tube(rings, S("pauldron"), -a, (0, 0, 1), "pauldron", lod,
-                    cap_start="pauldron", cap_end="cap_leather", bulge_start=0.15, smooth_angle=70)
 
-    # ---- belt (closed band around the hips)
-    if S("belt"):
-        belt = [Ring((0, 41.2, 0.0), 6.5, 4.45, 0.0, pel, spi, 0.7), Ring((0, 41.2, 0.05), 7.0, 4.95, 0.1, pel, spi, 0.7),
-                Ring((0, 39.0, 0.05), 7.3, 5.15, 0.9, pel, pel, 1.0), Ring((0, 39.0, 0.0), 6.85, 4.7, 1.0, pel, pel, 1.0)]
-        mb.tube(belt, S("belt"), (0, -1, 0), (0, 0, 1), "belt", lod, smooth_angle=50)
+def _add_leg(mb: MeshBuilder, sk: Skeleton, lod: int, side: str, sgn: float) -> None:
+    """Trousered leg (axis -Y, front +Z)."""
+    pel, thi, shi, foo = _j(sk, "pelvis"), _j(sk, f"thigh_{side}"), _j(sk, f"shin_{side}"), _j(sk, f"foot_{side}")
+    leg = [
+        (38.5, 4.4, 4.8, 0.0, pel, thi, 0.6, 2), (35.5, 4.3, 4.6, 0.1, thi, pel, 0.8, 1),
+        (31.0, 3.9, 4.3, 0.2, thi, thi, 1.0, 2), (26.0, 3.3, 3.6, 0.2, thi, thi, 1.0, 0),
+        (22.0, 2.6, 2.9, 0.2, thi, shi, 0.75, 1), (20.5, 2.5, 2.8, 0.25, thi, shi, 0.5, 2),
+        (19.0, 2.5, 2.8, 0.1, shi, thi, 0.75, 1), (15.0, 2.5, 3.0, -0.3, shi, shi, 1.0, 2),
+        (10.0, 2.0, 2.3, -0.1, shi, shi, 1.0, 0), (5.5, 1.7, 1.9, 0.0, shi, shi, 1.0, 1),
+        (3.8, 1.6, 1.8, 0.0, shi, foo, 0.5, 2),
+    ]
+    rings = [Ring((sgn * 4.0, y, z), rs, rf, (38.5 - y) / (38.5 - 3.8), j0, j1, w0, keep)
+             for y, rs, rf, z, j0, j1, w0, keep in leg]
+    mb.tube(rings, BODY_SIDES["leg"][lod], (0, -1, 0), (0, 0, 1), "leg", lod, cap_end="cap_leather")
 
-    # ---- tabard: front panel following the body contour (team colour)
+
+def _add_foot(mb: MeshBuilder, sk: Skeleton, lod: int, side: str, sgn: float) -> None:
+    """Boot (axis +Z, front +Y: laces on top at u = 0.5, sole at the seam)."""
+    foo = _j(sk, f"foot_{side}")
+    foot = [(-2.6, 1.5, 1.6, 2.0, 2), (-1.0, 1.7, 2.1, 2.2, 1), (1.5, 1.8, 1.9, 2.0, 2),
+            (4.0, 1.9, 1.5, 1.6, 1), (6.2, 1.8, 1.1, 1.2, 2), (7.4, 1.4, 0.8, 0.9, 2)]
+    rings = [Ring((sgn * 4.0, cy, z), rs, rf, (z + 2.6) / 10.0, foo, foo, 1.0, keep)
+             for z, rs, rf, cy, keep in foot]
+    mb.tube(rings, BODY_SIDES["foot"][lod], (0, 0, 1), (0, 1, 0), "foot", lod,
+            cap_start="cap_leather", cap_end="cap_leather", bulge_end=0.3)
+
+
+def _add_pauldron(mb: MeshBuilder, sk: Skeleton, lod: int, side: str, sgn: float) -> None:
+    """Dome over the shoulder (team band in the texture)."""
+    if not BODY_SIDES["pauldron"][lod]:
+        return
+    cla, upp = _j(sk, f"clavicle_{side}"), _j(sk, f"upper_arm_{side}")
+    ctr = np.array([sgn * 8.0, 58.4, 0.0])
+    a = np.array([sgn * 0.5, 1.0, 0.0])
+    a /= np.linalg.norm(a)
+    R = 3.9
+    rings = []
+    for k, phi in enumerate((0.35, 0.85, 1.25, 1.62)):
+        rings.append(Ring(tuple(ctr + a * R * math.cos(phi)), R * math.sin(phi), R * math.sin(phi) * 1.05,
+                          k / 3.0, upp, cla, 0.5))
+    mb.tube(rings, BODY_SIDES["pauldron"][lod], -a, (0, 0, 1), "pauldron", lod,
+            cap_start="pauldron", cap_end="cap_leather", bulge_start=0.15, smooth_angle=70)
+
+
+def _add_belt(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
+    """Closed band around the hips."""
+    if not BODY_SIDES["belt"][lod]:
+        return
+    pel, spi = _j(sk, "pelvis"), _j(sk, "spine")
+    belt = [Ring((0, 41.2, 0.0), 6.5, 4.45, 0.0, pel, spi, 0.7), Ring((0, 41.2, 0.05), 7.0, 4.95, 0.1, pel, spi, 0.7),
+            Ring((0, 39.0, 0.05), 7.3, 5.15, 0.9, pel, pel, 1.0), Ring((0, 39.0, 0.0), 6.85, 4.7, 1.0, pel, pel, 1.0)]
+    mb.tube(belt, BODY_SIDES["belt"][lod], (0, -1, 0), (0, 0, 1), "belt", lod, smooth_angle=50)
+
+
+def _add_tabard(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
+    """Front panel following the body contour (team colour)."""
+    pel, spi, che = _j(sk, "pelvis"), _j(sk, "spine"), _j(sk, "chest")
     rows = [(56.0, 2.6, 6.0, che, che, 1.0), (50.0, 3.0, 5.85, che, che, 1.0),
             (44.5, 3.0, 4.95, spi, spi, 1.0), (40.1, 3.1, 5.6, pel, spi, 0.7),
             (35.0, 3.2, 5.1, pel, pel, 1.0), (29.0, 3.3, 5.0, pel, pel, 1.0)]
@@ -330,6 +348,21 @@ def build_blockout_mesh(sk: Skeleton, lod: int) -> MeshBuilder:
     tris += [(last + 0, last + 2, last + 3), (last + 0, last + 3, last + 1)]   # bottom hem
     tris += [(0, 1, 3), (0, 3, 2)]                                             # top edge
     mb.triangles(pos, uvs, tris, jw, smooth_angle=35)
+
+
+def build_blockout_mesh(sk: Skeleton, lod: int) -> MeshBuilder:
+    """The bare humanoid: trousers, tabard, pauldrons and a belt."""
+    mb = MeshBuilder(L.BLOCKOUT_SIZE, L.BLOCKOUT, skinned=True)
+    _add_torso(mb, sk, lod, TORSO_ROWS)
+    _add_neck_and_head(mb, sk, lod)
+    for side, sgn in (("l", 1.0), ("r", -1.0)):
+        _add_arm(mb, sk, lod, side, sgn)
+        _add_hand(mb, sk, lod, side, sgn)
+        _add_leg(mb, sk, lod, side, sgn)
+        _add_foot(mb, sk, lod, side, sgn)
+        _add_pauldron(mb, sk, lod, side, sgn)
+    _add_belt(mb, sk, lod)
+    _add_tabard(mb, sk, lod)
     return mb
 
 
@@ -838,10 +871,12 @@ BLOCKOUT_EVENTS = [
 ]
 
 
-def _write_character(name: str, sk: Skeleton, meshes_in, hit_mesh, notes):
+def _write_character(name: str, sk: Skeleton, meshes_in, hit_mesh, notes, material: str = "models/blockout"):
     """Writes a skinned character (glTF + .gqc) with the blockout's animations,
     attachments and events. Hit boxes come from `hit_mesh` (the bare blockout),
-    so headgear never changes them: the server traces one hit box table."""
+    so an outfit never changes them: the server traces one hit box table. The
+    feet are kept on the floor by `hit_mesh` too, so every character plays the
+    same clips."""
     meshes_m = []
     for lod, m in enumerate(meshes_in):
         mm = type(m)(m.positions * INCH_TO_M, m.normals, m.uvs, m.indices, m.joints, m.weights)
@@ -851,7 +886,7 @@ def _write_character(name: str, sk: Skeleton, meshes_in, hit_mesh, notes):
     def clamped(func):
         return lambda sk_, t, dur: ground_clamp(sk_, hit_mesh, *func(sk_, t, dur))
     anims = [(n, d, loop, clamped(f)) for n, d, loop, f in BLOCKOUT_ANIMS]
-    _export_skeletal(path, sk, meshes_m, "models/blockout", "../../textures/models/blockout.png", anims)
+    _export_skeletal(path, sk, meshes_m, material, f"../../textures/{material}.png", anims)
     hit = []
     for bone, group, extra in BLOCKOUT_HITBOXES:
         lo, hi = _hitbox_from_mesh(hit_mesh, sk, bone, extra)
@@ -874,53 +909,261 @@ def generate_blockout():
 
 
 # ===========================================================================
-# Faction characters (MVP M7 temporary art, MVP_PLAN 4.6): the blockout with
-# a silhouette element per faction, team colour first. Ashen Covenant: a
-# pointed hood in the team panel's cloth (ember on the team mask); Lantern
-# Wardens: a round helm with a crest (metal with the team band, azure crest).
+# Faction characters (MVP M7 temporary art, MVP_PLAN 4.6): robed mages on the
+# blockout's skeleton, team colour first. Both wear a floor-length robe with
+# wide sleeves (team stripe, cuffs and hem). Ashen Covenant: a deep pointed
+# hood in the team colour and a long cloak. Lantern Wardens: a pointed hat
+# with a wide brim and a shoulder mantle, both in the team colour, over a
+# short pointed cape.
+#
+# Cloth is skinned to the skeleton as it is (no cloth bones). Below the hips
+# it hangs between the pelvis and the feet: the hem follows the feet, so it
+# stays level and above the floor in every standing pose, and the legs are
+# left out of the mesh (nothing can poke through the skirt).
 # ===========================================================================
 
-def add_hood(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
-    hed = _j(sk, "head")
-    sides = (14, 10, 7)[lod]
-    # y, side radius, front radius, z offset (back), keep: the face stays in front of the cowl
-    rows = [(62.0, 5.0, 4.8, -1.6, 2), (65.0, 5.1, 5.0, -1.4, 1), (68.5, 5.0, 5.0, -1.1, 2),
-            (71.0, 4.5, 4.5, -1.4, 1), (73.0, 3.3, 3.1, -2.2, 2), (74.6, 1.5, 1.3, -3.4, 1), (75.4, 0.3, 0.3, -4.4, 2)]
-    rings = [Ring((0.0, y, z), rs, rf, i / (len(rows) - 1), hed, hed, 1.0, keep)
-             for i, (y, rs, rf, z, keep) in enumerate(rows)]
-    mb.tube(rings, sides, (0, 1, 0), (0, 0, 1), "tabard", lod, smooth_angle=70)
+SKIRT_COLUMNS = (18, 10, 6)       # per LOD; not a multiple of 4, so no column lies on the centre line
+SKIRT_ROWS = [
+    # y,   rs,   rf,  z-off, keep
+    (40.6, 6.8, 4.8, 0.0, 2), (36.5, 7.6, 5.6, 0.0, 1), (30.0, 8.4, 6.3, -0.1, 2), (23.5, 9.0, 6.9, -0.2, 0),
+    (17.0, 9.5, 7.4, -0.3, 2), (9.5, 10.0, 7.8, -0.5, 1), (3.0, 10.4, 8.1, -0.6, 2),
+]
+HANG_TOP, HANG_FEET = 36.5, 9.5   # cloth above HANG_TOP follows the pelvis, below HANG_FEET the feet
+HEM_BLEND = 4.0                   # half-width of the band in which the hem blends from one foot to the other
 
 
-def add_helm(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
+def _blend(j0: int, j1: int, w0: float):
+    """Skin weights (j0, j1, w0) with an unused second joint folded away."""
+    if w0 >= 1.0:
+        return (j0, j0, 1.0)
+    if w0 <= 0.0:
+        return (j1, j1, 1.0)
+    return (j0, j1, w0)
+
+
+def _hang_weights(sk: Skeleton, x: float, y: float):
+    """Skin weights of cloth hanging below the hips at height y (bind pose).
+    The share of the feet grows linearly toward the hem. Between the hips and
+    the hem a vertex follows the pelvis and the foot of its own side (two
+    influences); at the hem it follows only the feet, blended across the
+    middle so that the hem line has no step between the legs."""
+    share = (HANG_TOP - y) / (HANG_TOP - HANG_FEET)
+    pel, foot_l, foot_r = _j(sk, "pelvis"), _j(sk, "foot_l"), _j(sk, "foot_r")
+    if share >= 1.0:
+        return _blend(foot_l, foot_r, 0.5 + x / (2.0 * HEM_BLEND))
+    return _blend(foot_l if x > 0.0 else foot_r, pel, share)
+
+
+def _back_weights(sk: Skeleton, x: float, y: float):
+    """Skin weights of cloth lying on the back at height y: the torso's bone
+    at that height, then `_hang_weights` below the hips."""
+    pel, spi, che = _j(sk, "pelvis"), _j(sk, "spine"), _j(sk, "chest")
+    if y >= 44.5:
+        return _blend(che, spi, (y - 44.5) / 6.0)
+    if y >= 38.5:
+        return _blend(spi, pel, (y - 38.5) / 6.0)
+    return _hang_weights(sk, x, y)
+
+
+def _add_sleeve(mb: MeshBuilder, sk: Skeleton, lod: int, side: str, sgn: float) -> None:
+    """Wide sleeve over the whole arm (axis along +-X, front +Z). It opens
+    into a bell at the wrist, deeper toward the back: that side hangs below
+    the forearm when the elbow is bent. The cuff is closed by a dark hollow
+    with the wrist in it."""
+    cla, upp, fore, hand = (_j(sk, f"{n}_{side}") for n in ("clavicle", "upper_arm", "forearm", "hand"))
+    sleeve = [
+        # x,   rs,  rf,  z-off, j0, j1, w0, keep (the first ring stays inside the chest when the arm is raised)
+        (2.0, 2.2, 2.6, 0.0, cla, cla, 1.0, 2), (5.0, 2.3, 2.8, 0.0, upp, cla, 0.4, 2),
+        (8.0, 2.7, 3.0, 0.0, upp, cla, 0.85, 1),
+        (11.5, 2.9, 3.0, 0.0, upp, upp, 1.0, 2), (15.0, 2.8, 3.0, -0.1, upp, upp, 1.0, 0),
+        (17.3, 2.8, 3.1, -0.1, upp, fore, 0.75, 1), (18.5, 2.8, 3.2, -0.2, upp, fore, 0.5, 2),
+        (19.7, 2.9, 3.3, -0.2, fore, upp, 0.75, 1), (23.0, 3.1, 3.7, -0.4, fore, fore, 1.0, 2),
+        (26.4, 3.4, 4.2, -0.7, fore, fore, 1.0, 1), (28.4, 3.6, 4.5, -0.9, fore, fore, 1.0, 2),
+    ]
+    rings = [Ring((sgn * x, 58.0, z), rs, rf, max(0.0, (x - 5.0) / (28.4 - 5.0)), j0, j1, w0, keep)
+             for x, rs, rf, z, j0, j1, w0, keep in sleeve]
+    mb.tube(rings, BODY_SIDES["arm"][lod], (sgn, 0, 0), (0, 0, 1), "sleeve", lod, cap_end="shadow",
+            bulge_end=-2.4)
+    wrist = [Ring((sgn * 25.6, 58.0, 0.0), 1.6, 1.9, 0.0, fore),
+             Ring((sgn * 28.6, 58.0, 0.0), 1.4, 1.7, 1.0, fore, hand, 0.5)]
+    mb.tube(wrist, BODY_SIDES["hand"][lod], (sgn, 0, 0), (0, 0, 1), "neck", lod)
+
+
+def _add_skirt(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
+    """The robe from the waist to the ankles, with a dark cap under the hem.
+    Columns start at the model's right side and go round by the front."""
+    n = SKIRT_COLUMNS[lod]
+    y_top, y_hem = SKIRT_ROWS[0][0], SKIRT_ROWS[-1][0]
+    rows = []
+    for y, rs, rf, z, keep in SKIRT_ROWS:
+        if keep < lod:
+            continue
+        points = []
+        for j in range(n + 1):
+            th = math.pi / 2 + 2.0 * math.pi * (j % n) / n
+            x = -rs * math.sin(th)
+            points.append(((x, y, z - rf * math.cos(th)), _hang_weights(sk, x, y)))
+        rows.append(((y_top - y) / (y_top - y_hem), points))
+    mb.sheet(rows, "skirt")
+    hem = rows[-1][1][:n]
+    centre = ((0.0, y_hem, SKIRT_ROWS[-1][3]), _hang_weights(sk, 0.0, y_hem))
+    pos = [centre[0]] + [p for p, _ in hem]
+    jw = [centre[1]] + [w for _, w in hem]
+    tris = [(0, 1 + (j + 1) % n, 1 + j) for j in range(n)]
+    mb.triangles(pos, [mb._uv("shadow", 0.5, 0.5)] * len(pos), tris, jw)
+
+
+def _add_cloak(mb: MeshBuilder, sk: Skeleton, lod: int, rows, point: float = 0.0) -> None:
+    """Cloak down the back, between the arms, with a lining on the inside.
+    rows: (y, half-width, rs, rf, keep): each row is an arc of the ellipse
+    (rs, rf) around the body axis. `point`: how far the middle of the hem
+    hangs below its corners."""
+    n = (8, 6, 4)[lod]                # an even count: no column on the centre line
+    y_top, y_hem = rows[0][0], rows[-1][0]
+    grid = []
+    for y, hw, rs, rf, keep in rows:
+        if keep < lod:
+            continue
+        points = []
+        for j in range(n):
+            xi = 1.0 - 2.0 * j / (n - 1)          # from the model's left to its right
+            x = hw * xi
+            py = y - point * (1.0 - abs(xi)) if y == y_hem else y
+            points.append(((x, py, -rf * math.sqrt(1.0 - (x / rs) ** 2)), _back_weights(sk, x, py)))
+        grid.append(((y_top - y) / (y_top - y_hem), points))
+    mb.sheet(grid, "cloak", back_rect="lining")
+
+
+def _add_hood(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
+    """Deep pointed hood with a cowl over the shoulders. Rows are rings around
+    the head, open at the front between the brow and the chin; the rim stands
+    in front of the face, and the inside is dark."""
+    hed, nec, che = _j(sk, "head"), _j(sk, "neck"), _j(sk, "chest")
+    rows = [
+        # y, z-off, rs, rf back, rf front, half-opening (degrees), skin, keep
+        (77.4, -5.8, 0.3, 0.3, 0.3, 0.0, (hed, hed, 1.0), 2),          # the tip droops backward
+        (76.2, -4.4, 1.6, 1.6, 1.6, 0.0, (hed, hed, 1.0), 1),
+        (74.6, -2.8, 3.2, 3.1, 3.3, 0.0, (hed, hed, 1.0), 2),
+        (73.0, -1.2, 4.5, 4.3, 5.6, 0.0, (hed, hed, 1.0), 1),
+        (71.3, -0.4, 5.1, 5.1, 6.6, 26.0, (hed, hed, 1.0), 2),         # brow
+        (68.8, 0.0, 5.4, 5.4, 6.5, 41.0, (hed, hed, 1.0), 1),
+        (66.2, 0.0, 5.4, 5.4, 6.3, 44.0, (hed, hed, 1.0), 2),
+        (64.0, 0.0, 5.2, 5.1, 6.0, 38.0, (hed, hed, 1.0), 1),
+        (62.2, 0.0, 5.0, 4.7, 5.5, 20.0, (hed, hed, 1.0), 2),          # chin
+        (61.2, 0.1, 6.4, 4.9, 5.3, 0.0, (nec, che, 0.5), 2),
+        (60.2, 0.1, 9.6, 5.6, 5.8, 0.0, (che, che, 1.0), 1),           # cowl on the shoulders
+        (58.2, 0.2, 11.8, 6.3, 6.4, 0.0, (che, che, 1.0), 2),
+        (56.0, 0.2, 12.2, 6.9, 7.0, 0.0, (che, che, 1.0), 2),
+    ]
+    n = (15, 11, 7)[lod]
+    grid = []
+    for i, (y, z, rs, rf_back, rf_front, opening, skin, keep) in enumerate(rows):
+        if keep < lod:
+            continue
+        a0 = math.radians(opening)
+        points = []
+        for j in range(n):
+            a = a0 + (2.0 * math.pi - 2.0 * a0) * j / (n - 1)      # from the front by the model's left
+            rf = rf_front if math.cos(a) > 0.0 else rf_back
+            points.append(((rs * math.sin(a), y, z + rf * math.cos(a)), skin))
+        grid.append((i / (len(rows) - 1), points))
+    mb.sheet(grid, "headgear", back_rect="shadow", smooth_angle=70)
+
+
+def _add_hat(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
+    """Pointed hat: a crown whose tip flops backward and a wide, drooping brim."""
     hed = _j(sk, "head")
     sides = (14, 10, 7)[lod]
-    rows = [(65.6, 4.9, 5.3, 0.2, 2), (66.4, 4.6, 5.0, 0.2, 2), (68.5, 4.5, 4.9, 0.1, 1),
-            (70.6, 4.1, 4.5, 0.0, 2), (72.0, 3.2, 3.5, -0.1, 1), (72.9, 1.7, 1.9, -0.1, 2)]
-    rings = [Ring((0.0, y, z), rs, rf, i / (len(rows) - 1), hed, hed, 1.0, keep)
-             for i, (y, rs, rf, z, keep) in enumerate(rows)]
-    mb.tube(rings, sides, (0, 1, 0), (0, 0, 1), "pauldron", lod, cap_end="pauldron", smooth_angle=60,
-            bulge_end=0.4)
-    # crest: a team-coloured ridge from brow to nape
-    mb.box((0.0, 74.0, -0.4), (0.5, 1.4, 3.6), rects={"*": "tabard"}, joint=(hed, hed, 1.0))
+    crown = [
+        # y, rs, rf, z-off, keep
+        (69.3, 4.5, 4.7, 0.2, 2), (71.2, 4.2, 4.4, 0.1, 1), (73.6, 3.3, 3.5, -0.3, 2), (76.0, 2.2, 2.3, -1.2, 1),
+        (78.0, 1.2, 1.3, -2.6, 2), (79.2, 0.5, 0.5, -4.2, 1), (79.6, 0.1, 0.1, -5.6, 2),
+    ]
+    rings = [Ring((0.0, y, z), rs, rf, 1.0 - i / (len(crown) - 1), hed, hed, 1.0, keep)
+             for i, (y, rs, rf, z, keep) in enumerate(crown)]
+    mb.tube(rings, sides, (0, 1, 0), (0, 0, 1), "headgear", lod, smooth_angle=70)
+    under = [Ring((0.0, 69.2, 0.2), 4.0, 4.2, 0.0, hed), Ring((0.0, 68.5, 0.3), 9.2, 9.6, 1.0, hed)]
+    mb.tube(under, sides, (0, 1, 0), (0, 0, 1), "lining", lod)
+    top = [Ring((0.0, 68.5, 0.3), 9.2, 9.6, 0.0, hed), Ring((0.0, 68.9, 0.3), 9.2, 9.6, 0.12, hed),
+           Ring((0.0, 69.8, 0.2), 4.4, 4.6, 1.0, hed)]
+    mb.tube(top, sides, (0, 1, 0), (0, 0, 1), "brim", lod, smooth_angle=50)
+
+
+def _add_mantle(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
+    """Shoulder mantle: a cone from the neck over the shoulders, dark underneath."""
+    che, nec = _j(sk, "chest"), _j(sk, "neck")
+    sides = (14, 10, 7)[lod]
+    mantle = [
+        # y, rs, rf, z-off, v, j0, j1, w0, keep
+        (51.5, 12.4, 7.8, 0.2, 1.0, che, che, 1.0, 2), (55.0, 12.3, 7.5, 0.2, 0.66, che, che, 1.0, 1),
+        (58.6, 11.8, 6.7, 0.2, 0.36, che, che, 1.0, 2), (60.6, 9.2, 5.6, 0.1, 0.16, che, che, 1.0, 2),
+        (61.9, 4.8, 4.0, 0.1, 0.0, che, nec, 0.5, 2),
+    ]
+    rings = [Ring((0.0, y, z), rs, rf, v, j0, j1, w0, keep) for y, rs, rf, z, v, j0, j1, w0, keep in mantle]
+    mb.tube(rings, sides, (0, 1, 0), (0, 0, 1), "mantle", lod, smooth_angle=70)
+    under = [Ring((0.0, 52.8, 0.2), 9.4, 5.6, 0.0, che), Ring((0.0, 51.5, 0.2), 12.4, 7.8, 1.0, che)]
+    mb.tube(under, sides, (0, 1, 0), (0, 0, 1), "shadow", lod)
+
+
+COVENANT_CLOAK = [
+    # y, half-width, rs, rf, keep: from under the cowl to the ankles
+    (58.5, 8.2, 11.0, 5.4, 2), (54.0, 8.8, 11.5, 6.3, 1), (48.0, 9.0, 11.5, 6.5, 2),
+    (42.0, 9.0, 11.3, 6.6, 1), (36.5, 9.2, 11.6, 7.4, 2), (30.0, 9.6, 12.0, 8.2, 0), (23.5, 10.0, 12.4, 8.8, 2),
+    (17.0, 10.4, 12.8, 9.3, 1), (9.5, 10.9, 13.3, 9.9, 0), (4.5, 11.2, 13.6, 10.3, 2),
+]
+WARDEN_CAPE = [
+    # from under the mantle to the knees
+    (57.5, 8.0, 11.0, 5.6, 2), (52.0, 8.6, 11.5, 6.4, 1), (46.0, 8.8, 11.5, 6.5, 2), (40.0, 8.8, 11.3, 6.7, 1),
+    (34.0, 9.0, 11.8, 7.7, 2), (28.0, 9.2, 12.2, 8.4, 1), (22.0, 9.2, 12.5, 8.9, 2),
+]
+
+
+def _covenant_outfit(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
+    _add_hood(mb, sk, lod)
+    _add_cloak(mb, sk, lod, COVENANT_CLOAK)
+
+
+def _warden_outfit(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
+    _add_hat(mb, sk, lod)
+    _add_mantle(mb, sk, lod)
+    _add_cloak(mb, sk, lod, WARDEN_CAPE, point=6.0)
+
+
+def build_mage_mesh(sk: Skeleton, lod: int, add_outfit) -> MeshBuilder:
+    """A robed mage: the blockout's torso, head, hands and feet under a
+    floor-length robe with wide sleeves and a belt; `add_outfit` adds the
+    faction's headgear and cloak."""
+    mb = MeshBuilder(L.MAGE_SIZE, L.MAGE, skinned=True)
+    _add_torso(mb, sk, lod, TORSO_ROWS[2:])      # from the hips up: the skirt replaces the rest
+    _add_neck_and_head(mb, sk, lod)
+    for side, sgn in (("l", 1.0), ("r", -1.0)):
+        _add_sleeve(mb, sk, lod, side, sgn)
+        _add_hand(mb, sk, lod, side, sgn)
+        _add_foot(mb, sk, lod, side, sgn)
+    _add_belt(mb, sk, lod)
+    _add_skirt(mb, sk, lod)
+    add_outfit(mb, sk, lod)
+    return mb
 
 
 FACTION_CHARACTERS = [
-    ("covenant", add_hood, "Ashen Covenant: the blockout with a pointed hood (team cloth: ember)."),
-    ("warden", add_helm, "Lantern Wardens: the blockout with a round helm and a crest (team band: azure)."),
+    # name (model and atlas), outfit, note for the .gqc
+    ("covenant", _covenant_outfit,
+     "Ashen Covenant: robed mage with a deep pointed hood (team colour: ember) and a long cloak."),
+    ("warden", _warden_outfit,
+     "Lantern Wardens: robed mage with a wide-brimmed pointed hat and a shoulder mantle (team colour: azure)."),
 ]
 
 
 def generate_faction_characters(sk: Skeleton, blockout_lod0) -> list[str]:
     out = []
-    for name, headgear, note in FACTION_CHARACTERS:
-        meshes = []
-        for lod in range(3):
-            mb = build_blockout_mesh(sk, lod)
-            headgear(mb, sk, lod)
-            meshes.append(mb.build())
+    for name, add_outfit, note in FACTION_CHARACTERS:
+        meshes = [build_mage_mesh(sk, lod, add_outfit).build() for lod in range(3)]
         out += _write_character(name, sk, meshes, blockout_lod0,
-                                [note, "Same skeleton, animations, attachments and hit boxes as blockout.gqc",
-                                 "(hit boxes from the bare blockout: headgear is not a target)."])
+                                [note, f"Material \"models/{name}\" -> textures/models/{name}.png (+ {name}_mp.png).",
+                                 "Same skeleton, animations, attachments and hit boxes as blockout.gqc",
+                                 "(hit boxes from the bare blockout: cloth and headgear are not targets)."],
+                                material=f"models/{name}")
     return out
 
 
