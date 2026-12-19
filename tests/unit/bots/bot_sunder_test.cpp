@@ -13,6 +13,8 @@
 #include "bot_test_util.h"
 #include "engine/core/bit_equal.h"
 #include "game/server/bot_routes.h"
+#include "game/server/sv_minions.h"
+#include "game/server/sv_spell.h"
 
 using namespace game;
 using btest::BotSim;
@@ -212,6 +214,47 @@ TEST_CASE("bot sunder: a bot walks around a character that blocks a gap on its p
     CHECK(sim->s().rift_site == 'A');
     CHECK(bot.stats().max_stuck_ticks >= 64);  // it did run into the dummy
     CHECK(bot.stats().stuck_reports == 0);
+}
+
+// Regression (headless match, seed 1019): a bot stood behind its own team's Skeleton, which guarded
+// the only way on its path. A Skeleton now steps aside for a teammate that walks into it.
+TEST_CASE("bot sunder: a bot gets past its own team's Skeleton guarding the only way") {
+    // A gap through the middle wall is the only way to either site: 64 u, two characters' width
+    // with nothing to spare (the navmesh needs more than 56): no way past a Skeleton standing in it.
+    constexpr f32 kNarrowSouth = 260.0f;
+    constexpr f32 kNarrowNorth = 324.0f;
+    stest::MapBuilder b;
+    b.room(Vec3(-2048, -1024, 0), Vec3(2048, 1024, 384));
+    b.world_box(Vec3(-btest::kWallHalf, -1024, 0), Vec3(btest::kWallHalf, kNarrowSouth, 384));
+    b.world_box(Vec3(-btest::kWallHalf, kNarrowNorth, 0), Vec3(btest::kWallHalf, 1024, 384));
+    btest::add_sunder_entities(b);
+    const std::vector<u8> map = btest::with_navmesh(b.build("bots_closed_test", 0x6AA));
+    game::SunderRules rules = btest::short_rules();
+    rules.round_time = 115.0f;
+    BotSim sim(rules, false, 7, false, &map);
+    const u32 slot = static_cast<u32>(sim.add("carrier", kTeamCovenant));
+    REQUIRE(sim.until(MatchPhase::Live, 64 * 30));
+    // Two Covenant Skeletons, set to guard for the whole test: one in the gap, one out of the way.
+    const ItemSpellDef* bell = sv_spell_world(*sim.w)->spells.item(static_cast<u32>(sim.items.find_id("grave_bell")));
+    REQUIRE(bell);
+    const u16 item = static_cast<u16>(sim.items.find_id("grave_bell") + 1);
+    REQUIRE(sv_minions_summon(*sim.w, sim.w->player_handle(slot), item, bell->cast[0].thrown.summon,
+                              Vec3(-1000, -800, 0), Vec3(1, 0, 0)) == 2);
+    const Vec3 spots[2] = {Vec3(0.0f, (kNarrowSouth + kNarrowNorth) * 0.5f, 0.0f), Vec3(-1000.0f, -800.0f, 0.0f)};
+    u32 k = 0;
+    for (u32 i = 0; i < sim.w->entities().high_water(); ++i) {
+        MinionComponent* m = sim.w->minions().get(i);
+        if (!m) continue;
+        m->pm = pmove_spawn_state(spots[k] + Vec3(0, 0, 40));
+        sim.w->entities().at(i).origin = m->pm.origin;
+        m->state = MinionState::Guard;
+        m->goal = spots[k++];
+        m->end_tick = sim.w->tick() + 64 * 200;  // no falling apart after 20 s: it must make way
+    }
+    REQUIRE(k == 2);
+    REQUIRE(sim.w->nav().path_length(Vec3(-1000, 300, 0), btest::kNexusA) > 0.0f);  // the gap is on the mesh
+    REQUIRE(sim.until(MatchPhase::RiftPlanted, 64 * 100));
+    CHECK(sim.director.bot(slot).stats().stuck_reports == 0);
 }
 
 TEST_CASE("bot sunder: bots wait at a timed gate without counting as stuck, then go through") {

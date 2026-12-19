@@ -1,8 +1,9 @@
 // Minions (MVP M8; docs/design/minions.md): the Grave Bell's skeletons on a
 // map with a baked navmesh: the definitions, rising, advancing along the
 // throw, engaging an enemy in sight, the telegraphed swing (and
-// backpedalling out of it), headshots, the caps, the lifetime, sight through
-// fog, and in Sunder the rewards and the collapse at the round's end.
+// backpedalling out of it), stepping aside for a teammate who walks into one,
+// headshots, the caps, the lifetime, sight through fog, and in Sunder the
+// rewards and the collapse at the round's end.
 #include <doctest.h>
 
 #include "bot_test_util.h"
@@ -58,11 +59,13 @@ struct World {
     u32 summon(u32 owner, Vec3 at, Vec3 dir) {
         return sv_minions_summon(*w, w->player_handle(owner), bell_item(), bell(), at, dir);
     }
-    void run(u32 ticks = 1) {
+    void run(u32 ticks = 1) { run_with(kMaxPlayers, UserCmd{}, ticks); }
+    // Runs `ticks` with player `mover` sending `move` (every other player stands).
+    void run_with(u32 mover, UserCmd move, u32 ticks) {
         for (u32 t = 0; t < ticks; ++t) {
             for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
                 if (!w->player(slot)) continue;
-                UserCmd c{};
+                UserCmd c = slot == mover ? move : UserCmd{};
                 c.command_number = ++command;
                 c.tick = w->tick();
                 w->set_player_cmd(slot, c);
@@ -204,6 +207,35 @@ TEST_CASE("minions: they engage an enemy in sight, swing after a 0.4 s wind-up; 
         stest::place(*t.w, enemy, Vec3(-650, 950, 40));
         t.run(30);
         CHECK(t.w->player(enemy)->health == hp);
+    }
+}
+
+// Headless matches (seed 1019): a Covenant bot fetching the dropped seed stood 10 s behind its own
+// team's Skeleton, which guarded the only way to it.
+TEST_CASE("minions: a teammate walking into a guarding skeleton makes it step aside; one standing by does not") {
+    World t;
+    const u32 owner = t.add("owner", kTeamCovenant, Vec3(-1700, 600, 40));
+    REQUIRE(t.summon(owner, Vec3(-1000, 600, 0), Vec3(1, 0, 0)) == 2);
+    t.run(64 * 10);
+    REQUIRE(t.minion(0)->state == MinionState::Guard);
+    const Vec3 spot = t.minion(0)->pm.origin;
+    const u32 mate = t.add("mate", kTeamCovenant, spot - Vec3(40, 0, 0));
+    SUBCASE("standing by") {
+        t.run(64 * 2);
+        CHECK(grim::length2d(t.minion(0)->pm.origin - spot) < 4.0f);
+    }
+    SUBCASE("walking into it") {
+        // East, straight at it: within a second it steps aside (the teammate's right: south).
+        t.run_with(mate, stest::cmd(0.0f, 0.0f, kMoveAxisMax), 64);
+        const MinionComponent* m = t.minion(0);
+        CHECK(grim::length2d(m->pm.origin - spot) > 32.0f);
+        CHECK(m->pm.origin.y < spot.y - 24.0f);
+        CHECK(m->state == MinionState::Guard);
+        // It guards where it stepped to: back on its spot it would block the way again.
+        t.run(64 * 3);
+        CHECK(t.minion(0)->state == MinionState::Guard);
+        CHECK(grim::length2d(t.minion(0)->goal - spot) > 32.0f);
+        CHECK(grim::length2d(t.minion(0)->pm.origin - t.minion(0)->goal) < 64.0f);
     }
 }
 

@@ -256,7 +256,11 @@ centre within 1,024 u that stay 48 u clear of the blocker, the shortest;
 it walks to that point first (for at most 8 s), then on. In a headless
 match (seed 1007) a Warden stood for 10 s behind his team's two Skeletons
 in the 80 u gap between a pillar and the wall of the great hall; with the
-blocker in the only way there is no detour and the bot keeps trying. A bot
+blocker in the only way there is no detour. Since 2026-12-19 a bot's own
+team's Skeleton steps aside for it when it keeps walking into it
+([minions.md](minions.md) §3); an enemy Skeleton it shoots (Fighting,
+below). Only a dummy or another fixed character in the only way still holds
+a bot. A bot
 whose hull overlaps another player's walks straight out of it. A bot still stuck after 10 s logs
 `bots: <name> stuck for 10 s at ..., blocked by ...` (the headless check):
 a player by name, another entity by its type, team and position (`a minion
@@ -427,7 +431,9 @@ fills the slot again. `bot_fill` fills both teams once; `bot_difficulty`
   under fire from two enemies falling back out of their sight with the site
   in view and one that is not under fire keeping its post, a bot with only
   its dagger closing in and hitting, and a bot shooting the enemy Skeletons
-  it sees (`bot_cover_test`, on a map with a pillar beside each site's hold).
+  it sees (`bot_cover_test`, on a map with a pillar beside each site's hold);
+  a bot getting past its own team's Skeleton guarding the only way
+  (`bot_sunder_test`).
 * Replay scenarios with bots (`tests/golden/replay/README.md`): `bots_plant`,
   `bots_seal`, `bots_retake`, `bots_save` (Hard bots since the 2026-12-16
   playtest, so the retake's two kills and the Seal fit the 15 s scenario).
@@ -470,11 +476,15 @@ Wardens lost 2.6 players before the plant for every 1.9 of the Covenant's;
 at a plant the Covenant usually had four or five alive to the Wardens' two
 or three, and at even numbers the retake's fights went the Wardens' way.
 
-**Open:** a bot blocked by its own team's Skeleton in the only way is still
-stuck (§5; seed 1019 of `dev.py test-bots`: a Covenant bot fetching the
-dropped seed, a Covenant Skeleton guarding beside it); the fix is for a
-Skeleton to make way for a teammate (`docs/design/minions.md`), not in the
-bots. The navmesh has polygons inside solid brushes (321 of the 716 polygon
+Then (the same day) Skeletons step aside for a teammate who walks into
+them ([minions.md](minions.md) §3): at seed 1019 of `dev.py test-bots` a
+Covenant bot fetching the dropped seed had stood behind a Covenant Skeleton
+guarding beside it. With it, the same 80 matches per seed range: the
+Covenant at 52.9% and 51.2% (no change beyond noise), no bot stuck behind a
+Skeleton; `dev.py test-bots` passes every check (the Covenant at 47.1% of
+429 rounds, Hard beat Easy in 95.6%).
+
+**Open:** the navmesh has polygons inside solid brushes (321 of the 716 polygon
 centres of `ashford_keep` lie in a solid, most of them under the map at
 z −158; on a test map a pillar's footprint was joined to the floor round
 it), which may be the bot stuck at (1080 1424) on `ashford_keep` (a few in

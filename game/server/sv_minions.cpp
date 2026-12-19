@@ -22,6 +22,16 @@ constexpr f32 kStuckDistance = 16.0f;   // slower than this (u/s) while walking 
 constexpr f32 kCorpseSeconds = 1.5f;    // a collapsed minion lies this long, then is removed
 constexpr u32 kLoseTargetTicks = 128;   // a target out of sight this long is given up (2 s)
 constexpr u32 kReplanTicks = 64;        // an engaging minion re-plans its path every second
+// Making way (minions.md 3): a teammate this close (2D, between centres: two hull halves and a
+// margin) whose command keeps walking into a minion that is not fighting, for kPressTicks, makes it
+// step aside for kYieldTicks: right of the teammate's way, else left, else straight away.
+constexpr f32 kPressContact = 44.0f;
+constexpr f32 kPressHeight = 64.0f;  // ... and no further apart in height
+constexpr f32 kPressAim = 0.5f;      // its walk points at the minion within 60 degrees
+constexpr u8 kPressTicks = 16;       // a quarter second: a teammate brushing past is no reason
+constexpr u32 kYieldTicks = 64;
+constexpr f32 kYieldClear = 48.0f;  // a way aside needs this much room (walls only)
+constexpr f32 kStepLift = 18.0f;    // walls are looked for a step above the feet
 
 struct Registry {
     MinionTable defs;
@@ -188,6 +198,74 @@ EntityHandle find_enemy(const GameWorld& w, const MinionComponent& m, u8 team, f
     return best;
 }
 
+// ---- Making way --------------------------------------------------------------------------------------------------
+
+// The horizontal direction player `p`'s last command walks in (zero when it stands).
+Vec3 wish_dir(const PlayerComponent& p) {
+    const UserCmd& c = p.last_cmd;
+    if (c.forward == 0 && c.side == 0) return Vec3();
+    const f32 yaw = usercmd_yaw(c) * grim::kPi / 180.0f;
+    const Vec3 fwd(grim::det_cos(yaw), grim::det_sin(yaw), 0.0f);
+    const Vec3 right(fwd.y, -fwd.x, 0.0f);  // a positive side move walks right
+    return grim::normalize_or(fwd * static_cast<f32>(c.forward) + right * static_cast<f32>(c.side), Vec3());
+}
+
+// A living teammate of `team` in contact with the minion whose command walks into it; its slot, or -1.
+i32 pressing_teammate(const GameWorld& w, const MinionComponent& m, u8 team) {
+    for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
+        const PlayerComponent* p = w.player(slot);
+        if (!p || !p->alive || p->team != team || (p->cheats & kEntNoclip)) continue;
+        Vec3 to = m.pm.origin - p->pm.origin;
+        if (grim::abs(to.z) > kPressHeight) continue;
+        to.z = 0.0f;
+        const f32 d = grim::length(to);
+        if (d > kPressContact || d < 0.01f) continue;
+        if (grim::dot(wish_dir(*p), to * (1.0f / d)) > kPressAim) return static_cast<i32>(slot);
+    }
+    return -1;
+}
+
+// The way aside from a teammate at `from`: right of its way, else left, else straight away; only
+// walls count (the teammate is right there).
+Vec3 way_aside(const GameWorld& w, const MinionComponent& m, Vec3 from) {
+    Vec3 away = m.pm.origin - from;
+    away.z = 0.0f;
+    away = grim::normalize_or(away, Vec3(1.0f, 0.0f, 0.0f));
+    const Vec3 right(away.y, -away.x, 0.0f);
+    const Vec3 start = m.pm.origin + Vec3(0.0f, 0.0f, kStepLift);
+    for (const Vec3 dir : {right, right * -1.0f}) {
+        const grim::TraceResult tr = w.collision().trace(start, start + dir * kYieldClear, pmove_hull_mins(m.pm),
+                                                         pmove_hull_maxs(m.pm), grim::gbsp::kMaskPlayerSolid);
+        if (!tr.hit()) return dir;
+    }
+    return away;
+}
+
+// A minion advancing or guarding that a teammate keeps walking into steps aside for kYieldTicks
+// (a Skeleton guarding a doorway kept a bot from its way for 10 s: bots.md 5). Afterwards a
+// guarding minion guards where it stands (back on its spot it would block the way again); an
+// advancing one walks on to its route's end.
+void update_yield(GameWorld& w, u32 index) {
+    MinionComponent& m = *w.minions().get(index);
+    const u32 tick = w.tick();
+    if (m.state == MinionState::Engage) m.yield_until = 0;  // an enemy in sight comes first
+    if (m.yield_until != 0 && tick >= m.yield_until) {
+        m.yield_until = 0;
+        if (m.state == MinionState::Guard) m.goal = m.pm.origin;
+        if (m.state == MinionState::Advance) plan_to(w, m, m.goal);
+    }
+    const bool can_yield = m.state == MinionState::Advance || m.state == MinionState::Guard;
+    const i32 presser = can_yield && m.yield_until == 0 ? pressing_teammate(w, m, w.entities().at(index).team) : -1;
+    if (presser < 0) {
+        m.pressed = 0;
+        return;
+    }
+    if (++m.pressed < kPressTicks) return;
+    m.pressed = 0;
+    m.yield_dir = way_aside(w, m, w.player(static_cast<u32>(presser))->pm.origin);
+    m.yield_until = tick + kYieldTicks;
+}
+
 // ---- Thinking (think_rate) -------------------------------------------------------------------------------------
 
 void think(GameWorld& w, u32 index, const MinionDef& d) {
@@ -233,6 +311,10 @@ void think(GameWorld& w, u32 index, const MinionDef& d) {
 
 // Where the minion walks this tick (false: it stands).
 bool steer_point(const GameWorld& w, MinionComponent& m, Vec3* out) {
+    if (m.yield_until > w.tick()) {
+        *out = m.pm.origin + m.yield_dir * kYieldClear;
+        return true;
+    }
     if (m.state == MinionState::Rise || m.state == MinionState::Collapse || m.state == MinionState::Guard) return false;
     if (m.state == MinionState::Engage) {
         const EntityCore* t = w.entity(m.target);
@@ -334,6 +416,7 @@ void run_minion(GameWorld& w, u32 index) {
         return;
     }
     if (tick >= m.next_think_tick) think(w, index, d);
+    update_yield(w, index);
     if (m.state == MinionState::Engage) swing(w, index, d);
     move(w, index, d);
 }
