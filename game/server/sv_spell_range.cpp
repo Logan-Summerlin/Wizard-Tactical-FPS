@@ -10,7 +10,7 @@ namespace game {
 
 namespace {
 
-constexpr u32 kTapGapTicks = 51;  // 0.8 s between taps: first-cast accuracy (0.75 s idle)
+constexpr u32 kTapGapTicks = 51;  // 0.8 s between taps: first-cast accuracy (0.2 s idle, drift settled)
 constexpr u32 kMaxTapsPerTrial = 12;
 constexpr u32 kMaxFireballsPerTrial = 4;
 constexpr u32 kRespawnWaitTicks = 64 * 30;

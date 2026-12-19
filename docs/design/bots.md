@@ -18,6 +18,7 @@ are MVP M8 ([archetypes.md](archetypes.md)).
 | Shared types (output, team knowledge, sight, plans, context) | `game/server/bot_context.h` |
 | Perception, team plans, step-aside requests, match monitors | `game/server/bot_director.{h,cpp}` |
 | The Sunder brain (goals, movement, aim, channels, buying) | `game/server/bot_sunder.{h,cpp}` |
+| Cover: the nearest place out of the enemies' sight that still sees the site | `game/server/bot_cover.{h,cpp}` |
 | Utility use: when to throw what, the throw solver, the throw | `game/server/bot_utility.{h,cpp}` |
 | Archetype picks, the Barrier and Hex Mark rules, the Barrier cast (M8) | `game/server/bot_signature.{h,cpp}` |
 | The host loop | `game/server/sv_main.cpp` (`sv_frame`) |
@@ -191,9 +192,15 @@ the team last knew one). After a plant:
   team covenant), watching the Rift; on a map without any, from the site's
   holds, watching the Wardens' entry; as soon as a Seal starts, every
   Covenant bot goes for the Rift;
-* one Warden Seals (the closest to the Rift at the plant keeps the job; the
-  next takes over if it dies), the others cover it from the holds nearest
-  the Rift; when the Rift's time left is below 60% of the Seal time plus the
+* one Warden Seals, the others cover it from the holds nearest the Rift. The
+  director keeps the team's sealer (`TeamPlan::sealer`): the Warden bot
+  closest to the Rift; it keeps the job while it lives, and when it dies the
+  closest of the others takes over. Only bots are chosen: a human Warden
+  Seals on their own (the bots cover whoever is Sealing). Until 2026-12-19
+  each bot chose once, at the plant, and nobody took over from a dead sealer
+  while two or more Wardens lived: the survivors of a won retake stood around
+  the Rift until it erupted (in 80 headless matches, the fix alone took the
+  eruptions from 106 rounds to 6); when the Rift's time left is below 60% of the Seal time plus the
   walk, the Wardens save: they run toward their spawn and take no fight
   beyond 400 units;
 * **retakes** (playtest 2026-12-16: a lone sealer walked into the guards):
@@ -249,9 +256,15 @@ centre within 1,024 u that stay 48 u clear of the blocker, the shortest;
 it walks to that point first (for at most 8 s), then on. In a headless
 match (seed 1007) a Warden stood for 10 s behind his team's two Skeletons
 in the 80 u gap between a pillar and the wall of the great hall; with the
-blocker in the only way there is no detour and the bot keeps trying. A bot
+blocker in the only way there is no detour. Since 2026-12-19 a bot's own
+team's Skeleton steps aside for it when it keeps walking into it
+([minions.md](minions.md) §3); an enemy Skeleton it shoots (Fighting,
+below). Only a dummy or another fixed character in the only way still holds
+a bot. A bot
 whose hull overlaps another player's walks straight out of it. A bot still stuck after 10 s logs
-`bots: <name> stuck for 10 s at ..., blocked by ...` (the headless check).
+`bots: <name> stuck for 10 s at ..., blocked by ...` (the headless check):
+a player by name, another entity by its type, team and position (`a minion
+of team 1 at ...`), else the brush.
 
 **Movement noise.** A walk drifts up to 10° off the path (a new drift every
 0.5–1.25 s, eased; none within 128 u of the next corner, so doorways are
@@ -274,6 +287,37 @@ ready, at a human rate (`trigger_ready`): at most every `tap_interval`
 (varied by −15% to +30%), and up to half a `tap_interval` late after an
 item slower than that. Empty items recharge. Out of a fight the view
 wanders by 1.5°.
+
+* **Melee.** A bot with only a melee item left (its charges and reserve
+  spent) runs at its target and swings once in reach. Melee items have no
+  charges; until 2026-12-19 a bot took "no charges" for empty and never
+  swung, so Wardens with only their daggers and a Covenant bot stood in
+  sight of each other until the round ran out (headless match, seed 1023).
+* **Skeletons.** With no enemy player in sight, a bot shoots the nearest
+  enemy minion it sees within 1,500 u (field of view, a clear line to its
+  head, no fog between) at the head, standing, after its reaction time: any
+  headshot kills a Skeleton. Not while saving, planting or Sealing. Until
+  2026-12-19 bots shot only players: a Warden stood 10 s behind a Covenant
+  Skeleton that guarded the only doorway on its way (seeds 1002 and 1054).
+
+**Cover** (`take_cover`, `bot_find_cover`; headless matches 2026-12-19:
+two or more attackers saw 67% of the Wardens killed on their hold, and half
+of them died to an attacker they were not fighting). A Warden holding a site
+or rotating to one, before a plant, that sees two or more enemies at once
+while under fire (an enemy hit it within the last second) falls back: of
+the navmesh polygon centres within 640 u (a walk of 800 u at most) that
+queries use (`NavMesh::poly_usable`: not a roof), that none of those enemies sees at eye or waist height,
+that lie no closer to any of them and that still see the site's centre, the
+nearest by walk. It backs off along the path, casting on the way, and holds
+there for 2 s, watching the first corner of the path toward the nearest of
+them (they come round it one at a time, into its aim); then it goes back to
+its post. In cover and seen by several again, it looks for the next cover
+after a second. The site in view matters: cover that gave the site up let
+the Covenant plant more (its share of the rounds went up); cover that keeps
+the planter in sight brought it down. So does being under fire: two enemies
+in sight who do not shoot at the bot are no crossfire, and a bot that hid
+from them gave up its post for nothing. The rotator in the middle holds no
+site and takes no cover.
 
 **Channels.** The carrier presses use with its feet inside the Nexus;
 the sealer presses it within 56 units of the Rift. Damage interrupts both
@@ -382,7 +426,14 @@ fills the slot again. `bot_fill` fills both teams once; `bot_difficulty`
   hints, and the doorway regression on the compiled `ashford_keep`), the
   stage time (`bot_annotations_test`, `bot_team_test`), archetype picks,
   the Barrier and Hex Mark rules, the Grave Bell throw and a match with
-  archetypes (`bot_signature_test`).
+  archetypes (`bot_signature_test`); the sealer's job passing to the closest
+  Warden when it dies (`bot_awareness_test`); the cover search, a holder
+  under fire from two enemies falling back out of their sight with the site
+  in view and one that is not under fire keeping its post, a bot with only
+  its dagger closing in and hitting, and a bot shooting the enemy Skeletons
+  it sees (`bot_cover_test`, on a map with a pillar beside each site's hold);
+  a bot getting past its own team's Skeleton guarding the only way
+  (`bot_sunder_test`).
 * Replay scenarios with bots (`tests/golden/replay/README.md`): `bots_plant`,
   `bots_seal`, `bots_retake`, `bots_save` (Hard bots since the 2026-12-16
   playtest, so the retake's two kills and the Seal fit the 15 s scenario).
@@ -396,6 +447,62 @@ fills the slot again. `bot_fill` fills both teams once; `bot_difficulty`
   rounds at Normal, Hard bots win fewer than 80% of their rounds against
   Easy bots, or Normal bots throw one of the four utilities less than once
   per match on average (MVP_PLAN M6 exit).
+
+**Headless matches 2026-12-19** (the Wardens' bots: the sealer's job passes
+on, cover under fire, melee, Skeletons; §5), `ashford_keep`, GCC 13, this
+VM, 80 Normal matches per seed range, the same seeds before and after:
+
+| The Covenant's share of the rounds | Seeds 1000–1079 | Seeds 5000–5079 |
+|---|---|---|
+| Before | 63.5% of 1,769 | 62.8% of 1,746 |
+| The sealer's job passes on | 56.6% | |
+| ... and cover (on sight alone) | 55.4% | 53.6% |
+| ... and melee | 53.6% | 52.6% |
+| ... cover only under fire | 50.5% | 51.2% |
+| ... and Skeletons: after | 52.0% of 1,778 | 51.8% of 1,804 |
+
+A run of 40 matches moves by about ±1.5 points. `dev.py test-bots` (20
+matches from seed 1000): the Covenant at 48.4% of 434 rounds (65.8% before,
+outside the 35–65% gate), two demos deterministic; Hard beat Easy in 94.9%
+of the rounds on `ashford_gb` (97.0% before). Tried and dropped, each no
+better than noise or worse: rotating Wardens taking only the holds behind
+the site (from every Covenant route), the rotator waiting halfway between
+the two sites' Wardens' entries instead of the map's middle (it saw the
+Covenant stage less: 66.0%), holders throwing the Sunburst, a retake that
+remembers the guards for 15 s instead of 5 (more eruptions), cover that
+gives the site up (more plants: 66.3%), cover held for 3 s instead of 2,
+and cover on any sound as well as a sighting. Before the change, the
+Wardens lost 2.6 players before the plant for every 1.9 of the Covenant's;
+at a plant the Covenant usually had four or five alive to the Wardens' two
+or three, and at even numbers the retake's fights went the Wardens' way.
+
+Then (the same day) Skeletons step aside for a teammate who walks into
+them ([minions.md](minions.md) §3): at seed 1019 of `dev.py test-bots` a
+Covenant bot fetching the dropped seed had stood behind a Covenant Skeleton
+guarding beside it. With it, the same 80 matches per seed range: the
+Covenant at 52.9% and 51.2% (no change beyond noise), no bot stuck behind a
+Skeleton; `dev.py test-bots` passes every check (the Covenant at 47.1% of
+429 rounds, Hard beat Easy in 95.6%).
+
+**Navmesh inside solids (fixed 2026-12-19).** The bake left polygons inside
+solid brushes (321 of the 716 polygon centres of `ashford_keep`, most of
+them inside the floor slab under the map at z −158, others under pillars).
+They were cut off from the spawns, so path queries never used them, but the
+code that picks points from polygon centres did: a centre inside a pillar
+passed every sight test, and the path to it snapped to the floor beside
+the pillar. The bake now clears the spans inside brushes ([nav.md](nav.md)
+§1: 395 polygons, none in a solid, the same floor), and the cover search,
+route vias, detours and the sightline rule skip the polygons queries do not
+use (`NavMesh::poly_usable`; roofs). The 80 matches per seed range play out
+exactly as before, with the same rates and stuck reports (the cover search
+already dropped points in a solid).
+
+**Open:** a Warden stuck with nothing in its way at (612 559) (seed 1063) and
+a bot at (−954 1214) beside a plant spot (seed 5071) stay stuck on a mesh
+with no polygon in a solid; (1080 1424) has not come back since the cover
+change. Four Covenant bots wedged in one spot (seed 5071) block each other.
+A Covenant carrier in a fight keeps the seed in hand and does not cast. A Skeleton's hit is reported to the bot it hits as
+a hit by the Skeleton's owner (the alert turns it toward the owner).
 
 **Playtest 2026-12-17** (press-to-fire wands at a third to a half of the
 old rate of fire, D-35; the Covenant's plays, §4; the detour, §5),

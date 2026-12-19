@@ -178,7 +178,9 @@ void rate_candidates(const grim::NavMesh& nav, Vec3 spawn, const BotSite& site, 
     c->step = nav.poly_count() / kMaxCandidates + 1;
     c->count = grim::min(nav.poly_count() / c->step, kMaxCandidates);
     for (u32 i = 0; i < c->count; ++i) {
-        c->cost[i] = route_cost(nav, spawn, nav.poly_center(i * c->step), site, longest);
+        // A roof's centre snaps to the floor below it: no via of its own.
+        const u32 poly = i * c->step;
+        c->cost[i] = nav.poly_usable(poly) ? route_cost(nav, spawn, nav.poly_center(poly), site, longest) : -1.0f;
     }
 }
 
@@ -242,6 +244,7 @@ bool bot_find_detour(const grim::NavMesh& nav, Vec3 from, Vec3 goal, Vec3 blocke
     const f32 start_clear = grim::min(kDetourClear, grim::length2d(blocker - from) - 1.0f);
     f32 best = -1.0f;
     for (u32 i = 0; i < nav.poly_count(); ++i) {
+        if (!nav.poly_usable(i)) continue;  // a roof: its centre snaps to the floor below
         const Vec3 c = nav.poly_center(i);
         // No walk through c is shorter than the two straight lines.
         const f32 least = grim::distance(from, c) + grim::distance(c, goal);

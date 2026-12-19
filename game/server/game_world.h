@@ -251,7 +251,8 @@ struct MinionComponent {
     bool dead = false;
     u8 path_count = 0;
     u8 path_index = 0;
-    u8 pad[3] = {};
+    u8 pressed = 0;  // ticks in a row a teammate has walked into it (it steps aside: docs/design/minions.md 3)
+    u8 pad[2] = {};
     f32 health = 0.0f;
     f32 max_health = 0.0f;
     u32 kill_reward = 0;  // gold for destroying it (Sunder)
@@ -269,7 +270,9 @@ struct MinionComponent {
     Vec3 dir;           // advance direction (unit, horizontal)
     Vec3 goal;          // advance goal, then the guard spot
     Vec3 path[kMaxMinionPath];
-    PmoveState pm;  // moves with pmove and a command it makes itself
+    u32 yield_until = 0;  // stepping aside for a blocked teammate until this tick (0: not) ...
+    Vec3 yield_dir;       // ... along this (unit, horizontal)
+    PmoveState pm;        // moves with pmove and a command it makes itself
 };
 
 // An Arcane Barrier (archetypes.md 2; game/server/sv_archetypes.cpp drives it). Its entity's

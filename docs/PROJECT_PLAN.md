@@ -924,7 +924,7 @@ void ApplyBhopCap(Vec3& vel, float item_speed) {
 |---|---|---|
 | **Accurate-speed threshold** | ≤ 34% of item speed | Counter-strafing (tapping the opposite key) snaps you into accuracy, as in Counter-Strike |
 | **Spread by state** (Stormcaller, degrees) | Stand 0.30 · crouch 0.20 · walk 1.10 · run 6.0 · airborne 14.0 | Moving and jumping casts are gambles |
-| **First-cast accuracy** | Perfect after 0.4 s idle while standing still | Rewards precise, deliberate engagements |
+| **First-cast accuracy** | Perfect 0.2 s after the last cast while standing or crouching, once the Arcane Drift has settled | Rewards precise, deliberate engagements |
 | **Walking** | 0.52× speed, silent footsteps | The core information game |
 | **Crouching** | 0.34× speed, smaller hitbox, best accuracy | |
 | **Tagging** | Hits slow you (0.55×, recovering over 0.4 s) | Peekers who get hit can't just sprint away |
@@ -1436,7 +1436,7 @@ item stormcaller_staff {
         ward_pen        0.775
         penetration     2
         spread          { stand 0.30  crouch 0.20  walk 1.10  run 6.0  air 14.0 }
-        first_cast      { idle_time 0.4  spread 0.0 }
+        first_cast      { idle_time 0.2  spread 0.0 }
         drift           "drift/storm_arc_v1"
         on_hit          [ status shock 0.10   decal scorch_small   fx bolt_impact ]
         on_water        [ electrify radius 96 damage 7.5 ]

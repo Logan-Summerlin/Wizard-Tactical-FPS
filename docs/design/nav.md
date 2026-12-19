@@ -48,13 +48,22 @@ cell_size / cell_height  8 / 2                 voxel size of the bake (world uni
    from clipping a large square on its plane by the brush's other planes,
    fan-triangulated with the winding Recast's slope test expects.
 2. **Recast.** The standard pipeline: walkable triangles by slope,
-   rasterise, filter low obstacles, ledges and low ceilings, erode by the
+   rasterise, clear the spans inside brushes (below), filter low obstacles, ledges and low ceilings, erode by the
    agent radius, watershed regions (minimum region 16 cells, merge 400),
    contours (max edge 256 u, error 1.3 cells), polygons of up to 6
    vertices, the detail mesh (sample distance 6 cells, error one cell
    height). Axes: Recast is Y-up; the world is Z-up; the bake and
    `engine/nav` both use (x, y, z) → (x, z, −y), a rotation, so windings
    and normals keep their meaning.
+
+   Recast rasterises surfaces, not volumes: under a brush taller than the
+   agent (a pillar, a crate stack) the floor's span stays walkable, the
+   brush's bottom face merging into it, and baked into an island inside
+   the solid. So after rasterising, the bake tests every span in a
+   brush's footprint: a point 1 unit above the span's top, at the cell's
+   centre, inside the brush (behind all its planes, bevels included)
+   makes the span unwalkable. The top of the brush and the floor beside
+   it keep their spans.
 3. **Reachability.** Polygons no spawn point can walk to (the tops of
    walls and roofs, the outside of the map's hull) get flag 0; the default
    query filter excludes them, so nothing ever snaps to a roof. A spawn
@@ -71,10 +80,17 @@ Results on the shipped maps (`grimc validate --project ... --schema ...`):
 
 | Map | Polygons | Reachable from the spawns |
 |---|---:|---:|
-| ashford_gb | 715 | 351 |
-| gb_box | 123 | 87 |
-| lab_movement | 693 | 233 |
+| ashford_gb | 394 | 351 |
+| ashford_keep | 395 | 352 |
+| gb_box | 106 | 87 |
+| lab_movement | 366 | 232 |
 | spike_d | 130 | 65 |
+
+Before the spans inside brushes were cleared, ashford_gb had 715
+polygons, 321 of them with their centre inside a solid; the reachable
+floor is the same (lab_movement's one polygon fewer is a region drawn
+differently: a grid of sample points lies on the mesh within one cell
+of where it did).
 
 Not baked: ladders, jumps and the platform as links (no off-mesh
 connections yet; `info_nav_hint` jump links are read by the bots'
@@ -130,7 +146,7 @@ tile size, the BV quantization) and checks the refusal.
 | `path_length(a, b)` | walking distance (negative: no complete path); long paths are measured in legs of 64 corners |
 | `raycast(a, b, &fraction)` | a straight walk along the surface: blocked by walls and mesh edges (Detour's walk, run by engine/nav with a step limit: §2) |
 | `reachable_poly_count(p)` | flood fill from `p` (coverage checks) |
-| `poly_center(i)` | tools and tests |
+| `poly_center(i)`, `poly_usable(i)` | code that picks points from polygon centres (bot cover, route vias, sight lines): it skips the polygons that are not `poly_usable` (§1, step 3), whose centres would snap to the floor nearby |
 
 Queries are deterministic for the same mesh and input (Detour uses no
 transcendental functions), allocate nothing (the node pool is made at

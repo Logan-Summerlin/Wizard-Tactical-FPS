@@ -104,7 +104,8 @@ game::pmove_run(st, in, vars, world, &ev);           // one tick
 
 Helpers: `pmove_on_ground`, `pmove_ducked`, `pmove_hull_mins/maxs`,
 `pmove_feet_z`, `pmove_eye_position` (smoothed camera eye),
-`pmove_hull_eye_offset` (unsmoothed gameplay eye: 28 / 12),
+`pmove_hull_eye_offset` (unsmoothed hull eye: 28 / 12; casts leave from the
+smoothed eye, `spell_eye`),
 `pmove_landing_factor`, `pmove_tag_factor`, `pmove_apply_tag` (call from the
 damage code), `pmove_fall_damage(speed, vars, &lethal)`,
 `pmove_effective_speed`. The §7.5 algorithms are public for other movers and

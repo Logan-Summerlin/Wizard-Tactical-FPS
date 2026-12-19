@@ -33,6 +33,11 @@ bool last_cast_time(const ItemSpellDef& def, const PlayerSpellState& st, u32* ou
     return true;
 }
 
+// True once the aim has recovered all of its drift (recover_drift zeroes all three together).
+bool drift_settled(const PlayerSpellState& st) {
+    return st.drift_pitch == 0.0f && st.drift_yaw == 0.0f && st.drift_index == 0;
+}
+
 const DriftPattern* held_drift(const SpellTable& spells, const ItemSpellDef& def, u32 cast) {
     const DriftPattern* p = spells.drift(def.cast[cast].drift);
     return p ? p : spells.drift(def.cast[0].drift);
@@ -289,9 +294,10 @@ void do_cast(CastStep& step, ShotSource& src, u32 k, u32 t, bool trigger) {
     PlayerSpellState& st = step.st;
     SpellStepResult* out = step.out;
     const CastDef& cd = step.def->cast[k];
-    // First-cast accuracy: standing or crouching and idle for first_cast_idle.
+    // First-cast accuracy: standing or crouching, idle for first_cast_idle and the drift (or view
+    // kick) settled, so the perfect cast also goes where the crosshair points.
     bool first = false;
-    if (trigger && cd.has_first_cast &&
+    if (trigger && cd.has_first_cast && drift_settled(st) &&
         (src.move_state == SpellMoveState::Stand || src.move_state == SpellMoveState::Crouch)) {
         u32 last = 0;
         first = !last_cast_time(*step.def, st, &last) || t >= last + spell_seconds_to_subticks(cd.first_cast_idle);

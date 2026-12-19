@@ -56,6 +56,7 @@ struct BotSight {
     bool visible[kMaxPlayers] = {};
     u32 first_seen[kMaxPlayers] = {};  // tick the current sighting began
     BotAlert alert;
+    u32 hit_tick = 0;  // when an enemy last hit the bot (0 = never)
 };
 
 enum class BotEconomy : u8 { Pistol, Eco, Force, Full };
@@ -113,6 +114,7 @@ struct TeamPlan {
     char hold_site[kMaxPlayers] = {};
     u8 hold_index[kMaxPlayers] = {};
     char rotate_to = 0;  // a site the Wardens rotate to (enemies seen there), 0 = none
+    i8 sealer = -1;      // after a plant: the Warden bot that Seals the Rift (the others cover it), -1 = none
     // Throws teammates have started, per UtilityKind: where, and until when the claim holds.
     Vec3 claim_at[static_cast<u32>(UtilityKind::Count)];
     u32 claim_until[static_cast<u32>(UtilityKind::Count)] = {};

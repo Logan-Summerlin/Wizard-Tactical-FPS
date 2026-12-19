@@ -283,7 +283,8 @@ TEST_CASE("cast step: movement states and spread cone statistics (seeded)") {
         u32 inner = 0;
         for (u32 i = 0; i < n; ++i) {
             PlayerSpellState s = f.st;
-            s.next_cast_tick = f.tick * kSubTicks;  // just cast: no first-cast accuracy
+            s.next_cast_tick = f.tick * kSubTicks;  // can cast now
+            s.drift_index = 1;                      // drift not settled: no first-cast accuracy
             s.flags &= static_cast<u8>(~kSpellFlagPrimaryDown);
             PlayerSpellState saved = f.st;
             f.st = s;
@@ -304,7 +305,7 @@ TEST_CASE("cast step: movement states and spread cone statistics (seeded)") {
         CHECK(sum / n == doctest::Approx(spread * 2.0 / 3.0).epsilon(0.03));
         CHECK(static_cast<double>(inner) / n == doctest::Approx(0.25).epsilon(0.1));
     }
-    // First-cast accuracy: standing still and idle for 0.75 s -> perfectly on target.
+    // First-cast accuracy: standing still, idle for 0.2 s and the drift settled -> perfectly on target.
     f.caster.pm.velocity = Vec3();
     f.caster.pm.flags = kPmOnGround;
     f.step(0);
@@ -314,7 +315,8 @@ TEST_CASE("cast step: movement states and spread cone statistics (seeded)") {
     CHECK(first.shots[0].first_cast);
     CHECK(first.shots[0].spread == 0.0f);
     CHECK(angle_between_deg(first.shots[0].dir, first.shots[0].aim) < 1e-3f);
-    // A second bolt as soon as the staff can cast again (0.5 s) is not a first cast.
+    // A second bolt as soon as the staff can cast again (0.5 s) is not a first cast: the drift of
+    // the first one has not settled yet.
     f.step(0);
     f.tick += 32;
     const SpellStepResult second = f.step(kButtonCast);
@@ -328,6 +330,67 @@ TEST_CASE("cast step: movement states and spread cone statistics (seeded)") {
     const SpellStepResult running = f.step(kButtonCast);
     CHECK_FALSE(running.shots[0].first_cast);
     CHECK(running.shots[0].spread == doctest::Approx(6.0f));
+}
+
+TEST_CASE("cast step: first-cast accuracy waits for the drift to settle, not only for idle_time") {
+    Fixture f;
+    const CastDef& storm = f.spells->item(f.caster.inventory[f.held()])->cast[0];
+    REQUIRE(storm.first_cast_idle < storm.interval);  // every refire is past idle_time
+    const SpellStepResult first = f.step(kButtonCast);
+    REQUIRE(first.shot_count == 1);
+    CHECK(first.shots[0].first_cast);
+    // Cast again at the first sub-tick the staff allows: idle long enough, but still drifting.
+    for (u32 i = 0; i < 31; ++i) f.step(0);
+    REQUIRE(f.st.drift_pitch > 0.0f);
+    const SpellStepResult unsettled = f.step(kButtonCast);
+    REQUIRE(unsettled.shot_count == 1);
+    CHECK_FALSE(unsettled.shots[0].first_cast);
+    CHECK(unsettled.shots[0].spread == doctest::Approx(storm.spread.deg[0]));
+    // Wait until the drift has recovered: the next cast is perfect again and on the crosshair.
+    u32 waited = 0;
+    while ((f.st.drift_pitch != 0.0f || f.st.drift_yaw != 0.0f || f.st.drift_index != 0) && waited < 64 * 2) {
+        f.step(0);
+        ++waited;
+    }
+    REQUIRE(waited < 64 * 2);
+    const SpellStepResult settled = f.step(kButtonCast, 0, 5.0f, 45.0f);
+    REQUIRE(settled.shot_count == 1);
+    CHECK(settled.shots[0].first_cast);
+    CHECK(settled.shots[0].spread == 0.0f);
+    CHECK(angle_between_deg(settled.shots[0].dir, settled.shots[0].aim) < 1e-3f);
+    CHECK(angle_between_deg(settled.shots[0].aim, grim::angles_forward(grim::Angles(5.0f, 45.0f, 0.0f))) < 0.01f);
+}
+
+TEST_CASE("cast step: a wand without drift casts first-cast shots at its refire rate (idle 0.2 s)") {
+    Fixture f;
+    f.hold("hex_wand");
+    const ItemSpellDef* def = f.spells->item(f.caster.inventory[f.held()]);
+    REQUIRE(def);
+    REQUIRE(def->item_id == f.caster.inventory[f.held()]);
+    const CastDef& wand = def->cast[0];
+    REQUIRE(wand.first_cast_idle == doctest::Approx(0.2f));
+    REQUIRE(wand.first_cast_idle < wand.interval);
+    u32 casts = 0;
+    for (u32 t = 0; t < 64 * 2; ++t) {
+        const SpellStepResult r = f.step(t % 2 == 0 ? static_cast<u16>(kButtonCast) : u16{0});
+        for (u32 i = 0; i < r.shot_count; ++i) {
+            CHECK(r.shots[i].first_cast);
+            CHECK(r.shots[i].spread == doctest::Approx(wand.first_cast_spread));
+            ++casts;
+        }
+    }
+    CHECK(casts >= 5);
+}
+
+TEST_CASE("cast step: casts leave from the camera eye while crouching or standing up") {
+    Fixture f;
+    // Part way through a crouch on the ground: the hull is still standing, the camera is lower.
+    f.caster.pm.view_offset = 6.0f;
+    REQUIRE_FALSE(pmove_ducked(f.caster.pm));
+    const SpellStepResult r = f.step(kButtonCast);
+    REQUIRE(r.shot_count == 1);
+    CHECK(grim::bit_equal(r.shots[0].origin, pmove_eye_position(f.caster.pm)));
+    CHECK(r.shots[0].origin.z == doctest::Approx(f.caster.pm.origin.z + 6.0f));
 }
 
 TEST_CASE("cast step: Arcane Drift follows the learnable pattern, then recovers") {

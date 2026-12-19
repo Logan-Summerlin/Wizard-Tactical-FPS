@@ -50,7 +50,7 @@ f32 longest_sightline(const GameWorld& w, const MapRuleLimits& lim, Vec3 spawn, 
     u32 count = 0;
     for (u32 i = 0; i < n && count < kMaxSightPoints; i += stride) {
         const Vec3 c = nav.poly_center(i);
-        if (nav.path_length(spawn, c) >= 0.0f) eyes[count++] = c + lift;
+        if (nav.poly_usable(i) && nav.path_length(spawn, c) >= 0.0f) eyes[count++] = c + lift;
     }
     f32 best = 0.0f;
     for (u32 i = 0; i < count; ++i) {

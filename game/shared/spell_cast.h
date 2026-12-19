@@ -171,8 +171,9 @@ Vec3 spell_spread_dir(Vec3 forward, Vec3 right, Vec3 up, f32 spread_deg, grim::R
 grim::Rng spell_rng(u64 seed, u32 slot, u32 command_number);
 // Projectile prediction id (PROJECT_PLAN 8.5): (command_number << 5) | slot.
 inline u32 spell_predict_id(u32 command_number, u32 slot) { return (command_number << 5) | (slot & 31u); }
-// Gameplay eye (not smoothed): origin + pmove_hull_eye_offset.
-inline Vec3 spell_eye(const PmoveState& pm) { return pm.origin + Vec3(0.0f, 0.0f, pmove_hull_eye_offset(pm)); }
+// Where casts leave from: the camera eye (origin + the smoothed view offset), so a cast made while
+// crouching or standing up goes where the crosshair points.
+inline Vec3 spell_eye(const PmoveState& pm) { return pmove_eye_position(pm); }
 // Seconds -> sub-ticks (rounded).
 u32 spell_seconds_to_subticks(f32 seconds);
 

@@ -55,10 +55,24 @@ other characters work as for players).
 | State | What it does | Leaves for |
 |---|---|---|
 | Rise | stands for `rise_time` (animation `rise`) | Advance |
-| Advance | walks its route; slower than 16 u/s for a second: re-plans | Engage (an enemy in sight), Guard (route's end) |
+| Advance | walks its route; slower than 16 u/s for a second: re-plans; steps aside for a teammate (below) | Engage (an enemy in sight), Guard (route's end) |
 | Engage | walks at the nearest living enemy player it sees (re-planned every second); within reach starts a swing: `windup`, then the swing lands if the target is still within 1.25 × reach (backpedalling dodges it); one swing per `attack_interval` | Guard (no target in sight for 2 s) |
-| Guard | stands at its route's end, looking along the throw | Engage |
+| Guard | stands at its route's end, looking along the throw; steps aside for a teammate (below) and guards where it stepped to | Engage |
 | Collapse | killed, lifetime over, or (Sunder) the round left Live / RiftPlanted: not solid, lies 1.5 s, removed | — |
+
+**Making way.** A minion that advances or guards (not one that fights)
+steps aside for a teammate who walks into it: a living player of its team
+within 44 u of it (between centres; 64 u in height) whose command walks at
+it (within 60°) for a quarter second in a row. It then walks for a second
+to the right of the teammate's way, else to the left (48 u clear of walls),
+else straight away from the teammate. A guarding minion then guards where
+it stands: back on its spot it would block the way again; an advancing one
+walks on to its route's end. An enemy in sight ends the yield (it engages).
+Bodies block teammates in this game, and a Skeleton guarding a doorway held
+a bot behind it for 10 s in the headless bot matches (`docs/design/bots.md`
+§5); human players walking into their own Skeletons get the same courtesy.
+The teammate's command is read on the server (`PlayerComponent::last_cmd`),
+so humans and bots are treated alike.
 
 Sight is a clear line from its eye to the enemy's eye or feet, blocked by the
 world, fog and Arcane Barriers (`sv_vision_blocked`); noclip players are not
@@ -95,7 +109,8 @@ about 0.044 ms on the dev VM (informational; the gate is the hardware lab).
 
 `tests/unit/bots/minion_test.cpp` (the definitions and the built-in copy;
 rise, advance and guard; walking straight without a navmesh; engaging, the
-wind-up and dodging it; headshots and body hits; the caps and the lifetime;
+wind-up and dodging it; stepping aside for a teammate who walks into one,
+and not for one who only stands by; headshots and body hits; the caps and the lifetime;
 fog; Sunder rewards and the round's end); the replay scenario `minions`
 ([tests/golden/replay/README.md](../../tests/golden/replay/README.md)); the
 bots' Grave Bell throw (`tests/unit/bots/bot_signature_test.cpp`).

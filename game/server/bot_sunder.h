@@ -76,6 +76,8 @@ private:
     void decide_retake(const BotContext& ctx, const PlayerComponent& p, u32 slot);
     bool retake_grouped(const BotContext& ctx, const PlayerComponent& p, Vec3 rift) const;
     bool sneaks(const BotContext& ctx, const PlayerComponent& p) const;
+    void take_cover(const BotContext& ctx, const PlayerComponent& p);
+    bool covering(u32 tick) const { return tick < cover_until_; }
     bool decide_hunt(const BotContext& ctx, const PlayerComponent& p);
     void set_goal(BotGoal goal, Vec3 pos);
 
@@ -101,7 +103,9 @@ private:
     Vec3 pre_aim(const GameWorld& w, Vec3 feet, Vec3 at);
     void aim(const BotContext& ctx, f32 dt, f32 sway);
     bool trigger_ready(const BotSkill& skill, const CastDef& def, const PlayerComponent& p, u32 tick);
-    void cast(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
+    void cast(const BotContext& ctx, const PlayerComponent& p, Vec3 at, bool aimed, BotOutput* out);
+    bool choose_minion(const BotContext& ctx, const PlayerComponent& p);
+    void fight_minion(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
     void select_item(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
     void channel(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
     void look_at(Vec3 from, Vec3 to);
@@ -110,6 +114,7 @@ private:
     bool raise_barrier(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
     bool hex_mark(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
     bool on_target(const GameWorld& w, const PlayerComponent& p, const PlayerComponent& q) const;
+    bool aimed_at(const PlayerComponent& p, Vec3 at) const;
 
     BotDifficulty difficulty_ = BotDifficulty::Normal;
     u64 seed_ = 0;
@@ -145,10 +150,12 @@ private:
     u32 avoid_until_ = 0;
     u32 yield_seen_ = 0;  // the step-aside request yield_dir_ was chosen for
     Vec3 yield_dir_;
-    u16 sealer_round_ = 0xFFFF;  // round is_sealer_ was decided for
-    bool is_sealer_ = false;     // this Warden Seals the Rift; the others guard
-    bool seal_urgent_ = false;   // the Seal must start now to beat the Rift: no regrouping or clearing
-    f32 wobble_ = 0.0f;          // degrees the walk turns off the path, easing toward wobble_goal_
+    bool seal_urgent_ = false;  // the Seal must start now to beat the Rift: no regrouping or clearing
+    Vec3 cover_;                // seen by two or more enemies while holding: out of their sight here ...
+    Vec3 cover_watch_;          // ... watching the corner they come round ...
+    u32 cover_until_ = 0;       // ... until this tick (0: not in cover)
+    u32 next_cover_tick_ = 0;   // the next look for cover
+    f32 wobble_ = 0.0f;         // degrees the walk turns off the path, easing toward wobble_goal_
     f32 wobble_goal_ = 0.0f;
     u32 wobble_next_tick_ = 0;
 
@@ -157,17 +164,21 @@ private:
     f32 pitch_ = 0.0f;
     f32 want_yaw_ = 0.0f;  // where the view turns to
     f32 want_pitch_ = 0.0f;
-    i32 target_ = -1;       // enemy slot seen (engaged from notice_tick_), -1 none
-    bool engaged_ = false;  // fighting target_ this tick
-    bool alerted_ = false;  // turned toward a sound this tick
-    bool aware_ = false;    // knows of an enemy it does not see (a sound, a call) ...
-    u32 react_tick_ = 0;    // ... and turns toward it from here
-    u32 notice_tick_ = 0;   // the view starts turning to target_ (half the reaction)
-    u32 ready_tick_ = 0;    // first cast allowed (reaction)
-    i32 track_slot_ = -1;   // the enemy track_pos_ follows
-    Vec3 track_pos_;        // where the aim believes the target's aim point is (lags a moving target)
-    Vec3 track_vel_;        // ... and its velocity (for leading projectiles)
-    f32 noise_yaw_ = 0.0f;  // the aim's wander (unit amplitude, scaled by the sway), easing toward a goal
+    i32 target_ = -1;            // enemy slot seen (engaged from notice_tick_), -1 none
+    bool engaged_ = false;       // fighting target_ this tick
+    EntityHandle minion_;        // no enemy player in sight: an enemy minion in sight it shoots ...
+    u32 minion_ready_tick_ = 0;  // ... from this tick (its reaction) ...
+    u32 next_minion_tick_ = 0;   // ... looked for again from this tick
+    bool clearing_ = false;      // shooting minion_ this tick
+    bool alerted_ = false;       // turned toward a sound this tick
+    bool aware_ = false;         // knows of an enemy it does not see (a sound, a call) ...
+    u32 react_tick_ = 0;         // ... and turns toward it from here
+    u32 notice_tick_ = 0;        // the view starts turning to target_ (half the reaction)
+    u32 ready_tick_ = 0;         // first cast allowed (reaction)
+    i32 track_slot_ = -1;        // the enemy track_pos_ follows
+    Vec3 track_pos_;             // where the aim believes the target's aim point is (lags a moving target)
+    Vec3 track_vel_;             // ... and its velocity (for leading projectiles)
+    f32 noise_yaw_ = 0.0f;       // the aim's wander (unit amplitude, scaled by the sway), easing toward a goal
     f32 noise_pitch_ = 0.0f;
     f32 noise_goal_yaw_ = 0.0f;
     f32 noise_goal_pitch_ = 0.0f;
