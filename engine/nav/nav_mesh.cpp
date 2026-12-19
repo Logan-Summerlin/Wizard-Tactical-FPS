@@ -20,6 +20,12 @@ namespace {
 void* nav_alloc(usize size, dtAllocHint) { return mem_alloc(size, 16, MemTag::Map); }
 void nav_free(void* ptr) { mem_free(ptr); }
 
+// Whether `filter` lets queries use `poly`: dtQueryFilter::passFilter (defined inside Detour's
+// source), the polygon's flags.
+bool passes(const dtQueryFilter& filter, const dtPoly& poly) {
+    return (poly.flags & filter.getIncludeFlags()) != 0 && (poly.flags & filter.getExcludeFlags()) == 0;
+}
+
 void install_allocator() {
     static bool installed = false;
     if (installed) return;
@@ -225,11 +231,7 @@ bool NavMesh::raycast(Vec3 start, Vec3 end, f32* fraction) const {
             const dtMeshTile* next_tile = nullptr;
             const dtPoly* next_poly = nullptr;
             mesh_->getTileAndPolyByRefUnsafe(link.ref, &next_tile, &next_poly);
-            // dtQueryFilter::passFilter (defined inside Detour's source): the polygon's flags.
-            if ((next_poly->flags & filter.getIncludeFlags()) == 0 ||
-                (next_poly->flags & filter.getExcludeFlags()) != 0) {
-                continue;
-            }
+            if (!passes(filter, *next_poly)) continue;
             next = link.ref;
             break;
         }
@@ -270,6 +272,12 @@ u32 NavMesh::reachable_poly_count(Vec3 p) const {
         }
     }
     return count;
+}
+
+bool NavMesh::poly_usable(u32 index) const {
+    if (!loaded() || index >= poly_count()) return false;
+    const dtMeshTile* tile = static_cast<const dtNavMesh*>(mesh_)->getTile(0);
+    return passes(dtQueryFilter(), tile->polys[index]);
 }
 
 Vec3 NavMesh::poly_center(u32 index) const {

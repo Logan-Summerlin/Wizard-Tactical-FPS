@@ -52,8 +52,11 @@ the gate lets a standing player through: `open_delay` seconds after the
 freeze time ends plus 72 u of rise at the gate's speed (`map_route_seconds`).
 
 **Playable polygons.** The mesh also covers the roof of the map's sealing
-brushes; the sightline rule only uses polygons with a path from the
-Covenant spawn.
+brushes; the sightline rule only uses polygons queries use
+(`NavMesh::poly_usable`, [nav.md](nav.md) §1) with a path from the
+Covenant spawn. (A path query snaps a roof's centre to the floor below, so
+the path alone let roofs through: until 2026-12-19 the rule measured 3,804
+u from a point at (−2043 −1595) no spawn reaches.)
 
 ## 2. Ashford Keep (`ashford_keep`)
 
@@ -82,7 +85,7 @@ Measured on the compiled map (`map_rules_test`, GCC 13):
 | Wardens -> A / B | 7.2 s / 7.3 s |
 | Rotation A <-> B | 12.4 s |
 | Wardens' lead at the mid choke (the gate's north arch) | 2.3 s |
-| Longest sightline | 3,804 u (A yard to the catacomb door, along the south approaches) |
+| Longest sightline | 3,714 u (A yard to the catacomb door, along the south approaches: (−1952 −1600) to (1760 −1483)) |
 | Hints | 3 plant spots, 4 Warden holds, 2 post-plant spots and 2 retake paths per site; 8 chokes; 4 sniper spots |
 
 `grimc validate` with the project's budget profile: map data 1.84 / 48 MB,

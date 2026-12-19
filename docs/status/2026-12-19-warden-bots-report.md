@@ -11,6 +11,7 @@ behaviour, not tuning. Before: the Covenant at 63.5% and 62.8% of the rounds
 | Cover under fire | Two or more attackers saw 67% of the Wardens killed on their hold; half of them died to an attacker they were not fighting | A Warden holding or rotating to a site, under fire and seeing two or more enemies, backs off (casting) to the nearest point none of them sees that still sees the site, holds the corner they come round for 2 s, then returns to its post | §5, `bot_cover.{h,cpp}`, `bot_sunder.cpp` |
 | Melee | Wardens with only their daggers left and a Covenant bot stood in sight of each other until the round ran out | Melee items have no charges: a bot no longer takes them for empty; with only a melee item it runs at its target and swings | §5, `bot_sunder.cpp` |
 | Skeletons | A Warden stood 10 s behind a Covenant Skeleton guarding the only doorway on its way: bots shot only players | With no enemy player in sight, a bot shoots the enemy minions it sees (at the head) | §5, `bot_sunder.cpp` |
+| Navmesh inside solids | 321 of the 716 polygons of `ashford_keep` lay inside solid brushes (under pillars, inside the floor slab); path queries skipped them, but a cover point picked from a polygon centre inside a pillar passed every sight test and the walk to it ended against the pillar | The bake clears the spans inside brushes (395 polygons, none in a solid, the same floor); code picking points from polygon centres (cover, route vias, detours, the sightline rule) skips the polygons queries do not use (`NavMesh::poly_usable`). The longest sightline of `ashford_keep` is 3,714 u, not 3,804 u: that one started on a polygon no spawn reaches | [nav.md](../design/nav.md) §1 and §3, `navmesh_bake.cpp`, `nav_mesh.{h,cpp}` |
 | Skeletons make way | A Covenant bot fetching the dropped seed stood behind its own team's Skeleton guarding the only way (seed 1019, the last finding of `dev.py test-bots`) | A Skeleton advancing or guarding steps aside for a teammate (human or bot) who keeps walking into it, then guards where it stepped to | [minions.md](../design/minions.md) §3, `sv_minions.cpp` |
 
 Also: the stuck report names what blocks a bot (`a minion of team 1 at ...`)
@@ -37,11 +38,15 @@ or worse): bots.md §8.
   seed range: the Covenant at 52.9% and 51.2%; no bot stuck behind a
   Skeleton (two other stuck findings in 160 matches: four Covenant bots
   wedged together at seed 5071, a bot at seed 1063 with nothing within 48 u
-  of it, a navigation fault like the one at (1080 1424)).
+  of it). With the navmesh fix the same 160 matches play out exactly as
+  before (the same rates and stuck reports): no navmesh island caused them.
+* Navmesh fix: `navmesh_test` checks that no polygon lies inside the test
+  room's pillar or block (it found 2 without the fix) and `poly_usable`;
+  a grid of sample points lies on the old and the new mesh alike on
+  `ashford_gb`, `ashford_keep` and `gb_box` (on `lab_movement` one edge moved
+  within a cell). GCC + Clang ctest 54/54; ASan + UBSan on the grimc, game,
+  bots and replay suites; replay goldens unchanged.
 
 ## Not done, open
 
-* The navmesh has polygons inside solid brushes (321 of 716 polygon
-  centres on `ashford_keep`); the cover search skips them, other path
-  users do not.
 * Not run: `dev.py test-render` (no client change), the Windows build (CI).

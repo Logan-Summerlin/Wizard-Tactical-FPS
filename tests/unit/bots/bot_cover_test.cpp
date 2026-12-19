@@ -106,8 +106,8 @@ TEST_CASE("bot cover: out of every enemy's sight, the site in view, away from th
     const Vec3 site = sim.director.annotations().site('A')->center;
     Vec3 cover;
     REQUIRE(bot_find_cover(w, kHoldA, threats, 2, site, &cover));
-    // A place to stand (the bake leaves polygons inside the pillar: a trace from inside a solid
-    // would see nothing and be seen by nobody), reachable from the hold.
+    // A place to stand (a point inside the pillar would pass every sight test: a trace from inside
+    // a solid sees nothing), reachable from the hold.
     CHECK((w.collision().point_contents(cover + lift) & grim::gbsp::kMaskPlayerSolid) == 0);
     CHECK(w.nav().path_length(kHoldA, cover) > 0.0f);
     for (const Vec3& t : threats) {

@@ -58,11 +58,35 @@ Winding clip_back(const Winding& w, DVec3 n, double d) {
     return out;
 }
 
+// A player-solid brush as a volume: its planes (n . p <= d inside) and its bounds.
+struct BrushVolume {
+    std::vector<DVec3> normals;
+    std::vector<double> dists;
+    DVec3 mins{1e30, 1e30, 1e30};
+    DVec3 maxs{-1e30, -1e30, -1e30};
+};
+
+// Whether `p` lies strictly inside the brush (on a face is outside).
+bool inside(const BrushVolume& v, DVec3 p) {
+    constexpr double kEps = 0.01;
+    for (size_t i = 0; i < v.normals.size(); ++i) {
+        if (dot(v.normals[i], p) > v.dists[i] - kEps) return false;
+    }
+    return true;
+}
+
 // Triangles of every authored side of `brush` (bevels add no area), wound so
-// that (b - a) x (c - a) points out of the brush, as Recast's slope test expects.
-void brush_triangles(const grim::BspMap& map, const gb::Brush& brush, std::vector<float>* verts, size_t* tris) {
+// that (b - a) x (c - a) points out of the brush, as Recast's slope test expects;
+// and the brush as a volume (every plane, bevels too: each bounds it).
+void brush_triangles(const grim::BspMap& map, const gb::Brush& brush, std::vector<float>* verts, size_t* tris,
+                     BrushVolume* volume) {
     const auto sides = map.brush_sides().subspan(brush.first_side, brush.num_sides);
     const auto planes = map.planes();
+    for (const gb::BrushSide& side : sides) {
+        const gb::Plane& pl = planes[side.plane];
+        volume->normals.emplace_back(pl.normal[0], pl.normal[1], pl.normal[2]);
+        volume->dists.push_back(pl.dist);
+    }
     for (const gb::BrushSide& side : sides) {
         if ((side.flags & gb::kSideBevel) != 0) continue;
         const gb::Plane& pl = planes[side.plane];
@@ -74,6 +98,12 @@ void brush_triangles(const grim::BspMap& map, const gb::Brush& brush, std::vecto
             w = clip_back(w, DVec3(op.normal[0], op.normal[1], op.normal[2]), op.dist);
         }
         if (w.size() < 3) continue;
+        for (const DVec3& q : w) {
+            volume->mins =
+                DVec3(std::min(volume->mins.x, q.x), std::min(volume->mins.y, q.y), std::min(volume->mins.z, q.z));
+            volume->maxs =
+                DVec3(std::max(volume->maxs.x, q.x), std::max(volume->maxs.y, q.y), std::max(volume->maxs.z, q.z));
+        }
         DVec3 newell;
         for (size_t i = 0; i < w.size(); ++i) newell = newell + cross(w[i], w[(i + 1) % w.size()]);
         if (dot(newell, n) < 0) std::reverse(w.begin(), w.end());
@@ -147,8 +177,39 @@ rcConfig recast_config(const grim::ProjectNav& a, const std::vector<float>& vert
     return c;
 }
 
-// The standard Recast pipeline (watershed regions). Throws on failure.
-void run_recast(const rcConfig& c, const std::vector<float>& verts, size_t ntris, RecastMeshes* m) {
+// Recast rasterises surfaces, not volumes: under a brush standing on the floor (a pillar, a crate,
+// a wall overlapping it) the floor stays a walkable span, roofed only by the brush's top, and its
+// bottom face (unwalkable) merges into the floor span keeping the floor's walkable area. A span
+// whose top surface lies inside a player-solid brush is no place to stand: it loses its area.
+// The test point is the cell's centre just above the span's top (the top is never below the
+// surface of the brush the span comes from, so a brush never clears its own walkable top).
+void clear_spans_inside_brushes(const rcConfig& c, const std::vector<BrushVolume>& volumes, rcHeightfield* hf) {
+    constexpr double kAbove = 1.0;  // world units above the span's top
+    const auto cell = [&](double v, float origin) { return static_cast<int>(std::floor((v - origin) / c.cs)); };
+    for (const BrushVolume& v : volumes) {
+        // World x -> Recast x; world y -> Recast z = -y.
+        const int x0 = std::max(0, cell(v.mins.x, c.bmin[0]));
+        const int x1 = std::min(c.width - 1, cell(v.maxs.x, c.bmin[0]));
+        const int z0 = std::max(0, cell(-v.maxs.y, c.bmin[2]));
+        const int z1 = std::min(c.height - 1, cell(-v.mins.y, c.bmin[2]));
+        for (int z = z0; z <= z1; ++z) {
+            for (int x = x0; x <= x1; ++x) {
+                const double wx = c.bmin[0] + (x + 0.5) * c.cs;
+                const double wy = -(c.bmin[2] + (z + 0.5) * c.cs);
+                for (rcSpan* sp = hf->spans[x + z * c.width]; sp; sp = sp->next) {
+                    if (sp->area == RC_NULL_AREA) continue;
+                    const double top = c.bmin[1] + sp->smax * c.ch + kAbove;
+                    if (top > v.mins.z && top < v.maxs.z && inside(v, DVec3(wx, wy, top))) sp->area = RC_NULL_AREA;
+                }
+            }
+        }
+    }
+}
+
+// The standard Recast pipeline (watershed regions), with the spans inside brushes cleared after
+// rasterising. Throws on failure.
+void run_recast(const rcConfig& c, const std::vector<float>& verts, size_t ntris,
+                const std::vector<BrushVolume>& volumes, RecastMeshes* m) {
     std::vector<int> indices(ntris * 3);
     for (size_t i = 0; i < indices.size(); ++i) indices[i] = static_cast<int>(i);
     std::vector<unsigned char> areas(ntris, 0);
@@ -166,6 +227,7 @@ void run_recast(const rcConfig& c, const std::vector<float>& verts, size_t ntris
                               c.walkableClimb)) {
         fail("navmesh: rasterisation failed");
     }
+    clear_spans_inside_brushes(c, volumes, m->hf);
     rcFilterLowHangingWalkableObstacles(&m->ctx, c.walkableClimb, *m->hf);
     rcFilterLedgeSpans(&m->ctx, c.walkableHeight, c.walkableClimb, *m->hf);
     rcFilterWalkableLowHeightSpans(&m->ctx, c.walkableHeight, *m->hf);
@@ -316,15 +378,18 @@ NavBakeResult bake_navmesh(const grim::BspMap& map, const NavBakeOptions& option
         fail("navmesh: %s", s.error().message);
     }
     std::vector<float> verts;
+    std::vector<BrushVolume> volumes;
     for (u32 model : solid_models(map, ents, options.blocker_classes)) {
         for (const gb::Brush& b : map.model_brushes(model)) {
-            if ((b.contents & gb::kMaskPlayerSolid) != 0) brush_triangles(map, b, &verts, &r.triangles);
+            if ((b.contents & gb::kMaskPlayerSolid) == 0) continue;
+            volumes.emplace_back();
+            brush_triangles(map, b, &verts, &r.triangles, &volumes.back());
         }
     }
     if (r.triangles == 0) return r;
     const rcConfig c = recast_config(options.agent, verts);
     RecastMeshes m;
-    run_recast(c, verts, r.triangles, &m);
+    run_recast(c, verts, r.triangles, volumes, &m);
     if (m.pmesh->npolys == 0) return r;
     r.polys = static_cast<size_t>(m.pmesh->npolys);
     std::vector<unsigned short> flags;

@@ -305,8 +305,8 @@ two or more attackers saw 67% of the Wardens killed on their hold, and half
 of them died to an attacker they were not fighting). A Warden holding a site
 or rotating to one, before a plant, that sees two or more enemies at once
 while under fire (an enemy hit it within the last second) falls back: of
-the navmesh polygon centres within 640 u (a walk of 800 u at most) that are
-not in a solid, that none of those enemies sees at eye or waist height,
+the navmesh polygon centres within 640 u (a walk of 800 u at most) that
+queries use (`NavMesh::poly_usable`: not a roof), that none of those enemies sees at eye or waist height,
 that lie no closer to any of them and that still see the site's centre, the
 nearest by walk. It backs off along the path, casting on the way, and holds
 there for 2 s, watching the first corner of the path toward the nearest of
@@ -484,13 +484,24 @@ Covenant at 52.9% and 51.2% (no change beyond noise), no bot stuck behind a
 Skeleton; `dev.py test-bots` passes every check (the Covenant at 47.1% of
 429 rounds, Hard beat Easy in 95.6%).
 
-**Open:** the navmesh has polygons inside solid brushes (321 of the 716 polygon
-centres of `ashford_keep` lie in a solid, most of them under the map at
-z −158; on a test map a pillar's footprint was joined to the floor round
-it), which may be the bot stuck at (1080 1424) on `ashford_keep` (a few in
-80 matches before and after). Four Covenant bots wedged in one spot (seed
-5071) block each other. A Covenant carrier in a fight keeps the seed in
-hand and does not cast. A Skeleton's hit is reported to the bot it hits as
+**Navmesh inside solids (fixed 2026-12-19).** The bake left polygons inside
+solid brushes (321 of the 716 polygon centres of `ashford_keep`, most of
+them inside the floor slab under the map at z −158, others under pillars).
+They were cut off from the spawns, so path queries never used them, but the
+code that picks points from polygon centres did: a centre inside a pillar
+passed every sight test, and the path to it snapped to the floor beside
+the pillar. The bake now clears the spans inside brushes ([nav.md](nav.md)
+§1: 395 polygons, none in a solid, the same floor), and the cover search,
+route vias, detours and the sightline rule skip the polygons queries do not
+use (`NavMesh::poly_usable`; roofs). The 80 matches per seed range play out
+exactly as before, with the same rates and stuck reports (the cover search
+already dropped points in a solid).
+
+**Open:** a Warden stuck with nothing in its way at (612 559) (seed 1063) and
+a bot at (−954 1214) beside a plant spot (seed 5071) stay stuck on a mesh
+with no polygon in a solid; (1080 1424) has not come back since the cover
+change. Four Covenant bots wedged in one spot (seed 5071) block each other.
+A Covenant carrier in a fight keeps the seed in hand and does not cast. A Skeleton's hit is reported to the bot it hits as
 a hit by the Skeleton's owner (the alert turns it toward the owner).
 
 **Playtest 2026-12-17** (press-to-fire wands at a third to a half of the

@@ -27,14 +27,11 @@ bool bot_find_cover(const GameWorld& w, Vec3 feet, const Vec3* threats, u32 coun
     f32 best = kCoverWalk;
     bool found = false;
     for (u32 i = 0; i < nav.poly_count(); ++i) {
+        if (!nav.poly_usable(i)) continue;  // a roof: its point snaps to the floor below
         const Vec3 c = nav.poly_center(i);
         const f32 straight = grim::length2d(c - feet);
-        // No walk to c is shorter than the straight line. A polygon whose centre lies in a solid
-        // brush (the bake leaves some under and inside solids) is no place to stand.
+        // No walk to c is shorter than the straight line.
         if (straight < kCoverMin || straight > kCoverRange || straight >= best) continue;
-        if ((w.collision().point_contents(c + Vec3(0.0f, 0.0f, kWaistLift)) & grim::gbsp::kMaskPlayerSolid) != 0) {
-            continue;
-        }
         bool hidden = true;
         for (u32 t = 0; t < count && hidden; ++t) {
             // Away from the enemies, not toward them, and out of their sight.

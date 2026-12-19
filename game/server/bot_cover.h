@@ -14,9 +14,9 @@ namespace game {
 
 // Where a bot standing at `feet` can stand out of sight of every point of `threats` (enemies'
 // eyes) and still see `watch` (what it defends, at standing eye height): of the navmesh polygon
-// centres within kCoverRange that are not in a solid, that no threat sees at standing eye or waist
-// height, that see `watch` and that lie no closer to any threat than the bot does, the one with the
-// shortest walk (at most kCoverWalk). False when there is none.
+// centres within kCoverRange that queries use (NavMesh::poly_usable), that no threat sees at
+// standing eye or waist height, that see `watch` and that lie no closer to any threat than the bot
+// does, the one with the shortest walk (at most kCoverWalk). False when there is none.
 bool bot_find_cover(const GameWorld& w, Vec3 feet, const Vec3* threats, u32 count, Vec3 watch, Vec3* cover);
 
 inline constexpr f32 kCoverRange = 640.0f;  // straight distance a cover point lies within

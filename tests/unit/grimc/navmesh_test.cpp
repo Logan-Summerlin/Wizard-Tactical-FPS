@@ -145,6 +145,45 @@ TEST_CASE("navmesh: polygons no spawn point reaches are left out of queries") {
     CHECK(all.result.reachable_polys == all.result.polys);
 }
 
+TEST_CASE("navmesh: no polygon lies inside a solid brush") {
+    // Regression: Recast rasterises surfaces, not volumes, so the floor under the pillar and the
+    // block (both taller than the agent) stayed walkable, an island inside the brush.
+    const Baked b = bake(kSpawn, false);
+    grim::NavMesh nav;
+    load(b.result.lump, nav);
+    struct Box {
+        Vec3 mins, maxs;
+    };
+    const Box solids[] = {{Vec3(-300, 100, 0), Vec3(-172, 228, 128)}, {Vec3(200, -400, 0), Vec3(456, -144, 160)}};
+    u32 inside = 0;
+    for (u32 i = 0; i < nav.poly_count(); ++i) {
+        const Vec3 c = nav.poly_center(i);
+        for (const Box& s : solids) {
+            inside += (c.x > s.mins.x && c.x < s.maxs.x && c.y > s.mins.y && c.y < s.maxs.y && c.z < s.maxs.z - 1.0f)
+                          ? 1u
+                          : 0u;
+        }
+    }
+    CHECK(inside == 0);
+}
+
+TEST_CASE("navmesh: poly_usable is false exactly for the polygons no spawn point reaches") {
+    const Baked b = bake(kSpawn, false);
+    grim::NavMesh nav;
+    load(b.result.lump, nav);
+    u32 usable = 0;
+    bool block_top_usable = false;
+    for (u32 i = 0; i < nav.poly_count(); ++i) {
+        if (!nav.poly_usable(i)) continue;
+        ++usable;
+        const Vec3 c = nav.poly_center(i);
+        block_top_usable = block_top_usable || c.z > 100.0f;
+    }
+    CHECK(usable == b.result.reachable_polys);
+    CHECK_FALSE(block_top_usable);
+    CHECK_FALSE(nav.poly_usable(nav.poly_count()));  // out of range
+}
+
 TEST_CASE("navmesh: brush entities of blocker classes are walls, others are passable") {
     const std::string wall = std::string(kSpawn) + R"({ "classname" "func_wall" "model" "*1" }
 )";
