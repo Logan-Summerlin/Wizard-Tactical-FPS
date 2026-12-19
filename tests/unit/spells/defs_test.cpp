@@ -111,7 +111,7 @@ TEST_CASE("spell defs: content/defs/items.gdf loads every cast block without war
     CHECK(s.spread.deg[3] == doctest::Approx(6.0f));
     CHECK(s.spread.deg[4] == doctest::Approx(14.0f));
     CHECK(s.has_first_cast);
-    CHECK(s.first_cast_idle == doctest::Approx(0.75f));
+    CHECK(s.first_cast_idle == doctest::Approx(0.2f));
     CHECK(s.first_cast_spread == 0.0f);
     const DriftPattern* dp = t->spells.drift(s.drift);
     REQUIRE(dp);

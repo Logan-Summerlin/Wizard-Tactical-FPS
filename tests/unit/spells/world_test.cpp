@@ -379,7 +379,7 @@ namespace {
 // primitive, lag compensation, fireball jumps). The same value on GCC, Clang and MSVC proves
 // cross-compiler determinism; update only with a reviewed behaviour change
 // (grim_tests_spells --update-goldens prints the new value).
-constexpr u64 kGoldenSpellHash = 0x999b91c4ce13fe8aull;
+constexpr u64 kGoldenSpellHash = 0x205c7c44d7b13f83ull;
 
 u64 scripted_fight_hash() {
     const auto map = stest::build_range_map();

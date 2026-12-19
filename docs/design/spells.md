@@ -161,8 +161,9 @@ Each cast: spend `charges_used`; movement state from the caster
 (`spell_move_state`: Air off the ground; Crouch when crouched at <= 34 % of
 the item speed; Stand at <= 34 %; Walk up to (walk_scale + 0.10) x item
 speed; Run above; every threshold has a +0.5 u/s tolerance so exactly 34 %,
-the crouch-walk speed, is accurate: D-14); **first-cast accuracy** when standing or crouching and the
-last cast was at least `first_cast.idle_time` ago; spread cone sampled
+the crouch-walk speed, is accurate: D-14); **first-cast accuracy** when standing or crouching, the
+last cast was at least `first_cast.idle_time` ago (0.2 s for every shipped item) and the drift or
+view kick has settled back to zero (so the perfect cast goes where the crosshair points); spread cone sampled
 uniformly over the disk with `spell_rng(seed, slot, command_number)`
 (PROJECT_PLAN 10.5); aim = view angles + Arcane Drift + Shock flinch. The
 drift follows the GDF pattern point by point (cast k sits at pattern[k]),
@@ -182,7 +183,8 @@ alt, ready).
 
 ### 5.1 Hitscan, Cone, Melee
 
-`hitscan_resolve()` traces the bolt from the gameplay eye (origin + 28/12)
+`hitscan_resolve()` traces the bolt from the cast eye (`spell_eye`: the smoothed camera eye,
+`pmove_eye_position`, so casts made while crouching or standing up leave from the camera)
 against brushes and character hit boxes; the nearest wins (brushes win ties).
 Characters stop the bolt. A brush is **penetrated** (PROJECT_PLAN 9.9) when
 the cast has power left: the layer's thickness T is measured (forward probe +

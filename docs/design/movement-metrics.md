@@ -186,7 +186,7 @@ apex gives only 55.9 u, so a 56 u ledge needs the duck no later than the apex.
 * While the opposite key is held, the player stays inside the accurate band for
   9 ticks (141 ms) before accelerating the other way. That window is the
   counter-strafe skill: release the key inside it and cast.
-* First-cast accuracy (perfect after 0.4 s idle, §7.6) is a separate timer: it
+* First-cast accuracy (perfect 0.2 s after the last cast, §7.6) is a separate timer: it
   should count while speed ≤ the accurate threshold, not only at exactly 0,
   otherwise friction's slow tail (up to 422 ms to a dead stop) delays it.
 

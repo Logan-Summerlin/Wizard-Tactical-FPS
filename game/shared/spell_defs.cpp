@@ -323,7 +323,7 @@ item hex_wand {
         ward_pen        0.47
         penetration     1
         spread          { stand 0.45  crouch 0.35  walk 1.40  run 3.50  air 10.0 }
-        first_cast      { idle_time 0.65  spread 0.20 }
+        first_cast      { idle_time 0.2  spread 0.20 }
         on_hit          [ decal scorch  fx bolt_impact ]
         cast_fx         hex_cast
         cast_sound      { sound "spells/hex_cast"  audible 2000 }
@@ -348,7 +348,7 @@ item warden_wand {
         ward_pen        0.50
         penetration     1
         spread          { stand 0.35  crouch 0.25  walk 1.20  run 3.20  air 10.0 }
-        first_cast      { idle_time 0.7  spread 0.0 }
+        first_cast      { idle_time 0.2  spread 0.0 }
         on_hit          [ decal scorch  fx bolt_impact ]
         cast_fx         arcane_cast
         cast_sound      { sound "spells/warden_cast"  audible 1800 }
@@ -402,7 +402,7 @@ item stormcaller_staff {
         ward_pen        0.775
         penetration     2
         spread          { stand 0.30  crouch 0.20  walk 1.10  run 6.0  air 14.0 }
-        first_cast      { idle_time 0.75  spread 0.0 }
+        first_cast      { idle_time 0.2  spread 0.0 }
         drift           "drift/storm_arc_v1"
         on_hit          [ status shock 0.10  decal scorch  fx bolt_impact ]
         on_water        [ electrify radius 96 damage 7.5 ]
