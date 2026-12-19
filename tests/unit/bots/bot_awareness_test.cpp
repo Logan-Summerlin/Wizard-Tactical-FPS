@@ -252,6 +252,41 @@ TEST_CASE("bot retake: when the Seal must start now, the Warden goes for it what
     CHECK(r.sim.director.bot(r.warden).goal() == BotGoal::Seal);
 }
 
+// Headless matches: the Warden closest to the Rift at the plant was the only one that would Seal;
+// when it died with two or more Wardens left, nobody took over and the Rift erupted on a clear site.
+TEST_CASE("bot retake: when the sealer dies the closest of the other Wardens Seals") {
+    BotSim sim(Retake::rules(40.0f), false);
+    GameWorld& w = *sim.w;
+    u32 warden[3];
+    for (u32& slot : warden) slot = static_cast<u32>(sim.add("warden", kTeamWardens));
+    const u32 planter = static_cast<u32>(w.add_player("planter", kTeamCovenant, false));
+    while (sim.s().phase != MatchPhase::Live) human_only(sim, planter, stest::cmd(0.0f));
+    stest::place(w, planter, btest::kNexusA + Vec3(0, 0, 40));
+    REQUIRE(stest::select_item(w, static_cast<i32>(planter), "rift_seed"));
+    for (u32 t = 0; t < 64 * 6 && sim.s().phase != MatchPhase::RiftPlanted; ++t) {
+        human_only(sim, planter, stest::cmd(0.0f, 0.0f, 0, 0, kButtonUse));
+    }
+    REQUIRE(sim.s().phase == MatchPhase::RiftPlanted);
+    // The first Warden is the closest to the Rift; the site is clear.
+    stest::place(w, warden[0], btest::kNexusA + Vec3(250, 0, 40));
+    stest::place(w, warden[1], btest::kNexusA + Vec3(700, 200, 40));
+    stest::place(w, warden[2], btest::kNexusA + Vec3(700, -200, 40));
+    w.kill_player(planter);
+    sim.step(12);
+    CHECK(sim.director.plan(kTeamWardens).sealer == static_cast<grim::i8>(warden[0]));
+    CHECK(sim.director.bot(warden[0]).goal() == BotGoal::Seal);
+    // It dies before the Seal: one of the other two takes the job and the Wardens win.
+    w.kill_player(warden[0]);
+    sim.step(12);
+    const grim::i8 next = sim.director.plan(kTeamWardens).sealer;
+    CHECK((next == static_cast<grim::i8>(warden[1]) || next == static_cast<grim::i8>(warden[2])));
+    REQUIRE(next >= 0);
+    CHECK(sim.director.bot(static_cast<u32>(next)).goal() == BotGoal::Seal);
+    REQUIRE(sim.until(MatchPhase::RoundEnd, 64 * 30));
+    CHECK(sim.s().winner == kTeamWardens);
+    CHECK(sim.s().result == RoundEndReason::Seal);
+}
+
 // Every item casts once per press (playtest 2026-12-17, D-35) and a press before the refire time is
 // wasted: a bot presses when its wand can cast again, never faster than a person.
 TEST_CASE("bot aim: a bot presses its wand at a human rate, every press casts and its aim never rests") {

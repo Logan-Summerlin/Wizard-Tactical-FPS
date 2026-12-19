@@ -339,6 +339,7 @@ void BotDirector::hit_by(const GameWorld& w, const GameEvent& ev) {
     const PlayerComponent* me = w.player(static_cast<u32>(victim));
     const PlayerComponent* q = w.player(static_cast<u32>(attacker));
     if (!me || !q || !me->alive || !q->alive || me->team == q->team) return;
+    sight_[victim].hit_tick = w.tick();
     report_sound(w, static_cast<u32>(victim), static_cast<u32>(attacker), grim::length(q->pm.origin - me->pm.origin));
 }
 
@@ -389,6 +390,31 @@ void BotDirector::update_rotation(const GameWorld& w) {
     }
 }
 
+// Wardens after a plant: one bot Seals, the one closest to the Rift. It keeps the job while it lives
+// (no flip-flopping as bots move); when it dies, the closest of the others takes over (bots.md 5).
+// Only bots are chosen: a human Warden Seals on their own, and the bots cover them while they do.
+void BotDirector::update_sealer(const GameWorld& w) {
+    TeamPlan& p = plans_[kTeamWardens];
+    const SunderState& s = w.sunder();
+    const EntityCore* rift = s.phase == MatchPhase::RiftPlanted ? w.entity(s.seed) : nullptr;
+    if (!rift) {
+        p.sealer = -1;
+        return;
+    }
+    const PlayerComponent* current = p.sealer >= 0 ? w.player(static_cast<u32>(p.sealer)) : nullptr;
+    if (current && current->alive && current->team == kTeamWardens && active_[p.sealer]) return;
+    p.sealer = -1;
+    f32 best = 0.0f;
+    for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
+        const PlayerComponent* q = w.player(slot);
+        if (!active_[slot] || !q || !q->alive || q->team != kTeamWardens) continue;
+        const f32 d = grim::length(rift->origin - q->pm.origin);
+        if (p.sealer >= 0 && d >= best) continue;
+        p.sealer = static_cast<i8>(slot);
+        best = d;
+    }
+}
+
 void BotDirector::update(const GameWorld& w) {
     if (!game_rules_sunder(w.rules())) return;
     make_plans(w);
@@ -408,6 +434,7 @@ void BotDirector::update(const GameWorld& w) {
         }
     }
     update_rotation(w);
+    update_sealer(w);
     monitor(w);
 }
 
