@@ -56,6 +56,7 @@ A review of the O0–O8 change against the plan, with the pinned manifest build 
 | `reconnect` after `connect <host> <password>` sent no password and was refused. | The password on the command sets the `password` cvar. Checked with the graphical client against a live server. |
 | Every timeout showed "is the server running the same build?", also a connection lost in the middle of a game. | Only a connect that was never answered shows the hint (and "check the address"). Test in `netsim_test.cpp`. |
 | GNS had no test for a full server, a taken port or a reconnect, and the dedicated server did not say which transport it runs. | The reconnect test runs over both transports; one GNS test covers the rest; the server logs `ds: transport gns (encrypted)`. |
+| The O0–O8 commit changed `tools/ci/arch_rules.json` without a `QA-Gate-Change:` trailer, so `check_goldens` failed for every range that contained it. | With the owner's approval the commit message was reworded to add the trailer (no file changed) and `work` was force-pushed. |
 
 ### Verified here
 
@@ -65,14 +66,13 @@ A review of the O0–O8 change against the plan, with the pinned manifest build 
 - Rendering (`dev.py test-render --xvfb`, llvmpipe): 57 of 57 cases, `online_join` included; client smoke 9 of 9.
 - ThreadSanitizer (`dev.py test-tsan`: Clang 18, instrumented GNS, protobuf and OpenSSL): 54 of 54 tests, the 10-client match and the dedicated server with bots show no report; so does a 4-client match over GNS. Before that, GNS alone produced nine lock-order reports in the network suite, all one pair of locks inside the library that its global lock keeps apart; `tools/ci/tsan.supp` suppresses that pair with the reason.
 - Package: `tools/package.py` from the linux-gcc build (a development build, not `linux-release`) holds `coop.cfg`, `HOSTING.md`, `spike_netsim` and the licences of GNS, protobuf, abseil and OpenSSL; `package_smoke.py` passes 5 of 5 steps on the extracted archive.
-- CI on commit 1831184: all nine push jobs pass (linux-gcc, linux-clang, linux-server, linux-asan, mingw-syntax, windows-msvc, content, fuzz, lint).
+- CI on the review commits: all nine push jobs pass (linux-gcc, linux-clang, linux-server, linux-asan, mingw-syntax, windows-msvc, content, fuzz, lint).
 - Lint: clang-format (whole tree), clang-tidy 18 on every file of the change, architecture, suppressions, doc references, 334 tool tests, MinGW syntax (231 compiles, 0 failed).
 - A live `spellstrike_ds +exec coop.cfg` over GNS: two headless clients with the password joined and chose a side; a client without it got "wrong password"; a private `coop.cfg` in the user directory overrode the shipped sample; neither secret appeared in the server's output, its log file or `cvarlist`; a server quit reached both clients as "server shutting down".
 - The graphical client under Xvfb: `connect` with a password, `rcon status` with the output returned, `rcon bot_difficulty 2`, `reconnect`. An ENet server and a GNS client: the client reports no answer with the hint.
 
 ### Still open
 
-- **The trailer check on the first commit.** Commit 4a3acb7 changes `tools/ci/arch_rules.json` without a `QA-Gate-Change:` trailer, so `check_goldens` fails for every range that contains it (a pull request to `main` included). Only rewriting that commit message fixes it; that is the owner's decision.
 - Windows: CI's `windows-msvc` job is green (build, no warnings, unit tests). The Windows package (`windows-release`, the release workflow) and a Windows client joining a server were not run.
 - Everything a second machine or a public host must show (plan §9): two humans from separate networks through the menu, cloud bandwidth and prediction, the source-address challenge, a packaged build on both platforms.
 - Known limits, accepted for a private game: a listen server with `sv_password` set refuses its own local client; an `sv_password` longer than 58 characters minus the build id cannot be sent (the client says "password too long"); remote console output is cut at 64 lines; the lockout table holds 256 addresses, so more distinct addresses than that can evict a blocked one.
