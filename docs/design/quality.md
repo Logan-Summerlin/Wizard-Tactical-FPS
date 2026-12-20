@@ -193,8 +193,8 @@ report. `--dry-run` prints the plan. Exit status 0 / 1 (a step failed) / 2.
     compiled and were wrong for the code (a worse name pushed into a header,
     `long` for a fixed-width type, reordered constructor statements).
 * **Sanitizers.** ASan + UBSan (GCC preset, every push), TSan (Clang 18,
-  nightly), libFuzzer + ASan + UBSan (Clang 18). UBSan suppressions in
-  `tools/ci/ubsan.supp` need reasons.
+  nightly), libFuzzer + ASan + UBSan (Clang 18). UBSan and TSan suppressions
+  in `tools/ci/ubsan.supp` and `tools/ci/tsan.supp` need reasons.
 
 ## 7. Render test contract
 

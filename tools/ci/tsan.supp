@@ -1,0 +1,12 @@
+# TSan suppressions for third-party code (TSAN_OPTIONS=suppressions=...).
+
+# GameNetworkingSockets 1.6.1 takes a new connection's lock and then the table
+# lock (CSteamNetworkConnectionBase::BInitConnection); at shutdown it takes the
+# table lock and then every connection's lock (CSteamNetworkingSockets::
+# KillConnections). TSan reports the pair as a lock-order inversion. Both
+# functions run only while the library's global lock is held (each asserts
+# it), so the two orders can never run at the same time; TSan's lock-order
+# check does not know such a gate lock. Neither lock is ours (GnsTransport's
+# dispatch lock is in no report), and upstream code is not patched (ADR-0015).
+# Checked with Clang 18 on 2026-12-20: 9 reports in unit_net, all this pair.
+deadlock:SteamNetworkingSocketsLib::CSteamNetworkConnectionBase::BInitConnection

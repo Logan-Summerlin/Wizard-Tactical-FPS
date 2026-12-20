@@ -486,6 +486,10 @@ the GNS path, each for one port and with its reason there: `vptr` for
 protobuf (GNS compiles its generated messages without RTTI, so the check
 reports every one of them) and `alignment` for GameNetworkingSockets (it
 reads its wire format through unaligned pointers). ASan checks both fully.
+Under TSan (`dev.py test-tsan`) GNS shows one lock-order report: a new
+connection's lock before the table lock, and the reverse at shutdown. Both
+happen only under the library's global lock, so `tools/ci/tsan.supp`
+suppresses that pair by the function that takes the first order.
 * `clock_sync_test`: convergence under jitter and drift, exact drift without
   jitter, determinism, slewed route change, ignored spike, re-seed on a
   lasting jump, reset, stale samples, command tick and time scale.

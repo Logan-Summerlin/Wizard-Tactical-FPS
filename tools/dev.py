@@ -259,7 +259,7 @@ def content(r: Runner, preset: str, jobs: int) -> bool:
 
 SAN_ENV = {"ASAN_OPTIONS": "detect_leaks=1:abort_on_error=1",
            "UBSAN_OPTIONS": f"halt_on_error=1:print_stacktrace=1:suppressions={ROOT / 'tools/ci/ubsan.supp'}"}
-TSAN_ENV = {"TSAN_OPTIONS": "halt_on_error=1:second_deadlock_stack=1"}
+TSAN_ENV = {"TSAN_OPTIONS": f"halt_on_error=1:second_deadlock_stack=1:suppressions={ROOT / 'tools/ci/tsan.supp'}"}
 
 
 # ---- tasks -----------------------------------------------------------------------------------------------------
