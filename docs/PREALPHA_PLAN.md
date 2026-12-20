@@ -1,0 +1,224 @@
+# SPELLSTRIKE — Pre-alpha Plan: "Spellcraft"
+
+> **Status:** v1, 2026-12-20. Follows the offline MVP ([MVP_PLAN.md](MVP_PLAN.md))
+> and the private online build ([ONLINE_PLAN.md](ONLINE_PLAN.md)). The lead's
+> brief for this plan: turn the MVP into a full pre-alpha whose combat is
+> fantasy spellcasting, not a reskin of another shooter's guns.
+>
+> **Inputs:** the lead's brief (§1), [PROJECT_PLAN §3](PROJECT_PLAN.md#3-target-hardware-and-performance-budgets)
+> (budgets), §7 (movement), §9 (gameplay), §14 (maps), §15 (art);
+> [map-design-principles.md](design/map-design-principles.md);
+> [arsenal-v2.md](design/arsenal-v2.md); the playtest decisions D-34, D-35 and
+> D-37 in [open-decisions.md](design/open-decisions.md).
+
+---
+
+## 1. The three principles
+
+1. **It runs on 2 GB of RAM.** Every map, character, sound and effect added
+   here stays inside the PROJECT_PLAN §3.3 budgets (640 MB ceiling, 480 MB
+   typical), and a check measures it on every shipped map (§7).
+2. **Excellent movement and spellplay.** GoldSrc/Quake movement is a skill
+   that decides fights: spells that fly can be dodged, spells that fly are
+   accurate from a running or airborne caster, and maps reward movement with
+   optional routes. The arsenal is spells with their own mechanics (streams,
+   arcs that chain, orbs that ricochet, walls, traps, healing ground), not
+   pistols, rifles and grenades with fantasy names (§3).
+3. **The characters look excellent.** Ten anime-style mages with better
+   models, a full animation set, held foci, placeholder voices, and two team
+   schemes that can be told apart at a glance: the defenders light, the
+   attackers dark (§5).
+
+Two rules serve all three: **visibility** (an enemy can always be seen and
+recognised: §6) and **balance** (bot matches hold both sides between 35% and
+65% of the rounds on every map: §4.5).
+
+## 2. What the pre-alpha is
+
+A player starts the game, picks one of **five fantasy maps**, a side, a
+difficulty and a match length, and plays a full 5v5 Sunder match against
+bots (or a friend's server) with the new arsenal, the ten characters in
+their team schemes, voices with captions, and a sky worth looking at.
+
+| Area | MVP (2026-12-19) | Pre-alpha |
+|---|---|---|
+| Arsenal | 12 items that map one-to-one onto another shooter's weapon classes; 5 utilities | 13 items with a primary and (most) an alternate spell; 9 utilities; new deliveries (stream, beam, aura, ricochet, barrier, leap, proximity trap) and field effects (heal, slow, no jump) |
+| Accuracy | Every item loses accuracy while running or airborne | Spells that fly, streams and beams are accurate on the move; ray spells keep the stance rule |
+| Movement | `sv_bhop_cap 1.15`, every landing slows | `sv_bhop_cap 1.25`; only hard landings slow; Wind Leap, fireball jumps, skill routes on every map |
+| Maps | 1 (`ashford_keep`, temporary art, dark, too small, the Wardens see the Covenant from their spawn) | 5, each at least 30% larger with spawns out of each other's sight (§4.2): `ashford_keep`, `mirewood_abbey` (both with large outdoor parts), `velthar_spire`, `emberforge`, `frostmere_harbor` (indoors); themed textures, prefab detail, lit for visibility |
+| Characters | 10 models, 7 clips, empty hands, ember against azure | 10 reworked models, about 30 clips with an upper-body layer and aim pitch, held foci, Wardens in white/gold/light blue, Covenant in black/dark red/dark blue |
+| Voices | none | 16 voice lines per character as synthesised placeholders with captions; the script is in `content/defs/voices.gdf` |
+| Sky | one flat dusk cubemap | one painted sky per map, with detail overhead where walled yards show it |
+| Visibility | 12% light floor; outdoor areas near it | light floor 22%, a brightness band, character light floor and team rim light |
+| Memory | budgets on paper; RSS in the benchmark JSON | a check per shipped map against the §3.3 ceiling in `dev.py` and CI |
+
+Not in the pre-alpha: new game modes, new archetypes (Wizard and Warlock
+stay), ranked play, final art or recorded voices, the hardware-lab gates
+(PROJECT_PLAN §18.2).
+
+## 3. Arsenal v2
+
+The specification is [arsenal-v2.md](design/arsenal-v2.md). In short:
+
+* **A focus is a spell kit.** Most foci have a primary and an alternate
+  spell with different mechanics (Frostshard: shards that chill, and an Ice
+  Wall; Hellfire Censer: a flame stream, and a Flame Carpet on the floor;
+  Gale Staff: a blast that throws people back, and a Wind Leap that throws
+  the caster; Stormcaller: a bolt that chains, and Ball Lightning).
+* **Press to cast, no charging** stays (D-35). The two channelled spells
+  (the Censer's stream, the Tome's arc) are held: they are a stream, not a
+  wand on automatic fire.
+* **Movement and accuracy:** projectiles, streams and beams have no spread
+  penalty for running or jumping; they are balanced by flight time, range
+  and fuel. Ray spells (wands, Stormcaller, Lancet, Void Lance) keep the
+  stance rule: plant your feet for the precise spell.
+* **Utility is tactics:** fog, flash, fire and blast stay; added are the
+  Rime Rune (a field that slows and stops jumping), the Sanctuary Rune
+  (healing ground for the team), the Snare Glyph (a proximity trap) and the
+  Stone Bulwark (cover you bring with you). The Ice Wall and the Wizard's
+  Arcane Barrier close doorways.
+* **Elements interact:** fire melts ice walls twice as fast, frost and fog
+  put out fire, wind and thunder part fog, storm electrifies water.
+
+## 4. Maps
+
+### 4.1 Principles
+
+[map-design-principles.md](design/map-design-principles.md) derives 46
+checkable rules from community-made maps (league defuse maps, fight yards,
+conc and climb maps, flag pushes, duel arenas). No layout is copied. Every
+map below names the motifs it uses and passes the checklist of that
+document's §5 as far as the tools measure it.
+
+### 4.2 Size and spawns
+
+The lead's playtest of the MVP map, against years of Counter-Strike, Day of
+Defeat and Team Fortress: **it is at least 30% too small, and the Wardens
+can see the Covenant from their spawn.** Both are fixed in all five maps
+and measured by the game's map rules
+([map-rules.md](design/map-rules.md)); these bands replace the timing rows
+of PROJECT_PLAN §14.1:
+
+| Metric | MVP map | Pre-alpha maps |
+|---|---|---|
+| Playable envelope | 4,064 x 3,584 u | long side 5,300-6,400 u, short side 4,400-5,600 u |
+| Covenant spawn to a Nexus (240 u/s) | 18-24 s | 24-31 s |
+| Warden spawn to a Nexus | 7-12 s | 10-15 s |
+| Warden rotation between the sites | 12-18 s | 16-23 s |
+| Wardens' lead at the contested mid choke | 2-4 s | 2.5-5 s, and at least 1.5 s when both sides bunny-hop (300 u/s) |
+| Longest sightline | 4,000 u | 4,000 u; at most two over 3,000 u, each with a cover break |
+| Spawn sight | not checked | no line of sight between the two buy zones, and none from a team's spawn points to any place the other team can reach in the first 8 s of a round. Gratings and windows count as open |
+| Round time | 115 s | 125 s (`info_map_params`) |
+
+### 4.3 The five maps
+
+| Map | Setting and sky | Outdoors | Layout idea |
+|---|---|---|---|
+| `ashford_keep` | A castle at golden hour (`sky_gold`) | bailey, ramparts, chapel court | Rebuilt at the new size: three lanes with a timed portcullis in mid, a long rampart lane with a covered counter-route, a catacomb underpass; the gatehouse and the keep block every sight line between the spawns. The MVP layout stays in the tree as the test map `ashford_mvp` (the regression tests found on it) |
+| `mirewood_abbey` | A ruined monastery in a marsh under a bright overcast (`sky_mire`) | the cloister garth, the roofless nave, the boardwalk | Mid is a cloister: an open garden inside a covered arcade ring. Nexus A in the roofless nave, Nexus B in the scriptorium. A flooded undercroft (water that storm spells electrify) and wooden walkways that fire breaks |
+| `velthar_spire` | A mage academy tower at night (`sky_stars` through its windows) | none | Vertical: a library atrium with stacked galleries. Nexus A on the observatory floor, Nexus B in the alchemy labs below. A one-way teleporter for the Wardens' rotation and updraft pads as skill routes |
+| `emberforge` | A dwarven forge under a mountain (`sky_ember` through the smoke shafts) | none | A foundry hall in mid with a crane walk above it; lava channels with bridges; Nexus A at the great anvil (warm), Nexus B at the quench pools (cool); tight mine connectors for streams and splash |
+| `frostmere_harbor` | A frozen port at dawn under an aurora (`sky_aurora`) | one short quay | Warehouses, a boathouse with an ice-bound ship (Nexus B on its deck), a market hall (Nexus A); the quay is the one long lane, with a covered way beside it |
+
+### 4.4 Map kit
+
+Maps are generated (`tools/content_gen/mapgen`). The kit grows before the
+maps are written: prefabs (arches, pillars, stairs, windows, doors, light
+fixtures with their lights, crates, shelves, trees, rocks, railings, jump
+pads, teleporter pairs, lava and water pools), one texture set per map
+theme (mid-tone and calm at player height: principles P33 to P36), a
+lighting recipe (§6), and `tools/ci/map_report.py`, which compiles one map
+and prints the engine's validation, the game's map rules, plan-view and
+eye-level pictures.
+
+### 4.5 Acceptance per map
+
+1. `grimc validate` passes with the project's budget profile (§6: the new
+   light floor).
+2. The game's map rules pass with the bands of §4.2 ([map-rules.md](design/map-rules.md)).
+3. Twenty Normal bot matches: each side wins 35–65% of the rounds, no bot
+   stuck, every utility used.
+4. The principles checklist is filled in in the map's section of
+   `content/maps/README.md`, with the skill routes and the motifs named.
+5. Looked at: plan view, both sites, mid and each spawn at eye level.
+
+## 5. Characters
+
+* **Team schemes.** Wardens (defenders): white cloth, gold trim, light blue
+  team panels. Covenant (attackers): black cloth, dark blue secondary, dark
+  red team panels. The team colours of the HUD, radar, banners and
+  gray-box textures follow: crimson and sky blue replace ember and azure.
+* **Models.** A pass on the shared kit (hands with fingers, rounder limbs,
+  shaped torso, anime proportions), then a pass on each character by an
+  author who judges her on the preview sheets. Limits: 6,500 triangles at
+  LOD 0 without the outline shell, 2,500 at LOD 1, 950 at LOD 2, 48 joints,
+  a 512² atlas (the decision on D-36).
+* **Outline and rim.** The outline shell contrasts with the body: dark blue
+  round the light Wardens, bright crimson round the dark Covenant. A rim
+  light in the same colour and a floor under the light a character receives
+  keep both readable in any corner (§6).
+* **Animation.** About 30 clips on the shared skeleton: directional
+  locomotion (forward, back, both strafes; walk, run, crouch), fall and
+  land, upper-body casts per focus class (wand, staff, stream, tome, bow,
+  throw, melee), recharge, flinch, plant and seal, four deaths, victory and
+  defeat, two idles. The client plays legs and upper body as two layers and
+  bends the spine with the view pitch.
+* **Held foci.** Third-person characters hold a model of their item's class
+  (wand, staff, censer, tome, bow, lance, dagger) in the school's colour.
+* **Voices.** Sixteen lines per character (round start, kills, pain, death,
+  planting, sealing, utility, healing, victory, defeat and more). The text
+  is in `content/defs/voices.gdf`; the sounds are synthesised placeholders
+  with one timbre per character, replaced by recordings later. The client
+  plays them on game events and shows the line as a caption.
+
+## 6. Visibility
+
+| Rule | Value | Where it is checked |
+|---|---|---|
+| Light floor | no more than 1% of the luxels of playable floors under 22% brightness (was 12%) | `grimc validate`, the budget profile in `content/game.gdf` |
+| Brightness band | the mean luxel of a map between 85 and 150 (128 = full) | `map_report.py` |
+| Backgrounds | wall textures of a theme: mean value 35–65%, low contrast at player height | the asset validator |
+| Characters | a character is lit by at least 45% ambient, plus a rim light in its team's outline colour | `shaders/model.glsl`, render tests |
+| Teams | light against dark, crimson against sky blue; never one hue apart only | the roster's render test |
+| Effects | no effect hides a player longer than its gameplay says (fog does; a flame stream is drawn thin enough to see through) | fx review on the preview sheets |
+
+## 7. Performance on 2 GB
+
+* **Memory check.** `tools/ci/mem_check.py` runs the client's benchmark on
+  every shipped map with ten players and fails above the §3.3 ceiling
+  (peak resident memory 640 MB; the software renderer of CI counts its own
+  frame buffers, so the lab's number is lower). It runs in `dev.py
+  benchmark` and CI.
+* **Budgets per asset** are checked where the asset is generated or
+  compiled: character triangles and atlas sizes (asset validator), map data
+  and lightmap pages (`grimc validate`), sound length and rate (asset
+  validator), the total size of the content.
+* **Cost of the characters (D-36).** Measured with ten characters on
+  screen; the outline shell stays on LOD 0 only, the LOD switch distances
+  are set from the measurement, and the Low preset drops the shell.
+* Numbers from CI or this VM are informational; the gate is the hardware
+  lab ([hardware-lab.md](design/hardware-lab.md)).
+
+## 8. Order of work
+
+1. This plan, the arsenal specification, the map principles.
+2. In parallel: the spell primitives and items (C++); the map kit, the
+   skies, the character kit and the voice placeholders (generators); the
+   renderer's visibility and memory work (C++, a separate work tree).
+3. In parallel: the five maps; the ten characters; bots for the new
+   arsenal; the client's animation layers, held foci, voices, captions,
+   team colours and map picker; effects and sounds of the new spells.
+4. Integration: bot balance on five maps, goldens with their reasons, the
+   render references, every check of the Definition of Done
+   ([quality.md](design/quality.md)), the status report.
+
+## 9. Decisions taken here
+
+| # | Decision |
+|---|---|
+| D-6 (revised) | `sv_bhop_cap 1.25`; the landing penalty applies only to landings faster than 300 u/s downward, so chained hops on flat ground keep their speed |
+| D-35 (kept, one exception) | Press to cast, no charging, no automatic bolts. Channelled streams (Hellfire Censer, Chain Lightning Tome) are held |
+| D-36 (decided) | Roster characters keep their detail: 6,500 / 2,500 / 950 triangles per LOD, shell on LOD 0 only and off on the Low preset |
+| D-39 | Arsenal v2: spell kits with alternate casts; accuracy on the move for everything but ray spells |
+| D-40 | Team schemes: Wardens light (white, gold, light blue), Covenant dark (black, dark red, dark blue); UI team colours crimson and sky blue |
+| D-41 | Five maps for the pre-alpha, named as in PROJECT_PLAN §14.4; light floor 22%; the size, timing and spawn-sight bands of §4.2 replace the timing rows of PROJECT_PLAN §14.1 |
