@@ -113,7 +113,8 @@ void main_rows(MenuRows* out) {
     out->add(MenuRowKind::Button, kMainQuit, "Quit");
 }
 
-constexpr const char* sides[] = {"auto", "covenant", "wardens"};
+// The Side choices of the offline and the online screen: values of mp_humanteam and jointeam.
+constexpr const char* kSides[] = {"auto", "covenant", "wardens"};
 void online_rows(MenuRows* out) {
     auto& s = ms();
     if (s.pending) {
@@ -122,9 +123,9 @@ void online_rows(MenuRows* out) {
         out->add(MenuRowKind::Button, 6, "Cancel");
         return;
     }
-    constexpr const char* labels[] = {"Name", "Server address", "Password"};
+    constexpr const char* kLabels[] = {"Name", "Server address", "Password"};
     for (u8 i = 0; i < 3; ++i) {
-        auto& row = out->add(MenuRowKind::Edit, i, labels[i]);
+        auto& row = out->add(MenuRowKind::Edit, i, kLabels[i]);
         bool active = s.editing && i == s.cursor;
         auto value = active   ? s.edit.view()
                      : i == 0 ? cvar_text("name")
@@ -136,7 +137,7 @@ void online_rows(MenuRows* out) {
         } else row.value.assign(value);
         if (active) row.value.append_char('_');
     }
-    out->add(MenuRowKind::Value, 3, "Side").value.assign(sides[s.side]);
+    out->add(MenuRowKind::Value, 3, "Side").value.assign(kSides[s.side]);
     out->add(MenuRowKind::Button, 4, "Connect");
     auto last = cvar_text("ui_last_server");
     if (!last.empty()) {
@@ -281,7 +282,6 @@ void leave_match() {
 
 void adjust_offline(u8 id, i32 direction) {
     if (id == kOfflineSide) {
-        constexpr const char* kSides[] = {"auto", "covenant", "wardens"};
         const std::string_view now = cvar_text("mp_humanteam");
         i32 i = grim::str_iequal(now, "covenant") ? 1 : (grim::str_iequal(now, "wardens") ? 2 : 0);
         i = (i + 3 + direction) % 3;
@@ -329,7 +329,7 @@ void activate_row(const MenuRow& row) {
             else if (row.id == 6) {
                 grim::cbuf_add_text("disconnect\n");
                 menu_network("", false);
-            } else cl_join(row.id == 5 ? cvar_text("ui_last_server") : s.address.view(), sides[s.side]);
+            } else cl_join(row.id == 5 ? cvar_text("ui_last_server") : s.address.view(), kSides[s.side]);
             break;
         case MenuScreen::Pause:
             if (row.id == kPauseResume) menu_close();
@@ -538,11 +538,11 @@ void menu_text(std::string_view text) {
     for (char c : text)
         if (c >= 32 && c < 127 && s.edit.size() < limit) s.edit.append_char(c);
 }
-void menu_network(std::string_view text, bool pending) {
+void menu_network(std::string_view message, bool pending) {
     auto& s = ms();
     if (s.screen != MenuScreen::Online && !s.interactive) return;
     if (s.screen != MenuScreen::Online) menu_open(MenuScreen::Online);
-    s.notice.assign(text);
+    s.notice.assign(message);
     s.pending = pending;
     s.cursor = pending ? 2 : 4;
 }

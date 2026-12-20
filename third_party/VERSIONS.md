@@ -32,7 +32,7 @@ files when they were removed (ADR-0015).
 | LZ4 | 1.10.0 | https://github.com/lz4/lz4 | registry `lz4` (library only, no `tools` feature) |
 | xxHash | 0.8.3 | https://github.com/Cyan4973/xxHash | registry `xxhash` |
 | Recast & Detour | 1.6.0 (port-version 1) | https://github.com/recastnavigation/recastnavigation | registry `recastnavigation` (MVP M5: Detour in `engine/nav`, Recast in grimc; [nav.md](../docs/design/nav.md)) |
-| GameNetworkingSockets | 1.6.1 | https://github.com/ValveSoftware/GameNetworkingSockets | registry `gamenetworkingsockets`, no ICE, OpenSSL and protobuf |
+| GameNetworkingSockets | 1.6.1 | https://github.com/ValveSoftware/GameNetworkingSockets | overlay `gamenetworkingsockets`: the registry port without ICE, and compiled against static protobuf on Windows (the registry port leaves `PROTOBUF_USE_DLLS` set, which does not link with a static triplet); OpenSSL and protobuf from the registry baseline |
 | ENet | 1.3.18 | https://github.com/lsalzman/enet | registry `enet` |
 | doctest | 2.4.12 | https://github.com/doctest/doctest | registry `doctest` (header) |
 | Tracy (client) | 0.12.2 | https://github.com/wolfpld/tracy | overlay `tracy` (client library; the registry skips 0.12) |
@@ -40,9 +40,8 @@ files when they were removed (ADR-0015).
 | vcpkg (registry and tool) | `4c3c271350022492292f2353fab73a8d3b00ed31` | https://github.com/microsoft/vcpkg | `builtin-baseline` of `vcpkg.json`; the tool version is the one that commit's bootstrap script downloads |
 
 Not in the tree yet (PROJECT_PLAN §4.4; a library is added in the change that
-first uses it, ADR-0018). Planned with a first user: GameNetworkingSockets
-(Phase 2, internet play), Recast/Detour (Phase 3, minions), Opus (Phase 4, only
-for in-house voice), Steamworks (Phase 5). Only if their condition in
+first uses it, ADR-0018). Planned with a first user: Recast/Detour (Phase 3,
+minions), Opus (Phase 4, only for in-house voice), Steamworks (Phase 5). Only if their condition in
 PROJECT_PLAN §19.4 is met: Dear ImGui, Clay, zstd. Not scheduled: Embree (the
 native map compiler is deferred).
 

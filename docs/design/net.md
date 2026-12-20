@@ -472,13 +472,20 @@ is mutex-protected.
   mismatch, timeout of a frozen peer on both ends and of a connect to a closed
   port, NetConnection handshake/acks over UDP with fake lag, lingering
   shutdown delivering data and reason (client serviced on a thread),
-  immediate reconnects, resolve.
+  immediate reconnects, resolve. The exchange and reconnect cases run over
+  `EnetTransport` and `GnsTransport`; one GNS case covers a full server's
+  refusal reason, a taken port and misuse of the API.
 
 The suite also passes under ASan + UBSan (`-DGRIM_SANITIZE=address,undefined`).
 UBSan reports two signed `1 << 31` shifts inside ENet (`protocol.c`,
 fragment bitmask; harmless on our targets); `tools/ci/ubsan.supp` suppresses
 them, and the fuzz triplet (`third_party/vcpkg/triplets/x64-linux-grim-fuzz.cmake`)
 turns those checks off for ENet, which comes from vcpkg (ADR-0015).
+The ASan triplet (`x64-linux-grim-asan.cmake`) turns off two UBSan checks for
+the GNS path, each for one port and with its reason there: `vptr` for
+protobuf (GNS compiles its generated messages without RTTI, so the check
+reports every one of them) and `alignment` for GameNetworkingSockets (it
+reads its wire format through unaligned pointers). ASan checks both fully.
 * `clock_sync_test`: convergence under jitter and drift, exact drift without
   jitter, determinism, slewed route change, ignored spike, re-seed on a
   lasting jump, reset, stale samples, command tick and time scale.

@@ -165,7 +165,8 @@ mismatched builds sees the version disconnect, not a desync.
   `NetAddress::parse` fails. The lookup blocks: log "resolving play.example.org…"
   first; a thread is not worth it for one lookup (revisit if a playtest
   shows a freeze).
-* `connect <host> [password]` sets `password` for this connection.
+* `connect <host> [password]` sets `password`, so `reconnect` uses it too
+  (the cvar is never archived).
 * The last server address is saved (`ui_last_server`, archived) so the Join
   screen and `reconnect` survive a restart; the password is not saved.
 * A refused or failed connection prints the reason (`wrong password`,
@@ -253,8 +254,10 @@ open port need encryption and a challenge.
   acceptable without a certificate authority and is recorded in the ADR.
 * **Selection:** `net_transport gns|enet` (default `gns`) on the client and
   the server. Both ends must agree: a client on the other transport gets no
-  answer, so its timeout message says "no answer: is the server running the
-  same build?" (packaged builds of one version always agree). ENet stays for
+  answer, so a connect that times out says "no answer: check the address; is
+  the server running the same build?" (packaged builds of one version always
+  agree; a timeout later in a game keeps the plain timeout text). The
+  dedicated server logs its transport at start. ENet stays for
   tests and LAN until the parity run below.
 * **Threads:** GNS runs a service thread: `dev.py test-tsan` with the GNS
   tests; ENet and GNS tests share one parameterised suite.

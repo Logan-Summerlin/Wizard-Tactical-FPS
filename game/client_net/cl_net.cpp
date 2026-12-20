@@ -216,11 +216,13 @@ void NetClient::release_transport() {
 
 void NetClient::close(u32 reason, const char* text, bool expected) {
     if (state_ == NetClientState::Disconnected) return;
+    // No answer at all: a wrong address, a closed port, or the other transport (net_transport), which
+    // only differs between builds. A timeout later in the game keeps the connection's own text.
+    const bool no_answer = state_ == NetClientState::Connecting && reason == grim::kNetDisconnectTimeout;
     state_ = NetClientState::Disconnected;
     disconnect_reason_ = reason;
-    disconnect_text_.assign(reason == grim::kNetDisconnectTimeout
-                                ? "timed out: no answer: is the server running the same build?"
-                                : (text ? text : ""));
+    disconnect_text_.assign(no_answer ? "no answer: check the address; is the server running the same build?"
+                                      : (text ? text : ""));
     if (!expected) {
         ++unexpected_disconnects_;
         grim::log_warn("client %s: disconnected: %s (%s)", config_.name.c_str(), disconnect_text_.c_str(),

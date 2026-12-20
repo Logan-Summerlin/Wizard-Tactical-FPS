@@ -618,3 +618,33 @@ TEST_CASE("netsim: rcon needs permission and the right password") {
     secret->reset();
     setting->reset();
 }
+
+TEST_CASE("netsim: only a server that never answered gets the no-answer text") {
+    // Regression: every timeout, also one in the middle of a match, read "is the server running the same build?".
+    SimOptions opt;
+    opt.clients = 1;
+    opt.loss_pct = 0;
+    // The server stops (no tick, no poll) while the client keeps running.
+    auto client_alone = [](Sim& sim, f64 seconds) {
+        for (u32 step = 0; step < static_cast<u32>(seconds * 64.0); ++step) {
+            sim.clock.advance(1.0 / 64.0);
+            sim.bots[0]->update(sim.clock.now());
+        }
+    };
+    {
+        Sim sim(opt);
+        NetClient& client = sim.bots[0]->client();
+        client_alone(sim, 12.0);
+        REQUIRE(client.state() == NetClientState::Disconnected);
+        CHECK(client.disconnect_reason() == grim::kNetDisconnectTimeout);
+        CHECK(std::string(client.disconnect_text()).find("no answer") != std::string::npos);
+    }
+    Sim sim(opt);
+    NetClient& client = sim.bots[0]->client();
+    sim.run(1.0);
+    REQUIRE(client.active());
+    client_alone(sim, 12.0);
+    REQUIRE(client.state() == NetClientState::Disconnected);
+    CHECK(client.disconnect_reason() == grim::kNetDisconnectTimeout);
+    CHECK(std::string(client.disconnect_text()).find("no answer") == std::string::npos);
+}

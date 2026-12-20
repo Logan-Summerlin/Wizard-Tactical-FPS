@@ -32,8 +32,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # Directories under the vcpkg include directory that are include roots too:
 # tests include <doctest.h>, Tracy's CMake package exports include/tracy,
-# Recast and Detour's exports include/recastnavigation (engine/nav).
-DEPS_SUBDIRS = ["", "doctest", "tracy", "recastnavigation"]
+# Recast and Detour's exports include/recastnavigation (engine/nav),
+# GameNetworkingSockets' exports include/GameNetworkingSockets (engine/net: <steam/...>).
+DEPS_SUBDIRS = ["", "doctest", "tracy", "recastnavigation", "GameNetworkingSockets"]
 
 
 def find_deps(root: Path = ROOT) -> Path | None:
@@ -49,6 +50,8 @@ FLAGS = [
     "-Wno-unused-parameter", "-Wno-missing-field-initializers",
     "-Wno-stringop-overflow", "-Wno-class-memaccess",
     "-DWIN32_LEAN_AND_MEAN", "-DNOMINMAX",
+    # The root CMakeLists.txt defines the build id for game/ and apps/ (SPELLSTRIKE_BUILD_ID).
+    '-DGAME_BUILD_ID="dev"',
 ]
 
 

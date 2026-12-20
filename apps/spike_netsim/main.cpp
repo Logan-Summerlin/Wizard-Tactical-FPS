@@ -278,8 +278,8 @@ ParsedOption parse_connection_option(const char* a, ArgReader& args, Options& o)
         if (!o.connect) return ParsedOption::Invalid;
     } else if (!std::strcmp(a, "--side")) {
         o.side = args.next();
-        if (!o.side ||
-            (std::strcmp(o.side, "auto") && std::strcmp(o.side, "covenant") && std::strcmp(o.side, "wardens")))
+        if (!o.side || (std::strcmp(o.side, "auto") != 0 && std::strcmp(o.side, "covenant") != 0 &&
+                        std::strcmp(o.side, "wardens") != 0))
             return ParsedOption::Invalid;
     } else if (!std::strcmp(a, "--port")) {
         if (!args.num(&v) || v < 0 || v > 65535) return ParsedOption::Invalid;

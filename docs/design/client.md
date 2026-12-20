@@ -96,8 +96,9 @@ client and the world renderer: commands after it in the same batch
 (`setviewpos`, `model_offset`) work. The loopback server takes one network
 client (bots live in the world); ADR-0011's 4 MiB network budget holds.
 
-`connect <host[:port]>` stops the listen server and joins a dedicated server
-over ENet; `disconnect` leaves (the listen server comes back idle, ready for
+`connect <host[:port]> [password]` stops the listen server and joins a
+dedicated server over the transport of `net_transport` (a password given
+here sets the `password` cvar, which is never archived); `disconnect` leaves (the listen server comes back idle, ready for
 the next `map`); `reconnect` repeats the last `connect` (or restarts the
 local map). Remote clients take their cheat permission from the server's
 replicated rules: while connected, replicated cvars (`sv_cheats`, the move

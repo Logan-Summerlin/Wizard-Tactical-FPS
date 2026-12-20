@@ -39,3 +39,37 @@ Both passed the 100 ms gate. The clean-link sizes matched. The high-loss run sho
 - GCC ThreadSanitizer with instrumented GNS 1.6.1 passed network assertions but reported three potential lock-order inversions involving GNS connection and table locks. Investigate upstream and repeat on the supported sanitizer preset before release. No suppressions were added.
 - The full manifest build did not finish. Local builds used source-built static GNS 1.6.1 without ICE, system protobuf and OpenSSL, SDL 3.2.26 and cached dependencies. The pinned dependency build, release archives, Windows static linking, Clang, MSVC, remaining quality gates and independent golden review are outstanding.
 - No public host or independent player networks were available. Cloud bandwidth and prediction, two humans completing an MR8 game from separate networks through the menu, and verification of the source-address challenge remain open.
+
+## Review of 2026-12-20
+
+A review of the O0–O8 change against the plan, with the pinned manifest build this time (GameNetworkingSockets 1.6.1, protobuf and OpenSSL from vcpkg). One Linux machine, GCC 13.3 and Clang 18.
+
+### Fixed
+
+| Problem | Fix |
+|---|---|
+| CI `windows-msvc`: 474 unresolved `__imp_… google::protobuf` symbols. The registry port of GNS leaves `PROTOBUF_USE_DLLS` defined, and the project's Windows triplets build protobuf as a static library. | Overlay port `third_party/vcpkg/ports/gamenetworkingsockets` passes `Protobuf_USE_STATIC_LIBS=ON` for a static triplet. Not built here: no MSVC on this machine; CI decides. |
+| CI `linux-asan`: UBSan stopped `unit_net` inside protobuf (`vptr`: GNS compiles its generated messages without RTTI), and then inside GNS (unaligned loads and stores of its wire format). | The ASan triplet turns off `vptr` for the protobuf port and `alignment` for the GNS port, each with its reason. ASan checks both ports fully. |
+| CI `mingw-syntax`: the GNS headers were not on the include path and `GAME_BUILD_ID` was not defined. | `tools/ci/mingw_check.py` adds both. |
+| CI `lint`: the tool tests (hidden behind the trailer step) failed 12 cases, because the fixture of `test_check_arch.py` had no `tp_gns`; clang-tidy (never reached) had 13 findings in the new code. | Fixture updated. Findings fixed: one possible null call in `disconnect_all`, a copyable `GnsTransport`, a duplicated side table in the menu, names. |
+| `jointeam auto` moved a player who was alone (or had as many humans on both sides) from Wardens to Covenant. | A tie keeps the side the server assigned (sunder-rules §10). Regression test in `sv_map_cycle_stress_test.cpp`. |
+| `reconnect` after `connect <host> <password>` sent no password and was refused. | The password on the command sets the `password` cvar. Checked with the graphical client against a live server. |
+| Every timeout showed "is the server running the same build?", also a connection lost in the middle of a game. | Only a connect that was never answered shows the hint (and "check the address"). Test in `netsim_test.cpp`. |
+| GNS had no test for a full server, a taken port or a reconnect, and the dedicated server did not say which transport it runs. | The reconnect test runs over both transports; one GNS test covers the rest; the server logs `ds: transport gns (encrypted)`. |
+
+### Verified here
+
+- The manifest build finishes: `cmake --preset linux-gcc` installs GNS 1.6.1 from the overlay port; 683 targets, 0 warnings on GCC 13.3 and on Clang 18.
+- `ctest`: 54 of 54 on linux-gcc and linux-clang, and 54 of 54 on linux-asan with CI's ASan and UBSan options. Network suite: 51 cases; netsim, protocol and game suites pass.
+- Replay goldens: 17 of 17 scenarios, both content demos. No golden changed.
+- Rendering (`dev.py test-render --xvfb`, llvmpipe): 57 of 57 cases, `online_join` included; client smoke 9 of 9.
+- Lint: clang-format (whole tree), clang-tidy 18 on every file of the change, architecture, suppressions, doc references, 334 tool tests, MinGW syntax (231 compiles, 0 failed).
+- A live `spellstrike_ds +exec coop.cfg` over GNS: two headless clients with the password joined and chose a side; a client without it got "wrong password"; a private `coop.cfg` in the user directory overrode the shipped sample; neither secret appeared in the server's output, its log file or `cvarlist`; a server quit reached both clients as "server shutting down".
+- The graphical client under Xvfb: `connect` with a password, `rcon status` with the output returned, `rcon bot_difficulty 2`, `reconnect`. An ENet server and a GNS client: the client reports no answer with the hint.
+
+### Still open
+
+- **The trailer check on the first commit.** Commit 4a3acb7 changes `tools/ci/arch_rules.json` without a `QA-Gate-Change:` trailer, so `check_goldens` fails for every range that contains it (a pull request to `main` included). Only rewriting that commit message fixes it; that is the owner's decision.
+- Windows: the MSVC link fix and the Windows package are checked by CI only.
+- Everything a second machine or a public host must show (plan §9): two humans from separate networks through the menu, cloud bandwidth and prediction, the source-address challenge, a packaged build on both platforms.
+- Known limits, accepted for a private game: a listen server with `sv_password` set refuses its own local client; an `sv_password` longer than 58 characters minus the build id cannot be sent (the client says "password too long"); remote console output is cut at 64 lines; the lockout table holds 256 addresses, so more distinct addresses than that can evict a blocked one.

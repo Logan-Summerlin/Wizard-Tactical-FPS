@@ -172,6 +172,16 @@ TEST_CASE("server map cycle stress: route bots keep their routes, map changes le
         for (u32 i = 0; i < kMaxPlayers; ++i)
             if (world->player(i) && world->player(i)->team == kTeamWardens) ++defenders;
         CHECK(defenders == 5);
+        // Regression: `auto` with no other human moved the player to the Covenant, whatever side the
+        // server (mp_humanteam) had chosen. It keeps the side, and follows a friend once there is one.
+        CHECK(sv_player_command(human, "jointeam auto"));
+        CHECK(world->player(human)->team == kTeamWardens);
+        sv_bots_make_room(kTeamCovenant);
+        const i32 friend_slot = world->add_player("friend2", kTeamCovenant, false);
+        REQUIRE(friend_slot >= 0);
+        CHECK(sv_player_command(static_cast<u32>(friend_slot), "jointeam auto"));
+        CHECK(world->player(static_cast<u32>(friend_slot))->team == kTeamWardens);
+        CHECK(world->player_count() == 10);
         world->sunder().phase = MatchPhase::Live;
         world->player(human)->alive = true;
         CHECK_FALSE(sv_player_command(human, "jointeam covenant"));

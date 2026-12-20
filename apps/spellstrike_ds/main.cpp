@@ -173,7 +173,8 @@ struct Network {
     game::NetServer* net_server = nullptr;
 };
 
-// Networking: NetServer over ENet, conditioned by the net_fake* cvars.
+// Networking: NetServer over the UDP transport of `net_transport` (GNS, or ENet for private
+// tests), conditioned by the net_fake* cvars.
 // Listens on -ip / -port and installs the NetServer as the game host's net
 // hook. False (after logging why) when the address is bad or the port is taken.
 bool start_network(Network* n) {
@@ -203,6 +204,8 @@ bool start_network(Network* n) {
         return false;
     }
     game::sv_set_net_hook(n->net_server);
+    grim::log_info("ds: transport %s (%s); clients need the same net_transport", n->udp->name(),
+                   n->udp->encrypted() ? "encrypted" : "NOT encrypted: private networks only");
     return true;
 }
 

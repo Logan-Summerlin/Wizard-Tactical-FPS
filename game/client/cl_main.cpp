@@ -199,12 +199,14 @@ void disconnect_all(const char* reason) {
     if (s.server && s.listen) s.server->poll_idle();  // deliver the disconnect
     stop_listen_server();
     if (s.remote) {
-        if (s.net) s.net->release_transport();  // it would keep polling the deleted transport
+        if (s.net) {
+            s.net->release_transport();       // it would keep polling the deleted transport
+            s.net->set_config(net_config());  // the local config again: it holds no server password
+        }
         s.remote->flush();
         s.remote->shutdown();
         grim::mem_delete(s.remote);
         s.remote = nullptr;
-        s.net->set_config(net_config());
         // Back to local play: the listen server's sv_cheats decides again.
         grim::cvar_set_replicated_locked(false);
         grim::cvar_set_cheats_allowed(sv_cheats.b());
@@ -311,7 +313,10 @@ void cmd_connect(const grim::CmdArgs& args) {
         grim::log_info("usage: connect <host[:port]> [password]");
         return;
     }
-    connect_remote(args.argv(1), args.argc() == 3 ? std::string_view(args.argv(2)) : password.view(), "");
+    // A password on the command sets the cvar (never archived, never printed), so `reconnect` and the
+    // Join screen use it too.
+    if (args.argc() == 3) password.set(args.argv(2));
+    connect_remote(args.argv(1), password.view(), "");
 }
 
 void cmd_reconnect(const grim::CmdArgs&) {
@@ -602,7 +607,8 @@ const char* cl_remote_name() { return cs().net ? cs().net->server_name() : ""; }
 bool cl_remote() { return cs().remote != nullptr; }
 const char* cl_resolve_server(std::string_view host, grim::NetAddress& address) {
     if (host.empty() || host.size() > 127 ||
-        host.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:-_") != host.npos) {
+        host.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:-_") !=
+            std::string_view::npos) {
         return "Invalid server address";
     }
     if (!grim::NetAddress::parse(host, &address)) {
@@ -617,7 +623,7 @@ const char* cl_resolve_server(std::string_view host, grim::NetAddress& address) 
     return nullptr;
 }
 
-void cl_join(std::string_view host, const char* side) { connect_remote(host, password.view(), side); }
+void cl_join(std::string_view address, const char* side) { connect_remote(address, password.view(), side); }
 bool cl_has_world() { return grim::world_loaded() && cs().bound_map != nullptr; }
 
 void cl_draw(i32 width, i32 height, f64 smoothed_ms) {

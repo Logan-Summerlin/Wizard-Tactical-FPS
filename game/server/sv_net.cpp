@@ -577,9 +577,9 @@ void handle_message(NetServerState& s, SvClient& c, const grim::NetMessage& m) {
             const auto auth = c.conn.hello().connect_data.view();
             const auto split = auth.find("&p=");
             grim::FixedString<32> build;
-            if (auth.starts_with("b=") && split != auth.npos && split > 2 && split <= 33)
+            if (auth.starts_with("b=") && split != std::string_view::npos && split > 2 && split <= 33)
                 build.assign(auth.substr(2, split - 2));
-            const auto password = split == auth.npos ? std::string_view{} : auth.substr(split + 3);
+            const auto password = split == std::string_view::npos ? std::string_view{} : auth.substr(split + 3);
             if (!sv_password.view().empty() &&
                 !authenticate(s.joins, c.conn.address().ipv4, s.now(), sv_password.view(), password)) {
                 grim::log_warn("net: %s bad password", c.conn.address().to_string().c_str());

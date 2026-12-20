@@ -71,8 +71,13 @@ bool apply(u32 slot, const ParsedCommand& pc, std::string_view verb, std::string
         }
         const auto limit = static_cast<u32>(grim::cvar_find("mp_team_size")->i());
         if (grim::str_iequal(item, "auto")) {
-            // Prefer the side already occupied by friends, until it fills.
-            arg = humans[kTeamWardens] > humans[kTeamCovenant] ? kTeamWardens : kTeamCovenant;
+            // The side with more of the other humans, until it fills. With as many on both sides (or
+            // nobody else yet) the player stays where the server put them (mp_humanteam).
+            if (humans[kTeamWardens] != humans[kTeamCovenant]) {
+                arg = humans[kTeamWardens] > humans[kTeamCovenant] ? kTeamWardens : kTeamCovenant;
+            } else {
+                arg = player->team == kTeamWardens ? kTeamWardens : kTeamCovenant;
+            }
             if (humans[arg] >= limit) arg = team_opponent(static_cast<u8>(arg));
         } else if (grim::str_iequal(item, "covenant")) arg = kTeamCovenant;
         else if (grim::str_iequal(item, "wardens")) arg = kTeamWardens;

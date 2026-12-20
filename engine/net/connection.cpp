@@ -383,7 +383,7 @@ bool NetConnection::handle_reliable(const u8* data, u32 size, NetMessage* out) {
             if (!read_short_string(reader, kNetMaxNameLength, &name) || !read_short_string(reader, 63, &connect_data) ||
                 !reader.at_end())
                 break;
-            if (connect_data.find_first_of("\x7f") != std::string_view::npos) break;
+            if (connect_data.find('\x7f') != std::string_view::npos) break;
             bool valid = true;
             for (char ch : connect_data)
                 if (static_cast<unsigned char>(ch) < 32) valid = false;

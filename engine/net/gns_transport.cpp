@@ -1,3 +1,5 @@
+// GnsTransport (gns_transport.h): peer slots filled from the library's
+// connection-status callback, and the choice of the UDP transport.
 #include "engine/net/gns_transport.h"
 #include <steam/steamnetworkingsockets.h>
 #include <mutex>
@@ -95,10 +97,10 @@ GnsTransport::~GnsTransport() {
     shutdown();
     mem_delete(s_);
 }
-Status GnsTransport::listen(u16 port, u32 count) {
+Status GnsTransport::listen(u16 port, u32 max_peers) {
     std::lock_guard<std::recursive_mutex> lock(dispatch_mutex);
 
-    GRIM_TRY(s_->init(count));
+    GRIM_TRY(s_->init(max_peers));
     SteamNetworkingIPAddr ip;
     // GNS requires an explicit port. For listen(0) try dynamic ports,
     // letting the OS arbitrate concurrent binds.
