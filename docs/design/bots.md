@@ -390,6 +390,8 @@ Each release logs `bots: <name> (<level>) throws <fog|sunburst|fire|thunder|grav
 
 ## 7. Population
 
+With mp_bots enabled a human can take a bot slot even when the world is full. A warmup side change frees a place on the destination side and refills the previous side. Two humans near separate sites occupy both holds.
+
 `mp_bots 1` keeps both Sunder teams at `mp_team_size` players (5): before
 the brains think, the host removes the last-joined bot of a team that is
 too large and adds bots to a team that is too small (`sv_bots_balance`). A

@@ -21,6 +21,9 @@
     "subsystem": "engine/render"
   },
   "cases": [
+    {"name": "online_join", "map": "ashford_keep", "camera": [0, 0, 40, 0, 0],
+     "commands": ["wait 3", "menu_open online"], "subsystem": "game/client",
+     "purpose": "Play Online address, masked password, side and connection controls"},
     {"name": "hall_trilinear", "map": "rt_hall", "camera": [0, 0, 24, 2, 0],
      "cvars": {"r_fog": "0", "r_texture_filter": "trilinear", "r_anisotropy": "1"},
      "regions": [{"name": "horizon band blends to grey (no aliasing)", "type": "uniform", "rect": [100, 182, 440, 5], "max_std": 25}],

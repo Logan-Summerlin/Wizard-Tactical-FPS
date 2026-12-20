@@ -46,6 +46,7 @@
 #include "engine/fs/fs_project.h"
 #include "engine/net/enet_transport.h"
 #include "engine/net/fake_net.h"
+#include "engine/net/gns_transport.h"
 #include "game/server/sv_main.h"
 #include "game/server/sv_net.h"
 
@@ -167,7 +168,7 @@ bool init_filesystem() {
 
 // The server's network stack, bottom to top. All null with -nonet.
 struct Network {
-    grim::EnetTransport* udp = nullptr;
+    grim::Transport* udp = nullptr;
     grim::FakeNetConditions* net = nullptr;
     game::NetServer* net_server = nullptr;
 };
@@ -190,7 +191,7 @@ bool start_network(Network* n) {
         grim::log_error("ds: -port %d out of range", port);
         return false;
     }
-    n->udp = grim::mem_new<grim::EnetTransport>(grim::MemTag::Network, ec);
+    n->udp = grim::create_udp_transport(ec.bind_address);
     n->net = grim::mem_new<grim::FakeNetConditions>(grim::MemTag::Network, *n->udp);
     if (grim::Status st = n->net->listen(static_cast<grim::u16>(port), game::kMaxPlayers); !st) {
         grim::log_error("ds: cannot listen on port %d: %s", port, st.error().message);
@@ -401,11 +402,6 @@ int main(int argc, char** argv) {
     server.dedicated = true;
     game::sv_init(server);
 
-    Network network;
-    if (!grim::cmdline_has("-nonet")) {
-        if (!start_network(&network)) return 1;
-    }
-
     const grim::i32 tick_limit = grim::cmdline_int("-ticks", 0);
     const bool fast = grim::cmdline_has("-fast");
     ds::install_quit_handler();
@@ -415,6 +411,12 @@ int main(int argc, char** argv) {
     grim::cmdline_plus_commands(plus);
     if (!plus.empty()) grim::cbuf_add_text(plus.view(), grim::CmdSource::CommandLine);
 
+    grim::cbuf_execute();  // Read transport and access settings before opening the socket.
+    Network network;
+    if (!grim::cmdline_has("-nonet")) {
+        if (!start_network(&network)) return 1;
+        if (game::sv_running()) network.net_server->on_map_loaded(*game::sv_world());
+    }
     TickStats ticks;
     run_server_loop(network, tick_limit, fast, &ticks);
 

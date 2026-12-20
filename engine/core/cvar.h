@@ -44,6 +44,7 @@ namespace grim {
 class TextBuilder;
 
 enum CvarFlags : u32 {
+    CVAR_SECRET = 1u << 9,  // Never print or persist
     CVAR_NONE = 0,
     CVAR_ARCHIVE = 1u << 0,             // saved to config.cfg by cvar_write_archive
     CVAR_CHEAT = 1u << 1,               // needs sv_cheats 1

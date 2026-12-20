@@ -899,12 +899,16 @@ private:
 class SunderFlowDriver final : public Driver {
 public:
     void start(GameWorld& w) override {
-        REQUIRE(w.add_player("ash", game::kTeamCovenant, false) == 0);
+        REQUIRE(w.add_player("ash", game::kTeamWardens, false) == 0);
         REQUIRE(w.add_player("birch", game::kTeamWardens, false) == 1);
         ash_.slot = 0;
         birch_.slot = 1;
     }
     void inputs(GameWorld& w) override {
+        if (w.tick() == 0) {
+            REQUIRE(w.player_action(0, game::PlayerAction::JoinTeam, game::kTeamCovenant));
+            REQUIRE(w.player(0)->team == game::kTeamCovenant);
+        }
         const game::SunderState& s = w.sunder();
         // Eliminations decide the rounds: round 1 to birch (ash dies), every later round to ash: 1-1 after
         // regulation, then ash wins both overtime rounds (MR1 halves, 2 wins).

@@ -5,7 +5,7 @@
 // interpolation numbers; exits non-zero when the gate fails.
 //
 //   spike_netsim [--clients N] [--seconds S] [--map NAME] [--lag MS] [--loss PCT] [--jitter MS] [--dup PCT]
-//                [--matrix] [--connect HOST:PORT] [--port N] [--transport enet|loopback]
+//                [--matrix] [--connect HOST:PORT] [--side auto|covenant|wardens] [--port N] [--transport gns|enet|loopback]
 //                [--behavior mix|random|route|idle] [--fps N] [--bots N] [--seed N] [--warmup S]
 //                [--showerror 0-2] [--basedir DIR] [--content DIR] [--report FILE] [--verbose]
 //
@@ -45,6 +45,8 @@
 #include "game/server/sv_main.h"
 #include "game/server/sv_net.h"
 
+#include <cstdlib>
+#include "engine/net/gns_transport.h"
 namespace {
 
 using grim::f32;
@@ -69,6 +71,8 @@ struct Options {
     const char* connect = nullptr;
     u16 port = 0;
     bool loopback = false;
+    bool enet = false;
+    const char* side = nullptr;
     grim::FixedString<16> behavior = "mix";
     u32 fps = 128;
     u32 bots = 0;
@@ -189,7 +193,8 @@ bool g_quit = false;
 void usage() {
     std::printf(
         "usage: spike_netsim [--clients N] [--seconds S] [--map NAME] [--lag MS] [--loss PCT] [--jitter MS]\n"
-        "                    [--dup PCT] [--matrix] [--connect HOST:PORT] [--port N] [--transport enet|loopback]\n"
+        "                    [--dup PCT] [--matrix] [--connect HOST:PORT] [--side auto|covenant|wardens] [--port N] "
+        "[--transport gns|enet|loopback]\n"
         "                    [--behavior mix|random|route|idle] [--fps N] [--bots N] [--seed N] [--warmup S]\n"
         "                    [--showerror 0-2] [--basedir DIR] [--content DIR] [--report FILE] [--verbose]\n");
 }
@@ -271,6 +276,11 @@ ParsedOption parse_connection_option(const char* a, ArgReader& args, Options& o)
     if (!std::strcmp(a, "--connect")) {
         o.connect = args.next();
         if (!o.connect) return ParsedOption::Invalid;
+    } else if (!std::strcmp(a, "--side")) {
+        o.side = args.next();
+        if (!o.side ||
+            (std::strcmp(o.side, "auto") && std::strcmp(o.side, "covenant") && std::strcmp(o.side, "wardens")))
+            return ParsedOption::Invalid;
     } else if (!std::strcmp(a, "--port")) {
         if (!args.num(&v) || v < 0 || v > 65535) return ParsedOption::Invalid;
         o.port = static_cast<u16>(v);
@@ -279,7 +289,9 @@ ParsedOption parse_connection_option(const char* a, ArgReader& args, Options& o)
         if (!t) return ParsedOption::Invalid;
         if (!std::strcmp(t, "loopback")) {
             o.loopback = true;
-        } else if (std::strcmp(t, "enet") != 0) {
+        } else if (!std::strcmp(t, "enet")) {
+            o.enet = true;
+        } else if (std::strcmp(t, "gns") != 0) {
             return ParsedOption::Invalid;
         }
     } else {
@@ -417,7 +429,7 @@ struct Harness {
         } else {
             grim::EnetTransportConfig ec;
             ec.bind_address = grim::NetAddress::localhost(0);
-            server_inner = grim::mem_new<grim::EnetTransport>(grim::MemTag::Network, ec);
+            server_inner = grim::create_udp_transport(ec.bind_address);
         }
         server_net = grim::mem_new<grim::FakeNetConditions>(grim::MemTag::Network, *server_inner, opt.seed * 7919 + 1);
         server_net->set_settings(grim::FakeNetSettings{});
@@ -463,13 +475,14 @@ struct Harness {
             if (opt.loopback) {
                 s.inner = grim::mem_new<grim::LoopbackTransport>(grim::MemTag::Network, *hub);
             } else {
-                s.inner = grim::mem_new<grim::EnetTransport>(grim::MemTag::Network, grim::EnetTransportConfig{});
+                s.inner = grim::create_udp_transport();
             }
             s.net =
                 grim::mem_new<grim::FakeNetConditions>(grim::MemTag::Network, *s.inner, opt.seed * 104729 + i * 31 + 7);
             s.net->set_settings(fs);
             s.bot = grim::mem_new<game::HeadlessClient>(grim::MemTag::Network);
             game::HeadlessConfig hc;
+            if (const char* pw = std::getenv("SPELLSTRIKE_PASSWORD")) hc.net.password.assign(pw);
             hc.net.name.format("nsbot%02u", i);
             hc.behavior = behavior_for(opt, i);
             hc.seed = opt.seed * 1000 + i;
@@ -608,12 +621,25 @@ struct Harness {
         const f64 connect_deadline = grim::time_seconds() + 15.0;
         while (!g_quit && grim::time_seconds() < connect_deadline && active_clients() < opt.clients) {
             run_until(grim::time_seconds() + 0.1, nullptr, false);
+            if (clients[0].bot->client().state() == game::NetClientState::Disconnected) break;
         }
         r.connected = active_clients();
         if (r.connected < opt.clients)
             grim::log_error("spike_netsim: only %u of %u clients connected", r.connected, opt.clients);
+        if (opt.side && r.connected == opt.clients) {
+            grim::FixedString<32> command("jointeam ");
+            command.append(opt.side);
+            for (u32 i = 0; i < opt.clients; ++i) clients[i].bot->client().send_command(command.view());
+        }
         // Warm-up (spawn collisions settle, clock sync and command lead converge).
         run_until(grim::time_seconds() + opt.warmup, nullptr, false);
+        if (opt.side)
+            for (u32 i = 0; i < opt.clients; ++i) {
+                auto& client = clients[i].bot->client();
+                if (client.has_server_player())
+                    grim::log_info("spike_netsim: player %u joined %s", i,
+                                   game::team_name(client.server_player().team));
+            }
         for (u32 i = 0; i < opt.clients; ++i) {
             ClientSlot& s = clients[i];
             s.bot->client().reset_stats();
@@ -900,6 +926,7 @@ int main(int argc, char** argv) {
 
     Harness h;
     h.opt = opt;
+    if (opt.enet) grim::cvar_set("net_transport", "enet", grim::CvarSource::Code);
     if (opt.connect) {
         grim::Result<grim::NetAddress> a = grim::EnetTransport::resolve(opt.connect, grim::kNetDefaultPort);
         if (!a) {
@@ -934,7 +961,10 @@ int main(int argc, char** argv) {
     if (opt.report) {
         if (FILE* f = std::fopen(opt.report, "w")) {
             std::fprintf(f, "## spike_netsim: map %s, %u clients, %.0f s per condition, %s transport%s\n\n",
-                         opt.map.c_str(), opt.clients, opt.seconds, opt.loopback ? "loopback" : "ENet (127.0.0.1)",
+                         opt.map.c_str(), opt.clients, opt.seconds,
+                         opt.loopback ? "loopback"
+                         : opt.enet   ? "ENet"
+                                      : "GNS",
                          opt.connect ? " (external server)" : "");
             print_table(opt, results, count, f);
             std::fprintf(f, "\n");

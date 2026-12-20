@@ -80,7 +80,7 @@ void ConsoleHost::update(f32 dt) { overlay_.update(dt); }
 
 void ConsoleHost::submit() {
     const char* line = input_.submit();
-    log_info("] %s", line);
+    if (!console_sensitive(line)) log_info("] %s", line);
     if (line[0]) {
         cbuf_add_text(line, CmdSource::Console);
         cbuf_add_text("\n", CmdSource::Console);

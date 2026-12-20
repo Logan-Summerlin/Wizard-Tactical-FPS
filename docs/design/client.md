@@ -292,6 +292,8 @@ is kept, with two clarifications:
 
 ## 8. Menus and settings (MVP M4)
 
+Play Online opens Join (`menu_open online`). Select a field with Enter or a click. Type printable ASCII, Backspace to delete, Enter to accept or Esc to discard. The name and last server persist. The masked password stays in memory. Connect accepts DNS or IPv4 and an optional port. Cancel returns to Join. The online pause screen shows the server and Disconnect.
+
 The menus are game code on the HUD's anchor layout (D-31: the integer-scaled
 640×360 canvas, rows anchored to its centre and edges, no UI library).
 `cl_menu.h` describes the interface. A screen is a list of rows built every

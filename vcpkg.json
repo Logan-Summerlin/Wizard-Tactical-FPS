@@ -6,6 +6,7 @@
   "builtin-baseline": "4c3c271350022492292f2353fab73a8d3b00ed31",
   "dependencies": [
     "enet",
+    { "name": "gamenetworkingsockets", "default-features": false },
     "lz4",
     "recastnavigation",
     "stb",
@@ -42,6 +43,7 @@
     }
   },
   "overrides": [
+    { "name": "gamenetworkingsockets", "version": "1.6.1" },
     { "name": "cgltf", "version": "1.15" },
     { "name": "doctest", "version": "2.4.12" },
     { "name": "enet", "version": "1.3.18" },

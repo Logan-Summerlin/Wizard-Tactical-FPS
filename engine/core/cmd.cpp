@@ -253,7 +253,8 @@ void clear_all_buffers() {
 // ---------------------------------------------------------------------------
 
 void print_cvar(const Cvar& c) {
-    log_info("\"%s\" is \"%s\" (default \"%s\")", c.name(), c.str(), c.default_value());
+    log_info("\"%s\" is \"%s\" (default \"%s\")", c.name(), c.has_flag(CVAR_SECRET) ? "***" : c.str(),
+             c.default_value());
     if (c.help()[0]) log_info("  %s", c.help());
 }
 
@@ -556,7 +557,8 @@ void cmd_cvarlist(const CmdArgs& args) {
     char flags[10];
     for (u32 i = 0; i < n; ++i) {
         flags_string(sorted[i]->flags(), flags);
-        log_info("%s %-32s \"%s\"", flags, sorted[i]->name(), sorted[i]->str());
+        log_info("%s %-32s \"%s\"", flags, sorted[i]->name(),
+                 sorted[i]->has_flag(CVAR_SECRET) ? "***" : sorted[i]->str());
     }
     log_info(
         "%u cvar(s)  [A]rchive [C]heat [R]eplicated [U]serinfo competitive[L]ocked read[O]nly [D]eveloper [S]erver "
@@ -602,7 +604,7 @@ void cmd_find(const CmdArgs& args) {
             FindState& st = *static_cast<FindState*>(user);
             if (hidden(c.flags())) return;
             if (str_icontains(c.name(), st.needle) || str_icontains(c.help(), st.needle)) {
-                log_info("  %-24s \"%s\"  %s", c.name(), c.str(), c.help());
+                log_info("  %-24s \"%s\"  %s", c.name(), c.has_flag(CVAR_SECRET) ? "***" : c.str(), c.help());
                 ++*st.matches;
             }
         },
@@ -650,6 +652,7 @@ void cmd_vstr(const CmdArgs& args) {
         s.aborted = true;
         return;
     }
+    if (c->has_flag(CVAR_SECRET)) return;
     push_segment(c->view(), args.source(), s.current_depth, SegmentKind::Alias);
 }
 

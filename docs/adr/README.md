@@ -35,6 +35,7 @@ for the Phase 0 gate** (§19.1, "all ADRs signed").
 | [0018](ADR-0018-roadmap-scope.md) | The roadmap builds the game; engine and tool work is pulled by need and stays general; no native map compiler is scheduled (supersedes the Phase 3 compiler step of 0005) | Accepted | 2026-12-15 |
 | [0019](ADR-0019-offline-mvp.md) | Build an offline MVP first: Sunder 5v5 against bots on one map with final layout and temporary art, shipped as a downloadable playtest build (supersedes the Recast timing in decision 7 of 0018) | Accepted | 2026-12-15 |
 | [0020](ADR-0020-static-runtime-release-packages.md) | Link the C and C++ runtimes statically into release packages (`GRIM_STATIC_RUNTIME`: `/MT` and `x64-windows-static` on Windows, `-static-libstdc++` on Linux), so a playtest build needs no redistributable | Proposed | 2026-12-15 |
+| [0021](ADR-0021-online-play.md) | Online play with a friend | Accepted for implementation | 2026-12-20 |
 
 Design-level decisions that are not architectural (rules, balance, business)
 are tracked in [docs/design/open-decisions.md](../design/open-decisions.md).

@@ -19,7 +19,7 @@ grim_add_module(grim_collision DIR "${CMAKE_CURRENT_SOURCE_DIR}/collision"
 grim_add_module(grim_anim      DIR "${CMAKE_CURRENT_SOURCE_DIR}/anim"
                 DEPS grim_core grim_fs)
 grim_add_module(grim_net       DIR "${CMAKE_CURRENT_SOURCE_DIR}/net"
-                DEPS grim_core PRIVATE_DEPS tp_enet)
+                DEPS grim_core PRIVATE_DEPS tp_enet tp_gns)
 grim_add_module(grim_nav       DIR "${CMAKE_CURRENT_SOURCE_DIR}/nav"
                 DEPS grim_core PRIVATE_DEPS tp_detour)
 

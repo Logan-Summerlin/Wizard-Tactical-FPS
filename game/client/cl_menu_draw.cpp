@@ -39,6 +39,7 @@ Layout& layout() {
 
 const char* screen_title(MenuScreen screen) {
     switch (screen) {
+        case MenuScreen::Online: return "PLAY ONLINE / JOIN";
         case MenuScreen::PlayOffline: return "PLAY OFFLINE";
         case MenuScreen::Pause: return "PAUSED";
         case MenuScreen::Settings: return "SETTINGS";
@@ -89,6 +90,15 @@ void draw_value(const MenuRow& row, f32 x, f32 y, f32 w, Rgba8 color) {
         hud_bar(bar_x, y + 3.0f, bar_w, 6.0f, row.fraction, row.enabled ? rgba8(220, 190, 110) : rgba8(110, 110, 110));
         hud_text_right(font, right, y, row.value.view(), color, kMenuTextScale);
         return;
+    }
+    if (row.kind == MenuRowKind::Edit) {
+        const f32 left = x + w * 0.42f;
+        grim::draw2d_rect(left, y - 1, right - left + 3, kRowHeight - 2, rgba8(4, 5, 12, 200));
+        if (row.value.empty()) {
+            const char* placeholder = row.id == 1 ? "Host or IP[:port]" : row.id == 2 ? "Optional" : "Player";
+            hud_text_right(font, right, y, placeholder, rgba8(150, 145, 135), kMenuTextScale);
+            return;
+        }
     }
     if (row.kind == MenuRowKind::Value && row.enabled) {
         char text[64];
@@ -149,6 +159,7 @@ void draw_crosshair_preview(const Layout& l) {
 const char* hint(MenuScreen screen) {
     if (menu_capturing_key()) return "Press the key to bind   Esc: cancel";
     if (screen == MenuScreen::Keys) return "Enter: change   Backspace: clear   Esc: back";
+    if (screen == MenuScreen::Online) return "Enter: edit or accept   Backspace: delete   Esc: cancel or back";
     if (screen == MenuScreen::Main) return "Arrows or mouse: choose   Enter: select";
     if (screen == MenuScreen::MatchEnd) return "Enter: back to the menu   Esc: stay";
     return "Arrows or mouse: choose   Left / right: change   Enter: select   Esc: back";
@@ -178,7 +189,12 @@ void menu_draw(i32 width, i32 height) {
     const f32 cw = canvas.x;
     const f32 ch = canvas.y;
     // The title scene behind the main menu is darker than a paused game.
-    grim::draw2d_rect(0.0f, 0.0f, cw, ch, rgba8(0, 0, 0, screen == MenuScreen::Main ? 215 : 170));
+    if (screen == MenuScreen::Online) {
+        grim::draw2d_rect(0, 0, cw, ch, rgba8(16, 16, 26));
+        grim::draw2d_rect(0, 0, cw, 3, rgba8(180, 145, 88));
+        hud_text_center(config.ui_font, std::floor(cw * 0.5f), ch - 55,
+                        "Auto joins your friends when their side has room.", rgba8(218, 198, 154), kMenuTextScale);
+    } else grim::draw2d_rect(0.0f, 0.0f, cw, ch, rgba8(0, 0, 0, screen == MenuScreen::Main ? 215 : 170));
     MenuRows rows;
     menu_rows(&rows);
     Layout l = place(screen, rows.count, cw, ch);

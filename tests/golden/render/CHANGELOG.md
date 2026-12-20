@@ -31,3 +31,9 @@ Appended by `tools/ci/render_check.py --update --reason ...`; newest last. See R
 - Reason: New cases for the character roster and the per-item viewmodels: two roster characters in their team colours (mv_roster) and the Fireball Staff viewmodel in its recharge clip (mv_viewmodel_item)
 - Renderer: GL | llvmpipe (LLVM 20.1.2, 256 bits) | 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5
 - Cases: mv_roster, mv_viewmodel_item
+
+## 2026-12-19: profile llvmpipe, 1 case(s)
+
+- Reason: Golden-Update: cover the online Join screen and edit controls
+- Renderer: GL | llvmpipe (LLVM 19.1.7, 256 bits) | 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1
+- Cases: online_join

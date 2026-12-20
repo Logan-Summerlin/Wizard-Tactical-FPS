@@ -32,6 +32,7 @@ files when they were removed (ADR-0015).
 | LZ4 | 1.10.0 | https://github.com/lz4/lz4 | registry `lz4` (library only, no `tools` feature) |
 | xxHash | 0.8.3 | https://github.com/Cyan4973/xxHash | registry `xxhash` |
 | Recast & Detour | 1.6.0 (port-version 1) | https://github.com/recastnavigation/recastnavigation | registry `recastnavigation` (MVP M5: Detour in `engine/nav`, Recast in grimc; [nav.md](../docs/design/nav.md)) |
+| GameNetworkingSockets | 1.6.1 | https://github.com/ValveSoftware/GameNetworkingSockets | registry `gamenetworkingsockets`, no ICE, OpenSSL and protobuf |
 | ENet | 1.3.18 | https://github.com/lsalzman/enet | registry `enet` |
 | doctest | 2.4.12 | https://github.com/doctest/doctest | registry `doctest` (header) |
 | Tracy (client) | 0.12.2 | https://github.com/wolfpld/tracy | overlay `tracy` (client library; the registry skips 0.12) |

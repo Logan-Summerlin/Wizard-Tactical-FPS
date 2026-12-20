@@ -77,6 +77,7 @@ enum class PlayerAction : u8 {
     Ready,      // warmup ready-up
     Unready,    //
     Archetype,  // arg = ArchetypeTable id + 1 (0 = a random one; docs/design/archetypes.md 1)
+    JoinTeam,   // arg is a resolved team id
     Count,
 };
 const char* player_action_name(u8 action);  // "give", "drop", ... "?"

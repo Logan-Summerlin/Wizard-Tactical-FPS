@@ -98,3 +98,11 @@ online play (§5.3).
 ## References
 
 * PROJECT_PLAN §8.2 (protocol layers), §8.11 (diagnostics), §17 (network security).
+
+## Online validation (O7)
+
+The encrypted GNS backend and ENet ran the same two-client Spike C matrix
+on Linux. Both passed the 100 ms / 2% loss gate and completed the 200 ms /
+5% row. The clean-link snapshot sizes matched (83 B mean, 112 B p95, 141 B
+maximum). This validates the interface locally. See the [online report](../status/online.md)
+for measurements, sanitizer findings and outstanding WAN checks.

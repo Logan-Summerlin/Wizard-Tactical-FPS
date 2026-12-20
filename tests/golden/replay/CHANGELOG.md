@@ -252,3 +252,9 @@ Appended by `tools/ci/replay.py --update --reason`.
 - `tests/golden/replay/utility_throws.checkpoints`: final hash 0x4ddfd3069cc48a88 -> 0x4ddfd3069cc48a88 (unchanged)
 - 2 other golden(s) unchanged (files kept)
 - commit trailer: `Golden-Update: Playtest 2026-12-18: first-cast accuracy after 0.2 s idle (was 0.55-0.85 s) once the drift has settled; Thunder Rod first cast 0; casts leave from the smoothed camera eye`; independent review required (README.md)
+
+## 2026-12-19 — Online team selection (Linux, GCC 14.2)
+
+- `sunder_halftime_overtime` now records a warmup side change through the player action stream before the first tick. Demo and checkpoints regenerated together.
+- Final hash changed from `0x25c536685fef4eac` to `0xc204971638ccc768`. The replay suite reproduced the new checkpoints.
+- Commit trailer `Golden-Update: record a warmup team change in the Sunder overtime scenario`. Independent review pending.

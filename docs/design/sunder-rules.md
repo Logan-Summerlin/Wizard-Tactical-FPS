@@ -384,6 +384,8 @@ it decides every tie, and the rules module's unit tests lock it.
 
 ## 10. Warmup, ready-up and match start
 
+Use `jointeam covenant`, `jointeam wardens` or `jointeam auto` before the first playable spawn or during warmup. Auto follows the larger human group if there is room. The server records the resolved side for replay. With no choice the server uses mp_humanteam.
+
 * **Warmup:** players respawn 1.5 s after death at a random spawn of their team,
   receive 16,000 gold on every spawn, can buy anywhere at any time, and can
   change team (within `mp_limitteams`) and archetype freely. There is no Rift

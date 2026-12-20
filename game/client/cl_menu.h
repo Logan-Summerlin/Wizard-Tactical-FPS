@@ -49,6 +49,7 @@ enum class MenuScreen : u8 {
     None = 0,  // no menu: the game (or the title scene) has the input
     Main,
     PlayOffline,
+    Online,
     Pause,
     Settings,
     Video,
@@ -86,6 +87,11 @@ bool menu_is_open();
 // when none is (opens the pause or main menu). `x`, `y`: cursor in drawable
 // pixels (mouse buttons).
 bool menu_key(grim::Key key, bool down, f32 x, f32 y);
+void menu_text(std::string_view text);
+void menu_network(std::string_view message, bool pending);
+void cl_join(std::string_view address, const char* side);
+bool cl_remote();
+const char* cl_remote_name();
 void menu_mouse(f32 x, f32 y);
 // Once per frame. Without a world (left the game, lost the connection) the
 // main menu comes back, unless the session is scripted (+commands, demos and
@@ -101,6 +107,7 @@ void menu_draw(i32 width, i32 height);
 // ---- Rows (cl_menu.cpp builds them, cl_menu_settings.cpp the settings pages) ------------------------
 
 enum class MenuRowKind : u8 {
+    Edit,
     Button,  // Enter / click runs it
     Value,   // left / right (click: left or right half) change it
     Slider,  // like Value, with a bar (click: sets the position)

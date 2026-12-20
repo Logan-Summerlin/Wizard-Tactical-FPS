@@ -85,7 +85,10 @@ struct MemoryMaps final : game::MapProvider {
 };
 
 struct SimOptions {
+    const char* password = "";
+    const char* build = GAME_BUILD_ID;
     u32 clients = 3;
+    u32 max_players = 8;
     f64 seconds = 10.0;
     f32 lag_ms = 50.0f;  // one way, both directions
     f32 loss_pct = 2.0f;
@@ -135,7 +138,7 @@ struct Sim {
         sc.use_cvars = false;
         sc.clock = &clock;
         sc.max_clients = 8;
-        sc.max_players = 8;
+        sc.max_players = o.max_players;
         sc.cmd_prebuffer = 2;
         sc.max_rate = o.server_max_rate;
         sc.server_info = "netsim";
@@ -148,6 +151,8 @@ struct Sim {
                 std::make_unique<grim::FakeNetConditions>(*client_links.back(), 2000 + o.seed * 31 + i, &clock));
             client_nets.back()->set_settings(fs);
             game::HeadlessConfig hc;
+            hc.net.password.assign(o.password);
+            hc.net.build_id.assign(o.build);
             hc.net.name.format("bot%u", i);
             hc.net.clock = &clock;
             hc.net.maps = &maps;

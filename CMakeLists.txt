@@ -84,6 +84,21 @@ set(GRIM_ROOT_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 # ---------------------------------------------------------------------------
 add_subdirectory(third_party)
 add_subdirectory(engine)
+# Build id of a playtest package (docs/design/packaging.md, MVP_PLAN §7.1):
+# <milestone>-<date>-<short commit>, e.g. m1-20261215-ab12cd3, or "dev". The
+# release workflow passes it (python3 tools/package.py --print-version); the
+# client shows it in the log, the `version` command and the window title, the
+# dedicated server in its log.
+set(SPELLSTRIKE_BUILD_ID "dev" CACHE STRING "Build id shown by the game (MVP_PLAN 7.1): <milestone>-<date>-<short commit> or dev")
+if(NOT SPELLSTRIKE_BUILD_ID MATCHES "^[0-9A-Za-z][0-9A-Za-z.+-]*$")
+    message(FATAL_ERROR "SPELLSTRIKE_BUILD_ID='${SPELLSTRIKE_BUILD_ID}': use letters, digits, '.', '+' and '-' only "
+                        "(e.g. m1-20261215-ab12cd3)")
+endif()
+string(LENGTH "${SPELLSTRIKE_BUILD_ID}" build_length)
+if(build_length GREATER 31)
+    message(FATAL_ERROR "Build identifier exceeds 31 bytes")
+endif()
+add_compile_definitions(GAME_BUILD_ID="${SPELLSTRIKE_BUILD_ID}")
 add_subdirectory(game)
 add_subdirectory(apps)
 if(GRIM_BUILD_EXAMPLES)

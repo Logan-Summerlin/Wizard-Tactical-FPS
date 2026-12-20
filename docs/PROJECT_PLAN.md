@@ -288,7 +288,7 @@ All runtime dependencies use permissive licenses (no GPL linkage), so commercial
 | bc7enc_rdo / rgbcx | BC1/BC3/BC4 texture compression | MIT / public domain | Tools | In use |
 | Tracy | Frame profiler | BSD-3 | Dev builds | In use |
 | doctest | Unit tests | MIT | Tests | In use |
-| GameNetworkingSockets | Encrypted reliable and unreliable UDP; Steam Datagram Relay when on Steam | BSD-3 | Client, server | Planned: before the first internet playtest (Phase 2, ADR-0008) |
+| GameNetworkingSockets | Encrypted reliable and unreliable UDP; Steam Datagram Relay when on Steam | BSD-3 | Client, server | Implemented for direct IP (ADR-0021) |
 | Recast / Detour | Navmesh generation and pathfinding for minions and bots | zlib | Tools, server | Planned: with the first bots that navigate (offline MVP, ADR-0019) |
 | Opus | Voice chat codec | BSD-3 | Client, server relay | Planned: Phase 4, only if open decision 8 chooses in-house voice |
 | Steamworks SDK | Distribution, auth, relay, Workshop | Proprietary (free) | Release | Planned: Phase 5 |
@@ -400,7 +400,7 @@ flowchart TB
 | `engine/bsp` | `.gbsp` loading, leaf lookup, PVS, the entity lump, light grid queries | — |
 | `engine/collision` | Brush-model traces (point, ray, AABB sweep), point contents, movers, hitbox (OBB) raycasts | — |
 | `engine/anim` | Skeletal sampling, blending, upper/lower body layering, attachments, hitbox transforms | — |
-| `engine/net` | Transport abstraction (loopback, ENet; GameNetworkingSockets planned for Phase 2), channels, clock sync, fake lag and loss | ENet |
+| `engine/net` | Transport abstraction (loopback, ENet; GameNetworkingSockets by default), channels, clock sync, fake lag and loss | ENet |
 | `engine/platform` | Window, raw mouse input, keyboard, clipboard, user paths. Gamepads are added with the first game feature that reads one | SDL3 |
 | `engine/render` | RHI wrapper with budget tracking; world, model, sprite, particle, beam, decal and sky renderers; 2D batcher; fonts | sokol_gfx |
 | `engine/audio` | Mixer, voice management, 3D spatialization, occlusion, streaming. Voice-chat playback is added only if open decision 8 chooses in-house voice | miniaudio |
@@ -1855,6 +1855,8 @@ These rules decide what may enter a phase. They are recorded in [ADR-0018](adr/A
 
 ### 19.1 Phases
 
+See the [online plan](ONLINE_PLAN.md) and [validation status](status/online.md).
+
 **Where the project stands (December 2026).** The code was started ahead of the calendar below.
 
 | Phase | State |
@@ -1886,7 +1888,7 @@ After Phase 1 the engine has also been made general-purpose (ADR-0016), third-pa
 |---|---|---|
 | MVP | `engine/nav` and a navmesh lump baked by `grimc` (Recast and Detour), moved from Phase 3 (ADR-0019) | Bots must walk Ashford Keep in the offline MVP; then Grave Bell minions |
 | MVP | The client finds its content folder next to its executable; `tools/package.py` and a release workflow | The downloadable, double-click playtest build |
-| 2 | GameNetworkingSockets as a third transport behind the existing transport interface (ADR-0008) | The internet playtest needs encrypted, authenticated connections |
+| 2 | Done — GameNetworkingSockets as a third transport behind the existing transport interface (ADR-0008) | The internet playtest needs encrypted, authenticated connections |
 | 2 (in the MVP) | Typed checks in `defc` for item, effect and material definition files, reusing the entity schema's value checks | Six items become playable and playtest tuning edits their definition files daily |
 | 2 (in the MVP) | `grimc validate` takes its limits from the project's budget profile and its spawn classes from the schema | Rule 3: the tool carries this game's numbers and names; the sandbox project found it |
 | 3 | Renderer features of [§6](#6-rendering-the-late-90s-look) that the final-quality Ashford Keep uses and the renderer lacks. Each one is named in the gate report | The first final-quality map. Nothing in §6 is built for a map that does not use it |

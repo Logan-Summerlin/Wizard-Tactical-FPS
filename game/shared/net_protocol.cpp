@@ -45,6 +45,8 @@ const char* net_message_name(u8 id) {
         case kSvcSnapshot: return "snapshot";
         case kClcBegin: return "begin";
         case kClcMove: return "move";
+        case kSvcPrint: return "print";
+        case kClcRcon: return "rcon";
         case kClcCommand: return "command";
         default: return "unknown";
     }
@@ -140,6 +142,32 @@ bool net_read_begin(const u8* data, u32 size, NetBegin* out) {
 }
 
 // ---- Client commands -----------------------------------------------------------------------------------------------
+
+u32 net_write_console(NetMessageId id, const NetConsoleMessage& msg, u8* out, u32 capacity) {
+    if ((id != kClcRcon && id != kSvcPrint) || msg.text.empty()) return 0;
+    grim::BitWriter w(out, capacity);
+    w.write_u8(id);
+    if (id == kClcRcon) w.write_string(msg.password.view(), 63);
+    w.write_string(msg.text.view(), 511);
+    return w.overflowed() ? 0 : net_bytes(w);
+}
+
+bool net_read_console(NetMessageId id, const u8* data, u32 size, NetConsoleMessage* out) {
+    grim::BitReader r(data, size);
+    if ((id != kClcRcon && id != kSvcPrint) || !begin_message(r, id)) return false;
+    char secret[64]{}, line[512]{};
+    if (id == kClcRcon && !r.read_string(secret, sizeof(secret), 63)) return false;
+    if (!r.read_string(line, sizeof(line), 511) || !line[0] || r.bits_remaining() != 0) return false;
+    const usize line_bytes = std::string_view(line).size();
+    const usize total =
+        1 + (id == kClcRcon ? 1 + std::string_view(secret).size() : 0) + (line_bytes >= 128 ? 2 : 1) + line_bytes;
+    if (total != size) return false;  // embedded NUL or non-canonical length
+    for (const char* p = line; *p; ++p)
+        if (static_cast<unsigned char>(*p) < 32 || *p == 127) return false;
+    out->text.assign(line);
+    out->password.assign(secret);
+    return true;
+}
 
 u32 net_write_client_command(const NetClientCommand& msg, u8* out, u32 capacity) {
     const std::string_view text = msg.text.view();
@@ -283,6 +311,7 @@ u32 net_write_gamestate(const NetGamestateInfo& info, const ConfigStrings& cs, c
     w.write_u8(kSvcGamestate);
     w.write_u32(info.protocol);
     w.write_u32(info.sim_version);
+    w.write_string(info.build_id.view(), 31);
     w.write_u16(info.gamestate_id);
     w.write_u16(info.tick_rate);
     w.write_u32(info.server_tick);
@@ -324,6 +353,15 @@ bool net_read_gamestate(const u8* data, u32 size, NetGamestateInfo* info, Config
     g.protocol = r.read_u32();
     if (r.has_error() || g.protocol != kNetGameProtocol) return false;
     g.sim_version = r.read_u32();
+    char build[32];
+    const auto start = r.bits_remaining();
+    if (!r.read_string(build, sizeof(build), 31) || !build[0] ||
+        start - r.bits_remaining() != 8 * (1 + std::string_view(build).size()))
+        return false;
+    if (std::string_view(build).find_first_not_of(
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.+-") != std::string_view::npos)
+        return false;
+    g.build_id.assign(build);
     g.gamestate_id = r.read_u16();
     g.tick_rate = r.read_u16();
     g.server_tick = r.read_u32();

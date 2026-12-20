@@ -70,6 +70,7 @@ public:
 
     // Short implementation name for logs ("loopback", "enet", "fake").
     virtual const char* name() const = 0;
+    virtual bool encrypted() const { return false; }
 
     // -- Server side -----------------------------------------------------------
     // Starts accepting up to max_peers (1..kNetMaxPeers) connections on

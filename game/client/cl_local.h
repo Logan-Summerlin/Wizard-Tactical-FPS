@@ -12,6 +12,7 @@
 #include "engine/bsp/bsp_map.h"
 #include "engine/core/containers.h"
 #include "engine/core/math.h"
+#include "engine/net/net_types.h"
 #include "engine/platform/keys.h"
 #include "engine/render/draw2d.h"
 #include "engine/render/font.h"
@@ -25,6 +26,9 @@
 #include "game/shared/sunder.h"
 
 namespace game {
+
+// Return a diagnostic on failure. Remember the original hostname on success.
+const char* cl_resolve_server(std::string_view host, grim::NetAddress& address);
 
 struct ClientFrame {
     const grim::BspMap* map = nullptr;

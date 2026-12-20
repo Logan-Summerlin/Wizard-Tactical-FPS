@@ -1,11 +1,9 @@
 # SPELLSTRIKE — Online Plan: "Play with a friend"
 
-> **Status:** v1, **proposal** (2026-12-20). Not accepted yet. It starts the
-> "online half of Phase 2" that [MVP_PLAN §12](MVP_PLAN.md#12-after-the-mvp)
-> schedules after the MVP; milestone O0 records the decision in an ADR as
-> [ADR-0018](adr/ADR-0018-roadmap-scope.md) and
-> [ADR-0019](adr/ADR-0019-offline-mvp.md) require.
->
+> **Status** Accepted for implementation in [ADR-0021](adr/ADR-0021-online-play.md).
+> See the [validation report](status/online.md) for outstanding acceptance checks.
+> Sections 2 and 3 describe the starting point and rollout.
+
 > **Inputs:** [net.md](design/net.md), [netcode.md](design/netcode.md),
 > [ADR-0008](adr/ADR-0008-transport-abstraction.md) (transport abstraction,
 > GameNetworkingSockets for release), [packaging.md](design/packaging.md),

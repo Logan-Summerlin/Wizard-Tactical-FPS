@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "engine/core/cvar.h"
 #include "engine/core/memory.h"
 #include "engine/fs/fs.h"
 #include "game/server/sv_main.h"
@@ -147,6 +148,36 @@ TEST_CASE("server map cycle stress: route bots keep their routes, map changes le
     CHECK(failures == 0);
     CHECK(heap_changes == 0);
     MESSAGE("tracked heap after 30 map changes: " << heap_a << " B on cyc_a, " << heap_b << " B on cyc_b");
+
+    SUBCASE("jointeam replaces a bot in warmup, keeps 5v5 and refuses a live switch") {
+        REQUIRE(sv_map("cyc_a").ok());
+        auto* world = sv_world();
+        for (u32 i = 0; i < kMaxPlayers; ++i)
+            if (world->player(i)) sv_remove_player(i);
+        auto rules = world->rules();
+        rules.mode = static_cast<u32>(GameMode::Sunder);
+        world->set_rules(rules);
+        world->sunder().phase = MatchPhase::Warmup;
+        const i32 slot = world->add_player("friend", kTeamCovenant, false);
+        REQUIRE(slot >= 0);
+        auto* fill = grim::cvar_find("mp_bots");
+        fill->set("1");
+        sv_bots_balance();
+        CHECK(world->player_count() == 10);
+        const auto human = static_cast<u32>(slot);
+        CHECK(sv_player_command(human, "jointeam wardens"));
+        CHECK(world->player(human)->team == kTeamWardens);
+        CHECK(world->player_count() == 10);
+        int defenders = 0;
+        for (u32 i = 0; i < kMaxPlayers; ++i)
+            if (world->player(i) && world->player(i)->team == kTeamWardens) ++defenders;
+        CHECK(defenders == 5);
+        world->sunder().phase = MatchPhase::Live;
+        world->player(human)->alive = true;
+        CHECK_FALSE(sv_player_command(human, "jointeam covenant"));
+        CHECK(world->player(human)->team == kTeamWardens);
+        fill->reset();
+    }
 
     sv_shutdown();
     if (!spells_were_registered) sv_spells_shutdown();

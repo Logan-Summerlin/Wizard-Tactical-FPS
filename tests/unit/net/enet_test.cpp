@@ -15,6 +15,7 @@
 #include "engine/net/connection.h"
 #include "engine/net/enet_transport.h"
 #include "engine/net/fake_net.h"
+#include "engine/net/gns_transport.h"
 #include "net_test_util.h"
 
 using namespace grim;
@@ -64,9 +65,13 @@ bool pump_until(const std::vector<Node*>& nodes, const std::function<bool()>& do
 
 }  // namespace
 
-TEST_CASE("enet: server and three clients exchange reliable and unreliable messages") {
+TEST_CASE_TEMPLATE("UDP: three clients exchange reliable and unreliable messages", T, EnetTransport, GnsTransport) {
     QuietLog quiet;
-    EnetTransport server(test_config());
+    auto config = []() {
+        if constexpr (std::is_same_v<T, EnetTransport>) return test_config();
+        else return NetAddress::localhost(0);
+    };
+    T server(config());
     REQUIRE(server.listen(0, 8).ok());
     const NetAddress local = server.local_address();
     REQUIRE(local.is_ipv4());
@@ -74,13 +79,13 @@ TEST_CASE("enet: server and three clients exchange reliable and unreliable messa
     CHECK(local.ipv4 == 0x7F000001u);
 
     constexpr int kClients = 3;
-    std::vector<std::unique_ptr<EnetTransport>> clients;
+    std::vector<std::unique_ptr<T>> clients;
     std::vector<std::unique_ptr<Node>> client_nodes;
     std::vector<PeerId> to_server(kClients);
     Node server_node(server);
     std::vector<Node*> all{&server_node};
     for (int i = 0; i < kClients; ++i) {
-        clients.push_back(std::make_unique<EnetTransport>(test_config()));
+        clients.push_back(std::make_unique<T>(config()));
         REQUIRE(clients.back()->connect(NetAddress::localhost(local.port), &to_server[static_cast<size_t>(i)]).ok());
         client_nodes.push_back(std::make_unique<Node>(*clients.back()));
         all.push_back(client_nodes.back().get());
@@ -123,7 +128,7 @@ TEST_CASE("enet: server and three clients exchange reliable and unreliable messa
     constexpr int kMessages = 50;
     for (int n = 0; n < kMessages; ++n) {
         for (int i = 0; i < kClients; ++i) {
-            EnetTransport& c = *clients[static_cast<size_t>(i)];
+            T& c = *clients[static_cast<size_t>(i)];
             const PeerId s = to_server[static_cast<size_t>(i)];
             REQUIRE(send_text(c, s, NetChannel::Reliable, "r" + std::to_string(i) + "-" + std::to_string(n)));
             REQUIRE(send_text(c, s, NetChannel::Unreliable, "u" + std::to_string(i) + "-" + std::to_string(n)));
@@ -193,7 +198,7 @@ TEST_CASE("enet: server and three clients exchange reliable and unreliable messa
     REQUIRE(server.peer_stats(peer_of[1], &stats));
     CHECK(stats.packets_in >= kMessages + 1);
     CHECK(stats.bytes_out > big.size());
-    CHECK(stats.mtu == kEnetDefaultMtu);
+    if (!server.encrypted()) CHECK(stats.mtu == kEnetDefaultMtu);
     NetAddress address;
     REQUIRE(server.peer_address(peer_of[1], &address));
     CHECK(address.ipv4 == 0x7F000001u);

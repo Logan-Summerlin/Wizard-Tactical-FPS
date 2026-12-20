@@ -292,7 +292,7 @@ u32 cvar_count() { return CvarRegistry::get().count; }
 void cvar_write_archive(TextBuilder& out) {
     Array<Cvar*> list(MemTag::Console);
     cvar_for_each([&](Cvar& c) {
-        if (!c.has_flag(CVAR_ARCHIVE)) return;
+        if (c.has_flag(CVAR_SECRET) || !c.has_flag(CVAR_ARCHIVE)) return;
         if (!c.has_flag(CVAR_USER_CREATED) && c.is_baseline()) return;
         list.push_back(&c);
     });
