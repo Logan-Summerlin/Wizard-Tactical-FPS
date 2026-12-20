@@ -530,12 +530,15 @@ def gen_net(s: Seeds) -> None:
     ops += u8(1) + chunk8(bytes([1 | 0x10]) + u16(5) + u16(0) + u32(0) + u8(0) + b"snap")
     ops += u8(7) + u16(6000) + u8(13) + u8(0) + chunk8(bytes([4]) + u32(5) + chunk8("full"))
     s.put("net", "client_session", bytes(ops))
-    raw = bytes([2]) + u32(magic) + u32(1) + chunk8("x" * 31)
+    raw = bytes([2]) + u32(magic) + u32(1) + chunk8("x" * 31) + chunk8("b=dev&p=friend")
     s.put("net", "raw_hello", b"localhost\n" + u8(0) + u8(0) + chunk8(raw) + u8(12) + u8(0) + u8(11) + u32(2) + chunk8("t"))
 
 
 def gen_game(s: Seeds, target: str) -> None:
     """Seeds of a game protocol target: written by its own fuzz binary (real encoders)."""
+    if target == "netproto":
+        s.put(target, "rcon", u8(19) + chunk8("admin") + chunk8("status"))
+        s.put(target, "print", u8(4) + chunk8("running"))
     exe = s.tool(f"grim_fuzz_{target}")
     if exe is None:
         s.skip(target, f"grim_fuzz_{target} not built in --build")

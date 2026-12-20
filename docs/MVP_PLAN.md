@@ -973,6 +973,8 @@ tests.
 
 ## 12. After the MVP
 
+The [online plan](ONLINE_PLAN.md) implements the dedicated-server milestone in ADR-0021.
+
 In order: the online half of Phase 2 (GameNetworkingSockets, connect and
 server screens, internet Skirmish, the bandwidth and hit-registration gates,
 line-of-sight relevancy); the Phase 3 gate items (final-quality art for

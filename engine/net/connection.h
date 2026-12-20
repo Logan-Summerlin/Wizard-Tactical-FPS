@@ -113,6 +113,7 @@ struct NetMessage {
 
 // What the client said in its Hello (server side).
 struct NetHello {
+    FixedString<64> connect_data;
     u32 protocol_version = 0;
     FixedString<kNetMaxNameLength + 1> client_name;
 };
@@ -158,7 +159,7 @@ public:
     // is sent when the transport reports Connected for that peer (pass the
     // event to process()), or immediately if already_connected is true.
     void init_client(Transport& transport, PeerId server, const NetConnectionConfig& config,
-                     std::string_view client_name, bool already_connected = false);
+                     std::string_view client_name, bool already_connected = false, std::string_view connect_data = {});
     // Server: call on the transport's Connected event for `client`.
     void init_server(Transport& transport, PeerId client, const NetAddress& address, const NetConnectionConfig& config);
     // Forgets everything without sending (use disconnect() first to be polite).

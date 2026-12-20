@@ -70,6 +70,9 @@ public:
 
     // Short implementation name for logs ("loopback", "enet", "fake").
     virtual const char* name() const = 0;
+    // True when nobody on the path can read the messages (GnsTransport). The
+    // game refuses to carry secrets such as rcon over a transport without it.
+    virtual bool encrypted() const { return false; }
 
     // -- Server side -----------------------------------------------------------
     // Starts accepting up to max_peers (1..kNetMaxPeers) connections on

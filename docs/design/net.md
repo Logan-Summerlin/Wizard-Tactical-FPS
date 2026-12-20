@@ -1,6 +1,6 @@
 # engine/net — networking foundation
 
-`engine/net` (target `grim_net`, links `grim_core` and, privately, ENet
+`engine/net` (target `grim_net`, links `grim_core` and, privately, GameNetworkingSockets and ENet
 1.3.18) moves game messages between a server and its clients. It is the base
 for Spike C (Phase 0 gate) and the Phase 2 networked prototype. The decisions
 behind it are [ADR-0007](../adr/ADR-0007-authoritative-server-netcode.md)
@@ -235,6 +235,10 @@ net.connect(address, &server);           // then use `net` exactly like `udp`
   the inner transport and describes the real link; NetConnection statistics
   include the fake conditions.
 
+### 2.4 GnsTransport
+
+The default `net_transport gns` uses encrypted direct IP, an address challenge and no certificate authority (ADR-0021). Select `enet` on both ends for private LAN tests. GNS services UDP on its own thread. Poll dispatches callbacks, drains messages and reports closure. Reliable traffic is ordered. Unreliable traffic uses no Nagle delay and drops older message numbers. ICE is disabled.
+
 ## 3. NetConnection
 
 One connection's protocol state on top of a transport; game payloads stay
@@ -277,7 +281,7 @@ pointers are valid until the next transport `poll()`.
 
 ### 3.1 Handshake
 
-1. Client → server, reliable: `Hello{magic "GRIM", protocol_version, client_name}`.
+1. Client → server, reliable: `Hello{magic "GRIM", protocol_version, client_name, connect_data}`.
 2. Server: wrong magic → `Reject(ProtocolMismatch, "not a Grimoire client")`;
    different `protocol_version` → `Reject(ProtocolMismatch, "protocol version
    mismatch (server X, client Y)")`, both automatic; otherwise the
@@ -351,7 +355,7 @@ All integers little-endian.
 | Channel | Message | Layout |
 |---|---|---|
 | Unreliable | packet | `u8 0x01 \| 0x80 if ack valid`, `u16 sequence`, `u16 ack`, `u32 ack_bits`, `u8 ack_delay` (¼ ms, saturating), payload (≤ 1,190 bytes) |
-| Reliable | Hello | `u8 2`, `u32 0x4D495247` ("GRIM"), `u32 protocol_version`, `u8 len`, name (≤ 31) |
+| Reliable | Hello | `u8 2`, `u32 0x4D495247` ("GRIM"), `u32 protocol_version`, `u8 len`, name (≤ 31), `u8 len`, connect data (≤ 63, no controls) |
 | Reliable | Welcome | `u8 3`, `u32 magic`, `u32 protocol_version`, `u32 client_id`, `u16 tick_rate`, `u16 len`, server info (≤ 255) |
 | Reliable | Reject | `u8 4`, `u32 reason`, `u8 len`, text (≤ 127) |
 | Reliable | Data | `u8 5`, payload (≥ 1 byte) |
@@ -468,13 +472,24 @@ is mutex-protected.
   mismatch, timeout of a frozen peer on both ends and of a connect to a closed
   port, NetConnection handshake/acks over UDP with fake lag, lingering
   shutdown delivering data and reason (client serviced on a thread),
-  immediate reconnects, resolve.
+  immediate reconnects, resolve. The exchange and reconnect cases run over
+  `EnetTransport` and `GnsTransport`; one GNS case covers a full server's
+  refusal reason, a taken port and misuse of the API.
 
 The suite also passes under ASan + UBSan (`-DGRIM_SANITIZE=address,undefined`).
 UBSan reports two signed `1 << 31` shifts inside ENet (`protocol.c`,
 fragment bitmask; harmless on our targets); `tools/ci/ubsan.supp` suppresses
 them, and the fuzz triplet (`third_party/vcpkg/triplets/x64-linux-grim-fuzz.cmake`)
 turns those checks off for ENet, which comes from vcpkg (ADR-0015).
+The ASan triplet (`x64-linux-grim-asan.cmake`) turns off two UBSan checks for
+the GNS path, each for one port and with its reason there: `vptr` for
+protobuf (GNS compiles its generated messages without RTTI, so the check
+reports every one of them) and `alignment` for GameNetworkingSockets (it
+reads its wire format through unaligned pointers). ASan checks both fully.
+Under TSan (`dev.py test-tsan`) GNS shows one lock-order report: a new
+connection's lock before the table lock, and the reverse at shutdown. Both
+happen only under the library's global lock, so `tools/ci/tsan.supp`
+suppresses that pair by the function that takes the first order.
 * `clock_sync_test`: convergence under jitter and drift, exact drift without
   jitter, determinism, slewed route change, ignored spike, re-seed on a
   lasting jump, reset, stale samples, command tick and time scale.
@@ -488,7 +503,5 @@ turns those checks off for ENet, which comes from vcpkg (ADR-0015).
   and the conditioner emulates reliable loss as retransmission delay. The
   NetConnection API (`send_reliable`) does not change when the own layer
   lands (Phase 2, before GNS), which also removes the 256 KiB transport limit.
-* **Challenge (anti-spoof)** before the Hello is not implemented (ENet's
-  connect handshake only); comes with GNS / the Phase 2 handshake
-  (gamestate, `begin`).
+* GNS challenges addresses before Hello. ENet only has its connect handshake.
 * `choke_pct` is a placeholder until the snapshot rate limiter exists.

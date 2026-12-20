@@ -30,7 +30,7 @@ struct CapturedPair {
         sc.protocol_version = server_version;
         client.set_delivery_callback(&CapturedPair::on_delivery, &client_deliveries);
         server.set_delivery_callback(&CapturedPair::on_delivery, &server_deliveries);
-        client.init_client(client_link, client_link.peer_id, cc, "tester", true);
+        client.init_client(client_link, client_link.peer_id, cc, "tester", true, "extra");
         server.init_server(server_link, server_link.peer_id, NetAddress::loopback(9), sc);
     }
 
@@ -148,6 +148,7 @@ TEST_CASE("connection: handshake and opaque payloads over captured packets") {
     CHECK(p.client.welcome().client_id == 77);
     CHECK(p.client.welcome().tick_rate == 64);
     CHECK(std::string(p.server.hello().client_name.c_str()) == "tester");
+    CHECK(p.server.hello().connect_data == "extra");
 
     const u16 seq = send_u(p.client, "cmd");
     auto pk = p.client_link.take();
@@ -312,9 +313,17 @@ TEST_CASE("connection: malformed handshakes") {
     CHECK(m.type == NetMessageType::Disconnected);
     CHECK(m.reason == kNetDisconnectProtocolError);
 
+    for (u8 length : {u8{1}, u8{64}}) {
+        server.init_server(link, link.peer_id, NetAddress::loopback(2), config);
+        hello = {2, 0x47, 0x52, 0x49, 0x4D, 1, 0, 0, 0, 0, length};
+        hello.insert(hello.end(), length, length == 1 ? '\n' : 'x');
+        m = deliver(server, {NetChannel::Reliable, hello});
+        CHECK(m.reason == kNetDisconnectProtocolError);
+    }
+
     // Control characters in names are neutralised.
     server.init_server(link, link.peer_id, NetAddress::loopback(2), config);
-    hello = {2, 0x47, 0x52, 0x49, 0x4D, 1, 0, 0, 0, 4, 'a', '\n', 0x1B, 'b'};
+    hello = {2, 0x47, 0x52, 0x49, 0x4D, 1, 0, 0, 0, 4, 'a', '\n', 0x1B, 'b', 0};
     m = deliver(server, {NetChannel::Reliable, hello});
     REQUIRE(m.type == NetMessageType::ClientHello);
     CHECK(std::string(m.text) == "a??b");

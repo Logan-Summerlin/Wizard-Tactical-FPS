@@ -10,6 +10,9 @@ program) are never enabled.
 
 | Library | License | vcpkg port (`share/<port>/copyright`) | Linked into |
 |---|---|---|---|
+| GameNetworkingSockets | BSD-3-Clause | `gamenetworkingsockets` | client and server |
+| OpenSSL, Abseil | Apache-2.0 | `openssl`, `abseil` | client and server |
+| Protobuf, utf8-range | BSD-3-Clause, MIT | `protobuf`, `utf8-range` | client and server |
 | SDL3 | zlib | `sdl3` (overlay) | client |
 | sokol_gfx / sokol_log | zlib | `sokol` (overlay) | client |
 | miniaudio | public domain or MIT-0 | `miniaudio` | client |

@@ -135,12 +135,16 @@ void NetConnection::init_common(Transport& transport, PeerId peer, const NetConn
 }
 
 void NetConnection::init_client(Transport& transport, PeerId server, const NetConnectionConfig& config,
-                                std::string_view client_name, bool already_connected) {
+                                std::string_view client_name, bool already_connected, std::string_view connect_data) {
     init_common(transport, server, config);
     is_client_ = true;
     hello_.protocol_version = config.protocol_version;
     assign_sanitized(hello_.client_name, client_name);
     state_ = NetConnectionState::Connecting;
+    if (!hello_.connect_data.assign(connect_data)) {
+        close(kNetDisconnectProtocolError, "connect data too long", false, nullptr);
+        return;
+    }
     if (already_connected) send_hello();
 }
 
@@ -168,13 +172,15 @@ bool NetConnection::send_raw(NetChannel channel, const u8* data, u32 size) {
 }
 
 void NetConnection::send_hello() {
-    u8 buffer[1 + 4 + 4 + 1 + kNetMaxNameLength];
+    u8 buffer[1 + 4 + 4 + 1 + kNetMaxNameLength + 64];
     ByteWriter w(buffer, sizeof(buffer));
     w.write<u8>(kPacketHello);
     w.write<u32>(kNetHandshakeMagic);
     w.write<u32>(hello_.protocol_version);
     w.write<u8>(static_cast<u8>(hello_.client_name.size()));
     w.write_bytes(hello_.client_name.c_str(), hello_.client_name.size());
+    w.write<u8>(static_cast<u8>(hello_.connect_data.size()));
+    w.write_bytes(hello_.connect_data.c_str(), hello_.connect_data.size());
     if (send_raw(NetChannel::Reliable, buffer, static_cast<u32>(w.size()))) {
         state_ = NetConnectionState::Handshaking;
     } else {
@@ -373,7 +379,16 @@ bool NetConnection::handle_reliable(const u8* data, u32 size, NetMessage* out) {
                 send_reason_message(kPacketReject, kNetDisconnectProtocolMismatch, "not a Grimoire client");
                 return close(kNetDisconnectProtocolMismatch, "not a Grimoire client", false, out);
             }
-            if (!read_short_string(reader, kNetMaxNameLength, &name) || !reader.at_end()) break;
+            std::string_view connect_data;
+            if (!read_short_string(reader, kNetMaxNameLength, &name) || !read_short_string(reader, 63, &connect_data) ||
+                !reader.at_end())
+                break;
+            if (connect_data.find('\x7f') != std::string_view::npos) break;
+            bool valid = true;
+            for (char ch : connect_data)
+                if (static_cast<unsigned char>(ch) < 32) valid = false;
+            if (!valid) break;
+            hello_.connect_data.assign(connect_data);
             last_receive_time_ = t;
             hello_.protocol_version = version;
             assign_sanitized(hello_.client_name, name);

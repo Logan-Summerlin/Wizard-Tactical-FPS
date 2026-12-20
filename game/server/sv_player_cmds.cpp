@@ -45,6 +45,7 @@ ParsedCommand parse_name(std::string_view verb) {
     if (verb == "drop") return {PlayerAction::Drop, false};
     if (verb == "buy") return {PlayerAction::Buy, true};
     if (verb == "sell") return {PlayerAction::Sell, true};
+    if (verb == "jointeam") return {PlayerAction::JoinTeam};
     if (verb == "ready") return {PlayerAction::Ready, false};
     if (verb == "unready") return {PlayerAction::Unready, false};
     if (verb == "archetype") return {PlayerAction::Archetype, false, true};
@@ -56,6 +57,45 @@ bool apply(u32 slot, const ParsedCommand& pc, std::string_view verb, std::string
     GameWorld* w = sv_world();
     if (!w) return false;
     u16 arg = 0;
+    if (pc.action == PlayerAction::JoinTeam) {
+        const auto* player = w->player(slot);
+        if (!player || !game_rules_sunder(w->rules()) ||
+            (w->sunder().phase != MatchPhase::Warmup && (player->alive || player->deaths || player->death_tick))) {
+            grim::log_info("jointeam: only during warmup");
+            return false;
+        }
+        u32 humans[kTeamCount]{};
+        for (u32 i = 0; i < kMaxPlayers; ++i) {
+            const auto* q = w->player(i);
+            if (i != slot && q && !q->bot && q->team < kTeamCount) ++humans[q->team];
+        }
+        const auto limit = static_cast<u32>(grim::cvar_find("mp_team_size")->i());
+        if (grim::str_iequal(item, "auto")) {
+            // The side with more of the other humans, until it fills. With as many on both sides (or
+            // nobody else yet) the player stays where the server put them (mp_humanteam).
+            if (humans[kTeamWardens] != humans[kTeamCovenant]) {
+                arg = humans[kTeamWardens] > humans[kTeamCovenant] ? kTeamWardens : kTeamCovenant;
+            } else {
+                arg = player->team == kTeamWardens ? kTeamWardens : kTeamCovenant;
+            }
+            if (humans[arg] >= limit) arg = team_opponent(static_cast<u8>(arg));
+        } else if (grim::str_iequal(item, "covenant")) arg = kTeamCovenant;
+        else if (grim::str_iequal(item, "wardens")) arg = kTeamWardens;
+        else return false;
+        if (humans[arg] >= limit) return false;
+        if (player->team == arg) return true;
+        if (sv_bots_auto()) {
+            u32 occupied = 0;
+            for (u32 i = 0; i < kMaxPlayers; ++i) {
+                const auto* q = w->player(i);
+                if (q && q->team == arg) ++occupied;
+            }
+            if (occupied >= limit && !sv_bots_make_room(static_cast<u8>(arg))) return false;
+        }
+        const bool ok = w->player_action(slot, pc.action, arg);
+        if (sv_bots_auto()) sv_bots_balance();
+        return ok;
+    }
     if (pc.needs_item) {
         const i32 id = find_item(w->items(), item);
         if (id < 0) {
@@ -106,7 +146,8 @@ void cmd_player(const grim::CmdArgs& args) {
                        pc.needs_item ? "item" : "archetype|auto");
         return;
     }
-    const i32 slot = sv_resolve_player(args.argv(pc.needs_item || pc.needs_archetype ? 2 : 1), true);
+    const i32 slot = sv_resolve_player(
+        args.argv(pc.needs_item || pc.needs_archetype || pc.action == PlayerAction::JoinTeam ? 2 : 1), true);
     if (slot < 0) {
         grim::log_info("%.*s: no such player", static_cast<int>(verb.size()), verb.data());
         return;
@@ -183,6 +224,7 @@ grim::ConCommand g_give("give", cmd_player, "Gives an item (cheat): give <item> 
 grim::ConCommand g_drop("drop", cmd_player, "Drops the held item (a focus, a wand or the Rift Seed): drop [player]");
 grim::ConCommand g_buy("buy", cmd_player, "Buys an item: buy <item> [player]");
 grim::ConCommand g_sell("sell", cmd_player, "Sells an item bought this round back (freeze time): sell <item> [player]");
+grim::ConCommand g_jointeam("jointeam", cmd_player, "Choose auto, covenant or wardens during warmup");
 grim::ConCommand g_ready("ready", cmd_player, "Warmup: ready to start the match: ready [player]");
 grim::ConCommand g_unready("unready", cmd_player, "Warmup: not ready: unready [player]");
 grim::ConCommand g_archetype("archetype", cmd_player,

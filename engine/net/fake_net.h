@@ -92,6 +92,7 @@ public:
 
     // Transport
     const char* name() const override { return "fake"; }
+    bool encrypted() const override { return inner_.encrypted(); }
     Status listen(u16 port, u32 max_peers) override;
     Status connect(const NetAddress& address, PeerId* out_peer = nullptr) override;
     bool send(PeerId peer, NetChannel channel, const void* data, u32 size) override;

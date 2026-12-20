@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <string>
 
+#include "engine/core/cvar.h"
 #include "engine/core/rng.h"
 
 #include "netsim_test_util.h"
@@ -328,13 +329,13 @@ struct RawClient {
     bool connected = false;
     bool closed = false;
     u16 gamestate_id = 0;
-    explicit RawClient(Sim& sim) : link(*sim.hub) {
+    explicit RawClient(Sim& sim, const char* auth = "b=" GAME_BUILD_ID "&p=") : link(*sim.hub) {
         grim::PeerId peer = 0;
         REQUIRE(link.connect(grim::NetAddress::loopback(), &peer).ok());
         grim::NetConnectionConfig cc;
         cc.protocol_version = kNetGameProtocol;
         cc.clock = &sim.clock;
-        conn.init_client(link, peer, cc, "mallory");
+        conn.init_client(link, peer, cc, "mallory", false, auth);
     }
     void pump() {
         grim::NetEvent ev;
@@ -348,6 +349,8 @@ struct RawClient {
                 r.read_u8();
                 r.read_u32();
                 r.read_u32();
+                char build[32];
+                REQUIRE(r.read_string(build, sizeof(build), 31));
                 gamestate_id = r.read_u16();
             }
         }
@@ -519,4 +522,129 @@ TEST_CASE("netsim: after a paused listen server the command clock restarts witho
             CHECK(after.cmds_overflow == before.cmds_overflow);
         }
     }
+}
+
+TEST_CASE("netsim: reject a second player when the only slot is reserved") {
+    SimOptions opt;
+    opt.clients = 2;
+    opt.max_players = 1;
+    opt.loss_pct = 0;
+    Sim sim(opt);
+    sim.run(1);
+    const unsigned rejected = sim.bots[0]->client().active() ? 1 : 0;
+    CHECK(sim.bots[1 - rejected]->client().active());
+    CHECK(sim.bots[rejected]->client().disconnect_reason() == grim::kNetDisconnectServerFull);
+}
+
+TEST_CASE("netsim: authenticate and reject incompatible builds before gamestate") {
+    SimOptions opt;
+    opt.clients = 1;
+    opt.loss_pct = 0;
+    auto* access = grim::cvar_find("sv_password");
+    REQUIRE(access);
+    access->set("friend");
+    for (const char* password : {"", "wrong", "friend"}) {
+        opt.password = password;
+        Sim sim(opt);
+        sim.run(1);
+        auto& client = sim.bots[0]->client();
+        if (std::string(password) == "friend") CHECK(client.active());
+        else CHECK(client.disconnect_reason() == kNetGameDisconnectBadPassword);
+    }
+    access->reset();
+    opt.build = "other-build";
+    Sim sim(opt);
+    sim.run(1);
+    CHECK(sim.bots[0]->client().disconnect_reason() == kNetGameDisconnectVersion);
+}
+
+TEST_CASE("netsim: a fifth password failure locks the address for sixty seconds") {
+    SimOptions opt;
+    opt.clients = 0;
+    opt.lag_ms = 0;
+    opt.loss_pct = 0;
+    Sim sim(opt);
+    auto* access = grim::cvar_find("sv_password");
+    access->set("friend");
+    auto pump = [](Sim&, void* u) { static_cast<RawClient*>(u)->pump(); };
+    for (int i = 0; i < 6; ++i) {
+        RawClient attempt(sim, i == 5 ? "b=" GAME_BUILD_ID "&p=friend" : "b=" GAME_BUILD_ID "&p=bad");
+        sim.run(0.25, pump, &attempt);
+        CHECK(attempt.conn.disconnect_reason() == kNetGameDisconnectBadPassword);
+    }
+    sim.clock.advance(61);
+    RawClient allowed(sim, "b=" GAME_BUILD_ID "&p=friend");
+    sim.run(0.25, pump, &allowed);
+    CHECK(allowed.connected);
+    access->reset();
+}
+
+TEST_CASE("netsim: rcon needs permission and the right password") {
+    SimOptions options;
+    options.clients = 0;
+    options.loss_pct = options.lag_ms = 0;
+    Sim sim(options);
+    RawClient user(sim);
+    auto pump = [](Sim&, void* u) { static_cast<RawClient*>(u)->pump(); };
+    sim.run(0.25, pump, &user);
+    NetBegin begin;
+    begin.gamestate_id = user.gamestate_id;
+    u8 bytes[600];
+    const u32 n = net_write_begin(begin, bytes, sizeof(bytes));
+    REQUIRE(user.conn.send_reliable(bytes, n));
+    sim.run(0.25, pump, &user);
+    REQUIRE(sim.server->active_count() == 1);
+    auto* secret = grim::cvar_find("rcon_password");
+    auto* unsafe = grim::cvar_find("sv_rcon_unsafe");
+    auto* setting = grim::cvar_find("sv_maxrate");
+    secret->set("admin");
+    auto command = [&](const char* password) {
+        NetConsoleMessage msg;
+        msg.text = "sv_maxrate 12345";
+        msg.password.assign(password);
+        const auto size = net_write_console(kClcRcon, msg, bytes, sizeof(bytes));
+        REQUIRE(user.conn.send_reliable(bytes, size));
+        sim.run(0.125, pump, &user);
+    };
+    setting->set_i(0);
+    command("admin");
+    CHECK(setting->i() == 0);
+    unsafe->set_i(1);
+    command("wrong");
+    CHECK(setting->i() == 0);
+    command("admin");
+    CHECK(setting->i() == 12345);
+    unsafe->reset();
+    secret->reset();
+    setting->reset();
+}
+
+TEST_CASE("netsim: only a server that never answered gets the no-answer text") {
+    // Regression: every timeout, also one in the middle of a match, read "is the server running the same build?".
+    SimOptions opt;
+    opt.clients = 1;
+    opt.loss_pct = 0;
+    // The server stops (no tick, no poll) while the client keeps running.
+    auto client_alone = [](Sim& sim, f64 seconds) {
+        for (u32 step = 0; step < static_cast<u32>(seconds * 64.0); ++step) {
+            sim.clock.advance(1.0 / 64.0);
+            sim.bots[0]->update(sim.clock.now());
+        }
+    };
+    {
+        Sim sim(opt);
+        NetClient& client = sim.bots[0]->client();
+        client_alone(sim, 12.0);
+        REQUIRE(client.state() == NetClientState::Disconnected);
+        CHECK(client.disconnect_reason() == grim::kNetDisconnectTimeout);
+        CHECK(std::string(client.disconnect_text()).find("no answer") != std::string::npos);
+    }
+    Sim sim(opt);
+    NetClient& client = sim.bots[0]->client();
+    sim.run(1.0);
+    REQUIRE(client.active());
+    client_alone(sim, 12.0);
+    REQUIRE(client.state() == NetClientState::Disconnected);
+    CHECK(client.disconnect_reason() == grim::kNetDisconnectTimeout);
+    CHECK(std::string(client.disconnect_text()).find("no answer") == std::string::npos);
 }

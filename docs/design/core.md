@@ -178,6 +178,8 @@ Bounds are checked with `GRIM_ASSERT`.
 
 ## 5. Cvars
 
+CVAR_SECRET masks reads in the console, completion, find and cvarlist. Archive writing skips it and vstr refuses it. Credential commands skip input echo and history. Use neither USERINFO nor REPLICATED for secrets.
+
 ```cpp
 static grim::Cvar r_dlights_max("r_dlights_max", "4", grim::CVAR_ARCHIVE,
                                 "Dynamic lights per surface", 0.0f, 8.0f);

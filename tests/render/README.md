@@ -58,6 +58,8 @@ A full run (49 cases, 47 with references, both apps) takes about 25 s on the
 
 ## 2. The render test contract
 
+Use `menu_open online` for Join. The console form is `connect <host[:port]> [password]`. Keep credentials out of screenshot scripts and command lines.
+
 render_check.py and smoke.py drive the client only through these command-line
 options, console commands and cvars. The game client (`apps/spellstrike`,
 `game/client`, [docs/design/client.md](../../docs/design/client.md)), which

@@ -6,6 +6,7 @@
 #include <new>
 
 #include "engine/core/bit_equal.h"
+#include "engine/core/cvar.h"
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
 #include "engine/core/string_util.h"
@@ -176,6 +177,10 @@ grim::Span<const SnapshotEntity> NetClient::latest_entities() const {
 grim::Status NetClient::connect(grim::Transport& transport, const grim::NetAddress& address) {
     if (!impl_) return grim::make_error(grim::ErrorCode::InvalidArgument, "NetClient::connect before init");
     if (state_ != NetClientState::Disconnected) disconnect("reconnecting");
+    char auth[64];
+    if (config_.build_id.size() + config_.password.size() + 5 > 63)
+        return grim::make_error(grim::ErrorCode::InvalidArgument, "password too long");
+    grim::str_format(auth, sizeof(auth), "b=%s&p=%s", config_.build_id.c_str(), config_.password.c_str());
     grim::PeerId peer = grim::kInvalidPeerId;
     GRIM_TRY(transport.connect(address, &peer));
     grim::NetConnectionConfig cfg;
@@ -183,7 +188,7 @@ grim::Status NetClient::connect(grim::Transport& transport, const grim::NetAddre
     cfg.timeout_seconds = config_.timeout_seconds;
     cfg.clock = config_.clock;
     impl_->transport = &transport;
-    impl_->conn.init_client(transport, peer, cfg, config_.name.view());
+    impl_->conn.init_client(transport, peer, cfg, config_.name.view(), false, auth);
     state_ = NetClientState::Connecting;
     disconnect_reason_ = 0;
     disconnect_text_.clear();
@@ -211,9 +216,13 @@ void NetClient::release_transport() {
 
 void NetClient::close(u32 reason, const char* text, bool expected) {
     if (state_ == NetClientState::Disconnected) return;
+    // No answer at all: a wrong address, a closed port, or the other transport (net_transport), which
+    // only differs between builds. A timeout later in the game keeps the connection's own text.
+    const bool no_answer = state_ == NetClientState::Connecting && reason == grim::kNetDisconnectTimeout;
     state_ = NetClientState::Disconnected;
     disconnect_reason_ = reason;
-    disconnect_text_.assign(text ? text : "");
+    disconnect_text_.assign(no_answer ? "no answer: check the address; is the server running the same build?"
+                                      : (text ? text : ""));
     if (!expected) {
         ++unexpected_disconnects_;
         grim::log_warn("client %s: disconnected: %s (%s)", config_.name.c_str(), disconnect_text_.c_str(),
@@ -335,6 +344,7 @@ void NetClient::handle_message(const void* msg_ptr) {
     switch (m.type) {
         case grim::NetMessageType::Connected:
             state_ = NetClientState::Loading;
+            server_name_.assign(m.text);
             gamestate_.tick_rate = impl_->conn.welcome().tick_rate ? impl_->conn.welcome().tick_rate : 64;
             grim::log_debug("client %s: connected (%s)", config_.name.c_str(), m.text);
             return;
@@ -344,6 +354,9 @@ void NetClient::handle_message(const void* msg_ptr) {
             if (m.size == 0) return;
             if (m.data[0] == kSvcGamestate) {
                 handle_gamestate(m.data, m.size);
+            } else if (m.data[0] == kSvcPrint) {
+                NetConsoleMessage msg;
+                if (net_read_console(kSvcPrint, m.data, m.size, &msg)) grim::log_info("%s", msg.text.c_str());
             } else if (m.data[0] == kSvcConfigStrings) {
                 handle_config_strings(m.data, m.size);
             } else {
@@ -367,6 +380,14 @@ void NetClient::handle_gamestate(const u8* data, u32 size) {
     if (!net_read_gamestate(data, size, &info, &cs_, impl_->baselines)) {
         impl_->conn.disconnect(kNetGameDisconnectBadMessage, "malformed gamestate");
         close(kNetGameDisconnectBadMessage, "malformed gamestate", false);
+        return;
+    }
+    if (info.sim_version != kGameSimVersion || info.build_id.view() != config_.build_id.view()) {
+        char reason[160];
+        grim::str_format(reason, sizeof(reason), "the server runs build %s, you have %s (sim %u vs %u)",
+                         info.build_id.c_str(), config_.build_id.c_str(), info.sim_version, kGameSimVersion);
+        impl_->conn.disconnect(kNetGameDisconnectVersion, reason);
+        close(kNetGameDisconnectVersion, reason, false);
         return;
     }
     ++stats_.gamestates;
@@ -413,6 +434,20 @@ void NetClient::handle_gamestate(const u8* data, u32 size) {
     state_ = NetClientState::Primed;
     grim::log_debug("client %s: gamestate %u, map %s, sent begin", config_.name.c_str(), info.gamestate_id,
                     info.map_name.c_str());
+}
+
+bool NetClient::send_rcon(std::string_view secret, std::string_view line) {
+    if (!active() || secret.empty() || secret.size() > 63 || line.size() > 511) return false;
+    if (!impl_->transport->encrypted()) {
+        const auto* unsafe = grim::cvar_find("sv_rcon_unsafe");
+        if (!unsafe || !unsafe->b()) return false;
+    }
+    NetConsoleMessage msg;
+    msg.password.assign(secret);
+    msg.text.assign(line);
+    u8 bytes[600];
+    const u32 n = net_write_console(kClcRcon, msg, bytes, sizeof(bytes));
+    return n && impl_->conn.send_reliable(bytes, n);
 }
 
 bool NetClient::send_command(std::string_view line) {

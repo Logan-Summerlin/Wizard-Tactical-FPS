@@ -214,9 +214,15 @@ void ConsoleInput::history_next() {
     load_history_entry(history_pos_);
 }
 
+bool console_sensitive(std::string_view line) {
+    return str_icontains(line, "password") || str_icontains(line, "connect ") || str_icontains(line, "connect\t") ||
+           str_icontains(line, "rcon");
+}
+
 const char* ConsoleInput::submit() {
     str_copy(submitted_, sizeof(submitted_), view());
-    if (length_ > 0 && (history_count_ == 0 || std::strcmp(history_entry(0), text_) != 0)) {
+    if (!console_sensitive(view()) && length_ > 0 &&
+        (history_count_ == 0 || std::strcmp(history_entry(0), text_) != 0)) {
         str_copy(history_[history_head_], sizeof(history_[0]), view());
         history_head_ = (history_head_ + 1) % kHistorySize;
         if (history_count_ < kHistorySize) ++history_count_;
@@ -263,7 +269,7 @@ usize ConsoleInput::complete() {
         log_info("]%s", text_);
         for (usize i = 0; i < collect.n; ++i) {
             if (const Cvar* cvar = cvar_find(collect.names[i])) {
-                log_info("  %s \"%s\"", collect.names[i], cvar->str());
+                log_info("  %s \"%s\"", collect.names[i], cvar->has_flag(CVAR_SECRET) ? "***" : cvar->str());
             } else {
                 log_info("  %s", collect.names[i]);
             }

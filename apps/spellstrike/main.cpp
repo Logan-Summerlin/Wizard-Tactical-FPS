@@ -495,6 +495,7 @@ void pump_events(ConsoleHost* console, bool* relative) {
             default: break;
         }
         if (console->handle_event(e)) continue;
+        if (e.type == EventType::Text) game::menu_text(e.text);
         // The game's menus (cl_menu.h, the buy menu) see keys before the binds.
         const bool key = e.type == EventType::KeyDown || e.type == EventType::KeyUp;
         if (key && !e.repeat && game::cl_key_event(e.key, e.type == EventType::KeyDown, e.x, e.y)) continue;

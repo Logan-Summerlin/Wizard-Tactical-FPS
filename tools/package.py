@@ -64,8 +64,8 @@ MILESTONE_RE = re.compile(r"^[a-z0-9]+(\.[a-z0-9]+)*$")
 ASSET_LICENCE_RE = re.compile(r"(?i)(ofl|licen[cs]e|copying)")
 # executable name in <build>/bin -> name in the package, per platform.
 EXECUTABLES = {
-    "linux": {"spellstrike": "spellstrike", "spellstrike_ds": "spellstrike_ds"},
-    "windows": {"spellstrike.exe": "SPELLSTRIKE.exe", "spellstrike_ds.exe": "spellstrike_ds.exe"},
+    "linux": {"spellstrike": "spellstrike", "spellstrike_ds": "spellstrike_ds", "spike_netsim": "spike_netsim"},
+    "windows": {"spellstrike.exe": "SPELLSTRIKE.exe", "spellstrike_ds.exe": "spellstrike_ds.exe", "spike_netsim.exe": "spike_netsim.exe"},
 }
 
 
@@ -140,6 +140,8 @@ def runtime_ports(manifest: Path) -> list[str]:
     deps = list(doc.get("dependencies", []))
     deps += doc.get("features", {}).get("client", {}).get("dependencies", [])
     names = {d if isinstance(d, str) else d["name"] for d in deps}
+    if "gamenetworkingsockets" in names:
+        names.update(("openssl", "protobuf", "abseil", "utf8-range"))
     return sorted(names)
 
 
@@ -215,6 +217,7 @@ def stage(args: argparse.Namespace, version: str, cache: dict[str, str]) -> Path
     shutil.copy2(pack, base / PACK)
     for cfg in sorted(content.glob("*.cfg")):
         shutil.copy2(cfg, base / cfg.name)
+    shutil.copy2(TEMPLATES / "HOSTING.md", root / "HOSTING.md")
     notes = (TEMPLATES / "PLAYTEST.md").read_text(encoding="utf-8").replace("@BUILD_ID@", version)
     (root / "PLAYTEST.md").write_text(notes, encoding="utf-8", newline="\n")
     lines = collect_licences(build, cache, content, root / "LICENSES")

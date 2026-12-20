@@ -1,0 +1,25 @@
+{
+  "name": "gamenetworkingsockets",
+  "version": "1.6.1",
+  "description": "GameNetworkingSockets 1.6.1 as the registry builds it, but compiled against the static protobuf of a static triplet (portfile.cmake); no ICE by default.",
+  "homepage": "https://github.com/ValveSoftware/GameNetworkingSockets",
+  "license": "BSD-3-Clause",
+  "supports": "!uwp & !(arm64 & windows)",
+  "dependencies": [
+    "openssl",
+    "protobuf",
+    {
+      "name": "vcpkg-cmake",
+      "host": true
+    },
+    {
+      "name": "vcpkg-cmake-config",
+      "host": true
+    }
+  ],
+  "features": {
+    "ice": {
+      "description": "Build support for P2P connections using the native ICE client (STUN and TURN)."
+    }
+  }
+}

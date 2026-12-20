@@ -53,6 +53,10 @@ import json
 import os
 import re
 import shutil
+import socket
+import subprocess
+import secrets
+from concurrent.futures import ThreadPoolExecutor
 import sys
 import time
 from pathlib import Path
@@ -132,17 +136,45 @@ def step_argv(step: str, ctx: dict[str, Any], user: Path) -> list[str]:
     if step == "playtest":
         return [*client, "-benchframes", str(ctx["playtest_frames"]), *offline_commands(ctx["map"])]
     ticks = TICK_RATE * ctx["server_seconds"]
-    return [str(ctx["server"]), "-nonet", "-userdir", str(user), "-ticks", str(ticks), *offline_commands(ctx["map"])]
+    network = ["-ip", "127.0.0.1", "-port", str(ctx["port"]), "+exec", "smoke.cfg"] if "port" in ctx else ["-nonet"]
+    return [str(ctx["server"]), *network, "-userdir", str(user), "-ticks", str(ticks), *offline_commands(ctx["map"])]
 
 
 def check_match(step: str, log: str, map_name: str, findings: list[str]) -> None:
     """The offline match: the map, and both teams filled with bots around the human (if any)."""
     want = 2 * TEAM_SIZE - (1 if step == "playtest" else 0)
     added = len(re.findall(r"^bot_add: ", log, re.M))
-    if added != want:
+    if added < want or (step == "playtest" and added != want):
         findings.append(f"{step}: {added} bot(s) added, expected {want}")
     if not re.search(rf"map: {re.escape(map_name)} ready", log):
         findings.append(f"{step}: map {map_name} was not loaded")
+
+
+def check_joins(ctx: dict[str, Any], d: Path, secret: str) -> list[str]:
+    """Exercise the packaged transport while the dedicated server runs."""
+    exe = executable(ctx["package"], ("spike_netsim", "spike_netsim.exe"))
+    errors = []
+    time.sleep(2)
+    for count in (2, 1):
+        env = dict(os.environ, SPELLSTRIKE_PASSWORD=secret if count == 2 else "")
+        args = [str(exe), "--basedir", str(ctx["package"] / "base"), "--connect", f"localhost:{ctx['port']}",
+                "--clients", str(count), "--seconds", "2", "--warmup", "1", "--behavior", "random", "--lag", "0", "--loss", "0", "--side", "wardens"]
+        try:
+            result = subprocess.run(args, cwd=d, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, timeout=22, check=False)
+        except subprocess.TimeoutExpired:
+            errors.append(f"server: {count} client probe timed out")
+            continue
+        log = result.stdout
+        if secret in log:
+            errors.append("server: password appeared in client output")
+        (d / f"clients-{count}.txt").write_text(log.replace(secret, "***"), encoding="utf-8")
+        if count == 2 and ("connections ok" not in log or log.count("joined wardens") != 2
+                           or not re.search(r"snapshots: [1-9]\d* received", log) or result.returncode not in (0, 1)):
+            errors.append("server: two authenticated clients could not play")
+        if count == 1 and ("wrong password" not in log or result.returncode == 0):
+            errors.append("server: missing password did not produce the expected refusal")
+    return errors
 
 
 def run_step(step: str, ctx: dict[str, Any], findings: list[str]) -> dict[str, Any]:
@@ -150,9 +182,27 @@ def run_step(step: str, ctx: dict[str, Any], findings: list[str]) -> dict[str, A
     user = d / "user"
     user.mkdir(parents=True)
     map_name = ctx["map"]
-    argv = step_argv(step, ctx, user)
-    p = run(argv, d, ctx["timeout"])
     n = len(findings)
+    if step == "server" and ctx["server_seconds"] >= 30:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.bind(("127.0.0.1", 0))
+            ctx = dict(ctx, port=sock.getsockname()[1])
+        secret = secrets.token_hex(10)
+        cfg = user / "smoke.cfg"
+        cfg.write_text(f'sv_password "{secret}"\nmp_warmup_time 120\n', encoding="utf-8")
+        try:
+            argv = step_argv(step, ctx, user)
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                joins = pool.submit(check_joins, ctx, d, secret)
+                p = run(argv, d, ctx["timeout"])
+                findings.extend(joins.result())
+                if secret in p.log:
+                    findings.append("server: password appeared in log")
+        finally:
+            cfg.unlink(missing_ok=True)
+    else:
+        argv = step_argv(step, ctx, user)
+        p = run(argv, d, ctx["timeout"])
     check_process(step, p, findings)
     if step == "version":
         base = (ctx["package"] / "base").resolve().as_posix()

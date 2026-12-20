@@ -69,7 +69,7 @@ class PackageTest(unittest.TestCase):
 
     def make_content(self) -> None:
         for rel, text in {"default.cfg": "bind w +forward\nui_offline_map      \"ashford_gb\"\n",
-                          "server.cfg": "hostname x\n", "game.gdf": "manifest 1\n",
+                          "coop.cfg": "mp_mode sunder\n", "server.cfg": "hostname x\n", "game.gdf": "manifest 1\n",
                           "maps/ashford_gb.gbsp": "GBSP", "fonts/Mono-OFL.txt": "SIL Open Font License\n",
                           "fonts/Mono.ttf": "ttf"}.items():
             (self.content / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -99,6 +99,7 @@ class PackageTest(unittest.TestCase):
             notes = t.extractfile("SPELLSTRIKE/PLAYTEST.md").read().decode()
         for name in ("SPELLSTRIKE/spellstrike", "SPELLSTRIKE/spellstrike_ds", "SPELLSTRIKE/base/pak0.gpk",
                      "SPELLSTRIKE/base/default.cfg", "SPELLSTRIKE/base/server.cfg",
+                     "SPELLSTRIKE/base/coop.cfg", "SPELLSTRIKE/HOSTING.md", "SPELLSTRIKE/spike_netsim",
                      "SPELLSTRIKE/PLAYTEST.md", "SPELLSTRIKE/LICENSES/README.txt", "SPELLSTRIKE/LICENSES/sdl3.txt",
                      "SPELLSTRIKE/LICENSES/enet.txt", "SPELLSTRIKE/LICENSES/fonts/Mono-OFL.txt"):
             self.assertIn(name, members)
@@ -120,6 +121,7 @@ class PackageTest(unittest.TestCase):
             names = set(z.namelist())
         self.assertIn("SPELLSTRIKE/SPELLSTRIKE.exe", names)
         self.assertIn("SPELLSTRIKE/spellstrike_ds.exe", names)
+        self.assertIn("SPELLSTRIKE/spike_netsim.exe", names)
         self.assertIn("SPELLSTRIKE/base/pak0.gpk", names)
         self.assertTrue((self.out / (archive.name + ".sha256")).is_file())
 

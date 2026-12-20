@@ -55,6 +55,7 @@ const char* player_action_name(u8 action) {
         case PlayerAction::Drop: return "drop";
         case PlayerAction::Buy: return "buy";
         case PlayerAction::Sell: return "sell";
+        case PlayerAction::JoinTeam: return "jointeam";
         case PlayerAction::Ready: return "ready";
         case PlayerAction::Unready: return "unready";
         case PlayerAction::Archetype: return "archetype";

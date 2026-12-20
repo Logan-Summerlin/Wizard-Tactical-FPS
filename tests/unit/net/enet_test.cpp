@@ -15,6 +15,7 @@
 #include "engine/net/connection.h"
 #include "engine/net/enet_transport.h"
 #include "engine/net/fake_net.h"
+#include "engine/net/gns_transport.h"
 #include "net_test_util.h"
 
 using namespace grim;
@@ -30,6 +31,14 @@ EnetTransportConfig test_config() {
     c.ping_interval_ms = 100;
     c.shutdown_linger_ms = 0;
     return c;
+}
+
+// The constructor argument of a UDP transport bound to localhost: ENet's test settings, or the
+// bind address of a GnsTransport.
+template <typename T>
+auto udp_config() {
+    if constexpr (std::is_same_v<T, EnetTransport>) return test_config();
+    else return NetAddress::localhost(0);
 }
 
 struct Node {
@@ -64,9 +73,10 @@ bool pump_until(const std::vector<Node*>& nodes, const std::function<bool()>& do
 
 }  // namespace
 
-TEST_CASE("enet: server and three clients exchange reliable and unreliable messages") {
+TEST_CASE_TEMPLATE("UDP: three clients exchange reliable and unreliable messages", T, EnetTransport, GnsTransport) {
     QuietLog quiet;
-    EnetTransport server(test_config());
+    auto config = [] { return udp_config<T>(); };
+    T server(config());
     REQUIRE(server.listen(0, 8).ok());
     const NetAddress local = server.local_address();
     REQUIRE(local.is_ipv4());
@@ -74,13 +84,13 @@ TEST_CASE("enet: server and three clients exchange reliable and unreliable messa
     CHECK(local.ipv4 == 0x7F000001u);
 
     constexpr int kClients = 3;
-    std::vector<std::unique_ptr<EnetTransport>> clients;
+    std::vector<std::unique_ptr<T>> clients;
     std::vector<std::unique_ptr<Node>> client_nodes;
     std::vector<PeerId> to_server(kClients);
     Node server_node(server);
     std::vector<Node*> all{&server_node};
     for (int i = 0; i < kClients; ++i) {
-        clients.push_back(std::make_unique<EnetTransport>(test_config()));
+        clients.push_back(std::make_unique<T>(config()));
         REQUIRE(clients.back()->connect(NetAddress::localhost(local.port), &to_server[static_cast<size_t>(i)]).ok());
         client_nodes.push_back(std::make_unique<Node>(*clients.back()));
         all.push_back(client_nodes.back().get());
@@ -123,7 +133,7 @@ TEST_CASE("enet: server and three clients exchange reliable and unreliable messa
     constexpr int kMessages = 50;
     for (int n = 0; n < kMessages; ++n) {
         for (int i = 0; i < kClients; ++i) {
-            EnetTransport& c = *clients[static_cast<size_t>(i)];
+            T& c = *clients[static_cast<size_t>(i)];
             const PeerId s = to_server[static_cast<size_t>(i)];
             REQUIRE(send_text(c, s, NetChannel::Reliable, "r" + std::to_string(i) + "-" + std::to_string(n)));
             REQUIRE(send_text(c, s, NetChannel::Unreliable, "u" + std::to_string(i) + "-" + std::to_string(n)));
@@ -193,7 +203,7 @@ TEST_CASE("enet: server and three clients exchange reliable and unreliable messa
     REQUIRE(server.peer_stats(peer_of[1], &stats));
     CHECK(stats.packets_in >= kMessages + 1);
     CHECK(stats.bytes_out > big.size());
-    CHECK(stats.mtu == kEnetDefaultMtu);
+    if (!server.encrypted()) CHECK(stats.mtu == kEnetDefaultMtu);
     NetAddress address;
     REQUIRE(server.peer_address(peer_of[1], &address));
     CHECK(address.ipv4 == 0x7F000001u);
@@ -438,12 +448,12 @@ TEST_CASE("enet: shutdown lingers so data sent just before it and the reason arr
     CHECK(c.events.back().reason == kNetDisconnectShutdown);
 }
 
-TEST_CASE("enet: a client can reconnect right after disconnecting") {
+TEST_CASE_TEMPLATE("UDP: a client can reconnect right after disconnecting", T, EnetTransport, GnsTransport) {
     QuietLog quiet;
-    EnetTransport server(test_config());
+    T server(udp_config<T>());
     REQUIRE(server.listen(0, 4).ok());
     const NetAddress address = NetAddress::localhost(server.local_address().port);
-    EnetTransport client(test_config());
+    T client(udp_config<T>());
     Node s(server), c(client);
     for (int round = 0; round < 3; ++round) {
         PeerId to_server = 0;
@@ -460,4 +470,37 @@ TEST_CASE("enet: a client can reconnect right after disconnecting") {
         if (e.type == NetEventType::Received) texts.push_back(e.text());
     }
     CHECK(texts == std::vector<std::string>{"round 0", "round 1", "round 2"});
+}
+
+TEST_CASE("gns: a full server refuses with its reason; a taken port and misuse are errors") {
+    QuietLog quiet;
+    GnsTransport server(NetAddress::localhost(0));
+    REQUIRE(server.listen(0, 1).ok());
+    CHECK_FALSE(server.listen(0, 1).ok());  // already listening
+    const NetAddress address = NetAddress::localhost(server.local_address().port);
+    GnsTransport second(NetAddress::localhost(0));
+    CHECK_FALSE(second.listen(address.port, 1).ok());  // the port is taken
+    CHECK_FALSE(second.is_active());
+
+    GnsTransport first_client, late_client;
+    PeerId to_server = 0, late = 0;
+    REQUIRE(first_client.connect(address, &to_server).ok());
+    CHECK_FALSE(first_client.connect(address).ok());  // one server per client transport
+    Node s(server), a(first_client), b(late_client);
+    REQUIRE(pump_until({&s, &a}, [&] { return a.count(NetEventType::Connected) == 1; }, 3.0));
+    REQUIRE(late_client.connect(address, &late).ok());
+    REQUIRE(pump_until({&s, &a, &b}, [&] { return b.count(NetEventType::Disconnected) == 1; }, 3.0));
+    CHECK(b.count(NetEventType::Connected) == 0);
+    CHECK(b.events.back().reason == kNetDisconnectServerFull);
+    CHECK_FALSE(late_client.is_active());
+    CHECK(server.peers(nullptr, 0) == 1);
+    CHECK(s.count(NetEventType::Connected) == 1);
+
+    // The refused client can try again once there is room.
+    first_client.disconnect(to_server, kNetDisconnectClosed);
+    REQUIRE(pump_until({&s, &a}, [&] { return s.count(NetEventType::Disconnected) == 1; }, 3.0));
+    REQUIRE(late_client.connect(address, &late).ok());
+    REQUIRE(pump_until({&s, &b}, [&] { return b.count(NetEventType::Connected) == 1; }, 3.0));
+    CHECK_FALSE(late_client.send(late + 1, NetChannel::Reliable, "x", 1));  // unknown peer
+    CHECK(late_client.send(late, NetChannel::Reliable, "x", 1));
 }

@@ -845,6 +845,7 @@
     },
     "third_party_headers_why": "Third-party libraries come from vcpkg (ADR-0015) and are not in the tree, so the owner of an included header cannot be found from target include directories: every include path a first-party file may use is mapped to the tp_* / grim_sdl3 target that provides it (third_party/CMakeLists.txt).",
     "third_party_headers": {
+      "tp_gns": ["steam/*"],
       "grim_sdl3": [
         "SDL3/*"
       ],

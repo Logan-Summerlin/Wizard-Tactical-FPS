@@ -111,6 +111,19 @@ TEST_CASE("bot team: a human Warden counts as a holder of the site nearest to th
     CHECK(((s1 == 'B' && s2 == 'M') || (s1 == 'M' && s2 == 'B')));
 }
 
+TEST_CASE("bot team: two human Wardens cover both sites") {
+    BotSim sim;
+    sim.add("c", kTeamCovenant);
+    const auto a = sim.w->add_player("friend1", kTeamWardens, false);
+    const auto b = sim.w->add_player("friend2", kTeamWardens, false);
+    const auto bot = static_cast<u32>(sim.add("rotator", kTeamWardens));
+    REQUIRE(sim.until(MatchPhase::FreezeTime, 64 * 10));
+    stest::place(*sim.w, static_cast<u32>(a), btest::kNexusA + Vec3(0, 0, 40));
+    stest::place(*sim.w, static_cast<u32>(b), btest::kNexusB + Vec3(0, 0, 40));
+    sim.step();
+    CHECK(sim.director.plan(kTeamWardens).hold_site[bot] == 'M');
+}
+
 TEST_CASE("bot team: enemies between the sites make the Wardens rotate to the nearer one only") {
     // Regression: an enemy within the rotate radius of both sites counted for both, and the
     // rotation flipped between them at every update.

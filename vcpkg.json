@@ -6,6 +6,7 @@
   "builtin-baseline": "4c3c271350022492292f2353fab73a8d3b00ed31",
   "dependencies": [
     "enet",
+    "gamenetworkingsockets",
     "lz4",
     "recastnavigation",
     "stb",

@@ -601,6 +601,14 @@ void hook_player_action(GameWorld& w, EntityHandle h, PlayerAction action, u16 a
     switch (action) {
         case PlayerAction::Buy: sunder_buy(w, static_cast<u32>(slot), arg); break;
         case PlayerAction::Sell: sunder_sell(w, static_cast<u32>(slot), arg); break;
+        case PlayerAction::JoinTeam:
+            if ((w.sunder().phase == MatchPhase::Warmup || (!p->alive && !p->deaths && !p->death_tick)) &&
+                (arg == kTeamCovenant || arg == kTeamWardens)) {
+                w.set_player_team(static_cast<u32>(slot), static_cast<u8>(arg));
+                p->mode_flags = 0;
+                w.respawn_player(static_cast<u32>(slot));
+            }
+            break;
         case PlayerAction::Ready: p->mode_flags |= kModeReady; break;
         case PlayerAction::Unready: p->mode_flags = static_cast<u16>(p->mode_flags & ~kModeReady); break;
         default: break;

@@ -88,6 +88,8 @@ public:
 };
 
 struct NetClientConfig {
+    grim::FixedString<64> password;
+    grim::FixedString<32> build_id = GAME_BUILD_ID;
     grim::FixedString<32> name = "player";
     const grim::NetClock* clock = nullptr;  // nullptr = real clock (time_seconds)
     MapProvider* maps = nullptr;            // nullptr = VfsMapProvider
@@ -235,6 +237,7 @@ public:
     void update(f64 now, CmdSource* input);
     // Sends a player command line to the server ("buy fog_scroll"; kClcCommand,
     // reliable). False when not in the game or the line is invalid.
+    bool send_rcon(std::string_view secret, std::string_view line);
     bool send_command(std::string_view line);
 
     // -- State --------------------------------------------------------------------------------------
@@ -242,6 +245,7 @@ public:
     bool active() const { return state_ == NetClientState::Active; }
     u32 disconnect_reason() const { return disconnect_reason_; }
     const char* disconnect_text() const { return disconnect_text_.c_str(); }
+    const char* server_name() const { return server_name_.c_str(); }
     u64 unexpected_disconnects() const { return unexpected_disconnects_; }
     const NetGamestateInfo& gamestate() const { return gamestate_; }
     const ConfigStrings& config_strings() const { return cs_; }
@@ -320,6 +324,7 @@ private:
     NetClientState state_ = NetClientState::Disconnected;
     u32 disconnect_reason_ = 0;
     grim::FixedString<128> disconnect_text_;
+    grim::FixedString<256> server_name_;
     u64 unexpected_disconnects_ = 0;
 
     // Gamestate.

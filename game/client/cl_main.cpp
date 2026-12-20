@@ -10,6 +10,7 @@
 #include "engine/core/string_util.h"
 #include "engine/core/time.h"
 #include "engine/net/enet_transport.h"
+#include "engine/net/gns_transport.h"
 #include "engine/net/loopback_transport.h"
 #include "engine/render/fx.h"
 #include "engine/render/lights.h"
@@ -33,6 +34,8 @@ namespace {
 // Listen server ticks run per client frame at most (0.125 s of world time).
 constexpr u32 kMaxServerTicksPerFrame = 8;
 
+grim::Cvar password("password", "", grim::CVAR_SECRET, "Server password");
+grim::Cvar last_server("ui_last_server", "", grim::CVAR_ARCHIVE, "Last remote server");
 grim::Cvar cl_name("name", "player", grim::CVAR_ARCHIVE | grim::CVAR_USERINFO, "Player name");
 
 constexpr u32 kSyncPumpRounds = 64;  // loopback handshake rounds of a synchronous `map`
@@ -65,9 +68,9 @@ struct ClientState {
     grim::LoopbackTransport* cl_loop = nullptr;
     NetServer* server = nullptr;
     ListenHook hook;
-    bool listen = false;                  // the listen server is running (sv_* hosts the world)
-    grim::EnetTransport* enet = nullptr;  // remote connection
-    grim::FixedString<64> last_server;    // `reconnect`
+    bool listen = false;                // the listen server is running (sv_* hosts the world)
+    grim::Transport* remote = nullptr;  // remote connection
+    grim::FixedString<16> join_side;
     grim::FixedTimestep server_step;
     // Spectating (dead in Sunder): the followed teammate's entity and the attack button last frame.
     u32 spectated = 0;
@@ -195,12 +198,15 @@ void disconnect_all(const char* reason) {
     if (s.net && s.net->state() != NetClientState::Disconnected) s.net->disconnect(reason);
     if (s.server && s.listen) s.server->poll_idle();  // deliver the disconnect
     stop_listen_server();
-    if (s.enet) {
-        if (s.net) s.net->release_transport();  // it would keep polling the deleted transport
-        s.enet->flush();
-        s.enet->shutdown();
-        grim::mem_delete(s.enet);
-        s.enet = nullptr;
+    if (s.remote) {
+        if (s.net) {
+            s.net->release_transport();       // it would keep polling the deleted transport
+            s.net->set_config(net_config());  // the local config again: it holds no server password
+        }
+        s.remote->flush();
+        s.remote->shutdown();
+        grim::mem_delete(s.remote);
+        s.remote = nullptr;
         // Back to local play: the listen server's sv_cheats decides again.
         grim::cvar_set_replicated_locked(false);
         grim::cvar_set_cheats_allowed(sv_cheats.b());
@@ -243,7 +249,7 @@ void on_server_map_loaded() {
 bool start_listen_server() {
     ClientState& s = cs();
     if (s.listen) return true;
-    if (s.enet || (s.net && s.net->state() != NetClientState::Disconnected)) disconnect_all("starting a local game");
+    if (s.remote || (s.net && s.net->state() != NetClientState::Disconnected)) disconnect_all("starting a local game");
     if (!s.sv_loop->is_active()) {
         if (grim::Status st = s.sv_loop->listen(0, kMaxPlayers); !st) {
             grim::log_error("client: listen server: %s", st.error().message);
@@ -271,48 +277,57 @@ bool start_listen_server() {
 
 // ---- Commands ------------------------------------------------------------------------------------------------------
 
-void cmd_connect(const grim::CmdArgs& args) {
+void connect_remote(std::string_view host, std::string_view secret, const char* side) {
     ClientState& s = cs();
-    if (args.argc() < 2) {
-        grim::log_info("usage: connect <host[:port]>   (default port %u)", grim::kNetDefaultPort);
-        return;
-    }
     grim::NetAddress address;
-    if (!grim::NetAddress::parse(args.argv(1), &address)) {
-        grim::log_error("connect: cannot resolve '%s'", args.argv(1));
+    auto fail = [](const char* reason) {
+        grim::log_error("connect: %s", reason);
+        menu_network(reason, false);
+    };
+    if (const char* error = cl_resolve_server(host, address)) {
+        fail(error);
         return;
     }
     demo_stop();
     disconnect_all("connecting elsewhere");
-    s.enet = grim::mem_new<grim::EnetTransport>(grim::MemTag::Network);
-    if (grim::Status st = s.net->connect(*s.enet, address); !st) {
-        grim::log_error("connect: %s", st.error().message);
-        grim::mem_delete(s.enet);
-        s.enet = nullptr;
+    s.remote = grim::create_udp_transport();
+    auto config = net_config();
+    config.password.assign(secret);
+    s.net->set_config(config);
+    if (auto st = s.net->connect(*s.remote, address); !st) {
+        fail(st.error().message);
+        disconnect_all("failed");
         return;
     }
-    // Connected to a remote server: replicated cvars (sv_cheats, the move vars) are the server's,
-    // and cheats are off until its rules say otherwise.
     grim::cvar_set_replicated_locked(true);
     grim::cvar_set_cheats_allowed(false);
     freecam_revoke_cheats();
-    s.last_server.assign(args.argv(1));
-    grim::log_info("connecting to %s ...", args.argv(1));
+    s.join_side.assign(side);
+    grim::FixedString<128> saved(host);
+    grim::log_info("connecting to %s ...", saved.c_str());
+    if (menu_is_open()) menu_network("Connecting to", true);
+}
+
+void cmd_connect(const grim::CmdArgs& args) {
+    if (args.argc() < 2 || args.argc() > 3) {
+        grim::log_info("usage: connect <host[:port]> [password]");
+        return;
+    }
+    // A password on the command sets the cvar (never archived, never printed), so `reconnect` and the
+    // Join screen use it too.
+    if (args.argc() == 3) password.set(args.argv(2));
+    connect_remote(args.argv(1), password.view(), "");
 }
 
 void cmd_reconnect(const grim::CmdArgs&) {
-    ClientState& s = cs();
-    if (s.last_server.empty()) {
-        if (s.listen && sv_world()) {
-            grim::cbuf_insert_text("map_restart\n");
-        } else {
-            grim::log_info("reconnect: no server to reconnect to");
-        }
-        return;
-    }
-    char text[96];
-    grim::str_format(text, sizeof(text), "connect %s\n", s.last_server.c_str());
-    grim::cbuf_insert_text(text);
+    if (cs().listen && sv_world()) grim::cbuf_insert_text("map_restart\n");
+    else if (!last_server.view().empty()) connect_remote(last_server.view(), password.view(), "");
+    else grim::log_info("reconnect: no server to reconnect to");
+}
+
+void cmd_rcon(const grim::CmdArgs& args) {
+    if (!cs().remote || !cs().net->send_rcon(grim::cvar_find("rcon_password")->view(), args.args_from(1)))
+        grim::log_warn("rcon: use an encrypted connection, set rcon_password and supply a command");
 }
 
 void cmd_disconnect(const grim::CmdArgs&) {
@@ -456,7 +471,8 @@ bool cl_init(const ClientConfig& config) {
     s.sv_loop = grim::mem_new<grim::LoopbackTransport>(grim::MemTag::Network, *s.hub);
     s.cl_loop = grim::mem_new<grim::LoopbackTransport>(grim::MemTag::Network, *s.hub);
     s.server = grim::mem_new<NetServer>(grim::MemTag::Network);
-    static grim::ConCommand connect_cmd("connect", cmd_connect, "Joins a server: connect <host[:port]>");
+    static grim::ConCommand rcon_cmd("rcon", cmd_rcon, "Remote server command");
+    static grim::ConCommand connect_cmd("connect", cmd_connect, "Joins a server: connect <host[:port]> [password]");
     static grim::ConCommand disconnect_cmd("disconnect", cmd_disconnect, "Leaves the game (stops the local server)");
     static grim::ConCommand reconnect_cmd("reconnect", cmd_reconnect, "Reconnects to the last server");
     static grim::ConCommand listen_cmd("listen", cmd_listen, "Starts the listen server (map does this on its own)");
@@ -519,7 +535,7 @@ void cl_update(f64 dt) {
     if (!s.initialized) return;
     s.frame_dt = static_cast<f32>(dt > 0.25 ? 0.25 : (dt > 0.0 ? dt : 0.0));
     // A frozen render clock (render tests) or an open menu in a local game stops the world.
-    const bool paused = grim::render_time_frozen(nullptr) || (menu_is_open() && !s.enet);
+    const bool paused = grim::render_time_frozen(nullptr) || (menu_is_open() && !s.remote);
     // The world resumes: the client's clock ran on meanwhile, so it re-syncs from the next snapshot.
     if (s.paused && !paused && s.listen) s.net->resync_clock();
     s.paused = paused;
@@ -527,7 +543,7 @@ void cl_update(f64 dt) {
 
     // A demo replaces the game (Quake: playdemo disconnects).
     if (demo_active()) {
-        if (s.listen || (s.net && s.net->state() != NetClientState::Disconnected) || s.enet) {
+        if (s.listen || (s.net && s.net->state() != NetClientState::Disconnected) || s.remote) {
             disconnect_all("playing a demo");
             ++s.demo_generation;
         }
@@ -537,12 +553,12 @@ void cl_update(f64 dt) {
         return;
     }
     // The listen server comes back when a demo ends or after `disconnect` (idle until `map`).
-    if (!s.listen && !s.enet) start_listen_server();
+    if (!s.listen && !s.remote) start_listen_server();
 
     // Cheats on a remote server follow the server's rules (a listen server's sv_cheats sets them itself).
     // Without them, whatever a cheat turned on goes off at once (it could have been enabled in the
     // same command buffer as a local sv_cheats change, before the server's rules arrived).
-    if (s.enet && s.net->active()) {
+    if (s.remote && s.net->active()) {
         const bool allowed = s.net->rules().cheats != 0;
         grim::cvar_set_cheats_allowed(allowed);
         if (!allowed) freecam_revoke_cheats();
@@ -566,12 +582,48 @@ void cl_update(f64 dt) {
         s.server->poll_idle();
     }
     s.net->update(now_seconds(), paused ? nullptr : &s.input);
+    if (s.remote) {
+        if (s.net->state() == NetClientState::Disconnected) {
+            grim::FixedString<160> reason(s.net->disconnect_text());
+            disconnect_all("disconnected");
+            menu_network(reason.view(), false);
+        } else if (s.net->active()) {
+            if (!s.join_side.empty()) {
+                grim::FixedString<32> line("jointeam ");
+                line.append(s.join_side.view());
+                s.net->send_command(line.view());
+                s.join_side.clear();
+            }
+        } else if (menu_screen() == MenuScreen::Online && s.net->state() != NetClientState::Connecting)
+            menu_network("Loading map...", true);
+    }
     if (s.net->has_server_player()) s.input.apply_forced_angles(s.net->server_player());
     sync_map_binding();
-    menu_frame(cl_has_world());
+    menu_frame(cl_has_world() && (!s.remote || s.net->active()));
     if (!cl_has_world()) music_update(nullptr);
 }
 
+const char* cl_remote_name() { return cs().net ? cs().net->server_name() : ""; }
+bool cl_remote() { return cs().remote != nullptr; }
+const char* cl_resolve_server(std::string_view host, grim::NetAddress& address) {
+    if (host.empty() || host.size() > 127 ||
+        host.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:-_") !=
+            std::string_view::npos) {
+        return "Invalid server address";
+    }
+    if (!grim::NetAddress::parse(host, &address)) {
+        grim::log_info("resolving %.*s...", static_cast<int>(host.size()), host.data());
+        auto result = grim::EnetTransport::resolve(host);
+        if (!result) {
+            return "Cannot resolve server address";
+        }
+        address = result.value();
+    }
+    last_server.set(grim::FixedString<128>(host).view());
+    return nullptr;
+}
+
+void cl_join(std::string_view address, const char* side) { connect_remote(address, password.view(), side); }
 bool cl_has_world() { return grim::world_loaded() && cs().bound_map != nullptr; }
 
 void cl_draw(i32 width, i32 height, f64 smoothed_ms) {

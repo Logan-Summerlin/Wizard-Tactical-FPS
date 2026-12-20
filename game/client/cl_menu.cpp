@@ -7,6 +7,7 @@
 #include "engine/core/cvar.h"
 #include "engine/core/log.h"
 #include "engine/core/string_util.h"
+#include "engine/platform/platform.h"
 #include "game/client/cl_binds.h"
 #include "game/client/cl_input.h"
 #include "game/client/cl_local.h"
@@ -25,13 +26,13 @@ grim::Cvar ui_offline_rounds("ui_offline_rounds", "16", grim::CVAR_ARCHIVE,
 // Frames the "Loading" line waits for the map before the menu gives up on it.
 constexpr u32 kLoadingFrames = 30;
 
-constexpr const char* kScreenNames[] = {"",      "main", "offline",   "pause", "settings", "video",   "audio",
-                                        "mouse", "keys", "crosshair", "help",  "credits",  "matchend"};
+constexpr const char* kScreenNames[] = {"",      "main",  "offline", "online",    "pause", "settings", "video",
+                                        "audio", "mouse", "keys",    "crosshair", "help",  "credits",  "matchend"};
 static_assert(sizeof(kScreenNames) / sizeof(kScreenNames[0]) == static_cast<usize>(MenuScreen::Count),
               "one name per screen");
 
 // Row ids of the screens built here.
-enum MainRow : u8 { kMainPlay, kMainSettings, kMainHelp, kMainCredits, kMainQuit };
+enum MainRow : u8 { kMainPlay, kMainOnline, kMainSettings, kMainHelp, kMainCredits, kMainQuit };
 enum PauseRow : u8 { kPauseResume, kPauseSettings, kPauseHelp, kPauseLeave };
 enum OfflineRow : u8 {
     kOfflineSide,
@@ -46,6 +47,11 @@ enum MatchEndRow : u8 { kMatchEndMenu };
 constexpr u8 kBack = 255;  // "Back" on every sub-screen
 
 struct MenuState {
+    grim::FixedString<128> address, edit;
+    grim::FixedString<160> notice;
+    bool editing = false, pending = false;
+    i32 side = 0;
+
     MenuConfig config;
     MenuScreen screen = MenuScreen::None;
     u32 cursor = 0;
@@ -100,17 +106,63 @@ MenuScreen parent_screen(MenuScreen screen) {
 
 void main_rows(MenuRows* out) {
     out->add(MenuRowKind::Button, kMainPlay, "Play Offline");
+    out->add(MenuRowKind::Button, kMainOnline, "Play Online");
     out->add(MenuRowKind::Button, kMainSettings, "Settings");
     out->add(MenuRowKind::Button, kMainHelp, "Controls");
     out->add(MenuRowKind::Button, kMainCredits, "Credits");
     out->add(MenuRowKind::Button, kMainQuit, "Quit");
 }
 
+// The Side choices of the offline and the online screen: values of mp_humanteam and jointeam.
+constexpr const char* kSides[] = {"auto", "covenant", "wardens"};
+void online_rows(MenuRows* out) {
+    auto& s = ms();
+    if (s.pending) {
+        out->add(MenuRowKind::Text, 0, s.notice.view());
+        out->add(MenuRowKind::Text, 0, cvar_text("ui_last_server"));
+        out->add(MenuRowKind::Button, 6, "Cancel");
+        return;
+    }
+    constexpr const char* kLabels[] = {"Name", "Server address", "Password"};
+    for (u8 i = 0; i < 3; ++i) {
+        auto& row = out->add(MenuRowKind::Edit, i, kLabels[i]);
+        bool active = s.editing && i == s.cursor;
+        auto value = active   ? s.edit.view()
+                     : i == 0 ? cvar_text("name")
+                     : i == 1 ? s.address.view()
+                              : cvar_text("password");
+        if (value.size() > 30) value.remove_prefix(value.size() - 30);
+        if (i == 2) {
+            for (usize j = 0; j < value.size(); ++j) row.value.append_char('*');
+        } else row.value.assign(value);
+        if (active) row.value.append_char('_');
+    }
+    out->add(MenuRowKind::Value, 3, "Side").value.assign(kSides[s.side]);
+    out->add(MenuRowKind::Button, 4, "Connect");
+    auto last = cvar_text("ui_last_server");
+    if (!last.empty()) {
+        auto& row = out->add(MenuRowKind::Button, 5, "Rejoin ");
+        row.label.append(last);
+    }
+    out->add(MenuRowKind::Button, kBack, "Back");
+    for (auto msg = s.notice.view(); !msg.empty();) {
+        auto n = msg.size() > 48 ? 48 : msg.size();
+        out->add(MenuRowKind::Text, 0, msg.substr(0, n));
+        msg.remove_prefix(n);
+    }
+}
+
+void stop_edit() {
+    if (ms().editing) grim::text_input_stop();
+    ms().editing = false;
+    ms().edit.clear();
+}
 void pause_rows(MenuRows* out) {
     out->add(MenuRowKind::Button, kPauseResume, "Resume");
     out->add(MenuRowKind::Button, kPauseSettings, "Settings");
     out->add(MenuRowKind::Button, kPauseHelp, "Controls");
-    out->add(MenuRowKind::Button, kPauseLeave, "Leave match");
+    out->add(MenuRowKind::Button, kPauseLeave, cl_remote() ? "Disconnect" : "Leave match");
+    if (cl_remote()) out->add(MenuRowKind::Text, 0, cl_remote_name());
 }
 
 const char* side_label(std::string_view team) {
@@ -181,6 +233,8 @@ void credits_rows(MenuRows* out) {
 // ---- Actions ---------------------------------------------------------------------------------------
 
 void go(MenuScreen screen) {
+    stop_edit();
+    if (screen == MenuScreen::Online && ms().address.empty()) ms().address.assign(cvar_text("ui_last_server"));
     MenuState& s = ms();
     // Leaving the settings saves them (config.cfg), so a crash later loses nothing.
     if (s.screen == MenuScreen::Settings && screen == parent_screen(MenuScreen::Settings)) {
@@ -228,7 +282,6 @@ void leave_match() {
 
 void adjust_offline(u8 id, i32 direction) {
     if (id == kOfflineSide) {
-        constexpr const char* kSides[] = {"auto", "covenant", "wardens"};
         const std::string_view now = cvar_text("mp_humanteam");
         i32 i = grim::str_iequal(now, "covenant") ? 1 : (grim::str_iequal(now, "wardens") ? 2 : 0);
         i = (i + 3 + direction) % 3;
@@ -261,10 +314,22 @@ void activate_row(const MenuRow& row) {
     switch (s.screen) {
         case MenuScreen::Main:
             if (row.id == kMainPlay) go(MenuScreen::PlayOffline);
+            if (row.id == kMainOnline) go(MenuScreen::Online);
             if (row.id == kMainSettings) go(MenuScreen::Settings);
             if (row.id == kMainHelp) go(MenuScreen::Help);
             if (row.id == kMainCredits) go(MenuScreen::Credits);
             if (row.id == kMainQuit) grim::cbuf_add_text("quit\n");
+            break;
+        case MenuScreen::Online:
+            if (row.kind == MenuRowKind::Edit) {
+                s.edit.assign(row.id == 0 ? cvar_text("name") : row.id == 1 ? s.address.view() : cvar_text("password"));
+                s.editing = true;
+                grim::text_input_start();
+            } else if (row.id == 3) menu_adjust(1);
+            else if (row.id == 6) {
+                grim::cbuf_add_text("disconnect\n");
+                menu_network("", false);
+            } else cl_join(row.id == 5 ? cvar_text("ui_last_server") : s.address.view(), kSides[s.side]);
             break;
         case MenuScreen::Pause:
             if (row.id == kPauseResume) menu_close();
@@ -387,7 +452,7 @@ void cmd_menu_open(const grim::CmdArgs& args) {
     MenuScreen screen = MenuScreen::None;
     if (args.argc() != 2 || !menu_screen_from_name(args.argv(1), &screen)) {
         grim::log_info(
-            "usage: menu_open <main|offline|pause|settings|video|audio|mouse|keys|crosshair|help|"
+            "usage: menu_open <main|offline|online|pause|settings|video|audio|mouse|keys|crosshair|help|"
             "credits|matchend|none>");
         return;
     }
@@ -451,6 +516,9 @@ void menu_open(MenuScreen screen) {
 }
 
 void menu_close() {
+    stop_edit();
+    ms().pending = false;
+    ms().notice.clear();
     MenuState& s = ms();
     s.screen = MenuScreen::None;
     s.capturing = false;
@@ -463,6 +531,22 @@ bool menu_capturing_key() { return ms().capturing; }
 u32 menu_cursor() { return ms().cursor; }
 bool menu_loading() { return ms().loading > 0; }
 
+void menu_text(std::string_view text) {
+    auto& s = ms();
+    if (!s.editing) return;
+    const usize limit = s.cursor == 0 ? 31 : s.cursor == 1 ? 127 : 59 - sizeof(GAME_BUILD_ID);
+    for (char c : text)
+        if (c >= 32 && c < 127 && s.edit.size() < limit) s.edit.append_char(c);
+}
+void menu_network(std::string_view message, bool pending) {
+    auto& s = ms();
+    if (s.screen != MenuScreen::Online && !s.interactive) return;
+    if (s.screen != MenuScreen::Online) menu_open(MenuScreen::Online);
+    s.notice.assign(message);
+    s.pending = pending;
+    s.cursor = pending ? 2 : 4;
+}
+
 bool menu_key(grim::Key key, bool down, f32 x, f32 y) {
     MenuState& s = ms();
     if (key == grim::KEY_MOUSE1) menu_mouse(x, y);
@@ -474,6 +558,20 @@ bool menu_key(grim::Key key, bool down, f32 x, f32 y) {
     }
     // Releases pass: the binds end the +commands whose press they saw.
     if (!down) return false;
+    if (s.editing) {
+        if (key == grim::KEY_ENTER || key == grim::KEY_KP_ENTER) {
+            if (s.cursor == 1) s.address.assign(s.edit.view());
+            else set_cvar(s.cursor == 0 ? "name" : "password", s.edit.view());
+            stop_edit();
+        } else if (key == grim::KEY_ESCAPE) stop_edit();
+        else if (key == grim::KEY_BACKSPACE && !s.edit.empty())
+            s.edit.assign(s.edit.view().substr(0, s.edit.size() - 1));
+        return true;
+    }
+    if (s.pending && key == grim::KEY_ESCAPE) {
+        menu_activate();
+        return true;
+    }
     // Taking a screenshot and opening the console work in menus too.
     const char* bind = binds_get(key);
     if (!s.capturing && bind && (grim::str_iequal(bind, "screenshot") || grim::str_iequal(bind, "toggleconsole"))) {
@@ -486,7 +584,7 @@ void menu_mouse(f32 x, f32 y) {
     MenuState& s = ms();
     s.mouse_x = x;
     s.mouse_y = y;
-    if (s.screen == MenuScreen::None || s.capturing) return;
+    if (s.screen == MenuScreen::None || s.editing || s.capturing) return;
     // Hovering moves the cursor, so the keyboard continues from there.
     MenuRows rows;
     menu_rows(&rows);
@@ -535,6 +633,7 @@ void menu_rows(MenuRows* out) {
     switch (s.screen) {
         case MenuScreen::Main: main_rows(out); break;
         case MenuScreen::Pause: pause_rows(out); break;
+        case MenuScreen::Online: online_rows(out); break;
         case MenuScreen::PlayOffline: offline_rows(out); break;
         case MenuScreen::Settings: settings_index_rows(out); break;
         case MenuScreen::Credits: credits_rows(out); break;
@@ -560,7 +659,8 @@ void menu_adjust(i32 direction) {
     MenuRow* row = nullptr;
     if (!cursor_row(&rows, &row) || !selectable(*row)) return;
     if (row->kind != MenuRowKind::Value && row->kind != MenuRowKind::Slider) return;
-    if (s.screen == MenuScreen::PlayOffline) {
+    if (s.screen == MenuScreen::Online) s.side = (s.side + 3 + direction) % 3;
+    else if (s.screen == MenuScreen::PlayOffline) {
         adjust_offline(row->id, direction);
     } else {
         settings_adjust(s.screen, *row, direction);

@@ -21,7 +21,7 @@ server, snapshots, prediction) and
 | `game/client_net/cl_cvars.{h,cpp}` | Client cvars (`cl_*`, `rate`) |
 | `game/client_net/cl_input.{h,cpp}` | Input generators: `RandomInput`, `RouteInput`, `ScriptedInput` |
 | `game/client_net/headless_client.{h,cpp}` | `HeadlessClient`: a `NetClient` plus an input generator, no render or audio |
-| `apps/spellstrike_ds/main.cpp` | Dedicated server: ENet on `-port` (default `sv_port` 27500), `FakeNetConditions`, `NetServer` |
+| `apps/spellstrike_ds/main.cpp` | Dedicated server: GNS or ENet on `-port` (default `sv_port` 27500), `FakeNetConditions`, `NetServer` |
 | `apps/spike_netsim/main.cpp` | Spike C harness: a server and N headless clients, report and gate |
 | `tests/unit/netproto/` | Codec tests (`grim_tests_netproto`) |
 | `tests/unit/netsim/` | In-process server + clients over loopback with simulated conditions (`grim_tests_netsim`) |
@@ -48,10 +48,12 @@ client (NetClient)                                   server (NetServer, a Server
 Everything below the game protocol (handshake, sequencing, acks, delivery
 callbacks, reliable channel, keepalive, timeouts, the `ClockSync` estimate of
 server time) is `engine/net`. Every game payload starts with a one-byte
-message id; the game protocol version is `kNetGameProtocol` (0x53500001),
+message id; the game protocol version is `kNetGameProtocol` (0x53500003),
 checked by the `NetConnection` Hello/Welcome handshake.
 
 ## 2. Connection flow and client states
+
+Hello connect data is `b=<build>&p=<password>` (63 bytes total). The password occupies the rest of the field. The server checks it before logging a build or accepting. Codes 261 and 262 mean bad password and incompatible build. Protocol 0x53500003 requires matching packaged definitions.
 
 ```text
 client                                       server
@@ -127,6 +129,8 @@ unreliable payload `kNetGamePayloadBytes` = 1190 bytes (1200 minus the
 10-byte connection header), reliable `kNetGameReliableBytes` = 256 KiB − 1.
 
 ### 4.1 `kSvcGamestate` (reliable)
+
+A length-prefixed build id (1–31 bytes) follows sim_version. Check both against the local version before loading the map.
 
 `NetGamestateInfo` (protocol, `kGameSimVersion`, gamestate id, tick rate,
 server tick, snapshot interval, the client's player slot or 0xFF, map name
@@ -263,6 +267,8 @@ The per-client frame ring (2048 entity slots, contiguous frames) and every
 scratch buffer are allocated in `start()`; the tick path does not allocate.
 
 ### 5.4 Server cvars and commands
+
+sv_password gates joining. Five failures in a rolling minute block that IP for one minute. rcon_password enables independent administration with the same limit. Reliable kClcRcon (19) carries a password and a command. kSvcPrint (4) returns one line. Strings have varint byte lengths and limits of 63 and 511 bytes. Require encryption unless sv_rcon_unsafe is explicitly enabled for development on both ends.
 
 | Cvar | Default | Range | Meaning |
 |---|---|---|---|

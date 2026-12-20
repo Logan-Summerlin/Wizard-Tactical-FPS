@@ -194,6 +194,7 @@ bool Session::remote_event(u8 op, grim_fuzz::Reader& in, NetEvent* out) {
             packet[9] = static_cast<u8>(name.size());
             std::memcpy(packet + 10, name.data(), name.size());
             n = 10u + static_cast<u32>(name.size());
+            packet[n++] = 0;
             ev.channel = NetChannel::Reliable;
             break;
         }

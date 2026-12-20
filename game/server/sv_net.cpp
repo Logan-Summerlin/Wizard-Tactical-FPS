@@ -22,6 +22,10 @@ namespace game {
 
 namespace {
 
+grim::Cvar rcon_password("rcon_password", "", grim::CVAR_SECRET, "Remote administration password (empty disables)");
+grim::Cvar sv_rcon_unsafe("sv_rcon_unsafe", "0", grim::CVAR_SERVER | grim::CVAR_DEVELOPER,
+                          "Permit plaintext rcon on development servers");
+grim::Cvar sv_password("sv_password", "", grim::CVAR_SERVER | grim::CVAR_SECRET, "Server access password");
 grim::Cvar sv_maxclients("sv_maxclients", "16", grim::CVAR_SERVER,
                          "Network clients accepted by the server (humans; bots count against sv_maxplayers)", 1.0f,
                          static_cast<f32>(kMaxPlayers));
@@ -151,6 +155,14 @@ f64 now_seconds(const grim::NetClock* clock) { return clock ? clock->now() : gri
 // ---- Server state ----------------------------------------------------------------------------------------------------
 
 struct NetServerState {
+    struct Attempts {
+        u32 ip = 0;
+        f64 failures[5]{};
+        u32 count = 0;
+        f64 blocked = 0;
+    };
+    Attempts joins[256]{}, admins[256]{};
+
     grim::Transport* transport = nullptr;
     NetServerConfig config;
     u32 max_clients = 0;
@@ -369,7 +381,8 @@ void handle_begin(NetServerState& s, SvClient& c, const u8* data, u32 size) {
         if (!p || p->bot || p->name.view() != c.name.view()) c.slot = -1;
     }
     if (c.slot < 0) {
-        if (w.player_count() >= s.max_players()) sv_bots_make_room(sv_join_team());
+        const u8 team = sv_join_team();
+        if (w.player_count() >= s.max_players()) sv_bots_make_room(team);
         if (w.player_count() >= s.max_players()) {
             drop_client(s, c, kNetGameDisconnectWorldFull, "server is full (sv_maxplayers)");
             return;
@@ -466,6 +479,14 @@ void handle_move(NetServerState& s, SvClient& c, const u8* data, u32 size) {
 }
 
 // A player command (kClcCommand: buy, sell, drop, give, ready) for the client's own player.
+void print_to(SvClient& c, std::string_view text) {
+    NetConsoleMessage msg;
+    msg.text.assign(text);
+    u8 bytes[600];
+    const u32 n = net_write_console(kSvcPrint, msg, bytes, sizeof(bytes));
+    if (n) c.conn.send_reliable(bytes, n);
+}
+
 void handle_command(NetServerState& s, SvClient& c, const u8* data, u32 size) {
     NetClientCommand cmd;
     if (!net_read_client_command(data, size, &cmd)) {
@@ -474,23 +495,127 @@ void handle_command(NetServerState& s, SvClient& c, const u8* data, u32 size) {
     }
     if (c.state != ClientState::Active || cmd.gamestate_id != c.gamestate_id || c.slot < 0 || !s.world) return;
     if (!sv_player_command(static_cast<u32>(c.slot), cmd.text.view())) {
-        grim::log_debug("net: client %u command '%s' refused", c.index, cmd.text.c_str());
+        if (cmd.text.view().starts_with("jointeam"))
+            print_to(c, "jointeam refused: choose an available side during warmup");
+        grim::log_debug("net: client %u command refused", c.index);
     }
+}
+
+bool authenticate(NetServerState::Attempts (&table)[256], u32 ip, f64 now, std::string_view expected,
+                  std::string_view supplied) {
+    auto* entry = &table[0];
+    for (auto& a : table) {
+        if (a.count && a.ip == ip) {
+            entry = &a;
+            break;
+        }
+        if (!a.count || a.failures[a.count - 1] < (entry->count ? entry->failures[entry->count - 1] : -1)) entry = &a;
+    }
+    auto& a = *entry;
+    if (a.ip != ip) a = {};
+    if (now < a.blocked) return false;
+    volatile unsigned diff = static_cast<unsigned>(expected.size() ^ supplied.size());
+    for (grim::usize i = 0; i < 63; ++i) {
+        const unsigned x = i < expected.size() ? static_cast<unsigned char>(expected[i]) : 0u;
+        const unsigned y = i < supplied.size() ? static_cast<unsigned char>(supplied[i]) : 0u;
+        diff = diff | (x ^ y);
+    }
+    if (!diff && expected.size() <= 63) return true;
+    a.ip = ip;
+    u32 n = 0;
+    for (u32 i = 0; i < a.count; ++i)
+        if (now - a.failures[i] < 60) a.failures[n++] = a.failures[i];
+    a.failures[n++] = now;
+    a.count = n;
+    if (n == 5) a.blocked = now + 60;
+    return false;
+}
+
+// Log sinks run under the logger lock. Collect only this thread's output,
+// and send after execution (a command can itself kick the caller).
+struct RconOutput {
+    grim::FixedString<512> lines[64];
+    u32 count = 0;
+};
+thread_local RconOutput* capture = nullptr;
+void collect_line(grim::LogLevel, const char* line, void*) {
+    if (!capture || capture->count >= 64) return;
+    auto& dst = capture->lines[capture->count++];
+    for (; *line; ++line)
+        if (*line >= 32 && *line < 127) dst.append_char(*line);
+}
+void handle_rcon(NetServerState& s, SvClient& c, const grim::NetMessage& m) {
+    NetConsoleMessage msg;
+    if (c.state != ClientState::Active || !net_read_console(kClcRcon, m.data, m.size, &msg)) return;
+    const auto address = c.conn.address();
+    if (!s.transport->encrypted() && !sv_rcon_unsafe.b()) {
+        print_to(c, "rcon requires encryption");
+        return;
+    }
+    if (rcon_password.view().empty() ||
+        !authenticate(s.admins, address.ipv4, s.now(), rcon_password.view(), msg.password.view())) {
+        grim::log_warn("rcon: %s denied", address.to_string().c_str());
+        print_to(c, "rcon denied");
+        return;
+    }
+    const auto line = msg.text.view();
+    const bool sensitive = grim::str_icontains(line, "password") || grim::str_icontains(line, "connect") ||
+                           grim::str_icontains(line, "rcon");
+    grim::log_info("rcon: %s %s", address.to_string().c_str(), sensitive ? "[redacted]" : msg.text.c_str());
+    RconOutput output;
+    if (!grim::log_add_sink(collect_line, nullptr)) return;
+    capture = &output;
+    grim::cmd_execute_string(line, grim::CmdSource::Console);
+    capture = nullptr;
+    grim::log_remove_sink(collect_line, nullptr);
+    for (u32 i = 0; i < output.count && c.conn.is_connected(); ++i) print_to(c, output.lines[i].view());
 }
 
 void handle_message(NetServerState& s, SvClient& c, const grim::NetMessage& m) {
     switch (m.type) {
         case grim::NetMessageType::ClientHello: {
+            const auto auth = c.conn.hello().connect_data.view();
+            const auto split = auth.find("&p=");
+            grim::FixedString<32> build;
+            if (auth.starts_with("b=") && split != std::string_view::npos && split > 2 && split <= 33)
+                build.assign(auth.substr(2, split - 2));
+            const auto password = split == std::string_view::npos ? std::string_view{} : auth.substr(split + 3);
+            if (!sv_password.view().empty() &&
+                !authenticate(s.joins, c.conn.address().ipv4, s.now(), sv_password.view(), password)) {
+                grim::log_warn("net: %s bad password", c.conn.address().to_string().c_str());
+                c.conn.reject(kNetGameDisconnectBadPassword, "wrong password");
+                ++s.stats.rejects;
+                free_client(s, c);
+                return;
+            }
+            if (build.view() != GAME_BUILD_ID) {
+                char reason[160];
+                grim::str_format(reason, sizeof(reason), "the server runs build %s, you have %.*s", GAME_BUILD_ID,
+                                 static_cast<int>(build.size()), build.c_str());
+                grim::log_warn("net: client build %.*s", static_cast<int>(build.size()), build.c_str());
+                c.conn.reject(kNetGameDisconnectVersion, reason);
+                ++s.stats.rejects;
+                free_client(s, c);
+                return;
+            }
+
             if (connected_clients(s) >= s.max_clients) {
                 c.conn.reject(grim::kNetDisconnectServerFull, "server is full");
                 ++s.stats.rejects;
                 free_client(s, c);
                 return;
             }
+            u32 replaceable = 0;
+            if (s.world && sv_bots_auto())
+                for (u32 i = 0; i < kMaxPlayers; ++i) {
+                    const auto* player = s.world->player(i);
+                    if (player && player->bot) ++replaceable;
+                }
             // Room in the world: its players plus connected clients still
             // without one, plus this client.
             if (s.world && s.world->loaded() &&
-                s.world->player_count() + (connected_clients(s) - count_in_world(s)) + 1 > s.max_players()) {
+                s.world->player_count() + (connected_clients(s) - count_in_world(s)) + 1 >
+                    s.max_players() + replaceable) {
                 c.conn.reject(grim::kNetDisconnectServerFull, "server is full (sv_maxplayers)");
                 ++s.stats.rejects;
                 free_client(s, c);
@@ -516,6 +641,7 @@ void handle_message(NetServerState& s, SvClient& c, const grim::NetMessage& m) {
         case grim::NetMessageType::Reliable: {
             if (m.size == 0) return;
             switch (m.data[0]) {
+                case kClcRcon: handle_rcon(s, c, m); return;
                 case kClcBegin: handle_begin(s, c, m.data, m.size); return;
                 case kClcCommand: handle_command(s, c, m.data, m.size); return;
                 default: drop_client(s, c, kNetGameDisconnectBadMessage, "unexpected reliable message"); return;

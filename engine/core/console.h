@@ -70,6 +70,7 @@ private:
     mutable std::recursive_mutex mutex_;
 };
 
+bool console_sensitive(std::string_view line);
 class ConsoleInput {
 public:
     static constexpr usize kMaxLength = 255;

@@ -63,6 +63,13 @@ target_compile_definitions(tp_doctest INTERFACE DOCTEST_CONFIG_USE_STD_HEADERS)
 # --- ENet (MIT): prototype transport for Phases 0-2 (ADR-0008) -------------
 # GRIM_FUZZ: the UBSan checks ENet's protocol.c trips are disabled for the ENet
 # port in third_party/vcpkg/triplets/x64-linux-grim-fuzz.cmake (reason there).
+find_package(GameNetworkingSockets CONFIG REQUIRED)
+add_library(tp_gns INTERFACE)
+if(TARGET GameNetworkingSockets::static)
+    target_link_libraries(tp_gns INTERFACE GameNetworkingSockets::static)
+else()
+    target_link_libraries(tp_gns INTERFACE GameNetworkingSockets::shared)
+endif()
 find_package(unofficial-enet CONFIG REQUIRED)
 add_library(tp_enet INTERFACE)
 target_link_libraries(tp_enet INTERFACE unofficial::enet::enet)

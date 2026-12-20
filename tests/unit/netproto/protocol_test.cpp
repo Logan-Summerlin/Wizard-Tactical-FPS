@@ -196,6 +196,7 @@ TEST_CASE("protocol: gamestate round trip") {
     }
     NetGamestateInfo info;
     info.sim_version = 1;
+    info.build_id = "release-123";
     info.gamestate_id = 9;
     info.server_tick = 4242;
     info.snapshot_interval = 2;
@@ -215,6 +216,7 @@ TEST_CASE("protocol: gamestate round trip") {
     ConfigStrings cs2;
     REQUIRE(net_read_gamestate(buf.data(), n, &got, &cs2, baselines2.get()));
     CHECK(got.gamestate_id == 9);
+    CHECK(got.build_id == info.build_id);
     CHECK(got.server_tick == 4242);
     CHECK(got.snapshot_interval == 2);
     CHECK(got.client_slot == 3);
@@ -542,4 +544,19 @@ TEST_CASE("protocol: fuzzing every decoder with random bytes, truncations and bi
         (void)net_read_config_strings(p, sz, nullptr, nullptr, nullptr, nullptr);
     }
     MESSAGE("fuzz: " << accepted << " mutated snapshots still decoded (bit flips in values)");
+}
+
+TEST_CASE("rcon and print are distinct, bounded console messages") {
+    for (auto id : {kClcRcon, kSvcPrint}) {
+        NetConsoleMessage msg, out;
+        msg.password = "admin";
+        msg.text = "map_restart";
+        u8 bytes[600];
+        auto n = net_write_console(id, msg, bytes, sizeof(bytes));
+        REQUIRE(n > 0);
+        CHECK_FALSE(net_read_console(id, bytes, n - 1, &out));
+        REQUIRE(net_read_console(id, bytes, n, &out));
+        CHECK(out.text == msg.text);
+        CHECK(out.password.view() == (id == kClcRcon ? "admin" : ""));
+    }
 }

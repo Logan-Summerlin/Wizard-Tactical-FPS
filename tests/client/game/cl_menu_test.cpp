@@ -80,15 +80,54 @@ TEST_CASE_FIXTURE(MenuFixture, "menu: Esc opens the main menu without a game and
     CHECK(menu_screen() == MenuScreen::Main);
 }
 
+TEST_CASE("client: numeric and resolved endpoints retain the original address only") {
+    grim::NetAddress address;
+    CHECK(cl_resolve_server("127.0.0.1:27502", address) == nullptr);
+    CHECK(address.port == 27502);
+    CHECK(cvar("ui_last_server") == "127.0.0.1:27502");
+    CHECK(cl_resolve_server("localhost:27503", address) == nullptr);
+    CHECK(address.port == 27503);
+    CHECK(cl_resolve_server("localhost:27503 secret", address) != nullptr);
+    CHECK(cvar("ui_last_server") == "localhost:27503");
+    grim::cvar_find("ui_last_server")->reset();
+}
+
+TEST_CASE_FIXTURE(MenuFixture, "menu: join address edit, accept, cancel and password masking") {
+    menu_open(MenuScreen::Online);
+    press(grim::KEY_DOWNARROW);
+    REQUIRE(row_at(1).kind == MenuRowKind::Edit);
+    press(grim::KEY_ENTER);
+    menu_text("hostx");
+    press(grim::KEY_BACKSPACE);
+    press(grim::KEY_ENTER);
+    CHECK(row_at(1).value == "host");
+    press(grim::KEY_ENTER);
+    menu_text("other");
+    menu_text(std::string(150, 'a'));
+    for (int i = 0; i < 118; ++i) press(grim::KEY_BACKSPACE);
+    CHECK(row_at(1).value == "hostother_");  // 127 bytes before backspacing
+    press(grim::KEY_ESCAPE);
+    CHECK(row_at(1).value == "host");
+    press(grim::KEY_DOWNARROW);
+    press(grim::KEY_ENTER);
+    menu_text("secret");
+    CHECK(row_at(2).value == "******_");
+    press(grim::KEY_ESCAPE);
+}
+
 TEST_CASE_FIXTURE(MenuFixture, "menu: arrows move over selectable rows, Enter opens, Esc goes back") {
     menu_open(MenuScreen::Main);
     CHECK(menu_cursor() == 0);
     CHECK(row_at(0).label == "Play Offline");
     press(grim::KEY_DOWNARROW);
+    CHECK(row_at(menu_cursor()).label == "Play Online");
+    press(grim::KEY_DOWNARROW);
     CHECK(row_at(menu_cursor()).label == "Settings");
+    press(grim::KEY_UPARROW);
     press(grim::KEY_UPARROW);
     press(grim::KEY_UPARROW);  // wraps to the last row
     CHECK(row_at(menu_cursor()).label == "Quit");
+    press(grim::KEY_DOWNARROW);
     press(grim::KEY_DOWNARROW);
     press(grim::KEY_DOWNARROW);
     press(grim::KEY_ENTER);

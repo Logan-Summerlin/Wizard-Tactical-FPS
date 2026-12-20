@@ -101,7 +101,7 @@
     { "name": "linux-profile", "configurePreset": "linux-profile", "output": { "outputOnFailure": true } },
     {
       "name": "linux-tsan", "configurePreset": "linux-tsan", "output": { "outputOnFailure": true },
-      "environment": { "TSAN_OPTIONS": "halt_on_error=1:second_deadlock_stack=1" }
+      "environment": { "TSAN_OPTIONS": "halt_on_error=1:second_deadlock_stack=1:suppressions=${sourceDir}/tools/ci/tsan.supp" }
     },
     { "name": "linux-coverage", "configurePreset": "linux-coverage", "output": { "outputOnFailure": true } },
     {

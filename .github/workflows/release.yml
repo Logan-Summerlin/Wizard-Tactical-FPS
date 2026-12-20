@@ -115,7 +115,7 @@ jobs:
           -DSPELLSTRIKE_BUILD_ID=${{ needs.version.outputs.id }}
       # Only the two shipped executables (the package jobs build no tools or tests).
       - name: Build the client and the dedicated server
-        run: cmake --build --preset linux-release -j 4 --target spellstrike spellstrike_ds
+        run: cmake --build --preset linux-release -j 4 --target spellstrike spellstrike_ds spike_netsim
       - uses: actions/download-artifact@v4
         with:
           name: release-content
@@ -145,7 +145,7 @@ jobs:
       - name: Build the client and the dedicated server
         shell: pwsh
         run: |
-          cmake --build --preset windows-release --parallel --target spellstrike spellstrike_ds 2>&1 | Tee-Object -FilePath build-msvc.log
+          cmake --build --preset windows-release --parallel --target spellstrike spellstrike_ds spike_netsim 2>&1 | Tee-Object -FilePath build-msvc.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: No MSVC warnings (compiler, resource compiler, linker)
         shell: pwsh

@@ -265,6 +265,16 @@ void raw_client_command(const u8* data, u32 size) {
 
 void raw_all(const u8* data, u32 size) {
     check(net_message_name(size ? data[0] : 0) != nullptr);
+    for (auto id : {kClcRcon, kSvcPrint}) {
+        NetConsoleMessage msg;
+        if (net_read_console(id, data, size, &msg)) {
+            u8 bytes[600];
+            const u32 length = net_write_console(id, msg, bytes, sizeof(bytes));
+            NetConsoleMessage again;
+            check(length && net_read_console(id, bytes, length, &again) && again.text == msg.text &&
+                  again.password == msg.password);
+        }
+    }
     raw_begin(data, size);
     raw_client_command(data, size);
     raw_cmd_packet(data, size);
