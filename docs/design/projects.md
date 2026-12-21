@@ -42,10 +42,18 @@ project spellstrike {
 }
 
 budget min_spec_720p {
-    map_memory_mb    48
-    lightmap_pages   8
-    entities         512
-    max_dark_percent 1
+    map_memory_mb       48
+    lightmap_pages      8
+    entities            512
+    max_dark_percent    1
+    light_floor_percent 22
+}
+
+budget test_maps {
+    base                min_spec_720p
+    light_floor_percent 12
+    maps [ "gb_box" "lab_movement" "ashford_gb" "spike_d" "ashford_keep" "test_room"
+           "rt_depth" "rt_hall" "rt_light" "rt_sky" "rt_trans" "rt_vis" ]
 }
 ```
 
@@ -62,7 +70,19 @@ budget min_spec_720p {
 | `tick_rate` | no (64) | Simulation profile (Hz) | 1..1000; a host that runs a fixed rate (the SPELLSTRIKE hosts: 64) refuses any other; a host with `ProjectHost::tick_rate = 0` (`grim_sandbox`, `modelview`) runs the manifest's rate |
 | `budget_profile` | no (`""`) | Hardware/memory budget profile ([hardware-lab.md](hardware-lab.md)); `grimc validate --project` checks maps against the `budget` block it names | `""` or an identifier; once the manifest has any `budget` block, it must name one of them |
 | `nav { ... }` | no (no navmesh) | The navigation agent grimc bakes every map's navmesh for ([nav.md](nav.md) 1): `agent_radius` (1–512), `agent_height` (1–1024), `agent_climb` (0–256, below the height), `agent_max_slope` (1–89 degrees), `cell_size`, `cell_height` (1–64), one per line | integers |
-| `budget <id> { ... }` (top level, any number) | no | A map budget profile: `map_memory_mb`, `lightmap_pages`, `entities`, `max_dark_percent` ([grimc.md](grimc.md) 5); without one grimc uses its own defaults (SPELLSTRIKE's values) | integers; ids unique |
+| `budget <id> { ... }` (top level, at most 8) | no | A map budget profile: `map_memory_mb`, `lightmap_pages`, `entities`, `max_dark_percent`, `light_floor_percent` (default 12) ([grimc.md](grimc.md) 5); without one grimc uses its own defaults (SPELLSTRIKE's MVP values). `base <id>` starts from an earlier profile's values (the block's own keys override them, wherever `base` stands); `maps [ ... ]` lists the maps (file names without directory or extension, at most 16) checked against this profile instead of the `budget_profile` one | integers 0–100 for the percentages; ids unique; `base` names a block above; a map in at most one list |
+
+**Light floor per map.** A profile's `light_floor_percent` is the share of
+full brightness below which `grimc validate` counts a luxel as dark. A
+project usually holds its shipped maps to a stricter floor than gray boxes
+and test fixtures; the manifest says which maps are which, so every tool
+and CI job that validates a map with `--project` gets the same answer
+without a per-map option. SPELLSTRIKE: 22% for the shipped maps (the
+pre-alpha's readability rule, PREALPHA_PLAN §6), 12% for the maps in
+`test_maps`. The alternatives were a grimc option chosen by the content
+build (the CI loop and a hand-run validate would disagree) and a worldspawn
+key in each map (a map could lower its own bar); `project_budget_for_map`
+is the one lookup.
 
 Parsing is strict: unknown keys (`nmae`), repeated keys, blocks or lists, and
 values out of the rules above are errors of the form

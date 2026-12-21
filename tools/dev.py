@@ -456,21 +456,22 @@ def task_validate(r: Runner, a: argparse.Namespace) -> None:
     map_rules(r, a)
 
 
-# The game's own map rules (PROJECT_PLAN 14.7, docs/design/map-rules.md) on the shipped map, when
-# the build has compiled it (tools/build_content.py, dev.py test-bots or test-replay).
-SHIPPED_MAP = "ashford_keep"
+# The game's own map rules (PROJECT_PLAN 14.7, docs/design/map-rules.md): their tests, including the
+# MVP map with the MVP limits when the build has compiled it (tools/build_content.py, dev.py
+# test-bots or test-replay).
+MVP_MAP = "ashford_keep"  # renamed ashford_mvp when the rebuilt ashford_keep arrives
 
 
 def map_rules(r: Runner, a: argparse.Namespace) -> None:
     base = build_dir(a.preset) / "base"
-    if not (base / "maps" / f"{SHIPPED_MAP}.gbsp").is_file():
-        r.run(Step(f"map rules: {SHIPPED_MAP}", [], skip_reason=f"{SHIPPED_MAP} is not compiled in {base} "
-                                                              "(tools/build_content.py)"))
+    if not (base / "maps" / f"{MVP_MAP}.gbsp").is_file():
+        r.run(Step(f"map rules: {MVP_MAP}", [], skip_reason=f"{MVP_MAP} is not compiled in {base} "
+                                                          "(tools/build_content.py)"))
         return
     if not configure_and_build(r, a.preset, a.jobs, ["grim_tests_bots"]):
         return
     tests = build_dir(a.preset) / "bin" / ("grim_tests_bots" + EXE)
-    r.run(Step(f"map rules: {SHIPPED_MAP}", [str(tests), f"-tc=map rules: {SHIPPED_MAP}*", "--no-intro"],
+    r.run(Step(f"map rules: {MVP_MAP}", [str(tests), "-tc=map rules*", "--no-intro"],
                env={"GRIM_MAP_RULES_BASE": str(base), "GRIM_MAP_RULES_REQUIRED": "1"}))
 
 

@@ -184,6 +184,24 @@ TEST_CASE("navmesh: poly_usable is false exactly for the polygons no spawn point
     CHECK_FALSE(nav.poly_usable(nav.poly_count()));  // out of range
 }
 
+TEST_CASE("navmesh: polygon bounds hold their centres and cover the room's floor") {
+    const Baked b = bake(kSpawn, false);
+    grim::NavMesh nav;
+    load(b.result.lump, nav);
+    grim::Bounds floor;
+    for (u32 i = 0; i < nav.poly_count(); ++i) {
+        const grim::Bounds pb = nav.poly_bounds(i);
+        REQUIRE_FALSE(pb.empty());
+        const Vec3 c = nav.poly_center(i);
+        CHECK((c.x >= pb.mins.x && c.x <= pb.maxs.x && c.y >= pb.mins.y && c.y <= pb.maxs.y));
+        if (nav.poly_usable(i)) floor.add_bounds(pb);
+    }
+    // The 1024-unit room less the agent's radius (16) on each side, to the voxel size.
+    CHECK(floor.size().x == doctest::Approx(1024.0f - 32.0f).epsilon(0.02));
+    CHECK(floor.size().y == doctest::Approx(1024.0f - 32.0f).epsilon(0.02));
+    CHECK(nav.poly_bounds(nav.poly_count()).empty());  // out of range
+}
+
 TEST_CASE("navmesh: brush entities of blocker classes are walls, others are passable") {
     const std::string wall = std::string(kSpawn) + R"({ "classname" "func_wall" "model" "*1" }
 )";

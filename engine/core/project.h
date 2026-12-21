@@ -23,7 +23,12 @@
 //       }
 //   }
 //   budget min_spec_720p {                 // optional: the map limits grimc validate checks
-//       map_memory_mb   48                 // also lightmap_pages, entities, max_dark_percent
+//       map_memory_mb   48                 // also lightmap_pages, entities, max_dark_percent,
+//   }                                      // light_floor_percent
+//   budget test_maps {                     // more profiles: `base` copies an earlier one's values,
+//       base                min_spec_720p  // `maps` names the maps that use this one instead of
+//       light_floor_percent 12             // the budget_profile (grimc validate --project)
+//       maps [ "gb_box" "lab_movement" ]
 //   }
 //
 // A budget_profile must name a `budget` block of the manifest when the
@@ -72,12 +77,20 @@ struct ProjectNav {
 };
 
 // A map budget profile (`budget <id>` block).
+inline constexpr u32 kMaxBudgetProfiles = 8;  // `budget` blocks per manifest
+inline constexpr u32 kMaxBudgetMaps = 16;     // names in one profile's `maps` list
+inline constexpr u32 kDefaultLightFloorPercent = 12;
 struct ProjectBudget {
-    bool defined = false;  // the manifest defines the profile named by budget_profile
+    bool defined = false;  // the manifest defines the profile
+    FixedString<32> id;
     u32 map_memory_mb = 48;
     u32 lightmap_pages = 8;
     u32 entities = 512;
     u32 max_dark_percent = 1;
+    u32 light_floor_percent = kDefaultLightFloorPercent;  // a luxel darker than this share of full brightness is dark
+    // Maps that use this profile instead of the project's budget_profile (`maps [ ... ]`).
+    FixedString<32> maps[kMaxBudgetMaps];
+    u32 map_count = 0;
 };
 
 struct ProjectManifest {
@@ -92,6 +105,9 @@ struct ProjectManifest {
     FixedString<32> budget_profile;  // "" = none; identifier
     ProjectNav nav;
     ProjectBudget budget;  // the profile named by budget_profile (defaults when not defined)
+    // The profiles that list maps (`maps [ ... ]`), in file order; a map is in at most one.
+    ProjectBudget map_budgets[kMaxBudgetProfiles];
+    u32 map_budget_count = 0;
 };
 
 // What the executable that loads a manifest supports.
@@ -103,6 +119,10 @@ struct ProjectHost {
 // Parses and validates game.gdf text. Errors (InvalidArgument, Unsupported
 // for a newer manifest version) read "<source_name>:<line>: <what>".
 Result<ProjectManifest> project_manifest_parse(std::string_view text, const char* source_name);
+
+// The budget profile map `map` (a name without directory or extension) is checked against: the
+// profile whose `maps` list names it, else the project's budget_profile.
+const ProjectBudget& project_budget_for_map(const ProjectManifest& manifest, std::string_view map);
 
 // Checks that `manifest` can run in `host`: the id matches, engine_api lies
 // in [kEngineApiMinSupported, kEngineApiVersion] and the tick rate is the

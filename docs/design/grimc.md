@@ -385,14 +385,24 @@ failing with exit status 1:
 | Map data in memory (file copy + PVS matrix) | ≤ 48 MB (PROJECT_PLAN §3.3) |
 | Lightmap pages | ≤ 8 (§3.3) |
 | Entities | ≤ 512 (§14.1) |
-| Light floor: luxels of lit, drawn, non-sky, non-liquid faces whose nominal brightness (all style layers at 1.0, luminance) is below 12% of 1.0 (byte < 15.36) | ≤ 1% (`--max-dark-percent`) |
+| Light floor: luxels of lit, drawn, non-sky, non-liquid faces whose nominal brightness (all style layers at 1.0, luminance) is below the profile's `light_floor_percent` of 1.0 (default 12%, byte < 15.36; SPELLSTRIKE's shipped maps 22%, byte < 28.16) | ≤ `max_dark_percent` (1%; `--max-dark-percent` overrides) |
 | Spawn points (the schema's `role spawn_point` classes; SPELLSTRIKE: `info_player_start/covenant/warden/deathmatch`, `info_teleport_destination`) | in an open leaf |
 | Navmesh (when the manifest has a `nav` block) | the lump loads; every spawn point is on the mesh and walks to the first one ([nav.md](nav.md) 4) |
 
 The limits come from the project (MVP M5, PROJECT_PLAN §14.7):
-`--project game.gdf` reads the manifest's budget profile (`budget <id>`
-block named by `budget_profile`; without one, the defaults in the table,
-which are SPELLSTRIKE's) and its `nav` block; `--schema entities.gdf`
+`--project game.gdf` reads the manifest's budget profile for the map and
+its `nav` block. The profile is the `budget` block whose `maps [ ... ]`
+list names the file's stem (`gb_box` for `maps/gb_box.gbsp`), else the one
+`budget_profile` names; without either, the defaults in the table
+([projects.md](projects.md) 1). Why a map list in the manifest and not a
+grimc option the content build passes: the CI job validates every compiled
+map with one command line, and a map's limits must not depend on who runs
+grimc. SPELLSTRIKE (PREALPHA_PLAN §6) checks its shipped maps at a 22%
+light floor (`min_spec_720p`) and lists its gray-box, lab, range and test
+maps (and the MVP layout) in a second profile, `test_maps`, which takes
+every value of `min_spec_720p` (`base`) but keeps the MVP's 12%; a new map
+is checked at 22% until someone lists it. The engine knows neither number's
+meaning: a profile is a set of limits a project names. `--schema entities.gdf`
 supplies the spawn classes (class roles, [entity-schema.md](entity-schema.md))
 and checks the entity lump: errors are failures, warnings are notes.
 Without a schema, spawn points are not checked. grimc names no game class.
@@ -400,7 +410,16 @@ Without a schema, spawn points are not checked. grimc names no game class.
 `grimc bridge` and `grimc convert` take the same two options to bake the
 navmesh ([nav.md](nav.md) 1).
 
-It also reports the PVS share visible from the spawn clusters. `info` prints
+The report names the profile (`budget profile: <id>`, or `(grimc
+defaults)`) and prints one stable line for tools:
+
+```text
+  light_stats: mean_luxel=62.94 min_luxel=16.00 dark_percent=0.000 light_floor=15.36
+```
+
+(luxel luminance, 128 = full brightness; the map tooling of PREALPHA_PLAN
+§4.4, `map_report.py`, checks the mean against the game's brightness band of
+§6, which grimc does not know). It also reports the PVS share visible from the spawn clusters. `info` prints
 lump sizes and counts, faces by kind, lightmap pages (static/dynamic, sizes),
 luxel statistics, leafs by contents, PVS statistics (average and worst
 visible clusters), brushes by contents and bevels, every model, the light

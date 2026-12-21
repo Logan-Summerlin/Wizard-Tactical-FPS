@@ -333,9 +333,13 @@ int cmd_validate(const fs::path& path, const ValidateOptions& opt) {
         "  budgets: map data %.2f / %.0f MB, lightmap pages %zu / %u (%u static, %u dynamic), entities %u / %u\n",
         mib(r.map_memory_bytes), mib(opt.max_map_bytes), map.lightmap_pages().size(), opt.max_lightmap_pages,
         r.static_pages, r.dynamic_pages, r.entities, opt.max_entities);
+    std::printf("  budget profile: %s\n", opt.budget_profile.empty() ? "(grimc defaults)" : opt.budget_profile.c_str());
     std::printf("  light floor: %llu of %llu luxels below %.2f (%.3f%%, limit %.2f%%); min %.1f, mean %.1f\n",
                 static_cast<unsigned long long>(r.dark_luxels), static_cast<unsigned long long>(r.floor_luxels),
                 opt.light_floor, r.dark_percent, opt.max_dark_percent, r.min_luxel, r.mean_luxel);
+    // One stable line for tools (map_report.py reads the mean; 128 = full brightness).
+    std::printf("  light_stats: mean_luxel=%.2f min_luxel=%.2f dark_percent=%.3f light_floor=%.2f\n", r.mean_luxel,
+                r.min_luxel, r.dark_percent, opt.light_floor);
     std::printf("  spawns: %u, %u in solid; PVS from spawns: %.1f%% of clusters visible (%.1f%% culled)\n", r.spawns,
                 r.spawns_in_solid, r.spawn_visible_percent, 100.0 - r.spawn_visible_percent);
     std::printf("  pvs: average %.1f of %u clusters visible (%.1f%%)\n", r.avg_visible_clusters, map.num_clusters(),

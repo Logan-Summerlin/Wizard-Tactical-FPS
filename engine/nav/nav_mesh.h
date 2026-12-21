@@ -94,6 +94,8 @@ public:
 
     // The centre of polygon `index` (0 <= index < poly_count()). For tools and tests.
     Vec3 poly_center(u32 index) const;
+    // The bounds of polygon `index`'s vertices (empty when out of range). For tools and tests.
+    Bounds poly_bounds(u32 index) const;
     // Whether queries use polygon `index`: false for the polygons the bake cut off from the spawn
     // points (roofs, the tops of walls; docs/design/nav.md 1). A point on one of those snaps to
     // the walkable floor nearby, so code that picks points from polygon centres skips them.
