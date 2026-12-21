@@ -553,12 +553,14 @@ routes of the current map, the bot brains, the demo recorder and the
 optional `ServerNetHook`. `apps/spellstrike_ds` is the headless executable:
 
 ```
-spellstrike_ds [-basedir <dir>] [-userdir <dir>] [-content <dir>] [-dev]
+spellstrike_ds [-basedir <dir>] [-game <dir>] [-userdir <dir>] [-content <dir>] [-dev]
                [-ticks N] [-fast] [-log <file>] [+exec server.cfg] [+map ashford_gb] [+<command> ...]
 ```
 
-`-content <dir>` mounts a source content directory over the base directory
-(route files during development); `-ticks N` exits after N loop iterations;
+`-game <dir>` mounts another game directory (loose files and `*.gpk` packs)
+over the base, as the client's `-game` does (freshly compiled maps for
+`map_rules`); `-content <dir>` mounts a source content directory over the
+base directory (route files during development); `-ticks N` exits after N loop iterations;
 `-fast` runs ticks back to back (demo generation); console input is read
 from stdin without blocking; `quit` or SIGINT/SIGTERM (Ctrl+C) exit. At exit
 it prints the tick count, average/max and p50/p99/p99.9 tick time and the
@@ -610,6 +612,7 @@ Movement cvars (`sv_gravity`, `sv_maxspeed`, ...) belong to pmove
 | `ent_list [filter]` | list entities |
 | `ent_fire <targetname>` | use every entity with that name (cheat, recorded) |
 | `dummies` | training dummy damage reports |
+| `map_rules [mvp]` | checks the loaded map against the game's map rules, pre-alpha or MVP limits, one log line per rule ([map-rules.md](map-rules.md) 3) |
 
 Example: generate and verify the Phase 1 bunny-hop demos:
 

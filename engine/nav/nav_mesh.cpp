@@ -289,4 +289,13 @@ Vec3 NavMesh::poly_center(u32 index) const {
     return poly.vertCount ? sum * (1.0f / static_cast<f32>(poly.vertCount)) : sum;
 }
 
+Bounds NavMesh::poly_bounds(u32 index) const {
+    Bounds b;
+    if (!loaded() || index >= poly_count()) return b;
+    const dtMeshTile* tile = static_cast<const dtNavMesh*>(mesh_)->getTile(0);
+    const dtPoly& poly = tile->polys[index];
+    for (u32 i = 0; i < poly.vertCount; ++i) b.add_point(from_dt(&tile->verts[poly.verts[i] * 3]));
+    return b;
+}
+
 }  // namespace grim

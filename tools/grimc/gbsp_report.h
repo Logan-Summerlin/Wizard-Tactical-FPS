@@ -4,8 +4,8 @@
 // checks the project's budget profile (`--project game.gdf`; without one the
 // defaults below, which are SPELLSTRIKE's min_spec_720p): map data, lightmap
 // pages, entities, and the light floor (luxels of drawn, lit, non-sky,
-// non-liquid faces at nominal style brightness below 12% of 1.0, i.e. byte <
-// 15.36). With a schema (--schema), the entities must pass the entity schema
+// non-liquid faces at nominal style brightness below the profile's
+// light_floor_percent of 1.0; 12%, byte < 15.36, by default). With a schema (--schema), the entities must pass the entity schema
 // (entity_check.h; errors are hard failures, warnings notes) and every point
 // of a `role spawn_point` class must stand in an open (non-solid) leaf. When
 // the manifest has a `nav` block, the map must carry a navmesh that loads,
@@ -16,6 +16,8 @@
 #include <string>
 #include <vector>
 
+#include "engine/core/project.h"
+#include "engine/formats/gbsp.h"
 #include "tools/grimc/grimc_common.h"
 
 namespace grim {
@@ -28,7 +30,9 @@ struct ValidateOptions {
     u64 max_map_bytes = 48ull * 1024 * 1024;
     u32 max_lightmap_pages = 8;
     u32 max_entities = 512;
-    double light_floor = 0.12 * 128.0;       // lightmap byte value
+    // Lightmap byte value: the engine's default light floor (12%) unless the budget profile sets one.
+    double light_floor = grim::kDefaultLightFloorPercent / 100.0 * static_cast<double>(grim::gbsp::kLuxelOne);
+    std::string budget_profile;              // the manifest's profile the limits come from ("" = defaults)
     double max_dark_percent = 1.0;           // hard failure above this share of dark luxels
     std::string schema_path;                 // entity schema to check the entities against ("" = skip)
     std::vector<std::string> spawn_classes;  // classes checked as spawn points (the schema's roles)

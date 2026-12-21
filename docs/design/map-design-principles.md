@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Research note and design rules, v1 (2026-12-20); proposals, not yet checked by `map_rules` |
+| **Status** | Research note and design rules, v1 (2026-12-20); v1.1 (2026-12-21): the size, timing and spawn rules follow PREALPHA_PLAN §4.2, and P2 (bunny-hop timing), P6 (envelope), P9 (long lanes) and P43 (spawn sight) are checked by `map_rules` ([map-rules.md](map-rules.md) 2); the other rules are proposals |
 | **Owners** | Level design lead; game designer (Sunder timings, spell balance) |
 | **Inputs** | [PROJECT_PLAN §14](../PROJECT_PLAN.md#14-maps-and-level-design) (metrics, layout, lighting, validation), [map-rules.md](map-rules.md) (what is measured today), [movement-metrics.md](movement-metrics.md) (ledges, gaps, bunny-hop speeds), [utilities.md](utilities.md) and [spell-list-v1.md](spell-list-v1.md) (fog, fire and weapon ranges), [content/maps/README.md](../../content/maps/README.md) (sources and compile) |
 | **Consumers** | Mappers of the five launch and post-launch maps, `map_rules` (the rules marked *checkable*), playtest leads |
@@ -43,8 +43,9 @@ player 72 tall, hull 32 wide), and CS run speeds (about 220-250 u/s) are
 close to our 240 u/s, so CS dimensions carry over nearly 1:1. Quake units
 are the same, but Quake players move at 320 u/s, so Quake distances are
 scaled by 0.75 when converted to seconds. At 240 u/s, **1 s of running =
-240 u**; bunny-hopping at the 1.15 cap averages about 270 u/s
-(movement-metrics.md table G), 13% faster.
+240 u**; bunny-hopping at the 1.15 cap of the MVP averages about 270 u/s
+(movement-metrics.md table G), 13% faster; the pre-alpha's cap of 1.20
+gives 288 u/s, the speed the map rules time a bunny-hop at.
 
 ## 2. What the community maps teach
 
@@ -183,19 +184,20 @@ delete it); count the angles a site entry must clear; keep "cubbies"
 
 Each rule has a reason (the lesson of section 2 it comes from) and a check
 on the compiled map. **Checkable** = `map_rules` could measure it from the
-navmesh, hints and BSP (a proposal; today it measures what map-rules.md §1
-lists). Speeds: run 240 u/s, bunny-hop 270 u/s.
+navmesh, hints and BSP; **checked** = it does ([map-rules.md](map-rules.md)
+2 lists what it measures). Speeds: run 240 u/s, bunny-hop 288 u/s (the
+pre-alpha's 1.20 cap).
 
 ### 3.1 Layout and timing
 
 | # | Rule | Reason | Check |
 |---|---|---|---|
 | P1 | Three lanes (A, mid, B) and 2-4 connectors; each Nexus has ≥ 3 entrances: a main from the Covenant side, one from mid, one Warden rotation. | 2.1 three lanes; 2.4 flag rooms | Count navmesh portals into each Nexus region; checkable. |
-| P2 | The §14.1 timings hold **at bunny-hop speed as well as run speed**: Covenant → Nexus ≥ 16 s at 270 u/s (≈ 18 s at 240). | 2.3: timings must be measured with our movement | Run the timing rule twice (240 and 270 u/s); checkable. |
+| P2 | The timings hold **at bunny-hop speed as well as run speed**: the Wardens still reach the contested mid choke at least 1.5 s first when both sides bunny-hop (288 u/s), gates waiting on their timers (PREALPHA_PLAN §4.2). | 2.3: timings must be measured with our movement | **Checked**: `mid_lead_bhop_s`. |
 | P3 | Exactly one *contested* mid choke per map, and no more than 4 chokes that decide a round. | 2.1 four central chokes | Count kind-2 choke hints (≤ 4, ≥ 1 in mid). |
 | P4 | The Covenant's cross-map rotation (A main to B main through their own side) is ≥ 4 s longer than the Wardens' rotation. A defender who guesses wrong must be able to recover. | 2.1 rotation times decide balance | Navmesh path A-main hint to B-main hint vs the §14.1 Warden rotation. |
 | P5 | First contact is not earlier than 10 s after the freeze ends anywhere (the earliest point where both teams' fastest paths can see each other). | 2.2 fy_ maps show how instant contact plays: fun, not tactical | Earliest mutual visibility along both spawns' route fields; partly checkable (needs a visibility pass). |
-| P6 | Playable area 3,500-5,500 u on its long axis; the 6,000 bound is a ceiling, not a target. | 2.1 league maps fit in about 4,500 u (m); 2.2 oversized maps are slow | Navmesh bounding box. |
+| P6 | Playable envelope 5,300-6,400 u on its long side and 4,400-5,600 u on its short side (PREALPHA_PLAN §4.2: the MVP map, 4,064 x 3,584 u, played at least 30% too small with our spell ranges and movement). | 2.1 league maps fit in about 4,500 u (m), but our runs and ranges are longer; 2.2 oversized maps are slow | **Checked**: `envelope_long_u`, `envelope_short_u` (navmesh bounds). |
 
 ### 3.2 Chokes and sightlines
 
@@ -203,7 +205,7 @@ lists). Speeds: run 240 u/s, bunny-hop 270 u/s.
 |---|---|---|---|
 | P7 | Main-lane chokes are 192-320 u wide; connector chokes 96-160 u; nothing that players use is between 64 and 96 except crawlspaces marked as such. | 2.7 chokes sized for utility; §14.1 ≥ 128 main | Measure navmesh width at kind-2 hints. |
 | P8 | **Fog sizing:** a Fog Scroll cloud is 288 u across (radius 144). A connector (≤ 256 u) is blocked by one cloud; a main choke (192-320 u) is blocked by one well-placed cloud; nothing a team must cross is wider than 576 u (two clouds). | 2.7 one smoke should contest a choke | Width at hints ≤ 576. |
-| P9 | Each lane has at most **one** sightline over 3,000 u and the map at most two; every sightline over 2,400 u is crossed by a cover break (a pillar, a step, a doorway) within 1,000 u of one end. | 2.5 sniper lanes with counter-routes; §14.1 max 4,000 | The sightline rule (already measures the max) extended to list all pairs over 2,400 u. |
+| P9 | Each lane has at most **one** sightline over 3,000 u and the map at most two; every sightline over 2,400 u is crossed by a cover break (a pillar, a step, a doorway) within 1,000 u of one end. | 2.5 sniper lanes with counter-routes; §14.1 max 4,000 | **Checked** in part: `longest_sightline_u` (≤ 4,000) and `long_sightline_lanes` (≤ 2 distinct lanes over 3,000 u, PREALPHA_PLAN §4.2); the cover breaks by review. |
 | P10 | Every long lane (> 1,900 u, the Lancet's 4-bolt range) has a covered **counter-route** that reaches the holder's flank, no more than 4 s longer than crossing the lane. | 2.5 counter-routes for every sniper lane | Path from the lane's near end to the sniper hint avoiding the lane's visibility. |
 | P11 | Open crossings of a long lane are ≤ 240 u wide (≤ 1 s exposed), or offer cover in the middle. | 2.5 DoD sniper lanes | Width of each lane-crossing on the navmesh. |
 | P12 | Angles to clear on a site entry: ≤ 4 positions from which a defender can shoot the entrance threshold, ≤ 2 of them unseen until the attacker is through. | 2.7 "shot from eight places" | Count hold hints (kind 0) visible from the threshold; checkable. |
@@ -287,7 +289,7 @@ lists). Speeds: run 240 u/s, bunny-hop 270 u/s.
 
 | # | Rule | Reason | Check |
 |---|---|---|---|
-| P43 | No spawn point is visible from any position the enemy can reach in the first 20 s; spawn exits turn ≥ 90 degrees away from the enemy side. | 2.5 spawn protection by geometry | Visibility from the enemy's reachable set; partly checkable. |
+| P43 | No line of sight between the two buy zones, and none from a team's spawn points to any place the other team reaches in the first 8 s of a round; gratings, windows, bars and doors a player can open count as open (PREALPHA_PLAN §4.2). Spawn exits turn ≥ 90 degrees away from the enemy side. | 2.5 spawn protection by geometry; the MVP playtest (the Wardens saw the Covenant from their spawn) | **Checked**: `spawn_sight_buy_zones`, `spawn_sight_early_reach`; the exits by review. |
 | P44 | Each spawn has ≥ 2 exits (one per side of the map), and each spawn point's route time differs by ≤ 1 s from the spawn centre's. | 2.4 two spawn exits; 2.1 fair timings | Per-spawn-point path times. |
 
 ### 3.13 Anti-stalemate
@@ -332,8 +334,8 @@ of the five.
 Gray box:
 
 - [ ] Paper plan with three lanes, the mid choke and each site's 3 entrances (P1).
-- [ ] Timings at 240 and 270 u/s inside §14.1 (P2); Covenant rotation ≥ Warden rotation + 4 s (P4).
-- [ ] First contact ≥ 10 s (P5); long axis 3,500-5,500 u (P6).
+- [ ] Timings inside PREALPHA_PLAN §4.2 at 240 u/s, the mid lead ≥ 1.5 s at 288 u/s (P2); Covenant rotation ≥ Warden rotation + 4 s (P4).
+- [ ] First contact ≥ 10 s (P5); envelope 5,300-6,400 x 4,400-5,600 u (P6).
 - [ ] Choke widths: mains 192-320, connectors 96-160, nothing wider than 576 to cross (P7, P8).
 - [ ] Sightlines: max 4,000, ≤ 2 over 3,000, each over 2,400 broken (P9); counter-route for every long lane (P10).
 - [ ] Site entries: ≤ 4 angles each (P12); plant area 384-640 u with the cover counts of P13.
@@ -351,9 +353,9 @@ Detailed map:
 - [ ] No silhouetting backlight at chokes (P35); no clutter at 0-96 u near chokes (P36).
 - [ ] Landmark and callout per area; A warm, B cool (P37); lane floor materials distinct (P38, P39).
 - [ ] Every lane bends; visible triangles ≤ 40k typical, 60k worst (P40); outdoor walls ≥ 384, one big yard at most (P41); detail is `func_detail` (P42).
-- [ ] Spawns hidden for the first 20 s, ≥ 2 exits, per-point timing within 1 s (P43, P44).
+- [ ] Spawns out of sight of each other and of the enemy's first 8 s, ≥ 2 exits, per-point timing within 1 s (P43, P44).
 - [ ] Skill-route trim material consistent (P23).
-- [ ] `dev.py validate` and the map rules test pass; a 5v5 bot match and one human playtest per site.
+- [ ] `grimc validate` and `spellstrike_ds ... +map_rules` pass (pre-alpha limits); a 5v5 bot match and one human playtest per site.
 - [ ] Nothing in the layout reads as a known map (section 1).
 
 ## 6. Sources

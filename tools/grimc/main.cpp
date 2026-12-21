@@ -11,7 +11,7 @@
 //   grimc validate <file.gbsp> [--max-dark-percent P] [--schema <entities.gdf>] [--project <game.gdf>]
 //
 // --project: the manifest's `nav` block bakes a navmesh (bridge, convert)
-// and requires one (validate); its budget profile sets validate's limits.
+// and requires one (validate); its budget profile for the map sets validate's limits.
 // --schema: the class roles (spawn points, navmesh blockers).
 //   grimc entities --schema <entities.gdf> <file.map|file.gbsp>... [--werror]
 //
@@ -105,16 +105,20 @@ int threads_of(const Args& a) {
     return n;
 }
 
-// validate's limits: the project's budget profile, then --max-dark-percent.
-ValidateOptions validate_options(const Args& a) {
+// validate's limits: the project's budget profile for this map (the profile whose `maps` list
+// names the file's stem, else budget_profile), then --max-dark-percent.
+ValidateOptions validate_options(const Args& a, const fs::path& map_path) {
     ValidateOptions vo;
     const ProjectSettings project = load_project_settings(a.get("--project"), a.get("--schema"));
-    const grim::ProjectBudget& b = project.manifest.budget;
+    const grim::ProjectBudget& b = grim::project_budget_for_map(project.manifest, map_path.stem().string());
     if (b.defined) {
+        vo.budget_profile = b.id.c_str();
         vo.max_map_bytes = static_cast<u64>(b.map_memory_mb) * 1024u * 1024u;
         vo.max_lightmap_pages = b.lightmap_pages;
         vo.max_entities = b.entities;
         vo.max_dark_percent = static_cast<double>(b.max_dark_percent);
+        vo.light_floor =
+            static_cast<double>(b.light_floor_percent) / 100.0 * static_cast<double>(grim::gbsp::kLuxelOne);
     }
     const std::string p = a.get("--max-dark-percent");
     if (!p.empty() && !parse_double(p, &vo.max_dark_percent)) fail("--max-dark-percent must be a number");
@@ -223,7 +227,7 @@ int main(int argc, char** argv) {
                 usage();
                 return 2;
             }
-            return cmd_validate(args.positional[0], validate_options(args));
+            return cmd_validate(args.positional[0], validate_options(args, args.positional[0]));
         }
         if (cmd == "entities") {
             if (args.positional.empty() || args.get("--schema").empty()) {

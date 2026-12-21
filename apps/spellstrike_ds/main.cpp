@@ -1,12 +1,14 @@
 // spellstrike_ds: the headless dedicated server (PROJECT_PLAN 5.3, 5.4, 8;
 // docs/design/game.md 12, docs/design/netcode.md 9).
 //
-//   spellstrike_ds [-basedir <dir>] [-userdir <dir>] [-content <dir>] [-dev]
+//   spellstrike_ds [-basedir <dir>] [-game <dir>] [-userdir <dir>] [-content <dir>] [-dev]
 //                  [-port N] [-ip <address>] [-nonet]
 //                  [-ticks N] [-matches N] [-fast] [-stats N] [-log <file>] [+exec server.cfg] [+map ashford_gb]
 //                  [+<command> ...]
 //
 //   -basedir   game directory (default <exe_dir>/base, else <exe_dir>/../base)
+//   -game      an extra game directory over the base, its loose files and *.gpk packs (as the
+//              client's -game: e.g. a directory of freshly compiled maps for `map_rules`)
 //   -userdir   per-user directory for demos/logs (default: game.gdf user_dir under
 //              $XDG_DATA_HOME or ~/.local/share in lower case, %APPDATA% on Windows)
 //   -content   additionally mount a source content directory on top of base
@@ -72,8 +74,9 @@ grim::ConCommand g_exit_cmd("exit", cmd_quit, "Stops the server");
 
 void print_usage() {
     std::printf(
-        "usage: spellstrike_ds [-basedir <dir>] [-userdir <dir>] [-content <dir>] [-dev] [-port N] [-ip <addr>]\n"
-        "                      [-nonet] [-ticks N] [-matches N] [-fast] [-stats N] [-log <file>] [+exec server.cfg]\n"
+        "usage: spellstrike_ds [-basedir <dir>] [-game <dir>] [-userdir <dir>] [-content <dir>] [-dev] [-port N]\n"
+        "                      [-ip <addr>] [-nonet] [-ticks N] [-matches N] [-fast] [-stats N] [-log <file>] [+exec "
+        "server.cfg]\n"
         "                      [+map <name>]\n"
         "                      [+<command> ...]\n");
 }
@@ -139,6 +142,9 @@ bool init_filesystem() {
         return false;
     }
     grim::fs_install_cmd_file_reader();
+    if (const char* game = grim::cmdline_value("-game")) {
+        if (grim::Status st = grim::fs_mount_game_dir(game); !st) grim::log_warn("ds: -game: %s", st.error().message);
+    }
     if (const char* content = grim::cmdline_value("-content")) {
         if (grim::Status st = grim::fs_mount_dir(content); !st) {
             grim::log_warn("ds: -content: %s", st.error().message);
