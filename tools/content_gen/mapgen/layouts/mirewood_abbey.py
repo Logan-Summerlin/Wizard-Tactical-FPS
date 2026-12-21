@@ -400,7 +400,7 @@ def mere(x0: float, y0: float, x1: float, y1: float, edge: tuple) -> list[P.Pref
     nobody falls in (the brief: the marsh is not a place to get stuck)."""
     (ax, ay), (bx, by), side = edge
     water = P.water_pool((x0, y0, POOL_Z), (x1, y1, WATER_TOP), "*mw_water")
-    fence = P.fence((ax, ay, 0), (bx, by, 0), texture="mw_board")
+    fence = P.fence((ax, ay, 0), (bx, by, 0), texture="mw_board", post_every=192)
     if ax == bx:
         clip = box((ax - 8 if side < 0 else ax, min(ay, by), 0), (ax if side < 0 else ax + 8, max(ay, by), SKY_Z),
                    "clip")
@@ -538,9 +538,9 @@ def dead_tree(x: float, y: float, z: float = POOL_Z, height: float = 352, seed: 
     return P.Prefab(detail=det)
 
 
-def reeds(x: float, y: float, z: float = POOL_Z) -> P.Prefab:
-    """A clump of reeds standing in the marsh water (scenery)."""
-    offs = [(0, 0, 112), (14, 6, 96), (-12, 10, 120), (8, -14, 104), (-6, -10, 88), (18, -4, 80)]
+def reeds(x: float, y: float, z: float = POOL_Z, count: int = 6) -> P.Prefab:
+    """A clump of ``count`` reeds standing in the marsh water (scenery)."""
+    offs = [(0, 0, 112), (14, 6, 96), (-12, 10, 120), (8, -14, 104), (-6, -10, 88), (18, -4, 80)][:count]
     return P.Prefab(detail=[box((x + dx - 2, y + dy - 2, z), (x + dx + 2, y + dy + 2, z + h), "mw_reeds")
                             for dx, dy, h in offs])
 
@@ -555,7 +555,8 @@ def lantern_post(x: float, y: float, arm: str) -> P.Prefab:
     return P.Prefab(detail=[post, bar]) + P.hanging_lantern((x + dx * 24, y + dy * 24, 104), 24, MW)
 
 
-def ruined_arch(cx: float, cy: float, across: str, span: float, pier: float = 48, depth: float = 64) -> P.Prefab:
+def ruined_arch(cx: float, cy: float, across: str, span: float, pier: float = 48, depth: float = 64,
+                segments: int = 8) -> P.Prefab:
     """A freestanding ruined arch over a walk: two piers (standing cover at
     the edges of the lane) and a round arch with a broken lintel."""
     spring, rise = 160, span // 2
@@ -570,7 +571,7 @@ def ruined_arch(cx: float, cy: float, across: str, span: float, pier: float = 48
                  box((cx + span / 2, cy - hd, 0), (cx + span / 2 + pier, cy + hd, top + 32), "mw_stone"),
                  box((cx - span / 2 - pier, cy - hd, top), (cx + span / 4, cy + hd, top + 40), "mw_stone")]
     return P.Prefab(detail=piers) + P.arch((cx, cy, 0), across, span, spring, top, depth, "round",
-                                            wall="mw_stone", trim="mw_trim")
+                                            wall="mw_stone", trim="mw_trim", segments=segments)
 
 
 def net_rack(x: float, y: float, along: str) -> P.Prefab:
@@ -933,7 +934,7 @@ def _dress_marsh() -> list[P.Prefab]:
     out += [lantern_post(x, -2640, "+y") for x in (1408, 1792, 2176, 2560, 2944)]
     out += [lantern_post(3024, y, "-x") for y in (-2016, -1632, -1248)]
     out += [lantern_post(-2360, -1176, "+x")]
-    out += [reeds(x, y) for x, y in ((448, -2752), (-16, -2768), (400, -2650), (-2400, -2760), (-1984, -2770),
+    out += [reeds(x, y, count=4) for x, y in ((448, -2752), (-16, -2768), (400, -2650), (-2400, -2760), (-1984, -2770),
                                      (-1600, -2750), (-1300, -2770), (-2848, -2150), (-2830, -1700),
                                      (-2850, -900), (1300, -2770), (2050, -2760), (2860, -2770), (3080, -2150),
                                      (3090, -1600))]
@@ -971,19 +972,23 @@ def _open_marsh() -> list[P.Prefab]:
     Islets with a ruined arch or a broken column, reed beds, dead trees, posts
     and a half-sunk boat; nothing tall within 200 of a railing. Floors stay
     within the envelope band (the far water's floor is sky)."""
-    out = [P.water_pool((x0, y0, POOL_Z), (x1, y1, WATER_TOP), "*mw_water") for _, (x0, y0), (x1, y1) in FAR]
+    # The far water is a 4-unit surface in a brush entity (nobody can reach it
+    # past the clips): one face per stretch, no liquid leafs in the world
+    # and no cuts round the reeds and islets standing in it (map memory).
+    out = [P.Prefab(entities=[brush_entity("func_wall", [
+        box((x0, y0, WATER_TOP - 4), (x1, y1, WATER_TOP), "*mw_water") for _, (x0, y0), (x1, y1) in FAR])])]
     out += [P.Prefab(world=[box((-2752, -2624, 0), (-2736, -2272, SKY_Z), "clip"),
                             box((2992, -2624, 0), (3008, -2208, SKY_Z), "clip")]),
-            P.fence((-2756, -2624, 0), (-2756, -2272, 0), texture="mw_board"),
-            P.fence((3012, -2624, 0), (3012, -2208, 0), texture="mw_board")]
+            P.fence((-2756, -2624, 0), (-2756, -2272, 0), texture="mw_board", post_every=192),
+            P.fence((3012, -2624, 0), (3012, -2208, 0), texture="mw_board", post_every=192)]
     # The far shore.
     out += [bank(0, -3296, "+y", 1024), bank(-1984, -3328, "+y", 1536), bank(-3072, -3328, "+y", 640),
             bank(-3392, -2800, "+x", 1056), bank(-3392, -1520, "+x", 1504), bank(2112, -3328, "+y", 1792),
             bank(3328, -3328, "+y", 640), bank(3648, -2768, "-x", 1120), bank(3648, -1680, "-x", 1056)]
     # Islets with ruins.
-    out += [islet(-2000, -3136, 1), ruined_arch(-2000, -3136, "x", 128, pier=32),
+    out += [islet(-2000, -3136, 1), ruined_arch(-2000, -3136, "x", 128, pier=32, segments=4),
             islet(-1424, -3056, 2), broken_column(-1424, -3056),
-            islet(2304, -3152, 3), ruined_arch(2304, -3152, "x", 128, pier=32),
+            islet(2304, -3152, 3), ruined_arch(2304, -3152, "x", 128, pier=32, segments=4),
             islet(1664, -3072, 4), broken_column(1664, -3072, 160)]
     # Reed beds, dead trees, posts, a half-sunk boat (the far parts of the
     # west and east waters stay within 160 of the old walls: the envelope band).
@@ -991,11 +996,11 @@ def _open_marsh() -> list[P.Prefab]:
             (-2944, -2944), (-2960, -2496), (-2944, -2080), (-2960, -1792), (-2944, -1184), (1440, -3200),
             (1984, -3216), (2752, -3120), (3184, -2944), (3184, -2464), (3184, -1952), (3184, -1360)]
     for i, (x, y) in enumerate(beds):
-        out += [reeds(x, y), reeds(x + 40 + 8 * (i % 3), y + 32)]
-    out += [dead_tree(x, y, seed=i) for i, (x, y) in enumerate(
+        out.append(reeds(x + 8 * (i % 3), y, WATER_TOP - 4, 3))
+    out += [dead_tree(x, y, WATER_TOP - 4, 268, seed=i) for i, (x, y) in enumerate(
         ((320, -3184), (-2400, -3200), (-1120, -3104), (-2960, -2768), (-2960, -1600), (2048, -3104),
          (2944, -3200), (3184, -2640), (3184, -1792)))]
-    out += [P.Prefab(detail=[box((x - 6, y - 6, POOL_Z), (x + 6, y + 6, 72), "wood_beam1")])
+    out += [P.Prefab(detail=[box((x - 6, y - 6, WATER_TOP - 4), (x + 6, y + 6, 72), "wood_beam1")])
             for x, y in ((-128, -2944), (160, -3040), (-1600, -2992), (-2960, -1376), (2560, -3008), (3200, -1600))]
     out += [P.Prefab(detail=[d for d in boat(-160, -3088, WATER_TOP - 32, 224, 80).detail]),
             boat(2016, -2960, WATER_TOP - 32, 192, 80)]
