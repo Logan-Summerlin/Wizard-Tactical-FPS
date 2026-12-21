@@ -37,3 +37,9 @@ Appended by `tools/ci/render_check.py --update --reason ...`; newest last. See R
 - Reason: Golden-Update: cover the online Join screen and edit controls
 - Renderer: GL | llvmpipe (LLVM 19.1.7, 256 bits) | 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1
 - Cases: online_join
+
+## 2026-12-21: profile llvmpipe, 3 case(s)
+
+- Reason: team colours are crimson and sky blue with a character light floor and a rim light (D-40), and the roster characters are remodelled in the two team schemes (PREALPHA_PLAN 5): mv_team, mv_factions and mv_roster show the intended new look
+- Renderer: GL | llvmpipe (LLVM 20.1.2, 256 bits) | 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5
+- Cases: mv_team, mv_factions, mv_roster
