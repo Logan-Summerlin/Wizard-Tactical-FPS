@@ -327,6 +327,8 @@ void run_server_loop(const Network& network, grim::i32 tick_limit, bool fast, Ti
     grim::i32 matches_ended = 0;
     bool in_match_end = false;
     while (!g_quit && !ds::quit_requested()) {
+        const bool was_running = game::sv_running();
+        const grim::u64 ticks_before = was_running ? game::sv_timing().ticks : 0;
         read_console_lines();
         grim::cbuf_execute();
         if (g_quit) break;
@@ -336,6 +338,9 @@ void run_server_loop(const Network& network, grim::i32 tick_limit, bool fast, Ti
         } else if (network.net_server) {
             network.net_server->poll_idle();  // clients wait for a map (gamestate)
         }
+        // A map loaded by this iteration's commands (the tick count started again): the time the load
+        // took is not lag to skip over.
+        const bool map_loaded = game::sv_running() && (!was_running || game::sv_timing().ticks <= ticks_before);
         ++iterations;
         if (stats.stats_every && iterations % stats.stats_every == 0) log_interval_stats(&stats, *ticks, pacer);
         if (tick_limit > 0 && iterations >= static_cast<grim::u64>(tick_limit)) break;
@@ -344,6 +349,7 @@ void run_server_loop(const Network& network, grim::i32 tick_limit, bool fast, Ti
             break;
         }
         if (fast) continue;
+        if (map_loaded) pacer.start(grim::time_seconds());
         wait_for_next_tick(&pacer, &behind_warnings);
     }
 }
