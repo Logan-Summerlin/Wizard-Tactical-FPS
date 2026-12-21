@@ -180,7 +180,24 @@ described in [tools/content_gen/README.md](../../tools/content_gen/README.md)):
   charms) come after those 20 and only swing.
 * **Team first.** The model's team mask takes the team colour
   (MVP_PLAN 4.6); the roster's kit requires it on at least 16% of each
-  character's surface.
+  character's surface. The team colours are crimson (Covenant) and sky blue
+  (Wardens), decision D-40, defined once in `game/client/cl_team_colors.h`
+  for the models, the rim light and the HUD: `team_mask_color`,
+  `team_rim_color`, `team_ui_color`. The UI colours are tuned for the dark
+  HUD panels (contrast against rgb 12 12 16: crimson's UI variant
+  240 80 88 reaches 5.6:1, sky blue 10.8:1; white text on sky blue would
+  only reach 1.8:1, so a sky-blue fill under text needs a darker sky).
+  They colour the score, the scoreboard headers, the kill feed names, the
+  round and match banners, the plant and Seal progress and the radar: team
+  mates in their colour, spotted enemies in the enemy's colour (a red enemy
+  dot would look like a crimson team mate).
+* **Readable in any light** (PREALPHA_PLAN §6). Every character and minion
+  is drawn with `MODEL_MIN_LIGHT` (the light floor, `r_character_light_floor`
+  0.45) and players with a rim light in their team's outline colour
+  (`team_rim_color`: blue-white round the light Wardens, bright crimson
+  round the dark Covenant); see [render-models-fx.md](render-models-fx.md) §4.
+  The client counter `client.characters` (benchmark `cpu_ms_avg`) times the
+  characters' animation and skinning setup.
 * **Loading and fallbacks.** The first character drawn loads the ten roster
   models and the three older ones (`characters/covenant`,
   `characters/warden`, `characters/blockout`) at once, so a player who comes

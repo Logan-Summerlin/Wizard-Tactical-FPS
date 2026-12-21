@@ -227,6 +227,18 @@ the seams of the committed faces.
 `r_skytest 1` (cheat, developer) draws the sky on a cube around the eye; with
 `r_drawworld 0` it shows the whole sky (used for the seam screenshots).
 
+Size: `r_sky_size` (archived; 0 = full size, presets 256 / 256 / 0 / 0) caps
+the face size. A bigger sky is halved at load, box-filtered in linear light
+(`sky_downscale_face`, the same averaging as the mip chain), until it fits,
+so the painted 512x512 skies cost 8.0 MB of GPU memory (six RGBA8 faces and
+their mips) on Medium and High and 2.0 MB on Classic and Low, the 6 x 256²
+of PROJECT_PLAN §15.2 (the 256² skies are unchanged). One sky is loaded at a
+time; the value applies at the next `sky_load` (map load). The client logs
+`world: sky <name> (NxN faces, M mips)`; `tools/ci/mem_check.py` reports the
+sky's share of the world-texture memory from that line.
+`world_sky_test.cpp` checks the size rule and the downscale on a synthetic
+512² face.
+
 ## 8. Fog (`fog.*`)
 
 * Linear: `fog_color`, `fog_start`, `fog_end` on worldspawn or
@@ -262,6 +274,8 @@ sets, when it changes:
 | r_dlights_max | 2 | 4 | 6 | 8 |
 | r_msaa | 0 | 0 | 2 | 4 |
 | r_max_texture_size | 128 | 256 | 512 | 0 |
+| r_sky_size (7) | 256 | 256 | 0 | 0 |
+| r_model_lod_bias ([render-models-fx.md](render-models-fx.md) §4) | 1 | 1 | 0 | 0 |
 | r_model_lighting | 0 | 0 | 1 | 2 |
 | r_env_reflections, r_shadows, r_soft_particles | 0 | 0 | 1 | 1 |
 | r_normal_maps, r_glow | 0 | 0 | 0 | 1 |
@@ -311,6 +325,7 @@ see [render.md §9](render.md#9-screenshots-automation-r_speeds).
 | `r_wateralpha` | 0.6 | archive | liquid opacity |
 | `r_fog` | 1 | cheat | fog |
 | `r_skytest` | 0 | cheat, developer | sky cube around the eye |
+| `r_sky_size` | 0 | archive | largest sky face (0 = full; see 7) |
 | `r_lightstyles`, `r_lightstyle_budget` | 1, 16384 | cheat / archive | see 4 |
 | `r_preset` | medium | | see 10 |
 | `lightmap_profile [runs]` | | developer command | full light style recomposite timing |

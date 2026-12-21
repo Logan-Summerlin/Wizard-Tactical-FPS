@@ -26,7 +26,17 @@
 // Multipurpose map (textures/models/<name>_mp): R specular mask, G
 // self-illumination, B team change-colour mask, A detail mask (unused).
 //   colour = albedo * mix(1, team.rgb, B * team.a)
-//   lit    = mix(colour * light, colour * illum_scale, G)
+//   lit    = mix(colour * max(light, floor) + rim, colour * illum_scale, G)
+//
+// Readability of characters (PREALPHA_PLAN §6; the game sets both per
+// instance, props and the viewmodel have neither):
+//   floor  look.a: the light never falls under it, so a character in the
+//          darkest corner keeps floor x its albedo (0 = no floor)
+//   rim    look.rgb * (1 - max(N . V, 0))^k, k = eye_pos.w: a fresnel edge
+//          in the instance's rim colour, added after lighting (per vertex
+//          in the *_vl programs, per pixel in *_pl)
+// Self-illuminated texels (G = 1, e.g. a glowing outline shell) take
+// neither: they show colour * illum_scale whatever the light.
 //
 // Programs:
 //   model_skin_vl / model_skin_pl   skinned or rigid models, one draw per mesh
@@ -64,6 +74,9 @@ vec3 model_dlight_sum(vec3 p, vec3 n) {
         sum += dl_color[i].rgb * (t * t) * max(dot(n, l / max(d, 0.001)), 0.0);
     }
     return sum;
+}
+float model_rim(vec3 p, vec3 n) {
+    return pow(1.0 - clamp(dot(n, normalize(eye_pos.xyz - p)), 0.0, 1.0), eye_pos.w);
 }
 @end
 
@@ -123,7 +136,7 @@ layout(binding=0) uniform model_inst_vs_params {
     vec4 dl_pos[8];     // xyz position, w radius
     vec4 dl_color[8];   // rgb colour
     vec4 dl_info;       // x = number of lights
-    vec4 eye_pos;       // xyz camera position (specular)
+    vec4 eye_pos;       // xyz camera position (specular, rim), w rim exponent
 @end
 
 // ---------------------------------------------------------------------------
@@ -144,10 +157,12 @@ in vec4 skin;
 
 out vec2 uv;
 out vec3 light;
+out float rim;
 
 void main() {
 @include_block model_skin_body
     light = ambient.rgb + directed.rgb * model_wrap(dot(wn, light_dir.xyz)) + model_dlight_sum(wp, wn);
+    rim = model_rim(wp, wn);
 }
 @end
 
@@ -203,10 +218,12 @@ in vec4 inst_dir;
 
 out vec2 uv;
 out vec3 light;
+out float rim;
 
 void main() {
 @include_block model_inst_body
     light = inst_ambient.rgb + inst_directed.rgb * model_wrap(dot(wn, inst_dir.xyz)) + model_dlight_sum(wp, wn);
+    rim = 0.0;  // props have no rim
 }
 @end
 
@@ -249,6 +266,7 @@ layout(binding=3) uniform model_fs_params {
     vec4 team;          // rgb team colour (pre-scaled), a = 1 when the instance has one
     vec4 params;        // x = 1 / r_gamma, y = alpha, z = 1 fullbright, w = self-illumination scale
     vec4 spec;          // x = specular strength (0 = off), y = exponent
+    vec4 look;          // rgb rim colour x strength, a light floor (0 = none)
 };
 layout(binding=0) uniform texture2D model_albedo;
 layout(binding=1) uniform texture2D model_mp;
@@ -261,14 +279,15 @@ layout(binding=0) uniform sampler model_smp;
 
 in vec2 uv;
 in vec3 light;
+in float rim;
 out vec4 frag_color;
 
 void main() {
     vec4 albedo = texture(sampler2D(model_albedo, model_smp), uv);
     vec4 mp = texture(sampler2D(model_mp, model_smp), uv);
     vec3 base = albedo.rgb * mix(vec3(1.0), team.rgb, mp.b * team.a);
-    vec3 l = mix(light, vec3(1.0), params.z);
-    vec3 c = mix(base * l, base * params.w, mp.g);
+    vec3 l = mix(max(light, vec3(look.a)), vec3(1.0), params.z);
+    vec3 c = mix(base * l + look.rgb * rim, base * params.w, mp.g);
     frag_color = vec4(grim_apply_gamma(c, params.x), params.y);
 }
 @end
@@ -295,8 +314,8 @@ void main() {
     vec3 n = normalize(world_normal);
     vec3 light = grid_ambient + grid_directed * model_wrap(dot(n, grid_dir)) + model_dlight_sum(world_pos, n);
     vec3 base = albedo.rgb * mix(vec3(1.0), team.rgb, mp.b * team.a);
-    vec3 l = mix(light, vec3(1.0), params.z);
-    vec3 c = base * l;
+    vec3 l = mix(max(light, vec3(look.a)), vec3(1.0), params.z);
+    vec3 c = base * l + look.rgb * model_rim(world_pos, n);
     if (spec.x > 0.0) {
         vec3 v = normalize(eye_pos.xyz - world_pos);
         vec3 h = normalize(grid_dir + v);

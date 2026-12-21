@@ -19,7 +19,7 @@
 //   mv_fixed_dt <s> the simulation step, for reproducible screenshots (tests/render).
 //
 // Console commands: mv_model <name> [count], mv_anim <clip|bind> [all], mv_time <t>,
-// mv_play, mv_team ember|azure|none|<r g b> [all], mv_lod <n> [all], mv_fx <effect>
+// mv_play, mv_team crimson|sky|none|<r g b> [all], mv_rim none|<r g b> [all], mv_lod <n> [all], mv_fx <effect>
 // [scale], mv_fx_loop <effect> <interval>, mv_beam [effect], mv_viewmodel <name|none>
 // [clip] [left], mv_vm_anim <clip> [t], mv_fireball, mv_storm, mv_dlight [r g b
 // radius], mv_props, mv_clear, mv_stress, setpos, setang, getpos, screenshot, quit.

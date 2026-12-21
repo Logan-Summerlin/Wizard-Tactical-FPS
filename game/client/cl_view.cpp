@@ -12,6 +12,7 @@
 #include "engine/audio/audio.h"
 #include "engine/core/cvar.h"
 #include "engine/core/log.h"
+#include "engine/core/profile.h"
 #include "engine/core/string_util.h"
 #include "engine/core/time.h"
 #include "engine/fs/fs.h"
@@ -26,6 +27,7 @@
 #include "game/client/cl_input.h"
 #include "game/client/cl_local.h"
 #include "game/client/cl_roster.h"
+#include "game/client/cl_team_colors.h"
 #include "game/client/cl_viewmodel_anim.h"
 #include "game/shared/effect_events.h"
 #include "game/shared/spell_cast.h"
@@ -180,11 +182,7 @@ grim::ModelHandle viewmodel_for(std::string_view name) {
     return h;
 }
 
-grim::Vec4 team_color(u8 team) {
-    if (team == kTeamCovenant) return grim::Vec4(grim::kTeamColorEmber, 1.0f);
-    if (team == kTeamWardens) return grim::Vec4(grim::kTeamColorAzure, 1.0f);
-    return grim::Vec4(0.6f, 0.6f, 0.6f, 1.0f);
-}
+grim::Vec4 team_color(u8 team) { return grim::Vec4(team_mask_color(team), 1.0f); }
 
 void play_sound_name(std::string_view name, Vec3 position, f32 volume, u32 entity) {
     if (name.empty() || !grim::audio_initialized()) return;
@@ -466,7 +464,12 @@ i32 character_clip(const grim::Model& m, const EntityState& es, i32 current) {
 // the team's characters follows from the entity number (a player's slot + 1). `color` is its team
 // colour (a minion: the undead tint); `flags` adds model flags (a Marked enemy: seen through
 // walls).
+// CPU time of the characters per frame (animation sampling, skin matrices, the instance copy): the
+// benchmark JSON's cpu_ms_avg reports it (D-36).
+grim::ProfileCounter g_counter_characters("client.characters");
+
 void draw_character(EntityPresentation& p, const EntityState& es, f32 dt, u8 look, grim::Vec4 color, u32 flags = 0) {
+    GRIM_PROFILE_COUNTER(g_counter_characters);
     const grim::ModelHandle h = character_model(look, es.number > 0 ? es.number - 1u : 0u);
     const grim::Model* m = grim::model_data(h);
     if (!m) return;
@@ -482,7 +485,10 @@ void draw_character(EntityPresentation& p, const EntityState& es, f32 dt, u8 loo
     const Vec3 feet = es.origin + Vec3(0.0f, 0.0f, static_cast<f32>(es.mins[2]));
     inst.transform = grim::model_transform(feet, Angles(0.0f, es.angles[1], 0.0f));
     inst.team_color = color;
-    inst.flags = grim::MODEL_LIGHT_ORIGIN | flags;
+    // PREALPHA_PLAN §6: no character hides in a dark corner (light floor), and her team's
+    // edge colour outlines the character (rim light; minions have none).
+    inst.rim_color = team_rim_color(look);
+    inst.flags = grim::MODEL_LIGHT_ORIGIN | grim::MODEL_MIN_LIGHT | flags;
     inst.light_origin = es.origin;
     if (es.effect_bits & kEfHurt) inst.flags |= grim::MODEL_FULLBRIGHT;  // one-tick hit flash
     static grim::Pose pose;

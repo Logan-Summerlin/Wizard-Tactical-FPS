@@ -16,6 +16,7 @@
 #include "engine/core/string_util.h"
 #include "engine/render/draw2d.h"
 #include "game/client/cl_local.h"
+#include "game/client/cl_team_colors.h"
 
 namespace game {
 
@@ -117,13 +118,14 @@ void draw_entities(const RadarFrame& rf, const ClientFrame& f, u8 team) {
         if (type == EntityType::Player) {
             if (es.number == f.own_entity || es.team == kTeamNone || (es.effect_bits & (kEfDead | kEfHidden))) continue;
             if (es.team == team) {
-                dot(rf, es.origin, es.number == f.spectated ? 5.0f : 4.0f, hud_team_color(es.team));
+                dot(rf, es.origin, es.number == f.spectated ? 5.0f : 4.0f, team_ui_color(es.team));
                 if ((es.mode_bits & kMbSeedCarrier) && team == kTeamCovenant) ring(rf, es.origin, 8.0f, seed_color);
             } else if (es.mode_bits & mode_bit_marked_by(team)) {
                 // A Hex Mark of our team: seen through walls (MVP M8).
                 dot(rf, es.origin, 4.0f, rgba8(150, 255, 110));
             } else if (es.mode_bits & spotted) {
-                dot(rf, es.origin, 4.0f, rgba8(255, 60, 50));
+                // In the enemy's own team colour: a red enemy dot would look like a crimson team-mate.
+                dot(rf, es.origin, 4.0f, team_ui_color(es.team));
             }
         } else if (type == EntityType::DroppedItem && is_seed(f, es.held_item)) {
             if (team == kTeamCovenant || (es.mode_bits & spotted)) dot(rf, es.origin, 5.0f, seed_color);

@@ -16,6 +16,7 @@
 #include "engine/core/cvar.h"
 #include "engine/render/lights.h"
 #include "engine/render/model.h"
+#include "engine/render/presets.h"
 #include "engine/render/scene.h"
 #include "engine/render/view.h"
 
@@ -140,12 +141,40 @@ TEST_CASE("model screen fraction and LOD selection") {
     CHECK(model_select_lod(m, 0.5f, 0.0f) == 0);
     CHECK(model_select_lod(m, 0.2f, 0.0f) == 1);
     CHECK(model_select_lod(m, 0.05f, 0.0f) == 2);
-    // r_lod_bias: +1 halves the fraction (coarser sooner), -1 doubles it.
+    // The instance's bias: +1 halves the fraction (coarser sooner), -1 doubles it.
     CHECK(model_select_lod(m, 0.4f, 1.0f) == 1);
     CHECK(model_select_lod(m, 0.15f, -1.0f) == 0);
     CHECK(model_select_lod(m, 0.15f, 1.0f) == 2);
     CHECK(model_select_lod(m, std::nanf(""), 0.0f) == 2);  // garbage -> coarsest
     CHECK(model_select_lod(m, 0.5f, std::nanf("")) == 0);
+}
+
+TEST_CASE("model LOD: r_model_lod_scale multiplies the thresholds, r_model_lod_bias steps") {
+    const Model& m = arm_model();
+    REQUIRE(m.lod_count() == 3);
+    // Thresholds x2: a fraction of 0.4 is now under LOD 1's doubled height.
+    CHECK(model_select_lod(m, 0.4f, 0.0f, 1.0f, 0) == 0);
+    CHECK(model_select_lod(m, 0.4f, 0.0f, 2.0f, 0) == 1);
+    CHECK(model_select_lod(m, 0.2f, 0.0f, 0.5f, 0) == 0);  // halved thresholds: finer longer
+    // Bad scales count as 1.
+    CHECK(model_select_lod(m, 0.4f, 0.0f, 0.0f, 0) == 0);
+    CHECK(model_select_lod(m, 0.4f, 0.0f, std::nanf(""), 0) == 0);
+    // Steps after the choice, clamped to the model's LODs: the Low preset (1) never draws LOD 0.
+    CHECK(model_select_lod(m, 0.9f, 0.0f, 1.0f, 1) == 1);
+    CHECK(model_select_lod(m, 0.2f, 0.0f, 1.0f, 1) == 2);
+    CHECK(model_select_lod(m, 0.01f, 0.0f, 1.0f, 1) == 2);
+    CHECK(model_select_lod(m, 0.9f, 0.0f, 1.0f, 5) == 2);
+    CHECK(model_select_lod(m, 0.01f, 0.0f, 1.0f, -5) == 0);
+}
+
+TEST_CASE("model rim exponent widens the edge of far characters") {
+    CHECK(model_rim_exponent(2.0f, 100.0f) == doctest::Approx(2.0f));
+    CHECK(model_rim_exponent(2.0f, 400.0f) == doctest::Approx(2.0f));
+    CHECK(model_rim_exponent(2.0f, 800.0f) == doctest::Approx(1.0f));
+    CHECK(model_rim_exponent(4.0f, 800.0f) == doctest::Approx(2.0f));
+    CHECK(model_rim_exponent(4.0f, 3200.0f) == doctest::Approx(1.0f));  // never under 1
+    CHECK(model_rim_exponent(0.5f, 3200.0f) == doctest::Approx(0.5f));  // nor raised above a smaller exponent
+    CHECK(model_rim_exponent(2.0f, std::nanf("")) == doctest::Approx(2.0f));
 }
 
 TEST_CASE("dynamic light picking per model") {
@@ -382,4 +411,23 @@ TEST_CASE("quality settings from the scene cvars") {
         cvar_set("r_model_dlights", "-1", CvarSource::Code);
     }
     CHECK(render_scene_model_dlights() <= kMaxModelDlights);
+}
+
+TEST_CASE("presets: Classic and Low never draw LOD 0 and load half-size skies") {
+    const Cvar* lod = cvar_find("r_model_lod_bias");
+    const Cvar* sky = cvar_find("r_sky_size");
+    REQUIRE(lod != nullptr);
+    REQUIRE(sky != nullptr);
+    preset_apply(GraphicsPreset::Low);
+    CHECK(lod->i() == 1);
+    CHECK(sky->i() == 256);
+    preset_apply(GraphicsPreset::Classic);
+    CHECK(lod->i() == 1);
+    CHECK(sky->i() == 256);
+    preset_apply(GraphicsPreset::High);
+    CHECK(lod->i() == 0);
+    CHECK(sky->i() == 0);
+    preset_apply(GraphicsPreset::Medium);
+    CHECK(lod->i() == 0);
+    CHECK(sky->i() == 0);
 }

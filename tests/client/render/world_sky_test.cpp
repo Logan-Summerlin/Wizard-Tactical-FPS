@@ -8,9 +8,11 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "engine/bsp/entity_list.h"
 #include "engine/render/fog.h"
+#include "engine/render/sky.h"
 #include "engine/render/sky_math.h"
 #include "engine/render/texture_codec.h"
 #include "test_support.h"
@@ -150,6 +152,40 @@ TEST_CASE("sky: clockwise face rotation matches sky_api_source") {
             REQUIRE(dst[(y * kN + x) * 4 + 1] == sy);
         }
     }
+}
+
+TEST_CASE("sky: r_sky_size halves big skies at load") {
+    CHECK(sky_face_size_for(512, 0) == 512);    // 0: full size (Medium, High)
+    CHECK(sky_face_size_for(512, 256) == 256);  // Classic, Low: the new 512 skies at half size
+    CHECK(sky_face_size_for(256, 256) == 256);  // the old 256 skies unchanged
+    CHECK(sky_face_size_for(256, 128) == 128);
+    CHECK(sky_face_size_for(512, 200) == 128);  // halved until it fits
+    CHECK(sky_face_size_for(512, -1) == 512);
+
+    // A synthetic 512 face: left half white, right half a 1-texel black / white checker.
+    constexpr usize kN = 512;
+    std::vector<u8> face(kN * kN * 4);
+    for (usize y = 0; y < kN; ++y) {
+        for (usize x = 0; x < kN; ++x) {
+            const u8 v = x < kN / 2 ? 255 : (((x + y) & 1) ? 255 : 0);
+            u8* t = &face[(y * kN + x) * 4];
+            t[0] = t[1] = t[2] = v;
+            t[3] = 255;
+        }
+    }
+    constexpr i32 kSize = static_cast<i32>(kN);
+    Array<u8> half(MemTag::Temp);
+    REQUIRE(sky_downscale_face(face.data(), kSize, kSize / 2, &half));
+    REQUIRE(half.size() == (kN / 2) * (kN / 2) * 4);
+    CHECK(half[0] == 255);                            // white stays white
+    const u8 grey = half[(10 * (kN / 2) + 200) * 4];  // the checker: half the light,
+    CHECK(grey >= 186);                               // averaged in linear light
+    CHECK(grey <= 189);                               // (sRGB 187/188, not 127)
+    Array<u8> quarter(MemTag::Temp);
+    REQUIRE(sky_downscale_face(face.data(), kSize, kSize / 4, &quarter));
+    CHECK(quarter.size() == (kN / 4) * (kN / 4) * 4);
+    CHECK_FALSE(sky_downscale_face(face.data(), kSize, 300, &quarter));   // not size / 2^k
+    CHECK_FALSE(sky_downscale_face(face.data(), kSize, 1024, &quarter));  // never upscales
 }
 
 TEST_CASE("sky: the committed sky_dusk faces are seamless under the convention") {

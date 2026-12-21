@@ -53,7 +53,7 @@ without references (compare-only report: images are rendered and checked
 against the region assertions, PVS identity and culling checks, but nothing
 is compared with references).
 
-A full run (49 cases, 47 with references, both apps) takes about 25 s on the
+A full run (59 cases, 55 with references, both apps) takes about 25 s on the
 4-core dev VM; `--repeat 2` about 45 s.
 
 ## 2. The render test contract
@@ -150,7 +150,7 @@ see section 6.
 | `commands` | console commands after the camera is placed (`mv_fx`, `testdlight`, ...) |
 | `tolerance` | merged over the defaults: `pixel_threshold` (16), `max_frac_above`, `max_mean_abs`, `max_p99_abs`, `max_abs`, `min_ssim`, `max_mean_luma_diff` (see `imgcmp.py`) |
 | `masks` | rects `[x, y, w, h]` (pixels, top-left origin) excluded from comparisons |
-| `regions` | assertions on the actual image, independent of the reference: `mean_color` (`rect`, `rgb`, `tol`), `brighter` (`a`, `b`, `min_diff` luma), `not_uniform` (`min_std`), `uniform` (`max_std`) |
+| `regions` | assertions on the actual image, independent of the reference: `mean_color` (`rect`, `rgb`, `tol`), `brighter` (`a`, `b`, `min_diff` luma), `contrast` (`a`, `b`, `min_diff`: either way round), `not_uniform` (`min_std`), `uniform` (`max_std`) |
 | `same_as` | the image must match that case's image (default exactly); used for PVS on vs `r_novis 1` |
 | `stats` | run `world_stats` after the screenshot and keep the counters (culling checks) |
 | `reference` | `false`: no reference image (only `same_as` / regions) |
@@ -166,7 +166,7 @@ threshold 16, at most 0.2% of the pixels above it, mean absolute difference
 whole-frame 0.2% would let a change of the model itself (e.g. its texture
 filtering: 150-400 pixels) pass.
 
-### Case list (49)
+### Case list (59)
 
 | Group | Cases | Feature |
 |---|---|---|
@@ -185,6 +185,7 @@ filtering: 150-400 pixels) pass.
 | rt_vis | `vis_room_a` (+`_novis`), `vis_hall` (+`_novis`) | PVS: identical images with `r_novis 1`, culling ratio checks |
 | shipping | `ship_gb_box_spawn`, `ship_gb_box_overview`, `ship_lab_water`, `ship_lab_corridor`, `ship_ash_spawn`, `ship_ash_hall`, `ship_ash_court` | the three shipping maps from `<build>/base` |
 | modelview | `mv_props`, `mv_skinned`, `mv_team`, `mv_factions`, `mv_roster`, `mv_viewmodel`, `mv_viewmodel_item` | static / instanced and skinned models at a frozen animation time, team colours, the faction models, two roster characters, the staff viewmodel and an item viewmodel in its recharge clip |
+| | `mv_look_dark_corner`, `mv_look_bright_wall` (no reference: region assertions only) | PREALPHA_PLAN §6 on `rt_light`: a Covenant character with the game's look (`mv_rim`: light floor and crimson rim) 350 units away in the unlit corner must be 8 luma brighter than the corner; a light-painted Warden in front of the lit west wall must differ from it by 30. With today's art both pass without the floor and rim too; they guard the repainted dark Covenant (a scratch atlas darkened to 20% gives 5.0 vs 3.9 luma without them, 14.3 vs 3.9 with them) |
 | | `mv_explosion`, `mv_fireball`, `mv_beam`, `mv_particles`, `mv_decals` | effects at a fixed simulation step: sprites, particles, glow, trail, lightning beam, decals on a lit world |
 | | `mv_hud`, `mv_console` | 2D: HUD text, console with scrollback and input line |
 

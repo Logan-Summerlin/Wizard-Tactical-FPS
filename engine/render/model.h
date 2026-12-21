@@ -11,7 +11,9 @@
 //   inst.model = h;
 //   inst.transform = model_transform(origin, Angles(0, yaw, 0));
 //   inst.skin = skin; inst.skin_count = m->bone_count();
-//   inst.team_color = Vec4(kTeamColorEmber, 1.0f);
+//   inst.team_color = Vec4(0.6f, 0.08f, 0.1f, 1.0f);    // a team colour chosen by the game
+//   inst.flags = MODEL_MIN_LIGHT;                         // a character: never darker than the floor
+//   inst.rim_color = Vec3(1.0f, 0.22f, 0.24f);            // and an edge in this colour
 //   render_add_model(inst);                              // copied; drawn this frame
 //   ...
 //   model_release(h);                                    // refcounted cache
@@ -40,6 +42,15 @@
 // Classic/Low, per-pixel on Medium/High; High adds a specular highlight
 // masked by the multipurpose R channel (no environment cubemap in v1).
 //
+// Readability (characters): MODEL_MIN_LIGHT keeps the light of an instance at
+// or above r_character_light_floor, and a non-zero `rim_color` adds a fresnel
+// edge of that colour (strength r_character_rim, exponent
+// r_character_rim_exponent). The game decides which instances get them.
+//
+// LOD (model_select_lod): the model's thresholds (.gqc screen heights) times
+// r_model_lod_scale pick a LOD, then r_model_lod_bias steps coarser (the Low
+// preset: 1, so LOD 0 and its outline shell are never drawn there).
+//
 // Main-thread only. render_add_model must be called between
 // render_begin_frame and render_end_frame.
 #pragma once
@@ -65,11 +76,6 @@ struct ModelHandle {
 inline constexpr u32 kMaxModelCacheEntries = 256;
 inline constexpr u32 kMaxModelInstancesPerFrame = 1024;
 inline constexpr u32 kMaxSkinnedInstancesPerFrame = 256;
-
-// Team change-colours (PROJECT_PLAN 6.6, rendering-look 2.12): Covenant
-// ember is darker and less saturated than the Fire school's orange-red.
-inline constexpr Vec3 kTeamColorEmber = Vec3(0.78f, 0.40f, 0.16f);
-inline constexpr Vec3 kTeamColorAzure = Vec3(0.20f, 0.50f, 1.00f);
 
 // Loads (or returns the cached) model; increments its reference count.
 // `name` may be "characters/blockout", "models/characters/blockout",
@@ -98,6 +104,7 @@ enum ModelFlags : u32 {
                                    // (cl_righthand 0 / left-handed viewmodels)
     MODEL_LIGHT_ORIGIN = 1u << 7,  // sample the light grid at `light_origin`
     MODEL_NO_CULL = 1u << 8,       // skip frustum culling
+    MODEL_MIN_LIGHT = 1u << 9,     // light never under r_character_light_floor (characters, minions)
 };
 
 struct ModelInstance {
@@ -109,10 +116,11 @@ struct ModelInstance {
     const SkinMatrix* skin = nullptr;
     u32 skin_count = 0;
     Vec4 team_color = Vec4(0.0f, 0.0f, 0.0f, 0.0f);  // rgb team colour; a = 1 applies it (B mask)
+    Vec3 rim_color;                                  // fresnel edge colour (x r_character_rim); 0 = none
     Vec3 light_origin;                               // with MODEL_LIGHT_ORIGIN
     f32 alpha = 1.0f;                                // < 1: drawn translucent (fades, corpses)
     u32 flags = MODEL_NONE;
-    f32 lod_bias = 0.0f;  // added to r_lod_bias
+    f32 lod_bias = 0.0f;  // exponent: the screen fraction is scaled by 2^-lod_bias (positive = coarser sooner)
     i32 force_lod = -1;   // >= 0 forces a LOD (clamped)
 };
 
@@ -131,9 +139,16 @@ bool render_add_model(const ModelInstance& instance);
 // Fraction of the viewport height covered by bounds of height `height`
 // whose centre is `distance` units from the eye.
 f32 model_screen_fraction(f32 height, f32 distance, f32 tan_half_fovy);
-// LOD for a screen fraction: Model::select_lod(fraction * 2^-bias), so a
-// positive bias selects coarser LODs sooner.
-u32 model_select_lod(const Model& model, f32 screen_fraction, f32 bias);
+// LOD for a screen fraction: Model::select_lod(fraction * 2^-bias /
+// threshold_scale) + steps, clamped to the model's LODs. A positive bias, a
+// threshold_scale above 1 (r_model_lod_scale: every threshold multiplied) or
+// positive steps (r_model_lod_bias) select coarser LODs sooner.
+u32 model_select_lod(const Model& model, f32 screen_fraction, f32 bias, f32 threshold_scale = 1.0f, i32 steps = 0);
+
+// Rim light exponent at `distance` units from the eye: `exponent` up to 400
+// units, then exponent * 400 / distance, never under 1 (or under `exponent`
+// when that is smaller): a far character's edge stays a few pixels wide.
+f32 model_rim_exponent(f32 exponent, f32 distance);
 
 // Picks up to `max_lights` dynamic lights for an instance with world bounds
 // `bounds`: lights flagged kDLightNoModels are skipped; for the viewmodel
