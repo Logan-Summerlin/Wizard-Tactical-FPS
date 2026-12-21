@@ -1036,7 +1036,9 @@ def write(mod, strict: bool = True) -> list[str]:
         raise ValueError(f"{mod.NAME}: " + "; ".join(problems))
     base = b.rig.base
     path = C.out_path("models", "characters", f"{mod.NAME}.gltf")
-    meshes = [(f"Body_LOD{i}", Mesh(m.positions * M.INCH_TO_M, m.normals, m.uvs, m.indices, m.joints, m.weights))
+    # An influence slot without weight names joint 0, whatever joint the module's skin function gave it.
+    meshes = [(f"Body_LOD{i}", Mesh(m.positions * M.INCH_TO_M, m.normals, m.uvs, m.indices,
+                                    np.where(m.weights > 0, m.joints, 0).astype(m.joints.dtype), m.weights))
               for i, m in enumerate(b.meshes)]
     material = f"models/{mod.NAME}"
     M._export_skeletal(path, b.rig.sk, meshes, material, f"../../textures/{material}.png", b.clips)
