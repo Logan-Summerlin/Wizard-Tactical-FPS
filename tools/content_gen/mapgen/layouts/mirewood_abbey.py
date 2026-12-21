@@ -79,8 +79,8 @@ Skill routes (all on ``kit_skill``, P23):
    a quiet way through the loud water.
 
 Breakables (P29): the narthex porch (second way into the narthex; the first is
-the west door) and the undercroft's cellar door at the foot of the cellar
-stair (second way into the undercroft from the parlour).
+the west door) and the boarded undercroft stair head in the scriptorium's
+south-east (B's second way in from the undercroft).
 
 Landmarks: the moored boats (landing), the slipway boat (boathouse), the
 broken spur (marsh), the high altar and the side chapel's candles (nave), the
@@ -100,7 +100,14 @@ lengthened in the second pass), Wardens -> A 10.6 s, -> B 11.4 s, rotation
 21.5 s, mid lead 4.1 s (3.4 s bunny-hopping), longest sightline 2,850 u,
 navmesh envelope 5,696 x 4,712 u; spawn sight 0 / 0.
 
-Bot balance (Normal bots, 12 matches): Covenant 63.3% (A 63.5%, B 63.0%).
+Bot balance (Normal bots of 2026-12-21, 20 matches from seed 1000 and 20 from
+seed 2000): Covenant 55.1% (A 50.8%, B 60.8%) and 64.4% (A 58.3%, B 70.7%);
+together 60.0% (A 54.5%, B 66.4%). B's 77.5% before that date came from the
+bots, not the map (docs/design/bots.md 5: a bot aimed at the hidden chest of an
+enemy whose head showed, a carrier fought with the seed in its hand). A
+redesign of B tried on that day (a loft over the parlour with a parapet, a
+192 west door, a second Warden door) measured worse with the corrected bots
+(64.4% together, B 74.2%) and was not kept.
 """
 
 from __future__ import annotations

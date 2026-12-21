@@ -15,8 +15,6 @@ namespace game {
 
 namespace {
 
-constexpr f32 kViewRange = 4000.0f;
-constexpr f32 kHalfFovCos = 0.5f;         // 120 degree field of view
 constexpr u32 kSightTicks = 6;            // ~10 Hz per bot
 constexpr u32 kClaimFlightTicks = 192;    // a claimed throw's flight and bloom (3 s)
 constexpr u32 kYieldTicks = 64;           // a bot asked to step aside does so for a second
@@ -38,14 +36,6 @@ constexpr f32 kExecuteFrom = 12.0f;         // a staged execute starts this long
 constexpr f32 kExecuteTo = 26.0f;           // ... at the latest
 constexpr f32 kLateFrom = 0.26f;            // a late one, as a share of the round time (30-42 s of 115 s)
 constexpr f32 kLateTo = 0.37f;
-
-Vec3 view_dir(const PlayerComponent& p) {
-    const Angles a = usercmd_angles(p.last_cmd);
-    const f32 yaw = a.yaw * grim::kPi / 180.0f;
-    const f32 pitch = a.pitch * grim::kPi / 180.0f;
-    const f32 c = grim::det_cos(pitch);
-    return Vec3(grim::det_cos(yaw) * c, grim::det_sin(yaw) * c, -grim::det_sin(pitch));
-}
 
 // Whether `q` is Marked by a player of `team` (Hex Mark, archetypes.md 3).
 bool marked_for(const GameWorld& w, const PlayerComponent& q, u8 team) {
@@ -123,25 +113,6 @@ BotEconomy bot_team_economy(const GameWorld& w, u8 team) {
     const bool match_point = s.score[team_opponent(team)] + 1u >= win_at && s.overtime_index == 0;
     if (avg >= 2000 && (s.loss_level[team] >= 3 || match_point)) return BotEconomy::Force;
     return BotEconomy::Eco;
-}
-
-bool bot_can_see(const GameWorld& w, const PlayerComponent& viewer, u32 target_slot) {
-    const PlayerComponent* q = w.player(target_slot);
-    if (!q || !q->alive || !viewer.alive) return false;
-    if (status_active(viewer.status_end_tick, kStatusBlind, w.tick())) return false;
-    const Vec3 eye = bot_eye(viewer);
-    const Vec3 to = q->pm.origin - eye;
-    const f32 dist = grim::length(to);
-    if (dist > kViewRange || dist < 1.0f) return dist < 1.0f;
-    if (grim::dot(view_dir(viewer), to * (1.0f / dist)) < kHalfFovCos) return false;
-    const EntityHandle me = w.player_handle(viewer.slot);
-    const EntityHandle them = w.player_handle(target_slot);
-    const Vec3 points[3] = {bot_eye(*q), q->pm.origin + Vec3(0.0f, 0.0f, 8.0f), bot_feet(*q) + Vec3(0.0f, 0.0f, 12.0f)};
-    for (const Vec3& pt : points) {
-        const WorldTrace tr = w.trace_shot(eye, pt, me);
-        if ((tr.entity == them || (!tr.tr.hit() && !tr.hit_character)) && !sv_vision_blocked(w, eye, pt)) return true;
-    }
-    return false;
 }
 
 void BotDirector::on_map_loaded(const GameWorld& world, const BotDefs& defs) {

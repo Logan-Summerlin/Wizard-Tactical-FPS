@@ -19,6 +19,7 @@ are MVP M8 ([archetypes.md](archetypes.md)). The pre-alpha's arsenal v2
 | The Covenant's plays (formation, tempo, routes) | `game/server/bot_plays.{h,cpp}` |
 | Shared types (output, team knowledge, sight, plans, context) | `game/server/bot_context.h` |
 | Perception, team plans, step-aside requests, match monitors | `game/server/bot_director.{h,cpp}` |
+| Sight: whether a bot sees an enemy, and which part of it | `game/server/bot_sight.{h,cpp}` |
 | The Sunder brain (goals, movement, aim, channels, buying) | `game/server/bot_sunder.{h,cpp}` |
 | Cover: the nearest place out of the enemies' sight that still sees the site | `game/server/bot_cover.{h,cpp}` |
 | Utility use: when to throw what, the throw solver, the throw | `game/server/bot_utility.{h,cpp}` |
@@ -111,9 +112,10 @@ whether a teammate sees it now (`TeamKnowledge`).
 
 * **Sight** (`bot_can_see`, every 6 ticks per bot, staggered by slot): an
   enemy within 120° of the bot's view and 4,000 units, with a clear shot
-  line from the bot's eye to the enemy's eye, chest or feet (blocked by the
+  line from the bot's eye to the enemy's eye, chest or shins (blocked by the
   world, closed doors and fog that is not parted: `sv_vision_blocked`,
-  utilities.md §6). A blinded bot sees nothing.
+  utilities.md §6). A blinded bot sees nothing. The same three points say
+  where a fighting bot aims (`bot_aim_point`, section 5).
 * **Hearing** (every tick): running footsteps (1,100 u) and casts give a
   last known position with an error of 15% of the distance (seeded). A cast
   carries as far as its item's cast sound says (`audible` in `items.gdf`:
@@ -305,6 +307,13 @@ aim error that settles while it tracks, down to a floor that keeps
 wandering (a new point every 0.25–0.6 s: the aim never rests on a target).
 The aim follows a filtered estimate of the target that lags a moving one
 by the skill's `track_lag`; projectiles are led by the estimated velocity.
+The point it aims at is the head or the chest (the skill's `head_chance`)
+while that point is in clear sight, else the part of the target that shows:
+the head over a parapet, the shins under a beam (`bot_aim_point`). Until
+2026-12-21 a bot aimed at the chest of a target of which it saw only the
+head: three Covenant bots shot the parapet of Mirewood Abbey's gallery for
+a minute while the Warden behind it looked the other way (headless match,
+seed 1018).
 A bot fires when its view is within the target's size plus half its error
 and wander, so it misses like a player. Bots strafe between casts (at a
 random speed; one strafe in five stands still), and stop to cast with the
@@ -321,6 +330,16 @@ wanders by 1.5°.
   charges; until 2026-12-19 a bot took "no charges" for empty and never
   swung, so Wardens with only their daggers and a Covenant bot stood in
   sight of each other until the round ran out (headless match, seed 1023).
+  It runs straight at the target while its hull has a clear way there, else
+  along the navmesh path to it, as a bot closing in with a stream or a beam
+  does (2026-12-21: two Wardens with daggers pushed against a tomb in
+  Mirewood Abbey's nave, the carrier on its other side; seed 3008).
+* **The carrier fights with a weapon.** On its way to the plant the carrier
+  leaves the choice of the held item to the plant (the seed comes out on the
+  spot), except in a fight: with an enemy in sight it draws its best item
+  like every bot. Until 2026-12-21 a carrier that had the seed in its hand
+  (it had picked the dropped seed up) kept it there and could not cast (the
+  same match).
 * **Skeletons.** With no enemy player in sight, a bot shoots the nearest
   enemy minion it sees within 1,500 u (field of view, a clear line to its
   head, no fog between) at the head, standing, after its reaction time: any
@@ -445,7 +464,9 @@ bot of the joining team, else of the other); when the human leaves, a bot
 fills the slot again. `bot_fill` fills both teams once; `bot_difficulty`
 (0 easy, 1 normal, 2 hard) is the skill of bots added from then on.
 `bot_add <name> sunder <team> [difficulty]` adds one Sunder bot by hand.
-`bot_debug <slot>` logs a bot's state twice a second (64: every bot).
+`bot_debug <slot>` logs a bot's state twice a second (64: every bot): where
+it is, its command (moves, buttons, item selected), the item it holds with
+its charges and reserve, its goal, path corner, target and view.
 
 ## 8. Tests
 
@@ -480,7 +501,11 @@ fills the slot again. `bot_fill` fills both teams once; `bot_difficulty`
   its dagger closing in and hitting, and a bot shooting the enemy Skeletons
   it sees (`bot_cover_test`, on a map with a pillar beside each site's hold);
   a bot getting past its own team's Skeleton guarding the only way
-  (`bot_sunder_test`).
+  (`bot_sunder_test`); the aim point of a target behind a parapet, under a
+  hanging wall and behind a full wall (`bot_perception_test`), a carrier
+  with the seed in its hand drawing its wand to fight, and a bot left with
+  its dagger walking round a tomb to its target (`bot_sunder_test`, on a
+  room with a 40 u block in the middle).
 * Replay scenarios with bots (`tests/golden/replay/README.md`): `bots_plant`,
   `bots_seal`, `bots_retake`, `bots_save` (Hard bots since the 2026-12-16
   playtest, so the retake's two kills and the Seal fit the 15 s scenario).

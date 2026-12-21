@@ -291,3 +291,79 @@ TEST_CASE("bot sunder: after the plant the Covenant guards from the map's post-p
         CHECK(grim::length2d(sim.director.bot(slot).goal_pos() - site.guard[0].pos) < 1.0f);
     }
 }
+
+namespace {
+
+// The view of a player as the director's sight reads it (the last command's angles).
+void face(GameWorld& w, u32 slot, f32 yaw) {
+    PlayerComponent* p = w.player(slot);
+    REQUIRE(p);
+    usercmd_set_angles(p->last_cmd, grim::Angles(0.0f, yaw, 0.0f));
+}
+
+bool holds(const GameWorld& w, u32 slot, const char* item) {
+    const PlayerComponent* p = w.player(slot);
+    return p && p->held_index < p->inventory_count && w.items().at(p->inventory[p->held_index]).name.view() == item;
+}
+
+// The bots' room without its walls, with a tomb in the middle: 40 high, so two players on either
+// side see each other over it and neither walks across it.
+std::vector<u8> tomb_map() {
+    stest::MapBuilder b;
+    b.room(Vec3(-2048, -1024, 0), Vec3(2048, 1024, 384));
+    b.world_box(Vec3(-48, -160, 0), Vec3(48, 160, 40));
+    btest::add_sunder_entities(b);
+    return btest::with_navmesh(b.build("bots_tomb_test", 0x70B));
+}
+
+}  // namespace
+
+// Regression (headless match, Mirewood Abbey seed 3008): a carrier on its way to plant had the seed
+// in its hand when two Wardens came into view; it never drew its wand and stood facing them until
+// the round ran out.
+TEST_CASE("bot sunder: a carrier with the seed in its hand draws its wand to fight") {
+    BotSim sim(btest::short_rules(), false);
+    const u32 carrier = static_cast<u32>(sim.add("carrier", kTeamCovenant));
+    const i32 added = sim.w->add_player("enemy", kTeamWardens, false);
+    REQUIRE(added >= 0);
+    const u32 enemy = static_cast<u32>(added);
+    REQUIRE(sim.until(MatchPhase::Live, 64 * 10));
+    const SunderBot& bot = sim.director.bot(carrier);
+    for (u32 t = 0; t < 64 * 40 && bot.goal() != BotGoal::Plant; ++t) sim.step();
+    REQUIRE(bot.goal() == BotGoal::Plant);
+    REQUIRE(stest::select_item(*sim.w, static_cast<i32>(carrier), "rift_seed"));
+    // An enemy 400 units ahead in the open, in view.
+    stest::place(*sim.w, carrier, Vec3(-600, 600, 40));
+    stest::place(*sim.w, enemy, Vec3(-200, 600, 40));
+    face(*sim.w, carrier, 0.0f);
+    const u32 casts = bot.stats().casts;
+    for (u32 t = 0; t < 64 * 5 && bot.stats().casts == casts; ++t) {
+        sim.step();
+        REQUIRE(bot.goal() == BotGoal::Plant);  // still the plant's carrier: the fight alone draws the wand
+    }
+    CHECK(bot.stats().casts > casts);
+    CHECK_FALSE(holds(*sim.w, carrier, "rift_seed"));
+}
+
+// Regression (the same match): two Wardens left with their daggers ran straight at the carrier and
+// pushed against a tomb between them for the rest of the round.
+TEST_CASE("bot sunder: a bot left with its dagger walks round what stands between it and its target") {
+    const std::vector<u8> map = tomb_map();
+    BotSim sim(btest::short_rules(), false, 7, false, &map);
+    const u32 warden = static_cast<u32>(sim.add("warden", kTeamWardens));
+    const i32 added = sim.w->add_player("enemy", kTeamCovenant, false);
+    REQUIRE(added >= 0);
+    const u32 enemy = static_cast<u32>(added);
+    REQUIRE(sim.until(MatchPhase::Live, 64 * 10));
+    PlayerComponent* p = sim.w->player(warden);
+    for (u32 i = 0; i < p->inventory_count; ++i) p->spell.charges[i] = p->spell.reserve[i] = 0;  // the wand is spent
+    // Either side of the tomb, the Warden looking across it.
+    stest::place(*sim.w, warden, Vec3(300, 0, 40));
+    stest::place(*sim.w, enemy, Vec3(-300, 0, 40));
+    face(*sim.w, warden, 180.0f);
+    const PlayerComponent* q = sim.w->player(enemy);
+    const f32 health = q->health;
+    for (u32 t = 0; t < 64 * 12 && q->alive && q->health == health; ++t) sim.step();
+    CHECK((!q->alive || q->health < health));  // it got there and struck
+    CHECK(sim.director.bot(warden).stats().stuck_reports == 0);
+}

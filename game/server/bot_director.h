@@ -15,6 +15,7 @@
 // deterministic (seeded streams keyed by the world seed, slot and round).
 #pragma once
 
+#include "game/server/bot_sight.h"
 #include "game/server/bot_sunder.h"
 
 namespace game {
@@ -87,9 +88,6 @@ u32 bot_rotation_need(f32 scale, bool seen);
 // Exposed for tests.
 char bot_stack_site(u32 lost_a, u32 lost_b);
 
-// Whether `viewer` sees `target` now (bots.md 3): field of view, distance,
-// blindness, a clear line to the head, chest or feet. Exposed for tests.
-bool bot_can_see(const GameWorld& world, const PlayerComponent& viewer, u32 target_slot);
 // The economy a team plays this round (bots.md 4). Exposed for tests.
 BotEconomy bot_team_economy(const GameWorld& world, u8 team);
 

@@ -9,6 +9,7 @@
 #include "engine/core/string_util.h"
 #include "game/server/bot_cover.h"
 #include "game/server/bot_routes.h"
+#include "game/server/bot_sight.h"
 #include "game/server/sv_spell.h"
 #include "game/shared/pmove.h"
 #include "game/shared/projectile.h"
@@ -453,7 +454,10 @@ BotOutput SunderBot::think(const BotContext& ctx, u32 slot) {
         move(ctx, p, &out);
         if (goal_ == BotGoal::Plant || goal_ == BotGoal::Seal) channel(ctx, p, &out);
     }
-    if (out.cmd.item_select == 0 && goal_ != BotGoal::Plant && !throwing && !alting) select_item(ctx, p, &out);
+    // The carrier keeps the seed in hand for the plant (channel), not in a fight: with the seed held
+    // it cannot cast (headless match, Mirewood seed 3008: a carrier stood facing two Wardens).
+    const bool planting = goal_ == BotGoal::Plant && !fighting && !clearing_;
+    if (out.cmd.item_select == 0 && !planting && !throwing && !alting) select_item(ctx, p, &out);
     alerted_ =
         !fighting && !clearing_ && !throwing && !raising && !alting && goal_ != BotGoal::Plant && face_alert(ctx, p);
     // The view wanders a little: by the skill's floor in a fight, less out of one, not at all
@@ -1466,8 +1470,9 @@ void SunderBot::fight(const BotContext& ctx, const PlayerComponent& p, u32 slot,
     const GameWorld& w = ctx.world;
     const PlayerComponent* q = w.player(static_cast<u32>(target_));
     if (!q) return;
-    // Aim point: head or chest, as the aim tracks it (lagging a moving target), led for slow projectiles.
-    const Vec3 point = q->pm.origin + Vec3(0.0f, 0.0f, aim_head_ ? pmove_hull_eye_offset(q->pm) : 8.0f);
+    // Aim point: head or chest, or the part of the target that shows over its cover (bot_aim_point), as
+    // the aim tracks it (lagging a moving target), led for slow projectiles.
+    const Vec3 point = bot_aim_point(w, p, static_cast<u32>(target_), aim_head_);
     track(ctx.defs.skill(difficulty_), *q, point);
     Vec3 aim_at = track_pos_;
     const CastDef* cast_def = primary_cast(ctx, p);
@@ -1486,8 +1491,17 @@ void SunderBot::fight(const BotContext& ctx, const PlayerComponent& p, u32 slot,
     const bool close_in = cast_def && cast_def->channel && cast_def->range > 0.0f &&
                           grim::length(q->pm.origin - bot_eye(p)) > cast_def->range * kStreamClose;
     if ((melee && grim::length(q->pm.origin - bot_eye(p)) > cast_def->range) || close_in) {
-        const Vec3 to = q->pm.origin - p.pm.origin;
-        run_along(bot_slide_along_walls(w, p, Vec3(to.x, to.y, 0.0f)), yaw_, &out->cmd);
+        // Straight at the target while the way is clear, else along the navmesh path to it (the same
+        // match: two Wardens with daggers pushed against a tomb between them and the carrier).
+        Vec3 dir;
+        if (hull_clear(w, p, bot_feet(*q))) {
+            const Vec3 to = q->pm.origin - p.pm.origin;
+            dir = bot_slide_along_walls(w, p, Vec3(to.x, to.y, 0.0f));
+        } else {
+            walk_to_ = bot_feet(*q);
+            follow_path(ctx, p, &dir);
+        }
+        run_along(dir, yaw_, &out->cmd);
     } else if (covering(w.tick()) && grim::length2d(cover_ - bot_feet(p)) >= kGoalReach) {
         Vec3 dir;
         follow_path(ctx, p, &dir);
