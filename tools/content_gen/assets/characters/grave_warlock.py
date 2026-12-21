@@ -25,6 +25,7 @@ NAME = "grave_warlock"
 TEAM = "covenant"
 TITLE = "Grave Warlock"
 BLURB = "A sleepy necromancer in a deep hood and a deer-skull mask; her lantern burns green."
+SCHEME_PENDING = True     # not yet in her side's new colours: delete this line when she passes the value rule
 
 BUILD = kit.Build(bust=0.9, waist=0.95, hips=0.98, shoulders=0.96, head=1.02)
 

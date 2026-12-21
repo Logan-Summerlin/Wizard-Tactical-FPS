@@ -26,6 +26,7 @@ NAME = "star_scholar"
 TEAM = "wardens"
 TITLE = "Star Scholar"
 BLURB = "An absent-minded astrologer who charts the sky between fights and reads the battle like a star map."
+SCHEME_PENDING = True     # not yet in her side's new colours: delete this line when she passes the value rule
 
 BUILD = kit.Build(bust=0.95, waist=0.95, hips=1.0, shoulders=0.97, head=1.05)
 

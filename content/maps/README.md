@@ -12,6 +12,11 @@ python3 tools/content_gen/build_maps.py --check          # fail if a committed .
 python3 tools/content_gen/build_maps.py --preview build/mapcheck   # plan-view PNGs
 ```
 
+**Writing a new map:** follow the authoring guide in
+[tools/content_gen/mapgen/README.md](../../tools/content_gen/mapgen/README.md)
+(layout contract, prefabs, theme textures, lighting recipes, hints, the
+§4.2 bands) and check it with `python3 tools/ci/map_report.py <layout>`.
+
 `build_maps.py` also validates every entity class and key against
 `editor/trenchbroom/spellstrike.fgd`, and the Ashford layout asserts its room
 connectivity. Compiled outputs (`.bsp`, `.lit`, `.prt`, `.pts`, `.gbsp`) are

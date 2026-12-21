@@ -25,6 +25,7 @@ NAME = "blood_hexer"
 TEAM = "covenant"
 TITLE = "Blood Hexer"
 BLURB = "A haughty noble curse-caster in drill curls, a tilted top hat and a three-tiered gothic dress."
+SCHEME_PENDING = True     # not yet in her side's new colours: delete this line when she passes the value rule
 
 BUILD = kit.Build(bust=1.0, waist=0.92, hips=1.0, head=1.03)
 

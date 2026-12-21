@@ -15,7 +15,7 @@ rotations below are therefore expressed about model axes:
 
 Models
 ------
-characters/blockout.gltf   skinned humanoid, 20 joints, Body_LOD0/1/2, 7 animations
+characters/blockout.gltf   skinned humanoid, 20 joints, Body_LOD0/1/2, the clips of clips.py (the first 7 here)
 viewmodels/v_staff.gltf    first-person arm + staff, 4 joints, 4 animations (drawn for an item without a model)
 viewmodels/v_<item>.gltf   one first-person model per held item, with clips of its own (the viewmodels package)
 props/crate.gltf           rigid 32x32x32 in crate
@@ -24,6 +24,7 @@ props/barrier.gltf         rigid Arcane Barrier slab (MVP M8)
 characters/covenant.gltf   robed mage on the blockout's rig: deep pointed hood, long cloak (Ashen Covenant, MVP M7)
 characters/warden.gltf     robed mage on the blockout's rig: brimmed pointed hat, mantle, cape (Lantern Wardens, MVP M7)
 characters/<name>.gltf     the roster: ten mages on the blockout's rig, five per side (the characters package)
+world/w_<class>.gltf       a held focus per class, rigid, drawn at a character's focus attachment (foci.py)
 """
 
 from __future__ import annotations
@@ -884,9 +885,11 @@ def _write_character(name: str, sk: Skeleton, meshes_in, hit_mesh, notes, materi
         meshes_m.append((f"Body_LOD{lod}", mm))
     path = C.out_path("models", "characters", f"{name}.gltf")
 
+    from . import clips                  # imported here: clips.py builds on this module
+
     def clamped(func):
         return lambda sk_, t, dur: ground_clamp(sk_, hit_mesh, *func(sk_, t, dur))
-    anims = [(n, d, loop, clamped(f)) for n, d, loop, f in BLOCKOUT_ANIMS]
+    anims = [(n, d, loop, clamped(f)) for n, d, loop, f in clips.ANIMS]
     _export_skeletal(path, sk, meshes_m, material, f"../../textures/{material}.png", anims)
     hit = []
     for bone, group, extra in BLOCKOUT_HITBOXES:
@@ -895,7 +898,7 @@ def _write_character(name: str, sk: Skeleton, meshes_in, hit_mesh, notes, materi
     att = [(n, b, _to_engine(o)) for n, b, o in BLOCKOUT_ATTACHMENTS]
     _write_gqc(path.with_suffix(".gqc"), name, f"models/characters/{name}.gltf",
                [(0, "Body_LOD0"), (1, "Body_LOD1", 0.25), (2, "Body_LOD2", 0.1)],
-               [(a[0], a[2], a[1]) for a in BLOCKOUT_ANIMS], hit, att, BLOCKOUT_EVENTS, notes)
+               [(a[0], a[2], a[1]) for a in clips.ANIMS], hit, att, clips.EVENTS, notes)
     return [f"models/characters/{name}.gltf", f"models/characters/{name}.gqc"]
 
 
@@ -1150,9 +1153,9 @@ def build_mage_mesh(sk: Skeleton, lod: int, add_outfit) -> MeshBuilder:
 FACTION_CHARACTERS = [
     # name (model and atlas), outfit, note for the .gqc
     ("covenant", _covenant_outfit,
-     "Ashen Covenant: robed mage with a deep pointed hood (team colour: ember) and a long cloak."),
+     "Ashen Covenant: black-robed mage with a deep pointed hood (team colour) and a long navy cloak."),
     ("warden", _warden_outfit,
-     "Lantern Wardens: robed mage with a wide-brimmed pointed hat and a shoulder mantle (team colour: azure)."),
+     "Lantern Wardens: white-robed mage with a wide-brimmed pointed hat and a shoulder mantle (team colour)."),
 ]
 
 
@@ -1541,5 +1544,5 @@ def generate() -> list[str]:
     b, _, _ = generate_v_staff()
     c, _, _ = generate_props()
     # Imported here: both packages build on this module.
-    from . import characters, viewmodels
-    return a + characters.generate() + b + viewmodels.generate() + c
+    from . import characters, foci, viewmodels
+    return a + characters.generate() + b + viewmodels.generate() + c + foci.generate()

@@ -1,14 +1,18 @@
 """Cinder Witch (Ashen Covenant): a cocky fire witch who has burnt her own hat more than once.
+Covenant scheme (paint.COVENANT): black cloth, dark navy linings, dark red trim, the team's
+crimson on the capelet, the hat's band and brim and the skirt's hem; her ash-white hair and a few
+small, bright embers are her accents. She holds a wand.
 
 She wears a huge tattered pointed hat, tilted to one side, with a wide ragged brim, a crooked
 scorched tip that still smoulders (it bobs on two swinging joints) and a little lantern hanging
-off the brim (it swings). Her ash-grey hair turns deep red and then glowing ember at the tips;
+off the brim (it swings). Her ash-white hair turns deep red and then glowing ember at the tips;
 most of it goes into one thick side braid on her left that hangs past her waist and ends in a
 burning tuft (a chain of four swinging joints). Sharp amber cat eyes, a fanged smirk, a soot
-smudge on her cheek. A short ragged capelet over a high flared collar (team colour), a charcoal
-dress with a deep-red laced corset, a bone-white blouse with puffed sleeves, fingerless gloves,
-a leather belt with pouches, and a skirt cut short at the front and long and ragged at the back
-with an ember lining, over striped stockings and scuffed buckled boots.
+smudge on her cheek. A short ragged capelet over a high flared collar (team colour), a black
+dress with a deep-red laced corset over a navy blouse with puffed black sleeves, fingerless
+gloves, a black leather belt with pouches, and a skirt cut short at the front and long and
+ragged at the back with a navy lining and a team hem, over black and dark red striped stockings
+and scuffed buckled black boots.
 """
 
 from __future__ import annotations
@@ -26,17 +30,19 @@ NAME = "cinder_witch"
 TEAM = "covenant"
 TITLE = "Cinder Witch"
 BLURB = "A cocky fire witch with a smouldering hat she has burnt more than once and a braid that ends in embers."
+FOCUS = "wand"
 
 BUILD = kit.Build(bust=1.0, waist=0.95, hips=1.0, head=1.03)
 
-# Her palette: charcoal, ash grey, bone white, deep red, brass (the team colour is the game's ember).
+# Her palette: the Covenant's black, navy and dark red; ash-white hair, brass and embers as accents.
 SKIN, SKIN_SHADE = (255, 230, 214), (236, 182, 170)
 ASH, ASH_DARK, ASH_LIGHT = (202, 194, 198), (128, 118, 132), (242, 238, 238)
-CHAR, CHAR_DARK = (62, 56, 66), (40, 35, 44)
-BONE, BONE_DARK = (238, 228, 208), (196, 180, 170)
-RED, RED_DARK = (150, 36, 42), (100, 24, 36)
+CHAR, CHAR_DARK = P.COVENANT.cloth, P.COVENANT.cloth_shade
+NAVY, NAVY_DARK = P.COVENANT.second, P.COVENANT.second_shade
+BONE = (226, 216, 200)                # laces and stitches only
+RED, RED_DARK = P.COVENANT.trim, P.COVENANT.trim_shade
 BRASS = (216, 166, 84)
-LEATHER, LEATHER_DARK = (104, 66, 52), (70, 44, 40)
+LEATHER, LEATHER_DARK = (58, 44, 48), (36, 28, 34)
 EMBER, EMBER_HOT = (255, 112, 36), (255, 206, 104)
 SOOT = (34, 28, 32)
 
@@ -44,10 +50,11 @@ SWATCHES = {
     "brass": P.Swatch(BRASS, spec=0.6),
     "leather": LEATHER,
     "leather_dark": LEATHER_DARK,
-    "band": RED,
+    "band": P.Swatch(RED, team=True),          # hat band, braid ties and bow, cuffs: crimson
     "lining": RED_DARK,
     "brim_under": (88, 30, 38),
     "bone": BONE,
+    "navy": NAVY,
     "gem": P.Swatch(EMBER, illum=1.0),
     "flame": P.Swatch(EMBER_HOT, illum=1.0),
 }
@@ -410,10 +417,11 @@ def _paint_hair(canvas: P.Canvas, rng) -> None:
 
 def _paint_hat(canvas: P.Canvas, rng) -> None:
     u, v = canvas.uv("headgear")
-    crown = P.mix(P.flat(u, (210, 210, 210)), (150, 150, 150), P.folds(rng, u, v, 5, depth=0.9))
+    crown = P.mix(P.flat(u, CHAR), CHAR_DARK, P.folds(rng, u, v, 5, depth=0.9))
+    crown = P.mix(crown, P.COVENANT.cloth_light, P.band(np.abs(u - 0.38), 0.0, 0.025) * P.band(v, 0.05, 0.6))
     canvas.put("headgear", crown)
+    canvas.set_team("headgear", P.band(v, 0.03, 0.17))           # a crimson band round the crown
     burnt = P.zigzag(u, v, 7, 0.6, 0.1)
-    canvas.set_team("headgear", 1.0 - burnt)
     patch = P.band(np.abs(u - 0.42), 0.0, 0.07) * P.band(v, 0.2, 0.36)
     stitch = (P.band(np.abs(np.abs(u - 0.42) - 0.07), 0.0, 0.008) * P.band(v, 0.2, 0.36) +
               P.band(np.abs(u - 0.42), 0.0, 0.07) * (P.band(np.abs(v - 0.2), 0.0, 0.006) +
@@ -439,7 +447,7 @@ def _paint_outfit(canvas: P.Canvas, rng) -> None:
     u, v = canvas.uv("torso")                                    # the dress: blouse front over the bust
     dress = P.mix(P.flat(u, CHAR), CHAR_DARK, P.band(np.abs(u - 0.5), 0.33, 0.5))
     blouse = P.band(np.abs(u - 0.5), 0.0, 0.09) * P.band(v, 0.0, 0.4)
-    dress = P.mix(dress, BONE, blouse)
+    dress = P.mix(dress, NAVY, blouse)
     dress = P.mix(dress, BRASS, blouse * (np.hypot((u - 0.5) * 24, ((v * 14) % 1.0) - 0.5) < 0.28))
     canvas.put("torso", dress)
 
@@ -448,20 +456,21 @@ def _paint_outfit(canvas: P.Canvas, rng) -> None:
     lace = P.band(np.abs(np.abs(u - 0.5) - 0.06 * np.abs(((v * 6) % 1.0) * 2 - 1)), 0.0, 0.012)
     corset = P.mix(corset, CHAR_DARK, P.band(np.abs(u - 0.5), 0.0, 0.05))
     corset = P.mix(corset, BONE, lace * P.band(np.abs(u - 0.5), 0.0, 0.06))
-    corset = P.mix(corset, BRASS, P.band(v, 0.0, 0.05) + P.band(v, 0.95, 1.0))
     canvas.put("extra_a", corset, spec=0.15)
+    canvas.set_team("extra_a", 1.0 - np.clip(P.band(np.abs(u - 0.5), 0.0, 0.06) + P.band(v, 0.0, 0.05) +
+                                             P.band(v, 0.95, 1.0), 0.0, 1.0))      # the corset is a team panel
+    canvas.px("extra_a")[...] = P.mix(canvas.px("extra_a"), BRASS, P.band(v, 0.0, 0.05) + P.band(v, 0.95, 1.0))
 
     u, v = canvas.uv("skirt")                                    # skirt: charcoal folds, ember hem, scorch
     skirt = P.mix(P.flat(u, CHAR), CHAR_DARK, P.folds(rng, u, v, 18))
     canvas.put("skirt", skirt)
-    hem = P.band(v, 0.84, 1.0)
+    hem = P.band(v, 0.76, 1.0)
     canvas.set_team("skirt", hem)
-    trim = P.band(v, 0.81, 0.84)
+    trim = P.band(v, 0.73, 0.76)
     canvas.px("skirt")[...] = P.mix(P.mix(canvas.px("skirt"), RED, trim), SOOT, P.zigzag(u, v, 26, 0.93, 0.07))
 
-    u, v = canvas.uv("extra_b")                                  # skirt lining: team colour
-    canvas.put("extra_b", P.mix(P.flat(u, (190, 190, 190)), (140, 140, 140), P.folds(rng, u, v, 14)))
-    canvas.set_team("extra_b", np.ones_like(u))
+    u, v = canvas.uv("extra_b")                                  # skirt lining: navy
+    canvas.put("extra_b", P.mix(P.flat(u, NAVY), NAVY_DARK, P.folds(rng, u, v, 14)))
 
     u, v = canvas.uv("cloak")                                    # capelet and collar: team colour, a sigil
     cloak = P.mix(P.flat(u, (205, 205, 205)), (150, 150, 150), P.folds(rng, u, v, 6, depth=0.8))
@@ -478,9 +487,10 @@ def _paint_outfit(canvas: P.Canvas, rng) -> None:
     canvas.px("cloak")[...] = P.mix(P.mix(canvas.px("cloak"), CHAR_DARK, sigil), SOOT, scorch)
     canvas.masks("cloak")[..., 2] *= (1.0 - sigil) * (1.0 - scorch)
 
-    u, v = canvas.uv("sleeve")                                   # puffed blouse sleeves
-    canvas.put("sleeve", P.mix(P.flat(u, BONE), BONE_DARK, P.folds(rng, u, v, 7, depth=1.0) +
-                               P.band(np.abs(u - 0.5), 0.38, 0.5)))
+    u, v = canvas.uv("sleeve")                                   # puffed sleeves: black, a navy slash
+    sleeve = P.mix(P.flat(u, CHAR), CHAR_DARK, P.folds(rng, u, v, 7, depth=1.0) + P.band(np.abs(u - 0.5), 0.38, 0.5))
+    sleeve = P.mix(sleeve, NAVY, P.band(np.abs(u - 0.5), 0.0, 0.06) * P.band(v, 0.15, 0.85))
+    canvas.put("sleeve", P.mix(sleeve, P.COVENANT.cloth_light, P.band(np.abs(u - 0.42), 0.0, 0.015)))
 
     u, v = canvas.uv("extra_c")                                  # boots: laced front, scuffs
     boot = P.mix(P.flat(u, LEATHER), LEATHER_DARK, P.band(np.abs(u - 0.5), 0.34, 0.5))
@@ -496,7 +506,7 @@ def _paint_limbs(canvas: P.Canvas) -> None:
     P.paint_bands(canvas, "arm", [(0.0, 1.0, CHAR), (0.86, 0.9, RED)])          # fingerless gloves
     P.paint_bands(canvas, "hand", [(0.0, 0.55, CHAR), (0.0, 0.06, RED)])
     stocking_top = (37.6 - 28.4) / (37.6 - 15.0)
-    P.paint_bands(canvas, "leg", [(stocking_top, 1.0, BONE), (stocking_top, stocking_top + 0.04, RED)])
+    P.paint_bands(canvas, "leg", [(stocking_top, 1.0, RED_DARK), (stocking_top, stocking_top + 0.04, BRASS)])
     u, v = canvas.uv("leg")
     canvas.px("leg")[...] = P.mix(canvas.px("leg"), CHAR, P.band(v, stocking_top + 0.04, 1.0) * P.stripes(v, 16, 0.5))
     u, v = canvas.uv("foot")

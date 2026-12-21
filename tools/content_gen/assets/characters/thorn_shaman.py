@@ -28,6 +28,7 @@ NAME = "thorn_shaman"
 TEAM = "covenant"
 TITLE = "Thorn Shaman"
 BLURB = "A bog witch-doctor crowned with dead branches; the trees whisper to her, and she answers."
+SCHEME_PENDING = True     # not yet in her side's new colours: delete this line when she passes the value rule
 
 BUILD = kit.Build(bust=1.0, waist=0.96, hips=1.04, shoulders=0.98, arms=0.96, head=1.0)
 

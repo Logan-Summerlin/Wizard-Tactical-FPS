@@ -306,10 +306,10 @@ def check(content: Path) -> list[str]:
         detail = b.scalar("detail")
         if isinstance(detail, str) and not (content / f"{detail}.png").exists():
             problems.append(f"materials.gdf: {name}: detail texture '{detail}' missing")
-        flag = b.scalar("flags")
+        flags = [str(f) for f in _walk_strings(b.get("flags") or [])]
         expect = ("sky" if texdb.is_sky(name) else "liquid" if texdb.is_liquid(name) else
                   "alphatest" if texdb.is_alpha_tested(name) else "nodraw" if texdb.is_tool(name) else None)
-        if expect and flag != expect:
+        if expect and expect not in flags:
             problems.append(f"materials.gdf: {name}: expected flags {expect}")
 
     # Surfaces: footstep and impact sounds exist.

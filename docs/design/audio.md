@@ -149,6 +149,31 @@ name (also across files) and, by default, loads every definition's file now.
 **`sound_play` never loads files**: a definition whose sound is missing plays
 nothing (warned once).
 
+### Character voice lines (`class voice`)
+
+The ten roster characters speak sixteen lines each (PREALPHA_PLAN §5). The
+script — ids, sound names, captions, and when the client plays each line —
+is `content/defs/voices.gdf`; its header is the client's specification. The
+sounds are `sounds/voice/<character>/<id>.wav` in `sounds.gdf`:
+
+| | Lines | Pain (`hurt`, `death`) |
+|---|---|---|
+| class | `voice` (steal rank 2: above spells, footsteps and world, below ui and objective) | `voice` |
+| audible | 1400 units (the curve's voice class: full level to 64 u, `k` 1.5) | 1200 (as `player/hurt`) |
+| priority | 7 for the callouts `plant`, `seal`, `utility`, `spotted`, `low_health`, `last_alive`; 6 otherwise | 7 |
+| format | 22050 Hz mono 16-bit, 0.3–2.0 s | same |
+
+The client plays a player's lines on one entity channel, so a new line
+replaces her previous one instead of stacking. **The files are synthesised
+placeholders** (a formant "babble" voice per character, with the caption's
+length, rhythm and intonation; tools/content_gen/README.md "Voices"); a
+recording replaces a file under the same name and nothing else changes.
+
+Memory: precaching every definition decodes the whole set at the device
+rate. At 48 kHz the 160 voice lines take ≈ 15 MiB of `audio.sfx` and all
+308 shipped sounds ≈ 31 MiB of the 48 MB budget; a client that precaches
+voice lines only for the characters in the match saves most of the 15.
+
 ## 4. Voices and stealing
 
 The pool has `snd_voices` voices (16..64, default 48; the Low preset sets 32;
@@ -285,7 +310,7 @@ kept half full ≈ 0.34 s, covering main-thread hitches); the mixer consumes it.
 | Item | Budget | Measured (dev box, GCC RelWithDebInfo) |
 |---|---|---|
 | mixer CPU | ~1 ms per callback on the HD 520 rig (ADR-0009) | 48 positional, filtered, occluded voices: 12 ms per second of audio = **0.12 ms per 10 ms period** |
-| decoded SFX | 48 MB (`audio.sfx`) | shipped `sounds.gdf` (28 sounds): ≈ 2.5 MiB (16-bit mono at 48 kHz) |
+| decoded SFX | 48 MB (`audio.sfx`) | shipped `sounds.gdf` (28 sounds): ≈ 2.5 MiB (16-bit mono at 48 kHz); pre-alpha (308 sounds, 160 of them voice lines): ≈ 31 MiB |
 | streams | 16 MB (`audio.stream`) | 0.5 MB rings + compressed files |
 | latency | — | 10 ms period × 2 (snd_period_ms) |
 

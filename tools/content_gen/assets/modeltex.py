@@ -12,6 +12,7 @@ v_staff.png      256x256  first-person arm, gloved hand and staff
 v_<item>.png     256x256  an item viewmodel's atlas and v_<item>_mp.png (the viewmodels package)
 <character>.png  512x512  a roster character's atlas and <character>_mp.png (the characters package)
 props.png        128x128  crate + wall torch atlas
+w_foci.png       256x256  the held foci (foci.py) and w_foci_mp.png: the crystals take the team mask and glow
 
 UV regions come from layout.py, shared with models.py. Albedo maps are
 painted at 2x, downsampled and quantised to <= 64 colours; the multipurpose
@@ -336,10 +337,13 @@ class MageLook:
     hat: bool           # headgear rect: False = hood and cowl, True = hat crown with a band
 
 
+# The team schemes (PREALPHA_PLAN 5; characters/paint.py SCHEMES): a dark Covenant (black robe, navy
+# cloak, dark red piping), a light Warden (white robe, pale blue cape, gold piping).
 MAGE_LOOKS = [
-    MageLook("covenant", robe=(74, 62, 58), robe_dark=(46, 38, 36), cloak=(50, 44, 46), piping=(30, 24, 22),
+    MageLook("covenant", robe=(42, 38, 46), robe_dark=(26, 24, 30), cloak=(30, 34, 58), piping=(124, 26, 36),
              hat=False),
-    MageLook("warden", robe=(104, 106, 114), robe_dark=(66, 68, 78), cloak=(78, 82, 96), piping=BRASS, hat=True),
+    MageLook("warden", robe=(232, 230, 224), robe_dark=(186, 190, 212), cloak=(212, 226, 246), piping=(226, 184, 92),
+             hat=True),
 ]
 
 
@@ -656,6 +660,6 @@ def paint_barrier():
 def generate() -> list[str]:
     mages = [f for look in MAGE_LOOKS for f in paint_mage(look)]
     # Imported here: both packages build on this module.
-    from . import characters, viewmodels
+    from . import characters, foci, viewmodels
     return (paint_blockout() + mages + characters.generate_textures() + paint_v_staff() +
-            viewmodels.generate_textures() + paint_props() + paint_barrier())
+            viewmodels.generate_textures() + paint_props() + paint_barrier() + foci.paint())

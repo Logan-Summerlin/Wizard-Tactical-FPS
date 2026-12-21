@@ -980,6 +980,7 @@ def ak_sign_b(rng, W, H):
 
 def _specs() -> list[TexSpec]:
     from . import sky as SKY
+    from . import theme_textures as THEME
     T = TexSpec
     return [
         T("gb_floor", "gb_floor", 128, 128, "RGB", "graybox", gb_floor),
@@ -1017,13 +1018,14 @@ def _specs() -> list[TexSpec]:
         T("ak_sign_a", "ak_sign_a", 64, 64, "RGB", "material", ak_sign_a),
         T("ak_sign_b", "ak_sign_b", 64, 64, "RGB", "material", ak_sign_b),
         T("sky_dusk", "sky_dusk", 128, 128, "RGB", "sky", SKY.sky_dusk_flat),
+        *[T(n, n, 128, 128, "RGB", "sky", SKY.flat_standin(n)) for n in SKY.SKIES],  # painted skies (sky.py)
         T("clip", "clip", 64, 64, "RGB", "tool", tool_clip),
         T("skip", "skip", 64, 64, "RGB", "tool", tool_skip),
         T("hint", "hint", 64, 64, "RGB", "tool", tool_hint),
         T("trigger", "trigger", 64, 64, "RGB", "tool", tool_trigger),
         T("origin", "origin", 64, 64, "RGB", "tool", tool_origin),
         T("nodraw", "nodraw", 64, 64, "RGB", "tool", tool_nodraw),
-    ]
+    ] + THEME.specs(T)
 
 
 WORLD_TEXTURES = None  # populated lazily (sky module imports this one)

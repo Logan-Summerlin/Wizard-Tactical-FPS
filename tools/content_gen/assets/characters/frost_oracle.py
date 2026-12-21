@@ -24,6 +24,7 @@ NAME = "frost_oracle"
 TEAM = "wardens"
 TITLE = "Frost Oracle"
 BLURB = "A serene seer of the far north under a crown of ice: she speaks rarely and is always right."
+SCHEME_PENDING = True     # not yet in her side's new colours: delete this line when she passes the value rule
 
 BUILD = kit.Build(bust=0.95, waist=0.92, hips=0.95, shoulders=1.0, arms=0.95, head=1.02)
 

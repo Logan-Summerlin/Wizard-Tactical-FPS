@@ -209,6 +209,12 @@ Cube map name: worldspawn (or `info_map_params`) `skyname` ->
 `textures/sky/<name>`, else the sky material's `skybox` statement, else
 `textures/sky/<sky material name>`.
 Faces: a 6-face `.gtex` (texc) or `<name>_ft/_bk/_lf/_rt/_up/_dn.png|.tga`.
+Whatever the stored format, the cube is RGBA8 on the GPU with a mip chain
+built at load (6 x n^2 x 4 x 4/3 bytes: 8.4 MB at 512^2, 2.1 MB at 256^2), so
+the content build stores the painted skies full colour (texc `--format rgba8
+--palette 0 --no-mips`; only the legacy `sky_dusk` keeps palette + BC1).
+The skies and their matching `light_environment` values:
+tools/content_gen/README.md ("Sky cubemap").
 
 Convention: tools/content_gen/README.md ("Sky cubemap"): face `ft` looks
 along +X with -Y to its right, etc. `sky.cpp` builds its own cube image with

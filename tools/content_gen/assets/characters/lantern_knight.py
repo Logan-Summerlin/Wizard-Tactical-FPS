@@ -1,15 +1,17 @@
-"""Lantern Knight: the battle-mage captain of the Lantern Wardens (defenders, azure). Upright,
-earnest, first through the door; she takes her oath very seriously.
+"""Lantern Knight: the battle-mage captain of the Lantern Wardens (defenders). Upright,
+earnest, first through the door; she takes her oath very seriously. Warden scheme
+(paint.WARDENS): white-and-gold plate over white cloth, the team's sky blue on the tabard
+panels, the half-cape and the sleeves, golden blonde hair. She carries a lance.
 
 Golden blonde hair with a blunt fringe and two side locks, gathered into a high ponytail that
-streams out behind from under a winged steel circlet and swings (a chain of three joints), tied
-with a team-colour ribbon. Sharp teal eyes, stern brows, a set mouth, a small scar on her left
-cheek. Light plate in polished steel edged with gold: a shaped breastplate, a high gorget, big
-layered pauldrons that stand off the shoulders with a raised neck guard, vambraces with flared
-gauntlet cuffs, greaves with knee cops and steel sabatons. Over a navy pleated underskirt hang a
-front and a back tabard panel in the team colour carrying her order's lantern emblem, with
-riveted tassets at the hips; a team-colour half-cape hangs off her left shoulder and swings,
-and a pale-gold glowing lantern hangs on a hook and a short chain at her right hip and swings.
+streams out behind from under a winged circlet and swings (a chain of three joints), tied with a
+team-colour ribbon. Sharp teal eyes, stern brows, a set mouth, a small scar on her left cheek.
+Light plate in white enamel edged with gold: a shaped breastplate, a high gorget, big layered
+pauldrons that stand off the shoulders with a raised neck guard, vambraces with flared gauntlet
+cuffs, greaves with knee cops and sabatons. Over a white pleated underskirt hang a front and a
+back tabard panel in the team colour carrying her order's lantern emblem, with riveted tassets
+at the hips; a team-colour half-cape hangs off her left shoulder and swings, and a pale-gold
+glowing lantern hangs on a hook and a short chain at her right hip and swings.
 """
 
 from __future__ import annotations
@@ -27,14 +29,15 @@ NAME = "lantern_knight"
 TEAM = "wardens"
 TITLE = "Lantern Knight"
 BLURB = "The Wardens' battle-mage captain: plate, oath and a lantern that never goes out."
+FOCUS = "lance"
 
 BUILD = kit.Build(bust=0.95, waist=0.98, hips=1.0, shoulders=1.02, head=1.02)
 
 HAIR, HAIR_DARK, HAIR_LIGHT = (250, 214, 122), (204, 156, 88), (255, 246, 206)
 SKIN, SKIN_SHADE = (255, 230, 212), (236, 188, 172)
-STEEL, STEEL_DARK, STEEL_LIGHT = (196, 206, 224), (122, 132, 160), (242, 246, 255)
-GOLD, GOLD_DARK = (240, 200, 104), (184, 136, 62)
-NAVY, NAVY_DARK = (46, 54, 92), (30, 34, 62)
+STEEL, STEEL_DARK, STEEL_LIGHT = P.WARDENS.metal, P.WARDENS.metal_shade, (252, 252, 255)   # white enamel
+GOLD, GOLD_DARK = P.WARDENS.trim, P.WARDENS.trim_shade
+CLOTH, CLOTH_SHADE = P.WARDENS.cloth, P.WARDENS.cloth_shade
 WHITE, WHITE_SHADE = (246, 244, 238), (204, 204, 220)
 GLOW = (255, 238, 176)
 IRIS = (52, 178, 168)
@@ -42,8 +45,8 @@ IRIS = (52, 178, 168)
 SWATCHES = {
     "gold": P.Swatch(GOLD, spec=0.7),
     "steel": P.Swatch(STEEL, spec=0.7),
-    "navy": NAVY,
-    "leather": (58, 50, 74),
+    "cloth": CLOTH,
+    "leather": (214, 194, 156),
     "ribbon": P.Swatch((0, 0, 0), team=True),
     "glow": P.Swatch(GLOW, illum=1.0),
 }
@@ -164,7 +167,7 @@ def _gorget(fig: kit.Figure) -> None:
     rings = [fig.ring((0, 56.8, 0.3), 6.8, 4.0, 0.0, "chest"), fig.ring((0, 59.0, 0.1), 4.4, 3.6, 0.4, "chest"),
              fig.ring((0, 60.4, 0.15), 2.5, 2.4, 0.7, ("chest", "neck", 0.5)),
              fig.ring((0, 62.0, 0.3), 2.25, 2.25, 1.0, "neck")]
-    fig.tube(rings, 14, (0, 1, 0), (0, 0, 1), "steel", cap_end="navy")
+    fig.tube(rings, 14, (0, 1, 0), (0, 0, 1), "steel", cap_end="cloth")
     fig.tube([fig.ring((0, 61.6, 0.3), 2.32, 2.32, 0.0, "neck"), fig.ring((0, 62.1, 0.3), 2.32, 2.32, 1.0, "neck")],
              14, (0, 1, 0), (0, 0, 1), "gold", upto=1)
 
@@ -234,7 +237,7 @@ def _tassets(fig: kit.Figure) -> None:
 
 
 def _skirt(fig: kit.Figure) -> None:
-    fig.skirt(UNDERSKIRT, rect="headgear", columns=20, under="navy", hem=lambda az: 0.5 * abs(math.sin(math.radians(az * 5))))
+    fig.skirt(UNDERSKIRT, rect="headgear", columns=20, under="cloth", hem=lambda az: 0.5 * abs(math.sin(math.radians(az * 5))))
     _tabard(fig, True)
     _tabard(fig, False)
     _tassets(fig)
@@ -409,7 +412,7 @@ def _paint_armour(canvas: P.Canvas) -> None:
 
 def _paint_cloth(canvas: P.Canvas, rng) -> None:
     u, v = canvas.uv("headgear")                                        # navy pleated underskirt
-    img = P.mix(P.flat(u, NAVY), NAVY_DARK, P.folds(rng, u, v, 14, depth=0.9))
+    img = P.mix(P.flat(u, CLOTH), CLOTH_SHADE, P.folds(rng, u, v, 14, depth=0.9))
     img = P.mix(img, (214, 214, 214), P.band(v, 0.7, 0.84))
     img = P.mix(img, GOLD, P.band(v, 0.84, 0.9))
     img = P.mix(img, WHITE, P.band(v, 0.9, 1.0))
@@ -422,16 +425,16 @@ def _paint_cloth(canvas: P.Canvas, rng) -> None:
     canvas.put("cloak", img)
     canvas.set_team("cloak", 1.0 - np.clip(trim, 0, 1))
     u, v = canvas.uv("torso")                                           # navy arming doublet under the plate
-    canvas.put("torso", P.flat(u, NAVY))
+    canvas.put("torso", P.flat(u, CLOTH))
 
 
 def _paint_body(canvas: P.Canvas) -> None:
     P.paint_skin(canvas, SKIN, SKIN_SHADE)
-    P.paint_bands(canvas, "leg", [(0.0, 1.0, NAVY)])
+    P.paint_bands(canvas, "leg", [(0.0, 1.0, CLOTH)])
     u, v = canvas.uv("arm")                                             # sleeves in the order's colour, navy cuff
     img = P.mix(P.flat(u, (214, 214, 214)), (160, 160, 168), P.band(np.abs(u - 0.5), 0.34, 0.5))
     cuff = P.band(v, 0.86, 1.0)
-    canvas.put("arm", P.mix(img, NAVY, cuff))
+    canvas.put("arm", P.mix(img, CLOTH, cuff))
     canvas.set_team("arm", 1.0 - cuff)
     u, v = canvas.uv("hand")                                            # steel gauntlets, gold knuckles
     img = P.mix(_metal(u, v), STEEL_DARK, P.band(v, 0.55, 1.0) * P.stripes(u, 8, 0.18))

@@ -246,6 +246,69 @@ def padded_fft_band(x, sr, lo=None, hi=None, order=2, pad_s=0.25):
     return y[:len(x)]
 
 
+def minimum_phase(mag, nfft):
+    """Minimum-phase (causal) spectra with the magnitudes mag (..., nfft//2+1),
+    by cepstral folding along the last axis."""
+    c = np.fft.irfft(np.log(np.maximum(mag, 1e-6)), nfft, axis=-1)
+    fold = np.zeros(nfft)
+    fold[0] = 1.0
+    fold[1:nfft // 2] = 2.0
+    fold[nfft // 2] = 1.0
+    return np.exp(np.fft.rfft(c * fold, nfft, axis=-1))
+
+
+def ola_frame_centres(n, win):
+    """Frame count and frame-centre sample positions of ola_filter for a
+    signal of n samples (Hann frames of win samples, hop win // 2)."""
+    hop = win // 2
+    count = int(math.ceil((n + hop) / hop))
+    return count, np.arange(count) * hop + win / 2 - hop
+
+
+def ola_filter(x, mags, win, nfft):
+    """Time-varying filtering by block convolution: x is cut into Hann frames
+    of win samples at hop win // 2 (the windows sum to one), frame k is
+    filtered by the minimum-phase filter with magnitudes mags[k] (nfft//2+1
+    bins; ola_frame_centres says where frame k sits) and the frames are
+    overlap-added. The filter's impulse response may be up to nfft - win
+    samples long. Vectorised: no per-sample Python loop."""
+    hop = win // 2
+    n = len(x)
+    count = mags.shape[0]
+    assert nfft % hop == 0 and count == ola_frame_centres(n, win)[0]
+    xp = np.zeros(count * hop + win)
+    xp[hop:hop + n] = x
+    idx = np.arange(count)[:, None] * hop + np.arange(win)[None, :]
+    w = 0.5 - 0.5 * np.cos(2 * np.pi * np.arange(win) / win)
+    y = np.fft.irfft(np.fft.rfft(xp[idx] * w, nfft, axis=1) * minimum_phase(mags, nfft), nfft, axis=1)
+    blocks = nfft // hop
+    out = np.zeros((count + blocks, hop))
+    y = y.reshape(count, blocks, hop)
+    for b in range(blocks):
+        out[b:b + count] += y[:, b, :]
+    return out.reshape(-1)[hop:hop + n]
+
+
+def smooth(x, sr, seconds):
+    """Zero-phase moving average with a Hann kernel of the given length
+    (control-signal smoothing; the edges are held, not zero-padded)."""
+    m = max(1, int(round(seconds * sr)))
+    if m < 3:
+        return np.asarray(x, np.float64)
+    k = np.hanning(m)
+    k /= k.sum()
+    pad = m
+    xp = np.concatenate([np.full(pad, x[0]), x, np.full(pad, x[-1])])
+    return np.convolve(xp, k, mode="same")[pad:pad + len(x)]
+
+
+def resample_linear(x, factor):
+    """Pitch/speed change by linear interpolation: factor > 1 = higher and
+    shorter."""
+    n = int(len(x) / factor)
+    return np.interp(np.arange(n) * factor, np.arange(len(x)), x)
+
+
 def sample_hold(rng, n, sr, rate_lo, rate_hi, circular_n=None):
     """Random sample-and-hold gate (electric crackle)."""
     out = np.zeros(n)
