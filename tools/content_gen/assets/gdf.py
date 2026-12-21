@@ -2,7 +2,8 @@
 
 Grammar handled (PROJECT_PLAN 10.2 style):
     <type> <name|"name"> { <entries> }
-    entry       := key value* NEWLINE  |  key { ... }  |  key [ ... ]
+    entry       := key value* NEWLINE  |  key value* { ... }  |  key [ ... ]
+                   (a block after values is named by its first value)
     single-line braces: inside { } on one line, the first token after a key
     is a value and every further unquoted token starting with a letter or
     underscore starts a new key.
@@ -118,6 +119,11 @@ def _parse_body(toks, i, name="") -> tuple[list, int]:
             vals.append(_value(u))
             first = False
             i += 1
+        if vals and i < len(toks) and toks[i].text == "{" and not toks[i].quoted:
+            # `key value { ... }` (e.g. voices.gdf `line kill { ... }`): a block named by its first value
+            sub, i = _parse_body(toks, i + 1, key)
+            entries.append((key, Block(key, str(vals[0]), sub)))
+            continue
         entries.append((key, vals))
     raise ParseError(f"unterminated block {name!r}")
 
