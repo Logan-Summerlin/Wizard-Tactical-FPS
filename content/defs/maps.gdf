@@ -26,7 +26,7 @@ map mirewood_abbey {
 }
 
 map velthar_spire {
-    title       "Velthar Spire"
+    title       "Spire of Vel'Thar"
     description "A mage tower at night: library atrium and galleries"
     sky         "textures/sky/sky_stars"
 }

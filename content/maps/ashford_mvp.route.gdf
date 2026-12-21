@@ -1,12 +1,12 @@
-// ashford_keep.route.gdf -- bot routes for Ashford Keep (the gray box's
+// ashford_mvp.route.gdf -- bot routes for Ashford Keep (the gray box's
 // routes on the final layout; docs/design/game.md 11). The bhop route is the
-// timedemo and content replay golden of the shipped map (bhop_ashford_keep).
+// timedemo and content replay golden of the shipped map (bhop_ashford_mvp).
 //
 // point x y z [radius] [flags...]
 //   z is the FEET height (the floor under the point), radius the horizontal
 //   reach distance (default 48). Flags: run (no bunny hops toward this point:
 //   doorways, stairs, tight turns), walk, jump, crouch, precise.
-// Room coordinates: tools/content_gen/mapgen/layouts/ashford_gb.py (ashford_keep.py
+// Room coordinates: tools/content_gen/mapgen/layouts/ashford_gb.py (ashford_mvp.py
 // finishes that layout).
 
 // The Phase 1 gate route: a lit loop through mid, the Nexus B courtyard, the

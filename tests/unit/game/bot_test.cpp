@@ -253,7 +253,7 @@ TEST_CASE("bot: use holds +use standing still, the objective item in hand") {
 }
 
 TEST_CASE("bot: shipped route files parse") {
-    for (const char* name : {"lab_movement", "ashford_gb", "ashford_keep"}) {
+    for (const char* name : {"lab_movement", "ashford_gb", "ashford_mvp"}) {
         std::vector<grim::u8> text;
         const std::string path = std::string(GRIM_SOURCE_DIR) + "/content/maps/" + name + ".route.gdf";
         REQUIRE(read_file(path, &text));
@@ -271,8 +271,8 @@ TEST_CASE("bot: shipped bhop routes complete laps on the compiled maps") {
         const char* route;
         u32 min_laps;
     };
-    const Case cases[] = {{"lab_movement", "bhop", 1}, {"lab_movement", "run", 1},  {"ashford_gb", "bhop", 1},
-                          {"ashford_gb", "rotate", 1}, {"ashford_keep", "bhop", 1}, {"ashford_keep", "rotate", 1}};
+    const Case cases[] = {{"lab_movement", "bhop", 1}, {"lab_movement", "run", 1}, {"ashford_gb", "bhop", 1},
+                          {"ashford_gb", "rotate", 1}, {"ashford_mvp", "bhop", 1}, {"ashford_mvp", "rotate", 1}};
     for (const Case& c : cases) {
         std::vector<grim::u8> map;
         const std::string map_path = std::string(GRIM_SOURCE_DIR) + "/build/bsp/base/maps/" + c.map + ".gbsp";

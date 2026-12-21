@@ -22,8 +22,11 @@ using namespace game;
 
 namespace {
 
-// The MVP layout (PREALPHA_PLAN 4.3): renamed ashford_mvp when the rebuilt ashford_keep arrives.
-constexpr const char* kMvpMap = "ashford_keep";
+// The MVP layout (PREALPHA_PLAN 4.3), kept as a test map since the rebuilt ashford_keep took its name.
+constexpr const char* kMvpMap = "ashford_mvp";
+// The shipped maps (content/defs/maps.gdf): each passes the pre-alpha rule set.
+constexpr const char* kShippedMaps[] = {"ashford_keep", "mirewood_abbey", "velthar_spire", "emberforge",
+                                        "frostmere_harbor"};
 
 using btest::gated_map;
 using btest::kGateDelay;
@@ -419,4 +422,27 @@ TEST_CASE("map rules: the MVP map passes every MVP rule (needs the compiled map)
         CHECK_MESSAGE(r.checks[i].ok, std::string(r.checks[i].key.view()) << " = " << r.checks[i].value);
     }
     CHECK(r.failures == 0);
+}
+
+TEST_CASE("map rules: every shipped map passes every pre-alpha rule (needs the compiled maps)") {
+    for (const char* name : kShippedMaps) {
+        CAPTURE(name);
+        const std::string path = btest::find_compiled_map(name);
+        if (path.empty()) {
+            if (std::getenv("GRIM_MAP_RULES_REQUIRED"))
+                FAIL("no compiled " << name << ".gbsp (set GRIM_MAP_RULES_BASE)");
+            MESSAGE("skipping: no compiled " << name << ".gbsp (tools/build_content.py, or set GRIM_MAP_RULES_BASE)");
+            continue;
+        }
+        std::vector<u8> bytes;
+        REQUIRE(btest::read_bytes(path, &bytes));
+        const std::unique_ptr<GameWorld> w = stest::make_world(bytes, GameWorldConfig(), name);
+        REQUIRE(w->nav().loaded());
+        const MapRulesReport r = map_rules_check(*w, map_rule_limits(MapRuleSet::Prealpha));
+        print_report(name, r, "prealpha");
+        for (u32 i = 0; i < r.count; ++i) {
+            CHECK_MESSAGE(r.checks[i].ok, std::string(r.checks[i].key.view()) << " = " << r.checks[i].value);
+        }
+        CHECK(r.failures == 0);
+    }
 }

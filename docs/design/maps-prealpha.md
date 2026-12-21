@@ -172,13 +172,35 @@ quay is its one outdoor lane.*
 
 ## 7. As built
 
-Filled in by each map's author from `tools/ci/map_report.py` and the bot
-matches (PREALPHA_PLAN §4.5).
+The rule values are the game's own (`map_rules`, read from
+`grim_tests_bots` "map rules: every shipped map..." on the compiled maps,
+2026-12-21). Mean luxel is `tools/ci/map_report.py`'s at each author's last
+pass. The round shares are headless bot matches at Normal (PREALPHA_PLAN
+§4.5) from each author's last run, with the MVP's bots, before the bots
+learned the new arsenal; the status report of the pre-alpha carries the
+final figures.
 
 | Map | Envelope (u) | Covenant to A / B (s) | Wardens to A / B (s) | Rotation (s) | Mid lead (s) | Longest sightline (u) | Spawn sight | Mean luxel | Covenant round share |
 |---|---|---|---|---|---|---|---|---|---|
-| `ashford_keep` | | | | | | | | | |
-| `mirewood_abbey` | | | | | | | | | |
-| `velthar_spire` | | | | | | | | | |
-| `emberforge` | | | | | | | | | |
-| `frostmere_harbor` | | | | | | | | | |
+| `ashford_keep` | 5,544 × 4,488 | 26.6 / 26.5 | 10.9 / 12.1 | 17.3 | 4.6 | 3,487 (one lane over 3,000) | 0 / 0 | 97.4 | 51.7% (147 rounds, with the gate at 8 s) |
+| `mirewood_abbey` | 5,696 × 4,712 | 25.1 / 26.5 | 10.6 / 11.4 | 21.5 | 4.1 | 2,850 | 0 / 0 | 103.4 | 63.3% (267 rounds) |
+| `velthar_spire` | 5,704 × 5,448 | 26.8 / 26.9 | 12.1 / 13.0 | 19.1 | 4.5 | 2,831 | 0 / 0 | 92.7 | 57.1% (275 rounds) |
+| `emberforge` | 5,896 × 5,512 | 27.0 / 27.2 | 10.9 / 11.2 | 18.4 | 3.4 | 2,852 | 0 / 0 | 88.8 | 58.8% (267 rounds) |
+| `frostmere_harbor` | 5,704 × 5,064 | 26.4 / 25.5 | 10.9 / 11.9 | 20.2 | 3.8 | 2,835 | 0 / 0 | 95.7 | 55.5% (272 rounds) |
+
+Spawn sight is the two rules `spawn_sight_buy_zones` and
+`spawn_sight_early_reach`: lines between the buy zones, and lines from a
+spawn to a place the other team reaches in its first seconds. The MVP's map
+(now the test map `ashford_mvp`) measured 3,936 × 3,456 with 92 lines
+between the spawns.
+
+Known deviations, each recorded in its layout module's docstring:
+
+* **P25** (one wall seals at most one entrance per site): Mirewood's
+  scriptorium (B) has two sealable entrances, kept for balance.
+* **P1** (three entrances per site): Mirewood's B has two open entrances and
+  a breakable third.
+* **Strafe gaps** are 220 wide on Mirewood, Vel'Thar, Emberforge and
+  Frostmere (the kit's corrected width); Ashford Keep has none.
+* **Skill routes** are checked against the movement metrics by numbers; none
+  was timed by a player.

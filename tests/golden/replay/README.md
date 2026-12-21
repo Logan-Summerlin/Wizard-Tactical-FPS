@@ -10,7 +10,7 @@ compiler, without compiled content, and (nightly) on the real maps.
 |---|---|
 | `<scenario>.gdem` | the recorded inputs of a programmatic scenario (GDEM v1, `game/shared/demo.h`) |
 | `<scenario>.checkpoints` | canonical state dumps of its re-simulation every 64 ticks and at the last tick, plus a header (ticks, final world hash, recording compiler, spell definition hash, map simulation hash, reason); compact (version 2): a record unchanged since the previous checkpoint is written `<key> =` |
-| `content/<name>.gdem`, `.checkpoints` | bunny-hop bot demos on the compiled maps (`ashford_keep`, the shipped map since MVP M7, and `lab_movement`), checkpoints every 256 ticks |
+| `content/<name>.gdem`, `.checkpoints` | bunny-hop bot demos on the compiled maps (`ashford_mvp`, the MVP layout, and `lab_movement`), checkpoints every 256 ticks |
 | `CHANGELOG.md` | every golden update: date, reason, compiler, old and new final hashes of the files that changed |
 | `../../data/replay/<scenario>.replay.gdf` | the script of a scripted scenario (no code: "Scripted scenarios" below) |
 

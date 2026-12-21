@@ -18,7 +18,7 @@ Modules:
 * :mod:`mapgen.textures`  the texture table shared with the bridge checker
 * :mod:`mapgen.lighting`  lighting recipes (golden hour, overcast, indoor)
 * :mod:`mapgen.prefabs`   the map kit's prefab library (README.md, Part 1)
-* :mod:`mapgen.layouts`   the committed maps (gb_box, lab_movement, ashford_gb, ashford_keep)
+* :mod:`mapgen.layouts`   the committed maps (test maps and the five shipped maps)
 """
 
 from .brushes import (Opening, box, direction, extrude, hollow_room, prism, ramp, ramp_run, ridge,

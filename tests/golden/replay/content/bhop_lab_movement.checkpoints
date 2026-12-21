@@ -5,11 +5,11 @@ demo bhop_lab_movement.gdem
 map lab_movement
 ticks 1280
 interval 256
-final_hash 0xa8b77e717720beaa
+final_hash 0x03a3f8cbc4bac0e2
 recorded_by gcc 13.3.0
 spells_hash 0x369ebfa0615fc478
 map_sim_hash 0x33cf9f3cfa8484fb
-reason arsenal v2 stage B: sv_bhop_cap default 1.20 (was 1.15; D-6 revised) changes the recorded MoveVars; items.gdf gains the Ice Wall and Wind Leap alternates, the real Rime Rune and three utilities (move-speed table and item data)
+reason the MVP layout is the test map ashford_mvp since the rebuilt Ashford Keep took its name: the bunny-hop demo is recorded on it as bhop_ashford_mvp (same route, same geometry)
 statedump 1
 tick 0
 world map=lab_movement map_sim=0x33cf9f3cfa8484fb seed=0x5350454c4c534545 sim=1 live=7 high_water=38 players=1 projectiles=0 names=1

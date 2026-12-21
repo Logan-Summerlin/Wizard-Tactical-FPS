@@ -2,7 +2,7 @@
 // a lone carrier walks through the spawn door, past the training dummy and
 // around the wall to plant; five a side queue through one door without
 // getting stuck and finish a match; the same seed plays the same match; a wall in the
-// way turns the walk along it (the doorway regression on ashford_keep).
+// way turns the walk along it (the doorway regression on ashford_mvp).
 #include <doctest.h>
 
 #include <cstdlib>
@@ -105,20 +105,20 @@ TEST_CASE("bot sunder: a wall in the way turns the walk along it, at the same le
     }
 }
 
-TEST_CASE("bot sunder: a bot pressed against a wall beside a doorway walks through it (needs ashford_keep)") {
-    // Regression (headless matches on ashford_keep): a bot pressed against the chapel's wall next to
+TEST_CASE("bot sunder: a bot pressed against a wall beside a doorway walks through it (needs ashford_mvp)") {
+    // Regression (headless matches on ashford_mvp): a bot pressed against the chapel's wall next to
     // its doorway walked straight at the next path corner beyond it; pmove slid it along the wall at
     // a crawl and the bot reported being stuck for 10 s. It now walks along the wall.
-    const std::string path = btest::find_compiled_map("ashford_keep");
+    const std::string path = btest::find_compiled_map("ashford_mvp");
     if (path.empty()) {
-        if (std::getenv("GRIM_MAP_RULES_REQUIRED")) FAIL("no compiled ashford_keep.gbsp (set GRIM_MAP_RULES_BASE)");
-        MESSAGE("skipping: no compiled ashford_keep.gbsp (tools/build_content.py, or set GRIM_MAP_RULES_BASE)");
+        if (std::getenv("GRIM_MAP_RULES_REQUIRED")) FAIL("no compiled ashford_mvp.gbsp (set GRIM_MAP_RULES_BASE)");
+        MESSAGE("skipping: no compiled ashford_mvp.gbsp (tools/build_content.py, or set GRIM_MAP_RULES_BASE)");
         return;
     }
     std::vector<u8> bytes;
     REQUIRE(btest::read_bytes(path, &bytes));
     const auto walk = [&bytes](bool slide) {
-        const std::unique_ptr<GameWorld> w = stest::make_world(bytes, GameWorldConfig(), "ashford_keep");
+        const std::unique_ptr<GameWorld> w = stest::make_world(bytes, GameWorldConfig(), "ashford_mvp");
         const i32 s = w->add_player("p", kTeamWardens, false);
         REQUIRE(s >= 0);
         const u32 slot = static_cast<u32>(s);
@@ -258,7 +258,7 @@ TEST_CASE("bot sunder: a bot gets past its own team's Skeleton guarding the only
 }
 
 TEST_CASE("bot sunder: bots wait at a timed gate without counting as stuck, then go through") {
-    // Regression (ashford_keep): Covenant bots queueing at the closed portcullis counted as stuck,
+    // Regression (ashford_mvp): Covenant bots queueing at the closed portcullis counted as stuck,
     // asked the bots in front to step aside and jammed the doorway after it opened.
     const std::vector<u8> map = btest::gated_map();
     BotSim sim(btest::short_rules(), true, 7, false, &map);

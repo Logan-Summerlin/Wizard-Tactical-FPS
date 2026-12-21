@@ -360,7 +360,7 @@ def task_test_replay(r: Runner, a: argparse.Namespace) -> None:
     if not configure_and_build(r, preset, a.jobs):
         return
     b = build_dir(preset)
-    if not (b / "base" / "maps" / "ashford_keep.gbsp").is_file():
+    if not (b / "base" / "maps" / f"{MVP_MAP}.gbsp").is_file():
         content(r, preset, a.jobs)
     r.run(Step("replay", [PY, str(CI / "replay.py"), "--build", str(b), "--base", str(b / "base")], json_arg=True))
 
@@ -376,7 +376,7 @@ def task_test_bots(r: Runner, a: argparse.Namespace) -> None:
               "-j", str(a.jobs)]
     r.run(Step("bot_matches", common + ["--map", "ashford_keep", "--matches", "20", "--demos", "2"], json_arg=True,
                timeout=3600))
-    # The skill check on the gray box (same layout, no timed gate): on ashford_keep Hard bots beat
+    # The skill check on the gray box (the MVP layout, no timed gate): there Hard bots beat
     # Easy bots in about 65% of the rounds, short of the 80% bar (docs/design/bots.md 8, open).
     r.run(Step("bot_matches_skill", common + ["--map", "ashford_gb", "--matches", "0", "--skill-matches", "10"],
                json_arg=True, timeout=3600))
@@ -430,9 +430,9 @@ def task_profile(r: Runner, a: argparse.Namespace) -> None:
     if not has_display(a):
         r.run(Step("profile runs", [], skip_reason="no display (use --xvfb or run under xvfb-run)"))
         return
-    r.run(Step("timedemo", client + ["-userdir", str(out / "timedemo"), "+timedemo", "bhop_ashford_keep"],
+    r.run(Step("timedemo", client + ["-userdir", str(out / "timedemo"), "+timedemo", "bhop_ashford_mvp"],
                timeout=900), display=True)
-    r.run(Step("benchmark_world", client + ["-userdir", str(out / "world"), "-benchmap", "ashford_keep",
+    r.run(Step("benchmark_world", client + ["-userdir", str(out / "world"), "-benchmap", "ashford_mvp",
                                             "-benchseconds", str(a.seconds or 20)], timeout=900), display=True)
     if not a.quiet and not r.dry_run:
         for j in sorted(out.rglob("*.json")):
@@ -472,7 +472,7 @@ def task_validate(r: Runner, a: argparse.Namespace) -> None:
 # The game's own map rules (PROJECT_PLAN 14.7, docs/design/map-rules.md): their tests, including the
 # MVP map with the MVP limits when the build has compiled it (tools/build_content.py, dev.py
 # test-bots or test-replay).
-MVP_MAP = "ashford_keep"  # renamed ashford_mvp when the rebuilt ashford_keep arrives
+MVP_MAP = "ashford_mvp"  # the MVP layout, kept as a test map
 
 
 def map_rules(r: Runner, a: argparse.Namespace) -> None:

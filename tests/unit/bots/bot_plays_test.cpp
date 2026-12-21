@@ -154,16 +154,16 @@ TEST_CASE("bot routes: a wall to walk around in an open room is no second lane")
     }
 }
 
-TEST_CASE("bot routes: ashford_keep has three routes to each site, and 15 plays or more (needs the compiled map)") {
-    const std::string path = btest::find_compiled_map("ashford_keep");
+TEST_CASE("bot routes: ashford_mvp has three routes to each site, and 15 plays or more (needs the compiled map)") {
+    const std::string path = btest::find_compiled_map("ashford_mvp");
     if (path.empty()) {
-        if (std::getenv("GRIM_MAP_RULES_REQUIRED")) FAIL("no compiled ashford_keep.gbsp (set GRIM_MAP_RULES_BASE)");
-        MESSAGE("skipping: no compiled ashford_keep.gbsp (tools/build_content.py, or set GRIM_MAP_RULES_BASE)");
+        if (std::getenv("GRIM_MAP_RULES_REQUIRED")) FAIL("no compiled ashford_mvp.gbsp (set GRIM_MAP_RULES_BASE)");
+        MESSAGE("skipping: no compiled ashford_mvp.gbsp (tools/build_content.py, or set GRIM_MAP_RULES_BASE)");
         return;
     }
     std::vector<u8> bytes;
     REQUIRE(btest::read_bytes(path, &bytes));
-    const std::unique_ptr<GameWorld> w = stest::make_world(bytes, GameWorldConfig(), "ashford_keep");
+    const std::unique_ptr<GameWorld> w = stest::make_world(bytes, GameWorldConfig(), "ashford_mvp");
     BotAnnotations a;
     a.build(*w);
     REQUIRE(a.ready());
@@ -172,9 +172,9 @@ TEST_CASE("bot routes: ashford_keep has three routes to each site, and 15 plays 
         CAPTURE(s.letter);
         REQUIRE(s.route_count >= 3);
         for (u32 k = 0; k < s.route_count; ++k) {
-            MESSAGE("ashford_keep: " << s.letter << " route " << k << ": via (" << s.route[k].via.x << " "
-                                     << s.route[k].via.y << " " << s.route[k].via.z << "), " << s.route[k].length
-                                     << " u, staged after " << s.route[k].stage_seconds << " s");
+            MESSAGE("ashford_mvp: " << s.letter << " route " << k << ": via (" << s.route[k].via.x << " "
+                                    << s.route[k].via.y << " " << s.route[k].via.z << "), " << s.route[k].length
+                                    << " u, staged after " << s.route[k].stage_seconds << " s");
             CHECK(s.route[k].length <= s.route[0].length * 1.5f);
             // Different lanes: the via points are far apart.
             for (u32 j = 0; j < k; ++j) CHECK(grim::length(s.route[k].via - s.route[j].via) > 400.0f);
@@ -190,7 +190,7 @@ TEST_CASE("bot routes: ashford_keep has three routes to each site, and 15 plays 
     CHECK(any(*a.site('A'), [](const BotRoute& r) { return r.via.z > 100.0f; }));
     CHECK(any(*a.site('B'), [](const BotRoute& r) { return r.stage.z < -100.0f; }));
     const Drawn d = draw(a, BotEconomy::Full, 5, 600);
-    MESSAGE("ashford_keep: " << d.plays.size() << " different plays in 600 rounds");
+    MESSAGE("ashford_mvp: " << d.plays.size() << " different plays in 600 rounds");
     CHECK(d.plays.size() >= 15);
 }
 

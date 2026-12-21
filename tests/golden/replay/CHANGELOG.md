@@ -313,3 +313,11 @@ Appended by `tools/ci/replay.py --update --reason`.
 - `tests/golden/replay/sunder_seal.checkpoints`: final hash 0xbae03304818b9b58 -> 0xfaf71ff62ab12e20 (changed)
 - `tests/golden/replay/utility_throws.checkpoints`: final hash 0x9bac757885c53a9d -> 0xe6c0b27fd9c53d87 (changed)
 - commit trailer: `Golden-Update: arsenal v2 stage B: sv_bhop_cap default 1.20 (was 1.15; D-6 revised) changes the recorded MoveVars; items.gdf gains the Ice Wall and Wind Leap alternates, the real Rime Rune and three utilities (move-speed table and item data)`; independent review required (README.md)
+
+## 2026-12-21 02:28 UTC: the MVP layout is the test map ashford_mvp since the rebuilt Ashford Keep took its name: the bunny-hop demo is recorded on it as bhop_ashford_mvp (same route, same geometry)
+
+- recorded by: gcc 13.3.0 (build directory `build/linux-gcc`)
+- `tests/golden/replay/content/bhop_ashford_mvp.checkpoints`: new, final hash 0xdb91f7bf2a674909
+- `tests/golden/replay/content/bhop_lab_movement.checkpoints`: final hash 0xa8b77e717720beaa -> 0x03a3f8cbc4bac0e2 (changed)
+- 17 other golden(s) unchanged (files kept)
+- commit trailer: `Golden-Update: the MVP layout is the test map ashford_mvp since the rebuilt Ashford Keep took its name: the bunny-hop demo is recorded on it as bhop_ashford_mvp (same route, same geometry)`; independent review required (README.md)

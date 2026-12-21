@@ -25,7 +25,7 @@ tools/content_gen/
     gdf_check.py         syntax and cross-reference checks for content/defs/*.gdf
     preview.py           plan-view PNGs (build_maps --preview; map_report's annotated plan)
     selftest.py          geometry, layouts and prefab self-test
-    layouts/             gb_box, lab_movement, ashford_gb, ashford_keep
+    layouts/             gb_box, lab_movement, ashford_gb, ashford_mvp (test maps); the five shipped maps
 tools/ci/map_report.py   compile one map in a scratch directory and report on it
 ```
 
