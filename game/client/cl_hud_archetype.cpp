@@ -13,6 +13,7 @@
 #include "game/client/cl_binds.h"
 #include "game/client/cl_input.h"
 #include "game/client/cl_local.h"
+#include "game/client/cl_school_colors.h"
 #include "game/shared/effect_events.h"
 #include "game/shared/status.h"
 
@@ -39,14 +40,6 @@ struct ArchetypeHudState {
 ArchetypeHudState& as() {
     static ArchetypeHudState s;
     return s;
-}
-
-Rgba8 school_color(SpellSchool school) {
-    switch (school) {
-        case SpellSchool::Arcane: return rgba8(190, 130, 255);
-        case SpellSchool::Death: return rgba8(150, 230, 100);
-        default: return rgba8(230, 220, 190);
-    }
 }
 
 // The key bound to the signature, for the HUD ("Q").
@@ -125,7 +118,7 @@ void hud_archetype_draw(const ClientFrame& frame, f32 cw, f32 ch, f32 dt) {
     signature_key(key, sizeof(key));
     char text[96];
     grim::str_format(text, sizeof(text), "[%s] %s", key, sig->display_name.c_str());
-    const Rgba8 color = charges > 0 && p.alive ? school_color(sig->school) : rgba8(120, 120, 120);
+    const Rgba8 color = charges > 0 && p.alive ? school_ui_color(sig->school) : rgba8(120, 120, 120);
     const f32 x = 190.0f;
     const f32 y = ch - 28.0f;
     hud_text(hud_font_ui(), x, y - 4.0f, a->display_name.view(), rgba8(200, 190, 170));
@@ -140,7 +133,7 @@ void hud_archetype_draw(const ClientFrame& frame, f32 cw, f32 ch, f32 dt) {
     // Holding the Barrier's key: the hint (the ghost is drawn in the world).
     if (sig->delivery == SignatureDelivery::Barrier && charges > 0 && p.alive && cl_button_down(kClSpell)) {
         hud_text_center(hud_font_ui(), cw * 0.5f, ch * 0.5f + 30.0f, "release to raise the Barrier",
-                        school_color(sig->school));
+                        school_ui_color(sig->school));
     }
     // Marked: a warning and an arrow toward where the bolt came from.
     if (p.alive && status_active(p.status_end_tick, kStatusMarked, frame.server_tick)) {

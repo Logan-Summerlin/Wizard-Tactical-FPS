@@ -136,7 +136,7 @@ once per `forced_angles_seq`.
 | Element | Source | Notes |
 |---|---|---|
 | Camera | predicted render origin + eye height, view angles + punch | free camera: section 7; dead: 40° roll |
-| Characters (players, dummies) | interpolated `EntityState` | one of the team's five roster characters, chosen by the entity number (section 4.1); `characters/blockout` when the entity has no team; team colour, clip from state (idle, walk, run, crouch_idle, jump, death), hit flash on `kEfHurt` |
+| Characters (players, dummies) | interpolated `EntityState` and the events | one of the team's five roster characters, chosen by the entity number (section 4.1); `characters/blockout` when the entity has no team; team colour, layered animation with aim pitch (section 4.1), the held focus (section 4.3), hit flash on `kEfHurt` |
 | Brush movers | `EntityState` origin offset + yaw | pushed only on change, so a static brush entity never overrides `model_offset` |
 | Projectiles, thrown items | the Spell/Projectile event's flight fx, attached | joined mid-flight: the entity's `anim_seq` (else `fireball`) |
 | Area fields (fog, fire pools) | the field's look (`anim_seq` = fx id) while the entity lasts | a parted fog cloud (`kEfFieldParted`) stops emitting and thins out; utilities.md 5 |
@@ -145,7 +145,7 @@ once per `forced_angles_seq`.
 | Viewmodel | the held item's `viewmodel`: every wand, staff, focus and weapon has a model with clips of its own (`viewmodels/v_<item>`); an item without one, such as a utility, gets `viewmodels/v_staff` (logged once per missing model) | the clips of section 4.2, run bob (`cl_bob`), `cl_righthand`, `r_drawviewmodel`; zoom divides the FOV by `spell_zoom_factor` |
 | Dropped items | `DroppedItem` entities | the item's viewmodel on its side (temporary: items have no world models yet); the Rift Seed is a glow (`rift_seed_glow`) instead; the planted Rift pulses faster as the eruption nears (`objective/rift_pulse`, dynamic light) |
 | Spectating | a dead player's view follows a living teammate (`ClientFrame::spectated`) | first person at the teammate's origin and angles; attack cycles |
-| Events | Sound, Fx, Impact, DamageTaken, Kill, Footstep, Jump, Land, Mover*, Water, Message, Spell (Cast, Tracer, Projectile, Explosion, Fizzle, DryFire, RechargeStart), ItemPickup / ItemDrop, Mode (Sunder: round start / end, plant, Seal, eruption, buy, rewards) | sounds by config-string name (`sounds.gdf`), effects by name (`fx.gdf`), cast/explosion dynamic lights |
+| Events | Sound, Fx, Impact, DamageTaken, Kill, Footstep, Jump, Land, ItemSwitch, Mover*, Water, Message, Spell (Cast, Tracer, Projectile, Explosion, Fizzle, DryFire, RechargeStart, Melee), ItemPickup / ItemDrop, Mode (Sunder: round start / end, plant, Seal, eruption, buy, rewards) | sounds by config-string name (`sounds.gdf`), effects by name (`fx.gdf`), cast/explosion dynamic lights; footsteps by surface (section 4.4) |
 | Light styles | config strings `kCsLightStyles` | "" restores the `lightstyles.gdf` pattern |
 | Music, objective chants | `cl_music.cpp`: no world: `music/menu_theme.wav`; a Sunder round with 10 s or less on the round clock or the Rift timer: `music/last_ten.wav` (music bus, `snd_musicvolume`); a plant or a Seal in progress (`SunderHud` planter / sealer): `objective/plant_chant` / `objective/seal_chant` as 2D loops, heard map-wide | MVP M7 temporary audio (MVP_PLAN 4.5) |
 
@@ -173,7 +173,7 @@ described in [tools/content_gen/README.md](../../tools/content_gen/README.md)):
   dummy is drawn the same way from its entity number. The choice is not the
   player's yet (section 10).
 * **The look changes nothing else.** Every roster model starts with the
-  blockout's 20 joints at the blockout's positions and has its seven clips,
+  blockout's 20 joints at the blockout's positions and has its 30 clips,
   hit boxes, attachments and events (`validate.py` compares each `.gqc` with
   `blockout.gqc`), so the server still traces the one hit box table of
   `sv_hitbox_model`. A character's own joints (hair, hat tips, sleeves,
@@ -204,6 +204,44 @@ described in [tools/content_gen/README.md](../../tools/content_gen/README.md)):
   into view later costs no load. A roster model that is missing is replaced
   by the team's older model, and that by the blockout.
 
+**Animation** (`cl_character_anim.h`: a pure state machine with unit tests;
+`cl_character.cpp`: its input from the replicated state and the events, and
+the pose). The 30 clip names are the model contract of
+[tools/content_gen/README.md](../../tools/content_gen/README.md); a model
+without a clip plays its fallback (`character_clip_fallback`: strafe -> run,
+`death_left` -> `death` ...), so the minions' blockout keeps working.
+
+| Layer | Bones | Plays | From |
+|---|---|---|---|
+| Base | all | locomotion: `idle` (now and then `idle_alt`), `walk` / `run` (over 170 u/s, back under 150), `walk_back` / `run_back`, `strafe_left` / `strafe_right`, `crouch_idle` / `crouch_walk`; in the air `jump` then `fall` (a fall without a jump after 0.12 s), `land` after 0.25 s or more in the air (cut after 0.1 s when moving on) | ground bit, velocity relative to the facing yaw (quadrants with 12° of hysteresis), `duck_frac`, the Jump event |
+| Base, full-body override | all | `plant` / `seal` (loop), a death, `victory` / `defeat` (held to the next round) | `kMbChannelling` and the team (Covenant plants, Wardens seal); `kEfDead` with the Kill event's direction; the Sunder phase `RoundEnd` and its winner, for the living |
+| Upper | `spine` and below it (`bone_mask_subtree`) | the cast clip of the held focus class (section 4.3; a utility `cast_throw`, a Melee event `melee`), the channel loop (`cast_tome` for a tome, else `cast_stream`), `recharge`, `flinch` | Spell Cast / Melee events, the channel bit (below), `kEfSpellRecharging` with the RechargeStart event's length (else the item's `recharge_time`), DamageTaken; a minion's wind-up (`anim_cycle` 255) holds `cast` |
+
+* **Priorities.** Cast > channel > recharge > flinch on the upper layer; a
+  cast or a flinch plays out; nothing plays above the waist during a
+  full-body override.
+* **Playback rate.** Locomotion plays at speed / design speed (walk 100,
+  run 240, strafe 230, crouch walk 85 u/s), clamped to 0.4..1.75, so feet do
+  not slide; a recharge is stretched to the real recharge (0.25..4 times
+  its speed), as the viewmodel's.
+* **Blending.** Every change of clip on a layer cross-fades for 0.15 s from
+  the clip that was playing (sampled at its running time; a change of mind
+  mid-fade keeps fading from the clip that still dominates); a death snaps
+  in 0.06 s. The upper layer's weight (`blend_masked`) and the aim bend ramp
+  in and out over 0.15 s.
+* **`idle_alt`** replaces `idle` once after 6-14 s of quiet idle (the delay
+  is a hash of the entity number and the count), never while she turns
+  faster than 45°/s, within 2 s of a cast or while the upper layer plays.
+* **Aim pitch.** After the layers, `character_aim_bend` bends spine, chest
+  and neck (30/35/35%) by 60% of the replicated view pitch (clamped to
+  ±60°) about the character's left axis, in model space, so the head, the
+  arms and the held focus point where she aims.
+* **The channel bit.** `kEfSpellChanneling` comes with the gameplay merge;
+  until then `input_of` in `cl_character.cpp` sets `channeling` to false on
+  the one line marked `CHANNEL BIT`.
+* Presentation only: the server's hit boxes do not see any of this. No
+  allocation per frame (per-entity state in a fixed table, static poses).
+
 ### 4.2 Viewmodel clips
 
 `cl_viewmodel_anim.h` picks the clip; `cl_view.cpp` samples it. The clips a
@@ -229,7 +267,52 @@ in [tools/content_gen/assets/viewmodels/README.md](../../tools/content_gen/asset
   the new clip and fades out over 0.12 s. A cast out of idle has no such
   difference and plays exactly as authored.
 * Only the own player's first-person view has a viewmodel; other players
-  hold nothing (items have no world models yet).
+  hold their item's world focus (section 4.3).
+
+### 4.3 Held foci
+
+Every third-person character, bots and the own player in the free camera
+included, holds the world model of its held item's **focus class** at the
+model's `focus` attachment (`attachment_transform` of the final, aim-bent
+pose). The class is data: `content/defs/held.gdf` (`held <item> { focus
+<class> }`, typed schema `held` at the end of `defschema.gdf`, checked by
+`dev.py validate`), loaded by `cl_held.h`.
+
+| Class | Model | Cast clip | Drawn with |
+|---|---|---|---|
+| wand | `world/w_wand` | `cast_wand` | `player/draw_wand` |
+| staff | `world/w_staff` | `cast` | `player/draw_staff` |
+| bow | `world/w_bow` | `cast_bow` | `player/draw_staff` |
+| lance | `world/w_lance` | `cast` | `player/draw_staff` |
+| dagger | `world/w_dagger` | `melee` | `player/draw_blade` |
+| tome | `world/w_tome` | `cast_tome` | `player/draw_tome` |
+| censer | `world/w_censer` | `cast_stream` | `player/draw_staff` |
+| thrown | nothing | `cast_throw` | - |
+| none | nothing | `cast` | - |
+
+* The focus's crystal (the team mask of the foci atlas) takes the item's
+  spell school colour through the instance's team-colour input
+  (`cl_school_colors.h`, the client's one school palette, also the HUD's).
+* An item missing from `held.gdf` is held by its slot (melee dagger,
+  secondary wand, primary staff, utility thrown, the rest none) and
+  reported once. The Rift Seed, equipment and an empty hand hold nothing;
+  a dead character drops nothing visible.
+* The seven models load with the first character drawn; a missing model is
+  reported once and that class holds nothing.
+* An ItemSwitch event plays the new item's draw sound at the player.
+
+### 4.4 Footsteps by surface
+
+`cl_footsteps.h` plays the Footstep, Jump and Land events from
+`content/defs/surfaces.gdf`'s `footsteps`, `footstep_pitch`,
+`footstep_volume` and `land_sound` by surface id (the events' `id`, 1-based
+file order as `game/shared/surfaces.h`; 0 or unknown sounds like the first
+surface, stone). Walking stays silent (the Footstep event's audible flag).
+A jump carries no surface: it plays a step of the surface of the
+character's last step or landing. A hard landing adds `player/land_hard` to
+the surface's landing; jumps and landings add a quiet cloth rustle
+(`player/cloth1..3`, audible 500 units). Without the file every step is
+stone.
 
 ## 5. HUD v0 (`cl_drawhud 0` hides it)
 
@@ -412,8 +495,8 @@ client-side lag-compensation display and sound occlusion tuning are later
 work. The title scene behind the main menu is still the bootstrap texture
 grid. A player cannot choose a character: the roster character follows from
 the slot (section 4.1); a choice would travel in the user info like the
-archetype. Other players' characters hold nothing, and a dropped item is its
-viewmodel lying on its side, arm included: items have no world models. Item
+archetype. A dropped item is still its viewmodel lying on its side, arm
+included (the held foci are drawn in the hand only). Item
 selection by slot key is not predicted (the server confirms it a round trip
 later). The listen server is loopback only (`connect` joins
 dedicated servers over ENet; LAN listen servers come with Phase 2 server

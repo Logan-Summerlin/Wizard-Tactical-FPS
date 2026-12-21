@@ -12,7 +12,6 @@
 #include "engine/audio/audio.h"
 #include "engine/core/cvar.h"
 #include "engine/core/log.h"
-#include "engine/core/profile.h"
 #include "engine/core/string_util.h"
 #include "engine/core/time.h"
 #include "engine/fs/fs.h"
@@ -23,6 +22,8 @@
 #include "engine/render/scene.h"
 #include "engine/render/view.h"
 #include "engine/render/world.h"
+#include "game/client/cl_character.h"
+#include "game/client/cl_footsteps.h"
 #include "game/client/cl_freecam.h"
 #include "game/client/cl_input.h"
 #include "game/client/cl_local.h"
@@ -53,9 +54,6 @@ constexpr u32 kMaxTrackedBrushModels = 4096;
 struct EntityPresentation {
     u32 handle = 0;  // EntityState::handle seen last (a new handle = a new entity)
     u64 seen_frame = 0;
-    // Characters.
-    i32 clip = -1;
-    f32 clip_time = 0.0f;
     // Projectiles.
     grim::FxHandle fx;
     // Dropped seed / planted Rift / zoom glint effects (Sunder).
@@ -379,6 +377,7 @@ void mode_event_sound(const ClientFrame& f, const GameEvent& e) {
 
 void event(const ClientFrame& f, const GameEvent& e) {
     const u32 ent = e.entity.index();
+    character_event(f, e);
     switch (e.type) {
         case GameEventType::Sound:
             if (f.cs) play_sound_name(f.cs->sound_name(e.id), e.position, e.fparam, ent);
@@ -411,17 +410,8 @@ void event(const ClientFrame& f, const GameEvent& e) {
             hud_sunder_event(f, e);
             break;
         case GameEventType::Footstep:
-            if (e.iparam) {
-                const u32 n = (e.tick % 4u) + 1u;
-                char name[48];
-                grim::str_format(name, sizeof(name), "player/footstep_stone%u", n);
-                play_sound_name(name, e.position, 1.0f, ent);
-            }
-            break;
-        case GameEventType::Jump: play_sound_name("player/jump", e.position, 1.0f, ent); break;
-        case GameEventType::Land:
-            play_sound_name(e.iparam ? "player/land_hard" : "player/land", e.position, 1.0f, ent);
-            break;
+        case GameEventType::Jump:
+        case GameEventType::Land: footsteps_event(f, e); break;
         case GameEventType::MoverStart:
         case GameEventType::MoverStop:
             if (f.cs) play_sound_name(f.cs->sound_name(e.id), e.position, 1.0f, ent);
@@ -439,74 +429,17 @@ void event(const ClientFrame& f, const GameEvent& e) {
     }
 }
 
-// Character animation clip from the replicated state.
-i32 character_clip(const grim::Model& m, const EntityState& es, i32 current) {
-    const char* want = "idle";
-    const f32 speed = grim::length2d(es.velocity);
-    if (es.effect_bits & kEfDead) {
-        want = "death";
-    } else if (es.type == static_cast<u8>(EntityType::Minion) && es.anim_cycle == 255) {
-        want = "cast";  // a skeleton's swing wind-up (the telegraph)
-    } else if (!(es.effect_bits & kEfOnGround) && es.type == static_cast<u8>(EntityType::Player)) {
-        want = "jump";
-    } else if (es.duck_frac > 127) {
-        want = "crouch_idle";
-    } else if (speed > 160.0f) {
-        want = "run";
-    } else if (speed > 10.0f) {
-        want = "walk";
-    }
-    const i32 c = m.find_anim(want);
-    return c >= 0 ? c : current;
-}
-
 // Draws a character with the model of team `look` (a minion: the blockout, kTeamNone); which of
 // the team's characters follows from the entity number (a player's slot + 1). `color` is its team
 // colour (a minion: the undead tint); `flags` adds model flags (a Marked enemy: seen through
-// walls).
-// CPU time of the characters per frame (animation sampling, skin matrices, the instance copy): the
-// benchmark JSON's cpu_ms_avg reports it (D-36).
-grim::ProfileCounter g_counter_characters("client.characters");
-
-void draw_character(EntityPresentation& p, const EntityState& es, f32 dt, u8 look, grim::Vec4 color, u32 flags = 0) {
-    GRIM_PROFILE_COUNTER(g_counter_characters);
-    const grim::ModelHandle h = character_model(look, es.number > 0 ? es.number - 1u : 0u);
-    const grim::Model* m = grim::model_data(h);
-    if (!m) return;
-    const i32 clip = character_clip(*m, es, p.clip);
-    if (clip != p.clip) {
-        p.clip = clip;
-        p.clip_time = 0.0f;
-    } else {
-        p.clip_time += dt;
-    }
-    grim::ModelInstance inst;
-    inst.model = h;
-    const Vec3 feet = es.origin + Vec3(0.0f, 0.0f, static_cast<f32>(es.mins[2]));
-    inst.transform = grim::model_transform(feet, Angles(0.0f, es.angles[1], 0.0f));
-    inst.team_color = color;
-    // PREALPHA_PLAN §6: no character hides in a dark corner (light floor), and her team's
-    // edge colour outlines the character (rim light; minions have none).
-    inst.rim_color = team_rim_color(look);
-    inst.flags = grim::MODEL_LIGHT_ORIGIN | grim::MODEL_MIN_LIGHT | flags;
-    inst.light_origin = es.origin;
-    if (es.effect_bits & kEfHurt) inst.flags |= grim::MODEL_FULLBRIGHT;  // one-tick hit flash
-    static grim::Pose pose;
-    static grim::Mat4 model_space[grim::kMaxBones];
-    static grim::SkinMatrix skin[grim::kMaxBones];
-    if (m->skinned()) {
-        const u32 bones = m->bone_count();
-        grim::pose_set_bind(*m, pose);
-        if (p.clip >= 0) {
-            grim::sample_anim(*m, static_cast<u32>(p.clip), p.clip_time, m->anim_loops(static_cast<u32>(p.clip)), pose);
-        }
-        grim::compute_model_space(*m, pose, std::span<grim::Mat4>(model_space, bones));
-        grim::compute_skin_matrices(*m, std::span<const grim::Mat4>(model_space, bones),
-                                    std::span<grim::SkinMatrix>(skin, bones));
-        inst.skin = skin;
-        inst.skin_count = bones;
-    }
-    grim::render_add_model(inst);
+// walls). Animation, pose and the held focus: cl_character.cpp.
+void draw_character(const ClientFrame& f, const EntityState& es, f32 dt, u8 look, grim::Vec4 color, u32 flags = 0) {
+    CharacterLook l;
+    l.model = character_model(look, es.number > 0 ? es.number - 1u : 0u);
+    l.team_color = color;
+    l.rim_color = team_rim_color(look);
+    l.flags = flags;
+    character_draw(f, es, dt, l);
 }
 
 // The undead tint of minions (Death school, sickly green; distinct from both team colours).
@@ -722,6 +655,7 @@ void draw_rift(EntityPresentation& p, const ClientFrame& f, const EntityState& e
 }
 
 void drop_presentation(EntityPresentation& p) {
+    character_forget(static_cast<u32>(&p - vw().ents));
     if (p.mode_fx.valid()) grim::fx_stop(p.mode_fx, false);
     if (p.fx.valid()) grim::fx_stop(p.fx, false);
     if (p.loop.valid()) grim::sound_stop(p.loop);
@@ -865,6 +799,7 @@ void view_shutdown() {
         }
     }
     s.characters_loaded = false;
+    character_shutdown();
     if (s.barrier.valid()) grim::model_release(s.barrier);
     s.barrier = {};
     s.barrier_looked_up = false;
@@ -880,6 +815,8 @@ void view_reset() {
     }
     for (u32& w : s.projectile_fx_pending) w = 0;
     for (u64& w : s.brush_hidden) w = 0;  // a newly bound map shows every brush model
+    character_reset();
+    footsteps_reset();
     s.vm_model = {};
     s.vm_anim = ViewmodelAnim{};
     s.vm_pose_valid = false;
@@ -946,7 +883,7 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
                 const u8 own_team = frame.has_player ? frame.player.team : static_cast<u8>(kTeamNone);
                 const bool marked = (es.mode_bits & mode_bit_marked_by(own_team)) != 0 && !(es.effect_bits & kEfDead);
                 if (shown) {
-                    draw_character(p, es, dt, es.team, marked ? kMarkedTint : team_color(es.team),
+                    draw_character(frame, es, dt, es.team, marked ? kMarkedTint : team_color(es.team),
                                    marked ? grim::MODEL_DEPTH_HACK | grim::MODEL_FULLBRIGHT : 0u);
                 }
                 // The glint of a zoomed long-range focus, seen by everyone else.
@@ -956,7 +893,7 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
                 break;
             }
             case EntityType::Minion:
-                if (cl_drawothers.b()) draw_character(p, es, dt, kTeamNone, kUndeadTint);
+                if (cl_drawothers.b()) draw_character(frame, es, dt, kTeamNone, kUndeadTint);
                 break;
             case EntityType::Barrier: draw_barrier(frame, es); break;
             case EntityType::DroppedItem: draw_dropped_item(p, frame, es); break;
@@ -978,12 +915,17 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
         me.team = frame.player.team;
         me.origin = frame.player_origin;
         me.velocity = frame.player_velocity;
+        me.angles[0] = frame.view_angles.pitch;
         me.angles[1] = frame.view_angles.yaw;
+        const PlayerState& ps = frame.player;
+        if (ps.held_index < ps.inventory_count && ps.held_index < kMaxInventory)
+            me.held_item = ps.inventory[ps.held_index];
+        if (ps.spell.recharge_end_tick > frame.server_tick) me.effect_bits |= kEfSpellRecharging;
         me.mins[2] = static_cast<i16>(pmove_hull_mins(frame.player.pm).z);
         me.duck_frac = static_cast<u8>(grim::clamp(frame.player.pm.duck_amount, 0.0f, 1.0f) * 255.0f);
         if (frame.player.pm.ground_model != -1) me.effect_bits |= kEfOnGround;
         if (!frame.player.alive) me.effect_bits |= kEfDead;
-        draw_character(s.ents[frame.own_entity], me, dt, me.team, team_color(me.team));
+        draw_character(frame, me, dt, me.team, team_color(me.team));
         s.ents[frame.own_entity].seen_frame = s.frame;
     }
     // Entities that left the frame.

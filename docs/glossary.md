@@ -46,6 +46,10 @@ repeated here.
 | **Route (bots)** | One of the map's lanes from the Covenant's spawn to a site, found on the navmesh when the map loads (`game/server/bot_routes.h`). A bot on a route walks to the route's via point first. |
 | **Stage (render)** | One step of drawing a frame (world, models, effects, HUD), registered with the renderer and run in order. |
 | **Backend** | The graphics API underneath the renderer: OpenGL (`_gl` files) or Direct3D 11 (`_d3d11` files). |
+| **Animation layer, upper-body layer** | A character's pose is a *base* layer (the whole body: locomotion or a full-body clip such as a death) with an *upper-body layer* (bones from `spine` up: casts, recharge, flinch) blended over it with a weight that fades in and out ([client.md](design/client.md) §4.1). |
+| **Cross-fade** | Changing clips gradually: for a short time the pose is a blend of the old clip and the new one, so nothing jumps. |
+| **Aim bend** | The view pitch bent into a character's spine, chest and neck after the animation, so she looks and points where she aims. |
+| **Focus class, held focus** | What a third-person character holds (wand, staff, bow, lance, dagger, tome, censer; thrown and none hold nothing): the world model at her `focus` attachment and her cast clip. `content/defs/held.gdf` gives each item its class ([client.md](design/client.md) §4.3). |
 
 ## Building and checking
 

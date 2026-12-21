@@ -1397,6 +1397,10 @@ class material point {
         choice  water "Water"
         choice  sky "Sky"
         choice  none "None"
+        choice  snow "Snow"
+        choice  ice "Ice"
+        choice  carpet "Carpet"
+        choice  mud "Mud"
     }
     field detail string {
         refers  texture
@@ -1447,6 +1451,26 @@ class material point {
         choice  hint "Hint"
         choice  trigger "Trigger"
         choice  origin "Origin"
+    }
+}
+
+
+section "held.gdf: what a third-person character holds"
+
+class held point {
+    help "The focus class of an item (game/client/cl_held.h): the world model in the hand and the cast clip."
+    field focus choices {
+        label   "Focus class"
+        required true
+        choice  wand "Wand (w_wand, cast_wand)"
+        choice  staff "Staff (w_staff, cast)"
+        choice  bow "Bow (w_bow, cast_bow)"
+        choice  lance "Lance (w_lance, cast)"
+        choice  dagger "Dagger (w_dagger, melee)"
+        choice  tome "Tome (w_tome, cast_tome)"
+        choice  censer "Censer (w_censer, cast_stream)"
+        choice  thrown "Thrown utility (nothing in the hand, cast_throw)"
+        choice  none "Nothing in the hand"
     }
 }
 
