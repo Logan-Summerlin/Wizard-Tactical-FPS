@@ -2,7 +2,8 @@
 // spell_defs.h): ItemTable::load_gdf and SpellTable::load_gdf on hostile
 // items.gdf text, including the MVP M2/M3 keys (draw_time, min_draw,
 // speed_min_draw, damage_min_draw, zoom_levels, glint, spread_zoomed, action,
-// max_carry, upgrade_cost, kill_reward, seal_time, the objective slot).
+// max_carry, upgrade_cost, kill_reward, seal_time, the objective slot) and the arsenal v2 keys
+// (channel, stream, chain, aura, pass_through, bounces, bounce_mult, tick_rate, channel_fx).
 //
 // Input: GDF text. Checks: the item table stays within kMaxItemDefs, every
 // item finds itself by name (the first of equal names), slots and sides are
@@ -49,7 +50,9 @@ void check_spells(const ItemTable& items, const SpellTable& spells) {
         check(def->item_id == i);
         for (const game::CastDef& c : def->cast) {
             if (!c.defined) continue;
-            check(c.delivery <= game::CastDelivery::Action);
+            check(c.delivery <= game::CastDelivery::Stream);
+            check(!c.channel || c.automatic);
+            check(c.chain.count <= 8 && c.bounce_mult >= 0.0f && c.bounce_mult <= 1.0f);
             check(c.pellets >= 1 && c.burst >= 1);
             check(c.zoom.count <= game::kMaxZoomLevels);
             check(c.drift < 0 || spells.drift(c.drift) != nullptr);

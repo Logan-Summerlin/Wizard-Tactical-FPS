@@ -1316,3 +1316,138 @@ effect barrier_shimmer {
     }
     dlight { color 0.65 0.4 1.0  radius 200  intensity 0.8  pulse 2.0 0.2 }
 }
+
+// ===========================================================================
+// Arsenal v2 stage A (arsenal-v2.md): stand-ins built from the existing sprites
+// ===========================================================================
+
+// The Hellfire Stream while it is held (channel_fx: attached to the focus, moved along the view
+// every frame): a thin cone of flame tongues that reaches its 420 units and stays thin enough to
+// see a player through (PREALPHA_PLAN 6).
+effect censer_stream {
+    gameplay    true
+    placeholder true
+    max_lifetime 20
+    particles {
+        sprite      fireball
+        rate        160
+        axis        direction
+        cone_angle  6
+        speed       560 700
+        life        0.55 0.7
+        size        10 22
+        random_frame true
+        random_rotation true
+        color       1.0 0.7 0.3
+        color_end   0.9 0.25 0.05
+        alpha       0.35 0.0
+        drag        0.4
+    }
+    particles {
+        sprite      ember
+        rate        50
+        axis        direction
+        cone_angle  9
+        speed       600 900
+        life        0.3 0.5
+        size        4 1
+        color       1.0 0.75 0.35
+        color_end   0.9 0.2 0.02
+        cosmetic    true
+    }
+    glow { sprite glow_soft  size 34  color 1.0 0.5 0.15  alpha 0.7  pulse 12 0.2 }
+    dlight { color 1.0 0.5 0.15  radius 220  intensity 1.0  flicker 0.2 }
+}
+
+// The Prism Bolt in flight: a small violet-white spark (with the pixel trail).
+effect prism_bolt {
+    gameplay    true
+    placeholder true
+    max_lifetime 4
+    sprite { sprite spark  scale 0.5  color 0.85 0.75 1.0  min_pixels 2  random_rotation true }
+    glow { sprite glow_soft  size 28  color 0.7 0.55 1.0  alpha 0.8  min_pixels 2 }
+}
+
+// A Prism Bolt or an Arcane Orb hitting something: a violet spark burst (half size at a bounce).
+effect prism_impact {
+    placeholder true
+    sprite { sprite bolt_impact  scale 1.0  color 0.8 0.6 1.0  normal_offset 4  random_rotation true }
+    particles {
+        pixel       true
+        count       8
+        axis        normal
+        cone_angle  70
+        speed       100 260
+        life        0.15 0.4
+        pixel_size  1 2
+        color       0.8 0.6 1.0
+        gravity     0.4
+    }
+}
+
+// Ball Lightning in flight: a crackling blue-white orb (its arcs are storm_bolt tracers).
+effect ball_lightning {
+    gameplay    true
+    placeholder true
+    max_lifetime 6
+    sprite { sprite glow_soft  scale 1.4  color 0.7 0.8 1.0  min_pixels 4  pulse 14 0.25 }
+    glow { sprite flare_cast  size 70  color 0.6 0.75 1.0  alpha 0.9  pulse 9 0.3  min_pixels 4 }
+    particles {
+        sprite      spark
+        rate        40
+        shape       sphere
+        radius      10
+        axis        random
+        speed       40 140
+        life        0.1 0.3
+        size        4 1
+        color       0.8 0.9 1.0
+        cosmetic    true
+    }
+    dlight { color 0.55 0.65 1.0  radius 220  intensity 1.2  flicker 0.3 }
+}
+
+// The Arcane Orb in flight: a violet orb.
+effect arcane_orb {
+    gameplay    true
+    placeholder true
+    max_lifetime 5
+    sprite { sprite glow_soft  scale 0.7  color 0.75 0.5 1.0  min_pixels 3  pulse 6 0.15 }
+    glow { sprite flare_cast  size 40  color 0.7 0.45 1.0  alpha 0.9  min_pixels 3 }
+    dlight { color 0.6 0.35 1.0  radius 160  intensity 1.0 }
+}
+
+// Arc Lightning while it is held (channel_fx: a beam from the focus to the first solid point
+// along the caster's view, moved every frame). Little noise: seen along the view from first
+// person, a noisy beam smears over the screen.
+effect arc_beam {
+    gameplay    true
+    placeholder true
+    max_lifetime 20
+    beam {
+        sprite      beam_lightning
+        width       5
+        segments    20
+        noise       2.5
+        noise_rate  24
+        tile_length 96
+        scroll      3
+        color       0.7 0.8 1.0
+        alpha       0.95
+        min_pixels  2
+        fade_out    0.06
+    }
+    beam {
+        sprite      beam_lightning
+        width       2
+        segments    20
+        noise       1.5
+        noise_rate  24
+        color       1.0 1.0 1.0
+        alpha       0.9
+        min_pixels  1
+        fade_out    0.05
+        cosmetic    true
+    }
+    dlight { color 0.55 0.65 1.0  radius 220  intensity 1.0  flicker 0.3 }
+}

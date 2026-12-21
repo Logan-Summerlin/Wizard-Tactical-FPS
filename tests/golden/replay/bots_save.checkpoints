@@ -5,18 +5,18 @@ demo bots_save.gdem
 map replay_bots
 ticks 800
 interval 64
-final_hash 0xc85080c3c217ee9e
+final_hash 0xa2e7c904f0b0b19e
 recorded_by gcc 13.3.0
-spells_hash 0xb1352abd72ab1178
+spells_hash 0x2f3abddde05e232a
 map_sim_hash 0xb13c7c76cbf9f1da
-reason Playtest 2026-12-18: first-cast accuracy after 0.2 s idle (was 0.55-0.85 s) once the drift has settled; Thunder Rod first cast 0; casts leave from the smoothed camera eye
+reason Arsenal v2 stage A (arsenal-v2.md 2.1-2.7, 2.12): new spell definitions and effect and sound names (config strings) in every scenario; the arsenal scenario gains the stream, beam, chains, Ball Lightning, ricochets, the alternate spells and the Flame Carpe
 statedump 1
 tick 0
 world map=replay_bots map_sim=0xb13c7c76cbf9f1da seed=0x5350454c4c534545 sim=1 live=11 high_water=41 players=2 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=1 respawn_time=-1 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=1 dummy_respawn_scale=1
-cs hash=0x5d22e4f7648e0869 serial=38
-spells defs_hash=0xb1352abd72ab1178 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
+cs hash=0x7a68712bc77b3017 serial=45
+spells defs_hash=0x2f3abddde05e232a casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
 sunder phase=warmup result=none winner=0 ot=0 round=0 score=0,0,0 loss=0,0,0 ot_base=0,0,0 planter=0 sealer=0 round_planter=0 site=0 started=0 phase_end=0 live_end=0 buy_end=0 rift_end=0 result_tick=0 plant_start=0 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=0,0,0 seed=- safe=0,0,0 safe_valid=0 next_spot=0
 ent 0 gen=1 type=world cls=worldspawn tn= tgt= team=0 flags=0x0011 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=0 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=0,0
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0023 origin=-450,0,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=9,0
@@ -47,8 +47,8 @@ tick 64
 world =
 movevars =
 rules =
-cs hash=0x28a8100f0b9bbd6c serial=46
-spells defs_hash=0xb1352abd72ab1178 casts=1 shots=1 character_hits=0 world_hits=1 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+cs hash=0x59d3d325b54b2cd0 serial=53
+spells defs_hash=0x2f3abddde05e232a casts=1 shots=1 character_hits=0 world_hits=1 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 sunder phase=live result=none winner=0 ot=0 round=1 score=0,0,0 loss=0,0,0 ot_base=0,0,0 planter=0 sealer=0 round_planter=0 site=0 started=1 phase_end=0 live_end=7408 buy_end=1328 rift_end=0 result_tick=0 plant_start=0 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=0,0,0 seed=- safe=-450,160,4.03125 safe_valid=1 next_spot=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0083 origin=-426.798,167.21838,36.03125 velocity=174.15685,54.18211,0 angles=0,17.281494,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0108 loop=0 anim=0,0 event=0,0,0 spawn=9,0
@@ -80,7 +80,7 @@ world =
 movevars =
 rules =
 cs =
-spells defs_hash=0xb1352abd72ab1178 casts=3 shots=3 character_hits=0 world_hits=3 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+spells defs_hash=0x2f3abddde05e232a casts=3 shots=3 character_hits=0 world_hits=3 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 sunder phase=live result=none winner=0 ot=0 round=1 score=0,0,0 loss=0,0,0 ot_base=0,0,0 planter=0 sealer=0 round_planter=0 site=0 started=1 phase_end=0 live_end=7408 buy_end=1328 rift_end=0 result_tick=0 plant_start=0 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=0,0,0 seed=- safe=-309.6105,203.67665,4.03125 safe_valid=1 next_spot=130
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0083 origin=-193.98326,239.64954,36.03125 velocity=238.7142,74.26662,0 angles=0,17.281494,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0108 loop=0 anim=0,0 event=0,0,0 spawn=9,0
@@ -111,8 +111,8 @@ tick 192
 world =
 movevars =
 rules =
-cs hash=0xf47e0704571ca11a serial=53
-spells defs_hash=0xb1352abd72ab1178 casts=5 shots=5 character_hits=1 world_hits=4 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+cs hash=0x72a2aa8dffff4e8a serial=60
+spells defs_hash=0x2f3abddde05e232a casts=5 shots=5 character_hits=1 world_hits=4 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 sunder phase=live result=none winner=0 ot=0 round=1 score=0,0,0 loss=0,0,0 ot_base=0,0,0 planter=1 sealer=0 round_planter=0 site=0 started=1 phase_end=0 live_end=7408 buy_end=1328 rift_end=0 result_tick=0 plant_start=191 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=11.35735,303.53375,36.03125 seed=- safe=-70.8963,277.94354,4.03125 safe_valid=1 next_spot=196
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0083 origin=11.35735,303.53375,36.03125 velocity=52.55907,16.351706,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0108 loop=0 anim=0,0 event=0,0,0 spawn=9,0
@@ -144,7 +144,7 @@ world =
 movevars =
 rules =
 cs =
-spells defs_hash=0xb1352abd72ab1178 casts=6 shots=6 character_hits=2 world_hits=4 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+spells defs_hash=0x2f3abddde05e232a casts=6 shots=6 character_hits=2 world_hits=4 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 sunder phase=live result=none winner=0 ot=0 round=1 score=0,0,0 loss=0,0,0 ot_base=0,0,0 planter=1 sealer=0 round_planter=0 site=0 started=1 phase_end=0 live_end=7408 buy_end=1328 rift_end=0 result_tick=0 plant_start=191 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=11.35735,303.53375,36.03125 seed=- safe=14.570315,304.53333,4.03125 safe_valid=1 next_spot=256
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0083 origin=14.570315,304.53333,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0108 loop=0 anim=0,0 event=0,0,0 spawn=9,0
@@ -208,7 +208,7 @@ world =
 movevars =
 rules =
 cs =
-spells defs_hash=0xb1352abd72ab1178 casts=8 shots=8 character_hits=4 world_hits=4 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+spells defs_hash=0x2f3abddde05e232a casts=8 shots=8 character_hits=4 world_hits=4 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 sunder phase=live result=none winner=0 ot=0 round=1 score=0,0,0 loss=0,0,0 ot_base=0,0,0 planter=1 sealer=0 round_planter=0 site=0 started=1 phase_end=0 live_end=7408 buy_end=1328 rift_end=0 result_tick=0 plant_start=191 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=11.35735,303.53375,36.03125 seed=- safe=14.570315,304.53333,4.03125 safe_valid=1 next_spot=388
 ent 0 =
 ent 1 =
@@ -239,7 +239,7 @@ tick 448
 world map=replay_bots map_sim=0xb13c7c76cbf9f1da seed=0x5350454c4c534545 sim=1 live=13 high_water=43 players=2 projectiles=0 names=0
 movevars =
 rules =
-cs hash=0x775126edc6c62954 serial=56
+cs hash=0x835bb8927aeafed9 serial=63
 spells =
 sunder phase=planted result=none winner=0 ot=0 round=1 score=0,0,0 loss=0,0,0 ot_base=0,0,0 planter=0 sealer=0 round_planter=1 site=65 started=1 phase_end=0 live_end=7408 buy_end=1328 rift_end=587 result_tick=0 plant_start=191 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=11.35735,303.53375,36.03125 seed=41:1 safe=14.570315,304.53333,4.03125 safe_valid=1 next_spot=448
 ent 0 =
@@ -344,7 +344,7 @@ tick 640
 world =
 movevars =
 rules =
-cs hash=0xd55a80f3392e22ac serial=59
+cs hash=0x6b0a1d8e99793ae4 serial=66
 spells =
 sunder phase=roundend result=eruption winner=1 ot=0 round=1 score=0,1,0 loss=0,0,1 ot_base=0,0,0 planter=0 sealer=0 round_planter=1 site=65 started=1 phase_end=651 live_end=7408 buy_end=1328 rift_end=587 result_tick=587 plant_start=191 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=11.35735,303.53375,36.03125 seed=41:1 safe=14.570315,304.53333,4.03125 safe_valid=1 next_spot=640
 ent 0 =
@@ -379,7 +379,7 @@ tick 704
 world map=replay_bots map_sim=0xb13c7c76cbf9f1da seed=0x5350454c4c534545 sim=1 live=11 high_water=43 players=2 projectiles=0 names=0
 movevars =
 rules =
-cs hash=0x37cf44334a56f4e2 serial=62
+cs hash=0x64ac3fdf72df608c serial=69
 spells =
 sunder phase=live result=none winner=0 ot=0 round=2 score=0,1,0 loss=0,0,1 ot_base=0,0,0 planter=0 sealer=0 round_planter=0 site=0 started=1 phase_end=0 live_end=8043 buy_end=1963 rift_end=0 result_tick=0 plant_start=191 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=11.35735,303.53375,36.03125 seed=- safe=-450,0,4.03125 safe_valid=1 next_spot=706
 ent 0 =
@@ -412,7 +412,7 @@ world =
 movevars =
 rules =
 cs =
-spells defs_hash=0xb1352abd72ab1178 casts=9 shots=9 character_hits=5 world_hits=4 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+spells defs_hash=0x2f3abddde05e232a casts=9 shots=9 character_hits=5 world_hits=4 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 sunder phase=live result=none winner=0 ot=0 round=2 score=0,1,0 loss=0,0,1 ot_base=0,0,0 planter=0 sealer=0 round_planter=0 site=0 started=1 phase_end=0 live_end=8043 buy_end=1963 rift_end=0 result_tick=0 plant_start=191 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=11.35735,303.53375,36.03125 seed=- safe=-314.02487,90.64842,4.03125 safe_valid=1 next_spot=772
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0083 origin=-217.2984,155.13145,36.03125 velocity=199.6932,133.12631,0 angles=0,33.689575,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0109 loop=0 anim=0,0 event=5,0,1 spawn=9,0
@@ -444,7 +444,7 @@ world =
 movevars =
 rules =
 cs =
-spells defs_hash=0xb1352abd72ab1178 casts=10 shots=10 character_hits=5 world_hits=5 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+spells defs_hash=0x2f3abddde05e232a casts=10 shots=10 character_hits=5 world_hits=5 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 sunder phase=live result=none winner=0 ot=0 round=2 score=0,1,0 loss=0,0,1 ot_base=0,0,0 planter=0 sealer=0 round_planter=0 site=0 started=1 phase_end=0 live_end=8043 buy_end=1963 rift_end=0 result_tick=0 plant_start=191 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=11.35735,303.53375,36.03125 seed=- safe=-214.17819,157.21155,4.03125 safe_valid=1 next_spot=802
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0083 origin=-117.45172,221.69444,36.03125 velocity=199.6932,133.12631,0 angles=0,33.689575,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0109 loop=0 anim=0,0 event=5,0,1 spawn=9,0

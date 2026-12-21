@@ -86,7 +86,9 @@ Vec3 pool_point(const GameWorld& w, Vec3 at) {
     return tr.hit() ? tr.end_pos : at;
 }
 
-void spawn_field(SpellWorld& sw, EntityHandle owner, const ItemSpellDef& def, const CastDef& cd, Vec3 burst) {
+}  // namespace
+
+void combat_spawn_field(SpellWorld& sw, EntityHandle owner, const ItemSpellDef& def, const CastDef& cd, Vec3 burst) {
     GameWorld& w = *sw.world;
     const FieldDef& fd = cd.thrown.field;
     const Vec3 at = (fd.tag & kFieldTagFog) ? burst : pool_point(w, burst);
@@ -133,6 +135,8 @@ void spawn_field(SpellWorld& sw, EntityHandle owner, const ItemSpellDef& def, co
     if (f.blocks_vision) e.effect_bits = static_cast<u16>(e.effect_bits | kEfFieldFog);
     if (f.extinguishes) extinguish_under(sw, f);
 }
+
+namespace {
 
 // Every player with a line of sight to the burst is blinded by angle and distance (D-20). A
 // burst inside fog lights the cloud up: only players inside that cloud see it.
@@ -191,7 +195,7 @@ void combat_go_off(SpellWorld& sw, EntityHandle owner, EntityHandle inflictor, c
         sv_minions_summon(*sw.world, owner, static_cast<u16>(def.item_id + 1u), t.summon, at,
                           throw_direction(*sw.world, owner, inflictor));
     }
-    if (t.field.enabled) spawn_field(sw, owner, def, cd, at);
+    if (t.field.enabled) combat_spawn_field(sw, owner, def, cd, at);
     if (t.blind.enabled) flash(sw, owner, def, t.blind, at + normal * kBlastUp);
     if (t.parts_fog > 0.0f && cd.splash.enabled) part_fog(sw, at, cd.splash.radius, t.parts_fog);
     combat_explode(sw, owner, inflictor, def, cd, at + normal * kBlastUp, normal, true);

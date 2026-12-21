@@ -22,7 +22,7 @@ utilities is [bots.md](bots.md) §6.
 | Definitions (`throw`, `fuse`, `bounce`, `stick`, `airburst`, `field`, `on_touch`, `blind`, `explosion`, `parts_fog`, `extinguishes`) | `game/shared/spell_defs.{h,cpp}` (`ThrownDef`, `FieldDef`, `BlindDef`) |
 | Throw strengths, the throw on release | `game/shared/spell_cast.cpp` (`step_throw`, `spell_throw_strength`) |
 | Flight: bounce, stick, rest; the flight of a planned throw | `game/shared/thrown.{h,cpp}` |
-| Thrown entities, fields, the flash, parting, sight blocking | `game/server/sv_thrown.cpp`, `game/server/sv_combat.h` (`FieldState`) |
+| Thrown entities, fields, the flash, parting, sight blocking | `game/server/sv_thrown.cpp`, `game/server/sv_combat.h` (`FieldState`; `combat_spawn_field` also makes the field of a projectile that carries one, the Flame Carpet: [spells.md](spells.md) 5.4) |
 | Fog in the bots' sight and the radar's spotting | `game/server/bot_director.cpp`, `game/server/sv_sunder_objective.cpp` (`sv_vision_blocked`) |
 | Effects, the field's look, fog cover and the whiteout | `content/defs/fx.gdf`, `game/client/cl_view.cpp`, `game/client/cl_hud.cpp` |
 

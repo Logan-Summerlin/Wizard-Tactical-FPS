@@ -1418,6 +1418,13 @@ void SunderBot::cast(const BotContext& ctx, const PlayerComponent& p, Vec3 at, b
         attack_held_ = false;
         return;
     }
+    // A channelled cast (a stream, a beam) is held while the bot is on target; letting go ends it.
+    if (def->channel) {
+        if (!attack_held_) ++stats_.casts;
+        out->cmd.buttons |= kButtonCast;
+        attack_held_ = true;
+        return;
+    }
     // The trigger is released between presses.
     const BotSkill& skill = ctx.defs.skill(difficulty_);
     const bool press = !attack_held_ && trigger_ready(skill, *def, p, w.tick());

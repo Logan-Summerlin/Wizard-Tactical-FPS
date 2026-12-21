@@ -75,6 +75,7 @@ const char* cast_delivery_name(CastDelivery delivery) {
         case CastDelivery::Beam: return "beam";
         case CastDelivery::Thrown: return "thrown";
         case CastDelivery::Action: return "action";
+        case CastDelivery::Stream: return "stream";
     }
     return "?";
 }
@@ -191,12 +192,18 @@ constexpr const char* kCastKeys[] = {
     "explosion",
     "parts_fog",
     "extinguishes",
-    // Later phases (schema only; kLaterCastKeys mark the cast later_phase)
+    // Arsenal v2 stage A (parsed): channels, streams, beams, chains, auras, ricochets
+    "channel",
     "tick_rate",
     "chain",
+    "aura",
+    "pass_through",
+    "bounces",
+    "bounce_mult",
+    "channel_fx",
+    // Later phases (schema only; kLaterCastKeys mark the cast later_phase)
     "beam_fx",
     "trail",
-    "bounces",
     "parted_by",
     "parted_time",
     "summon",
@@ -208,7 +215,7 @@ constexpr const char* kCastKeys[] = {
 // Gameplay keys of later phases: a cast that uses one is parsed but not executed (not for sale).
 // Cosmetic keys (trail, beam_fx) and fog's parted_by / parted_time (the blast's parts_fog is the
 // rule) do not count.
-constexpr const char* kLaterCastKeys[] = {"tick_rate", "chain", "bounces", "health", "reveal", "pulse_times"};
+constexpr const char* kLaterCastKeys[] = {"health", "reveal", "pulse_times"};
 
 constexpr const char* kResourceKeys[] = {"type",           "charges",       "reserve", "recharge_time",
                                          "recharge_start", "overheat_time", "lockout", "cool_rate"};
@@ -384,6 +391,29 @@ item fireball_staff {
         decal           scorch
         dlight          { color 1.0 0.55 0.2  radius 220  time 0.0 }
     }
+    alt_cast {
+        delivery        projectile
+        interval        0.9
+        automatic       false
+        charges_used    1
+        speed           1000
+        gravity         0.7
+        radius          6
+        lifetime        6.0
+        direct_damage   25
+        ward_pen        0.70
+        on_hit          [ status burn 2.0 ]
+        splash          { radius 140  damage 30  falloff linear  self_damage_scale 0.45  knockback 240  self_knockback 300 }
+        breaks          [ wood ]
+        cast_fx         fire_cast
+        cast_sound      { sound "spells/cinder_cast"  audible 2400 }
+        loop_sound      "spells/fireball_loop"
+        impact_sound    "spells/fireball_explode"
+        projectile_fx   { sprite fireball  scale 0.6  trail ember }
+        impact_fx       explosion_fire
+        decal           scorch
+        dlight          { color 1.0 0.55 0.2  radius 160  time 0.0 }
+    }
 }
 
 item stormcaller_staff {
@@ -404,12 +434,37 @@ item stormcaller_staff {
         spread          { stand 0.30  crouch 0.20  walk 1.10  run 6.0  air 14.0 }
         first_cast      { idle_time 0.2  spread 0.0 }
         drift           "drift/storm_arc_v1"
+        chain           { count 1  radius 200  damage_mult 0.4 }
         on_hit          [ status shock 0.10  decal scorch  fx bolt_impact ]
         on_water        [ electrify radius 96 damage 7.5 ]
         cast_fx         storm_cast
         cast_sound      { sound "spells/storm_cast"  audible 2600  far_layer "spells/storm_cast_far" }
         dlight          { color 0.55 0.65 1.0  radius 180  time 0.06 }
         tracer          { beam storm_bolt  segments 12  noise 6 }
+    }
+    alt_cast {
+        delivery        projectile
+        interval        1.5
+        automatic       false
+        charges_used    3
+        speed           650
+        gravity         0.0
+        radius          10
+        lifetime        3.5
+        damage          0
+        ward_pen        0.70
+        pass_through    true
+        aura            { radius 150  damage 8  interval 0.25 }
+        splash          { radius 120  damage 20  falloff linear }
+        cast_fx         storm_cast
+        cast_sound      { sound "spells/ball_cast"  audible 2600 }
+        loop_sound      "spells/ball_loop"
+        hit_sound       "spells/ball_zap"
+        impact_sound    "spells/thunder_blast"
+        projectile_fx   { sprite glow_soft  scale 1.0  effect ball_lightning }
+        impact_fx       bolt_impact
+        dlight          { color 0.55 0.65 1.0  radius 220  time 0.0 }
+        tracer          { beam storm_bolt  segments 8  noise 6 }
     }
 }
 
@@ -658,6 +713,7 @@ bool SpellTable::parse_cast_delivery_key(const grim::GdfNode& k, const char* sou
         else if (d == "cone") c.delivery = CastDelivery::Cone;
         else if (d == "beam") c.delivery = CastDelivery::Beam;
         else if (d == "thrown") c.delivery = CastDelivery::Thrown;
+        else if (d == "stream") c.delivery = CastDelivery::Stream;
         else warn(source, k.line, "%s: unknown delivery '%.*s'", what, static_cast<int>(d.size()), d.data());
     } else if (key == "action") {
         if (c.delivery == CastDelivery::None) c.delivery = CastDelivery::Action;
@@ -879,6 +935,8 @@ bool SpellTable::parse_cast_cosmetic_key(const grim::GdfNode& k, const char* sou
         c.tracer.segments = static_cast<u8>(grim::clamp(k.get_i32("segments", 8), 1, 64));
         const f32 noise = k.get_f32("noise", 0.0f);
         c.tracer.noise = grim::is_finite(noise) ? grim::clamp(noise, 0.0f, 256.0f) : 0.0f;
+    } else if (key == "channel_fx") {
+        c.channel_fx.name.assign(k.value(0));
     } else if (key == "projectile_fx") {
         c.projectile_fx.sprite.name.assign(k.get_str("sprite"));
         c.projectile_fx.trail.name.assign(k.get_str("trail"));
@@ -1088,6 +1146,90 @@ bool SpellTable::parse_cast_thrown_key(const grim::GdfNode& k, const char* sourc
     return true;
 }
 
+// chain { count 1  radius 220  damage_mult 0.5 }
+void SpellTable::parse_chain(const grim::GdfNode& k, const char* source, const char* what, ChainDef& chain) {
+    chain = ChainDef{};
+    for (const grim::GdfNode& ck : k.children()) {
+        if (ck.key == "count") chain.count = static_cast<u8>(num(ck, 0, 1.0f, 0.0f, 8.0f, source, what));
+        else if (ck.key == "radius") chain.radius = num(ck, 0, 0.0f, 0.0f, 2048.0f, source, what);
+        else if (ck.key == "damage_mult") chain.damage_mult = num(ck, 0, 0.5f, 0.0f, 1.0f, source, what);
+        else
+            warn(source, ck.line, "%s chain: unknown key '%.*s'", what, static_cast<int>(ck.key.size()), ck.key.data());
+    }
+    if (!(chain.radius > 0.0f)) chain.count = 0;
+}
+
+// aura { radius 150  damage 8  interval 0.25 }
+void SpellTable::parse_aura(const grim::GdfNode& k, const char* source, const char* what, AuraDef& aura) {
+    aura = AuraDef{};
+    for (const grim::GdfNode& ak : k.children()) {
+        if (ak.key == "radius") aura.radius = num(ak, 0, 0.0f, 0.0f, 2048.0f, source, what);
+        else if (ak.key == "damage") aura.damage = num(ak, 0, 0.0f, 0.0f, 1000.0f, source, what);
+        else if (ak.key == "interval") aura.interval = num(ak, 0, 0.25f, 0.015625f, 10.0f, source, what);
+        else warn(source, ak.line, "%s aura: unknown key '%.*s'", what, static_cast<int>(ak.key.size()), ak.key.data());
+    }
+    aura.enabled = aura.radius > 0.0f && aura.damage > 0.0f;
+}
+
+// Cast keys of arsenal v2 stage A: channels, tick rates, chains, auras and ricochets.
+bool SpellTable::parse_cast_arsenal_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c,
+                                        CastKeysSeen& seen) {
+    const std::string_view key = k.key;
+    if (key == "channel" || key == "pass_through") {
+        bool v = false;
+        if (!grim::parse_bool(k.value(0), &v)) {
+            warn(source, k.line, "%s: '%.*s' needs true or false", what, static_cast<int>(key.size()), key.data());
+        }
+        (key == "channel" ? c.channel : c.pass_through) = v;
+    } else if (key == "tick_rate") {
+        // Ticks per second: the interval's other spelling.
+        c.interval = 1.0f / num(k, 0, 16.0f, 1.0f, 64.0f, source, what);
+        seen.have_interval = true;
+    } else if (key == "chain") {
+        parse_chain(k, source, what, c.chain);
+    } else if (key == "aura") {
+        parse_aura(k, source, what, c.aura);
+    } else if (key == "bounces") {
+        c.bounces = static_cast<u8>(num(k, 0, 0.0f, 0.0f, 16.0f, source, what));
+    } else if (key == "bounce_mult") {
+        c.bounce_mult = num(k, 0, 1.0f, 0.0f, 1.0f, source, what);
+    } else {
+        return false;
+    }
+    return true;
+}
+
+void SpellTable::check_cast_arsenal(const grim::GdfNode& node, const char* source, const char* what, CastDef& c) {
+    const bool ray = c.delivery == CastDelivery::Hitscan || c.delivery == CastDelivery::Beam;
+    const bool projectile = c.delivery == CastDelivery::Projectile;
+    if (c.channel && c.delivery != CastDelivery::Beam && c.delivery != CastDelivery::Stream) {
+        warn(source, node.line, "%s: only a beam or a stream can be channelled", what);
+        c.channel = false;
+    }
+    if (c.channel) c.automatic = true;  // a channel repeats while held
+    if (c.chain.count && !ray) {
+        warn(source, node.line, "%s: a chain needs a hitscan or beam delivery", what);
+        c.chain = ChainDef{};
+    }
+    // A thrown item's `bounces` belongs to a later phase (the Scrying Eye): kept, unused.
+    const bool bounces = c.bounces && c.delivery != CastDelivery::Thrown;
+    if ((c.aura.enabled || c.pass_through || bounces) && !projectile && c.delivery != CastDelivery::Thrown) {
+        warn(source, node.line, "%s: aura, pass_through and bounces need a projectile delivery", what);
+        c.aura = AuraDef{};
+        c.pass_through = false;
+        c.bounces = 0;
+    }
+    if (c.delivery == CastDelivery::Beam) c.penetration = 0;  // a beam stops at the first wall (arsenal-v2 2.3)
+    if (c.delivery == CastDelivery::Stream) {
+        c.spread = SpreadTable{};
+        if (c.cone_angle <= 0.0f) c.cone_angle = 5.0f;
+        if (c.range > 4096.0f) {
+            warn(source, node.line, "%s: a stream reaches at most 4096 units", what);
+            c.range = 4096.0f;
+        }
+    }
+}
+
 void SpellTable::parse_cast(const grim::GdfNode& node, const char* source, const char* item, CastDef& c) {
     c = CastDef{};
     c.defined = true;
@@ -1111,6 +1253,7 @@ void SpellTable::parse_cast(const grim::GdfNode& node, const char* source, const
         if (parse_cast_number_key(k, source, what, c)) continue;
         if (parse_cast_impact_key(k, source, what, c)) continue;
         if (parse_cast_thrown_key(k, source, what, c)) continue;
+        if (parse_cast_arsenal_key(k, source, what, c, seen)) continue;
         // Remaining schema keys belong to later phases and are accepted as is.
         if (known(kLaterCastKeys, key)) c.later_phase = true;
     }
@@ -1149,6 +1292,7 @@ void SpellTable::parse_cast(const grim::GdfNode& node, const char* source, const
         if (c.range > 256.0f) c.range = 256.0f;
     }
     if (c.delivery == CastDelivery::Cone && c.cone_angle <= 0.0f) c.cone_angle = 5.0f;
+    check_cast_arsenal(node, source, what, c);
     if (c.burst > 1 && c.burst_interval <= 0.0f) c.burst_interval = grim::kTickSecondsF;
 }
 
@@ -1247,6 +1391,7 @@ void for_each_ref(ItemSpellDef& d, Fn&& fn) {
         fn(c.projectile_fx.effect);
         fn(c.thrown.field.fx);
         fn(c.tracer.beam);
+        fn(c.channel_fx);
         fn(c.cast_sound);
         fn(c.loop_sound);
         fn(c.impact_sound);
@@ -1320,14 +1465,33 @@ void hash_drift(DefHasher& s, const DriftPattern& p) {
     }
 }
 
+void hash_field(DefHasher& s, const FieldDef& f) {
+    s.u((f.enabled ? 1u : 0u) | (f.blocks_vision ? 2u : 0u) | (static_cast<u32>(f.tag) << 8) |
+        (static_cast<u32>(f.touch_status) << 16));
+    for (f32 v : {f.radius, f.duration, f.dps, f.touch_seconds}) s.f(v);
+}
+
+// Arsenal v2 stage A values, hashed only when a cast uses one (the other items keep their hashes).
+void hash_arsenal(DefHasher& s, const CastDef& c) {
+    const bool used = c.channel || c.pass_through || c.bounces || c.chain.count || c.aura.enabled ||
+                      (c.delivery != CastDelivery::Thrown && c.thrown.field.enabled);
+    if (!used) return;
+    s.u((c.channel ? 1u : 0u) | (c.pass_through ? 2u : 0u) | (static_cast<u32>(c.bounces) << 8) |
+        (static_cast<u32>(c.chain.count) << 16));
+    for (f32 v : {c.bounce_mult, c.chain.radius, c.chain.damage_mult}) s.f(v);
+    s.u(c.aura.enabled ? 1u : 0u);
+    for (f32 v : {c.aura.radius, c.aura.damage, c.aura.interval}) s.f(v);
+    if (c.delivery != CastDelivery::Thrown) {
+        hash_field(s, c.thrown.field);
+        s.u(c.thrown.extinguishes);
+    }
+}
+
 void hash_thrown(DefHasher& s, const ThrownDef& t) {
     s.u(static_cast<u32>(t.fuse) | (t.stick ? 0x100u : 0u) | (static_cast<u32>(t.extinguishes) << 16));
     for (f32 v : t.strength) s.f(v);
     for (f32 v : {t.fuse_time, t.bounce, t.airburst, t.parts_fog}) s.f(v);
-    const FieldDef& f = t.field;
-    s.u((f.enabled ? 1u : 0u) | (f.blocks_vision ? 2u : 0u) | (static_cast<u32>(f.tag) << 8) |
-        (static_cast<u32>(f.touch_status) << 16));
-    for (f32 v : {f.radius, f.duration, f.dps, f.touch_seconds}) s.f(v);
+    hash_field(s, t.field);
     const BlindDef& b = t.blind;
     s.u(b.enabled ? 1u : 0u);
     for (f32 v : {b.max_duration, b.range, b.min_dot}) s.f(v);
@@ -1407,6 +1571,7 @@ u64 SpellTable::item_hash(u32 item_id) const {
         }
         // MVP M6 values, hashed only for thrown casts (the other items keep their hash).
         if (c.delivery == CastDelivery::Thrown) hash_thrown(s, c.thrown);
+        hash_arsenal(s, c);
         s.u(c.on_hit_count);
         for (u32 i = 0; i < c.on_hit_count; ++i) {
             s.u(static_cast<u32>(c.on_hit[i].kind) | (static_cast<u32>(c.on_hit[i].status) << 8));

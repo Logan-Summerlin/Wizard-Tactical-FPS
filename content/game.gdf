@@ -41,11 +41,25 @@ project spellstrike {
 }
 
 // What `grimc validate` checks a map against (docs/design/grimc.md 5):
-// PROJECT_PLAN §3.3 map memory and lightmap pages, §14.1 entities, the §14.3
-// light floor (share of luxels below 12% brightness).
+// PROJECT_PLAN §3.3 map memory and lightmap pages, §14.1 entities, the light
+// floor (no more than max_dark_percent of the luxels darker than
+// light_floor_percent of full brightness): 22% for the shipped maps
+// (PREALPHA_PLAN §6).
 budget min_spec_720p {
-    map_memory_mb    48
-    lightmap_pages   8
-    entities         512
-    max_dark_percent 1
+    map_memory_mb       48
+    lightmap_pages      8
+    entities            512
+    max_dark_percent    1
+    light_floor_percent 22
+}
+
+// The gray-box, movement-lab, range and render-test maps, and the MVP layout
+// (ashford_keep until the rebuilt map takes its name; then ashford_mvp): the
+// MVP's 12% light floor, every other limit as above. A map not listed here is
+// checked against min_spec_720p.
+budget test_maps {
+    base                min_spec_720p
+    light_floor_percent 12
+    maps [ "gb_box" "lab_movement" "ashford_gb" "spike_d" "ashford_keep" "test_room"
+           "rt_depth" "rt_hall" "rt_light" "rt_sky" "rt_trans" "rt_vis" ]
 }

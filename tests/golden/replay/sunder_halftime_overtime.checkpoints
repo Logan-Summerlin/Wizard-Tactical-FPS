@@ -5,18 +5,18 @@ demo sunder_halftime_overtime.gdem
 map replay_sunder
 ticks 320
 interval 64
-final_hash 0xc204971638ccc768
-recorded_by gcc 14.2.0
-spells_hash 0xb1352abd72ab1178
+final_hash 0x3cb08f74e12ecc7e
+recorded_by gcc 13.3.0
+spells_hash 0x2f3abddde05e232a
 map_sim_hash 0x81b44143177bd340
-reason Golden-Update: record a warmup team change in the Sunder overtime scenario
+reason Arsenal v2 stage A (arsenal-v2.md 2.1-2.7, 2.12): new spell definitions and effect and sound names (config strings) in every scenario; the arsenal scenario gains the stream, beam, chains, Ball Lightning, ricochets, the alternate spells and the Flame Carpe
 statedump 1
 tick 0
 world map=replay_sunder map_sim=0x81b44143177bd340 seed=0x5350454c4c534545 sim=1 live=10 high_water=40 players=2 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=1 respawn_time=-1 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
-cs hash=0x8f4352c2aa485db8 serial=37
-spells defs_hash=0xb1352abd72ab1178 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
+cs hash=0x741917dc1643f7f9 serial=44
+spells defs_hash=0x2f3abddde05e232a casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
 sunder phase=warmup result=none winner=0 ot=0 round=0 score=0,0,0 loss=0,0,0 ot_base=0,0,0 planter=0 sealer=0 round_planter=0 site=0 started=0 phase_end=0 live_end=0 buy_end=0 rift_end=0 result_tick=0 plant_start=0 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=0,0,0 seed=- safe=0,0,0 safe_valid=0 next_spot=0
 ent 0 gen=1 type=world cls=worldspawn tn= tgt= team=0 flags=0x0011 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=0 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=0,0
 ent 1 gen=1 type=player cls=player tn= tgt= team=2 flags=0x0023 origin=600,0,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=8,0
@@ -45,8 +45,8 @@ tick 64
 world map=replay_sunder map_sim=0x81b44143177bd340 seed=0x5350454c4c534545 sim=1 live=12 high_water=42 players=2 projectiles=0 names=0
 movevars =
 rules =
-cs hash=0x28807d1ee828837d serial=49
-spells defs_hash=0xb1352abd72ab1178 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+cs hash=0xe643c8a4197d1a4a serial=56
+spells defs_hash=0x2f3abddde05e232a casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 sunder phase=halftime result=elimination winner=2 ot=0 round=1 score=0,0,1 loss=0,1,0 ot_base=0,0,0 planter=0 sealer=0 round_planter=0 site=0 started=1 phase_end=72 live_end=7392 buy_end=1312 rift_end=0 result_tick=40 plant_start=0 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=0,0,0 seed=40:1 safe=-300,160,4.03125 safe_valid=1 next_spot=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0004 origin=-300,160,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x000b loop=0 anim=0,0 event=5,0,1 spawn=8,0
@@ -79,7 +79,7 @@ tick 128
 world map=replay_sunder map_sim=0x81b44143177bd340 seed=0x5350454c4c534545 sim=1 live=12 high_water=44 players=2 projectiles=0 names=0
 movevars =
 rules =
-cs hash=0x0ed956e34f9901f9 serial=59
+cs hash=0x726ffa234233802b serial=66
 spells =
 sunder phase=overtime result=elimination winner=2 ot=0 round=2 score=0,1,1 loss=0,1,0 ot_base=0,0,0 planter=0 sealer=0 round_planter=0 site=0 started=1 phase_end=128 live_end=7448 buy_end=1368 rift_end=0 result_tick=96 plant_start=0 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=0,0,0 seed=42:1 safe=-300,160,4.03125 safe_valid=0 next_spot=130
 ent 0 =
@@ -113,7 +113,7 @@ tick 192
 world map=replay_sunder map_sim=0x81b44143177bd340 seed=0x5350454c4c534545 sim=1 live=10 high_water=46 players=2 projectiles=0 names=0
 movevars =
 rules =
-cs hash=0x367d89821b6c40a8 serial=72
+cs hash=0xd32dd66b186028d3 serial=79
 spells =
 sunder phase=freeze result=none winner=0 ot=1 round=4 score=0,2,1 loss=0,0,0 ot_base=0,1,1 planter=0 sealer=0 round_planter=0 site=0 started=1 phase_end=200 live_end=0 buy_end=1480 rift_end=0 result_tick=0 plant_start=0 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=0,0,0 seed=- safe=-300,160,4.03125 safe_valid=0 next_spot=196
 ent 0 =
@@ -143,7 +143,7 @@ tick 256
 world map=replay_sunder map_sim=0x81b44143177bd340 seed=0x5350454c4c534545 sim=1 live=11 high_water=47 players=2 projectiles=0 names=0
 movevars =
 rules =
-cs hash=0x566999038612994d serial=77
+cs hash=0x5fc042dc1d0e0e6a serial=84
 spells =
 sunder phase=matchend result=elimination winner=1 ot=1 round=4 score=0,3,1 loss=0,0,1 ot_base=0,1,1 planter=0 sealer=0 round_planter=0 site=0 started=1 phase_end=256 live_end=7560 buy_end=1480 rift_end=0 result_tick=208 plant_start=0 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=0,0,0 seed=- safe=-300,0,4.03125 safe_valid=1 next_spot=256
 ent 0 =
@@ -175,7 +175,7 @@ tick 320
 world map=replay_sunder map_sim=0x81b44143177bd340 seed=0x5350454c4c534545 sim=1 live=12 high_water=49 players=2 projectiles=0 names=0
 movevars =
 rules =
-cs hash=0xa5da347a96664b96 serial=86
+cs hash=0x07721c056dda9b4d serial=93
 spells =
 sunder phase=halftime result=elimination winner=2 ot=0 round=1 score=0,0,1 loss=0,1,0 ot_base=0,0,0 planter=0 sealer=0 round_planter=0 site=0 started=1 phase_end=328 live_end=7648 buy_end=1568 rift_end=0 result_tick=296 plant_start=0 seal_start=0 seal=0 seal_base=0 seal_rate=0 channel=0,0,0 seed=47:1 safe=-300,160,4.03125 safe_valid=1 next_spot=320
 ent 0 =

@@ -5,18 +5,18 @@ demo signatures.gdem
 map replay_signatures
 ticks 960
 interval 64
-final_hash 0xee1fdd9694bfffe4
+final_hash 0x922242cd0687c259
 recorded_by gcc 13.3.0
-spells_hash 0x227722b78a81bb7c
+spells_hash 0xa8cd2072e91fb341
 map_sim_hash 0x38205f941bcfa7d3
-reason Playtest 2026-12-18: first-cast accuracy after 0.2 s idle (was 0.55-0.85 s) once the drift has settled; Thunder Rod first cast 0; casts leave from the smoothed camera eye
+reason Arsenal v2 stage A (arsenal-v2.md 2.1-2.7, 2.12): new spell definitions and effect and sound names (config strings) in every scenario; the arsenal scenario gains the stream, beam, chains, Ball Lightning, ricochets, the alternate spells and the Flame Carpe
 statedump 1
 tick 0
 world map=replay_signatures map_sim=0x38205f941bcfa7d3 seed=0x5350454c4c534545 sim=1 live=7 high_water=36 players=3 projectiles=0 names=0
 movevars hash=0x9f1e3856495e01b1 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=1 dummy_respawn_scale=1 archetypes=1 archetype_limit=2
-cs hash=0xf3e29cbf3291fa31 serial=102
-spells defs_hash=0x227722b78a81bb7c casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
+cs hash=0xef9858c0427d98a1 serial=116
+spells defs_hash=0xa8cd2072e91fb341 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
 ent 0 gen=1 type=world cls=worldspawn tn= tgt= team=0 flags=0x0011 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=0 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=0,0
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0023 origin=-600,0,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=4,0
 player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=0 cmd=0 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,0,0 forced=0,0,0 forced_seq=1
@@ -42,8 +42,8 @@ tick 64
 world map=replay_signatures map_sim=0x38205f941bcfa7d3 seed=0x5350454c4c534545 sim=1 live=8 high_water=37 players=3 projectiles=0 names=0
 movevars =
 rules =
-cs hash=0x1a955bdb60ebee17 serial=107
-spells defs_hash=0x227722b78a81bb7c casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+cs hash=0x89bc2abf8480285c serial=121
+spells defs_hash=0xa8cd2072e91fb341 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,0,36.03125 velocity=0,0,0 angles=10.365601,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=4,0
 player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=64 cmd=64 view=10.365601,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
@@ -130,7 +130,7 @@ world =
 movevars =
 rules =
 cs =
-spells defs_hash=0x227722b78a81bb7c casts=4 shots=4 character_hits=0 world_hits=4 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+spells defs_hash=0xa8cd2072e91fb341 casts=4 shots=4 character_hits=0 world_hits=4 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=1 flags=0x0003 origin=-600,0,36.03125 velocity=0,0,0 angles=2.5543213,12.875977,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=4,0
 player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=256 cmd=256 view=2.5543213,12.875977,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=-0.4,-0.025,0 forced=0,0,0 forced_seq=1
@@ -159,7 +159,7 @@ world =
 movevars =
 rules =
 cs =
-spells defs_hash=0x227722b78a81bb7c casts=8 shots=8 character_hits=0 world_hits=8 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+spells defs_hash=0xa8cd2072e91fb341 casts=8 shots=8 character_hits=0 world_hits=8 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 =
 player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=320 cmd=320 view=2.5543213,12.875977,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=-0.975,-0.025,0 forced=0,0,0 forced_seq=1
@@ -187,8 +187,8 @@ tick 384
 world =
 movevars =
 rules =
-cs hash=0x8e0f987aafa05255 serial=108
-spells defs_hash=0x227722b78a81bb7c casts=12 shots=12 character_hits=0 world_hits=12 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+cs hash=0xe331b388c16dcbd6 serial=122
+spells defs_hash=0xa8cd2072e91fb341 casts=12 shots=12 character_hits=0 world_hits=12 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 =
 player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=384 cmd=384 view=2.5543213,12.875977,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=-1.55,0.1,0 forced=0,0,0 forced_seq=1
@@ -324,7 +324,7 @@ tick 704
 world map=replay_signatures map_sim=0x38205f941bcfa7d3 seed=0x5350454c4c534545 sim=1 live=8 high_water=38 players=3 projectiles=1 names=0
 movevars =
 rules =
-cs hash=0x1bd35bd0621e0d91 serial=111
+cs hash=0x658893bbffe597d2 serial=125
 spells =
 ent 0 =
 ent 1 =
@@ -345,7 +345,7 @@ spell 2 =
 ent 33 =
 ent 34 =
 ent 35 =
-ent 37 gen=1 type=projectile cls=signature_bolt tn= tgt= team=1 flags=0x0000 origin=-418.02783,204.90013,61.137177 velocity=2911.555,-721.59784,-46.305206 angles=0.88439935,-13.919678,0 mins=-4,-4,-4 maxs=4,4,4 owner=2:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=35,0 event=0,0,0 spawn=8,700
+ent 37 gen=1 type=projectile cls=signature_bolt tn= tgt= team=1 flags=0x0000 origin=-418.02783,204.90013,61.137177 velocity=2911.555,-721.59784,-46.305206 angles=0.88439935,-13.919678,0 mins=-4,-4,-4 maxs=4,4,4 owner=2:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=40,0 event=0,0,0 spawn=8,700
 projectile 37 traj=linear,700,0 gravity=0 base=-600,250,64.03125 delta=2911.555,-721.59784,-46.305206 owner=2:1 item=0 spell=0 expire=764 predict=0x00000000 flags=0x00000020 radius=4 direct=0 splash=0 splash_radius=0 pen=0 user=2,0,0,0,0,0,0,0
 end
 statedump 1
@@ -353,8 +353,8 @@ tick 768
 world map=replay_signatures map_sim=0x38205f941bcfa7d3 seed=0x5350454c4c534545 sim=1 live=7 high_water=38 players=3 projectiles=0 names=0
 movevars =
 rules =
-cs hash=0x6b32a2a6b047444a serial=114
-spells defs_hash=0x227722b78a81bb7c casts=14 shots=14 character_hits=2 world_hits=12 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+cs hash=0x89250dd772ed7c98 serial=128
+spells defs_hash=0xa8cd2072e91fb341 casts=14 shots=14 character_hits=2 world_hits=12 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 =
 player 0 slot=0 name=wizard team=1 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=1 inv=12,12,2,0 switch_tick=34 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=768 cmd=768 view=2.5543213,12.875977,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1

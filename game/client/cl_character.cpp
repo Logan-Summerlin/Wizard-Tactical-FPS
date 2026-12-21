@@ -146,8 +146,7 @@ CharacterInput input_of(const ClientFrame& f, const EntityState& es, CharacterVi
     const bool channelling = (es.mode_bits & kMbChannelling) != 0;  // plant or Seal (Sunder)
     in.planting = channelling && es.team == kTeamCovenant;
     in.sealing = channelling && es.team == kTeamWardens;
-    // CHANNEL BIT: set from kEfSpellChanneling when the gameplay merge brings it (game/shared/effect_events.h).
-    in.channeling = false;
+    in.channeling = (es.effect_bits & kEfSpellChanneling) != 0;  // a held stream or arc (arsenal-v2.md 2.1)
     in.channel_clip = focus_channel_clip(focus);
     in.recharging = (es.effect_bits & kEfSpellRecharging) != 0;
     in.recharge_seconds = recharge_seconds(f, v, es.held_item);

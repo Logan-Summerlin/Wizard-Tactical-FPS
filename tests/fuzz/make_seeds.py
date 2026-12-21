@@ -206,6 +206,21 @@ item flask {
 item bell { slot utility primary_cast { delivery thrown fuse rest summon { minion skeleton count 99 lifetime -1 advance nan } } }
 minion skeleton { health 60 move_speed 230 damage 20 windup 0.4 rise_time 1.0 cap_per_team 4 }
 """,
+    "arsenal_v2": """item censer { slot primary
+    resource { type per_charge charges 80 reserve 160 recharge_time 0.05 recharge_start 1.0 }
+    primary_cast { delivery stream channel true interval 0.0625 range 420 cone_angle 9 damage 6 falloff 0.6
+        on_hit [ status burn 2.0 ] breaks [ wood ] channel_fx censer_stream }
+    alt_cast { delivery projectile speed 900 gravity 0.8 charges_used 24
+        field { radius 110 duration 4.5 dps 28 tag fire } on_touch [ status burn 2.0 ] }
+}
+item tome { slot primary primary_cast { delivery beam channel true tick_rate 16 range 900 damage 5.5
+    chain { count 1 radius 220 damage_mult 0.5 } } }
+item staff { slot primary
+    primary_cast { delivery hitscan chain { count 99 radius -1 damage_mult nan jumps 2 } channel maybe }
+    alt_cast { delivery projectile speed 650 pass_through true aura { radius 150 damage 8 interval 0 }
+        bounces 40 bounce_mult 1.5 tick_rate 0 } }
+item wand { slot secondary primary_cast { delivery melee aura { radius 1 damage 1 } pass_through yes bounces 2 channel true } }
+""",
     "bad_draw": """item x { slot primary primary_cast { delivery projectile draw_time 0.2 min_draw 0.9 }
     alt_cast { action zoom zoom_levels [ ] } }
 item x { slot secondary alt_cast { action fly zoom_levels [ nan 0 -1 ] } }

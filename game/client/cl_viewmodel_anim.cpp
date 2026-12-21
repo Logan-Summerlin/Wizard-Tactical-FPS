@@ -64,6 +64,14 @@ bool viewmodel_anim_play(ViewmodelAnim& anim, const ViewmodelClips& clips, Viewm
 void viewmodel_anim_advance(ViewmodelAnim& anim, const ViewmodelClips& clips, const ViewmodelFrame& frame) {
     anim.fade = grim::max(anim.fade - frame.dt, 0.0f);
     if (!anim.started) start_idle(anim);
+    if (frame.channeling && clips.has(ViewmodelClip::Cast)) {
+        // A channel holds its cast pose (the clip starts when the channel was seen without it).
+        const bool casting = anim.clip == ViewmodelClip::Cast || anim.clip == ViewmodelClip::CastAlt;
+        if (!casting) viewmodel_anim_play(anim, clips, ViewmodelClip::Cast);
+        const f32 hold = clips.seconds[idx(anim.clip)] * kViewmodelChannelHoldShare;
+        anim.time = grim::min(anim.time + frame.dt * anim.rate, grim::max(hold, anim.time));
+        return;
+    }
     anim.time += frame.dt * anim.rate;
     const f32 length = clips.seconds[idx(anim.clip)];
     if (anim.clip != ViewmodelClip::Idle) {

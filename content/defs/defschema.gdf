@@ -215,8 +215,28 @@ base Cast {
         choice  melee "Melee"
         choice  cone "Cone"
         choice  beam "Beam"
+        choice  stream "Stream"
         choice  thrown "Thrown"
         choice  action "Action"
+    }
+    field channel choices {
+        label   "Channelled: held, one tick per interval, spends fuel"
+        choice  true "Yes"
+        choice  false "No"
+    }
+    field pass_through choices {
+        label   "Characters do not stop the projectile"
+        choice  true "Yes"
+        choice  false "No"
+    }
+    field bounce_mult float {
+        label   "Damage kept per ricochet"
+        min     0
+        max     1
+    }
+    field channel_fx string {
+        refers  effect
+        label   "Effect drawn along the view while the channel lasts"
     }
     field action choices {
         label   "Alt action"
@@ -248,9 +268,9 @@ base Cast {
         choice  false "No"
     }
     field charges_used integer {
-        label   "Charges per cast"
+        label   "Charges per cast (fuel per tick or per cast)"
         min     0
-        max     10
+        max     100
     }
     field burst integer {
         label   "Casts per trigger pull"
@@ -393,9 +413,9 @@ base Cast {
         max     16
     }
     field tick_rate float {
-        label   "Beam ticks per second"
-        min     0
-        max     128
+        label   "Ticks per second (the interval's other spelling)"
+        min     1
+        max     64
     }
     field throw_speed float {
         label   "Throw speed (u/s)"
@@ -729,17 +749,35 @@ base Cast__chain {
     field count integer {
         label   "Jumps"
         min     0
-        max     16
+        max     8
     }
     field radius float {
         label   "Jump radius (u)"
         min     0
-        max     4096
+        max     2048
     }
     field damage_mult float {
         label   "Damage per jump"
         min     0
         max     1
+    }
+}
+
+base Cast__aura {
+    field radius float {
+        label   "Radius (u)"
+        min     0
+        max     2048
+    }
+    field damage float {
+        label   "Damage per pulse"
+        min     0
+        max     1000
+    }
+    field interval float {
+        label   "Seconds between pulses"
+        min     0.015625
+        max     10
     }
 }
 

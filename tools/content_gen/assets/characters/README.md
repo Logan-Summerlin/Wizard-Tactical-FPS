@@ -318,3 +318,76 @@ Run all sheets and check each line:
    legs in strafes and runs, no floating hair, the hat stays on in the deaths
    and kneels, the focus sits in the hand (`foci.png`).
 6. **Budgets**: the report shows no `CHECK FAILED`.
+
+## 10. Known behaviour of the kit, and what to do about it
+
+Found while the ten roster characters were modelled. Each line is how the
+kit behaves today; the workaround lives in the named module.
+
+**Preview**
+
+* `--sheets` takes `turnaround`, `face`, `clips`, `lods`, `backgrounds` and
+  `foci`. `ingame.png` is written with `lods`; `clips_move.png`,
+  `clips_actions.png` and `clips_full.png` are written with `clips`;
+  `atlas.png` and `bind.png` only by a full run.
+* Do not pipe the preview into `head`: it stops when the pipe closes and
+  sheets go missing. Redirect it to a file.
+
+**Geometry at the far LODs**
+
+* `fig.ball` has 3 sides and 3 stacks at LOD 2, and the row thinning keeps
+  only its two poles: the ball disappears. For a ball that must stay (a
+  skull, a lantern glass), draw a double cone at LOD 2
+  (`grave_warlock._orb`).
+* `fig.sweep` thins its path at the far LODs: a curve with few points
+  becomes a zigzag. Give a curved sweep more points there
+  (`fig.pick(21, 25, 31)` in `moon_priestess`), or drop it at LOD 2
+  (`storm_oni`'s drum ring).
+* Thin parts (antlers, a crown of twigs) vanish at 900 units unless they are
+  drawn thicker at LOD 1 and LOD 2 (`thorn_shaman`, `grave_warlock`: × 1.2
+  and × 1.5).
+
+**Mapping and paint**
+
+* `fig.shell`, `fig.arm` and `fig.leg` map the rect's v onto the part they
+  build (`lo` to `hi`), not onto the whole limb. A band painted at a body
+  height lands elsewhere on a shortened limb: pass an explicit `v`
+  (`blood_hexer._limb`).
+* `set_team(keep_shading=True)` clamps the whole panel dark when a light
+  detail (lacing, a pale line) lies inside the mask. Keep light details out
+  of team panels.
+* On a dark outfit the team grey under crimson reads maroon. Lift the
+  masked texels (`cinder_witch._lift_team`: × 1.24, capped at 0.97).
+* The team share is measured per triangle at its centre, not per texel: a
+  band that starts inside a row of triangles counts only for the triangles
+  whose centres it covers.
+* `EYE_SHAPES` has no half-lidded shape with a raised outer corner, and
+  `P.Face` cannot draw a dark lash line under pale lashes. Overpaint the
+  eyes in the module on the kit's geometry: the eyes sit 2.1 in from the
+  middle and are 1.14 by 1.02 in (`blood_hexer`, `frost_oracle`). This
+  breaks if `paint_face` moves the eyes.
+
+**Cloth**
+
+* `fig.hang_skin` ties each half of a skirt to the foot on its side, split
+  at x = 0. A wide divided skirt turns inside out at the front when the
+  feet cross in a strafe: blend the middle between both feet
+  (`moon_priestess._skirt_skin`).
+* A closed skirt with one-sided faces shows the outline shell's inner faces
+  (a self-lit band in the outline colour) when the camera sees under the
+  hem. Line it with a `back_rect` (`gale_dancer`), or leave the outline off
+  the lower band and add an inward-facing lining (`frost_oracle`).
+* A skirt whose hem is closed by `under=` hides the torso and the thighs
+  above it: leave them out and spend the triangles elsewhere
+  (`lantern_knight`, `cinder_witch`).
+* A wide sheet skinned with `chain_skin` swings far off its joint in the
+  kneeling clips, because the joint's roll carries its outer points. Narrow
+  the sheet (`lantern_knight`'s waist-cape).
+
+**Checks that do not exist**
+
+* The floor check ignores the held focus: a staff or a lance goes through
+  the floor in `plant` and `defeat` and is not reported. The guide allows
+  it for a long focus.
+* `kit.check` counts triangles per LOD, not per part; `kit.foot` has no
+  bare-foot shape (`thorn_shaman` paints toes on a wrapped foot).

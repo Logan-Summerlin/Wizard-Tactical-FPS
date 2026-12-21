@@ -55,6 +55,18 @@ grim::Rng spell_rng(u64 seed, u32 slot, u32 command_number) {
     return grim::rng_stream(seed ^ kSpellSeedSalt, slot, command_number);
 }
 
+i32 spell_channel_cast(const ItemSpellDef& def, const PlayerSpellState& st, u32 now) {
+    const u32 k = (st.flags & kSpellFlagLastAlt) ? 1u : 0u;
+    const CastDef& cd = def.cast[k];
+    const u8 down = k ? kSpellFlagAltDown : kSpellFlagPrimaryDown;
+    if (!cd.defined || !cd.channel || !(st.flags & down) || st.next_cast_tick == 0) return -1;
+    return st.next_cast_tick >= now ? static_cast<i32>(k) : -1;
+}
+
+bool spell_item_has_channel(const ItemSpellDef& def) {
+    return (def.cast[0].defined && def.cast[0].channel) || (def.cast[1].defined && def.cast[1].channel);
+}
+
 SpellCaster spell_caster_from_player_state(const PlayerState& ps) {
     SpellCaster c;
     c.slot = ps.slot;
@@ -431,6 +443,8 @@ void pull_trigger(CastStep& step, ShotSource& src) {
         const bool edge = k ? step.a_edge : step.p_edge;
         if (!down) continue;
         if (!cd.automatic && !edge) break;
+        // A channel starts on a press and goes on while its ticks keep coming (fuel left).
+        if (cd.channel && !edge && spell_channel_cast(*step.def, step.st, step.now) != static_cast<i32>(k)) break;
         cast_from_trigger(step, src, k, edge);
         break;  // one trigger per command
     }
@@ -482,9 +496,11 @@ void step_casts(CastStep& step) {
     for (u32 k = 0; k < 2; ++k) step_charge_up(step, src, k);
     // 5. Triggers: primary first, then alt; not while charging or in a burst.
     if (st.charge_start_tick == 0 && st.burst_remaining == 0 && step.out->casts == 0) pull_trigger(step, src);
-    // 6. Empty: recharge automatically once the refire time has passed.
-    if (step.charges && step.ch == 0 && st.next_cast_tick < step.tick_end && st.charge_start_tick == 0 &&
-        st.burst_remaining == 0) {
+    // 6. Empty: recharge automatically once the refire time has passed. Fuel (the per-charge
+    // resource of an item with a channel) refills whenever the item is not casting.
+    const bool fuel = step.r.type == ResourceType::PerCharge && spell_item_has_channel(*step.def);
+    if (step.charges && (step.ch == 0 || (fuel && !step.cast_now)) && st.next_cast_tick < step.tick_end &&
+        st.charge_start_tick == 0 && st.burst_remaining == 0) {
         start_recharge(step);
     }
 }
@@ -587,6 +603,13 @@ void spell_step(const SpellStepParams& params, const SpellCaster& caster, const 
                                (p_down ? kSpellFlagPrimaryDown : 0) | (a_down ? kSpellFlagAltDown : 0));
     if (st.charge_start_tick) out->events |= kStepCharging;
     if (st.recharge_end_tick) out->events |= kStepRecharging;
+    if (def) {
+        const i32 channel = spell_channel_cast(*def, st, tick_end);
+        if (channel >= 0) {
+            out->events |= kStepChanneling;
+            out->channel_cast = static_cast<u8>(channel);
+        }
+    }
 
     // View punch: part of the drift moves the camera; Shock flinches it.
     f32 vp = 0.0f;

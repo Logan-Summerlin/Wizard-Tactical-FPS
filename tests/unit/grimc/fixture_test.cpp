@@ -288,6 +288,12 @@ TEST_CASE("fixture: lightmaps, styles and pages") {
     CHECK(r.spawns == 1);
     CHECK(r.spawns_in_solid == 0);
     CHECK(r.spawn_visible_percent < 100.0);
+    // A brighter floor (a budget profile's light_floor_percent, here 22%) finds the minlight luxels dark.
+    ValidateOptions bright = vo;
+    bright.light_floor = 0.22 * 128.0;
+    const GbspReport dark = analyse_gbsp(m, bright);
+    CHECK(dark.dark_luxels > 0);
+    CHECK(dark.failures.size() == 1);
     // Spawn classes come from the project: without them nothing is a spawn point.
     CHECK(analyse_gbsp(m, ValidateOptions{}).spawns == 0);
     // A project that bakes navmeshes requires one; the fixture has none.
