@@ -50,6 +50,7 @@ repeated here.
 | **Cross-fade** | Changing clips gradually: for a short time the pose is a blend of the old clip and the new one, so nothing jumps. |
 | **Aim bend** | The view pitch bent into a character's spine, chest and neck after the animation, so she looks and points where she aims. |
 | **Focus class, held focus** | What a third-person character holds (wand, staff, bow, lance, dagger, tome, censer; thrown and none hold nothing): the world model at her `focus` attachment and her cast clip. `content/defs/held.gdf` gives each item its class ([client.md](design/client.md) §4.3). |
+| **Voice line, caption** | One of the sixteen spoken lines of a character (`content/defs/voices.gdf`), played on a game event, and its text on the HUD ([client.md](design/client.md) §4.5). A *team line* (a callout) is heard by the speaker's team only. |
 
 ## Building and checking
 

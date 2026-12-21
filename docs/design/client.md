@@ -145,7 +145,7 @@ once per `forced_angles_seq`.
 | Viewmodel | the held item's `viewmodel`: every wand, staff, focus and weapon has a model with clips of its own (`viewmodels/v_<item>`); an item without one, such as a utility, gets `viewmodels/v_staff` (logged once per missing model) | the clips of section 4.2, run bob (`cl_bob`), `cl_righthand`, `r_drawviewmodel`; zoom divides the FOV by `spell_zoom_factor` |
 | Dropped items | `DroppedItem` entities | the item's viewmodel on its side (temporary: items have no world models yet); the Rift Seed is a glow (`rift_seed_glow`) instead; the planted Rift pulses faster as the eruption nears (`objective/rift_pulse`, dynamic light) |
 | Spectating | a dead player's view follows a living teammate (`ClientFrame::spectated`) | first person at the teammate's origin and angles; attack cycles |
-| Events | Sound, Fx, Impact, DamageTaken, Kill, Footstep, Jump, Land, ItemSwitch, Mover*, Water, Message, Spell (Cast, Tracer, Projectile, Explosion, Fizzle, DryFire, RechargeStart, Melee), ItemPickup / ItemDrop, Mode (Sunder: round start / end, plant, Seal, eruption, buy, rewards) | sounds by config-string name (`sounds.gdf`), effects by name (`fx.gdf`), cast/explosion dynamic lights; footsteps by surface (section 4.4) |
+| Events | Sound, Fx, Impact, DamageTaken, Kill, Footstep, Jump, Land, ItemSwitch, Mover*, Water, Message, Spell (Cast, Tracer, Projectile, Explosion, Fizzle, DryFire, RechargeStart, Melee), ItemPickup / ItemDrop, Mode (Sunder: round start / end, plant, Seal, eruption, buy, rewards) | sounds by config-string name (`sounds.gdf`), effects by name (`fx.gdf`), cast/explosion dynamic lights; footsteps by surface (section 4.4), voice lines (section 4.5) |
 | Light styles | config strings `kCsLightStyles` | "" restores the `lightstyles.gdf` pattern |
 | Music, objective chants | `cl_music.cpp`: no world: `music/menu_theme.wav`; a Sunder round with 10 s or less on the round clock or the Rift timer: `music/last_ten.wav` (music bus, `snd_musicvolume`); a plant or a Seal in progress (`SunderHud` planter / sealer): `objective/plant_chant` / `objective/seal_chant` as 2D loops, heard map-wide | MVP M7 temporary audio (MVP_PLAN 4.5) |
 
@@ -314,6 +314,55 @@ the surface's landing; jumps and landings add a quiet cloth rustle
 (`player/cloth1..3`, audible 500 units). Without the file every step is
 stone.
 
+### 4.5 Voice lines and captions
+
+`cl_voice.h` implements `content/defs/voices.gdf`, whose header is the
+specification (the sixteen line ids, triggers, who hears them, pacing). A
+player's voice is her roster character's (section 4.1).
+
+| Line | Trigger in the client |
+|---|---|
+| `round_start` | the Sunder phase goes from freeze time to live: one living player per team (the own player when alive) |
+| `kill`, `kill_streak` | a Kill event of an enemy; the second and later kill of the round is `kill_streak` |
+| `hurt` | DamageTaken that does not kill (the own hurt replaces `player/hurt`; with `cl_voice 0` the old sound plays) |
+| `death` | the victim of a Kill event |
+| `low_health` | the own player under 30 health with no enemy damage for 2 s, once per life (other players' health is not replicated) |
+| `plant`, `seal` | PlantStart / SealStart (the channeller), Planted (a living Warden: "they have planted"), SealStart (a living Covenant player) |
+| `utility`, `big_spell` | a Cast event of a utility; an alternate (`kSpellEvAltFlag`) cast |
+| `ally_down` | the nearest living team-mate within 1200 units of a dead player |
+| `last_alive` | during a live round a team drops to one living player |
+| `spotted` | the radar spots an enemy (`kMbSpottedBy<team>`) while none was spotted: the team-mate nearest to her |
+| `victory`, `defeat` | the Sunder phase becomes `RoundEnd`: one player per team (living if any) |
+| `healed` | not wired: the Sanctuary's heal event comes with the gameplay merge (marked `HEALED` in `voice_event`) |
+
+The round's Mode events (`RoundLive`, `RoundEnd`) name no entity and no
+position, so the server does not send them to the clients (`event_relevant` in `sv_net.cpp`); the
+client therefore takes the round's phases from the Sunder state.
+
+* **Pacing** (`voice_pacing_allow`): every line plays on the speaker's voice
+  channel (one at a time; a new one replaces hers); at most one non-pain
+  line per 2.5 s; `plant`, `seal`, `last_alive` and `death` always play and
+  are not cut by ordinary lines; `hurt` at most every 0.6 s and never over
+  another line; `spotted` at most every 8 s.
+* **Hearing** (`voice_heard`): team lines (round_start, low_health, plant,
+  seal, utility, healed, ally_down, last_alive, spotted, victory, defeat)
+  only for the speaker's team, positional at the speaker (2D at half volume
+  when the client does not see her); the others for everyone within the
+  line's audible radius (sounds.gdf: 1400, hurt and death 1200). Own lines
+  are 2D.
+* **Captions**: "<Character>: <text>" in the speaker's team UI colour over a
+  dark band, centred above the Sunder HUD's bottom rows, at most four
+  stacked (the oldest goes), each for the line's length + 1.5 s (2.5..6 s);
+  hurt and death have none.
+* **Cvars** (archived): `cl_voice` 0/1 (Audio page: Character voices),
+  `snd_voicevolume` 0..1 (Audio page: Voice volume, multiplies the line's
+  volume under `volume` and `snd_sfxvolume`), `cl_captions` 0/1 (Crosshair
+  and HUD page: Captions).
+* **Memory.** The 160 voice files are definitions of `sounds/sounds.gdf`,
+  which the client precaches whole at start-up; every roster character can
+  appear in a 5v5, so no voice set is left out (`audio.sfx`, see
+  [audio.md](audio.md) section 3).
+
 ## 5. HUD v0 (`cl_drawhud 0` hides it)
 
 In a Sunder match (`kCsMode` is `sunder`) the client draws **HUD v1**
@@ -411,10 +460,10 @@ rules (`COMPETITIVE_LOCKED` and the rest apply).
 | Pause (Esc in a game) | Resume, Settings, Controls, Leave match (`mp_bots 0; disconnect`, back to the main menu) |
 | Settings | Video, Audio, Mouse, Keys, Crosshair and HUD |
 | Video | `r_preset` (the preset the cvars match, `preset_matching`, or Custom), window mode and resolution (`vid_mode`, `vid_width`, `vid_height`; the display's modes, `display_mode_sizes`; applied together by Apply, `vid_apply`), `fov_desired`, brightness (`r_gamma`) |
-| Audio | `volume`, `snd_sfxvolume`, `snd_musicvolume` |
+| Audio | `volume`, `snd_sfxvolume`, `snd_musicvolume`, `snd_voicevolume`, `cl_voice` |
 | Mouse | `sensitivity`, invert (the sign of `m_pitch`), raw input (`m_rawinput`) |
 | Keys | 25 actions with their keys; Enter waits for a key (Esc cancels, `` ` `` is the console's), a third key replaces an action's two, Backspace clears |
-| Crosshair and HUD | the `cl_crosshair_*` cvars with a live preview, `cl_hud_scale` |
+| Crosshair and HUD | the `cl_crosshair_*` cvars with a live preview, `cl_hud_scale`, `cl_captions` |
 | Controls | every action and its keys (read-only) |
 | Match end | the winner, the score and per player kills, deaths, assists and MVPs; Back to menu |
 

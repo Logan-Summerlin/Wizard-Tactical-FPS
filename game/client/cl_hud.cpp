@@ -21,6 +21,7 @@
 #include "game/client/cl_local.h"
 #include "game/client/cl_menu.h"
 #include "game/client/cl_team_colors.h"
+#include "game/client/cl_voice.h"
 #include "game/shared/status.h"
 
 namespace game {
@@ -403,6 +404,7 @@ void hud_draw(const ClientFrame& frame, const HudNet& net, i32 width, i32 height
         text_right(s.ui, cw - 6.0f, 4.0f, text, rgba8(255, 255, 255, 180));
     }
     draw_kill_feed(cw, dt, show_fps);
+    voice_captions_draw(cw, ch);
     if (sunder) {
         hud_sunder_draw(frame, mode, cw, ch, dt);
         buymenu_draw(frame, ch, static_cast<f32>(width) / cw);

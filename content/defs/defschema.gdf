@@ -1474,3 +1474,35 @@ class held point {
     }
 }
 
+section "voices.gdf: the characters' voice lines"
+
+class voice point {
+    help "The voice of a roster character (game/client/cl_voice.h); the header of voices.gdf is the specification."
+    field display_name string {
+        label   "Name in captions"
+        required true
+    }
+    field side choices {
+        label   "Team"
+        required true
+        choice  covenant "Covenant"
+        choice  wardens "Wardens"
+    }
+    field direction string {
+        label   "Direction for the voice actress"
+    }
+}
+
+class voice__line point {
+    help "One line: `line <id> { sound ... text ... }`."
+    field sound string {
+        refers  sound
+        label   "Sound"
+        required true
+    }
+    field text string {
+        label   "Caption (empty for hurt and death)"
+        required true
+    }
+}
+

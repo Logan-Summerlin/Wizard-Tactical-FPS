@@ -174,6 +174,19 @@ rate. At 48 kHz the 160 voice lines take ≈ 15 MiB of `audio.sfx` and all
 308 shipped sounds ≈ 31 MiB of the 48 MB budget; a client that precaches
 voice lines only for the characters in the match saves most of the 15.
 
+**How the client plays them** (`game/client/cl_voice.h`,
+[client.md](client.md) section 4.5): the speaker's line goes to
+`sound_play` with `entity` = her entity number and a fixed voice `channel`,
+so the mixer replaces her running line (one line per speaker); positional at
+her origin for others, 2D (`PlayParams::ui`) for the own player and, at half
+volume, for a team-mate the client does not see. `PlayParams::volume` is
+the client's `snd_voicevolume` (0..1, archived), under the sfx bus. The
+caption's duration comes from the decoded length (`sound_info(...).frames`
+at the device rate). The client precaches no voice set separately: every
+roster character can appear in a 5v5, so all ten stay in the precache of
+`sounds.gdf` (measured with `tools/ci/mem_check.py` on `ashford_keep`, ten
+players: `audio.sfx` 31.0 MB).
+
 ## 4. Voices and stealing
 
 The pool has `snd_voices` voices (16..64, default 48; the Low preset sets 32;

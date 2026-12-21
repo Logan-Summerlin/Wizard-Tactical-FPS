@@ -30,6 +30,7 @@
 #include "game/client/cl_roster.h"
 #include "game/client/cl_team_colors.h"
 #include "game/client/cl_viewmodel_anim.h"
+#include "game/client/cl_voice.h"
 #include "game/shared/effect_events.h"
 #include "game/shared/spell_cast.h"
 
@@ -378,6 +379,7 @@ void mode_event_sound(const ClientFrame& f, const GameEvent& e) {
 void event(const ClientFrame& f, const GameEvent& e) {
     const u32 ent = e.entity.index();
     character_event(f, e);
+    voice_event(f, e);
     switch (e.type) {
         case GameEventType::Sound:
             if (f.cs) play_sound_name(f.cs->sound_name(e.id), e.position, e.fparam, ent);
@@ -393,7 +395,7 @@ void event(const ClientFrame& f, const GameEvent& e) {
             if (is_own(f, e.entity)) {
                 hud_damage_taken(e.fparam, e.normal, (flags & kDmgEvWardHit) != 0, (flags & kDmgEvWardBroke) != 0);
                 if (flags & kDmgEvWardBroke) play_sound_ui("ui/ward_break");
-                play_sound_name("player/hurt", e.position, 1.0f, ent);
+                if (!voice_replaces_hurt()) play_sound_name("player/hurt", e.position, 1.0f, ent);
             } else if (is_own(f, e.other)) {
                 const bool head = (flags & kDmgEvHeadshot) != 0;
                 const bool killed = (flags & kDmgEvKilled) != 0;
@@ -800,6 +802,7 @@ void view_shutdown() {
     }
     s.characters_loaded = false;
     character_shutdown();
+    voice_shutdown();
     if (s.barrier.valid()) grim::model_release(s.barrier);
     s.barrier = {};
     s.barrier_looked_up = false;
@@ -817,6 +820,7 @@ void view_reset() {
     for (u64& w : s.brush_hidden) w = 0;  // a newly bound map shows every brush model
     character_reset();
     footsteps_reset();
+    voice_reset();
     s.vm_model = {};
     s.vm_anim = ViewmodelAnim{};
     s.vm_pose_valid = false;
@@ -934,6 +938,7 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
             drop_presentation(p);
         }
     }
+    voice_frame(frame, dt);
     draw_barrier_ghost(frame, view);
     draw_viewmodel(frame, view, dt);
     freecam_add_lights();
