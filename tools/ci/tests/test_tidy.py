@@ -272,6 +272,22 @@ class MainTests(RepoFixture):
         self.assertEqual(data["skipped"][0]["what"], "engine/core/os_win32.cpp")
         self.assertIn("1 skipped", out)
 
+    def test_changed_tu_missing_from_a_stale_database_exits_2(self):
+        # A new file the build directory was not configured with: skipping it would pass a file nobody checked.
+        (self.root / "engine/core/new_file.cpp").write_text("int n;\n")
+        git = {
+            ("rev-parse", "--verify", "--quiet", "origin/main^{commit}"): (0, "x\n"),
+            ("merge-base",): (0, "base\n"),
+            ("diff",): (0, "engine/render/draw.cpp\n"),
+            ("ls-files",): (0, "engine/core/new_file.cpp\n"),
+        }
+        tools = FakeTools(self.root, git=git)
+        rc, out = self.run_main(["--changed"], tools)
+        self.assertEqual(rc, 2)
+        self.assertEqual(self.tidied(tools), [])
+        self.assertIn("engine/core/new_file.cpp", out)
+        self.assertIn("configure it again", out)
+
     def test_wrong_version_exits_2(self):
         rc, out = self.run_main([], FakeTools(self.root, version="LLVM version 17.0.6"))
         self.assertEqual(rc, 2)
