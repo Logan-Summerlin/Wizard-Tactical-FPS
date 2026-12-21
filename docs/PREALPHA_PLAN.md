@@ -18,10 +18,13 @@
 1. **It runs on 2 GB of RAM.** Every map, character, sound and effect added
    here stays inside the PROJECT_PLAN §3.3 budgets (640 MB ceiling, 480 MB
    typical), and a check measures it on every shipped map (§7).
-2. **Excellent movement and spellplay.** GoldSrc/Quake movement is a skill
-   that decides fights: spells that fly can be dodged, spells that fly are
-   accurate from a running or airborne caster, and maps reward movement with
-   optional routes. The arsenal is spells with their own mechanics (streams,
+2. **Excellent movement and spellplay.** Movement is GoldSrc's (air
+   strafing, crouch-jumps, a capped bunny-hop) and maps reward it with
+   optional routes; casting is tactical, as in the MVP: **you stop before
+   you cast.** The MVP's aiming system, which the lead balanced in the
+   playtests (spread by movement state, the first cast, Arcane Drift), is
+   carried over unchanged to every overhauled and new spell. This is not an
+   arena shooter. The arsenal is spells with their own mechanics (streams,
    arcs that chain, orbs that ricochet, walls, traps, healing ground), not
    pistols, rifles and grenades with fantasy names (§3).
 3. **The characters look excellent.** Ten anime-style mages with better
@@ -43,8 +46,8 @@ their team schemes, voices with captions, and a sky worth looking at.
 | Area | MVP (2026-12-19) | Pre-alpha |
 |---|---|---|
 | Arsenal | 12 items that map one-to-one onto another shooter's weapon classes; 5 utilities | 13 items with a primary and (most) an alternate spell; 9 utilities; new deliveries (stream, beam, aura, ricochet, barrier, leap, proximity trap) and field effects (heal, slow, no jump) |
-| Accuracy | Every item loses accuracy while running or airborne | Spells that fly, streams and beams are accurate on the move; ray spells keep the stance rule |
-| Movement | `sv_bhop_cap 1.15`, every landing slows | `sv_bhop_cap 1.25`; only hard landings slow; Wind Leap, fireball jumps, skill routes on every map |
+| Accuracy | Every item loses accuracy while running or airborne (the system balanced in the MVP playtests) | The same system, unchanged, on every spell: existing casts keep their values, new casts take the values of the closest MVP item |
+| Movement | `sv_bhop_cap 1.15`, every landing slows | `sv_bhop_cap 1.20`, every landing still slows; Wind Leap, fireball jumps, skill routes on every map |
 | Maps | 1 (`ashford_keep`, temporary art, dark, too small, the Wardens see the Covenant from their spawn) | 5, each at least 30% larger with spawns out of each other's sight (§4.2): `ashford_keep`, `mirewood_abbey` (both with large outdoor parts), `velthar_spire`, `emberforge`, `frostmere_harbor` (indoors); themed textures, prefab detail, lit for visibility |
 | Characters | 10 models, 7 clips, empty hands, ember against azure | 10 reworked models, about 30 clips with an upper-body layer and aim pitch, held foci, Wardens in white/gold/light blue, Covenant in black/dark red/dark blue |
 | Voices | none | 16 voice lines per character as synthesised placeholders with captions; the script is in `content/defs/voices.gdf` |
@@ -68,10 +71,11 @@ The specification is [arsenal-v2.md](design/arsenal-v2.md). In short:
 * **Press to cast, no charging** stays (D-35). The two channelled spells
   (the Censer's stream, the Tome's arc) are held: they are a stream, not a
   wand on automatic fire.
-* **Movement and accuracy:** projectiles, streams and beams have no spread
-  penalty for running or jumping; they are balanced by flight time, range
-  and fuel. Ray spells (wands, Stormcaller, Lancet, Void Lance) keep the
-  stance rule: plant your feet for the precise spell.
+* **Accuracy is the MVP's:** stop, then cast. Every cast that exists in
+  the MVP keeps its spread table, first-cast rule and drift; every new cast
+  (the Prism Bolt, the Arcane Orb, the Tome's arc) takes the values of the
+  closest MVP item. Cones and slow area spells have no table, as the MVP's
+  Censer and Fireball have none.
 * **Utility is tactics:** fog, flash, fire and blast stay; added are the
   Rime Rune (a field that slows and stops jumping), the Sanctuary Rune
   (healing ground for the team), the Snare Glyph (a proximity trap) and the
@@ -105,7 +109,7 @@ of PROJECT_PLAN §14.1:
 | Covenant spawn to a Nexus (240 u/s) | 18-24 s | 24-31 s |
 | Warden spawn to a Nexus | 7-12 s | 10-15 s |
 | Warden rotation between the sites | 12-18 s | 16-23 s |
-| Wardens' lead at the contested mid choke | 2-4 s | 2.5-5 s, and at least 1.5 s when both sides bunny-hop (300 u/s) |
+| Wardens' lead at the contested mid choke | 2-4 s | 2.5-5 s, and at least 1.5 s when both sides bunny-hop (288 u/s: the run speed times the 1.20 cap) |
 | Longest sightline | 4,000 u | 4,000 u; at most two over 3,000 u, each with a cover break |
 | Spawn sight | not checked | no line of sight between the two buy zones, and none from a team's spawn points to any place the other team can reach in the first 8 s of a round. Gratings and windows count as open |
 | Round time | 115 s | 125 s (`info_map_params`) |
@@ -216,9 +220,9 @@ eye-level pictures.
 
 | # | Decision |
 |---|---|
-| D-6 (revised) | `sv_bhop_cap 1.25`; the landing penalty applies only to landings faster than 300 u/s downward, so chained hops on flat ground keep their speed |
+| D-6 (revised, the lead's number) | `sv_bhop_cap 1.20`. The landing penalty (D-12) is unchanged: every landing slows, so hopping is a skill for a route, not a way to fight |
 | D-35 (kept, one exception) | Press to cast, no charging, no automatic bolts. Channelled streams (Hellfire Censer, Chain Lightning Tome) are held |
 | D-36 (decided) | Roster characters keep their detail: 6,500 / 2,500 / 950 triangles per LOD, shell on LOD 0 only and off on the Low preset |
-| D-39 | Arsenal v2: spell kits with alternate casts; accuracy on the move for everything but ray spells |
+| D-39 | Arsenal v2: spell kits with alternate casts. The MVP's aiming system (spread by movement state, first cast, drift) is kept unchanged and applied to every new cast: no accuracy on the move (the lead, 2026-12-20) |
 | D-40 | Team schemes: Wardens light (white, gold, light blue), Covenant dark (black, dark red, dark blue); UI team colours crimson and sky blue |
 | D-41 | Five maps for the pre-alpha, named as in PROJECT_PLAN §14.4; light floor 22%; the size, timing and spawn-sight bands of §4.2 replace the timing rows of PROJECT_PLAN §14.1 |

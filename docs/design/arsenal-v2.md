@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | Specification, v1 (2026-12-20). Decision D-39 of [PREALPHA_PLAN.md](../PREALPHA_PLAN.md) §9 |
 | **Owners** | Game designer (numbers); gameplay engineers (primitives); bots, effects and sound follow |
-| **Inputs** | The lead's brief (no reskin of another shooter's weapons; fireballs, ice, lightning, a real flame stream; healing, walls, traps, denial of movement; movement decides fights), the playtest decisions D-34, D-35, D-37 ([open-decisions.md](open-decisions.md)), [spells.md](spells.md), [utilities.md](utilities.md), [archetypes.md](archetypes.md) |
+| **Inputs** | The lead's brief (no reskin of another shooter's weapons; fireballs, ice, lightning, a real flame stream; healing, walls, traps, denial of movement; skill-based movement; the MVP's balanced stop-then-cast aiming carried over, the hop cap at 1.20), the playtest decisions D-34, D-35, D-37 ([open-decisions.md](open-decisions.md)), [spells.md](spells.md), [utilities.md](utilities.md), [archetypes.md](archetypes.md) |
 | **Replaces** | The item table of [MVP_PLAN.md](../MVP_PLAN.md) §4.1 and §4.2; [spell-list-v1.md](spell-list-v1.md) stays as the record of the first arsenal |
 
 All numbers are starting values. The source of truth once implemented is
@@ -20,11 +20,12 @@ bot matches tune them ([bots.md](bots.md) §8).
 2. **Press to cast** (D-35): one cast per press, flat damage, nothing is
    charged or drawn. **Channelled spells are the one exception:** a stream
    or an arc lasts while the button is held and spends fuel.
-3. **Movement and accuracy.** A spell that flies (projectile), a stream and
-   a beam go where the crosshair points whatever the caster is doing:
-   standing, running or in the air. They are limited by flight time, range
-   and fuel. A ray spell (hitscan) keeps the spread table by movement state
-   and the first-cast rule (D-37).
+3. **Stop, then cast.** The aiming system is the MVP's, which the lead
+   balanced in the playtests (D-35, D-37): spread by movement state, the
+   first-cast rule, Arcane Drift and view kick. It is not changed. A cast
+   that exists in the MVP keeps its accuracy values; a new cast takes the
+   values of the closest MVP item (2.13). There is no accuracy on the
+   move: this is a tactical shooter, not an arena shooter.
 4. **Every spell has an answer:** a projectile is dodged, a stream is
    outranged, a wall is broken, melted or walked round, a field is put out
    or waited out, a trap is seen and blasted.
@@ -159,11 +160,21 @@ A Chill applied to a character that is already Chilled also applies Rime
 for 1 s (`kChillDeepenSeconds`). One shard slows by 20%; shards in a row
 slow by 45%.
 
-### 2.13 Accuracy on the move
+### 2.13 Accuracy of the new casts
 
-Projectile, stream, beam and thrown casts take no spread from the movement
-state: their `spread` tables are zero or small and flat. The spread golden
-(`tests/golden/spells/spread_drift.golden`) records it.
+The spread table by movement state and the first-cast rule apply to every
+delivery that aims (hitscan, projectile, beam), from the same seeded
+stream. The new casts take their values from the closest MVP item:
+
+| Cast | Values | Taken from |
+|---|---|---|
+| Prism Bolt | `spread { stand 0.45 crouch 0.35 walk 1.40 run 3.50 air 10.0 }`, `first_cast { idle_time 0.2 spread 0.20 }` | Hex Wand |
+| Arcane Orb | `spread { stand 0.28 crouch 0.18 walk 1.00 run 5.5 air 13.0 }`, `first_cast { idle_time 0.2 spread 0.0 }` | Arcane Lancet |
+| Arc Lightning | `spread { stand 0.30 crouch 0.20 walk 1.10 run 5.0 air 12.0 }` per tick, `first_cast { idle_time 0.2 spread 0.0 }`: a moving caster's arc sprays | Stormcaller Staff, without its drift |
+| Hellfire Stream, Flame Carpet, Cinder Bomb, Ball Lightning | no table | Hellfire Censer (a cone) and Fireball Staff, which have none in the MVP |
+
+The spread golden (`tests/golden/spells/spread_drift.golden`) changes only
+for new items.
 
 ## 3. Items
 
@@ -185,7 +196,7 @@ seconds. "As is" = the item's values in `items.gdf` at the MVP.
 
 | Item | Side | Cost | Primary | Alternate |
 |---|---|---:|---|---|
-| Frostshard Staff | both | 1,250 | Ice Shards: projectile 4,200, damage 30, head × 3, interval 0.3, Chill 1.5 s (deepens, 2.12); spread 0 standing to walking, 0.4 running, 0.8 in the air; 10 charges, reserve 40 | **Ice Wall:** `barrier { width 192 height 112 thickness 16 health 250 duration 6 rise_time 0.5 range 600 weak_to fire 2.0 }`, 5 charges, interval 1.0 |
+| Frostshard Staff | both | 1,250 | Ice Shards: as is (damage, speed, interval, spread, first cast and drift), with Chill 1.5 s that deepens (2.12) | **Ice Wall:** `barrier { width 192 height 112 thickness 16 health 250 duration 6 rise_time 0.5 range 600 weak_to fire 2.0 }`, 5 charges, interval 1.0 |
 | Hellfire Censer | C | 1,300 | **Hellfire Stream:** channel, `delivery stream`, 16 ticks/s, range 420, cone 9°, damage 6 per tick falling to 60% at full range, ward_pen 0.5, Burn 2 s, breaks wood; fuel 80, 1 per tick, refill 20/s after 1.0 s, reserve 160; move speed 230 | **Flame Carpet:** projectile 900 with gravity 0.8, 24 fuel, interval 1.2; where it lands `field { radius 110 duration 4.5 dps 28 tag fire fx fire_pool }` with Burn 2 s |
 | Gale Staff | W | 1,300 | Gale Blast: cone, as is, knockback 320 | **Wind Leap:** `delivery leap`, `self_impulse 500`, 2 charges, interval 1.2 |
 | Hunter's Longbow | both | 1,700 | arrow, as is | zoom, as is |
@@ -232,11 +243,10 @@ The four-utility carry limit stays. The Scrying Eye stays "not yet".
 
 ## 5. Movement (D-6 revised)
 
-* `sv_bhop_cap` 1.25 (was 1.15).
-* New move variable `sv_landing_min_speed` (300 u/s, replicated): the
-  landing penalty (D-12) starts only when the downward speed at the landing
-  is above it. A jump on flat ground lands at 268 u/s, so chained hops keep
-  their speed; a drop of about 56 u or more is a hard landing.
+* `sv_bhop_cap` 1.20 (was 1.15): the lead's number.
+* The landing penalty (D-12) is unchanged: every landing slows. Hopping is
+  a skill for travelling a route, not a way to fight, and a caster must
+  stop to cast accurately (rule 3).
 * Wind Leap (2.11) and fireball jumps are the vertical tools; maps place
   optional routes for them ([map-design-principles.md](map-design-principles.md)).
 
