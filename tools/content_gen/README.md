@@ -27,13 +27,14 @@ python3 tools/content_gen/assets/validate.py                 # validator on its 
 * **Deterministic:** each random stream is seeded from the asset name
   (`common.rng_for`), so a re-run reproduces byte-identical files with the
   same Python/numpy/Pillow versions, and adding an asset never changes another.
-* **Fast enough:** about 80 s for everything on one core. The ten roster
-  characters are most of it (40 s for their atlases in `modeltex`, 25 s for
-  their meshes and clips in `models`); the other steps take seconds, and
-  `preview.py` builds one module in about two.
-* **Small:** about 26 MB in total (budget 32 MB): 12 MB of it is the roster
-  characters and 5 MB the item viewmodels, as glTF with embedded base64
-  buffers. The compiled models are about a third of that.
+* **Fast enough:** `modeltex` and `models` take about 120 s together on
+  this VM; the ten roster characters (30 clips each, their swinging joints
+  simulated per frame) are most of it; the other steps take seconds, and
+  `preview.py` builds one module in about ten.
+* **Small:** about 55 MB in total (budget 64 MB, raised from 32 MB for the
+  pre-alpha's clips and characters): 29 MB of it is `content/models` (the
+  roster about 2.1 MB a character), as glTF with embedded base64 buffers.
+  The compiled models are about a third of that.
 * **Requirements:** Python 3.10+, numpy, Pillow. No network, no SciPy.
 
 ## Inventory
@@ -73,9 +74,10 @@ Material textures are authored at 2x/4x, box-downsampled and **tile seamlessly**
 | `ladder1` | `ladder1.png` | 64×128 | ladder rails + rungs on a dark backing, tiles vertically |
 | `*water1` | **`water1.png`** | 128×128 | liquid; see naming rule below |
 | `sky_dusk` | `sky_dusk.png` | 128×128 | sky-surface stand-in for the editor/WAD (the forward face); the renderer uses the cubemap |
+| `sky_gold` `sky_mire` `sky_stars` `sky_ember` `sky_aurora` | `<name>.png` | 128×128 | the same for the painted skies |
 | `clip` `skip` `hint` `trigger` `origin` `nodraw` | `<name>.png` | 64×64 | tool textures, labelled, distinct colours |
 | — | `detail_grain.png` | 128×128 **L** | detail texture, mean exactly 128 so "multiply ×2" is neutral |
-| — | `_preview_sheet.png` | 1000×466 | contact sheet of all world textures (documentation only) |
+| — | `_preview_sheet.png` | 1000×1250 | contact sheet of all world textures (documentation only) |
 
 **Naming rules (bridge rule, architecture §6):** ≤ 15 characters, flat
 namespace. File lookup is `content/textures/<name>.png`, with one exception:
@@ -85,14 +87,109 @@ is not a legal file-name character on Windows. So the map/material name
 (`{grate1.png`). Files whose name starts with `_` are documentation, not
 textures; content builds should skip them.
 
-### Sky cubemap — `content/textures/sky/sky_dusk_{ft,bk,lf,rt,up,dn}.png`
+### Theme sets of the pre-alpha maps (`assets/theme_textures.py`)
 
-Six 256×256 RGB faces, one shared 64-colour palette (Floyd-Steinberg dithered
-so the gradient does not band). Dusk gradient, sun glow just above the horizon
-toward the front-right, painterly cloud bands and two layers of distant hill
-silhouettes around the horizon.
+One set per map (PREALPHA_PLAN §4.3, §4.4), generated with the world
+textures (`generate_assets.py --only textures`), each registered in
+`content/defs/materials.gdf` with its footstep `surface`. The MVP `ak_`
+textures above stay byte-identical (render goldens); the sets add to them.
 
-Engine axes: **+X forward, +Y left, +Z up**. Each face image is what a viewer at
+| Set | Walls | Floors (one per site lane, P38) | Trim, props, accents |
+|---|---|---|---|
+| `ak_` Ashford Keep (golden hour) | `ak_sandstone` `ak_plaster` | `ak_flagstone` `ak_yard` `ak_planks` `ak_grass` | `ak_timber` (trim) `ak_rooftile` `ak_door`; the MVP `ak_trim` `ak_nexus_a/b` `ak_sign_a/b` |
+| `mw_` Mirewood Abbey (overcast) | `mw_stone` `mw_plaster` | `mw_flag` `mw_board` `mw_mud` `mw_reeds` | `mw_trim` `mw_slate` `mw_glass` (fullbright) `*mw_water` |
+| `vt_` Spire of Vel'Thar (night) | `vt_marble` `vt_panel` `vt_plaster` | `vt_checker` `vt_carpet` `vt_parquet` | `vt_brass` `vt_books` `vt_rune` `vt_window` (both fullbright) |
+| `ef_` Emberforge | `ef_basalt` `ef_rock` `ef_brick` | `ef_flag` `ef_iron` `ef_timber` | `ef_bronze` `{ef_grate` `ef_ember` (fullbright floor accent) `*ef_lava` (fullbright liquid) |
+| `fm_` Frostmere Harbor | `fm_timber` `fm_stone` | `fm_cobble` `fm_ice` `fm_snow` `fm_deck` | `fm_trim` `fm_canvas` `fm_crate` `fm_barrel` `fm_shingle` |
+| `kit_` every map | | | `kit_ban_cov` (Covenant crimson) `kit_ban_war` (Wardens sky blue) team banners; `kit_skill`, the one skill-route trim (P23); `kit_jumppad` `kit_tele` floor pads (fullbright) |
+
+**Visibility rule (PREALPHA_PLAN §6, principles P34).** Every theme texture
+whose role is `wall` or `floor` is mid-tone and calm: mean HSV value
+0.35-0.65, luma standard deviation at most 0.09, high-frequency luma
+deviation (minus a 3-texel blur) at most 0.05. `theme_textures._calm` sets
+the value and caps the contrast while painting; the validator
+(`check_theme_textures`) measures the PNG. Emissive textures (role
+`accent`: runes, windows, glass, ember cracks, pads) belong above head height
+or on floors; materials.gdf gives them `fullbright`.
+
+### Sky cubemap — `content/textures/sky/<name>_{ft,bk,lf,rt,up,dn}.png`
+
+| Sky | Map | Faces | Look |
+|---|---|---|---|
+| `sky_dusk` | the test maps (render goldens) | 256×256 RGB, one shared 64-colour dithered palette | dusk gradient, sun glow at the horizon, cloud bands, two hill layers. **Frozen**: `DuskSky` must keep producing byte-identical faces |
+| `sky_gold` | Ashford Keep | 512×512 RGB, full colour | golden hour: low warm sun, high cirrus and altocumulus with orange and pink rims over a blue zenith, far hills, a distant castle, a tree line |
+| `sky_mire` | Mirewood Abbey | 512×512 RGB | bright grey-teal overcast with pale breaks, a veiled sun with a ray fan, misty tree lines, dead trees |
+| `sky_stars` | Spire of Vel'Thar | 512×512 RGB | deep night: dense stars with glints, a violet-blue nebula band overhead, a large gibbous moon and a small red moon, thin moonlit cirrus, a dark range |
+| `sky_ember` | Emberforge | 512×512 RGB | volcanic red-orange: ash clouds glowing from below near the horizon and dark overhead, smoke columns, drifting embers, black jagged peaks |
+| `sky_aurora` | Frostmere Harbor | 512×512 RGB | pre-dawn: green-cyan aurora curtains overhead, a pale gold band at the horizon, stars fading toward the dawn, snowy peaks, harbour roofs and masts |
+
+`_<name>_preview.png` next to the faces is a cross of the six faces
+(documentation; the content build skips it).
+
+**Format.** The painted skies are 512×512 RGB PNGs with no palette (PROJECT_PLAN
+§15.2: 6×512² High). The renderer decodes any sky to RGBA8 and builds its own
+mip chain (`engine/render/sky.cpp`), so a sky costs 6 × 512² × 4 × 4/3 =
+**8.4 MB** of GPU memory whatever it is stored as (2.1 MB for 256² faces), and
+only one sky is loaded at a time. `tools/build_content.py` therefore compiles
+them with `texc --cubemap ... --format rgba8 --palette 0 --no-mips` (6.3 MB
+`.gtex` on disk, about 0.6–1.2 MB of PNG source per sky). A 256-colour palette or
+BC1 would bring back the banding and 4×4-block blotches the old dusk sky
+had; `sky_dusk` keeps its old build (default palette + BC1) because the render
+goldens were made with it.
+
+**The painter** (`assets/sky.py`, `PaintedSky`) evaluates a `SkyDef` per
+texel *direction* (all six faces at once), so the faces are seamless by
+construction. Angles: azimuth = engine yaw, `atan2(y, x)` in degrees (0 = +X,
+90 = +Y); elevation in degrees above the horizon. A `SkyDef` has:
+
+| Field | What it paints |
+|---|---|
+| `key_az`, `key_el` | the key light (sun, moon or glow): the warm side of the gradient, cloud lighting, rims on silhouettes |
+| `gradient` | colour stops by elevation toward and away from the key light, `spread`, `ground` colour below the horizon |
+| `bodies` | `Body`: sun or moon disc (anti-aliased), wide glow, corona; a moon is shaded (`phase`, `phase_angle`, maria); `veiled` draws the disc under the clouds |
+| `stars` | three hashed star grids in direction space (faint, medium, bright with glints), magnitude and colour-temperature spread, `dawn_fade` toward the key light |
+| `band` | nebula / milky-way band on a great circle (`pole_az`, `pole_el`, `width`) with dust lanes; stars are denser inside it |
+| `aurora` | `Curtain`s ray-marched as vertical sheets between two altitudes: bright lower edge, vertical rays, colour by height |
+| `clouds` | `Clouds` decks on a plane above the viewer (true perspective toward the horizon) from a periodic noise tile with a mip chain; lit from the key light (bright rims, shaded cores, forward scatter near the light) or from below (`under_lit`), soft value terraces (`steps`), haze into the sky colour with distance. Highest deck first |
+| `rays` | a god-ray fan below the key light |
+| `smoke`, `embers` | smoke columns rising from the horizon (lit from below), drifting ember specks |
+| `layers` | silhouette `Layer`s far to near (atmospheric perspective: far light and hazy, near dark), each a list of `Shape`s: `hills`, `peaks` (jagged, two-tone facets, optional snow), `forest`, `woods`, `castle`, `roofs` (heightfields over azimuth), `masts` and `deadtrees` (drawn into a sprite strip) |
+| `mists` | horizontal mist bands drawn after silhouette layer `after` |
+| `horizon_glow` | a glow band along the horizon at the key azimuth |
+| `light` | the matching `light_environment` (below) |
+
+**Light for the map.** `sky.SKY_LIGHTS[name]` (from each `SkyDef.light`) is
+the `light_environment` that agrees with the sky. Convention (the maps' and
+`entities.gdf`'s): `angle` is the yaw the light *travels* = source azimuth +
+180, `pitch` is negative downward = −source elevation.
+
+| Sky | Source (az, el) | `angle` | `pitch` | `_light` | `_color` | `_ambient` | `_ambient_color` |
+|---|---|---|---|---|---|---|---|
+| `sky_gold` | sun (140, 20) | 320 | -20 | 240 | 255 214 160 | 120 | 150 168 210 |
+| `sky_mire` | veiled sun (60, 38) | 240 | -38 | 130 | 222 230 214 | 170 | 170 188 184 |
+| `sky_stars` | large moon (35, 40) | 215 | -40 | 110 | 170 186 255 | 70 | 70 70 130 |
+| `sky_ember` | down the smoke shafts from the glow side (-120, 70) | 60 | -70 | 150 | 255 150 90 | 90 | 170 70 50 |
+| `sky_aurora` | dawn side, high (110, 50) | 290 | -50 | 120 | 180 210 235 | 110 | 90 120 160 |
+
+`sky_ember` and `sky_aurora` have no disc to match: their key glow sits at the
+horizon (elevation 4 and −6), which would light nothing inside a map, so the
+light comes from the glow's azimuth but steep. A map names its sky in
+`info_map_params` (`"skyname" "sky_gold"`): that is required, because the
+schema's default `skyname` is `sky_dusk` and it wins over the `skybox` of the
+sky brushes' material. The sky textures of the same names (`sky_gold` ...)
+exist for the editor and the WAD.
+
+**Adding a sky.** Write a `SkyDef` in `assets/sky.py` and add it to `SKIES`;
+add `<name>` to `mapgen/textures.py` (128×128) and a `material "<name>"` to
+`defs/materials.gdf` (the flat stand-in texture comes from the `SKIES` entry
+in `assets/textures.py`); run `generate_assets.py --only sky` and check
+`_<name>_preview.png`, then look at it in the engine (a room with sky walls
+and ceiling, e.g. `tests/data/maps/render/rt_sky.map` with another
+`skyname`). The validator checks every sky: face size and mode, seams,
+the GL recipe, no banding (`sky_banding`) and detail overhead
+(`sky_overhead_detail` on the up face and the top third of every side face).
+
+**Convention.** Engine axes: **+X forward, +Y left, +Z up**. Each face image is what a viewer at
 the cube centre sees looking along the face's forward axis **F**, with the
 image's right edge toward **R** and its top edge toward **T** (R = F × T, an
 ordinary right-handed camera):
@@ -128,12 +225,13 @@ face edge is seamless with its neighbour under the convention above.
 |---|---|---|
 | `blockout.png` | 256×256 RGB | character albedo atlas: head (face at u = 0.5), torso, arm, leg, hand, foot, neck, caps, tabard, pauldron, belt, plus a painted legend |
 | `blockout_mp.png` | 256×256 RGBA | multipurpose map (PROJECT_PLAN §6.5): **R** specular/reflection mask (pauldrons, buckle, strap), **G** self-illumination (chest rune gem), **B** team change-colour mask (tabard panel and pauldron band), **A** detail-texture mask (cloth/leather 1.0, metal 0.6, skin 0.35) |
-| `covenant.png`, `warden.png` | 256×256 RGB | faction mage atlases, one layout (`MAGE` in `assets/layout.py`): head, robe above the waist (torso), robe below it (skirt, front at u = 0.25), sleeve, cloak outside and lining, headgear (hood, or hat crown), mantle, hat brim, belt, hand, foot, neck, dark insides (shadow), caps. The Covenant's cloth is ash brown with dark piping, the Wardens' is grey-blue with brass piping |
+| `covenant.png`, `warden.png` | 256×256 RGB | faction mage atlases, one layout (`MAGE` in `assets/layout.py`): head, robe above the waist (torso), robe below it (skirt, front at u = 0.25), sleeve, cloak outside and lining, headgear (hood, or hat crown), mantle, hat brim, belt, hand, foot, neck, dark insides (shadow), caps. The Covenant's cloth is black with a navy cloak and dark red piping, the Wardens' white with a pale blue cape and gold piping (the team schemes) |
 | `covenant_mp.png`, `warden_mp.png` | 256×256 RGBA | their multipurpose maps. **B** team mask (about a quarter of each atlas): the stripe down the front of the robe, the hem band, the cuffs, the cloak's border, sigil and lining, the whole hood (Covenant), the hat, the underside of its brim and the mantle (Wardens). **G**: the amulet gem. **R**: amulet setting, belt buckle, hat band buckle, mantle clasp |
 | `<character>.png`, `<character>_mp.png` | 512×512 RGB, RGBA | one atlas and multipurpose map per roster character (ten names, below). Each module lays out and paints its own: face, hair, skin, outfit, swatches of flat colour. **B** covers at least 16% of her surface |
 | `v_staff.png` | 256×256 RGB | viewmodel atlas: sleeve, gloved hand, fingers, leather grip, staff wood, metal, glowing violet crystal |
 | `v_<item>.png`, `v_<item>_mp.png` | 256×256 RGB, RGBA | one atlas and multipurpose map per item viewmodel (sixteen names, below): the `v_staff` layout with the item's own palette, plus the regions its module adds in the free areas. **G** marks what glows (crystals, embers, runes) |
 | `props.png` | 128×128 RGB | crate face, crate top, torch wood, torch iron, pitch-soaked torch head |
+| `w_foci.png`, `w_foci_mp.png` | 256×256 RGB, RGBA | the held foci (`assets/foci.py`): wood, leather, gold, steel, dark iron, paper, string and a crystal rect with **B** (school colour) and **G** (glow) |
 
 Team-colour regions are painted light grey (≈196) in the albedo so the
 renderer can multiply by the team colour where `B` is set. UV rects are in
@@ -221,6 +319,32 @@ end = last sample**. One-shots start and end in silence.
 | `spells/lancet_cast_far`, `spells/void_cast_far` (far layers) | 1.2 s, 1.8 s | no | 4000, 5000 | spell | 8 |
 | `spells/chain_loop` | 1.00 s | **yes** | 1500 | spell | 7 |
 
+Pre-alpha additions (PREALPHA_PLAN §4–5, [arsenal-v2.md](../../docs/design/arsenal-v2.md)).
+Rates are 44100 Hz except the `_far` layers, the 4–8 s loops and `world/gate_open` (22050 Hz).
+
+| Sound | Length | Loop | Audible | Class | Priority |
+|---|---|---|---|---|---|
+| `player/footstep_dirt1..4`, `_grass1..4`, `_metal1..4`, `_water1..4` (wading), `_snow1..4` | 0.26–0.50 s | no | 1100 | footstep | 8 |
+| `player/footstep_carpet1..2`, `_mud1..2`, `_ice1..2` (stone pitched up + a squeak) | 0.19–0.40 s | no | 1100 | footstep | 8 |
+| `player/land_soft` (dirt, grass, snow, carpet, mud), `player/land_water` | 0.45 s, 1.10 s | no | 1100, 1400 | footstep | 8 |
+| `player/cloth1..3` (jumps, sharp turns) | 0.25–0.33 s | no | 500 | footstep | 5 |
+| `player/draw_wand`, `draw_staff`, `draw_tome`, `draw_blade` (item switch) | 0.45–0.60 s | no | 600 | footstep | 6 |
+| `player/heal_tick` (a Sanctuary heal) | 0.40 s | no | 500 | world | 6 |
+| `spells/stream_start` + `_far`, `spells/arc_start` + `_far` (channel openings) | 0.5–1.0 s | no | 2200–2400 (far 3500–4000) | spell | 9 (far 8) |
+| `spells/stream_loop` (flame jet), `spells/arc_loop` (continuous lightning) | 2.0 s, 1.5 s | **yes** | 1600, 1800 | spell | 8 |
+| `spells/ball_cast`, `spells/ball_loop` (orb in flight), `spells/ball_zap` (aura hit) | 0.8 s, 1.5 s, 0.3 s | ball_loop | 2400, 1500, 1500 | spell | 9, 7, 7 |
+| `spells/prism_cast` + `_far`, `spells/prism_bounce` (glassy ping) | 0.45, 0.8, 0.45 s | no | 2000 (far 3500), 1200 | spell | 9, 8, 7 |
+| `spells/orb_cast`, `cinder_cast`, `carpet_cast` (alternate casts) | 0.70–0.85 s | no | 2000–2200 | spell | 9 |
+| `spells/icewall_rise`, `icewall_break`, `bulwark_rise`, `bulwark_break` | 1.0–1.3 s | no | 2000 | spell | 9 |
+| `spells/leap` (Wind Leap) | 0.80 s | no | 1500 | spell | 8 |
+| `spells/sanctuary_bloom`, `spells/sanctuary_loop` (field) | 1.5 s, 4.0 s | sanctuary_loop | 2000, 900 | spell | 9, 6 |
+| `spells/glyph_arm` (quiet), `spells/glyph_trigger` | 0.4 s, 1.3 s | no | 500, 2500 | spell | 7, 9 |
+| `spells/rime_burst`, `spells/rime_loop` (field) | 1.2 s, 4.0 s | rime_loop | 2000, 900 | spell | 9, 6 |
+| `world/marsh_loop`, `water_loop`, `forge_loop`, `lava_loop`, `library_loop`, `harbor_loop`, `fire_loop` (map ambience) | 4–8 s | **yes** | 700–2048 | world | 1–2 |
+| `world/teleport`, `world/jump_pad`, `world/wood_break` | 0.7–1.2 s | no | 1400–1800 | world | 7 |
+| `world/gate_open` (chain, grind, clank) | 2.6 s | no | 2000 | world | 5 |
+| `voice/<character>/<id>` (160 lines, see Voices below) | 0.3–2.0 s | no | 1400 (hurt, death 1200) | voice | 6 (callouts, hurt, death 7) |
+
 `sounds.gdf` schema (one single-line block per sound; the name is the path
 under `sounds/` without extension):
 
@@ -231,6 +355,68 @@ sound "<path>" { file "sounds/<path>.wav"  volume <0..1>  loop true|false  audib
 
 `audible 0` means a 2D/local sound (UI). Higher `priority` = more important;
 lower-priority voices are stolen first.
+
+### Voices — `content/sounds/voice/<character>/<id>.wav`
+
+The script is [`content/defs/voices.gdf`](../../content/defs/voices.gdf) (its
+header documents the format, the sixteen line ids and when the client plays
+each). `assets/voice.py` reads it, so the text has one source: every line
+becomes a `SoundSpec` (22050 Hz mono 16-bit, class `voice`, audible 1400,
+`hurt` and `death` 1200; priority 7 for the callouts `plant`, `seal`,
+`utility`, `spotted`, `low_health`, `last_alive` and for `hurt`/`death`, 6
+otherwise). The 160 files take about 7.2 MB (mean 1.0 s per line).
+
+**The placeholder synthesiser** is a formant "babble" voice:
+
+1. *Text → plan.* Words split into rough syllables (onset consonants, vowel
+   letters → a vowel or diphthong of an adult female formant table, the
+   word's final consonants). Stops are a closure and a noise burst,
+   fricatives shaped noise, nasals and glides voiced with their own formants.
+   Syllable length = 1 / (rate × emotion speed × `TEMPO`), stressed × 1.15,
+   unstressed × 0.85, phrase-final × 1.3; commas, full stops and ellipses
+   insert 0.08 / 0.12 / 0.2 s pauses. Pitch: an accent on stressed
+   syllables, −2 semitones of declination per phrase, +5 st at `?`, a fall at
+   `.` and `!`, a continuation rise at `,`.
+2. *Plan → sound.* A band-limited sawtooth follows the pitch (vibrato,
+   jitter, shimmer; period doubling for rough voices; a creaky drop at
+   phrase ends for `fry`), plus aspiration noise gated by the glottal phase.
+   Four moving formant resonances (a Klatt-style cascade) and a spectral
+   tilt are applied frame by frame as minimum-phase filters
+   (`dsp.ola_filter`: 256-sample Hann frames, 1024-point FFT, vectorised);
+   fricative noise has its own band filter.
+3. *Emotion* per line id (`voice.EMOTION`): pitch offset, pitch range,
+   speed, vocal effort (brighter, higher F1), extra breath and the loudness
+   target (−14 for `big_spell` and `death` … −18 for `healed` and
+   `defeat`). `hurt` is a 0.3–0.4 s pressed grunt, `death` a 0.9–1.2 s
+   rising-then-falling cry.
+
+| Character | f0 Hz | Formant scale | Breath | Syll./s | Pitch range | Vibrato st @ Hz | Rough | Fry | Brightness |
+|---|---|---|---|---|---|---|---|---|---|
+| cinder_witch | 225 | 1.03 | 0.16 | 5.6 | 1.30 | — | 0.04 | — | 1.05 |
+| grave_warlock | 176 | 0.96 | 0.34 | 4.2 | 0.55 | — | 0.06 | 0.7 | 0.78 |
+| blood_hexer | 212 | 1.00 | 0.10 | 4.8 | 1.25 | 0.22 @ 5.6 | — | — | 1.10 |
+| storm_oni | 148 | 0.91 | 0.22 | 5.2 | 1.20 | — | 0.38 | 0.1 | 0.92 |
+| thorn_shaman | 190 | 0.95 | 0.30 | 4.6 | 1.55 | 0.45 @ 4.2 | 0.05 | — | 0.85 |
+| star_scholar | 248 | 1.07 | 0.16 | 5.8 | 1.15 | — | — | — | 1.10 |
+| frost_oracle | 218 | 1.08 | 0.50 | 4.0 | 0.40 | 0.15 @ 4.5 | — | — | 0.90 |
+| lantern_knight | 192 | 0.99 | 0.08 | 4.9 | 0.95 | — | 0.03 | — | 1.15 |
+| gale_dancer | 272 | 1.12 | 0.20 | 6.4 | 1.35 | — | — | — | 1.20 |
+| moon_priestess | 205 | 1.02 | 0.30 | 4.4 | 0.75 | 0.30 @ 5.0 | — | — | 0.75 |
+
+The rates are relative: `TEMPO` (1.7) speeds every voice up to brisk
+call-out pace, which keeps the set near the size budget.
+
+**Replacing a placeholder with a recording.** Deliver the take as a mono
+16-bit PCM WAV at 22050 Hz, 0.3–2.0 s, trimmed to ~20 ms of silence before
+and ~50 ms after the voice, peak-normalised to −1 dBFS, named
+`content/sounds/voice/<character>/<id>.wav` (the same file name): nothing
+else in the game changes, the caption stays in `voices.gdf`. The generator
+synthesises every line today and would overwrite a recording, so the first
+recordings come with a small change to `sounds.py` (not built before it is
+needed): a line whose recording exists is copied and measured instead of
+synthesised, its `volume` in sounds.gdf is computed from its loudness as
+for any sound, and the validator keeps checking format, duration, the
+loudness target and the set's size (`VOICE_BUDGET_BYTES`).
 
 ## Models — `content/models/**.gltf` + `.gqc`
 
@@ -290,10 +476,40 @@ vertex.
 | `death` | 1.2 s | 37 | no | falls backwards, lies on its back (feet toward +Z) |
 | `jump` | 0.4 s | 13 | no | crouch, push-off, airborne tuck (hold the last frame) |
 
+The 23 clips after these seven (`assets/clips.py`) are on every character
+too (blockout, faction mages, roster). The seven above are unchanged and the
+server's hit box table is built from `idle`, `run` and `crouch_idle` at t = 0.
+Upper-body actions keep the legs in the idle stance: the client layers them
+from `spine` up over the locomotion legs.
+
+| Anim | Duration | Loop | What it shows | Events |
+|---|---|---|---|---|
+| `idle_alt` | 4.0 s | yes | the idle with a look left, a look right and a hand to her hair; weight shifts, feet planted | — |
+| `walk_back` | 1.0 s | yes | walking backward (the walk reversed: toe first), slight lean back | `footstep` 11, 26 |
+| `run_back` | 0.8 s | yes | backpedal at run speed, shorter stride | `footstep` 14, 2 |
+| `strafe_left`, `strafe_right` | 0.8 s | yes | side steps at run speed, hands ready; the trailing foot crosses in front, the leading one behind | `footstep` 0, 12 |
+| `crouch_walk` | 1.2 s | yes | low crouched walk (pelvis 25 in), hands ready | `footstep` 0, 18 |
+| `fall` | 0.6 s | yes | airborne: knees up, arms out, a slow paddle | — |
+| `land` | 0.3 s | no | feet hit, knees absorb, rises into the idle pose | `footstep` 1 |
+| `cast_wand` | 0.35 s | no | one-hand flick: cock back, snap forward, follow-through | `cast_release` 4 |
+| `cast_stream` | 1.0 s | yes | both hands braced forward, pushing, with a tremble | `cast_release` 0 |
+| `cast_tome` | 1.0 s | yes | the right (focus) hand holds the book flat in front of her chest, the left sweeps over it | `cast_release` 0 |
+| `cast_bow` | 0.9 s | no | the right (focus) arm holds the bow out upright, the left draws to the cheek and looses | `cast_release` 19 |
+| `cast_throw` | 0.6 s | no | overhand throw with the left hand, release at 0.3 s | `cast_release` 9 |
+| `melee` | 0.45 s | no | a quick right-hand slash, high right to low left | `cast_release` 5 |
+| `recharge` | 2.0 s | no | the focus raised upright, the left hand passes up over it twice | — |
+| `flinch` | 0.3 s | no | hit reaction, back to the idle | — |
+| `plant` | 2.0 s | yes | kneeling on one knee, both hands working at the ground in front | — |
+| `seal` | 2.0 s | yes | kneeling, hands raised over a point in front, weaving in opposite circles | — |
+| `death_front` | 1.2 s | no | knees buckle, falls on her face | `body_drop` 28 |
+| `death_left`, `death_right` | 1.2 s | no | crumples sideways onto her side | `body_drop` 28 |
+| `victory` | 2.5 s | no | a dip, then the focus raised high, the other fist on the hip (hold the last frame) | — |
+| `defeat` | 2.5 s | no | shoulders drop, sinks to both knees, head bowed (hold the last frame) | — |
+
 * Attachments (engine units/axes, from the bone): `hand_r`, `hand_l`, `focus`
   (right palm, where a held focus goes), `eyes`, `chest`, `overhead`.
 * Events: `footstep` (walk 0/15, run 0/12), `cast_release` (cast 6),
-  `body_drop` (death 28).
+  `body_drop` (death 28), and those of the table above.
 * Hitboxes (16): `head` (head+neck), `chest`, `spine`→stomach,
   `pelvis`→stomach, `upper_arm`/`forearm`/`hand` ×2 → arm, `thigh`/`shin`/`foot`
   ×2 → leg; tight AABBs of the LOD0 vertices weighted ≥ 0.5 to each bone, so
@@ -302,7 +518,9 @@ vertex.
 ### `characters/covenant.gltf`, `characters/warden.gltf` — the faction mages (fallback art)
 
 The players' models until the roster (next section) replaced them; the client
-now draws one only when a roster model fails to load. Robed mages on the blockout's rig: the same 20 joints, animations,
+now draws one only when a roster model fails to load. Their atlases follow the
+team schemes: a black Covenant robe with a navy cloak and dark red piping, a
+white Warden robe with a pale blue cape and gold piping. Robed mages on the blockout's rig: the same 20 joints, animations,
 attachments, events and hit boxes (the `.gqc` files differ from
 `blockout.gqc` only in the model name and source). Hit boxes are the bare
 blockout's, so cloth and headgear are not targets. Each has its own material
@@ -342,28 +560,32 @@ of them is `game/client/cl_roster.cpp`.
 
 | Model | Side | `Body_LOD0` (with outline) | `Body_LOD1` | `Body_LOD2` | Joints | Who she is |
 |---|---|---|---|---|---|---|
-| `cinder_witch` | Covenant | 4560 (8408) | 2170 | 777 | 20 + 9 | Cinder Witch: A cocky fire witch with a smouldering hat she has burnt more than once and a braid that ends in embers. |
-| `grave_warlock` | Covenant | 4340 (8296) | 1619 | 640 | 20 + 10 | Grave Warlock: A sleepy necromancer in a deep hood and a deer-skull mask; her lantern burns green. |
-| `blood_hexer` | Covenant | 4556 (8696) | 2101 | 818 | 20 + 12 | Blood Hexer: A haughty noble curse-caster in drill curls, a tilted top hat and a three-tiered gothic dress. |
-| `storm_oni` | Covenant | 4504 (8604) | 2084 | 850 | 20 + 5 | Storm Oni: A grinning half-ogre storm warlock who beats the thunder out of a ring of floating drums. |
-| `thorn_shaman` | Covenant | 4584 (9088) | 1801 | 686 | 20 + 12 | Thorn Shaman: A bog witch-doctor crowned with dead branches; the trees whisper to her, and she answers. |
-| `star_scholar` | Wardens | 4276 (7806) | 1829 | 584 | 20 + 8 | Star Scholar: An absent-minded astrologer who charts the sky between fights and reads the battle like a star map. |
-| `frost_oracle` | Wardens | 4152 (7900) | 1518 | 752 | 20 + 6 | Frost Oracle: A serene seer of the far north under a crown of ice: she speaks rarely and is always right. |
-| `lantern_knight` | Wardens | 4484 (8696) | 2142 | 914 | 20 + 7 | Lantern Knight: The Wardens' battle-mage captain: plate, oath and a lantern that never goes out. |
-| `gale_dancer` | Wardens | 4586 (8984) | 2090 | 742 | 20 + 14 | Gale Dancer: The Wardens' wind-footed messenger: twin streaming tails, a scarf that never stops flying. |
-| `moon_priestess` | Wardens | 4324 (8544) | 1951 | 739 | 20 + 11 | Moon Priestess: Keeper of the night shrine: a crescent halo, a fox mask and sleeves that sway like lantern light. |
+| `cinder_witch` | Covenant | 5990 (11268) | 2432 | 785 | 20 + 9 | Cinder Witch: A cocky fire witch with a smouldering hat she has burnt more than once and a braid that ends in embers. |
+| `grave_warlock` | Covenant | 4842 (9300) | 1799 | 632 | 20 + 10 | Grave Warlock: A sleepy necromancer in a deep hood and a deer-skull mask; her lantern burns green. |
+| `blood_hexer` | Covenant | 5762 (11108) | 2403 | 826 | 20 + 12 | Blood Hexer: A haughty noble curse-caster in drill curls, a tilted top hat and a three-tiered gothic dress. |
+| `storm_oni` | Covenant | 5634 (10864) | 2406 | 858 | 20 + 5 | Storm Oni: A grinning half-ogre storm warlock who beats the thunder out of a ring of floating drums. |
+| `thorn_shaman` | Covenant | 5298 (10516) | 2021 | 690 | 20 + 12 | Thorn Shaman: A bog witch-doctor crowned with dead branches; the trees whisper to her, and she answers. |
+| `star_scholar` | Wardens | 5130 (9514) | 2055 | 608 | 20 + 8 | Star Scholar: An absent-minded astrologer who charts the sky between fights and reads the battle like a star map. |
+| `frost_oracle` | Wardens | 4550 (8696) | 1652 | 744 | 20 + 6 | Frost Oracle: A serene seer of the far north under a crown of ice: she speaks rarely and is always right. |
+| `lantern_knight` | Wardens | 5690 (11108) | 2402 | 918 | 20 + 7 | Lantern Knight: The Wardens' battle-mage captain: plate, oath and a lantern that never goes out. |
+| `gale_dancer` | Wardens | 6228 (12268) | 2424 | 750 | 20 + 14 | Gale Dancer: The Wardens' wind-footed messenger: twin streaming tails, a scarf that never stops flying. |
+| `moon_priestess` | Wardens | 5062 (10020) | 2161 | 747 | 20 + 11 | Moon Priestess: Keeper of the night shrine: a crescent halo, a fox mask and sleeves that sway like lantern light. |
 
 * **Skeleton:** the blockout's 20 joints first, at the blockout's bind
   positions, then her own joints (the "+ n" column): hair tails, skirt
   panels, ribbons, hat tips, charms. Her own joints swing from the body's
   motion (`rig.Dangle`: a damped lag computed when the clips are generated,
   not at run time). At most 48 joints (`gmdl::kMaxBones`).
+* **Team schemes:** Wardens light (white, gold, sky blue panels), Covenant
+  dark (black, navy, crimson panels); `kit.check` measures the value rule
+  (assets/characters/README.md §6).
 * **Clips, attachments, events and hit boxes** are the blockout's: the
   `.gqc` files carry the same entries, and the server traces the blockout's
   hit box table for every character, so hair, hats and cloth are not targets.
 * **Outline:** `Body_LOD0` holds the body and an inverted-hull shell around
   it (the body's vertices pushed out along their normals, faces turned
-  inside out, dark colour). Models are drawn with back-face culling, so the
+  inside out), self-illuminated in her side's outline colour: deep blue round
+  a Warden, bright crimson round a Covenant mage. Models are drawn with back-face culling, so the
   shell shows only as a line around the silhouette. LOD 1 and LOD 2 have no
   shell.
 * **Face shading:** the normals of the face are tilted toward the light
@@ -371,13 +593,36 @@ of them is `game/client/cl_roster.cpp`.
   going grey where the cheeks curve down.
 * **Triangle budget (a recorded deviation):** PROJECT_PLAN §15.2 gives a
   character 1,500–2,200 triangles at LOD 0 (open decision D-36). A roster character has up to
-  4,600 without the shell and up to 9,200 with it; LOD 1 (≤ 2,500) and LOD 2
+  6,500 without the shell and up to 13,000 with it (PREALPHA_PLAN §5); LOD 1 (≤ 2,500) and LOD 2
   (≤ 950) are drawn below 14% and 5% of the screen height. Ten players at
   LOD 0 are about 90,000 triangles. The cost has not been measured on the
   hardware lab (docs/design/hardware-lab.md).
 * Known limits: no cloth simulation, so a long hem or hair end can lie in
-  the floor in `crouch_idle` (at most 0.75 in) and in `death`; some LOD 2
+  the floor (at most 0.75 in; 2.5 in in the kneeling clips `crouch_idle`,
+  `plant`, `seal`, `defeat`) and in the deaths; some LOD 2
   silhouettes lose small parts (a hat ornament, a ribbon).
+
+### `world/w_<class>.gltf` — the held foci
+
+Seven small rigid models a third-person character holds (`assets/foci.py`),
+one per focus class. The origin is the character's `focus` attachment (the
+right palm) and the axes are the hand's bind axes, so the client draws one
+with the attachment's transform: it sits in the closed right hand in `idle`
+and points forward in `cast`. One atlas, `textures/models/w_foci.png`
+(256×256) and `w_foci_mp.png`: the crystal of each focus has the team mask
+(**B**: the client tints it with the spell school's colour through the
+team-colour input) and glows (**G**). Each `.gqc` has a `tip` attachment
+(where a spell leaves it, `bone root` = the model origin).
+
+| Model | Tris | Shape |
+|---|---|---|
+| `w_wand` | 166 | 15 in wand along the hand's aim (forward, tipped up), a crystal tip |
+| `w_staff` | 320 | 52 in staff, crystal in four gold claws, butt behind the hand |
+| `w_censer` | 224 | short handle in the fist, a chain and a lidded censer hanging below (a glowing coal) |
+| `w_tome` | 120 | a closed book hanging below the fist by its edge, sigil stones, a ribbon |
+| `w_bow` | 134 | 34 in recurve bow standing through the fist, string on the archer's side |
+| `w_lance` | 248 | 50 in lance with a vamplate and a crystal point |
+| `w_dagger` | 172 | 10 in dagger, gold guard, a gem in the guard |
 
 ### `viewmodels/v_staff.gltf` — first-person staff (2828 tris)
 
@@ -483,7 +728,9 @@ sizes and modes, ≤ 64 colours, seamless tiling, detail mean 128, sky seams and
 the GL upload recipe; sprite sheet sizes, premultiplied additive sprites with
 clear frame borders, `sprites.gdf` ↔ files; WAV format/rate, −1 dBFS peaks,
 loop seams, silent one-shot tails, loudness × volume vs target,
-`sounds.gdf` ↔ files; glTF structure (buffers, views, targets, alignment,
+`sounds.gdf` ↔ files; `voices.gdf` ↔ voice sounds ↔ files (the roster and
+sides, the sixteen ids, captions, 0.3–2.0 s, the voice set's size) and the
+sounds `surfaces.gdf` names (its order, the appended surfaces' keys); glTF structure (buffers, views, targets, alignment,
 accessor bounds, normals, UV range, node hierarchy), skins (inverse binds,
 joint indices < joint count, weights sum to 1, ≤ 2 influences), triangle
 budgets, animations (LINEAR, 30 fps, durations, unit quaternions, valid
@@ -493,11 +740,14 @@ blockout's, at most twice its triangles per LOD, no vertex below the floor in
 any animation but `death`, team mask over at least 15% of the atlas); the
 roster characters (the blockout's joints first and unmoved, at most 48
 joints, the blockout's clips and `.gqc` entries, triangle limits per LOD, a
-team mask, no vertex further below the floor than the kit allows, and the
-same ten names in `game/client/cl_roster.cpp`); the item viewmodels (the
+team mask, no vertex further below the floor than the kit allows, the value
+rule of the team schemes — a module still marked `SCHEME_PENDING` only warns,
+unless `GRIM_STRICT_SCHEMES=1` — and the same ten names in
+`game/client/cl_roster.cpp`); the held foci (rigid, 120–400 triangles, the
+`w_foci` material, a `tip` attachment; the atlas has team and glow masks); the item viewmodels (the
 `v_staff` joints first, 800–4,000 triangles, the clips and lengths of the
 module's `ANIMS`, and one model for every `viewmodel` of `items.gdf`); total
-size < 32 MB.
+size < 64 MB.
 
 ## Package layout
 
@@ -507,21 +757,24 @@ assets/common.py       paths, seeding, colour ramps, PNG finalisation (quantise)
 assets/font.py         original 5x7 bitmap font for labels
 assets/noise.py        tileable noise: spectral, value/fBm, cellular, warps, 3D lattice
 assets/textures.py     world, gray-box, tool, detail textures; preview sheet
-assets/sky.py          dusk cubemap, face convention, GL recipe
+assets/sky.py          sky painter, the six skies, their map lights, face convention, GL recipe
 assets/layout.py       UV atlas rects shared by models and model textures
 assets/modeltex.py     blockout, faction mage, v_staff and props atlases; calls the two packages below
 assets/sprites.py      sprites + sprites.gdf
 assets/dsp.py          filters, envelopes, loudness, WAV I/O
 assets/sounds.py       sound designs + sounds.gdf
+assets/voice.py        voice script reader (content/defs/voices.gdf) and the formant babble synthesiser
 assets/quat.py         quaternion helpers
 assets/mesh.py         tubes, boxes and cloth sheets with UVs, skin weights, auto-smooth normals
 assets/gltf.py         glTF 2.0 writer
-assets/models.py       skeletons, IK, animations, meshes, .gqc writer
+assets/models.py       skeletons, IK, the blockout's seven clips, meshes, .gqc writer
+assets/clips.py        the other 23 character clips (locomotion, casts per focus class, kneeling, deaths, end poses)
+assets/foci.py         the held foci (world/w_<class>) and their atlas
 assets/characters/     the roster: kit.py (body, primitives, outline, checks, export), rig.py (joints, clips,
                        swinging joints), paint.py (atlas, face, hair), one module per character, README.md
 assets/viewmodels/     the item viewmodels: kit.py (rig, arm, clips, export), one module per item, README.md
 preview.py             renders one character or viewmodel module in the engine (contact sheets)
-assets/gdf.py          minimal GDF reader (validator only)
+assets/gdf.py          minimal GDF reader (validator, voices.gdf)
 assets/validate.py     validator
 ```
 

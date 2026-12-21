@@ -25,6 +25,7 @@ NAME = "gale_dancer"
 TEAM = "wardens"
 TITLE = "Gale Dancer"
 BLURB = "The Wardens' wind-footed messenger: twin streaming tails, a scarf that never stops flying."
+SCHEME_PENDING = True     # not yet in her side's new colours: delete this line when she passes the value rule
 
 BUILD = kit.Build(bust=0.9, waist=0.94, hips=0.96, shoulders=0.97, arms=0.95, legs=0.95, head=1.06)
 

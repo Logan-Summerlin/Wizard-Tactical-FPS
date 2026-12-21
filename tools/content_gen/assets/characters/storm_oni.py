@@ -27,6 +27,7 @@ NAME = "storm_oni"
 TEAM = "covenant"
 TITLE = "Storm Oni"
 BLURB = "A grinning half-ogre storm warlock who beats the thunder out of a ring of floating drums."
+SCHEME_PENDING = True     # not yet in her side's new colours: delete this line when she passes the value rule
 
 BUILD = kit.Build(bust=0.95, waist=1.04, hips=1.0, shoulders=1.06, arms=1.1, legs=1.06, head=1.0)
 

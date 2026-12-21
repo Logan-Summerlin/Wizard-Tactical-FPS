@@ -45,6 +45,53 @@ RECTS = {
 SWATCH_Y, SWATCH_PX, SWATCH_COLUMNS, SWATCH_ROWS = 480, 16, 32, 2
 TEAM_GREY = T.TEAM_GREY               # the albedo under the team mask: the team colour multiplies it
 
+# ===========================================================================
+# Team schemes (PREALPHA_PLAN 5): light Wardens, dark Covenant
+# ===========================================================================
+
+@dataclass(frozen=True)
+class Scheme:
+    """The colours of one side. The game multiplies the team panels (TEAM_GREY under the B mask)
+    by `team`; everything else is painted. Shadow tones are the cel shadows of the cloth."""
+    side: str
+    team: tuple                       # the game's team colour (linear multiplier, 0..1)
+    cloth: tuple                      # the main cloth
+    cloth_shade: tuple
+    cloth_light: tuple
+    second: tuple                     # second cloth: linings, underskirts, sleeves
+    second_shade: tuple
+    trim: tuple                       # trim and metal: Warden gold, Covenant dark red
+    trim_shade: tuple
+    metal: tuple                      # plate, buckles, settings
+    metal_shade: tuple
+    outline: tuple                    # the outline shell's default colour
+    outline_glow: float               # its self-illumination (1 = the same colour in any light)
+
+
+WARDENS = Scheme(
+    side="wardens", team=(0.55, 0.78, 0.98),
+    cloth=(240, 238, 232), cloth_shade=(196, 200, 222), cloth_light=(252, 252, 248),
+    second=(206, 226, 248), second_shade=(160, 182, 222),
+    trim=(236, 196, 96), trim_shade=(186, 140, 66),
+    metal=(232, 234, 240), metal_shade=(168, 176, 204),
+    outline=(28, 46, 118), outline_glow=1.0,
+)
+COVENANT = Scheme(
+    side="covenant", team=(0.60, 0.08, 0.10),
+    cloth=(44, 40, 48), cloth_shade=(28, 26, 34), cloth_light=(70, 64, 76),
+    second=(34, 40, 78), second_shade=(24, 28, 56),
+    trim=(128, 26, 36), trim_shade=(86, 18, 30),
+    metal=(96, 92, 104), metal_shade=(56, 54, 64),
+    outline=(214, 30, 40), outline_glow=1.0,
+)
+SCHEMES = {"wardens": WARDENS, "covenant": COVENANT}
+
+
+def team_rgb(side: str) -> tuple:
+    """The team colour as 0..255 (what a team panel looks like in the game, before light)."""
+    return tuple(int(round(c * 255.0)) for c in SCHEMES[side].team)
+
+
 # The face rect in inches on the head: X to her left along the surface, Y up from the eye line.
 FACE_ARC = 15.4                       # width of the rect (200 degrees around the head)
 FACE_TOP, FACE_CHIN, FACE_EYES = 72.6, 62.3, 66.3   # heights of the crown, the chin and the eye line
@@ -171,6 +218,7 @@ class Canvas(T._Atlas):
         if clash:
             raise ValueError(f"swatch names {sorted(clash)} are rect names")
         super().__init__(SIZE, {**RECTS, **self.swatch_rects})
+        self.body = np.zeros(self.mp.shape[:2], np.float32)     # 1 = skin, hair or eyes (not outfit)
         for name, sw in swatches.items():
             sw = sw if isinstance(sw, Swatch) else Swatch(sw)
             u, _ = self.uv(name)
@@ -185,8 +233,16 @@ class Canvas(T._Atlas):
         _, _, w, h = self.rects[name]
         return w / h
 
-    def put(self, name, layer, spec=0.03, illum=0.0, team=0.0, detail=0.0):
+    def put(self, name, layer, spec=0.03, illum=0.0, team=0.0, detail=0.0, body=False):
+        """Paints a rect. body=True marks it as skin, hair or eyes: the value rule (kit.check)
+        measures the outfit, everything else."""
         super().put(name, layer, spec, illum, team, detail)
+        self.set_body(name, 1.0 if body else 0.0)
+
+    def set_body(self, name, mask) -> None:
+        """Marks part of a rect as skin, hair or eyes (1) or outfit (0)."""
+        ys, xs = T._region(self.rects[name])
+        self.body[ys, xs] = np.broadcast_to(np.asarray(mask, np.float32), self.body[ys, xs].shape)
 
     def px(self, name) -> np.ndarray:
         ys, xs = T._region(self.rects[name])
@@ -231,7 +287,7 @@ def paint_skin(canvas: Canvas, skin, skin_shade, nails=None) -> None:
             img = mix(img, skin_shade, band(v, 0.0, 0.08))
             if nails:
                 img = mix(img, nails, band(v, 0.9, 1.0) * stripes(u, 8, 0.6))
-        canvas.put(name, img, spec=0.04)
+        canvas.put(name, img, spec=0.04, body=True)
 
 
 def paint_bands(canvas: Canvas, name: str, bands, base=None) -> None:
@@ -239,9 +295,13 @@ def paint_bands(canvas: Canvas, name: str, bands, base=None) -> None:
     a boot with a cuff). `base` repaints the whole rect first."""
     u, v = canvas.uv(name)
     img = canvas.px(name) if base is None else flat(u, base)
+    clothed = np.zeros_like(u) if base is None else np.ones_like(u)
     for v0, v1, colour in bands:
         img = mix(img, colour, band(v, v0, v1))
+        clothed = np.maximum(clothed, band(v, v0, v1))
     canvas.px(name)[...] = img
+    ys, xs = T._region(canvas.rects[name])
+    canvas.body[ys, xs] *= 1.0 - clothed
 
 
 def paint_hair(canvas: Canvas, base, dark, light, name: str = "hair", ring=0.26, streaks=9, rng=None) -> None:
@@ -255,10 +315,10 @@ def paint_hair(canvas: Canvas, base, dark, light, name: str = "hair", ring=0.26,
     if ring > 0.0:
         tooth = np.abs(((u * streaks * 1.5) % 1.0) - 0.5) * 2.0
         img = mix(img, light, band(v, ring + 0.035 * tooth, ring + 0.06 + 0.02 * tooth))
-    canvas.put(name, img, spec=0.1)
+    canvas.put(name, img, spec=0.1, body=True)
     if name == "hair":
         us, _ = canvas.uv("scalp")
-        canvas.put("scalp", flat(us, dark), spec=0.05)
+        canvas.put("scalp", flat(us, dark), spec=0.05, body=True)
 
 
 # ===========================================================================
@@ -443,5 +503,5 @@ def paint_face(canvas: Canvas, f: Face) -> None:
     # hair: above the hairline and down the temples
     hairline = f.hairline + 0.035 * X * X
     img = mix(img, f.hair, (Y > hairline) | (np.abs(X) > 5.9 + 0.5 * np.clip(-Y, 0.0, 1.0)))
-    canvas.put("face", img, spec=0.03)
+    canvas.put("face", img, spec=0.03, body=True)
     canvas.set_glow("face", glow)

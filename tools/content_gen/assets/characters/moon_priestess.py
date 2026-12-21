@@ -28,6 +28,7 @@ NAME = "moon_priestess"
 TEAM = "wardens"
 TITLE = "Moon Priestess"
 BLURB = "Keeper of the night shrine: a crescent halo, a fox mask and sleeves that sway like lantern light."
+SCHEME_PENDING = True     # not yet in her side's new colours: delete this line when she passes the value rule
 
 BUILD = kit.Build(bust=0.96, waist=0.95, hips=1.0, head=1.03)
 
