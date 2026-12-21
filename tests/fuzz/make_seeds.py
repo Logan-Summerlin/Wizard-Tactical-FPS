@@ -23,7 +23,8 @@ Only files named seed_* are written or replaced; the minimised corpus files
 that fuzzing adds (named by content hash) are left alone. Output is
 deterministic for a given tool build (no timestamps, fixed ordering). Targets
 whose tool is missing from --build are skipped with a message (exit status 1
-if anything was skipped, 2 on usage errors).
+if anything was skipped, 2 on usage errors). A seed_* file a complete run no
+longer writes is deleted; a run that skipped something deletes none.
 
 Python >= 3.10, stdlib only.
 """
@@ -62,6 +63,7 @@ class Seeds:
         self.verbose = verbose
         self.skipped: list[str] = []
         self.written = 0
+        self.files: set[Path] = set()
         self.tmp = Path(tempfile.mkdtemp(prefix="grim_seeds_"))
 
     # -- helpers ---------------------------------------------------------------
@@ -71,15 +73,17 @@ class Seeds:
         d = self.out / target
         d.mkdir(parents=True, exist_ok=True)
         (d / f"seed_{name}").write_bytes(data)
+        self.files.add(d / f"seed_{name}")
         self.written += 1
         if self.verbose:
             print(f"  {target}/seed_{name} ({len(data)} bytes)")
 
-    def clear(self, target: str) -> None:
-        d = self.out / target
-        if d.is_dir():
-            for f in d.glob("seed_*"):
-                f.unlink()
+    def remove_stale(self, targets: set[str]) -> int:
+        """Deletes the seeds of `targets` this run did not write; the number deleted."""
+        stale = [f for t in sorted(targets) for f in sorted((self.out / t).glob("seed_*")) if f not in self.files]
+        for f in stale:
+            f.unlink()
+        return len(stale)
 
     def tool(self, name: str) -> Path | None:
         if self.build is None:
@@ -886,8 +890,6 @@ def main(argv: list[str]) -> int:
     build = Path(args.build).resolve() if args.build else None
     s = Seeds(Path(args.out).resolve(), build, Path(args.ericw).resolve(), args.verbose)
     try:
-        for t in sorted(targets):
-            s.clear(t)
         simple = {"gdf": gen_gdf, "cmd": gen_cmd, "console": gen_console, "cmdline": gen_cmdline, "cvar": gen_cvar,
                   "bitstream": gen_bitstream, "string_util": gen_string_util, "project": gen_project, "entity_schema": gen_entity_schema, "sound": gen_sound,
                   "image": gen_image, "net": gen_net, "modelc_gqc": gen_modelc_gqc, "gpk": gen_gpk,
@@ -914,8 +916,12 @@ def main(argv: list[str]) -> int:
         return 2
     finally:
         shutil.rmtree(s.tmp, ignore_errors=True)
+    # A seed this run did not write is stale only when the run was complete: after a skip (a tool missing
+    # from --build) it may be one the skipped step would have written again.
+    removed = 0 if s.skipped else s.remove_stale(targets)
     print(f"make_seeds: wrote {s.written} seed file(s) under {s.out}" +
-          (f"; skipped {len(s.skipped)}" if s.skipped else ""))
+          (f", removed {removed} stale" if removed else "") +
+          (f"; skipped {len(s.skipped)}, no stale seed removed" if s.skipped else ""))
     return 1 if s.skipped else 0
 
 

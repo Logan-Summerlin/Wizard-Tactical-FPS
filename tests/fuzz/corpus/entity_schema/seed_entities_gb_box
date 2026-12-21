@@ -183,24 +183,28 @@ class worldspawn solid {
 section "Players and game rules"
 
 class info_player_start point {
+    role        spawn_point
     base        Angle PlayerHull
     color       80 255 80
     help        "Sandbox / practice start. Used by the single-player sandbox and as a fallback spawn."
 }
 
 class info_player_covenant point {
+    role        spawn_point
     base        Angle PlayerHull
     color       255 140 40
     help        "Ashen Covenant (attacker) spawn point. Place at least 5, inside a func_buyzone."
 }
 
 class info_player_warden point {
+    role        spawn_point
     base        Angle PlayerHull
     color       70 140 255
     help        "Lantern Wardens (defender) spawn point. Place at least 5, inside a func_buyzone."
 }
 
 class info_player_deathmatch point {
+    role        spawn_point
     base        Angle PlayerHull
     hidden      true
     help        "Quake name of info_player_start, accepted for imported maps."
@@ -351,6 +355,7 @@ class func_group solid {
 }
 
 class func_wall solid {
+    role        nav_blocker
     base        Targetname
     color       200 200 255
     help        "Solid brush entity that is not part of the world: does not seal or block visibility. Use for grates ({ textures) and toggled walls."
@@ -446,6 +451,7 @@ class func_portcullis solid {
 }
 
 class func_breakable solid {
+    role        nav_blocker
     base        Targetname Target
     color       220 160 80
     help        "Breakable barricade, door or window. Fire spells destroy wood (§9.10)."
@@ -471,6 +477,7 @@ class func_breakable solid {
 }
 
 class func_plat solid {
+    role        nav_blocker
     base        Targetname MoverSounds
     color       0 200 255
     help        "Lift. Draw it in its raised position; it starts lowered and rises when a player stands on it."
@@ -589,6 +596,7 @@ class trigger_teleport solid {
 }
 
 class info_teleport_destination point {
+    role        spawn_point
     base        Targetname Angle PlayerHull
     color       255 0 255
     help        "Teleport destination; players arrive facing its yaw."
