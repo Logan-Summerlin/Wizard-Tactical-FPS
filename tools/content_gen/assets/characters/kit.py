@@ -39,7 +39,10 @@ MIN_TEAM_SHARE = 0.16                 # of the LOD 0 surface (players tell the s
 MAX_HEIGHT = 88.0                     # tip of the tallest hat
 MAX_SINK = 0.75                       # inches a hem or hair end may dip under the floor in a clip (not in death)
 MAX_KNEEL_SINK = 2.5                  # ... in a kneeling clip (clips.KNEELING): a long hem lies on the floor
-RESERVED_SWATCHES = {"outline": (38, 26, 36), "shadow": (34, 26, 34)}     # the outline's colour comes from the scheme
+RESERVED_SWATCHES = {"outline": (38, 26, 36), "outline_ink": (38, 26, 36), "shadow": (34, 26, 34)}  # from the scheme
+# The outline shell takes the 'outline_ink' swatch round these rects and wherever the atlas marks skin or hair
+# (canvas.body); the 'outline' swatch everywhere else.
+INK_RECTS = ("face", "scalp", "skin", "hand", "hair")
 # The value rule (PREALPHA_PLAN 5): mean luminance of the outfit (everything but skin, hair and eyes),
 # area-weighted over LOD 0, with the team colour applied. Light Wardens, dark Covenant.
 MIN_WARDEN_VALUE, MAX_COVENANT_VALUE = 0.58, 0.26
@@ -787,19 +790,40 @@ def _swatches(mod) -> dict:
     out = dict(RESERVED_SWATCHES)
     sch = scheme(mod)
     out["outline"] = P.Swatch(getattr(mod, "OUTLINE_COLOUR", sch.outline), illum=sch.outline_glow)
+    out["outline_ink"] = P.Swatch(getattr(mod, "INK_COLOUR", sch.ink))
     for name, value in getattr(mod, "SWATCHES", {}).items():
         if name in RESERVED_SWATCHES:
-            raise ValueError(f"{mod.NAME}: swatch '{name}' is the kit's (set OUTLINE_COLOUR for the outline)")
+            raise ValueError(f"{mod.NAME}: swatch '{name}' is the kit's (set OUTLINE_COLOUR or INK_COLOUR)")
         out[name] = value
     return out
 
 
-def _outline_shell(fig: Figure, body: Mesh, thickness: float) -> Mesh:
+def _is_ink(part, canvas: P.Canvas) -> bool:
+    """Whether a part is skin or hair (inked) rather than outfit: by its rect, or by the
+    atlas's body mask under most of its vertices."""
+    uv = np.asarray(part.uv, np.float64)
+    size = P.SIZE
+    centre = uv.mean(axis=0) * size
+    for name in INK_RECTS:
+        x, y, w, h = canvas.rects[name]
+        if x <= centre[0] < x + w and y <= centre[1] < y + h:
+            return True
+    n = canvas.body.shape[0]
+    px = np.clip((uv * n).astype(int), 0, n - 1)
+    return float(canvas.body[px[:, 1], px[:, 0]].mean()) > 0.5
+
+
+def _outline_shell(fig: Figure, body: Mesh, thickness: float, canvas: P.Canvas) -> Mesh:
     """The body with an inverted hull around it: the parts that take an outline, pushed out
-    along their normals, facing inward and painted in the 'outline' swatch. From outside only
-    its rim shows: a dark line around every silhouette."""
+    along their normals, facing inward. From outside only its rim shows: a line around every
+    silhouette, in the 'outline_ink' swatch round skin and hair and the 'outline' swatch round the
+    outfit (so the face and the hair get thin dark ink lines and the clothes the side's colour)."""
     hull = MeshBuilder(P.SIZE, fig.mb.rects, skinned=True)
-    hull.parts = [p for i, p in enumerate(fig.mb.parts) if i not in fig._plain]
+    for i, p in enumerate(fig.mb.parts):
+        if i in fig._plain:
+            continue
+        uv = fig.mb._uv("outline_ink" if _is_ink(p, canvas) else "outline", 0.5, 0.5)
+        hull.parts.append(type(p)(pos=p.pos, uv=[uv] * len(p.pos), jw=p.jw, tris=p.tris, smooth_angle=p.smooth_angle))
     if thickness <= 0.0 or not hull.parts:
         return body
     h = hull.build()
@@ -811,12 +835,11 @@ def _outline_shell(fig: Figure, body: Mesh, thickness: float) -> Mesh:
     smooth = total[inverse]
     length = np.linalg.norm(smooth, axis=1, keepdims=True)
     normal = np.where(length > 0.3, smooth / np.maximum(length, 1e-9), h.normals)
-    uv = np.tile(np.array(fig.mb._uv("outline", 0.5, 0.5), np.float32), (len(h.positions), 1))
     tris = h.indices.reshape(-1, 3)[:, ::-1] + len(body.positions)
     return Mesh(
         positions=np.concatenate([body.positions, (h.positions + normal * thickness).astype(np.float32)]),
         normals=np.concatenate([body.normals, (-normal).astype(np.float32)]),
-        uvs=np.concatenate([body.uvs, uv]),
+        uvs=np.concatenate([body.uvs, h.uvs]),
         indices=np.concatenate([body.indices, tris.reshape(-1).astype(np.uint32)]),
         joints=np.concatenate([body.joints, h.joints]),
         weights=np.concatenate([body.weights, h.weights]),
@@ -874,7 +897,7 @@ def built(mod) -> Built:
         bodies.append(fig.mb.build())
         _shading_aids(bodies[-1], canvas.rects)
     mod.paint(canvas, C.rng_for(f"characters/{mod.NAME}"))
-    meshes = [_outline_shell(figures[0], bodies[0], getattr(mod, "OUTLINE", OUTLINE))] + bodies[1:]
+    meshes = [_outline_shell(figures[0], bodies[0], getattr(mod, "OUTLINE", OUTLINE), canvas)] + bodies[1:]
     out = Built(rig, figures, bodies, meshes, canvas, R.bake_clips(mod, rig, hit_mesh()))
     _BUILT[mod.NAME] = out
     return out

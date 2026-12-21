@@ -584,8 +584,9 @@ of them is `game/client/cl_roster.cpp`.
   hit box table for every character, so hair, hats and cloth are not targets.
 * **Outline:** `Body_LOD0` holds the body and an inverted-hull shell around
   it (the body's vertices pushed out along their normals, faces turned
-  inside out), self-illuminated in her side's outline colour: deep blue round
-  a Warden, bright crimson round a Covenant mage. Models are drawn with back-face culling, so the
+  inside out): round the outfit in her side's outline colour (deep blue round
+  a Warden, deep crimson with a half glow round a Covenant mage), round skin
+  and hair in a plain dark ink (dark blue, dark maroon). Models are drawn with back-face culling, so the
   shell shows only as a line around the silhouette. LOD 1 and LOD 2 have no
   shell.
 * **Face shading:** the normals of the face are tilted toward the light

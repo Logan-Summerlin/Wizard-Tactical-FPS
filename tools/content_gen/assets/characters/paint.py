@@ -64,8 +64,9 @@ class Scheme:
     trim_shade: tuple
     metal: tuple                      # plate, buckles, settings
     metal_shade: tuple
-    outline: tuple                    # the outline shell's default colour
+    outline: tuple                    # the outline shell round the outfit: clothes, hats, capes, boots, ornaments
     outline_glow: float               # its self-illumination (1 = the same colour in any light)
+    ink: tuple                        # the outline round skin and hair (face, neck, hands): plain ink, no glow
 
 
 WARDENS = Scheme(
@@ -74,7 +75,7 @@ WARDENS = Scheme(
     second=(206, 226, 248), second_shade=(160, 182, 222),
     trim=(236, 196, 96), trim_shade=(186, 140, 66),
     metal=(232, 234, 240), metal_shade=(168, 176, 204),
-    outline=(28, 46, 118), outline_glow=1.0,
+    outline=(28, 46, 118), outline_glow=1.0, ink=(22, 34, 92),
 )
 COVENANT = Scheme(
     side="covenant", team=(0.60, 0.08, 0.10),
@@ -82,7 +83,7 @@ COVENANT = Scheme(
     second=(34, 40, 78), second_shade=(24, 28, 56),
     trim=(128, 26, 36), trim_shade=(86, 18, 30),
     metal=(96, 92, 104), metal_shade=(56, 54, 64),
-    outline=(214, 30, 40), outline_glow=1.0,
+    outline=(170, 22, 32), outline_glow=0.55, ink=(70, 16, 24),
 )
 SCHEMES = {"wardens": WARDENS, "covenant": COVENANT}
 

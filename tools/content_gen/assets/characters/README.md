@@ -49,7 +49,7 @@ under `content/` changes.
 | `SWATCHES` | Flat colours for small parts: `{name: (r, g, b)}` or `P.Swatch(colour, spec, illum, team)`. Each becomes a rect of that name. |
 | `JOINTS` | Her own joints: `(name, parent, bind position, Dangle or None)`. Optional. |
 | `STANCE` | Extra rotations of upper-body joints in every clip but the deaths (at most 25 degrees). Optional. |
-| `OUTLINE`, `OUTLINE_COLOUR` | Thickness (default 0.17 in) and colour of the outline. Optional: the default is her side's (section 3). |
+| `OUTLINE`, `OUTLINE_COLOUR`, `INK_COLOUR` | Thickness of the outline (default 0.17 in), its colour round the outfit and its colour round skin and hair. Optional: the defaults are her side's (section 3). |
 | `build(fig)` | Adds her geometry to a `kit.Figure`. Called once per level of detail. |
 | `paint(canvas, rng)` | Paints her atlas on a `paint.Canvas`. `rng` is seeded by her name. |
 
@@ -110,8 +110,19 @@ the colours; use them by name (`P.WARDENS.cloth`), not as copied numbers.
 | `second` / `second_shade` (linings, underskirts) | pale blue (206, 226, 248) / (160, 182, 222) | dark navy (34, 40, 78) / (24, 28, 56) |
 | `trim` / `trim_shade` | gold (236, 196, 96) / (186, 140, 66) | dark red (128, 26, 36) / (86, 18, 30) |
 | `metal` / `metal_shade` | white enamel (232, 234, 240) / (168, 176, 204) | blackened silver (96, 92, 104) / (56, 54, 64) |
-| `outline` (self-illuminated: `outline_glow` 1) | deep blue (28, 46, 118) | bright crimson (214, 30, 40) |
+| `outline`: the shell round the outfit (self-illuminated `outline_glow`) | deep blue (28, 46, 118), glow 1.0 | deep crimson (170, 22, 32), glow 0.55 |
+| `ink`: the shell round skin and hair, no glow | dark blue (22, 34, 92) | dark maroon (70, 16, 24) |
 | Hair that supports the scheme | blonde, silver, white, pastels | black, deep purple, dark red; stark white as a single accent |
+
+**The outline has two swatches.** The kit picks one per part of the shell:
+`outline_ink` round the face, scalp, neck and plain skin, the hands, the hair
+rect and anything the atlas marks as skin or hair (`body=True`,
+`canvas.set_body`); `outline` round everything else (clothes, hats, capes,
+boots, ornaments). So the face and hair get clean dark ink lines and the
+silhouette keeps its side's coloured edge (the renderer's rim light carries
+the glow in dark corners). A part painted in her own hair colour on another
+rect (a hat's fur trim) gets the outfit line; leave it out of the outline
+with `fig.no_outline()` if that reads badly.
 
 Never pure black (keep cloth at least about 0.10 in value so folds read) or
 pure white (leave room for the cel shadow). Skin and hair are free.
