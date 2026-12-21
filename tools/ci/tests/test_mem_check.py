@@ -156,5 +156,18 @@ class ContractTest(unittest.TestCase):
             self.assertEqual(code, 2)
 
 
+class ShippedMapsTest(unittest.TestCase):
+    def test_the_default_maps_are_the_map_statements_of_maps_gdf(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "maps.gdf"
+            path.write_text("// map commented_out {\nmap first_map {\n    title \"A\"\n}\n\n"
+                            "map second { title \"B\" }\n", encoding="utf-8")
+            self.assertEqual(mem_check.shipped_maps(path), ["first_map", "second"])
+            self.assertEqual(mem_check.shipped_maps(Path(tmp) / "missing.gdf"), [])
+
+    def test_the_project_lists_the_shipped_map(self):
+        self.assertIn("ashford_keep", mem_check.shipped_maps())
+
+
 if __name__ == "__main__":
     unittest.main()

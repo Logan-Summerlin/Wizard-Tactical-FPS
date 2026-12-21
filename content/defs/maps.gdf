@@ -1,0 +1,44 @@
+// maps.gdf -- the shipped maps (PREALPHA_PLAN §4.3; docs/design/client.md 8).
+//
+// The Play Offline map picker lists the maps of this file whose compiled
+// maps/<name>.gbsp is in the game data (a map that is not built yet is not
+// offered), plus a random pick among them. tools/ci/mem_check.py measures
+// the same maps by default.
+//
+// Format (core GDF; typed schema: class `map` at the end of defschema.gdf):
+//
+//   map <name> {                       // maps/<name>.gbsp
+//       title       "<title>"          // as the menu shows it
+//       description "<one line>"       // under the Map row (at most 56 characters)
+//       sky         "<sky box>"        // the map's sky (textures/sky/<name>)
+//   }
+
+map ashford_keep {
+    title       "Ashford Keep"
+    description "A castle at golden hour: ramparts, chapel, catacombs"
+    sky         "textures/sky/sky_gold"
+}
+
+map mirewood_abbey {
+    title       "Mirewood Abbey"
+    description "A ruined abbey in a marsh: cloister and undercroft"
+    sky         "textures/sky/sky_mire"
+}
+
+map velthar_spire {
+    title       "Velthar Spire"
+    description "A mage tower at night: library atrium and galleries"
+    sky         "textures/sky/sky_stars"
+}
+
+map emberforge {
+    title       "Emberforge"
+    description "A dwarven forge: foundry hall over lava channels"
+    sky         "textures/sky/sky_ember"
+}
+
+map frostmere_harbor {
+    title       "Frostmere Harbor"
+    description "A frozen port at dawn: market hall and an icebound ship"
+    sky         "textures/sky/sky_aurora"
+}

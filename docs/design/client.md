@@ -456,7 +456,7 @@ rules (`COMPETITIVE_LOCKED` and the rest apply).
 | Screen | Rows |
 |---|---|
 | Main | Play Offline, Settings, Controls, Credits, Quit; the version and build id in the corner |
-| Play Offline | Side (`mp_humanteam`: auto, covenant, wardens), Bot difficulty (`bot_difficulty`), Match length (`ui_offline_rounds`: 16 short MR8, 24 full MR12), Archetypes (`ui_offline_archetypes`: On, Off = the Classic rule set; M8), Your archetype (`cl_archetype`: auto, wizard, warlock; disabled with archetypes off), Start |
+| Play Offline | Side (`mp_humanteam`: auto, covenant, wardens), Bot difficulty (`bot_difficulty`), Match length (`ui_offline_rounds`: 16 short MR8, 24 full MR12), Archetypes (`ui_offline_archetypes`: On, Off = the Classic rule set; M8), Your archetype (`cl_archetype`: auto, wizard, warlock; disabled with archetypes off), Map (`ui_map`: the shipped maps that are built, Random) with the map's description under it, Start |
 | Pause (Esc in a game) | Resume, Settings, Controls, Leave match (`mp_bots 0; disconnect`, back to the main menu) |
 | Settings | Video, Audio, Mouse, Keys, Crosshair and HUD |
 | Video | `r_preset` (the preset the cvars match, `preset_matching`, or Custom), window mode and resolution (`vid_mode`, `vid_width`, `vid_height`; the display's modes, `display_mode_sizes`; applied together by Apply, `vid_apply`), `fov_desired`, brightness (`r_gamma`) |
@@ -468,11 +468,24 @@ rules (`COMPETITIVE_LOCKED` and the rest apply).
 | Match end | the winner, the score and per player kills, deaths, assists and MVPs; Back to menu |
 
 **Start** runs `mp_mode sunder; mp_maxrounds N; mp_humanteam X;
-bot_difficulty D; mp_archetypes A; mp_bots 1; map <ui_offline_map>` after one frame that shows
+bot_difficulty D; mp_archetypes A; mp_bots 1; map <map>` after one frame that shows
 "Loading" (`offline_start_commands`). The server fills both teams to
-`mp_team_size` (5) with bots around the human. `ui_offline_map` is data: a
-`default.cfg` line, not archived; since M7 it names the shipped map
-`ashford_keep`.
+`mp_team_size` (5) with bots around the human.
+
+**The map picker** (`cl_maps.h`). `content/defs/maps.gdf` lists the shipped
+maps (`map <name> { title description sky }`, typed schema `map` at the end
+of `defschema.gdf`): `ashford_keep`, `mirewood_abbey`, `velthar_spire`,
+`emberforge`, `frostmere_harbor`. The Map row offers those whose
+`maps/<name>.gbsp` exists in the game data (today `ashford_keep`; the others
+when they are built), then Random, cycled with left / right or a click like
+the other value rows; the row under it shows the map's one-line
+description. The choice is remembered in `ui_map` (archived: a map name or
+`random`; Random draws a built map when Start runs). Without a choice, or
+when the chosen map is not built, the picker shows `ui_offline_map`, which
+stays data: a `default.cfg` line, not archived (it names `ashford_keep`), the
+default and the map of scripts; without `maps.gdf` there is no Map row and
+Start loads `ui_offline_map`. `tools/ci/mem_check.py` measures the maps of
+the same file that are built.
 
 **Esc** is not rebindable: with no menu open it opens the pause menu (a game
 is shown) or the main menu (none is); inside a menu it goes back (to the

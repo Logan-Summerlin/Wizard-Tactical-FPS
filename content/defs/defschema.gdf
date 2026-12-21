@@ -1506,3 +1506,21 @@ class voice__line point {
     }
 }
 
+section "maps.gdf: the shipped maps"
+
+class map point {
+    help "A shipped map (game/client/cl_maps.h): the Play Offline picker and mem_check.py's default maps."
+    field title string {
+        label   "Title"
+        required true
+    }
+    field description string {
+        label   "One-line description"
+        required true
+    }
+    field sky string {
+        refers  skybox
+        label   "Sky box"
+        required true
+    }
+}

@@ -31,7 +31,8 @@ Usage:
 Options:
   --build DIR        build directory with bin/ (or bin/<config>/) and base/
   --config NAME      multi-config generators: binaries in DIR/bin/NAME
-  --maps LIST        comma-separated maps (default: DEFAULT_MAPS, the shipped maps)
+  --maps LIST        comma-separated maps (default: the shipped maps of content/defs/maps.gdf
+                     that are compiled in <build>/base; the others are skipped with a note)
   --seconds N        benchmark seconds per map (default 5)
   --players N        players of the match (default 10: the client and N - 1 bots)
   --out DIR          output directory (default <build>/mem_check)
@@ -67,10 +68,17 @@ ROOT = Path(__file__).resolve().parents[2]
 EXE_SUFFIX = ".exe" if os.name == "nt" else ""
 SUBSYSTEM = "engine/core/memory"
 
-# The shipped maps. The project has no shipped-map list yet (PREALPHA_PLAN §4.3
-# names five maps; dev.py's SHIPPED_MAP is the one that exists today): when
-# one lands, read it here.
-DEFAULT_MAPS = ("ashford_keep",)
+# The shipped maps: content/defs/maps.gdf (the Play Offline map picker reads the same file,
+# game/client/cl_maps.h).
+MAPS_GDF = ROOT / "content" / "defs" / "maps.gdf"
+
+
+def shipped_maps(path: Path = MAPS_GDF) -> list[str]:
+    """The names of the `map <name> { ... }` statements of maps.gdf, in file order."""
+    if not path.is_file():
+        return []
+    text = re.sub(r"//[^\n]*", "", path.read_text(encoding="utf-8"))
+    return re.findall(r"^\s*map\s+([A-Za-z0-9_]+)\s*\{", text, flags=re.MULTILINE)
 
 RSS_CEILING_MB = 640.0     # PROJECT_PLAN §3.3 hard ceiling
 TRACKED_TARGET_MB = 480.0  # PROJECT_PLAN §3.3 typical match target
@@ -233,7 +241,7 @@ def main(argv: list[str] | None = None) -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build")
     ap.add_argument("--config", default=None)
-    ap.add_argument("--maps", default=",".join(DEFAULT_MAPS))
+    ap.add_argument("--maps", default=None)
     ap.add_argument("--seconds", type=float, default=5.0)
     ap.add_argument("--players", type=int, default=10)
     ap.add_argument("--out", default=None)
@@ -267,7 +275,17 @@ def main(argv: list[str] | None = None) -> int:
         base = build / "base"
         if client is None:
             return infra(f"no spellstrike{EXE_SUFFIX} in {build}/bin (cmake --build {args.build} --target spellstrike)")
-        maps = [m.strip() for m in args.maps.split(",") if m.strip()]
+        if args.maps is None:
+            listed = shipped_maps()
+            maps = [m for m in listed if (base / "maps" / f"{m}.gbsp").is_file()]
+            skipped = [m for m in listed if m not in maps]
+            if skipped and not args.quiet:
+                print(f"mem_check: not compiled yet, skipped: {', '.join(skipped)}")
+            if not maps:
+                return infra(f"none of the shipped maps of {rel(MAPS_GDF)} is compiled in {base} "
+                             "(tools/build_content.py)")
+        else:
+            maps = [m.strip() for m in args.maps.split(",") if m.strip()]
         missing = [m for m in maps if not (base / "maps" / f"{m}.gbsp").is_file()]
         if missing:
             return infra(f"maps not compiled in {base}: {', '.join(missing)} (tools/build_content.py)")

@@ -123,7 +123,7 @@ PROJECTS = (
             maps=("content/maps/*.map", "tests/data/maps/*.map", "tests/data/maps/render/*.map"),
             def_schema="content/defs/defschema.gdf",
             defs=("content/defs/items.gdf", "content/defs/fx.gdf", "content/defs/materials.gdf",
-                  "content/defs/held.gdf", "content/defs/voices.gdf"), content="content"),
+                  "content/defs/held.gdf", "content/defs/voices.gdf", "content/defs/maps.gdf"), content="content"),
     # The engine-only example project (examples/sandbox/README.md).
     Project("sandbox", "examples/sandbox/content/game.gdf", "examples/sandbox/content/defs/entities.gdf",
             fgd="examples/sandbox/editor/sandbox.fgd", maps=("examples/sandbox/content/maps/*.map",)),

@@ -74,8 +74,10 @@ struct MenuConfig {
     grim::FixedString<64> title;     // the game's name (game.gdf)
     grim::FixedString<128> version;  // "Spellstrike 0.1.0 (build ...)" for the corner
 };
-// Registers the menu commands (togglemenu, menu_open). The cvars: ui_offline_map
-// (the map of Play Offline, set by default.cfg), ui_offline_rounds (16 or 24).
+// Registers the menu commands (togglemenu, menu_open). The cvars: ui_map (archived: the
+// map picker's choice, a map of defs/maps.gdf or "random"; cl_maps.h), ui_offline_map (the
+// default map of Play Offline when there is no choice, set by default.cfg),
+// ui_offline_rounds (16 or 24).
 void menu_init(const MenuConfig& config);
 
 void menu_open(MenuScreen screen);
