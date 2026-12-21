@@ -89,6 +89,8 @@ const SettingDef kSettings[] = {
     volume(kAudio, "Master volume", "volume"),
     volume(kAudio, "Effects volume", "snd_sfxvolume"),
     volume(kAudio, "Music volume", "snd_musicvolume"),
+    volume(kAudio, "Voice volume", "snd_voicevolume"),
+    choice(kAudio, "Character voices", "cl_voice", kOnOff),
     slider(kMouse, "Sensitivity", "sensitivity", 0.1f, 10.0f, 0.1f, 1),
     special(kMouse, "Invert mouse", SettingKind::Invert),
     choice(kMouse, "Raw input", "m_rawinput", kOnOff),
@@ -99,6 +101,7 @@ const SettingDef kSettings[] = {
     choice(kCross, "Colour", "cl_crosshair_color", kCrosshairColors),
     choice(kCross, "Outline", "cl_crosshair_outline", kOnOff),
     choice(kCross, "HUD scale", "cl_hud_scale", kHudScales),
+    choice(kCross, "Captions", "cl_captions", kOnOff),
 };
 constexpr u32 kSettingCount = sizeof(kSettings) / sizeof(kSettings[0]);
 

@@ -19,6 +19,7 @@
 #include "engine/render/draw2d.h"
 #include "game/client/cl_input.h"
 #include "game/client/cl_local.h"
+#include "game/client/cl_team_colors.h"
 
 namespace game {
 
@@ -100,9 +101,9 @@ void draw_score(const ClientFrame& f, const SunderHud& h, f32 cx) {
     grim::draw2d_rect(cx - 70.0f, 2.0f, 140.0f, 26.0f, rgba8(0, 0, 0, 120));
     char text[16];
     grim::str_format(text, sizeof(text), "%u", h.score[kTeamCovenant]);
-    hud_text_right(big, cx - 30.0f, 6.0f, text, hud_team_color(kTeamCovenant));
+    hud_text_right(big, cx - 30.0f, 6.0f, text, team_ui_color(kTeamCovenant));
     grim::str_format(text, sizeof(text), "%u", h.score[kTeamWardens]);
-    hud_text(big, cx + 30.0f, 6.0f, text, hud_team_color(kTeamWardens));
+    hud_text(big, cx + 30.0f, 6.0f, text, team_ui_color(kTeamWardens));
     hud_text_center(big, cx, 6.0f, clock, clock_color);
     char round[48];
     if (h.round_number > 0) {
@@ -167,7 +168,7 @@ void draw_slots(const ClientFrame& f, f32 cw, f32 ch) {
     }
     // Equipment that is not held: the Sealing Sigil.
     if (p.mode_flags & kModeHasSigil)
-        hud_text_right(hud_font_ui(), cw - 12.0f, y, "Sealing Sigil", rgba8(150, 200, 255));
+        hud_text_right(hud_font_ui(), cw - 12.0f, y, "Sealing Sigil", team_ui_color(kTeamWardens));
 }
 
 // Centre: the plant and Seal bars for the channelling side.
@@ -181,8 +182,8 @@ void draw_channels(const ClientFrame& f, const SunderHud& h, f32 cx, f32 cy) {
         grim::str_format(text, sizeof(text), h.planter == me ? "Planting the Rift Seed" : "%.*s is planting",
                          static_cast<int>(cl_player_name(*f.cs, h.planter - 1u).size()),
                          cl_player_name(*f.cs, h.planter - 1u).data());
-        hud_text_center(hud_font_ui(), cx, cy + 30.0f, text, rgba8(255, 170, 120));
-        hud_bar(cx - 60.0f, cy + 42.0f, 120.0f, 6.0f, frac, rgba8(255, 120, 60));
+        hud_text_center(hud_font_ui(), cx, cy + 30.0f, text, team_ui_color(kTeamCovenant));
+        hud_bar(cx - 60.0f, cy + 42.0f, 120.0f, 6.0f, frac, team_ui_color(kTeamCovenant));
     }
     const u32 progress = sunder_hud_seal_progress(h, f.server_tick);
     if ((h.sealer || progress > 0) && team == kTeamWardens && h.seal_total &&
@@ -194,9 +195,9 @@ void draw_channels(const ClientFrame& f, const SunderHud& h, f32 cx, f32 cy) {
         } else {
             grim::str_format(text, sizeof(text), "Seal %u%%", progress * 100u / h.seal_total);
         }
-        hud_text_center(hud_font_ui(), cx, cy + 30.0f, text, rgba8(140, 200, 255));
+        hud_text_center(hud_font_ui(), cx, cy + 30.0f, text, team_ui_color(kTeamWardens));
         hud_bar(cx - 60.0f, cy + 42.0f, 120.0f, 6.0f, static_cast<f32>(progress) / static_cast<f32>(h.seal_total),
-                rgba8(90, 160, 255));
+                team_ui_color(kTeamWardens));
         grim::draw2d_rect(cx - 0.5f, cy + 41.0f, 1.0f, 8.0f, rgba8(255, 255, 255, 200));  // the 50% checkpoint
     }
 }
@@ -210,7 +211,7 @@ void draw_banner(const SunderHud& h, f32 cx, f32 ch) {
         case MatchPhase::RoundEnd:
             grim::str_format(line1, sizeof(line1), "%s WIN THE ROUND", team_title(h.winner));
             grim::str_format(line2, sizeof(line2), "%s", reason_text(h.result));
-            c = hud_team_color(h.winner);
+            c = team_ui_color(h.winner);
             break;
         case MatchPhase::Halftime:
             grim::str_format(line1, sizeof(line1), "HALFTIME");
@@ -225,7 +226,7 @@ void draw_banner(const SunderHud& h, f32 cx, f32 ch) {
                 grim::str_format(line1, sizeof(line1), "DRAW");
             } else {
                 grim::str_format(line1, sizeof(line1), "%s WIN THE MATCH", team_title(h.match_winner));
-                c = hud_team_color(h.match_winner);
+                c = team_ui_color(h.match_winner);
             }
             grim::str_format(line2, sizeof(line2), "Covenant %u - %u Wardens", h.score[kTeamCovenant],
                              h.score[kTeamWardens]);
@@ -347,7 +348,7 @@ f32 draw_team_table(const ClientFrame& f, u8 team, f32 x, f32 y, f32 w, bool sho
         }
     }
     const grim::FontHandle ui = hud_font_ui();
-    hud_text(ui, x, y, team == kTeamNone ? "PLAYERS" : team_title(team), hud_team_color(team));
+    hud_text(ui, x, y, team == kTeamNone ? "PLAYERS" : team_title(team), team_ui_color(team));
     if (sunder) {
         hud_text_right(ui, x + w - 150.0f, y, "K", rgba8(200, 200, 200));
         hud_text_right(ui, x + w - 125.0f, y, "D", rgba8(200, 200, 200));

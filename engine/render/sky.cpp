@@ -16,6 +16,7 @@
 #include <cstring>
 
 #include "engine/core/array.h"
+#include "engine/core/cvar.h"
 #include "engine/core/fixed_string.h"
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
@@ -33,6 +34,11 @@
 #include "engine/render/view.h"
 
 namespace grim {
+
+Cvar r_sky_size("r_sky_size", "0", CVAR_ARCHIVE,
+                "Largest sky face size in texels; bigger skies are halved at load (0 = full; presets 256/256/0/0)",
+                0.0f, 4096.0f);
+
 namespace {
 
 struct SkyState {
@@ -215,6 +221,19 @@ bool load_faces_png(std::string_view path, SkyFaceImages* out) {
         out->size = img.width;
         out->rgba[f] = static_cast<Array<u8>&&>(img.pixels);
     }
+    return true;
+}
+
+// r_sky_size: halves every face (box filter in linear light) until it fits.
+bool limit_face_size(SkyFaceImages* faces) {
+    const i32 target = sky_face_size_for(faces->size, r_sky_size.i());
+    if (target == faces->size) return true;
+    for (Array<u8>& face : faces->rgba) {
+        Array<u8> small(MemTag::Temp);
+        if (!sky_downscale_face(face.data(), faces->size, target, &small)) return false;
+        face = static_cast<Array<u8>&&>(small);
+    }
+    faces->size = target;
     return true;
 }
 
@@ -404,7 +423,7 @@ bool sky_load(std::string_view path) {
     sky_unload();
     if (path.empty() || !s.initialized) return false;
     SkyFaceImages faces;
-    const bool ok = load_faces_gtex(path, &faces) || load_faces_png(path, &faces);
+    const bool ok = (load_faces_gtex(path, &faces) || load_faces_png(path, &faces)) && limit_face_size(&faces);
     s.name.assign(path);
     if (!ok || !create_cube(faces, s.name.c_str())) {
         log_warn("world: sky cube map '%.*s' not found (textures/sky/<name>.gtex or <name>_ft..dn.png)",
@@ -431,6 +450,32 @@ void sky_unload() {
 }
 
 bool sky_loaded() { return sk().image.id != SG_INVALID_ID; }
+i32 sky_face_size() { return sk().size; }
+
+i32 sky_face_size_for(i32 size, i32 max_size) {
+    if (max_size <= 0) return size;
+    while (size > max_size && size > 1) size /= 2;
+    return size;
+}
+
+bool sky_downscale_face(const u8* rgba, i32 size, i32 target, Array<u8>* out) {
+    if (!rgba || !out || size <= 0 || target <= 0 || target > size) return false;
+    Array<u8> cur(MemTag::Temp);
+    cur.resize(static_cast<usize>(size) * static_cast<usize>(size) * 4u);
+    std::memcpy(cur.data(), rgba, cur.size());
+    i32 n = size;
+    while (n > target) {
+        const i32 half = n / 2 > 0 ? n / 2 : 1;
+        Array<u8> next(MemTag::Temp);
+        next.resize(static_cast<usize>(half) * static_cast<usize>(half) * 4u);
+        mip_downsample(cur.data(), n, n, 4, true, next.data());
+        cur = static_cast<Array<u8>&&>(next);
+        n = half;
+    }
+    if (n != target) return false;  // target is not size / 2^k
+    *out = static_cast<Array<u8>&&>(cur);
+    return true;
+}
 std::string_view sky_name() { return sk().name.view(); }
 
 void sky_draw(const RenderView& view, sg_buffer vb, sg_buffer ib, i32 ib_offset, u32 first_index, u32 index_count) {

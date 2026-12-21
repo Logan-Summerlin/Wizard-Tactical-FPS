@@ -222,7 +222,7 @@ eye-level pictures.
 |---|---|
 | D-6 (revised, the lead's number) | `sv_bhop_cap 1.20`. The landing penalty (D-12) is unchanged: every landing slows, so hopping is a skill for a route, not a way to fight |
 | D-35 (kept, one exception) | Press to cast, no charging, no automatic bolts. Channelled streams (Hellfire Censer, Chain Lightning Tome) are held |
-| D-36 (decided) | Roster characters keep their detail: 6,500 / 2,500 / 950 triangles per LOD, shell on LOD 0 only and off on the Low preset |
+| D-36 (decided) | Roster characters keep their detail: 6,500 / 2,500 / 950 triangles per LOD, shell on LOD 0 only and off on the Low preset (Classic and Low never draw LOD 0: `r_model_lod_bias 1`); planar shadows use the next coarser LOD. Measured with ten characters (informational, llvmpipe): 85,000 / 19,300 / 7,500 triangles per LOD; the generator's LOD thresholds move to 0.20 and 0.07 of the screen height ([render-models-fx.md](design/render-models-fx.md) §14) |
 | D-39 | Arsenal v2: spell kits with alternate casts. The MVP's aiming system (spread by movement state, first cast, drift) is kept unchanged and applied to every new cast: no accuracy on the move (the lead, 2026-12-20) |
-| D-40 | Team schemes: Wardens light (white, gold, light blue), Covenant dark (black, dark red, dark blue); UI team colours crimson and sky blue |
+| D-40 (decided) | Team schemes: Wardens light (white, gold, light blue), Covenant dark (black, dark red, dark blue); team colours crimson (0.60, 0.08, 0.10) and sky blue (0.55, 0.78, 0.98) on models and UI, one definition in `game/client/cl_team_colors.h`; characters get a 45% light floor and a rim light in their team's outline colour |
 | D-41 | Five maps for the pre-alpha, named as in PROJECT_PLAN §14.4; light floor 22%; the size, timing and spawn-sight bands of §4.2 replace the timing rows of PROJECT_PLAN §14.1 |

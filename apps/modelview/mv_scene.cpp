@@ -62,6 +62,7 @@ struct MvModel {
     i32 clip = -1;  // -1 = bind pose
     f32 time = 0.0f;
     Vec4 team;
+    Vec3 rim;
     i32 lod = -1;
     u32 flags = MODEL_NONE;
 };
@@ -96,6 +97,8 @@ struct State {
     u32 model_count = 0;
     ViewModel vm;
     Vec4 team;  // applied to new models
+    Vec3 rim;   // applied to new models (with rim_on)
+    bool rim_on = false;
     i32 lod = -1;
     bool paused = false;
     f32 time_scale = 1.0f;
@@ -212,18 +215,38 @@ i32 find_clip(const Model* m, std::string_view name) {
     return c;
 }
 
+// Named team colours for mv_team. modelview links no game code, so these
+// repeat the game's two team colours (game/client/cl_team_colors.h, decision
+// D-40); "ember" and "azure" are the old names, still passed by the
+// character preview tool (tools/content_gen/preview.py) and smoke.py.
+struct NamedColor {
+    const char* name;
+    Vec3 rgb;
+};
+constexpr Vec3 kCrimson = Vec3(0.60f, 0.08f, 0.10f);
+constexpr Vec3 kSky = Vec3(0.55f, 0.78f, 0.98f);
+constexpr NamedColor kTeamNames[] = {{"crimson", kCrimson}, {"sky", kSky}, {"ember", kCrimson}, {"azure", kSky}};
+
+bool parse_rgb(const CmdArgs& a, u32 first, Vec3* out) {
+    return parse_f32(a.argv(first), &out->x) && parse_f32(a.argv(first + 1), &out->y) &&
+           parse_f32(a.argv(first + 2), &out->z);
+}
+
 bool parse_team(const CmdArgs& a, u32 first, Vec4* out) {
     const char* w = a.argv(first);
-    if (str_iequal(w, "ember")) *out = Vec4(kTeamColorEmber, 1.0f);
-    else if (str_iequal(w, "azure")) *out = Vec4(kTeamColorAzure, 1.0f);
-    else if (str_iequal(w, "none") || !w[0]) *out = Vec4();
-    else {
-        f32 r = 0, g = 0, b = 0;
-        if (!parse_f32(a.argv(first), &r) || !parse_f32(a.argv(first + 1), &g) || !parse_f32(a.argv(first + 2), &b)) {
-            return false;
+    for (const NamedColor& c : kTeamNames) {
+        if (str_iequal(w, c.name)) {
+            *out = Vec4(c.rgb, 1.0f);
+            return true;
         }
-        *out = Vec4(r, g, b, 1.0f);
     }
+    if (str_iequal(w, "none") || !w[0]) {
+        *out = Vec4();
+        return true;
+    }
+    Vec3 rgb;
+    if (!parse_rgb(a, first, &rgb)) return false;
+    *out = Vec4(rgb, 1.0f);
     return true;
 }
 
@@ -250,6 +273,8 @@ MvModel* add_model(std::string_view name, Vec3 origin, f32 yaw) {
     m.origin = origin;
     m.yaw = yaw;
     m.team = s.team;
+    m.rim = s.rim;
+    if (s.rim_on) m.flags |= MODEL_MIN_LIGHT;
     m.lod = s.lod;
     const Model* md = model_data(h);
     if (md && md->anim_count() > 0) m.clip = md->find_anim("idle");
@@ -337,20 +362,49 @@ void cmd_play(const CmdArgs& a) {
     st().paused = false;
 }
 
+// A setting command changes new models; "all" or "last" as its last argument
+// also changes the existing models from *begin on. False: no existing model.
+bool existing_models(const CmdArgs& a, u32* begin) {
+    const State& s = st();
+    const char* last_arg = a.argv(a.argc() - 1);
+    const bool all = str_iequal(last_arg, "all");
+    if (s.model_count == 0 || (!all && !str_iequal(last_arg, "last"))) return false;
+    *begin = all ? 0 : s.model_count - 1;
+    return true;
+}
+
 void cmd_team(const CmdArgs& a) {
     State& s = st();
     Vec4 team;
     if (!parse_team(a, 1, &team)) {
-        log_info("usage: mv_team ember | azure | none | <r g b> [all]");
+        log_info("usage: mv_team crimson | sky | none | <r g b> [all|last]");
         return;
     }
-    // New models get the colour; "all" / "last" also recolour existing ones.
     s.team = team;
-    const char* last_arg = a.argv(a.argc() - 1);
-    const bool all = str_iequal(last_arg, "all");
-    const bool last = str_iequal(last_arg, "last");
-    if (s.model_count == 0 || (!all && !last)) return;
-    for (u32 i = all ? 0 : s.model_count - 1; i < s.model_count; ++i) s.models[i].team = team;
+    u32 begin = 0;
+    if (!existing_models(a, &begin)) return;
+    for (u32 i = begin; i < s.model_count; ++i) s.models[i].team = team;
+}
+
+// The game's character look (PREALPHA_PLAN §6): a rim light of this colour
+// and the light floor (MODEL_MIN_LIGHT); "0 0 0" is the floor alone.
+void cmd_rim(const CmdArgs& a) {
+    State& s = st();
+    Vec3 rim;
+    const bool none = str_iequal(a.argv(1), "none");
+    if (!none && !parse_rgb(a, 1, &rim)) {
+        log_info("usage: mv_rim none | <r g b> [all|last]");
+        return;
+    }
+    s.rim = none ? Vec3() : rim;
+    s.rim_on = !none;
+    u32 begin = 0;
+    if (!existing_models(a, &begin)) return;
+    for (u32 i = begin; i < s.model_count; ++i) {
+        MvModel& m = s.models[i];
+        m.rim = s.rim;
+        m.flags = s.rim_on ? (m.flags | MODEL_MIN_LIGHT) : (m.flags & ~static_cast<u32>(MODEL_MIN_LIGHT));
+    }
 }
 
 void cmd_lod(const CmdArgs& a) {
@@ -358,10 +412,9 @@ void cmd_lod(const CmdArgs& a) {
     i32 lod = -1;
     parse_i32(a.argv(1), &lod);
     s.lod = lod;
-    const bool all = str_iequal(a.argv(2), "all");
-    const bool last = str_iequal(a.argv(2), "last");
-    if (s.model_count == 0 || (!all && !last)) return;
-    for (u32 i = all ? 0 : s.model_count - 1; i < s.model_count; ++i) s.models[i].lod = lod;
+    u32 begin = 0;
+    if (!existing_models(a, &begin)) return;
+    for (u32 i = begin; i < s.model_count; ++i) s.models[i].lod = lod;
 }
 
 void cmd_fx(const CmdArgs& a) {
@@ -604,7 +657,9 @@ ConCommand mv_anim_cmd("mv_anim", cmd_anim, "mv_anim <clip|index|bind> [all]: an
 ConCommand mv_time_cmd("mv_time", cmd_time, "mv_time <t>: freezes every animation at time t");
 ConCommand mv_play_cmd("mv_play", cmd_play, "Resumes animations");
 ConCommand mv_team_cmd("mv_team", cmd_team,
-                       "mv_team ember|azure|none|<r g b> [all|last]: team colour of new (and all / the last) models");
+                       "mv_team crimson|sky|none|<r g b> [all|last]: team colour of new (and all / the last) models");
+ConCommand mv_rim_cmd("mv_rim", cmd_rim,
+                      "mv_rim none|<r g b> [all|last]: rim light and light floor of new (and all / the last) models");
 ConCommand mv_lod_cmd("mv_lod", cmd_lod,
                       "mv_lod <n|-1> [all|last]: LOD of new (and all / the last) models (-1 = automatic)");
 ConCommand mv_fx_cmd("mv_fx", cmd_fx, "mv_fx <effect> [scale]: spawns an effect at the crosshair");
@@ -864,6 +919,7 @@ void scene_frame(f32 dt, f64 now) {
         inst.model = m.handle;
         inst.transform = model_transform(m.origin, Angles(0.0f, m.yaw, 0.0f), m.scale);
         inst.team_color = m.team;
+        inst.rim_color = m.rim;
         inst.force_lod = m.lod;
         inst.flags = m.flags;
         if (md->skinned()) {
@@ -953,7 +1009,7 @@ void scene_setup_stress() {
         const Model* md = model_data(m->handle);
         m->clip = md ? md->find_anim(i % 3 == 0 ? "run" : (i % 3 == 1 ? "walk" : "idle")) : -1;
         m->time = static_cast<f32>(i) * 0.13f;
-        m->team = (i & 1) ? Vec4(kTeamColorEmber, 1.0f) : Vec4(kTeamColorAzure, 1.0f);
+        m->team = Vec4((i & 1) ? kCrimson : kSky, 1.0f);
     }
     // 20 lightning beams above them.
     const FxId bolt = fx_find("storm_bolt");

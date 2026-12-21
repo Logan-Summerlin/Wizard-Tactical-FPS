@@ -221,6 +221,41 @@ team.
 R3–R6 are measured at every gate for information (and R4 against the stretch
 target), but only R1 and R2 decide the minimum-spec gates.
 
+### 6.1 Memory in CI: informational and gate
+
+`tools/ci/mem_check.py` (PREALPHA_PLAN §7) runs the client's benchmark with a
+full match (ten players: the client and nine bots, every roster model loaded)
+on every shipped map under Xvfb and Mesa llvmpipe in the nightly CI job and in
+`dev.py benchmark`. Unlike frame times, memory does not depend on the machine's
+speed, so this check **gates** off the lab: peak RSS ≤ 640 MB (the §3.3 hard
+ceiling), tracked memory ≤ 480 MB (the typical match target) and each §3.3
+category within its budget. Two differences from a lab rig remain, so the lab's
+numbers still decide the Phase 3 gate above:
+
+* llvmpipe's frame buffers, depth buffer and texture copies are ordinary
+  process memory, so CI's peak RSS is higher than a rig's working set
+  (184-189 MB on the dev VM for `ashford_keep`, of which about 70 MB tracked);
+* an integrated GPU's shared memory (step 7 of §5.2) has no CI equivalent; the
+  engine's estimate of GPU memory (the `render.*` tags) is what CI checks.
+
+| §3.3 category | Budget | Engine memory tags |
+|---|---:|---|
+| Engine core | 32 MB | `core`, `console` |
+| Map data | 48 MB | `map` |
+| World textures (the sky included) | 64 MB | `render.textures` |
+| Lightmaps | 32 MB | `render.lightmaps` |
+| Characters, viewmodels, props | 64 MB | `models` |
+| Effects | 24 MB | `effects` |
+| Audio | 64 MB | `audio.sfx`, `audio.stream` |
+| UI and fonts | 16 MB | `ui` |
+| Network, demo | 8 MB | `network`, `demo` |
+| Render buffers (from "driver and miscellaneous") | 32 MB | `render.buffers` |
+| Game definitions and state (from the headroom) | 16 MB | `game` |
+| not checked | | `temp` (load buffers, drained), `tools` |
+
+The table lives once in the tool (`CATEGORIES`); a tag it does not know is a
+warning.
+
 ## 7. Results templates
 
 ### Phase 0 gate: Spike A

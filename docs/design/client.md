@@ -136,7 +136,7 @@ once per `forced_angles_seq`.
 | Element | Source | Notes |
 |---|---|---|
 | Camera | predicted render origin + eye height, view angles + punch | free camera: section 7; dead: 40° roll |
-| Characters (players, dummies) | interpolated `EntityState` | one of the team's five roster characters, chosen by the entity number (section 4.1); `characters/blockout` when the entity has no team; team colour, clip from state (idle, walk, run, crouch_idle, jump, death), hit flash on `kEfHurt` |
+| Characters (players, dummies) | interpolated `EntityState` and the events | one of the team's five roster characters, chosen by the entity number (section 4.1); `characters/blockout` when the entity has no team; team colour, layered animation with aim pitch (section 4.1), the held focus (section 4.3), hit flash on `kEfHurt` |
 | Brush movers | `EntityState` origin offset + yaw | pushed only on change, so a static brush entity never overrides `model_offset` |
 | Projectiles, thrown items | the Spell/Projectile event's flight fx, attached | joined mid-flight: the entity's `anim_seq` (else `fireball`) |
 | Area fields (fog, fire pools) | the field's look (`anim_seq` = fx id) while the entity lasts | a parted fog cloud (`kEfFieldParted`) stops emitting and thins out; utilities.md 5 |
@@ -145,7 +145,7 @@ once per `forced_angles_seq`.
 | Viewmodel | the held item's `viewmodel`: every wand, staff, focus and weapon has a model with clips of its own (`viewmodels/v_<item>`); an item without one, such as a utility, gets `viewmodels/v_staff` (logged once per missing model) | the clips of section 4.2, run bob (`cl_bob`), `cl_righthand`, `r_drawviewmodel`; zoom divides the FOV by `spell_zoom_factor` |
 | Dropped items | `DroppedItem` entities | the item's viewmodel on its side (temporary: items have no world models yet); the Rift Seed is a glow (`rift_seed_glow`) instead; the planted Rift pulses faster as the eruption nears (`objective/rift_pulse`, dynamic light) |
 | Spectating | a dead player's view follows a living teammate (`ClientFrame::spectated`) | first person at the teammate's origin and angles; attack cycles |
-| Events | Sound, Fx, Impact, DamageTaken, Kill, Footstep, Jump, Land, Mover*, Water, Message, Spell (Cast, Tracer, Projectile, Explosion, Fizzle, DryFire, RechargeStart), ItemPickup / ItemDrop, Mode (Sunder: round start / end, plant, Seal, eruption, buy, rewards) | sounds by config-string name (`sounds.gdf`), effects by name (`fx.gdf`), cast/explosion dynamic lights |
+| Events | Sound, Fx, Impact, DamageTaken, Kill, Footstep, Jump, Land, ItemSwitch, Mover*, Water, Message, Spell (Cast, Tracer, Projectile, Explosion, Fizzle, DryFire, RechargeStart, Melee), ItemPickup / ItemDrop, Mode (Sunder: round start / end, plant, Seal, eruption, buy, rewards) | sounds by config-string name (`sounds.gdf`), effects by name (`fx.gdf`), cast/explosion dynamic lights; footsteps by surface (section 4.4), voice lines (section 4.5) |
 | Light styles | config strings `kCsLightStyles` | "" restores the `lightstyles.gdf` pattern |
 | Music, objective chants | `cl_music.cpp`: no world: `music/menu_theme.wav`; a Sunder round with 10 s or less on the round clock or the Rift timer: `music/last_ten.wav` (music bus, `snd_musicvolume`); a plant or a Seal in progress (`SunderHud` planter / sealer): `objective/plant_chant` / `objective/seal_chant` as 2D loops, heard map-wide | MVP M7 temporary audio (MVP_PLAN 4.5) |
 
@@ -173,8 +173,8 @@ described in [tools/content_gen/README.md](../../tools/content_gen/README.md)):
   dummy is drawn the same way from its entity number. The choice is not the
   player's yet (section 10).
 * **The look changes nothing else.** Every roster model starts with the
-  blockout's 20 joints at the blockout's positions and has its clips, hit
-  boxes, attachments and events (`validate.py` compares each `.gqc` with
+  blockout's 20 joints at the blockout's positions and has its 30 clips,
+  hit boxes, attachments and events (`validate.py` compares each `.gqc` with
   `blockout.gqc`), so the server still traces the one hit box table of
   `sv_hitbox_model`. A character's own joints (hair, hat tips, sleeves,
   charms) come after those 20 and only swing.
@@ -197,12 +197,67 @@ described in [tools/content_gen/README.md](../../tools/content_gen/README.md)):
   character's surface, and the team schemes (PREALPHA_PLAN 5) a light Warden
   and a dark Covenant outfit. A roster model has at most 6,500 triangles at
   LOD 0 without its outline shell, 2,500 at LOD 1, 950 at LOD 2 and 48
-  joints.
+  joints. The team colours are crimson (Covenant) and sky blue
+  (Wardens), decision D-40, defined once in `game/client/cl_team_colors.h`
+  for the models, the rim light and the HUD: `team_mask_color`,
+  `team_rim_color`, `team_ui_color`. The UI colours are tuned for the dark
+  HUD panels (contrast against rgb 12 12 16: crimson's UI variant
+  240 80 88 reaches 5.6:1, sky blue 10.8:1; white text on sky blue would
+  only reach 1.8:1, so a sky-blue fill under text needs a darker sky).
+  They colour the score, the scoreboard headers, the kill feed names, the
+  round and match banners, the plant and Seal progress and the radar: team
+  mates in their colour, spotted enemies in the enemy's colour (a red enemy
+  dot would look like a crimson team mate).
+* **Readable in any light** (PREALPHA_PLAN §6). Every character and minion
+  is drawn with `MODEL_MIN_LIGHT` (the light floor, `r_character_light_floor`
+  0.45) and players with a rim light in their team's outline colour
+  (`team_rim_color`: blue-white round the light Wardens, bright crimson
+  round the dark Covenant); see [render-models-fx.md](render-models-fx.md) §4.
+  The client counter `client.characters` (benchmark `cpu_ms_avg`) times the
+  characters' animation and skinning setup.
 * **Loading and fallbacks.** The first character drawn loads the ten roster
   models and the three older ones (`characters/covenant`,
   `characters/warden`, `characters/blockout`) at once, so a player who comes
   into view later costs no load. A roster model that is missing is replaced
   by the team's older model, and that by the blockout.
+
+**Animation** (`cl_character_anim.h`: a pure state machine with unit tests;
+`cl_character.cpp`: its input from the replicated state and the events, and
+the pose). The 30 clip names are the model contract of
+[tools/content_gen/README.md](../../tools/content_gen/README.md); a model
+without a clip plays its fallback (`character_clip_fallback`: strafe -> run,
+`death_left` -> `death` ...), so the minions' blockout keeps working.
+
+| Layer | Bones | Plays | From |
+|---|---|---|---|
+| Base | all | locomotion: `idle` (now and then `idle_alt`), `walk` / `run` (over 170 u/s, back under 150), `walk_back` / `run_back`, `strafe_left` / `strafe_right`, `crouch_idle` / `crouch_walk`; in the air `jump` then `fall` (a fall without a jump after 0.12 s), `land` after 0.25 s or more in the air (cut after 0.1 s when moving on) | ground bit, velocity relative to the facing yaw (quadrants with 12° of hysteresis), `duck_frac`, the Jump event |
+| Base, full-body override | all | `plant` / `seal` (loop), a death, `victory` / `defeat` (held to the next round) | `kMbChannelling` and the team (Covenant plants, Wardens seal); `kEfDead` with the Kill event's direction; the Sunder phase `RoundEnd` and its winner, for the living |
+| Upper | `spine` and below it (`bone_mask_subtree`) | the cast clip of the held focus class (section 4.3; a utility `cast_throw`, a Melee event `melee`), the channel loop (`cast_tome` for a tome, else `cast_stream`), `recharge`, `flinch` | Spell Cast / Melee events, the channel bit (below), `kEfSpellRecharging` with the RechargeStart event's length (else the item's `recharge_time`), DamageTaken; a minion's wind-up (`anim_cycle` 255) holds `cast` |
+
+* **Priorities.** Cast > channel > recharge > flinch on the upper layer; a
+  cast or a flinch plays out; nothing plays above the waist during a
+  full-body override.
+* **Playback rate.** Locomotion plays at speed / design speed (walk 100,
+  run 240, strafe 230, crouch walk 85 u/s), clamped to 0.4..1.75, so feet do
+  not slide; a recharge is stretched to the real recharge (0.25..4 times
+  its speed), as the viewmodel's.
+* **Blending.** Every change of clip on a layer cross-fades for 0.15 s from
+  the clip that was playing (sampled at its running time; a change of mind
+  mid-fade keeps fading from the clip that still dominates); a death snaps
+  in 0.06 s. The upper layer's weight (`blend_masked`) and the aim bend ramp
+  in and out over 0.15 s.
+* **`idle_alt`** replaces `idle` once after 6-14 s of quiet idle (the delay
+  is a hash of the entity number and the count), never while she turns
+  faster than 45°/s, within 2 s of a cast or while the upper layer plays.
+* **Aim pitch.** After the layers, `character_aim_bend` bends spine, chest
+  and neck (30/35/35%) by 60% of the replicated view pitch (clamped to
+  ±60°) about the character's left axis, in model space, so the head, the
+  arms and the held focus point where she aims.
+* **The channel bit.** `kEfSpellChanneling` comes with the gameplay merge;
+  until then `input_of` in `cl_character.cpp` sets `channeling` to false on
+  the one line marked `CHANNEL BIT`.
+* Presentation only: the server's hit boxes do not see any of this. No
+  allocation per frame (per-entity state in a fixed table, static poses).
 
 ### 4.2 Viewmodel clips
 
@@ -229,7 +284,101 @@ in [tools/content_gen/assets/viewmodels/README.md](../../tools/content_gen/asset
   the new clip and fades out over 0.12 s. A cast out of idle has no such
   difference and plays exactly as authored.
 * Only the own player's first-person view has a viewmodel; other players
-  hold nothing (items have no world models yet).
+  hold their item's world focus (section 4.3).
+
+### 4.3 Held foci
+
+Every third-person character, bots and the own player in the free camera
+included, holds the world model of its held item's **focus class** at the
+model's `focus` attachment (`attachment_transform` of the final, aim-bent
+pose). The class is data: `content/defs/held.gdf` (`held <item> { focus
+<class> }`, typed schema `held` at the end of `defschema.gdf`, checked by
+`dev.py validate`), loaded by `cl_held.h`.
+
+| Class | Model | Cast clip | Drawn with |
+|---|---|---|---|
+| wand | `world/w_wand` | `cast_wand` | `player/draw_wand` |
+| staff | `world/w_staff` | `cast` | `player/draw_staff` |
+| bow | `world/w_bow` | `cast_bow` | `player/draw_staff` |
+| lance | `world/w_lance` | `cast` | `player/draw_staff` |
+| dagger | `world/w_dagger` | `melee` | `player/draw_blade` |
+| tome | `world/w_tome` | `cast_tome` | `player/draw_tome` |
+| censer | `world/w_censer` | `cast_stream` | `player/draw_staff` |
+| thrown | nothing | `cast_throw` | - |
+| none | nothing | `cast` | - |
+
+* The focus's crystal (the team mask of the foci atlas) takes the item's
+  spell school colour through the instance's team-colour input
+  (`cl_school_colors.h`, the client's one school palette, also the HUD's).
+* An item missing from `held.gdf` is held by its slot (melee dagger,
+  secondary wand, primary staff, utility thrown, the rest none) and
+  reported once. The Rift Seed, equipment and an empty hand hold nothing;
+  a dead character drops nothing visible.
+* The seven models load with the first character drawn; a missing model is
+  reported once and that class holds nothing.
+* An ItemSwitch event plays the new item's draw sound at the player.
+
+### 4.4 Footsteps by surface
+
+`cl_footsteps.h` plays the Footstep, Jump and Land events from
+`content/defs/surfaces.gdf`'s `footsteps`, `footstep_pitch`,
+`footstep_volume` and `land_sound` by surface id (the events' `id`, 1-based
+file order as `game/shared/surfaces.h`; 0 or unknown sounds like the first
+surface, stone). Walking stays silent (the Footstep event's audible flag).
+A jump carries no surface: it plays a step of the surface of the
+character's last step or landing. A hard landing adds `player/land_hard` to
+the surface's landing; jumps and landings add a quiet cloth rustle
+(`player/cloth1..3`, audible 500 units). Without the file every step is
+stone.
+
+### 4.5 Voice lines and captions
+
+`cl_voice.h` implements `content/defs/voices.gdf`, whose header is the
+specification (the sixteen line ids, triggers, who hears them, pacing). A
+player's voice is her roster character's (section 4.1).
+
+| Line | Trigger in the client |
+|---|---|
+| `round_start` | the Sunder phase goes from freeze time to live: one living player per team (the own player when alive) |
+| `kill`, `kill_streak` | a Kill event of an enemy; the second and later kill of the round is `kill_streak` |
+| `hurt` | DamageTaken that does not kill (the own hurt replaces `player/hurt`; with `cl_voice 0` the old sound plays) |
+| `death` | the victim of a Kill event |
+| `low_health` | the own player under 30 health with no enemy damage for 2 s, once per life (other players' health is not replicated) |
+| `plant`, `seal` | PlantStart / SealStart (the channeller), Planted (a living Warden: "they have planted"), SealStart (a living Covenant player) |
+| `utility`, `big_spell` | a Cast event of a utility; an alternate (`kSpellEvAltFlag`) cast |
+| `ally_down` | the nearest living team-mate within 1200 units of a dead player |
+| `last_alive` | during a live round a team drops to one living player |
+| `spotted` | the radar spots an enemy (`kMbSpottedBy<team>`) while none was spotted: the team-mate nearest to her |
+| `victory`, `defeat` | the Sunder phase becomes `RoundEnd`: one player per team (living if any) |
+| `healed` | not wired: the Sanctuary's heal event comes with the gameplay merge (marked `HEALED` in `voice_event`) |
+
+The round's Mode events (`RoundLive`, `RoundEnd`) name no entity and no
+position, so the server does not send them to the clients (`event_relevant` in `sv_net.cpp`); the
+client therefore takes the round's phases from the Sunder state.
+
+* **Pacing** (`voice_pacing_allow`): every line plays on the speaker's voice
+  channel (one at a time; a new one replaces hers); at most one non-pain
+  line per 2.5 s; `plant`, `seal`, `last_alive` and `death` always play and
+  are not cut by ordinary lines; `hurt` at most every 0.6 s and never over
+  another line; `spotted` at most every 8 s.
+* **Hearing** (`voice_heard`): team lines (round_start, low_health, plant,
+  seal, utility, healed, ally_down, last_alive, spotted, victory, defeat)
+  only for the speaker's team, positional at the speaker (2D at half volume
+  when the client does not see her); the others for everyone within the
+  line's audible radius (sounds.gdf: 1400, hurt and death 1200). Own lines
+  are 2D.
+* **Captions**: "<Character>: <text>" in the speaker's team UI colour over a
+  dark band, centred above the Sunder HUD's bottom rows, at most four
+  stacked (the oldest goes), each for the line's length + 1.5 s (2.5..6 s);
+  hurt and death have none.
+* **Cvars** (archived): `cl_voice` 0/1 (Audio page: Character voices),
+  `snd_voicevolume` 0..1 (Audio page: Voice volume, multiplies the line's
+  volume under `volume` and `snd_sfxvolume`), `cl_captions` 0/1 (Crosshair
+  and HUD page: Captions).
+* **Memory.** The 160 voice files are definitions of `sounds/sounds.gdf`,
+  which the client precaches whole at start-up; every roster character can
+  appear in a 5v5, so no voice set is left out (`audio.sfx`, see
+  [audio.md](audio.md) section 3).
 
 ### 4.3 Channels (arsenal v2)
 
@@ -350,23 +499,36 @@ rules (`COMPETITIVE_LOCKED` and the rest apply).
 | Screen | Rows |
 |---|---|
 | Main | Play Offline, Settings, Controls, Credits, Quit; the version and build id in the corner |
-| Play Offline | Side (`mp_humanteam`: auto, covenant, wardens), Bot difficulty (`bot_difficulty`), Match length (`ui_offline_rounds`: 16 short MR8, 24 full MR12), Archetypes (`ui_offline_archetypes`: On, Off = the Classic rule set; M8), Your archetype (`cl_archetype`: auto, wizard, warlock; disabled with archetypes off), Start |
+| Play Offline | Side (`mp_humanteam`: auto, covenant, wardens), Bot difficulty (`bot_difficulty`), Match length (`ui_offline_rounds`: 16 short MR8, 24 full MR12), Archetypes (`ui_offline_archetypes`: On, Off = the Classic rule set; M8), Your archetype (`cl_archetype`: auto, wizard, warlock; disabled with archetypes off), Map (`ui_map`: the shipped maps that are built, Random) with the map's description under it, Start |
 | Pause (Esc in a game) | Resume, Settings, Controls, Leave match (`mp_bots 0; disconnect`, back to the main menu) |
 | Settings | Video, Audio, Mouse, Keys, Crosshair and HUD |
 | Video | `r_preset` (the preset the cvars match, `preset_matching`, or Custom), window mode and resolution (`vid_mode`, `vid_width`, `vid_height`; the display's modes, `display_mode_sizes`; applied together by Apply, `vid_apply`), `fov_desired`, brightness (`r_gamma`) |
-| Audio | `volume`, `snd_sfxvolume`, `snd_musicvolume` |
+| Audio | `volume`, `snd_sfxvolume`, `snd_musicvolume`, `snd_voicevolume`, `cl_voice` |
 | Mouse | `sensitivity`, invert (the sign of `m_pitch`), raw input (`m_rawinput`) |
 | Keys | 25 actions with their keys; Enter waits for a key (Esc cancels, `` ` `` is the console's), a third key replaces an action's two, Backspace clears |
-| Crosshair and HUD | the `cl_crosshair_*` cvars with a live preview, `cl_hud_scale` |
+| Crosshair and HUD | the `cl_crosshair_*` cvars with a live preview, `cl_hud_scale`, `cl_captions` |
 | Controls | every action and its keys (read-only) |
 | Match end | the winner, the score and per player kills, deaths, assists and MVPs; Back to menu |
 
 **Start** runs `mp_mode sunder; mp_maxrounds N; mp_humanteam X;
-bot_difficulty D; mp_archetypes A; mp_bots 1; map <ui_offline_map>` after one frame that shows
+bot_difficulty D; mp_archetypes A; mp_bots 1; map <map>` after one frame that shows
 "Loading" (`offline_start_commands`). The server fills both teams to
-`mp_team_size` (5) with bots around the human. `ui_offline_map` is data: a
-`default.cfg` line, not archived; since M7 it names the shipped map
-`ashford_keep`.
+`mp_team_size` (5) with bots around the human.
+
+**The map picker** (`cl_maps.h`). `content/defs/maps.gdf` lists the shipped
+maps (`map <name> { title description sky }`, typed schema `map` at the end
+of `defschema.gdf`): `ashford_keep`, `mirewood_abbey`, `velthar_spire`,
+`emberforge`, `frostmere_harbor`. The Map row offers those whose
+`maps/<name>.gbsp` exists in the game data (today `ashford_keep`; the others
+when they are built), then Random, cycled with left / right or a click like
+the other value rows; the row under it shows the map's one-line
+description. The choice is remembered in `ui_map` (archived: a map name or
+`random`; Random draws a built map when Start runs). Without a choice, or
+when the chosen map is not built, the picker shows `ui_offline_map`, which
+stays data: a `default.cfg` line, not archived (it names `ashford_keep`), the
+default and the map of scripts; without `maps.gdf` there is no Map row and
+Start loads `ui_offline_map`. `tools/ci/mem_check.py` measures the maps of
+the same file that are built.
 
 **Esc** is not rebindable: with no menu open it opens the pause menu (a game
 is shown) or the main menu (none is); inside a menu it goes back (to the
@@ -442,8 +604,8 @@ client-side lag-compensation display and sound occlusion tuning are later
 work. The title scene behind the main menu is still the bootstrap texture
 grid. A player cannot choose a character: the roster character follows from
 the slot (section 4.1); a choice would travel in the user info like the
-archetype. Other players' characters hold nothing, and a dropped item is its
-viewmodel lying on its side, arm included: items have no world models. Item
+archetype. A dropped item is still its viewmodel lying on its side, arm
+included (the held foci are drawn in the hand only). Item
 selection by slot key is not predicted (the server confirms it a round trip
 later). The listen server is loopback only (`connect` joins
 dedicated servers over ENet; LAN listen servers come with Phase 2 server

@@ -221,6 +221,13 @@ class RegionTest(unittest.TestCase):
         self.assertFalse(imgcmp.check_region(self.img, {"type": "brighter", "a": [10, 0, 10, 10], "b": [0, 0, 10, 10],
                                                         "min_diff": 1}).ok)
 
+    def test_contrast(self) -> None:
+        # Either way round: a dark subject on a light background and a light one on a dark background.
+        for a, b in (([0, 0, 10, 10], [10, 0, 10, 10]), ([10, 0, 10, 10], [0, 0, 10, 10])):
+            self.assertTrue(imgcmp.check_region(self.img, {"type": "contrast", "a": a, "b": b, "min_diff": 30}).ok)
+        self.assertFalse(imgcmp.check_region(self.img, {"type": "contrast", "a": [0, 0, 10, 10], "b": [0, 0, 10, 10],
+                                                        "min_diff": 1}).ok)
+
     def test_uniformity(self) -> None:
         self.assertTrue(imgcmp.check_region(self.img, {"type": "not_uniform", "rect": [30, 20, 30, 20], "min_std": 20}).ok)
         self.assertFalse(imgcmp.check_region(self.img, {"type": "not_uniform", "rect": [10, 10, 20, 10]}).ok)

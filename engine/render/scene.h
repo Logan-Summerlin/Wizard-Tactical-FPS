@@ -113,17 +113,21 @@ f32 render_scene_particle_density();
 f32 render_scene_decal_lifetime();
 
 // Cvars owned by this family (all ARCHIVE unless noted).
-extern Cvar r_model_lighting;    // -1 preset, 0 per-vertex, 1 per-pixel, 2 per-pixel + specular
-extern Cvar r_shadows;           // -1 preset, 0 blob (Classic/Low), 1 planar (Medium/High)
-extern Cvar r_drawshadows;       // 0 disables character shadows
-extern Cvar r_model_dlights;     // -1 preset; used only when r_dlights_max does not exist
-extern Cvar r_particle_density;  // -1 preset, else 0..1 (cosmetic effects only)
-extern Cvar r_decals;            // 0/1
-extern Cvar r_decal_time;        // -1 preset, else seconds
-extern Cvar r_lod_bias;          // added to every model's LOD bias (positive = coarser sooner)
-extern Cvar r_drawmodels;        // 0 hides models (developer)
-extern Cvar r_draweffects;       // 0 hides sprites, particles, beams, trails, glows (developer)
-extern Cvar viewmodel_fov;       // 68, horizontal FOV of the first-person viewmodel
+extern Cvar r_model_lighting;          // -1 preset, 0 per-vertex, 1 per-pixel, 2 per-pixel + specular
+extern Cvar r_shadows;                 // -1 preset, 0 blob (Classic/Low), 1 planar (Medium/High)
+extern Cvar r_drawshadows;             // 0 disables character shadows
+extern Cvar r_model_dlights;           // -1 preset; used only when r_dlights_max does not exist
+extern Cvar r_particle_density;        // -1 preset, else 0..1 (cosmetic effects only)
+extern Cvar r_decals;                  // 0/1
+extern Cvar r_decal_time;              // -1 preset, else seconds
+extern Cvar r_model_lod_scale;         // 1; multiplies every LOD switch height (no preset row: 1 everywhere)
+extern Cvar r_model_lod_bias;          // 0; LOD steps after the choice (presets: 1/1/0/0, Low never draws LOD 0)
+extern Cvar r_character_light_floor;   // 0.45; least light of MODEL_MIN_LIGHT instances
+extern Cvar r_character_rim;           // 1; rim light strength (x ModelInstance::rim_color)
+extern Cvar r_character_rim_exponent;  // 2; fresnel exponent of the rim light (shrinks beyond 400 units)
+extern Cvar r_drawmodels;              // 0 hides models (developer)
+extern Cvar r_draweffects;             // 0 hides sprites, particles, beams, trails, glows (developer)
+extern Cvar viewmodel_fov;             // 68, horizontal FOV of the first-person viewmodel
 
 // ---------------------------------------------------------------------------
 // Statistics (r_speeds 1 draws them in a small box under the core overlay)

@@ -5,6 +5,7 @@
 #include "engine/render/draw2d.h"
 #include "game/client/cl_local.h"
 #include "game/client/cl_menu.h"
+#include "game/client/cl_team_colors.h"
 
 namespace game {
 
@@ -31,7 +32,7 @@ const char* team_title(u8 team) {
 f32 draw_team(const MatchEndTable& t, u8 team, f32 x, f32 y, f32 w) {
     const grim::FontHandle font = menu_config().ui_font;
     const Rgba8 head = rgba8(200, 200, 200);
-    hud_text(font, x, y, team_title(team), hud_team_color(team), kMenuTextScale);
+    hud_text(font, x, y, team_title(team), team_ui_color(team), kMenuTextScale);
     constexpr const char* kColumns[] = {"K", "D", "A", "MVP"};
     for (u32 c = 0; c < 4; ++c)
         hud_text_right(font, x + w - 120.0f + 40.0f * static_cast<f32>(c), y, kColumns[c], head, kMenuTextScale);
@@ -93,7 +94,7 @@ void match_end_draw(const MatchEndTable& t, f32 x, f32 y, f32 w) {
         grim::str_format(text, sizeof(text), "DRAW");
     } else {
         grim::str_format(text, sizeof(text), "%s WIN THE MATCH", t.winner == kTeamCovenant ? "COVENANT" : "WARDENS");
-        color = hud_team_color(t.winner);
+        color = team_ui_color(t.winner);
     }
     hud_text_center(config.big_font, x + w * 0.5f, y, text, color, 2.0f);
     grim::str_format(text, sizeof(text), "Covenant %u - %u Wardens   (%u rounds)", t.score[kTeamCovenant],

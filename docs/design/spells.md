@@ -428,6 +428,7 @@ prints the rest of this list. `--dry-run` shows what it would change.
 | 6 | `docs/design/ttk-tables.md` (and `economy.md`, `movement-metrics.md`) | generated: `python3 tools/design/update_docs.py` |
 | 7 | `tests/golden/spells/spread_drift.golden` | every item's spread cone and drift: `grim_tests_spells -tc="spread and drift*" --update-goldens` |
 | 8 | `tests/golden/replay/arsenal.*` | the arsenal replay gives and casts every held item: `tools/ci/replay.py --update --reason "..."` |
+| 9 | `content/defs/held.gdf` | what third-person characters hold: `held <item> { focus wand\|staff\|bow\|lance\|dagger\|tome\|censer\|thrown\|none }` picks the world model in the hand and the upper-body cast clip ([client.md](client.md) section 4.3); an item missing there is held by its slot's default and the client warns once |
 
 Then check:
 

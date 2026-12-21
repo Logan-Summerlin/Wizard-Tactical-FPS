@@ -28,7 +28,16 @@ Cvar r_particle_density("r_particle_density", "-1", CVAR_ARCHIVE,
 Cvar r_decals("r_decals", "1", CVAR_ARCHIVE, "Decals (scorch marks): 0 off, 1 on", 0.0f, 1.0f);
 Cvar r_decal_time("r_decal_time", "-1", CVAR_ARCHIVE, "Decal lifetime in seconds (-1 = preset 15/15/30/60)", -1.0f,
                   3600.0f);
-Cvar r_lod_bias("r_lod_bias", "0", CVAR_ARCHIVE, "Model LOD bias (positive = lower detail sooner)", -4.0f, 4.0f);
+Cvar r_model_lod_scale("r_model_lod_scale", "1", CVAR_ARCHIVE,
+                       "Multiplies every model's LOD switch heights (above 1 = coarser LODs sooner)", 0.25f, 4.0f);
+Cvar r_model_lod_bias("r_model_lod_bias", "0", CVAR_ARCHIVE,
+                      "Model LOD steps added after the choice (Low preset: 1, never LOD 0)", 0.0f, 2.0f);
+Cvar r_character_light_floor("r_character_light_floor", "0.45", CVAR_ARCHIVE,
+                             "Least light of characters (MODEL_MIN_LIGHT), a fraction of full light", 0.0f, 1.0f);
+Cvar r_character_rim("r_character_rim", "1", CVAR_ARCHIVE, "Strength of the characters' rim light (0 = off)", 0.0f,
+                     2.0f);
+Cvar r_character_rim_exponent("r_character_rim_exponent", "2", CVAR_ARCHIVE,
+                              "Fresnel exponent of the rim light (higher = thinner edge)", 0.5f, 8.0f);
 Cvar r_drawmodels("r_drawmodels", "1", CVAR_CHEAT, "Draw models (developer)", 0.0f, 1.0f);
 Cvar r_draweffects("r_draweffects", "1", CVAR_CHEAT, "Draw sprites, particles, beams, trails and glows (developer)",
                    0.0f, 1.0f);

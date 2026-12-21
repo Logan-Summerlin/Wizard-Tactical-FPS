@@ -9,6 +9,7 @@
 #include "engine/core/array.h"
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
+#include "engine/core/profile.h"
 #include "engine/core/string_util.h"
 #include "engine/render/buffer.h"
 #include "engine/render/model_internal.h"
@@ -30,6 +31,11 @@ constexpr f32 kTeamAlbedoScale = 255.0f / 196.0f;
 constexpr f32 kSelfIllumScale = 1.25f;
 constexpr f32 kSpecularStrength = 0.6f;
 constexpr f32 kSpecularExponent = 24.0f;
+// Beyond this distance the rim exponent shrinks with 1 / distance (never
+// under kRimMinExponent), so the edge covers about as many pixels far away
+// as near: a rim that reads at 350 units still reads at 900.
+constexpr f32 kRimFullDistance = 400.0f;
+constexpr f32 kRimMinExponent = 1.0f;
 
 struct MeshGpu {
     MeshRange range;
@@ -66,6 +72,7 @@ struct InstanceRec {
     u32 flags;
     Mat4 transform;
     Vec4 team;
+    Vec3 rim;  // rim light colour (0 = none)
     Vec3 light_origin;
     f32 alpha;
     f32 lod_bias;
@@ -357,7 +364,7 @@ void prepare(const RenderFrame& frame) {
             const Vec3 c = r.world_bounds.center();
             const f32 dist = length(c - view.origin);
             const f32 frac = model_screen_fraction(r.world_bounds.size().z, dist, tan_half);
-            r.lod = model_select_lod(e.model, frac, r_lod_bias.f() + r.lod_bias);
+            r.lod = model_select_lod(e.model, frac, r.lod_bias, r_model_lod_scale.f(), r_model_lod_bias.i());
         }
         if (e.lod_count == 0) r.lod = 0;
         else if (r.lod >= e.lod_count) r.lod = e.lod_count - 1;
@@ -378,8 +385,11 @@ void prepare(const RenderFrame& frame) {
             c.vertex_buffer = e.vb.buffer;
             c.index_buffer = e.ib.buffer;
             c.index32 = e.index32;
-            c.meshes = e.ranges.data() + e.lod_first[r.lod];
-            c.mesh_count = e.lod_meshes[r.lod];
+            // One LOD coarser than the drawn one: a projected shadow shows no detail, and LOD 0
+            // of a character carries the outline shell, which would double its cost (D-36).
+            const u32 shadow_lod = r.lod + 1 < e.lod_count ? r.lod + 1 : r.lod;
+            c.meshes = e.ranges.data() + e.lod_first[shadow_lod];
+            c.mesh_count = e.lod_meshes[shadow_lod];
             world_rows(r.transform, c.world);
             c.pos_scale = e.pos_scale;
             c.pos_offset = e.pos_offset;
@@ -426,6 +436,7 @@ void fill_dlights(const InstanceRec& r, Vec3 eye, model_vs_dlights_t* out) {
     out->eye_pos[0] = eye.x;
     out->eye_pos[1] = eye.y;
     out->eye_pos[2] = eye.z;
+    out->eye_pos[3] = model_rim_exponent(r_character_rim_exponent.f(), length(r.world_bounds.center() - eye));
 }
 
 void fill_fs_params(const InstanceRec& r, ModelLighting lighting, model_fs_params_t* fs) {
@@ -444,6 +455,11 @@ void fill_fs_params(const InstanceRec& r, ModelLighting lighting, model_fs_param
         fs->spec[0] = kSpecularStrength;
         fs->spec[1] = kSpecularExponent;
     }
+    const f32 rim = r_character_rim.f();
+    fs->look[0] = r.rim.x * rim;
+    fs->look[1] = r.rim.y * rim;
+    fs->look[2] = r.rim.z * rim;
+    fs->look[3] = (r.flags & MODEL_MIN_LIGHT) ? r_character_light_floor.f() : 0.0f;
 }
 
 void bind_mesh(const ModelEntry& e, const MeshGpu& g, sg_buffer inst_buffer, u32 inst_offset) {
@@ -526,10 +542,15 @@ void apply_viewport(const RenderView& view) {
     }
 }
 
+// CPU time of the opaque model stage per frame (culling, LOD, lighting, dynamic light picking,
+// uniform upload and submission).
+ProfileCounter g_counter_models("render.models");
+
 void stage_models(const RenderFrame& frame, void* user) {
     GRIM_UNUSED(user);
     ModelState& s = ms();
     if (!frame.view || !r_drawmodels.b()) return;
+    GRIM_PROFILE_COUNTER(g_counter_models);
     prepare(frame);
     const RenderView& view = *frame.view;
     apply_viewport(view);
@@ -720,6 +741,7 @@ void stage_props(const RenderFrame& frame, void* user) {
         tmp.alpha = 1.0f;
         tmp.flags = 0;
         tmp.team = Vec4();
+        tmp.rim = Vec3();
         model_fs_params_t fs;
         fill_fs_params(tmp, lighting, &fs);
         sg_apply_uniforms(UB_model_fs_params, sg_range{&fs, sizeof(fs)});
@@ -963,6 +985,7 @@ bool render_add_model(const ModelInstance& inst) {
     r.transform = inst.transform;
     if (inst.flags & MODEL_MIRROR) r.transform = r.transform * Mat4::scale(Vec3(1.0f, -1.0f, 1.0f));
     r.team = inst.team_color;
+    r.rim = is_finite(inst.rim_color) ? max(inst.rim_color, Vec3()) : Vec3();
     r.light_origin = inst.light_origin;
     r.alpha = is_finite(inst.alpha) ? inst.alpha : 1.0f;
     r.lod_bias = is_finite(inst.lod_bias) ? inst.lod_bias : 0.0f;
@@ -987,11 +1010,23 @@ f32 model_screen_fraction(f32 height, f32 distance, f32 tan_half_fovy) {
     return height / (2.0f * distance * t);
 }
 
-u32 model_select_lod(const Model& model, f32 screen_fraction, f32 bias) {
+u32 model_select_lod(const Model& model, f32 screen_fraction, f32 bias, f32 threshold_scale, i32 steps) {
     if (!is_finite(screen_fraction)) screen_fraction = 0.0f;
     if (!is_finite(bias)) bias = 0.0f;
+    if (!(threshold_scale > 0.0f) || !is_finite(threshold_scale)) threshold_scale = 1.0f;
     bias = clamp(bias, -8.0f, 8.0f);
-    return model.select_lod(screen_fraction * std::exp2(-bias));
+    // A threshold multiplied by the scale is the same as the fraction divided by it.
+    const u32 lod = model.select_lod(screen_fraction * std::exp2(-bias) / threshold_scale);
+    const u32 count = model.lod_count();
+    if (count <= 1) return 0;
+    const i32 stepped = static_cast<i32>(lod) + clamp(steps, -static_cast<i32>(count), static_cast<i32>(count));
+    return static_cast<u32>(clamp(stepped, 0, static_cast<i32>(count) - 1));
+}
+
+f32 model_rim_exponent(f32 exponent, f32 distance) {
+    if (!(distance > kRimFullDistance)) return exponent;
+    const f32 scaled = exponent * kRimFullDistance / distance;
+    return max(scaled, min(exponent, kRimMinExponent));
 }
 
 u32 model_pick_dlights(const DynamicLight* lights, u32 count, const Bounds& bounds, u32 max_lights, bool viewmodel,

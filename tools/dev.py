@@ -39,7 +39,9 @@ Tasks:
                  sound, effect, model and texture they name exists) and every map's entities;
                  with the shipped map compiled in <build>/base, the game's map rules on it
                  (docs/design/map-rules.md)
-  benchmark      grim_bench against the committed baseline (bench.py, informational)
+  benchmark      grim_bench against the committed baseline (bench.py, informational), then
+                 the memory check of the 2 GB principle (mem_check.py, a gate: the client's
+                 benchmark with ten players on every shipped map; needs a display)
   profile        linux-profile build (Tracy, frame pointers) + timedemo of the
                  bunny-hop demo and a world benchmark; JSON results in --out
   coverage       linux-coverage build + coverage.py
@@ -120,7 +122,8 @@ PROJECTS = (
             fgd="editor/trenchbroom/spellstrike.fgd", catalogue="docs/design/entity-catalogue.md",
             maps=("content/maps/*.map", "tests/data/maps/*.map", "tests/data/maps/render/*.map"),
             def_schema="content/defs/defschema.gdf",
-            defs=("content/defs/items.gdf", "content/defs/fx.gdf", "content/defs/materials.gdf"), content="content"),
+            defs=("content/defs/items.gdf", "content/defs/fx.gdf", "content/defs/materials.gdf",
+                  "content/defs/held.gdf", "content/defs/voices.gdf", "content/defs/maps.gdf"), content="content"),
     # The engine-only example project (examples/sandbox/README.md).
     Project("sandbox", "examples/sandbox/content/game.gdf", "examples/sandbox/content/defs/entities.gdf",
             fgd="examples/sandbox/editor/sandbox.fgd", maps=("examples/sandbox/content/maps/*.map",)),
@@ -401,6 +404,16 @@ def task_benchmark(r: Runner, a: argparse.Namespace) -> None:
     if base_files:
         cmd += ["--compare", str(base_files[0])]
     r.run(Step("bench", cmd, json_arg=True))
+    # PREALPHA_PLAN §7: memory does not depend on the machine's speed, so this one gates.
+    if not has_display(a):
+        r.run(Step("mem_check", [], skip_reason="no display (use --xvfb or run under xvfb-run)"))
+        return
+    if not configure_and_build(r, preset, a.jobs, ["spellstrike", "grimc", "texc", "modelc", "pakc"]):
+        return
+    if not content(r, preset, a.jobs):
+        return
+    r.run(Step("mem_check", [PY, str(CI / "mem_check.py"), "--build", str(build_dir(preset))], json_arg=True),
+          display=True)
 
 
 def task_profile(r: Runner, a: argparse.Namespace) -> None:
