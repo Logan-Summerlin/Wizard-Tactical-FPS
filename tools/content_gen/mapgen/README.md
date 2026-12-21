@@ -104,7 +104,7 @@ brushes, its detail brushes (one `func_detail`) and its entities;
 world coordinates, `facing` is `+x -x +y -y`, `across` is the axis `x` or
 `y` a doorway spans. Pass the theme's texture names. All heights players
 fight over come from `prefabs.metrics`: cover 40 (crouch) or 96 (standing),
-ledges 40 / 56 / >= 64, skill gaps 176-200 (P22, P32).
+ledges 40 / 56 / >= 64, skill gaps 216-224 (P22, P32).
 
 **Architecture** (`prefabs.arch`)
 
@@ -176,7 +176,7 @@ marker as a 2-unit slab). The texture faces exactly once and unmirrored.
 | `portcullis(center, across, width, height, open_delay=8)` | the one timed gate (P19: 6-12 s); a grate, so it counts as open for sight |
 | `barricade(center, across, width)` | `func_breakable` wood (P29: never the only way in) |
 | `crouch_ledge(floor, facing)` | a 56 ledge whose lip wears `kit_skill` |
-| `skill_gap(edge, facing, gap=184)` | trims both lips of a 176-200 strafe-jump gap |
+| `skill_gap(edge, facing, gap=220)` | trims both lips of a 216-224 strafe-jump gap |
 | `fireball_step(floor, facing, height=128)` | a 96-160 ledge only a fireball jump reaches |
 
 Every skill route wears the **one trim, `kit_skill`** (P23): ochre chevrons on

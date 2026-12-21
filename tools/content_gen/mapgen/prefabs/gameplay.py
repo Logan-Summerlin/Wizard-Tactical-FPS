@@ -214,10 +214,10 @@ def fireball_step(floor: Sequence[float], facing: str, height: float = 128, widt
     return Prefab(world=_ledge(f, 0, depth, width / 2, height, body))
 
 
-def skill_gap(edge: Sequence[float], facing: str, gap: float = 184, width: float = 128, lip: float = 16,
+def skill_gap(edge: Sequence[float], facing: str, gap: float = 220, width: float = 128, lip: float = 16,
               body: str = "stone_block1") -> Prefab:
-    """Trim the two lips of a strafe-jump gap the layout leaves (176-200
-    wide; a plain run clears 160): ``edge`` is the middle of the take-off
+    """Trim the two lips of a strafe-jump gap the layout leaves (216-224
+    wide; a plain running jump clears up to 200): ``edge`` is the middle of the take-off
     edge at the floor height of both platforms, ``facing`` the jump
     direction. Adds a ``lip``-deep trim strip, 2 units proud, on each edge."""
     if not GAP_SKILL[0] <= gap <= GAP_SKILL[1]:

@@ -20,9 +20,11 @@ LEDGE_JUMP = (32, 40)
 LEDGE_CROUCH_JUMP = 56
 #: A fireball-jump step (only a fireball or wind-leap reaches it).
 LEDGE_FIREBALL = (96, 160)
-#: Gaps: a plain run clears 160; skill gaps (strafe-jump) are 176-200.
+#: Gaps: a plain running jump clears 160 with every item and up to 200 with the
+#: Dagger (movement-metrics table J), so a skill gap (a strafe-jump, or a jump
+#: that arrives hopping) is 216-224.
 GAP_RUN = 160
-GAP_SKILL = (176, 200)
+GAP_SKILL = (216, 224)
 
 #: Stairs: the navmesh agent climbs 18 units; steps are 16 high.
 STEP_HEIGHT = 16
