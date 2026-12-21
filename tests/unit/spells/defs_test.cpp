@@ -85,7 +85,12 @@ TEST_CASE("spell defs: content/defs/items.gdf loads every cast block without war
     CHECK(f.cast_sound.audible == doctest::Approx(2400.0f));
     CHECK(f.dlight.enabled);
     CHECK(f.dlight.radius == doctest::Approx(220.0f));
-    CHECK_FALSE(fb->cast[1].defined);  // no Greater Fireball: the MVP has no charged cast (D-35)
+    // The alt is the Cinder Bomb (arsenal-v2 3.2), not a charged Greater Fireball (D-35).
+    REQUIRE(fb->cast[1].defined);
+    CHECK(fb->cast[1].delivery == CastDelivery::Projectile);
+    CHECK(fb->cast[1].charge_time == 0.0f);
+    CHECK(fb->cast[1].gravity == doctest::Approx(0.7f));
+    CHECK(fb->cast[1].splash.radius == doctest::Approx(140.0f));
 
     const ItemSpellDef* st = t->spells.item(static_cast<u32>(t->items.find_id("stormcaller_staff")));
     REQUIRE(st);
@@ -146,15 +151,22 @@ TEST_CASE("spell defs: content/defs/items.gdf loads every cast block without war
     const ItemSpellDef* censer = t->spells.item(static_cast<u32>(t->items.find_id("hellfire_censer")));
     REQUIRE(censer);
     CHECK(censer->resource.type == ResourceType::PerCharge);
-    CHECK(censer->cast[0].delivery == CastDelivery::Cone);
-    CHECK(censer->cast[0].pellets == 8);
+    CHECK(censer->cast[0].delivery == CastDelivery::Stream);
+    CHECK(censer->cast[0].channel);
+    const ItemSpellDef* gale = t->spells.item(static_cast<u32>(t->items.find_id("gale_staff")));
+    REQUIRE(gale);
+    CHECK(gale->cast[0].delivery == CastDelivery::Cone);
+    CHECK(gale->cast[0].pellets == 9);
+    CHECK(gale->cast[0].knockback == doctest::Approx(320.0f));
     // Equipment has no spells.
     CHECK(t->spells.item(static_cast<u32>(t->items.find_id("ward"))) == nullptr);
     delete t;
 }
 
 // Playtest of 2026-12-17 (open-decisions.md D-35): no full auto, no charged casts; every wand but the
-// snipers casts 2 to 5 times as fast as the Void Lance.
+// snipers casts 2 to 5 times as fast as the Void Lance. The channels (the Censer's stream, the
+// Tome's arc) are the one exception to "no full auto" (D-39); alternate spells are slower utility
+// casts and only need to cast once per press.
 TEST_CASE("spell defs: the MVP arsenal is semi-automatic, uncharged and inside the fire rate band") {
     const std::string text = read_file("content/defs/items.gdf");
     Tables* t = new Tables;
@@ -171,12 +183,14 @@ TEST_CASE("spell defs: the MVP arsenal is semi-automatic, uncharged and inside t
         INFO(name);
         const ItemSpellDef* d = t->spells.item(static_cast<u32>(t->items.find_id(name)));
         REQUIRE(d);
-        for (const CastDef& c : d->cast) {
+        for (u32 k = 0; k < 2; ++k) {
+            const CastDef& c = d->cast[k];
             if (!c.defined || c.zoom.count > 0) continue;  // the zoom action is not a cast
-            CHECK_FALSE(c.automatic);
+            CHECK(c.automatic == c.channel);
             CHECK(c.charge_time == 0.0f);
             CHECK(c.draw.time == 0.0f);
             CHECK(c.burst <= 1);
+            if (k == 1 || c.channel) continue;
             const std::string_view item(name);
             if (item == "void_lance" || item == "hunters_longbow") continue;  // the snipers
             CHECK(c.interval >= lance_interval / 5.0f - 0.001f);

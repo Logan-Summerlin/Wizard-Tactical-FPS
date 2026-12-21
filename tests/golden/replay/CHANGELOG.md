@@ -258,3 +258,34 @@ Appended by `tools/ci/replay.py --update --reason`.
 - `sunder_halftime_overtime` now records a warmup side change through the player action stream before the first tick. Demo and checkpoints regenerated together.
 - Final hash changed from `0x25c536685fef4eac` to `0xc204971638ccc768`. The replay suite reproduced the new checkpoints.
 - Commit trailer `Golden-Update: record a warmup team change in the Sunder overtime scenario`. Independent review pending.
+
+## 2026-12-21 00:37 UTC: Arsenal v2 stage A (arsenal-v2.md 2.1-2.7, 2.12): new spell definitions and effect and sound names (config strings) in every scenario; the arsenal scenario gains the stream, beam, chains, Ball Lightning, ricochets, the alternate spells and the Flame Carpet
+
+- recorded by: gcc 13.3.0 (build directory `build/linux-gcc`)
+- `tests/golden/replay/arsenal.checkpoints`: final hash 0x3150a93d538f0346 -> 0xcd8b383d8441633c (changed)
+- `tests/golden/replay/bhop_corridor.checkpoints`: final hash 0x467949cf834293a6 -> 0x251289afe446273a (changed)
+- `tests/golden/replay/bots_plant.checkpoints`: final hash 0x9c0a9cf7b12c542e -> 0xa750f543cf17acfb (changed)
+- `tests/golden/replay/bots_retake.checkpoints`: final hash 0x90e80bd7a4967949 -> 0xe5fc0c3cea756b4b (changed)
+- `tests/golden/replay/bots_save.checkpoints`: final hash 0xc85080c3c217ee9e -> 0xa2e7c904f0b0b19e (changed)
+- `tests/golden/replay/bots_seal.checkpoints`: final hash 0x6b9f7236cf6c9f29 -> 0x58832cfe1b03ba6c (changed)
+- `tests/golden/replay/idle_mover_drift.checkpoints`: final hash 0xd0929c9efe9bf872 -> 0xb20f9f120eeb12ef (changed)
+- `tests/golden/replay/minions.checkpoints`: final hash 0xeac7e66e2a0378e6 -> 0xdfd5cdba94cac8aa (changed)
+- `tests/golden/replay/movers_triggers.checkpoints`: final hash 0x88ad0ca069a7b88b -> 0x81dd5903dbe2fcaa (changed)
+- `tests/golden/replay/player_collisions.checkpoints`: final hash 0x90e99d222920033a -> 0x0b049b18b20e37c8 (changed)
+- `tests/golden/replay/signatures.checkpoints`: final hash 0xee1fdd9694bfffe4 -> 0x922242cd0687c259 (changed)
+- `tests/golden/replay/spells.checkpoints`: final hash 0x648bf539828a7236 -> 0x8f233f2c1e0f80a5 (changed)
+- `tests/golden/replay/sunder_drop_pickup.checkpoints`: final hash 0xe6622b7e3a49834f -> 0xc6372aba1e1318ab (changed)
+- `tests/golden/replay/sunder_halftime_overtime.checkpoints`: final hash 0xc204971638ccc768 -> 0x3cb08f74e12ecc7e (changed)
+- `tests/golden/replay/sunder_plant_eruption.checkpoints`: final hash 0x33fc4b99fec3c6ab -> 0x7f51171e935c3b56 (changed)
+- `tests/golden/replay/sunder_seal.checkpoints`: final hash 0xea4bf258d4eff2c8 -> 0xbae03304818b9b58 (changed)
+- `tests/golden/replay/utility_throws.checkpoints`: final hash 0x4ddfd3069cc48a88 -> 0x9bac757885c53a9d (changed)
+- 2 other golden(s) unchanged (files kept)
+- commit trailer: `Golden-Update: Arsenal v2 stage A (arsenal-v2.md 2.1-2.7, 2.12): new spell definitions and effect and sound names (config strings) in every scenario; the arsenal scenario gains the stream, beam, chains, Ball Lightning, ricochets, the alternate spells and the Flame Carpet`; independent review required (README.md)
+
+## 2026-12-21 00:37 UTC: Arsenal v2 stage A: the item table changed (prism_wand replaces arcane_darts, Chain Lightning Tome move speed 210)
+
+- recorded by: gcc 13.3.0 (build directory `build/linux-gcc`)
+- `tests/golden/replay/content/bhop_ashford_keep.checkpoints`: final hash 0x48c48d5ca74228c8 -> 0x373a7c825a319f3f (changed)
+- `tests/golden/replay/content/bhop_lab_movement.checkpoints`: final hash 0xf5d5bf3f1da47d73 -> 0xad42de1847e5269e (changed)
+- 17 other golden(s) unchanged (files kept)
+- commit trailer: `Golden-Update: Arsenal v2 stage A: the item table changed (prism_wand replaces arcane_darts, Chain Lightning Tome move speed 210)`; independent review required (README.md)

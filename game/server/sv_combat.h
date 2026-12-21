@@ -9,8 +9,9 @@
 //
 // The combat functions turn the shots of spell_step() into world changes:
 //   * combat_execute_cast: emits the cast's events, then per shot
-//       Hitscan / Cone pellets / Melee -> combat_hitscan (lag compensated)
-//       Projectile                      -> combat_spawn_projectile
+//       Hitscan / Beam / Cone pellets / Melee -> hitscan, chain jumps (lag compensated)
+//       Stream                                -> every character in the cone (lag compensated)
+//       Projectile                            -> a projectile entity (ricochet, aura, field)
 //   * combat_run_projectiles (GameSystem::on_tick_end): moves every
 //     projectile one tick along its trajectory, impacts -> direct damage,
 //     on_hit statuses, splash (GameWorld::apply_radius_damage: falloff, line
@@ -90,6 +91,10 @@ struct BurnState {
     f32 ward_pen = 0.0f;
 };
 
+// ProjectileComponent::user[] words of a spell projectile: [0] the shot index, [1] the cast time,
+// then the ricochets so far and the tick of the next aura pulse (arsenal-v2 2.5, 2.6).
+inline constexpr u32 kProjectileBounces = 2;
+inline constexpr u32 kProjectileNextAura = 3;
 // ProjectileComponent::flags bit of a thrown item (bit 0 is the cast index). Its user[] words:
 // [0] the tick it goes off, [1] bounces, [2] 1 while at rest.
 inline constexpr u32 kProjectileThrown = 1u << 4;
@@ -157,6 +162,10 @@ void combat_run_thrown(SpellWorld& sw, u32 index);
 // thrown entity (kNullEntity for none).
 void combat_go_off(SpellWorld& sw, EntityHandle owner, EntityHandle inflictor, const ItemSpellDef& def, Vec3 at,
                    Vec3 normal);
+// The field of cast `cd` (its `field` block) appears at `burst`, the point it burst at (a pool drops to the
+// floor under it; a field that one already there extinguishes fizzles): thrown items, and
+// projectiles that carry a field (the Flame Carpet, arsenal-v2 2.7).
+void combat_spawn_field(SpellWorld& sw, EntityHandle owner, const ItemSpellDef& def, const CastDef& cd, Vec3 burst);
 // Fields for the current tick: fire damage and statuses, parted fog, expiry.
 void combat_run_fields(SpellWorld& sw);
 // Whether something a spell made hides `b` from `a`: an Arcane Barrier on the segment, or fog (a

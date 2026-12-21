@@ -213,13 +213,19 @@ TEST_CASE("cast step: semi-automatic fireball, interval and sub-tick press time"
 
 TEST_CASE("cast step: no shipped item has an alt cast that bursts or charges up (D-35)") {
     Fixture f;
-    for (const char* name : {"hex_wand", "fireball_staff"}) {
-        f.hold(name);
+    // The Hex Wand has no alt; the Fireball Staff's Cinder Bomb casts once per press, on the press.
+    const struct {
+        const char* name;
+        u32 casts;
+    } cases[] = {{"hex_wand", 0}, {"fireball_staff", 1}};
+    for (const auto& item : cases) {
+        INFO(item.name);
+        f.hold(item.name);
         f.step(0);
         u32 casts = 0;
         for (int t = 0; t < 100; ++t) casts += f.step(kButtonAlt).casts;
-        casts += f.step(0).casts;
-        CHECK(casts == 0);
+        CHECK((f.step(0).events & kStepChargeCancel) == 0);
+        CHECK(casts == item.casts);
     }
 }
 

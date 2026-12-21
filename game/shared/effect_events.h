@@ -30,6 +30,13 @@
 // | Electrify   | attacker| -          | water point     | -               | -           | item + 1 | characters hit        | radius          | damage       |
 // | Melee       | caster  | hit entity | eye             | aim direction   | -           | item + 1 | hit (0/1) | backstab<<1 | range       | damage       |
 // | Signature   | player  | spawned    | where           | aim direction   | sig. + 1    | -        | SignatureEventResult  | heal amount     | -            |
+// | ChannelStart| caster  | -          | eye             | aim direction   | cast fx     | item + 1 | -                     | -               | -            |
+// | ChannelStop | caster  | -          | caster origin   | -               | -           | item + 1 | -                     | -               | -            |
+//
+// A channel (arsenal-v2 2.1: the Hellfire Stream, Arc Lightning) sends one ChannelStart and one
+// ChannelStop and no Cast event per tick; its hits send Impact events, a beam's chain arcs and an
+// aura's arcs Tracer events. While it lasts the caster has kEfSpellChanneling: clients draw the
+// cast's channel_fx from the focus along the view and play its loop_sound.
 //
 // A Status event of a Hex Mark (MVP M8) carries no item (id2 0) and the point the bolt was
 // cast from in `normal` (the victim's tether).
@@ -38,7 +45,8 @@
 // Tracer flags: 1 = hit a character, 2 = hit the world, 4 = penetrated a wall.
 //
 // Entity telegraphs: EntityCore/EntityState::effect_bits bits 12-15 are owned
-// by the spell system (kEfSpellCharging: Greater Fireball glow, kEfSpellRecharging).
+// by the spell system (kEfSpellCharging: Greater Fireball glow, kEfSpellRecharging, on characters
+// kEfSpellChanneling, on area fields kEfFieldParted and kEfFieldFog).
 #pragma once
 
 #include "engine/core/math.h"
@@ -62,6 +70,8 @@ enum SpellEventKind : u8 {
     kSpellEvElectrify,
     kSpellEvMelee,
     kSpellEvSignature,  // archetypes (MVP M8): a signature cast, refused, refunded; an archetype pick refused; a heal
+    kSpellEvChannelStart,
+    kSpellEvChannelStop,
     kSpellEvCount,
 };
 inline constexpr u8 kSpellEvKindMask = 0x3F;
@@ -88,6 +98,8 @@ enum SpellEffectBits : u16 {
     kEfSpellRecharging = 1u << 13,  // recharge animation
     kEfFieldParted = 1u << 14,      // an area field (fog) is parted (Thunder Rune): draw it thinned, it blocks no sight
     kEfFieldFog = 1u << 15,         // an area field that blocks sight: a camera inside it sees only fog
+    // Characters (the bit is kEfFieldParted's on area fields): a channel is running (arsenal-v2 2.1).
+    kEfSpellChanneling = 1u << 14,
 };
 
 // (r << 16) | (g << 8) | b, channels clamped to [0, 1].

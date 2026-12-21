@@ -17,6 +17,11 @@
 //             item that refills one charge at a time repeats it per charge
 //   inspect   the inspect key, from idle only
 //
+// A channel (a held stream or beam, arsenal-v2 2.1) plays one cast clip at its start and holds it
+// at kViewmodelChannelHoldShare of its length while the channel lasts (ViewmodelFrame::channeling),
+// so the hand stays raised instead of starting the clip at every tick; it runs on to idle when the
+// channel ends.
+//
 // Every clip except idle ends on idle's first frame (the content tools check
 // it), so the change to idle at the end of a clip needs no blending. A clip
 // that ends while the item is empty and about to recharge keeps its last
@@ -49,6 +54,8 @@ using grim::u8;
 enum class ViewmodelClip : u8 { Idle = 0, Draw, Cast, CastAlt, Recharge, Inspect, Count };
 inline constexpr u32 kViewmodelClipCount = static_cast<u32>(ViewmodelClip::Count);
 
+// Share of the cast clip at which a channel holds it.
+inline constexpr f32 kViewmodelChannelHoldShare = 0.35f;
 // Seconds over which the pose of an interrupted clip fades out.
 inline constexpr f32 kViewmodelFadeSeconds = 0.12f;
 // Longest time a finished clip keeps its last frame while a recharge is due.
@@ -88,6 +95,7 @@ struct ViewmodelFrame {
     f32 recharge_seconds = 0.0f;  // until the held item's running recharge completes (0: none)
     bool recharge_due = false;    // the held item is empty and has a reserve: its recharge starts soon
     bool inspect = false;         // the inspect key went down this frame
+    bool channeling = false;      // a channel of the held item is running: hold the cast pose
 };
 
 // One frame: moves the clip on, goes back to idle when it has ended (after the hold while a

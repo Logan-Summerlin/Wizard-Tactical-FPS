@@ -25,9 +25,10 @@ Trajectory projectile_trajectory(Vec3 origin, Vec3 dir, f32 speed, f32 gravity, 
 }
 
 SpellHit projectile_sweep(const SpellTraceWorld& world, const Trajectory& traj, u32 tick, Vec3 from, f32 radius,
-                          u32 owner_entity, Vec3* to) {
+                          u32 owner_entity, Vec3* to, bool characters) {
     const Vec3 end = trajectory_position(traj, tick + 1);
     if (to) *to = end;
+    if (!characters) return spell_trace_brushes(world, from, end, radius, kSpellTraceMask);
     return spell_trace(world, from, end, radius, kSpellTraceMask, owner_entity);
 }
 

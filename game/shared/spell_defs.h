@@ -4,7 +4,7 @@
 // One SpellTable describes every item of an ItemTable: its resource
 // (charges / reserve / recharge, per-charge refill, heat, round charge) and
 // up to two casts (primary_cast, alt_cast). A cast names an effect primitive
-// (`delivery`: hitscan, projectile, melee, cone, beam, thrown, action) and its
+// (`delivery`: hitscan, projectile, melee, cone, beam, stream, thrown, action) and its
 // parameters; cosmetic outputs (fx, sounds, decals, dynamic lights, tracers)
 // are names that the server registers as config strings at map load.
 //
@@ -64,16 +64,17 @@ enum class CastDelivery : u8 {
     Hitscan,     // ray: spread, drift, falloff, penetration, hit groups (Stormcaller, wands, Void Lance)
     Projectile,  // trajectory + radius, on impact: direct damage and splash (Fireball, darts, arrows)
     Melee,       // short ray, no spread, backstab (Dagger, Arming Sword)
-    Cone,        // N hitscan pellets inside a cone (Hellfire Censer, Gale Staff)
-    Beam,        // continuous beam with ticks and heat (parsed; Phase 2)
+    Cone,        // N hitscan pellets inside a cone (Gale Staff)
+    Beam,        // a channelled ray: no spread, no penetration, hit groups (Chain Lightning Tome; arsenal-v2 2.3)
     Thrown,      // thrown rune/scroll: bounces, a fuse, then a field, a flash or a blast (MVP M6)
     Action,      // non-cast alt action such as zoom (parsed; not a cast)
+    Stream,      // a flame jet: every character in a cone, once per tick (Hellfire Censer; arsenal-v2 2.2)
 };
 const char* cast_delivery_name(CastDelivery delivery);
 // Deliveries the cast step executes.
 inline bool cast_delivery_executable(CastDelivery d) {
     return d == CastDelivery::Hitscan || d == CastDelivery::Projectile || d == CastDelivery::Melee ||
-           d == CastDelivery::Cone || d == CastDelivery::Thrown;
+           d == CastDelivery::Cone || d == CastDelivery::Thrown || d == CastDelivery::Beam || d == CastDelivery::Stream;
 }
 
 // Movement states of the spread table (PROJECT_PLAN 7.6).
@@ -250,13 +251,34 @@ struct ThrownDef {
     SummonDef summon;
 };
 
+// Chain (arsenal-v2 2.4): a hitscan or beam hit on a character jumps up to `count` times to the
+// nearest other enemy within `radius` of the last target (clear line); each jump deals the previous
+// damage x damage_mult, no hit group.
+struct ChainDef {
+    u8 count = 0;  // 0 = no chain
+    f32 radius = 0.0f;
+    f32 damage_mult = 0.5f;
+};
+
+// Aura (arsenal-v2 2.5): a projectile that hurts every enemy within `radius` of it every
+// `interval` seconds while it flies (area damage, line of sight, never the caster's team).
+struct AuraDef {
+    bool enabled = false;
+    f32 radius = 0.0f;
+    f32 damage = 0.0f;
+    f32 interval = 0.25f;
+};
+
 struct CastDef {
     bool defined = false;
     CastDelivery delivery = CastDelivery::None;
-    bool automatic = false;    // holds to repeat (else one cast per press)
-    bool telegraph = false;    // charge-up visible to enemies
-    bool hit_groups = false;   // damage uses the hit group multiplier (headshot_mult given)
-    bool later_phase = false;  // uses a gameplay key of a later phase (kLaterCastKeys): not executed
+    bool automatic = false;     // holds to repeat (else one cast per press)
+    bool telegraph = false;     // charge-up visible to enemies
+    bool hit_groups = false;    // damage uses the hit group multiplier (headshot_mult given)
+    bool later_phase = false;   // uses a gameplay key of a later phase (kLaterCastKeys): not executed
+    bool channel = false;       // held: one tick per interval while the trigger stays down (arsenal-v2 2.1)
+    bool pass_through = false;  // projectiles: characters do not stop it, the world does (Ball Lightning)
+    u8 bounces = 0;             // projectiles: reflections off the world before it impacts (ricochet)
     u8 charges_used = 1;
     u8 burst = 1;        // casts per trigger pull (each spends charges_used)
     u8 penetration = 0;  // wall penetration power (PROJECT_PLAN 9.9)
@@ -276,9 +298,12 @@ struct CastDef {
     f32 ward_pen = 0.0f;       // fraction of damage that passes a ward
     f32 falloff_base = 1.0f;   // damage x base^(distance / falloff_range)
     f32 falloff_range = 500.0f;
-    f32 range = 8192.0f;    // hitscan / melee / cone reach
-    f32 knockback = 0.0f;   // direct hit impulse (u/s)
-    f32 cone_angle = 0.0f;  // cone half-angle (degrees)
+    f32 range = 8192.0f;     // hitscan / melee / cone reach
+    f32 knockback = 0.0f;    // direct hit impulse (u/s)
+    f32 cone_angle = 0.0f;   // cone half-angle (degrees); a stream's cone too
+    f32 bounce_mult = 1.0f;  // damage x this per ricochet
+    ChainDef chain;
+    AuraDef aura;
     // Accuracy.
     SpreadTable spread;
     bool has_spread_zoomed = false;
@@ -297,7 +322,8 @@ struct CastDef {
     f32 lifetime = 5.0f;  // seconds before it fizzles
     SplashDef splash;     // also the thrown `explosion` block
     ElectrifyDef electrify;
-    ThrownDef thrown;  // delivery Thrown (speed = throw_speed, gravity 1, lifetime: the fuse limit)
+    ThrownDef thrown;  // delivery Thrown (speed = throw_speed, gravity 1, lifetime: the fuse limit); its field
+                       // also on projectiles (a field where it lands: the Flame Carpet)
     OnHitEffect on_hit[kMaxOnHitEffects];
     // Cosmetics (client only; ids resolved by register_ids / lookup_ids).
     FxRef cast_fx;
@@ -310,6 +336,7 @@ struct CastDef {
     ProjectileFxDef projectile_fx;
     DlightDef dlight;
     TracerDef tracer;
+    FxRef channel_fx;  // drawn from the focus along the view while a channel lasts
     u32 gdf_line = 0;
 };
 
@@ -417,6 +444,12 @@ private:
     bool parse_cast_number_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
     bool parse_cast_impact_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
     bool parse_cast_thrown_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
+    bool parse_cast_arsenal_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c,
+                                CastKeysSeen& seen);
+    void parse_chain(const grim::GdfNode& k, const char* source, const char* what, ChainDef& chain);
+    void parse_aura(const grim::GdfNode& k, const char* source, const char* what, AuraDef& aura);
+    // Settles the arsenal v2 keys once the block is read: what each needs of the delivery.
+    void check_cast_arsenal(const grim::GdfNode& node, const char* source, const char* what, CastDef& c);
     void parse_field(const grim::GdfNode& k, const char* source, const char* what, FieldDef& f);
     void parse_blind(const grim::GdfNode& k, const char* source, const char* what, BlindDef& b);
     void parse_on_hit(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
@@ -446,6 +479,13 @@ f32 spell_flash_duration(const BlindDef& b, f32 distance, f32 dot);
 // Damage of one hitscan/melee/cone hit before hit-group multipliers: damage x falloff x penetration scale.
 inline f32 spell_hit_damage(const CastDef& c, f32 distance, f32 penetration_scale) {
     return c.damage * spell_falloff(c.falloff_base, distance, c.falloff_range) * penetration_scale;
+}
+
+// Damage of one stream tick at `distance` from the eye: linear from `damage` at the eye to
+// damage x falloff at the range (arsenal-v2 2.2).
+inline f32 spell_stream_damage(const CastDef& c, f32 distance) {
+    const f32 t = c.range > 0.0f ? grim::clamp(distance / c.range, 0.0f, 1.0f) : 0.0f;
+    return c.damage * (1.0f - (1.0f - c.falloff_base) * t);
 }
 
 }  // namespace game

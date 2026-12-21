@@ -173,14 +173,31 @@ described in [tools/content_gen/README.md](../../tools/content_gen/README.md)):
   dummy is drawn the same way from its entity number. The choice is not the
   player's yet (section 10).
 * **The look changes nothing else.** Every roster model starts with the
-  blockout's 20 joints at the blockout's positions and has its seven clips,
-  hit boxes, attachments and events (`validate.py` compares each `.gqc` with
+  blockout's 20 joints at the blockout's positions and has its clips, hit
+  boxes, attachments and events (`validate.py` compares each `.gqc` with
   `blockout.gqc`), so the server still traces the one hit box table of
   `sv_hitbox_model`. A character's own joints (hair, hat tips, sleeves,
   charms) come after those 20 and only swing.
+* **Clips.** The blockout, the faction mages and the roster share 30 clips
+  (tools/content_gen/assets/clips.py; the list, lengths, loops and events are
+  in [tools/content_gen/README.md](../../tools/content_gen/README.md)): the
+  first seven (`idle`, `walk`, `run`, `crouch_idle`, `cast`, `death`, `jump`),
+  directional locomotion (`walk_back`, `run_back`, `strafe_left`,
+  `strafe_right`, `crouch_walk`), `idle_alt`, `fall`, `land`, upper-body
+  actions per focus class (`cast_wand`, `cast_stream`, `cast_tome`,
+  `cast_bow`, `cast_throw`, `melee`, `recharge`, `flinch`: legs in the idle
+  stance, to be layered from `spine` up), `plant`, `seal`, `death_front`,
+  `death_left`, `death_right`, `victory` and `defeat`.
+* **Held foci.** `models/world/w_<class>` (wand, staff, censer, tome, bow,
+  lance, dagger) are rigid and drawn at the `focus` attachment with its
+  transform; their crystal takes the spell school's colour through the team
+  colour input.
 * **Team first.** The model's team mask takes the team colour
   (MVP_PLAN 4.6); the roster's kit requires it on at least 16% of each
-  character's surface.
+  character's surface, and the team schemes (PREALPHA_PLAN 5) a light Warden
+  and a dark Covenant outfit. A roster model has at most 6,500 triangles at
+  LOD 0 without its outline shell, 2,500 at LOD 1, 950 at LOD 2 and 48
+  joints.
 * **Loading and fallbacks.** The first character drawn loads the ten roster
   models and the three older ones (`characters/covenant`,
   `characters/warden`, `characters/blockout`) at once, so a player who comes
@@ -197,9 +214,9 @@ in [tools/content_gen/assets/viewmodels/README.md](../../tools/content_gen/asset
 |---|---|---|
 | `idle` | nothing else plays | loops |
 | `draw` | another item's model is held, or a new life begins | 0.5 s, the deploy time |
-| `cast` | a `Cast` spell event of the own player | a new cast starts it again |
+| `cast` | a `Cast` or `ChannelStart` spell event of the own player | a new cast starts it again; while a channel runs it holds at 35% of its length (below) |
 | `cast_alt` | a `Cast` event with `kSpellEvAltFlag` | a model without it plays `cast` |
-| `recharge` | a `RechargeStart` event, or the item is seen recharging while idle | played at the speed that makes it end with the recharge (the event's tick count, or `recharge_end_tick`), between a quarter and four times its authored speed; started again while the item goes on recharging, so the Hellfire Censer and the Gale Staff repeat it once per charge. From idle it starts only when at least 40% of its length is left |
+| `recharge` | a `RechargeStart` event, or the item is seen recharging while idle | played at the speed that makes it end with the recharge (the event's tick count, or `recharge_end_tick`), between a quarter and four times its authored speed; started again while the item goes on recharging, so the Gale Staff repeats it once per charge. Fuel (an item with a channel) refills without it. From idle it starts only when at least 40% of its length is left |
 | `inspect` | the inspect key (`+inspect`, `F` in `default.cfg`) goes down while idle | any event above interrupts it |
 
 * A clip other than `idle` ends on `idle`'s first frame, so the change back
@@ -213,6 +230,31 @@ in [tools/content_gen/assets/viewmodels/README.md](../../tools/content_gen/asset
   difference and plays exactly as authored.
 * Only the own player's first-person view has a viewmodel; other players
   hold nothing (items have no world models yet).
+
+### 4.3 Channels (arsenal v2)
+
+A channelled spell (the Hellfire Stream, Arc Lightning; [spells.md](spells.md)
+5.4) sends one `ChannelStart` and one `ChannelStop`, no event per tick. The
+client draws it from state, not events:
+
+* **Own player:** `spell_channel_cast()` on the replicated (predicted) spell
+  state says whether a channel runs. Its effect starts at the viewmodel's
+  `focus_tip` attachment mapped into the main view
+  (`model_viewmodel_to_world`; a point in front of the eye when the model
+  has none) and follows the view.
+* **Other characters:** `kEfSpellChanneling` in the entity state, the held
+  item from `held_item`; the effect starts in front of the eye along the
+  replicated view angles.
+* The effect is the cast's `channel_fx`, a persistent effect moved every
+  frame (`fx_set_motion`, and `fx_set_endpoints` for a beam). A beam's end
+  is the first solid point along the caster's view, traced with the
+  client's own collision world (full range in a demo). The cast's
+  `loop_sound` loops at the focus while it lasts. The stream's effect
+  (`censer_stream`) is thin, translucent tongues of flame so a player is
+  still seen through it (PREALPHA_PLAN §6).
+* The viewmodel plays `cast` once at the `ChannelStart` and holds it at
+  `kViewmodelChannelHoldShare` (35%) of its length until the channel ends,
+  then lets it run on to idle.
 
 ## 5. HUD v0 (`cl_drawhud 0` hides it)
 

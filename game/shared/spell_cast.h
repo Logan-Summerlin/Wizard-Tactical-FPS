@@ -118,8 +118,9 @@ enum SpellStepEvent : u32 {
     kStepChargeStart = 1u << 5,
     kStepChargeCancel = 1u << 6,
     kStepSwitched = 1u << 7,
-    kStepCharging = 1u << 8,    // a charge-up is in progress after the step
-    kStepRecharging = 1u << 9,  // a recharge is in progress after the step
+    kStepCharging = 1u << 8,     // a charge-up is in progress after the step
+    kStepRecharging = 1u << 9,   // a recharge is in progress after the step
+    kStepChanneling = 1u << 10,  // a channel is running after the step (SpellStepResult::channel_cast)
 };
 
 struct SpellStepResult {
@@ -131,6 +132,7 @@ struct SpellStepResult {
     bool held_valid = false;
     u8 inventory_index = 0;
     u8 cast = 0;             // cast index of the last cast
+    u8 channel_cast = 0;     // kStepChanneling: the cast index of the channel
     u16 charges = 0;         // held item's charges after the step
     u32 recharge_ticks = 0;  // kStepRechargeStart: duration
     u32 charge_ticks = 0;    // kStepChargeStart: required hold
@@ -176,5 +178,14 @@ inline u32 spell_predict_id(u32 command_number, u32 slot) { return (command_numb
 inline Vec3 spell_eye(const PmoveState& pm) { return pmove_eye_position(pm); }
 // Seconds -> sub-ticks (rounded).
 u32 spell_seconds_to_subticks(f32 seconds);
+
+// Channels (arsenal-v2 2.1). A channel of cast k runs while its trigger is held (the trigger
+// state of the last command, PlayerSpellState::flags), its last cast was k and its next tick is
+// not overdue at sub-tick `now` (a tick that could not be cast, for want of fuel, ends it). The
+// first tick of a channel needs a new press. Returns the channelling cast (0 or 1), or -1.
+i32 spell_channel_cast(const ItemSpellDef& def, const PlayerSpellState& st, u32 now);
+// Whether an item has a channelled cast: its per-charge resource is fuel, which refills by itself
+// once the item is not casting.
+bool spell_item_has_channel(const ItemSpellDef& def);
 
 }  // namespace game
