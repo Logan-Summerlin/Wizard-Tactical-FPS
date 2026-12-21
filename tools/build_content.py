@@ -44,6 +44,13 @@ EXE = ".exe" if os.name == "nt" else ""
 # Cube face suffixes in the order texc --cubemap expects:
 # +X (engine forward), -X, +Y (engine left), -Y, +Z (up), -Z (down).
 SKY_FACES = ["ft", "bk", "lf", "rt", "up", "dn"]
+# Sky cube maps are stored full colour: the renderer decodes every sky to
+# RGBA8 and builds its own mip chain (engine/render/sky.cpp), so the default
+# palette + BC1 only cost quality (blocky, blotchy gradients) and the stored
+# mips are never read. sky_dusk keeps the old build: the render goldens were
+# made with it.
+SKY_TEXC_OPTIONS = ["--format", "rgba8", "--palette", "0", "--no-mips"]
+SKY_LEGACY_BUILD = {"sky_dusk"}
 
 
 class Builder:
@@ -149,7 +156,8 @@ class Builder:
                 if not self.stale(out, faces, texc):
                     self.skipped += 1
                     continue
-                jobs.append((f"textures/sky/{name}", [texc, "--cubemap", *faces, "-o", out], out))
+                options = [] if name in SKY_LEGACY_BUILD else SKY_TEXC_OPTIONS
+                jobs.append((f"textures/sky/{name}", [texc, "--cubemap", *faces, "-o", out, *options], out))
         self.parallel(jobs)
 
     def sprites(self) -> None:
