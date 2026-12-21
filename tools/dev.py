@@ -28,8 +28,9 @@ Tasks:
                  display: run under xvfb-run, or --xvfb)
   test-replay    replay goldens (ctest unit_replay + the content demos, replay.py)
   test-fuzz      linux-fuzz build + fuzz.py for --seconds per target (+ replay)
-  test-bots      build + content + bot_matches.py: 20 headless MR12 matches of ten Sunder
-                 bots on ashford_keep (archetypes on) with the failure, side balance,
+  test-bots      build + content + bot_matches.py: 8 headless MR12 matches of ten Sunder
+                 bots on each shipped map (content/defs/maps.gdf; archetypes on) with the
+                 failure, side balance (per map),
                  utility (M6) and signature (M8) checks and two demos re-simulated, and
                  10 Hard-vs-Easy matches on the gray box ashford_gb for the skill check
                  (MVP_PLAN 5.5; docs/design/bots.md 8: ashford_keep's skill gap is open)
@@ -374,8 +375,9 @@ def task_test_bots(r: Runner, a: argparse.Namespace) -> None:
         return
     common = [PY, str(CI / "bot_matches.py"), "--build", str(b), "--base", str(b / "base"), "--check-balance",
               "-j", str(a.jobs)]
-    r.run(Step("bot_matches", common + ["--map", "ashford_keep", "--matches", "20", "--demos", "2"], json_arg=True,
-               timeout=3600))
+    # The shipped maps of content/defs/maps.gdf, 8 matches each (40 in all), the first two recorded.
+    r.run(Step("bot_matches", common + ["--map", "shipped", "--matches", "8", "--demos", "2"], json_arg=True,
+               timeout=5400))
     # The skill check on the gray box (the MVP layout, no timed gate): there Hard bots beat
     # Easy bots in about 65% of the rounds, short of the 80% bar (docs/design/bots.md 8, open).
     r.run(Step("bot_matches_skill", common + ["--map", "ashford_gb", "--matches", "0", "--skill-matches", "10"],

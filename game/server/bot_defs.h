@@ -23,7 +23,7 @@ namespace game {
 enum class BotDifficulty : u8 { Easy = 0, Normal, Hard, Count };
 const char* bot_difficulty_name(BotDifficulty d);
 
-inline constexpr u32 kMaxBotListItems = 8;
+inline constexpr u32 kMaxBotListItems = 12;
 inline constexpr u32 kMaxBotNames = 32;
 
 // Item ids of one preference list (ItemTable ids).

@@ -31,6 +31,8 @@ public:
     BotOutput think(const GameWorld& world, u32 slot);
 
     const BotAnnotations& annotations() const { return ann_; }
+    // Seconds a Warden runs from one site to the other (the navmesh path at 250 u/s; 0 without two sites).
+    f32 rotate_seconds() const { return rotate_seconds_; }
     const TeamPlan& plan(u8 team) const { return plans_[team < kTeamCount ? team : 0]; }
     const TeamKnowledge& knowledge(u8 team) const { return know_[team < kTeamCount ? team : 0]; }
     const BotSight& sight(u32 slot) const { return sight_[slot < kMaxPlayers ? slot : 0]; }
@@ -48,9 +50,12 @@ private:
     void report_sound(const GameWorld& w, u32 slot, u32 src, f32 d);
     void update_rotation(const GameWorld& w);
     void update_sealer(const GameWorld& w);
+    void update_retake(const GameWorld& w);
+    void record_round(const GameWorld& w);
     void monitor(const GameWorld& w);
 
     BotAnnotations ann_;
+    f32 rotate_seconds_ = 0.0f;
     const BotDefs* defs_ = nullptr;
     TeamPlan plans_[kTeamCount];
     TeamKnowledge know_[kTeamCount];
@@ -59,6 +64,8 @@ private:
     SunderBot bots_[kMaxPlayers];
     bool active_[kMaxPlayers] = {};
     u16 planned_round_ = 0xFFFF;
+    u32 site_lost_[2] = {};  // rounds the Covenant won with the Rift planted on A / B this match
+    u16 recorded_round_ = 0xFFFF;
     BotPlay last_play_;  // the Covenant's play of the round before (not played twice in a row)
     bool have_last_play_ = false;
     // Headless-match checks (bots.md 8): motion, economy, round winners.
@@ -68,6 +75,17 @@ private:
     u16 reported_round_end_ = 0xFFFF;
     bool gold_reported_[kMaxPlayers] = {};
 };
+
+// How strongly the Wardens' rotation reacts on a map whose sites lie `rotate_seconds` apart
+// (bots.md 4): 1 up to the MVP map's 12.5 s, growing to 1.8 on the largest maps. Exposed for tests.
+f32 bot_rotation_scale(f32 rotate_seconds);
+// The number of enemies the Wardens must know of near a site (seen, or heard) before they rotate
+// there, on a map of `scale` (bot_rotation_scale). Exposed for tests.
+u32 bot_rotation_need(f32 scale, bool seen);
+// The site the Wardens stack three on this round ('A' / 'B'), 0 for the 2-1-2: the site where the
+// Covenant has won kStackLead more planted rounds than at the other this match (bots.md 4).
+// Exposed for tests.
+char bot_stack_site(u32 lost_a, u32 lost_b);
 
 // Whether `viewer` sees `target` now (bots.md 3): field of view, distance,
 // blindness, a clear line to the head, chest or feet. Exposed for tests.

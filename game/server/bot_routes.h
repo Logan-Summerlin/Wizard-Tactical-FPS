@@ -28,5 +28,9 @@ void bot_derive_routes(const GameWorld& w, Vec3 spawn, BotSite* site);
 // walk to first: of the walks through one navmesh polygon centre near `from` that stay clear of
 // the blocker, the shortest. False when there is none (the blocker stands in the only way).
 bool bot_find_detour(const grim::NavMesh& nav, Vec3 from, Vec3 goal, Vec3 blocker, Vec3* via);
+// As bot_find_detour, around something `clear` units wide (a wall across a corridor); `length`
+// receives the walk's length.
+bool bot_find_detour_clear(const grim::NavMesh& nav, Vec3 from, Vec3 goal, Vec3 blocker, f32 clear, Vec3* via,
+                           f32* length);
 
 }  // namespace game

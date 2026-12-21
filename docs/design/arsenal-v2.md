@@ -262,6 +262,36 @@ two team-mates near them are hurt and no enemy is in sight, the Snare Glyph
 at a site entrance they hold or at the planted Rift, and raise the Bulwark
 before planting in the open.
 
+**As built (stage C, 2026-12-21;** [bots.md §10](bots.md#10-the-arsenal-v2-and-the-larger-maps-pre-alpha)**).**
+The rules read each cast's definition, never an item's name
+(`game/server/bot_arsenal.{h,cpp}`, `bot_utility.{h,cpp}`):
+
+* Buying: the side lists of `defs/bots.gdf` carry every new focus and
+  utility; the primary is drawn in turn per slot and round.
+* Channels: held while the target is in range, released beyond it; a bot
+  closes in to 85% of the range.
+* Alternates: the Ice Wall when fighting under fire, hurt or outnumbered,
+  between the bot and the enemy (200–360 u from the bot, where the server
+  would place it); the Flame Carpet and Ball Lightning where the team saw an
+  enemy in the last 3 s, out of sight, 450–1,200 u away; the Cinder Bomb at
+  a target whose head is in sight and body behind cover; never Wind Leap.
+* The Rime Rune where Dragonfire would go, in turns with it, never onto the
+  same spot; the Sanctuary Rune between two teammates below 70 health with
+  no enemy in sight or known near for 3 s; the Snare Glyph on a held site's
+  entrance (Wardens) or on the planted Rift (Covenant); the Bulwark between
+  the plant spot and the Wardens' entry as the carrier comes within 420 u of
+  it (Covenant only).
+* What lies there: bots move their goal out of their own Rime field, keep
+  out of and detour around an armed enemy glyph they see, throw Thunder at
+  it, and never jump to get unstuck while Grounded. A wall across their way
+  is broken when the held item breaks it within 60% of its time left, else
+  walked round when the way round is short, else waited out (never pushed
+  against).
+
+Different from the text above: the Ice Wall goes on the line to the enemy
+rather than into a doorway (the navmesh names no doorways); the Wardens do
+not use the Bulwark (they plant nothing).
+
 ## 7. What is not built
 
 Deflecting projectiles with the Gale Blast, piercing rays, Blink, the

@@ -7,7 +7,9 @@ the plan is [MVP_PLAN.md](../MVP_PLAN.md) §5 and
 [PROJECT_PLAN §11.2](../PROJECT_PLAN.md#112-bots). Paths come from
 [nav.md](nav.md). Utility use (§6) is MVP M6; the utilities themselves
 are [utilities.md](utilities.md). Archetype picks and signature spells (§9)
-are MVP M8 ([archetypes.md](archetypes.md)).
+are MVP M8 ([archetypes.md](archetypes.md)). The pre-alpha's arsenal v2
+([arsenal-v2.md](arsenal-v2.md)) and its larger maps
+([maps-prealpha.md](maps-prealpha.md)) are §10.
 
 | Part | Code |
 |---|---|
@@ -21,6 +23,7 @@ are MVP M8 ([archetypes.md](archetypes.md)).
 | Cover: the nearest place out of the enemies' sight that still sees the site | `game/server/bot_cover.{h,cpp}` |
 | Utility use: when to throw what, the throw solver, the throw | `game/server/bot_utility.{h,cpp}` |
 | Archetype picks, the Barrier and Hex Mark rules, the Barrier cast (M8) | `game/server/bot_signature.{h,cpp}` |
+| The arsenal v2: alternate spells, item walls, walls, fields and glyphs in the way (§10) | `game/server/bot_arsenal.{h,cpp}` |
 | The host loop | `game/server/sv_main.cpp` (`sv_frame`) |
 | Population (`mp_bots`, `bot_fill`, `bot_difficulty`), `bot_debug`, `bot_annotations` | `game/server/sv_bots.cpp` |
 | Headless matches | `tools/ci/bot_matches.py`, `apps/spellstrike_ds` (`-matches`) |
@@ -141,9 +144,28 @@ At the start of each freeze time, per team (`BotDirector::make_plans`):
   formation, a tempo and the route of each group.
 * **Wardens:** 2–1–2: two per site, one rotator in the middle, the first
   site chosen at random. A human Warden counts as a holder of the site
-  nearest to them (MVP_PLAN §5.4); bots fill the other places. When the
-  team knows of two enemies within 1,000 units of a site (seen or heard in
-  the last 4 s), the Wardens rotate there.
+  nearest to them (MVP_PLAN §5.4); bots fill the other places. A site where
+  the Covenant has won three more planted rounds than on the other this
+  match gets the rotator as a third holder (3–2, `bot_stack_site`; headless
+  matches on the pre-alpha's Mirewood Abbey lost three rounds in four on
+  its two-entrance B to the 2–1–2).
+* **Rotation** (`BotDirector::update_rotation`, pre-alpha stage C): the
+  Wardens rotate on information, and how readily depends on the map's
+  **rotation time**, the navmesh walk between the two site centres at
+  250 u/s (logged at map load: `bots: 2 site(s), ... 20.7 s between the
+  sites`). The scale `bot_rotation_scale` is 1 up to the MVP map's 12.5 s
+  and grows to 1.8 at 22.5 s; the reasons, in order:
+  * a plant has started on a site: at once (after the plant the retake
+    takes over, §5);
+  * the team knows of enemies within 1,000 u × scale of a site, each counted
+    for its nearest site only (seen or heard in the last 4 s × scale): two of
+    them (`bot_rotation_need`), or one seen on a map of scale 1.2 or more;
+  * the seed's carrier seen within that radius of a site;
+  * on a map of scale 1.2 or more, an enemy seen within 160 u of a choke
+    hint whose nearest site is that site (contact at a choke).
+
+  Each rotation logs `bots: wardens rotate to B (the seed carrier seen)`.
+  On the MVP map (12.5 s) the rule is the MVP's: two enemies, 1,000 u, 4 s.
 
 **The Covenant's plays** (playtest 2026-12-17: the attackers stacked up and
 walked one of two paths as a group of five, every round). A play is
@@ -205,10 +227,16 @@ the team last knew one). After a plant:
   beyond 400 units;
 * **retakes** (playtest 2026-12-16: a lone sealer walked into the guards):
   while the team knows of an enemy within 1,000 u of the Rift (seen or heard
-  in the last 5 s), no Warden Seals. They regroup at the Wardens' entry until
-  two of them (or every one alive) are no further from the Rift than the
-  entry plus 400 u, or 10 s have passed since the plant; then all of them,
-  the sealer too, go to where the nearest of those enemies was last known.
+  in the last 5 s), no Warden Seals. They gather at the site's retake hint
+  nearest to each (`hint` retake path; not one on the Nexus itself), else at
+  the Wardens' entry, until the director gives the word
+  (`TeamPlan::retake_go`, pre-alpha stage C): three of them (or every one
+  alive, if fewer) are no further from the Rift than the furthest retake
+  hint or the entry plus 300 u, or 6 s plus half the map's rotation time
+  have passed since the plant (16.4 s on Mirewood Abbey, 12.2 s on the MVP
+  map); then all of them, the sealer too, go to where the nearest of those
+  enemies was last known. The word is logged: `bots: wardens retake
+  together (3 of 4 gathered, 7.1 s after the plant)`.
   Within 800 u of an enemy the team knows of, retaking Wardens walk
   (`+walk`, silent footsteps). When the site is clear the sealer Seals,
   watching where an enemy was last known (the Seal needs no aim; else the
@@ -345,9 +373,14 @@ player.
 
 **Buying.** After the primary, the ward and the Sigil, a bot on a full or
 forced buy spends what is left on utilities its skill level throws
-(`utility` in `defs/bots.gdf`: Easy only fog, Normal and Hard all five),
-one per item, from the side's `utility` list starting at a place that
-depends on its slot, so a team carries a mix.
+(`utility` in `defs/bots.gdf`: Easy only fog, Normal and Hard all of them:
+the MVP's five, and since the pre-alpha the Rime Rune, the Sanctuary Rune,
+the Snare Glyph and the Covenant's Stone Bulwark), one per item, from the
+side's `utility` list starting at a place that depends on its slot, so a
+team carries a mix. The primary (and a forced buy's focus) is taken from the
+side's `primary` / `force` list starting at the slot plus the round number,
+so the foci of the arsenal v2 are spread over the team and the match; each
+purchase logs `bots: NAME (LEVEL) buys ITEM` (§8).
 
 **When** (`bot_choose_throw`, every 16 ticks while the bot is alive, not
 fighting and not planting or Sealing). What a utility does comes from its
@@ -366,7 +399,19 @@ In this order:
 | Grave Bell (M8) | Covenant, in the first 8 s of the execute, 400–1,600 u from the site | the site's centre (the Skeletons rise there and walk on along the throw, toward the Wardens' entry) |
 | | Wardens retaking a planted Rift, 400–1,600 u from it | the Rift |
 | Sunburst | executing, retaking, rotating or hunting: an enemy the team knows of (last 2 s) that the bot does not see, 300–1,200 u away | 140 u short of the enemy, and only where cover hides the burst from the thrower |
+| Rime Rune (pre-alpha) | where Dragonfire would go (same rule); a bot carrying both throws them in turns (its slot plus the round number decides which first), never onto a spot the other is on its way to or lying on (frost puts fire out) | that plant spot / the Rift |
+| Thunder (pre-alpha) | an armed enemy glyph the bot sees, 450–1,400 u away | the glyph (a blast destroys it) |
+| Sanctuary Rune (pre-alpha) | Live or after the plant: two teammates below 70 health within 500 u of the bot, no enemy in sight and none known within 1,500 u in the last 3 s | between the hurt teammates |
+| Snare Glyph (pre-alpha) | Wardens holding a site (Live), within 1,400 u of it | the site's entrance: 380 u from its centre toward each Covenant route's staging point, moved onto a choke hint within 380 u when there is one |
+| | Covenant guarding a planted Rift, within 1,400 u | the Rift |
 
+A target beyond the throw's flat reach (speed² / gravity, plus the
+request's tolerance: Dragonfire reaches about 1,100 u) is not requested. A
+throw without gravity (the Rime Rune) is aimed straight at its target and
+goes off where it first hits. Out of reach of the plant spot, the fire and
+frost rule throws at where the enemy was. (Until 2026-12-21 the arc solver
+refused a throw without gravity, the Rime request it could not aim kept
+Dragonfire from the spot, and the Rime Rune was thrown 0.02 times a match.)
 A utility of the same kind already lying there or in flight, or claimed by
 a teammate who has started a throw (the director keeps the team's claims,
 `TeamPlan::claim_*`), is not thrown again. After a throw starts the bot
@@ -385,7 +430,7 @@ chokes) choose the targets; the throw is always computed.
 **The throw** (`BotThrower`): select the utility, stand still (below
 20 u/s), turn to the aim at the skill's turn rate, hold the strength's
 buttons for 4 ticks, release; given up after 3 s or when a fight starts.
-Each release logs `bots: <name> (<level>) throws <fog|sunburst|fire|thunder|grave_bell>`
+Each release logs `bots: <name> (<level>) throws <fog|sunburst|fire|thunder|grave_bell|rime|sanctuary|snare>`
 (the headless utility check, §8).
 
 ## 7. Population
@@ -448,7 +493,19 @@ fills the slot again. `bot_fill` fills both teams once; `bot_difficulty`
   `--check-balance` it also fails when a side wins outside 35–65% of the
   rounds at Normal, Hard bots win fewer than 80% of their rounds against
   Easy bots, or Normal bots throw one of the four utilities less than once
-  per match on average (MVP_PLAN M6 exit).
+  per match on average (MVP_PLAN M6 exit). `--map` takes one map, a comma
+  list or `shipped` (the compiled maps listed in `content/defs/maps.gdf`, as
+  `tools/ci/mem_check.py` reads them); with several maps each map runs
+  `--matches` matches (seeds `--seed` + 100 × the map's place), the side
+  check applies per map, and the summary gives per map and per site the
+  rounds, the Covenant's share, the plants and the Seals. The run also
+  counts `bots: NAME (LEVEL) buys ITEM` and `uses ITEM[ alt]` per item and
+  match (in `--json`: `items_per_match`) and the new utilities' throws
+  (`rime`, `sanctuary`, `snare`: reported, not checked). `dev.py test-bots`
+  and the nightly job run `--map shipped` with two demos (`dev.py`: 8
+  matches a map; the nightly job: 20 a map with `--check-balance`, 100
+  matches of 10–25 s each with `-fast` on this VM, a few minutes at `-j 4`),
+  and keep the skill matches on `ashford_gb`.
 
 **Headless matches 2026-12-19** (the Wardens' bots: the sealer's job passes
 on, cover under fire, melee, Skeletons; §5), `ashford_keep`, GCC 13, this
@@ -606,4 +663,87 @@ an archetype: a role wants a signature by its delivery (a Barrier or a bolt).
   update (its position, as a report, not a sighting), as the client shows it
   through walls to human players.
 * **Grave Bell**: a utility kind of its own (§6).
+
+## 10. The arsenal v2 and the larger maps (pre-alpha)
+
+The pre-alpha's stage C ([arsenal-v2.md §6](arsenal-v2.md#6-bots)). As
+everywhere else, no rule names an item: what a cast is for comes from its
+definition (`bot_alt_kind`, `utility_kind`).
+
+**Buying.** The side lists of `defs/bots.gdf` carry the new foci (the
+Chain Lightning Tome, the Prism Wand as a forced buy) and utilities (§6);
+the primary is drawn in turn per slot and round.
+
+**Channels.** A held stream or beam (`channel` casts) is held while the
+target is within the cast's range and released beyond it; a bot fighting
+with one closes in to 85% of its range.
+
+**Alternate spells** (`bot_choose_alt`, looked at every 16 ticks, 6 s
+between two alternate casts, not while Blind, not Sealing or saving; the
+cast: `BotAltCaster`, select the item, turn to the point within 1.5°, press
+`+alt` once, given up after 2 s):
+
+| Kind (from the definition) | Items today | When | Where |
+|---|---|---|---|
+| Wall: an alternate cast with `delivery barrier` | Ice Wall (Frostshard Staff) | fighting, hit in the last second, below 60 health or facing two or more visible enemies, the enemy 250–1,500 u away | between the bot and the enemy, 30% of the way (200–360 u from the bot), only where the server's placement (`sv_barrier_placement`) lands within 112 u |
+| Lob: an alternate projectile that carries a field or an aura | Flame Carpet (Hellfire Censer), Ball Lightning (Stormcaller Staff) | not fighting: an enemy the team saw in the last 3 s, out of sight, 450–1,200 u away, a clear arc | where it was seen |
+| Bomb: an alternate projectile with splash and an arc | Cinder Bomb (Fireball Staff) | fighting a target whose head the bot sees and whose body is behind cover, 300–1,200 u | the target |
+| Item wall: a utility with `delivery barrier` | Stone Bulwark (Covenant) | the seed's carrier within 420 u of the plant spot it goes for, or a teammate planting | 200 u from the plant spot toward the Wardens' entry |
+| Leap | Wind Leap | never | |
+
+Each release logs `bots: NAME (LEVEL) uses ITEM alt`; a focus's or wand's
+first cast in a round, a channel and a throw log `uses ITEM` (§8).
+
+**What lies on the ground.**
+
+* A bot's goal inside its own team's slowing field (a Rime field) moves to
+  48 u beyond the field's edge, and its own throws never put frost where
+  fire of its team lies or flies (§6).
+* An armed enemy glyph the bot sees within 1,500 u (`bot_enemy_glyph_near`)
+  moves a goal within its trigger radius plus 64 u out of it, and a path
+  whose next three corners pass it takes a detour around it; a Normal or
+  Hard bot with Thunder throws it at the glyph (§6).
+* A Grounded bot (Rime, a Snare Glyph) never presses jump to get unstuck.
+
+**Walls in the way** (`SunderBot::handle_wall`): a standing barrier across
+the next 260 u of the bot's way (`bot_barrier_across`, its box grown by
+20 u):
+
+1. an enemy wall the held item breaks within 60% of the wall's time left
+   (its health over the item's damage a second, at most one cast every
+   0.45 s, times `weak_mult` for a school it is weak to: a fire focus breaks
+   a fresh Ice Wall, a wand one that is half gone): the bot walks on to
+   160 u from it, stands, and casts at its middle for up to 8 s (no recharge
+   in between);
+2. else a way round (`bot_find_detour_clear`, clear of the wall by its half
+   length plus 40 u) no longer than 1.6 times the direct way plus 400 u;
+3. else it waits 96–128 u from the wall, looking at it, and is not counted
+   as stuck.
+
+A low wall that can be stood on (`walkable`, at most 48 u high: the Stone
+Bulwark) is crouch-jumped from 72 u, unless the bot is Grounded (a lone
+Warden waited out a Bulwark's 25 s while the Rift erupted). A carrier
+standing on a wall more than 24 u above its plant spot walks off it before
+it plants (carriers stood on their own Bulwark pressing `+use`). It never
+walks into a wall (`tests/unit/bots/bot_arsenal_test.cpp`).
+
+**Unsticking.** The sidestep of a stuck bot (`track_stuck`) now goes on
+top of its run: it was overwritten by the run, and a bot pressed straight
+into a 4 u door trim on Mirewood Abbey's boardwalk (x -2564..-2560, y
+-1032..-1024: the navmesh passes 16 u from it) for the 10 s limit. A bot
+stuck on the world for 3 s also takes a detour around the spot 32 u ahead
+of it, and a bot stuck two windows in a row with its next corner within
+64 u skips to the corner after.
+
+**Rotations and retakes** on the larger maps: §4 and §5. **The fish loft
+drop on Frostmere Harbor** (a 128 u drop into site A): the navmesh has no
+off-mesh links (`engine/nav` rejects tiles with any, and nothing reads the
+`jump` hints), so bots never take it; they walk the other ways in. A
+jump-down link needs off-mesh connections in the bake and in the path
+query; not built.
+
+**Not built:** an Ice Wall placed in a doorway the bot knows of (the bot
+puts it on the line to the enemy instead: the nav mesh names no doorways);
+the Bulwark for the Wardens (they have no plant to cover); a bot that reads
+an enemy Sanctuary field as a target.
 

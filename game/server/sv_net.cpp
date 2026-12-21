@@ -854,7 +854,10 @@ bool event_relevant(const NetServerState& s, const GameWorld& w, const GameEvent
     if (own != 0 && index == own) return true;
     if (global_event(e.type)) return true;
     if (index != 0 && index < kMaxEntities && (s.relevant_bits[index >> 3] & (1u << (index & 7)))) return true;
-    if (e.position.x == 0.0f && e.position.y == 0.0f && e.position.z == 0.0f) return false;
+    // An event of no entity and no place (RoundLive, RoundEnd) is for everyone; one of an entity the
+    // client does not see, at no place, for nobody.
+    const bool placeless = e.position.x == 0.0f && e.position.y == 0.0f && e.position.z == 0.0f;
+    if (placeless) return !e.entity.valid();
     if (grim::length_sq(e.position - eye) <= kEventAudibleRadius * kEventAudibleRadius) return true;
     if (!s.pvs() || cluster < 0) return true;
     return w.bsp().cluster_visible(cluster, w.bsp().cluster_for_point(e.position));

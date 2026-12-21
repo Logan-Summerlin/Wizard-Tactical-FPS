@@ -2,6 +2,7 @@
 // the throw (see bot_utility.h, docs/design/bots.md 6).
 #include "game/server/bot_utility.h"
 
+#include "game/server/bot_arsenal.h"
 #include "game/server/bot_sunder.h"
 #include "game/server/sv_combat.h"
 #include "game/server/sv_spell.h"
@@ -37,9 +38,17 @@ constexpr f32 kHoldRadius = 500.0f;          // an enemy this close to the site 
 constexpr f32 kFogOnGoal = 600.0f;           // an enemy fog cloud this close to the bot's goal is in the way
 constexpr f32 kBlastSafe = 450.0f;           // Thunder only beyond the thrower's own blast
 constexpr f32 kBlastMax = 1400.0f;
-constexpr f32 kSummonMin = 400.0f;  // a Grave Bell lands this far ahead at least
+constexpr f32 kSummonMin = 400.0f;    // a Grave Bell lands this far ahead at least
+constexpr f32 kHurt = 70.0f;          // a teammate below this health is hurt ...
+constexpr f32 kHurtNear = 500.0f;     // ... and near the bot within this
+constexpr u32 kQuietTicks = 64 * 3;   // no enemy known near the bot this recently: a heal
+constexpr f32 kQuietRange = 1500.0f;  // ... within this
+constexpr f32 kTrapEntry = 380.0f;    // a glyph goes on a site's entrance this far from its centre
+constexpr f32 kTrapReach = 1400.0f;   // the bot this close to it
+constexpr f32 kGlyphSeen = 1400.0f;   // an armed enemy glyph the bot sees this close: thunder clears it
 
-const char* const kKindNames[] = {"none", "fog", "sunburst", "fire", "thunder", "grave_bell"};
+const char* const kKindNames[] = {"none",       "fog",  "sunburst",  "fire", "thunder",
+                                  "grave_bell", "rime", "sanctuary", "snare"};
 static_assert(sizeof(kKindNames) / sizeof(kKindNames[0]) == static_cast<u32>(UtilityKind::Count), "kind names");
 
 // The map's brushes for the throw solver (thrown items in flight ignore no character, but a plan
@@ -120,10 +129,13 @@ bool pending_near(const BotContext& ctx, UtilityKind kind, Vec3 at) {
         if (def && utility_kind(def->cast[0]) == kind && grim::length2d(f.center - at) < kPendingRadius) return true;
     }
     for (u32 i = 0; i < w.projectiles().size(); ++i) {
-        const ProjectileComponent* pc = w.projectiles().get(w.projectiles().dense_entity(i));
+        const u32 e = w.projectiles().dense_entity(i);
+        const ProjectileComponent* pc = w.projectiles().get(e);
         if (!pc || !(pc->flags & kProjectileThrown) || !pc->item) continue;
         const ItemSpellDef* def = sw->spells.item(pc->item - 1u);
-        if (def && utility_kind(def->cast[0]) == kind) return true;  // one in flight at a time per kind
+        if (!def || utility_kind(def->cast[0]) != kind) continue;
+        // One in flight at a time per kind; one lying on the ground (a glyph) only counts where it lies.
+        if (!pc->user[2] || grim::length2d(w.entities().at(e).origin - at) < kPendingRadius) return true;
     }
     return false;
 }
@@ -150,6 +162,11 @@ bool request(const BotContext& ctx, const Thrower& t, UtilityKind kind, Vec3 tar
              BotThrowRequest* out) {
     const i32 item = carried(ctx, t.p, t.skill, kind);
     if (item < 0 || pending_near(ctx, kind, target)) return false;
+    // Beyond the throw's flat reach (v^2 / g) and the tolerance: no request (it would fail to aim and keep another kind from
+    // going there; a Rime Rune reaches about 700 u, Dragonfire 1,100).
+    const CastDef* cd = utility_cast(ctx, static_cast<u16>(item));
+    const f32 g = cd ? projectile_gravity(*cd, ctx.world.move_vars().gravity) : 0.0f;
+    if (cd && g > 0.0f && grim::length2d(target - t.p.pm.origin) > cd->speed * cd->speed / g + tolerance) return false;
     out->item = static_cast<u16>(item);
     out->kind = kind;
     out->target = target;
@@ -232,15 +249,16 @@ bool choose_flash(const BotContext& ctx, const Thrower& t, BotThrowRequest* out)
     return false;
 }
 
-// Dragonfire: Wardens on a plant spot with Covenant on it; the Covenant on the Rift while Sealed.
-bool choose_fire(const BotContext& ctx, const Thrower& t, BotThrowRequest* out) {
+// Dragonfire (and Rime): Wardens on a plant spot with Covenant near it (on the enemy when the spot is
+// out of reach); the Covenant on the Rift while Sealed.
+bool choose_fire_kind(const BotContext& ctx, const Thrower& t, UtilityKind kind, BotThrowRequest* out) {
     const PlayerComponent& p = t.p;
     const GameWorld& w = ctx.world;
     const SunderState& s = w.sunder();
     if (p.team == kTeamCovenant && s.phase == MatchPhase::RiftPlanted && s.sealer != 0) {
         const EntityCore* rift = w.entity(s.seed);
         if (!rift || grim::length(rift->origin - p.pm.origin) > kSiteReach) return false;
-        return request(ctx, t, UtilityKind::Fire, rift->origin, 120.0f, out);
+        return request(ctx, t, kind, rift->origin, 120.0f, out);
     }
     if (p.team != kTeamWardens || s.phase != MatchPhase::Live) return false;
     for (u32 o = 0; o < kMaxPlayers; ++o) {
@@ -251,9 +269,85 @@ bool choose_fire(const BotContext& ctx, const Thrower& t, BotThrowRequest* out) 
             for (u32 i = 0; i < site.plant_count; ++i) {
                 const Vec3 spot = site.plant[i].pos;
                 if (grim::length(enemy - spot) > kFireGuard || grim::length(spot - p.pm.origin) > kSiteReach) continue;
-                if (request(ctx, t, UtilityKind::Fire, spot, 120.0f, out)) return true;
+                if (request(ctx, t, kind, spot, 120.0f, out)) return true;
+                // The spot beyond this throw's reach (a Rime Rune's ~700 u): where the enemy was.
+                if (request(ctx, t, kind, enemy, 160.0f, out)) return true;
             }
         }
+    }
+    return false;
+}
+
+// Fire or frost where fire would go (arsenal-v2 6: the Rime Rune where a bot would throw fire;
+// the two do not go on the same spot: a frost field puts the fire out). A bot carrying both tries
+// them in turns, by its slot and the round (a headless run threw fire first always: the Rime Rune
+// was bought and never thrown).
+bool choose_fire(const BotContext& ctx, const Thrower& t, BotThrowRequest* out) {
+    const bool frost_first = ((t.p.slot + ctx.world.sunder().round_number) & 1u) != 0;
+    const UtilityKind first = frost_first ? UtilityKind::Frost : UtilityKind::Fire;
+    const UtilityKind second = frost_first ? UtilityKind::Fire : UtilityKind::Frost;
+    for (const UtilityKind kind : {first, second}) {
+        if (choose_fire_kind(ctx, t, kind, out) &&
+            !pending_near(ctx, kind == UtilityKind::Fire ? UtilityKind::Frost : UtilityKind::Fire, out->target)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Sanctuary: two teammates near the bot are hurt and the team knows of no enemy near it.
+bool choose_heal(const BotContext& ctx, const Thrower& t, BotThrowRequest* out) {
+    const PlayerComponent& p = t.p;
+    const GameWorld& w = ctx.world;
+    const MatchPhase phase = w.sunder().phase;
+    if (phase != MatchPhase::Live && phase != MatchPhase::RiftPlanted) return false;
+    for (u32 o = 0; o < kMaxPlayers; ++o) {
+        if (!alive_enemy(ctx, p, o)) continue;
+        if (ctx.sight.visible[o]) return false;
+        if (recent(ctx, o, kQuietTicks) && grim::length(ctx.know.enemy[o].pos - p.pm.origin) < kQuietRange)
+            return false;
+    }
+    Vec3 sum;
+    u32 hurt = 0;
+    for (u32 o = 0; o < kMaxPlayers; ++o) {
+        const PlayerComponent* q = w.player(o);
+        if (!q || !q->alive || q->team != p.team || q->health >= kHurt) continue;
+        if (grim::length(q->pm.origin - p.pm.origin) > kHurtNear) continue;
+        sum += bot_feet(*q);
+        ++hurt;
+    }
+    if (hurt < 2) return false;
+    const Vec3 at = sum * (1.0f / static_cast<f32>(hurt));
+    if (grim::length2d(at - p.pm.origin) < 64.0f) return false;  // too close to aim a throw: none
+    return request(ctx, t, UtilityKind::Heal, at, 120.0f, out);
+}
+
+// Snare Glyph: a Warden holding a site, on the entrance the Covenant comes through (a choke hint
+// near the site, else the shortest route's way in); the Covenant guarding a planted Rift, on the Rift.
+bool choose_trap(const BotContext& ctx, const Thrower& t, BotThrowRequest* out) {
+    const PlayerComponent& p = t.p;
+    const GameWorld& w = ctx.world;
+    const SunderState& s = w.sunder();
+    if (p.team == kTeamCovenant && s.phase == MatchPhase::RiftPlanted && t.goal == BotGoal::Guard) {
+        const EntityCore* rift = w.entity(s.seed);
+        if (!rift || grim::length(rift->origin - p.pm.origin) > kTrapReach) return false;
+        return request(ctx, t, UtilityKind::Trap, rift->origin, 120.0f, out);
+    }
+    if (p.team != kTeamWardens || s.phase != MatchPhase::Live || t.goal != BotGoal::Hold) return false;
+    const BotSite& site = ctx.ann.nearest_site(t.goal_pos);
+    if (grim::length(site.center - p.pm.origin) > kTrapReach) return false;
+    for (u32 r = 0; r < site.route_count; ++r) {
+        Vec3 in = site.route[r].stage - site.center;
+        in.z = 0.0f;
+        const f32 len = grim::length(in);
+        if (len < 1.0f) continue;
+        Vec3 at = site.center + in * (grim::min(kTrapEntry, len) / len);
+        for (u32 i = 0; i < ctx.ann.choke_count(); ++i) {
+            const Vec3 c = ctx.ann.choke(i).pos;
+            if (grim::length(c - site.center) < kTrapEntry * 2.0f && grim::length(c - at) < kTrapEntry) at = c;
+        }
+        if (!w.nav().find_nearest(at, &at)) continue;
+        if (request(ctx, t, UtilityKind::Trap, at, 140.0f, out)) return true;
     }
     return false;
 }
@@ -293,6 +387,13 @@ bool choose_blast(const BotContext& ctx, const Thrower& t, BotThrowRequest* out)
         if (dist < kBlastSafe || dist > kBlastMax) continue;
         if (request(ctx, t, UtilityKind::Blast, center, 150.0f, out)) return true;
     }
+    // An armed enemy glyph the bot sees: the blast clears it (arsenal-v2 2.9).
+    Vec3 glyph;
+    f32 trigger = 0.0f;
+    if (bot_enemy_glyph_near(ctx.world, p, p.pm.origin, kGlyphSeen, kGlyphSeen, &glyph, &trigger)) {
+        const f32 dist = grim::length(glyph - p.pm.origin);
+        if (dist >= kBlastSafe && request(ctx, t, UtilityKind::Blast, glyph, 120.0f, out)) return true;
+    }
     // The other team's fog between the bot and its goal: part it.
     const SpellWorld* sw = spells_of(ctx.world);
     for (u32 i = 0; sw && i < kMaxFields; ++i) {
@@ -312,12 +413,42 @@ UtilityKind utility_kind(const CastDef& cd) {
     if (cd.delivery != CastDelivery::Thrown) return UtilityKind::None;
     const ThrownDef& t = cd.thrown;
     if (t.summon.enabled) return UtilityKind::Summon;
+    if (t.fuse == FuseKind::Proximity) return UtilityKind::Trap;
     if (t.field.enabled && t.field.blocks_vision) return UtilityKind::Fog;
+    if (t.field.enabled && t.field.heal > 0.0f) return UtilityKind::Heal;
+    if (t.field.enabled && (t.field.slow || t.field.no_jump)) return UtilityKind::Frost;
     if (t.blind.enabled) return UtilityKind::Flash;
     if (t.field.enabled && (t.field.tag & kFieldTagFire)) return UtilityKind::Fire;
     if (cd.splash.enabled) return UtilityKind::Blast;
     return UtilityKind::None;
 }
+
+namespace {
+
+// A throw that flies straight (no gravity: the Rime Rune): at the target point itself, at the long
+// throw's speed; it goes off where it first hits (2026-12-21: the arc solver refused these, and
+// the Rime Rune was bought and never thrown).
+bool aim_straight(const SpellTraceWorld& world, const CastDef& cd, Vec3 eye, Vec3 target, f32 tolerance,
+                  f32 height_tolerance, u32 tick, u32 ignore_entity, ThrowAim* out) {
+    const ThrowStrength s = ThrowStrength::Long;
+    const f32 v = cd.speed * cd.thrown.strength[static_cast<u32>(s)];
+    if (!(v > 0.0f)) return false;
+    const grim::Angles a = grim::vec_to_angles(target - eye);
+    if (grim::abs(a.pitch) > kMaxThrowPitch) return false;
+    ThrowAim aim;
+    aim.yaw = a.yaw;
+    aim.pitch = a.pitch;
+    aim.strength = s;
+    const Vec3 dir = grim::angles_forward(grim::Angles(aim.pitch, aim.yaw, 0.0f));
+    const ThrownBody body = thrown_launch(eye, dir, v, Vec3(), 0.0f, tick * kSubTicks);
+    if (!thrown_simulate(world, cd.thrown, 0.0f, body, tick, ignore_entity, &aim.lands)) return false;
+    const Vec3 miss(aim.lands.x - target.x, aim.lands.y - target.y, 0.0f);
+    if (grim::length(miss) > tolerance || grim::abs(aim.lands.z - target.z) > height_tolerance) return false;
+    *out = aim;
+    return true;
+}
+
+}  // namespace
 
 const char* utility_kind_name(UtilityKind kind) {
     const u32 i = static_cast<u32>(kind);
@@ -326,10 +457,12 @@ const char* utility_kind_name(UtilityKind kind) {
 
 bool bot_aim_throw(const SpellTraceWorld& world, const CastDef& cd, f32 gravity, Vec3 eye, Vec3 target, f32 tolerance,
                    f32 height_tolerance, u32 tick, u32 ignore_entity, ThrowAim* out) {
-    if (cd.delivery != CastDelivery::Thrown || !(gravity > 0.0f)) return false;
+    if (cd.delivery != CastDelivery::Thrown || gravity < 0.0f) return false;
     const Vec3 flat(target.x - eye.x, target.y - eye.y, 0.0f);
     const f32 want = grim::length(flat);
     if (want < 1.0f) return false;
+    if (gravity == 0.0f)
+        return aim_straight(world, cd, eye, target, tolerance, height_tolerance, tick, ignore_entity, out);
     const Vec3 dir = flat * (1.0f / want);
     for (const ThrowStrength s : {ThrowStrength::Short, ThrowStrength::Medium, ThrowStrength::Long}) {
         const f32 v = cd.speed * cd.thrown.strength[static_cast<u32>(s)];
@@ -369,7 +502,8 @@ bool bot_choose_throw(const BotContext& ctx, const PlayerComponent& p, BotDiffic
     if (status_active(p.status_end_tick, kStatusBlind, ctx.world.tick())) return false;
     const Thrower t{p, ctx.defs.skill(difficulty), goal, goal_pos};
     return choose_fire(ctx, t, out) || choose_blast(ctx, t, out) || choose_fog(ctx, t, out) ||
-           choose_summon(ctx, t, out) || choose_flash(ctx, t, out);
+           choose_summon(ctx, t, out) || choose_flash(ctx, t, out) || choose_heal(ctx, t, out) ||
+           choose_trap(ctx, t, out);
 }
 
 // ---- The throw ---------------------------------------------------------------------------------

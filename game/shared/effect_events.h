@@ -32,6 +32,7 @@
 // | Signature   | player  | spawned    | where           | aim direction   | sig. + 1    | -        | SignatureEventResult  | heal amount     | -            |
 // | ChannelStart| caster  | -          | eye             | aim direction   | cast fx     | item + 1 | -                     | -               | -            |
 // | ChannelStop | caster  | -          | caster origin   | -               | -           | item + 1 | -                     | -               | -            |
+// | Heal        | healed  | field owner| healed origin   | -               | -           | item + 1 | -                     | health gained   | -            |
 //
 // A channel (arsenal-v2 2.1: the Hellfire Stream, Arc Lightning) sends one ChannelStart and one
 // ChannelStop and no Cast event per tick; its hits send Impact events, a beam's chain arcs and an
@@ -72,6 +73,7 @@ enum SpellEventKind : u8 {
     kSpellEvSignature,  // archetypes (MVP M8): a signature cast, refused, refunded; an archetype pick refused; a heal
     kSpellEvChannelStart,
     kSpellEvChannelStop,
+    kSpellEvHeal,  // a heal field's first heal of a player (arsenal-v2 2.8; the client's "healed" voice line)
     kSpellEvCount,
 };
 inline constexpr u8 kSpellEvKindMask = 0x3F;

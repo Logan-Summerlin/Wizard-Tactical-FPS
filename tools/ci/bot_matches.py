@@ -13,15 +13,24 @@ sv_seed, and checks each match:
   desync     with --demos K: the first K matches are recorded and re-simulated
              by `demo_verify` (DETERMINISTIC)
 
+--map takes one map, a comma-separated list, or "shipped": the maps of
+content/defs/maps.gdf (as tools/ci/mem_check.py reads them) that are compiled
+in --base. --matches is per map; the skill matches run on the first map.
+
 Balance (reported, and checked with --check-balance):
-  sides      over the --difficulty matches, each side wins 35-65% of the rounds
+  sides      over the --difficulty matches of each map, each side wins 35-65%
+             of the rounds (reported per site too: rounds, Covenant share,
+             plants, seals; a site above 64% is reported, not failed)
   skill      with --skill-matches N, N more matches of five Hard bots against
              five Easy bots: the Hard bots win >= 80% of the rounds
   utility    over the --difficulty matches, bots of that level throw each
              utility (fog, sunburst, fire, thunder, grave_bell; "bots: NAME
              (LEVEL) throws KIND") at least once per match on average (MVP_PLAN
              M6 and M8 exits); Easy bots throw only fog, so the check needs
-             normal or hard
+             normal or hard. The arsenal v2 utilities (rime, sanctuary, snare)
+             are reported, not checked
+  items      reported: purchases ("bots: NAME (LEVEL) buys ITEM") and uses
+             ("bots: NAME (LEVEL) uses ITEM [alt]") per item per match
   signature  with archetypes on (--archetypes 1, the default: the shipped
              server.cfg), bots of that level raise the Barrier and throw the
              Hex Mark ("bots: NAME (LEVEL) raises the barrier" / "throws the
@@ -29,7 +38,7 @@ Balance (reported, and checked with --check-balance):
 
 Usage:
   python3 tools/ci/bot_matches.py --build build/linux-gcc --base build/linux-gcc/base
-      [--matches 20] [--map ashford_keep] [--difficulty normal] [--rounds 24]
+      [--matches 20] [--map ashford_keep|shipped|a,b] [--difficulty normal] [--rounds 24]
       [--skill-matches 4] [--seed 1000] [--demos 2] [--archetypes 1] [--check-balance] [-j 4]
       [--json out.json] [--keep-logs DIR]
 
@@ -61,8 +70,26 @@ RE_ROUND = re.compile(r"bots: round (\d+) won by (covenant|wardens): (\d+) easy,
 RE_OVER = re.compile(r"sunder: match over after (\d+) rounds: Covenant (\d+) - Wardens (\d+)")
 RE_STUCK = re.compile(r"bots: (.+) stuck for 10 s at")
 RE_ANOMALY = re.compile(r"bots: anomaly: (.+)")
-RE_THROW = re.compile(r"bots: .+ \((easy|normal|hard)\) throws (fog|sunburst|fire|thunder|grave_bell)$")
-UTILITIES = ("fog", "sunburst", "fire", "thunder", "grave_bell")
+RE_THROW = re.compile(r"bots: .+ \((easy|normal|hard)\) throws "
+                      r"(fog|sunburst|fire|thunder|grave_bell|rime|sanctuary|snare)$")
+UTILITIES = ("fog", "sunburst", "fire", "thunder", "grave_bell")  # checked: at least one per match
+NEW_UTILITIES = ("rime", "sanctuary", "snare")  # arsenal v2: reported
+RE_PLAY = re.compile(r"bots: round (\d+): covenant \w+, \w+ ([AB]) ")
+RE_PLANT = re.compile(r"sunder: the Rift Seed is planted at Nexus ([AB])")
+RE_RESULT = re.compile(r"sunder: round (\d+) to the (covenant|wardens) \((\w+)\)")
+RE_BUY = re.compile(r"bots: .+ \((?:easy|normal|hard)\) buys (\w+)$")
+RE_USE = re.compile(r"bots: .+ \((?:easy|normal|hard)\) uses (\w+)( alt)?$")
+MAPS_GDF = Path(__file__).resolve().parents[2] / "content" / "defs" / "maps.gdf"
+
+
+def shipped_maps(path: Path = MAPS_GDF) -> list[str]:
+    """The names of the `map <name> { ... }` statements of maps.gdf, in file order (as mem_check.py)."""
+    if not path.is_file():
+        return []
+    text = re.sub(r"//[^\n]*", "", path.read_text(encoding="utf-8"))
+    return re.findall(r"^\s*map\s+([A-Za-z0-9_]+)\s*\{", text, flags=re.MULTILINE)
+
+
 RE_SIGNATURE = re.compile(r"bots: .+ \((easy|normal|hard)\) (?:raises the|throws the) (barrier|hex_mark)$")
 SIGNATURES = ("barrier", "hex_mark")
 RE_VERIFY = re.compile(r"playdemo .*: (DETERMINISTIC|MISMATCH|incomplete demo)")
@@ -73,6 +100,7 @@ class Match:
     index: int
     seed: int
     kind: str  # "normal" (one difficulty) or "skill" (hard vs easy)
+    map: str = ""
     rc: int = 0
     seconds: float = 0.0
     ended: bool = False
@@ -81,7 +109,13 @@ class Match:
     side_wins: dict[str, int] = field(default_factory=lambda: {"covenant": 0, "wardens": 0})
     skill_wins: dict[str, int] = field(default_factory=lambda: {"easy": 0, "normal": 0, "hard": 0})
     throws: dict[str, dict[str, int]] = field(
-        default_factory=lambda: {d: {u: 0 for u in UTILITIES} for d in DIFFICULTIES})
+        default_factory=lambda: {d: {u: 0 for u in UTILITIES + NEW_UTILITIES} for d in DIFFICULTIES})
+    # Per site: rounds played there (the plant's site, else the Covenant's target), Covenant wins,
+    # plants, Seals.
+    sites: dict[str, dict[str, int]] = field(
+        default_factory=lambda: {s: {"rounds": 0, "covenant": 0, "plants": 0, "seals": 0} for s in "AB"})
+    buys: dict[str, int] = field(default_factory=dict)
+    uses: dict[str, int] = field(default_factory=dict)
     signatures: dict[str, dict[str, int]] = field(
         default_factory=lambda: {d: {s: 0 for s in SIGNATURES} for d in DIFFICULTIES})
     findings: list[str] = field(default_factory=list)
@@ -95,7 +129,7 @@ def ds_command(a: argparse.Namespace, m: Match, userdir: Path) -> list[str]:
     cmd = [ds, "-basedir", a.base, "-userdir", str(userdir), "-log", str(userdir / "server.log"),
            "-nonet", "-fast", "-matches", "1",
            "-ticks", str(ticks), "+sv_seed", str(m.seed), "+mp_mode", "sunder",
-           "+mp_maxrounds", str(a.rounds), "+mp_archetypes", str(a.archetypes), "+map", a.map]
+           "+mp_maxrounds", str(a.rounds), "+mp_archetypes", str(a.archetypes), "+map", m.map or a.map]
     if m.kind == "skill":
         # Five Hard bots and five Easy bots; they keep their skill when the sides swap.
         for i in range(5):
@@ -109,8 +143,25 @@ def ds_command(a: argparse.Namespace, m: Match, userdir: Path) -> list[str]:
 
 
 def parse(m: Match, text: str) -> None:
+    target = ""  # this round's site: the Covenant's target, then the plant's
     for line in text.splitlines():
-        if r := RE_ROUND.search(line):
+        if r := RE_PLAY.search(line):
+            target = r.group(2)
+        elif r := RE_PLANT.search(line):
+            target = r.group(1)
+            m.sites[target]["plants"] += 1
+        elif r := RE_RESULT.search(line):
+            if target in m.sites:
+                m.sites[target]["rounds"] += 1
+                m.sites[target]["covenant"] += r.group(2) == "covenant"
+                m.sites[target]["seals"] += r.group(3) == "seal"
+            target = ""
+        elif r := RE_BUY.search(line.rstrip()):
+            m.buys[r.group(1)] = m.buys.get(r.group(1), 0) + 1
+        elif r := RE_USE.search(line.rstrip()):
+            key = r.group(1) + (" alt" if r.group(2) else "")
+            m.uses[key] = m.uses.get(key, 0) + 1
+        elif r := RE_ROUND.search(line):
             m.side_wins[r.group(2)] += 1
             for skill, n in zip(("easy", "normal", "hard"), (r.group(3), r.group(4), r.group(5))):
                 if int(n) >= 3:
@@ -160,7 +211,7 @@ def run_match(a: argparse.Namespace, m: Match) -> Match:
         text += "".join(line + "\n" for line in p.stdout.splitlines() if "Sanitizer" in line or "runtime error" in line)
         if a.keep_logs:
             Path(a.keep_logs).mkdir(parents=True, exist_ok=True)
-            (Path(a.keep_logs) / f"match_{m.index:02d}_{m.kind}.log").write_text(text, encoding="utf-8")
+            (Path(a.keep_logs) / f"match_{m.index:02d}_{m.kind}_{m.map}.log").write_text(text, encoding="utf-8")
         parse(m, text)
         if m.rc != 0:
             m.findings.append(f"[crash] exit status {m.rc}")
@@ -175,18 +226,47 @@ def share(wins: int, total: int) -> float:
     return 100.0 * wins / total if total else 0.0
 
 
+def map_balance(a: argparse.Namespace, name: str, normal: list[Match]) -> tuple[dict, list[str]]:
+    """One map's sides and sites."""
+    findings = []
+    cov = sum(m.side_wins["covenant"] for m in normal)
+    war = sum(m.side_wins["wardens"] for m in normal)
+    result: dict = {"covenant_rounds": cov, "wardens_rounds": war,
+                    "covenant_percent": round(share(cov, cov + war), 1), "sites": {}}
+    if a.check_balance and cov + war and not 35.0 <= share(cov, cov + war) <= 65.0:
+        findings.append(f"balance: [sides] {name}: the Covenant won {share(cov, cov + war):.1f}% of {cov + war} "
+                        f"rounds (35-65% expected at {a.difficulty})")
+    for site in "AB":
+        t = {k: sum(m.sites[site][k] for m in normal) for k in ("rounds", "covenant", "plants", "seals")}
+        t["covenant_percent"] = round(share(t["covenant"], t["rounds"]), 1)
+        result["sites"][site] = t
+    return result, findings
+
+
 def balance(a: argparse.Namespace, matches: list[Match]) -> tuple[dict, list[str]]:
     findings = []
     normal = [m for m in matches if m.kind == "normal"]
     cov = sum(m.side_wins["covenant"] for m in normal)
     war = sum(m.side_wins["wardens"] for m in normal)
     result = {"covenant_rounds": cov, "wardens_rounds": war, "covenant_percent": round(share(cov, cov + war), 1)}
-    if a.check_balance and cov + war and not 35.0 <= share(cov, cov + war) <= 65.0:
+    maps = sorted({m.map for m in normal if m.map})
+    if maps:
+        result["maps"] = {}
+        for name in maps:
+            result["maps"][name], f = map_balance(a, name, [m for m in normal if m.map == name])
+            findings += f
+    elif a.check_balance and cov + war and not 35.0 <= share(cov, cov + war) <= 65.0:
         findings.append(f"balance: [sides] the Covenant won {share(cov, cov + war):.1f}% of {cov + war} rounds "
                         f"(35-65% expected at {a.difficulty})")
     if normal:
         per_match = {u: round(sum(m.throws[a.difficulty][u] for m in normal) / len(normal), 2) for u in UTILITIES}
         result["throws_per_match"] = per_match
+        result["new_throws_per_match"] = {
+            u: round(sum(m.throws[a.difficulty].get(u, 0) for m in normal) / len(normal), 2) for u in NEW_UTILITIES}
+        items = sorted({k for m in normal for k in m.buys} | {k for m in normal for k in m.uses})
+        result["items_per_match"] = {
+            k: {"buys": round(sum(m.buys.get(k, 0) for m in normal) / len(normal), 2),
+                "uses": round(sum(m.uses.get(k, 0) for m in normal) / len(normal), 2)} for k in items}
         if a.check_balance and a.difficulty != "easy":
             for u, n in per_match.items():
                 if n < 1.0:
@@ -232,13 +312,21 @@ def main() -> int:
     ap.add_argument("--keep-logs", help="write each server log to this directory")
     a = ap.parse_args()
     ds = Path(a.build) / "bin" / ("spellstrike_ds" + EXE)
-    if not ds.is_file() or not (Path(a.base) / "maps" / f"{a.map}.gbsp").is_file():
-        print(f"bot_matches: missing {ds} or {a.base}/maps/{a.map}.gbsp", file=sys.stderr)
+    names = shipped_maps() if a.map == "shipped" else [n for n in a.map.split(",") if n]
+    compiled = [n for n in names if (Path(a.base) / "maps" / f"{n}.gbsp").is_file()]
+    for n in names:
+        if n not in compiled:
+            print(f"bot_matches: {n} is not compiled in {a.base}: skipped", file=sys.stderr)
+    if not ds.is_file() or not compiled:
+        print(f"bot_matches: missing {ds} or the compiled maps {names} in {a.base}/maps", file=sys.stderr)
         return 2
+    a.map = compiled[0]
 
     t0 = time.monotonic()
-    plan = [Match(i, a.seed + i, "normal") for i in range(a.matches)]
-    plan += [Match(a.matches + i, a.seed + 1000 + i, "skill") for i in range(a.skill_matches)]
+    plan = []
+    for k, name in enumerate(compiled):
+        plan += [Match(len(plan) + i, a.seed + 100 * k + i, "normal", name) for i in range(a.matches)]
+    plan += [Match(len(plan) + i, a.seed + 1000 + i, "skill", compiled[0]) for i in range(a.skill_matches)]
     for m in plan[:a.demos]:
         m.demo = f"bot_match_{m.index:02d}"
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
@@ -252,6 +340,10 @@ def main() -> int:
     rounds = sum(m.rounds for m in matches)
     summary = (f"{len(matches)} match(es), {sum(m.ended for m in matches)} ended, {rounds} rounds; "
                f"covenant {bal['covenant_percent']}% of rounds at {a.difficulty}")
+    for name, mb in bal.get("maps", {}).items():
+        sites = ", ".join(f"{s} {t['covenant_percent']}% of {t['rounds']} ({t['plants']} plants, {t['seals']} seals)"
+                          for s, t in mb["sites"].items())
+        summary += f"; {name} {mb['covenant_percent']}% ({sites})"
     if "hard_percent" in bal:
         summary += f"; hard beat easy in {bal['hard_percent']}% of rounds"
     if "throws_per_match" in bal:
@@ -269,6 +361,7 @@ def main() -> int:
             "matches": [{"index": m.index, "seed": m.seed, "kind": m.kind, "rc": m.rc, "ended": m.ended,
                          "rounds": m.rounds, "score": m.score, "side_wins": m.side_wins,
                          "skill_wins": m.skill_wins, "throws": m.throws, "signatures": m.signatures,
+                         "map": m.map, "sites": m.sites, "buys": m.buys, "uses": m.uses,
                          "seconds": round(m.seconds, 1),
                          "deterministic": m.deterministic, "findings": m.findings} for m in matches],
         }, indent=2) + "\n", encoding="utf-8")

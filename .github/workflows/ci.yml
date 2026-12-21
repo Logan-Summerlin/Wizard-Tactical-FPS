@@ -17,8 +17,9 @@
 #     a 10-minute server soak (Xvfb + Mesa llvmpipe)
 #   - nightly-tsan: ThreadSanitizer tests, spike_netsim and the dedicated
 #     server with live bots
-#   - nightly-bots: 20 headless MR12 matches of ten Sunder bots on ashford_keep
-#     and 10 Hard-vs-Easy matches on ashford_gb (bot_matches.py, MVP_PLAN 5.5;
+#   - nightly-bots: 20 headless MR12 matches of ten Sunder bots on each shipped
+#     map (content/defs/maps.gdf, 100 in all, 10-25 s each with -fast) and 10
+#     Hard-vs-Easy matches on ashford_gb (bot_matches.py, MVP_PLAN 5.5;
 #     docs/design/bots.md 8)
 #   - nightly-coverage, nightly-fuzz (10 min per target), nightly-bench
 #     (informational: timings on shared runners are not gates)
@@ -420,7 +421,7 @@ jobs:
       - name: Bot matches (failure and balance checks)
         run: |
           python3 tools/ci/bot_matches.py --build build/linux-server --base build/linux-server/base \
-            --map ashford_keep --matches 20 --demos 2 --check-balance -j 4 \
+            --map shipped --matches 20 --demos 2 --check-balance -j 4 \
             --json build/bot_matches.json --keep-logs build/bot_matches_logs
           # The skill check on the gray box (ashford_keep's skill gap is open: docs/design/bots.md 8).
           python3 tools/ci/bot_matches.py --build build/linux-server --base build/linux-server/base \

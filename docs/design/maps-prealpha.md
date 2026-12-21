@@ -176,17 +176,19 @@ The rule values are the game's own (`map_rules`, read from
 `grim_tests_bots` "map rules: every shipped map..." on the compiled maps,
 2026-12-21). Mean luxel is `tools/ci/map_report.py`'s at each author's last
 pass. The round shares are headless bot matches at Normal (PREALPHA_PLAN
-§4.5) from each author's last run, with the MVP's bots, before the bots
-learned the new arsenal; the status report of the pre-alpha carries the
-final figures.
+§4.5): 12 matches a map (seeds 1000–1011, archetypes on) with the bots of
+the arsenal v2's stage C ([bots.md §10](bots.md#10-the-arsenal-v2-and-the-larger-maps-pre-alpha)),
+2026-12-21, Mirewood Abbey after its marsh change; the Covenant's share of
+each site's rounds follows in brackets. Before stage C, with the MVP's bots,
+they were 51.7%, 63.3%, 57.1%, 58.8% and 55.5%.
 
 | Map | Envelope (u) | Covenant to A / B (s) | Wardens to A / B (s) | Rotation (s) | Mid lead (s) | Longest sightline (u) | Spawn sight | Mean luxel | Covenant round share |
 |---|---|---|---|---|---|---|---|---|---|
-| `ashford_keep` | 5,544 × 4,488 | 26.6 / 26.5 | 10.9 / 12.1 | 17.3 | 4.6 | 3,487 (one lane over 3,000) | 0 / 0 | 97.4 | 51.7% (147 rounds, with the gate at 8 s) |
-| `mirewood_abbey` | 5,696 × 4,712 | 25.1 / 26.5 | 10.6 / 11.4 | 21.5 | 4.1 | 2,850 | 0 / 0 | 103.4 | 63.3% (267 rounds) |
-| `velthar_spire` | 5,704 × 5,448 | 26.8 / 26.9 | 12.1 / 13.0 | 19.1 | 4.5 | 2,831 | 0 / 0 | 92.7 | 57.1% (275 rounds) |
-| `emberforge` | 5,896 × 5,512 | 27.0 / 27.2 | 10.9 / 11.2 | 18.4 | 3.4 | 2,852 | 0 / 0 | 88.8 | 58.8% (267 rounds) |
-| `frostmere_harbor` | 5,704 × 5,064 | 26.4 / 25.5 | 10.9 / 11.9 | 20.2 | 3.8 | 2,835 | 0 / 0 | 95.7 | 55.5% (272 rounds) |
+| `ashford_keep` | 5,544 × 4,488 | 26.6 / 26.5 | 10.9 / 12.1 | 17.3 | 4.6 | 3,487 (one lane over 3,000) | 0 / 0 | 97.4 | 57.8% of 256 rounds (A 52.2%, B 62.4%) |
+| `mirewood_abbey` | 5,696 × 4,712 | 25.1 / 26.5 | 10.6 / 11.4 | 21.5 | 4.1 | 2,850 | 0 / 0 | 103.4 | 61.7% of 269 rounds (A 49.0%, **B 77.5%**) |
+| `velthar_spire` | 5,704 × 5,448 | 26.8 / 26.9 | 12.1 / 13.0 | 19.1 | 4.5 | 2,831 | 0 / 0 | 92.7 | 56.5% of 253 rounds (A 57.1%, B 55.8%) |
+| `emberforge` | 5,896 × 5,512 | 27.0 / 27.2 | 10.9 / 11.2 | 18.4 | 3.4 | 2,852 | 0 / 0 | 88.8 | 43.8% of 283 rounds (A 36.0%, B 54.1%) |
+| `frostmere_harbor` | 5,704 × 5,064 | 26.4 / 25.5 | 10.9 / 11.9 | 20.2 | 3.8 | 2,835 | 0 / 0 | 95.7 | 50.2% of 239 rounds (A 59.6%, B 43.0%) |
 
 Spawn sight is the two rules `spawn_sight_buy_zones` and
 `spawn_sight_early_reach`: lines between the buy zones, and lines from a
@@ -204,3 +206,16 @@ Known deviations, each recorded in its layout module's docstring:
   Frostmere (the kit's corrected width); Ashford Keep has none.
 * **Skill routes** are checked against the movement metrics by numbers; none
   was timed by a player.
+* **Mirewood Abbey's B** (the scriptorium) went to the Covenant in 77.5% of
+  its rounds with the stage C bots (12 matches; 69–78% over seven runs of 12
+  or 24), above the 64% a site may have: the Covenant planted in 92% of them
+  and the Wardens Sealed 16% of those plants (A: 68% and 38%). The bots'
+  rotation, retake and 3–2 stack (bots.md §4, §5) did not move it, nor did
+  two hint changes tried and reverted (a deep hold at (2272, 1296) in place
+  of the west-door screen hold, a gallery hold at (1920, 1408), a retake
+  point in the hall in place of (1600, 960)). Both Covenant lanes reach the
+  site through the one west door and the Wardens' rotation is the map's
+  longest (21.5 s): the map needs a Warden angle onto the parlour–undercroft
+  junction or a shorter Warden way to B, which is layout work (walls, doors).
+* **Frostmere Harbor's fish loft drop** (128 u into site A) is not used by
+  bots: the navmesh has no off-mesh links (bots.md §10).

@@ -12,7 +12,9 @@ namespace game {
 class SpellTable;
 
 // What a utility is for the bots' rules (bot_utility.h utility_kind: from its definition).
-enum class UtilityKind : u8 { None = 0, Fog, Flash, Fire, Blast, Summon, Count };
+// Frost: a field that slows and grounds (the Rime Rune); Heal: a field that heals (the Sanctuary
+// Rune); Trap: a proximity fuse (the Snare Glyph); arsenal v2.
+enum class UtilityKind : u8 { None = 0, Fog, Flash, Fire, Blast, Summon, Frost, Heal, Trap, Count };
 
 // What a bot does this tick.
 struct BotOutput {
@@ -113,8 +115,9 @@ struct TeamPlan {
     // Wardens: the site each slot holds ('A', 'B', or 'M' for the rotator) and which hold.
     char hold_site[kMaxPlayers] = {};
     u8 hold_index[kMaxPlayers] = {};
-    char rotate_to = 0;  // a site the Wardens rotate to (enemies seen there), 0 = none
-    i8 sealer = -1;      // after a plant: the Warden bot that Seals the Rift (the others cover it), -1 = none
+    char rotate_to = 0;      // a site the Wardens rotate to (enemies seen there), 0 = none
+    i8 sealer = -1;          // after a plant: the Warden bot that Seals the Rift (the others cover it), -1 = none
+    bool retake_go = false;  // after a plant: the Wardens have gathered (or waited long enough): they go in together
     // Throws teammates have started, per UtilityKind: where, and until when the claim holds.
     Vec3 claim_at[static_cast<u32>(UtilityKind::Count)];
     u32 claim_until[static_cast<u32>(UtilityKind::Count)] = {};

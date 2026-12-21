@@ -81,6 +81,7 @@ public:
     u32 thrown(UtilityKind kind) const { return thrown_[static_cast<u32>(kind)]; }
     bool released() const { return released_; }
     UtilityKind last_kind() const { return request_.kind; }
+    u16 last_item() const { return request_.item; }
 
 private:
     enum class Phase : u8 { Idle, Select, Aim, Hold };

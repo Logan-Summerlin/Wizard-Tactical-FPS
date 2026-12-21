@@ -99,6 +99,9 @@ inline constexpr u32 kProjectileNextAura = 3;
 // [0] the tick it goes off (a proximity glyph: the end of its lifetime), [1] bounces, [2] 1 while
 // at rest, [3] and [4] the throw direction, [5] and [6] the glyph's arming (sv_glyph.cpp).
 inline constexpr u32 kProjectileThrown = 1u << 4;
+// A proximity glyph's user[] words (sv_glyph.cpp): the tick it arms (0: not settled), 1 once armed.
+inline constexpr u32 kGlyphArmTick = 5;
+inline constexpr u32 kGlyphArmed = 6;
 // ProjectileComponent::flags bit of a signature bolt (the Hex Mark; sv_archetypes.cpp moves it,
 // not combat_run_projectiles). user[0] = the signature index + 1.
 inline constexpr u32 kProjectileSignature = 1u << 5;
@@ -124,6 +127,7 @@ struct FieldState {
     bool slow = false;     // Rime for those inside (arsenal-v2 2.8)
     bool no_jump = false;  // Grounded for those inside
     f32 heal = 0.0f;       // health per second for the owner's team inside (their Burn ends)
+    u32 healed = 0;        // player slots this field has healed (bit per slot: a Heal event on the first)
 };
 
 struct SpellWorld {

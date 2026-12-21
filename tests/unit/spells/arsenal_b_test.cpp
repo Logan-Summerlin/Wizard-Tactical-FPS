@@ -8,6 +8,8 @@
 #include <memory>
 #include <string>
 
+#include "game/server/bot_arsenal.h"
+#include "game/server/bot_utility.h"
 #include "game/server/sv_archetypes.h"
 #include "game/server/sv_combat.h"
 #include "game/shared/effect_events.h"
@@ -221,10 +223,12 @@ TEST_CASE("arsenal b: a heal field heals the owner's team up to 100, not enemies
     CHECK(t.p(owner).health == doctest::Approx(52.5f));  // 10 hp/s x 0.25 s
     CHECK(t.p(mate).health == doctest::Approx(100.0f));  // capped
     CHECK(t.p(enemy).health == doctest::Approx(50.0f));  // enemies get nothing
+    CHECK(t.seen[kSpellEvHeal] == 2);                    // one Heal event a slot healed (the voice line)
     CHECK_FALSE(t.has(mate, kStatusBurn));
     CHECK(t.sw->burns[t.w->player_handle(mate).index()].end_tick == 0);
     t.run(kFieldDamageInterval);
     CHECK(t.p(owner).health == doctest::Approx(55.0f));
+    CHECK(t.seen[kSpellEvHeal] == 2);  // not again for the same field
     CHECK(t.p(enemy).health == doctest::Approx(50.0f));
 }
 
@@ -497,4 +501,74 @@ TEST_CASE("arsenal b: a leap's speed counts toward fall damage as a fireball jum
 TEST_CASE("arsenal b: the bunny-hop cap is 1.20") {
     const MoveVars v;
     CHECK(v.bhop_cap == 1.20f);
+}
+
+// ---- What the bots know of the new things (bots.md 10, arsenal-v2 6) ------------------------------
+
+TEST_CASE("arsenal b bots: the alternate and utility kinds come from the definitions, not the names") {
+    World t;
+    CHECK(bot_alt_kind(t.def("frostshard_staff").cast[1], 1) == BotAltKind::Wall);
+    CHECK(bot_alt_kind(t.def("stone_bulwark").cast[0], 0) == BotAltKind::ItemWall);
+    CHECK(bot_alt_kind(t.def("hellfire_censer").cast[1], 1) == BotAltKind::Lob);    // Flame Carpet
+    CHECK(bot_alt_kind(t.def("stormcaller_staff").cast[1], 1) == BotAltKind::Lob);  // Ball Lightning
+    CHECK(bot_alt_kind(t.def("fireball_staff").cast[1], 1) == BotAltKind::Bomb);    // Cinder Bomb
+    CHECK(bot_alt_kind(t.def("gale_staff").cast[1], 1) == BotAltKind::None);        // Wind Leap: never
+    CHECK(bot_alt_kind(t.def("fireball_staff").cast[0], 0) == BotAltKind::None);
+    CHECK(utility_kind(t.def("rime_rune").cast[0]) == UtilityKind::Frost);
+    CHECK(utility_kind(t.def("sanctuary_rune").cast[0]) == UtilityKind::Heal);
+    CHECK(utility_kind(t.def("snare_glyph").cast[0]) == UtilityKind::Trap);
+}
+
+TEST_CASE("arsenal b bots: a standing wall across the way is seen within reach, not beside it") {
+    World t;
+    const u32 caster = t.add("caster", kTeamWardens, Vec3(-800, 0, 40));
+    t.give(caster, "frostshard_staff");
+    t.press(caster, Vec3(-500, 0, 0), kAlt);
+    REQUIRE(t.standing_barriers("frostshard_staff") == 1);
+    const Vec3 from(-700, 0, 0);
+    CHECK(bot_barrier_across(*t.w, from, Vec3(-200, 0, 0), 260.0f).valid());
+    CHECK_FALSE(bot_barrier_across(*t.w, from, Vec3(-200, 0, 0), 120.0f).valid());                  // beyond reach
+    CHECK_FALSE(bot_barrier_across(*t.w, from, Vec3(-700, 600, 0), 260.0f).valid());                // another way
+    CHECK_FALSE(bot_barrier_across(*t.w, Vec3(-700, 0, 300), Vec3(-200, 0, 300), 260.0f).valid());  // other floor
+}
+
+TEST_CASE("arsenal b bots: a bot knows when it stands in its team's Rime field") {
+    World t;
+    const u32 owner = t.add("owner", kTeamCovenant, Vec3(-600, -300, 40));
+    const ItemSpellDef& d = t.def("rime_rune");
+    combat_spawn_field(*t.sw, t.w->player_handle(owner), d, d.cast[0], Vec3(0, -300, 0));
+    t.run();
+    Vec3 c;
+    f32 r = 0.0f;
+    REQUIRE(bot_in_slow_field(*t.w, kTeamCovenant, Vec3(30, -300, 0), &c, &r));
+    CHECK(grim::length2d(c - Vec3(0, -300, 0)) < 1.0f);
+    CHECK(r > 0.0f);
+    CHECK_FALSE(bot_in_slow_field(*t.w, kTeamWardens, Vec3(30, -300, 0), &c, &r));  // not the other team's
+    CHECK_FALSE(bot_in_slow_field(*t.w, kTeamCovenant, Vec3(0, -300 + r + 64, 0), &c, &r));
+    // A heal field does not count.
+    const ItemSpellDef& heal = t.def("sanctuary_rune");
+    combat_spawn_field(*t.sw, t.w->player_handle(owner), heal, heal.cast[0], Vec3(-600, 600, 0));
+    t.run();
+    CHECK_FALSE(bot_in_slow_field(*t.w, kTeamCovenant, Vec3(-600, 600, 0), &c, &r));
+}
+
+TEST_CASE("arsenal b bots: an enemy sees an armed glyph it can see; its thrower's team does not count it") {
+    World t;
+    const u32 owner = t.add("owner", kTeamCovenant, Vec3(-800, 0, 40));
+    const u32 mate = t.add("mate", kTeamCovenant, Vec3(-800, 600, 40));
+    const u32 enemy = t.add("enemy", kTeamWardens, Vec3(-400, 750, 40));
+    t.drop_thrown(owner, "snare_glyph", Vec3(-400, 300, 0));
+    t.run();
+    Vec3 at;
+    f32 trigger = 0.0f;
+    const Vec3 near(-400, 400, 0);
+    CHECK_FALSE(bot_enemy_glyph_near(*t.w, t.p(enemy), near, 64.0f, 1500.0f, &at, &trigger));  // not armed yet
+    t.run(seconds_to_ticks(1.5f));
+    REQUIRE(t.thrown("snare_glyph") == 1);
+    REQUIRE(bot_enemy_glyph_near(*t.w, t.p(enemy), near, 64.0f, 1500.0f, &at, &trigger));
+    CHECK(trigger == doctest::Approx(96.0f));
+    CHECK(grim::length2d(at - Vec3(-400, 300, 0)) < 8.0f);
+    CHECK_FALSE(bot_enemy_glyph_near(*t.w, t.p(mate), near, 64.0f, 1500.0f, &at, &trigger));
+    CHECK_FALSE(bot_enemy_glyph_near(*t.w, t.p(enemy), Vec3(-400, 700, 0), 64.0f, 1500.0f, &at, &trigger));
+    CHECK_FALSE(bot_enemy_glyph_near(*t.w, t.p(enemy), near, 64.0f, 200.0f, &at, &trigger));  // out of sight range
 }

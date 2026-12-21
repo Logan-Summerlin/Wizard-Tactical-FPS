@@ -103,7 +103,7 @@ bool field_heals(const GameWorld& w, const FieldState& f, u32 slot) {
 }
 
 // A field tick's heal (arsenal-v2 2.8): health up to kFieldHealCap, and the Burn ends.
-void field_heal(SpellWorld& sw, const FieldState& f, const ItemSpellDef& def, u32 slot) {
+void field_heal(SpellWorld& sw, FieldState& f, const ItemSpellDef& def, u32 slot) {
     GameWorld& w = *sw.world;
     PlayerComponent* p = w.player(slot);
     if (!p || !field_heals(w, f, slot)) return;
@@ -113,8 +113,17 @@ void field_heal(SpellWorld& sw, const FieldState& f, const ItemSpellDef& def, u3
     p->status_end_tick[kStatusBurn] = 0;
     if (p->health >= kFieldHealCap) return;
     const f32 amount = f.heal * static_cast<f32>(kFieldDamageInterval) * grim::kTickSecondsF;
+    const f32 before = p->health;
     p->health = grim::min(p->health + amount, kFieldHealCap);
     combat_sound_event(w, target, def.cast[0].hit_sound.id, p->pm.origin);
+    const u32 bit = 1u << slot;
+    if (f.healed & bit) return;
+    f.healed |= bit;
+    if (GameEvent* ev = combat_spell_event(w, kSpellEvHeal, false, target, def.item_id)) {
+        ev->other = f.owner;
+        ev->position = p->pm.origin;
+        ev->fparam = p->health - before;
+    }
 }
 
 // A slow or no-jump field refreshes its status; the event goes out only when it starts.
@@ -130,7 +139,7 @@ void field_status(SpellWorld& sw, const FieldState& f, const ItemSpellDef& def, 
 }
 
 // One field tick on the player in `slot`, who is inside: damage, statuses, healing.
-void field_touch(SpellWorld& sw, const FieldState& f, const ItemSpellDef& def, u32 slot) {
+void field_touch(SpellWorld& sw, FieldState& f, const ItemSpellDef& def, u32 slot) {
     GameWorld& w = *sw.world;
     const EntityHandle target = w.player_handle(slot);
     if (f.dps > 0.0f) {

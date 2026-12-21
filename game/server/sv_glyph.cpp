@@ -16,8 +16,6 @@ namespace game {
 
 namespace {
 
-constexpr u32 kGlyphArmTick = 5;    // user[] word: the tick it arms
-constexpr u32 kGlyphArmed = 6;      // user[] word: 1 once armed
 constexpr u32 kMaxArmedGlyphs = 3;  // per team; the oldest fizzles
 
 bool is_glyph(const SpellWorld& sw, const ProjectileComponent& pc) {

@@ -455,10 +455,16 @@ void voice_event(const ClientFrame& frame, const GameEvent& e) {
     switch (e.type) {
         case GameEventType::Kill: kill_event(frame, e); break;
         case GameEventType::DamageTaken: damage_event(frame, e); break;
-        case GameEventType::Spell: cast_event(frame, e); break;
+        case GameEventType::Spell:
+            // HEALED: a heal field's first heal of the own player (kSpellEvHeal, arsenal-v2 2.8).
+            if ((e.flags & kSpellEvKindMask) == kSpellEvHeal) {
+                if (frame.has_player && e.entity.index() == frame.player.slot + 1u)
+                    say(frame, frame.player.slot, VoiceLine::Healed);
+                break;
+            }
+            cast_event(frame, e);
+            break;
         case GameEventType::Mode: mode_event(frame, e); break;
-        // HEALED: the Sanctuary field's heal event comes with the gameplay merge; it calls
-        // say(frame, healed_slot, VoiceLine::Healed) on the first heal in a field.
         default: break;
     }
 }

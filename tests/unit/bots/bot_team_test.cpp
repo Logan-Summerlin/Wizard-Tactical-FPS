@@ -161,3 +161,24 @@ TEST_CASE("bot team: the Covenant executes no earlier than it can have staged be
         CHECK(p.execute_tick >= sim.w->tick() + seconds_to_ticks(site->route[0].stage_seconds + 4.0f) - 2u);
     }
 }
+
+TEST_CASE("bot team: the Wardens' rotation scales with the map's rotation time (bots.md 4)") {
+    // The MVP map (about 12.5 s between the sites) keeps the old rule: two enemies known.
+    CHECK(game::bot_rotation_scale(10.0f) == doctest::Approx(1.0f));
+    CHECK(game::bot_rotation_scale(12.5f) == doctest::Approx(1.0f));
+    CHECK(game::bot_rotation_scale(17.5f) == doctest::Approx(1.4f));
+    CHECK(game::bot_rotation_scale(40.0f) == doctest::Approx(1.8f));
+    CHECK(game::bot_rotation_need(1.0f, true) == 2);
+    CHECK(game::bot_rotation_need(1.0f, false) == 2);
+    // On a large map one enemy seen is enough; heard only, still two.
+    CHECK(game::bot_rotation_need(1.4f, true) == 1);
+    CHECK(game::bot_rotation_need(1.4f, false) == 2);
+}
+
+TEST_CASE("bot team: the Wardens stack a third holder on a site the Covenant keeps winning on (bots.md 4)") {
+    CHECK(game::bot_stack_site(0, 0) == 0);
+    CHECK(game::bot_stack_site(2, 0) == 0);
+    CHECK(game::bot_stack_site(3, 0) == 'A');
+    CHECK(game::bot_stack_site(4, 7) == 'B');
+    CHECK(game::bot_stack_site(5, 7) == 0);
+}
