@@ -1,9 +1,12 @@
 # SPELLSTRIKE playtest build @BUILD_ID@
 
-Thank you for playing. This is an early, offline playtest build of
-SPELLSTRIKE, a tactical shooter where the guns are spells. Everything you see
-is unfinished: the map and effects are temporary art. What we want to learn is whether the core loop is fun, and what
-breaks.
+Thank you for playing. This is the **pre-alpha** playtest build of
+SPELLSTRIKE, a tactical shooter where the guns are spells: five maps, a
+spell arsenal of its own (streams, arcs, walls, traps, healing ground) and
+ten characters in two teams. Everything you see and hear is unfinished: the
+maps, characters and effects are temporary art and the voices are
+synthesised placeholders. What we want to learn is whether the core loop is
+fun, and what breaks.
 
 ## 1. Start the game
 
@@ -33,10 +36,12 @@ at your desktop resolution and the Medium graphics preset; change them in
 **Settings**. **Play Offline** chooses your side (or Auto), the bots'
 difficulty (Easy, Normal, Hard), the match length (Short: first to 9 of 16
 rounds; Full: first to 13 of 24), whether archetypes are on and which one you
-play, then **Start** loads a **Sunder** match on **Ashford Keep** with nine
-bots, so both teams have five players. The bots buy, fight, throw utilities,
-plant, Seal and use their archetypes' spells. The map's layout is final; its
-art is temporary.
+play, and the **map** (Ashford Keep, Mirewood Abbey, the Spire of Vel'Thar,
+Emberforge, Frostmere Harbor, or Random), then **Start** loads a **Sunder**
+match with nine bots, so both teams have five players. The bots buy, fight,
+throw utilities, plant, Seal and use every spell you can buy. The **Wardens**
+(defenders) wear white, gold and light blue; the **Covenant** (attackers)
+black, dark red and dark blue.
 
 **Esc** opens the pause menu (the match waits while it is open): Resume,
 Settings, Controls or Leave match, which brings you back to the main menu.
@@ -77,8 +82,8 @@ To quit, choose **Quit** in the main menu.
 | Space | jump |
 | Ctrl | crouch |
 | Shift | walk (quiet) |
-| Left mouse | cast: one cast per press (nothing fires while the button is held) |
-| Right mouse | alternative cast (the dagger's stab, a short throw) or zoom |
+| Left mouse | cast: one cast per press. Two spells are streams you hold: the Hellfire Censer's flame and the Chain Lightning Tome's arc (they use fuel, which refills when you let go) |
+| Right mouse | the focus's second spell (section 3), the dagger's stab, a short throw, or zoom |
 | R | recharge from your reserve |
 | E (hold) | use: doors, plant the Rift Seed, Seal the Rift |
 | 1 to 5 | primary, wand, melee, utility, Rift Seed |
@@ -96,11 +101,42 @@ To quit, choose **Quit** in the main menu.
 Every key can be changed in **Settings > Keys** (Enter, then the new key;
 Backspace clears). **Settings** also has the video options (preset, window
 mode, resolution, field of view, brightness), the volumes, the mouse
-(sensitivity, invert, raw input), the crosshair (with a preview) and the HUD
-scale. Your settings are saved when you leave the settings and when you quit.
-The menus work with the arrow keys, Enter and Esc or with the mouse.
+(sensitivity, invert, raw input), the crosshair (with a preview), the HUD
+scale and whether the voice lines show captions; **Audio** has a voice
+volume and can turn the voice lines off. Your settings are saved when you
+leave the settings and when you quit. The menus work with the arrow keys,
+Enter and Esc or with the mouse.
 
-## 3. Useful console commands
+## 3. Spells
+
+**Stop, then cast.** Every spell is most accurate when you stand still;
+running and jumping spread your casts. Hopping well carries a little extra
+speed (up to 1.2 times the running speed), and every landing slows you: it
+is a way to travel, not to fight.
+
+| Focus | Left mouse | Right mouse |
+|---|---|---|
+| Prism Wand | a bolt that bounces off two walls | |
+| Thunder Rod, Stormcaller Staff (Covenant) | a bolt that jumps to a second enemy nearby | Stormcaller: Ball Lightning, a slow orb that shocks everyone near its path |
+| Frostshard Staff | ice shards that slow, more with every hit | an Ice Wall (fire melts it) |
+| Hellfire Censer (Covenant) | hold: a short stream of flame | Flame Carpet: a patch of burning floor |
+| Gale Staff (Wardens) | a blast that throws enemies back | Wind Leap: throws you where you look |
+| Fireball Staff | a fireball | Cinder Bomb: a lobbed, smaller blast that goes over low cover |
+| Chain Lightning Tome | hold: an arc that jumps to a second enemy | |
+| Arcane Lancet (Wardens) | a precise lance | Arcane Orb: bounces off three walls |
+| Hunter's Longbow, Void Lance | a drawn arrow; a heavy lance | zoom |
+
+| Utility | What it does |
+|---|---|
+| Fog Scroll, Sunburst Rune, Dragonfire Flask, Thunder Rune, Grave Bell | fog, a blinding flash, fire on the floor, a blast, two Skeletons |
+| Rime Rune | a frost field: slows, nobody inside can jump, puts out fire |
+| Sanctuary Rune | a circle that heals whoever stands in it and ends burning |
+| Snare Glyph | a trap on a floor or wall: arms after a moment, goes off when an enemy comes close, slows and grounds them. A blast clears it |
+| Stone Bulwark | a low stone wall to plant or hold behind; you can stand on it |
+
+You carry at most four utilities.
+
+## 4. Useful console commands
 
 | Command | What it does |
 |---|---|
@@ -114,17 +150,21 @@ The menus work with the arrow keys, Enter and Esc or with the mouse.
 | `fov_desired 100` | field of view |
 | `quit` | exits |
 
-## 4. Known issues
+## 5. Known issues
 
-* Temporary art and sounds everywhere. Every wand, staff, bow and blade has
-  its own model and animations in your hand; the utilities (scrolls, runes,
-  flasks, the bell) still show the plain staff. Each team has five different
+* Temporary art and sounds everywhere; the voice lines are synthesised
+  babble with the real captions. Every wand, staff, bow and blade has its own
+  model and animations in your hand; the utilities (scrolls, runes, flasks,
+  the bell) still show the plain staff. Each team has five different
   characters; which one a player is follows from the player's slot and
-  cannot be chosen yet. Other players' hands are empty, and a dropped item
-  lies on the ground with an arm attached.
+  cannot be chosen yet. A dropped item lies on the ground with an arm
+  attached.
+* Nobody has played these five maps or the new spells yet except bots: the
+  prices, damage and timings are first values. Tell us what is too strong.
+* Against bots the attackers take some sites more easily than the other one
+  of the same map (Frostmere Harbor's A, the Spire's A, Mirewood Abbey's B).
 * If you played an earlier build, F is not bound yet (your saved keys win):
   bind **Inspect item** in **Settings > Keys**.
-* Hard bots are weaker on attack on Ashford Keep than intended.
 * There is no archetype picker with counts per team yet: use the Play
   Offline menu or the `archetype` console command.
 * Fog is a fixed-size sphere and fire a fixed-size disc: they do not flow
@@ -134,7 +174,7 @@ The menus work with the arrow keys, Enter and Esc or with the mouse.
 * Linux: if the game says `libOpenGL.so.0` is missing (some minimal
   installs), run `sudo apt install libopengl0`.
 
-## 5. Where your files are
+## 6. Where your files are
 
 The game never writes into the folder you extracted. Settings
 (`config.cfg`), the log (`spellstrike.log`), demos (`demos/`), screenshots
@@ -146,7 +186,7 @@ The game never writes into the folder you extracted. Settings
 So a new build can replace the old folder without losing your settings. Put
 your own commands in `autoexec.cfg` in that folder; it runs at every start.
 
-## 6. Reporting a bug
+## 7. Reporting a bug
 
 Please send:
 

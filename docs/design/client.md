@@ -380,7 +380,7 @@ client therefore takes the round's phases from the Sunder state.
   appear in a 5v5, so no voice set is left out (`audio.sfx`, see
   [audio.md](audio.md) section 3).
 
-### 4.3 Channels (arsenal v2)
+### 4.6 Channels (arsenal v2)
 
 A channelled spell (the Hellfire Stream, Arc Lightning; [spells.md](spells.md)
 5.4) sends one `ChannelStart` and one `ChannelStop`, no event per tick. The
@@ -525,8 +525,8 @@ bot_difficulty D; mp_archetypes A; mp_bots 1; map <map>` after one frame that sh
 maps (`map <name> { title description sky }`, typed schema `map` at the end
 of `defschema.gdf`): `ashford_keep`, `mirewood_abbey`, `velthar_spire`,
 `emberforge`, `frostmere_harbor`. The Map row offers those whose
-`maps/<name>.gbsp` exists in the game data (today `ashford_keep`; the others
-when they are built), then Random, cycled with left / right or a click like
+`maps/<name>.gbsp` exists in the game data (all five in a full content
+build), then Random, cycled with left / right or a click like
 the other value rows; the row under it shows the map's one-line
 description. The choice is remembered in `ui_map` (archived: a map name or
 `random`; Random draws a built map when Start runs). Without a choice, or
