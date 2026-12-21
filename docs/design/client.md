@@ -390,7 +390,12 @@ client draws it from state, not events:
   state says whether a channel runs. Its effect starts at the viewmodel's
   `focus_tip` attachment mapped into the main view
   (`model_viewmodel_to_world`; a point in front of the eye when the model
-  has none) and follows the view.
+  has none) and follows the view. Seen along the view, the caster's own
+  stream is drawn at `kOwnStreamAlpha` (0.18) of its opacity with
+  `FX_SPAWN_OWNER` (every flame of the jet stacks over the crosshair), and
+  the own beam starts `kOwnBeamLead` (6) units ahead of the focus at
+  `kOwnBeamScale` (0.3) of its width and jitter, so it runs visibly from the
+  focus to the crosshair instead of covering the screen.
 * **Other characters:** `kEfSpellChanneling` in the entity state, the held
   item from `held_item`; the effect starts in front of the eye along the
   replicated view angles.
@@ -399,8 +404,9 @@ client draws it from state, not events:
   is the first solid point along the caster's view, traced with the
   client's own collision world (full range in a demo). The cast's
   `loop_sound` loops at the focus while it lasts. The stream's effect
-  (`censer_stream`) is thin, translucent tongues of flame so a player is
-  still seen through it (PREALPHA_PLAN §6).
+  (`censer_stream`) is an additive jet of flame tongues that widens with
+  the cone and dies at its range (speed × life), so a player is still seen
+  through it (PREALPHA_PLAN §6).
 * The viewmodel plays `cast` once at the `ChannelStart` and holds it at
   `kViewmodelChannelHoldShare` (35%) of its length until the channel ends,
   then lets it run on to idle.
@@ -590,7 +596,14 @@ With archetypes on ([archetypes.md §9](archetypes.md#9-implementation-mvp-m8)):
   transparent while rising and sinking): the Wizard's violet and a little
   translucent, an item's from its `barrier { model }` (cached per model id),
   a Frost item's wall (the Ice Wall) pale and see-through, any other item's
-  (the Bulwark) opaque. A thrown entity whose look (`anim_seq`) changes
+  (the Bulwark) opaque. An item's wall shows its rise and its fall: when it
+  is first seen rising, and when it goes down (broken, expired or replaced),
+  the client spawns `ice_wall_rise` / `ice_wall_break` (a Frost item) or
+  `stone_wall_rise` / `stone_wall_break` (any other) at four points along
+  its base (`barrier_phase_fx`; the walls stand along a world axis). Area
+  fields draw their `fx` at the field's radius: scale = radius / 100
+  (`kFieldFxRadius`), so one effect marks the edge of fields of several
+  sizes. A thrown entity whose look (`anim_seq`) changes
   respawns its effect (an armed Snare Glyph shows `glyph_armed`); Skeletons in the undead tint
   ([minions.md](minions.md)); an enemy Marked by the player's team in the
   Marked tint, through walls (depth hack), and as a radar dot.

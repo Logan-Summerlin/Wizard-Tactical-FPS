@@ -1190,6 +1190,11 @@ base Component {
         choice  true "Yes"
         choice  false "No"
     }
+    field scale_with_spawn choices {
+        label   "Sizes follow the spawn scale"
+        choice  true "Yes"
+        choice  false "No"
+    }
     field blend choices {
         label   "Blend"
         choice  alpha "Alpha"
@@ -1274,6 +1279,7 @@ class effect__particles point {
         choice  sphere "Sphere"
         choice  box "Box"
         choice  cone "Cone"
+        choice  ring "Ring"
     }
     field radius float {
         label   "Radius (u)"
@@ -1297,6 +1303,7 @@ class effect__particles point {
         choice  back "Back"
         choice  up "Up"
         choice  random "Random"
+        choice  outward "Outward"
     }
     field speed float {
         label   "Speed: min max (u/s)"

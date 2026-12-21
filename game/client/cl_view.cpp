@@ -52,8 +52,18 @@ constexpr u32 kMaxViewmodels = 32;  // more than the items of items.gdf: every n
 constexpr u32 kBarrierModels = 4;   // barrier models drawn (the Arcane Barrier, the Ice Wall, the Bulwark)
 // Brush models whose visibility the client tracks (indices beyond are always shown).
 constexpr u32 kMaxTrackedBrushModels = 4096;
-// Units ahead of the focus at which the own first-person beam starts (arsenal-v2 2.3).
-constexpr f32 kOwnBeamLead = 40.0f;
+// Units ahead of the focus at which the own first-person beam starts (arsenal-v2 2.3), and the
+// scale of its width and jitter: seen along the view from the focus, a full-width beam would cover
+// the screen; a thin one leaves the focus on screen and runs to the crosshair.
+constexpr f32 kOwnBeamLead = 6.0f;
+constexpr f32 kOwnBeamScale = 0.3f;
+// Opacity of the viewed player's own stream (arsenal-v2 2.2), which the caster sees along its axis.
+constexpr f32 kOwnStreamAlpha = 0.18f;
+// A field's effect is authored for a field of this radius and drawn at the field's own (scale =
+// radius / this), so one effect marks the edge of fields of several sizes (fx.gdf).
+constexpr f32 kFieldFxRadius = 100.0f;
+// An item wall's rise and fall effects are spawned at this many points along its length.
+constexpr u32 kWallFxPoints = 4;
 
 // What a running channel draws and plays (arsenal-v2 2.1): its effect along the view and its loop.
 struct ChannelPresentation {
@@ -77,6 +87,9 @@ struct EntityPresentation {
     u16 loop_sound = 0;
     // Characters: a running channel.
     ChannelPresentation channel;
+    // Barriers: 0 not seen yet, 1 standing (or rising), 2 going down; the base seen last frame.
+    u8 barrier_phase = 0;
+    Vec3 barrier_base;
     // Brush movers: the transform applied last (only changes are pushed, so
     // a static brush entity never overrides model_offset).
     bool brush_applied = false;
@@ -525,9 +538,43 @@ f32 barrier_alpha(const ClientFrame& f, const EntityState& es) {
     return def && def->school == SpellSchool::Frost ? 0.55f : 1.0f;
 }
 
+// The effect of an item wall rising or going down (arsenal-v2 2.10), by its school (ice or stone),
+// spawned at kWallFxPoints points along the wall's base (a wall stands along a world axis). A
+// wall already standing when it comes into view shows no rise.
+void barrier_phase_fx(EntityPresentation& p, const ClientFrame& f, const EntityState& es) {
+    // The base, once the wall has bounds and its interpolated origin has settled (a new entity's
+    // first frames can still lerp from elsewhere): it never moves sideways.
+    const Vec3 base = es.origin + Vec3(0.0f, 0.0f, static_cast<f32>(es.mins[2]));
+    const bool settled = es.maxs[2] > 0 && grim::length2d(base - p.barrier_base) < 0.5f;
+    p.barrier_base = base;
+    if (!settled) return;
+    const u8 phase = (es.effect_bits & kEfDead) ? 2 : 1;
+    if (p.barrier_phase == phase) return;
+    const bool seen = p.barrier_phase != 0;
+    p.barrier_phase = phase;
+    const bool rising = es.mins[2] > 0;  // the part of the model still below the floor
+    const ItemSpellDef* def = spell_def_of(f, es.held_item);
+    if (!def || (phase == 1 && !rising) || (phase == 2 && !seen)) return;
+    const bool ice = def->school == SpellSchool::Frost;
+    const char* name =
+        phase == 1 ? (ice ? "ice_wall_rise" : "stone_wall_rise") : (ice ? "ice_wall_break" : "stone_wall_break");
+    const bool along_x = es.maxs[0] >= es.maxs[1];
+    const Vec3 axis = along_x ? Vec3(1.0f, 0.0f, 0.0f) : Vec3(0.0f, 1.0f, 0.0f);
+    const f32 half = static_cast<f32>(along_x ? es.maxs[0] : es.maxs[1]);
+    grim::FxSpawnParams fp;
+    fp.direction = axis;
+    fp.owner_key = static_cast<i32>(es.number);
+    for (u32 i = 0; i < kWallFxPoints; ++i) {
+        const f32 t = (static_cast<f32>(i) + 0.5f) / static_cast<f32>(kWallFxPoints) * 2.0f - 1.0f;
+        fp.origin = base + axis * (t * half);
+        grim::fx_spawn(name, fp);
+    }
+}
+
 // A barrier: its model at the entity origin (the base sinks below the floor while it rises and
 // when it goes down), fullbright; a hit flashes it, a dissolving one fades.
-void draw_barrier(const ClientFrame& f, const EntityState& es) {
+void draw_barrier(EntityPresentation& p, const ClientFrame& f, const EntityState& es) {
+    if (es.held_item) barrier_phase_fx(p, f, es);
     const grim::ModelHandle model = barrier_model(f, static_cast<u16>(es.model_id));
     if (!model.valid()) return;
     grim::ModelInstance inst;
@@ -627,9 +674,9 @@ void update_projectile(EntityPresentation& p, const ClientFrame& f, const Entity
     }
 }
 
-// An area field (fog, a fire pool): its look (anim_seq = fx id) while it lasts. A parted fog
-// cloud stops emitting and thins out; it fills in again when it closes. A camera inside an
-// unparted fog cloud is covered by it (view_fog_cover).
+// An area field (fog, a fire pool): its look (anim_seq = fx id), drawn at the field's radius, while
+// it lasts. A parted fog cloud stops emitting and thins out; it fills in again when it closes. A
+// camera inside an unparted fog cloud is covered by it (view_fog_cover).
 void update_field(EntityPresentation& p, const ClientFrame& f, const EntityState& es, Vec3 eye) {
     constexpr f32 kFogEdge = 32.0f;  // the cover ramps up over this depth inside the cloud
     const bool parted = (es.effect_bits & kEfFieldParted) != 0;
@@ -649,6 +696,7 @@ void update_field(EntityPresentation& p, const ClientFrame& f, const EntityState
     fp.origin = es.origin;
     fp.direction = Vec3(0.0f, 0.0f, 1.0f);
     fp.normal = Vec3(0.0f, 0.0f, 1.0f);
+    fp.scale = es.maxs[0] > 0 ? static_cast<f32>(es.maxs[0]) / kFieldFxRadius : 1.0f;
     fp.owner_key = static_cast<i32>(es.number);
     p.fx = grim::fx_spawn(name, fp);
 }
@@ -749,9 +797,10 @@ const CastDef* channel_cast_of(const ItemSpellDef* def) {
 
 // A running channel of `item` (id + 1) cast from `from` (the focus) with the caster's eye and view
 // direction: its effect follows the view (a beam to the first solid point the view meets: the
-// client traces its own collision), its loop plays at the focus. nullptr `cd`: no channel.
+// client traces its own collision), its loop plays at the focus. nullptr `cd`: no channel. `own`:
+// the viewed player's channel, seen along the view.
 void update_channel(ChannelPresentation& c, const ClientFrame& f, const CastDef* cd, u16 item, Vec3 from, Vec3 eye,
-                    Vec3 dir, u32 owner) {
+                    Vec3 dir, u32 owner, bool own) {
     if (!cd) {
         if (c.item) stop_channel(c);
         return;
@@ -770,6 +819,13 @@ void update_channel(ChannelPresentation& c, const ClientFrame& f, const CastDef*
         p.end = end;
         p.has_end = true;
         p.owner_key = static_cast<i32>(owner);
+        if (own && cd->delivery == CastDelivery::Stream) {
+            // Seen along the view, every flame of the jet stacks over the crosshair: the caster's own
+            // is drawn fainter, so the target stays visible through it.
+            p.alpha = kOwnStreamAlpha;
+            p.flags = grim::FX_SPAWN_OWNER;
+        }
+        if (own && cd->delivery == CastDelivery::Beam) p.scale = kOwnBeamScale;
         c.fx = cd->channel_fx.name.empty() ? grim::FxHandle() : grim::fx_spawn(cd->channel_fx.name.view(), p);
     } else {
         grim::fx_set_motion(c.fx, from, dir, Vec3());
@@ -795,7 +851,8 @@ void update_character_channel(EntityPresentation& p, const ClientFrame& f, const
     const Vec3 eye = es.origin + Vec3(0.0f, 0.0f, es.duck_frac > 127 ? kEyeOffsetDuck : kEyeOffsetStand);
     Vec3 fwd, right, up;
     grim::angle_vectors(Angles(es.angles[0], es.angles[1], 0.0f), &fwd, &right, &up);
-    update_channel(p.channel, f, cd, es.held_item, eye + fwd * 20.0f + right * 8.0f - up * 12.0f, eye, fwd, es.number);
+    update_channel(p.channel, f, cd, es.held_item, eye + fwd * 20.0f + right * 8.0f - up * 12.0f, eye, fwd, es.number,
+                   false);
 }
 
 // The viewed player's own channel, from the viewmodel's focus (the replicated spell state says
@@ -810,7 +867,7 @@ void update_own_channel(const ClientFrame& f, const grim::RenderView& view) {
     Vec3 from = s.vm_focus_valid ? s.vm_focus : view.origin + fwd * 20.0f + right * 6.0f - up * 8.0f;
     // Seen along the view, a beam's first units would cover the screen: it starts a little ahead.
     if (cd && cd->delivery == CastDelivery::Beam) from += fwd * kOwnBeamLead;
-    update_channel(s.own_channel, f, cd, held_item_of(f), from, view.origin, fwd, f.own_entity);
+    update_channel(s.own_channel, f, cd, held_item_of(f), from, view.origin, fwd, f.own_entity, true);
 }
 
 void drop_presentation(EntityPresentation& p) {
@@ -1084,7 +1141,7 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
             case EntityType::Minion:
                 if (cl_drawothers.b()) draw_character(frame, es, dt, kTeamNone, kUndeadTint);
                 break;
-            case EntityType::Barrier: draw_barrier(frame, es); break;
+            case EntityType::Barrier: draw_barrier(p, frame, es); break;
             case EntityType::DroppedItem: draw_dropped_item(p, frame, es); break;
             case EntityType::RiftSeed: draw_rift(p, frame, es); break;
             case EntityType::Projectile: update_projectile(p, frame, es); break;

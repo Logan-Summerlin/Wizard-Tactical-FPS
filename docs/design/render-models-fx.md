@@ -306,9 +306,11 @@ Per component:
   axial along the spawn direction).
 * `glow`: `size` world units (32), `min_pixels` px@720p (0 = the 2 px readability floor), `screen_size` px@720p
   (0), `fade_distance` (0), `occlusion` (true), `random_rotation`.
-* `particles`: `count` burst (0, ≤ 1024), `rate` per second (0, ≤ 4096), `shape point|sphere|box|cone` (point),
-  `radius` (0), `extents x y z` (box), `cone_angle` half angle deg (30), `axis normal|direction|back|up|random`
-  (normal), `speed min max` (0 0), `life min max` (0.5 1), `size start [end]` (4, end = start), `gravity` (0, × 800),
+* `particles`: `count` burst (0, ≤ 1024), `rate` per second (0, ≤ 4096), `shape point|sphere|box|cone|ring`
+  (point: the origin; sphere: in a ball of `radius`; box: in world-axis `extents`; cone: on a disc of `radius`
+  across the axis; ring: on the circle of `radius` across the axis, the edge of an area), `radius` (0),
+  `extents x y z` (box), `cone_angle` half angle deg (30), `axis normal|direction|back|up|random|outward` (normal;
+  outward: from the component origin to the particle's start point, so a ring spreads across the spawn normal), `speed min max` (0 0), `life min max` (0.5 1), `size start [end]` (4, end = start), `gravity` (0, × 800),
   `drag` (0), `spin min max` deg/s, `random_frame`, `animate`, `pixel` + `pixel_size min max` (1 3),
   `inherit_velocity` fraction (0), `along_path` (emit along the moved path: projectile trails).
   Cosmetic counts and rates are multiplied by `render_scene_particle_density()`.
@@ -334,6 +336,28 @@ arcane_bolt chain_lightning void_trail void_impact frost_impact censer_flames ga
 impact_stone impact_wood impact_metal impact_dirt impact_plaster impact_glass impact_water dust_land
 footstep_dust spawn_flash`. School colours follow 9.14 (fire orange-red, storm blue-white, arcane violet, frost
 cyan-white); team colours never appear in effects.
+
+Arsenal v2 (arsenal-v2.md 3; still placeholders built from the existing sprites, readable first):
+
+| Effect | Spell | Look |
+|---|---|---|
+| `censer_stream` | Hellfire Stream (channel) | additive jet of flame tongues from 56 units ahead of the focus, widening with the 9° cone and dying at 420 (speed × life); embers; a light walking 160 units along the jet. The caster's own is drawn at 0.18 opacity ([client.md](client.md) 4.3) |
+| `fire_pool` | Flame Carpet, Dragonfire Flask | ring of tall flames on a glowing band at the field's edge, lower flames inside, a scorch decal, a flickering light |
+| `rime_field`, `rime_burst` | Rime Rune | frost mist, a pale glow band and crystals along the edge, thin mist inside; the burst is a wave of frost rolling out to 180 |
+| `sanctuary_field`, `sanctuary_bloom` | Sanctuary Rune | a fence of rising gold sparks and a soft gold band at the edge, motes inside, a pulsing warm light; the bloom spreads a gold ring to 150 |
+| `glyph_thrown`, `glyph_armed`, `glyph_blast` | Snare Glyph (and the Rime Rune in flight) | frost-blue spark with a trail; armed: a faint ring of sparks (radius 16) and a slow pulsing glow; going off: a frost wave out to the 150 blast radius, flash, shake |
+| `arc_beam` | Arc Lightning | blue-white beam with a white core in a faint violet halo |
+| `ball_lightning` | Ball Lightning | crackling orb, sparks, and a halo of soft violet-blue glows at its 150 aura radius (the zaps are `storm_bolt` tracers) |
+| `prism_bolt`, `prism_impact` | Prism Bolt | violet-white spark with a thin violet streak; violet burst at each bounce (half size) |
+| `arcane_orb` | Arcane Orb | violet orb with a violet streak and motes (bounces: `void_impact`, half size) |
+| `gale_blast` | Gale Blast, Wind Leap | pale green puffs and wind streaks along the aim, and a ring of air bursting across the aim (aimed at the floor for a leap, round the caster's feet) |
+| `wall_rise_dust` | Ice Wall, Stone Bulwark (cast impact_fx) | a low puff of dust at the centre of the base |
+| `ice_wall_rise`, `ice_wall_break`, `stone_wall_rise`, `stone_wall_break` | Ice Wall, Stone Bulwark | spawned by the client at four points along the wall's base ([client.md](client.md) 9): ice crystals and frost mist thrown up while it rises, shards and mist when it goes down; dust and grit, then chunks and a dust cloud |
+
+Field effects (`fire_pool`, `rime_field`, `sanctuary_field`, `fog_cloud`) are drawn at scale = field radius / 100,
+so they are authored for a field of radius 100 (`fog_cloud` keeps its size: `scale_with_spawn false`). The Cinder
+Bomb, the chain arcs of Thunderclap, Lightning Bolt and Arc Lightning and the Ball Lightning's zaps use the authored
+`fireball`, `explosion_fire` and `storm_bolt` unchanged.
 
 ## 12. Shaders
 

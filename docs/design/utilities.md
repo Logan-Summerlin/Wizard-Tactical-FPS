@@ -161,7 +161,10 @@ and `muffle` keys are schema only (after the MVP).
   joined mid-flight).
 * **Going off:** `impact_fx` (`fog_burst`, `sunburst_flash`,
   `flask_shatter`, `thunder_blast`) with the cast's `dlight`.
-* **Fields:** the field's `fx` (`fog_cloud`, `fire_pool`) while it lasts.
+* **Fields:** the field's `fx` (`fog_cloud`, `fire_pool`) while it lasts,
+  drawn at scale radius / 100 (an effect is authored for a field of radius
+  100; `fog_cloud` opts out with `scale_with_spawn false`). The fire, frost
+  and holy fields mark their edge with a `shape ring` emitter.
   The fog cloud is short-lived puffs emitted all the time, so it thins out
   within about a second when the client stops it while the cloud is parted;
   it is a gameplay effect (never thinned by `r_particle_density`).
