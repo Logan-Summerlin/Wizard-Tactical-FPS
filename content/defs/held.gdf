@@ -38,7 +38,6 @@ held arming_sword         { focus dagger }   // no sword model: the dagger's swi
 held hex_wand             { focus wand }
 held warden_wand          { focus wand }
 held prism_wand           { focus wand }
-held arcane_darts         { focus wand }
 held hand_crossbow        { focus wand }     // aimed one-handed: the wand's flick
 held thunder_rod          { focus wand }
 

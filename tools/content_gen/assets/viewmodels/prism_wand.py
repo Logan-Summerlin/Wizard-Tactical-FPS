@@ -1,4 +1,4 @@
-"""Arcane Darts viewmodel: a bought sidearm, a conductor's baton that throws three violet darts.
+"""Prism Wand viewmodel (the baton the MVP's Arcane Darts had): a bought sidearm, a conductor's baton.
 
 The object: a short baton of dark lacquered wood with a brass pommel and ferrule, a brass tip
 collar whose three swept barbs hold a violet crystal bead (the focus tip), and three dart-shaped
@@ -25,7 +25,7 @@ from .. import quat as Q
 from ..mesh import Ring
 from . import kit as K
 
-NAME = "v_arcane_darts"
+NAME = "v_prism_wand"
 SHOWS = "a lacquered conductor's baton with a violet crystal tip and three orbiting crystal darts"
 CAST_INTERVAL = 0.5          # seconds between casts (content/defs/items.gdf)
 RECHARGE_SECONDS = 2.4       # length the recharge clip is authored at

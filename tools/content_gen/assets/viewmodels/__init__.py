@@ -14,7 +14,7 @@ import importlib
 # Module name = item name in items.gdf; the model is models/viewmodels/v_<name>.
 ITEMS = (
     "dagger", "arming_sword",
-    "hex_wand", "warden_wand", "arcane_darts", "hand_crossbow", "thunder_rod",
+    "hex_wand", "warden_wand", "prism_wand", "hand_crossbow", "thunder_rod",
     "frostshard_staff", "hellfire_censer", "gale_staff", "hunters_longbow", "fireball_staff",
     "stormcaller_staff", "arcane_lancet", "chain_lightning_tome", "void_lance",
 )

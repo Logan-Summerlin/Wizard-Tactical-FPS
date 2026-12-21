@@ -182,7 +182,7 @@ item prism_wand {
     kill_reward     300
     spellbook_pages 1
     move_speed      240
-    viewmodel       "models/viewmodels/v_arcane_darts"
+    viewmodel       "models/viewmodels/v_prism_wand"
 
     resource { type charges   charges 6   reserve 24   recharge_time 2.4 }
 

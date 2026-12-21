@@ -653,7 +653,7 @@ One model per held item of `content/defs/items.gdf`, named after the item
 | `v_arming_sword` | 1820 | 4 | `idle` 4, `draw` 0.5, `cast` 0.55, `cast_alt` 1.1, `inspect` 3.8 | arming sword: a knightly sword with a fuller, cruciform guard and wheel pommel |
 | `v_hex_wand` | 2406 | 7 | `idle` 4, `draw` 0.5, `cast` 0.36, `recharge` 2.2, `inspect` 3.6 | a crooked blackthorn hex wand with a bird skull clamping a green crystal |
 | `v_warden_wand` | 2574 | 8 | `idle` 4, `draw` 0.5, `cast` 0.4, `recharge` 2.2, `inspect` 4 | the Warden Wand: a pale ash wand with a silver ring pommel and a violet crystal lantern |
-| `v_arcane_darts` | 1718 | 7 | `idle` 6, `draw` 0.5, `cast` 0.4, `recharge` 2.4, `inspect` 3.4 | a lacquered conductor's baton with a violet crystal tip and three orbiting crystal darts |
+| `v_prism_wand` | 1718 | 7 | `idle` 6, `draw` 0.5, `cast` 0.4, `recharge` 2.4, `inspect` 3.4 | a lacquered conductor's baton with a violet crystal tip and three orbiting crystal darts |
 | `v_hand_crossbow` | 2406 | 12 | `idle` 2, `draw` 0.5, `cast` 1.6, `recharge` 1.6, `inspect` 4 | a hand crossbow: walnut tiller, steel prod, one bolt in the groove |
 | `v_thunder_rod` | 2454 | 10 | `idle` 2, `draw` 0.5, `cast` 0.6, `recharge` 2.2, `inspect` 3.6 | thunder rod: a heavy iron lightning-rod fork with a copper coil and a spinning collar |
 | `v_frostshard_staff` | 2268 | 13 | `idle` 4, `draw` 0.5, `cast` 0.3, `recharge` 2.6, `inspect` 4 | frostshard staff: a silver-bound birch staff crowned with a turning halo of ice shards |

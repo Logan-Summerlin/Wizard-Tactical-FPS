@@ -90,14 +90,14 @@
    ]
   },
   {
-   "name":"v_arcane_darts",
+   "name":"v_prism_wand",
    "mesh":0,
    "skin":0
   }
  ],
  "meshes":[
   {
-   "name":"v_arcane_darts",
+   "name":"v_prism_wand",
    "primitives":[
     {
      "attributes":{
@@ -116,7 +116,7 @@
  ],
  "materials":[
   {
-   "name":"models/v_arcane_darts",
+   "name":"models/v_prism_wand",
    "pbrMetallicRoughness":{
     "metallicFactor":0.0,
     "roughnessFactor":1.0,
@@ -1094,7 +1094,7 @@
  ],
  "images":[
   {
-   "uri":"../../textures/models/v_arcane_darts.png"
+   "uri":"../../textures/models/v_prism_wand.png"
   }
  ],
  "textures":[

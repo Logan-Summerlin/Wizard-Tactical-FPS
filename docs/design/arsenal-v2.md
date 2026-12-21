@@ -189,7 +189,7 @@ seconds. "As is" = the item's values in `items.gdf` at the MVP.
 | Dagger | both | 0 | slash, as is | stab, as is |
 | Hex Wand | C | 0 | Hex Bolt: ray, as is | none |
 | Warden Wand | W | 0 | Radiant Dart: ray, as is | none |
-| Prism Wand (new; viewmodel `v_arcane_darts`) | both | 400 | Prism Bolt: projectile 3,600, radius 3, damage 34, head × 2.5, `bounces 2`, `bounce_mult 0.8`, lifetime 2.5, interval 0.5, ward_pen 0.6; 6 charges, reserve 24, recharge 2.4 | none |
+| Prism Wand (new; viewmodel `v_prism_wand`, the baton the Arcane Darts had) | both | 400 | Prism Bolt: projectile 3,600, radius 3, damage 34, head × 2.5, `bounces 2`, `bounce_mult 0.8`, lifetime 2.5, interval 0.5, ward_pen 0.6; 6 charges, reserve 24, recharge 2.4 | none |
 | Thunder Rod | both | 700 | Thunderclap: ray, as is, plus `chain { count 1  radius 220  damage_mult 0.5 }` | none |
 
 ### 3.2 Foci
