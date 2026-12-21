@@ -5,7 +5,10 @@ Run: python3 tools/content_gen/mapgen/selftest.py   (exit status 0 = pass)
 
 Checks plane winding, exact slope angles after the 6-decimal text round
 trip, Valve 220 texture axes, hollow-room openings, negative-space solidity,
-.map parse round trip, layout determinism and the names-only WAD layout.
+.map parse round trip, layout determinism, the prefab library (every prefab
+builds valid brushes and FGD-valid entities, deterministically; cover
+heights, arch symmetry, banner texture alignment) and the names-only WAD
+layout.
 """
 
 from __future__ import annotations
@@ -159,6 +162,92 @@ def test_layouts() -> None:
         expect(0 < n < 1500, f"{layout.NAME}: {n} brushes (budget 1500)")
 
 
+def _all_prefabs():
+    """One of every prefab (both axes / several facings where they have them)."""
+    from mapgen import lighting as L
+    from mapgen import prefabs as P
+
+    out = []
+    for facing in ("+x", "-x", "+y", "-y"):
+        out += [P.wall_torch((0, 0, 160), facing), P.arcane_lantern((0, 0, 192), facing), P.table((0, 0, 0), facing),
+                P.bench((0, 0, 0), facing, back=True), P.bookshelf((0, 0, 0), facing), P.anvil((0, 0, 0), facing),
+                P.forge((0, 0, 0), facing), P.market_stall((0, 0, 0), facing), P.buttress((0, 0, 0), facing),
+                P.window((0, 0, 0), facing, 128, 96, 64, 32, pane="{grate1", shaft=(200, (255, 220, 180))),
+                P.stair_flight((0, 0, 0), facing, 128, 96, walls="stone_block1", landing=32),
+                P.switchback((0, 0, 0), facing, 96, 192), P.banner((0, 0, 128), facing, "covenant"),
+                P.plaque((0, 0, 64), facing, "A"), P.crouch_ledge((0, 0, 0), facing),
+                P.fireball_step((0, 0, 0), facing), P.skill_gap((0, 0, 0), facing),
+                P.teleporter((0, 0, 0), facing, (512, 0, 0), 90, "t")]
+    for across in ("x", "y"):
+        out += [P.arch((0, 0, 0), across, 128, 64, 128, 32), P.arch((0, 0, 0), across, 192, 96, 256, 32, "pointed"),
+                P.door_frame((0, 0, 0), across, 128, 128, 32), P.portcullis((0, 0, 0), across, 192, 160),
+                P.barricade((0, 0, 0), across, 128)]
+    out += [P.arcade((0, 0, 0), "+x", 3, 192, 96, 192), P.column((0, 0), 24, 0, 256),
+            P.column_square((0, 0), 32, 0, 192), P.beams((0, 0, 0), (512, 384, 256), "x"),
+            P.vault_ribs((0, 0, 0), (512, 384, 256), "y"), P.spiral_stairs((0, 0), 0, 256),
+            P.railing((0, 0, 0), (256, 0, 0)), P.low_wall((0, 0, 0), (0, 256, 0), P.COVER_STAND),
+            P.parapet((0, 0, 0), (512, 0, 0)), P.crate_stack((0, 0, 0), "tall"), P.crate_stack((0, 0, 0), "wide"),
+            P.barrels((0, 0, 0), 4), P.tree((0, 0, 0)), P.bush((0, 0, 0)), P.boulder((0, 0, 0), 48, 96, seed=5),
+            P.fence((0, 0, 0), (0, 300, 0)), P.brazier((0, 0, 0)), P.hanging_lantern((0, 0, 256)),
+            P.candles((0, 0, 40)), P.chandelier((0, 0, 320)), P.floor_marker((0, 0, 0), "B"),
+            P.water_pool((0, 0, -64), (128, 128, -8)), P.lava_pool((0, 0, -64), (128, 128, -8)),
+            P.jump_pad((0, 0, 0)), P.spawns("wardens", [(0, 0)], 90), P.buy_zone((0, 0, 0), (64, 64, 64), "covenant"),
+            P.nexus((0, 0, 0), (384, 384, 128), "A"), P.hints([(P.PLANT, P.BOTH, 0, 0)]),
+            P.sandbox_start((0, 0, 0), 0)]
+    m = MapFile("prefabs")
+    L.apply(m, L.GOLDEN_HOUR)
+    L.map_params(m, L.GOLDEN_HOUR, (0, 0, 64), "sky_gold")
+    L.fill_lights(m, (0, 0, 0), (512, 512, 256), L.INDOOR)
+    L.site_light(m, (0, 0, 0), "A", L.INDOOR)
+    return out, m
+
+
+def test_prefabs() -> None:
+    from mapgen import prefabs as P
+    from mapgen.fgd import check_entities, load_fgd
+
+    prefabs, m = _all_prefabs()
+    for p in prefabs:
+        p.place(m)
+    classes = load_fgd(HERE.parents[2] / "editor" / "trenchbroom" / "spellstrike.fgd")
+    problems = check_entities(classes, ((e.classname, e.keys.keys(), e.is_brush_entity) for e in m.all_entities()))
+    expect(not problems, f"prefab entities do not match the FGD: {problems[:5]}")
+    again = MapFile("prefabs")
+    for p in _all_prefabs()[0]:
+        p.place(again)
+    first = MapFile("prefabs")
+    for p in prefabs:
+        p.place(first)
+    expect(first.to_text() == again.to_text(), "prefab output is not deterministic")
+    # Cover tops: 40 or 96 only (P32).
+    for kind, top in (("low", 40), ("tall", 96), ("wide", 96)):
+        b = P.crate_stack((0, 0, 0), kind).detail
+        expect(max(x.maxs[2] for x in b) == top, f"crate_stack {kind} top")
+    expect(P.barrel((0, 0, 0)).detail[0].maxs[2] == P.COVER_CROUCH, "barrel height")
+    try:
+        P.low_wall((0, 0, 0), (64, 0, 0), 64)
+        expect(False, "low_wall accepted a 64-unit head-peek height")
+    except ValueError:
+        pass
+    # Arches are symmetric and stay under the doorway top.
+    pts = P.arch_curve(192, "pointed")
+    expect(all(pts[i][1] == pts[-1 - i][1] for i in range(len(pts))), "pointed arch is not symmetric")
+    expect(P.arch_rise(128, "round") == 64, "round arch rise")
+    # A banner's front face maps the texture once, left edge at u = 0.
+    for facing in ("+x", "-x", "+y", "-y"):
+        br = P.banner((100, 200, 128), facing, "wardens").detail[0]
+        f = next(fc for fc in br.faces if fc.texture == "kit_ban_war")
+        us = [sum(a * b for a, b in zip(v, f.u_axis)) + f.u_offset for v in br.vertices
+              if abs(sum(a * b for a, b in zip(v, f.normal)) - f.dist) < 1e-6]
+        expect(min(us) == 0 and max(us) == 64, f"banner facing {facing}: u from {min(us)} to {max(us)}")
+        d = P.FACINGS[facing]
+        right = [v for v in br.vertices if (v[0] - 100) * -d[1] + (v[1] - 200) * d[0] > 0]   # the viewer's right
+        expect(all(sum(a * b for a, b in zip(v, f.u_axis)) + f.u_offset == 64 for v in right),
+               f"banner facing {facing} is mirrored")
+    # Jump pads lift as far as asked (sv_gravity 800).
+    expect(P.push_speed(256) == 640, "push_speed(256)")
+
+
 def test_wad() -> None:
     sys.path.insert(0, str(HERE.parent))
     import bridge_check  # noqa: E402
@@ -181,7 +270,7 @@ def test_wad() -> None:
 
 def main() -> int:
     tests = [test_box_winding, test_exact_slopes, test_axes, test_room_openings, test_negative_space,
-             test_shapes_validate, test_layouts, test_wad]
+             test_shapes_validate, test_layouts, test_prefabs, test_wad]
     for t in tests:
         before = len(_failures)
         t()
