@@ -45,6 +45,7 @@ grim::Cvar cl_drawothers("cl_drawothers", "1", grim::CVAR_CHEAT, "Draws other ch
 
 constexpr const char* kFallbackViewmodel = "viewmodels/v_staff";
 constexpr u32 kMaxViewmodels = 32;  // more than the items of items.gdf: every name is cached
+constexpr u32 kBarrierModels = 4;   // barrier models drawn (the Arcane Barrier, the Ice Wall, the Bulwark)
 // Brush models whose visibility the client tracks (indices beyond are always shown).
 constexpr u32 kMaxTrackedBrushModels = 4096;
 // Units ahead of the focus at which the own first-person beam starts (arsenal-v2 2.3).
@@ -65,6 +66,7 @@ struct EntityPresentation {
     f32 clip_time = 0.0f;
     // Projectiles.
     grim::FxHandle fx;
+    u16 fx_seq = 0;  // the anim_seq its fx was spawned for (a proximity glyph changes it when armed)
     // Dropped seed / planted Rift / zoom glint effects (Sunder).
     grim::FxHandle mode_fx;
     u8 mode_fx_kind = 0;
@@ -98,8 +100,11 @@ struct ViewState {
     grim::ModelHandle roster[kTeamCount][kRosterPerTeam];
     grim::ModelHandle team_models[kTeamCount];
     bool characters_loaded = false;
-    grim::ModelHandle barrier;  // the Arcane Barrier (MVP M8); looked up once
-    bool barrier_looked_up = false;
+    // Barrier models by config string model id (the Arcane Barrier, the item walls), looked up once.
+    grim::ModelHandle barrier[kBarrierModels];
+    u16 barrier_id[kBarrierModels] = {};
+    grim::ModelHandle ghost;  // the Wizard's Barrier ghost (by its signature's model name)
+    bool ghost_looked_up = false;
     ViewmodelCache viewmodels[kMaxViewmodels];
     u32 viewmodel_count = 0;
     // Viewmodel animation (cl_viewmodel_anim.h).
@@ -547,28 +552,49 @@ constexpr grim::Vec4 kUndeadTint(0.45f, 0.9f, 0.3f, 1.0f);
 // The colour a Hex Mark gives its target for the marking team (Death school green, seen through walls).
 constexpr grim::Vec4 kMarkedTint(0.55f, 1.0f, 0.35f, 1.0f);
 
-// An Arcane Barrier (MVP M8): its model at the entity origin (the base sinks below the floor while
-// it rises and when it goes down), violet, fullbright and a little translucent.
-// The Barrier's model ("models/props/barrier"), looked up once (none when the file is missing).
-grim::ModelHandle barrier_model(std::string_view name) {
-    ViewState& s = vw();
-    if (s.barrier_looked_up || name.empty()) return s.barrier;
-    s.barrier_looked_up = true;
+// A barrier's model (the Arcane Barrier's "models/props/barrier", an item wall's), loaded the
+// first time a barrier with that config string model id is drawn (none when the file is missing).
+grim::ModelHandle load_barrier_model(std::string_view name) {
+    if (name.empty()) return {};
     char path[96];
     const std::string_view rel = grim::str_starts_with(name, "models/") ? name.substr(7) : name;
     grim::str_format(path, sizeof(path), "models/%.*s.gmdl", static_cast<int>(rel.size()), rel.data());
-    if (grim::fs_exists(path)) s.barrier = grim::model_get(rel);
-    return s.barrier;
+    return grim::fs_exists(path) ? grim::model_get(rel) : grim::ModelHandle{};
 }
 
+grim::ModelHandle barrier_model(const ClientFrame& f, u16 model_id) {
+    ViewState& s = vw();
+    if (!model_id || !f.cs) return {};
+    for (u32 i = 0; i < kBarrierModels; ++i) {
+        if (s.barrier_id[i] == model_id) return s.barrier[i];
+        if (s.barrier_id[i] != 0) continue;
+        s.barrier_id[i] = model_id;
+        s.barrier[i] = load_barrier_model(f.cs->model_name(model_id));
+        return s.barrier[i];
+    }
+    return {};
+}
+
+// How opaque a standing barrier is drawn: the Wizard's Arcane Barrier a little translucent, an
+// item's Frost wall (the Ice Wall) pale and see-through, any other item's (the Bulwark's stone)
+// solid (arsenal-v2 2.10).
+f32 barrier_alpha(const ClientFrame& f, const EntityState& es) {
+    if (!es.held_item) return 0.8f;
+    const ItemSpellDef* def = spell_def_of(f, es.held_item);
+    return def && def->school == SpellSchool::Frost ? 0.55f : 1.0f;
+}
+
+// A barrier: its model at the entity origin (the base sinks below the floor while it rises and
+// when it goes down), fullbright; a hit flashes it, a dissolving one fades.
 void draw_barrier(const ClientFrame& f, const EntityState& es) {
-    const grim::ModelHandle model = barrier_model(f.cs ? f.cs->model_name(es.model_id) : std::string_view());
+    const grim::ModelHandle model = barrier_model(f, static_cast<u16>(es.model_id));
     if (!model.valid()) return;
     grim::ModelInstance inst;
     inst.model = model;
     inst.transform = grim::model_transform(es.origin, Angles(0.0f, es.angles[1], 0.0f));
     inst.flags = grim::MODEL_FULLBRIGHT | grim::MODEL_NO_SHADOW;
-    inst.alpha = (es.effect_bits & kEfDead) ? 0.45f : 0.8f;
+    const f32 alpha = barrier_alpha(f, es);
+    inst.alpha = (es.effect_bits & kEfDead) ? alpha * 0.55f : alpha;
     if (es.effect_bits & kEfHurt) inst.alpha = 1.0f;  // a hit flashes it
     grim::render_add_model(inst);
 }
@@ -585,7 +611,12 @@ void draw_barrier_ghost(const ClientFrame& f, const grim::RenderView& view) {
     if (!sig || sig->delivery != SignatureDelivery::Barrier) return;
     BarrierPlacement place;
     if (!barrier_placement(*f.collision, *sig, 0.7f, view.origin, grim::angles_forward(view.angles), &place)) return;
-    const grim::ModelHandle model = barrier_model(sig->model.view());
+    ViewState& s = vw();
+    if (!s.ghost_looked_up) {
+        s.ghost_looked_up = true;
+        s.ghost = load_barrier_model(sig->model.view());
+    }
+    const grim::ModelHandle model = s.ghost;
     if (!model.valid()) return;
     grim::ModelInstance inst;
     inst.model = model;
@@ -630,6 +661,11 @@ void update_projectile(EntityPresentation& p, const ClientFrame& f, const Entity
     ViewState& s = vw();
     const u32 n = es.number;
     const bool pending = (s.projectile_fx_pending[n / 32] >> (n % 32)) & 1u;
+    // A new look on the entity (an armed glyph, arsenal-v2 2.9): the old fx goes.
+    if (p.fx.valid() && !pending && p.fx_seq != 0 && es.anim_seq != p.fx_seq) {
+        grim::fx_stop(p.fx, false);
+        p.fx = {};
+    }
     if (!p.fx.valid() || !grim::fx_alive(p.fx)) {
         // The flight fx comes from the cast event, or from the entity (anim_seq) when joined mid-flight.
         const grim::FxId id = pending ? s.projectile_fx_id[n] : static_cast<grim::FxId>(es.anim_seq);
@@ -641,6 +677,7 @@ void update_projectile(EntityPresentation& p, const ClientFrame& f, const Entity
         fp.velocity = es.velocity;
         fp.owner_key = static_cast<i32>(n);
         p.fx = grim::fx_spawn(name, fp);
+        p.fx_seq = es.anim_seq;
         s.projectile_fx_pending[n / 32] &= ~(1u << (n % 32));
     }
     if (p.fx.valid()) {
@@ -999,9 +1036,14 @@ void view_shutdown() {
         }
     }
     s.characters_loaded = false;
-    if (s.barrier.valid()) grim::model_release(s.barrier);
-    s.barrier = {};
-    s.barrier_looked_up = false;
+    for (u32 i = 0; i < kBarrierModels; ++i) {
+        if (s.barrier[i].valid()) grim::model_release(s.barrier[i]);
+        s.barrier[i] = {};
+        s.barrier_id[i] = 0;
+    }
+    if (s.ghost.valid()) grim::model_release(s.ghost);
+    s.ghost = {};
+    s.ghost_looked_up = false;
     s.vm_model = {};
     s.initialized = false;
 }

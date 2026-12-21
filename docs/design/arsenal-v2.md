@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Specification, v1 (2026-12-20). Decision D-39 of [PREALPHA_PLAN.md](../PREALPHA_PLAN.md) §9 |
+| **Status** | Specification, v1 (2026-12-20). Decision D-39 of [PREALPHA_PLAN.md](../PREALPHA_PLAN.md) §9. Stage A (§2.1–2.7, 2.12) and stage B (§2.8–2.11, §3.3, §5) built 2026-12-21 ([spells.md](spells.md) §5.4, §5.4.1); the bots (§6) follow |
 | **Owners** | Game designer (numbers); gameplay engineers (primitives); bots, effects and sound follow |
 | **Inputs** | The lead's brief (no reskin of another shooter's weapons; fireballs, ice, lightning, a real flame stream; healing, walls, traps, denial of movement; skill-based movement; the MVP's balanced stop-then-cast aiming carried over, the hop cap at 1.20), the playtest decisions D-34, D-35, D-37 ([open-decisions.md](open-decisions.md)), [spells.md](spells.md), [utilities.md](utilities.md), [archetypes.md](archetypes.md) |
 | **Replaces** | The item table of [MVP_PLAN.md](../MVP_PLAN.md) §4.1 and §4.2; [spell-list-v1.md](spell-list-v1.md) stays as the record of the first arsenal |
@@ -267,3 +267,10 @@ before planting in the open.
 Deflecting projectiles with the Gale Blast, piercing rays, Blink, the
 Scrying Eye's reveal, heat. Each needs its own primitive and waits for a
 playtest that asks for it.
+
+Built differently from the text above (stage B): a player standing on a wall
+that is not `walkable` slides off it on the server only (the client predicts
+standing and is corrected); only players set off a glyph or take a field's
+effects; the walls use two new generated models
+(`tools/content_gen/assets/item_barriers.py`: pale ice drawn translucent,
+grey stone drawn opaque).

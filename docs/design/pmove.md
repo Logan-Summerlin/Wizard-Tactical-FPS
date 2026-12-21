@@ -97,7 +97,7 @@ game::pmove_run(st, in, vars, world, &ev);           // one tick
 |---|---|
 | `PmoveState` | 120-byte POD, 4-byte fields only: `origin` (hull centre), `velocity`, `ground_normal`, `water_jump_velocity`, `view_offset` (smoothed eye height above the origin), `duck_amount` (0..1), `duck_fatigue_timer`, `duck_press_age[2]`, `landing_timer`, `tag_timer`, `water_jump_timer`, `ladder_cooldown`, `fall_speed`, `step_distance`, `ground_model` (−1 none, 0 world, N `*N`, ≤ −2 PmoveBox −2−i), `ground_brush`, `ground_contents`, `flags` (`PmoveFlags`), `water_level` 0–3, `water_contents`, `air_ticks`. Everything that must be predicted; the netcode snapshots, restores and compares it byte for byte (`pmove_state_equal`, `pmove_state_hash`). |
 | `PmoveFlags` | `kPmOnGround`, `kPmDucked` (crouched hull), `kPmDuckHeld`, `kPmJumpHeld` (previous tick's buttons, for press detection), `kPmOnLadder`, `kPmWaterJump`, `kPmStuck` |
-| `PmoveInput` | `const UserCmd* cmd` (null = no input), `f32 max_speed` (held item's `move_speed` from items.gdf), `f32 speed_scale` (status effects: Rime 0.55, Chill, ...) |
+| `PmoveInput` | `const UserCmd* cmd` (null = no input), `f32 max_speed` (held item's `move_speed` from items.gdf), `f32 speed_scale` (status effects: Rime 0.55, Chill, ...), `bool no_jump` (the Grounded status, arsenal-v2 2.8: the jump button reads as up; the server and the client's prediction both set it from the replicated status) |
 | `PmoveWorld` | abstract: `trace(start, end, mins, maxs, mask)`, `point_contents(p)`, `box_contents(abs_mins, abs_maxs)`, `surface_at(ground_trace)` (footstep surface hint, default 0). Virtual calls, no RTTI. Implementations must be deterministic and allocation-free. |
 | `CollisionPmoveWorld` | the ready implementation: `CollisionWorld` + borrowed `PmoveBox` list (`trace_box_vs_aabb` per box; earliest hit wins, ties to the world, then the lowest box; a box hit reports `model = −2 − index`), `set_skip_model(i)` (e.g. the mover being ridden), `set_brush_surfaces(Span<const u8>)` (surface id per brush for `surface_at`) |
 | `PmoveEvents` | `flags` (`PmoveEventFlags`: jumped, landed, fall damage, footstep, enter/leave water, head under/out, ladder on/off/jump, water jump, duck, unduck, stuck, unstuck, step, duck fatigue), `land_speed`, `fall_damage` (HP), `fall_lethal`, `footstep_audible`, `footstep_surface`, `ground_contents/model/brush`, `water_contents`, `step_height` (vertical change from stair steps this tick, for camera smoothing), `unstuck_offset` |
@@ -181,7 +181,7 @@ cvar clamp enforce.
 | `sv_walk_scale` | `walk_scale` (f32) | 0.52 | 0 .. 1 | Ground wish speed multiplier while walking |
 | `sv_duck_scale` | `duck_scale` (f32) | 0.34 | 0 .. 1 | Ground wish speed multiplier fully crouched |
 | `sv_duck_time` | `duck_time` (f32) | 0.25 | 0.001 .. 5 | Ground crouch/stand transition time (s) |
-| `sv_bhop_cap` | `bhop_cap` (f32) | 1.15 | 0 .. 100 | Jump horizontal speed cap as a multiple of item speed (0 = uncapped) |
+| `sv_bhop_cap` | `bhop_cap` (f32) | 1.20 | 0 .. 100 | Jump horizontal speed cap as a multiple of item speed (0 = uncapped) |
 | `sv_landing_penalty` | `landing_penalty` (u32) | 1 | 0 .. 1 | Landing stamina slowdown (D-12) on/off |
 | `sv_autobunnyhop` | `autobunnyhop` (u32) | 0 | 0 .. 1 | Holding jump re-jumps on landing |
 | `sv_edgefriction` | `edgefriction` (f32) | 2 | 0 .. 100 | Friction multiplier near ledges |
@@ -256,7 +256,9 @@ Fixed constants (`pmove.h`): hull and eye sizes (§2), `kGroundTraceDistance`
    and the hull overlaps or touches a brush with `kContentsLadder`
    (`box_contents`; `func_ladder` / `func_ivy` volumes). `kPmEvLadderOn/Off`
    on changes.
-4. **Jump** (ground only; ladder and water jumps below). Requires: jump held,
+4. **Jump** (ground only; ladder and water jumps below). Requires: jump held
+   (never while `PmoveInput::no_jump`: the button counts as up, so a press
+   when Grounded ends is a new press),
    grounded, water level < 2, not on a ladder, newly pressed (jump not held
    last tick) unless `sv_autobunnyhop`, and not crouched under a ceiling (if
    crouched, the standing hull must fit at origin + 18). Then the **bunny-hop
@@ -454,10 +456,11 @@ every tick's bit-exact `PmoveState`.
 * **Informational:** a different state hash, MoveVars hash or flags prints a
   MESSAGE (a bit-level change that stayed inside the tolerance). Each scenario
   is also recorded twice and must hash identically.
-* Scenarios (42): jumps (`jump_flat`, `crouch_jump_flat`), ground speed
+* Scenarios (43): jumps (`jump_flat`, `crouch_jump_flat`), ground speed
   (`accel_dagger`, `release_stop_dagger`, `counterstrafe_dagger`,
   `crouch_walk_voidlance`, `walk_dagger`, `tagged_run`), air
-  (`strafe_jump_ideal_dagger`, `bhop10_dagger_cap115`, `_uncapped`,
+  (`strafe_jump_ideal_dagger`, `bhop10_dagger_cap115` (the MVP cap, set
+  explicitly), `bhop10_dagger_cap120` (the default), `_uncapped`,
   `_nopenalty`, `landing_penalty_run`), gaps (`gap_160_jump`, `gap_192_jump`,
   `gap_192_strafejump`, `gap_224_strafejump`), ledges (`ledge_40_jump`,
   `ledge_48_jump`, `ledge_56_crouchjump`, `ledge_64_crouchjump`), stairs

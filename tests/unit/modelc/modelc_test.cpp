@@ -722,10 +722,12 @@ TEST_CASE("modelc: content models compile and validate") {
     CHECK(c.report.warnings.empty());  // glTF inverse binds agree with the rest pose
     CHECK(m.skinned());
     CHECK(m.bone_count() == 20);
-    CHECK(m.anim_count() == 7);
+    // The character clip contract (tools/content_gen/assets/clips.py ANIMS, EVENTS): the 7 blockout
+    // clips and 23 more; 6 blockout events, 10 footsteps of the new gaits and 10 cast and death events.
+    CHECK(m.anim_count() == 30);
     CHECK(m.hitbox_count() == 16);
     CHECK(m.attachment_count() == 6);
-    CHECK(m.event_count() == 6);
+    CHECK(m.event_count() == 26);
     REQUIRE(m.lod_count() == 3);
     CHECK(c.report.lods[0].triangles == 2116);
     CHECK(c.report.lods[1].triangles == 1118);
@@ -734,7 +736,9 @@ TEST_CASE("modelc: content models compile and validate") {
     // 72 in tall, standing on the origin, facing +X.
     CHECK(c.report.bind_bounds_min[2] >= -0.01f);
     CHECK(c.report.bind_bounds_max[2] == doctest::Approx(72.2f).epsilon(0.01));
-    CHECK(m.bounds().mins.z > -0.05f);  // ground-clamped animations stay above the floor
+    // Ground-clamped animations stay above the floor; the kneeling and death clips (clips.py KNEELING,
+    // DEATHS) press a knee or a shoulder about 0.1 u into it.
+    CHECK(m.bounds().mins.z > -0.15f);
     const i32 head = m.find_bone("head");
     REQUIRE(head >= 0);
     Pose pose;
@@ -757,7 +761,8 @@ TEST_CASE("modelc: content models compile and validate") {
     REQUIRE(anim_events_crossed(m, walk, 0.45f, 0.55f, true, ev) == 1);
     CHECK(m.event_id(ev[0]) == "footstep"_sid);
 
-    for (const char* rel : {"models/viewmodels/v_staff.gqc", "models/props/crate.gqc", "models/props/torch.gqc"}) {
+    for (const char* rel : {"models/viewmodels/v_staff.gqc", "models/props/crate.gqc", "models/props/torch.gqc",
+                            "models/props/ice_wall.gqc", "models/props/bulwark.gqc"}) {
         const Compiled other = compile(content, rel);
         CHECK(other.report.warnings.empty());
     }

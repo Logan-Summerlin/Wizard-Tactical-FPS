@@ -50,7 +50,11 @@ void check_spells(const ItemTable& items, const SpellTable& spells) {
         check(def->item_id == i);
         for (const game::CastDef& c : def->cast) {
             if (!c.defined) continue;
-            check(c.delivery <= game::CastDelivery::Stream);
+            check(c.delivery <= game::CastDelivery::Leap);
+            check(c.delivery != game::CastDelivery::Barrier || c.barrier.enabled);
+            check(c.delivery != game::CastDelivery::Leap || c.self_impulse > 0.0f);
+            check(c.thrown.on_blast_count <= game::kMaxOnBlast);
+            check(c.thrown.fuse != game::FuseKind::Proximity || c.thrown.trigger_radius > 0.0f);
             check(!c.channel || c.automatic);
             check(c.chain.count <= 8 && c.bounce_mult >= 0.0f && c.bounce_mult <= 1.0f);
             check(c.pellets >= 1 && c.burst >= 1);

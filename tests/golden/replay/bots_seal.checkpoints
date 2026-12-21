@@ -5,15 +5,15 @@ demo bots_seal.gdem
 map replay_bots
 ticks 960
 interval 64
-final_hash 0x58832cfe1b03ba6c
+final_hash 0x640663b176e9f6b3
 recorded_by gcc 13.3.0
 spells_hash 0x2f3abddde05e232a
 map_sim_hash 0xb13c7c76cbf9f1da
-reason Arsenal v2 stage A (arsenal-v2.md 2.1-2.7, 2.12): new spell definitions and effect and sound names (config strings) in every scenario; the arsenal scenario gains the stream, beam, chains, Ball Lightning, ricochets, the alternate spells and the Flame Carpe
+reason arsenal v2 stage B: sv_bhop_cap default 1.20 (was 1.15; D-6 revised) changes the recorded MoveVars; items.gdf gains the Ice Wall and Wind Leap alternates, the real Rime Rune and three utilities (move-speed table and item data)
 statedump 1
 tick 0
 world map=replay_bots map_sim=0xb13c7c76cbf9f1da seed=0x5350454c4c534545 sim=1 live=11 high_water=41 players=2 projectiles=0 names=0
-movevars hash=0x9f1e3856495e01b1 nondefault=-
+movevars hash=0x8f09d3e9e7f87265 nondefault=-
 rules mode=1 respawn_time=-1 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=1 dummy_respawn_scale=1
 cs hash=0x7a68712bc77b3017 serial=45
 spells defs_hash=0x2f3abddde05e232a casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0

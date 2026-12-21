@@ -103,6 +103,8 @@ def load_arsenal(path: Path) -> list[Attack]:
         lines = [ln for ln in fh if not ln.startswith("#")]
     out = []
     for r in csv.DictReader(io.StringIO("".join(lines))):
+        if r["delivery"] in ("barrier", "leap"):
+            continue  # no damage: walls and leaps (arsenal-v2 2.10, 2.11) are not in the kill tables
         out.append(Attack(
             item_id=r["item_id"], attack=r["attack"], name=r["name"], category=r["category"],
             side=r["side"], cost=int(r["cost"]), kill_reward=int(r["kill_reward"]), pages=int(r["pages"]),

@@ -3,7 +3,7 @@
 # Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
 name corner_crease
 description Run into a 60 degree V crease: slides into it and stops without jitter
-movevars 0x9f1e3856495e01b1
+movevars 0x8f09d3e9e7f87265
 item_speed 250
 ticks 160
 final_origin 102.763664 30.000000 36.031250 | 0x1.9b0dfep+6 0x1.ep+4 0x1.204p+5

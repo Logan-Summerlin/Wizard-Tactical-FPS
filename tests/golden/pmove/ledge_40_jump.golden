@@ -3,7 +3,7 @@
 # Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
 name ledge_40_jump
 description Jump onto the 40 ledge from standing against it: mounted
-movevars 0x9f1e3856495e01b1
+movevars 0x8f09d3e9e7f87265
 item_speed 250
 ticks 96
 final_origin 783.210388 112.000000 76.031250 | 0x1.879aeep+9 0x1.cp+6 0x1.302p+6

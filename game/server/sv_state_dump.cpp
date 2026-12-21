@@ -605,6 +605,7 @@ void write_barrier(grim::TextBuilder& out, u32 index, const BarrierComponent& b)
     r.u("end", b.end_tick);
     r.u("free", b.free_tick);
     r.b("broken", b.broken);
+    if (b.item) r.u("item", b.item);  // an item's barrier (arsenal-v2 2.10)
 }
 
 // Every record of entity `index`: the core, then one per component it has.

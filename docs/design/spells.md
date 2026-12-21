@@ -293,6 +293,55 @@ shared by every traced shot).
   field where it hits (`combat_spawn_field`, shared with the thrown items:
   a pool drops to the floor), then explodes as usual (the Flame Carpet).
 
+### 5.4.1 Arsenal v2 primitives (stage B)
+
+[arsenal-v2.md](arsenal-v2.md) §2.8–2.11.
+
+* **Field effects** (`combat_run_fields`, `field_touch`): every field tick
+  (16 ticks) a field with `slow true` refreshes Rime and one with
+  `no_jump true` refreshes **Grounded** for 0.5 s (`kFieldStatusSeconds`) on
+  every living player inside, both teams; the Status event goes out only
+  when the status starts. A field with `heal <hp/s>` gives the owner and the
+  owner's team-mates inside `heal x 0.25` health up to 100
+  (`kFieldHealCap`; a teamless owner heals only itself), ends their Burn
+  (`SpellWorld::burns` and the status) and plays the cast's `hit_sound`.
+  Enemies get nothing. A thrown item's field plays the cast's `loop_sound`
+  while it lasts. Field tag `holy`.
+* **Grounded** (status 7): `PmoveInput::no_jump`; the server sets it from
+  the player's statuses, the client's prediction from the replicated
+  `status_end_tick` (`cl_predict.cpp`), so a Grounded jump is never
+  mispredicted.
+* **Proximity fuse** (`sv_glyph.cpp`): a thrown item with `fuse proximity`
+  lives `lifetime` seconds (then a Fizzle). When it comes to rest or sticks
+  it arms `arm_time` later (`ProjectileComponent::user[5]`, `user[6]`);
+  arming shows the `projectile_fx { rest ... }` look (the entity's
+  `anim_seq`) and plays the `hit_sound`; past three armed glyphs of a team
+  (of the owner, when teamless) the one armed first fizzles. An armed glyph
+  goes off (`combat_go_off`) when a living player who is not the thrower and
+  not on its team has the nearest point of the hull within
+  `trigger_radius` and a clear world line from the glyph to the eye or the
+  hull centre. Every splash (`combat_explode`) destroys the settled glyphs
+  within its radius in clear sight (a Fizzle; never the exploding item
+  itself).
+* **on_blast**: after a thrown item's blast (`combat_go_off`), every living
+  enemy of the thrower whose hull is within the splash radius in clear sight
+  gets the listed statuses (`on_blast [ status rime 2.5 ... ]`, up to 4).
+* **Barrier delivery** (`sv_deliveries.cpp`, `sv_barrier.h`): the shared
+  barrier code of the Wizard's Arcane Barrier. The shot's eye and aim (no
+  spread) choose the floor point (`sv_barrier_placement`: the Barrier's
+  rules, with the item's `range` and size). Refused: the shot is dropped
+  before its Cast event, the charges come back and a DryFire event goes
+  out. Otherwise the caster's standing barrier of the same item goes down
+  first (one per item), the wall rises (`sv_barrier_spawn`; the cast's
+  `impact_fx` at its base, `impact_sound` when it goes down) and a utility
+  (the Bulwark) leaves the inventory. `weak_to <school> <x>`: damage of that
+  school's damage type is multiplied in `damage_barrier`. A player standing
+  on a barrier that is not `walkable` slides off (`kBarrierSlideSpeed`,
+  `GameWorld::slide_off_barrier`; the client does not predict it).
+* **Leap delivery**: `self_impulse` u/s along the opposite of the aim
+  (`apply_knockback`), and the caster leaves the ground even when the
+  impulse is level. Fall damage is the normal curve (D-26).
+
 ### 5.5 Status effects
 
 Statuses are expiry ticks (`status_end_tick`). Burn deals 1 damage every 16
@@ -302,7 +351,9 @@ up, fading over 8 ticks) on the view and the casts; Chill/Rime scale movement
 speed (the stronger applies: x0.80 and x0.55 do not multiply). A Chill on a
 character that is still Chilled **deepens**: Rime for `kChillDeepenSeconds`
 (1 s) too, with its own Status event (arsenal-v2 2.12). The server writes
-`speed_scale` each tick.
+`speed_scale` each tick. Grounded (arsenal-v2 2.8) stops jumps
+(`PmoveInput::no_jump`). The HUD names Burn, Chill, Rime and Grounded while
+they last.
 
 ## 6. Hit boxes and lag compensation
 

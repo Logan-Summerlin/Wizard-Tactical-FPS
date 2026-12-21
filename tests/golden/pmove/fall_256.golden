@@ -3,7 +3,7 @@
 # Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
 name fall_256
 description Drop 256 units: impact ~638 u/s, ~13 HP (table H)
-movevars 0x9f1e3856495e01b1
+movevars 0x8f09d3e9e7f87265
 item_speed 250
 ticks 72
 final_origin 0.000000 0.000000 36.031250 | 0x0p+0 0x0p+0 0x1.204p+5

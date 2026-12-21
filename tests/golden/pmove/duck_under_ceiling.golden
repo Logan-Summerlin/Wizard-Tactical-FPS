@@ -3,7 +3,7 @@
 # Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
 name duck_under_ceiling
 description Crawl into a 48-unit tunnel, release duck inside (stays crouched, no jump), stand up outside
-movevars 0x9f1e3856495e01b1
+movevars 0x8f09d3e9e7f87265
 item_speed 250
 ticks 420
 final_origin 629.654785 0.000000 36.031250 | 0x1.3ad3dp+9 0x0p+0 0x1.204p+5

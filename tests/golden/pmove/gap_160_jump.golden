@@ -3,7 +3,7 @@
 # Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
 name gap_160_jump
 description Plain running jump over the 160 gap (Dagger, jump when the hull front reaches the edge): clears
-movevars 0x9f1e3856495e01b1
+movevars 0x8f09d3e9e7f87265
 item_speed 250
 ticks 120
 final_origin 1434.076904 -768.000000 36.031250 | 0x1.6684ecp+10 -0x1.8p+9 0x1.204p+5

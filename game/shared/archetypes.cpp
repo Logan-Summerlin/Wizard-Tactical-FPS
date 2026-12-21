@@ -185,9 +185,14 @@ const char* signature_delivery_name(SignatureDelivery d) {
 
 bool barrier_placement(const grim::CollisionWorld& world, const SignatureDef& sig, f32 standable_normal, Vec3 eye,
                        Vec3 forward, BarrierPlacement* out) {
+    return barrier_placement(world, sig.range, sig.size, standable_normal, eye, forward, out);
+}
+
+bool barrier_placement(const grim::CollisionWorld& world, f32 range, Vec3 size, f32 standable_normal, Vec3 eye,
+                       Vec3 forward, BarrierPlacement* out) {
     constexpr f32 kDrop = 512.0f;    // aimed at a wall or the air: the floor this far below at most
     constexpr f32 kPullBack = 8.0f;  // ... measured this far back from the wall
-    const Vec3 end = eye + forward * sig.range;
+    const Vec3 end = eye + forward * range;
     const grim::TraceResult tr = world.trace(eye, end, Vec3(), Vec3(), grim::gbsp::kMaskShot);
     if (tr.start_solid) return false;
     Vec3 base = tr.end_pos;
@@ -198,11 +203,11 @@ bool barrier_placement(const grim::CollisionWorld& world, const SignatureDef& si
         if (!down.hit() || down.start_solid || down.normal.z < standable_normal) return false;
         base = down.end_pos;
     }
-    if (grim::length2d(base - eye) > sig.range) return false;
+    if (grim::length2d(base - eye) > range) return false;
     const bool along_x = grim::abs(forward.x) >= grim::abs(forward.y);
-    const f32 w = sig.size.x * 0.5f;
-    const f32 t = sig.size.z * 0.5f;
-    const f32 height = sig.size.y;
+    const f32 w = size.x * 0.5f;
+    const f32 t = size.z * 0.5f;
+    const f32 height = size.y;
     out->half = along_x ? Vec3(t, w, height * 0.5f) : Vec3(w, t, height * 0.5f);
     out->yaw = along_x ? 0.0f : 90.0f;
     out->base = base;

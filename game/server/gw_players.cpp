@@ -5,6 +5,7 @@
 #include "engine/core/log.h"
 #include "engine/core/string_util.h"
 #include "game/server/gw_internal.h"
+#include "game/shared/status.h"
 
 namespace game {
 
@@ -359,9 +360,13 @@ void GameWorld::run_player_cmd(u32 slot, const UserCmd& cmd_in) {
         in.cmd = &cmd;
         in.max_speed = player_max_speed(*p);
         in.speed_scale = p->speed_scale;
+        in.no_jump = status_active(p->status_end_tick, kStatusGrounded, tick_);
         PmoveEvents ev;
         pmove_run(p->pm, in, move_vars_, pw, &ev);
         ++stats_.pmoves;
+        if (p->pm.ground_model <= -2 && static_cast<u32>(-2 - p->pm.ground_model) < nboxes) {
+            slide_off_barrier(*p, owners[-2 - p->pm.ground_model]);
+        }
         sync_player_core(slot);
         handle_pmove_events(slot, ev);
     }
@@ -377,6 +382,20 @@ void GameWorld::run_player_cmd(u32 slot, const UserCmd& cmd_in) {
             if (!p->alive) break;
         }
     }
+}
+
+void GameWorld::slide_off_barrier(PlayerComponent& p, u32 entity) {
+    const BarrierComponent* b = barriers_.get(entity);
+    if (!b || b->walkable || !entities_.live(entity)) return;
+    // A barrier that cannot be stood on (an Ice Wall, arsenal-v2 2.10): the player slides off it,
+    // away from its middle, and falls.
+    const Vec3 away = grim::normalize_or(Vec3(p.pm.origin.x - b->base.x, p.pm.origin.y - b->base.y, 0.0f),
+                                         grim::angles_forward(Angles(0.0f, entities_.at(entity).angles.yaw, 0.0f)));
+    const f32 along = grim::dot(p.pm.velocity, away);
+    if (along < kBarrierSlideSpeed) p.pm.velocity += away * (kBarrierSlideSpeed - along);
+    p.pm.flags &= ~static_cast<u32>(kPmOnGround);
+    p.pm.ground_model = -1;
+    p.pm.ground_brush = -1;
 }
 
 void GameWorld::sync_player_core(u32 slot) {
@@ -687,6 +706,7 @@ bool GameWorld::fill_entity_state(u32 index, EntityState& out) const {
         if (mn->dead) out.effect_bits |= kEfDead;
     } else if (const BarrierComponent* wall = barriers_.get(index)) {
         out.health_frac = to_unorm8(wall->max_health > 0.0f ? wall->health / wall->max_health : 0.0f);
+        out.held_item = wall->item;  // an item's barrier: the client draws it in that item's look
     } else if (const BreakableComponent* b = breakables_.get(index)) {
         out.health_frac = b->broken ? 0 : 255;
     } else if (const MoverComponent* m = movers_.get(index)) {

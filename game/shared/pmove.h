@@ -120,6 +120,7 @@ struct PmoveInput {
     const UserCmd* cmd = nullptr;  // the tick's command (nullptr = no input)
     f32 max_speed = 250.0f;        // held item's move speed (items.gdf move_speed), u/s
     f32 speed_scale = 1.0f;        // status effects (Rime 0.55, Chill, ...), multiplies max_speed
+    bool no_jump = false;          // the Grounded status: the jump button does nothing
 };
 
 // ---- World ----------------------------------------------------------------------------

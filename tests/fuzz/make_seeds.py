@@ -221,6 +221,20 @@ item staff { slot primary
         bounces 40 bounce_mult 1.5 tick_rate 0 } }
 item wand { slot secondary primary_cast { delivery melee aura { radius 1 damage 1 } pass_through yes bounces 2 channel true } }
 """,
+    "arsenal_v2_b": """item frost { slot primary
+    resource { type charges charges 10 reserve 40 recharge_time 2.6 }
+    alt_cast { delivery barrier charges_used 5 barrier { width 192 height 112 thickness 16 health 250 duration 6
+        rise_time 0.5 range 600 weak_to fire 2.0 walkable false model "models/props/ice_wall" } } }
+item gale { slot primary alt_cast { delivery leap self_impulse 500 charges_used 2 } }
+item rune { slot utility primary_cast { delivery thrown fuse rest
+    field { radius 150 duration 8 heal 10 slow true no_jump true tag holy } } }
+item glyph { slot utility primary_cast { delivery thrown stick true fuse proximity arm_time 1.5 trigger_radius 96
+    lifetime 75 explosion { radius 150 damage 35 } on_blast [ status rime 2.5 status grounded 2.5 ]
+    projectile_fx { effect glyph_thrown rest glyph_armed } } }
+item bad { slot utility primary_cast { delivery barrier barrier { width -1 height nan weak_to water x walkable 7 depth 3 }
+    self_impulse -5 on_blast [ status rime ] arm_time nan trigger_radius 0 } alt_cast { delivery leap fuse proximity
+    on_blast [ status a 1 status b 2 status c 3 status d 4 status e 5 ] field { heal -3 slow 0.5 no_jump maybe } } }
+""",
     "bad_draw": """item x { slot primary primary_cast { delivery projectile draw_time 0.2 min_draw 0.9 }
     alt_cast { action zoom zoom_levels [ ] } }
 item x { slot secondary alt_cast { action fly zoom_levels [ nan 0 -1 ] } }

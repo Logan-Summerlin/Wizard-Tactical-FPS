@@ -735,6 +735,24 @@ void spawn_projectile(SpellWorld& sw, EntityHandle caster, const ItemSpellDef& d
     ++sw.stats.projectiles;
 }
 
+// A new cast's flash, sounds and dynamic light (a Cast event).
+void cast_event(SpellWorld& sw, EntityHandle caster, const ItemSpellDef& def, const SpellShot& shot) {
+    GameWorld& w = *sw.world;
+    const CastDef& cd = def.cast[shot.cast];
+    ++sw.stats.casts;
+    if (GameEvent* ev = combat_spell_event(w, kSpellEvCast, shot.cast != 0, caster, def.item_id)) {
+        ev->position = shot.origin;
+        ev->normal = shot.aim;
+        ev->id = cd.cast_fx.id;
+        ev->iparam = cd.dlight.enabled ? pack_rgb8(cd.dlight.color) : 0;
+        ev->fparam = cd.dlight.enabled ? cd.dlight.radius : 0.0f;
+        ev->fparam2 = cd.dlight.time;
+    }
+    combat_fx_event(w, caster, cd.cast_fx.id, shot.origin, shot.aim, 1.0f);
+    combat_sound_event(w, caster, cd.cast_sound.id, shot.origin);
+    combat_sound_event(w, caster, cd.cast_sound.far_id, shot.origin, 1);
+}
+
 }  // namespace
 
 void combat_execute_cast(SpellWorld& sw, u32 slot, const UserCmd& cmd, const SpellStepResult& step) {
@@ -750,23 +768,16 @@ void combat_execute_cast(SpellWorld& sw, u32 slot, const UserCmd& cmd, const Spe
         const ItemSpellDef* def = sw.spells.item(shot.item_id);
         if (!def) continue;
         const CastDef& cd = def->cast[shot.cast];
+        // A barrier with no room is refused before anything is seen or heard: the charges come back.
+        if (shot.delivery == CastDelivery::Barrier && !combat_cast_barrier(sw, slot, *def, shot)) {
+            combat_refuse_cast(sw, slot, *def, shot);
+            continue;
+        }
         // A channel's ticks send no Cast event: its ChannelStart did (sv_spell).
         if (!cd.channel && (shot.time != last_time || shot.cast != last_cast)) {
-            // New cast: flash, sounds, dynamic light.
             last_time = shot.time;
             last_cast = shot.cast;
-            ++sw.stats.casts;
-            if (GameEvent* ev = combat_spell_event(w, kSpellEvCast, shot.cast != 0, caster, def->item_id)) {
-                ev->position = shot.origin;
-                ev->normal = shot.aim;
-                ev->id = cd.cast_fx.id;
-                ev->iparam = cd.dlight.enabled ? pack_rgb8(cd.dlight.color) : 0;
-                ev->fparam = cd.dlight.enabled ? cd.dlight.radius : 0.0f;
-                ev->fparam2 = cd.dlight.time;
-            }
-            combat_fx_event(w, caster, cd.cast_fx.id, shot.origin, shot.aim, 1.0f);
-            combat_sound_event(w, caster, cd.cast_sound.id, shot.origin);
-            combat_sound_event(w, caster, cd.cast_sound.far_id, shot.origin, 1);
+            cast_event(sw, caster, *def, shot);
         }
         ++sw.stats.shots;
         switch (shot.delivery) {
@@ -776,6 +787,12 @@ void combat_execute_cast(SpellWorld& sw, u32 slot, const UserCmd& cmd, const Spe
             case CastDelivery::Stream: stream_shot(sw, caster, lag_compensate, *def, shot, cmd); break;
             case CastDelivery::Melee: melee_shot(sw, caster, lag_compensate, *def, shot, cmd); break;
             case CastDelivery::Projectile: spawn_projectile(sw, caster, *def, shot); break;
+            case CastDelivery::Leap: combat_cast_leap(sw, slot, cd, shot); break;
+            case CastDelivery::Barrier:
+                // A utility (the Stone Bulwark) is used up when its wall rises; a focus keeps its charges.
+                if (w.items().at(def->item_id).slot == ItemSlot::Utility)
+                    w.remove_inventory_item(slot, shot.inventory_index);
+                break;
             case CastDelivery::Thrown:
                 // The thrown item leaves the hand (and the inventory).
                 combat_spawn_thrown(sw, caster, *def, shot);
@@ -808,6 +825,7 @@ void combat_explode(SpellWorld& sw, EntityHandle attacker, EntityHandle inflicto
         rd.item = static_cast<u16>(def.item_id + 1u);
         rd.require_line_of_sight = true;
         w.apply_radius_damage(rd);
+        combat_clear_glyphs(sw, inflictor, center, s.radius);  // blasts clear glyphs (arsenal-v2 2.9)
     }
     // Materials the cast breaks (Fireball vs wood, PROJECT_PLAN 9.10).
     if (cast.breaks) {

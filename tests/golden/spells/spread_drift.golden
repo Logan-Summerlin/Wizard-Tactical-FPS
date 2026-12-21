@@ -49,12 +49,14 @@ item frostshard_staff
     sample walk -0.4723,0.0195 0.4114,0.7150 -0.3638,-1.0990 0.6433,1.0899 -0.5021,-0.8913 -0.5161,0.6116 -1.0297,0.5881 -0.6776,-0.9473
     sample run -1.8415,1.7635 1.5655,-0.9889 -1.3721,-2.3936 1.7470,0.9299 -2.5285,-0.6231 -2.5533,1.7450 -0.3543,0.7584 2.3408,-0.5656
     sample air 2.6287,-0.2247 -3.1913,-0.3639 -3.6871,2.6188 -8.8151,0.1812 1.8790,-8.6236 -3.7045,1.2220 6.3101,-6.1311 4.3513,4.8945
+  alt barrier stand=0.000 crouch=0.000 walk=0.000 run=0.000 air=0.000
   drift drift/frost_v1
 item hellfire_censer
   primary stream stand=0.000 crouch=0.000 walk=0.000 run=0.000 air=0.000
   alt projectile stand=0.000 crouch=0.000 walk=0.000 run=0.000 air=0.000
 item gale_staff
   primary cone stand=0.000 crouch=0.000 walk=0.000 run=0.000 air=0.000 pellets=9 cone=10.00
+  alt leap stand=0.000 crouch=0.000 walk=0.000 run=0.000 air=0.000
 item hunters_longbow
   primary projectile stand=0.050 crouch=0.030 walk=1.200 run=4.000 air=10.000
     sample stand 0.0078,-0.0412 0.0274,0.0352 -0.0122,-0.0295 0.0407,0.0215 0.0143,0.0096 -0.0151,-0.0363 -0.0162,0.0126 -0.0231,0.0277
@@ -118,6 +120,12 @@ item grave_bell
   primary thrown stand=0.000 crouch=0.000 walk=0.000 run=0.000 air=0.000
 item scrying_eye
   primary thrown stand=0.000 crouch=0.000 walk=0.000 run=0.000 air=0.000
+item sanctuary_rune
+  primary thrown stand=0.000 crouch=0.000 walk=0.000 run=0.000 air=0.000
+item snare_glyph
+  primary thrown stand=0.000 crouch=0.000 walk=0.000 run=0.000 air=0.000
+item stone_bulwark
+  primary barrier stand=0.000 crouch=0.000 walk=0.000 run=0.000 air=0.000
 drift drift/storm_arc_v1 punch=0.50 wander=0.35 recovery=7.00 points=20
   0.00,0.00 0.35,0.00 0.80,0.05 1.35,0.10 1.95,0.05 2.55,-0.05 3.10,-0.20 3.55,-0.35 3.90,-0.20 4.15,0.15 4.30,0.55 4.40,0.95 4.45,1.25 4.50,1.40 4.55,1.30 4.60,0.95 4.60,0.50 4.65,0.10 4.70,-0.30 4.75,-0.60
 drift drift/lancet_v1 punch=0.50 wander=0.25 recovery=8.00 points=20

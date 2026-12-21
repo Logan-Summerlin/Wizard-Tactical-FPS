@@ -3,7 +3,7 @@
 # Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
 name edge_friction
 description Slide toward a ledge at 250 u/s with no input: edge friction stops it on the lip
-movevars 0x9f1e3856495e01b1
+movevars 0x8f09d3e9e7f87265
 item_speed 250
 ticks 64
 final_origin -3.926451 0.000000 36.031250 | -0x1.f695fp+1 0x0p+0 0x1.204p+5

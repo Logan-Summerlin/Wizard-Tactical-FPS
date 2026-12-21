@@ -13,6 +13,7 @@
 // | Rime   | speed x (1 - kRimeSlow)  | refreshes; the stronger of Chill and Rime applies, they do not multiply |
 // | Shock  | aim punch: the view and casts flinch up by up to kShockFlinchDegrees, fading over kShockFlinchTicks | refreshes |
 // | Blind  | whiteout on the client, fading over the last kBlindFadeSeconds (Sunburst Rune, M6) | max of the expiries |
+// | Grounded | the jump button does nothing (PmoveInput::no_jump; the client predicts it from the replicated expiry) | refreshes |
 // | Marked, Revealed | timers only (later phases) | refreshes |
 #pragma once
 

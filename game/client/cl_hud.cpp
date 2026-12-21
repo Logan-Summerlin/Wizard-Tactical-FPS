@@ -158,6 +158,30 @@ void draw_vitals(const ClientFrame& frame, f32 ch) {
     bar(96.0f, y + 12.0f, 70.0f, 5.0f, static_cast<f32>(p.ward) / 100.0f, rgba8(80, 140, 255));
 }
 
+// Above the vitals: the statuses that change how the player moves or hurt over time (arsenal-v2
+// 3.4), one word each, while they last.
+void draw_statuses(const ClientFrame& frame, f32 ch) {
+    struct Shown {
+        u32 status;
+        const char* label;
+        Rgba8 color;
+    };
+    static constexpr Shown kShown[] = {
+        {kStatusBurn, "BURNING", {255, 140, 60, 255}},
+        {kStatusChill, "CHILLED", {150, 210, 255, 255}},
+        {kStatusRime, "RIME", {190, 230, 255, 255}},
+        {kStatusGrounded, "GROUNDED", {200, 180, 255, 255}},
+    };
+    const PlayerState& p = frame.player;
+    if (!p.alive) return;
+    f32 x = 12.0f;
+    for (const Shown& sh : kShown) {
+        if (!status_active(p.status_end_tick, sh.status, frame.server_tick)) continue;
+        grim::draw2d_text(hs().ui, x, ch - 44.0f, sh.label, sh.color, 1.0f, grim::TEXT_SHADOW);
+        x += 64.0f;
+    }
+}
+
 void draw_item(const ClientFrame& frame, f32 cw, f32 ch) {
     HudState& s = hs();
     const PlayerState& p = frame.player;
@@ -382,6 +406,7 @@ void hud_draw(const ClientFrame& frame, const HudNet& net, i32 width, i32 height
         draw_damage(frame, cw, ch);
         draw_crosshair(cx, cy, p.alive != 0);
         draw_vitals(frame, ch);
+        draw_statuses(frame, ch);
         draw_item(frame, cw, ch);
         hud_archetype_draw(frame, cw, ch, dt);
         if (cl_showspeed.b()) {

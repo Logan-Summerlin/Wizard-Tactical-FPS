@@ -118,7 +118,12 @@ CAST_FOR_ATTACK = {
     # Arsenal v2 alternate spells.
     ("hellfire_censer", "carpet"): "alt_cast", ("fireball_staff", "cinder"): "alt_cast",
     ("stormcaller_staff", "ball"): "alt_cast", ("arcane_lancet", "orb"): "alt_cast",
+
 }
+
+
+# Attack names that are an item's alternate cast whatever the item (a copy made by new_item.py too).
+ALT_ATTACKS = {"icewall", "leap"}
 
 
 def num(s: str | None) -> float | None:
@@ -186,13 +191,13 @@ def compare(rows: list[dict], doc: Node) -> list[Finding]:
                 check(iid, "charges", r["charges"], res.get("charges"))
                 check(iid, "reserve", r["reserve"], res.get("reserve"))
                 check(iid, "recharge_s", r["recharge_s"], res.get("recharge_time"))
-        cast = it.find(CAST_FOR_ATTACK.get((iid, atk), "primary_cast"))
+        cast = it.find(CAST_FOR_ATTACK.get((iid, atk), "alt_cast" if atk in ALT_ATTACKS else "primary_cast"))
         if cast is None:
             continue
         if atk.startswith("backstab"):
             check(label, "damage", r["damage"], cast.get("backstab_damage"))
             continue
-        if r["delivery"] == "explosion" and iid == "thunder_rune":
+        if r["delivery"] == "explosion":
             ex = cast.find("explosion")
             check(label, "damage", r["damage"], ex.get("damage") if ex else None)
             check(label, "ward_pen", r["ward_pen"], ex.get("ward_pen") if ex else None)

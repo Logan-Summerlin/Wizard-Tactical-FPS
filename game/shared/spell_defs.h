@@ -69,12 +69,15 @@ enum class CastDelivery : u8 {
     Thrown,      // thrown rune/scroll: bounces, a fuse, then a field, a flash or a blast (MVP M6)
     Action,      // non-cast alt action such as zoom (parsed; not a cast)
     Stream,      // a flame jet: every character in a cone, once per tick (Hellfire Censer; arsenal-v2 2.2)
+    Barrier,     // a wall that rises on the floor point under the crosshair (Ice Wall, Stone Bulwark; 2.10)
+    Leap,        // an impulse to the caster, away from the aim (Wind Leap; 2.11)
 };
 const char* cast_delivery_name(CastDelivery delivery);
 // Deliveries the cast step executes.
 inline bool cast_delivery_executable(CastDelivery d) {
     return d == CastDelivery::Hitscan || d == CastDelivery::Projectile || d == CastDelivery::Melee ||
-           d == CastDelivery::Cone || d == CastDelivery::Thrown || d == CastDelivery::Beam || d == CastDelivery::Stream;
+           d == CastDelivery::Cone || d == CastDelivery::Thrown || d == CastDelivery::Beam ||
+           d == CastDelivery::Stream || d == CastDelivery::Barrier || d == CastDelivery::Leap;
 }
 
 // Movement states of the spread table (PROJECT_PLAN 7.6).
@@ -95,10 +98,13 @@ enum FieldTag : u8 {
     kFieldTagFog = 1u << 0,
     kFieldTagFire = 1u << 1,
     kFieldTagFrost = 1u << 2,
+    kFieldTagHoly = 1u << 3,  // the Sanctuary (arsenal-v2 2.8)
 };
 
 // When a thrown item goes off: after `fuse` seconds, when it comes to rest, or on its first impact.
-enum class FuseKind : u8 { Timer = 0, Rest, Impact };
+// When a thrown item goes off: after `fuse` seconds, when it comes to rest, on its first impact, or
+// when an enemy comes near it once it is armed (the Snare Glyph; arsenal-v2 2.9).
+enum class FuseKind : u8 { Timer = 0, Rest, Impact, Proximity };
 
 // Throw strengths (MVP_PLAN M6: primary long, alt short, both medium).
 enum class ThrowStrength : u8 { Long = 0, Medium, Short, Count };
@@ -159,6 +165,7 @@ struct ProjectileFxDef {
     FxRef sprite;  // flight sprite, also the flight effect of that name ("fireball")
     FxRef effect;  // the flight effect when its name is not the sprite's ("scroll_thrown")
     FxRef trail;   // trail effect ("ember")
+    FxRef rest;    // a proximity glyph's look while armed ("glyph_armed"; arsenal-v2 2.9)
     f32 scale = 1.0f;
     // The effect drawn along the flight (EntityState::anim_seq, the Projectile event's id).
     u16 flight_fx() const { return effect.id ? effect.id : sprite.id; }
@@ -203,13 +210,16 @@ struct ZoomDef {
 struct FieldDef {
     bool enabled = false;
     bool blocks_vision = false;  // fog: no line of sight through it (players, bots, radar)
-    bool later_phase = false;    // has an effect of a later phase (the Rime field's slow)
+    bool later_phase = false;    // has an effect of a later phase (loud footsteps)
+    bool slow = false;           // characters inside are Rimed (arsenal-v2 2.8)
+    bool no_jump = false;        // characters inside are Grounded
     u8 tag = 0;                  // FieldTag
     u8 touch_status = 0;         // StatusEffect of characters inside (on_touch [ status burn 3.0 ])
     f32 radius = 0.0f;
     f32 duration = 0.0f;
     f32 dps = 0.0f;            // damage per second to characters inside (fire)
     f32 touch_seconds = 0.0f;  // its seconds; 0: no status (kStatusBurn is 0, so not touch_status)
+    f32 heal = 0.0f;           // health per second to the owner's team inside (their Burn ends)
     FxRef fx;                  // the field's look, drawn by the client while it lasts ("fog_cloud")
 };
 
@@ -235,12 +245,18 @@ struct SummonDef {
     SpellName minion;       // a `minion` block of items.gdf ("skeleton")
 };
 
+inline constexpr u32 kMaxOnBlast = 4;
+
 // Thrown delivery (PROJECT_PLAN 10.3 Thrown): a gravity projectile that bounces, then goes off.
 struct ThrownDef {
     FuseKind fuse = FuseKind::Timer;
     bool stick = false;   // stops where it first hits
     u8 extinguishes = 0;  // FieldTag mask of fields this item's field puts out
-    u8 pad = 0;
+    u8 on_blast_count = 0;
+    f32 arm_time = 0.0f;                   // FuseKind::Proximity: seconds after it settles until it is armed
+    f32 trigger_radius = 0.0f;             // ... then an enemy this near in clear sight sets it off
+    u8 on_blast_status[kMaxOnBlast] = {};  // statuses the blast applies to every enemy it reaches
+    f32 on_blast_seconds[kMaxOnBlast] = {};
     f32 strength[static_cast<u32>(ThrowStrength::Count)] = {1.0f, 0.65f, 0.4f};  // x speed
     f32 fuse_time = 1.6f;  // FuseKind::Timer: seconds after the throw
     f32 bounce = 0.45f;    // restitution: share of the speed kept along the normal
@@ -267,6 +283,22 @@ struct AuraDef {
     f32 radius = 0.0f;
     f32 damage = 0.0f;
     f32 interval = 0.25f;
+};
+
+// Barrier delivery (arsenal-v2 2.10): a wall like the Wizard's Arcane Barrier, cast from an item.
+struct BarrierDef {
+    bool enabled = false;
+    bool walkable = false;                        // can be stood on (the Bulwark); else a character on top slides off
+    SpellSchool weak_school = SpellSchool::None;  // weak_to <school> <mult>: that school's damage x weak_mult
+    f32 weak_mult = 1.0f;
+    f32 width = 192.0f;  // across the caster's view
+    f32 height = 112.0f;
+    f32 thickness = 16.0f;
+    f32 health = 250.0f;
+    f32 duration = 6.0f;
+    f32 rise_time = 0.5f;
+    f32 range = 600.0f;
+    SpellName model;  // the wall's model (presentation; the client tints it by the item's school)
 };
 
 struct CastDef {
@@ -298,10 +330,12 @@ struct CastDef {
     f32 ward_pen = 0.0f;       // fraction of damage that passes a ward
     f32 falloff_base = 1.0f;   // damage x base^(distance / falloff_range)
     f32 falloff_range = 500.0f;
-    f32 range = 8192.0f;     // hitscan / melee / cone reach
-    f32 knockback = 0.0f;    // direct hit impulse (u/s)
-    f32 cone_angle = 0.0f;   // cone half-angle (degrees); a stream's cone too
-    f32 bounce_mult = 1.0f;  // damage x this per ricochet
+    f32 range = 8192.0f;      // hitscan / melee / cone reach
+    f32 knockback = 0.0f;     // direct hit impulse (u/s)
+    f32 cone_angle = 0.0f;    // cone half-angle (degrees); a stream's cone too
+    f32 bounce_mult = 1.0f;   // damage x this per ricochet
+    f32 self_impulse = 0.0f;  // Leap: u/s added to the caster, away from the aim
+    BarrierDef barrier;
     ChainDef chain;
     AuraDef aura;
     // Accuracy.
@@ -451,6 +485,8 @@ private:
     // Settles the arsenal v2 keys once the block is read: what each needs of the delivery.
     void check_cast_arsenal(const grim::GdfNode& node, const char* source, const char* what, CastDef& c);
     void parse_field(const grim::GdfNode& k, const char* source, const char* what, FieldDef& f);
+    void parse_barrier(const grim::GdfNode& k, const char* source, const char* what, BarrierDef& b);
+    void parse_on_blast(const grim::GdfNode& k, const char* source, const char* what, ThrownDef& t);
     void parse_blind(const grim::GdfNode& k, const char* source, const char* what, BlindDef& b);
     void parse_on_hit(const grim::GdfNode& k, const char* source, const char* what, CastDef& c);
     void parse_resource(const grim::GdfNode& node, const char* source, const char* item, ResourceDef& r);

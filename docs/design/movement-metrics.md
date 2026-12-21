@@ -36,7 +36,7 @@ server cvar (§7.3), so these numbers describe the default competitive rule set.
 | `sv_stepsize` | 18 u | §7.3 |
 | `sv_walk_scale` / Archer Light Step | 0.52 / 0.60 | §7.3, §9.5 |
 | `sv_duck_scale` | 0.34 | §7.3 |
-| `sv_bhop_cap` | 1.15 × item speed | §7.3 |
+| `sv_bhop_cap` | 1.20 × item speed (1.15 in the MVP; arsenal-v2 §5) | §7.3 |
 | `sv_fall_safe` / `sv_fall_fatal` | 580 / 1,024 u/s | §7.3 |
 | `sv_tagging` | 0.55, recovering over 0.4 s | §7.3 |
 | Accurate-speed threshold | ≤ 34% of item speed | §7.6 |
@@ -211,16 +211,17 @@ speed squared is `v² + 900 − c²`, which is largest at `c = 0`. So:
 ### 4.4 Bunny hopping (table G)
 
 * The bunny-hop cap is relative to the held item; the strafing gain is not. As
-  written (no landing penalty), a Stormcaller holder hopping at the default
-  cap averages 287 u/s, faster than a Dagger holder running (250). With the
+  written (no landing penalty), a Stormcaller holder hopping at the MVP cap
+  (1.15) averages 287 u/s, faster than a Dagger holder running (250). With the
   proposed landing penalty it averages 249 u/s, about running speed with the
   Dagger.
 * Uncapped (`sv_bhop_cap 0`, Arena) the average doubles over ten hops and keeps
   rising; this is the intended Arena showcase.
-* Recommendation for open decision #6 (Phase 2 gate): keep `sv_bhop_cap 1.15`
-  together with the proposed landing penalty. Settings to playtest:
-  cap 1.15/penalty 0.80 (default), cap 1.0/penalty 0.80 (bunny-hopping gains
-  nothing) and cap 1.15/no penalty.
+* Open decision #6: the MVP shipped `sv_bhop_cap 1.15` with the landing
+  penalty; the lead set the pre-alpha default to 1.20, penalty kept
+  ([arsenal-v2.md §5](arsenal-v2.md#5-movement-d-6-revised)). Settings still
+  worth a playtest: cap 1.20/penalty 0.80 (default), 1.15/penalty 0.80 (MVP)
+  and 1.0/penalty 0.80 (bunny-hopping gains nothing).
 
 ### 4.5 Falls, slopes and gaps (tables H–J)
 
@@ -289,18 +290,18 @@ Crouch-jump height does not depend on when the duck is pressed, as long as it is
 
 #### C. Speeds per held item (u/s)
 
-| Held item | Run | Walk ×0.52 | Archer walk ×0.60 | Crouch ×0.34 | Accurate ≤ 34% | Tagged ×0.55 | Rime ×0.55 | Bhop cap ×1.15 |
+| Held item | Run | Walk ×0.52 | Archer walk ×0.60 | Crouch ×0.34 | Accurate ≤ 34% | Tagged ×0.55 | Rime ×0.55 | Bhop cap ×1.20 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Dagger | 250 | 130.0 | 150.0 | 85.0 | 85.0 | 137.5 | 137.5 | 287.5 |
-| Arming Sword, Hex Wand, Warden Wand, Prism Wand, Hand Crossbow, Frostshard Staff | 240 | 124.8 | 144.0 | 81.6 | 81.6 | 132.0 | 132.0 | 276.0 |
-| Thunder Rod, Hellfire Censer, Gale Staff, Hunter's Longbow | 230 | 119.6 | 138.0 | 78.2 | 78.2 | 126.5 | 126.5 | 264.5 |
-| Arcane Lancet | 225 | 117.0 | 135.0 | 76.5 | 76.5 | 123.8 | 123.8 | 258.8 |
-| Stormcaller Staff | 221 | 114.9 | 132.6 | 75.1 | 75.1 | 121.6 | 121.6 | 254.1 |
-| Fireball Staff | 215 | 111.8 | 129.0 | 73.1 | 73.1 | 118.3 | 118.3 | 247.2 |
-| Chain Lightning Tome | 210 | 109.2 | 126.0 | 71.4 | 71.4 | 115.5 | 115.5 | 241.5 |
-| Void Lance | 200 | 104.0 | 120.0 | 68.0 | 68.0 | 110.0 | 110.0 | 230.0 |
-| Void Lance (zoomed) | 150 | 78.0 | 90.0 | 51.0 | 51.0 | 82.5 | 82.5 | 172.5 |
-| Bulwark (Knight signature) | 140 | 72.8 | 84.0 | 47.6 | 47.6 | 77.0 | 77.0 | 161.0 |
+| Dagger | 250 | 130.0 | 150.0 | 85.0 | 85.0 | 137.5 | 137.5 | 300.0 |
+| Arming Sword, Hex Wand, Warden Wand, Prism Wand, Hand Crossbow, Frostshard Staff | 240 | 124.8 | 144.0 | 81.6 | 81.6 | 132.0 | 132.0 | 288.0 |
+| Thunder Rod, Hellfire Censer, Gale Staff, Hunter's Longbow | 230 | 119.6 | 138.0 | 78.2 | 78.2 | 126.5 | 126.5 | 276.0 |
+| Arcane Lancet | 225 | 117.0 | 135.0 | 76.5 | 76.5 | 123.8 | 123.8 | 270.0 |
+| Stormcaller Staff | 221 | 114.9 | 132.6 | 75.1 | 75.1 | 121.6 | 121.6 | 265.2 |
+| Fireball Staff | 215 | 111.8 | 129.0 | 73.1 | 73.1 | 118.3 | 118.3 | 258.0 |
+| Chain Lightning Tome | 210 | 109.2 | 126.0 | 71.4 | 71.4 | 115.5 | 115.5 | 252.0 |
+| Void Lance | 200 | 104.0 | 120.0 | 68.0 | 68.0 | 110.0 | 110.0 | 240.0 |
+| Void Lance (zoomed) | 150 | 78.0 | 90.0 | 51.0 | 51.0 | 82.5 | 82.5 | 180.0 |
+| Bulwark (Knight signature) | 140 | 72.8 | 84.0 | 47.6 | 47.6 | 77.0 | 77.0 | 168.0 |
 
 #### D. Acceleration, stopping and counter-strafing (ticks at 64 Hz)
 
@@ -364,7 +365,8 @@ Cells: seconds from rest to 90% of the state's target speed for **as written** /
 | sv_bhop_cap | Ideal, no landing penalty | Ideal, landing penalty | Human 300°/s, no penalty | Human 300°/s, penalty |
 | --- | ---: | ---: | ---: | ---: |
 | 1.0 | 286 (+14%) | 249 (-0%) | 284 (+14%) | 243 (-3%) |
-| 1.15 (default) | 316 (+27%) | 272 (+9%) | 315 (+26%) | 269 (+7%) |
+| 1.15 (MVP) | 316 (+27%) | 272 (+9%) | 315 (+26%) | 269 (+7%) |
+| 1.20 (default) | 326 (+31%) | 280 (+12%) | 326 (+30%) | 277 (+11%) |
 | 1.3 | 346 (+39%) | 296 (+18%) | 346 (+38%) | 294 (+18%) |
 | 1.7 | 416 (+67%) | 359 (+44%) | 414 (+66%) | 359 (+43%) |
 | 0 (uncapped, Arena) | 493 (+97%) | 493 (+97%) | 472 (+89%) | 472 (+89%) |
@@ -374,7 +376,8 @@ Cells: seconds from rest to 90% of the state's target speed for **as written** /
 | sv_bhop_cap | Ideal, no landing penalty | Ideal, landing penalty | Human 300°/s, no penalty | Human 300°/s, penalty |
 | --- | ---: | ---: | ---: | ---: |
 | 1.0 | 261 (+18%) | 229 (+4%) | 257 (+16%) | 221 (+0%) |
-| 1.15 (default) | 287 (+30%) | 249 (+13%) | 285 (+29%) | 244 (+10%) |
+| 1.15 (MVP) | 287 (+30%) | 249 (+13%) | 285 (+29%) | 244 (+10%) |
+| 1.20 (default) | 296 (+34%) | 256 (+16%) | 294 (+33%) | 251 (+14%) |
 | 1.3 | 314 (+42%) | 269 (+22%) | 312 (+41%) | 266 (+20%) |
 | 1.7 | 378 (+71%) | 326 (+47%) | 376 (+70%) | 324 (+47%) |
 | 0 (uncapped, Arena) | 478 (+116%) | 478 (+116%) | 437 (+98%) | 437 (+98%) |

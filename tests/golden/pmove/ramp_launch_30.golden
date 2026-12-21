@@ -3,7 +3,7 @@
 # Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
 name ramp_launch_30
 description Model B (D-13): 450 u/s up a 30 degree ramp leaves the ground (launch above 416 u/s)
-movevars 0x9f1e3856495e01b1
+movevars 0x8f09d3e9e7f87265
 item_speed 250
 ticks 96
 final_origin 343.676819 0.000000 243.695587 | 0x1.57ad44p+8 0x0p+0 0x1.e76424p+7

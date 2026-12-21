@@ -100,6 +100,10 @@ struct BarrierPlacement {
 };
 bool barrier_placement(const grim::CollisionWorld& world, const SignatureDef& sig, f32 standable_normal, Vec3 eye,
                        Vec3 forward, BarrierPlacement* out);
+// The same for any barrier (an item's `barrier` block, arsenal-v2 2.10): `size` = width across the
+// view, height, thickness.
+bool barrier_placement(const grim::CollisionWorld& world, f32 range, Vec3 size, f32 standable_normal, Vec3 eye,
+                       Vec3 forward, BarrierPlacement* out);
 
 class ArchetypeTable {
 public:

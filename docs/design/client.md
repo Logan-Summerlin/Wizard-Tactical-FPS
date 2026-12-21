@@ -273,7 +273,8 @@ is set (`hud_canvas_scale`). The crosshair of both HUDs comes from
 `cl_crosshair_style` (cross, cross and dot, dot, T), `_size`, `_gap`,
 `_thickness` (HUD units), `_color` (`"r g b [a]"`) and `_outline`; the
 defaults draw the HUD v0 crosshair. Bottom left: health and ward bars (hood
-marker). Bottom right: held item, charges / reserve, recharge, deploy or
+marker), and above them the statuses that change movement or hurt
+(BURNING, CHILLED, RIME, GROUNDED) while they last. Bottom right: held item, charges / reserve, recharge, deploy or
 heat. Centre: crosshair, hit marker (white, headshot yellow, kill red),
 `cl_showspeed`. Edges: damage flash toward the attacker (blue while the ward
 absorbs). Top right: fps (`cl_showfps`), kill feed (6 s). Top left: status
@@ -424,7 +425,11 @@ With archetypes on ([archetypes.md §9](archetypes.md#9-implementation-mvp-m8)):
   held, the Marked warning with a tether toward where the curse came from,
   and short messages for a refund, Soul Siphon and a refused pick.
 * **The world.** Barriers are drawn with their model (fullbright, more
-  transparent while rising and sinking); Skeletons in the undead tint
+  transparent while rising and sinking): the Wizard's violet and a little
+  translucent, an item's from its `barrier { model }` (cached per model id),
+  a Frost item's wall (the Ice Wall) pale and see-through, any other item's
+  (the Bulwark) opaque. A thrown entity whose look (`anim_seq`) changes
+  respawns its effect (an armed Snare Glyph shows `glyph_armed`); Skeletons in the undead tint
   ([minions.md](minions.md)); an enemy Marked by the player's team in the
   Marked tint, through walls (depth hack), and as a radar dot.
 

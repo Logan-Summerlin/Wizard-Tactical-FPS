@@ -76,6 +76,8 @@ const char* cast_delivery_name(CastDelivery delivery) {
         case CastDelivery::Thrown: return "thrown";
         case CastDelivery::Action: return "action";
         case CastDelivery::Stream: return "stream";
+        case CastDelivery::Barrier: return "barrier";
+        case CastDelivery::Leap: return "leap";
     }
     return "?";
 }
@@ -201,6 +203,12 @@ constexpr const char* kCastKeys[] = {
     "bounces",
     "bounce_mult",
     "channel_fx",
+    // Arsenal v2 stage B (parsed): barriers, leaps, the proximity fuse, blast statuses
+    "barrier",
+    "self_impulse",
+    "arm_time",
+    "trigger_radius",
+    "on_blast",
     // Later phases (schema only; kLaterCastKeys mark the cast later_phase)
     "beam_fx",
     "trail",
@@ -241,6 +249,7 @@ u8 field_tag_bit(std::string_view name) {
     if (name == "fog") return kFieldTagFog;
     if (name == "fire") return kFieldTagFire;
     if (name == "frost") return kFieldTagFrost;
+    if (name == "holy") return kFieldTagHoly;
     return 0;
 }
 
@@ -714,6 +723,8 @@ bool SpellTable::parse_cast_delivery_key(const grim::GdfNode& k, const char* sou
         else if (d == "beam") c.delivery = CastDelivery::Beam;
         else if (d == "thrown") c.delivery = CastDelivery::Thrown;
         else if (d == "stream") c.delivery = CastDelivery::Stream;
+        else if (d == "barrier") c.delivery = CastDelivery::Barrier;
+        else if (d == "leap") c.delivery = CastDelivery::Leap;
         else warn(source, k.line, "%s: unknown delivery '%.*s'", what, static_cast<int>(d.size()), d.data());
     } else if (key == "action") {
         if (c.delivery == CastDelivery::None) c.delivery = CastDelivery::Action;
@@ -941,6 +952,7 @@ bool SpellTable::parse_cast_cosmetic_key(const grim::GdfNode& k, const char* sou
         c.projectile_fx.sprite.name.assign(k.get_str("sprite"));
         c.projectile_fx.trail.name.assign(k.get_str("trail"));
         c.projectile_fx.effect.name.assign(k.get_str("effect"));
+        c.projectile_fx.rest.name.assign(k.get_str("rest"));
         const f32 scale = k.get_f32("scale", 1.0f);
         c.projectile_fx.scale = grim::is_finite(scale) ? grim::clamp(scale, 0.01f, 100.0f) : 1.0f;
     } else {
@@ -1033,8 +1045,21 @@ void SpellTable::parse_field(const grim::GdfNode& k, const char* source, const c
             if (!f.tag)
                 warn(source, fk.line, "%s field: unknown tag '%.*s'", what, static_cast<int>(fk.value(0).size()),
                      fk.value(0).data());
-        } else if (fk.key == "slow" || fk.key == "no_jump" || fk.key == "loud_footsteps") {
-            // The Rime field's effects (after the MVP): the cast waits for them.
+        } else if (fk.key == "heal") {
+            f.heal = num(fk, 0, 0.0f, 0.0f, 400.0f, source, what);
+        } else if (fk.key == "slow" || fk.key == "no_jump") {
+            // true / false (a number above 0, the old spelling of the slow, counts as true).
+            bool v = false;
+            f32 n = 0.0f;
+            if (!grim::parse_bool(fk.value(0), &v)) {
+                v = parse_number(fk.value(0), &n) && n > 0.0f;
+                if (!v && n == 0.0f && fk.value(0) != "0")
+                    warn(source, fk.line, "%s field: '%.*s' needs true or false", what, static_cast<int>(fk.key.size()),
+                         fk.key.data());
+            }
+            (fk.key == "slow" ? f.slow : f.no_jump) = v;
+        } else if (fk.key == "loud_footsteps") {
+            // An effect of a later phase: the cast waits for it.
             f.later_phase = true;
         } else {
             warn(source, fk.line, "%s field: unknown key '%.*s'", what, static_cast<int>(fk.key.size()), fk.key.data());
@@ -1072,6 +1097,7 @@ bool SpellTable::parse_cast_thrown_key(const grim::GdfNode& k, const char* sourc
     } else if (key == "fuse") {
         if (k.value(0) == "rest") t.fuse = FuseKind::Rest;
         else if (k.value(0) == "impact") t.fuse = FuseKind::Impact;
+        else if (k.value(0) == "proximity") t.fuse = FuseKind::Proximity;
         else {
             t.fuse = FuseKind::Timer;
             t.fuse_time = num(k, 0, 1.6f, 0.0f, 30.0f, source, what);
@@ -1114,6 +1140,12 @@ bool SpellTable::parse_cast_thrown_key(const grim::GdfNode& k, const char* sourc
             }
         }
         if (!(s.radius > 0.0f)) s.enabled = false;
+    } else if (key == "arm_time") {
+        t.arm_time = num(k, 0, 1.5f, 0.0f, 30.0f, source, what);
+    } else if (key == "trigger_radius") {
+        t.trigger_radius = num(k, 0, 96.0f, 1.0f, 1024.0f, source, what);
+    } else if (key == "on_blast") {
+        parse_on_blast(k, source, what, t);
     } else if (key == "parts_fog") {
         t.parts_fog = num(k, 0, 0.0f, 0.0f, 30.0f, source, what);
     } else if (key == "summon") {
@@ -1171,6 +1203,59 @@ void SpellTable::parse_aura(const grim::GdfNode& k, const char* source, const ch
     aura.enabled = aura.radius > 0.0f && aura.damage > 0.0f;
 }
 
+// barrier { width 192  height 112  thickness 16  health 250  duration 6  rise_time 0.5  range 600
+//           walkable false  weak_to fire 2.0 }
+void SpellTable::parse_barrier(const grim::GdfNode& k, const char* source, const char* what, BarrierDef& b) {
+    b = BarrierDef{};
+    b.enabled = true;
+    for (const grim::GdfNode& bk : k.children()) {
+        if (bk.key == "width") b.width = num(bk, 0, 192.0f, 8.0f, 1024.0f, source, what);
+        else if (bk.key == "height") b.height = num(bk, 0, 112.0f, 8.0f, 512.0f, source, what);
+        else if (bk.key == "thickness") b.thickness = num(bk, 0, 16.0f, 2.0f, 256.0f, source, what);
+        else if (bk.key == "health") b.health = num(bk, 0, 250.0f, 1.0f, 10000.0f, source, what);
+        else if (bk.key == "duration") b.duration = num(bk, 0, 6.0f, 0.1f, 300.0f, source, what);
+        else if (bk.key == "rise_time") b.rise_time = num(bk, 0, 0.5f, 0.0f, 10.0f, source, what);
+        else if (bk.key == "range") b.range = num(bk, 0, 600.0f, 32.0f, 4096.0f, source, what);
+        else if (bk.key == "walkable") {
+            if (!grim::parse_bool(bk.value(0), &b.walkable))
+                warn(source, bk.line, "%s barrier: 'walkable' needs true or false", what);
+        } else if (bk.key == "model") {
+            b.model.assign(bk.value(0));
+        } else if (bk.key == "weak_to") {
+            b.weak_school = spell_school_from_name(bk.value(0));
+            b.weak_mult = num(bk, 1, 1.0f, 0.0f, 10.0f, source, what);
+            if (b.weak_school == SpellSchool::None)
+                warn(source, bk.line, "%s barrier: unknown school '%.*s' in weak_to", what,
+                     static_cast<int>(bk.value(0).size()), bk.value(0).data());
+        } else {
+            warn(source, bk.line, "%s barrier: unknown key '%.*s'", what, static_cast<int>(bk.key.size()),
+                 bk.key.data());
+        }
+    }
+}
+
+// on_blast [ status rime 2.5  status grounded 2.5 ]: statuses of a thrown item's blast.
+void SpellTable::parse_on_blast(const grim::GdfNode& k, const char* source, const char* what, ThrownDef& t) {
+    t.on_blast_count = 0;
+    const usize n = k.list.size();
+    for (usize i = 0; i < n;) {
+        f32 seconds = 0.0f;
+        const i32 s = i + 1 < n && k.list[i] == "status" ? status_from_name(k.list[i + 1]) : -1;
+        if (s < 0 || i + 2 >= n || !parse_number(k.list[i + 2], &seconds)) {
+            warn(source, k.line, "%s: on_blast expects [ status <name> <seconds> ... ]", what);
+            return;
+        }
+        if (t.on_blast_count >= kMaxOnBlast) {
+            warn(source, k.line, "%s: more than %u on_blast statuses", what, kMaxOnBlast);
+            return;
+        }
+        t.on_blast_status[t.on_blast_count] = static_cast<u8>(s);
+        t.on_blast_seconds[t.on_blast_count] = grim::clamp(seconds, 0.0f, 60.0f);
+        ++t.on_blast_count;
+        i += 3;
+    }
+}
+
 // Cast keys of arsenal v2 stage A: channels, tick rates, chains, auras and ricochets.
 bool SpellTable::parse_cast_arsenal_key(const grim::GdfNode& k, const char* source, const char* what, CastDef& c,
                                         CastKeysSeen& seen) {
@@ -1193,6 +1278,10 @@ bool SpellTable::parse_cast_arsenal_key(const grim::GdfNode& k, const char* sour
         c.bounces = static_cast<u8>(num(k, 0, 0.0f, 0.0f, 16.0f, source, what));
     } else if (key == "bounce_mult") {
         c.bounce_mult = num(k, 0, 1.0f, 0.0f, 1.0f, source, what);
+    } else if (key == "self_impulse") {
+        c.self_impulse = num(k, 0, 0.0f, 0.0f, 2000.0f, source, what);
+    } else if (key == "barrier") {
+        parse_barrier(k, source, what, c.barrier);
     } else {
         return false;
     }
@@ -1220,6 +1309,20 @@ void SpellTable::check_cast_arsenal(const grim::GdfNode& node, const char* sourc
         c.bounces = 0;
     }
     if (c.delivery == CastDelivery::Beam) c.penetration = 0;  // a beam stops at the first wall (arsenal-v2 2.3)
+    if (c.delivery == CastDelivery::Barrier && !c.barrier.enabled) {
+        warn(source, node.line, "%s: a barrier delivery needs a barrier block; using the defaults", what);
+        c.barrier.enabled = true;
+    }
+    if (c.delivery == CastDelivery::Leap && !(c.self_impulse > 0.0f)) {
+        warn(source, node.line, "%s: a leap needs a self_impulse above 0, using 400", what);
+        c.self_impulse = 400.0f;
+    }
+    if (c.thrown.fuse == FuseKind::Proximity &&
+        (c.delivery != CastDelivery::Thrown || !(c.thrown.trigger_radius > 0.0f))) {
+        if (c.delivery != CastDelivery::Thrown)
+            warn(source, node.line, "%s: fuse proximity needs a thrown delivery", what);
+        if (!(c.thrown.trigger_radius > 0.0f)) c.thrown.trigger_radius = 96.0f;
+    }
     if (c.delivery == CastDelivery::Stream) {
         c.spread = SpreadTable{};
         if (c.cone_angle <= 0.0f) c.cone_angle = 5.0f;
@@ -1389,6 +1492,7 @@ void for_each_ref(ItemSpellDef& d, Fn&& fn) {
         fn(c.projectile_fx.sprite);
         fn(c.projectile_fx.trail);
         fn(c.projectile_fx.effect);
+        fn(c.projectile_fx.rest);
         fn(c.thrown.field.fx);
         fn(c.tracer.beam);
         fn(c.channel_fx);
@@ -1469,6 +1573,16 @@ void hash_field(DefHasher& s, const FieldDef& f) {
     s.u((f.enabled ? 1u : 0u) | (f.blocks_vision ? 2u : 0u) | (static_cast<u32>(f.tag) << 8) |
         (static_cast<u32>(f.touch_status) << 16));
     for (f32 v : {f.radius, f.duration, f.dps, f.touch_seconds}) s.f(v);
+    // Arsenal v2 stage B effects, hashed only when used (the other fields keep their hashes).
+    if (f.heal > 0.0f || f.slow || f.no_jump) {
+        s.u((f.slow ? 1u : 0u) | (f.no_jump ? 2u : 0u));
+        s.f(f.heal);
+    }
+}
+
+void hash_barrier(DefHasher& s, const BarrierDef& b) {
+    s.u((b.walkable ? 1u : 0u) | (static_cast<u32>(b.weak_school) << 8));
+    for (f32 v : {b.weak_mult, b.width, b.height, b.thickness, b.health, b.duration, b.rise_time, b.range}) s.f(v);
 }
 
 // Arsenal v2 stage A values, hashed only when a cast uses one (the other items keep their hashes).
@@ -1487,6 +1601,12 @@ void hash_arsenal(DefHasher& s, const CastDef& c) {
     }
 }
 
+// Arsenal v2 stage B values of a cast (barriers, leaps), hashed only when used.
+void hash_stage_b(DefHasher& s, const CastDef& c) {
+    if (c.barrier.enabled) hash_barrier(s, c.barrier);
+    if (c.self_impulse > 0.0f) s.f(c.self_impulse);
+}
+
 void hash_thrown(DefHasher& s, const ThrownDef& t) {
     s.u(static_cast<u32>(t.fuse) | (t.stick ? 0x100u : 0u) | (static_cast<u32>(t.extinguishes) << 16));
     for (f32 v : t.strength) s.f(v);
@@ -1495,6 +1615,15 @@ void hash_thrown(DefHasher& s, const ThrownDef& t) {
     const BlindDef& b = t.blind;
     s.u(b.enabled ? 1u : 0u);
     for (f32 v : {b.max_duration, b.range, b.min_dot}) s.f(v);
+    if (t.fuse == FuseKind::Proximity || t.on_blast_count) {
+        s.f(t.arm_time);
+        s.f(t.trigger_radius);
+        s.u(t.on_blast_count);
+        for (u32 i = 0; i < t.on_blast_count; ++i) {
+            s.u(t.on_blast_status[i]);
+            s.f(t.on_blast_seconds[i]);
+        }
+    }
     const SummonDef& m = t.summon;
     if (!m.enabled) return;  // items without one keep their hashes
     s.u(m.count);
@@ -1572,6 +1701,7 @@ u64 SpellTable::item_hash(u32 item_id) const {
         // MVP M6 values, hashed only for thrown casts (the other items keep their hash).
         if (c.delivery == CastDelivery::Thrown) hash_thrown(s, c.thrown);
         hash_arsenal(s, c);
+        hash_stage_b(s, c);
         s.u(c.on_hit_count);
         for (u32 i = 0; i < c.on_hit_count; ++i) {
             s.u(static_cast<u32>(c.on_hit[i].kind) | (static_cast<u32>(c.on_hit[i].status) << 8));

@@ -12,13 +12,14 @@ const char* status_name(u32 status) {
         case kStatusBlind: return "blind";
         case kStatusRime: return "rime";
         case kStatusRevealed: return "revealed";
+        case kStatusGrounded: return "grounded";
         default: break;
     }
     return "?";
 }
 
 i32 status_from_name(std::string_view name) {
-    for (u32 s = 0; s < kStatusReserved7; ++s) {
+    for (u32 s = 0; s < kStatusCount; ++s) {
         if (name == status_name(s)) return static_cast<i32>(s);
     }
     return -1;

@@ -57,7 +57,7 @@ STEPSIZE = 18.0
 WALK_SCALE = 0.52
 ARCHER_WALK_SCALE = 0.60
 DUCK_SCALE = 0.34
-BHOP_CAP = 1.15
+BHOP_CAP = 1.20  # sv_bhop_cap default (arsenal-v2 5, D-6 revised; was 1.15)
 FALL_SAFE = 580.0
 FALL_FATAL = 1024.0
 TAGGING = 0.55
@@ -270,7 +270,7 @@ def sec_speeds(items):
                      f"{s * ACCURATE_FRACTION:.1f}", f"{s * TAGGING:.1f}", f"{s * RIME_SCALE:.1f}",
                      f"{s * BHOP_CAP:.1f}"])
     return table(["Held item", "Run", "Walk ×0.52", "Archer walk ×0.60", "Crouch ×0.34", "Accurate ≤ 34%",
-                  "Tagged ×0.55", "Rime ×0.55", "Bhop cap ×1.15"], rows)
+                  "Tagged ×0.55", "Rime ×0.55", f"Bhop cap ×{BHOP_CAP:.2f}"], rows)
 
 
 def ground_run(speed_target, rate_speed, start=0.0, ticks=400):
@@ -463,7 +463,8 @@ def sec_air_strafe():
 
 def sec_bhop():
     out = []
-    caps = [(1.0, "1.0"), (1.15, "1.15 (default)"), (1.3, "1.3"), (1.7, "1.7"), (0.0, "0 (uncapped, Arena)")]
+    caps = [(1.0, "1.0"), (1.15, "1.15 (MVP)"), (1.2, "1.20 (default)"), (1.3, "1.3"), (1.7, "1.7"),
+            (0.0, "0 (uncapped, Arena)")]
     for label, s in (("Dagger", 250.0), ("Stormcaller", 221.0)):
         rows = []
         for cap, clabel in caps:

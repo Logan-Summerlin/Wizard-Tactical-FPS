@@ -28,10 +28,12 @@ namespace game {
 
 namespace {
 
-constexpr f32 kFogLift = 48.0f;         // a fog cloud's centre above the point it bloomed at
-constexpr f32 kFirePoolHeight = 72.0f;  // characters this far above or below the pool burn
-constexpr f32 kBlastUp = 8.0f;          // a blast goes off this far off the surface
-constexpr f32 kPoolDrop = 1024.0f;      // a pool spills at most this far down to a floor
+constexpr f32 kFogLift = 48.0f;            // a fog cloud's centre above the point it bloomed at
+constexpr f32 kFirePoolHeight = 72.0f;     // characters this far above or below the pool burn
+constexpr f32 kBlastUp = 8.0f;             // a blast goes off this far off the surface
+constexpr f32 kPoolDrop = 1024.0f;         // a pool spills at most this far down to a floor
+constexpr f32 kFieldHealCap = 100.0f;      // a heal field heals up to this much health
+constexpr f32 kFieldStatusSeconds = 0.5f;  // a slow or no-jump field's status lasts this long after a field tick
 
 // Length of the segment a-b inside the sphere (center, radius).
 f32 chord_length(Vec3 a, Vec3 b, Vec3 center, f32 radius) {
@@ -86,6 +88,68 @@ Vec3 pool_point(const GameWorld& w, Vec3 at) {
     return tr.hit() ? tr.end_pos : at;
 }
 
+// Whether a field does something to those inside (damage, a status, healing).
+bool field_acts(const FieldState& f) {
+    return f.dps > 0.0f || f.touch_seconds > 0.0f || f.heal > 0.0f || f.slow || f.no_jump;
+}
+
+// Whether a heal field heals `slot`: the owner and the owner's team-mates (a teamless owner only itself).
+bool field_heals(const GameWorld& w, const FieldState& f, u32 slot) {
+    const EntityHandle target = w.player_handle(slot);
+    if (target == f.owner) return true;
+    const EntityCore* owner = w.entity(f.owner);
+    const PlayerComponent* p = w.player(slot);
+    return owner && p && owner->team != kTeamNone && p->team == owner->team;
+}
+
+// A field tick's heal (arsenal-v2 2.8): health up to kFieldHealCap, and the Burn ends.
+void field_heal(SpellWorld& sw, const FieldState& f, const ItemSpellDef& def, u32 slot) {
+    GameWorld& w = *sw.world;
+    PlayerComponent* p = w.player(slot);
+    if (!p || !field_heals(w, f, slot)) return;
+    const EntityHandle target = w.player_handle(slot);
+    const u32 index = target.index();
+    if (index < kMaxEntities) sw.burns[index] = BurnState{};
+    p->status_end_tick[kStatusBurn] = 0;
+    if (p->health >= kFieldHealCap) return;
+    const f32 amount = f.heal * static_cast<f32>(kFieldDamageInterval) * grim::kTickSecondsF;
+    p->health = grim::min(p->health + amount, kFieldHealCap);
+    combat_sound_event(w, target, def.cast[0].hit_sound.id, p->pm.origin);
+}
+
+// A slow or no-jump field refreshes its status; the event goes out only when it starts.
+void field_status(SpellWorld& sw, const FieldState& f, const ItemSpellDef& def, u32 slot, u8 status) {
+    GameWorld& w = *sw.world;
+    PlayerComponent* p = w.player(slot);
+    if (!p) return;
+    if (status_active(p->status_end_tick, status, w.tick())) {
+        status_apply(p->status_end_tick, status, w.tick(), kFieldStatusSeconds);
+        return;
+    }
+    combat_apply_status(sw, w.player_handle(slot), f.owner, def, status, kFieldStatusSeconds, 0.0f);
+}
+
+// One field tick on the player in `slot`, who is inside: damage, statuses, healing.
+void field_touch(SpellWorld& sw, const FieldState& f, const ItemSpellDef& def, u32 slot) {
+    GameWorld& w = *sw.world;
+    const EntityHandle target = w.player_handle(slot);
+    if (f.dps > 0.0f) {
+        DamageInfo info;
+        info.amount = f.dps * static_cast<f32>(kFieldDamageInterval) * grim::kTickSecondsF;
+        info.attacker = f.owner;
+        info.type = def.damage_type;
+        info.item = f.item;
+        info.flags = kDamageArea | kDamageNoKnockback;
+        info.point = w.player(slot)->pm.origin;
+        w.apply_damage(target, info);
+    }
+    if (!w.player(slot) || !w.player(slot)->alive) return;
+    if (f.touch_seconds > 0.0f) combat_apply_status(sw, target, f.owner, def, f.touch_status, f.touch_seconds, 0.0f);
+    if (f.slow) field_status(sw, f, def, slot, kStatusRime);
+    if (f.no_jump) field_status(sw, f, def, slot, kStatusGrounded);
+    if (f.heal > 0.0f) field_heal(sw, f, def, slot);
+}
+
 }  // namespace
 
 void combat_spawn_field(SpellWorld& sw, EntityHandle owner, const ItemSpellDef& def, const CastDef& cd, Vec3 burst) {
@@ -123,6 +187,9 @@ void combat_spawn_field(SpellWorld& sw, EntityHandle owner, const ItemSpellDef& 
     f.tag = fd.tag;
     f.extinguishes = cd.thrown.extinguishes;
     f.blocks_vision = fd.blocks_vision;
+    f.slow = fd.slow;
+    f.no_jump = fd.no_jump;
+    f.heal = fd.heal;
     // Replicated: the centre, the radius as bounds, the look (anim_seq = fx id), fog and parted bits.
     EntityCore& e = *w.entity(eh);
     const EntityCore* oe = w.entity(owner);
@@ -132,6 +199,8 @@ void combat_spawn_field(SpellWorld& sw, EntityHandle owner, const ItemSpellDef& 
     e.mins = Vec3(-f.radius, -f.radius, -f.radius);
     e.maxs = Vec3(f.radius, f.radius, f.radius);
     e.anim_seq = fd.fx.id;
+    if (cd.delivery == CastDelivery::Thrown)
+        e.loop_sound = cd.loop_sound.id;  // a rune's field hums (the Rime, the Sanctuary)
     if (f.blocks_vision) e.effect_bits = static_cast<u16>(e.effect_bits | kEfFieldFog);
     if (f.extinguishes) extinguish_under(sw, f);
 }
@@ -199,6 +268,7 @@ void combat_go_off(SpellWorld& sw, EntityHandle owner, EntityHandle inflictor, c
     if (t.blind.enabled) flash(sw, owner, def, t.blind, at + normal * kBlastUp);
     if (t.parts_fog > 0.0f && cd.splash.enabled) part_fog(sw, at, cd.splash.radius, t.parts_fog);
     combat_explode(sw, owner, inflictor, def, cd, at + normal * kBlastUp, normal, true);
+    combat_on_blast(sw, owner, def, cd, at + normal * kBlastUp);
     sw.live_dirty = true;
 }
 
@@ -223,6 +293,7 @@ void combat_spawn_thrown(SpellWorld& sw, EntityHandle caster, const ItemSpellDef
     u32 fuse = seconds_to_ticks(kThrownMaxSeconds);
     if (t.fuse == FuseKind::Timer) fuse = seconds_to_ticks(t.fuse_time);
     if (t.fuse == FuseKind::Impact && t.airburst > 0.0f) fuse = seconds_to_ticks(t.airburst);
+    if (t.fuse == FuseKind::Proximity) fuse = seconds_to_ticks(cd.lifetime);
     *pc = ProjectileComponent{};
     pc->traj = body.traj;
     pc->owner = caster;
@@ -272,6 +343,11 @@ void combat_run_thrown(SpellWorld& sw, u32 index) {
         return;
     }
     const EntityHandle owner = w.entity(pc.owner) ? pc.owner : kNullEntity;
+    const bool glyph = def->cast[0].thrown.fuse == FuseKind::Proximity;
+    if (tick + 1 >= pc.user[0] && glyph) {
+        combat_fizzle_thrown(sw, index);  // its lifetime is over
+        return;
+    }
     if (tick + 1 >= pc.user[0]) {
         combat_go_off(sw, owner, ph, *def, e.origin, Vec3(0.0f, 0.0f, 1.0f));
         w.free_entity(ph);
@@ -296,6 +372,8 @@ void combat_run_thrown(SpellWorld& sw, u32 index) {
     } else if (ev == ThrownEvent::Impact || (ev == ThrownEvent::Rest && def->cast[0].thrown.fuse == FuseKind::Rest)) {
         combat_go_off(sw, owner, ph, *def, body.origin, hit.normal);
         w.free_entity(ph);
+    } else if (glyph) {
+        combat_run_glyph(sw, index, *def, ev == ThrownEvent::Rest);
     }
 }
 
@@ -312,7 +390,7 @@ void combat_run_fields(SpellWorld& sw) {
         const bool parted = tick < f.parted_until;
         e->effect_bits =
             static_cast<u16>(parted ? (e->effect_bits | kEfFieldParted) : (e->effect_bits & ~kEfFieldParted));
-        if ((f.dps <= 0.0f && f.touch_seconds <= 0.0f) || tick < f.next_damage_tick) continue;
+        if (!field_acts(f) || tick < f.next_damage_tick) continue;
         f.next_damage_tick = tick + kFieldDamageInterval;
         const ItemSpellDef* def = sw.spells.item(f.item - 1u);
         if (!def) continue;
@@ -323,20 +401,7 @@ void combat_run_fields(SpellWorld& sw) {
                 grim::abs(p->pm.origin.z - f.center.z) > kFirePoolHeight) {
                 continue;
             }
-            const EntityHandle target = w.player_handle(slot);
-            if (f.dps > 0.0f) {
-                DamageInfo info;
-                info.amount = f.dps * static_cast<f32>(kFieldDamageInterval) * grim::kTickSecondsF;
-                info.attacker = f.owner;
-                info.type = def->damage_type;
-                info.item = f.item;
-                info.flags = kDamageArea | kDamageNoKnockback;
-                info.point = p->pm.origin;
-                w.apply_damage(target, info);
-            }
-            if (f.touch_seconds > 0.0f && w.player(slot) && w.player(slot)->alive) {
-                combat_apply_status(sw, target, f.owner, *def, f.touch_status, f.touch_seconds, 0.0f);
-            }
+            field_touch(sw, f, *def, slot);
         }
     }
 }

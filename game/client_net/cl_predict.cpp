@@ -11,6 +11,7 @@
 #include "engine/core/math.h"
 #include "game/shared/entity.h"
 #include "game/shared/mover_push.h"
+#include "game/shared/status.h"
 
 namespace game {
 
@@ -298,6 +299,7 @@ u8 predict_player_cmd(PlayerState& ps, const UserCmd& cmd_in, u32 exec_tick, Pre
         in.cmd = &cmd;
         in.max_speed = ps.item_move_speed;
         in.speed_scale = ps.speed_scale;
+        in.no_jump = status_active(ps.status_end_tick, kStatusGrounded, exec_tick);
         PmoveEvents ev;
         pmove_run(ps.pm, in, *params.move_vars, pw, &ev);
         if (ev.has(kPmEvFallDamage) && params.rules && params.rules->fall_damage && !(ps.flags & kEntGod)) {
