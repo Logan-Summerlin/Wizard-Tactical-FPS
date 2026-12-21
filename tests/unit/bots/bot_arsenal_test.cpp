@@ -119,11 +119,11 @@ TEST_CASE("bot arsenal: a Warden carrying fire and frost throws them in turns wh
     c.know.enemy[enemy].tick = sim.w->tick();
     const PlayerComponent& p = *sim.w->player(warden);
     UtilityKind kinds[2] = {};
-    for (u32 round = 0; round < 2; ++round) {
+    for (UtilityKind& kind : kinds) {
         BotThrowRequest req;
         REQUIRE(bot_choose_throw(c.of(sim), p, BotDifficulty::Normal, BotGoal::Hold, site.center, &req));
         CHECK(grim::length2d(req.target - spot) < 1.0f);
-        kinds[round] = req.kind;
+        kind = req.kind;
         ++sim.s().round_number;  // the next round: the other one first
     }
     sim.s().round_number -= 2;
