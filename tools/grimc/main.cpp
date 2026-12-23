@@ -2,7 +2,7 @@
 //
 //   grimc bridge <map.map> -o <out.gbsp> --textures <dir> --ericw <dir>
 //         [--work <dir>] [--materials <materials.gdf>] [--fast] [--keep] [--lit]
-//         [--threads N] [--allow-warnings] [--no-light-grid]
+//         [--threads N] [--allow-warnings] [--no-light-grid] [--reuse]
 //         [--project <game.gdf>] [--schema <entities.gdf>]
 //   grimc convert --bsp <x.bsp> --map <x.map> [--lit <x.lit>] --textures <dir>
 //         -o <out.gbsp> [--materials <materials.gdf>] [--threads N] [--no-light-grid]
@@ -10,6 +10,7 @@
 //   grimc info <file.gbsp>
 //   grimc validate <file.gbsp> [--max-dark-percent P] [--schema <entities.gdf>] [--project <game.gdf>]
 //
+// --reuse: skip the steps whose input did not change since the last compile in the same --work directory.
 // --project: the manifest's `nav` block bakes a navmesh (bridge, convert)
 // and requires one (validate); its budget profile for the map sets validate's limits.
 // --schema: the class roles (spawn points, navmesh blockers).
@@ -36,7 +37,8 @@ void usage() {
                  "usage:\n"
                  "  grimc bridge <map.map> -o <out.gbsp> --textures <dir> --ericw <dir> [--work <dir>]\n"
                  "               [--materials <gdf>] [--fast] [--keep] [--lit] [--threads N]\n"
-                 "               [--allow-warnings] [--no-light-grid] [--project <game.gdf>] [--schema <gdf>]\n"
+                 "               [--allow-warnings] [--no-light-grid] [--reuse] [--project <game.gdf>]\n"
+                 "               [--schema <gdf>]\n"
                  "  grimc convert --bsp <x.bsp> --map <x.map> [--lit <x.lit>] --textures <dir> -o <out.gbsp>\n"
                  "               [--materials <gdf>] [--threads N] [--no-light-grid] [--project <game.gdf>]\n"
                  "               [--schema <gdf>]\n"
@@ -144,6 +146,7 @@ int cmd_bridge(const Args& a) {
     o.keep = a.has("--keep");
     o.write_lit = a.has("--lit");
     o.allow_warnings = a.has("--allow-warnings");
+    o.reuse = a.has("--reuse");
     o.light_grid = !a.has("--no-light-grid");
     o.threads = threads_of(a);
     o.project_gdf = a.get("--project");

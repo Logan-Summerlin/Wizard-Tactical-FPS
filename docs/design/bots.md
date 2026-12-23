@@ -512,6 +512,8 @@ its charges and reserve, its goal, path corner, target and view.
 * Replay scenarios with bots (`tests/golden/replay/README.md`): `bots_plant`,
   `bots_seal`, `bots_retake`, `bots_save` (Hard bots since the 2026-12-16
   playtest, so the retake's two kills and the Seal fit the 15 s scenario).
+* While a map is being built: `tools/ci/map_report.py --bots N` plays N
+  matches on the fresh compile (`bot_matches.py --game DIR`).
 * Headless matches (`tools/ci/bot_matches.py`; `dev.py test-bots`; the
   nightly `nightly-bots` job): ten bots play full MR12 matches on
   `spellstrike_ds -nonet -fast`, one process per match and seed; a run

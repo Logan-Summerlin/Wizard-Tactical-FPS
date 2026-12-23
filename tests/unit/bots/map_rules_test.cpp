@@ -439,6 +439,40 @@ TEST_CASE("map rules: first contact and the engagement areas of two rushes") {
     CHECK_FALSE(check(seen, "first_contact_s").ok);
 }
 
+TEST_CASE("map rules: map_pace_write prints the places and the areas for the picture") {
+    const std::vector<u8> map = halves_map({-720.0f, 720.0f}, true);
+    const std::unique_ptr<GameWorld> w = stest::make_world(map, GameWorldConfig(), "map_pace_test");
+    REQUIRE(w->nav().loaded());
+    struct Lines {
+        u32 places = 0;
+        u32 areas = 0;
+        u32 covenant_first = 0;
+    } lines;
+    map_pace_write(
+        *w, MapRuleLimits{},
+        [](const char* line, void* user) {
+            Lines& out = *static_cast<Lines*>(user);
+            f32 x = 0, y = 0, z = 0, covenant = 0, wardens = 0;
+            if (std::sscanf(line, "map_pace: place %f %f %f covenant %f wardens %f", &x, &y, &z, &covenant, &wardens) ==
+                5) {
+                ++out.places;
+                if (covenant < wardens) ++out.covenant_first;
+            }
+            f32 a[9] = {}, contact = 0;
+            if (std::sscanf(line, "map_pace: area %f %f %f contact %f from %f %f %f to %f %f %f", &a[0], &a[1], &a[2],
+                            &contact, &a[3], &a[4], &a[5], &a[6], &a[7], &a[8]) == 10) {
+                ++out.areas;
+                CHECK(std::fabs(std::fabs(a[1]) - 720.0f) < 200.0f);  // at a door
+                CHECK(contact >= 7.0f);
+            }
+        },
+        &lines);
+    CHECK(lines.places > 100);
+    CHECK(lines.areas == 2);
+    CHECK(lines.covenant_first > lines.places / 3);
+    CHECK(lines.covenant_first < lines.places * 2 / 3);
+}
+
 TEST_CASE("map rules: the way to a site through mid costs little") {
     const auto with_choke = [](Vec3 at) {
         stest::MapBuilder b;

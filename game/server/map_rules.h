@@ -160,4 +160,10 @@ using MapRulesLineFn = void (*)(const char* line, void* user);
 void map_rules_write(const MapRulesReport& r, std::string_view map, const char* set_name, MapRulesLineFn emit,
                      void* user);
 
+// The pace of two rushes, for a picture (tools/ci/map_report.py): when each team can stand at each
+// sampled place, and the engagement areas with the places from which the teams first see each other.
+//   map_pace: place <x> <y> <z> covenant <s> wardens <s>
+//   map_pace: area <x> <y> <z> contact <s> from <x> <y> <z> to <x> <y> <z>
+void map_pace_write(const GameWorld& w, const MapRuleLimits& lim, MapRulesLineFn emit, void* user);
+
 }  // namespace game

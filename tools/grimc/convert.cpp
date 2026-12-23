@@ -351,21 +351,43 @@ FaceLight find_face_light(const Bsp2File& bsp, size_t fi, u32 mflags, const std:
 // Guard: lightmap ranges of different faces must not overlap; an overlap
 // means our extents disagree with the light tool's (e.g. a changed luxel
 // size), which would scramble every lightmap after it.
-void check_lightmap_ranges(const std::vector<FaceLight>& face_light) {
-    std::vector<std::pair<u64, u64>> ranges;
-    for (const FaceLight& fl : face_light) {
+void check_lightmap_ranges(const Bsp2File& bsp, const FacePlan& plan) {
+    struct Range {
+        u64 start, end;
+        size_t face;
+        bool same_data(const Range& o) const { return start == o.start && end == o.end; }
+    };
+    std::vector<Range> ranges;
+    for (size_t f = 0; f < plan.face_light.size(); ++f) {
+        const FaceLight& fl = plan.face_light[f];
         if (!fl.lit) continue;
         const u64 start = static_cast<u64>(fl.lightofs);
-        ranges.emplace_back(start, start + static_cast<u64>(fl.layers) * fl.ext.width * fl.ext.height);
+        ranges.push_back({start, start + static_cast<u64>(fl.layers) * fl.ext.width * fl.ext.height, f});
     }
-    std::sort(ranges.begin(), ranges.end());
+    std::sort(ranges.begin(), ranges.end(), [](const Range& a, const Range& b) {
+        return a.start != b.start ? a.start < b.start : (a.end != b.end ? a.end < b.end : a.face < b.face);
+    });
+    constexpr size_t kNamed = 5;
     size_t overlaps = 0;
+    std::string faces;
     for (size_t i = 1; i < ranges.size(); ++i) {
         // Faces may share identical data (same offset and size); partial overlaps may not.
-        if (ranges[i].first < ranges[i - 1].second && ranges[i] != ranges[i - 1]) ++overlaps;
+        const Range& before = ranges[i - 1];  // the one we take for larger than light does
+        if (ranges[i].start >= before.end || ranges[i].same_data(before)) continue;
+        if (++overlaps > kNamed) continue;
+        DBounds box;
+        for (const DVec3& p : plan.polys[before.face]) box.add(p);
+        const DVec3 at = box.center();
+        const Bsp2TexInfo& ti = bsp.texinfo[static_cast<size_t>(bsp.faces[before.face].texinfo)];
+        faces += format("%s%s at (%.0f %.0f %.0f)", faces.empty() ? "" : ", ",
+                        bsp.miptex[static_cast<size_t>(ti.miptex)].name.c_str(), at.x, at.y, at.z);
     }
-    if (overlaps)
-        fail("%zu face lightmaps overlap in the lighting lump: lightmap extents do not match the light tool", overlaps);
+    if (overlaps == 0) return;
+    fail(
+        "%zu face lightmaps overlap in the lighting lump: the light tool sees another lightmap size on %s%s. A "
+        "scaled texture ends there within a rounding error of a lightmap texel (16 texture pixels): change its "
+        "scale or offset a little",
+        overlaps, faces.c_str(), overlaps > kNamed ? ", ..." : "");
 }
 
 // Builds every face's polygon, finds the faces that have a lightmap and packs their lightmap
@@ -396,7 +418,7 @@ FacePlan plan_faces(const Bsp2File& bsp, u32 page_size, MaterialTable* materials
         requests.push_back(AtlasRequest{fl.ext.width, fl.ext.height, dynamic});
         request_face.push_back(static_cast<i32>(fi));
     }
-    check_lightmap_ranges(plan.face_light);
+    check_lightmap_ranges(bsp, plan);
     plan.placements = pack_lightmaps(requests, page_size, &plan.pages);
     plan.face_request.assign(nfaces, -1);
     for (size_t r = 0; r < request_face.size(); ++r)

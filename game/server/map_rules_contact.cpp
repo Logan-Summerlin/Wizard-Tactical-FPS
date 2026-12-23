@@ -6,6 +6,7 @@
 // Every playable place is sampled with the time each team needs to run there. The front is the set of
 // places both teams reach at about the same time; each connected piece of it is one engagement
 // area, because every route between the spawns crosses the front exactly where two rushes meet.
+// map_pace_write prints the same samples for a picture of the map's pace (tools/ci/map_report.py).
 #include <algorithm>
 #include <cmath>
 
@@ -167,17 +168,28 @@ void add_first_contact_check(MapRulesReport& r, const ContactMap& m, const MapSi
                      static_cast<double>(f.warden.x), static_cast<double>(f.warden.y), static_cast<double>(f.warden.z));
 }
 
-void add_area_checks(MapRulesReport& r, ContactMap& m, const MapSight& sight, const MapRuleLimits& lim) {
+// Finds the areas of the map and when the teams see each other in each.
+void measure(const MapRouteContext& rc, const MapRuleLimits& lim, const MapSight& sight, ContactMap& m) {
+    m.samples.reserve(kMaxContactSamples);
+    sample_playable(rc, lim, m);
+    find_areas(rc, lim, m);
+    assign_samples(rc, m);
+    for (u32 a = 0; a < m.area_count; ++a) {
+        ContactArea& area = m.areas[a];
+        const FirstContact f = first_contact(m, sight, static_cast<i32>(a), area.meet);
+        if (f.seconds >= area.meet) continue;
+        area.contact = f.seconds;
+        area.covenant = f.covenant;
+        area.warden = f.warden;
+    }
+}
+
+void add_area_checks(MapRulesReport& r, const ContactMap& m, const MapRuleLimits& lim) {
     u32 early = 0;
     u32 in_window = 0;
     MapRuleDetail places;
     for (u32 a = 0; a < m.area_count; ++a) {
-        ContactArea& area = m.areas[a];
-        if (const FirstContact f = first_contact(m, sight, static_cast<i32>(a), area.meet); f.seconds < area.meet) {
-            area.contact = f.seconds;
-            area.covenant = f.covenant;
-            area.warden = f.warden;
-        }
+        const ContactArea& area = m.areas[a];
         if (area.contact > lim.contact_window_seconds) continue;
         if (area.contact >= lim.contact.lo && area.contact <= lim.contact.hi) ++early;
         ++in_window;
@@ -209,18 +221,47 @@ void add_overlap_checks(MapRulesReport& r, const MapRouteContext& rc, const MapR
     }
 }
 
+// "x y z" with whole units.
+grim::FixedString<48> place(Vec3 p) {
+    grim::FixedString<48> out;
+    out.format("%.0f %.0f %.0f", static_cast<double>(p.x), static_cast<double>(p.y), static_cast<double>(p.z));
+    return out;
+}
+
 }  // namespace
 
 void add_contact_checks(MapRulesReport& r, const MapRouteContext& rc, const MapRuleLimits& lim) {
     ContactMap m;
-    m.samples.reserve(kMaxContactSamples);
-    sample_playable(rc, lim, m);
-    find_areas(rc, lim, m);
-    assign_samples(rc, m);
     const MapSight sight(*rc.w);
+    measure(rc, lim, sight, m);
     add_first_contact_check(r, m, sight, lim);
-    add_area_checks(r, m, sight, lim);
+    add_area_checks(r, m, lim);
     add_overlap_checks(r, rc, lim);
+}
+
+void map_pace_write(const GameWorld& w, const MapRuleLimits& lim, MapRulesLineFn emit, void* user) {
+    BotAnnotations a;
+    a.build(w);
+    if (!a.ready()) return;
+    MapRouteContext rc;
+    rc.w = &w;
+    rc.a = &a;
+    rc.gate_count = map_rule_gates(w, lim, rc.gates, kMaxMapGates);
+    ContactMap m;
+    const MapSight sight(w);
+    measure(rc, lim, sight, m);
+    char line[256];
+    for (const ContactSample& s : m.samples) {
+        grim::str_format(line, sizeof(line), "map_pace: place %s covenant %.2f wardens %.2f", place(s.floor).c_str(),
+                         static_cast<double>(s.covenant), static_cast<double>(s.warden));
+        emit(line, user);
+    }
+    for (u32 i = 0; i < m.area_count; ++i) {
+        const ContactArea& area = m.areas[i];
+        grim::str_format(line, sizeof(line), "map_pace: area %s contact %.2f from %s to %s", place(area.at).c_str(),
+                         static_cast<double>(area.contact), place(area.covenant).c_str(), place(area.warden).c_str());
+        emit(line, user);
+    }
 }
 
 }  // namespace game

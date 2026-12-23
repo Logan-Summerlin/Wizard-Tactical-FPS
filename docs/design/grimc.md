@@ -19,7 +19,7 @@ content/maps/x.map ──grimc bridge──▶ <work>/x/{x.map, grim_bridge.wad}
 ```text
 grimc bridge <map.map> -o <out.gbsp> --textures <content/textures> --ericw <dir>
              [--work <dir>] [--materials <gdf>] [--fast] [--keep] [--lit]
-             [--threads N] [--allow-warnings] [--no-light-grid]
+             [--threads N] [--allow-warnings] [--no-light-grid] [--reuse]
 grimc convert --bsp <x.bsp> --map <x.map> [--lit <x.lit>] --textures <dir> -o <out.gbsp>
              [--materials <gdf>] [--threads N] [--no-light-grid]
 grimc info <file.gbsp>
@@ -46,6 +46,10 @@ Exit status: 0 success, 1 failure, 2 usage error.
   the light grid (0 = all cores).
 * `--allow-warnings` turns unexpected tool warnings into warnings instead of
   a failure.
+* `--reuse` skips the steps whose input did not change since the last compile
+  in the same `--work` directory (§2.1). `tools/ci/map_report.py` and
+  `tools/build_content.py` use it (`--full` and `--force` turn it off); a
+  build in a clean directory, as CI's, compiles everything.
 
 Example (what `tools/build_content.py` should run):
 
@@ -96,6 +100,41 @@ The C++ bridge implements the same behaviour as the Python reference
    deathmatch`).
 6. **Convert** (section 3). `RGBLIGHTING` from BSPX, else `<name>.lit`, else
    grayscale (replicated to RGB, with a warning).
+
+### 2.1 Reusing the last compile (`--reuse`)
+
+`compile_cache.h`. qbsp and vis read the brushes, light reads the brushes and
+the lights; every other entity only ends in the entity text of the `.gbsp`,
+which the conversion takes from the source map. A compile with `--reuse`
+leaves `<work>/<name>/<name>.record`: a hash of what qbsp and vis read, a hash
+of what light read (each with the tools' own files and options) and the
+origins of the point entities.
+
+| What changed | What runs |
+|---|---|
+| nothing, or spawns, hints, sites' settings, items, sounds | the conversion (a few seconds) |
+| lights, what they aim at, the sun and worldspawn's lighting keys | `qbsp -onlyents` (new entity text in the kept `.bsp`), light, the conversion |
+| a brush, a brush entity, a texture's size, an option, an ericw-tools file | everything |
+
+A point entity at a new place inside something solid (or out in the void)
+compiles everything, so that a leak is still found. A failed or interrupted
+compile leaves no record. The `.gbsp` is the one a full compile writes, but
+for the checksum of the `.bsp` in its header (`compile_cache_test.cpp`; with
+several threads two full compiles already differ in the last bit of a few
+luxels, because light adds the bounces in the order its threads finish).
+
+### 2.2 What the errors say
+
+`compile_advice.h` turns the usual failures into the brush, light or entity at
+fault, with its bounds, texture and line in the `.map`:
+
+| Failure | What grimc adds |
+|---|---|
+| A light inside a solid brush (light: "couldn't nudge light in solid") | checked before qbsp: the light, its line, the brush it is in |
+| "Too many light styles on a face" | one line per brush, with the light styles near it and how far they are: a face holds style 0 and three others |
+| "New portal was clipped away in CutNodePortals_r" | the brush beside the sliver, and to put its corners on the grid or make it `func_detail` |
+| A leak | the entity the void reaches and the place where the way out leaves the map |
+| "face lightmaps overlap" (grimc) | the texture and position of the faces whose lightmap size the light tool rounds differently |
 
 ## 3. Conversion (BSP2 → .gbsp)
 
@@ -386,7 +425,7 @@ failing with exit status 1:
 
 | Check | Limit |
 |---|---|
-| Map data in memory (file copy + PVS matrix) | ≤ 48 MB (PROJECT_PLAN §3.3) |
+| Map data in memory (file copy + PVS matrix) | ≤ `map_memory_mb` of the budget profile (26 MB for SPELLSTRIKE: a listen server holds the map twice in the 64 MB of PROJECT_PLAN §3.3) |
 | Lightmap pages | ≤ 8 (§3.3) |
 | Entities | ≤ 512 (§14.1) |
 | Light floor: luxels of lit, drawn, non-sky, non-liquid faces whose nominal brightness (all style layers at 1.0, luminance) is below the profile's `light_floor_percent` of 1.0 (default 12%, byte < 15.36; SPELLSTRIKE's shipped maps 22%, byte < 28.16) | ≤ `max_dark_percent` (1%; `--max-dark-percent` overrides) |

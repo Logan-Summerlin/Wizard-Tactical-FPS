@@ -189,6 +189,15 @@ whatever the verdict; the tool that reads the log decides. Details:
   blocking that line (an opaque world or `func_detail` brush, a door with a
   targetname) or by moving the place out of the enemy's first 7 s.
 
+`map_pace` prints what the contact rules measured, for a picture
+(`map_report.py`'s `pace.png`): when each team can stand at each sampled
+place, and the engagement areas with the places of their first sight:
+
+```text
+map_pace: place <x> <y> <z> covenant <s> wardens <s>
+map_pace: area <x> <y> <z> contact <s> from <x> <y> <z> to <x> <y> <z>
+```
+
 On the MVP layout the pre-alpha check finds what the lead found: 10 rules
 fail, among them the envelope, the long lanes and `wardens spawn (128 1680 66) sees (-77 -1473 66), covenant
 reach it in 0.6 s`, a line the length of the map. The bunny-hop lead (3.4

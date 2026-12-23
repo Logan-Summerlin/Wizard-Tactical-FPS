@@ -13,6 +13,9 @@ sv_seed, and checks each match:
   desync     with --demos K: the first K matches are recorded and re-simulated
              by `demo_verify` (DETERMINISTIC)
 
+--game DIR lays a directory over the content, as the client's -game does:
+the map that tools/ci/map_report.py just compiled, for example (its --bots).
+
 --map takes one map, a comma-separated list, or "shipped": the maps of
 content/defs/maps.gdf (as tools/ci/mem_check.py reads them) that are compiled
 in --base. --matches is per map; the skill matches run on the first map.
@@ -40,7 +43,7 @@ Usage:
   python3 tools/ci/bot_matches.py --build build/linux-gcc --base build/linux-gcc/base
       [--matches 20] [--map ashford_keep|shipped|a,b] [--difficulty normal] [--rounds 24]
       [--skill-matches 4] [--seed 1000] [--demos 2] [--archetypes 1] [--check-balance] [-j 4]
-      [--json out.json] [--keep-logs DIR]
+      [--game DIR] [--json out.json] [--keep-logs DIR]
 
 Output: one line per finding, "match N: [check] message", then
 "bot_matches: OK (summary)" or "bot_matches: FAIL (summary)". --json writes
@@ -123,10 +126,19 @@ class Match:
     deterministic: bool | None = None
 
 
+def content_args(a: argparse.Namespace) -> list[str]:
+    """Where the server finds the maps and definitions."""
+    return ["-basedir", a.base] + (["-game", a.game] if a.game else [])
+
+
+def has_map(a: argparse.Namespace, name: str) -> bool:
+    return any((Path(d) / "maps" / f"{name}.gbsp").is_file() for d in (a.base, a.game) if d)
+
+
 def ds_command(a: argparse.Namespace, m: Match, userdir: Path) -> list[str]:
     ds = str(Path(a.build) / "bin" / ("spellstrike_ds" + EXE))
     ticks = int(a.max_minutes * 60 * 64)
-    cmd = [ds, "-basedir", a.base, "-userdir", str(userdir), "-log", str(userdir / "server.log"),
+    cmd = [ds, *content_args(a), "-userdir", str(userdir), "-log", str(userdir / "server.log"),
            "-nonet", "-fast", "-matches", "1",
            "-ticks", str(ticks), "+sv_seed", str(m.seed), "+mp_mode", "sunder",
            "+mp_maxrounds", str(a.rounds), "+mp_archetypes", str(a.archetypes), "+map", m.map or a.map]
@@ -185,7 +197,7 @@ def parse(m: Match, text: str) -> None:
 
 def verify_demo(a: argparse.Namespace, m: Match, userdir: Path) -> None:
     ds = str(Path(a.build) / "bin" / ("spellstrike_ds" + EXE))
-    p = subprocess.run([ds, "-basedir", a.base, "-userdir", str(userdir), "-nonet", "-ticks", "1",
+    p = subprocess.run([ds, *content_args(a), "-userdir", str(userdir), "-nonet", "-ticks", "1",
                         "+demo_verify", m.demo, "+quit"], capture_output=True, text=True, timeout=a.timeout)
     r = RE_VERIFY.search(p.stdout + p.stderr)
     m.deterministic = bool(r and r.group(1) == "DETERMINISTIC")
@@ -294,6 +306,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--build", required=True, help="build directory with bin/spellstrike_ds")
     ap.add_argument("--base", required=True, help="compiled content (base/)")
+    ap.add_argument("--game", default="", help="a directory laid over --base (its maps/, defs/ ... come first)")
     ap.add_argument("--map", default="ashford_keep")
     ap.add_argument("--matches", type=int, default=20)
     ap.add_argument("--difficulty", choices=sorted(DIFFICULTIES), default="normal")
@@ -313,7 +326,7 @@ def main() -> int:
     a = ap.parse_args()
     ds = Path(a.build) / "bin" / ("spellstrike_ds" + EXE)
     names = shipped_maps() if a.map == "shipped" else [n for n in a.map.split(",") if n]
-    compiled = [n for n in names if (Path(a.base) / "maps" / f"{n}.gbsp").is_file()]
+    compiled = [n for n in names if has_map(a, n)]
     for n in names:
         if n not in compiled:
             print(f"bot_matches: {n} is not compiled in {a.base}: skipped", file=sys.stderr)

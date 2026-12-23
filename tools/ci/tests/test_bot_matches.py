@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -41,7 +42,7 @@ LOG = """\
 
 def args(**kv) -> argparse.Namespace:
     base = dict(build="build", base="base", map="ashford_gb", max_minutes=1.0, rounds=24, difficulty="normal",
-                check_balance=True, archetypes=1)
+                check_balance=True, archetypes=1, game="")
     base.update(kv)
     return argparse.Namespace(**base)
 
@@ -131,6 +132,17 @@ class SiteAndItemTest(unittest.TestCase):
 
 
 class CommandTest(unittest.TestCase):
+    def test_a_game_directory_lies_over_the_content(self) -> None:
+        with tempfile.TemporaryDirectory() as game:
+            a = args(game=game)
+            self.assertFalse(bot_matches.has_map(a, "new_map"))
+            (Path(game) / "maps").mkdir()
+            (Path(game) / "maps" / "new_map.gbsp").touch()
+            self.assertTrue(bot_matches.has_map(a, "new_map"))
+            cmd = bot_matches.ds_command(a, Match(0, 1, "normal", "new_map"), Path("u"))
+            self.assertEqual(cmd[cmd.index("-game") + 1], game)
+        self.assertNotIn("-game", bot_matches.ds_command(args(), Match(0, 1, "normal"), Path("u")))
+
     def test_normal_matches_fill_teams_with_one_difficulty(self) -> None:
         cmd = bot_matches.ds_command(args(difficulty="hard"), Match(0, 1234, "normal"), Path("u"))
         self.assertIn("-nonet", cmd)

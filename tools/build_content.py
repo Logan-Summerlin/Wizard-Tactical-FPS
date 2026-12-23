@@ -19,7 +19,9 @@ Compiles source assets with the Grimoire tools and copies data files:
   --pack                   pakc   -> pak0.gpk (everything above, loose files kept)
 
 Incremental: an output is rebuilt only when it is older than its inputs or
-the tool binary. Usage:
+the tool binary, and a map only by the compile steps whose input changed
+(grimc bridge --reuse, docs/design/grimc.md 2.1); --force rebuilds everything
+in full. Usage:
 
   python3 tools/build_content.py --bin build/dev/bin [--out build/dev/base]
                                  [--only textures,sprites,models,maps,copy]
@@ -217,6 +219,8 @@ class Builder:
                    "--project", project[0], "--schema", project[1]]
             if self.fast:
                 cmd.append("--fast")
+            if not self.force:
+                cmd.append("--reuse")  # a new grimc or entity converts again, without qbsp, vis and light
             jobs.append((f"maps/{m.name}", cmd, out))
         self.parallel(jobs)
 

@@ -348,6 +348,16 @@ void cmd_map_rules(const grim::CmdArgs& args) {
         r, w->map_name(), map_rule_set_name(set), [](const char* line, void*) { grim::log_info("%s", line); }, nullptr);
 }
 
+// The pace of the loaded map (map_rules.h), for the picture of map_report.py.
+void cmd_map_pace(const grim::CmdArgs&) {
+    const GameWorld* w = sv_world();
+    if (!w) {
+        grim::log_info("map_pace: no map running");
+        return;
+    }
+    map_pace_write(*w, MapRuleLimits{}, [](const char* line, void*) { grim::log_info("%s", line); }, nullptr);
+}
+
 // Logs dummy hits when sv_dummy_report is on.
 void dummy_report_damage(GameWorld& w, EntityHandle target, const DamageInfo& info, const DamageResult& r, void*) {
     if (!sv_dummy_report.b() || !w.dummies().get(target.index())) return;
@@ -390,6 +400,8 @@ grim::ConCommand g_ent_fire("ent_fire", cmd_ent_fire, "Uses every entity with a 
                             grim::CMD_CHEAT);
 grim::ConCommand g_map_rules("map_rules", cmd_map_rules,
                              "Checks the loaded map against the game's map rules: map_rules [mvp]");
+grim::ConCommand g_map_pace("map_pace", cmd_map_pace,
+                            "Prints when each team can reach each place of the map, and where two rushes meet");
 grim::ConCommand g_dummies("dummies", cmd_dummies, "Prints the training dummies' damage reports");
 
 }  // namespace

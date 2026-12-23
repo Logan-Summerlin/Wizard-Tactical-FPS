@@ -22,7 +22,10 @@ Steps and checks:
              room and yard sizes (P47: no massive rooms); texture variety
              (P48); sky heights (P41); detail share (P42)
   compile    grimc bridge (ericw-tools), as tools/build_content.py does;
-             a leak or a tool warning fails
+             a leak or a tool warning fails. A second report in the same --out
+             skips the steps whose input did not change (grimc --reuse):
+             moving a spawn or a hint takes seconds, a light the lighting
+             alone; --full compiles everything
   validate   grimc validate with the project's budget profile (map data,
              lightmap pages, entities, PVS, navmesh); the brightness band:
              mean luxel 85-150 (128 = full bright)
@@ -32,13 +35,22 @@ Steps and checks:
              site (A warm, B cool), the floor materials near each site (P38)
   sight      no line of sight between the two buy zones (eye height, every
              64 u), nor from a spawn point into the other buy zone; func_wall
-             grates and windows count as open (PREALPHA_PLAN §4.2)
+             grates and windows count as open (PREALPHA_PLAN §4.2); no
+             spawn point looks at a wall less than 320 u away
   envelope   the extent of the playable floor: long side 2,700-4,300 u,
              short side 2,100-3,600 u (§4.2)
   rules      the game's map rules: spellstrike_ds +map X +map_rules; a
              build without the command reports "not available in this
              build" (not a failure)
-  pictures   plan.png (rooms, spawns, sites, hints, lights, the viewpoints),
+  bots       with --bots N: N headless bot matches on this compile
+             (tools/ci/bot_matches.py, Normal bots, 24 rounds, about 10 s a
+             match). A crash, a stuck bot or a round where nobody moves
+             fails; the Covenant's share of the rounds, in all and per
+             site, is reported and warned about outside 35-65% (sites:
+             over 64%)
+  pictures   pace.png (who reaches each place first when both teams rush,
+             the front, the engagement areas with the time of the first
+             sight), plan.png (rooms, spawns, sites, hints, lights, the viewpoints),
              eye-level screenshots from each spawn, each site, the mid
              choke and every sniper and choke hint (xvfb-run + spellstrike,
              one process at a time) and a contact sheet, contact.png
@@ -46,12 +58,12 @@ Steps and checks:
 Usage:
   python3 tools/ci/map_report.py velthar_spire [--out DIR] [--fast]
   python3 tools/ci/map_report.py path/to/layout.py --out /tmp/r --json /tmp/r/report.json
-  python3 tools/ci/map_report.py content/maps/ashford_keep.map --no-shots
+  python3 tools/ci/map_report.py content/maps/ashford_keep.map --no-shots --bots 8
 
 Options: --bin DIR (spellstrike, spellstrike_ds, grimc, texc; default
 build/stable/bin), --base DIR (compiled MVP content; default build/stable/base),
 --ericw DIR, --threads N, --fast (vis -fast, no -extra4 / -bounce),
---no-shots, --size WxH, --json PATH.
+--full, --bots N, --bots-seed S, --no-shots, --size WxH, --json PATH.
 
 Output: one line per finding, "map_report: [check] severity: message", the
 report sections, then "map_report: OK (summary)" or "map_report: FAIL
@@ -107,6 +119,14 @@ MAX_YARD = (1408.0, 1_500_000.0)
 ROOM_JOIN = 448.0
 #: P48: a map draws at least this many different textures.
 MIN_TEXTURES = 28
+
+# A spawn point's own view: through a doorway, not at the wall of its room (u).
+MIN_SPAWN_VIEW = 320.0
+
+# --bots: the Covenant's share of the rounds, and of one site's (docs/design/bots.md 10; %).
+BOT_COVENANT_SHARE = (35.0, 65.0)
+BOT_SITE_SHARE = 64.0
+BOT_ROUNDS_FOR_BALANCE = 100  # below, chance moves the shares by more than the band
 EYE = 64.0
 #: Cover and ledge tops players must not meet (P22, P32): heights above the floor.
 ODD_HEIGHTS = ((41, 55), (57, 79))
@@ -194,6 +214,19 @@ def parse_map_rules(log: str) -> dict[str, Any]:
     listed = sum(1 for r in out["rules"] if not r["pass"])
     out["failed"] = int(verdict["n"]) if verdict["n"] else listed
     return out
+
+
+def parse_map_pace(log: str) -> tuple[list[list[float]], list[dict[str, Any]]]:
+    """The places and the engagement areas of ``+map_pace`` (game/server/map_rules.h, map_pace_write)."""
+    num = r"(-?\d+(?:\.\d+)?)"
+    spot = rf"{num} {num} {num}"
+    places = [[float(v) for v in m] for m in
+              re.findall(rf"map_pace: place {spot} covenant {num} wardens {num}", log)]
+    areas = []
+    for m in re.findall(rf"map_pace: area {spot} contact {num} from {spot} to {spot}", log):
+        v = [float(x) for x in m]
+        areas.append({"at": v[0:3], "contact": v[3], "covenant": v[4:7], "warden": v[7:10]})
+    return places, areas
 
 
 # ---------------------------------------------------------------------------
@@ -568,20 +601,27 @@ def compile_map(src: Source, a: argparse.Namespace, out: Path, report: Report) -
     cmd = [grimc, "bridge", map_path, "-o", gbsp, "--textures", ROOT / "content" / "textures", "--ericw", a.ericw,
            "--work", out / "work", "--project", ROOT / "content" / "game.gdf",
            "--schema", ROOT / "content" / "defs" / "entities.gdf", "--threads", a.threads]
-    if a.fast:
-        cmd.append("--fast")
+    cmd += (["--fast"] if a.fast else []) + ([] if a.full else ["--reuse"])
     t0 = time.monotonic()
     proc = run(cmd)
     (out / "compile.log").write_text(proc.stdout + proc.stderr, encoding="utf-8")
     report.metrics["compile_s"] = round(time.monotonic() - t0, 1)
     if proc.returncode != 0 or not gbsp.exists():
-        tail = [ln for ln in (proc.stdout + proc.stderr).splitlines() if ln.strip()][-6:]
-        report.add("error", "compile", "grimc bridge failed: " + " | ".join(tail))
+        for ln in compile_troubles(proc.stdout + proc.stderr):
+            report.add("error", "compile", ln)
         return None
     for ln in proc.stdout.splitlines():
-        if re.match(r"\s+\d+ faces|\s+\d+ models", ln):
+        if re.match(r"\s+(\d+ faces|\d+ models|reuse:)", ln):
             report.say("compile: " + ln.strip())
     return gbsp
+
+
+def compile_troubles(output: str) -> list[str]:
+    """What a failed grimc says is wrong: its warnings (each names the brush or light at fault) and its
+    error; the last lines of the output when there is neither."""
+    lines = [ln.strip() for ln in output.splitlines() if ln.strip()]
+    told = [ln.split(": ", 1)[1] for ln in lines if ln.startswith(("warning: ", "error: "))]
+    return told or ["grimc bridge failed: " + " | ".join(lines[-6:])]
 
 
 def overlay_assets(src_textures: set[str], a: argparse.Namespace, game: Path, report: Report) -> None:
@@ -940,6 +980,23 @@ def sight_report(bsp: Bsp, ents: list[dict[str, Any]], report: Report) -> dict[s
     return out
 
 
+def spawn_views(bsp: Bsp, ents: list[dict[str, Any]], report: Report) -> list[float]:
+    """The first thing a player sees must be a way out, not a wall: how far each spawn point looks."""
+    import numpy as np
+
+    out = []
+    for e in ents:
+        p = _origin(e)
+        if not p or e["classname"] not in ("info_player_covenant", "info_player_warden"):
+            continue
+        yaw = float(e["keys"].get("angle", 0))
+        free = float(_view_lengths(bsp, (p[0], p[1], p[2] - 40 + EYE), np.array([yaw]))[0])
+        out.append(free)
+        report.check(free >= MIN_SPAWN_VIEW, "spawn-view", f"{e['classname']} at ({p[0]:g} {p[1]:g}) looks at a wall "
+                     f"{free:g} u away (at least {MIN_SPAWN_VIEW:g}): turn it to a doorway (prefabs.spawns, exits)")
+    return out
+
+
 def _fmt_pair(p) -> str:
     a, b = p
     return f"({a[0]:.0f} {a[1]:.0f} {a[2]:.0f}) -> ({b[0]:.0f} {b[1]:.0f} {b[2]:.0f})"
@@ -952,7 +1009,7 @@ def _fmt_pair(p) -> str:
 def map_rules(name: str, a: argparse.Namespace, game: Path, report: Report) -> dict[str, Any]:
     ds = a.bin / f"spellstrike_ds{EXE}"
     try:
-        proc = run([ds, "-basedir", a.base, "-game", game, "-nonet", "+map", name, "+map_rules", "+quit"],
+        proc = run([ds, "-basedir", a.base, "-game", game, "-nonet", "+map", name, "+map_rules", "+map_pace", "+quit"],
                    timeout=300)
     except subprocess.TimeoutExpired:
         report.add("error", "rules", "spellstrike_ds +map_rules timed out")
@@ -971,6 +1028,45 @@ def map_rules(name: str, a: argparse.Namespace, game: Path, report: Report) -> d
     if res["ok"] is False and not any(not r["pass"] for r in res["rules"]):
         report.add("error", "rules", f"map_rules: FAIL ({res['failed']} rule(s))")
     return res
+
+
+def bot_matches(name: str, a: argparse.Namespace, game: Path, report: Report) -> dict[str, Any]:
+    """--bots: headless matches on the fresh compile."""
+    out = game.parent
+    result = out / "bots.json"
+    result.unlink(missing_ok=True)
+    proc = run([sys.executable, ROOT / "tools" / "ci" / "bot_matches.py", "--build", a.bin.parent, "--base", a.base,
+                "--game", game, "--map", name, "--matches", a.bots, "--seed", a.bots_seed, "-j", a.threads,
+                "--json", result, "--keep-logs", out / "botlogs"], timeout=600 * a.bots)
+    if not result.exists():
+        report.add("error", "bots", "bot_matches failed: " + (proc.stdout + proc.stderr).strip()[-300:])
+        return {}
+    data = json.loads(result.read_text(encoding="utf-8"))
+    return judge_bots(name, data, report)
+
+
+def judge_bots(name: str, data: dict[str, Any], report: Report) -> dict[str, Any]:
+    """The findings and the shares of bot_matches.py's JSON."""
+    for f in data["findings"]:
+        report.add("error", "bots", f)
+    balance = data["balance"].get("maps", {}).get(name)
+    if not balance:
+        return {}
+    rounds = balance["covenant_rounds"] + balance["wardens_rounds"]
+    sites = {s: (d["covenant_percent"], d["rounds"]) for s, d in balance["sites"].items()}
+    report.say(f"bots: the Covenant won {balance['covenant_percent']}% of {rounds} rounds in {len(data['matches'])} "
+               "matches (" + ", ".join(f"{s} {p}% of {n}" for s, (p, n) in sites.items()) + ")")
+    if rounds < BOT_ROUNDS_FOR_BALANCE:
+        report.say(f"bots: under {BOT_ROUNDS_FOR_BALANCE} rounds the shares say little; raise --bots")
+        return balance
+    lo, hi = BOT_COVENANT_SHARE
+    if not lo <= balance["covenant_percent"] <= hi:
+        report.add("warning", "bots", f"the Covenant won {balance['covenant_percent']}% of the rounds ({lo}-{hi}%)")
+    for s, (percent, n) in sites.items():
+        if percent > BOT_SITE_SHARE:
+            report.add("warning", "bots", f"Nexus {s} went to the Covenant in {percent}% of {n} rounds "
+                                          f"(at most {BOT_SITE_SHARE}%)")
+    return balance
 
 
 # ---------------------------------------------------------------------------
@@ -1042,16 +1138,23 @@ def viewpoints(ents: list[dict[str, Any]], sites: dict, bsp: Bsp | None = None) 
     return views
 
 
-def _open_yaw(bsp: Bsp, eye, want: float, steps: int = 24, reach: float = 3000.0) -> float:
-    """The yaw within 90 degrees of ``want`` that sees farthest (ties go to ``want``)."""
+def _view_lengths(bsp: Bsp, eye, yaws, reach: float = 3000.0):
+    """How far a level view from ``eye`` goes in each direction before the world stops it."""
     import numpy as np
 
-    yaws = want + np.linspace(-90.0, 90.0, steps // 2 + 1)
     r = np.arange(16.0, reach, 16.0)
     ang = np.radians(yaws)[:, None]
     pts = np.stack([eye[0] + np.cos(ang) * r, eye[1] + np.sin(ang) * r, np.full((len(yaws), len(r)), eye[2])], -1)
     blocked = np.isin(bsp.point_contents(pts.reshape(-1, 3)).reshape(len(yaws), len(r)), (CONTENTS_SOLID, CONTENTS_SKY))
-    free = np.where(blocked.any(axis=1), blocked.argmax(axis=1), len(r)) * 16.0
+    return np.where(blocked.any(axis=1), blocked.argmax(axis=1), len(r)) * 16.0
+
+
+def _open_yaw(bsp: Bsp, eye, want: float, steps: int = 24) -> float:
+    """The yaw within 90 degrees of ``want`` that sees farthest (ties go to ``want``)."""
+    import numpy as np
+
+    yaws = want + np.linspace(-90.0, 90.0, steps // 2 + 1)
+    free = _view_lengths(bsp, eye, yaws)
     score = free * (1.0 + 0.5 * np.cos(np.radians(yaws - want)))
     return float(yaws[int(score.argmax())])
 
@@ -1128,6 +1231,14 @@ def plan_view(src: Source, ents: list[dict[str, Any]], views: list[View], path: 
     return True
 
 
+def pace_view(src: Source, log: Path, path: Path) -> bool:
+    if src.mapfile is None or not log.exists():
+        return False
+    from mapgen.preview import render_pace
+
+    return render_pace(src.mapfile, path, src.air, *parse_map_pace(log.read_text(encoding="utf-8")))
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -1141,6 +1252,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--ericw", default=str(ROOT / "tools" / "bin" / "ericw-tools"))
     ap.add_argument("--threads", type=int, default=3)
     ap.add_argument("--fast", action="store_true", help="fast compile (vis -fast, no -extra4/-bounce)")
+    ap.add_argument("--full", action="store_true", help="compile everything, also what did not change")
+    ap.add_argument("--bots", type=int, default=0, metavar="N", help="play N bot matches on the compiled map")
+    ap.add_argument("--bots-seed", type=int, default=1000, help="sv_seed of the first bot match")
     ap.add_argument("--no-shots", action="store_true", help="skip the eye-level screenshots")
     ap.add_argument("--view", action="append", default=[], type=parse_view, metavar="NAME:X,Y,Z,YAW[,PITCH]",
                     help="one more eye-level picture (Z is the eye: floor + 64); repeat for more")
@@ -1237,10 +1351,16 @@ def run_report(src: Source, a: argparse.Namespace, out: Path, report: Report) ->
         report.metrics["odd_heights"] = len(check_heights(ents, floors, src.air, report))
         report.metrics["sight"] = sight_report(bsp, ents, report)
         report.say(f"sight: {report.metrics['sight']}")
+        views = spawn_views(bsp, ents, report)
+        report.say(f"sight: a spawn point looks {min(views, default=0):g} u or farther")
     report.rules = map_rules(src.name, a, game, report)
+    if a.bots > 0:
+        report.metrics["bots"] = bot_matches(src.name, a, game, report)
     views = viewpoints(ents, info["sites"], bsp) + a.view
     if plan_view(src, ents, views, out / "plan.png"):
         report.pictures.append(str(out / "plan.png"))
+    if pace_view(src, out / "map_rules.log", out / "pace.png"):
+        report.pictures.append(str(out / "pace.png"))
     if not a.no_shots:
         shots = screenshots(src.name, views, a, game, out, report)
         if shots:

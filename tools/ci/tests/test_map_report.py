@@ -13,6 +13,8 @@ import sys
 import unittest
 from pathlib import Path
 
+import numpy as np
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import map_report  # noqa: E402  (path set up above)
@@ -85,6 +87,76 @@ class ParseMapRules(unittest.TestCase):
 def _hint(kind: int, team: int, x: float, y: float) -> dict:
     return {"classname": "info_nav_hint", "keys": {"hint": str(kind), "team": str(team), "origin": f"{x} {y} 8"},
             "brushes": []}
+
+
+class SpawnViews(unittest.TestCase):
+    def test_a_spawn_that_looks_at_a_wall_fails(self) -> None:
+        class OneWall:
+            """Solid from x = 200 on."""
+            def point_contents(self, pts):
+                return np.where(pts[:, 0] >= 200, map_report.CONTENTS_SOLID, -1)
+
+        def spawn(angle: int) -> dict:
+            return {"classname": "info_player_warden", "keys": {"origin": "0 0 40", "angle": str(angle)}, "brushes": []}
+
+        report = Report()
+        lengths = map_report.spawn_views(OneWall(), [spawn(0), spawn(90)], report)
+        self.assertLess(lengths[0], 224)
+        self.assertGreater(lengths[1], 1000)
+        self.assertEqual([f["check"] for f in report.findings], ["spawn-view"])
+
+
+class CompileTroubles(unittest.TestCase):
+    def test_every_warning_and_the_error(self) -> None:
+        self.assertEqual(map_report.compile_troubles(
+            "grimc bridge x.map\n  qbsp: 0.1 s\nwarning: light at (0 0 -10) is inside brush b\n"
+            "error: 1 light(s) of 'x' stand inside solid brushes\n"),
+            ["light at (0 0 -10) is inside brush b", "1 light(s) of 'x' stand inside solid brushes"])
+
+    def test_a_crash_shows_the_last_lines(self) -> None:
+        self.assertEqual(map_report.compile_troubles("a\n\nb\n"), ["grimc bridge failed: a | b"])
+
+
+class ParseMapPace(unittest.TestCase):
+    def test_places_and_areas(self) -> None:
+        places, areas = map_report.parse_map_pace(
+            "[ 1.0] I: map_pace: place -128 64 8 covenant 6.31 wardens 5.90\n"
+            "[ 1.0] I: map_pace: place 0 64.5 8 covenant 7 wardens 5\n"
+            "[ 1.0] I: map_pace: area 0 64 8 contact 7.12 from -300 64 8 to 300 0 -8\n"
+            "[ 1.0] I: map_rules: PASS\n")
+        self.assertEqual(places, [[-128, 64, 8, 6.31, 5.9], [0, 64.5, 8, 7, 5]])
+        self.assertEqual(areas, [{"at": [0, 64, 8], "contact": 7.12, "covenant": [-300, 64, 8],
+                                  "warden": [300, 0, -8]}])
+
+    def test_a_build_without_the_command(self) -> None:
+        self.assertEqual(map_report.parse_map_pace("unknown command: map_pace\n"), ([], []))
+
+
+def _bots(covenant: int, wardens: int, a: float, b: float, findings=()) -> dict:
+    half = (covenant + wardens) // 2
+    return {"findings": list(findings), "matches": [{}] * 8, "balance": {"maps": {"m": {
+        "covenant_rounds": covenant, "wardens_rounds": wardens,
+        "covenant_percent": round(100 * covenant / (covenant + wardens), 1),
+        "sites": {"A": {"rounds": half, "covenant_percent": a}, "B": {"rounds": half, "covenant_percent": b}}}}}}
+
+
+class JudgeBots(unittest.TestCase):
+    def test_a_fair_map_passes(self) -> None:
+        report = Report()
+        map_report.judge_bots("m", _bots(95, 105, 45.0, 50.0), report)
+        self.assertEqual(report.findings, [])
+        self.assertTrue(any("47.5% of 200 rounds" in ln for ln in report.lines))
+
+    def test_a_stuck_bot_fails_and_a_lopsided_map_warns(self) -> None:
+        report = Report()
+        map_report.judge_bots("m", _bots(140, 60, 66.0, 74.0, ["match 0: [stuck] Ash was stuck"]), report)
+        self.assertEqual(report.errors(), 1)
+        self.assertEqual([f["severity"] for f in report.findings], ["error", "warning", "warning", "warning"])
+
+    def test_a_few_rounds_say_nothing_about_balance(self) -> None:
+        report = Report()
+        map_report.judge_bots("m", _bots(30, 5, 90.0, 80.0), report)
+        self.assertEqual(report.findings, [])
 
 
 class Air:
