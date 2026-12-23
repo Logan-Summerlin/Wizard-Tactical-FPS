@@ -1,13 +1,13 @@
 # The compiled third-party libraries of linux-gcc and linux-asan, as an asset of the release "library-cache". The setup
 # script of the cloud environment restores them instead of compiling for half an hour (BUILDING.md, section 6).
-# Archives are named by vcpkg's hash of everything that went into them, so old ones are kept and do no harm; delete the
-# asset to start again. The weekly run picks up a new compiler of Ubuntu 24.04.
+# vcpkg names an archive by the hash of everything that went into it, the compiler included; an unchanged one is not
+# compiled again. The weekly run picks up a new compiler of Ubuntu 24.04.
 name: library-cache
 
 on:
   push:
     branches: [main]
-    paths: [vcpkg.json, vcpkg-configuration.json, "third_party/vcpkg/**", .github/workflows/library-cache.yml]
+    paths: [vcpkg.json, vcpkg-configuration.json, "third_party/vcpkg/**", tools/setup_env.py, .github/workflows/library-cache.yml]
   workflow_dispatch:
   schedule:
     - cron: "41 4 * * 1"
@@ -35,14 +35,16 @@ jobs:
           if gh release download library-cache --pattern vcpkg-archives.tar; then
             tar -xf vcpkg-archives.tar -C .vcpkg-cache
           fi
-          find .vcpkg-cache -name '*.zip' | sort > before.txt
+          (cd .vcpkg-cache && find * -name '*.zip') | sort > published.txt
       - name: Compile what is missing
         run: python3 tools/setup_env.py --packages build,client
       - name: Publish
         run: |
-          find .vcpkg-cache -name '*.zip' | sort > after.txt
-          if cmp before.txt after.txt; then echo "nothing new"; exit 0; fi
-          tar -cf vcpkg-archives.tar -C .vcpkg-cache .
+          # The archives of the installed libraries: the hash of vcpkg_abi_info.txt is the name.
+          find build/*/vcpkg_installed -name vcpkg_abi_info.txt -exec sha256sum {} + |
+            sed -E 's|^(..)([0-9a-f]+) .*|\1/\1\2.zip|' | sort -u > used.txt
+          if cmp published.txt used.txt; then echo "nothing new"; exit 0; fi
+          tar -cf vcpkg-archives.tar -C .vcpkg-cache -T "$PWD/used.txt"
           gh release view library-cache > /dev/null || gh release create library-cache --prerelease \
             --title "Compiled third-party libraries" --notes "For tools, not for players: see BUILDING.md, section 6."
           gh release upload library-cache vcpkg-archives.tar --clobber

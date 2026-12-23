@@ -16,7 +16,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 APT_PACKAGES = {
-    "build": "ninja-build ccache pkg-config python3-numpy python3-pil",
+    # The compilers are named to upgrade them: vcpkg's cache keys hash the compiler, so that machines share compiled
+    # libraries only with the same build of it (.github/workflows/library-cache.yml).
+    "build": "gcc-13 g++-13 ninja-build ccache pkg-config python3-numpy python3-pil",
     "client": "libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxfixes-dev libxkbcommon-dev "
               "libwayland-dev wayland-protocols libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev "
               "libdbus-1-dev libudev-dev",

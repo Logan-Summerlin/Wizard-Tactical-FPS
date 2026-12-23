@@ -14,15 +14,19 @@ runs:
   using: composite
   steps:
     - name: Packages
+      id: packages
       if: runner.os == 'Linux' && inputs.packages != ''
       shell: bash
-      run: python3 tools/setup_env.py --packages "${{ inputs.packages }}" --no-fetch --presets ""
-    # A saved cache is never updated, and jobs install different library sets: one cache per job.
+      run: |
+        python3 tools/setup_env.py --packages "${{ inputs.packages }}" --no-fetch --presets ""
+        echo "gcc=$(dpkg-query -W -f '${Version}' g++-13)" >> "$GITHUB_OUTPUT"
+    # A saved cache is never updated, and jobs install different library sets: one cache per job. Another build of the
+    # compiler makes vcpkg compile everything again, so it is part of the key.
     - name: vcpkg cache
       uses: actions/cache@v4
       with:
         path: .vcpkg-cache
-        key: vcpkg-${{ runner.os }}-${{ inputs.key }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'third_party/vcpkg/**') }}
+        key: vcpkg-${{ runner.os }}-${{ inputs.key }}-${{ steps.packages.outputs.gcc }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'third_party/vcpkg/**') }}
         restore-keys: vcpkg-${{ runner.os }}-${{ inputs.key }}-
     - name: ccache
       if: runner.os == 'Linux'
