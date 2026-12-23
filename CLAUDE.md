@@ -160,25 +160,3 @@ short:
 | Coding standard, terms | .clang-tidy, tools/ci/arch_rules.json | coding-guide.md, docs/glossary.md |
 | Projects, manifest, entity schema | engine/core/project, engine/core/entity_schema, tools/defc, content/game.gdf, content/defs/entities.gdf | projects.md, entity-schema.md, engine-generalization.md |
 | Engine-only example project | examples/sandbox | examples/sandbox/README.md |
-
-## Subagent Delegation Policy
-Subagent delegation is a useful way to get more work done while preserving the parent agent's context window. Subagent delegation is useful and should be used when it would be effective. However, subagent delegation should be cost-conscious. Prefer the least expensive model capable of completing the task reliably. Reasoning effort should generally be set to high for subagents, unless a higher level is necessary.
-
-Model Selection
-
-Haiku 5.5 — Default. Use for the majority of subagent calls. Delegate bounded research, codebase exploration, file analysis, documentation, test writing, straightforward implementation, and other well-defined tasks.
-
-Opus 5.5 — Advanced. Use when a task requires substantial reasoning, complex debugging, cross-file implementation, architectural judgment, or when Haiku is unlikely to succeed reliably. Also use for reviewing and integrating complicated work. Opus is also useful for simple tasks requiring vision or simple creative taste.
-
-Fable 5.2 — Exceptional. Use rarely. Reserve for unusually difficult technical problems, complex architectural decisions, challenging research, complex vision problems, problems requiring complex creative taste, or problems that Opus cannot adequately resolve. Prefer using Fable as an expert advisor who produces an analysis or implementation plan for Opus to execute, rather than assigning it routine implementation work.
-
-## Delegation Rules
-
-Strongly favor Haiku. Escalate to Opus when task complexity or demonstrated failure justifies the additional cost.
-Escalate from Opus to Fable only when there is a meaningful capability gap, not merely because a task is important.
-Do not use multiple agents when a task is cheaper and easier to complete directly.
-Prefer parallel subagents only for genuinely independent tasks.
-Keep delegated tasks narrowly scoped. Provide only the necessary context, files, and success criteria.
-Avoid redundant agents, unnecessary retries, recursive delegation, and excessive token consumption.
-The coordinating agent is responsible for evaluating results, resolving conflicts, integrating changes, and verifying correctness.
-Guiding principle: Haiku for volume, Opus for complexity, Fable for exceptional difficulty. Optimize for cost per successfully completed task, not maximum model capability or minimum cost per individual call.
