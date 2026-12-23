@@ -269,7 +269,7 @@ row-major from the top-left.
 | Sprite | Sheet | Frames | fps | Render | Orientation | Usage |
 |---|---|---|---|---|---|---|
 | `fireball` | 512×64 | 8 (8×1, 64²) | 15, loop | additive | facing | effect |
-| `flame`, `flame_cold` | 256×64 | 8 (8×1, 32×64) | 12, loop | additive | facing | effect (a torch, brazier or hearth flame with its foot at the bottom edge; the cold one is blue) |
+| `flame`, `flame_cold` | 256×64 | 8 (8×1, 32×64) | 12, loop | additive | facing | effect (a torch, brazier or hearth flame with its foot at the bottom; the cold one is blue) |
 | `explosion_fire` | 256×256 | 16 (4×4, 64²) | 24 | additive | facing | effect |
 | `glow_soft` | 64×64 | 1 | 0 | glow | facing | effect (white, tinted) |
 | `flare_cast` | 64×64 | 1 | 0 | glow | facing | effect (white star flare, tinted) |

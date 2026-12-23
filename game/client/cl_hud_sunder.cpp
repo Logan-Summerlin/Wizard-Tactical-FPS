@@ -257,7 +257,8 @@ void draw_hints(const ClientFrame& f, f32 cx, f32 ch) {
     for (u32 i = 0; i < p.inventory_count && i < kMaxInventory; ++i) {
         const u16 item = p.inventory[i];
         if (item && item - 1u < f.items->count() && f.items->at(item - 1u).slot == ItemSlot::Objective) {
-            hud_text_center(hud_font_ui(), cx, ch - 70.0f, "You carry the Rift Seed: hold [E] at a Nexus to plant",
+            // Short: a longer line runs into the item slots on the right.
+            hud_text_center(hud_font_ui(), cx, ch - 70.0f, "Rift Seed: hold [E] at a Nexus to plant",
                             rgba8(220, 160, 255));
             return;
         }

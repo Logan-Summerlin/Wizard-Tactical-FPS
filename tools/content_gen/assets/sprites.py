@@ -71,7 +71,7 @@ SPRITES = [
     SpriteSpec("ember", 1, 1, 1, 16, 16, 0, False, "additive", "facing", "particle",
                "glowing ember"),
     SpriteSpec("flame", 8, 8, 1, 32, 64, 12, True, "additive", "facing", "effect",
-               "looping flame of a torch, a brazier or a hearth, its foot at the bottom edge"),
+               "looping flame of a torch, a brazier or a hearth, its foot at the bottom"),
     SpriteSpec("flame_cold", 8, 8, 1, 32, 64, 12, True, "additive", "facing", "effect",
                "the same flame in the cold blue of witch fire"),
     SpriteSpec("beam_lightning", 1, 1, 1, 128, 32, 0, False, "additive", "axial", "beam",
@@ -250,7 +250,9 @@ def flame(spec, rng):
         lick = noise.fbm(x * 1.6 + 7.0, up * 2.6 + 4.0, z, octaves=3)
         half = 0.62 * np.sqrt(np.clip(up * 7.0, 0, 1)) * np.clip(1.0 - up / (0.70 + 0.45 * lick), 0, 1) ** 0.75
         body = np.clip(1.0 - np.abs(x - sway) / np.maximum(half, 1e-3), 0, 1)
-        fade = C.smoothstep(0.0, 0.06, up) * C.smoothstep(1.0, 0.88, up) * C.smoothstep(1.0, 0.85, np.abs(x))
+        # Black by the centre of the first texel: a frame's border shows as a line beside its neighbour.
+        fade = (C.smoothstep(0.5 / h, 0.06, up) * C.smoothstep(1.0 - 0.5 / h, 0.88, up)
+                * C.smoothstep(1.0 - 1.0 / w, 0.82, np.abs(x)))
         frames.append(np.clip(body * (1.25 - 0.55 * up), 0, 1) ** 0.8 * fade)
     return _additive(np.concatenate(frames, axis=1), STORM_RAMP if spec.name == "flame_cold" else FIRE_RAMP)
 

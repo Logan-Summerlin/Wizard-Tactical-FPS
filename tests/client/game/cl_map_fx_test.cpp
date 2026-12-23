@@ -20,6 +20,8 @@ sprite flame { texture "sprites/flame" frames 8 columns 8 rows 1 frame_size 32 6
 struct SpriteDefs {
     SpriteDefs() { REQUIRE(grim::sprite_defs_parse(kSprites, "test", false).ok()); }
     ~SpriteDefs() { grim::sprite_defs_clear(); }
+    SpriteDefs(const SpriteDefs&) = delete;
+    SpriteDefs& operator=(const SpriteDefs&) = delete;
 };
 
 std::unique_ptr<MapFx> parse(const char* entities) {

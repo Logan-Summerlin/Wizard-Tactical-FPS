@@ -130,7 +130,7 @@ sprite ember {
     usage        particle
 }
 
-// looping flame of a torch, a brazier or a hearth, its foot at the bottom edge
+// looping flame of a torch, a brazier or a hearth, its foot at the bottom
 sprite flame {
     texture      "sprites/flame"
     frames       8
