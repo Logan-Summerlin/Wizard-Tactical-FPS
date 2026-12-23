@@ -91,8 +91,8 @@ TEST_CASE("mixer: distance attenuation is monotonic and zero beyond the radius")
     for (int c = 0; c < static_cast<int>(SoundClass::Count); ++c) {
         const SoundClass cls = static_cast<SoundClass>(c);
         float prev = 1.0f;
-        for (float d = 0.0f; d <= 1100.0f; d += 5.0f) {
-            const float g = sound_distance_gain(d, 1100.0f, cls);
+        for (int d = 0; d <= 1100; d += 5) {
+            const float g = sound_distance_gain(static_cast<float>(d), 1100.0f, cls);
             CHECK((g <= prev && g >= 0.0f));
             prev = g;
         }

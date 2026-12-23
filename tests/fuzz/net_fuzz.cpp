@@ -127,7 +127,7 @@ struct Session {
 void Session::handshake_header(u8 type, Reader& in) {
     packet.put(type);
     packet.put(kNetHandshakeMagic);
-    packet.put((in.u8() & 0x80u) ? u32{in.u32()} : u32{config.protocol_version});
+    packet.put((in.u8() & 0x80u) ? in.u32() : config.protocol_version);
 }
 
 // Operations 0..6 are events from the transport: a packet from the peer (raw bytes, or a well-formed unreliable / Hello

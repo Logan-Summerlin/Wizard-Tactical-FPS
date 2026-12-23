@@ -81,18 +81,19 @@ TEST_CASE("lightmap: RGBM encode/decode error bound") {
 }
 
 TEST_CASE("lightmap: a composited block equals the weighted sum of its layers") {
-    constexpr u32 w = 3, h = 2;
+    constexpr u32 kW = 3, kH = 2;
     std::vector<u8> layers;
-    for (u32 i = 0; i < 3 * h * w * 3; ++i) layers.push_back(pattern(i / (h * w * 3), i / 3 % w, i / 3 / w % h, i % 3));
+    for (u32 i = 0; i < 3 * kH * kW * 3; ++i)
+        layers.push_back(pattern(i / (kH * kW * 3), i / 3 % kW, i / 3 / kW % kH, i % 3));
     for (const f32 k1 : {0.0f, 0.5f, 1.0f, 25.0f / 12.0f}) {
         for (u32 count = 0; count <= 3; ++count) {
             const f32 scale[4] = {1.0f, k1, 0.75f, 0.0f};
-            std::vector<u8> out(w * h * 4 + 8, 0xAB);
-            lightmap_composite_block(layers.data(), count, scale, w, h, out.data(), w * 4);
-            for (u32 i = 0; i < w * h; ++i) {
-                CHECK(within_rgbm(rgbm_decode(&out[i * 4]), expected(count, scale, i % w, i / w), 0.002f));
+            std::vector<u8> out(kW * kH * 4 + 8, 0xAB);
+            lightmap_composite_block(layers.data(), count, scale, kW, kH, out.data(), kW * 4);
+            for (u32 i = 0; i < kW * kH; ++i) {
+                CHECK(within_rgbm(rgbm_decode(&out[i * 4]), expected(count, scale, i % kW, i / kW), 0.002f));
             }
-            for (usize i = w * h * 4; i < out.size(); ++i) CHECK(out[i] == 0xAB);
+            for (usize i = kW * kH * 4; i < out.size(); ++i) CHECK(out[i] == 0xAB);
         }
     }
 }

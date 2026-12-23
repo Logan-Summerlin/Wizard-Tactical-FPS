@@ -214,7 +214,8 @@ TEST_CASE("connection: handshake and opaque payloads") {
     CHECK(text_of(m) == "cmd");
     const std::string big(5000, 'z');
     REQUIRE(p.server.send_reliable(big.data(), 5000));
-    m = deliver(p.client, p.server_link.take().at(0));
+    const Packet reply = p.server_link.take().at(0);  // the message points into it
+    m = deliver(p.client, reply);
     CHECK(m.type == NetMessageType::Reliable);
     CHECK(text_of(m) == big);
 }

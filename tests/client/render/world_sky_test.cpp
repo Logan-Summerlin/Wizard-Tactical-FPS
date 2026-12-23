@@ -36,9 +36,9 @@ Vec3 random_direction(Rng& rng) {
 
 // Away from the cube's edges, where rounding may pick either face.
 bool near_edge(Vec3 d) {
-    f32 a[3] = {std::fabs(d.x), std::fabs(d.y), std::fabs(d.z)};
-    std::sort(a, a + 3);
-    return a[2] - a[1] < 1e-3f;
+    const f32 x = std::fabs(d.x), y = std::fabs(d.y), z = std::fabs(d.z);
+    const f32 largest = std::max({x, y, z}), second = std::max(std::min(x, y), std::min(std::max(x, y), z));
+    return largest - second < 1e-3f;
 }
 
 }  // namespace
@@ -66,7 +66,8 @@ TEST_CASE("sky: README face table and its inverse") {
         const SkyFaceAxes a = sky_face_axes(f);
         CHECK(length(cross(a.f, a.t) - a.r) == 0.0f);  // a right-handed camera
         for (int i = 0; i < 15 * 15; ++i) {
-            const f32 u = static_cast<f32>(1 + i % 15) / 16.0f, v = static_cast<f32>(1 + i / 15) / 16.0f;
+            const int x = 1 + i % 15, y = 1 + i / 15;
+            const f32 u = static_cast<f32>(x) / 16.0f, v = static_cast<f32>(y) / 16.0f;
             const SkyFaceUv s = sky_face_uv((a.f + a.r * (2.0f * u - 1.0f) + a.t * (1.0f - 2.0f * v)) * 3.7f);
             REQUIRE(s.face == f);
             REQUIRE(s.u == Approx(u).epsilon(1e-5));
@@ -118,7 +119,8 @@ TEST_CASE("sky: clockwise face rotation matches sky_api_source") {
     sky_rotate_face_cw(src, kN, dst);
     CHECK(dst[(kN - 1) * 4] == 0);  // the top-left texel ends top right
     for (i32 i = 0; i < kN * kN; ++i) {
-        const f32 u = (static_cast<f32>(i % kN) + 0.5f) / kN, v = (static_cast<f32>(i / kN) + 0.5f) / kN;
+        const i32 x = i % kN, y = i / kN;
+        const f32 u = (static_cast<f32>(x) + 0.5f) / kN, v = (static_cast<f32>(y) + 0.5f) / kN;
         const SkyFaceUv s = sky_api_source(2, u, v);
         CHECK(dst[i * 4] == texel_at(s.v, kN) * kN + texel_at(s.u, kN));
     }

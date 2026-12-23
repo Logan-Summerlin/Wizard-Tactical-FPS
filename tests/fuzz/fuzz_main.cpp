@@ -17,7 +17,7 @@ namespace {
 // Exits when `path` does not exist or cannot be read: a replay must not pass because it ran nothing.
 [[noreturn]] void fail(const char* what, const fs::path& path) {
     std::fprintf(stderr, "%s: %s\n", what, path.string().c_str());
-    std::exit(1);
+    std::_Exit(1);
 }
 
 void collect(const fs::path& path, std::vector<fs::path>& files) {

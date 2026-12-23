@@ -132,22 +132,22 @@ TEST_CASE("BC4 eight-value and six-value modes, and a BC3 block") {
 }
 
 TEST_CASE("bc_decode_image clips partial edge blocks and respects the output size") {
-    constexpr int w = 6, h = 5;  // 2 x 2 blocks: red, green, blue, white
+    constexpr int kW = 6, kH = 5;  // 2 x 2 blocks: red, green, blue, white
     std::vector<u8> src;
     for (const u16 c : {u16{0xF800}, u16{0x07E0}, u16{0x001F}, u16{0xFFFF}}) {
         const std::vector<u8> b = bc1_block(c, 0, {0});
         src.insert(src.end(), b.begin(), b.end());
     }
-    constexpr usize kBytes = w * h * 4;
+    constexpr usize kBytes = kW * kH * 4;
     std::vector<u8> dst(kBytes + 16, 0xAB);
-    REQUIRE(bc_decode_image(gtex::kFormatBC1, src.data(), src.size(), w, h, dst.data(), kBytes));
-    const auto px = [&](usize x, usize y) { return rgba(&dst[(y * w + x) * 4]); };
+    REQUIRE(bc_decode_image(gtex::kFormatBC1, src.data(), src.size(), kW, kH, dst.data(), kBytes));
+    const auto px = [&](usize x, usize y) { return rgba(&dst[(y * kW + x) * 4]); };
     CHECK(px(0, 0) == Rgba{255, 0, 0, 255});
     CHECK(px(5, 0) == Rgba{0, 255, 0, 255});
     CHECK(px(0, 4) == Rgba{0, 0, 255, 255});
     CHECK(px(5, 4) == Rgba{255, 255, 255, 255});
     CHECK(std::count(dst.begin() + kBytes, dst.end(), u8{0xAB}) == 16);
-    CHECK_FALSE(bc_decode_image(gtex::kFormatRGBA8, src.data(), src.size(), w, h, dst.data(), dst.size()));
+    CHECK_FALSE(bc_decode_image(gtex::kFormatRGBA8, src.data(), src.size(), kW, kH, dst.data(), dst.size()));
 }
 
 TEST_CASE("BC round trip through an independent encoder (stb_dxt)") {
@@ -265,11 +265,11 @@ TEST_CASE("mip chains for odd sizes") {
 }
 
 TEST_CASE("PNG encode/decode round trip, limits and corrupt images") {
-    constexpr int w = 7, h = 5;
-    std::vector<u8> px(w * h * 4);
+    constexpr int kW = 7, kH = 5;
+    std::vector<u8> px(kW * kH * 4);
     for (usize i = 0; i < px.size(); ++i) px[i] = static_cast<u8>((i * 37) ^ (i >> 3));
     Array<u8> png(MemTag::Temp);
-    REQUIRE(image_encode_png(px.data(), w, h, 4, &png));
+    REQUIRE(image_encode_png(px.data(), kW, kH, 4, &png));
     DecodedImage img;
     const auto decode = [&](const u8* data, usize size, i32 limit) {
         return image_decode_rgba8(data, size, "t.png", MemTag::Temp, &img, limit).code();
@@ -284,7 +284,7 @@ TEST_CASE("PNG encode/decode round trip, limits and corrupt images") {
     CHECK(img.pixels.empty());
 
     REQUIRE(decode(png.data(), png.size(), 7) == ErrorCode::None);
-    CHECK((img.width == w && img.height == h && img.has_alpha));
+    CHECK((img.width == kW && img.height == kH && img.has_alpha));
     CHECK(std::equal(px.begin(), px.end(), img.pixels.data(), img.pixels.data() + img.pixels.size()));
 }
 

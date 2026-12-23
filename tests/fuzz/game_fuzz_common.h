@@ -5,6 +5,7 @@
 #include <bit>
 #include <string>
 
+#include "engine/core/bit_equal.h"
 #include "engine/core/rng.h"
 #include "game/shared/config_strings.h"
 #include "game/shared/game_rules.h"
@@ -120,9 +121,7 @@ inline bool move_vars_sane(game::MoveVars v) {
 inline bool rules_sane(game::GameRules r) { return !game::game_rules_sanitize(r); }
 
 // The codecs promise the same 32-bit patterns, not equal floats (-0.0, NaN).
-inline bool rules_bits_equal(const game::GameRules& a, const game::GameRules& b) {
-    return std::memcmp(static_cast<const void*>(&a), &b, 4 * game::kGameRulesFieldCount) == 0;
-}
+inline bool rules_bits_equal(const game::GameRules& a, const game::GameRules& b) { return grim::bit_equal(a, b); }
 
 // Overwrites up to 7 MoveVars / GameRules words with raw input bits.
 inline void edit_move_vars(Reader& in, game::MoveVars& v) {

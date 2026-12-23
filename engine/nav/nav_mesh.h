@@ -9,8 +9,8 @@
 #include "engine/core/types.h"
 #include "engine/formats/gbsp.h"
 
-class dtNavMesh;
-class dtNavMeshQuery;
+class dtNavMesh;       // NOLINT(readability-identifier-naming): Detour's name
+class dtNavMeshQuery;  // NOLINT(readability-identifier-naming): Detour's name
 
 namespace grim {
 

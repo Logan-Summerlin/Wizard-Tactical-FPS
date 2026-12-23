@@ -29,6 +29,8 @@ struct StreamFixture : AudioFixture {
         add_wav("music/other.wav", stereo_track(0.3, 0.3), 2);
         std::filesystem::copy_file(grim_test::source_path(kOggFile), dir / "music/sine.ogg");
     }
+    StreamFixture(const StreamFixture&) = delete;
+    StreamFixture& operator=(const StreamFixture&) = delete;
     // Every stream test ends without the mixer ever having run dry.
     ~StreamFixture() { CHECK(audio_stats().stream_underruns == 0); }
 };

@@ -50,7 +50,8 @@ u32 ink(const BakedFont& f, u32 cp) {
     const FontGlyph& g = f.glyphs[cp];
     u32 sum = 0;
     for (int i = 0; i < g.w * g.h; ++i) {
-        sum += f.pixels[static_cast<usize>((g.y + i / g.w) * f.atlas_width + g.x + i % g.w)];
+        const int texel = (g.y + i / g.w) * f.atlas_width + g.x + i % g.w;
+        sum += f.pixels[static_cast<usize>(texel)];
     }
     return sum;
 }
