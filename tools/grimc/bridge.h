@@ -9,11 +9,14 @@
 //      (--fast: vis -fast and light -bspxlit only), each with
 //      LD_LIBRARY_PATH=<ericw> on Linux and the working directory <work>;
 //      stdout/stderr of every tool go to <work>/<name>.log;
+//      (a light inside a brush is found before, compile_advice.h);
 //   3. fail on a non-zero exit code, a leak (<work>/<name>.pts or qbsp
 //      output with "Reached occupant", "Leak file written" or "LEAK"), and on
 //      WARNING/ERROR lines other than the harmless qbsp ones (unless
-//      --allow-warnings);
+//      --allow-warnings), saying which brush or light is at fault (compile_advice.h);
 //   4. convert (convert.h) and write the .gbsp.
+// With --reuse, steps whose input did not change since the last compile in the same work directory
+// are skipped (compile_cache.h); the .gbsp is the one a full compile writes.
 #pragma once
 
 #include <string>
@@ -33,6 +36,7 @@ struct BridgeOptions {
     bool keep = false;       // keep .prt/.lit intermediates
     bool write_lit = false;  // also run light with -lit (writes <name>.lit)
     bool allow_warnings = false;
+    bool reuse = false;  // skip the steps the last compile in work_dir already did
     bool light_grid = true;
     int threads = 0;
     fs::path project_gdf;  // game.gdf: its `nav` block bakes the navmesh ("" = none)

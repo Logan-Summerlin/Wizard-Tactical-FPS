@@ -1,0 +1,289 @@
+// voices.gdf -- the voice script: sixteen lines for each of the ten roster
+// characters (PREALPHA_PLAN §5 "Voices"). The client plays a line's sound on
+// a game event and shows its text as a caption.
+//
+// THE SOUNDS ARE PLACEHOLDERS. content/sounds/voice/<character>/<id>.wav are
+// synthesised "babble" (tools/content_gen/assets/voice.py reads this file:
+// the caption's syllables, words and punctuation set each placeholder's
+// length, rhythm and pitch contour). A recording replaces a placeholder
+// file-for-file under the same name (22050 Hz mono 16-bit WAV, 0.3-2.0 s,
+// see tools/content_gen/README.md "Voices"); nothing in this file changes.
+//
+// Format (core GDF; see items.gdf's header for the single-line block rule)
+//
+//   voice <character> {                    // a roster name (game/client/cl_roster.cpp)
+//       display_name "<name>"              // as the HUD shows it
+//       side         covenant|wardens      // her team; says how plant and seal read (below)
+//       direction    "<note>"              // for the voice actress: age, timbre, attitude, pace
+//       line <id> { sound "voice/<character>/<id>"  text "<caption>" }
+//       ...                                // exactly the sixteen ids below, in this order
+//   }
+//
+//   * <id> is one of the sixteen ids below; each appears exactly once per
+//     voice. sound is a sounds.gdf name (class voice); text is the caption,
+//     2-9 words, empty ("") for hurt and death (non-verbal).
+//   * One line per `line` statement; the inline block holds exactly the two
+//     keys sound and text (quoted values).
+//
+// The ids and when the client plays them. "Team" lines are callouts: a
+// suggestion is to play them to team-mates only (positional) and caption them
+// on the team's HUD; "all" lines are positional for everyone in range
+// (sounds.gdf audible: 1400 units; hurt and death 1200 as player/hurt).
+//
+//   id           event (the speaker is "she")                                         heard by
+//   round_start  the round goes live (end of freeze time); one random living player  team
+//                per team speaks, not all five
+//   kill         she killed an enemy (her first kill of the round)                   all
+//   kill_streak  her second or later kill in the same round (replaces kill)          all
+//   hurt         she takes damage (non-verbal; at most every 0.6 s; not when a       all
+//                death line plays)
+//   death        she dies (non-verbal cry)                                            all
+//   low_health   her health drops under 30 and no enemy has hurt her for 2 s         team
+//                (she is out of the fight); once per life
+//   plant        Covenant speaker: she starts planting the Rift Seed (the plant       team
+//                channel begins). Warden speaker: the seed has been planted ("they
+//                have planted"), said by one living Warden when the plant completes
+//   seal         Warden speaker: she starts sealing (the Seal channel begins).        team
+//                Covenant speaker: the Wardens have started sealing, said by one
+//                living Covenant player when a Seal channel begins
+//   utility      she throws a utility (rune, scroll, flask, glyph, bell)              team
+//   big_spell    she casts her focus's alternate spell (Ice Wall, Ball Lightning,     all
+//                Flame Carpet, Cinder Bomb, Arcane Orb, Wind Leap...)
+//   healed       a Sanctuary field heals her for the first time in that field         team
+//   ally_down    a team-mate dies within 1200 units of her (the nearest living        team
+//                team-mate speaks; once per death)
+//   last_alive   she becomes the last living player of her team                       team
+//   spotted      she is the first of her team to see an enemy (the radar spot);       team
+//                at most once per 8 s per speaker
+//   victory      her team wins the round (each living player, or one if all dead)     team
+//   defeat       her team loses the round                                             team
+//
+// Suggested pacing: at most one line per speaker at a time (a new line
+// replaces hers: one voice channel per player), at most one non-pain line per
+// speaker every 2.5 s except plant, seal, last_alive and death, which always
+// play; hurt never interrupts another line.
+//
+// Captions: short (2-9 words, under 2 s spoken), in character, usable as
+// tactical callouts where the id is one (plant, seal, utility, spotted,
+// low_health, last_alive). tools/content_gen/assets/validate.py checks the
+// ids, the sound names, the caption lengths and the WAV files.
+
+voice cinder_witch {
+    display_name "Cinder Witch"
+    side         covenant
+    direction    "Early twenties, bright and smoky alto with a grin in it; cocky, teasing, quick, enjoys every second of the fight."
+    line round_start { sound "voice/cinder_witch/round_start"  text "Let's light this place up." }
+    line kill        { sound "voice/cinder_witch/kill"         text "Toasted. Next!" }
+    line kill_streak { sound "voice/cinder_witch/kill_streak"  text "Who else wants a spark?" }
+    line hurt        { sound "voice/cinder_witch/hurt"         text "" }
+    line death       { sound "voice/cinder_witch/death"        text "" }
+    line low_health  { sound "voice/cinder_witch/low_health"   text "Singed and hurting, pulling back!" }
+    line plant       { sound "voice/cinder_witch/plant"        text "Seed's going in, keep them off me!" }
+    line seal        { sound "voice/cinder_witch/seal"         text "They're sealing it, burn them out!" }
+    line utility     { sound "voice/cinder_witch/utility"      text "Flask out, mind your eyebrows!" }
+    line big_spell   { sound "voice/cinder_witch/big_spell"    text "Mind the floor, it's hot!" }
+    line healed      { sound "voice/cinder_witch/healed"       text "Ooh, that's warm. Thanks." }
+    line ally_down   { sound "voice/cinder_witch/ally_down"    text "They got one of ours!" }
+    line last_alive  { sound "voice/cinder_witch/last_alive"   text "Just me? Fine, more for me." }
+    line spotted     { sound "voice/cinder_witch/spotted"      text "Spotted one, over there!" }
+    line victory     { sound "voice/cinder_witch/victory"      text "Told you. Ashes." }
+    line defeat      { sound "voice/cinder_witch/defeat"       text "Next round, they're kindling." }
+}
+
+voice grave_warlock {
+    display_name "Grave Warlock"
+    side         covenant
+    direction    "Mid twenties, soft low voice, drowsy and unhurried, half a yawn in every line; never raises her voice, slightly creaky at phrase ends."
+    line round_start { sound "voice/grave_warlock/round_start"  text "Mm... already? Fine." }
+    line kill        { sound "voice/grave_warlock/kill"         text "Sleep now." }
+    line kill_streak { sound "voice/grave_warlock/kill_streak"  text "Another one for the quiet." }
+    line hurt        { sound "voice/grave_warlock/hurt"         text "" }
+    line death       { sound "voice/grave_warlock/death"        text "" }
+    line low_health  { sound "voice/grave_warlock/low_health"   text "So tired... falling back." }
+    line plant       { sound "voice/grave_warlock/plant"        text "Planting the seed... guard me." }
+    line seal        { sound "voice/grave_warlock/seal"         text "Wardens are sealing... wake up." }
+    line utility     { sound "voice/grave_warlock/utility"      text "Throwing one... watch it." }
+    line big_spell   { sound "voice/grave_warlock/big_spell"    text "Big one... stand back." }
+    line healed      { sound "voice/grave_warlock/healed"       text "Warm... thank you." }
+    line ally_down   { sound "voice/grave_warlock/ally_down"    text "Oh. We lost one." }
+    line last_alive  { sound "voice/grave_warlock/last_alive"   text "Just me and the dead." }
+    line spotted     { sound "voice/grave_warlock/spotted"      text "Someone's there... ahead." }
+    line victory     { sound "voice/grave_warlock/victory"      text "Good. Now, a nap." }
+    line defeat      { sound "voice/grave_warlock/defeat"       text "Wake me next round." }
+}
+
+voice blood_hexer {
+    display_name "Blood Hexer"
+    side         covenant
+    direction    "Early twenties, crisp and polished mezzo, aristocratic and theatrically bored; precise consonants, measured pace, a sneer she enjoys."
+    line round_start { sound "voice/blood_hexer/round_start"  text "Try to keep up, darlings." }
+    line kill        { sound "voice/blood_hexer/kill"         text "How utterly common." }
+    line kill_streak { sound "voice/blood_hexer/kill_streak"  text "Kneel, the lot of you." }
+    line hurt        { sound "voice/blood_hexer/hurt"         text "" }
+    line death       { sound "voice/blood_hexer/death"        text "" }
+    line low_health  { sound "voice/blood_hexer/low_health"   text "Wounded! Withdrawing, darlings." }
+    line plant       { sound "voice/blood_hexer/plant"        text "Planting. Guard your better, quickly!" }
+    line seal        { sound "voice/blood_hexer/seal"         text "The peasants are sealing! Stop them!" }
+    line utility     { sound "voice/blood_hexer/utility"      text "A little gift, incoming." }
+    line big_spell   { sound "voice/blood_hexer/big_spell"    text "Behold, and despair." }
+    line healed      { sound "voice/blood_hexer/healed"       text "Acceptable. You may continue." }
+    line ally_down   { sound "voice/blood_hexer/ally_down"    text "We've lost one. How careless." }
+    line last_alive  { sound "voice/blood_hexer/last_alive"   text "Alone? Watch a noble work." }
+    line spotted     { sound "voice/blood_hexer/spotted"      text "Vermin, just ahead!" }
+    line victory     { sound "voice/blood_hexer/victory"      text "Naturally. Fetch my tea." }
+    line defeat      { sound "voice/blood_hexer/defeat"       text "This never happened." }
+}
+
+voice storm_oni {
+    display_name "Storm Oni"
+    side         covenant
+    direction    "Big-hearted half-ogre, late twenties: low, husky, rough-edged voice, always grinning, loud and bouncy like a drum roll; laughs easily."
+    line round_start { sound "voice/storm_oni/round_start"  text "Drums up! Let's make noise!" }
+    line kill        { sound "voice/storm_oni/kill"         text "Boom! Down you go!" }
+    line kill_streak { sound "voice/storm_oni/kill_streak"  text "Ha! Who's next for the drums?" }
+    line hurt        { sound "voice/storm_oni/hurt"         text "" }
+    line death       { sound "voice/storm_oni/death"        text "" }
+    line low_health  { sound "voice/storm_oni/low_health"   text "Ow, ow! Falling back!" }
+    line plant       { sound "voice/storm_oni/plant"        text "Planting! Keep them off me!" }
+    line seal        { sound "voice/storm_oni/seal"         text "They're sealing! Smash them!" }
+    line utility     { sound "voice/storm_oni/utility"      text "Here comes a rumble!" }
+    line big_spell   { sound "voice/storm_oni/big_spell"    text "Big one! Stand clear!" }
+    line healed      { sound "voice/storm_oni/healed"       text "Ahh, that tickles!" }
+    line ally_down   { sound "voice/storm_oni/ally_down"    text "Hey! They dropped one of us!" }
+    line last_alive  { sound "voice/storm_oni/last_alive"   text "Just me? Good, more drumming!" }
+    line spotted     { sound "voice/storm_oni/spotted"      text "Found one! Right there!" }
+    line victory     { sound "voice/storm_oni/victory"      text "Ha ha! Best fight ever!" }
+    line defeat      { sound "voice/storm_oni/defeat"       text "Aw. Rematch, rematch!" }
+}
+
+voice thorn_shaman {
+    display_name "Thorn Shaman"
+    side         covenant
+    direction    "Ageless, warm earthy alto with an airy edge; a sing-song, rolling cadence as if half listening to the trees; calm, a little eerie."
+    line round_start { sound "voice/thorn_shaman/round_start"  text "The roots are listening. Go." }
+    line kill        { sound "voice/thorn_shaman/kill"         text "Back to the mud." }
+    line kill_streak { sound "voice/thorn_shaman/kill_streak"  text "The bog feeds well today." }
+    line hurt        { sound "voice/thorn_shaman/hurt"         text "" }
+    line death       { sound "voice/thorn_shaman/death"        text "" }
+    line low_health  { sound "voice/thorn_shaman/low_health"   text "Bleeding sap... pulling back." }
+    line plant       { sound "voice/thorn_shaman/plant"        text "Planting the seed. Guard the roots." }
+    line seal        { sound "voice/thorn_shaman/seal"         text "They are sealing! The trees scream!" }
+    line utility     { sound "voice/thorn_shaman/utility"      text "A charm for them, thrown." }
+    line big_spell   { sound "voice/thorn_shaman/big_spell"    text "Let the swamp rise!" }
+    line healed      { sound "voice/thorn_shaman/healed"       text "Ahh. New leaves." }
+    line ally_down   { sound "voice/thorn_shaman/ally_down"    text "A branch has fallen." }
+    line last_alive  { sound "voice/thorn_shaman/last_alive"   text "Only me, and the trees." }
+    line spotted     { sound "voice/thorn_shaman/spotted"      text "The trees whisper... enemy close." }
+    line victory     { sound "voice/thorn_shaman/victory"      text "The forest is pleased." }
+    line defeat      { sound "voice/thorn_shaman/defeat"       text "Even oaks fall." }
+}
+
+voice star_scholar {
+    display_name "Star Scholar"
+    side         wardens
+    direction    "Around twenty, light bright soprano, absent-minded and enthusiastic; talks a little fast, trails off, then snaps back with a sudden idea."
+    line round_start { sound "voice/star_scholar/round_start"  text "Right, where was I? Ah, fight!" }
+    line kill        { sound "voice/star_scholar/kill"         text "Oh! That one's charted." }
+    line kill_streak { sound "voice/star_scholar/kill_streak"  text "Another! Just as predicted." }
+    line hurt        { sound "voice/star_scholar/hurt"         text "" }
+    line death       { sound "voice/star_scholar/death"        text "" }
+    line low_health  { sound "voice/star_scholar/low_health"   text "Ow! Stepping back, sorry!" }
+    line plant       { sound "voice/star_scholar/plant"        text "Hm? They've planted the seed!" }
+    line seal        { sound "voice/star_scholar/seal"         text "Sealing now, keep them busy!" }
+    line utility     { sound "voice/star_scholar/utility"      text "Throwing a rune, mind the arc!" }
+    line big_spell   { sound "voice/star_scholar/big_spell"    text "Ooh, let's try this one." }
+    line healed      { sound "voice/star_scholar/healed"       text "Oh, lovely, thank you." }
+    line ally_down   { sound "voice/star_scholar/ally_down"    text "Oh no, we've lost one!" }
+    line last_alive  { sound "voice/star_scholar/last_alive"   text "Just me? Let me think..." }
+    line spotted     { sound "voice/star_scholar/spotted"      text "Someone there, I'm nearly sure!" }
+    line victory     { sound "voice/star_scholar/victory"      text "Exactly as the stars said!" }
+    line defeat      { sound "voice/star_scholar/defeat"       text "Hm. I misread that." }
+}
+
+voice frost_oracle {
+    display_name "Frost Oracle"
+    side         wardens
+    direction    "Timeless, cool and airy mezzo, very calm; few words, slow and even, almost no pitch movement; never surprised."
+    line round_start { sound "voice/frost_oracle/round_start"  text "It begins. Be still." }
+    line kill        { sound "voice/frost_oracle/kill"         text "As I foresaw." }
+    line kill_streak { sound "voice/frost_oracle/kill_streak"  text "Winter takes them all." }
+    line hurt        { sound "voice/frost_oracle/hurt"         text "" }
+    line death       { sound "voice/frost_oracle/death"        text "" }
+    line low_health  { sound "voice/frost_oracle/low_health"   text "Wounded. Falling back." }
+    line plant       { sound "voice/frost_oracle/plant"        text "The seed is planted. Go." }
+    line seal        { sound "voice/frost_oracle/seal"         text "I seal it. Guard me." }
+    line utility     { sound "voice/frost_oracle/utility"      text "Rune thrown. Beware." }
+    line big_spell   { sound "voice/frost_oracle/big_spell"    text "Ice, rise." }
+    line healed      { sound "voice/frost_oracle/healed"       text "Warmth. I thank you." }
+    line ally_down   { sound "voice/frost_oracle/ally_down"    text "One of ours is gone." }
+    line last_alive  { sound "voice/frost_oracle/last_alive"   text "Alone. It is enough." }
+    line spotted     { sound "voice/frost_oracle/spotted"      text "Enemy. There." }
+    line victory     { sound "voice/frost_oracle/victory"      text "As it was written." }
+    line defeat      { sound "voice/frost_oracle/defeat"       text "The thaw will come." }
+}
+
+voice lantern_knight {
+    display_name "Lantern Knight"
+    side         wardens
+    direction    "Late twenties, clear, firm and resonant mezzo of a captain used to being heard across a field; earnest, steady pace, commands rather than asks."
+    line round_start { sound "voice/lantern_knight/round_start"  text "Wardens, hold the line!" }
+    line kill        { sound "voice/lantern_knight/kill"         text "Foe struck down." }
+    line kill_streak { sound "voice/lantern_knight/kill_streak"  text "By oath and lantern, another!" }
+    line hurt        { sound "voice/lantern_knight/hurt"         text "" }
+    line death       { sound "voice/lantern_knight/death"        text "" }
+    line low_health  { sound "voice/lantern_knight/low_health"   text "Badly hurt! Falling back!" }
+    line plant       { sound "voice/lantern_knight/plant"        text "Seed planted! Retake the site!" }
+    line seal        { sound "voice/lantern_knight/seal"         text "Sealing! Shield me, Wardens!" }
+    line utility     { sound "voice/lantern_knight/utility"      text "Rune away! Mind yourselves!" }
+    line big_spell   { sound "voice/lantern_knight/big_spell"    text "Stand fast behind me!" }
+    line healed      { sound "voice/lantern_knight/healed"       text "My thanks. Onward." }
+    line ally_down   { sound "voice/lantern_knight/ally_down"    text "Warden down! Avenge them!" }
+    line last_alive  { sound "voice/lantern_knight/last_alive"   text "I alone remain. Hold fast." }
+    line spotted     { sound "voice/lantern_knight/spotted"      text "Enemy sighted, ahead!" }
+    line victory     { sound "voice/lantern_knight/victory"      text "The light holds! Well fought!" }
+    line defeat      { sound "voice/lantern_knight/defeat"       text "We fell. We rise again." }
+}
+
+voice gale_dancer {
+    display_name "Gale Dancer"
+    side         wardens
+    direction    "Late teens, high, bright and breezy soprano; quick, playful and always slightly out of breath from running; words tumble out."
+    line round_start { sound "voice/gale_dancer/round_start"  text "Let's go, let's go!" }
+    line kill        { sound "voice/gale_dancer/kill"         text "Too slow!" }
+    line kill_streak { sound "voice/gale_dancer/kill_streak"  text "Whoo! Can't catch me!" }
+    line hurt        { sound "voice/gale_dancer/hurt"         text "" }
+    line death       { sound "voice/gale_dancer/death"        text "" }
+    line low_health  { sound "voice/gale_dancer/low_health"   text "Hurt! Zipping back!" }
+    line plant       { sound "voice/gale_dancer/plant"        text "They planted! Hurry, hurry!" }
+    line seal        { sound "voice/gale_dancer/seal"         text "Sealing, sealing! Keep them off!" }
+    line utility     { sound "voice/gale_dancer/utility"      text "Catch this! Rune out!" }
+    line big_spell   { sound "voice/gale_dancer/big_spell"    text "Wind, carry me!" }
+    line healed      { sound "voice/gale_dancer/healed"       text "Ooh, fresh legs!" }
+    line ally_down   { sound "voice/gale_dancer/ally_down"    text "We lost someone!" }
+    line last_alive  { sound "voice/gale_dancer/last_alive"   text "Just me? Okay, okay, fast!" }
+    line spotted     { sound "voice/gale_dancer/spotted"      text "Enemy! Over there, quick!" }
+    line victory     { sound "voice/gale_dancer/victory"      text "Won! Message delivered!" }
+    line defeat      { sound "voice/gale_dancer/defeat"       text "Aww, too slow this time." }
+}
+
+voice moon_priestess {
+    display_name "Moon Priestess"
+    side         wardens
+    direction    "Mid twenties, soft, warm and velvety mezzo, slightly muffled by the fox mask; gentle, ritual cadence, unhurried, a faint tremble of reverence."
+    line round_start { sound "voice/moon_priestess/round_start"  text "The moon watches over us." }
+    line kill        { sound "voice/moon_priestess/kill"         text "Rest beneath the moon." }
+    line kill_streak { sound "voice/moon_priestess/kill_streak"  text "The fox hunts tonight." }
+    line hurt        { sound "voice/moon_priestess/hurt"         text "" }
+    line death       { sound "voice/moon_priestess/death"        text "" }
+    line low_health  { sound "voice/moon_priestess/low_health"   text "Wounded. Seeking shadow." }
+    line plant       { sound "voice/moon_priestess/plant"        text "They've planted the seed. Hurry." }
+    line seal        { sound "voice/moon_priestess/seal"         text "I am sealing. Guard the shrine." }
+    line utility     { sound "voice/moon_priestess/utility"      text "A charm, thrown softly." }
+    line big_spell   { sound "voice/moon_priestess/big_spell"    text "Moonlight, answer me." }
+    line healed      { sound "voice/moon_priestess/healed"       text "Blessed warmth. Thank you." }
+    line ally_down   { sound "voice/moon_priestess/ally_down"    text "A lantern has gone out." }
+    line last_alive  { sound "voice/moon_priestess/last_alive"   text "Alone now. So be it." }
+    line spotted     { sound "voice/moon_priestess/spotted"      text "A shadow moves. There." }
+    line victory     { sound "voice/moon_priestess/victory"      text "Dawn is ours." }
+    line defeat      { sound "voice/moon_priestess/defeat"       text "The night was not ours." }
+}

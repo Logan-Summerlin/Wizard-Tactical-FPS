@@ -57,6 +57,9 @@ PALETTE = {
     "metal": (196, 202, 212),                    # silver
     "crystal": [(0.0, (40, 110, 160)), (0.45, (110, 200, 245)), (0.75, (175, 236, 255)), (1.0, (246, 252, 255))],
     "crystal_edge": (240, 252, 255),
+    # The gloves (glove.py). Slate-blue leather, silver and ice.
+    "sleeve": (70, 82, 106), "glove": (104, 120, 148), "glove_dark": (60, 72, 98), "glove_trim": (168, 208, 234),
+    "glove_metal": (198, 204, 214), "glove_gem": (110, 214, 255), "stitch": (220, 232, 244),
 }
 
 

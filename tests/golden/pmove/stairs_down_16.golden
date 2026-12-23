@@ -3,7 +3,7 @@
 # Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
 name stairs_down_16
 description Walk down the 16-unit staircase from its landing: snapped to every step, never airborne
-movevars 0x9f1e3856495e01b1
+movevars 0x8f09d3e9e7f87265
 item_speed 250
 ticks 96
 final_origin 2752.000000 133.567047 36.031250 | 0x1.58p+11 0x1.0b2254p+7 0x1.204p+5

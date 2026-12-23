@@ -58,6 +58,39 @@ f32 yaw_of(const GameWorld& w, u32 index) {
     return w.entities().at(index).angles.yaw;
 }
 
+// The centre of the first box of `group` (the bounds' centre when there is none).
+Vec3 group_point(const CharacterHitboxSet& set, u8 group) {
+    for (u32 i = 0; i < set.count; ++i) {
+        if (set.groups[i] == group) return set.boxes[i].center;
+    }
+    return (set.mins + set.maxs) * 0.5f;
+}
+
+// Three points of a character a stream or an arc can reach: head, chest and the lowest leg box.
+void character_points(const CharacterHitboxSet& set, Vec3 out[3]) {
+    out[0] = group_point(set, kHitHead);
+    out[1] = group_point(set, kHitChest);
+    out[2] = (set.mins + set.maxs) * 0.5f;
+    f32 low = 1e30f;
+    for (u32 i = 0; i < set.count; ++i) {
+        if (set.groups[i] == kHitLeg && set.boxes[i].center.z < low) {
+            low = set.boxes[i].center.z;
+            out[2] = set.boxes[i].center;
+        }
+    }
+}
+
+// Nothing solid (a brush or a Barrier) lies between a and b.
+bool clear_line(const SpellWorld& sw, Vec3 a, Vec3 b) {
+    return !sw.trace.trace_brushes(a, b, Vec3(), Vec3(), grim::gbsp::kMaskShot).hit();
+}
+
+// Whether `target` is on the attacker's team (an attacker without a team has none).
+bool same_team(const GameWorld& w, EntityHandle attacker, u32 target) {
+    const EntityCore* a = w.entity(attacker);
+    return a && a->team != kTeamNone && w.entities().at(target).team == a->team;
+}
+
 }  // namespace
 
 GameEvent* combat_spell_event(GameWorld& w, u8 kind, bool alt, EntityHandle entity, u16 item_id) {
@@ -196,7 +229,18 @@ void combat_apply_status(SpellWorld& sw, EntityHandle target, EntityHandle attac
         b.item = static_cast<u16>(def.item_id + 1u);
         b.ward_pen = ward_pen;
     }
+    const bool deepens = p && status_deepens(p->status_end_tick, status, tick);
     if (p) end = status_apply(p->status_end_tick, status, tick, seconds);
+    if (deepens) {
+        // A Chill on a Chilled character also Rimes it (arsenal-v2 2.12).
+        if (GameEvent* ev = combat_spell_event(w, kSpellEvStatus, false, target, def.item_id)) {
+            ev->other = attacker;
+            ev->position = w.entities().at(index).origin;
+            ev->id = kStatusRime;
+            ev->iparam = static_cast<i32>(p->status_end_tick[kStatusRime]);
+            ev->fparam = kChillDeepenSeconds;
+        }
+    }
     if (GameEvent* ev = combat_spell_event(w, kSpellEvStatus, false, target, def.item_id)) {
         ev->other = attacker;
         ev->position = w.entities().at(index).origin;
@@ -273,13 +317,12 @@ void damage_brush_entity(SpellWorld& sw, EntityHandle attacker, const ItemSpellD
     w.apply_damage(ent, info);
 }
 
-void hitscan_shot(SpellWorld& sw, EntityHandle caster, bool lag_compensate, const ItemSpellDef& def,
-                  const SpellShot& shot, const UserCmd& cmd) {
-    GameWorld& w = *sw.world;
-    const CastDef& cd = def.cast[shot.cast];
+// The characters a shot's traces see: where its human caster saw them (lag compensation) or live.
+void begin_shot_trace(SpellWorld& sw, EntityHandle caster, bool lag_compensate, const SpellShot& shot,
+                      const UserCmd& cmd) {
     bool rewound = false;
     if (lag_compensate) {
-        const f32 t = LagCompensator::target_time(cmd, w.tick(), sw.settings.max_unlag, shot.time);
+        const f32 t = LagCompensator::target_time(cmd, sw.world->tick(), sw.settings.max_unlag, shot.time);
         rewound = sw.lagcomp.rewind(sw.history, *sw.hitboxes, t, caster.index());
     }
     if (rewound) {
@@ -288,11 +331,111 @@ void hitscan_shot(SpellWorld& sw, EntityHandle caster, bool lag_compensate, cons
     } else {
         sw.trace.use_live();
     }
-    HitscanResult r;
-    hitscan_resolve(sw.trace, cd, shot.origin, shot.dir, caster.index(), sw.penetration, cd.electrify.enabled, &r);
+}
+
+void end_shot_trace(SpellWorld& sw) {
     sw.trace.stop_rewound();
     sw.lagcomp.restore();
     sw.live_dirty = true;
+}
+
+void spell_tracer_event(GameWorld& w, EntityHandle caster, EntityHandle hit, const ItemSpellDef& def, const CastDef& cd,
+                        bool alt, Vec3 from, Vec3 to, i32 flags) {
+    if (GameEvent* ev = combat_spell_event(w, kSpellEvTracer, alt, caster, def.item_id)) {
+        ev->other = hit;
+        ev->position = from;
+        ev->normal = to;
+        ev->id = cd.tracer.beam.id;
+        ev->iparam = static_cast<i32>(cd.tracer.segments) | (flags << 8);
+        ev->fparam = cd.tracer.noise;
+        ev->fparam2 = grim::length(to - from);
+    }
+}
+
+// Area damage of a spell (no hit group, no knockback) and its on_hit statuses: chain jumps, auras
+// and streams. Returns what apply_damage did.
+DamageResult area_hit(SpellWorld& sw, EntityHandle attacker, EntityHandle inflictor, const ItemSpellDef& def,
+                      const CastDef& cd, EntityHandle target, f32 amount, Vec3 point, Vec3 dir) {
+    GameWorld& w = *sw.world;
+    DamageInfo info;
+    info.amount = amount;
+    info.attacker = attacker;
+    info.inflictor = inflictor;
+    info.type = def.damage_type;
+    info.item = static_cast<u16>(def.item_id + 1u);
+    info.flags = kDamageArea | kDamageNoKnockback;
+    info.ward_penetration = cd.ward_pen;
+    info.point = point;
+    info.direction = dir;
+    const DamageResult res = w.apply_damage(target, info);
+    if (res.applied) combat_apply_statuses(sw, target, attacker, def, cd);
+    combat_sound_event(w, target, cd.hit_sound.id, point);
+    if (GameEvent* ev = w.push_event(GameEventType::Impact, target)) {
+        ev->other = attacker;
+        ev->position = point;
+        ev->normal = -dir;
+        ev->id = cd.impact_fx.id;
+        ev->iparam = kHitGeneric;
+        ev->fparam = res.to_health;
+    }
+    ++sw.stats.character_hits;
+    return res;
+}
+
+// The nearest living character to `from` within `radius` with a clear line, that is not the
+// attacker, not on its team and not in `skip` (chain jumps, auras). Its chest in `*point`.
+EntityHandle nearest_enemy(const SpellWorld& sw, EntityHandle attacker, Vec3 from, f32 radius, const u32* skip,
+                           u32 skip_count, Vec3* point) {
+    const GameWorld& w = *sw.world;
+    EntityHandle best;
+    f32 best_d = radius;
+    for (u32 i = 0; i < sw.trace.character_count(); ++i) {
+        const u32 e = sw.trace.character_entity(i);
+        bool skipped = e == attacker.index() || same_team(w, attacker, e);
+        for (u32 k = 0; k < skip_count && !skipped; ++k) skipped = skip[k] == e;
+        if (skipped) continue;
+        const Vec3 chest = group_point(sw.trace.character_boxes(i), kHitChest);
+        const f32 d = grim::length(chest - from);
+        if (d > best_d || !clear_line(sw, from, chest)) continue;
+        best_d = d;
+        best = w.entities().handle_of(e);
+        *point = chest;
+    }
+    return best;
+}
+
+// Chain (arsenal-v2 2.4): from `first`, hit for `damage`, the bolt jumps to up to chain.count
+// other enemies, each for the previous damage x damage_mult.
+void chain_from(SpellWorld& sw, EntityHandle caster, const ItemSpellDef& def, const CastDef& cd, bool alt,
+                EntityHandle first, Vec3 first_point, f32 damage) {
+    constexpr u32 kMaxChainHits = 9;  // the first target and up to 8 jumps (ChainDef::count <= 8)
+    u32 hit[kMaxChainHits] = {first.index()};
+    u32 hits = 1;
+    sw.trace.use_live();
+    Vec3 from = first_point;
+    for (u32 j = 0; j < cd.chain.count && hits < kMaxChainHits; ++j) {
+        Vec3 to;
+        const EntityHandle next = nearest_enemy(sw, caster, from, cd.chain.radius, hit, hits, &to);
+        if (!next) break;
+        damage *= cd.chain.damage_mult;
+        hit[hits++] = next.index();
+        spell_tracer_event(*sw.world, caster, next, def, cd, alt, from, to, kTracerHitCharacter);
+        area_hit(sw, caster, caster, def, cd, next, damage, to, grim::normalize_or(to - from, Vec3(1, 0, 0)));
+        from = to;
+    }
+    sw.live_dirty = true;
+}
+
+void hitscan_shot(SpellWorld& sw, EntityHandle caster, bool lag_compensate, const ItemSpellDef& def,
+                  const SpellShot& shot, const UserCmd& cmd) {
+    GameWorld& w = *sw.world;
+    const CastDef& cd = def.cast[shot.cast];
+    begin_shot_trace(sw, caster, lag_compensate, shot, cmd);
+    HitscanResult r;
+    hitscan_resolve(sw.trace, cd, shot.origin, shot.dir, caster.index(), sw.penetration, cd.electrify.enabled, &r);
+    end_shot_trace(sw);
+    f32 chain_damage = 0.0f;
+    Vec3 chain_point;
 
     const u16 impact_fx = first_on_hit_id(cd, OnHitKind::Fx) ? first_on_hit_id(cd, OnHitKind::Fx) : cd.impact_fx.id;
     const u16 decal_fx = first_on_hit_id(cd, OnHitKind::Decal) ? first_on_hit_id(cd, OnHitKind::Decal) : cd.decal.id;
@@ -334,6 +477,8 @@ void hitscan_shot(SpellWorld& sw, EntityHandle caster, bool lag_compensate, cons
             ++sw.stats.character_hits;
             hit_entity = target;
             tracer_flags |= kTracerHitCharacter;
+            chain_damage = raw;
+            chain_point = imp.point;
         } else {
             damage_brush_entity(sw, caster, def, cd, imp.model, spell_hit_damage(cd, imp.distance, imp.damage_scale),
                                 imp.point, shot.dir);
@@ -354,15 +499,12 @@ void hitscan_shot(SpellWorld& sw, EntityHandle caster, bool lag_compensate, cons
             tracer_flags |= kTracerHitWorld;
         }
     }
-    const f32 dist = grim::length(r.end - shot.origin);
-    if (GameEvent* ev = combat_spell_event(w, kSpellEvTracer, shot.cast != 0, caster, def.item_id)) {
-        ev->other = hit_entity;
-        ev->position = shot.origin;
-        ev->normal = r.end;
-        ev->id = cd.tracer.beam.id;
-        ev->iparam = static_cast<i32>(cd.tracer.segments) | (tracer_flags << 8);
-        ev->fparam = cd.tracer.noise;
-        ev->fparam2 = dist;
+    // A channelled beam is drawn by the clients from the caster's view (no tracer per tick).
+    if (!cd.channel) {
+        spell_tracer_event(w, caster, hit_entity, def, cd, shot.cast != 0, shot.origin, r.end, tracer_flags);
+    }
+    if (cd.chain.count && hit_entity && w.entity(hit_entity)) {
+        chain_from(sw, caster, def, cd, shot.cast != 0, hit_entity, chain_point, chain_damage);
     }
     // Storm meets water (PROJECT_PLAN 9.10): damage + Shock to characters in the water near the crossing point.
     if (r.water && cd.electrify.enabled && cd.electrify.radius > 0.0f) {
@@ -403,22 +545,10 @@ void melee_shot(SpellWorld& sw, EntityHandle caster, bool lag_compensate, const 
                 const SpellShot& shot, const UserCmd& cmd) {
     GameWorld& w = *sw.world;
     const CastDef& cd = def.cast[shot.cast];
-    bool rewound = false;
-    if (lag_compensate) {
-        const f32 t = LagCompensator::target_time(cmd, w.tick(), sw.settings.max_unlag, shot.time);
-        rewound = sw.lagcomp.rewind(sw.history, *sw.hitboxes, t, caster.index());
-    }
-    if (rewound) {
-        sw.trace.use_rewound(&sw.lagcomp);
-        ++sw.stats.rewinds;
-    } else {
-        sw.trace.use_live();
-    }
+    begin_shot_trace(sw, caster, lag_compensate, shot, cmd);
     const Vec3 end = shot.origin + shot.dir * cd.range;
     const SpellHit h = spell_trace(sw.trace, shot.origin, end, kMeleeHull, grim::gbsp::kMaskShot, caster.index());
-    sw.trace.stop_rewound();
-    sw.lagcomp.restore();
-    sw.live_dirty = true;
+    end_shot_trace(sw);
     bool backstab = false;
     f32 dealt = 0.0f;
     EntityHandle target;
@@ -463,6 +593,86 @@ void melee_shot(SpellWorld& sw, EntityHandle caster, bool lag_compensate, const 
     }
 }
 
+// One character reached by a stream tick: its entity and the distance to the nearest point reached.
+struct StreamHit {
+    u32 entity = 0;
+    f32 distance = 0.0f;
+    Vec3 point;
+};
+
+// Whether a stream from `eye` along unit `aim` reaches point `p` (in range, inside the cone, a
+// clear line); its distance in `*distance`.
+bool stream_reaches(const SpellWorld& sw, const CastDef& cd, Vec3 eye, Vec3 aim, f32 cos_cone, Vec3 p, f32* distance) {
+    const Vec3 d = p - eye;
+    const f32 len = grim::length(d);
+    if (len > cd.range) return false;
+    if (len > 1.0f && grim::dot(d, aim) < cos_cone * len) return false;
+    *distance = len;
+    return clear_line(sw, eye, p);
+}
+
+// The breakables of the stream's `breaks` materials it reaches break (fire breaks wood).
+void stream_breaks(SpellWorld& sw, EntityHandle caster, const ItemSpellDef& def, const CastDef& cd, Vec3 eye, Vec3 aim,
+                   f32 cos_cone) {
+    GameWorld& w = *sw.world;
+    EntityHandle targets[kMaxRadiusTargets];
+    const u32 n = w.entities_in_radius(eye, cd.range, targets, kMaxRadiusTargets);
+    for (u32 i = 0; i < n; ++i) {
+        const BreakableComponent* b = w.breakables().get(targets[i].index());
+        const EntityCore* e = w.entity(targets[i]);
+        if (!b || !e || b->broken || b->material >= 8 || !(cd.breaks & (1u << b->material))) continue;
+        const grim::Bounds bounds = e->abs_bounds();
+        const Vec3 c = (bounds.mins + bounds.maxs) * 0.5f;
+        const Vec3 d = c - eye;
+        const f32 len = grim::length(d);
+        if (len > cd.range || (len > 1.0f && grim::dot(d, aim) < cos_cone * len)) continue;
+        const grim::TraceResult tr = sw.trace.trace_brushes(eye, c, Vec3(), Vec3(), grim::gbsp::kMaskShot);
+        if (tr.hit() && w.entity_for_model(tr.model) != targets[i]) continue;
+        DamageInfo info;
+        info.amount = cd.damage;
+        info.attacker = caster;
+        info.inflictor = caster;
+        info.type = def.damage_type;
+        info.item = static_cast<u16>(def.item_id + 1u);
+        info.flags = kDamageInstantKill;
+        info.point = c;
+        w.apply_damage(targets[i], info);
+    }
+}
+
+// Stream delivery (arsenal-v2 2.2): every living character but the caster with a point inside the
+// cone, in range and in clear sight takes the tick's damage once, linear falloff with distance.
+void stream_shot(SpellWorld& sw, EntityHandle caster, bool lag_compensate, const ItemSpellDef& def,
+                 const SpellShot& shot, const UserCmd& cmd) {
+    const CastDef& cd = def.cast[shot.cast];
+    f32 sin_cone = 0.0f, cos_cone = 1.0f;
+    grim::det_sincos(grim::deg_to_rad(cd.cone_angle), &sin_cone, &cos_cone);
+    StreamHit hits[kLagCompMaxCharacters];
+    u32 count = 0;
+    begin_shot_trace(sw, caster, lag_compensate, shot, cmd);
+    for (u32 i = 0; i < sw.trace.character_count() && count < kLagCompMaxCharacters; ++i) {
+        const u32 entity = sw.trace.character_entity(i);
+        if (entity == caster.index()) continue;
+        Vec3 points[3];
+        character_points(sw.trace.character_boxes(i), points);
+        for (const Vec3& p : points) {
+            f32 distance = 0.0f;
+            if (!stream_reaches(sw, cd, shot.origin, shot.dir, cos_cone, p, &distance)) continue;
+            hits[count++] = StreamHit{entity, distance, p};
+            break;
+        }
+    }
+    end_shot_trace(sw);
+    GameWorld& w = *sw.world;
+    for (u32 i = 0; i < count; ++i) {
+        const EntityHandle target = w.entities().handle_of(hits[i].entity);
+        const f32 raw = spell_stream_damage(cd, hits[i].distance);
+        const DamageResult res = area_hit(sw, caster, caster, def, cd, target, raw, hits[i].point, shot.dir);
+        log_hit(sw, caster, def, target, kHitGeneric, hits[i].distance, raw, res, " (stream)");
+    }
+    if (cd.breaks) stream_breaks(sw, caster, def, cd, shot.origin, shot.dir, cos_cone);
+}
+
 void spawn_projectile(SpellWorld& sw, EntityHandle caster, const ItemSpellDef& def, const SpellShot& shot) {
     GameWorld& w = *sw.world;
     const CastDef& cd = def.cast[shot.cast];
@@ -496,6 +706,8 @@ void spawn_projectile(SpellWorld& sw, EntityHandle caster, const ItemSpellDef& d
     pc->ward_penetration = cd.ward_pen;
     pc->user[0] = shot.index;
     pc->user[1] = shot.time;
+    pc->user[kProjectileBounces] = 0;
+    pc->user[kProjectileNextAura] = w.tick() + grim::max(seconds_to_ticks(cd.aura.interval), 1u);
     EntityCore& e = *w.entity(ph);
     const EntityCore* owner = w.entity(caster);
     e.origin = shot.origin;
@@ -523,6 +735,24 @@ void spawn_projectile(SpellWorld& sw, EntityHandle caster, const ItemSpellDef& d
     ++sw.stats.projectiles;
 }
 
+// A new cast's flash, sounds and dynamic light (a Cast event).
+void cast_event(SpellWorld& sw, EntityHandle caster, const ItemSpellDef& def, const SpellShot& shot) {
+    GameWorld& w = *sw.world;
+    const CastDef& cd = def.cast[shot.cast];
+    ++sw.stats.casts;
+    if (GameEvent* ev = combat_spell_event(w, kSpellEvCast, shot.cast != 0, caster, def.item_id)) {
+        ev->position = shot.origin;
+        ev->normal = shot.aim;
+        ev->id = cd.cast_fx.id;
+        ev->iparam = cd.dlight.enabled ? pack_rgb8(cd.dlight.color) : 0;
+        ev->fparam = cd.dlight.enabled ? cd.dlight.radius : 0.0f;
+        ev->fparam2 = cd.dlight.time;
+    }
+    combat_fx_event(w, caster, cd.cast_fx.id, shot.origin, shot.aim, 1.0f);
+    combat_sound_event(w, caster, cd.cast_sound.id, shot.origin);
+    combat_sound_event(w, caster, cd.cast_sound.far_id, shot.origin, 1);
+}
+
 }  // namespace
 
 void combat_execute_cast(SpellWorld& sw, u32 slot, const UserCmd& cmd, const SpellStepResult& step) {
@@ -538,29 +768,31 @@ void combat_execute_cast(SpellWorld& sw, u32 slot, const UserCmd& cmd, const Spe
         const ItemSpellDef* def = sw.spells.item(shot.item_id);
         if (!def) continue;
         const CastDef& cd = def->cast[shot.cast];
-        if (shot.time != last_time || shot.cast != last_cast) {
-            // New cast: flash, sounds, dynamic light.
+        // A barrier with no room is refused before anything is seen or heard: the charges come back.
+        if (shot.delivery == CastDelivery::Barrier && !combat_cast_barrier(sw, slot, *def, shot)) {
+            combat_refuse_cast(sw, slot, *def, shot);
+            continue;
+        }
+        // A channel's ticks send no Cast event: its ChannelStart did (sv_spell).
+        if (!cd.channel && (shot.time != last_time || shot.cast != last_cast)) {
             last_time = shot.time;
             last_cast = shot.cast;
-            ++sw.stats.casts;
-            if (GameEvent* ev = combat_spell_event(w, kSpellEvCast, shot.cast != 0, caster, def->item_id)) {
-                ev->position = shot.origin;
-                ev->normal = shot.aim;
-                ev->id = cd.cast_fx.id;
-                ev->iparam = cd.dlight.enabled ? pack_rgb8(cd.dlight.color) : 0;
-                ev->fparam = cd.dlight.enabled ? cd.dlight.radius : 0.0f;
-                ev->fparam2 = cd.dlight.time;
-            }
-            combat_fx_event(w, caster, cd.cast_fx.id, shot.origin, shot.aim, 1.0f);
-            combat_sound_event(w, caster, cd.cast_sound.id, shot.origin);
-            combat_sound_event(w, caster, cd.cast_sound.far_id, shot.origin, 1);
+            cast_event(sw, caster, *def, shot);
         }
         ++sw.stats.shots;
         switch (shot.delivery) {
             case CastDelivery::Hitscan:
+            case CastDelivery::Beam:
             case CastDelivery::Cone: hitscan_shot(sw, caster, lag_compensate, *def, shot, cmd); break;
+            case CastDelivery::Stream: stream_shot(sw, caster, lag_compensate, *def, shot, cmd); break;
             case CastDelivery::Melee: melee_shot(sw, caster, lag_compensate, *def, shot, cmd); break;
             case CastDelivery::Projectile: spawn_projectile(sw, caster, *def, shot); break;
+            case CastDelivery::Leap: combat_cast_leap(sw, slot, cd, shot); break;
+            case CastDelivery::Barrier:
+                // A utility (the Stone Bulwark) is used up when its wall rises; a focus keeps its charges.
+                if (w.items().at(def->item_id).slot == ItemSlot::Utility)
+                    w.remove_inventory_item(slot, shot.inventory_index);
+                break;
             case CastDelivery::Thrown:
                 // The thrown item leaves the hand (and the inventory).
                 combat_spawn_thrown(sw, caster, *def, shot);
@@ -593,6 +825,7 @@ void combat_explode(SpellWorld& sw, EntityHandle attacker, EntityHandle inflicto
         rd.item = static_cast<u16>(def.item_id + 1u);
         rd.require_line_of_sight = true;
         w.apply_radius_damage(rd);
+        combat_clear_glyphs(sw, inflictor, center, s.radius);  // blasts clear glyphs (arsenal-v2 2.9)
     }
     // Materials the cast breaks (Fireball vs wood, PROJECT_PLAN 9.10).
     if (cast.breaks) {
@@ -629,9 +862,158 @@ void combat_explode(SpellWorld& sw, EntityHandle attacker, EntityHandle inflicto
     ++sw.stats.explosions;
 }
 
-void combat_run_projectiles(SpellWorld& sw) {
+namespace {
+
+// Aura (arsenal-v2 2.5): every enemy within the radius of the projectile with a clear line takes
+// the aura's damage and the on_hit statuses; a Tracer event draws each arc.
+void aura_pulse(SpellWorld& sw, EntityHandle owner, EntityHandle ph, const ItemSpellDef& def, const CastDef& cd,
+                Vec3 at) {
+    GameWorld& w = *sw.world;
+    if (sw.live_dirty) {
+        sw.trace.use_live();
+        sw.live_dirty = false;
+    }
+    EntityHandle targets[kLagCompMaxCharacters];
+    Vec3 points[kLagCompMaxCharacters];
+    u32 n = 0;
+    for (u32 i = 0; i < sw.trace.character_count() && n < kLagCompMaxCharacters; ++i) {
+        const u32 e = sw.trace.character_entity(i);
+        // Never the caster's team (friendly fire off for auras), never the caster.
+        if (e == owner.index() || same_team(w, owner, e)) continue;
+        const Vec3 chest = group_point(sw.trace.character_boxes(i), kHitChest);
+        if (grim::length(chest - at) > cd.aura.radius || !clear_line(sw, at, chest)) continue;
+        targets[n] = w.entities().handle_of(e);
+        points[n++] = chest;
+    }
+    for (u32 i = 0; i < n; ++i) {
+        spell_tracer_event(w, owner, targets[i], def, cd, false, at, points[i], kTracerHitCharacter);
+        area_hit(sw, owner, ph, def, cd, targets[i], cd.aura.damage, points[i],
+                 grim::normalize_or(points[i] - at, Vec3(1.0f, 0.0f, 0.0f)));
+    }
+    if (n) sw.live_dirty = true;
+}
+
+// Ricochet (arsenal-v2 2.6): the projectile reflects off the world at `hit` (velocity mirrored
+// about the normal) and leaves the hit point on the next tick with its damage x bounce_mult.
+void ricochet(SpellWorld& sw, ProjectileComponent& pc, EntityCore& e, const CastDef& cd, const SpellHit& hit) {
     GameWorld& w = *sw.world;
     const u32 tick = w.tick();
+    const Vec3 v0 = trajectory_velocity(pc.traj, tick);
+    const Vec3 v = v0 + (trajectory_velocity(pc.traj, tick + 1) - v0) * hit.fraction;
+    const Vec3 r = v - hit.normal * (2.0f * grim::dot(v, hit.normal));
+    const f32 speed = grim::length(r);
+    const Vec3 from = hit.end + hit.normal * 0.25f;
+    pc.traj =
+        projectile_trajectory(from, grim::normalize_or(r, hit.normal), speed, pc.traj.gravity, (tick + 1) * kSubTicks);
+    pc.direct_damage *= cd.bounce_mult;
+    ++pc.user[kProjectileBounces];
+    e.origin = from;
+    e.velocity = r;
+    e.angles = grim::vec_to_angles(grim::normalize_or(r, hit.normal));
+    combat_fx_event(w, kNullEntity, cd.impact_fx.id, hit.end, hit.normal, 0.5f);
+    combat_sound_event(w, kNullEntity, cd.impact_sound.id, hit.end);
+    ++sw.stats.world_hits;
+}
+
+// A projectile's direct hit on a character: damage (hit groups when the cast has them), statuses,
+// the Impact event.
+void projectile_direct_hit(SpellWorld& sw, const ProjectileComponent& pc, EntityHandle owner, EntityHandle ph,
+                           const ItemSpellDef& def, const CastDef& cd, const SpellHit& hit, Vec3 dir) {
+    GameWorld& w = *sw.world;
+    const EntityHandle target = w.entities().handle_of(hit.entity);
+    DamageInfo info;
+    info.amount = pc.direct_damage;
+    info.attacker = owner;
+    info.inflictor = ph;
+    info.hit_group = cd.hit_groups ? hit.hit_group : static_cast<u8>(kHitGeneric);
+    info.type = def.damage_type;
+    info.item = pc.item;
+    info.ward_penetration = pc.ward_penetration;
+    info.headshot_mult = cd.headshot_mult;
+    info.point = hit.end;
+    info.direction = dir;
+    info.knockback = cd.knockback;
+    const DamageResult res = w.apply_damage(target, info);
+    if (res.applied) combat_apply_statuses(sw, target, owner, def, cd);
+    if (GameEvent* ev = w.push_event(GameEventType::Impact, target)) {
+        ev->other = owner;
+        ev->position = hit.end;
+        ev->normal = hit.normal;
+        ev->id = cd.impact_fx.id;
+        ev->iparam = info.hit_group;
+        ev->fparam = res.to_health;
+    }
+    log_hit(sw, owner, def, target, info.hit_group, grim::length(hit.end - pc.traj.base), pc.direct_damage, res,
+            " (direct)");
+    ++sw.stats.character_hits;
+}
+
+// One tick of one projectile (entity index `i`): expiry, its aura, the sweep, a ricochet or the impact.
+void run_projectile(SpellWorld& sw, u32 i, ProjectileComponent& pc) {
+    GameWorld& w = *sw.world;
+    const u32 tick = w.tick();
+    const EntityHandle ph = w.entities().handle_of(i);
+    EntityCore& e = w.entities().at(i);
+    const ItemSpellDef* def = pc.item ? sw.spells.item(pc.item - 1u) : nullptr;
+    const u32 cast_index = pc.flags & 1u;
+    if (!def || !def->cast[cast_index].defined) {
+        w.free_entity(ph);
+        return;
+    }
+    const CastDef& cd = def->cast[cast_index];
+    const EntityHandle owner = w.entity(pc.owner) ? pc.owner : kNullEntity;
+    if (tick + 1 >= pc.expire_tick) {
+        if (GameEvent* ev = combat_spell_event(w, kSpellEvFizzle, cast_index != 0, pc.owner, def->item_id)) {
+            ev->other = ph;
+            ev->position = e.origin;
+            ev->iparam = static_cast<i32>(pc.predict_id);
+        }
+        w.free_entity(ph);
+        return;
+    }
+    if (cd.aura.enabled && tick >= pc.user[kProjectileNextAura]) {
+        pc.user[kProjectileNextAura] = tick + grim::max(seconds_to_ticks(cd.aura.interval), 1u);
+        aura_pulse(sw, owner, ph, *def, cd, e.origin);
+    }
+    if (sw.live_dirty) {
+        sw.trace.use_live();
+        sw.live_dirty = false;
+    }
+    Vec3 to;
+    const SpellHit hit =
+        projectile_sweep(sw.trace, pc.traj, tick, e.origin, pc.radius, pc.owner.index(), &to, !cd.pass_through);
+    if (!hit.hit) {
+        e.origin = to;
+        e.velocity = trajectory_velocity(pc.traj, tick + 1);
+        return;
+    }
+    e.origin = hit.end;
+    if (hit.sky) {
+        w.free_entity(ph);
+        return;
+    }
+    if (!hit.character && pc.user[kProjectileBounces] < cd.bounces) {
+        ricochet(sw, pc, e, cd, hit);
+        return;
+    }
+    const Vec3 dir = grim::normalize_or(trajectory_velocity(pc.traj, tick), Vec3(1.0f, 0.0f, 0.0f));
+    if (hit.character) {
+        projectile_direct_hit(sw, pc, owner, ph, *def, cd, hit, dir);
+    } else {
+        damage_brush_entity(sw, owner, *def, cd, hit.model, pc.direct_damage, hit.end, dir);
+        ++sw.stats.world_hits;
+    }
+    // A field where it lands (the Flame Carpet; arsenal-v2 2.7), then the blast.
+    if (cd.thrown.field.enabled) combat_spawn_field(sw, owner, *def, cd, hit.end);
+    combat_explode(sw, owner, ph, *def, cd, hit.end, hit.normal, !hit.character);
+    sw.live_dirty = true;
+    w.free_entity(ph);
+}
+
+}  // namespace
+
+void combat_run_projectiles(SpellWorld& sw) {
+    GameWorld& w = *sw.world;
     sw.live_dirty = true;
     const u32 hw = w.entities().high_water();
     for (u32 i = 0; i < hw; ++i) {
@@ -642,76 +1024,7 @@ void combat_run_projectiles(SpellWorld& sw) {
             continue;
         }
         if (pc->flags & kProjectileSignature) continue;  // sv_archetypes moves its bolts
-        const EntityHandle ph = w.entities().handle_of(i);
-        EntityCore& e = w.entities().at(i);
-        const ItemSpellDef* def = pc->item ? sw.spells.item(pc->item - 1u) : nullptr;
-        const u32 cast_index = pc->flags & 1u;
-        if (!def || !def->cast[cast_index].defined) {
-            w.free_entity(ph);
-            continue;
-        }
-        const CastDef& cd = def->cast[cast_index];
-        if (tick + 1 >= pc->expire_tick) {
-            if (GameEvent* ev = combat_spell_event(w, kSpellEvFizzle, cast_index != 0, pc->owner, def->item_id)) {
-                ev->other = ph;
-                ev->position = e.origin;
-                ev->iparam = static_cast<i32>(pc->predict_id);
-            }
-            w.free_entity(ph);
-            continue;
-        }
-        if (sw.live_dirty) {
-            sw.trace.use_live();
-            sw.live_dirty = false;
-        }
-        Vec3 to;
-        const SpellHit hit = projectile_sweep(sw.trace, pc->traj, tick, e.origin, pc->radius, pc->owner.index(), &to);
-        if (!hit.hit) {
-            e.origin = to;
-            e.velocity = trajectory_velocity(pc->traj, tick + 1);
-            continue;
-        }
-        e.origin = hit.end;
-        if (hit.sky) {
-            w.free_entity(ph);
-            continue;
-        }
-        const EntityHandle owner = w.entity(pc->owner) ? pc->owner : kNullEntity;
-        const Vec3 dir = grim::normalize_or(trajectory_velocity(pc->traj, tick), Vec3(1.0f, 0.0f, 0.0f));
-        if (hit.character) {
-            const EntityHandle target = w.entities().handle_of(hit.entity);
-            DamageInfo info;
-            info.amount = pc->direct_damage;
-            info.attacker = owner;
-            info.inflictor = ph;
-            info.hit_group = cd.hit_groups ? hit.hit_group : static_cast<u8>(kHitGeneric);
-            info.type = def->damage_type;
-            info.item = pc->item;
-            info.ward_penetration = pc->ward_penetration;
-            info.headshot_mult = cd.headshot_mult;
-            info.point = hit.end;
-            info.direction = dir;
-            info.knockback = cd.knockback;
-            const DamageResult res = w.apply_damage(target, info);
-            if (res.applied) combat_apply_statuses(sw, target, owner, *def, cd);
-            if (GameEvent* ev = w.push_event(GameEventType::Impact, target)) {
-                ev->other = owner;
-                ev->position = hit.end;
-                ev->normal = hit.normal;
-                ev->id = cd.impact_fx.id;
-                ev->iparam = info.hit_group;
-                ev->fparam = res.to_health;
-            }
-            log_hit(sw, owner, *def, target, info.hit_group, grim::length(hit.end - pc->traj.base), pc->direct_damage,
-                    res, " (direct)");
-            ++sw.stats.character_hits;
-        } else {
-            damage_brush_entity(sw, owner, *def, cd, hit.model, pc->direct_damage, hit.end, dir);
-            ++sw.stats.world_hits;
-        }
-        combat_explode(sw, owner, ph, *def, cd, hit.end, hit.normal, !hit.character);
-        sw.live_dirty = true;
-        w.free_entity(ph);
+        run_projectile(sw, i, *pc);
     }
 }
 

@@ -13,7 +13,8 @@
 //     degrees, ward_pen = fraction of damage that passes through a ward.
 //   * falloff: damage multiplier applied per falloff_range units travelled.
 //   * spread (degrees) per movement state, see §7.6; first_cast = accuracy
-//     after idle_time seconds standing still.
+//     of a cast made standing or crouching idle_time seconds or more after
+//     the last one, once the drift (or view kick) has settled.
 //   * drift names a "drift" block below (Arcane Drift, §9.9).
 //   * Sounds and sprites reference sounds.gdf / sprites.gdf names; names of
 //     assets that do not exist yet are placeholders for later phases.
@@ -43,8 +44,8 @@ item dagger {
         delivery        melee
         interval        0.4
         range           48
-        damage          25
-        backstab_damage 90
+        damage          12.5
+        backstab_damage 45
         ward_pen        0.85
         cast_sound      { sound "spells/dagger_swing"  audible 600 }
         hit_sound       "spells/bolt_impact"
@@ -54,8 +55,8 @@ item dagger {
         delivery        melee
         interval        1.0
         range           32
-        damage          65
-        backstab_damage 180
+        damage          32.5
+        backstab_damage 90
         ward_pen        0.85
         cast_sound      { sound "spells/dagger_swing"  audible 600 }
         hit_sound       "spells/bolt_impact"
@@ -74,13 +75,13 @@ item arming_sword {
     spellbook_pages 0
     move_speed      240
     droppable       false
-    viewmodel       "models/viewmodels/v_sword"
+    viewmodel       "models/viewmodels/v_arming_sword"
 
     primary_cast {
         delivery        melee
         interval        0.55
         range           64
-        damage          40
+        damage          20
         backstab_mult   2.0
         ward_pen        0.85
     }
@@ -91,7 +92,7 @@ item arming_sword {
         windup          0.45
         telegraph       true
         range           64
-        damage          100
+        damage          50
         backstab_mult   2.0
         ward_pen        0.85
     }
@@ -110,13 +111,13 @@ item hex_wand {
     kill_reward     300
     spellbook_pages 0
     move_speed      240
-    viewmodel       "models/viewmodels/v_wand"
+    viewmodel       "models/viewmodels/v_hex_wand"
 
-    resource { type charges   charges 20   reserve 120   recharge_time 2.2 }
+    resource { type charges   charges 10   reserve 60   recharge_time 2.2 }
 
     primary_cast {
         delivery        hitscan
-        interval        0.15
+        interval        0.375
         automatic       false
         range           8192
         damage          28
@@ -126,28 +127,11 @@ item hex_wand {
         ward_pen        0.47
         penetration     1
         spread          { stand 0.45  crouch 0.35  walk 1.40  run 3.50  air 10.0 }
-        first_cast      { idle_time 0.4  spread 0.20 }
+        first_cast      { idle_time 0.2  spread 0.20 }
         on_hit          [ decal scorch  fx bolt_impact ]
         cast_fx         hex_cast
         cast_sound      { sound "spells/hex_cast"  audible 2000  far_layer "spells/hex_cast_far" }
         dlight          { color 0.55 0.85 0.35  radius 120  time 0.05 }
-        tracer          { beam hex_bolt  segments 6  noise 2 }
-    }
-    // Three-bolt burst: each bolt spends a charge.
-    alt_cast {
-        delivery        hitscan
-        burst           3
-        burst_interval  0.06
-        interval        0.5
-        range           8192
-        damage          28
-        falloff         0.85
-        falloff_range   500
-        headshot_mult   4.0
-        ward_pen        0.47
-        penetration     1
-        spread          { stand 1.20  crouch 1.00  walk 2.00  run 4.50  air 12.0 }
-        cast_sound      { sound "spells/hex_cast"  audible 2000  far_layer "spells/hex_cast_far" }
         tracer          { beam hex_bolt  segments 6  noise 2 }
     }
 }
@@ -162,23 +146,23 @@ item warden_wand {
     kill_reward     300
     spellbook_pages 0
     move_speed      240
-    viewmodel       "models/viewmodels/v_wand"
+    viewmodel       "models/viewmodels/v_warden_wand"
 
-    resource { type charges   charges 12   reserve 24   recharge_time 2.2 }
+    resource { type charges   charges 6   reserve 12   recharge_time 2.2 }
 
     primary_cast {
         delivery        hitscan
-        interval        0.17
+        interval        0.43
         automatic       false
         range           8192
-        damage          35
+        damage          36
         falloff         0.88
         falloff_range   500
         headshot_mult   4.0
         ward_pen        0.50
         penetration     1
         spread          { stand 0.35  crouch 0.25  walk 1.20  run 3.20  air 10.0 }
-        first_cast      { idle_time 0.4  spread 0.0 }
+        first_cast      { idle_time 0.2  spread 0.0 }
         on_hit          [ decal scorch  fx bolt_impact ]
         cast_fx         arcane_cast
         cast_sound      { sound "spells/warden_cast"  audible 1800  far_layer "spells/warden_cast_far" }
@@ -187,36 +171,42 @@ item warden_wand {
     }
 }
 
-item arcane_darts {
-    display_name    "Arcane Darts"
+// Prism Bolt: a fast bolt that ricochets off the world twice, weaker after each bounce
+// (arsenal-v2 3.1). The Arcane Darts' viewmodel until it has its own.
+item prism_wand {
+    display_name    "Prism Wand"
     slot            secondary
     school          arcane
     side            both
-    cost            300
+    cost            400
     kill_reward     300
     spellbook_pages 1
     move_speed      240
-    viewmodel       "models/viewmodels/v_wand"
+    viewmodel       "models/viewmodels/v_prism_wand"
 
     resource { type charges   charges 6   reserve 24   recharge_time 2.4 }
 
-    // One cast = a 3-dart burst (one charge).
     primary_cast {
         delivery        projectile
-        burst           3
-        burst_interval  0.05
         interval        0.5
-        speed           6000
+        automatic       false
+        speed           3600
         gravity         0.0
-        radius          2
-        lifetime        2.0
-        damage          20
-        headshot_mult   3.0
+        radius          3
+        lifetime        2.5
+        damage          34
+        headshot_mult   2.5
         ward_pen        0.60
-        spread          { stand 0.60  crouch 0.50  walk 1.50  run 4.00  air 10.0 }
-        on_hit          [ fx bolt_impact ]
-        cast_sound      { sound "spells/darts_cast"  audible 2000 }
-        projectile_fx   { sprite spark  scale 0.4  trail pixel }
+        bounces         2
+        bounce_mult     0.8
+        spread          { stand 0.45  crouch 0.35  walk 1.40  run 3.50  air 10.0 }
+        first_cast      { idle_time 0.2  spread 0.20 }
+        cast_fx         arcane_cast
+        cast_sound      { sound "spells/prism_cast"  audible 2000 }
+        impact_sound    "spells/prism_bounce"
+        impact_fx       prism_impact
+        projectile_fx   { sprite spark  scale 0.5  effect prism_bolt  trail pixel }
+        dlight          { color 0.70 0.55 1.0  radius 90  time 0.04 }
     }
 }
 
@@ -230,7 +220,7 @@ item hand_crossbow {
     kill_reward     300
     spellbook_pages 1
     move_speed      240
-    viewmodel       "models/viewmodels/v_crossbow"
+    viewmodel       "models/viewmodels/v_hand_crossbow"
 
     resource { type charges   charges 1   reserve 12   recharge_time 1.6 }
 
@@ -241,7 +231,7 @@ item hand_crossbow {
         gravity         0.12
         radius          1
         lifetime        3.0
-        damage          70
+        damage          35
         headshot_mult   3.0
         ward_pen        0.75
         spread          { stand 0.10  crouch 0.05  walk 1.00  run 3.50  air 9.0 }
@@ -259,13 +249,13 @@ item thunder_rod {
     kill_reward     300
     spellbook_pages 1
     move_speed      230
-    viewmodel       "models/viewmodels/v_wand"
+    viewmodel       "models/viewmodels/v_thunder_rod"
 
-    resource { type charges   charges 7   reserve 35   recharge_time 2.2 }
+    resource { type charges   charges 4   reserve 20   recharge_time 2.2 }
 
     primary_cast {
         delivery        hitscan
-        interval        0.25
+        interval        0.6
         automatic       false
         range           8192
         damage          63
@@ -276,9 +266,10 @@ item thunder_rod {
         penetration     2
         view_kick       2.4
         spread          { stand 0.40  crouch 0.30  walk 1.60  run 4.00  air 11.0 }
-        first_cast      { idle_time 0.5  spread 0.15 }
+        first_cast      { idle_time 0.2  spread 0.0 }
+        chain           { count 1  radius 220  damage_mult 0.5 }
         on_hit          [ status shock 0.10  decal scorch  fx bolt_impact ]
-        on_water        [ electrify radius 96 damage 15 ]
+        on_water        [ electrify radius 96 damage 7.5 ]
         cast_sound      { sound "spells/storm_cast"  audible 2600  far_layer "spells/storm_cast_far" }
         dlight          { color 0.55 0.65 1.0  radius 200  time 0.07 }
         cast_fx         storm_cast
@@ -301,62 +292,102 @@ item frostshard_staff {
     kill_reward     600
     spellbook_pages 2
     move_speed      240
-    viewmodel       "models/viewmodels/v_staff"
+    viewmodel       "models/viewmodels/v_frostshard_staff"
 
-    resource { type charges   charges 30   reserve 120   recharge_time 2.6 }
+    resource { type charges   charges 10   reserve 40   recharge_time 2.6 }
 
+    // Ice Shards: shards in a row deepen the Chill to Rime (arsenal-v2 2.12).
     primary_cast {
         delivery        projectile
-        interval        0.075
-        automatic       true
+        interval        0.3
+        automatic       false
         speed           5000
         gravity         0.0
         radius          2
         lifetime        2.0
-        damage          26
+        damage          36
         headshot_mult   3.0
         ward_pen        0.60
         spread          { stand 0.70  crouch 0.55  walk 1.40  run 3.20  air 9.0 }
-        first_cast      { idle_time 0.3  spread 0.40 }
+        first_cast      { idle_time 0.2  spread 0.40 }
         drift           "drift/frost_v1"
-        on_hit          [ status chill 0.5  fx frost_impact ]
+        on_hit          [ status chill 1.5  fx frost_impact ]
         cast_sound      { sound "spells/frost_cast"  audible 2200  far_layer "spells/frost_cast_far" }
         cast_fx         frost_cast
         projectile_fx   { sprite frost_patch  scale 0.25 }
         dlight          { color 0.6 0.9 1.0  radius 90  time 0.04 }
     }
+    // Ice Wall (arsenal-v2 2.10): a wall of ice under the crosshair; fire melts it twice as fast,
+    // and it cannot be stood on.
+    alt_cast {
+        delivery        barrier
+        interval        1.0
+        automatic       false
+        charges_used    5
+        barrier         { width 192  height 112  thickness 16  health 250  duration 6  rise_time 0.5  range 600  weak_to fire 2.0  model "models/props/ice_wall" }
+        cast_sound      { sound "spells/icewall_rise"  audible 1800 }
+        impact_sound    "spells/icewall_break"
+        impact_fx       wall_rise_dust
+        cast_fx         frost_cast
+    }
 }
 
+// Hellfire Stream: a held flame jet that burns everyone in its cone (arsenal-v2 2.1, 2.2);
+// Flame Carpet: a lobbed flask of fire that leaves a burning field.
 item hellfire_censer {
     display_name    "Hellfire Censer"
     slot            primary
     role            close_range
     school          fire
     side            covenant
-    cost            1100
+    cost            1300
     kill_reward     900
     spellbook_pages 2
     move_speed      230
-    viewmodel       "models/viewmodels/v_censer"
+    viewmodel       "models/viewmodels/v_hellfire_censer"
 
-    // Charges refill one at a time and the refill can be interrupted to cast.
-    resource { type per_charge   charges 7   reserve 28   recharge_time 0.5   recharge_start 0.4 }
+    // Fuel: 1 per tick, 20 per second back 1 s after the last cast.
+    resource { type per_charge   charges 80   reserve 160   recharge_time 0.05   recharge_start 1.0 }
 
     primary_cast {
-        delivery        cone
-        interval        0.85
-        pellets         8
+        delivery        stream
+        channel         true
+        interval        0.0625
+        range           420
         cone_angle      9.0
-        range           500
-        damage          14
-        falloff         0.5
-        falloff_range   500
-        headshot_mult   1.5
+        damage          6
+        falloff         0.6
         ward_pen        0.50
-        on_hit          [ status burn 3.0 ]
-        cast_sound      { sound "spells/censer_cast"  audible 2400  far_layer "spells/censer_cast_far" }
-        cast_fx         censer_flames
+        charges_used    1
+        on_hit          [ status burn 2.0 ]
+        breaks          [ wood ]
+        cast_sound      { sound "spells/stream_start"  audible 2400  far_layer "spells/censer_cast_far" }
+        loop_sound      "spells/stream_loop"
+        cast_fx         fire_cast
+        channel_fx      censer_stream
         dlight          { color 1.0 0.5 0.15  radius 240  time 0.15 }
+    }
+    alt_cast {
+        delivery        projectile
+        interval        1.2
+        automatic       false
+        charges_used    24
+        speed           900
+        gravity         0.8
+        radius          6
+        lifetime        5.0
+        damage          0
+        ward_pen        0.50
+        field           { radius 110  duration 4.5  dps 28  tag fire  fx fire_pool }
+        on_touch        [ status burn 2.0 ]
+        breaks          [ wood ]
+        cast_fx         fire_cast
+        cast_sound      { sound "spells/carpet_cast"  audible 2000  far_layer "spells/fireball_cast_far" }
+        loop_sound      "spells/fireball_loop"
+        impact_sound    "spells/flask_shatter"
+        projectile_fx   { sprite fireball  scale 0.5  trail ember }
+        impact_fx       flask_shatter
+        dlight          { color 1.0 0.5 0.15  radius 200  time 0.0 }
     }
 }
 
@@ -366,33 +397,44 @@ item gale_staff {
     role            close_range
     school          wind
     side            wardens
-    cost            1200
+    cost            1300
     kill_reward     900
     spellbook_pages 2
     move_speed      230
-    viewmodel       "models/viewmodels/v_staff"
+    viewmodel       "models/viewmodels/v_gale_staff"
 
     resource { type per_charge   charges 6   reserve 24   recharge_time 0.55   recharge_start 0.4 }
 
     primary_cast {
         delivery        cone
-        interval        0.9
+        interval        0.75
         pellets         9
         cone_angle      10.0
         range           450
-        damage          13
+        damage          6.5
         falloff         0.5
         falloff_range   450
         headshot_mult   1.5
         ward_pen        0.50
-        knockback       260
+        knockback       320
         parts_fog       3.0
         cast_sound      { sound "spells/gale_cast"  audible 2400  far_layer "spells/gale_cast_far" }
         cast_fx         gale_blast
     }
+    // Wind Leap (arsenal-v2 2.11): a gust that throws the caster away from where it aims (at the
+    // floor to rise, behind to dash); no damage, fall damage as usual.
+    alt_cast {
+        delivery        leap
+        interval        1.2
+        automatic       false
+        charges_used    2
+        self_impulse    500
+        cast_sound      { sound "spells/leap"  audible 1400 }
+        cast_fx         gale_blast
+    }
 }
 
-// Scout sniper: draw to charge (§9.7).
+// Scout sniper: a flat shot every 1.2 s (no draw since the playtest of 2026-12-17, D-35).
 item hunters_longbow {
     display_name    "Hunter's Longbow"
     slot            primary
@@ -403,21 +445,19 @@ item hunters_longbow {
     kill_reward     300
     spellbook_pages 3
     move_speed      230
-    viewmodel       "models/viewmodels/v_bow"
+    viewmodel       "models/viewmodels/v_hunters_longbow"
 
-    resource { type charges   charges 1   reserve 20   recharge_time 0.6 }
+    resource { type charges   charges 5   reserve 15   recharge_time 2.4 }
 
     primary_cast {
         delivery        projectile
-        draw_time       0.55
-        min_draw        0.3
+        interval        1.2
+        automatic       false
         speed           5500
-        speed_min_draw  2500
         gravity         0.35
         radius          1
         lifetime        4.0
         damage          88
-        damage_min_draw 45
         headshot_mult   4.0
         ward_pen        0.85
         spread          { stand 0.05  crouch 0.03  walk 1.20  run 4.00  air 10.0 }
@@ -431,7 +471,7 @@ item hunters_longbow {
 }
 
 // Heavy / splash. Self-knockback enables fireball jumping (§7.7): point blank
-// self damage = 55 x 0.45, about 25 HP.
+// self damage = 27.5 x 0.45, about 12 HP.
 item fireball_staff {
     display_name    "Fireball Staff"
     slot            primary
@@ -442,23 +482,23 @@ item fireball_staff {
     kill_reward     300
     spellbook_pages 3
     move_speed      215
-    viewmodel       "models/viewmodels/v_staff"
+    viewmodel       "models/viewmodels/v_fireball_staff"
 
     resource { type charges   charges 4   reserve 12   recharge_time 2.8 }
 
     primary_cast {
         delivery        projectile
-        interval        1.0
+        interval        0.75
         automatic       false
         charges_used    1
         speed           1650
         gravity         0.0
         radius          8
         lifetime        6.0
-        direct_damage   65
+        direct_damage   32.5
         ward_pen        0.70
         on_hit          [ status burn 3.0 ]
-        splash          { radius 160  damage 55  falloff linear  self_damage_scale 0.45  knockback 300  self_knockback 400 }
+        splash          { radius 160  damage 27.5  falloff linear  self_damage_scale 0.45  knockback 300  self_knockback 400 }
         breaks          [ wood ]
         cast_fx         fire_cast
         cast_sound      { sound "spells/fireball_cast"  audible 2400  far_layer "spells/fireball_cast_far" }
@@ -469,28 +509,29 @@ item fireball_staff {
         decal           scorch
         dlight          { color 1.0 0.55 0.2  radius 220  time 0.0 }
     }
-    // Greater Fireball: hold 1.2 s; telegraphed glow (§9.14); 2 charges.
+    // Cinder Bomb: a lobbed fireball for targets behind low cover (arsenal-v2 3.2).
     alt_cast {
         delivery        projectile
-        charge_time     1.2
-        telegraph       true
-        charges_used    2
-        speed           1100
-        gravity         0.0
-        radius          12
+        interval        0.9
+        automatic       false
+        charges_used    1
+        speed           1000
+        gravity         0.7
+        radius          6
         lifetime        6.0
-        direct_damage   65
+        direct_damage   25
         ward_pen        0.70
-        on_hit          [ status burn 3.0 ]
-        splash          { radius 220  damage 70  falloff linear  self_damage_scale 0.45  knockback 380  self_knockback 460 }
+        on_hit          [ status burn 2.0 ]
+        splash          { radius 140  damage 30  falloff linear  self_damage_scale 0.45  knockback 240  self_knockback 300 }
         breaks          [ wood ]
-        cast_sound      { sound "spells/fireball_cast"  audible 3000  far_layer "spells/fireball_cast_far" }
+        cast_fx         fire_cast
+        cast_sound      { sound "spells/cinder_cast"  audible 2400  far_layer "spells/fireball_cast_far" }
         loop_sound      "spells/fireball_loop"
         impact_sound    "spells/fireball_explode"
-        projectile_fx   { sprite fireball  scale 1.6  trail ember }
+        projectile_fx   { sprite fireball  scale 0.6  trail ember }
         impact_fx       explosion_fire
         decal           scorch
-        dlight          { color 1.0 0.5 0.15  radius 300  time 0.0 }
+        dlight          { color 1.0 0.55 0.2  radius 160  time 0.0 }
     }
 }
 
@@ -505,30 +546,57 @@ item stormcaller_staff {
     kill_reward     300
     spellbook_pages 4
     move_speed      221
-    viewmodel       "models/viewmodels/v_staff"
+    viewmodel       "models/viewmodels/v_stormcaller_staff"
 
-    resource { type charges   charges 30   reserve 90   recharge_time 2.5 }
+    resource { type charges   charges 10   reserve 30   recharge_time 2.5 }
 
     primary_cast {
         delivery        hitscan
-        interval        0.100
-        automatic       true
+        interval        0.5
+        automatic       false
         range           8192
-        damage          36
+        damage          56
         falloff         0.98
         falloff_range   500
         headshot_mult   4.0
         ward_pen        0.775
         penetration     2
         spread          { stand 0.30  crouch 0.20  walk 1.10  run 6.0  air 14.0 }
-        first_cast      { idle_time 0.4  spread 0.0 }
+        first_cast      { idle_time 0.2  spread 0.0 }
         drift           "drift/storm_arc_v1"
+        chain           { count 1  radius 200  damage_mult 0.4 }
         on_hit          [ status shock 0.10  decal scorch  fx bolt_impact ]
-        on_water        [ electrify radius 96 damage 15 ]
+        on_water        [ electrify radius 96 damage 7.5 ]
         cast_fx         storm_cast
         cast_sound      { sound "spells/storm_cast"  audible 2600  far_layer "spells/storm_cast_far" }
         dlight          { color 0.55 0.65 1.0  radius 180  time 0.06 }
         tracer          { beam storm_bolt  segments 12  noise 6 }
+    }
+    // Ball Lightning: a slow orb that passes through people and arcs to every enemy near it,
+    // bursting at a wall (arsenal-v2 2.5).
+    alt_cast {
+        delivery        projectile
+        interval        1.5
+        automatic       false
+        charges_used    3
+        speed           650
+        gravity         0.0
+        radius          10
+        lifetime        3.5
+        damage          0
+        ward_pen        0.70
+        pass_through    true
+        aura            { radius 150  damage 8  interval 0.25 }
+        splash          { radius 120  damage 20  falloff linear }
+        cast_fx         storm_cast
+        cast_sound      { sound "spells/ball_cast"  audible 2600  far_layer "spells/storm_cast_far" }
+        loop_sound      "spells/ball_loop"
+        hit_sound       "spells/ball_zap"
+        impact_sound    "spells/thunder_blast"
+        projectile_fx   { sprite glow_soft  scale 1.0  effect ball_lightning }
+        impact_fx       bolt_impact
+        dlight          { color 0.55 0.65 1.0  radius 220  time 0.0 }
+        tracer          { beam storm_bolt  segments 8  noise 6 }
     }
 }
 
@@ -539,27 +607,27 @@ item arcane_lancet {
     role            rifle
     school          arcane
     side            wardens
-    cost            3000
+    cost            2900
     kill_reward     300
     spellbook_pages 4
     move_speed      225
-    viewmodel       "models/viewmodels/v_staff"
+    viewmodel       "models/viewmodels/v_arcane_lancet"
 
-    resource { type charges   charges 25   reserve 75   recharge_time 2.4 }
+    resource { type charges   charges 8   reserve 24   recharge_time 2.4 }
 
     primary_cast {
         delivery        hitscan
-        interval        0.090
-        automatic       true
+        interval        0.46
+        automatic       false
         range           8192
-        damage          33
+        damage          54
         falloff         0.98
         falloff_range   500
         headshot_mult   4.0
         ward_pen        0.70
         penetration     2
         spread          { stand 0.28  crouch 0.18  walk 1.00  run 5.5  air 13.0 }
-        first_cast      { idle_time 0.4  spread 0.0 }
+        first_cast      { idle_time 0.2  spread 0.0 }
         drift           "drift/lancet_v1"
         on_hit          [ decal scorch  fx bolt_impact ]
         cast_fx         arcane_cast
@@ -567,36 +635,64 @@ item arcane_lancet {
         dlight          { color 0.70 0.55 1.0  radius 160  time 0.05 }
         tracer          { beam arcane_bolt  segments 8  noise 2 }
     }
+    // Arcane Orb: a heavy orb that ricochets three times, weaker after each bounce (arsenal-v2 2.6).
+    alt_cast {
+        delivery        projectile
+        interval        0.9
+        automatic       false
+        charges_used    2
+        speed           2200
+        gravity         0.0
+        radius          4
+        lifetime        3.0
+        damage          60
+        ward_pen        0.70
+        bounces         3
+        bounce_mult     0.85
+        spread          { stand 0.28  crouch 0.18  walk 1.00  run 5.5  air 13.0 }
+        first_cast      { idle_time 0.2  spread 0.0 }
+        cast_fx         arcane_cast
+        cast_sound      { sound "spells/orb_cast"  audible 2000  far_layer "spells/lancet_cast_far" }
+        impact_sound    "spells/bolt_impact"
+        impact_fx       void_impact
+        projectile_fx   { sprite glow_soft  scale 0.6  effect arcane_orb }
+        dlight          { color 0.70 0.55 1.0  radius 160  time 0.0 }
+    }
 }
 
-// Heavy beam with Halo-style overheat (§9.7).
+// Arc Lightning: a held beam that arcs on to a second enemy (arsenal-v2 2.1, 2.3, 2.4).
 item chain_lightning_tome {
     display_name    "Chain Lightning Tome"
     slot            primary
     role            heavy_beam
     school          storm
     side            both
-    cost            3500
+    cost            2400
     kill_reward     300
     spellbook_pages 4
-    move_speed      200
-    viewmodel       "models/viewmodels/v_tome"
+    move_speed      210
+    viewmodel       "models/viewmodels/v_chain_lightning_tome"
 
-    resource { type heat   overheat_time 4.0   lockout 2.5   cool_rate 1.6 }
+    // Fuel: 1 per tick, 25 per second back 0.8 s after the last cast.
+    resource { type per_charge   charges 64   reserve 128   recharge_time 0.04   recharge_start 0.8 }
 
     primary_cast {
         delivery        beam
-        tick_rate       20
-        range           1400
-        damage          9
+        channel         true
+        interval        0.0625
+        range           900
+        damage          5.5
         headshot_mult   1.5
         ward_pen        0.80
+        charges_used    1
+        spread          { stand 0.30  crouch 0.20  walk 1.10  run 5.0  air 12.0 }
+        first_cast      { idle_time 0.2  spread 0.0 }
         chain           { count 1  radius 220  damage_mult 0.5 }
-        on_hit          [ status shock 0.05 ]
-        on_water        [ electrify radius 96 damage 15 ]
-        loop_sound      "spells/chain_loop"
-        cast_sound      { sound "spells/storm_cast"  audible 3000  far_layer "spells/storm_cast_far" }
-        beam_fx         { sprite beam_lightning  segments 16  noise 10 }
+        cast_sound      { sound "spells/arc_start"  audible 3000  far_layer "spells/storm_cast_far" }
+        loop_sound      "spells/arc_loop"
+        cast_fx         storm_cast
+        channel_fx      arc_beam
+        tracer          { beam storm_bolt  segments 8  noise 6 }
         dlight          { color 0.55 0.65 1.0  radius 260  time 0.0 }
     }
 }
@@ -613,7 +709,7 @@ item void_lance {
     spellbook_pages 5
     move_speed      200
     move_speed_zoomed 150
-    viewmodel       "models/viewmodels/v_lance"
+    viewmodel       "models/viewmodels/v_void_lance"
 
     resource { type charges   charges 5   reserve 30   recharge_time 3.6 }
 
@@ -777,8 +873,13 @@ item rime_rune {
         throw_speed     750
         fuse            impact
         stick           true
-        field           { radius 180  duration 6  slow 0.45  no_jump true  loud_footsteps true  tag frost }
+        field           { radius 180  duration 6  slow true  no_jump true  tag frost  fx rime_field }
         extinguishes    [ fire ]
+        projectile_fx   { sprite glow_soft  scale 0.3  effect glyph_thrown }
+        impact_fx       rime_burst
+        impact_sound    "spells/rime_burst"
+        loop_sound      "spells/rime_loop"
+        cast_sound      { sound "spells/rune_throw"  audible 800 }
     }
 }
 
@@ -917,6 +1018,98 @@ item rift_seed {
     cost            0
     move_speed      250
     droppable       true
+}
+
+// ===========================================================================
+// Utilities of arsenal v2 (arsenal-v2.md 3.3), after the other items so that
+// the MVP items keep their ids
+// ===========================================================================
+
+// A rune that blooms into a holy circle where it comes to rest: the thrower's team inside heals and
+// stops burning (arsenal-v2 2.8).
+item sanctuary_rune {
+    display_name    "Sanctuary Rune"
+    slot            utility
+    school          arcane
+    side            both
+    cost            350
+    max_carry       1
+    kill_reward     300
+    spellbook_pages 1
+    move_speed      245
+
+    primary_cast {
+        delivery        thrown
+        throw           { long 1.0  medium 0.65  short 0.4 }
+        throw_speed     700
+        gravity         0.55
+        fuse            rest
+        bounce          0.35
+        field           { radius 150  duration 8  heal 10  tag holy  fx sanctuary_field }
+        projectile_fx   { sprite glow_soft  scale 0.3  effect rune_thrown }
+        impact_fx       sanctuary_bloom
+        impact_sound    "spells/sanctuary_bloom"
+        loop_sound      "spells/sanctuary_loop"
+        hit_sound       "player/heal_tick"
+        cast_sound      { sound "spells/rune_throw"  audible 800 }
+    }
+}
+
+// A glyph that sticks where it lands, arms, and bursts when an enemy comes near: Rime and Grounded
+// for those it catches (arsenal-v2 2.9).
+item snare_glyph {
+    display_name    "Snare Glyph"
+    slot            utility
+    school          frost
+    side            both
+    cost            300
+    max_carry       1
+    kill_reward     300
+    spellbook_pages 1
+    move_speed      245
+
+    primary_cast {
+        delivery        thrown
+        throw           { long 1.0  medium 0.65  short 0.4 }
+        throw_speed     700
+        gravity         0.55
+        stick           true
+        fuse            proximity
+        arm_time        1.5
+        trigger_radius  96
+        lifetime        75
+        explosion       { radius 150  damage 35  falloff linear  ward_pen 0.6  self_damage_scale 1.0 }
+        on_blast        [ status rime 2.5  status grounded 2.5 ]
+        projectile_fx   { sprite glow_soft  scale 0.3  effect glyph_thrown  rest glyph_armed }
+        impact_fx       glyph_blast
+        impact_sound    "spells/glyph_trigger"
+        hit_sound       "spells/glyph_arm"
+        cast_sound      { sound "spells/rune_throw"  audible 800 }
+    }
+}
+
+// A low wall of stone raised under the crosshair: cover to crouch behind, a step to stand on
+// (arsenal-v2 2.10). Used up when it rises.
+item stone_bulwark {
+    display_name    "Stone Bulwark"
+    slot            utility
+    school          martial
+    side            both
+    cost            300
+    max_carry       1
+    kill_reward     300
+    spellbook_pages 1
+    move_speed      245
+
+    primary_cast {
+        delivery        barrier
+        interval        0.5
+        automatic       false
+        barrier         { width 192  height 40  thickness 24  health 500  duration 25  rise_time 0.4  range 500  walkable true  model "models/props/bulwark" }
+        cast_sound      { sound "spells/bulwark_rise"  audible 1800 }
+        impact_sound    "spells/bulwark_break"
+        impact_fx       wall_rise_dust
+    }
 }
 
 // ===========================================================================

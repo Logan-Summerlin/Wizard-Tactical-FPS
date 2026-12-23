@@ -4,7 +4,8 @@ Each item of `content/defs/items.gdf` that is held in the hand has its own
 first-person model, `models/viewmodels/v_<item>`: the object, a texture atlas
 and animation clips of its own. One Python module here generates all three.
 `kit.py` holds what the modules share (read its header first: the view-space
-axes and the rig); `__init__.py` lists the modules.
+axes and the rig); `glove.py` holds the gloved arms, which are the same in
+every model; `__init__.py` lists the modules.
 
 ## Look at it while you work
 
@@ -27,10 +28,10 @@ prints the clip checks that fail. One run takes about two seconds.
 | `SHOWS` | one line for the `.gqc` header: what the player sees |
 | `CAST_INTERVAL`, `ALT_INTERVAL` | seconds between casts, from `items.gdf`; `ALT_INTERVAL` only for an item with an alt cast that is not a zoom |
 | `RECHARGE_SECONDS` | the recharge time the `recharge` clip is authored at; `None` for an item without charges |
-| `LEFT_HAND` | `True` adds a left forearm and an open hand (`arm_l`, `hand_l`) |
+| `LEFT_HAND` | `True` adds a left forearm and an open gloved hand (`arm_l`, `hand_l`) |
 | `JOINTS` | extra joints `(name, parent, (x, y, z))` after the rig's, bind positions in view space |
-| `RECTS` | extra atlas rects `name: (x, y, w, h)` inside `kit.FREE_AREAS` |
-| `PALETTE` | overrides of `modeltex.VSTAFF_PALETTE` (sleeve, glove, wood, metal, crystal ...) |
+| `RECTS` | extra atlas rects `name: (x, y, w, h)` inside `kit.FREE_AREAS` (parts of the top left 256 x 256 of the 512 x 512 atlas; the gloves fill the rest) |
+| `PALETTE` | overrides of `modeltex.VSTAFF_PALETTE` (the gloves, below; wood, metal, crystal ...) |
 | `build(mb, rig)` | adds the object's geometry to the `MeshBuilder`; returns the focus tip's offset from the grip |
 | `paint(atlas, rng)` | optional: paints the module's `RECTS` or repaints a shared rect |
 | `ANIMS` | `[(clip name, seconds, loops, function)]` |
@@ -40,6 +41,30 @@ Geometry is in inches in view space. Skin every vertex to a joint: the object
 to `staff` (it then follows the hand), a moving part to one of the module's
 own `JOINTS`. The right hand is closed around the grip axis at `rig.G` and
 fits a shaft of 0.6 in radius; keep that part of the object.
+
+## The gloves
+
+Nobody shows bare hands: hands are hard to model, gloves are not. Every
+viewmodel wears the gloves of `glove.py`: a fist closed round the grip axis
+(right), an open hand (left), both with fingers of one size from knuckle to
+tip, a plate with a gem on the back, and a flared gauntlet with a wrist strap
+over the end of the sleeve. The gauntlet is rigid to the forearm joint and
+the hand starts with a ball round the wrist joint inside it, so no gap opens
+when a clip bends the wrist. The shape is shared and must
+not be copied into a module; an item sets the colours in its `PALETTE`:
+
+| Key | Colours |
+|---|---|
+| `sleeve` | the cloth between the gauntlet and the edge of the screen |
+| `glove`, `glove_dark` | the leather; its dark parts (palm, creases, finger tips, strap) |
+| `glove_trim` | the rim of the gauntlet and the inlay round the plate |
+| `glove_metal`, `glove_gem` | the plate and the buckle; the gem, which glows |
+| `stitch` | the seams |
+
+Keep the leather clearly away from any skin tone: the validator rejects a
+glove region that reads as bare skin (`validate.check_gloves`). A part of the
+object that passes through the fist (a spine, a strap) must stay within 0.6 in
+of the grip axis, or it comes out between the fingers.
 
 ## Clips
 

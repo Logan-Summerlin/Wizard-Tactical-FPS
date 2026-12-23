@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -41,7 +42,7 @@ LOG = """\
 
 def args(**kv) -> argparse.Namespace:
     base = dict(build="build", base="base", map="ashford_gb", max_minutes=1.0, rounds=24, difficulty="normal",
-                check_balance=True, archetypes=1)
+                check_balance=True, archetypes=1, game="")
     base.update(kv)
     return argparse.Namespace(**base)
 
@@ -59,7 +60,8 @@ class ParseTest(unittest.TestCase):
         checks = [f.split("]")[0] + "]" for f in m.findings]
         self.assertEqual(checks, ["[stuck]", "[still]", "[economy]"])
         self.assertIn("Ash", m.findings[0])
-        self.assertEqual(m.throws["normal"], {"fog": 1, "sunburst": 0, "fire": 0, "thunder": 1, "grave_bell": 1})
+        self.assertEqual(m.throws["normal"], {"fog": 1, "sunburst": 0, "fire": 0, "thunder": 1, "grave_bell": 1,
+                                              "rime": 0, "sanctuary": 0, "snare": 0})
         self.assertEqual(m.signatures["normal"], {"barrier": 1, "hex_mark": 2})
         self.assertEqual(m.throws["easy"]["fog"], 1)
 
@@ -76,7 +78,71 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(m.findings, [])
 
 
+SITE_LOG = """\
+[ 1.0] I: bots: round 1: covenant pistol, stack A (route 0), rush; wardens pistol
+[ 1.1] I: bots: Ash (normal) buys snare_glyph
+[ 1.2] I: bots: Briar (normal) buys stormcaller_staff
+[ 1.3] I: bots: Briar (normal) uses stormcaller_staff
+[ 1.4] I: bots: Briar (normal) uses frostshard_staff alt
+[ 1.5] I: bots: Cinder (normal) throws snare
+[ 2.0] I: [tick 1 0:01.00 r1] sunder: round 1 to the wardens (elimination): Covenant 0 - Wardens 1
+[ 3.0] I: bots: round 2: covenant eco, split A (routes 0 and 1), default; wardens eco
+[ 3.5] I: [tick 2 0:02.00 r2] sunder: the Rift Seed is planted at Nexus B
+[ 4.0] I: [tick 3 0:03.00 r2] sunder: round 2 to the wardens (seal): Covenant 0 - Wardens 2
+[ 5.0] I: bots: round 3: covenant full, lurk B (route 1, the second group at A route 0), late; wardens full
+[ 5.5] I: [tick 4 0:04.00 r3] sunder: the Rift Seed is planted at Nexus B
+[ 6.0] I: [tick 5 0:05.00 r3] sunder: round 3 to the covenant (eruption): Covenant 1 - Wardens 2
+"""
+
+
+class SiteAndItemTest(unittest.TestCase):
+    def test_sites_plants_seals(self) -> None:
+        m = Match(0, 1, "normal", "frostmere_harbor")
+        bot_matches.parse(m, SITE_LOG)
+        self.assertEqual(m.sites["A"], {"rounds": 1, "covenant": 0, "plants": 0, "seals": 0})
+        self.assertEqual(m.sites["B"], {"rounds": 2, "covenant": 1, "plants": 2, "seals": 1})
+        self.assertEqual(m.throws["normal"]["snare"], 1)
+
+    def test_buys_and_uses(self) -> None:
+        m = Match(0, 1, "normal")
+        bot_matches.parse(m, SITE_LOG)
+        self.assertEqual(m.buys, {"snare_glyph": 1, "stormcaller_staff": 1})
+        self.assertEqual(m.uses, {"stormcaller_staff": 1, "frostshard_staff alt": 1})
+
+    def test_balance_per_map(self) -> None:
+        a = Match(0, 1, "normal", "m1")
+        a.side_wins = {"covenant": 7, "wardens": 3}
+        b = Match(1, 2, "normal", "m2")
+        b.side_wins = {"covenant": 5, "wardens": 5}
+        for m in (a, b):
+            m.throws["normal"] = {u: 1 for u in bot_matches.UTILITIES}
+            m.signatures["normal"] = {s: 1 for s in bot_matches.SIGNATURES}
+        result, findings = bot_matches.balance(args(), [a, b])
+        self.assertEqual(result["maps"]["m1"]["covenant_percent"], 70.0)
+        self.assertEqual(result["maps"]["m2"]["covenant_percent"], 50.0)
+        self.assertEqual(len(findings), 1)
+        self.assertIn("m1", findings[0])
+
+    def test_shipped_maps_from_maps_gdf(self) -> None:
+        maps = bot_matches.shipped_maps()
+        self.assertIn("ashford_keep", maps)
+        self.assertGreaterEqual(len(maps), 5)
+        cmd = bot_matches.ds_command(args(), Match(0, 1, "normal", "emberforge"), Path("u"))
+        self.assertEqual(cmd[cmd.index("+map") + 1], "emberforge")
+
+
 class CommandTest(unittest.TestCase):
+    def test_a_game_directory_lies_over_the_content(self) -> None:
+        with tempfile.TemporaryDirectory() as game:
+            a = args(game=game)
+            self.assertFalse(bot_matches.has_map(a, "new_map"))
+            (Path(game) / "maps").mkdir()
+            (Path(game) / "maps" / "new_map.gbsp").touch()
+            self.assertTrue(bot_matches.has_map(a, "new_map"))
+            cmd = bot_matches.ds_command(a, Match(0, 1, "normal", "new_map"), Path("u"))
+            self.assertEqual(cmd[cmd.index("-game") + 1], game)
+        self.assertNotIn("-game", bot_matches.ds_command(args(), Match(0, 1, "normal"), Path("u")))
+
     def test_normal_matches_fill_teams_with_one_difficulty(self) -> None:
         cmd = bot_matches.ds_command(args(difficulty="hard"), Match(0, 1234, "normal"), Path("u"))
         self.assertIn("-nonet", cmd)

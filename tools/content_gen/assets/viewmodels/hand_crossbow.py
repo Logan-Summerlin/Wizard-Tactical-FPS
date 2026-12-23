@@ -88,6 +88,9 @@ PALETTE = {
     "metal": (70, 72, 78),             # dark steel: prod, nut, plates, stirrup
     "wrap": (84, 56, 36),
     "wood": [(0.0, (34, 22, 16)), (0.4, (60, 38, 26)), (0.75, (84, 56, 36)), (1.0, (104, 72, 48))],
+    # The gloves (glove.py). Tan leather, dark brown trim, steel.
+    "sleeve": (58, 56, 50), "glove": (126, 94, 60), "glove_dark": (74, 52, 36), "glove_trim": (82, 48, 30),
+    "glove_metal": (138, 140, 148), "glove_gem": (186, 140, 255),
 }
 
 

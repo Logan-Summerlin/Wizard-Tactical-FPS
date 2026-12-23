@@ -5,18 +5,18 @@ demo spells.gdem
 map replay_spells
 ticks 960
 interval 64
-final_hash 0x648bf539828a7236
+final_hash 0xfc13596ded8b0145
 recorded_by gcc 13.3.0
-spells_hash 0xb1352abd72ab1178
+spells_hash 0x2f3abddde05e232a
 map_sim_hash 0xa7a1066c5b54a542
-reason Playtest 2026-12-18: first-cast accuracy after 0.2 s idle (was 0.55-0.85 s) once the drift has settled; Thunder Rod first cast 0; casts leave from the smoothed camera eye
+reason arsenal v2 stage B: sv_bhop_cap default 1.20 (was 1.15; D-6 revised) changes the recorded MoveVars; items.gdf gains the Ice Wall and Wind Leap alternates, the real Rime Rune and three utilities (move-speed table and item data)
 statedump 1
 tick 0
 world map=replay_spells map_sim=0xa7a1066c5b54a542 seed=0x5350454c4c534545 sim=1 live=12 high_water=41 players=3 projectiles=0 names=0
-movevars hash=0x9f1e3856495e01b1 nondefault=-
+movevars hash=0x8f09d3e9e7f87265 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
-cs hash=0x4f052ca9c434d8df serial=34
-spells defs_hash=0xb1352abd72ab1178 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
+cs hash=0x925928475a41d3b3 serial=41
+spells defs_hash=0x2f3abddde05e232a casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
 ent 0 gen=1 type=world cls=worldspawn tn= tgt= team=0 flags=0x0011 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=0 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=0,0
 ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0023 origin=-800,-200,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=9,0
 player 0 slot=0 name=storm team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=0 cmd=0 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,0,0 forced=0,0,0 forced_seq=1
@@ -50,7 +50,7 @@ world =
 movevars =
 rules =
 cs =
-spells defs_hash=0xb1352abd72ab1178 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+spells defs_hash=0x2f3abddde05e232a casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-800,-200,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=9,0
 player 0 slot=0 name=storm team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=3,4,1,0 switch_tick=32 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=64 cmd=64 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
@@ -84,7 +84,7 @@ world map=replay_spells map_sim=0xa7a1066c5b54a542 seed=0x5350454c4c534545 sim=1
 movevars =
 rules =
 cs =
-spells defs_hash=0xb1352abd72ab1178 casts=3 shots=3 character_hits=3 world_hits=0 projectiles=1 explosions=1 rewinds=2 penetrations=0 history=64
+spells defs_hash=0x2f3abddde05e232a casts=3 shots=3 character_hits=3 world_hits=0 projectiles=1 explosions=1 rewinds=2 penetrations=0 history=64
 ent 0 =
 ent 1 =
 player 0 slot=0 name=storm team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=3,4,1,0 switch_tick=32 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=128 cmd=128 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=109.78837 taken=0 attacker=- lava_tick=0 punch=-0.4,-0.025,0 forced=0,0,0 forced_seq=1
@@ -154,7 +154,7 @@ world map=replay_spells map_sim=0xa7a1066c5b54a542 seed=0x5350454c4c534545 sim=1
 movevars =
 rules =
 cs =
-spells defs_hash=0xb1352abd72ab1178 casts=6 shots=6 character_hits=5 world_hits=0 projectiles=2 explosions=1 rewinds=4 penetrations=0 history=64
+spells defs_hash=0x2f3abddde05e232a casts=6 shots=6 character_hits=5 world_hits=0 projectiles=2 explosions=1 rewinds=4 penetrations=0 history=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-800,-200,36.03125 velocity=0,0,0 angles=0.80200195,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=9,0
 player 0 slot=0 name=storm team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=3,4,1,0 switch_tick=32 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=256 cmd=256 view=0.80200195,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=206.37541 taken=0 attacker=- lava_tick=0 punch=-0.4,-0.025,0 forced=0,0,0 forced_seq=1
@@ -183,7 +183,7 @@ burn 39 end=293 next=261 attacker=2:1 item=4 pen=0.7
 ent 40 gen=1 type=dummy cls=info_target_dummy tn= tgt= team=0 flags=0x0003 origin=560,301.57062,36.03125 velocity=8.786049e-06,-100.50069,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=1 brush=-1 mapent=8 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=8,0
 dummy 40 =
 ent 42 gen=1 type=projectile cls=spell_projectile tn= tgt= team=0 flags=0x0000 origin=-364.33203,242.6987,42.567776 velocity=1640.1617,160.74802,-80.803665 angles=2.807007,5.597534,0 mins=-8,-8,-8 maxs=8,8,8 owner=2:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=5 anim=9,10 event=19,6,1 spawn=13,239
-projectile 42 traj=linear,239,0 gravity=0 base=-800,200,64.03125 delta=1640.1617,160.74802,-80.803665 owner=2:1 item=4 spell=6 expire=623 predict=0x00001e01 flags=0x00000000 radius=8 direct=32.5 splash=27.5 splash_radius=160 pen=0.7 user=0,61184,0,0,0,0,0,0
+projectile 42 traj=linear,239,0 gravity=0 base=-800,200,64.03125 delta=1640.1617,160.74802,-80.803665 owner=2:1 item=4 spell=6 expire=623 predict=0x00001e01 flags=0x00000000 radius=8 direct=32.5 splash=27.5 splash_radius=160 pen=0.7 user=0,61184,0,255,0,0,0,0
 end
 statedump 1
 tick 320
@@ -191,7 +191,7 @@ world map=replay_spells map_sim=0xa7a1066c5b54a542 seed=0x5350454c4c534545 sim=1
 movevars =
 rules =
 cs =
-spells defs_hash=0xb1352abd72ab1178 casts=7 shots=7 character_hits=6 world_hits=1 projectiles=2 explosions=2 rewinds=5 penetrations=0 history=64
+spells defs_hash=0x2f3abddde05e232a casts=7 shots=7 character_hits=6 world_hits=1 projectiles=2 explosions=2 rewinds=5 penetrations=0 history=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-800,-200,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=9,0
 player 0 slot=0 name=storm team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=3,4,1,0 switch_tick=32 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=320 cmd=320 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=425.93994 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
@@ -225,7 +225,7 @@ world =
 movevars =
 rules =
 cs =
-spells defs_hash=0xb1352abd72ab1178 casts=9 shots=9 character_hits=7 world_hits=2 projectiles=2 explosions=2 rewinds=7 penetrations=0 history=64
+spells defs_hash=0x2f3abddde05e232a casts=9 shots=9 character_hits=7 world_hits=2 projectiles=2 explosions=2 rewinds=7 penetrations=0 history=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-800,-200,36.03125 velocity=0,0,0 angles=-0.0769043,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=9,0
 player 0 slot=0 name=storm team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=3,4,1,0 switch_tick=32 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=384 cmd=384 view=-0.0769043,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=641.1134 taken=0 attacker=- lava_tick=0 punch=-0.4,-0.025,0 forced=0,0,0 forced_seq=1
@@ -259,7 +259,7 @@ world map=replay_spells map_sim=0xa7a1066c5b54a542 seed=0x5350454c4c534545 sim=1
 movevars =
 rules =
 cs =
-spells defs_hash=0xb1352abd72ab1178 casts=10 shots=10 character_hits=7 world_hits=3 projectiles=3 explosions=3 rewinds=7 penetrations=0 history=64
+spells defs_hash=0x2f3abddde05e232a casts=10 shots=10 character_hits=7 world_hits=3 projectiles=3 explosions=3 rewinds=7 penetrations=0 history=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-800,-200,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=9,0
 player 0 slot=0 name=storm team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=3,4,1,0 switch_tick=32 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=448 cmd=448 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=641.1134 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
@@ -293,7 +293,7 @@ world =
 movevars =
 rules =
 cs =
-spells defs_hash=0xb1352abd72ab1178 casts=11 shots=11 character_hits=8 world_hits=3 projectiles=3 explosions=3 rewinds=8 penetrations=0 history=64
+spells defs_hash=0x2f3abddde05e232a casts=11 shots=11 character_hits=8 world_hits=3 projectiles=3 explosions=3 rewinds=8 penetrations=0 history=64
 ent 0 =
 ent 1 =
 player 0 slot=0 name=storm team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=3,4,1,0 switch_tick=32 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=512 cmd=512 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=695.0705 taken=0 attacker=- lava_tick=0 punch=-0.175,-0,0 forced=0,0,0 forced_seq=1
@@ -361,7 +361,7 @@ world map=replay_spells map_sim=0xa7a1066c5b54a542 seed=0x5350454c4c534545 sim=1
 movevars =
 rules =
 cs =
-spells defs_hash=0xb1352abd72ab1178 casts=12 shots=12 character_hits=8 world_hits=3 projectiles=4 explosions=3 rewinds=8 penetrations=0 history=64
+spells defs_hash=0x2f3abddde05e232a casts=12 shots=12 character_hits=8 world_hits=3 projectiles=4 explosions=3 rewinds=8 penetrations=0 history=64
 ent 0 =
 ent 1 =
 player 0 slot=0 name=storm team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=3,4,1,0 switch_tick=32 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=640 cmd=640 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=695.0705 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
@@ -389,7 +389,7 @@ dummy 39 =
 ent 40 gen=1 type=dummy cls=info_target_dummy tn= tgt= team=0 flags=0x0003 origin=560,298.42935,36.03125 velocity=-8.786049e-06,100.50069,-0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=1 brush=-1 mapent=8 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=8,0
 dummy 40 =
 ent 44 gen=1 type=projectile cls=spell_projectile tn= tgt= team=0 flags=0x0000 origin=-728.81537,186.60341,65.02464 velocity=1408.3162,-857.38165,63.57735 angles=-2.2082522,-31.333008,0 mins=-8,-8,-8 maxs=8,8,8 owner=2:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=5 anim=9,10 event=19,6,1 spawn=15,639
-projectile 44 traj=linear,639,0 gravity=0 base=-750.8203,200,64.03125 delta=1408.3162,-857.38165,63.57735 owner=2:1 item=4 spell=6 expire=1023 predict=0x00005001 flags=0x00000000 radius=8 direct=32.5 splash=27.5 splash_radius=160 pen=0.7 user=0,163584,0,0,0,0,0,0
+projectile 44 traj=linear,639,0 gravity=0 base=-750.8203,200,64.03125 delta=1408.3162,-857.38165,63.57735 owner=2:1 item=4 spell=6 expire=1023 predict=0x00005001 flags=0x00000000 radius=8 direct=32.5 splash=27.5 splash_radius=160 pen=0.7 user=0,163584,0,655,0,0,0,0
 end
 statedump 1
 tick 704
@@ -397,7 +397,7 @@ world =
 movevars =
 rules =
 cs =
-spells defs_hash=0xb1352abd72ab1178 casts=13 shots=13 character_hits=9 world_hits=3 projectiles=4 explosions=3 rewinds=9 penetrations=0 history=64
+spells defs_hash=0x2f3abddde05e232a casts=13 shots=13 character_hits=9 world_hits=3 projectiles=4 explosions=3 rewinds=9 penetrations=0 history=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-800,-200,36.03125 velocity=0,0,0 angles=0.54382324,22.521973,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=9,0
 player 0 slot=0 name=storm team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=3,4,1,0 switch_tick=32 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=704 cmd=704 view=0.54382324,22.521973,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=735.98615 taken=0 attacker=- lava_tick=0 punch=-0.175,-0,0 forced=0,0,0 forced_seq=1
@@ -433,7 +433,7 @@ world map=replay_spells map_sim=0xa7a1066c5b54a542 seed=0x5350454c4c534545 sim=1
 movevars =
 rules =
 cs =
-spells defs_hash=0xb1352abd72ab1178 casts=16 shots=16 character_hits=10 world_hits=5 projectiles=5 explosions=4 rewinds=11 penetrations=0 history=64
+spells defs_hash=0x2f3abddde05e232a casts=16 shots=16 character_hits=10 world_hits=5 projectiles=5 explosions=4 rewinds=11 penetrations=0 history=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-800,-200,36.03125 velocity=0,0,0 angles=0.54382324,22.478027,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=9,0
 player 0 slot=0 name=storm team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=3,4,1,0 switch_tick=32 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=768 cmd=768 view=0.54382324,22.478027,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=947.06366 taken=0 attacker=- lava_tick=0 punch=-0.675,-0.05,0 forced=0,0,0 forced_seq=1
@@ -461,7 +461,7 @@ dummy 39 =
 ent 40 gen=1 type=dummy cls=info_target_dummy tn= tgt= team=0 flags=0x0004 origin=560,362.77026,36.03125 velocity=0,0,0 angles=0,180,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=1 brush=-1 mapent=8 think=0 fx=0x0002 loop=0 anim=0,0 event=5,3,1 spawn=8,0
 dummy 40 health=0 ward=94.06063 dead=1 ducked=0 respawn=840 hits=2 total=251.99318 last=211.07753 last_raw=211.07753 group=1 last_tick=712 attacker=1:1 yaw=180 home=560,300,36.03125
 ent 45 gen=1 type=projectile cls=spell_projectile tn= tgt= team=0 flags=0x0000 origin=511.21106,256.05783,60.276672 velocity=1648.3674,73.21841,-4.903938 angles=0.17028809,2.5433345,0 mins=-8,-8,-8 maxs=8,8,8 owner=2:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=5 anim=9,10 event=19,6,1 spawn=16,719
-projectile 45 traj=linear,719,0 gravity=0 base=-750.8203,200,64.03125 delta=1648.3674,73.21841,-4.903938 owner=2:1 item=4 spell=6 expire=1103 predict=0x00005a01 flags=0x00000000 radius=8 direct=32.5 splash=27.5 splash_radius=160 pen=0.7 user=0,184064,0,0,0,0,0,0
+projectile 45 traj=linear,719,0 gravity=0 base=-750.8203,200,64.03125 delta=1648.3674,73.21841,-4.903938 owner=2:1 item=4 spell=6 expire=1103 predict=0x00005a01 flags=0x00000000 radius=8 direct=32.5 splash=27.5 splash_radius=160 pen=0.7 user=0,184064,0,735,0,0,0,0
 end
 statedump 1
 tick 832
@@ -469,7 +469,7 @@ world map=replay_spells map_sim=0xa7a1066c5b54a542 seed=0x5350454c4c534545 sim=1
 movevars =
 rules =
 cs =
-spells defs_hash=0xb1352abd72ab1178 casts=17 shots=17 character_hits=10 world_hits=7 projectiles=5 explosions=5 rewinds=12 penetrations=0 history=64
+spells defs_hash=0x2f3abddde05e232a casts=17 shots=17 character_hits=10 world_hits=7 projectiles=5 explosions=5 rewinds=12 penetrations=0 history=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-800,-200,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=9,0
 player 0 slot=0 name=storm team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=1 last_held=0 inv=3,4,1,0 switch_tick=32 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=832 cmd=832 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=947.06366 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1

@@ -408,11 +408,15 @@ void sv_frame() {
         if ((bot_debug.i() == static_cast<i32>(slot) || bot_debug.i() == kBotDebugAll) && w.tick() % 32 == 0) {
             char line[384];
             s.director->bot(slot).describe(line, sizeof(line));
-            grim::log_info("bot_debug %s%s t%u: pos (%.3f %.3f %.3f) speed %.0f cmd f%d s%d b%x | %s", p->name.c_str(),
-                           p->alive ? "" : " (dead)", w.tick(), static_cast<double>(p->pm.origin.x),
-                           static_cast<double>(p->pm.origin.y), static_cast<double>(p->pm.origin.z),
-                           static_cast<double>(grim::length2d(p->pm.velocity)), out.cmd.forward, out.cmd.side,
-                           out.cmd.buttons, line);
+            // The held item with its charges and reserve, and the item the command selects (0: none).
+            const bool holds = p->held_index < p->inventory_count;
+            grim::log_info(
+                "bot_debug %s%s t%u: pos (%.3f %.3f %.3f) speed %.0f cmd f%d s%d b%x i%u held %s %u/%u | %s",
+                p->name.c_str(), p->alive ? "" : " (dead)", w.tick(), static_cast<double>(p->pm.origin.x),
+                static_cast<double>(p->pm.origin.y), static_cast<double>(p->pm.origin.z),
+                static_cast<double>(grim::length2d(p->pm.velocity)), out.cmd.forward, out.cmd.side, out.cmd.buttons,
+                out.cmd.item_select, holds ? w.items().at(p->inventory[p->held_index]).name.c_str() : "nothing",
+                holds ? p->spell.charges[p->held_index] : 0u, holds ? p->spell.reserve[p->held_index] : 0u, line);
         }
     }
     const u32 mv = sv_movevars_modified_count();

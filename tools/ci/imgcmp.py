@@ -19,6 +19,8 @@ Region assertions (rect = [x, y, w, h] in pixels, top-left origin):
 
 * ``mean_color``  the rect's mean RGB is within ``tol`` of ``rgb`` per channel
 * ``brighter``    mean luma of rect ``a`` exceeds rect ``b`` by at least ``min_diff``
+* ``contrast``    mean lumas of rects ``a`` and ``b`` differ by at least ``min_diff``
+  (either way: a subject that must stand out from its background)
 * ``not_uniform`` luma standard deviation inside the rect is at least ``min_std``
 * ``uniform``     luma standard deviation inside the rect is at most ``max_std``
 
@@ -268,6 +270,12 @@ def check_region(img: np.ndarray, spec: dict[str, Any]) -> RegionResult:
         need = float(spec.get("min_diff", 10))
         return RegionResult(la - lb >= need, kind, desc, f"luma {spec['a']} - luma {spec['b']} >= {need:g}",
                             f"{la:.1f} - {lb:.1f} = {la - lb:.1f}")
+    if kind == "contrast":
+        la, _ = region_luma(img, spec["a"])
+        lb, _ = region_luma(img, spec["b"])
+        need = float(spec.get("min_diff", 10))
+        return RegionResult(abs(la - lb) >= need, kind, desc, f"|luma {spec['a']} - luma {spec['b']}| >= {need:g}",
+                            f"|{la:.1f} - {lb:.1f}| = {abs(la - lb):.1f}")
     if kind == "not_uniform":
         _, sd = region_luma(img, spec["rect"])
         need = float(spec.get("min_std", 4))
@@ -276,7 +284,7 @@ def check_region(img: np.ndarray, spec: dict[str, Any]) -> RegionResult:
         _, sd = region_luma(img, spec["rect"])
         lim = float(spec.get("max_std", 2))
         return RegionResult(sd <= lim, kind, desc, f"luma std <= {lim:g} in {spec['rect']}", f"std {sd:.2f}")
-    raise ValueError(f"unknown region assertion type '{kind}' (mean_color, brighter, not_uniform, uniform)")
+    raise ValueError(f"unknown region assertion type '{kind}' (mean_color, brighter, contrast, not_uniform, uniform)")
 
 
 def apply_masks(actual: np.ndarray, expected: np.ndarray, masks: Sequence[Sequence[int]]) -> np.ndarray:

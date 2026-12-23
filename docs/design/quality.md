@@ -56,6 +56,7 @@ hardware lab ([hardware-lab.md](hardware-lab.md)), per milestone.
    | threads, jobs, audio mixer, net transports | `dev.py test-tsan` |
    | renderer, client presentation, HUD | `dev.py test-render --xvfb` |
    | hot paths (collision, pmove, snapshots, renderer loops) | `dev.py benchmark` (compare with the baseline) |
+   | memory pools, budgets, content sizes, anything loaded per map or per character | `xvfb-run -a python3 tools/ci/mem_check.py --build <build>` (or `dev.py benchmark --xvfb`) |
    | memory or lifetime code | `dev.py test-sanitize` |
 
 6. **Lint**: `python3 tools/dev.py lint` (format, tidy on changed files,
@@ -87,6 +88,7 @@ hardware lab ([hardware-lab.md](hardware-lab.md)), per milestone.
 | Headless bot matches: 20 MR12 matches of ten Sunder bots and 10 Hard-vs-Easy matches; crash, desync, end, stuck, still, economy and balance checks, each utility at least once per Normal match (MVP_PLAN 5.5 and M6, bots.md 8) | `dev.py test-bots` (`bot_matches.py`) | | ✓ | |
 | Coverage (line/function/region, engine and tools) | `coverage.py` | | ✓ | |
 | Long fuzzing (10 min per target), corpus merge | `fuzz.py` | | ✓ | |
+| Memory of the 2 GB principle: a ten-player benchmark on every shipped map; peak RSS ≤ 640 MB, tracked ≤ 480 MB, each PROJECT_PLAN §3.3 category within budget (a gate: memory does not depend on the runner's speed; [hardware-lab.md §6.1](hardware-lab.md#61-memory-in-ci-informational-and-gate)) | `mem_check.py` (also in `dev.py benchmark`) | | ✓ | |
 | Benchmarks against the baseline (informational) | `bench.py` | | ✓ | |
 | Frame-rate, memory and load-time gates | `benchmark_world`, `timedemo`, hardware-lab protocol | | | ✓ |
 | Mutation score of collision and pmove | `mutate.py` | on demand | | |

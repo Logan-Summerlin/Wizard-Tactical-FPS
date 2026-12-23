@@ -76,6 +76,66 @@ inline std::vector<u8> build_room_map(u64 checksum = 0x5EEDC0DE) {
     return std::vector<u8>(out.data(), out.data() + out.size());
 }
 
+// Two rooms with a solid wall at x = 0 between them, each its own visibility cluster that sees
+// only itself. Spawns in map order: one in the west room, then three in the east room.
+inline std::vector<u8> build_two_room_map(u64 checksum = 0x5EEDC0DE) {
+    namespace gbsp = grim::gbsp;
+    grim::CollisionBuilder col;
+    const f32 h = 256.0f;
+    col.add_box(Vec3(-1056, -544, -32), Vec3(1056, 544, 0));
+    col.add_box(Vec3(-1056, -544, h), Vec3(1056, 544, h + 32));
+    col.add_box(Vec3(-1056, -544, 0), Vec3(-1024, 544, h));
+    col.add_box(Vec3(1024, -544, 0), Vec3(1056, 544, h));
+    col.add_box(Vec3(-1024, -544, 0), Vec3(1024, -512, h));
+    col.add_box(Vec3(-1024, 512, 0), Vec3(1024, 544, h));
+    col.add_box(Vec3(-16, -512, 0), Vec3(16, 512, h));
+
+    std::string ents = "{\n\"classname\" \"worldspawn\"\n}\n";
+    for (const char* origin : {"-512 0 40", "512 0 40", "512 256 40", "512 -256 40"}) {
+        ents += std::string("{\n\"classname\" \"info_player_start\"\n\"origin\" \"") + origin + "\"\n}\n";
+    }
+
+    std::vector<gbsp::Plane> planes = col.planes();
+    gbsp::Plane split{};
+    split.normal[0] = 1.0f;
+    planes.push_back(split);
+    gbsp::Node node{};
+    node.plane = static_cast<u32>(planes.size() - 1);
+    node.children[0] = -(1 + 1);  // leaf 1: x >= 0
+    node.children[1] = -(2 + 1);  // leaf 2: x < 0
+    gbsp::Leaf leafs[3] = {};
+    leafs[0].contents = gbsp::kContentsSolid;
+    leafs[0].cluster = -1;
+    leafs[1].cluster = 0;
+    leafs[2].cluster = 1;
+    for (u32 axis = 0; axis < 3; ++axis) {
+        node.mins[axis] = -2048.0f;
+        node.maxs[axis] = 2048.0f;
+        for (gbsp::Leaf& leaf : leafs) {
+            leaf.mins[axis] = -2048.0f;
+            leaf.maxs[axis] = 2048.0f;
+        }
+    }
+    const u8 rows[2] = {0x01, 0x02};
+    std::vector<gbsp::Model> models = col.models();
+    models[0].head_node = 0;
+
+    grim::GbspWriter w;
+    w.set_flags(gbsp::kHeaderHasVis);
+    w.set_source("netsim_room", checksum);
+    w.set_entities(ents);
+    w.set_planes(planes);
+    w.set_nodes(grim::Span<const gbsp::Node>(&node, 1));
+    w.set_leafs(leafs);
+    w.set_visibility_rows(2, rows);
+    w.set_brushes(col.brushes());
+    w.set_brush_sides(col.sides());
+    w.set_models(models);
+    grim::Array<grim::u8> out(grim::MemTag::Tools);
+    REQUIRE(w.write(out).ok());
+    return std::vector<u8>(out.data(), out.data() + out.size());
+}
+
 struct MemoryMaps final : game::MapProvider {
     const std::vector<u8>* bytes = nullptr;
     grim::Status load(std::string_view name, u64 checksum, grim::BspMap& map) override {
@@ -97,6 +157,8 @@ struct SimOptions {
     u32 client_fps = 128;     // client frames per second (multiple of 64)
     u32 server_max_rate = 0;  // the server's cap of a client's rate (sv_maxrate); 0 = none
     game::HeadlessBehavior behavior = game::HeadlessBehavior::Random;
+    std::vector<u8> (*build_map)(u64 checksum) = build_room_map;
+    f32 respawn_time = 3.0f;  // GameRules::respawn_time
 };
 
 struct Sim {
@@ -119,7 +181,7 @@ struct Sim {
     explicit Sim(const SimOptions& o) : opt(o) {
         // Server tables + one ~1 MB snapshot entity ring per client.
         grim::mem_set_budget(grim::MemTag::Network, 64 * grim::kMiB);
-        map_bytes = build_room_map();
+        map_bytes = opt.build_map(0x5EEDC0DE);
         maps.bytes = &map_bytes;
         grim::FakeNetSettings fs;
         fs.lag_ms = o.lag_ms;
@@ -132,6 +194,7 @@ struct Sim {
         REQUIRE(server_net->listen(0, 16).ok());
         world = std::make_unique<game::GameWorld>();
         game::GameWorldConfig wc;
+        wc.rules.respawn_time = o.respawn_time;
         REQUIRE(world->load_map_from_memory(grim::Span<const u8>(map_bytes.data(), map_bytes.size()), "netsim_room", wc)
                     .ok());
         game::NetServerConfig sc;

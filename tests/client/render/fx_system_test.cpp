@@ -303,6 +303,47 @@ TEST_CASE("cosmetic particle density; gameplay particles are never thinned") {
     load_content_defs();
 }
 
+TEST_CASE("ring emitters start on the circle; outward particles move away from the centre") {
+    FxWorld w;
+    fx_stop_all();
+    u32 warnings = 0;
+    REQUIRE(fx_defs_parse("effect edge {\n gameplay true\n particles { sprite spark  count 64  shape ring  radius 50  "
+                          "axis up  cone_angle 0  speed 10 10  life 5 5 }\n}\n"
+                          "effect wave {\n gameplay true\n particles { sprite spark  count 64  shape ring  radius 20  "
+                          "axis outward  cone_angle 0  speed 100 100  life 5 5 }\n}\n",
+                          "ring.gdf", &warnings)
+                .ok());
+    CHECK(warnings == 0);
+    const Vec3 centre(100.0f, -40.0f, 8.0f);
+    FxSpawnParams sp = at(centre);
+    sp.scale = 2.0f;  // a field's effect follows the field's radius through the spawn scale
+    particles_clear_all();
+    REQUIRE(fx_spawn("edge", sp).valid());
+    w.frame(1.0f / 60.0f);
+    REQUIRE(particle_pool_stats().alive == 64);
+    for (u32 i = 0; i < 64; ++i) {
+        ParticleView pv;
+        REQUIRE(particle_get(i, &pv));
+        const Vec3 flat = Vec3(pv.position.x, pv.position.y, centre.z) - centre;
+        CHECK(length(flat) == doctest::Approx(100.0f).epsilon(0.001));  // radius 50 x scale 2, about the up axis
+        CHECK(pv.velocity.z > 0.0f);
+    }
+
+    particles_clear_all();
+    REQUIRE(fx_spawn("wave", at(centre)).valid());
+    w.frame(1.0f / 60.0f);
+    REQUIRE(particle_pool_stats().alive == 64);
+    for (u32 i = 0; i < 64; ++i) {
+        ParticleView pv;
+        REQUIRE(particle_get(i, &pv));
+        const Vec3 out = pv.position - centre;
+        CHECK(std::fabs(out.z) < 1e-3f);                              // on the floor plane (the spawn normal is up)
+        CHECK(dot(normalize(out), normalize(pv.velocity)) > 0.999f);  // straight away from the centre
+    }
+    fx_stop_all();
+    load_content_defs();
+}
+
 TEST_CASE("running effects allocate nothing") {
     FxWorld w;
     mem_begin_frame();

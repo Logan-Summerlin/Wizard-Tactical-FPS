@@ -78,7 +78,11 @@ unless the family's own cvar is set:
 | `r_particle_density` | -1      | cosmetic particle density: -1 preset (0.5 Classic/Low, 1 Medium/High), else 0..1; gameplay particles are never thinned |
 | `r_decals`           | 1       | 0: no new decals, existing hidden                                         |
 | `r_decal_time`       | -1      | decal lifetime seconds; -1 preset 15/15/30/60                             |
-| `r_lod_bias`         | 0       | model LOD bias (+1 = coarser at twice the screen size)                    |
+| `r_model_lod_scale`  | 1       | multiplies every model's LOD switch heights (2 = each LOD from twice the screen size); 1 on every preset |
+| `r_model_lod_bias`   | 0       | LOD steps added after the choice, clamped (presets 1/1/0/0: Classic and Low never draw LOD 0, so no outline shell) |
+| `r_character_light_floor` | 0.45 | least light of `MODEL_MIN_LIGHT` instances, a fraction of full light (0..1) |
+| `r_character_rim`    | 1       | strength of the rim light (× `ModelInstance::rim_color`; 0 = off, ..2)   |
+| `r_character_rim_exponent` | 2 | fresnel exponent of the rim (0.5..8); shrinks beyond 400 units (below) |
 | `viewmodel_fov`      | 68      | horizontal viewmodel FOV (54..110, archived)                              |
 | `r_drawmodels`       | 1       | cheat: draw models                                                        |
 | `r_draweffects`      | 1       | cheat: draw sprites, particles, beams, trails, glows, decals              |
@@ -104,8 +108,24 @@ The skin matrices (`compute_skin_matrices`, 3x4, up to 48 bones) are copied.
 
 * Multipurpose map (`_mp`): **R** specular mask (High only), **G** self-illumination (unlit, ×1.25), **B** team
   colour mask. Albedo is multiplied by `mix(1, team.rgb, B * team.a)` (×255/196 so the authored mid-grey
-  tabard reaches the team colour). Team colours: `kTeamColorEmber` (0.78, 0.40, 0.16), `kTeamColorAzure`
-  (0.20, 0.50, 1.00).
+  tabard reaches the team colour). The engine names no team colour: the game passes `team_color`
+  (SPELLSTRIKE: `game/client/cl_team_colors.h`, crimson (0.60, 0.08, 0.10) and sky blue (0.55, 0.78, 0.98),
+  decision D-40).
+* Readability (PREALPHA_PLAN §6; the game decides who gets it, props and the viewmodel have neither):
+  * **Light floor** (`MODEL_MIN_LIGHT`): `light = max(light, r_character_light_floor)` per channel before the
+    albedo multiply, so the lit colour never falls under floor × albedo (0.45: a character in an unlit corner
+    still shows 45% of its paint). Dynamic lights and the light grid add on top as before.
+  * **Rim light** (`ModelInstance::rim_color`, zero = none): `rim_color × r_character_rim × (1 − max(N·V, 0))^k`
+    added after lighting, so silhouette edges glow in the colour the game passes (SPELLSTRIKE: blue-white
+    (0.45, 0.62, 1.0) round the light Wardens, bright crimson (1.0, 0.22, 0.24) round the dark Covenant). k is
+    `r_character_rim_exponent` up to 400 units from the eye, then k × 400 / distance but not under 1
+    (`model_rim_exponent`), so the edge keeps a few pixels at 900 units instead of thinning to nothing. Per
+    vertex in `*_vl` (the vertex shader computes the factor), per pixel in `*_pl`. Cost: one normalize, one
+    dot, one `pow`, one multiply-add; no texture, no pass.
+  * Self-illuminated texels (G = 1) take neither: `mix(lit + rim, base × 1.25, G)` keeps a glowing outline
+    shell (the Covenant's crimson shell) at full brightness whatever the light, floor or rim.
+  The uniforms: `model_fs_params.look` (rgb = rim colour × strength, a = floor) and `eye_pos.w` (the exponent)
+  in the dynamic-light block.
 * Light: one light-grid sample per instance (bounds centre, `light_origin` with `MODEL_LIGHT_ORIGIN`, the eye
   for the viewmodel): `ambient + directed * wrap(N.L)` with wrap = max((N.L + 0.5) / 1.5, 0), plus the N strongest
   dynamic lights (`model_pick_dlights`: attenuation at the closest point of the world bounds × luminance;
@@ -120,7 +140,10 @@ The skin matrices (`compute_skin_matrices`, 3x4, up to 48 bones) are copied.
 ### Culling, LOD, stages
 
 Instances are frustum culled with their transformed bounds (`MODEL_NO_CULL` skips). LOD:
-`model_select_lod(model, screen_fraction * 2^-(r_lod_bias + lod_bias))`, `force_lod` overrides. Opaque models draw
+`model_select_lod(model, screen_fraction * 2^-lod_bias, r_model_lod_scale, r_model_lod_bias)` = the model's choice
+(`.gqc` screen heights) for the fraction divided by the scale, plus the bias steps, clamped; `force_lod` overrides
+and the viewmodel always draws LOD 0. Planar shadows project the next coarser LOD than the one drawn (a
+character's LOD 0 carries the outline shell, which doubled the shadow's triangles; D-36). Opaque models draw
 at 400, props at 300 (instanced, per-instance light grid sample, per-group dynamic lights), translucent models at
 700, the viewmodel at 900. `MODEL_DEPTH_HACK` compresses depth into the near range; `MODEL_MIRROR` mirrors +Y and
 flips the winding.
@@ -162,8 +185,8 @@ floor (readability: a projectile core stays ≥ 2 px at 3000 units at 720p; the 
 without a depth test, so one with `occlusion false` shows through walls: no effect of `fx.gdf` sets it (the
 cast flares did until the playtest of 2026-12-17; a viewmodel-layer glow is never occluded either way).
 
-Map `env_glow` entities are the game's job: read them from the entity list and call `glow_add` each frame
-(modelview does this, see `apps/modelview/mv_scene.cpp`).
+Map `env_glow` and `env_sprite` entities are the game's job: read them from the entity list and call `glow_add`
+and `sprite_add` each frame (the client: `game/client/cl_map_fx.cpp`; modelview: `apps/modelview/mv_scene.cpp`).
 
 ## 7. Particles (particle.h)
 
@@ -283,9 +306,11 @@ Per component:
   axial along the spawn direction).
 * `glow`: `size` world units (32), `min_pixels` px@720p (0 = the 2 px readability floor), `screen_size` px@720p
   (0), `fade_distance` (0), `occlusion` (true), `random_rotation`.
-* `particles`: `count` burst (0, ≤ 1024), `rate` per second (0, ≤ 4096), `shape point|sphere|box|cone` (point),
-  `radius` (0), `extents x y z` (box), `cone_angle` half angle deg (30), `axis normal|direction|back|up|random`
-  (normal), `speed min max` (0 0), `life min max` (0.5 1), `size start [end]` (4, end = start), `gravity` (0, × 800),
+* `particles`: `count` burst (0, ≤ 1024), `rate` per second (0, ≤ 4096), `shape point|sphere|box|cone|ring`
+  (point: the origin; sphere: in a ball of `radius`; box: in world-axis `extents`; cone: on a disc of `radius`
+  across the axis; ring: on the circle of `radius` across the axis, the edge of an area), `radius` (0),
+  `extents x y z` (box), `cone_angle` half angle deg (30), `axis normal|direction|back|up|random|outward` (normal;
+  outward: from the component origin to the particle's start point, so a ring spreads across the spawn normal), `speed min max` (0 0), `life min max` (0.5 1), `size start [end]` (4, end = start), `gravity` (0, × 800),
   `drag` (0), `spin min max` deg/s, `random_frame`, `animate`, `pixel` + `pixel_size min max` (1 3),
   `inherit_velocity` fraction (0), `along_path` (emit along the moved path: projectile trails).
   Cosmetic counts and rates are multiplied by `render_scene_particle_density()`.
@@ -311,6 +336,28 @@ arcane_bolt chain_lightning void_trail void_impact frost_impact censer_flames ga
 impact_stone impact_wood impact_metal impact_dirt impact_plaster impact_glass impact_water dust_land
 footstep_dust spawn_flash`. School colours follow 9.14 (fire orange-red, storm blue-white, arcane violet, frost
 cyan-white); team colours never appear in effects.
+
+Arsenal v2 (arsenal-v2.md 3; still placeholders built from the existing sprites, readable first):
+
+| Effect | Spell | Look |
+|---|---|---|
+| `censer_stream` | Hellfire Stream (channel) | additive jet of flame tongues from 56 units ahead of the focus, widening with the 9° cone and dying at 420 (speed × life); embers; a light walking 160 units along the jet. The caster's own is drawn at 0.18 opacity ([client.md](client.md) 4.3) |
+| `fire_pool` | Flame Carpet, Dragonfire Flask | ring of tall flames on a glowing band at the field's edge, lower flames inside, a scorch decal, a flickering light |
+| `rime_field`, `rime_burst` | Rime Rune | frost mist, a pale glow band and crystals along the edge, thin mist inside; the burst is a wave of frost rolling out to 180 |
+| `sanctuary_field`, `sanctuary_bloom` | Sanctuary Rune | a fence of rising gold sparks and a soft gold band at the edge, motes inside, a pulsing warm light; the bloom spreads a gold ring to 150 |
+| `glyph_thrown`, `glyph_armed`, `glyph_blast` | Snare Glyph (and the Rime Rune in flight) | frost-blue spark with a trail; armed: a faint ring of sparks (radius 16) and a slow pulsing glow; going off: a frost wave out to the 150 blast radius, flash, shake |
+| `arc_beam` | Arc Lightning | blue-white beam with a white core in a faint violet halo |
+| `ball_lightning` | Ball Lightning | crackling orb, sparks, and a halo of soft violet-blue glows at its 150 aura radius (the zaps are `storm_bolt` tracers) |
+| `prism_bolt`, `prism_impact` | Prism Bolt | violet-white spark with a thin violet streak; violet burst at each bounce (half size) |
+| `arcane_orb` | Arcane Orb | violet orb with a violet streak and motes (bounces: `void_impact`, half size) |
+| `gale_blast` | Gale Blast, Wind Leap | pale green puffs and wind streaks along the aim, and a ring of air bursting across the aim (aimed at the floor for a leap, round the caster's feet) |
+| `wall_rise_dust` | Ice Wall, Stone Bulwark (cast impact_fx) | a low puff of dust at the centre of the base |
+| `ice_wall_rise`, `ice_wall_break`, `stone_wall_rise`, `stone_wall_break` | Ice Wall, Stone Bulwark | spawned by the client at four points along the wall's base ([client.md](client.md) 9): ice crystals and frost mist thrown up while it rises, shards and mist when it goes down; dust and grit, then chunks and a dust cloud |
+
+Field effects (`fire_pool`, `rime_field`, `sanctuary_field`, `fog_cloud`) are drawn at scale = field radius / 100,
+so they are authored for a field of radius 100 (`fog_cloud` keeps its size: `scale_with_spawn false`). The Cinder
+Bomb, the chain arcs of Thunderclap, Lightning Bolt and Arc Lightning and the Ball Lightning's zaps use the authored
+`fireball`, `explosion_fire` and `storm_bolt` unchanged.
 
 ## 12. Shaders
 
@@ -345,7 +392,10 @@ Developer viewer: `modelview [-map <name>] [-bench N] [+commands]`. Camera WASD/
 MOUSE2, `F` fireball, `G` storm bolt, `` ` `` console.
 
 Commands: `mv_model <name> [count]`, `mv_anim <clip|index|bind> [all]`, `mv_time <t>`, `mv_play`,
-`mv_team ember|azure|none|<r g b> [all|last]`, `mv_lod <n|-1> [all|last]`, `mv_fx <effect> [scale]`,
+`mv_team crimson|sky|none|<r g b> [all|last]` (`ember` / `azure` are the old names of the same two colours, kept
+for `tools/content_gen/preview.py` and smoke.py; modelview links no game code, so it repeats the game's two
+values), `mv_rim none|<r g b> [all|last]` (the game's character look: that rim colour and the light floor; `0 0 0`
+is the floor alone), `mv_lod <n|-1> [all|last]`, `mv_fx <effect> [scale]`,
 `mv_fx_loop <effect> <interval>`, `mv_beam [effect]`, `mv_viewmodel <name|none> [clip] [left]`,
 `mv_vm_anim <clip> [t]`, `mv_fireball`, `mv_storm`, `mv_dlight [r g b radius]`, `mv_props`, `mv_clear`,
 `mv_stress`, `mv_debug`, `setpos x y z`, `setang p y r`, `getpos`, `quit`. Cvars: `mv_speed`, `mv_hud`, `mv_grid`,
@@ -353,13 +403,46 @@ Commands: `mv_model <name> [count]`, `mv_anim <clip|index|bind> [all]`, `mv_time
 
 `-bench N` builds the stress scene (32 skinned characters, 20 looping storm bolts, ~4000 particles), renders 30
 warm-up frames then N frames and prints the average and 99th percentile frame time and the scene counters.
+`+mv_clear` and `+mv_model ...` on the same command line measure a scene of your own instead (D-36 below).
+
+### Cost of the characters (D-36)
+
+Ten roster characters (`mv_model` × 10, `mv_anim run all`, one per roster model, ~520 units from the camera),
+`modelview -bench 300` at 1280x720, median of 3 runs. **Informational: llvmpipe on the shared 4-core dev VM**
+(software rasterisation, so triangles cost CPU time; other agents were building at the same time); the gate is
+the hardware lab ([hardware-lab.md](hardware-lab.md)). The roster as measured predates the repaint: 8,502
+triangles per character at LOD 0 with the shell, 1,931 at LOD 1, 750 at LOD 2 (limits now 13,000 / 2,500 / 950).
+
+| Scene (Medium unless noted) | model tris | frame tris (with shadows) | draw calls | avg ms | p99 ms |
+|---|---:|---:|---:|---:|---:|
+| empty grid | 0 | 696 | 2 | 4.5 | 16.1 |
+| 10 × LOD 0 + shell | 85,022 | 105,027 | 22 | 39.9 | 82.6 |
+| 10 × LOD 1 | 19,305 | 27,507 | 22 | 22.1 | 28.6 |
+| 10 × LOD 2 | 7,502 | 15,704 | 22 | 16.6 | 30.1 |
+| 10 × LOD 0 + shell, Low (blob shadows) | 85,022 | 85,742 | 13 | 31.8 | 47.7 |
+| 10 × LOD 1, Low | 19,305 | 20,025 | 13 | 13.4 | 32.7 |
+| 10 × automatic LOD, Low (LOD 2: the bias) | 7,502 | 8,222 | 13 | 7.1 | 10.8 |
+
+One draw call per character (one mesh per LOD) plus one per planar shadow. Before the shadow change the planar
+shadows of ten LOD 0 characters cost another 85,000 triangles (the shell included); they now cost 20,000. CPU:
+animation sampling and skin matrices of ten characters stay under the run-to-run noise of the VM (< 0.1 ms per
+frame; `client.characters` in the client benchmark's `cpu_ms_avg`: 0.06 ms with ten bots on ashford_keep), the
+opaque model stage (`render.models`: culling, LOD, light picking, uniforms, submission) 0.9 ms. No per-frame
+allocation (`heap_allocs_per_frame` 0).
+
+Decided: the outline shell stays on LOD 0 only; Classic and Low never draw LOD 0 (`r_model_lod_bias 1`), so a
+character costs at most 2,500 triangles there; Medium and High use the generator's thresholds unchanged
+(`r_model_lod_scale 1`). Recommended thresholds for the generator (`.gqc` `lod <i> "<mesh>" <screen height>`): LOD 1
+below **0.20** of the screen height (about 340 units for a 76-unit character at 90° horizontal FOV, 16:9), LOD 2
+below **0.07** (about 970 units), instead of 0.14 / 0.05 (480 / 1,350 units): the 13,000-triangle LOD 0 then only
+draws where a character is over 140 pixels tall at 720p, and the 2,500-triangle LOD 1 where it is over 50.
 
 ## 15. Tests
 
 `tests/client/render/fx_defs_test.cpp` (sprites.gdf / fx.gdf parse cleanly, every items.gdf / surfaces.gdf
 effect and sprite name resolves, frame selection, parser rules), `fx_primitives_test.cpp` (particle pool, beam
 noise, decal clipping, glow readability and fades, shadow helpers), `fx_system_test.cpp` (effect lifecycles,
-attachment, stop, sounds, lights, shakes, pool priorities, density, zero allocations), `model_test.cpp` (LOD,
+attachment, stop, sounds, lights, shakes, pool priorities, density, zero allocations), `model_test.cpp` (LOD with the scale and the steps, the rim exponent over distance, the presets' LOD and sky rows,
 light picking, skinning reference vs engine/anim, viewmodel mapping, light grid through the scene binding,
 quality cvars). None needs a GPU.
 

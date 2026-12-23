@@ -141,8 +141,16 @@ Vec3 axis_vector(const FxComponentDef& d, const Instance& inst, Rng& rng) {
         case FxAxis::Back: return -normalize_or(inst.params.direction, Vec3(1.0f, 0.0f, 0.0f));
         case FxAxis::Up: return Vec3(0.0f, 0.0f, 1.0f);
         case FxAxis::Random: return random_unit(rng);
+        case FxAxis::Outward: break;  // per particle (emit_particles); the normal stands in
     }
-    return Vec3(0.0f, 0.0f, 1.0f);
+    return normalize_or(inst.params.normal, Vec3(0.0f, 0.0f, 1.0f));
+}
+
+// The axis a cone's disc or a ring lies about: the emission axis, or the spawn normal for an
+// outward emitter (a ring on the floor spreading across it).
+Vec3 plane_axis(const FxComponentDef& d, const Instance& inst, Rng& rng) {
+    return d.axis == FxAxis::Outward ? normalize_or(inst.params.normal, Vec3(0.0f, 0.0f, 1.0f))
+                                     : axis_vector(d, inst, rng);
 }
 
 Vec3 component_origin(const FxComponentDef& d, const Instance& inst) {
@@ -179,7 +187,8 @@ void emit_particles(const FxComponentDef& d, const Instance& inst, u32 count, Ve
     const u32 frames = sdef ? sdef->frames : 1u;
     for (u32 i = 0; i < count; ++i) {
         const f32 along = count > 1 ? static_cast<f32>(i) / static_cast<f32>(count) : 0.0f;
-        Vec3 p = lerp(from, to, along);
+        const Vec3 base = lerp(from, to, along);
+        Vec3 p = base;
         switch (d.shape) {
             case FxShape::Point: break;
             case FxShape::Sphere: p += random_unit(rng) * (d.radius * sc * std::cbrt(rng.next_f32())); break;
@@ -188,16 +197,18 @@ void emit_particles(const FxComponentDef& d, const Instance& inst, u32 count, Ve
                           rng.range_f32(-d.extents.z, d.extents.z)) *
                      sc;
                 break;
-            case FxShape::Cone: {
+            case FxShape::Cone:
+            case FxShape::Ring: {
                 Vec3 u, v;
-                perpendicular_basis(axis_vector(d, inst, rng), &u, &v);
-                const f32 r = d.radius * sc * std::sqrt(rng.next_f32());
+                perpendicular_basis(plane_axis(d, inst, rng), &u, &v);
+                const f32 r = d.radius * sc * (d.shape == FxShape::Ring ? 1.0f : std::sqrt(rng.next_f32()));
                 const f32 a = rng.range_f32(0.0f, kTwoPi);
                 p += (u * std::cos(a) + v * std::sin(a)) * r;
                 break;
             }
         }
-        const Vec3 axis = axis_vector(d, inst, rng);
+        const Vec3 axis =
+            d.axis == FxAxis::Outward ? normalize_or(p - base, axis_vector(d, inst, rng)) : axis_vector(d, inst, rng);
         const Vec3 dir = d.axis == FxAxis::Random ? axis : random_in_cone(rng, axis, d.cone_angle);
         const f32 speed =
             rng.range_f32(d.speed_min, d.speed_max > d.speed_min ? d.speed_max : d.speed_min + 1e-6f) * sc;

@@ -5,18 +5,18 @@ demo player_collisions.gdem
 map replay_collisions
 ticks 640
 interval 64
-final_hash 0x90e99d222920033a
+final_hash 0x72666aea30be672d
 recorded_by gcc 13.3.0
-spells_hash 0xb1352abd72ab1178
+spells_hash 0x2f3abddde05e232a
 map_sim_hash 0x92e219f72fd7234c
-reason Playtest 2026-12-18: first-cast accuracy after 0.2 s idle (was 0.55-0.85 s) once the drift has settled; Thunder Rod first cast 0; casts leave from the smoothed camera eye
+reason arsenal v2 stage B: sv_bhop_cap default 1.20 (was 1.15; D-6 revised) changes the recorded MoveVars; items.gdf gains the Ice Wall and Wind Leap alternates, the real Rime Rune and three utilities (move-speed table and item data)
 statedump 1
 tick 0
 world map=replay_collisions map_sim=0x92e219f72fd7234c seed=0x5350454c4c534545 sim=1 live=8 high_water=37 players=3 projectiles=0 names=0
-movevars hash=0x9f1e3856495e01b1 nondefault=-
+movevars hash=0x8f09d3e9e7f87265 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=0 dummy_respawn_scale=1
-cs hash=0x168bc08bcec82252 serial=33
-spells defs_hash=0xb1352abd72ab1178 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
+cs hash=0xa25ef51d0c6837f1 serial=40
+spells defs_hash=0x2f3abddde05e232a casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
 ent 0 gen=1 type=world cls=worldspawn tn= tgt= team=0 flags=0x0011 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=0 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=0,0
 ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0023 origin=-250,0,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=5,0
 player 0 slot=0 name=alpha team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=0 cmd=0 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,0,0 forced=0,0,0 forced_seq=1
@@ -41,7 +41,7 @@ world =
 movevars =
 rules =
 cs =
-spells defs_hash=0xb1352abd72ab1178 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
+spells defs_hash=0x2f3abddde05e232a casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-67.32184,0,36.03125 velocity=215,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
 player 0 slot=0 name=alpha team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=3,4,1,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=64 cmd=64 view=0,0,0 move=127,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
@@ -90,7 +90,7 @@ tick 192
 world map=replay_collisions map_sim=0x92e219f72fd7234c seed=0x5350454c4c534545 sim=1 live=9 high_water=37 players=4 projectiles=0 names=0
 movevars =
 rules =
-cs hash=0x870397420dbf7bd0 serial=34
+cs hash=0xbdd2aa01aa427289 serial=41
 spells =
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-15.100037,-21.428333,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=5,0
@@ -264,7 +264,7 @@ tick 576
 world map=replay_collisions map_sim=0x92e219f72fd7234c seed=0x5350454c4c534545 sim=1 live=8 high_water=37 players=3 projectiles=0 names=0
 movevars =
 rules =
-cs hash=0x168bc08bcec82252 serial=35
+cs hash=0xa25ef51d0c6837f1 serial=42
 spells =
 ent 0 =
 ent 1 =

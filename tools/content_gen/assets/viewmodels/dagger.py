@@ -36,15 +36,14 @@ IDLE_SECONDS = 4.0
 RECTS = {"blade": (192, 128, 64, 128)}      # u across the blade (edge to edge), v from the guard to the tip
 PALETTE = {
     "sleeve": (44, 40, 46),
-    "cuff": (30, 27, 32),
-    "trim": (74, 52, 44),
-    "glove": (46, 34, 30),
-    "stitch": (96, 70, 56),
     "wrap": (52, 36, 30),
     "wood_cap": (40, 30, 26),
     "metal": (138, 140, 148),
     "crystal": [(0.0, (70, 6, 10)), (0.5, (170, 24, 30)), (0.8, (240, 90, 70)), (1.0, (255, 210, 190))],
     "crystal_edge": (255, 190, 170),
+    # The gloves (glove.py). Black leather, oxblood trim, steel.
+    "glove": (80, 66, 66), "glove_dark": (44, 36, 38), "glove_trim": (126, 30, 34), "glove_metal": (150, 152, 160),
+    "glove_gem": (240, 48, 44), "stitch": (166, 120, 100),
 }
 
 BLADE_START = 3.25        # along the grip axis from G: where the blade leaves the guard

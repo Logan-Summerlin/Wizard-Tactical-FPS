@@ -5,6 +5,7 @@
 #include <doctest.h>
 
 #include "bot_test_util.h"
+#include "engine/core/bit_equal.h"
 #include "game/server/sv_combat.h"
 
 using namespace game;
@@ -116,4 +117,47 @@ TEST_CASE("bot perception: fog hides a target until Thunder parts it") {
     // Parted by a Thunder blast: seen through it.
     combat_go_off(*sw, kNullEntity, kNullEntity, *thunder, Vec3(-300, 900, 0), Vec3(0, 0, 1));
     CHECK(bot_can_see(w, *w.player(viewer), target));
+}
+
+// A room with three walls across the line of fire along +x, 800 apart in y: a low one (a parapet:
+// only a head shows over it), a hanging one (only shins show under it) and a full one.
+TEST_CASE("bot aim: a target behind low cover is shot where it shows") {
+    const stest::SpellsOn spells;
+    stest::MapBuilder b;
+    b.room(Vec3(-1024, -1280, 0), Vec3(1024, 1280, 384));
+    b.world_box(Vec3(-8, -900, 0), Vec3(8, -700, 58));   // parapet
+    b.world_box(Vec3(-8, -100, 30), Vec3(8, 100, 384));  // hanging wall
+    b.world_box(Vec3(-8, 700, 0), Vec3(8, 900, 384));    // full wall
+    b.spawn(Vec3(-600, 0, 40), 0.0f);
+    const std::unique_ptr<GameWorld> world = stest::make_world(b.build());
+    GameWorld& w = *world;
+    const u32 viewer = static_cast<u32>(w.add_player("viewer", kTeamCovenant, true));
+    const u32 target = static_cast<u32>(w.add_player("target", kTeamWardens, true));
+    const PlayerComponent& v = *w.player(viewer);
+    const PlayerComponent& q = *w.player(target);
+    const auto stand = [&](f32 y, f32 target_x) {
+        stest::place(w, viewer, Vec3(-600, y, 40));
+        stest::place(w, target, Vec3(target_x, y, 40));
+    };
+    const auto head = [&] { return bot_eye(q); };
+    const auto chest = [&] { return q.pm.origin + Vec3(0, 0, 8); };
+    const auto shins = [&] { return bot_feet(q) + Vec3(0, 0, 12); };
+
+    // In the open: the point asked for.
+    stand(400.0f, 40.0f);
+    CHECK(grim::bit_equal(bot_aim_point(w, v, target, true), head()));
+    CHECK(grim::bit_equal(bot_aim_point(w, v, target, false), chest()));
+    // Behind the parapet the chest is hidden: the head, whichever was asked for (aiming at the chest,
+    // bots shot the parapet of Mirewood Abbey's gallery until the round ran out).
+    stand(-800.0f, 40.0f);
+    CHECK(grim::bit_equal(bot_aim_point(w, v, target, true), head()));
+    CHECK(grim::bit_equal(bot_aim_point(w, v, target, false), head()));
+    // Under the hanging wall only the shins show.
+    stand(0.0f, 40.0f);
+    CHECK(grim::bit_equal(bot_aim_point(w, v, target, true), shins()));
+    CHECK(grim::bit_equal(bot_aim_point(w, v, target, false), shins()));
+    // Nothing shows behind the full wall: the point asked for (the aim stays where the target went).
+    stand(800.0f, 40.0f);
+    CHECK(grim::bit_equal(bot_aim_point(w, v, target, true), head()));
+    CHECK(grim::bit_equal(bot_aim_point(w, v, target, false), chest()));
 }

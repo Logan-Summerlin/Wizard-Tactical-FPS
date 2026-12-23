@@ -22,11 +22,17 @@
 #include "engine/render/scene.h"
 #include "engine/render/view.h"
 #include "engine/render/world.h"
+#include "game/client/cl_character.h"
+#include "game/client/cl_footsteps.h"
 #include "game/client/cl_freecam.h"
 #include "game/client/cl_input.h"
 #include "game/client/cl_local.h"
+#include "game/client/cl_map_fx.h"
 #include "game/client/cl_roster.h"
+#include "game/client/cl_team_colors.h"
+#include "game/client/cl_viewed.h"
 #include "game/client/cl_viewmodel_anim.h"
+#include "game/client/cl_voice.h"
 #include "game/shared/effect_events.h"
 #include "game/shared/spell_cast.h"
 
@@ -45,17 +51,35 @@ grim::Cvar cl_drawothers("cl_drawothers", "1", grim::CVAR_CHEAT, "Draws other ch
 
 constexpr const char* kFallbackViewmodel = "viewmodels/v_staff";
 constexpr u32 kMaxViewmodels = 32;  // more than the items of items.gdf: every name is cached
+constexpr u32 kBarrierModels = 4;   // barrier models drawn (the Arcane Barrier, the Ice Wall, the Bulwark)
 // Brush models whose visibility the client tracks (indices beyond are always shown).
 constexpr u32 kMaxTrackedBrushModels = 4096;
+// Units ahead of the focus at which the own first-person beam starts (arsenal-v2 2.3), and the
+// scale of its width and jitter: seen along the view from the focus, a full-width beam would cover
+// the screen; a thin one leaves the focus on screen and runs to the crosshair.
+constexpr f32 kOwnBeamLead = 6.0f;
+constexpr f32 kOwnBeamScale = 0.3f;
+// Opacity of the viewed player's own stream (arsenal-v2 2.2), which the caster sees along its axis.
+constexpr f32 kOwnStreamAlpha = 0.18f;
+// A field's effect is authored for a field of this radius and drawn at the field's own (scale =
+// radius / this), so one effect marks the edge of fields of several sizes (fx.gdf).
+constexpr f32 kFieldFxRadius = 100.0f;
+// An item wall's rise and fall effects are spawned at this many points along its length.
+constexpr u32 kWallFxPoints = 4;
+
+// What a running channel draws and plays (arsenal-v2 2.1): its effect along the view and its loop.
+struct ChannelPresentation {
+    grim::FxHandle fx;
+    grim::VoiceHandle loop;
+    u16 item = 0;  // the item (id + 1) whose channel it shows
+};
 
 struct EntityPresentation {
     u32 handle = 0;  // EntityState::handle seen last (a new handle = a new entity)
     u64 seen_frame = 0;
-    // Characters.
-    i32 clip = -1;
-    f32 clip_time = 0.0f;
     // Projectiles.
     grim::FxHandle fx;
+    u16 fx_seq = 0;  // the anim_seq its fx was spawned for (a proximity glyph changes it when armed)
     // Dropped seed / planted Rift / zoom glint effects (Sunder).
     grim::FxHandle mode_fx;
     u8 mode_fx_kind = 0;
@@ -63,6 +87,11 @@ struct EntityPresentation {
     // Ambient loop sounds.
     grim::VoiceHandle loop;
     u16 loop_sound = 0;
+    // Characters: a running channel.
+    ChannelPresentation channel;
+    // Barriers: 0 not seen yet, 1 standing (or rising), 2 going down; the base seen last frame.
+    u8 barrier_phase = 0;
+    Vec3 barrier_base;
     // Brush movers: the transform applied last (only changes are pushed, so
     // a static brush entity never overrides model_offset).
     bool brush_applied = false;
@@ -87,12 +116,16 @@ struct ViewState {
     grim::ModelHandle roster[kTeamCount][kRosterPerTeam];
     grim::ModelHandle team_models[kTeamCount];
     bool characters_loaded = false;
-    grim::ModelHandle barrier;  // the Arcane Barrier (MVP M8); looked up once
-    bool barrier_looked_up = false;
+    // Barrier models by config string model id (the Arcane Barrier, the item walls), looked up once.
+    grim::ModelHandle barrier[kBarrierModels];
+    u16 barrier_id[kBarrierModels] = {};
+    grim::ModelHandle ghost;  // the Wizard's Barrier ghost (by its signature's model name)
+    bool ghost_looked_up = false;
     ViewmodelCache viewmodels[kMaxViewmodels];
     u32 viewmodel_count = 0;
     // Viewmodel animation (cl_viewmodel_anim.h).
     grim::ModelHandle vm_model;
+    u32 vm_entity = 0;        // whose item it is: ViewedCharacter::entity
     ViewmodelClips vm_clips;  // of vm_model
     ViewmodelAnim vm_anim;
     grim::Pose vm_pose;     // the pose drawn last: where a clip that interrupts another starts from
@@ -103,7 +136,10 @@ struct ViewState {
     f32 bob_time = 0.0f;
     u32 projectile_fx_pending[kMaxEntities / 32] = {};  // projectile entities whose flight fx came from an event
     grim::FxId projectile_fx_id[kMaxEntities] = {};
-    f32 fog_cover = 0.0f;  // 0..1: how deep the camera is inside an unparted fog field this frame
+    f32 fog_cover = 0.0f;             // 0..1: how deep the camera is inside an unparted fog field this frame
+    ChannelPresentation own_channel;  // the viewed player's channel (drawn from the viewmodel's focus)
+    Vec3 vm_focus;                    // the viewmodel's focus_tip in the main view (vm_focus_valid)
+    bool vm_focus_valid = false;
     bool initialized = false;
 };
 
@@ -180,11 +216,7 @@ grim::ModelHandle viewmodel_for(std::string_view name) {
     return h;
 }
 
-grim::Vec4 team_color(u8 team) {
-    if (team == kTeamCovenant) return grim::Vec4(grim::kTeamColorEmber, 1.0f);
-    if (team == kTeamWardens) return grim::Vec4(grim::kTeamColorAzure, 1.0f);
-    return grim::Vec4(0.6f, 0.6f, 0.6f, 1.0f);
-}
+grim::Vec4 team_color(u8 team) { return grim::Vec4(team_mask_color(team), 1.0f); }
 
 void play_sound_name(std::string_view name, Vec3 position, f32 volume, u32 entity) {
     if (name.empty() || !grim::audio_initialized()) return;
@@ -265,6 +297,12 @@ void viewmodel_play(ViewmodelClip clip, f32 real_seconds = 0.0f) {
     if (grim::model_data(s.vm_model)) viewmodel_anim_play(s.vm_anim, s.vm_clips, clip, real_seconds);
 }
 
+// The entity whose hands the first-person view shows: the own player or the spectated teammate.
+bool is_viewed(const ClientFrame& f, EntityHandle h) {
+    if (!f.first_person) return false;
+    return f.spectated ? h.index() == f.spectated : is_own(f, h);
+}
+
 void spell_event(const ClientFrame& f, const GameEvent& e) {
     ViewState& s = vw();
     const u32 kind = e.flags & kSpellEvKindMask;
@@ -273,7 +311,7 @@ void spell_event(const ClientFrame& f, const GameEvent& e) {
         case kSpellEvCast:
             spawn_fx(f, e.id, e.position, e.normal, e.normal, 1.0f, owner);
             flash_light(flash_origin(e.position, e.normal, 24.0f), e.iparam, e.fparam);
-            if (is_own(f, e.entity) && f.first_person) {
+            if (is_viewed(f, e.entity)) {
                 viewmodel_play((e.flags & kSpellEvAltFlag) ? ViewmodelClip::CastAlt : ViewmodelClip::Cast);
             }
             break;
@@ -315,8 +353,9 @@ void spell_event(const ClientFrame& f, const GameEvent& e) {
             if (is_own(f, e.entity)) play_sound_ui("spells/dryfire");
             break;
         case kSpellEvRechargeStart:
-            // iparam: the recharge's length in ticks (an archetype can shorten it).
-            if (is_own(f, e.entity) && f.first_person) {
+            // iparam: the recharge's length in ticks (an archetype can shorten it). Fuel (an item
+            // with a channel) refills without a clip.
+            if (is_viewed(f, e.entity) && !channel_cast_of(spell_def_of(f, viewed_character(f).item))) {
                 viewmodel_play(ViewmodelClip::Recharge, static_cast<f32>(e.iparam) / static_cast<f32>(grim::kTickRate));
             }
             break;
@@ -325,6 +364,13 @@ void spell_event(const ClientFrame& f, const GameEvent& e) {
             hud_archetype_event(f, e);
             break;
         case kSpellEvStatus: hud_archetype_event(f, e); break;
+        case kSpellEvChannelStart:
+            // One cast clip per channel: the viewmodel holds its pose while the channel lasts.
+            spawn_fx(f, e.id, e.position, e.normal, e.normal, 1.0f, owner);
+            if (is_viewed(f, e.entity)) {
+                viewmodel_play((e.flags & kSpellEvAltFlag) ? ViewmodelClip::CastAlt : ViewmodelClip::Cast);
+            }
+            break;
         default: break;
     }
 }
@@ -381,6 +427,8 @@ void mode_event_sound(const ClientFrame& f, const GameEvent& e) {
 
 void event(const ClientFrame& f, const GameEvent& e) {
     const u32 ent = e.entity.index();
+    character_event(f, e);
+    voice_event(f, e);
     switch (e.type) {
         case GameEventType::Sound:
             if (f.cs) play_sound_name(f.cs->sound_name(e.id), e.position, e.fparam, ent);
@@ -396,7 +444,7 @@ void event(const ClientFrame& f, const GameEvent& e) {
             if (is_own(f, e.entity)) {
                 hud_damage_taken(e.fparam, e.normal, (flags & kDmgEvWardHit) != 0, (flags & kDmgEvWardBroke) != 0);
                 if (flags & kDmgEvWardBroke) play_sound_ui("ui/ward_break");
-                play_sound_name("player/hurt", e.position, 1.0f, ent);
+                if (!voice_replaces_hurt()) play_sound_name("player/hurt", e.position, 1.0f, ent);
             } else if (is_own(f, e.other)) {
                 const bool head = (flags & kDmgEvHeadshot) != 0;
                 const bool killed = (flags & kDmgEvKilled) != 0;
@@ -413,17 +461,8 @@ void event(const ClientFrame& f, const GameEvent& e) {
             hud_sunder_event(f, e);
             break;
         case GameEventType::Footstep:
-            if (e.iparam) {
-                const u32 n = (e.tick % 4u) + 1u;
-                char name[48];
-                grim::str_format(name, sizeof(name), "player/footstep_stone%u", n);
-                play_sound_name(name, e.position, 1.0f, ent);
-            }
-            break;
-        case GameEventType::Jump: play_sound_name("player/jump", e.position, 1.0f, ent); break;
-        case GameEventType::Land:
-            play_sound_name(e.iparam ? "player/land_hard" : "player/land", e.position, 1.0f, ent);
-            break;
+        case GameEventType::Jump:
+        case GameEventType::Land: footsteps_event(f, e); break;
         case GameEventType::MoverStart:
         case GameEventType::MoverStop:
             if (f.cs) play_sound_name(f.cs->sound_name(e.id), e.position, 1.0f, ent);
@@ -441,66 +480,17 @@ void event(const ClientFrame& f, const GameEvent& e) {
     }
 }
 
-// Character animation clip from the replicated state.
-i32 character_clip(const grim::Model& m, const EntityState& es, i32 current) {
-    const char* want = "idle";
-    const f32 speed = grim::length2d(es.velocity);
-    if (es.effect_bits & kEfDead) {
-        want = "death";
-    } else if (es.type == static_cast<u8>(EntityType::Minion) && es.anim_cycle == 255) {
-        want = "cast";  // a skeleton's swing wind-up (the telegraph)
-    } else if (!(es.effect_bits & kEfOnGround) && es.type == static_cast<u8>(EntityType::Player)) {
-        want = "jump";
-    } else if (es.duck_frac > 127) {
-        want = "crouch_idle";
-    } else if (speed > 160.0f) {
-        want = "run";
-    } else if (speed > 10.0f) {
-        want = "walk";
-    }
-    const i32 c = m.find_anim(want);
-    return c >= 0 ? c : current;
-}
-
 // Draws a character with the model of team `look` (a minion: the blockout, kTeamNone); which of
 // the team's characters follows from the entity number (a player's slot + 1). `color` is its team
 // colour (a minion: the undead tint); `flags` adds model flags (a Marked enemy: seen through
-// walls).
-void draw_character(EntityPresentation& p, const EntityState& es, f32 dt, u8 look, grim::Vec4 color, u32 flags = 0) {
-    const grim::ModelHandle h = character_model(look, es.number > 0 ? es.number - 1u : 0u);
-    const grim::Model* m = grim::model_data(h);
-    if (!m) return;
-    const i32 clip = character_clip(*m, es, p.clip);
-    if (clip != p.clip) {
-        p.clip = clip;
-        p.clip_time = 0.0f;
-    } else {
-        p.clip_time += dt;
-    }
-    grim::ModelInstance inst;
-    inst.model = h;
-    const Vec3 feet = es.origin + Vec3(0.0f, 0.0f, static_cast<f32>(es.mins[2]));
-    inst.transform = grim::model_transform(feet, Angles(0.0f, es.angles[1], 0.0f));
-    inst.team_color = color;
-    inst.flags = grim::MODEL_LIGHT_ORIGIN | flags;
-    inst.light_origin = es.origin;
-    if (es.effect_bits & kEfHurt) inst.flags |= grim::MODEL_FULLBRIGHT;  // one-tick hit flash
-    static grim::Pose pose;
-    static grim::Mat4 model_space[grim::kMaxBones];
-    static grim::SkinMatrix skin[grim::kMaxBones];
-    if (m->skinned()) {
-        const u32 bones = m->bone_count();
-        grim::pose_set_bind(*m, pose);
-        if (p.clip >= 0) {
-            grim::sample_anim(*m, static_cast<u32>(p.clip), p.clip_time, m->anim_loops(static_cast<u32>(p.clip)), pose);
-        }
-        grim::compute_model_space(*m, pose, std::span<grim::Mat4>(model_space, bones));
-        grim::compute_skin_matrices(*m, std::span<const grim::Mat4>(model_space, bones),
-                                    std::span<grim::SkinMatrix>(skin, bones));
-        inst.skin = skin;
-        inst.skin_count = bones;
-    }
-    grim::render_add_model(inst);
+// walls). Animation, pose and the held focus: cl_character.cpp.
+void draw_character(const ClientFrame& f, const EntityState& es, f32 dt, u8 look, grim::Vec4 color, u32 flags = 0) {
+    CharacterLook l;
+    l.model = character_model(look, es.number > 0 ? es.number - 1u : 0u);
+    l.team_color = color;
+    l.rim_color = team_rim_color(look);
+    l.flags = flags;
+    character_draw(f, es, dt, l);
 }
 
 // The undead tint of minions (Death school, sickly green; distinct from both team colours).
@@ -508,28 +498,83 @@ constexpr grim::Vec4 kUndeadTint(0.45f, 0.9f, 0.3f, 1.0f);
 // The colour a Hex Mark gives its target for the marking team (Death school green, seen through walls).
 constexpr grim::Vec4 kMarkedTint(0.55f, 1.0f, 0.35f, 1.0f);
 
-// An Arcane Barrier (MVP M8): its model at the entity origin (the base sinks below the floor while
-// it rises and when it goes down), violet, fullbright and a little translucent.
-// The Barrier's model ("models/props/barrier"), looked up once (none when the file is missing).
-grim::ModelHandle barrier_model(std::string_view name) {
-    ViewState& s = vw();
-    if (s.barrier_looked_up || name.empty()) return s.barrier;
-    s.barrier_looked_up = true;
+// A barrier's model (the Arcane Barrier's "models/props/barrier", an item wall's), loaded the
+// first time a barrier with that config string model id is drawn (none when the file is missing).
+grim::ModelHandle load_barrier_model(std::string_view name) {
+    if (name.empty()) return {};
     char path[96];
     const std::string_view rel = grim::str_starts_with(name, "models/") ? name.substr(7) : name;
     grim::str_format(path, sizeof(path), "models/%.*s.gmdl", static_cast<int>(rel.size()), rel.data());
-    if (grim::fs_exists(path)) s.barrier = grim::model_get(rel);
-    return s.barrier;
+    return grim::fs_exists(path) ? grim::model_get(rel) : grim::ModelHandle{};
 }
 
-void draw_barrier(const ClientFrame& f, const EntityState& es) {
-    const grim::ModelHandle model = barrier_model(f.cs ? f.cs->model_name(es.model_id) : std::string_view());
+grim::ModelHandle barrier_model(const ClientFrame& f, u16 model_id) {
+    ViewState& s = vw();
+    if (!model_id || !f.cs) return {};
+    for (u32 i = 0; i < kBarrierModels; ++i) {
+        if (s.barrier_id[i] == model_id) return s.barrier[i];
+        if (s.barrier_id[i] != 0) continue;
+        s.barrier_id[i] = model_id;
+        s.barrier[i] = load_barrier_model(f.cs->model_name(model_id));
+        return s.barrier[i];
+    }
+    return {};
+}
+
+// How opaque a standing barrier is drawn: the Wizard's Arcane Barrier a little translucent, an
+// item's Frost wall (the Ice Wall) pale and see-through, any other item's (the Bulwark's stone)
+// solid (arsenal-v2 2.10).
+f32 barrier_alpha(const ClientFrame& f, const EntityState& es) {
+    if (!es.held_item) return 0.8f;
+    const ItemSpellDef* def = spell_def_of(f, es.held_item);
+    return def && def->school == SpellSchool::Frost ? 0.55f : 1.0f;
+}
+
+// The effect of an item wall rising or going down (arsenal-v2 2.10), by its school (ice or stone),
+// spawned at kWallFxPoints points along the wall's base (a wall stands along a world axis). A
+// wall already standing when it comes into view shows no rise.
+void barrier_phase_fx(EntityPresentation& p, const ClientFrame& f, const EntityState& es) {
+    // The base, once the wall has bounds and its interpolated origin has settled (a new entity's
+    // first frames can still lerp from elsewhere): it never moves sideways.
+    const Vec3 base = es.origin + Vec3(0.0f, 0.0f, static_cast<f32>(es.mins[2]));
+    const bool settled = es.maxs[2] > 0 && grim::length2d(base - p.barrier_base) < 0.5f;
+    p.barrier_base = base;
+    if (!settled) return;
+    const u8 phase = (es.effect_bits & kEfDead) ? 2 : 1;
+    if (p.barrier_phase == phase) return;
+    const bool seen = p.barrier_phase != 0;
+    p.barrier_phase = phase;
+    const bool rising = es.mins[2] > 0;  // the part of the model still below the floor
+    const ItemSpellDef* def = spell_def_of(f, es.held_item);
+    if (!def || (phase == 1 && !rising) || (phase == 2 && !seen)) return;
+    const bool ice = def->school == SpellSchool::Frost;
+    const char* name =
+        phase == 1 ? (ice ? "ice_wall_rise" : "stone_wall_rise") : (ice ? "ice_wall_break" : "stone_wall_break");
+    const bool along_x = es.maxs[0] >= es.maxs[1];
+    const Vec3 axis = along_x ? Vec3(1.0f, 0.0f, 0.0f) : Vec3(0.0f, 1.0f, 0.0f);
+    const f32 half = static_cast<f32>(along_x ? es.maxs[0] : es.maxs[1]);
+    grim::FxSpawnParams fp;
+    fp.direction = axis;
+    fp.owner_key = static_cast<i32>(es.number);
+    for (u32 i = 0; i < kWallFxPoints; ++i) {
+        const f32 t = (static_cast<f32>(i) + 0.5f) / static_cast<f32>(kWallFxPoints) * 2.0f - 1.0f;
+        fp.origin = base + axis * (t * half);
+        grim::fx_spawn(name, fp);
+    }
+}
+
+// A barrier: its model at the entity origin (the base sinks below the floor while it rises and
+// when it goes down), fullbright; a hit flashes it, a dissolving one fades.
+void draw_barrier(EntityPresentation& p, const ClientFrame& f, const EntityState& es) {
+    if (es.held_item) barrier_phase_fx(p, f, es);
+    const grim::ModelHandle model = barrier_model(f, static_cast<u16>(es.model_id));
     if (!model.valid()) return;
     grim::ModelInstance inst;
     inst.model = model;
     inst.transform = grim::model_transform(es.origin, Angles(0.0f, es.angles[1], 0.0f));
     inst.flags = grim::MODEL_FULLBRIGHT | grim::MODEL_NO_SHADOW;
-    inst.alpha = (es.effect_bits & kEfDead) ? 0.45f : 0.8f;
+    const f32 alpha = barrier_alpha(f, es);
+    inst.alpha = (es.effect_bits & kEfDead) ? alpha * 0.55f : alpha;
     if (es.effect_bits & kEfHurt) inst.alpha = 1.0f;  // a hit flashes it
     grim::render_add_model(inst);
 }
@@ -546,7 +591,12 @@ void draw_barrier_ghost(const ClientFrame& f, const grim::RenderView& view) {
     if (!sig || sig->delivery != SignatureDelivery::Barrier) return;
     BarrierPlacement place;
     if (!barrier_placement(*f.collision, *sig, 0.7f, view.origin, grim::angles_forward(view.angles), &place)) return;
-    const grim::ModelHandle model = barrier_model(sig->model.view());
+    ViewState& s = vw();
+    if (!s.ghost_looked_up) {
+        s.ghost_looked_up = true;
+        s.ghost = load_barrier_model(sig->model.view());
+    }
+    const grim::ModelHandle model = s.ghost;
     if (!model.valid()) return;
     grim::ModelInstance inst;
     inst.model = model;
@@ -591,6 +641,11 @@ void update_projectile(EntityPresentation& p, const ClientFrame& f, const Entity
     ViewState& s = vw();
     const u32 n = es.number;
     const bool pending = (s.projectile_fx_pending[n / 32] >> (n % 32)) & 1u;
+    // A new look on the entity (an armed glyph, arsenal-v2 2.9): the old fx goes.
+    if (p.fx.valid() && !pending && p.fx_seq != 0 && es.anim_seq != p.fx_seq) {
+        grim::fx_stop(p.fx, false);
+        p.fx = {};
+    }
     if (!p.fx.valid() || !grim::fx_alive(p.fx)) {
         // The flight fx comes from the cast event, or from the entity (anim_seq) when joined mid-flight.
         const grim::FxId id = pending ? s.projectile_fx_id[n] : static_cast<grim::FxId>(es.anim_seq);
@@ -602,6 +657,7 @@ void update_projectile(EntityPresentation& p, const ClientFrame& f, const Entity
         fp.velocity = es.velocity;
         fp.owner_key = static_cast<i32>(n);
         p.fx = grim::fx_spawn(name, fp);
+        p.fx_seq = es.anim_seq;
         s.projectile_fx_pending[n / 32] &= ~(1u << (n % 32));
     }
     if (p.fx.valid()) {
@@ -610,9 +666,9 @@ void update_projectile(EntityPresentation& p, const ClientFrame& f, const Entity
     }
 }
 
-// An area field (fog, a fire pool): its look (anim_seq = fx id) while it lasts. A parted fog
-// cloud stops emitting and thins out; it fills in again when it closes. A camera inside an
-// unparted fog cloud is covered by it (view_fog_cover).
+// An area field (fog, a fire pool): its look (anim_seq = fx id), drawn at the field's radius, while
+// it lasts. A parted fog cloud stops emitting and thins out; it fills in again when it closes. A
+// camera inside an unparted fog cloud is covered by it (view_fog_cover).
 void update_field(EntityPresentation& p, const ClientFrame& f, const EntityState& es, Vec3 eye) {
     constexpr f32 kFogEdge = 32.0f;  // the cover ramps up over this depth inside the cloud
     const bool parted = (es.effect_bits & kEfFieldParted) != 0;
@@ -632,6 +688,7 @@ void update_field(EntityPresentation& p, const ClientFrame& f, const EntityState
     fp.origin = es.origin;
     fp.direction = Vec3(0.0f, 0.0f, 1.0f);
     fp.normal = Vec3(0.0f, 0.0f, 1.0f);
+    fp.scale = es.maxs[0] > 0 ? static_cast<f32>(es.maxs[0]) / kFieldFxRadius : 1.0f;
     fp.owner_key = static_cast<i32>(es.number);
     p.fx = grim::fx_spawn(name, fp);
 }
@@ -715,7 +772,87 @@ void draw_rift(EntityPresentation& p, const ClientFrame& f, const EntityState& e
     }
 }
 
+void stop_channel(ChannelPresentation& c) {
+    if (c.fx.valid()) grim::fx_stop(c.fx, false);
+    if (c.loop.valid()) grim::sound_stop(c.loop);
+    c = ChannelPresentation{};
+}
+
+// A running channel of `item` (id + 1) cast from `from` (the focus) with the caster's eye and view
+// direction: its effect follows the view (a beam to the first solid point the view meets: the
+// client traces its own collision), its loop plays at the focus. nullptr `cd`: no channel. `own`:
+// the viewed player's channel, seen along the view.
+void update_channel(ChannelPresentation& c, const ClientFrame& f, const CastDef* cd, u16 item, Vec3 from, Vec3 eye,
+                    Vec3 dir, u32 owner, bool own) {
+    if (!cd) {
+        if (c.item) stop_channel(c);
+        return;
+    }
+    if (c.item != item) stop_channel(c);
+    c.item = item;
+    Vec3 end = eye + dir * cd->range;
+    if (cd->delivery == CastDelivery::Beam && f.collision) {
+        const grim::TraceResult tr = f.collision->trace(eye, end, Vec3(), Vec3(), grim::gbsp::kMaskShot);
+        end = tr.end_pos;
+    }
+    if (!c.fx.valid() || !grim::fx_alive(c.fx)) {
+        grim::FxSpawnParams p;
+        p.origin = from;
+        p.direction = dir;
+        p.end = end;
+        p.has_end = true;
+        p.owner_key = static_cast<i32>(owner);
+        if (own && cd->delivery == CastDelivery::Stream) {
+            // Seen along the view, every flame of the jet stacks over the crosshair: the caster's own
+            // is drawn fainter, so the target stays visible through it.
+            p.alpha = kOwnStreamAlpha;
+            p.flags = grim::FX_SPAWN_OWNER;
+        }
+        if (own && cd->delivery == CastDelivery::Beam) p.scale = kOwnBeamScale;
+        c.fx = cd->channel_fx.name.empty() ? grim::FxHandle() : grim::fx_spawn(cd->channel_fx.name.view(), p);
+    } else {
+        grim::fx_set_motion(c.fx, from, dir, Vec3());
+        grim::fx_set_endpoints(c.fx, from, end);
+    }
+    if (c.loop.valid()) {
+        grim::sound_set_position(c.loop, from);
+    } else if (!cd->loop_sound.name.empty() && grim::audio_initialized()) {
+        const grim::SoundDefId def = grim::sound_def_find(cd->loop_sound.name.view());
+        if (def.valid()) {
+            grim::PlayParams pp = grim::PlayParams::at(from);
+            pp.loop = true;
+            pp.entity = owner;
+            c.loop = grim::sound_play(def, pp);
+        }
+    }
+}
+
+// Another character's channel (kEfSpellChanneling): drawn from a point in front of its eye.
+void update_character_channel(EntityPresentation& p, const ClientFrame& f, const EntityState& es) {
+    const bool on = (es.effect_bits & kEfSpellChanneling) && !(es.effect_bits & kEfDead);
+    const CastDef* cd = on ? channel_cast_of(spell_def_of(f, es.held_item)) : nullptr;
+    const Vec3 eye = es.origin + Vec3(0.0f, 0.0f, es.duck_frac > 127 ? kEyeOffsetDuck : kEyeOffsetStand);
+    Vec3 fwd, right, up;
+    grim::angle_vectors(Angles(es.angles[0], es.angles[1], 0.0f), &fwd, &right, &up);
+    update_channel(p.channel, f, cd, es.held_item, eye + fwd * 20.0f + right * 8.0f - up * 12.0f, eye, fwd, es.number,
+                   false);
+}
+
+// The viewed character's channel, from the viewmodel's focus.
+void update_viewed_channel(const ClientFrame& f, const ViewedCharacter& viewed, const grim::RenderView& view) {
+    ViewState& s = vw();
+    const CastDef* cd = viewed.channel;
+    Vec3 fwd, right, up;
+    grim::angle_vectors(view.angles, &fwd, &right, &up);
+    Vec3 from = s.vm_focus_valid ? s.vm_focus : view.origin + fwd * 20.0f + right * 6.0f - up * 8.0f;
+    // Seen along the view, a beam's first units would cover the screen: it starts a little ahead.
+    if (cd && cd->delivery == CastDelivery::Beam) from += fwd * kOwnBeamLead;
+    update_channel(s.own_channel, f, cd, viewed.item, from, view.origin, fwd, viewed.entity, true);
+}
+
 void drop_presentation(EntityPresentation& p) {
+    character_forget(static_cast<u32>(&p - vw().ents));
+    stop_channel(p.channel);
     if (p.mode_fx.valid()) grim::fx_stop(p.mode_fx, false);
     if (p.fx.valid()) grim::fx_stop(p.fx, false);
     if (p.loop.valid()) grim::sound_stop(p.loop);
@@ -730,13 +867,6 @@ ViewmodelClips viewmodel_clips_of(const grim::Model& m) {
         if (c.index[i] >= 0) c.seconds[i] = m.anim_duration(static_cast<u32>(c.index[i]));
     }
     return c;
-}
-
-// Seconds until the held item's running recharge completes (0: none).
-f32 recharge_seconds_left(const ClientFrame& f) {
-    const u32 end = f.player.spell.recharge_end_tick;
-    if (end <= f.server_tick) return 0.0f;
-    return static_cast<f32>(end - f.server_tick) / static_cast<f32>(grim::kTickRate);
 }
 
 // The pose of the playing clip in `pose`. A clip that has just interrupted another keeps, fading
@@ -767,19 +897,19 @@ void viewmodel_pose(ViewState& s, const grim::Model& m, grim::Pose& pose) {
     s.vm_pose_valid = true;
 }
 
-// The model of the held item; a newly held one starts its draw clip.
-grim::ModelHandle held_viewmodel(const ClientFrame& f) {
+// The model of the viewed character's item; a newly held one, and the item of a character the view
+// has just changed to, starts its draw clip.
+grim::ModelHandle held_viewmodel(const ClientFrame& f, const ViewedCharacter& viewed) {
     ViewState& s = vw();
-    const PlayerState& ps = f.player;
     std::string_view name;
-    if (ps.held_index < ps.inventory_count && ps.held_index < kMaxInventory && f.items) {
-        const u16 item = ps.inventory[ps.held_index];
-        if (item && item - 1u < f.items->count()) name = f.items->at(item - 1u).viewmodel.view();
+    if (viewed.item && f.items && viewed.item - 1u < f.items->count()) {
+        name = f.items->at(viewed.item - 1u).viewmodel.view();
     }
     const grim::ModelHandle h = viewmodel_for(name);
-    if (h == s.vm_model) return h;
+    if (h == s.vm_model && viewed.entity == s.vm_entity) return h;
     const grim::Model* m = grim::model_data(h);
     s.vm_model = h;
+    s.vm_entity = viewed.entity;
     s.vm_clips = m ? viewmodel_clips_of(*m) : ViewmodelClips{};
     s.vm_anim = ViewmodelAnim{};
     s.vm_fades_seen = 0;
@@ -788,27 +918,28 @@ grim::ModelHandle held_viewmodel(const ClientFrame& f) {
     return h;
 }
 
-void draw_viewmodel(const ClientFrame& f, const grim::RenderView& view, f32 dt) {
+void draw_viewmodel(const ClientFrame& f, const ViewedCharacter& viewed, const grim::RenderView& view, f32 dt) {
     ViewState& s = vw();
-    const PlayerState& ps = f.player;
     const bool inspect_down = cl_button_down(kClInspect);
-    const bool inspect = inspect_down && !s.inspect_was_down;
+    const bool inspect = inspect_down && !s.inspect_was_down && !f.spectated;
     s.inspect_was_down = inspect_down;
-    if (f.has_player && !ps.alive) s.vm_model = {};  // the next life draws the item again
-    if (!f.first_person || !f.has_player || !ps.alive || !r_drawviewmodel.b()) return;
-    const grim::ModelHandle h = held_viewmodel(f);
+    // Nobody's hands: the next life, or the next teammate, draws the item again.
+    if (f.first_person && !viewed.entity) s.vm_model = {};
+    s.vm_focus_valid = false;
+    if (!viewed.entity || !r_drawviewmodel.b()) return;
+    const grim::ModelHandle h = held_viewmodel(f, viewed);
     const grim::Model* m = grim::model_data(h);
     if (!m) return;
     ViewmodelFrame step;
     step.dt = dt;
-    step.recharge_seconds = recharge_seconds_left(f);
-    step.recharge_due = step.recharge_seconds <= 0.0f && ps.held_index < kMaxInventory &&
-                        ps.spell.charges[ps.held_index] == 0 && ps.spell.reserve[ps.held_index] > 0;
+    step.recharge_seconds = viewed.recharge_seconds;
+    step.recharge_due = viewed.recharge_due;
     step.inspect = inspect;
+    step.channeling = viewed.channel != nullptr;  // holds the cast pose
     viewmodel_anim_advance(s.vm_anim, s.vm_clips, step);
     // Bob: a small figure-eight while running on the ground.
-    const f32 speed = grim::length2d(f.player_velocity);
-    const bool ground = ps.pm.ground_model != -1;
+    const f32 speed = grim::length2d(viewed.velocity);
+    const bool ground = viewed.on_ground;
     const f32 amount = ground ? grim::clamp(speed / 250.0f, 0.0f, 1.2f) * cl_bob.f() : 0.0f;
     s.bob_time += dt * (ground ? 1.0f : 0.0f) * (0.5f + speed / 320.0f) * 6.0f;
     const Vec3 bob(0.0f, std::sin(s.bob_time) * 0.6f * amount, -std::fabs(std::cos(s.bob_time)) * 0.8f * amount);
@@ -829,6 +960,17 @@ void draw_viewmodel(const ClientFrame& f, const grim::RenderView& view, f32 dt) 
                                     std::span<grim::SkinMatrix>(skin, bones));
         inst.skin = skin;
         inst.skin_count = bones;
+        // Where a channel leaves the focus: the focus_tip attachment, mapped into the main view.
+        const i32 tip = m->find_attachment("focus_tip");
+        if (tip >= 0) {
+            const Vec3 local =
+                grim::attachment_transform(*m, std::span<const grim::Mat4>(model_space, bones), static_cast<u32>(tip))
+                    .translation_part();
+            grim::Mat4 t = inst.transform;
+            if (!cl_righthand.b()) t = t * grim::Mat4::scale(Vec3(1.0f, -1.0f, 1.0f));
+            s.vm_focus = grim::model_viewmodel_to_world(view, grim::transform_point(t, local), grim::viewmodel_fov.f());
+            s.vm_focus_valid = true;
+        }
     }
     grim::render_add_model(inst);
 }
@@ -859,9 +1001,16 @@ void view_shutdown() {
         }
     }
     s.characters_loaded = false;
-    if (s.barrier.valid()) grim::model_release(s.barrier);
-    s.barrier = {};
-    s.barrier_looked_up = false;
+    character_shutdown();
+    voice_shutdown();
+    for (u32 i = 0; i < kBarrierModels; ++i) {
+        if (s.barrier[i].valid()) grim::model_release(s.barrier[i]);
+        s.barrier[i] = {};
+        s.barrier_id[i] = 0;
+    }
+    if (s.ghost.valid()) grim::model_release(s.ghost);
+    s.ghost = {};
+    s.ghost_looked_up = false;
     s.vm_model = {};
     s.initialized = false;
 }
@@ -869,11 +1018,15 @@ void view_shutdown() {
 void view_reset() {
     ViewState& s = vw();
     for (EntityPresentation& p : s.ents) {
-        if (p.fx.valid() || p.loop.valid() || p.mode_fx.valid()) drop_presentation(p);
+        if (p.fx.valid() || p.loop.valid() || p.mode_fx.valid() || p.channel.item) drop_presentation(p);
         p = EntityPresentation{};
     }
+    stop_channel(s.own_channel);
     for (u32& w : s.projectile_fx_pending) w = 0;
     for (u64& w : s.brush_hidden) w = 0;  // a newly bound map shows every brush model
+    character_reset();
+    footsteps_reset();
+    voice_reset();
     s.vm_model = {};
     s.vm_anim = ViewmodelAnim{};
     s.vm_pose_valid = false;
@@ -940,19 +1093,21 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
                 const u8 own_team = frame.has_player ? frame.player.team : static_cast<u8>(kTeamNone);
                 const bool marked = (es.mode_bits & mode_bit_marked_by(own_team)) != 0 && !(es.effect_bits & kEfDead);
                 if (shown) {
-                    draw_character(p, es, dt, es.team, marked ? kMarkedTint : team_color(es.team),
+                    draw_character(frame, es, dt, es.team, marked ? kMarkedTint : team_color(es.team),
                                    marked ? grim::MODEL_DEPTH_HACK | grim::MODEL_FULLBRIGHT : 0u);
                 }
                 // The glint of a zoomed long-range focus, seen by everyone else.
                 const bool glint = shown && (es.mode_bits & kMbZoomGlint) && !(es.effect_bits & kEfDead);
                 set_mode_fx(p, glint ? kModeFxGlint : kModeFxNone,
                             es.origin + Vec3(0.0f, 0.0f, es.duck_frac > 127 ? kEyeOffsetDuck : kEyeOffsetStand));
+                if (es.number != frame.own_entity && es.number != frame.spectated)
+                    update_character_channel(p, frame, es);
                 break;
             }
             case EntityType::Minion:
-                if (cl_drawothers.b()) draw_character(p, es, dt, kTeamNone, kUndeadTint);
+                if (cl_drawothers.b()) draw_character(frame, es, dt, kTeamNone, kUndeadTint);
                 break;
-            case EntityType::Barrier: draw_barrier(frame, es); break;
+            case EntityType::Barrier: draw_barrier(p, frame, es); break;
             case EntityType::DroppedItem: draw_dropped_item(p, frame, es); break;
             case EntityType::RiftSeed: draw_rift(p, frame, es); break;
             case EntityType::Projectile: update_projectile(p, frame, es); break;
@@ -972,23 +1127,33 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
         me.team = frame.player.team;
         me.origin = frame.player_origin;
         me.velocity = frame.player_velocity;
+        me.angles[0] = frame.view_angles.pitch;
         me.angles[1] = frame.view_angles.yaw;
+        const PlayerState& ps = frame.player;
+        if (ps.held_index < ps.inventory_count && ps.held_index < kMaxInventory)
+            me.held_item = ps.inventory[ps.held_index];
+        if (ps.spell.recharge_end_tick > frame.server_tick) me.effect_bits |= kEfSpellRecharging;
         me.mins[2] = static_cast<i16>(pmove_hull_mins(frame.player.pm).z);
         me.duck_frac = static_cast<u8>(grim::clamp(frame.player.pm.duck_amount, 0.0f, 1.0f) * 255.0f);
         if (frame.player.pm.ground_model != -1) me.effect_bits |= kEfOnGround;
         if (!frame.player.alive) me.effect_bits |= kEfDead;
-        draw_character(s.ents[frame.own_entity], me, dt, me.team, team_color(me.team));
+        draw_character(frame, me, dt, me.team, team_color(me.team));
         s.ents[frame.own_entity].seen_frame = s.frame;
     }
     // Entities that left the frame.
     for (EntityPresentation& p : s.ents) {
-        if (p.seen_frame != s.frame && (p.handle != 0 || p.fx.valid() || p.loop.valid() || p.mode_fx.valid())) {
+        if (p.seen_frame != s.frame &&
+            (p.handle != 0 || p.fx.valid() || p.loop.valid() || p.mode_fx.valid() || p.channel.item)) {
             drop_presentation(p);
         }
     }
+    voice_frame(frame, dt);
     draw_barrier_ghost(frame, view);
-    draw_viewmodel(frame, view, dt);
+    const ViewedCharacter viewed = viewed_character(frame);
+    draw_viewmodel(frame, viewed, view, dt);
+    update_viewed_channel(frame, viewed, view);
     freecam_add_lights();
+    map_fx_draw(dt);
     grim::fx_update(dt, view);
     if (grim::audio_initialized()) grim::audio_update(grim::audio_listener_from_angles(view.origin, view.angles));
 }

@@ -39,10 +39,14 @@ bind "2"            "slot2"
 bind "3"            "slot3"
 // scrolls and runes
 bind "4"            "slot4"
-// signature spell / Rift Seed
+// the Rift Seed
 bind "5"            "slot5"
-bind "q"            "lastinv"
+// signature spell (archetypes: hold for the Arcane Barrier's preview, let go to raise it)
+bind "q"            "+spell"
+bind "x"            "lastinv"
 bind "g"            "drop"
+// look at the held item (its inspect clip; any cast interrupts it)
+bind "f"            "+inspect"
 bind "MWHEELUP"     "invprev"
 bind "MWHEELDOWN"   "invnext"
 bind "b"            "buymenu"
@@ -87,6 +91,11 @@ r_render_scale      "1.0"
 r_aspect_mode       "native"
 // 256-colour palette pass
 r_palette_mode      "0"
+
+// --- Play Offline (main menu) ----------------------------------------------
+// the map of an offline match against bots (MVP_PLAN 4.4); also what the
+// package smoke test plays (tools/ci/package_smoke.py)
+ui_offline_map      "ashford_keep"
 
 // --- Network ---------------------------------------------------------------
 // interpolation delay in snapshots

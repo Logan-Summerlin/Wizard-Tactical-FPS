@@ -12,6 +12,7 @@
 #pragma once
 
 #include "engine/core/rng.h"
+#include "game/server/bot_arsenal.h"
 #include "game/server/bot_context.h"
 #include "game/server/bot_signature.h"
 #include "game/server/bot_utility.h"
@@ -61,6 +62,7 @@ public:
     u32 stuck_ticks() const { return stuck_ticks_; }
     const BotThrower& thrower() const { return thrower_; }
     const BotBarrierCaster& barrier_caster() const { return barrier_; }
+    const BotAltCaster& alt_caster() const { return alt_; }
 
     BotOutput think(const BotContext& ctx, u32 slot);
     // One line of state for `bot_debug` (goal, path, aim, stuck time).
@@ -74,7 +76,6 @@ private:
     void walk_route(const BotRoute& route, Vec3 feet, bool beyond_via);
     void decide_wardens(const BotContext& ctx, const PlayerComponent& p, u32 slot);
     void decide_retake(const BotContext& ctx, const PlayerComponent& p, u32 slot);
-    bool retake_grouped(const BotContext& ctx, const PlayerComponent& p, Vec3 rift) const;
     bool sneaks(const BotContext& ctx, const PlayerComponent& p) const;
     void take_cover(const BotContext& ctx, const PlayerComponent& p);
     bool covering(u32 tick) const { return tick < cover_until_; }
@@ -112,6 +113,11 @@ private:
     bool throw_utility(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
     void pick_archetype(const BotContext& ctx, const PlayerComponent& p, u32 slot, BotOutput* out);
     bool raise_barrier(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
+    bool cast_alt(const BotContext& ctx, const PlayerComponent& p, bool fighting, BotOutput* out);
+    void log_use(const BotContext& ctx, const PlayerComponent& p, u16 item, bool alt);
+    void keep_clear(const BotContext& ctx, const PlayerComponent& p);
+    bool can_break(const BotContext& ctx, const PlayerComponent& p, const BarrierComponent& bc) const;
+    bool handle_wall(const BotContext& ctx, const PlayerComponent& p, Vec3 dir, BotOutput* out);
     bool hex_mark(const BotContext& ctx, const PlayerComponent& p, BotOutput* out);
     bool on_target(const GameWorld& w, const PlayerComponent& p, const PlayerComponent& q) const;
     bool aimed_at(const PlayerComponent& p, Vec3 at) const;
@@ -206,6 +212,16 @@ private:
     // Utilities (bot_utility.h).
     BotThrower thrower_;
     u32 next_throw_tick_ = 0;
+
+    // The arsenal v2 (bot_arsenal.h): alternate casts and item walls, what was used this round,
+    // a wall in the way.
+    BotAltCaster alt_;
+    u32 next_alt_tick_ = 0;
+    u32 last_alt_tick_ = 0;
+    u64 used_items_ = 0;  // items whose use was logged this round (bit per ItemTable id below 64)
+    EntityHandle wall_;   // a barrier across the bot's way ...
+    u8 wall_plan_ = 0;    // ... and what the bot does about it (WallPlan in bot_sunder.cpp)
+    u32 wall_since_ = 0;
 
     // Archetypes and signatures (bot_signature.h).
     u32 next_pick_tick_ = 0;

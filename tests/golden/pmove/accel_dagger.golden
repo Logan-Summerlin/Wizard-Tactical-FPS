@@ -3,7 +3,7 @@
 # Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
 name accel_dagger
 description Run from rest with the Dagger (250): 90% on tick 22, full speed on tick 31 (table D)
-movevars 0x9f1e3856495e01b1
+movevars 0x8f09d3e9e7f87265
 item_speed 250
 ticks 64
 final_origin -170.567047 0.000000 36.031250 | -0x1.552254p+7 0x0p+0 0x1.204p+5

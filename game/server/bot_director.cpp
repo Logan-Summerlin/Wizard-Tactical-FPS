@@ -15,29 +15,28 @@ namespace game {
 
 namespace {
 
-constexpr f32 kViewRange = 4000.0f;
-constexpr f32 kHalfFovCos = 0.5f;        // 120 degree field of view
-constexpr u32 kSightTicks = 6;           // ~10 Hz per bot
-constexpr u32 kClaimFlightTicks = 192;   // a claimed throw's flight and bloom (3 s)
-constexpr u32 kYieldTicks = 64;          // a bot asked to step aside does so for a second
-constexpr f32 kFootstepRange = 1100.0f;  // PROJECT_PLAN 12.2
-constexpr f32 kCastHearRange = 2000.0f;  // a cast whose item gives no audible distance
-constexpr f32 kHearError = 0.15f;        // a heard position is off by up to this share of the distance
-constexpr f32 kRotateRadius = 1000.0f;   // enemies this close to a site make Wardens rotate
-constexpr u32 kRotateMemory = 64 * 4;    // ... when seen within 4 s
-constexpr f32 kRegroupSeconds = 4.0f;    // the Covenant executes this long after it can have staged at the earliest
-constexpr f32 kExecuteFrom = 12.0f;      // a staged execute starts this long into the round ...
-constexpr f32 kExecuteTo = 26.0f;        // ... at the latest
-constexpr f32 kLateFrom = 0.26f;         // a late one, as a share of the round time (30-42 s of 115 s)
-constexpr f32 kLateTo = 0.37f;
-
-Vec3 view_dir(const PlayerComponent& p) {
-    const Angles a = usercmd_angles(p.last_cmd);
-    const f32 yaw = a.yaw * grim::kPi / 180.0f;
-    const f32 pitch = a.pitch * grim::kPi / 180.0f;
-    const f32 c = grim::det_cos(pitch);
-    return Vec3(grim::det_cos(yaw) * c, grim::det_sin(yaw) * c, -grim::det_sin(pitch));
-}
+constexpr u32 kSightTicks = 6;            // ~10 Hz per bot
+constexpr u32 kClaimFlightTicks = 192;    // a claimed throw's flight and bloom (3 s)
+constexpr u32 kYieldTicks = 64;           // a bot asked to step aside does so for a second
+constexpr f32 kFootstepRange = 1100.0f;   // PROJECT_PLAN 12.2
+constexpr f32 kCastHearRange = 2000.0f;   // a cast whose item gives no audible distance
+constexpr f32 kHearError = 0.15f;         // a heard position is off by up to this share of the distance
+constexpr f32 kRotateRadius = 1000.0f;    // enemies this close to a site make Wardens rotate
+constexpr u32 kRotateMemory = 64 * 4;     // ... when seen within 4 s (times the map's rotation scale)
+constexpr f32 kMvpRotateSeconds = 12.5f;  // the MVP map's site-to-site run: the rotation scale is 1 up to it
+constexpr f32 kMaxRotateScale = 1.8f;
+constexpr f32 kEarlyScale = 1.2f;           // from this scale one enemy seen near a site makes them rotate
+constexpr f32 kChokeContact = 160.0f;       // an enemy seen this close to a choke hint is contact there
+constexpr u32 kStackLead = 3;               // the Covenant this many more rounds won on one site: three Wardens hold it
+constexpr f32 kRetakeReach = 300.0f;        // a Warden this much further out than its gather point is gathered
+constexpr f32 kRetakeWaitBase = 6.0f;       // the Wardens wait for each other this long after a plant ...
+constexpr f32 kRetakeWaitPerRotate = 0.5f;  // ... plus this share of the map's rotation time
+// The Covenant executes this long after both its groups can have staged: a map's size sets the
+// time, so nobody stands waiting on a small one.
+constexpr f32 kExecuteFrom = 4.0f;  // from this (time to regroup) ...
+constexpr f32 kExecuteTo = 11.0f;   // ... to this
+constexpr f32 kLateFrom = 13.0f;    // a late one
+constexpr f32 kLateTo = 21.0f;
 
 // Whether `q` is Marked by a player of `team` (Hex Mark, archetypes.md 3).
 bool marked_for(const GameWorld& w, const PlayerComponent& q, u8 team) {
@@ -77,7 +76,21 @@ grim::Rng round_rng(const GameWorld& w, u8 team) {
     return grim::Rng(state, stream);
 }
 
+// The site of a planted Rift or of a plant under way (sunder-rules.md 4: the defenders see both).
+const BotSite* planting_site(const GameWorld& w, const BotAnnotations& ann) {
+    const SunderState& s = w.sunder();
+    if (s.planter == 0) return nullptr;
+    const PlayerComponent* q = w.player(s.planter - 1u);
+    return q ? &ann.nearest_site(q->pm.origin) : nullptr;
+}
+
 }  // namespace
+
+f32 bot_rotation_scale(f32 rotate_seconds) {
+    return grim::clamp(rotate_seconds / kMvpRotateSeconds, 1.0f, kMaxRotateScale);
+}
+
+u32 bot_rotation_need(f32 scale, bool seen) { return seen && scale >= kEarlyScale ? 1u : 2u; }
 
 const char* bot_economy_name(BotEconomy e) {
     switch (e) {
@@ -103,41 +116,30 @@ BotEconomy bot_team_economy(const GameWorld& w, u8 team) {
     return BotEconomy::Eco;
 }
 
-bool bot_can_see(const GameWorld& w, const PlayerComponent& viewer, u32 target_slot) {
-    const PlayerComponent* q = w.player(target_slot);
-    if (!q || !q->alive || !viewer.alive) return false;
-    if (status_active(viewer.status_end_tick, kStatusBlind, w.tick())) return false;
-    const Vec3 eye = bot_eye(viewer);
-    const Vec3 to = q->pm.origin - eye;
-    const f32 dist = grim::length(to);
-    if (dist > kViewRange || dist < 1.0f) return dist < 1.0f;
-    if (grim::dot(view_dir(viewer), to * (1.0f / dist)) < kHalfFovCos) return false;
-    const EntityHandle me = w.player_handle(viewer.slot);
-    const EntityHandle them = w.player_handle(target_slot);
-    const Vec3 points[3] = {bot_eye(*q), q->pm.origin + Vec3(0.0f, 0.0f, 8.0f), bot_feet(*q) + Vec3(0.0f, 0.0f, 12.0f)};
-    for (const Vec3& pt : points) {
-        const WorldTrace tr = w.trace_shot(eye, pt, me);
-        if ((tr.entity == them || (!tr.tr.hit() && !tr.hit_character)) && !sv_vision_blocked(w, eye, pt)) return true;
-    }
-    return false;
-}
-
 void BotDirector::on_map_loaded(const GameWorld& world, const BotDefs& defs) {
     defs_ = &defs;
     ann_.build(world);
+    rotate_seconds_ = 0.0f;
+    if (ann_.ready()) {
+        const f32 len = world.nav().path_length(ann_.site_at(0).center, ann_.site_at(1).center);
+        rotate_seconds_ = len > 0.0f ? len / 250.0f : 0.0f;
+    }
     for (TeamPlan& p : plans_) p = TeamPlan{};
     for (TeamKnowledge& k : know_) k = TeamKnowledge{};
     for (BotSight& s : sight_) s = BotSight{};
     for (BotYield& y : yield_) y = BotYield{};
     planned_round_ = 0xFFFF;
     have_last_play_ = false;
+    site_lost_[0] = site_lost_[1] = 0;
+    recorded_round_ = 0xFFFF;
     still_reported_round_ = 0xFFFF;
     reported_round_end_ = 0xFFFF;
     last_motion_tick_ = world.tick();
     for (bool& g : gold_reported_) g = false;
     if (world.nav().loaded()) {
-        grim::log_info("bots: %u site(s), %u hint(s), %u choke(s) on %u navmesh polygons%s", ann_.site_count(),
-                       ann_.hint_count(), ann_.choke_count(), world.nav().poly_count(),
+        grim::log_info("bots: %u site(s), %u hint(s), %u choke(s) on %u navmesh polygons, %.1f s between the sites%s",
+                       ann_.site_count(), ann_.hint_count(), ann_.choke_count(), world.nav().poly_count(),
+                       static_cast<double>(rotate_seconds_),
                        ann_.ready() ? "" : " -- not playable by bots (needs two Nexus sites)");
     }
 }
@@ -192,18 +194,16 @@ void BotDirector::plan_covenant(const GameWorld& w, TeamPlan& p) {
     last_play_ = p.play;
     have_last_play_ = true;
     assign_groups(w, p, &rng);
-    // Not before every group can have reached its staging point (a timed gate on the way holds it).
     const f32 r = rng.next_f32();
-    const f32 round = w.rules().sunder.round_time;
-    const f32 after = p.play.tempo == BotTempo::Late ? round * grim::lerp(kLateFrom, kLateTo, r)
-                                                     : grim::lerp(kExecuteFrom, kExecuteTo, r);
-    f32 staged = 0.0f;
+    const bool late = p.play.tempo == BotTempo::Late;
+    const f32 wait = late ? grim::lerp(kLateFrom, kLateTo, r) : grim::lerp(kExecuteFrom, kExecuteTo, r);
+    f32 staged = 0.0f;  // when every group can have reached its staging point (a timed gate on the way holds it)
     for (const BotApproach& approach : p.play.approach) {
         const BotSite* site = ann_.site(approach.site);
         if (site) staged = grim::max(staged, site->route[approach.route].stage_seconds);
     }
     const u32 live_start = w.sunder().phase_end_tick;  // the freeze time ends here
-    p.execute_tick = live_start + seconds_to_ticks(grim::max(after, staged + kRegroupSeconds));
+    p.execute_tick = live_start + seconds_to_ticks(staged + wait);
 }
 
 // The second group of the play: bots drawn at random, never the seed's carrier (it plants with the
@@ -226,13 +226,36 @@ void BotDirector::assign_groups(const GameWorld& w, TeamPlan& p, grim::Rng* rng)
     }
 }
 
+char bot_stack_site(u32 lost_a, u32 lost_b) {
+    if (lost_a >= lost_b + kStackLead) return 'A';
+    if (lost_b >= lost_a + kStackLead) return 'B';
+    return 0;
+}
+
+// The rounds the Covenant won on each site this match (the Wardens' answer: bot_stack_site).
+void BotDirector::record_round(const GameWorld& w) {
+    const SunderState& s = w.sunder();
+    if (s.round_number <= 1 && recorded_round_ != s.round_number) site_lost_[0] = site_lost_[1] = 0;  // a new match
+    if (s.phase != MatchPhase::RoundEnd || recorded_round_ == s.round_number || s.winner == kTeamNone) return;
+    recorded_round_ = s.round_number;
+    if (s.winner == kTeamCovenant && (s.rift_site == 'A' || s.rift_site == 'B'))
+        ++site_lost_[s.rift_site == 'A' ? 0 : 1];
+}
+
 // Wardens 2-1-2: two per site and a rotator in the middle (a human counts as
-// a holder of the site they stand nearest to; bots fill the rest).
+// a holder of the site they stand nearest to; bots fill the rest). A site the Covenant keeps
+// winning on gets the rotator as a third holder (headless matches: a site with two entrances and
+// a long retake lost three rounds in four to the 2-1-2).
 void BotDirector::plan_wardens(const GameWorld& w, TeamPlan& p) {
     grim::Rng rng = round_rng(w, kTeamWardens);
     const char first = rng.next_bool() ? 'A' : 'B';
     const char second = first == 'A' ? 'B' : 'A';
-    const char order[5] = {first, second, 'M', first, second};
+    const char stack = bot_stack_site(site_lost_[0], site_lost_[1]);
+    if (stack != 0) {
+        grim::log_info("bots: wardens stack %c (the Covenant won %u rounds on A, %u on B)", stack, site_lost_[0],
+                       site_lost_[1]);
+    }
+    const char order[5] = {first, second, stack != 0 ? stack : 'M', first, second};
     // Humans take the place in the order of the site they stand nearest to.
     bool taken[5] = {};
     for (u32 slot = 0; slot < kMaxPlayers && ann_.ready(); ++slot) {
@@ -367,26 +390,62 @@ void BotDirector::report_sound(const GameWorld& w, u32 slot, u32 src, f32 d) {
     e.seen = false;
 }
 
-// Wardens rotate to a site where the team knows of two or more enemies (nearest to it).
+// Wardens rotate on information (bots.md 4): to a site where the team knows of enemies (two, or on
+// a large map one seen), where the seed's carrier was seen, where an enemy was seen at a choke on
+// its way, or where a plant has started. On a map whose sites lie further apart than the MVP
+// map's (bot_rotation_scale) the radius and the memory grow and one sighting is enough, so the
+// reinforcements leave in time; on the MVP map the old rule (two enemies within 1,000 u) stands.
 void BotDirector::update_rotation(const GameWorld& w) {
     TeamPlan& p = plans_[kTeamWardens];
     if (!ann_.ready() || w.sunder().phase != MatchPhase::Live) return;
     const TeamKnowledge& k = know_[kTeamWardens];
-    for (u32 i = 0; i < ann_.site_count(); ++i) {
+    const f32 scale = bot_rotation_scale(rotate_seconds_);
+    const f32 radius = kRotateRadius * scale;
+    const u32 memory = static_cast<u32>(static_cast<f32>(kRotateMemory) * scale);
+    const i32 carrier = [&]() {
+        for (u32 o = 0; o < kMaxPlayers; ++o) {
+            const PlayerComponent* q = w.player(o);
+            if (q && q->alive && bot_carries_seed(w, *q)) return static_cast<i32>(o);
+        }
+        return -1;
+    }();
+    const BotSite* best = planting_site(w, ann_);
+    const char* why = best ? "a plant has started" : "";
+    u32 best_count = 0;
+    for (u32 i = 0; i < ann_.site_count() && !best; ++i) {
         const BotSite& site = ann_.site_at(i);
         u32 near = 0;
+        u32 seen = 0;
+        bool carrier_seen = false;
+        bool choke_contact = false;
         for (u32 o = 0; o < kMaxPlayers; ++o) {
             const PlayerComponent* q = w.player(o);
             const EnemyInfo& e = k.enemy[o];
-            if (!q || !q->alive || q->team != kTeamCovenant || e.tick == 0 || w.tick() - e.tick > kRotateMemory)
-                continue;
+            if (!q || !q->alive || q->team != kTeamCovenant || e.tick == 0 || w.tick() - e.tick > memory) continue;
             // Each enemy counts for its nearest site only: one between the sites must not flip the rotation.
-            if (grim::length2d(e.pos - site.center) < kRotateRadius && &ann_.nearest_site(e.pos) == &site) ++near;
+            if (&ann_.nearest_site(e.pos) != &site) continue;
+            const f32 d = grim::length2d(e.pos - site.center);
+            if (d < radius) {
+                ++near;
+                seen += e.seen ? 1u : 0u;
+                carrier_seen = carrier_seen || (e.seen && static_cast<i32>(o) == carrier);
+            }
+            for (u32 c = 0; c < ann_.choke_count() && e.seen && scale >= kEarlyScale; ++c) {
+                const BotPoint& choke = ann_.choke(c);
+                choke_contact = choke_contact || (grim::length(choke.pos - e.pos) < kChokeContact &&
+                                                  &ann_.nearest_site(choke.pos) == &site);
+            }
         }
-        if (near >= 2 && p.rotate_to != site.letter) {
-            p.rotate_to = site.letter;
-            grim::log_info("bots: wardens rotate to %c (%u enemies seen there)", site.letter, near);
-        }
+        const bool by_count = near >= bot_rotation_need(scale, false) || seen >= bot_rotation_need(scale, true);
+        if (!by_count && !carrier_seen && !choke_contact) continue;
+        if (near + (carrier_seen ? 4u : 0u) + (choke_contact ? 2u : 0u) <= best_count) continue;
+        best_count = near + (carrier_seen ? 4u : 0u) + (choke_contact ? 2u : 0u);
+        best = &site;
+        why = carrier_seen ? "the seed carrier seen" : (choke_contact ? "contact at a choke" : "enemies there");
+    }
+    if (best && p.rotate_to != best->letter) {
+        p.rotate_to = best->letter;
+        grim::log_info("bots: wardens rotate to %c (%s)", best->letter, why);
     }
 }
 
@@ -415,8 +474,43 @@ void BotDirector::update_sealer(const GameWorld& w) {
     }
 }
 
+// After a plant (bots.md 5): the Wardens gather at their retake points and go in together once
+// every living Warden (or three) is gathered, or after a wait that grows with the map's rotation
+// time (rotators come from the other site).
+void BotDirector::update_retake(const GameWorld& w) {
+    TeamPlan& p = plans_[kTeamWardens];
+    const SunderState& s = w.sunder();
+    const EntityCore* rift = s.phase == MatchPhase::RiftPlanted ? w.entity(s.seed) : nullptr;
+    if (!rift || !ann_.ready()) {
+        p.retake_go = false;
+        return;
+    }
+    if (p.retake_go) return;
+    const BotSite& site = ann_.nearest_site(rift->origin);
+    f32 reach = grim::length(site.warden_entry - rift->origin);
+    for (u32 i = 0; i < site.retake_count; ++i)
+        reach = grim::max(reach, grim::length(site.retake[i].pos - rift->origin));
+    reach += kRetakeReach;
+    u32 alive = 0;
+    u32 gathered = 0;
+    for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
+        const PlayerComponent* q = w.player(slot);
+        if (!q || !q->alive || q->team != kTeamWardens) continue;
+        ++alive;
+        gathered += grim::length(q->pm.origin - rift->origin) <= reach ? 1u : 0u;
+    }
+    const f32 since = w.rules().sunder.rift_timer - static_cast<f32>(s.rift_end_tick - w.tick()) * grim::kTickSecondsF;
+    const f32 wait = kRetakeWaitBase + rotate_seconds_ * kRetakeWaitPerRotate;
+    if (alive == 0 || gathered >= grim::min(alive, 3u) || since >= wait) {
+        p.retake_go = true;
+        grim::log_info("bots: wardens retake together (%u of %u gathered, %.1f s after the plant)", gathered, alive,
+                       static_cast<double>(since));
+    }
+}
+
 void BotDirector::update(const GameWorld& w) {
     if (!game_rules_sunder(w.rules())) return;
+    record_round(w);
     make_plans(w);
     for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
         if (!active_[slot]) continue;
@@ -435,6 +529,7 @@ void BotDirector::update(const GameWorld& w) {
     }
     update_rotation(w);
     update_sealer(w);
+    update_retake(w);
     monitor(w);
 }
 

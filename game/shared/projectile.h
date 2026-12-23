@@ -32,8 +32,9 @@ inline f32 projectile_gravity(const CastDef& cast, f32 world_gravity) { return c
 
 // One tick of flight: sweeps from `from` (its position at the start of
 // `tick`) to trajectory_position(traj, tick + 1). Returns the hit (hit =
-// false: the projectile reached `*to`).
+// false: the projectile reached `*to`). `characters` false: only the world
+// stops it (pass_through, arsenal-v2 2.5).
 SpellHit projectile_sweep(const SpellTraceWorld& world, const Trajectory& traj, u32 tick, Vec3 from, f32 radius,
-                          u32 owner_entity, Vec3* to);
+                          u32 owner_entity, Vec3* to, bool characters = true);
 
 }  // namespace game

@@ -44,6 +44,9 @@ PALETTE = {
     "wrap": (54, 42, 36),
     "crystal": [(0.0, (34, 72, 18)), (0.5, (106, 184, 62)), (0.8, (160, 232, 118)), (1.0, (226, 255, 200))],
     "crystal_edge": (210, 255, 180),
+    # The gloves (glove.py). Moss-brown leather, green trim, bone.
+    "sleeve": (56, 54, 46), "glove": (98, 88, 58), "glove_dark": (56, 50, 38), "glove_trim": (62, 104, 44),
+    "glove_metal": (200, 188, 152), "glove_gem": (136, 240, 86), "stitch": (206, 200, 150),
 }
 
 # Distances along the grip axis from the grip point G, inches.

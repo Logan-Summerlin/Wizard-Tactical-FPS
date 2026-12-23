@@ -36,6 +36,7 @@ for the Phase 0 gate** (§19.1, "all ADRs signed").
 | [0019](ADR-0019-offline-mvp.md) | Build an offline MVP first: Sunder 5v5 against bots on one map with final layout and temporary art, shipped as a downloadable playtest build (supersedes the Recast timing in decision 7 of 0018) | Accepted | 2026-12-15 |
 | [0020](ADR-0020-static-runtime-release-packages.md) | Link the C and C++ runtimes statically into release packages (`GRIM_STATIC_RUNTIME`: `/MT` and `x64-windows-static` on Windows, `-static-libstdc++` on Linux), so a playtest build needs no redistributable | Proposed | 2026-12-15 |
 | [0021](ADR-0021-online-play.md) | Online play with a friend | Accepted for implementation | 2026-12-20 |
+| [0022](ADR-0022-prealpha-spellcraft.md) | The pre-alpha "Spellcraft": spells composed from new primitives (not renamed guns) with the MVP's stop-to-cast aiming kept, five rule-checked maps, light and dark team schemes with a value rule, memory measured on every map | Accepted | 2026-12-21 |
 
 Design-level decisions that are not architectural (rules, balance, business)
 are tracked in [docs/design/open-decisions.md](../design/open-decisions.md).

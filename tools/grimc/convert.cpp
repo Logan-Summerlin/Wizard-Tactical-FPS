@@ -351,21 +351,43 @@ FaceLight find_face_light(const Bsp2File& bsp, size_t fi, u32 mflags, const std:
 // Guard: lightmap ranges of different faces must not overlap; an overlap
 // means our extents disagree with the light tool's (e.g. a changed luxel
 // size), which would scramble every lightmap after it.
-void check_lightmap_ranges(const std::vector<FaceLight>& face_light) {
-    std::vector<std::pair<u64, u64>> ranges;
-    for (const FaceLight& fl : face_light) {
+void check_lightmap_ranges(const Bsp2File& bsp, const FacePlan& plan) {
+    struct Range {
+        u64 start, end;
+        size_t face;
+        bool same_data(const Range& o) const { return start == o.start && end == o.end; }
+    };
+    std::vector<Range> ranges;
+    for (size_t f = 0; f < plan.face_light.size(); ++f) {
+        const FaceLight& fl = plan.face_light[f];
         if (!fl.lit) continue;
         const u64 start = static_cast<u64>(fl.lightofs);
-        ranges.emplace_back(start, start + static_cast<u64>(fl.layers) * fl.ext.width * fl.ext.height);
+        ranges.push_back({start, start + static_cast<u64>(fl.layers) * fl.ext.width * fl.ext.height, f});
     }
-    std::sort(ranges.begin(), ranges.end());
+    std::sort(ranges.begin(), ranges.end(), [](const Range& a, const Range& b) {
+        return a.start != b.start ? a.start < b.start : (a.end != b.end ? a.end < b.end : a.face < b.face);
+    });
+    constexpr size_t kNamed = 5;
     size_t overlaps = 0;
+    std::string faces;
     for (size_t i = 1; i < ranges.size(); ++i) {
         // Faces may share identical data (same offset and size); partial overlaps may not.
-        if (ranges[i].first < ranges[i - 1].second && ranges[i] != ranges[i - 1]) ++overlaps;
+        const Range& before = ranges[i - 1];  // the one we take for larger than light does
+        if (ranges[i].start >= before.end || ranges[i].same_data(before)) continue;
+        if (++overlaps > kNamed) continue;
+        DBounds box;
+        for (const DVec3& p : plan.polys[before.face]) box.add(p);
+        const DVec3 at = box.center();
+        const Bsp2TexInfo& ti = bsp.texinfo[static_cast<size_t>(bsp.faces[before.face].texinfo)];
+        faces += format("%s%s at (%.0f %.0f %.0f)", faces.empty() ? "" : ", ",
+                        bsp.miptex[static_cast<size_t>(ti.miptex)].name.c_str(), at.x, at.y, at.z);
     }
-    if (overlaps)
-        fail("%zu face lightmaps overlap in the lighting lump: lightmap extents do not match the light tool", overlaps);
+    if (overlaps == 0) return;
+    fail(
+        "%zu face lightmaps overlap in the lighting lump: the light tool sees another lightmap size on %s%s. A "
+        "scaled texture ends there within a rounding error of a lightmap texel (16 texture pixels): change its "
+        "scale or offset a little",
+        overlaps, faces.c_str(), overlaps > kNamed ? ", ..." : "");
 }
 
 // Builds every face's polygon, finds the faces that have a lightmap and packs their lightmap
@@ -396,7 +418,7 @@ FacePlan plan_faces(const Bsp2File& bsp, u32 page_size, MaterialTable* materials
         requests.push_back(AtlasRequest{fl.ext.width, fl.ext.height, dynamic});
         request_face.push_back(static_cast<i32>(fi));
     }
-    check_lightmap_ranges(plan.face_light);
+    check_lightmap_ranges(bsp, plan);
     plan.placements = pack_lightmaps(requests, page_size, &plan.pages);
     plan.face_request.assign(nfaces, -1);
     for (size_t r = 0; r < request_face.size(); ++r)
@@ -657,6 +679,10 @@ struct WorldTree {
     i32 head = 0;            // BSP node index of the root
     i32 visleafs = 0;        // leafs 1..visleafs have a PVS row
     size_t world_leafs = 0;  // number of leafs written
+    // The cluster of leaf i + 1, for every leaf with a PVS row. Leafs that share one row of the
+    // BSP's visibility share a cluster.
+    std::vector<u32> clusters;
+    u32 num_clusters = 0;
 };
 
 // The BSP nodes of the world tree in the order they are written, and the new index of every BSP
@@ -719,19 +745,32 @@ void emit_nodes(const Bsp2File& bsp, const NodeOrder& order, GbspLumps* lumps) {
     }
 }
 
+// Numbers the clusters in leaf order. The vis tool works on the portals of the structural walls:
+// the many leafs that detail brushes cut out of one open space get the same row, by its offset. A
+// cluster per leaf would repeat that row thousands of times (39 MB in memory for a 17,000-leaf map).
+void number_clusters(const Bsp2File& bsp, WorldTree* tree) {
+    std::unordered_map<i32, u32> cluster_of_row;
+    tree->clusters.reserve(static_cast<size_t>(std::max(tree->visleafs, 0)));
+    for (size_t leaf = 1; leaf <= static_cast<size_t>(std::max(tree->visleafs, 0)); ++leaf) {
+        const i32 row = leaf < bsp.leafs.size() ? bsp.leafs[leaf].visofs : -1;
+        const auto [it, added] = cluster_of_row.try_emplace(row, tree->num_clusters);
+        if (added) ++tree->num_clusters;
+        tree->clusters.push_back(it->second);
+    }
+}
+
 // Writes the world's leafs. Leaf 0 is the solid leaf; a leaf with a PVS row that is not solid
-// gets the cluster leaf - 1.
+// gets its cluster.
 void emit_leafs(const Bsp2File& bsp, const WorldTree& tree, GbspLumps* lumps) {
     const size_t world_leafs = tree.world_leafs;
-    const i32 visleafs = tree.visleafs;
     std::vector<gb::Leaf>& leafs = lumps->leafs;
     leafs.resize(world_leafs);
     for (size_t i = 0; i < world_leafs; ++i) {
         const Bsp2Leaf& bl = bsp.leafs[i];
         gb::Leaf& l = leafs[i];
         l.contents = i == 0 ? gb::kContentsSolid : map_leaf_contents(bl.contents);
-        l.cluster = (i >= 1 && i <= static_cast<size_t>(visleafs) && bl.contents != q1::kContentsSolid)
-                        ? static_cast<i32>(i - 1)
+        l.cluster = (i >= 1 && i <= tree.clusters.size() && bl.contents != q1::kContentsSolid)
+                        ? static_cast<i32>(tree.clusters[i - 1])
                         : -1;
         std::memcpy(l.mins, bl.mins, sizeof(l.mins));
         std::memcpy(l.maxs, bl.maxs, sizeof(l.maxs));
@@ -748,6 +787,7 @@ WorldTree build_world_tree(const Bsp2File& bsp, GbspLumps* lumps, ConvertStats* 
     const NodeOrder order = order_world_nodes(bsp, tree.head);
     tree.visleafs = bsp.models[0].visleafs;
     tree.world_leafs = count_world_leafs(bsp, order.node_order, tree.visleafs);
+    number_clusters(bsp, &tree);
     emit_nodes(bsp, order, lumps);
     emit_leafs(bsp, tree, lumps);
     st->nodes = lumps->nodes.size();
@@ -759,42 +799,41 @@ WorldTree build_world_tree(const Bsp2File& bsp, GbspLumps* lumps, ConvertStats* 
 // PVS
 // ---------------------------------------------------------------------------
 
-// Decompresses the BSP's visibility into one bit row per cluster (cluster = leaf - 1). A row that
-// is missing or does not decode becomes all-visible. Without visibility data the rows stay
-// unused: has_vis is false and nothing is written.
+// Decompresses the BSP's visibility (one bit per leaf) into one bit row per cluster: a cluster sees
+// another when it sees any of its leafs. A row that is missing or does not decode becomes
+// all-visible. Without visibility data nothing is written: has_vis is false.
 void build_pvs(const Bsp2File& bsp, const WorldTree& tree, GbspLumps* lumps, ConvertStats* st) {
-    const bool has_vis = !bsp.visibility.empty();
-    const u32 num_clusters = static_cast<u32>(std::max(tree.visleafs, 0));
-    const u32 row_bytes = (num_clusters + 7) / 8;
-    std::vector<u8>& rows = lumps->rows;
-    rows.assign(static_cast<size_t>(num_clusters) * row_bytes, 0);
-    if (has_vis) {
-        u64 visible_total = 0;
-        u32 counted = 0;
-        for (u32 c = 0; c < num_clusters; ++c) {
-            u8* row = rows.data() + static_cast<size_t>(c) * row_bytes;
-            const size_t leaf = c + 1;
-            bool ok = false;
-            if (leaf < bsp.leafs.size() && bsp.leafs[leaf].visofs >= 0) {
-                ok = q1_decompress_vis(bsp.visibility, static_cast<size_t>(bsp.leafs[leaf].visofs), row, row_bytes);
-                if (!ok) warn("PVS row of leaf %zu does not decode; treating it as all-visible", leaf);
-            }
-            if (!ok) std::memset(row, 0xFF, row_bytes);
-            row[c >> 3] |= static_cast<u8>(1u << (c & 7));
-            if (num_clusters & 7u) row[row_bytes - 1] &= static_cast<u8>((1u << (num_clusters & 7u)) - 1u);
-            if (leaf < tree.world_leafs && lumps->leafs[leaf].cluster >= 0) {
-                visible_total += grim::vis_count_bits(row, num_clusters);
-                ++counted;
-            }
-        }
-        st->avg_visible_clusters = counted ? static_cast<double>(visible_total) / counted : 0.0;
-    } else {
-        st->avg_visible_clusters = num_clusters;
-    }
+    const u32 num_clusters = tree.num_clusters;
     st->clusters = num_clusters;
-    st->has_vis = has_vis;
-    lumps->has_vis = has_vis;
+    st->avg_visible_clusters = num_clusters;
+    st->has_vis = lumps->has_vis = !bsp.visibility.empty();
     lumps->num_clusters = num_clusters;
+    if (!lumps->has_vis) return;
+
+    const u32 row_bytes = (num_clusters + 7) / 8;
+    lumps->rows.assign(static_cast<size_t>(num_clusters) * row_bytes, 0);
+    const u32 leaf_row_bytes = static_cast<u32>((tree.clusters.size() + 7) / 8);
+    std::vector<u8> leaf_row(leaf_row_bytes);
+    std::vector<bool> done(num_clusters, false);
+    u64 visible_total = 0;
+    for (size_t i = 0; i < tree.clusters.size(); ++i) {
+        const u32 c = tree.clusters[i];
+        if (done[c]) continue;
+        done[c] = true;
+        const i32 visofs = i + 1 < bsp.leafs.size() ? bsp.leafs[i + 1].visofs : -1;
+        const bool ok = visofs >= 0 &&
+                        q1_decompress_vis(bsp.visibility, static_cast<size_t>(visofs), leaf_row.data(), leaf_row_bytes);
+        if (visofs >= 0 && !ok) warn("PVS row of leaf %zu does not decode; treating it as all-visible", i + 1);
+        u8* row = lumps->rows.data() + static_cast<size_t>(c) * row_bytes;
+        row[c >> 3] |= static_cast<u8>(1u << (c & 7));
+        for (size_t other = 0; other < tree.clusters.size(); ++other) {
+            if (ok && !(leaf_row[other >> 3] & (1u << (other & 7)))) continue;
+            const u32 oc = tree.clusters[other];
+            row[oc >> 3] |= static_cast<u8>(1u << (oc & 7));
+        }
+        visible_total += grim::vis_count_bits(row, num_clusters);
+    }
+    st->avg_visible_clusters = num_clusters ? static_cast<double>(visible_total) / num_clusters : 0.0;
 }
 
 // ---------------------------------------------------------------------------

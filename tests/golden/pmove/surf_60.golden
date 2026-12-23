@@ -3,7 +3,7 @@
 # Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
 name surf_60
 description Surf the lab's 60 degree slope at 900 u/s holding into it: no friction, never grounded
-movevars 0x9f1e3856495e01b1
+movevars 0x8f09d3e9e7f87265
 item_speed 250
 ticks 128
 final_origin 3000.000000 -95.833466 245.500458 | 0x1.77p+11 -0x1.7f5578p+6 0x1.eb003cp+7

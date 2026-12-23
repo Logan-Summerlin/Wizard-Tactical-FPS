@@ -195,7 +195,9 @@ kills, deaths, assists, gold (own team only), MVPs and dead markers.
 **Buy menu** (`cl_buymenu.cpp`, B): categories then items by number key or
 mouse, with the price and why an item cannot be bought; it runs `buy
 <name>`. **Spectating:** a dead player watches a living teammate in first
-person; attack cycles to the next one.
+person, with that teammate's held item, casts and crosshair on screen
+([client.md](client.md) 4); attack cycles to the next one. The server sends
+a dead player what its living teammates can see ([netcode.md](netcode.md) 5.3).
 
 On a remote server the client forwards player commands (`buy`, `drop`, ...)
 with `kClcCommand`; the server runs them for the sender's slot.

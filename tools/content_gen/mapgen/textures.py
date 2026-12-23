@@ -54,6 +54,11 @@ WORLD_TEXTURES: dict[str, tuple[int, int]] = {
     "ladder1": (64, 128),
     "*water1": (128, 128),
     "sky_dusk": (128, 128),
+    "sky_gold": (128, 128),
+    "sky_mire": (128, 128),
+    "sky_stars": (128, 128),
+    "sky_ember": (128, 128),
+    "sky_aurora": (128, 128),
     # Ashford Keep set (MVP M7 temporary art).
     "ak_cobble": (128, 128),
     "ak_wall": (128, 128),
@@ -65,6 +70,17 @@ WORLD_TEXTURES: dict[str, tuple[int, int]] = {
     "ak_sign_a": (64, 64),
     "ak_sign_b": (64, 64),
 }
+
+
+def _theme_textures() -> dict[str, tuple[int, int]]:
+    """The pre-alpha theme sets and map-kit textures (ak_ mw_ vt_ ef_ fm_
+    kit_): one definition, in tools/content_gen/assets/theme_textures.py."""
+    from assets.theme_textures import THEMES  # tools/content_gen is on sys.path for every mapgen user
+
+    return {name: (w, h) for name, w, h, *_ in THEMES}
+
+
+WORLD_TEXTURES.update(_theme_textures())
 
 #: Editor/compiler tool textures (64x64 placeholders, never drawn in game).
 TOOL_TEXTURES: dict[str, tuple[int, int]] = {

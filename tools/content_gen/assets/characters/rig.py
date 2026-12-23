@@ -1,7 +1,7 @@
 """Skeleton and animation of the roster characters (kit.py builds the meshes).
 
 Every roster character stands on the blockout's 20 joints and plays the
-blockout's clips (assets/models.py), so the server's hit boxes, the
+shared clips (assets/clips.py: the blockout's seven and the rest), so the server's hit boxes, the
 attachments and the clip names are the same for all of them. On top of that a
 character may add:
 
@@ -9,7 +9,7 @@ character may add:
   a `Dangle` is not keyed by hand: `bake_clips` swings it in every clip as a
   damped pendulum that follows its parent (secondary motion).
 * STANCE: small extra rotations of upper-body joints, applied in every clip
-  but `death` (a tilted head, a hand nearer the hip).
+  but the deaths (a tilted head, a hand nearer the hip).
 
 Axes are glTF's, in inches: +Y up, +Z forward (she faces +Z), +X her left.
 """
@@ -21,6 +21,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .. import clips as CL
 from .. import models as M
 from .. import quat as Q
 
@@ -137,7 +138,7 @@ def _base_frames(rig: Rig, hit_mesh, stance: dict, name: str, dur: float, loop: 
     for i, t in enumerate(times):
         rot, trans = M.ground_clamp(rig.base, hit_mesh, *func(rig.base, 0.0 if loop and i == len(times) - 1 else t, dur))
         rot = dict(rot)
-        if name != "death":
+        if name not in CL.DEATHS:
             for joint, q in stance.items():
                 rot[joint] = Q.normalize(Q.mul(rot.get(joint, Q.IDENTITY), q))
         frames.append((rot, dict(trans)))
@@ -229,7 +230,7 @@ def bake_clips(mod, rig: Rig, hit_mesh) -> list:
     """The character's clips as M._export_skeletal wants them: (name, duration, loop, function)."""
     stance = _stance(mod)
     clips = []
-    for name, dur, loop, func in M.BLOCKOUT_ANIMS:
+    for name, dur, loop, func in CL.ANIMS:
         base = _base_frames(rig, hit_mesh, stance, name, dur, loop, func)
         frames = [(dict(r), t) for r, t in base]
         if rig.dangles:

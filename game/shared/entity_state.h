@@ -136,7 +136,7 @@ enum StatusEffect : u8 {
     kStatusBlind,
     kStatusRime,
     kStatusRevealed,
-    kStatusReserved7,
+    kStatusGrounded,  // cannot jump (arsenal-v2 2.8: a Rime field, a Snare Glyph)
     kStatusCount = 8,
 };
 

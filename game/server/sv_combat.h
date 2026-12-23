@@ -9,8 +9,9 @@
 //
 // The combat functions turn the shots of spell_step() into world changes:
 //   * combat_execute_cast: emits the cast's events, then per shot
-//       Hitscan / Cone pellets / Melee -> combat_hitscan (lag compensated)
-//       Projectile                      -> combat_spawn_projectile
+//       Hitscan / Beam / Cone pellets / Melee -> hitscan, chain jumps (lag compensated)
+//       Stream                                -> every character in the cone (lag compensated)
+//       Projectile                            -> a projectile entity (ricochet, aura, field)
 //   * combat_run_projectiles (GameSystem::on_tick_end): moves every
 //     projectile one tick along its trajectory, impacts -> direct damage,
 //     on_hit statuses, splash (GameWorld::apply_radius_damage: falloff, line
@@ -90,9 +91,17 @@ struct BurnState {
     f32 ward_pen = 0.0f;
 };
 
+// ProjectileComponent::user[] words of a spell projectile: [0] the shot index, [1] the cast time,
+// then the ricochets so far and the tick of the next aura pulse (arsenal-v2 2.5, 2.6).
+inline constexpr u32 kProjectileBounces = 2;
+inline constexpr u32 kProjectileNextAura = 3;
 // ProjectileComponent::flags bit of a thrown item (bit 0 is the cast index). Its user[] words:
-// [0] the tick it goes off, [1] bounces, [2] 1 while at rest.
+// [0] the tick it goes off (a proximity glyph: the end of its lifetime), [1] bounces, [2] 1 while
+// at rest, [3] and [4] the throw direction, [5] and [6] the glyph's arming (sv_glyph.cpp).
 inline constexpr u32 kProjectileThrown = 1u << 4;
+// A proximity glyph's user[] words (sv_glyph.cpp): the tick it arms (0: not settled), 1 once armed.
+inline constexpr u32 kGlyphArmTick = 5;
+inline constexpr u32 kGlyphArmed = 6;
 // ProjectileComponent::flags bit of a signature bolt (the Hex Mark; sv_archetypes.cpp moves it,
 // not combat_run_projectiles). user[0] = the signature index + 1.
 inline constexpr u32 kProjectileSignature = 1u << 5;
@@ -115,6 +124,10 @@ struct FieldState {
     u8 extinguishes = 0;  // FieldTag mask of fields it puts out
     u8 touch_status = 0;
     bool blocks_vision = false;
+    bool slow = false;     // Rime for those inside (arsenal-v2 2.8)
+    bool no_jump = false;  // Grounded for those inside
+    f32 heal = 0.0f;       // health per second for the owner's team inside (their Burn ends)
+    u32 healed = 0;        // player slots this field has healed (bit per slot: a Heal event on the first)
 };
 
 struct SpellWorld {
@@ -140,6 +153,13 @@ void combat_sound_event(GameWorld& w, EntityHandle source, u16 sound, Vec3 pos, 
 
 // Executes the shots of one spell_step result for the player in `slot`.
 void combat_execute_cast(SpellWorld& sw, u32 slot, const UserCmd& cmd, const SpellStepResult& step);
+// The barrier and leap deliveries (sv_deliveries.cpp; arsenal-v2 2.10, 2.11). An item barrier
+// rises where `shot` aims (false: refused, nothing spawned; the caster's older barrier of the
+// same item dissolves); a refused cast gives its charges back with a DryFire event; a leap adds
+// the cast's self_impulse opposite to the aim and takes the caster off the ground.
+bool combat_cast_barrier(SpellWorld& sw, u32 slot, const ItemSpellDef& def, const SpellShot& shot);
+void combat_refuse_cast(SpellWorld& sw, u32 slot, const ItemSpellDef& def, const SpellShot& shot);
+void combat_cast_leap(SpellWorld& sw, u32 slot, const CastDef& cd, const SpellShot& shot);
 // Moves all projectiles one tick (in entity index order) and resolves impacts.
 void combat_run_projectiles(SpellWorld& sw);
 // Burn damage and status speed scales for the current tick.
@@ -157,6 +177,21 @@ void combat_run_thrown(SpellWorld& sw, u32 index);
 // thrown entity (kNullEntity for none).
 void combat_go_off(SpellWorld& sw, EntityHandle owner, EntityHandle inflictor, const ItemSpellDef& def, Vec3 at,
                    Vec3 normal);
+// The proximity fuse (sv_glyph.cpp; arsenal-v2 2.9). One tick of glyph `index` (`settled`: it came
+// to rest or stuck this tick): it arms arm_time after settling (the oldest armed glyph of its team
+// fizzles past three) and goes off when an enemy is within trigger_radius with a clear line.
+void combat_run_glyph(SpellWorld& sw, u32 index, const ItemSpellDef& def, bool settled);
+// Thrown item `index` fizzles (a Fizzle event) and is removed.
+void combat_fizzle_thrown(SpellWorld& sw, u32 index);
+// A blast or splash of `radius` at `center` destroys the settled glyphs it reaches (clear line),
+// except `inflictor`.
+void combat_clear_glyphs(SpellWorld& sw, EntityHandle inflictor, Vec3 center, f32 radius);
+// The `on_blast` statuses of thrown cast `cd`, for every enemy of `owner` its splash at `center` reaches.
+void combat_on_blast(SpellWorld& sw, EntityHandle owner, const ItemSpellDef& def, const CastDef& cd, Vec3 center);
+// The field of cast `cd` (its `field` block) appears at `burst`, the point it burst at (a pool drops to the
+// floor under it; a field that one already there extinguishes fizzles): thrown items, and
+// projectiles that carry a field (the Flame Carpet, arsenal-v2 2.7).
+void combat_spawn_field(SpellWorld& sw, EntityHandle owner, const ItemSpellDef& def, const CastDef& cd, Vec3 burst);
 // Fields for the current tick: fire damage and statuses, parted fog, expiry.
 void combat_run_fields(SpellWorld& sw);
 // Whether something a spell made hides `b` from `a`: an Arcane Barrier on the segment, or fog (a

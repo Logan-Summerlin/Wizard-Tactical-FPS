@@ -343,7 +343,7 @@ longer than 31 characters is ignored with a warning.
 | Part | Code |
 |---|---|
 | Definitions (archetypes, signatures, passives), the Barrier's placement geometry | `game/shared/archetypes.{h,cpp}`, `content/defs/archetypes.gdf` |
-| The `archetypes` GameSystem: picks, passives, the Barrier, the Hex Mark | `game/server/sv_archetypes.{h,cpp}` |
+| The `archetypes` GameSystem: picks, passives, the Barrier, the Hex Mark | `game/server/sv_archetypes.{h,cpp}`, the shared barrier code `game/server/sv_barrier.{h,cpp}` |
 | Rules and cvars (`mp_archetypes`, `mp_archetype_limit`) | `game/shared/game_rules.{h,cpp}`, `game/server/sv_mode.cpp` |
 | Barriers and Marks in damage, traces, sight and relevancy | `game/server/gw_damage.cpp`, `gw_players.cpp`, `sv_combat.cpp`, `sv_thrown.cpp`, `sv_net.cpp` |
 | HUD, the pick, the Barrier and its ghost, Marked enemies | `game/client/cl_hud_archetype.cpp`, `cl_view.cpp`, `cl_radar.cpp`, `cl_menu.cpp` |
@@ -391,6 +391,16 @@ movement (a box in pmove and in client prediction), shots (traces stop at
 it, hitscan never penetrates it) and sight (bots, minions, Hex Mark lines),
 takes damage at face value and breaks at 0, stands 10 s and sinks over
 0.5 s, always relevant to every client.
+
+Since arsenal v2 stage B the barrier code is shared (`game/server/sv_barrier.{h,cpp}`:
+`sv_barrier_placement`, `sv_barrier_spawn`, `sv_barrier_down`,
+`sv_barriers_run`, run by this system's `on_tick_begin`): item casts with
+`delivery barrier` (the Frostshard Staff's Ice Wall, the Stone Bulwark;
+[spells.md](spells.md) §5.4.1) raise walls through the same rules with their
+own size, health, `weak_to` and `walkable`. The Wizard's Barrier is
+unchanged (it can be stood on; its `BarrierComponent` keeps `item` 0, and
+the world hash covers the new fields only when `item` is set; the
+`signatures` replay golden shows the same barrier states).
 
 **Hex Mark.** A bolt (a projectile flagged `kProjectileSignature`) swept
 each tick through characters and the world: the first enemy player hit is

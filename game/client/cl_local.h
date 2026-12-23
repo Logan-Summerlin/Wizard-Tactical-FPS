@@ -119,7 +119,6 @@ void hud_text_right(grim::FontHandle font, f32 right, f32 y, std::string_view te
                     f32 scale = 1.0f);
 void hud_text_center(grim::FontHandle font, f32 cx, f32 y, std::string_view text, grim::Rgba8 color, f32 scale = 1.0f);
 void hud_bar(f32 x, f32 y, f32 w, f32 h, f32 frac, grim::Rgba8 fill);
-grim::Rgba8 hud_team_color(u8 team);
 void hud_reset();
 // Feedback from events (cl_view.cpp).
 void hud_damage_taken(f32 damage, grim::Vec3 direction, bool ward_hit, bool ward_broke);

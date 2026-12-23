@@ -5,13 +5,13 @@
 
 namespace game {
 
-SpellHit spell_trace(const SpellTraceWorld& world, Vec3 start, Vec3 end, f32 radius, u32 mask, u32 ignore_entity) {
+SpellHit spell_trace_brushes(const SpellTraceWorld& world, Vec3 start, Vec3 end, f32 radius, u32 mask) {
     SpellHit out;
     out.end = end;
     const f32 r = radius > 0.0f ? radius : 0.0f;
     const Vec3 ext(r, r, r);
     const grim::TraceResult tr = world.trace_brushes(start, end, -ext, ext, mask);
-    f32 best = tr.fraction;
+    out.fraction = tr.fraction;
     if (tr.hit() || tr.start_solid) {
         out.hit = true;
         out.fraction = tr.fraction;
@@ -23,6 +23,13 @@ SpellHit spell_trace(const SpellTraceWorld& world, Vec3 start, Vec3 end, f32 rad
         out.start_solid = tr.start_solid;
         out.sky = (tr.contents & grim::gbsp::kContentsSky) != 0 && (tr.contents & grim::gbsp::kContentsSolid) == 0;
     }
+    return out;
+}
+
+SpellHit spell_trace(const SpellTraceWorld& world, Vec3 start, Vec3 end, f32 radius, u32 mask, u32 ignore_entity) {
+    SpellHit out = spell_trace_brushes(world, start, end, radius, mask);
+    f32 best = out.fraction;
+    const f32 r = radius > 0.0f ? radius : 0.0f;
     const Vec3 delta = end - start;
     const u32 n = world.character_count();
     for (u32 i = 0; i < n; ++i) {

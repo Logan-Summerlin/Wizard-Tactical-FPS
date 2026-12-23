@@ -83,8 +83,16 @@ name, so ids line up). Per item: `school` (-> `DamageType`), `resource`
   zoom_levels [ 2.5 6.0 ] glint true }`), `spread_zoomed` and the item's
   `move_speed_zoomed`. Since MVP M6 the **Thrown** delivery and its keys
   (`throw`, `fuse`, `bounce`, `stick`, `airburst`, `field`, `on_touch`,
-  `blind`, `explosion`, `parts_fog`, `extinguishes`; utilities.md). Keys of
-  later phases (beam `chain`, `summon`, `reveal`...) are accepted silently;
+  `blind`, `explosion`, `parts_fog`, `extinguishes`; utilities.md). Since
+  arsenal v2 stage A ([arsenal-v2.md](arsenal-v2.md) §2, section 5.4 below)
+  the **beam** and **stream** deliveries and `channel`, `tick_rate`
+  (another spelling of the interval), `chain { count radius damage_mult }`,
+  `aura { radius damage interval }`, `pass_through`, `bounces`,
+  `bounce_mult` and the cosmetic `channel_fx`; a projectile may carry a
+  `field` and `on_touch` like a thrown item. A channel needs a beam or a
+  stream, a chain a hitscan or beam, an aura, `pass_through` and `bounces`
+  a projectile: anything else warns and drops the key. Keys of
+  later phases (`summon` minions aside: `reveal`, `health`...) are accepted silently;
   a cast that uses one of their gameplay keys is not executed
   (`cast_executable`); anything else warns with `file:line`. `defc defs`
   checks the same files against `content/defs/defschema.gdf` (section 3.1).
@@ -144,7 +152,18 @@ Order per command:
    0 at the minimum to 1 at a full draw, scaling damage from `damage_min`
    and speed from `speed_min` to the full values (`spell_draw_power`).
 6. **Triggers**: primary before alt; automatic casts repeat while held,
-   others need a new press. Cast time = max(press, next cast time), where the
+   others need a new press. A **channel** (`channel true`, arsenal-v2 2.1)
+   is an automatic cast whose first tick needs a new press and which goes on
+   only while its ticks keep coming: `spell_channel_cast()` says a channel
+   of cast k runs when k's trigger was down on the last command, k was the
+   last cast and its next tick is not overdue. A tick that cannot be cast
+   (no fuel) ends it until the next press; an item switch (the refire is
+   reset) or a release ends it at once. `kStepChanneling` and
+   `SpellStepResult::channel_cast` report it after the step. **Fuel** is the
+   `per_charge` resource of an item with a channel: unlike other per-charge
+   items it starts refilling by itself (`recharge_start`, then one charge
+   per `recharge_time`) as soon as the item is not casting, and a press
+   interrupts the refill. Cast time = max(press, next cast time), where the
    press is `tick*256 + fire_fraction` on the command the button goes down.
    Up to 4 casts per command (intervals shorter than a tick).
 7. **Drift recovery** at `recovery` deg/s once the refire time passed and no
@@ -228,13 +247,113 @@ no hit group, the cast's ward penetration), knockback to others and
 Explosion event, impact fx, decal and sound. The directly hit character also
 takes the splash (32.5 + up to 27.5 since D-34).
 
-### 5.4 Status effects
+### 5.4 Arsenal v2 primitives (stage A)
+
+[arsenal-v2.md](arsenal-v2.md) §2. Human casters' stream and beam ticks
+are lag compensated like hitscan (`begin_shot_trace` / `end_shot_trace`,
+shared by every traced shot).
+
+* **Channel events.** The server compares the step's `kStepChanneling`
+  with the caster's `kEfSpellChanneling` bit: the first tick sends a
+  `ChannelStart` event (with the cast's flash and sounds), the end a
+  `ChannelStop` (also at death and a new life). Channel ticks send no Cast
+  event; their hits send Impact events.
+* **Stream** (`stream_shot`): every living character but the caster with
+  one of three points (head box, chest box, lowest leg box; rewound boxes for
+  a human caster) within `range` of the eye, inside `cone_angle` of the aim
+  and in clear sight takes `spell_stream_damage()` once per tick: linear
+  from `damage` at the eye to `damage x falloff` at the range (the `falloff`
+  key is linear for a stream), area damage, no knockback, `on_hit`
+  statuses. Breakables of its `breaks` materials it reaches break.
+* **Beam**: a hitscan ray (no penetration; its spread table applies per
+  tick like any cast's) whose tracer is not sent: clients trace it from the
+  caster's view.
+* **Chain** (`chain_from`): after a hitscan or beam hit on a character the
+  bolt jumps up to `count` times, from the point hit and then from each
+  target's chest, to the nearest living character within `radius` in clear
+  sight that is not the caster, not on its team and not hit yet; each jump
+  deals the previous raw damage (before the hit group) x `damage_mult` as
+  area damage with the `on_hit` statuses and sends a Tracer event (the
+  cast's `tracer` effect) from the last target to the next. Jumps use the
+  live hit boxes.
+* **Aura** (`aura_pulse`): every `interval` (first pulse one interval after
+  the cast) each character within `radius` of the projectile whose chest is
+  in clear sight takes `damage` (area, the cast's `ward_pen`, `on_hit`
+  statuses) and a Tracer arc; never the caster or its team. With
+  `pass_through` the projectile's sweep ignores characters
+  (`projectile_sweep(..., characters = false)`); the world still stops it
+  and its splash goes off there.
+* **Ricochet** (`ricochet`): a projectile with `bounces` left that hits the
+  world (a brush, a brush entity, a Barrier; not the sky) is relaunched from
+  the hit point on the next tick with its velocity at the hit mirrored about
+  the normal, its direct damage x `bounce_mult` (`ProjectileComponent::user[
+  kProjectileBounces]` counts them) and a half-size impact effect and the
+  impact sound. A character stops it; after the last bounce the world does.
+* **Field on impact**: a projectile cast with a `field` block makes that
+  field where it hits (`combat_spawn_field`, shared with the thrown items:
+  a pool drops to the floor), then explodes as usual (the Flame Carpet).
+
+### 5.4.1 Arsenal v2 primitives (stage B)
+
+[arsenal-v2.md](arsenal-v2.md) §2.8–2.11.
+
+* **Field effects** (`combat_run_fields`, `field_touch`): every field tick
+  (16 ticks) a field with `slow true` refreshes Rime and one with
+  `no_jump true` refreshes **Grounded** for 0.5 s (`kFieldStatusSeconds`) on
+  every living player inside, both teams; the Status event goes out only
+  when the status starts. A field with `heal <hp/s>` gives the owner and the
+  owner's team-mates inside `heal x 0.25` health up to 100
+  (`kFieldHealCap`; a teamless owner heals only itself), ends their Burn
+  (`SpellWorld::burns` and the status) and plays the cast's `hit_sound`.
+  Enemies get nothing. A thrown item's field plays the cast's `loop_sound`
+  while it lasts. Field tag `holy`.
+* **Grounded** (status 7): `PmoveInput::no_jump`; the server sets it from
+  the player's statuses, the client's prediction from the replicated
+  `status_end_tick` (`cl_predict.cpp`), so a Grounded jump is never
+  mispredicted.
+* **Proximity fuse** (`sv_glyph.cpp`): a thrown item with `fuse proximity`
+  lives `lifetime` seconds (then a Fizzle). When it comes to rest or sticks
+  it arms `arm_time` later (`ProjectileComponent::user[5]`, `user[6]`);
+  arming shows the `projectile_fx { rest ... }` look (the entity's
+  `anim_seq`) and plays the `hit_sound`; past three armed glyphs of a team
+  (of the owner, when teamless) the one armed first fizzles. An armed glyph
+  goes off (`combat_go_off`) when a living player who is not the thrower and
+  not on its team has the nearest point of the hull within
+  `trigger_radius` and a clear world line from the glyph to the eye or the
+  hull centre. Every splash (`combat_explode`) destroys the settled glyphs
+  within its radius in clear sight (a Fizzle; never the exploding item
+  itself).
+* **on_blast**: after a thrown item's blast (`combat_go_off`), every living
+  enemy of the thrower whose hull is within the splash radius in clear sight
+  gets the listed statuses (`on_blast [ status rime 2.5 ... ]`, up to 4).
+* **Barrier delivery** (`sv_deliveries.cpp`, `sv_barrier.h`): the shared
+  barrier code of the Wizard's Arcane Barrier. The shot's eye and aim (no
+  spread) choose the floor point (`sv_barrier_placement`: the Barrier's
+  rules, with the item's `range` and size). Refused: the shot is dropped
+  before its Cast event, the charges come back and a DryFire event goes
+  out. Otherwise the caster's standing barrier of the same item goes down
+  first (one per item), the wall rises (`sv_barrier_spawn`; the cast's
+  `impact_fx` at its base, `impact_sound` when it goes down) and a utility
+  (the Bulwark) leaves the inventory. `weak_to <school> <x>`: damage of that
+  school's damage type is multiplied in `damage_barrier`. A player standing
+  on a barrier that is not `walkable` slides off (`kBarrierSlideSpeed`,
+  `GameWorld::slide_off_barrier`; the client does not predict it).
+* **Leap delivery**: `self_impulse` u/s along the opposite of the aim
+  (`apply_knockback`), and the caster leaves the ground even when the
+  impulse is level. Fall damage is the normal curve (D-26).
+
+### 5.5 Status effects
 
 Statuses are expiry ticks (`status_end_tick`). Burn deals 1 damage every 16
 ticks after the hit (12 over 3 s, refreshes the expiry, keeps the cadence;
 dummies too via `SpellWorld::burns`); Shock is an aim punch (up to 2 degrees
 up, fading over 8 ticks) on the view and the casts; Chill/Rime scale movement
-speed. The server writes `speed_scale` each tick.
+speed (the stronger applies: x0.80 and x0.55 do not multiply). A Chill on a
+character that is still Chilled **deepens**: Rime for `kChillDeepenSeconds`
+(1 s) too, with its own Status event (arsenal-v2 2.12). The server writes
+`speed_scale` each tick. Grounded (arsenal-v2 2.8) stops jumps
+(`PmoveInput::no_jump`). The HUD names Burn, Chill, Rime and Grounded while
+they last.
 
 ## 6. Hit boxes and lag compensation
 
@@ -282,11 +401,14 @@ Cast (dlight colour/radius/time), Tracer (start, END POINT in `normal`, beam
 fx, segments, noise, flags hit/penetrated), Projectile (spawn, direction,
 flight fx, predict_id, speed, scale), Explosion (centre, normal, impact fx,
 splash radius, dlight), Fizzle, DryFire, RechargeStart/Done,
-ChargeStart/Cancel, Status, Electrify, Melee. Projectile entities replicate
+ChargeStart/Cancel, Status, Electrify, Melee, ChannelStart/Stop. Projectile entities replicate
 their trajectory; `EntityState::anim_seq` = flight fx id, `anim_cycle` =
 trail fx id, `loop_sound`, and the entity event `Spell` with `event_parm` =
 spell id (item x 2 + cast). Player telegraphs: `kEfSpellCharging`,
-`kEfSpellRecharging` (effect bits 12-13).
+`kEfSpellRecharging` (effect bits 12-13) and `kEfSpellChanneling` (bit 14 on
+characters; the same bit is `kEfFieldParted` on area fields): while it is set
+clients draw the held item's `channel_fx` and play its `loop_sound`
+([client.md](client.md) 4.3).
 
 ## 8. How to add an item
 
@@ -306,6 +428,7 @@ prints the rest of this list. `--dry-run` shows what it would change.
 | 6 | `docs/design/ttk-tables.md` (and `economy.md`, `movement-metrics.md`) | generated: `python3 tools/design/update_docs.py` |
 | 7 | `tests/golden/spells/spread_drift.golden` | every item's spread cone and drift: `grim_tests_spells -tc="spread and drift*" --update-goldens` |
 | 8 | `tests/golden/replay/arsenal.*` | the arsenal replay gives and casts every held item: `tools/ci/replay.py --update --reason "..."` |
+| 9 | `content/defs/held.gdf` | what third-person characters hold: `held <item> { focus wand\|staff\|bow\|lance\|dagger\|tome\|censer\|thrown\|none }` picks the world model in the hand and the upper-body cast clip ([client.md](client.md) section 4.3); an item missing there is held by its slot's default and the client warns once |
 
 Then check:
 
@@ -328,10 +451,16 @@ a delivery in `spell_step`, reviewed as code (ADR-0010).
 
 ## 9. Known limits
 
-Beam, Summon, Barrier, Blink, Familiar and Reveal are parsed but not
-executed, nor is any cast that uses a gameplay key of a later phase
-(Chain Lightning's beam, the Rime Rune's slowing field, the Grave Bell, the
-Scrying Eye; the buy menu shows them as not yet available). Thrown and
+Barrier, Leap, Blink, Familiar and Reveal are parsed but not executed, nor
+is any cast that uses a gameplay key of a later phase (the Rime Rune's
+slowing field, the Scrying Eye; the buy menu shows them as not yet
+available); arsenal v2 stage B adds field effects, the proximity fuse, the
+barrier and the leap. Chain jumps and aura pulses use the live hit boxes
+(no rewind); a chain's first jump is measured from the point hit, not the
+first target's chest; a beam's tracer is drawn by clients from the caster's
+replicated view (other characters: pitch and yaw at snapshot rate); fuel
+refills at whole ticks (0.05 s and 0.04 s round to 3 ticks: 21.3 per second);
+the `heat` resource stays parsed and unused. Thrown and
 AreaField are executed since MVP M6 for the four MVP utilities
 ([utilities.md](utilities.md), with its own known limits); Chill does not
 stack; burn kill credit uses the burn's recorded attacker; slow projectiles

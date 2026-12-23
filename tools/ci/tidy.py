@@ -24,7 +24,11 @@ Usage:
   --changed     TUs changed vs the merge base of REF (default origin/main,
                 else HEAD~1) and HEAD, working tree and untracked files
                 included, plus the TUs that include a changed first-party
-                header (directly or transitively, by "#include" scan).
+                header (directly or transitively, by "#include" scan). A
+                changed TU that is not in compile_commands.json is an error
+                (exit status 2: configure the build directory again), except
+                the files of another platform or backend (*_win32.cpp,
+                *_d3d11.cpp, ...), which are listed as skipped.
   --exclude P   skip TUs whose repo-relative path starts with P (repeatable);
                 diagnostics in files under P (e.g. a game/ header included
                 by an engine TU) are dropped too and only counted.
@@ -70,6 +74,10 @@ TU_EXTENSIONS = (".c", ".cc", ".cpp", ".cxx")
 HEADER_EXTENSIONS = (".h", ".hh", ".hpp", ".inl")
 EXCLUDED_PREFIXES = ("third_party/", "build/", "engine/render/shaders_gen/", "tools/bin/")
 DEFAULT_BUILD_DIRS = ("build/linux-clang", "build/dev")
+# File-name suffixes that select a platform or a render backend (CMake globs them per configuration):
+# such a translation unit is rightly missing from the database of a build for another one. Any other
+# changed TU that is missing means the database is older than the file.
+OTHER_CONFIGURATION_SUFFIXES = ("_win32", "_posix", "_gl", "_d3d11")
 DIAG_RE = re.compile(r"^(?P<file>.+?):(?P<line>\d+):(?P<col>\d+): (?P<kind>warning|error): (?P<msg>.*?)"
                      r"(?: \[(?P<check>[^\]]+)\])?$")
 INCLUDE_RE = re.compile(r'^\s*#\s*include\s+"([^"]+)"', re.M)
@@ -264,10 +272,15 @@ def select_tus(args: argparse.Namespace, tus: dict[str, dict], report: Report, r
         users = includers(headers, root) if headers else set()
         selected = [t for t in selected if t in changed_set or t in users]
         scope = f"changed vs {ref}: {len(changed)} file(s)"
-        for c in changed:
-            if c.endswith(TU_EXTENSIONS) and c not in tus:
-                report.skipped.append({"what": c, "reason": "not in compile_commands.json (not built in this "
-                                       "configuration, e.g. *_win32.cpp / *_d3d11.cpp, or reconfigure)"})
+        missing = [c for c in changed if c.endswith(TU_EXTENSIONS) and c not in tus]
+        stale = [c for c in missing if not Path(c).stem.endswith(OTHER_CONFIGURATION_SUFFIXES)]
+        if stale:
+            raise InfraError(f"{', '.join(stale)}: changed but not in compile_commands.json, so not checked: the "
+                             "build directory was configured before the file existed; configure it again "
+                             "(cmake --preset <its preset>)")
+        for c in missing:
+            report.skipped.append({"what": c, "reason": "not in compile_commands.json (a platform or backend "
+                                   "file this configuration does not build)"})
     if args.paths:
         prefixes = []
         for p in args.paths:

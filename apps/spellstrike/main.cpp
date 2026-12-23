@@ -615,6 +615,10 @@ int shutdown_client(ConsoleHost* console, FrameTimes* bench) {
 int main(int argc, char** argv) {
     cmdline_init(argc, argv);
     MemoryConfig memory_config;
+    // Nothing allocates from the level arena (the map, collision, navmesh and world renderer keep
+    // their own tagged blocks); its default 32 MiB reservation counted against the map
+    // budget while unused (tools/ci/mem_check.py).
+    memory_config.level_arena_bytes = 1 * kMiB;
     if (!memory_init(memory_config)) {
         std::fprintf(stderr, "%s: memory initialisation failed\n", kProjectName);
         return 1;

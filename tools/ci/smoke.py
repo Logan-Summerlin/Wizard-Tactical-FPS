@@ -41,9 +41,9 @@ Usage:
 Options:
   --build DIR        build directory with bin/ (or bin/<config>/) and base/ (content target)
   --config NAME      multi-config generators: binaries in DIR/bin/NAME
-  --maps LIST        comma-separated maps (default gb_box,lab_movement,ashford_gb,ashford_keep)
+  --maps LIST        comma-separated maps (default: the test maps and the five shipped maps)
   --seconds N        benchmark seconds per map (default 4)
-  --max-rss-mb MB    peak resident memory limit per client run (default 300)
+  --max-rss-mb MB    peak resident memory limit per client run (default 400)
   --server-ticks N   dedicated server ticks (default 320 = 5 s)
   --timedemo NAME    demo for the timedemo step (default: first demos/*.gdem in base/)
   --skip STEPS       comma-separated steps to skip (client, selftest, modelview,
@@ -200,9 +200,12 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build", required=False)
     ap.add_argument("--config")
-    ap.add_argument("--maps", default="gb_box,lab_movement,ashford_gb,ashford_keep")
+    ap.add_argument("--maps", default="gb_box,lab_movement,ashford_gb,ashford_mvp,ashford_keep,mirewood_abbey,"
+                                       "velthar_spire,emberforge,frostmere_harbor")
     ap.add_argument("--seconds", type=float, default=4.0)
-    ap.add_argument("--max-rss-mb", type=float, default=300.0)
+    # An early warning well under the hard ceiling of 640 MB, which mem_check.py holds with ten players
+    # (PROJECT_PLAN 3.3). The richest shipped map peaks at 330 MB here; 300 was Phase 1's gate.
+    ap.add_argument("--max-rss-mb", type=float, default=400.0)
     ap.add_argument("--server-ticks", type=int, default=320)
     ap.add_argument("--timedemo")
     ap.add_argument("--skip", default="")

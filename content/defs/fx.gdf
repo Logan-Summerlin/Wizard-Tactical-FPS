@@ -15,8 +15,8 @@
 //   appearance   sprite <name>  color r g b  color_end r g b  alpha <a> [end]  tint  blend
 //   sprite       scale <s> [end]  rotation  random_rotation  min_pixels  pulse <hz> <amount>
 //   glow         size  min_pixels  screen_size  fade_distance  occlusion  pulse
-//   particles    count  rate  shape point|sphere|box|cone  radius  extents  cone_angle
-//                axis normal|direction|back|up|random  speed <min max>  life <min max>
+//   particles    count  rate  shape point|sphere|box|cone|ring  radius  extents  cone_angle
+//                axis normal|direction|back|up|random|outward  speed <min max>  life <min max>
 //                size <start end>  gravity  drag  spin <min max>  random_frame  animate
 //                pixel  pixel_size <min max>  inherit_velocity  along_path  cosmetic
 //   beam         width  segments  noise  noise_rate  scroll  tile_length  branches  branch_length
@@ -27,7 +27,9 @@
 //   sound        name "<sound>"  delay
 //
 // School colours (9.14): fire orange-red, storm electric blue-white, arcane
-// violet, death sickly green, frost cyan-white. Team colours never appear here.
+// violet, death sickly green, frost cyan-white, holy warm gold, wind pale green, earth grey-brown.
+// Team colours never appear here. Field effects (an item's `field { fx }`) are drawn at the
+// field's radius / 100: author them for a field of radius 100.
 // Fully authored: the Fireball and Stormcaller kits (fire_cast, fireball,
 // ember, explosion_fire, scorch, storm_cast, storm_bolt, bolt_impact). Every
 // other effect is a placeholder built from the existing sprites.
@@ -555,12 +557,17 @@ effect censer_flames {
 }
 
 // Gale Staff cone of wind.
+// The Gale Staff's cast (the Gale Blast's cone of wind, and the Wind Leap's gust: the cast_fx of
+// both, spawned at the caster's eye along the aim). Wind pale green-white: puffs driven along the
+// aim, quick wind streaks, and a ring of air bursting out across the aim a little ahead of the
+// caster (aimed at the floor for a leap, it spreads round the caster's feet).
 effect gale_blast {
     placeholder true
     gameplay    true
     particles {
         sprite      smoke_puff
         count       10
+        direction_offset 24
         axis        direction
         cone_angle  10
         speed       600 900
@@ -568,9 +575,38 @@ effect gale_blast {
         size        16 64
         random_frame true
         random_rotation true
-        color       0.85 0.9 0.85
-        alpha       0.35 0.0
+        color       0.62 0.9 0.68
+        alpha       0.6 0.0
         drag        2.0
+    }
+    particles {
+        sprite      spark
+        count       24
+        direction_offset 30
+        axis        direction
+        cone_angle  14
+        speed       700 1000
+        life        0.15 0.3
+        size        6 2
+        color       0.75 1.0 0.8
+        alpha       1.0 0.0
+    }
+    particles {
+        sprite      smoke_puff
+        count       20
+        shape       ring
+        radius      12
+        direction_offset 40
+        axis        outward
+        cone_angle  10
+        speed       260 340
+        life        0.3 0.45
+        size        20 60
+        random_frame true
+        random_rotation true
+        color       0.62 0.9 0.68
+        alpha       0.55 0.0
+        drag        2.5
     }
 }
 
@@ -988,7 +1024,8 @@ effect fog_burst {
 // hides what is behind it. Never thinned by r_particle_density (gameplay).
 // Short-lived puffs emitted all the time, so the cloud thins out within about
 // a second when the client stops it while Thunder parts it. A camera inside
-// the cloud sees only fog (game/client/cl_hud.cpp).
+// the cloud sees only fog (game/client/cl_hud.cpp). Drawn as authored (the client scales a
+// field's effect by its radius / 100: scale_with_spawn false).
 effect fog_cloud {
     gameplay    true
     placeholder true
@@ -1008,6 +1045,7 @@ effect fog_cloud {
         color       0.72 0.72 0.76
         alpha       0.95 0.8
         drag        1.0
+        scale_with_spawn false
     }
     particles {
         sprite      smoke_puff
@@ -1024,6 +1062,7 @@ effect fog_cloud {
         color       0.72 0.72 0.76
         alpha       0.95 0.8
         drag        1.0
+        scale_with_spawn false
     }
 }
 
@@ -1081,40 +1120,76 @@ effect flask_shatter {
     }
 }
 
-// The fire pool (radius 150, 7 s): flames and embers over the ground and a flickering light.
+// A burning field (the Flame Carpet, radius 110; the Dragonfire Flask, radius 150). Authored for a
+// field of radius 100: the client draws a field's effect at its radius / 100. A ring of tall flames
+// on a glowing band marks the edge, lower flames fill the inside, the floor under it is scorched.
 effect fire_pool {
     gameplay    true
     placeholder true
     max_lifetime 12
-    glow { sprite glow_soft  size 340  color 1.0 0.45 0.1  alpha 0.55  pulse 3 0.2 }
     particles {
         sprite      fireball
-        rate        40
-        shape       box
-        extents     120 120 2
+        rate        110
+        shape       ring
+        radius      100
         axis        up
-        speed       20 60
-        life        0.4 0.8
-        size        48 16
+        cone_angle  8
+        speed       50 90
+        life        0.5 0.75
+        size        52 20
         random_frame true
-        color       1.0 0.8 0.5
+        random_rotation true
+        color       1.0 0.75 0.38
+        color_end   0.95 0.25 0.05
+        alpha       1.0 0.0
+        gravity     -0.2
+    }
+    particles {
+        sprite      glow_soft
+        rate        50
+        shape       ring
+        radius      100
+        axis        up
+        speed       5 15
+        life        0.6 0.9
+        size        60 40
+        color       1.0 0.42 0.1
+        alpha       0.6 0.0
+    }
+    particles {
+        sprite      fireball
+        rate        60
+        shape       cone
+        radius      88
+        axis        up
+        cone_angle  10
+        speed       20 50
+        life        0.4 0.7
+        size        40 14
+        random_frame true
+        random_rotation true
+        color       1.0 0.6 0.25
+        color_end   0.75 0.15 0.03
+        alpha       0.9 0.0
         gravity     -0.15
     }
     particles {
         sprite      ember
-        rate        40
-        shape       box
-        extents     130 130 2
+        rate        30
+        shape       cone
+        radius      100
         axis        up
-        speed       40 120
-        life        0.5 1.2
+        cone_angle  20
+        speed       40 110
+        life        0.5 1.1
         size        5 1
         color       1.0 0.7 0.3
         color_end   0.9 0.2 0.02
         gravity     -0.2
         cosmetic    true
     }
-    dlight { color 1.0 0.5 0.15  intensity 1.4  radius 320  flicker 0.2 }
+    decal { sprite scorch  size 100  depth 32  lifetime 4  fade_out 1.5  random_rotation true  cosmetic true }
+    dlight { color 1.0 0.5 0.15  intensity 1.4  radius 280  flicker 0.2  normal_offset 24 }
 }
 
 // The Thunder Rune's blast (radius 350): a blue-white crack, dust and a shake.
@@ -1315,4 +1390,771 @@ effect barrier_shimmer {
         cosmetic    true
     }
     dlight { color 0.65 0.4 1.0  radius 200  intensity 0.8  pulse 2.0 0.2 }
+}
+
+// ===========================================================================
+// Arsenal v2 stage A (arsenal-v2.md): stand-ins built from the existing sprites
+// ===========================================================================
+
+// The Hellfire Stream while it is held (channel_fx: attached to the focus, moved along the view
+// every frame). A jet of flame tongues that starts a little ahead of the focus, widens with the
+// 9 degree cone and dies at its 420 units (speed x life), with a hot yellow core near the focus
+// and a light that walks along the jet. Additive: it brightens what is behind it, never hides it.
+effect censer_stream {
+    gameplay    true
+    placeholder true
+    max_lifetime 20
+    particles {
+        sprite      fireball
+        rate        96
+        direction_offset 56
+        axis        direction
+        cone_angle  7
+        speed       700 760
+        life        0.55 0.6
+        size        4 120
+        random_frame true
+        random_rotation true
+        spin        -90 90
+        color       1.0 0.75 0.35
+        color_end   1.0 0.3 0.06
+        alpha       1.0 0.55
+    }
+    particles {
+        sprite      fireball
+        rate        36
+        direction_offset 52
+        axis        direction
+        cone_angle  4
+        speed       640 700
+        life        0.2 0.32
+        size        4 44
+        random_frame true
+        random_rotation true
+        color       1.0 0.92 0.65
+        color_end   1.0 0.55 0.15
+        alpha       1.0 0.6
+    }
+    particles {
+        sprite      ember
+        rate        40
+        direction_offset 56
+        axis        direction
+        cone_angle  9
+        speed       720 820
+        life        0.45 0.55
+        size        5 2
+        color       1.0 0.8 0.4
+        color_end   0.9 0.2 0.02
+        gravity     -0.1
+        cosmetic    true
+    }
+    dlight { color 1.0 0.5 0.15  radius 240  intensity 1.1  flicker 0.2  direction_offset 160 }
+}
+
+// The Prism Bolt in flight: a small violet-white spark (with the pixel trail).
+// The Prism Bolt in flight (3,600 u/s, two ricochets): a violet-white spark drawing a thin violet
+// streak, so its path and each bounce can be followed.
+effect prism_bolt {
+    gameplay    true
+    placeholder true
+    max_lifetime 4
+    sprite { sprite spark  scale 0.6  color 0.9 0.8 1.0  min_pixels 2  random_rotation true }
+    glow { sprite glow_soft  size 28  color 0.7 0.55 1.0  alpha 0.8  min_pixels 3 }
+    trail {
+        sprite      beam_lightning
+        width       6 1
+        life        0.15
+        min_distance 16
+        color       0.85 0.7 1.0
+        color_end   0.55 0.3 1.0
+        alpha       0.9 0.0
+        min_pixels  1.5
+        blend       additive
+    }
+}
+
+// A Prism Bolt or an Arcane Orb hitting something: a violet spark burst (half size at a bounce).
+// A Prism Bolt or an Arcane Orb hitting something: a violet spark burst (half size at a bounce).
+effect prism_impact {
+    placeholder true
+    sprite { sprite bolt_impact  scale 1.2  color 0.85 0.6 1.0  normal_offset 4  random_rotation true }
+    glow { sprite glow_soft  size 50  color 0.7 0.5 1.0  alpha 0.9 0.0  duration 0.12  normal_offset 4 }
+    particles {
+        pixel       true
+        count       10
+        axis        normal
+        cone_angle  70
+        speed       100 260
+        life        0.15 0.4
+        pixel_size  1 2
+        color       0.85 0.65 1.0
+        gravity     0.4
+    }
+    dlight { color 0.7 0.5 1.0  radius 120  duration 0.04  fade_out 0.08 }
+}
+
+// Ball Lightning in flight: a crackling blue-white orb (its arcs are storm_bolt tracers).
+// Ball Lightning in flight (650 u/s): a crackling blue-white orb with violet sparks, and a faint
+// crackling halo at its 150-unit aura radius (its zaps are storm_bolt tracers).
+effect ball_lightning {
+    gameplay    true
+    placeholder true
+    max_lifetime 6
+    sprite { sprite glow_soft  scale 1.4  color 0.7 0.8 1.0  min_pixels 4  pulse 14 0.25 }
+    glow { sprite flare_cast  size 70  color 0.6 0.75 1.0  alpha 0.9  pulse 9 0.3  min_pixels 4  random_rotation true }
+    particles {
+        sprite      spark
+        rate        60
+        shape       sphere
+        radius      12
+        axis        random
+        speed       60 180
+        life        0.1 0.3
+        size        6 1
+        color       0.85 0.9 1.0
+        color_end   0.65 0.5 1.0
+    }
+    particles {
+        sprite      spark
+        rate        160
+        shape       ring
+        radius      150
+        axis        up
+        cone_angle  90
+        speed       10 40
+        life        0.08 0.16
+        size        12 4
+        color       0.6 0.7 1.0
+        color_end   0.65 0.45 1.0
+        alpha       0.7 0.0
+    }
+    particles {
+        sprite      glow_soft
+        rate        260
+        shape       ring
+        radius      150
+        axis        up
+        cone_angle  90
+        speed       5 20
+        life        0.08 0.14
+        size        44 30
+        color       0.5 0.6 1.0
+        color_end   0.6 0.4 1.0
+        alpha       0.4 0.0
+    }
+    dlight { color 0.55 0.65 1.0  radius 220  intensity 1.2  flicker 0.3 }
+}
+
+// The Arcane Orb in flight: a violet orb.
+// The Arcane Orb in flight (2,200 u/s, three ricochets): a violet orb leaving a violet streak and
+// motes, so its path and bounces read from across a room.
+effect arcane_orb {
+    gameplay    true
+    placeholder true
+    max_lifetime 5
+    sprite { sprite glow_soft  scale 0.8  color 0.8 0.55 1.0  min_pixels 3  pulse 6 0.15 }
+    glow { sprite flare_cast  size 44  color 0.7 0.45 1.0  alpha 0.9  min_pixels 3 }
+    trail {
+        sprite      beam_lightning
+        width       9 1
+        life        0.2
+        min_distance 16
+        color       0.8 0.55 1.0
+        color_end   0.45 0.2 0.9
+        alpha       0.85 0.0
+        min_pixels  2
+        blend       additive
+    }
+    particles {
+        sprite      spark
+        rate        50
+        along_path  true
+        shape       sphere
+        radius      4
+        axis        random
+        speed       10 40
+        life        0.2 0.4
+        size        5 1
+        color       0.85 0.7 1.0
+        cosmetic    true
+    }
+    dlight { color 0.6 0.35 1.0  radius 160  intensity 1.0 }
+}
+
+// Arc Lightning while it is held (channel_fx: a beam from the focus to the first solid point
+// along the caster's view, moved every frame): a blue-white core in a faint violet halo. Little
+// noise: seen along the view from first person, a noisy beam smears over the screen (the client
+// also draws the caster's own beam thinner).
+effect arc_beam {
+    gameplay    true
+    placeholder true
+    max_lifetime 20
+    beam {
+        sprite      beam_lightning
+        width       5
+        segments    20
+        noise       2.5
+        noise_rate  24
+        tile_length 96
+        scroll      3
+        color       0.7 0.8 1.0
+        alpha       0.95
+        min_pixels  2
+        fade_out    0.06
+    }
+    beam {
+        sprite      beam_lightning
+        width       2
+        segments    20
+        noise       1.5
+        noise_rate  24
+        color       1.0 1.0 1.0
+        alpha       0.9
+        min_pixels  1
+        fade_out    0.05
+        cosmetic    true
+    }
+    beam {
+        sprite      beam_lightning
+        width       16
+        segments    10
+        noise       4
+        noise_rate  12
+        tile_length 128
+        scroll      2
+        color       0.6 0.45 1.0
+        alpha       0.35
+        min_pixels  3
+        fade_out    0.08
+        cosmetic    true
+    }
+    dlight { color 0.55 0.65 1.0  radius 220  intensity 1.0  flicker 0.3 }
+}
+
+// ===========================================================================
+// Arsenal v2 stage B (arsenal-v2.md 2.8-2.11, 3.3): stand-ins recoloured from the utilities'
+// effects (fog_cloud, fog_burst, fire_pool, rune_thrown, thunder_blast)
+// ===========================================================================
+
+// The Rime field (radius 180, 6 s; authored for radius 100, drawn at radius / 100): a low bank of
+// frost mist, a pale glow and glittering crystals along the edge, thin mist inside (it slows and
+// grounds, it does not hide).
+effect rime_field {
+    gameplay    true
+    placeholder true
+    max_lifetime 12
+    particles {
+        sprite      smoke_puff
+        rate        70
+        shape       ring
+        radius      100
+        normal_offset 8
+        axis        up
+        cone_angle  20
+        speed       4 12
+        life        1.0 1.5
+        size        32 46
+        random_frame true
+        random_rotation true
+        spin        -10 10
+        color       0.82 0.93 1.0
+        alpha       0.55 0.0
+        drag        1.0
+    }
+    particles {
+        sprite      spark
+        rate        90
+        shape       ring
+        radius      100
+        normal_offset 4
+        axis        up
+        cone_angle  15
+        speed       10 30
+        life        0.6 1.0
+        size        5 2
+        color       0.88 0.96 1.0
+        color_end   0.6 0.8 1.0
+    }
+    particles {
+        sprite      glow_soft
+        rate        60
+        shape       ring
+        radius      100
+        normal_offset 4
+        axis        up
+        speed       2 6
+        life        0.8 1.2
+        size        34 24
+        color       0.55 0.8 1.0
+        alpha       0.6 0.0
+    }
+    particles {
+        sprite      smoke_puff
+        rate        14
+        shape       cone
+        radius      85
+        normal_offset 6
+        axis        up
+        speed       3 10
+        life        1.0 1.5
+        size        30 46
+        random_frame true
+        random_rotation true
+        color       0.8 0.9 1.0
+        alpha       0.25 0.0
+        drag        1.0
+    }
+    particles {
+        sprite      spark
+        rate        20
+        shape       cone
+        radius      95
+        normal_offset 10
+        axis        random
+        speed       2 8
+        life        0.6 1.2
+        size        3 1
+        color       0.85 0.95 1.0
+        cosmetic    true
+    }
+    dlight { color 0.55 0.75 1.0  intensity 0.7  radius 240  normal_offset 24 }
+}
+
+// The Rime Rune bursting (fog_burst, frost colours).
+// The Rime Rune bursting: a wave of frost mist and crystals rolling out to the field's 180-unit edge.
+effect rime_burst {
+    gameplay    true
+    placeholder true
+    particles {
+        sprite      smoke_puff
+        count       28
+        shape       ring
+        radius      16
+        normal_offset 8
+        axis        outward
+        cone_angle  4
+        speed       300 320
+        life        0.5 0.52
+        size        30 70
+        random_frame true
+        random_rotation true
+        color       0.82 0.93 1.0
+        alpha       0.7 0.0
+    }
+    particles {
+        sprite      glow_soft
+        count       28
+        shape       ring
+        radius      14
+        normal_offset 8
+        axis        outward
+        cone_angle  3
+        speed       300 320
+        life        0.5 0.52
+        size        26 50
+        color       0.6 0.85 1.0
+        alpha       0.95 0.25
+    }
+    particles {
+        sprite      spark
+        count       40
+        shape       ring
+        radius      16
+        normal_offset 6
+        axis        outward
+        cone_angle  6
+        speed       310 330
+        life        0.5 0.52
+        size        6 3
+        color       0.9 0.97 1.0
+    }
+    glow { sprite glow_soft  size 300  color 0.65 0.9 1.0  alpha 0.9 0.0  duration 0.2 }
+    dlight { color 0.6 0.85 1.0  radius 320  intensity 1.5  duration 0.05  fade_out 0.3 }
+}
+
+// The Sanctuary field (radius 150, 8 s; authored for radius 100, drawn at radius / 100): a fence
+// of rising golden light along the edge, slow motes inside and a warm light. Holy gold, the same
+// for both teams.
+effect sanctuary_field {
+    gameplay    true
+    placeholder true
+    max_lifetime 14
+    particles {
+        sprite      spark
+        rate        170
+        shape       ring
+        radius      100
+        normal_offset 2
+        axis        up
+        cone_angle  4
+        speed       50 90
+        life        0.7 1.1
+        size        8 3
+        color       1.0 0.92 0.6
+        color_end   1.0 0.75 0.3
+    }
+    particles {
+        sprite      glow_soft
+        rate        90
+        shape       ring
+        radius      100
+        normal_offset 6
+        axis        up
+        speed       10 25
+        life        0.8 1.2
+        size        44 24
+        color       1.0 0.78 0.32
+        alpha       0.75 0.0
+    }
+    particles {
+        sprite      spark
+        rate        30
+        shape       cone
+        radius      90
+        normal_offset 4
+        axis        up
+        cone_angle  10
+        speed       20 50
+        life        0.8 1.6
+        size        4 1
+        color       1.0 0.95 0.7
+        color_end   1.0 0.85 0.4
+        gravity     -0.05
+        cosmetic    true
+    }
+    glow { sprite glow_soft  size 160  normal_offset 16  color 1.0 0.85 0.5  alpha 0.3  pulse 1.5 0.25 }
+    dlight { color 1.0 0.85 0.5  intensity 1.0  radius 260  normal_offset 32  pulse 1.5 0.2 }
+}
+
+// The Sanctuary Rune blooming (fog_burst, gold).
+// The Sanctuary Rune blooming: a ring of golden light spreading to the field's 150-unit edge.
+effect sanctuary_bloom {
+    gameplay    true
+    placeholder true
+    glow { sprite glow_soft  size 300  color 1.0 0.92 0.6  alpha 1.0 0.0  duration 0.3 }
+    particles {
+        sprite      glow_soft
+        count       24
+        shape       ring
+        radius      10
+        normal_offset 8
+        axis        outward
+        cone_angle  3
+        speed       280 290
+        life        0.5 0.52
+        size        24 50
+        color       1.0 0.85 0.45
+        alpha       0.9 0.2
+    }
+    particles {
+        sprite      spark
+        count       40
+        shape       ring
+        radius      10
+        normal_offset 4
+        axis        outward
+        cone_angle  5
+        speed       270 300
+        life        0.5 0.55
+        size        6 3
+        color       1.0 0.95 0.75
+    }
+    dlight { color 1.0 0.88 0.55  radius 320  intensity 1.5  duration 0.05  fade_out 0.4 }
+}
+
+// A Snare Glyph in flight (rune_thrown, pale violet-blue).
+// A Snare Glyph or a Rime Rune in flight: a pale frost-blue spark with a short trail.
+effect glyph_thrown {
+    gameplay    true
+    placeholder true
+    max_lifetime 12
+    glow { sprite glow_soft  size 22  min_pixels 3  color 0.7 0.88 1.0  alpha 0.9  pulse 6 0.3 }
+    trail {
+        sprite      beam_lightning
+        width       4 1
+        life        0.15
+        min_distance 8
+        color       0.75 0.9 1.0
+        alpha       0.6 0.0
+        blend       additive
+    }
+}
+
+// An armed Snare Glyph: a faint frost circle where it lies, a slow pulse at its centre. Faint, but
+// seen by anyone who looks at the floor (arsenal-v2 2.9).
+effect glyph_armed {
+    gameplay    true
+    placeholder true
+    max_lifetime 90
+    particles {
+        sprite      spark
+        rate        24
+        shape       ring
+        radius      16
+        normal_offset 1
+        axis        up
+        cone_angle  0
+        speed       3 6
+        life        0.8 1.2
+        size        6 3
+        color       0.65 0.85 1.0
+        alpha       1.0 0.0
+    }
+    glow { sprite glow_soft  size 30  min_pixels 2  normal_offset 2  color 0.6 0.8 1.0  alpha 0.45  pulse 0.8 0.6 }
+}
+
+// A Snare Glyph going off (thunder_blast, frost colours and smaller).
+// A Snare Glyph going off (blast radius 150): a crack of frost light, a wave of frost rolling out
+// to the edge of the blast and a shake.
+effect glyph_blast {
+    gameplay    true
+    placeholder true
+    sprite {
+        sprite      bolt_impact
+        scale       2.0
+        normal_offset 12
+        random_rotation true
+        color       0.75 0.9 1.0
+        fade_out    0.2
+    }
+    particles {
+        sprite      smoke_puff
+        count       24
+        shape       ring
+        radius      12
+        normal_offset 10
+        axis        outward
+        cone_angle  4
+        speed       380 400
+        life        0.36 0.38
+        size        30 60
+        random_frame true
+        random_rotation true
+        color       0.82 0.93 1.0
+        alpha       0.75 0.0
+    }
+    particles {
+        sprite      glow_soft
+        count       28
+        shape       ring
+        radius      14
+        normal_offset 8
+        axis        outward
+        cone_angle  3
+        speed       380 400
+        life        0.36 0.38
+        size        26 50
+        color       0.6 0.85 1.0
+        alpha       0.95 0.25
+    }
+    particles {
+        sprite      spark
+        count       36
+        shape       ring
+        radius      12
+        normal_offset 8
+        axis        outward
+        cone_angle  6
+        speed       380 400
+        life        0.36 0.38
+        size        6 3
+        color       0.9 0.97 1.0
+    }
+    glow { sprite glow_soft  size 360  color 0.65 0.85 1.0  alpha 1.0 0.0  duration 0.2 }
+    dlight { color 0.6 0.85 1.0  radius 340  intensity 1.8  duration 0.05  fade_out 0.3 }
+    shake { amplitude 3  radius 500  duration 0.3 }
+}
+
+// A Stone Bulwark or an Ice Wall rising: dust thrown up along its base (dust_land, wider).
+// A Stone Bulwark or an Ice Wall rising (the cast's impact_fx, at the centre of its base): a low
+// puff of dust; the client adds the wall's own rise along its length (ice_wall_rise,
+// stone_wall_rise).
+effect wall_rise_dust {
+    placeholder true
+    particles {
+        sprite      smoke_puff
+        count       10
+        shape       cone
+        radius      40
+        axis        up
+        cone_angle  50
+        speed       40 90
+        life        0.5 0.8
+        size        30 60
+        random_frame true
+        random_rotation true
+        color       0.62 0.6 0.57
+        alpha       0.5 0.0
+        drag        2.0
+        cosmetic    true
+    }
+}
+
+// An Ice Wall rising (0.5 s): frost crystals and mist thrown up from its base while it grows.
+// An Ice Wall rising (0.5 s): ice crystals and frost mist thrown up from its base while it grows.
+effect ice_wall_rise {
+    placeholder true
+    particles {
+        sprite      frost_patch
+        rate        36
+        duration    0.5
+        shape       box
+        extents     22 22 2
+        axis        up
+        cone_angle  25
+        speed       140 280
+        life        0.5 0.8
+        size        16 6
+        random_rotation true
+        spin        -300 300
+        color       0.85 0.95 1.0
+        gravity     0.7
+    }
+    particles {
+        sprite      smoke_puff
+        rate        22
+        duration    0.5
+        shape       box
+        extents     22 22 4
+        axis        up
+        cone_angle  35
+        speed       40 90
+        life        0.6 1.0
+        size        40 80
+        random_frame true
+        random_rotation true
+        color       0.82 0.93 1.0
+        alpha       0.6 0.0
+        drag        1.5
+    }
+    glow { sprite glow_soft  size 50  offset 0 0 10  color 0.6 0.85 1.0  alpha 0.6 0.0  duration 0.5 }
+}
+
+// An Ice Wall breaking or melting away (112 units tall): ice shards tumbling down from its whole
+// height, a puff of frost mist and a flash.
+effect ice_wall_break {
+    placeholder true
+    particles {
+        sprite      frost_patch
+        count       12
+        shape       box
+        extents     22 22 50
+        offset      0 0 56
+        axis        random
+        speed       60 200
+        life        0.7 1.1
+        size        18 10
+        random_rotation true
+        spin        -400 400
+        color       0.85 0.95 1.0
+        gravity     1.0
+    }
+    particles {
+        pixel       true
+        count       12
+        shape       box
+        extents     22 22 50
+        offset      0 0 56
+        axis        random
+        speed       60 220
+        life        0.6 1.0
+        pixel_size  2 4
+        color       0.85 0.95 1.0
+        alpha       1.0 0.6
+        gravity     1.0
+        cosmetic    true
+    }
+    particles {
+        sprite      smoke_puff
+        count       4
+        shape       box
+        extents     20 20 40
+        offset      0 0 50
+        axis        random
+        speed       10 40
+        life        0.7 1.1
+        size        60 110
+        random_frame true
+        random_rotation true
+        color       0.82 0.93 1.0
+        alpha       0.6 0.0
+        drag        1.5
+    }
+    glow { sprite glow_soft  size 110  offset 0 0 56  color 0.6 0.85 1.0  alpha 0.9 0.0  duration 0.3 }
+}
+
+// A Stone Bulwark rising (0.4 s): dust and grit thrown up from its base.
+// A Stone Bulwark rising (0.4 s): dust and grit thrown up from its base.
+effect stone_wall_rise {
+    placeholder true
+    particles {
+        sprite      smoke_puff
+        rate        44
+        duration    0.4
+        shape       box
+        extents     22 22 2
+        axis        up
+        cone_angle  45
+        speed       40 100
+        life        0.6 1.0
+        size        50 110
+        random_frame true
+        random_rotation true
+        color       0.48 0.4 0.31
+        alpha       0.75 0.0
+        drag        2.0
+    }
+    particles {
+        pixel       true
+        rate        40
+        duration    0.4
+        shape       box
+        extents     22 22 2
+        axis        up
+        cone_angle  30
+        speed       140 260
+        life        0.4 0.7
+        pixel_size  2 4
+        color       0.42 0.35 0.27
+        gravity     1.0
+    }
+}
+
+// A Stone Bulwark broken or crumbling away (40 units tall): chunks of stone and a cloud of dust.
+// A Stone Bulwark broken or crumbling away (40 units tall): chunks of stone and a cloud of dust.
+effect stone_wall_break {
+    placeholder true
+    particles {
+        pixel       true
+        count       16
+        shape       box
+        extents     22 22 16
+        offset      0 0 20
+        axis        up
+        cone_angle  70
+        speed       80 240
+        life        0.7 1.1
+        pixel_size  3 6
+        color       0.42 0.35 0.27
+        alpha       1.0 1.0
+        gravity     1.0
+    }
+    particles {
+        sprite      smoke_puff
+        count       6
+        shape       box
+        extents     20 20 12
+        offset      0 0 18
+        axis        up
+        cone_angle  60
+        speed       20 70
+        life        0.8 1.3
+        size        50 110
+        random_frame true
+        random_rotation true
+        color       0.48 0.4 0.31
+        alpha       0.7 0.0
+        drag        1.5
+    }
 }

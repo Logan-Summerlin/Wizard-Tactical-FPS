@@ -7,6 +7,7 @@
 #include "engine/core/string_util.h"
 #include "engine/fs/fs.h"
 #include "game/server/game_system.h"
+#include "game/server/sv_barrier.h"
 #include "game/server/sv_combat.h"
 #include "game/server/sv_spell.h"
 #include "game/shared/effect_events.h"
@@ -18,8 +19,6 @@ namespace game {
 
 namespace {
 
-constexpr f32 kRiftClearance = 64.0f;   // a Barrier keeps this far from the planted Rift (its Seal range)
-constexpr f32 kSeedClearance = 16.0f;   // and this far from a dropped seed
 constexpr u8 kSignatureDown = 1u << 0;  // PlayerComponent::signature_flags: the button was down last command
 
 struct Registry {
@@ -75,28 +74,6 @@ GameEvent* signature_event(GameWorld& w, EntityHandle player, u8 result, i32 sig
 void play_sound(GameWorld& w, EntityHandle source, std::string_view name, Vec3 at) {
     if (name.empty()) return;
     combat_sound_event(w, source, w.config_strings().sound_index(name), at);
-}
-
-bool boxes_overlap(const grim::Bounds& a, Vec3 mins, Vec3 maxs) {
-    return a.mins.x < maxs.x && a.maxs.x > mins.x && a.mins.y < maxs.y && a.maxs.y > mins.y && a.mins.z < maxs.z &&
-           a.maxs.z > mins.z;
-}
-
-// A Barrier must not cover a living character, the dropped seed or the planted Rift's Seal range.
-bool barrier_clear(const GameWorld& w, const grim::Bounds& box) {
-    const u32 hw = w.entities().high_water();
-    for (u32 i = 0; i < hw; ++i) {
-        const EntityCore& e = w.entities().at(i);
-        const bool character = e.type == EntityType::Player || e.type == EntityType::Minion;
-        if (!character || e.has(kEntDead) || !e.has(kEntSolid)) continue;
-        if (e.type == EntityType::Player && (!w.players().get(i) || !w.players().get(i)->alive)) continue;
-        if (boxes_overlap(box, e.origin + e.mins, e.origin + e.maxs)) return false;
-    }
-    const EntityCore* seed = w.entity(w.sunder().seed);
-    if (!seed) return true;
-    const bool rift = (seed->mode_bits & kMbRiftPlanted) != 0;
-    const f32 m = rift ? kRiftClearance : kSeedClearance;
-    return !boxes_overlap(box, seed->origin - Vec3(m, m, m), seed->origin + Vec3(m, m, rift ? 128.0f : m));
 }
 
 // ---- Picks --------------------------------------------------------------------------------------------
@@ -164,81 +141,27 @@ void cast_barrier(GameWorld& w, u32 slot, const SignatureDef& sig, const UserCmd
         signature_event(w, h, kSignatureEvRefused, sig_index);  // a refused cast keeps the charge
         return;
     }
-    const EntityHandle eh =
-        w.barriers().size() < kMaxBarriers ? w.spawn_entity(EntityType::Barrier, "arcane_barrier") : kNullEntity;
-    BarrierComponent* b = eh ? w.barriers().add(eh.index()) : nullptr;
-    if (!b) {
-        if (eh) w.free_entity(eh);
+    BarrierSpawn spawn;
+    spawn.place = place;
+    spawn.owner = h;
+    spawn.team = p.team;
+    spawn.health = sig.health;
+    spawn.rise_time = sig.rise_time;
+    spawn.duration = sig.duration;
+    spawn.dissolve_time = sig.dissolve_time;
+    spawn.signature = static_cast<u16>(sig_index + 1);
+    spawn.walkable = true;  // the Wizard's Barrier can be stood on, as it always could
+    if (!sig.model.empty()) spawn.model_id = static_cast<u16>(w.config_strings().model_index(sig.model.view()));
+    const EntityHandle eh = sv_barrier_spawn(w, spawn);
+    if (!eh) {
         signature_event(w, h, kSignatureEvRefused, sig_index);
         return;
     }
-    *b = BarrierComponent{};
-    b->base = place.base;
-    b->half = place.half;
-    b->health = sig.health;
-    b->max_health = sig.health;
-    b->start_tick = w.tick();
-    b->rise_ticks = seconds_to_ticks(sig.rise_time);
-    b->end_tick = w.tick() + seconds_to_ticks(sig.duration);
-    b->free_tick = b->end_tick + seconds_to_ticks(sig.dissolve_time) + 1u;
-    b->signature = static_cast<u16>(sig_index + 1);
-    EntityCore& e = *w.entity(eh);
-    e.flags = static_cast<u16>(e.flags | kEntSolid | kEntDamageable);
-    e.team = p.team;
-    e.owner = h;
-    e.angles = Angles(0.0f, place.yaw, 0.0f);
-    if (!sig.model.empty()) e.model_id = w.config_strings().model_index(sig.model.view());
     --p.signature_charges;
     play_sound(w, eh, sig.cast_sound.view(), place.base);
     if (GameEvent* ev = signature_event(w, h, kSignatureEvCast, sig_index)) {
         ev->other = eh;
         ev->position = place.base;
-    }
-}
-
-// The Barrier's height `ticks` after its cast: it rises over rise_ticks, then stands.
-f32 barrier_height(const BarrierComponent& b, u32 tick) {
-    const f32 full = b.half.z * 2.0f;
-    if (b.rise_ticks == 0 || tick >= b.start_tick + b.rise_ticks) return full;
-    return full * static_cast<f32>(tick - b.start_tick + 1u) / static_cast<f32>(b.rise_ticks);
-}
-
-// A Barrier goes down (broken, or its time is over): it stops blocking and sinks away.
-void barrier_down(GameWorld& w, EntityHandle eh, BarrierComponent& b, const SignatureDef& sig) {
-    EntityCore& e = *w.entity(eh);
-    e.flags = static_cast<u16>((e.flags & ~(kEntSolid | kEntDamageable)) | kEntDead);
-    e.effect_bits |= kEfDead;
-    b.end_tick = w.tick();
-    b.free_tick = w.tick() + seconds_to_ticks(sig.dissolve_time) + 1u;
-    play_sound(w, eh, sig.end_sound.view(), b.base);
-}
-
-// Rise, break, end and removal of every Barrier (on_tick_begin).
-void run_barriers(GameWorld& w) {
-    const u32 tick = w.tick();
-    const ArchetypeTable& t = sv_archetypes();
-    const u32 hw = w.entities().high_water();
-    for (u32 i = 0; i < hw; ++i) {
-        BarrierComponent* b = w.barriers().get(i);
-        if (!b || !w.entities().live(i)) continue;
-        const EntityHandle eh = w.entities().handle_of(i);
-        EntityCore& e = w.entities().at(i);
-        if (tick >= b->free_tick) {
-            w.free_entity(eh);
-            continue;
-        }
-        const SignatureDef& sig = t.signature(b->signature > 0 ? b->signature - 1u : 0u);
-        if (!(e.effect_bits & kEfDead) && (b->broken || tick >= b->end_tick)) barrier_down(w, eh, *b, sig);
-        const f32 full = b->half.z * 2.0f;
-        f32 height = barrier_height(*b, tick);
-        if (e.effect_bits & kEfDead) {
-            const u32 sink = b->free_tick - b->end_tick;
-            height = full * (1.0f - static_cast<f32>(tick - b->end_tick) / static_cast<f32>(sink > 0 ? sink : 1u));
-        }
-        // The model's base sinks below the floor; the solid box is the part above it.
-        e.origin = b->base + Vec3(0.0f, 0.0f, height - full);
-        e.mins = Vec3(-b->half.x, -b->half.y, full - height);
-        e.maxs = Vec3(b->half.x, b->half.y, full);
     }
 }
 
@@ -318,6 +241,9 @@ void bolt_impact(GameWorld& w, u32 index, const SignatureDef& sig, const SpellHi
     play_sound(w, kNullEntity, sig.end_sound.view(), hit.end);
 }
 
+// Rise, break, end and removal of every barrier, the Wizard's and the items' (sv_barrier.h).
+void hook_tick_begin(GameWorld& w, void*) { sv_barriers_run(w); }
+
 // Moves every Hex Mark bolt one tick (on_tick_end, after the spells moved theirs).
 void run_bolts(GameWorld& w) {
     SpellWorld* sw = sv_spell_world(w);
@@ -354,10 +280,6 @@ void run_bolts(GameWorld& w) {
 void hook_map_load(GameWorld& w, void*) {
     if (!registry().loaded) load_table();
     GRIM_UNUSED(w);
-}
-
-void hook_tick_begin(GameWorld& w, void*) {
-    if (w.barriers().size() > 0) run_barriers(w);
 }
 
 void hook_player_spawn(GameWorld& w, EntityHandle h, void*) {
@@ -537,11 +459,7 @@ u32 sv_archetype_team_count(const GameWorld& world, u8 team, i32 id, i32 except)
 
 bool sv_barrier_placement(const GameWorld& world, const SignatureDef& sig, Vec3 eye, Vec3 forward,
                           BarrierPlacement* out) {
-    if (!barrier_placement(world.collision(), sig, world.move_vars().standable_normal, eye, forward, out)) return false;
-    const f32 height = out->half.z * 2.0f;
-    const grim::Bounds box(out->base - Vec3(out->half.x, out->half.y, 0.0f),
-                           out->base + Vec3(out->half.x, out->half.y, height));
-    return barrier_clear(world, box);
+    return sv_barrier_placement(world, sig.range, sig.size, eye, forward, out);
 }
 
 void sv_archetypes_init() {
@@ -550,10 +468,10 @@ void sv_archetypes_init() {
     s.name = "archetypes";
     s.order = 110;
     s.on_map_load = hook_map_load;
-    s.on_tick_begin = hook_tick_begin;
     s.on_player_spawn = hook_player_spawn;
     s.on_player_cmd = hook_player_cmd;
     s.on_player_death = hook_player_death;
+    s.on_tick_begin = hook_tick_begin;
     s.on_tick_end = hook_tick_end;
     s.on_player_action = hook_player_action;
     r.registered = register_game_system(s);

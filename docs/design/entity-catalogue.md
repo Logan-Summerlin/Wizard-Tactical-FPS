@@ -25,7 +25,7 @@ and TrenchBroom's `_tb_*` keys.
 | [`info_nav_hint`](#info_nav_hint) | point | Navigation / bot hint for the navmesh annotations (Phase 3). |
 | [`func_detail`](#func_detail) | solid | Detail brushes: solid and lit like the world, but they do not seal the map or split visibility. Use for props, trim, pillars, walkways. |
 | [`func_detail_wall`](#func_detail_wall) | solid, hidden | ericw-tools detail variant: like func_detail, but does not clip other world brushes. |
-| [`func_detail_illusionary`](#func_detail_illusionary) | solid, hidden | ericw-tools detail variant without collision. |
+| [`func_detail_illusionary`](#func_detail_illusionary) | solid | Detail brushes that are drawn and lit but do not collide: ivy, chains, cobwebs, cornices. Players, spells and the navmesh pass through; never use them for something that looks like cover. |
 | [`func_detail_fence`](#func_detail_fence) | solid, hidden | ericw-tools detail variant for alpha-tested fences. |
 | [`func_group`](#func_group) | solid, hidden | TrenchBroom group (merged into the world by the compiler). |
 | [`func_wall`](#func_wall) | solid | Solid brush entity that is not part of the world: does not seal or block visibility. Use for grates ({ textures) and toggled walls. |
@@ -198,9 +198,9 @@ Kind: solid (hidden)
 
 ### func_detail_illusionary
 
-ericw-tools detail variant without collision.
+Detail brushes that are drawn and lit but do not collide: ivy, chains, cobwebs, cornices. Players, spells and the navmesh pass through; never use them for something that looks like cover.
 
-Kind: solid (hidden)
+Kind: solid
 
 ### func_detail_fence
 

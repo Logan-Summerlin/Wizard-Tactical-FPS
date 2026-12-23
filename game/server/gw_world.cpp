@@ -649,7 +649,11 @@ u64 GameWorld::state_hash() const {
             s.vec(m->goal);
             s.pod(m->pm);
         }
-        if (const BarrierComponent* b = barriers_.get(i)) s.pod(*b);
+        if (const BarrierComponent* b = barriers_.get(i)) {
+            // The Wizard's Barrier fields; an item's barrier's fields when it is one (arsenal-v2 2.10).
+            s.h.update(b, offsetof(BarrierComponent, item));
+            if (b->item) s.h.update(&b->item, sizeof(BarrierComponent) - offsetof(BarrierComponent, item));
+        }
     }
     s.pod(config_strings_.hash());
     if (game_rules_sunder(rules_)) s.pod(sunder_);

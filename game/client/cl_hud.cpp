@@ -20,6 +20,8 @@
 #include "game/client/cl_hud.h"
 #include "game/client/cl_local.h"
 #include "game/client/cl_menu.h"
+#include "game/client/cl_team_colors.h"
+#include "game/client/cl_voice.h"
 #include "game/shared/status.h"
 
 namespace game {
@@ -95,8 +97,8 @@ void bar(f32 x, f32 y, f32 w, f32 h, f32 frac, Rgba8 fill) {
     if (f > 0.0f) grim::draw2d_rect(x + 1.0f, y + 1.0f, (w - 2.0f) * f, h - 2.0f, fill);
 }
 
-void draw_crosshair(f32 cx, f32 cy, bool alive) {
-    if (!alive) return;
+void draw_crosshair(f32 cx, f32 cy, bool shown) {
+    if (!shown) return;
     crosshair_draw(crosshair_from_cvars(), cx, cy);
     HudState& s = hs();
     if (s.hit_alpha > 0.0f) {
@@ -158,6 +160,30 @@ void draw_vitals(const ClientFrame& frame, f32 ch) {
     bar(96.0f, y + 12.0f, 70.0f, 5.0f, static_cast<f32>(p.ward) / 100.0f, rgba8(80, 140, 255));
 }
 
+// Above the vitals: the statuses that change how the player moves or hurt over time (arsenal-v2
+// 3.4), one word each, while they last.
+void draw_statuses(const ClientFrame& frame, f32 ch) {
+    struct Shown {
+        u32 status;
+        const char* label;
+        Rgba8 color;
+    };
+    static constexpr Shown kShown[] = {
+        {kStatusBurn, "BURNING", {255, 140, 60, 255}},
+        {kStatusChill, "CHILLED", {150, 210, 255, 255}},
+        {kStatusRime, "RIME", {190, 230, 255, 255}},
+        {kStatusGrounded, "GROUNDED", {200, 180, 255, 255}},
+    };
+    const PlayerState& p = frame.player;
+    if (!p.alive) return;
+    f32 x = 12.0f;
+    for (const Shown& sh : kShown) {
+        if (!status_active(p.status_end_tick, sh.status, frame.server_tick)) continue;
+        grim::draw2d_text(hs().ui, x, ch - 44.0f, sh.label, sh.color, 1.0f, grim::TEXT_SHADOW);
+        x += 64.0f;
+    }
+}
+
 void draw_item(const ClientFrame& frame, f32 cw, f32 ch) {
     HudState& s = hs();
     const PlayerState& p = frame.player;
@@ -183,12 +209,6 @@ void draw_item(const ClientFrame& frame, f32 cw, f32 ch) {
     } else if (p.spell.heat > 0.01f) {
         bar(cw - 82.0f, y + 14.0f, 70.0f, 4.0f, p.spell.heat, rgba8(255, 140, 40));
     }
-}
-
-Rgba8 team_text_color(u8 team) {
-    if (team == kTeamCovenant) return rgba8(255, 150, 90);
-    if (team == kTeamWardens) return rgba8(120, 180, 255);
-    return rgba8(240, 240, 240);
 }
 
 // Weapon icon colours by item class (temporary art: a framed tag with the item's initials).
@@ -225,7 +245,7 @@ void draw_kill_line(const KillLine& k, f32 right, f32 y, f32 a) {
     const f32 iw = grim::font_text_width(s.ui, icon, 1.0f, 0) + 6.0f + (k.headshot ? 6.0f : 0.0f);
     const f32 kw = grim::font_text_width(s.ui, k.killer.view(), 1.0f, 0);
     f32 x = right - vw;
-    grim::draw2d_text(s.ui, x, y, k.victim.view(), fade(team_text_color(k.victim_team), a), 1.0f, grim::TEXT_SHADOW);
+    grim::draw2d_text(s.ui, x, y, k.victim.view(), fade(team_ui_color(k.victim_team), a), 1.0f, grim::TEXT_SHADOW);
     x -= iw + 4.0f;
     const Rgba8 ic = slot_color(k.slot);
     grim::draw2d_rect(x, y - 1.0f, iw, 10.0f, fade(rgba8(0, 0, 0, 150), a));
@@ -233,7 +253,7 @@ void draw_kill_line(const KillLine& k, f32 right, f32 y, f32 a) {
     grim::draw2d_text(s.ui, x + 3.0f, y, icon, fade(ic, a), 1.0f, 0);
     if (k.headshot) grim::draw2d_rect(x + iw - 6.0f, y + 2.0f, 3.0f, 3.0f, fade(rgba8(255, 220, 60), a));
     x -= kw + 4.0f;
-    grim::draw2d_text(s.ui, x, y, k.killer.view(), fade(team_text_color(k.killer_team), a), 1.0f, grim::TEXT_SHADOW);
+    grim::draw2d_text(s.ui, x, y, k.killer.view(), fade(team_ui_color(k.killer_team), a), 1.0f, grim::TEXT_SHADOW);
 }
 
 void draw_kill_feed(f32 cw, f32 dt, bool show_fps) {
@@ -293,7 +313,6 @@ void hud_text_center(grim::FontHandle font, f32 cx, f32 y, std::string_view text
     text_center(font, cx, y, text, color, scale);
 }
 void hud_bar(f32 x, f32 y, f32 w, f32 h, f32 frac, grim::Rgba8 fill) { bar(x, y, w, h, frac, fill); }
-grim::Rgba8 hud_team_color(u8 team) { return team_text_color(team); }
 
 void hud_init(grim::FontHandle ui_font, grim::FontHandle hud_font) {
     HudState& s = hs();
@@ -380,8 +399,9 @@ void hud_draw(const ClientFrame& frame, const HudNet& net, i32 width, i32 height
     if (frame.has_player) {
         const PlayerState& p = frame.player;
         draw_damage(frame, cw, ch);
-        draw_crosshair(cx, cy, p.alive != 0);
+        draw_crosshair(cx, cy, p.alive || frame.spectated);
         draw_vitals(frame, ch);
+        draw_statuses(frame, ch);
         draw_item(frame, cw, ch);
         hud_archetype_draw(frame, cw, ch, dt);
         if (cl_showspeed.b()) {
@@ -409,6 +429,7 @@ void hud_draw(const ClientFrame& frame, const HudNet& net, i32 width, i32 height
         text_right(s.ui, cw - 6.0f, 4.0f, text, rgba8(255, 255, 255, 180));
     }
     draw_kill_feed(cw, dt, show_fps);
+    voice_captions_draw(cw, ch);
     if (sunder) {
         hud_sunder_draw(frame, mode, cw, ch, dt);
         buymenu_draw(frame, ch, static_cast<f32>(width) / cw);

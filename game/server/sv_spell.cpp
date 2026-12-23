@@ -136,8 +136,20 @@ void destroy_state(const GameWorld& w) {
     r.worlds[i] = nullptr;
 }
 
+constexpr u16 kCasterSpellBits = kEfSpellCharging | kEfSpellRecharging | kEfSpellChanneling;
+
 void clear_spell_bits(GameWorld& w, EntityHandle h) {
-    if (EntityCore* e = w.entity(h)) e->effect_bits &= static_cast<u16>(~(kEfSpellCharging | kEfSpellRecharging));
+    if (EntityCore* e = w.entity(h)) e->effect_bits &= static_cast<u16>(~kCasterSpellBits);
+}
+
+// A channel that was running ends (death, a new life): its ChannelStop.
+void stop_channel(GameWorld& w, EntityHandle h) {
+    const EntityCore* e = w.entity(h);
+    if (!e || !(e->effect_bits & kEfSpellChanneling)) return;
+    if (GameEvent* ev = w.push_event(GameEventType::Spell, h)) {
+        ev->flags = kSpellEvChannelStop;
+        ev->position = e->origin;
+    }
 }
 
 // ---- Hooks ------------------------------------------------------------------------------------------
@@ -168,6 +180,7 @@ void hook_player_spawn(GameWorld& w, EntityHandle h, void*) {
     spell_state_reset(sw->spells, p->inventory, p->inventory_count, p->held_index, p->spell);
     if (h.index() < kMaxEntities) sw->burns[h.index()] = BurnState{};
     p->punch_angles = Vec3();
+    stop_channel(w, h);
     clear_spell_bits(w, h);
 }
 
@@ -178,6 +191,23 @@ void push_step_event(GameWorld& w, EntityHandle h, u8 kind, const SpellStepResul
     ev->id2 = r.held_valid ? static_cast<u16>(r.item_id + 1u) : 0;
     ev->iparam = iparam;
     if (const EntityCore* e = w.entity(h)) ev->position = e->origin;
+}
+
+// The first tick of a channel: its ChannelStart (with the cast's flash, sounds and light, which a
+// channel's ticks do not repeat).
+void channel_start_event(SpellWorld& sw, EntityHandle h, const SpellStepResult& r) {
+    GameWorld& w = *sw.world;
+    const ItemSpellDef* def = sw.spells.item(r.item_id);
+    if (!def || r.shot_count == 0) return;
+    const CastDef& cd = def->cast[r.channel_cast];
+    const SpellShot& shot = r.shots[0];
+    if (GameEvent* ev = combat_spell_event(w, kSpellEvChannelStart, r.channel_cast != 0, h, def->item_id)) {
+        ev->position = shot.origin;
+        ev->normal = shot.aim;
+        ev->id = cd.cast_fx.id;
+    }
+    combat_sound_event(w, h, cd.cast_sound.id, shot.origin);
+    combat_sound_event(w, h, cd.cast_sound.far_id, shot.origin, 1);
 }
 
 void hook_player_cmd(GameWorld& w, EntityHandle h, const UserCmd& cmd, void*) {
@@ -208,10 +238,16 @@ void hook_player_cmd(GameWorld& w, EntityHandle h, const UserCmd& cmd, void*) {
     SpellStepResult r;
     spell_step(params, c, cmd, p->spell, &r);
     p->punch_angles = r.punch;
+    bool channel_start = false, channel_stop = false;
     if (EntityCore* e = w.entity(h)) {
-        u16 bits = static_cast<u16>(e->effect_bits & ~(kEfSpellCharging | kEfSpellRecharging));
+        const bool was_channeling = (e->effect_bits & kEfSpellChanneling) != 0;
+        const bool channeling = (r.events & kStepChanneling) != 0;
+        channel_start = channeling && !was_channeling;
+        channel_stop = was_channeling && !channeling;
+        u16 bits = static_cast<u16>(e->effect_bits & ~kCasterSpellBits);
         if (r.events & kStepCharging) bits |= kEfSpellCharging;
         if (r.events & kStepRecharging) bits |= kEfSpellRecharging;
+        if (channeling) bits |= kEfSpellChanneling;
         e->effect_bits = bits;
         // A zoomed scope that glints (Void Lance) is visible to everyone who can see the holder.
         const ItemSpellDef* held = r.held_valid ? sw->spells.item(r.item_id) : nullptr;
@@ -224,12 +260,21 @@ void hook_player_cmd(GameWorld& w, EntityHandle h, const UserCmd& cmd, void*) {
     if (r.events & kStepRechargeDone) push_step_event(w, h, kSpellEvRechargeDone, r, r.charges);
     if (r.events & kStepChargeStart) push_step_event(w, h, kSpellEvChargeStart, r, static_cast<i32>(r.charge_ticks));
     if (r.events & kStepChargeCancel) push_step_event(w, h, kSpellEvChargeCancel, r, 0);
+    if (channel_start) channel_start_event(*sw, h, r);
     if (r.shot_count) combat_execute_cast(*sw, static_cast<u32>(slot), cmd, r);
+    if (channel_stop) {
+        if (GameEvent* ev = w.push_event(GameEventType::Spell, h)) {
+            ev->flags = kSpellEvChannelStop;
+            ev->id2 = r.held_valid ? static_cast<u16>(r.item_id + 1u) : 0;
+            if (const EntityCore* e = w.entity(h)) ev->position = e->origin;
+        }
+    }
 }
 
 void hook_player_death(GameWorld& w, EntityHandle victim, const DamageInfo&, void*) {
     SpellWorld* sw = sv_spell_world(w);
     if (sw && victim.index() < kMaxEntities) sw->burns[victim.index()] = BurnState{};
+    stop_channel(w, victim);
     clear_spell_bits(w, victim);
 }
 

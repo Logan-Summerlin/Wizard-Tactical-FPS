@@ -161,17 +161,21 @@ pistol rounds interesting:
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Hex Wand | covenant | 0 | 300 | free | 4 (1.125 s) | 8 (2.625 s) | 240 |
 | Warden Wand | wardens | 0 | 300 | free | 3 (0.860 s) | 6 (2.150 s) | 240 |
-| Arcane Darts | both | 300 | 300 | 1 kill | 10 darts / 4 bursts (1.50 s) | 17 darts / 6 bursts (2.55 s) | 240 |
+| Prism Wand | both | 400 | 300 | 2 kills | 3 (1.000 s) | 5 (2.000 s) | 240 |
 | Hand Crossbow | both | 500 | 300 | 2 kills | 3 (3.200 s) | 4 (4.800 s) | 240 |
 | Thunder Rod | both | 700 | 300 | 3 kills | 2 (0.600 s) | 2 (0.600 s) | 230 |
-| Hellfire Censer | covenant | 1100 | 900 | 2 kills | 2 blasts (0.75 s) | 4 blasts (2.25 s) | 230 |
-| Gale Staff | wardens | 1200 | 900 | 2 kills | 2 blasts (0.75 s) | 4 blasts (2.25 s) | 230 |
 | Frostshard Staff | both | 1250 | 600 | 3 kills | 3 (0.600 s) | 5 (1.200 s) | 240 |
+| Hellfire Censer | covenant | 1300 | 900 | 2 kills | 17 ticks (1.00 s) | 34 ticks (2.06 s) | 230 |
+| Hellfire Censer | covenant | 1300 | 900 | 2 kills | 4 (3.600 s) | 8 (8.400 s) | 230 |
+| Gale Staff | wardens | 1300 | 900 | 2 kills | 2 blasts (0.75 s) | 4 blasts (2.25 s) | 230 |
 | Hunter's Longbow | both | 1700 | 300 | 6 kills | 2 (1.200 s) | 2 (1.200 s) | 230 |
 | Fireball Staff | both | 2100 | 300 | 7 kills | 2 (0.750 s) | 3 (1.500 s) | 215 |
+| Fireball Staff | both | 2100 | 300 | 7 kills | 2 (0.900 s) | 3 (1.800 s) | 215 |
+| Chain Lightning Tome | both | 2400 | 300 | 8 kills | 19 ticks (1.12 s) | 23 ticks (1.38 s) | 210 |
 | Stormcaller Staff | covenant | 2700 | 300 | 9 kills | 2 (0.500 s) | 3 (1.000 s) | 221 |
-| Arcane Lancet | wardens | 3000 | 300 | 10 kills | 2 (0.460 s) | 3 (0.920 s) | 225 |
-| Chain Lightning Tome | both | 3500 | 300 | 12 kills | 23 ticks (1.10 s) | 28 ticks (1.35 s) | 200 |
+| Stormcaller Staff | covenant | 2700 | 300 | 9 kills | 13 pulses (3.00 s) | 18 pulses (4.25 s) | 221 |
+| Arcane Lancet | wardens | 2900 | 300 | 10 kills | 2 (0.460 s) | 3 (0.920 s) | 225 |
+| Arcane Lancet | wardens | 2900 | 300 | 10 kills | 2 (0.900 s) | 3 (1.800 s) | 225 |
 | Void Lance | both | 4750 | 100 | 48 kills | 1 | 1 | 200 |
 
 <!-- END GENERATED -->
@@ -219,30 +223,30 @@ round (round payout + kills + objective) and both teams' loss levels after it.
 
 | Rd | Score after | A side, buy | A avg gold (min) | A spent | A equip | B side, buy | B avg gold (min) | B spent | B equip | P(A wins) | Result | A income | B income | Loss level A / B |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 1–0 | Cov pistol | 800 (800) | 3600 | 4600 | War pistol | 800 (800) | 3550 | 4550 | 0.50 | A: elimination | +17750 | +7900 | 0 / 1 |
-| 2 | 2–0 | Cov force | 3630 (3550) | 10200 | 11200 | War eco | 1670 (1400) | 0 | 1000 | 0.87 | A: elimination after plant | +20150 | +9800 | 0 / 2 |
-| 3 | 3–0 | Cov full | 5620 (5300) | 23500 | 24500 | War eco | 3630 (3300) | 0 | 1000 | 0.93 | A: eruption | +19000 | +12300 | 0 / 3 |
-| 4 | 4–0 | Cov full | 4720 (4550) | 11300 | 24500 | War full | 6090 (5800) | 25800 | 26800 | 0.48 | A: eruption | +19000 | +15400 | 0 / 4 |
-| 5 | 5–0 | Cov full | 6260 (4400) | 19450 | 26550 | War eco | 4010 (3700) | 0 | 4675 | 0.80 | A: elimination | +17550 | +17300 | 0 / 4 |
-| 6 | 5–1 | Cov full | 5880 (3450) | 11300 | 26550 | War full | 7470 (7100) | 27550 | 28550 | 0.49 | B: elimination | +7900 | +17550 | 1 / 3 |
-| 7 | 6–1 | Cov full | 5200 (2250) | 22100 | 21850 | War full | 5470 (3900) | 17150 | 25650 | 0.47 | A: eruption | +19000 | +15400 | 0 / 4 |
-| 8 | 7–1 | Cov full | 4580 (3800) | 15600 | 22700 | War full | 5120 (3250) | 20150 | 24500 | 0.48 | A: eruption | +19000 | +17900 | 0 / 4 |
-| 9 | 7–2 | Cov full | 5260 (3850) | 16900 | 24000 | War full | 4670 (3550) | 18800 | 23550 | 0.50 | B: Seal | +12200 | +19300 | 1 / 3 |
-| 10 | 7–3 | Cov eco | 4320 (2850) | 0 | 1000 | War full | 4770 (3850) | 18300 | 25650 | 0.07 | B: elimination | +9800 | +17750 | 2 / 2 |
-| 11 | 7–4 | Cov full | 6280 (4750) | 25350 | 26350 | War full | 4660 (3550) | 11950 | 26400 | 0.50 | B: time | +12900 | +17450 | 3 / 1 |
-| 12 | 7–5 | Cov force | 3790 (2500) | 9100 | 13150 | War full | 5760 (3650) | 18500 | 26600 | 0.36 | B: elimination | +16000 | +17750 | 4 / 0 |
-| 13 | 7–6 | War pistol | 800 (800) | 3550 | 4550 | Cov pistol | 800 (800) | 3600 | 4600 | 0.50 | B: elimination | +7900 | +17750 | 1 / 0 |
-| 14 | 7–7 | War eco | 1670 (1400) | 0 | 1000 | Cov force | 3630 (3550) | 10200 | 11200 | 0.13 | B: elimination after plant | +9800 | +20150 | 2 / 0 |
-| 15 | 8–7 | War eco | 3630 (3300) | 0 | 1000 | Cov full | 5620 (5300) | 23500 | 24500 | 0.07 | A: elimination (upset) | +17750 | +8200 | 1 / 1 |
-| 16 | 9–7 | War full | 7180 (6850) | 27550 | 28550 | Cov force | 2560 (2000) | 10000 | 11000 | 0.68 | A: elimination | +17550 | +11000 | 0 / 2 |
-| 17 | 10–7 | War full | 5180 (3750) | 14950 | 28550 | Cov force | 2760 (2000) | 10000 | 11000 | 0.68 | A: Seal | +19100 | +16900 | 0 / 3 |
-| 18 | 11–7 | War full | 6010 (4200) | 11600 | 26800 | Cov eco | 4140 (3200) | 0 | 1000 | 0.93 | A: elimination | +17750 | +15400 | 0 / 4 |
-| 19 | 12–7 | War full | 7240 (4250) | 18700 | 26800 | Cov full | 7220 (6400) | 25050 | 26050 | 0.51 | A: time | +17450 | +17300 | 0 / 4 |
-| 20 | 12–8 | War full | 6990 (4650) | 11300 | 26500 | Cov full | 5670 (3550) | 19300 | 23350 | 0.53 | B: eruption | +7900 | +19000 | 1 / 3 |
-| 21 | 12–9 | War full | 6310 (1750) | 21450 | 24600 | Cov full | 5610 (3800) | 17750 | 24500 | 0.50 | B: elimination | +10400 | +17750 | 2 / 2 |
-| 22 | 12–10 | War force | 4100 (1950) | 10200 | 11200 | Cov full | 5610 (3800) | 17400 | 24500 | 0.35 | B: elimination after plant | +13500 | +18050 | 3 / 1 |
-| 23 | 12–11 | War eco | 4760 (3200) | 0 | 1000 | Cov full | 5740 (4200) | 13850 | 24000 | 0.07 | B: eruption | +14800 | +19000 | 4 / 0 |
-| 24 | 13–11 | War full | 7720 (6100) | 27550 | 28550 | Cov full | 6770 (4100) | 11300 | 24500 | 0.53 | A: elimination | +17550 | +7900 | 3 / 1 |
+| 1 | 1–0 | Cov pistol | 800 (800) | 3500 | 4500 | War pistol | 800 (800) | 3450 | 4450 | 0.50 | A: elimination | +17750 | +7900 | 0 / 1 |
+| 2 | 2–0 | Cov force | 3650 (3550) | 10600 | 11600 | War eco | 1690 (1400) | 0 | 1000 | 0.88 | A: elimination after plant | +20150 | +9800 | 0 / 2 |
+| 3 | 3–0 | Cov full | 5560 (5300) | 23500 | 24500 | War eco | 3650 (3300) | 0 | 1000 | 0.93 | A: eruption | +19000 | +12300 | 0 / 3 |
+| 4 | 4–0 | Cov full | 4660 (4450) | 11300 | 24500 | War full | 6110 (5800) | 25300 | 26300 | 0.49 | A: eruption | +19000 | +15400 | 0 / 4 |
+| 5 | 5–0 | Cov full | 6200 (4200) | 19450 | 26550 | War eco | 4130 (3800) | 0 | 4575 | 0.80 | A: elimination | +17550 | +17300 | 0 / 4 |
+| 6 | 5–1 | Cov full | 5820 (3450) | 11300 | 26550 | War full | 7590 (7200) | 27150 | 28150 | 0.49 | B: elimination | +7900 | +17550 | 1 / 3 |
+| 7 | 6–1 | Cov full | 5140 (2250) | 22100 | 21850 | War full | 5670 (4000) | 17000 | 25300 | 0.47 | A: eruption | +19000 | +15400 | 0 / 4 |
+| 8 | 7–1 | Cov full | 4520 (3800) | 15600 | 22700 | War full | 5350 (3300) | 20350 | 24600 | 0.48 | A: eruption | +19000 | +17900 | 0 / 4 |
+| 9 | 7–2 | Cov full | 5200 (3850) | 16700 | 23800 | War full | 4860 (3550) | 19150 | 23800 | 0.50 | B: Seal | +12200 | +19300 | 1 / 3 |
+| 10 | 7–3 | Cov eco | 4300 (2850) | 0 | 1000 | War full | 4890 (3800) | 17700 | 25250 | 0.07 | B: elimination | +9800 | +17750 | 2 / 2 |
+| 11 | 7–4 | Cov full | 6260 (4750) | 25350 | 26350 | War full | 4900 (3550) | 12250 | 26300 | 0.50 | B: time | +12900 | +17450 | 3 / 1 |
+| 12 | 7–5 | Cov force | 3770 (2500) | 9300 | 13350 | War full | 5940 (3750) | 17800 | 26100 | 0.37 | B: elimination | +16000 | +17750 | 4 / 0 |
+| 13 | 7–6 | War pistol | 800 (800) | 3450 | 4450 | Cov pistol | 800 (800) | 3500 | 4500 | 0.50 | B: elimination | +7900 | +17750 | 1 / 0 |
+| 14 | 7–7 | War eco | 1690 (1500) | 0 | 1000 | Cov force | 3650 (3550) | 10600 | 11600 | 0.12 | B: elimination after plant | +9800 | +20150 | 2 / 0 |
+| 15 | 8–7 | War eco | 3650 (3400) | 0 | 1000 | Cov full | 5560 (5300) | 23500 | 24500 | 0.07 | A: elimination (upset) | +17750 | +8200 | 1 / 1 |
+| 16 | 9–7 | War full | 7200 (6950) | 27150 | 28150 | Cov force | 2500 (2100) | 10600 | 11600 | 0.67 | A: elimination | +17550 | +11000 | 0 / 2 |
+| 17 | 10–7 | War full | 5280 (3750) | 14750 | 28150 | Cov force | 2580 (1900) | 10400 | 11400 | 0.67 | A: Seal | +19100 | +16900 | 0 / 3 |
+| 18 | 11–7 | War full | 6150 (4500) | 11500 | 26300 | Cov eco | 3880 (3200) | 0 | 1000 | 0.93 | A: elimination | +17750 | +15400 | 0 / 4 |
+| 19 | 12–7 | War full | 7400 (4350) | 18400 | 26300 | Cov full | 6960 (6350) | 25050 | 26050 | 0.50 | A: time | +17450 | +17300 | 0 / 4 |
+| 20 | 12–8 | War full | 7210 (5050) | 11500 | 26300 | Cov full | 5410 (3550) | 19300 | 23350 | 0.52 | B: eruption | +7900 | +19000 | 1 / 3 |
+| 21 | 12–9 | War full | 6490 (1850) | 21650 | 24600 | Cov full | 5350 (3800) | 17750 | 24500 | 0.50 | B: elimination | +10400 | +17750 | 2 / 2 |
+| 22 | 12–10 | War force | 4240 (1950) | 10400 | 11400 | Cov full | 5350 (3800) | 17400 | 24500 | 0.35 | B: elimination after plant | +13500 | +18050 | 3 / 1 |
+| 23 | 12–11 | War eco | 4860 (3200) | 0 | 1000 | Cov full | 5480 (4200) | 13850 | 24000 | 0.07 | B: eruption | +14800 | +19000 | 4 / 0 |
+| 24 | 13–11 | War full | 7820 (6100) | 27150 | 28150 | Cov full | 6510 (4100) | 11300 | 24500 | 0.53 | A: elimination | +17550 | +7900 | 3 / 1 |
 
 <!-- END GENERATED -->
 
@@ -286,28 +290,28 @@ effect of the economy rules; it says nothing about maps, skill or archetypes.
 
 | Loss-bonus rule | Pistol winner also wins round 2 | …and round 3 | Rounds until pistol loser's first full buy | Underdog buy beats a full buy | Rounds per match | Overtime | Mean final margin | Player-rounds at the gold cap |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Plan: ladder 1400→3400, step down one level on a win | 78.4% | 93.0% | 2.89 | 15.8% | 22.3 | 14.1% | 4.9 | 0.0% |
-| Classic: same ladder, reset to the bottom on a win | 78.8% | 92.1% | 2.89 | 17.4% | 22.0 | 14.1% | 5.2 | 0.0% |
-| Plan, but each half starts one level up (first loss pays 1900) | 82.4% | 80.2% | 2.59 | 16.4% | 22.7 | 16.0% | 4.7 | 0.0% |
-| No ladder: every loss pays 1400 | 77.7% | 70.4% | 3.99 | 27.6% | 21.3 | 11.2% | 5.7 | 0.1% |
+| Plan: ladder 1400→3400, step down one level on a win | 78.2% | 92.5% | 2.90 | 16.1% | 22.4 | 14.0% | 4.9 | 0.0% |
+| Classic: same ladder, reset to the bottom on a win | 78.3% | 92.7% | 2.90 | 17.0% | 22.0 | 13.7% | 5.1 | 0.0% |
+| Plan, but each half starts one level up (first loss pays 1900) | 83.4% | 79.8% | 2.56 | 16.3% | 22.6 | 15.5% | 4.8 | 0.0% |
+| No ladder: every loss pays 1400 | 76.9% | 70.6% | 3.95 | 27.2% | 21.3 | 11.2% | 5.7 | 0.1% |
 
 Probability that the team which won the last *k* rounds in a row also wins the next one (gun rounds only: rounds 1–2 of each half and overtime excluded; 50% = no snowball):
 
 | Rule | k = 1 | k = 2 | k = 3 | k = 4 | k ≥ 5 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| plan | 61.6% | 74.4% | 57.0% | 66.9% | 56.2% |
-| reset | 62.4% | 75.1% | 58.2% | 66.3% | 57.3% |
-| start1 | 62.9% | 69.6% | 59.9% | 56.1% | 59.5% |
-| flat | 57.4% | 66.3% | 66.7% | 68.8% | 69.8% |
+| plan | 62.6% | 73.6% | 57.1% | 66.7% | 56.0% |
+| reset | 63.6% | 74.3% | 57.6% | 66.1% | 55.5% |
+| start1 | 62.7% | 70.2% | 59.3% | 56.7% | 58.3% |
+| flat | 57.9% | 66.4% | 65.6% | 71.4% | 69.3% |
 
 Buy mix (share of team-rounds):
 
 | Rule | Pistol | Eco | Force | Full |
 | --- | ---: | ---: | ---: | ---: |
-| plan | 9.0% | 19.3% | 9.8% | 61.9% |
-| reset | 9.1% | 19.5% | 11.5% | 59.9% |
-| start1 | 8.8% | 18.7% | 8.3% | 64.1% |
-| flat | 9.4% | 15.8% | 28.3% | 46.5% |
+| plan | 8.9% | 19.1% | 9.6% | 62.4% |
+| reset | 9.1% | 19.5% | 11.2% | 60.2% |
+| start1 | 8.9% | 18.6% | 8.0% | 64.5% |
+| flat | 9.4% | 16.4% | 27.1% | 47.1% |
 
 <!-- END GENERATED -->
 

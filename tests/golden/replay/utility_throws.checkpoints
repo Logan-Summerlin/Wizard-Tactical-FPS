@@ -5,18 +5,18 @@ demo utility_throws.gdem
 map replay_utility
 ticks 496
 interval 64
-final_hash 0x4ddfd3069cc48a88
+final_hash 0xe6c0b27fd9c53d87
 recorded_by gcc 13.3.0
-spells_hash 0x227722b78a81bb7c
+spells_hash 0x369ebfa0615fc478
 map_sim_hash 0x46168301541eaecd
-reason Playtest 2026-12-18: first-cast accuracy after 0.2 s idle (was 0.55-0.85 s) once the drift has settled; Thunder Rod first cast 0; casts leave from the smoothed camera eye
+reason arsenal v2 stage B: sv_bhop_cap default 1.20 (was 1.15; D-6 revised) changes the recorded MoveVars; items.gdf gains the Ice Wall and Wind Leap alternates, the real Rime Rune and three utilities (move-speed table and item data)
 statedump 1
 tick 0
 world map=replay_utility map_sim=0x46168301541eaecd seed=0x5350454c4c534545 sim=1 live=7 high_water=36 players=3 projectiles=0 names=0
-movevars hash=0x9f1e3856495e01b1 nondefault=-
+movevars hash=0x8f09d3e9e7f87265 nondefault=-
 rules mode=0 respawn_time=3 friendly_fire=1 ff_direct=0.33 ff_area=0.5 fall_damage=1 cheats=1 dummy_respawn_scale=1
-cs hash=0x7bb7896bd1f5c9d6 serial=102
-spells defs_hash=0x227722b78a81bb7c casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
+cs hash=0x54a7039329c7ead7 serial=139
+spells defs_hash=0x369ebfa0615fc478 casts=0 shots=0 character_hits=0 world_hits=0 projectiles=0 explosions=0 rewinds=0 penetrations=0 history=0
 ent 0 gen=1 type=world cls=worldspawn tn= tgt= team=0 flags=0x0011 origin=0,0,0 velocity=0,0,0 angles=0,0,0 mins=0,0,0 maxs=0,0,0 owner=- model=0 brush=0 mapent=-1 think=0 fx=0x0000 loop=0 anim=0,0 event=0,0,0 spawn=0,0
 ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0023 origin=-500,0,36.03125 velocity=0,0,0 angles=0,0,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0001 loop=0 anim=0,0 event=0,0,0 spawn=4,0
 player 0 slot=0 name=thrower team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=255 inv=11,12,2,0 switch_tick=0 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=0 cmd=0 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,0,0 forced=0,0,0 forced_seq=1
@@ -40,7 +40,7 @@ world map=replay_utility map_sim=0x46168301541eaecd seed=0x5350454c4c534545 sim=
 movevars =
 rules =
 cs =
-spells defs_hash=0x227722b78a81bb7c casts=1 shots=1 character_hits=0 world_hits=0 projectiles=1 explosions=0 rewinds=0 penetrations=0 history=64
+spells defs_hash=0x369ebfa0615fc478 casts=1 shots=1 character_hits=0 world_hits=0 projectiles=1 explosions=0 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-500,0,36.03125 velocity=0,0,0 angles=-16.523438,345.06958,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=4,0
 player 0 slot=0 name=thrower team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=0 inv=11,12,2,0 switch_tick=93 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=64 cmd=64 view=-16.523438,345.06958,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=0 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
@@ -57,7 +57,7 @@ spell 2 =
 ent 33 =
 ent 34 =
 ent 35 =
-ent 36 gen=1 type=projectile cls=spell_thrown tn= tgt= team=0 flags=0x0000 origin=-469.60455,-8.104887,72.879974 velocity=648.436,-172.90425,178.46027 angles=-16.523436,-14.93042,0 mins=-2,-2,-2 maxs=2,2,2 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=29,0 event=19,36,1 spawn=7,61
+ent 36 gen=1 type=projectile cls=spell_thrown tn= tgt= team=0 flags=0x0000 origin=-469.60455,-8.104887,72.879974 velocity=648.436,-172.90425,178.46027 angles=-16.523436,-14.93042,0 mins=-2,-2,-2 maxs=2,2,2 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=36,0 event=19,36,1 spawn=7,61
 projectile 36 traj=gravity,61,0 gravity=440 base=-500,0,64.03125 delta=648.436,-172.90425,199.08527 owner=1:1 item=19 spell=36 expire=190 predict=0x000007c0 flags=0x00000010 radius=2 direct=0 splash=0 splash_radius=0 pen=0 user=189,0,0,1064786808,3196316204,0,0,0
 end
 statedump 1
@@ -83,7 +83,7 @@ spell 2 =
 ent 33 =
 ent 34 =
 ent 35 =
-ent 36 gen=1 type=projectile cls=spell_thrown tn= tgt= team=0 flags=0x0000 origin=178.83142,-181.00914,31.34024 velocity=648.436,-172.90425,-261.53973 angles=-16.523436,-14.93042,0 mins=-2,-2,-2 maxs=2,2,2 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=29,0 event=19,36,1 spawn=7,61
+ent 36 gen=1 type=projectile cls=spell_thrown tn= tgt= team=0 flags=0x0000 origin=178.83142,-181.00914,31.34024 velocity=648.436,-172.90425,-261.53973 angles=-16.523436,-14.93042,0 mins=-2,-2,-2 maxs=2,2,2 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=36,0 event=19,36,1 spawn=7,61
 projectile 36 =
 end
 statedump 1
@@ -92,7 +92,7 @@ world map=replay_utility map_sim=0x46168301541eaecd seed=0x5350454c4c534545 sim=
 movevars =
 rules =
 cs =
-spells defs_hash=0x227722b78a81bb7c casts=2 shots=2 character_hits=0 world_hits=0 projectiles=2 explosions=1 rewinds=0 penetrations=0 history=64
+spells defs_hash=0x369ebfa0615fc478 casts=2 shots=2 character_hits=0 world_hits=0 projectiles=2 explosions=1 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-500,0,36.03125 velocity=0,0,0 angles=8.432007,350.9088,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=4,0
 player 0 slot=0 name=thrower team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=0 inv=11,12,2,0 switch_tick=197 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=192 cmd=192 view=8.432007,350.9088,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=38 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
@@ -110,8 +110,8 @@ burn 3 end=375 next=199 attacker=1:1 item=19 pen=0
 ent 33 =
 ent 34 =
 ent 35 =
-ent 37 gen=1 type=area_field cls=spell_field tn= tgt= team=0 flags=0x0000 origin=240.89938,-197.55946,0.03125 velocity=0,0,0 angles=0,0,0 mins=-150,-150,-150 maxs=150,150,150 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=30,0 event=0,0,0 spawn=8,134
-ent 38 gen=1 type=projectile cls=spell_thrown tn= tgt= team=0 flags=0x0000 origin=-210.37051,-46.345448,9.880529 velocity=549.43005,-87.917786,80.08328 angles=8.432007,-9.091187,0 mins=-2,-2,-2 maxs=2,2,2 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=24,0 event=19,32,1 spawn=9,165
+ent 37 gen=1 type=area_field cls=spell_field tn= tgt= team=0 flags=0x0000 origin=240.89938,-197.55946,0.03125 velocity=0,0,0 angles=0,0,0 mins=-150,-150,-150 maxs=150,150,150 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=22,0 event=0,0,0 spawn=8,134
+ent 38 gen=1 type=projectile cls=spell_thrown tn= tgt= team=0 flags=0x0000 origin=-210.37051,-46.345448,9.880529 velocity=549.43005,-87.917786,80.08328 angles=8.432007,-9.091187,0 mins=-2,-2,-2 maxs=2,2,2 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=32,0 event=19,32,1 spawn=9,165
 projectile 38 traj=gravity,187,0 gravity=440 base=-253.29474,-39.47687,2.28125 delta=549.43005,-87.917786,114.45828 owner=1:1 item=17 spell=32 expire=678 predict=0x000014c0 flags=0x00000010 radius=2 direct=0 splash=0 splash_radius=0 pen=0 user=677,1,0,1065142463,3189886051,0,0,0
 end
 statedump 1
@@ -139,7 +139,7 @@ ent 33 =
 ent 34 =
 ent 35 =
 ent 37 =
-ent 38 gen=1 type=projectile cls=spell_thrown tn= tgt= team=0 flags=0x0000 origin=195.31093,-111.26111,2.2521415 velocity=130.38232,-20.863302,-7.8064747 angles=8.432007,-9.091187,0 mins=-2,-2,-2 maxs=2,2,2 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=24,0 event=19,32,1 spawn=9,165
+ent 38 gen=1 type=projectile cls=spell_thrown tn= tgt= team=0 flags=0x0000 origin=195.31093,-111.26111,2.2521415 velocity=130.38232,-20.863302,-7.8064747 angles=8.432007,-9.091187,0 mins=-2,-2,-2 maxs=2,2,2 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=32,0 event=19,32,1 spawn=9,165
 projectile 38 traj=gravity,254,0 gravity=440 base=191.23648,-110.60913,2.28125 delta=130.38232,-20.863302,5.9435253 owner=1:1 item=17 spell=32 expire=678 predict=0x000014c0 flags=0x00000010 radius=2 direct=0 splash=0 splash_radius=0 pen=0 user=677,6,0,1065142463,3189886051,0,0,0
 end
 statedump 1
@@ -148,7 +148,7 @@ world map=replay_utility map_sim=0x46168301541eaecd seed=0x5350454c4c534545 sim=
 movevars =
 rules =
 cs =
-spells defs_hash=0x227722b78a81bb7c casts=3 shots=3 character_hits=0 world_hits=0 projectiles=3 explosions=2 rewinds=0 penetrations=0 history=64
+spells defs_hash=0x369ebfa0615fc478 casts=3 shots=3 character_hits=0 world_hits=0 projectiles=3 explosions=2 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-500,0,36.03125 velocity=0,0,0 angles=7.8552246,9.091187,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=4,0
 player 0 slot=0 name=thrower team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=0 inv=11,12,2,0 switch_tick=301 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=320 cmd=320 view=7.8552246,9.091187,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=0 deaths=0 dealt=89.75 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
@@ -166,9 +166,9 @@ burn 3 end=455 next=327 attacker=1:1 item=19 pen=0
 ent 33 =
 ent 34 =
 ent 35 =
-ent 39 gen=1 type=projectile cls=spell_thrown tn= tgt= team=0 flags=0x0000 origin=-4.900421,79.224,10.129467 velocity=550.2221,88.0445,-78.31122 angles=7.855224,9.091187,0 mins=-2,-2,-2 maxs=2,2,2 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=32,0 event=19,38,1 spawn=10,269
+ent 39 gen=1 type=projectile cls=spell_thrown tn= tgt= team=0 flags=0x0000 origin=-4.900421,79.224,10.129467 velocity=550.2221,88.0445,-78.31122 angles=7.855224,9.091187,0 mins=-2,-2,-2 maxs=2,2,2 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=38,0 event=19,38,1 spawn=10,269
 projectile 39 traj=gravity,292,0 gravity=440 base=-245.62259,40.70453,2.28125 delta=550.2221,88.0445,114.18878 owner=1:1 item=20 spell=38 expire=372 predict=0x000021c0 flags=0x00000010 radius=2 direct=0 splash=0 splash_radius=0 pen=0 user=371,1,0,1065142464,1042402400,0,0,0
-ent 40 gen=1 type=area_field cls=spell_field tn= tgt= team=0 flags=0x0000 origin=209.17224,-113.47914,50.03125 velocity=0,0,0 angles=0,0,0 mins=-144,-144,-144 maxs=144,144,144 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0x8000 loop=0 anim=25,0 event=0,0,0 spawn=11,269
+ent 40 gen=1 type=area_field cls=spell_field tn= tgt= team=0 flags=0x0000 origin=209.17224,-113.47914,50.03125 velocity=0,0,0 angles=0,0,0 mins=-144,-144,-144 maxs=144,144,144 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0x8000 loop=0 anim=33,0 event=0,0,0 spawn=11,269
 end
 statedump 1
 tick 384
@@ -176,7 +176,7 @@ world map=replay_utility map_sim=0x46168301541eaecd seed=0x5350454c4c534545 sim=
 movevars =
 rules =
 cs =
-spells defs_hash=0x227722b78a81bb7c casts=4 shots=4 character_hits=0 world_hits=0 projectiles=4 explosions=3 rewinds=0 penetrations=0 history=64
+spells defs_hash=0x369ebfa0615fc478 casts=4 shots=4 character_hits=0 world_hits=0 projectiles=4 explosions=3 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 gen=1 type=player cls=player tn= tgt= team=0 flags=0x0003 origin=-500,0,36.03125 velocity=0,0,0 angles=-1.4337158,18.435059,0 mins=-16,-16,-36 maxs=16,16,36 owner=- model=0 brush=-1 mapent=-1 think=0 fx=0x0009 loop=0 anim=0,0 event=0,0,0 spawn=4,0
 player 0 slot=0 name=thrower team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=0 inv=11,12,2,0 switch_tick=405 speed_scale=1 status=0,0,0,0,0,0,0,0 cheats=0x0000 cmds=384 cmd=384 view=-1.4337158,18.435059,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=1 deaths=0 dealt=127.23444 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1
@@ -193,8 +193,8 @@ spell 2 =
 ent 33 =
 ent 34 =
 ent 35 =
-ent 40 gen=1 type=area_field cls=spell_field tn= tgt= team=0 flags=0x0000 origin=209.17224,-113.47914,50.03125 velocity=0,0,0 angles=0,0,0 mins=-144,-144,-144 maxs=144,144,144 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0xc000 loop=0 anim=25,0 event=0,0,0 spawn=11,269
-ent 41 gen=1 type=projectile cls=spell_thrown tn= tgt= team=0 flags=0x0000 origin=-415.23804,28.25417,59.768433 velocity=493.1606,164.3879,-62.614365 angles=-1.4337157,18.435055,0 mins=-2,-2,-2 maxs=2,2,2 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=27,0 event=19,34,1 spawn=12,373
+ent 40 gen=1 type=area_field cls=spell_field tn= tgt= team=0 flags=0x0000 origin=209.17224,-113.47914,50.03125 velocity=0,0,0 angles=0,0,0 mins=-144,-144,-144 maxs=144,144,144 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0xc000 loop=0 anim=33,0 event=0,0,0 spawn=11,269
+ent 41 gen=1 type=projectile cls=spell_thrown tn= tgt= team=0 flags=0x0000 origin=-415.23804,28.25417,59.768433 velocity=493.1606,164.3879,-62.614365 angles=-1.4337157,18.435055,0 mins=-2,-2,-2 maxs=2,2,2 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=35,0 event=19,34,1 spawn=12,373
 projectile 41 traj=gravity,373,0 gravity=440 base=-500,0,64.03125 delta=493.1606,164.3879,13.010634 owner=1:1 item=18 spell=34 expire=476 predict=0x00002ec0 flags=0x00000010 radius=2 direct=0 splash=0 splash_radius=0 pen=0 user=475,0,0,1064492254,1050798295,0,0,0
 end
 statedump 1
@@ -221,7 +221,7 @@ ent 33 =
 ent 34 =
 ent 35 =
 ent 40 =
-ent 41 gen=1 type=projectile cls=spell_thrown tn= tgt= team=0 flags=0x0000 origin=-9.432661,163.52347,5.355188 velocity=277.40283,92.4682,22.158905 angles=-1.4337157,18.435055,0 mins=-2,-2,-2 maxs=2,2,2 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=27,0 event=19,34,1 spawn=12,373
+ent 41 gen=1 type=projectile cls=spell_thrown tn= tgt= team=0 flags=0x0000 origin=-9.432661,163.52347,5.355188 velocity=277.40283,92.4682,22.158905 angles=-1.4337157,18.435055,0 mins=-2,-2,-2 maxs=2,2,2 owner=1:1 model=0 brush=-1 mapent=-1 think=0 fx=0x0000 loop=0 anim=35,0 event=19,34,1 spawn=12,373
 projectile 41 traj=gravity,443,0 gravity=440 base=-31.104757,156.2994,2.28125 delta=277.40283,92.4682,56.533905 owner=1:1 item=18 spell=34 expire=476 predict=0x00002ec0 flags=0x00000010 radius=2 direct=0 splash=0 splash_radius=0 pen=0 user=475,2,0,1064492254,1050798295,0,0,0
 end
 statedump 1
@@ -230,7 +230,7 @@ world map=replay_utility map_sim=0x46168301541eaecd seed=0x5350454c4c534545 sim=
 movevars =
 rules =
 cs =
-spells defs_hash=0x227722b78a81bb7c casts=4 shots=4 character_hits=0 world_hits=0 projectiles=4 explosions=4 rewinds=0 penetrations=0 history=64
+spells defs_hash=0x369ebfa0615fc478 casts=4 shots=4 character_hits=0 world_hits=0 projectiles=4 explosions=4 rewinds=0 penetrations=0 history=64
 ent 0 =
 ent 1 =
 player 0 slot=0 name=thrower team=0 bot=0 alive=1 health=100 ward=0 hood=0 held=0 last_held=0 inv=11,12,2,0 switch_tick=405 speed_scale=1 status=0,0,0,0,743,0,0,0 cheats=0x0000 cmds=496 cmd=496 view=0,0,0 move=0,0,0 buttons=0x0000 queue=0 spawn_tick=0 death_tick=0 respawn_tick=0 kills=1 deaths=0 dealt=127.23444 taken=0 attacker=- lava_tick=0 punch=0,-0,0 forced=0,0,0 forced_seq=1

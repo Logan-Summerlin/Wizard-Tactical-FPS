@@ -215,8 +215,30 @@ base Cast {
         choice  melee "Melee"
         choice  cone "Cone"
         choice  beam "Beam"
+        choice  stream "Stream"
+        choice  barrier "Barrier (a wall from the floor)"
+        choice  leap "Leap (an impulse to the caster)"
         choice  thrown "Thrown"
         choice  action "Action"
+    }
+    field channel choices {
+        label   "Channelled: held, one tick per interval, spends fuel"
+        choice  true "Yes"
+        choice  false "No"
+    }
+    field pass_through choices {
+        label   "Characters do not stop the projectile"
+        choice  true "Yes"
+        choice  false "No"
+    }
+    field bounce_mult float {
+        label   "Damage kept per ricochet"
+        min     0
+        max     1
+    }
+    field channel_fx string {
+        refers  effect
+        label   "Effect drawn along the view while the channel lasts"
     }
     field action choices {
         label   "Alt action"
@@ -248,9 +270,9 @@ base Cast {
         choice  false "No"
     }
     field charges_used integer {
-        label   "Charges per cast"
+        label   "Charges per cast (fuel per tick or per cast)"
         min     0
-        max     10
+        max     100
     }
     field burst integer {
         label   "Casts per trigger pull"
@@ -378,9 +400,9 @@ base Cast {
         max     256
     }
     field lifetime float {
-        label   "Projectile lifetime (s)"
+        label   "Projectile lifetime (s); a proximity glyph's lifetime"
         min     0
-        max     60
+        max     120
     }
     field health float {
         label   "Projectile health"
@@ -393,9 +415,9 @@ base Cast {
         max     16
     }
     field tick_rate float {
-        label   "Beam ticks per second"
-        min     0
-        max     128
+        label   "Ticks per second (the interval's other spelling)"
+        min     1
+        max     64
     }
     field throw_speed float {
         label   "Throw speed (u/s)"
@@ -403,7 +425,25 @@ base Cast {
         max     4000
     }
     field fuse string {
-        label   "Fuse: seconds, impact or rest"
+        label   "Fuse: seconds, impact, rest or proximity"
+    }
+    field arm_time float {
+        label   "Proximity fuse: seconds from settling to armed"
+        min     0
+        max     30
+    }
+    field trigger_radius float {
+        label   "Proximity fuse: an enemy this near sets it off (u)"
+        min     1
+        max     1024
+    }
+    field on_blast string {
+        label   "Statuses its blast applies: [ status <name> <seconds> ... ]"
+    }
+    field self_impulse float {
+        label   "Leap: speed added to the caster, opposite to the aim (u/s)"
+        min     0
+        max     2000
     }
     field bounce float {
         label   "Bounce restitution"
@@ -613,6 +653,10 @@ base Cast__projectile_fx {
         refers  effect
         label   "Flight effect (default: the effect named like the sprite)"
     }
+    field rest string {
+        refers  effect
+        label   "Effect while it lies armed (a proximity glyph)"
+    }
 }
 
 base Cast__beam_fx {
@@ -725,21 +769,89 @@ base Cast__explosion {
     }
 }
 
+base Cast__barrier {
+    field width float {
+        label   "Width (u)"
+        min     8
+        max     1024
+    }
+    field height float {
+        label   "Height (u)"
+        min     8
+        max     512
+    }
+    field thickness float {
+        label   "Thickness (u)"
+        min     2
+        max     256
+    }
+    field health float {
+        label   "Health"
+        min     1
+        max     10000
+    }
+    field duration float {
+        label   "Duration (s)"
+        min     0.1
+        max     300
+    }
+    field rise_time float {
+        label   "Rise time (s)"
+        min     0
+        max     10
+    }
+    field range float {
+        label   "Range (u)"
+        min     32
+        max     4096
+    }
+    field walkable choices {
+        label   "Can be stood on"
+        choice  true "Yes"
+        choice  false "No"
+    }
+    field weak_to string {
+        label   "Weak to: <school> <damage multiplier>"
+    }
+    field model string {
+        refers  model
+        label   "Model of the wall"
+    }
+}
+
 base Cast__chain {
     field count integer {
         label   "Jumps"
         min     0
-        max     16
+        max     8
     }
     field radius float {
         label   "Jump radius (u)"
         min     0
-        max     4096
+        max     2048
     }
     field damage_mult float {
         label   "Damage per jump"
         min     0
         max     1
+    }
+}
+
+base Cast__aura {
+    field radius float {
+        label   "Radius (u)"
+        min     0
+        max     2048
+    }
+    field damage float {
+        label   "Damage per pulse"
+        min     0
+        max     1000
+    }
+    field interval float {
+        label   "Seconds between pulses"
+        min     0.015625
+        max     10
     }
 }
 
@@ -789,10 +901,15 @@ base Cast__field {
         refers  effect
         label   "Look (an effect, drawn while the field lasts)"
     }
-    field slow float {
-        label   "Slow"
+    field slow choices {
+        label   "Rime (slow) for those inside"
+        choice  true "Yes"
+        choice  false "No"
+    }
+    field heal float {
+        label   "Health per second for the owner's team inside"
         min     0
-        max     1
+        max     400
     }
     field no_jump choices {
         label   "No jumping"
@@ -1073,6 +1190,11 @@ base Component {
         choice  true "Yes"
         choice  false "No"
     }
+    field scale_with_spawn choices {
+        label   "Sizes follow the spawn scale"
+        choice  true "Yes"
+        choice  false "No"
+    }
     field blend choices {
         label   "Blend"
         choice  alpha "Alpha"
@@ -1157,6 +1279,7 @@ class effect__particles point {
         choice  sphere "Sphere"
         choice  box "Box"
         choice  cone "Cone"
+        choice  ring "Ring"
     }
     field radius float {
         label   "Radius (u)"
@@ -1180,6 +1303,7 @@ class effect__particles point {
         choice  back "Back"
         choice  up "Up"
         choice  random "Random"
+        choice  outward "Outward"
     }
     field speed float {
         label   "Speed: min max (u/s)"
@@ -1395,6 +1519,10 @@ class material point {
         choice  plaster "Plaster"
         choice  glass "Glass"
         choice  water "Water"
+        choice  mud "Mud"
+        choice  carpet "Carpet"
+        choice  ice "Ice"
+        choice  snow "Snow"
         choice  sky "Sky"
         choice  none "None"
     }
@@ -1450,3 +1578,73 @@ class material point {
     }
 }
 
+
+section "held.gdf: what a third-person character holds"
+
+class held point {
+    help "The focus class of an item (game/client/cl_held.h): the world model in the hand and the cast clip."
+    field focus choices {
+        label   "Focus class"
+        required true
+        choice  wand "Wand (w_wand, cast_wand)"
+        choice  staff "Staff (w_staff, cast)"
+        choice  bow "Bow (w_bow, cast_bow)"
+        choice  lance "Lance (w_lance, cast)"
+        choice  dagger "Dagger (w_dagger, melee)"
+        choice  tome "Tome (w_tome, cast_tome)"
+        choice  censer "Censer (w_censer, cast_stream)"
+        choice  thrown "Thrown utility (nothing in the hand, cast_throw)"
+        choice  none "Nothing in the hand"
+    }
+}
+
+section "voices.gdf: the characters' voice lines"
+
+class voice point {
+    help "The voice of a roster character (game/client/cl_voice.h); the header of voices.gdf is the specification."
+    field display_name string {
+        label   "Name in captions"
+        required true
+    }
+    field side choices {
+        label   "Team"
+        required true
+        choice  covenant "Covenant"
+        choice  wardens "Wardens"
+    }
+    field direction string {
+        label   "Direction for the voice actress"
+    }
+}
+
+class voice__line point {
+    help "One line: `line <id> { sound ... text ... }`."
+    field sound string {
+        refers  sound
+        label   "Sound"
+        required true
+    }
+    field text string {
+        label   "Caption (empty for hurt and death)"
+        required true
+    }
+}
+
+section "maps.gdf: the shipped maps"
+
+class map point {
+    help "A shipped map (game/client/cl_maps.h): the Play Offline picker and mem_check.py's default maps."
+    field title string {
+        label   "Title"
+        required true
+    }
+    field description string {
+        label   "One-line description"
+        required true
+    }
+    field sky string {
+        refers  skybox
+        label   "Sky box"
+        required true
+    }
+}

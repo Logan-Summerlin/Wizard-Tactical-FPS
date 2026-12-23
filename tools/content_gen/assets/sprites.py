@@ -70,6 +70,10 @@ SPRITES = [
                "4 puff variants (pick one per particle)"),
     SpriteSpec("ember", 1, 1, 1, 16, 16, 0, False, "additive", "facing", "particle",
                "glowing ember"),
+    SpriteSpec("flame", 8, 8, 1, 32, 64, 12, True, "additive", "facing", "effect",
+               "looping flame of a torch, a brazier or a hearth, its foot at the bottom"),
+    SpriteSpec("flame_cold", 8, 8, 1, 32, 64, 12, True, "additive", "facing", "effect",
+               "the same flame in the cold blue of witch fire"),
     SpriteSpec("beam_lightning", 1, 1, 1, 128, 32, 0, False, "additive", "axial", "beam",
                "soft beam core along +u, tiles along u; geometry provides the jaggedness"),
     SpriteSpec("bolt_impact", 8, 8, 1, 32, 32, 20, False, "additive", "facing", "effect",
@@ -231,6 +235,28 @@ def ember(spec, rng):
     return col, _premul_alpha(col)
 
 
+def flame(spec, rng):
+    """A tongue of fire: a teardrop whose edge noise climbs by a whole number
+    of noise periods per loop, so the last frame leads into the first."""
+    w, h, n = spec.frame_w, spec.frame_h, spec.frames
+    x, up = np.meshgrid((np.arange(w, dtype=np.float32) + 0.5) / w * 2.0 - 1.0,
+                        1.0 - (np.arange(h, dtype=np.float32) + 0.5) / h)
+    period = 3
+    noise = N.Noise3(rng, z_period=period)
+    frames = []
+    for f in range(n):
+        z = np.full_like(x, f * period / n)
+        sway = 0.30 * up * (noise.fbm(np.zeros_like(x) + 3.0, up * 2.0 + 1.0, z, octaves=2) - 0.5) * 2.0
+        lick = noise.fbm(x * 1.6 + 7.0, up * 2.6 + 4.0, z, octaves=3)
+        half = 0.62 * np.sqrt(np.clip(up * 7.0, 0, 1)) * np.clip(1.0 - up / (0.70 + 0.45 * lick), 0, 1) ** 0.75
+        body = np.clip(1.0 - np.abs(x - sway) / np.maximum(half, 1e-3), 0, 1)
+        # Black by the centre of the first texel: a frame's border shows as a line beside its neighbour.
+        fade = (C.smoothstep(0.5 / h, 0.06, up) * C.smoothstep(1.0 - 0.5 / h, 0.88, up)
+                * C.smoothstep(1.0 - 1.0 / w, 0.82, np.abs(x)))
+        frames.append(np.clip(body * (1.25 - 0.55 * up), 0, 1) ** 0.8 * fade)
+    return _additive(np.concatenate(frames, axis=1), STORM_RAMP if spec.name == "flame_cold" else FIRE_RAMP)
+
+
 def beam_lightning(spec, rng):
     h, w = spec.frame_h, spec.frame_w
     yc = (np.arange(h, dtype=np.float32) + 0.5) - h / 2
@@ -336,7 +362,8 @@ def crosshair(spec, rng):
 GENERATORS = {
     "fireball": fireball, "explosion_fire": explosion_fire, "glow_soft": glow_soft,
     "flare_cast": flare_cast, "spark": spark, "pixel": pixel, "smoke_puff": smoke_puff,
-    "ember": ember, "beam_lightning": beam_lightning, "bolt_impact": bolt_impact,
+    "ember": ember, "flame": flame, "flame_cold": flame,
+    "beam_lightning": beam_lightning, "bolt_impact": bolt_impact,
     "scorch": scorch, "frost_patch": frost_patch, "crosshair": crosshair,
 }
 
@@ -368,7 +395,8 @@ def write_gdf(path):
         "// Additive/glow sprites: black background, premultiplied-friendly (RGB <= A, A = brightest channel).",
         "// Alpha sprites: straight alpha, RGB bled into transparent texels (no dark fringes).",
         "// White sprites (glow_soft, flare_cast, pixel) are tinted at runtime with the school colour;",
-        "// fireball/explosion_fire/ember/spark are fire-coloured, beam_lightning/bolt_impact storm blue-white.",
+        "// fireball/explosion_fire/ember/flame/spark are fire-coloured,",
+        "// beam_lightning/bolt_impact/flame_cold storm blue-white.",
         "",
     ]
     for s in SPRITES:

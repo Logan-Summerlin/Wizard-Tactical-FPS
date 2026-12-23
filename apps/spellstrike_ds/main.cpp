@@ -1,12 +1,14 @@
 // spellstrike_ds: the headless dedicated server (PROJECT_PLAN 5.3, 5.4, 8;
 // docs/design/game.md 12, docs/design/netcode.md 9).
 //
-//   spellstrike_ds [-basedir <dir>] [-userdir <dir>] [-content <dir>] [-dev]
+//   spellstrike_ds [-basedir <dir>] [-game <dir>] [-userdir <dir>] [-content <dir>] [-dev]
 //                  [-port N] [-ip <address>] [-nonet]
 //                  [-ticks N] [-matches N] [-fast] [-stats N] [-log <file>] [+exec server.cfg] [+map ashford_gb]
 //                  [+<command> ...]
 //
 //   -basedir   game directory (default <exe_dir>/base, else <exe_dir>/../base)
+//   -game      an extra game directory over the base, its loose files and *.gpk packs (as the
+//              client's -game: e.g. a directory of freshly compiled maps for `map_rules`)
 //   -userdir   per-user directory for demos/logs (default: game.gdf user_dir under
 //              $XDG_DATA_HOME or ~/.local/share in lower case, %APPDATA% on Windows)
 //   -content   additionally mount a source content directory on top of base
@@ -72,8 +74,9 @@ grim::ConCommand g_exit_cmd("exit", cmd_quit, "Stops the server");
 
 void print_usage() {
     std::printf(
-        "usage: spellstrike_ds [-basedir <dir>] [-userdir <dir>] [-content <dir>] [-dev] [-port N] [-ip <addr>]\n"
-        "                      [-nonet] [-ticks N] [-matches N] [-fast] [-stats N] [-log <file>] [+exec server.cfg]\n"
+        "usage: spellstrike_ds [-basedir <dir>] [-game <dir>] [-userdir <dir>] [-content <dir>] [-dev] [-port N]\n"
+        "                      [-ip <addr>] [-nonet] [-ticks N] [-matches N] [-fast] [-stats N] [-log <file>] [+exec "
+        "server.cfg]\n"
         "                      [+map <name>]\n"
         "                      [+<command> ...]\n");
 }
@@ -139,6 +142,9 @@ bool init_filesystem() {
         return false;
     }
     grim::fs_install_cmd_file_reader();
+    if (const char* game = grim::cmdline_value("-game")) {
+        if (grim::Status st = grim::fs_mount_game_dir(game); !st) grim::log_warn("ds: -game: %s", st.error().message);
+    }
     if (const char* content = grim::cmdline_value("-content")) {
         if (grim::Status st = grim::fs_mount_dir(content); !st) {
             grim::log_warn("ds: -content: %s", st.error().message);
@@ -321,6 +327,8 @@ void run_server_loop(const Network& network, grim::i32 tick_limit, bool fast, Ti
     grim::i32 matches_ended = 0;
     bool in_match_end = false;
     while (!g_quit && !ds::quit_requested()) {
+        const bool was_running = game::sv_running();
+        const grim::u64 ticks_before = was_running ? game::sv_timing().ticks : 0;
         read_console_lines();
         grim::cbuf_execute();
         if (g_quit) break;
@@ -330,6 +338,9 @@ void run_server_loop(const Network& network, grim::i32 tick_limit, bool fast, Ti
         } else if (network.net_server) {
             network.net_server->poll_idle();  // clients wait for a map (gamestate)
         }
+        // A map loaded by this iteration's commands (the tick count started again): the time the load
+        // took is not lag to skip over.
+        const bool map_loaded = game::sv_running() && (!was_running || game::sv_timing().ticks <= ticks_before);
         ++iterations;
         if (stats.stats_every && iterations % stats.stats_every == 0) log_interval_stats(&stats, *ticks, pacer);
         if (tick_limit > 0 && iterations >= static_cast<grim::u64>(tick_limit)) break;
@@ -338,6 +349,7 @@ void run_server_loop(const Network& network, grim::i32 tick_limit, bool fast, Ti
             break;
         }
         if (fast) continue;
+        if (map_loaded) pacer.start(grim::time_seconds());
         wait_for_next_tick(&pacer, &behind_warnings);
     }
 }

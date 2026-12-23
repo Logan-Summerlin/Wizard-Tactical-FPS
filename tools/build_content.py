@@ -19,7 +19,9 @@ Compiles source assets with the Grimoire tools and copies data files:
   --pack                   pakc   -> pak0.gpk (everything above, loose files kept)
 
 Incremental: an output is rebuilt only when it is older than its inputs or
-the tool binary. Usage:
+the tool binary, and a map only by the compile steps whose input changed
+(grimc bridge --reuse, docs/design/grimc.md 2.1); --force rebuilds everything
+in full. Usage:
 
   python3 tools/build_content.py --bin build/dev/bin [--out build/dev/base]
                                  [--only textures,sprites,models,maps,copy]
@@ -44,6 +46,13 @@ EXE = ".exe" if os.name == "nt" else ""
 # Cube face suffixes in the order texc --cubemap expects:
 # +X (engine forward), -X, +Y (engine left), -Y, +Z (up), -Z (down).
 SKY_FACES = ["ft", "bk", "lf", "rt", "up", "dn"]
+# Sky cube maps are stored full colour: the renderer decodes every sky to
+# RGBA8 and builds its own mip chain (engine/render/sky.cpp), so the default
+# palette + BC1 only cost quality (blocky, blotchy gradients) and the stored
+# mips are never read. sky_dusk keeps the old build: the render goldens were
+# made with it.
+SKY_TEXC_OPTIONS = ["--format", "rgba8", "--palette", "0", "--no-mips"]
+SKY_LEGACY_BUILD = {"sky_dusk"}
 
 
 class Builder:
@@ -149,7 +158,8 @@ class Builder:
                 if not self.stale(out, faces, texc):
                     self.skipped += 1
                     continue
-                jobs.append((f"textures/sky/{name}", [texc, "--cubemap", *faces, "-o", out], out))
+                options = [] if name in SKY_LEGACY_BUILD else SKY_TEXC_OPTIONS
+                jobs.append((f"textures/sky/{name}", [texc, "--cubemap", *faces, "-o", out, *options], out))
         self.parallel(jobs)
 
     def sprites(self) -> None:
@@ -209,6 +219,8 @@ class Builder:
                    "--project", project[0], "--schema", project[1]]
             if self.fast:
                 cmd.append("--fast")
+            if not self.force:
+                cmd.append("--reuse")  # a new grimc or entity converts again, without qbsp, vis and light
             jobs.append((f"maps/{m.name}", cmd, out))
         self.parallel(jobs)
 

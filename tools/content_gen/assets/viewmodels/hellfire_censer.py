@@ -41,13 +41,16 @@ CAST_SECONDS = 0.75
 INSPECT_SECONDS = 3.6
 
 PALETTE = {
-    "sleeve": (60, 55, 54), "cuff": (40, 36, 36), "trim": (120, 64, 40),
-    "glove": (62, 46, 36), "wrap": (66, 46, 34),
+    "sleeve": (60, 55, 54),
+    "wrap": (66, 46, 34),
     "wood": [(0.0, (18, 13, 11)), (0.45, (38, 25, 18)), (0.8, (64, 40, 26)), (1.0, (92, 58, 34))],
     "wood_cap": (30, 22, 18),
     "metal": (78, 70, 64),
     "crystal": [(0.0, (160, 34, 8)), (0.45, (255, 112, 28)), (0.8, (255, 184, 72)), (1.0, (255, 238, 176))],
     "crystal_edge": (255, 214, 140),
+    # The gloves (glove.py). Charred leather, ember trim, iron.
+    "glove": (84, 60, 50), "glove_dark": (46, 34, 30), "glove_trim": (148, 46, 20), "glove_metal": (140, 106, 74),
+    "glove_gem": (255, 112, 30), "stitch": (190, 122, 72),
 }
 RECTS = {"censer": (0, 144, 128, 96)}       # the burner's shell: u around, v from the lid down
 

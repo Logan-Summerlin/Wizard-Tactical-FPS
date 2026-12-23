@@ -36,8 +36,11 @@ the engine, the game protocol and the content tools (QA principles section 5).
 
 Not fuzzed: third-party decoders on their own (stb_image, cgltf, miniaudio, lz4,
 ENet) except through our wrappers above; `texture_load` (needs a GPU);
-`sound_defs_load`/`material_defs`/`fx_defs` (GDF semantics: the GDF parser is
-fuzzed, the definition loaders read through the VFS).
+`sound_defs_load`/`material_defs`/`fx_defs` and the game client's own
+definition loaders (`held.gdf`, `voices.gdf`, `maps.gdf`, the sounds of
+`surfaces.gdf`; game/client is outside the fuzz layering) (GDF semantics: the
+GDF parser is fuzzed, the definition loaders read local game data through the
+VFS, and their unit tests feed them malformed text).
 
 ## Layout
 

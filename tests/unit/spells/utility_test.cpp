@@ -120,7 +120,7 @@ const GameEvent* spell_event(const GameWorld& w, u8 kind) {
 
 }  // namespace
 
-TEST_CASE("utilities: the four utilities parse into thrown definitions; later utilities are not executable") {
+TEST_CASE("utilities: the utilities parse into thrown definitions; later utilities are not executable") {
     World t;
     const CastDef& fog = t.def("fog_scroll").cast[0];
     CHECK(fog.delivery == CastDelivery::Thrown);
@@ -166,11 +166,15 @@ TEST_CASE("utilities: the four utilities parse into thrown definitions; later ut
     CHECK(thunder.thrown.parts_fog == 3.0f);
 
     // Utilities whose effects belong to later phases are parsed but neither executed nor sold.
-    for (const char* later : {"rime_rune", "scrying_eye"}) {
-        INFO(later);
-        CHECK(t.def(later).cast[0].delivery == CastDelivery::Thrown);
-        CHECK_FALSE(cast_executable(t.def(later).cast[0]));
-    }
+    CHECK(t.def("scrying_eye").cast[0].delivery == CastDelivery::Thrown);
+    CHECK_FALSE(cast_executable(t.def("scrying_eye").cast[0]));
+    // The Rime Rune is real since arsenal v2 stage B (2.8): a slowing, grounding frost field.
+    const CastDef& rime = t.def("rime_rune").cast[0];
+    CHECK(cast_executable(rime));
+    CHECK(rime.thrown.field.slow);
+    CHECK(rime.thrown.field.no_jump);
+    CHECK(rime.thrown.field.tag == kFieldTagFrost);
+    CHECK(rime.thrown.extinguishes == kFieldTagFire);
     // The Grave Bell (MVP M8): rests, then raises two skeletons that advance 1,500 u.
     const CastDef& bell = t.def("grave_bell").cast[0];
     CHECK(cast_executable(bell));

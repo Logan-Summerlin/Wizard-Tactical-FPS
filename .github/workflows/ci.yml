@@ -12,12 +12,14 @@
 #     ericw-tools bridge), validate maps and the pack
 #   Nightly (schedule) and on demand (workflow_dispatch):
 #   - nightly-render: render regression (render_check.py), client smoke test
-#     with timedemo, replay goldens on the compiled maps, a 10-minute server
-#     soak (Xvfb + Mesa llvmpipe)
+#     with timedemo, the memory check of the 2 GB principle (mem_check.py:
+#     ten players on every shipped map), replay goldens on the compiled maps,
+#     a 10-minute server soak (Xvfb + Mesa llvmpipe)
 #   - nightly-tsan: ThreadSanitizer tests, spike_netsim and the dedicated
 #     server with live bots
-#   - nightly-bots: 20 headless MR12 matches of ten Sunder bots on ashford_keep
-#     and 10 Hard-vs-Easy matches on ashford_gb (bot_matches.py, MVP_PLAN 5.5;
+#   - nightly-bots: 20 headless MR12 matches of ten Sunder bots on each shipped
+#     map (content/defs/maps.gdf, 100 in all, 10-25 s each with -fast) and 10
+#     Hard-vs-Easy matches on ashford_gb (bot_matches.py, MVP_PLAN 5.5;
 #     docs/design/bots.md 8)
 #   - nightly-coverage, nightly-fuzz (10 min per target), nightly-bench
 #     (informational: timings on shared runners are not gates)
@@ -301,7 +303,7 @@ jobs:
           retention-days: 14
 
   nightly-render:
-    name: nightly render, smoke, replay, soak (Xvfb + llvmpipe)
+    name: nightly render, smoke, memory, replay, soak (Xvfb + llvmpipe)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     steps:
@@ -337,6 +339,13 @@ jobs:
         run: >
           xvfb-run -a -s "-screen 0 1280x720x24"
           python3 tools/ci/smoke.py --build build/linux-gcc --json build/linux-gcc/smoke.json
+      - name: Memory check (2 GB principle, ten players per shipped map)
+        if: always()
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: >
+          xvfb-run -a -s "-screen 0 1280x720x24"
+          python3 tools/ci/mem_check.py --build build/linux-gcc --json build/linux-gcc/mem_check.json
       - name: Replay goldens (scenarios and the compiled maps)
         if: always()
         run: python3 tools/ci/replay.py --build build/linux-gcc --json build/linux-gcc/replay.json
@@ -352,6 +361,7 @@ jobs:
           path: |
             build/linux-gcc/render_check
             build/linux-gcc/smoke
+            build/linux-gcc/mem_check
             build/linux-gcc/*.json
           retention-days: 14
 
@@ -411,7 +421,7 @@ jobs:
       - name: Bot matches (failure and balance checks)
         run: |
           python3 tools/ci/bot_matches.py --build build/linux-server --base build/linux-server/base \
-            --map ashford_keep --matches 20 --demos 2 --check-balance -j 4 \
+            --map shipped --matches 20 --demos 2 --check-balance -j 4 \
             --json build/bot_matches.json --keep-logs build/bot_matches_logs
           # The skill check on the gray box (ashford_keep's skill gap is open: docs/design/bots.md 8).
           python3 tools/ci/bot_matches.py --build build/linux-server --base build/linux-server/base \

@@ -16,6 +16,8 @@
 // is registered (cvar_find), so the table is the single source of the
 // preset values:
 //   r_max_texture_size 128 / 256 / 512 / 0 (full)
+//   r_sky_size         256 / 256 / 0 / 0 (sky faces halved at load to fit)
+//   r_model_lod_bias   1 / 1 / 0 / 0     (Classic and Low never draw LOD 0)
 //   r_model_lighting   0 / 0 / 1 / 2     (per-vertex, per-pixel, + specular)
 //   r_env_reflections  0 / 0 / 1 / 1
 //   r_normal_maps      0 / 0 / 0 / 1

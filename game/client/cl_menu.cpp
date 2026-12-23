@@ -7,10 +7,13 @@
 #include "engine/core/cvar.h"
 #include "engine/core/log.h"
 #include "engine/core/string_util.h"
+#include "engine/core/time.h"
+#include "engine/fs/fs.h"
 #include "engine/platform/platform.h"
 #include "game/client/cl_binds.h"
 #include "game/client/cl_input.h"
 #include "game/client/cl_local.h"
+#include "game/client/cl_maps.h"
 
 namespace game {
 
@@ -20,6 +23,8 @@ namespace {
 grim::Cvar ui_offline_map("ui_offline_map", "", grim::CVAR_NONE, "Map of the menu's Play Offline (set in default.cfg)");
 grim::Cvar ui_offline_archetypes("ui_offline_archetypes", "1", grim::CVAR_ARCHIVE,
                                  "Play Offline with archetypes (1) or the Classic rule set (0): mp_archetypes");
+// The picker's choice (cl_maps.h): a map of defs/maps.gdf, "random", or "" for ui_offline_map.
+grim::Cvar ui_map("ui_map", "", grim::CVAR_ARCHIVE, "Play Offline's map: a map of defs/maps.gdf, random, or empty");
 grim::Cvar ui_offline_rounds("ui_offline_rounds", "16", grim::CVAR_ARCHIVE,
                              "Play Offline match length: mp_maxrounds 16 (short, MR8) or 24 (full, MR12)", 2.0f, 60.0f);
 
@@ -40,6 +45,7 @@ enum OfflineRow : u8 {
     kOfflineLength,
     kOfflineArchetypes,
     kOfflineArchetype,
+    kOfflineMap,
     kOfflineStart
 };
 constexpr u8 kSettingsPage = 0;  // + the page's index in kSettingsPages
@@ -182,6 +188,80 @@ const char* archetype_label(std::string_view name) {
     return "Auto";
 }
 
+// ---- The map picker (cl_maps.h) ----------------------------------------------------------------------
+
+constexpr const char* kMapsFile = "defs/maps.gdf";
+
+struct MapPicker {
+    MapList list;
+    bool loaded = false;
+};
+
+MapPicker& mp() {
+    static MapPicker p;
+    return p;
+}
+
+const MapList& map_list() {
+    MapPicker& p = mp();
+    if (p.loaded) return p.list;
+    p.loaded = true;
+    if (!grim::fs_initialized() || !grim::fs_exists(kMapsFile)) return p.list;
+    grim::Result<grim::Blob> text = grim::fs_read_text(kMapsFile, grim::MemTag::Temp);
+    if (!text || !p.list.parse(text->text(), kMapsFile).ok())
+        grim::log_warn("Play Offline: %s is unreadable", kMapsFile);
+    return p.list;
+}
+
+bool map_compiled(std::string_view name, void* /*user*/) {
+    char path[96];
+    grim::str_format(path, sizeof(path), "maps/%.*s.gbsp", static_cast<int>(name.size()), name.data());
+    return grim::fs_initialized() && grim::fs_exists(path);
+}
+
+// The available maps (indices into map_list()) and the current choice (count = random).
+struct MapChoices {
+    u8 maps[kMaxMapInfos];
+    u32 count = 0;
+    u32 choice = 0;
+};
+
+MapChoices map_choices() {
+    MapChoices c;
+    const MapList& list = map_list();
+    c.count = maps_available(list, &map_compiled, nullptr, c.maps);
+    c.choice = map_choice(list, c.maps, c.count, ui_map.view(), ui_offline_map.view());
+    return c;
+}
+
+// The Map row and the chosen map's description; none without a map list (ui_offline_map alone).
+void map_rows(MenuRows* out) {
+    const MapChoices c = map_choices();
+    if (c.count == 0) return;
+    const bool random = c.choice == c.count;
+    const MapInfo& m = map_list().at(c.maps[random ? 0 : c.choice]);
+    out->add(MenuRowKind::Value, kOfflineMap, "Map").value.assign(random ? "Random" : m.title.view());
+    out->add(MenuRowKind::Text, 0,
+             random ? "One of the maps below, chosen when the match starts" : m.description.view());
+}
+
+void adjust_map(i32 direction) {
+    const MapChoices c = map_choices();
+    if (c.count == 0) return;
+    const u32 n = c.count + 1;  // the maps and Random
+    const u32 next = static_cast<u32>(static_cast<i32>(c.choice + n) + direction) % n;
+    set_cvar("ui_map", next == c.count ? kMapRandom : map_list().at(c.maps[next]).name.c_str());
+}
+
+// The map Start loads: the picker's choice (Random draws one now), else ui_offline_map.
+std::string_view offline_map() {
+    const MapChoices c = map_choices();
+    if (c.count == 0) return ui_offline_map.view();
+    u32 pick = c.choice;
+    if (pick == c.count) pick = static_cast<u32>(grim::time_nanoseconds() / 1000u % c.count);
+    return map_list().at(c.maps[pick]).name.view();
+}
+
 void offline_rows(MenuRows* out) {
     out->add(MenuRowKind::Value, kOfflineSide, "Side").value.assign(side_label(cvar_text("mp_humanteam")));
     const i32 d = grim::clamp(cvar_int("bot_difficulty", 1), 0, 2);
@@ -193,6 +273,7 @@ void offline_rows(MenuRows* out) {
     MenuRow& pick = out->add(MenuRowKind::Value, kOfflineArchetype, "Your archetype");
     pick.value.assign(archetype_label(cvar_text("cl_archetype")));
     pick.enabled = archetypes;
+    map_rows(out);
     out->add(MenuRowKind::Button, kOfflineStart, "Start");
     out->add(MenuRowKind::Button, kBack, "Back");
 }
@@ -263,7 +344,7 @@ void start_offline() {
     o.max_rounds = ui_offline_rounds.i();
     o.archetypes = ui_offline_archetypes.b();
     char text[256];
-    if (!offline_start_commands(o, ui_offline_map.view(), text, sizeof(text))) {
+    if (!offline_start_commands(o, offline_map(), text, sizeof(text))) {
         grim::log_warn("Play Offline: no map (ui_offline_map, set in default.cfg)");
         return;
     }
@@ -295,6 +376,8 @@ void adjust_offline(u8 id, i32 direction) {
         set_cvar("ui_offline_rounds", ui_offline_rounds.i() <= 16 ? "24" : "16");
     } else if (id == kOfflineArchetypes) {
         set_cvar("ui_offline_archetypes", ui_offline_archetypes.b() ? "0" : "1");
+    } else if (id == kOfflineMap) {
+        adjust_map(direction);
     } else if (id == kOfflineArchetype) {
         const std::string_view now = cvar_text("cl_archetype");
         i32 i = 0;

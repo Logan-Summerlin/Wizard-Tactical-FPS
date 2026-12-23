@@ -275,9 +275,11 @@ struct MinionComponent {
     PmoveState pm;        // moves with pmove and a command it makes itself
 };
 
-// An Arcane Barrier (archetypes.md 2; game/server/sv_archetypes.cpp drives it). Its entity's
+// A barrier: the Wizard's Arcane Barrier (archetypes.md 2) or an item's (arsenal-v2 2.10);
+// game/server/sv_barrier.cpp drives both. Its entity's
 // bounds are its current box (it rises from the floor): the world collides players, minions,
 // shots and sight with it while it is solid, and damages it at face value.
+inline constexpr f32 kBarrierSlideSpeed = 160.0f;  // u/s off the top of a barrier that is not walkable
 struct BarrierComponent {
     Vec3 base;  // the floor point under its centre
     Vec3 half;  // half extents at full height on the world axes (z: half the height)
@@ -290,6 +292,14 @@ struct BarrierComponent {
     u16 signature = 0;  // ArchetypeTable signature index + 1
     bool broken = false;
     u8 pad = 0;
+    // Arsenal v2 (hashed only when `item` is set, so the Wizard's Barrier keeps its world hash).
+    u16 item = 0;       // ItemTable id + 1 of the item that raised it
+    u16 end_sound = 0;  // config string sound played when it goes down
+    u32 dissolve_ticks = 0;
+    u8 weak_type = 0;       // DamageType + 1 that hurts it more (0: none) ...
+    bool walkable = false;  // characters can stand on it (else one on top slides off)
+    u16 pad2 = 0;
+    f32 weak_mult = 1.0f;  // ... by this factor
 };
 
 struct LightComponent {
@@ -678,6 +688,8 @@ private:
     void player_use(u32 slot, const UserCmd& cmd);
     void handle_pmove_events(u32 slot, const PmoveEvents& ev);
     void noclip_move(PlayerComponent& p, const UserCmd& cmd);
+    // A player standing on a barrier that is not walkable slides off it (kBarrierSlideSpeed).
+    void slide_off_barrier(PlayerComponent& p, u32 entity);
     void sync_player_core(u32 slot);
 
     // Map.

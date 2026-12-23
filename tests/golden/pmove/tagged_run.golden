@@ -3,7 +3,7 @@
 # Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
 name tagged_run
 description Running Dagger tagged at tick 64: 0.55x recovering over 0.4 s
-movevars 0x9f1e3856495e01b1
+movevars 0x8f09d3e9e7f87265
 item_speed 250
 ticks 128
 final_origin -16.031250 0.000000 36.031250 | -0x1.008p+4 0x0p+0 0x1.204p+5

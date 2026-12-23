@@ -3,7 +3,7 @@
 # Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
 name crouch_jump_flat
 description Crouch-jump (duck held from the jump tick): apex 62.97 + 1/32, lands crouched on tick 47
-movevars 0x9f1e3856495e01b1
+movevars 0x8f09d3e9e7f87265
 item_speed 250
 ticks 64
 final_origin -384.000000 0.000000 18.031250 | -0x1.8p+8 0x0p+0 0x1.208p+4

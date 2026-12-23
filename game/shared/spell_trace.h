@@ -63,6 +63,8 @@ struct SpellHit {
 // the brushes (mask) and the characters' hit boxes grown by `radius`,
 // ignoring character `ignore_entity`. Brush hits win ties.
 SpellHit spell_trace(const SpellTraceWorld& world, Vec3 start, Vec3 end, f32 radius, u32 mask, u32 ignore_entity);
+// The same sweep against the brushes only (characters do not stop it).
+SpellHit spell_trace_brushes(const SpellTraceWorld& world, Vec3 start, Vec3 end, f32 radius, u32 mask);
 
 // ---- Hitscan with wall penetration (PROJECT_PLAN 9.9) --------------------------------------------
 struct HitscanImpact {

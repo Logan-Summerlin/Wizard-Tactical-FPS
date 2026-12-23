@@ -100,7 +100,8 @@ Material name prefixes and flags: `sky` → `kMatSky`, `*` → `kMatLiquid`,
 * `Node::children[i] ≥ 0` is a node index; `< 0` is leaf `−(children[i] + 1)`.
   Child 0 is the front side.
 * **Leaf 0** is the shared outside/solid leaf, as in Quake. A leaf's `cluster`
-  is its PVS row, −1 for solid or outside leafs.
+  is its PVS row, −1 for solid or outside leafs. Leafs that see the same
+  share a cluster.
 * **PVS:** `num_clusters` rows of `row_bytes = (num_clusters + 7) / 8` bytes;
   bit *c* of a decompressed row means cluster *c* is potentially visible. After
   the 8-byte `VisHeader` come `u32 row_offsets[num_clusters]` (relative to the

@@ -3,7 +3,7 @@
 # Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
 name gap_224_strafejump
 description Ideal strafe-jump over the 224 gap (Dagger, jump when the hull front reaches the edge): falls into the pit
-movevars 0x9f1e3856495e01b1
+movevars 0x8f09d3e9e7f87265
 item_speed 250
 ticks 120
 final_origin 2319.967285 -771.720764 -27.968750 | 0x1.21fef4p+11 -0x1.81dc42p+9 -0x1.bf8p+4

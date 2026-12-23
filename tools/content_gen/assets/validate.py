@@ -6,14 +6,19 @@ Run:  python3 tools/content_gen/assets/validate.py      (or generate_assets.py,
 Checks
 ------
 textures  exact names/sizes/modes, <= 64 colours, seamless tiling of tiling
-          materials, detail texture mean 128, sky faces seamless under the
-          documented cube convention, GL/D3D upload recipe self-test,
+          materials, detail texture mean 128, every sky's faces seamless
+          under the documented cube convention, GL/D3D upload recipe
+          self-test, painted skies 512 RGB, not flat overhead, not banded,
           model atlases (the faction and roster atlases need a team-colour
-          mask), preview sheet width
+          mask), gloves on every hand (no bare skin in the glove regions of
+          the characters and viewmodels), preview sheet width; theme walls and floors are mid-tone
+          and calm (visibility, PREALPHA_PLAN 6)
 sprites   RGBA, sheet size = grid x frame size, additive sprites black/
           premultiplied with clear borders, sprites.gdf <-> files
 sounds    16-bit PCM mono, sample rate, peak -1 dBFS, seamless loops, silent
-          one-shot tails, loudness x volume near target, sounds.gdf <-> files
+          one-shot tails, loudness x volume near target, sounds.gdf <-> files; voices.gdf <-> voice specs <-> files (the roster, the 16 ids, captions,
+          0.3-2.0 s, 22050 Hz, the voice set's size); surfaces.gdf names only
+          existing sounds and keeps its order (new surfaces appended)
 models    glTF 2.0 structure (buffers, views, accessors, bounds, targets,
           alignment), skins (joint indices, weights sum to 1, <= 2 influences),
           triangle budgets, animations (LINEAR, 30 fps, unit quaternions,
@@ -21,11 +26,14 @@ models    glTF 2.0 structure (buffers, views, accessors, bounds, targets,
           the faction characters keep the blockout's rig, animations and
           .gqc entries, stay under twice its triangles and above the floor;
           the roster characters (the characters package) keep the blockout's
-          joints, clips, hit boxes, attachments and events and are the ones
-          game/client/cl_roster.cpp names; every item of the viewmodels
+          joints, clips, hit boxes, attachments and events, pass the team
+          value rule (light Wardens, dark Covenant; a module with
+          SCHEME_PENDING = True only warns, unless GRIM_STRICT_SCHEMES=1) and
+          are the ones game/client/cl_roster.cpp names; the held foci
+          (world/w_<class>) are rigid, small and have a tip; every item of the viewmodels
           package has its model with the clips its module lists, and
           items.gdf gives the item that model
-budget    total generated content < 32 MB
+budget    total generated content < 64 MB
 """
 
 from __future__ import annotations
@@ -45,15 +53,22 @@ import numpy as np                       # noqa: E402
 from PIL import Image                    # noqa: E402
 
 from assets import characters as CH      # noqa: E402
+from assets import clips as CL           # noqa: E402
+from assets import foci as FOCI          # noqa: E402
 from assets.characters import kit as CK  # noqa: E402
 from assets import common as C           # noqa: E402
 from assets import dsp as D              # noqa: E402
 from assets import gdf                   # noqa: E402
+from assets import layout as L           # noqa: E402
+from assets import noise as N            # noqa: E402
 from assets import sky as SKY            # noqa: E402
 from assets import sounds as SND         # noqa: E402
 from assets import sprites as SPR        # noqa: E402
 from assets import textures as TEX       # noqa: E402
+from assets import theme_textures as THEME  # noqa: E402
 from assets import viewmodels as VM      # noqa: E402
+from assets.characters.paint import RECTS as CHARACTER_RECTS  # noqa: E402
+from assets import voice as VOICE        # noqa: E402
 
 
 class Report:
@@ -89,7 +104,7 @@ def _colours(im: Image.Image) -> int:
     return len(np.unique(arr.view(np.dtype((np.void, 3)))))
 
 
-def _seam_ratio(arr: np.ndarray) -> float:
+def _seam_ratio(arr: np.ndarray, axes: tuple[int, ...] = (0, 1)) -> float:
     """Tiling check that is robust to features placed on the border (grid
     lines, mortar joints): the wrap-around column/row step must look like the
     interior steps, i.e. not exceed the strongest interior step."""
@@ -97,12 +112,62 @@ def _seam_ratio(arr: np.ndarray) -> float:
     if a.ndim == 2:
         a = a[..., None]
     worst = 0.0
-    for axis in (0, 1):
+    for axis in axes:
         b = np.moveaxis(a, axis, 0)                      # steps along this axis
         steps = np.abs(np.diff(b, axis=0)).mean(axis=(1, 2))
         wrap = np.abs(b[0] - b[-1]).mean()
         worst = max(worst, wrap / max(steps.max(), 1e-6))
     return worst
+
+
+#: Theme texture roles that tile (theme_textures.ROLES); props, signage and accents may not.
+THEME_TILING_ROLES = {"wall", "floor", "trim", "liquid"}
+#: Wall bands (base courses, friezes) tile sideways and are placed once vertically.
+THEME_BAND_ROLE = "band"
+
+
+def check_theme_textures(r: Report):
+    """Visibility rule of the pre-alpha theme sets (PREALPHA_PLAN §6, principles P34):
+    walls and floors are mid-tone (mean HSV value in VALUE_RANGE) and calm (luma
+    contrast and high-frequency detail under the caps), so light Wardens and dark
+    Covenant both read against them."""
+    root = C.content_dir() / "textures"
+    lo, hi = THEME.VALUE_RANGE
+    for name, role in THEME.ROLES.items():
+        p = root / (name.lstrip("*") + ".png")
+        if role not in ("wall", "floor") or not p.exists():
+            continue
+        value, contrast, busy = THEME.visibility_metrics(np.asarray(Image.open(p).convert("RGB")))
+        r.check(lo <= value <= hi, f"{p.name}: {role} mean value {value:.2f} outside {lo:.2f}-{hi:.2f}")
+        r.check(contrast <= THEME.MAX_CONTRAST, f"{p.name}: {role} contrast {contrast:.3f} > {THEME.MAX_CONTRAST}")
+        r.check(busy <= THEME.MAX_BUSY, f"{p.name}: {role} high-frequency detail {busy:.3f} > {THEME.MAX_BUSY}")
+
+
+#: The skin of the hands before the gloves: the blockout's, the faction mages' and the viewmodels'.
+BARE_HANDS = (178, 134, 106)
+MAX_BARE_SHARE = 0.25                 # of a glove region's texels; bare hands had 0.35 to 0.95, gloves have under 0.12
+
+
+def bare_share(region: np.ndarray, skins) -> float:
+    """The largest share of an RGB region's texels that lie within 12 of one of the skin tones."""
+    texels = region.astype(int)
+    return max(float((np.abs(texels - np.array(skin)).max(axis=-1) <= 12).mean()) for skin in skins)
+
+
+def check_gloves(r: Report, root: Path):
+    """Nobody shows bare hands (characters/glove.py, viewmodels/glove.py): the glove regions of
+    every character and viewmodel atlas are not painted in skin tones."""
+    skins = {name: (CH.load(name).SKIN, CH.load(name).SKIN_SHADE) for name in CH.ROSTER}
+    regions = [(name, CHARACTER_RECTS["hand"], skins[name]) for name in CH.ROSTER]
+    regions += [(name, (L.BLOCKOUT if name == "blockout" else L.MAGE)["hand"], (BARE_HANDS,)) for name in CHARACTERS]
+    tones = [tone for pair in skins.values() for tone in pair] + [BARE_HANDS]
+    gloves = [L.VSTAFF[name] for name in ("glove_back", "glove_open", "glove_finger", "glove_thumb", "gauntlet")]
+    regions += [(f"v_{item}", rect, tones) for item in ("staff",) + VM.ITEMS for rect in gloves]
+    for name, (x, y, w, h), tones in regions:
+        p = root / f"{name}.png"
+        if p.exists():
+            share = bare_share(np.asarray(Image.open(p).convert("RGB"))[y:y + h, x:x + w], tones)
+            r.check(share <= MAX_BARE_SHARE, f"{p.name}: {share:.0%} of the glove at {x},{y} is painted in a skin tone")
 
 
 def check_textures(r: Report):
@@ -119,9 +184,13 @@ def check_textures(r: Report):
             a = np.asarray(im)[..., 3]
             r.check(set(np.unique(a)) <= {0, 255}, f"{p.name}: alpha must be binary for alpha-tested textures")
             r.check((a == 0).any() and (a == 255).any(), f"{p.name}: cut-out needs both holes and solid texels")
-        if spec.name in TILING:
+        if spec.name in TILING or THEME.ROLES.get(spec.name) in THEME_TILING_ROLES:
             ratio = _seam_ratio(np.asarray(im.convert("RGB")))
             r.check(ratio <= 1.05, f"{p.name}: tiling seam ratio {ratio:.2f} (> 1.05)")
+        elif THEME.ROLES.get(spec.name) == THEME_BAND_ROLE:
+            ratio = _seam_ratio(np.asarray(im.convert("RGB")), axes=(1,))
+            r.check(ratio <= 1.05, f"{p.name}: sideways seam ratio {ratio:.2f} (> 1.05)")
+    check_theme_textures(r)
     p = root / "detail_grain.png"
     if r.check(p.exists(), "detail_grain.png missing"):
         im = Image.open(p)
@@ -130,21 +199,22 @@ def check_textures(r: Report):
         r.check(abs(mean - 128.0) <= 0.5, f"detail_grain mean {mean:.3f} not ~128")
         r.check(_seam_ratio(np.asarray(im)) <= 1.05, "detail_grain does not tile")
     # model textures
-    atlases = [("models/v_staff.png", 256, "RGB"), ("models/props.png", 128, "RGB")]
-    for name in CHARACTERS:
+    atlases = [("models/v_staff.png", L.VSTAFF_SIZE, "RGB"), ("models/props.png", 128, "RGB")]
+    for name in CHARACTERS + (FOCI.ATLAS,):
         atlases += [(f"models/{name}.png", 256, "RGB"), (f"models/{name}_mp.png", 256, "RGBA")]
     for name in CH.ROSTER:
         atlases += [(f"models/{name}.png", 512, "RGB"), (f"models/{name}_mp.png", 512, "RGBA")]
     for item in VM.ITEMS:
-        atlases += [(f"models/v_{item}.png", 256, "RGB"), (f"models/v_{item}_mp.png", 256, "RGBA")]
+        atlases += [(f"models/v_{item}.png", L.VSTAFF_SIZE, "RGB"), (f"models/v_{item}_mp.png", L.VSTAFF_SIZE, "RGBA")]
     for rel, size, mode in atlases:
         p = root / rel
         if r.check(p.exists(), f"model texture missing: {rel}"):
             im = Image.open(p)
             r.check(im.size == (size, size) and im.mode == mode, f"{rel}: {im.mode} {im.size}")
-            if mode == "RGB":
+            if mode == "RGB" and not p.name.startswith("v_"):    # the viewmodels fill the screen: full colour
                 r.check(_colours(im) <= C.TEXTURE_COLOURS, f"{rel}: too many colours")
-    for name in CHARACTERS + CH.ROSTER:
+    check_gloves(r, root / "models")
+    for name in CHARACTERS + CH.ROSTER + (FOCI.ATLAS,):     # the foci's crystals: school colour and glow
         mp = root / f"models/{name}_mp.png"
         if not mp.exists():
             continue
@@ -163,48 +233,87 @@ def check_textures(r: Report):
     check_sky(r)
 
 
+#: Painted skies (sky.SKIES): band edges allowed (fraction of texels where a
+#: luminance step >= 2 sits between flat runs), and the least mid-scale
+#: luminance variation (std, 0..255) of the up face and of the top third of
+#: each side face: walled yards and windows mostly show the upper sky.
+SKY_MAX_BANDING = 0.0005
+SKY_MIN_OVERHEAD_DETAIL = 3.0
+
+
 def check_sky(r: Report):
+    """Every sky: faces present, size and mode, seams under the documented
+    convention and the GL/D3D upload recipe. sky_dusk (legacy, the render
+    goldens) is 256x256 with <= 64 colours; the painted skies are
+    PAINTED_FACE_SIZE full-colour RGB, not flat overhead and not banded."""
     root = C.content_dir() / "textures" / "sky"
+    on_disk = {p.name[:-len("_ft.png")] for p in root.glob("*_ft.png")}
+    r.check(on_disk == {"sky_dusk", *SKY.SKIES}, f"sky cube maps on disk {sorted(on_disk)} != sky.py")
+    for name in ["sky_dusk", *SKY.SKIES]:
+        faces = _load_sky(r, root, name)
+        if faces is None:
+            continue
+        _check_sky_seams(r, name, faces)
+        _check_sky_gl_recipe(r, name, root)
+        if name in SKY.SKIES:
+            _check_sky_painted(r, name, faces)
+
+
+def _load_sky(r: Report, root: Path, name: str):
+    legacy = name == "sky_dusk"
+    n = SKY.FACE_SIZE if legacy else SKY.PAINTED_FACE_SIZE
     faces = {}
     for f in SKY.FACES:
-        p = root / f"sky_dusk_{f}.png"
+        p = root / f"{name}_{f}.png"
         if not r.check(p.exists(), f"sky face missing: {p.name}"):
-            return
+            return None
         im = Image.open(p)
-        r.check(im.size == (256, 256) and im.mode == "RGB", f"{p.name}: {im.mode} {im.size}")
-        r.check(_colours(im) <= C.TEXTURE_COLOURS, f"{p.name}: too many colours")
+        if not r.check(im.size == (n, n) and im.mode == "RGB", f"{p.name}: {im.mode} {im.size}, want RGB {n}"):
+            return None
+        if legacy:
+            r.check(_colours(im) <= C.TEXTURE_COLOURS, f"{p.name}: too many colours")
         faces[f] = np.asarray(im, np.float64)
-    n = 256
+    return faces
 
-    def texel(face, u, v):
-        i = min(n - 1, max(0, int(v * n)))
-        j = min(n - 1, max(0, int(u * n)))
-        return faces[face][i, j]
 
-    # seams: compare each edge texel with the neighbouring face's texel just across
+def _sky_texel(faces, face, u, v):
+    n = faces[face].shape[0]
+    i = min(n - 1, max(0, int(v * n)))
+    j = min(n - 1, max(0, int(u * n)))
+    return faces[face][i, j]
+
+
+def _check_sky_seams(r: Report, name: str, faces):
+    """Compare each edge texel with the neighbouring face's texel just across."""
+    n = faces["ft"].shape[0]
+    step = max(3, n // 85)
     for f in SKY.FACES:
         F, R, T = (np.array(x, np.float64) for x in SKY.FACE_BASIS[f])
         diffs, inner = [], []
-        for k in range(4, n - 4, 3):
+        for k in range(4, n - 4, step):
             c = (k + 0.5) / n * 2 - 1
-            for a, b, a_in in ((1.0 + 1.0 / n, c, 1.0 - 3.0 / n), (-1.0 - 1.0 / n, c, -1.0 + 3.0 / n),
-                               (c, 1.0 + 1.0 / n, None), (c, -1.0 - 1.0 / n, None)):
+            for a, b in ((1.0 + 1.0 / n, c), (-1.0 - 1.0 / n, c), (c, 1.0 + 1.0 / n), (c, -1.0 - 1.0 / n)):
                 d_out = F + a * R + b * T
                 fo, uo, vo = SKY.sample_direction(d_out / np.linalg.norm(d_out))
                 ae, be = np.clip(a, -1 + 1.0 / n, 1 - 1.0 / n), np.clip(b, -1 + 1.0 / n, 1 - 1.0 / n)
                 d_in = F + ae * R + be * T
                 fi, ui, vi = SKY.sample_direction(d_in / np.linalg.norm(d_in))
-                diffs.append(np.abs(texel(fo, uo, vo) - texel(fi, ui, vi)).mean())
+                diffs.append(np.abs(_sky_texel(faces, fo, uo, vo) - _sky_texel(faces, fi, ui, vi)).mean())
                 d_in2 = F + (ae - np.sign(a) * 2.0 / n if abs(a) > 1 else ae) * R + \
                     (be - np.sign(b) * 2.0 / n if abs(b) > 1 else be) * T
                 f2, u2, v2 = SKY.sample_direction(d_in2 / np.linalg.norm(d_in2))
-                inner.append(np.abs(texel(fi, ui, vi) - texel(f2, u2, v2)).mean())
+                inner.append(np.abs(_sky_texel(faces, fi, ui, vi) - _sky_texel(faces, f2, u2, v2)).mean())
         ratio = np.mean(diffs) / max(np.mean(inner), 1e-6)
         r.check(np.mean(diffs) < 6.0 or ratio < 2.0,
-                f"sky face {f}: seam mismatch (mean edge diff {np.mean(diffs):.1f}, ratio {ratio:.2f})")
-    # GL/D3D upload recipe self-test (OpenGL 4.6 table 8.19)
-    gl = [np.asarray(im, np.float64) for im in
-          SKY.gl_face_images({f: Image.open(root / f"sky_dusk_{f}.png") for f in SKY.FACES})]
+                f"{name}_{f}: seam mismatch (mean edge diff {np.mean(diffs):.1f}, ratio {ratio:.2f})")
+
+
+def _check_sky_gl_recipe(r: Report, name: str, root: Path):
+    """GL/D3D upload recipe self-test (OpenGL 4.6 table 8.19)."""
+    images = {f: Image.open(root / f"{name}_{f}.png") for f in SKY.FACES}
+    faces = {f: np.asarray(im, np.float64) for f, im in images.items()}
+    gl = [np.asarray(im, np.float64) for im in SKY.gl_face_images(images)]
+    n = gl[0].shape[0]
     rng = np.random.default_rng(7)
     ok = total = 0
     for _ in range(400):
@@ -224,10 +333,49 @@ def check_sky(r: Report):
             idx, sc, tc, ma = (4 if gz > 0 else 5), (gx if gz > 0 else -gx), -gy, ax[2]
         s, t = 0.5 * (sc / ma + 1), 0.5 * (tc / ma + 1)
         a = gl[idx][min(n - 1, int(t * n)), min(n - 1, int(s * n))]
-        b = texel(face, u, v)
+        b = _sky_texel(faces, face, u, v)
         total += 1
         ok += int(np.abs(a - b).max() < 1e-6)
-    r.check(total > 0 and ok / total > 0.97, f"sky GL upload recipe mismatch ({ok}/{total} texels agree)")
+    r.check(total > 0 and ok / total > 0.97, f"{name}: GL upload recipe mismatch ({ok}/{total} texels agree)")
+
+
+def _sky_blur(lum: np.ndarray, sigma: float) -> np.ndarray:
+    pad = max(1, int(3 * sigma))
+    return N.blur_wrap(np.pad(lum, pad, mode="reflect"), sigma)[pad:-pad, pad:-pad]
+
+
+def sky_overhead_detail(lum: np.ndarray) -> float:
+    """Std of band-passed luminance (shapes from a few texels to ~1/20 of a
+    face): ignores the smooth gradient and texel-level dither or noise."""
+    s = lum.shape[1] / 512.0
+    return float(np.std(_sky_blur(lum, 1.5 * s) - _sky_blur(lum, 24.0 * s)))
+
+
+def sky_banding(lum: np.ndarray, run: int = 6, step: float = 2.0) -> float:
+    """Fraction of texels on a band edge: a luminance step >= `step` with a
+    flat run (< 0.75 apart) of `run` texels on both sides, along rows or columns."""
+    edges = 0
+    for m in (lum, lum.T):
+        d = np.diff(m, axis=0)
+        flat = np.lib.stride_tricks.sliding_window_view(np.abs(d) < 0.75, run, axis=0).all(axis=-1)
+        i = np.arange(run, d.shape[0] - run)
+        edges += int(((np.abs(d[i]) >= step) & flat[i - run] & flat[i + 1]).sum())
+    return edges / lum.size
+
+
+def _check_sky_painted(r: Report, name: str, faces):
+    weights = np.array([0.299, 0.587, 0.114])
+    for f in SKY.FACES:
+        lum = faces[f] @ weights
+        band = sky_banding(lum)
+        r.check(band <= SKY_MAX_BANDING, f"{name}_{f}: banding {band:.4%} > {SKY_MAX_BANDING:.2%}")
+        if f == "dn":
+            continue
+        part = lum if f == "up" else lum[: lum.shape[0] // 3]
+        detail = sky_overhead_detail(part)
+        r.check(detail >= SKY_MIN_OVERHEAD_DETAIL,
+                f"{name}_{f}: flat {'overhead' if f == 'up' else 'upper third'} "
+                f"(detail {detail:.2f} < {SKY_MIN_OVERHEAD_DETAIL})")
 
 
 # ===========================================================================
@@ -318,8 +466,9 @@ def check_sounds(r: Report):
             r.check(b.get("loop", [None])[0] == ("true" if s.loop else "false"), f"sounds.gdf {b.name}: loop flag")
             r.check(b.get("audible", [None])[0] == s.audible, f"sounds.gdf {b.name}: audible")
             r.check(b.get("class", [None])[0] in ("footstep", "spell", "world", "ui", "voice"), f"sounds.gdf {b.name}: class")
+            r.check(b.get("class", [None])[0] == s.klass, f"sounds.gdf {b.name}: class != {s.klass}")
             pr = b.get("priority", [None])[0]
-            r.check(isinstance(pr, int) and 0 <= pr <= 10, f"sounds.gdf {b.name}: priority")
+            r.check(isinstance(pr, int) and 0 <= pr <= 10 and pr == s.priority, f"sounds.gdf {b.name}: priority")
         wavs = {p.relative_to(root).with_suffix("").as_posix() for p in root.rglob("*.wav")}
         r.check(wavs == names == set(specs), f"sounds.gdf / wav mismatch: {sorted((wavs | names) - (wavs & names))}")
     for s in SND.SOUNDS:
@@ -344,6 +493,84 @@ def check_sounds(r: Report):
                 r.warn(f"{s.path}: {eff:.1f} LUFS at full volume, below target {s.target}")
             else:
                 r.check(abs(eff - s.target) <= 1.5, f"{s.path}: effective loudness {eff:.1f} vs target {s.target}")
+    check_voices(r)
+    check_surfaces(r)
+
+
+# The voice set on disk (160 lines at 22050 Hz, 16-bit: about 0.95 s each on average).
+VOICE_BUDGET_BYTES = 7_500_000
+
+
+def check_voices(r: Report):
+    """voices.gdf <-> the voice specs <-> the files: the ten roster characters
+    with their sides, the sixteen ids in order, sound names, caption lengths,
+    WAV rate and duration, the size of the set."""
+    try:
+        voices = VOICE.load_script()
+    except VOICE.ScriptError as e:
+        r.check(False, f"voices.gdf: {e}")
+        return
+    r.check([v.character for v in voices] == list(CH.ROSTER),
+            f"voices.gdf: characters {[v.character for v in voices]} != roster {list(CH.ROSTER)}")
+    r.check(set(VOICE.TIMBRES) == set(CH.ROSTER), "voice.py: TIMBRES do not cover the roster")
+    specs = {s.path: s for s in SND.SOUNDS}
+    root = C.content_dir() / "sounds"
+    lo_words, hi_words = VOICE.CAPTION_WORDS
+    for v in voices:
+        side = "covenant" if v.character in CH.COVENANT else "wardens"
+        r.check(v.side == side, f"voices.gdf {v.character}: side {v.side!r} (want {side})")
+        r.check(bool(v.display_name) and bool(v.direction), f"voices.gdf {v.character}: display_name/direction missing")
+        r.check([ln.id for ln in v.lines] == list(VOICE.IDS),
+                f"voices.gdf {v.character}: line ids {[ln.id for ln in v.lines]} != {list(VOICE.IDS)}")
+        for ln in v.lines:
+            where = f"voices.gdf {v.character}/{ln.id}"
+            r.check(ln.sound == f"voice/{v.character}/{ln.id}", f"{where}: sound {ln.sound!r}")
+            words = len(ln.text.split())
+            if ln.id in VOICE.NONVERBAL:
+                r.check(ln.text == "", f"{where}: a non-verbal line has no caption")
+            else:
+                r.check(lo_words <= words <= hi_words, f"{where}: caption has {words} words ({lo_words}-{hi_words})")
+            s = specs.get(ln.sound)
+            if not r.check(s is not None and s.klass == "voice" and s.sr == VOICE.VOICE_SR,
+                           f"{where}: no 22050 Hz voice spec for {ln.sound}"):
+                continue
+            p = root / (ln.sound + ".wav")
+            if p.exists():
+                x, sr, _, _ = D.read_wav(p)
+                secs = len(x) / sr
+                r.check(VOICE.MIN_SECONDS <= secs <= VOICE.MAX_SECONDS, f"{ln.sound}: {secs:.2f} s outside "
+                        f"{VOICE.MIN_SECONDS}-{VOICE.MAX_SECONDS} s")
+    vroot = root / "voice"
+    size = sum(p.stat().st_size for p in vroot.rglob("*.wav")) if vroot.exists() else 0
+    r.check(size <= VOICE_BUDGET_BYTES, f"voice set is {size / 1e6:.2f} MB (budget {VOICE_BUDGET_BYTES / 1e6:.1f} MB)")
+
+
+# surfaces.gdf: ids are file order (game/shared/surfaces.h); new surfaces are appended only.
+SURFACE_ORDER = ("stone", "wood", "metal", "dirt", "grass", "plaster", "glass", "water", "sky", "none",
+                 "snow", "ice", "carpet", "mud")
+
+
+def check_surfaces(r: Report):
+    """Every sound surfaces.gdf names exists in sounds.gdf; the surface order
+    and the keys of the appended surfaces."""
+    p = C.CONTENT_DIR / "defs" / "surfaces.gdf"
+    try:
+        blocks = gdf.parse(p.read_text(encoding="utf-8"))
+    except (OSError, gdf.ParseError) as e:
+        r.check(False, f"surfaces.gdf: {e}")
+        return
+    names = [b.name for b in blocks]
+    r.check(tuple(names[:len(SURFACE_ORDER)]) == SURFACE_ORDER,
+            f"surfaces.gdf: order {names} must start with {list(SURFACE_ORDER)} (ids are file order)")
+    sounds = {s.path for s in SND.SOUNDS}
+    keys = {k for k, _ in blocks[0].entries} if blocks else set()
+    for b in blocks:
+        refs = list(b.get("footsteps", [])) + [b.get(k, [""])[0] for k in ("land_sound", "impact_sound")]
+        for ref in refs:
+            r.check(ref == "" or ref in sounds, f"surfaces.gdf {b.name}: unknown sound {ref!r}")
+        if b.name in SURFACE_ORDER[10:]:
+            r.check({k for k, _ in b.entries} == keys, f"surfaces.gdf {b.name}: keys differ from stone's")
+            r.check(len(b.get("footsteps", [])) > 0, f"surfaces.gdf {b.name}: no footsteps")
 
 
 # ===========================================================================
@@ -644,7 +871,7 @@ EXPECTED_BLOCKOUT_JOINTS = [
 ]
 
 
-CHARACTER_ANIMS = {"idle": 2.0, "run": 0.8, "walk": 1.0, "crouch_idle": 2.0, "cast": 0.6, "death": 1.2, "jump": 0.4}
+CHARACTER_ANIMS = {name: seconds for name, seconds, _loop, _fn in CL.ANIMS}     # assets/clips.py: every character's
 
 
 def _rig(g: Gltf) -> dict:
@@ -716,10 +943,11 @@ def _check_faction_character(r: Report, name: str, blockout: Gltf):
     r.check(mats == [f"models/{name}"], f"{name} materials {mats}")
     check_animations(r, g, CHARACTER_ANIMS)
     for a in g.doc.get("animations", []):
-        if a["name"] == "death":                 # the corpse lies on its cloak
+        if a["name"] in CL.DEATHS:               # the corpse lies on its cloak
             continue
-        low = _lowest_point(g, a)
-        r.check(low > -0.005, f"{name}/{a['name']}: cloth or feet {-low:.3f} m below the floor")
+        low = _lowest_point(g, a)                # kneeling, the robe lies on the floor
+        limit = (CK.MAX_KNEEL_SINK + 0.05) / 39.3701 if a["name"] in CL.KNEELING else 0.005
+        r.check(low > -limit, f"{name}/{a['name']}: cloth or feet {-low:.3f} m below the floor")
     gq = p.with_suffix(".gqc")
     if r.check(gq.exists(), f"{name}.gqc missing"):
         check_gqc(r, gq, g)
@@ -728,9 +956,12 @@ def _check_faction_character(r: Report, name: str, blockout: Gltf):
                 f"{name}.gqc: lods, anims, hit boxes, attachments or events differ from blockout.gqc")
 
 
-ROSTER_MAX_TRIANGLES = {"Body_LOD0": 9200, "Body_LOD1": 2500, "Body_LOD2": 950}   # LOD0 with its outline shell
+ROSTER_MAX_TRIANGLES = {"Body_LOD0": 2 * CK.MAX_TRIANGLES[0], "Body_LOD1": CK.MAX_TRIANGLES[1],
+                        "Body_LOD2": CK.MAX_TRIANGLES[2]}                         # LOD0 with its outline shell
 MAX_BONES = 48                                                                    # gmdl::kMaxBones
 ROSTER_MAX_SINK = (CK.MAX_SINK + CK.OUTLINE + 0.05) / 39.3701                     # metres
+ROSTER_MAX_KNEEL_SINK = (CK.MAX_KNEEL_SINK + CK.OUTLINE + 0.05) / 39.3701         # metres, clips.KNEELING
+STRICT_SCHEMES = "GRIM_STRICT_SCHEMES"   # = 1: a roster module still marked SCHEME_PENDING fails
 
 
 def _gqc_entries(gqc: Path, keys: tuple) -> list | None:
@@ -766,10 +997,12 @@ def _check_roster_character(r: Report, name: str, blockout: Gltf):
     r.check(mats == [f"models/{name}"], f"{name} materials {mats}")
     check_animations(r, g, CHARACTER_ANIMS)
     for a in g.doc.get("animations", []):
-        if a["name"] == "death":                 # the corpse lies on its clothes
+        if a["name"] in CL.DEATHS:               # the corpse lies on its clothes
             continue
         low = _lowest_point(g, a)                # the kit's limit, plus the outline shell around the body
-        r.check(low > -ROSTER_MAX_SINK, f"{name}/{a['name']}: cloth, hair or feet {-low:.3f} m below the floor")
+        limit = ROSTER_MAX_KNEEL_SINK if a["name"] in CL.KNEELING else ROSTER_MAX_SINK
+        r.check(low > -limit, f"{name}/{a['name']}: cloth, hair or feet {-low:.3f} m below the floor")
+    _check_scheme(r, name)
     gq = p.with_suffix(".gqc")
     if r.check(gq.exists(), f"{name}.gqc missing"):
         check_gqc(r, gq, g)
@@ -777,6 +1010,39 @@ def _check_roster_character(r: Report, name: str, blockout: Gltf):
         own = _gqc_entries(gq, shared)
         r.check(own is not None and own == _gqc_entries(blockout.path.with_suffix(".gqc"), shared),
                 f"{name}.gqc: anims, hit boxes, attachments or events differ from blockout.gqc")
+
+
+def _check_scheme(r: Report, name: str):
+    """The value rule of the team schemes (characters/kit.py): light Wardens, dark Covenant. A
+    module marked SCHEME_PENDING (not yet converted) only warns, unless GRIM_STRICT_SCHEMES=1."""
+    import os
+    mod = CH.load(name)
+    problem = CK._value_problem(mod)
+    pending = getattr(mod, "SCHEME_PENDING", False)
+    if pending:
+        r.check(os.environ.get(STRICT_SCHEMES) != "1", f"{name}: SCHEME_PENDING is still set ({STRICT_SCHEMES}=1)")
+        if problem:
+            r.warn(f"{name} (scheme pending): {problem}")
+        return
+    r.check(problem is None, f"{name}: {problem}")
+
+
+def _check_focus(r: Report, name: str, root: Path):
+    """A held focus (foci.py): rigid, 120-400 triangles, the shared atlas, a tip attachment."""
+    p = root / "world" / f"w_{name}.gltf"
+    if not r.check(p.exists(), f"w_{name}.gltf missing"):
+        return
+    g = Gltf(p)
+    check_gltf_structure(r, g)
+    r.check(not g.doc.get("skins"), f"w_{name}: a held focus must not be skinned")
+    total = sum(triangle_counts(g).values())
+    r.check(120 <= total <= FOCI.MAX_TRIANGLES, f"w_{name}: {total} tris outside 120-{FOCI.MAX_TRIANGLES}")
+    mats = [m["name"] for m in g.doc.get("materials", [])]
+    r.check(mats == [f"models/{FOCI.ATLAS}"], f"w_{name} materials {mats}")
+    gq = p.with_suffix(".gqc")
+    if r.check(gq.exists(), f"w_{name}.gqc missing"):
+        check_gqc(r, gq, g)
+        r.check("attachment { name tip " in gq.read_text(encoding="utf-8"), f"w_{name}.gqc: no 'tip' attachment")
 
 
 def check_roster_table(r: Report):
@@ -879,6 +1145,9 @@ def check_models(r: Report):
         gq = p.with_suffix(".gqc")
         if r.check(gq.exists(), "v_staff.gqc missing"):
             check_gqc(r, gq, g)
+    # --- held foci
+    for name in FOCI.FOCI:
+        _check_focus(r, name, root)
     # --- item viewmodels
     for item in VM.ITEMS:
         _check_item_viewmodel(r, item, root)
@@ -908,9 +1177,9 @@ def check_models(r: Report):
 # Budget
 # ===========================================================================
 
-# Most of it is the models: a roster character is about 1 MB of glTF (three LODs, an outline shell
-# and seven clips for up to 48 joints, stored as text), an item viewmodel about 0.4 MB.
-BUDGET_BYTES = 32 * 1024 * 1024
+# Most of it is the models: a roster character is about 2 MB of glTF (three LODs, an outline shell
+# and 30 clips for up to 48 joints, stored as text), an item viewmodel about 0.4 MB.
+BUDGET_BYTES = 64 * 1024 * 1024         # raised from 32 MB for the pre-alpha's 30 clips and larger characters
 
 
 def check_budget(r: Report):

@@ -20,6 +20,29 @@ model blockout {
     anim cast    // 0.6 s
     anim death    // 1.2 s
     anim jump    // 0.4 s
+    anim idle_alt loop    // 4 s
+    anim walk_back loop    // 1 s
+    anim run_back loop    // 0.8 s
+    anim strafe_left loop    // 0.8 s
+    anim strafe_right loop    // 0.8 s
+    anim crouch_walk loop    // 1.2 s
+    anim fall loop    // 0.6 s
+    anim land    // 0.3 s
+    anim cast_wand    // 0.35 s
+    anim cast_stream loop    // 1 s
+    anim cast_tome loop    // 1 s
+    anim cast_bow    // 0.9 s
+    anim cast_throw    // 0.6 s
+    anim melee    // 0.45 s
+    anim recharge    // 2 s
+    anim flinch    // 0.3 s
+    anim plant loop    // 2 s
+    anim seal loop    // 2 s
+    anim death_front    // 1.2 s
+    anim death_left    // 1.2 s
+    anim death_right    // 1.2 s
+    anim victory    // 2.5 s
+    anim defeat    // 2.5 s
     hitbox { bone head  group head  mins -4.2 -4 -4.5  maxs 4.5 4 8.2 }
     hitbox { bone chest  group chest  mins -5 -8 -3.5  maxs 6.3 8 10 }
     hitbox { bone spine  group stomach  mins -4.6 -6.6 -2.5  maxs 5.2 6.6 3.5 }
@@ -48,4 +71,24 @@ model blockout {
     event { anim run  frame 12  name footstep }
     event { anim cast  frame 6  name cast_release }
     event { anim death  frame 28  name body_drop }
+    event { anim walk_back  frame 11  name footstep }
+    event { anim walk_back  frame 26  name footstep }
+    event { anim run_back  frame 14  name footstep }
+    event { anim run_back  frame 2  name footstep }
+    event { anim strafe_left  frame 0  name footstep }
+    event { anim strafe_left  frame 12  name footstep }
+    event { anim strafe_right  frame 0  name footstep }
+    event { anim strafe_right  frame 12  name footstep }
+    event { anim crouch_walk  frame 0  name footstep }
+    event { anim crouch_walk  frame 18  name footstep }
+    event { anim land  frame 1  name footstep }
+    event { anim cast_wand  frame 4  name cast_release }
+    event { anim cast_stream  frame 0  name cast_release }
+    event { anim cast_tome  frame 0  name cast_release }
+    event { anim cast_bow  frame 19  name cast_release }
+    event { anim cast_throw  frame 9  name cast_release }
+    event { anim melee  frame 5  name cast_release }
+    event { anim death_front  frame 28  name body_drop }
+    event { anim death_left  frame 28  name body_drop }
+    event { anim death_right  frame 28  name body_drop }
 }

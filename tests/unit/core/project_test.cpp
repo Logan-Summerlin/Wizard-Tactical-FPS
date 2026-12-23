@@ -301,6 +301,63 @@ budget small {
     CHECK(shipped->nav.agent_radius == 24);
     CHECK(shipped->nav.agent_height == 72);
     CHECK(shipped->budget.defined);
+    // PREALPHA_PLAN 6: shipped maps at the 22% light floor; the gray-box and test maps keep 12%.
+    CHECK(shipped->budget.light_floor_percent == 22);
+    CHECK(project_budget_for_map(*shipped, "gb_box").light_floor_percent == 12);
+    CHECK(project_budget_for_map(*shipped, "gb_box").map_memory_mb == shipped->budget.map_memory_mb);
+    CHECK(project_budget_for_map(*shipped, "mirewood_abbey").light_floor_percent == 22);
+}
+
+TEST_CASE("project: budget profiles for named maps, with a base") {
+    const std::string text = with_line("budget_profile ship") + R"GDF(budget ship {
+    map_memory_mb       64
+    entities            600
+    light_floor_percent 22
+}
+budget tests {
+    light_floor_percent 12
+    base                ship
+    maps [ "gb_box" "lab-2" ]
+}
+budget plain {
+    entities 5
+}
+)GDF";
+    const Result<ProjectManifest> m = project_manifest_parse(text, "game.gdf");
+    REQUIRE_MESSAGE(m.ok(), (m ? "" : m.error().message));
+    CHECK(m->budget.id.view() == "ship");
+    CHECK(m->budget.light_floor_percent == 22);
+    REQUIRE(m->map_budget_count == 1);  // only the profiles that list maps
+    const ProjectBudget& t = project_budget_for_map(*m, "lab-2");
+    CHECK(t.id.view() == "tests");
+    CHECK(t.light_floor_percent == 12);  // its own value, wherever `base` stands
+    CHECK(t.map_memory_mb == 64);        // the base's
+    CHECK(t.entities == 600);
+    CHECK(t.max_dark_percent == 1);  // the default, as in the base
+    CHECK(&project_budget_for_map(*m, "other") == &m->budget);
+    CHECK(&project_budget_for_map(*m, "gb_box") == &m->map_budgets[0]);
+    // Without a light floor the profile keeps the engine's default.
+    CHECK(project_manifest_parse(with_line("budget_profile a") + "budget a {\n    entities 9\n}\n", "g")
+              ->budget.light_floor_percent == 12);
+}
+
+TEST_CASE("project: budget profile map list errors") {
+    const std::string head = with_line("budget_profile a") + "budget a {\n    entities 9\n}\n";
+    CHECK(error_of(head + "budget b {\n    base zz\n}\n").find("base: names no earlier budget profile") !=
+          std::string::npos);
+    CHECK(error_of(with_line("budget_profile a") + "budget b {\n    base a\n}\nbudget a {\n}\n")
+              .find("names no earlier budget profile") != std::string::npos);
+    CHECK(error_of(head + "budget b {\n    maps gb_box\n}\n").find("expects 'maps [ ... ]'") != std::string::npos);
+    CHECK(error_of(head + "budget b {\n    maps [ \"a/b\" ]\n}\n").find("expects map names") != std::string::npos);
+    CHECK(error_of(head + "budget b {\n    maps [ x ]\n    maps [ y ]\n}\n").find("maps: repeated key") !=
+          std::string::npos);
+    CHECK(error_of(head + "budget b {\n    maps [ x ]\n}\nbudget c {\n    maps [ y x ]\n}\n")
+              .find("map 'x' is listed twice") != std::string::npos);
+    CHECK(error_of(head + "budget b {\n    light_floor_percent 101\n}\n")
+              .find("light_floor_percent: value out of range") != std::string::npos);
+    std::string many = head;
+    for (int i = 0; i < 8; ++i) many += "budget p" + std::to_string(i) + " {\n}\n";
+    CHECK(error_of(many).find("too many budget profiles") != std::string::npos);
 }
 
 TEST_CASE("project: nav and budget errors") {

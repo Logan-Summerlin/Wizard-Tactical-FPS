@@ -956,8 +956,10 @@ private:
 };
 
 // =====================================================================================================
-// (g) arsenal (MVP M2): every held item of content/defs/items.gdf, given with the cheat `give` and
-//     cast at training dummies: hitscan, projectiles, cones, zoom, melee.
+// (g) arsenal (MVP M2; arsenal v2 stage A): every held item of content/defs/items.gdf, given with
+//     the cheat `give` and cast at training dummies: hitscan, projectiles, cones, zoom, melee, the
+//     channels (stream, beam), chains, Ball Lightning's aura, ricochets off the floor, the alternate
+//     spells and the Flame Carpet's field.
 // =====================================================================================================
 
 // content/defs/items.gdf, read once (the scenario replays the real definitions).
@@ -993,8 +995,9 @@ std::vector<u8> arsenal_map() {
         b.entity(K::kv("classname", "info_target_dummy") + K::kv("origin", K::vec(o)) + K::kv("angle", "180") +
                  K::kv("ward", std::to_string(ward)) + K::kv("respawn", "0.5"));
     };
-    dummy(Vec3(0, 0, 40), 1);    // 0: the caster's target (ward)
-    dummy(Vec3(0, 300, 40), 0);  // 1: the blade's target
+    dummy(Vec3(0, 0, 40), 1);     // 0: the caster's target (ward)
+    dummy(Vec3(0, 300, 40), 0);   // 1: the blade's target
+    dummy(Vec3(0, -150, 40), 0);  // 2: a chain's or an aura's second target
     return b.build("replay_arsenal");
 }
 
@@ -1025,8 +1028,19 @@ public:
     }
     void observe(const GameWorld& w) override {
         for (const GameEvent& e : w.events()) {
+            if (e.type == GameEventType::Spell && (e.flags & game::kSpellEvKindMask) == game::kSpellEvChannelStart) {
+                ++channels_;
+            }
             if (e.type != GameEventType::DamageTaken || e.id == 0 || e.id > 64) continue;
             hit_items_ |= u64{1} << (e.id - 1u);
+            if (w.entities().at(e.entity.index()).origin.y < -100.0f) second_target_ |= u64{1} << (e.id - 1u);
+        }
+        for (u32 i = 0; i < w.entities().high_water(); ++i) {
+            if (!w.entities().live(i)) continue;
+            if (w.entities().at(i).type == game::EntityType::AreaField) field_ = true;
+            const game::ProjectileComponent* pc = w.projectiles().get(i);
+            if (pc && !(pc->flags & game::kProjectileThrown) && pc->user[game::kProjectileBounces] > 0)
+                ricochet_ = true;
         }
     }
     void coverage(std::vector<Coverage>& out) const override {
@@ -1042,17 +1056,25 @@ public:
         };
         const u32 ranged = hits(ranged_, ranged_count_);
         const u32 melee = hits(melee_, melee_count_);
-        // Chain Lightning's beam is not executable before Phase 2: every other held item must hit.
-        out.push_back({"every executable focus and wand hits a dummy",
-                       ranged + 1 >= ranged_count_ && ranged_count_ >= 12,
+        out.push_back({"every focus and wand hits a dummy", ranged == ranged_count_ && ranged_count_ >= 14,
                        fmt("%u of %u items hit; missed:%s", ranged, ranged_count_, missed.c_str())});
+        // Arsenal v2 stage A: two channels, chains or an aura on the second dummy, a ricochet, a field.
+        u32 second = 0;
+        for (u32 i = 0; i < 64; ++i) second += static_cast<u32>((second_target_ >> i) & 1u);
+        out.push_back({"the stream and the beam channel; chains and auras reach the second dummy",
+                       channels_ >= 2 && second >= 3,
+                       fmt("%u channels, %u items on the second dummy", channels_, second)});
+        out.push_back({"a projectile ricochets; the Flame Carpet leaves a field", ricochet_ && field_,
+                       fmt("ricochet %d, field %d", ricochet_ ? 1 : 0, field_ ? 1 : 0)});
         out.push_back({"both melee items hit", melee == melee_count_ && melee_count_ == 2,
                        fmt("%u of %u items hit", melee, melee_count_)});
     }
 
 private:
     // Item k of `list` from tick start + k * slot: give it, wait for the deploy, then cast at `aim`
-    // (taps; a draw is held and released).
+    // (taps; a draw is held and released; a channel is held). An item with an alternate spell casts
+    // it in the last third of its slot; a cast that ricochets is aimed at the floor half way, so
+    // that it bounces into the target.
     UserCmd item_cmd(GameWorld& w, i32 slot, const u16* list, u32 count, Vec3 aim, u32 t) {
         if (t < kArsenalStart) return cmd(0.0f);
         const u32 k = (t - kArsenalStart) / kArsenalSlot;
@@ -1071,8 +1093,15 @@ private:
             if (phase == 33) c.buttons = game::kButtonAlt;  // zoom in first (the Void Lance is accurate zoomed)
             return c;
         }
-        const bool press = draw ? phase < kArsenalSlot - 2 : (phase % 6) < 3;
-        if (press) c.buttons = game::kButtonCast;
+        const bool alt = def && !zoom && def->cast[1].defined && phase >= kArsenalSlot - 14;
+        const game::CastDef* cd = def ? &def->cast[alt ? 1 : 0] : nullptr;
+        if (cd && cd->bounces) {
+            const Vec3 floor = (eye + aim) * 0.5f;
+            c = cmd(aim_yaw(eye, Vec3(floor.x, floor.y, 0.0f)), aim_pitch(eye, Vec3(floor.x, floor.y, 0.0f)));
+        }
+        const bool channel = cd && cd->channel && phase < kArsenalSlot - 16;
+        const bool press = draw ? phase < kArsenalSlot - 2 : (channel || (phase % 6) < 3);
+        if (press) c.buttons = alt ? game::kButtonAlt : game::kButtonCast;
         c.fire_fraction = static_cast<u8>((t * 53u) & 0xFF);
         return c;
     }
@@ -1083,6 +1112,10 @@ private:
     u32 ranged_count_ = 0;
     u32 melee_count_ = 0;
     u64 hit_items_ = 0;
+    u64 second_target_ = 0;  // items that damaged dummy 2
+    u32 channels_ = 0;
+    bool ricochet_ = false;
+    bool field_ = false;
     const game::ItemTable* items_ = nullptr;
 };
 

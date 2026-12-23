@@ -47,6 +47,9 @@ PALETTE = {
     "metal": (150, 154, 160),
     "crystal": [(0.0, (120, 70, 10)), (0.5, (220, 160, 40)), (0.8, (255, 220, 120)), (1.0, (255, 250, 220))],
     "crystal_edge": (255, 240, 190),
+    # The gloves (glove.py). Tan leather, forest-green trim, brass.
+    "sleeve": (62, 68, 48), "glove": (130, 92, 58), "glove_dark": (76, 54, 36), "glove_trim": (58, 94, 50),
+    "glove_metal": (180, 148, 90), "glove_gem": (255, 200, 90),
 }
 RECTS = {
     "yew": (192, 128, 64, 128),      # the stave: u around (0.5 = back, toward the target), v tip to tip
@@ -122,9 +125,9 @@ _BASE = M.make_skeleton(list(M.VSTAFF_JOINTS) + list(K.LEFT_JOINTS))
 _E0, _W0, _G0 = (_BASE.world[_BASE.index[n]] for n in ("arm_r", "hand_r", "staff"))
 _EL0, _WL0 = (_BASE.world[_BASE.index[n]] for n in ("arm_l", "hand_l"))
 _D0 = M.STAFF_DIR
-_PALM0 = M._perp_basis(_D0, _W0 - _G0)[0]                       # shaft -> back of the right hand
+_PALM0 = M._perp_basis(_D0, _W0 - _G0)[0]                       # shaft -> heel of the right hand
 
-# The right fist: the handle along the bow axis, the back of the hand toward the camera and right.
+# The right fist: the handle along the bow axis, the heel of the hand toward the camera and right.
 R_HAND = _frame_rot(_D0, _PALM0, _U, -_F * 0.75 - _S * 0.65)
 A_ARM = Q.between(_unit(_W0 - _E0), FOREARM_R)
 H_HAND = Q.mul(_inv(A_ARM), R_HAND)

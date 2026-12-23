@@ -28,8 +28,9 @@ Tasks:
                  display: run under xvfb-run, or --xvfb)
   test-replay    replay goldens (ctest unit_replay + the content demos, replay.py)
   test-fuzz      linux-fuzz build + fuzz.py for --seconds per target (+ replay)
-  test-bots      build + content + bot_matches.py: 20 headless MR12 matches of ten Sunder
-                 bots on ashford_keep (archetypes on) with the failure, side balance,
+  test-bots      build + content + bot_matches.py: 8 headless MR12 matches of ten Sunder
+                 bots on each shipped map (content/defs/maps.gdf; archetypes on) with the
+                 failure, side balance (per map),
                  utility (M6) and signature (M8) checks and two demos re-simulated, and
                  10 Hard-vs-Easy matches on the gray box ashford_gb for the skill check
                  (MVP_PLAN 5.5; docs/design/bots.md 8: ashford_keep's skill gap is open)
@@ -39,7 +40,9 @@ Tasks:
                  sound, effect, model and texture they name exists) and every map's entities;
                  with the shipped map compiled in <build>/base, the game's map rules on it
                  (docs/design/map-rules.md)
-  benchmark      grim_bench against the committed baseline (bench.py, informational)
+  benchmark      grim_bench against the committed baseline (bench.py, informational), then
+                 the memory check of the 2 GB principle (mem_check.py, a gate: the client's
+                 benchmark with ten players on every shipped map; needs a display)
   profile        linux-profile build (Tracy, frame pointers) + timedemo of the
                  bunny-hop demo and a world benchmark; JSON results in --out
   coverage       linux-coverage build + coverage.py
@@ -120,7 +123,8 @@ PROJECTS = (
             fgd="editor/trenchbroom/spellstrike.fgd", catalogue="docs/design/entity-catalogue.md",
             maps=("content/maps/*.map", "tests/data/maps/*.map", "tests/data/maps/render/*.map"),
             def_schema="content/defs/defschema.gdf",
-            defs=("content/defs/items.gdf", "content/defs/fx.gdf", "content/defs/materials.gdf"), content="content"),
+            defs=("content/defs/items.gdf", "content/defs/fx.gdf", "content/defs/materials.gdf",
+                  "content/defs/held.gdf", "content/defs/voices.gdf", "content/defs/maps.gdf"), content="content"),
     # The engine-only example project (examples/sandbox/README.md).
     Project("sandbox", "examples/sandbox/content/game.gdf", "examples/sandbox/content/defs/entities.gdf",
             fgd="examples/sandbox/editor/sandbox.fgd", maps=("examples/sandbox/content/maps/*.map",)),
@@ -357,7 +361,7 @@ def task_test_replay(r: Runner, a: argparse.Namespace) -> None:
     if not configure_and_build(r, preset, a.jobs):
         return
     b = build_dir(preset)
-    if not (b / "base" / "maps" / "ashford_keep.gbsp").is_file():
+    if not (b / "base" / "maps" / f"{MVP_MAP}.gbsp").is_file():
         content(r, preset, a.jobs)
     r.run(Step("replay", [PY, str(CI / "replay.py"), "--build", str(b), "--base", str(b / "base")], json_arg=True))
 
@@ -371,9 +375,10 @@ def task_test_bots(r: Runner, a: argparse.Namespace) -> None:
         return
     common = [PY, str(CI / "bot_matches.py"), "--build", str(b), "--base", str(b / "base"), "--check-balance",
               "-j", str(a.jobs)]
-    r.run(Step("bot_matches", common + ["--map", "ashford_keep", "--matches", "20", "--demos", "2"], json_arg=True,
-               timeout=3600))
-    # The skill check on the gray box (same layout, no timed gate): on ashford_keep Hard bots beat
+    # The shipped maps of content/defs/maps.gdf, 8 matches each (40 in all), the first two recorded.
+    r.run(Step("bot_matches", common + ["--map", "shipped", "--matches", "8", "--demos", "2"], json_arg=True,
+               timeout=5400))
+    # The skill check on the gray box (the MVP layout, no timed gate): there Hard bots beat
     # Easy bots in about 65% of the rounds, short of the 80% bar (docs/design/bots.md 8, open).
     r.run(Step("bot_matches_skill", common + ["--map", "ashford_gb", "--matches", "0", "--skill-matches", "10"],
                json_arg=True, timeout=3600))
@@ -401,6 +406,16 @@ def task_benchmark(r: Runner, a: argparse.Namespace) -> None:
     if base_files:
         cmd += ["--compare", str(base_files[0])]
     r.run(Step("bench", cmd, json_arg=True))
+    # PREALPHA_PLAN §7: memory does not depend on the machine's speed, so this one gates.
+    if not has_display(a):
+        r.run(Step("mem_check", [], skip_reason="no display (use --xvfb or run under xvfb-run)"))
+        return
+    if not configure_and_build(r, preset, a.jobs, ["spellstrike", "grimc", "texc", "modelc", "pakc"]):
+        return
+    if not content(r, preset, a.jobs):
+        return
+    r.run(Step("mem_check", [PY, str(CI / "mem_check.py"), "--build", str(build_dir(preset))], json_arg=True),
+          display=True)
 
 
 def task_profile(r: Runner, a: argparse.Namespace) -> None:
@@ -417,9 +432,9 @@ def task_profile(r: Runner, a: argparse.Namespace) -> None:
     if not has_display(a):
         r.run(Step("profile runs", [], skip_reason="no display (use --xvfb or run under xvfb-run)"))
         return
-    r.run(Step("timedemo", client + ["-userdir", str(out / "timedemo"), "+timedemo", "bhop_ashford_keep"],
+    r.run(Step("timedemo", client + ["-userdir", str(out / "timedemo"), "+timedemo", "bhop_ashford_mvp"],
                timeout=900), display=True)
-    r.run(Step("benchmark_world", client + ["-userdir", str(out / "world"), "-benchmap", "ashford_keep",
+    r.run(Step("benchmark_world", client + ["-userdir", str(out / "world"), "-benchmap", "ashford_mvp",
                                             "-benchseconds", str(a.seconds or 20)], timeout=900), display=True)
     if not a.quiet and not r.dry_run:
         for j in sorted(out.rglob("*.json")):
@@ -456,21 +471,22 @@ def task_validate(r: Runner, a: argparse.Namespace) -> None:
     map_rules(r, a)
 
 
-# The game's own map rules (PROJECT_PLAN 14.7, docs/design/map-rules.md) on the shipped map, when
-# the build has compiled it (tools/build_content.py, dev.py test-bots or test-replay).
-SHIPPED_MAP = "ashford_keep"
+# The game's own map rules (PROJECT_PLAN 14.7, docs/design/map-rules.md): their tests, including the
+# MVP map with the MVP limits when the build has compiled it (tools/build_content.py, dev.py
+# test-bots or test-replay).
+MVP_MAP = "ashford_mvp"  # the MVP layout, kept as a test map
 
 
 def map_rules(r: Runner, a: argparse.Namespace) -> None:
     base = build_dir(a.preset) / "base"
-    if not (base / "maps" / f"{SHIPPED_MAP}.gbsp").is_file():
-        r.run(Step(f"map rules: {SHIPPED_MAP}", [], skip_reason=f"{SHIPPED_MAP} is not compiled in {base} "
-                                                              "(tools/build_content.py)"))
+    if not (base / "maps" / f"{MVP_MAP}.gbsp").is_file():
+        r.run(Step(f"map rules: {MVP_MAP}", [], skip_reason=f"{MVP_MAP} is not compiled in {base} "
+                                                          "(tools/build_content.py)"))
         return
     if not configure_and_build(r, a.preset, a.jobs, ["grim_tests_bots"]):
         return
     tests = build_dir(a.preset) / "bin" / ("grim_tests_bots" + EXE)
-    r.run(Step(f"map rules: {SHIPPED_MAP}", [str(tests), f"-tc=map rules: {SHIPPED_MAP}*", "--no-intro"],
+    r.run(Step(f"map rules: {MVP_MAP}", [str(tests), "-tc=map rules*", "--no-intro"],
                env={"GRIM_MAP_RULES_BASE": str(base), "GRIM_MAP_RULES_REQUIRED": "1"}))
 
 

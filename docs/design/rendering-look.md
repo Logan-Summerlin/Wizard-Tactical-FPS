@@ -161,14 +161,20 @@ reviewer checks it, and the usual ways it goes wrong. Debug cvars marked
 
 ### 2.12 Team-coloured armour
 
-* **Made by:** the change-colour mask (multipurpose blue channel) tinted ember
-  orange (Covenant) or azure blue (Wardens), with a colourblind override.
+* **Made by:** the change-colour mask (multipurpose blue channel) tinted
+  crimson (Covenant, 0.60 0.08 0.10) or sky blue (Wardens, 0.55 0.78 0.98)
+  (decision D-40; one definition: `game/client/cl_team_colors.h`), with a
+  colourblind override. The teams also differ in brightness: the Covenant is
+  painted dark, the Wardens light. Every character gets a light floor (45%)
+  and a rim light in its team's outline colour
+  ([render-models-fx.md](render-models-fx.md) §4), so a dark character in a
+  dim corner and a light one against a bright wall both read.
 * **Judge:** at 720p Low and 2,000 u, a reviewer names the team of a running
   character in under 250 ms in every lighting condition of the map.
 * **Fails when:** team colour competes with school colours on effects. Team
   colour lives only on character masks; spell effects use school colours.
-  Covenant ember and Fire orange-red must stay distinguishable: the ember is
-  darker and less saturated.
+  Covenant crimson and Fire orange-red must stay distinguishable: the crimson
+  is darker and redder.
 
 ### 2.13 Warping water and painted skies
 

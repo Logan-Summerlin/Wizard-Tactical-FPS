@@ -8,7 +8,9 @@
 
 📄 **Read the full project plan: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)**
 
-🎯 **Proposed next milestone, an offline 5v5 MVP against bots with a downloadable playtest build: [docs/MVP_PLAN.md](docs/MVP_PLAN.md)**
+🎯 **The offline 5v5 MVP against bots, with a downloadable playtest build: [docs/MVP_PLAN.md](docs/MVP_PLAN.md)**
+
+🧙 **Current work, the pre-alpha "Spellcraft" (spells with their own mechanics, five maps, ten remodelled characters, measured on 2 GB): [docs/PREALPHA_PLAN.md](docs/PREALPHA_PLAN.md)**
 
 ## Status
 
@@ -18,6 +20,20 @@ dedicated server and a playable sandbox client (`apps/spellstrike`: listen
 server with prediction, HUD, Fireball and Stormcaller, bots, demos and
 `timedemo`). Gate measurements on the hardware lab are still to come. The
 newest report is in [docs/status/](docs/status/).
+
+On top of that the game exists: the offline MVP (Sunder 5v5 against bots:
+plant and Seal, economy and buy menu, archetypes, menus) and private online
+play. The pre-alpha ([PREALPHA_PLAN.md](docs/PREALPHA_PLAN.md),
+[ADR-0022](docs/adr/ADR-0022-prealpha-spellcraft.md)) replaces the MVP's
+arsenal with spells that have their own mechanics (a held flame stream and
+lightning arc, chains, ricocheting bolts, ball lightning, ice and stone
+walls, a wind leap, healing and slowing ground, a snare glyph) while keeping
+the MVP's stop-to-cast aiming; adds five maps that are checked by rule
+(Ashford Keep, Mirewood Abbey, the Spire of Vel'Thar, Emberforge, Frostmere
+Harbor); and gives the ten characters new models, a 30-clip animation set,
+held foci, placeholder voices with captions and two team schemes, light
+Wardens and dark Covenant. A memory check measures every shipped map
+against the 640 MB ceiling of the 2 GB target.
 
 From here the roadmap builds the game on the engine: engine and tool work is
 added only when a game feature of the current phase needs it, in a form any

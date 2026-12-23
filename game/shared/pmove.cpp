@@ -681,7 +681,7 @@ void read_input(Tick& t, const PmoveInput& input) {
     t.fmove = axis_input(cmd.forward);
     t.smove = axis_input(cmd.side);
     t.umove = axis_input(cmd.up);
-    t.jump_held = usercmd_button(cmd, kButtonJump);
+    t.jump_held = usercmd_button(cmd, kButtonJump) && !input.no_jump;
     t.jump_new = t.jump_held && !has_flag(t.s, kPmJumpHeld);
     t.duck_held = usercmd_button(cmd, kButtonDuck);
     t.walk_held = usercmd_button(cmd, kButtonWalk);

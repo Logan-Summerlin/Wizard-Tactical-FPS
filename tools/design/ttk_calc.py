@@ -87,7 +87,7 @@ class Attack:
 
     @property
     def label(self) -> str:
-        default = {"primary", "burst", "blast", "beam", "direct", "slash", "bash", "swing"}
+        default = {"primary", "burst", "blast", "beam", "stream", "direct", "slash", "bash", "swing"}
         if self.attack in default and self.item_id not in ("dagger", "arming_sword", "fireball_staff"):
             return self.name
         return f"{self.name} ({self.attack.replace('_', ' ')})"
@@ -103,6 +103,8 @@ def load_arsenal(path: Path) -> list[Attack]:
         lines = [ln for ln in fh if not ln.startswith("#")]
     out = []
     for r in csv.DictReader(io.StringIO("".join(lines))):
+        if r["delivery"] in ("barrier", "leap"):
+            continue  # no damage: walls and leaps (arsenal-v2 2.10, 2.11) are not in the kill tables
         out.append(Attack(
             item_id=r["item_id"], attack=r["attack"], name=r["name"], category=r["category"],
             side=r["side"], cost=int(r["cost"]), kill_reward=int(r["kill_reward"]), pages=int(r["pages"]),
@@ -162,6 +164,8 @@ def group_mult(a: Attack, group: str) -> float:
 def falloff(a: Attack, distance: float) -> float:
     if not a.falloff_base or not a.falloff_dist or distance <= 0:
         return 1.0
+    if a.delivery == "stream":       # linear to falloff_base at the range (arsenal-v2 2.2)
+        return f32(1.0 - (1.0 - a.falloff_base) * min(distance / a.falloff_dist, 1.0))
     return f32(a.falloff_base ** (distance / a.falloff_dist))
 
 
@@ -210,8 +214,10 @@ def fmt_kill(a: Attack, n: int | None) -> str:
     if a.count > 1:
         bursts = math.ceil(n / a.count)
         return f"{n} darts / {bursts} burst{'s' if bursts > 1 else ''} ({t:.2f} s)"
-    if a.delivery == "beam":
+    if a.delivery in ("beam", "stream"):
         return f"{n} ticks ({t:.2f} s)"
+    if a.delivery == "aura":
+        return f"{n} pulses ({t:.2f} s)"
     if n == 1:
         return "1"
     return f"{n} ({t:.3f} s)"
@@ -563,7 +569,7 @@ def render(arsenal: list[Attack], csv_path: Path) -> str:
       "Rows marked † have no hit groups.")
     w("* **Time to kill (TTK)** = time from the first hit to the killing hit with perfect accuracy, every hit in "
       "the same group, no travel time, no recharge and no damage-over-time. Bursts use the dart spacing in the CSV; "
-      "cones assume every pellet hits (the pellets needed are shown for one-blast kills); beams tick every 0.05 s.")
+      "cones assume every pellet hits (the pellets needed are shown for one-blast kills); channels (beams, streams) tick every 0.0625 s; auras pulse every 0.25 s.")
     w("* **Range falloff** is `damage × base^(distance / range)`, from the Stormcaller's `falloff 0.98 per 500` "
       "in the [§10.2](../PROJECT_PLAN.md#102-definition-format-gdf) GDF example; other items' falloffs are assumptions "
       "shared with `content/defs/items.gdf`. Every table except section 6 is at distance 0.")

@@ -25,6 +25,7 @@ from .. import models as M
 from .. import modeltex as T
 from .. import noise as N
 from .. import quat as Q
+from ..mesh import Ring
 from . import kit as K
 
 NAME = "v_void_lance"
@@ -65,6 +66,9 @@ PALETTE = {
     "metal": (70, 62, 88),
     "crystal": [(0.0, (34, 6, 80)), (0.45, (110, 40, 220)), (0.75, (190, 140, 255)), (1.0, (250, 244, 255))],
     "crystal_edge": (236, 220, 255),
+    # The gloves (glove.py). Black-violet leather, void purple.
+    "sleeve": (42, 36, 54), "glove": (74, 62, 92), "glove_dark": (42, 34, 54), "glove_trim": (116, 50, 196),
+    "glove_metal": (136, 120, 168), "glove_gem": (188, 104, 255), "stitch": (168, 138, 214),
 }
 
 
@@ -75,7 +79,7 @@ PALETTE = {
 def _rings(rig, prof, joint):
     """Rings along the grip axis: prof = [(along, side radius, up radius), ...]."""
     a0, a1 = prof[0][0], prof[-1][0]
-    return [K.Ring(tuple(rig.G + rig.d * a), rs, rf, (a - a0) / (a1 - a0), joint) for a, rs, rf in prof]
+    return [Ring(tuple(rig.G + rig.d * a), rs, rf, (a - a0) / (a1 - a0), joint) for a, rs, rf in prof]
 
 
 def _haft(mb, rig, s):
@@ -104,7 +108,7 @@ def _tine(mb, rig, s, sign):
     a0 = SOCKET_AT + 1.0
     prof = [(a0, 0.36, 0.74, 1.0), (a0 + 3.0, 0.34, 0.7, 1.08), (a0 + 9.0, 0.28, 0.54, 1.0),
             (TIP_AT - 2.6, 0.2, 0.36, 0.84), (TIP_AT, 0.03, 0.05, 0.6)]
-    rings = [K.Ring(tuple(rig.G + rig.d * a + rig.side * sign * off), rs, rf, (a - a0) / (TIP_AT - a0), s)
+    rings = [Ring(tuple(rig.G + rig.d * a + rig.side * sign * off), rs, rf, (a - a0) / (TIP_AT - a0), s)
              for a, rs, rf, off in prof]
     mb.tube(rings, 6, rig.d, rig.up, "blade", cap_start="cap_metal", smooth_angle=35,
             u_range=(0.0, 1.0) if sign > 0 else (1.0, 0.0))
@@ -117,7 +121,7 @@ def _stabilisers(mb, rig, s):
         centre = rig.G + rig.d * LENS_AT + radial * 1.75
         M._through(mb, [rig.G + rig.d * (LENS_AT - 1.6) + radial * 0.95, centre - radial * 0.45], 0.1, rig.d,
                    "metal", s, sides=4, caps=False)
-        disc = [K.Ring(tuple(centre + rig.d * a), 0.58, 0.58, v, s) for a, v in ((-0.1, 0.0), (0.1, 1.0))]
+        disc = [Ring(tuple(centre + rig.d * a), 0.58, 0.58, v, s) for a, v in ((-0.1, 0.0), (0.1, 1.0))]
         mb.tube(disc, 8, rig.d, radial, "metal", cap_start="lens", cap_end="lens", smooth_angle=40)
 
 

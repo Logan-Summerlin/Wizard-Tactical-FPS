@@ -246,15 +246,24 @@ void ScenarioList::add_air_strafing() {
              return r.on_ground() ? cmd(0.0f) : autostrafe_cmd(r.s, 0.0f);
          },
          nullptr});
-    add({"bhop10_dagger_cap115",
-         "Bhop strip: 10 perfect hops, cap 1.15 with the D-12 landing penalty (avg ~272)",
+    {
+        // The MVP cap (D-6 before arsenal v2), kept to show what a cap value does.
+        game::MoveVars v;
+        v.bhop_cap = 1.15f;
+        add({"bhop10_dagger_cap115", "Bhop strip: 10 perfect hops, cap 1.15 with the D-12 landing penalty (avg ~272)",
+             labw, 250, v, 64 + 10 * 43 + 2, [strip_y](Runner& r) { r.spawn_on_floor(64.0f, strip_y, 0.0f); },
+             [](Runner& r, int n) { return bhop_next(r, n, 64); }, nullptr});
+    }
+    // The default cap, 1.20 (arsenal-v2 5, D-6 revised): never above 1.20 x 250 u/s.
+    add({"bhop10_dagger_cap120",
+         "Bhop strip: 10 perfect hops, the default cap 1.20 with the D-12 landing penalty",
          labw,
          250,
          {},
          64 + 10 * 43 + 2,
          [strip_y](Runner& r) { r.spawn_on_floor(64.0f, strip_y, 0.0f); },
          [](Runner& r, int n) { return bhop_next(r, n, 64); },
-         nullptr});
+         [](const Runner& r) { CHECK(r.speed2d() <= 1.20f * 250.0f + 0.01f); }});
     {
         game::MoveVars v;
         v.bhop_cap = 0.0f;
@@ -266,7 +275,7 @@ void ScenarioList::add_air_strafing() {
     {
         game::MoveVars v;
         v.landing_penalty = 0;
-        add({"bhop10_dagger_nopenalty", "Bhop strip: 10 perfect hops, cap 1.15, no landing penalty (avg ~316)", labw,
+        add({"bhop10_dagger_nopenalty", "Bhop strip: 10 perfect hops, cap 1.20, no landing penalty (avg ~316)", labw,
              250, v, 64 + 10 * 43 + 2, [strip_y](Runner& r) { r.spawn_on_floor(64.0f, strip_y, 0.0f); },
              [](Runner& r, int n) { return bhop_next(r, n, 64); }, nullptr});
     }

@@ -44,11 +44,11 @@ mode sunder {
     // The buy menu (MVP_PLAN 4.1-4.2): categories in key order (1 primary, 2
     // wands, 3 utility, 4 equipment), items in menu order. Side-exclusive items
     // are offered to their side only; utilities become buyable with the thrown
-    // delivery (MVP M6).
+    // delivery (MVP M6); the arsenal v2 utilities (arsenal-v2.md 3.3) follow.
     buy_menu {
-        primary     [ frostshard_staff hellfire_censer gale_staff hunters_longbow fireball_staff stormcaller_staff arcane_lancet void_lance ]
-        secondary   [ hex_wand warden_wand thunder_rod ]
-        utility     [ fog_scroll sunburst_rune dragonfire_flask thunder_rune ]
+        primary     [ frostshard_staff hellfire_censer gale_staff hunters_longbow fireball_staff chain_lightning_tome stormcaller_staff arcane_lancet void_lance ]
+        secondary   [ hex_wand warden_wand prism_wand thunder_rod ]
+        utility     [ fog_scroll sunburst_rune dragonfire_flask thunder_rune rime_rune grave_bell sanctuary_rune snare_glyph stone_bulwark ]
         equipment   [ ward ward_hood sealing_sigil ]
     }
 }
@@ -134,7 +134,7 @@ spellbook_pages default {
     gale_staff              2
     thunder_rod             1
     hand_crossbow           1
-    arcane_darts            1
+    prism_wand              1
     fog_scroll              1
     sunburst_rune           1
     dragonfire_flask        1
@@ -142,6 +142,9 @@ spellbook_pages default {
     rime_rune               1
     scrying_eye             1
     grave_bell              2
+    sanctuary_rune          1
+    snare_glyph             1
+    stone_bulwark           1
     ward                    1
     ward_hood               2
     sealing_sigil           1

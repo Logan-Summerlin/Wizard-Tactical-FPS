@@ -204,7 +204,7 @@ def buy_pistol(p: Player, side: str) -> None:
     menus = {
         0: ["sealing_sigil", "sunburst_rune"] if side == "wardens" else ["ward"],
         1: ["ward"],
-        2: ["arcane_darts", "fog_scroll", "sunburst_rune"],
+        2: ["prism_wand", "fog_scroll", "sunburst_rune"],
         3: ["thunder_rod"],
         4: ["fog_scroll", "thunder_rune", "sunburst_rune"],
     }
@@ -215,7 +215,7 @@ def buy_pistol(p: Player, side: str) -> None:
             p.ward = 100.0
         elif it == "sealing_sigil":
             p.sigil = True
-        elif it in ("arcane_darts", "thunder_rod", "hand_crossbow"):
+        elif it in ("prism_wand", "thunder_rod", "hand_crossbow"):
             p.wand = it
         else:
             p.utility.append(it)
@@ -227,7 +227,7 @@ def buy_force(p: Player, side: str) -> None:
         if spend(p, cost(choice)):
             p.primary = choice
         elif p.wand is None:
-            for w in ("thunder_rod", "hand_crossbow", "arcane_darts"):
+            for w in ("thunder_rod", "hand_crossbow", "prism_wand"):
                 if spend(p, cost(w)):
                     p.wand = w
                     break

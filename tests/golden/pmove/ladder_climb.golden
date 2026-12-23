@@ -3,7 +3,7 @@
 # Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
 name ladder_climb
 description Climb the func_ladder at 200 u/s and step onto the 320 tower
-movevars 0x9f1e3856495e01b1
+movevars 0x8f09d3e9e7f87265
 item_speed 250
 ticks 160
 final_origin 640.000000 1422.062256 356.031250 | 0x1.4p+9 0x1.6383fcp+10 0x1.6408p+8

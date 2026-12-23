@@ -18,7 +18,8 @@
 //   stop_chance  share of casts made after stopping (counter-strafing)
 //   tap_interval seconds between presses of the trigger, at least; half of it at most is how late
 //                the press after a slower item can cast again comes
-//   utility      utilities the level throws (MVP M6)
+//   utility      utilities the level throws or raises (MVP M6; arsenal v2: the Rime and Sanctuary
+//                Runes, the Snare Glyph, the Stone Bulwark)
 skill easy {
     reaction     0.55
     aim_error    9
@@ -42,7 +43,7 @@ skill normal {
     head_chance  0.2
     stop_chance  0.5
     tap_interval 0.30
-    utility      [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell ]
+    utility      [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell rime_rune sanctuary_rune snare_glyph stone_bulwark ]
 }
 
 skill hard {
@@ -55,29 +56,30 @@ skill hard {
     head_chance  0.45
     stop_chance  1
     tap_interval 0.22
-    utility      [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell ]
+    utility      [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell rime_rune sanctuary_rune snare_glyph stone_bulwark ]
 }
 
 // Names given to bots that join without one (bot_fill, mp_bots).
 names [ Ash Briar Cinder Dusk Ember Flint Gale Hollow Iris Jinx Kestrel Lark Moss Nettle Onyx Pike ]
 
 // What a bot buys, per side, in order of preference within each list.
-//   primary   a full buy: the first one the bot can afford
-//   force     a forced buy (the team is short of gold but must fight)
+//   primary   a full buy: the first one the bot can afford, reading the list from a place that
+//             depends on the bot's slot and the round (a team buys a mix of foci)
+//   force     a forced buy (the team is short of gold but must fight), read the same way
 //   armour    after the primary
 //   utility   with what is left (MVP M6)
 //   sigil     Wardens with gold to spare
 buy covenant {
-    primary [ stormcaller_staff fireball_staff hunters_longbow frostshard_staff hellfire_censer ]
-    force   [ frostshard_staff hellfire_censer thunder_rod ]
+    primary [ stormcaller_staff fireball_staff hellfire_censer chain_lightning_tome frostshard_staff hunters_longbow void_lance ]
+    force   [ frostshard_staff hellfire_censer prism_wand thunder_rod ]
     armour  [ ward_hood ward ]
-    utility [ fog_scroll sunburst_rune thunder_rune dragonfire_flask grave_bell ]
+    utility [ fog_scroll sunburst_rune thunder_rune dragonfire_flask grave_bell rime_rune snare_glyph stone_bulwark sanctuary_rune ]
 }
 
 buy wardens {
-    primary [ arcane_lancet fireball_staff hunters_longbow frostshard_staff gale_staff ]
-    force   [ frostshard_staff gale_staff thunder_rod ]
+    primary [ arcane_lancet frostshard_staff gale_staff chain_lightning_tome fireball_staff hunters_longbow void_lance ]
+    force   [ frostshard_staff gale_staff prism_wand thunder_rod ]
     armour  [ ward_hood ward ]
-    utility [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell ]
+    utility [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell rime_rune snare_glyph sanctuary_rune ]
     sigil   [ sealing_sigil ]
 }

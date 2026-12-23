@@ -3,7 +3,7 @@
 # Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
 name release_stop_dagger
 description Run 64 ticks then release: accurate (<= 85 u/s) on tick 14, stopped on tick 27
-movevars 0x9f1e3856495e01b1
+movevars 0x8f09d3e9e7f87265
 item_speed 250
 ticks 104
 final_origin -131.841034 0.000000 36.031250 | -0x1.07ae9cp+7 0x0p+0 0x1.204p+5

@@ -13,7 +13,7 @@ import math
 import numpy as np
 
 from .. import quat as Q
-from . import kit
+from . import glove, kit
 from . import paint as P
 from .rig import Dangle
 
@@ -26,7 +26,7 @@ BUILD = kit.Build(bust=0.95, waist=0.97, hips=1.0, head=1.04)
 
 HAIR, HAIR_DARK, HAIR_LIGHT = (232, 120, 150), (176, 70, 116), (255, 196, 206)
 SKIN, SKIN_SHADE = (255, 228, 208), (238, 186, 170)
-DRESS, DRESS_DARK = (62, 52, 84), (42, 34, 62)
+DRESS, DRESS_DARK = P.COVENANT.cloth, P.COVENANT.cloth_shade      # her side's scheme (paint.py)
 GOLD = (236, 190, 96)
 
 # Flat colours for the small parts. team=True takes the team colour in the game.
@@ -34,8 +34,10 @@ SWATCHES = {
     "gold": P.Swatch(GOLD, spec=0.5),
     "ribbon": P.Swatch((0, 0, 0), team=True),
     "gem": P.Swatch((255, 210, 120), illum=1.0),
-    "boot": (52, 40, 60),
+    "boot": P.COVENANT.second,
 }
+# Her gloves (glove.py): black leather with a gold rim and buckle.
+GLOVES = glove.Look(DRESS, DRESS_DARK, (84, 76, 90), trim=GOLD, buckle=GOLD, seam=(84, 76, 90))
 
 # Her own joints: (name, parent, bind position, how it swings).
 JOINTS = [
@@ -115,12 +117,12 @@ def paint(canvas: P.Canvas, rng) -> None:
                                 mouth="fang", blush=0.7))
     P.paint_hair(canvas, HAIR, HAIR_DARK, HAIR_LIGHT, rng=rng)
     P.paint_bands(canvas, "arm", [(0.5, 1.0, DRESS)])                 # long gloves
-    P.paint_bands(canvas, "hand", [(0.0, 1.0, DRESS)])
+    glove.paint(canvas, GLOVES)
     P.paint_bands(canvas, "leg", [(0.44, 1.0, SWATCHES["boot"])])     # thigh boots
     P.paint_bands(canvas, "foot", [(0.0, 1.0, SWATCHES["boot"])])
 
     u, v = canvas.uv("torso")                                         # the body under the dress: skin
-    canvas.put("torso", P.flat(u, SKIN))
+    canvas.put("torso", P.flat(u, SKIN), body=True)                  # skin: not part of the value rule
     u, v = canvas.uv("extra_a")                                       # bodice: dark, a gold seam down the front
     bodice = P.mix(P.flat(u, DRESS), DRESS_DARK, P.band(np.abs(u - 0.5), 0.3, 0.5))
     bodice = P.mix(bodice, GOLD, P.band(np.abs(u - 0.5), 0.0, 0.012) + P.band(v, 0.0, 0.03))

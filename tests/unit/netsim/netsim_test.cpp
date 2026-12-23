@@ -648,3 +648,90 @@ TEST_CASE("netsim: only a server that never answered gets the no-answer text") {
     CHECK(client.disconnect_reason() == grim::kNetDisconnectTimeout);
     CHECK(std::string(client.disconnect_text()).find("no answer") == std::string::npos);
 }
+
+// Regression (2026-12-21, found by the client engineer): the Sunder RoundLive and RoundEnd Mode
+// events have no entity and no position, and event_relevant() dropped them for every client, so
+// ui/round_start and the round win and lose sounds never played. An event of no entity and no place
+// is for everyone; one of an entity the client does not see, placed nowhere, still for nobody.
+TEST_CASE("netsim: events without an entity or a place reach every client") {
+    SimOptions o;
+    o.lag_ms = 0.0f;
+    o.loss_pct = 0.0f;
+    o.clients = 2;
+    Sim sim(o);
+    sim.run(2.0);
+    for (const auto& b : sim.bots) REQUIRE(b->client().state() == NetClientState::Active);
+    if (GameEvent* ev = sim.world->push_event(GameEventType::Mode, kNullEntity)) {
+        ev->flags = static_cast<u8>(ModeEventKind::RoundLive);
+        ev->iparam = 4242;
+    }
+    // Let the event go out with the next snapshot and come due on the clients.
+    u32 seen[2] = {};
+    for (u32 step = 0; step < 64 * 2; ++step) {
+        sim.clock.advance(1.0 / 128.0);
+        if (step % 2 == 0) {
+            sim.server->before_tick(*sim.world);
+            if (step > 0) sim.world->run_tick();
+            sim.server->after_tick(*sim.world);
+        }
+        for (u32 i = 0; i < 2; ++i) {
+            sim.bots[i]->update(sim.clock.now());
+            for (const GameEvent& e : sim.bots[i]->client().events()) {
+                if (e.type == GameEventType::Mode && e.iparam == 4242) ++seen[i];
+            }
+        }
+    }
+    CHECK(seen[0] == 1);
+    CHECK(seen[1] == 1);
+}
+
+// Regression (2026-12-23, playtest): a dead player watches a living teammate, but the server chose
+// the entities of the snapshot from where the corpse lies, so enemies near the teammate vanished.
+TEST_CASE("netsim: a dead player receives what a living teammate can see") {
+    SimOptions o;
+    o.lag_ms = 0.0f;
+    o.loss_pct = 0.0f;
+    o.clients = 3;
+    o.behavior = HeadlessBehavior::Idle;
+    o.build_map = build_two_room_map;
+    o.respawn_time = -1.0f;
+    Sim sim(o);
+    sim.run(1.0);
+    for (const auto& b : sim.bots) REQUIRE(b->client().state() == NetClientState::Active);
+    GameWorld& w = *sim.world;
+    // One player alone in the west room; a teammate and an enemy together in the east room.
+    u32 viewer = kMaxPlayers;
+    for (u32 slot = 0; slot < 3; ++slot) {
+        if (w.player(slot)->pm.origin.x < 0.0f) viewer = slot;
+    }
+    REQUIRE(viewer < 3);
+    const u32 mate = (viewer + 1) % 3;
+    const u32 enemy = (viewer + 2) % 3;
+    w.set_player_team(viewer, kTeamCovenant);
+    w.set_player_team(mate, kTeamCovenant);
+    w.set_player_team(enemy, kTeamWardens);
+    const NetClient* client = nullptr;
+    for (const auto& b : sim.bots) {
+        if (b->client().own_entity() == GameWorld::player_entity_index(viewer)) client = &b->client();
+    }
+    REQUIRE(client != nullptr);
+    const auto sees = [&](u32 slot) {
+        for (u32 i = 0; i < client->entity_count(); ++i) {
+            if (client->entity(i).number == GameWorld::player_entity_index(slot)) return true;
+        }
+        return false;
+    };
+    sim.run(1.0);
+    CHECK(sees(mate));  // teammates are always sent (radar)
+    CHECK_FALSE(sees(enemy));
+
+    w.kill(w.player_handle(viewer), DamageInfo{});
+    sim.run(1.0);
+    REQUIRE_FALSE(w.player(viewer)->alive);
+    CHECK(sees(enemy));
+
+    // Nobody left to spectate: only what the corpse's place shows.
+    w.kill(w.player_handle(mate), DamageInfo{});
+    sim.run(1.0);
+    CHECK_FALSE(sees(enemy));
+}

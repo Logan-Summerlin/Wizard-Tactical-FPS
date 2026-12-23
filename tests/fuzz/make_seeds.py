@@ -23,7 +23,8 @@ Only files named seed_* are written or replaced; the minimised corpus files
 that fuzzing adds (named by content hash) are left alone. Output is
 deterministic for a given tool build (no timestamps, fixed ordering). Targets
 whose tool is missing from --build are skipped with a message (exit status 1
-if anything was skipped, 2 on usage errors).
+if anything was skipped, 2 on usage errors). A seed_* file a complete run no
+longer writes is deleted; a run that skipped something deletes none.
 
 Python >= 3.10, stdlib only.
 """
@@ -62,6 +63,7 @@ class Seeds:
         self.verbose = verbose
         self.skipped: list[str] = []
         self.written = 0
+        self.files: set[Path] = set()
         self.tmp = Path(tempfile.mkdtemp(prefix="grim_seeds_"))
 
     # -- helpers ---------------------------------------------------------------
@@ -71,15 +73,17 @@ class Seeds:
         d = self.out / target
         d.mkdir(parents=True, exist_ok=True)
         (d / f"seed_{name}").write_bytes(data)
+        self.files.add(d / f"seed_{name}")
         self.written += 1
         if self.verbose:
             print(f"  {target}/seed_{name} ({len(data)} bytes)")
 
-    def clear(self, target: str) -> None:
-        d = self.out / target
-        if d.is_dir():
-            for f in d.glob("seed_*"):
-                f.unlink()
+    def remove_stale(self, targets: set[str]) -> int:
+        """Deletes the seeds of `targets` this run did not write; the number deleted."""
+        stale = [f for t in sorted(targets) for f in sorted((self.out / t).glob("seed_*")) if f not in self.files]
+        for f in stale:
+            f.unlink()
+        return len(stale)
 
     def tool(self, name: str) -> Path | None:
         if self.build is None:
@@ -205,6 +209,35 @@ item flask {
 }
 item bell { slot utility primary_cast { delivery thrown fuse rest summon { minion skeleton count 99 lifetime -1 advance nan } } }
 minion skeleton { health 60 move_speed 230 damage 20 windup 0.4 rise_time 1.0 cap_per_team 4 }
+""",
+    "arsenal_v2": """item censer { slot primary
+    resource { type per_charge charges 80 reserve 160 recharge_time 0.05 recharge_start 1.0 }
+    primary_cast { delivery stream channel true interval 0.0625 range 420 cone_angle 9 damage 6 falloff 0.6
+        on_hit [ status burn 2.0 ] breaks [ wood ] channel_fx censer_stream }
+    alt_cast { delivery projectile speed 900 gravity 0.8 charges_used 24
+        field { radius 110 duration 4.5 dps 28 tag fire } on_touch [ status burn 2.0 ] }
+}
+item tome { slot primary primary_cast { delivery beam channel true tick_rate 16 range 900 damage 5.5
+    chain { count 1 radius 220 damage_mult 0.5 } } }
+item staff { slot primary
+    primary_cast { delivery hitscan chain { count 99 radius -1 damage_mult nan jumps 2 } channel maybe }
+    alt_cast { delivery projectile speed 650 pass_through true aura { radius 150 damage 8 interval 0 }
+        bounces 40 bounce_mult 1.5 tick_rate 0 } }
+item wand { slot secondary primary_cast { delivery melee aura { radius 1 damage 1 } pass_through yes bounces 2 channel true } }
+""",
+    "arsenal_v2_b": """item frost { slot primary
+    resource { type charges charges 10 reserve 40 recharge_time 2.6 }
+    alt_cast { delivery barrier charges_used 5 barrier { width 192 height 112 thickness 16 health 250 duration 6
+        rise_time 0.5 range 600 weak_to fire 2.0 walkable false model "models/props/ice_wall" } } }
+item gale { slot primary alt_cast { delivery leap self_impulse 500 charges_used 2 } }
+item rune { slot utility primary_cast { delivery thrown fuse rest
+    field { radius 150 duration 8 heal 10 slow true no_jump true tag holy } } }
+item glyph { slot utility primary_cast { delivery thrown stick true fuse proximity arm_time 1.5 trigger_radius 96
+    lifetime 75 explosion { radius 150 damage 35 } on_blast [ status rime 2.5 status grounded 2.5 ]
+    projectile_fx { effect glyph_thrown rest glyph_armed } } }
+item bad { slot utility primary_cast { delivery barrier barrier { width -1 height nan weak_to water x walkable 7 depth 3 }
+    self_impulse -5 on_blast [ status rime ] arm_time nan trigger_radius 0 } alt_cast { delivery leap fuse proximity
+    on_blast [ status a 1 status b 2 status c 3 status d 4 status e 5 ] field { heal -3 slow 0.5 no_jump maybe } } }
 """,
     "bad_draw": """item x { slot primary primary_cast { delivery projectile draw_time 0.2 min_draw 0.9 }
     alt_cast { action zoom zoom_levels [ ] } }
@@ -857,8 +890,6 @@ def main(argv: list[str]) -> int:
     build = Path(args.build).resolve() if args.build else None
     s = Seeds(Path(args.out).resolve(), build, Path(args.ericw).resolve(), args.verbose)
     try:
-        for t in sorted(targets):
-            s.clear(t)
         simple = {"gdf": gen_gdf, "cmd": gen_cmd, "console": gen_console, "cmdline": gen_cmdline, "cvar": gen_cvar,
                   "bitstream": gen_bitstream, "string_util": gen_string_util, "project": gen_project, "entity_schema": gen_entity_schema, "sound": gen_sound,
                   "image": gen_image, "net": gen_net, "modelc_gqc": gen_modelc_gqc, "gpk": gen_gpk,
@@ -885,8 +916,12 @@ def main(argv: list[str]) -> int:
         return 2
     finally:
         shutil.rmtree(s.tmp, ignore_errors=True)
+    # A seed this run did not write is stale only when the run was complete: after a skip (a tool missing
+    # from --build) it may be one the skipped step would have written again.
+    removed = 0 if s.skipped else s.remove_stale(targets)
     print(f"make_seeds: wrote {s.written} seed file(s) under {s.out}" +
-          (f"; skipped {len(s.skipped)}" if s.skipped else ""))
+          (f", removed {removed} stale" if removed else "") +
+          (f"; skipped {len(s.skipped)}, no stale seed removed" if s.skipped else ""))
     return 1 if s.skipped else 0
 
 

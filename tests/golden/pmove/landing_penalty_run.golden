@@ -3,7 +3,7 @@
 # Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
 name landing_penalty_run
 description Run, jump, land and keep running: speed dips to 0.8x and recovers over 0.5 s
-movevars 0x9f1e3856495e01b1
+movevars 0x8f09d3e9e7f87265
 item_speed 250
 ticks 160
 final_origin 576.921143 0.000000 36.031250 | 0x1.2075e8p+9 0x0p+0 0x1.204p+5

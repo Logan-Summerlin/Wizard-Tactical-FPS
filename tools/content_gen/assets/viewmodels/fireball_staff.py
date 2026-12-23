@@ -80,6 +80,9 @@ PALETTE = {
     "metal": (60, 56, 54),
     "crystal": [(0.0, (255, 250, 200)), (0.3, (255, 210, 90)), (0.65, (255, 140, 50)), (1.0, (200, 50, 20))],
     "crystal_edge": (255, 236, 170),
+    # The gloves (glove.py). Dark leather, ember trim.
+    "sleeve": (66, 46, 42), "glove": (98, 64, 46), "glove_dark": (54, 36, 30), "glove_trim": (158, 50, 26),
+    "glove_metal": (178, 124, 62), "glove_gem": (255, 150, 50), "stitch": (208, 150, 92),
 }
 
 
@@ -227,7 +230,7 @@ def _world(rig, p):
 
 
 def _left_frame():
-    """The left hand's bind frame: forearm axis, palm normal and thumb side (kit._left_arm)."""
+    """The left hand's bind frame: forearm axis, palm normal and thumb side (glove.open_frame)."""
     elbow, wrist = (np.array(j[2], np.float64) for j in K.LEFT_JOINTS)
     af = (wrist - elbow) / np.linalg.norm(wrist - elbow)
     normal, across = M._perp_basis(af, np.array([-1.0, -0.2, 0.0]))

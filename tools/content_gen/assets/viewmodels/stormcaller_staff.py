@@ -40,16 +40,15 @@ INSPECT_SECONDS = 4.0
 
 RECTS = {"copper": (0, 144, 32, 32)}
 PALETTE = {
-    "sleeve": (50, 46, 48),
-    "cuff": (34, 30, 32),
-    "trim": (112, 52, 38),
-    "glove": (46, 38, 34),
     "wrap": (58, 44, 36),
     "wood": [(0.0, (12, 10, 10)), (0.4, (26, 21, 19)), (0.75, (42, 33, 28)), (1.0, (66, 46, 34))],
     "wood_cap": (24, 19, 17),
     "metal": (74, 74, 80),
     "crystal": [(0.0, (40, 58, 170)), (0.5, (116, 144, 255)), (0.8, (192, 210, 255)), (1.0, (246, 250, 255))],
     "crystal_edge": (236, 244, 255),
+    # The gloves (glove.py). Storm-grey leather, blue trim, brass.
+    "sleeve": (50, 46, 54), "glove": (82, 78, 88), "glove_dark": (46, 44, 54), "glove_trim": (44, 72, 164),
+    "glove_metal": (204, 160, 66), "glove_gem": (130, 178, 255), "stitch": (214, 180, 100),
 }
 
 # Distances along the grip axis from the grip point G, inches.

@@ -5,6 +5,12 @@
 // may share an archetype; mp_archetypes 0 disables archetypes entirely
 // (everyone carries the Dagger; no passives or signatures).
 //
+// Read by game/shared/archetypes.cpp (docs/design/archetypes.md 9). The MVP
+// plays the Wizard and the Warlock: an archetype is playable when the
+// delivery of its signature is executable (barrier, projectile); the others
+// are parsed and kept for later phases. Changes to the playable blocks must
+// be copied into the built-in table (kBuiltin; unit_game checks it).
+//
 // archetype <name> {
 //     display_name, school, signature (a "signature" block below), melee
 //     passive { ... }   one statement per line, keys are the modifiers
@@ -112,7 +118,11 @@ signature arcane_barrier {
     rise_time       0.75
     health          600
     duration        10
+    dissolve_time   0.5
     blocks          [ movement spells vision ]
+    cast_sound      "spells/barrier_rise"
+    end_sound       "spells/barrier_break"
+    model           "models/props/barrier"
 }
 
 signature hex_mark {
@@ -125,10 +135,15 @@ signature hex_mark {
     speed           3000
     gravity         0.0
     radius          4
+    lifetime        1.0
     status          marked
     status_duration 4.0
     damage_taken_mult 1.10
     visible_through_walls true
+    cast_sound      "spells/hex_mark_cast"
+    end_sound       "spells/hex_mark_hit"
+    flight_fx       hex_mark_bolt
+    impact_fx       hex_mark_hit
 }
 
 signature blink {

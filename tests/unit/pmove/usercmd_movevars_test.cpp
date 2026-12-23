@@ -81,7 +81,7 @@ TEST_CASE("movevars: defaults are PROJECT_PLAN 7.3 plus D-11/D-12") {
     CHECK(v.walk_scale == 0.52f);
     CHECK(v.duck_scale == 0.34f);
     CHECK(v.duck_time == 0.25f);
-    CHECK(v.bhop_cap == 1.15f);
+    CHECK(v.bhop_cap == 1.20f);  // arsenal-v2 5 (D-6 revised)
     CHECK(v.landing_penalty == 1u);
     CHECK(v.autobunnyhop == 0u);
     CHECK(v.edgefriction == 2.0f);

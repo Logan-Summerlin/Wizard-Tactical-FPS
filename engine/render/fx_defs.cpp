@@ -141,6 +141,7 @@ bool parse_particle_key(Ctx& c, const GdfNode& k, FxComponentDef& d) {
         else if (v == "sphere") d.shape = FxShape::Sphere;
         else if (v == "box") d.shape = FxShape::Box;
         else if (v == "cone") d.shape = FxShape::Cone;
+        else if (v == "ring") d.shape = FxShape::Ring;
         else warn(c, k.line, "unknown shape", v);
     } else if (key == "radius") {
         d.radius = max(f(0, 0.0f), 0.0f);
@@ -155,6 +156,7 @@ bool parse_particle_key(Ctx& c, const GdfNode& k, FxComponentDef& d) {
         else if (v == "back") d.axis = FxAxis::Back;
         else if (v == "up") d.axis = FxAxis::Up;
         else if (v == "random") d.axis = FxAxis::Random;
+        else if (v == "outward") d.axis = FxAxis::Outward;
         else warn(c, k.line, "unknown axis", v);
     } else if (key == "speed") {
         d.speed_min = max(f(0, 0.0f), 0.0f);

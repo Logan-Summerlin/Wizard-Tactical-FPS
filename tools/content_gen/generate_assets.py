@@ -6,7 +6,8 @@
     python3 tools/content_gen/generate_assets.py --validate-only
     python3 tools/content_gen/generate_assets.py --content /tmp/out   # generate elsewhere
 
-Outputs (relative to content/): textures/**, sprites/**, sounds/**, models/**.
+Outputs (relative to content/): textures/**, sprites/**, sounds/**, models/**
+(`--only item_barriers`: the Ice Wall and Bulwark walls alone).
 Maps are produced separately by tools/content_gen/build_maps.py.
 
 Generation is deterministic: every random stream is seeded from the asset's
@@ -26,11 +27,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from assets import common  # noqa: E402
 
-STEP_NAMES = ["textures", "sky", "modeltex", "sprites", "sounds", "models", "preview"]
+STEP_NAMES = ["textures", "sky", "modeltex", "sprites", "sounds", "models", "item_barriers", "preview"]
 
 
 def _steps():
-    from assets import modeltex, models, sky, sounds, sprites, textures
+    from assets import item_barriers, modeltex, models, sky, sounds, sprites, textures
     return {
         "textures": textures.generate,
         "sky": sky.generate,
@@ -38,6 +39,7 @@ def _steps():
         "sprites": sprites.generate,
         "sounds": sounds.generate,
         "models": models.generate,
+        "item_barriers": item_barriers.generate,
         "preview": lambda: [textures.make_preview_sheet()],
     }
 

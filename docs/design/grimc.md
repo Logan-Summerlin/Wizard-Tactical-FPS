@@ -19,7 +19,7 @@ content/maps/x.map ──grimc bridge──▶ <work>/x/{x.map, grim_bridge.wad}
 ```text
 grimc bridge <map.map> -o <out.gbsp> --textures <content/textures> --ericw <dir>
              [--work <dir>] [--materials <gdf>] [--fast] [--keep] [--lit]
-             [--threads N] [--allow-warnings] [--no-light-grid]
+             [--threads N] [--allow-warnings] [--no-light-grid] [--reuse]
 grimc convert --bsp <x.bsp> --map <x.map> [--lit <x.lit>] --textures <dir> -o <out.gbsp>
              [--materials <gdf>] [--threads N] [--no-light-grid]
 grimc info <file.gbsp>
@@ -46,6 +46,10 @@ Exit status: 0 success, 1 failure, 2 usage error.
   the light grid (0 = all cores).
 * `--allow-warnings` turns unexpected tool warnings into warnings instead of
   a failure.
+* `--reuse` skips the steps whose input did not change since the last compile
+  in the same `--work` directory (§2.1). `tools/ci/map_report.py` and
+  `tools/build_content.py` use it (`--full` and `--force` turn it off); a
+  build in a clean directory, as CI's, compiles everything.
 
 Example (what `tools/build_content.py` should run):
 
@@ -96,6 +100,41 @@ The C++ bridge implements the same behaviour as the Python reference
    deathmatch`).
 6. **Convert** (section 3). `RGBLIGHTING` from BSPX, else `<name>.lit`, else
    grayscale (replicated to RGB, with a warning).
+
+### 2.1 Reusing the last compile (`--reuse`)
+
+`compile_cache.h`. qbsp and vis read the brushes, light reads the brushes and
+the lights; every other entity only ends in the entity text of the `.gbsp`,
+which the conversion takes from the source map. A compile with `--reuse`
+leaves `<work>/<name>/<name>.record`: a hash of what qbsp and vis read, a hash
+of what light read (each with the tools' own files and options) and the
+origins of the point entities.
+
+| What changed | What runs |
+|---|---|
+| nothing, or spawns, hints, sites' settings, items, sounds | the conversion (a few seconds) |
+| lights, what they aim at, the sun and worldspawn's lighting keys | `qbsp -onlyents` (new entity text in the kept `.bsp`), light, the conversion |
+| a brush, a brush entity, a texture's size, an option, an ericw-tools file | everything |
+
+A point entity at a new place inside something solid (or out in the void)
+compiles everything, so that a leak is still found. A failed or interrupted
+compile leaves no record. The `.gbsp` is the one a full compile writes, but
+for the checksum of the `.bsp` in its header (`compile_cache_test.cpp`; with
+several threads two full compiles already differ in the last bit of a few
+luxels, because light adds the bounces in the order its threads finish).
+
+### 2.2 What the errors say
+
+`compile_advice.h` turns the usual failures into the brush, light or entity at
+fault, with its bounds, texture and line in the `.map`:
+
+| Failure | What grimc adds |
+|---|---|
+| A light inside a solid brush (light: "couldn't nudge light in solid") | checked before qbsp: the light, its line, the brush it is in |
+| "Too many light styles on a face" | one line per brush, with the light styles near it and how far they are: a face holds style 0 and three others |
+| "New portal was clipped away in CutNodePortals_r" | the brush beside the sliver, and to put its corners on the grid or make it `func_detail` |
+| A leak | the entity the void reaches and the place where the way out leaves the map |
+| "face lightmaps overlap" (grimc) | the texture and position of the faces whose lightmap size the light tool rounds differently |
 
 ## 3. Conversion (BSP2 → .gbsp)
 
@@ -182,13 +221,17 @@ must be finite, and plane normals unit length within the loader's tolerance
 * Leaf contents: −1 empty → 0, −2 solid → `kContentsSolid`, −3/−4/−5 →
   water/slime/lava, −6 sky → `kContentsSky | kContentsSolid`, anything else →
   solid.
-* Clusters: `cluster = leaf − 1` for leafs `1 .. visleafs` that are not
-  solid; −1 otherwise. `num_clusters = visleafs`.
-* Rows: the Quake row of leaf `c + 1` (bit i = leaf i + 1 = cluster i) is
-  decompressed (leniently), the own bit is set, bits past `num_clusters`
-  cleared, then recompressed in the gbsp RLE (same scheme). A leaf without
-  a row gets an all-visible row. Without vis data the Visibility lump is
-  empty and `kHeaderHasVis` is clear.
+* Clusters: leafs `1 .. visleafs` whose row in the BSP is the same one (the
+  same `visofs`) share a cluster, numbered in leaf order; solid leafs get −1.
+  The vis tool works on the portals of the structural walls, so all the leafs
+  that detail brushes cut out of one open space share a row: the shipped maps
+  have 10,000–18,000 leafs and 230–560 clusters. A cluster per leaf would
+  need up to 39 MB for the same visibility.
+* Rows: the Quake row (one bit per leaf) is decompressed (leniently); a
+  cluster sees every cluster with a leaf in it, and itself. The rows are
+  recompressed in the gbsp RLE (same scheme). A leaf without a row gets an
+  all-visible row. Without vis data the Visibility lump is empty and
+  `kHeaderHasVis` is clear.
 
 ### 3.5 Collision brushes and model pairing
 
@@ -382,17 +425,27 @@ failing with exit status 1:
 
 | Check | Limit |
 |---|---|
-| Map data in memory (file copy + PVS matrix) | ≤ 48 MB (PROJECT_PLAN §3.3) |
+| Map data in memory (file copy + PVS matrix) | ≤ `map_memory_mb` of the budget profile (26 MB for SPELLSTRIKE: a listen server holds the map twice in the 64 MB of PROJECT_PLAN §3.3) |
 | Lightmap pages | ≤ 8 (§3.3) |
 | Entities | ≤ 512 (§14.1) |
-| Light floor: luxels of lit, drawn, non-sky, non-liquid faces whose nominal brightness (all style layers at 1.0, luminance) is below 12% of 1.0 (byte < 15.36) | ≤ 1% (`--max-dark-percent`) |
+| Light floor: luxels of lit, drawn, non-sky, non-liquid faces whose nominal brightness (all style layers at 1.0, luminance) is below the profile's `light_floor_percent` of 1.0 (default 12%, byte < 15.36; SPELLSTRIKE's shipped maps 22%, byte < 28.16) | ≤ `max_dark_percent` (1%; `--max-dark-percent` overrides) |
 | Spawn points (the schema's `role spawn_point` classes; SPELLSTRIKE: `info_player_start/covenant/warden/deathmatch`, `info_teleport_destination`) | in an open leaf |
 | Navmesh (when the manifest has a `nav` block) | the lump loads; every spawn point is on the mesh and walks to the first one ([nav.md](nav.md) 4) |
 
 The limits come from the project (MVP M5, PROJECT_PLAN §14.7):
-`--project game.gdf` reads the manifest's budget profile (`budget <id>`
-block named by `budget_profile`; without one, the defaults in the table,
-which are SPELLSTRIKE's) and its `nav` block; `--schema entities.gdf`
+`--project game.gdf` reads the manifest's budget profile for the map and
+its `nav` block. The profile is the `budget` block whose `maps [ ... ]`
+list names the file's stem (`gb_box` for `maps/gb_box.gbsp`), else the one
+`budget_profile` names; without either, the defaults in the table
+([projects.md](projects.md) 1). Why a map list in the manifest and not a
+grimc option the content build passes: the CI job validates every compiled
+map with one command line, and a map's limits must not depend on who runs
+grimc. SPELLSTRIKE (PREALPHA_PLAN §6) checks its shipped maps at a 22%
+light floor (`min_spec_720p`) and lists its gray-box, lab, range and test
+maps (and the MVP layout) in a second profile, `test_maps`, which takes
+every value of `min_spec_720p` (`base`) but keeps the MVP's 12%; a new map
+is checked at 22% until someone lists it. The engine knows neither number's
+meaning: a profile is a set of limits a project names. `--schema entities.gdf`
 supplies the spawn classes (class roles, [entity-schema.md](entity-schema.md))
 and checks the entity lump: errors are failures, warnings are notes.
 Without a schema, spawn points are not checked. grimc names no game class.
@@ -400,7 +453,16 @@ Without a schema, spawn points are not checked. grimc names no game class.
 `grimc bridge` and `grimc convert` take the same two options to bake the
 navmesh ([nav.md](nav.md) 1).
 
-It also reports the PVS share visible from the spawn clusters. `info` prints
+The report names the profile (`budget profile: <id>`, or `(grimc
+defaults)`) and prints one stable line for tools:
+
+```text
+  light_stats: mean_luxel=62.94 min_luxel=16.00 dark_percent=0.000 light_floor=15.36
+```
+
+(luxel luminance, 128 = full brightness; the map tooling of PREALPHA_PLAN
+§4.4, `map_report.py`, checks the mean against the game's brightness band of
+§6, which grimc does not know). It also reports the PVS share visible from the spawn clusters. `info` prints
 lump sizes and counts, faces by kind, lightmap pages (static/dynamic, sizes),
 luxel statistics, leafs by contents, PVS statistics (average and worst
 visible clusters), brushes by contents and bevels, every model, the light

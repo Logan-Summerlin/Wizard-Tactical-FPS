@@ -142,7 +142,7 @@ A 2 GB Windows 10 machine typically has only 0.7–0.9 GB available to applicati
 |---|---:|---|
 | Executable, code, third-party libs | 40 MB | Release build, stripped |
 | Engine core (heaps, pools, console, entity storage) | 32 MB | Fixed-capacity pools |
-| Map data (BSP, PVS, collision, light grid, navmesh) | 48 MB | Typical 15–30 MB |
+| Map data (BSP, PVS, collision, light grid, navmesh) | 64 MB | One map is at most 26 MB (`content/game.gdf`); a client with a listen server holds it twice. 48 MB until D-43 |
 | World textures (GPU) | 64 MB | BC1/BC3 with mipmaps |
 | Lightmap atlases (GPU) | 32 MB | RGBA8 RGBM, up to 8 × 1024² pages |
 | Characters, viewmodels, props (meshes and textures) | 64 MB | Including 3 LODs |
@@ -151,7 +151,7 @@ A 2 GB Windows 10 machine typically has only 0.7–0.9 GB available to applicati
 | UI and fonts | 16 MB | |
 | Network, demo and snapshot buffers | 8 MB | |
 | Driver, swap chain, depth buffer and miscellaneous | 96 MB | Estimated, measured per driver |
-| **Headroom** | 152 MB | |
+| **Headroom** | 136 MB | |
 | **Hard ceiling** | **640 MB** | Typical match target: **480 MB** |
 
 Budgets are tracked per category by the engine allocators and reported with the `mem_report` console command. Dev builds assert when a category exceeds its budget, and CI fails a map or content build that would exceed it.

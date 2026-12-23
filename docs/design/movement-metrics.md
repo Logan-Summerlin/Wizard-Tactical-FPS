@@ -36,7 +36,7 @@ server cvar (§7.3), so these numbers describe the default competitive rule set.
 | `sv_stepsize` | 18 u | §7.3 |
 | `sv_walk_scale` / Archer Light Step | 0.52 / 0.60 | §7.3, §9.5 |
 | `sv_duck_scale` | 0.34 | §7.3 |
-| `sv_bhop_cap` | 1.15 × item speed | §7.3 |
+| `sv_bhop_cap` | 1.20 × item speed (1.15 in the MVP; arsenal-v2 §5) | §7.3 |
 | `sv_fall_safe` / `sv_fall_fatal` | 580 / 1,024 u/s | §7.3 |
 | `sv_tagging` | 0.55, recovering over 0.4 s | §7.3 |
 | Accurate-speed threshold | ≤ 34% of item speed | §7.6 |
@@ -211,16 +211,17 @@ speed squared is `v² + 900 − c²`, which is largest at `c = 0`. So:
 ### 4.4 Bunny hopping (table G)
 
 * The bunny-hop cap is relative to the held item; the strafing gain is not. As
-  written (no landing penalty), a Stormcaller holder hopping at the default
-  cap averages 287 u/s, faster than a Dagger holder running (250). With the
+  written (no landing penalty), a Stormcaller holder hopping at the MVP cap
+  (1.15) averages 287 u/s, faster than a Dagger holder running (250). With the
   proposed landing penalty it averages 249 u/s, about running speed with the
   Dagger.
 * Uncapped (`sv_bhop_cap 0`, Arena) the average doubles over ten hops and keeps
   rising; this is the intended Arena showcase.
-* Recommendation for open decision #6 (Phase 2 gate): keep `sv_bhop_cap 1.15`
-  together with the proposed landing penalty. Settings to playtest:
-  cap 1.15/penalty 0.80 (default), cap 1.0/penalty 0.80 (bunny-hopping gains
-  nothing) and cap 1.15/no penalty.
+* Open decision #6: the MVP shipped `sv_bhop_cap 1.15` with the landing
+  penalty; the lead set the pre-alpha default to 1.20, penalty kept
+  ([arsenal-v2.md §5](arsenal-v2.md#5-movement-d-6-revised)). Settings still
+  worth a playtest: cap 1.20/penalty 0.80 (default), 1.15/penalty 0.80 (MVP)
+  and 1.0/penalty 0.80 (bunny-hopping gains nothing).
 
 ### 4.5 Falls, slopes and gaps (tables H–J)
 
@@ -289,45 +290,48 @@ Crouch-jump height does not depend on when the duck is pressed, as long as it is
 
 #### C. Speeds per held item (u/s)
 
-| Held item | Run | Walk ×0.52 | Archer walk ×0.60 | Crouch ×0.34 | Accurate ≤ 34% | Tagged ×0.55 | Rime ×0.55 | Bhop cap ×1.15 |
+| Held item | Run | Walk ×0.52 | Archer walk ×0.60 | Crouch ×0.34 | Accurate ≤ 34% | Tagged ×0.55 | Rime ×0.55 | Bhop cap ×1.20 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Dagger | 250 | 130.0 | 150.0 | 85.0 | 85.0 | 137.5 | 137.5 | 287.5 |
-| Arming Sword, Hex Wand, Warden Wand, Arcane Darts, Hand Crossbow, Frostshard Staff | 240 | 124.8 | 144.0 | 81.6 | 81.6 | 132.0 | 132.0 | 276.0 |
-| Thunder Rod, Hellfire Censer, Gale Staff, Hunter's Longbow | 230 | 119.6 | 138.0 | 78.2 | 78.2 | 126.5 | 126.5 | 264.5 |
-| Arcane Lancet | 225 | 117.0 | 135.0 | 76.5 | 76.5 | 123.8 | 123.8 | 258.8 |
-| Stormcaller Staff | 221 | 114.9 | 132.6 | 75.1 | 75.1 | 121.6 | 121.6 | 254.1 |
-| Fireball Staff | 215 | 111.8 | 129.0 | 73.1 | 73.1 | 118.3 | 118.3 | 247.2 |
-| Chain Lightning Tome, Void Lance | 200 | 104.0 | 120.0 | 68.0 | 68.0 | 110.0 | 110.0 | 230.0 |
-| Void Lance (zoomed) | 150 | 78.0 | 90.0 | 51.0 | 51.0 | 82.5 | 82.5 | 172.5 |
-| Bulwark (Knight signature) | 140 | 72.8 | 84.0 | 47.6 | 47.6 | 77.0 | 77.0 | 161.0 |
+| Dagger | 250 | 130.0 | 150.0 | 85.0 | 85.0 | 137.5 | 137.5 | 300.0 |
+| Arming Sword, Hex Wand, Warden Wand, Prism Wand, Hand Crossbow, Frostshard Staff | 240 | 124.8 | 144.0 | 81.6 | 81.6 | 132.0 | 132.0 | 288.0 |
+| Thunder Rod, Hellfire Censer, Gale Staff, Hunter's Longbow | 230 | 119.6 | 138.0 | 78.2 | 78.2 | 126.5 | 126.5 | 276.0 |
+| Arcane Lancet | 225 | 117.0 | 135.0 | 76.5 | 76.5 | 123.8 | 123.8 | 270.0 |
+| Stormcaller Staff | 221 | 114.9 | 132.6 | 75.1 | 75.1 | 121.6 | 121.6 | 265.2 |
+| Fireball Staff | 215 | 111.8 | 129.0 | 73.1 | 73.1 | 118.3 | 118.3 | 258.0 |
+| Chain Lightning Tome | 210 | 109.2 | 126.0 | 71.4 | 71.4 | 115.5 | 115.5 | 252.0 |
+| Void Lance | 200 | 104.0 | 120.0 | 68.0 | 68.0 | 110.0 | 110.0 | 240.0 |
+| Void Lance (zoomed) | 150 | 78.0 | 90.0 | 51.0 | 51.0 | 82.5 | 82.5 | 180.0 |
+| Bulwark (Knight signature) | 140 | 72.8 | 84.0 | 47.6 | 47.6 | 77.0 | 77.0 | 168.0 |
 
 #### D. Acceleration, stopping and counter-strafing (ticks at 64 Hz)
 
 | Held item | 0→50% | 0→90% | 0→100% | Release: to accurate | Release: to stop | Counter-strafe: to accurate | Counter-strafe: to zero | Accurate window while holding |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Dagger | 9 (141 ms) | 22 (344 ms) | 31 (484 ms) | 14 (219 ms) | 27 (422 ms) | 5 (78 ms) | 8 (125 ms) | 9 (141 ms) |
-| Arming Sword, Hex Wand, Warden Wand, Arcane Darts, Hand Crossbow, Frostshard Staff | 9 (141 ms) | 22 (344 ms) | 31 (484 ms) | 14 (219 ms) | 27 (422 ms) | 5 (78 ms) | 8 (125 ms) | 9 (141 ms) |
+| Arming Sword, Hex Wand, Warden Wand, Prism Wand, Hand Crossbow, Frostshard Staff | 9 (141 ms) | 22 (344 ms) | 31 (484 ms) | 14 (219 ms) | 27 (422 ms) | 5 (78 ms) | 8 (125 ms) | 9 (141 ms) |
 | Thunder Rod, Hellfire Censer, Gale Staff, Hunter's Longbow | 9 (141 ms) | 22 (344 ms) | 31 (484 ms) | 14 (219 ms) | 26 (406 ms) | 5 (78 ms) | 8 (125 ms) | 9 (141 ms) |
 | Arcane Lancet | 9 (141 ms) | 22 (344 ms) | 31 (484 ms) | 14 (219 ms) | 26 (406 ms) | 5 (78 ms) | 8 (125 ms) | 9 (141 ms) |
 | Stormcaller Staff | 9 (141 ms) | 22 (344 ms) | 31 (484 ms) | 14 (219 ms) | 26 (406 ms) | 5 (78 ms) | 8 (125 ms) | 9 (141 ms) |
 | Fireball Staff | 9 (141 ms) | 22 (344 ms) | 31 (484 ms) | 14 (219 ms) | 25 (391 ms) | 5 (78 ms) | 8 (125 ms) | 9 (141 ms) |
-| Chain Lightning Tome, Void Lance | 9 (141 ms) | 23 (359 ms) | 31 (484 ms) | 14 (219 ms) | 25 (391 ms) | 5 (78 ms) | 8 (125 ms) | 9 (141 ms) |
+| Chain Lightning Tome | 9 (141 ms) | 22 (344 ms) | 31 (484 ms) | 14 (219 ms) | 25 (391 ms) | 5 (78 ms) | 8 (125 ms) | 9 (141 ms) |
+| Void Lance | 9 (141 ms) | 23 (359 ms) | 31 (484 ms) | 14 (219 ms) | 25 (391 ms) | 5 (78 ms) | 8 (125 ms) | 9 (141 ms) |
 | Void Lance (zoomed) | 11 (172 ms) | 24 (375 ms) | 33 (516 ms) | 13 (203 ms) | 21 (328 ms) | 5 (78 ms) | 8 (125 ms) | 9 (141 ms) |
 | Bulwark (Knight signature) | 12 (188 ms) | 25 (391 ms) | 34 (531 ms) | 13 (203 ms) | 20 (312 ms) | 5 (78 ms) | 8 (125 ms) | 10 (156 ms) |
 
 #### E. Low-speed friction trap
 
-Cells: seconds from rest to 90% of the state's target speed for **as written** / **fix B, rate floor 120 u/s** / **fix A, rate = item base speed**. "never (x)" means the target is never reached and the player crawls at x u/s. Bold = broken (never, or slower than 1 s). Any wish speed below friction × stopspeed / accelerate = 5 × 80 / 5.5 = 72.7 u/s cannot be sustained as written, and targets just above it take seconds to reach. Broken combinations: as written 29 of 36; fix B 0; fix A 0. Max Chill (×0.60) behaves like the ×0.55 columns.
+Cells: seconds from rest to 90% of the state's target speed for **as written** / **fix B, rate floor 120 u/s** / **fix A, rate = item base speed**. "never (x)" means the target is never reached and the player crawls at x u/s. Bold = broken (never, or slower than 1 s). Any wish speed below friction × stopspeed / accelerate = 5 × 80 / 5.5 = 72.7 u/s cannot be sustained as written, and targets just above it take seconds to reach. Broken combinations: as written 32 of 40; fix B 0; fix A 0. Max Chill (×0.60) behaves like the ×0.55 columns.
 
 | Held item (run speed) | Walk | Crouch | Walk ×0.55 (Rime or tagged) | Crouch ×0.55 (Rime or tagged) |
 | --- | ---: | ---: | ---: | ---: |
 | Dagger (250) | 0.41 / 0.41 / 0.12 | **1.05** / 0.28 / 0.08 | **never (6.1)** / 0.23 / 0.06 | **never (4.0)** / 0.14 / 0.05 |
-| Arming Sword, Hex Wand, Warden Wand, Arcane Darts, Hand Crossbow, Frostshard Staff (240) | 0.42 / 0.42 / 0.12 | **1.39** / 0.27 / 0.08 | **never (5.9)** / 0.22 / 0.06 | **never (3.9)** / 0.14 / 0.05 |
+| Arming Sword, Hex Wand, Warden Wand, Prism Wand, Hand Crossbow, Frostshard Staff (240) | 0.42 / 0.42 / 0.12 | **1.39** / 0.27 / 0.08 | **never (5.9)** / 0.22 / 0.06 | **never (3.9)** / 0.14 / 0.05 |
 | Thunder Rod, Hellfire Censer, Gale Staff, Hunter's Longbow (230) | 0.44 / 0.44 / 0.12 | **2.14** / 0.25 / 0.08 | **never (5.7)** / 0.22 / 0.06 | **never (3.7)** / 0.12 / 0.05 |
 | Arcane Lancet (225) | 0.45 / 0.42 / 0.12 | **3.03** / 0.25 / 0.08 | **never (5.5)** / 0.20 / 0.06 | **never (3.6)** / 0.12 / 0.05 |
 | Stormcaller Staff (221) | 0.45 / 0.41 / 0.12 | **4.64** / 0.25 / 0.08 | **never (5.4)** / 0.20 / 0.06 | **never (3.6)** / 0.12 / 0.05 |
 | Fireball Staff (215) | 0.47 / 0.39 / 0.12 | **29.05** / 0.23 / 0.08 | **never (5.3)** / 0.20 / 0.08 | **never (3.5)** / 0.12 / 0.05 |
-| Chain Lightning Tome, Void Lance (200) | 0.53 / 0.34 / 0.14 | **never (5.8)** / 0.22 / 0.09 | **never (4.9)** / 0.19 / 0.08 | **never (3.2)** / 0.11 / 0.05 |
+| Chain Lightning Tome (210) | 0.50 / 0.38 / 0.12 | **never (6.1)** / 0.23 / 0.08 | **never (5.2)** / 0.19 / 0.08 | **never (3.4)** / 0.12 / 0.05 |
+| Void Lance (200) | 0.53 / 0.34 / 0.14 | **never (5.8)** / 0.22 / 0.09 | **never (4.9)** / 0.19 / 0.08 | **never (3.2)** / 0.11 / 0.05 |
 | Void Lance (zoomed) (150) | **2.22** / 0.25 / 0.16 | **never (4.4)** / 0.16 / 0.09 | **never (3.7)** / 0.12 / 0.08 | **never (2.4)** / 0.08 / 0.05 |
 | Bulwark (Knight signature) (140) | **never (31.1)** / 0.23 / 0.17 | **never (4.1)** / 0.16 / 0.11 | **never (3.4)** / 0.12 / 0.09 | **never (2.2)** / 0.08 / 0.05 |
 
@@ -361,7 +365,8 @@ Cells: seconds from rest to 90% of the state's target speed for **as written** /
 | sv_bhop_cap | Ideal, no landing penalty | Ideal, landing penalty | Human 300°/s, no penalty | Human 300°/s, penalty |
 | --- | ---: | ---: | ---: | ---: |
 | 1.0 | 286 (+14%) | 249 (-0%) | 284 (+14%) | 243 (-3%) |
-| 1.15 (default) | 316 (+27%) | 272 (+9%) | 315 (+26%) | 269 (+7%) |
+| 1.15 (MVP) | 316 (+27%) | 272 (+9%) | 315 (+26%) | 269 (+7%) |
+| 1.20 (default) | 326 (+31%) | 280 (+12%) | 326 (+30%) | 277 (+11%) |
 | 1.3 | 346 (+39%) | 296 (+18%) | 346 (+38%) | 294 (+18%) |
 | 1.7 | 416 (+67%) | 359 (+44%) | 414 (+66%) | 359 (+43%) |
 | 0 (uncapped, Arena) | 493 (+97%) | 493 (+97%) | 472 (+89%) | 472 (+89%) |
@@ -371,7 +376,8 @@ Cells: seconds from rest to 90% of the state's target speed for **as written** /
 | sv_bhop_cap | Ideal, no landing penalty | Ideal, landing penalty | Human 300°/s, no penalty | Human 300°/s, penalty |
 | --- | ---: | ---: | ---: | ---: |
 | 1.0 | 261 (+18%) | 229 (+4%) | 257 (+16%) | 221 (+0%) |
-| 1.15 (default) | 287 (+30%) | 249 (+13%) | 285 (+29%) | 244 (+10%) |
+| 1.15 (MVP) | 287 (+30%) | 249 (+13%) | 285 (+29%) | 244 (+10%) |
+| 1.20 (default) | 296 (+34%) | 256 (+16%) | 294 (+33%) | 251 (+14%) |
 | 1.3 | 314 (+42%) | 269 (+22%) | 312 (+41%) | 266 (+20%) |
 | 1.7 | 378 (+71%) | 326 (+47%) | 376 (+70%) | 324 (+47%) |
 | 0 (uncapped, Arena) | 478 (+116%) | 478 (+116%) | 437 (+98%) | 437 (+98%) |
@@ -415,12 +421,13 @@ Flat-to-flat gap a running jump clears without strafing: distance in the air plu
 | Held item | Speed | Max gap, jump (u) | Max gap, crouch-jump (u) | Max gap, diagonal jump (u) |
 | --- | ---: | ---: | ---: | ---: |
 | Dagger | 250 | 200 | 216 | 213 |
-| Arming Sword, Hex Wand, Warden Wand, Arcane Darts, Hand Crossbow, Frostshard Staff | 240 | 193 | 208 | 207 |
+| Arming Sword, Hex Wand, Warden Wand, Prism Wand, Hand Crossbow, Frostshard Staff | 240 | 193 | 208 | 207 |
 | Thunder Rod, Hellfire Censer, Gale Staff, Hunter's Longbow | 230 | 187 | 201 | 200 |
 | Arcane Lancet | 225 | 183 | 197 | 196 |
 | Stormcaller Staff | 221 | 180 | 194 | 194 |
 | Fireball Staff | 215 | 176 | 190 | 190 |
-| Chain Lightning Tome, Void Lance | 200 | 166 | 179 | 180 |
+| Chain Lightning Tome | 210 | 173 | 186 | 186 |
+| Void Lance | 200 | 166 | 179 | 180 |
 | Void Lance (zoomed) | 150 | 133 | 142 | 146 |
 | Bulwark (Knight signature) | 140 | 126 | 135 | 139 |
 
@@ -429,12 +436,13 @@ Flat-to-flat gap a running jump clears without strafing: distance in the air plu
 | Held item | Speed | Run s / 1000 u | Walk s / 1000 u | Crouch s / 1000 u |
 | --- | ---: | ---: | ---: | ---: |
 | Dagger | 250 | 4.00 | 7.69 | 11.76 |
-| Arming Sword, Hex Wand, Warden Wand, Arcane Darts, Hand Crossbow, Frostshard Staff | 240 | 4.17 | 8.01 | 12.25 |
+| Arming Sword, Hex Wand, Warden Wand, Prism Wand, Hand Crossbow, Frostshard Staff | 240 | 4.17 | 8.01 | 12.25 |
 | Thunder Rod, Hellfire Censer, Gale Staff, Hunter's Longbow | 230 | 4.35 | 8.36 | 12.79 |
 | Arcane Lancet | 225 | 4.44 | 8.55 | 13.07 |
 | Stormcaller Staff | 221 | 4.52 | 8.70 | 13.31 |
 | Fireball Staff | 215 | 4.65 | 8.94 | 13.68 |
-| Chain Lightning Tome, Void Lance | 200 | 5.00 | 9.62 | 14.71 |
+| Chain Lightning Tome | 210 | 4.76 | 9.16 | 14.01 |
+| Void Lance | 200 | 5.00 | 9.62 | 14.71 |
 | Void Lance (zoomed) | 150 | 6.67 | 12.82 | 19.61 |
 | Bulwark (Knight signature) | 140 | 7.14 | 13.74 | 21.01 |
 | Ladder / ivy climb | 200 | 5.00 | — | — |

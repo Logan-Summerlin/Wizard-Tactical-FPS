@@ -24,7 +24,9 @@ inline constexpr u32 kMaxFxComponentsPerEffect = 16;
 
 enum class FxComponentType : u8 { Sprite, Glow, Particles, Beam, Trail, Decal, DLight, Shake, Sound, Count };
 
-enum class FxShape : u8 { Point, Sphere, Box, Cone };
+// Where particles start: the origin, in a sphere, a box, a disc (cone) or on a circle (ring) of
+// `radius` about the axis (the edge of an area: a field's border, a blast's reach).
+enum class FxShape : u8 { Point, Sphere, Box, Cone, Ring };
 // Base direction of particle velocities and offsets.
 enum class FxAxis : u8 {
     Normal,     // the spawn normal (impacts)
@@ -32,6 +34,7 @@ enum class FxAxis : u8 {
     Back,       // -direction (trails, exhaust)
     Up,         // +Z
     Random,     // uniform random directions
+    Outward,    // from the component origin to the particle's start point (a ring or sphere spreading)
 };
 enum class FxBlendOverride : u8 { Sprite, Additive, Alpha };
 
@@ -75,7 +78,7 @@ struct FxComponentDef {
     u16 count = 0;    // burst at start
     f32 rate = 0.0f;  // per second while active
     FxShape shape = FxShape::Point;
-    f32 radius = 0.0f;       // sphere / cone base radius
+    f32 radius = 0.0f;       // sphere / cone base / ring radius
     Vec3 extents;            // box half extents
     f32 cone_angle = 30.0f;  // degrees (half angle)
     FxAxis axis = FxAxis::Normal;

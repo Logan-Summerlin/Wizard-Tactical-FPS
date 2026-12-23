@@ -58,15 +58,15 @@ RECTS = {
 }
 PALETTE = {
     "sleeve": (46, 54, 76),
-    "cuff": (32, 38, 56),
-    "trim": (104, 112, 136),
-    "glove": (66, 56, 50),
     "wrap": (48, 52, 70),
     "wood": [(0.0, (150, 130, 102)), (0.4, (188, 168, 134)), (0.75, (214, 198, 166)), (1.0, (234, 222, 196))],
     "wood_cap": (176, 156, 124),
     "metal": (190, 194, 206),
     "crystal": [(0.0, (64, 30, 150)), (0.5, (138, 98, 240)), (0.8, (178, 140, 255)), (1.0, (232, 220, 255))],
     "crystal_edge": (238, 230, 255),
+    # The gloves (glove.py). Dark blue-grey leather, indigo trim, silver.
+    "glove": (86, 90, 116), "glove_dark": (50, 54, 76), "glove_trim": (82, 66, 178), "glove_metal": (190, 194, 206),
+    "glove_gem": (168, 130, 255), "stitch": (200, 206, 226),
 }
 
 
@@ -319,7 +319,7 @@ def _world(rig, pose):
 
 
 def _fingertip(rig):
-    """The left middle fingertip in the bind pose (the open hand of kit._left_arm)."""
+    """The left middle fingertip in the bind pose (the open hand of glove.py)."""
     E, W = rig.pos("arm_l"), rig.pos("hand_l")
     af = (W - E) / np.linalg.norm(W - E)
     normal, across = M._perp_basis(af, np.array([-1.0, -0.2, 0.0]))

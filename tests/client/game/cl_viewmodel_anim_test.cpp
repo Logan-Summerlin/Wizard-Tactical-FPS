@@ -242,3 +242,28 @@ TEST_CASE("viewmodel anim: the idle time stays inside the clip") {
     CHECK(a.time >= 0.0f);
     CHECK(a.time < 4.0f);
 }
+
+TEST_CASE("viewmodel anim: a channel holds the cast pose while it lasts, then runs on to idle") {
+    const ViewmodelClips clips = full_clips();
+    ViewmodelAnim a = idle_anim(clips);
+    REQUIRE(viewmodel_anim_play(a, clips, ViewmodelClip::Cast));  // the ChannelStart
+    ViewmodelFrame f = frame(1.0f / 60.0f);
+    f.channeling = true;
+    for (int i = 0; i < 300; ++i) viewmodel_anim_advance(a, clips, f);  // 5 s of channel
+    CHECK(a.clip == ViewmodelClip::Cast);
+    CHECK(a.time == doctest::Approx(0.4f * kViewmodelChannelHoldShare));
+    const u32 fades = a.fades;
+    f.channeling = false;
+    viewmodel_anim_advance(a, clips, f);
+    CHECK(a.clip == ViewmodelClip::Cast);  // no restart: the clip runs on
+    CHECK(a.fades == fades);
+    for (int i = 0; i < 60; ++i) viewmodel_anim_advance(a, clips, f);
+    CHECK(a.clip == ViewmodelClip::Idle);
+    // A channel seen from idle (its start event missed) starts the cast clip once.
+    f.channeling = true;
+    viewmodel_anim_advance(a, clips, f);
+    CHECK(a.clip == ViewmodelClip::Cast);
+    const u32 started = a.fades;
+    for (int i = 0; i < 100; ++i) viewmodel_anim_advance(a, clips, f);
+    CHECK(a.fades == started);
+}

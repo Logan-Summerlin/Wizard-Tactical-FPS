@@ -2,8 +2,9 @@
 /build/
 /build-*/
 /out/
-# Downloaded tool binaries (fetched by tools/fetch_tools.py)
-/tools/bin/
+# Downloaded tool binaries (fetched by tools/fetch_tools.py); no trailing slash, so that a
+# worktree's symlink to the main checkout's tools/bin is ignored too
+/tools/bin
 # Map compile intermediates
 *.prt
 *.pts

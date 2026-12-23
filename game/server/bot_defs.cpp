@@ -32,7 +32,7 @@ skill normal {
     head_chance  0.2
     stop_chance  0.5
     tap_interval 0.30
-    utility      [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell ]
+    utility      [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell rime_rune sanctuary_rune snare_glyph stone_bulwark ]
 }
 skill hard {
     reaction     0.30
@@ -44,20 +44,20 @@ skill hard {
     head_chance  0.45
     stop_chance  1
     tap_interval 0.22
-    utility      [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell ]
+    utility      [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell rime_rune sanctuary_rune snare_glyph stone_bulwark ]
 }
 names [ Ash Briar Cinder Dusk Ember Flint Gale Hollow Iris Jinx Kestrel Lark Moss Nettle Onyx Pike ]
 buy covenant {
-    primary [ stormcaller_staff fireball_staff hunters_longbow frostshard_staff hellfire_censer ]
-    force   [ frostshard_staff hellfire_censer thunder_rod ]
+    primary [ stormcaller_staff fireball_staff hellfire_censer chain_lightning_tome frostshard_staff hunters_longbow void_lance ]
+    force   [ frostshard_staff hellfire_censer prism_wand thunder_rod ]
     armour  [ ward_hood ward ]
-    utility [ fog_scroll sunburst_rune thunder_rune dragonfire_flask grave_bell ]
+    utility [ fog_scroll sunburst_rune thunder_rune dragonfire_flask grave_bell rime_rune snare_glyph stone_bulwark sanctuary_rune ]
 }
 buy wardens {
-    primary [ arcane_lancet fireball_staff hunters_longbow frostshard_staff gale_staff ]
-    force   [ frostshard_staff gale_staff thunder_rod ]
+    primary [ arcane_lancet frostshard_staff gale_staff chain_lightning_tome fireball_staff hunters_longbow void_lance ]
+    force   [ frostshard_staff gale_staff prism_wand thunder_rod ]
     armour  [ ward_hood ward ]
-    utility [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell ]
+    utility [ fog_scroll sunburst_rune dragonfire_flask thunder_rune grave_bell rime_rune snare_glyph sanctuary_rune ]
     sigil   [ sealing_sigil ]
 }
 )GDF";

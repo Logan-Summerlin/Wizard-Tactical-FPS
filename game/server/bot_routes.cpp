@@ -240,8 +240,14 @@ void bot_derive_routes(const GameWorld& w, Vec3 spawn, BotSite* site) {
 }
 
 bool bot_find_detour(const grim::NavMesh& nav, Vec3 from, Vec3 goal, Vec3 blocker, Vec3* via) {
+    f32 length = 0.0f;
+    return bot_find_detour_clear(nav, from, goal, blocker, kDetourClear, via, &length);
+}
+
+bool bot_find_detour_clear(const grim::NavMesh& nav, Vec3 from, Vec3 goal, Vec3 blocker, f32 clear, Vec3* via,
+                           f32* length) {
     // The bot touches the blocker: its way out starts that close, but comes no closer.
-    const f32 start_clear = grim::min(kDetourClear, grim::length2d(blocker - from) - 1.0f);
+    const f32 start_clear = grim::min(clear, grim::length2d(blocker - from) - 1.0f);
     f32 best = -1.0f;
     for (u32 i = 0; i < nav.poly_count(); ++i) {
         if (!nav.poly_usable(i)) continue;  // a roof: its centre snaps to the floor below
@@ -251,11 +257,12 @@ bool bot_find_detour(const grim::NavMesh& nav, Vec3 from, Vec3 goal, Vec3 blocke
         if (grim::length2d(c - from) > kDetourRange || (best >= 0.0f && least >= best)) continue;
         const f32 there = clear_leg(nav, from, c, blocker, start_clear);
         if (there < 0.0f) continue;
-        const f32 on = clear_leg(nav, c, goal, blocker, kDetourClear);
+        const f32 on = clear_leg(nav, c, goal, blocker, clear);
         if (on < 0.0f || (best >= 0.0f && there + on >= best)) continue;
         best = there + on;
         *via = c;
     }
+    *length = best;
     return best >= 0.0f;
 }
 

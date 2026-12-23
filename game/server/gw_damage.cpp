@@ -169,7 +169,9 @@ DamageResult WorldAccess::damage_barrier(GameWorld& w, EntityHandle target, Barr
     DamageResult r;
     EntityCore* e = w.entity(target);
     if (!e || b.broken || !e->has(kEntDamageable)) return r;
-    const f32 dmg = (info.flags & kDamageInstantKill) ? b.health : info.amount;
+    // An item barrier's weakness (arsenal-v2 2.10: an Ice Wall takes fire damage x 2).
+    const bool weak = b.weak_type != 0 && static_cast<u32>(info.type) + 1u == b.weak_type;
+    const f32 dmg = (info.flags & kDamageInstantKill) ? b.health : info.amount * (weak ? b.weak_mult : 1.0f);
     r.scaled = dmg;
     r.to_health = grim::min(dmg, b.health);
     r.applied = true;

@@ -38,6 +38,9 @@ PALETTE = {
     "metal": (196, 200, 212),
     "crystal": [(0.0, (74, 40, 150)), (0.5, (152, 112, 240)), (0.8, (204, 184, 255)), (1.0, (246, 240, 255))],
     "crystal_edge": (236, 226, 255),
+    # The gloves (glove.py). Pale grey leather, violet trim, silver.
+    "sleeve": (58, 62, 88), "glove": (156, 152, 160), "glove_dark": (96, 94, 110), "glove_trim": (104, 76, 184),
+    "glove_metal": (200, 204, 216), "glove_gem": (190, 158, 255), "stitch": (236, 232, 244),
 }
 
 # Distances along the grip axis from the grip point, inches.
@@ -294,7 +297,7 @@ def _left_palm(rig, arm, palm_at, fingers, faces):
     n = _unit(n - f * float(n @ f))
     elbow0, wrist0 = rig.pos("arm_l"), rig.pos("hand_l")
     f0 = _unit(wrist0 - elbow0)
-    n0 = M._perp_basis(f0, np.array([-1.0, -0.2, 0.0]))[0]       # the palm's normal in kit._left_arm
+    n0 = M._perp_basis(f0, np.array([-1.0, -0.2, 0.0]))[0]       # the palm's normal (glove.open_frame)
     turn = Q.between(f0, f)
     n1 = Q.rotate(turn, n0)
     roll = math.degrees(math.atan2(float(f @ np.cross(n1, n)), float(n1 @ n)))

@@ -115,7 +115,15 @@ def load_csv() -> list[dict]:
 CAST_FOR_ATTACK = {
     ("dagger", "slash"): "primary_cast", ("dagger", "stab"): "alt_cast", ("dagger", "backstab_stab"): "alt_cast",
     ("arming_sword", "slash"): "primary_cast", ("arming_sword", "overhead"): "alt_cast",
+    # Arsenal v2 alternate spells.
+    ("hellfire_censer", "carpet"): "alt_cast", ("fireball_staff", "cinder"): "alt_cast",
+    ("stormcaller_staff", "ball"): "alt_cast", ("arcane_lancet", "orb"): "alt_cast",
+
 }
+
+
+# Attack names that are an item's alternate cast whatever the item (a copy made by new_item.py too).
+ALT_ATTACKS = {"icewall", "leap"}
 
 
 def num(s: str | None) -> float | None:
@@ -169,7 +177,7 @@ def compare(rows: list[dict], doc: Node) -> list[Finding]:
         if it is None:
             out.append(Finding("MISMATCH", label, "(block)", "present", "missing"))
             continue
-        if atk in ("slash", "primary", "burst", "blast", "direct", "beam", "throw", "field", "equip"):
+        if atk in ("slash", "primary", "burst", "blast", "direct", "beam", "stream", "throw", "field", "equip"):
             check(iid, "cost", r["cost"], it.get("cost"))
             check(iid, "kill_reward", r["kill_reward"], it.get("kill_reward")) if r["category"] != "equipment" else None
             check(iid, "pages", r["pages"], it.get("spellbook_pages"))
@@ -183,13 +191,13 @@ def compare(rows: list[dict], doc: Node) -> list[Finding]:
                 check(iid, "charges", r["charges"], res.get("charges"))
                 check(iid, "reserve", r["reserve"], res.get("reserve"))
                 check(iid, "recharge_s", r["recharge_s"], res.get("recharge_time"))
-        cast = it.find(CAST_FOR_ATTACK.get((iid, atk), "primary_cast"))
+        cast = it.find(CAST_FOR_ATTACK.get((iid, atk), "alt_cast" if atk in ALT_ATTACKS else "primary_cast"))
         if cast is None:
             continue
         if atk.startswith("backstab"):
             check(label, "damage", r["damage"], cast.get("backstab_damage"))
             continue
-        if r["delivery"] == "explosion" and iid == "thunder_rune":
+        if r["delivery"] == "explosion":
             ex = cast.find("explosion")
             check(label, "damage", r["damage"], ex.get("damage") if ex else None)
             check(label, "ward_pen", r["ward_pen"], ex.get("ward_pen") if ex else None)
@@ -201,11 +209,19 @@ def compare(rows: list[dict], doc: Node) -> list[Finding]:
             continue
         if r["delivery"] in ("thrown", "none"):
             continue
+        if r["delivery"] == "aura":
+            au = cast.find("aura")
+            check(label, "damage (aura)", r["damage"], au.get("damage") if au else None)
+            check(label, "interval_s (aura)", r["interval_s"], au.get("interval") if au else None)
+            check(label, "range (aura radius)", r["range"], au.get("radius") if au else None)
+            check(label, "ward_pen", r["ward_pen"], cast.get("ward_pen"))
+            check(label, "projectile_speed", r["projectile_speed"], cast.get("speed"))
+            continue
         if iid == "fireball_staff":
             sp = cast.find("splash")
             direct = num(cast.get("direct_damage")) or 0.0
             splash = num(sp.get("damage")) if sp else None
-            if atk == "direct":
+            if atk in ("direct", "cinder"):
                 check(label, "damage (direct + splash)", r["damage"],
                       None if splash is None else f"{direct + splash:g}")
             else:
@@ -220,6 +236,8 @@ def compare(rows: list[dict], doc: Node) -> list[Finding]:
             check(label, "head_mult", r["head_mult"], cast.get("headshot_mult"))
         if r["delivery"] == "cone":
             check(label, "count (pellets)", r["count"], cast.get("pellets"))
+            check(label, "range", r["range"], cast.get("range"))
+        if r["delivery"] in ("stream", "beam"):
             check(label, "range", r["range"], cast.get("range"))
         if r["count"] != "1" and r["delivery"] == "projectile":
             check(label, "count (burst)", r["count"], cast.get("burst"))

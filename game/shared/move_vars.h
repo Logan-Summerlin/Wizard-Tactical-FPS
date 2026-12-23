@@ -54,7 +54,7 @@ using grim::usize;
     X(f32, walk_scale,       0.52f,   "0.52",  "sv_walk_scale",       0.0f, 1.0f,     "Ground wish speed multiplier while walking") \
     X(f32, duck_scale,       0.34f,   "0.34",  "sv_duck_scale",       0.0f, 1.0f,     "Ground wish speed multiplier fully crouched") \
     X(f32, duck_time,        0.25f,   "0.25",  "sv_duck_time",        0.001f, 5.0f,   "Ground crouch/stand transition time (s)") \
-    X(f32, bhop_cap,         1.15f,   "1.15",  "sv_bhop_cap",         0.0f, 100.0f,   "Jump horizontal speed cap as a multiple of item speed (0 = uncapped)") \
+    X(f32, bhop_cap,         1.20f,   "1.20",  "sv_bhop_cap",         0.0f, 100.0f,   "Jump horizontal speed cap as a multiple of item speed (0 = uncapped)") \
     X(u32, landing_penalty,  1u,      "1",     "sv_landing_penalty",  0.0f, 1.0f,     "Landing stamina slowdown (D-12) on/off") \
     X(u32, autobunnyhop,     0u,      "0",     "sv_autobunnyhop",     0.0f, 1.0f,     "Holding jump re-jumps on landing") \
     X(f32, edgefriction,     2.0f,    "2",     "sv_edgefriction",     0.0f, 100.0f,   "Friction multiplier near ledges") \
