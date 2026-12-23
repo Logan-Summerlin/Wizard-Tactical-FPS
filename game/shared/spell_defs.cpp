@@ -1372,6 +1372,7 @@ void SpellTable::parse_cast(const grim::GdfNode& node, const char* source, const
     }
     if (c.delivery == CastDelivery::Action) {
         if (c.zoom.count == 0) warn(source, node.line, "%s: an action without zoom_levels does nothing", what);
+        check_cast_arsenal(node, source, what, c);
         return;
     }
     if (c.draw.time > 0.0f) {

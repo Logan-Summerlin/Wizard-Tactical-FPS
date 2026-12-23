@@ -46,6 +46,7 @@ To play without building, get a [playtest release](PLAYTESTING.md).
 | `game/` | the game: `shared` simulation, `server`, `client`, `client_net` |
 | `apps/` | the client, the dedicated server, `modelview`, `spike_netsim` |
 | `content/` | sources of everything the game loads |
+| `music/` | [music demos](music/demos/README.md) in progress; the game does not load them |
 | `shaders/` | GLSL sources |
 | `tools/` | content compilers, the content generator, developer and CI scripts |
 | `tests/` | unit, golden, render and fuzz tests |

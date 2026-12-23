@@ -387,6 +387,34 @@ item stormcaller_staff {
           spells.item_hash(static_cast<u32>(items.find_id("warden_wand"))));
 }
 
+TEST_CASE("spell defs: an action drops the keys of other deliveries") {
+    ItemTable items;
+    items.load_builtin();
+    SpellTable spells;
+    const char* gdf = R"GDF(
+item hex_wand {
+    primary_cast { delivery projectile  speed 1000 }
+    alt_cast {
+        action      zoom
+        zoom_levels [ 2.0 ]
+        channel     true
+        fuse        proximity
+        chain       { count 2  radius 220 }
+        bounces     2
+    }
+}
+)GDF";
+    REQUIRE(spells.load_gdf(gdf, "action.gdf", items).ok());
+    CHECK(spells.warnings() == 4);
+    const CastDef& zoom = spells.item(static_cast<u32>(items.find_id("hex_wand")))->cast[1];
+    CHECK(zoom.delivery == CastDelivery::Action);
+    CHECK(zoom.zoom.count == 1);
+    CHECK_FALSE(zoom.channel);
+    CHECK(zoom.chain.count == 0);
+    CHECK(zoom.bounces == 0);
+    CHECK(zoom.thrown.trigger_radius > 0.0f);
+}
+
 TEST_CASE("spell defs: deterministic falloff matches pow") {
     CHECK(spell_falloff(0.98f, 0.0f, 500.0f) == 1.0f);
     CHECK(spell_falloff(1.0f, 4000.0f, 500.0f) == 1.0f);
