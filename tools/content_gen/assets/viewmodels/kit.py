@@ -1,54 +1,28 @@
-"""Shared kit of the per-item first-person viewmodels (content/models/viewmodels/v_<item>.*).
+"""Shared kit of the first-person viewmodels: the rig, the atlas, pose and clip helpers, the exporter.
 
-One module of this package is one item's viewmodel: the object in the hand,
-its texture regions and its animation clips (README.md beside this file is
-the authoring guide). This file holds what they share: the rig, the atlas,
-pose helpers, the clip contract and the exporter; glove.py the gloved arms.
+View space (glTF axes, inches; the camera is the model origin): +X = screen LEFT, +Y = up, +Z = away from the
+camera, and the crosshair is the +Z axis. A rotation acts about its joint: Q.rx(+a) tips the far end DOWN,
+Q.ry(+a) turns it to the screen LEFT, Q.rz(+a) rolls clockwise as the player sees it.
 
-View space (glTF axes, inches). The camera is the model origin and looks down
-+Z; the crosshair is the +Z axis:
-    +X = screen LEFT      +Y = screen UP      +Z = away from the camera
-A rotation acts about the joint it is set on (its bind position):
-    Q.rx(+a)  tips the far end DOWN      (rx(-a): up)
-    Q.ry(+a)  turns the far end to the screen LEFT   (ry(-a): right)
-    Q.rz(+a)  rolls clockwise as the player sees it  (the left side rises)
-`root` sits at the camera, so rotating it swings everything around the eye.
+Joints: root (at the camera) > arm_r > hand_r > staff (the held object, at the grip point G); arm_l and hand_l only
+with LEFT_HAND = True; then the module's own JOINTS [(name, parent, bind position)]. The object is built around G along
+the grip axis `rig.d` (up, forward and a little left); `rig.up` and `rig.side` complete the frame.
 
-Rig, in bind pose (a right hand holding the item at the lower right):
-    root                    (0, 0, 0)
-      arm_r                 elbow            (-7.7, -11.4, -0.4)
-        hand_r              wrist            (-6.1,  -6.7, 10.2)
-          staff             grip point G     (-5.4,  -5.2, 12.5): the held object
-      arm_l, hand_l         only with LEFT_HAND = True: a mirrored left forearm and an open gloved hand
-      ...                   the module's own JOINTS (a bow string, a chain link, a book cover)
-The held object is built around G along the grip axis `rig.d` (it points up,
-forward and a little to the left: the tip ends right of and below the
-crosshair); `rig.up` and `rig.side` complete the frame.
-"""
-
-from __future__ import annotations
+An item module defines NAME ("v_<item>"), CAST_INTERVAL, ALT_INTERVAL and RECHARGE_SECONDS as in items.gdf, build(mb,
+rig), which returns the focus tip's offset from the grip, ANIMS (`clips`) with clip functions (rig, t, dur) -> pose, and
+EVENTS [(clip, frame, name)]. Optional: RECTS (own atlas rects inside FREE_AREAS), PALETTE (overrides of
+modeltex.VSTAFF_PALETTE) and paint(atlas, rng). `check` lists what its clips must keep."""
 
 import math
 from dataclasses import dataclass
 
 import numpy as np
 
-from .. import common as C
-from .. import layout as L
-from .. import models as M
-from .. import modeltex as T
-from .. import quat as Q
+from .. import common as C, layout as L, models as M, modeltex as T, quat as Q
 from ..mesh import Mesh, MeshBuilder
 from . import glove
 
 # The clips the game client plays (game/client/cl_view.cpp) and when.
-#   idle      loop, whenever nothing else plays
-#   draw      the item is selected; the item can cast after DEPLOY_SECONDS
-#   cast      every primary cast of the local player (restarts on the next cast)
-#   cast_alt  the alt cast, for a module with ALT_INTERVAL (Dagger stab, Arming Sword overhead)
-#   recharge  a recharge starts, for a module with RECHARGE_SECONDS; the client stretches the
-#             clip to the recharge's real length, and repeats it per charge on a per-charge item
-#   inspect   the player presses the inspect key while idle
 CLIPS = ("idle", "draw", "cast", "cast_alt", "recharge", "inspect")
 DEPLOY_SECONDS = 0.5
 FPS = M.FPS
@@ -59,16 +33,19 @@ LEFT_JOINTS = [
 ]
 # A pose that does not mention the left arm gets it moved here (offset of arm_l): below the screen.
 LEFT_STOWED = (4.0, -16.0, -9.0)
+LEFT_DOWN = ({}, {"arm_l": LEFT_STOWED})
 
 # Free areas of the viewmodel atlas (its top left quarter: the gloves fill the rest) for a module's own RECTS.
 FREE_AREAS = ((0, 144, 128, 112), (192, 128, 64, 128))
 
+_ELBOW, _WRIST = (np.array(j[2], np.float64) for j in LEFT_JOINTS)
+_FOREARM = Q.normalize(_WRIST - _ELBOW)
+_PALM, _THUMB = M._perp_basis(_FOREARM, np.array([-1.0, -0.2, 0.0]))
+# The left arm's bind frame: elbow, wrist, forearm axis, the way the palm faces, the thumb side.
+LEFT_HAND_FRAME = (_ELBOW, _WRIST, _FOREARM, _PALM, -_THUMB if _THUMB[1] < 0.0 else _THUMB)
+
 Pose = tuple  # (rot: {joint: quaternion}, move: {joint: (x, y, z) offset from the bind position})
 
-
-# ===========================================================================
-# Rig
-# ===========================================================================
 
 @dataclass
 class Rig:
@@ -101,6 +78,21 @@ class Rig:
         """Bind position of a joint in view space."""
         return self.sk.world[self.sk.index[name]]
 
+    def fk(self, posed: Pose) -> tuple[np.ndarray, np.ndarray]:
+        """View-space rotations and positions of every joint in a pose."""
+        rot, move = posed
+        return self.sk.fk(rot, {n: self.sk.local[self.j(n)] + np.asarray(o, np.float64) for n, o in move.items()})
+
+    def frame(self, posed: Pose, name: str = "staff") -> tuple[np.ndarray, np.ndarray]:
+        """View-space rotation and position of one joint in a pose."""
+        wr, wp = self.fk(posed)
+        return wr[self.j(name)], wp[self.j(name)]
+
+    def at(self, posed: Pose, name: str, point) -> np.ndarray:
+        """Where a bind-space point carried by a joint is in a pose."""
+        r, p = self.frame(posed, name)
+        return p + Q.rotate(r, np.asarray(point, np.float64) - self.pos(name))
+
     def skin(self, name: str, other: str | None = None, w: float = 1.0) -> tuple:
         """Skin weights (j0, j1, w0) for MeshBuilder.box / sheet / triangles."""
         j0 = self.j(name)
@@ -116,17 +108,42 @@ def make_rig(mod) -> Rig:
     return Rig(M.make_skeleton(joints), left)
 
 
-# ===========================================================================
-# Poses and clips
-# ===========================================================================
-
 def pose(rot: dict | None = None, move: dict | None = None) -> Pose:
-    """A pose: rotations (quaternions, Q.rx / Q.ry / Q.rz / Q.axis_angle / Q.chain) and offsets
-    in inches from the bind position, both per joint name. Joints left out stay at bind."""
+    """A pose: rotations (quaternions, Q.rx / Q.ry / Q.rz / Q.axis_angle / Q.chain) and offsets in inches from the
+    bind position, both per joint name. Joints left out stay at bind."""
     return (dict(rot or {}), dict(move or {}))
 
 
 REST: Pose = ({}, {})
+
+
+def merge(*poses: Pose) -> Pose:
+    """Poses side by side; for a joint in more than one the last wins."""
+    return {k: q for r, _ in poses for k, q in r.items()}, {k: v for _, m in poses for k, v in m.items()}
+
+
+def set_joints(p: Pose, rot: dict | None = None, move: dict | None = None) -> Pose:
+    """p with the rotations and offsets of some joints replaced."""
+    return merge(p, (rot or {}, move or {}))
+
+
+def left_reach(rig: Rig, p: Pose, contact, target, arm, hand) -> Pose:
+    """p with the left forearm turned by `arm`, the wrist by `hand`, and moved so the hand's bind-space point `contact`
+    lies on the view-space `target`."""
+    p = set_joints(p, {"arm_l": arm, "hand_l": hand}, {"arm_l": (0.0, 0.0, 0.0)})
+    root = rig.frame(p, "root")[0]
+    return set_joints(p, None, {"arm_l": Q.rotate(Q.conj(root), np.asarray(target) - rig.at(p, "hand_l", contact))})
+
+
+def raise_left(p: Pose, left: Pose, w: float) -> Pose:
+    """p with the left arm blended from below the screen (w = 0) to the pose `left` (1)."""
+    return merge(p, blend(LEFT_DOWN, left, w))
+
+
+def clips(draw, **timed) -> list[tuple]:
+    """A module's ANIMS [(name, seconds, loops, clip)] from name=(seconds, clip): only idle loops."""
+    out = [(name, seconds, name == "idle", fn) for name, (seconds, fn) in timed.items()]
+    return out[:1] + [("draw", DEPLOY_SECONDS, False, draw)] + out[1:]
 
 
 def linear(s: float) -> float:
@@ -178,15 +195,23 @@ def add(a: Pose, b: Pose) -> Pose:
 
 
 def keyframed(keys, t: float, ease=smooth) -> Pose:
-    """Pose at time t from keys [(time, pose), ...] or [(time, pose, ease), ...]: a key's ease
-    shapes the segment that ARRIVES at it (default `ease`). Before the first key and after the
-    last the pose holds."""
+    """Pose at time t from keys [(time, pose), ...] or [(time, pose, ease), ...]: a key's ease shapes the segment
+    that ARRIVES at it (default `ease`). Before the first key and after the last the pose holds."""
+    return _between_keys(keys, t, ease, blend)
+
+
+def track(keys, t: float, ease=smooth) -> float:
+    """A number keyed like `keyframed`."""
+    return _between_keys(keys, t, ease, lambda a, b, s: a + (b - a) * s)
+
+
+def _between_keys(keys, t: float, ease, mix):
     if t <= keys[0][0]:
         return keys[0][1]
     for k0, k1 in zip(keys, keys[1:]):
         if t <= k1[0]:
             fn = k1[2] if len(k1) > 2 else ease
-            return blend(k0[1], k1[1], fn((t - k0[0]) / (k1[0] - k0[0])))
+            return mix(k0[1], k1[1], fn((t - k0[0]) / (k1[0] - k0[0])))
     return keys[-1][1]
 
 
@@ -199,24 +224,18 @@ def breathe(t: float, dur: float, lift: float = 0.12, pitch: float = 0.6, yaw: f
     """The staff's idle sway (loops over dur): a base to add() an item's own idle motion to."""
     p = 2.0 * math.pi * t / dur
     return pose({"root": Q.chain(Q.rx(pitch * math.sin(p)), Q.ry(yaw * math.sin(p + 1.1))),
-                 "arm_r": Q.rz(0.4 * math.sin(p + 0.5))},
-                {"root": (0.0, lift * math.sin(p), 0.0)})
+                 "arm_r": Q.rz(0.4 * math.sin(p + 0.5))}, {"root": (0.0, lift * math.sin(p), 0.0)})
 
 
 def lowered(depth: float = 14.0) -> Pose:
     """The item held below the screen: the first key of a draw clip."""
-    return pose({"root": Q.chain(Q.rx(38.0), Q.rz(-12.0)), "hand_r": Q.rx(10.0)},
-                {"root": (-2.0, -depth, -4.0)})
+    return pose({"root": Q.chain(Q.rx(38.0), Q.rz(-12.0)), "hand_r": Q.rx(10.0)}, {"root": (-2.0, -depth, -4.0)})
 
 
 def spin(rig: Rig, degrees: float):
     """Rotation of `staff` about the grip axis (twirls the object in the hand)."""
     return Q.axis_angle(rig.d, degrees)
 
-
-# ===========================================================================
-# Mesh
-# ===========================================================================
 
 def rects_of(mod) -> dict:
     """The atlas rects of a viewmodel: the staff atlas's plus the module's RECTS (free areas only)."""
@@ -240,18 +259,14 @@ def build_mesh(mod, rig: Rig) -> tuple[Mesh, np.ndarray]:
     return mb.build(), tip
 
 
-# ===========================================================================
-# Atlas
-# ===========================================================================
-
 def uv(atlas, name: str):
     """(u, v) grids of a rect at the painting resolution: u right, v down, both 0..1."""
     return T._uv(atlas.rects[name])
 
 
 def paint_atlas(mod) -> list[str]:
-    """textures/models/<NAME>.png and <NAME>_mp.png: the staff atlas in the module's PALETTE,
-    then the module's own paint(atlas, rng). Crystal texels glow (multipurpose G)."""
+    """textures/models/<NAME>.png and <NAME>_mp.png: the staff atlas in the module's PALETTE, then the module's own
+    paint(atlas, rng). Crystal texels glow (multipurpose G)."""
     rng = C.rng_for(f"modeltex/{mod.NAME}")
     palette = dict(T.VSTAFF_PALETTE)
     unknown = set(getattr(mod, "PALETTE", {})) - set(palette)
@@ -271,13 +286,9 @@ def paint_atlas(mod) -> list[str]:
     return atlas.save(mod.NAME, quantise=False)
 
 
-# ===========================================================================
-# Clips
-# ===========================================================================
-
 def _local_pose(rig: Rig, fn):
-    """Adapts a module clip (rig, t, dur) -> Pose to the exporter's (sk, t, dur) -> (rot,
-    absolute local translations), and stows a left arm the pose does not use."""
+    """Adapts a module clip (rig, t, dur) -> Pose to the exporter's (sk, t, dur) -> (rot, absolute local
+    translations), and stows a left arm the pose does not use."""
     local = rig.sk.local
 
     def sample(_sk, t, dur):
@@ -302,8 +313,7 @@ def joint_positions(rig: Rig, fn, t: float, dur: float) -> np.ndarray:
 
 
 def check(mod, rig: Rig) -> list[str]:
-    """Problems of a module's clips (empty = fine): the clips the client plays for this item,
-    their lengths, and no pop when a one-shot clip hands over to idle."""
+    """Problems of a module's clips (empty = fine)."""
     out = []
     clips = {name: (dur, loop, fn) for name, dur, loop, fn in mod.ANIMS}
     if len(clips) != len(mod.ANIMS):
@@ -315,7 +325,7 @@ def check(mod, rig: Rig) -> list[str]:
         wanted.add("recharge")
     for name in CLIPS:
         if (name in wanted) != (name in clips):
-            out.append(f"clip '{name}' is missing" if name in wanted else f"clip '{name}' is never played for this item")
+            out.append(f"clip '{name}' is " + ("missing" if name in wanted else "never played for this item"))
     for name in clips:
         if name not in CLIPS:
             out.append(f"clip '{name}' is not one the client plays {CLIPS}")
@@ -348,28 +358,15 @@ def check(mod, rig: Rig) -> list[str]:
     return out
 
 
-# ===========================================================================
-# Export
-# ===========================================================================
-
 def write(mod, strict: bool = True) -> list[str]:
-    """Writes models/viewmodels/<NAME>.glb and .gqc of one module. strict: a clip that breaks
-    the contract (check) is an error; the preview tool renders it anyway."""
+    """Writes models/viewmodels/<NAME>.glb and .gqc of one module. strict: a clip that breaks the contract (check)
+    is an error; the preview tool renders it anyway."""
     rig = make_rig(mod)
     problems = check(mod, rig) if strict else []
     if problems:
         raise ValueError(f"{mod.NAME}: " + "; ".join(problems))
     mesh, tip = build_mesh(mod, rig)
-    scaled = Mesh(mesh.positions * M.INCH_TO_M, mesh.normals, mesh.uvs, mesh.indices, mesh.joints, mesh.weights)
-    path = C.out_path("models", "viewmodels", f"{mod.NAME}.glb")
-    anims = [(name, dur, loop, _local_pose(rig, fn)) for name, dur, loop, fn in mod.ANIMS]
-    M._export_skeletal(path, rig.sk, [(mod.NAME, scaled)], f"models/{mod.NAME}",
-                       f"../../textures/models/{mod.NAME}.png", anims, translate_joints=tuple(rig.sk.names))
-    att = [("focus_tip", "staff", M._to_engine(tip)),
-           ("hand_r", "hand_r", M._to_engine(rig.G - rig.pos("hand_r")))]
-    M._write_gqc(path.with_suffix(".gqc"), mod.NAME, f"models/viewmodels/{mod.NAME}.glb", [(0, mod.NAME)],
-                 [(name, loop, dur) for name, dur, loop, _ in mod.ANIMS], [], att, list(mod.EVENTS),
-                 [f"First-person viewmodel: {mod.SHOWS}.",
-                  "Generated from tools/content_gen/assets/viewmodels/" + mod.__name__.rsplit(".", 1)[-1] + ".py",
-                  f"Material \"models/{mod.NAME}\" -> textures/models/{mod.NAME}.png (+ _mp). No hitboxes."])
-    return [f"models/viewmodels/{mod.NAME}.glb", f"models/viewmodels/{mod.NAME}.gqc"]
+    att = [("focus_tip", "staff", M._to_engine(tip)), ("hand_r", "hand_r", M._to_engine(rig.G - rig.pos("hand_r")))]
+    return M.write_skeletal(f"viewmodels/{mod.NAME}", rig.sk, [(mod.NAME, mesh)], f"models/{mod.NAME}",
+                            [(name, dur, loop, _local_pose(rig, fn)) for name, dur, loop, fn in mod.ANIMS],
+                            attachments=att, events=mod.EVENTS, translate_joints=tuple(rig.sk.names))

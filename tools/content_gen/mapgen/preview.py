@@ -1,24 +1,10 @@
-"""Plan-view (top-down) PNG previews of generated maps, for layout review.
-
-Not part of the compile pipeline: ``build_maps.py --preview DIR`` writes one
-image per map so a designer can check proportions, routes and entity
-placement without opening TrenchBroom.
-
-Colours: air boxes are shaded by floor height (darker = lower, blue tint =
-open sky), brushes are outlined (world grey, brush entities by class), point
-entities are dots (spawns orange/blue, lights yellow, other entities white).
-:func:`render_annotated` (tools/ci/map_report.py) adds sites, buy zones,
-lights in their colour, bot hints, a coordinate grid and the screenshot
-viewpoints. :func:`render_pace` draws who reaches each place first.
-"""
-
-from __future__ import annotations
+"""Plan-view PNGs of maps for layout review: `build_maps.py --preview DIR` and tools/ci/map_report.py use them."""
 
 import math
 from pathlib import Path
 from typing import Iterable, Sequence
 
-from .mapfile import Entity, MapFile
+from .mapfile import MapFile
 from .negspace import AirBox
 
 _ENTITY_COLOURS = {
@@ -42,8 +28,7 @@ _BRUSH_COLOURS = {
 }
 
 
-def render_plan(m: MapFile, path: Path, air: Iterable[AirBox] = (), scale: float = 0.2,
-                margin: int = 16) -> None:
+def render_plan(m: MapFile, path: Path, air: Iterable[AirBox] = (), scale: float = 0.2, margin: int = 16) -> None:
     drawn = _draw_plan(m, air, scale, margin)
     if drawn is None:
         return
@@ -104,7 +89,7 @@ def _draw_plan(m: MapFile, air: Iterable[AirBox], scale: float, margin: int):
     return img, d, px
 
 
-#: info_nav_hint kinds: (letter, colour) on the annotated plan.
+# info_nav_hint kinds: (letter, colour) on the annotated plan.
 _HINT_MARKS = {0: ("H", (90, 230, 90)), 1: ("S", (255, 90, 90)), 2: ("C", (255, 210, 60)), 3: ("P", (255, 120, 255)),
                4: ("R", (90, 200, 255)), 5: ("J", (200, 200, 200)), 6: ("J", (200, 200, 200)),
                7: ("X", (160, 160, 160))}
@@ -113,11 +98,7 @@ _HINT_MARKS = {0: ("H", (90, 230, 90)), 1: ("S", (255, 90, 90)), 2: ("C", (255, 
 def render_annotated(m: MapFile, path: Path, air: Iterable[AirBox] = (),
                      views: Iterable[tuple[str, Sequence[float], float]] = (), scale: float = 0.2,
                      margin: int = 24) -> None:
-    """The plan view for map_report.py: rooms and brushes as render_plan,
-    plus sites and buy zones (filled outlines and labels), lights in their
-    own colour, bot hints as letters (H hold, S sniper, C choke, P plant,
-    R retake, J jump link), spawns, a 512-unit grid with coordinates, and
-    the numbered screenshot viewpoints with their view direction."""
+    """The plan view for map_report.py: rooms and brushes as render_plan, plus sites and buy zones."""
     drawn = _draw_plan(m, air, scale, margin)
     if drawn is None:
         return
@@ -164,20 +145,16 @@ def render_annotated(m: MapFile, path: Path, air: Iterable[AirBox] = (),
     img.save(path)
 
 
-#: The colours of the pace picture, dark surface: the Covenant's lead, no lead, the Wardens' lead.
+# The colours of the pace picture, dark surface: the Covenant's lead, no lead, the Wardens' lead.
 _PACE_COLOURS = ((214, 58, 62), (96, 96, 100), (58, 124, 214))
-#: Seconds of lead at which a colour is full, and under which both teams are there "at once".
+# Seconds of lead at which a colour is full, and under which both teams are there "at once".
 _PACE_FULL, _PACE_FRONT = 5.0, 0.6
 _PACE_CELL = 16  # map units per picture cell
 
 
 def render_pace(m: MapFile, path: Path, air: Sequence[AirBox], places: Sequence[Sequence[float]],
                 areas: Sequence[dict]) -> bool:
-    """Who is first when both teams rush: every room coloured by the lead (red the Covenant, blue the
-    Wardens, white the front, where both arrive at once), and the engagement areas (``areas``: "at",
-    "contact", "covenant", "warden") as numbered circles with the line of the first sight.
-
-    ``places`` are (x, y, z, Covenant seconds, Warden seconds), the samples of the game's ``map_pace``."""
+    """Who is first when both teams rush: every room coloured by the lead."""
     import numpy as np
     from PIL import Image, ImageDraw
 
@@ -262,10 +239,3 @@ def _draw_pace_legend(d, size: tuple[int, int], margin: int) -> None:
     d.text((margin + width / 2, y + 30), "white: both at once, the front", fill=ink, anchor="ma")
     d.text((margin + width + 30, y), "circle: where two rushes meet, with the time of the first sight", fill=ink)
     d.text((margin + width + 30, y + 16), "yellow line: from the Covenant's place to the Wardens'", fill=ink)
-
-
-def entity_summary(ents: Iterable[Entity]) -> dict[str, int]:
-    out: dict[str, int] = {}
-    for e in ents:
-        out[e.classname] = out.get(e.classname, 0) + 1
-    return dict(sorted(out.items()))

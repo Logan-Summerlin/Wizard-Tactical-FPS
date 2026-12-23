@@ -1,18 +1,4 @@
-"""Dressing whole rooms: where a room's walls are free, and what goes there.
-
-A layout names a room (an air box of its :class:`~mapgen.negspace.NegativeSpace`)
-and a :class:`Style`; the openings are found from the neighbouring air, so a
-cornice stops at a door and a tapestry never hangs over one::
-
-    HALL = Style(cornice="ef_bronze", shaft="ef_column", ends="ef_bronze", beams="ef_timber")
-    dress(ns, "foundry", HALL).place(m)
-    P.merge(P.hanging((x, y, z), f, "ef_banner") for x, y, z, f in spots(ns, "foundry", 128, z=112)).place(m)
-
-Everything it places on a wall is above head height (104) or a ghost
-(:mod:`mapgen.prefabs.decor`).
-"""
-
-from __future__ import annotations
+"""Dressing whole rooms: where a room's walls are free, and what goes there."""
 
 from dataclasses import dataclass
 from typing import Iterator
@@ -20,7 +6,7 @@ from typing import Iterator
 from . import prefabs as P
 from .negspace import AirBox, NegativeSpace
 
-#: (side of the room the wall is on, direction the wall faces, axis it runs along).
+# (side of the room the wall is on, direction the wall faces, axis it runs along).
 _SIDES = (("-x", "+x", 1), ("+x", "-x", 1), ("-y", "+y", 0), ("+y", "-y", 0))
 
 
@@ -30,7 +16,7 @@ class Run:
 
     side: str
     facing: str
-    #: The wall plane's coordinate and the stretch along the wall.
+    # The wall plane's coordinate and the stretch along the wall.
     plane: float
     lo: float
     hi: float
@@ -58,8 +44,7 @@ def _cut(spans: list[tuple[float, float]], lo: float, hi: float) -> list[tuple[f
 
 
 def wall_runs(ns: NegativeSpace, room: str, z0: float, z1: float, min_length: float = 32) -> list[Run]:
-    """The stretches of the room's walls that are solid from ``z0`` to
-    ``z1`` (world heights): no door, window, alcove or other room there."""
+    """The stretches of the room's walls that are solid from ``z0`` to ``z1`` (world heights)."""
     r = ns.get(room)
     out = []
     for side, facing, axis in _SIDES:
@@ -81,10 +66,8 @@ def _opens(a: AirBox, k: int, plane: float, low_side: bool, z0: float, z1: float
 
 def spots(ns: NegativeSpace, room: str, width: float, z: float, height: float = 128, spacing: float = 256,
           sides: str = "", margin: float = 24, skip: tuple[int, ...] = ()) -> Iterator[tuple]:
-    """Evenly spaced places for things ``width`` wide and ``height`` tall
-    whose bottom is ``z`` above the room's floor: ``(x, y, z, facing)``, one
-    or more per free wall stretch. ``sides`` limits the walls ("+x-y"),
-    ``skip`` leaves out places by their number (0-based)."""
+    """Evenly spaced places for things ``width`` wide and ``height`` tall whose bottom is ``z`` above the room's
+    floor: ``(x, y, z, facing)``, one or more per free wall stretch."""
     r = ns.get(room)
     bottom = r.mins[2] + z
     n = 0
@@ -101,25 +84,24 @@ def spots(ns: NegativeSpace, room: str, width: float, z: float, height: float = 
 
 @dataclass(frozen=True)
 class Style:
-    """What :func:`dress` adds to a room. A texture of None leaves the part out."""
+    """What `dress` adds to a room. A texture of None leaves the part out."""
 
-    #: Moulding under the ceiling (its texture) and its size.
+    # Moulding under the ceiling (its texture) and its size.
     cornice: str | None = None
     cornice_size: float = 16
-    #: Half pillars on corbels (shaft texture, corbel and capital texture), one per ``shaft_every``.
+    # Half pillars on corbels (shaft texture, corbel and capital texture), one per ``shaft_every``.
     shaft: str | None = None
     ends: str | None = None
     shaft_every: float = 256
     shaft_width: float = 32
-    #: Ceiling beams across the room's short side.
+    # Ceiling beams across the room's short side.
     beams: str | None = None
     beam_every: float = 192
     beam_size: float = 24
 
 
 def shaft_places(ns: NegativeSpace, room: str, style: Style) -> list[tuple[Run, float]]:
-    """The wall shafts of a room: (run, position along it). Every free wall
-    stretch of 160 or more gets one near each end and one per ``shaft_every``."""
+    """The wall shafts of a room: (run, position along it)."""
     r = ns.get(room)
     out = []
     for run in wall_runs(ns, room, r.mins[2] + P.CLEAR_HEIGHT, r.maxs[2], 160):
@@ -131,8 +113,7 @@ def shaft_places(ns: NegativeSpace, room: str, style: Style) -> list[tuple[Run, 
 
 
 def dress(ns: NegativeSpace, room: str, style: Style) -> P.Prefab:
-    """The architecture of one room: cornice, wall shafts and ceiling beams.
-    A room open to the sky or lower than 176 gets no shafts."""
+    """The architecture of one room: cornice, wall shafts and ceiling beams."""
     r = ns.get(room)
     (x0, y0, z0), (x1, y1, z1) = r.mins, r.maxs
     out = P.Prefab()

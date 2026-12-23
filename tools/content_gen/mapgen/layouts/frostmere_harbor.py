@@ -1,123 +1,12 @@
-"""frostmere_harbor: Frostmere Harbor, a frozen port at dawn under an aurora (pre-alpha map).
-
-Brief: docs/design/maps-prealpha.md section 6; sizes and timings PREALPHA_PLAN §4.2; rules P1-P49
-docs/design/map-design-principles.md. Half outdoors: a snowed-in market square between red and blue timber houses,
-the market hall in the west (Nexus A, warm), a ship frozen into the boathouse in the east (Nexus B, cool).
-
-Plan (+X east, +Y north; one character is 36 u wide, one row 80 u; ``=`` is a passage through a wall)::
-
-    1560                                         [                   ]==[                 ]
-    1480                                         [                   ]==[                 ]
-    1400                 [                    ]==[  HARBOUR-MASTER   ]==[                 ]
-    1320                 [                    ]==[      Wardens      ]  [  KEEPERS' YARD  ]
-    1240                 [     CHANDLERY      ]==[                   ]  [                 ]
-    1160                 [                    ]  [                   ]  [                 ]
-    1080                 [                    ]                         [                 ]
-    1000                  =====   =====                                 ====       ======
-     920                  =====   [    ]  [                 ]         [    ]       ======
-     840                  =====   [    ]==[    SAILMAKER    ][       ][    ]       ======
-     760   [                   ]  [    ]==[ loft +176 above ]         [KEEP]     [                   ]
-     680   [                   ]  [CHND]  [                 ]         [ ERS]     [                   ]
-     600   [    MARKET HALL    ]  [ROW ]                              [LANE]     [     BOATHOUSE     ]
-     520   [      NEXUS A      ]==[    ]                     [       ][    ]     [      NEXUS B      ]
-     440   [    hearth (w),    ]==[    ]                     [       ]  [  ]     [  ship's deck 0,   ]
-     360   [ gallery +176 (ne) ]  [    ]                      =====    [[  ]][  ][      ice -64      ]
-     280   [                   ]  [ MKT  ][            ][          ]   [[  ]][  ][                   ]
-     200   [                   ]  [ ROW  ][            ][          ]   [ICE][   ][                   ]
-     120   [                   ]          [            ][          ]   [CEL][   ][                   ]
-      40               ======             [   SQUARE   ][ (bridge  ]   [LAR]              [      ] ==
-     -40   [                  ]           [  fountain  ][  +176)   ][ NETS ]             [          ]
-    -120   [    FORECOURT     ]           [            ][          ][      ]             [  BASIN   ]
-    -200   [                  ]           [            ][          ]   [  ]              [ ice -64  ]
-    -280   =====                          [            ][          ]   [  ]              [          ]
-    -360   [            ]                  =====              =====    [  ]              [          ]
-    -440   [   CHART    ]                  =====              =====    [  ]              [          ]
-    -520   [    ROOM    ]        [    ][       ]             [      ][    ]    [      ]==[          ]
-    -600   [            ][LEDGR ][    ][       ]             [      ][    ]    [      ]==[          ]
-    -680   [            ]        [    ]                              [    ]    [      ]  [          ]
-    -760           [     ]       [COOP]  [                        ]  [ CUS]    [ FISH ]  [          ]
-    -840           [     ]       [ERS ]  [      CUSTOMS HOUSE     ]==[TOMS]    [HOUSE ]  [          ]
-    -920           [ROPE ]       [ROW ]==[    loft +176 above:    ]==[ ROW]    [      ]  [          ]
-   -1000           [WALK ]       [    ]==[    way to the bridge   ]  [    ]====[      ]==[          ]
-   -1080           [     ]       [    ]  [                        ]  [    ]====[      ]==[   QUAY   ]
-   -1160           [     ]       [    ]  [                        ]  [    ]              [          ]
-   -1240            ======        ====                                =====              [          ]
-   -1320            [                  ]  [                       ] [                ]   [          ]
-   -1400            [                  ]==[                       ] [                ]   [          ]
-   -1480            [     COOPERAGE    ]==[         COVE          ] [  CUSTOMS YARD  ]   [          ]
-   -1560            [                  ]  [       Covenant        ]=[                ]===[          ]
-   -1640            [                  ]  [                       ]=[                ]===[          ]
-   -1720            [                  ]  [                       ]=[                ]===[          ]
-
-Callouts: Cove (Covenant spawn, the beached longship), Cooperage, Ropewalk, Chart Room, Ledgers, Forecourt, Coopers'
-Row, Customs House (its Loft above), Customs Yard (the whale ribs), Customs Row, Fish House, Quay (Crane, Net Shed),
-Basin, Square (Fountain, Bridge), Market Row, Chandlers' Row, Market Hall (Nexus A: Hearth, Counters, Gallery),
-Boathouse (Nexus B: Ship, Prow, Stage), Nets, Ice Cellar, Sailmaker (its Loft above), Chandlery, Keepers' Lane and
-Yard (the anchor), Harbour-master's Hall (Warden spawn).
-
-Lanes. A main = cooperage -> ropewalk -> chart room -> forecourt -> the hall's south door. B main = customs yard ->
-quay -> basin -> the water gate (ice) or the sea door (landing stage); the fish house is the covered way beside the
-quay. Mid = Coopers' Row or Customs Row -> the square, then Market Row (A) or the net passage (B). Above mid runs the
-high route: customs house stair -> loft -> covered bridge (+176) -> sail loft -> Chandlers' Row -> the gallery of A.
-Under it the ice cellar (-176) leads from Customs Row into the boathouse. The Wardens reach A by the chandlery or
-Chandlers' Row, B by the keepers' yard or the net passage, mid by the sail loft or the keepers' lane.
-
-Sites. A, the market hall (open, 768 x 768): south door (224), east door (160), the Wardens' north door (192) and the
-gallery's loft door. Two crate stacks, the counters and the stair are standing cover; a cask, two crates, two stalls
-and barrels are crouch cover. B, the boathouse (tight, 768 x 768): water gate (288, on the ice), sea door (96), the
-ice cellar's stair (144), the net passage (160) and the Wardens' north door (224). The ship's hull is the cover: her
-deck (0) and the walkways round her are 64 above the ice, four flights lead up; the mast's housing, the bow and cargo
-stand on the deck, bulwarks (40) run round it.
-
-Skill routes (each lip marked with ``kit_skill``, P23; margins from movement-metrics.md):
-
-1. Signature, the market climb: the counters in A, 56 (crouch-jump, 6.9 to spare), 96 (a jump of 40, 5.0 to spare),
-   152 (crouch-jump), then the gallery (176): behind the Wardens' hold without its stair.
-2. The coopers' climb: crates in Coopers' Row, 56 / 96 / 152, into the hatch of the customs loft (176): onto the
-   bridge without the stair in the customs house.
-3. The bridge gap: a break in the west parapet to drop 176 beside the fountain (no damage: a drop is safe to 210).
-4. The crane base on the quay: 56 (crouch-jump), then 96: an off-angle over the quay and the basin.
-
-Set pieces: the beached longship and the ship in the boathouse (serpent heads, shields, sail), the frozen mermaid
-fountain, the covered bridge on its arches, the harbour crane with its treadwheel and crate, the hearth of the market
-hall, the whale ribs over the way to the quay, the keepers' anchor, the lighthouse and two ice-bound ships in the
-harbour (scenery).
-
-Light plan: ``sky_aurora`` with a low rose-gold sun from the north-north-west (where the sky picture glows), a bright
-aurora ambient and a soft dawn fill in the streets, which the sun does not reach. Amber fill, lanterns, chandeliers
-and hearths in the houses; ice-blue fill and lanterns in the boathouse and the cellar. Minlight 108 keeps the shadow
-sides of the streets readable. Snow and ice are blue-grey mid-tones, and fights happen in front of plain boards or
-plaster (P34, P49), so both teams read.
-
-The sky is open: the yards end at the eaves (288; 384 beside the five tall houses) and one body of air up to z 768
-lies over all roofs. ``negative_space()`` returns the playable rooms and yards only; ``_add_scenery`` joins that air and
-the harbour to the built map. The tools that read ``negative_space()`` (plan, light per room, P47 room sizes) thus see
-the yards as the rooms they are for players.
-
-Timings, measured by the game's map rules (navmesh paths at 240 u/s): Covenant -> A 13.5 s, -> B 14.5 s, Wardens -> A
-7.6 s, -> B 7.9 s, rotation 12.2 s, mid lead 0.9 s (0.75 s bunny-hopping), first contact 7.4 s in the square, 4
-engagement areas (3 early), mid detour A 2.3 s, B 1.5 s, longest sightline 2,181 u, navmesh envelope 3,304 x 3,240 u,
-spawn sight 0 / 0. Light: floor mean 141, darkest luxel 49, no room over 4:1. 82 textures, 19.4 MB of map data, 6,000
-to 34,000 triangles in view at eight measured places.
-
-Bot balance: docs/design/maps-prealpha.md, section 7.
-
-Warnings of map_report that stay, by design: the five openings of the high route count as 112 tall because the yards
-of ``negative_space()`` end at the eaves (they are 128); the square is two rooms with an open seam 672 wide under the
-bridge, whose piers and arches divide it; the walkways, the stage and the hull in the boathouse are 64 above the ice
-(floors reached by flights of steps, not cover: 64 is just over a crouch-jump).
-"""
-
-from __future__ import annotations
+"""Frostmere Harbor, a frozen port at dawn (`sky_aurora`), half outdoors: a market square between timber houses, the
+market hall in the west (Nexus A), a ship frozen into the boathouse in the east (Nexus B). negative_space()
+returns the playable rooms only; _add_scenery joins the open sky and the harbour to the built map."""
 
 import dataclasses
 import math
 from typing import Iterable, NamedTuple, Sequence
 
-from .. import MapFile, NegativeSpace
-from .. import dressing as D
-from .. import lighting as L
-from .. import prefabs as P
+from .. import MapFile, NegativeSpace, dressing as D, lighting as L, prefabs as P
 from ..brushes import box, prism
 from ..geometry import Brush, TexSpec
 from ..mapfile import point_entity
@@ -156,16 +45,15 @@ ICE_BLUE = (140, 190, 255)
 ICE_FILL = (172, 204, 255)
 DAWN = (255, 214, 190)
 COSY = (255, 214, 170)
-OUTDOOR = dataclasses.replace(
-    L.OVERCAST, name="aurora_dawn", minlight_color=(230, 232, 250),
-    sun={"angle": 294, "pitch": -40, "_light": 185, "_color": (255, 190, 150), "_ambient": 580,
-         "_ambient_color": (196, 214, 255), "_penumbra": 3},
-    fog=((150, 150, 190), 2400, 9000), minlight=108)
+OUTDOOR = dataclasses.replace(L.OVERCAST, name="aurora_dawn", minlight_color=(230, 232, 250),
+                              sun={"angle": 294, "pitch": -40, "_light": 185, "_color": (255, 190, 150),
+                                   "_ambient": 580, "_ambient_color": (196, 214, 255), "_penumbra": 3},
+                              fog=((150, 150, 190), 2400, 9000), minlight=108)
 INDOOR = dataclasses.replace(L.INDOOR, fill=L.Fixture(245, 0.4), fixtures={
     "lantern": L.Fixture(150, 0.6), "chandelier": L.Fixture(140, 0.55), "torch": L.Fixture(180, 0.6),
     "forge": L.Fixture(200, 0.6), "candles": L.Fixture(120, 0.8), "site": L.Fixture(120, 0.5)})
-LOW_ROOM = dataclasses.replace(L.INDOOR, fill=L.Fixture(230, 0.4), fill_spacing=288)      # up to 224 high
-PASSAGE = dataclasses.replace(L.INDOOR, fill=L.Fixture(140, 0.5))                          # up to 224 long
+LOW_ROOM = dataclasses.replace(L.INDOOR, fill=L.Fixture(230, 0.4), fill_spacing=288)  # up to 224 high
+PASSAGE = dataclasses.replace(L.INDOOR, fill=L.Fixture(140, 0.5))  # up to 224 long
 STREET = dataclasses.replace(L.INDOOR, fill=L.Fixture(165, 0.45))
 
 # Doors walked through from south to north (the others run east-west).
@@ -355,7 +243,7 @@ SITE_A = ((-1472, 208, 0), (-1008, 672, 128))
 SITE_B = ((1024, 176, ICE), (1536, 688, 112))
 
 # Landmarks.
-BRIDGE = (0, 160)                 # x of the covered bridge
+BRIDGE = (0, 160)  # x of the covered bridge
 FOUNTAIN = (-150, -16)
 CHART_TABLE = (-1390, -510)
 NET_SHED = (1392, -980, 1632, -820)
@@ -384,8 +272,7 @@ HINTS = [
 
 
 def negative_space() -> NegativeSpace:
-    """The playable rooms and yards (what players walk in and the tools measure). The open sky over the
-    roofs and the frozen harbour are scenery: :func:`_add_scenery` joins them to the built map only."""
+    """The playable rooms and yards (what players walk in and the tools measure)."""
     ns = NegativeSpace(ENV_MINS, ENV_MAXS, sky_texture=SKY, filler="fm_stone")
     for name, mins, maxs, skin, sky in ROOMS:
         floor, wall, ceil = SKINS[skin]
@@ -395,8 +282,7 @@ def negative_space() -> NegativeSpace:
 
 
 def _add_scenery(ns: NegativeSpace) -> None:
-    """The air above the town and the frozen harbour east of the quay. The yards end at the eaves and open
-    into it, so roofs, masts and towers stand against the sky from everywhere."""
+    """The air above the town and the frozen harbour east of the quay."""
     for a in ns.air:
         a.sky = False
     x1, y0, y1 = TOWN[2], TOWN[1] + 2 * RING, TOWN[3] - 2 * RING
@@ -408,8 +294,7 @@ def _add_scenery(ns: NegativeSpace) -> None:
 
 
 def _sky_cells() -> list[tuple[tuple, tuple, str]]:
-    """The town cut into boxes from the eaves to the sky: over a tall house they start at HIGH_EAVES;
-    the outer ring has sky on its sides."""
+    """The town cut into boxes from the eaves to the sky: over a tall house they start at HIGH_EAVES."""
     x0, y0, x1, y1 = TOWN
     xs = sorted({x0, x0 + RING, x1 - RING, x1, *(v for h in TALL_HOUSES for v in (h[0], h[2]))})
     ys = sorted({y0, y0 + RING, y1 - RING, y1, *(v for h in TALL_HOUSES for v in (h[1], h[3]))})
@@ -420,7 +305,6 @@ def _sky_cells() -> list[tuple[tuple, tuple, str]]:
             return EAVES, SKY
         tall = any(h[0] < cx < h[2] and h[1] < cy < h[3] for h in TALL_HOUSES)
         return (HIGH_EAVES if tall else EAVES), TIMBER
-
     out = []
     for j in range(len(ys) - 1):
         i = 0
@@ -434,25 +318,11 @@ def _sky_cells() -> list[tuple[tuple, tuple, str]]:
     return out
 
 
-# ---------------------------------------------------------------------------
-# Small parts
-# ---------------------------------------------------------------------------
-
-def _box(mins: Sequence[float], maxs: Sequence[float], texture: TexSpec) -> P.Prefab:
-    """One detail box."""
-    return P.Prefab(detail=[box(mins, maxs, texture)])
-
+# ---- Small parts ----
 
 def _deck(mins: Sequence[float], maxs: Sequence[float]) -> P.Prefab:
     """A boarded floor on timbers: the structural walk surfaces."""
-    return P.Prefab(world=[box(mins, maxs, WOOD)])
-
-
-def _frustum(x: float, y: float, z0: float, z1: float, r0: float, r1: float, texture: TexSpec, sides: int = 8) -> Brush:
-    """An upright n-gon that narrows (or widens) from r0 to r1."""
-    ring = [(math.cos(math.tau * (i + 0.5) / sides), math.sin(math.tau * (i + 0.5) / sides)) for i in range(sides)]
-    return P.solid_between([(x + r0 * c, y + r0 * s, z0) for c, s in ring],
-                           [(x + r1 * c, y + r1 * s, z1) for c, s in ring], texture)
+    return P.slab(mins, maxs, WOOD)
 
 
 def _strut(a: Sequence[float], b: Sequence[float], width: float, texture: TexSpec) -> Brush:
@@ -496,13 +366,12 @@ def _framed(mins: Sequence[float], maxs: Sequence[float], texture: str, top: str
     return b
 
 
-#: How a pile of crates reaches a height in courses (cover heights, and the steps of the market climb).
+# How a pile of crates reaches a height in courses (cover heights, and the steps of the market climb).
 COURSES = {40: (40,), 56: (56,), 96: (56, 40), 152: (56, 40, 56)}
 
 
 def _crates(mins: Sequence[float], maxs: Sequence[float], snow: bool = False) -> P.Prefab:
-    """A pile of crates that fills the box ``mins..maxs``: courses of crates about 64 wide, the upper ones a
-    little smaller, so the pile reads as cargo and not as one block."""
+    """A pile of crates that fills the box ``mins..maxs``."""
     out, z = [], mins[2]
     courses = COURSES[round(maxs[2] - mins[2])]
     for k, high in enumerate(courses):
@@ -530,8 +399,8 @@ def _fir(x: float, y: float, z: float = 0, height: float = 290) -> P.Prefab:
     out, step = [], (height - 108) / 3.3
     for i in range(3):
         z0, r = z + 106 + i * step, 62 - 15 * i
-        out += [_frustum(x, y, z0, z0 + step * 0.8, r, r * 0.5, "mw_moss", 8),
-                _frustum(x, y, z0 + step * 0.55, z0 + step * 1.35, r * 0.78, r * 0.16, "fm_snow", 8)]
+        out += [P.frustum(x, y, z0, z0 + step * 0.8, r, r * 0.5, "mw_moss", 8),
+                P.frustum(x, y, z0 + step * 0.55, z0 + step * 1.35, r * 0.78, r * 0.16, "fm_snow", 8)]
     return P.Prefab(detail=[prism((x, y), 9, 6, z, z + 110, "wood_beam1")], ghost=out)
 
 
@@ -541,19 +410,16 @@ def _lantern_row(points: Iterable[Sequence[float]], ceiling: float, colour, drop
 
 
 def _lamp(x: float, y: float) -> P.Prefab:
-    """A street lamp with an amber light."""
     return P.lamp_post((x, y, 0), 168, OUTDOOR, L.CANDLE)
 
 
 def _coil(x: float, y: float, z: float = 0, turns: int = 3) -> P.Prefab:
     """A coil of rope, 8 per turn (three turns: 24, stepped over in a jump)."""
-    return P.Prefab(detail=[prism((x, y), 26 - 3 * i, 10, z + 8 * i, z + 8 * i + 8, "fm_canvas")
-                            for i in range(turns)])
+    return P.Prefab(detail=[prism((x, y), 26 - 3 * i, 10, z + 8 * i, z + 8 * i + 8, "fm_canvas") for i in range(turns)])
 
 
 def _staves(b: Brush, x: float, y: float, top: float) -> Brush:
-    """Turn the barrel texture round the sides of an 8-sided brush: 24 texels per side, its hoops level, its upper
-    edge (the barrel's lid) at height ``top``."""
+    """Turn the barrel texture round the sides of an 8-sided brush."""
     for k, face in enumerate(f for f in b.faces if abs(f.normal[2]) < 0.9):
         flat = math.hypot(face.normal[0], face.normal[1])
         across = (-face.normal[1] / flat, face.normal[0] / flat, 0)
@@ -571,15 +437,14 @@ def _barrels(floor: Sequence[float], count: int, top: str = "wood_plank1") -> P.
     skin = {"top": top, "all": "fm_barrel"}
     for dx, dy in ((0, 0), (36, 0), (18, 33), (-18, 33))[:count]:
         cx, cy = x + dx, y + dy
-        out += [_staves(_frustum(cx, cy, z, z + 20, 14, 18, skin), cx, cy, high),
-                _staves(_frustum(cx, cy, z + 20, high, 18, 14, skin), cx, cy, high)]
+        out += [_staves(P.frustum(cx, cy, z, z + 20, 14, 18, skin), cx, cy, high),
+                _staves(P.frustum(cx, cy, z + 20, high, 18, 14, skin), cx, cy, high)]
     return P.Prefab(detail=out)
 
 
 def _stack(mins: Sequence[float], maxs: Sequence[float], along: str, radius: float, texture: TexSpec,
            snow: bool = False) -> P.Prefab:
-    """Round things lying in layers that fill the box ``mins..maxs``: firewood, rolls of sailcloth. A solid core
-    closes the gaps, so it is honest cover."""
+    """Round things lying in layers that fill the box ``mins..maxs``: firewood, rolls of sailcloth."""
     i, j = (0, 1) if along == "x" else (1, 0)
     out = [box([m + 5 for m in mins[:2]] + [mins[2]], [m - 5 for m in maxs], texture)]
     n, layers = round((maxs[j] - mins[j]) / (2 * radius)), round((maxs[2] - mins[2]) / (2 * radius))
@@ -588,9 +453,8 @@ def _stack(mins: Sequence[float], maxs: Sequence[float], along: str, radius: flo
             c, z, inset = mins[j] + (2 * a + 1) * radius, mins[2] + (2 * b + 1) * radius, 4 * ((a * 2 + b) % 3 == 0)
             ends = []
             for end in (mins[i] + inset, maxs[i] - inset):
-                ring = [
-                    (c + radius * math.cos(math.tau * (k + 0.5) / 6), z + radius * math.sin(math.tau * (k + 0.5) / 6))
-                    for k in range(6)]
+                ring = [(c + radius * math.cos(math.tau * (k + 0.5) / 6),
+                         z + radius * math.sin(math.tau * (k + 0.5) / 6)) for k in range(6)]
                 ends.append([(end, u, v) if along == "x" else (u, end, v) for u, v in ring])
             out.append(P.solid_between(ends[0], ends[1], texture))
     if snow:
@@ -599,8 +463,7 @@ def _stack(mins: Sequence[float], maxs: Sequence[float], along: str, radius: flo
 
 
 def _trodden(*paths: Sequence[Sequence[float]]) -> P.Prefab:
-    """Paths trodden through the snow, down to the cobbles: flat convex polygons whose crossings differ by a hair in
-    height, so that they do not flicker. Nobody collides with them."""
+    """Paths trodden through the snow, down to the cobbles."""
     return P.Prefab(ghost=[P.solid_between([(x, y, 0) for x, y in path], [(x, y, 0.5 + 0.25 * i) for x, y in path],
                                            {"top": "fm_cobble", "all": "skip"}) for i, path in enumerate(paths)])
 
@@ -608,9 +471,8 @@ def _trodden(*paths: Sequence[Sequence[float]]) -> P.Prefab:
 def _sledge(x: float, y: float, facing: str) -> P.Prefab:
     """A loaded sledge, 40 high: crouch cover."""
     f = P.Frame((x, y, 0), facing)
-    det = [
-        f.box(-48, 48, -24, 24, 12, 18, "fm_deck"),
-        f.box(-40, 28, -20, 20, 18, 40, {"top": "fm_snow", "all": "fm_canvas"})]
+    det = [f.box(-48, 48, -24, 24, 12, 18, "fm_deck"),
+           f.box(-40, 28, -20, 20, 18, 40, {"top": "fm_snow", "all": "fm_canvas"})]
     for t in (-20, 20):
         det += _polyline([f.pt(-52, t, 4), f.pt(48, t, 4), f.pt(66, t, 14), f.pt(70, t, 28)], 6, "wood_beam1")
     return P.Prefab(detail=det)
@@ -621,9 +483,8 @@ def _heap(x: float, y: float, r: float = 52) -> P.Prefab:
     out = []
     for dx, dy, k, h in ((0, 0, 1, 40), (0.7, 0.4, 0.75, 25), (-0.55, -0.5, 0.75, 20)):
         cx, cy, rk = x + dx * r * 0.7, y + dy * r * 0.7, r * k
-        out += [
-            _frustum(cx, cy, 0, h * 0.6, rk, rk * 0.72, "fm_snow"),
-            _frustum(cx, cy, h * 0.6, h, rk * 0.72, rk * 0.25, "fm_snow")]
+        out += [P.frustum(cx, cy, 0, h * 0.6, rk, rk * 0.72, "fm_snow"),
+                P.frustum(cx, cy, h * 0.6, h, rk * 0.72, rk * 0.25, "fm_snow")]
     return P.Prefab(detail=out)
 
 
@@ -641,11 +502,9 @@ def _fish_line(a: Sequence[float], b: Sequence[float]) -> P.Prefab:
     return P.Prefab(ghost=out)
 
 
-# ---------------------------------------------------------------------------
-# House fronts and roofs
-# ---------------------------------------------------------------------------
+# ---- House fronts and roofs ----
 
-#: The white boards of a house front stand this far off the wall (ghosts: nobody snags on them).
+# The white boards of a house front stand this far off the wall (ghosts: nobody snags on them).
 BOARD = 5
 
 
@@ -729,9 +588,8 @@ def _lit_window(x: float, y: float, z: float, facing: str, frame: str, light: bo
     """A lit window 48 x 96 in a wooden frame with snow on its sill; every second one also glows on the snow."""
     f = P.Frame((x, y, z), facing)
     out = P.hanging((x, y, z), facing, "fm_window", 96, back=frame)
-    out.ghost += [
-        f.box(0, 1.5, -33, 33, -8, 105, frame),
-        f.box(0, 12, -36, 36, -8, 3, {"top": "fm_snow", "all": frame})]
+    out.ghost += [f.box(0, 1.5, -33, 33, -8, 105, frame),
+                  f.box(0, 12, -36, 36, -8, 3, {"top": "fm_snow", "all": frame})]
     if light:
         out.entities.append(point_entity("light", f.pt(40, 0, 32), light=130, _color=L.CANDLE, wait=1.1))
     return out
@@ -843,7 +701,6 @@ def _wheel(center: Sequence[float], axis: str, radius: float, thick: float, rim:
     def at(r: float, a: float, d: float) -> tuple[float, float, float]:
         u, v = r * math.cos(a), r * math.sin(a)
         return (x + d, y + u, z + v) if axis == "x" else (x + u, y + d, z + v)
-
     out, n, r1 = [], 12, radius * 0.82
     for i in range(n):
         a, b = math.tau * i / n, math.tau * (i + 1) / n
@@ -856,12 +713,11 @@ def _wheel(center: Sequence[float], axis: str, radius: float, thick: float, rim:
     return P.Prefab(detail=out)
 
 
-# ---------------------------------------------------------------------------
-# Mid: the harbour square, the frozen mermaid fountain, the covered bridge
-# ---------------------------------------------------------------------------
+# ---- Mid ----
 
 def _mermaid(x: float, y: float, z: float, k: float = 1.35) -> list[Brush]:
-    """The mermaid of the harbour's arms, looking south: her tail curls round the plinth, one arm holds a lantern up."""
+    """The mermaid of the harbour's arms, looking south: her tail curls round the plinth, one arm holds a lantern
+    up."""
     f = P.Frame((x, y, 0), "-y")
 
     def limb(points: Sequence[Sequence[float]], widths: Sequence[float], texture: str = "fm_column") -> list[Brush]:
@@ -869,8 +725,7 @@ def _mermaid(x: float, y: float, z: float, k: float = 1.35) -> list[Brush]:
         return [_strut(a, b, w * k, texture) for a, b, w in zip(pts, pts[1:], widths)]
 
     def body(z0: float, z1: float, r0: float, r1: float, texture: str = "fm_column") -> Brush:
-        return _frustum(x, y, z + z0 * k, z + z1 * k, r0 * k, r1 * k, texture)
-
+        return P.frustum(x, y, z + z0 * k, z + z1 * k, r0 * k, r1 * k, texture)
     out = [body(0, 24, 18, 14, "fm_bigstone"), body(24, 44, 14, 9), body(44, 64, 9, 14), body(64, 71, 14, 5),
            body(70, 78, 6, 8), body(78, 90, 8, 4)]
     out += limb([(6, 4, 14), (24, 12, 6), (32, 30, 5), (24, 46, 16), (10, 50, 34)], (18, 14, 11, 8), "fm_bigstone")
@@ -882,19 +737,17 @@ def _mermaid(x: float, y: float, z: float, k: float = 1.35) -> list[Brush]:
     lx, ly = f.pt(10 * k, -22 * k)[:2]
     out += [box((lx - 9, ly - 9, z + 106 * k), (lx + 9, ly + 9, z + 109 * k), TRIM),
             box((lx - 6, ly - 6, z + 109 * k), (lx + 6, ly + 6, z + 122 * k), "ak_window"),
-            _frustum(lx, ly, z + 122 * k, z + 130 * k, 12, 3, TRIM, 4)]
+            P.frustum(lx, ly, z + 122 * k, z + 130 * k, 12, 3, TRIM, 4)]
     return out
 
 
 def _fountain() -> P.Prefab:
-    """The frozen fountain. Its rim is crouch cover; the ice frozen round the plinth (96) is the solid mass
-    that keeps the square's south doors and Chandlers' Row out of each other's sight."""
     x, y = FOUNTAIN
     ring = [(x + 108 * math.cos(math.tau * (i + 0.5) / 8), y + 108 * math.sin(math.tau * (i + 0.5) / 8))
             for i in range(9)]
     rim = [_bulwark(a, b, 0, 40, 16, {"top": "fm_snow", "all": "fm_stone"}) for a, b in zip(ring, ring[1:])]
-    rim += [prism((x, y), 104, 8, 0, 28, "fm_ice"), _frustum(x, y, 28, 60, 70, 54, "fm_ice"),
-              _frustum(x, y, 60, 96, 54, 46, "fm_ice"), prism((x, y), 48, 8, 96, 104, {"top": "fm_snow", "all": TRIM})]
+    rim += [prism((x, y), 104, 8, 0, 28, "fm_ice"), P.frustum(x, y, 28, 60, 70, 54, "fm_ice"),
+              P.frustum(x, y, 60, 96, 54, 46, "fm_ice"), prism((x, y), 48, 8, 96, 104, {"top": "fm_snow", "all": TRIM})]
     out = P.Prefab(detail=rim + _mermaid(x, y, 104))
     out.entities += [point_entity("light", (x - 50, y - 50, 236), light=170, _color=L.CANDLE, wait=0.8),
                      point_entity("env_glow", (x - 30, y - 14, 258), model="sprites/glow_soft", rendercolor=L.CANDLE,
@@ -903,9 +756,7 @@ def _fountain() -> P.Prefab:
 
 
 def _bridge() -> P.Prefab:
-    """The covered bridge, z 176, between the customs loft and the sail loft: boarded parapets, an open band to
-    see and cast through, a snowed-in roof, on two stone piers and three arches. The gap in its west parapet
-    (skill trim) is a way to drop beside the fountain."""
+    """The covered bridge, z 176, between the customs loft and the sail loft."""
     x0, x1 = BRIDGE
     cx, y0, y1 = (x0 + x1) / 2, -320, 352
     board = {"top": "fm_deck", "all": "fm_redboard"}
@@ -914,17 +765,17 @@ def _bridge() -> P.Prefab:
         box((x1 - 8, y0, UP), (x1, y1, UP + 40), board),
         box((x0, y0, UP), (x0 + 8, 24, UP + 40), board),
         box((x0, 120, UP), (x0 + 8, y1, UP + 40), board)])
-    out += _box((x0 - 2, 24, 170), (x0 + 14, 120, UP + 1), {"top": P.SKILL_TRIM, "all": P.SKILL_TRIM})
+    out += P.block((x0 - 2, 24, 170), (x0 + 14, 120, UP + 1), {"top": P.SKILL_TRIM, "all": P.SKILL_TRIM})
     ys = [y0 + 8 + i * (y1 - y0 - 16) / 6 for i in range(7)]
     for x, side in ((x0, -1), (x1 - 8, 9)):
-        out += _box((x, y0, 284), (x + 8, y1, 304), TIMBER)
+        out += P.block((x, y0, 284), (x + 8, y1, 304), TIMBER)
         out.detail += [box((x - 2, y - 6, UP - 24), (x + 10, y + 6, 304), TIMBER) for y in ys]
-        for a, b in zip(ys, ys[1:]):                                                     # braces under the roof
+        for a, b in zip(ys, ys[1:]):  # braces under the roof
             out.ghost += [_strut((x + side, a + 5, 256), (x + side, a + 30, 288), 6, TIMBER),
                           _strut((x + side, b - 5, 256), (x + side, b - 30, 288), 6, TIMBER)]
     out += P.gable_roof((x0 - 8, y0, 304), (x1 + 8, y1, 408), "y", ROOF_SNOW, "fm_redboard", 20)
     for y in (-160, 128):
-        out += _box((x0 + 8, y, 0), (x1 - 8, y + 48, 160), "fm_bigstone")
+        out += P.block((x0 + 8, y, 0), (x1 - 8, y + 48, 160), "fm_bigstone")
     for y, width in ((-240, 160), (8, 240), (264, 176)):
         out += P.arch((cx, y, 0), "y", width, 160 - width / 2, 160, 144, "round", "fm_bigstone", "fm_stone")
     out += _lantern_row([(cx, y) for y in (-240, 16, 272)], 304, L.CANDLE, 28)
@@ -935,8 +786,7 @@ def _bridge() -> P.Prefab:
 
 
 def _stall(x: float, y: float, facing: str, width: float, cloth: str, goods: str) -> P.Prefab:
-    """A market stall, its back to a wall: a counter (40, crouch cover), a striped awning above head height,
-    ``goods`` on the counter: fish on ice, or casks and bales."""
+    """A market stall, its back to a wall: a counter."""
     f, w = P.Frame((x, y, 0), facing), width / 2
     out = [f.box(40, 64, -w, w, 0, 34, "wood_plank1"), f.box(36, 68, -w - 2, w + 2, 34, 40, "fm_deck")]
     out += [f.box(s, s + 6, t, t + 6, 0, 116, TIMBER) for s in (2, 62) for t in (-w, w - 6)]
@@ -944,9 +794,8 @@ def _stall(x: float, y: float, facing: str, width: float, cloth: str, goods: str
     for i in range(n):
         t0, t1 = -w - 8 + i * (width + 16) / n, -w - 8 + (i + 1) * (width + 16) / n
         strip = cloth if i % 2 else "fm_canvas"
-        out += [
-            f.prism_t([(0, 140), (84, 112), (84, 116), (0, 145)], t0, t1, strip),
-            f.box(82, 85, t0, t1, 104, 114, strip)]
+        out += [f.prism_t([(0, 140), (84, 112), (84, 116), (0, 145)], t0, t1, strip),
+                f.box(82, 85, t0, t1, 104, 114, strip)]
     ghost = []
     if goods == "fish":
         ghost.append(f.box(42, 62, -w + 8, w - 8, 40, 44, "ef_crystal"))
@@ -991,9 +840,7 @@ def _square() -> P.Prefab:
     return out + P.merge(_lamp(x, y) for x, y in ((-330, 200), (-36, -270), (420, -150)))
 
 
-# ---------------------------------------------------------------------------
-# The Covenant's half: the cove, the customs house, cooperage, ropewalk, chart room
-# ---------------------------------------------------------------------------
+# ---- The Covenant's half ----
 
 def _boat(f: P.Frame, length: float, beam: float, side: float, hull: TexSpec = "fm_deck",
           inside: str = "fm_deck") -> P.Prefab:
@@ -1026,9 +873,8 @@ def _ship(f: P.Frame, length: float, beam: float, side: float, mast: float,
     if sail:
         foot, height = sail
         wide = height / 2 + 12
-        out.detail.append(
-            _strut(f.pt(0, -wide, foot + height + 6), f.pt(0, wide, foot + height + 6), max(5.0, beam / 14),
-                   "wood_beam1"))
+        out.detail.append(_strut(f.pt(0, -wide, foot + height + 6), f.pt(0, wide, foot + height + 6),
+                                 max(5.0, beam / 14), "wood_beam1"))
         reach = beam / 16 + 2
         out += P.hanging(f.pt(reach, 0, foot), f.front, "fm_sail", height, back="fm_canvas")
         out += P.hanging(f.pt(-reach, 0, foot), f.back, "fm_sail", height, back="fm_canvas")
@@ -1094,14 +940,14 @@ def _customs_house(ns: NegativeSpace) -> P.Prefab:
 def _cooperage(ns: NegativeSpace) -> P.Prefab:
     """The cooperage: a cask as tall as a man on the bench, staves, racks of barrels, the hoop forge."""
     out = P.forge((-944, -1712, 0), "+y", INDOOR, "ef_brick", hood=224)
-    out += _box((-1008, -1760, 0), (-880, -1744, 224), "ef_brick")
-    out += P.merge(_box((x, -1760, 0), (x + 16, -1672, 128), "ef_brick") for x in (-1008, -896))
+    out += P.block((-1008, -1760, 0), (-880, -1744, 224), "ef_brick")
+    out += P.merge(P.block((x, -1760, 0), (x + 16, -1672, 128), "ef_brick") for x in (-1008, -896))
     cask = P.Frame((-1010, -1490, 0), "+x")
     out.detail += [cask.box(-60, 60, -44, 44, 0, 12, TIMBER), *_cask(cask, 60, 42, 54)]
     for x in (-1216, -1152):
         for z in (20, 58, 96):
             out.detail += _cask(P.Frame((x, -1720, 0), "+y"), 36, 18, z + 4)
-    out += _box((-1250, -1760, 0), (-1118, -1684, 4), TIMBER)
+    out += P.block((-1250, -1760, 0), (-1118, -1684, 4), TIMBER)
     out += _crate(-608, -1440, 96) + _crate(-608, -1376) + _barrels((-760, -1300, 0), 3)
     out += P.table((-1230, -1430, 0), "+y", 144, 56) + _barrels((-1240, -1300, 0), 1)
     out += P.weapon_rack((-1280, -1580, 0), "+x", "ak_rack", 128, TIMBER)
@@ -1114,23 +960,20 @@ def _cask(f: P.Frame, half: float, radius: float, z: float) -> list[Brush]:
     """A cask lying along the frame's front, its middle at height z: two bellied halves, lids, iron hoops."""
 
     def ring(s: float, r: float) -> list[tuple[float, float, float]]:
-        return [
-            f.pt(s, r * math.cos(math.tau * (i + 0.5) / 8), z + r * math.sin(math.tau * (i + 0.5) / 8))
-            for i in range(8)]
-
+        return [f.pt(s, r * math.cos(math.tau * (i + 0.5) / 8), z + r * math.sin(math.tau * (i + 0.5) / 8))
+                for i in range(8)]
     out = []
     for e in (1, -1):
         out.append(P.solid_between(ring(0, radius), ring(e * half, radius * 0.8), "fm_deck"))
         out.append(P.solid_between(ring(e * half, radius * 0.68), ring(e * (half + 1.5), radius * 0.68), "wood_plank1"))
-        out += [
-            P.solid_between(ring(e * half * at - 3, radius * r), ring(e * half * at + 3, radius * r), "metal_plate1")
-            for at, r in ((0.3, 1.0), (0.85, 0.89))]
+        out += [P.solid_between(ring(e * half * at - 3, radius * r), ring(e * half * at + 3, radius * r),
+                                "metal_plate1") for at, r in ((0.3, 1.0), (0.85, 0.89))]
     return out
 
 
 def _ropewalk_and_chart_room() -> P.Prefab:
     """The ropewalk (the great wheel, hawsers under the roof) and the pilots' chart room."""
-    out = _wheel((-1320, -1080, 92), "x", 60, 16, TIMBER, 4) + _box((-1344, -1092, 0), (-1328, -1068, 96), TIMBER)
+    out = _wheel((-1320, -1080, 92), "x", 60, 16, TIMBER, 4) + P.block((-1344, -1092, 0), (-1328, -1068, 96), TIMBER)
     for x in (-1290, -1216, -1142):
         out.ghost.append(_strut((x, -1184, 152), (x, -736, 152), 6, "fm_canvas"))
     out += _crate(-1312, -960) + _coil(-1124, -1000) + _coil(-1124, -930, 0, 2)
@@ -1138,7 +981,7 @@ def _ropewalk_and_chart_room() -> P.Prefab:
     # Chart room: the great chart table, instruments, shelves.
     x, y = CHART_TABLE
     out += P.Prefab(detail=[_framed((x - 88, y - 56, 0), (x + 88, y + 56, 34), "vt_panel", TIMBER)])
-    out += _box((x - 96, y - 64, 34), (x + 96, y + 64, 40), {"top": "fm_deck", "all": TIMBER})
+    out += P.block((x - 96, y - 64, 34), (x + 96, y + 64, 40), {"top": "fm_deck", "all": TIMBER})
     out += P.merge(P.floor_inlay((x + e * 48, y, 40), "fm_chart", 88, "+y", TIMBER) for e in (-1, 1))
     out += P.floor_inlay((x, y, 0), "fm_rug", 224, "+x", TIMBER)
     out += P.bookshelf((-1632, -560, 0), "+x", 192, 144) + P.bookshelf((-1250, -736, 0), "+y", 160, 144)
@@ -1154,16 +997,14 @@ def _ropewalk_and_chart_room() -> P.Prefab:
 def _globe(x: float, y: float) -> P.Prefab:
     """A sea globe in a wooden cradle, 40 to its frame: crouch cover."""
     return P.Prefab(detail=[
-        _frustum(x, y, 0, 30, 14, 24, TIMBER),
+        P.frustum(x, y, 0, 30, 14, 24, TIMBER),
         prism((x, y), 28, 8, 30, 40, TIMBER),
-        _frustum(x, y, 40, 52, 18, 24, "fm_blueboard"),
-        _frustum(x, y, 52, 68, 24, 24, "fm_blueboard"),
-        _frustum(x, y, 68, 80, 24, 14, "fm_blueboard")])
+        P.frustum(x, y, 40, 52, 18, 24, "fm_blueboard"),
+        P.frustum(x, y, 52, 68, 24, 24, "fm_blueboard"),
+        P.frustum(x, y, 68, 80, 24, 14, "fm_blueboard")])
 
 
-# ---------------------------------------------------------------------------
-# The east: fish house, quay, basin, the frozen harbour
-# ---------------------------------------------------------------------------
+# ---- The east: fish house, quay, basin, the frozen harbour ----
 
 def _fish_house() -> P.Prefab:
     """The fish house, the covered way beside the quay: gutting tables, tubs, the smoke oven, hooks on rails."""
@@ -1182,18 +1023,17 @@ def _fish_house() -> P.Prefab:
     out += P.table((1000, -1040, 0), "+x", 144, 56) + _barrels((870, -1080, 0), 2)
     out += _crates((992, -850, 0), (1120, -786, 96)) + _crate(1088, -754) + _crate(872, -580, 96)
     for x in (930, 1030):
-        out += _box((x - 3, -1120, 178), (x + 3, -512, 184), "metal_plate1")
+        out += P.block((x - 3, -1120, 178), (x + 3, -512, 184), "metal_plate1")
         out += P.merge(P.chain((x, y, 178), 30, "hook") for y in range(-1060, -540, 130))
         out += _fish_line((x, -1040, 174), (x, -560, 174))
     return out + _lantern_row([(980, -960), (980, -640)], 208, L.CANDLE, 44)
 
 
 def _crane() -> P.Prefab:
-    """The harbour crane on its stone base (96, a crouch-jump up by the skill step): treadwheel, mast, a jib over
-    the quay with a crate on the chain. The base keeps the quay and the basin out of each other's sight."""
+    """The harbour crane on its stone base (96, a crouch-jump up by the skill step)."""
     stone = {"top": "fm_deck", "all": "fm_bigstone"}
-    out = _box((1184, -512, 0), (1376, -416, 96), stone)
-    out += _box((1376, -496, 0), (1440, -432, 56), {"top": "fm_deck", "+x": P.SKILL_TRIM, "all": "fm_bigstone"})
+    out = P.block((1184, -512, 0), (1376, -416, 96), stone)
+    out += P.block((1376, -496, 0), (1440, -432, 56), {"top": "fm_deck", "+x": P.SKILL_TRIM, "all": "fm_bigstone"})
     x, y = 1240, -464
     out.detail += [
         box((x - 16, y - 16, 96), (x + 16, y + 16, 424), TIMBER),
@@ -1206,9 +1046,10 @@ def _crane() -> P.Prefab:
 
 
 def _net_shed() -> P.Prefab:
-    """The net shed on the quay: a small blue house, nets drying on its walls; it bends the long view down the quay."""
+    """The net shed on the quay: a small blue house, nets drying on its walls; it bends the long view down the
+    quay."""
     x0, y0, x1, y1 = NET_SHED
-    out = _box((x0, y0, 0), (x1, y1, 160), {"-z": "skip", "all": "fm_blueboard"})
+    out = P.block((x0, y0, 0), (x1, y1, 160), {"-z": "skip", "all": "fm_blueboard"})
     out += P.gable_roof((x0, y0, 160), (x1, y1, 248), "x", ROOF_SNOW, "fm_blueboard", 14)
     for x in (x0, x1 - 12):
         out.detail += [box((x, y0 - 3, 0), (x + 12, y0, 160), TRIM), box((x, y1, 0), (x + 12, y1 + 3, 160), TRIM)]
@@ -1221,12 +1062,12 @@ def _net_shed() -> P.Prefab:
 def _quay() -> P.Prefab:
     """The quay along the frozen water: bollards, lamps, an upturned boat, cargo; the crane at its north end."""
     out = _crane() + _net_shed()
-    for y in range(-1700, -400, 160):                                                            # bollards
+    for y in range(-1700, -400, 160):  # bollards
         if not NET_SHED[1] - 20 < y < NET_SHED[3] + 20:
             out.detail += [prism((1610, y), 11, 8, 0, 32, "metal_plate1"),
                            prism((1610, y), 15, 8, 32, 40, "metal_plate1")]
     out += P.merge(_lamp(1600, y) for y in (-1580, -1140, -700))
-    out += P.Prefab(detail=[_frustum(1290, -1290, 0, 40, 72, 30, "fm_redboard", 6)])                 # an upturned boat
+    out += P.Prefab(detail=[P.frustum(1290, -1290, 0, 40, 72, 30, "fm_redboard", 6)])  # an upturned boat
     out += _crates((1184, -1180, 0), (1280, -1116, 96), True) + _crate(1500, -1240, 96) + _crate(1444, -1224)
     out += _barrels((1560, -760, 0), 3, "fm_snow") + _crate(1240, -700)
     out += _coil(1560, -1420) + _heap(1220, -1440, 36)
@@ -1250,32 +1091,31 @@ def _basin() -> P.Prefab:
 
 def _lighthouse(x: float, y: float) -> P.Prefab:
     """The lighthouse on its rock in the frozen harbour: seen over the roofs from every yard on the east side."""
-    out = P.Prefab(detail=[
-        _frustum(x, y, SEA, SEA + 70, 260, 190, "rock1", 9),
-        _frustum(x, y, SEA + 70, SEA + 110, 190, 140, {"top": "fm_snow", "all": "rock1"}, 9)])
+    out = P.Prefab(detail=[P.frustum(x, y, SEA, SEA + 70, 260, 190, "rock1", 9),
+                           P.frustum(x, y, SEA + 70, SEA + 110, 190, 140, {"top": "fm_snow", "all": "rock1"}, 9)])
     z, r = SEA + 110, 96.0
     for i in range(6):
-        out.detail.append(_frustum(x, y, z, z + 92, r, r - 8, "ak_plaster" if i % 2 else "fm_redboard", 12))
+        out.detail.append(P.frustum(x, y, z, z + 92, r, r - 8, "ak_plaster" if i % 2 else "fm_redboard", 12))
         z, r = z + 92, r - 8
-    out.detail += [prism((x, y), 68, 12, z, z + 10, TRIM), _frustum(x, y, z + 10, z + 62, 34, 34, "ak_window", 8),
-                   _frustum(x, y, z + 62, z + 104, 48, 4, "ef_bronze", 8)]
-    out.entities += [
-        point_entity("env_glow", (x, y, z + 36), model="sprites/glow_soft", rendercolor=(255, 210, 140), scale=3.2,
-                     renderamt=220)]
+    out.detail += [prism((x, y), 68, 12, z, z + 10, TRIM), P.frustum(x, y, z + 10, z + 62, 34, 34, "ak_window", 8),
+                   P.frustum(x, y, z + 62, z + 104, 48, 4, "ef_bronze", 8)]
+    out.entities += [point_entity("env_glow", (x, y, z + 36), model="sprites/glow_soft", rendercolor=(255, 210, 140),
+                                  scale=3.2, renderamt=220)]
     return out
 
 
 def _harbour() -> P.Prefab:
-    """The frozen harbour, scenery behind the clip wall at the quay's edge: two moored ships, floes, the lighthouse."""
+    """The frozen harbour, scenery behind the clip wall at the quay's edge: two moored ships, floes, the
+    lighthouse."""
     edge = TOWN[2] - RING
-    out = P.Prefab(world=[box((1632, -1760, SEA), (1640, 0, SKY_Z), "clip")])
+    out = P.slab((1632, -1760, SEA), (1640, 0, SKY_Z), "clip")
     out += _ship(P.Frame((1850, -1290, SEA), "-y"), 640, 210, 130, 520, (190, 250))
     out += _ship(P.Frame((2130, -420, SEA), "+x"), 380, 130, 90, 380, None)
     out += _lighthouse(2060, 640)
     for i, (x, y, r) in enumerate(((1780, -760, 60), (1990, -860, 90), (2230, -1000, 70), (1760, -180, 70),
                                    (2200, -60, 80), (2250, -1560, 90), (1900, 1200, 90), (1800, 240, 50))):
-        out.detail.append(_frustum(x, y, SEA, SEA + 12 + 4 * (i % 3), r, r - 14, "fm_snow", 6 + i % 2))
-    for i, y in enumerate(range(-1700, 1660, 240)):                                  # the far shore
+        out.detail.append(P.frustum(x, y, SEA, SEA + 12 + 4 * (i % 3), r, r - 14, "fm_snow", 6 + i % 2))
+    for i, y in enumerate(range(-1700, 1660, 240)):  # the far shore
         h = (70, 120, 90, 150, 100)[i % 5]
         out.detail.append(
             P.solid_between([(edge - 60, y, SEA), (edge, y, SEA), (edge, y + 240, SEA), (edge - 60, y + 240, SEA)],
@@ -1284,12 +1124,11 @@ def _harbour() -> P.Prefab:
     return out
 
 
-# ---------------------------------------------------------------------------
-# Nexus A: the market hall
-# ---------------------------------------------------------------------------
+# ---- Nexus A: the market hall ----
 
 def _hearth(f: P.Frame, height: float) -> P.Prefab:
-    """A great hearth: a stone chimney breast 240 wide, a fire a man could walk into, a mantel, two mermaid reliefs."""
+    """A great hearth: a stone chimney breast 240 wide, a fire a man could walk into, a mantel, two mermaid
+    reliefs."""
     out = P.Prefab(detail=[f.box(0, 64, -120, -64, 0, 128, "fm_bigstone"), f.box(0, 64, 64, 120, 0, 128, "fm_bigstone"),
                            f.box(0, 8, -64, 64, 0, 128, "stone_brick1"), f.box(0, 80, -132, 132, 128, 144, TRIM),
                            f.prism_t([(0, 144), (64, 144), (40, 230), (0, 230)], -112, 112, "fm_bigstone"),
@@ -1301,26 +1140,25 @@ def _hearth(f: P.Frame, height: float) -> P.Prefab:
     for t in (-92, 92):
         out += P.hanging(f.pt(64, t, 8), f.front, "fm_relief", 112, back=TRIM)
     pos = f.pt(96, 0, 72)
-    out.entities += [
-        point_entity("light", pos, light=230, _color=L.TORCH, wait=0.5, style=L.STYLE_TORCH),
-        point_entity("env_glow", f.pt(40, 0, 40), model="sprites/glow_soft", rendercolor=L.EMBER, scale=1.3,
-                     renderamt=200),
-        point_entity("ambient_sound", f.pt(48, 0, 48), noise="world/torch_loop", volume=0.8, radius=640)]
+    out.entities += [point_entity("light", pos, light=230, _color=L.TORCH, wait=0.5, style=L.STYLE_TORCH),
+                     point_entity("env_glow", f.pt(40, 0, 40), model="sprites/glow_soft", rendercolor=L.EMBER,
+                                  scale=1.3, renderamt=200),
+                     point_entity("ambient_sound", f.pt(48, 0, 48), noise="world/torch_loop", volume=0.8, radius=640)]
     return out
 
 
 def _market(ns: NegativeSpace) -> P.Prefab:
-    """Nexus A: the market hall. Stalls and fish counters round an inlaid floor, the hearth in the west wall, the
-    gallery in the north-east corner over the Wardens' door, sails hung from a coffered ceiling."""
+    """Nexus A: the market hall."""
     x0, y0, x1, y1 = GALLERY
     out = _hearth(P.Frame((-1632, 440, 0), "+x"), 352)
     out += P.hanging((-1591, 440, 238), "+x", "kit_ban_war", 100, back=TIMBER)
     out += _deck((x0, y0, 160), (x1, y1, UP)) + P.stair_flight((x0 - 264, 768, 0), "+x", 128, UP, WOOD)
     # The gallery's boarded parapet is crouch cover: a Warden's second angle on the south door.
     board = {"top": TIMBER, "all": "fm_deck"}
-    out += _box((x0, y0, UP), (x1, y0 + 8, UP + 40), board) + _box((x0, y0 + 8, UP), (x0 + 8, 704, UP + 40), board)
+    out += P.block((x0, y0, UP), (x1, y0 + 8, UP + 40), board) + P.block((x0, y0 + 8, UP), (x0 + 8, 704, UP + 40),
+                                                                         board)
     # The fish counters under the gallery's edge: 56 (skill lip), 96, 152, then the gallery: the signature climb.
-    out += _box((-1312, 528, 0), (-1248, 592, 56),
+    out += P.block((-1312, 528, 0), (-1248, 592, 56),
                 {"top": "fm_deck", "-x": P.SKILL_TRIM, "-y": P.SKILL_TRIM, "all": "fm_crate"})
     out += _crates((-1248, 528, 0), (-1184, 592, 96)) + _crates((-1184, 528, 0), (-1120, 592, 152))
     # Standing cover on the floor, stalls along the walls.
@@ -1358,18 +1196,15 @@ def _cart(x: float, y: float) -> P.Prefab:
     out = _deck((x - 72, y - 30, 24), (x + 72, y + 30, 40)) + _crates((x - 56, y - 28, 40), (x + 40, y + 28, 96), True)
     for e in (1, -1):
         out += _wheel((x, y + e * 36, 26), "y", 26, 6, TIMBER, 4)
-    out += _box((x - 66, y - 26, 0), (x + 66, y + 26, 24), "wood_beam1")
+    out += P.block((x - 66, y - 26, 0), (x + 66, y + 26, 24), "wood_beam1")
     return out + P.Prefab(
         detail=[_strut((x + 72, y + e * 22, 34), (x + 130, y + e * 22, 8), 5, "wood_beam1") for e in (1, -1)])
 
 
-# ---------------------------------------------------------------------------
-# Nexus B: the boathouse and the icebound ship; the ice cellar
-# ---------------------------------------------------------------------------
+# ---- Nexus B: the boathouse and the icebound ship; the ice cellar ----
 
 def _icebound_ship() -> P.Prefab:
-    """The ship frozen into the boathouse, her deck (z 0) 64 above the ice: a solid clinker hull, bulwarks (crouch
-    cover) with gaps at the gangways, higher at the bow, a carved prow with a gilded serpent's head."""
+    """The ship frozen into the boathouse, her deck (z 0) 64 above the ice: a solid clinker hull, bulwarks."""
     x0, y0, x1, y1 = HULL
     cx, tip = (x0 + x1) / 2, y0 - 80
     side = {"top": "fm_deck", "all": "fm_deck"}
@@ -1384,7 +1219,7 @@ def _icebound_ship() -> P.Prefab:
              ((x1 - 6, 576), (x1 - 6, y1)), ((x0, y1 - 6), (1216, y1 - 6)), ((1344, y1 - 6), (x1, y1 - 6))]
     out.detail += [_bulwark(a, b, 0, 36, 10, "fm_redboard") for a, b in rails]
     out.detail += [_bulwark(a, b, 36, 40, 16, TIMBER) for a, b in rails]
-    for corner in (bow[0], bow[2]):                       # the bow's bulwarks rise from 40 to 96 at the stem
+    for corner in (bow[0], bow[2]):  # the bow's bulwarks rise from 40 to 96 at the stem
         ends = [[(x, y - 6, 0), (x, y + 6, 0), (x, y + 6, top), (x, y - 6, top)]
                 for (x, y), top in ((corner, 40), (bow[1], 96))]
         out.detail.append(P.solid_between(ends[0], ends[1], "fm_redboard"))
@@ -1396,7 +1231,7 @@ def _icebound_ship() -> P.Prefab:
                    _strut((cx, tip - 6, 190), (cx, tip - 44, 174), 11, "ef_bronze"),
                    _strut((cx - 7, tip + 4, 212), (cx - 12, tip + 30, 236), 7, "ef_bronze"),
                    _strut((cx + 7, tip + 4, 212), (cx + 12, tip + 30, 236), 7, "ef_bronze")]
-    out.detail += [box((cx - 13, tip - 30, 204), (cx + 13, tip - 22, 211), "ak_window")]                 # the eyes
+    out.detail += [box((cx - 13, tip - 30, 204), (cx + 13, tip - 22, 211), "ak_window")]  # the eyes
     for i, y in enumerate((290, 336, 382, 556, 602, 648)):
         shield = "{ak_shield" if i % 2 else "{ef_shield"
         out += P.shield((x0 - 6, y, 0), "-x", shield, 40)
@@ -1423,8 +1258,7 @@ def _rigging() -> P.Prefab:
 
 
 def _boathouse(ns: NegativeSpace) -> P.Prefab:
-    """Nexus B: the boathouse. The ship is the cover; walkways at her deck's height run round three sides, the ice
-    between is 64 lower. Nets, spars and sails hang from the trusses."""
+    """Nexus B: the boathouse. Nets, spars and sails hang from the trusses."""
     out = _icebound_ship()
     out += _deck((896, 704, ICE), (1664, 832, 0)) + _deck((896, 64, ICE), (960, 224, 0))
     out += _deck((1536, 64, ICE), (1664, 704, 0))
@@ -1437,10 +1271,9 @@ def _boathouse(ns: NegativeSpace) -> P.Prefab:
     out += _crates((1200, 768, 0), (1296, 832, 96)) + _crates((932, 352, ICE), (996, 448, ICE + 96))
     out += _crate(1440, 200, 96, ICE) + _crate(964, 320, 40, ICE)
     out += _barrels((1450, 780, 0), 3) + _crate(1110, 736, size=56) + _barrels((940, 204, 0), 1)
-    for y in (180, 448, 716):                                                         # trusses, icicles under them
-        out.detail += [
-            box((896, y - 10, 296), (1664, y + 10, 316), TIMBER),
-            box((1270, y - 8, 316), (1290, y + 8, 352), TIMBER)]
+    for y in (180, 448, 716):  # trusses, icicles under them
+        out.detail += [box((896, y - 10, 296), (1664, y + 10, 316), TIMBER),
+                       box((1270, y - 8, 316), (1290, y + 8, 352), TIMBER)]
         for e in (1, -1):
             out.detail += [_strut((1280 + e * 384, y, 232), (1280 + e * 300, y, 300), 14, TIMBER),
                            _strut((1280 + e * 140, y, 312), (1280 + e * 60, y, 350), 12, TIMBER)]
@@ -1454,8 +1287,8 @@ def _boathouse(ns: NegativeSpace) -> P.Prefab:
     out += P.merge(P.hanging((x, 832, 136), "-y", "fm_sail", 176, back=TIMBER) for x in (1260, 1400, 1540))
     out += _hung_boat(1016, 330)
     for x, y, r, h in ((1500, 420, 46, 14), (920, 580, 40, 16), (1180, 90, 44, 12), (1130, 690, 34, 14),
-                       (1516, 84, 40, 16)):                                              # drifted snow
-        out.detail.append(_frustum(x, y, ICE, ICE + h, r, r * 0.6, "fm_snow", 7))
+                       (1516, 84, 40, 16)):  # drifted snow
+        out.detail.append(P.frustum(x, y, ICE, ICE + h, r, r * 0.6, "fm_snow", 7))
     out += P.floor_marker((1090, 330, ICE), "B") + P.floor_marker((1280, 330, 0), "B")
     out += P.plaque((1000, 832, 64), "-y", "B") + P.plaque((896, 260, 40), "+x", "B")
     lamps = [(1090, 180), (1470, 180), (1090, 716), (1470, 716), (1180, 448), (1400, 448)]
@@ -1489,51 +1322,46 @@ def _cellar() -> P.Prefab:
     out += P.vault_ribs((544, -160, CELLAR), (704, 384, -32), "x", 176, 20, 40, 16, "fm_stone")
     out += _ice((544, -80, CELLAR), (600, 16, CELLAR + 96)) + _ice((544, 16, CELLAR), (600, 72, CELLAR + 40))
     out += _ice((648, 128, CELLAR), (704, 192, CELLAR + 96)) + _barrels((570, 330, CELLAR), 1)
-    out += P.merge(
-        P.ivy((x, y, -32), s, 160, 36, "{fm_icicle")
-        for x, y, s in ((544, 0, "+x"), (544, 200, "+x"), (704, -20, "-x")))
+    out += P.merge(P.ivy((x, y, -32), s, 160, 36, "{fm_icicle")
+                   for x, y, s in ((544, 0, "+x"), (544, 200, "+x"), (704, -20, "-x")))
     return out + _lantern_row([(624, -40), (624, 250)], -32, ICE_BLUE, 24)
 
 
-# ---------------------------------------------------------------------------
-# The north: chandlery, sailmaker, the harbour-master's hall, the keepers' yard
-# ---------------------------------------------------------------------------
+# ---- The north ----
 
 def _chandlery(ns: NegativeSpace) -> P.Prefab:
     """The ship chandler's shop: counters, shelves, rope and lanterns, a ship's wheel over the door."""
     out = P.bookshelf((-720, 1472, 0), "-y", 256, 128) + P.bookshelf((-1120, 1250, 0), "+x", 224, 128)
-    out += _box((-880, 1180, 0), (-640, 1228, 34), "fm_panel") + _box((-888, 1172, 34), (-632, 1236, 40), "fm_deck")
+    out += P.block((-880, 1180, 0), (-640, 1228, 34),
+                   "fm_panel") + P.block((-888, 1172, 34), (-632, 1236, 40), "fm_deck")
     out += _coil(-830, 1204, 40, 2) + P.candles((-680, 1204, 40), INDOOR)
     out += _crates((-480, 1024, 0), (-400, 1104, 96)) + _crate(-1060, 1420, 96) + _crate(-990, 1430)
     out += _barrels((-480, 1410, 0), 4) + _coil(-1050, 1120)
     out += _wheel((-420, 1466, 176), "y", 40, 8, "wood_plank1", 4)
     out += P.floor_inlay((-760, 1320, 0), "fm_rug", 128, "+x", TIMBER)
-    out += P.merge(
-        P.hanging((x, y, z), s, "fm_window", 96, back=TRIM)
-        for x, y, z, s in D.spots(ns, "chandlery", 64, 112, 96, 400, "-y+x"))
+    out += P.merge(P.hanging((x, y, z), s, "fm_window", 96, back=TRIM)
+                   for x, y, z, s in D.spots(ns, "chandlery", 64, 112, 96, 400, "-y+x"))
     return out + _lantern_row([(-940, 1290), (-700, 1140), (-460, 1240)], 240, L.CANDLE, 72)
 
 
 def _sailmaker(ns: NegativeSpace) -> P.Prefab:
     """The sailmaker's house: cutting tables below, the sail loft above it with the bridge's north door."""
     out = P.stair_flight((64, 928, 0), "-x", 128, UP, WOOD) + P.railing((-200, 860, UP), (16, 860, UP), texture=TIMBER)
-    out += _box((-340, 740, 34), (-180, 836, 40), {"top": "fm_canvas", "all": TIMBER})
-    out += _box((-324, 752, 0), (-196, 824, 34), "wood_beam1")
+    out += P.block((-340, 740, 34), (-180, 836, 40), {"top": "fm_canvas", "all": TIMBER})
+    out += P.block((-324, 752, 0), (-196, 824, 34), "wood_beam1")
     out += _stack((-60, 640, 0), (36, 704, 96), "x", 16, "fm_canvas") + _crate(-28, 736)
     out += _stack((-480, 944, 0), (-352, 992, 96), "x", 12, "fm_canvas") + _barrels((140, 640, 0), 2)
     out += P.merge(P.hanging((x, 608, 40), "+y", "fm_sail", 112, back="fm_canvas") for x in (-400, -200))
     out += _lantern_row([(-260, 690), (60, 800)], 160, L.CANDLE, 28)
     # The loft: sails hung to dry, a spinning wheel, bales.
-    out += P.merge(
-        P.hanging((x, y, z), s, "fm_sail", 140, back=TIMBER)
-        for x, y, z, s in D.spots(ns, "sail_loft", 80, 26, 140, 260, "+y-y", 32))
+    out += P.merge(P.hanging((x, y, z), s, "fm_sail", 140, back=TIMBER)
+                   for x, y, z, s in D.spots(ns, "sail_loft", 80, 26, 140, 260, "+y-y", 32))
     out += _wheel((-440, 940, UP + 48), "y", 40, 8, "wood_plank1", 4)
-    out += _box((-460, 920, UP), (-420, 960, UP + 10), TIMBER)
+    out += P.block((-460, 920, UP), (-420, 960, UP + 10), TIMBER)
     out += _stack((-300, 700, UP), (-236, 796, UP + 96), "y", 16, "fm_canvas") + _crate(60, 700, 40, UP)
     out += _crate(120, 560, 96, UP)
-    out += P.merge(
-        P.hanging((x, y, z), s, "fm_window", 96, back=TRIM)
-        for x, y, z, s in D.spots(ns, "sail_loft", 64, 48, 100, 260, "+x-x", 40))
+    out += P.merge(P.hanging((x, y, z), s, "fm_window", 96, back=TRIM)
+                   for x, y, z, s in D.spots(ns, "sail_loft", 64, 48, 100, 260, "+x-x", 40))
     return out + _lantern_row([(-380, 640), (-60, 620), (100, 860)], 352, L.CANDLE, 72)
 
 
@@ -1552,33 +1380,32 @@ def _masters_hall() -> P.Prefab:
 
 def _anchor(x: float, y: float) -> P.Prefab:
     """The great anchor on its plinth, the keepers' memorial: standing cover."""
-    out = _box((x - 56, y - 40, 0), (x + 56, y + 40, 40), {"top": "fm_snow", "all": "fm_bigstone"})
+    out = P.block((x - 56, y - 40, 0), (x + 56, y + 40, 40), {"top": "fm_snow", "all": "fm_bigstone"})
     bars = [((0, 40), (0, 200), 14), ((-44, 176), (44, 176), 12), ((-62, 96), (-44, 60), 14), ((-44, 60), (0, 44), 16),
             ((0, 44), (44, 60), 16), ((44, 60), (62, 96), 14), ((-74, 88), (-56, 112), 8), ((74, 88), (56, 112), 8)]
     out.detail += [_strut((x + a[0], y, a[1]), (x + b[0], y, b[1]), w, "metal_plate1") for a, b, w in bars]
     out += _wheel((x, y, 210), "y", 14, 6, "metal_plate1", 0)
-    return out + _box((x - 28, y - 12, 40), (x + 28, y + 12, 96), "fm_bigstone")
+    return out + P.block((x - 28, y - 12, 40), (x + 28, y + 12, 96), "fm_bigstone")
 
 
 def _keepers() -> P.Prefab:
-    """The keepers' yard with the great anchor, firs and a boat laid up for the winter; the lane down to the square."""
+    """The keepers' yard with the great anchor, firs and a boat laid up for the winter; the lane down to the
+    square."""
     out = _anchor(800, 1440) + _fir(640, 1540) + _fir(1220, 1080) + _fir(1100, 1540, 0, 230)
-    out += P.Prefab(detail=[_frustum(1180, 1400, 0, 40, 76, 38, "fm_redboard", 6)])
+    out += P.Prefab(detail=[P.frustum(1180, 1400, 0, 40, 76, 38, "fm_redboard", 6)])
     out += _stack((944, 1536, 0), (1040, 1598, 96), "y", 12, "wood_beam1", True)
     out += _barrels((620, 1070, 0), 3, "fm_snow") + _crate(1010, 1080, 96, snow=True)
     out += _lamp(730, 1200) + _lamp(560, 700)
     return out + _crates((640, 720, 0), (736, 784, 96), True) + _crate(704, 816)
 
 
-# ---------------------------------------------------------------------------
-# Streets, passages, doors
-# ---------------------------------------------------------------------------
+# ---- Streets, passages, doors ----
 
 def _coopers_climb() -> P.Prefab:
-    """Crates under the customs loft's hatch, 56 (skill lip), 96, 152, then the hatch at 176: a second way up to the
-    bridge, for those who crouch-jump."""
+    """Crates under the customs loft's hatch, 56 (skill lip), 96, 152, then the hatch at 176: a second way up to
+    the bridge, for those who crouch-jump."""
     trim = {"top": "fm_deck", "+y": P.SKILL_TRIM, "-x": P.SKILL_TRIM, "all": "fm_crate"}
-    out = _box((-672, -672, 0), (-608, -608, 56), trim) + _crates((-672, -736, 0), (-608, -672, 96))
+    out = P.block((-672, -672, 0), (-608, -608, 56), trim) + _crates((-672, -736, 0), (-608, -672, 96))
     return out + _crates((-672, -800, 0), (-608, -736, 152))
 
 
@@ -1618,11 +1445,9 @@ def _doors() -> P.Prefab:
     return out
 
 
-# ---------------------------------------------------------------------------
-# Rooms' architecture, light, gameplay
-# ---------------------------------------------------------------------------
+# ---- Rooms' architecture, light, gameplay ----
 
-#: Cornices, wall shafts and ceiling beams of the roofed rooms.
+# Cornices, wall shafts and ceiling beams of the roofed rooms.
 STYLES = {
     "cooperage": D.Style("fm_timber", 16, "wood_beam1", TIMBER, 240, 24, TIMBER, 160, 20),
     "ropewalk": D.Style("fm_timber", 12, None, None, beams="wood_beam1", beam_every=128, beam_size=16),
@@ -1641,19 +1466,19 @@ STYLES = {
     "master": D.Style(TRIM, 16, "fm_column", TRIM, 256, 32),
 }
 
-#: Colour of the fill light of the roofed rooms; the others get the cosy default.
+# Colour of the fill light of the roofed rooms; the others get the cosy default.
 FILL_COLOURS = {
     "boathouse": ICE_FILL, "water_gate": ICE_FILL, "cellar": ICE_FILL, "cel_stair": ICE_FILL, "cel_low": ICE_FILL,
     "cel_e": ICE_FILL, "sea_door": ICE_FILL, "fish_house": L.NEUTRAL, "master": L.NEUTRAL}
 
-#: Rooms that want more or less of it: dark floors and stairs up, doors next to the bright boathouse down.
+# Rooms that want more or less of it: dark floors and stairs up, doors next to the bright boathouse down.
 FILL_LIFT = {
     "chart": 1.4, "sailmaker": 1.3, "sail_well": 2.0, "a_north": 2.2, "bridge_s": 1.3, "bridge_n": 1.3,
     "square_w": 1.3, "square_e": 1.4, "forecourt": 1.2, "boathouse": 1.15, "master": 0.9, "a_loft": 0.6,
     "sail_w": 0.6, "a_south": 0.8, "market_row": 1.15, "keepers_yard": 0.4,
     "net_bend": 0.75, "b_west": 0.4, "b_north": 0.4, "water_gate": 0.4, "sea_door": 0.4}
 
-#: Rooms filled only where the net shed and the loft stair leave the grid free.
+# Rooms filled only where the net shed and the loft stair leave the grid free.
 FILL_AREAS = {"quay": ((1184, -1760, 0), (1392, -384, EAVES)), "sailmaker": ((-512, 608, 0), (192, 864, 160))}
 
 
@@ -1683,11 +1508,9 @@ def _lights(m: MapFile, ns: NegativeSpace) -> None:
 
 def _gameplay() -> P.Prefab:
     """Spawns, buy zones, the two Nexuses, the bots' hints."""
-    return P.merge([
-        P.spawns("covenant", COVENANT_SPAWNS, COVENANT_EXITS), P.buy_zone(*COVENANT_ZONE, "covenant"),
-        P.spawns("wardens", WARDEN_SPAWNS, WARDEN_EXITS), P.buy_zone(*WARDEN_ZONE, "wardens"),
-        P.nexus(*SITE_A, "A"), P.nexus(*SITE_B, "B"), P.sandbox_start((-330, 60, 0), 270), P.hints(HINTS),
-    ])
+    return P.merge([P.spawns("covenant", COVENANT_SPAWNS, COVENANT_EXITS), P.buy_zone(*COVENANT_ZONE, "covenant"),
+                    P.spawns("wardens", WARDEN_SPAWNS, WARDEN_EXITS), P.buy_zone(*WARDEN_ZONE, "wardens"),
+                    P.nexus(*SITE_A, "A"), P.nexus(*SITE_B, "B"), P.sandbox_start((-330, 60, 0), 270), P.hints(HINTS)])
 
 
 def build() -> MapFile:

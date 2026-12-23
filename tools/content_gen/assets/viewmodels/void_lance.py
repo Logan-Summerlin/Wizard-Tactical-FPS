@@ -1,35 +1,14 @@
-"""Void Lance viewmodel: the big Arcane sniper, a one-hit hitscan bolt with a lingering violet trail.
-
-The object is a long, heavy lance carried along the sight line: a near-black steel haft thicker than
-any staff with a counterweight at the butt far below the hand, a ribbed cocking collar that slides on
-the haft (joint `collar`), a socket carrying three lens-like stabilisers, and a long spearhead split
-down the middle like a tuning fork. A small core of void floats in the slot on a joint of its own
-(`core`); it is what fires.
-
-How it moves: everything is slow and heavy except the shot. The cast is a bolt-action cycle: a huge
-recoil (driven straight back, head thrown up, the core slammed to the back of the slot), a long sag,
-then the left hand comes over the top and pumps the collar back and forward with a clack, the core
-slides forward and seats, and the lance comes back on line. The recharge cants the lance across the
-body; the left hand pulls the spent core out of the slot, brings a fresh one, seats it with a shudder
-and runs the collar.
-The left hand is placed by solving the forearm's offset each frame (`_with_left`), so it stays on the
-collar or the core however the lance moves; the core rides in the hand the same way.
-"""
-
-from __future__ import annotations
+"""Void Lance, the Arcane sniper: a long slotted lance with a small core of void on a joint of its own (`core`) and a
+cocking collar (`collar`). `_with_left` solves the forearm's offset each frame, so the left hand stays on the
+collar or the core however the lance moves."""
 
 import numpy as np
 
-from .. import common as C
-from .. import models as M
-from .. import modeltex as T
-from .. import noise as N
-from .. import quat as Q
+from .. import common as C, models as M, modeltex as T, noise as N, quat as Q
 from ..mesh import Ring
 from . import kit as K
 
 NAME = "v_void_lance"
-SHOWS = "the Void Lance: a long dark lance with a split head and a void core floating in the slot"
 CAST_INTERVAL = 1.5        # seconds between casts (content/defs/items.gdf)
 RECHARGE_SECONDS = 3.6     # length the recharge clip is authored at
 IDLE_SECONDS = 4.0
@@ -49,11 +28,8 @@ COLLAR_STROKE = -2.2       # the collar's travel when it is worked
 _G = np.array(M.VSTAFF_JOINTS[3][2], np.float64)
 _D = M.STAFF_DIR
 _UP, _SIDE = M._perp_basis(_D, np.array([0.0, 1.0, 0.0]))    # _SIDE points to the screen's right
-JOINTS = [
-    ("collar", "staff", tuple(_G + _D * COLLAR_AT)),
-    ("core", "staff", tuple(_G + _D * CORE_AT)),
-]
-COLLAR_POINT = _G + _D * COLLAR_AT       # where the left hand pumps the collar (bind space)
+JOINTS = [("collar", "staff", tuple(_G + _D * COLLAR_AT)), ("core", "staff", tuple(_G + _D * CORE_AT))]
+COLLAR_POINT = _G + _D * COLLAR_AT  # where the left hand pumps the collar (bind space)
 
 RECTS = {
     "haft": (0, 144, 32, 112),     # brushed dark steel with glowing inlay, butt at the bottom
@@ -71,10 +47,6 @@ PALETTE = {
     "glove_metal": (136, 120, 168), "glove_gem": (188, 104, 255), "stitch": (168, 138, 214),
 }
 
-
-# ===========================================================================
-# Object
-# ===========================================================================
 
 def _rings(rig, prof, joint):
     """Rings along the grip axis: prof = [(along, side radius, up radius), ...]."""
@@ -126,7 +98,6 @@ def _stabilisers(mb, rig, s):
 
 
 def _head(mb, rig, s):
-    """Socket, stabilisers and the split spearhead."""
     socket = ((SOCKET_AT, 0.86, 0.86), (SOCKET_AT + 0.3, 1.25, 1.2), (SOCKET_AT + 1.4, 1.3, 1.1),
               (SOCKET_AT + 1.9, 1.15, 0.85))
     mb.tube(_rings(rig, socket, s), 12, rig.d, rig.up, "metal", cap_end="cap_metal", smooth_angle=40)
@@ -150,10 +121,6 @@ def build(mb, rig):
     return rig.d * (TIP_AT - 1.0)
 
 
-# ===========================================================================
-# Atlas
-# ===========================================================================
-
 def _brushed(rng, h, w, colour):
     """Dark steel brushed along v (the length of a part)."""
     streak = C.normalize01(N.spectral(rng, h, w, beta=1.6, aniso=(1.0, 8.0)))
@@ -171,7 +138,6 @@ def paint(atlas, rng):
     T._paint(atlas.img, atlas.rects["haft"], haft)
     atlas.masks("haft")[..., 0] = 0.55
     atlas.masks("haft")[..., 1] = 0.7 * inlay
-
     u, v = K.uv(atlas, "blade")
     blade = _brushed(rng, *u.shape, (70, 60, 96)) * (0.8 + 0.35 * v)[..., None]
     edge = np.exp(-((u - 0.25) / 0.05) ** 2) * C.smoothstep(0.0, 0.15, v)
@@ -179,7 +145,6 @@ def paint(atlas, rng):
     T._paint(atlas.img, atlas.rects["blade"], blade)
     atlas.masks("blade")[..., 0] = 0.7
     atlas.masks("blade")[..., 1] = 0.8 * edge
-
     u, v = K.uv(atlas, "lens")
     r = np.sqrt((u - 0.5) ** 2 + (v - 0.5) ** 2) * 2.0
     lens = C.ramp(np.clip(1.0 - r, 0.0, 1.0), [(0.0, (30, 24, 40)), (0.12, (60, 30, 110)), (0.6, (130, 70, 230)),
@@ -189,10 +154,6 @@ def paint(atlas, rng):
     atlas.masks("lens")[..., 1] = 0.55 * np.clip(1.0 - r, 0.0, 1.0)
 
 
-# ===========================================================================
-# Poses
-# ===========================================================================
-
 CARRY = (3.0, 11.0, -2.0)                # elbow pitch, wrist pitch and yaw: the lance along the sight line
 LIFT = 1.2                               # and the whole view raised so the hand shows
 CORE_POINT = _G + _D * CORE_AT           # the core's seat in the slot (bind space)
@@ -200,10 +161,7 @@ CORE_POINT = _G + _D * CORE_AT           # the core's seat in the slot (bind spa
 
 def _lance(pitch=0.0, yaw=0.0, roll=0.0, at=(0.0, 0.0, 0.0), arm=(0.0, 0.0, 0.0), wrist=(0.0, 0.0, 0.0),
            spin=0.0, core=0.0, collar=0.0):
-    """The lance held. pitch / yaw / roll (degrees) and `at` (inches) swing the whole view about the eye;
-    arm and wrist (rx, ry, rz) bend the elbow and the wrist on top of the carry; spin turns the lance
-    in the closed hand (+ lifts its left side); core and collar slide along the haft (inches, + toward
-    the tip)."""
+    """The lance held. pitch / yaw / roll (degrees) and `at` (inches) swing the whole view about the eye."""
     return K.pose({"root": Q.chain(Q.ry(yaw), Q.rx(pitch), Q.rz(roll)),
                    "arm_r": Q.chain(Q.rx(CARRY[0] + arm[0]), Q.ry(arm[1]), Q.rz(arm[2])),
                    "hand_r": Q.chain(Q.ry(CARRY[2] + wrist[1]), Q.rx(CARRY[1] + wrist[0]), Q.rz(wrist[2])),
@@ -211,46 +169,17 @@ def _lance(pitch=0.0, yaw=0.0, roll=0.0, at=(0.0, 0.0, 0.0), arm=(0.0, 0.0, 0.0)
                   {"root": np.asarray(at, np.float64) + (0.0, LIFT, 0.0), "core": _D * core, "collar": _D * collar})
 
 
-def _fk(rig, p):
-    rot, move = p
-    local = rig.sk.local
-    return rig.sk.fk(rot, {n: local[rig.j(n)] + np.asarray(o, np.float64) for n, o in move.items()})
-
-
-def _world(rig, frame, joint, point):
-    """A bind-space point carried by `joint`, in view space for the posed frame (world rotations, positions)."""
-    wr, wp = frame
-    j = rig.j(joint)
-    return wp[j] + Q.rotate(wr[j], point - rig.pos(joint))
-
-
-def _grab_point(rig):
-    """Where the open left hand holds something: in front of the palm, inside the curled fingers (bind)."""
-    elbow, wrist = rig.pos("arm_l"), rig.pos("hand_l")
-    along = (wrist - elbow) / np.linalg.norm(wrist - elbow)
-    palm_normal, _ = M._perp_basis(along, np.array([-1.0, -0.2, 0.0]))
-    return wrist + along * 2.6 + palm_normal * 1.9
+# Where the open left hand holds something: in front of the palm, inside the curled fingers (bind).
+_GRAB = K.LEFT_HAND_FRAME[1] + K.LEFT_HAND_FRAME[2] * 2.6 + K.LEFT_HAND_FRAME[3] * 1.9
 
 
 def _place_left(rig, p, target, arm_q, hand_q):
-    """Adds the left arm to pose p, its forearm turned by arm_q and the hand by hand_q, offset so the
-    hand's grab point lands on `target` (view space)."""
-    rot, move = dict(p[0]), dict(p[1])
-    wr, wp = _fk(rig, p)
-    root_q, root_p = wr[rig.j("root")], wp[rig.j("root")]
-    elbow, wrist = rig.pos("arm_l"), rig.pos("hand_l")
-    reach = Q.rotate(arm_q, (wrist - elbow) + Q.rotate(hand_q, _grab_point(rig) - wrist))
-    rot["arm_l"], rot["hand_l"] = arm_q, hand_q
-    move["arm_l"] = Q.rotate(Q.conj(root_q), target - root_p) - reach - rig.sk.local[rig.j("arm_l")]
-    return rot, move
+    """p with the left forearm turned by arm_q, the hand by hand_q, and the hand's grab point on `target`."""
+    return K.left_reach(rig, p, _GRAB, target, arm_q, hand_q)
 
 
 def _hand(t, near=(0.0, 0.0, 0.0), far=(0.0, 0.0, 0.0), on=0.0, hold=0.0, arm=(0.0, 0.0, 0.0),
           wrist=(0.0, 0.0, 0.0), ease=K.smooth):
-    """A key of the left hand's plan. The hand goes to an anchor: the core's seat (on = 0) or the
-    collar (on = 1), plus `near` (side, up, along the lance: inches in the lance's frame) and `far` (inches
-    in view space). hold = 1 carries the core in the hand. arm and wrist (rx, ry, rz) turn the forearm
-    and the hand."""
     near_v = _SIDE * near[0] + _UP * near[1] + _D * near[2]
     return (t, K.pose({"arm_l": Q.chain(Q.ry(arm[1]), Q.rx(arm[0]), Q.rz(arm[2])),
                        "hand_l": Q.chain(Q.ry(wrist[1]), Q.rx(wrist[0]), Q.rz(wrist[2]))},
@@ -258,28 +187,21 @@ def _hand(t, near=(0.0, 0.0, 0.0), far=(0.0, 0.0, 0.0), on=0.0, hold=0.0, arm=(0
 
 
 def _with_left(rig, p, plan, t):
-    """Pose p with the left hand placed by `plan` (keys from _hand) at time t; the hand carries the core
-    while `hold` is up. Outside the plan the left arm stays stowed below the screen."""
+    """Pose p with the left hand placed by `plan` (keys from _hand) at time t; the hand carries the core while
+    `hold` is up. Outside the plan the left arm stays stowed below the screen."""
     if not plan[0][0] < t < plan[-1][0]:
         return p
     h_rot, h_move = K.keyframed(plan, t)
-    frame = _fk(rig, p)
+    staff_q, staff_p = rig.frame(p)
     on, hold = float(h_move["on"][0]), float(h_move["hold"][0])
-    seat, collar = _world(rig, frame, "staff", CORE_POINT), _world(rig, frame, "collar", COLLAR_POINT)
-    anchor = (1.0 - on) * seat + on * collar
-    staff_q = frame[0][rig.j("staff")]
-    target = anchor + Q.rotate(staff_q, h_move["near"]) + h_move["far"]
+    seat, collar = rig.at(p, "staff", CORE_POINT), rig.at(p, "collar", COLLAR_POINT)
+    target = (1.0 - on) * seat + on * collar + Q.rotate(staff_q, h_move["near"]) + h_move["far"]
     rot, move = _place_left(rig, p, target, h_rot["arm_l"], h_rot["hand_l"])
     if hold > 0.0:
-        core = (1.0 - hold) * _world(rig, frame, "core", CORE_POINT) + hold * target
-        staff_p = frame[1][rig.j("staff")]
+        core = (1.0 - hold) * rig.at(p, "core", CORE_POINT) + hold * target
         move["core"] = Q.rotate(Q.conj(staff_q), core - staff_p) - rig.sk.local[rig.j("core")]
     return rot, move
 
-
-# ===========================================================================
-# Clips
-# ===========================================================================
 
 def idle(rig, t, dur):
     """Long, slow breathing; the core drifts and turns in its slot."""
@@ -307,7 +229,7 @@ def draw(rig, t, dur):
 
 
 PUMP = dict(on=1.0, arm=(-35.0, -35.0, 0.0), wrist=(0.0, 0.0, 80.0))   # over the collar, palm down
-DROPPED = dict(far=(6.0, -15.0, -5.0), arm=(10.0, -10.0, 0.0))     # the left hand below the screen
+DROPPED = dict(far=(6.0, -15.0, -5.0), arm=(10.0, -10.0, 0.0))  # the left hand below the screen
 CAST_PLAN = [
     _hand(0.3, on=1.0, **DROPPED),
     _hand(0.47, **{**PUMP, "near": (-1.4, 1.6, -1.0)}, ease=K.ease_out),
@@ -319,8 +241,8 @@ CAST_PLAN = [
 
 
 def cast(rig, t, dur):
-    """The shot (driven back, head thrown up, core slammed back), a long heavy settle, then the action
-    worked by the left hand: collar back, collar forward with a clack, the core re-seats; back on line."""
+    """The shot (driven back, head thrown up, core slammed back), a long heavy settle, then the action worked by
+    the left hand: collar back, collar forward with a clack, the core re-seats; back on line."""
     work = dict(pitch=1.5, roll=-3.0, at=(0.3, -0.4, -0.4), wrist=(2.0, 0.0, 0.0))
     keys = [
         (0.0, _home(rig)),
@@ -345,7 +267,7 @@ def cast(rig, t, dur):
     return _with_left(rig, K.keyframed(keys, t), CAST_PLAN, t)
 
 
-PLUCK = (-30.0, -10.0, -20.0)             # the left hand over the slot, taking or seating the core
+PLUCK = (-30.0, -10.0, -20.0)  # the left hand over the slot, taking or seating the core
 RECHARGE_PLAN = [
     _hand(0.4, **DROPPED),
     _hand(0.75, near=(0.0, 2.5, 0.0), arm=PLUCK, ease=K.ease_out),
@@ -372,8 +294,8 @@ def _canted(roll=8.0, at=(-1.0, -0.6, 0.0), **more):
 
 
 def recharge(rig, t, dur):
-    """Canted across the body: the spent core is drawn out and dropped, a fresh one seated with a
-    shudder, the collar run back and forward, the lance levelled."""
+    """Canted across the body: the spent core is drawn out and dropped, a fresh one seated with a shudder, the
+    collar run back and forward, the lance levelled."""
     keys = [
         (0.0, _home(rig)),
         (0.12, _lance(pitch=-1.0, at=(0.0, 0.3, -0.3))),
@@ -417,12 +339,6 @@ def inspect(rig, t, dur):
     return rot, move
 
 
-ANIMS = [
-    # name, seconds, loops, clip
-    ("idle", IDLE_SECONDS, True, idle),
-    ("draw", K.DEPLOY_SECONDS, False, draw),
-    ("cast", CAST_INTERVAL, False, cast),
-    ("recharge", RECHARGE_SECONDS, False, recharge),
-    ("inspect", INSPECT_SECONDS, False, inspect),
-]
+ANIMS = K.clips(idle=(IDLE_SECONDS, idle), draw=draw, cast=(CAST_INTERVAL, cast),
+                recharge=(RECHARGE_SECONDS, recharge), inspect=(INSPECT_SECONDS, inspect))
 EVENTS = [("cast", 1, "cast_release")]

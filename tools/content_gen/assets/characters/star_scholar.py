@@ -1,23 +1,5 @@
-"""Star Scholar (Lantern Wardens): a bookish astrologer who charts the sky between fights;
-gentle, absent-minded and brilliant. Warden scheme (paint.WARDENS): a white academic robe with
-gold constellation embroidery and gold trim, the team's sky blue on her cap, her mantle and hood,
-the robe's front panel, the sleeve cuffs and the sash. She reads from a tome.
-
-A slumped velvet scholar's cap with a white band under a square board worn askew, its tassel
-ending in a gold star charm that swings beside her right cheek; a pale lilac messy bob with an
-ahoge curling out under the front of the cap, and a loose braid from under her left ear over the
-shoulder to the hip, tied near the end with a sky-blue ribbon; a pencil tucked
-behind her left ear. Big round gold spectacles with a glint over big curious blue eyes, freckles
-and a slightly open, distracted mouth. A white high-collared robe to the ankles, embroidered
-with gold constellations (dots joined by lines), its front panel and the plastron of the bodice
-in the team colour with gold buttons; a short round mantle with a scalloped gold edge and an
-academic hood hanging down her back; wide white sleeves with turned-back cuffs over periwinkle gloves; a sash with
-tails at her left hip carrying a gold astrolabe in front and a brass telescope behind; a cream
-leather satchel on a strap across her chest with rolled star charts sticking out; white
-stockings and buckled periwinkle shoes.
-"""
-
-from __future__ import annotations
+"""Star Scholar (Lantern Wardens): a bookish, absent-minded astrologer; a white academic robe with gold constellation
+embroidery, sky-blue cap, mantle and sash."""
 
 import itertools
 import math
@@ -25,14 +7,11 @@ import math
 import numpy as np
 
 from .. import quat as Q
-from . import glove, kit
-from . import paint as P
+from . import glove, kit, paint as P
 from .rig import Dangle
 
 NAME = "star_scholar"
 TEAM = "wardens"
-TITLE = "Star Scholar"
-BLURB = "An absent-minded astrologer who charts the sky between fights and reads the battle like a star map."
 FOCUS = "tome"
 
 BUILD = kit.Build(bust=0.95, waist=0.95, hips=1.0, shoulders=0.97, head=1.05)
@@ -42,7 +21,7 @@ SKIN, SKIN_SHADE = (255, 232, 214), (238, 192, 182)
 CLOTH, CLOTH_SHADE, CLOTH_LIGHT = P.WARDENS.cloth, P.WARDENS.cloth_shade, P.WARDENS.cloth_light
 SECOND, SECOND_SHADE = P.WARDENS.second, P.WARDENS.second_shade
 GOLD, GOLD_DARK = P.WARDENS.trim, P.WARDENS.trim_shade
-TEAM_LIGHT, TEAM_DARK = (224, 224, 224), (170, 170, 178)     # under the team mask: the game tints them sky blue
+TEAM_LIGHT, TEAM_DARK = (224, 224, 224), (170, 170, 178)  # under the team mask: the game tints them sky blue
 LEATHER, LEATHER_DARK = (232, 214, 178), (196, 170, 132)
 SHOE = (128, 146, 206)
 STARLIGHT = (255, 244, 196)
@@ -120,8 +99,6 @@ JOINTS = [
 STANCE = {"head": Q.chain(Q.rz(-6.0), Q.rx(4.0))}
 
 
-# --------------------------------------------------------------------------- helpers
-
 def _unit(v) -> np.ndarray:
     v = np.asarray(v, np.float64)
     return v / np.linalg.norm(v)
@@ -165,8 +142,6 @@ def _robe_radius(fig: kit.Figure, az: float, y: float) -> float:
     return max(body, math.hypot(rs * math.sin(a), z + rf * math.cos(a)))
 
 
-# --------------------------------------------------------------------------- hair
-
 # Bangs: (azimuth, how far the tip drops below the cap, width, sideways lean of the tip in degrees).
 BANGS = ((-52, 5.4, 2.4, -8), (-36, 3.0, 2.6, -4), (-20, 3.9, 2.4, 2), (-6, 2.6, 2.2, -6), (8, 3.6, 2.6, 4),
          (22, 2.8, 2.4, 8), (38, 3.9, 2.6, 6), (54, 5.8, 2.4, 10))
@@ -183,7 +158,7 @@ def _bangs(fig: kit.Figure) -> None:
         mid = fig.head_point(az + lean * 0.4, 70.0 - drop * 0.35, 1.05)
         tip = fig.head_point(az + lean, 70.6 - drop, 0.65)
         fig.lock([root, mid, tip], width, 0.9, "head", up=(0, 0, 1))
-    for az in (-28, 15, 46):                                       # thin stray strands across the cut
+    for az in (-28, 15, 46):  # thin stray strands across the cut
         path = [fig.head_point(az * 0.7, 71.2, 0.75), fig.head_point(az + 6, 69.4, 1.25),
                 fig.head_point(az + 12, 67.8, 0.9)]
         fig.lock(path, 1.2, 0.5, "head", root=0.8, upto=0)
@@ -202,12 +177,11 @@ def _bob(fig: kit.Figure) -> None:
         if fig.lod == 2 and k % 2:
             continue
         a = abs(az)
-        path = [fig.head_point(az, 70.6, 0.6), fig.head_point(az, 67.6, 1.1),
-                _around(az, 64.4, 5.1 + 0.4 * (a > 100)), _around(az * 1.03, bottom + 0.4, out),
-                _around(az * 1.05, bottom - 0.3, out + 0.9)]
+        path = [fig.head_point(az, 70.6, 0.6), fig.head_point(az, 67.6, 1.1), _around(az, 64.4, 5.1 + 0.4 * (a > 100)),
+                _around(az * 1.03, bottom + 0.4, out), _around(az * 1.05, bottom - 0.3, out + 0.9)]
         up = (math.sin(math.radians(az)), 0.0, math.cos(math.radians(az)))
         fig.lock(path, 3.6 if a > 90 else 3.0, 1.6, ("head", "neck", 0.85), up=up, root=0.75)
-    for az in (-108, -158, 132):                                    # a few short wisps on top for the mess
+    for az in (-108, -158, 132):  # a few short wisps on top for the mess
         path = [fig.head_point(az, 68.6, 1.2), _around(az + 8, 64.6, 5.9), _around(az + 16, 62.8, 7.0)]
         fig.lock(path, 1.6, 0.7, "head", root=0.8, upto=0)
 
@@ -246,7 +220,7 @@ def _side_tail(fig: kit.Figure) -> None:
         fig.sweep(TAIL_PATH, [(1.8, 1.4)] * (len(TAIL_PATH) - 1) + [(1.0, 0.8)], "hair", skin, sides=5, up=(1, 0, 0))
     else:
         count = fig.pick(11, 6, 0)
-        for k in range(count):                                  # alternating plaits, slanted left and right
+        for k in range(count):  # alternating plaits, slanted left and right
             t0 = 0.02 + 0.84 * k / count
             t1 = t0 + 1.75 / count
             a, m, b = (_lerp_path(TAIL_PATH, t) for t in (t0, (t0 + t1) / 2.0, t1))
@@ -256,12 +230,12 @@ def _side_tail(fig: kit.Figure) -> None:
             fig.lock([a + off, m, b - off * 0.7], 3.4 * taper, 2.6 * taper, skin, sides=5, up=(1, 0, 0), root=0.7,
                      v=(0.15, 0.6))
     end = _lerp_path(TAIL_PATH, 0.9)
-    fig.ball(end, 0.8, "sash", skin, sides=6, squash=(1.2, 0.7, 1.2))                         # the ribbon tie
+    fig.ball(end, 0.8, "sash", skin, sides=6, squash=(1.2, 0.7, 1.2))  # the ribbon tie
     for sgn in (1.0, -1.0):
         loop = [end, end + (0.5, 0.7 * sgn, 1.1), end + (0.7, 1.5 * sgn, 0.3)]
         fig.lock(loop, 1.4, 0.35, skin, rect="sash", sides=4, up=(1, 0, 0), root=1.0, upto=1)
     tip = np.array(TAIL_TIP)
-    for dx in (-0.5, 0.0, 0.5):                                 # the loose tuft below the tie
+    for dx in (-0.5, 0.0, 0.5):  # the loose tuft below the tie
         fig.lock([end, end + (dx * 0.6, -1.6, 0.2), tip + (dx * 1.4, -2.0, 0.0)], 1.5, 1.1, skin, sides=4,
                  up=(1, 0, 0), root=0.8, upto=0)
 
@@ -272,18 +246,16 @@ def _pencil(fig: kit.Figure) -> None:
         return
     top, bottom = np.array([6.15, 69.8, 2.0]), np.array([6.6, 66.4, -2.4])
     axis = _unit(bottom - top)
-    fig.sweep([top - axis * 0.5, top], (0.2, 0.2), "eraser", "head", sides=6)
-    fig.sweep([top, bottom], (0.2, 0.2), "pencil", "head", sides=6, cap_start=False, cap_end=False)
-    fig.sweep([bottom, bottom + axis * 0.7, bottom + axis * 0.95], [(0.2, 0.2), (0.08, 0.08), (0.0, 0.0)], "graphite",
-              "head", sides=6, cap_start=False)
+    fig.sweep([top - axis * 0.5, top], 0.2, "eraser", "head", sides=6)
+    fig.sweep([top, bottom], 0.2, "pencil", "head", sides=6, cap_start=False, cap_end=False)
+    fig.sweep([bottom, bottom + axis * 0.7, bottom + axis * 0.95], [0.2, 0.08, 0.0], "graphite", "head", sides=6,
+              cap_start=False)
 
-
-# --------------------------------------------------------------------------- the cap
 
 def _cap(fig: kit.Figure) -> None:
     """A soft scholar's cap with a square board on top, worn askew, and a tassel with a star."""
-    # a band tilted up at the back (more hair shows there), then a soft velvet crown that puffs out
-    # wider than the head and slumps to her right under the board
+    # a band tilted up at the back (more hair shows there), then a soft velvet crown that puffs out wider than the
+    # head and slumps to her right under the board
     soft = [(0.0, 70.6, -0.7), (0.0, 71.6, -0.55), (-0.05, 71.8, -0.5), (-0.4, 73.0, -0.6), (-0.8, 74.0, -0.6),
             (-0.4, 75.0, -0.5)]
     radii = [(5.55, 5.7), (5.7, 5.85), (5.45, 5.6), (6.5, 6.45), (6.3, 6.1), (4.8, 4.7)]
@@ -296,16 +268,15 @@ def _cap(fig: kit.Figure) -> None:
     with fig.no_outline():
         cord = [_board_point(0.0, 0.48, 0.0), _board_point(-BOARD_HALF * 0.6, 0.46, 1.2),
                 _board_point(-BOARD_HALF + 0.1, 0.44, 1.8), top + (0.0, -0.2, 0.0)]
-        fig.sweep(cord, (0.12, 0.12), "gold", "head", sides=3, upto=1)
-        fig.sweep([top, top - (0.0, 2.2, 0.0)], (0.1, 0.1), "gold", tassel, sides=3, upto=1)
+        fig.sweep(cord, 0.12, "gold", "head", sides=3, upto=1)
+        fig.sweep([top, top - (0.0, 2.2, 0.0)], 0.1, "gold", tassel, sides=3, upto=1)
     knot = top - (0.0, 2.4, 0.0)
     fig.ball(knot, 0.38, "gold", tassel, sides=6, upto=1)
-    fig.sweep([knot, knot - (0.0, 0.4, 0.0), knot - (0.0, 1.8, 0.0)], [(0.3, 0.3), (0.42, 0.42), (0.62, 0.62)],
-              "sash", tassel, sides=6, cap_start=False, upto=1)                                 # the tassel threads
+    # the tassel threads
+    fig.sweep([knot, knot - (0.0, 0.4, 0.0), knot - (0.0, 1.8, 0.0)], [0.3, 0.42, 0.62], "sash", tassel, sides=6,
+              cap_start=False, upto=1)
     _star(fig, top - (0.0, TASSEL_LEN - 0.3, 0.0), 1.15, 0.42, "charm", tassel, facing=(-0.5, 0.0, 1.0), upto=2)
 
-
-# --------------------------------------------------------------------------- face
 
 def _spectacles(fig: kit.Figure) -> None:
     """Big round gold rims in front of the eyes, a bridge, arms back to the ears and a glint."""
@@ -320,25 +291,23 @@ def _spectacles(fig: kit.Figure) -> None:
             side = _unit(np.cross((0.0, 1.0, 0.0), f))
             ring = [c + side * math.cos(2 * math.pi * k / n) * 1.75 + np.array([0, 1, 0]) * math.sin(
                 2 * math.pi * k / n) * 1.6 for k in range(n + 1)]
-            fig.sweep(ring, (0.13, 0.13), "gold", "head", sides=4, up=tuple(f), cap_start=False, cap_end=False)
+            fig.sweep(ring, 0.13, "gold", "head", sides=4, up=tuple(f), cap_start=False, cap_end=False)
             pick = sorted(ring[:-1], key=lambda p: sgn * p[0])
             inner[sgn], outer[sgn] = pick[0], pick[-1]
             if fig.lod == 0:
                 fig.sweep([outer[sgn], fig.head_point(sgn * 64.0, 66.8, 0.45), fig.head_point(sgn * 88.0, 66.8, 0.3)],
-                          (0.09, 0.09), "gold", "head", sides=3)
+                          0.09, "gold", "head", sides=3)
                 glint = [c + f * 0.08 + side * (0.55 * sgn) + np.array([0, 0.95, 0]),
                          c + f * 0.08 + side * (1.15 * sgn) + np.array([0, 0.3, 0])]
                 fig.sweep(glint, (0.13, 0.03), "glint", "head", sides=4, up=tuple(f))
         mid = (inner[1.0] + inner[-1.0]) / 2.0 + (0.0, 0.3, 0.3)
-        fig.sweep([inner[1.0], mid, inner[-1.0]], (0.11, 0.11), "gold", "head", sides=3)
+        fig.sweep([inner[1.0], mid, inner[-1.0]], 0.11, "gold", "head", sides=3)
 
-
-# --------------------------------------------------------------------------- robe and mantle
 
 def _robe(fig: kit.Figure) -> None:
-    fig.shell("torso", 41.5, 58.9, "extra_a", offset=0.28, sides=16)                      # the bodice
+    fig.shell("torso", 41.5, 58.9, "extra_a", offset=0.28, sides=16)  # the bodice
     fig.skirt(ROBE, columns=22, hem=lambda az: 0.9 * (1.0 - math.cos(math.radians(az))) / 2.0, under="lining")
-    fig.shell("torso", 43.6, 46.6, "sash", offset=1.0, sides=16)                           # the sash
+    fig.shell("torso", 43.6, 46.6, "sash", offset=1.0, sides=16)  # the sash
     collar = [fig.ring((0, 59.0, 0.1), 5.0, 3.4, 0.0, ("chest", "neck", 0.9)),
               fig.ring((0, 60.6, 0.25), 2.9, 2.75, 0.5, ("chest", "neck", 0.5)),
               fig.ring((0, 62.2, 0.35), 2.75, 2.65, 1.0, ("neck", "chest", 0.7))]
@@ -346,7 +315,7 @@ def _robe(fig: kit.Figure) -> None:
     for side, _ in fig.sides:
         fig.shell(f"arm_{side}", 5.4, 23.0, "sleeve", offset=lambda s: 0.35 + 0.55 * s * s, sides=10)
         fig.shell(f"arm_{side}", 21.6, 26.8, "extra_b", offset=lambda s: 0.95 + 0.8 * s, sides=10, cap_hi="lining")
-    for side, sgn in fig.sides:                                                             # the stockings and the shoes
+    for side, sgn in fig.sides:  # the stockings and the shoes
         fig.leg(side, lo=3.8, hi=12.0)
         fig.foot(side)
         fig.box((sgn * kit.HIP_X, 2.6, 4.6), (0.75, 0.55, 0.16), "gold", f"foot_{side}",
@@ -367,7 +336,7 @@ def _mantle(fig: kit.Figure) -> None:
             points.append((rs * math.sin(a), y - drop, z + rf * math.cos(a)))
         rows.append((s, points))
     fig.grid(rows, "cloak", "chest", outward=(0.0, 50.0, 0.0), back_rect="lining", closed=True)
-    fig.box((0.0, 59.5, 4.35), (0.75, 0.75, 0.3), "gold", "chest", upto=1)                  # the clasp: a star
+    fig.box((0.0, 59.5, 4.35), (0.75, 0.75, 0.3), "gold", "chest", upto=1)  # the clasp: a star
     _star(fig, (0.0, 59.5, 4.75), 0.85, 0.25, "charm", "chest", upto=0)
 
 
@@ -388,8 +357,6 @@ def _hood(fig: kit.Figure) -> None:
         rows.append((s, points))
     fig.grid(rows, "torso", skin, outward=(0.0, 50.0, 0.0), back_rect="lining")
 
-
-# --------------------------------------------------------------------------- her instruments
 
 def _strap_skin(fig: kit.Figure):
     def skin(p):
@@ -417,12 +384,13 @@ def _satchel(fig: kit.Figure) -> None:
     fig.box((-10.5, 36.0, 0.6), (1.4, 3.0, 3.4), "leather", bag)
     fig.box((-11.0, 37.4, 0.6), (1.05, 1.7, 3.5), "strap", bag, upto=1)                    # the flap
     fig.box((-12.0, 36.6, 0.6), (0.12, 0.45, 0.4), "gold", bag, upto=0)                    # buckle
-    for base, top, r in (((-10.0, 37.0, -1.8), (-10.9, 44.2, -3.2), 0.7), ((-10.2, 37.0, -0.4), (-10.6, 43.0, -0.7), 0.6),
+    for base, top, r in (((-10.0, 37.0, -1.8), (-10.9, 44.2, -3.2), 0.7),
+                         ((-10.2, 37.0, -0.4), (-10.6, 43.0, -0.7), 0.6),
                          ((-10.4, 37.0, 1.2), (-10.2, 41.8, 1.9), 0.5)):
         base, top = np.array(base), np.array(top)
-        fig.sweep([base, top], (r, r), "chart", bag, sides=7, upto=1)                       # rolled star charts
-        fig.sweep([base + (top - base) * 0.62, base + (top - base) * 0.7], (r + 0.06, r + 0.06), "sash", bag,
-                  sides=7, upto=0)                                                          # their ribbons
+        fig.sweep([base, top], r, "chart", bag, sides=7, upto=1)  # rolled star charts
+        # their ribbons
+        fig.sweep([base + (top - base) * 0.62, base + (top - base) * 0.7], r + 0.06, "sash", bag, sides=7, upto=0)
 
 
 def _astrolabe(fig: kit.Figure) -> None:
@@ -430,9 +398,9 @@ def _astrolabe(fig: kit.Figure) -> None:
     skin = "astrolabe"
     c = np.array(ASTRO_C)
     with fig.no_outline():
-        fig.sweep([np.array(ASTRO_TOP), c + (0, 1.9, 0)], (0.1, 0.1), "gold", skin, sides=3, upto=1)
+        fig.sweep([np.array(ASTRO_TOP), c + (0, 1.9, 0)], 0.1, "gold", skin, sides=3, upto=1)
     fig.ball(c + (0, 1.95, -0.05), 0.35, "gold", skin, sides=5, upto=0)
-    fig.sweep([c + (0, 0, -0.18), c + (0, 0, 0.18)], (1.75, 1.75), "brass", skin, sides=14, up=(0, 1, 0), upto=1)
+    fig.sweep([c + (0, 0, -0.18), c + (0, 0, 0.18)], 1.75, "brass", skin, sides=14, up=(0, 1, 0), upto=1)
     fig.disc(c + (0, 0, 0.19), 0.0, 1.6, "extra_c", skin, normal=(0, 0, 1), front=(0, 1, 0), sides=14, upto=1)
 
 
@@ -443,16 +411,17 @@ def _telescope(fig: kit.Figure) -> None:
     sections = ((0.0, 0.42, 0.62, "extra_b"), (0.40, 0.72, 0.52, "brass"), (0.70, 1.0, 0.42, "gold"))
     length = float(np.linalg.norm(b - a))
     for t0, t1, r, rect in sections:
-        fig.sweep([a + axis * length * t0, a + axis * length * t1], (r, r), rect, "pelvis", sides=8)
-    fig.sweep([a - axis * 0.2, a + axis * 0.5], (0.72, 0.72), "gold", "pelvis", sides=8, upto=1)    # eyepiece ring
+        fig.sweep([a + axis * length * t0, a + axis * length * t1], r, rect, "pelvis", sides=8)
+    fig.sweep([a - axis * 0.2, a + axis * 0.5], 0.72, "gold", "pelvis", sides=8, upto=1)    # eyepiece ring
 
 
 def _sash_tails(fig: kit.Figure) -> None:
     skin = fig.chain_skin("pelvis", "sash")
     top = np.array(SASH_TOP)
-    fig.ball(top, 0.9, "sash", "pelvis", sides=6, squash=(0.8, 1.0, 0.8), upto=1)              # the knot
+    fig.ball(top, 0.9, "sash", "pelvis", sides=6, squash=(0.8, 1.0, 0.8), upto=1)  # the knot
     for dz, length in ((-0.6, 1.0), (0.7, 0.82)):
-        path = [top + (0.3, -0.4, dz), top + (0.9, -6.0 * length, dz * 1.3), np.array(SASH_TIP) + (0.0, 13.6 * (1 - length), dz)]
+        path = [top + (0.3, -0.4, dz), top + (0.9, -6.0 * length, dz * 1.3),
+                np.array(SASH_TIP) + (0.0, 13.6 * (1 - length), dz)]
         fig.lock(path, 2.4, 0.4, skin, rect="sash", sides=4, up=(1, 0, 0), root=1.0)
 
 
@@ -479,8 +448,6 @@ def build(fig: kit.Figure) -> None:
     _sash_tails(fig)
 
 
-# --------------------------------------------------------------------------- texture
-
 def _constellations(rng, u, v, aspect: float, count: int, size: float, v_range=(0.1, 0.8)):
     """(lines, stars, bright stars) masks: little star figures joined by thin lines."""
     lines, stars, bright = (np.zeros_like(u) for _ in range(3))
@@ -489,7 +456,8 @@ def _constellations(rng, u, v, aspect: float, count: int, size: float, v_range=(
         pts = [(cu, cv)]
         for _ in range(int(rng.integers(3, 6))):
             du, dv = rng.uniform(-1.0, 1.0, 2) * size
-            pts.append((float(np.clip(pts[-1][0] + du, 0.02, 0.98)), float(np.clip(pts[-1][1] + dv * aspect, 0.02, 0.92))))
+            pts.append((float(np.clip(pts[-1][0] + du, 0.02, 0.98)),
+                        float(np.clip(pts[-1][1] + dv * aspect, 0.02, 0.92))))
         for a, b in itertools.pairwise(pts):
             lines = np.maximum(lines, P.segment(u, v, a, b, size * 0.07, aspect))
         for i, (su, sv) in enumerate(pts):
@@ -512,7 +480,7 @@ def _embroider(img, rng, u, v, aspect, count, size, v_range=(0.1, 0.8), keep=Non
 def _paint_robe(canvas: P.Canvas, rng) -> None:
     u, v = canvas.uv("skirt")
     img = P.mix(P.flat(u, CLOTH), CLOTH_SHADE, P.folds(rng, u, v, 14, depth=0.9))
-    width = 0.035 + 0.05 * v ** 1.2                                  # the front panel widens to the hem
+    width = 0.035 + 0.05 * v ** 1.2  # the front panel widens to the hem
     panel = np.abs(u - 0.25) < width
     trim = (np.abs(u - 0.25) < width + 0.012) & ~panel
     hem = P.band(v, 0.86, 0.9) + P.band(v, 0.93, 0.96)
@@ -549,7 +517,7 @@ def _paint_sleeves(canvas: P.Canvas, rng) -> None:
     img = P.mix(P.flat(u, CLOTH), CLOTH_SHADE, P.band(np.abs(u - 0.5), 0.32, 0.5))
     img, _ = _embroider(img, rng, u, v, canvas.aspect("sleeve"), 3, 0.11, (0.15, 0.8))
     canvas.put("sleeve", img)
-    u, v = canvas.uv("extra_b")                                         # turned-back cuffs; the spyglass tube
+    u, v = canvas.uv("extra_b")  # turned-back cuffs; the spyglass tube
     img = P.mix(P.flat(u, TEAM_LIGHT), TEAM_DARK, P.band(np.abs(u - 0.5), 0.32, 0.5))
     edge = P.band(v, 0.0, 0.1) + P.band(v, 0.86, 1.0)
     img = P.mix(img, GOLD, edge)
@@ -578,12 +546,12 @@ def _paint_mantle(canvas: P.Canvas, rng) -> None:
 
 
 def _paint_cap(canvas: P.Canvas, rng) -> None:
-    u, v = canvas.uv("headgear")                                         # soft cap: team, gold band at the brow
+    u, v = canvas.uv("headgear")  # soft cap: team, gold band at the brow
     img = P.mix(P.flat(u, TEAM_LIGHT), TEAM_DARK, P.folds(rng, u, v, 8, depth=0.7))
     band = P.band(v, 0.0, 0.22)
     canvas.put("headgear", P.mix(P.mix(img, CLOTH, band), GOLD, P.band(v, 0.0, 0.04) + P.band(v, 0.18, 0.22)))
     canvas.set_team("headgear", 1.0 - band)
-    u, v = canvas.uv("brim")                                             # the board: team, a gold border, a star
+    u, v = canvas.uv("brim")  # the board: team, a gold border, a star
     img = P.flat(u, TEAM_LIGHT)
     border = 1.0 - P.band(u, 0.07, 0.93) * P.band(v, 0.07, 0.93)
     star = P.star(u, v, 0.5, 0.5, 0.22)
@@ -595,7 +563,7 @@ def _paint_cap(canvas: P.Canvas, rng) -> None:
 
 
 def _paint_details(canvas: P.Canvas) -> None:
-    u, v = canvas.uv("extra_c")                                          # astrolabe face, also the collar
+    u, v = canvas.uv("extra_c")  # astrolabe face, also the collar
     r = np.hypot(u - 0.5, v - 0.5) * 2.0
     img = P.mix(P.flat(u, GOLD), GOLD_DARK, P.band(np.abs(r - 0.55), 0.0, 0.05) + P.band(np.abs(r - 0.85), 0.0, 0.04))
     img = P.mix(img, CLOTH_LIGHT, P.disc(u, v, 0.5, 0.5, 0.18))
@@ -612,7 +580,7 @@ def paint(canvas: P.Canvas, rng) -> None:
     P.paint_bands(canvas, "leg", [(0.0, 1.0, CLOTH_LIGHT)])
     u, _ = canvas.uv("leg")
     canvas.px("leg")[...] = P.mix(canvas.px("leg"), CLOTH_SHADE, P.band(np.abs(u - 0.5), 0.36, 0.5))
-    u, _ = canvas.uv("foot")                                              # buckled periwinkle shoes
+    u, _ = canvas.uv("foot")  # buckled periwinkle shoes
     img = P.mix(P.flat(u, SHOE), P.shade(SHOE), P.band(np.abs(u - 0.5), 0.36, 0.5))
     canvas.put("foot", img)
     P.paint_face(canvas, P.Face(skin=SKIN, skin_shade=SKIN_SHADE, hair=HAIR_DARK, iris=IRIS, iris_light=IRIS_LIGHT,

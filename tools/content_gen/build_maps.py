@@ -1,14 +1,6 @@
 #!/usr/bin/env python3
-"""Generate content/maps/<name>.map from tools/content_gen/mapgen/layouts/<name>.py.
-
-The .map files are build outputs (git ignores them): tools/build_content.py runs this
-with --if-stale. The output is deterministic.
-
-    python3 tools/content_gen/build_maps.py            # all maps
-    python3 tools/content_gen/build_maps.py gb_box     # one map
-"""
-from __future__ import annotations
-
+"""Generate content/maps/<name>.map (git-ignored build outputs) from mapgen/layouts/<name>.py. tools/build_content.py
+runs this with --if-stale. The output is deterministic."""
 import argparse
 import sys
 from pathlib import Path
@@ -53,8 +45,7 @@ def main() -> int:
     failed = False
     for layout in (l for l in ALL if l.NAME in names):
         m = layout.build()
-        problems = check_entities(classes, ((e.classname, e.keys.keys(), e.is_brush_entity)
-                                            for e in m.all_entities()))
+        problems = check_entities(classes, ((e.classname, e.keys.keys(), e.is_brush_entity) for e in m.all_entities()))
         if problems:
             failed = True
             print(f"{layout.NAME}: entities do not match {FGD.name}:\n  " + "\n  ".join(problems))

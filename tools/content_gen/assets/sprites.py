@@ -1,32 +1,12 @@
-"""Effect sprites (content/sprites/*.png) and content/sprites/sprites.gdf.
-
-Magic is the most saturated and brightest thing on screen (PROJECT_PLAN
-15.1); school colours follow 9.14 (fire orange-red, frost cyan-white, storm
-electric blue-white, arcane violet, death sickly green).
-
-Conventions
------------
-* All sprites are RGBA PNGs.
-* Additive and glow sprites are premultiplied-friendly: black background,
-  RGB already scaled by intensity, A = brightest channel (so either additive
-  blending or premultiplied-alpha blending gives the same look).
-* Alpha-blended sprites (smoke, decals, crosshair) store straight alpha with
-  the RGB colour bled into transparent texels, so filtering never produces
-  dark fringes and premultiplying in texc is exact.
-* White sprites (glow_soft, flare_cast, pixel) are tinted at runtime with
-  the school colour; fire and storm sprites are pre-coloured.
-* Flipbook frames are laid out row-major (left to right, then top to
-  bottom) starting at the top-left frame.
-"""
-
-from __future__ import annotations
+"""Effect sprites (content/sprites/*.png, RGBA) and sprites.gdf. Additive sprites are premultiplied-friendly (black
+background, A = brightest channel); alpha-blended ones store straight alpha with the colour bled into the
+transparent texels. White sprites are tinted at runtime. Flipbook frames are row-major from the top left."""
 
 from dataclasses import dataclass
 
 import numpy as np
 
-from . import common as C
-from . import noise as N
+from . import common as C, noise as N
 
 
 @dataclass(frozen=True)
@@ -37,7 +17,7 @@ class SpriteSpec:
     rows: int
     frame_w: int
     frame_h: int
-    fps: float        # 0 = frames are random variants / static
+    fps: float  # 0 = frames are random variants / static
     loop: bool
     render: str       # additive | alpha | alphatest | glow
     orientation: str  # facing | axial
@@ -87,10 +67,6 @@ SPRITES = [
 ]
 
 
-# ---------------------------------------------------------------------------
-# helpers
-# ---------------------------------------------------------------------------
-
 def _coords(n):
     """Centred coordinates in [-1, 1] for an n x n frame (texel centres)."""
     c = (np.arange(n, dtype=np.float32) + 0.5) / n * 2.0 - 1.0
@@ -105,16 +81,13 @@ STORM_RAMP = [(0.0, (0, 0, 0)), (0.3, (30, 60, 200)), (0.6, (110, 160, 255)),
 
 
 def _additive(intensity, ramp_stops):
-    """Colour an intensity field through a ramp; returns (rgb, alpha) with rgb
-    premultiplied by construction (ramp starts at black)."""
+    """Colour an intensity field through a ramp; returns (rgb, alpha) with rgb premultiplied by construction."""
     i = np.clip(intensity, 0, 1)
     rgb = C.ramp(i, ramp_stops)
     return rgb, _premul_alpha(rgb)
 
 
 def _premul_alpha(rgb):
-    """Alpha for black-background additive sprites: the brightest channel, so
-    RGB <= A and premultiplied blending matches additive blending."""
     return rgb.max(axis=-1)
 
 
@@ -122,10 +95,6 @@ def _edge_fade(r):
     """Forces sprites to reach exactly zero before the frame border."""
     return C.smoothstep(1.0, 0.86, r)
 
-
-# ---------------------------------------------------------------------------
-# generators: each returns (rgb, alpha) for the whole sheet
-# ---------------------------------------------------------------------------
 
 def fireball(spec, rng):
     n = spec.frame_w
@@ -236,8 +205,8 @@ def ember(spec, rng):
 
 
 def flame(spec, rng):
-    """A tongue of fire: a teardrop whose edge noise climbs by a whole number
-    of noise periods per loop, so the last frame leads into the first."""
+    """A tongue of fire: a teardrop whose edge noise climbs by a whole number of noise periods per loop, so the
+    last frame leads into the first."""
     w, h, n = spec.frame_w, spec.frame_h, spec.frames
     x, up = np.meshgrid((np.arange(w, dtype=np.float32) + 0.5) / w * 2.0 - 1.0,
                         1.0 - (np.arange(h, dtype=np.float32) + 0.5) / h)
@@ -369,8 +338,8 @@ GENERATORS = {
 
 
 def _bleed_rgb(rgb, alpha):
-    """For straight-alpha sprites: replace RGB under zero alpha with the
-    alpha-weighted mean colour so bilinear filtering never darkens edges."""
+    """For straight-alpha sprites: replace RGB under zero alpha with the alpha-weighted mean colour so bilinear
+    filtering never darkens edges."""
     w = alpha[..., None]
     mean = (rgb * w).sum(axis=(0, 1)) / max(float(w.sum()), 1e-6)
     return np.where(w > 0.004, rgb, mean)
@@ -400,22 +369,11 @@ def write_gdf(path):
         "",
     ]
     for s in SPRITES:
-        lines += [
-            f"// {s.note}",
-            f"sprite {s.name} {{",
-            f"    texture      \"sprites/{s.name}\"",
-            f"    frames       {s.frames}",
-            f"    columns      {s.columns}",
-            f"    rows         {s.rows}",
-            f"    frame_size   {s.frame_w} {s.frame_h}",
-            f"    fps          {s.fps:g}",
-            f"    loop         {'true' if s.loop else 'false'}",
-            f"    render       {s.render}",
-            f"    orientation  {s.orientation}",
-            f"    usage        {s.usage}",
-            "}",
-            "",
-        ]
+        lines += [f"// {s.note}", f"sprite {s.name} {{", f"    texture      \"sprites/{s.name}\"",
+                  f"    frames       {s.frames}", f"    columns      {s.columns}", f"    rows         {s.rows}",
+                  f"    frame_size   {s.frame_w} {s.frame_h}", f"    fps          {s.fps:g}",
+                  f"    loop         {'true' if s.loop else 'false'}", f"    render       {s.render}",
+                  f"    orientation  {s.orientation}", f"    usage        {s.usage}", "}", ""]
     path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
 
 

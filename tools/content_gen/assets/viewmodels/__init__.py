@@ -1,13 +1,6 @@
-"""Per-item first-person viewmodels (content/models/viewmodels/v_<item>.glb and .gqc,
-content/textures/models/v_<item>.png): one module per item of content/defs/items.gdf, each
-with the object in the hand, its texture regions and its own animation clips. kit.py holds
-what they share; README.md is the authoring guide; tools/content_gen/preview.py renders one
-module in the engine.
-
-Modules are imported one at a time, by name, so one module's error never hides another's
-preview."""
-
-from __future__ import annotations
+"""First-person viewmodels (content/models/viewmodels/v_<item>.*, content/textures/models/v_<item>.png): one module
+per item of content/defs/items.gdf. kit.py describes what a module defines; glove.py holds the gloved arms.
+`preview.py viewmodel <item> --out <dir>` renders one."""
 
 import importlib
 

@@ -1,98 +1,5 @@
-"""velthar_spire: Spire of Vel'Thar, a mage academy tower at night (pre-alpha map).
-
-Brief: docs/design/maps-prealpha.md section 4; sizes and timings PREALPHA_PLAN §4.2; rules P1-P46
-docs/design/map-design-principles.md. The vertical map of the set, all indoors: the labs lie at -128, the
-students' floor at 0, the masters' floor at +96, the gallery and the observatory at +176. Everything outside
-the windows is ``sky_stars``.
-
-Plan (+X east, +Y north; one character is 40 u wide, one row 96 u; ``=`` is a doorway)::
-
-    y
-  1440                         [         ]==[              ]=[           ]
-  1344                         [  CLOCK  ]==FACULTY: Wardens=[   HERB    ]
-  1248                         [ LANDING ]  [     +96      ] [  GARDEN   ]
-  1152        [          ][up]=[   +96   ]                   [    +96    ]
-  1056        [ PORCH (T)][ ]==[         ][                 ][(t) ]  [   ]
-   960           ====          [         ][PORTRAIT GALLERY ][    ]  [   ]
-   864   [                  ]  [         ][      +96        ][    ]  [down
-   768   [                  ]          [up  [ dn]                    [   ]
-   672   [                  ]          [ ]  [   ]                    [cel]
-   576   [    OBSERVATORY   ]          [ ]  [N STACKS]               =====
-   480   [      NEXUS A     ]          [ ]         ====             [                 ]
-   384   [       +176       ] [  ]  [                    ]          [                 ]
-   288   [                  ]=STAR  [                    ]          [                 ]
-   192   [                  ]=PASS=[ LIBRARY ATRIUM: MID ]   [CEL-]=[  LABS: NEXUS B  ]
-    96   [                  ] [  ]==[ floor 0,            ]  [LAR ]=[      -128       ]
-     0   [        ]                 [ orrery core,       ]   [    ] [                 ]
-   -96   [        ]                 [ gallery +176       ]   [down] [                 ]
-  -192   [  +176  ]                 [                    ]==[     ]=[ <- the hatch    ]
-  -288   [        ]                 [                    ]==[STORES=[                 ]
-  -384   [   up   ]                 [                    ]                   [  ]
-  -480   [        ]                     =====                                RUNES
-  -576   [        ]                     [S STACKS]                           [  ]
-  -672   [  GRAND ]                   [                ]                     [        ]
-  -768   [  STAIR ]                   [                ]                     [  SIGIL ]
-  -864   [   0    ]          [      ]=[     ROTUNDA    ]===[   ]             [  -128  ]
-  -960   [        ][PASSAGE][ STUDY ]=[        0       ]===[   ]             [        ]
- -1056   [        ]          [      ] [                ]   [   ] [           ]    [   ]
- -1152         ====            ====                        [CLO]=[           ]    RUNES
- -1248         [                     ]                     [AKS] [  LECTURE  ]    [   ]
- -1344         [                     ]                     [ 0 ] [   HALL    ]    [down
- -1440         [      DORMITORY      ]  [               ]==[   ] [     0     ]    [   ]
- -1536         [          0          ]==[ PORTAL CRYPT  ]==[   ] [           ]=RUNE HEAD
- -1632         [                     ]==[ Covenant    0 ]  [   ] [           ]==[  0  ]
-      x      -1300                     -100      200          600    1000        1500
-
-Callouts: Portal (Covenant spawn), Dormitory, Cloaks (the cloak hall), Lecture, Rune Head, Runes, Sigil, Study,
-Passage, Rotunda, South Stacks, Library (the atrium), Gallery, Orrery, Grand Stair, Ledges, Star Passage,
-Observatory (Nexus A), Porch, Landing (the clock landing), Faculty (Warden spawn), Portraits, North Stacks,
-Herb Garden, Cellar, Stores, Hatch, Labs (Nexus B), Still, Basin.
-
-Lanes: A main = dormitory -> grand stair (+176) -> observatory; mid = cloaks or study -> rotunda -> south stacks ->
-library, then the gallery and the star passage (A) or the stores (B); B main = cloaks -> lecture hall -> rune
-corridor (down to -128) -> sigil chamber -> labs. The study joins the A lane to mid, the cloak hall the B lane.
-The Wardens reach mid by the north stacks (floor) or the gallery stair, A by the porch, B by the herb garden and
-the cellar stair. Their rotation is the porch, the landing, the portraits and the herb garden; the one-way
-teleporter (T -> t) shortens the way from A to B to about 8.6 s (route length, not measured by the rules).
-
-Sites. A, the observatory (open, warm, 512 x 512 under the dome): the grand stair (192, main), the star passage
-(160, mid), the porch (192, rotation). The telescope's pier is the one cover in the middle; two bookcases and
-four columns stand round it, a desk and two instruments are crouch cover. B, the labs (tight, cool, 512 x 512):
-the rune corridor (192, main), the cellar door (160, mid), the hatch (128, a drop from the stores), the north
-door (192, rotation). The still, three potion racks and the condenser break the view; three benches and the
-basin are crouch cover. The basin's water makes steps loud and a Storm spell electrifies it.
-
-Skill routes (all on ``kit_skill``, P23):
-
-1. Signature: the updraft pad in the library's south aisle lifts to the south gallery (the railing has a gap there).
-2. The 220 strafe jump across the stair opening of the west gallery: from the south gallery to the star passage
-   without going round the ring.
-3. Crouch-jumps on three ledges (56, 112, 168) beside the grand stair: an off-angle over it.
-4. From the lip of the east gallery onto the orrery's drum (160): the off-angle over both aisles of mid.
-5. The hatch: a drop of 128 from the stores into the labs, and the updraft pad under it for the way back.
-
-Set pieces: the orrery on its drum of books with ladders, the telescope under the slit of the dome, the great still
-with its swan neck and condenser, the astronomical clock, the forced portal, the crystal in its ring of runes
-(sigil chamber), the silver tree of the herb garden, the founder's statue (rotunda), floating candles over the
-grand stair.
-
-Light plan: ``L.INDOOR`` with minlight 84. Every room has fill light in its own colour: candlelight in the dormitory,
-the study, the lecture hall and the masters' rooms, violet in the portal crypt, the rune corridor and the library,
-warm at A, blue at B. The moon (pitch -40, from the north-east like the moon of the sky picture) falls through the
-library's oculus and the dome's slit; spot lights stand in for it in windows it does not reach.
-
-Real star windows exist only in the tower's outer walls: a sky brush does not hide the rooms behind it. The other
-windows are pictures.
-
-Timings, measured by the game's map rules (navmesh paths at 240 u/s): Covenant -> A 12.6 s, -> B 14.0 s, Wardens -> A
-8.0 s, -> B 7.9 s, rotation 12.5 s, mid lead 0.3 s (0.2 s bunny-hopping), first contact 7.1 s, 4 engagement areas
-(all early), mid detour A 3.2 s, B 3.9 s, longest sightline 2,188 u, navmesh envelope 3,240 x 3,080 u, spawn sight
-0 / 0.
-
-Bot balance: docs/design/maps-prealpha.md, section 7.
-"""
-
-from __future__ import annotations
+"""Spire of Vel'Thar, a mage academy tower at night (`sky_stars` outside the windows), all indoors and vertical: labs
+at -128, the students' floor at 0, the masters' at +96, the gallery and the observatory at +176."""
 
 import math
 from dataclasses import replace
@@ -110,10 +17,10 @@ from .. import lighting as L, prefabs as P
 NAME = "velthar_spire"
 TITLE = "Spire of Vel'Thar"
 SKY = "sky_stars"
-RECIPE = replace(L.INDOOR, minlight=84)     # a little over the recipe: the many pieces of furniture shade their corners
+RECIPE = replace(L.INDOOR, minlight=84)  # a little over the recipe: the many pieces of furniture shade their corners
 
 # Floor heights: labs, the students' floor, the masters' floor, gallery and observatory.
-Z_LAB, Z_HALL, Z_MASTER, Z_OBS = -128, 0, 96, 176
+Z_LAB, Z_MASTER, Z_OBS = -128, 96, 176
 SKY_Z = 640
 GAL_SLAB = 16
 
@@ -137,7 +44,7 @@ MARBLE, BRASS, COLUMN = "vt_marble", "vt_brass", "vt_column"
 BOOKS, OAK, PANEL = "vt_books", "wood_beam1", "vt_panel"
 IRON, COPPER, EMBERS, AMBER = "metal_plate1", "ef_bronze", "ef_ember", "mw_candle"
 GLASS = ("vt_crystal", "ef_crystal", "mw_moss", "rune_glow1", "fm_ice")
-#: Where a trim texture has a clear strip, in texels from its top.
+# Where a trim texture has a clear strip, in texels from its top.
 METAL_STRIP = {BRASS: 16, COPPER: 8}
 BASE, FRIEZE, RUNES = ("vt_base", 64), ("vt_frieze", 64), ("vt_rune", 32)
 
@@ -264,8 +171,8 @@ CONNECTIONS = [
     ("stores", "hatch"), ("lab_stair_w", "lab_land_w"), ("lab_land_w", "labs_w"),
 ]
 
-# Tall arched windows with the night sky behind them:
-# room, wall, position along it, width, sill above the room's floor, height.
+# Tall arched windows with the night sky behind them: room, wall, position along it, width, sill above the room's
+# floor, height.
 WINDOWS = [
     ("dorm", "-y", -568, 64, 112, 112), ("dorm", "-y", -912, 64, 112, 112), ("dorm", "-x", -1424, 64, 112, 112),
     ("dorm", "-x", -1600, 64, 112, 112),
@@ -383,13 +290,10 @@ def build() -> MapFile:
     return m
 
 
-# ---------------------------------------------------------------------------
-# Shapes the kit does not have
-# ---------------------------------------------------------------------------
+# ---- Shapes the kit does not have ----
 
 def _smooth(brushes: list[Brush]) -> list[Brush]:
-    """Round metalwork without the bands of the trim textures: every brush shows a clear strip of its
-    texture, blown up four times."""
+    """Round metalwork without the bands of the trim textures."""
     for b in brushes:
         centre = v_centroid(b.vertices)
         for face in b.faces:
@@ -411,7 +315,6 @@ def _tube(a: Sequence[float], b: Sequence[float], r0: float, r1: float, texture:
             t = 2 * math.pi * (i + 0.5) / sides
             out.append(tuple(c[k] + r * (math.cos(t) * side[k] + math.sin(t) * up[k]) for k in range(3)))
         return out
-
     return _smooth([solid_between(ring(a, r0), ring(b, r1), texture)])[0]
 
 
@@ -425,7 +328,7 @@ def _pipe(points: Sequence[Sequence[float]], radius: float, texture: TexSpec, si
     out = []
     for i, d in enumerate(dirs):
         after = dirs[min(i + 1, len(dirs) - 1)]
-        n = v_norm(tuple(d[k] + after[k] for k in range(3)))      # the plane of the joint halves the angle
+        n = v_norm(tuple(d[k] + after[k] for k in range(3)))  # the plane of the joint halves the angle
         nxt = []
         for p in ring:
             t = sum((points[i + 1][k] - p[k]) * n[k] for k in range(3)) / sum(d[k] * n[k] for k in range(3))
@@ -437,8 +340,7 @@ def _pipe(points: Sequence[Sequence[float]], radius: float, texture: TexSpec, si
 
 def _ring(centre: Sequence[float], radius: float, width: float, thick: float, texture: TexSpec, tilt: float = 0,
           yaw: float = 0, parts: int = 24) -> list[Brush]:
-    """A flat band bent to a circle round ``centre``: ``width`` along the radius (inwards from ``radius``),
-    ``thick`` across, its plane turned by ``yaw`` and tilted by ``tilt`` degrees (90: upright)."""
+    """A flat band bent to a circle round ``centre``: ``width`` along the radius."""
     ty, tt = math.radians(yaw), math.radians(tilt)
     u = (math.cos(ty), math.sin(ty), 0.0)
     w = (-math.sin(ty) * math.cos(tt), math.cos(ty) * math.cos(tt), math.sin(tt))
@@ -446,7 +348,6 @@ def _ring(centre: Sequence[float], radius: float, width: float, thick: float, te
 
     def pt(a: float, r: float, h: float) -> Vec3:
         return tuple(centre[k] + r * (math.cos(a) * u[k] + math.sin(a) * w[k]) + h * n[k] for k in range(3))
-
     out = []
     for i in range(parts):
         a0, a1 = 2 * math.pi * i / parts, 2 * math.pi * (i + 1) / parts
@@ -460,8 +361,7 @@ def _ball(centre: Sequence[float], radius: float, texture: TexSpec, sides: int =
     """A faceted globe: four stacked frusta."""
     x, y, z = centre
     rows = [(math.cos(math.radians(a)) * radius, math.sin(math.radians(a)) * radius) for a in (-78, -40, 0, 40, 78)]
-    return [_tube((x, y, z + z0), (x, y, z + z1), r0, r1, texture, sides)
-            for (r0, z0), (r1, z1) in zip(rows, rows[1:])]
+    return [_tube((x, y, z + z0), (x, y, z + z1), r0, r1, texture, sides) for (r0, z0), (r1, z1) in zip(rows, rows[1:])]
 
 
 def _wall_disc(centre: Sequence[float], facing: str, texture: str, size: float, depth: float = 4) -> P.Prefab:
@@ -476,8 +376,8 @@ def _wall_disc(centre: Sequence[float], facing: str, texture: str, size: float, 
 
 
 def _wrap(brush: Brush, top: float | None = None) -> Brush:
-    """Texture axes along the walls of a many-sided block instead of the world axes, so nothing is
-    stretched on its slanting sides; ``top``: the height where a band texture has its upper edge."""
+    """Texture axes along the walls of a many-sided block instead of the world axes, so nothing is stretched on its
+    slanting sides; ``top``: the height where a band texture has its upper edge."""
     for face in brush.faces:
         nx, ny, nz = face.normal
         if abs(nz) < 1e-6 and min(abs(nx), abs(ny)) > 1e-6:
@@ -494,7 +394,7 @@ def _cut_corners(m: MapFile, ns: NegativeSpace, room: str, size: float, corners:
         x, dx = (r.mins[0], size) if c[1] == "w" else (r.maxs[0], -size)
         y, dy = (r.mins[1], size) if c[0] == "s" else (r.maxs[1], -size)
         for lo, hi, texture, band in r.wall_spans():
-            foot = lo - 8 if lo == r.mins[2] else lo         # rooted in the floor: it is a wall, not a block on it
+            foot = lo - 8 if lo == r.mins[2] else lo  # rooted in the floor: it is a wall, not a block on it
             wedge = extrude([(x, y), (x + dx, y), (x, y + dy)], "z", foot, hi, texture)
             m.world(_wrap(wedge, hi if band else None))
 
@@ -526,7 +426,7 @@ def _block(x0: float, y0: float, x1: float, y1: float, z: float, height: float, 
 
 def _lantern(x: float, y: float, z: float, drop: float, value: int = 150) -> P.Prefab:
     """A brass lantern of amber glass hanging ``drop`` below the ceiling point."""
-    dim = replace(RECIPE, fixtures={"lantern": L.Fixture(value, 0.6)})      # 150: they hang low, no hot spots
+    dim = replace(RECIPE, fixtures={"lantern": L.Fixture(value, 0.6)})  # 150: they hang low, no hot spots
     return P.hanging_lantern((x, y, z), drop, dim, L.CANDLE, IRON, AMBER)
 
 
@@ -543,9 +443,7 @@ def _glow(pos: Sequence[float], colour: Sequence[int], value: int = 150, wait: f
     return out
 
 
-# ---------------------------------------------------------------------------
-# Rules of the game, stairs, openings
-# ---------------------------------------------------------------------------
+# ---- Rules of the game, stairs, openings ----
 
 def _game(m: MapFile) -> None:
     P.merge([
@@ -635,7 +533,7 @@ def _fills(m: MapFile, ns: NegativeSpace) -> None:
     for a in ns.air:
         if a.name.startswith("win_") or a.name in UNLIT:
             continue
-        colour, value = FILL.get(a.name, (L.NEUTRAL, 120))       # doorways get most of their light from the rooms
+        colour, value = FILL.get(a.name, (L.NEUTRAL, 120))  # doorways get most of their light from the rooms
         L.fill_lights(m, a.mins, a.maxs, _fill(value), colour)
 
 
@@ -644,8 +542,6 @@ def _fill(value: int) -> L.Recipe:
 
 
 def _steady_flames(m: MapFile) -> None:
-    """Lanterns and candles burn steadily here: a face holds four light styles, and halls with torches,
-    lanterns, candles and pads would need five."""
     for e in m.entities:
         if e.classname == "light" and e.keys.get("style") in (str(L.STYLE_LANTERN), str(L.STYLE_CANDLE)):
             del e.keys["style"]
@@ -660,8 +556,7 @@ def _small_books(m: MapFile) -> None:
 
 
 def _off_luxel_edges(m: MapFile) -> None:
-    """Shift every scaled or slanted picture by a tenth of a texel. One that is fitted exactly to its face ends on
-    a lightmap sample, where rounding makes the light tool and the map bridge disagree about its size."""
+    """Shift every scaled or slanted picture by a tenth of a texel."""
     for e in m.all_entities():
         for face in (f for b in e.brushes for f in b.faces):
             slanted = max(map(abs, face.u_axis)) < 1
@@ -670,8 +565,7 @@ def _off_luxel_edges(m: MapFile) -> None:
                 face.v_offset += 0.1
 
 
-def _hang(ns: NegativeSpace, room: str, texture: str, height: float, spacing: float,
-          sides: str = "") -> P.Prefab:
+def _hang(ns: NegativeSpace, room: str, texture: str, height: float, spacing: float, sides: str = "") -> P.Prefab:
     """The same picture on every free stretch of a room's walls (``sides`` limits them)."""
     width = height / 2 if texture != "fm_chart" else height
     return P.merge(P.hanging((x, y, z), f, texture, height)
@@ -684,7 +578,7 @@ def _ribs(ns: NegativeSpace, name: str, places: Sequence[float], depth: float = 
     along = 0 if a.maxs[0] - a.mins[0] > a.maxs[1] - a.mins[1] else 1
     lo, hi, height = a.mins[1 - along], a.maxs[1 - along], a.maxs[2] - a.mins[2]
     width = hi - lo - 16
-    spring = height - 8 - width / 2         # 8 of stone over the crown
+    spring = height - 8 - width / 2  # 8 of stone over the crown
     out = P.Prefab()
     for s in places:
         c = (s, (lo + hi) / 2, a.mins[2]) if along == 0 else ((lo + hi) / 2, s, a.mins[2])
@@ -704,12 +598,11 @@ def _stair_ribs(x: tuple[float, float], floor: Sequence[tuple], ceiling: Sequenc
     def at(line: Sequence[tuple], y: float) -> float:
         (y0, z0), (y1, z1) = line
         return z0 + (y - y0) * (z1 - z0) / (y1 - y0)
-
     out = P.Prefab()
     width = x[1] - x[0] - 16
     for y in places:
         z = round(at(floor, y))
-        top = round(at(ceiling, y)) - z + 8         # a flat head in a sloping ceiling: sunk in, so no gap shows
+        top = round(at(ceiling, y)) - z + 8  # a flat head in a sloping ceiling: sunk in, so no gap shows
         out += P.arch(((x[0] + x[1]) / 2, y, z), "x", width, top - 8 - width / 2, top, 16, wall=MARBLE, trim=MARBLE)
         out.detail += [box((x0, y - 8, z), (x0 + 8, y + 8, z + top), MARBLE) for x0 in (x[0], x[1] - 8)]
     return out
@@ -726,9 +619,7 @@ def _rune_strip(a: Sequence[float], b: Sequence[float]) -> P.Prefab:
     return P.Prefab(detail=[slab])
 
 
-# ---------------------------------------------------------------------------
-# The Covenant's side
-# ---------------------------------------------------------------------------
+# ---- The Covenant's side ----
 
 def _portal(m: MapFile, ns: NegativeSpace) -> None:
     """The crypt where the Covenant steps out of a portal it has forced open."""
@@ -860,25 +751,20 @@ def _rune_lane(m: MapFile, ns: NegativeSpace) -> None:
                             prism((x, y), 52, 8, z + 88, z + 96, BRASS)],
                      ghost=_ring((x, y, z + 150), 84, 6, 24, "vt_rune", 0, 0, 16))
     _cut_corners(m, ns, "sigil", 96, "sw ne")
-    P.merge([
-        pylon, P.crystals((x, y, z + 96), size=1.15, colour=RUNE, recipe=RECIPE),
-        P.floor_inlay((x, y, z), "vt_medal", 304, "+y", disc=True),
-        _ribs(ns, "rune_s", (-1152, -1024), 24, False), _ribs(ns, "rune_n", (-584, -456, -328), 24, False),
-        _rune_strip((1504, -1244, z), (1504, -962, z)),
-        _rune_strip((1280, -606, z), (1280, -306, z)),
-        P.arch((1504, -1452, 0), "x", 192, 112, 208, 24, wall=MARBLE, trim=MARBLE),
-        _stair_ribs((1408, 1600), ((-1440, 0), (-1248, z)), ((-1440, 176), (-1216, 80)), (-1370, -1290)),
-        _hang(ns, "sigil", "vt_relief", 96, 160), P.arcane_lantern((1600, -1090, z + 150), "-x", RECIPE, RUNE),
-        P.arcane_lantern((1184, -456, z + 140), "+x", RECIPE, RUNE),
-        P.arcane_lantern((1312, -1456, 140), "+x", RECIPE, RUNE),
-        P.hanging((1600, -1568, 96), "-x", "vt_tapestry", 96), P.statue((1560, -1656, 0), "-x", "mage", MARBLE, BRASS),
-        _lantern(1440, -1560, 208, 48),
-    ]).place(m)
+    P.merge([pylon, P.crystals((x, y, z + 96), size=1.15, colour=RUNE, recipe=RECIPE),
+             P.floor_inlay((x, y, z), "vt_medal", 304, "+y", disc=True),
+             _ribs(ns, "rune_s", (-1152, -1024), 24, False), _ribs(ns, "rune_n", (-584, -456, -328), 24, False),
+             _rune_strip((1504, -1244, z), (1504, -962, z)), _rune_strip((1280, -606, z), (1280, -306, z)),
+             P.arch((1504, -1452, 0), "x", 192, 112, 208, 24, wall=MARBLE, trim=MARBLE),
+             _stair_ribs((1408, 1600), ((-1440, 0), (-1248, z)), ((-1440, 176), (-1216, 80)), (-1370, -1290)),
+             _hang(ns, "sigil", "vt_relief", 96, 160), P.arcane_lantern((1600, -1090, z + 150), "-x", RECIPE, RUNE),
+             P.arcane_lantern((1184, -456, z + 140), "+x", RECIPE, RUNE),
+             P.arcane_lantern((1312, -1456, 140), "+x", RECIPE, RUNE),
+             P.hanging((1600, -1568, 96), "-x", "vt_tapestry", 96),
+             P.statue((1560, -1656, 0), "-x", "mage", MARBLE, BRASS), _lantern(1440, -1560, 208, 48)]).place(m)
 
 
-# ---------------------------------------------------------------------------
-# The Covenant's half of mid
-# ---------------------------------------------------------------------------
+# ---- The Covenant's half of mid ----
 
 def _hearth(wall: Sequence[float], facing: str, height: float) -> P.Prefab:
     """A fireplace with a mantel and a chimney breast up to the ceiling (``height``)."""
@@ -904,15 +790,14 @@ def _armchair(floor: Sequence[float], facing: str) -> P.Prefab:
 
 def _study(m: MapFile, ns: NegativeSpace) -> None:
     """The students' study: a hearth, chairs and shelves; the crossing of the A lane and mid."""
-    P.merge([
-        _hearth((-576, -768, 0), "-y", 208), P.hanging((-576, -798, 110), "-y", "fm_chart", 80),
-        _armchair((-700, -806, 0), "+x"), _armchair((-452, -806, 0), "-x"),
-        P.floor_inlay((-576, -936, 0), "vt_rug", 112, "+x"), dress(ns, "nook", replace(TIMBERED, beam_every=96)),
-        P.bookshelf((-696, -1120, 0), "+y", 72, 144), P.bookshelf((-456, -1120, 0), "+y", 72, 144),
-        _lantern(-576, -1000, 208, 40), _ribs(ns, "nook_w", (-1112, -928, -744)),
-        P.hanging((-1020, -864, 104), "-y", "vt_relief", 64), P.hanging((-836, -1024, 104), "+y", "vt_relief", 64),
-        P.plaque((-736, -1070, 64), "+x", "A"), _lantern(-1020, -944, 176, 32), _lantern(-836, -944, 176, 32),
-    ]).place(m)
+    P.merge([_hearth((-576, -768, 0), "-y", 208), P.hanging((-576, -798, 110), "-y", "fm_chart", 80),
+             _armchair((-700, -806, 0), "+x"), _armchair((-452, -806, 0), "-x"),
+             P.floor_inlay((-576, -936, 0), "vt_rug", 112, "+x"), dress(ns, "nook", replace(TIMBERED, beam_every=96)),
+             P.bookshelf((-696, -1120, 0), "+y", 72, 144), P.bookshelf((-456, -1120, 0), "+y", 72, 144),
+             _lantern(-576, -1000, 208, 40), _ribs(ns, "nook_w", (-1112, -928, -744)),
+             P.hanging((-1020, -864, 104), "-y", "vt_relief", 64),
+             P.hanging((-836, -1024, 104), "+y", "vt_relief", 64), P.plaque((-736, -1070, 64), "+x", "A"),
+             _lantern(-1020, -944, 176, 32), _lantern(-836, -944, 176, 32)]).place(m)
 
 
 def _rotunda(m: MapFile, ns: NegativeSpace) -> None:
@@ -938,9 +823,7 @@ def _rotunda(m: MapFile, ns: NegativeSpace) -> None:
     ]).place(m)
 
 
-# ---------------------------------------------------------------------------
-# Mid: the library atrium
-# ---------------------------------------------------------------------------
+# ---- Mid: the library atrium ----
 
 def _atrium(m: MapFile, ns: NegativeSpace) -> None:
     """The library: an eight-sided well of books, a ring gallery, the stack core that holds the orrery."""
@@ -973,26 +856,24 @@ def _atrium(m: MapFile, ns: NegativeSpace) -> None:
 def _atrium_gallery(m: MapFile) -> None:
     """The ring gallery: arches and columns below, railings, shelves, tapestries and the skill routes above."""
     z = Z_OBS
-    P.merge([
-        P.arcade((304, -316, 0), "+y", 4, 152, 96, 160, 24, 24, wall=MARBLE, trim=BRASS),
-        P.column((-304, 304), 14, 0, 160, COLUMN, BRASS), P.column((-304, 160), 14, 0, 160, COLUMN, BRASS),
-        _rail((-304, 8, z), (-304, 304, z)), _rail((-304, 304, z), (304, 304, z)), _rail((304, 48, z), (304, 304, z)),
-        _rail((304, -304, z), (304, -48, z)), _rail((160, -304, z), (304, -304, z)),
-        _rail((-304, -304, z), (32, -304, z)),
-        _rail((-304, -304, z), (-304, -216, z)), P.skill_gap((-376, -216, z), "+y", 220, 144),
-        P.Prefab(detail=[box((292, -48, z), (308, 48, z + 2), P.SKILL_TRIM)]),
-        _balustrade((-376, -260, 0), "+y", -80, -72, 11), P.hanging((-296, -30, 0), "+x", "door_wood1", 96),
-        P.floor_inlay((376, 150, z), "vt_rug", 80, "+y"), P.floor_inlay((376, -190, z), "vt_rug", 80, "+y"),
-        P.floor_inlay((-130, 376, z), "vt_rug", 80, "+x"), P.floor_inlay((170, 376, z), "vt_rug", 80, "+x"),
-        P.floor_inlay((-130, -376, z), "vt_rug", 80, "+x"), P.floor_inlay((170, -376, z), "vt_rug", 80, "+x"),
-        P.bookshelf((-110, 448, z), "-y", 96, 144), P.bookshelf((200, 448, z), "-y", 192, 144),
-        P.bookshelf((-160, -448, z), "+y", 224, 144), P.bookshelf((160, -448, z), "+y", 224, 144),
-        P.bookshelf((-448, 300, z), "+x", 96, 144),
-        P.hanging((448, -96, z + 88), "-x", "vt_tapestry", 128), P.hanging((448, 96, z + 88), "-x", "vt_tapestry", 128),
-        P.hanging((0, -448, z + 112), "+y", "vt_tapestry", 128),
-        P.hanging((-448, -20, z + 96), "+x", "vt_tapestry", 144),
-        P.hanging((-448, -200, z + 96), "+x", "vt_relief", 144),
-    ]).place(m)
+    P.merge([P.arcade((304, -316, 0), "+y", 4, 152, 96, 160, 24, 24, wall=MARBLE, trim=BRASS),
+             P.column((-304, 304), 14, 0, 160, COLUMN, BRASS), P.column((-304, 160), 14, 0, 160, COLUMN, BRASS),
+             _rail((-304, 8, z), (-304, 304, z)), _rail((-304, 304, z), (304, 304, z)),
+             _rail((304, 48, z), (304, 304, z)), _rail((304, -304, z), (304, -48, z)),
+             _rail((160, -304, z), (304, -304, z)), _rail((-304, -304, z), (32, -304, z)),
+             _rail((-304, -304, z), (-304, -216, z)), P.skill_gap((-376, -216, z), "+y", 220, 144),
+             P.block((292, -48, z), (308, 48, z + 2), P.SKILL_TRIM), _balustrade((-376, -260, 0), "+y", -80, -72, 11),
+             P.hanging((-296, -30, 0), "+x", "door_wood1", 96), P.floor_inlay((376, 150, z), "vt_rug", 80, "+y"),
+             P.floor_inlay((376, -190, z), "vt_rug", 80, "+y"), P.floor_inlay((-130, 376, z), "vt_rug", 80, "+x"),
+             P.floor_inlay((170, 376, z), "vt_rug", 80, "+x"), P.floor_inlay((-130, -376, z), "vt_rug", 80, "+x"),
+             P.floor_inlay((170, -376, z), "vt_rug", 80, "+x"), P.bookshelf((-110, 448, z), "-y", 96, 144),
+             P.bookshelf((200, 448, z), "-y", 192, 144), P.bookshelf((-160, -448, z), "+y", 224, 144),
+             P.bookshelf((160, -448, z), "+y", 224, 144), P.bookshelf((-448, 300, z), "+x", 96, 144),
+             P.hanging((448, -96, z + 88), "-x", "vt_tapestry", 128),
+             P.hanging((448, 96, z + 88), "-x", "vt_tapestry", 128),
+             P.hanging((0, -448, z + 112), "+y", "vt_tapestry", 128),
+             P.hanging((-448, -20, z + 96), "+x", "vt_tapestry", 144),
+             P.hanging((-448, -200, z + 96), "+x", "vt_relief", 144)]).place(m)
 
 
 def _floating_candles(points: Sequence[Sequence[float]]) -> P.Prefab:
@@ -1029,21 +910,17 @@ def _orrery(m: MapFile) -> None:
              z + v * math.sin(tt))
         ghost += _ball(p, radius, texture)
     ghost += _ring((0, 0, z), 46, 4, 4, BRASS, 90, 60, 20)
-    P.merge([
-        P.Prefab(detail=det, ghost=ghost), P.hanging((133, 0, 0), "+x", "ladder1", 144),
-        P.hanging((-133, 0, 0), "-x", "ladder1", 144), _glow((0, 0, z), L.CANDLE, 250, 0.45, 1.6),
-        _glow((0, 0, z + 90), L.CANDLE, 160, 0.6, 0),
-    ]).place(m)
+    P.merge([P.Prefab(detail=det, ghost=ghost), P.hanging((133, 0, 0), "+x", "ladder1", 144),
+             P.hanging((-133, 0, 0), "-x", "ladder1", 144), _glow((0, 0, z), L.CANDLE, 250, 0.45, 1.6),
+             _glow((0, 0, z + 90), L.CANDLE, 160, 0.6, 0)]).place(m)
 
 
-# ---------------------------------------------------------------------------
-# A: the grand stair, the star passage, the observatory
-# ---------------------------------------------------------------------------
+# ---- A: the grand stair, the star passage, the observatory ----
 
 def _grand_stair(m: MapFile, ns: NegativeSpace) -> None:
     """The grand stair: a carpet between balustrades under vault ribs; ledges beside it for the quick."""
     base = (-1328, -560, 0)
-    for z, y0 in ((0, -472), (56, -384)):          # what the upper ledges stand on
+    for z, y0 in ((0, -472), (56, -384)):  # what the upper ledges stand on
         m.world(box((-1536, y0, z), (-1472, -296, z + 56), "vt_ashlar"))
     m.world(box((-1184, -560, 0), (-1120, -296, Z_OBS), {"top": MARBLE, "all": "vt_ashlar"}))
     ledges = [P.crouch_ledge((-1504, y, z), "+y", 64, 88, "vt_ashlar") for z, y in ((0, -560), (56, -472), (112, -384))]
@@ -1122,7 +999,6 @@ def _telescope(m: MapFile) -> None:
 
     def at(s: float) -> Vec3:
         return (pivot[0] + s * d[0], pivot[1] + s * d[1], pivot[2] + s * d[2])
-
     pier = P.Prefab(world=[prism((x, y), 48, 8, z, z + 16, MARBLE), prism((x, y), 38, 8, z + 16, z + 88, "vt_ashlar"),
                            prism((x, y), 44, 8, z + 88, z + 96, BRASS)])
     yoke = [_tube((x, y, z + 96), (x, y, z + 140), 20, 12, IRON, 8)]
@@ -1140,9 +1016,7 @@ def _telescope(m: MapFile) -> None:
              _glow((x - 90, y - 130, z + 150), L.CANDLE, 170, 0.7, 0)]).place(m)
 
 
-# ---------------------------------------------------------------------------
-# The Wardens' side
-# ---------------------------------------------------------------------------
+# ---- The Wardens' side ----
 
 def _clock(wall: Sequence[float], facing: str) -> P.Prefab:
     """The astronomical clock: a dial, hands and a pendulum in its case below."""
@@ -1205,14 +1079,13 @@ def _fern(x: float, y: float, z: float, width: float, height: float, texture: st
 
 
 def _potted(floor: Sequence[float]) -> P.Prefab:
-    """A marble urn with a leafy plant."""
     x, y, z = floor
     return P.urn(floor, MARBLE) + P.Prefab(ghost=_fern(x, y, z + 38, 52, 46))
 
 
 def _planter(x0: float, y0: float, x1: float, y1: float, z: float, seed: int) -> P.Prefab:
     """A stone trough 40 high full of green; leaves above it hide nobody."""
-    out = P.Prefab(detail=[box((x0, y0, z), (x1, y1, z + 40), {"top": "mw_moss", "all": "mw_stone"})])
+    out = P.block((x0, y0, z), (x1, y1, z + 40), {"top": "mw_moss", "all": "mw_stone"})
     n = max(2, int(max(x1 - x0, y1 - y0) // 32))
     for i in range(n):
         t = (i + 0.5) / n
@@ -1263,25 +1136,21 @@ def _herb_garden(m: MapFile, ns: NegativeSpace) -> None:
     ]).place(m)
 
 
-# ---------------------------------------------------------------------------
-# B: the stores and the labs
-# ---------------------------------------------------------------------------
+# ---- B: the stores and the labs ----
 
 def _stores(m: MapFile, ns: NegativeSpace) -> None:
     """The alchemists' stores: from mid down to the labs by the stair, or straight through the hatch."""
     z = Z_LAB
-    P.merge([
-        _stair_ribs((576, 800), ((-128, 0), (64, z)), ((-128, 192), (64, 64)), (-64, 40)),
-        P.barrels((536, -150, 0), 2, 16, "fm_barrel"), P.crate((780, -304, 0), 32, 40, "fm_crate"),
-        P.chain((720, -270, 192), 36, "hook"), P.beams((512, -320, 0), (800, -128, 192), "y", 96, 12, 16, OAK, False),
-        P.Prefab(detail=[box((796, -288, 0), (812, -160, 2), P.SKILL_TRIM)]),
-        _lantern(560, -224, 192, 40), _lantern(730, -224, 192, 40),
-        P.hanging((688, 224, z + 96), "-y", "vt_relief", 80),
-        P.Prefab(ghost=_pipe([(586, -128, 150), (586, -100, 150), (586, 60, 42), (586, 224, 42)], 5, COPPER)
-                 + _pipe([(585, -128, 134), (585, -104, 134), (585, 52, 28), (585, 224, 28)], 3, IRON, 6)),
-        P.wall_torch((576, 140, z + 140), "+x", RECIPE, L.COOL), P.plaque((544, -128, 64), "-y", "B"),
-        P.jump_pad((888, -216, z), 160, 96, RECIPE),
-    ]).place(m)
+    P.merge([_stair_ribs((576, 800), ((-128, 0), (64, z)), ((-128, 192), (64, 64)), (-64, 40)),
+             P.barrels((536, -150, 0), 2, 16, "fm_barrel"), P.crate((780, -304, 0), 32, 40, "fm_crate"),
+             P.chain((720, -270, 192), 36, "hook"),
+             P.beams((512, -320, 0), (800, -128, 192), "y", 96, 12, 16, OAK, False),
+             P.block((796, -288, 0), (812, -160, 2), P.SKILL_TRIM), _lantern(560, -224, 192, 40),
+             _lantern(730, -224, 192, 40), P.hanging((688, 224, z + 96), "-y", "vt_relief", 80),
+             P.Prefab(ghost=_pipe([(586, -128, 150), (586, -100, 150), (586, 60, 42), (586, 224, 42)], 5, COPPER)
+                      + _pipe([(585, -128, 134), (585, -104, 134), (585, 52, 28), (585, 224, 28)], 3, IRON, 6)),
+             P.wall_torch((576, 140, z + 140), "+x", RECIPE, L.COOL), P.plaque((544, -128, 64), "-y", "B"),
+             P.jump_pad((888, -216, z), 160, 96, RECIPE)]).place(m)
 
 
 def _glassware(x: float, y: float, z: float, along: str, seed: int = 0) -> P.Prefab:
@@ -1341,7 +1210,6 @@ def _rack(x0: float, y0: float, x1: float, y1: float, z: float, seed: int) -> P.
 
 
 def _rune_circle(x: float, y: float, z: float, radius: float) -> P.Prefab:
-    """A circle of glowing runes on the floor."""
     out = []
     width, parts = 24, 24
     step = 2 * math.pi / parts

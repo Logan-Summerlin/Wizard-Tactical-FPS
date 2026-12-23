@@ -1,39 +1,16 @@
-"""Hellfire Censer viewmodel: the Ashen Covenant's shotgun, a spiked iron thurible full of coals.
-
-The object: a scorched wooden handle ending in a forged iron crook; from the crook's tip a short
-chain (three joints, two links each) holds a pierced, spiked burner (its own joint) whose
-piercings glow with the coals inside, and a hidden tongue of flame (`flame`) that the burner
-belches out through its lid.
-
-How it moves: the hand only moves the handle. The chain and the burner are a pendulum simulated
-in view space (gravity along -Y, light links, a heavy burner), so the burner lags every move of
-the handle, overshoots and swings back. Each one-shot clip starts from idle's first frame, lets
-the simulation run, and is caught at the end: the chain is eased into idle's first frame.
-  idle      the burner sways on its chain, three swings per loop (its natural period)
-  draw      lifted from below the screen; the burner trails, swings forward and settles
-  cast      the wrist cocks, then whips the handle forward: the burner flies out on its chain
-            toward the crosshair, belches flame, swings back and is caught
-  recharge  one charge: a short sharp jerk on the chain stokes the coals, which flare
-  inspect   the censer is raised to eye level and the burner turns slowly on its chain
-"""
-
-from __future__ import annotations
+"""Hellfire Censer, the Ashen Covenant's shotgun: a spiked iron thurible full of coals. The keys move only the
+handle; chain and burner are a pendulum simulated in view space, so the burner lags, overshoots and swings back."""
 
 import math
 from dataclasses import dataclass
 
 import numpy as np
 
-from .. import common as C
-from .. import models as M
-from .. import modeltex as T
-from .. import noise as N
-from .. import quat as Q
+from .. import common as C, models as M, modeltex as T, noise as N, quat as Q
 from ..mesh import Ring
 from . import kit as K
 
 NAME = "v_hellfire_censer"
-SHOWS = "hellfire censer: a spiked iron thurible swinging on a chain from a hooked handle"
 CAST_INTERVAL = 0.75        # seconds between casts (content/defs/items.gdf)
 RECHARGE_SECONDS = 0.5      # one charge; the client repeats the clip once per missing charge
 IDLE_SECONDS = 2.0
@@ -52,18 +29,14 @@ PALETTE = {
     "glove": (84, 60, 50), "glove_dark": (46, 34, 30), "glove_trim": (148, 46, 20), "glove_metal": (140, 106, 74),
     "glove_gem": (255, 112, 30), "stitch": (190, 122, 72),
 }
-RECTS = {"censer": (0, 144, 128, 96)}       # the burner's shell: u around, v from the lid down
-
-# ---------------------------------------------------------------------------
-# Layout in view space (inches)
-# ---------------------------------------------------------------------------
+RECTS = {"censer": (0, 144, 128, 96)}  # the burner's shell: u around, v from the lid down
 
 _G = np.asarray(M.VSTAFF_JOINTS[3][2], np.float64)
 _D = M.STAFF_DIR
 _Y = np.array([0.0, 1.0, 0.0])
 _DOWN = -_Y
-_FWD = np.array([_D[0], 0.0, _D[2]]) / math.hypot(_D[0], _D[2])     # the grip axis, levelled
-_ACROSS = np.cross(_FWD, _Y)                                          # level, square to _FWD
+_FWD = np.array([_D[0], 0.0, _D[2]]) / math.hypot(_D[0], _D[2])  # the grip axis, levelled
+_ACROSS = np.cross(_FWD, _Y)  # level, square to _FWD
 _ROD = 0.2                  # radius of the iron crook
 _LINK = 0.45                # pitch of the chain links
 _SEGMENT = 2 * _LINK        # two links per chain joint
@@ -72,9 +45,7 @@ _CHAIN = ("chain_1", "chain_2", "chain_3", "burner")
 
 
 def _crook_path() -> list[np.ndarray]:
-    """Centre line of the iron crook: out of the handle's ferrule, up, over forward and down.
-    Pieces of (length, heading at the end) in the vertical plane of the grip axis; the heading
-    is the angle above level."""
+    """Centre line of the iron crook: out of the handle's ferrule, up, over forward and down."""
     pos = _G + _D * 5.4
     heading = math.degrees(math.asin(_D[1]))
     pts = [pos]
@@ -90,8 +61,8 @@ def _crook_path() -> list[np.ndarray]:
 
 
 _CROOK = _crook_path()
-_EYE = _CROOK[-1] + _DOWN * 0.22                       # the eye the chain hangs from
-_HANG = _EYE + _DOWN * 0.2                              # chain_1: the first link's top
+_EYE = _CROOK[-1] + _DOWN * 0.22  # the eye the chain hangs from
+_HANG = _EYE + _DOWN * 0.2  # chain_1: the first link's top
 JOINTS = [
     ("chain_1", "staff", tuple(_HANG)),
     ("chain_2", "chain_1", tuple(_HANG + _DOWN * _SEGMENT)),
@@ -99,7 +70,7 @@ JOINTS = [
     ("burner", "chain_3", tuple(_HANG + _DOWN * 3 * _SEGMENT)),
     ("flame", "burner", tuple(_HANG + _DOWN * (3 * _SEGMENT + 2.0))),
 ]
-_TOP = _HANG + _DOWN * 3 * _SEGMENT                     # the burner's joint
+_TOP = _HANG + _DOWN * 3 * _SEGMENT  # the burner's joint
 _LENGTHS = (_SEGMENT, _SEGMENT, _SEGMENT, _DROP)
 
 # The burner's lathe profile: (depth below its joint, radius), from the lid's knob to the foot.
@@ -108,10 +79,6 @@ _SHELL = ((0.18, 0.08), (0.3, 0.26), (0.5, 0.3), (0.62, 0.5), (0.85, 0.95), (1.1
           (3.45, 0.62), (3.62, 0.6), (3.68, 0.2))
 _SHELL_DEPTH = _SHELL[-1][0]
 
-
-# ===========================================================================
-# Mesh
-# ===========================================================================
 
 def _sweep(mb, pts, radius, sides, rect, jw, closed=False, phase=0.0):
     """A round tube along a polyline (rings follow the curve; closed: a loop such as a link)."""
@@ -154,12 +121,11 @@ def _build_handle(mb, rig):
     staff = rig.j("staff")
     up = rig.up
     M._grip(mb, rig.G, _D, staff)
-    M._along(mb, rig.G, _D, up, [(-4.4, 0.36, 0.36), (-4.2, 0.5, 0.5), (-3.2, 0.54, 0.54), (4.6, 0.46, 0.46)],
-             10, "wood", staff, cap_start="cap_wood")
-    for a0, a1 in ((-4.6, -4.0), (4.4, 5.6)):                    # iron butt cap and ferrule
-        M._along(mb, rig.G, _D, up, [(a0, 0.44, 0.44), (a0 + 0.12, 0.56, 0.56), (a1 - 0.12, 0.56, 0.56),
-                                     (a1, 0.36, 0.36)], 10, "metal", staff,
-                 cap_start="cap_metal" if a0 < 0 else None, cap_end=None if a0 < 0 else "cap_metal")
+    M._along(mb, rig.G, _D, up, [(-4.4, 0.36), (-4.2, 0.5), (-3.2, 0.54), (4.6, 0.46)], 10, "wood", staff,
+             cap_start="cap_wood")
+    for a0, a1 in ((-4.6, -4.0), (4.4, 5.6)):  # iron butt cap and ferrule
+        M._along(mb, rig.G, _D, up, [(a0, 0.44), (a0 + 0.12, 0.56), (a1 - 0.12, 0.56), (a1, 0.36)], 10, "metal",
+                 staff, cap_start="cap_metal" if a0 < 0 else None, cap_end=None if a0 < 0 else "cap_metal")
     _sweep(mb, _CROOK, _ROD, 6, "metal", rig.skin("staff"))
     _ring(mb, _EYE, _Y, _FWD, 0.24, 0.2, 0.07, rig.skin("staff"))
 
@@ -192,7 +158,6 @@ def _build_burner(mb, rig):
 
 
 def _spike(mb, base, reach, radius, joint):
-    """A four-sided iron spike from base along reach."""
     rings = [Ring(tuple(base), radius, radius, 0.0, joint), Ring(tuple(base + reach), 0.015, 0.015, 1.0, joint)]
     mb.tube(rings, 4, reach, _Y if abs(reach[1]) < 0.9 * np.linalg.norm(reach) else _FWD, "metal",
             smooth_angle=30.0, phase=math.pi / 4)
@@ -222,19 +187,13 @@ def build(mb, rig):
     return _TOP + _DOWN * _DROP - rig.G
 
 
-# ===========================================================================
-# Texture
-# ===========================================================================
-
 _IRON = (66, 60, 56)
 _EMBER = [(0.0, (120, 26, 8)), (0.35, (220, 74, 16)), (0.7, (255, 140, 40)), (1.0, (255, 224, 150))]
 
 
 def _piercings(u, v):
-    """Glow (0..1, brightest in the middle of a hole) of the burner's pierced holes: two rows of
-    round holes in the lid, staggered, a row of tall arched slots round the bowl and, below them
-    on the side that faces the player at rest, one flame-shaped cut (it shows the burner turn)."""
-    depth = v * _SHELL_DEPTH                     # the shell's v runs with the depth below its joint
+    """Glow (0..1, brightest in the middle of a hole) of the burner's pierced holes."""
+    depth = v * _SHELL_DEPTH  # the shell's v runs with the depth below its joint
     glow = np.zeros_like(u)
     for row, stagger in ((0.92, 0.0), (1.25, 0.5)):
         du = ((u * 12 + stagger) % 1.0 - 0.5) * 0.75
@@ -244,7 +203,7 @@ def _piercings(u, v):
     dv = (depth - 2.16) / 0.3
     arch = np.where(dv < -0.6, np.sqrt(du ** 2 + ((dv + 0.6) / 0.4) ** 2), np.maximum(np.abs(du), np.abs(dv)))
     glow = np.maximum(glow, np.clip(1.0 - arch, 0.0, 1.0))
-    x = ((u + 1.0 / 24.0 + 0.5) % 1.0 - 0.5) * 8.2                # inches round the bowl from the front
+    x = ((u + 1.0 / 24.0 + 0.5) % 1.0 - 0.5) * 8.2  # inches round the bowl from the front
     y = depth - 2.72
     width = np.where(y > -0.02, np.sqrt(np.clip(0.04 - (y - 0.02) ** 2, 0.0, None)), 0.2 * (y + 0.4) / 0.38)
     flame = np.clip(1.0 - np.abs(x) / np.maximum(width, 1e-3), 0.0, 1.0) * (y > -0.4) * (y < 0.22)
@@ -253,8 +212,8 @@ def _piercings(u, v):
 
 
 def paint(atlas, rng):
-    """The burner's shell: sooty blackened iron, a worn rim band with rivets, and the coals'
-    glow through the piercings (self-illuminated)."""
+    """The burner's shell: sooty blackened iron, a worn rim band with rivets, and the coals' glow through the
+    piercings (self-illuminated)."""
     u, v = K.uv(atlas, "censer")
     h, w = u.shape
     depth = v * _SHELL_DEPTH
@@ -265,7 +224,7 @@ def paint(atlas, rng):
     rivet = (np.sqrt((((u * 24) % 1.0 - 0.5) * 0.45) ** 2 + (depth - 1.63) ** 2) < 0.05).astype(np.float32)
     iron = C.lerp(iron, iron * 1.45 + 0.03, (0.8 * band + 0.6 * rivet)[..., None])
     hole = _piercings(u, v)
-    heat = np.clip(N.blur_wrap(hole, 6.0) * 2.5, 0.0, 1.0)            # the iron round a hole is hot
+    heat = np.clip(N.blur_wrap(hole, 6.0) * 2.5, 0.0, 1.0)  # the iron round a hole is hot
     iron = C.lerp(iron, C.rgb((130, 52, 20)), (0.35 * heat)[..., None])
     layer = C.lerp(iron, C.ramp(hole, _EMBER), C.smoothstep(0.02, 0.2, hole)[..., None])
     atlas.put("censer", layer, spec=0.3)
@@ -274,11 +233,7 @@ def paint(atlas, rng):
     masks[..., 1] = np.maximum(C.smoothstep(0.02, 0.25, hole), 0.25 * heat)
 
 
-# ===========================================================================
-# The chain: a pendulum simulated in view space
-# ===========================================================================
-
-_GRAVITY = 600.0            # in/s^2: a heavier, snappier swing than real gravity's 386
+_GRAVITY = 600.0  # in/s^2: a heavier, snappier swing than real gravity's 386
 _STEP = 1.0 / 480.0
 _INV_MASS = (0.0, 3.0, 3.0, 2.0, 1.0)   # hook (driven), the links, the lid's ring, the burner
 _STIFF = (0.0, 0.35, 0.35, 0.12)       # how hard a joint straightens its chain (per iteration)
@@ -287,9 +242,7 @@ _BURNER_CLEAR = 2.35                   # the burner's radius and the handle's
 
 @dataclass(frozen=True)
 class Swing:
-    """How a one-shot clip drives the chain: the hand's motion, the burner's twist about its
-    chain (degrees) and the damping (1/s) over time, how far the flame rises out of the lid
-    (inches) and how long the catch into idle takes."""
+    """How a one-shot clip drives the chain: the hand's motion, the burner's twist about its chain."""
     hand: object
     twist: object
     damping: object
@@ -298,15 +251,9 @@ class Swing:
     hanging: bool = False   # starts with the chain hanging still (draw) rather than idle's frame 0
 
 
-def _fk(rig, rot, move):
-    local = rig.sk.local
-    trans = {name: local[rig.j(name)] + np.asarray(off, np.float64) for name, off in move.items()}
-    return rig.sk.fk(rot, trans)
-
-
 def _points(rig, pose):
     """The chain's points of a pose: the hook, the three joints below it, the burner's centre."""
-    wr, wp = _fk(rig, *pose)
+    wr, wp = rig.fk(pose)
     pts = [wp[rig.j(name)] for name in _CHAIN]
     pts.append(pts[-1] + Q.rotate(wr[rig.j("burner")], _DOWN * _DROP))
     return np.array(pts)
@@ -315,16 +262,14 @@ def _points(rig, pose):
 def _start(rig, swing: Swing, dur: float):
     """Positions now and one step ago: idle's frame 0, or the chain hanging still (draw)."""
     if not swing.hanging:
-        return (_points(rig, idle(rig, 0.0, IDLE_SECONDS)),
-                _points(rig, idle(rig, IDLE_SECONDS - _STEP, IDLE_SECONDS)))
+        return (_points(rig, idle(rig, 0.0, IDLE_SECONDS)), _points(rig, idle(rig, IDLE_SECONDS - _STEP, IDLE_SECONDS)))
     hook = _points(rig, swing.hand(rig, 0.0, dur))[0]
     x = hook + _DOWN[None, :] * np.concatenate([[0.0], np.cumsum(_LENGTHS)])[:, None]
     return x, x.copy()
 
 
 def _constrain(x, w):
-    """A chain only pulls: its links may bunch up but not stretch; the burner is rigid. Each
-    joint also straightens the chain a little."""
+    """A chain only pulls: its links may bunch up but not stretch; the burner is rigid."""
     for _ in range(6):
         for k, length in enumerate(_LENGTHS):
             delta = x[k + 1] - x[k]
@@ -341,7 +286,7 @@ def _constrain(x, w):
 
 def _shaft(rig, pose):
     """The handle's axis in view space, butt to ferrule: the burner knocks against it."""
-    wr, wp = _fk(rig, *pose)
+    wr, wp = rig.fk(pose)
     grip, turn = wp[rig.j("staff")], wr[rig.j("staff")]
     return grip + Q.rotate(turn, -_D * 4.4), grip + Q.rotate(turn, _D * 5.6)
 
@@ -358,8 +303,7 @@ def _keep_off(x, shaft):
 
 
 def _simulate(rig, swing: Swing, dur: float) -> np.ndarray:
-    """Positions of the chain's points at every step: verlet integration under gravity, the
-    hook following the hand, the burner kept off the handle."""
+    """Positions of the chain's points at every step."""
     x, prev = _start(rig, swing, dur)
     w = np.array(_INV_MASS)
     out = [x.copy()]
@@ -375,7 +319,7 @@ def _simulate(rig, swing: Swing, dur: float) -> np.ndarray:
     return np.array(out)
 
 
-_RUNS: dict = {}            # (clip, seconds) -> simulated points: a clip is sampled many times
+_RUNS: dict = {}  # (clip, seconds) -> simulated points: a clip is sampled many times
 
 
 def _run(rig, name, swing, dur):
@@ -390,10 +334,9 @@ def _directions(pts):
 
 
 def _with_chain(rig, hand, dirs, twist, flame=0.0):
-    """The hand's pose plus the chain's joints turned so each segment points along dirs (view
-    space); the burner also turns about its chain by twist degrees (spread up the chain)."""
+    """The hand's pose plus the chain's joints turned so each segment points along dirs (view space)."""
     rot, move = hand
-    wr, _ = _fk(rig, rot, move)
+    wr, _ = rig.fk((rot, move))
     parent = wr[rig.j("staff")]
     rot, move = dict(rot), dict(move)
     for k, name in enumerate(_CHAIN):
@@ -417,16 +360,12 @@ def _one_shot(rig, name, swing, t, dur):
         dirs = dirs + (_idle_dirs(0.0, IDLE_SECONDS) - dirs) * s
         dirs /= np.linalg.norm(dirs, axis=1)[:, None]
         home = _idle_twist(0.0, IDLE_SECONDS)
-        home += 360.0 * round((twist - home) / 360.0)          # a whole turn ends where it began
+        home += 360.0 * round((twist - home) / 360.0)  # a whole turn ends where it began
         twist += (home - twist) * s
     return _with_chain(rig, swing.hand(rig, t, dur), dirs, twist, swing.flame(t, dur))
 
 
-# ===========================================================================
-# Clips
-# ===========================================================================
-
-_BASE = K.pose({"hand_r": Q.rx(-3.0)}, {"root": (0.0, 0.5, 0.0)})     # the censer held a little higher
+_BASE = K.pose({"hand_r": Q.rx(-3.0)}, {"root": (0.0, 0.5, 0.0)})  # the censer held a little higher
 
 
 def _held(rot=None, move=None):
@@ -439,8 +378,7 @@ def _idle_hand(t, dur):
 
 
 def _idle_dirs(t, dur):
-    """The chain swinging gently at its natural period (four swings per loop), each joint a
-    little behind the one above it; frame 0 is the end of a swing (the chain is still)."""
+    """The chain swinging gently at its natural period."""
     w = 2 * math.pi * 4 * t / dur
     dirs = []
     for k in range(len(_CHAIN)):
@@ -481,8 +419,7 @@ def _draw_hand(rig, t, dur):
     return K.keyframed([(0.0, low), (0.32, rise), (dur, _home(rig))], t)
 
 
-_DRAW = Swing(_draw_hand, lambda t, dur: 40.0 * (1.0 - K.smooth(t / dur)), lambda t, dur: 3.5, _none, 0.2,
-              hanging=True)
+_DRAW = Swing(_draw_hand, lambda t, dur: 40.0 * (1.0 - K.smooth(t / dur)), lambda t, dur: 3.5, _none, 0.2, hanging=True)
 
 
 def draw(rig, t, dur):
@@ -542,12 +479,6 @@ def inspect(rig, t, dur):
     return _one_shot(rig, "inspect", _INSPECT, t, dur)
 
 
-ANIMS = [
-    # name, seconds, loops, clip
-    ("idle", IDLE_SECONDS, True, idle),
-    ("draw", K.DEPLOY_SECONDS, False, draw),
-    ("cast", CAST_SECONDS, False, cast),
-    ("recharge", RECHARGE_SECONDS, False, recharge),
-    ("inspect", INSPECT_SECONDS, False, inspect),
-]
+ANIMS = K.clips(idle=(IDLE_SECONDS, idle), draw=draw, cast=(CAST_SECONDS, cast),
+                recharge=(RECHARGE_SECONDS, recharge), inspect=(INSPECT_SECONDS, inspect))
 EVENTS = [("cast", 3, "cast_release")]

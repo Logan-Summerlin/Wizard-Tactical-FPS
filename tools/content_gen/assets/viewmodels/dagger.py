@@ -1,39 +1,21 @@
-"""Dagger viewmodel: an assassin's athame held in a forward hammer grip at the lower right.
-
-The object: a leaf-shaped, slightly curved steel blade with a fuller whose etched rune glows
-ember red, a recurved guard with a garnet set in its collar, a dark leather grip and a ring
-pommel. How it moves: idle is a knife fighter's ready hold with a slow wrist roll; draw
-whips it up from below the screen laid over to the right and spinning in the fingers, then
-flicks it upright; cast is a fast right-to-left slash across the lower middle of the screen
-that drops away and comes home from below; cast_alt pulls the knife back to the hip, thrusts
-it just under the crosshair, twists it and tears it out; inspect lays the blade across the
-view to show the rune, turns its edge to the eye, then tosses it end over end and catches it.
-The knife is big for the screen: every move keeps its tip pointing away from the eye, and the
-toss spins it in the plane of the screen.
-"""
-
-from __future__ import annotations
+"""Dagger: a leaf-shaped athame with a glowing rune in its fuller, a recurved guard and a ring pommel, held in a
+forward hammer grip."""
 
 import math
 
 import numpy as np
 
-from .. import common as C
-from .. import models as M
-from .. import modeltex as T
-from .. import noise as N
-from .. import quat as Q
+from .. import common as C, models as M, modeltex as T, noise as N, quat as Q
 from ..mesh import Ring
 from . import kit as K
 
 NAME = "v_dagger"
-SHOWS = "an athame: a leaf-bladed ritual dagger with a ring pommel"
 CAST_INTERVAL = 0.4        # seconds between casts (content/defs/items.gdf)
 ALT_INTERVAL = 1.0         # seconds between alt casts
 RECHARGE_SECONDS = None    # the item has no charges: no recharge clip
 IDLE_SECONDS = 4.0
 
-RECTS = {"blade": (192, 128, 64, 128)}      # u across the blade (edge to edge), v from the guard to the tip
+RECTS = {"blade": (192, 128, 64, 128)}  # u across the blade (edge to edge), v from the guard to the tip
 PALETTE = {
     "sleeve": (44, 40, 46),
     "wrap": (52, 36, 30),
@@ -46,19 +28,14 @@ PALETTE = {
     "glove_gem": (240, 48, 44), "stitch": (166, 120, 100),
 }
 
-BLADE_START = 3.25        # along the grip axis from G: where the blade leaves the guard
+BLADE_START = 3.25  # along the grip axis from G: where the blade leaves the guard
 BLADE_LENGTH = 8.6
 TIP_ALONG = BLADE_START + BLADE_LENGTH
-RUNE = (255, 96, 48)      # the glow of the rune in the fuller
+RUNE = (255, 96, 48)  # the glow of the rune in the fuller
 
-
-# ===========================================================================
-# Mesh
-# ===========================================================================
 
 def _blade_section(w: float, t: float, fuller: float) -> list[tuple[float, float]]:
-    """Cross-section of the blade as (side, up) points, counter-clockwise: two edges, flat
-    faces with a fuller groove of depth `fuller` (0..1 of the thickness) down the middle."""
+    """Cross-section of the blade as (side, up) points, counter-clockwise."""
     top = [(w, 0.0), (0.45 * w, t), (0.16 * w, t), (0.0, t * (1.0 - fuller)), (-0.16 * w, t), (-0.45 * w, t)]
     return top + [(-x, -y) for x, y in top]
 
@@ -77,7 +54,7 @@ def _blade(mb, rig) -> None:
     joint = rig.skin("staff")
     stations = [_blade_station(s) for s in (0.0, 0.08, 0.2, 0.35, 0.5, 0.62, 0.72, 0.82, 0.9, 0.96)]
     pos, uvs, jw, tris = [], [], [], []
-    n = len(_blade_section(1.0, 1.0, 0.0)) + 1                    # a seam column closes the loop
+    n = len(_blade_section(1.0, 1.0, 0.0)) + 1  # a seam column closes the loop
     for along, w, t, f in stations:
         s = (along - BLADE_START) / BLADE_LENGTH
         centre = G + d * along + side * (0.45 * s * s)
@@ -119,23 +96,23 @@ def _taper(mb, points, radii, front, rect, joint) -> None:
 
 
 def _guard(mb, rig) -> None:
-    """Collar, quillons sweeping forward toward the blade and ending in beads, and a garnet
-    cabochon in a bezel on the collar's face."""
+    """Collar, quillons sweeping forward toward the blade and ending in beads, and a garnet cabochon in a bezel on
+    the collar's face."""
     G, d, up, side = rig.G, rig.d, rig.up, rig.side
     joint = rig.j("staff")
-    M._along(mb, G, d, up, [(2.55, 0.62, 0.62), (2.75, 0.74, 0.64), (3.2, 0.66, 0.5), (3.4, 0.44, 0.24)], 10,
-             "metal", joint, cap_end="cap_metal", smooth_angle=40)
+    M._along(mb, G, d, up, [(2.55, 0.62), (2.75, 0.74, 0.64), (3.2, 0.66, 0.5), (3.4, 0.44, 0.24)], 10, "metal",
+             joint, cap_end="cap_metal", smooth_angle=40)
     for sgn in (1.0, -1.0):
         arc = [G + d * (2.95 + 0.13 * k * k) + side * sgn * (0.6 + 0.27 * k) for k in range(5)]
         _taper(mb, arc, (0.24, 0.2, 0.17, 0.14, 0.12), up, "metal", joint)
         bead = arc[-1] + (arc[-1] - arc[-2]) * 0.4
         axis = arc[-1] - arc[-2]
-        M._along(mb, bead, axis / np.linalg.norm(axis), up,
-                 [(-0.2, 0.06, 0.06), (-0.1, 0.19, 0.19), (0.1, 0.19, 0.19), (0.2, 0.06, 0.06)], 6, "metal", joint)
+        M._along(mb, bead, axis / np.linalg.norm(axis), up, [(-0.2, 0.06), (-0.1, 0.19), (0.1, 0.19), (0.2, 0.06)], 6,
+                 "metal", joint)
     seat = G + d * 2.95 + up * 0.5
-    M._along(mb, seat, up, d, [(0.0, 0.34, 0.34), (0.16, 0.34, 0.34), (0.2, 0.26, 0.26)], 10, "metal", joint)
-    M._along(mb, seat, up, d, [(0.1, 0.27, 0.27), (0.22, 0.25, 0.25), (0.3, 0.16, 0.16), (0.34, 0.04, 0.04)], 10,
-             "crystal", joint, smooth_angle=50)
+    M._along(mb, seat, up, d, [(0.0, 0.34), (0.16, 0.34), (0.2, 0.26)], 10, "metal", joint)
+    M._along(mb, seat, up, d, [(0.1, 0.27), (0.22, 0.25), (0.3, 0.16), (0.34, 0.04)], 10, "crystal", joint,
+             smooth_angle=50)
 
 
 def build(mb, rig):
@@ -143,8 +120,8 @@ def build(mb, rig):
     G, d, up = rig.G, rig.d, rig.up
     joint = rig.j("staff")
     M._grip(mb, G, d, joint, -2.5, 2.6)
-    M._along(mb, G, d, up, [(-2.98, 0.3, 0.3), (-2.85, 0.56, 0.56), (-2.5, 0.68, 0.68), (-2.3, 0.6, 0.6)], 10,
-             "metal", joint, cap_start="cap_metal", smooth_angle=40)
+    M._along(mb, G, d, up, [(-2.98, 0.3), (-2.85, 0.56), (-2.5, 0.68), (-2.3, 0.6)], 10, "metal", joint,
+             cap_start="cap_metal", smooth_angle=40)
     _ring_pommel(mb, rig)
     _guard(mb, rig)
     _blade(mb, rig)
@@ -181,10 +158,6 @@ def _rune_mask(u, v):
     return ((spine | tick | (chevron & (cell < 0.4))) & in_run).astype(np.float32)
 
 
-# ===========================================================================
-# Poses
-# ===========================================================================
-
 def _ready():
     """The ready hold: knife up and canted in, the flat turned a little to the eye."""
     return K.pose({"arm_r": Q.chain(Q.rx(-2.0), Q.ry(-2.0)), "hand_r": Q.chain(Q.rz(-4.0), Q.rx(-8.0))},
@@ -203,18 +176,9 @@ def _home(rig):
     return idle(rig, 0.0, IDLE_SECONDS)
 
 
-def _hand_rotation(rig, body):
-    """World rotation of the right hand in a pose."""
-    rot, move = body
-    trans = {name: rig.sk.local[rig.j(name)] + np.asarray(off, np.float64) for name, off in move.items()}
-    world_rot, _ = rig.sk.fk(rot, trans)
-    return world_rot[rig.j("hand_r")]
-
-
 def _tumble(rig, body, degrees: float, flight):
-    """The knife out of the fist of `body`: spun `degrees` in the plane of the screen about its
-    middle (end over end, as the player sees it) and moved by `flight` (view-space inches)."""
-    to_hand = Q.conj(_hand_rotation(rig, body))
+    """The knife out of the fist of `body`: spun `degrees` in the plane of the screen about its middle."""
+    to_hand = Q.conj(rig.frame(body, "hand_r")[0])
     spin = Q.axis_angle(Q.rotate(to_hand, (0.0, 0.0, 1.0)), degrees)
     middle = rig.d * 4.0
     offset = middle - Q.rotate(spin, middle) + Q.rotate(to_hand, flight)
@@ -222,23 +186,21 @@ def _tumble(rig, body, degrees: float, flight):
 
 
 def draw(rig, t, dur):
-    """Whipped up from below the screen with the blade laid over to the right and spinning once
-    in the fingers; the wrist flicks it upright past the ready hold and settles."""
+    """Whipped up from below the screen with the blade laid over to the right and spinning once in the fingers."""
     home = _home(rig)
     low = K.add(K.lowered(15.0), K.pose({"hand_r": Q.chain(Q.ry(-70.0), Q.rz(40.0), Q.rx(15.0))}))
     rise = K.add(home, K.pose({"arm_r": Q.rx(4.0), "hand_r": Q.chain(Q.ry(-40.0), Q.rz(25.0))},
                               {"root": (2.4, -0.4, -0.4)}))
     flick = K.add(home, K.pose({"arm_r": Q.rx(-2.0), "hand_r": Q.chain(Q.rz(-10.0), Q.rx(-6.0))},
                                {"root": (0.2, 0.4, 0.3)}))
-    body = K.keyframed([(0.0, low), (0.17, rise, K.ease_out), (0.27, flick, K.ease_in),
-                        (dur, home, K.back_out)], t)
+    body = K.keyframed([(0.0, low), (0.17, rise, K.ease_out), (0.27, flick, K.ease_in), (dur, home, K.back_out)], t)
     roll = K.pose({"staff": K.spin(rig, -360.0 * (1.0 - K.ease_out((t - 0.03) / 0.27)))})
     return K.add(body, roll)
 
 
 def _slash_keys(rig):
-    """Wind-up at the right shoulder, the sweep through the lower middle, the follow-through
-    and the low point the knife comes home from."""
+    """Wind-up at the right shoulder, the sweep through the lower middle, the follow-through and the low point the
+    knife comes home from."""
     home = _home(rig)
     cocked = K.add(home, K.pose({"arm_r": Q.chain(Q.ry(-5.0), Q.rx(-4.0)),
                                  "hand_r": Q.chain(Q.ry(-10.0), Q.rz(14.0), Q.rx(-8.0))},
@@ -257,12 +219,11 @@ def _slash_keys(rig):
 
 
 def cast(rig, t, dur):
-    """The slash: one frame of wind-up, two frames of sweep, a frame of follow-through, then
-    the knife drops and comes home from below over the rest of the clip."""
+    """The slash: one frame of wind-up, two frames of sweep, a frame of follow-through, then the knife drops and
+    comes home from below over the rest of the clip."""
     home, cocked, mid, through, past, low = _slash_keys(rig)
-    return K.keyframed([(0.0, home), (0.033, cocked, K.ease_out), (0.067, mid, K.ease_in),
-                        (0.1, through, K.linear), (0.133, past, K.ease_out),
-                        (0.25, low, K.smooth), (dur, home, K.smooth)], t)
+    return K.keyframed([(0.0, home), (0.033, cocked, K.ease_out), (0.067, mid, K.ease_in), (0.1, through, K.linear),
+                        (0.133, past, K.ease_out), (0.25, low, K.smooth), (dur, home, K.smooth)], t)
 
 
 def cast_alt(rig, t, dur):
@@ -279,8 +240,8 @@ def cast_alt(rig, t, dur):
 
 
 def inspect(rig, t, dur):
-    """Lay the blade across the view to show the rune, turn its edge to the eye, then toss it
-    end over end and catch it."""
+    """Lay the blade across the view to show the rune, turn its edge to the eye, then toss it end over end and
+    catch it."""
     home = _home(rig)
     show = K.add(home, K.pose({"arm_r": Q.chain(Q.ry(8.0), Q.rx(-4.0)),
                                "hand_r": Q.chain(Q.ry(10.0), Q.rz(-70.0), Q.rx(-6.0))},
@@ -291,11 +252,10 @@ def inspect(rig, t, dur):
     dip = K.add(show, K.pose({"arm_r": Q.rx(4.0), "hand_r": Q.rx(8.0)}, {"root": (0.0, -0.8, 0.0)}))
     toss = K.add(show, K.pose({"arm_r": Q.rx(-5.0), "hand_r": Q.rx(-10.0)}, {"root": (0.0, 0.6, 0.0)}))
     catch = K.add(show, K.pose({"arm_r": Q.rx(5.0), "hand_r": Q.rx(9.0)}, {"root": (0.0, -1.0, 0.0)}))
-    under = K.add(K.blend(home, show, 0.2),                    # the way between: the blade passes under the crosshair
+    under = K.add(K.blend(home, show, 0.2),  # the way between: the blade passes under the crosshair
                   K.pose({"arm_r": Q.rx(10.0), "hand_r": Q.rx(14.0)}, {"root": (0.0, -1.2, 0.0)}))
-    body = K.keyframed([(0.0, home), (0.2, under), (0.5, show), (1.0, admire), (1.45, edge), (2.0, sight),
-                        (2.35, show), (2.5, dip), (2.6, toss, K.ease_out), (3.05, catch), (3.25, under),
-                        (dur, home, K.back_out)], t)
+    body = K.keyframed([(0.0, home), (0.2, under), (0.5, show), (1.0, admire), (1.45, edge), (2.0, sight), (2.35, show),
+                        (2.5, dip), (2.6, toss, K.ease_out), (3.05, catch), (3.25, under), (dur, home, K.back_out)], t)
     s = K.linear((t - 2.6) / 0.45)
     if 0.0 < s < 1.0:
         arc = math.sin(math.pi * s)
@@ -304,12 +264,6 @@ def inspect(rig, t, dur):
     return body
 
 
-ANIMS = [
-    # name, seconds, loops, clip
-    ("idle", IDLE_SECONDS, True, idle),
-    ("draw", K.DEPLOY_SECONDS, False, draw),
-    ("cast", 0.4, False, cast),
-    ("cast_alt", 0.62, False, cast_alt),
-    ("inspect", 3.5, False, inspect),
-]
+ANIMS = K.clips(idle=(IDLE_SECONDS, idle), draw=draw, cast=(0.4, cast), cast_alt=(0.62, cast_alt),
+                inspect=(3.5, inspect))
 EVENTS = [("cast", 2, "cast_release"), ("cast_alt", 7, "cast_release")]

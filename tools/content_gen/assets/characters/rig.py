@@ -1,62 +1,32 @@
-"""Skeleton and animation of the roster characters (kit.py builds the meshes).
-
-Every roster character stands on the blockout's 20 joints and plays the
-shared clips (assets/clips.py: the blockout's seven and the rest), so the server's hit boxes, the
-attachments and the clip names are the same for all of them. On top of that a
-character may add:
-
-* JOINTS: joints of her own for hair, cloth, a hat tip, a tail. A joint with
-  a `Dangle` is not keyed by hand: `bake_clips` swings it in every clip as a
-  damped pendulum that follows its parent (secondary motion).
-* STANCE: small extra rotations of upper-body joints, applied in every clip
-  but the deaths (a tilted head, a hand nearer the hip).
-
-Axes are glTF's, in inches: +Y up, +Z forward (she faces +Z), +X her left.
-"""
-
-from __future__ import annotations
+"""Skeleton and animation of the roster characters: the blockout's 20 joints and the shared clips (so hit boxes,
+attachments and clip names agree on every model), plus each character's own swinging joints."""
 
 import math
 from dataclasses import dataclass
 
 import numpy as np
 
-from .. import clips as CL
-from .. import models as M
-from .. import quat as Q
+from .. import clips as CL, models as M, quat as Q
 
 FPS = M.FPS
-MAX_JOINTS = 48                       # gmdl::kMaxBones
+MAX_JOINTS = 48  # gmdl::kMaxBones
 BASE_NAMES = tuple(j[0] for j in M.BLOCKOUT_JOINTS)
 # Joints a STANCE may turn: the legs are placed by IK and the pelvis carries them.
 STANCE_JOINTS = ("spine", "chest", "neck", "head", "clavicle_l", "clavicle_r", "upper_arm_l", "upper_arm_r",
                  "forearm_l", "forearm_r", "hand_l", "hand_r")
-STANCE_LIMIT_DEG = 25.0               # the picture has to stay on the blockout's hit boxes
+STANCE_LIMIT_DEG = 25.0  # the picture has to stay on the blockout's hit boxes
 SUBSTEPS = 3
 SETTLE_FRAMES = 45                    # a one-shot clip starts with its cloth at rest in the first pose
 LOOP_PASSES = 3                       # a loop is recorded on its third pass, when the swing repeats
 
 # Spheres that swinging joints stay out of: (joint, centre offset from the joint, radius).
-BODY_SPHERES = (
-    ("head", (0.0, 3.4, 0.0), 4.5), ("chest", (0.0, 2.5, 0.3), 6.0), ("spine", (0.0, 1.5, 0.0), 4.9),
-    ("pelvis", (0.0, -0.5, 0.0), 6.3),
-)
+BODY_SPHERES = (("head", (0.0, 3.4, 0.0), 4.5), ("chest", (0.0, 2.5, 0.3), 6.0), ("spine", (0.0, 1.5, 0.0), 4.9),
+                ("pelvis", (0.0, -0.5, 0.0), 6.3))
 
 
 @dataclass(frozen=True)
 class Dangle:
-    """How a joint swings. The bone runs from the joint to `tip` (bind
-    position of its far end; default: the joint's first child, which must
-    then exist).
-
-    stiffness  pull toward the rest direction (1/s^2): 40 loose hair, 120 a springy hat tip, 300 stiff
-    damping    how fast a swing dies (1/s): 4 swings for a while, 10 settles at once
-    hang       0 = the rest direction turns with the parent (a horn, a stiff collar),
-               1 = it keeps pointing where it pointed in the bind pose whatever the parent does
-               (long hair and ribbons that hang by their own weight)
-    limit      largest angle from the parent-following rest direction, degrees
-    radius     thickness for the floor and the body spheres
-    """
+    """How a joint swings."""
     tip: tuple | None = None
     stiffness: float = 60.0
     damping: float = 6.0
@@ -108,10 +78,6 @@ def make_rig(mod) -> Rig:
     return Rig(sk, M.make_skeleton(M.BLOCKOUT_JOINTS), dangles)
 
 
-# ===========================================================================
-# Base clips (the blockout's, with the character's stance)
-# ===========================================================================
-
 def _stance(mod) -> dict:
     stance = dict(getattr(mod, "STANCE", {}))
     for name, q in stance.items():
@@ -123,7 +89,6 @@ def _stance(mod) -> dict:
 
 
 def _frame_times(dur: float) -> list[float]:
-    """The times M._sample_anim samples."""
     whole = int(math.floor(dur * FPS + 1e-6))
     times = [i / FPS for i in range(whole + 1)]
     if dur - times[-1] > 1e-6:
@@ -136,7 +101,8 @@ def _base_frames(rig: Rig, hit_mesh, stance: dict, name: str, dur: float, loop: 
     frames = []
     times = _frame_times(dur)
     for i, t in enumerate(times):
-        rot, trans = M.ground_clamp(rig.base, hit_mesh, *func(rig.base, 0.0 if loop and i == len(times) - 1 else t, dur))
+        pose = func(rig.base, 0.0 if loop and i == len(times) - 1 else t, dur)
+        rot, trans = M.ground_clamp(rig.base, hit_mesh, *pose)
         rot = dict(rot)
         if name not in CL.DEATHS:
             for joint, q in stance.items():
@@ -144,10 +110,6 @@ def _base_frames(rig: Rig, hit_mesh, stance: dict, name: str, dur: float, loop: 
         frames.append((rot, dict(trans)))
     return frames
 
-
-# ===========================================================================
-# Secondary motion
-# ===========================================================================
 
 def _unit(v):
     n = float(np.linalg.norm(v))
@@ -163,7 +125,7 @@ class _Swing:
         self.order = [n for n in sk.names if n in rig.dangles]
         self.bone = {n: rig.dangles[n][1] - sk.world[sk.index[n]] for n in self.order}
         self.local = sk.local
-        self.tip = {}                # world tip position
+        self.tip = {}  # world tip position
         self.prev = {}
 
     def _joint_world(self, name, wr, wp):
@@ -177,7 +139,7 @@ class _Swing:
         """Advances every pendulum to `frame` and returns its local rotations."""
         rig, sk = self.rig, self.rig.sk
         rot, trans = frame
-        wr, wp = sk.fk(rot, trans)                 # swinging joints at rest; fixed up below, parents first
+        wr, wp = sk.fk(rot, trans)  # swinging joints at rest; fixed up below, parents first
         wr, wp = list(wr), np.array(wp)
         spheres = [(wp[sk.index[j]] + Q.rotate(wr[sk.index[j]], np.asarray(off)), r) for j, off, r in BODY_SPHERES]
         out = {}
@@ -220,7 +182,7 @@ class _Swing:
         d = _unit(x - pos)
         cos_lim = math.cos(math.radians(dangle.limit))
         c = float(d @ follow)
-        if c < cos_lim:                             # pull back onto the cone around the rest direction
+        if c < cos_lim:  # pull back onto the cone around the rest direction
             side = _unit(d - follow * c)
             d = follow * cos_lim + side * math.sin(math.radians(dangle.limit))
         return pos + d * length

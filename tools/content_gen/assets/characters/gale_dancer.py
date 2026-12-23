@@ -1,38 +1,16 @@
-"""Gale Dancer (Lantern Wardens): the order's messenger and scout, a cheerful wind mage who
-cannot stand still, the youngest of the squad. She carries the gale staff. Warden scheme
-(paint.WARDENS): white cloth, gold trim, the team's sky blue on the scarf, the vest, the sash,
-the outer skirt panels and the detached sleeves.
-
-Pale mint hair swept from a centre parting into two very long twin tails tied high on the head:
-each gathers out of a gold tie (a white-and-gold wing clip on it), swells a third of the way
-down and ends in three pointed locks; layered choppy bangs blown to her right, long side
-locks, a cowlick. Big round amber eyes, raised brows, a wide open grin, freckles. A long
-team-coloured scarf wound thick round her neck, its two fringed ends streaming behind her to
-the knees; a cropped team vest with a rolled white collar and a gold hem, open in a gold-edged
-V with gold frog ties over a white tunic; detached team-coloured bell sleeves with white cuffs
-and gold armlets; tan riding gloves; a team sash with a bow at the back whose two long ends fly; a short two-tier
-skirt (crisp team pleats split over white pleats that fall into a long tail at the back, both
-lined pale blue) over white leggings; pale-blue criss-cross calf wraps, gold anklets with
-little bells, white ankle boots with small gold-tipped wings. A white scroll tube with gold
-caps on her back on a strap across the chest, and a glass wind chime swinging from her right
-hip.
-"""
-
-from __future__ import annotations
+"""Gale Dancer (Lantern Wardens): the order's messenger and scout, a cheerful wind mage who cannot stand still; white
+cloth, gold trim, sky-blue scarf, vest, sash and detached sleeves."""
 
 import math
 
 import numpy as np
 
 from .. import quat as Q
-from . import glove, kit
-from . import paint as P
+from . import glove, kit, paint as P
 from .rig import Dangle
 
 NAME = "gale_dancer"
 TEAM = "wardens"
-TITLE = "Gale Dancer"
-BLURB = "The Wardens' wind-footed messenger: twin streaming tails, a scarf that never stops flying."
 FOCUS = "staff"
 
 BUILD = kit.Build(bust=0.9, waist=0.94, hips=0.96, shoulders=0.97, arms=0.95, legs=0.95, head=1.06)
@@ -42,7 +20,7 @@ CLOTH, CLOTH_SH, CLOTH_LIGHT = W.cloth, W.cloth_shade, W.cloth_light
 SECOND, SECOND_SH = W.second, W.second_shade
 GOLD, GOLD_SH = W.trim, W.trim_shade
 ENAMEL = W.metal
-TEAM_LIGHT, TEAM_SH = (224, 224, 224), (160, 160, 168)      # painted under the team mask (light and fold)
+TEAM_LIGHT, TEAM_SH = (224, 224, 224), (160, 160, 168)  # painted under the team mask (light and fold)
 
 HAIR, HAIR_DARK, HAIR_LIGHT = (150, 226, 198), (76, 170, 164), (228, 255, 240)
 HAIR_TIP = (236, 252, 244)
@@ -109,8 +87,6 @@ HIP = kit.HIP_X
 STANCE = {"head": Q.chain(Q.rz(-6.0), Q.rx(-2.0))}
 
 
-# --------------------------------------------------------------------------- mesh: hair
-
 def _bangs(fig: kit.Figure) -> None:
     """Choppy layered bangs blown a little to her right, long side locks framing the face."""
     for az, drop, width, sway in ((-52, 4.2, 2.8, -0.5), (-30, 2.6, 3.0, -0.8), (-10, 3.2, 3.0, -1.0),
@@ -123,7 +99,7 @@ def _bangs(fig: kit.Figure) -> None:
         path = [fig.head_point(sgn * 68, 70.6, 0.4), fig.head_point(sgn * 76, 67.0, 1.0),
                 fig.head_point(sgn * 72, 63.6, 1.0), fig.head_point(sgn * 62, 59.8, 0.8)]
         fig.lock(path, 2.6, 1.1, "head", up=(sgn, 0, 0.3), root=0.7)
-    top = fig.head_point(0, 72.6, 0.3)                      # a cowlick springing up from the crown
+    top = fig.head_point(0, 72.6, 0.3)  # a cowlick springing up from the crown
     fig.lock([top, top + (0.5, 2.0, 0.8), top + (1.5, 3.2, 2.4), top + (2.6, 2.6, 3.4)], 1.5, 0.7, "head",
              up=(0, 0, 1), root=0.8, upto=1)
 
@@ -148,14 +124,14 @@ _TAIL_ENDS = (((0.0, 1.6, 0.0), (9.8, 23.5, -6.0), 2.8, 1.9, 2), ((0.9, 1.4, 0.7
 
 def _tail_point(tie, entry, sgn: float) -> np.ndarray:
     x, y, z = entry
-    if y > 10.0:                                            # an absolute point (her left side)
+    if y > 10.0:  # an absolute point (her left side)
         return np.array((sgn * x, y, z))
     return tie + (sgn * x, y, z)
 
 
 def _tail(fig: kit.Figure, side: str, sgn: float) -> None:
-    """One tail: a rounded gather out of the gold tie, an elliptical body thickest a third of the
-    way down, and an end split into three pointed locks."""
+    """One tail: a rounded gather out of the gold tie, an elliptical body thickest a third of the way down, and an
+    end split into three pointed locks."""
     tie = fig.pos(f"tail_{side}")
     skin = fig.chain_skin("head", f"tail_{side}", f"tail_{side}2", f"tail_{side}3")
     path = [_tail_point(tie, p, sgn) for p, _ in _TAIL_BODY]
@@ -196,8 +172,6 @@ def _hair(fig: kit.Figure) -> None:
     _bangs(fig)
     _tails(fig)
 
-
-# --------------------------------------------------------------------------- mesh: scarf, sash, scroll tube
 
 def _scarf(fig: kit.Figure) -> None:
     """A thick cowl wound round the neck, a gold pin, two long ends streaming behind."""
@@ -242,16 +216,13 @@ def _scroll_tube(fig: kit.Figure) -> None:
     """A white enamel scroll tube with gold caps across her back, on a strap over the chest."""
     top, bottom = np.array((-6.6, 56.4, -5.4)), np.array((5.0, 45.8, -5.4))
     axis = (bottom - top) / np.linalg.norm(bottom - top)
-    fig.sweep([top, bottom], (1.25, 1.25), "enamel", "chest", sides=8, up=(0, 0, -1))
+    fig.sweep([top, bottom], 1.25, "enamel", "chest", sides=8, up=(0, 0, -1))
     for end, d in ((top, -1.0), (bottom, 1.0)):
-        fig.sweep([end - axis * d * 0.2, end + axis * d * 0.7], (1.45, 1.45), "gold", "chest", sides=8,
-                  up=(0, 0, -1), upto=1)
+        fig.sweep([end - axis * d * 0.2, end + axis * d * 0.7], 1.45, "gold", "chest", sides=8, up=(0, 0, -1), upto=1)
     fig.sweep([top - axis * 0.4, (-6.4, 59.0, -3.0), (-5.8, 59.8, -1.0)], (0.55, 0.12), "leather", "chest",
               sides=4, up=(0, 1, 0), upto=1)
     fig.sweep(_strap_path(fig), (0.55, 0.12), "leather", "chest", sides=4, up=(0, 0, 1), upto=1)
 
-
-# --------------------------------------------------------------------------- mesh: sleeves and limbs
 
 _SLEEVE = ((12.0, 2.15, 2.2, 0.0), (15.0, 2.0, 2.05, 0.15), (18.0, 2.15, 2.2, 0.45), (21.0, 2.7, 2.7, 0.9),
            (23.5, 3.4, 3.2, 1.5), (25.8, 4.1, 3.7, 2.2))
@@ -310,7 +281,7 @@ def _skirt(fig: kit.Figure) -> None:
     fig.grid(_skirt_rows(fig, UNDER, 6.0, 0.0), "extra_a", skin, outward=centre,
              back_rect="lining" if fig.lod == 0 else None, closed=True)
     fig.grid(_skirt_rows(fig, OVER, 5.0, 0.8), "skirt", skin, outward=centre, closed=True)
-    inset = [(y, rs - 0.15, rf - 0.15, z) for y, rs, rf, z in OVER]          # a lining inside the hem
+    inset = [(y, rs - 0.15, rf - 0.15, z) for y, rs, rf, z in OVER]  # a lining inside the hem
     fig.grid(_skirt_rows(fig, inset, 5.0, 0.8)[-2:], "lining", skin, outward=centre, back_rect="lining",
              closed=True, upto=0)
 
@@ -332,25 +303,22 @@ def _charm(fig: kit.Figure) -> None:
     top, tip = np.array(_CHARM[0]), np.array(_CHARM[1])
     bell = top + (tip - top) * 0.45
     with fig.no_outline():
-        fig.sweep([top, bell + (0, 0.9, 0)], (0.12, 0.12), "string", "charm", sides=3, upto=0)
+        fig.sweep([top, bell + (0, 0.9, 0)], 0.12, "string", "charm", sides=3, upto=0)
     fig.ball(bell, 0.95, "glass", "charm", sides=6, squash=(1.0, 0.85, 1.0), upto=1)
     fig.ball(bell + (0, 0.75, 0), 0.4, "gold", "charm", sides=6, upto=0)
-    fig.sweep([bell - (0, 0.6, 0), tip], [(0.55, 0.06), (0.6, 0.06)], "paper", "charm", sides=4, up=(0, 0, 1),
-              upto=0)
+    fig.sweep([bell - (0, 0.6, 0), tip], [(0.55, 0.06), (0.6, 0.06)], "paper", "charm", sides=4, up=(0, 0, 1), upto=0)
 
 
 def _body(fig: kit.Figure) -> None:
-    """The body; above the waist the vest is the torso (the tunic shows below it). The arm is left
-    out inside the tight part of the detached sleeve, the legs inside the boots."""
-    fig.shell("torso", 33.2, 47.0, "torso", sides=kit.BODY_SIDES["torso"], cap_lo="skin", cap_hi="skin",
-              v=(0.5, 1.0))
+    """The body; above the waist the vest is the torso (the tunic shows below it)."""
+    fig.shell("torso", 33.2, 47.0, "torso", sides=kit.BODY_SIDES["torso"], cap_lo="skin", cap_hi="skin", v=(0.5, 1.0))
     fig.neck()
     fig.head()
     for side, _ in fig.sides:
-        fig.arm(side, hi=12.8)                     # the sleeve hides the arm from 12 to the forearm
+        fig.arm(side, hi=12.8)  # the sleeve hides the arm from 12 to the forearm
         fig.arm(side, lo=19.6)
         fig.hand(side)
-        fig.leg(side, lo=7.6)                      # the boot covers the ankle
+        fig.leg(side, lo=7.6)  # the boot covers the ankle
         fig.foot(side)
 
 
@@ -381,8 +349,6 @@ def build(fig: kit.Figure) -> None:
     _charm(fig)
 
 
-# --------------------------------------------------------------------------- texture
-
 def _paint_face(canvas: P.Canvas) -> None:
     P.paint_face(canvas, P.Face(skin=SKIN, skin_shade=SKIN_SHADE, hair=HAIR_DARK, iris=IRIS,
                                 iris_dark=(168, 108, 30), iris_light=(255, 238, 160), eye_shape="round",
@@ -391,7 +357,7 @@ def _paint_face(canvas: P.Canvas) -> None:
     u, v = canvas.uv("face")
     X = (u - 0.5) * P.FACE_ARC
     Y = (P.FACE_TOP - P.FACE_EYES) - v * P.FACE_HEIGHT
-    x = X / 0.8                                    # a wide open grin: a D-shaped mouth, a pink tongue
+    x = X / 0.8  # a wide open grin: a D-shaped mouth, a pink tongue
     depth = 0.74 * np.sqrt(np.clip(1.0 - x * x, 0.0, 1.0))
     top = -2.3 - 0.12 * (1.0 - x * x)
     mouth = (np.abs(x) < 1.0) & (Y < top) & (Y > top - depth)
@@ -405,7 +371,7 @@ def _paint_face(canvas: P.Canvas) -> None:
 def _paint_hair(canvas: P.Canvas, rng) -> None:
     P.paint_hair(canvas, HAIR, HAIR_DARK, HAIR_LIGHT, rng=rng)
     P.paint_hair(canvas, HAIR, HAIR_DARK, HAIR_LIGHT, name="extra_b", ring=0.1, streaks=6, rng=rng)
-    u, v = canvas.uv("extra_b")                    # the tails: gold binding near the end, pale tips
+    u, v = canvas.uv("extra_b")  # the tails: gold binding near the end, pale tips
     img = P.mix(canvas.px("extra_b"), HAIR_LIGHT, P.band(v, 0.8, 0.9))
     img = P.mix(img, HAIR_TIP, P.band(v, 0.9, 1.0))
     img = P.mix(img, GOLD, P.band(v, 0.7, 0.725) + P.band(v, 0.745, 0.77))
@@ -431,12 +397,12 @@ def _overpaint(canvas: P.Canvas, name: str, layers) -> None:
 
 def _paint_scarf(canvas: P.Canvas, rng) -> None:
     _team_cloth(canvas, "cloak", rng, 10)
-    u, v = canvas.uv("cloak")                      # the cowl: the wraps and a white edge at the top
+    u, v = canvas.uv("cloak")  # the cowl: the wraps and a white edge at the top
     wrap = P.band((v * 2.0 + u * 1.5) % 1.0, 0.0, 0.05)
     _overpaint(canvas, "cloak", [(CLOTH, P.band(v, 0.86, 1.0)), (GOLD, P.band(v, 0.82, 0.86)),
                                  (CLOTH_SH, wrap * P.band(v, 0.0, 0.82))])
     _team_cloth(canvas, "headgear", rng, 3, 0.6)
-    u, v = canvas.uv("headgear")                   # the ends: white bands, a gold line and a fringe
+    u, v = canvas.uv("headgear")  # the ends: white bands, a gold line and a fringe
     _overpaint(canvas, "headgear", [(CLOTH, P.band(v, 0.8, 0.86) + P.band(v, 0.89, 0.92)),
                                     (GOLD, P.band(v, 0.86, 0.89)),
                                     (CLOTH_LIGHT, P.band(v, 0.95, 1.0) * P.stripes(u, 12, 0.6))])
@@ -451,8 +417,7 @@ def _swirl(u, v, cu, cv, r):
 
 
 def _paint_tunic(canvas: P.Canvas) -> None:
-    """The torso rect: the cropped team vest on top (v < 0.5: neck to y 46) open over the white
-    tunic in a gold-edged V with two gold frog ties and a wind swirl; the white tunic below."""
+    """The torso rect: the cropped team vest on top."""
     u, v = canvas.uv("torso")
     vest = v < 0.5
     y = np.where(vest, 60.4 - v * 2.0 * 14.6, 47.0 - (v - 0.5) * 2.0 * 13.8)
@@ -476,14 +441,14 @@ def _paint_tunic(canvas: P.Canvas) -> None:
 
 def _paint_sleeves(canvas: P.Canvas, rng) -> None:
     _team_cloth(canvas, "sleeve", rng, 6)
-    u, v = canvas.uv("sleeve")                     # white cuff, gold lines, a swirl on the outside
+    u, v = canvas.uv("sleeve")  # white cuff, gold lines, a swirl on the outside
     swirl = _swirl(u, v * 0.75, 0.25, 0.42, 0.06) + _swirl(u, v * 0.75, 0.75, 0.42, 0.06)
     _overpaint(canvas, "sleeve", [(CLOTH, P.band(v, 0.78, 1.0)), (GOLD, P.band(v, 0.78, 0.81) + P.band(v, 0.95, 1.0)),
                                   (GOLD, np.clip(swirl, 0, 1))])
 
 
 def _paint_skirt(canvas: P.Canvas) -> None:
-    u, v = canvas.uv("skirt")                      # crisp pleats: a lit face, a shaded face, a dark crease
+    u, v = canvas.uv("skirt")  # crisp pleats: a lit face, a shaded face, a dark crease
     x = (u * 20.0) % 1.0
     img = P.mix(P.flat(u, TEAM_LIGHT), TEAM_SH, (x > 0.6).astype(np.float32))
     img = P.mix(img, (112, 112, 124), (np.abs(x - 0.6) < 0.05).astype(np.float32) * P.band(v, 0.08, 1.0))
@@ -499,7 +464,7 @@ def _paint_skirt(canvas: P.Canvas) -> None:
                                  (GOLD, seam.astype(np.float32)),
                                  (GOLD, P.band(v, 0.9, 0.95) * ~gap), (CLOTH_LIGHT, P.band(v, 0.95, 1.0) * ~gap),
                                  (GOLD, P.band(v, 0.0, 0.04))])
-    u, v = canvas.uv("extra_a")                    # white pleats, a pale-blue band, a gold hem
+    u, v = canvas.uv("extra_a")  # white pleats, a pale-blue band, a gold hem
     img = P.mix(P.flat(u, CLOTH), CLOTH_SH, P.stripes(u + 0.02, 20, 0.3) * P.band(v, 0.15, 1.0))
     img = P.mix(img, SECOND, P.band(v, 0.78, 0.9))
     canvas.put("extra_a", P.mix(img, GOLD, P.band(v, 0.92, 0.97)))
@@ -508,13 +473,12 @@ def _paint_skirt(canvas: P.Canvas) -> None:
 def _paint_sash(canvas: P.Canvas, rng) -> None:
     _team_cloth(canvas, "extra_c", rng, 4, 0.5)
     u, v = canvas.uv("extra_c")
-    _overpaint(canvas, "extra_c", [(GOLD, P.band(v, 0.06, 0.1) + P.band(v, 0.9, 0.94)),
-                                   (CLOTH, P.band(v, 0.94, 1.0))])
+    _overpaint(canvas, "extra_c", [(GOLD, P.band(v, 0.06, 0.1) + P.band(v, 0.9, 0.94)), (CLOTH, P.band(v, 0.94, 1.0))])
     canvas.set_spec("extra_c", P.band(v, 0.06, 0.1) + P.band(v, 0.9, 0.94), 0.5)
 
 
 def _paint_wings(canvas: P.Canvas) -> None:
-    u, v = canvas.uv("brim")                       # feathers: white vane, gold quill, pale-blue tip
+    u, v = canvas.uv("brim")  # feathers: white vane, gold quill, pale-blue tip
     img = P.mix(P.flat(u, CLOTH_LIGHT), CLOTH_SH, P.band(np.abs(u - 0.5), 0.4, 0.5))
     img = P.mix(img, GOLD, P.band(v, 0.8, 1.0))
     img = P.mix(img, GOLD, P.band(np.abs(u - 0.5), 0.0, 0.08) * P.band(v, 0.0, 0.85))
@@ -525,14 +489,14 @@ def _paint_wings(canvas: P.Canvas) -> None:
 def _paint_limbs(canvas: P.Canvas) -> None:
     P.paint_skin(canvas, SKIN, SKIN_SHADE)
     glove.paint(canvas, GLOVES)
-    u, v = canvas.uv("leg")                        # white leggings, pale-blue calf wraps from the knee
+    u, v = canvas.uv("leg")  # white leggings, pale-blue calf wraps from the knee
     legs = P.mix(P.flat(u, CLOTH_LIGHT), CLOTH_SH, P.band(np.abs(u - 0.5), 0.38, 0.5))
     cross = P.band((v * 14.0 + u * 2.0) % 1.0, 0.0, 0.3) + P.band((v * 14.0 - u * 2.0) % 1.0, 0.0, 0.3)
     wraps = P.mix(legs, SECOND, np.clip(cross, 0.0, 1.0))
     wraps = P.mix(wraps, SECOND_SH, P.band(np.abs(u - 0.5), 0.38, 0.5) * np.clip(cross, 0.0, 1.0))
     canvas.px("leg")[...] = P.mix(legs, wraps, P.band(v, 0.52, 1.0))
     canvas.set_body("leg", 0.0)
-    u, v = canvas.uv("foot")                       # white boots: gold toe cap, pale-blue laces, a sole line
+    u, v = canvas.uv("foot")  # white boots: gold toe cap, pale-blue laces, a sole line
     shoe = P.mix(P.flat(u, CLOTH), CLOTH_SH, P.band(np.abs(u - 0.5), 0.36, 0.5))
     shoe = P.mix(shoe, SECOND_SH, P.band(np.abs(u - 0.5), 0.0, 0.12) * P.stripes(v * 1.0, 6, 0.4) * P.band(v, 0.2, 0.6))
     shoe = P.mix(shoe, GOLD, P.band(v, 0.82, 1.0) * P.band(np.abs(u - 0.5), 0.0, 0.3))

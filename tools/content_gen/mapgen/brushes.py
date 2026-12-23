@@ -1,16 +1,6 @@
-"""Brush construction helpers.
-
-Every helper returns :class:`mapgen.geometry.Brush` objects (or lists of
-them) that are validated convex polyhedra with outward-facing planes and
-world-aligned texture axes. Texture arguments accept a
-:data:`mapgen.geometry.TexSpec` (one name, or a selector mapping such as
-``{"top": "gb_floor", "sides": "gb_wall"}``).
-
-Horizontal directions are written as strings: ``'+x'``, ``'-x'``, ``'+y'``,
-``'-y'``. Angles are in degrees.
-"""
-
-from __future__ import annotations
+"""Brush helpers: box, wedge, ramp, ridge, stairs, prism, hollow room. Each returns validated convex `Brush` objects
+with world-aligned texture axes. A texture argument is one name or a selector mapping such as {"top": "gb_floor",
+"all": "gb_wall"}."""
 
 import math
 from dataclasses import dataclass
@@ -37,11 +27,7 @@ def direction(name: str) -> tuple[float, float]:
 
 
 class _Frame:
-    """Local frame for direction-relative shapes.
-
-    ``s`` runs along the direction, ``t`` to its left (counter-clockwise),
-    ``z`` up; ``origin`` is the world position of s = t = z = 0.
-    """
+    """Local frame for direction-relative shapes."""
 
     def __init__(self, origin: Vec3, dir_name: str) -> None:
         self.origin = origin
@@ -50,14 +36,8 @@ class _Frame:
 
     def world(self, s: float, t: float, z: float) -> Vec3:
         ox, oy, oz = self.origin
-        return (clean(ox + s * self.d[0] + t * self.p[0]),
-                clean(oy + s * self.d[1] + t * self.p[1]),
-                clean(oz + z))
+        return (clean(ox + s * self.d[0] + t * self.p[0]), clean(oy + s * self.d[1] + t * self.p[1]), clean(oz + z))
 
-
-# ---------------------------------------------------------------------------
-# Primitive shapes
-# ---------------------------------------------------------------------------
 
 def box(mins: Sequence[float], maxs: Sequence[float], texture: TexSpec,
         offsets: Mapping[str, tuple[float, float]] | None = None) -> Brush:
@@ -66,8 +46,7 @@ def box(mins: Sequence[float], maxs: Sequence[float], texture: TexSpec,
     x1, y1, z1 = maxs
     if not (x1 > x0 and y1 > y0 and z1 > z0):
         raise ValueError(f"box has no volume: {mins} {maxs}")
-    c = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
-         (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
+    c = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
     polys = [
         [c[0], c[1], c[2], c[3]],  # -z
         [c[4], c[5], c[6], c[7]],  # +z
@@ -80,12 +59,7 @@ def box(mins: Sequence[float], maxs: Sequence[float], texture: TexSpec,
 
 
 def extrude(profile: Sequence[Vec2], axis: str, lo: float, hi: float, texture: TexSpec) -> Brush:
-    """Extrude a convex 2D ``profile`` along world ``axis`` ('x', 'y' or 'z')
-    from ``lo`` to ``hi``.
-
-    Profile coordinates are the remaining two axes in order: (y, z) for 'x',
-    (x, z) for 'y', (x, y) for 'z'.
-    """
+    """Extrude a convex 2D ``profile`` along world ``axis`` ('x', 'y' or 'z') from ``lo`` to ``hi``."""
     if hi <= lo:
         raise ValueError("extrude needs hi > lo")
 
@@ -97,7 +71,6 @@ def extrude(profile: Sequence[Vec2], axis: str, lo: float, hi: float, texture: T
         if axis == "z":
             return (a, b, w)
         raise ValueError(f"bad axis '{axis}'")
-
     n = len(profile)
     if n < 3:
         raise ValueError("profile needs at least 3 points")
@@ -110,11 +83,7 @@ def extrude(profile: Sequence[Vec2], axis: str, lo: float, hi: float, texture: T
 
 
 def wedge(mins: Sequence[float], maxs: Sequence[float], rise: str, texture: TexSpec) -> Brush:
-    """Wedge filling the box ``mins..maxs`` whose top slopes up toward ``rise``.
-
-    The low edge sits on the bottom face at the side opposite ``rise``; the
-    face at the ``rise`` side is vertical and full height.
-    """
+    """Wedge filling the box ``mins..maxs`` whose top slopes up toward ``rise``."""
     x0, y0, z0 = mins
     x1, y1, z1 = maxs
     if rise == "+x":
@@ -135,13 +104,7 @@ def ramp_run(height: float, angle_deg: float) -> float:
 
 def ramp(base: Vec3, dir_name: str, width: float, height: float, angle_deg: float,
          texture: TexSpec) -> tuple[Brush, float]:
-    """Ramp with an exact slope angle.
-
-    ``base`` is the middle of the ramp's low edge (on the floor). The ramp
-    climbs along ``dir_name`` and ends in a vertical face ``height`` units
-    tall. Returns ``(brush, run)``; the high end is ``run`` units from
-    ``base`` (generally not an integer for 30 or 60 degree slopes).
-    """
+    """Ramp with an exact slope angle. ``base`` is the middle of the ramp's low edge (on the floor)."""
     if not 0.0 < angle_deg < 90.0:
         raise ValueError("ramp angle must be between 0 and 90 degrees")
     run = ramp_run(height, angle_deg)
@@ -160,14 +123,8 @@ def ramp(base: Vec3, dir_name: str, width: float, height: float, angle_deg: floa
     return brush_from_polygons(polys, texture), run
 
 
-def ridge(start: Vec3, dir_name: str, length: float, height: float, angle_deg: float,
-          texture: TexSpec) -> Brush:
-    """Triangular prism with two slopes of ``angle_deg`` meeting at a ridge
-    ``height`` units up (a classic surf ramp).
-
-    ``start`` is the floor-level point under the ridge at its first end; the
-    ridge runs ``length`` units along ``dir_name``.
-    """
+def ridge(start: Vec3, dir_name: str, length: float, height: float, angle_deg: float, texture: TexSpec) -> Brush:
+    """Triangular prism with two slopes of ``angle_deg`` meeting at a ridge ``height`` units up."""
     half = ramp_run(height, angle_deg)
     f = _Frame(start, dir_name)
     l0, r0, t0 = f.world(0, half, 0), f.world(0, -half, 0), f.world(0, 0, height)
@@ -184,12 +141,7 @@ def ridge(start: Vec3, dir_name: str, length: float, height: float, angle_deg: f
 
 def slope_strip(start: Vec3, dir_name: str, length: float, run: float, height: float,
                 rise_left: bool, texture: TexSpec) -> Brush:
-    """Wedge lying along ``dir_name`` whose slope faces sideways.
-
-    Used for surf corridors: the slope rises across the corridor (to the left
-    of ``dir_name`` if ``rise_left``) from ``start`` (floor, low edge) over
-    ``run`` units to ``height``.
-    """
+    """Wedge lying along ``dir_name`` whose slope faces sideways."""
     f = _Frame(start, dir_name)
     side = 1.0 if rise_left else -1.0
     a0, b0, c0 = f.world(0, 0, 0), f.world(0, side * run, 0), f.world(0, side * run, height)
@@ -206,12 +158,7 @@ def slope_strip(start: Vec3, dir_name: str, length: float, run: float, height: f
 
 def stairs(base: Vec3, dir_name: str, width: float, step_height: float, step_depth: float,
            count: int, texture: TexSpec, landing: float = 0.0) -> list[Brush]:
-    """Solid staircase of ``count`` steps.
-
-    ``base`` is the middle of the first riser at floor level. Step ``i``
-    (0-based) is a box ``(i + 1) * step_height`` tall and ``step_depth`` deep;
-    an optional ``landing`` adds a final top-level box of that depth.
-    """
+    """Solid staircase of ``count`` steps. ``base`` is the middle of the first riser at floor level."""
     f = _Frame(base, dir_name)
     hw = width / 2.0
     out: list[Brush] = []
@@ -223,8 +170,7 @@ def stairs(base: Vec3, dir_name: str, width: float, step_height: float, step_dep
     return out
 
 
-def _frame_box(f: _Frame, s0: float, s1: float, t0: float, t1: float, z0: float, z1: float,
-               texture: TexSpec) -> Brush:
+def _frame_box(f: _Frame, s0: float, s1: float, t0: float, t1: float, z0: float, z1: float, texture: TexSpec) -> Brush:
     a = f.world(s0, t0, z0)
     b = f.world(s1, t1, z1)
     mins = (min(a[0], b[0]), min(a[1], b[1]), min(a[2], b[2]))
@@ -234,12 +180,7 @@ def _frame_box(f: _Frame, s0: float, s1: float, t0: float, t1: float, z0: float,
 
 def prism(center: Sequence[float], radius: float, sides: int, z0: float, z1: float,
           texture: TexSpec, rotation_deg: float | None = None, snap: float = 1.0) -> Brush:
-    """Vertical n-gon pillar.
-
-    By default the polygon is rotated so a flat side faces +X (an axis-aligned
-    square for ``sides == 4``). Vertices are snapped to a ``snap`` grid (set
-    0 to keep exact positions).
-    """
+    """Vertical n-gon pillar. Vertices are snapped to a ``snap`` grid (set 0 to keep exact positions)."""
     if sides < 3:
         raise ValueError("a prism needs at least 3 sides")
     if rotation_deg is None:
@@ -257,18 +198,9 @@ def prism(center: Sequence[float], radius: float, sides: int, z0: float, z1: flo
     return extrude(pts, "z", z0, z1, texture)
 
 
-# ---------------------------------------------------------------------------
-# Rooms
-# ---------------------------------------------------------------------------
-
 @dataclass(frozen=True)
 class Opening:
-    """A rectangular hole in one wall of a :func:`hollow_room`.
-
-    ``wall`` names the wall by its outward side ('+x', '-x', '+y', '-y');
-    ``center`` is the world coordinate along the wall (y for x walls, x for
-    y walls); ``bottom`` is measured from the room floor.
-    """
+    """A rectangular hole in one wall of a `hollow_room`."""
 
     wall: str
     center: float
@@ -277,22 +209,14 @@ class Opening:
     bottom: float = 0.0
 
 
-def hollow_room(mins: Sequence[float], maxs: Sequence[float], thickness: float,
-                floor: TexSpec, walls: TexSpec, ceiling: TexSpec,
-                openings: Sequence[Opening] = ()) -> list[Brush]:
-    """Sealed box room whose *interior* is exactly ``mins..maxs``.
-
-    Floor and ceiling slabs and the four walls are built outside the interior
-    with the given ``thickness``. Doorways and windows are made by splitting
-    the wall into boxes around each :class:`Opening` (no CSG subtraction).
-    """
+def hollow_room(mins: Sequence[float], maxs: Sequence[float], thickness: float, floor: TexSpec, walls: TexSpec,
+                ceiling: TexSpec, openings: Sequence[Opening] = ()) -> list[Brush]:
+    """Sealed box room whose *interior* is exactly ``mins..maxs``."""
     x0, y0, z0 = mins
     x1, y1, z1 = maxs
     t = thickness
-    out = [
-        box((x0 - t, y0 - t, z0 - t), (x1 + t, y1 + t, z0), floor),
-        box((x0 - t, y0 - t, z1), (x1 + t, y1 + t, z1 + t), ceiling),
-    ]
+    out = [box((x0 - t, y0 - t, z0 - t), (x1 + t, y1 + t, z0), floor),
+           box((x0 - t, y0 - t, z1), (x1 + t, y1 + t, z1 + t), ceiling)]
     # X walls include the corners; Y walls fit between them.
     wall_defs = {
         "-x": ("y", (x0 - t, x0), (y0 - t, y1 + t)),
@@ -315,7 +239,6 @@ def _wall_segments(along: str, n0: float, n1: float, lo: float, hi: float, z0: f
         if along == "y":
             return box((n0, a0, b0), (n1, a1, b1), texture)
         return box((a0, n0, b0), (a1, n1, b1), texture)
-
     out: list[Brush] = []
     cur = lo
     for h in holes:

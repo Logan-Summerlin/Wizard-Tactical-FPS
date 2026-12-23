@@ -1,21 +1,6 @@
 #!/usr/bin/env python3
-"""Regenerate every procedural placeholder asset for SPELLSTRIKE Phase 0/1.
-
-    python3 tools/content_gen/generate_assets.py              # everything, then validate
-    python3 tools/content_gen/generate_assets.py --only sounds,sprites
-    python3 tools/content_gen/generate_assets.py --validate-only
-    python3 tools/content_gen/generate_assets.py --content /tmp/out   # generate elsewhere
-
-Outputs (relative to content/): textures/**, sprites/**, sounds/**, models/**
-(`--only item_barriers`: the Ice Wall and Bulwark walls alone).
-Maps are produced separately by tools/content_gen/build_maps.py.
-
-Generation is deterministic: every random stream is seeded from the asset's
-name, so a re-run reproduces byte-identical files with the same Python,
-numpy and Pillow versions. Needs python3 with numpy and Pillow only.
-"""
-
-from __future__ import annotations
+"""Regenerate every procedural asset under content/: textures, sprites, sounds and models (maps: build_maps.py). A
+re-run gives byte-identical files with the same Python, numpy and Pillow versions."""
 
 import argparse
 import os

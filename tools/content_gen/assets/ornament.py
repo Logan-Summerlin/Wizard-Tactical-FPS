@@ -1,34 +1,16 @@
-"""Architectural ornament painters of the theme sets: large masonry, base
-courses, carved friezes and panels, coffered ceilings, tiled and laid floors.
-
-They complete the plain walls and floors of :mod:`assets.theme_textures`
-(which registers them): a wall in three bands (base course, field, frieze),
-a ceiling that is not a flat colour and a floor with a pattern.
-
-The relief is painted, not modelled: a painter draws a height field (0..1)
-and :func:`carve` shades it as if light fell from the upper left, so a flat
-wall reads as cut stone at no geometry cost. Every painter returns
-``(img, S)`` like those of theme_textures and tiles in both directions;
-friezes and base courses tile sideways and are placed once vertically.
-"""
-
-from __future__ import annotations
+"""Architectural ornament of the theme sets: large masonry, base courses, carved friezes and panels, coffered
+ceilings, laid floors. The relief is painted: a painter draws a height field (0..1) and `carve` shades it as if
+light fell from the upper left."""
 
 import numpy as np
 from PIL import Image, ImageDraw
 
-from . import common as C
-from . import noise as N
-from .paint import calm, cracks, grid, per_id, pick, running_bond
+from . import common as C, noise as N
+from .paint import calm, cracks, per_id, pick, running_bond, sheet
 
-
-# ===========================================================================
-# Relief
-# ===========================================================================
 
 def mask(w, h, draw, wrap=True):
-    """An L mask (0..1) drawn by ``draw(dr, ox, oy)``; with ``wrap`` the
-    drawing repeats at the 9 periodic offsets, so shapes may cross an edge."""
+    """An L mask (0..1) drawn by ``draw(dr, ox, oy)``."""
     im = Image.new("L", (w, h), 0)
     dr = ImageDraw.Draw(im)
     for oy in (-h, 0, h) if wrap else (0,):
@@ -38,8 +20,7 @@ def mask(w, h, draw, wrap=True):
 
 
 def carve(img, height, S, depth=3.0, light=0.55, occlusion=0.35):
-    """Shade ``img`` as a relief: ``height`` (0..1) is ``depth`` texels high,
-    lit from the upper left; hollows next to high parts get darker."""
+    """Shade ``img`` as a relief: ``height`` (0..1) is ``depth`` texels high, lit from the upper left."""
     soft = N.blur_wrap(height.astype(np.float32), 0.7 * S)
     gy = np.roll(soft, -1, 0) - np.roll(soft, 1, 0)
     gx = np.roll(soft, -1, 1) - np.roll(soft, 1, 1)
@@ -65,23 +46,17 @@ def wood(rng, w, h, stops):
 
 
 def _bands(h, S, edges):
-    """Height profile of horizontal mouldings: ``edges`` lists
-    ``(y0, y1, height)`` in texels from the top."""
+    """Height profile of horizontal mouldings: ``edges`` lists ``(y0, y1, height)`` in texels from the top."""
     prof = np.zeros(h, np.float32)
     for y0, y1, z in edges:
         prof[int(y0 * S):int(y1 * S)] = z
     return prof
 
 
-# ===========================================================================
-# Walls
-# ===========================================================================
-
 def masonry(rng, W, H, *, palette, rows, widths, mortar, streaks=0.18, moss=None, frost=None, value=0.5,
             contrast=0.07, S=2):
-    """Large wall of dressed blocks: courses of different heights (``rows``,
-    summing to ``H``), a chisel margin round each block, tonal patches and
-    weather streaks. Made at 256 so the repeat is hard to see."""
+    """Large wall of dressed blocks: courses of different heights (``rows``, summing to ``H``), a chisel margin
+    round each block, tonal patches and weather streaks. Made at 256 so the repeat is hard to see."""
     if sum(rows) != H:
         raise ValueError(f"courses {rows} do not add up to {H}")
     w, h = W * S, H * S
@@ -120,15 +95,13 @@ def _courses(rng, w, h, rows, widths, S):
 
 
 def flaked(rng, W, H, *, coat, under, cover=0.62, value=0.58, contrast=0.075, S=2):
-    """Plaster fallen off in patches: ``coat(rng, W, H)`` over
-    ``under(rng, W, H)`` (both painters), with a lit broken edge."""
+    """Plaster fallen off in patches: ``coat(rng, W, H)`` over ``under(rng, W, H)``."""
     top, s_top = coat(rng, W, H)
     low, s_low = under(rng, W, H)
     if s_top != S or s_low != S:
         raise ValueError("both layers must be painted at the same scale")
     w, h = W * S, H * S
-    f = N.warp(N.fbm(rng, h, w, 3, 6), N.spectral(rng, h, w, beta=2.4) * 5 * S,
-               N.spectral(rng, h, w, beta=2.4) * 5 * S)
+    f = N.warp(N.fbm(rng, h, w, 3, 6), N.spectral(rng, h, w, beta=2.4) * 5 * S, N.spectral(rng, h, w, beta=2.4) * 5 * S)
     f = (np.argsort(np.argsort(f.ravel())) / f.size).reshape(f.shape).astype(np.float32)   # rank: exact coverage
     m = C.smoothstep(1.0 - cover - 0.004, 1.0 - cover + 0.004, f)
     img = C.lerp(low * 0.86, top, m[..., None])
@@ -149,13 +122,8 @@ def clapboard(rng, W, H, *, paint, wood, row=16, worn=0.35, value=0.5, contrast=
     return calm(img, value, contrast), S
 
 
-# ===========================================================================
-# Bands: base course and frieze
-# ===========================================================================
-
 def base_course(rng, W, H, *, base, block=64, dirt=0.3, inlay=None, value=0.46, contrast=0.09, S=2):
-    """The foot of a wall: heavy chamfered blocks under a moulding, darker
-    towards the floor. The texture is one band (its top is the band's top)."""
+    """The foot of a wall: heavy chamfered blocks under a moulding, darker towards the floor."""
     w, h = W * S, H * S
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32) + 0.5
     lx = np.minimum(xx % (block * S), block * S - xx % (block * S)) / S
@@ -182,7 +150,6 @@ def _motif_quatrefoil(dr, S, cx, cy, r):
 
 
 def _motif_arches(dr, S, cx, cy, r):
-    """A pointed blind arch with a trefoil head."""
     lw = max(1, int(2.0 * S))
     dr.arc([cx - r, cy - r * 0.9, cx + r * 1.0, cy + r * 1.5], 180, 360, fill=255, width=lw)
     dr.line([(cx - r + lw / 2, cy + r * 0.3), (cx - r + lw / 2, cy + r * 1.3)], fill=255, width=lw)
@@ -227,8 +194,7 @@ FRIEZE_MOTIFS = {"quatrefoil": _motif_quatrefoil, "arches": _motif_arches, "mean
 
 
 def frieze(rng, W, H, *, base, motif, pitch=32, ground=None, gild=None, value=0.54, contrast=0.11, S=4):
-    """A carved band: mouldings above and below, a row of motifs between.
-    ``ground`` tints the hollow, ``gild`` the motif (paint and gold leaf)."""
+    """A carved band: mouldings above and below, a row of motifs between."""
     w, h = W * S, H * S
     draw = FRIEZE_MOTIFS[motif]
     r = min(pitch * 0.36, (H - 20) / 2 * 0.82) * S
@@ -238,7 +204,6 @@ def frieze(rng, W, H, *, base, motif, pitch=32, ground=None, gild=None, value=0.
             return
         for i in range(W // pitch):
             draw(dr, S, ox + (i + 0.5) * pitch * S, h / 2, r)
-
     m = mask(w, h, shapes)
     prof = _bands(h, S, [(0, 3, 1.0), (3, 6, 0.6), (6, 8, 0.9), (H - 8, H - 6, 0.9), (H - 6, H - 3, 0.6),
                          (H - 3, H, 1.0)])[:, None]
@@ -252,10 +217,6 @@ def frieze(rng, W, H, *, base, motif, pitch=32, ground=None, gild=None, value=0.
     img = carve(img, np.maximum(m * 0.9, prof), S, depth=3.4, light=0.6, occlusion=0.5)
     return calm(img, value, contrast), S
 
-
-# ===========================================================================
-# Panels and columns
-# ===========================================================================
 
 def _panel_linenfold(dr, S, w, h):
     n = 6
@@ -314,24 +275,20 @@ PANELS = {"linenfold": _panel_linenfold, "tracery": _panel_tracery, "sigil": _pa
 
 
 def panel(rng, W, H, *, motif, base=None, timber=None, gild=None, value=0.5, contrast=0.085, S=2):
-    """A framed, carved wall panel in stone (``base``) or wood (``timber``:
-    ramp stops). Tiles as a row of panels."""
-    w, h = W * S, H * S
-    yy, xx = grid(h, w)
+    """A framed, carved wall panel in stone (``base``) or wood (``timber``: ramp stops). Tiles as a row of panels."""
+    w, h, yy, xx = sheet(W, H, S)
     img = stone(rng, w, h, base) if timber is None else wood(rng, w, h, timber)
     e = np.minimum(np.minimum(xx, w - xx), np.minimum(yy, h - yy)) / S
     frame = np.where(e < 7, 0.9, 0.0) + np.where((e >= 7) & (e < 9), 0.5, 0.0)
     m = mask(w, h, lambda dr, ox, oy: PANELS[motif](dr, S, w, h), wrap=False)
     if gild is not None:
         img = C.lerp(img, C.rgb(gild) * (0.8 + 0.3 * N.fbm(rng, h, w, 7, 4)[..., None]), (0.75 * m)[..., None])
-    return calm(carve(img, np.maximum(frame, 0.8 * m).astype(np.float32), S, depth=2.8, light=0.5), value,
-                 contrast), S
+    return calm(carve(img, np.maximum(frame, 0.8 * m).astype(np.float32), S, depth=2.8, light=0.5), value, contrast), S
 
 
 def fluted(rng, W, H, *, base, flutes=8, gild=None, value=0.56, contrast=0.1, S=2):
     """A column shaft with vertical flutes and a ring every ``H`` texels."""
-    w, h = W * S, H * S
-    yy, xx = grid(h, w)
+    w, h, yy, xx = sheet(W, H, S)
     wave = 0.5 + 0.5 * np.cos(xx * 2 * np.pi * flutes / w)
     ring = np.minimum(yy, h - yy) / S < 5
     height = np.where(ring, 1.0, 0.75 * np.sqrt(wave)).astype(np.float32)
@@ -341,15 +298,9 @@ def fluted(rng, W, H, *, base, flutes=8, gild=None, value=0.56, contrast=0.1, S=
     return calm(carve(img, height, S, depth=3.0, light=0.5), value, contrast), S
 
 
-# ===========================================================================
-# Ceilings
-# ===========================================================================
-
 def coffers(rng, W, H, *, cell=64, base=None, timber=None, field=None, boss=None, value=0.42, contrast=0.1, S=2):
-    """A coffered ceiling: beams round square fields, a boss in each.
-    ``field`` paints the fields, ``boss`` the bosses."""
-    w, h = W * S, H * S
-    yy, xx = grid(h, w)
+    """A coffered ceiling: beams round square fields, a boss in each."""
+    w, h, yy, xx = sheet(W, H, S)
     img = stone(rng, w, h, base) if timber is None else wood(rng, w, h, timber)
     c = cell * S
     lx, ly = xx % c, yy % c
@@ -362,8 +313,7 @@ def coffers(rng, W, H, *, cell=64, base=None, timber=None, field=None, boss=None
         img[inner] = C.lerp(img[inner], C.rgb(field), 0.75)
     if boss is not None:
         img = C.lerp(img, np.broadcast_to(C.rgb(boss), img.shape), (0.85 * knob)[..., None])
-    return calm(carve(img, np.maximum(height, 0.8 * knob), S, depth=5.0, light=0.45, occlusion=0.7), value,
-                 contrast), S
+    return calm(carve(img, np.maximum(height, 0.8 * knob), S, depth=5.0, light=0.45, occlusion=0.7), value, contrast), S
 
 
 def star_ceiling(rng, W, H, *, night=(34, 44, 92), gold=(214, 178, 96), value=0.36, S=2):
@@ -379,26 +329,20 @@ def star_ceiling(rng, W, H, *, night=(34, 44, 92), gold=(214, 178, 96), value=0.
                 dr.ellipse([ox + x - a, oy + y - b, ox + x + a, oy + y + b], fill=255)
         for a, b in ((0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (7, 8)):
             dr.line([(ox + pts[a][0], oy + pts[a][1]), (ox + pts[b][0], oy + pts[b][1])], fill=90, width=max(1, S // 2))
-
     m = mask(w, h, stars)
     return calm(C.lerp(img, C.rgb(gold), (0.9 * m)[..., None]), value, 0.1), S
 
 
-# ===========================================================================
-# Floors
-# ===========================================================================
-
 def tiles(rng, W, H, *, a, b, tile=64, motif="diamond", grout=(80, 74, 66), moss=None, worn=0.5, value=0.5,
           contrast=0.075, S=2):
     """Glazed or cut square tiles with a two-tone inlay per tile, scuffed."""
-    w, h = W * S, H * S
-    yy, xx = grid(h, w)
+    w, h, yy, xx = sheet(W, H, S)
     t = tile * S
     lx, ly = (xx % t) / t - 0.5, (yy % t) / t - 0.5
     ids = (yy // t).astype(int) * (w // t) + (xx // t).astype(int)
     if motif == "diamond":
         inlay = (np.abs(lx) + np.abs(ly) < 0.36) & (np.abs(lx) + np.abs(ly) > 0.26) | (np.hypot(lx, ly) < 0.1)
-    elif motif == "quarter":            # quarter rings that join into circles over four tiles
+    elif motif == "quarter":  # quarter rings that join into circles over four tiles
         rr = np.hypot(np.abs(lx) - 0.5, np.abs(ly) - 0.5)
         inlay = (np.abs(rr - 0.34) < 0.045) | (np.hypot(lx, ly) < 0.09)
     elif motif == "cross":
@@ -422,10 +366,8 @@ def tiles(rng, W, H, *, a, b, tile=64, motif="diamond", grout=(80, 74, 66), moss
 
 
 def hexes(rng, W, H, *, palette, across=4, joint=(54, 50, 50), stud=None, value=0.44, contrast=0.07, S=2):
-    """Hexagonal slabs (``across`` columns, must be even), optional metal
-    studs where three slabs meet."""
-    w, h = W * S, H * S
-    yy, xx = grid(h, w)
+    """Hexagonal slabs (``across`` columns, must be even), optional metal studs where three slabs meet."""
+    w, h, yy, xx = sheet(W, H, S)
     sx = w / across
     rows = max(2, 2 * round(h / (sx * 0.866) / 2))
     sy = h / rows
@@ -451,8 +393,7 @@ def hexes(rng, W, H, *, palette, across=4, joint=(54, 50, 50), stud=None, value=
 
 
 def herringbone(rng, W, H, *, palette, brick=(32, 8), joint=(90, 80, 66), value=0.5, contrast=0.075, S=2):
-    """Bricks or parquet blocks laid in a herringbone (block L x B, L a
-    multiple of B, W and H multiples of 2 L)."""
+    """Bricks or parquet blocks laid in a herringbone (block L x B, L a multiple of B, W and H multiples of 2 L)."""
     w, h = W * S, H * S
     L, B = brick[0] * S, brick[1] * S
     n = L // B
@@ -460,7 +401,7 @@ def herringbone(rng, W, H, *, palette, brick=(32, 8), joint=(90, 80, 66), value=
     e = np.zeros((h, w), np.float32)
     yy, xx = np.mgrid[0:h, 0:w]
     i, j = xx // B, yy // B
-    k = (i - j) % (2 * n)              # position along the zig-zag: 0..n-1 horizontal, n..2n-1 vertical
+    k = (i - j) % (2 * n)  # position along the zig-zag: 0..n-1 horizontal, n..2n-1 vertical
     horiz = k < n
     x0 = np.where(horiz, (i - k) * B, i * B)
     y0 = np.where(horiz, j * B, (j - (2 * n - 1 - k)) * B)
@@ -492,7 +433,6 @@ def tread(rng, W, H, *, base, rust=(112, 70, 44), pitch=16, value=0.42, contrast
                 k = 0.7071
                 dr.polygon([(x + s * a * k, y + a * k), (x - s * b * k, y + b * k), (x - s * a * k, y - a * k),
                             (x + s * b * k, y - b * k)], fill=255)
-
     m = mask(w, h, lozenges)
     img = stone(rng, w, h, base, 0.22)
     rm = C.smoothstep(0.45, 0.8, N.fbm(rng, h, w, 4, 5)) * (1.0 - 0.7 * m)

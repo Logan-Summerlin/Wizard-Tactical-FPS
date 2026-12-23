@@ -1,41 +1,26 @@
-"""Shared kit of the roster characters (content/models/characters/<name>.*).
+"""Shared kit of the roster characters. Model space is glTF's in inches: +Y up, she faces +Z, +X is her LEFT.
 
-One module of this package is one character: her proportions, hair, outfit,
-texture and the joints that swing (README.md beside this file is the
-authoring guide). This file holds what they share: the anime body, the mesh
-primitives, the outline shell, the checks and the exporter. rig.py holds the
-skeleton and the clips, paint.py the atlas, glove.py the gloved hands.
+A character module defines NAME (its file name), TEAM ("covenant" or "wardens"), build(fig), which adds her geometry to
+a `Figure` once per level of detail, and paint(canvas, rng), which paints her atlas on a paint.Canvas. Optional: BUILD
+(proportions), FOCUS (the focus class previews show), SWATCHES {rect: colour or P.Swatch} for small flat parts, JOINTS
+[(name, parent, bind position, Dangle or None)], STANCE {joint: rotation added in every clip but the deaths}, OUTLINE,
+OUTLINE_COLOUR and INK_COLOUR. `check` lists the limits she must keep."""
 
-Model space (glTF axes, inches): +Y up, +Z forward (she faces +Z), +X her
-LEFT. She is 72 in tall, feet on y = 0, arms out along X in the bind pose (a
-T-pose). An azimuth `az` is measured around the body axis in degrees: 0 =
-front (+Z), 90 = her left (+X), 180 = back, -90 = her right.
-
-A `Figure` builds one level of detail (fig.lod: 0 near, 1 medium, 2 far).
-Every primitive thins itself out for the far levels; `upto=` drops a small
-part beyond a level.
-"""
-
-from __future__ import annotations
-
+import dataclasses
 import math
 from contextlib import contextmanager
 from dataclasses import dataclass
 
 import numpy as np
 
-from .. import clips as CL
-from .. import common as C
-from .. import models as M
+from .. import clips as CL, common as C, models as M
 from ..mesh import Mesh, MeshBuilder, Ring, _ortho_frame
-from . import glove
-from . import paint as P
-from . import rig as R
+from . import glove, paint as P, rig as R
 
 TEAMS = ("covenant", "wardens")
 LOD_SWITCH = (0.14, 0.05)             # screen-height fractions below which LOD 1 and LOD 2 are drawn
 OUTLINE = 0.17                        # default thickness of the outline shell (inches); LOD 0 only
-MAX_TRIANGLES = (6500, 2500, 950)     # per LOD, without the outline shell (PREALPHA_PLAN 5, D-36)
+MAX_TRIANGLES = (6500, 2500, 950)     # per LOD, without the outline shell
 MIN_TEAM_SHARE = 0.16                 # of the LOD 0 surface (players tell the sides apart by this colour)
 MAX_HEIGHT = 88.0                     # tip of the tallest hat
 MAX_SINK = 0.75                       # inches a hem or hair end may dip under the floor in a clip (not in death)
@@ -44,8 +29,8 @@ RESERVED_SWATCHES = {"outline": (38, 26, 36), "outline_ink": (38, 26, 36), "shad
 # The outline shell takes the 'outline_ink' swatch round these rects and wherever the atlas marks skin or hair
 # (canvas.body); the 'outline' swatch everywhere else.
 INK_RECTS = ("face", "scalp", "skin", "hair")
-# The value rule (PREALPHA_PLAN 5): mean luminance of the outfit (everything but skin, hair and eyes),
-# area-weighted over LOD 0, with the team colour applied. Light Wardens, dark Covenant.
+# The value rule: mean luminance of the outfit (everything but skin, hair and eyes), area-weighted over LOD 0, with
+# the team colour applied. Light Wardens, dark Covenant.
 MIN_WARDEN_VALUE, MAX_COVENANT_VALUE = 0.58, 0.26
 
 HEAD_CENTRE = np.array([0.0, 67.3, 0.0])
@@ -56,10 +41,10 @@ SKULL = (
     (67.6, 4.35, 4.4, 4.6, 0.0), (66.2, 4.25, 4.35, 4.4, 0.0), (65.0, 3.9, 4.2, 4.0, 0.1), (64.0, 3.2, 3.9, 3.3, 0.3),
     (63.1, 2.2, 3.3, 2.4, 0.6), (62.3, 0.8, 1.9, 1.1, 1.1),
 )
-SKULL_KEEP = (2, 1, 2, 1, 2, 2, 1, 2, 1, 2)     # highest LOD that still has the row
+SKULL_KEEP = (2, 1, 2, 1, 2, 2, 1, 2, 1, 2)  # highest LOD that still has the row
 
-# Body profiles: (position along the part, radius across, radius front-back, centre offset to the front,
-# joint, second joint, weight of the first, highest LOD that keeps the ring).
+# Body profiles: (position along the part, radius across, radius front-back, centre offset to the front, joint, second
+# joint, weight of the first, highest LOD that keeps the ring).
 TORSO = (
     (33.2, 5.6, 3.8, 0.0, "pelvis", "pelvis", 1.0, 2), (35.6, 6.7, 4.4, 0.0, "pelvis", "pelvis", 1.0, 1),
     (38.4, 6.4, 4.3, 0.0, "pelvis", "pelvis", 1.0, 2), (41.0, 5.2, 3.6, 0.0, "pelvis", "spine", 0.5, 1),
@@ -69,17 +54,18 @@ TORSO = (
     (55.0, 6.4, 3.75, 0.35, "chest", "chest", 1.0, 2), (57.6, 6.9, 3.4, 0.1, "chest", "chest", 1.0, 1),
     (59.4, 4.6, 2.9, 0.0, "chest", "chest", 1.0, 2), (60.4, 2.2, 2.0, 0.1, "chest", "neck", 0.5, 2),
 )
-ARM = (     # position = distance from the body axis along the arm; radius across = up-down in the T-pose
+ARM = (  # position = distance from the body axis along the arm; radius across = up-down in the T-pose
     (5.4, 2.05, 2.15, 0.0, "upper_arm", "clavicle", 0.4, 2), (7.0, 2.2, 2.25, 0.0, "upper_arm", "clavicle", 0.7, 1),
     (8.6, 2.1, 2.15, 0.05, "upper_arm", "clavicle", 0.9, 0), (11.5, 1.82, 1.9, 0.0, "upper_arm", "upper_arm", 1.0, 2),
-    (14.5, 1.62, 1.72, 0.05, "upper_arm", "upper_arm", 1.0, 0), (16.6, 1.48, 1.55, 0.0, "upper_arm", "forearm", 0.85, 1),
+    (14.5, 1.62, 1.72, 0.05, "upper_arm", "upper_arm", 1.0, 0),
+    (16.6, 1.48, 1.55, 0.0, "upper_arm", "forearm", 0.85, 1),
     (17.7, 1.46, 1.52, 0.0, "upper_arm", "forearm", 0.65, 0), (18.5, 1.52, 1.52, -0.05, "upper_arm", "forearm", 0.5, 2),
     (19.3, 1.48, 1.54, 0.0, "forearm", "upper_arm", 0.65, 0), (20.4, 1.5, 1.6, 0.05, "forearm", "upper_arm", 0.85, 1),
     (22.2, 1.52, 1.68, 0.08, "forearm", "forearm", 1.0, 0), (24.5, 1.36, 1.5, 0.05, "forearm", "forearm", 1.0, 2),
     (26.8, 1.1, 1.3, 0.0, "forearm", "forearm", 1.0, 1), (28.6, 0.98, 1.2, 0.0, "forearm", "hand", 0.5, 2),
 )
-ARM_END = 26.6                        # where a bare arm ends: inside the glove's cuff
-LEG = (     # position = height; radius across = side to side
+ARM_END = 26.6  # where a bare arm ends: inside the glove's cuff
+LEG = (  # position = height; radius across = side to side
     (37.6, 2.8, 3.8, 0.0, "pelvis", "thigh", 0.6, 2), (35.0, 3.05, 3.9, 0.1, "thigh", "pelvis", 0.8, 1),
     (32.5, 3.15, 3.75, 0.15, "thigh", "thigh", 1.0, 0), (30.0, 3.1, 3.5, 0.2, "thigh", "thigh", 1.0, 2),
     (26.5, 2.75, 3.05, 0.2, "thigh", "thigh", 1.0, 0), (23.4, 2.3, 2.55, 0.25, "thigh", "shin", 0.9, 1),
@@ -102,8 +88,7 @@ HANG_TOP, KNEE_Y = 37.0, 20.5
 
 @dataclass(frozen=True)
 class Build:
-    """Proportions, relative to the kit's default (1.0). Keep within about 0.8 .. 1.25: the
-    server's hit boxes are the blockout's whatever she looks like."""
+    """Proportions, relative to the kit's default (1.0). Keep within about 0.8 .."""
     bust: float = 1.0
     waist: float = 1.0
     hips: float = 1.0
@@ -132,15 +117,15 @@ def _angle_off(a: float, b: float) -> float:
 
 
 def torso_bump(az: float, y: float, bust: float = 1.0) -> float:
-    """Inches the torso stands out from its elliptical profile at azimuth az and height y: the
-    bust (two lobes), the shoulder blades, the hollow of the spine, the seat. Every torso shell
-    follows it, so clothes keep their distance from the body."""
+    """Inches the torso stands out from its elliptical profile at azimuth az and height y: the bust."""
     b = 0.0
     for c in (22.0, -22.0):
         b += 1.05 * bust * math.exp(-(_angle_off(az, c) / 19.0) ** 2) * math.exp(-((y - 51.4) / 2.2) ** 2)
     for c in (148.0, -148.0):
         b += 0.32 * math.exp(-(_angle_off(az, c) / 22.0) ** 2) * math.exp(-((y - 54.6) / 2.4) ** 2)
-        b += 0.28 * math.exp(-(_angle_off(az, c + (6.0 if c > 0 else -6.0)) / 30.0) ** 2) * math.exp(-((y - 35.0) / 2.4) ** 2)
+        b += 0.28 * math.exp(-(_angle_off(az,
+                                          c
+                                          + (6.0 if c > 0 else -6.0)) / 30.0) ** 2) * math.exp(-((y - 35.0) / 2.4) ** 2)
     b -= 0.25 * math.exp(-(_angle_off(az, 180.0) / 12.0) ** 2) * math.exp(-((y - 48.0) / 6.0) ** 2)
     return b
 
@@ -151,11 +136,11 @@ class Figure:
     def __init__(self, rig: R.Rig, lod: int, build: Build, rects: dict):
         self.rig, self.lod, self.build = rig, lod, build
         self.mb = MeshBuilder(P.SIZE, rects, skinned=True)
-        self._plain: set[int] = set()         # parts without an outline
+        self._plain: set[int] = set()  # parts without an outline
         self._outline_on = True
         self.torso_rows = self._scaled_torso()
 
-    # ------------------------------------------------------------------ joints and skin
+# ---- joints and skin ----
     sides = (("l", 1.0), ("r", -1.0))
 
     def j(self, name: str) -> int:
@@ -184,8 +169,7 @@ class Figure:
         return skin
 
     def chain_skin(self, *names: str):
-        """Skin function for something that runs along a chain of joints (long hair, a tail, a
-        hat tip): a point follows the joint whose bone it lies on and blends at each joint."""
+        """Skin function for something that runs along a chain of joints (long hair, a tail, a hat tip)."""
         pts = [self.pos(n) for n in names]
         last = self.rig.dangles.get(names[-1])
         pts.append(last[1] if last else pts[-1] + (pts[-1] - pts[-2] if len(pts) > 1 else np.array([0.0, -4.0, 0.0])))
@@ -207,8 +191,7 @@ class Figure:
         return skin
 
     def leg_skin(self, hem: float, blend: float = 2.5):
-        """Skin function of a short skirt (hem above the knees): cloth below the hips follows the
-        thigh of its side, more toward the hem; the middle hangs between the two thighs."""
+        """Skin function of a short skirt (hem above the knees)."""
         def skin(p):
             x, y = float(p[0]), float(p[1])
             share = float(np.clip((HANG_TOP - y) / max(HANG_TOP - hem, 1e-6), 0.0, 1.0)) * 0.92
@@ -219,15 +202,15 @@ class Figure:
         return skin
 
     def hang_skin(self):
-        """Skin function of a long skirt or robe: it hangs between the hips and the feet, so the
-        hem stays level over the floor. Leave the legs out of the mesh under it."""
+        """Skin function of a long skirt or robe: it hangs between the hips and the feet, so the hem stays level
+        over the floor. Leave the legs out of the mesh under it."""
         return lambda p: M._hang_weights(self.rig.sk, float(p[0]), float(p[1]))
 
     def back_skin(self):
         """Skin function of cloth lying on the back (a cape): the torso, then as hang_skin."""
         return lambda p: M._back_weights(self.rig.sk, float(p[0]), float(p[1]))
 
-    # ------------------------------------------------------------------ level of detail
+# ---- level of detail ----
     def pick(self, near, medium, far):
         """One of three values by LOD."""
         return (near, medium, far)[self.lod]
@@ -256,7 +239,7 @@ class Figure:
         if force_plain or not self._outline_on:
             self._plain.update(range(start, len(self.mb.parts)))
 
-    # ------------------------------------------------------------------ the body
+# ---- the body ----
     def _scaled_torso(self):
         b = self.build
         out = []
@@ -285,19 +268,14 @@ class Figure:
         raise ValueError(f"no body part '{part}' (torso, arm_l, arm_r, leg_l, leg_r)")
 
     def radius(self, part: str, t: float) -> tuple:
-        """(radius across, radius front-back, centre offset to the front) of a body part at
-        position t: a height for 'torso' and 'leg_*', a distance from the body axis for 'arm_*'."""
+        """(radius across, radius front-back, centre offset to the front) of a body part at position t."""
         rows, _, _, _, scale = self._part(part)
         row = _lerp_rows(rows, t)
         return row[1] * scale, row[2] * scale, row[3]
 
     def shell(self, part: str, lo: float, hi: float, rect: str, offset=0.0, sides: int = 12, v=(0.0, 1.0),
               cap_lo: str | None = None, cap_hi: str | None = None, upto: int = 2, **kw) -> None:
-        """A tube that follows a body part between positions lo and hi, `offset` inches off the
-        skin (a number or a function of 0..1 along the tube, 0 at the end nearer the head for the
-        torso and the legs and nearer the shoulder for the arms). With offset 0 it IS the body
-        part: fig.shell('leg_l', 3.8, 37.6, 'leg') is a bare leg; a higher offset makes a boot, a
-        bracer, a corset, a puffed or flared sleeve. v maps the tube into the rect."""
+        """A tube that follows a body part between positions lo and hi, `offset` inches off the skin."""
         if self.lod > upto:
             return
         rows, axis, centre, suffix, scale = self._part(part)
@@ -315,7 +293,7 @@ class Figure:
             rings.append(Ring(centre(row[0], row[3]), row[1] * scale + off, row[2] * scale + off,
                               v[0] + (v[1] - v[0]) * s, *skin))
         if part == "torso":
-            rings.reverse()                   # the tube runs up the axis; v still counts from the head
+            rings.reverse()  # the tube runs up the axis; v still counts from the head
             cap_lo, cap_hi = cap_lo, cap_hi
         start = len(self.mb.parts)
         first_cap, last_cap = (cap_lo, cap_hi) if part == "torso" or part.startswith("arm") else (cap_hi, cap_lo)
@@ -359,16 +337,14 @@ class Figure:
         self.shell(f"leg_{side}", lo, hi, rect, sides=BODY_SIDES["leg"], cap_lo="skin", cap_hi="skin")
 
     def hand(self, side: str, pose: str | None = None, cut: glove.Cut = glove.Cut()) -> None:
-        """The gloved hand at the end of the arm, its cuff over the wrist (glove.py). pose: 'grip'
-        (a fist closed round the focus; the right hand's default: foci.py) or 'open' (relaxed,
-        slightly curled; the left's). `cut` is the shape of the cuff; glove.paint paints it."""
+        """The gloved hand at the end of the arm, its cuff over the wrist (glove.py). pose: 'grip' (a fist closed
+        round the focus; the right hand's default: foci.py) or 'open' (relaxed, slightly curled; the left's)."""
         start = len(self.mb.parts)
         glove.add(self, side, pose or ("grip" if side == "r" else "open"), cut)
         self._mark(start)
 
     def foot(self, side: str, rect: str = "foot", size: float = 0.86, heel: float = 0.0) -> None:
-        """A shoe with a rounded heel, a high instep and a flat toe box. `heel` lifts the back of
-        the sole (a high heel), in inches. The rect: heel at v = 0, toes at v = 1, u = 0.5 on top."""
+        """A shoe with a rounded heel, a high instep and a flat toe box."""
         sgn = 1.0 if side == "l" else -1.0
         rings = []
         for z, rs, rf, cy, keep in _FOOT:
@@ -378,14 +354,13 @@ class Figure:
             rings.append(Ring((sgn * HIP_X, cy + lift * 0.5, z * size / 0.86), rs * size / 0.86, rf + lift * 0.5,
                               (z + 2.9) / 10.6, *self.skin(f"foot_{side}")))
         start = len(self.mb.parts)
-        self.mb.tube(rings, self.pick(10, 6, 4), (0, 0, 1), (0, 1, 0), rect, cap_start=rect, cap_end=rect, bulge_end=0.25)
-        for part in self.mb.parts[start:]:                   # a flat sole
+        self.mb.tube(rings, self.pick(10, 6, 4), (0, 0, 1), (0, 1, 0), rect, cap_start=rect, cap_end=rect,
+                     bulge_end=0.25)
+        for part in self.mb.parts[start:]:  # a flat sole
             part.pos = [np.array([p[0], max(float(p[1]), 0.08), p[2]]) for p in part.pos]
         self._mark(start)
 
     def body(self, legs: bool = True, arms: bool = True, torso_lo: float = 33.2) -> None:
-        """The whole bare body. Leave the legs out under a long skirt (fig.hang_skin) and the
-        arms out under sleeves that cover them; draw the outfit over the rest."""
         self.torso(lo=torso_lo)
         self.neck()
         self.head()
@@ -397,17 +372,15 @@ class Figure:
                 self.leg(side)
             self.foot(side)
 
-    # ------------------------------------------------------------------ the head
+# ---- the head ----
     def _skull_row(self, y: float):
-        """(half-width, front depth, back depth, z of the centre) of the skull at height y,
-        for a head of size 1 (unscaled height)."""
+        """(half-width, front depth, back depth, z of the centre) of the skull at height y, for a head of size 1."""
         ys = [r[0] for r in SKULL][::-1]
         return tuple(float(np.interp(y, ys, [r[k] for r in SKULL][::-1])) for k in (1, 2, 3, 4))
 
     def head_point(self, az: float, y: float, out: float = 0.0) -> np.ndarray:
-        """A point on the head: azimuth az (0 front, 90 her left), height y (62.3 chin .. 72.6
-        crown, for the default head size), `out` inches off the surface. For placing hair roots,
-        ears, horns and ornaments."""
+        """A point on the head: azimuth az (0 front, 90 her left), height y (62.3 chin .. 72.6 crown, for the
+        default head size), `out` inches off the surface. For placing hair roots, ears, horns and ornaments."""
         rs, rff, rfb, z = self._skull_row(y)
         a = math.radians(az)
         rf = rff if math.cos(a) >= 0.0 else rfb
@@ -452,10 +425,7 @@ class Figure:
 
     def hair_cap(self, rect: str = "hair", thick: float = 0.45, hairline: float = 70.5, temple: float = 60.0,
                  ear: float = 80.0, nape: float = 63.2, flare: float = 0.0, v=(0.0, 0.6)) -> None:
-        """The mass of hair on the skull: a shell `thick` inches off it, open over the face. The
-        opening starts at height `hairline` on the forehead and widens to `temple` degrees either
-        side at the brows and `ear` degrees at the ears; the shell ends at height `nape`. `flare`
-        makes it stand off further toward the bottom (a bob). Locks and bangs go on top."""
+        """The mass of hair on the skull: a shell `thick` inches off it, open over the face."""
         ys = [y for y in (72.6, 72.0, 70.8, 69.2, 67.6, 66.2, 65.0, 64.0, 63.2) if y >= nape - 1e-6]
         ys = self._thin(ys)
         n = self.pick(16, 10, 6)
@@ -475,10 +445,10 @@ class Figure:
             rows.append((v[0] + (v[1] - v[0]) * s, points))
         self.grid(rows, rect, "head", outward=HEAD_CENTRE, smooth_angle=80)
 
-    # ------------------------------------------------------------------ primitives
+# ---- primitives ----
     def tube(self, rings: list, sides: int, axis, front, rect: str, upto: int = 2, **kw) -> None:
-        """MeshBuilder.tube: rings of (centre, radius across, radius toward `front`, v, skin),
-        each made with fig.ring; u runs around the tube, 0.5 on the `front` side."""
+        """MeshBuilder.tube: rings of (centre, radius across, radius toward `front`, v, skin), each made with
+        fig.ring; u runs around the tube, 0.5 on the `front` side."""
         if self.lod > upto:
             return
         start = len(self.mb.parts)
@@ -490,14 +460,13 @@ class Figure:
 
     def sweep(self, path, radii, rect: str, skin, sides: int = 6, up=(0.0, 0.0, 1.0), v=(0.0, 1.0),
               u=(0.0, 1.0), cap_start: bool = True, cap_end: bool = True, upto: int = 2, smooth_angle=60.0) -> None:
-        """A tube along a curved path: path is a list of points, radii one (across, thick) pair
-        per point or a single pair for the whole path. `up` is the direction the 'thick' radius
-        starts out pointing along (it is carried along the path without twisting). A radius of 0
-        closes the tube to a point. Hair locks, horns, tails, hat tips, straps, staffs."""
+        """A tube along a curved path: path is a list of points, radii a list with one per point, or one for the
+        whole path: a number or an (across, thick) pair. A radius of 0 closes the tube to a point."""
         if self.lod > upto:
             return
         pts = [np.asarray(p, np.float64) for p in path]
-        rad = [tuple(radii)] * len(pts) if isinstance(radii[0], (int, float)) else [tuple(r) for r in radii]
+        rad = [r if isinstance(r, tuple) else (r,
+                                               r) for r in (radii if isinstance(radii, list) else [radii] * len(pts))]
         skins = [self._skin_of(skin, p) for p in pts]
         keep = self._thin(list(range(len(pts))))
         pts, rad, skins = [pts[i] for i in keep], [rad[i] for i in keep], [skins[i] for i in keep]
@@ -536,8 +505,7 @@ class Figure:
 
     def lock(self, path, width: float, thick: float, skin, rect: str = "hair", sides: int = 5, up=(0.0, 0.0, 1.0),
              root: float = 0.6, v=(0.3, 1.0), upto: int = 2) -> None:
-        """A lock of hair along a path: a flat tube `width` across and `thick` deep that swells
-        after the root (`root` = its width there, relative) and ends in a point."""
+        """A lock of hair along a path: a flat tube `width` across and `thick` deep that swells after the root."""
         n = len(path)
         radii = []
         for i in range(n):
@@ -549,12 +517,8 @@ class Figure:
 
     def grid(self, rows, rect: str, skin, outward=None, back_rect: str | None = None, closed: bool = False,
              smooth_angle: float = 60.0, u=(0.0, 1.0), upto: int = 2) -> None:
-        """A sheet through a grid of points: rows is [(v, [point, ...]), ...], every row with the
-        same number of points; u runs along a row. The side that faces away from `outward` (a
-        point inside the shape: the body axis, the head centre) is the back; without `outward`
-        the front is the side that sees u grow to the right and v downward. back_rect paints the
-        back too (a lining); such a two-sided sheet gets no outline. closed=True joins the end of
-        each row to its start (a skirt)."""
+        """A sheet through a grid of points: rows is [(v, [point, ...]), ...], every row with the same number of
+        points; u runs along a row."""
         if self.lod > upto:
             return
         rows = self._thin(list(rows))
@@ -591,11 +555,10 @@ class Figure:
 
     def skirt(self, rows, rect: str = "skirt", skin=None, columns: int = 18, hem=None, under: str | None = "shadow",
               upto: int = 2) -> None:
-        """A skirt or robe around the body axis: rows of (height, half-width, half-depth, z of
-        the centre) from the waist down. skin: fig.leg_skin(hem height) for a short skirt,
-        fig.hang_skin() for one to the ankles (the default picks by the hem height). hem(az)
-        gives extra length in inches at azimuth az (points, a longer back). `under` is the rect
-        that closes the hem from below (None leaves it open). u is 0.25 at the front."""
+        """A skirt or robe around the body axis: rows of (height, half-width, half-depth, z of the centre) from the
+        waist down. skin: fig.leg_skin(hem height) for a short skirt, fig.hang_skin() for one to the ankles (the
+        default picks by the hem height). hem(az) gives extra length in inches at azimuth az (points, a longer
+        back)."""
         y_top, y_hem = rows[0][0], rows[-1][0]
         skin = skin or (self.leg_skin(y_hem) if y_hem > KNEE_Y - 2.0 else self.hang_skin())
         n = self.pick(columns, max(8, round(columns * 0.6)), 6)
@@ -604,7 +567,7 @@ class Figure:
             s = (y_top - y) / (y_top - y_hem)
             points = []
             for k in range(n):
-                az = -90.0 + 360.0 * k / n                 # from her right side round by the front
+                az = -90.0 + 360.0 * k / n  # from her right side round by the front
                 a = math.radians(az)
                 drop = hem(az) * s if hem else 0.0
                 points.append((rs * math.sin(a), y - drop, z + rf * math.cos(a)))
@@ -620,32 +583,10 @@ class Figure:
             self.mb.triangles(pos, [self.mb._uv(under, 0.5, 0.5)] * len(pos), tris, jw)
             self._mark(start, force_plain=True)
 
-    def cape(self, rows, rect: str = "cloak", lining: str | None = "shadow", skin=None, columns: int = 8,
-             point: float = 0.0, upto: int = 2) -> None:
-        """A cape down the back: rows of (height, half-width, ellipse half-width, ellipse
-        half-depth), each an arc behind the body axis. `point`: how far the middle of the hem
-        hangs below its corners. skin defaults to fig.back_skin()."""
-        skin = skin or self.back_skin()
-        n = self.pick(columns, max(4, columns - 2), 4)
-        y_top, y_hem = rows[0][0], rows[-1][0]
-        grid = []
-        for y, hw, rs, rf in self._thin(list(rows)):
-            points = []
-            for k in range(n):
-                xi = 1.0 - 2.0 * k / (n - 1)               # from her left to her right
-                x = hw * xi
-                py = y - point * (1.0 - abs(xi)) if y == y_hem else y
-                points.append((x, py, -rf * math.sqrt(max(0.0, 1.0 - (x / rs) ** 2))))
-            grid.append(((y_top - y) / (y_top - y_hem), points))
-        self.grid(grid, rect, skin, outward=(0.0, (y_top + y_hem) / 2.0, 6.0), back_rect=lining, upto=upto)
-
     def disc(self, centre, r_in: float, r_out: float, rect: str, skin, under: str | None = None, droop: float = 0.0,
              normal=(0.0, 1.0, 0.0), front=(0.0, 0.0, 1.0), squash: float = 1.0, wave=None, sides: int = 14,
              v=(0.0, 1.0), upto: int = 2) -> None:
-        """A flat ring (a hat brim, a halo, a ruff): from radius r_in to r_out around `centre`,
-        facing `normal`; the rim hangs `droop` inches below the inner edge. squash < 1 makes it
-        narrower side to side than front to back; wave(az) adds height at the rim. `under` paints
-        the underside (two-sided: no outline). v = 0 at the rim."""
+        """A flat ring (a hat brim, a halo, a ruff): from radius r_in to r_out around `centre`, facing `normal`."""
         if self.lod > upto:
             return
         ax, fr, sd = _ortho_frame(normal, front)
@@ -673,9 +614,9 @@ class Figure:
         rows = []
         for i in range(stacks + 1):
             phi = math.pi * i / stacks
-            points = [c + radius * np.array([squash[0] * math.sin(phi) * math.sin(2 * math.pi * k / n),
-                                             squash[1] * math.cos(phi),
-                                             squash[2] * math.sin(phi) * math.cos(2 * math.pi * k / n)]) for k in range(n)]
+            turns = [2 * math.pi * k / n for k in range(n)]
+            points = [c + radius * np.array([squash[0] * math.sin(phi) * math.sin(a), squash[1] * math.cos(phi),
+                                             squash[2] * math.sin(phi) * math.cos(a)]) for a in turns]
             rows.append((i / stacks, points))
         self.grid(rows, rect, skin, outward=c, closed=True, smooth_angle=80.0)
 
@@ -684,8 +625,8 @@ class Figure:
         """A faceted crystal: two pyramids base to base, `length` times as long as wide."""
         c, a = np.asarray(centre, np.float64), np.asarray(axis, np.float64)
         a = a / np.linalg.norm(a)
-        self.sweep([c - a * radius * length, c, c + a * radius * length], [(0.0, 0.0), (radius, radius), (0.0, 0.0)],
-                   rect, skin, sides=sides, up=_ortho_frame(a, (0.0, 0.0, 1.0))[1], upto=upto, smooth_angle=20.0)
+        self.sweep([c - a * radius * length, c, c + a * radius * length], [0.0, radius, 0.0], rect, skin, sides=sides,
+                   up=_ortho_frame(a, (0.0, 0.0, 1.0))[1], upto=upto, smooth_angle=20.0)
 
     def box(self, centre, half, rect: str, skin, axes=((1, 0, 0), (0, 1, 0), (0, 0, 1)), upto: int = 2) -> None:
         if self.lod > upto:
@@ -695,9 +636,7 @@ class Figure:
         self._mark(start)
 
 
-# ===========================================================================
-# Building a character
-# ===========================================================================
+# ---- Building a character ----
 
 @dataclass
 class Built:
@@ -720,7 +659,7 @@ def hit_mesh() -> Mesh:
     return _HIT_MESH[0]
 
 
-DEFAULT_FOCUS = {"wardens": "staff", "covenant": "wand"}     # what the preview puts in her hand
+DEFAULT_FOCUS = {"wardens": "staff", "covenant": "wand"}  # what the preview puts in her hand
 
 
 def focus(mod) -> str:
@@ -746,8 +685,7 @@ def _swatches(mod) -> dict:
 
 
 def _is_ink(part, canvas: P.Canvas) -> bool:
-    """Whether a part is skin or hair (inked) rather than outfit: by its rect, or by the
-    atlas's body mask under most of its vertices."""
+    """Whether a part is skin or hair (inked) rather than outfit."""
     uv = np.asarray(part.uv, np.float64)
     size = P.SIZE
     centre = uv.mean(axis=0) * size
@@ -761,10 +699,6 @@ def _is_ink(part, canvas: P.Canvas) -> bool:
 
 
 def _outline_shell(fig: Figure, body: Mesh, thickness: float, canvas: P.Canvas) -> Mesh:
-    """The body with an inverted hull around it: the parts that take an outline, pushed out
-    along their normals, facing inward. From outside only its rim shows: a line around every
-    silhouette, in the 'outline_ink' swatch round skin and hair and the 'outline' swatch round the
-    outfit (so the face and the hair get thin dark ink lines and the clothes the side's colour)."""
     hull = MeshBuilder(P.SIZE, fig.mb.rects, skinned=True)
     for i, p in enumerate(fig.mb.parts):
         if i in fig._plain:
@@ -783,14 +717,11 @@ def _outline_shell(fig: Figure, body: Mesh, thickness: float, canvas: P.Canvas) 
     length = np.linalg.norm(smooth, axis=1, keepdims=True)
     normal = np.where(length > 0.3, smooth / np.maximum(length, 1e-9), h.normals)
     tris = h.indices.reshape(-1, 3)[:, ::-1] + len(body.positions)
-    return Mesh(
-        positions=np.concatenate([body.positions, (h.positions + normal * thickness).astype(np.float32)]),
-        normals=np.concatenate([body.normals, (-normal).astype(np.float32)]),
-        uvs=np.concatenate([body.uvs, h.uvs]),
-        indices=np.concatenate([body.indices, tris.reshape(-1).astype(np.uint32)]),
-        joints=np.concatenate([body.joints, h.joints]),
-        weights=np.concatenate([body.weights, h.weights]),
-    )
+    return Mesh(positions=np.concatenate([body.positions, (h.positions + normal * thickness).astype(np.float32)]),
+                normals=np.concatenate([body.normals, (-normal).astype(np.float32)]),
+                uvs=np.concatenate([body.uvs, h.uvs]),
+                indices=np.concatenate([body.indices, tris.reshape(-1).astype(np.uint32)]),
+                joints=np.concatenate([body.joints, h.joints]), weights=np.concatenate([body.weights, h.weights]))
 
 
 # Added to the normals of the face before they are normalised again: up and a little forward.
@@ -799,7 +730,7 @@ FACE_LIGHT = (0.0, 0.8, 0.25)
 
 # Added to the normals of the hair: a softer lift, so the hair's painted highlight band stays lit.
 HAIR_LIGHT = (0.0, 0.45, 0.1)
-SKIRT_SOFTEN = 0.8                    # weight of the direction away from the body axis in a skirt's normals
+SKIRT_SOFTEN = 0.8  # weight of the direction away from the body axis in a skirt's normals
 
 
 def _in_rect(body: Mesh, rect) -> np.ndarray:
@@ -814,12 +745,7 @@ def _renormal(body: Mesh, sel: np.ndarray, add: np.ndarray) -> None:
 
 
 def _shading_aids(body: Mesh, rects: dict) -> None:
-    """Normals bent for cel shading. The face's turn toward the light: the cheeks and the jaw
-    lean toward the ground, so under light from above the face would shade darker and greyer
-    than the neck and the hands next to it; tilted up it takes the light they take, and the
-    painted face reads in its own colours. The hair gets a softer lift (its highlight band stays
-    lit). A skirt's normals lean away from the body axis, so its folds shade as one soft cone
-    instead of a facet per pleat."""
+    """Normals bent for cel shading. The hair gets a softer lift (its highlight band stays lit)."""
     _renormal(body, _in_rect(body, rects["face"]), np.array(FACE_LIGHT))
     _renormal(body, _in_rect(body, rects["hair"]), np.array(HAIR_LIGHT))
     skirt = _in_rect(body, rects["skirt"])
@@ -850,9 +776,7 @@ def built(mod) -> Built:
     return out
 
 
-# ===========================================================================
-# Checks
-# ===========================================================================
+# ---- Checks ----
 
 def _surface_team_share(body: Mesh, canvas: P.Canvas) -> float:
     tri = body.indices.reshape(-1, 3)
@@ -863,9 +787,7 @@ def _surface_team_share(body: Mesh, canvas: P.Canvas) -> float:
 
 
 def outfit_value(mod) -> float:
-    """The value rule's number: the area-weighted mean luminance (0..1) of her outfit at LOD 0,
-    as the albedo looks with her team's colour on the team panels. Skin, hair and eyes (what
-    paint_skin, paint_hair and paint_face paint, or canvas.set_body marks) are left out."""
+    """The value rule's number: the area-weighted mean luminance."""
     b = built(mod)
     body, cv = b.bodies[0], b.canvas
     tri = body.indices.reshape(-1, 3)
@@ -890,9 +812,9 @@ def outfit_value(mod) -> float:
 def _value_problem(mod) -> str | None:
     value = outfit_value(mod)
     if mod.TEAM == "wardens" and value < MIN_WARDEN_VALUE:
-        return f"her outfit's value is {value:.2f} (a Warden's is at least {MIN_WARDEN_VALUE:g}: white, gold, light blue)"
+        return f"outfit value {value:.2f} (a Warden's is at least {MIN_WARDEN_VALUE:g}: white, gold, light blue)"
     if mod.TEAM == "covenant" and value > MAX_COVENANT_VALUE:
-        return f"her outfit's value is {value:.2f} (a Covenant's is at most {MAX_COVENANT_VALUE:g}: black, navy, dark red)"
+        return f"outfit value {value:.2f} (a Covenant's is at most {MAX_COVENANT_VALUE:g}: black, navy, dark red)"
     return None
 
 
@@ -912,9 +834,6 @@ def check(mod) -> list[str]:
     """Problems of a character (an empty list: none)."""
     b = built(mod)
     problems = []
-    for attr in ("TITLE", "BLURB"):
-        if not getattr(mod, attr, ""):
-            problems.append(f"{attr} is missing")
     if len(f"models/{mod.NAME}") > 63:
         problems.append("NAME is too long for a material name")
     for lod, (body, limit) in enumerate(zip(b.bodies, MAX_TRIANGLES)):
@@ -946,7 +865,7 @@ def check(mod) -> list[str]:
     if len(b.meshes[0].positions) > 65535:
         problems.append("LOD 0 has more than 65535 vertices")
     value = _value_problem(mod)
-    if value and not getattr(mod, "SCHEME_PENDING", False):
+    if value:
         problems.append(value)
     return problems
 
@@ -961,42 +880,25 @@ def report(mod) -> list[str]:
              f"  joints: {len(b.rig.sk.names)} ({', '.join(extra) or 'no extra joints'})",
              f"  team colour on {_surface_team_share(b.bodies[0], b.canvas):.0%} of the surface; "
              f"outfit value {outfit_value(mod):.2f}; top at {float(b.bodies[0].positions[:, 1].max()):.1f} in"]
-    pending = _value_problem(mod) if getattr(mod, "SCHEME_PENDING", False) else None
-    return (lines + [f"  CHECK FAILED: {p}" for p in check(mod)] +
-            ([f"  PENDING (SCHEME_PENDING; not yet a failure): {pending}"] if pending else []))
+    return lines + [f"  CHECK FAILED: {p}" for p in check(mod)]
 
 
-# ===========================================================================
-# Export
-# ===========================================================================
+# ---- Export ----
 
 def paint_atlas(mod) -> list[str]:
     return built(mod).canvas.save(mod.NAME)
 
 
 def write(mod, strict: bool = True) -> list[str]:
-    """Writes models/characters/<NAME>.glb and .gqc. strict=False writes a character that
-    fails its checks too (preview.py: the problems are printed, the picture still helps)."""
+    """Writes models/characters/<NAME>.glb and .gqc. strict=False writes a character that fails its checks too
+    (preview.py: the problems are printed, the picture still helps)."""
     b = built(mod)
     problems = check(mod)
     if strict and problems:
         raise ValueError(f"{mod.NAME}: " + "; ".join(problems))
-    base = b.rig.base
-    path = C.out_path("models", "characters", f"{mod.NAME}.glb")
     # An influence slot without weight names joint 0, whatever joint the module's skin function gave it.
-    meshes = [(f"Body_LOD{i}", Mesh(m.positions * M.INCH_TO_M, m.normals, m.uvs, m.indices,
-                                    np.where(m.weights > 0, m.joints, 0).astype(m.joints.dtype), m.weights))
+    meshes = [(f"Body_LOD{i}",
+               dataclasses.replace(m, joints=np.where(m.weights > 0, m.joints, 0).astype(m.joints.dtype)))
               for i, m in enumerate(b.meshes)]
-    material = f"models/{mod.NAME}"
-    M._export_skeletal(path, b.rig.sk, meshes, material, f"../../textures/{material}.png", b.clips)
-    hit = [(bone, group, *M._hitbox_from_mesh(hit_mesh(), base, bone, extra)) for bone, group, extra in M.BLOCKOUT_HITBOXES]
-    notes = [f"{mod.TITLE} ({'Ashen Covenant' if mod.TEAM == 'covenant' else 'Lantern Wardens'}): {mod.BLURB}",
-             f"Generated from tools/content_gen/assets/characters/{mod.__name__.rsplit('.', 1)[-1]}.py.",
-             f"Material \"{material}\" -> textures/{material}.png (+ {mod.NAME}_mp.png).",
-             "The blockout's joints, clips, attachments, events and hit boxes (the server traces one hit box",
-             "table), plus her own swinging joints; LOD 0 carries the outline shell."]
-    M._write_gqc(path.with_suffix(".gqc"), mod.NAME, f"models/characters/{mod.NAME}.glb",
-                 [(0, "Body_LOD0"), (1, "Body_LOD1", LOD_SWITCH[0]), (2, "Body_LOD2", LOD_SWITCH[1])],
-                 [(a[0], a[2], a[1]) for a in CL.ANIMS], hit,
-                 [(n, bone, M._to_engine(o)) for n, bone, o in M.BLOCKOUT_ATTACHMENTS], CL.EVENTS, notes)
-    return [f"models/characters/{mod.NAME}.glb", f"models/characters/{mod.NAME}.gqc"]
+    return M.write_skeletal(f"characters/{mod.NAME}", b.rig.sk, meshes, f"models/{mod.NAME}", b.clips, LOD_SWITCH,
+                            M.character_hitboxes(hit_mesh(), b.rig.base), M.character_attachments(), CL.EVENTS)

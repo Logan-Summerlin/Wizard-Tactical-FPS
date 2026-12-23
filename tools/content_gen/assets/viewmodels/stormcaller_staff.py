@@ -1,36 +1,15 @@
-"""Stormcaller Staff viewmodel: the Ashen Covenant's rifle, a hitscan lightning bolt every 0.5 s.
-
-The object: a long, knotted staff of fire-blackened wood strapped with iron bands, a leather
-grip under the right hand, copper wire lashed around the neck and an iron collar from which
-three jagged horn-like prongs rise and hook inward. A blue-white crystal shard hangs in the gap
-between the prongs on a joint of its own (`crystal`); below the collar a rotor of three iron
-vanes tipped with charged stones spins on the shaft (`rotor`).
-
-How it moves: idle holds it like a rifle at the low ready, the crystal trembling and the rotor
-turning slowly. A cast is rifle recoil: the head snaps level toward the crosshair and kicks
-straight back and up within two frames, the crystal jolts in its gap and the rotor whips a
-third of a turn, one fast damped shake, then a clean return well before the next cast.
-Recharge tips the staff across the body with the crystal sunk and dead, the left hand cranks
-the rotor twice and rips down the copper coil, the crystal stutters back to life and the
-staff is shouldered again. Inspect raises the head to look at the prongs, rolls it, and the
-left hand flicks the rotor into a long spin.
-"""
-
-from __future__ import annotations
+"""Stormcaller Staff, the Ashen Covenant's rifle: fire-blackened wood strapped with iron, copper wire round the neck
+and three horn-like prongs that hook inward."""
 
 import math
 
 import numpy as np
 
-from .. import common as C
-from .. import models as M
-from .. import modeltex as T
-from .. import quat as Q
+from .. import common as C, models as M, modeltex as T, quat as Q
 from ..mesh import Ring
 from . import kit as K
 
 NAME = "v_stormcaller_staff"
-SHOWS = "a fire-blackened iron-strapped staff with a blue-white crystal held between three horned prongs"
 CAST_INTERVAL = 0.5          # seconds between casts (content/defs/items.gdf)
 RECHARGE_SECONDS = 2.5       # length the recharge clip is authored at
 LEFT_HAND = True
@@ -63,15 +42,8 @@ VANE_REACH = 1.75            # the stones' distance from the axis
 SUNK = 2.6                   # how far a spent crystal sinks into the collar
 
 _G = np.array(M.VSTAFF_JOINTS[-1][2], np.float64)
-JOINTS = [
-    ("rotor", "staff", tuple(_G + M.STAFF_DIR * ROTOR)),
-    ("crystal", "staff", tuple(_G + M.STAFF_DIR * CRYSTAL)),
-]
+JOINTS = [("rotor", "staff", tuple(_G + M.STAFF_DIR * ROTOR)), ("crystal", "staff", tuple(_G + M.STAFF_DIR * CRYSTAL))]
 
-
-# ===========================================================================
-# Object
-# ===========================================================================
 
 def _taper(mb, pts, radii, front, rect, joint, sides=4):
     """A thin tapering tube through `pts`, one short tube per segment (the loose wire, the barbs)."""
@@ -98,28 +70,27 @@ def _shaft(mb, rig, joint):
         rings.append(Ring(tuple(rig.G + rig.d * a), r + knot, (r + knot) * rng.uniform(0.92, 1.04),
                           1.0 - i / (len(stations) - 1), joint))
     mb.tube(rings, 9, rig.d, rig.up, "wood", smooth_angle=70)
-    M._along(mb, rig.G, rig.d, rig.up, [(GRIP[0], 0.6, 0.6), (GRIP[0] + 0.2, 0.67, 0.67), (GRIP[1] - 0.2, 0.67, 0.67),
-                                        (GRIP[1], 0.6, 0.6)], 10, "wrap", joint)
+    M._along(mb, rig.G, rig.d, rig.up, [(GRIP[0], 0.6), (GRIP[0] + 0.2, 0.67), (GRIP[1] - 0.2, 0.67), (GRIP[1], 0.6)],
+             10, "wrap", joint)
 
 
 def _irons(mb, rig, joint):
     """Iron bands on the shaft, the rotor's bearing and the collar the prongs grow from."""
     for a in BANDS:
         r = 0.78 if a < 0 else 0.66
-        M._along(mb, rig.G, rig.d, rig.up, [(a - 0.24, r - 0.06, r - 0.06), (a, r + 0.1, r + 0.1),
-                                            (a + 0.24, r - 0.06, r - 0.06)], 9, "metal", joint, smooth_angle=30)
-    M._along(mb, rig.G, rig.d, rig.up, [(ROTOR - 0.35, 0.64, 0.64), (ROTOR, 0.76, 0.76), (ROTOR + 0.35, 0.64, 0.64)],
-             9, "metal", joint, smooth_angle=30)
-    M._along(mb, rig.G, rig.d, rig.up, [(COLLAR[0], 0.6, 0.6), (7.3, 0.82, 0.82), (7.85, 0.98, 0.98),
-                                        (COLLAR[1], 0.84, 0.84)], 9, "metal", joint, cap_end="cap_metal",
-             smooth_angle=40)
+        M._along(mb, rig.G, rig.d, rig.up, [(a - 0.24, r - 0.06), (a, r + 0.1), (a + 0.24, r - 0.06)], 9, "metal",
+                 joint, smooth_angle=30)
+    M._along(mb, rig.G, rig.d, rig.up, [(ROTOR - 0.35, 0.64), (ROTOR, 0.76), (ROTOR + 0.35, 0.64)], 9, "metal", joint,
+             smooth_angle=30)
+    M._along(mb, rig.G, rig.d, rig.up, [(COLLAR[0], 0.6), (7.3, 0.82), (7.85, 0.98), (COLLAR[1], 0.84)], 9, "metal",
+             joint, cap_end="cap_metal", smooth_angle=40)
 
 
 def _coil(mb, rig, joint):
     """Copper wire lashed around the neck (a painted coil) with a loose end sticking out."""
     a0, a1 = COIL
-    M._along(mb, rig.G, rig.d, rig.up, [(a0, 0.6, 0.6), (a0 + 0.12, 0.7, 0.7), (a1 - 0.12, 0.7, 0.7), (a1, 0.6, 0.6)],
-             10, "copper", joint, smooth_angle=50)
+    M._along(mb, rig.G, rig.d, rig.up, [(a0, 0.6), (a0 + 0.12, 0.7), (a1 - 0.12, 0.7), (a1, 0.6)], 10, "copper",
+             joint, smooth_angle=50)
     out = _radial(rig, 150.0)
     end = rig.G + rig.d * a1 + out * 0.68
     _taper(mb, [end, end + out * 0.5 + rig.d * 0.3, end + out * 0.9 - rig.d * 0.2], (0.07, 0.06, 0.05), rig.d,
@@ -127,8 +98,7 @@ def _coil(mb, rig, joint):
 
 
 def _prongs(mb, rig, joint):
-    """Three jagged horns from the collar, flaring out and hooking in over the crystal, each
-    with a backward barb."""
+    """Three jagged horns from the collar, flaring out and hooking in over the crystal, each with a backward barb."""
     path = ((7.7, 0.72, 0.0), (8.9, 1.38, 6.0), (10.3, 1.68, 14.0), (11.8, 1.5, 24.0), (13.0, 1.0, 34.0),
             (13.9, 0.5, 40.0))
     radii = (0.34, 0.29, 0.23, 0.16, 0.09, 0.02)
@@ -155,7 +125,6 @@ def _crystal(mb, rig):
 
 
 def _stone(mb, c, size, axes, joint):
-    """A small octahedral charged stone."""
     a0, a1, a2 = axes
     verts = [c + a0 * size * 1.3, c - a0 * size * 1.3, c + a1 * size, c - a1 * size, c + a2 * size, c - a2 * size]
     uvs = [mb._uv("crystal", 0.5, 0.0), mb._uv("crystal", 0.5, 1.0), mb._uv("crystal", 0.0, 0.5),
@@ -165,8 +134,7 @@ def _stone(mb, c, size, axes, joint):
 
 
 def _rotor(mb, rig):
-    """Three pitched iron vanes around the bearing, each tipped with a charged stone. Exactly
-    three-fold symmetric, so a turn of 120 degrees looks like none."""
+    """Three pitched iron vanes around the bearing, each tipped with a charged stone."""
     joint = rig.j("rotor")
     c = rig.pos("rotor")
     for k in range(3):
@@ -202,10 +170,6 @@ def paint(atlas, rng):
     atlas.put("copper", base, spec=0.55)
 
 
-# ===========================================================================
-# Clips
-# ===========================================================================
-
 # The low ready: the head down and right of the crosshair.
 READY = K.pose({"hand_r": Q.chain(Q.ry(-3.0), Q.rx(4.0))}, {"root": (-0.3, -0.4, 0.0)})
 
@@ -235,52 +199,25 @@ def _home(rig):
 
 
 def _at(rig, rot=None, move=None):
-    """The idle pose with offsets layered on it."""
     return K.add(_home(rig), K.pose(rot, move))
 
 
-def _world(rig, body):
-    """World rotation and position of every joint for a pose."""
-    rot, move = body
-    local = rig.sk.local
-    trans = {name: local[rig.j(name)] + np.asarray(off, np.float64) for name, off in move.items()}
-    return rig.sk.fk(rot, trans)
-
-
 def _left_on_staff(rig, body, along, around, reach, forearm):
-    """arm_l and hand_l placed so the left palm presses on the staff `along` inches from the
-    grip, on the side `around` degrees about the shaft and `reach` inches from its axis,
-    the forearm along view-space `forearm` and the palm turned toward the axis."""
-    wr, wp = _world(rig, body)
-    qs, ps = wr[rig.j("staff")], wp[rig.j("staff")]
+    """arm_l placed so the left palm presses on the staff `along` inches from the grip, on the side `around` degrees
+    about the shaft and `reach` inches from its axis, the forearm along view-space `forearm`."""
+    qs, ps = rig.frame(body)
     radial = Q.rotate(qs, _radial(rig, around))
-    fingers = np.asarray(forearm, np.float64) / np.linalg.norm(forearm)
-    facing = -radial + fingers * float(np.dot(radial, fingers))
-    elbow, wrist = rig.pos("arm_l"), rig.pos("hand_l")
-    af = (wrist - elbow) / np.linalg.norm(wrist - elbow)
-    palm = M._perp_basis(af, np.array([-1.0, -0.2, 0.0]))[0]
-    q1 = Q.between(af, fingers)
-    n1 = Q.rotate(q1, palm)
-    roll = math.degrees(math.atan2(float(np.dot(np.cross(n1, facing), fingers)), float(np.dot(n1, facing))))
-    arm = Q.chain(Q.axis_angle(fingers, roll), q1)
-    contact_bind = wrist + af * 3.6 + palm * 0.7
-    target = ps + Q.rotate(qs, rig.d * along) + radial * reach
-    elbow_world = target - Q.rotate(arm, contact_bind - elbow)
-    inv_root = Q.conj(wr[rig.j("root")])
-    local_rot = Q.mul(inv_root, arm)
-    local_pos = Q.rotate(inv_root, elbow_world - wp[rig.j("root")])
-    return K.pose({"arm_l": local_rot, "hand_l": Q.IDENTITY}, {"arm_l": local_pos - elbow})
+    elbow, wrist, af, palm, _ = K.LEFT_HAND_FRAME
+    arm = Q.turn(af, palm, forearm, -radial)
+    elbow_world = ps + Q.rotate(qs, rig.d * along) + radial * reach - Q.rotate(arm,
+                                                                               wrist + af * 3.6 + palm * 0.7 - elbow)
+    root, at = rig.frame(body, "root")
+    inv_root = Q.conj(root)
+    return K.pose({"arm_l": Q.mul(inv_root, arm), "hand_l": Q.IDENTITY},
+                  {"arm_l": Q.rotate(inv_root, elbow_world - at) - elbow})
 
 
 FOREARM = (-0.3, 0.62, 0.72)   # the left forearm reaches up and away from below the screen
-STOWED = K.pose({"arm_l": Q.IDENTITY, "hand_l": Q.IDENTITY}, {"arm_l": K.LEFT_STOWED})
-
-
-def _with_left(body, left, weight):
-    """The body pose with the left arm blended from stowed (0) to `left` (1)."""
-    rot, move = body
-    lrot, lmove = K.blend(STOWED, left, weight)
-    return {**rot, **lrot}, {**move, **lmove}
 
 
 def _ramp(t, keys, ease=K.smooth):
@@ -292,8 +229,6 @@ def _ramp(t, keys, ease=K.smooth):
             return v0 + (v1 - v0) * ease((t - t0) / (t1 - t0))
     return keys[-1][1]
 
-
-# ----------------------------------------------------------------- draw
 
 def draw(rig, t, dur):
     s = t / dur
@@ -308,11 +243,8 @@ def draw(rig, t, dur):
     return rot, move
 
 
-# ----------------------------------------------------------------- cast
-
 def cast(rig, t, dur):
-    """Rifle recoil: levelled at the crosshair on frame 1 (the bolt leaves), kicked back and
-    climbing on frame 2, one damped shake, then a clean return well before the next cast."""
+    """Rifle recoil: levelled at the crosshair on frame 1."""
     aim = _at(rig, {"root": Q.rx(-1.5), "arm_r": Q.ry(3.0), "hand_r": Q.chain(Q.ry(-4.0), Q.rx(10.0))},
               {"root": (1.0, 1.4, -0.9)})
     kick = _at(rig, {"root": Q.chain(Q.rx(-3.0), Q.rz(1.5)), "arm_r": Q.chain(Q.rx(-3.0), Q.ry(2.0)),
@@ -327,8 +259,6 @@ def cast(rig, t, dur):
     return rot, move
 
 
-# ------------------------------------------------------------- recharge
-
 def _recharge_body(rig, s):
     """The staff tipped across the body, jerked by each crank and by the coil pull."""
     tipped = _at(rig, {"root": Q.chain(Q.rx(-4.0), Q.rz(-6.0)), "arm_r": Q.ry(14.0),
@@ -336,20 +266,19 @@ def _recharge_body(rig, s):
     crank = K.add(tipped, K.pose({"root": Q.rz(-2.0)}, {"root": (0.15, -0.15, 0.0)}))
     pulled = K.add(tipped, K.pose({"root": Q.rx(2.5)}, {"root": (0.1, -0.5, -0.2)}))
     over = _at(rig, {"root": Q.rx(-1.4), "hand_r": Q.rx(-1.5)}, {"root": (0.0, 0.25, -0.3)})
-    return K.keyframed([(0.0, _home(rig)), (0.32, tipped), (0.6, crank), (0.75, tipped), (1.02, crank),
-                        (1.17, tipped), (1.5, pulled, K.ease_in), (1.68, tipped), (1.9, tipped),
-                        (2.2, over), (2.5, _home(rig))], s)
+    return K.keyframed([(0.0, _home(rig)), (0.32, tipped), (0.6, crank), (0.75, tipped), (1.02, crank), (1.17, tipped),
+                        (1.5, pulled, K.ease_in), (1.68, tipped), (1.9, tipped), (2.2, over), (2.5, _home(rig))], s)
 
 
 def _recharge_left(rig, body, s):
-    """Push a vane down the near side twice (the rotor coasts on to the next vane between the
-    strokes), then grab the copper coil and rip the hand down it, and let go."""
+    """Push a vane down the near side twice (the rotor coasts on to the next vane between the strokes), then grab
+    the copper coil and rip the hand down it, and let go."""
     around = _ramp(s, [(0.36, 270.0), (0.62, 190.0), (0.8, 270.0), (1.06, 190.0), (1.3, 240.0)])
     lift = 0.5 * (math.sin(math.pi * K.linear((s - 0.62) / 0.18)) + math.sin(math.pi * K.linear((s - 1.06) / 0.14)))
     along = _ramp(s, [(1.1, ROTOR), (1.24, COIL[1] - 0.2), (1.32, COIL[1] - 0.2), (1.48, COIL[0] + 0.1)], K.ease_in)
     reach = _ramp(s, [(1.16, VANE_REACH - 0.2), (1.3, 0.8)]) + lift
     weight = _ramp(s, [(0.14, 0.0), (0.36, 1.0), (1.52, 1.0), (1.8, 0.0)])
-    return _with_left(body, _left_on_staff(rig, body, along, around, reach, FOREARM), weight)
+    return K.raise_left(body, _left_on_staff(rig, body, along, around, reach, FOREARM), weight)
 
 
 def _recharge_rotor(s):
@@ -377,32 +306,23 @@ def recharge(rig, t, dur):
     return rot, move
 
 
-# -------------------------------------------------------------- inspect
-
 def inspect(rig, t, dur):
     """Raise the head to look at the prongs, roll it, flick the rotor, watch it spin, back."""
     show = _at(rig, {"root": Q.chain(Q.ry(4.0), Q.rz(-10.0)), "hand_r": Q.chain(Q.ry(22.0), Q.rx(-12.0))},
                {"root": (2.4, 0.4, 0.8)})
     tilt = K.add(show, K.pose({"root": Q.rz(-4.0), "hand_r": Q.rx(-4.0)}, {"root": (0.3, 0.3, -0.3)}))
-    body = K.keyframed([(0.0, _home(rig)), (0.65, show), (1.6, show), (2.0, tilt), (3.3, tilt),
-                        (dur, _home(rig))], t)
+    body = K.keyframed([(0.0, _home(rig)), (0.65, show), (1.6, show), (2.0, tilt), (3.3, tilt), (dur, _home(rig))], t)
     roll = _ramp(t, [(0.2, 0.0), (0.7, -50.0), (1.6, 55.0), (2.0, 20.0), (3.3, 20.0), (dur, 0.0)])
     body = K.add(body, K.pose({"staff": _spin(rig, roll)}))
     sweep = _ramp(t, [(1.62, 215.0), (1.76, 140.0)], K.ease_in)
     left = _left_on_staff(rig, body, ROTOR, sweep, VANE_REACH + 0.15, (-0.15, 0.8, 0.58))
-    rot, move = _with_left(body, left, _ramp(t, [(1.3, 0.0), (1.6, 1.0), (1.78, 1.0), (2.15, 0.0)]))
+    rot, move = K.raise_left(body, left, _ramp(t, [(1.3, 0.0), (1.6, 1.0), (1.78, 1.0), (2.15, 0.0)]))
     rot["rotor"] = _spin(rig, _ramp(t, [(1.7, 0.0), (3.7, -840.0)], K.ease_out))
     crackle = 0.03 + 0.12 * _ramp(t, [(1.75, 0.0), (1.85, 1.0), (2.6, 0.0)])
     move["crystal"] = _tremble(t, dur, crackle)
     return rot, move
 
 
-ANIMS = [
-    # name, seconds, loops, clip
-    ("idle", IDLE_SECONDS, True, idle),
-    ("draw", K.DEPLOY_SECONDS, False, draw),
-    ("cast", CAST_SECONDS, False, cast),
-    ("recharge", RECHARGE_SECONDS, False, recharge),
-    ("inspect", INSPECT_SECONDS, False, inspect),
-]
+ANIMS = K.clips(idle=(IDLE_SECONDS, idle), draw=draw, cast=(CAST_SECONDS, cast),
+                recharge=(RECHARGE_SECONDS, recharge), inspect=(INSPECT_SECONDS, inspect))
 EVENTS = [("cast", 1, "cast_release")]

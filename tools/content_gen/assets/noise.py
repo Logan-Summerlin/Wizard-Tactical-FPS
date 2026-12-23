@@ -1,10 +1,5 @@
-"""Tileable noise fields for texture synthesis.
-
-All 2D fields here are periodic over the image size, so textures built from
-them tile seamlessly in both directions. ``Noise3`` is a hashed lattice noise
-for direction-space evaluation (sky) and time-looped sprites."""
-
-from __future__ import annotations
+"""Noise fields for texture synthesis. The 2D fields are periodic over the image size, so what is built from them
+tiles; Noise3 is a hashed lattice noise for direction space (sky) and time-looped sprites."""
 
 import numpy as np
 
@@ -17,10 +12,7 @@ def _freq_grid(h: int, w: int):
 
 def spectral(rng: np.random.Generator, h: int, w: int, beta: float = 2.0,
              fmin: float = 0.0, fmax: float = 0.5, aniso: tuple[float, float] = (1.0, 1.0)) -> np.ndarray:
-    """1/f^beta noise via FFT filtering of white noise. Periodic by
-    construction. aniso=(sy, sx) stretches features: sx > 1 makes features
-    longer along x (frequencies along x are scaled up before the falloff).
-    Returns zero-mean, unit-std float32."""
+    """1/f^beta noise via FFT filtering of white noise. Returns zero-mean, unit-std float32."""
     white = rng.standard_normal((h, w))
     fy, fx = _freq_grid(h, w)
     f = np.sqrt((fy * aniso[0]) ** 2 + (fx * aniso[1]) ** 2)
@@ -57,8 +49,7 @@ def value_noise(rng: np.random.Generator, h: int, w: int, cells_y: int, cells_x:
 
 def fbm(rng: np.random.Generator, h: int, w: int, base_cells: int = 4, octaves: int = 5,
         gain: float = 0.5, aspect: float = 1.0) -> np.ndarray:
-    """Periodic fractal value noise normalised to [0, 1]. aspect > 1 gives
-    more cells along x than y (features stretched vertically)."""
+    """Periodic fractal value noise normalised to [0, 1]. aspect > 1 gives more cells along x than y."""
     total = np.zeros((h, w), np.float32)
     amp, norm = 1.0, 0.0
     for o in range(octaves):
@@ -128,10 +119,8 @@ def warp_nearest(field: np.ndarray, dx: np.ndarray, dy: np.ndarray) -> np.ndarra
     return field[sy, sx]
 
 
-def worley(rng: np.random.Generator, h: int, w: int, grid_y: int, grid_x: int,
-           jitter: float = 0.8):
-    """Periodic cellular noise on a jittered grid. Returns (F1, F2, cell_id)
-    with distances in pixels and cell_id in [0, grid_y*grid_x)."""
+def worley(rng: np.random.Generator, h: int, w: int, grid_y: int, grid_x: int, jitter: float = 0.8):
+    """Periodic cellular noise on a jittered grid."""
     cy = h / grid_y
     cx = w / grid_x
     gy, gx = np.mgrid[0:grid_y, 0:grid_x]
@@ -157,28 +146,8 @@ def worley(rng: np.random.Generator, h: int, w: int, grid_y: int, grid_x: int,
     return f1, f2, idx
 
 
-def edge_distance_from_ids(ids: np.ndarray, max_dist: int = 8) -> np.ndarray:
-    """Approximate distance (in pixels, wrap-around) from each texel to the
-    nearest texel with a different id. Chessboard metric, capped at max_dist."""
-    dist = np.full(ids.shape, float(max_dist), np.float32)
-    boundary = np.zeros(ids.shape, bool)
-    for sy, sx in ((0, 1), (1, 0), (0, -1), (-1, 0)):
-        boundary |= ids != np.roll(ids, (sy, sx), axis=(0, 1))
-    dist[boundary] = 0.0
-    frontier = boundary
-    for d in range(1, max_dist):
-        grown = frontier.copy()
-        for sy, sx in ((0, 1), (1, 0), (0, -1), (-1, 0), (1, 1), (-1, -1), (1, -1), (-1, 1)):
-            grown |= np.roll(frontier, (sy, sx), axis=(0, 1))
-        newly = grown & (dist > d)
-        dist[newly] = float(d)
-        frontier = grown
-    return dist
-
-
 class Noise3:
-    """Hashed 3D value noise with optional periodicity along z (for seamless
-    time loops). Evaluate on arbitrary float coordinate arrays."""
+    """Hashed 3D value noise with optional periodicity along z (for seamless time loops)."""
 
     def __init__(self, rng: np.random.Generator, z_period: int | None = None):
         self.perm = rng.permutation(256).astype(np.int64)

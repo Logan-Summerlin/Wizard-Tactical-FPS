@@ -1,16 +1,4 @@
-"""Tiny GDF reader used by the validator (not the engine's parser).
-
-Grammar handled (PROJECT_PLAN 10.2 style):
-    <type> <name|"name"> { <entries> }
-    entry       := key value* NEWLINE  |  key value* { ... }  |  key [ ... ]
-                   (a block after values is named by its first value)
-    single-line braces: inside { } on one line, the first token after a key
-    is a value and every further unquoted token starting with a letter or
-    underscore starts a new key.
-Comments: // to end of line. Repeated keys are kept in order.
-"""
-
-from __future__ import annotations
+"""Tiny GDF reader used by the validator and the voice script (not the engine's parser)."""
 
 import re
 from dataclasses import dataclass, field

@@ -1,117 +1,10 @@
-"""ashford_keep: Ashford Keep, a castle stormed at golden hour (``sky_gold``), half of it outdoors.
-
-The first map every player sees, so it is the plainest of the five: two teams on one axis, a bailey
-between them and a site on either hand. The Covenant has broken the outer gate in the west and starts in
-the barbican; the Wardens start in the keep in the east. Nexus A is the chapel court in the south (open,
-warm), Nexus B the great hall in the north (roofed, cool).
-
-Plan (+x east, +y north; a column is 46 u, a row 96 u; ``=`` is a doorway, ``"`` a covered way, ``#`` the
-curtain wall)::
-
-         +------------------------------+------------------+
-         | cellar    UNDERCROFT     stair    throne dais   |
-         |            (z -128)        ===                  |
-         |                              |     NEXUS B      |
-         +--===-----------===-----------+    GREAT HALL    |
-             "             "            |                  |  +---------------+
-         +--===-------+    "            |                  ====               |
-         |            | +-===-+         |                  |  |               |
-         |            ===     |      +--+===+---------+----++ |    ARMOURY    |
-         |  KITCHEN   | |     |      |buttery         |     ===               |
-         |            | larder|      |      |         |     | |               |
-         |            | |     |  +---+===---+-------+ |store| |               |
-         +===---------+ |     ====        #         ===     | +----------===--+
-    +-----===-+         +-----+  |        #         | +-----+         +--===---+
-    |         |                  |        =   cask  |                 |        |
-    |BARBICAN |                  | well   #         |                 |        |
-    |Covenant |                  |        #         |                 |  KEEP  |
-    |  spawn  |                  | BAILEY #    oak  | (donjon)        | Warden |
-    |         |                  |        =         |                 | spawn  |
-    |         |         +-----+  |        #         | +-----+         |        |
-    +===------+         |guard|  | wagon  #         | |     |         +===-----+
-    +===--------------+ |room ====        #         ===lodge| +--------===----+
-    |                 ===-----+--===--------===-----+-+-----===               |
-    |                 | +-----+   "          "        +-----+ |               |
-    |   OUTER WARD    == stair    " RAMPART  "         stair ==    GARDEN     |
-    |                 | +---------"----------"-----balcony--+ |               |
-    |     market      |           "    +----===-----------+   |               |
-    |                 |           "    |                  =====               |
-    ++-===-+--+-------+----------===-+ |                  |   +--===----------+
-     |     |  |                      | |                  +------===-+
-     |gate-====      TILT YARD       | |     NEXUS A      |          |
-     |house|  |       (lists)        | |                  =  chapel  |
-     +-----+  |                      ===   CHAPEL COURT   |          |
-              |                      | |                  +----------+
-              +----------------------+ +------------------+
-
-Callouts: **barbican** (Covenant spawn), **ward**, **market**, **gatehouse**, **tilt yard**, **stand**,
-**A gate**, **court** (Nexus A), **founder** (the knight on his plinth), **tomb house**, **chapel**,
-**guardroom**, **bailey** (mid), **well**, **wagon**, **oak**, **breach**, **postern** (bailey to tilt yard),
-**cloister** (bailey to court), **rampart**, **tower**, **balcony**, **kitchen**, **larder**, **hatch**,
-**cellar**, **undercroft**, **crypt stair**, **hall** (Nexus B), **dais**, **buttery**, **armoury**,
-**store**, **lodge**, **garden**, **keep** (Warden spawn).
-
-Lanes. A main: ward, gatehouse, tilt yard, A gate. B main: kitchen, cellar or larder hatch, undercroft,
-crypt stair. Mid: guardroom or larder, then the bailey, cut in two by the broken curtain wall with an arch
-at either end; from mid the cloister leads to A and the buttery to B, each within 4 s of the direct way.
-Over mid the rampart joins the ward to the garden, with a balcony over Nexus A. The Wardens reach A through
-the garden (the arch by the balcony, or the chapel) and B through the armoury; the shortest rotation runs
-through the bailey.
-
-Sites. **A**: the founder's plinth and the tomb house are standing cover, two tomb chests are crouch cover;
-entrances from the A gate, the cloister, the garden arch and the chapel, and the drop from the balcony.
-**B**: four pillars, long tables, the dais; entrances from the crypt stair, the buttery and the armoury.
-
-Skill routes (all on ``kit_skill``):
-
-1. **The breach** (signature): the curtain wall's north end is a 112 stump with a 56 ledge on either side,
-   two crouch-jumps from one half of the bailey to the other, away from both arches.
-2. **Tomb house jump**: from the balcony (176) a 220 strafe jump onto the tomb house over Nexus A; missing
-   it is a drop into the site.
-3. **Rampart drop**: a gap in the parapet (x -208..-112), 176 down into the west bailey.
-4. **The royal stand**: a 56 ledge that looks over the tilt barrier.
-
-Set pieces: the stormed outer gate with its battering ram; the ward's half-timbered street and market; the
-gatehouse and its raised portcullis; the tilt yard with tents, stand and trebuchet; the chapel front (rose
-window, gable, bell tower) and the starred vault inside; the well-house; the fountain garden; the great hall
-with its throne and its hearth of cold crystal; the vaulted undercroft. Over the walls: the donjon, towers,
-roofs and cypresses.
-
-The sky: one air box lies over all the roofs (``SKY_BOX``), so every yard sees the same skyline; the yards
-end at ``ROOF_Z`` in the built map. A player clip stands on every wall top.
-
-Light: a warm sun out of the north-west (azimuth 140, as painted on the sky), falling at 44 degrees so that it
-reaches the yards' floors. A is all sun and gold; B is lit by moon-coloured fills, arcane lanterns and crystal
-braziers. Rooms between them carry lanterns, torches and hearths; every doorway has a fill light, so the
-next room can be read before a player enters it.
-
-As built (``tools/ci/map_report.py``, full compile; bot balance: docs/design/maps-prealpha.md, section 7):
-
-==============================  ==============================================
-Envelope (navmesh)              3,384 x 3,272 u
-Covenant -> A / B               13.0 s / 12.4 s
-Wardens -> A / B                7.9 s / 7.5 s
-Rotation A <-> B                11.9 s
-Mid lead (bunny-hop)            0.3 s (0.3 s)
-First contact                   7.1 s; 4 areas (mid, rampart, A gate, crypt stair)
-Detour through mid to A / B     2.8 s / 2.3 s
-Longest sightline               2,250 u (gatehouse to court), the only one over 2,200
-Spawn sight                     0 / 0
-Light                           mean luxel 110.8, no floor under 22%
-Map data (budget 26 MB)         13.9 MB
-Lightmap pages, entities        2 of 8, 311 of 512
-Textures                        84
-==============================  ==============================================
-"""
-
-from __future__ import annotations
+"""Ashford Keep, a castle stormed at golden hour (`sky_gold`), half outdoors: two teams on one axis, a bailey between
+them and a site on either hand. The plainest of the five maps, since every player sees it first."""
 
 import dataclasses
 import math
 
-from .. import dressing as D
-from .. import lighting as L
-from .. import prefabs as P
+from .. import dressing as D, lighting as L, prefabs as P
 from ..brushes import box, prism
 from ..mapfile import MapFile, point_entity
 from ..negspace import NegativeSpace, Walls
@@ -120,7 +13,7 @@ NAME = "ashford_keep"
 TITLE = "Ashford Keep"
 SKY = "sky_gold"
 
-#: The yards' wall tops and the roofs' level: one open sky lies over the whole castle above it.
+# The yards' wall tops and the roofs' level: one open sky lies over the whole castle above it.
 ROOF_Z = 288
 SKY_Z = 896
 WALK_Z = 176        # the rampart walk
@@ -129,18 +22,18 @@ ENV_MINS = (-1904, -1856, -192)
 ENV_MAXS = (1808, 1728, SKY_Z + 16)
 SKY_BOX = ((-1888, -1840, ROOF_Z), (1792, 1712, SKY_Z))
 
-#: Golden hour with the painted sky's sun (SKY_LIGHTS["sky_gold"]: azimuth 140). The disc hangs at 20
-#: degrees; the light falls steeper, or every yard floor would lie in the shadow of its own wall.
+# Golden hour with the painted sky's sun (sky_gold: azimuth 140). The disc hangs at 20 degrees; the
+# light falls steeper, or every yard floor would lie in the shadow of its own wall.
 SUN = {**L.GOLDEN_HOUR.sun, "angle": 320, "pitch": -44, "_light": 208, "_ambient": 600, "_color": (255, 208, 148)}
-#: The yards' recipe: a bright sky dome and light floor keep shaded floors inside P33's 4:1.
+# The yards' recipe: a bright sky dome and light floor keep the shaded floors readable.
 OUT = dataclasses.replace(L.GOLDEN_HOUR, minlight=104, sun=SUN, fixtures={
     "torch": L.Fixture(150, 0.8), "brazier": L.Fixture(150, 0.7), "lantern": L.Fixture(150, 0.7),
     "site": L.Fixture(150, 0.7)})
-#: The rooms' recipe; the kit's forge would burn out the kitchen floor in front of the hearth.
+# The rooms' recipe; the kit's forge would burn out the kitchen floor in front of the hearth.
 IN = dataclasses.replace(L.INDOOR, fixtures={"forge": L.Fixture(190, 0.7)})
-#: Fire in daylight is paler than the kit's torch orange, or it paints the sandstone red.
+# Fire in daylight is paler than the kit's torch orange, or it paints the sandstone red.
 FIRE = (255, 196, 132)
-#: The hall and the undercroft are lit by witch fire: Nexus B is the cool site.
+# The hall and the undercroft are lit by witch fire: Nexus B is the cool site.
 MOON = (204, 216, 255)
 
 STONE = {"top": "ak_flagstone", "all": "ak_sandstone"}
@@ -155,7 +48,7 @@ LISTS = ("ak_grass", W_YARD, "ak_timber")
 COURT = ("ak_flagstone", Walls("ak_sandstone", ("ak_base", 64), ("ak_frieze", 64)), "ak_timber")
 GARDEN = ("ak_grass", Walls("ak_oldwall", ("ak_base", 64)), "ak_timber")
 WALK = ("ak_flagstone", "ak_sandstone", "ak_timber")
-#: The ward is a street of houses: a stone ground floor, half-timbering above (_timber_storey).
+# The ward is a street of houses: a stone ground floor, half-timbering above (_timber_storey).
 STREET = ("ak_yard", Walls("ak_plaster", ("ak_bigstone", 208)), "ak_timber")
 GATE = ("ak_yard", "ak_sandstone", "stone_block1")
 GUARD = ("ak_planks", Walls("ak_plaster", ("ak_base", 64)), "ak_timber")
@@ -236,8 +129,8 @@ DOORS = [
     ("store_e", (832, 592, 0), (896, 752, 176), "y"),
     ("store_w", (448, 304, 0), (544, 496, 176), "y"),
 ]
-#: Openings without a door volume of their own (stair heads and feet) that get an arch too: the middle of
-#: the sill, the axis the opening spans, width, height, depth.
+# Openings without a door volume of their own (stair heads and feet) that get an arch too: the middle of the sill, the
+# axis the opening spans, width, height, depth.
 OPENINGS = [((-736, 904, 0), "x", 160, 160, 16), ((-736, 1240, CRYPT_Z), "x", 160, 144, 16),
             ((-104, 1544, 0), "y", 176, 176, 16), ((-344, 1544, CRYPT_Z), "y", 176, 192, 16)]
 DOOR_THEME = ("ak_flagstone", "ak_sandstone", "ak_sandstone")
@@ -252,7 +145,7 @@ WAR_X = 1504
 COV_EXITS = ((-1424, 400), (-1648, -400))  # to the kitchen, to the ward
 WAR_EXITS = ((1576, 400), (1368, -400))    # to the armoury, to the garden
 
-# Bot hints: (kind, team, x, y[, floor z]) -- docs/design/map-rules.md §1.
+# Bot hints: (kind, team, x, y[, floor z]).
 HINTS = [
     (P.PLANT, P.BOTH, 352, -1312), (P.PLANT, P.BOTH, 224, -1184),
     (P.COVER, P.WARDENS, 640, -1000), (P.COVER, P.WARDENS, 640, -1600), (P.COVER, P.WARDENS, 800, -1376),
@@ -274,8 +167,6 @@ def negative_space() -> NegativeSpace:
 
 
 def _air(yards_open: bool) -> NegativeSpace:
-    """The air boxes. ``yards_open``: the yards end in a sky surface of their own, which is how the
-    dressing and the report want them; else they open into one sky over all the roofs (the built map)."""
     ns = NegativeSpace(ENV_MINS, ENV_MAXS, sky_texture=SKY, filler="ak_sandstone")
     for name, mins, (x1, y1), (floor, wall, ceil) in YARDS:
         top = SKY_Z if yards_open else ROOF_Z
@@ -309,9 +200,7 @@ def build() -> MapFile:
     return m
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
+# ---- Helpers ----
 
 def _place(m: MapFile, parts: list[P.Prefab]) -> None:
     """Put an area's parts in the map as one detail entity."""
@@ -319,24 +208,20 @@ def _place(m: MapFile, parts: list[P.Prefab]) -> None:
 
 
 def _block(x0, y0, z0, x1, y1, z1, tex) -> P.Prefab:
-    """One detail box."""
-    return P.Prefab(detail=[box((x0, y0, z0), (x1, y1, z1), tex)])
+    return P.block((x0, y0, z0), (x1, y1, z1), tex)
 
 
 def _ring(x: float, y: float, r: float, sides: int, phase: float = 0.0) -> list[tuple[float, float]]:
-    """The corners of a regular polygon."""
     turn = [math.radians(phase + 360 * i / sides) for i in range(sides)]
     return [(x + r * math.cos(a), y + r * math.sin(a)) for a in turn]
 
 
 def _cone(x: float, y: float, r0: float, r1: float, z0: float, z1: float, tex, sides: int = 8) -> P.Prefab:
     """An upright frustum: spires, tent roofs, cypresses."""
-    lo, hi = _ring(x, y, r0, sides, 180 / sides), _ring(x, y, r1, sides, 180 / sides)
-    return P.Prefab(detail=[P.solid_between([(a, b, z0) for a, b in lo], [(a, b, z1) for a, b in hi], tex)])
+    return P.Prefab(detail=[P.frustum(x, y, z0, z1, r0, r1, tex, sides)])
 
 
 def _pyramid(x0, y0, x1, y1, z0, z1, tex) -> P.Prefab:
-    """A four-sided spire."""
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     lo = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)]
     hi = [(cx + (x - cx) * 0.04, cy + (y - cy) * 0.04, z1) for x, y, _ in lo]
@@ -344,7 +229,6 @@ def _pyramid(x0, y0, x1, y1, z0, z1, tex) -> P.Prefab:
 
 
 def _flag(x: float, y: float, z: float, cloth: str) -> P.Prefab:
-    """A flag on an iron pole."""
     return P.Prefab(ghost=[box((x - 2, y - 2, z), (x + 2, y + 2, z + 88), "metal_plate1"),
                            box((x + 2, y - 1, z + 50), (x + 58, y + 1, z + 84), cloth)])
 
@@ -374,8 +258,7 @@ def _tower(x0, y0, x1, y1, top: float, spire: float = 0, roof="ak_rooftile") -> 
 def _round_tower(x: float, y: float, r: float, z0: float, top: float, cone: float, roof="ak_rooftile") -> P.Prefab:
     """A round tower with a corbelled head under a tiled cone (rounder if it stands on the ground)."""
     sides = 8 if z0 else 12
-    det = [prism((x, y), r, sides, z0, top, "ak_sandstone"),
-           prism((x, y), r + 8, sides, top - 40, top, "ak_bigstone")]
+    det = [prism((x, y), r, sides, z0, top, "ak_sandstone"), prism((x, y), r + 8, sides, top - 40, top, "ak_bigstone")]
     return P.Prefab(detail=det) + _cone(x, y, r + 18, 2, top, top + cone, roof, sides)
 
 
@@ -399,8 +282,7 @@ def _timber_house(x0, y0, x1, y1, eaves: float, ridge_z: float, front: str, roof
 
 
 def _wagon(x: float, y: float, along: str, tilt: bool = True) -> P.Prefab:
-    """A wagon 160 long and 64 wide: a solid bed 40 tall under a canvas tilt or a load of crates and
-    casks (96 and more: standing cover)."""
+    """A wagon 160 long and 64 wide: a solid bed 40 tall under a canvas tilt or a load of crates and casks."""
     f = P.Frame((x, y, 0), along)
     det = [f.box(-80, 80, -28, 28, 0, 40, {"top": "ak_planks", "all": "ak_timber"})]
     for s in (-52, 52):
@@ -505,7 +387,6 @@ def _timber_storey(ns: NegativeSpace, room: str, z0: float) -> P.Prefab:
 
 
 def _brazier(x: float, y: float, z: float, recipe: L.Recipe, colour, coals: str = "ef_ember") -> P.Prefab:
-    """The kit's brazier with glowing coals heaped in it."""
     return P.brazier((x, y, z), recipe, colour) + P.Prefab(
         ghost=[prism((x, y), 15, 8, z + 40, z + 44, coals), prism((x, y), 8, 6, z + 44, z + 50, coals)])
 
@@ -564,9 +445,7 @@ def _hang(ns: NegativeSpace, room: str, textures, z: float = 104, height: float 
     return out
 
 
-# ---------------------------------------------------------------------------
-# Structure
-# ---------------------------------------------------------------------------
+# ---- Structure ----
 
 def _gameplay(m: MapFile) -> None:
     """Spawns, buy zones, the two Nexus sites and the bots' hints."""
@@ -599,8 +478,7 @@ def _doors(m: MapFile) -> None:
 
 
 def _wall_tops(m: MapFile, ns: NegativeSpace) -> None:
-    """Battlements round the yards over a string course (the ward has eaves), and a player clip above
-    every wall: nobody climbs onto the roofs."""
+    """Battlements round the yards over a string course (the ward has eaves), and a player clip above every wall."""
     out = P.Prefab()
     for name, *_ in YARDS:
         for run in D.wall_runs(ns, name, ROOF_Z - 16, ROOF_Z, 16):
@@ -619,13 +497,12 @@ def _wall_tops(m: MapFile, ns: NegativeSpace) -> None:
 
 
 def _curtain_wall(m: MapFile) -> None:
-    """The broken curtain wall across the bailey: whole and crenellated by the rampart, a ruin in the
-    north, where two 56 ledges (skill route) lead over its stump."""
+    """The broken curtain wall across the bailey: whole and crenellated by the rampart, a ruin in the north, where
+    two 56 ledges (skill route) lead over its stump."""
     t = 24
     m.world([box((-t, -512, 0), (t, -296, 256), WALL), box((-t, -296, 192), (t, -104, 256), WALL),
-             box((-t, -104, 0), (t, 104, 256), WALL),
-             box((-t, 296, 0), (t, 368, 216), WALL), box((-t, 368, 0), (t, 416, 160), WALL),
-             box((-t, 416, 0), (t, 512, 112), WALL)])
+             box((-t, -104, 0), (t, 104, 256), WALL), box((-t, 296, 0), (t, 368, 216), WALL),
+             box((-t, 368, 0), (t, 416, 160), WALL), box((-t, 416, 0), (t, 512, 112), WALL)])
     _place(m, [P.arch((0, -200, 0), "y", 192, 96, 192, 2 * t, wall="ak_bigstone", trim="stone_block1"),
                P.door_frame((0, -200, 0), "y", 192, 192, 2 * t, "stone_block1", trim=14, protrude=5)])
     _place(m, [P.crouch_ledge((-t - 64, 464, 0), "+x", 80, 64, "ak_bigstone"),
@@ -637,9 +514,7 @@ def _curtain_wall(m: MapFile) -> None:
            + [P.ivy((t, y, z), "+x", w, h) for y, z, w, h in ((-20, 256, 150, 128), (330, 216, 64, 120))])
 
 
-# ---------------------------------------------------------------------------
-# The Covenant's half
-# ---------------------------------------------------------------------------
+# ---- The Covenant's half ----
 
 def _barbican(ns: NegativeSpace) -> list[P.Prefab]:
     """The Covenant's camp behind the stormed outer gate."""
@@ -667,8 +542,7 @@ def _barbican(ns: NegativeSpace) -> list[P.Prefab]:
 def _ward(ns: NegativeSpace) -> list[P.Prefab]:
     """The outer ward: the gatehouse front, a market along the south wall, an old oak."""
     front = [_round_tower(-1416, -1088, 52, 0, 420, 130), _round_tower(-1752, -1088, 52, 0, 420, 130),
-             _block(-1700, -1088, 232, -1468, -1064, 288, "ak_sandstone"),
-             P.shield((-1584, -1064, 236), "+y", size=56),
+             _block(-1700, -1088, 232, -1468, -1064, 288, "ak_sandstone"), P.shield((-1584, -1064, 236), "+y", size=56),
              P.Prefab(ghost=[box((-1696, -1098, 158), (-1472, -1094, 208), "{grate1")])]
     front += [_block(cx - 8, -1088, 212, cx + 8, -1070, 232, "stone_block1") for cx in range(-1684, -1480, 40)]
     market = [P.market_stall((-1240, -1080, 0), "+y", 144, canopy="vt_carpet"),
@@ -722,8 +596,7 @@ def _tilt_yard(ns: NegativeSpace) -> list[P.Prefab]:
     barrier += [_block(px - 6, -1316, 0, px + 6, -1292, 40, OAK) for px in range(-1060, -619, 88)]
     stand = [P.crouch_ledge((-800, -1216, 0), "+y", 256, 64, "ak_planks"),
              _block(-936, -1220, 176, -664, -1152, 184, {"bottom": "ak_planks", "all": "vt_carpet"}),
-             _block(-936, -1226, 168, -664, -1220, 188, TRIM),
-             P.hanging((-800, -1152, 72), "-y", "ak_tapestry", 100)]
+             _block(-936, -1226, 168, -664, -1220, 188, TRIM), P.hanging((-800, -1152, 72), "-y", "ak_tapestry", 100)]
     stand += [_block(px - 4, -1216, 56, px + 4, -1208, 176, OAK) for px in (-924, -676)]
     stand += [P.shield((px, -1152, 100), "-y", size=48) for px in (-880, -720)]
     field = [_pavilion(-1204, -1560, 84, "vt_carpet"), _pavilion(-548, -1230, 52, "fm_blueboard"),
@@ -738,9 +611,7 @@ def _tilt_yard(ns: NegativeSpace) -> list[P.Prefab]:
             _paving(-520, -1540, -300, -1330, "dirt1", 48)] + barrier + stand + field
 
 
-# ---------------------------------------------------------------------------
-# Nexus A: the chapel court
-# ---------------------------------------------------------------------------
+# ---- Nexus A: the chapel court ----
 
 def _rose_window(x: float, y: float, z: float, r: float) -> P.Prefab:
     """A round stained window facing -x: glass, two stone rings and eight mullions, a glow in front."""
@@ -793,8 +664,7 @@ def _founder(x: float, y: float) -> P.Prefab:
 
 
 def _reliquary(x: float, y: float, top: float) -> P.Prefab:
-    """The founder's tomb house: a stone block with carved saints, its flat roof level with the balcony
-    (the far side of the 220 jump)."""
+    """The founder's tomb house: a stone block with carved saints, its flat roof level with the balcony."""
     out = _block(x - 56, y - 56, 0, x + 56, y + 56, 12, "stone_block1")
     out += _block(x - 46, y - 46, 12, x + 46, y + 46, top - 16, "ak_bigstone")
     out += _block(x - 56, y - 56, top - 16, x + 56, y + 56, top, {"top": "ak_flagstone", "all": "ak_sandstone"})
@@ -842,9 +712,7 @@ def _chapel(ns: NegativeSpace) -> list[P.Prefab]:
     return [ribs, *pews, *altar, *glass, P.chandelier((976, -1376, 272), 104, 36, IN)]
 
 
-# ---------------------------------------------------------------------------
-# Mid: the bailey and the rampart
-# ---------------------------------------------------------------------------
+# ---- Mid: the bailey and the rampart ----
 
 def _well_house(x: float, y: float) -> list[P.Prefab]:
     """The well-house: a panelled stone drum (standing cover) under a tiled cone on eight columns."""
@@ -861,8 +729,7 @@ def _well_house(x: float, y: float) -> list[P.Prefab]:
 
 
 def _bailey(ns: NegativeSpace) -> list[P.Prefab]:
-    """The inner bailey: the well-house and a wagon in the west half, the oak and a wine
-    cask in the east."""
+    """The inner bailey: the well-house and a wagon in the west half, the oak and a wine cask in the east."""
     west = [*_well_house(-216, 168), _wagon(-184, -304, "+y"), P.barrels((-420, 60, 0), 2, sides="fm_barrel"),
             P.lamp_post((-60, 0, 0), recipe=OUT)]
     ring = prism((236, -40), 60, 8, 0, 40, {"top": "ak_grass", "all": "ak_sandstone"})
@@ -877,7 +744,7 @@ def _bailey(ns: NegativeSpace) -> list[P.Prefab]:
              P.ivy((330, -512, 172), "+y", 170, 100)]
     walls += [P.wall_torch((-448, y, 160), "+x", OUT, FIRE) for y in (-256, 256)]
     walls += [P.wall_torch((448, y, 160), "-x", OUT, FIRE) for y in (-272, 272)]
-    for x in (-368, 144):       # the mouths of the postern and the cloister
+    for x in (-368, 144):  # the mouths of the postern and the cloister
         walls += [P.arch((x, -528, 0), "x", 160, 64, 144, 32, wall="ak_sandstone", trim="stone_block1"),
                   P.door_frame((x, -528, 0), "x", 160, 144, 32, "stone_block1", trim=10, protrude=4)]
     return west + east + walls
@@ -888,13 +755,12 @@ def _rampart() -> list[P.Prefab]:
     z = WALK_Z
     walls = [P.parapet((x0, -524, z), (x1, -524, z), texture="ak_sandstone")
              for x0, x1 in ((-448, -208), (-112, -64), (64, 448))]
-    lip = [_block(-208, -540, z, -112, -512, z + 2, P.SKILL_TRIM)]      # the gap for the drop into the bailey
+    lip = [_block(-208, -540, z, -112, -512, z + 2, P.SKILL_TRIM)]  # the gap for the drop into the bailey
     fittings = [P.crate((-250, -640, z), 48, 40, "crate1"), P.crate_stack((250, -640, z), "low", "crate1"),
                 _brazier(-600, -688, z, OUT, FIRE), _brazier(570, -690, z, OUT, FIRE),
                 P.barrel((410, -650, z), sides="fm_barrel"), P.barrel((-420, -650, z), sides="fm_barrel"),
                 _block(-66, -640, z, -64, -576, z + 100, "ak_door"),
-                _block(64, -640, z, 66, -576, z + 100, "ak_door"),
-                P.wall_torch((0, -672, z + 84), "-y", OUT, FIRE)]
+                _block(64, -640, z, 66, -576, z + 100, "ak_door"), P.wall_torch((0, -672, z + 84), "-y", OUT, FIRE)]
     fittings += [P.shield((x, -672, z + 48), "+y", size=48) for x in (-330, 330)]
     fittings += [P.wall_torch((x, -672, 250), "-y", OUT, FIRE) for x in (-780, 760)]
     fittings += [P.shield((x, -832, z + 48), "+y", size=48) for x in (-440, -160, 0, 160, 400)]
@@ -904,9 +770,7 @@ def _rampart() -> list[P.Prefab]:
     return walls + lip + fittings
 
 
-# ---------------------------------------------------------------------------
-# The Wardens' half
-# ---------------------------------------------------------------------------
+# ---- The Wardens' half ----
 
 def _fountain(x: float, y: float) -> list[P.Prefab]:
     """A round basin 40 tall with running water round a mage."""
@@ -944,8 +808,7 @@ def _garden(ns: NegativeSpace) -> list[P.Prefab]:
              _cypress(1630, -1050, 0, 300), _cypress(930, -880, 0, 280), _cypress(930, -464, 0, 280)]
     props = [*_fountain(1440, -820), P.bench((1330, -1070, 0), "+y", 128), P.bench((1640, -820, 0), "-x", 112),
              P.lamp_post((1230, -480, 0), recipe=OUT), P.lamp_post((1000, -900, 0), recipe=OUT),
-             P.urn((1264, -470, 0), "ak_sandstone", "ak_grass"),
-             P.urn((1474, -470, 0), "ak_sandstone", "ak_grass")]
+             P.urn((1264, -470, 0), "ak_sandstone", "ak_grass"), P.urn((1474, -470, 0), "ak_sandstone", "ak_grass")]
     walls = [_hang(ns, "garden", ("ak_window", "mw_relief", "kit_ban_war"), 112, 112, 170, "+x-y"),
              P.ivy((1664, -900, 280), "-x", 200, 160), P.ivy((1664, -560, 284), "-x", 150, 120),
              P.ivy((1300, -1088, 284), "+y", 150, 150), P.ivy((1560, -1088, 270), "+y", 160, 130),
@@ -953,8 +816,7 @@ def _garden(ns: NegativeSpace) -> list[P.Prefab]:
     paths = [_paving(896, -624, 1432, -496, "ak_herring"), _paving(1304, -496, 1432, -448, "ak_herring"),
              _paving(1040, -1088, 1168, -624, "ak_herring"), _paving(896, -1072, 1040, -944, "ak_herring"),
              P.Prefab(detail=[prism((1440, -820), 132, 16, 0, 1, "ak_flagstone")])]
-    roses = [_rose_bed(1190, -940, 1236, -700), _rose_bed(920, -830, 1020, -790),
-             _rose_bed(1500, -1080, 1600, -1040)]
+    roses = [_rose_bed(1190, -940, 1236, -700), _rose_bed(920, -830, 1020, -790), _rose_bed(1500, -1080, 1600, -1040)]
     return beds + trees + props + walls + paths + roses
 
 
@@ -985,7 +847,6 @@ def _keep(ns: NegativeSpace) -> list[P.Prefab]:
 
 
 def _armoury(ns: NegativeSpace) -> list[P.Prefab]:
-    """The armoury between the keep and the great hall."""
     pillars = [P.column_square((x, y), 40, 0, 224, "ak_sandstone", "stone_block1")
                for x in (1150, 1410) for y in (690, 900)]
     racks = [P.weapon_rack((x, 1088, 0), "-y") for x in (1080, 1280, 1480)]
@@ -1000,16 +861,13 @@ def _armoury(ns: NegativeSpace) -> list[P.Prefab]:
                D.dress(ns, "armoury", D.Style("ak_timber", 12, beams="ak_timber", beam_every=160))])
 
 
-# ---------------------------------------------------------------------------
-# The B side: kitchens, undercroft, great hall
-# ---------------------------------------------------------------------------
+# ---- The B side: kitchens, undercroft, great hall ----
 
 def _kitchens(ns: NegativeSpace) -> list[P.Prefab]:
     """The kitchen with its great hearth, and the larder: a wall of shelves across its axis."""
     hearth = [P.forge((-1496, 740, 0), "+x", IN, "ef_brick", hood=240),
               _block(-1536, 660, 0, -1480, 684, 128, "ak_sandstone"),
-              _block(-1536, 796, 0, -1480, 820, 128, "ak_sandstone"),
-              P.chain((-1440, 740, 240), 84, "cauldron")]
+              _block(-1536, 796, 0, -1480, 820, 128, "ak_sandstone"), P.chain((-1440, 740, 240), 84, "cauldron")]
     room = [P.table((-1170, 900, 0), "+x", 160, 56), P.table((-1130, 600, 0), "+y", 128, 56),
             P.bookshelf((-1080, 1024, 0), "-y", 160, 112, books="fm_barrel"),
             P.barrels((-1280, 482, 0), 4, sides="fm_barrel"), P.crate_stack((-980, 990, 0), "low", "crate1"),
@@ -1048,8 +906,7 @@ def _crypt(ns: NegativeSpace) -> list[P.Prefab]:
              P.vault_ribs(cellar.mins, cellar.maxs, "x", 112, rise=72, rib=18, texture="fm_trim")]
     tombs = [P.hanging((x, 1632, z + 96), "-y", "mw_relief", 80, "stone_block1") for x in (-1040, -832, -592)]
     lights = [P.arcane_lantern((x, 1248, z + 160), "+y", IN, L.COOL, "vt_crystal") for x in (-1000, -560)]
-    lights += [P.candles((-1100, 1610, z), IN), _lantern(-832, 1440, 64, 40),
-               _lantern(-1330, 1420, 48, 36)]
+    lights += [P.candles((-1100, 1610, z), IN), _lantern(-832, 1440, 64, 40), _lantern(-1330, 1420, 48, 36)]
     webs = [P.cobweb((-352, 1632, 56), "-x", 64), P.cobweb((-1152, 1240, 40), "-x", 48)]
     return casks + piers + vault + tombs + lights + webs
 
@@ -1112,7 +969,6 @@ def _partition(x: float, y: float, facing: str, cloth: str) -> list[P.Prefab]:
 
 
 def _small_rooms(ns: NegativeSpace) -> list[P.Prefab]:
-    """The guardrooms and passages round the bailey."""
     guard = [*_partition(-688, -480, "+x", "ak_tapestry"), *_partition(688, -480, "-x", "kit_ban_war"),
              P.bench((-568, -600, 0), "-x", 64), P.table((-780, -320, 0), "+y", 72, 44),
              P.barrels((580, -610, 0), 2, sides="fm_barrel"),
@@ -1138,9 +994,7 @@ def _small_rooms(ns: NegativeSpace) -> list[P.Prefab]:
     return guard + store + buttery + passages + trims
 
 
-# ---------------------------------------------------------------------------
-# The skyline
-# ---------------------------------------------------------------------------
+# ---- The skyline ----
 
 def _donjon() -> list[P.Prefab]:
     """The great tower east of the bailey: corner turrets, a steep roof, the Wardens' colours."""
@@ -1184,7 +1038,7 @@ def _lighting(m: MapFile, ns: NegativeSpace) -> None:
         L.fill_lights(m, room.mins, room.maxs, IN, MOON if name in ("hall", "undercroft", "crypt_stair") else L.NEUTRAL)
     for _, (x0, y0, _), (x1, y1, z1), across in DOORS:
         depth = y1 - y0 if across == "x" else x1 - x0
-        fill = L.Fixture(165 if depth > 96 else 140, 0.8)       # less daylight reaches into the deep ones
+        fill = L.Fixture(165 if depth > 96 else 140, 0.8)  # less daylight reaches into the deep ones
         L.light(m, ((x0 + x1) / 2, (y0 + y1) / 2, z1 - 56), fill, L.NEUTRAL)
     # The stained windows' colours on the chapel floor.
     for x, y, colour in ((820, -1500, (120, 230, 150)), (940, -1500, (255, 96, 90)), (1060, -1500, (110, 130, 255)),

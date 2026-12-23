@@ -1,13 +1,7 @@
-"""Original 5x7 bitmap font used for texture labels (tool textures, gray-box
-size labels, preview sheet captions). Drawn by hand for this project; no
-third-party font data is used, which also keeps rendering identical on every
-platform (no FreeType version drift)."""
-
-from __future__ import annotations
+"""Original hand-drawn 5x7 bitmap font for texture labels; being our own, it renders identically on every platform."""
 
 import numpy as np
 
-GLYPH_W = 5
 GLYPH_H = 7
 
 _GLYPHS = {
@@ -67,10 +61,7 @@ _GLYPHS = {
     "!": ["..#..", "..#..", "..#..", "..#..", "..#..", ".....", "..#.."],
 }
 
-_BITMAPS = {
-    ch: np.array([[c == "#" for c in row] for row in rows], dtype=bool)
-    for ch, rows in _GLYPHS.items()
-}
+_BITMAPS = {ch: np.array([[c == "#" for c in row] for row in rows], dtype=bool) for ch, rows in _GLYPHS.items()}
 
 
 def glyph(ch: str) -> np.ndarray:
@@ -102,11 +93,9 @@ def text_size(text: str, scale: int = 1, spacing: int = 1) -> tuple[int, int]:
     return m.shape[1], m.shape[0]
 
 
-def draw_text(img: np.ndarray, text: str, x: int, y: int, colour,
-              scale: int = 1, spacing: int = 1, alpha: float = 1.0,
-              shadow=None) -> None:
-    """Draw text into a float image (H, W, C) in place. Clips at borders.
-    shadow: optional colour drawn one (scaled) pixel down-right first."""
+def draw_text(img: np.ndarray, text: str, x: int, y: int, colour, scale: int = 1, spacing: int = 1,
+              alpha: float = 1.0, shadow=None) -> None:
+    """Draw text into a float image (H, W, C) in place."""
     m = text_mask(text, scale, spacing)
     if shadow is not None:
         _blit(img, m, x + scale, y + scale, np.asarray(shadow, np.float32), alpha)
@@ -125,8 +114,7 @@ def _blit(img, m, x, y, colour, alpha):
     region[sub] = region[sub] * (1.0 - alpha) + colour * alpha
 
 
-def draw_text_centered(img: np.ndarray, text: str, cx: int, cy: int, colour,
-                       scale: int = 1, spacing: int = 1, alpha: float = 1.0,
-                       shadow=None) -> None:
+def draw_text_centered(img: np.ndarray, text: str, cx: int, cy: int, colour, scale: int = 1, spacing: int = 1,
+                       alpha: float = 1.0, shadow=None) -> None:
     w, h = text_size(text, scale, spacing)
     draw_text(img, text, cx - w // 2, cy - h // 2, colour, scale, spacing, alpha, shadow)

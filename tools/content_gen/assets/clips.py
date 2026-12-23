@@ -1,43 +1,16 @@
-"""The character clips beyond the blockout's first seven (models.py): directional locomotion, air,
-upper-body actions per focus class, kneeling actions, deaths and end-of-round poses.
-
-Every character on the blockout's skeleton plays them: the blockout, the two faction mages and
-the roster (characters/rig.py adds the swinging joints). The names are a contract with the game
-client (docs/design/client.md 4.1, tools/content_gen/assets/characters/README.md):
-
-* locomotion loops: idle_alt, walk_back, run_back, strafe_left, strafe_right, crouch_walk, fall;
-* land: a one-shot that ends in the idle pose;
-* upper-body actions (cast_wand, cast_stream, cast_tome, cast_bow, cast_throw, melee, recharge,
-  flinch): full-body clips with the legs in the idle stance. The client layers them from `spine`
-  up over the locomotion legs, so their motion lives in spine, chest, neck, head, clavicles and
-  arms; they start and (one-shots) end in the idle pose;
-* full body: plant, seal (kneeling loops), death_front, death_left, death_right (next to the
-  blockout's `death`, backward), victory and defeat (hold their last frame).
-
-Poses are written with two-bone IK: a wrist target in the chest's frame (inches from the chest
-joint, +Z forward, +X her left) and the direction the elbow points; feet are planted by IK so
-they never slide. Key poses are blended joint by joint (models._keyframed); planted feet are
-solved again on every frame.
-
-Axes are glTF's, in inches: +Y up, +Z forward, +X her left.
-"""
-
-from __future__ import annotations
+"""The character clips beyond the blockout's first seven (models.py): directional locomotion, air, upper-body actions
+per focus class, kneeling actions, deaths and end-of-round poses. Every character on the blockout's skeleton plays
+them."""
 
 import math
 
 import numpy as np
 
-from . import models as M
-from . import quat as Q
+from . import models as M, quat as Q
 
 FPS = M.FPS
 STAND_L, STAND_R = (4.3, M.ANKLE_HEIGHT, 0.8), (-4.3, M.ANKLE_HEIGHT, -0.6)   # the idle's ankles
 
-
-# ===========================================================================
-# IK
-# ===========================================================================
 
 def _unit(v):
     v = np.asarray(v, np.float64)
@@ -55,9 +28,7 @@ def _align(x0, z0, x1, z1) -> np.ndarray:
 
 
 def two_bone(sk, rot: dict, trans: dict, upper: str, lower: str, end: str, target, pole, bend_bind) -> None:
-    """Points upper and lower at `target` (world) with the middle joint toward `pole` (a world
-    direction). bend_bind is the direction the lower bone swings toward in the bind pose when
-    the middle joint bends (+Z for an elbow, -Z for a knee): the joint stays a hinge."""
+    """Points upper and lower at `target` (world) with the middle joint toward `pole`."""
     wr, wp = sk.fk(rot, trans)
     iu, il, ie = sk.index[upper], sk.index[lower], sk.index[end]
     parent_q = wr[sk.parents[iu]]
@@ -90,9 +61,9 @@ def _in_chest(sk, rot, trans, local):
 
 
 def arm(sk, rot: dict, trans: dict, side: str, wrist, elbow, hand=None) -> None:
-    """Places a wrist at a chest-frame point with the elbow toward a chest-frame direction.
-    hand: None (keeps the hand's rotation), a local quaternion, or ('aim', point, back): the hand
-    points along `point` and the back of the hand faces `back` (chest-frame directions)."""
+    """Places a wrist at a chest-frame point with the elbow toward a chest-frame direction. hand: None (keeps the
+    hand's rotation), a local quaternion, or ('aim', point, back): the hand points along `point` and the back of
+    the hand faces `back` (chest-frame directions)."""
     target, cq = _in_chest(sk, rot, trans, wrist)
     two_bone(sk, rot, trans, f"upper_arm_{side}", f"forearm_{side}", f"hand_{side}", target,
              Q.rotate(cq, np.asarray(elbow, np.float64)), (0.0, 0.0, 1.0))
@@ -107,8 +78,7 @@ def arm(sk, rot: dict, trans: dict, side: str, wrist, elbow, hand=None) -> None:
 
 
 def leg(sk, rot: dict, trans: dict, side: str, ankle, pitch: float = 0.0, knee=(0.0, 0.0, 1.0), roll: float = 0.0):
-    """Places an ankle (world) with the knee toward `knee`; the foot's world pitch (+ = toes
-    down) and roll (+ = sole toward her left)."""
+    """Places an ankle (world) with the knee toward `knee`; the foot's world pitch (+ = toes down) and roll."""
     two_bone(sk, rot, trans, f"thigh_{side}", f"shin_{side}", f"foot_{side}", ankle, knee, (0.0, 0.0, -1.0))
     wr, _ = sk.fk(rot, trans)
     world = Q.chain(wr[sk.index["root"]], Q.rz(roll), Q.rx(pitch))
@@ -123,10 +93,6 @@ def plant(sk, rot: dict, trans: dict, left=STAND_L, right=STAND_R, pitch=(0.0, 0
     return rot, trans
 
 
-# ===========================================================================
-# Poses
-# ===========================================================================
-
 def _rest(sk) -> tuple:
     """The idle pose at t = 0: where every action starts and ends."""
     rot, trans = M._idle_pose(sk)
@@ -134,8 +100,7 @@ def _rest(sk) -> tuple:
 
 
 def pose(base: tuple, sk=None, arm_r=None, arm_l=None, pelvis=None, **joints) -> tuple:
-    """A copy of `base` with joints replaced (local quaternions), the pelvis moved, and arms set
-    by IK: arm_r / arm_l = (wrist, elbow[, hand]) in the chest's frame (see arm)."""
+    """A copy of `base` with joints replaced (local quaternions), the pelvis moved, and arms set by IK."""
     rot, trans = dict(base[0]), dict(base[1])
     rot.update(joints)
     if pelvis is not None:
@@ -163,19 +128,13 @@ ELBOW_R_DOWN, ELBOW_L_DOWN = (-0.5, -1.0, -0.4), (0.5, -1.0, -0.4)
 ELBOW_R_OUT, ELBOW_L_OUT = (-1.0, -0.4, -0.3), (1.0, -0.4, -0.3)
 FWD, LEFT, RIGHT = (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), (-1.0, 0.0, 0.0)
 
-
-# ===========================================================================
-# Locomotion
-# ===========================================================================
-
 WALK_BACK = M.Gait(stride=7.0, lift=3.0, stance=0.62, height=37.3, bob=0.5, lean=-3.0, twist=4.0, arm_swing=12.0,
                    elbow=26.0)
 RUN_BACK = M.Gait(stride=8.0, lift=6.5, stance=0.42, height=36.0, bob=0.9, lean=-5.0, twist=5.0, arm_swing=14.0,
                   elbow=60.0)
-STRAFE = M.Gait(stride=7.5, lift=6.0, stance=0.42, height=36.0, bob=1.0, lean=4.0, twist=3.0, arm_swing=0.0,
-                elbow=0.0)
+STRAFE = M.Gait(stride=7.5, lift=6.0, stance=0.42, height=36.0, bob=1.0, lean=4.0, twist=3.0, arm_swing=0.0, elbow=0.0)
 CROUCH = M.Gait(stride=6.5, lift=2.6, stance=0.66, height=25.0, bob=0.45, lean=14.0, twist=4.0, arm_swing=0.0,
-                elbow=0.0)                    # the arms: _ready_arms
+                elbow=0.0)  # the arms: _ready_arms
 
 
 def _ready_arms(sk, rot, trans, bounce: float = 0.0) -> None:
@@ -194,12 +153,11 @@ def _swing_arms(rot, g: M.Gait, ph: float) -> None:
 
 
 def _gait(sk, t: float, dur: float, g: M.Gait, move: str):
-    """A gait in any direction: move is 'back' (arms swing), 'left' (strafe toward her left),
-    'right' (both: hands ready) or 'crouch' (forward, low; the caller sets the arms). The feet
-    follow models._foot_track: planted feet stay put."""
+    """A gait in any direction: move is 'back' (arms swing), 'left' (strafe toward her left), 'right' (both: hands
+    ready) or 'crouch' (forward, low; the caller sets the arms)."""
     p = (t / dur) % 1.0
     if move == "back":
-        p = (1.0 - p) % 1.0                       # walking backward: the forward gait reversed
+        p = (1.0 - p) % 1.0  # walking backward: the forward gait reversed
     tracks = [M._foot_track(p, g), M._foot_track((p + 0.5) % 1.0, g)]
     ph = 2.0 * math.pi * p
     bob = -g.bob * math.cos(4.0 * math.pi * (p - g.stance / 2.0))
@@ -220,7 +178,7 @@ def _gait(sk, t: float, dur: float, g: M.Gait, move: str):
         _ready_arms(sk, rot, trans, bounce=-0.4 * bob)
     for (s, y, pitch), (name, base_x) in zip(tracks, (("l", 4.2), ("r", -4.2))):
         if side:
-            lead = (base_x > 0.0) == (side > 0.0)            # the foot on the side she moves to
+            lead = (base_x > 0.0) == (side > 0.0)  # the foot on the side she moves to
             swing = y > M.ANKLE_HEIGHT + 0.3
             z = (-2.2 if lead else 2.6) * min(1.0, (y - M.ANKLE_HEIGHT) / 2.0) if swing else 0.0
             ankle = (base_x + side * s * 0.95, max(y, M.ankle_floor(pitch * 0.3)), z + (0.6 if lead else -0.4))
@@ -303,14 +261,11 @@ def _idle_alt_keys(sk):
                 head=Q.chain(Q.ry(26.0), Q.rz(-4.0)))
     right = pose(rest, sk, pelvis=(-1.0, 37.45, 0.1), chest=Q.chain(Q.ry(-9.0), Q.rx(-1.0)), neck=Q.ry(-10.0),
                  head=Q.chain(Q.ry(-24.0), Q.rz(3.0)))
-    hair = pose(rest, sk, pelvis=(0.3, 37.5, 0.0), chest=Q.rx(-2.0), neck=Q.rz(-4.0), head=Q.chain(Q.rz(-7.0), Q.rx(2.0)),
+    hair = pose(rest, sk, pelvis=(0.3, 37.5, 0.0), chest=Q.rx(-2.0), neck=Q.rz(-4.0),
+                head=Q.chain(Q.rz(-7.0), Q.rx(2.0)),
                 arm_l=((6.6, 14.6, 1.8), (1.0, 0.1, -0.2), ("aim", (-0.3, 0.6, 0.2), (0.7, 0.2, -0.6))))
     return [(0.0, rest), (0.7, left), (1.5, left), (2.2, right), (2.7, right), (3.05, hair), (3.45, hair), (4.0, rest)]
 
-
-# ===========================================================================
-# Upper-body actions (legs in the idle stance)
-# ===========================================================================
 
 def _upper(keys_fn):
     """A clip of key poses over planted idle legs."""
@@ -356,11 +311,11 @@ def _stream_pose(sk):
 
 
 def anim_cast_tome(sk, t, dur):
-    """The right hand (the focus hand: the tome is drawn at her focus attachment) holds the book
-    up and flat in front of her chest, the left sweeps over its pages and back. Loops."""
+    """The right hand (the focus hand: the tome is drawn at her focus attachment) holds the book up and flat in
+    front of her chest, the left sweeps over its pages and back. Loops."""
     rest = _rest(sk)
     ph = 2.0 * math.pi * t / dur
-    s = 0.5 - 0.5 * math.cos(ph)                      # 0 .. 1 .. 0 over the loop
+    s = 0.5 - 0.5 * math.cos(ph)  # 0 .. 1 .. 0 over the loop
     rot, trans = pose(rest, sk, spine=Q.rx(2.0), chest=Q.chain(Q.ry(-4.0 + 6.0 * s), Q.rx(-1.0)),
                       neck=Q.rx(3.0), head=Q.chain(Q.ry(-4.0 + 8.0 * s), Q.rx(12.0)))
     arm(sk, rot, trans, "r", (-6.5, 3.0, 10.5), (-1.0, -0.6, -0.3), ("aim", LEFT, (0.0, 1.0, 0.25)))
@@ -372,7 +327,8 @@ def anim_cast_tome(sk, t, dur):
 def _bow_keys(sk):
     rest = _rest(sk)
     # the bow is her focus: the right arm holds it out, upright; the left hand draws the string
-    turn = dict(spine=Q.ry(6.0), chest=Q.chain(Q.ry(18.0), Q.rx(-2.0)), neck=Q.ry(-8.0), head=Q.chain(Q.ry(-14.0), Q.rz(3.0)))
+    turn = dict(spine=Q.ry(6.0), chest=Q.chain(Q.ry(18.0), Q.rx(-2.0)), neck=Q.ry(-8.0),
+                head=Q.chain(Q.ry(-14.0), Q.rz(3.0)))
     bow_arm = ((-3.0, 7.5, 22.0), (-1.0, -0.3, -0.2), ("aim", FWD, RIGHT))
     nock = pose(rest, sk, **turn, arm_r=bow_arm, arm_l=((-0.5, 8.0, 18.0), (1.0, -0.2, -0.2)))
     drawn = pose(rest, sk, **turn, clavicle_l=Q.ry(-10.0), arm_r=bow_arm,
@@ -438,10 +394,6 @@ anim_recharge = _upper(_recharge_keys)
 anim_flinch = _upper(_flinch_keys)
 
 
-# ===========================================================================
-# Kneeling: plant and seal
-# ===========================================================================
-
 def _kneel(sk, lean: float = 0.0):
     """crouch_idle's legs (left foot forward, right knee down) under an upright torso."""
     rot, trans = M.anim_crouch_idle(sk, 0.0, 2.0)
@@ -495,13 +447,8 @@ def _world_arm(sk, rot, trans, side, wrist_world, elbow_chest, hand) -> None:
     arm(sk, rot, trans, side, local, elbow_chest, hand)
 
 
-# ===========================================================================
-# Deaths, victory, defeat
-# ===========================================================================
-
 def _death(direction: str):
-    """A fall forward, to her left or to her right: hit, knees buckle, the body drops, a small
-    bounce, still. (models.anim_death is the fall backward.)"""
+    """A fall forward, to her left or to her right: hit, knees buckle, the body drops, a small bounce, still."""
     axis, away = {"front": ((1.0, 0.0, 0.0), (0.0, 0.0, 1.0)), "left": ((0.0, 0.0, -1.0), (1.0, 0.0, 0.0)),
                   "right": ((0.0, 0.0, 1.0), (-1.0, 0.0, 0.0))}[direction]
     away = np.array(away)
@@ -535,9 +482,8 @@ def _death(direction: str):
                    upper_arm_r=Q.chain(Q.rx(10.0), Q.rz(40.0)), forearm_r=Q.ry(30.0))
         hit[0]["pelvis"] = lean(-5.0)
         buckle = pose(rest, pelvis=tuple(np.array((0.0, 31.0, 0.0)) + away * 3.5), spine=lean(6.0), chest=lean(8.0),
-                      neck=lean(4.0), head=lean(10.0), **legs_crumple,
-                      upper_arm_l=Q.chain(Q.rx(20.0), Q.rz(-30.0)), forearm_l=Q.ry(-45.0),
-                      upper_arm_r=Q.chain(Q.rx(20.0), Q.rz(30.0)), forearm_r=Q.ry(45.0))
+                      neck=lean(4.0), head=lean(10.0), **legs_crumple, upper_arm_l=Q.chain(Q.rx(20.0), Q.rz(-30.0)),
+                      forearm_l=Q.ry(-45.0), upper_arm_r=Q.chain(Q.rx(20.0), Q.rz(30.0)), forearm_r=Q.ry(45.0))
         buckle[0]["pelvis"] = lean(14.0)
         fall = pose(rest, pelvis=tuple(np.array((0.0, 16.0, 0.0)) + away * 12.0), spine=lean(6.0), chest=lean(6.0),
                     neck=lean(-4.0), head=lean(-8.0), **legs_crumple, **limp_arms)
@@ -552,10 +498,10 @@ def _death(direction: str):
 
     def anim(sk, t, dur):
         tk = t
-        if 0.38 <= t <= 0.95:                          # gravity: faster toward the floor
+        if 0.38 <= t <= 0.95:  # gravity: faster toward the floor
             tk = 0.38 + 0.57 * ((t - 0.38) / 0.57) ** 1.6
         rot, trans = M._keyframed(keys(sk), tk)
-        w = 1.0 - Q.ease((t - 0.6) / 0.22)             # the feet stay planted until the body tips over
+        w = 1.0 - Q.ease((t - 0.6) / 0.22)  # the feet stay planted until the body tips over
         if w > 0.0:
             ik = plant(sk, rot, trans)[0]
             rot = dict(rot)
@@ -578,7 +524,8 @@ def _victory_keys(sk):
               neck=Q.rx(-4.0), head=Q.chain(Q.rx(-8.0), Q.rz(4.0)),
               arm_r=((-5.0, 25.0, 5.0), (-1.0, 0.0, -0.2), ("aim", (0.1, 1.0, 0.2), (-1.0, 0.0, 0.0))),
               arm_l=((9.0, -10.5, -0.5), (1.0, 0.2, -0.6), ("aim", (-0.4, -0.6, 0.6), (0.6, 0.0, -0.6))))
-    settle = pose(up, sk, pelvis=(0.5, 37.6, 0.2), chest=Q.chain(Q.rx(-5.0), Q.ry(-8.0)), head=Q.chain(Q.rx(-4.0), Q.rz(6.0)),
+    settle = pose(up, sk, pelvis=(0.5, 37.6, 0.2), chest=Q.chain(Q.rx(-5.0), Q.ry(-8.0)),
+                  head=Q.chain(Q.rx(-4.0), Q.rz(6.0)),
                   arm_r=((-5.5, 24.0, 6.0), (-1.0, 0.0, -0.2), ("aim", (0.1, 1.0, 0.25), (-1.0, 0.0, 0.0))))
     return [(0.0, rest), (0.3, crouch), (0.75, up), (1.1, up), (1.6, settle), (2.5, settle)]
 
@@ -613,7 +560,6 @@ def anim_defeat(sk, t, dur):
     return rot, trans
 
 
-
 @_cached
 def _defeat_kneel(sk):
     """Both knees on the floor, sitting back on her heels."""
@@ -629,10 +575,6 @@ def _defeat_kneel(sk):
                    ("aim", (0.0, -0.5, 1.0), (sgn * 0.3, 1.0, 0.0)))
     return rot, trans
 
-
-# ===========================================================================
-# The list
-# ===========================================================================
 
 NEW_ANIMS = [
     # name, duration (s), loop, function
@@ -662,7 +604,7 @@ NEW_ANIMS = [
 ]
 ANIMS = list(M.BLOCKOUT_ANIMS) + NEW_ANIMS
 DEATHS = ("death", "death_front", "death_left", "death_right")
-KNEELING = ("crouch_idle", "plant", "seal", "defeat")     # a hem may lie on the floor (characters/kit.py)
+KNEELING = ("crouch_idle", "plant", "seal", "defeat")  # a hem may lie on the floor (characters/kit.py)
 
 
 def _contacts(name: str, dur: float, g: M.Gait, reverse: bool = False) -> list:

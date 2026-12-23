@@ -1,45 +1,24 @@
-"""Chain Lightning Tome viewmodel: the Storm school's heavy beam weapon.
-
-The object: a thick grimoire held open in the right hand from below by an iron spine handle. Indigo
-leather boards with iron corners and a clasp, a block of parchment on each board with glowing
-blue-white script and a lightning sigil, three loose leaves on hinges of their own (`leaf_1..3`,
-riding on the left board) and a storm crystal floating over the head of the book (`orb`). The
-boards hinge on the spine (`cover_l`, `cover_r`): 0 degrees lies flat open, 90 is shut.
-
-How it moves: in idle the book breathes on the hand, the top leaf lifts in the draught and falls
-back, the crystal bobs and turns. The draw brings it up shut and lets it fall open. While the beam
-is on the client restarts `cast` every damage tick, so its first 0.05 s is the channel: the book
-cracked wide and rolled toward the crosshair, the leaves standing on end and shuddering. The rest of
-the cast is the release: the leaves slap down, the book kicks back and settles. The overheat
-(`recharge`) slams the book shut; the left hand fans the heat off the venting covers, then pulls
-the cover open and the book settles. Inspect tips the book up to read; the left hand flicks the
-three leaves over one by one, and they riffle back when it lets go.
-"""
-
-from __future__ import annotations
+"""Chain Lightning Tome, the Storm school's beam weapon: a thick grimoire held open from below by an iron spine
+handle. The boards hinge on `cover_l` and `cover_r`: 0 degrees lies flat open, 90 is shut. The client restarts
+`cast` every damage tick, so its first 0.05 s is the channel and the rest the release."""
 
 import math
 from itertools import pairwise
 
 import numpy as np
 
-from .. import common as C
-from .. import models as M
-from .. import modeltex as T
-from .. import noise as N
-from .. import quat as Q
+from .. import common as C, models as M, modeltex as T, noise as N, quat as Q
 from . import kit as K
 
 NAME = "v_chain_lightning_tome"
-SHOWS = "the Chain Lightning Tome, a grimoire held open in the right hand"
 CAST_INTERVAL = 0.5        # seconds between casts (content/defs/items.gdf)
 RECHARGE_SECONDS = 2.5     # the overheat lock the recharge clip is authored at
 LEFT_HAND = True
 IDLE_SECONDS = 4.0
 INSPECT_SECONDS = 4.0
 
-# ---- the book's frame: spine axis A (the grip axis), page normal N_ (rolled toward the player),
-# across S (toward the fore edge of the right half, screen right). Inches.
+# ---- the book's frame: spine axis A (the grip axis), page normal N_ (rolled toward the player), across S (toward the
+# fore edge of the right half, screen right). Inches.
 ROLL = -30.0                    # the page normal turned from rig.up toward the screen centre
 HINGE_LIFT = 2.15               # hinge line (page surface over the spine) above the grip axis
 PAGE_LEN, PAGE_W = 4.8, 3.0     # a page along the spine and across
@@ -50,7 +29,7 @@ OPEN = 9.0                      # idle: each half raised this far from flat (a s
 SHUT = 90.0                     # a board raised this far closes the book
 EDGE = GUTTER + PAGE_W + LIP    # the fore edge of a board, across from the hinge
 LEAVES = ("leaf_1", "leaf_2", "leaf_3")
-BASE = (-0.4, 1.0, 0.0)         # root offset of the held position: the book higher in view than a staff
+BASE = (-0.4, 1.0, 0.0)  # root offset of the held position: the book higher in view than a staff
 
 _G = np.array(M.VSTAFF_JOINTS[3][2], np.float64)
 A = M.STAFF_DIR
@@ -82,10 +61,6 @@ PALETTE = {
 STORM = (140, 166, 255)
 
 
-# ===========================================================================
-# Mesh
-# ===========================================================================
-
 def _at(a: float, s: float, n: float) -> np.ndarray:
     """A point in the book frame: along the spine, across, along the page normal from the hinge."""
     return HINGE + A * a + S * s + N_ * n
@@ -105,8 +80,6 @@ def _half(mb, rig, joint: str, side: float) -> None:
 
 
 def _spine(mb, rig) -> None:
-    """The rounded leather spine under the gutter: hidden by the blocks while open, it closes the
-    back of the book when the boards are shut. It stops short of the hand under the book's near end."""
     r = BLOCK_T + BOARD_T
     jw = rig.skin("staff")
     rows = []
@@ -129,8 +102,7 @@ def _clasp(mb, rig) -> None:
 
 
 def _leaf(mb, rig, name: str, k: int) -> None:
-    """A loose leaf on the left block, curling from its hinge (skinned to the board near the
-    gutter, to its own joint further out)."""
+    """A loose leaf on the left block, curling from its hinge."""
     lift = 0.012 * (k + 1)
     w_leaf = (0.0, 0.6, 0.9, 1.0, 1.0)
     rows = []
@@ -181,10 +153,6 @@ def _shards(mb, rig) -> None:
         verts = [c + N_ * 0.36, c - N_ * 0.36, c + radial * 0.13, c - radial * 0.13, c + side * 0.13, c - side * 0.13]
         mb.triangles(verts, uvs, tris, [rig.skin("orb")] * 6, smooth_angle=10.0)
 
-
-# ===========================================================================
-# Atlas
-# ===========================================================================
 
 def _segments_mask(h: int, w: int, segs, width: float) -> np.ndarray:
     """Anti-aliased strokes: segs [(x0, y0, x1, y1)] in pixels, `width` the stroke radius."""
@@ -291,14 +259,8 @@ def paint(atlas, rng):
     _paint_leather(atlas, rng)
 
 
-# ===========================================================================
-# Poses
-# ===========================================================================
-
 def _book(open_l=OPEN, open_r=OPEN, leaves=(0.0, 0.0, 0.0), roll=0.0, orb=0.0, orb_spin=0.0):
-    """The book's own joints: each board raised from flat (90 = shut), each leaf raised from the
-    left block (180 = turned onto the right), the book rolled about its spine toward the crosshair,
-    the crystal lifted along the page normal and turned about it."""
+    """The book's own joints: each board raised from flat (90 = shut), each leaf raised from the left block."""
     rot = {"cover_l": Q.axis_angle(A, open_l), "cover_r": Q.axis_angle(A, -open_r),
            "staff": Q.axis_angle(A, roll), "orb": Q.axis_angle(N_, orb_spin)}
     for name, deg in zip(LEAVES, leaves):
@@ -312,24 +274,8 @@ def _euler(r) -> np.ndarray:
 
 
 def _body(root=(0.0, 0.0, 0.0), move=(0.0, 0.0, 0.0), arm=(0.0, 0.0, 0.0), hand=(0.0, 0.0, 0.0)):
-    """The right arm: root, elbow and wrist rotations (rx, ry, rz in degrees) and a root offset,
-    both from the held position (BASE: the book raised into view)."""
+    """The right arm: root, elbow and wrist rotations."""
     return K.pose({"root": _euler(root), "arm_r": _euler(arm), "hand_r": _euler(hand)}, {"root": np.add(BASE, move)})
-
-
-def _world(rig, p):
-    """World rotations and positions of a pose."""
-    rot, move = p
-    local = rig.sk.local
-    trans = {name: local[rig.j(name)] + np.asarray(off, np.float64) for name, off in move.items()}
-    return rig.sk.fk(rot, trans)
-
-
-def _point(rig, p, joint: str, bind_point) -> np.ndarray:
-    """Where a point given in bind space and skinned to `joint` is in the pose p."""
-    wr, wp = _world(rig, p)
-    i = rig.j(joint)
-    return wp[i] + Q.rotate(wr[i], np.asarray(bind_point, np.float64) - rig.pos(joint))
 
 
 def _pinch(rig) -> np.ndarray:
@@ -341,9 +287,9 @@ def _pinch(rig) -> np.ndarray:
 
 
 def _grab(joint: str, point, roll=0.0, hand=(0.0, 0.0, 0.0), elbow=(-1.0, -4.0, 4.0)):
-    """A left-hand key: the pinch on `point` (book frame: along, across, normal) carried by `joint`,
-    the forearm rolled about itself (degrees; + turns the palm down), the wrist bent (rx, ry, rz) and
-    the elbow moved from its bind position (lower and forward: the forearm comes up from below)."""
+    """A left-hand key: the pinch on `point` (book frame: along, across, normal) carried by `joint`, the forearm
+    rolled about itself (degrees; + turns the palm down), the wrist bent (rx, ry, rz) and the elbow moved from
+    its bind position (lower and forward: the forearm comes up from below)."""
     return (joint, _at(*point), roll, hand, np.asarray(elbow, np.float64))
 
 
@@ -351,18 +297,15 @@ STOW = None   # a left-hand key: the arm below the screen
 
 
 def _left(rig, p, key):
-    """The left arm's joints for one key in the body pose p: the wrist bent, the forearm aimed from
-    the elbow at the key's point (wherever the book is in p) and rolled, then slid along its length
-    so that the pinch lands on it."""
     if key is STOW:
         return K.pose(move={"arm_l": K.LEFT_STOWED})
     joint, point, roll, hand, shift = key
     elbow, wrist = rig.pos("arm_l"), rig.pos("hand_l")
     q_hand = _euler(hand)
     reach = wrist - elbow + Q.rotate(q_hand, _pinch(rig) - wrist)
-    wr, wp = _world(rig, p)
+    wr, wp = rig.fk(p)
     q_root = Q.conj(wr[rig.j("root")])
-    target = _point(rig, p, joint, point)
+    target = rig.at(p, joint, point)
     aim = Q.rotate(q_root, target - wp[rig.j("root")]) - elbow - shift
     q_arm = Q.chain(Q.between(reach, aim), Q.axis_angle(reach, roll))
     slide = aim - Q.rotate(q_arm, reach) + shift
@@ -370,8 +313,7 @@ def _left(rig, p, key):
 
 
 def _with_left(rig, p, keys, t):
-    """p with the left hand keyed: [(time, key), ...]; both keys of a segment are solved in the
-    current pose, so a hand on the book follows it."""
+    """p with the left hand keyed: [(time, key), ...]."""
     if t <= keys[0][0] or t >= keys[-1][0]:
         key = keys[0][1] if t <= keys[0][0] else keys[-1][1]
         return K.add(p, _left(rig, p, key)) if key is not STOW else p
@@ -381,10 +323,6 @@ def _with_left(rig, p, keys, t):
             return K.add(p, arm)
     return p
 
-
-# ===========================================================================
-# Clips
-# ===========================================================================
 
 def _idle_body(t, dur):
     """The arm in idle: the staff's breathing, quieter, around the held position."""
@@ -396,13 +334,12 @@ def _idle_book(t, dur):
     lift = _leaf_lift(t)
     flutter = 2.0 + 2.0 * K.wave(t, dur / 4.0)
     return _book(open_l=OPEN + 0.6 * K.wave(t, dur, 0.25), open_r=OPEN + 0.6 * K.wave(t, dur, 0.25),
-                 leaves=(0.0, flutter * 0.5, lift + flutter), orb=0.12 * K.wave(t, dur / 2.0),
-                 orb_spin=360.0 * t / dur)
+                 leaves=(0.0, flutter * 0.5, lift + flutter), orb=0.12 * K.wave(t, dur / 2.0), orb_spin=360.0 * t / dur)
 
 
 def idle(rig, t, dur):
-    """The open book breathes on the hand; the top leaf lifts in the draught and falls back; the
-    crystal bobs and its splinters circle it once per loop."""
+    """The open book breathes on the hand; the top leaf lifts in the draught and falls back; the crystal bobs and
+    its splinters circle it once per loop."""
     return K.add(_idle_body(t, dur), _idle_book(t, dur))
 
 
@@ -422,8 +359,7 @@ def _home(rig):
 
 
 def draw(rig, t, dur):
-    """Brought up shut and leaning away; the wrist tosses it, the boards fall open (the leaves left
-    standing by the swing), bounce and settle."""
+    """Brought up shut and leaning away; the wrist tosses it, the boards fall open."""
     low = K.add(K.lowered(13.0), _book(SHUT, SHUT, roll=-30.0, orb=-0.6))
     rise = K.add(_body((-2.0, 0.0, -5.0), (-0.8, -1.8, -0.6), hand=(4.0, 0.0, 0.0)),
                  _book(SHUT, SHUT, roll=-26.0, orb=-0.4))
@@ -444,8 +380,7 @@ def _tremble(t: float, phase: float) -> float:
 
 
 def _channel(t, fade=1.0):
-    """The beam: book cracked flat open and rolled toward the crosshair, leaves on end, everything
-    shuddering (fade 1 full, 0 still)."""
+    """The beam: book cracked flat open and rolled toward the crosshair, leaves on end, everything shuddering."""
     j = [_tremble(t, ph) * fade for ph in (0.0, 2.2, 4.1)]
     body = _body((-0.4 + 0.2 * j[0], 0.15 * j[1], 0.3 * j[2]), (0.1, 0.12 + 0.04 * j[1], 0.28 + 0.04 * j[0]),
                  hand=(-0.5, 0.0, 0.5 * j[0]))
@@ -455,21 +390,18 @@ def _channel(t, fade=1.0):
 
 
 def cast(rig, t, dur):
-    """0-0.05 s (replayed on every tick while the beam is on): the channel. After the last tick:
-    the leaves slap down, the book kicks back and settles on the hand."""
+    """0-0.05 s (replayed on every tick while the beam is on): the channel."""
     if t <= 0.1:
         return _channel(t)
     slap = K.add(_body((1.6, 0.0, -0.6), (0.0, -0.15, -0.45), hand=(1.5, 0.0, 0.0)),
                  _book(OPEN + 5.0, OPEN + 5.0, (-2.0, 4.0, 10.0), roll=3.0, orb=-0.1))
-    over = K.add(_body((-0.4, 0.0, 0.2), (0.0, 0.04, 0.08)),
-                 _book(OPEN - 1.5, OPEN - 1.5, (0.0, 0.0, 3.0), orb=0.05))
-    return K.keyframed([(0.1, _channel(0.1, 0.5)), (0.17, slap, K.ease_in), (0.31, over),
-                        (dur, _home(rig))], t)
+    over = K.add(_body((-0.4, 0.0, 0.2), (0.0, 0.04, 0.08)), _book(OPEN - 1.5, OPEN - 1.5, (0.0, 0.0, 3.0), orb=0.05))
+    return K.keyframed([(0.1, _channel(0.1, 0.5)), (0.17, slap, K.ease_in), (0.31, over), (dur, _home(rig))], t)
 
 
 def _recharge_book(rig, t, dur):
-    """The overheat without the left hand: a spasm, the slam shut, the covers puffing as the heat
-    vents, the left board pulled open (the hand drives it), the right falling after, the settle."""
+    """The overheat without the left hand: a spasm, the slam shut, the covers puffing as the heat vents, the left
+    board pulled open (the hand drives it), the right falling after, the settle."""
     home = _home(rig)
     spasm = K.add(_body((-1.5, 0.0, 0.5), (0.0, 0.2, 0.15)), _book(-5.0, -5.0, (25.0, 45.0, 70.0), orb=0.35))
     slam = K.add(_body((4.0, 0.0, -1.0), (-0.3, -1.4, -0.6), hand=(6.0, 0.0, 0.0)),
@@ -486,15 +418,14 @@ def _recharge_book(rig, t, dur):
             (0.38, shut), (0.6, shut), (0.67, puff, K.ease_out), (0.8, shut, K.ease_in), (0.95, puff, K.ease_out),
             (1.07, shut, K.ease_in), (1.45, shut), (1.75, pull), (1.92, flop, K.ease_in), (2.08, bounce),
             (2.3, K.add(_body(), _book(OPEN, OPEN, (0.0, 2.0, 4.0)))), (dur, home)]
-    heat = 1.0 - K.smooth((t - 0.3) / 1.2) if 0.3 < t < 1.5 else 0.0     # the hot book shudders, cooling
+    heat = 1.0 - K.smooth((t - 0.3) / 1.2) if 0.3 < t < 1.5 else 0.0  # the hot book shudders, cooling
     rattle = K.pose({"staff": Q.axis_angle(A, 2.5 * heat * _tremble(t, 0.0)),
                      "hand_r": Q.rz(0.8 * heat * _tremble(t, 1.3))})
     return K.add(K.keyframed(keys, t), rattle)
 
 
 def recharge(rig, t, dur):
-    """Overheated: the book slams shut and vents; the left hand fans the heat off the cover, then
-    takes the top board by its edge and pulls the book open; it falls open and settles."""
+    """Overheated: the book slams shut and vents."""
     fan_hi = _grab("staff", (3.0, -3.0, EDGE + 2.6), roll=40.0, hand=(-25.0, 0.0, -20.0))
     fan_lo = _grab("staff", (-0.5, -1.6, EDGE + 3.4), roll=95.0, hand=(25.0, 0.0, 25.0))
     edge = _grab("cover_l", (0.4, -EDGE, -BLOCK_T - BOARD_T), roll=60.0)
@@ -511,8 +442,7 @@ LOW_ELBOW = (-1.0, -5.0, 5.0)   # inspect: the left elbow a little lower, so the
 
 
 def _turned(t: float, start: float) -> float:
-    """A leaf turned from start: the hand lifts it past upright and lets go; it falls over onto the
-    right block and bounces once."""
+    """A leaf turned from start: the hand lifts it past upright and lets go."""
     s = (t - start) / TURN
     if s <= 0.6:
         return FLICK * K.smooth(s / 0.6)
@@ -532,7 +462,7 @@ def _riffle(t: float, start: float) -> float:
 def _inspect_leaves(t: float):
     """The leaves in inspect: turned one by one, riffling back together at the end."""
     leaves = []
-    for k, start in enumerate(TURNS):                      # leaf_3 first: the top one
+    for k, start in enumerate(TURNS):  # leaf_3 first: the top one
         back = 3.05 + 0.07 * k
         angle = _turned(t, start) if t < back else _riffle(t, back)
         leaves.append(angle)
@@ -548,16 +478,14 @@ def _inspect_book(t, dur):
                         (3.2, _body((-2.0, 1.0, 2.0), (0.2, 0.4, -0.5), hand=(-8.0, 0.0, 2.0))),
                         (3.55, _body((1.0, 0.0, -0.5)), K.ease_in),
                         (3.75, _body((-0.3, 0.0, 0.0))), (dur, rest)], t)
-    held = K.smooth(t / 0.4) * (1.0 - K.smooth((t - 3.5) / 0.5))       # 0 at both ends: the idle book
+    held = K.smooth(t / 0.4) * (1.0 - K.smooth((t - 3.5) / 0.5))  # 0 at both ends: the idle book
     book = K.blend(_idle_book(0.0, IDLE_SECONDS),
                    _book(leaves=_inspect_leaves(t), roll=-14.0, orb=0.1 * K.wave(t, 1.0), orb_spin=-120.0), held)
     return K.add(body, book)
 
 
 def inspect(rig, t, dur):
-    """Tilts the book up to read; the left hand flicks three leaves over one after another (it pinches
-    the far corner, lifts the leaf past upright and lets it fall); it draws back and the leaves riffle
-    home; the book goes down."""
+    """Tilts the book up to read; the left hand flicks three leaves over one after another."""
     corner = (PAGE_LEN / 2 - 0.35, -(GUTTER + PAGE_W - 0.25), 0.04)
     hover = _grab("cover_l", (PAGE_LEN / 2 - 0.2, -(GUTTER + PAGE_W - 0.6), 1.4), roll=45.0, elbow=LOW_ELBOW)
     keys = [(0.3, STOW)]
@@ -569,12 +497,6 @@ def inspect(rig, t, dur):
     return _with_left(rig, _inspect_book(t, dur), keys, t)
 
 
-ANIMS = [
-    # name, seconds, loops, clip
-    ("idle", IDLE_SECONDS, True, idle),
-    ("draw", K.DEPLOY_SECONDS, False, draw),
-    ("cast", CAST_INTERVAL, False, cast),
-    ("recharge", RECHARGE_SECONDS, False, recharge),
-    ("inspect", INSPECT_SECONDS, False, inspect),
-]
+ANIMS = K.clips(idle=(IDLE_SECONDS, idle), draw=draw, cast=(CAST_INTERVAL, cast),
+                recharge=(RECHARGE_SECONDS, recharge), inspect=(INSPECT_SECONDS, inspect))
 EVENTS = [("cast", 0, "cast_release")]

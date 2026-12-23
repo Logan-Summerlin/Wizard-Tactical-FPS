@@ -1,36 +1,16 @@
-"""Blood Hexer (Ashen Covenant): a haughty curse-caster from an old noble house, gothic and
-immaculate, who looks down her nose at everyone. Covenant scheme (paint.COVENANT): black cloth,
-dark navy ribbons and linings, dark red trim, and the team's crimson on the three hems of her
-dress, the front of her bodice, the band of her hat and the big bow at her back. Her deep wine
-hair, her pale skin and a glowing blood-red gem in her cameo are her own accents. She holds a
-slender hex wand daintily.
-
-Two big drill ringlets of wine-red hair spiral down from high on the sides of her head (each a
-real coil of five turns, tied with a navy bow) and bounce on two swinging joints each; a swept
-fringe and long side locks frame a pale face with half-lidded crimson eyes, long lashes, a beauty
-mark and a small smirk, chin raised. A small black top hat sits tilted on her crown with a crimson
-band, a navy rosette, a black plume and two navy ribbon tails. A high black collar edged in lace
-with a cameo brooch, puffed black sleeves with lace frills, long black opera gloves, a black bodice
-with a crimson laced stomacher, and a bell-shaped knee-length dress of three black tiers, each with
-a deep crimson scalloped lace hem, a navy ribbon above it and a pale picot edge; a very large
-crimson bow at the back whose two long tails swing. Black tights and laced heeled boots.
-"""
-
-from __future__ import annotations
+"""Blood Hexer (Ashen Covenant): a haughty curse-caster from an old noble house, gothic and immaculate. Her own
+accents are deep wine hair, pale skin and the glowing blood-red gem of her cameo."""
 
 import math
 
 import numpy as np
 
 from .. import quat as Q
-from . import glove, kit
-from . import paint as P
+from . import glove, kit, paint as P
 from .rig import Dangle
 
 NAME = "blood_hexer"
 TEAM = "covenant"
-TITLE = "Blood Hexer"
-BLURB = "A haughty noble curse-caster in drill curls, a tilted top hat and a three-tiered gothic dress."
 FOCUS = "wand"
 
 BUILD = kit.Build(bust=1.0, waist=0.92, hips=1.0, head=1.03)
@@ -42,19 +22,19 @@ BLACK, BLACK_DARK, BLACK_LIGHT = P.COVENANT.cloth, P.COVENANT.cloth_shade, P.COV
 NAVY, NAVY_DARK = P.COVENANT.second, P.COVENANT.second_shade
 RED, RED_DARK = P.COVENANT.trim, P.COVENANT.trim_shade
 SILVER = P.COVENANT.metal
-PICOT = (168, 156, 172)                # the pale lace edges: thin lines only
+PICOT = (168, 156, 172)  # the pale lace edges: thin lines only
 GEM = (255, 48, 72)
 BOOT = (30, 26, 34)
 
 SWATCHES = {
     "silver": P.Swatch(SILVER, spec=0.7),
-    "band": P.Swatch((0, 0, 0), team=True),        # hat band, the bow and its tails: crimson
+    "band": P.Swatch((0, 0, 0), team=True),  # hat band, the bow and its tails: crimson
     "navy": NAVY,
     "lining": NAVY_DARK,
     "gem": P.Swatch(GEM, illum=1.0, spec=0.6),
     "cameo": RED_DARK,
     "plume": (30, 22, 34),
-    "curl": HAIR,                                  # the drill coils (painted as hair in paint())
+    "curl": HAIR,  # the drill coils (painted as hair in paint())
 }
 # Black silk opera gloves: sewn points on the back, a cameo, a crimson frill at the wrist.
 GLOVES = glove.Look(BLACK, BLACK_DARK, BLACK_LIGHT, trim=RED, plate=RED_DARK, gem=GEM, seam=BLACK_LIGHT, style="silk")
@@ -89,8 +69,8 @@ JOINTS = [
 # Chin up, head a little to the side: she looks down her nose at you.
 STANCE = {"head": Q.chain(Q.rz(-5.0), Q.rx(-8.0)), "chest": Q.rx(-3.0)}
 
-# The dress's tiers, top to bottom: rows of (height, half-width, half-depth), the scallops of the
-# hem and how deep they hang. The atlas rect of each is painted alike (_paint_tier).
+# The dress's tiers, top to bottom: rows of (height, half-width, half-depth), the scallops of the hem and how deep
+# they hang. The atlas rect of each is painted alike (_paint_tier).
 TIERS = (
     ("skirt", ((43.6, 5.2, 4.0), (40.5, 7.3, 5.8), (37.5, 9.4, 7.6), (34.3, 11.1, 9.2)), 9, 0.9),
     ("cloak", ((38.0, 8.4, 6.7), (35.0, 10.0, 8.2), (32.0, 11.7, 9.8), (28.8, 12.8, 11.0)), 10, 0.9),
@@ -100,8 +80,6 @@ BOOT_TOP = 13.2                       # height of the boots' cuffs
 GLOVE_TOP = 15.6                      # the gloves' tops (distance from the body axis)
 HEM_TOP = 0.58                        # where each tier's crimson hem starts (v of its rect)
 
-
-# --------------------------------------------------------------------------- helpers
 
 def _unit(v) -> np.ndarray:
     v = np.asarray(v, np.float64)
@@ -133,13 +111,13 @@ class _Polyline:
 
 
 def _bell_skin(fig: kit.Figure):
-    """The bell skirt: the pelvis carries it; toward the hem the front follows the thighs by
-    half and the sides and the back swing on skirt_l, skirt_r and skirt_b (whose tips stay off
-    the floor, so the hem rests on it when she kneels)."""
+    """The bell skirt: the pelvis carries it; toward the hem the front follows the thighs by half and the sides and
+    the back swing on skirt_l, skirt_r and skirt_b (whose tips stay off the floor, so the hem rests on it when
+    she kneels)."""
     def skin(p):
         x, y, z = float(p[0]), float(p[1]), float(p[2]) - 0.1
         share = float(np.clip((37.0 - y) / 12.0, 0.0, 1.0))
-        phi = math.degrees(math.atan2(abs(x), z))                 # 0 front .. 180 back
+        phi = math.degrees(math.atan2(abs(x), z))  # 0 front .. 180 back
         tent = lambda centre: share * max(0.0, 1.0 - abs(phi - centre) / 90.0)
         left = float(np.clip(0.5 + x / 9.0, 0.0, 1.0))
         thigh = 0.85 * tent(0.0)
@@ -152,8 +130,7 @@ def _bell_skin(fig: kit.Figure):
 
 
 def _arm_tube(fig: kit.Figure, side: str, ts, offset, rect: str, sides: int, upto: int = 2) -> None:
-    """A tube around an arm through positions ts (distance from the body axis), `offset(s)`
-    inches off the skin: finer than fig.shell where the profile matters (a puffed sleeve)."""
+    """A tube around an arm through positions ts (distance from the body axis), `offset(s)` inches off the skin."""
     sgn = 1.0 if side == "l" else -1.0
     rings = []
     for i, t in enumerate(ts):
@@ -167,20 +144,16 @@ def _arm_tube(fig: kit.Figure, side: str, ts, offset, rect: str, sides: int, upt
 
 
 def _bow_loops(fig: kit.Figure, knot, across, up, size: float, rect: str, skin, squash, upto: int = 2) -> None:
-    """A small two-loop ribbon bow at `knot`: loops toward +-across, tilted up; `squash` flattens
-    each loop (x, y, z) into a ribbon's lens."""
+    """A small two-loop ribbon bow at `knot`: loops toward +-across, tilted up; `squash` flattens each loop."""
     across, up = _unit(across), _unit(up)
     for k in (-1.0, 1.0):
         c = np.asarray(knot, np.float64) + across * k * size * 0.9 + up * size * 0.25
         fig.ball(c, size * 0.75, rect, skin, sides=6, squash=squash, upto=upto)
 
 
-# --------------------------------------------------------------------------- hair
-
 def _coil_rows(fig: kit.Figure, axis: _Polyline, sgn: float):
-    """The rows of a drill ringlet: a fat ribbon of hair wound five times round the axis, its
-    turns overlapping, so it reads as a stack of curls. Each row is a cross-section (an ellipse
-    long along the axis); u runs round it from the outside of the coil."""
+    """The rows of a drill ringlet: a fat ribbon of hair wound five times round the axis, its turns overlapping, so
+    it reads as a stack of curls."""
     turns = 5.0
     per_turn, ring = fig.pick(8, 8, 9), fig.pick(5, 4, 3)
     total = int(turns * per_turn)
@@ -213,12 +186,12 @@ def _drill(fig: kit.Figure, side: str, sgn: float) -> None:
     # the hair swept up from the side of the head to the tie
     fig.lock([fig.head_point(sgn * 72, 67.0, 0.3), fig.head_point(sgn * 85, 69.0, 0.9), root + (0, 0.6, 0),
               root + (sgn * 0.6, -0.8, -0.3)], 3.4, 2.4, "head", sides=6, root=0.9, v=(0.1, 0.4))
-    fig.sweep([top, mid, tip], [(1.5, 1.5), (1.0, 1.0), (0.2, 0.2)], "hair", skin, sides=5, upto=0)   # the core
+    fig.sweep([top, mid, tip], [1.5, 1.0, 0.2], "hair", skin, sides=5, upto=0)   # the core
     rows = _coil_rows(fig, axis, sgn)
     fig.grid(rows, "curl", skin, outward=axis.at(axis.length * 0.4), closed=True, smooth_angle=75.0)
     # the tie: a silver ring and a navy bow
-    fig.sweep([root + (0, 0.5, 0), root + (sgn * 0.3, -0.7, -0.2)], (1.2, 1.2), "cameo", "head", sides=8,
-              cap_start=False, cap_end=False, upto=1)
+    fig.sweep([root + (0, 0.5, 0), root + (sgn * 0.3, -0.7, -0.2)], 1.2, "cameo", "head", sides=8, cap_start=False,
+              cap_end=False, upto=1)
     _bow_loops(fig, root + np.array([sgn * 1.0, 0.2, 0.0]), (0.0, 0.0, 1.0), (sgn, 0.6, 0.0), 1.3, "navy",
                "head", (0.45, 0.75, 1.15), upto=1)
 
@@ -248,22 +221,19 @@ def _hair(fig: kit.Figure) -> None:
         _drill(fig, side, sgn)
 
 
-# --------------------------------------------------------------------------- hat
-
 def _hat(fig: kit.Figure) -> None:
-    """A small top hat tilted to her left: a crimson band, a navy rosette with a gem, a black
-    plume sweeping back and two navy ribbon tails."""
+    """A small top hat tilted to her left: a crimson band, a navy rosette with a gem, a black plume sweeping back
+    and two navy ribbon tails."""
     n = _unit((0.30, 0.95, 0.10))
     c0 = np.array([1.6, 72.5, 0.2])
     fr = _unit(np.array([0, 0, 1.0]) - n * n[2])
-    sd = np.cross(fr, n)                               # toward her right
+    sd = np.cross(fr, n)  # toward her right
     crown = [c0, c0 + n * 2.2, c0 + n * 4.4, c0 + n * 6.3]
     fig.sweep(crown, [(2.85, 2.65), (2.62, 2.42), (2.75, 2.55), (3.15, 2.95)], "headgear", "head", sides=10,
               cap_start=False)
     fig.disc(c0 + n * 0.1, 2.7, 4.9, "brim", "head", under="lining", normal=n, front=(0, 0, 1),
              wave=lambda az: 1.2 * math.sin(math.radians(az)) ** 2, sides=10)
-    fig.sweep([c0 + n * 0.25, c0 + n * 1.75], (2.92, 2.72), "band", "head", sides=10, cap_start=False,
-              cap_end=False)
+    fig.sweep([c0 + n * 0.25, c0 + n * 1.75], (2.92, 2.72), "band", "head", sides=10, cap_start=False, cap_end=False)
     rosette = c0 + n * 1.0 - sd * 2.95 + fr * 0.9
     fig.ball(rosette, 1.05, "navy", "head", sides=8, squash=(0.45, 1.0, 1.0), upto=1)
     with fig.no_outline():
@@ -283,11 +253,9 @@ def _hat(fig: kit.Figure) -> None:
                   up=(0, 0, -1), upto=1)
 
 
-# --------------------------------------------------------------------------- outfit
-
 def _collar(fig: kit.Figure) -> None:
-    """A high black collar edged in lace (low at the front, under the chin) and a cameo
-    brooch with a glowing gem at the throat."""
+    """A high black collar edged in lace (low at the front, under the chin) and a cameo brooch with a glowing gem
+    at the throat."""
     n = fig.pick(12, 8, 6)
     rows = []
     for k, (y_front, y_back, r, off) in enumerate(((59.3, 59.3, 2.05, 0.0), (61.0, 62.2, 1.95, 0.0),
@@ -299,7 +267,7 @@ def _collar(fig: kit.Figure) -> None:
             y = y_front + (y_back - y_front) * back
             rr = r + off * back
             pts.append((rr * math.sin(a), y, 0.2 + rr * math.cos(a)))
-        rows.append((1.0 - k / 2.0, pts))             # v = 0 at the top edge, as at a frill's rim
+        rows.append((1.0 - k / 2.0, pts))  # v = 0 at the top edge, as at a frill's rim
     sk = lambda p: ("neck", "chest", 0.5 if p[1] < 60.0 else 1.0)
     fig.grid(rows, "extra_b", sk, outward=(0.0, 61.0, 0.2), closed=True)
     fig.disc((0.0, 59.0, 3.2), 0.0, 1.05, "silver", "chest", normal=(0, 0.25, 1), front=(0, 1, 0), squash=0.78,
@@ -320,10 +288,10 @@ def _sleeves(fig: kit.Figure) -> None:
 
 
 def _tier(fig: kit.Figure, rows, rect: str, lobes: int, depth: float, lining: str | None = None) -> None:
-    """One flared tier of the dress: rows of (height, half-width, half-depth); a ruffled
-    surface whose hem hangs in `lobes` scallops `depth` deep."""
+    """One flared tier of the dress: rows of (height, half-width, half-depth); a ruffled surface whose hem hangs in
+    `lobes` scallops `depth` deep."""
     n = fig.pick(lobes * 3, lobes * 2, 12)
-    fit = 1.0 / math.cos(math.pi / n)                 # around the circle, not inside it: tiers stay nested
+    fit = 1.0 / math.cos(math.pi / n)  # around the circle, not inside it: tiers stay nested
     skin = _bell_skin(fig)
     y_top, y_hem = rows[0][0], rows[-1][0]
     grid = []
@@ -332,32 +300,31 @@ def _tier(fig: kit.Figure, rows, rect: str, lobes: int, depth: float, lining: st
         pts = []
         for i in range(n):
             a = -math.pi + 2.0 * math.pi * i / n
-            lobe = math.sin(math.pi * ((i * lobes / n) % 1.0))     # 0 between two scallops
+            lobe = math.sin(math.pi * ((i * lobes / n) % 1.0))  # 0 between two scallops
             wob = (1.0 + 0.05 * s * (lobe - 0.5)) * fit
             pts.append((rs * wob * math.sin(a), y - depth * s ** 3 * lobe, 0.1 + rf * wob * math.cos(a)))
         grid.append((s, pts))
     fig.grid(grid, rect, skin, outward=(0.0, (y_top + y_hem) / 2.0, 0.0), closed=True)
     if lining:
         with fig.no_outline():
-            inside = [(v, pts[::-1]) for v, pts in grid[-2:]]          # u grows to the left seen from outside
+            inside = [(v, pts[::-1]) for v, pts in grid[-2:]]  # u grows to the left seen from outside
             fig.grid(inside, lining, skin, closed=True)
 
 
 def _dress(fig: kit.Figure) -> None:
-    fig.shell("torso", 41.0, 50.8, "extra_a", offset=0.3, sides=14)              # the laced corset
+    fig.shell("torso", 41.0, 50.8, "extra_a", offset=0.3, sides=14)  # the laced corset
     for rect, rows, lobes, depth in reversed(TIERS):
         _tier(fig, rows, rect, lobes, depth, lining="lining" if rect == "extra_c" else None)
 
 
 def _bow(fig: kit.Figure) -> None:
-    """The very large crimson bow at the back of the waist, a navy knot and two long swinging
-    tails."""
+    """The very large crimson bow at the back of the waist, a navy knot and two long swinging tails."""
     sk = ("spine", "pelvis", 0.7)
     for side, sgn in fig.sides:
         lobe = [(0.8, 44.0, -6.9), (3.0, 45.5, -7.8), (6.2, 47.0, -8.3), (9.0, 46.8, -8.0), (10.4, 45.6, -7.4),
                 (10.8, 44.8, -7.2)]
         fig.sweep([(sgn * x, y, z) for x, y, z in lobe],
-                  [(0.8, 0.5), (2.1, 0.95), (3.2, 1.2), (3.3, 1.1), (2.3, 0.85), (0.0, 0.0)], "band", sk, sides=6,
+                  [(0.8, 0.5), (2.1, 0.95), (3.2, 1.2), (3.3, 1.1), (2.3, 0.85), 0.0], "band", sk, sides=6,
                   up=(0, 0, 1))
         skin = fig.chain_skin("spine", f"tail_{side}", f"tail_{side}2")
         j, j2, tip = fig.pos(f"tail_{side}"), fig.pos(f"tail_{side}2"), np.asarray(TAIL_TIP[side])
@@ -365,8 +332,6 @@ def _bow(fig: kit.Figure) -> None:
         fig.sweep(path, [(1.4, 0.3), (1.6, 0.3), (1.9, 0.3), (2.1, 0.3), (2.3, 0.3), (0.0, 0.1)], "band",
                   skin, sides=4, up=(0, 0.3, -1))
     fig.ball((0.0, 44.2, -7.3), 1.55, "navy", sk, sides=6, squash=(1.0, 1.1, 0.75))
-
-
 
 
 def _boots(fig: kit.Figure) -> None:
@@ -385,21 +350,20 @@ def _v_of(part: str, at: float) -> float:
 
 
 def _limb(fig: kit.Figure, part: str, lo: float, hi: float) -> None:
-    """Part of a bare limb, mapped into its rect where the whole limb would put it (so the
-    gloves, tights and boots painted on the rect land where they belong)."""
+    """Part of a bare limb, mapped into its rect where the whole limb would put it."""
     kind = "arm" if part.startswith("arm") else "leg"
     v = sorted((_v_of(part, lo), _v_of(part, hi)))
     fig.shell(part, lo, hi, kind, sides=kit.BODY_SIDES[kind], cap_hi="skin", v=tuple(v))
 
 
 def build(fig: kit.Figure) -> None:
-    fig.torso(lo=50.0)                    # under the corset and the dress there is no body
+    fig.torso(lo=50.0)  # under the corset and the dress there is no body
     fig.neck()
     fig.head()
     for side, _ in fig.sides:
-        _limb(fig, f"arm_{side}", 11.5, kit.ARM_END)                 # under the puffed sleeve
+        _limb(fig, f"arm_{side}", 11.5, kit.ARM_END)  # under the puffed sleeve
         fig.hand(side, cut=GLOVE_CUT)
-        _limb(fig, f"leg_{side}", BOOT_TOP - 1.0, 28.0)                 # under the boots and the dress
+        _limb(fig, f"leg_{side}", BOOT_TOP - 1.0, 28.0)  # under the boots and the dress
         fig.foot(side, heel=1.4)
     _hair(fig)
     _hat(fig)
@@ -410,11 +374,8 @@ def build(fig: kit.Figure) -> None:
     _boots(fig)
 
 
-# --------------------------------------------------------------------------- texture
-
 def _lace_edge(u, v, count: int, top: float):
-    """(lace band, its pattern, the picot line): a band from `top` to the bottom of a rect with
-    a row of small scallops and a row of eyelets in it, a pale picot line along its lower edge."""
+    """(lace band, its pattern, the picot line)."""
     lace = P.band(v, top, 1.01)
     w = (v - top) / (1.0 - top)
     inner = P.scallop(u, w, count * 2, 0.55, 0.12) - P.scallop(u, w, count * 2, 0.62, 0.12)
@@ -428,7 +389,7 @@ def _paint_tier(canvas: P.Canvas, rng, rect: str, lobes: int) -> None:
     u, v = canvas.uv(rect)
     img = P.mix(P.flat(u, BLACK), BLACK_DARK, P.folds(rng, u, v, lobes, depth=0.9, wobble=0.3))
     img = P.mix(img, BLACK_LIGHT, P.band(np.abs(((u * lobes) % 1.0) - 0.25), 0.0, 0.02) * P.band(v, 0.1, HEM_TOP))
-    edge = P.scallop(u, v, lobes * 2, HEM_TOP, 0.07)                 # the crimson starts in small scallops
+    edge = P.scallop(u, v, lobes * 2, HEM_TOP, 0.07)  # the crimson starts in small scallops
     img = P.mix(img, NAVY, P.band(v, HEM_TOP - 0.07, HEM_TOP - 0.03))
     lace, pattern, picot = _lace_edge(u, v, lobes, HEM_TOP)
     hem = edge * lace
@@ -441,7 +402,7 @@ def _paint_tier(canvas: P.Canvas, rng, rect: str, lobes: int) -> None:
 
 
 def _paint_bodice(canvas: P.Canvas) -> None:
-    u, v = canvas.uv("torso")                    # black bodice, a crimson stomacher to the collar
+    u, v = canvas.uv("torso")  # black bodice, a crimson stomacher to the collar
     img = P.mix(P.flat(u, BLACK), BLACK_DARK, P.band(np.abs(u - 0.5), 0.3, 0.5))
     width = 0.05 + 0.07 * np.clip(v - 0.15, 0.0, 1.0)
     front = P.band(np.abs(u - 0.5), 0.0, width) * P.band(v, 0.16, 1.01)
@@ -452,8 +413,7 @@ def _paint_bodice(canvas: P.Canvas) -> None:
     img = P.mix(img, PICOT, P.band(np.abs(u - 0.5), 0.0, 0.11) * P.band(v, 0.0, 0.035))
     canvas.put("torso", img, spec=0.06)
     canvas.set_team("torso", front * (1.0 - bows), keep_shading=False)
-
-    u, v = canvas.uv("extra_a")                  # corset: black boning, the stomacher laced in navy
+    u, v = canvas.uv("extra_a")  # corset: black boning, the stomacher laced in navy
     img = P.mix(P.flat(u, BLACK), BLACK_DARK, P.band(np.abs(u - 0.5), 0.3, 0.5) + P.stripes(u + 0.03, 10, 0.08))
     front = P.band(np.abs(u - 0.5), 0.0, 0.12 - 0.05 * v)
     img = P.mix(img, (205, 205, 205), front)
@@ -468,13 +428,13 @@ def _paint_bodice(canvas: P.Canvas) -> None:
 
 
 def _paint_frills(canvas: P.Canvas) -> None:
-    u, v = canvas.uv("sleeve")                   # puffed sleeves: black, gathered, a navy slash
+    u, v = canvas.uv("sleeve")  # puffed sleeves: black, gathered, a navy slash
     img = P.mix(P.flat(u, BLACK), BLACK_DARK, P.stripes(u + 0.02, 10, 0.3) * P.band(np.abs(v - 0.5), 0.12, 0.5))
     img = P.mix(img, BLACK_DARK, P.band(np.abs(u - 0.5), 0.36, 0.5))
     img = P.mix(img, NAVY, P.band(np.abs(u - 0.5), 0.0, 0.05) * P.band(np.abs(v - 0.5), 0.0, 0.3))
     img = P.mix(img, BLACK_LIGHT, P.band(np.abs(u - 0.42), 0.0, 0.015) * P.band(np.abs(v - 0.5), 0.0, 0.3))
     canvas.put("sleeve", img, spec=0.08)
-    u, v = canvas.uv("extra_b")                  # collar and frills: black lace, a picot edge
+    u, v = canvas.uv("extra_b")  # collar and frills: black lace, a picot edge
     img = P.mix(P.flat(u, BLACK), BLACK_DARK, P.stripes(u * 3.0, 8, 0.3))
     img = P.mix(img, RED_DARK, P.scallop(u, 1.0 - v, 16, 0.0, 0.0) * P.band(v, 0.0, 0.22))
     img = P.mix(img, PICOT, P.band(v, 0.0, 0.05) * P.stripes(u, 48, 0.6))
@@ -493,13 +453,13 @@ def _paint_hat(canvas: P.Canvas) -> None:
 def _paint_limbs(canvas: P.Canvas) -> None:
     P.paint_skin(canvas, SKIN, SKIN_SHADE)
     glove_top = _v_of("arm", GLOVE_TOP)
-    P.paint_bands(canvas, "arm", [(glove_top, 1.0, BLACK)])                   # long opera gloves
+    P.paint_bands(canvas, "arm", [(glove_top, 1.0, BLACK)])  # long opera gloves
     u, v = canvas.uv("arm")
     gloved = P.band(v, glove_top, 1.01)
     canvas.px("arm")[...] = P.mix(P.mix(canvas.px("arm"), BLACK_DARK, gloved * P.band(np.abs(u - 0.5), 0.34, 0.5)),
                                   BLACK_LIGHT, gloved * P.band(np.abs(u - 0.42), 0.0, 0.02))
     glove.paint(canvas, GLOVES)
-    P.paint_bands(canvas, "leg", [(0.0, 1.0, (40, 30, 44))])                  # black tights with a sheen
+    P.paint_bands(canvas, "leg", [(0.0, 1.0, (40, 30, 44))])  # black tights with a sheen
     u, v = canvas.uv("leg")
     tights = P.mix(canvas.px("leg"), (24, 18, 28), P.band(np.abs(u - 0.5), 0.34, 0.5))
     canvas.px("leg")[...] = P.mix(tights, (78, 62, 84), P.band(np.abs(u - 0.44), 0.0, 0.025))
@@ -530,9 +490,9 @@ def _paint_face(canvas: P.Canvas) -> None:
 
 
 def _heavy_lids(canvas: P.Canvas, face: P.Face) -> None:
-    """Half-lidded eyes: the upper lid drawn down over the top of each eye along a line that
-    rises to the outer corner, the lash line moved down with it (the eye geometry of
-    paint.paint_face: eyes 2.1 in either side of the middle, 1.14 by 1.02 in)."""
+    """Half-lidded eyes: the upper lid drawn down over the top of each eye along a line that rises to the outer
+    corner, the lash line moved down with it (the eye geometry of paint.paint_face: eyes 2.1 in either side of
+    the middle, 1.14 by 1.02 in)."""
     u, v = canvas.uv("face")
     X = (u - 0.5) * P.FACE_ARC
     Y = (P.FACE_TOP - P.FACE_EYES) - v * P.FACE_HEIGHT
@@ -551,8 +511,7 @@ def _heavy_lids(canvas: P.Canvas, face: P.Face) -> None:
 
 
 def _paint_curl(canvas: P.Canvas) -> None:
-    """The drill coils: u runs round each turn from its outside: the underside tucked in
-    shadow, a glossy band on the upper bulge."""
+    """The drill coils: u runs round each turn from its outside."""
     u, v = canvas.uv("curl")
     img = P.steps(u, [HAIR, HAIR_DARK, HAIR_DARK, HAIR_DARK, HAIR_DARK, HAIR, HAIR_LIGHT, HAIR])
     canvas.put("curl", img, spec=0.25, body=True)

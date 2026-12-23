@@ -1,25 +1,4 @@
-"""Valve 220 .map writer (TrenchBroom "Valve" format) and a small reader.
-
-Output layout (what TrenchBroom itself writes)::
-
-    // Game: Spellstrike
-    // Format: Valve
-    // entity 0
-    {
-    "classname" "worldspawn"
-    "mapversion" "220"
-    // brush 0
-    {
-    ( x y z ) ( x y z ) ( x y z ) texture [ ux uy uz uoff ] [ vx vy vz voff ] rot scale_u scale_v
-    ...
-    }
-    }
-
-The writer is deterministic: entities and keys are emitted in insertion
-order and numbers are printed with at most 6 decimals.
-"""
-
-from __future__ import annotations
+"""Valve 220 .map writer (TrenchBroom's "Valve" format) and a small reader."""
 
 import re
 from dataclasses import dataclass, field
@@ -32,8 +11,8 @@ GAME_NAME = "Spellstrike"
 
 
 def fmt_num(x: float) -> str:
-    """Format a number compactly: integers without a decimal point, other
-    values with up to 6 decimals and no trailing zeros; never '-0'."""
+    """Format a number compactly: integers without a decimal point, other values with up to 6 decimals and no
+    trailing zeros; never '-0'."""
     if abs(x - round(x)) < 1e-9:
         r = int(round(x))
         return "0" if r == 0 else str(r)
@@ -83,8 +62,7 @@ class Entity:
 
 
 def point_entity(classname: str, origin: Vec3, **keys: object) -> Entity:
-    """Point entity at ``origin``; keyword arguments become key/values
-    (use ``_color=...`` style names; values may be numbers or tuples)."""
+    """Point entity at ``origin``; keyword arguments become key/values."""
     e = Entity(classname)
     e.set("origin", tuple(origin))
     for k, v in keys.items():
@@ -159,10 +137,6 @@ class MapFile:
             fh.write(self.to_text())
 
 
-# ---------------------------------------------------------------------------
-# Reader (used by bridge_check.py; deliberately minimal)
-# ---------------------------------------------------------------------------
-
 @dataclass
 class ParsedEntity:
     keys: list[tuple[str, str]]          # in file order, duplicates preserved
@@ -181,17 +155,12 @@ class ParsedEntity:
                 return
         self.keys.append((key, value))
 
-    def remove(self, key: str) -> None:
-        self.keys = [(k, v) for k, v in self.keys if k != key]
-
     @property
     def classname(self) -> str:
         return self.get("classname", "") or ""
 
 
 _KV_RE = re.compile(r'^"([^"]*)"\s+"([^"]*)"\s*$')
-# Texture name follows the third ')' of a face line; names never contain spaces.
-_FACE_TEX_RE = re.compile(r"^\s*\(([^)]*)\)\s*\(([^)]*)\)\s*\(([^)]*)\)\s*(\S+)")
 
 
 def parse_map(text: str) -> list[ParsedEntity]:
@@ -236,32 +205,3 @@ def parse_map(text: str) -> list[ParsedEntity]:
     if depth != 0:
         raise ValueError("unbalanced braces at end of file")
     return entities
-
-
-def face_texture(face_line_text: str) -> str:
-    m = _FACE_TEX_RE.match(face_line_text)
-    if not m:
-        raise ValueError(f"cannot parse face line: {face_line_text}")
-    return m.group(4)
-
-
-def replace_face_texture(face_line_text: str, texture: str) -> str:
-    """Return a face line with its texture name replaced."""
-    m = _FACE_TEX_RE.match(face_line_text)
-    if not m:
-        raise ValueError(f"cannot parse face line: {face_line_text}")
-    return face_line_text[:m.start(4)] + texture + face_line_text[m.end(4):]
-
-
-def write_parsed(entities: Sequence[ParsedEntity]) -> str:
-    """Serialise parsed entities back to .map text (brush lines verbatim)."""
-    lines: list[str] = [f"// Game: {GAME_NAME}", "// Format: Valve"]
-    for e in entities:
-        lines.append("{")
-        lines.extend(f'"{k}" "{v}"' for k, v in e.keys)
-        for b in e.brushes:
-            lines.append("{")
-            lines.extend(b)
-            lines.append("}")
-        lines.append("}")
-    return "\n".join(lines) + "\n"

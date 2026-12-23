@@ -1,41 +1,4 @@
-"""ashford_gb: Ashford Keep layout v0, the lit gray-box for the Phase 1 gate.
-
-PROJECT_PLAN §14.4 (Ashford Keep, "a besieged castle at dusk") and §19.3
-sprint 2 ("Gray-box Ashford Keep layout v0"). The Phase 1 exit criterion is
-"bunny-hop through a lit gray-box map", and this is that map.
-
-Layout (+X east, +Y north; envelope 4064 x 3584 x 800 units, play space z -160..512)::
-
-          A tower  [ A great hall  ]         [ Warden ]           [ chapel   ]
-          (stairs) [ Nexus A, warm ]--ws_a--[ spawn  ]----ws_b---[ Nexus B  ]
-             |     [  torches      ]   ws_south          [ courtyard, sky   ]
-         rampart          |            mid_north         [ walkway, ladder  ]
-          (long A,    a_link_n             |          b_link       |
-          ~2700 u     a_link -------[ inner bailey ]------+     catacomb exit
-          sightline)                [ mid, plat lift ]          crypt
-             |                       gate_north                  |
-          A yard                    [ gatehouse ]          catacomb tunnel
-             |                       portcullis               (z = -160)
-          a_approach ------[ Covenant spawn ]-------b_approach  B yard -- stairs down
-
-Every space is an axis-aligned *air box*; :class:`mapgen.NegativeSpace`
-fills the rest of the envelope with structural solid, so the map cannot
-leak and walls are as thick as the gaps between boxes. The intended
-openings are asserted (``CONNECTIONS``), so an accidental hole between two
-rooms fails the build. Props, stairs, ramps and cover are added as world
-brushes or func_detail inside the air.
-
-Metrics (§14.1): corridors 160 wide, doorways 128-256 wide and 128-192
-tall, crouch cover 40, standing cover 96, ledges 40/56, sky at z=512.
-Approximate run paths at 240 u/s (polylines through the doorways; see
-content/maps/README.md): Covenant -> A 5550 u / 23 s by the rampart, 3600 u /
-15 s through mid; Covenant -> B 4400 u / 18 s by the catacombs, 3200 u / 13 s
-through mid; Warden -> A 1700 u / 7 s, Warden -> B 2000 u / 8.5 s; Warden
-rotation A <-> B 3700 u / 15.5 s. The mid routes are shorter than the
-plan's 18-24 s, which the portcullis timer compensates for (v1 tuning item).
-"""
-
-from __future__ import annotations
+"""Ashford Keep's gray box: the lit rooms, connections and gameplay entities that ashford_mvp and the tests build on."""
 
 from ..brushes import box, prism, ramp, ramp_run, stairs
 from ..mapfile import MapFile, brush_entity, point_entity
@@ -49,8 +12,7 @@ SPAWN_Z = 40
 ENV_MINS = (-2080, -1792, -224)
 ENV_MAXS = (1984, 1792, 576)
 
-# Texture themes: (floor, wall, ceiling). Hero areas use castle textures,
-# connective tissue uses the gray-box set.
+# Texture themes: (floor, wall, ceiling). Hero areas use castle textures, connective tissue uses the gray-box set.
 GB = ("gb_floor", "gb_wall", "gb_ceil")
 TRIM = ("gb_floor", "gb_trim", "gb_trim")
 HALL = ("stone_floor1", "stone_brick1", "wood_plank1")
@@ -61,8 +23,8 @@ COURT = ("dirt1", "stone_brick1", "sky_dusk")
 CHAPEL = ("stone_floor1", "plaster1", "wood_plank1")
 RAMPART = ("stone_floor1", "stone_brick1", "sky_dusk")
 
-# name, mins, maxs, theme, open sky. Order matters where boxes nest: the
-# first box listed owns the overlap (site markers before their rooms).
+# name, mins, maxs, theme, open sky. Order matters where boxes nest: the first box listed owns the overlap (site
+# markers before their rooms).
 AIR = [
     # Covenant side ---------------------------------------------------------
     ("cs_yard", (-448, -1728, 0), (448, -1280, SKY_Z), GB, True),
@@ -146,11 +108,10 @@ def negative_space() -> NegativeSpace:
 
 def build() -> MapFile:
     m = MapFile(TITLE)
-    m.worldspawn.set("_minlight", 32)       # 12% light floor (§14.3), see gb_box
+    m.worldspawn.set("_minlight", 32)       # 12% light floor, see gb_box
     m.worldspawn.set("_bouncescale", 0.5)   # bridge WAD has no pixels, see gb_box
     ns = negative_space()
     m.world(ns.build())
-
     _covenant_side(m)
     _a_lane(m)
     _great_hall(m)
@@ -159,7 +120,6 @@ def build() -> MapFile:
     _courtyard_and_chapel(m)
     _catacombs(m)
     _corridor_lights(m)
-
     # Moonlit dusk: cool sun from the north-east plus a dim sky dome.
     m.add(point_entity("light_environment", (0, 0, 448), angle=225, pitch=-65, _light=180,
                        _color=(165, 175, 255), _ambient=110, _ambient_color=(120, 130, 200)))
@@ -167,10 +127,6 @@ def build() -> MapFile:
                        fog_color=(48, 52, 72), fog_start=1536, fog_end=6000, skyname="sky_dusk"))
     return m
 
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
 
 def detail(m: MapFile, brushes) -> None:
     m.add(brush_entity("func_detail", brushes))
@@ -191,8 +147,7 @@ def light(m: MapFile, pos, value: float, color, style: int = 0, wait: float | No
 
 
 def torch(m: MapFile, wall_pos, normal: str, z: float = 160) -> None:
-    """Wall torch: a wooden sconce on the wall, a flickering orange light in
-    front of it and a looping crackle."""
+    """Wall torch: a wooden sconce on the wall, a flickering orange light in front of it and a looping crackle."""
     x, y = wall_pos
     dx, dy = {"+x": (1, 0), "-x": (-1, 0), "+y": (0, 1), "-y": (0, -1)}[normal]
     # Sconce: 16 deep from the wall, 16 wide, 32 tall.
@@ -206,8 +161,7 @@ def torch(m: MapFile, wall_pos, normal: str, z: float = 160) -> None:
 
 
 def lantern(m: MapFile, wall_pos, normal: str, z: float = 176, value: float = 220) -> None:
-    """Arcane lantern: a glowing rune block on the wall with a violet,
-    slowly pulsing light (Nexus B colour identity)."""
+    """Arcane lantern: a glowing rune block on the wall with a violet, slowly pulsing light."""
     x, y = wall_pos
     dx, dy = {"+x": (1, 0), "-x": (-1, 0), "+y": (0, 1), "-y": (0, -1)}[normal]
     sx0, sx1 = (x, x + 16 * dx) if dx else (x - 8, x + 8)
@@ -219,10 +173,6 @@ def lantern(m: MapFile, wall_pos, normal: str, z: float = 176, value: float = 22
     m.add(point_entity("env_glow", (x + 20 * dx, y + 20 * dy, z - 12), model="sprites/glow_soft",
                        rendercolor=LANTERN, scale=0.5, renderamt=180))
 
-
-# ---------------------------------------------------------------------------
-# Areas
-# ---------------------------------------------------------------------------
 
 def _covenant_side(m: MapFile) -> None:
     # Spawn yard: 5 spawns facing north, buy zone over the whole yard.
@@ -238,12 +188,11 @@ def _covenant_side(m: MapFile) -> None:
 def _a_lane(m: MapFile) -> None:
     # A yard: a 20 degree ramp up to the rampart (z=128) along the west wall.
     run = ramp_run(128, 20.0)
-    brush, _ = ramp((-1888, -1216 - run, 0), "+y", 256, 128, 20.0,
-                    {"slope": "stone_floor1", "all": "stone_block1"})
+    brush, _ = ramp((-1888, -1216 - run, 0), "+y", 256, 128, 20.0, {"slope": "stone_floor1", "all": "stone_block1"})
     m.world(brush)
     m.world([crate(-1696, -1312), crate(-1696, -1376, 48), crate(-1888, -1664, 64, 40)])
-    # Rampart cover: low crates and one standing block, keeping the long
-    # north-south sightline (~2700 units from the yard to the tower) open.
+    # Rampart cover: low crates and one standing block, keeping the long north-south sightline (~2700 units from the
+    # yard to the tower) open.
     m.world([
         crate(-1824, -640, 64, 40, z=128),
         box((-2016, -160, 128), (-1952, -64, 224), DETAIL_STONE),
@@ -255,8 +204,7 @@ def _a_lane(m: MapFile) -> None:
     m.world(stairs((-1504, 1152, 0), "-x", 384, 16, 32, 8, DETAIL_STONE))
     light(m, (-1632, 1152, 320), 260, TORCH, STYLE_TORCH, wait=0.45)
     light(m, (-1888, 1152, 320), 220, NEUTRAL, wait=0.5)
-    m.add(point_entity("ambient_sound", (-1632, 1152, 320), noise="world/torch_loop", volume=0.5,
-                       radius=400))
+    m.add(point_entity("ambient_sound", (-1632, 1152, 320), noise="world/torch_loop", volume=0.5, radius=400))
 
 
 def _great_hall(m: MapFile) -> None:
@@ -268,28 +216,25 @@ def _great_hall(m: MapFile) -> None:
     # Six octagonal stone pillars (func_detail: they do not split vis).
     detail(m, [prism((x, y), 32, 8, 0, 384, "stone_block1") for x in (-1264, -688) for y in (1040, 1312, 1584)])
     # Site cover: a low crate pair and a standing stone block.
-    m.world([crate(-1088, 1312, 64, 40), crate(-1088, 1376, 48),
-             box((-944, 1424, 0), (-880, 1520, 96), DETAIL_STONE)])
+    m.world([crate(-1088, 1312, 64, 40), crate(-1088, 1376, 48), box((-944, 1424, 0), (-880, 1520, 96), DETAIL_STONE)])
     # Warm identity: eight flickering wall torches plus a dim warm fill.
-    for pos, normal in (((-1376, 1000), "+x"), ((-1376, 1560), "+x"), ((-576, 1300), "-x"),
-                        ((-576, 1600), "-x"), ((-1280, 1728), "-y"), ((-736, 1728), "-y"),
-                        ((-1296, 896), "+y"), ((-800, 896), "+y")):
+    for pos, normal in (((-1376, 1000), "+x"), ((-1376, 1560), "+x"), ((-576, 1300), "-x"), ((-576, 1600), "-x"),
+                        ((-1280, 1728), "-y"), ((-736, 1728), "-y"), ((-1296, 896), "+y"), ((-800, 896), "+y")):
         torch(m, pos, normal)
     for y in (1120, 1504):   # two warm chandeliers (static)
         light(m, (-976, y, 320), 260, (255, 190, 130), wait=0.4)
 
 
 def _mid(m: MapFile) -> None:
-    # Portcullis: a vertical func_door in the gate doorway; opens upward on
-    # first touch and stays open (a round timer will drive it in Phase 3).
+    # Portcullis: a vertical func_door in the gate doorway; opens upward on first touch and stays open.
     m.add(brush_entity("func_door", box((-96, -1256, 0), (96, -1240, 160), "metal_plate1"),
                        angle=-1, speed=64, lip=8, wait=-1, sounds=2))
     # Gatehouse pillars and lights.
     detail(m, [prism((x, y), 24, 8, 0, 256, "stone_block1") for x in (-176, 176) for y in (-1056, -800)])
     light(m, (0, -1056, 208), 220, NEUTRAL, wait=0.5)
     light(m, (0, -800, 208), 220, NEUTRAL, wait=0.5)
-    # Inner bailey: battlement (z=192) along the south wall, reached by a
-    # func_plat lift (drawn raised; it starts lowered with its top at z=8).
+    # Inner bailey: battlement (z=192) along the south wall, reached by a func_plat lift (drawn raised; it starts
+    # lowered with its top at z=8).
     m.world(box((-640, -512, 0), (-256, -384, 192), DETAIL_STONE))
     m.world(box((-640, -400, 192), (-272, -384, 232), "stone_block1"))  # 40-unit parapet
     m.add(brush_entity("func_plat", box((-256, -512, 8), (-128, -384, 192),
@@ -321,13 +266,11 @@ def _courtyard_and_chapel(m: MapFile) -> None:
     # Site cover.
     m.world([box((1280, 896, 0), (1344, 1024, 96), DETAIL_STONE), crate(1472, 800, 64, 40),
              box((1088, 640, 0), (1216, 672, 40), "stone_block1")])
-    # Wooden walkway along the east wall (func_detail) on four posts, with a
-    # ladder at its south end.
+    # Wooden walkway along the east wall (func_detail) on four posts, with a ladder at its south end.
     detail(m, [box((1728, 512, 128), (1856, 1088, 144), {"top": WOOD, "all": BEAM})]
            + [box((1736, y - 8, 0), (1752, y + 8, 128), BEAM) for y in (528, 720, 912, 1072)])
     m.add(brush_entity("func_ladder", box((1760, 496, 0), (1824, 512, 160), "ladder1")))
-    # Alpha-tested grate in the chapel window (func_wall: blocks movement,
-    # not sight).
+    # Alpha-tested grate in the chapel window (func_wall: blocks movement, not sight).
     m.add(brush_entity("func_wall", box((1568, 1244, 64), (1632, 1252, 160), "{grate1")))
     # Cool identity: violet arcane lanterns with a slow pulse.
     for pos, normal in (((960, 704), "+x"), ((960, 1152), "+x"), ((1856, 448), "-x"),
@@ -360,7 +303,6 @@ def _catacombs(m: MapFile) -> None:
 
 
 def _corridor_lights(m: MapFile) -> None:
-    """Neutral fill lights in the gray connective corridors."""
     for pos in ((-1408, -1520, 128), (-1024, -1520, 128), (-640, -1520, 128),   # a_approach
                 (576, -1520, 128),                                              # b_approach
                 (-896, 336, 128), (-1072, 656, 128),                            # a_link

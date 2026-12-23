@@ -1,43 +1,14 @@
-"""Procedural glTF 2.0 models and their .gqc sidecars (content/models/**).
+"""Procedural models and their .gqc sidecars (content/models/**): the blockout, the two faction mages, the staff
+viewmodel, props, and the clip machinery the other model modules build on. glTF axes: metres, +Y up, faces +Z, +X
+is the model's left."""
 
-glTF convention: metres, +Y up, +Z forward (the model faces +Z), +X is the
-model's left. Geometry is authored here in inches (1 engine unit) and scaled
-to metres on export; the .gqc 'scale 39.3701' brings it back. modelc maps
-axes with engine.x = gltf.z, engine.y = gltf.x, engine.z = gltf.y.
-
-Every joint has an identity bind rotation (bind pose = pure translations),
-so a joint's local frame is parallel to the model axes at bind pose and
-"bone space" equals model space shifted to the joint origin. Animation
-rotations below are therefore expressed about model axes:
-  R_x(+a) pitches +Y toward +Z (leans forward / swings a hanging limb back)
-  R_y(+a) turns +Z toward +X (toward the model's left)
-  R_z(+a) rolls +X toward +Y
-
-Models
-------
-characters/blockout.glb   skinned humanoid, 20 joints, Body_LOD0/1/2, the clips of clips.py (the first 7 here)
-viewmodels/v_staff.glb    first-person arm + staff, 4 joints, 4 animations (drawn for an item without a model)
-viewmodels/v_<item>.glb   one first-person model per held item, with clips of its own (the viewmodels package)
-props/crate.glb           rigid 32x32x32 in crate
-props/torch.glb           rigid wall torch
-props/barrier.glb         rigid Arcane Barrier slab (MVP M8)
-characters/covenant.glb   robed mage on the blockout's rig: deep pointed hood, long cloak (Ashen Covenant, MVP M7)
-characters/warden.glb     robed mage on the blockout's rig: brimmed pointed hat, mantle, cape (Lantern Wardens, MVP M7)
-characters/<name>.glb     the roster: ten mages on the blockout's rig, five per side (the characters package)
-world/w_<class>.glb       a held focus per class, rigid, drawn at a character's focus attachment (foci.py)
-"""
-
-from __future__ import annotations
-
+import dataclasses
 import math
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import numpy as np
 
-from . import common as C
-from . import layout as L
-from . import quat as Q
+from . import common as C, layout as L, quat as Q
 from .gltf import GltfBuilder
 from .mesh import MeshBuilder, Ring
 
@@ -46,15 +17,13 @@ SCALE_TO_ENGINE = 39.3701
 FPS = 30
 
 
-# ===========================================================================
-# Skeleton / FK / IK
-# ===========================================================================
+# ---- Skeleton / FK / IK ----
 
 @dataclass
 class Skeleton:
     names: list[str]
     parents: list[int]
-    world: np.ndarray                     # (J, 3) bind positions, inches
+    world: np.ndarray  # (J, 3) bind positions, inches
     index: dict = field(default_factory=dict)
 
     def __post_init__(self):
@@ -69,8 +38,7 @@ class Skeleton:
         return out
 
     def fk(self, rot: dict, trans: dict):
-        """World rotations and positions for a pose. rot: name -> local quat;
-        trans: name -> local translation (overrides bind)."""
+        """World rotations and positions for a pose. rot: name -> local quat; trans: name -> local translation."""
         loc = self.local
         wr = [None] * len(self.names)
         wp = np.zeros((len(self.names), 3))
@@ -124,18 +92,14 @@ FOOT_CONTACTS = ((-3.1, -2.7), (-3.4, 4.0), (-3.4, 7.5))
 
 
 def ankle_floor(pitch_deg: float) -> float:
-    """Lowest ankle height that keeps every sole contact point above the
-    ground for a given world foot pitch (positive = toes down). Rolling over
-    the heel or the ball of the foot falls out of this automatically."""
+    """Lowest ankle height that keeps every sole contact point above the ground for a given world foot pitch
+    (positive = toes down). Rolling over the heel or the ball of the foot falls out of this automatically."""
     p = math.radians(pitch_deg)
     return max(-(cy * math.cos(p) - cz * math.sin(p)) for cy, cz in FOOT_CONTACTS) + 0.1
 
 
-def solve_leg(sk: Skeleton, rot: dict, trans: dict, side: str, ankle_target, foot_pitch_world=0.0,
-              knee_forward=True):
-    """Analytic two-bone IK in the leg's sagittal plane (pelvis frame).
-    Writes thigh/shin/foot rotations into rot. foot_pitch_world: degrees,
-    positive = toes down, measured in the world sagittal plane."""
+def solve_leg(sk: Skeleton, rot: dict, trans: dict, side: str, ankle_target, foot_pitch_world=0.0, knee_forward=True):
+    """Analytic two-bone IK in the leg's sagittal plane (pelvis frame)."""
     th, sh, ft = f"thigh_{side}", f"shin_{side}", f"foot_{side}"
     wr, wp = sk.fk(rot, trans)
     pel = sk.index["pelvis"]
@@ -165,9 +129,7 @@ def solve_leg(sk: Skeleton, rot: dict, trans: dict, side: str, ankle_target, foo
     rot[ft] = Q.normalize(Q.mul(Q.conj(q_parent), q_world))
 
 
-# ===========================================================================
-# Blockout mesh
-# ===========================================================================
+# ---- Blockout mesh ----
 
 def _j(sk, name):
     return sk.index[name]
@@ -211,15 +173,13 @@ def _add_neck_and_head(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
             Ring((0, 61.5, 0.3), 2.2, 2.3, 0.5, nec, nec, 1.0, keep=0),
             Ring((0, 63.5, 0.4), 2.3, 2.4, 1.0, nec, hed, 0.5)]
     mb.tube(neck, BODY_SIDES["neck"][lod], (0, 1, 0), (0, 0, 1), "neck", lod)
-
     # ---- head (v = 0 at the crown, 1 at the chin)
     head = [
         (62.6, 2.4, 2.6, 0.4, 2), (63.6, 3.2, 3.6, 0.6, 1), (65.0, 3.6, 4.0, 0.5, 2),
         (66.7, 3.8, 4.2, 0.3, 1), (68.5, 3.9, 4.3, 0.1, 2), (70.2, 3.5, 3.9, 0.0, 1),
         (71.4, 2.5, 2.8, -0.1, 2), (72.0, 1.2, 1.4, -0.1, 0),
     ]
-    rings = [Ring((0, y, z), rs, rf, (72.0 - y) / (72.0 - 62.6), hed, hed, 1.0, keep)
-             for y, rs, rf, z, keep in head]
+    rings = [Ring((0, y, z), rs, rf, (72.0 - y) / (72.0 - 62.6), hed, hed, 1.0, keep) for y, rs, rf, z, keep in head]
     if lod > 0:
         rings[-2] = Ring((0, 71.7, -0.1), 2.0, 2.3, (72.0 - 71.7) / 9.4, hed, hed, 1.0, 2)
     mb.tube(rings, BODY_SIDES["head"][lod], (0, 1, 0), (0, 0, 1), "head", lod,
@@ -234,7 +194,7 @@ ARM_ROWS = [
     (19.7, 2.05, 2.1, "forearm", "upper_arm", 0.75, 1), (23.0, 2.1, 2.2, "forearm", "forearm", 1.0, 0),
     (27.0, 1.5, 1.8, "forearm", "forearm", 1.0, 1), (28.6, 1.4, 1.7, "forearm", "hand", 0.5, 2),
 ]
-ARM_IN_CUFF = (26.3, 1.58, 1.87, "forearm", "forearm", 1.0, 2)      # where the arm ends in a glove
+ARM_IN_CUFF = (26.3, 1.58, 1.87, "forearm", "forearm", 1.0, 2)  # where the arm ends in a glove
 
 
 def _add_arm(mb: MeshBuilder, sk: Skeleton, lod: int, side: str, sgn: float, gloved: bool) -> None:
@@ -267,8 +227,7 @@ def _add_hand(mb: MeshBuilder, sk: Skeleton, lod: int, side: str, sgn: float) ->
 
 @dataclass
 class GloveFrame:
-    """What characters/glove.py needs to know of a figure (it is a part of characters.kit.Figure),
-    for the models of this module."""
+    """What characters/glove.py needs to know of a figure."""
     mb: MeshBuilder
     sk: Skeleton
     lod: int
@@ -287,7 +246,7 @@ class GloveFrame:
 
 def _add_gloves(mb: MeshBuilder, sk: Skeleton, lod: int, top: float, flare: float) -> None:
     """The roster's gloves (characters/glove.py): a fist round the focus and an open left hand."""
-    from .characters import glove        # imported here: glove.py builds on this module
+    from .characters import glove  # imported here: glove.py builds on this module
     for side, pose in (("l", "open"), ("r", "grip")):
         glove.add(GloveFrame(mb, sk, lod), side, pose, glove.Cut(top=top, flare=flare))
 
@@ -313,8 +272,7 @@ def _add_foot(mb: MeshBuilder, sk: Skeleton, lod: int, side: str, sgn: float) ->
     foo = _j(sk, f"foot_{side}")
     foot = [(-2.6, 1.5, 1.6, 2.0, 2), (-1.0, 1.7, 2.1, 2.2, 1), (1.5, 1.8, 1.9, 2.0, 2),
             (4.0, 1.9, 1.5, 1.6, 1), (6.2, 1.8, 1.1, 1.2, 2), (7.4, 1.4, 0.8, 0.9, 2)]
-    rings = [Ring((sgn * 4.0, cy, z), rs, rf, (z + 2.6) / 10.0, foo, foo, 1.0, keep)
-             for z, rs, rf, cy, keep in foot]
+    rings = [Ring((sgn * 4.0, cy, z), rs, rf, (z + 2.6) / 10.0, foo, foo, 1.0, keep) for z, rs, rf, cy, keep in foot]
     mb.tube(rings, BODY_SIDES["foot"][lod], (0, 0, 1), (0, 1, 0), "foot", lod,
             cap_start="cap_leather", cap_end="cap_leather", bulge_end=0.3)
 
@@ -337,7 +295,6 @@ def _add_pauldron(mb: MeshBuilder, sk: Skeleton, lod: int, side: str, sgn: float
 
 
 def _add_belt(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
-    """Closed band around the hips."""
     if not BODY_SIDES["belt"][lod]:
         return
     pel, spi = _j(sk, "pelvis"), _j(sk, "spine")
@@ -349,9 +306,8 @@ def _add_belt(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
 def _add_tabard(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
     """Front panel following the body contour (team colour)."""
     pel, spi, che = _j(sk, "pelvis"), _j(sk, "spine"), _j(sk, "chest")
-    rows = [(56.0, 2.6, 6.0, che, che, 1.0), (50.0, 3.0, 5.85, che, che, 1.0),
-            (44.5, 3.0, 4.95, spi, spi, 1.0), (40.1, 3.1, 5.6, pel, spi, 0.7),
-            (35.0, 3.2, 5.1, pel, pel, 1.0), (29.0, 3.3, 5.0, pel, pel, 1.0)]
+    rows = [(56.0, 2.6, 6.0, che, che, 1.0), (50.0, 3.0, 5.85, che, che, 1.0), (44.5, 3.0, 4.95, spi, spi, 1.0),
+            (40.1, 3.1, 5.6, pel, spi, 0.7), (35.0, 3.2, 5.1, pel, pel, 1.0), (29.0, 3.3, 5.0, pel, pel, 1.0)]
     if lod == 2:
         rows = [rows[0], rows[3], rows[5]]
     th = 0.25
@@ -359,11 +315,11 @@ def _add_tabard(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
     y_top, y_bot = rows[0][0], rows[-1][0]
     for y, hw, z, j0, j1, w0 in rows:
         v = (y_top - y) / (y_top - y_bot)
-        for x, u in ((-hw, 0.0), (hw, 1.0)):          # front face (model right -> left)
+        for x, u in ((-hw, 0.0), (hw, 1.0)):  # front face (model right -> left)
             pos.append((x, y, z + th))
             uvs.append(mb._uv("tabard", u, v))
             jw.append((j0, j1, w0))
-        for x, u in ((-hw, 0.0), (hw, 1.0)):          # back face
+        for x, u in ((-hw, 0.0), (hw, 1.0)):  # back face
             pos.append((x, y, z - th))
             uvs.append(mb._uv("cap_cloth", u, v))
             jw.append((j0, j1, w0))
@@ -384,9 +340,7 @@ def _add_tabard(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
 
 
 def build_blockout_mesh(sk: Skeleton, lod: int, bare_hands: bool = False) -> MeshBuilder:
-    """The bare humanoid: trousers, tabard, pauldrons, a belt and gloves (a level of detail lower
-    than the rest: its budget is 2200 triangles). `bare_hands` builds the body that the hit boxes
-    are measured on, which nobody sees: gloves are not targets."""
+    """The bare humanoid: trousers, tabard, pauldrons, a belt and gloves."""
     mb = MeshBuilder(L.BLOCKOUT_SIZE, L.BLOCKOUT, skinned=True)
     _add_torso(mb, sk, lod, TORSO_ROWS)
     _add_neck_and_head(mb, sk, lod)
@@ -404,9 +358,7 @@ def build_blockout_mesh(sk: Skeleton, lod: int, bare_hands: bool = False) -> Mes
     return mb
 
 
-# ===========================================================================
-# Blockout animations
-# ===========================================================================
+# ---- Blockout animations ----
 
 def _base_upper(breath: float = 0.0) -> dict:
     """Ready stance upper body: right hand forward holding a focus."""
@@ -447,7 +399,7 @@ class Gait:
     stride: float
     lift: float
     stance: float
-    height: float     # pelvis joint height
+    height: float  # pelvis joint height
     bob: float
     lean: float
     twist: float
@@ -460,18 +412,17 @@ RUN = Gait(stride=10.5, lift=8.5, stance=0.38, height=35.6, bob=1.1, lean=11.0, 
 
 
 def _foot_track(phase: float, g: Gait):
-    """Ankle (z offset, height) and world foot pitch for a gait phase. Phase 0
-    is heel strike with the foot forward."""
+    """Ankle (z offset, height) and world foot pitch for a gait phase."""
     if phase < g.stance:
         q = phase / g.stance
         z = g.stride - 2 * g.stride * q
         if q < 0.12:
-            pitch = -14.0 * (1.0 - q / 0.12)                      # heel strike: toes up
+            pitch = -14.0 * (1.0 - q / 0.12)  # heel strike: toes up
         elif q > 0.7:
-            pitch = 28.0 * ((q - 0.7) / 0.3) ** 1.5               # heel off: toes down
+            pitch = 28.0 * ((q - 0.7) / 0.3) ** 1.5  # heel off: toes down
         else:
             pitch = 0.0
-        y = ankle_floor(pitch)                                    # roll over heel / ball
+        y = ankle_floor(pitch)  # roll over heel / ball
     else:
         q = (phase - g.stance) / (1.0 - g.stance)
         s = Q.ease(q)
@@ -495,7 +446,7 @@ def _anim_gait(sk, t, dur, g: Gait):
         "neck": Q.rx(-g.lean * 0.4),
         "head": Q.rx(-g.lean * 0.3),
     }
-    swing_l = -g.arm_swing * math.cos(ph)       # left arm back at left heel strike
+    swing_l = -g.arm_swing * math.cos(ph)  # left arm back at left heel strike
     swing_r = -swing_l
     rot["upper_arm_l"] = Q.chain(Q.rx(-swing_l), Q.rz(-76.0))
     rot["upper_arm_r"] = Q.chain(Q.rx(-swing_r), Q.rz(76.0))
@@ -521,8 +472,7 @@ _KNEEL_CACHE: dict = {}
 
 
 def _kneel_ankle_z(sk, rot, trans) -> float:
-    """Back-leg ankle z that rests the right knee on the floor (knee joint
-    ~2.8 in up, the knee's radius). Searched once and cached."""
+    """Back-leg ankle z that rests the right knee on the floor (knee joint ~2.8 in up, the knee's radius)."""
     if "z" not in _KNEEL_CACHE:
         best, best_err = -10.0, 1e9
         for z in np.linspace(-4.0, -18.0, 57):
@@ -536,8 +486,7 @@ def _kneel_ankle_z(sk, rot, trans) -> float:
 
 
 def anim_crouch_idle(sk, t, dur):
-    """One knee down, hunched forward so the head stays close to the 36-unit
-    crouched hull (PROJECT_PLAN 7.2)."""
+    """One knee down, hunched forward so the head stays close to the 36-unit crouched hull."""
     b = math.sin(2 * math.pi * t / dur)
     rot = {
         "pelvis": Q.rx(22.0),
@@ -600,21 +549,11 @@ def anim_cast(sk, t, dur):
         rot = dict(base[0])
         rot.update(over)
         return rot, dict(base[1])
-    windup = with_(rest,
-                   chest=Q.chain(Q.ry(-12.0), Q.rx(-2.0)),
-                   upper_arm_r=Q.chain(Q.rx(25.0), Q.rz(68.0)),
-                   forearm_r=Q.ry(115.0),
-                   hand_r=Q.rx(15.0),
-                   upper_arm_l=Q.chain(Q.rx(-18.0), Q.rz(-70.0)))
-    thrust = with_(rest,
-                   spine=Q.rx(6.0),
-                   chest=Q.chain(Q.ry(16.0), Q.rx(3.0)),
-                   head=Q.chain(Q.ry(-10.0), Q.rx(-4.0)),
-                   upper_arm_r=Q.chain(Q.rx(-6.0), Q.ry(86.0)),
-                   forearm_r=Q.ry(6.0),
-                   hand_r=Q.rx(-12.0),
-                   upper_arm_l=Q.chain(Q.rx(14.0), Q.rz(-72.0)),
-                   forearm_l=Q.ry(-35.0))
+    windup = with_(rest, chest=Q.chain(Q.ry(-12.0), Q.rx(-2.0)), upper_arm_r=Q.chain(Q.rx(25.0), Q.rz(68.0)),
+                   forearm_r=Q.ry(115.0), hand_r=Q.rx(15.0), upper_arm_l=Q.chain(Q.rx(-18.0), Q.rz(-70.0)))
+    thrust = with_(rest, spine=Q.rx(6.0), chest=Q.chain(Q.ry(16.0), Q.rx(3.0)), head=Q.chain(Q.ry(-10.0), Q.rx(-4.0)),
+                   upper_arm_r=Q.chain(Q.rx(-6.0), Q.ry(86.0)), forearm_r=Q.ry(6.0), hand_r=Q.rx(-12.0),
+                   upper_arm_l=Q.chain(Q.rx(14.0), Q.rz(-72.0)), forearm_l=Q.ry(-35.0))
     hold = with_(thrust, forearm_r=Q.ry(14.0), chest=Q.chain(Q.ry(12.0), Q.rx(2.0)))
     keys = [(0.0, rest), (0.12, windup), (0.21, thrust), (0.32, hold), (0.6, rest)]
     return _keyframed(keys, t)
@@ -628,30 +567,24 @@ def anim_death(sk, t, dur):
         rot["pelvis"] = pelvis_rot
         rot.update(over)
         return rot, {"pelvis": pelvis_pos}
-    hit = pose(Q.rx(-6.0), (0.0, 37.6, -1.5),
-               chest=Q.rx(-16.0), neck=Q.rx(-10.0), head=Q.rx(-18.0),
+    hit = pose(Q.rx(-6.0), (0.0, 37.6, -1.5), chest=Q.rx(-16.0), neck=Q.rx(-10.0), head=Q.rx(-18.0),
                upper_arm_l=Q.chain(Q.rx(10.0), Q.rz(-40.0)), forearm_l=Q.ry(-30.0),
-               upper_arm_r=Q.chain(Q.rx(10.0), Q.rz(40.0)), forearm_r=Q.ry(30.0),
-               thigh_l=Q.rx(-4.0), thigh_r=Q.rx(-4.0), shin_l=Q.rx(6.0), shin_r=Q.rx(6.0))
-    buckle = pose(Q.rx(-14.0), (0.0, 31.0, -4.5),
-                  spine=Q.rx(-6.0), chest=Q.rx(-12.0), neck=Q.rx(-6.0), head=Q.rx(-14.0),
-                  upper_arm_l=Q.chain(Q.rx(20.0), Q.rz(-30.0)), forearm_l=Q.ry(-45.0),
-                  upper_arm_r=Q.chain(Q.rx(20.0), Q.rz(30.0)), forearm_r=Q.ry(45.0),
-                  thigh_l=Q.rx(-30.0), thigh_r=Q.rx(-24.0), shin_l=Q.rx(55.0), shin_r=Q.rx(48.0),
-                  foot_l=Q.rx(-12.0), foot_r=Q.rx(-12.0))
-    fall = pose(Q.rx(-62.0), (0.0, 15.0, -13.0),
-                spine=Q.rx(-8.0), chest=Q.rx(-8.0), neck=Q.rx(4.0), head=Q.rx(8.0),
+               upper_arm_r=Q.chain(Q.rx(10.0), Q.rz(40.0)), forearm_r=Q.ry(30.0), thigh_l=Q.rx(-4.0),
+               thigh_r=Q.rx(-4.0), shin_l=Q.rx(6.0), shin_r=Q.rx(6.0))
+    buckle = pose(Q.rx(-14.0), (0.0, 31.0, -4.5), spine=Q.rx(-6.0), chest=Q.rx(-12.0), neck=Q.rx(-6.0),
+                  head=Q.rx(-14.0), upper_arm_l=Q.chain(Q.rx(20.0), Q.rz(-30.0)), forearm_l=Q.ry(-45.0),
+                  upper_arm_r=Q.chain(Q.rx(20.0), Q.rz(30.0)), forearm_r=Q.ry(45.0), thigh_l=Q.rx(-30.0),
+                  thigh_r=Q.rx(-24.0), shin_l=Q.rx(55.0), shin_r=Q.rx(48.0), foot_l=Q.rx(-12.0), foot_r=Q.rx(-12.0))
+    fall = pose(Q.rx(-62.0), (0.0, 15.0, -13.0), spine=Q.rx(-8.0), chest=Q.rx(-8.0), neck=Q.rx(4.0), head=Q.rx(8.0),
                 upper_arm_l=Q.chain(Q.rx(40.0), Q.rz(-20.0)), forearm_l=Q.ry(-25.0),
-                upper_arm_r=Q.chain(Q.rx(40.0), Q.rz(20.0)), forearm_r=Q.ry(25.0),
-                thigh_l=Q.rx(-26.0), thigh_r=Q.rx(-18.0), shin_l=Q.rx(40.0), shin_r=Q.rx(30.0),
-                foot_l=Q.rx(-6.0), foot_r=Q.rx(-6.0))
-    impact = pose(Q.rx(-90.0), (0.0, 5.6, -18.0),
-                  spine=Q.rx(0.0), chest=Q.rx(0.0), neck=Q.rx(6.0), head=Q.chain(Q.ry(18.0), Q.rx(6.0)),
-                  clavicle_l=Q.rz(0.0), clavicle_r=Q.rz(0.0),
+                upper_arm_r=Q.chain(Q.rx(40.0), Q.rz(20.0)), forearm_r=Q.ry(25.0), thigh_l=Q.rx(-26.0),
+                thigh_r=Q.rx(-18.0), shin_l=Q.rx(40.0), shin_r=Q.rx(30.0), foot_l=Q.rx(-6.0), foot_r=Q.rx(-6.0))
+    impact = pose(Q.rx(-90.0), (0.0, 5.6, -18.0), spine=Q.rx(0.0), chest=Q.rx(0.0), neck=Q.rx(6.0),
+                  head=Q.chain(Q.ry(18.0), Q.rx(6.0)), clavicle_l=Q.rz(0.0), clavicle_r=Q.rz(0.0),
                   upper_arm_l=Q.chain(Q.rx(6.0), Q.rz(-12.0)), forearm_l=Q.ry(-20.0), hand_l=Q.rz(0.0),
                   upper_arm_r=Q.chain(Q.rx(6.0), Q.rz(14.0)), forearm_r=Q.ry(28.0), hand_r=Q.rx(0.0),
-                  thigh_l=Q.chain(Q.rz(6.0), Q.rx(-6.0)), thigh_r=Q.chain(Q.rz(-4.0), Q.rx(-14.0)),
-                  shin_l=Q.rx(8.0), shin_r=Q.rx(22.0), foot_l=Q.rx(10.0), foot_r=Q.rx(4.0))
+                  thigh_l=Q.chain(Q.rz(6.0), Q.rx(-6.0)), thigh_r=Q.chain(Q.rz(-4.0), Q.rx(-14.0)), shin_l=Q.rx(8.0),
+                  shin_r=Q.rx(22.0), foot_l=Q.rx(10.0), foot_r=Q.rx(4.0))
     bounce = pose(Q.rx(-85.0), (0.0, 7.2, -18.5), **{k: v for k, v in impact[0].items() if k != "pelvis"})
     settle = impact
     keys = [(0.0, rest), (0.12, hit), (0.38, buckle), (0.78, fall), (0.95, impact), (1.04, bounce), (1.2, settle)]
@@ -705,10 +638,9 @@ def anim_jump(sk, t, dur):
         return _jump_takeoff(sk, t)
     off = _jump_takeoff(sk, 0.16)
     rot = dict(off[0])
-    rot.update(spine=Q.rx(6.0), thigh_l=Q.rx(-48.0), thigh_r=Q.rx(-40.0), shin_l=Q.rx(78.0),
-               shin_r=Q.rx(70.0), foot_l=Q.rx(6.0), foot_r=Q.rx(10.0),
-               upper_arm_l=Q.chain(Q.rx(-20.0), Q.rz(-58.0)), forearm_l=Q.ry(-40.0),
-               upper_arm_r=Q.chain(Q.rx(-28.0), Q.rz(66.0)), forearm_r=Q.ry(70.0))
+    rot.update(spine=Q.rx(6.0), thigh_l=Q.rx(-48.0), thigh_r=Q.rx(-40.0), shin_l=Q.rx(78.0), shin_r=Q.rx(70.0),
+               foot_l=Q.rx(6.0), foot_r=Q.rx(10.0), upper_arm_l=Q.chain(Q.rx(-20.0), Q.rz(-58.0)),
+               forearm_l=Q.ry(-40.0), upper_arm_r=Q.chain(Q.rx(-28.0), Q.rz(66.0)), forearm_r=Q.ry(70.0))
     tuck = (rot, {"pelvis": (0.0, 39.0, 0.0)})
     return _keyframed([(0.16, off), (0.4, tuck)], t)
 
@@ -726,14 +658,13 @@ BLOCKOUT_ANIMS = [
 
 
 def ground_clamp(sk: Skeleton, mesh, rot: dict, trans: dict):
-    """Lift the pelvis so no skinned LOD0 vertex goes below the floor (y = 0).
-    Used on every blockout frame; IK-driven poses are unaffected."""
+    """Lift the pelvis so no skinned LOD0 vertex goes below the floor (y = 0)."""
     wr, wp = sk.fk(rot, trans)
     mats = []
     for i in range(len(sk.names)):
         m = np.eye(4)
         m[:3, :3] = Q.to_matrix(wr[i])
-        m[:3, 3] = wp[i] - m[:3, :3] @ sk.world[i]      # world * inverse bind (pure translation)
+        m[:3, 3] = wp[i] - m[:3, :3] @ sk.world[i]  # world * inverse bind (pure translation)
         mats.append(m)
     mats = np.array(mats)
     p = np.c_[mesh.positions.astype(np.float64), np.ones(len(mesh.positions))]
@@ -749,17 +680,13 @@ def ground_clamp(sk: Skeleton, mesh, rot: dict, trans: dict):
     return rot, trans
 
 
-# ===========================================================================
-# Shared export helpers
-# ===========================================================================
+# ---- Shared export helpers ----
 
 def _sample_anim(sk: Skeleton, func, dur: float, loop: bool, translate_joints=("root", "pelvis")):
-    """Sample at 30 fps including both end points (frames = dur*30 + 1).
-    For loops the last key equals the first, so LINEAR playback wraps
-    without a hitch."""
+    """Sample at 30 fps including both end points (frames = dur*30 + 1)."""
     whole = int(math.floor(dur * FPS + 1e-6))
     times = np.arange(whole + 1, dtype=np.float64) / FPS
-    if dur - times[-1] > 1e-6:          # e.g. 0.35 s: keys every 1/30 s plus an exact end key
+    if dur - times[-1] > 1e-6:  # e.g. 0.35 s: keys every 1/30 s plus an exact end key
         times = np.append(times, dur)
     n = len(times)
     rots = {name: [] for name in sk.names}
@@ -783,10 +710,23 @@ def _sample_anim(sk: Skeleton, func, dur: float, loop: bool, translate_joints=("
     return times, rots, trs
 
 
-def _export_skeletal(path: Path, sk: Skeleton, meshes: list[tuple[str, object]], material: str,
-                     image_uri: str, anims, translate_joints=("root", "pelvis")):
+def _new_glb(material: str) -> GltfBuilder:
     g = GltfBuilder()
-    mat = g.add_material(material, image_uri)
+    g.add_material(material, f"../../textures/{material}.png")
+    g.doc["asset"]["extras"] = {"units": "metres", "up": "+Y", "forward": "+Z",
+                                "source": "tools/content_gen/assets/models.py"}
+    return g
+
+
+def _metres(mesh):
+    return dataclasses.replace(mesh, positions=mesh.positions * INCH_TO_M)
+
+
+def write_skeletal(rel: str, sk: Skeleton, meshes: list[tuple[str, object]], material: str, anims, lods=(),
+                   hitboxes=(), attachments=(), events=(), translate_joints=("root", "pelvis")) -> list[str]:
+    """Writes models/<rel>.glb and .gqc: meshes in inches skinned to `sk`, clips [(name, seconds, loops, pose)] sampled
+    at 30 fps, `lods` the screen heights at which the second and later meshes take over."""
+    g = _new_glb(material)
     loc = sk.local * INCH_TO_M
     node_of = []
     for i, name in enumerate(sk.names):
@@ -798,12 +738,11 @@ def _export_skeletal(path: Path, sk: Skeleton, meshes: list[tuple[str, object]],
     for i in range(len(sk.names)):
         m = np.eye(4, dtype=np.float32)
         m[:3, 3] = -sk.world[i] * INCH_TO_M
-        ibm[i] = m.T            # glTF matrices are column-major
+        ibm[i] = m.T  # glTF matrices are column-major
     skin = g.add_skin("Armature", node_of, ibm, node_of[0])
     mesh_nodes = []
     for mname, mesh in meshes:
-        mi = g.add_mesh(mname, mesh, mat)
-        mesh_nodes.append(g.add_node(name=mname, mesh=mi, skin=skin))
+        mesh_nodes.append(g.add_node(name=mname, mesh=g.add_mesh(mname, _metres(mesh), 0), skin=skin))
     for name, dur, loop, func in anims:
         times, rots, trs = _sample_anim(sk, func, dur, loop, translate_joints)
         channels = []
@@ -813,10 +752,17 @@ def _export_skeletal(path: Path, sk: Skeleton, meshes: list[tuple[str, object]],
             channels.append((node_of[sk.index[jn]], "rotation", np.array(rots[jn])))
         g.add_animation(name, times, channels)
     g.set_scene_nodes([node_of[0]] + mesh_nodes)
-    g.doc["asset"]["extras"] = {"units": "metres", "up": "+Y", "forward": "+Z",
-                                "source": "tools/content_gen/assets/models.py"}
-    g.write(path)
-    return g
+    levels = [(i, name, *lods[i - 1:i]) for i, (name, _) in enumerate(meshes)]
+    return _write(g, rel, levels, [(a[0], a[2], a[1]) for a in anims], hitboxes, attachments, events)
+
+
+def write_rigid(rel: str, mesh, material: str, attachments=()) -> list[str]:
+    """Writes models/<rel>.glb and .gqc of an unskinned mesh in inches; attachments sit on "root", the model origin."""
+    name = rel.rsplit("/", 1)[-1]
+    g = _new_glb(material)
+    child = g.add_node(name=name, mesh=g.add_mesh(name, _metres(mesh), 0))
+    g.set_scene_nodes([g.add_node(name="root", children=[child])])
+    return _write(g, rel, [(0, name)], attachments=attachments)
 
 
 def _to_engine(v):
@@ -829,10 +775,7 @@ def _fmt(v):
 
 
 def _hitbox_from_mesh(mesh, sk: Skeleton, bone: str, extra_bones=(), pad=0.0):
-    """Tight AABB (inches, glTF axes) of the LOD0 vertices weighted >= 0.5 to
-    `bone` (or to any of extra_bones), relative to the bone's bind position,
-    converted to engine axes. 50/50 blend rings belong to both neighbours, so
-    boxes along a limb meet without gaps."""
+    """Tight AABB (inches, glTF axes) of the LOD0 vertices weighted >= 0.5 to `bone`."""
     ji = sk.index[bone]
     want = [ji] + [sk.index[b] for b in extra_bones]
     sel = np.zeros(len(mesh.positions), bool)
@@ -850,19 +793,11 @@ def _hitbox_from_mesh(mesh, sk: Skeleton, bone: str, extra_bones=(), pad=0.0):
     return lo_e, hi_e
 
 
-def _write_gqc(path: Path, name: str, source: str, lods, anims, hitboxes, attachments, events, notes):
-    lines = [f"// {path.name} -- generated by tools/content_gen/generate_assets.py. Do not edit by hand."]
-    lines += [f"// {n}" for n in notes]
-    lines += [
-        "//",
-        "// Units/axes: hitbox mins/maxs and attachment offsets are ENGINE units (inches) on ENGINE axes",
-        "// (+X forward, +Y left, +Z up), measured from the bone's bind-pose origin with model-space",
-        "// orientation (all bind rotations are identity). modelc converts them to bone space.",
-        "",
-        f"model {name} {{",
-        f"    source \"{source}\"",
-        f"    scale {SCALE_TO_ENGINE}",
-    ]
+def _write(g: GltfBuilder, rel: str, lods, anims=(), hitboxes=(), attachments=(), events=()) -> list[str]:
+    path = C.out_path("models", *f"{rel}.glb".split("/"))
+    g.write(path)
+    lines = ["// Generated by tools/content_gen/generate_assets.py. Do not edit by hand.", f"model {path.stem} {{",
+             f"    source \"models/{rel}.glb\"", f"    scale {SCALE_TO_ENGINE}"]
     for lod in lods:
         lines.append("    lod " + " ".join(str(x) if not isinstance(x, str) else f"\"{x}\"" for x in lod))
     for a, loop, dur in anims:
@@ -873,14 +808,11 @@ def _write_gqc(path: Path, name: str, source: str, lods, anims, hitboxes, attach
         lines.append(f"    attachment {{ name {aname}  bone {bone}  offset {_fmt(off)} }}")
     for anim, frame, ename in events:
         lines.append(f"    event {{ anim {anim}  frame {frame}  name {ename} }}")
-    lines += ["}", ""]
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
+    path.with_suffix(".gqc").write_text("\n".join(lines + ["}", ""]), encoding="utf-8", newline="\n")
+    return [f"models/{rel}.glb", f"models/{rel}.gqc"]
 
 
-# ===========================================================================
-# Character blockout
-# ===========================================================================
+# ---- Character blockout ----
 
 BLOCKOUT_HITBOXES = [
     # bone, group, extra bones whose vertices the box also covers
@@ -909,61 +841,35 @@ BLOCKOUT_EVENTS = [
 ]
 
 
-def _write_character(name: str, sk: Skeleton, meshes_in, hit_mesh, notes, material: str = "models/blockout"):
-    """Writes a skinned character (glTF + .gqc) with the blockout's animations,
-    attachments and events. Hit boxes come from `hit_mesh` (the bare blockout),
-    so an outfit never changes them: the server traces one hit box table. The
-    feet are kept on the floor by `hit_mesh` too, so every character plays the
-    same clips."""
-    meshes_m = []
-    for lod, m in enumerate(meshes_in):
-        mm = type(m)(m.positions * INCH_TO_M, m.normals, m.uvs, m.indices, m.joints, m.weights)
-        meshes_m.append((f"Body_LOD{lod}", mm))
-    path = C.out_path("models", "characters", f"{name}.glb")
-
-    from . import clips                  # imported here: clips.py builds on this module
+def _write_character(name: str, sk: Skeleton, meshes, hit_mesh) -> list[str]:
+    """A skinned character with the blockout's animations, attachments, events and hit boxes."""
+    from . import clips  # imported here: clips.py builds on this module
 
     def clamped(func):
         return lambda sk_, t, dur: ground_clamp(sk_, hit_mesh, *func(sk_, t, dur))
-    anims = [(n, d, loop, clamped(f)) for n, d, loop, f in clips.ANIMS]
-    _export_skeletal(path, sk, meshes_m, material, f"../../textures/{material}.png", anims)
-    hit = []
-    for bone, group, extra in BLOCKOUT_HITBOXES:
-        lo, hi = _hitbox_from_mesh(hit_mesh, sk, bone, extra)
-        hit.append((bone, group, lo, hi))
-    att = [(n, b, _to_engine(o)) for n, b, o in BLOCKOUT_ATTACHMENTS]
-    _write_gqc(path.with_suffix(".gqc"), name, f"models/characters/{name}.glb",
-               [(0, "Body_LOD0"), (1, "Body_LOD1", 0.25), (2, "Body_LOD2", 0.1)],
-               [(a[0], a[2], a[1]) for a in clips.ANIMS], hit, att, clips.EVENTS, notes)
-    return [f"models/characters/{name}.glb", f"models/characters/{name}.gqc"]
+    return write_skeletal(f"characters/{name}", sk, [(f"Body_LOD{lod}", m) for lod, m in enumerate(meshes)],
+                          f"models/{name}", [(n, d, loop, clamped(f)) for n, d, loop, f in clips.ANIMS], (0.25, 0.1),
+                          character_hitboxes(hit_mesh, sk), character_attachments(), clips.EVENTS)
+
+
+def character_hitboxes(hit_mesh, sk: Skeleton) -> list:
+    return [(bone, group, *_hitbox_from_mesh(hit_mesh, sk, bone, extra)) for bone, group, extra in BLOCKOUT_HITBOXES]
+
+
+def character_attachments() -> list:
+    return [(name, bone, _to_engine(offset)) for name, bone, offset in BLOCKOUT_ATTACHMENTS]
 
 
 def generate_blockout():
     sk = make_skeleton(BLOCKOUT_JOINTS)
-    meshes_in = [build_blockout_mesh(sk, lod).build() for lod in range(3)]
     hit_mesh = build_blockout_mesh(sk, 0, bare_hands=True).build()
-    files = _write_character("blockout", sk, meshes_in, hit_mesh,
-                             ["Character blockout: 72 in tall, T-pose bind, 20 joints, 3 LODs bound to one skin.",
-                              "Material \"models/blockout\" -> textures/models/blockout.png (+ blockout_mp.png).",
-                              "Hitboxes are tight AABBs of the LOD0 vertices dominated by each bone (bind pose)."])
-    return files, sk, hit_mesh
+    meshes = [build_blockout_mesh(sk, lod).build() for lod in range(3)]
+    return _write_character("blockout", sk, meshes, hit_mesh), sk, hit_mesh
 
 
-# ===========================================================================
-# Faction characters (MVP M7 temporary art, MVP_PLAN 4.6): robed mages on the
-# blockout's skeleton, team colour first. Both wear a floor-length robe with
-# wide sleeves (team stripe, cuffs and hem). Ashen Covenant: a deep pointed
-# hood in the team colour and a long cloak. Lantern Wardens: a pointed hat
-# with a wide brim and a shoulder mantle, both in the team colour, over a
-# short pointed cape.
-#
-# Cloth is skinned to the skeleton as it is (no cloth bones). Below the hips
-# it hangs between the pelvis and the feet: the hem follows the feet, so it
-# stays level and above the floor in every standing pose, and the legs are
-# left out of the mesh (nothing can poke through the skirt).
-# ===========================================================================
+# ---- Faction characters ----
 
-SKIRT_COLUMNS = (18, 10, 6)       # per LOD; not a multiple of 4, so no column lies on the centre line
+SKIRT_COLUMNS = (18, 10, 6)  # per LOD; not a multiple of 4, so no column lies on the centre line
 SKIRT_ROWS = [
     # y,   rs,   rf,  z-off, keep
     (40.6, 6.8, 4.8, 0.0, 2), (36.5, 7.6, 5.6, 0.0, 1), (30.0, 8.4, 6.3, -0.1, 2), (23.5, 9.0, 6.9, -0.2, 0),
@@ -983,11 +889,7 @@ def _blend(j0: int, j1: int, w0: float):
 
 
 def _hang_weights(sk: Skeleton, x: float, y: float):
-    """Skin weights of cloth hanging below the hips at height y (bind pose).
-    The share of the feet grows linearly toward the hem. Between the hips and
-    the hem a vertex follows the pelvis and the foot of its own side (two
-    influences); at the hem it follows only the feet, blended across the
-    middle so that the hem line has no step between the legs."""
+    """Skin weights of cloth hanging below the hips at height y (bind pose)."""
     share = (HANG_TOP - y) / (HANG_TOP - HANG_FEET)
     pel, foot_l, foot_r = _j(sk, "pelvis"), _j(sk, "foot_l"), _j(sk, "foot_r")
     if share >= 1.0:
@@ -996,8 +898,6 @@ def _hang_weights(sk: Skeleton, x: float, y: float):
 
 
 def _back_weights(sk: Skeleton, x: float, y: float):
-    """Skin weights of cloth lying on the back at height y: the torso's bone
-    at that height, then `_hang_weights` below the hips."""
     pel, spi, che = _j(sk, "pelvis"), _j(sk, "spine"), _j(sk, "chest")
     if y >= 44.5:
         return _blend(che, spi, (y - 44.5) / 6.0)
@@ -1007,10 +907,7 @@ def _back_weights(sk: Skeleton, x: float, y: float):
 
 
 def _add_sleeve(mb: MeshBuilder, sk: Skeleton, lod: int, side: str, sgn: float) -> None:
-    """Wide sleeve over the whole arm (axis along +-X, front +Z). It opens
-    into a bell at the wrist, deeper toward the back: that side hangs below
-    the forearm when the elbow is bent. The cuff is closed by a dark hollow
-    with the glove in it."""
+    """Wide sleeve over the whole arm (axis along +-X, front +Z)."""
     cla, upp, fore = (_j(sk, f"{n}_{side}") for n in ("clavicle", "upper_arm", "forearm"))
     sleeve = [
         # x,   rs,  rf,  z-off, j0, j1, w0, keep (the first ring stays inside the chest when the arm is raised)
@@ -1023,13 +920,11 @@ def _add_sleeve(mb: MeshBuilder, sk: Skeleton, lod: int, side: str, sgn: float) 
     ]
     rings = [Ring((sgn * x, 58.0, z), rs, rf, max(0.0, (x - 5.0) / (28.4 - 5.0)), j0, j1, w0, keep)
              for x, rs, rf, z, j0, j1, w0, keep in sleeve]
-    mb.tube(rings, BODY_SIDES["arm"][lod], (sgn, 0, 0), (0, 0, 1), "sleeve", lod, cap_end="shadow",
-            bulge_end=-2.4)
+    mb.tube(rings, BODY_SIDES["arm"][lod], (sgn, 0, 0), (0, 0, 1), "sleeve", lod, cap_end="shadow", bulge_end=-2.4)
 
 
 def _add_skirt(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
-    """The robe from the waist to the ankles, with a dark cap under the hem.
-    Columns start at the model's right side and go round by the front."""
+    """The robe from the waist to the ankles, with a dark cap under the hem."""
     n = SKIRT_COLUMNS[lod]
     y_top, y_hem = SKIRT_ROWS[0][0], SKIRT_ROWS[-1][0]
     rows = []
@@ -1052,11 +947,8 @@ def _add_skirt(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
 
 
 def _add_cloak(mb: MeshBuilder, sk: Skeleton, lod: int, rows, point: float = 0.0) -> None:
-    """Cloak down the back, between the arms, with a lining on the inside.
-    rows: (y, half-width, rs, rf, keep): each row is an arc of the ellipse
-    (rs, rf) around the body axis. `point`: how far the middle of the hem
-    hangs below its corners."""
-    n = (8, 6, 4)[lod]                # an even count: no column on the centre line
+    """Cloak down the back, between the arms, with a lining on the inside. rows: (y, half-width, rs, rf, keep)."""
+    n = (8, 6, 4)[lod]  # an even count: no column on the centre line
     y_top, y_hem = rows[0][0], rows[-1][0]
     grid = []
     for y, hw, rs, rf, keep in rows:
@@ -1064,7 +956,7 @@ def _add_cloak(mb: MeshBuilder, sk: Skeleton, lod: int, rows, point: float = 0.0
             continue
         points = []
         for j in range(n):
-            xi = 1.0 - 2.0 * j / (n - 1)          # from the model's left to its right
+            xi = 1.0 - 2.0 * j / (n - 1)  # from the model's left to its right
             x = hw * xi
             py = y - point * (1.0 - abs(xi)) if y == y_hem else y
             points.append(((x, py, -rf * math.sqrt(1.0 - (x / rs) ** 2)), _back_weights(sk, x, py)))
@@ -1073,23 +965,21 @@ def _add_cloak(mb: MeshBuilder, sk: Skeleton, lod: int, rows, point: float = 0.0
 
 
 def _add_hood(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
-    """Deep pointed hood with a cowl over the shoulders. Rows are rings around
-    the head, open at the front between the brow and the chin; the rim stands
-    in front of the face, and the inside is dark."""
+    """Deep pointed hood with a cowl over the shoulders."""
     hed, nec, che = _j(sk, "head"), _j(sk, "neck"), _j(sk, "chest")
     rows = [
         # y, z-off, rs, rf back, rf front, half-opening (degrees), skin, keep
-        (77.4, -5.8, 0.3, 0.3, 0.3, 0.0, (hed, hed, 1.0), 2),          # the tip droops backward
+        (77.4, -5.8, 0.3, 0.3, 0.3, 0.0, (hed, hed, 1.0), 2),  # the tip droops backward
         (76.2, -4.4, 1.6, 1.6, 1.6, 0.0, (hed, hed, 1.0), 1),
         (74.6, -2.8, 3.2, 3.1, 3.3, 0.0, (hed, hed, 1.0), 2),
         (73.0, -1.2, 4.5, 4.3, 5.6, 0.0, (hed, hed, 1.0), 1),
-        (71.3, -0.4, 5.1, 5.1, 6.6, 26.0, (hed, hed, 1.0), 2),         # brow
+        (71.3, -0.4, 5.1, 5.1, 6.6, 26.0, (hed, hed, 1.0), 2),  # brow
         (68.8, 0.0, 5.4, 5.4, 6.5, 41.0, (hed, hed, 1.0), 1),
         (66.2, 0.0, 5.4, 5.4, 6.3, 44.0, (hed, hed, 1.0), 2),
         (64.0, 0.0, 5.2, 5.1, 6.0, 38.0, (hed, hed, 1.0), 1),
-        (62.2, 0.0, 5.0, 4.7, 5.5, 20.0, (hed, hed, 1.0), 2),          # chin
+        (62.2, 0.0, 5.0, 4.7, 5.5, 20.0, (hed, hed, 1.0), 2),  # chin
         (61.2, 0.1, 6.4, 4.9, 5.3, 0.0, (nec, che, 0.5), 2),
-        (60.2, 0.1, 9.6, 5.6, 5.8, 0.0, (che, che, 1.0), 1),           # cowl on the shoulders
+        (60.2, 0.1, 9.6, 5.6, 5.8, 0.0, (che, che, 1.0), 1),  # cowl on the shoulders
         (58.2, 0.2, 11.8, 6.3, 6.4, 0.0, (che, che, 1.0), 2),
         (56.0, 0.2, 12.2, 6.9, 7.0, 0.0, (che, che, 1.0), 2),
     ]
@@ -1101,7 +991,7 @@ def _add_hood(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
         a0 = math.radians(opening)
         points = []
         for j in range(n):
-            a = a0 + (2.0 * math.pi - 2.0 * a0) * j / (n - 1)      # from the front by the model's left
+            a = a0 + (2.0 * math.pi - 2.0 * a0) * j / (n - 1)  # from the front by the model's left
             rf = rf_front if math.cos(a) > 0.0 else rf_back
             points.append(((rs * math.sin(a), y, z + rf * math.cos(a)), skin))
         grid.append((i / (len(rows) - 1), points))
@@ -1168,11 +1058,10 @@ def _warden_outfit(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
 
 
 def build_mage_mesh(sk: Skeleton, lod: int, add_outfit) -> MeshBuilder:
-    """A robed mage: the blockout's torso, head and feet under a floor-length
-    robe with wide sleeves, gloves and a belt; `add_outfit` adds the
-    faction's headgear and cloak."""
+    """A robed mage: the blockout's torso, head and feet under a floor-length robe with wide sleeves, gloves and a
+    belt; `add_outfit` adds the faction's headgear and cloak."""
     mb = MeshBuilder(L.MAGE_SIZE, L.MAGE, skinned=True)
-    _add_torso(mb, sk, lod, TORSO_ROWS[2:])      # from the hips up: the skirt replaces the rest
+    _add_torso(mb, sk, lod, TORSO_ROWS[2:])  # from the hips up: the skirt replaces the rest
     _add_neck_and_head(mb, sk, lod)
     for side, sgn in (("l", 1.0), ("r", -1.0)):
         _add_sleeve(mb, sk, lod, side, sgn)
@@ -1184,30 +1073,15 @@ def build_mage_mesh(sk: Skeleton, lod: int, add_outfit) -> MeshBuilder:
     return mb
 
 
-FACTION_CHARACTERS = [
-    # name (model and atlas), outfit, note for the .gqc
-    ("covenant", _covenant_outfit,
-     "Ashen Covenant: black-robed mage with a deep pointed hood (team colour) and a long navy cloak."),
-    ("warden", _warden_outfit,
-     "Lantern Wardens: white-robed mage with a wide-brimmed pointed hat and a shoulder mantle (team colour)."),
-]
+FACTION_CHARACTERS = [("covenant", _covenant_outfit), ("warden", _warden_outfit)]  # name of model and atlas, outfit
 
 
 def generate_faction_characters(sk: Skeleton, hit_mesh) -> list[str]:
-    out = []
-    for name, add_outfit, note in FACTION_CHARACTERS:
-        meshes = [build_mage_mesh(sk, lod, add_outfit).build() for lod in range(3)]
-        out += _write_character(name, sk, meshes, hit_mesh,
-                                [note, f"Material \"models/{name}\" -> textures/models/{name}.png (+ {name}_mp.png).",
-                                 "Same skeleton, animations, attachments and hit boxes as blockout.gqc",
-                                 "(hit boxes from the bare blockout: cloth and headgear are not targets)."],
-                                material=f"models/{name}")
-    return out
+    return [f for name, add_outfit in FACTION_CHARACTERS for f in _write_character(
+        name, sk, [build_mage_mesh(sk, lod, add_outfit).build() for lod in range(3)], hit_mesh)]
 
 
-# ===========================================================================
-# Staff viewmodel
-# ===========================================================================
+# ---- Staff viewmodel ----
 
 VSTAFF_JOINTS = [
     ("root", None, (0.0, 0.0, 0.0)),
@@ -1228,9 +1102,8 @@ def around(loop) -> np.ndarray:
 
 
 def loft(mb: MeshBuilder, rows, rect: str, u=None, tip=None, smooth: float = 65.0) -> None:
-    """Skins a tube over loops of points: rows = [(points, v, (j0, j1, w0)), ...]. u gives the texture
-    u of each point of a loop and of its first point again (default: by length round the widest
-    loop). `tip` closes the end with one point. The faces look away from the tube's axis."""
+    """Skins a tube over loops of points: rows = [(points, v, (j0, j1, w0)), ...]. u gives the texture u of each
+    point of a loop and of its first point again (default: by length round the widest loop)."""
     n = len(rows[0][0])
     if u is None:
         u = around(max((r[0] for r in rows), key=lambda loop: float(np.ptp(np.array(loop), axis=0).sum())))
@@ -1275,7 +1148,6 @@ def build_v_staff_mesh(sk: Skeleton) -> MeshBuilder:
     G = sk.world[staff]
     d = STAFF_DIR
     rng = C.rng_for("model/v_staff")
-
     # ---- staff shaft: gnarled, tapering, from far behind the camera to the head
     n_rings = 24
     s0, s1 = -24.0, 6.8
@@ -1285,31 +1157,29 @@ def build_v_staff_mesh(sk: Skeleton) -> MeshBuilder:
         r = STAFF_R * (1.05 - 0.12 * (a - s0) / (s1 - s0)) + rng.uniform(-0.05, 0.06)
         rings.append(Ring(tuple(G + d * a), r, r * rng.uniform(0.94, 1.04), 1.0 - i / (n_rings - 1), staff))
     mb.tube(rings, 20, d, (0, 1, 0), "wood", cap_start="cap_wood", smooth_angle=70)
-
     # ---- leather grip wrap
     rings = [Ring(tuple(G + d * a), r, r, (a + 3.0) / 6.0, staff)
-             for a, r in ((-3.0, 0.62), (-2.8, 0.72), (-1.6, 0.74), (-0.4, 0.72), (0.8, 0.74), (2.0, 0.72), (2.2, 0.62))]
+             for a, r in ((-3.0, 0.62), (-2.8, 0.72), (-1.6, 0.74), (-0.4, 0.72), (0.8, 0.74), (2.0, 0.72),
+                          (2.2, 0.62))]
     mb.tube(rings, 16, d, (0, 1, 0), "wrap", smooth_angle=60)
-
     # ---- metal bands
     for a0 in (3.3, 5.5):
         rings = [Ring(tuple(G + d * (a0 + da)), r, r, v, staff)
                  for da, r, v in ((-0.35, 0.56, 0.0), (-0.25, 0.74, 0.3), (0.25, 0.74, 0.7), (0.35, 0.56, 1.0))]
         mb.tube(rings, 16, d, (0, 1, 0), "metal", smooth_angle=50)
-
     # ---- head socket (flared cup)
     rings = [Ring(tuple(G + d * a), r, r, v, staff)
-             for a, r, v in ((6.6, 0.58, 0.0), (7.2, 0.72, 0.25), (7.9, 0.98, 0.5), (8.4, 1.1, 0.75), (8.55, 0.85, 1.0))]
+             for a, r, v in ((6.6, 0.58, 0.0), (7.2, 0.72, 0.25), (7.9, 0.98, 0.5), (8.4, 1.1, 0.75),
+                             (8.55, 0.85, 1.0))]
     mb.tube(rings, 16, d, (0, 1, 0), "metal", cap_end="cap_metal", smooth_angle=55)
-
     # ---- crystal: elongated faceted bipyramid
     cc = CRYSTAL_CENTRE_ALONG
     prof = ((-2.3, 0.05), (-1.4, 0.62), (-0.3, 0.9), (0.6, 0.86), (1.7, 0.5), (2.6, 0.05))
     k = CRYSTAL_SCALE
-    rings = [Ring(tuple(G + d * (cc + a * k)), r * k, r * k, i / (len(prof) - 1), staff) for i, (a, r) in enumerate(prof)]
+    rings = [Ring(tuple(G + d * (cc + a * k)), r * k, r * k, i / (len(prof) - 1), staff)
+             for i, (a, r) in enumerate(prof)]
     mb.tube(rings, 8, d, (0, 1, 0), "crystal", cap_start="crystal", cap_end="crystal", smooth_angle=20,
             phase=math.pi / 8)
-
     # ---- four claw prongs gripping the crystal
     o, w = _perp_basis(d, np.array([0.0, 1.0, 0.0]))
     for k in range(4):
@@ -1324,7 +1194,6 @@ def build_v_staff_mesh(sk: Skeleton) -> MeshBuilder:
         # tube along the average direction; ring centres follow the curve
         mb.tube(rings, 6, pts[-1] - pts[0], radial, "metal", cap_start="cap_metal", cap_end="cap_metal",
                 smooth_angle=60)
-
     # ---- three floating shards orbiting the crystal
     for k in range(3):
         ang = k * 2 * math.pi / 3 + 0.4
@@ -1344,7 +1213,7 @@ def build_v_staff_mesh(sk: Skeleton) -> MeshBuilder:
             fixed.append((a_, b_, c_) if float(n @ centre) > 0 else (a_, c_, b_))
         mb.triangles(verts, uv, fixed, [(staff, staff, 1.0)] * 6, smooth_angle=10)
 
-    from .viewmodels import glove        # imported here: the viewmodels package builds on this module
+    from .viewmodels import glove  # imported here: the viewmodels package builds on this module
     glove.right_arm(mb, sk, d)
     return mb
 
@@ -1352,8 +1221,7 @@ def build_v_staff_mesh(sk: Skeleton) -> MeshBuilder:
 def anim_v_idle(sk, t, dur):
     p = 2 * math.pi * t / dur
     return ({"root": Q.chain(Q.rx(0.6 * math.sin(p)), Q.ry(0.4 * math.sin(p + 1.1))),
-             "arm_r": Q.rz(0.4 * math.sin(p + 0.5)),
-             "staff": Q.axis_angle(STAFF_DIR, 1.5 * math.sin(p))},
+             "arm_r": Q.rz(0.4 * math.sin(p + 0.5)), "staff": Q.axis_angle(STAFF_DIR, 1.5 * math.sin(p))},
             {"root": (0.0, 0.12 * math.sin(p), 0.0)})
 
 
@@ -1375,8 +1243,7 @@ def anim_v_draw(sk, t, dur):
 
 def anim_v_inspect(sk, t, dur):
     rest = ({}, {"root": (0.0, 0.0, 0.0)})
-    show = ({"root": Q.chain(Q.ry(8.0), Q.rz(-16.0), Q.rx(-4.0)), "hand_r": Q.rz(-10.0)},
-            {"root": (1.6, 1.4, 0.6)})
+    show = ({"root": Q.chain(Q.ry(8.0), Q.rz(-16.0), Q.rx(-4.0)), "hand_r": Q.rz(-10.0)}, {"root": (1.6, 1.4, 0.6)})
     keys = [(0.0, rest), (0.45, show), (1.5, show), (2.0, rest)]
     rot, trans = _keyframed(keys, t)
     rot = dict(rot)
@@ -1398,31 +1265,16 @@ VSTAFF_ANIMS = [
 ]
 
 
-def generate_v_staff():
+def generate_v_staff() -> list[str]:
     sk = make_skeleton(VSTAFF_JOINTS)
-    mesh_in = build_v_staff_mesh(sk).build()
-    mm = type(mesh_in)(mesh_in.positions * INCH_TO_M, mesh_in.normals, mesh_in.uvs, mesh_in.indices,
-                       mesh_in.joints, mesh_in.weights)
-    path = C.out_path("models", "viewmodels", "v_staff.glb")
-    _export_skeletal(path, sk, [("v_staff", mm)], "models/v_staff", "../../textures/models/v_staff.png",
-                     VSTAFF_ANIMS, translate_joints=("root",))
-    G = sk.world[sk.index["staff"]]
-    tip = STAFF_DIR * CRYSTAL_CENTRE_ALONG
-    att = [("focus_tip", "staff", _to_engine(tip)),
-           ("hand_r", "hand_r", _to_engine(G - sk.world[sk.index["hand_r"]]))]
-    _write_gqc(path.with_suffix(".gqc"), "v_staff", "models/viewmodels/v_staff.glb",
-               [(0, "v_staff")], [(a[0], a[2], a[1]) for a in VSTAFF_ANIMS], [], att,
-               [("cast", 1, "cast_release")],
-               ["First-person staff viewmodel authored for viewmodel_fov 68: the camera is the model origin",
-                "looking down glTF +Z (engine +X); the staff sits lower-right of the view.",
-                "Material \"models/v_staff\" -> textures/models/v_staff.png. No hitboxes (viewmodel)."])
-    return ["models/viewmodels/v_staff.glb", "models/viewmodels/v_staff.gqc"], sk, mesh_in
+    att = [("focus_tip", "staff", _to_engine(STAFF_DIR * CRYSTAL_CENTRE_ALONG)),
+           ("hand_r", "hand_r", _to_engine(sk.world[sk.index["staff"]] - sk.world[sk.index["hand_r"]]))]
+    return write_skeletal("viewmodels/v_staff", sk, [("v_staff", build_v_staff_mesh(sk).build())], "models/v_staff",
+                          VSTAFF_ANIMS, attachments=att, events=[("cast", 1, "cast_release")],
+                          translate_joints=("root",))
 
 
-# ===========================================================================
-# Shapes the item viewmodels share (the viewmodels package builds the items)
-# ===========================================================================
-#
+# ---- Shapes the item viewmodels share ----
 # An item's object is built around the grip point G on the grip axis
 # STAFF_DIR, so the hand closes around it as it does around the staff.
 
@@ -1434,11 +1286,10 @@ def _item_frame(sk: Skeleton):
     return staff, G, d, up, side
 
 
-def _along(mb, base, axis, front, prof, sides, rect, joint, cap_start=None, cap_end=None, phase=0.0,
-           smooth_angle=60.0):
-    """Tube along `axis` from `base`; prof = [(distance, side radius, front radius), ...]."""
+def _along(mb, base, axis, front, prof, sides, rect, joint, cap_start=None, cap_end=None, phase=0.0, smooth_angle=60.0):
+    """Tube along `axis` from `base`; prof = [(distance, radius) or (distance, side radius, front radius), ...]."""
     a0, a1 = prof[0][0], prof[-1][0]
-    rings = [Ring(tuple(base + axis * a), rs, rf, (a - a0) / (a1 - a0), joint) for a, rs, rf in prof]
+    rings = [Ring(tuple(base + axis * a), r[0], r[-1], (a - a0) / (a1 - a0), joint) for a, *r in prof]
     mb.tube(rings, sides, axis, front, rect, cap_start=cap_start, cap_end=cap_end, phase=phase,
             smooth_angle=smooth_angle)
 
@@ -1455,8 +1306,8 @@ def _through(mb, points, radius, front, rect, joint, sides=6, caps=True):
 
 def _grip(mb, G, d, joint, a0=-2.8, a1=2.6):
     """Leather wrap under the closed hand (the fingers fit a 0.6 in shaft)."""
-    _along(mb, G, d, (0, 1, 0), [(a0, 0.56, 0.56), (a0 + 0.2, 0.66, 0.66), (a1 - 0.2, 0.66, 0.66), (a1, 0.56, 0.56)],
-           14, "wrap", joint, cap_start="cap_wood", cap_end="cap_wood")
+    _along(mb, G, d, (0, 1, 0), [(a0, 0.56), (a0 + 0.2, 0.66), (a1 - 0.2, 0.66), (a1, 0.56)], 14, "wrap", joint,
+           cap_start="cap_wood", cap_end="cap_wood")
 
 
 def _crystal(mb, centre, d, scale, joint):
@@ -1467,22 +1318,7 @@ def _crystal(mb, centre, d, scale, joint):
             phase=math.pi / 8)
 
 
-# ===========================================================================
-# Rigid props
-# ===========================================================================
-
-def _export_rigid(path: Path, mesh_name: str, mesh, material: str, image_uri: str):
-    g = GltfBuilder()
-    mat = g.add_material(material, image_uri)
-    mm = type(mesh)(mesh.positions * INCH_TO_M, mesh.normals, mesh.uvs, mesh.indices)
-    mi = g.add_mesh(mesh_name, mm, mat)
-    child = g.add_node(name=mesh_name, mesh=mi)
-    root = g.add_node(name="root", children=[child])
-    g.set_scene_nodes([root])
-    g.doc["asset"]["extras"] = {"units": "metres", "up": "+Y", "forward": "+Z",
-                                "source": "tools/content_gen/assets/models.py"}
-    g.write(path)
-
+# ---- Rigid props ----
 
 def build_crate() -> MeshBuilder:
     mb = MeshBuilder(L.PROPS_SIZE, L.PROPS, skinned=False)
@@ -1503,61 +1339,37 @@ def build_torch() -> MeshBuilder:
     h = TORCH_AXIS
     R0 = TORCH_RING
     # holder ring
-    rings = [Ring(tuple(R0 + h * a), r, r, v) for a, r, v in ((0.45, 0.78, 0.0), (0.45, 1.0, 0.3), (-0.45, 1.0, 0.7), (-0.45, 0.78, 1.0))]
+    rings = [Ring(tuple(R0 + h * a), r, r, v)
+             for a, r, v in ((0.45, 0.78, 0.0), (0.45, 1.0, 0.3), (-0.45, 1.0, 0.7), (-0.45, 0.78, 1.0))]
     mb.tube(rings, 8, -h, (0, 0, 1), "torch_iron", smooth_angle=50)
     # handle
-    rings = [Ring(tuple(R0 + h * a), r, r, v) for a, r, v in ((-7.0, 0.5, 1.0), (-2.0, 0.6, 0.62), (3.0, 0.68, 0.25), (6.2, 0.72, 0.0))]
+    rings = [Ring(tuple(R0 + h * a), r, r, v)
+             for a, r, v in ((-7.0, 0.5, 1.0), (-2.0, 0.6, 0.62), (3.0, 0.68, 0.25), (6.2, 0.72, 0.0))]
     mb.tube(rings, 8, h, (0, 0, 1), "torch_wood", cap_start="torch_wood", smooth_angle=60)
     # pitch-soaked head
-    rings = [Ring(tuple(R0 + h * a), r, r, v) for a, r, v in ((5.9, 0.8, 1.0), (6.8, 1.1, 0.66), (8.6, 1.18, 0.33), (9.8, 0.9, 0.0))]
+    rings = [Ring(tuple(R0 + h * a), r, r, v)
+             for a, r, v in ((5.9, 0.8, 1.0), (6.8, 1.1, 0.66), (8.6, 1.18, 0.33), (9.8, 0.9, 0.0))]
     mb.tube(rings, 8, h, (0, 0, 1), "torch_head", cap_end="torch_head", smooth_angle=60, bulge_end=0.3)
     return mb
 
 
 def build_barrier() -> MeshBuilder:
-    """The Arcane Barrier (M8): a slab 256 wide (engine +Y = glTF +X), 16 thick
-    (engine +X = glTF +Z), 128 tall, origin at the centre of its base."""
+    """The Arcane Barrier: a slab 256 wide (engine +Y = glTF +X), 16 thick."""
     mb = MeshBuilder(L.BARRIER_SIZE, L.BARRIER, skinned=False)
     mb.box((0.0, 64.0, 0.0), (128.0, 64.0, 8.0), rects={"*": "barrier_edge", "+z": "barrier_face",
                                                          "-z": "barrier_face"})
     return mb
 
 
-def generate_props():
-    out = []
-    crate = build_crate().build()
-    p = C.out_path("models", "props", "crate.glb")
-    _export_rigid(p, "crate", crate, "models/props", "../../textures/models/props.png")
-    _write_gqc(p.with_suffix(".gqc"), "crate", "models/props/crate.glb", [(0, "crate")], [], [], [], [],
-               ["Rigid prop: 32 x 32 x 32 in crate, origin at the centre of its base.",
-                "Material \"models/props\" -> textures/models/props.png."])
-    out += ["models/props/crate.glb", "models/props/crate.gqc"]
-    torch = build_torch().build()
-    p = C.out_path("models", "props", "torch.glb")
-    _export_rigid(p, "torch", torch, "models/props", "../../textures/models/props.png")
-    flame = TORCH_RING + TORCH_AXIS * 10.8
-    _write_gqc(p.with_suffix(".gqc"), "torch", "models/props/torch.glb", [(0, "torch")], [], [],
-               [("flame", "root", _to_engine(flame))], [],
-               ["Rigid prop: wall torch. Origin at the wall mount point; the wall plane is glTF z = 0 and",
-                "the torch sticks out along +Z (engine +X). 'bone root' on a rigid model = the model origin.",
-                "Material \"models/props\" -> textures/models/props.png. Attach a fire sprite/light at 'flame'."])
-    out += ["models/props/torch.glb", "models/props/torch.gqc"]
-    barrier = build_barrier().build()
-    p = C.out_path("models", "props", "barrier.glb")
-    _export_rigid(p, "barrier", barrier, "models/barrier", "../../textures/models/barrier.png")
-    _write_gqc(p.with_suffix(".gqc"), "barrier", "models/props/barrier.glb", [(0, "barrier")], [], [], [], [],
-               ["Rigid prop: the Arcane Barrier (MVP M8), 256 wide along engine +Y, 16 thick along +X,",
-                "128 tall; origin at the centre of its base. Material \"models/barrier\" ->",
-                "textures/models/barrier.png (violet glyphs; the client draws it fullbright, translucent)."])
-    out += ["models/props/barrier.glb", "models/props/barrier.gqc"]
-    return out, crate, torch
+def generate_props() -> list[str]:
+    return (write_rigid("props/crate", build_crate().build(), "models/props")
+            + write_rigid("props/torch", build_torch().build(), "models/props",
+                          [("flame", "root", _to_engine(TORCH_RING + TORCH_AXIS * 10.8))])
+            + write_rigid("props/barrier", build_barrier().build(), "models/barrier"))
 
 
 def generate() -> list[str]:
-    a, sk, hit_mesh = generate_blockout()
-    a += generate_faction_characters(sk, hit_mesh)
-    b, _, _ = generate_v_staff()
-    c, _, _ = generate_props()
-    # Imported here: both packages build on this module.
-    from . import characters, foci, viewmodels
-    return a + characters.generate() + b + viewmodels.generate() + c + foci.generate()
+    from . import characters, foci, viewmodels    # imported here: they build on this module
+    blockout, sk, hit_mesh = generate_blockout()
+    return (blockout + generate_faction_characters(sk, hit_mesh) + characters.generate() + generate_v_staff()
+            + viewmodels.generate() + generate_props() + foci.generate())

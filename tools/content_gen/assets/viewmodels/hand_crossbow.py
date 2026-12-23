@@ -1,59 +1,26 @@
-"""Hand Crossbow viewmodel: a one-shot pistol crossbow and the reload after every bolt.
-
-The object: a leather-wrapped pistol grip (the shaft the right hand closes around) under a
-walnut tiller that runs level toward the target; a recurved dark-steel prod through the front
-of the tiller, a waxed string, a steel nut that holds the string drawn, a trigger lever and a
-foot stirrup; one bolt (steel head with a small rune, grey fletching) lies in the groove.
-
-How it moves: idle holds it cocked and loaded, very still. The shot snaps the string forward,
-the bolt is gone, the limbs and string quiver while the crossbow kicks up and back; it then
-stays empty until the recharge: the crossbow tilts toward the left hand, which hooks the
-string and hauls it back onto the nut, drops away for a bolt, lays it in the groove, presses
-it home and leaves. Inspect sights along the bolt, then rolls it over and flicks the string.
-The cast clip lasts the whole cast interval: the automatic recharge starts only once the
-interval has passed (game/shared/spell_cast.cpp), and a shorter clip would cut back to a
-loaded idle in between.
-
-Parts are hidden and moved with rotations only, so the clip checks (which compare joint
-positions) see a loaded crossbow at every clip boundary:
-  * the string's nock is skinned half to `string_a` and half to `string_b`, both on the
-    prod's centre; turning them by +a and -a about the tiller's up axis pulls the nock
-    straight toward the prod by cos(a) (the side swings cancel): cos(a) = 1 is drawn;
-  * the bolt is skinned the same way to `bolt_a` / `bolt_b` in the prod binding; +90 / -90
-    degrees about the side axis folds it into the binding, where it cannot be seen;
-  * `limb_l` / `limb_r` swing the prod's arms forward when the string is let down.
-"""
-
-from __future__ import annotations
+"""Hand Crossbow: a one-shot pistol crossbow and the reload after every bolt."""
 
 import math
 
 import numpy as np
 
-from .. import models as M
-from .. import modeltex as T
-from .. import quat as Q
+from .. import models as M, modeltex as T, quat as Q
 from ..mesh import Ring
 from . import kit as K
 
 NAME = "v_hand_crossbow"
-SHOWS = "a hand crossbow: walnut tiller, steel prod, one bolt in the groove"
 CAST_INTERVAL = 1.6        # seconds between casts (content/defs/items.gdf)
 RECHARGE_SECONDS = 1.6     # length the recharge clip is authored at
 LEFT_HAND = True
 IDLE_SECONDS = 2.0
-CAST_SECONDS = 1.6         # the shot, then empty until the recharge starts (one interval after the shot)
+CAST_SECONDS = 1.6  # the shot, then empty until the recharge starts (one interval after the shot)
 INSPECT_SECONDS = 4.0
 
-# ---------------------------------------------------------------------------
-# The object's frame (view space, inches, bind pose). The grip runs along the rig's grip axis;
-# the tiller is tilted down from it so that it lies level.
-# ---------------------------------------------------------------------------
 _G = np.array([p for n, _, p in M.VSTAFF_JOINTS if n == "staff"][0], np.float64)
 _D = M.STAFF_DIR
-_UP_D, SIDE = M._perp_basis(_D, np.array([0.0, 1.0, 0.0]))     # SIDE: toward the screen's right
+_UP_D, SIDE = M._perp_basis(_D, np.array([0.0, 1.0, 0.0]))  # SIDE: toward the screen's right
 _TILT = math.radians(10.0)
-_YAW = 8.0                                                      # degrees turned right of the grip axis
+_YAW = 8.0  # degrees turned right of the grip axis
 FWD = Q.rotate(Q.axis_angle(_UP_D, -_YAW), _D * math.cos(_TILT) - _UP_D * math.sin(_TILT))   # toward the target
 SIDE = Q.rotate(Q.axis_angle(_UP_D, -_YAW), SIDE)
 UP = np.cross(SIDE, FWD)                                        # the tiller's top
@@ -66,7 +33,7 @@ def _at(f: float, u: float = 0.0, s: float = 0.0) -> np.ndarray:
 
 
 TILLER_TOP = 0.42
-NUT_F, REST_F, PROD_F = 0.4, 5.9, 7.2       # the string drawn (on the nut), let down, and the prod
+NUT_F, REST_F, PROD_F = 0.4, 5.9, 7.2  # the string drawn (on the nut), let down, and the prod
 PROD_U, PROD_SPAN, PROD_SWEEP = 0.36, 4.6, 1.35
 BOLT_U, BOLT_LEN = 0.72, 8.0
 LIMB_REST = 9.0                             # degrees the limbs swing forward when the string is let down
@@ -85,7 +52,7 @@ RECTS = {
     "bolt": (48, 144, 16, 64),         # pale ash shaft, nock at the top, head at the bottom
 }
 PALETTE = {
-    "metal": (70, 72, 78),             # dark steel: prod, nut, plates, stirrup
+    "metal": (70, 72, 78),  # dark steel: prod, nut, plates, stirrup
     "wrap": (84, 56, 36),
     "wood": [(0.0, (34, 22, 16)), (0.4, (60, 38, 26)), (0.75, (84, 56, 36)), (1.0, (104, 72, 48))],
     # The gloves (glove.py). Tan leather, dark brown trim, steel.
@@ -93,10 +60,6 @@ PALETTE = {
     "glove_metal": (138, 140, 148), "glove_gem": (186, 140, 255),
 }
 
-
-# ===========================================================================
-# Object
-# ===========================================================================
 
 def _tube(mb, points, radii, rect, skin, sides=8, front=None, caps=(None, None), smooth=60.0):
     """A tube through `points` with (side, front) radii per point, all skinned to `skin`."""
@@ -164,7 +127,7 @@ def _string(mb, rig):
         tip = _prod_point(sign * PROD_SPAN) - FWD * 0.05
         rings = [Ring(tuple(tip), 0.05, 0.05, 0.0, rig.j(limb)), Ring(tuple(NOCK), 0.05, 0.05, 1.0, *nock)]
         mb.tube(rings, 4, NOCK - tip, UP, "string", smooth_angle=70)
-    _box(mb, NOCK, (0.35, 0.07, 0.07), "string", nock)                 # the serving at the nock
+    _box(mb, NOCK, (0.35, 0.07, 0.07), "string", nock)  # the serving at the nock
 
 
 def _bolt(mb, rig):
@@ -213,13 +176,9 @@ def paint(atlas, rng):
     atlas.put("bolt", np.where((v < 0.05)[..., None], shaft * 0.4, shaft), spec=0.06)
 
 
-# ===========================================================================
-# Parts: string, limbs and bolt as joint rotations
-# ===========================================================================
-
 def _string_pose(nock_f: float, pluck: float = 0.0):
-    """String and limbs with the nock at nock_f along the tiller (NUT_F drawn .. REST_F let down);
-    pluck tilts the nock up (degrees about the prod) for a vibration."""
+    """String and limbs with the nock at nock_f along the tiller (NUT_F drawn .. REST_F let down); pluck tilts the
+    nock up (degrees about the prod) for a vibration."""
     a = math.degrees(math.acos(min(1.0, max(0.0, (PROD_F - nock_f) / DRAW))))
     let_down = (nock_f - NUT_F) / (REST_F - NUT_F)
     tilt = Q.axis_angle(SIDE, -pluck)
@@ -234,43 +193,15 @@ def _bolt_pose(rot=Q.IDENTITY, at=BOLT_PIVOT, fold: float = 0.0):
             {"bolt_a": move, "bolt_b": move})
 
 
-def _merge(*poses):
-    """Poses of different joints combined into one."""
-    rot, move = {}, {}
-    for r, m in poses:
-        rot.update(r)
-        move.update(m)
-    return rot, move
-
-
-# ===========================================================================
-# Left hand: placed by its grab point, in the crossbow's frame
-# ===========================================================================
-
-_E_L = np.array(K.LEFT_JOINTS[0][2], np.float64)
-_W_L = np.array(K.LEFT_JOINTS[1][2], np.float64)
-_AF = (_W_L - _E_L) / np.linalg.norm(_W_L - _E_L)
-_PALM, _THUMB = M._perp_basis(_AF, np.array([-1.0, -0.2, 0.0]))
+_E_L, _W_L, _AF, _PALM, _THUMB = K.LEFT_HAND_FRAME
 _THUMB = -_THUMB if _THUMB[1] < 0.0 else _THUMB
-SHOULDER = np.array([6.0, -28.0, 8.0])                  # the left forearm comes from down here
-GRAB = _W_L + _AF * 5.0 + _THUMB * 0.9 + _PALM * 1.2     # inside the curled fingers, by the thumb
-
-
-def _turn(axis0, side0, axis, side):
-    """The rotation that takes direction axis0 to `axis` and turns side0 (perpendicular to it)
-    toward `side`."""
-    axis = np.asarray(axis, np.float64) / np.linalg.norm(axis)
-    q1 = Q.between(axis0, axis)
-    n = Q.rotate(q1, side0)
-    p = np.asarray(side, np.float64) - axis * float(np.dot(side, axis))
-    ang = math.degrees(math.atan2(float(np.dot(np.cross(n, p), axis)), float(np.dot(n, p))))
-    return Q.chain(Q.axis_angle(axis, ang), q1)
+SHOULDER = np.array([6.0, -28.0, 8.0])  # the left forearm comes from down here
+GRAB = _W_L + _AF * 5.0 + _THUMB * 0.9 + _PALM * 1.2  # inside the curled fingers, by the thumb
 
 
 def _hand_rot(fingers, palm):
-    """The left hand turned from its bind pose so its fingers point along `fingers` and its palm
-    faces `palm`."""
-    return _turn(_AF, _PALM, fingers, palm)
+    """The left hand turned from its bind pose so its fingers point along `fingers` and its palm faces `palm`."""
+    return Q.turn(_AF, _PALM, fingers, palm)
 
 
 HOOK = _hand_rot(SIDE - UP * 0.35 + FWD * 0.25, -FWD - UP * 0.2)  # fingers over the string, palm back
@@ -279,8 +210,7 @@ REACH = _hand_rot(SIDE * 0.6 + FWD + UP * 0.2, -SIDE)               # open, comi
 
 
 def _lh(at, rot, reach: float = 1.0):
-    """A left-hand key: the grab point at `at` with the hand turned by rot (crossbow frame);
-    reach 0 leaves the arm stowed below the screen as idle has it."""
+    """A left-hand key: the grab point at `at` with the hand turned by rot (crossbow frame)."""
     return ({"_lh": rot}, {"_lh": np.asarray(at, np.float64), "_reach": np.array([reach, 0.0, 0.0])})
 
 
@@ -305,32 +235,19 @@ def _nock_from_hand(lh) -> float:
     return float(np.dot(lh[1]["_lh"] - TILLER, FWD))
 
 
-def _world(rig, pose):
-    """World rotations and positions of every joint for a pose."""
-    rot, move = pose
-    local = rig.sk.local
-    trans = {n: local[rig.j(n)] + np.asarray(m, np.float64) for n, m in move.items()}
-    return rig.sk.fk(rot, trans)
-
-
 def _left_arm(rig, body, lh):
     """arm_l and hand_l that put the hand's grab point where lh says, on the posed crossbow."""
-    wr, wp = _world(rig, body)
-    rs, ps = wr[rig.j("staff")], wp[rig.j("staff")]
+    rs, ps = rig.frame(body)
     hand = Q.chain(rs, lh[0]["_lh"])
     wrist = ps + Q.rotate(rs, lh[1]["_lh"] - _G) - Q.rotate(hand, GRAB - _W_L)
-    arm = _hand_rot(wrist - SHOULDER, Q.rotate(hand, _PALM))       # the forearm points from the shoulder
+    arm = _hand_rot(wrist - SHOULDER, Q.rotate(hand, _PALM))  # the forearm points from the shoulder
     elbow = wrist - Q.rotate(arm, _W_L - _E_L)
-    root_r, root_p = wr[rig.j("root")], wp[rig.j("root")]
+    root_r, root_p = rig.frame(body, "root")
     inv = Q.conj(root_r)
     placed = ({"arm_l": Q.chain(inv, arm), "hand_l": Q.chain(Q.conj(arm), hand)},
               {"arm_l": Q.rotate(inv, elbow - root_p) - rig.sk.local[rig.j("arm_l")]})
     return K.blend(_STOWED, placed, K.smooth(float(lh[1]["_reach"][0])))
 
-
-# ===========================================================================
-# Clips
-# ===========================================================================
 
 def idle(rig, t, dur):
     """Cocked and loaded, held level; a slow, small breath."""
@@ -342,8 +259,8 @@ def _home(rig):
 
 
 def _body(root=(0.0, 0.0, 0.0), at=(0.0, 0.0, 0.0), arm=(0.0, 0.0, 0.0), hand=(0.0, 0.0, 0.0), spin=0.0):
-    """A right-side pose from (pitch, yaw, roll) triples in degrees, a root offset and a turn of
-    the crossbow in the fist (about the grip; + rolls its top to the right)."""
+    """A right-side pose from (pitch, yaw, roll) triples in degrees, a root offset and a turn of the crossbow in
+    the fist (about the grip; + rolls its top to the right)."""
     def euler(p, y, r):
         return Q.chain(Q.ry(y), Q.rx(p), Q.rz(r))
     return K.pose({"root": euler(*root), "arm_r": euler(*arm), "hand_r": euler(*hand), "staff": Q.axis_angle(_D, spin)},
@@ -376,18 +293,16 @@ def _kick(t):
 
 
 def cast(rig, t, dur):
-    """The shot: the string slams forward, the bolt is gone, the prod quivers. The crossbow then
-    stays empty (and alive) until the recharge starts one interval after the shot; the last
-    frame is idle's first frame."""
+    """The shot: the string slams forward, the bolt is gone, the prod quivers."""
     if t >= dur - 1e-6:
         return _home(rig)
     body = K.add(idle(rig, t, IDLE_SECONDS), _kick(t))
     if t < 0.03:
         return body
     nock = REST_F + _quiver(t, 0.03, 0.55)
-    parts = _merge((_string_pose(min(nock, PROD_F - 0.2), _quiver(t, 0.03, 1.2, 0.1, 0.12)), {}),
+    parts = K.merge((_string_pose(min(nock, PROD_F - 0.2), _quiver(t, 0.03, 1.2, 0.1, 0.12)), {}),
                    _bolt_pose(fold=90.0))
-    return _merge(body, parts)
+    return K.merge(body, parts)
 
 
 # Recharge (authored at 1.6 s): the hand's keys and the windows in which it holds the string or the bolt.
@@ -440,7 +355,7 @@ def _recharge_parts(s, lh):
         bolt = _bolt_pose(rot, at, 90.0 * (1.0 - K.smooth((s - CARRY_ON) / 0.04)))
     else:
         bolt = _bolt_pose()
-    return _merge((string, {}), bolt)
+    return K.merge((string, {}), bolt)
 
 
 def recharge(rig, t, dur):
@@ -450,7 +365,7 @@ def recharge(rig, t, dur):
         return _home(rig)
     body = _recharge_body(rig, s)
     lh = K.keyframed(_LH_KEYS, s)
-    return _merge(body, _recharge_parts(s, lh), _left_arm(rig, body, lh))
+    return K.merge(body, _recharge_parts(s, lh), _left_arm(rig, body, lh))
 
 
 # Inspect: sight along it, then roll it over and flick the string.
@@ -466,9 +381,8 @@ _LH_INSPECT = [
 
 
 def _sighting(drift: float):
-    """The crossbow brought up to the eye, the bolt pointing at the crosshair (root only: the
-    whole arm swings with it); drift adds a slow wander."""
-    rot = Q.chain(Q.ry(-drift), Q.rx(-0.6 * drift), _turn(FWD, UP, (0.0, 0.06, 1.0), (0.04, 1.0, 0.0)))
+    """The crossbow brought up to the eye, the bolt pointing at the crosshair."""
+    rot = Q.chain(Q.ry(-drift), Q.rx(-0.6 * drift), Q.turn(FWD, UP, (0.0, 0.06, 1.0), (0.04, 1.0, 0.0)))
     at = np.array([0.3, -1.6, 11.5]) - Q.rotate(rot, NOCK)
     return K.pose({"root": rot, "hand_r": Q.rz(4.0 * drift)}, {"root": at})
 
@@ -483,22 +397,15 @@ def _inspect_body(rig, t, dur):
 
 
 def inspect(rig, t, dur):
-    """Brought up to the eye to sight along the bolt, then rolled over; the left fingers press
-    the drawn string, flick it and let it hum."""
+    """Brought up to the eye to sight along the bolt, then rolled over."""
     if t >= dur - 1e-6:
         return _home(rig)
     body = _inspect_body(rig, t, dur)
     lh = K.keyframed(_LH_INSPECT, t)
     string = _string_pose(NUT_F, _quiver(t, PLUCK, 2.5, 0.1, 0.2))
-    return _merge(body, (string, {}), _left_arm(rig, body, lh))
+    return K.merge(body, (string, {}), _left_arm(rig, body, lh))
 
 
-ANIMS = [
-    # name, seconds, loops, clip
-    ("idle", IDLE_SECONDS, True, idle),
-    ("draw", K.DEPLOY_SECONDS, False, draw),
-    ("cast", CAST_SECONDS, False, cast),
-    ("recharge", RECHARGE_SECONDS, False, recharge),
-    ("inspect", INSPECT_SECONDS, False, inspect),
-]
+ANIMS = K.clips(idle=(IDLE_SECONDS, idle), draw=draw, cast=(CAST_SECONDS, cast),
+                recharge=(RECHARGE_SECONDS, recharge), inspect=(INSPECT_SECONDS, inspect))
 EVENTS = [("cast", 1, "cast_release")]
