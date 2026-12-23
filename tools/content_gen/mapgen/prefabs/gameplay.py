@@ -15,6 +15,7 @@ from ..mapfile import Entity, brush_entity, point_entity
 from .. import lighting as L
 from .base import Frame, Prefab
 from .metrics import GAP_SKILL, LEDGE_CROUCH_JUMP, LEDGE_FIREBALL, SPAWN_Z
+from .signs import floor_inlay
 
 #: The one trim of every skill route: 56 crouch-jump ledges, skill-gap lips
 #: and fireball steps all wear it, so players learn to read it (P23).
@@ -25,8 +26,8 @@ COVER, SNIPER, CHOKE, PLANT, RETAKE, JUMP_LINK, CROUCH_JUMP_LINK, AVOID = range(
 BOTH, COVENANT, WARDENS = 0, 1, 2
 TEAMS = {"covenant": COVENANT, "wardens": WARDENS}
 
-#: info_map_params round time of the pre-alpha maps (PREALPHA_PLAN §4.2).
-ROUND_TIME = 125
+#: The shipped maps' round time (one definition, mapgen.lighting).
+ROUND_TIME = L.ROUND_TIME
 
 
 # ---------------------------------------------------------------------------
@@ -114,11 +115,7 @@ def jump_pad(floor: Sequence[float], height: float = 256, size: float = 96, reci
     over it, a glow and a light. Put the ledge it reaches beside it."""
     x, y, z = floor
     h = size / 2
-    plate = box((x - h, y - h, z), (x + h, y + h, z + 2), {"top": "kit_jumppad", "all": "metal_plate1"})
-    top = next(f for f in plate.faces if f.normal[2] > 0.5)
-    top.scale_u = top.scale_v = size / 128.0
-    top.u_offset = -(x - h) / top.scale_u
-    top.v_offset = (y + h) / top.scale_v
+    plate = floor_inlay(floor, "kit_jumppad", size, border="metal_plate1", thickness=2)
     trig = brush_entity("trigger_push", box((x - h + 8, y - h + 8, z + 2), (x + h - 8, y + h - 8, z + 66), "trigger"),
                         angle=-1, speed=push_speed(height))
     ents = [trig,
@@ -126,14 +123,14 @@ def jump_pad(floor: Sequence[float], height: float = 256, size: float = 96, reci
                          renderamt=160),
             point_entity("light", (x, y, z + 72), light=recipe.fixture("pad").value, _color=tuple(colour),
                          wait=recipe.fixture("pad").wait, style=L.STYLE_PULSE)]
-    return Prefab(detail=[plate], entities=ents)
+    return plate + Prefab(entities=ents)
 
 
 def teleporter(source: Sequence[float], facing: str, dest: Sequence[float], dest_yaw: float, name: str,
                width: float = 96, height: float = 128, frame: str = "stone_block1", rune: str = "kit_tele",
                recipe: L.Recipe = L.INDOOR, colour: Sequence[int] = (170, 90, 255)) -> Prefab:
-    """A one-way teleporter: a framed doorway at ``source`` (floor, middle;
-    the player walks in along ``facing``) whose ``trigger_teleport`` sends
+    """A one-way teleporter: a framed doorway at ``source`` (floor, middle, on
+    the wall; ``facing`` points out of the wall, at the player who walks in) whose ``trigger_teleport`` sends
     players to the ``info_teleport_destination`` ``name`` at ``dest``
     (floor point), facing ``dest_yaw``. Both ends get a rune pad and a
     violet light; the frame's inner faces glow."""

@@ -12,15 +12,16 @@ library and bridge reference (`grimc bridge` / `bridge_check.py`, ADR-0005,
 tools/content_gen/
   build_maps.py          generate content/maps/*.map (deterministic; --check, --preview DIR)
   bridge_check.py        compile maps with ericw-tools via the bridge steps; print stats
-  assets/theme_textures.py  the five theme texture sets and the kit textures
+  assets/theme_textures.py  the five theme texture sets and the kit textures (patterns: paint.py, ornament.py, hangings.py)
   mapgen/
     geometry.py          vectors, Face, Brush, plane winding, Valve 220 texture axes
     brushes.py           box, extrude, wedge, ramp, ridge, slope_strip, stairs, prism, hollow_room
     negspace.py          NegativeSpace: air boxes -> sealed structural solid
+    dressing.py          a room's free wall runs; cornices, shafts, beams and hanging places on them
     mapfile.py           MapFile/Entity writer, minimal .map reader
     textures.py          texture table (names, sizes, prefixes, liquid file names)
     lighting.py          lighting recipes: golden_hour, overcast, indoor; fill and site lights
-    prefabs/             the prefab library (arch, props, lights, signs, gameplay, metrics)
+    prefabs/             the prefab library (arch, props, decor, lights, signs, gameplay, metrics)
     fgd.py               FGD parser; maps are validated against spellstrike.fgd
     gdf_check.py         syntax and cross-reference checks for content/defs/*.gdf
     preview.py           plan-view PNGs (build_maps --preview; map_report's annotated plan)
@@ -93,6 +94,13 @@ m.world(ns.build())
 * Every sky-topped box has **the same top height** (one sky height per map).
 * A box listed first owns an overlap (site floor markers before their room).
 * `check_connections` makes an accidental hole a build error.
+* The sky hides nothing: a room behind a sky face is drawn through it when it
+  is potentially visible. Put real sky windows only in outer walls, and use a
+  painted window (`vt_window`, `ak_window`) between two rooms.
+* `wall=` takes one texture or a `Walls` (from `mapgen.negspace`): a base
+  course, the field and a frieze, flush, each band's texture lined up with
+  the band, the frieze dropped in low rooms:
+  `Walls("ef_bigstone", ("ef_base", 64), ("ef_frieze", 64))`.
 * Floors of different heights are boxes at different `z`; ramps and stairs
   are brushes added inside the air.
 
@@ -142,6 +150,23 @@ ledges 40 / 56 / >= 64, skill gaps 216-224 (P22, P32).
 | `boulder(floor, radius, 40 or 96, seed=)` | irregular frusta (off-grid vertices, exact planes) |
 | `fence(a, b)` | posts, rails and a `clip` brush |
 
+**Decoration** (`prefabs.decor`; heads stop at 72, so what hangs on a wall
+stays above `P.CLEAR_HEIGHT` 104 or has no collision)
+
+| Prefab | One line |
+|---|---|
+| `statue(floor, facing, "mage"/"king"/"knight", stone, trim)` | a figure on a plinth: solid standing cover |
+| `urn(floor, stone, plant=)`, `lamp_post(floor, height, recipe)` | a planter (cover 40, the plant is drawn only), a street lamp with its light |
+| `crystals(base, texture, size, down=)` / `stalactites(ceiling, texture, length)` | a glowing cluster with its light / dripstone |
+| `wall_shaft(wall, facing, top, ...)`, `cornice(a, b, facing, texture)` | a half pillar on a corbel, a moulding under a ceiling (`dressing.dress` places both) |
+| `ivy(wall, facing, width, height, texture)`, `cobweb(corner, facing)`, `shield(wall, facing, texture)` | cut-out sheets on a wall, no collision |
+| `chain(ceiling, length, load)` | a chain with a `hook`, `cauldron`, `crate` or `cage` |
+| `weapon_rack(floor, facing, texture)` | a rack against a wall |
+| `gable_roof(mins, maxs, ridge, texture, gable)` | a pitched roof for the skyline |
+
+Parts in `Prefab.ghost` become one `func_detail_illusionary`: drawn, but
+players and spells pass (leaves, hangings).
+
 **Light fixtures** (`prefabs.lights`): each places its `light` (strength
 from the recipe), and a glow or a sound as the shipped maps do.
 
@@ -152,13 +177,16 @@ from the recipe), and a glow or a sound as the shipped maps do.
 | `hanging_lantern(ceiling, drop, recipe)` | candle colour, style 8 sway, glow |
 | `arcane_lantern(wall, facing, recipe)` | violet, style 2 pulse, glow (cool site identity) |
 | `candles(top, recipe)` | style 4, small glow |
-| `chandelier(ceiling, drop, recipe, colour=)` | static fill for a hall |
+| `chandelier(ceiling, drop, radius, recipe, colour=)` | an iron ring with eight candles: static fill for a hall |
 
 **Signage** (`prefabs.signs`): `banner(wall, facing, "covenant"/"wardens")`
 (64 x 128, crimson / sky blue, hang the bottom at 128), `plaque(wall,
 facing, "A"/"B")` (64 x 64 beside each site entrance, facing the side
 attackers come from), `floor_marker(center, "A"/"B", size=128)` (the carved
-marker as a 2-unit slab). The texture faces exactly once and unmirrored.
+marker as a 2-unit slab), `hanging(wall, facing, texture, height=)` (a
+tapestry, window, relief or shield at its own proportions),
+`floor_inlay(center, texture, width, facing, disc=)` (a rug, or a round
+medallion with `disc=True`). The texture faces exactly once and unmirrored.
 
 **Gameplay** (`prefabs.gameplay`)
 
@@ -173,7 +201,7 @@ marker as a 2-unit slab). The texture faces exactly once and unmirrored.
 | `lava_pool(mins, surface, "*ef_lava", dmg=40)` | lava, a burning `trigger_hurt`, an orange light |
 | `jump_pad(floor, height)` | `trigger_push` angle -1 (straight up; speed from `push_speed`), marked plate, glow, light |
 | `teleporter(source, facing, dest, dest_yaw, name)` | framed doorway with `trigger_teleport` -> `info_teleport_destination`, pads and violet lights at both ends |
-| `portcullis(center, across, width, height, open_delay=8)` | the one timed gate (P19: 6-12 s); a grate, so it counts as open for sight |
+| `portcullis(center, across, width, height, open_delay=8)` | the one timed gate a map may have (P19: optional, open within 12 s); a grate, so it counts as open for sight |
 | `barricade(center, across, width)` | `func_breakable` wood (P29: never the only way in) |
 | `crouch_ledge(floor, facing)` | a 56 ledge whose lip wears `kit_skill` |
 | `skill_gap(edge, facing, gap=220)` | trims both lips of a 216-224 strafe-jump gap |
@@ -181,6 +209,16 @@ marker as a 2-unit slab). The texture faces exactly once and unmirrored.
 
 Every skill route wears the **one trim, `kit_skill`** (P23): ochre chevrons on
 a dark band. Do not use it for anything else.
+
+**Dressing a room** (`mapgen.dressing`): the free stretches of a room's walls
+come from the neighbouring air boxes, so nothing hangs over a door.
+
+```python
+HALL = D.Style(cornice="ak_trim", shaft="ak_column", ends="ak_trim", beams="ak_timber")
+D.dress(ns, "hall", HALL).place(m)                              # cornice, wall shafts, ceiling beams
+P.merge(P.hanging((x, y, z), f, "ak_tapestry", 160)
+        for x, y, z, f in D.spots(ns, "hall", 96, z=112, height=160)).place(m)
+```
 
 ## 5. Themes
 
@@ -202,7 +240,7 @@ stays for the test maps. Mix in the generic set (`stone_*`, `wood_*`,
 
 ```python
 L.apply(m, L.GOLDEN_HOUR, sun_origin=(0, 0, 448))          # worldspawn keys + light_environment
-L.map_params(m, L.GOLDEN_HOUR, (0, 0, 128), "sky_gold")    # info_map_params: round time 125, sky, fog
+L.map_params(m, L.GOLDEN_HOUR, (0, 0, 128), "sky_gold")    # info_map_params: round time 100, sky, fog
 L.fill_lights(m, room_mins, room_maxs, L.INDOOR)           # every roofed room and every narrow sky shaft
 L.site_light(m, nexus_centre, "A", L.INDOOR)               # warm A, cool B
 P.wall_torch((x, y, 176), "+x", L.INDOOR).place(m)         # fixtures take the recipe for their strength
@@ -249,6 +287,9 @@ What the experiments showed:
   (`map_report` warns per room) and its 5th-to-95th percentile ratio under
   4:1 (P33).
 * `--fast` compiles (no bounce) read indoor rooms about 40% darker.
+* A face holds four light styles, or the compile fails. A hall with torches,
+  lanterns, candles and pads needs five with the steady light: drop the
+  `style` key of some of them.
 
 ## 7. Spawns, sites, hints and map parameters
 
@@ -257,7 +298,7 @@ What the experiments showed:
   one `info_player_start` (`P.sandbox_start`).
 * Two `func_nexus` volumes, `site` A and B, 384-640 across, over the
   floor markers.
-* `info_map_params` via `L.map_params`: `roundtime 125`, `skyname` = the
+* `info_map_params` via `L.map_params`: `roundtime 100`, `skyname` = the
   map's sky (also the sky surface texture of `NegativeSpace`), fog from the
   recipe.
 * Bot hints (`info_nav_hint`, `P.hints` rows `(kind, team, x, y[, z])`,
@@ -274,33 +315,49 @@ What the experiments showed:
 
 | Metric | Band |
 |---|---|
-| Playable envelope | long side 5,300-6,400 u, short side 4,400-5,600 u |
-| Covenant spawn -> each Nexus (240 u/s) | 24-31 s |
-| Warden spawn -> each Nexus | 10-15 s |
-| Warden rotation A <-> B | 16-23 s |
-| Wardens' lead at the mid choke | 2.5-5 s, >= 1.5 s when both bunny-hop (300 u/s) |
-| Longest sightline | <= 4,000 u; at most two over 3,000, each with a cover break |
-| Round time | 125 s |
+| Playable envelope | long side 2,800-4,200 u, short side 2,200-3,500 u |
+| Covenant spawn -> each Nexus (240 u/s) | 12-18 s |
+| Warden spawn -> each Nexus | 5-10 s |
+| Warden rotation A <-> B | 7-14 s |
+| First contact of two rushes | 7-10 s, in at least 2 areas |
+| Areas where the rushes meet within 15 s | 3-5 |
+| The Covenant's way to a site through mid | at most 4 s longer than its fastest |
+| Wardens' lead at the mid choke | 0-2.5 s, never behind when both bunny-hop (288 u/s) |
+| Longest sightline | <= 2,800 u; at most two lanes over 2,200, each with a cover break |
+| Largest room / yard | 1,152 u long and 1,000k u² / 1,408 u and 1,500k u² (P47) |
+| Different textures | at least 28 (P48); the shipped maps use 45 and more |
+| Round time | 100 s (`L.ROUND_TIME`) |
+
+**Fast contact, how to get it.** Every route between the spawns crosses the
+*front*, the places both teams reach at the same time; each separate piece of
+it is one engagement area ([map-rules.md](../../../docs/design/map-rules.md) 2).
+At 240 u/s one second is 240 u:
+
+* spawn to spawn through mid is about 3,600-4,200 u;
+* on a site lane, Covenant spawn -> site plus Warden spawn -> site is at most
+  about 4,800 u (for example 3,200 + 1,500 u), or the contact there comes
+  after 10 s;
+* a contact before 7 s means a long view across the front: put a bend, an
+  offset door or a solid mass within about 500 u on either side of it;
+* join mid to both lanes on both halves: the routes overlap, and the detour
+  through mid stays small.
 
 **Spawn sight:** no line of sight between the two buy zones, and none from a
-team's spawn points to any place the other team can reach in the first 8 s
+team's spawn points to any place the other team can reach in the first 7 s
 of a round. Gratings, windows and other `func_wall` / mover brushes count as
 **open** -- block sight with world or `func_detail` geometry. `map_report`
 traces every pair of points 64 apart in both buy zones at eye height and
-from every spawn point into the other buy zone; the 8-second part is the
+from every spawn point into the other buy zone; the 7-second part is the
 game's map rules.
-
-At 240 u/s one second is 240 u: a Covenant route of 24-31 s is about
-5,800-7,400 u of path, so lanes bend and climb.
 
 ## 9. Performance (P40-P42)
 
 * Every lane bends at least once (an L or S) between spawn and site; no
-  straight open run longer than 3,000 u.
+  straight open run longer than 2,800 u.
 * All non-structural geometry is `func_detail` (the prefabs do this); only
   air-box solid, stairs, ledges and large cover blocks are world brushes.
-* One sky height; outdoor areas walled >= 384 high; at most one open yard
-  larger than 2,000 x 2,000 (`map_report` lists them).
+* One sky height; outdoor areas walled >= 288 high; rooms and yards by P47
+  (`map_report` measures them).
 * Budgets: `grimc validate` (map data, lightmap pages, 512 entities).
 
 ## 10. The checklist
@@ -325,7 +382,7 @@ Before calling a map done (with map-design-principles §5):
 
 | Section | Checks |
 |---|---|
-| source | FGD and schema; 5 spawns per team inside their buy zones; sites A and B (size); `info_map_params` round time 125; one `light_environment`; one portcullis, 6-12 s; <= 2 breakables; hint counts per site; cover and ledge tops (no 41-55 or 57-79 tall brush on a floor, stairs excepted); doorway widths (P7's 64-96 gap, heights < 128, > 576 wide) and open yards from the air boxes; lights round each site warm / cool; `kit_skill` faces |
+| source | FGD and schema; 5 spawns per team inside their buy zones; sites A and B (size); `info_map_params` round time 100; one `light_environment`; at most one portcullis, open within 12 s; <= 2 breakables; hint counts per site; cover and ledge tops (no 41-55 or 57-79 tall brush on a floor, stairs excepted); doorway widths (P7's 64-96 gap, heights < 128, > 576 wide) and room and yard sizes (P47) from the air boxes; at least 28 different textures (P48); lights round each site warm / cool; `kit_skill` faces |
 | compile | `grimc bridge`: leak or tool warning = error |
 | validate | `grimc validate` (budgets, PVS, navmesh); mean luxel 85-150 |
 | light | floor luxels under 22% <= 1% with the darkest spots and their positions; blown luxels; each room's floor mean (70-175) and 4:1 contrast; each site's floor colour and the floor materials within 768 u |

@@ -23,7 +23,7 @@ One set per map, flat namespace, names <= 15 characters:
                          markings
 
 **Visibility (PREALPHA_PLAN §6, principles P33-P36).** Every texture whose
-role is ``wall`` or ``floor`` is mid-tone and calm: :func:`_calm` sets its
+role is ``wall`` or ``floor`` is mid-tone and calm: :func:`calm` sets its
 mean value (HSV V) and caps its contrast, so light-clothed Wardens and
 dark-clothed Covenant both stand out against it. The asset validator checks
 the result on the PNG (``validate.check_theme_textures``). Emissive textures
@@ -43,7 +43,10 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from . import common as C
+from . import hangings as HANG
 from . import noise as N
+from . import ornament as ORN
+from .paint import calm, cracks, grid, moss_tint, per_id, pick, planks, running_bond, speckle
 
 #: Visibility band of the theme walls and floors (PREALPHA_PLAN §6):
 #: mean HSV value, maximum luma standard deviation (contrast) and maximum
@@ -60,109 +63,6 @@ SKY_BLUE = (140, 199, 250)
 
 
 # ===========================================================================
-# Shared helpers
-# ===========================================================================
-
-def _grid(h, w):
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    return yy + 0.5, xx + 0.5
-
-
-def _per_id(rng, ids, lo, hi):
-    n = int(ids.max()) + 1
-    return rng.uniform(lo, hi, n).astype(np.float32)[ids]
-
-
-def _pick(rng, ids, colours):
-    n = int(ids.max()) + 1
-    cols = np.stack([C.rgb(c) for c in colours])
-    return cols[rng.integers(0, len(cols), n)][ids]
-
-
-def _speckle(rng, h, w, density, lo, hi):
-    m = rng.random((h, w)) < density
-    return np.where(m, rng.uniform(lo, hi, (h, w)), 0.0).astype(np.float32)
-
-
-def _calm(img, value: float, contrast: float = 0.07):
-    """Set the mean HSV value of ``img`` to ``value`` and scale its deviation
-    from the mean so the luma standard deviation is at most ``contrast``:
-    the visibility rule for theme walls and floors."""
-    img = np.clip(img, 0.0, 1.0)
-    for _ in range(6):
-        v = float(img.max(axis=2).mean())
-        img = np.clip(img * (value / max(v, 1e-6)), 0.0, 1.0)
-        std = float(C.luminance(img).std())
-        if std > contrast:
-            mean = img.reshape(-1, 3).mean(axis=0)
-            img = np.clip(mean + (img - mean) * (contrast / std), 0.0, 1.0)
-    return img
-
-
-def _running_bond(rng, w, h, row_h, widths, S):
-    """Brick/block layout periodic in x and y: (block id, distance to the
-    nearest joint in supersampled pixels)."""
-    rows = h // row_h
-    ids = np.zeros((h, w), np.int32)
-    dist = np.zeros((h, w), np.float32)
-    xs = np.arange(w, dtype=np.float32) + 0.5
-    next_id = 0
-    for r in range(rows):
-        cuts, total = [], 0
-        while True:
-            bw = int(rng.choice(widths)) * S
-            if total + bw > w - min(widths) * S:
-                cuts.append(w - total)
-                break
-            cuts.append(bw)
-            total += bw
-        cum = np.concatenate([[0], np.cumsum(cuts)]).astype(np.float32)
-        u = (xs - float(rng.integers(0, w // S)) * S) % w
-        block = np.clip(np.searchsorted(cum, u, side="right") - 1, 0, len(cuts) - 1)
-        dx = np.minimum(u - cum[block], cum[block + 1] - u)
-        y0 = r * row_h
-        ys = np.arange(y0, y0 + row_h, dtype=np.float32) + 0.5
-        dy = np.minimum(ys - y0, y0 + row_h - ys)
-        ids[y0:y0 + row_h] = (block + next_id)[None, :]
-        dist[y0:y0 + row_h] = np.minimum(dx[None, :], dy[:, None])
-        next_id += len(cuts)
-    return ids, dist
-
-
-def _cracks(rng, w, h, count, length, step, width, wander=0.8):
-    im = Image.new("L", (w, h), 0)
-    dr = ImageDraw.Draw(im)
-    for _ in range(count):
-        x, y = rng.random() * w, rng.random() * h
-        ang = rng.random() * 2 * np.pi
-        pts = [(x, y)]
-        for _ in range(int(length * (0.5 + rng.random()))):
-            ang += (rng.random() - 0.5) * wander
-            x += np.cos(ang) * step
-            y += np.sin(ang) * step
-            pts.append((x, y))
-        for oy in (-h, 0, h):
-            for ox in (-w, 0, w):
-                dr.line([(px + ox, py + oy) for px, py in pts], fill=255, width=width)
-    return np.asarray(im, np.float32) / 255.0
-
-
-def _wrap_shapes(w, h, draw):
-    """Draw into an L mask with the 9 periodic offsets (seamless shapes)."""
-    im = Image.new("L", (w, h), 0)
-    dr = ImageDraw.Draw(im)
-    for oy in (-h, 0, h):
-        for ox in (-w, 0, w):
-            draw(dr, ox, oy)
-    return np.asarray(im, np.float32) / 255.0
-
-
-def _moss(rng, h, w, near_joint, amount, colour, surf):
-    m = C.smoothstep(0.55, 0.8, N.fbm(rng, h, w, 3, 4)) * near_joint
-    return C.rgb(colour) * (0.8 + 0.4 * surf[..., None]), np.clip(amount * m, 0, 1)[..., None]
-
-
-# ===========================================================================
 # Parametric painters
 # ===========================================================================
 
@@ -170,21 +70,21 @@ def ashlar(rng, W, H, *, palette, row, widths, mortar, joint=1.4, moss=None, soo
            value=0.5, contrast=0.07, S=2):
     """Cut-stone wall in running bond."""
     w, h = W * S, H * S
-    ids, dist = _running_bond(rng, w, h, row * S, widths, S)
+    ids, dist = running_bond(rng, w, h, row * S, widths, S)
     d = dist / S + N.spectral(rng, h, w, beta=2.2) * 0.8
     stone_m = C.smoothstep(joint - 0.4, joint + 0.5, d)
     surf = N.fbm(rng, h, w, 5, 5)
-    stone = _pick(rng, ids, palette) * _per_id(rng, ids, 0.92, 1.07)[..., None]
+    stone = pick(rng, ids, palette) * per_id(rng, ids, 0.92, 1.07)[..., None]
     stone = stone * (0.86 + 0.26 * surf[..., None])
     stone *= (1.0 - 0.22 * np.exp(-np.clip(d - joint, 0, None) / 2.5))[..., None]
-    stone *= (1.0 - 0.3 * _cracks(rng, w, h, 4, 14, 3.0 * S, max(1, S // 2)))[..., None]
+    stone *= (1.0 - 0.3 * cracks(rng, w, h, 4, 14, 3.0 * S, max(1, S // 2)))[..., None]
     if moss:
-        col, a = _moss(rng, h, w, np.exp(-np.clip(d - joint, 0, None) / 6.0), moss[1], moss[0], surf)
+        col, a = moss_tint(rng, h, w, np.exp(-np.clip(d - joint, 0, None) / 6.0), moss[1], moss[0], surf)
         stone = C.lerp(stone, col, a)
     if soot:
         stone *= (1.0 - soot * C.smoothstep(0.5, 0.85, N.fbm(rng, h, w, 3, 4)))[..., None]
     mort = C.rgb(mortar) * (0.85 + 0.3 * N.fbm(rng, h, w, 8, 3)[..., None])
-    return _calm(C.lerp(mort, stone, stone_m[..., None]), value, contrast), S
+    return calm(C.lerp(mort, stone, stone_m[..., None]), value, contrast), S
 
 
 def flagstones(rng, W, H, *, palette, cells, grout, grout_w=1.6, moss=None, worn=0.05, value=0.5,
@@ -195,15 +95,15 @@ def flagstones(rng, W, H, *, palette, cells, grout, grout_w=1.6, moss=None, worn
     edge = (f2 - f1) / S + N.spectral(rng, h, w, beta=2.0) * 1.0
     stone_m = C.smoothstep(grout_w - 0.5, grout_w + 0.5, edge)
     surf = N.fbm(rng, h, w, 6, 5)
-    stone = _pick(rng, cid, palette) * _per_id(rng, cid, 0.9, 1.07)[..., None]
+    stone = pick(rng, cid, palette) * per_id(rng, cid, 0.9, 1.07)[..., None]
     stone = stone * (0.86 + 0.26 * surf[..., None]) * (1 + worn * np.exp(-(f1 / S) / 22.0))[..., None]
     stone *= (1.0 - 0.25 * np.exp(-np.clip(edge - grout_w, 0, None) / 3.5))[..., None]
-    stone *= (1.0 - 0.3 * _cracks(rng, w, h, 5, 16, 3.0 * S, max(1, S // 2), wander=1.0))[..., None]
+    stone *= (1.0 - 0.3 * cracks(rng, w, h, 5, 16, 3.0 * S, max(1, S // 2), wander=1.0))[..., None]
     if moss:
-        col, a = _moss(rng, h, w, np.exp(-np.clip(edge - grout_w, 0, None) / 4.0), moss[1], moss[0], surf)
+        col, a = moss_tint(rng, h, w, np.exp(-np.clip(edge - grout_w, 0, None) / 4.0), moss[1], moss[0], surf)
         stone = C.lerp(stone, col, a)
     g = C.rgb(grout) * (0.8 + 0.4 * N.fbm(rng, h, w, 10, 3)[..., None])
-    return _calm(C.lerp(g, stone, stone_m[..., None]), value, contrast), S
+    return calm(C.lerp(g, stone, stone_m[..., None]), value, contrast), S
 
 
 def cobbles(rng, W, H, *, palette, cells, gap, frost=None, value=0.5, contrast=0.07, S=2):
@@ -214,51 +114,14 @@ def cobbles(rng, W, H, *, palette, cells, gap, frost=None, value=0.5, contrast=0
     stone_m = C.smoothstep(1.2, 2.4, edge)
     dome = np.clip(1.0 - (f1 / S) / (0.6 * W / cells), 0.0, 1.0)
     surf = N.fbm(rng, h, w, 8, 4)
-    stone = _pick(rng, cid, palette) * _per_id(rng, cid, 0.9, 1.08)[..., None]
+    stone = pick(rng, cid, palette) * per_id(rng, cid, 0.9, 1.08)[..., None]
     stone = stone * (0.82 + 0.16 * dome[..., None] + 0.14 * surf[..., None])
     g = C.rgb(gap) * (0.8 + 0.4 * N.fbm(rng, h, w, 10, 3)[..., None])
     img = C.lerp(g, stone, stone_m[..., None])
     if frost:
         fm = C.smoothstep(0.35, 0.7, N.fbm(rng, h, w, 5, 4)) * (1.0 - 0.6 * stone_m)
         img = C.lerp(img, C.rgb(frost), (0.7 * fm)[..., None])
-    return _calm(img, value, contrast), S
-
-
-def planks(rng, W, H, *, stops, plank=16, vertical=False, gap=(30, 22, 16), tone=(0.3, 0.7), nails=True,
-           value=0.45, contrast=0.06, S=2, calm=True):
-    """Wooden boards; ``vertical`` runs the boards along Y of the image."""
-    w, h = W * S, H * S
-    yy, xx = _grid(h, w)
-    a, b = (xx, yy) if vertical else (yy, xx)
-    span = w if not vertical else h
-    ph = plank * S
-    row = (a // ph).astype(int)
-    la = a - row * ph
-    joints = rng.integers(0, span // S, int(row.max()) + 1) * S
-    ub = (b - joints[row]) % span
-    pid = row * 2 + (ub > span / 2).astype(int)
-    aniso = (12.0, 1.0) if vertical else (1.0, 12.0)
-    grain = C.normalize01(N.spectral(rng, h, w, beta=1.6, aniso=aniso) * 0.6
-                          + N.spectral(rng, h, w, beta=2.4, aniso=aniso) * 0.8)
-    t = np.clip(_per_id(rng, pid, *tone) + (grain - 0.5) * (0.4 if calm else 0.6), 0, 1)
-    img = C.ramp(t, stops)
-    ga = np.minimum(la, ph - la)
-    gb = np.minimum(ub, span - ub)
-    gd = np.minimum(ga, gb)
-    soft = 0.45 if calm else 1.0     # floors and walls: quieter joints (P34)
-    img *= (1.0 - 0.3 * soft * np.exp(-gd / (1.6 * S)))[..., None]
-    gm = (ga < 0.8 * S) | (gb < 0.8 * S)
-    img[gm] = C.lerp(img[gm], C.rgb(gap), soft)
-    if nails:
-        for r in range(int(row.max()) + 1):
-            for side in (-1, 1):
-                nb = (joints[r] + side * 3 * S) % span
-                for na in (r * ph + 4 * S, r * ph + ph - 4 * S):
-                    m = (np.abs(b - nb) < 1.0 * S) & (np.abs(a - na) < 1.0 * S)
-                    img[m] = C.rgb((44, 42, 40))
-    if not calm:
-        return img, S
-    return _calm(img, value, contrast), S
+    return calm(img, value, contrast), S
 
 
 def ground(rng, W, H, *, stops, cells=4, octaves=6, pebbles=None, blades=None, value=0.45, contrast=0.06,
@@ -270,14 +133,14 @@ def ground(rng, W, H, *, stops, cells=4, octaves=6, pebbles=None, blades=None, v
     img = C.ramp(t, stops)
     if pebbles:
         f1, f2, cid = N.worley(rng, h, w, 12, 12, jitter=0.9)
-        sel = _per_id(rng, cid, 0, 1) < 0.35
+        sel = per_id(rng, cid, 0, 1) < 0.35
         peb = (f1 / S < 2.2) & sel
         img[peb] = img[peb] * 0.4 + C.rgb(pebbles) * 0.6
     if blades:
-        bl = _cracks(rng, w, h, 260, 3, 1.5 * S, max(1, S // 2), wander=0.3)
+        bl = cracks(rng, w, h, 260, 3, 1.5 * S, max(1, S // 2), wander=0.3)
         img = C.lerp(img, C.rgb(blades) * (0.8 + 0.4 * b[..., None]), (0.5 * bl)[..., None])
-    img += _speckle(rng, h, w, 0.01, -0.05, 0.03)[..., None]
-    return _calm(img, value, contrast), S
+    img += speckle(rng, h, w, 0.01, -0.05, 0.03)[..., None]
+    return calm(img, value, contrast), S
 
 
 def plaster(rng, W, H, *, base, stain, value=0.55, contrast=0.05, S=2):
@@ -286,14 +149,14 @@ def plaster(rng, W, H, *, base, stain, value=0.55, contrast=0.05, S=2):
     img = C.rgb(base) * (0.9 + 0.16 * surf[..., None])
     stain_m = C.smoothstep(0.55, 0.85, N.fbm(rng, h, w, 2, 4))
     img = C.lerp(img, C.rgb(stain), (0.45 * stain_m)[..., None])
-    img *= (1.0 - 0.25 * _cracks(rng, w, h, 3, 18, 2.5 * S, max(1, S // 2), wander=1.1))[..., None]
-    return _calm(img, value, contrast), S
+    img *= (1.0 - 0.25 * cracks(rng, w, h, 3, 18, 2.5 * S, max(1, S // 2), wander=1.1))[..., None]
+    return calm(img, value, contrast), S
 
 
 def checker(rng, W, H, *, a, b, tile=64, grout=(70, 66, 60), veins=0.04, value=0.5, contrast=0.08, S=2):
     """Marble checker floor: two mid tones close in value (calm, readable)."""
     w, h = W * S, H * S
-    yy, xx = _grid(h, w)
+    yy, xx = grid(h, w)
     t = tile * S
     parity = ((xx // t + yy // t) % 2).astype(np.float32)
     vein = 1.0 - np.abs(N.spectral(rng, h, w, beta=2.6))
@@ -305,26 +168,26 @@ def checker(rng, W, H, *, a, b, tile=64, grout=(70, 66, 60), veins=0.04, value=0
     lx, ly = xx % t, yy % t
     jd = np.minimum(np.minimum(lx, t - lx), np.minimum(ly, t - ly)) / S
     img = C.lerp(C.rgb(grout), img, C.smoothstep(0.6, 1.3, jd)[..., None])
-    return _calm(img, value, contrast), S
+    return calm(img, value, contrast), S
 
 
 def marble(rng, W, H, *, base, vein, blocks=64, value=0.55, contrast=0.06, S=2):
     """Polished marble ashlar with soft veins."""
     w, h = W * S, H * S
-    ids, dist = _running_bond(rng, w, h, blocks * S, [64, 96, 128], S)
+    ids, dist = running_bond(rng, w, h, blocks * S, [64, 96, 128], S)
     v = 1.0 - np.abs(N.spectral(rng, h, w, beta=2.4))
     v = C.normalize01(N.warp(v, N.spectral(rng, h, w, beta=3) * 10 * S, N.spectral(rng, h, w, beta=3) * 10 * S))
-    img = C.rgb(base) * _per_id(rng, ids, 0.95, 1.05)[..., None]
+    img = C.rgb(base) * per_id(rng, ids, 0.95, 1.05)[..., None]
     img = C.lerp(img, C.rgb(vein), (0.6 * C.smoothstep(0.8, 1.0, v))[..., None])
     img *= (1.0 - 0.3 * (dist / S < 0.8))[..., None]
-    return _calm(img, value, contrast), S
+    return calm(img, value, contrast), S
 
 
 def panelling(rng, W, H, *, stops, frame=12, value=0.42, contrast=0.07, S=2):
     """Wood panelling: rails and stiles around recessed panels."""
     w, h = W * S, H * S
-    yy, xx = _grid(h, w)
-    img, _ = planks(rng, W, H, stops=stops, plank=W // 2, vertical=True, nails=False, S=S, calm=False)
+    yy, xx = grid(h, w)
+    img, _ = planks(rng, W, H, stops=stops, plank=W // 2, vertical=True, nails=False, S=S, quiet=False)
     pw = (W // 2) * S
     lx, ly = xx % pw, yy % h
     fr = frame * S
@@ -332,20 +195,20 @@ def panelling(rng, W, H, *, stops, frame=12, value=0.42, contrast=0.07, S=2):
     img = np.where(inside[..., None], img * 0.88, img * 1.06)
     bev = (np.abs(lx - fr) < 1.2 * S) | (np.abs(ly - fr) < 1.2 * S)
     img[bev & inside] *= 0.7
-    return _calm(img, value, contrast), S
+    return calm(img, value, contrast), S
 
 
 def iron(rng, W, H, *, base=(84, 86, 92), rust=(118, 72, 44), plate=64, rust_amt=0.4, value=0.42, contrast=0.07,
          S=2):
     """Riveted iron plates."""
     w, h = W * S, H * S
-    yy, xx = _grid(h, w)
+    yy, xx = grid(h, w)
     p = plate * S
     lx, ly = xx % p, yy % p
     seam = np.minimum(np.minimum(lx, p - lx), np.minimum(ly, p - ly)) / S
     pid = (yy // p).astype(int) * (w // p) + (xx // p).astype(int)
     mott = N.fbm(rng, h, w, 5, 5)
-    img = C.rgb(base) * _per_id(rng, pid, 0.93, 1.05)[..., None] * (0.86 + 0.24 * mott[..., None])
+    img = C.rgb(base) * per_id(rng, pid, 0.93, 1.05)[..., None] * (0.86 + 0.24 * mott[..., None])
     rm = C.smoothstep(0.5, 0.8, N.fbm(rng, h, w, 6, 4)) * (np.exp(-seam / 6.0) + 0.3)
     img = C.lerp(img, C.rgb(rust) * (0.8 + 0.4 * mott[..., None]), np.clip(rust_amt * rm, 0, 0.7)[..., None])
     rx = np.minimum(lx % (16 * S), 16 * S - lx % (16 * S))
@@ -353,13 +216,13 @@ def iron(rng, W, H, *, base=(84, 86, 92), rust=(118, 72, 44), plate=64, rust_amt
     rivet = (seam > 2.0) & (seam < 6.0) & (np.hypot(rx, ry) / S < 1.6)
     img[rivet] = img[rivet] * 0.5 + 0.5 * C.rgb(base) * 1.4
     img[seam < 0.8] *= 0.45
-    return _calm(img, value, contrast), S
+    return calm(img, value, contrast), S
 
 
 def trim(rng, W, H, *, base, band=(0.62, 3), dentil=True, inlay=None, value=0.55, contrast=0.08, S=2):
     """Moulding strip: bevelled bands, optional dentils or a coloured inlay."""
     w, h = W * S, H * S
-    yy, xx = _grid(h, w)
+    yy, xx = grid(h, w)
     surf = N.fbm(rng, h, w, 4, 4)
     img = C.rgb(base) * (0.88 + 0.2 * surf[..., None])
     per = 32 * S
@@ -372,8 +235,8 @@ def trim(rng, W, H, *, base, band=(0.62, 3), dentil=True, inlay=None, value=0.55
     if inlay is not None:
         im = (lv > 12 * S) & (lv < 16 * S)
         img[im] = C.lerp(img[im], C.rgb(inlay), 0.7)
-    img += _speckle(rng, h, w, 0.006, -0.04, -0.01)[..., None]
-    return _calm(img, value, contrast), S
+    img += speckle(rng, h, w, 0.006, -0.04, -0.01)[..., None]
+    return calm(img, value, contrast), S
 
 
 def rock(rng, W, H, *, stops, value=0.42, contrast=0.07, S=2):
@@ -385,11 +248,11 @@ def rock(rng, W, H, *, stops, value=0.42, contrast=0.07, S=2):
     cid = N.warp_nearest(cid, wx, wy)
     gap = N.warp(f2 - f1, wx, wy)
     base = N.fbm(rng, h, w, 3, 6, gain=0.58)
-    t = np.clip(0.5 + _per_id(rng, cid, -0.12, 0.12) + 0.45 * (base - 0.5), 0, 1)
+    t = np.clip(0.5 + per_id(rng, cid, -0.12, 0.12) + 0.45 * (base - 0.5), 0, 1)
     img = C.ramp(t, stops)
     crack = (1.0 - C.smoothstep(0.2 * S, 1.6 * S, gap)) * C.smoothstep(0.42, 0.62, N.fbm(rng, h, w, 3, 3))
     img *= (1.0 - 0.45 * crack)[..., None]
-    return _calm(img, value, contrast), S
+    return calm(img, value, contrast), S
 
 
 # ===========================================================================
@@ -403,7 +266,7 @@ def glow_cracks(rng, W, H, *, rock_stops, hot, core, S=2):
     wx = N.spectral(rng, h, w, beta=3.0) * 4 * S
     wy = N.spectral(rng, h, w, beta=3.0) * 4 * S
     gap = N.warp(f2 - f1, wx, wy) / S
-    t = np.clip(0.45 + _per_id(rng, cid, -0.1, 0.1) + 0.3 * (N.fbm(rng, h, w, 6, 5) - 0.5), 0, 1)
+    t = np.clip(0.45 + per_id(rng, cid, -0.1, 0.1) + 0.3 * (N.fbm(rng, h, w, 6, 5) - 0.5), 0, 1)
     img = C.ramp(t, rock_stops) * 0.7
     glow = np.exp(-gap / 1.2)
     halo = np.exp(-gap / 4.0)
@@ -457,9 +320,9 @@ def stained_glass(rng, W, H, *, palette, lead=(30, 28, 26), S=2):
     """Leaded glass cells (lit from behind: fullbright)."""
     w, h = W * S, H * S
     f1, f2, cid = N.worley(rng, h, w, 4, 3, jitter=0.6)
-    img = _pick(rng, cid, palette) * (0.85 + 0.25 * N.fbm(rng, h, w, 4, 4)[..., None])
+    img = pick(rng, cid, palette) * (0.85 + 0.25 * N.fbm(rng, h, w, 4, 4)[..., None])
     came = (f2 - f1) / S < 1.6
-    yy, xx = _grid(h, w)
+    yy, xx = grid(h, w)
     frame = (np.minimum(xx, w - xx) < 3 * S) | (np.minimum(yy, h - yy) < 3 * S)
     img[came | frame] = C.rgb(lead)
     return img, S
@@ -468,7 +331,7 @@ def stained_glass(rng, W, H, *, palette, lead=(30, 28, 26), S=2):
 def night_window(rng, W, H, S=2):
     """Mullioned window onto a starry night sky (fullbright accent)."""
     w, h = W * S, H * S
-    yy, xx = _grid(h, w)
+    yy, xx = grid(h, w)
     sky = C.ramp(yy / h, [(0.0, (18, 26, 64)), (1.0, (40, 58, 110))])
     stars = rng.random((h, w)) < 0.004
     sky[stars] = C.rgb((230, 236, 255))
@@ -482,7 +345,7 @@ def night_window(rng, W, H, S=2):
 def book_spines(rng, W, H, S=2):
     """Two shelves of book spines on dark wood (a prop face: muted colours)."""
     w, h = W * S, H * S
-    yy, xx = _grid(h, w)
+    yy, xx = grid(h, w)
     img = np.empty((h, w, 3), np.float32)
     img[:] = C.rgb((58, 42, 30))
     cols = [(104, 46, 40), (50, 74, 56), (62, 64, 98), (112, 92, 58), (86, 60, 44), (72, 52, 72), (98, 86, 70)]
@@ -506,8 +369,8 @@ def book_spines(rng, W, H, S=2):
 
 def crate_face(rng, W, H, *, stops, frame=(70, 52, 36), S=2):
     w, h = W * S, H * S
-    yy, xx = _grid(h, w)
-    img, _ = planks(rng, W, H, stops=stops, plank=16, nails=False, S=S, calm=False)
+    yy, xx = grid(h, w)
+    img, _ = planks(rng, W, H, stops=stops, plank=16, nails=False, S=S, quiet=False)
     f = 8 * S
     border = (xx < f) | (xx > w - f) | (yy < f) | (yy > h - f)
     diag = np.abs((xx - f) - (yy - f) * (w - 2 * f) / (h - 2 * f)) < 4 * S
@@ -518,8 +381,8 @@ def crate_face(rng, W, H, *, stops, frame=(70, 52, 36), S=2):
 
 def barrel_face(rng, W, H, *, stops, hoop=(64, 62, 60), S=2):
     w, h = W * S, H * S
-    yy, _ = _grid(h, w)
-    img, _ = planks(rng, W, H, stops=stops, plank=12, vertical=True, nails=False, S=S, calm=False)
+    yy, _ = grid(h, w)
+    img, _ = planks(rng, W, H, stops=stops, plank=12, vertical=True, nails=False, S=S, quiet=False)
     for y in (0.18, 0.82):
         m = np.abs(yy - y * h) < 3 * S
         img[m] = C.rgb(hoop) * 1.1
@@ -529,20 +392,20 @@ def barrel_face(rng, W, H, *, stops, hoop=(64, 62, 60), S=2):
 def shingles(rng, W, H, *, palette, row=16, value=0.42, contrast=0.08, S=2):
     """Overlapping roof shingles / tiles."""
     w, h = W * S, H * S
-    ids, dist = _running_bond(rng, w, h, row * S, [12, 16, 20], S)
-    yy, _ = _grid(h, w)
+    ids, dist = running_bond(rng, w, h, row * S, [12, 16, 20], S)
+    yy, _ = grid(h, w)
     lv = (yy % (row * S)) / (row * S)
-    img = _pick(rng, ids, palette) * _per_id(rng, ids, 0.9, 1.08)[..., None]
+    img = pick(rng, ids, palette) * per_id(rng, ids, 0.9, 1.08)[..., None]
     img *= (0.75 + 0.3 * lv)[..., None]
     img *= (1.0 - 0.4 * (dist / S < 0.8))[..., None]
     img *= (0.9 + 0.15 * N.fbm(rng, h, w, 6, 4))[..., None]
-    return _calm(img, value, contrast), S
+    return calm(img, value, contrast), S
 
 
 def canvas(rng, W, H, *, base, rope=(120, 98, 66), value=0.5, contrast=0.06, S=2):
     """Woven canvas (or carpet) with an optional rope seam every 64 texels."""
     w, h = W * S, H * S
-    yy, xx = _grid(h, w)
+    yy, xx = grid(h, w)
     weave = 0.5 + 0.25 * (np.sin(xx * np.pi / S) * np.sin(yy * np.pi / S))
     img = C.rgb(base) * (0.85 + 0.1 * weave[..., None] + 0.12 * N.fbm(rng, h, w, 4, 4)[..., None])
     stain = C.smoothstep(0.6, 0.85, N.fbm(rng, h, w, 3, 4))
@@ -551,13 +414,13 @@ def canvas(rng, W, H, *, base, rope=(120, 98, 66), value=0.5, contrast=0.06, S=2
         rope_m = np.abs((yy % (64 * S)) - 32 * S) < 3 * S
         twist = 0.8 + 0.3 * (((xx + yy) // (3 * S)) % 2)
         img[rope_m] = C.rgb(rope) * twist[rope_m][..., None]
-    return _calm(img, value, contrast), S
+    return calm(img, value, contrast), S
 
 
 def banner(rng, W, H, cloth, dark, trim_col, emblem, S=2):
     """Team banner in the pre-alpha colours."""
     w, h = W * S, H * S
-    yy, xx = _grid(h, w)
+    yy, xx = grid(h, w)
     folds = 0.5 + 0.5 * np.sin(xx * (2 * np.pi / (16.0 * S)) + N.spectral(rng, h, w, beta=2.5) * 0.6)
     weave = N.fbm(rng, h, w, 16, 3)
     img = C.rgb(cloth) * (0.8 + 0.16 * folds[..., None] + 0.08 * weave[..., None])
@@ -584,7 +447,7 @@ def skill_trim(rng, W, H, S=2):
     """The one skill-route trim of every map (P23): a pale stone lip with
     ochre chevrons pointing up. Readable from far, not a team colour."""
     w, h = W * S, H * S
-    yy, xx = _grid(h, w)
+    yy, xx = grid(h, w)
     img = C.rgb((150, 142, 128)) * (0.9 + 0.15 * N.fbm(rng, h, w, 4, 4)[..., None])
     band = (yy > 14 * S) & (yy < 50 * S)
     img[band] = C.rgb((74, 66, 56))
@@ -594,10 +457,17 @@ def skill_trim(rng, W, H, S=2):
     return img, S
 
 
+def lamp_light(rng, W, H, S=2):
+    """Bright amber light: candle flames and lantern panes. They show only a
+    few texels, so every part of it is alike."""
+    t = np.clip(0.3 + 0.7 * N.fbm(rng, H * S, W * S, 4, 3), 0, 1)[..., None]
+    return C.rgb((255, 150, 40)) * (1 - t) + C.rgb((255, 226, 130)) * t, S
+
+
 def pad_marker(rng, W, H, *, base, glow, core, S=2):
     """Round rune pad for floors (jump pads, teleporters): fullbright."""
     w, h = W * S, H * S
-    yy, xx = _grid(h, w)
+    yy, xx = grid(h, w)
     img = C.rgb(base) * (0.8 + 0.3 * N.fbm(rng, h, w, 6, 4)[..., None])
     r = np.hypot(xx - w / 2, yy - h / 2) / S
     ang = np.arctan2(yy - h / 2, xx - w / 2)
@@ -613,7 +483,7 @@ def pad_marker(rng, W, H, *, base, glow, core, S=2):
 def grate(rng, W, H, *, base, rust, period=16, bar=4, S=4):
     """Alpha-tested iron grate (RGBA cut-out)."""
     w, h = W * S, H * S
-    yy, xx = _grid(h, w)
+    yy, xx = grid(h, w)
     lx = (xx + bar * S / 2) % (period * S)
     ly = (yy + bar * S / 2) % (period * S)
     alpha = ((lx < bar * S) | (ly < bar * S)).astype(np.float32)
@@ -625,8 +495,8 @@ def grate(rng, W, H, *, base, rust, period=16, bar=4, S=4):
 def door(rng, W, H, *, stops, iron_col=(58, 58, 62), S=2):
     """Heavy plank door with iron straps and studs (prop face)."""
     w, h = W * S, H * S
-    yy, xx = _grid(h, w)
-    img, _ = planks(rng, W, H, stops=stops, plank=16, vertical=True, nails=False, S=S, calm=False)
+    yy, xx = grid(h, w)
+    img, _ = planks(rng, W, H, stops=stops, plank=16, vertical=True, nails=False, S=S, quiet=False)
     for y in (0.15, 0.5, 0.85):
         strap = np.abs(yy - y * h) < 5 * S
         img[strap] = C.rgb(iron_col) * (0.9 + 0.2 * N.fbm(rng, h, w, 8, 3)[strap])[..., None]
@@ -642,7 +512,7 @@ def door(rng, W, H, *, stops, iron_col=(58, 58, 62), S=2):
 # The sets
 # ===========================================================================
 # Each entry: name, width, height, mode, role, painter. Roles: wall and floor
-# are checked for visibility; trim, prop, accent (emissive), liquid, marker,
+# are checked for visibility; band (a wall band: tiles sideways only), trim, prop, accent (emissive), liquid, marker,
 # grate are not.
 
 def _w(name, W, H, role, fn, mode="RGB"):
@@ -683,6 +553,36 @@ def _fm_cobble(rng, W, H):
     return cobbles(rng, W, H, palette=FM_STONE, cells=7, gap=(80, 86, 96), frost=(200, 214, 230), value=0.55)
 
 
+def _ak_oldwall(rng, W, H):
+    return ORN.flaked(rng, W, H, value=0.61,
+                    coat=lambda r, w, h: plaster(r, w, h, base=(214, 194, 160), stain=(176, 146, 104), value=0.66),
+                    under=lambda r, w, h: ashlar(r, w, h, palette=[(172, 112, 78), (158, 100, 70), (184, 126, 90)],
+                                                 row=16, widths=[32, 32, 24], mortar=(156, 134, 104), value=0.58))
+
+
+def _mw_ruin(rng, W, H):
+    return ORN.flaked(rng, W, H, value=0.52, cover=0.55,
+                    coat=lambda r, w, h: plaster(r, w, h, base=(168, 170, 152), stain=(110, 122, 88), value=0.58),
+                    under=lambda r, w, h: ashlar(r, w, h, palette=MW_STONE, row=32, widths=[40, 56, 72],
+                                                 mortar=(78, 82, 70), moss=((84, 104, 60), 0.6), value=0.48))
+
+
+def _mw_slab(rng, W, H):
+    """A grave slab in the floor: the robed figure worn flat."""
+    img, S = HANG.relief(rng, W, H, base=(142, 146, 130), figure="robed", moss=(86, 106, 60))
+    return img * 0.45 + 0.55 * C.rgb((118, 122, 106)), S
+
+
+def _ef_ore(rng, W, H):
+    """Rough rock with veins of bronze-bright ore."""
+    img, S = rock(rng, W, H, stops=EF_ROCK, value=0.40)
+    w, h = W * S, H * S
+    vein = 1.0 - np.abs(N.spectral(rng, h, w, beta=2.8))
+    m = C.smoothstep(0.90, 0.99, C.normalize01(vein)) * C.smoothstep(0.42, 0.62, N.fbm(rng, h, w, 3, 4))
+    img = C.lerp(img, C.rgb((190, 128, 66)) * (0.75 + 0.5 * N.fbm(rng, h, w, 14, 3)[..., None]), (0.8 * m)[..., None])
+    return calm(img, 0.43, 0.08), S
+
+
 THEMES: list[tuple] = [
     # -- Ashford Keep: castle at golden hour --------------------------------
     _w("ak_sandstone", 128, 128, "wall", lambda r, W, H: ashlar(
@@ -702,6 +602,36 @@ THEMES: list[tuple] = [
     _w("ak_rooftile", 128, 128, "prop", lambda r, W, H: shingles(
         r, W, H, palette=[(168, 84, 54), (150, 74, 48), (180, 96, 62)], value=0.55)),
     _w("ak_door", 128, 128, "prop", lambda r, W, H: door(r, W, H, stops=AK_WOOD)),
+    # Ashford Keep, second set: bands, panels, ceilings, floors, hangings
+    _w("ak_bigstone", 256, 256, "wall", lambda r, W, H: ORN.masonry(
+        r, W, H, palette=AK_STONE, rows=[48, 32, 64, 48, 64], widths=[48, 72, 96], mortar=(146, 124, 94), value=0.62)),
+    _w("ak_oldwall", 256, 256, "wall", _ak_oldwall),
+    _w("ak_panel", 128, 128, "wall", lambda r, W, H: ORN.panel(
+        r, W, H, motif="linenfold", timber=AK_WOOD, value=0.46)),
+    _w("ak_base", 128, 64, "band", lambda r, W, H: ORN.base_course(r, W, H, base=(176, 146, 106), value=0.54)),
+    _w("ak_frieze", 128, 64, "band", lambda r, W, H: ORN.frieze(
+        r, W, H, base=(202, 172, 126), motif="quatrefoil", pitch=64, ground=(134, 60, 44), gild=(222, 184, 96),
+        value=0.62)),
+    _w("ak_column", 64, 128, "trim", lambda r, W, H: ORN.fluted(r, W, H, base=(200, 172, 130), flutes=4, value=0.62)),
+    _w("ak_coffer", 128, 128, "trim", lambda r, W, H: ORN.coffers(
+        r, W, H, timber=AK_WOOD, field=(120, 48, 40), boss=(206, 164, 78), value=0.42)),
+    _w("ak_tile", 256, 256, "floor", lambda r, W, H: ORN.tiles(
+        r, W, H, a=(168, 98, 66), b=(206, 170, 112), motif="quarter", grout=(120, 96, 70), value=0.54)),
+    _w("ak_herring", 128, 128, "floor", lambda r, W, H: ORN.herringbone(
+        r, W, H, palette=[(170, 112, 78), (156, 98, 68), (182, 126, 90)], joint=(120, 98, 74), value=0.54)),
+    _w("ak_medal", 256, 256, "prop", lambda r, W, H: HANG.medallion(
+        r, W, H, ground=(190, 160, 116), ring=(214, 188, 142), inlay=(150, 66, 48), accent=(98, 66, 44),
+        emblem="tower")),
+    _w("ak_rug", 128, 256, "prop", lambda r, W, H: HANG.rug(
+        r, W, H, field=(134, 40, 42), border=(40, 48, 84), figure=(214, 176, 98), emblem="tower")),
+    _w("ak_tapestry", 128, 256, "prop", lambda r, W, H: HANG.tapestry(
+        r, W, H, field=(120, 38, 42), border=(44, 58, 92), figure=(226, 190, 112), second=(86, 116, 70),
+        emblem="tower")),
+    _w("{ak_shield", 64, 64, "grate", lambda r, W, H: HANG.shield(
+        r, W, H, field=(158, 44, 40), second=(224, 204, 160), rim=(176, 140, 72), emblem="tower"), "RGBA"),
+    _w("ak_rack", 128, 128, "prop", lambda r, W, H: HANG.weapon_rack(r, W, H, wood=AK_WOOD)),
+    _w("ak_window", 64, 128, "accent", lambda r, W, H: HANG.lit_window(r, W, H)),
+    _w("{ak_ivy", 128, 128, "grate", lambda r, W, H: HANG.ivy(r, W, H, leaf=(112, 134, 62), dark=(52, 66, 34)), "RGBA"),
     # -- Mirewood Abbey: ruined monastery in a marsh -------------------------
     _w("mw_stone", 128, 128, "wall", lambda r, W, H: ashlar(
         r, W, H, palette=MW_STONE, row=32, widths=[40, 56, 72], mortar=(78, 82, 70),
@@ -723,6 +653,39 @@ THEMES: list[tuple] = [
         r, W, H, palette=[(70, 110, 160), (150, 60, 60), (180, 150, 70), (70, 130, 90), (110, 80, 150)])),
     _w("*mw_water", 128, 128, "liquid", lambda r, W, H: liquid(
         r, W, H, stops=[(0.0, (34, 42, 30)), (0.5, (52, 64, 44)), (1.0, (74, 86, 60))], crest=(104, 116, 86))),
+    # Mirewood Abbey, second set
+    _w("mw_bigstone", 256, 256, "wall", lambda r, W, H: ORN.masonry(
+        r, W, H, palette=MW_STONE, rows=[64, 32, 48, 64, 48], widths=[40, 64, 88], mortar=(76, 80, 68),
+        moss=(84, 106, 58), streaks=0.26, value=0.5)),
+    _w("mw_ruin", 256, 256, "wall", _mw_ruin),
+    _w("mw_arcade", 128, 128, "wall", lambda r, W, H: ORN.panel(
+        r, W, H, motif="tracery", base=(150, 154, 138), value=0.54, contrast=0.057)),
+    _w("mw_base", 128, 64, "band", lambda r, W, H: ORN.base_course(
+        r, W, H, base=(120, 126, 108), dirt=0.45, value=0.42)),
+    _w("mw_frieze", 128, 64, "band", lambda r, W, H: ORN.frieze(
+        r, W, H, base=(156, 160, 144), motif="arches", ground=(74, 88, 72), value=0.54)),
+    _w("mw_column", 64, 128, "trim", lambda r, W, H: ORN.fluted(r, W, H, base=(150, 154, 138), flutes=4, value=0.54)),
+    _w("mw_coffer", 128, 128, "trim", lambda r, W, H: ORN.coffers(
+        r, W, H, timber=MW_WOOD, field=(74, 90, 96), boss=(150, 140, 100), value=0.4)),
+    _w("mw_tile", 256, 256, "floor", lambda r, W, H: ORN.tiles(
+        r, W, H, a=(136, 98, 74), b=(176, 158, 116), motif="quarter", grout=(74, 78, 62), moss=(82, 104, 58),
+        worn=0.75, value=0.48)),
+    _w("mw_moss", 128, 128, "floor", lambda r, W, H: ground(
+        r, W, H, stops=[(0.0, (58, 76, 40)), (0.5, (86, 110, 56)), (1.0, (120, 140, 78))], cells=5,
+        blades=(134, 152, 84), value=0.46)),
+    _w("mw_slab", 64, 128, "prop", _mw_slab),
+    _w("mw_medal", 256, 256, "prop", lambda r, W, H: HANG.medallion(
+        r, W, H, ground=(118, 122, 106), ring=(150, 150, 132), inlay=(86, 98, 86), accent=(54, 66, 52),
+        emblem="tree", rays=12)),
+    _w("mw_tapestry", 128, 256, "prop", lambda r, W, H: HANG.tapestry(
+        r, W, H, field=(52, 74, 66), border=(84, 54, 62), figure=(196, 180, 128), second=(120, 132, 84),
+        emblem="tree")),
+    _w("mw_relief", 64, 128, "prop", lambda r, W, H: HANG.relief(
+        r, W, H, base=(158, 160, 146), figure="robed", moss=(88, 108, 62))),
+    _w("mw_candle", 64, 128, "accent", lambda r, W, H: HANG.lit_window(
+        r, W, H, glass=(236, 196, 120), deep=(150, 104, 62), lead=(40, 42, 36))),
+    _w("{mw_vine", 128, 128, "grate", lambda r, W, H: HANG.ivy(
+        r, W, H, leaf=(96, 122, 62), dark=(44, 58, 34), bare=0.6), "RGBA"),
     # -- Spire of Vel'Thar: mage academy at night ----------------------------
     _w("vt_marble", 128, 128, "wall", lambda r, W, H: marble(
         r, W, H, base=(196, 192, 184), vein=(140, 136, 140), value=0.62)),
@@ -740,6 +703,44 @@ THEMES: list[tuple] = [
     _w("vt_rune", 128, 32, "accent", lambda r, W, H: runes(
         r, W, H, stone=(40, 44, 62), glow=(90, 150, 255), core=(214, 236, 255))),
     _w("vt_window", 64, 128, "accent", night_window),
+    # Spire of Vel'Thar, second set
+    _w("vt_ashlar", 256, 256, "wall", lambda r, W, H: ORN.masonry(
+        r, W, H, palette=[(166, 170, 190), (154, 158, 180), (176, 178, 196)], rows=[64, 64, 64, 64],
+        widths=[64, 96, 128], mortar=(112, 116, 140), streaks=0.08, value=0.6)),
+    _w("vt_damask", 128, 128, "wall", lambda r, W, H: ORN.tiles(
+        r, W, H, a=(74, 84, 140), b=(118, 124, 170), motif="quarter", grout=(74, 84, 140), worn=0.2, value=0.5,
+        contrast=0.05)),
+    _w("vt_sigil", 128, 128, "wall", lambda r, W, H: ORN.panel(
+        r, W, H, motif="sigil", timber=VT_WOOD, gild=(206, 166, 86), value=0.48, contrast=0.058)),
+    _w("vt_base", 128, 64, "band", lambda r, W, H: ORN.base_course(
+        r, W, H, base=(108, 104, 122), dirt=0.12, inlay=(200, 160, 84), value=0.46)),
+    _w("vt_frieze", 128, 64, "band", lambda r, W, H: ORN.frieze(
+        r, W, H, base=(120, 112, 140), motif="meander", ground=(38, 46, 92), gild=(216, 176, 92), value=0.56)),
+    _w("vt_column", 64, 128, "trim", lambda r, W, H: ORN.fluted(
+        r, W, H, base=(202, 198, 194), flutes=4, gild=(204, 164, 84), value=0.64)),
+    _w("vt_stars", 128, 128, "trim", lambda r, W, H: ORN.star_ceiling(r, W, H)),
+    _w("vt_coffer", 128, 128, "trim", lambda r, W, H: ORN.coffers(
+        r, W, H, timber=VT_WOOD, field=(44, 54, 104), boss=(214, 174, 92), value=0.42)),
+    _w("vt_hex", 128, 128, "floor", lambda r, W, H: ORN.hexes(
+        r, W, H, palette=[(176, 170, 164), (150, 148, 160), (164, 156, 158)], joint=(108, 104, 112),
+        stud=(190, 152, 82), value=0.56)),
+    _w("vt_herring", 128, 128, "floor", lambda r, W, H: ORN.herringbone(
+        r, W, H, palette=[(142, 90, 58), (124, 76, 50), (156, 104, 68)], joint=(80, 52, 38), value=0.48,
+        contrast=0.06)),
+    _w("vt_medal", 256, 256, "prop", lambda r, W, H: HANG.medallion(
+        r, W, H, ground=(150, 146, 156), ring=(196, 190, 186), inlay=(62, 72, 122), accent=(208, 168, 88),
+        emblem="star", rays=24)),
+    _w("vt_rug", 128, 256, "prop", lambda r, W, H: HANG.rug(
+        r, W, H, field=(46, 56, 110), border=(98, 36, 56), figure=(212, 174, 96), emblem="star")),
+    _w("vt_tapestry", 128, 256, "prop", lambda r, W, H: HANG.tapestry(
+        r, W, H, field=(40, 50, 104), border=(92, 38, 62), figure=(224, 190, 112), second=(104, 128, 176),
+        emblem="star")),
+    _w("vt_relief", 64, 128, "prop", lambda r, W, H: HANG.relief(
+        r, W, H, base=(196, 192, 190), figure="robed", gild=(204, 164, 84))),
+    _w("vt_crystal", 64, 64, "accent", lambda r, W, H: HANG.crystal(
+        r, W, H, deep=(36, 60, 160), glow=(96, 150, 255), core=(220, 236, 255))),
+    _w("{vt_rail", 64, 64, "grate", lambda r, W, H: HANG.wrought_iron(
+        r, W, H, metal=(168, 132, 70), gild=(220, 182, 100)), "RGBA"),
     # -- Emberforge: dwarven forge under a mountain --------------------------
     _w("ef_basalt", 128, 128, "wall", lambda r, W, H: ashlar(
         r, W, H, palette=EF_BASALT, row=32, widths=[64, 96], mortar=(56, 52, 52), soot=0.15, value=0.42)),
@@ -759,6 +760,39 @@ THEMES: list[tuple] = [
     _w("*ef_lava", 128, 128, "liquid", lambda r, W, H: liquid(
         r, W, H, stops=[(0.0, (150, 30, 8)), (0.5, (220, 80, 16)), (1.0, (255, 150, 40))], crest=(255, 220, 120),
         web=0.7)),
+    # Emberforge, second set
+    _w("ef_bigstone", 256, 256, "wall", lambda r, W, H: ORN.masonry(
+        r, W, H, palette=[(98, 92, 92), (86, 80, 84), (108, 100, 96), (92, 82, 78)], rows=[64, 64, 32, 64, 32],
+        widths=[64, 96, 128], mortar=(56, 50, 50), streaks=0.22, value=0.42)),
+    _w("ef_runewall", 128, 128, "wall", lambda r, W, H: ORN.panel(
+        r, W, H, motif="hammer", base=(112, 102, 98), value=0.45)),
+    _w("ef_ore", 256, 256, "wall", _ef_ore),
+    _w("ef_base", 128, 64, "band", lambda r, W, H: ORN.base_course(
+        r, W, H, base=(98, 88, 84), dirt=0.35, inlay=(172, 116, 60), value=0.42)),
+    _w("ef_frieze", 128, 64, "band", lambda r, W, H: ORN.frieze(
+        r, W, H, base=(110, 98, 92), motif="knot", pitch=64, ground=(56, 46, 44), gild=(196, 130, 66), value=0.5)),
+    _w("ef_column", 64, 128, "trim", lambda r, W, H: ORN.fluted(
+        r, W, H, base=(108, 100, 98), flutes=2, gild=(182, 122, 64), value=0.46)),
+    _w("ef_coffer", 128, 128, "trim", lambda r, W, H: ORN.coffers(
+        r, W, H, base=(92, 84, 82), field=(62, 52, 50), boss=(186, 124, 62), value=0.38)),
+    _w("ef_hex", 128, 128, "floor", lambda r, W, H: ORN.hexes(
+        r, W, H, palette=EF_BASALT, stud=(166, 112, 60), value=0.42)),
+    _w("ef_tread", 128, 128, "floor", lambda r, W, H: ORN.tread(r, W, H, base=(98, 96, 98), value=0.42)),
+    _w("ef_medal", 256, 256, "prop", lambda r, W, H: HANG.medallion(
+        r, W, H, ground=(88, 82, 82), ring=(116, 106, 100), inlay=(64, 56, 56), accent=(192, 128, 64),
+        emblem="anvil", rays=16)),
+    _w("ef_banner", 128, 256, "prop", lambda r, W, H: HANG.tapestry(
+        r, W, H, field=(108, 46, 32), border=(48, 42, 44), figure=(214, 148, 72), second=(150, 92, 50),
+        emblem="anvil")),
+    _w("ef_king", 64, 128, "prop", lambda r, W, H: HANG.relief(
+        r, W, H, base=(128, 116, 108), figure="king", gild=(200, 136, 68))),
+    _w("{ef_shield", 64, 64, "grate", lambda r, W, H: HANG.shield(
+        r, W, H, field=(70, 62, 62), second=(140, 56, 34), rim=(190, 130, 68), emblem="anvil"), "RGBA"),
+    _w("ef_rack", 128, 128, "prop", lambda r, W, H: HANG.weapon_rack(r, W, H, wood=EF_WOOD)),
+    _w("ef_rune", 128, 32, "accent", lambda r, W, H: runes(
+        r, W, H, stone=(52, 44, 42), glow=(255, 110, 32), core=(255, 220, 150))),
+    _w("ef_crystal", 64, 64, "accent", lambda r, W, H: HANG.crystal(
+        r, W, H, deep=(20, 76, 104), glow=(70, 180, 214), core=(210, 246, 255))),
     # -- Frostmere Harbor: frozen port at dawn -------------------------------
     _w("fm_timber", 128, 128, "wall", lambda r, W, H: planks(
         r, W, H, stops=FM_TAR, plank=16, vertical=True, value=0.38)),
@@ -778,6 +812,43 @@ THEMES: list[tuple] = [
     _w("fm_barrel", 64, 64, "prop", lambda r, W, H: barrel_face(r, W, H, stops=FM_DECK)),
     _w("fm_shingle", 128, 128, "prop", lambda r, W, H: shingles(
         r, W, H, palette=[(70, 64, 60), (80, 72, 66), (62, 58, 56)], value=0.36)),
+    # Frostmere Harbor, second set
+    _w("fm_bigstone", 256, 256, "wall", lambda r, W, H: ORN.masonry(
+        r, W, H, palette=FM_STONE, rows=[48, 64, 32, 64, 48], widths=[48, 72, 104], mortar=(86, 92, 104),
+        frost=(204, 216, 232), value=0.55)),
+    _w("fm_redboard", 128, 128, "wall", lambda r, W, H: ORN.clapboard(
+        r, W, H, paint=(148, 62, 52), wood=(130, 114, 98), value=0.52)),
+    _w("fm_blueboard", 128, 128, "wall", lambda r, W, H: ORN.clapboard(
+        r, W, H, paint=(72, 104, 138), wood=(130, 122, 112), value=0.5)),
+    _w("fm_panel", 128, 128, "wall", lambda r, W, H: ORN.panel(
+        r, W, H, motif="anchor", timber=FM_DECK, value=0.46)),
+    _w("fm_base", 128, 64, "band", lambda r, W, H: ORN.base_course(r, W, H, base=(118, 124, 132), value=0.46)),
+    _w("fm_frieze", 128, 64, "band", lambda r, W, H: ORN.frieze(
+        r, W, H, base=(120, 104, 84), motif="waves", ground=(48, 74, 104), gild=(212, 204, 184), value=0.54)),
+    _w("fm_column", 64, 128, "trim", lambda r, W, H: ORN.fluted(
+        r, W, H, base=(140, 146, 154), flutes=2, value=0.56)),
+    _w("fm_coffer", 128, 128, "trim", lambda r, W, H: ORN.coffers(
+        r, W, H, timber=FM_TAR, field=(60, 78, 96), boss=(170, 146, 100), value=0.38)),
+    _w("fm_slate", 256, 256, "floor", lambda r, W, H: ORN.tiles(
+        r, W, H, a=(116, 124, 136), b=(146, 152, 160), motif="cross", grout=(84, 92, 104), worn=0.6, value=0.52)),
+    _w("fm_herring", 128, 128, "floor", lambda r, W, H: ORN.herringbone(
+        r, W, H, palette=[(118, 104, 86), (104, 90, 74), (130, 116, 98)], joint=(64, 56, 48), value=0.46,
+        contrast=0.06)),
+    _w("fm_medal", 256, 256, "prop", lambda r, W, H: HANG.medallion(
+        r, W, H, ground=(124, 132, 142), ring=(164, 170, 178), inlay=(58, 88, 122), accent=(206, 178, 116),
+        emblem="ship", rays=32)),
+    _w("fm_rug", 128, 256, "prop", lambda r, W, H: HANG.rug(
+        r, W, H, field=(52, 78, 110), border=(130, 52, 44), figure=(222, 212, 186), emblem="ship")),
+    _w("fm_sail", 128, 256, "prop", lambda r, W, H: HANG.tapestry(
+        r, W, H, field=(186, 178, 156), border=(56, 82, 114), figure=(140, 50, 44), second=(120, 140, 156),
+        emblem="ship")),
+    _w("fm_relief", 64, 128, "prop", lambda r, W, H: HANG.relief(
+        r, W, H, base=(148, 156, 166), figure="mermaid")),
+    _w("fm_chart", 128, 128, "prop", HANG.chart),
+    _w("fm_window", 64, 128, "accent", lambda r, W, H: HANG.lit_window(
+        r, W, H, lead=(58, 52, 50), arched=False)),
+    _w("{fm_icicle", 128, 64, "grate", lambda r, W, H: HANG.icicles(r, W, H), "RGBA"),
+    _w("{fm_net", 128, 128, "grate", lambda r, W, H: HANG.net(r, W, H), "RGBA"),
     # -- Kit: shared by every map -------------------------------------------
     _w("kit_ban_cov", 64, 128, "prop", lambda r, W, H: banner(r, W, H, CRIMSON, (40, 10, 14), (28, 26, 30),
                                                              "flame")),
@@ -788,6 +859,10 @@ THEMES: list[tuple] = [
         r, W, H, base=(70, 72, 76), glow=(80, 230, 180), core=(220, 255, 240))),
     _w("kit_tele", 128, 128, "accent", lambda r, W, H: pad_marker(
         r, W, H, base=(56, 50, 70), glow=(170, 90, 255), core=(240, 220, 255))),
+    _w("kit_lamp", 64, 64, "accent", lamp_light),
+    _w("{kit_chain", 16, 128, "grate", lambda r, W, H: HANG.chain(r, W, H), "RGBA"),
+    _w("{kit_web", 64, 64, "grate", lambda r, W, H: HANG.web(r, W, H), "RGBA"),
+    _w("{kit_iron", 64, 64, "grate", lambda r, W, H: HANG.wrought_iron(r, W, H), "RGBA"),
 ]
 
 #: name -> role of every theme texture (the validator's visibility check).

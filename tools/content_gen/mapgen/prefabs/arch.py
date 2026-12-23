@@ -96,9 +96,10 @@ def arcade(start: Sequence[float], along: str, bays: int, bay: float, spring: fl
     f = Frame(start, along)
     out = Prefab()
     hd = depth / 2
+    z = f.origin[2]
     for i in range(bays + 1):
         s0 = i * bay
-        out = out + column_square(f.pt(s0 + pier / 2, 0, 0), pier, 0, spring, wall, capital or trim)
+        out = out + column_square(f.pt(s0 + pier / 2, 0, 0), pier, z, z + spring, wall, capital or trim)
     for i in range(bays):
         mid = f.pt(i * bay + pier + (bay - pier) / 2, 0, 0)
         ax = "x" if along in ("+x", "-x") else "y"

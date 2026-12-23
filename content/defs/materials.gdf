@@ -326,6 +326,120 @@ material "ak_door" {
 }
 
 // ---------------------------------------------------------------------------
+// Ashford Keep, second set: large masonry, flaked plaster, linenfold panels, base course and frieze
+// (the wall bands), a coffered ceiling, tile and herringbone floors, hangings, ivy, lit windows.
+// ---------------------------------------------------------------------------
+
+material "ak_bigstone" {
+    albedo          "textures/ak_bigstone"
+    surface         stone
+    detail          "textures/detail_grain"
+    detail_scale    8
+    lightmap_scale  16
+}
+
+material "ak_oldwall" {
+    albedo          "textures/ak_oldwall"
+    surface         plaster
+    detail          "textures/detail_grain"
+    detail_scale    8
+    lightmap_scale  16
+}
+
+material "ak_panel" {
+    albedo          "textures/ak_panel"
+    surface         wood
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
+material "ak_base" {
+    albedo          "textures/ak_base"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_frieze" {
+    albedo          "textures/ak_frieze"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_column" {
+    albedo          "textures/ak_column"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_coffer" {
+    albedo          "textures/ak_coffer"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_tile" {
+    albedo          "textures/ak_tile"
+    surface         stone
+    detail          "textures/detail_grain"
+    detail_scale    8
+    lightmap_scale  16
+}
+
+material "ak_herring" {
+    albedo          "textures/ak_herring"
+    surface         stone
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
+material "ak_medal" {
+    albedo          "textures/ak_medal"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ak_rug" {
+    albedo          "textures/ak_rug"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "ak_tapestry" {
+    albedo          "textures/ak_tapestry"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "{ak_shield" {
+    albedo          "textures/{ak_shield"
+    surface         metal
+    flags           alphatest
+    lightmap_scale  16
+}
+
+material "ak_rack" {
+    albedo          "textures/ak_rack"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ak_window" {
+    albedo          "textures/ak_window"
+    surface         glass
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "{ak_ivy" {
+    albedo          "textures/{ak_ivy"
+    surface         grass
+    flags           alphatest
+    lightmap_scale  16
+}
+
+// ---------------------------------------------------------------------------
 // Mirewood Abbey (bright overcast marsh): mossy stone, plaster, trim, worn flagstones, boardwalk,
 // mud, reeds, slate, stained glass (backlit: fullbright), murky water.
 // ---------------------------------------------------------------------------
@@ -406,6 +520,113 @@ material "*mw_water" {
 }
 
 // ---------------------------------------------------------------------------
+// Mirewood Abbey, second set: mossy masonry, ruined plaster, blind arcade, bands, coffers, encaustic
+// tiles, moss, grave slabs, hangings, vines, candle-lit windows.
+// ---------------------------------------------------------------------------
+
+material "mw_bigstone" {
+    albedo          "textures/mw_bigstone"
+    surface         stone
+    detail          "textures/detail_grain"
+    detail_scale    8
+    lightmap_scale  16
+}
+
+material "mw_ruin" {
+    albedo          "textures/mw_ruin"
+    surface         plaster
+    detail          "textures/detail_grain"
+    detail_scale    8
+    lightmap_scale  16
+}
+
+material "mw_arcade" {
+    albedo          "textures/mw_arcade"
+    surface         stone
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
+material "mw_base" {
+    albedo          "textures/mw_base"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_frieze" {
+    albedo          "textures/mw_frieze"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_column" {
+    albedo          "textures/mw_column"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_coffer" {
+    albedo          "textures/mw_coffer"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "mw_tile" {
+    albedo          "textures/mw_tile"
+    surface         stone
+    detail          "textures/detail_grain"
+    detail_scale    8
+    lightmap_scale  16
+}
+
+material "mw_moss" {
+    albedo          "textures/mw_moss"
+    surface         grass
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
+material "mw_slab" {
+    albedo          "textures/mw_slab"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_medal" {
+    albedo          "textures/mw_medal"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_tapestry" {
+    albedo          "textures/mw_tapestry"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "mw_relief" {
+    albedo          "textures/mw_relief"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "mw_candle" {
+    albedo          "textures/mw_candle"
+    surface         glass
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "{mw_vine" {
+    albedo          "textures/{mw_vine"
+    surface         grass
+    flags           alphatest
+    lightmap_scale  16
+}
+
+// ---------------------------------------------------------------------------
 // Spire of Vel'Thar (night academy): marble, panelling, plaster, checker floor, carpet, parquet,
 // book spines, brass trim, glowing runes and night windows (fullbright accents).
 // ---------------------------------------------------------------------------
@@ -479,6 +700,119 @@ material "vt_window" {
     albedo          "textures/vt_window"
     surface         glass
     flags           fullbright
+    lightmap_scale  16
+}
+
+// ---------------------------------------------------------------------------
+// Spire of Vel'Thar, second set: pale ashlar, damask, sigil panels, bands, star and coffered
+// ceilings, hexagonal marble and herringbone parquet, astrolabe inlay, hangings, crystals, brass rail.
+// ---------------------------------------------------------------------------
+
+material "vt_ashlar" {
+    albedo          "textures/vt_ashlar"
+    surface         stone
+    detail          "textures/detail_grain"
+    detail_scale    8
+    lightmap_scale  16
+}
+
+material "vt_damask" {
+    albedo          "textures/vt_damask"
+    surface         plaster
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
+material "vt_sigil" {
+    albedo          "textures/vt_sigil"
+    surface         wood
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
+material "vt_base" {
+    albedo          "textures/vt_base"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_frieze" {
+    albedo          "textures/vt_frieze"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_column" {
+    albedo          "textures/vt_column"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_stars" {
+    albedo          "textures/vt_stars"
+    surface         plaster
+    lightmap_scale  16
+}
+
+material "vt_coffer" {
+    albedo          "textures/vt_coffer"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "vt_hex" {
+    albedo          "textures/vt_hex"
+    surface         stone
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
+material "vt_herring" {
+    albedo          "textures/vt_herring"
+    surface         wood
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
+material "vt_medal" {
+    albedo          "textures/vt_medal"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_rug" {
+    albedo          "textures/vt_rug"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "vt_tapestry" {
+    albedo          "textures/vt_tapestry"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "vt_relief" {
+    albedo          "textures/vt_relief"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "vt_crystal" {
+    albedo          "textures/vt_crystal"
+    surface         glass
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "{vt_rail" {
+    albedo          "textures/{vt_rail"
+    surface         metal
+    flags           alphatest
     lightmap_scale  16
 }
 
@@ -564,6 +898,120 @@ material "*ef_lava" {
 }
 
 // ---------------------------------------------------------------------------
+// Emberforge, second set: large basalt, carved rune panels, ore veins, bands, coffers, hexagonal
+// slabs, tread plate, anvil inlay, banners, the kings' relief, shields, racks, runes, crystals.
+// ---------------------------------------------------------------------------
+
+material "ef_bigstone" {
+    albedo          "textures/ef_bigstone"
+    surface         stone
+    detail          "textures/detail_grain"
+    detail_scale    8
+    lightmap_scale  16
+}
+
+material "ef_runewall" {
+    albedo          "textures/ef_runewall"
+    surface         stone
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
+material "ef_ore" {
+    albedo          "textures/ef_ore"
+    surface         stone
+    detail          "textures/detail_grain"
+    detail_scale    8
+    lightmap_scale  16
+}
+
+material "ef_base" {
+    albedo          "textures/ef_base"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_frieze" {
+    albedo          "textures/ef_frieze"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_column" {
+    albedo          "textures/ef_column"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_coffer" {
+    albedo          "textures/ef_coffer"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_hex" {
+    albedo          "textures/ef_hex"
+    surface         stone
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
+material "ef_tread" {
+    albedo          "textures/ef_tread"
+    surface         metal
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
+material "ef_medal" {
+    albedo          "textures/ef_medal"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "ef_banner" {
+    albedo          "textures/ef_banner"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "ef_king" {
+    albedo          "textures/ef_king"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "{ef_shield" {
+    albedo          "textures/{ef_shield"
+    surface         metal
+    flags           alphatest
+    lightmap_scale  16
+}
+
+material "ef_rack" {
+    albedo          "textures/ef_rack"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "ef_rune" {
+    albedo          "textures/ef_rune"
+    surface         stone
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "ef_crystal" {
+    albedo          "textures/ef_crystal"
+    surface         glass
+    flags           fullbright
+    lightmap_scale  16
+}
+
+// ---------------------------------------------------------------------------
 // Frostmere Harbor (frozen port): tarred timber, harbour stone, trim, frosted cobbles, ice, snow,
 // ship deck, canvas, crate and barrel faces, shingles.
 // ---------------------------------------------------------------------------
@@ -643,6 +1091,134 @@ material "fm_shingle" {
 }
 
 // ---------------------------------------------------------------------------
+// Frostmere Harbor, second set: frosted masonry, painted clapboard, anchor panels, bands, coffers,
+// slate tiles, herringbone deck, compass inlay, hangings, charts, windows, icicles, nets.
+// ---------------------------------------------------------------------------
+
+material "fm_bigstone" {
+    albedo          "textures/fm_bigstone"
+    surface         stone
+    detail          "textures/detail_grain"
+    detail_scale    8
+    lightmap_scale  16
+}
+
+material "fm_redboard" {
+    albedo          "textures/fm_redboard"
+    surface         wood
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
+material "fm_blueboard" {
+    albedo          "textures/fm_blueboard"
+    surface         wood
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
+material "fm_panel" {
+    albedo          "textures/fm_panel"
+    surface         wood
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
+material "fm_base" {
+    albedo          "textures/fm_base"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_frieze" {
+    albedo          "textures/fm_frieze"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_column" {
+    albedo          "textures/fm_column"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_coffer" {
+    albedo          "textures/fm_coffer"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_slate" {
+    albedo          "textures/fm_slate"
+    surface         stone
+    detail          "textures/detail_grain"
+    detail_scale    8
+    lightmap_scale  16
+}
+
+material "fm_herring" {
+    albedo          "textures/fm_herring"
+    surface         wood
+    detail          "textures/detail_grain"
+    detail_scale    4
+    lightmap_scale  16
+}
+
+material "fm_medal" {
+    albedo          "textures/fm_medal"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_rug" {
+    albedo          "textures/fm_rug"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "fm_sail" {
+    albedo          "textures/fm_sail"
+    surface         carpet
+    lightmap_scale  16
+}
+
+material "fm_relief" {
+    albedo          "textures/fm_relief"
+    surface         stone
+    lightmap_scale  16
+}
+
+material "fm_chart" {
+    albedo          "textures/fm_chart"
+    surface         wood
+    lightmap_scale  16
+}
+
+material "fm_window" {
+    albedo          "textures/fm_window"
+    surface         glass
+    flags           fullbright
+    lightmap_scale  16
+}
+
+material "{fm_icicle" {
+    albedo          "textures/{fm_icicle"
+    surface         ice
+    flags           alphatest
+    lightmap_scale  16
+}
+
+material "{fm_net" {
+    albedo          "textures/{fm_net"
+    surface         carpet
+    flags           alphatest
+    lightmap_scale  16
+}
+
+// ---------------------------------------------------------------------------
 // Map kit, shared by every map: team banners in the pre-alpha colours (Covenant crimson, Wardens
 // sky blue), the one skill-route trim (map-design-principles P23), jump pad and teleporter pads.
 // ---------------------------------------------------------------------------
@@ -675,6 +1251,12 @@ material "kit_jumppad" {
 material "kit_tele" {
     albedo          "textures/kit_tele"
     surface         stone
+    flags           fullbright
+    lightmap_scale  16
+}
+material "kit_lamp" {
+    albedo          "textures/kit_lamp"
+    surface         glass
     flags           fullbright
     lightmap_scale  16
 }
@@ -732,6 +1314,31 @@ material "sky_aurora" {
     surface         sky
     flags           sky
     skybox          "textures/sky/sky_aurora"
+}
+
+// ---------------------------------------------------------------------------
+// Map kit, second set: hanging chain, cobweb and wrought iron (alpha-tested).
+// ---------------------------------------------------------------------------
+
+material "{kit_chain" {
+    albedo          "textures/{kit_chain"
+    surface         metal
+    flags           alphatest
+    lightmap_scale  16
+}
+
+material "{kit_web" {
+    albedo          "textures/{kit_web"
+    surface         carpet
+    flags           alphatest
+    lightmap_scale  16
+}
+
+material "{kit_iron" {
+    albedo          "textures/{kit_iron"
+    surface         metal
+    flags           alphatest
+    lightmap_scale  16
 }
 
 // ---------------------------------------------------------------------------

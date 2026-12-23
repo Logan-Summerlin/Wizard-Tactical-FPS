@@ -196,6 +196,8 @@
 
 @SolidClass color(170 120 70) = func_detail : "Detail brushes: solid and lit like the world, but they do not seal the map or split visibility. Use for props, trim, pillars, walkways." []
 
+@SolidClass color(170 200 120) = func_detail_illusionary : "Detail brushes that are drawn and lit but do not collide: ivy, chains, cobwebs, cornices. Players, spells and the navmesh pass through; never use them for something that looks like cover." []
+
 @SolidClass base(Targetname) color(200 200 255) = func_wall : "Solid brush entity that is not part of the world: does not seal or block visibility. Use for grates ({ textures) and toggled walls." []
 
 @SolidClass base(Targetname, Target, MoverSounds) color(0 255 255) = func_door : "Sliding door. Opens when touched or used, or when triggered if it has a targetname."

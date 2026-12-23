@@ -17,6 +17,7 @@ from ..geometry import Brush, TexSpec
 from ..mapfile import point_entity
 from .. import lighting as L
 from .base import Frame, Prefab, segment_frame, solid_between
+from .lights import flame
 from .metrics import COVER_CROUCH, COVER_STAND
 
 
@@ -121,6 +122,7 @@ def forge(floor: Sequence[float], facing: str = "+x", recipe: L.Recipe = L.INDOO
     pos = f.pt(0, 0, 80)
     ents = [point_entity("light", pos, light=recipe.fixture("forge").value, _color=L.EMBER,
                          wait=recipe.fixture("forge").wait, style=L.STYLE_TORCH),
+            flame(f.pt(-6, -20, COVER_CROUCH - 2), 44), flame(f.pt(4, 16, COVER_CROUCH - 2), 52),
             point_entity("env_glow", f.pt(0, 0, 56), model="sprites/glow_soft", rendercolor=L.EMBER, scale=0.9,
                          renderamt=200),
             point_entity("ambient_sound", f.pt(0, 0, 64), noise="world/torch_loop", volume=0.7, radius=512)]

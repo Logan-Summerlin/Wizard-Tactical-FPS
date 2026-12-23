@@ -7,8 +7,9 @@ Checks plane winding, exact slope angles after the 6-decimal text round
 trip, Valve 220 texture axes, hollow-room openings, negative-space solidity,
 .map parse round trip, layout determinism, the prefab library (every prefab
 builds valid brushes and FGD-valid entities, deterministically; cover
-heights, arch symmetry, banner texture alignment) and the names-only WAD
-layout.
+heights, arch symmetry, banner texture alignment; nothing with collision
+sticks out of a wall below head height), walls in bands, the room dressing
+and the names-only WAD layout.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from mapgen import (MapFile, NegativeSpace, Opening, box, hollow_room, parse_map
 from mapgen.geometry import v_cross, v_dot, v_norm, v_sub  # noqa: E402
 from mapgen.layouts import ALL  # noqa: E402
 from mapgen.mapfile import face_texture  # noqa: E402
+from mapgen.negspace import Walls  # noqa: E402
 
 _failures: list[str] = []
 
@@ -159,7 +161,16 @@ def test_layouts() -> None:
         expect(ents[0].get("mapversion") == "220", f"{layout.NAME}: missing mapversion 220")
         expect(a.startswith("// Game: Spellstrike\n// Format: Valve\n"), f"{layout.NAME}: header")
         n = sum(len(e.brushes) for e in ents)
-        expect(0 < n < 1500, f"{layout.NAME}: {n} brushes (budget 1500)")
+        # Mostly func_detail; `grimc validate` holds the real budget (map data, 48 MB).
+        expect(0 < n < 6000, f"{layout.NAME}: {n} brushes (budget 6000)")
+
+
+def _wall_decor(facing: str) -> list:
+    """The wall decoration, hung on a wall through the origin."""
+    from mapgen import prefabs as P
+
+    return [P.hanging((0, 0, 112), facing, "ak_tapestry", 160), P.ivy((0, 0, 256), facing, 128),
+            P.shield((0, 0, 112), facing), P.cobweb((0, 0, 256), facing), P.wall_shaft((0, 0, 0), facing, 256)]
 
 
 def _all_prefabs():
@@ -177,7 +188,9 @@ def _all_prefabs():
                 P.switchback((0, 0, 0), facing, 96, 192), P.banner((0, 0, 128), facing, "covenant"),
                 P.plaque((0, 0, 64), facing, "A"), P.crouch_ledge((0, 0, 0), facing),
                 P.fireball_step((0, 0, 0), facing), P.skill_gap((0, 0, 0), facing),
-                P.teleporter((0, 0, 0), facing, (512, 0, 0), 90, "t")]
+                P.teleporter((0, 0, 0), facing, (512, 0, 0), 90, "t"),
+                P.weapon_rack((0, 0, 0), facing)] + [P.statue((0, 0, 0), facing, k) for k in ("mage", "king", "knight")]
+        out += _wall_decor(facing)
     for across in ("x", "y"):
         out += [P.arch((0, 0, 0), across, 128, 64, 128, 32), P.arch((0, 0, 0), across, 192, 96, 256, 32, "pointed"),
                 P.door_frame((0, 0, 0), across, 128, 128, 32), P.portcullis((0, 0, 0), across, 192, 160),
@@ -193,7 +206,12 @@ def _all_prefabs():
             P.water_pool((0, 0, -64), (128, 128, -8)), P.lava_pool((0, 0, -64), (128, 128, -8)),
             P.jump_pad((0, 0, 0)), P.spawns("wardens", [(0, 0)], 90), P.buy_zone((0, 0, 0), (64, 64, 64), "covenant"),
             P.nexus((0, 0, 0), (384, 384, 128), "A"), P.hints([(P.PLANT, P.BOTH, 0, 0)]),
-            P.sandbox_start((0, 0, 0), 0)]
+            P.sandbox_start((0, 0, 0), 0), P.urn((0, 0, 0), plant="ak_grass"), P.crystals((0, 0, 0)),
+            P.crystals((0, 0, 256), down=True, seed=2), P.stalactites((0, 0, 256), "rock1"), P.lamp_post((0, 0, 0)),
+            P.gable_roof((0, 0, 256), (256, 128, 320), "x", "ak_trim", "ak_wall"),
+            P.cornice((0, 0, 256), (256, 0, 256), "+y", "ak_trim"),
+            P.floor_inlay((0, 0, 0), "ak_medal", 256, disc=True), P.floor_inlay((0, 0, 0), "ak_rug", 128, "+x")]
+    out += [P.chain((0, 0, 256), 96, load) for load in (None, "hook", "cauldron", "crate", "cage")]
     m = MapFile("prefabs")
     L.apply(m, L.GOLDEN_HOUR)
     L.map_params(m, L.GOLDEN_HOUR, (0, 0, 64), "sky_gold")
@@ -248,6 +266,86 @@ def test_prefabs() -> None:
     expect(P.push_speed(256) == 640, "push_speed(256)")
 
 
+def _picture_span(brush, texture: str) -> list[tuple[float, float]]:
+    """The (min, max) texel range of a picture's u and v over its front face."""
+    f = next(fc for fc in brush.faces if fc.texture == texture)
+    on = [v for v in brush.vertices if abs(v_dot(v, f.normal) - f.dist) < 1e-6]
+    us = [v_dot(v, f.u_axis) / f.scale_u + f.u_offset for v in on]
+    vs = [v_dot(v, f.v_axis) / f.scale_v + f.v_offset for v in on]
+    return [(min(us), max(us)), (min(vs), max(vs))]
+
+
+def test_decor() -> None:
+    from mapgen import prefabs as P
+
+    # What hangs on a wall has no collision below head height (P49).
+    for facing in ("+x", "-x", "+y", "-y"):
+        for p in _wall_decor(facing):
+            low = [b for b in p.world + p.detail if b.mins[2] < P.CLEAR_HEIGHT]
+            expect(not low, f"wall decoration facing {facing} is solid below {P.CLEAR_HEIGHT}")
+    # A scaled picture shows its texture once: the whole picture, a quarter texel from its edges at most.
+    for p, texture, size in ((P.hanging((100, 200, 112), "-y", "ak_tapestry", 160), "ak_tapestry", (128, 256)),
+                             (P.floor_inlay((64, -64, 0), "ak_rug", 96, "+x"), "ak_rug", (128, 256)),
+                             (P.jump_pad((32, 8, 0), size=96), "kit_jumppad", (128, 128)),
+                             (P.floor_marker((40, 24, 0), "A", 192), "ak_nexus_a", (128, 128))):
+        brush = next(b for b in p.world + p.detail + p.ghost if texture in b.textures())
+        for (lo, hi), n in zip(_picture_span(brush, texture), size):
+            expect(0 <= lo <= 0.5 and n - 0.5 <= hi <= n, f"{texture} shows texels {lo} to {hi} of {n}")
+
+
+def test_arcade_height() -> None:
+    from mapgen import prefabs as P
+
+    # The piers stand on the floor the arcade starts from, whatever its height.
+    at0, at64 = (P.arcade((0, 0, z), "+x", 2, 192, 96, 192).detail for z in (0, 64))
+    expect([(b.mins[2] + 64, b.maxs[2] + 64) for b in at0] == [(b.mins[2], b.maxs[2]) for b in at64],
+           "an arcade on a raised floor is not the same arcade higher up")
+
+
+def test_wall_bands() -> None:
+    walls = Walls("ak_bigstone", ("ak_base", 64), ("ak_frieze", 64))
+    expect([s[2] for s in walls.spans(0, 256)] == ["ak_base", "ak_bigstone", "ak_frieze"], "bands of a hall")
+    expect([s[2] for s in walls.spans(0, 144)] == ["ak_base", "ak_bigstone"], "a low room drops the frieze")
+    expect([s[2] for s in walls.spans(0, 96)] == ["ak_bigstone"], "a crawlspace has no bands")
+    ns = NegativeSpace((-256, -256, -64), (256, 256, 320))
+    ns.add("room", (-128, -128, 0), (128, 128, 200), floor="ak_tile", wall=walls, ceil="ak_coffer")
+    tops = {"ak_base": 64, "ak_frieze": 200}       # where each band ends on the room's walls
+    seen = set()
+    for b in ns.build():
+        for f in b.faces:
+            if f.texture not in tops or f.dist != -128:       # only the faces on the room's walls
+                continue
+            seen.add(f.texture)
+            z = tops[f.texture]
+            expect(b.mins[2] == z - 64 and b.maxs[2] >= z, f"{f.texture} from {b.mins[2]} to {b.maxs[2]}")
+            v = z * f.v_axis[2] / f.scale_v + f.v_offset
+            expect(v % 64 == 0, f"{f.texture}: the band's top edge is at texel {v % 64}")
+    expect(seen == set(tops), f"bands built: {sorted(seen)}")
+
+
+def test_dressing() -> None:
+    from mapgen import dressing as D
+
+    ns = NegativeSpace((-640, -640, -64), (640, 640, 320))
+    ns.add("hall", (-512, -256, 0), (512, 256, 256), floor="ak_tile", wall="ak_wall", ceil="ak_coffer")
+    ns.add("door", (-64, 256, 0), (64, 320, 128), floor="ak_tile", wall="ak_wall", ceil="ak_coffer")
+    # The door cuts the wall it is in, only up to its height.
+    low = [r for r in D.wall_runs(ns, "hall", 0, 64) if r.side == "+y"]
+    expect([(r.lo, r.hi) for r in low] == [(-512, -64), (64, 512)], f"wall runs beside a door: {low}")
+    high = [r for r in D.wall_runs(ns, "hall", 200, 256) if r.side == "+y"]
+    expect([(r.lo, r.hi) for r in high] == [(-512, 512)], f"wall run above a door: {high}")
+    # Things never hang over the door, face the room, and `skip` takes one place out.
+    places = list(D.spots(ns, "hall", 96, 100, 128, 200))
+    expect(all(not (y == 256 and abs(x) < 64 + 48) for x, y, _, _ in places), "a hanging over a door")
+    expect(all(f == "-y" for _, y, _, f in places if y == 256), "a hanging that faces the wall")
+    fewer = list(D.spots(ns, "hall", 96, 100, 128, 200, skip=(0,)))
+    expect(fewer == places[1:], "spots(skip)")
+    # The room keeps its walking space: nothing dress() adds reaches below head height.
+    from mapgen import prefabs as P
+    p = D.dress(ns, "hall", D.Style(cornice="ak_trim", shaft="ak_column", ends="ak_trim", beams="ak_timber"))
+    expect(p.detail and all(b.mins[2] >= P.CLEAR_HEIGHT for b in p.world + p.detail), "dress() below head height")
+
+
 def test_wad() -> None:
     sys.path.insert(0, str(HERE.parent))
     import bridge_check  # noqa: E402
@@ -270,7 +368,8 @@ def test_wad() -> None:
 
 def main() -> int:
     tests = [test_box_winding, test_exact_slopes, test_axes, test_room_openings, test_negative_space,
-             test_shapes_validate, test_layouts, test_prefabs, test_wad]
+             test_shapes_validate, test_layouts, test_prefabs, test_decor, test_arcade_height,
+             test_wall_bands, test_dressing, test_wad]
     for t in tests:
         before = len(_failures)
         t()

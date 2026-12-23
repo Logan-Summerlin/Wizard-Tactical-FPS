@@ -340,8 +340,8 @@ class func_detail_wall solid {
 }
 
 class func_detail_illusionary solid {
-    hidden      true
-    help        "ericw-tools detail variant without collision."
+    color       170 200 120
+    help        "Detail brushes that are drawn and lit but do not collide: ivy, chains, cobwebs, cornices. Players, spells and the navmesh pass through; never use them for something that looks like cover."
 }
 
 class func_detail_fence solid {

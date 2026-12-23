@@ -126,7 +126,7 @@ its top edge on the band's top).
 | `vt_` | `vt_ashlar` `vt_damask` `vt_sigil` | `vt_base` `vt_frieze` `vt_column` | `vt_hex` `vt_herring` | `vt_stars` `vt_coffer` | `vt_medal` `vt_rug` `vt_tapestry` `vt_relief` | `{vt_rail` `vt_crystal` (fullbright) |
 | `ef_` | `ef_bigstone` `ef_runewall` `ef_ore` | `ef_base` `ef_frieze` `ef_column` | `ef_hex` `ef_tread` | `ef_coffer` | `ef_medal` `ef_banner` `ef_king` `ef_rack` | `{ef_shield` `ef_rune` `ef_crystal` (both fullbright) |
 | `fm_` | `fm_bigstone` `fm_redboard` `fm_blueboard` `fm_panel` | `fm_base` `fm_frieze` `fm_column` | `fm_slate` `fm_herring` | `fm_coffer` | `fm_medal` `fm_rug` `fm_sail` `fm_relief` `fm_chart` | `{fm_icicle` `{fm_net` `fm_window` (fullbright) |
-| `kit_` | | | | | | `{kit_chain` `{kit_web` `{kit_iron` |
+| `kit_` | | | | | | `kit_lamp` (fullbright) `{kit_chain` `{kit_web` `{kit_iron` |
 
 The painters are split by what they know: `paint.py` (value and contrast
 control, bonds, planks, cracks, moss), `ornament.py` (carving, friezes,
@@ -269,6 +269,7 @@ row-major from the top-left.
 | Sprite | Sheet | Frames | fps | Render | Orientation | Usage |
 |---|---|---|---|---|---|---|
 | `fireball` | 512×64 | 8 (8×1, 64²) | 15, loop | additive | facing | effect |
+| `flame`, `flame_cold` | 256×64 | 8 (8×1, 32×64) | 12, loop | additive | facing | effect (a torch, brazier or hearth flame with its foot at the bottom edge; the cold one is blue) |
 | `explosion_fire` | 256×256 | 16 (4×4, 64²) | 24 | additive | facing | effect |
 | `glow_soft` | 64×64 | 1 | 0 | glow | facing | effect (white, tinted) |
 | `flare_cast` | 64×64 | 1 | 0 | glow | facing | effect (white star flare, tinted) |

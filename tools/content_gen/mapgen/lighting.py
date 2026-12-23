@@ -50,6 +50,10 @@ STYLE_CANDLE = 4
 STYLE_LANTERN = 8
 
 
+#: info_map_params round time of the shipped maps, seconds (PREALPHA_PLAN §4.2).
+ROUND_TIME = 100
+
+
 @dataclass(frozen=True)
 class Fixture:
     """A light's strength: ericw ``light`` value and ``wait`` (fade scale:
@@ -142,7 +146,7 @@ def apply(m: MapFile, recipe: Recipe, sun_origin: Sequence[float] = (0, 0, 0)) -
         m.add(point_entity("light_environment", sun_origin, **recipe.sun))
 
 
-def map_params(m: MapFile, recipe: Recipe, origin: Sequence[float], sky: str, roundtime: int = 125,
+def map_params(m: MapFile, recipe: Recipe, origin: Sequence[float], sky: str, roundtime: int = ROUND_TIME,
                palette: str = "") -> None:
     """``info_map_params`` with the pre-alpha round time and the recipe's fog."""
     colour, start, end = recipe.fog

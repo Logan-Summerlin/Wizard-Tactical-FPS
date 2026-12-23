@@ -3,8 +3,10 @@
 A :class:`Prefab` is a bundle of brushes and entities a layout adds to its
 map in one call (``prefab.place(m)``): structural ``world`` brushes (they
 seal and cut vis), ``detail`` brushes (one ``func_detail`` entity per
-prefab: they neither seal nor split vis, principle P42), and ``entities``
-(lights, sounds, triggers, movers, hints).
+prefab: they neither seal nor split vis, principle P42), ``ghost`` brushes
+(one ``func_detail_illusionary``: drawn, but players, spells and the navmesh
+pass through: ivy, chains, cobwebs, cornices) and ``entities`` (lights,
+sounds, triggers, movers, hints).
 
 A :class:`Frame` turns local coordinates into world coordinates for the
 four horizontal facings: ``s`` runs along ``facing``, ``t`` to its left, ``z``
@@ -36,17 +38,22 @@ class Prefab:
     world: list[Brush] = field(default_factory=list)
     detail: list[Brush] = field(default_factory=list)
     entities: list[Entity] = field(default_factory=list)
+    ghost: list[Brush] = field(default_factory=list)
 
     def __add__(self, other: "Prefab") -> "Prefab":
-        return Prefab(self.world + other.world, self.detail + other.detail, self.entities + other.entities)
+        return Prefab(self.world + other.world, self.detail + other.detail, self.entities + other.entities,
+                      self.ghost + other.ghost)
 
     def place(self, m: MapFile) -> None:
         """Add everything to ``m``: world brushes to worldspawn, detail
-        brushes as one ``func_detail``, then the entities in order."""
+        brushes as one ``func_detail``, ghost brushes as one
+        ``func_detail_illusionary``, then the entities in order."""
         if self.world:
             m.world(self.world)
         if self.detail:
             m.add(brush_entity("func_detail", self.detail))
+        if self.ghost:
+            m.add(brush_entity("func_detail_illusionary", self.ghost))
         for e in self.entities:
             m.add(e)
 
