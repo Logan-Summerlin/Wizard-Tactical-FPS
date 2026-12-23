@@ -1,0 +1,1 @@
+item x { slot primary primary_cast { delivery projectile speed 100 } alt_cast { action zoom zoom_levels [ 2.0 ] fuse proximity } }
