@@ -1,0 +1,48 @@
+# The compiled third-party libraries of linux-gcc and linux-asan, as an asset of the release "library-cache". The setup
+# script of the cloud environment restores them instead of compiling for half an hour (BUILDING.md, section 6).
+# Archives are named by vcpkg's hash of everything that went into them, so old ones are kept and do no harm; delete the
+# asset to start again. The weekly run picks up a new compiler of Ubuntu 24.04.
+name: library-cache
+
+on:
+  push:
+    branches: [main]
+    paths: [vcpkg.json, vcpkg-configuration.json, "third_party/vcpkg/**", .github/workflows/library-cache.yml]
+  workflow_dispatch:
+  schedule:
+    - cron: "41 4 * * 1"
+
+concurrency:
+  group: library-cache
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-cache
+  VCPKG_DISABLE_METRICS: "1"
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore the published archives
+        run: |
+          mkdir -p .vcpkg-cache
+          if gh release download library-cache --pattern vcpkg-archives.tar; then
+            tar -xf vcpkg-archives.tar -C .vcpkg-cache
+          fi
+          find .vcpkg-cache -name '*.zip' | sort > before.txt
+      - name: Compile what is missing
+        run: python3 tools/setup_env.py --packages build,client
+      - name: Publish
+        run: |
+          find .vcpkg-cache -name '*.zip' | sort > after.txt
+          if cmp before.txt after.txt; then echo "nothing new"; exit 0; fi
+          tar -cf vcpkg-archives.tar -C .vcpkg-cache .
+          gh release view library-cache > /dev/null || gh release create library-cache --prerelease \
+            --title "Compiled third-party libraries" --notes "For tools, not for players: see BUILDING.md, section 6."
+          gh release upload library-cache vcpkg-archives.tar --clobber

@@ -75,3 +75,12 @@ This writes an archive and its checksum to `dist/`. On Windows use `windows-rele
 server must come from the same build, so set the build id only for packages. Pushing a tag `mvp-<milestone>` lets the
 `release` workflow build, test and publish both packages, with [PLAYTESTING.md](PLAYTESTING.md) as release notes. The
 Linux package is built on Ubuntu 22.04 so that it runs with glibc 2.35.
+
+## 6. Cloud sessions
+
+The setup script of the Claude Code cloud environment runs `tools/setup_env.py`. It must finish within about five
+minutes: only then is its result kept and reused by later sessions. Compiling the libraries takes half an hour, so the
+script first unpacks `vcpkg-archives.tar` of the release `library-cache` into `~/.cache/vcpkg/archives`. The workflow
+`library-cache` publishes that file when the libraries or the compiler change. vcpkg finds an archive by a hash of its
+port, triplet, compiler and tools; what has no match is compiled as usual, and the script stops waiting for it after
+three and a half minutes. The next `cmake --preset` then continues.

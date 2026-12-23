@@ -22,7 +22,8 @@ test for every bug fixed, and no warnings on GCC 13, Clang 18 and MSVC.
 
 **CI** (`.github/workflows/ci.yml`) builds and tests every push with GCC, Clang, the sanitizers and MSVC, checks the
 content, runs `lint` and fuzzes briefly. The slow checks (rendering, memory, replays on maps, ThreadSanitizer, bot
-matches, soak) run every night. `release.yml` builds the packages ([BUILDING.md](../BUILDING.md)).
+matches, soak) run every night. `release.yml` builds the packages and
+`library-cache.yml` the compiled libraries of cloud sessions ([BUILDING.md](../BUILDING.md)).
 
 ## 1. Unit tests
 
