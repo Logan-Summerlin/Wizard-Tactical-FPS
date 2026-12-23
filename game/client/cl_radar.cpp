@@ -1,15 +1,5 @@
-// The radar of HUD v1 (PROJECT_PLAN 13.1; MVP M3; see cl_local.h): a square
-// in the top-left corner, centred on the viewed player and turned with the
-// view (forward is up). It shows what the player's side knows:
-//
-//   * the Nexus outlines (func_nexus brush bounds from the map's entities),
-//   * living teammates (team colour), the seed carrier ringed for the Covenant,
-//   * enemies only while spotted by the viewer's side (EntityState::mode_bits,
-//     sunder_run_spotting on the server),
-//   * the dropped Rift Seed (the Covenant always, the Wardens when spotted),
-//   * the planted Rift (everyone, after the announcement).
-//
-// The outlines are parsed once per map; nothing allocates per frame.
+// The radar of HUD v1 (see cl_local.h): a square in the top-left corner, centred on the viewed player and turned with
+// the view (forward is up).
 #include <cmath>
 
 #include "engine/bsp/entity_list.h"
@@ -121,7 +111,7 @@ void draw_entities(const RadarFrame& rf, const ClientFrame& f, u8 team) {
                 dot(rf, es.origin, es.number == f.spectated ? 5.0f : 4.0f, team_ui_color(es.team));
                 if ((es.mode_bits & kMbSeedCarrier) && team == kTeamCovenant) ring(rf, es.origin, 8.0f, seed_color);
             } else if (es.mode_bits & mode_bit_marked_by(team)) {
-                // A Hex Mark of our team: seen through walls (MVP M8).
+                // A Hex Mark of our team: seen through walls.
                 dot(rf, es.origin, 4.0f, rgba8(150, 255, 110));
             } else if (es.mode_bits & spotted) {
                 // In the enemy's own team colour: a red enemy dot would look like a crimson team-mate.

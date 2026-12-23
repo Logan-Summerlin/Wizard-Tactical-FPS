@@ -1,15 +1,11 @@
-// Helpers for the engine/audio tests: temporary content directories, a
-// 16-bit PCM WAV writer, signal generators and analysis, and a fixture that
-// brings up fs + audio on the deterministic offline null device.
+// Helpers for the engine/audio tests: a temporary content directory, a 16-bit PCM WAV writer, signal generators and
+// analysis, and a fixture that brings up fs + audio on the deterministic offline null device.
 #pragma once
 
 #include <doctest.h>
 
-#include <atomic>
 #include <chrono>
 #include <cmath>
-#include <cstdint>
-#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -22,251 +18,203 @@
 
 namespace audio_test {
 
-inline constexpr grim::u32 kRate = 48000;
-inline constexpr double kPi = 3.14159265358979323846;
+using grim::i16;
+using grim::u32;
+using grim::u8;
 
-// ---------------------------------------------------------------------------
-// Files
-// ---------------------------------------------------------------------------
-
-class TempDir {
-public:
-    explicit TempDir(const char* tag) {
-        // Unique per process and call: a clock stamp plus a counter.
-        static std::atomic<int> counter{0};
-        const long long stamp =
-            static_cast<long long>(std::chrono::steady_clock::now().time_since_epoch().count() & 0xFFFFFFFFFFll);
-        path_ =
-            std::filesystem::temp_directory_path() / ("grim_audio_" + std::string(tag) + "_" + std::to_string(stamp) +
-                                                      "_" + std::to_string(counter.fetch_add(1)));
-        std::filesystem::remove_all(path_);
-        std::filesystem::create_directories(path_);
-    }
-    ~TempDir() {
-        std::error_code ec;
-        std::filesystem::remove_all(path_, ec);
-    }
-    TempDir(const TempDir&) = delete;
-    TempDir& operator=(const TempDir&) = delete;
-
-    std::string str() const { return path_.string(); }
-    std::string file(const std::string& rel) const { return (path_ / rel).string(); }
-
-private:
-    std::filesystem::path path_;
-};
-
-inline void write_bytes(const std::string& path, const std::vector<grim::u8>& bytes) {
-    std::filesystem::create_directories(std::filesystem::path(path).parent_path());
-    std::ofstream f(path, std::ios::binary);
-    f.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-}
-
-inline void put_u16(std::vector<grim::u8>& b, grim::u32 v) {
-    b.push_back(static_cast<grim::u8>(v & 0xFF));
-    b.push_back(static_cast<grim::u8>((v >> 8) & 0xFF));
-}
-inline void put_u32(std::vector<grim::u8>& b, grim::u32 v) {
-    put_u16(b, v & 0xFFFF);
-    put_u16(b, v >> 16);
-}
-inline void put_tag(std::vector<grim::u8>& b, const char* tag) {
-    for (int i = 0; i < 4; ++i) b.push_back(static_cast<grim::u8>(tag[i]));
-}
+inline constexpr u32 kRate = 48000;
+inline constexpr double kTau = 6.283185307179586;
+inline constexpr float kSampleScale = 1.0f / 32768.0f;
+inline constexpr const char* kOggFile = "tests/client/audio/data/sine441_stereo.ogg";  // 0.5 s, 441 Hz, amplitude 0.5
 
 // 16-bit PCM WAV image; `samples` interleaved.
-inline std::vector<grim::u8> make_wav(const std::vector<grim::i16>& samples, grim::u32 channels, grim::u32 rate) {
-    std::vector<grim::u8> b;
-    const grim::u32 data_bytes = static_cast<grim::u32>(samples.size() * 2);
-    put_tag(b, "RIFF");
-    put_u32(b, 36 + data_bytes);
-    put_tag(b, "WAVE");
-    put_tag(b, "fmt ");
-    put_u32(b, 16);
-    put_u16(b, 1);  // PCM
-    put_u16(b, channels);
-    put_u32(b, rate);
-    put_u32(b, rate * channels * 2);
-    put_u16(b, channels * 2);
-    put_u16(b, 16);
-    put_tag(b, "data");
-    put_u32(b, data_bytes);
-    for (grim::i16 s : samples) put_u16(b, static_cast<grim::u16>(s));
+inline std::vector<u8> make_wav(const std::vector<i16>& samples, u32 channels, u32 rate) {
+    std::vector<u8> b;
+    const auto put = [&b](u32 v, int bytes) {
+        for (int i = 0; i < bytes; ++i) b.push_back(static_cast<u8>(v >> (8 * i)));
+    };
+    const auto tag = [&b](const char* t) { b.insert(b.end(), t, t + 4); };
+    const u32 data_bytes = static_cast<u32>(samples.size() * 2);
+    tag("RIFF");
+    put(36 + data_bytes, 4);
+    tag("WAVE");
+    tag("fmt ");
+    put(16, 4);
+    put(1, 2);  // PCM
+    put(channels, 2);
+    put(rate, 4);
+    put(rate * channels * 2, 4);
+    put(channels * 2, 2);
+    put(16, 2);
+    tag("data");
+    put(data_bytes, 4);
+    for (const i16 s : samples) put(static_cast<grim::u16>(s), 2);
     return b;
 }
 
-// ---------------------------------------------------------------------------
-// Signals
-// ---------------------------------------------------------------------------
+inline i16 to_i16(double v) { return static_cast<i16>(std::floor(v * 32767.0 + 0.5)); }
 
-inline grim::i16 to_i16(double v) {
-    double s = std::floor(v * 32767.0 + 0.5);
-    if (s > 32767.0) s = 32767.0;
-    if (s < -32768.0) s = -32768.0;
-    return static_cast<grim::i16>(s);
-}
-
-// Mono sine: `frames` frames at `rate`, amplitude `amp` (0..1).
-inline std::vector<grim::i16> sine(grim::u32 frames, double freq, grim::u32 rate, double amp, double phase = 0.0) {
-    std::vector<grim::i16> s(frames);
-    for (grim::u32 i = 0; i < frames; ++i) s[i] = to_i16(amp * std::sin(2.0 * kPi * freq * i / rate + phase));
+// Mono sine: amplitude `amp` (0..1).
+inline std::vector<i16> sine(u32 frames, double freq, u32 rate, double amp) {
+    std::vector<i16> s(frames);
+    for (u32 i = 0; i < frames; ++i) s[i] = to_i16(amp * std::sin(kTau * freq * i / rate));
     return s;
 }
 
 // Deterministic white noise (LCG), amplitude `amp`.
-inline std::vector<grim::i16> noise(grim::u32 frames, double amp, grim::u32 seed = 12345) {
-    std::vector<grim::i16> s(frames);
-    grim::u32 x = seed;
-    for (grim::u32 i = 0; i < frames; ++i) {
+inline std::vector<i16> noise(u32 frames, double amp) {
+    std::vector<i16> s(frames);
+    u32 x = 12345;
+    for (i16& v : s) {
         x = x * 1664525u + 1013904223u;
-        const double v = (static_cast<double>(x >> 8) / 16777216.0) * 2.0 - 1.0;
-        s[i] = to_i16(amp * v);
+        v = to_i16(amp * ((static_cast<double>(x >> 8) / 16777216.0) * 2.0 - 1.0));
     }
     return s;
 }
 
-// Interleaved stereo buffer helpers.
+// Interleaved stereo output and its analysis over the frames [begin, end).
 struct Stereo {
-    std::vector<float> data;  // interleaved
-    grim::u32 frames() const { return static_cast<grim::u32>(data.size() / 2); }
-    float l(grim::u32 i) const { return data[i * 2]; }
-    float r(grim::u32 i) const { return data[i * 2 + 1]; }
+    std::vector<float> data;
+    u32 frames() const { return static_cast<u32>(data.size() / 2); }
+    float at(u32 frame, u32 channel) const { return data[frame * 2 + channel]; }
+    float l(u32 i) const { return at(i, 0); }
+    float r(u32 i) const { return at(i, 1); }
 };
 
-inline double rms(const Stereo& s, int channel, grim::u32 begin = 0, grim::u32 end = ~0u) {
-    if (end > s.frames()) end = s.frames();
+inline double rms(const Stereo& s, u32 channel, u32 begin = 0, u32 end = ~0u) {
+    end = std::min(end, s.frames());
     double sum = 0.0;
-    for (grim::u32 i = begin; i < end; ++i) {
-        const double v = s.data[i * 2 + static_cast<grim::u32>(channel)];
-        sum += v * v;
-    }
-    return end > begin ? std::sqrt(sum / (end - begin)) : 0.0;
+    for (u32 i = begin; i < end; ++i) sum += static_cast<double>(s.at(i, channel)) * s.at(i, channel);
+    return std::sqrt(sum / (end - begin));
 }
 
-// Energy of the first difference: a crude high-frequency measure.
-inline double hf_energy(const Stereo& s, int channel, grim::u32 begin = 1, grim::u32 end = ~0u) {
-    if (end > s.frames()) end = s.frames();
-    if (begin < 1) begin = 1;
+// Energy of the first difference (a crude high-frequency measure) of the left channel.
+inline double hf_energy(const Stereo& s) {
     double sum = 0.0;
-    const grim::u32 ch = static_cast<grim::u32>(channel);
-    for (grim::u32 i = begin; i < end; ++i) {
-        const double d = s.data[i * 2 + ch] - s.data[(i - 1) * 2 + ch];
-        sum += d * d;
-    }
+    for (u32 i = 1; i < s.frames(); ++i) sum += static_cast<double>(s.l(i) - s.l(i - 1)) * (s.l(i) - s.l(i - 1));
     return sum;
 }
 
 // Largest sample-to-sample jump on either channel.
-inline double max_jump(const Stereo& s, grim::u32 begin = 1, grim::u32 end = ~0u) {
-    if (end > s.frames()) end = s.frames();
-    if (begin < 1) begin = 1;
-    double m = 0.0;
-    for (grim::u32 i = begin; i < end; ++i) {
-        for (grim::u32 c = 0; c < 2; ++c) {
-            const double d = std::fabs(s.data[i * 2 + c] - s.data[(i - 1) * 2 + c]);
-            if (d > m) m = d;
-        }
+inline double max_jump(const Stereo& s, u32 begin = 1) {
+    float m = 0.0f;
+    for (u32 i = begin; i < s.frames(); ++i) {
+        for (const u32 c : {0u, 1u}) m = std::max(m, std::fabs(s.at(i, c) - s.at(i - 1, c)));
     }
     return m;
 }
 
-inline double max_abs(const Stereo& s, grim::u32 begin = 0, grim::u32 end = ~0u) {
-    if (end > s.frames()) end = s.frames();
-    double m = 0.0;
-    for (grim::u32 i = begin; i < end; ++i) {
-        for (grim::u32 c = 0; c < 2; ++c) m = std::fmax(m, std::fabs(static_cast<double>(s.data[i * 2 + c])));
+inline double max_abs(const Stereo& s, u32 begin = 0, u32 end = ~0u) {
+    float m = 0.0f;
+    for (u32 i = begin; i < std::min(end, s.frames()); ++i) {
+        m = std::max({m, std::fabs(s.l(i)), std::fabs(s.r(i))});
     }
     return m;
 }
 
-// Positive-going zero crossings of a channel.
-inline int zero_crossings(const Stereo& s, int channel, grim::u32 begin, grim::u32 end) {
-    if (end > s.frames()) end = s.frames();
+// Frequency of a channel, from its positive-going zero crossings.
+inline double frequency(const Stereo& s, u32 channel, u32 begin, u32 end) {
     int n = 0;
-    const grim::u32 ch = static_cast<grim::u32>(channel);
-    for (grim::u32 i = begin + 1; i < end; ++i) {
-        if (s.data[(i - 1) * 2 + ch] < 0.0f && s.data[i * 2 + ch] >= 0.0f) ++n;
-    }
-    return n;
+    for (u32 i = begin + 1; i < end; ++i) n += s.at(i - 1, channel) < 0.0f && s.at(i, channel) >= 0.0f ? 1 : 0;
+    return static_cast<double>(n) * kRate / (end - begin);
 }
 
-inline double db(double ratio) { return 20.0 * std::log10(ratio); }
+inline double sine_rms(double amp) { return amp / std::sqrt(2.0); }
 
-// ---------------------------------------------------------------------------
-// Fixture
-// ---------------------------------------------------------------------------
+inline grim::PlayParams looping_2d(grim::SoundClass cls = grim::SoundClass::World, int priority = -1) {
+    grim::PlayParams p;
+    p.loop = true;
+    p.sound_class = cls;
+    p.priority = priority;
+    return p;
+}
 
-// Content directory with generated WAVs, fs mounted on it and audio on the
-// offline null device (deterministic), all volumes at 1.
+inline grim::AudioConfig offline_config(u32 voices = 16) {
+    grim::AudioConfig config;
+    config.null_device = true;
+    config.voices = voices;
+    return config;
+}
+
+// A content directory of generated sounds, fs mounted on it and audio on the offline null device, all volumes at 1.
 struct AudioFixture {
-    TempDir dir;
+    std::filesystem::path dir;
     grim::AudioListener listener;
+    grim::SoundId tone;   // 200 Hz, amplitude 0.5, 100 ms, loops seamlessly
+    grim::SoundId hi;     // 1 kHz, amplitude 0.9, 100 ms, loops seamlessly
+    grim::SoundId white;  // noise, amplitude 0.5, 1 s
+    grim::SoundId dc;     // constant 0.5, 100 ms
 
-    explicit AudioFixture(const char* tag = "fx") : dir(tag) {}
-    AudioFixture(const AudioFixture&) = delete;
-    AudioFixture& operator=(const AudioFixture&) = delete;
-
-    // Writes a WAV under the content directory (relative path like "sounds/x.wav").
-    void add_wav(const std::string& rel, const std::vector<grim::i16>& samples, grim::u32 channels = 1,
-                 grim::u32 rate = kRate) {
-        write_bytes(dir.file(rel), make_wav(samples, channels, rate));
-    }
-    void add_text(const std::string& rel, const std::string& text) {
-        write_bytes(dir.file(rel), std::vector<grim::u8>(text.begin(), text.end()));
-    }
-
-    // Mounts fs and starts audio. Call after adding files.
-    void start(grim::u32 voices = 16) {
+    explicit AudioFixture(const grim::AudioConfig& config = offline_config()) {
+        static int counter = 0;
+        const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+        dir = std::filesystem::temp_directory_path() /
+              ("grim_audio_" + std::to_string(stamp) + "_" + std::to_string(counter++));
+        add_wav("sounds/tone.wav", sine(4800, 200.0, kRate, 0.5));
+        add_wav("sounds/hi.wav", sine(4800, 1000.0, kRate, 0.9));
+        add_wav("sounds/noise.wav", noise(48000, 0.5));
+        add_wav("sounds/dc.wav", std::vector<i16>(4800, 16384));
+        add_wav("music/track.wav", sine(4800, 480.0, kRate, 0.5));
+        const std::string base = dir.string();
         grim::FsConfig fs_config;
-        const std::string base = dir.str();
         fs_config.base_dir = base.c_str();
         REQUIRE(grim::fs_init(fs_config).ok());
-        grim::snd_volume.set("1");
-        grim::snd_sfxvolume.set("1");
-        grim::snd_musicvolume.set("1");
-        grim::snd_occlusion.set("1");
-        grim::AudioConfig config;
-        config.null_device = true;
-        config.voices = voices;
+        for (grim::Cvar* c : {&grim::snd_volume, &grim::snd_sfxvolume, &grim::snd_musicvolume}) c->set("1");
         REQUIRE(grim::audio_init(config).ok());
-        REQUIRE_FALSE(grim::audio_has_device());
+        tone = load("sounds/tone.wav");
+        hi = load("sounds/hi.wav");
+        white = load("sounds/noise.wav");
+        dc = load("sounds/dc.wav");
         update();
     }
-
     ~AudioFixture() {
         grim::audio_shutdown();
         grim::fs_shutdown();
-        grim::snd_volume.reset();
-        grim::snd_sfxvolume.reset();
-        grim::snd_musicvolume.reset();
+        for (grim::Cvar* c : {&grim::snd_volume, &grim::snd_sfxvolume, &grim::snd_musicvolume}) c->reset();
+        std::error_code ec;
+        std::filesystem::remove_all(dir, ec);
+    }
+    AudioFixture(const AudioFixture&) = delete;
+    AudioFixture& operator=(const AudioFixture&) = delete;
+
+    // Files can be added at any time (fs reads loose files).
+    void add_text(const std::string& rel, const std::string& bytes) const {
+        const std::filesystem::path path = dir / rel;
+        std::filesystem::create_directories(path.parent_path());
+        std::ofstream(path, std::ios::binary) << bytes;
+    }
+    void add_wav(const std::string& rel, const std::vector<i16>& samples, u32 channels = 1, u32 rate = kRate) const {
+        const std::vector<u8> wav = make_wav(samples, channels, rate);
+        add_text(rel, std::string(wav.begin(), wav.end()));
+    }
+    grim::SoundId load(const std::string& rel) const {
+        const grim::Result<grim::SoundId> r = grim::sound_try_load(rel);
+        REQUIRE_MESSAGE(r.ok(), (r.ok() ? "" : r.error().message));
+        return r.value();
     }
 
-    void update() { grim::audio_update(listener); }
-
-    Stereo mix(grim::u32 frames) {
+    void update() const { grim::audio_update(listener); }
+    Stereo mix(u32 frames) const {
         Stereo s;
         s.data.assign(static_cast<size_t>(frames) * 2, 0.0f);
         REQUIRE(grim::audio_mix_offline(s.data.data(), frames));
         return s;
     }
-
-    grim::SoundId load(const std::string& rel) {
-        grim::Result<grim::SoundId> r = grim::sound_try_load(rel);
-        REQUIRE_MESSAGE(r.ok(), (r.ok() ? "" : r.error().message));
-        return r.value();
+    // The output once ramps, fades and volume changes have settled.
+    Stereo settled(u32 frames = 4800) const {
+        update();
+        mix(4800);
+        return mix(frames);
+    }
+    // The settled output of one sound playing alone.
+    Stereo render(grim::SoundId id, const grim::PlayParams& params, u32 frames = 4800) const {
+        const grim::VoiceHandle h = grim::sound_play(id, params);
+        REQUIRE(h.valid());
+        const Stereo out = settled(frames);
+        grim::sound_stop(h);
+        mix(2048);
+        return out;
     }
 };
-
-// RMS of a positional sine source rendered for `frames` after a settling mix.
-inline double rendered_rms(AudioFixture& fx, grim::SoundId id, const grim::PlayParams& params, int channel,
-                           grim::u32 settle = 2048, grim::u32 frames = 4800) {
-    grim::VoiceHandle h = grim::sound_play(id, params);
-    REQUIRE(h.valid());
-    fx.mix(settle);
-    const Stereo out = fx.mix(frames);
-    grim::sound_stop(h);
-    fx.mix(2048);  // let the fade finish so the next measurement starts clean
-    return rms(out, channel);
-}
 
 }  // namespace audio_test

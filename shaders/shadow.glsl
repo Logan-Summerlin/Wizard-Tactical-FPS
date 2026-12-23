@@ -1,18 +1,6 @@
-// Planar projected shadows (engine/render/shadow.cpp, PROJECT_PLAN 6.6,
-// Medium and High presets): the skinned model is flattened onto the ground
-// plane under it along the light direction and drawn as a flat translucent
-// dark colour. The pipeline's stencil test (ref 0, EQUAL, INCR on pass)
-// lets each pixel be darkened once, so overlapping triangles of the
-// flattened mesh (and of several shadows) never double-blend.
-//
-// Vertex data: the raw .gmdl vertex (see model.glsl); only position and the
-// skin attribute are read.
-//
-//   p_world  = world * skin * p
-//   h        = dot(plane.xyz, p_world) - plane.w        (height above the plane)
-//   p_shadow = p_world - L * h / dot(plane.xyz, L) + plane.xyz * lift
-// with L the unit direction toward the light (dot(plane.xyz, L) > 0, the CPU
-// clamps it). Vertices below the plane are pushed onto it.
+// Planar projected shadows (engine/render/shadow.cpp, Medium and High presets): the skinned model is flattened onto the
+// ground plane under it along the light direction and drawn as a flat translucent dark colour. Vertex data: the raw
+// .gmdl vertex (see model.glsl); only position and the skin attribute are read.
 @vs shadow_vs
 layout(binding=0) uniform shadow_vs_params {
     mat4 view_proj;

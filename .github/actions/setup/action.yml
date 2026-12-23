@@ -1,0 +1,39 @@
+name: setup
+description: The apt packages, external tools and library cache of a job
+inputs:
+  key:
+    description: Cache key of the job (its preset)
+    required: true
+  packages:
+    description: Package groups of tools/setup_env.py (Linux only; empty for none)
+    default: build,client
+  tools:
+    description: Tools of tools/fetch_tools.py
+    default: vcpkg,shdc
+runs:
+  using: composite
+  steps:
+    - name: Packages
+      if: runner.os == 'Linux' && inputs.packages != ''
+      shell: bash
+      run: python3 tools/setup_env.py --packages "${{ inputs.packages }}" --no-fetch --presets ""
+    # A saved cache is never updated, and jobs install different library sets: one cache per job.
+    - name: vcpkg cache
+      uses: actions/cache@v4
+      with:
+        path: .vcpkg-cache
+        key: vcpkg-${{ runner.os }}-${{ inputs.key }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'third_party/vcpkg/**') }}
+        restore-keys: vcpkg-${{ runner.os }}-${{ inputs.key }}-
+    - name: ccache
+      if: runner.os == 'Linux'
+      uses: actions/cache@v4
+      with:
+        path: .ccache
+        key: ccache-${{ inputs.key }}-${{ github.sha }}
+        restore-keys: ccache-${{ inputs.key }}-
+    - name: Tools
+      shell: bash
+      run: |
+        mkdir -p .vcpkg-cache
+        if [ "$RUNNER_OS" = Windows ]; then py=python; else py=python3; fi
+        "$py" tools/fetch_tools.py --only "${{ inputs.tools }}"

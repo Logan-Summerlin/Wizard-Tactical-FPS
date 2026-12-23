@@ -1,8 +1,6 @@
-// D3D11 backend of the platform window (SOKOL_D3D11 builds). The window is a
-// plain SDL window; engine/render creates the D3D11 device and the DXGI swap
-// chain on window_native_handle() (render_backend_d3d11.cpp) and presents
-// with its own vsync setting (r_vsync). The GL entry points are no-ops.
-// -gfxdebug (gfx_debug_requested) makes the renderer use the D3D11 debug layer.
+// D3D11 backend of the platform window (SOKOL_D3D11 builds). The window is a plain SDL window; engine/render creates
+// the D3D11 device and the DXGI swap chain on window_native_handle() (render_backend_d3d11.cpp) and presents with its
+// own vsync setting (r_vsync).
 #include "engine/platform/platform_internal.h"
 
 namespace grim {

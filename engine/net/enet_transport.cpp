@@ -23,7 +23,7 @@ namespace grim {
 
 namespace {
 
-// -- Library reference count ----------------------------------------------------
+// ---- Library reference count ----
 
 std::mutex g_library_mutex;
 u32 g_library_refs = 0;
@@ -46,7 +46,7 @@ void library_release() {
     if (--g_library_refs == 0) enet_deinitialize();
 }
 
-// -- Constants ---------------------------------------------------------------------
+// ---- Constants ----
 
 constexpr u8 kChannelUnreliable = 0;
 constexpr u8 kChannelReliable = 1;
@@ -72,9 +72,7 @@ ENetAddress to_enet(const NetAddress& a) {
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Lifetime
-// ---------------------------------------------------------------------------
+// ---- Lifetime ----
 
 EnetTransport::EnetTransport(const EnetTransportConfig& config) : config_(config) {
     if (config_.mtu < ENET_PROTOCOL_MINIMUM_MTU) config_.mtu = ENET_PROTOCOL_MINIMUM_MTU;
@@ -187,9 +185,8 @@ void EnetTransport::shutdown() {
         peers_.for_each([](PeerId, Peer& peer) {
             if (peer.enet) set_peer_id(peer.enet, kInvalidPeerId);
         });
-        // Graceful: disconnect after the queued data and give the disconnects a
-        // moment to be acknowledged, so remotes learn the reason without a
-        // timeout and receive what was sent just before.
+        // Graceful: disconnect after the queued data and give the disconnects a moment to be acknowledged, so remotes
+        // learn the reason without a timeout and receive what was sent just before.
         if (config_.shutdown_linger_ms > 0) {
             peers_.for_each([](PeerId, Peer& peer) {
                 if (peer.enet) enet_peer_disconnect_later(peer.enet, encode_reason(kNetDisconnectShutdown));
@@ -227,9 +224,7 @@ void EnetTransport::shutdown() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Traffic
-// ---------------------------------------------------------------------------
+// ---- Traffic ----
 
 bool EnetTransport::send(PeerId peer_id, NetChannel channel, const void* data, u32 size) {
     if (data == nullptr || size == 0) {
@@ -419,9 +414,7 @@ bool EnetTransport::on_disconnect(ENetPeer* enet_peer, u32 data, NetEvent* out) 
     return true;
 }
 
-// ---------------------------------------------------------------------------
-// Introspection
-// ---------------------------------------------------------------------------
+// ---- Introspection ----
 
 bool EnetTransport::peer_stats(PeerId peer_id, NetPeerStats* out) const {
     const Peer* peer = peers_.find(peer_id);

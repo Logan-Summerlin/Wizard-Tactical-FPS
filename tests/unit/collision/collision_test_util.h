@@ -1,9 +1,5 @@
-// Helpers shared by the engine/collision unit tests.
-//
-// The checks here are deliberately independent of the implementation under
-// test: brush vertices come from brute-force triple-plane intersection and
-// penetration is measured with an exact separating-axis test, so they can
-// validate the runtime's bevels, BVH and epsilon handling.
+// Helpers shared by the engine/collision unit tests. The reference checks are independent of the implementation: brush
+// vertices come from brute-force plane intersections and penetration from an exact separating-axis test.
 #pragma once
 
 #include <doctest.h>
@@ -57,11 +53,9 @@ inline D3 dsub(D3 a, D3 b) { return D3{a.x - b.x, a.y - b.y, a.z - b.z}; }
 struct RefBrush {
     std::vector<D3> normals;
     std::vector<double> dists;
-    std::vector<bool> bevel;
     std::vector<D3> verts;
+    grim::Bounds bounds;
     u32 contents = 0;
-    i32 model = 0;
-    i32 index = 0;
 };
 
 inline bool solve3(const D3& n1, double d1, const D3& n2, double d2, const D3& n3, double d3_, D3* out) {
@@ -79,46 +73,38 @@ inline bool solve3(const D3& n1, double d1, const D3& n2, double d2, const D3& n
 // Extracts every brush of `data` with its vertices (O(n^3) per brush).
 inline std::vector<RefBrush> reference_brushes(const CollisionData& data) {
     std::vector<RefBrush> out;
-    for (usize mi = 0; mi < data.models.size(); ++mi) {
-        const gbsp::Model& m = data.models[mi];
-        for (u32 bi = m.first_brush; bi < m.first_brush + m.num_brushes; ++bi) {
-            const gbsp::Brush& b = data.brushes[bi];
-            RefBrush rb;
-            rb.contents = b.contents;
-            rb.model = static_cast<i32>(mi);
-            rb.index = static_cast<i32>(bi);
-            for (u32 s = 0; s < b.num_sides; ++s) {
-                const gbsp::BrushSide& side = data.sides[b.first_side + s];
-                const gbsp::Plane& p = data.planes[side.plane];
-                rb.normals.push_back(D3{p.normal[0], p.normal[1], p.normal[2]});
-                rb.dists.push_back(p.dist);
-                rb.bevel.push_back((side.flags & gbsp::kSideBevel) != 0);
-            }
-            const usize n = rb.normals.size();
-            for (usize i = 0; i < n; ++i) {
-                for (usize j = i + 1; j < n; ++j) {
-                    for (usize k = j + 1; k < n; ++k) {
-                        D3 v;
-                        if (!solve3(rb.normals[i], rb.dists[i], rb.normals[j], rb.dists[j], rb.normals[k], rb.dists[k],
-                                    &v)) {
-                            continue;
-                        }
-                        bool inside = true;
-                        for (usize q = 0; q < n && inside; ++q) inside = ddot(rb.normals[q], v) - rb.dists[q] <= 1e-3;
-                        if (inside) rb.verts.push_back(v);
+    for (const gbsp::Brush& b : data.brushes) {
+        RefBrush rb;
+        rb.contents = b.contents;
+        for (u32 s = 0; s < b.num_sides; ++s) {
+            const gbsp::Plane& p = data.planes[data.sides[b.first_side + s].plane];
+            rb.normals.push_back(D3{p.normal[0], p.normal[1], p.normal[2]});
+            rb.dists.push_back(p.dist);
+        }
+        const usize n = rb.normals.size();
+        for (usize i = 0; i < n; ++i) {
+            for (usize j = i + 1; j < n; ++j) {
+                for (usize k = j + 1; k < n; ++k) {
+                    D3 v;
+                    if (!solve3(rb.normals[i], rb.dists[i], rb.normals[j], rb.dists[j], rb.normals[k], rb.dists[k],
+                                &v)) {
+                        continue;
                     }
+                    bool inside = true;
+                    for (usize q = 0; q < n && inside; ++q) inside = ddot(rb.normals[q], v) - rb.dists[q] <= 1e-3;
+                    if (!inside) continue;
+                    rb.verts.push_back(v);
+                    rb.bounds.add_point(Vec3(static_cast<f32>(v.x), static_cast<f32>(v.y), static_cast<f32>(v.z)));
                 }
             }
-            out.push_back(rb);
         }
+        out.push_back(rb);
     }
     return out;
 }
 
-// Exact penetration depth of the box [pos + mins, pos + maxs] into a convex
-// brush (separating-axis test over box axes, brush normals and box axis x
-// vertex-pair directions, a superset of the edge axes). <= 0 when separated
-// or touching.
+// Exact penetration depth of the box [pos + mins, pos + maxs] into a convex brush (separating-axis test over box axes,
+// brush normals and box axis x vertex-pair directions, a superset of the edge axes). <= 0 when separated or touching.
 inline double penetration(const RefBrush& b, Vec3 pos, Vec3 mins, Vec3 maxs) {
     if (b.verts.empty()) return -1.0;
     const D3 lo = d3(pos + mins);
@@ -156,38 +142,19 @@ inline double penetration(const RefBrush& b, Vec3 pos, Vec3 mins, Vec3 maxs) {
 }
 
 // Deepest penetration of the box into any brush matching `mask`.
-inline double max_penetration(const std::vector<RefBrush>& brushes, Vec3 pos, Vec3 mins, Vec3 maxs, u32 mask,
-                              const RefBrush** worst = nullptr) {
-    double best = -1e30;
-    const Vec3 lo = pos + mins;
-    const Vec3 hi = pos + maxs;
+inline double max_penetration(const std::vector<RefBrush>& brushes, Vec3 pos, Vec3 mins, Vec3 maxs, u32 mask) {
+    double deepest = -1e30;
+    const grim::Bounds box(pos + mins, pos + maxs);
     for (const RefBrush& b : brushes) {
-        if (!(b.contents & mask) || b.verts.empty()) continue;
-        // Separated along an axis by more than the tolerance of interest:
-        // the exact test cannot report a meaningful penetration.
-        bool far_apart = false;
-        for (int k = 0; k < 3 && !far_apart; ++k) {
-            double vmin = 1e300, vmax = -1e300;
-            for (const D3& v : b.verts) {
-                const double c = k == 0 ? v.x : (k == 1 ? v.y : v.z);
-                vmin = std::min(vmin, c);
-                vmax = std::max(vmax, c);
-            }
-            far_apart = vmin > hi[static_cast<usize>(k)] + 1.0 || vmax < lo[static_cast<usize>(k)] - 1.0;
-        }
-        if (far_apart) continue;
-        const double p = penetration(b, pos, mins, maxs);
-        if (p > best) {
-            best = p;
-            if (worst) *worst = &b;
+        if ((b.contents & mask) && b.bounds.expanded(1.0f).intersects(box)) {
+            deepest = std::max(deepest, penetration(b, pos, mins, maxs));
         }
     }
-    return best;
+    return deepest;
 }
 
-// Straightforward brute-force swept-box trace over the raw data planes,
-// implementing the documented semantics. Exact only for brushes whose data
-// planes already form the full Minkowski set (axis-aligned boxes).
+// Straightforward brute-force swept-box trace over the raw data planes, implementing the documented semantics. Exact
+// only for brushes whose data planes already form the full Minkowski set (axis-aligned boxes).
 struct RefTrace {
     f32 fraction = 1.0f;
     bool start_solid = false;
@@ -237,6 +204,12 @@ inline RefTrace reference_trace(const CollisionData& data, Vec3 start, Vec3 end,
     return r;
 }
 
+// Builds the collision world of `b`.
+inline void build(CollisionWorld& w, CollisionBuilder& b) {
+    const grim::Status st = w.build(b.data());
+    REQUIRE_MESSAGE(st.ok(), (st.ok() ? "" : st.error().message));
+}
+
 // Regular octahedron |x - c.x| + |y - c.y| + |z - c.z| <= radius (non-axial
 // edges: needs edge bevels for exact box sweeps).
 inline i32 add_octahedron(CollisionBuilder& b, Vec3 c, f32 radius, u32 contents = gbsp::kContentsSolid) {
@@ -257,12 +230,13 @@ inline i32 add_octahedron(CollisionBuilder& b, Vec3 c, f32 radius, u32 contents 
 inline i32 add_random_convex(CollisionBuilder& b, Rng& rng, Vec3 c, f32 size, u32 contents = gbsp::kContentsSolid) {
     std::vector<Plane> planes;
     const Vec3 h{rng.range_f32(0.3f, 1.0f) * size, rng.range_f32(0.3f, 1.0f) * size, rng.range_f32(0.3f, 1.0f) * size};
-    planes.push_back(Plane(Vec3(1, 0, 0), c.x + h.x));
-    planes.push_back(Plane(Vec3(-1, 0, 0), -c.x + h.x));
-    planes.push_back(Plane(Vec3(0, 1, 0), c.y + h.y));
-    planes.push_back(Plane(Vec3(0, -1, 0), -c.y + h.y));
-    planes.push_back(Plane(Vec3(0, 0, 1), c.z + h.z));
-    planes.push_back(Plane(Vec3(0, 0, -1), -c.z + h.z));
+    for (usize axis = 0; axis < 3; ++axis) {
+        Vec3 plus, minus;  // not -plus: its zeros would be negative and change the determinism hash
+        plus[axis] = 1.0f;
+        minus[axis] = -1.0f;
+        planes.push_back(Plane(plus, c[axis] + h[axis]));
+        planes.push_back(Plane(minus, -c[axis] + h[axis]));
+    }
     const int cuts = rng.range_i32(1, 4);
     for (int i = 0; i < cuts; ++i) {
         Vec3 n = normalize(Vec3{rng.range_f32(-1, 1), rng.range_f32(-1, 1), rng.range_f32(-1, 1)});
@@ -274,13 +248,7 @@ inline i32 add_random_convex(CollisionBuilder& b, Rng& rng, Vec3 c, f32 size, u3
     return b.add_convex(Span<const Plane>(planes.data(), planes.size()), contents);
 }
 
-// Mixed random world: boxes, yawed boxes, ramps, octahedra and cut boxes
-// inside [-extent, extent]^2 x [0, height].
-//
-// Note: every helper draws random numbers in a sequenced order (braced
-// initialisers, one draw per statement), never as several arguments of one
-// call, whose evaluation order differs between GCC and Clang: the generated
-// worlds are identical on every compiler.
+// Mixed random world: boxes, yawed boxes, ramps, octahedra and cut boxes inside [-extent, extent]^2 x [0, height].
 inline void build_random_world(CollisionBuilder& b, Rng& rng, int count, f32 extent, bool axial_only = false) {
     for (int i = 0; i < count; ++i) {
         const Vec3 c{rng.range_f32(-extent, extent), rng.range_f32(-extent, extent),
@@ -315,66 +283,6 @@ inline void build_random_world(CollisionBuilder& b, Rng& rng, int count, f32 ext
 
 inline Vec3 random_point(Rng& rng, f32 extent, f32 zmin, f32 zmax) {
     return Vec3{rng.range_f32(-extent, extent), rng.range_f32(-extent, extent), rng.range_f32(zmin, zmax)};
-}
-
-// Quake-style velocity clipping (PROJECT_PLAN 7.5).
-inline Vec3 clip_velocity(Vec3 vel, Vec3 normal, f32 overbounce = 1.0f) {
-    const f32 backoff = dot(vel, normal) * overbounce;
-    Vec3 out = vel - normal * backoff;
-    if (std::fabs(out.x) < 0.0001f) out.x = 0.0f;
-    if (std::fabs(out.y) < 0.0001f) out.y = 0.0f;
-    if (std::fabs(out.z) < 0.0001f) out.z = 0.0f;
-    return out;
-}
-
-// Minimal fly-move (4 bumps, clip against each hit plane; two-plane creases
-// slide along their cross product). Returns the final position.
-inline Vec3 slide_move(const CollisionWorld& w, Vec3 pos, Vec3& vel, f32 dt, Vec3 mins, Vec3 maxs, u32 mask,
-                       bool* stuck = nullptr) {
-    Vec3 planes[5];
-    int num_planes = 0;
-    f32 time_left = dt;
-    for (int bump = 0; bump < 4; ++bump) {
-        const Vec3 target = pos + vel * time_left;
-        const TraceResult tr = w.trace(pos, target, mins, maxs, mask);
-        if (tr.all_solid) {
-            if (stuck) *stuck = true;
-            vel = Vec3();
-            return pos;
-        }
-        if (tr.fraction > 0.0f) {
-            pos = tr.end_pos;
-            num_planes = 0;
-        }
-        if (tr.fraction == 1.0f) break;
-        time_left -= time_left * tr.fraction;
-        if (num_planes >= 5) {
-            vel = Vec3();
-            break;
-        }
-        planes[num_planes++] = tr.normal;
-        // Find a velocity that does not go into any plane.
-        Vec3 nv = vel;
-        bool ok = false;
-        for (int i = 0; i < num_planes && !ok; ++i) {
-            nv = clip_velocity(vel, planes[i], 1.001f);
-            ok = true;
-            for (int j = 0; j < num_planes; ++j) {
-                if (j != i && dot(nv, planes[j]) < 0.0f) ok = false;
-            }
-        }
-        if (!ok) {
-            if (num_planes != 2) {
-                vel = Vec3();
-                break;
-            }
-            const Vec3 crease = normalize(cross(planes[0], planes[1]));
-            nv = crease * dot(crease, vel);
-        }
-        vel = nv;
-        if (length_sq(vel) < 1e-6f) break;
-    }
-    return pos;
 }
 
 }  // namespace coltest

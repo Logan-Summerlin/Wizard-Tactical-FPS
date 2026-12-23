@@ -1,34 +1,5 @@
-// Sprites (PROJECT_PLAN 6.7): flipbook definitions from sprites/sprites.gdf
-// and per-frame camera-facing / axial quads, batched by texture and blend
-// mode into one streaming vertex buffer per frame (engine/render/sprite_batch.h).
-//
-//   sprite_defs_load();                                   // render_scene_init does this
-//   SpriteId fb = sprite_find("fireball");
-//   SpriteDrawDesc d; d.sprite = fb; d.origin = p; d.scale = 0.5f; d.time = age;
-//   sprite_add(d);                                        // every frame it is visible
-//
-// Sizes: at scale 1 a sprite frame is frame_size texels = frame_size world
-// units (Half-Life convention: one texel per unit).
-//
-// Flipbooks: frames are row-major from the top-left of the sheet
-// (columns x rows grid). sprite_frame_at() selects the frame of a playback
-// time: floor(time * fps), wrapped when the sprite loops, else clamped to the
-// last frame. fps 0 = a static sprite (or a random variant per particle).
-//
-// Render modes (sprites.gdf `render`):
-//   additive   out = dst + rgb * tint * alpha     (premultiplied-friendly sheets)
-//   alpha      out = lerp(dst, rgb * tint, a)     (straight alpha, coarse back-to-front)
-//   alphatest  a < 0.5 discarded, depth written, no blending
-//   glow       additive, drawn after every other effect WITHOUT depth test
-//              (use glow_add() for occlusion-faded glows; sprite_add() with a
-//              glow sprite draws it unoccluded)
-// Orientation: facing = screen-aligned (rotation in the view plane); axial =
-// the quad's +u axis follows SpriteDrawDesc::axis and the quad turns about it
-// toward the camera (beams, bolts, flames on a pole).
-//
-// Main-thread only. sprite_add() must be called between render_begin_frame()
-// and render_end_frame() (normally from fx_update or game code before the
-// frame ends).
+// Sprites: flipbook definitions from sprites/sprites.gdf and per-frame camera-facing / axial quads, batched by texture
+// and blend mode into one streaming vertex buffer per frame (engine/render/sprite_batch.h).
 #pragma once
 
 #include <string_view>
@@ -64,11 +35,8 @@ struct SpriteDef {
     TextureHandle texture_handle;  // loaded by sprite_defs_load when the renderer is up
 };
 
-// Parses sprites.gdf text into the global table (replacing it). Unknown keys
-// are warnings; missing or invalid frames/grid sizes are errors that skip the
-// sprite. `load_textures` loads each sheet with texture_load (requires
-// render_init); tests pass false. Returns an error only for a GDF syntax
-// error; `warnings` (optional) receives the number of skipped/odd entries.
+// Parses sprites.gdf text into the global table (replacing it). Unknown keys are warnings; missing or invalid
+// frames/grid sizes are errors that skip the sprite.
 Status sprite_defs_parse(std::string_view text, const char* source_name, bool load_textures, u32* warnings = nullptr);
 // Reads and parses `path` through the VFS (textures loaded).
 Status sprite_defs_load(std::string_view path = "sprites/sprites.gdf");
@@ -97,9 +65,8 @@ u32 sprite_frame_at(const SpriteDef& def, f32 time_seconds);
 // Playback length of a non-looping flipbook (frames / fps), 0 for static or
 // looping sprites.
 f32 sprite_duration(const SpriteDef& def);
-// UV rectangle of `frame` (clamped to the frame count): top-left uv0,
-// bottom-right uv1, half a texel inset so bilinear filtering never bleeds
-// into the neighbouring frame.
+// UV rectangle of `frame` (clamped to the frame count): top-left uv0, bottom-right uv1, half a texel inset so bilinear
+// filtering never bleeds into the neighbouring frame.
 void sprite_frame_uv(const SpriteDef& def, u32 frame, Vec2* uv0, Vec2* uv1);
 
 enum SpriteDrawFlags : u32 {

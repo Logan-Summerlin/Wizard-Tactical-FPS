@@ -1,5 +1,5 @@
-// Bot archetypes and signature spells: the role's pick, the Barrier rules and
-// cast, the Hex Mark rule (see bot_signature.h, docs/design/bots.md 9).
+// Bot archetypes and signature spells: the role's pick, the Barrier rules and cast, the Hex Mark rule (see
+// bot_signature.h).
 #include "game/server/bot_signature.h"
 
 #include "game/server/bot_sunder.h"
@@ -169,8 +169,8 @@ bool covenant_barrier(const BotContext& ctx, const PlayerComponent& p, const Sig
 u16 bot_archetype_pick(const BotContext& ctx, const PlayerComponent& p, u32 slot) {
     const GameWorld& w = ctx.world;
     if (!sv_archetype_pick_open(w) || (p.team != kTeamCovenant && p.team != kTeamWardens)) return 0;
-    // The roles (bots.md 9): the Warden rotator and the Covenant bots leading the execute (onto the
-    // site centre, decide_covenant) throw the bolt; the site's holders and the others raise Barriers.
+    // The roles: the Warden rotator and the Covenant bots leading the execute (onto the site centre, decide_covenant)
+    // throw the bolt; the site's holders and the others raise Barriers.
     const bool bolt = p.team == kTeamWardens ? ctx.plan.hold_site[slot] == 'M' : slot % 2 == 0;
     const SignatureDelivery want = bolt ? SignatureDelivery::Projectile : SignatureDelivery::Barrier;
     const SignatureDelivery other = bolt ? SignatureDelivery::Barrier : SignatureDelivery::Projectile;
@@ -200,7 +200,7 @@ bool bot_hex_mark_wanted(const BotContext& ctx, const PlayerComponent& p, u32 ta
     return !status_active(q->status_end_tick, sig->status, ctx.world.tick());
 }
 
-// ---- The Barrier cast ------------------------------------------------------------------------------
+// ---- The Barrier cast ----
 
 void BotBarrierCaster::start(Vec3 at, u32 tick) {
     at_ = at;

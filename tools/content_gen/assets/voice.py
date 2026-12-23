@@ -1,52 +1,12 @@
-"""Placeholder voice lines: a formant "babble" synthesiser driven by the
-voice script content/defs/voices.gdf (PREALPHA_PLAN §5, "Voices").
-
-The script is the single source of truth for the text: this module reads
-it, and sounds.py turns every line into a SoundSpec
-(content/sounds/voice/<character>/<id>.wav, 22050 Hz). The placeholder
-says nothing; it has the length, rhythm, pitch contour and energy the
-caption would have, in one recognisable timbre per character, until a
-recording replaces the file under the same name.
-
-How a line is made
-------------------
-1. Text -> plan. The caption is split into words and punctuation, the words
-   into syllables (onset consonants + vowel letters + the word's final
-   consonants). Each syllable gets a length (the character's syllable rate;
-   stressed x1.2, unstressed x0.85, phrase-final x1.4), consonant segments
-   (stops: closure + burst; fricatives: shaped noise; nasals and glides:
-   voiced with their own formants) and a vowel chosen from its letters
-   (single vowels and diphthongs). Commas, full stops and ellipses insert
-   pauses. Pitch keyframes: a stress accent per stressed syllable, a
-   declination over each phrase, a rise at "?", a fall at "." and "!",
-   a continuation rise at ",".
-2. Plan -> sound. A band-limited sawtooth (the glottal source) follows the
-   pitch track with vibrato, jitter and shimmer; "rough" voices get period
-   doubling (a subharmonic), "fry" voices drop and creak at phrase ends.
-   Aspiration noise, gated by the glottal phase, adds breathiness. The
-   source runs through four moving formant resonances (a cascade, as in
-   a Klatt synthesiser) applied frame by frame as minimum-phase filters
-   (dsp.ola_filter), plus a spectral tilt for brightness. Fricative and
-   burst noise has its own band-shaped filter.
-3. The emotion of the line id (EMOTION) shifts pitch, pitch range, speed,
-   vocal effort (brighter, higher first formant), breath and the loudness
-   target; "!" in the caption adds effort.
-
-`hurt` and `death` have no text: a short pressed grunt and a longer falling
-cry with the same timbre.
-"""
-
-from __future__ import annotations
+"""Voice lines: a formant "babble" synthesiser driven by content/defs/voices.gdf, the single source of the text.
+sounds.py turns every line into a SoundSpec (content/sounds/voice/<character>/<id>.wav)."""
 
 import re
 from dataclasses import dataclass
-from functools import partial
 
 import numpy as np
 
-from . import common as C
-from . import dsp as D
-from . import gdf
+from . import common as C, dsp as D, gdf
 
 VOICE_SR = 22050
 SCRIPT = "defs/voices.gdf"
@@ -60,17 +20,13 @@ MIN_SECONDS = 0.3
 MAX_SECONDS = 2.0
 CAPTION_WORDS = (2, 9)
 
-# Babble runs faster than the speech it stands for (the size budget: the
-# 160 lines stay near 6 MB); the timbres' rates are relative to each other.
+# Babble runs faster than the speech it stands for (the size budget: the 160 lines stay near 6 MB); the timbres' rates
+# are relative to each other.
 TEMPO = 1.7
 
 _WIN = 256      # analysis frame (11.6 ms at 22050 Hz)
 _NFFT = 1024    # room for 768 samples (35 ms) of formant ringing per frame
 
-
-# ===========================================================================
-# timbres and emotions
-# ===========================================================================
 
 @dataclass(frozen=True)
 class Timbre:
@@ -90,7 +46,8 @@ TIMBRES = {
     # Covenant
     "cinder_witch":   Timbre(225, 1.03, 0.16, 5.6, 1.30, 0.00, 5.0, 0.04, 0.0, 1.05),  # cocky, quick, wide contours
     "grave_warlock":  Timbre(176, 0.96, 0.34, 4.2, 0.55, 0.00, 5.0, 0.06, 0.7, 0.78),  # drowsy, flat, creaky ends
-    "blood_hexer":    Timbre(212, 1.00, 0.10, 4.8, 1.25, 0.22, 5.6, 0.00, 0.0, 1.10),  # haughty, crisp, a little vibrato
+    # haughty, crisp, a little vibrato
+    "blood_hexer":    Timbre(212, 1.00, 0.10, 4.8, 1.25, 0.22, 5.6, 0.00, 0.0, 1.10),
     "storm_oni":      Timbre(148, 0.91, 0.22, 5.2, 1.20, 0.00, 5.0, 0.38, 0.1, 0.92),  # low, rough, bouncy
     "thorn_shaman":   Timbre(190, 0.95, 0.30, 4.6, 1.55, 0.45, 4.2, 0.05, 0.0, 0.85),  # sing-song, wide slow vibrato
     # Wardens
@@ -143,10 +100,6 @@ def priority(line_id: str) -> int:
     return 7 if line_id in CALLOUTS or line_id in NONVERBAL else 6
 
 
-# ===========================================================================
-# the script
-# ===========================================================================
-
 @dataclass(frozen=True)
 class Line:
     character: str
@@ -174,9 +127,8 @@ def _first(block, key, default=""):
 
 
 def load_script(path=None) -> list[Voice]:
-    """Parse voices.gdf (default: the repository's content/defs/voices.gdf,
-    a source file, also when generating into another content root). Raises
-    ScriptError on a syntax error; the validator checks the content."""
+    """Parse voices.gdf (default: the repository's content/defs/voices.gdf, a source file, also when generating
+    into another content root). Raises ScriptError on a syntax error; the validator checks the content."""
     path = path or (C.CONTENT_DIR / SCRIPT)
     try:
         blocks = gdf.parse(path.read_text(encoding="utf-8"))
@@ -192,10 +144,6 @@ def load_script(path=None) -> list[Voice]:
                             str(_first(b, "direction")), tuple(lines)))
     return voices
 
-
-# ===========================================================================
-# phonetics (deliberately rough: babble, not speech)
-# ===========================================================================
 
 # Adult female formants (Hz), Peterson & Barney style; F4 estimated.
 _VOWELS = {
@@ -241,7 +189,7 @@ def _consonants(cluster: str) -> list:
             out.append(_CONSONANTS[two])
             i += 2
             continue
-        if two == "gh":          # silent ("light", "fought")
+        if two == "gh":  # silent ("light", "fought")
             i += 2
             continue
         c = _CONSONANTS.get(cluster[i])
@@ -274,7 +222,7 @@ def syllabify(word: str) -> list[Syllable]:
     """Rough English syllables of one word (letters and apostrophes)."""
     w = word.lower().replace("'", "")
     parts = re.findall(r"[^aeiouy]*[aeiouy]+", w)
-    if not parts:                                   # "mm", "hm": a hummed syllable
+    if not parts:  # "mm", "hm": a hummed syllable
         onset = _consonants("h") if w.startswith("h") else []
         return [Syllable(onset, ("M",), [], True)]
     rest = w[len("".join(parts)):]
@@ -307,10 +255,6 @@ def _tokens(text: str) -> list[tuple[str, str]]:
             words[-1][1] += tok
     return [(w, p) for w, p in words]
 
-
-# ===========================================================================
-# plan: timed segments and keyframes
-# ===========================================================================
 
 @dataclass
 class Plan:
@@ -427,8 +371,7 @@ def _scale_plan(plan: Plan, k: float) -> Plan:
     def st(seq, n_times):
         return [tuple(v * k if i < n_times else v for i, v in enumerate(e)) for e in seq]
     return Plan(plan.duration * k, st(plan.voiced, 2), st(plan.fric, 2), st(plan.asp, 2),
-                [(t * k, f) for t, f in plan.formants], [(t * k, s) for t, s in plan.pitch],
-                st(plan.phrases, 2))
+                [(t * k, f) for t, f in plan.formants], [(t * k, s) for t, s in plan.pitch], st(plan.phrases, 2))
 
 
 def plan_hurt(tim: Timbre, rng) -> Plan:
@@ -458,10 +401,6 @@ def plan_death(tim: Timbre, rng) -> Plan:
     return p
 
 
-# ===========================================================================
-# rendering
-# ===========================================================================
-
 def _step_track(n, sr, segments, value_index=2):
     out = np.zeros(n)
     for seg in segments:
@@ -476,8 +415,7 @@ def _lowfreq(rng, n, sr, hi):
 
 
 def _formant_mags(F, B, f, tilt_hz):
-    """Cascade of four two-pole resonances (unit gain at 0 Hz) times a
-    first-order spectral tilt. F, B: (frames, 4); f: (bins,)."""
+    """Cascade of four two-pole resonances (unit gain at 0 Hz) times a first-order spectral tilt."""
     f2 = f[None, None, :] ** 2
     Fk = F[:, :, None]
     r = Fk ** 2 / np.sqrt((Fk ** 2 - f2) ** 2 + (B[:, :, None] * f[None, None, :]) ** 2)
@@ -488,7 +426,6 @@ def _formant_mags(F, B, f, tilt_hz):
 def render_plan(plan: Plan, tim: Timbre, emo: Emotion, rng, sr=VOICE_SR) -> np.ndarray:
     n = int(round(plan.duration * sr))
     t = D.tvec(n, sr)
-
     # pitch: keyframes, declination per phrase, fry at phrase ends, vibrato, jitter
     pk = sorted(plan.pitch)
     st = np.interp(t, [p[0] for p in pk], [p[1] for p in pk])
@@ -505,7 +442,6 @@ def render_plan(plan: Plan, tim: Timbre, emo: Emotion, rng, sr=VOICE_SR) -> np.n
     rough = np.clip(tim.rough + fry * 0.6, 0, 1)
     jitter = _lowfreq(rng, n, sr, 25.0) * (0.12 + 0.9 * rough)
     f0 = tim.f0 * 2.0 ** ((st + emo.semitones + vib + jitter) / 12.0)
-
     # source: sawtooth with period doubling (rough) and glottal-gated breath
     cycles = np.cumsum(f0) / sr
     src = D.saw(f0, sr, n) * (1.0 - rough * 0.55 * (0.5 + 0.5 * np.cos(np.pi * cycles)))
@@ -516,7 +452,6 @@ def render_plan(plan: Plan, tim: Timbre, emo: Emotion, rng, sr=VOICE_SR) -> np.n
     ah = D.smooth(_step_track(n, sr, plan.asp), sr, 0.01)
     noise = rng.standard_normal(n)
     excite = src * av + noise * (ah * 0.6 + breath * 0.35 * av * gate)
-
     # formants: keyframes per analysis frame, moved and widened per character and effort
     count, centres = D.ola_frame_centres(n, _WIN)
     tc = centres / sr
@@ -525,14 +460,13 @@ def render_plan(plan: Plan, tim: Timbre, emo: Emotion, rng, sr=VOICE_SR) -> np.n
     fv = np.array([e[1] for e in fk], np.float64)
     F = np.stack([np.interp(tc, ft, fv[:, j]) for j in range(4)], axis=1)
     for j in range(4):
-        F[:, j] = D.smooth(F[:, j], 1.0, 4)          # ~23 ms coarticulation (frames)
+        F[:, j] = D.smooth(F[:, j], 1.0, 4)  # ~23 ms coarticulation (frames)
     F *= tim.formant
     F[:, 0] *= 1.0 + 0.10 * emo.effort
     B = np.broadcast_to(_BANDWIDTHS * (1.0 + 0.8 * breath), F.shape)
     f = np.fft.rfftfreq(_NFFT, 1.0 / sr)
     tilt_hz = np.full(count, 2600.0 * tim.bright * (0.75 + 0.6 * emo.effort))
     y = D.ola_filter(excite, _formant_mags(F, B, f, tilt_hz), _WIN, _NFFT)
-
     # fricatives and bursts: band-shaped noise
     if plan.fric:
         af = np.zeros(n)
@@ -572,12 +506,7 @@ def plan_line(line_id: str, text: str, tim: Timbre, rng) -> Plan:
     return plan
 
 
-def line_sound(character: str, line_id: str, text: str, rng, sr, variant):
-    """SoundSpec function: the placeholder for one voice line."""
-    tim = TIMBRES[character]
-    emo = EMOTION[line_id]
-    return render_plan(plan_line(line_id, text, tim, rng), tim, emo, rng, sr)
-
-
-def sound_func(line: Line):
-    return partial(line_sound, line.character, line.id, line.text)
+def line_sound(line: Line, synth):
+    """The placeholder for one voice line (a sounds.py sound function)."""
+    tim = TIMBRES[line.character]
+    return render_plan(plan_line(line.id, line.text, tim, synth.rng), tim, EMOTION[line.id], synth.rng, synth.sr)

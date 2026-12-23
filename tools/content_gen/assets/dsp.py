@@ -1,17 +1,6 @@
-"""Small numpy DSP toolkit for synthesising placeholder sound effects.
-
-Filters come in two flavours:
-* causal IIR (biquad, state-variable filter with per-sample cutoff) for
-  transients, so attacks stay crisp (no pre-ringing);
-* FFT magnitude shaping, which is circular and therefore perfect for
-  seamless loops (a loop rendered with only circular operations and
-  integer-cycle modulations has no seam at all).
-"""
-
-from __future__ import annotations
+"""Small numpy DSP toolkit for synthesising sound effects."""
 
 import math
-import struct
 import wave
 from pathlib import Path
 
@@ -20,10 +9,6 @@ import numpy as np
 PEAK_DBFS = -1.0
 PEAK_LINEAR = 10.0 ** (PEAK_DBFS / 20.0)
 
-
-# ---------------------------------------------------------------------------
-# sources
-# ---------------------------------------------------------------------------
 
 def tvec(n, sr):
     return np.arange(n, dtype=np.float64) / sr
@@ -52,14 +37,6 @@ def brown(rng, n, sr, lo=20.0, hi=None):
     return shaped_noise(rng, n, sr, lambda f: np.where((f >= lo) & (f <= hi), 1.0 / np.maximum(f, lo), 0.0))
 
 
-def sine(freq, sr, n=None, phase=0.0):
-    """freq: scalar or per-sample array (Hz)."""
-    if np.isscalar(freq):
-        return np.sin(2 * np.pi * freq * tvec(n, sr) + phase)
-    ph = 2 * np.pi * np.cumsum(freq) / sr
-    return np.sin(ph + phase)
-
-
 def saw(freq, sr, n=None):
     """Band-limited-ish sawtooth (polyBLEP)."""
     f = np.full(n, float(freq)) if np.isscalar(freq) else np.asarray(freq, np.float64)
@@ -77,8 +54,7 @@ def saw(freq, sr, n=None):
 
 
 def damped_sine(freq, tau, sr, n, t0=0.0, chirp=0.0, phase=0.0):
-    """Exponentially decaying sine starting at t0 seconds. chirp: relative
-    frequency change per second (e.g. 0.5 = +50%/s)."""
+    """Exponentially decaying sine starting at t0 seconds. chirp: relative frequency change per second."""
     out = np.zeros(n)
     i0 = int(round(t0 * sr))
     if i0 >= n:
@@ -120,13 +96,8 @@ def place(out, snippet, i0, circular=False):
     return out
 
 
-# ---------------------------------------------------------------------------
-# envelopes
-# ---------------------------------------------------------------------------
-
 def env_points(points, sr, n, curve=1.0):
-    """Piecewise envelope through (time_s, level) points; curve > 1 makes
-    segments ease in (exponential-ish feel)."""
+    """Piecewise envelope through (time_s, level) points; curve > 1 makes segments ease in (exponential-ish feel)."""
     t = tvec(n, sr)
     ts = np.array([p[0] for p in points])
     ls = np.array([p[1] for p in points], np.float64)
@@ -142,10 +113,6 @@ def exp_env(sr, n, attack, tau, t0=0.0):
     return np.where(t < 0, 0.0, a * np.exp(-np.clip(t - attack, 0, None) / tau))
 
 
-# ---------------------------------------------------------------------------
-# filters
-# ---------------------------------------------------------------------------
-
 def biquad_coeffs(kind, fc, sr, q=0.7071, gain_db=0.0):
     """RBJ cookbook coefficients (b0, b1, b2, a1, a2), normalised."""
     w0 = 2 * math.pi * min(fc, sr * 0.49) / sr
@@ -158,7 +125,7 @@ def biquad_coeffs(kind, fc, sr, q=0.7071, gain_db=0.0):
     elif kind == "highpass":
         b = [(1 + cw) / 2, -(1 + cw), (1 + cw) / 2]
         a = [1 + alpha, -2 * cw, 1 - alpha]
-    elif kind == "bandpass":           # constant 0 dB peak gain
+    elif kind == "bandpass":  # constant 0 dB peak gain
         b = [alpha, 0.0, -alpha]
         a = [1 + alpha, -2 * cw, 1 - alpha]
     elif kind == "peak":
@@ -187,8 +154,7 @@ def biquad(x, kind, fc, sr, q=0.7071, gain_db=0.0):
 
 
 def svf(x, fc, sr, q=0.7071, mode="low"):
-    """TPT state-variable filter with a per-sample (or scalar) cutoff.
-    mode: low | band | high."""
+    """TPT state-variable filter with a per-sample (or scalar) cutoff. mode: low | band | high."""
     xs = np.asarray(x, np.float64).tolist()
     n = len(xs)
     fcs = np.full(n, float(fc)) if np.isscalar(fc) else np.asarray(fc, np.float64)
@@ -247,8 +213,7 @@ def padded_fft_band(x, sr, lo=None, hi=None, order=2, pad_s=0.25):
 
 
 def minimum_phase(mag, nfft):
-    """Minimum-phase (causal) spectra with the magnitudes mag (..., nfft//2+1),
-    by cepstral folding along the last axis."""
+    """Minimum-phase (causal) spectra with the magnitudes mag."""
     c = np.fft.irfft(np.log(np.maximum(mag, 1e-6)), nfft, axis=-1)
     fold = np.zeros(nfft)
     fold[0] = 1.0
@@ -258,20 +223,14 @@ def minimum_phase(mag, nfft):
 
 
 def ola_frame_centres(n, win):
-    """Frame count and frame-centre sample positions of ola_filter for a
-    signal of n samples (Hann frames of win samples, hop win // 2)."""
+    """Frame count and frame-centre sample positions of ola_filter for a signal of n samples."""
     hop = win // 2
     count = int(math.ceil((n + hop) / hop))
     return count, np.arange(count) * hop + win / 2 - hop
 
 
 def ola_filter(x, mags, win, nfft):
-    """Time-varying filtering by block convolution: x is cut into Hann frames
-    of win samples at hop win // 2 (the windows sum to one), frame k is
-    filtered by the minimum-phase filter with magnitudes mags[k] (nfft//2+1
-    bins; ola_frame_centres says where frame k sits) and the frames are
-    overlap-added. The filter's impulse response may be up to nfft - win
-    samples long. Vectorised: no per-sample Python loop."""
+    """Time-varying filtering by block convolution: x is cut into Hann frames of win samples at hop win // 2."""
     hop = win // 2
     n = len(x)
     count = mags.shape[0]
@@ -290,8 +249,7 @@ def ola_filter(x, mags, win, nfft):
 
 
 def smooth(x, sr, seconds):
-    """Zero-phase moving average with a Hann kernel of the given length
-    (control-signal smoothing; the edges are held, not zero-padded)."""
+    """Zero-phase moving average with a Hann kernel of the given length."""
     m = max(1, int(round(seconds * sr)))
     if m < 3:
         return np.asarray(x, np.float64)
@@ -303,13 +261,12 @@ def smooth(x, sr, seconds):
 
 
 def resample_linear(x, factor):
-    """Pitch/speed change by linear interpolation: factor > 1 = higher and
-    shorter."""
+    """Pitch/speed change by linear interpolation: factor > 1 = higher and shorter."""
     n = int(len(x) / factor)
     return np.interp(np.arange(n) * factor, np.arange(len(x)), x)
 
 
-def sample_hold(rng, n, sr, rate_lo, rate_hi, circular_n=None):
+def sample_hold(rng, n, sr, rate_lo, rate_hi):
     """Random sample-and-hold gate (electric crackle)."""
     out = np.zeros(n)
     i = 0
@@ -338,10 +295,6 @@ def remove_dc(x):
     return x - x.mean()
 
 
-# ---------------------------------------------------------------------------
-# loudness and normalisation
-# ---------------------------------------------------------------------------
-
 def k_weight(x, sr):
     """Approximate ITU-R BS.1770 K-weighting (high shelf + RLB high-pass)."""
     def mag(f):
@@ -354,9 +307,7 @@ def k_weight(x, sr):
 
 
 def loudness(x, sr, loop=False):
-    """Maximum momentary loudness (400 ms windows, 100 ms hop) in LUFS-like
-    units. Short sounds are zero-padded to one window; loops are measured
-    circularly."""
+    """Maximum momentary loudness (400 ms windows, 100 ms hop) in LUFS-like units."""
     y = k_weight(np.tile(x, 2) if loop else x, sr)
     win = int(0.4 * sr)
     hop = int(0.1 * sr)
@@ -376,10 +327,8 @@ def peak_normalise(x, peak=PEAK_LINEAR):
 
 
 def master(x, sr, target_lufs, loop=False, max_drive=4.0):
-    """Peak-normalise to -1 dBFS, then raise perceived level toward the target
-    with gentle tanh saturation (keeping the -1 dBFS peak). Returns
-    (signal, measured_lufs). Sounds that end up louder than the target are
-    compensated by the 'volume' field written to sounds.gdf."""
+    """Peak-normalise to -1 dBFS, then raise perceived level toward the target with gentle tanh saturation (keeping
+    the -1 dBFS peak). Returns (signal, measured_lufs)."""
     x = peak_normalise(remove_dc(x))
     lufs = loudness(x, sr, loop)
     drive = 1.0
@@ -416,8 +365,7 @@ def read_wav(path: Path):
 
 
 def crossfade_loop(x, fade_n):
-    """Make x[:len-fade_n] loop seamlessly by crossfading its tail into its
-    head (equal power). Input length L + fade_n -> output length L."""
+    """Make x[:len-fade_n] loop seamlessly by crossfading its tail into its head (equal power)."""
     L = len(x) - fade_n
     out = x[:L].copy()
     t = np.linspace(0, 1, fade_n, endpoint=False)

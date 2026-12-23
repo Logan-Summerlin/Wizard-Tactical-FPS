@@ -1,4 +1,4 @@
-// Tracked heap, arenas and process-wide memory setup (see memory.h).
+// Tracked heap and arenas (see memory.h).
 #include "engine/core/memory.h"
 
 #include <atomic>
@@ -20,17 +20,15 @@ Cvar mem_assert_budgets("mem_assert_budgets", "0", CVAR_DEVELOPER,
 Cvar mem_strict("mem_strict", "0", CVAR_DEVELOPER, "1 = assert on heap allocations during steady-state frames", 0.0f,
                 1.0f);
 
-// ---------------------------------------------------------------------------
-// Tag table
-// ---------------------------------------------------------------------------
+// ---- Tag table ----
 
 struct TagInfo {
     const char* name;
     usize default_budget;  // bytes, 0 = unbounded
 };
 
-// Budgets: PROJECT_PLAN 3.3 (client, minimum spec). Categories the plan does
-// not list are carved from its "driver and miscellaneous" and headroom rows.
+// Budgets: (client, minimum spec). Categories the plan does not list are carved from its "driver and miscellaneous" and
+// headroom rows.
 constexpr TagInfo kTagInfo[kMemTagCount] = {
     {"core", 28 * kMiB},  // engine core 32 MB, minus the console's share
     {"console", 4 * kMiB},
@@ -128,9 +126,7 @@ AllocHeader* header_of(const void* ptr) {
     return reinterpret_cast<AllocHeader*>(const_cast<u8*>(static_cast<const u8*>(ptr)) - sizeof(AllocHeader));
 }
 
-// ---------------------------------------------------------------------------
-// Heap allocator objects
-// ---------------------------------------------------------------------------
+// ---- Heap allocator objects ----
 
 class TaggedHeapAllocator final : public Allocator {
 public:
@@ -142,11 +138,9 @@ private:
     MemTag tag_ = MemTag::Core;
 };
 
-// ---------------------------------------------------------------------------
-// Scratch arenas
-// ---------------------------------------------------------------------------
+// ---- Scratch arenas ----
 
-std::atomic<usize> g_scratch_capacity{1 * kMiB};
+constexpr usize kScratchBytes = 1 * kMiB;
 
 struct ScratchHolder {
     Arena arena;
@@ -156,22 +150,6 @@ struct ScratchHolder {
     ~ScratchHolder() { arena.shutdown(); }
 };
 thread_local ScratchHolder t_scratch;
-
-// ---------------------------------------------------------------------------
-// Process-wide arenas
-// ---------------------------------------------------------------------------
-
-struct GlobalArenas {
-    Arena permanent;
-    Arena level;
-    FrameArena frame;
-    bool initialized = false;
-};
-
-GlobalArenas& global_arenas() {
-    static GlobalArenas arenas;
-    return arenas;
-}
 
 void report_line_to_log(const char* line, void* user) {
     GRIM_UNUSED(user);
@@ -187,18 +165,11 @@ ConCommand mem_report_cmd("mem_report", cmd_mem_report, "Prints memory usage per
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Public API
-// ---------------------------------------------------------------------------
+// ---- Public API ----
 
 const char* mem_tag_name(MemTag tag) {
     const usize i = static_cast<usize>(tag);
     return i < kMemTagCount ? kTagInfo[i].name : "invalid";
-}
-
-usize mem_default_budget(MemTag tag) {
-    const usize i = static_cast<usize>(tag);
-    return i < kMemTagCount ? kTagInfo[i].default_budget : 0;
 }
 
 void* mem_alloc(usize size, usize align, MemTag tag) {
@@ -257,8 +228,6 @@ void* mem_realloc(void* ptr, usize new_size, usize align, MemTag tag) {
     mem_free(ptr);
     return fresh;
 }
-
-usize mem_alloc_size(const void* ptr) { return ptr ? static_cast<usize>(header_of(ptr)->size) : 0; }
 
 void mem_track_external(MemTag tag, i64 delta_bytes) {
     if (static_cast<usize>(tag) >= kMemTagCount || delta_bytes == 0) return;
@@ -324,17 +293,11 @@ void mem_write_report(void (*write_line)(const char* line, void* user), void* us
     }
 }
 
-void mem_begin_frame() {
-    g_frame_allocs.store(0, std::memory_order_relaxed);
-    GlobalArenas& arenas = global_arenas();
-    if (arenas.frame.initialized()) arenas.frame.begin_frame();
-}
+void mem_begin_frame() { g_frame_allocs.store(0, std::memory_order_relaxed); }
 
 u32 mem_frame_alloc_count() { return g_frame_allocs.load(std::memory_order_relaxed); }
 
 void mem_set_steady_state(bool enabled) { g_steady_state.store(enabled, std::memory_order_relaxed); }
-
-bool mem_steady_state() { return g_steady_state.load(std::memory_order_relaxed); }
 
 void mem_out_of_memory(usize size, MemTag tag) {
     log_fatal("Out of memory: failed to allocate %zu bytes (tag '%s')", size, mem_tag_name(tag));
@@ -347,18 +310,15 @@ Allocator& heap_allocator(MemTag tag) {
             for (usize i = 0; i < kMemTagCount; ++i) allocators[i].set_tag(static_cast<MemTag>(i));
         }
     };
-    // Intentionally never destroyed: containers with static storage duration
-    // free through these allocators during static destruction, possibly after
-    // a normal function-local static would already be gone.
+    // Intentionally never destroyed: containers with static storage duration free through these allocators during
+    // static destruction, possibly after a normal function-local static would already be gone.
     alignas(Table) static unsigned char storage[sizeof(Table)];
     static Table* table = new (storage) Table();
     const usize i = static_cast<usize>(tag);
     return table->allocators[i < kMemTagCount ? i : 0];
 }
 
-// ---------------------------------------------------------------------------
-// Arena
-// ---------------------------------------------------------------------------
+// ---- Arena ----
 
 bool Arena::init(usize capacity, MemTag tag, const char* name) {
     shutdown();
@@ -370,16 +330,6 @@ bool Arena::init(usize capacity, MemTag tag, const char* name) {
     owns_memory_ = true;
     reported_exhausted_ = false;
     return true;
-}
-
-void Arena::init_from_buffer(void* buffer, usize capacity, const char* name) {
-    shutdown();
-    base_ = static_cast<u8*>(buffer);
-    capacity_ = buffer ? capacity : 0;
-    used_ = high_water_ = 0;
-    name_ = name ? name : "arena";
-    owns_memory_ = false;
-    reported_exhausted_ = false;
 }
 
 void Arena::shutdown() {
@@ -424,33 +374,7 @@ void Arena::reset_to(ArenaMark mark) {
     reported_exhausted_ = false;
 }
 
-// ---------------------------------------------------------------------------
-// FrameArena
-// ---------------------------------------------------------------------------
-
-bool FrameArena::init(usize capacity_per_frame, MemTag tag) {
-    if (!arenas_[0].init(capacity_per_frame, tag, "frame0")) return false;
-    if (!arenas_[1].init(capacity_per_frame, tag, "frame1")) {
-        arenas_[0].shutdown();
-        return false;
-    }
-    index_ = 0;
-    return true;
-}
-
-void FrameArena::shutdown() {
-    arenas_[0].shutdown();
-    arenas_[1].shutdown();
-}
-
-void FrameArena::begin_frame() {
-    index_ ^= 1u;
-    arenas_[index_].reset();
-}
-
-// ---------------------------------------------------------------------------
-// BlockArena
-// ---------------------------------------------------------------------------
+// ---- BlockArena ----
 
 void* BlockArena::alloc(usize size, usize align) {
     GRIM_ASSERTF(is_power_of_two(align), "alignment %zu is not a power of two", align);
@@ -507,57 +431,16 @@ void BlockArena::reset() {
     reserved_ = 0;
 }
 
-// ---------------------------------------------------------------------------
-// Scratch
-// ---------------------------------------------------------------------------
-
-void scratch_set_capacity(usize bytes) { g_scratch_capacity.store(bytes, std::memory_order_relaxed); }
+// ---- Scratch ----
 
 Arena& scratch_arena() {
     Arena& arena = t_scratch.arena;
     if (!arena.initialized()) {
-        if (!arena.init(g_scratch_capacity.load(std::memory_order_relaxed), MemTag::Temp, "scratch")) {
-            mem_out_of_memory(g_scratch_capacity.load(std::memory_order_relaxed), MemTag::Temp);
+        if (!arena.init(kScratchBytes, MemTag::Temp, "scratch")) {
+            mem_out_of_memory(kScratchBytes, MemTag::Temp);
         }
     }
     return arena;
 }
-
-// ---------------------------------------------------------------------------
-// Process-wide setup
-// ---------------------------------------------------------------------------
-
-bool memory_init(const MemoryConfig& config) {
-    GlobalArenas& arenas = global_arenas();
-    if (arenas.initialized) memory_shutdown();
-    for (usize i = 0; i < kMemTagCount; ++i) {
-        if (config.budgets[i] != 0) mem_set_budget(static_cast<MemTag>(i), config.budgets[i]);
-    }
-    scratch_set_capacity(config.scratch_arena_bytes);
-    bool ok = arenas.permanent.init(config.permanent_arena_bytes, MemTag::Core, "permanent");
-    ok = ok && arenas.level.init(config.level_arena_bytes, MemTag::Map, "level");
-    ok = ok && arenas.frame.init(config.frame_arena_bytes, MemTag::Core);
-    if (!ok) {
-        log_error("memory_init: failed to reserve the process arenas");
-        arenas.permanent.shutdown();
-        arenas.level.shutdown();
-        arenas.frame.shutdown();
-        return false;
-    }
-    arenas.initialized = true;
-    return true;
-}
-
-void memory_shutdown() {
-    GlobalArenas& arenas = global_arenas();
-    arenas.permanent.shutdown();
-    arenas.level.shutdown();
-    arenas.frame.shutdown();
-    arenas.initialized = false;
-}
-
-Arena& permanent_arena() { return global_arenas().permanent; }
-Arena& level_arena() { return global_arenas().level; }
-FrameArena& frame_arena() { return global_arenas().frame; }
 
 }  // namespace grim

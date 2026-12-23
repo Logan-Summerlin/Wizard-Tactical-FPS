@@ -1,5 +1,4 @@
-// entities.gdf -- entity schema of the Grimoire sandbox example
-// (engine/core/entity_schema.h, docs/design/entity-schema.md).
+// entities.gdf -- entity schema of the Grimoire sandbox example (engine/core/entity_schema.h).
 //
 // A project's own entity set: nothing here comes from SPELLSTRIKE. The
 // sandbox spawn table (examples/sandbox/code/sandbox_world.cpp) handles

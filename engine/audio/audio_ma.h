@@ -1,6 +1,5 @@
-// Private bridge to miniaudio (tp_miniaudio is a PRIVATE dependency of
-// grim_audio): include only from engine/audio/*.cpp, never from a header that
-// other modules or tests include.
+// Private bridge to miniaudio (tp_miniaudio is a PRIVATE dependency of grim_audio): include only from
+// engine/audio/*.cpp, never from a header that other modules or tests include.
 #pragma once
 
 #include <miniaudio.h>

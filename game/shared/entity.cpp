@@ -1,4 +1,4 @@
-// Entity table: slot allocation with generations (docs/design/game.md 2).
+// Entity table: slot allocation with generations.
 #include "game/shared/entity.h"
 
 namespace game {
@@ -47,22 +47,6 @@ const char* team_name(u8 team) {
         case kTeamWardens: return "wardens";
         default: return "?";
     }
-}
-
-const char* player_action_name(u8 action) {
-    switch (static_cast<PlayerAction>(action)) {
-        case PlayerAction::Give: return "give";
-        case PlayerAction::Drop: return "drop";
-        case PlayerAction::Buy: return "buy";
-        case PlayerAction::Sell: return "sell";
-        case PlayerAction::JoinTeam: return "jointeam";
-        case PlayerAction::Ready: return "ready";
-        case PlayerAction::Unready: return "unready";
-        case PlayerAction::Archetype: return "archetype";
-        case PlayerAction::None:
-        case PlayerAction::Count: break;
-    }
-    return "?";
 }
 
 const char* hit_group_name(u8 group) {

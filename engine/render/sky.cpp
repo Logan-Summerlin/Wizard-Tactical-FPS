@@ -1,16 +1,4 @@
 // Sky stage drawing (see sky.h and shaders/sky.glsl).
-//
-// The cube is built here rather than through texture_load(TEX_CUBEMAP):
-// texture_load uploads the six images unrotated in engine order, which does
-// not match the hardware's cube face adjacency, so bilinear filtering across
-// a face edge (GL_TEXTURE_CUBE_MAP_SEAMLESS / D3D11) would blend wrong texels
-// and a clamped lookup leaves a visible 2-3 pixel line along every edge.
-// tools/content_gen/README.md's GL / D3D11 recipe avoids both: upload the API
-// faces +X -X +Y -Y +Z -Z as ft, bk, up rotated 90 degrees clockwise, dn
-// rotated 90 degrees clockwise, lf, rt, and sample with g = (d.x, d.z, d.y).
-// Then the hardware's own face selection, orientation and seamless filtering
-// reproduce the README convention exactly (sky_math.h; tests in
-// world_sky_test.cpp).
 #include "engine/render/sky.h"
 
 #include <cstring>
@@ -27,11 +15,11 @@
 #include "engine/render/buffer.h"
 #include "engine/render/render.h"
 #include "engine/render/render_internal.h"
-#include "engine/render/shaders_gen/sky.glsl.h"
 #include "engine/render/sky_math.h"
 #include "engine/render/texture.h"
 #include "engine/render/texture_codec.h"
 #include "engine/render/view.h"
+#include "shaders/sky.glsl.h"
 
 namespace grim {
 
@@ -49,7 +37,7 @@ struct SkyState {
     sg_sampler sampler{};        // trilinear, clamp (seamless across faces)
     GpuBuffer box_vb;
     GpuBuffer box_ib;
-    // The cube (API face layout of the README recipe).
+    // The cube.
     sg_image image{};
     sg_view view{};
     i32 size = 0;
@@ -63,24 +51,18 @@ SkyState& sk() {
     return s;
 }
 
-// Six RGBA8 faces in README order ft bk lf rt up dn.
+// Six RGBA8 faces in the order ft bk lf rt up dn.
 struct SkyFaceImages {
     Array<u8> rgba[kSkyFaceCount];
     i32 size = 0;
 };
 
-// texc --cubemap stores the six faces already oriented for a hardware lookup
-// with the ENGINE direction (r = d; docs/design/content-tools.md), in API
-// order +X -X +Y -Y +Z -Z. This module builds its cube from README-order
-// source faces (ft bk lf rt up dn, image right/top per the README table), so
-// a .gtex cube is converted back to source faces: for every source texel we
-// compute its direction d with the README convention, then read the texel the
-// GL/D3D cube rules select for r = d (OpenGL 4.6 table 8.19). Texel centres
-// map onto texel centres, so this is an exact permutation.
+// texc --cubemap stores the six faces already oriented for a hardware lookup with the ENGINE direction (r = d), in API
+// order +X -X +Y -Y +Z -Z. Texel centres map onto texel centres, so this is an exact permutation.
 void gtex_faces_to_source(SkyFaceImages* faces) {
     const i32 n = faces->size;
     if (n <= 0) return;
-    // README F/R/T per source face (engine axes).
+    // F/R/T per source face (engine axes).
     static const Vec3 kF[kSkyFaceCount] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
     static const Vec3 kR[kSkyFaceCount] = {{0, -1, 0}, {0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}};
     static const Vec3 kT[kSkyFaceCount] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {1, 0, 0}, {1, 0, 0}};
@@ -450,7 +432,6 @@ void sky_unload() {
 }
 
 bool sky_loaded() { return sk().image.id != SG_INVALID_ID; }
-i32 sky_face_size() { return sk().size; }
 
 i32 sky_face_size_for(i32 size, i32 max_size) {
     if (max_size <= 0) return size;

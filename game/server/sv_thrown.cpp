@@ -1,18 +1,6 @@
-// Thrown items, area fields, the flash and fog's sight blocking (MVP M6;
-// PROJECT_PLAN 9.8 scrolls and runes, 9.10 interactions, 10.3 Thrown,
-// AreaField, ApplyStatus flash; docs/design/utilities.md).
-//
-// A Thrown shot becomes a projectile entity flagged kProjectileThrown. Each
-// tick it flies with thrown_advance (game/shared/thrown.h): bounces, sticks
-// or comes to rest. It goes off when its fuse says so (a timer, the rest,
-// the first impact or an airburst) with what its definition lists, in this
-// order: a field (fog, fire), a flash (Blind), a blast (the splash, parting
-// fog), then the explosion event, breakables and sounds (combat_explode).
-//
-// Interactions are tag rules between fields (one place, PROJECT_PLAN 10.3):
-// a field whose `extinguishes` mask names another field's tag puts out such
-// fields under it, and a field of that tag landing under it goes out at
-// once; a blast with `parts_fog` parts the fog fields it reaches.
+// Thrown items, area fields, the flash and fog's sight blocking (9.10 interactions, 10.3 Thrown, AreaField, ApplyStatus
+// flash). A Thrown shot becomes a projectile entity flagged kProjectileThrown. Each tick it flies with thrown_advance
+// (game/shared/thrown.h): bounces, sticks or comes to rest.
 #include "game/server/sv_combat.h"
 
 #include <cstring>
@@ -102,7 +90,7 @@ bool field_heals(const GameWorld& w, const FieldState& f, u32 slot) {
     return owner && p && owner->team != kTeamNone && p->team == owner->team;
 }
 
-// A field tick's heal (arsenal-v2 2.8): health up to kFieldHealCap, and the Burn ends.
+// A field tick's heal: health up to kFieldHealCap, and the Burn ends.
 void field_heal(SpellWorld& sw, FieldState& f, const ItemSpellDef& def, u32 slot) {
     GameWorld& w = *sw.world;
     PlayerComponent* p = w.player(slot);
@@ -216,8 +204,8 @@ void combat_spawn_field(SpellWorld& sw, EntityHandle owner, const ItemSpellDef& 
 
 namespace {
 
-// Every player with a line of sight to the burst is blinded by angle and distance (D-20). A
-// burst inside fog lights the cloud up: only players inside that cloud see it.
+// Every player with a line of sight to the burst is blinded by angle and distance. A burst inside fog lights the cloud
+// up: only players inside that cloud see it.
 void flash(SpellWorld& sw, EntityHandle owner, const ItemSpellDef& def, const BlindDef& b, Vec3 at) {
     GameWorld& w = *sw.world;
     const FieldState* cloud = combat_fog_at(sw, at);
@@ -416,7 +404,7 @@ void combat_run_fields(SpellWorld& sw) {
 }
 
 bool combat_vision_blocked(const SpellWorld& sw, Vec3 a, Vec3 b) {
-    // An Arcane Barrier is opaque (archetypes.md 2).
+    // An Arcane Barrier is opaque.
     if (sw.world->trace_barriers(a, b, 0.0f, nullptr, nullptr) < 1.0f) return true;
     const u32 tick = sw.world->tick();
     for (const FieldState& f : sw.fields) {

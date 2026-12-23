@@ -1,4 +1,4 @@
-// Demo recorder and playback (docs/design/game.md 10).
+// Demo recorder and playback.
 #include "game/server/sv_demo.h"
 
 #include <cstring>
@@ -34,7 +34,7 @@ DemoHeader demo_header_for_world(const GameWorld& world) {
     return h;
 }
 
-// ---- Recorder -----------------------------------------------------------------------------------
+// ---- Recorder ----
 
 DemoRecorder::~DemoRecorder() { abort(); }
 
@@ -106,7 +106,7 @@ void DemoRecorder::abort() {
     writer_.reset();
 }
 
-// ---- Playback --------------------------------------------------------------------------------------
+// ---- Playback ----
 
 grim::Status DemoPlayback::begin(GameWorld& world, grim::Span<const u8> bytes, const GameWorldConfig& config) {
     const u64 accept = accept_checksum_;  // one-shot: consumed by this begin()

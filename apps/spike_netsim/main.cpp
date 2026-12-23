@@ -1,28 +1,5 @@
-// spike_netsim: Spike C (PROJECT_PLAN 19.1 Phase 0 gate; docs/design/spike-c.md).
-//
-// Runs a dedicated server and N headless clients with prediction under fake
-// network conditions and reports stability, prediction, bandwidth, server and
-// interpolation numbers; exits non-zero when the gate fails.
-//
-//   spike_netsim [--clients N] [--seconds S] [--map NAME] [--lag MS] [--loss PCT] [--jitter MS] [--dup PCT]
-//                [--matrix] [--connect HOST:PORT] [--side auto|covenant|wardens] [--port N] [--transport gns|enet|loopback]
-//                [--behavior mix|random|route|idle] [--fps N] [--bots N] [--seed N] [--warmup S]
-//                [--showerror 0-2] [--basedir DIR] [--content DIR] [--report FILE] [--verbose]
-//
-// In-process mode (default): the server (sv_main host + NetServer) and every
-// client get their own transport (UDP over 127.0.0.1 through ENet, or the
-// loopback transport), each wrapped in FakeNetConditions with `--lag`
-// milliseconds of one-way delay on its outgoing traffic (so --lag 50 is a
-// 100 ms round trip), `--loss` percent loss and `--jitter`. --matrix runs the
-// three standard conditions back to back: 0 ms / 0 %, 100 ms / 2 % (the gate)
-// and 200 ms / 5 %. With --connect the clients join an external
-// spellstrike_ds (its own net_fake* cvars condition the server side).
-//
-// Gate (Phase 0 Spike C): every client connects and none disconnects
-// unexpectedly; prediction error rate below 1 % of the checked commands,
-// excluding errors next to other characters (player-player collisions);
-// server tick average <= 2 ms; average downstream per client <= 40 KB/s
-// (1 KB = 1000 bytes). Exit status: 0 pass, 1 gate failed, 2 usage or setup error.
+// spike_netsim: netcode load test. Runs a dedicated server and N headless clients with prediction under fake network conditions
+// and reports stability, prediction, bandwidth, server and interpolation numbers; exits non-zero when the gate fails.
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -344,9 +321,8 @@ ParsedOption parse_output_option(const char* a, ArgReader& args, Options& o) {
     return ParsedOption::Ok;
 }
 
-// Reads the command line into `o`. False when the caller should print the
-// usage and stop: a bad value, an unknown option (named on stderr), --help,
-// or --transport loopback together with --connect.
+// Reads the command line into `o`. False when the caller should print the usage and stop: a bad value, an unknown
+// option (named on stderr), --help, or --transport loopback together with --connect.
 bool parse_options(int argc, char** argv, Options& o) {
     ArgReader args;
     args.argc = argc;
@@ -379,7 +355,7 @@ void wait_until(f64 t) {
     if (t > now) std::this_thread::sleep_for(std::chrono::microseconds(static_cast<i32>((t - now) * 1e6)));
 }
 
-// ---- The simulation ----------------------------------------------------------------------------------------
+// ---- The simulation ----
 
 struct Harness {
     Options opt;
@@ -900,12 +876,8 @@ int main(int argc, char** argv) {
         usage();
         return 2;
     }
-    grim::MemoryConfig mem;
-    mem.level_arena_bytes = 8 * grim::kMiB;
-    mem.frame_arena_bytes = 256 * grim::kKiB;
-    mem.budgets[static_cast<grim::usize>(grim::MemTag::Network)] = 96 * grim::kMiB;
-    mem.budgets[static_cast<grim::usize>(grim::MemTag::Map)] = 256 * grim::kMiB;
-    grim::memory_init(mem);
+    grim::mem_set_budget(grim::MemTag::Network, 96 * grim::kMiB);
+    grim::mem_set_budget(grim::MemTag::Map, 256 * grim::kMiB);
     if (!opt.verbose) grim::log_set_min_level(grim::LogLevel::Info);
 
     grim::FsConfig fs;

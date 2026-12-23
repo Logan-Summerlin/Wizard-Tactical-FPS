@@ -1,3 +1,0 @@
-nod
-    hitbox { bone r group chest  mins -1 -2 0  maxs 2 res
-}

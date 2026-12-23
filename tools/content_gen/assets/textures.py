@@ -1,140 +1,14 @@
-"""World textures (content/textures/*.png): gray-box dev textures, tool
-textures, material textures, the detail texture and a preview contact sheet.
-
-Art direction (PROJECT_PLAN 15.1/15.3): grounded dark fantasy, muted earthy
-palettes, crisp hand-painted look, ~1 texel per unit, no baked lighting in
-albedo except subtle crevice grime. Every material texture is authored at 2x
-(or 4x) and box-downsampled, tiles seamlessly, and is quantised to <= 64
-colours.
-"""
-
-from __future__ import annotations
-
-from dataclasses import dataclass
-from typing import Callable
+"""World textures (content/textures/*.png): gray-box, tool and material textures, the detail texture and a contact
+sheet. About one texel per unit, muted palettes, no baked lighting except crevice grime."""
 
 import numpy as np
 from PIL import Image, ImageDraw
 
-from . import common as C
-from . import font
-from . import noise as N
+from . import common as C, font, noise as N, sky as SKY, theme_textures as THEME
+from .paint import cracks, grid, per_id, pick, running_bond, sheet, speckle, texture as T
 
 
-@dataclass(frozen=True)
-class TexSpec:
-    name: str            # map/material name (<= 15 chars, flat namespace)
-    file: str            # path relative to content/textures (without .png)
-    width: int
-    height: int
-    mode: str            # "RGB", "RGBA" or "L"
-    group: str           # graybox | tool | material | sky | detail
-    func: Callable
-
-
-# ===========================================================================
-# Shared painting helpers
-# ===========================================================================
-
-def _grid_coords(h, w):
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    return yy + 0.5, xx + 0.5
-
-
-def _wrap_draw(draw_fn, w, h):
-    """Call draw_fn(dx, dy) for the 9 periodic offsets so strokes crossing an
-    edge reappear on the opposite side (seamless tiling)."""
-    for oy in (-h, 0, h):
-        for ox in (-w, 0, w):
-            draw_fn(ox, oy)
-
-
-def _random_walk_mask(rng, w, h, count, length, step, width, wrap=True, wander=0.6):
-    """Thin crack-like polylines drawn into an L-mode mask (0..1 float)."""
-    im = Image.new("L", (w, h), 0)
-    dr = ImageDraw.Draw(im)
-    for _ in range(count):
-        x, y = rng.random() * w, rng.random() * h
-        ang = rng.random() * 2 * np.pi
-        pts = [(x, y)]
-        n = int(length * (0.5 + rng.random()))
-        for _ in range(n):
-            ang += (rng.random() - 0.5) * wander
-            x += np.cos(ang) * step
-            y += np.sin(ang) * step
-            pts.append((x, y))
-
-        def _d(ox, oy, pts=pts):
-            dr.line([(px + ox, py + oy) for px, py in pts], fill=255, width=width)
-        if wrap:
-            _wrap_draw(_d, w, h)
-        else:
-            _d(0, 0)
-    return np.asarray(im, np.float32) / 255.0
-
-
-def _speckle(rng, h, w, density, lo, hi):
-    """Sparse random specks: returns a float field in [lo, hi] where speckled
-    and 0 elsewhere (signed contribution)."""
-    m = rng.random((h, w)) < density
-    v = rng.uniform(lo, hi, (h, w)).astype(np.float32)
-    return np.where(m, v, 0.0).astype(np.float32)
-
-
-def _running_bond(rng, w, h, row_h, widths, S):
-    """Brick/block layout. widths are target-resolution block widths; the
-    layout is periodic in x and y. Returns (block_id, dist_to_joint, row,
-    local_u, local_v) at supersampled resolution."""
-    rows = h // row_h
-    ids = np.zeros((h, w), np.int32)
-    dist = np.zeros((h, w), np.float32)
-    lu = np.zeros((h, w), np.float32)
-    lv = np.zeros((h, w), np.float32)
-    rowi = np.zeros((h, w), np.int32)
-    xs = np.arange(w, dtype=np.float32) + 0.5
-    next_id = 0
-    for r in range(rows):
-        # choose widths that sum exactly to w (in supersampled px)
-        cuts = []
-        total = 0
-        while True:
-            bw = int(rng.choice(widths)) * S
-            if total + bw > w - min(widths) * S:
-                bw = w - total
-                cuts.append(bw)
-                break
-            cuts.append(bw)
-            total += bw
-        cum = np.concatenate([[0], np.cumsum(cuts)]).astype(np.float32)
-        offset = float(rng.integers(0, w // S)) * S
-        u = (xs - offset) % w
-        block = np.searchsorted(cum, u, side="right") - 1
-        block = np.clip(block, 0, len(cuts) - 1)
-        dx = np.minimum(u - cum[block], cum[block + 1] - u)
-        y0 = r * row_h
-        ys = np.arange(y0, y0 + row_h, dtype=np.float32) + 0.5
-        dy = np.minimum(ys - y0, y0 + row_h - ys)
-        ids[y0:y0 + row_h] = (block + next_id)[None, :]
-        dist[y0:y0 + row_h] = np.minimum(dx[None, :], dy[:, None])
-        lu[y0:y0 + row_h] = (u - cum[block])[None, :]
-        lv[y0:y0 + row_h] = (ys - y0)[:, None]
-        rowi[y0:y0 + row_h] = r
-        next_id += len(cuts)
-    return ids, dist, rowi, lu, lv
-
-
-def _per_id(rng, ids, values):
-    """Pick a random entry of `values` (array-like rows) per id."""
-    n = int(ids.max()) + 1
-    values = np.asarray(values, np.float32)
-    pick = rng.integers(0, len(values), n)
-    return values[pick][ids]
-
-
-def _per_id_scalar(rng, ids, lo, hi):
-    n = int(ids.max()) + 1
-    return rng.uniform(lo, hi, n).astype(np.float32)[ids]
-
+# ---- Shared painting helpers ----
 
 def _grain(rng, h, w, along_x: bool, stretch=10.0, rings=0.0):
     """Wood grain field in [0,1]: anisotropic noise plus optional growth rings."""
@@ -143,18 +17,16 @@ def _grain(rng, h, w, along_x: bool, stretch=10.0, rings=0.0):
     g2 = N.spectral(rng, h, w, beta=2.4, aniso=aniso)
     field = g * 0.6 + g2 * 0.8
     if rings > 0:
-        yy, xx = _grid_coords(h, w)
+        yy, xx = grid(h, w)
         coord = yy if along_x else xx
         warpf = N.spectral(rng, h, w, beta=3.0, aniso=aniso) * 2.0
         field = field + 0.9 * np.sin(coord * rings + warpf)
     return C.normalize01(field)
 
 
-# ===========================================================================
-# Gray-box (developer) textures
-# ===========================================================================
+# ---- Gray-box (developer) textures ----
 
-def _graybox(w, h, base, label=None, line16=0.86, line64=0.64, label_alpha=0.22):
+def _graybox(rng, w, h, *, base, label=True, line16=0.86, line64=0.64):
     img = np.empty((h, w, 3), np.float32)
     img[:] = C.rgb(base)
     yy, xx = np.mgrid[0:h, 0:w]
@@ -163,24 +35,12 @@ def _graybox(w, h, base, label=None, line16=0.86, line64=0.64, label_alpha=0.22)
     img[l16] *= line16
     img[l64] = C.rgb(base) * line64
     if label:
-        font.draw_text(img, label, 3, h - 10, (0.0, 0.0, 0.0), alpha=label_alpha)
+        font.draw_text(img, f"{w}x{h}", 3, h - 10, (0.0, 0.0, 0.0), alpha=0.22)
     return img
 
 
-def gb_floor(rng, w, h):
-    return _graybox(w, h, (92, 92, 92), f"{w}x{h}")
-
-
-def gb_wall(rng, w, h):
-    return _graybox(w, h, (128, 128, 128), f"{w}x{h}")
-
-
-def gb_ceil(rng, w, h):
-    return _graybox(w, h, (112, 112, 116), f"{w}x{h}")
-
-
 def gb_trim(rng, w, h):
-    img = _graybox(w, h, (150, 150, 150), None, line16=0.92, line64=0.70)
+    img = _graybox(rng, w, h, base=(150, 150, 150), label=False, line16=0.92, line64=0.70)
     yy = np.arange(h)[:, None]
     # two recessed bands give an obvious "trim" read in the editor
     band = ((yy >= 20) & (yy < 24)) | ((yy >= 40) & (yy < 44))
@@ -189,17 +49,9 @@ def gb_trim(rng, w, h):
     return img
 
 
-def gb_orange(rng, w, h):
-    return _graybox(w, h, (176, 104, 52), f"{w}x{h}")
-
-
-def gb_blue(rng, w, h):
-    return _graybox(w, h, (60, 112, 176), f"{w}x{h}")
-
-
-def _nexus(w, h, base, accent, letter):
-    img = _graybox(w, h, base, f"{w}x{h}")
-    yy, xx = _grid_coords(h * 4, w * 4)
+def _nexus(rng, w, h, *, base, accent, letter):
+    img = _graybox(rng, w, h, base=base)
+    yy, xx = grid(h * 4, w * 4)
     cx, cy = w * 2, h * 2
     r = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2) / 4.0
     ring = (np.abs(r - 50.0) < 3.5).astype(np.float32)
@@ -214,19 +66,9 @@ def _nexus(w, h, base, accent, letter):
     return img
 
 
-def gb_nexus_a(rng, w, h):
-    return _nexus(w, h, (96, 86, 76), (232, 150, 56), "A")
+# ---- Tool textures ----
 
-
-def gb_nexus_b(rng, w, h):
-    return _nexus(w, h, (76, 86, 98), (72, 158, 232), "B")
-
-
-# ===========================================================================
-# Tool textures (64x64, editor readability first)
-# ===========================================================================
-
-def _tool(w, h, c1, c2, label, pattern="diag", text=(1, 1, 1)):
+def _tool(rng, w, h, *, c1, c2, label, pattern="diag", text=(1, 1, 1)):
     yy, xx = np.mgrid[0:h, 0:w]
     if pattern == "diag":
         m = ((xx + yy) // 8) % 2 == 0
@@ -249,25 +91,9 @@ def _tool(w, h, c1, c2, label, pattern="diag", text=(1, 1, 1)):
     return img
 
 
-def tool_clip(rng, w, h):
-    return _tool(w, h, (184, 64, 168), (124, 40, 112), "CLIP")
-
-
-def tool_skip(rng, w, h):
-    return _tool(w, h, (52, 104, 104), (36, 72, 72), "SKIP", "check")
-
-
-def tool_hint(rng, w, h):
-    return _tool(w, h, (214, 60, 72), (150, 34, 44), "HINT", "hatch")
-
-
-def tool_trigger(rng, w, h):
-    return _tool(w, h, (228, 146, 40), (172, 100, 22), "TRIGGER")
-
-
 def tool_origin(rng, w, h):
-    img = _tool(w, h, (48, 96, 208), (32, 64, 150), "ORIGIN", "none")
-    yy, xx = _grid_coords(h, w)
+    img = _tool(rng, w, h, c1=(48, 96, 208), c2=(32, 64, 150), label="ORIGIN", pattern="none")
+    yy, xx = grid(h, w)
     r = np.sqrt((xx - w / 2) ** 2 + (yy - h / 2) ** 2)
     ring = np.abs(r - 26) < 1.0
     cross = ((np.abs(xx - w / 2) < 1.0) | (np.abs(yy - h / 2) < 1.0)) & (r > 8)
@@ -280,13 +106,7 @@ def tool_origin(rng, w, h):
     return img
 
 
-def tool_nodraw(rng, w, h):
-    return _tool(w, h, (208, 196, 64), (160, 150, 40), "NODRAW", "check", text=(1, 1, 0.85))
-
-
-# ===========================================================================
-# Material textures
-# ===========================================================================
+# ---- Material textures ----
 
 STONE_GREYS = [(118, 112, 104), (104, 100, 96), (128, 121, 110), (98, 95, 92),
                (112, 106, 98), (122, 118, 112), (108, 102, 92)]
@@ -294,31 +114,29 @@ STONE_GREYS = [(118, 112, 104), (104, 100, 96), (128, 121, 110), (98, 95, 92),
 
 def stone_brick1(rng, W, H, S=2):
     w, h = W * S, H * S
-    ids, dist, rowi, lu, lv = _running_bond(rng, w, h, 32 * S, [48, 56, 64, 72, 80, 96], S)
+    ids, dist = running_bond(rng, w, h, 32 * S, [48, 56, 64, 72, 80, 96], S)
     fine = N.spectral(rng, h, w, beta=1.2, fmin=0.02)
     chip_n = N.spectral(rng, h, w, beta=2.2)
     d = dist / S + chip_n * 0.9 - np.clip(N.spectral(rng, h, w, beta=1.5), 1.2, None) * 1.2
     mortar_hw = 1.6
     stone_m = C.smoothstep(mortar_hw - 0.4, mortar_hw + 0.4, d)
-
-    base = _per_id(rng, ids, [C.rgb(c) for c in STONE_GREYS])
-    bright = _per_id_scalar(rng, ids, 0.9, 1.08)[..., None]
+    base = pick(rng, ids, STONE_GREYS)
+    bright = per_id(rng, ids, 0.9, 1.08)[..., None]
     surface = N.fbm(rng, h, w, base_cells=6, octaves=5)
     stone = base * bright * (0.82 + 0.36 * surface[..., None])
     stone *= (1.0 + 0.06 * fine[..., None])
     # pits and flecks
-    stone += _speckle(rng, h, w, 0.010, -0.12, -0.05)[..., None]
-    stone += _speckle(rng, h, w, 0.006, 0.04, 0.08)[..., None]
+    stone += speckle(rng, h, w, 0.010, -0.12, -0.05)[..., None]
+    stone += speckle(rng, h, w, 0.006, 0.04, 0.08)[..., None]
     # crevice grime near joints (the only "lighting" we bake)
     grime = np.exp(-np.clip(d - mortar_hw, 0, None) / 3.0)
     stone *= (1.0 - 0.30 * grime)[..., None]
-    cracks = _random_walk_mask(rng, w, h, 7, 22, 3.0 * S, max(1, S // 2), wander=0.9)
-    stone *= (1.0 - 0.45 * cracks)[..., None]
+    lines = cracks(rng, w, h, 7, 22, 3.0 * S, max(1, S // 2), wander=0.9)
+    stone *= (1.0 - 0.45 * lines)[..., None]
     # damp moss creeping from the lower joints
     moss_n = N.fbm(rng, h, w, base_cells=3, octaves=4)
     moss = C.smoothstep(0.62, 0.8, moss_n) * np.exp(-np.clip(d - mortar_hw, 0, None) / 5.0)
     stone = C.lerp(stone, C.rgb((70, 80, 52)) * (0.8 + 0.4 * surface[..., None]), (0.55 * moss)[..., None])
-
     mortar = C.rgb((74, 68, 60)) * (0.75 + 0.45 * N.fbm(rng, h, w, 8, 4)[..., None])
     img = C.lerp(mortar, stone, stone_m[..., None])
     return img, S
@@ -332,19 +150,19 @@ def stone_floor1(rng, W, H, S=2):
     stone_m = C.smoothstep(grout - 0.5, grout + 0.5, edge)
     warm = [(122, 114, 102), (108, 104, 98), (130, 124, 112), (100, 96, 90),
             (116, 108, 96), (126, 116, 100), (94, 92, 90)]
-    base = _per_id(rng, cid, [C.rgb(c) for c in warm])
-    bright = _per_id_scalar(rng, cid, 0.88, 1.08)[..., None]
+    base = pick(rng, cid, warm)
+    bright = per_id(rng, cid, 0.88, 1.08)[..., None]
     surf = N.fbm(rng, h, w, 6, 5)
     stone = base * bright * (0.84 + 0.32 * surf[..., None])
     # foot-worn centres are slightly smoother/paler (wear, not light)
     worn = np.exp(-(f1 / S) / 22.0)
     stone = stone * (1 + 0.05 * worn[..., None])
-    stone += _speckle(rng, h, w, 0.012, -0.10, -0.04)[..., None]
-    stone += _speckle(rng, h, w, 0.005, 0.03, 0.07)[..., None]
+    stone += speckle(rng, h, w, 0.012, -0.10, -0.04)[..., None]
+    stone += speckle(rng, h, w, 0.005, 0.03, 0.07)[..., None]
     grime = np.exp(-np.clip(edge - grout, 0, None) / 3.5)
     stone *= (1.0 - 0.32 * grime)[..., None]
-    cracks = _random_walk_mask(rng, w, h, 6, 18, 3.0 * S, max(1, S // 2), wander=1.0)
-    stone *= (1.0 - 0.4 * cracks)[..., None]
+    lines = cracks(rng, w, h, 6, 18, 3.0 * S, max(1, S // 2), wander=1.0)
+    stone *= (1.0 - 0.4 * lines)[..., None]
     dirt = C.rgb((62, 54, 44)) * (0.7 + 0.5 * N.fbm(rng, h, w, 10, 3)[..., None])
     img = C.lerp(dirt, stone, stone_m[..., None])
     return img, S
@@ -352,22 +170,22 @@ def stone_floor1(rng, W, H, S=2):
 
 def stone_block1(rng, W, H, S=2):
     w, h = W * S, H * S
-    ids, dist, rowi, lu, lv = _running_bond(rng, w, h, 64 * S, [48, 64, 80], S)
+    ids, dist = running_bond(rng, w, h, 64 * S, [48, 64, 80], S)
     chip = N.spectral(rng, h, w, beta=2.4)
     d = dist / S + chip * 0.7
     stone_m = C.smoothstep(0.7, 1.4, d)
     sand = [(150, 142, 126), (140, 134, 120), (158, 148, 130), (134, 128, 118)]
-    base = _per_id(rng, ids, [C.rgb(c) for c in sand])
-    bright = _per_id_scalar(rng, ids, 0.92, 1.06)[..., None]
+    base = pick(rng, ids, sand)
+    bright = per_id(rng, ids, 0.92, 1.06)[..., None]
     surf = N.fbm(rng, h, w, 4, 5)
-    yy, xx = _grid_coords(h, w)
+    yy, xx = grid(h, w)
     tooling = 0.5 + 0.5 * np.sin((xx + yy) * (2 * np.pi / (3.0 * S)) + N.spectral(rng, h, w, beta=2.5) * 1.5)
     stone = base * bright * (0.86 + 0.24 * surf[..., None]) * (0.97 + 0.04 * tooling[..., None])
-    stone += _speckle(rng, h, w, 0.008, -0.08, -0.03)[..., None]
+    stone += speckle(rng, h, w, 0.008, -0.08, -0.03)[..., None]
     grime = np.exp(-np.clip(d - 1.0, 0, None) / 2.5)
     stone *= (1.0 - 0.25 * grime)[..., None]
-    cracks = _random_walk_mask(rng, w, h, 3, 16, 3.0 * S, max(1, S // 2), wander=0.8)
-    stone *= (1.0 - 0.35 * cracks)[..., None]
+    lines = cracks(rng, w, h, 3, 16, 3.0 * S, max(1, S // 2), wander=0.8)
+    stone *= (1.0 - 0.35 * lines)[..., None]
     joint = C.rgb((88, 82, 72))
     img = C.lerp(np.broadcast_to(joint, stone.shape), stone, stone_m[..., None])
     return img, S
@@ -380,7 +198,7 @@ def wood_plank1(rng, W, H, S=2):
     w, h = W * S, H * S
     plank_h = 16 * S
     rows = h // plank_h
-    yy, xx = _grid_coords(h, w)
+    yy, xx = grid(h, w)
     row = (yy // plank_h).astype(int)
     ly = yy - row * plank_h
     # one butt joint per plank at a random x
@@ -388,7 +206,7 @@ def wood_plank1(rng, W, H, S=2):
     ux = (xx - joints[row]) % w
     plank_id = row * 2 + (ux > w / 2).astype(int)
     grain = _grain(rng, h, w, along_x=True, stretch=12.0, rings=2 * np.pi / (5.0 * S))
-    tone = _per_id_scalar(rng, plank_id, 0.25, 0.75)
+    tone = per_id(rng, plank_id, 0.25, 0.75)
     t = np.clip(tone + (grain - 0.5) * 0.7, 0, 1)
     img = C.ramp(t, WOOD_PALETTE)
     gap_y = np.minimum(ly, plank_h - ly)
@@ -405,13 +223,12 @@ def wood_plank1(rng, W, H, S=2):
             for ny in (r * plank_h + 4 * S, r * plank_h + 12 * S):
                 m = (np.abs(xx - nx) < 1.0 * S) & (np.abs(yy - ny) < 1.0 * S)
                 img[m] = C.rgb((40, 38, 36))
-    img += _speckle(rng, h, w, 0.004, -0.06, -0.02)[..., None]
+    img += speckle(rng, h, w, 0.004, -0.06, -0.02)[..., None]
     return img, S
 
 
 def wood_beam1(rng, W, H, S=2):
-    w, h = W * S, H * S
-    yy, xx = _grid_coords(h, w)
+    w, h, yy, xx = sheet(W, H, S)
     grain = _grain(rng, h, w, along_x=False, stretch=14.0, rings=2 * np.pi / (6.0 * S))
     t = np.clip(0.42 + (grain - 0.5) * 0.75, 0, 1)
     img = C.ramp(t, [(0.0, (46, 32, 20)), (0.4, (74, 52, 34)), (0.75, (96, 68, 44)), (1.0, (118, 86, 56))])
@@ -444,20 +261,19 @@ RUST = (112, 66, 38)
 
 
 def metal_plate1(rng, W, H, S=2):
-    w, h = W * S, H * S
-    yy, xx = _grid_coords(h, w)
+    w, h, yy, xx = sheet(W, H, S)
     plate = 64 * S
     lx = xx % plate
     ly = yy % plate
     seam_d = np.minimum(np.minimum(lx, plate - lx), np.minimum(ly, plate - ly)) / S
     pid = (yy // plate).astype(int) * 2 + (xx // plate).astype(int)
     mott = N.fbm(rng, h, w, 5, 5)
-    base = C.rgb(IRON) * _per_id_scalar(rng, pid, 0.92, 1.06)[..., None]
+    base = C.rgb(IRON) * per_id(rng, pid, 0.92, 1.06)[..., None]
     img = base * (0.82 + 0.3 * mott[..., None])
     blot = C.smoothstep(0.55, 0.75, N.fbm(rng, h, w, 3, 4))
     img *= (1.0 - 0.18 * blot)[..., None]
     # scratches
-    scr = _random_walk_mask(rng, w, h, 40, 6, 2.0 * S, 1, wander=0.15)
+    scr = cracks(rng, w, h, 40, 6, 2.0 * S, 1, wander=0.15)
     img += (0.05 * scr)[..., None]
     # rivets along every plate edge, 16 units apart
     rivet = np.zeros((h, w), np.float32)
@@ -494,8 +310,7 @@ def metal_plate1(rng, W, H, S=2):
 
 
 def grate1(rng, W, H, S=4):
-    w, h = W * S, H * S
-    yy, xx = _grid_coords(h, w)
+    w, h, yy, xx = sheet(W, H, S)
     period = 16 * S
     bar = 4 * S
     lx = (xx + bar / 2) % period
@@ -521,15 +336,14 @@ def grate1(rng, W, H, S=4):
 
 
 def rock1(rng, W, H, S=2):
-    w, h = W * S, H * S
-    yy, xx = _grid_coords(h, w)
+    w, h, yy, xx = sheet(W, H, S)
     wx = N.spectral(rng, h, w, beta=3.2) * 9 * S
     wy = N.spectral(rng, h, w, beta=3.2) * 9 * S
     # broken facets: domain-warped cells, each with its own tone
     f1, f2, cid = N.worley(rng, h, w, 4, 4, jitter=0.95)
     cid = N.warp_nearest(cid, wx, wy)
     gap = N.warp(f2 - f1, wx, wy)
-    facet = _per_id_scalar(rng, cid, -0.12, 0.12)
+    facet = per_id(rng, cid, -0.12, 0.12)
     base = N.fbm(rng, h, w, 3, 6, gain=0.58)
     ridged = 1.0 - np.abs(N.spectral(rng, h, w, beta=2.3))
     ridged = C.normalize01(N.warp(ridged, wx * 0.6, wy * 0.6))
@@ -548,7 +362,7 @@ def rock1(rng, W, H, S=2):
     img = C.lerp(img, C.rgb((112, 92, 66)) * (0.75 + 0.5 * base[..., None]), (0.4 * ochre)[..., None])
     lichen = C.smoothstep(0.68, 0.76, N.fbm(rng, h, w, 10, 3)) * (t > 0.5)
     img = C.lerp(img, C.rgb((96, 102, 66)), (0.45 * lichen)[..., None])
-    img += _speckle(rng, h, w, 0.012, -0.07, 0.05)[..., None]
+    img += speckle(rng, h, w, 0.012, -0.07, 0.05)[..., None]
     return img, S
 
 
@@ -559,14 +373,14 @@ def dirt1(rng, W, H, S=2):
     img = C.ramp(t, [(0.0, (60, 46, 34)), (0.45, (92, 72, 52)), (0.8, (114, 90, 64)), (1.0, (128, 104, 76))])
     f1, f2, cid = N.worley(rng, h, w, 12, 12, jitter=0.9)
     f1 = f1 + N.spectral(rng, h, w, beta=1.8) * 0.8 * S
-    size = np.clip(_per_id_scalar(rng, cid, -2.0, 3.6), 0, None) * S
+    size = np.clip(per_id(rng, cid, -2.0, 3.6), 0, None) * S
     peb = C.smoothstep(size + 0.3 * S, size - 0.3 * S, f1) * (size > 0)
-    pcol = _per_id(rng, cid, [C.rgb(c) for c in [(118, 110, 98), (96, 90, 82), (134, 122, 104), (84, 76, 66)]])
+    pcol = pick(rng, cid, [(118, 110, 98), (96, 90, 82), (134, 122, 104), (84, 76, 66)])
     pcol = pcol * (0.85 + 0.3 * N.fbm(rng, h, w, 16, 2)[..., None])
     halo = np.exp(-np.clip(f1 - size, 0, None) / (0.8 * S)) * (size > 0.8 * S)
     img *= (1.0 - 0.22 * halo)[..., None]
     img = C.lerp(img, pcol, peb[..., None])
-    img += _speckle(rng, h, w, 0.03, -0.08, 0.06)[..., None]
+    img += speckle(rng, h, w, 0.03, -0.08, 0.06)[..., None]
     return img, S
 
 
@@ -590,10 +404,9 @@ def grass1(rng, W, H, S=2):
         ln = rng.uniform(3, 7) * S
         col = greens[rng.integers(len(greens))]
         x2, y2 = x + np.cos(ang) * ln, y + np.sin(ang) * ln
-
-        def _d(ox, oy, x=x, y=y, x2=x2, y2=y2, col=col):
-            dr.line([(x + ox, y + oy), (x2 + ox, y2 + oy)], fill=col, width=max(1, S // 2 + 1))
-        _wrap_draw(_d, w, h)
+        for oy in (-h, 0, h):
+            for ox in (-w, 0, w):
+                dr.line([(x + ox, y + oy), (x2 + ox, y2 + oy)], fill=col, width=max(1, S // 2 + 1))
     img = np.asarray(canvas, np.float32) / 255.0
     img *= (0.9 + 0.2 * N.fbm(rng, h, w, 4, 3)[..., None])
     return img, S
@@ -609,18 +422,17 @@ def plaster1(rng, W, H, S=2):
     # vertical damp streaks
     streak = C.normalize01(N.spectral(rng, h, w, beta=2.0, aniso=(10.0, 1.0)))
     img *= (1.0 - 0.12 * C.smoothstep(0.6, 0.9, streak))[..., None]
-    cracks = _random_walk_mask(rng, w, h, 5, 20, 2.5 * S, 1, wander=1.1)
-    img *= (1.0 - 0.35 * cracks)[..., None]
+    lines = cracks(rng, w, h, 5, 20, 2.5 * S, 1, wander=1.1)
+    img *= (1.0 - 0.35 * lines)[..., None]
     # a couple of chipped spots showing brick underneath
     chips = C.smoothstep(0.80, 0.86, N.fbm(rng, h, w, 3, 5))
     img = C.lerp(img, C.rgb((118, 70, 52)) * (0.8 + 0.3 * mott[..., None]), chips[..., None])
-    img += _speckle(rng, h, w, 0.012, -0.08, -0.03)[..., None]
+    img += speckle(rng, h, w, 0.012, -0.08, -0.03)[..., None]
     return img, S
 
 
 def roof_tile1(rng, W, H, S=2):
-    w, h = W * S, H * S
-    yy, xx = _grid_coords(h, w)
+    w, h, yy, xx = sheet(W, H, S)
     th = 16 * S
     tw = 16 * S
     row = (yy // th).astype(int)
@@ -640,26 +452,24 @@ def roof_tile1(rng, W, H, S=2):
     u = np.where(below, u1, u0)
     tid = row_eff * 64 + col
     terra = [(138, 74, 52), (122, 66, 48), (150, 86, 58), (112, 62, 46), (132, 80, 56), (144, 78, 50)]
-    base = _per_id(rng, tid, [C.rgb(c) for c in terra])
+    base = pick(rng, tid, terra)
     surf = N.fbm(rng, h, w, 8, 4)
     img = base * (0.85 + 0.3 * surf[..., None])
     # vertical gap between neighbouring tiles
     gap = np.minimum(u, tw - u) / S
     img *= (1.0 - 0.5 * np.exp(-gap / 0.8))[..., None]
-    # grime under the overlapping edge of the row above (only for pixels that
-    # belong to the lower row)
+    # grime under the overlapping edge of the row above (only for pixels that belong to the lower row)
     dist_to_edge = np.where(below, (ly - curve) / S, 99.0)
     img *= (1.0 - 0.45 * np.exp(-dist_to_edge / 1.6))[..., None]
     moss = C.smoothstep(0.66, 0.8, N.fbm(rng, h, w, 6, 4))
     img = C.lerp(img, C.rgb((84, 92, 56)), (0.6 * moss)[..., None])
-    img += _speckle(rng, h, w, 0.01, -0.06, 0.03)[..., None]
+    img += speckle(rng, h, w, 0.01, -0.06, 0.03)[..., None]
     return img, S
 
 
 def _crate_face(rng, W, H, S, frame=8):
     """Wooden crate face (also used for the prop atlas)."""
-    w, h = W * S, H * S
-    yy, xx = _grid_coords(h, w)
+    w, h, yy, xx = sheet(W, H, S)
     fr = frame * W / 64.0 * S
     grain_h = _grain(rng, h, w, along_x=True, stretch=10.0, rings=2 * np.pi / (4.0 * S))
     grain_v = _grain(rng, h, w, along_x=False, stretch=10.0, rings=2 * np.pi / (4.0 * S))
@@ -702,8 +512,7 @@ def crate1(rng, W, H, S=4):
 
 
 def door_wood1(rng, W, H, S=2):
-    w, h = W * S, H * S
-    yy, xx = _grid_coords(h, w)
+    w, h, yy, xx = sheet(W, H, S)
     widths = np.array([26, 25, 26, 25, 26]) * S
     cum = np.concatenate([[0], np.cumsum(widths)])
     pid = np.clip(np.searchsorted(cum, xx, side="right") - 1, 0, 4)
@@ -743,12 +552,11 @@ def door_wood1(rng, W, H, S=2):
 
 
 def rune_glow1(rng, W, H, S=4):
-    w, h = W * S, H * S
-    yy, xx = _grid_coords(h, w)
+    w, h, yy, xx = sheet(W, H, S)
     mott = N.fbm(rng, h, w, 4, 5)
     stone = C.rgb((44, 44, 52)) * (0.8 + 0.35 * mott[..., None])
-    cracks = _random_walk_mask(rng, w, h, 3, 14, 2.0 * S, 1, wander=1.0)
-    stone *= (1.0 - 0.4 * cracks)[..., None]
+    lines = cracks(rng, w, h, 3, 14, 2.0 * S, 1, wander=1.0)
+    stone *= (1.0 - 0.4 * lines)[..., None]
     # original warding glyph: outer ring, central stave, two chevrons, 4 nodes
     im = Image.new("L", (w, h), 0)
     dr = ImageDraw.Draw(im)
@@ -777,8 +585,7 @@ def rune_glow1(rng, W, H, S=4):
 
 
 def ladder1(rng, W, H, S=2):
-    w, h = W * S, H * S
-    yy, xx = _grid_coords(h, w)
+    w, h, yy, xx = sheet(W, H, S)
     back = C.rgb((34, 30, 28)) * (0.8 + 0.4 * N.fbm(rng, h, w, 4, 4)[..., None])
     grain_v = _grain(rng, h, w, along_x=False, stretch=12.0, rings=2 * np.pi / (4.0 * S))
     grain_h = _grain(rng, h, w, along_x=True, stretch=12.0, rings=2 * np.pi / (4.0 * S))
@@ -821,7 +628,7 @@ def detail_grain(rng, W, H):
     """Grayscale detail texture centred on 128 (multiply x2 is neutral)."""
     hi = N.spectral(rng, H, W, beta=0.6, fmin=0.15)
     mid = N.spectral(rng, H, W, beta=1.4, fmin=0.04)
-    specks = _speckle(rng, H, W, 0.02, -1.5, 1.5)
+    specks = speckle(rng, H, W, 0.02, -1.5, 1.5)
     f = hi * 0.6 + mid * 0.45 + specks
     f = (f - f.mean()) / f.std()
     vals = 128.0 + f * 15.0
@@ -836,12 +643,10 @@ def detail_grain(rng, W, H):
     return q.astype(np.float32) / 255.0
 
 
-# ===========================================================================
-# Ashford Keep set (MVP M7: the temporary art pass; MVP_PLAN 4.6)
-# ===========================================================================
-# Readable placeholders: cobbled yards and lanes, the keep's darker rubble
-# walls, trim on ledge tops, the two site floor markers (warm A, cool B),
-# team banners at the spawns and A / B plaques at the site entrances.
+# ---- Ashford Keep set ----
+
+# Readable placeholders: cobbled yards and lanes, the keep's darker rubble walls, trim on ledge tops, the two site
+# floor markers (warm A, cool B), team banners at the spawns and A / B plaques at the site entrances.
 
 def ak_cobble(rng, W, H, S=2):
     w, h = W * S, H * S
@@ -849,24 +654,24 @@ def ak_cobble(rng, W, H, S=2):
     edge = (f2 - f1) / S + N.spectral(rng, h, w, beta=2.0) * 0.8
     stone_m = C.smoothstep(1.4, 2.6, edge)
     tones = [(104, 98, 90), (92, 88, 84), (112, 104, 94), (86, 82, 78), (98, 92, 86)]
-    base = _per_id(rng, cid, [C.rgb(c) for c in tones])
-    bright = _per_id_scalar(rng, cid, 0.88, 1.1)[..., None]
+    base = pick(rng, cid, tones)
+    bright = per_id(rng, cid, 0.88, 1.1)[..., None]
     dome = np.clip(1.0 - (f1 / S) / 12.0, 0.0, 1.0)
     surf = N.fbm(rng, h, w, 8, 4)
     stone = base * bright * (0.80 + 0.20 * dome[..., None] + 0.16 * surf[..., None])
-    stone += _speckle(rng, h, w, 0.01, -0.08, -0.03)[..., None]
+    stone += speckle(rng, h, w, 0.01, -0.08, -0.03)[..., None]
     mud = C.rgb((58, 50, 40)) * (0.7 + 0.5 * N.fbm(rng, h, w, 10, 3)[..., None])
     return C.lerp(mud, stone, stone_m[..., None]), S
 
 
 def ak_wall(rng, W, H, S=2):
     w, h = W * S, H * S
-    ids, dist, rowi, lu, lv = _running_bond(rng, w, h, 16 * S, [24, 32, 40, 48], S)
+    ids, dist = running_bond(rng, w, h, 16 * S, [24, 32, 40, 48], S)
     d = dist / S + N.spectral(rng, h, w, beta=2.2) * 1.0
     stone_m = C.smoothstep(0.9, 1.7, d)
     greys = [(84, 80, 76), (74, 72, 70), (92, 86, 80), (68, 66, 64), (80, 76, 70)]
-    base = _per_id(rng, ids, [C.rgb(c) for c in greys])
-    bright = _per_id_scalar(rng, ids, 0.86, 1.08)[..., None]
+    base = pick(rng, ids, greys)
+    bright = per_id(rng, ids, 0.86, 1.08)[..., None]
     surf = N.fbm(rng, h, w, 5, 5)
     stone = base * bright * (0.82 + 0.34 * surf[..., None])
     grime = np.exp(-np.clip(d - 1.2, 0, None) / 3.0)
@@ -879,8 +684,7 @@ def ak_wall(rng, W, H, S=2):
 
 
 def ak_trim(rng, W, H, S=2):
-    w, h = W * S, H * S
-    yy, xx = _grid_coords(h, w)
+    w, h, yy, xx = sheet(W, H, S)
     surf = N.fbm(rng, h, w, 4, 4)
     img = C.rgb((150, 140, 122)) * (0.86 + 0.24 * surf[..., None])
     # a bevelled band with dentils: reads as "edge / ledge" from a distance
@@ -888,15 +692,15 @@ def ak_trim(rng, W, H, S=2):
     img[band] *= 0.62
     dent = ((xx // (8 * S)) % 2 == 0) & ((yy % (32 * S)) > 22 * S) & ((yy % (32 * S)) < 28 * S)
     img[dent] *= 0.78
-    img += _speckle(rng, h, w, 0.008, -0.06, -0.02)[..., None]
+    img += speckle(rng, h, w, 0.008, -0.06, -0.02)[..., None]
     return img, S
 
 
-def _ak_marker(rng, W, H, accent, letter, S=2):
+def _ak_marker(rng, W, H, *, accent, letter, S=2):
     """Site floor marker: flagstones with a carved rune ring and the site letter."""
     img, _ = stone_floor1(rng, W, H, S)
     h, w = img.shape[:2]
-    yy, xx = _grid_coords(h, w)
+    yy, xx = grid(h, w)
     r = np.sqrt((xx - w / 2) ** 2 + (yy - h / 2) ** 2) / S
     acc = C.rgb(accent)
     ring = C.smoothstep(3.0, 1.5, np.abs(r - 52.0))
@@ -909,18 +713,9 @@ def _ak_marker(rng, W, H, accent, letter, S=2):
     return img, S
 
 
-def ak_nexus_a(rng, W, H):
-    return _ak_marker(rng, W, H, (236, 150, 52), "A")
-
-
-def ak_nexus_b(rng, W, H):
-    return _ak_marker(rng, W, H, (80, 166, 240), "B")
-
-
-def _ak_banner(rng, W, H, cloth, dark, emblem, S=2):
-    """A hanging cloth banner in a team colour (team first, MVP_PLAN 4.6)."""
-    w, h = W * S, H * S
-    yy, xx = _grid_coords(h, w)
+def _ak_banner(rng, W, H, *, cloth, dark, emblem, S=2):
+    """A hanging cloth banner in a team colour (team first)."""
+    w, h, yy, xx = sheet(W, H, S)
     folds = 0.5 + 0.5 * np.sin(xx * (2 * np.pi / (16.0 * S)) + N.spectral(rng, h, w, beta=2.5) * 0.6)
     weave = N.fbm(rng, h, w, 16, 3)
     img = C.rgb(cloth) * (0.78 + 0.18 * folds[..., None] + 0.10 * weave[..., None])
@@ -946,19 +741,11 @@ def _ak_banner(rng, W, H, cloth, dark, emblem, S=2):
     return img, S
 
 
-def ak_banner_cov(rng, W, H):
-    return _ak_banner(rng, W, H, (214, 104, 34), (70, 30, 16), "flame")
-
-
-def ak_banner_war(rng, W, H):
-    return _ak_banner(rng, W, H, (54, 120, 214), (18, 34, 70), "lantern")
-
-
-def _ak_sign(rng, W, H, accent, letter, S=2):
+def _ak_sign(rng, W, H, *, accent, letter, S=2):
     """A wooden plaque with a big site letter, for the site entrances."""
     img, _ = wood_plank1(rng, W, H, S)
     h, w = img.shape[:2]
-    yy, xx = _grid_coords(h, w)
+    yy, xx = grid(h, w)
     frame = (xx < 4 * S) | (xx >= w - 4 * S) | (yy < 4 * S) | (yy >= h - 4 * S)
     img[frame] = C.rgb(accent) * 0.55
     font.draw_text_centered(img, letter, w // 2 + S, h // 2 + S, (0.0, 0.0, 0.0), scale=6 * S, alpha=0.6)
@@ -966,84 +753,59 @@ def _ak_sign(rng, W, H, accent, letter, S=2):
     return img, S
 
 
-def ak_sign_a(rng, W, H):
-    return _ak_sign(rng, W, H, (240, 160, 64), "A")
+# ---- Registry ----
 
-
-def ak_sign_b(rng, W, H):
-    return _ak_sign(rng, W, H, (96, 176, 244), "B")
-
-
-# ===========================================================================
-# Registry
-# ===========================================================================
-
-def _specs() -> list[TexSpec]:
-    from . import sky as SKY
-    from . import theme_textures as THEME
-    T = TexSpec
-    return [
-        T("gb_floor", "gb_floor", 128, 128, "RGB", "graybox", gb_floor),
-        T("gb_wall", "gb_wall", 128, 128, "RGB", "graybox", gb_wall),
-        T("gb_ceil", "gb_ceil", 128, 128, "RGB", "graybox", gb_ceil),
-        T("gb_trim", "gb_trim", 64, 64, "RGB", "graybox", gb_trim),
-        T("gb_orange", "gb_orange", 128, 128, "RGB", "graybox", gb_orange),
-        T("gb_blue", "gb_blue", 128, 128, "RGB", "graybox", gb_blue),
-        T("gb_nexus_a", "gb_nexus_a", 128, 128, "RGB", "graybox", gb_nexus_a),
-        T("gb_nexus_b", "gb_nexus_b", 128, 128, "RGB", "graybox", gb_nexus_b),
-        T("stone_brick1", "stone_brick1", 256, 256, "RGB", "material", stone_brick1),
-        T("stone_floor1", "stone_floor1", 256, 256, "RGB", "material", stone_floor1),
-        T("stone_block1", "stone_block1", 128, 128, "RGB", "material", stone_block1),
-        T("wood_plank1", "wood_plank1", 128, 128, "RGB", "material", wood_plank1),
-        T("wood_beam1", "wood_beam1", 64, 128, "RGB", "material", wood_beam1),
-        T("metal_plate1", "metal_plate1", 128, 128, "RGB", "material", metal_plate1),
-        T("{grate1", "{grate1", 64, 64, "RGBA", "material", grate1),
-        T("rock1", "rock1", 256, 256, "RGB", "material", rock1),
-        T("dirt1", "dirt1", 128, 128, "RGB", "material", dirt1),
-        T("grass1", "grass1", 128, 128, "RGB", "material", grass1),
-        T("plaster1", "plaster1", 128, 128, "RGB", "material", plaster1),
-        T("roof_tile1", "roof_tile1", 128, 128, "RGB", "material", roof_tile1),
-        T("crate1", "crate1", 64, 64, "RGB", "material", crate1),
-        T("door_wood1", "door_wood1", 128, 256, "RGB", "material", door_wood1),
-        T("rune_glow1", "rune_glow1", 64, 64, "RGB", "material", rune_glow1),
-        T("ladder1", "ladder1", 64, 128, "RGB", "material", ladder1),
-        T("*water1", "water1", 128, 128, "RGB", "material", water1),
-        T("ak_cobble", "ak_cobble", 128, 128, "RGB", "material", ak_cobble),
-        T("ak_wall", "ak_wall", 128, 128, "RGB", "material", ak_wall),
-        T("ak_trim", "ak_trim", 64, 64, "RGB", "material", ak_trim),
-        T("ak_nexus_a", "ak_nexus_a", 128, 128, "RGB", "material", ak_nexus_a),
-        T("ak_nexus_b", "ak_nexus_b", 128, 128, "RGB", "material", ak_nexus_b),
-        T("ak_banner_cov", "ak_banner_cov", 64, 128, "RGB", "material", ak_banner_cov),
-        T("ak_banner_war", "ak_banner_war", 64, 128, "RGB", "material", ak_banner_war),
-        T("ak_sign_a", "ak_sign_a", 64, 64, "RGB", "material", ak_sign_a),
-        T("ak_sign_b", "ak_sign_b", 64, 64, "RGB", "material", ak_sign_b),
-        T("sky_dusk", "sky_dusk", 128, 128, "RGB", "sky", SKY.sky_dusk_flat),
-        *[T(n, n, 128, 128, "RGB", "sky", SKY.flat_standin(n)) for n in SKY.SKIES],  # painted skies (sky.py)
-        T("clip", "clip", 64, 64, "RGB", "tool", tool_clip),
-        T("skip", "skip", 64, 64, "RGB", "tool", tool_skip),
-        T("hint", "hint", 64, 64, "RGB", "tool", tool_hint),
-        T("trigger", "trigger", 64, 64, "RGB", "tool", tool_trigger),
-        T("origin", "origin", 64, 64, "RGB", "tool", tool_origin),
-        T("nodraw", "nodraw", 64, 64, "RGB", "tool", tool_nodraw),
-    ] + THEME.specs(T)
-
-
-WORLD_TEXTURES = None  # populated lazily (sky module imports this one)
-
-
-def world_textures() -> list[TexSpec]:
-    global WORLD_TEXTURES
-    if WORLD_TEXTURES is None:
-        WORLD_TEXTURES = _specs()
-    return WORLD_TEXTURES
-
-
-DETAIL = TexSpec("detail_grain", "detail_grain", 128, 128, "L", "detail", detail_grain)
+WORLD_TEXTURES = [
+    T("gb_floor", 128, 128, _graybox, base=(92, 92, 92)),
+    T("gb_wall", 128, 128, _graybox, base=(128, 128, 128)),
+    T("gb_ceil", 128, 128, _graybox, base=(112, 112, 116)),
+    T("gb_trim", 64, 64, gb_trim),
+    T("gb_orange", 128, 128, _graybox, base=(176, 104, 52)),
+    T("gb_blue", 128, 128, _graybox, base=(60, 112, 176)),
+    T("gb_nexus_a", 128, 128, _nexus, base=(96, 86, 76), accent=(232, 150, 56), letter="A"),
+    T("gb_nexus_b", 128, 128, _nexus, base=(76, 86, 98), accent=(72, 158, 232), letter="B"),
+    T("stone_brick1", 256, 256, stone_brick1),
+    T("stone_floor1", 256, 256, stone_floor1),
+    T("stone_block1", 128, 128, stone_block1),
+    T("wood_plank1", 128, 128, wood_plank1),
+    T("wood_beam1", 64, 128, wood_beam1),
+    T("metal_plate1", 128, 128, metal_plate1),
+    T("{grate1", 64, 64, grate1, mode="RGBA"),
+    T("rock1", 256, 256, rock1),
+    T("dirt1", 128, 128, dirt1),
+    T("grass1", 128, 128, grass1),
+    T("plaster1", 128, 128, plaster1),
+    T("roof_tile1", 128, 128, roof_tile1),
+    T("crate1", 64, 64, crate1),
+    T("door_wood1", 128, 256, door_wood1),
+    T("rune_glow1", 64, 64, rune_glow1),
+    T("ladder1", 64, 128, ladder1),
+    T("*water1", 128, 128, water1),
+    T("ak_cobble", 128, 128, ak_cobble),
+    T("ak_wall", 128, 128, ak_wall),
+    T("ak_trim", 64, 64, ak_trim),
+    T("ak_nexus_a", 128, 128, _ak_marker, accent=(236, 150, 52), letter="A"),
+    T("ak_nexus_b", 128, 128, _ak_marker, accent=(80, 166, 240), letter="B"),
+    T("ak_banner_cov", 64, 128, _ak_banner, cloth=(214, 104, 34), dark=(70, 30, 16), emblem="flame"),
+    T("ak_banner_war", 64, 128, _ak_banner, cloth=(54, 120, 214), dark=(18, 34, 70), emblem="lantern"),
+    T("ak_sign_a", 64, 64, _ak_sign, accent=(240, 160, 64), letter="A"),
+    T("ak_sign_b", 64, 64, _ak_sign, accent=(96, 176, 244), letter="B"),
+    T("sky_dusk", 128, 128, SKY.sky_dusk_flat),
+    *(T(n, 128, 128, SKY.flat_standin, sky=n) for n in SKY.SKIES),
+    T("clip", 64, 64, _tool, c1=(184, 64, 168), c2=(124, 40, 112), label="CLIP"),
+    T("skip", 64, 64, _tool, c1=(52, 104, 104), c2=(36, 72, 72), label="SKIP", pattern="check"),
+    T("hint", 64, 64, _tool, c1=(214, 60, 72), c2=(150, 34, 44), label="HINT", pattern="hatch"),
+    T("trigger", 64, 64, _tool, c1=(228, 146, 40), c2=(172, 100, 22), label="TRIGGER"),
+    T("origin", 64, 64, tool_origin),
+    T("nodraw", 64, 64, _tool, c1=(208, 196, 64), c2=(160, 150, 40), label="NODRAW", pattern="check",
+      text=(1, 1, 0.85)),
+    *THEME.THEMES,
+]
 
 
 def generate() -> list[str]:
     written = []
-    for spec in world_textures():
+    for spec in WORLD_TEXTURES:
         rng = C.rng_for("tex/" + spec.name)
         path = C.out_path("textures", spec.file + ".png")
         res = spec.func(rng, spec.width, spec.height)
@@ -1057,19 +819,16 @@ def generate() -> list[str]:
             C.finish_rgb(res, path)
         written.append(C.rel_content(path))
     rng = C.rng_for("tex/detail_grain")
-    path = C.out_path("textures", DETAIL.file + ".png")
-    C.save_gray(detail_grain(rng, DETAIL.width, DETAIL.height), path)
+    path = C.out_path("textures", "detail_grain.png")
+    C.save_gray(detail_grain(rng, 128, 128), path)
     written.append(C.rel_content(path))
     return written
 
 
-# ===========================================================================
-# Preview contact sheet
-# ===========================================================================
+# ---- Preview contact sheet ----
 
 def make_preview_sheet() -> str:
-    from . import sky as SKY
-    entries = [(s.name, C.content_dir() / "textures" / (s.file + ".png")) for s in world_textures()]
+    entries = [(s.name, C.content_dir() / "textures" / (s.file + ".png")) for s in WORLD_TEXTURES]
     entries.append(("detail_grain", C.content_dir() / "textures" / "detail_grain.png"))
     for face in SKY.FACES:
         entries.append((f"sky_{face}", C.content_dir() / "textures" / "sky" / f"sky_dusk_{face}.png"))

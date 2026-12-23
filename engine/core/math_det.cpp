@@ -1,16 +1,6 @@
-// Deterministic trigonometry and scalar helpers (see math_scalar.h).
-//
-// Method: every function widens its float argument to double, performs range
-// reduction and evaluates a truncated Taylor series with Horner's scheme
-// using only +, -, *, / and sqrt (all correctly rounded IEEE-754 operations),
-// then rounds once to float. With FP contraction disabled (-ffp-contract=off,
-// /fp:precise) every compiler must produce the same bits. The truncation
-// error of each series is below 1e-13, far under half a float ulp, so the
-// float results are within one ulp of the exact values.
-//
-// The polynomial coefficients are the textbook Taylor coefficients 1/n! and
-// (-1)^n/(2n+1); the pi/2 splitting constants are the binary expansion of
-// pi/2 cut after 33 bits (hi) plus the double nearest the remainder (lo).
+// Deterministic trigonometry and scalar helpers (see math_scalar.h). With FP contraction disabled (-ffp-contract=off,
+// /fp:precise) every compiler must produce the same bits. The truncation error of each series is below 1e-13, far under
+// half a float ulp, so the float results are within one ulp of the exact values.
 #include <cmath>
 
 #include "engine/core/math_scalar.h"
@@ -174,24 +164,7 @@ f32 det_atan(f32 x) { return static_cast<f32>(atan_d(static_cast<f64>(x))); }
 
 f32 det_atan2(f32 y, f32 x) { return static_cast<f32>(atan2_d(static_cast<f64>(y), static_cast<f64>(x))); }
 
-f32 det_acos(f32 x) {
-    if (x != x) return x;
-    f64 v = static_cast<f64>(x);
-    v = v < -1.0 ? -1.0 : (v > 1.0 ? 1.0 : v);
-    // acos(v) = atan2(sqrt(1 - v^2), v); v*v is exact in double for float v.
-    return static_cast<f32>(atan2_d(std::sqrt(1.0 - v * v), v));
-}
-
-f32 det_asin(f32 x) {
-    if (x != x) return x;
-    f64 v = static_cast<f64>(x);
-    v = v < -1.0 ? -1.0 : (v > 1.0 ? 1.0 : v);
-    return static_cast<f32>(atan2_d(v, std::sqrt(1.0 - v * v)));
-}
-
-// ---------------------------------------------------------------------------
-// Angles and quantisation
-// ---------------------------------------------------------------------------
+// ---- Angles and quantisation ----
 
 f32 angle_mod(f32 degrees) {
     if (!std::isfinite(degrees)) return 0.0f;
@@ -212,27 +185,6 @@ u16 angle_to_u16(f32 degrees) {
     const f32 a = angle_mod(degrees);
     const i32 q = round_to_i32(a * (65536.0f / 360.0f));
     return static_cast<u16>(q & 0xFFFF);
-}
-
-u32 quantize_range(f32 value, f32 min, f32 max, u32 bits) {
-    if (bits == 0) return 0;
-    if (bits > 31) bits = 31;
-    const u32 steps = (1u << bits) - 1u;
-    if (!(max > min)) return 0;
-    if (!(value == value)) value = min;
-    const f64 t = (static_cast<f64>(clamp(value, min, max)) - min) / (static_cast<f64>(max) - min);
-    const f64 q = std::floor(t * steps + 0.5);
-    // An infinite bound makes t NaN (inf / inf): NaN -> integer is UB, quantise it to 0.
-    if (!(q > 0.0)) return 0;
-    return static_cast<u32>(q > steps ? steps : q);
-}
-
-f32 dequantize_range(u32 value, f32 min, f32 max, u32 bits) {
-    if (bits == 0) return min;
-    if (bits > 31) bits = 31;
-    const u32 steps = (1u << bits) - 1u;
-    if (value >= steps) return max;
-    return static_cast<f32>(static_cast<f64>(min) + (static_cast<f64>(max) - min) * value / steps);
 }
 
 }  // namespace grim

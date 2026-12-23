@@ -1,24 +1,6 @@
-// The Covenant's routes to a site and a bot's detour around a character,
-// found on the navmesh (see bot_routes.h).
-//
-// A route is the shortest way from the spawn through one "via" point to the
-// site. Every navmesh polygon's centre is a candidate via; the candidates are
-// tried from the shortest route to the longest and one is kept when its route
-//   * is at most kRouteStretch times as long as the shortest route,
-//   * stays clear of the site before the via (it does not walk through the
-//     site to come back),
-//   * goes through the via (the shortest way between the points kViaSpan
-//     before and after it is not a shortcut past it: no dead end, no detour),
-//   * runs apart from each route kept before for kLaneLength or more. A
-//     point of it is apart when it is not near the other route and no
-//     straight walk leads there: only walls make another lane, so a wide arc
-//     through an open yard or the other side of a pillar is the same route.
-// The first two keep the route sensible, the last two make it another lane
-// of the map and not a variant of a kept one.
-//
-// A detour is found the same way on a small scale: the polygon centres near
-// the bot are the candidates, and the shortest walk through one of them that
-// stays clear of the blocker wins.
+// The Covenant's routes to a site and a bot's detour around a character, found on the navmesh (see bot_routes.h). A
+// route is the shortest way from the spawn through one "via" point to the site. Every navmesh polygon's centre is a
+// candidate via; the candidates are tried from the shortest route to the longest and one is kept when its route
 #include "game/server/bot_routes.h"
 
 #include <cmath>

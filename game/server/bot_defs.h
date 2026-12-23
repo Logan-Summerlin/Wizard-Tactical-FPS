@@ -1,14 +1,4 @@
-// Bot definitions: skill levels, names and buy lists (defs/bots.gdf;
-// docs/design/bots.md 5).
-//
-//   BotDefs defs;
-//   defs.load(text, "defs/bots.gdf", world.items());   // or load_builtin(items)
-//   const BotSkill& s = defs.skill(BotDifficulty::Normal);
-//   const BotBuyList& b = defs.buy(kTeamCovenant);
-//
-// Item names resolve to ItemTable ids at load (unknown names are dropped
-// with a warning), so the brains never compare strings. Plain data: no
-// allocation after load.
+// Bot definitions: skill levels, names and buy lists (defs/bots.gdf).
 #pragma once
 
 #include <string_view>
@@ -42,7 +32,7 @@ struct BotSkill {
     f32 head_chance = 0.2f;   // share of engagements aimed at the head
     f32 stop_chance = 0.5f;   // share of casts made standing still
     f32 tap_interval = 0.3f;  // seconds between presses of the trigger (at least); see trigger_ready()
-    BotItemList utility;      // utilities it throws (M6)
+    BotItemList utility;      // utilities it throws
 };
 
 struct BotBuyList {

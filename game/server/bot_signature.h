@@ -1,27 +1,5 @@
-// Bot archetypes and signature spells (MVP M8; docs/design/bots.md 9):
-// which archetype a Sunder bot picks for its role, where a Wizard bot raises
-// its Arcane Barrier, when a Warlock bot throws its Hex Mark.
-//
-//   if (u16 arg = bot_archetype_pick(ctx, p, slot)) out.action = PlayerAction::Archetype, out.action_arg = arg;
-//   Vec3 at; if (bot_choose_barrier(ctx, p, goal, goal_pos, &at)) caster.start(at, tick);
-//   each tick: if (caster.run(ctx, p, view_yaw, view_pitch, &want_yaw, &want_pitch, &out)) ... the bot stands still
-//   if (bot_hex_mark_wanted(ctx, p, target)) out.cmd.buttons |= kButtonSpell;   // one press, on the target
-//
-// Like the utility rules (bot_utility.h), the rules name no archetype: a role
-// wants a signature by its delivery (a Barrier or a bolt), and the archetype
-// whose signature that is gets picked when the team's limit allows it.
-//
-//   * Picks, while the phase allows them (sv_archetype_pick_open): a Warden
-//     holding a site and a Covenant bot that does not lead the execute take
-//     the Barrier; the Warden rotator and the Covenant bots that lead the
-//     execute (onto the site centre) the bolt; the other one when the limit is
-//     reached.
-//   * The Barrier: a Warden holding or rotating to a site raises it on a choke
-//     hint between the site and an enemy the team knows about; a Covenant bot
-//     raises it between a teammate planting (or the planted Rift) and the
-//     Wardens' entry onto the site. Never next to a Barrier of its team.
-//   * The Hex Mark: on an enemy the bot has just started fighting, once the
-//     reaction time has passed and the view is on it, unless it is Marked.
+// Bot archetypes and signature spells: which archetype a Sunder bot picks for its role, where a Wizard bot raises its
+// Arcane Barrier, when a Warlock bot throws its Hex Mark. Never next to a Barrier of its team.
 #pragma once
 
 #include "game/server/bot_context.h"
@@ -42,9 +20,8 @@ bool bot_choose_barrier(const BotContext& ctx, const PlayerComponent& p, BotGoal
 // a charge, the phase, the target not Marked yet.
 bool bot_hex_mark_wanted(const BotContext& ctx, const PlayerComponent& p, u32 target);
 
-// One Barrier from start to release: stop, turn the view onto the floor point, hold the signature
-// key for a few ticks (the ghost shows), release on a placement the server takes. Gives up after
-// kGiveUpTicks or when the view finds no placement.
+// One Barrier from start to release: stop, turn the view onto the floor point, hold the signature key for a few ticks
+// (the ghost shows), release on a placement the server takes.
 class BotBarrierCaster {
 public:
     static constexpr u32 kGiveUpTicks = 128;  // 2 s

@@ -1,11 +1,5 @@
-// PVS row run-length coding shared by the .gbsp loader (engine/bsp) and the
-// map compiler (tools/grimc).
-//
-// A decompressed PVS row is `row_bytes` bytes; bit c (byte c >> 3, bit c & 7)
-// set means cluster c is potentially visible. Rows are compressed the Quake
-// way (engine/formats/gbsp.h VisHeader): a non-zero byte is copied as is; a
-// zero byte is followed by a count byte (1..255) giving the number of zero
-// bytes to emit.
+// PVS row run-length coding shared by the .gbsp loader (engine/bsp) and the map compiler (tools/grimc). A decompressed
+// PVS row is `row_bytes` bytes; bit c (byte c >> 3, bit c & 7) set means cluster c is potentially visible.
 #pragma once
 
 #include "engine/core/array.h"
@@ -13,10 +7,8 @@
 
 namespace grim {
 
-// Decompresses one row starting at `src[offset]` into `out` (row_bytes).
-// Strict: fails (returns false) if the data ends before the row is complete
-// or a zero run would write past the end of the row. On success `*consumed`
-// (optional) receives the number of compressed bytes read.
+// Decompresses one row starting at `src[offset]` into `out` (row_bytes). Strict: fails (returns false) if the data ends
+// before the row is complete or a zero run would write past the end of the row.
 bool vis_decompress_row(Span<const u8> src, usize offset, u8* out, u32 row_bytes, usize* consumed = nullptr);
 
 // Appends the compressed form of `row` (row_bytes bytes) to `out`.

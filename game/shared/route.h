@@ -1,23 +1,4 @@
-// Bot routes: content/maps/<map>.route.gdf (docs/design/game.md 11).
-//
-//   // lab_movement.route.gdf
-//   route bhop {
-//       description "Bunny-hop strip, lane 0, west to east"
-//       loop        false
-//       item        dagger           // item the bot holds (fastest: 250 u/s)
-//       point  -384     0   0        // x y z [radius] [flags...]
-//       point  -384 -1280   0  64 run
-//       point  4400 -1280   0  96
-//   }
-//
-// A point is a position on the floor: z is the FEET height (the floor the
-// bot stands on), not the hull centre. radius (default 48) is the horizontal
-// distance at which the point counts as reached. Flags: `run` (do not
-// bunny-hop toward this point: doorways, stairs, tight turns), `jump` (jump
-// when reaching it), `crouch` (crouch-jump: hold duck while airborne toward
-// it), `walk` (walk toward it), `precise` (stop and settle on it).
-//
-// Parsing allocates (load time); a parsed RouteSet is fixed-size data.
+// Bot routes: content/maps/<map>.route.gdf.
 #pragma once
 
 #include <string_view>

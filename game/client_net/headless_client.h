@@ -1,18 +1,5 @@
-// HeadlessClient: a NetClient driven by an input generator, without render
-// or audio (Spike C bots, network tests, load tests). Several run in one
-// process; each owns its NetClient but borrows its transport.
-//
-//   game::HeadlessClient* bot = grim::mem_new<game::HeadlessClient>(grim::MemTag::Network);
-//   game::HeadlessConfig hc;  hc.net.name = "bot1";  hc.behavior = HeadlessBehavior::Random;  hc.seed = 1;
-//   bot->init(hc);
-//   bot->connect(transport, address);
-//   per frame: bot->update(now);
-//
-// Route behaviour loads maps/<map>.route.gdf through the VFS (or uses the
-// routes given in HeadlessConfig::routes) when a gamestate arrives, picks
-// route `route_name` (or index `route_index % count`, or `seed % count` when
-// route_index is negative), and falls back to
-// Random when the map has no routes.
+// HeadlessClient: a NetClient driven by an input generator, without render or audio (network tests, load tests).
+// Several run in one process; each owns its NetClient but borrows its transport.
 #pragma once
 
 #include "game/client_net/cl_input.h"

@@ -127,7 +127,7 @@ State& st() {
     return s;
 }
 
-// --- helpers ---------------------------------------------------------------
+// ---- helpers ----
 
 struct Hit {
     Vec3 pos;
@@ -215,10 +215,9 @@ i32 find_clip(const Model* m, std::string_view name) {
     return c;
 }
 
-// Named team colours for mv_team. modelview links no game code, so these
-// repeat the game's two team colours (game/client/cl_team_colors.h, decision
-// D-40); "ember" and "azure" are the old names, still passed by the
-// character preview tool (tools/content_gen/preview.py) and smoke.py.
+// Named team colours for mv_team. modelview links no game code, so these repeat the game's two team colours
+// (game/client/cl_team_colors.h); "ember" and "azure" are the old names, still passed by the character preview tool
+// (tools/content_gen/preview.py) and smoke.py.
 struct NamedColor {
     const char* name;
     Vec3 rgb;
@@ -309,7 +308,7 @@ FxSpawnParams params_at_crosshair() {
     return p;
 }
 
-// --- commands ----------------------------------------------------------------
+// ---- commands ----
 
 void cmd_model(const CmdArgs& a) {
     if (a.argc() < 2) {
@@ -386,8 +385,8 @@ void cmd_team(const CmdArgs& a) {
     for (u32 i = begin; i < s.model_count; ++i) s.models[i].team = team;
 }
 
-// The game's character look (PREALPHA_PLAN §6): a rim light of this colour
-// and the light floor (MODEL_MIN_LIGHT); "0 0 0" is the floor alone.
+// The game's character look: a rim light of this colour and the light floor (MODEL_MIN_LIGHT); "0 0 0" is the floor
+// alone.
 void cmd_rim(const CmdArgs& a) {
     State& s = st();
     Vec3 rim;
@@ -679,7 +678,7 @@ ConCommand setpos_cmd("setpos", cmd_setpos, "setpos x y z: camera position");
 ConCommand setang_cmd("setang", cmd_setang, "setang pitch yaw roll: camera angles");
 ConCommand getpos_cmd("getpos", cmd_getpos, "Prints the camera position and angles");
 
-// --- per-frame ----------------------------------------------------------------
+// ---- per-frame ----
 
 void move_camera(f32 dt) {
     State& s = st();
@@ -775,8 +774,6 @@ void draw_hud() {
 }
 
 }  // namespace
-
-// ---------------------------------------------------------------------------
 
 bool scene_init(const char* map_name) {
     State& s = st();

@@ -1,12 +1,6 @@
-// Map entity spawning from the .gbsp entity lump, per the FGD
-// (editor/trenchbroom/spellstrike.fgd; docs/design/game.md 5.3).
-//
-// Coordinates: player-sized point entities (info_player_*, info_teleport_
-// destination, info_target_dummy) are authored with their origin at the
-// HULL CENTRE, 40 units above the floor (hull half height 36 + 4, see
-// content/maps/README.md and tools/content_gen/mapgen SPAWN_Z). Players and
-// dummies are created with pmove_spawn_state(origin) and dropped to the floor
-// (pmove_drop_to_floor), so they rest at floor + 36 + 1/32.
+// Map entity spawning from the .gbsp entity lump, per the FGD (editor/trenchbroom/spellstrike.fgd). Coordinates:
+// player-sized point entities (info_player_*, info_teleport_ destination, info_target_dummy) are authored with their
+// origin at the HULL CENTRE, 40 units above the floor (hull half height 36 + 4).
 #include <cstring>
 #include <iterator>
 
@@ -404,8 +398,7 @@ struct Spawner {
             return;
         }
         const u16 name = w.entity(h)->targetname;
-        // The light compiler gives every targetname its own switchable style
-        // (32, 33, ... in first-seen entity order); see docs/design/game.md 5.4.
+        // The light compiler gives every targetname its own switchable style (32, 33, ... in first-seen entity order).
         l->style = name ? switchable_style(name) : 0;
         l->on = (key_flags(ents, i) & 1u) == 0;
         w.entity(h)->flags |= kEntStatic | kEntHidden;
@@ -507,11 +500,8 @@ struct Spawner {
     void spawn(u32 i);
 };
 
-// ---- The spawn table ----------------------------------------------------------------------
-// Every map entity class the game spawns, by exact classname. This table is
-// the game's side of the entity schema (content/defs/entities.gdf): unit_game
-// checks that the schema declares exactly these classes (plus any class
-// starting with kSpawnWorldPrefix).
+// ---- The spawn table ----
+// Every map entity class the game spawns, by exact classname.
 using SpawnFn = void (*)(Spawner& s, u32 i);
 struct SpawnClass {
     std::string_view classname;

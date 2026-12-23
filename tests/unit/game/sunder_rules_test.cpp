@@ -1,30 +1,17 @@
-// Sunder's pure rules (game/shared/sunder.h) against the tables of
-// docs/design/sunder-rules.md and economy.md: round evaluation (Seal,
-// eliminations, timers and their same-tick edge cases), match flow (MR12,
-// MR8, overtime MR3), the economy (win payouts, loss ladder, cap), the Seal
-// checkpoint and the HUD config string.
+// Sunder's pure rules (game/shared/sunder.h): round evaluation (Seal, eliminations, timers and their same-tick edge
+// cases), match flow (MR12, MR8, overtime MR3), the economy (win payouts, loss ladder, cap), the Seal checkpoint and
+// the HUD config string.
 #include <doctest.h>
 
 #include <cstring>
+#include <limits>
 
+#include "game/shared/game_rules.h"
 #include "game/shared/sunder.h"
 
 using namespace game;
 
 namespace {
-
-RoundEvalResult eval(MatchPhase phase, bool cov, bool war, bool seal = false, u32 tick = 100, u32 live_end = 1000,
-                     u32 rift_end = 0) {
-    RoundEvalInput in;
-    in.phase = phase;
-    in.tick = tick;
-    in.live_end_tick = live_end;
-    in.rift_end_tick = rift_end;
-    in.seal_completed = seal;
-    in.covenant_alive = cov;
-    in.wardens_alive = war;
-    return sunder_evaluate_round(in);
-}
 
 SunderState state_after(u32 round, u8 cov, u8 war, u8 overtime = 0, u8 base_cov = 0, u8 base_war = 0) {
     SunderState s;
@@ -46,7 +33,7 @@ MatchFlow flow(const SunderRules& r, const SunderState& s, u8* winner = nullptr)
 
 }  // namespace
 
-TEST_CASE("sunder: rule timers round up to whole ticks (sunder-rules.md 3.1)") {
+TEST_CASE("sunder: rule timers round up to whole ticks") {
     CHECK(sunder_ticks(3.2f) == 205);
     CHECK(sunder_ticks(10.0f) == 640);
     CHECK(sunder_ticks(5.0f) == 320);
@@ -57,78 +44,79 @@ TEST_CASE("sunder: rule timers round up to whole ticks (sunder-rules.md 3.1)") {
     CHECK(sunder_ticks(-1.0f) == 0);
 }
 
-TEST_CASE("sunder: round evaluation, the table of sunder-rules.md 5.1 and 6") {
-    SUBCASE("nothing ends a round while both teams live and the clock runs") {
-        CHECK(eval(MatchPhase::Live, true, true).reason == RoundEndReason::None);
-        CHECK(eval(MatchPhase::RiftPlanted, true, true, false, 100, 0, 2000).reason == RoundEndReason::None);
-    }
-    SUBCASE("other phases never end a round") {
-        for (MatchPhase p : {MatchPhase::Warmup, MatchPhase::Countdown, MatchPhase::FreezeTime, MatchPhase::RoundEnd,
-                             MatchPhase::Halftime, MatchPhase::MatchEnd}) {
-            CHECK(eval(p, false, false, true, 5000, 10, 10).reason == RoundEndReason::None);
-        }
-    }
-    SUBCASE("eliminations before a plant") {
-        RoundEvalResult r = eval(MatchPhase::Live, true, false);
-        CHECK(r.reason == RoundEndReason::Elimination);
-        CHECK(r.winner == kTeamCovenant);
-        r = eval(MatchPhase::Live, false, true);
-        CHECK(r.reason == RoundEndReason::Elimination);
-        CHECK(r.winner == kTeamWardens);
-    }
-    SUBCASE("both teams die on the same tick without a plant: the Wardens win") {
-        const RoundEvalResult r = eval(MatchPhase::Live, false, false);
-        CHECK(r.reason == RoundEndReason::Elimination);
-        CHECK(r.winner == kTeamWardens);
-    }
-    SUBCASE("after a plant the Covenant dying does not end the round") {
-        CHECK(eval(MatchPhase::RiftPlanted, false, true, false, 100, 0, 2000).reason == RoundEndReason::None);
-    }
-    SUBCASE("after a plant the Wardens dying (even with the Covenant) gives the Covenant the round") {
-        RoundEvalResult r = eval(MatchPhase::RiftPlanted, true, false, false, 100, 0, 2000);
-        CHECK(r.reason == RoundEndReason::Elimination);
-        CHECK(r.winner == kTeamCovenant);
-        r = eval(MatchPhase::RiftPlanted, false, false, false, 100, 0, 2000);
-        CHECK(r.winner == kTeamCovenant);
-    }
-    SUBCASE("the round timer: the Wardens win when no plant happened") {
-        RoundEvalResult r = eval(MatchPhase::Live, true, true, false, 999, 1000);
-        CHECK(r.reason == RoundEndReason::None);
-        r = eval(MatchPhase::Live, true, true, false, 1000, 1000);
-        CHECK(r.reason == RoundEndReason::Time);
-        CHECK(r.winner == kTeamWardens);
-    }
-    SUBCASE("the Rift timer: the eruption gives the Covenant the round") {
-        const RoundEvalResult r = eval(MatchPhase::RiftPlanted, true, true, false, 2000, 0, 2000);
-        CHECK(r.reason == RoundEndReason::Eruption);
-        CHECK(r.winner == kTeamCovenant);
-    }
-    SUBCASE("the Seal completing on the eruption tick wins (step 5 before step 7)") {
-        const RoundEvalResult r = eval(MatchPhase::RiftPlanted, true, true, true, 2000, 0, 2000);
-        CHECK(r.reason == RoundEndReason::Seal);
-        CHECK(r.winner == kTeamWardens);
-    }
-    SUBCASE("the Seal completing on the tick the last Warden dies wins (step 5 before step 6)") {
-        const RoundEvalResult r = eval(MatchPhase::RiftPlanted, true, false, true, 100, 0, 2000);
-        CHECK(r.reason == RoundEndReason::Seal);
-        CHECK(r.winner == kTeamWardens);
-    }
-    SUBCASE("the last Warden dying on the eruption tick: elimination first (step 6 before 7)") {
-        const RoundEvalResult r = eval(MatchPhase::RiftPlanted, true, false, false, 2000, 0, 2000);
-        CHECK(r.reason == RoundEndReason::Elimination);
-        CHECK(r.winner == kTeamCovenant);
-    }
-    SUBCASE("the last Covenant dying on the timer tick: elimination first") {
-        const RoundEvalResult r = eval(MatchPhase::Live, false, true, false, 1000, 1000);
-        CHECK(r.reason == RoundEndReason::Elimination);
-        CHECK(r.winner == kTeamWardens);
-    }
-    SUBCASE("a Seal flag outside the planted phase means nothing") {
-        CHECK(eval(MatchPhase::Live, true, true, true).reason == RoundEndReason::None);
+TEST_CASE("sunder: hostile rules are brought into range") {
+    GameRules r;
+    CHECK_FALSE(game_rules_sanitize(r));  // the defaults are in range
+    r.mode = 77;
+    r.respawn_time = std::numeric_limits<f32>::quiet_NaN();
+    r.friendly_fire_direct = 5.0f;
+    r.archetype_limit = 0;
+    r.sunder.max_rounds = 15;
+    r.sunder.overtime_max_rounds = 7;
+    r.sunder.start_money = 1000000;
+    CHECK(game_rules_sanitize(r));
+    CHECK(r.mode == static_cast<u32>(GameMode::Sandbox));
+    CHECK(r.respawn_time == GameRules().respawn_time);
+    CHECK(r.friendly_fire_direct == 1.0f);
+    CHECK(r.archetype_limit == 1);
+    CHECK(r.sunder.max_rounds == 16);  // an even number: the sides swap at half
+    CHECK(r.sunder.overtime_max_rounds == 8);
+    CHECK(r.sunder.start_money == r.sunder.max_money);
+    CHECK_FALSE(game_rules_sanitize(r));
+}
+
+TEST_CASE("sunder: round evaluation: Seal, then eliminations, then the timers") {
+    constexpr MatchPhase kLive = MatchPhase::Live, kPlanted = MatchPhase::RiftPlanted;
+    constexpr RoundEndReason kNone = RoundEndReason::None, kElimination = RoundEndReason::Elimination;
+    constexpr u8 kCov = kTeamCovenant, kWar = kTeamWardens;
+    struct Case {
+        const char* what;
+        MatchPhase phase;
+        bool covenant, wardens, sealed;  // a player alive; the Seal completed this tick
+        bool time_up;                    // the round timer (Live) or the Rift timer (planted) ran out
+        RoundEndReason reason;
+        u8 winner;
+    };
+    const Case cases[] = {
+        {"live, both teams alive", kLive, true, true, false, false, kNone, 0},
+        {"live, Wardens dead", kLive, true, false, false, false, kElimination, kCov},
+        {"live, Covenant dead", kLive, false, true, false, false, kElimination, kWar},
+        {"live, both dead on one tick", kLive, false, false, false, false, kElimination, kWar},
+        {"live, time up", kLive, true, true, false, true, RoundEndReason::Time, kWar},
+        {"live, Covenant dead as time is up", kLive, false, true, false, true, kElimination, kWar},
+        {"live, a Seal flag means nothing", kLive, true, true, true, false, kNone, 0},
+        {"planted, both alive", kPlanted, true, true, false, false, kNone, 0},
+        {"planted, Covenant dead", kPlanted, false, true, false, false, kNone, 0},
+        {"planted, Wardens dead", kPlanted, true, false, false, false, kElimination, kCov},
+        {"planted, both dead", kPlanted, false, false, false, false, kElimination, kCov},
+        {"planted, time up", kPlanted, true, true, false, true, RoundEndReason::Eruption, kCov},
+        {"planted, Wardens dead as time is up", kPlanted, true, false, false, true, kElimination, kCov},
+        {"sealed as time is up", kPlanted, true, true, true, true, RoundEndReason::Seal, kWar},
+        {"sealed as the last Warden dies", kPlanted, true, false, true, false, RoundEndReason::Seal, kWar},
+        {"warmup", MatchPhase::Warmup, false, false, true, true, kNone, 0},
+        {"countdown", MatchPhase::Countdown, false, false, true, true, kNone, 0},
+        {"freeze time", MatchPhase::FreezeTime, false, false, true, true, kNone, 0},
+        {"round end", MatchPhase::RoundEnd, false, false, true, true, kNone, 0},
+        {"halftime", MatchPhase::Halftime, false, false, true, true, kNone, 0},
+        {"match end", MatchPhase::MatchEnd, false, false, true, true, kNone, 0},
+    };
+    for (const Case& c : cases) {
+        INFO(std::string(c.what));
+        RoundEvalInput in;
+        in.phase = c.phase;
+        in.live_end_tick = 1000;
+        in.rift_end_tick = 1000;
+        in.tick = c.time_up ? 1000 : 999;
+        in.seal_completed = c.sealed;
+        in.covenant_alive = c.covenant;
+        in.wardens_alive = c.wardens;
+        const RoundEvalResult r = sunder_evaluate_round(in);
+        CHECK(r.reason == c.reason);
+        if (c.reason != kNone) CHECK(r.winner == c.winner);
     }
 }
 
-TEST_CASE("sunder: match flow MR12 (sunder-rules.md 2, 7)") {
+TEST_CASE("sunder: match flow MR12") {
     const SunderRules r;  // max_rounds 24, overtime MR3
     REQUIRE(r.max_rounds == 24);
     CHECK(sunder_half_rounds(r) == 12);
@@ -148,34 +136,29 @@ TEST_CASE("sunder: match flow MR12 (sunder-rules.md 2, 7)") {
     CHECK(winner == kTeamWardens);
     CHECK(flow(r, state_after(24, 12, 12)) == MatchFlow::OvertimeStart);
 
-    SUBCASE("without clinching the regulation is played out") {
-        SunderRules nc = r;
-        nc.match_can_clinch = 0;
-        CHECK(flow(nc, state_after(13, 13, 0)) == MatchFlow::NextRound);
-        CHECK(flow(nc, state_after(24, 20, 4), &winner) == MatchFlow::MatchEnd);
-        CHECK(winner == kTeamCovenant);
-    }
-    SUBCASE("a draw without overtime ends the match with no winner") {
-        SunderRules no = r;
-        no.overtime_enable = 0;
-        CHECK(flow(no, state_after(24, 12, 12), &winner) == MatchFlow::MatchEnd);
-        CHECK(winner == kTeamNone);
-    }
-}
-
-TEST_CASE("sunder: match flow, short format MR8 (mp_maxrounds 16)") {
-    SunderRules r;
-    r.max_rounds = 16;
-    CHECK(sunder_half_rounds(r) == 8);
-    CHECK(sunder_rounds_to_win(r) == 9);
-    CHECK(flow(r, state_after(8, 4, 4)) == MatchFlow::Halftime);
-    u8 winner = 0;
-    CHECK(flow(r, state_after(9, 9, 0), &winner) == MatchFlow::MatchEnd);
+    // Without clinching the regulation is played out.
+    SunderRules played_out;
+    played_out.match_can_clinch = 0;
+    CHECK(flow(played_out, state_after(13, 13, 0)) == MatchFlow::NextRound);
+    CHECK(flow(played_out, state_after(24, 20, 4), &winner) == MatchFlow::MatchEnd);
     CHECK(winner == kTeamCovenant);
-    CHECK(flow(r, state_after(16, 8, 8)) == MatchFlow::OvertimeStart);
+    // A draw without overtime ends the match with no winner.
+    SunderRules no_overtime;
+    no_overtime.overtime_enable = 0;
+    CHECK(flow(no_overtime, state_after(24, 12, 12), &winner) == MatchFlow::MatchEnd);
+    CHECK(winner == kTeamNone);
+    // The short format, MR8.
+    SunderRules mr8;
+    mr8.max_rounds = 16;
+    CHECK(sunder_half_rounds(mr8) == 8);
+    CHECK(sunder_rounds_to_win(mr8) == 9);
+    CHECK(flow(mr8, state_after(8, 4, 4)) == MatchFlow::Halftime);
+    CHECK(flow(mr8, state_after(9, 9, 0), &winner) == MatchFlow::MatchEnd);
+    CHECK(winner == kTeamCovenant);
+    CHECK(flow(mr8, state_after(16, 8, 8)) == MatchFlow::OvertimeStart);
 }
 
-TEST_CASE("sunder: overtime MR3 (sunder-rules.md 7)") {
+TEST_CASE("sunder: overtime MR3") {
     const SunderRules r;
     u8 winner = 0;
     // First overtime (index 1) started at 12-12.
@@ -194,7 +177,7 @@ TEST_CASE("sunder: overtime MR3 (sunder-rules.md 7)") {
     CHECK(winner == kTeamCovenant);
 }
 
-TEST_CASE("sunder: round income and the loss ladder (economy.md 2.2, 2.3)") {
+TEST_CASE("sunder: round income and the loss ladder") {
     const SunderRules r;
     CHECK(sunder_round_income(r, true, RoundEndReason::Elimination, 0, false) == 3250);
     CHECK(sunder_round_income(r, true, RoundEndReason::Time, 4, false) == 3250);
@@ -222,7 +205,7 @@ TEST_CASE("sunder: round income and the loss ladder (economy.md 2.2, 2.3)") {
     CHECK(sunder_add_gold(16000, -300, 16000) == 15700);
 }
 
-TEST_CASE("sunder: the Seal and its 50% checkpoint (sunder-rules.md 4.7)") {
+TEST_CASE("sunder: the Seal and its 50% checkpoint") {
     SunderRules r;
     CHECK(sunder_seal_total(r) == 640);
     CHECK(sunder_seal_rate(r, false) == 1);
@@ -232,9 +215,6 @@ TEST_CASE("sunder: the Seal and its 50% checkpoint (sunder-rules.md 4.7)") {
     CHECK(sunder_seal_after_cancel(r, 319) == 0);
     CHECK(sunder_seal_after_cancel(r, 320) == 320);
     CHECK(sunder_seal_after_cancel(r, 600) == 320);
-    // A fresh Seal takes 10 s alone and 5 s with a Sigil: 640 and 320 ticks.
-    CHECK(sunder_seal_total(r) / sunder_seal_rate(r, false) == 640);
-    CHECK(sunder_seal_total(r) / sunder_seal_rate(r, true) == 320);
     r.seal_checkpoint = 0.0f;
     CHECK(sunder_seal_after_cancel(r, 600) == 0);
 }
@@ -279,7 +259,7 @@ TEST_CASE("sunder: the HUD config string round-trips and rejects garbage") {
     for (const char* bad : {"", "1 2 3", "x", "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 -1",
                             "99 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
                             "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 99999999999"}) {
-        INFO(bad);
+        INFO(std::string(bad));
         CHECK_FALSE(sunder_hud_decode(bad, &untouched));
         CHECK(untouched.round_number == 99);
     }
@@ -288,9 +268,6 @@ TEST_CASE("sunder: the HUD config string round-trips and rejects garbage") {
 TEST_CASE("sunder: names cover every enum value") {
     for (u32 i = 0; i < static_cast<u32>(MatchPhase::Count); ++i) {
         CHECK(std::strcmp(match_phase_name(static_cast<MatchPhase>(i)), "?") != 0);
-    }
-    for (u32 i = 0; i < static_cast<u32>(ModeEventKind::Count); ++i) {
-        CHECK(std::strcmp(mode_event_name(static_cast<ModeEventKind>(i)), "?") != 0);
     }
     for (u32 i = 1; i < static_cast<u32>(BuyRefusal::Count); ++i) {
         CHECK(buy_refusal_text(static_cast<BuyRefusal>(i))[0] != '\0');

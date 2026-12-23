@@ -1,13 +1,6 @@
-"""UV atlas layouts shared by the model builders (models.py) and the model
-texture painters (modeltex.py). Rects are (x, y, w, h) in pixels with the
-origin at the image's top-left, which is also glTF's UV origin (u right,
-v down)."""
+"""UV atlas layouts shared by the model builders (models.py) and the texture painters (modeltex.py). Rects are (x, y,
+w, h) in pixels from the image's top-left, which is also glTF's UV origin."""
 
-from __future__ import annotations
-
-# --------------------------------------------------------------------------
-# textures/models/blockout.png (+ blockout_mp.png), 256 x 256
-# --------------------------------------------------------------------------
 BLOCKOUT_SIZE = 256
 BLOCKOUT = {
     "head":     (0, 0, 128, 64),     # wraps around the head, face at u = 0.5
@@ -27,11 +20,6 @@ BLOCKOUT = {
     "legend":   (128, 176, 128, 80), # painted region legend (unused by UVs)
 }
 
-# --------------------------------------------------------------------------
-# textures/models/covenant.png and warden.png (+ *_mp.png), 256 x 256: the
-# robed faction mages. Both atlases use this layout; the body rects have the
-# blockout's names, so the shared body parts map into either atlas.
-# --------------------------------------------------------------------------
 MAGE_SIZE = 256
 MAGE = {
     "head":     (0, 0, 128, 64),     # as the blockout's
@@ -54,10 +42,6 @@ MAGE = {
     "cap_hair":    (240, 240, 16, 16),
 }
 
-# --------------------------------------------------------------------------
-# textures/models/v_staff.png and v_<item>.png, 512 x 512: the object in the top left quarter, the
-# gloved arms in the rest
-# --------------------------------------------------------------------------
 VSTAFF_SIZE = 512
 VSTAFF = {
     "sleeve":   (0, 0, 128, 64),     # wraps the forearm, elbow at top, wrist at bottom
@@ -79,9 +63,6 @@ VSTAFF = {
     "glove_metal":  (480, 256, 32, 32),    # the buckle of the strap
 }
 
-# --------------------------------------------------------------------------
-# textures/models/props.png, 128 x 128
-# --------------------------------------------------------------------------
 PROPS_SIZE = 128
 PROPS = {
     "crate":       (0, 0, 64, 64),
@@ -91,9 +72,6 @@ PROPS = {
     "crate_top":   (0, 64, 64, 64),
 }
 
-# --------------------------------------------------------------------------
-# textures/models/barrier.png, 128 x 128 (the Arcane Barrier, MVP M8)
-# --------------------------------------------------------------------------
 BARRIER_SIZE = 128
 BARRIER = {
     "barrier_face": (0, 0, 128, 64),   # front and back: violet glyph field

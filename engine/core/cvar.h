@@ -1,37 +1,4 @@
-// Console variables (PROJECT_PLAN 5.9).
-//
-// Declare cvars as namespace-scope objects; they register themselves during
-// static initialisation (an intrusive list plus a fixed hash index, no
-// allocation, independent of the construction order of other globals):
-//
-//   static grim::Cvar sv_gravity("sv_gravity", "800",
-//                                grim::CVAR_REPLICATED | grim::CVAR_SERVER,
-//                                "Gravity in units/s^2", 0.0f, 10000.0f);
-//   ...
-//   f32 g = sv_gravity.f();
-//
-// To share a cvar between translation units declare it `extern grim::Cvar x;`
-// in a header and define it in exactly one .cpp.
-//
-// Values are stored as text (max 255 chars). Every set() parses the text once
-// and caches the numeric forms read by f()/i()/b(): non-numeric text yields
-// 0, except that "true/yes/on" read as b() == true. If a numeric range is
-// given, numeric values are clamped into it (and the stored text is rewritten).
-//
-// Code calls set*() directly. Text from the console, configs, the command
-// line or the server goes through cvar_set(), which enforces flags:
-//   READONLY  only CvarSource::Code may change it
-//   CHEAT     requires cvar_set_cheats_allowed(true) (wired to sv_cheats)
-//             unless the source is Code; turning cheats off resets cheat cvars
-//   REPLICATED  Server source may change it; while cvar_set_replicated_locked
-//             (true) (connected client) local sources may not
-//   Server source may ONLY change REPLICATED cvars (anti-abuse, PROJECT_PLAN 17)
-// Unknown names set from the Console, a Config or the CommandLine create a
-// user cvar (CVAR_USER_CREATED) from a fixed pool of 256; Code and Server
-// sources are refused (logged).
-//
-// The cvar system is single-threaded (main thread), except that f()/i()/b()
-// may be read from any thread (atomic caches).
+// Console variables.
 #pragma once
 
 #include <atomic>
@@ -149,9 +116,8 @@ bool cvar_set(std::string_view name, std::string_view value, CvarSource source);
 // Creates (or returns the existing) user cvar. Returns nullptr if the pool is
 // full or the name is invalid.
 Cvar* cvar_create_user(std::string_view name, std::string_view value, u32 extra_flags = 0);
-// Unregisters every user-created cvar and empties the pool (tests and fuzz
-// targets: nothing from one run may leak into the next). Pointers to user
-// cvars become invalid; engine cvars are untouched. Main thread only.
+// Unregisters every user-created cvar and empties the pool (tests and fuzz targets: nothing from one run may leak into
+// the next). Pointers to user cvars become invalid; engine cvars are untouched. Main thread only.
 void cvar_destroy_user_cvars();
 
 // Invokes fn for every registered cvar (registration order).
@@ -160,18 +126,11 @@ template <typename F>
 void cvar_for_each(F&& fn) {
     cvar_for_each([](Cvar& c, void* u) { (*static_cast<F*>(u))(c); }, &fn);
 }
-u32 cvar_count();
 
-// Appends `seta name "value"` lines (sorted by name) for every ARCHIVE cvar
-// whose value differs from its baseline (its default, see below). User-created
-// ARCHIVE cvars are always written. Double quotes inside values are replaced
-// by single quotes.
+// Appends `seta name "value"` lines (sorted by name) for every ARCHIVE cvar whose value differs from its baseline (its
+// default, see below). User-created ARCHIVE cvars are always written.
 void cvar_write_archive(TextBuilder& out);
-// true: records every cvar's current value as its baseline. A host calls it
-// after its defaults config (a game's default.cfg) and before the user's saved
-// settings, so a setting the user changed back to the registered default, but
-// that the defaults config sets otherwise, is still saved. false: the
-// registered defaults are the baselines again.
+// true: records every cvar's current value as its baseline.
 void cvar_set_archive_baseline(bool record);
 
 // Resets every cvar to its default (user cvars to their creation value).

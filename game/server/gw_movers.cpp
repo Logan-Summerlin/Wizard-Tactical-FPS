@@ -1,18 +1,6 @@
-// Brush movers: func_door, func_plat, func_portcullis (docs/design/game.md 5.6).
-//
-// Movers translate their collision model (CollisionWorld::set_model_origin).
-// Each move is a straight line from move_from to move_to over move_ticks
-// whole ticks, evaluated from the tick count (no accumulation drift), which is
-// also the LinearStop trajectory replicated to clients.
-//
-// Pushing (behaviour described in docs/design/game.md, implemented from that
-// description): when a mover steps by `delta`, every alive player standing on
-// it (pmove ground_model == the mover's model) or overlapping its new pose is
-// moved by the same delta, in slot order. If any pushed player would end up
-// inside solid, the step is undone for everyone and the mover is blocked:
-// the blocker takes the mover's crush damage ("dmg" per tick), doors with
-// wait >= 0 and plats reverse, doors with wait -1 and portcullises keep
-// pushing until the way is clear.
+// Brush movers: func_door, func_plat, func_portcullis. Pushing (implemented from that description): when a mover steps
+// by `delta`, every alive player standing on it (pmove ground_model == the mover's model) or overlapping its new pose
+// is moved by the same delta, in slot order.
 #include "engine/core/log.h"
 #include "game/server/gw_internal.h"
 #include "game/shared/mover_push.h"
@@ -285,7 +273,7 @@ void WorldAccess::link_doors(GameWorld& w) {
     }
 }
 
-// ---- Public mover commands ----------------------------------------------------------------------
+// ---- Public mover commands ----
 
 void GameWorld::mover_open(EntityHandle h, EntityHandle activator) {
     MoverComponent* m = mover_of(*this, h);

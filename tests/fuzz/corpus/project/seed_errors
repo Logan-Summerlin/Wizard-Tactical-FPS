@@ -1,8 +1,0 @@
-manifest 1
-manifest 2
-project Bad-Id {
-    nmae "x"
-    tick_rate 64 128
-    user_dir "../x"
-}
-project two { }

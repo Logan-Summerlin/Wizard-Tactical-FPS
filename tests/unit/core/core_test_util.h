@@ -1,6 +1,9 @@
 // Helpers shared by the engine/core unit tests.
 #pragma once
 
+#include <doctest.h>
+
+#include <initializer_list>
 #include <string>
 #include <vector>
 
@@ -71,5 +74,24 @@ private:
     static void handler(const char*, int, const char*, const char*) { ++count(); }
     grim::AssertHandler previous_;
 };
+
+// A text and a part of the error message it must give ("" = none).
+struct ErrorCase {
+    std::string text;
+    const char* expected;
+};
+
+// Checks error_of(text), a function that returns the message of a parser ("" on success), for every case.
+template <typename ErrorOf>
+void check_errors(ErrorOf&& error_of, std::initializer_list<ErrorCase> cases) {
+    for (const ErrorCase& c : cases) {
+        const std::string message = error_of(c.text);
+        CAPTURE(c.text);
+        CAPTURE(message);
+        CAPTURE(c.expected);
+        CHECK(message.empty() == (c.expected[0] == '\0'));
+        CHECK(message.find(c.expected) != std::string::npos);
+    }
+}
 
 }  // namespace grim_test

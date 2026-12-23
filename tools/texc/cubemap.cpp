@@ -1,32 +1,5 @@
-// texc: cube map face orientation.
-//
-// Source convention (tools/content_gen/README.md): sky face image k is what a
-// viewer at the cube centre sees looking along F_k, image right = R_k, image
-// top = T_k; for a direction d on that face
-//     u = 0.5 + 0.5 * dot(d, R) / dot(d, F)     (u = 0 at the left edge)
-//     v = 0.5 - 0.5 * dot(d, T) / dot(d, F)     (v = 0 at the top row)
-//
-// Target: the renderer samples the cube with the ENGINE direction d used as
-// the GL/D3D lookup vector r = (d.x, d.y, d.z). Per the GL cube map rules
-// (OpenGL 4.6 §8.13, table 8.19; D3D11 uses the same layout with rows stored
-// top first) the major axis picks the face and
-//     face  major  sc    tc
-//     +X    +rx    -rz   -ry
-//     -X    -rx    +rz   -ry
-//     +Y    +ry    +rx   +rz
-//     -Y    -ry    +rx   -rz
-//     +Z    +rz    +rx   -ry
-//     -Z    -rz    -rx   -ry
-//     s = 0.5 * (sc / |ma| + 1),  t = 0.5 * (tc / |ma| + 1)
-// with s along the stored row and t down the rows (t = 0 = first row).
-//
-// For every stored texel we invert that mapping to get d, then read the source
-// face along the same axis at (u, v). Because the texel centres map onto
-// texel centres the result is an exact pixel permutation; the resulting
-// per-face transforms (documented in docs/design/content-tools.md) are:
-//     +X <- ft transposed        -X <- bk anti-transposed
-//     +Y <- lf flipped vertically -Y <- rt flipped horizontally
-//     +Z <- up anti-transposed    -Z <- dn transposed
+// texc: cube map face orientation. Source convention: sky face image k is what a viewer at the cube centre sees looking
+// along F_k, image right = R_k, image top = T_k; for a direction d on that face
 #include <algorithm>
 #include <cmath>
 

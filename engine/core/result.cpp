@@ -7,23 +7,6 @@
 
 namespace grim {
 
-const char* error_code_name(ErrorCode code) {
-    switch (code) {
-        case ErrorCode::None: return "none";
-        case ErrorCode::NotFound: return "not found";
-        case ErrorCode::Io: return "i/o error";
-        case ErrorCode::Corrupt: return "corrupt data";
-        case ErrorCode::Unsupported: return "unsupported";
-        case ErrorCode::OutOfMemory: return "out of memory";
-        case ErrorCode::InvalidArgument: return "invalid argument";
-        case ErrorCode::LimitExceeded: return "limit exceeded";
-        case ErrorCode::Network: return "network error";
-        case ErrorCode::Timeout: return "timeout";
-        case ErrorCode::Internal: return "internal error";
-    }
-    return "unknown";
-}
-
 Error make_error(ErrorCode code, const char* fmt, ...) {
     Error error;
     // An error must never read as success.

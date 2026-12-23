@@ -1,4 +1,4 @@
-// Bot sight: which points of a character a bot sees (bot_sight.h, docs/design/bots.md 3).
+// Bot sight: which points of a character a bot sees (bot_sight.h).
 #include "game/server/bot_sight.h"
 
 #include "game/server/bot_annotations.h"

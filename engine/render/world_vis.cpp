@@ -63,9 +63,8 @@ void alloc_array(Array<T>& a, MemTag tag, usize n, const T& value) {
 
 }  // namespace
 
-// Per-face classification: the model and the kind of every face (from the
-// face and material flags) and max_indices_. Stores the number of liquid
-// faces in `liquid_faces`.
+// Per-face classification: the model and the kind of every face (from the face and material flags) and max_indices_.
+// Stores the number of liquid faces in `liquid_faces`.
 Status WorldVis::classify_faces(const BspMap& map, Span<const u32> material_flags, MemTag tag, u32* liquid_faces) {
     const auto faces = map.faces();
     const auto models = map.models();
@@ -131,9 +130,8 @@ void WorldVis::mark_two_sided_liquids(const BspMap& map) {
     }
 }
 
-// (kind, material, page) slots: one per combination used by an opaque or
-// alpha-tested face, sorted by that key. Sets every such face's slot and
-// allocates the per-slot arrays.
+// (kind, material, page) slots: one per combination used by an opaque or alpha-tested face, sorted by that key. Sets
+// every such face's slot and allocates the per-slot arrays.
 void WorldVis::build_slots(const BspMap& map, MemTag tag) {
     const auto faces = map.faces();
     const u32 nf = static_cast<u32>(faces.size());
@@ -200,9 +198,8 @@ void WorldVis::alloc_frame_arrays(const BspMap& map, MemTag tag, u32 liquid_tota
     liquids_.resize(liquid_total);
 }
 
-// Brush entities: the drawable faces of every model >= 1, sorted by (kind,
-// slot) so that update() makes one batch per run of a slot, and the
-// per-model arrays.
+// Brush entities: the drawable faces of every model >= 1, sorted by (kind, slot) so that update() makes one batch per
+// run of a slot, and the per-model arrays.
 void WorldVis::build_model_faces(const BspMap& map, MemTag tag) {
     const auto models = map.models();
     const u32 nf = static_cast<u32>(map.faces().size());
@@ -295,9 +292,7 @@ void WorldVis::shutdown() {
     stats_ = WorldVisStats{};
 }
 
-// ---------------------------------------------------------------------------
-// Brush entities
-// ---------------------------------------------------------------------------
+// ---- Brush entities ----
 
 void WorldVis::set_model_transform(u32 model, Vec3 offset, f32 yaw_deg) {
     if (!map_ || model == 0 || model >= model_state_.size()) return;
@@ -343,9 +338,7 @@ Bounds WorldVis::model_world_bounds(u32 model) const {
     return transform_bounds(model_state_[model].matrix, b);
 }
 
-// ---------------------------------------------------------------------------
-// Per frame
-// ---------------------------------------------------------------------------
+// ---- Per frame ----
 
 void WorldVis::collect_pvs_leafs(i32 cluster, bool draw_all) {
     if (pvs_valid_ && pvs_all_ == draw_all && (draw_all || pvs_cluster_ == cluster)) return;
@@ -443,12 +436,9 @@ namespace {
 constexpr f32 kLightSightLift = 1.0f;   // the line to a face ends this far off its surface
 constexpr f32 kLightSightInset = 2.0f;  // and this far inside the face's bounds: clear of what the face touches
 
-// Whether light `l` reaches the face with bounds `fb` on the plane (n, dist): a clear line to
-// one of six points of the part of the bounds inside the light's radius -- the nearest to the
-// light, the centre and the four corners across the plane's two wide axes -- each moved onto
-// the plane and kLightSightLift off it on the light's side. Six, because the map compiler cuts
-// a floor along the sides of what stands on it: the nearest point of such a face is often at
-// the foot of the thing that hides the rest of the face.
+// Whether light `l` reaches the face with bounds `fb` on the plane (n, dist): a clear line to one of six points of the
+// part of the bounds inside the light's radius -- the nearest to the light, the centre and the four corners across the
+// plane's two wide axes -- each moved onto the plane and kLightSightLift off it on the light's side.
 bool light_reaches_face(const WorldVisInput& in, const DynamicLight& l, const Bounds& fb, Vec3 n, f32 dist) {
     const f32 lift = dot(n, l.origin) - dist >= 0.0f ? kLightSightLift : -kLightSightLift;
     const auto reaches = [&](Vec3 p) { return in.light_reaches(l.origin, p - n * (dot(n, p) - dist - lift)); };
@@ -621,9 +611,8 @@ u32 WorldVis::emit_face(u32 face, u32* indices, u32 capacity, u32* cursor) {
     return n;
 }
 
-// Step 1: finds the camera's leaf and records it in the stats. Stores the
-// camera's cluster (-1 = none) and returns whether the PVS is skipped (camera
-// outside the world or in solid, or novis), so every leaf is a candidate.
+// Step 1: finds the camera's leaf and records it in the stats. Stores the camera's cluster (-1 = none) and returns
+// whether the PVS is skipped (camera outside the world or in solid, or novis), so every leaf is a candidate.
 bool WorldVis::locate_camera(const WorldVisInput& in, i32* camera_cluster) {
     const auto leafs = map_->leafs();
     const i32 leaf = map_->leaf_for_point(in.eye);
@@ -652,9 +641,8 @@ void WorldVis::restamp_locked_faces() {
     }
 }
 
-// Step 4, counting: adds every visible opaque and alpha-tested face to its
-// slot's totals (touched_slots_ lists the slots in use) and finds the lights
-// touching it; counts the sky faces; starts the liquid list.
+// Step 4, counting: adds every visible opaque and alpha-tested face to its slot's totals (touched_slots_ lists the
+// slots in use) and finds the lights touching it; counts the sky faces; starts the liquid list.
 void WorldVis::count_visible_faces(const WorldVisInput& in) {
     const auto faces = map_->faces();
     touched_count_ = 0;
@@ -718,9 +706,8 @@ void WorldVis::add_batch(u32 slot, u32 first_index, u32 index_count, u32 face_co
     }
 }
 
-// One batch for the lit faces from lit_faces_[first] on that share its key (slot and lights),
-// with the strongest of those lights. Returns the entry after them. Faces that do not fit in
-// `capacity` are dropped.
+// One batch for the lit faces from lit_faces_[first] on that share its key (slot and lights), with the strongest of
+// those lights. Returns the entry after them. Faces that do not fit in `capacity` are dropped.
 u32 WorldVis::add_lit_batch(const WorldVisInput& in, u32 first, u32 capacity, u32* cursor) {
     const auto faces = map_->faces();
     const u64 key = lit_faces_[first].key;
@@ -744,10 +731,8 @@ u32 WorldVis::add_lit_batch(const WorldVisInput& in, u32 first, u32 capacity, u3
     return end;
 }
 
-// Step 4b: the batches, in slot order (opaque slots sort before alpha-tested ones): per used
-// slot one of its unlit faces, then one per set of lights of its lit faces. Each gets its range
-// of the index array. Faces that do not fit in `capacity` are dropped. Returns the end of the
-// batches' index range.
+// Step 4b: the batches, in slot order (opaque slots sort before alpha-tested ones): per used slot one of its unlit
+// faces, then one per set of lights of its lit faces. Faces that do not fit in `capacity` are dropped.
 u32 WorldVis::build_batches(const WorldVisInput& in, u32 capacity) {
     std::sort(touched_slots_.data(), touched_slots_.data() + touched_count_);
     std::sort(lit_faces_.data(), lit_faces_.data() + lit_count_,

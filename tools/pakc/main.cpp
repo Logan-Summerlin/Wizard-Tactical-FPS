@@ -1,5 +1,4 @@
-// pakc: .gpk pack builder and inspector. See tools/pakc/pakc.h for the
-// commands and docs/design/fs.md for the format and the VFS.
+// pakc: .gpk pack builder and inspector. See tools/pakc/pakc.h for the commands and for the format and the VFS.
 #include <exception>
 #include <iostream>
 

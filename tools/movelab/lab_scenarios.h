@@ -1,17 +1,5 @@
-// Movement lab scenarios (Spike B, PROJECT_PLAN 7.8), header-only so that
-// both the movelab tool and the pmove unit tests (tests/unit/pmove) can use
+// Movement lab scenarios, header-only so that both the movelab tool and the pmove unit tests (tests/unit/pmove) can use
 // them.
-//
-//   * lab:: constants mirror tools/content_gen/mapgen/layouts/lab_movement.py
-//     (the generator of content/maps/lab_movement.map). build_lab_world()
-//     rebuilds that layout with CollisionBuilder, so every scenario runs the
-//     same way on the compiled map and on the built-in replica.
-//   * Runner wraps pmove_run with a command counter; cmd() builds commands;
-//     autostrafe_cmd() picks the ideal strafe yaw every tick.
-//   * measure_*() functions return the metrics of movement-metrics.md.
-//
-// Test/tool code: std::vector is fine here; the simulation itself
-// (pmove_run) never allocates.
 #pragma once
 
 #include <cmath>
@@ -31,9 +19,7 @@ using grim::u32;
 using grim::Vec2;
 using grim::Vec3;
 
-// ---------------------------------------------------------------------------
-// Layout of lab_movement (see tools/content_gen/mapgen/layouts/lab_movement.py)
-// ---------------------------------------------------------------------------
+// ---- Layout of lab_movement (see tools/content_gen/mapgen/layouts/lab_movement.py) ----
 namespace lab {
 
 inline constexpr f32 kX0 = -640.0f, kX1 = 4608.0f;
@@ -193,9 +179,7 @@ inline void build_lab_world(grim::CollisionBuilder& b) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Commands and the runner
-// ---------------------------------------------------------------------------
+// ---- Commands and the runner ----
 
 inline game::UserCmd cmd(f32 yaw, f32 pitch = 0.0f, int forward = 0, int side = 0, u16 buttons = 0) {
     game::UserCmd c;
@@ -212,11 +196,8 @@ inline f32 velocity_yaw(const game::PmoveState& s) {
     return grim::det_atan2(s.velocity.y, s.velocity.x) * grim::kRadToDeg;
 }
 
-// Ideal air strafe (movement-metrics.md 4.3): look along the velocity and
-// hold a pure strafe key, so the wish direction is perpendicular to the
-// velocity (the speed gain sqrt(v^2 + 30^2) - v is then maximal). The key
-// side is chosen to turn the velocity toward `heading` (degrees), which
-// keeps the path zig-zagging around the heading. At rest it runs forward.
+// Ideal air strafe: look along the velocity and hold a pure strafe key, so the wish direction is perpendicular to the
+// velocity (the speed gain sqrt(v^2 + 30^2) - v is then maximal). At rest it runs forward.
 inline game::UserCmd autostrafe_cmd(const game::PmoveState& s, f32 heading, u16 buttons = 0) {
     const f32 speed = grim::length2d(s.velocity);
     if (speed < 1.0f) return cmd(heading, 0.0f, 127, 0, buttons);
@@ -270,9 +251,7 @@ struct Runner {
     bool on_ground() const { return game::pmove_on_ground(s); }
 };
 
-// ---------------------------------------------------------------------------
-// Measurements (movement-metrics.md tables B, D, E, F, G, H)
-// ---------------------------------------------------------------------------
+// ---- Measurements (D, E, F, G, H) ----
 
 struct JumpResult {
     f32 apex = 0.0f;    // highest hull bottom above the take-off floor (u)
@@ -305,9 +284,8 @@ inline JumpResult measure_jump(Runner& r, f32 x, f32 y, f32 floor_z, int duck_ti
     return out;
 }
 
-// Standing touching the -X face of a ledge whose top is ledge_z (x of the
-// face: face_x), holding forward, jump (crouch: duck from the jump tick).
-// Returns true when the player ends on top of the ledge.
+// Standing touching the -X face of a ledge whose top is ledge_z (x of the face: face_x), holding forward, jump (crouch:
+// duck from the jump tick). Returns true when the player ends on top of the ledge.
 inline bool try_ledge(Runner& r, f32 face_x, f32 y, f32 floor_z, f32 ledge_z, bool crouch, int ticks = 96) {
     r.spawn_on_floor(face_x - 16.0f - 0.25f, y, floor_z);
     for (int n = 0; n < ticks; ++n) {
@@ -431,9 +409,8 @@ inline BhopResult measure_bhop(Runner& r, f32 x, f32 y, f32 floor_z, int hops, f
         const f32 factor = game::pmove_landing_factor(next, r.vars);
         r.step(autostrafe_cmd(r.s, heading, game::kButtonJump));
         if (!r.ev.has(game::kPmEvJumped)) break;
-        // Take-off speed before this tick's air acceleration is not visible
-        // from outside; the cap check uses the speed after one air tick
-        // minus the largest possible air gain (30 u/s).
+        // Take-off speed before this tick's air acceleration is not visible from outside; the cap check uses the speed
+        // after one air tick minus the largest possible air gain (30 u/s).
         const f32 sp = r.speed2d();
         out.takeoff_speeds.push_back(sp);
         if (r.vars.bhop_cap > 0.0f) {

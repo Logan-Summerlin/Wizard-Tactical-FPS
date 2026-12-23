@@ -1,33 +1,15 @@
-"""Hex Wand viewmodel: the Ashen Covenant's starting sidearm, a crooked blackthorn wand.
-
-The object: a knuckle-bone pommel, a sinew-wrapped grip, a crooked thorny blackthorn shaft
-with a twist of sinew below the head, and a small bird skull whose open beak clamps a sickly
-green crystal (the focus tip); its eye sockets glow the same green. A bone charm on a cord
-hangs from the skull's neck on its own joint and swings with the wand's motion (a damped
-pendulum simulated per clip).
-
-How it moves: idle holds the wand low and loose with the tip slowly circling like a predator
-looking for prey; cast is a whip-crack of the wrist (cock, snap at the crosshair, rebound);
-recharge presents the wand, the left palm sweeps under the skull and cradles it, the wand taps
-twice into the palm and twirls back ready; inspect rolls it through the fingers, then holds the
-skull up so one glowing eye stares at the player while it cocks its head like a bird.
-"""
-
-from __future__ import annotations
+"""Hex Wand, the Ashen Covenant's sidearm: a crooked blackthorn wand whose small bird skull clamps a sickly green
+crystal."""
 
 import math
 
 import numpy as np
 
-from .. import common as C
-from .. import models as M
-from .. import noise as N
-from .. import quat as Q
+from .. import common as C, models as M, noise as N, quat as Q
 from ..mesh import Ring
 from . import kit as K
 
 NAME = "v_hex_wand"
-SHOWS = "a crooked blackthorn hex wand with a bird skull clamping a green crystal"
 CAST_INTERVAL = 0.375        # seconds between casts (content/defs/items.gdf)
 RECHARGE_SECONDS = 2.2       # length the recharge clip is authored at
 LEFT_HAND = True
@@ -67,10 +49,6 @@ def _charm_pivot():
 
 JOINTS = [("charm", "staff", _charm_pivot())]
 
-
-# ===========================================================================
-# Object
-# ===========================================================================
 
 def _rings(rig, prof):
     """Rings along the grip axis: prof = [(distance from G, side r, front r, offset vector), ...]."""
@@ -158,7 +136,6 @@ def _skull(mb, rig):
 
 
 def _crystal(mb, rig):
-    """The green crystal in the beak, its point at TIP."""
     centre = rig.G + rig.d * CRYSTAL
     prof = ((-1.0, 0.05), (-0.55, 0.3), (0.0, 0.36), (0.45, 0.28), (1.0, 0.03))
     rings = [Ring(tuple(centre + rig.d * a), r, r, i / 4, rig.j("staff")) for i, (a, r) in enumerate(prof)]
@@ -193,10 +170,6 @@ def build(mb, rig):
     return rig.d * TIP
 
 
-# ===========================================================================
-# Atlas
-# ===========================================================================
-
 def paint(atlas, rng):
     """Bone (pale, stained at the ends), sinew (twisted, yellowed) and the glowing sockets."""
     u, v = K.uv(atlas, "bone")
@@ -208,13 +181,11 @@ def paint(atlas, rng):
     cracks = C.smoothstep(0.7, 0.74, N.fbm(rng, h, w, 14, 2))
     bone *= (1.0 - 0.3 * cracks)[..., None]
     atlas.put("bone", bone, spec=0.12)
-
     u, v = K.uv(atlas, "sinew")
     h, w = u.shape
     twist = 0.5 + 0.5 * np.sin((u * 3.0 + v * 9.0) * 2.0 * math.pi)
     sinew = C.rgb((176, 150, 108)) * (0.7 + 0.35 * twist[..., None]) * (0.9 + 0.15 * N.fbm(rng, h, w, 6, 3)[..., None])
     atlas.put("sinew", sinew, spec=0.08)
-
     u, v = K.uv(atlas, "socket")
     r = np.sqrt((u - 0.5) ** 2 + (v - 0.5) ** 2) * 2.0
     glow = np.exp(-(r / 0.35) ** 2)[..., None]
@@ -222,13 +193,9 @@ def paint(atlas, rng):
     atlas.put("socket", sock, illum=0.9)
 
 
-# ===========================================================================
-# Clips
-# ===========================================================================
-
 # The idle hold: the wand low and loose under the line of aim, the wrist rolled out.
 HOLD = K.pose({"hand_r": Q.chain(Q.rx(4.0), Q.ry(4.0), Q.rz(-10.0))}, {"root": (0.2, -0.5, 0.0)})
-CIRCLE_SECONDS = 2.0         # one lap of the tip's prowl (divides IDLE_SECONDS)
+CIRCLE_SECONDS = 2.0  # one lap of the tip's prowl (divides IDLE_SECONDS)
 
 
 def idle(rig, t, dur):
@@ -249,19 +216,12 @@ def _on_home(rig, rot=None, move=None):
     return K.add(_home(rig), K.pose(rot, move))
 
 
-def _world(rig, pose_):
-    """World rotations and positions of every joint for a pose."""
-    rot, move = pose_
-    trans = {n: rig.sk.local[rig.j(n)] + np.asarray(o, np.float64) for n, o in move.items()}
-    return rig.sk.fk(rot, trans)
-
-
-AIM_AT = 40.0                # inches down the crosshair the wand points at when it casts
+AIM_AT = 40.0  # inches down the crosshair the wand points at when it casts
 
 
 def _pointed(rig, pose_, direction):
     """pose_ with the wrist turned so the wand points along a view-space direction."""
-    wr, _ = _world(rig, pose_)
+    wr, _ = rig.fk(pose_)
     turn = Q.between(Q.rotate(wr[rig.j("staff")], rig.d), direction)
     parent = wr[rig.j("arm_r")]
     rot, move = pose_
@@ -270,7 +230,7 @@ def _pointed(rig, pose_, direction):
 
 def _aimed(rig, pose_):
     """pose_ with the wrist turned so the wand points down-range, at the crosshair AIM_AT ahead."""
-    _, wp = _world(rig, pose_)
+    _, wp = rig.fk(pose_)
     return _pointed(rig, pose_, np.array([0.0, 0.0, AIM_AT]) - wp[rig.j("staff")])
 
 
@@ -286,8 +246,7 @@ def draw(rig, t, dur):
 
 
 def cast(rig, t, dur):
-    """Whip crack: the wrist cocks back for a frame, snaps the tip onto the crosshair (release),
-    whips past it, kicks back above the hold and settles."""
+    """Whip crack: the wrist cocks back for a frame, snaps the tip onto the crosshair."""
     cock = _on_home(rig, {"hand_r": Q.chain(Q.rx(-13.0), Q.ry(-4.0), Q.rz(8.0)), "arm_r": Q.rx(-1.0)},
                     {"root": (0.0, 0.15, -0.4)})
     snap = _aimed(rig, _on_home(rig, {"hand_r": Q.rz(-6.0), "arm_r": Q.rx(-1.5)}, {"root": (-0.1, 0.1, 1.0)}))
@@ -298,39 +257,26 @@ def cast(rig, t, dur):
                         (0.11, whip, K.ease_out), (0.19, kick), (0.27, settle), (dur, _home(rig))], t)
 
 
-def _palm(rig):
-    """Bind-pose point just off the left palm (where it touches or strokes) and the forearm axis."""
-    E, W = rig.pos("arm_l"), rig.pos("hand_l")
-    af = (W - E) / np.linalg.norm(W - E)
-    normal = M._perp_basis(af, np.array([-1.0, -0.2, 0.0]))[0]
-    return W + af * 2.2 + normal * 0.7, af
+_PALM = K.LEFT_HAND_FRAME[1] + K.LEFT_HAND_FRAME[2] * 2.2 + K.LEFT_HAND_FRAME[3] * 0.7    # where it strokes (bind)
+
+
+def _left_to(rig, pose_, target, arm_rot):
+    """pose_ with the left forearm turned by arm_rot and the palm on `target`."""
+    return K.left_reach(rig, pose_, _PALM, target, arm_rot, Q.IDENTITY)
 
 
 def _head(rig, pose_, along, off=(0.0, 0.0, 0.0)):
     """World point on the wand `along` inches from the grip, plus a world offset."""
-    wr, wp = _world(rig, pose_)
+    wr, wp = rig.fk(pose_)
     s = rig.j("staff")
     return wp[s] + Q.rotate(wr[s], rig.d * along) + np.asarray(off, np.float64)
 
 
-def _left_to(rig, pose_, target, arm_rot):
-    """pose_ with the left forearm turned by arm_rot and moved so the palm point lies on `target`."""
-    rot, move = pose_
-    rot = {**rot, "arm_l": arm_rot}
-    move = {**move, "arm_l": np.zeros(3)}
-    wr, wp = _world(rig, (rot, move))
-    palm, _ = _palm(rig)
-    hand = rig.j("hand_l")
-    now = wp[hand] + Q.rotate(wr[hand], palm - rig.pos("hand_l"))
-    move["arm_l"] = Q.rotate(Q.conj(wr[rig.j("root")]), np.asarray(target) - now)
-    return rot, move
-
-
 def recharge(rig, t, dur):
-    """The ritual: the wand is drawn in and presented, the left palm sweeps under the skull while
-    the wand rolls over it, settles as a cradle, the wand taps twice into the palm, the hand drops
-    away and the wand twirls a full turn back into the hold."""
-    _, af = _palm(rig)
+    """The ritual: the wand is drawn in and presented, the left palm sweeps under the skull while the wand rolls
+    over it, settles as a cradle, the wand taps twice into the palm, the hand drops away and the wand twirls a
+    full turn back into the hold."""
+    af = K.LEFT_HAND_FRAME[2]
     stowed = K.pose(move={"arm_l": K.LEFT_STOWED})
     present = _on_home(rig, {"hand_r": Q.rx(-4.0), "arm_r": Q.rx(-6.0)}, {"root": (0.2, -1.1, -0.4)})
     rolled = K.add(present, K.pose({"staff": K.spin(rig, 40.0)}))
@@ -365,9 +311,9 @@ def _scalar(keys, t):
     return keys[-1][1]
 
 
-# Inspect's roll of the wand in the fingers, degrees about its axis: two pushes of the thumb,
-# three quarters of a turn as it is raised (the skull's face turns to the player), two cocks of
-# the head like a curious bird, and a quarter turn back to the hold.
+# Inspect's roll of the wand in the fingers, degrees about its axis: two pushes of the thumb, three quarters of a turn
+# as it is raised (the skull's face turns to the player), two cocks of the head like a curious bird, and a quarter
+# turn back to the hold.
 INSPECT_ROLL = [(0.0, 0.0, K.smooth), (0.35, 0.0, K.smooth), (0.8, 220.0, K.ease_out), (1.0, 232.0, K.smooth),
                 (1.4, 360.0, K.back_out), (1.95, 630.0, K.smooth), (2.12, 660.0, K.ease_out),
                 (2.45, 660.0, K.smooth), (2.56, 604.0, K.ease_out), (2.8, 604.0, K.smooth),
@@ -375,11 +321,10 @@ INSPECT_ROLL = [(0.0, 0.0, K.smooth), (0.35, 0.0, K.smooth), (0.8, 220.0, K.ease
 
 
 def inspect(rig, t, dur):
-    """Rolled through the fingers held across the view, raised and turned so the skull stares at
-    the player and cocks its head twice, then lowered back into the hold."""
+    """Rolled through the fingers held across the view, raised and turned so the skull stares at the player and
+    cocks its head twice, then lowered back into the hold."""
     def held(arm, root, direction):
         return _pointed(rig, _on_home(rig, {"arm_r": arm}, {"root": root}), np.array(direction))
-
     across = held(Q.chain(Q.ry(10.0), Q.rx(-4.0)), (1.0, 0.0, 2.0), (0.8, 0.35, 0.5))
     across_b = held(Q.chain(Q.ry(12.0), Q.rx(-6.0)), (1.2, 0.3, 2.2), (0.75, 0.42, 0.5))
     upright = held(Q.chain(Q.ry(12.0), Q.rx(-8.0)), (2.0, -3.5, 5.0), (0.3, 0.95, 0.1))
@@ -392,10 +337,6 @@ def inspect(rig, t, dur):
     roll = K.pose({"staff": K.spin(rig, _scalar(INSPECT_ROLL, t))})
     return K.add(K.add(K.keyframed(keys, t), thumb), roll)
 
-
-# ===========================================================================
-# The charm: a damped pendulum hung from the neck, driven by the clip's motion
-# ===========================================================================
 
 CHARM_LENGTH = 1.6           # pivot to the charm's weight, inches
 GRAVITY = 240.0              # in/s^2: lighter than real so the swing is slow enough to read
@@ -418,7 +359,7 @@ def _constrain(u, v, axis):
 def _simulate(rig, fn, dur, u, v, laps):
     """Cord directions over `laps` passes of a clip (the last pass is kept) and the end state."""
     n = int(round(dur / STEP))
-    frames = [_world(rig, fn(rig, i * STEP, dur)) for i in range(n + 1)]
+    frames = [rig.fk(fn(rig, i * STEP, dur)) for i in range(n + 1)]
     staff, charm = rig.j("staff"), rig.j("charm")
     pivot = np.array([wp[charm] for _, wp in frames])
     acc = np.zeros_like(pivot)
@@ -440,9 +381,7 @@ def _simulate(rig, fn, dur, u, v, laps):
 
 
 def _track(rig, name, fn, dur):
-    """The charm's local rotations of a clip at STEP and its end state (memoised: every sample of
-    a clip shares one run). Idle runs three laps from rest and keeps the last, so it loops; every
-    other clip starts from idle's state at its first frame."""
+    """The charm's local rotations of a clip at STEP and its end state."""
     if (name, dur) not in _tracks:
         if name == "idle":
             start, laps = (np.array([0.0, -1.0, 0.0]), np.zeros(3)), 3
@@ -467,12 +406,7 @@ def _with_charm(name, fn):
     return clip
 
 
-ANIMS = [
-    # name, seconds, loops, clip
-    ("idle", IDLE_SECONDS, True, _with_charm("idle", idle)),
-    ("draw", K.DEPLOY_SECONDS, False, _with_charm("draw", draw)),
-    ("cast", 0.36, False, _with_charm("cast", cast)),
-    ("recharge", RECHARGE_SECONDS, False, _with_charm("recharge", recharge)),
-    ("inspect", 3.6, False, _with_charm("inspect", inspect)),
-]
+ANIMS = K.clips(idle=(IDLE_SECONDS, _with_charm("idle", idle)), draw=_with_charm("draw", draw),
+                cast=(0.36, _with_charm("cast", cast)), recharge=(RECHARGE_SECONDS, _with_charm("recharge", recharge)),
+                inspect=(3.6, _with_charm("inspect", inspect)))
 EVENTS = [("cast", 2, "cast_release")]

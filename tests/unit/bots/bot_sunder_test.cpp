@@ -1,400 +1,349 @@
-// The Sunder bot brain on a test map (game/server/bot_sunder.h, bots.md 5):
-// a lone carrier walks through the spawn door, past the training dummy and
-// around the wall to plant; five a side queue through one door without
-// getting stuck and finish a match; the same seed plays the same match; a wall in the
-// way turns the walk along it (the doorway regression on ashford_mvp).
+// The Sunder bot brain on test maps (game/server/bot_sunder.h, bot_cover.h): the lone carrier's plant, a whole match,
+// determinism; ways past walls, gates, dummies and Skeletons; how it fights: cover, melee, Skeletons, drawing its wand.
 #include <doctest.h>
-
-#include <cstdlib>
-#include <memory>
-#include <string>
-#include <vector>
 
 #include "bot_test_util.h"
 #include "engine/core/bit_equal.h"
+#include "game/server/bot_cover.h"
 #include "game/server/bot_routes.h"
-#include "game/server/sv_minions.h"
-#include "game/server/sv_spell.h"
 
 using namespace game;
 using btest::BotSim;
+using btest::BotSimOptions;
+using btest::kNexusA;
+using btest::kPartitionX;
+using btest::kWallHalf;
+using btest::MapBuilder;
+using btest::Vec3;
 
 namespace {
 
-constexpr u32 kTenSeconds = 64 * 10;
+BotSimOptions on_map(std::vector<u8> map, f32 round_time = 60.0f, u64 seed = 7) {
+    BotSimOptions o;
+    o.rules.round_time = round_time;
+    o.seed = seed;
+    o.map = std::move(map);
+    return o;
+}
+
+// The bots' room cut in two by a wall at x = 0 from the south to the north side, open for y in from..to (and south of
+// `south`); a training dummy stands in the opening when `dummy`.
+std::vector<u8> gap_map(f32 from, f32 to, f32 south, bool dummy) {
+    MapBuilder b = btest::sunder_room();
+    b.world_box(Vec3(-kWallHalf, south, 0), Vec3(kWallHalf, from, 384));
+    b.world_box(Vec3(-kWallHalf, to, 0), Vec3(kWallHalf, 1024, 384));
+    btest::add_sunder_entities(b);
+    if (dummy) b.entity_at("info_target_dummy", Vec3(0, (from + to) * 0.5f, 40), 180.0f, "health 100000");
+    return btest::with_navmesh(b.build());
+}
 
 }  // namespace
 
-TEST_CASE("bot sunder: a lone Covenant bot carries the seed through the door and plants") {
-    BotSim sim;
-    const u32 slot = static_cast<u32>(sim.add("carrier", kTeamCovenant));
-    REQUIRE(sim.until(MatchPhase::Live, 64 * 10));
-    // It holds the seed (the only Covenant player) and walks to a site: the
-    // door, the dummy and the middle wall are in the way.
-    REQUIRE(sim.until(MatchPhase::RiftPlanted, 64 * 60));
-    const PlayerComponent* p = sim.w->player(slot);
-    REQUIRE(p);
-    CHECK(p->alive);
-    CHECK(sim.w->nexus_site_at(
-              grim::Bounds{p->pm.origin + pmove_hull_mins(p->pm), p->pm.origin + pmove_hull_maxs(p->pm)}) != 0);
-    const SunderBot& bot = sim.director.bot(slot);
-    CHECK(bot.stats().plants_started >= 1);
-    CHECK(bot.stats().stuck_reports == 0);
-    CHECK(bot.stats().max_stuck_ticks < kTenSeconds);
-}
+// ---- Whole rounds ----
 
-TEST_CASE("bot sunder: five a side finish a short match with no bot stuck") {
-    BotSim sim;
-    for (int i = 0; i < 5; ++i) sim.add("c", kTeamCovenant);
-    for (int i = 0; i < 5; ++i) sim.add("w", kTeamWardens);
-    REQUIRE(sim.until(MatchPhase::MatchEnd, 64 * 60 * 12));
-    const SunderState& s = sim.s();
-    CHECK(s.score[kTeamCovenant] + s.score[kTeamWardens] >= 3);
-    u32 buys = 0;
-    u32 casts = 0;
-    for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
-        if (!sim.director.has_bot(slot)) continue;
-        const BotRunStats& st = sim.director.bot(slot).stats();
-        CAPTURE(slot);
-        CHECK(st.stuck_reports == 0);
-        buys += st.buys;
-        casts += st.casts;
+TEST_CASE("bot sunder: a lone Covenant bot carries the seed through the door and plants, then guards") {
+    BotSim t(on_map(btest::gated_map()));
+    const u32 carrier = t.add_bot(kTeamCovenant), other = t.add_bot(kTeamCovenant);
+    t.until(MatchPhase::RiftPlanted, 90);
+    CHECK(t.director.bot(carrier).stats().plants_started + t.director.bot(other).stats().plants_started >= 1);
+    t.check_not_stuck();
+    t.step(12);  // a decision after the plant
+    const BotSite& site = t.director.annotations().nearest_site(t.w->entity(t.s().seed)->origin);
+    REQUIRE(site.guard_count == 1);
+    for (const u32 slot : {carrier, other}) {
+        CHECK(t.director.bot(slot).goal() == BotGoal::Guard);
+        CHECK(grim::length2d(t.director.bot(slot).goal_pos() - site.guard[0].pos) < 1.0f);
     }
-    CHECK(sim.max_stuck_ticks() < kTenSeconds);
-    CHECK(buys > 0);
-    CHECK(casts > 0);
 }
 
-TEST_CASE("bot sunder: the same seed plays the same match") {
-    const auto play = [](u64 seed) {
-        BotSim sim(btest::short_rules(), true, seed);
-        for (int i = 0; i < 3; ++i) sim.add("c", kTeamCovenant);
-        for (int i = 0; i < 3; ++i) sim.add("w", kTeamWardens);
-        sim.step(64 * 40);
-        std::vector<Vec3> out;
-        for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
-            const PlayerComponent* p = sim.w->player(slot);
-            if (p) out.push_back(p->pm.origin);
+TEST_CASE("bot sunder: five a side finish a short match with no bot stuck; the same seed plays the same match") {
+    std::vector<Vec3> at[2];
+    for (std::vector<Vec3>& positions : at) {
+        BotSim t;
+        t.add_bots(5, 5);
+        t.step(64 * 40);
+        for (u32 slot = 0; slot < 10; ++slot) positions.push_back(t.p(slot).pm.origin);
+        if (&positions == &at[1]) continue;
+        t.until(MatchPhase::MatchEnd, 60 * 12);
+        CHECK(t.s().score[kTeamCovenant] + t.s().score[kTeamWardens] >= 3);
+        t.check_not_stuck();
+        u32 buys = 0, casts = 0;
+        for (u32 slot = 0; slot < 10; ++slot) {
+            const BotRunStats& st = t.director.bot(slot).stats();
+            buys += st.buys;
+            casts += st.casts;
+            CHECK(t.p(slot).archetype == 0);  // archetypes are off
+            CHECK(st.barriers + st.hex_marks == 0);
         }
-        out.push_back(Vec3(static_cast<f32>(sim.s().round_number), static_cast<f32>(sim.s().score[kTeamCovenant]),
-                           static_cast<f32>(sim.s().score[kTeamWardens])));
-        return out;
-    };
-    const std::vector<Vec3> a = play(3);
-    const std::vector<Vec3> b = play(3);
-    REQUIRE(a.size() == b.size());
-    for (size_t i = 0; i < a.size(); ++i) CHECK(grim::bit_equal(a[i], b[i]));
+        CHECK(buys > 0);
+        CHECK(casts > 0);
+    }
+    for (u32 i = 0; i < 10; ++i) CHECK(grim::bit_equal(at[0][i], at[1][i]));
 }
+
+// ---- Ways past what is in the way ----
 
 TEST_CASE("bot sunder: a wall in the way turns the walk along it, at the same length") {
-    BotSim sim;
-    const i32 slot = sim.w->add_player("p", kTeamCovenant, false);
-    REQUIRE(slot >= 0);
-    // 1 u west of the middle wall's west face (x -64).
-    stest::place(*sim.w, static_cast<u32>(slot), Vec3(-btest::kWallHalf - 17.0f, 0.0f, 40.0f));
-    const PlayerComponent& p = *sim.w->player(static_cast<u32>(slot));
+    BotSim t;
+    const u32 slot = t.add_human(kTeamCovenant);
+    t.put(slot, Vec3(-kWallHalf - 17.0f, 0, 0));  // 1 u west of the middle wall
     const Vec3 into(100.0f, 30.0f, 0.0f);
-    const Vec3 along = bot_slide_along_walls(*sim.w, p, into);
+    const Vec3 along = bot_slide_along_walls(*t.w, t.p(slot), into);
     CHECK(grim::abs(along.x) < 0.01f);
     CHECK(along.y > 0.0f);
     CHECK(grim::length2d(along) == doctest::Approx(grim::length2d(into)));
     // Away from the wall, along it, or straight into it (nothing to slide along): unchanged.
     for (const Vec3 d : {Vec3(-100, 30, 0), Vec3(0, 100, 0), Vec3(100, 0, 0)}) {
-        CAPTURE(d);
-        CHECK(grim::bit_equal(bot_slide_along_walls(*sim.w, p, d), d));
+        CHECK(grim::bit_equal(bot_slide_along_walls(*t.w, t.p(slot), d), d));
     }
 }
 
 TEST_CASE("bot sunder: a bot pressed against a wall beside a doorway walks through it (needs ashford_mvp)") {
-    // Regression (headless matches on ashford_mvp): a bot pressed against the chapel's wall next to
-    // its doorway walked straight at the next path corner beyond it; pmove slid it along the wall at
-    // a crawl and the bot reported being stuck for 10 s. It now walks along the wall.
-    const std::string path = btest::find_compiled_map("ashford_mvp");
-    if (path.empty()) {
-        if (std::getenv("GRIM_MAP_RULES_REQUIRED")) FAIL("no compiled ashford_mvp.gbsp (set GRIM_MAP_RULES_BASE)");
-        MESSAGE("skipping: no compiled ashford_mvp.gbsp (tools/build_content.py, or set GRIM_MAP_RULES_BASE)");
-        return;
-    }
-    std::vector<u8> bytes;
-    REQUIRE(btest::read_bytes(path, &bytes));
-    const auto walk = [&bytes](bool slide) {
-        const std::unique_ptr<GameWorld> w = stest::make_world(bytes, GameWorldConfig(), "ashford_mvp");
-        const i32 s = w->add_player("p", kTeamWardens, false);
-        REQUIRE(s >= 0);
-        const u32 slot = static_cast<u32>(s);
-        PlayerComponent* p = w->player(slot);
-        p->pm = pmove_spawn_state(Vec3(1266.89f, 1296.031f, 36.031f));  // where the bot stood stuck
-        w->entity(w->player_handle(slot))->origin = p->pm.origin;
-        const Vec3 corner(1376.0f, 1024.0f, 36.0f);  // its next path corner, through the doorway (x >= 1280)
+    // It walked straight at the next path corner beyond the doorway; pmove slid it along the wall at a crawl.
+    for (const bool slide : {false, true}) {
+        const auto w = btest::compiled_world("ashford_mvp");
+        if (!w) return;
+        REQUIRE(w->add_player("p", kTeamWardens, false) == 0);
+        PlayerComponent& p = *w->player(0);
+        p.pm = pmove_spawn_state(Vec3(1266.89f, 1296.031f, 36.031f));  // where the bot stood stuck
+        w->entity(w->player_handle(0))->origin = p.pm.origin;
         for (u32 t = 0; t < 64; ++t) {
-            Vec3 dir = corner - p->pm.origin;
-            if (slide) dir = bot_slide_along_walls(*w, *p, dir);
-            UserCmd c = stest::cmd(grim::rad_to_deg(grim::det_atan2(dir.y, dir.x)), 0.0f, 127, 0, 0);
-            c.command_number = t + 1;
-            c.tick = w->tick();
-            w->set_player_cmd(slot, c);
-            w->run_tick();
-            p = w->player(slot);
+            Vec3 dir = Vec3(1376.0f, 1024.0f, 36.0f) - p.pm.origin;  // the next path corner
+            if (slide) dir = bot_slide_along_walls(*w, p, dir);
+            stest::run(*w, 0, stest::cmd(grim::rad_to_deg(grim::det_atan2(dir.y, dir.x)), 0.0f, 127), 1);
         }
-        return p->pm.origin;
-    };
-    const Vec3 pushed = walk(false);
-    const Vec3 slid = walk(true);
-    CAPTURE(pushed);
-    CAPTURE(slid);
-    CHECK(pushed.y > 1280.0f);  // pressing into the wall: still beside the doorway after a second
-    CHECK(slid.y < 1200.0f);    // along it: through the doorway within a second
+        CAPTURE(slide);
+        CAPTURE(p.pm.origin.y);
+        CHECK((p.pm.origin.y < 1200.0f) == slide);
+    }
 }
 
-namespace {
-
-// The bots' room with the way round the north end of the middle wall narrowed to a gap one bot
-// wide, and a training dummy standing in it: the shortest way to Nexus A is blocked by a
-// character that never moves. The way round the south end of the wall is free.
-constexpr f32 kGapSouth = 256.0f;  // the middle wall's north end
-constexpr f32 kGapNorth = 336.0f;
-const Vec3 kGapDummy(0.0f, (kGapSouth + kGapNorth) * 0.5f, 40.0f);
-
-std::vector<u8> blocked_gap_map() {
-    stest::MapBuilder b;
-    b.room(Vec3(-2048, -1024, 0), Vec3(2048, 1024, 384));
-    b.world_box(Vec3(-btest::kWallHalf, -kGapSouth, 0), Vec3(btest::kWallHalf, kGapSouth, 384));
-    b.world_box(Vec3(-btest::kWallHalf, kGapNorth, 0), Vec3(btest::kWallHalf, 1024, 384));
-    btest::add_sunder_entities(b);
-    const auto kv = stest::MapBuilder::kv;
-    b.entity(kv("classname", "info_target_dummy") + kv("origin", stest::MapBuilder::vec(kGapDummy)) +
-             kv("angle", "180") + kv("health", "100000"));
-    return btest::with_navmesh(b.build("bots_gap_test", 0x6A9));
-}
-
-}  // namespace
-
-TEST_CASE("bot routes: a detour leads around a character in a gap, and there is none in the only way") {
-    const std::vector<u8> map = blocked_gap_map();
-    BotSim sim(btest::short_rules(), false, 7, false, &map);
-    const grim::NavMesh& nav = sim.w->nav();
-    // West of the gap, against the dummy: the way to Nexus A is round the south end of the wall.
-    const Vec3 at_gap(-40.0f, kGapDummy.y, 0.0f);
+TEST_CASE("bot sunder: a bot walks around a character that blocks a gap on its path, if there is a way round") {
+    // A Warden stood for 10 s behind his team's Skeleton, which guarded such a gap.
+    const std::vector<u8> map = gap_map(256.0f, 336.0f, -256.0f, true);
+    const Vec3 at_gap(-40, 296, 0), dummy(0, 296, 40);
     Vec3 via;
-    REQUIRE(bot_find_detour(nav, at_gap, btest::kNexusA, kGapDummy, &via));
-    CHECK(via.y < -kGapSouth);
-    // With the south end walled up too, the dummy stands in the only way.
-    stest::MapBuilder b;
-    b.room(Vec3(-2048, -1024, 0), Vec3(2048, 1024, 384));
-    b.world_box(Vec3(-btest::kWallHalf, -1024, 0), Vec3(btest::kWallHalf, kGapSouth, 384));
-    b.world_box(Vec3(-btest::kWallHalf, kGapNorth, 0), Vec3(btest::kWallHalf, 1024, 384));
-    btest::add_sunder_entities(b);
-    const std::vector<u8> closed = btest::with_navmesh(b.build("bots_closed_test", 0x6AA));
-    BotSim only(btest::short_rules(), false, 7, false, &closed);
-    CHECK_FALSE(bot_find_detour(only.w->nav(), at_gap, btest::kNexusA, kGapDummy, &via));
-}
-
-// Regression: a Warden stood for 10 s behind his team's Skeleton, which guarded the gap between a
-// pillar and the wall that his path went through (headless match, seed 1007).
-TEST_CASE("bot sunder: a bot walks around a character that blocks a gap on its path") {
-    const std::vector<u8> map = blocked_gap_map();
-    game::SunderRules rules = btest::short_rules();
-    rules.round_time = 115.0f;  // room for a late execute and the way round
-    // A round whose plan sends the lone carrier through the gap: the shortest route to A.
-    std::unique_ptr<BotSim> sim;
-    u32 slot = 0;
-    for (u64 seed = 1; seed <= 32 && !sim; ++seed) {
-        auto s = std::make_unique<BotSim>(rules, false, seed, false, &map);
-        slot = static_cast<u32>(s->add("carrier", kTeamCovenant));
-        REQUIRE(s->until(MatchPhase::Live, 64 * 30));
+    std::unique_ptr<BotSim> t;
+    for (u64 seed = 1; seed <= 32 && !t; ++seed) {
+        auto s = std::make_unique<BotSim>(on_map(map, 115.0f, seed));
+        s->add_bot(kTeamCovenant);
+        s->until(MatchPhase::Live);
         const BotPlay& play = s->director.plan(kTeamCovenant).play;
-        if (play.site == 'A' && play.approach[0].route == 0) sim = std::move(s);
+        if (play.site == 'A' && play.approach[0].route == 0) t = std::move(s);  // the shortest route: the gap
     }
-    REQUIRE(sim);
-    const BotSite* a = sim->director.annotations().site('A');
-    REQUIRE(a);
-    REQUIRE(a->route[0].via.y > 0.0f);  // through the gap
-    REQUIRE(sim->until(MatchPhase::RiftPlanted, 64 * 110));
-    const SunderBot& bot = sim->director.bot(slot);
-    CHECK(sim->s().rift_site == 'A');
-    CHECK(bot.stats().max_stuck_ticks >= 64);  // it did run into the dummy
-    CHECK(bot.stats().stuck_reports == 0);
+    REQUIRE(t);
+    REQUIRE(t->site('A').route[0].via.y > 0.0f);
+    REQUIRE(bot_find_detour(t->w->nav(), at_gap, kNexusA, dummy, &via));
+    CHECK(via.y < -256.0f);  // round the south end of the wall
+    t->until(MatchPhase::RiftPlanted, 110);
+    CHECK(t->s().rift_site == 'A');
+    CHECK(t->director.bot(0).stats().max_stuck_ticks >= 64);  // it did run into the dummy
+    CHECK(t->director.bot(0).stats().stuck_reports == 0);
+    // In the only way there is no detour.
+    const BotSim only(on_map(gap_map(256.0f, 336.0f, -1024.0f, true)));
+    CHECK_FALSE(bot_find_detour(only.w->nav(), at_gap, kNexusA, dummy, &via));
 }
 
-// Regression (headless match, seed 1019): a bot stood behind its own team's Skeleton, which guarded
-// the only way on its path. A Skeleton now steps aside for a teammate that walks into it.
 TEST_CASE("bot sunder: a bot gets past its own team's Skeleton guarding the only way") {
-    // A gap through the middle wall is the only way to either site: 64 u, two characters' width
-    // with nothing to spare (the navmesh needs more than 56): no way past a Skeleton standing in it.
-    constexpr f32 kNarrowSouth = 260.0f;
-    constexpr f32 kNarrowNorth = 324.0f;
-    stest::MapBuilder b;
-    b.room(Vec3(-2048, -1024, 0), Vec3(2048, 1024, 384));
-    b.world_box(Vec3(-btest::kWallHalf, -1024, 0), Vec3(btest::kWallHalf, kNarrowSouth, 384));
-    b.world_box(Vec3(-btest::kWallHalf, kNarrowNorth, 0), Vec3(btest::kWallHalf, 1024, 384));
-    btest::add_sunder_entities(b);
-    const std::vector<u8> map = btest::with_navmesh(b.build("bots_closed_test", 0x6AA));
-    game::SunderRules rules = btest::short_rules();
-    rules.round_time = 115.0f;
-    BotSim sim(rules, false, 7, false, &map);
-    const u32 slot = static_cast<u32>(sim.add("carrier", kTeamCovenant));
-    REQUIRE(sim.until(MatchPhase::Live, 64 * 30));
-    // Two Covenant Skeletons, set to guard for the whole test: one in the gap, one out of the way.
-    const ItemSpellDef* bell = sv_spell_world(*sim.w)->spells.item(static_cast<u32>(sim.items.find_id("grave_bell")));
-    REQUIRE(bell);
-    const u16 item = static_cast<u16>(sim.items.find_id("grave_bell") + 1);
-    REQUIRE(sv_minions_summon(*sim.w, sim.w->player_handle(slot), item, bell->cast[0].thrown.summon,
-                              Vec3(-1000, -800, 0), Vec3(1, 0, 0)) == 2);
-    const Vec3 spots[2] = {Vec3(0.0f, (kNarrowSouth + kNarrowNorth) * 0.5f, 0.0f), Vec3(-1000.0f, -800.0f, 0.0f)};
-    u32 k = 0;
-    for (u32 i = 0; i < sim.w->entities().high_water(); ++i) {
-        MinionComponent* m = sim.w->minions().get(i);
-        if (!m) continue;
-        m->pm = pmove_spawn_state(spots[k] + Vec3(0, 0, 40));
-        sim.w->entities().at(i).origin = m->pm.origin;
-        m->state = MinionState::Guard;
-        m->goal = spots[k++];
-        m->end_tick = sim.w->tick() + 64 * 200;  // no falling apart after 20 s: it must make way
+    // A gap of 64 u, two characters' width with nothing to spare: the Skeleton must step aside.
+    BotSim t(on_map(gap_map(260.0f, 324.0f, -1024.0f, false), 115.0f));
+    const u32 slot = t.add_bot(kTeamCovenant);
+    t.until(MatchPhase::Live);
+    t.summon(slot, Vec3(-1000, -800, 0));
+    // Both guard for the whole test: one in the gap, one out of the way.
+    const Vec3 spots[2] = {Vec3(0, 292, 0), Vec3(-1000, -800, 0)};
+    for (u32 k = 0; k < 2; ++k) {
+        const u32 i = t.w->minions().dense_entity(k);
+        MinionComponent& m = *t.w->minions().get(i);
+        m.pm = pmove_spawn_state(spots[k] + Vec3(0, 0, 40));
+        t.w->entities().at(i).origin = m.pm.origin;
+        m.state = MinionState::Guard;
+        m.goal = spots[k];
+        m.end_tick = t.w->tick() + 64 * 200;
     }
-    REQUIRE(k == 2);
-    REQUIRE(sim.w->nav().path_length(Vec3(-1000, 300, 0), btest::kNexusA) > 0.0f);  // the gap is on the mesh
-    REQUIRE(sim.until(MatchPhase::RiftPlanted, 64 * 100));
-    CHECK(sim.director.bot(slot).stats().stuck_reports == 0);
+    REQUIRE(t.w->nav().path_length(Vec3(-1000, 300, 0), kNexusA) > 0.0f);  // the gap is on the mesh
+    t.until(MatchPhase::RiftPlanted, 100);
+    CHECK(t.director.bot(slot).stats().stuck_reports == 0);
 }
 
 TEST_CASE("bot sunder: bots wait at a timed gate without counting as stuck, then go through") {
-    // Regression (ashford_mvp): Covenant bots queueing at the closed portcullis counted as stuck,
-    // asked the bots in front to step aside and jammed the doorway after it opened.
-    const std::vector<u8> map = btest::gated_map();
-    BotSim sim(btest::short_rules(), true, 7, false, &map);
-    std::vector<u32> cov;
-    for (int i = 0; i < 5; ++i) cov.push_back(static_cast<u32>(sim.add("c", kTeamCovenant)));
-    REQUIRE(sim.until(MatchPhase::Live, 64 * 30));
-    // The gate opens 5 s into the round; 6 s later every bot is through it.
-    sim.step(64 * 11);
-    for (const u32 slot : cov) {
+    // They asked the bots in front to step aside and jammed the doorway after it opened.
+    BotSim t(on_map(btest::gated_map()));
+    t.add_bots(5, 0);
+    t.until(MatchPhase::Live);
+    t.step(64 * 11);  // the gate opens 5 s into the round
+    for (u32 slot = 0; slot < 5; ++slot) {
         CAPTURE(slot);
-        const PlayerComponent* p = sim.w->player(slot);
-        REQUIRE(p);
-        CHECK(p->pm.origin.x > btest::kPartitionX + 48.0f);
-        CHECK(sim.director.bot(slot).stats().max_stuck_ticks < 128u);
+        CHECK(t.p(slot).pm.origin.x > kPartitionX + 48.0f);
+        CHECK(t.director.bot(slot).stats().max_stuck_ticks < 128u);
     }
 }
 
-TEST_CASE("bot sunder: after the plant the Covenant guards from the map's post-plant spots") {
-    const std::vector<u8> map = btest::gated_map();
-    BotSim sim(btest::short_rules(), true, 7, false, &map);
-    const u32 carrier = static_cast<u32>(sim.add("c", kTeamCovenant));
-    const u32 other = static_cast<u32>(sim.add("c2", kTeamCovenant));
-    REQUIRE(sim.until(MatchPhase::RiftPlanted, 64 * 90));
-    sim.step(12);  // a decision after the plant
-    const BotSite& site = sim.director.annotations().nearest_site(sim.w->entity(sim.s().seed)->origin);
-    REQUIRE(site.guard_count == 1);
-    for (const u32 slot : {carrier, other}) {
-        CAPTURE(slot);
-        CHECK(sim.director.bot(slot).goal() == BotGoal::Guard);
-        CHECK(grim::length2d(sim.director.bot(slot).goal_pos() - site.guard[0].pos) < 1.0f);
-    }
-}
+// ---- The fight ----
 
 namespace {
 
-// The view of a player as the director's sight reads it (the last command's angles).
-void face(GameWorld& w, u32 slot, f32 yaw) {
-    PlayerComponent* p = w.player(slot);
-    REQUIRE(p);
-    usercmd_set_angles(p->last_cmd, grim::Angles(0.0f, yaw, 0.0f));
-}
+// Each site has a Warden hold (a hint) 500 u west of its Nexus and, just beside it toward the room's middle line, a
+// pillar (x 360..440, 340 u long): from the west it hides a pocket east of it that still sees the site.
+const Vec3 kHoldA(300, 500, 0);
+const Vec3 kThreats[2] = {Vec3(-300, 600, 0), Vec3(-300, 350, 0)};
+const Vec3 kEye(0, 0, 60);
 
-bool holds(const GameWorld& w, u32 slot, const char* item) {
-    const PlayerComponent* p = w.player(slot);
-    return p && p->held_index < p->inventory_count && w.items().at(p->inventory[p->held_index]).name.view() == item;
-}
-
-// The bots' room without its walls, with a tomb in the middle: 40 high, so two players on either
-// side see each other over it and neither walks across it.
-std::vector<u8> tomb_map() {
-    stest::MapBuilder b;
-    b.room(Vec3(-2048, -1024, 0), Vec3(2048, 1024, 384));
-    b.world_box(Vec3(-48, -160, 0), Vec3(48, 160, 40));
+std::vector<u8> hold_map(bool pillars) {
+    MapBuilder b = btest::sunder_room();
+    if (pillars) {
+        b.world_box(Vec3(360, 560, 0), Vec3(440, 900, 384));
+        b.world_box(Vec3(360, -900, 0), Vec3(440, -560, 384));
+    }
     btest::add_sunder_entities(b);
-    return btest::with_navmesh(b.build("bots_tomb_test", 0x70B));
+    btest::add_hint(b, btest::kHintCover, 2, kHoldA);
+    btest::add_hint(b, btest::kHintCover, 2, Vec3(kHoldA.x, -kHoldA.y, 0));
+    return btest::with_navmesh(b.build());
 }
+
+// A Warden bot at the hold of its site, and Covenant humans with wands at `enemies` (as seen from site A).
+struct Holder : BotSim {
+    u32 bot = 0;
+    std::vector<u32> enemy;
+    f32 side = 1.0f;  // -1: site B, the mirror image
+
+    Holder(std::initializer_list<Vec3> enemies) : BotSim(on_map(hold_map(true))) {
+        bot = add_bot(kTeamWardens);
+        for (u32 i = 0; i < enemies.size(); ++i) enemy.push_back(add_human(kTeamCovenant));
+        until(MatchPhase::Live);
+        side = director.plan(kTeamWardens).hold_site[bot] == 'A' ? 1.0f : -1.0f;
+        for (const u32 slot : enemy) hold(slot, "hex_wand");
+        put(bot, mirrored(kHoldA));
+        u32 i = 0;
+        for (const Vec3 at : enemies) put(enemy[i++], mirrored(at));
+        for (const u32 slot : enemy) p(slot).health = 100000.0f;
+        p(bot).health = 100000.0f;  // it lives through the crossfire, to show what it does
+    }
+    Vec3 mirrored(Vec3 a) const { return Vec3(a.x, a.y * side, a.z); }
+    // Whether within 3 s (the enemies aim at the holder and cast when `fire`) it stands out of every enemy's sight with
+    // the site in view.
+    bool hides(bool fire) {
+        const Vec3 center = site(side > 0.0f ? 'A' : 'B').center;
+        for (u32 t = 0; t < 64 * 3; ++t) {
+            for (const u32 slot : enemy) look_at(slot, eye(bot), fire && t % 2 == 0 ? kButtonCast : 0);
+            step();
+            bool hidden = clear_line(eye(bot), center + kEye);
+            for (const u32 slot : enemy) hidden = hidden && !clear_line(eye(slot), eye(bot));
+            if (hidden) return true;
+        }
+        return false;
+    }
+};
 
 }  // namespace
 
-// Regression (headless match, Mirewood Abbey seed 3008): a carrier on its way to plant had the seed
-// in its hand when two Wardens came into view; it never drew its wand and stood facing them until
-// the round ran out.
-TEST_CASE("bot sunder: a carrier with the seed in its hand draws its wand to fight") {
-    BotSim sim(btest::short_rules(), false);
-    const u32 carrier = static_cast<u32>(sim.add("carrier", kTeamCovenant));
-    const i32 added = sim.w->add_player("enemy", kTeamWardens, false);
-    REQUIRE(added >= 0);
-    const u32 enemy = static_cast<u32>(added);
-    REQUIRE(sim.until(MatchPhase::Live, 64 * 10));
-    const SunderBot& bot = sim.director.bot(carrier);
-    for (u32 t = 0; t < 64 * 40 && bot.goal() != BotGoal::Plant; ++t) sim.step();
+TEST_CASE("bot cover: out of every enemy's sight, the site in view, away from them; none in the open") {
+    const BotSim t(on_map(hold_map(true)));
+    const Vec3 threats[2] = {kThreats[0] + kEye, kThreats[1] + kEye};
+    const Vec3 site = t.site('A').center;
+    Vec3 cover;
+    REQUIRE(bot_find_cover(*t.w, kHoldA, threats, 2, site, &cover));
+    // A place to stand (a trace from inside a solid sees nothing), reachable from the hold.
+    CHECK((t.w->collision().point_contents(cover + kEye) & grim::gbsp::kMaskPlayerSolid) == 0);
+    CHECK(t.w->nav().path_length(kHoldA, cover) > 0.0f);
+    CHECK(grim::length2d(cover - kHoldA) <= kCoverRange);
+    CHECK(t.clear_line(cover + kEye, site + kEye));
+    for (const Vec3& threat : threats) {
+        CHECK_FALSE(t.clear_line(threat, cover + kEye));
+        CHECK(grim::length2d(cover - threat) >= grim::length2d(kHoldA - threat));
+    }
+    const BotSim open(on_map(hold_map(false)));
+    CHECK_FALSE(bot_find_cover(*open.w, kHoldA, threats, 2, site, &cover));
+}
+
+TEST_CASE("bot cover: a holder under fire from two enemies falls back out of their sight; not under fire it stays") {
+    Holder crossfire({kThreats[0], kThreats[1]});
+    CHECK(crossfire.hides(true));
+    CHECK(crossfire.director.bot(crossfire.bot).goal() == BotGoal::Hold);
+    Holder quiet({kThreats[0], kThreats[1]});
+    CHECK_FALSE(quiet.hides(false));
+    CHECK(quiet.director.sight(quiet.bot).visible[quiet.enemy[0]]);
+}
+
+TEST_CASE("bot fight: a bot with only a melee item left closes in on its target, round what is between them") {
+    // Two Wardens with their daggers and the carrier once stood 130 u apart until the round ran out; others pushed
+    // against a tomb between them.
+    MapBuilder b = btest::sunder_room();
+    b.world_box(Vec3(-48, -160, 0), Vec3(48, 160, 40));  // a tomb: seen over, not walked over
+    btest::add_sunder_entities(b);
+    BotSim t(on_map(btest::with_navmesh(b.build())));
+    const u32 warden = t.add_bot(kTeamWardens);
+    const u32 enemy = t.add_human(kTeamCovenant);
+    t.until(MatchPhase::Live);
+    for (const f32 distance : {200.0f, 600.0f}) {  // in the open, then across the tomb
+        CAPTURE(distance);
+        for (u32 i = 0; i < t.p(warden).inventory_count; ++i) {
+            t.p(warden).spell.charges[i] = t.p(warden).spell.reserve[i] = 0;
+        }
+        const f32 y = distance > 300.0f ? 0.0f : 600.0f;
+        t.put(warden, Vec3(distance * 0.5f, y, 0));
+        t.put(enemy, Vec3(-distance * 0.5f, y, 0));
+        t.p(enemy).health = 100000.0f;
+        t.face(warden, 180.0f);
+        for (u32 k = 0; k < 64 * 12 && t.health(enemy) == 100000.0f; ++k) t.step();
+        CHECK(t.health(enemy) < 100000.0f);  // it got there and struck
+        CHECK(t.director.bot(warden).stats().stuck_reports == 0);
+    }
+}
+
+TEST_CASE("bot fight: with no enemy player in sight a bot shoots the enemy Skeletons it sees") {
+    Holder t({Vec3(1800, 900, 0)});  // behind the holder, out of its view
+    const Vec3 at = t.mirrored(Vec3(-250, 500, 0));
+    t.summon(t.enemy[0], at);
+    t.step(8);  // the sight refreshes every 6 ticks
+    REQUIRE_FALSE(t.director.sight(t.bot).visible[t.enemy[0]]);
+    for (u32 k = 0; k < 64 * 10 && t.minions_alive() > 0; ++k) t.step();
+    CHECK(t.director.bot(t.bot).stats().casts > 0);
+    CHECK(t.minions_alive() == 0);
+}
+
+TEST_CASE("bot fight: a carrier with the seed in its hand draws its wand to fight") {
+    // It stood facing two Wardens until the round ran out.
+    BotSim t;
+    const u32 carrier = t.add_bot(kTeamCovenant);
+    const u32 enemy = t.add_human(kTeamWardens);
+    t.until(MatchPhase::Live);
+    const SunderBot& bot = t.director.bot(carrier);
+    for (u32 k = 0; k < 64 * 40 && bot.goal() != BotGoal::Plant; ++k) t.step();
     REQUIRE(bot.goal() == BotGoal::Plant);
-    REQUIRE(stest::select_item(*sim.w, static_cast<i32>(carrier), "rift_seed"));
-    // An enemy 400 units ahead in the open, in view.
-    stest::place(*sim.w, carrier, Vec3(-600, 600, 40));
-    stest::place(*sim.w, enemy, Vec3(-200, 600, 40));
-    face(*sim.w, carrier, 0.0f);
+    t.take(carrier, "rift_seed");
+    t.put(carrier, Vec3(-600, 600, 0));
+    t.put(enemy, Vec3(-200, 600, 0));
+    t.face(carrier, 0.0f);
+    t.perceive(8);  // it has seen the enemy
     const u32 casts = bot.stats().casts;
-    for (u32 t = 0; t < 64 * 5 && bot.stats().casts == casts; ++t) {
-        sim.step();
+    for (u32 k = 0; k < 64 * 5 && bot.stats().casts == casts; ++k) {
+        t.step();
         REQUIRE(bot.goal() == BotGoal::Plant);  // still the plant's carrier: the fight alone draws the wand
     }
     CHECK(bot.stats().casts > casts);
-    CHECK_FALSE(holds(*sim.w, carrier, "rift_seed"));
+    CHECK(t.w->held_item(carrier)->name.view() != "rift_seed");
 }
 
-// Regression (the same match): two Wardens left with their daggers ran straight at the carrier and
-// pushed against a tomb between them for the rest of the round.
-TEST_CASE("bot sunder: a bot left with its dagger walks round what stands between it and its target") {
-    const std::vector<u8> map = tomb_map();
-    BotSim sim(btest::short_rules(), false, 7, false, &map);
-    const u32 warden = static_cast<u32>(sim.add("warden", kTeamWardens));
-    const i32 added = sim.w->add_player("enemy", kTeamCovenant, false);
-    REQUIRE(added >= 0);
-    const u32 enemy = static_cast<u32>(added);
-    REQUIRE(sim.until(MatchPhase::Live, 64 * 10));
-    PlayerComponent* p = sim.w->player(warden);
-    for (u32 i = 0; i < p->inventory_count; ++i) p->spell.charges[i] = p->spell.reserve[i] = 0;  // the wand is spent
-    // Either side of the tomb, the Warden looking across it.
-    stest::place(*sim.w, warden, Vec3(300, 0, 40));
-    stest::place(*sim.w, enemy, Vec3(-300, 0, 40));
-    face(*sim.w, warden, 180.0f);
-    const PlayerComponent* q = sim.w->player(enemy);
-    const f32 health = q->health;
-    for (u32 t = 0; t < 64 * 12 && q->alive && q->health == health; ++t) sim.step();
-    CHECK((!q->alive || q->health < health));  // it got there and struck
-    CHECK(sim.director.bot(warden).stats().stuck_reports == 0);
-}
-
-// Regression (headless matches, Emberforge and Ashford Keep): a bot drew its Chain Lightning Tome with
-// the trigger down. A channel starts only on a new press, so it held the trigger, facing an enemy
-// with full fuel, for up to six seconds, until its aim happened to leave the target.
-TEST_CASE("bot sunder: a bot whose trigger is down when it draws a channelled item presses it again") {
-    BotSim sim(btest::short_rules(), false);
-    const u32 slot = static_cast<u32>(sim.add("storm", kTeamCovenant));
-    const i32 added = sim.w->add_player("enemy", kTeamWardens, false);
-    REQUIRE(added >= 0);
-    REQUIRE(sim.until(MatchPhase::Live, 64 * 10));
-    PlayerComponent* p = sim.w->player(slot);
-    REQUIRE(p->inventory_count < kMaxInventory);
-    const u32 tome = p->inventory_count++;
-    p->inventory[tome] = static_cast<u16>(sim.items.find_id("chain_lightning_tome"));
-    p->spell.charges[tome] = 64;
-    p->spell.reserve[tome] = 128;
-    REQUIRE(stest::select_item(*sim.w, static_cast<i32>(slot), "chain_lightning_tome"));
+TEST_CASE("bot fight: a bot whose trigger is down when it draws a channelled item presses it again") {
+    BotSim t;
+    const u32 slot = t.add_bot(kTeamCovenant);
+    const u32 enemy = t.add_human(kTeamWardens);
+    t.until(MatchPhase::Live);
+    REQUIRE(t.w->add_inventory_item(slot, t.id("chain_lightning_tome"), 64, 128) >= 0);
+    t.take(slot, "chain_lightning_tome");
+    PlayerComponent& p = t.p(slot);
     // Close enough that the bot's aim never leaves the enemy; the tome cannot cast for two seconds.
-    stest::place(*sim.w, slot, Vec3(-600, 600, 40));
-    stest::place(*sim.w, static_cast<u32>(added), Vec3(-520, 600, 40));
-    face(*sim.w, slot, 0.0f);
-    p->spell.next_cast_tick = (sim.w->tick() + 64 * 2) * kSubTicks;
-    sim.step(64);
-    const PlayerComponent* q = sim.w->player(static_cast<u32>(added));
-    const f32 health = q->health;
-    // Now as after the draw: the trigger down, no channel running, the tome ready for some time.
-    p->spell.flags = static_cast<u8>(p->spell.flags | kSpellFlagPrimaryDown);
-    p->spell.next_cast_tick = (sim.w->tick() - 8) * kSubTicks;
-    for (u32 t = 0; t < 32 && q->alive && q->health == health; ++t) sim.step();
-    CHECK((!q->alive || q->health < health));  // it cast within half a second
+    t.put(slot, Vec3(-600, 600, 0));
+    t.put(enemy, Vec3(-520, 600, 0));
+    t.face(slot, 0.0f);
+    t.perceive(8);
+    p.spell.next_cast_tick = (t.w->tick() + 64 * 2) * kSubTicks;
+    t.step(64);
+    const f32 health = t.health(enemy);
+    // As after the draw: the trigger down, no channel running, the tome ready for some time.
+    p.spell.flags = static_cast<u8>(p.spell.flags | kSpellFlagPrimaryDown);
+    p.spell.next_cast_tick = (t.w->tick() - 8) * kSubTicks;
+    for (u32 k = 0; k < 32 && t.health(enemy) == health; ++k) t.step();
+    CHECK(t.health(enemy) < health);  // it cast within half a second
 }

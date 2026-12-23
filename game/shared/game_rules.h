@@ -1,15 +1,6 @@
-// Simulation rules that are not movement (docs/design/game.md 5.2).
-//
-// Like MoveVars, GameRules is plain data passed into the world: game code
-// never reads cvars. The server builds it from its sv_*/mp_* cvars and the
-// mode definitions (defs/modes.gdf, defs/economy.gdf; game/server/sv_mode.cpp),
-// demos store it, and changing it mid-game is an explicit, recorded world
-// input (GameWorld::set_rules).
-//
-// The Sunder block holds every number of the Sunder rules module
-// (docs/design/sunder-rules.md, economy.md): it is read only while `mode` is
-// GameMode::Sunder. Durations are seconds; the rules module converts them to
-// ticks once (sunder-rules.md 3.1).
+// Simulation rules that are not movement. Like MoveVars, GameRules is plain data passed into the world: game code never
+// reads cvars. The Sunder block holds every number of the Sunder rules module: it is read only while `mode` is
+// GameMode::Sunder. Durations are seconds; the rules module converts them to ticks once.
 #pragma once
 
 #include <cstddef>
@@ -20,14 +11,13 @@
 namespace game {
 
 enum class GameMode : u32 {
-    Sandbox = 0,  // Phase 1: free movement, respawns, default loadout, training dummies
-    Sunder = 1,   // 5v5 attack and defence with the Rift Seed (sunder-rules.md)
+    Sandbox = 0,  // free movement, respawns, default loadout, training dummies
+    Sunder = 1,   // 5v5 attack and defence with the Rift Seed
 };
 
-inline constexpr u32 kLossBonusLevels = 5;  // economy.md 2.2: levels 0..4
+inline constexpr u32 kLossBonusLevels = 5;  // levels 0..4
 
-// Sunder rules (sunder-rules.md 12, economy.md 2). Defaults are the
-// competitive values of the design documents; the server overrides them from
+// Sunder rules. Defaults are the competitive values of the design documents; the server overrides them from
 // defs/modes.gdf, defs/economy.gdf and the mp_* cvars.
 struct SunderRules {
     // Phases (seconds).
@@ -52,7 +42,7 @@ struct SunderRules {
     u32 overtime_max_rounds = 6;
     u32 match_can_clinch = 1;
     // Objective.
-    u32 channel_interrupt_on_damage = 1;  // D-15
+    u32 channel_interrupt_on_damage = 1;
     f32 rift_radius = 1500.0f;
     f32 rift_damage = 500.0f;  // at the Rift; linear to 0 at rift_radius
     u32 rift_timer_hud = 0;    // show the numeric Rift countdown
@@ -79,16 +69,15 @@ struct GameRules {
     u32 mode = static_cast<u32>(GameMode::Sandbox);
     f32 respawn_time = 3.0f;           // seconds from death to respawn (< 0: never)
     u32 friendly_fire = 1;             // 0: no damage between teammates (team != none)
-    f32 friendly_fire_direct = 0.33f;  // scale for direct hits on teammates (PROJECT_PLAN 9.3)
+    f32 friendly_fire_direct = 0.33f;  // scale for direct hits on teammates
     f32 friendly_fire_area = 0.5f;     // scale for area damage on teammates
     u32 fall_damage = 1;               // 0: no fall damage
     u32 cheats = 0;                    // sv_cheats: noclip/god allowed
     f32 dummy_respawn_scale = 1.0f;    // multiplies info_target_dummy "respawn" delays
-    // Fields above are the Phase 1 rules: a demo recorded before the Sunder block
-    // existed stores only those 8 words (DemoReader fills the rest with defaults).
+    // Fields above are the Phase 1 rules: a demo recorded before the Sunder block existed stores only those 8 words
+    // (DemoReader fills the rest with defaults).
     SunderRules sunder;
-    // Archetypes (docs/design/archetypes.md; MVP M8). A demo recorded before these
-    // fields existed reads the defaults: the Classic rule set.
+    // Archetypes. A demo recorded before these fields existed reads the defaults: the Classic rule set.
     u32 archetypes = 0;       // mp_archetypes: 1 = passives and signatures, 0 = Classic
     u32 archetype_limit = 2;  // mp_archetype_limit: players of one team sharing an archetype
 };

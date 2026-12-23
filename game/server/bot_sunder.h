@@ -1,14 +1,6 @@
-// SunderBot: one bot's brain in a Sunder match (docs/design/bots.md 5).
-//
-// Each tick think() turns the context (the world, the map annotations, the
-// team's plan and knowledge, the bot's sight and hearing) into a UserCmd and
-// at most one player action (a purchase). Goals are re-chosen at 10 Hz;
-// movement follows navmesh paths with a little wobble (a Covenant bot walks
-// its group's route of the round's play: through the route's via point); a bot that sees nobody
-// turns toward what it heard; aim follows the human-like skill model of
-// defs/bots.gdf (reaction, aim error that settles to a wandering floor,
-// tracking lag, turn rate, overshoot, head chance, stopping to cast, trigger
-// rates). Owned and run by BotDirector; deterministic for a given seed.
+// SunderBot: one bot's brain in a Sunder match. Each tick think() turns the context (the world, the map annotations,
+// the team's plan and knowledge, the bot's sight and hearing) into a UserCmd and at most one player action (a
+// purchase). Owned and run by BotDirector; deterministic for a given seed.
 #pragma once
 
 #include "engine/core/rng.h"
@@ -42,9 +34,8 @@ const char* bot_goal_name(BotGoal goal);
 // Whether `p` carries the Rift Seed.
 bool bot_carries_seed(const GameWorld& w, const PlayerComponent& p);
 
-// The way `dir` (2D) a bot walks when a wall stands within a short step of it: along the wall
-// at the same length, instead of into it (pmove would slide, slowly, along it; a bot pressed into
-// the edge of a doorway never got through). `dir` unchanged when nothing is in the way. Exposed for tests.
+// The way `dir` (2D) a bot walks when a wall stands within a short step of it: along the wall at the same length,
+// instead of into it (pmove would slide, slowly, along it; a bot pressed into the edge of a doorway never got through).
 Vec3 bot_slide_along_walls(const GameWorld& w, const PlayerComponent& p, Vec3 dir);
 
 class SunderBot {
@@ -61,8 +52,6 @@ public:
     // Ticks the bot has wanted to move without moving (0 when moving).
     u32 stuck_ticks() const { return stuck_ticks_; }
     const BotThrower& thrower() const { return thrower_; }
-    const BotBarrierCaster& barrier_caster() const { return barrier_; }
-    const BotAltCaster& alt_caster() const { return alt_; }
 
     BotOutput think(const BotContext& ctx, u32 slot);
     // One line of state for `bot_debug` (goal, path, aim, stuck time).

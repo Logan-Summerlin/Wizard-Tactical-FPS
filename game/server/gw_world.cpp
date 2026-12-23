@@ -1,5 +1,4 @@
-// GameWorld: life cycle, inputs, the tick, names, entities, events, state
-// hashing and replication helpers (docs/design/game.md 5).
+// GameWorld: life cycle, inputs, the tick, names, entities, events, state hashing and replication helpers.
 #include <cmath>
 #include <cstdarg>
 #include <cstddef>
@@ -31,7 +30,7 @@ GameWorld::GameWorld() {
 
 GameWorld::~GameWorld() { unload(); }
 
-// ---- Loading ------------------------------------------------------------------------------
+// ---- Loading ----
 
 grim::Status GameWorld::load_map(std::string_view name, const GameWorldConfig& config) {
     unload();
@@ -198,7 +197,7 @@ void GameWorld::reset_simulation(const GameWorldConfig& config) {
 
 u64 GameWorld::map_checksum() const { return bsp_.loaded() ? bsp_.header().source_checksum : 0; }
 
-// ---- Inputs -----------------------------------------------------------------------------------
+// ---- Inputs ----
 
 void GameWorld::note_input() {
     if (recorder_ && recorder_open_tick_ != static_cast<i64>(tick_)) {
@@ -338,9 +337,8 @@ bool GameWorld::set_player_pose(u32 slot, u8 parts, Vec3 origin, Angles angles) 
 
 u32 GameWorld::console_fire(std::string_view targetname) {
     if (!loaded_ || targetname.empty() || targetname.size() > kMaxNameLength - 1) return 0;
-    // The demo format records printable ASCII target names only (GDEM op
-    // FireTargets): refuse anything else instead of recording an op that makes
-    // the demo unreadable (tests/unit/game/demo_property_test.cpp).
+    // The demo format records printable ASCII target names only (GDEM op FireTargets): refuse anything else instead of
+    // recording an op that makes the demo unreadable (tests/unit/game/demo_test.cpp).
     for (const char c : targetname) {
         if (static_cast<unsigned char>(c) < 0x20 || static_cast<unsigned char>(c) >= 0x7F) return 0;
     }
@@ -361,7 +359,7 @@ bool GameWorld::set_player_cmd(u32 slot, const UserCmd& cmd) {
     return true;
 }
 
-// ---- Tick ---------------------------------------------------------------------------------------
+// ---- Tick ----
 
 void GameWorld::run_tick() {
     if (!loaded_) return;
@@ -420,7 +418,7 @@ void GameWorld::run_thinks() {
     }
 }
 
-// ---- Names ----------------------------------------------------------------------------------------
+// ---- Names ----
 
 u16 GameWorld::intern_name(std::string_view name) {
     if (name.empty()) return 0;
@@ -446,7 +444,7 @@ std::string_view GameWorld::name_text(u16 id) const {
     return id >= 1 && id <= name_count_ ? names_[id - 1].view() : std::string_view();
 }
 
-// ---- Entities -------------------------------------------------------------------------------------
+// ---- Entities ----
 
 EntityHandle GameWorld::spawn_entity(EntityType type, const char* classname) {
     if (type == EntityType::Player || type == EntityType::World) return kNullEntity;
@@ -499,7 +497,7 @@ EntityHandle GameWorld::entity_for_model(i32 model) const {
     return index < 0 ? kNullEntity : entities_.handle_of(static_cast<u32>(index));
 }
 
-// ---- Events ----------------------------------------------------------------------------------------
+// ---- Events ----
 
 GameEvent* GameWorld::push_event(GameEventType type, EntityHandle entity) {
     GameEvent* e = events_.push(type, tick_);
@@ -515,7 +513,7 @@ void GameWorld::entity_event(EntityHandle h, GameEventType type, u8 parm) {
     ++e->event_seq;
 }
 
-// ---- Hashing ----------------------------------------------------------------------------------------
+// ---- Hashing ----
 
 namespace {
 
@@ -562,7 +560,7 @@ u64 GameWorld::state_hash() const {
         s.pod(e.next_think);
         s.pod(e.effect_bits);
         s.pod(e.event_seq);
-        if (e.mode_bits) s.pod(e.mode_bits);  // game modes only (Phase 1 hashes unchanged)
+        if (e.mode_bits) s.pod(e.mode_bits);  // game modes only
         if (const PlayerComponent* p = players_.get(i)) {
             s.pod(p->pm);
             s.pod(p->health);
@@ -579,7 +577,7 @@ u64 GameWorld::state_hash() const {
             s.pod(p->kills);
             s.pod(p->deaths);
             s.pod(p->commands_executed);
-            // PlayerSpellState up to the zoom level (the Phase 1 layout), then the zoom when used.
+            // PlayerSpellState up to the zoom level, then the zoom when used.
             s.h.update(&p->spell, offsetof(PlayerSpellState, zoom));
             if (p->spell.zoom) s.pod(p->spell.zoom);
             // Archetype fields only when used, so Classic hashes stay comparable.
@@ -650,7 +648,7 @@ u64 GameWorld::state_hash() const {
             s.pod(m->pm);
         }
         if (const BarrierComponent* b = barriers_.get(i)) {
-            // The Wizard's Barrier fields; an item's barrier's fields when it is one (arsenal-v2 2.10).
+            // The Wizard's Barrier fields; an item's barrier's fields when it is one.
             s.h.update(b, offsetof(BarrierComponent, item));
             if (b->item) s.h.update(&b->item, sizeof(BarrierComponent) - offsetof(BarrierComponent, item));
         }
@@ -660,7 +658,7 @@ u64 GameWorld::state_hash() const {
     return s.h.digest();
 }
 
-// ---- Game log ---------------------------------------------------------------------------------
+// ---- Game log ----
 
 void game_log_prefix(const GameWorld& w, char* out, usize capacity) {
     const u32 hundredths = static_cast<u32>(w.time() * 100.0 + 0.5);

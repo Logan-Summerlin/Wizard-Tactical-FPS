@@ -1,39 +1,11 @@
-"""Lighting recipes: worldspawn keys, sun and sky, and fixture strengths that
-meet the pre-alpha visibility rules (PREALPHA_PLAN §6, PROJECT_PLAN §14.3).
-
-Targets, measured on the compiled map by tools/ci/map_report.py:
-
-* light floor: no more than 1% of the playable-floor luxels below 22%
-  brightness (luxel byte 28.2; 128 = full bright),
-* brightness band: mean luxel 85-150 over all lit faces,
-* no pitch-dark corner and no blown-out area (luxels at 255),
-* Nexus A warm, Nexus B cool.
-
-Three recipes, found by compiling test rooms with ericw-tools v0.18.1 through
-``grimc bridge`` (light -extra4 -bounce; the numbers are in
-tools/content_gen/mapgen/README.md, "Lighting recipe"):
-
-* :data:`GOLDEN_HOUR` -- an outdoor day map with a low warm sun (Ashford),
-* :data:`OVERCAST` -- a bright overcast outdoor map (Mirewood, Frostmere's quay),
-* :data:`INDOOR` -- a map lit by its fixtures (Vel'Thar, Emberforge, Frostmere).
-
-ericw facts the values rest on: a luxel byte is about half the light value
-(``_minlight 64`` -> byte 32 = 25%); the bridge's WAD has no pixels, so ericw
-bounces light off white surfaces, which ``_bouncescale`` halves; the sky dome
-(``light_environment._ambient`` -> ``_sunlight2``) lights only faces that see
-sky, so roofed parts of an outdoor map need fixtures or fill lights too.
-Only keys in content/defs/entities.gdf are used (worldspawn ``_minlight``,
-``_minlight_color``, ``_bouncescale``, ``_dirt``; ``light_environment``).
-"""
-
-from __future__ import annotations
+"""Lighting recipes: worldspawn keys, sun and sky, and fixture strengths that keep players readable."""
 
 from dataclasses import dataclass, field
 from typing import Sequence
 
 from .mapfile import MapFile, point_entity
 
-#: Light colours (0-255) of the fixtures. A is warm, B is cool (§14.3).
+# Light colours (0-255) of the fixtures. A is warm, B is cool.
 WARM = (255, 170, 96)
 TORCH = (255, 150, 60)
 CANDLE = (255, 190, 120)
@@ -43,21 +15,20 @@ ARCANE = (170, 110, 255)
 EMBER = (255, 110, 40)
 SITE_COLOURS = {"A": WARM, "B": COOL}
 
-#: Light styles (content/defs/lightstyles.gdf).
+# Light styles (content/defs/lightstyles.gdf).
 STYLE_TORCH = 1
 STYLE_PULSE = 2
 STYLE_CANDLE = 4
 STYLE_LANTERN = 8
 
 
-#: info_map_params round time of the shipped maps, seconds (PREALPHA_PLAN §4.2).
+# info_map_params round time of the shipped maps, seconds.
 ROUND_TIME = 100
 
 
 @dataclass(frozen=True)
 class Fixture:
-    """A light's strength: ericw ``light`` value and ``wait`` (fade scale:
-    smaller reaches farther; about value / wait units of reach)."""
+    """A light's strength: ericw ``light`` value and ``wait``."""
 
     value: int
     wait: float
@@ -72,14 +43,14 @@ class Recipe:
     minlight_color: tuple[int, int, int] = (255, 255, 255)
     bouncescale: float = 0.5
     dirt: int = 0
-    #: light_environment keys (None: no sun or sky dome).
+    # light_environment keys (None: no sun or sky dome).
     sun: dict | None = None
-    #: Neutral fill light for rooms (see :func:`fill_lights`).
+    # Neutral fill light for rooms (see `fill_lights`).
     fill: Fixture = Fixture(200, 0.5)
     fill_spacing: float = 384
-    #: Fixture strengths used by mapgen.prefabs.lights.
+    # Fixture strengths used by mapgen.prefabs.lights.
     fixtures: dict[str, Fixture] = field(default_factory=dict)
-    #: Fog of info_map_params (colour, start, end).
+    # Fog of info_map_params (colour, start, end).
     fog: tuple[tuple[int, int, int], int, int] = ((48, 52, 72), 1536, 6000)
 
     def fixture(self, kind: str) -> Fixture:
@@ -99,42 +70,22 @@ DEFAULT_FIXTURES: dict[str, Fixture] = {
     "site": Fixture(170, 0.7),
 }
 
-GOLDEN_HOUR = Recipe(
-    name="golden_hour",
-    minlight=64,
-    minlight_color=(255, 236, 214),
-    sun={"angle": 225, "pitch": -45, "_light": 220, "_color": (255, 206, 150), "_ambient": 400,
-         "_ambient_color": (190, 200, 230), "_penumbra": 2},
-    fill=Fixture(220, 0.5),
-    fog=((150, 120, 96), 2048, 9000),
-)
+GOLDEN_HOUR = Recipe(name="golden_hour", minlight=64, minlight_color=(255, 236, 214),
+                     sun={"angle": 225, "pitch": -45, "_light": 220, "_color": (255, 206, 150), "_ambient": 400,
+                          "_ambient_color": (190, 200, 230), "_penumbra": 2}, fill=Fixture(220, 0.5),
+                     fog=((150, 120, 96), 2048, 9000))
 
-OVERCAST = Recipe(
-    name="overcast",
-    minlight=72,
-    minlight_color=(236, 240, 244),
-    sun={"angle": 200, "pitch": -60, "_light": 150, "_color": (230, 236, 240), "_ambient": 340,
-         "_ambient_color": (214, 222, 230), "_penumbra": 8},
-    fill=Fixture(220, 0.5),
-    fog=((150, 156, 150), 1536, 7000),
-)
+OVERCAST = Recipe(name="overcast", minlight=72, minlight_color=(236, 240, 244),
+                  sun={"angle": 200, "pitch": -60, "_light": 150, "_color": (230, 236, 240), "_ambient": 340,
+                       "_ambient_color": (214, 222, 230), "_penumbra": 8}, fill=Fixture(220, 0.5),
+                  fog=((150, 156, 150), 1536, 7000))
 
-INDOOR = Recipe(
-    name="indoor",
-    minlight=64,
-    minlight_color=(240, 236, 255),
-    sun=None,
-    fill=Fixture(220, 0.45),
-    fill_spacing=384,
-    fog=((40, 40, 56), 2048, 8000),
-)
-
-RECIPES = {r.name: r for r in (GOLDEN_HOUR, OVERCAST, INDOOR)}
+INDOOR = Recipe(name="indoor", minlight=64, minlight_color=(240, 236, 255), sun=None, fill=Fixture(220, 0.45),
+                fill_spacing=384, fog=((40, 40, 56), 2048, 8000))
 
 
 def apply(m: MapFile, recipe: Recipe, sun_origin: Sequence[float] = (0, 0, 0)) -> None:
-    """Worldspawn light keys and the ``light_environment`` of ``recipe``
-    (place ``sun_origin`` anywhere inside the map)."""
+    """Worldspawn light keys and the ``light_environment`` of ``recipe``."""
     ws = m.worldspawn
     ws.set("_minlight", recipe.minlight)
     if recipe.minlight_color != (255, 255, 255):
@@ -148,7 +99,7 @@ def apply(m: MapFile, recipe: Recipe, sun_origin: Sequence[float] = (0, 0, 0)) -
 
 def map_params(m: MapFile, recipe: Recipe, origin: Sequence[float], sky: str, roundtime: int = ROUND_TIME,
                palette: str = "") -> None:
-    """``info_map_params`` with the pre-alpha round time and the recipe's fog."""
+    """``info_map_params`` with the game's round time and the recipe's fog."""
     colour, start, end = recipe.fog
     keys: dict[str, object] = {"roundtime": roundtime, "skyname": sky, "fog_color": colour, "fog_start": start,
                                "fog_end": end}
@@ -166,12 +117,7 @@ def light(m: MapFile, pos: Sequence[float], fixture: Fixture, colour: Sequence[i
 
 def fill_lights(m: MapFile, mins: Sequence[float], maxs: Sequence[float], recipe: Recipe,
                 colour: Sequence[int] = NEUTRAL) -> int:
-    """Neutral fill lights for the roofed air box ``mins..maxs``: a grid
-    ``recipe.fill_spacing`` apart, 48 under the ceiling but at most 224 above
-    the floor (tall rooms), dimmed in low rooms (a 160-high corridor gets 70%)
-    so corridors do not glare. Returns the number of lights. Use it in every
-    roofed room and in narrow sky shafts (the sky dome barely reaches their
-    floor), so no corner falls under the light floor."""
+    """Neutral fill lights for the roofed air box ``mins..maxs``."""
     sp = recipe.fill_spacing
     nx = max(1, int(round((maxs[0] - mins[0]) / sp)))
     ny = max(1, int(round((maxs[1] - mins[1]) / sp)))
@@ -188,6 +134,6 @@ def fill_lights(m: MapFile, mins: Sequence[float], maxs: Sequence[float], recipe
 
 
 def site_light(m: MapFile, center: Sequence[float], site: str, recipe: Recipe, height: float = 224) -> None:
-    """The site's identity light over its plant area: warm A, cool B (§14.3)."""
+    """The site's identity light over its plant area: warm A, cool B."""
     x, y, z = center[0], center[1], center[2] if len(center) > 2 else 0
     light(m, (x, y, z + height), recipe.fixture("site"), SITE_COLOURS[site.upper()])

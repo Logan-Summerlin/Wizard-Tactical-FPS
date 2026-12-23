@@ -266,11 +266,8 @@ void mark_changed_faces(LightmapState& s, bool full) {
     }
 }
 
-// Recomposites pending faces with the current style values, at most
-// r_lightstyle_budget luxels per frame (0 = unlimited; the initial build
-// after a load is never limited). Continues round robin where the last frame
-// stopped and marks the rows it wrote for upload. Returns the faces done and
-// stores their luxels in `luxels_done`.
+// Recomposites pending faces with the current style values, at most r_lightstyle_budget luxels per frame (0 =
+// unlimited; the initial build after a load is never limited).
 u32 recomposite_pending_faces(LightmapState& s, bool full, u32* luxels_done) {
     const i32 budget_cvar = r_lightstyle_budget.i();
     const u64 budget = (full || budget_cvar <= 0) ? ~static_cast<u64>(0) : static_cast<u64>(budget_cvar);
@@ -319,10 +316,8 @@ void keep_dirty_rows_from(DynamicPage& dp, u32 y) {
     dp.dirty_hi = hi;
 }
 
-// Writes the dirty rows of the dynamic pages into the staging buffer as row
-// runs, at most kMaxCopiesPerFrame of them, and clears their dirty flags.
-// Lists the runs in `copies`, stores the bytes written in `staged_bytes` and
-// returns the number of runs.
+// Writes the dirty rows of the dynamic pages into the staging buffer as row runs, at most kMaxCopiesPerFrame of them,
+// and clears their dirty flags.
 u32 stage_dirty_rows(LightmapState& s, PendingCopy* copies, usize* staged_bytes) {
     u32 copy_count = 0;
     usize offset = 0;
@@ -408,9 +403,8 @@ void lightmaps_update(bool force) {
     const bool full = force || s.force_pending;
     const u64 t0 = time_nanoseconds();
 
-    // A new style step (or a pattern change) marks the faces whose styles
-    // changed value; they are recomposited below, possibly over several
-    // frames (r_lightstyle_budget).
+    // A new style step (or a pattern change) marks the faces whose styles changed value; they are recomposited below,
+    // possibly over several frames (r_lightstyle_budget).
     if (full || (r_lightstyles.b() && style_frame != s.last_style_frame)) {
         s.last_style_frame = style_frame;
         mark_changed_faces(s, full);
@@ -421,10 +415,9 @@ void lightmaps_update(bool force) {
     const u32 faces_done = recomposite_pending_faces(s, full, &luxels);
     const u64 t1 = time_nanoseconds();
 
-    // Upload the dirty rows as full-width row runs (contiguous in the CPU
-    // copy, so they go to the staging buffer without repacking): every write
-    // into the staging buffer first (sokol forbids writes after its first use
-    // as a copy source in a frame), then the copies.
+    // Upload the dirty rows as full-width row runs (contiguous in the CPU copy, so they go to the staging buffer
+    // without repacking): every write into the staging buffer first (sokol forbids writes after its first use as a copy
+    // source in a frame), then the copies.
     PendingCopy copies[kMaxCopiesPerFrame];
     usize offset = 0;
     const u32 copy_count = stage_dirty_rows(s, copies, &offset);

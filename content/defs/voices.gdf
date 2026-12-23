@@ -1,13 +1,11 @@
-// voices.gdf -- the voice script: sixteen lines for each of the ten roster
-// characters (PREALPHA_PLAN §5 "Voices"). The client plays a line's sound on
-// a game event and shows its text as a caption.
+// voices.gdf -- the voice script: sixteen lines for each of the ten roster characters. The client
+// plays a line's sound on a game event and shows its text as a caption.
 //
-// THE SOUNDS ARE PLACEHOLDERS. content/sounds/voice/<character>/<id>.wav are
-// synthesised "babble" (tools/content_gen/assets/voice.py reads this file:
-// the caption's syllables, words and punctuation set each placeholder's
-// length, rhythm and pitch contour). A recording replaces a placeholder
-// file-for-file under the same name (22050 Hz mono 16-bit WAV, 0.3-2.0 s,
-// see tools/content_gen/README.md "Voices"); nothing in this file changes.
+// THE SOUNDS ARE PLACEHOLDERS. content/sounds/voice/<character>/<id>.wav are synthesised "babble"
+// (tools/content_gen/assets/voice.py reads this file: the caption's syllables, words and punctuation
+// set each placeholder's length, rhythm and pitch contour). A recording replaces a placeholder
+// file-for-file under the same name (22050 Hz mono 16-bit WAV, 0.3-2.0 s); nothing in this file
+// changes.
 //
 // Format (core GDF; see items.gdf's header for the single-line block rule)
 //

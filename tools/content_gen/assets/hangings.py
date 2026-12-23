@@ -1,24 +1,14 @@
-"""Pictures and cut-outs of the theme sets: floor medallions, rugs,
-tapestries, reliefs with a figure, lit windows, shields and racks, crystals,
-ivy, chains, nets, icicles and wrought iron.
-
-A picture is shown once on a panel (``mapgen.prefabs`` ``decal`` /
-``hanging`` / ``floor_inlay``), so it does not have to tile. A cut-out
-returns ``(img, S, alpha)``: name its texture with the ``{`` prefix. All
-painters return the image at ``S`` times the target size, like
-:mod:`assets.theme_textures`, which registers them.
-"""
-
-from __future__ import annotations
+"""Pictures and cut-outs of the theme sets: floor medallions, rugs, tapestries, reliefs, lit windows, shields,
+crystals, ivy, chains, nets, icicles, wrought iron. A picture is shown once on a panel, so it does not have to
+tile."""
 
 import math
 
 import numpy as np
 
-from . import common as C
-from . import noise as N
+from . import common as C, noise as N
 from .ornament import carve, mask, stone
-from .paint import grid, planks
+from .paint import grid, planks, sheet
 
 
 def _paint(img, m, colour, rng, amount=0.95):
@@ -37,10 +27,6 @@ def _star(cx, cy, r0, r1, points, phase=0.0):
         out.append((cx + r * math.cos(a), cy + r * math.sin(a)))
     return out
 
-
-# ===========================================================================
-# Emblems: one silhouette per map, used on medallions, rugs and tapestries
-# ===========================================================================
 
 def _emblem_tower(dr, x, y, r):
     """Ashford: a crenellated keep over a gate."""
@@ -98,15 +84,9 @@ EMBLEMS = {"tower": _emblem_tower, "tree": _emblem_tree, "star": _emblem_star, "
            "ship": _emblem_ship}
 
 
-# ===========================================================================
-# Floor medallions, rugs
-# ===========================================================================
-
 def medallion(rng, W, H, *, ground, ring, inlay, accent, emblem, rays=16, S=2):
-    """A round floor inlay: rings, a ray wheel and the map's emblem, in cut
-    stone or metal. The corners take ``ground``."""
-    w, h = W * S, H * S
-    yy, xx = grid(h, w)
+    """A round floor inlay: rings, a ray wheel and the map's emblem, in cut stone or metal."""
+    w, h, yy, xx = sheet(W, H, S)
     r = np.hypot(xx - w / 2, yy - h / 2) / (w / 2)
     ang = np.arctan2(yy - h / 2, xx - w / 2)
     img = stone(rng, w, h, ground)
@@ -133,10 +113,8 @@ def medallion(rng, W, H, *, ground, ring, inlay, accent, emblem, rays=16, S=2):
 
 
 def rug(rng, W, H, *, field, border, figure, emblem=None, S=2):
-    """A woven rug: two borders with a tooth pattern, a lattice of lozenges
-    and the emblem in the middle."""
-    w, h = W * S, H * S
-    yy, xx = grid(h, w)
+    """A woven rug: two borders with a tooth pattern, a lattice of lozenges and the emblem in the middle."""
+    w, h, yy, xx = sheet(W, H, S)
     img = np.broadcast_to(C.rgb(field), (h, w, 3)).copy()
     e = np.minimum(np.minimum(xx, w - xx), np.minimum(yy, h - yy)) / S
     along = np.where(np.minimum(xx, w - xx) < np.minimum(yy, h - yy), yy, xx) / S
@@ -162,15 +140,10 @@ def rug(rng, W, H, *, field, border, figure, emblem=None, S=2):
     return img, S
 
 
-# ===========================================================================
-# Wall hangings and reliefs
-# ===========================================================================
-
 def tapestry(rng, W, H, *, field, border, figure, second, emblem, S=2):
-    """A hanging cloth: rod and rings at the top, borders, the emblem over a
-    sprig ground, a scene band below, folds and a fringe."""
-    w, h = W * S, H * S
-    yy, xx = grid(h, w)
+    """A hanging cloth: rod and rings at the top, borders, the emblem over a sprig ground, a scene band below,
+    folds and a fringe."""
+    w, h, yy, xx = sheet(W, H, S)
     folds = np.sin(xx * 2 * np.pi / (32.0 * S) + 0.8 * N.spectral(rng, h, w, beta=2.6)) * (0.35 + 0.65 * yy / h)
     img = np.broadcast_to(C.rgb(field), (h, w, 3)).copy()
     e = np.minimum(xx, w - xx) / S
@@ -198,7 +171,7 @@ def tapestry(rng, W, H, *, field, border, figure, second, emblem, S=2):
     return np.clip(img, 0, 1), S
 
 
-def _figure_robed(dr, w, h, S):
+def _figure_robed(dr, w, h):
     """A robed figure with a staff: hood, shoulders, robe, book."""
     cx = w * 0.5
     dr.polygon([(cx - w * 0.16, h * 0.30), (cx + w * 0.16, h * 0.30), (cx + w * 0.22, h * 0.88),
@@ -214,7 +187,7 @@ def _figure_robed(dr, w, h, S):
         dr.line([(cx + w * k, h * 0.58), (cx + w * k * 1.6, h * 0.87)], fill=120, width=max(1, int(w * 0.018)))
 
 
-def _figure_king(dr, w, h, S):
+def _figure_king(dr, w, h):
     """A dwarf king: crown, long beard, hands on a hammer."""
     cx = w * 0.5
     dr.polygon([(cx - w * 0.29, h * 0.34), (cx + w * 0.29, h * 0.34), (cx + w * 0.25, h * 0.88),
@@ -230,7 +203,7 @@ def _figure_king(dr, w, h, S):
     dr.rectangle([cx - w * 0.14, h * 0.78, cx + w * 0.14, h * 0.88], fill=255)
 
 
-def _figure_mermaid(dr, w, h, S):
+def _figure_mermaid(dr, w, h):
     """A figurehead: a crowned figure rising from a curled tail."""
     cx = w * 0.5
     dr.ellipse([cx - w * 0.09, h * 0.13, cx + w * 0.09, h * 0.24], fill=230)
@@ -252,9 +225,8 @@ FIGURES = {"robed": _figure_robed, "king": _figure_king, "mermaid": _figure_merm
 
 def relief(rng, W, H, *, base, figure, moss=None, gild=None, S=2):
     """A niche with a carved figure under a round arch, on a plinth."""
-    w, h = W * S, H * S
-    yy, xx = grid(h, w)
-    fig = mask(w, h, lambda dr, ox, oy: FIGURES[figure](dr, w, h, S), wrap=False)
+    w, h, yy, xx = sheet(W, H, S)
+    fig = mask(w, h, lambda dr, ox, oy: FIGURES[figure](dr, w, h), wrap=False)
     fig = N.blur_clamp(fig, 1.4 * S)
     inside = (np.abs(xx - w / 2) < w * 0.40) & (yy > h * 0.40) | (np.hypot((xx - w / 2) / (w * 0.40),
                                                                            (yy - h * 0.40) / (h * 0.36)) < 1.0)
@@ -264,7 +236,7 @@ def relief(rng, W, H, *, base, figure, moss=None, gild=None, S=2):
     height -= 0.35 * ((e > 4) & (e < 6.5)) * (~inside)
     img = stone(rng, w, h, base)
     img[inside] *= 0.62
-    body = stone(rng, w, h, base) * (0.42 + 0.72 * fig)[..., None]     # nearer parts catch more light
+    body = stone(rng, w, h, base) * (0.42 + 0.72 * fig)[..., None]  # nearer parts catch more light
     img = C.lerp(img, body, C.smoothstep(0.15, 0.4, fig)[..., None])
     img = carve(img, np.maximum(height, fig * 0.95), S, depth=4.5, light=0.6, occlusion=0.6)
     if gild is not None:
@@ -277,8 +249,7 @@ def relief(rng, W, H, *, base, figure, moss=None, gild=None, S=2):
 
 def shield(rng, W, H, *, field, second, rim, emblem, S=4):
     """A round shield painted per pale with the emblem (a cut-out disc)."""
-    w, h = W * S, H * S
-    yy, xx = grid(h, w)
+    w, h, yy, xx = sheet(W, H, S)
     r = np.hypot(xx - w / 2, yy - h / 2) / (w / 2)
     img = np.empty((h, w, 3), np.float32)
     img[xx < w / 2] = C.rgb(field)
@@ -336,8 +307,7 @@ def weapon_rack(rng, W, H, *, wood, steel=(150, 154, 160), grip=(96, 62, 40), S=
 
 def chart(rng, W, H, *, paper=(204, 184, 140), ink=(84, 62, 44), sea=(150, 160, 146), S=2):
     """A sea chart pinned to a board: coasts, soundings, a compass rose."""
-    w, h = W * S, H * S
-    yy, xx = grid(h, w)
+    w, h, yy, xx = sheet(W, H, S)
     land = N.fbm(rng, h, w, 2, 6)
     img = C.lerp(np.broadcast_to(C.rgb(paper), (h, w, 3)), C.rgb(sea), (0.65 * (land < 0.52))[..., None])
     img = img * (0.92 + 0.12 * N.fbm(rng, h, w, 6, 4))[..., None]
@@ -356,14 +326,9 @@ def chart(rng, W, H, *, paper=(204, 184, 140), ink=(84, 62, 44), sea=(150, 160, 
     return img, S
 
 
-# ===========================================================================
-# Lit accents
-# ===========================================================================
-
 def lit_window(rng, W, H, *, glass=(255, 196, 110), deep=(196, 110, 44), lead=(44, 36, 30), arched=True, S=2):
     """A window with lamplight behind lozenge panes (fullbright accent)."""
-    w, h = W * S, H * S
-    yy, xx = grid(h, w)
+    w, h, yy, xx = sheet(W, H, S)
     glow = np.exp(-(((xx - w / 2) / (w * 0.42)) ** 2 + ((yy - h * 0.62) / (h * 0.42)) ** 2))
     pane = N.worley(rng, h, w, 8, 4, 0.2)[2]
     img = C.lerp(np.broadcast_to(C.rgb(deep), (h, w, 3)), C.rgb(glass), glow[..., None])
@@ -390,13 +355,8 @@ def crystal(rng, W, H, *, deep, glow, core, S=2):
     return C.lerp(img, C.rgb(core), (0.7 * edge)[..., None]), S
 
 
-# ===========================================================================
-# Cut-outs (alpha-tested)
-# ===========================================================================
-
 def ivy(rng, W, H, *, leaf, dark, bare=0.45, S=4):
-    """Climbing leaves that hang from the top edge: thick above, thinning to
-    single trails below. Tiles sideways."""
+    """Climbing leaves that hang from the top edge: thick above, thinning to single trails below. Tiles sideways."""
     w, h = W * S, H * S
     img = np.broadcast_to(C.rgb(dark), (h, w, 3)).copy()
     alpha = np.zeros((h, w), np.float32)
@@ -413,7 +373,6 @@ def ivy(rng, W, H, *, leaf, dark, bare=0.45, S=4):
                     return
                 dr.polygon([(ox + x + size * math.cos(a + k * 2 * math.pi / 5) * (1.0 if k % 2 else 0.72),
                              y + size * math.sin(a + k * 2 * math.pi / 5)) for k in range(5)], fill=255)
-
             m = mask(w, h, one)
             img = np.where((m > 0.5)[..., None], C.rgb(leaf) * shade * (1.0 - 0.25 * (y / h)), img)
             alpha = np.maximum(alpha, m)
@@ -437,7 +396,6 @@ def chain(rng, W, H, *, metal=(98, 94, 90), S=8):
                 dr.ellipse([w * 0.18, y - pitch * 0.72, w * 0.82, y + pitch * 0.72], outline=255, width=int(w * 0.18))
             else:
                 dr.rectangle([w * 0.40, y - pitch * 0.72, w * 0.60, y + pitch * 0.72], fill=235)
-
     m = mask(w, h, links)
     img = stone(rng, w, h, metal, 0.4)
     return carve(img, m, S, depth=1.4, light=0.7), S, (m > 0.4).astype(np.float32)
@@ -445,8 +403,7 @@ def chain(rng, W, H, *, metal=(98, 94, 90), S=8):
 
 def web(rng, W, H, *, silk=(176, 176, 172), S=4):
     """A cobweb filling the upper left corner."""
-    w, h = W * S, H * S
-    yy, xx = grid(h, w)
+    w, h, yy, xx = sheet(W, H, S)
     r = np.hypot(xx, yy) / S
     ang = np.arctan2(yy, xx) / (math.pi / 2)
     sag = 0.86 + 0.14 * np.abs(np.cos(ang * math.pi * 6))
@@ -476,7 +433,6 @@ def wrought_iron(rng, W, H, *, metal=(74, 72, 74), gild=None, scroll=True, S=4):
                             h * 0.40 + pitch * 0.5], 0, 360, fill=250, width=max(1, int(1.4 * S)))
         for y in (0.20, 0.34, 0.92):
             dr.rectangle([ox, h * y, ox + w, h * y + 2.4 * S], fill=255)
-
     m = mask(w, h, bars)
     img = stone(rng, w, h, metal, 0.35)
     if gild is not None:
@@ -499,7 +455,6 @@ def icicles(rng, W, H, *, ice=(168, 202, 232), core=(222, 238, 250), S=4):
                 0.35, 0.98)))], fill=255)
             x += b * 0.95
         dr.rectangle([ox, 0, ox + w, 3 * S], fill=255)
-
     m = mask(w, h, drops)
     t = np.clip(0.25 + 0.8 * N.spectral(rng, h, w, beta=2.0, aniso=(6.0, 1.0)) * 0.4 + 0.3 * m, 0, 1)
     return C.lerp(np.broadcast_to(C.rgb(ice), (h, w, 3)), C.rgb(core), t[..., None]), S, (m > 0.5).astype(np.float32)
@@ -507,8 +462,7 @@ def icicles(rng, W, H, *, ice=(168, 202, 232), core=(222, 238, 250), S=4):
 
 def net(rng, W, H, *, rope=(136, 120, 90), cork=(168, 118, 72), S=4):
     """A fishing net with cork floats along the top. Tiles sideways."""
-    w, h = W * S, H * S
-    yy, xx = grid(h, w)
+    w, h, yy, xx = sheet(W, H, S)
     q = 16.0 * S
     sag = 5.0 * S * np.sin(xx * 2 * np.pi / w)
     m = (np.abs((xx + yy + sag) % q - q / 2) < 0.85 * S) | (np.abs((xx - yy - sag) % q - q / 2) < 0.85 * S)

@@ -5,9 +5,7 @@
 
 namespace grim {
 
-// ---------------------------------------------------------------------------
-// Mat3
-// ---------------------------------------------------------------------------
+// ---- Mat3 ----
 
 Mat3 Mat3::rotation(Vec3 axis, f32 radians) { return to_mat3(Quat::from_axis_angle(axis, radians)); }
 
@@ -35,9 +33,7 @@ Mat3 inverse(const Mat3& a) {
     return try_inverse(a, &r) ? r : Mat3::identity();
 }
 
-// ---------------------------------------------------------------------------
-// Mat4
-// ---------------------------------------------------------------------------
+// ---- Mat4 ----
 
 Mat4 Mat4::rotation(Vec3 axis, f32 radians) { return from_mat3(Mat3::rotation(axis, radians)); }
 
@@ -164,25 +160,7 @@ Mat4 ortho(f32 left, f32 right, f32 bottom, f32 top, f32 znear, f32 zfar, bool d
     return r;
 }
 
-Mat4 look_at(Vec3 eye, Vec3 target, Vec3 up) {
-    const Vec3 f = normalize(target - eye);
-    const Vec3 s = normalize(cross(f, up));
-    const Vec3 u = cross(s, f);
-    Mat4 r;
-    r.m[0] = s.x, r.m[4] = s.y, r.m[8] = s.z;
-    r.m[1] = u.x, r.m[5] = u.y, r.m[9] = u.z;
-    r.m[2] = -f.x, r.m[6] = -f.y, r.m[10] = -f.z;
-    r.m[3] = 0.0f, r.m[7] = 0.0f, r.m[11] = 0.0f;
-    r.m[12] = -dot(s, eye);
-    r.m[13] = -dot(u, eye);
-    r.m[14] = dot(f, eye);
-    r.m[15] = 1.0f;
-    return r;
-}
-
-// ---------------------------------------------------------------------------
-// Quaternions
-// ---------------------------------------------------------------------------
+// ---- Quaternions ----
 
 Quat Quat::from_axis_angle(Vec3 axis, f32 radians) {
     const Vec3 n = normalize(axis);
@@ -250,21 +228,6 @@ Quat nlerp(const Quat& a, const Quat& b, f32 t) {
     return normalize(Quat(a.x * wa + b.x * wb, a.y * wa + b.y * wb, a.z * wa + b.z * wb, a.w * wa + b.w * wb));
 }
 
-Quat slerp(const Quat& a, const Quat& b, f32 t) {
-    f32 d = dot(a, b);
-    Quat end = b;
-    if (d < 0.0f) {
-        d = -d;
-        end = Quat(-b.x, -b.y, -b.z, -b.w);
-    }
-    if (d > 0.9995f) return nlerp(a, end, t);
-    const f32 theta = std::acos(clamp(d, -1.0f, 1.0f));
-    const f32 sin_theta = std::sin(theta);
-    const f32 wa = std::sin((1.0f - t) * theta) / sin_theta;
-    const f32 wb = std::sin(t * theta) / sin_theta;
-    return Quat(a.x * wa + end.x * wb, a.y * wa + end.y * wb, a.z * wa + end.z * wb, a.w * wa + end.w * wb);
-}
-
 Mat3 to_mat3(const Quat& q) {
     const f32 xx = q.x * q.x, yy = q.y * q.y, zz = q.z * q.z;
     const f32 xy = q.x * q.y, xz = q.x * q.z, yz = q.y * q.z;
@@ -282,9 +245,7 @@ Mat3 to_mat3(const Quat& q) {
     return r;
 }
 
-// ---------------------------------------------------------------------------
-// Angles
-// ---------------------------------------------------------------------------
+// ---- Angles ----
 
 void angle_vectors(const Angles& angles, Vec3* forward, Vec3* right, Vec3* up) {
     f32 sp, cp, sy, cy;
@@ -338,14 +299,7 @@ Mat4 view_matrix(Vec3 eye, const Angles& angles) {
     return m;
 }
 
-// ---------------------------------------------------------------------------
-// Geometry
-// ---------------------------------------------------------------------------
-
-Plane Plane::from_points(Vec3 a, Vec3 b, Vec3 c) {
-    const Vec3 n = normalize(cross(b - a, c - a));
-    return Plane(n, dot(n, a));
-}
+// ---- Geometry ----
 
 Plane Plane::normalized() const {
     const f32 len = length(normal);

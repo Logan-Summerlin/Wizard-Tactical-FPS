@@ -1,97 +1,10 @@
-"""emberforge: a dwarven forge under a mountain (indoors, sky_ember down three shafts).
-
-docs/design/maps-prealpha.md §5 (the brief), docs/PREALPHA_PLAN.md §4.2 (the bands),
-docs/design/map-design-principles.md (P1-P48). Everything is carved, tight and hot: no room is longer than 1,024.
-
-Plan (north up; a character is 42 x 100 units, `#` rock, `~` lava, `=` a bridge, `(O)` the anvil and the vat; walls
-thinner than a character are left out)::
-
-  ##################################               #################################
-  ##################################   RUNE HALL   #################################
-  ###########                        Warden spawn                       ############
-  ###########   bellows gallery                           pump room     ############
-  ###########                     ###################                   ############
-  ###########      ###########   ####################   ##########    ##############
-  ###########      ###########                          ##########    ##############
-  ###                   ######                          ##########    ##############
-  ###    ANVIL HALL     #########        hoard          ##########                 #
-  ###     NEXUS A       #########                       ##########      QUENCH     #
-  king       (O)        #########                       ##########      NEXUS B    #
-                             ##############    ############             (O)        #
-  ###                    run ###                        ### run                    #
-  ###                   ##                                    ####                 #
-  ###    #################                                    ####                 #
-  ###    #######################~~~=====~~BLAST~~~===~~~######################     #
-  ###    #######################~~~=====~FURNACE~~===~~~##################         #
-  ###    #######################                        ################## valves  #
-  ###    #######################                        ##################    #   ##
-  ##             ###############  foundry               ##################
-  ##             ###############                        ##################        ~~
-  ##   shoring   ##################    #######    ########################        ~~
-  ##             ##################    #######                  ##########        ~~
-  ##             #####                  tally                   ##########causeway~~
-  #########    #######     crusher      ######    press     stair#########        ~~
-  ########drift                         ######                        ####        ~~
-  #########    #######                  ######                        ####        ~~
-  ##          ########     ################################     ##    ##           #
-  ##          #######             ###################            #                 #
-  ## minehead                     ##               ##            #######           #
-  ##            adit   ore yard   ##   ORE GATE       slag yard  #######boiler room#
-  ##          #######               Covenant spawn ##                              #
-  ##          #######                              ##            culvert           #
-  ##################################################################################
-
-The crane walk (+160) runs from the stair north along the foundry's east wall, over the lava.
-
-Callouts: ore gate, ore yard, slag yard, crusher, tally, press, adit, minehead, timber cut, drift, shoring, A main,
-anvil hall (Nexus A), king, hearth, platform, anvil run, foundry, west / east bridge, furnace, crane walk, stair,
-arch (f_n), hoard, rune stone, bellows, pump room, wheel, quench (Nexus B), vat, tank, basin, quench run, valve
-room, window, causeway, stack, ladle, boiler room, culvert, pump tunnel.
-
-Lanes. A main is the mine: rock, timber frames and crystals, 160-192 wide with two caverns, up a wooden stair to the
-shoring chamber (+64) and down corner steps into the hall. Mid: the crusher hall and the press hall, joined by the
-tally, each open on the foundry by one arch. The furnace fills the middle of the floor, so nobody sees through mid;
-the lava channel leaves two bridges (192 and 128) and the crane walk, which goes over it along the east wall. B main
-is brick and slag: the boiler room, the causeway beside its trench, then the valve room or its window. The timber cut
-(crusher to drift) and the pump tunnel (press to boiler room) let a team change its mind before contact.
-
-Sites. A (warm) is open round the anvil's dais: main, king and platform west, anvil run east, a_north. B (cool) is
-tight, four steps down, round the quench vat: b_main and its window south, quench run west, b_north. The rotation
-runs through the rune hall or, faster and exposed, over the foundry's north floor.
-
-Skill routes (every ledge wears the hazard trim):
-  1. the channel's west end, a 220 strafe jump over lava that skips the west bridge's corner;
-  2. two pig-iron steps (56, 112) up to the crane walk (160): three crouch-jumps instead of the stair;
-  3. the valve window, a 56 crouch-jump out of the causeway to the head of B's steps;
-  4. the bellows platform (128) in A: a fireball jump at its east lip instead of its stair.
-
-Set pieces: the blast furnace (four stoves, taps that pour, barred mouths, a stack into the smoke shaft), the crane
-and its crucible, the great anvil under its hammer, the hearth, two kings, the ore crusher, the drop press, the
-winding frame, the cart track, the slag chute, the quench vat with a blade in it, the water wheel, the great
-bellows, the boiler, the rune stone in the hoard.
-
-Light. The indoor recipe: a fill light per room, warm in the forge, neutral in the mine, ice blue round B; torches,
-lanterns and every fire add their own. Ember rune strips mark the ways to A, ice-blue ones the ways to B. Molten metal
-has a steady light above it (see _core).
-
-Measured (tools/ci/map_report.py emberforge, 240 u/s): Covenant to A 13.4 s, to B 13.9 s; Wardens 6.8 and 7.8 s;
-rotation 11.0 s; mid lead 1.7 s; first contact 7.1 s, five fights by 10 s (west bridge 7.1, east bridge 7.2, A main
-7.8, crane walk 7.9, B main 8.5); through mid to A +1.6 s, to B +3.7 s; longest sightline 2,408, one lane over 2,200
-(bellows gallery, rune hall, pump room); no spawn sight; 71 textures, mean luxel 89.
-
-Known deviation: every way into a site is under 256 wide, so one wall seals any one of them (P25); each site has two
-others. The report's "contrast" warnings come from floor under crates and columns, which nobody sees: without it the
-worst room is at 3.9:1 (P33).
-"""
-
-from __future__ import annotations
+"""Emberforge, a dwarven forge under a mountain (indoors; `sky_ember` down three shafts): carved, tight and hot, no
+room longer than 1,024."""
 
 import math
 from dataclasses import replace
 
-from .. import dressing as D
-from .. import lighting as L
-from .. import prefabs as P
+from .. import dressing as D, lighting as L, prefabs as P
 from ..brushes import box, extrude
 from ..geometry import Brush
 from ..mapfile import MapFile, point_entity
@@ -103,9 +16,9 @@ SKY = "sky_ember"
 RECIPE = L.INDOOR
 
 ENV_MINS, ENV_MAXS = (-1856, -1856, -192), (1792, 1600, 640)
-SKY_Z = 576                     # the one sky height: the tops of the smoke shafts
+SKY_Z = 576  # the one sky height: the tops of the smoke shafts
 
-# The sky_ember light (tools/content_gen/README.md "Sky cubemap"), down the smoke shafts.
+# The sky_ember light, down the smoke shafts.
 EMBER_SUN = {"angle": 60, "pitch": -70, "_light": 170, "_color": (255, 150, 90), "_ambient": 160,
              "_ambient_color": (200, 100, 70)}
 
@@ -240,9 +153,9 @@ ANVIL = (-1216, 480)            # the great anvil's dais
 VAT = (1280, 432)               # the quench vat
 FURNACE = (48, -82)             # the blast furnace
 
-CHANNEL_Y = (-192, 28)          # 220: the strafe-jump gap
+CHANNEL_Y = (-192, 28)  # 220: the strafe-jump gap
 BRIDGE_W, BRIDGE_E = (-352, -160), (272, 400)
-DECK_X = (416, 528)             # the crane walk along the foundry's east wall
+DECK_X = (416, 528)  # the crane walk along the foundry's east wall
 
 # Bot hints: (kind, team, x, y[, z]).
 HINTS = [
@@ -287,17 +200,7 @@ def build() -> MapFile:
     return m
 
 
-# ---------------------------------------------------------------------------
-# Shapes the kit has no prefab for
-# ---------------------------------------------------------------------------
-
-def _world(mins, maxs, tex) -> P.Prefab:
-    return P.Prefab(world=[box(mins, maxs, tex)])
-
-
-def _detail(mins, maxs, tex) -> P.Prefab:
-    return P.Prefab(detail=[box(mins, maxs, tex)])
-
+# ---- Shapes the kit has no prefab for ----
 
 def _light(x, y, z, value, wait, colour, style=0) -> P.Prefab:
     keys = {"style": style} if style else {}
@@ -336,8 +239,7 @@ def _sound(x, y, z, noise, volume=0.5, radius=512) -> P.Prefab:
 
 
 def _aligned(brush: Brush) -> Brush:
-    """Run the texture of every slanted side along its own face (the kit's
-    world axes stretch it by up to 1.41 on a diagonal wall)."""
+    """Run the texture of every slanted side along its own face."""
     for f in brush.faces:
         nx, ny, nz = f.normal
         flat = math.hypot(nx, ny)
@@ -347,11 +249,8 @@ def _aligned(brush: Brush) -> Brush:
 
 
 def _drum(cx, cy, z0, z1, r0, r1, tex, sides=12, lean=(0, 0)) -> Brush:
-    """An upright n-sided frustum with radius r0 at z0 and r1 at z1; ``lean`` moves its top."""
-    unit = [(math.cos(math.radians((360 * i + 180) / sides)), math.sin(math.radians((360 * i + 180) / sides)))
-            for i in range(sides)]
-    return _aligned(P.solid_between([(cx + r0 * c, cy + r0 * s, z0) for c, s in unit],
-                                    [(cx + lean[0] + r1 * c, cy + lean[1] + r1 * s, z1) for c, s in unit], tex))
+    """A frustum whose texture runs round it."""
+    return _aligned(P.frustum(cx, cy, z0, z1, r0, r1, tex, sides, lean=lean))
 
 
 def _barrel_roll(axis, lo, hi, centre, r, tex, sides=10) -> Brush:
@@ -376,10 +275,8 @@ def _wheel(axis, lo, hi, centre, r, rim=16, spokes=6, paddles=0, tex=TIMBER, hub
 
     def at(radius, deg):
         return cx + radius * math.cos(math.radians(deg)), cz + radius * math.sin(math.radians(deg))
-
     det = [extrude([at(r - rim, 30 * i), at(r, 30 * i), at(r, 30 * i + 30), at(r - rim, 30 * i + 30)], axis, lo, hi,
-                   tex)
-           for i in range(12)]
+                   tex) for i in range(12)]
     det.append(_barrel_roll(axis, lo - 6, hi + 6, centre, r * 0.17, hub, 8))
     mid = (lo + hi) / 2
     for i in range(spokes):
@@ -413,7 +310,6 @@ def _track(axis, lo, hi, across, z=0) -> P.Prefab:
 
     def slab(a, b, c0, c1, h, tex):
         return f.box(a, b, c0, c1, 0, h, tex) if axis == "x" else f.box(c0, c1, a, b, 0, h, tex)
-
     out = [slab(lo, hi, across + o - 2, across + o + 2, 4, PLATE) for o in (-24, 24)]
     n = int((hi - lo) // 32)
     out += [slab(lo + 32 * i + 10, lo + 32 * i + 20, across - 36, across + 36, 2, BEAM) for i in range(n)]
@@ -457,7 +353,6 @@ def _crag(x, y, z0, z1, r, tex, seed=0) -> P.Prefab:
 
     def ring(z, k):
         return [(x + k * d * math.cos(a), y + k * d * math.sin(a), z) for a, d in pts]
-
     return P.Prefab(detail=[_aligned(P.solid_between(ring(z0, 1), ring(zm, 0.72), tex)),
                             _aligned(P.solid_between(ring(zm, 0.72), ring(z1, 1.12), tex))])
 
@@ -473,15 +368,13 @@ def _shard(tri, z0, z1) -> P.Prefab:
 
 
 def _chamfer(ns, room, corner, size, cornice=None) -> P.Prefab:
-    """Cuts a room's corner ("-x+y" and so on) with a diagonal wall in the room's own bands. The lowest band runs
-    the whole height and the others stand 2 proud of it, so no part of it ends at the height of a ledge."""
+    """Cuts a room's corner ("-x+y" and so on) with a diagonal wall in the room's own bands."""
     a = ns.get(room)
     x, y = a.mins[0] if "-x" in corner else a.maxs[0], a.mins[1] if "-y" in corner else a.maxs[1]
     sx, sy = 1 if "-x" in corner else -1, 1 if "-y" in corner else -1
 
     def slab(d, lo, hi, tex) -> Brush:
         return _aligned(extrude([(x, y), (x + sx * d, y), (x, y + sy * d)], "z", lo, hi, tex))
-
     spans = a.wall_spans()
     out = [slab(size, a.mins[2], a.maxs[2], spans[0][2])]
     for lo, hi, name, band in spans[1:]:
@@ -512,9 +405,7 @@ def _bars(x, y, z, rows, tex=GOLD, along="x") -> P.Prefab:
     return P.Prefab(detail=det)
 
 
-# ---------------------------------------------------------------------------
-# Gameplay entities and signs
-# ---------------------------------------------------------------------------
+# ---- Gameplay entities and signs ----
 
 def _game(m: MapFile) -> None:
     P.merge([
@@ -545,9 +436,7 @@ def _signs(m: MapFile) -> None:
     ]).place(m)
 
 
-# ---------------------------------------------------------------------------
-# The Covenant's side
-# ---------------------------------------------------------------------------
+# ---- The Covenant's side ----
 
 def _ore_gate(m: MapFile, ns: NegativeSpace) -> None:
     """The Covenant's spawn: the mountain's great gate, barred, under its winch."""
@@ -556,12 +445,12 @@ def _ore_gate(m: MapFile, ns: NegativeSpace) -> None:
     det = [f.box(0, 10, -100, -2, 0, 176, door), f.box(0, 10, 2, 100, 0, 176, door)]
     for z in (24, 88, 152):
         det += [f.box(10, 13, -100, -2, z, z + 10, PLATE), f.box(10, 13, 2, 100, z, z + 10, PLATE)]
-    det.append(f.box(13, 22, -92, 92, 64, 78, BEAM))                                      # the bar
+    det.append(f.box(13, 22, -92, 92, 64, 78, BEAM))  # the bar
     for t in (-1, 1):
         det += [f.box(0, 28, t * 104, t * 136, 0, 14, BRONZE), f.box(0, 22, t * 107, t * 133, 14, 176, COLUMN),
                 f.box(0, 28, t * 104, t * 136, 176, 188, BRONZE)]
     det.append(f.box(0, 26, -140, 140, 188, 220, BIGSTONE))
-    det.append(_barrel_roll("x", -84, 84, (-1752, 236), 12, BEAM))                        # the winch drum
+    det.append(_barrel_roll("x", -84, 84, (-1752, 236), 12, BEAM))  # the winch drum
     det += [box((x - 6, -1772, 220), (x + 6, -1732, 256), PLATE) for x in (-90, 90)]
     P.merge([
         P.Prefab(detail=det), P.decal((0, -1766, 188), "+y", RUNE, 256, 32, 2, BRONZE),
@@ -586,7 +475,7 @@ def _ore_yard(m: MapFile, ns: NegativeSpace) -> None:
         P.boulder((-748, -1728, 0), 44, P.COVER_CROUCH, ROCK, seed=6),
         _track("x", -944, -440, -1512), _cart(-500, -1512), P.crate((-428, -1392, 0), 64, 40, "crate1"),
         # The hoist over the hole: two timbers, a pulley and its load.
-        _detail((-880, -1548, 288), (-496, -1532, 304), BEAM), _detail((-880, -1492, 288), (-496, -1476, 304), BEAM),
+        P.block((-880, -1548, 288), (-496, -1532, 304), BEAM), P.block((-880, -1492, 288), (-496, -1476, 304), BEAM),
         P.Prefab(detail=[_barrel_roll("y", -1532, -1492, (-664, 300), 18, BRONZE)]),
         P.chain((-664, -1512, 296), 104, "crate"),
         P.stalactites((-440, -1330, 304), ROCK, 90, 1), P.stalactites((-890, -1640, 304), ROCK, 70, 2),
@@ -611,14 +500,11 @@ def _slag_yard(m: MapFile, ns: NegativeSpace) -> None:
         f.box(72, 88, -48, 48, 0, 40, {"top": EMBER, "all": BRICK})])]
     for x, y in ((452, -1690), (600, -1712)):
         parts.append(_slag_pot(x, y))
-    parts += [
-        _slag_pot(640, -1520), P.crate_stack((868, -1500, 0), "tall", "crate1"),
-        _pipe("x", 384, 912, (-1744, 160), 11), _pipe("x", 384, 912, (-1740, 196), 14, IRON),
-        P.hanging((912, -1420, 104), "-x", "ef_rack", 112), P.barrels((416, -1380, 0), 2, sides="fm_barrel"),
-        _lantern((720, -1600, 240), 56),
-        _light(512, -1420, 96, 230, 0.55, L.EMBER, L.STYLE_PULSE),
-        _sound(512, -1400, 60, "world/lava_loop"),
-    ]
+    parts += [_slag_pot(640, -1520), P.crate_stack((868, -1500, 0), "tall", "crate1"),
+              _pipe("x", 384, 912, (-1744, 160), 11), _pipe("x", 384, 912, (-1740, 196), 14, IRON),
+              P.hanging((912, -1420, 104), "-x", "ef_rack", 112), P.barrels((416, -1380, 0), 2, sides="fm_barrel"),
+              _lantern((720, -1600, 240), 56), _light(512, -1420, 96, 230, 0.55, L.EMBER, L.STYLE_PULSE),
+              _sound(512, -1400, 60, "world/lava_loop")]
     P.merge(parts).place(m)
 
 
@@ -655,10 +541,10 @@ def _crusher(m: MapFile, ns: NegativeSpace) -> None:
     hi = [(x0 - 24, y0 - 24, 236), (x1 + 24, y0 - 24, 236), (x1 + 24, y1 + 24, 236), (x0 - 24, y1 + 24, 236)]
     det += [P.solid_between(lo, hi, TIMBER), box((x0 - 28, y0 - 28, 236), (x1 + 28, y1 + 28, 272), {"all": BRONZE})]
     P.merge([
-        P.Prefab(detail=det), _world((x0, y0, 0), (x1, y1, 40), {"top": ORE, "all": BIGSTONE}),
+        P.Prefab(detail=det), P.slab((x0, y0, 0), (x1, y1, 40), {"top": ORE, "all": BIGSTONE}),
         _wheel("x", x1 + 2, x1 + 12, (yc - 32, 104), 40, 10, 4, 12, BRONZE, PLATE),
         _wheel("x", x0 - 12, x0 - 2, (yc + 32, 104), 40, 10, 4, 12, BRONZE, PLATE),
-        _detail((-880, -880, 0), (-816, -752, 40), {"top": ORE, "all": TIMBER}),
+        P.block((-880, -880, 0), (-816, -752, 40), {"top": ORE, "all": TIMBER}),
         _cart(-256, -1060, facing="+y"), P.crate_stack((-208, -1112, 0), "low", "fm_crate"),
         P.boulder((-420, -792, 0), 40, P.COVER_CROUCH, ORE, seed=4),
         P.hanging((-528, -736, 104), "-y", "ef_rack", 112), P.hanging((-380, -1152, 100), "+y", "ef_banner", 128),
@@ -679,22 +565,18 @@ def _press(m: MapFile, ns: NegativeSpace) -> None:
            box((x0 + 26, y0 + 14, 108), (x1 - 26, y1 - 14, 164), PLATE),
            box((x0 + 26, y0 + 10, 104), (x1 - 26, y1 - 10, 112), BRONZE),
            _drum(xc, yc, 164, 212, 16, 16, BRONZE, 8), _drum(xc, yc, 236, 256, 26, 26, PLATE, 8)]
-    P.merge([
-        P.Prefab(detail=det), _world((x0, y0, 0), (x1, y1, 40), {"top": IRON, "all": BIGSTONE}),
-        _hot((x0 + 40, y0 + 20, 56), (x1 - 40, y1 - 20, 68)), _light(xc, y0 - 32, 84, 190, 0.7, L.EMBER),
-        _light(xc, y1 + 32, 84, 190, 0.7, L.EMBER),
-        P.table((560, -752, 0), "+x", 128, 48), P.anvil((480, -920, 0), "+y"), P.anvil((560, -1040, 0), "-x"),
-        _bars(384, -1116, 0, 5, PLATE), P.crate_stack((152, -1112, 0), "tall", "crate1"),
-        P.weapon_rack((512, -1152, 0), "+y", "ef_rack"), P.hanging((400, -704, 112), "-y", "ef_king", 128),
-        P.shield((336, -704, 128), "-y", "{ef_shield", 64), P.shield((464, -704, 128), "-y", "{ef_shield", 64),
-        P.chandelier((536, -920, 256), 72, 40, RECIPE), _torch((112, -1010, 170), "+x"),
-        _torch((864, -920, 200), "-x"), _sound(xc, yc, 100, "world/forge_loop", 0.4, 448),
-    ]).place(m)
+    P.merge([P.Prefab(detail=det), P.slab((x0, y0, 0), (x1, y1, 40), {"top": IRON, "all": BIGSTONE}),
+             _hot((x0 + 40, y0 + 20, 56), (x1 - 40, y1 - 20, 68)), _light(xc, y0 - 32, 84, 190, 0.7, L.EMBER),
+             _light(xc, y1 + 32, 84, 190, 0.7, L.EMBER), P.table((560, -752, 0), "+x", 128, 48),
+             P.anvil((480, -920, 0), "+y"), P.anvil((560, -1040, 0), "-x"), _bars(384, -1116, 0, 5, PLATE),
+             P.crate_stack((152, -1112, 0), "tall", "crate1"), P.weapon_rack((512, -1152, 0), "+y", "ef_rack"),
+             P.hanging((400, -704, 112), "-y", "ef_king", 128), P.shield((336, -704, 128), "-y", "{ef_shield", 64),
+             P.shield((464, -704, 128), "-y", "{ef_shield", 64), P.chandelier((536, -920, 256), 72, 40, RECIPE),
+             _torch((112, -1010, 170), "+x"), _torch((864, -920, 200), "-x"),
+             _sound(xc, yc, 100, "world/forge_loop", 0.4, 448)]).place(m)
 
 
-# ---------------------------------------------------------------------------
-# A main: the mine
-# ---------------------------------------------------------------------------
+# ---- A main: the mine ----
 
 def _mine(m: MapFile, ns: NegativeSpace) -> None:
     """The minehead (a winding frame over its shaft, crystals), the cart track, the drift up to the ledge."""
@@ -707,7 +589,7 @@ def _mine(m: MapFile, ns: NegativeSpace) -> None:
     det += [box((x - 36, y - 36, 40), (x + 36, y + 36, 42), {"top": "{ef_grate", "all": PLATE}),
             box((x - 34, y - 34, 212), (x + 34, y + 34, 224), BEAM)]
     parts = [
-        P.Prefab(detail=det), _world((x - 72, y - 72, 0), (x + 72, y + 72, 40), {"top": PLANK, "all": BEAM}),
+        P.Prefab(detail=det), P.slab((x - 72, y - 72, 0), (x + 72, y + 72, 40), {"top": PLANK, "all": BEAM}),
         _wheel("y", y - 6, y + 6, (x, 232), 34, 8, 4, 0, BEAM), P.chain((x, y, 212), 168),
         _light(x, y, 100, 170, 0.8, (110, 210, 230), L.STYLE_PULSE),
         _haunches(ns, "minehead", 84, ORE, 3), _haunches(ns, "drift", 40, ROCK, 2), _haunches(ns, "adit", 34, ROCK, 4),
@@ -726,7 +608,7 @@ def _mine(m: MapFile, ns: NegativeSpace) -> None:
     parts += [_timber_frame(ns, "adit", "x", c) for c in (-1200, -1080, -960)]
     parts += [_timber_frame(ns, "drift", "y", c) for c in (-1200, -940)]
     parts += [_timber_frame(ns, "timber_cut", "x", c) for c in (-1130, -1000, -912)]
-    parts += [_world((-1376, -928 + 24 * i, 0), (-1184, -832, 16 * (i + 1)), PLANK) for i in range(4)]
+    parts += [P.slab((-1376, -928 + 24 * i, 0), (-1184, -832, 16 * (i + 1)), PLANK) for i in range(4)]
     parts += [_lantern((a, b, z), d) for a, b, z, d in
               ((-1080, -1470, 158, 30), (-1280, -1060, 224, 60), (-1060, -1040, 160, 34))]
     P.merge(parts).place(m)
@@ -743,7 +625,7 @@ def _shoring(m: MapFile, ns: NegativeSpace) -> None:
         else:
             crib += [box((-1460, -616 + a, lo), (-1396, -600 + a, hi), BEAM) for a in (0, 48)]
     parts = [
-        P.Prefab(detail=crib), _world((-1458, -614, z), (-1398, -554, 320), ROCK), _haunches(ns, "shoring", 80, ORE, 5),
+        P.Prefab(detail=crib), P.slab((-1458, -614, z), (-1398, -554, 320), ROCK), _haunches(ns, "shoring", 80, ORE, 5),
         _haunches(ns, "a_main", 44, ROCK, 1),
         _crag(-1664, -832, z, 320, 100, ORE, 4), _crag(-1120, -832, z, 320, 80, ROCK, 2),
         _crag(-1120, -352, z, 320, 104, ORE, 6),
@@ -752,7 +634,7 @@ def _shoring(m: MapFile, ns: NegativeSpace) -> None:
         P.crystals((-1560, -780, z), "ef_crystal", 0.55, colour=None, seed=5),
         P.crystals((-1230, -640, 320), "ef_crystal", 0.9, True, (90, 200, 230), seed=6),
         P.stalactites((-1500, -700, 320), ROCK, 110, 1), P.stalactites((-1340, -440, 320), ORE, 90, 3),
-        _detail((-1180, -760, z), (-1120, -600, z + 40), {"top": PLANK, "all": BEAM}), _cart(-1568, -600, z, "+y"),
+        P.block((-1180, -760, z), (-1120, -600, z + 40), {"top": PLANK, "all": BEAM}), _cart(-1568, -600, z, "+y"),
         _lantern((-1300, -720, 320), 100), _lantern((-1536, -440, 320), 100),
         _lantern((-1536, -120, 256), 56), P.cobweb((-1120, -600, 320), "-x", 64),
     ]
@@ -760,9 +642,7 @@ def _shoring(m: MapFile, ns: NegativeSpace) -> None:
     P.merge(parts).place(m)
 
 
-# ---------------------------------------------------------------------------
-# Mid: the foundry
-# ---------------------------------------------------------------------------
+# ---- Mid: the foundry ----
 
 def _furnace(m: MapFile, ns: NegativeSpace) -> None:
     """The blast furnace: a brick tower between four hot-blast stoves, glowing mouths north and south, a tap each
@@ -811,22 +691,21 @@ def _foundry(m: MapFile, ns: NegativeSpace) -> None:
     y0, y1 = CHANNEL_Y
     parts = [P.lava_pool((a, y0, LAVA_FLOOR), (b, y1, LAVA_TOP), recipe=RECIPE) for a, b in ((-496, -112), (208, 528))]
     for a, b in (BRIDGE_W, BRIDGE_E):
-        parts += [_world((a, y0, -12), (b, y1, 0), {"top": TREAD, "all": IRON}),
-                  _detail((a, y0, -28), (a + 12, y1, -12), BRONZE), _detail((b - 12, y0, -28), (b, y1, -12), BRONZE)]
+        parts += [P.slab((a, y0, -12), (b, y1, 0), {"top": TREAD, "all": IRON}),
+                  P.block((a, y0, -28), (a + 12, y1, -12), BRONZE), P.block((b - 12, y0, -28), (b, y1, -12), BRONZE)]
     rails = [((x, y0), (x, y1)) for x in (BRIDGE_W[0] + 4, BRIDGE_W[1] - 4, BRIDGE_E[0] + 4, BRIDGE_E[1] - 4)]
     rails += [((a, y), (b, y)) for y in (y0 - 4, y1 + 4) for a, b in ((BRIDGE_E[1], 528),)]
     parts += [P.railing((*a, 0), (*b, 0), texture=PLATE) for a, b in rails]
     # The signature jump: 220 over the lava along the west wall, straight into the anvil run.
     parts.append(P.skill_gap((-424, y0, 0), "+y", 220, 128, body=BASALT))
     # The crane: two runway beams, a bridge over the channel, the crucible on its chains.
-    parts += [_detail((-496, -560, 300), (-476, 336, 324), PLATE), _detail((-196, -560, 300), (-176, 336, 324), PLATE),
-              _detail((-496, -96, 324), (-176, -68, 348), BRONZE), _detail((-446, -106, 304), (-402, -58, 324), PLATE),
+    parts += [P.block((-496, -560, 300), (-476, 336, 324), PLATE), P.block((-196, -560, 300), (-176, 336, 324), PLATE),
+              P.block((-496, -96, 324), (-176, -68, 348), BRONZE), P.block((-446, -106, 304), (-402, -58, 324), PLATE),
               _crucible(-424, -82, 160, 306), _core(-424, -82, 0), _core(464, -82, 0)]
     # Cover: the mould rack at the bridge's north head, a mould bed, pig iron, a ladle.
     parts += [_ingot_rack(-200, 76), _mould_bed(-404, 296), _mould_bed(48, 176, 56),
-              _bars(-456, -440, 0, 5, PLATE, "y"), _bars(-456, -330, 0, 5, PLATE, "y"),
-              _hopper(-226, -424), _slag_pot(-60, -420), _bars(80, -380, 0, 5, PLATE),
-              P.crate_stack((480, -536, 0), "tall", "crate1"),
+              _bars(-456, -440, 0, 5, PLATE, "y"), _bars(-456, -330, 0, 5, PLATE, "y"), _hopper(-226, -424),
+              _slag_pot(-60, -420), _bars(80, -380, 0, 5, PLATE), P.crate_stack((480, -536, 0), "tall", "crate1"),
               P.barrels((420, -548, 0), 2, sides="fm_barrel")]
     parts += [P.hanging((-32, -576, 112), "+y", "ef_king", 160), P.hanging((-440, -576, 112), "+y", "ef_banner", 144),
               P.hanging((360, -576, 112), "+y", "ef_banner", 144), P.hanging((-496, -330, 112), "+x", "ef_banner", 144),
@@ -856,11 +735,10 @@ def _hopper(x, y) -> P.Prefab:
 
 def _ingot_rack(x, y) -> P.Prefab:
     """A shelf wagon of fresh ingots, 96 tall: standing cover at the head of the west bridge."""
-    parts = [_world((x - 36, y - 34, 0), (x + 36, y + 34, 96), IRON),
+    parts = [P.slab((x - 36, y - 34, 0), (x + 36, y + 34, 96), IRON),
              P.Prefab(detail=[box((x - 48, y - 38, z), (x + 48, y + 38, z + 6), PLATE) for z in (6, 36, 66, 90)])]
     parts += [_hot((x + sx * 41 - 5, y + dy - 9, z), (x + sx * 41 + 5, y + dy + 9, z + 9)) for sx in (-1, 1)
-              for z in (12, 42, 72)
-              for dy in (-22, 0, 22)]
+              for z in (12, 42, 72) for dy in (-22, 0, 22)]
     return P.merge(parts) + _core(x, y, 172, 260)
 
 
@@ -870,19 +748,19 @@ def _crane_walk(m: MapFile, ns: NegativeSpace) -> None:
     z = CRANE_Z
     skill = {"-y": SKILL, "-x": SKILL, "all": IRON}
     parts = [
-        _world((x0, -480, z - 12), (x1, 352, z), {"top": TREAD, "all": IRON}),
-        _detail((x0, -480, z - 24), (x0 + 10, 256, z - 12), BRONZE),
+        P.slab((x0, -480, z - 12), (x1, 352, z), {"top": TREAD, "all": IRON}),
+        P.block((x0, -480, z - 24), (x0 + 10, 256, z - 12), BRONZE),
         P.stair_flight((768, -944, 0), "+y", 128, z, IRON, walls=BIGSTONE),
         P.stair_flight((176, 304, 0), "+x", 96, z, IRON),
         # The stair's wall: from the steps nobody looks down into the south half.
-        _world((176, 240, 0), (x0, 256, 352), {"-y": BRICK, "all": BRICK}),
-        _detail((168, 236, 0), (184, 260, 352), COLUMN),
-        _detail((176, 236, 136), (x0, 240, 152), BRONZE),
+        P.slab((176, 240, 0), (x0, 256, 352), {"-y": BRICK, "all": BRICK}),
+        P.block((168, 236, 0), (184, 260, 352), COLUMN),
+        P.block((176, 236, 136), (x0, 240, 152), BRONZE),
         P.railing((x0 + 4, -480, z), (x0 + 4, -400, z), texture=PLATE),
         P.railing((x0 + 4, -272, z), (x0 + 4, 240, z), texture=PLATE),
         _corbels([(x1, y) for y in range(-440, 340, 128) if not 40 < y < 240], "-x", z - 12),
         # Pig-iron steps up to the walk: 56, 112 and the deck, each a crouch-jump.
-        _world((368, -400, 0), (x0, -336, 56), skill), _world((368, -336, 0), (x0, -272, 112), skill),
+        P.slab((368, -400, 0), (x0, -336, 56), skill), P.slab((368, -336, 0), (x0, -272, 112), skill),
         _torch((832, -520, z + 104), "-x"), _torch((528, -200, z + 104), "-x"),
         _torch((528, 180, z + 104), "-x"), _pipe("y", -704, -352, (846 - 28, z + 150), 10),
         P.weapon_rack((640, -352, z), "-y", "ef_rack", 112), _lantern((300, 304, 352), 60),
@@ -891,17 +769,15 @@ def _crane_walk(m: MapFile, ns: NegativeSpace) -> None:
     P.merge(parts).place(m)
 
 
-# ---------------------------------------------------------------------------
-# Nexus A: the anvil hall
-# ---------------------------------------------------------------------------
+# ---- Nexus A: the anvil hall ----
 
 def _anvil_hall(m: MapFile, ns: NegativeSpace) -> None:
     """The hall round the anvil: the mine's steps, four columns, the great hearth, the bellows platform, the king."""
-    parts = [_world((-1632, 96, 0), (-1344 - 24 * i, 288 - 24 * i, 16 * (i + 1)), {"top": HEX, "all": BIGSTONE})
+    parts = [P.slab((-1632, 96, 0), (-1344 - 24 * i, 288 - 24 * i, 16 * (i + 1)), {"top": HEX, "all": BIGSTONE})
              for i in range(4)]
     parts += [P.column((x, y), 24, 0, 352, COLUMN, BRONZE) for x in (-1424, -976) for y in (336, 640)]
-    parts += [_detail((x - 14, 96, 324), (x + 14, 864, 352), COLUMN) for x in (-1424, -976)]
-    parts += [_detail((-1632, y - 14, 320), (-832, y + 14, 352), COLUMN) for y in (336, 640)]
+    parts += [P.block((x - 14, 96, 324), (x + 14, 864, 352), COLUMN) for x in (-1424, -976)]
+    parts += [P.block((-1632, y - 14, 320), (-832, y + 14, 352), COLUMN) for y in (336, 640)]
     parts += [_chamfer(ns, "anvil_hall", "+x+y", 120, BRONZE), _chamfer(ns, "anvil_hall", "+x-y", 96, BRONZE)]
     # The great hearth on the east wall.
     f = P.Frame((-832, 584, 0), "-x")
@@ -915,12 +791,12 @@ def _anvil_hall(m: MapFile, ns: NegativeSpace) -> None:
     parts += [_core(*f.pt(60, 0, 122), 380), _light(*f.pt(120, 0, 80), 170, 0.5, L.EMBER, L.STYLE_TORCH),
               _sound(*f.pt(60, 0, 60), "world/fire_loop", 0.6)]
     # The bellows platform: 128 high, the walk is its stair, the shortcut a fireball jump at its lip.
-    parts += [_world((-1632, 736, 0), (-1488, 864, 128), {"+x": SKILL, "top": TIMBER, "all": BIGSTONE}),
+    parts += [P.slab((-1632, 736, 0), (-1488, 864, 128), {"+x": SKILL, "top": TIMBER, "all": BIGSTONE}),
               P.stair_flight((-1584, 544, 0), "+y", 96, 128, HEX, walls=BIGSTONE),
               _giant_bellows((-1600, 850, 128), "+x", 88, 48, 72)]
     # The king in his niche.
     parts += [P.arch((-1656, 448, 0), "y", 192, 152, 256, 48, wall=BIGSTONE, trim=COLUMN),
-              _world((-1722, 400, 0), (-1640, 496, 40), {"top": HEX, "all": BASALT}),
+              P.slab((-1722, 400, 0), (-1640, 496, 40), {"top": HEX, "all": BASALT}),
               P.statue((-1684, 448, 0), "+x", "king", COLUMN, BRONZE, scale=1.6),
               _light(-1610, 448, 200, 300, 0.7, L.WARM), P.decal((-1640, 448, 6), "+x", RUNE, 96, 24, 2, BRONZE, 0.75)]
     # Cover: a tall crate and ingots by the ways in; the smiths' tools.
@@ -934,7 +810,8 @@ def _anvil_hall(m: MapFile, ns: NegativeSpace) -> None:
 
 
 def _great_anvil(m: MapFile, ns: NegativeSpace) -> None:
-    """The landmark of Nexus A: an anvil as long as a cart on an eight-sided dais, and the hammer that hangs over it."""
+    """The landmark of Nexus A: an anvil as long as a cart on an eight-sided dais, and the hammer that hangs over
+    it."""
     x, y = ANVIL
     det = [_drum(x, y, 0, 12, 188, 188, {"top": HEX, "all": BRONZE}, 8),
            _drum(x, y, 12, 24, 156, 156, {"top": FLAG, "all": COLUMN}, 8),
@@ -945,7 +822,7 @@ def _great_anvil(m: MapFile, ns: NegativeSpace) -> None:
                                    [(x + dx + a * hx1, y + b * hy1, z1) for a,
                                     b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], tex))
 
-    slab(72, 44, 36, 72, 44, 48, IRON)                  # foot, waist, body, face
+    slab(72, 44, 36, 72, 44, 48, IRON)  # foot, waist, body, face
     slab(68, 40, 48, 36, 26, 76, IRON)
     slab(36, 26, 76, 66, 36, 100, IRON)
     slab(72, 38, 100, 72, 38, 134, PLATE)
@@ -953,8 +830,7 @@ def _great_anvil(m: MapFile, ns: NegativeSpace) -> None:
     det += [P.solid_between([(x + 72, y - 30, 106), (x + 72, y + 30, 106), (x + 72, y + 30, 136),
                              (x + 72, y - 30, 136)],
                             [(x + 128, y - 5, 126), (x + 128, y + 5, 126), (x + 128, y + 5, 136),
-                             (x + 128, y - 5, 136)], PLATE),
-            box((x - 100, y - 30, 112), (x - 72, y + 30, 136), PLATE)]
+                             (x + 128, y - 5, 136)], PLATE), box((x - 100, y - 30, 112), (x - 72, y + 30, 136), PLATE)]
     # The hammer: a head as big as a man, banded, on a shaft that goes up through the ceiling.
     det += [box((x - 34, y - 58, 206), (x + 34, y + 58, 262), IRON),
             box((x - 37, y - 61, 214), (x + 37, y - 46, 254), BRONZE),
@@ -976,7 +852,6 @@ def _giant_bellows(floor, facing, length, half, height) -> P.Prefab:
         """The wedge between two boards' heights at the back; all meet at the hinge."""
         lo, hi = 18 + (a - 18) * hinge / length, 18 + (b - 18) * hinge / length
         det.append(f.prism_t([(length - hinge, lo), (0, a), (0, b), (length - hinge, hi + 2)], -hw, hw, tex))
-
     folds = 5
     step = (height - 14) / folds
     leaf(0, 7, half, TIMBER)
@@ -988,17 +863,15 @@ def _giant_bellows(floor, facing, length, half, height) -> P.Prefab:
     return P.Prefab(detail=det)
 
 
-# ---------------------------------------------------------------------------
-# Nexus B: the quench pools
-# ---------------------------------------------------------------------------
+# ---- Nexus B: the quench pools ----
 
 def _quench(m: MapFile, ns: NegativeSpace) -> None:
     """The sunken pools: steps from three sides, four columns, water that storm spells electrify, crystals."""
     q = QUENCH_Z
     step = {"top": "fm_slate", "all": "fm_trim"}
-    parts = [_world((944, 224, q), (1040 - 24 * i, 384, q + 16 * (i + 1)), step) for i in range(4)]
-    parts += [_world((960, 640 + 24 * i, q), (1120, 736, q + 16 * (i + 1)), step) for i in range(4)]
-    parts += [_world((1472, 64, q), (1664, 160 - 24 * i, q + 16 * (i + 1)), step) for i in range(4)]
+    parts = [P.slab((944, 224, q), (1040 - 24 * i, 384, q + 16 * (i + 1)), step) for i in range(4)]
+    parts += [P.slab((960, 640 + 24 * i, q), (1120, 736, q + 16 * (i + 1)), step) for i in range(4)]
+    parts += [P.slab((1472, 64, q), (1664, 160 - 24 * i, q + 16 * (i + 1)), step) for i in range(4)]
     parts += [P.column((x, y), 24, q, 208, "fm_column", "fm_trim") for x,
               y in ((1120, 232), (1456, 272), (1120, 560), (1440, 520))]
     parts += [P.water_pool((1440, 560, q - 16), (1648, 720, q), "*water1", (110, 200, 235)),
@@ -1038,9 +911,9 @@ def _quench_works(m: MapFile, ns: NegativeSpace) -> None:
               _pipe("y", 160, 736, (1648, 150), 12, PLATE, "fm_trim"),
               P.Prefab(detail=[box((1530, 690, 20), (1558, 736, 44), "fm_trim")],
                        world=[box((1536, 684, q), (1552, 690, 40), "*water1")])]
-    parts += [_world((1388, 88, q), (1444, 192, q + 84), "fm_bigstone"),
-              _detail((1384, 84, q + 84), (1448, 196, q + 96), {"top": "fm_ice", "all": "fm_trim"}),
-              _detail((1140, 660, q), (1236, 708, q + 40), {"top": "fm_ice", "all": IRON}),
+    parts += [P.slab((1388, 88, q), (1444, 192, q + 84), "fm_bigstone"),
+              P.block((1384, 84, q + 84), (1448, 196, q + 96), {"top": "fm_ice", "all": "fm_trim"}),
+              P.block((1140, 660, q), (1236, 708, q + 40), {"top": "fm_ice", "all": IRON}),
               P.crate((1070, 470, q), 56, 40, "fm_crate"), P.crate_stack((984, 588, q), "tall", "fm_crate"),
               P.barrels((1560, 460, q), 3, sides="fm_barrel"),
               P.weapon_rack((1664, 400, q), "-x", "ak_rack", 112), _lantern((832, 304, 144), 28, L.COOL),
@@ -1048,9 +921,7 @@ def _quench_works(m: MapFile, ns: NegativeSpace) -> None:
     P.merge(parts).place(m)
 
 
-# ---------------------------------------------------------------------------
-# B main: the slag causeway
-# ---------------------------------------------------------------------------
+# ---- B main: the slag causeway ----
 
 def _causeway(m: MapFile, ns: NegativeSpace) -> None:
     """The long hall beside the slag trench, under a smoke shaft: the stack in its middle, pipes, a ladle."""
@@ -1063,19 +934,18 @@ def _causeway(m: MapFile, ns: NegativeSpace) -> None:
     stack = [_drum(x, y, 24, 270, 58, 50, BRICK), _drum(x, y, 104, 116, 60, 60, BRONZE),
              _drum(x, y, 270, 336, 56, 72, BRONZE)]
     parts.append(P.Prefab(world=[_drum(x, y, 0, 24, 68, 68, BASALT)], detail=stack))
-    parts += [_hot((x + dx - 9, y - 17, 35), (x + dx + 9, y + 17, 83)) for dx in (-57, 57)]                # its grates
+    parts += [_hot((x + dx - 9, y - 17, 35), (x + dx + 9, y + 17, 83)) for dx in (-57, 57)]  # its grates
     parts += [_light(x - 100, y, 60, 180, 0.8, L.EMBER)]
     parts += [P.buttress((1280, yy, 0), "+x", 56, 300, 40, BIGSTONE) for yy in (-1120, -952, -624, -464)]
     parts += [_pipe("y", -1216, -384, (1296, 180), 12, PLATE), _pipe("y", -1216, -384, (1292, 214), 8, BRONZE)]
-    parts += [_detail((1632, -1216, 296), (1652, -384, 320), PLATE), _crucible(1642, -560, 150, 296, "y")]
+    parts += [P.block((1632, -1216, 296), (1652, -384, 320), PLATE), _crucible(1642, -560, 150, 296, "y")]
     parts += [_light(1648, yy, 28, 210, 0.8, L.EMBER) for yy in (-1090, -930, -770, -610, -490)]
-    parts += [_light(1536, -560, 480, 240, 0.45, (255, 160, 110)),
-              P.crate_stack((1548, -1060, 0), "tall", "crate1"), _bars(1530, -480, 0, 5, PLATE), _slag_pot(1510, -600),
-              _torch((1280, -1036, 160), "+x"), _torch((1280, -544, 160), "+x"),
-              _sound(1640, -800, 0, "world/lava_loop", 0.5, 640)]
+    parts += [_light(1536, -560, 480, 240, 0.45, (255, 160, 110)), P.crate_stack((1548, -1060, 0), "tall", "crate1"),
+              _bars(1530, -480, 0, 5, PLATE), _slag_pot(1510, -600), _torch((1280, -1036, 160), "+x"),
+              _torch((1280, -544, 160), "+x"), _sound(1640, -800, 0, "world/lava_loop", 0.5, 640)]
     # The valve window: a 56 sill from the trench side, straight to the head of the quench stair.
-    parts += [_detail((1504, -392, 48), (1632, -384, 56), SKILL), _detail((1504, -388, 0), (1632, -384, 48), SKILL),
-              _detail((1496, -388, 184), (1640, -384, 196), BRONZE)]
+    parts += [P.block((1504, -392, 48), (1632, -384, 56), SKILL), P.block((1504, -388, 0), (1632, -384, 48), SKILL),
+              P.block((1496, -388, 184), (1640, -384, 196), BRONZE)]
     P.merge(parts).place(m)
 
 
@@ -1089,7 +959,7 @@ def _boiler_and_valves(m: MapFile, ns: NegativeSpace) -> None:
         box((1420, -1616, 0), (1492, -1592, 88), BIGSTONE),
         box((1432, -1592, 20), (1480, -1590, 72), EMBER), box((1428, -1590, 72), (1484, -1584, 80), BRONZE),
         _drum(1564, -1676, 164, 288, 18, 18, PLATE, 10), _drum(1440, -1676, 164, 288, 12, 12, BRONZE, 10)],
-        ghost=[box((1434, -1590, 22), (1478, -1589, 70), FIRE)]), _world((1384, -1744, 0), (1624, -1608, 40), BRICK),
+        ghost=[box((1434, -1590, 22), (1478, -1589, 70), FIRE)]), P.slab((1384, -1744, 0), (1624, -1608, 40), BRICK),
         _light(1456, -1540, 60, 210, 0.55, L.EMBER, L.STYLE_TORCH), _core(1456, -1560, 170),
         P.hanging((1540, -1608, 60), "+y", "ef_medal", 40), _sound(1456, -1600, 60, "world/fire_loop", 0.6),
         P.boulder((1610, -1300, 0), 60, P.COVER_CROUCH, BASALT, seed=2),
@@ -1104,22 +974,19 @@ def _boiler_and_valves(m: MapFile, ns: NegativeSpace) -> None:
     parts += [_wheel("x", 1286, 1294, (-224, 132), 40, 9, 4, 0, BRONZE, PLATE),
               _pipe("y", -320, -128, (1652, 150), 12, PLATE, "fm_trim"),
               _pipe("y", -320, -128, (1654, 118), 8, BRONZE, "fm_trim"),
-              P.Prefab(detail=[_drum(1648, -304, 0, 224, 12, 12, PLATE, 8),
-                               _drum(1648, -276, 0, 224, 9, 9, BRONZE, 8),
+              P.Prefab(detail=[_drum(1648, -304, 0, 224, 12, 12, PLATE, 8), _drum(1648, -276, 0, 224, 9, 9, BRONZE, 8),
                                _barrel_roll("x", 1280, 1300, (-224, 132), 9, PLATE, 8)]),
               P.hanging((1360, -128, 112), "-y", "ef_medal", 56), P.barrels((1312, -160, 0), 1, sides="fm_barrel"),
               _lantern((1440, -224, 224), 60, L.NEUTRAL), _lantern((1568, -20, 176), 40, L.COOL)]
     P.merge(parts).place(m)
 
 
-# ---------------------------------------------------------------------------
-# The Wardens' side
-# ---------------------------------------------------------------------------
+# ---- The Wardens' side ----
 
 def _rune_hall(m: MapFile, ns: NegativeSpace) -> None:
     """The Wardens' spawn: the first king on his plinth between columns, runes burning in the walls."""
     parts = [P.floor_inlay((0, 1264, 0), "ef_medal", 208, "-y", BRONZE, disc=True),
-             _world((-52, 1440, 0), (52, 1504, 40), {"top": HEX, "all": BASALT}),
+             P.slab((-52, 1440, 0), (52, 1504, 40), {"top": HEX, "all": BASALT}),
              P.statue((0, 1468, 0), "-y", "king", COLUMN, BRONZE, scale=1.6)]
     parts += [P.column((x, y), 20, 0, 272, COLUMN, BRONZE) for x in (-104, 104) for y in (1476,)]
     parts += [P.decal((x, y, 160), f, RUNE, w, w / 4, 3, BRONZE, w / 128) for x, y, f, w in
@@ -1140,15 +1007,15 @@ def _heap(x, y, r) -> P.Prefab:
 def _hoard(m: MapFile, ns: NegativeSpace) -> None:
     """The hoard behind mid: the rune stone that screens the arch, gold round it, the old kings' reliefs."""
     x0, x1, y0, y1 = -64, 208, 592, 656
-    parts = [_world((x0, y0, 0), (x1, y1, 240), {"all": BIGSTONE}),
-             _world((x0 - 8, y0 - 8, 0), (x1 + 8, y1 + 8, 40), {"top": BRONZE, "all": BASALT}),
-             _detail((x0 - 8, y0 - 8, 200), (x1 + 8, y1 + 8, 216), BRONZE)]
+    parts = [P.slab((x0, y0, 0), (x1, y1, 240), {"all": BIGSTONE}),
+             P.slab((x0 - 8, y0 - 8, 0), (x1 + 8, y1 + 8, 40), {"top": BRONZE, "all": BASALT}),
+             P.block((x0 - 8, y0 - 8, 200), (x1 + 8, y1 + 8, 216), BRONZE)]
     for y, f in ((y0, "-y"), (y1, "+y")):
         parts += [P.decal((x, y, z), f, RUNE, 128, 32, 3, BRONZE) for x in (4, 140) for z in (112, 160)]
         parts += [_light((x0 + x1) / 2, y + (-48 if f == "-y" else 48), 130, 170, 0.8, L.EMBER)]
     parts += [_bars(-300, 520, 0, 5), _bars(-190, 500, 0, 3), _bars(400, 520, 0, 5), _bars(-120, 850, 0, 5),
               _bars(20, 860, 0, 3), _heap(-404, 852, 56), _heap(480, 484, 48),
-              _detail((-430, 480, 0), (-366, 560, 40), {"top": GOLD, "all": TIMBER}),
+              P.block((-430, 480, 0), (-366, 560, 40), {"top": GOLD, "all": TIMBER}),
               P.crate_stack((468, 700, 0), "tall", "crate1"), P.barrels((330, 860, 0), 2, sides="fm_barrel"),
               P.crate((-250, 700, 0), 56, 40, {"top": GOLD, "all": TIMBER})]
     parts += [P.hanging((-120, 464, 104), "+y", "ef_king", 128), P.hanging((232, 464, 104), "+y", "ef_king", 128),
@@ -1161,7 +1028,7 @@ def _hoard(m: MapFile, ns: NegativeSpace) -> None:
 
 def _bellows(m: MapFile, ns: NegativeSpace) -> None:
     """The bellows gallery: two great bellows blow into the main that runs overhead to the furnace."""
-    parts = [_world((-1216, 1240, 0), (-1000, 1312, 28), BASALT), _world((-800, 1240, 0), (-584, 1312, 28), BASALT),
+    parts = [P.slab((-1216, 1240, 0), (-1000, 1312, 28), BASALT), P.slab((-800, 1240, 0), (-584, 1312, 28), BASALT),
              _giant_bellows((-1208, 1272, 28), "+x", 190, 34, 100),
              _giant_bellows((-792, 1272, 28), "+x", 190, 34, 100),
              P.Prefab(detail=[_drum(x, 1272, 28, 60, 14, 14, BRONZE, 8) for x in (-1002, -586)]
@@ -1181,12 +1048,12 @@ def _pump_room(m: MapFile, ns: NegativeSpace) -> None:
     x, z = 800, 46
     parts = [P.water_pool((672, 1200, -64), (928, 1312, -24), "*water1", (120, 190, 230)),
              _wheel("y", 1228, 1284, (x, z), 100, 18, 6, 12, TIMBER, BRONZE),
-             _detail((x - 10, 1192, 0), (x + 10, 1206, 40), PLATE),
+             P.block((x - 10, 1192, 0), (x + 10, 1206, 40), PLATE),
              P.Prefab(detail=[_barrel_roll("y", 1194, 1312, (x, z), 8, PLATE, 8)]),
              # The flume that feeds the wheel, and its water.
-             _detail((x + 6, 1236, 186), (928, 1276, 194), PLANK),
-             _detail((x + 6, 1230, 186), (928, 1236, 206), TIMBER),
-             _detail((x + 6, 1276, 186), (928, 1282, 206), TIMBER),
+             P.block((x + 6, 1236, 186), (928, 1276, 194), PLANK),
+             P.block((x + 6, 1230, 186), (928, 1236, 206), TIMBER),
+             P.block((x + 6, 1276, 186), (928, 1282, 206), TIMBER),
              P.Prefab(world=[box((x + 6, 1236, 194), (928, 1276, 200), "*water1"),
                              box((x - 4, 1240, 156), (x + 4, 1272, 200), "*water1")]),
              P.railing((672, 1196, 0), (780, 1196, 0), texture=PLATE),
@@ -1206,9 +1073,7 @@ def _pump_room(m: MapFile, ns: NegativeSpace) -> None:
     P.merge(parts).place(m)
 
 
-# ---------------------------------------------------------------------------
-# Whole rooms: mouldings, beams, frames, and the light they stand in
-# ---------------------------------------------------------------------------
+# ---- Whole rooms ----
 
 STYLES = {
     "ore_gate": D.Style(cornice=BRONZE, cornice_size=12, beams=BEAM, beam_every=160),
@@ -1255,8 +1120,8 @@ def _dress_rooms(m: MapFile, ns: NegativeSpace) -> None:
     P.merge(parts).place(m)
 
 
-# Fill light by room: colour and strength (x the recipe's), and for rooms with something solid in the middle where
-# the lights hang. Weak fills belong to small rooms and to those with a fire of their own.
+# Fill light by room: colour and strength (x the recipe's), and for rooms with something solid in the middle where the
+# lights hang. Weak fills belong to small rooms and to those with a fire of their own.
 AMBER, HEARTH, CAVE, ICE = (255, 218, 176), (255, 200, 150), (255, 226, 196), (196, 220, 255)
 FILL = {
     "ore_gate": (AMBER, 1.15), "gate_w": (AMBER, 0.5), "gate_e": (AMBER, 0.6), "ore_yard": (CAVE, 1.5),
@@ -1302,4 +1167,4 @@ def _fills(m: MapFile, ns: NegativeSpace) -> None:
         for x, y in FILL_AT[a.name]:
             L.light(m, (x, y, z), recipe.fill, colour)
     L.light(m, (784, -1060, 240), L.Fixture(143, RECIPE.fill.wait),
-            AMBER)            # the crane well, over its stair's foot
+            AMBER)  # the crane well, over its stair's foot

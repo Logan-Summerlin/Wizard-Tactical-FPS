@@ -45,7 +45,7 @@ FakeNetConditions::FakeNetConditions(Transport& inner, u64 seed, const NetClock*
       peers_(MemTag::Network),
       buffers_(MemTag::Network),
       free_buffers_(MemTag::Network) {
-    reseed(seed);
+    rng_ = Rng(seed, 0x6E6574ull);
     out_.reserve(256);
     in_.reserve(256);
     peers_.reserve(64);
@@ -96,7 +96,7 @@ f64 FakeNetConditions::retransmit_delay() const {
 
 FakeNetConditions::PeerState& FakeNetConditions::state_for(PeerId peer) { return peers_.get_or_insert(peer); }
 
-// -- Payload buffers -----------------------------------------------------------
+// ---- Payload buffers ----
 
 u32 FakeNetConditions::alloc_buffer(const void* data, u32 size) {
     u32 index;
@@ -119,7 +119,7 @@ void FakeNetConditions::free_buffer(u32 index) {
     free_buffers_.push_back(index);
 }
 
-// -- Heaps ---------------------------------------------------------------------
+// ---- Heaps ----
 
 void FakeNetConditions::push(Array<Item>& heap, const Item& item) {
     heap.push_back(item);
@@ -142,7 +142,7 @@ void FakeNetConditions::clear_queues() {
     current_buffer_ = kNoBuffer;
 }
 
-// -- Outgoing ------------------------------------------------------------------
+// ---- Outgoing ----
 
 void FakeNetConditions::enqueue_outgoing(f64 release, PeerId peer, NetChannel channel, const void* data, u32 size) {
     Item item;
@@ -248,7 +248,7 @@ void FakeNetConditions::flush() {
     inner_.flush();
 }
 
-// -- Incoming ------------------------------------------------------------------
+// ---- Incoming ----
 
 void FakeNetConditions::enqueue_incoming(const NetEvent& event, f64 now) {
     PeerState& state = state_for(event.peer);
@@ -363,7 +363,7 @@ bool FakeNetConditions::poll(NetEvent* out) {
     }
 }
 
-// -- Lifetime --------------------------------------------------------------------
+// ---- Lifetime ----
 
 Status FakeNetConditions::listen(u16 port, u32 max_peers) {
     refresh_settings();

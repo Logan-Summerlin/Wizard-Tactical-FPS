@@ -1,4 +1,4 @@
-// Projectile primitive (docs/design/spells.md 5.2).
+// Projectile primitive.
 #include "game/shared/projectile.h"
 
 namespace game {

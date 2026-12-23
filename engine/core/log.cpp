@@ -35,9 +35,8 @@ struct LogState {
     int colors = -1;  // -1 = not decided yet (auto-detect on first use)
 };
 
-// Constructed on first use (so logging works from any static initialiser)
-// and intentionally never destroyed (so it also works from any static
-// destructor). The C runtime flushes and closes the log file at exit.
+// Constructed on first use (so logging works from any static initialiser) and intentionally never destroyed (so it also
+// works from any static destructor). The C runtime flushes and closes the log file at exit.
 LogState& state() {
     alignas(LogState) static unsigned char storage[sizeof(LogState)];
     static LogState* s = new (storage) LogState();
@@ -241,18 +240,6 @@ void log_flush() {
     std::fflush(stdout);
     std::fflush(stderr);
     if (s.file) std::fflush(s.file);
-}
-
-const char* log_level_name(LogLevel level) {
-    switch (level) {
-        case LogLevel::Trace: return "trace";
-        case LogLevel::Debug: return "debug";
-        case LogLevel::Info: return "info";
-        case LogLevel::Warn: return "warn";
-        case LogLevel::Error: return "error";
-        case LogLevel::Fatal: return "fatal";
-    }
-    return "unknown";
 }
 
 }  // namespace grim

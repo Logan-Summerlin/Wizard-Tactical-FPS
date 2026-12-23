@@ -1,25 +1,13 @@
-"""Atlas layout and painters of the roster characters (anime style: flat
-colours, hard-edged shadows, large painted eyes).
-
-One character has a 512 x 512 albedo atlas and a multipurpose map of the same
-size (R specular, G self-illumination, B team-colour mask, A detail mask;
-PROJECT_PLAN 6.5). `RECTS` is the layout every character uses; a module adds
-flat-colour swatches of its own (SWATCHES). A `Canvas` is painted at 2x and
-downsampled.
-
-Inside a rect, u runs left to right and v top to bottom, both 0..1. What the
-kit's body parts expect in each rect is in the comments of RECTS.
-"""
-
-from __future__ import annotations
+"""Atlas layout and painters of the roster characters: flat colours, hard-edged shadows, large painted eyes. A 512 x
+512 albedo and a multipurpose map of the same size (R specular, G self-illumination, B team-colour mask, A detail
+mask), painted at 2x and downsampled."""
 
 import math
 from dataclasses import dataclass
 
 import numpy as np
 
-from .. import common as C
-from .. import modeltex as T
+from .. import common as C, modeltex as T
 
 S = T.S
 SIZE = 512
@@ -43,26 +31,22 @@ RECTS = {
     "extra_c":  (416, 384, 96, 96),
 }
 SWATCH_Y, SWATCH_PX, SWATCH_COLUMNS, SWATCH_ROWS = 480, 16, 32, 2
-TEAM_GREY = T.TEAM_GREY               # the albedo under the team mask: the team colour multiplies it
+TEAM_GREY = T.TEAM_GREY  # the albedo under the team mask: the team colour multiplies it
 
-# ===========================================================================
-# Team schemes (PREALPHA_PLAN 5): light Wardens, dark Covenant
-# ===========================================================================
 
 @dataclass(frozen=True)
 class Scheme:
-    """The colours of one side. The game multiplies the team panels (TEAM_GREY under the B mask)
-    by `team`; everything else is painted. Shadow tones are the cel shadows of the cloth."""
+    """The colours of one side. Shadow tones are the cel shadows of the cloth."""
     side: str
     team: tuple                       # the game's team colour (linear multiplier, 0..1)
     cloth: tuple                      # the main cloth
     cloth_shade: tuple
     cloth_light: tuple
-    second: tuple                     # second cloth: linings, underskirts, sleeves
+    second: tuple  # second cloth: linings, underskirts, sleeves
     second_shade: tuple
-    trim: tuple                       # trim and metal: Warden gold, Covenant dark red
+    trim: tuple  # trim and metal: Warden gold, Covenant dark red
     trim_shade: tuple
-    metal: tuple                      # plate, buckles, settings
+    metal: tuple  # plate, buckles, settings
     metal_shade: tuple
     outline: tuple                    # the outline shell round the outfit: clothes, hats, capes, boots, ornaments
     outline_glow: float               # its self-illumination (1 = the same colour in any light)
@@ -88,13 +72,8 @@ COVENANT = Scheme(
 SCHEMES = {"wardens": WARDENS, "covenant": COVENANT}
 
 
-def team_rgb(side: str) -> tuple:
-    """The team colour as 0..255 (what a team panel looks like in the game, before light)."""
-    return tuple(int(round(c * 255.0)) for c in SCHEMES[side].team)
-
-
 # The face rect in inches on the head: X to her left along the surface, Y up from the eye line.
-FACE_ARC = 15.4                       # width of the rect (200 degrees around the head)
+FACE_ARC = 15.4  # width of the rect (200 degrees around the head)
 FACE_TOP, FACE_CHIN, FACE_EYES = 72.6, 62.3, 66.3   # heights of the crown, the chin and the eye line
 FACE_HEIGHT = FACE_TOP - FACE_CHIN
 
@@ -115,10 +94,6 @@ def swatch_rects(names) -> dict:
     return {n: ((i % SWATCH_COLUMNS) * SWATCH_PX, SWATCH_Y + (i // SWATCH_COLUMNS) * SWATCH_PX, SWATCH_PX, SWATCH_PX)
             for i, n in enumerate(names)}
 
-
-# ===========================================================================
-# Masks and fields (arrays shaped like u and v; 1 inside, 0 outside)
-# ===========================================================================
 
 def band(x, lo, hi):
     return ((x >= lo) & (x < hi)).astype(np.float32)
@@ -204,14 +179,8 @@ def shade(colour, factor=0.72, toward=(60, 40, 80)):
     return tuple(int(round(x)) for x in (c * factor + np.asarray(toward) * (1.0 - factor) * 0.35))
 
 
-# ===========================================================================
-# Canvas
-# ===========================================================================
-
 class Canvas(T._Atlas):
-    """The atlas being painted. put(name, image, spec, illum, team, detail)
-    paints a rect and its masks; px(name) and masks(name) are views for
-    changing a painted rect in place."""
+    """The atlas being painted. put(name, image, spec, illum, team, detail) paints a rect and its masks."""
 
     def __init__(self, swatches: dict):
         self.swatch_rects = swatch_rects(swatches)
@@ -219,7 +188,7 @@ class Canvas(T._Atlas):
         if clash:
             raise ValueError(f"swatch names {sorted(clash)} are rect names")
         super().__init__(SIZE, {**RECTS, **self.swatch_rects})
-        self.body = np.zeros(self.mp.shape[:2], np.float32)     # 1 = skin, hair or eyes (not outfit)
+        self.body = np.zeros(self.mp.shape[:2], np.float32)  # 1 = skin, hair or eyes (not outfit)
         for name, sw in swatches.items():
             sw = sw if isinstance(sw, Swatch) else Swatch(sw)
             u, _ = self.uv(name)
@@ -235,8 +204,7 @@ class Canvas(T._Atlas):
         return w / h
 
     def put(self, name, layer, spec=0.03, illum=0.0, team=0.0, detail=0.0, body=False):
-        """Paints a rect. body=True marks it as skin, hair or eyes: the value rule (kit.check)
-        measures the outfit, everything else."""
+        """Paints a rect. body=True marks it as skin, hair or eyes: the value rule."""
         super().put(name, layer, spec, illum, team, detail)
         self.set_body(name, 1.0 if body else 0.0)
 
@@ -250,8 +218,7 @@ class Canvas(T._Atlas):
         return self.img[ys, xs]
 
     def set_team(self, name, mask, keep_shading=True):
-        """Marks part of a rect as team colour: the albedo there becomes the team grey (with the
-        painted light and shadow kept), and the game multiplies it by the team's colour."""
+        """Marks part of a rect as team colour: the albedo there becomes the team grey."""
         img, m = self.px(name), np.asarray(mask, np.float32)
         lum = C.luminance(img)
         ref = float(lum[m > 0.5].max()) if (m > 0.5).any() else 1.0
@@ -272,24 +239,20 @@ class Canvas(T._Atlas):
         return self.mp[y, x, 2]
 
 
-# ===========================================================================
-# Skin, limbs, hair
-# ===========================================================================
-
 def paint_skin(canvas: Canvas, skin, skin_shade) -> None:
-    """The plain skin rects: 'skin' and bare 'arm' and 'leg' (paint over them for sleeves,
-    stockings and boots). Hands are never bare: glove.paint paints 'hand'."""
+    """The plain skin rects: 'skin' and bare 'arm' and 'leg' (paint over them for sleeves, stockings and boots).
+    Hands are never bare: glove.paint paints 'hand'."""
     for name in ("skin", "arm", "leg"):
         u, v = canvas.uv(name)
         img = flat(u, skin)
         if name in ("arm", "leg"):
-            img = mix(img, skin_shade, band(np.abs(u - 0.5), 0.36, 0.5))          # the back of the limb in shadow
+            img = mix(img, skin_shade, band(np.abs(u - 0.5), 0.36, 0.5))  # the back of the limb in shadow
         canvas.put(name, img, spec=0.04, body=True)
 
 
 def paint_bands(canvas: Canvas, name: str, bands, base=None) -> None:
-    """Horizontal bands over a limb rect: [(v0, v1, colour)], top to bottom (a glove, a stocking,
-    a boot with a cuff). `base` repaints the whole rect first."""
+    """Horizontal bands over a limb rect: [(v0, v1, colour)], top to bottom (a glove, a stocking, a boot with a
+    cuff). `base` repaints the whole rect first."""
     u, v = canvas.uv(name)
     img = canvas.px(name) if base is None else flat(u, base)
     clothed = np.zeros_like(u) if base is None else np.ones_like(u)
@@ -302,8 +265,8 @@ def paint_bands(canvas: Canvas, name: str, bands, base=None) -> None:
 
 
 def paint_hair(canvas: Canvas, base, dark, light, name: str = "hair", ring=0.26, streaks=9, rng=None) -> None:
-    """Anime hair: flat base, hard-edged dark streaks that widen toward the tips, and a zigzag
-    highlight ring at v = `ring` (0 = none). Also fills 'scalp' when painting 'hair'."""
+    """Anime hair: flat base, hard-edged dark streaks that widen toward the tips, and a zigzag highlight ring at v
+    = `ring` (0 = none). Also fills 'scalp' when painting 'hair'."""
     rng = rng or C.rng_for("characters/hair")
     u, v = canvas.uv(name)
     img = flat(u, base)
@@ -318,12 +281,7 @@ def paint_hair(canvas: Canvas, base, dark, light, name: str = "hair", ring=0.26,
         canvas.put("scalp", flat(us, dark), spec=0.05, body=True)
 
 
-# ===========================================================================
-# The face
-# ===========================================================================
-
 # name: (upper lid height, upper lid squareness, lower lid depth, slant of the outer corner (+ = up),
-#        height at which the upper lid is cut flat: a half-closed eye)
 EYE_SHAPES = {
     "round":  (1.00, 2.2, 0.80, 0.00, 9.0),
     "sharp":  (0.78, 3.0, 0.55, 0.22, 9.0),
@@ -332,8 +290,7 @@ EYE_SHAPES = {
     "sleepy": (0.95, 2.4, 0.70, -0.06, 0.42),
     "gentle": (0.90, 2.0, 0.66, -0.10, 9.0),
 }
-BROWS = {"soft": 0.0, "stern": -0.26, "worried": 0.24, "raised": 0.08, "flat": 0.0}     # tilt of the inner end
-MOUTHS = ("smile", "line", "open", "smirk", "pout", "fang", "frown", "cat")
+BROWS = {"soft": 0.0, "stern": -0.26, "worried": 0.24, "raised": 0.08, "flat": 0.0}  # tilt of the inner end
 
 
 @dataclass(frozen=True)
@@ -341,7 +298,7 @@ class Face:
     """An anime face. Sizes are relative (1 = the kit's default); colours are (r, g, b)."""
     skin: tuple = (255, 226, 204)
     skin_shade: tuple = (236, 184, 168)
-    hair: tuple = (60, 44, 70)            # the hairline, the temples and the brows
+    hair: tuple = (60, 44, 70)  # the hairline, the temples and the brows
     iris: tuple = (90, 150, 230)
     iris_dark: tuple | None = None        # top of the iris (default: a dark tone of iris)
     iris_light: tuple | None = None       # crescent at the bottom (default: a light tone of iris)
@@ -355,9 +312,9 @@ class Face:
     eyeshadow: tuple | None = None        # a colour on the upper lid
     brow: str = "soft"                    # BROWS
     brow_colour: tuple | None = None
-    mouth: str = "smile"                  # MOUTHS
+    mouth: str = "smile"  # MOUTHS
     lip: tuple = (196, 96, 104)
-    blush: float = 0.6                    # 0 = none
+    blush: float = 0.6  # 0 = none
     blush_colour: tuple = (255, 150, 150)
     hairline: float = 4.1                 # inches above the eye line in the middle of the forehead
     marks: tuple = ()                     # mole_l mole_r tear_l tear_r freckles scar_l scar_r stripes fangs sigil
@@ -436,26 +393,26 @@ def _marks(img, X, Y, f: Face):
         side = -1.0 if mark.endswith("_r") else 1.0
         if mark.startswith("mole"):
             img = mix(img, (70, 40, 40), np.hypot(X - side * 2.3, Y + 1.05) < 0.09)
-        elif mark.startswith("tear"):                      # a teardrop tattoo under the eye
+        elif mark.startswith("tear"):  # a teardrop tattoo under the eye
             img = mix(img, f.iris, (np.abs(X - side * 2.6) < 0.13 * (1.0 + (Y + 1.3))) & (Y > -1.75) & (Y < -1.1))
         elif mark.startswith("scar"):
             img = mix(img, f.skin_shade, np.abs((X - side * 2.0) * 0.5 + (Y + 0.2)) < 0.06) if False else \
-                mix(img, (214, 140, 140), (np.abs((X - side * 2.0) * 0.7 - (Y + 0.1) * side) < 0.07) & (np.abs(Y) < 1.5))
+                mix(img, (214, 140, 140),
+                    (np.abs((X - side * 2.0) * 0.7 - (Y + 0.1) * side) < 0.07) & (np.abs(Y) < 1.5))
         elif mark == "freckles":
             for fx, fy in ((1.3, -1.0), (1.7, -1.2), (2.2, -1.05), (2.6, -1.25), (0.5, -1.15)):
                 for s in (-1.0, 1.0):
                     img = mix(img, f.skin_shade, np.hypot(X - s * fx, Y - fy) < 0.07)
-        elif mark == "stripes":                            # two painted stripes on each cheek
+        elif mark == "stripes":  # two painted stripes on each cheek
             for dy in (-1.2, -1.55):
                 img = mix(img, f.iris, (np.abs(np.abs(X) - 2.7) < 0.55) & (np.abs(Y - dy + 0.12 * np.abs(X)) < 0.07))
-        elif mark == "sigil":                              # a small diamond on the forehead
+        elif mark == "sigil":  # a small diamond on the forehead
             img = mix(img, f.iris, (np.abs(X) * 1.6 + np.abs(Y - 2.6)) < 0.34)
     return img
 
 
 def paint_face(canvas: Canvas, f: Face) -> None:
-    """Paints 'face' (and 'skin'-toned ears at its edges). Eyes glow a little, so they read in
-    the dark."""
+    """Paints 'face' (and 'skin'-toned ears at its edges). Eyes glow a little, so they read in the dark."""
     u, v = canvas.uv("face")
     X = (u - 0.5) * FACE_ARC
     Y = (FACE_TOP - FACE_EYES) - v * FACE_HEIGHT
@@ -463,8 +420,8 @@ def paint_face(canvas: Canvas, f: Face) -> None:
     # cel shadow: under the fringe, down the sides of the face and under the lower lip
     img = mix(img, f.skin_shade, (Y > f.hairline - 1.15 - 0.05 * X * X) | (np.abs(X) > 4.6 - 0.12 * (Y < -1.5)))
     img = mix(img, f.skin_shade, (np.abs(X) < 0.3) & (np.abs(Y + 2.86) < 0.06))
-    img = mix(img, f.skin_shade, (np.abs(X - 0.05) < 0.07) & (np.abs(Y + 1.45) < 0.12))           # the nose
-    for side in (-1.0, 1.0):                                                                       # ears
+    img = mix(img, f.skin_shade, (np.abs(X - 0.05) < 0.07) & (np.abs(Y + 1.45) < 0.12))  # the nose
+    for side in (-1.0, 1.0):  # ears
         img = mix(img, f.skin_shade, (np.abs(np.abs(X) - 6.75) < 0.5) & (np.abs(Y + 0.4) < 0.9))
         if f.blush > 0.0:
             cheek = np.hypot((X - side * 2.6 * f.eye_gap) / 0.95, (Y + 1.42) / 0.4) < 1.0

@@ -43,9 +43,8 @@ void to_dt(Vec3 v, f32* out) {
 
 Vec3 from_dt(const f32* v) { return {v[0], -v[2], v[1]}; }
 
-// Detour turns a query box into int tile coordinates ((p - origin) / tile
-// width, the tile at least one unit wide: nav_check_tile): far beyond any
-// map that overflows. Queries outside this range find nothing.
+// Detour turns a query box into int tile coordinates ((p - origin) / tile width, the tile at least one unit wide:
+// nav_check_tile): far beyond any map that overflows. Queries outside this range find nothing.
 constexpr f32 kMaxQueryCoord = 1.0e8f;
 
 bool in_query_range(Vec3 v) {
@@ -190,13 +189,8 @@ f32 NavMesh::path_length(Vec3 start, Vec3 goal) const {
     return -1.0f;
 }
 
-// dtNavMeshQuery::raycast's walk, bounded. Detour walks from polygon to
-// polygon until the ray ends or leaves the mesh, with no step limit: on a
-// tile whose polygons do not fit together (a hostile lump that passes
-// nav_check_tile) it never returns. A straight ray crosses each polygon of a
-// sound mesh at most once, so this walk stops after poly_count() + 1 steps.
-// It is Detour's loop for the one tile this module loads (internal links
-// only, no off-mesh connections) and computes the same values.
+// dtNavMeshQuery::raycast's walk, bounded. A straight ray crosses each polygon of a sound mesh at most once, so this
+// walk stops after poly_count() + 1 steps.
 bool NavMesh::raycast(Vec3 start, Vec3 end, f32* fraction) const {
     if (fraction) *fraction = 0.0f;
     NavPolyRef ref = 0;

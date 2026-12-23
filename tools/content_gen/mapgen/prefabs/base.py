@@ -1,21 +1,6 @@
-"""The prefab container and the local frame every prefab is built in.
+"""The prefab container and the local frame prefabs are built in: `s` runs along `facing`, `t` to its left, `z` up."""
 
-A :class:`Prefab` is a bundle of brushes and entities a layout adds to its
-map in one call (``prefab.place(m)``): structural ``world`` brushes (they
-seal and cut vis), ``detail`` brushes (one ``func_detail`` entity per
-prefab: they neither seal nor split vis, principle P42), ``ghost`` brushes
-(one ``func_detail_illusionary``: drawn, but players, spells and the navmesh
-pass through: ivy, chains, cobwebs, cornices) and ``entities`` (lights,
-sounds, triggers, movers, hints).
-
-A :class:`Frame` turns local coordinates into world coordinates for the
-four horizontal facings: ``s`` runs along ``facing``, ``t`` to its left, ``z``
-up. Prefabs are written once in the frame and placed facing any of
-``+x -x +y -y``; brushes keep world-aligned texture axes (mapgen.geometry).
-"""
-
-from __future__ import annotations
-
+import math
 from dataclasses import dataclass, field
 from typing import Iterable, Sequence
 
@@ -25,7 +10,7 @@ from ..mapfile import Entity, MapFile, brush_entity
 
 FACINGS: dict[str, tuple[int, int]] = {"+x": (1, 0), "-x": (-1, 0), "+y": (0, 1), "-y": (0, -1)}
 OPPOSITE = {"+x": "-x", "-x": "+x", "+y": "-y", "-y": "+y"}
-#: Yaw in degrees of each facing (entity ``angle`` keys).
+# Yaw in degrees of each facing (entity ``angle`` keys).
 YAW = {"+x": 0, "+y": 90, "-x": 180, "-y": 270}
 
 Vec2 = tuple[float, float]
@@ -45,9 +30,8 @@ class Prefab:
                       self.ghost + other.ghost)
 
     def place(self, m: MapFile) -> None:
-        """Add everything to ``m``: world brushes to worldspawn, detail
-        brushes as one ``func_detail``, ghost brushes as one
-        ``func_detail_illusionary``, then the entities in order."""
+        """Add everything to ``m``: world brushes to worldspawn, detail brushes as one ``func_detail``, ghost
+        brushes as one ``func_detail_illusionary``, then the entities in order."""
         if self.world:
             m.world(self.world)
         if self.detail:
@@ -136,8 +120,7 @@ def _name(v: tuple[int, int]) -> str:
 
 
 def solid_between(lo: Sequence[Vec3], hi: Sequence[Vec3], texture: TexSpec) -> Brush:
-    """Convex brush between two parallel polygons with corresponding
-    vertices (a prism, or a frustum when ``hi`` is a scaled copy)."""
+    """Convex brush between two parallel polygons with corresponding vertices."""
     if len(hi) != len(lo):
         raise ValueError("solid_between needs two polygons of the same size")
     keep = [i for i in range(len(lo)) if (lo[i], hi[i]) != (lo[i - 1], hi[i - 1])]   # drop repeated vertices
@@ -153,8 +136,7 @@ def solid_between(lo: Sequence[Vec3], hi: Sequence[Vec3], texture: TexSpec) -> B
 
 
 def segment_frame(a: Sequence[float], b: Sequence[float]) -> tuple[Frame, float]:
-    """Frame running from ``a`` to ``b`` (an axis-aligned segment on the
-    floor) and its length."""
+    """Frame running from ``a`` to ``b`` (an axis-aligned segment on the floor) and its length."""
     dx, dy = b[0] - a[0], b[1] - a[1]
     if dx and dy:
         raise ValueError(f"segment {a} -> {b} must be axis-aligned")
@@ -163,3 +145,21 @@ def segment_frame(a: Sequence[float], b: Sequence[float]) -> tuple[Frame, float]
     facing = ("+x" if dx > 0 else "-x") if dx else ("+y" if dy > 0 else "-y")
     z = a[2] if len(a) > 2 else 0.0
     return Frame((a[0], a[1], z), facing), abs(dx or dy)
+
+
+def frustum(x: float, y: float, z0: float, z1: float, r0: float, r1: float, texture: TexSpec, sides: int = 8,
+            phase: float | None = None, lean: tuple[float, float] = (0, 0)) -> Brush:
+    """An upright n-gon with radius r0 at z0 and r1 at z1; ``phase`` is the angle of its first corner (default: a flat
+    side to +x), ``lean`` moves its top."""
+    turns = [math.radians((180 / sides if phase is None else phase) + 360 * i / sides) for i in range(sides)]
+    return solid_between([(x + r0 * math.cos(a), y + r0 * math.sin(a), z0) for a in turns],
+                         [(x + lean[0] + r1 * math.cos(a), y + lean[1] + r1 * math.sin(a), z1) for a in turns], texture)
+
+
+def block(mins: Sequence[float], maxs: Sequence[float], texture: TexSpec) -> Prefab:
+    return Prefab(detail=[box(mins, maxs, texture)])
+
+
+def slab(mins: Sequence[float], maxs: Sequence[float], texture: TexSpec) -> Prefab:
+    """One structural box: what players stand on or hide behind."""
+    return Prefab(world=[box(mins, maxs, texture)])

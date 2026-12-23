@@ -1,7 +1,5 @@
-// grimc: shared helpers (errors, diagnostics, files, strings, double math).
-//
-// grimc is tool code: it uses the STL and reports fatal errors with
-// exceptions (grimc::Error), which main() turns into a non-zero exit code.
+// grimc: shared helpers (errors, diagnostics, files, strings, double math). grimc is tool code: it uses the STL and
+// reports fatal errors with exceptions (grimc::Error), which main() turns into a non-zero exit code.
 #pragma once
 
 #include <cmath>
@@ -62,9 +60,7 @@ bool parse_doubles(std::string_view s, double* out, int n);
 // up to 6 decimals and no trailing zeros; never "-0" (mapgen's fmt_num).
 std::string fmt_num(double v);
 
-// ---------------------------------------------------------------------------
-// Double-precision vector for compiler geometry.
-// ---------------------------------------------------------------------------
+// ---- Double-precision vector for compiler geometry ----
 struct DVec3 {
     double x = 0, y = 0, z = 0;
     constexpr DVec3() = default;

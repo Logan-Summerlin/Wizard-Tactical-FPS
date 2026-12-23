@@ -1,23 +1,6 @@
-// Audio spatialisation math shared by the mixer (audio thread) and the main
-// thread (voice stealing estimates). Header-only, allocation-free, no state.
-// Full guide: docs/design/audio.md section 5.
-//
-// Engine space: 1 unit = 1 inch, +X forward, +Y left, +Z up. The listener
-// basis comes from angle_vectors(): `right` points to the listener's right.
-//
-// Model (per positional voice, evaluated once per 64-frame mix block):
-//   distance gain   g(d) = (1 - x^2)^2 / (1 + k x),  x = (d - min) / (radius - min)
-//                   1 inside the class's near distance, exactly 0 at and beyond
-//                   the audible radius, monotonically decreasing, zero slope at
-//                   the radius (no audible "edge"). k shapes the curve per class.
-//   panning         equal-power stereo law from the listener-relative direction
-//                   (L = cos t, R = sin t, t = (pan + 1) pi / 4), collapsed
-//                   toward the centre inside kNearFieldDistance so a source
-//                   passing through the head does not snap from ear to ear.
-//   front/back cue  behind = max(0, -dot(dir, forward)) drives a one-pole
-//                   low-pass toward kRearCutoffHz (cheap head shadow).
-//   occlusion       0..1 from the game's trace callback: gain lerps to -6 dB
-//                   and a two-pole low-pass closes toward kOcclusionCutoffHz.
+// Audio spatialisation math shared by the mixer (audio thread) and the main thread (voice stealing estimates).
+// Header-only, allocation-free, no state. Full guide. Engine space: 1 unit = 1 inch, +X forward, +Y left, +Z up. The
+// listener basis comes from angle_vectors(): `right` points to the listener's right.
 #pragma once
 
 #include <cmath>

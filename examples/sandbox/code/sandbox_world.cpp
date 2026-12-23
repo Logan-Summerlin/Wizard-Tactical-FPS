@@ -30,7 +30,7 @@ void keep_first_error(const grim::SchemaDiagnostic& d, void* user) {
 
 }  // namespace
 
-// ---- The spawn table ----------------------------------------------------------------------
+// ---- The spawn table ----
 struct SandboxSpawner {
     SandboxWorld& w;
     const grim::EntityList& ents;
@@ -78,7 +78,7 @@ std::string_view SandboxWorld::spawn_class_name(u32 index) {
     return index < spawn_class_count() ? kSpawnClasses[index].classname : std::string_view();
 }
 
-// ---- Loading ----------------------------------------------------------------------------------
+// ---- Loading ----
 
 grim::Status SandboxWorld::load(std::span<const grim::u8> gbsp, const grim::EntitySchema& schema, std::string_view name,
                                 u32 tick_rate) {
@@ -122,7 +122,7 @@ grim::Status SandboxWorld::load(std::span<const grim::u8> gbsp, const grim::Enti
     return {};
 }
 
-// ---- Simulation -------------------------------------------------------------------------------
+// ---- Simulation ----
 
 i32 SandboxWorld::nearest_coin() const {
     i32 best = -1;

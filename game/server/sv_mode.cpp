@@ -1,10 +1,6 @@
-// The server host's game-mode settings (docs/design/sunder.md 2): the mode
-// cvar, the Sunder rules built from defs/modes.gdf and defs/economy.gdf with
-// the mp_* cvars on top, the buy menu, and the team a joining player gets.
-//
-// The world never reads cvars: sv_rules_from_cvars() copies these values into
-// GameRules (recorded by demos). A cvar left at its default takes the GDF
-// value; a cvar set by the user overrides it (modes.gdf header comment).
+// The server host's game-mode settings: the mode cvar, the Sunder rules built from defs/modes.gdf and defs/economy.gdf
+// with the mp_* cvars on top, the buy menu, and the team a joining player gets. The world never reads cvars:
+// sv_rules_from_cvars() copies these values into GameRules (recorded by demos).
 #include "engine/core/cvar.h"
 #include "engine/core/gdf.h"
 #include "engine/core/log.h"
@@ -21,7 +17,7 @@ grim::Cvar mp_mode("mp_mode", "sandbox", grim::CVAR_SERVER,
 grim::Cvar mp_humanteam("mp_humanteam", "auto", grim::CVAR_SERVER | grim::CVAR_ARCHIVE,
                         "Sunder: the side human players join: auto, covenant or wardens");
 
-// Sunder cvars (sunder-rules.md 12, PROJECT_PLAN appendix A). Defaults equal the design documents.
+// Sunder cvars. Defaults equal the design documents.
 grim::Cvar mp_warmup_time("mp_warmup_time", "0", grim::CVAR_SERVER, "Warmup seconds (0 = none)", 0.0f, 3600.0f);
 grim::Cvar mp_match_countdown("mp_match_countdown", "10", grim::CVAR_SERVER, "Countdown before round 1 (s)", 0.0f,
                               600.0f);
@@ -38,7 +34,7 @@ grim::Cvar mp_seal_time_sigil("mp_seal_time_sigil", "5", grim::CVAR_SERVER, "Sea
 grim::Cvar mp_seal_checkpoint("mp_seal_checkpoint", "0.5", grim::CVAR_SERVER,
                               "Seal progress kept after an interruption (fraction)", 0.0f, 1.0f);
 grim::Cvar mp_channel_interrupt_on_damage("mp_channel_interrupt_on_damage", "1", grim::CVAR_SERVER,
-                                          "Enemy damage cancels plant and Seal channels (D-15)", 0.0f, 1.0f);
+                                          "Enemy damage cancels plant and Seal channels", 0.0f, 1.0f);
 grim::Cvar mp_round_restart_delay("mp_round_restart_delay", "7", grim::CVAR_SERVER, "Round-end delay (s)", 0.0f,
                                   120.0f);
 grim::Cvar mp_halftime_duration("mp_halftime_duration", "20", grim::CVAR_SERVER, "Halftime (s)", 0.0f, 600.0f);
@@ -59,10 +55,10 @@ grim::Cvar mp_seed_pickup_delay("mp_seed_pickup_delay", "1", grim::CVAR_SERVER,
 grim::Cvar mp_startmoney("mp_startmoney", "800", grim::CVAR_SERVER, "Gold at the start of each half", 0.0f, 65535.0f);
 grim::Cvar mp_maxmoney("mp_maxmoney", "16000", grim::CVAR_SERVER, "Gold cap", 0.0f, 65535.0f);
 grim::Cvar mp_starting_loss_level("mp_starting_loss_level", "0", grim::CVAR_SERVER,
-                                  "Loss level at the start of each half (economy.md 7)", 0.0f, 4.0f);
+                                  "Loss level at the start of each half", 0.0f, 4.0f);
 grim::Cvar mp_buy_refund("mp_buy_refund", "1", grim::CVAR_SERVER, "Sell-back during the freeze time", 0.0f, 1.0f);
-// Archetypes (docs/design/archetypes.md): off unless asked for, so scripted runs and tests play the
-// Classic rule set; server.cfg and the main menu's Play Offline turn them on.
+// Archetypes: off unless asked for, so scripted runs and tests play the Classic rule set; server.cfg and the main
+// menu's Play Offline turn them on.
 grim::Cvar mp_archetypes("mp_archetypes", "0", grim::CVAR_SERVER,
                          "Archetypes: passives and signature spells (0 = the Classic rule set)", 0.0f, 1.0f);
 grim::Cvar mp_archetype_limit("mp_archetype_limit", "2", grim::CVAR_SERVER,

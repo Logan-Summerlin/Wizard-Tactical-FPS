@@ -1,16 +1,5 @@
-// Blob: RAII owner of a byte buffer allocated from the tracked heap with a
-// MemTag (engine/core/memory.h). Returned by fs_read / fs_read_text and the
-// pack reader.
-//
-//   grim::Result<grim::Blob> r = grim::fs_read("maps/test.gbsp", grim::MemTag::Map);
-//   if (!r) { grim::log_error("%s", r.error().message); return; }
-//   grim::Blob blob = std::move(r.value());
-//   parse(blob.data(), blob.size());          // freed when `blob` goes out of scope
-//
-// Move-only. size() never counts the optional NUL terminator added by
-// fs_read_text (data()[size()] == '\0' for such blobs). A default-constructed
-// or moved-from Blob is empty (data() == nullptr, size() == 0); a successfully
-// read empty file has size() == 0 but a valid data() pointer.
+// Blob: RAII owner of a byte buffer allocated from the tracked heap with a MemTag (engine/core/memory.h). Returned by
+// fs_read / fs_read_text and the pack reader.
 #pragma once
 
 #include <span>

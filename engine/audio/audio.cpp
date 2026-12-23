@@ -1,7 +1,6 @@
-// engine/audio: initialisation, the miniaudio device, voice allocation and
-// stealing, the playback API, audio_update, offline mixing, console commands
-// and cvars. Everything here runs on the main thread; the device callback
-// only calls Mixer::render (audio_mixer.cpp).
+// engine/audio: initialisation, the miniaudio device, voice allocation and stealing, the playback API, audio_update,
+// offline mixing, console commands and cvars. Everything here runs on the main thread; the device callback only calls
+// Mixer::render (audio_mixer.cpp).
 #include <cmath>
 #include <cstring>
 
@@ -15,9 +14,7 @@
 
 namespace grim {
 
-// ---------------------------------------------------------------------------
-// Cvars
-// ---------------------------------------------------------------------------
+// ---- Cvars ----
 
 Cvar snd_volume("volume", "0.8", CVAR_ARCHIVE, "Master volume (0..1)", 0.0f, 1.0f);
 Cvar snd_sfxvolume("snd_sfxvolume", "1", CVAR_ARCHIVE, "Sound effects and ambience volume (0..1)", 0.0f, 1.0f);
@@ -148,9 +145,7 @@ bool post_blocking(const Command& cmd) {
     return false;
 }
 
-// ---------------------------------------------------------------------------
-// Device
-// ---------------------------------------------------------------------------
+// ---- Device ----
 
 void device_callback(ma_device* device, void* output, const void* input, ma_uint32 frames) {
     GRIM_UNUSED(input);
@@ -327,9 +322,8 @@ i32 find_free_slot() {
     return -1;
 }
 
-// Lowest (steal key, estimated gain, start order) among the voices a new
-// sound with `key` may replace; -1 when every voice outranks it, is an
-// objective, or the best candidate of equal rank is louder than the new one.
+// Lowest (steal key, estimated gain, start order) among the voices a new sound with `key` may replace; -1 when every
+// voice outranks it, is an objective, or the best candidate of equal rank is louder than the new one.
 i32 choose_victim(i32 key, f32 new_gain) {
     const u32 n = g_state.mixer->voice_count();
     i32 best = -1;
@@ -523,9 +517,7 @@ void watchdog(f64 now) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Console
-// ---------------------------------------------------------------------------
+// ---- Console ----
 
 void cmd_play(const CmdArgs& args) {
     if (args.argc() < 2) {
@@ -671,9 +663,7 @@ void sync_mixer() {
 
 using namespace audio_detail;
 
-// ---------------------------------------------------------------------------
-// Lifecycle
-// ---------------------------------------------------------------------------
+// ---- Lifecycle ----
 
 Status audio_init(const AudioConfig& config) {
     if (g_state.initialized) audio_shutdown();
@@ -864,9 +854,7 @@ AudioStats audio_stats() {
     return st;
 }
 
-// ---------------------------------------------------------------------------
-// Playback API
-// ---------------------------------------------------------------------------
+// ---- Playback API ----
 
 VoiceHandle sound_play(SoundDefId def_id, const PlayParams& params) {
     if (!g_state.initialized) return VoiceHandle{};
@@ -919,13 +907,6 @@ void sound_set_volume(VoiceHandle handle, f32 volume) {
     update_params(handle, kCmdSetVolume);
 }
 
-void sound_set_pitch(VoiceHandle handle, f32 pitch) {
-    VoiceRecord* rec = active_record(handle);
-    if (!rec) return;
-    rec->pitch = sanitize(pitch, kAudioMinPitch, kAudioMaxPitch, 1.0f);
-    update_params(handle, kCmdSetPitch);
-}
-
 bool sound_is_playing(VoiceHandle handle) { return active_record(handle) != nullptr; }
 
 f32 sound_effective_gain(VoiceHandle handle) {
@@ -945,20 +926,6 @@ void sound_stop_all() {
     Command c;
     c.type = Cmd::StopAll;
     s.stop_all_pending = !post_command(c);
-}
-
-void sound_stop_entity(u32 entity) {
-    AudioState& s = g_state;
-    if (!s.initialized || entity == 0) return;
-    const u32 n = s.mixer->voice_count();
-    for (u32 slot = 0; slot < n; ++slot) {
-        reconcile(slot);
-        VoiceRecord& rec = s.records[slot];
-        if (!rec.active || rec.entity != entity) continue;
-        rec.active = false;
-        rec.params_dirty = false;
-        post_stop(slot, rec);
-    }
 }
 
 void sound_unload_all() {

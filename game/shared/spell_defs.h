@@ -1,27 +1,6 @@
-// Spell definitions: the cast blocks of defs/items.gdf turned into fixed
-// tables (PROJECT_PLAN 10.2-10.3, ADR-0010; docs/design/spells.md 3).
-//
-// One SpellTable describes every item of an ItemTable: its resource
-// (charges / reserve / recharge, per-charge refill, heat, round charge) and
-// up to two casts (primary_cast, alt_cast). A cast names an effect primitive
-// (`delivery`: hitscan, projectile, melee, cone, beam, stream, thrown, action) and its
-// parameters; cosmetic outputs (fx, sounds, decals, dynamic lights, tracers)
-// are names that the server registers as config strings at map load.
-//
-//   SpellTable* spells = grim::mem_new<SpellTable>(grim::MemTag::Game);
-//   GRIM_TRY(spells->load_gdf(text, "defs/items.gdf", world.items()));   // or load_builtin(items)
-//   spells->register_ids(world.config_strings());                         // server; client: lookup_ids()
-//   const ItemSpellDef* def = spells->item(item_id);                      // nullptr: not a spell item
-//
-// The table is indexed by ItemTable id, so it must be built from the same
-// ItemTable the world uses. Strings are resolved to indices once (drift
-// pattern index, status effects, material masks, config string ids), so the
-// simulation never compares strings. Unknown keys and malformed values are
-// reported as warnings (file:line) and replaced by defaults; only a GDF
-// syntax error fails the load. Every numeric value is range-checked.
-//
-// game/shared: load-time code allocates (the GDF document); queries never
-// allocate and read no cvars.
+// Spell definitions: the cast blocks of defs/items.gdf turned into fixed tables. One SpellTable describes every item of
+// an ItemTable: its resource (charges / reserve / recharge, per-charge refill, heat, round charge) and up to two casts
+// (primary_cast, alt_cast).
 #pragma once
 
 #include <string_view>
@@ -36,14 +15,14 @@
 
 namespace game {
 
-// ---- Capacities ------------------------------------------------------------------------------
+// ---- Capacities ----
 inline constexpr u32 kMaxDriftPatterns = 16;
 inline constexpr u32 kMaxDriftPoints = 32;  // casts in a learnable pattern (plan: ~20)
 inline constexpr u32 kMaxOnHitEffects = 6;
 inline constexpr u32 kMaxPellets = 16;       // cone pellets per cast
 inline constexpr u32 kSpellNameLength = 48;  // fx / sound / drift names (including the terminator)
 
-// ---- Enums -------------------------------------------------------------------------------------
+// ---- Enums ----
 enum class SpellSchool : u8 { None = 0, Fire, Frost, Storm, Arcane, Death, Martial, Wind };
 const char* spell_school_name(SpellSchool school);
 SpellSchool spell_school_from_name(std::string_view name);
@@ -65,10 +44,10 @@ enum class CastDelivery : u8 {
     Projectile,  // trajectory + radius, on impact: direct damage and splash (Fireball, darts, arrows)
     Melee,       // short ray, no spread, backstab (Dagger, Arming Sword)
     Cone,        // N hitscan pellets inside a cone (Gale Staff)
-    Beam,        // a channelled ray: no spread, no penetration, hit groups (Chain Lightning Tome; arsenal-v2 2.3)
-    Thrown,      // thrown rune/scroll: bounces, a fuse, then a field, a flash or a blast (MVP M6)
+    Beam,        // a channelled ray: no spread, no penetration, hit groups (Chain Lightning Tome)
+    Thrown,      // thrown rune/scroll: bounces, a fuse, then a field, a flash or a blast
     Action,      // non-cast alt action such as zoom (parsed; not a cast)
-    Stream,      // a flame jet: every character in a cone, once per tick (Hellfire Censer; arsenal-v2 2.2)
+    Stream,      // a flame jet: every character in a cone, once per tick (Hellfire Censer)
     Barrier,     // a wall that rises on the floor point under the crosshair (Ice Wall, Stone Bulwark; 2.10)
     Leap,        // an impulse to the caster, away from the aim (Wind Leap; 2.11)
 };
@@ -80,7 +59,7 @@ inline bool cast_delivery_executable(CastDelivery d) {
            d == CastDelivery::Stream || d == CastDelivery::Barrier || d == CastDelivery::Leap;
 }
 
-// Movement states of the spread table (PROJECT_PLAN 7.6).
+// Movement states of the spread table.
 enum class SpellMoveState : u8 { Stand = 0, Crouch, Walk, Run, Air, Count };
 const char* spell_move_state_name(SpellMoveState state);
 
@@ -93,23 +72,21 @@ enum MaterialMask : u8 {
     kMaterialPlaster = 1u << 4,
 };
 
-// Field tags of the elemental interactions (PROJECT_PLAN 9.10: tag rules between fields and impacts).
+// Field tags of the elemental interactions.
 enum FieldTag : u8 {
     kFieldTagFog = 1u << 0,
     kFieldTagFire = 1u << 1,
     kFieldTagFrost = 1u << 2,
-    kFieldTagHoly = 1u << 3,  // the Sanctuary (arsenal-v2 2.8)
+    kFieldTagHoly = 1u << 3,  // the Sanctuary
 };
 
 // When a thrown item goes off: after `fuse` seconds, when it comes to rest, or on its first impact.
-// When a thrown item goes off: after `fuse` seconds, when it comes to rest, on its first impact, or
-// when an enemy comes near it once it is armed (the Snare Glyph; arsenal-v2 2.9).
 enum class FuseKind : u8 { Timer = 0, Rest, Impact, Proximity };
 
-// Throw strengths (MVP_PLAN M6: primary long, alt short, both medium).
+// Throw strengths (alt short, both medium).
 enum class ThrowStrength : u8 { Long = 0, Medium, Short, Count };
 
-// ---- Definition structs ------------------------------------------------------------------------
+// ---- Definition structs ----
 using SpellName = grim::FixedString<kSpellNameLength>;
 
 struct SpreadTable {
@@ -165,7 +142,7 @@ struct ProjectileFxDef {
     FxRef sprite;  // flight sprite, also the flight effect of that name ("fireball")
     FxRef effect;  // the flight effect when its name is not the sprite's ("scroll_thrown")
     FxRef trail;   // trail effect ("ember")
-    FxRef rest;    // a proximity glyph's look while armed ("glyph_armed"; arsenal-v2 2.9)
+    FxRef rest;    // a proximity glyph's look while armed ("glyph_armed")
     f32 scale = 1.0f;
     // The effect drawn along the flight (EntityState::anim_seq, the Projectile event's id).
     u16 flight_fx() const { return effect.id ? effect.id : sprite.id; }
@@ -181,14 +158,13 @@ struct SplashDef {
 };
 
 struct ElectrifyDef {
-    bool enabled = false;  // on_water [ electrify radius R damage D ] (PROJECT_PLAN 9.10)
+    bool enabled = false;  // on_water [ electrify radius R damage D ]
     f32 radius = 96.0f;
     f32 damage = 15.0f;
 };
 
-// Draw (Hunter's Longbow, PROJECT_PLAN 9.7; D-20): hold to draw, release after
-// min_time to cast; damage and speed grow linearly from the *_min values at
-// min_time to the full values at draw_time.
+// Draw (Hunter's Longbow): hold to draw, release after min_time to cast; damage and speed grow linearly from the *_min
+// values at min_time to the full values at draw_time.
 struct DrawDef {
     f32 time = 0.0f;      // seconds to a full draw (0 = not a draw cast)
     f32 min_time = 0.0f;  // the earliest release that casts
@@ -201,17 +177,17 @@ inline constexpr u32 kMaxZoomLevels = 3;
 // to unzoomed. Zoomed casts use spread_zoomed and the item's move_speed_zoomed.
 struct ZoomDef {
     u8 count = 0;        // levels (0 = no zoom)
-    bool glint = false;  // zoomed holders show a scope glint (PROJECT_PLAN 9.14)
+    bool glint = false;  // zoomed holders show a scope glint
     u16 pad = 0;
     f32 levels[kMaxZoomLevels] = {};  // magnification per level (FOV divisor)
 };
 
-// An area field (PROJECT_PLAN 10.3 AreaField): a sphere on the ground for `duration` seconds.
+// An area field: a sphere on the ground for `duration` seconds.
 struct FieldDef {
     bool enabled = false;
     bool blocks_vision = false;  // fog: no line of sight through it (players, bots, radar)
     bool later_phase = false;    // has an effect of a later phase (loud footsteps)
-    bool slow = false;           // characters inside are Rimed (arsenal-v2 2.8)
+    bool slow = false;           // characters inside are Rimed
     bool no_jump = false;        // characters inside are Grounded
     u8 tag = 0;                  // FieldTag
     u8 touch_status = 0;         // StatusEffect of characters inside (on_touch [ status burn 3.0 ])
@@ -223,10 +199,8 @@ struct FieldDef {
     FxRef fx;                  // the field's look, drawn by the client while it lasts ("fog_cloud")
 };
 
-// The flash target selector (D-20; PROJECT_PLAN 10.3 ApplyStatus `flash`): every player with a
-// line of sight to the burst is blinded for max_duration x angle factor x distance factor
-// (spell_flash_duration). The client draws the Blind as a whiteout that fades over its last
-// kBlindFadeSeconds (status.h); `afterimage` and `muffle` are schema only (after the MVP).
+// The flash target selector: every player with a line of sight to the burst is blinded for max_duration x angle factor
+// x distance factor (spell_flash_duration).
 struct BlindDef {
     bool enabled = false;
     f32 max_duration = 4.5f;
@@ -234,8 +208,8 @@ struct BlindDef {
     f32 min_dot = -0.2f;  // view direction . direction to the burst at which the blindness reaches 0
 };
 
-// Minions raised where a thrown item goes off (the Grave Bell, MVP M8; PROJECT_PLAN 9.11):
-// summon { minion skeleton  count 2  lifetime 20  advance 1500 }. They advance along the throw.
+// Minions raised where a thrown item goes off (the Grave Bell): summon { minion skeleton count 2 lifetime 20 advance
+// 1500 }. They advance along the throw.
 struct SummonDef {
     bool enabled = false;
     u8 count = 0;
@@ -247,7 +221,7 @@ struct SummonDef {
 
 inline constexpr u32 kMaxOnBlast = 4;
 
-// Thrown delivery (PROJECT_PLAN 10.3 Thrown): a gravity projectile that bounces, then goes off.
+// Thrown delivery: a gravity projectile that bounces, then goes off.
 struct ThrownDef {
     FuseKind fuse = FuseKind::Timer;
     bool stick = false;   // stops where it first hits
@@ -267,17 +241,16 @@ struct ThrownDef {
     SummonDef summon;
 };
 
-// Chain (arsenal-v2 2.4): a hitscan or beam hit on a character jumps up to `count` times to the
-// nearest other enemy within `radius` of the last target (clear line); each jump deals the previous
-// damage x damage_mult, no hit group.
+// Chain: a hitscan or beam hit on a character jumps up to `count` times to the nearest other enemy within `radius` of
+// the last target (clear line); each jump deals the previous damage x damage_mult, no hit group.
 struct ChainDef {
     u8 count = 0;  // 0 = no chain
     f32 radius = 0.0f;
     f32 damage_mult = 0.5f;
 };
 
-// Aura (arsenal-v2 2.5): a projectile that hurts every enemy within `radius` of it every
-// `interval` seconds while it flies (area damage, line of sight, never the caster's team).
+// Aura: a projectile that hurts every enemy within `radius` of it every `interval` seconds while it flies (area damage,
+// line of sight, never the caster's team).
 struct AuraDef {
     bool enabled = false;
     f32 radius = 0.0f;
@@ -285,7 +258,7 @@ struct AuraDef {
     f32 interval = 0.25f;
 };
 
-// Barrier delivery (arsenal-v2 2.10): a wall like the Wizard's Arcane Barrier, cast from an item.
+// Barrier delivery: a wall like the Wizard's Arcane Barrier, cast from an item.
 struct BarrierDef {
     bool enabled = false;
     bool walkable = false;                        // can be stood on (the Bulwark); else a character on top slides off
@@ -308,12 +281,12 @@ struct CastDef {
     bool telegraph = false;     // charge-up visible to enemies
     bool hit_groups = false;    // damage uses the hit group multiplier (headshot_mult given)
     bool later_phase = false;   // uses a gameplay key of a later phase (kLaterCastKeys): not executed
-    bool channel = false;       // held: one tick per interval while the trigger stays down (arsenal-v2 2.1)
+    bool channel = false;       // held: one tick per interval while the trigger stays down
     bool pass_through = false;  // projectiles: characters do not stop it, the world does (Ball Lightning)
     u8 bounces = 0;             // projectiles: reflections off the world before it impacts (ricochet)
     u8 charges_used = 1;
     u8 burst = 1;        // casts per trigger pull (each spends charges_used)
-    u8 penetration = 0;  // wall penetration power (PROJECT_PLAN 9.9)
+    u8 penetration = 0;  // wall penetration power
     u8 pellets = 1;      // cone pellets
     u8 breaks = 0;       // MaterialMask of func_breakable materials it destroys
     u8 on_hit_count = 0;
@@ -321,7 +294,7 @@ struct CastDef {
     f32 interval = 1.0f;        // seconds between casts (refire)
     f32 burst_interval = 0.0f;  // seconds between the casts of a burst
     f32 charge_time = 0.0f;     // hold this long, release to cast (Greater Fireball); 0 = instant
-    f32 windup = 0.0f;          // parsed (Arming Sword overhead); Phase 2
+    f32 windup = 0.0f;          // parsed (Arming Sword overhead), not used yet
     // Damage.
     f32 damage = 0.0f;           // per hit / pellet / direct projectile hit
     f32 backstab_damage = 0.0f;  // melee from behind (0 = damage * backstab_mult)
@@ -399,8 +372,7 @@ struct ItemSpellDef {
     grim::FixedString<32> name;  // item name (diagnostics)
 };
 
-// Surface penetration resistances (PROJECT_PLAN 9.9; surfaces.gdf `penetration`),
-// indexed by surface id (1-based, 0 = unknown).
+// Surface penetration resistances (surfaces.gdf `penetration`), indexed by surface id (1-based, 0 = unknown).
 inline constexpr u32 kMaxPenetrationSurfaces = 64;
 struct PenetrationTable {
     f32 resistance[kMaxPenetrationSurfaces] = {};  // per surface id; [0] = unknown surfaces
@@ -422,14 +394,11 @@ public:
     SpellTable(const SpellTable&) = delete;
     SpellTable& operator=(const SpellTable&) = delete;
 
-    // Parses items.gdf text. Item blocks are matched to `items` by name
-    // (ids follow the ItemTable); unknown items are skipped with a warning.
-    // Only a syntax error fails (the table is then empty); everything else
-    // warns and uses defaults.
+    // Parses items.gdf text. Item blocks are matched to `items` by name (ids follow the ItemTable); unknown items are
+    // skipped with a warning.
     grim::Status load_gdf(std::string_view text, const char* source_name, const ItemTable& items);
-    // The Phase 1 defaults: the items.gdf cast blocks of dagger, hex_wand,
-    // warden_wand, fireball_staff, stormcaller_staff and the storm drift
-    // pattern, compiled in (kept identical to content/defs/items.gdf by a test).
+    // The items.gdf cast blocks of dagger, hex_wand, warden_wand, fireball_staff,
+    // stormcaller_staff and the storm drift pattern, compiled in (kept identical to content/defs/items.gdf by a test).
     void load_builtin(const ItemTable& items);
     void clear();
 
@@ -448,8 +417,6 @@ public:
     // Registers every fx/sound name with the config strings (server, map
     // load) and stores the ids in the definitions.
     void register_ids(ConfigStrings& cs);
-    // Client side: looks the names up without adding (ids 0 when missing).
-    void lookup_ids(const ConfigStrings& cs);
 
     // xxHash64 of every simulation-relevant value (not cosmetics): demos and
     // the netcode compare it to detect definition mismatches.
@@ -500,16 +467,13 @@ private:
     u32 warnings_ = 0;
 };
 
-// ---- Deterministic helpers shared by the cast step and the damage code ---------------------------
-// base^(distance / range) computed with exact IEEE double operations only
-// (range-reduced series), so client and server agree bit for bit. base in
-// (0, 1], distance >= 0; returns 1 for base >= 1 or range <= 0.
+// ---- Deterministic helpers shared by the cast step and the damage code ----
+// base^(distance / range) computed with exact IEEE double operations only (range-reduced series), so client and server
+// agree bit for bit. base in (0, 1], distance >= 0; returns 1 for base >= 1 or range <= 0.
 f32 spell_falloff(f32 base, f32 distance, f32 range);
 
-// Blindness of a flash (D-20 flash selector; docs/design/utilities.md 4): `distance` from the
-// burst to the eye, `dot` = view direction . direction to the burst. Full blindness up to a
-// quarter of the range and within 60 degrees of the view; linear to 0 at the range and at
-// min_dot. Returns seconds (0 below a quarter second).
+// Blindness of a flash: `distance` from the burst to the eye, `dot` = view direction. direction to the burst. Full
+// blindness up to a quarter of the range and within 60 degrees of the view; linear to 0 at the range and at min_dot.
 f32 spell_flash_duration(const BlindDef& b, f32 distance, f32 dot);
 
 // Damage of one hitscan/melee/cone hit before hit-group multipliers: damage x falloff x penetration scale.
@@ -517,8 +481,8 @@ inline f32 spell_hit_damage(const CastDef& c, f32 distance, f32 penetration_scal
     return c.damage * spell_falloff(c.falloff_base, distance, c.falloff_range) * penetration_scale;
 }
 
-// Damage of one stream tick at `distance` from the eye: linear from `damage` at the eye to
-// damage x falloff at the range (arsenal-v2 2.2).
+// Damage of one stream tick at `distance` from the eye: linear from `damage` at the eye to damage x falloff at the
+// range.
 inline f32 spell_stream_damage(const CastDef& c, f32 distance) {
     const f32 t = c.range > 0.0f ? grim::clamp(distance / c.range, 0.0f, 1.0f) : 0.0f;
     return c.damage * (1.0f - (1.0f - c.falloff_base) * t);

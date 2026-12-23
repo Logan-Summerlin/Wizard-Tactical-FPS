@@ -1,27 +1,6 @@
-// SPELLSTRIKE's map rules (PREALPHA_PLAN 4.2, PROJECT_PLAN 14.7; MVP_PLAN
-// 4.4): the game's own checks of a compiled map, measured through the
-// engine's loader and the map's navmesh. grimc validate checks what any
-// project's map needs (budgets, light floor, entities); these rules know
-// sites, spawns and rounds, so they are game code (docs/design/map-rules.md).
-//
-//   GameWorld w;  w.load_map("ashford_keep", cfg);
-//   const MapRulesReport r = map_rules_check(w, map_rule_limits(MapRuleSet::Prealpha));
-//   map_rules_write(r, "ashford_keep", "prealpha", emit, user);   // one line per rule; r.failures == 0: pass
-//
-// Timings are path lengths on the navmesh at MapRuleLimits::run_speed from a
-// team's spawn centre to a site's centre, the fastest of the direct path and
-// the paths through each choke hint. The contested mid choke is the choke hint
-// nearest to the middle between the two spawns. A route that crosses a timed
-// portcullis waits at it until the gate has risen far enough for a standing
-// player (open_delay after the freeze time ends, then pass_height / speed).
-// The rush: with both teams running from the end of the freeze time, the first moment a player of
-// each can see the other, and the separate areas in which the rushes meet (map_rules_contact.cpp).
-// Sight is traced between standing eyes (eye_height above the navmesh);
-// MapSight says which brushes a player sees through (gratings, windows,
-// bars, doors that can open).
-// Runs once on a loaded map (tests, tools, the `map_rules` command): it
-// allocates a little (one byte per brush) and does many traces and path
-// queries, so it is not for the tick.
+// SPELLSTRIKE's map rules: the game's own checks of a compiled map, measured through the engine's loader and the map's
+// navmesh. grimc validate checks what any project's map needs (budgets, light floor, entities); these rules know sites,
+// spawns and rounds, so they are game code.
 #pragma once
 
 #include <string_view>
@@ -39,17 +18,15 @@ struct MapRuleBand {
     f32 hi = 0.0f;
 };
 
-// The named sets of limits. Prealpha: the five pre-alpha maps (PREALPHA_PLAN 4.2,
-// compact since 2026-12-23), the default.
-// Mvp: the MVP's numbers (PROJECT_PLAN 14.1) without the rules the pre-alpha added, for the MVP
-// layout that stays in the tree as a test map.
+// The named sets of limits. Prealpha: the five pre-alpha maps, the default. Mvp: the MVP's numbers without the rules
+// the pre-alpha added, for the MVP layout that stays in the tree as a test map.
 enum class MapRuleSet : u8 { Prealpha, Mvp };
 
 // What the rules measure and the bands they accept. The member defaults are the pre-alpha set;
 // map_rule_limits() derives the others from it, so every value is written once.
 struct MapRuleLimits {
     // How routes and sight are measured.
-    f32 run_speed = 240.0f;        // u/s: the plan's timings are at a rifle's run (PROJECT_PLAN 14.1)
+    f32 run_speed = 240.0f;        // u/s: the plan's timings are at a rifle's run
     f32 bhop_cap = 1.20f;          // sv_bhop_cap: both sides bunny-hop at run_speed x bhop_cap (288 u/s)
     f32 eye_height = 64.0f;        // above the navmesh
     f32 pass_height = 72.0f;       // a rising gate lets a standing player through
@@ -128,13 +105,7 @@ u32 map_rule_gates(const GameWorld& w, const MapRuleLimits& lim, MapGate* out, u
 // waiting at every gate it crosses until the gate lets it through.
 f32 map_route_seconds(const Vec3* corners, u32 count, const MapGate* gates, u32 gate_count, f32 run_speed);
 
-// Line of sight as a player has it at the start of a round. A brush is see-through when:
-//   * any of its faces is alpha-tested ('{' textures: gratings, fences, leaded windows), or
-//   * it belongs to a func_wall (windows, grates, walls toggled away), a func_portcullis (bars),
-//     a func_breakable of material Glass, or a func_door that a player can open (touch or +use:
-//     no targetname). A door with a targetname opens only when the map triggers it and counts
-//     as closed.
-// Everything else of the collision world (kMaskShot) blocks sight.
+// Line of sight as a player has it at the start of a round.
 class MapSight {
 public:
     explicit MapSight(const GameWorld& w);
@@ -151,19 +122,13 @@ private:
 // Every rule of the map (the world must be loaded, with a navmesh).
 MapRulesReport map_rules_check(const GameWorld& w, const MapRuleLimits& lim = MapRuleLimits{});
 
-// The report as lines (no trailing newline), the format docs/design/map-rules.md 3 documents:
-//   map_rules: map <map> limits <set>
-//   map_rules: <key> = <value> [<lo>..<hi>] PASS|FAIL
-//   map_rules: <key> detail: <text>
-//   map_rules: PASS | map_rules: FAIL (<n> rule(s))
+// The report as lines (no trailing newline), the format documents.
 using MapRulesLineFn = void (*)(const char* line, void* user);
 void map_rules_write(const MapRulesReport& r, std::string_view map, const char* set_name, MapRulesLineFn emit,
                      void* user);
 
-// The pace of two rushes, for a picture (tools/ci/map_report.py): when each team can stand at each
-// sampled place, and the engagement areas with the places from which the teams first see each other.
-//   map_pace: place <x> <y> <z> covenant <s> wardens <s>
-//   map_pace: area <x> <y> <z> contact <s> from <x> <y> <z> to <x> <y> <z>
+// The pace of two rushes, for a picture (tools/ci/map_report.py): when each team can stand at each sampled place, and
+// the engagement areas with the places from which the teams first see each other.
 void map_pace_write(const GameWorld& w, const MapRuleLimits& lim, MapRulesLineFn emit, void* user);
 
 }  // namespace game

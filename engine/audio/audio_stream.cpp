@@ -1,13 +1,6 @@
-// Music and ambience streams (main thread side).
-//
-// Each stream owns the compressed file (MemTag::AudioStream Blob) and a
-// miniaudio decoder reading it from memory. audio_update (and
-// audio_mix_offline between chunks) decodes stereo f32 at the device rate
-// into the stream's ring (kAudioStreamRingFrames frames); the mixer consumes
-// it. Looping seeks the decoder to frame 0 and keeps writing, so the seam is
-// continuous. The ring is never rewound while the mixer may read it:
-// starting a new track records the current write position and the mixer
-// jumps there after fading the old track out (Mixer::apply StreamStart).
+// Music and ambience streams (main thread side). Each stream owns the compressed file (MemTag::AudioStream Blob) and a
+// miniaudio decoder reading it from memory. audio_update (and audio_mix_offline between chunks) decodes stereo f32 at
+// the device rate into the stream's ring (kAudioStreamRingFrames frames); the mixer consumes it.
 #include "engine/audio/audio_internal.h"
 #include "engine/audio/audio_ma.h"
 #include "engine/core/log.h"
@@ -91,9 +84,8 @@ void refill(u32 index) {
     const u64 r = ring.read_pos.load(std::memory_order_acquire);
     const u64 used = w >= r ? w - r : kAudioStreamRingFrames;
     u64 space = used < kAudioStreamRingFrames ? kAudioStreamRingFrames - used : 0;
-    // Keep only kStreamFillFrames of THIS track buffered. While an old track
-    // is still being faded out of the ring (r < start_pos) the free half is
-    // where the new track goes, so the switch never starves the mixer.
+    // Keep only kStreamFillFrames of THIS track buffered. While an old track is still being faded out of the ring (r <
+    // start_pos) the free half is where the new track goes, so the switch never starves the mixer.
     const u64 current_begin = r > p.start_pos ? r : p.start_pos;
     const u64 buffered = w > current_begin ? w - current_begin : 0;
     const u64 wanted = buffered < kStreamFillFrames ? kStreamFillFrames - buffered : 0;
@@ -182,15 +174,6 @@ void stream_stop(u32 index, f32 fade_seconds) {
     post_stop(index);
 }
 
-void stream_set_volume(u32 index, f32 volume) {
-    AudioState& s = state();
-    if (!s.initialized || !s.producers[index]) return;
-    StreamProducer& p = *s.producers[index];
-    p.volume = volume == volume ? (volume < 0.0f ? 0.0f : (volume > 4.0f ? 4.0f : volume)) : 1.0f;
-    if (p.start_pending) return;  // the pending start carries the volume
-    post_volume(index);
-}
-
 bool stream_is_playing(u32 index) {
     AudioState& s = state();
     if (!s.initialized || !s.producers[index]) return false;
@@ -263,12 +246,6 @@ using namespace audio_detail;
 
 Status music_play(std::string_view path, bool loop) { return stream_play(kStreamMusic, path, loop); }
 void music_stop(f32 fade_seconds) { stream_stop(kStreamMusic, fade_seconds); }
-void music_set_volume(f32 volume) { stream_set_volume(kStreamMusic, volume); }
 bool music_is_playing() { return stream_is_playing(kStreamMusic); }
-
-Status ambience_play(std::string_view path, bool loop) { return stream_play(kStreamAmbience, path, loop); }
-void ambience_stop(f32 fade_seconds) { stream_stop(kStreamAmbience, fade_seconds); }
-void ambience_set_volume(f32 volume) { stream_set_volume(kStreamAmbience, volume); }
-bool ambience_is_playing() { return stream_is_playing(kStreamAmbience); }
 
 }  // namespace grim

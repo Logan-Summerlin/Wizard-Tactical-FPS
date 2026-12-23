@@ -1,25 +1,6 @@
-// Animation of a third-person character (PREALPHA_PLAN §5; docs/design/client.md 4.1): which
-// clips play on which layer, how far into them, and how strongly, from the replicated state and
-// the game events of one character. Pure logic like cl_viewmodel_anim.h: no model, no renderer;
+// Animation of a third-person character: which clips play on which layer, how far into them, and how strongly, from the
+// replicated state and the game events of one character. Pure logic like cl_viewmodel_anim.h: no model, no renderer;
 // character_pose (cl_character_pose.cpp) samples the clips into a pose.
-//
-// The clip names are a fixed contract of every character model (tools/content_gen/README.md,
-// the clips table). Two layers:
-//
-//   base   the whole body: locomotion from the movement (idle, walk, run, the backward and
-//          sideways clips, crouch, jump -> fall -> land) or a full-body override (plant, seal,
-//          a death, victory, defeat)
-//   upper  bones from `spine` up, blended over the base with a weight that fades in and out:
-//          the cast clip of the held focus, the looping channel pose, recharge, flinch
-//
-// Every change of clip on a layer cross-fades from the clip that was playing (kCharFadeSeconds;
-// a death snaps faster); the upper layer's weight ramps over kCharUpperFadeSeconds, so nothing
-// pops. The aim pitch (character_aim_bend) bends spine, chest and neck after the layers.
-//
-//   CharacterAnim anim;                                   // per character, zeroed on a new entity
-//   CharacterInput in;  in.dt = dt;  in.velocity = ...;   // from EntityState and the events
-//   character_anim_advance(anim, clips, in);
-//   character_pose(model, clips, anim, upper_mask, pose); // cl_character_pose.cpp
 #pragma once
 
 #include "engine/core/math.h"
@@ -128,10 +109,9 @@ enum class MoveDir : u8 { Forward = 0, Left, Back, Right };
 inline constexpr f32 kMoveDirHysteresis = 12.0f;
 MoveDir move_dir_quadrant(f32 angle_deg, MoveDir current);
 
-// The death clip for a killing hit travelling along `direction` (world, the damage's direction)
-// at a victim facing `yaw_deg`: pushed back (hit from the front) -> death (falls backward),
-// pushed forward -> death_front, pushed to her left / right -> death_left / death_right; no
-// direction -> death.
+// The death clip for a killing hit travelling along `direction` (world, the damage's direction) at a victim facing
+// `yaw_deg`: pushed back (hit from the front) -> death (falls backward), pushed forward -> death_front, pushed to her
+// left / right -> death_left / death_right; no direction -> death.
 CharClip character_death_clip(grim::Vec3 direction, f32 yaw_deg);
 
 // The round's end for a living character: Won -> victory, Lost -> defeat (held to the next round).

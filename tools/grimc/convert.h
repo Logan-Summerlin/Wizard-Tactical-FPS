@@ -1,22 +1,4 @@
 // BSP2 (+ BSPX RGBLIGHTING / .lit) + .map source -> .gbsp.
-//
-// See docs/design/grimc.md for the full description. In short:
-//   * faces: polygons from edges/surfedges (+ the model's origin offset for
-//     origin-brush entities), wound counter-clockwise seen from the front,
-//     fan-triangulated (a centroid fan when the polygon has collinear
-//     T-junction vertices, so no triangle is degenerate) into one vertex and
-//     index buffer; faces are 1:1 with the BSP faces, so model face ranges
-//     and leaf faces keep their indices. Faces with kMatNoDraw materials are
-//     kept (flagged kFaceNoDraw, plane/material/bounds valid) but get no
-//     vertices or indices.
-//   * lightmaps: per-face luxel blocks (Quake extents: 16 texels per luxel)
-//     packed with a 1-luxel border into 1024^2 pages; faces using only style
-//     0 on static pages, faces with any other style on kPageDynamic pages.
-//     All layers' RGB samples are stored per face at lm_offset.
-//   * nodes/leafs (world tree only), PVS (cluster = leaf - 1, rows
-//     recompressed), contents mapped to gbsp bits, models, collision brushes
-//     from the .map (paired with "*N" models and verified against the BSP
-//     entity lump), entity text from the SOURCE map, light grid.
 #pragma once
 
 #include <string>

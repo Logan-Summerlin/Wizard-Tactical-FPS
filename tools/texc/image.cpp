@@ -114,15 +114,12 @@ int mip_count_for(int w, int h) {
     return n;
 }
 
-// ---------------------------------------------------------------------------
-// Resampling
-// ---------------------------------------------------------------------------
+// ---- Resampling ----
 
 namespace {
 
-// One-dimensional area resample of `count` lines (stride between samples
-// `step`, between lines `line_step`) from n_in to n_out samples; RGBA float.
-// Colour is premultiplied by alpha when alpha_weighted.
+// One-dimensional area resample of `count` lines (stride between samples `step`, between lines `line_step`) from n_in
+// to n_out samples; RGBA float. Colour is premultiplied by alpha when alpha_weighted.
 void resample_axis(const ImageF& in, ImageF& out, bool horizontal, bool alpha_weighted) {
     const int n_in = horizontal ? in.width : in.height;
     const int n_out = horizontal ? out.width : out.height;

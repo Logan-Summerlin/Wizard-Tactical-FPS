@@ -49,10 +49,8 @@ void render_view_compute(RenderView* view, i32 drawable_width, i32 drawable_heig
 }
 
 Mat4 render_compress_depth(const Mat4& proj, f32 fraction, bool depth_zero_to_one) {
-    // z_ndc' = a * z_ndc + b, done in clip space as z' = a * z + b * w (row 2
-    // of the matrix becomes a * row2 + b * row3), so x, y and w are untouched.
-    // D3D11: [0,1] -> [0, f]:          a = f, b = 0
-    // GL:    [-1,1] -> [-1, -1 + 2f]:  a = f, b = f - 1
+    // z_ndc' = a * z_ndc + b, done in clip space as z' = a * z + b * w (row 2 of the matrix becomes a * row2 + b *
+    // row3), so x, y and w are untouched.
     const f32 a = fraction;
     const f32 b = depth_zero_to_one ? 0.0f : fraction - 1.0f;
     Mat4 r = proj;
@@ -71,19 +69,6 @@ Mat4 render_viewmodel_projection(const RenderView& view, f32 viewmodel_fov_x_deg
     const f32 zfar = 512.0f;
     const Mat4 proj = perspective_hfov(fov_x * kDegToRad, view.aspect, znear, zfar, view.depth_zero_to_one);
     return render_compress_depth(proj, kViewmodelDepthFraction, view.depth_zero_to_one);
-}
-
-bool render_project_point(const RenderView& view, Vec3 point, Vec2* out_pixels) {
-    const Vec4 clip = view.view_proj * Vec4(point, 1.0f);
-    if (clip.w <= 1e-6f) return false;
-    const f32 inv_w = 1.0f / clip.w;
-    const f32 nx = clip.x * inv_w;
-    const f32 ny = clip.y * inv_w;
-    if (out_pixels) {
-        out_pixels->x = static_cast<f32>(view.pixels.x) + (nx * 0.5f + 0.5f) * static_cast<f32>(view.pixels.width);
-        out_pixels->y = static_cast<f32>(view.pixels.y) + (0.5f - ny * 0.5f) * static_cast<f32>(view.pixels.height);
-    }
-    return true;
 }
 
 }  // namespace grim

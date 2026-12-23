@@ -1,4 +1,4 @@
-// GameSystem registry (docs/design/game.md 9).
+// GameSystem registry.
 #include "game/server/game_system.h"
 
 #include <cstring>

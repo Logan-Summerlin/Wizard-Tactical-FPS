@@ -10,7 +10,7 @@
 #include "engine/render/buffer.h"
 #include "engine/render/render.h"
 #include "engine/render/render_internal.h"
-#include "engine/render/shaders_gen/ui.glsl.h"
+#include "shaders/ui.glsl.h"
 
 namespace grim {
 namespace {
@@ -124,9 +124,8 @@ Draw2DVertex* alloc_quad(sg_view view, SamplerKind sampler, bool solid) {
     return static_cast<Draw2DVertex*>(a.ptr);
 }
 
-// Single-channel textures (R8, BC4) hold coverage/intensity in .r: draw them
-// as white * vertex colour with alpha = r, the same on the GPU-BC and
-// CPU-decoded paths.
+// Single-channel textures (R8, BC4) hold coverage/intensity in .r: draw them as white * vertex colour with alpha = r,
+// the same on the GPU-BC and CPU-decoded paths.
 u8 mode_for(const TextureInfo* info) {
     if (info && (info->format == SG_PIXELFORMAT_R8 || info->format == SG_PIXELFORMAT_BC4_R)) return kModeAlpha;
     return kModeRgba;
@@ -228,9 +227,7 @@ bool make_pipelines() {
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Lifetime
-// ---------------------------------------------------------------------------
+// ---- Lifetime ----
 
 namespace render_detail {
 
@@ -295,9 +292,7 @@ void draw2d_begin_frame(i32 width, i32 height) {
 
 }  // namespace render_detail
 
-// ---------------------------------------------------------------------------
-// State
-// ---------------------------------------------------------------------------
+// ---- State ----
 
 void draw2d_set_canvas_native() {
     Draw2DState& s = ds();
@@ -369,9 +364,7 @@ void draw2d_set_scissor(f32 x, f32 y, f32 w, f32 h) {
 
 void draw2d_clear_scissor() { ds().scissor = 0; }
 
-// ---------------------------------------------------------------------------
-// Primitives
-// ---------------------------------------------------------------------------
+// ---- Primitives ----
 
 void draw2d_rect(f32 x, f32 y, f32 w, f32 h, Rgba8 color) { solid_quad(x, y, w, h, color, color); }
 
@@ -420,20 +413,6 @@ void draw2d_image(TextureHandle texture, f32 x, f32 y, f32 w, f32 h, Rgba8 color
     set_vertex(v[1], x + w, y, u1, v0, color, mode);
     set_vertex(v[2], x + w, y + h, u1, v1, color, mode);
     set_vertex(v[3], x, y + h, u0, v1, color, mode);
-}
-
-void draw2d_quad(TextureHandle texture, const Vec2 positions[4], const Vec2 uvs[4], const Rgba8 colors[4],
-                 SamplerKind sampler) {
-    if (!positions || !uvs || !colors) return;
-    const TextureInfo* info = texture_info(texture);
-    if (info && info->face_count != 1) {
-        texture = texture_placeholder();
-        info = texture_info(texture);
-    }
-    const u8 mode = mode_for(info);
-    Draw2DVertex* v = alloc_quad(texture_view(texture), sampler, false);
-    if (!v) return;
-    for (int i = 0; i < 4; ++i) set_vertex(v[i], positions[i].x, positions[i].y, uvs[i].x, uvs[i].y, colors[i], mode);
 }
 
 namespace {
@@ -502,9 +481,7 @@ f32 draw2d_text(FontHandle font, f32 x, f32 y, std::string_view text, Rgba8 colo
     return draw_text_pass(font, x, y, text, color, scale, flags, false);
 }
 
-// ---------------------------------------------------------------------------
-// Flush
-// ---------------------------------------------------------------------------
+// ---- Flush ----
 
 void draw2d_flush() {
     Draw2DState& s = ds();

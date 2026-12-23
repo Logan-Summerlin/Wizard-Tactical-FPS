@@ -1,8 +1,7 @@
-// Third-person characters of the game client (docs/design/client.md 4.1, 4.3): the per-entity
-// animation state (cl_character_anim.h) fed from the replicated state and the game events, the
-// layered pose with the aim pitch, and the held focus drawn at the `focus` attachment.
-// cl_view.cpp chooses the model and the colours and calls these; nothing here allocates per
-// frame (fixed tables by entity number, static scratch poses).
+// Third-person characters of the game client: the per-entity animation state (cl_character_anim.h) fed from the
+// replicated state and the game events, the layered pose with the aim pitch, and the held focus drawn at the `focus`
+// attachment. cl_view.cpp chooses the model and the colours and calls these; nothing here allocates per frame (fixed
+// tables by entity number, static scratch poses).
 #pragma once
 
 #include "engine/anim/anim.h"
@@ -20,9 +19,8 @@ struct CharacterLook {
     u32 flags = 0;  // extra model flags (a Marked enemy: depth hack, fullbright)
 };
 
-// The game events a character shows: casts and melee swings (upper-body clips), a recharge's
-// length, damage taken (flinch), the killing hit's direction (which death), a jump, and the
-// sound of drawing another item. Call for every event of the frame, before character_draw.
+// The game events a character shows: casts and melee swings (upper-body clips), a recharge's length, damage taken
+// (flinch), the killing hit's direction (which death), a jump, and the sound of drawing another item.
 void character_event(const ClientFrame& frame, const GameEvent& e);
 // Advances the character's animation and draws it with its held focus.
 void character_draw(const ClientFrame& frame, const EntityState& es, f32 dt, const CharacterLook& look);

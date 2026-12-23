@@ -1,31 +1,15 @@
-"""Warden Wand viewmodel: the Lantern Wardens' free sidearm (Arcane, violet hitscan bolt).
-
-The object: a straight, slender wand of pale ash with a silver ring pommel, a dark leather
-grip, fine silver bands and a silver fork at the tip. The fork holds a gimbal ring on a pin
-(`gimbal`, it swivels about the pin), and inside the ring a tiny lantern cage spins on the
-wand's axis (`cage`) around a violet crystal.
-
-How it moves: like a duellist's foil. Idle is upright and nearly still, the lantern swaying
-on its pin. Draw is a salute (the wand vertical before the face) dropped crisply to guard.
-Cast is a fencer's point: a tiny cock back, a clean extension, a small kick of the tip and a
-settle; the lantern lags on its pin. Recharge raises the wand, the left hand cups the
-lantern and the cage spins up to re-light. Inspect balances the wand across the view and
-turns the lantern toward the eye.
-"""
-
-from __future__ import annotations
+"""Warden Wand, the Lantern Wardens' sidearm: a straight wand of pale ash with a silver ring pommel, fine bands and a
+silver fork at the tip."""
 
 import math
 
 import numpy as np
 
-from .. import models as M
-from .. import quat as Q
+from .. import models as M, quat as Q
 from ..mesh import Ring
 from . import kit as K
 
 NAME = "v_warden_wand"
-SHOWS = "the Warden Wand: a pale ash wand with a silver ring pommel and a violet crystal lantern"
 CAST_INTERVAL = 0.43        # seconds between casts (content/defs/items.gdf)
 RECHARGE_SECONDS = 2.2      # length the recharge clip is authored at
 LEFT_HAND = True            # the left hand cups the lantern while it re-lights
@@ -57,46 +41,38 @@ JOINTS = [
 ]
 
 
-# ===========================================================================
-# Object
-# ===========================================================================
-
 def _hoop(mb, centre, a, b, radius, thick, joint, segments=12):
     """A thin round hoop in the plane of the unit vectors a and b (pommel ring, gimbal ring)."""
-    pts = [centre + (a * math.cos(t) + b * math.sin(t)) * radius
-           for t in np.linspace(0.0, 2.0 * math.pi, segments + 1)]
+    pts = [centre + (a * math.cos(t) + b * math.sin(t)) * radius for t in np.linspace(0.0, 2.0 * math.pi, segments + 1)]
     M._through(mb, pts, thick, np.cross(a, b), "metal", joint, sides=4, caps=False)
 
 
 def _band(mb, G, d, up, at, radius, joint, width=0.12):
-    """A fine silver band around the shaft."""
-    M._along(mb, G, d, up, [(at - width, radius, radius), (at - width * 0.5, radius + 0.06, radius + 0.06),
-                            (at + width * 0.5, radius + 0.06, radius + 0.06), (at + width, radius, radius)],
-             8, "metal", joint, smooth_angle=50)
+    M._along(mb, G, d, up,
+             [(at - width, radius), (at - width * 0.5, radius + 0.06), (at + width * 0.5, radius + 0.06),
+              (at + width, radius)], 8, "metal", joint, smooth_angle=50)
 
 
 def _handle(mb, rig, joint):
     """Ring pommel, leather grip under the hand, pale shaft with bands, silver collar."""
     G, d, up, side = rig.G, rig.d, rig.up, rig.side
     _hoop(mb, G + d * -4.55, d, side, 0.5, 0.11, joint, segments=8)
-    M._along(mb, G, d, up, [(-4.1, 0.14, 0.14), (-3.9, 0.3, 0.3), (-3.65, 0.5, 0.5), (-3.35, 0.56, 0.56)],
-             10, "metal", joint, smooth_angle=50)
-    M._along(mb, G, d, up, [(-3.4, 0.6, 0.6), (-3.2, 0.64, 0.64), (2.2, 0.64, 0.64), (2.4, 0.56, 0.56)],
-             12, "wrap", joint)
-    M._along(mb, G, d, up, [(2.3, 0.6, 0.6), (2.5, 0.62, 0.62), (2.9, 0.5, 0.5)], 12, "metal", joint)
-    M._along(mb, G, d, up, [(2.8, 0.47, 0.47), (6.0, 0.38, 0.38), (9.6, 0.27, 0.27)], 12, "wood", joint)
+    M._along(mb, G, d, up, [(-4.1, 0.14), (-3.9, 0.3), (-3.65, 0.5), (-3.35, 0.56)], 10, "metal", joint,
+             smooth_angle=50)
+    M._along(mb, G, d, up, [(-3.4, 0.6), (-3.2, 0.64), (2.2, 0.64), (2.4, 0.56)], 12, "wrap", joint)
+    M._along(mb, G, d, up, [(2.3, 0.6), (2.5, 0.62), (2.9, 0.5)], 12, "metal", joint)
+    M._along(mb, G, d, up, [(2.8, 0.47), (6.0, 0.38), (9.6, 0.27)], 12, "wood", joint)
     for at, radius in ((3.6, 0.45), (5.9, 0.38), (8.2, 0.31)):
         _band(mb, G, d, up, at, radius, joint)
-    M._along(mb, G, d, up, [(9.4, 0.28, 0.28), (9.6, 0.36, 0.36), (9.9, 0.34, 0.34), (10.0, 0.22, 0.22)],
-             10, "metal", joint, cap_end="cap_metal", smooth_angle=50)
+    M._along(mb, G, d, up, [(9.4, 0.28), (9.6, 0.36), (9.9, 0.34), (10.0, 0.22)], 10, "metal", joint,
+             cap_end="cap_metal", smooth_angle=50)
 
 
 def _fork(mb, rig, joint):
     """Two prongs from the collar to the gimbal pin on either side."""
     G, d, side = rig.G, rig.d, rig.side
     for s in (-1.0, 1.0):
-        pts = [G + d * 9.8 + side * s * 0.22, G + d * 10.3 + side * s * FORK_R,
-               G + d * LANTERN_AT + side * s * FORK_R]
+        pts = [G + d * 9.8 + side * s * 0.22, G + d * 10.3 + side * s * FORK_R, G + d * LANTERN_AT + side * s * FORK_R]
         M._through(mb, pts, 0.075, rig.up, "metal", joint, sides=4)
 
 
@@ -112,16 +88,14 @@ def _gimbal(mb, rig, joint):
 def _cage(mb, rig, joint):
     """Lantern cage: a base cup, four bowed bars, a domed cap with a finial, the crystal inside."""
     P, d, up, side = np.asarray(_PIN), rig.d, rig.up, rig.side
-    M._along(mb, P, d, up, [(-1.0, 0.12, 0.12), (-0.86, 0.42, 0.42), (-0.66, 0.6, 0.6), (-0.5, 0.53, 0.53)],
-             8, "metal", joint, cap_start="cap_metal", cap_end="cap_metal", phase=math.pi / 8, smooth_angle=50)
-    M._along(mb, P, d, up, [(0.5, 0.53, 0.53), (0.66, 0.6, 0.6), (0.86, 0.38, 0.38), (1.05, 0.14, 0.14),
-                            (1.4, 0.02, 0.02)], 8, "metal", joint, cap_start="cap_metal", phase=math.pi / 8,
-             smooth_angle=50)
+    M._along(mb, P, d, up, [(-1.0, 0.12), (-0.86, 0.42), (-0.66, 0.6), (-0.5, 0.53)], 8, "metal", joint,
+             cap_start="cap_metal", cap_end="cap_metal", phase=math.pi / 8, smooth_angle=50)
+    M._along(mb, P, d, up, [(0.5, 0.53), (0.66, 0.6), (0.86, 0.38), (1.05, 0.14), (1.4, 0.02)], 8, "metal", joint,
+             cap_start="cap_metal", phase=math.pi / 8, smooth_angle=50)
     for k in range(4):
         ang = math.pi / 4 + k * math.pi / 2
         radial = up * math.cos(ang) + side * math.sin(ang)
-        pts = [P + d * a + radial * r for a, r in ((-0.58, CAGE_R - 0.04), (0.0, CAGE_R + 0.05),
-                                                   (0.58, CAGE_R - 0.04))]
+        pts = [P + d * a + radial * r for a, r in ((-0.58, CAGE_R - 0.04), (0.0, CAGE_R + 0.05), (0.58, CAGE_R - 0.04))]
         M._through(mb, pts, 0.055, d, "metal", joint, sides=4, caps=False)
     prof = ((-0.5, 0.02), (-0.28, 0.27), (0.05, 0.33), (0.3, 0.25), (0.54, 0.02))
     rings = [Ring(tuple(P + d * a), r, r, i / (len(prof) - 1), joint) for i, (a, r) in enumerate(prof)]
@@ -138,12 +112,7 @@ def build(mb, rig):
     return rig.d * LANTERN_AT
 
 
-# ===========================================================================
-# The lantern: a self-levelling gimbal that lags behind the wand
-# ===========================================================================
-# Every clip is an arm pose (root, arms, hand, staff) plus the lantern. The gimbal keeps the cage
-# upright (its axis toward view-space up) and swings on its pin like a damped pendulum when the
-# wand moves: a one-shot clip integrates that swing once and caches it.
+# Every clip is an arm pose (root, arms, hand, staff) plus the lantern.
 
 SWING_HZ = 2.6              # the lantern's own swing frequency
 SWING_DAMPING = 0.24        # damping ratio of the swing
@@ -154,12 +123,9 @@ _swings: dict = {}
 
 
 def _world(rig, arm):
-    """World rotation of the staff and position of the pin for an arm pose."""
-    rot, move = arm
-    trans = {name: rig.sk.local[rig.j(name)] + np.asarray(off, np.float64) for name, off in move.items()}
-    wr, wp = rig.sk.fk(rot, trans)
-    staff = rig.j("staff")
-    return wr[staff], wp[staff] + Q.rotate(wr[staff], np.asarray(_PIN) - rig.G)
+    """Rotation of the staff and position of the pin for an arm pose."""
+    r, p = rig.frame(arm)
+    return r, p + Q.rotate(r, np.asarray(_PIN) - rig.G)
 
 
 def _level(rig, staff_rot):
@@ -182,7 +148,7 @@ def _swing_track(rig, arm_fn, dur):
         accel = (pins[i + 1] - 2.0 * pins[i] + pins[i - 1]) / SIM_STEP ** 2
         tilt = Q.rotate(frames[i][0], np.cross(rig.side, rig.d))
         turn = (level[i + 1] - level[i - 1]) / (2.0 * SIM_STEP)
-        drag = 2.0 * SWING_DAMPING * omega * (speed + turn)       # the pin's friction against the fork
+        drag = 2.0 * SWING_DAMPING * omega * (speed + turn)  # the pin's friction against the fork
         speed += (SWING_PUSH * float(accel @ tilt) - omega * omega * swing - drag) * SIM_STEP
         swing += speed * SIM_STEP
         out.append(swing)
@@ -221,10 +187,6 @@ def one_shot(name, arm_fn, spin_fn=None):
     return clip
 
 
-# ===========================================================================
-# Arm poses
-# ===========================================================================
-
 def _idle_spin(t):
     return 5.0 * K.wave(t, IDLE_SECONDS, 0.3)
 
@@ -262,8 +224,7 @@ def _draw_arm(rig, t, dur):
 
 
 def _cast_arm(rig, t, dur):
-    """The point: the wrist cocks (1 frame), the arm extends and levels the tip at the crosshair
-    (the release frame), the tip kicks up, then settles back to guard."""
+    """The point: the wrist cocks (1 frame), the arm extends and levels the tip at the crosshair."""
     home = _home(rig)
     cock = K.add(home, K.pose({"arm_r": Q.rx(1.0), "hand_r": Q.chain(Q.ry(-2.0), Q.rx(-4.0))},
                               {"root": (-0.1, 0.1, -0.5)}))
@@ -282,36 +243,18 @@ def _raised():
                   {"root": (0.6, -3.2, 3.6)})
 
 
-def _unit(v):
-    v = np.asarray(v, np.float64)
-    return v / np.linalg.norm(v)
-
-
 def _left_palm(rig, arm, palm_at, fingers, faces):
-    """arm_l pose that puts the left palm at `palm_at` with the fingers along `fingers` and the palm
-    facing `faces` (all view space), under the root of `arm`."""
-    root_rot = arm[0].get("root", Q.IDENTITY)
-    inv = Q.conj(root_rot)
-    f = _unit(Q.rotate(inv, fingers))
-    n = Q.rotate(inv, faces)
-    n = _unit(n - f * float(n @ f))
-    elbow0, wrist0 = rig.pos("arm_l"), rig.pos("hand_l")
-    f0 = _unit(wrist0 - elbow0)
-    n0 = M._perp_basis(f0, np.array([-1.0, -0.2, 0.0]))[0]       # the palm's normal (glove.open_frame)
-    turn = Q.between(f0, f)
-    n1 = Q.rotate(turn, n0)
-    roll = math.degrees(math.atan2(float(f @ np.cross(n1, n)), float(n1 @ n)))
-    q = Q.chain(Q.axis_angle(f, roll), turn)
-    palm0 = wrist0 + f0 * 2.4 + n0 * 0.7
-    root_at = np.asarray(arm[1].get("root", (0.0, 0.0, 0.0)), np.float64)
-    local = Q.rotate(inv, np.asarray(palm_at, np.float64) - root_at)
-    elbow = local - Q.rotate(q, palm0 - elbow0)
-    return K.pose({"arm_l": q}, {"arm_l": elbow - elbow0})
+    """arm_l pose that puts the left palm at `palm_at` with the fingers along `fingers` and the palm facing `faces`."""
+    inv = Q.conj(arm[0].get("root", Q.IDENTITY))
+    elbow, wrist, af, palm, _ = K.LEFT_HAND_FRAME
+    q = Q.turn(af, palm, Q.rotate(inv, fingers), Q.rotate(inv, faces))
+    local = Q.rotate(inv, np.asarray(palm_at, np.float64) - np.asarray(arm[1].get("root", (0.0, 0.0, 0.0)), np.float64))
+    return K.pose({"arm_l": q}, {"arm_l": local - Q.rotate(q, wrist + af * 2.4 + palm * 0.7 - elbow) - elbow})
 
 
 def _cupping(rig, arm, close):
-    """The left hand hoods the lantern from behind, its fingers curled over the top, as `close` goes
-    0 .. 1: it rises behind the lantern first, then comes forward over it (and leaves the same way)."""
+    """The left hand hoods the lantern from behind, its fingers curled over the top, as `close` goes 0 .. 1: it
+    rises behind the lantern first, then comes forward over it (and leaves the same way)."""
     pin = _world(rig, arm)[1]
     rise, forward = K.ease_out(close * 1.6), K.smooth(close)
     below = np.array([1.5 * (1.0 - rise), -16.0 * (1.0 - rise), 3.0 * (1.0 - forward)])
@@ -320,8 +263,7 @@ def _cupping(rig, arm, close):
 
 
 def _recharge_arm(rig, t, dur):
-    """Raise the wand; the left hand hoods the lantern while the wand traces a small circle (the
-    cage spinning up), a lift as it re-lights, the hand leaves and the wand drops back to guard."""
+    """Raise the wand; the left hand hoods the lantern while the wand traces a small circle."""
     s = t / dur
     arm = K.keyframed([(0.0, _home(rig)), (0.18, _raised()), (0.8, _raised()), (1.0, _home(rig), K.back_out)], s)
     radius = 2.5 * math.sin(math.pi * K.linear((s - 0.2) / 0.55))
@@ -344,20 +286,18 @@ def _recharge_spin(t, dur):
 def _balanced(rock):
     """The wand level across the view, rocking about the hand like a balance beam."""
     return K.pose({"root": Q.rz(-3.0), "arm_r": Q.chain(Q.ry(6.0), Q.rx(-4.0)),
-                   "hand_r": Q.chain(Q.rz(rock), Q.ry(30.0), Q.rx(16.0))},
-                  {"root": (-1.0, 0.0, 4.0)})
+                   "hand_r": Q.chain(Q.rz(rock), Q.ry(30.0), Q.rx(16.0))}, {"root": (-1.0, 0.0, 4.0)})
 
 
 def _looking(rig, turn):
     """The wand upright before the eye, turned `turn` degrees about its axis to show the lantern."""
     return K.pose({"root": Q.rz(-3.0), "arm_r": Q.rx(-6.0), "hand_r": Q.chain(Q.ry(4.0), Q.rx(-20.0)),
-                   "staff": K.spin(rig, turn)},
-                  {"root": (2.6, -2.0, -3.0)})
+                   "staff": K.spin(rig, turn)}, {"root": (2.6, -2.0, -3.0)})
 
 
 def _inspect_arm(rig, t, dur):
-    """Balance it level (a wobble that dies away), raise it before the eye and turn it to look
-    into the lantern, back to guard."""
+    """Balance it level (a wobble that dies away), raise it before the eye and turn it to look into the lantern,
+    back to guard."""
     wobble = K.linear((t - 0.5) / 1.3)
     rock = 10.0 * math.sin(2.0 * math.pi * 2.5 * wobble) * (1.0 - wobble)
     return K.keyframed([(0.0, _home(rig)), (0.5, _balanced(rock), K.back_out), (1.8, _balanced(rock)),
@@ -374,12 +314,6 @@ cast = one_shot("cast", _cast_arm)
 recharge = one_shot("recharge", _recharge_arm, _recharge_spin)
 inspect = one_shot("inspect", _inspect_arm, _inspect_spin)
 
-ANIMS = [
-    # name, seconds, loops, clip
-    ("idle", IDLE_SECONDS, True, idle),
-    ("draw", K.DEPLOY_SECONDS, False, draw),
-    ("cast", 0.4, False, cast),
-    ("recharge", RECHARGE_SECONDS, False, recharge),
-    ("inspect", 4.0, False, inspect),
-]
+ANIMS = K.clips(idle=(IDLE_SECONDS, idle), draw=draw, cast=(0.4, cast), recharge=(RECHARGE_SECONDS, recharge),
+                inspect=(4.0, inspect))
 EVENTS = [("cast", 2, "cast_release")]

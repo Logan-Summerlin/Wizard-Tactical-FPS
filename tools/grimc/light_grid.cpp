@@ -174,9 +174,8 @@ void collect_grid_lights(const MapFile& source, LightGridParams* params, int* sk
 
 namespace {
 
-// Grows the cell size from params.cell_size until a grid over a world of `size` units has at
-// most params.max_cells cells. Returns false if no grid fits; otherwise *cell_out is the cell
-// size and dims[] the number of cells along each axis.
+// Grows the cell size from params.cell_size until a grid over a world of `size` units has at most params.max_cells
+// cells.
 bool fit_grid(const LightGridParams& params, DVec3 size, DVec3* cell_out, u32* dims) {
     DVec3 cell = params.cell_size;
     // Counted in double, with enough steps for float-range bounds (~700): a cell

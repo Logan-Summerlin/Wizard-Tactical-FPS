@@ -1,31 +1,5 @@
-// GpkWriter: builds .gpk packs (engine/formats/gpk.h). Used by the pakc tool
-// and by tests; runtime code may use it too (it follows the runtime rules:
-// no exceptions, engine containers, tracked memory with MemTag::Tools by
-// default).
-//
-//   grim::GpkWriter w;
-//   w.set_level(9);
-//   GRIM_TRY(w.add_file("textures/gb_floor.gtex", bytes, size));        // LZ4-HC if smaller
-//   GRIM_TRY(w.add_file("sounds/x.ogg", ogg, ogg_size, false));         // stored
-//   GRIM_TRY(w.write("build/base/pak0.gpk"));                           // atomic
-//
-// Output layout (deterministic: the same set of files always produces the
-// same bytes, whatever order they were added in):
-//   Header (48 bytes)
-//   TocEntry[file_count] at offset 48, sorted by path_hash ascending
-//   names block: NUL-terminated normalised paths in TOC order
-//   data: each file 16-byte aligned, in path (strcmp) order so directories
-//         are contiguous for sequential loading; zero padding between files
-// manifest_checksum = xxh64 (seed 0) of the TOC bytes.
-//
-// Compression: each file is one LZ4 block compressed with LZ4-HC at the
-// chosen level (default 9 = LZ4HC_CLEVEL_DEFAULT; 2..12 accepted, clamped).
-// The compressed form is kept only when it is strictly smaller than the
-// original; empty files and files above LZ4_MAX_INPUT_SIZE are stored.
-//
-// add_file refuses invalid paths (normalize_path), duplicate paths and xxh64
-// path-hash collisions between different paths, and files larger than
-// 4 GiB - 1. Compression happens in add_file; only the stored bytes are kept.
+// GpkWriter: builds .gpk packs (engine/formats/gpk.h). Used by the pakc tool and by tests; runtime code may use it too
+// (it follows the runtime rules: no exceptions, engine containers, tracked memory with MemTag::Tools by default).
 #pragma once
 
 #include <span>

@@ -1,19 +1,4 @@
 // EntityList: parsed Quake-style entity text (the .gbsp Entities lump).
-//
-//   {
-//   "classname" "info_player_warden"
-//   "origin" "128 -64 40"
-//   "angle" "90"
-//   }
-//
-// parse() copies the text into one arena block (tagged, default MemTag::Map)
-// and keeps string views into it, so lookups never allocate. Keys are matched
-// case-sensitively (Quake convention). When a key repeats inside an entity
-// the LAST value wins.
-//
-//   grim::EntityList ents;
-//   GRIM_TRY(ents.parse(map.entities_text()));
-//   ents.for_each_class("info_player_warden", [&](u32 i) { spawn(ents.value_vec3(i, "origin")); });
 #pragma once
 
 #include <string_view>
@@ -64,9 +49,8 @@ public:
     // Three whitespace-separated numbers ("origin", "_color", "mangle").
     Vec3 value_vec3(u32 entity, std::string_view key, Vec3 fallback = Vec3()) const;
     bool try_value_vec3(u32 entity, std::string_view key, Vec3* out) const;
-    // "angles" "pitch yaw roll" if present, else "angle" "yaw" as {0, yaw, 0}.
-    // The Quake "angle" specials (-1 = up, -2 = down) are returned unchanged
-    // as the yaw; callers that need them (movers) interpret them.
+    // "angles" "pitch yaw roll" if present, else "angle" "yaw" as {0, yaw, 0}. The Quake "angle" specials (-1 = up, -2
+    // = down) are returned unchanged as the yaw; callers that need them (movers) interpret them.
     Angles value_angles(u32 entity, Angles fallback = Angles()) const;
     Vec3 origin(u32 entity) const { return value_vec3(entity, "origin"); }
 

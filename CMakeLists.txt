@@ -1,13 +1,11 @@
 cmake_minimum_required(VERSION 3.24)
 
-# ---------------------------------------------------------------------------
 # Options (before project(): cmake/GrimVcpkg.cmake picks the vcpkg triplet and
 # manifest features from them)
-# ---------------------------------------------------------------------------
 option(GRIM_BUILD_CLIENT      "Build the client executable and graphics/audio modules (needs SDL3)" ON)
 option(GRIM_BUILD_TOOLS       "Build content tools (grimc, texc, modelc, pakc)" ON)
 option(GRIM_BUILD_TESTS       "Build unit, golden and simulation tests" ON)
-option(GRIM_BUILD_EXAMPLES    "Build the example projects (examples/: engine-only games, ADR-0016)" ON)
+option(GRIM_BUILD_EXAMPLES    "Build the example projects (examples/: engine-only games)" ON)
 option(GRIM_TRACY             "Enable the Tracy profiler client" OFF)
 option(GRIM_WERROR            "Treat warnings as errors" ON)
 set(GRIM_SANITIZE "" CACHE STRING "Sanitizers for GCC/Clang builds, e.g. 'address,undefined' or 'thread'")
@@ -17,12 +15,12 @@ set(GRIM_GFX_BACKEND "" CACHE STRING "Graphics backend: D3D11 or GL (default: D3
 option(GRIM_COVERAGE          "Clang source-based coverage (-fprofile-instr-generate -fcoverage-mapping) of first-party code" OFF)
 option(GRIM_FUZZ              "libFuzzer build: all code with -fsanitize=fuzzer-no-link,address,undefined; grim_fuzz_link() for fuzz targets" OFF)
 option(GRIM_FRAME_POINTERS    "Keep frame pointers (-fno-omit-frame-pointer) for Tracy call stacks and perf sampling" OFF)
-# Release packages (docs/design/packaging.md, ADR-0020): the C and C++ runtimes are linked into the
-# executables, so a clean machine needs no redistributable. MSVC: /MT and the x64-windows-static
-# triplet; GCC / Clang: -static-libstdc++ -static-libgcc (glibc stays shared).
+# Release packages: the C and C++ runtimes are linked into the executables, so a clean machine needs no
+# redistributable. MSVC: /MT and the x64-windows-static triplet; GCC / Clang: -static-libstdc++ -static-libgcc (glibc
+# stays shared).
 option(GRIM_STATIC_RUNTIME    "Link the C/C++ runtime statically into the executables (release packages)" OFF)
 
-# Third-party dependencies: vcpkg toolchain, triplet and manifest features (ADR-0015).
+# Third-party dependencies: vcpkg toolchain, triplet and manifest features.
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/GrimVcpkg.cmake")
 
 project(Spellstrike
@@ -30,10 +28,9 @@ project(Spellstrike
     DESCRIPTION "SPELLSTRIKE: a magic-first tactical FPS on the Grimoire engine"
     LANGUAGES C CXX)
 
-# Graphics API validation (sokol validation layer, GL debug context with a
-# KHR_debug callback, D3D11 debug layer). Sets the default of the -gfxdebug /
-# -nogfxdebug command-line switch. Default: ON for Debug builds. With
-# multi-config generators (Visual Studio) the Debug configuration always has it.
+# Graphics API validation (sokol validation layer, GL debug context with a KHR_debug callback, D3D11 debug layer). Sets
+# the default of the -gfxdebug / -nogfxdebug command-line switch. Default: ON for Debug builds. With multi-config
+# generators (Visual Studio) the Debug configuration always has it.
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     set(_grim_gfx_validation_default ON)
 else()
@@ -79,17 +76,13 @@ include(GrimModule)
 
 set(GRIM_ROOT_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 
-# ---------------------------------------------------------------------------
-# Subprojects
-# ---------------------------------------------------------------------------
+# ---- Subprojects ----
 add_subdirectory(third_party)
 add_subdirectory(engine)
-# Build id of a playtest package (docs/design/packaging.md, MVP_PLAN §7.1):
-# <milestone>-<date>-<short commit>, e.g. m1-20261215-ab12cd3, or "dev". The
-# release workflow passes it (python3 tools/package.py --print-version); the
-# client shows it in the log, the `version` command and the window title, the
-# dedicated server in its log.
-set(SPELLSTRIKE_BUILD_ID "dev" CACHE STRING "Build id shown by the game (MVP_PLAN 7.1): <milestone>-<date>-<short commit> or dev")
+# Build id of a playtest package: <milestone>-<date>-<short commit>, e.g. m1-20261215-ab12cd3, or "dev". The release
+# workflow passes it (python3 tools/package.py --print-version); the client shows it in the log, the `version` command
+# and the window title, the dedicated server in its log.
+set(SPELLSTRIKE_BUILD_ID "dev" CACHE STRING "Build id shown by the game: <milestone>-<date>-<short commit> or dev")
 if(NOT SPELLSTRIKE_BUILD_ID MATCHES "^[0-9A-Za-z][0-9A-Za-z.+-]*$")
     message(FATAL_ERROR "SPELLSTRIKE_BUILD_ID='${SPELLSTRIKE_BUILD_ID}': use letters, digits, '.', '+' and '-' only "
                         "(e.g. m1-20261215-ab12cd3)")
@@ -107,9 +100,8 @@ endif()
 if(GRIM_BUILD_TOOLS)
     add_subdirectory(tools)
 
-    # Runtime content: content/ -> <build>/base (textures, sprites, models,
-    # maps via the ericw-tools bridge, data files). Incremental; see
-    # tools/build_content.py. 'cmake --build <dir> --target content'.
+    # Runtime content: content/ -> <build>/base (textures, sprites, models, maps via the ericw-tools bridge, data
+    # files). Incremental; see tools/build_content.py. 'cmake --build <dir> --target content'.
     find_package(Python3 COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)
         set(GRIM_CONTENT_ARGS "" CACHE STRING "Extra arguments for tools/build_content.py (e.g. --fast)")

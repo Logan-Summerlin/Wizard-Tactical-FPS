@@ -1,24 +1,5 @@
-// Per-connection network statistics (PROJECT_PLAN 8.11, net_graph).
-//
-// NetStats is the read-only snapshot a connection exposes; NetStatsTracker
-// is the bookkeeping behind it, fed by NetConnection:
-//
-//   * RTT: smoothed with the RFC 6298 estimator (srtt += (r - srtt) / 8,
-//     rttvar += (|r - srtt| - rttvar) / 4); `jitter_ms` is that mean deviation.
-//     Samples come from acknowledged unreliable packets, corrected by the
-//     peer's reported ack delay.
-//   * Outgoing loss: of our last kLossHistory unreliable packets whose fate is
-//     known (acknowledged, or fell out of the 33-packet ack window), the share
-//     never acknowledged.
-//   * Incoming loss: gaps in the peer's sequence numbers over the last second.
-//   * Rates: bytes and packets per second in each direction over the last
-//     complete second (10 buckets of 100 ms), counting connection-layer
-//     payload bytes (headers included, transport/UDP overhead excluded).
-//   * Choke: placeholder for the snapshot rate limiter (Phase 2): the share of
-//     send opportunities the sender reported as skipped (note_choked) over the
-//     last second.
-//
-// All time values come from the caller (seconds), so tests are deterministic.
+// Per-connection network statistics (net_graph). Outgoing loss: of our last kLossHistory unreliable packets whose fate
+// is known (acknowledged, or fell out of the 33-packet ack window), the share never acknowledged.
 #pragma once
 
 #include "engine/core/types.h"

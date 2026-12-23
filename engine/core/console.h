@@ -1,20 +1,6 @@
-// Console model (no rendering): scrollback buffer and the editable input line.
-//
-// ConsoleBuffer keeps the most recent lines (default 1024 x 255 chars) with
-// their log level. Attach it to the log with attach_to_log(); lines arriving
-// from the log are split at embedded newlines and hard-wrapped at 255 chars.
-// Renderers read lines with line(i): index 0 is the OLDEST retained line,
-// line_count() - 1 the newest. total_lines() increases monotonically and lets
-// a renderer keep its scroll position stable as lines arrive. Writers may be
-// any thread (the log calls sinks from workers); readers on another thread
-// should hold the buffer's lock (lock()/unlock(), BasicLockable) while they
-// iterate.
-//
-// ConsoleInput is the line editor: cursor movement, word jumps, history
-// (up = older) and tab completion over commands, cvars and aliases:
-//   one match       -> completed, followed by a space
-//   several matches -> printed to the log, input extended to their common
-//                      prefix
+// Console model (no rendering): scrollback buffer and the editable input line. ConsoleBuffer keeps the most recent
+// lines (default 1024 x 255 chars) with their log level. Writers may be any thread (the log calls sinks from workers);
+// readers on another thread should hold the buffer's lock (lock()/unlock(), BasicLockable) while they iterate.
 #pragma once
 
 #include <mutex>
@@ -108,9 +94,8 @@ public:
     usize history_count() const { return history_count_; }
     const char* history_entry(usize i) const;  // 0 = newest
 
-    // Returns the current line and resets the input. Non-empty lines that
-    // differ from the newest history entry are pushed to the history. The
-    // returned pointer stays valid until the next submit().
+    // Returns the current line and resets the input. Non-empty lines that differ from the newest history entry are
+    // pushed to the history. The returned pointer stays valid until the next submit().
     const char* submit();
 
     // Completes the command name under the cursor (the first word after the

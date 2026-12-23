@@ -1,19 +1,6 @@
-// Drop-down console overlay (PROJECT_PLAN 5.9): draws core's ConsoleBuffer
-// (scrollback) and ConsoleInput (edit line) with draw2d. It owns only
-// presentation state (open/closed slide, scroll position); keyboard handling
-// lives in ConsoleHost (see console_host.h), which calls set_open(),
-// scroll*() and edits the ConsoleInput directly.
-//
-//   ConsoleOverlay console;
-//   console.init(&buffer, &input, font_load("fonts/ShareTechMono-Regular.ttf", 16));
-//   console.set_version("Spellstrike 0.1.0 | GL ...");
-//   // per frame (in a Main stage at kRenderStageConsole):
-//   console.update(frame.dt);
-//   console.draw(frame.width, frame.height, frame.time);
-//
-// Scrollback: line colours follow the log level; long lines wrap to the
-// console width; while scrolled up the view stays on the same lines as new
-// ones arrive and a marker row shows that there is more below.
+// Drop-down console overlay: draws core's ConsoleBuffer (scrollback) and ConsoleInput (edit line) with draw2d. It owns
+// only presentation state (open/closed slide, scroll position); keyboard handling lives in ConsoleHost (see
+// console_host.h), which calls set_open(), scroll*() and edits the ConsoleInput directly.
 #pragma once
 
 #include "engine/core/console.h"

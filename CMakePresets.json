@@ -3,62 +3,68 @@
   "cmakeMinimumRequired": { "major": 3, "minor": 24, "patch": 0 },
   "configurePresets": [
     {
-      "name": "base",
-      "hidden": true,
+      "name": "base", "hidden": true,
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
     },
-    { "name": "linux-gcc",   "inherits": "base", "cacheVariables": { "CMAKE_C_COMPILER": "gcc",   "CMAKE_CXX_COMPILER": "g++" } },
-    { "name": "linux-clang", "inherits": "base", "cacheVariables": { "CMAKE_C_COMPILER": "clang", "CMAKE_CXX_COMPILER": "clang++" } },
+    {
+      "name": "linux-gcc", "inherits": "base",
+      "cacheVariables": { "CMAKE_C_COMPILER": "gcc", "CMAKE_CXX_COMPILER": "g++" }
+    },
+    {
+      "name": "dev", "inherits": "linux-gcc",
+      "description": "linux-gcc with ccache",
+      "cacheVariables": { "CMAKE_C_COMPILER_LAUNCHER": "ccache", "CMAKE_CXX_COMPILER_LAUNCHER": "ccache" }
+    },
+    {
+      "name": "linux-clang", "inherits": "base",
+      "cacheVariables": { "CMAKE_C_COMPILER": "clang", "CMAKE_CXX_COMPILER": "clang++" }
+    },
     {
       "name": "linux-clang18", "inherits": "base", "hidden": true,
-      "description": "Clang 18 pinned: coverage, fuzzing and TSan need the matching compiler-rt and llvm-profdata-18 / llvm-cov-18",
+      "description": "Clang pinned to match the compiler-rt and the llvm tools of coverage, fuzzing and TSan",
       "cacheVariables": { "CMAKE_C_COMPILER": "clang-18", "CMAKE_CXX_COMPILER": "clang++-18" }
     },
     {
-      "name": "linux-asan", "inherits": "linux-gcc",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "GRIM_SANITIZE": "address,undefined" }
-    },
-    {
       "name": "linux-server", "inherits": "linux-gcc",
-      "description": "Headless: dedicated server, tools and tests only (no SDL3)",
+      "description": "Dedicated server, tools and tests only (no SDL3)",
       "cacheVariables": { "GRIM_BUILD_CLIENT": "OFF" }
     },
     {
       "name": "linux-debug", "inherits": "linux-gcc",
-      "description": "GCC, Debug (-O0), graphics API validation on by default (-gfxdebug)",
+      "description": "Debug, with graphics API validation on by default",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "GRIM_GFX_VALIDATION": "ON" }
     },
     {
       "name": "linux-release", "inherits": "linux-gcc",
-      "description": "GCC, Release (-O3, NDEBUG), C++ runtime linked in: the Linux playtest package (tools/package.py, ADR-0020)",
+      "description": "The Linux playtest package: Release with the C++ runtime linked in",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "GRIM_STATIC_RUNTIME": "ON" }
     },
     {
       "name": "linux-profile", "inherits": "linux-gcc",
-      "description": "GCC, RelWithDebInfo with the Tracy client and frame pointers (Tracy, perf --call-graph fp)",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo", "GRIM_TRACY": "ON", "GRIM_FRAME_POINTERS": "ON" }
+      "description": "The Tracy client and frame pointers",
+      "cacheVariables": { "GRIM_TRACY": "ON", "GRIM_FRAME_POINTERS": "ON" }
+    },
+    {
+      "name": "linux-asan", "inherits": "linux-gcc",
+      "description": "AddressSanitizer and UBSan",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "GRIM_SANITIZE": "address,undefined" }
     },
     {
       "name": "linux-tsan", "inherits": "linux-clang18",
-      "description": "Clang 18, RelWithDebInfo, ThreadSanitizer on first- and third-party code",
+      "description": "ThreadSanitizer, on the third-party libraries too",
       "cacheVariables": { "GRIM_SANITIZE": "thread" }
     },
     {
       "name": "linux-coverage", "inherits": "linux-clang18",
-      "description": "Clang 18, Debug, source-based coverage of first-party code (raw profiles in <build>/profraw)",
+      "description": "Source-based coverage of first-party code",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "GRIM_COVERAGE": "ON" }
     },
     {
       "name": "linux-fuzz", "inherits": "linux-clang18",
-      "description": "Clang 18, RelWithDebInfo, libFuzzer instrumentation + ASan + UBSan on all code; fuzz targets use grim_fuzz_link()",
+      "description": "libFuzzer instrumentation, ASan and UBSan on all code",
       "cacheVariables": { "GRIM_FUZZ": "ON" }
-    },
-    {
-      "name": "dev", "inherits": "linux-gcc",
-      "description": "Local development: linux-gcc with ccache (third-party libraries come from vcpkg's binary cache)",
-      "cacheVariables": { "CMAKE_C_COMPILER_LAUNCHER": "ccache", "CMAKE_CXX_COMPILER_LAUNCHER": "ccache" }
     },
     {
       "name": "windows-msvc",
@@ -69,48 +75,50 @@
     },
     {
       "name": "windows-release", "inherits": "windows-msvc",
-      "description": "MSVC Release for the Windows playtest package: static runtime (/MT, triplet x64-windows-static), client in the GUI subsystem (tools/package.py, ADR-0020)",
+      "description": "The Windows playtest package: static runtime, GUI subsystem",
       "cacheVariables": { "GRIM_STATIC_RUNTIME": "ON", "SPELLSTRIKE_GUI_SUBSYSTEM": "ON" }
     }
   ],
   "buildPresets": [
+    { "name": "dev", "configurePreset": "dev" },
     { "name": "linux-gcc", "configurePreset": "linux-gcc" },
     { "name": "linux-clang", "configurePreset": "linux-clang" },
-    { "name": "linux-asan", "configurePreset": "linux-asan" },
     { "name": "linux-server", "configurePreset": "linux-server" },
     { "name": "linux-debug", "configurePreset": "linux-debug" },
     { "name": "linux-release", "configurePreset": "linux-release" },
     { "name": "linux-profile", "configurePreset": "linux-profile" },
+    { "name": "linux-asan", "configurePreset": "linux-asan" },
     { "name": "linux-tsan", "configurePreset": "linux-tsan" },
     { "name": "linux-coverage", "configurePreset": "linux-coverage" },
     { "name": "linux-fuzz", "configurePreset": "linux-fuzz" },
-    { "name": "dev", "configurePreset": "dev" },
     { "name": "windows-msvc", "configurePreset": "windows-msvc", "configuration": "RelWithDebInfo" },
     { "name": "windows-release", "configurePreset": "windows-release", "configuration": "Release" }
   ],
   "testPresets": [
-    { "name": "linux-gcc", "configurePreset": "linux-gcc", "output": { "outputOnFailure": true } },
-    { "name": "linux-clang", "configurePreset": "linux-clang", "output": { "outputOnFailure": true } },
+    { "name": "base", "hidden": true, "output": { "outputOnFailure": true } },
+    { "name": "dev", "inherits": "base", "configurePreset": "dev" },
+    { "name": "linux-gcc", "inherits": "base", "configurePreset": "linux-gcc" },
+    { "name": "linux-clang", "inherits": "base", "configurePreset": "linux-clang" },
+    { "name": "linux-server", "inherits": "base", "configurePreset": "linux-server" },
+    { "name": "linux-debug", "inherits": "base", "configurePreset": "linux-debug" },
+    { "name": "linux-release", "inherits": "base", "configurePreset": "linux-release" },
+    { "name": "linux-profile", "inherits": "base", "configurePreset": "linux-profile" },
+    { "name": "linux-coverage", "inherits": "base", "configurePreset": "linux-coverage" },
+    { "name": "windows-msvc", "inherits": "base", "configurePreset": "windows-msvc", "configuration": "RelWithDebInfo" },
+    { "name": "windows-release", "inherits": "base", "configurePreset": "windows-release", "configuration": "Release" },
     {
-      "name": "linux-asan", "configurePreset": "linux-asan", "output": { "outputOnFailure": true },
-      "environment": { "ASAN_OPTIONS": "detect_leaks=1:abort_on_error=1",
-                       "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1:suppressions=${sourceDir}/tools/ci/ubsan.supp" }
+      "name": "linux-asan", "inherits": "base", "configurePreset": "linux-asan",
+      "environment": {
+        "ASAN_OPTIONS": "detect_leaks=1:abort_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1:suppressions=${sourceDir}/tools/ci/ubsan.supp"
+      }
     },
-    { "name": "linux-debug", "configurePreset": "linux-debug", "output": { "outputOnFailure": true } },
-    { "name": "linux-release", "configurePreset": "linux-release", "output": { "outputOnFailure": true } },
-    { "name": "linux-profile", "configurePreset": "linux-profile", "output": { "outputOnFailure": true } },
+    { "name": "linux-fuzz", "inherits": "linux-asan", "configurePreset": "linux-fuzz" },
     {
-      "name": "linux-tsan", "configurePreset": "linux-tsan", "output": { "outputOnFailure": true },
-      "environment": { "TSAN_OPTIONS": "halt_on_error=1:second_deadlock_stack=1:suppressions=${sourceDir}/tools/ci/tsan.supp" }
-    },
-    { "name": "linux-coverage", "configurePreset": "linux-coverage", "output": { "outputOnFailure": true } },
-    {
-      "name": "linux-fuzz", "configurePreset": "linux-fuzz", "output": { "outputOnFailure": true },
-      "environment": { "ASAN_OPTIONS": "detect_leaks=1:abort_on_error=1",
-                       "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1:suppressions=${sourceDir}/tools/ci/ubsan.supp" }
-    },
-    { "name": "dev", "configurePreset": "dev", "output": { "outputOnFailure": true } },
-    { "name": "windows-msvc", "configurePreset": "windows-msvc", "configuration": "RelWithDebInfo", "output": { "outputOnFailure": true } },
-    { "name": "windows-release", "configurePreset": "windows-release", "configuration": "Release", "output": { "outputOnFailure": true } }
+      "name": "linux-tsan", "inherits": "base", "configurePreset": "linux-tsan",
+      "environment": {
+        "TSAN_OPTIONS": "halt_on_error=1:second_deadlock_stack=1:suppressions=${sourceDir}/tools/ci/tsan.supp"
+      }
+    }
   ]
 }

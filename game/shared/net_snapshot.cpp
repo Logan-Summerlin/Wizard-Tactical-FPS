@@ -66,13 +66,12 @@ u32 cs_entry_bytes(u32 text_len) { return 1 + 3 + 5 + 2 + text_len; }
 
 }  // namespace
 
-// ---- Encoder --------------------------------------------------------------------------------------------------
+// ---- Encoder ----
 
 namespace {
 
-// The header as it is sent: the block flags say which optional blocks follow,
-// and a delta base that is not older than the tick, or more than kMaxDeltaBack
-// ticks old, becomes 0 (delta against the baselines).
+// The header as it is sent: the block flags say which optional blocks follow, and a delta base that is not older than
+// the tick, or more than kMaxDeltaBack ticks old, becomes 0 (delta against the baselines).
 SnapshotHeader header_to_send(const SnapshotEncodeInput& in) {
     SnapshotHeader h = in.header;
     h.flags = static_cast<u16>(h.flags & ~(kSnapMoveVars | kSnapRules | kSnapNoPlayer));
@@ -115,9 +114,8 @@ struct SnapshotEncoder {
     u32 write_entities(SnapshotEntity* frame_out, u32 frame_capacity);
 };
 
-// The part every snapshot has: header, the settings blocks that are present,
-// config string changes and the local player. When it does not fit, the writer
-// has overflowed.
+// The part every snapshot has: header, the settings blocks that are present, config string changes and the local
+// player. When it does not fit, the writer has overflowed.
 void SnapshotEncoder::write_fixed_part() {
     write_header(w, h);
     if (in.move_vars) net_write_move_vars(w, *in.move_vars);
@@ -129,9 +127,8 @@ void SnapshotEncoder::write_fixed_part() {
                     in.player ? *in.player : net_default_player_state());
 }
 
-// Writes the changed config strings and the end marker. More changes than a
-// snapshot may carry are not written at all: res.cs_overflow then tells the
-// server to send them in a reliable kSvcConfigStrings.
+// Writes the changed config strings and the end marker. More changes than a snapshot may carry are not written at all:
+// res.cs_overflow then tells the server to send them in a reliable kSvcConfigStrings.
 void SnapshotEncoder::write_config_strings() {
     // Config strings modified in (cs_from_serial, cs_serial].
     if (in.config_strings && h.cs_serial > in.cs_from_serial) {
@@ -161,10 +158,9 @@ void SnapshotEncoder::write_config_strings() {
     w.write_bool(false);
 }
 
-// Writes the candidate events of the window (events_from_tick,
-// events_through_tick], whole ticks at a time, until a tick does not fit (the
-// budget minus room for entities, or kMaxSnapshotEvents); then the end marker
-// and the newest tick whose events are complete.
+// Writes the candidate events of the window (events_from_tick, events_through_tick], whole ticks at a time, until a
+// tick does not fit (the budget minus room for entities, or kMaxSnapshotEvents); then the end marker and the newest
+// tick whose events are complete.
 void SnapshotEncoder::write_events() {
     const usize limit_bits =
         budget * 8u > (kEntityRoomBytes + 8u) * 8u ? budget * 8u - (kEntityRoomBytes + 8u) * 8u : 0u;
@@ -211,11 +207,8 @@ void SnapshotEncoder::write_events() {
     res.events_complete_tick = complete;
 }
 
-// Writes the entity section: the merge of the base frame and the new set
-// (changes, additions, removals), then the end marker. Changes and additions
-// that do not fit the budget are left out; room is kept for every removal.
-// `frame_out` receives the entity set the client holds after decoding; returns
-// its size.
+// Writes the entity section: the merge of the base frame and the new set (changes, additions, removals), then the end
+// marker. Changes and additions that do not fit the budget are left out; room is kept for every removal.
 u32 SnapshotEncoder::write_entities(SnapshotEntity* frame_out, u32 frame_capacity) {
     const grim::Span<const SnapshotEntity> base = in.base_entities;
     const grim::Span<const SnapshotEntity> next = in.entities;
@@ -297,7 +290,7 @@ SnapshotEncodeResult net_write_snapshot(const SnapshotEncodeInput& in, u8* out, 
     return enc.res;
 }
 
-// ---- Decoder --------------------------------------------------------------------------------------------------------
+// ---- Decoder ----
 
 bool net_read_snapshot_header(const u8* data, u32 size, SnapshotHeader* out) {
     grim::BitReader r(data, size);

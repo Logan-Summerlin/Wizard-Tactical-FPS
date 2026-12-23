@@ -1,20 +1,5 @@
-// Scalar math: constants, helpers, deterministic trigonometry, quantisation.
-//
-// Deterministic math (det_*): shared simulation code (game/shared) must use
-// these instead of std::sin & co., whose results differ between C runtimes.
-// They are implemented in math_det.cpp with explicit range reduction and
-// polynomial evaluation in IEEE double precision (exact operations only, no
-// FMA contraction: the build uses -ffp-contract=off / /fp:precise), then
-// rounded to float, so results are bit-identical on MSVC, GCC and Clang.
-//
-//   function        domain                 max abs error vs. exact (float)
-//   det_sin/cos     |x| <= 1e6 rad         <= 6e-8   (documented bound 1e-6)
-//   det_atan2       all finite             <= 2.4e-7 (<= 1 ulp of pi)
-//   det_atan        all finite             <= 1.2e-7
-//   det_acos/asin   [-1, 1] (clamped)      <= 2.4e-7
-//   det_sqrt        x >= 0                 correctly rounded (IEEE)
-// Larger |x| for sin/cos is reduced with fmod (exact, deterministic) and
-// loses accuracy only because the input itself is coarse. NaN in -> NaN out.
+// Scalar math: constants, helpers, deterministic trigonometry, quantisation. Deterministic math (det_*): shared
+// simulation code (game/shared) must use these instead of std::sin & co., whose results differ between C runtimes.
 #pragma once
 
 #include <cmath>
@@ -30,11 +15,8 @@ inline constexpr f32 kHalfPi = 1.57079632679489661923f;
 inline constexpr f32 kDegToRad = kPi / 180.0f;
 inline constexpr f32 kRadToDeg = 180.0f / kPi;
 inline constexpr f64 kPiD = 3.14159265358979323846;
-inline constexpr f32 kEpsilon = 1e-6f;
 
-// ---------------------------------------------------------------------------
-// Scalar helpers (templates so integers never silently convert to float)
-// ---------------------------------------------------------------------------
+// ---- Scalar helpers (templates so integers never silently convert to float) ----
 
 template <typename T>
 constexpr T min(T a, T b) {
@@ -76,9 +58,7 @@ inline i32 round_to_i32(f32 v) {
     return static_cast<i32>(r);
 }
 
-// ---------------------------------------------------------------------------
-// Deterministic math (math_det.cpp)
-// ---------------------------------------------------------------------------
+// ---- Deterministic math (math_det.cpp) ----
 
 f32 det_sin(f32 radians);
 f32 det_cos(f32 radians);
@@ -86,26 +66,16 @@ void det_sincos(f32 radians, f32* out_sin, f32* out_cos);
 f32 det_tan(f32 radians);
 f32 det_atan(f32 x);
 f32 det_atan2(f32 y, f32 x);
-f32 det_acos(f32 x);
-f32 det_asin(f32 x);
 inline f32 det_sqrt(f32 x) { return std::sqrt(x); }  // IEEE-754 requires correct rounding
 
-// ---------------------------------------------------------------------------
-// Angles in degrees
-// ---------------------------------------------------------------------------
+// ---- Angles in degrees ----
 
 // Wraps to [0, 360).
 f32 angle_mod(f32 degrees);
 // Wraps to (-180, 180].
 f32 angle_normalize180(f32 degrees);
-// Signed shortest difference to - from, in (-180, 180].
-inline f32 angle_delta(f32 from, f32 to) { return angle_normalize180(to - from); }
-// Interpolates along the shortest arc; result in (-180, 180].
-inline f32 angle_lerp(f32 from, f32 to, f32 t) { return angle_normalize180(from + angle_delta(from, to) * t); }
 
-// ---------------------------------------------------------------------------
-// Quantisation helpers (network and file encodings)
-// ---------------------------------------------------------------------------
+// ---- Quantisation helpers (network and file encodings) ----
 
 // Angle in degrees -> 16-bit step (360/65536 degrees), wrapping.
 u16 angle_to_u16(f32 degrees);
@@ -113,13 +83,5 @@ u16 angle_to_u16(f32 degrees);
 inline f32 u16_to_angle(u16 value) { return static_cast<f32>(value) * (360.0f / 65536.0f); }
 // 16-bit step -> degrees in [-180, 180).
 inline f32 u16_to_angle_signed(u16 value) { return static_cast<f32>(static_cast<i16>(value)) * (360.0f / 65536.0f); }
-
-// Fixed point: round(v * scale) (e.g. scale 8 = 1/8 unit resolution).
-inline i32 quantize_fixed(f32 value, f32 scale) { return round_to_i32(value * scale); }
-inline f32 dequantize_fixed(i32 value, f32 scale) { return static_cast<f32>(value) / scale; }
-
-// [min, max] -> 0..2^bits-1 (clamped, round to nearest; endpoints exact).
-u32 quantize_range(f32 value, f32 min, f32 max, u32 bits);
-f32 dequantize_range(u32 value, f32 min, f32 max, u32 bits);
 
 }  // namespace grim

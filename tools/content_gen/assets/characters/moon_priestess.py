@@ -1,37 +1,16 @@
-"""Moon Priestess (Lantern Wardens): the keeper of the order's night shrine. Graceful,
-composed, a little sly, with a fox spirit's luck. Warden scheme (paint.WARDENS): a white
-shrine robe edged in gold, the team's sky blue on the divided skirt, the sleeve borders and
-linings and the middle collar, pale blue-silver hair. She carries a staff.
-
-A gold crescent moon stands upright behind her head like a halo and glows softly: her
-silhouette. A white fox mask with gold eyes and light-blue markings is worn at the right side of
-her head. Very long straight pale blue-silver hair: a blunt fringe, two blunt side locks bound
-with paper ties, and a broad curtain down her back gathered at the shoulder blades in a folded
-paper tie with gold cords, from where one long tail swings to her hips. Gentle, slightly sly
-golden eyes and a soft closed-mouth smile. A white wrap-over shrine robe with three layered
-collars (white, team, white with a gold edge), very long hanging sleeves on joints of their own
-(team border and lining, gold piping, gold crescent crests, a gold bell on a tassel at each
-corner) over pale blue silk gloves, a gold brocade sash with a silver mirror and a light-blue cord, two gold cords with
-bells and tassels that dangle at the front, paper talismans at her right hip, a white back board
-over the wide pleated ankle-length divided skirt (team colour, gold hem with crescents), white
-split-toe socks and pale wooden sandals.
-"""
-
-from __future__ import annotations
+"""Moon Priestess (Lantern Wardens): the keeper of the order's night shrine, graceful, composed, a little sly; a
+white shrine robe edged in gold and pale blue-silver hair."""
 
 import math
 
 import numpy as np
 
 from .. import quat as Q
-from . import glove, kit
-from . import paint as P
+from . import glove, kit, paint as P
 from .rig import Dangle
 
 NAME = "moon_priestess"
 TEAM = "wardens"
-TITLE = "Moon Priestess"
-BLURB = "Keeper of the night shrine: a crescent halo, a fox mask and sleeves that sway like lantern light."
 FOCUS = "staff"
 
 BUILD = kit.Build(bust=0.96, waist=0.95, hips=1.0, head=1.03)
@@ -43,7 +22,7 @@ WHITE, WHITE_SHADE, WHITE_LIGHT = W.cloth, W.cloth_shade, W.cloth_light
 BLUE, BLUE_SHADE = W.second, W.second_shade
 GOLD, GOLD_SHADE = W.trim, W.trim_shade
 GOLD_PALE = (252, 230, 156)
-INK = (44, 54, 110)                   # her own dark detail: the mask's nose, sandal thongs, glyphs
+INK = (44, 54, 110)  # her own dark detail: the mask's nose, sandal thongs, glyphs
 PAPER = (252, 250, 242)
 WOOD = (226, 196, 150)
 
@@ -63,8 +42,8 @@ SWATCHES = {
 GLOVES = glove.Look(BLUE, BLUE_SHADE, WHITE_LIGHT, trim=GOLD, plate=GOLD, gem=GOLD_PALE, seam=GOLD_SHADE, style="silk")
 
 ARM_Y = 58.0
-# A sleeve, shoulder to cuff: (distance from the body axis, depth under the arm, half-depth front to back over
-# the arm, radius over the arm). The last rows round off the lower corner of the cuff.
+# A sleeve, shoulder to cuff: (distance from the body axis, depth under the arm, half-depth front to back over the
+# arm, radius over the arm). The last rows round off the lower corner of the cuff.
 SLEEVE = ((5.6, 3.6, 2.7, 2.6), (9.0, 7.4, 2.9, 2.6), (12.5, 11.2, 3.1, 2.5), (16.0, 13.6, 3.2, 2.4),
           (20.0, 14.4, 3.3, 2.4), (24.0, 14.8, 3.3, 2.3), (26.9, 14.3, 3.3, 2.3), (28.8, 12.6, 3.2, 2.3))
 SLEEVE_BORDER = 3.0           # inches of team colour along the bottom of the sleeve
@@ -72,7 +51,7 @@ CUFF_OPEN = 55.0              # the cuff is sewn shut below this height
 BORDER_U = (6.0 / 12.0, 10.0 / 12.0)   # the border's columns in the sleeve rect (see _sleeve_profile)
 
 NAPE = (0.0, 63.0, -5.2)
-TIE = (0.0, 51.0, -6.9)       # the paper tie that gathers the back hair
+TIE = (0.0, 51.0, -6.9)  # the paper tie that gathers the back hair
 TAIL_MID = (0.0, 42.0, -8.1)
 TAIL_TIP = (0.0, 31.0, -9.3)
 
@@ -102,8 +81,6 @@ JOINTS = [
 STANCE = {"head": Q.chain(Q.rz(-5.0), Q.rx(2.5))}
 
 
-# --------------------------------------------------------------------------- helpers
-
 def _unit(v) -> np.ndarray:
     v = np.asarray(v, np.float64)
     return v / np.linalg.norm(v)
@@ -128,8 +105,8 @@ def _inward_grid(fig: kit.Figure, rows, rect: str, skin, centre, upto: int = 2) 
 
 
 def _ellipsoid(fig: kit.Figure, centre, front, up, radii, rect: str, skin, sides: int = 10, upto: int = 2) -> None:
-    """An ellipsoid turned freely: its poles on the `front` axis (v = 0 at the front pole), u
-    starting at `up` and turning toward front x up."""
+    """An ellipsoid turned freely: its poles on the `front` axis (v = 0 at the front pole), u starting at `up` and
+    turning toward front x up."""
     c = np.asarray(centre, np.float64)
     a = _unit(front)
     b = _unit(np.asarray(up, np.float64) - a * (a @ np.asarray(up, np.float64)))
@@ -158,16 +135,11 @@ def _bell(fig: kit.Figure, top, skin, size: float = 1.0, upto: int = 2) -> None:
 def _tassel(fig: kit.Figure, top, length: float, rect: str, skin, width: float = 0.5, upto: int = 2) -> None:
     top = np.asarray(top, np.float64)
     path = [top, top + (0.0, -0.3 * length, 0.03), top + (0.0, -length, 0.06)]
-    fig.sweep(path, [(0.18 * width / 0.5, 0.18 * width / 0.5), (0.8 * width, 0.8 * width), (width, width)], rect,
-              skin, sides=5, cap_end=True, upto=upto)
+    fig.sweep(path, [0.18 * width / 0.5, 0.8 * width, width], rect, skin, sides=5, cap_end=True, upto=upto)
 
-
-# --------------------------------------------------------------------------- sleeves
 
 def _sleeve_profile(x: float, sgn: float, drop: float, half: float, r: float) -> list:
-    """One ring of a sleeve at distance x: round over the arm, a pouch below it that narrows
-    like hanging cloth. Points 6 to 10 bound the bottom border (SLEEVE_BORDER above the lowest
-    point): u from BORDER_U[0] to BORDER_U[1]."""
+    """One ring of a sleeve at distance x: round over the arm, a pouch below it that narrows like hanging cloth."""
     yb = ARM_Y - drop
     h = float(np.clip(drop - r - 0.3, 0.4, SLEEVE_BORDER))
     ym = ARM_Y - 0.45 * max(drop - h, 0.0)
@@ -199,8 +171,7 @@ def _wall_z(ring, y: float) -> float:
 
 
 def _cuff(fig: kit.Figure, ring, sgn: float, skin) -> None:
-    """The end of the sleeve: sewn shut below CUFF_OPEN (white, then the border), gold piping
-    round the edge, and a bell on a tassel at the lower corner."""
+    """The end of the sleeve: sewn shut below CUFF_OPEN."""
     x = abs(float(ring[0][0]))
     zc = _wall_z(ring, CUFF_OPEN)
     top = [np.array([sgn * x, CUFF_OPEN, z]) for z in (-zc, 0.0, zc)]
@@ -211,9 +182,9 @@ def _cuff(fig: kit.Figure, ring, sgn: float, skin) -> None:
     fig.grid([(0.0, top), (0.5, mid), (1.0, border)], "white", skin, outward=out)
     fig.grid([(0.0, border), (1.0, low)], "team", skin, outward=out)
     edge = [p + (sgn * 0.05, 0.0, 0.0) for p in list(ring) + [ring[0]]]
-    fig.sweep(edge, (0.2, 0.2), "gold", skin, sides=4, up=(sgn, 0, 0), cap_start=False, cap_end=False, upto=0)
+    fig.sweep(edge, 0.2, "gold", skin, sides=4, up=(sgn, 0, 0), cap_start=False, cap_end=False, upto=0)
     corner = ring[8] + (sgn * -0.4, 0.0, 0.0)
-    fig.sweep([corner + (0, 0.3, 0), corner + (0, -0.9, 0)], (0.09, 0.09), "gold", skin, sides=3, upto=0)
+    fig.sweep([corner + (0, 0.3, 0), corner + (0, -0.9, 0)], 0.09, "gold", skin, sides=3, upto=0)
     _bell(fig, corner + (0, -0.9, 0), skin, size=0.9, upto=1)
     _tassel(fig, corner + (0, -1.9, 0), 2.6, "team", skin, width=0.4, upto=0)
 
@@ -230,8 +201,6 @@ def _sleeve(fig: kit.Figure, side: str, sgn: float) -> None:
     _cuff(fig, rows[-1][1], sgn, skin)
 
 
-# --------------------------------------------------------------------------- hair
-
 def _fringe(fig: kit.Figure) -> None:
     """A blunt fringe cut level just above the eyes, with two pointed strands between the cuts."""
     for k, az in enumerate((-56, -42, -28, -14, 0, 14, 28, 42, 56)):
@@ -240,8 +209,7 @@ def _fringe(fig: kit.Figure) -> None:
         tip_y = 68.25 + 0.00035 * az * az - 0.3 * (k % 2)
         path = [fig.head_point(az * 0.75, 71.9, 0.45), fig.head_point(az, 70.4, 0.85), fig.head_point(az, 69.2, 0.7),
                 fig.head_point(az * 1.02, tip_y, 0.5)]
-        fig.sweep(path, [(1.0, 0.25), (1.3, 0.38), (1.2, 0.32), (0.95, 0.16)], "hair", "head", sides=4,
-                  v=(0.2, 0.62))
+        fig.sweep(path, [(1.0, 0.25), (1.3, 0.38), (1.2, 0.32), (0.95, 0.16)], "hair", "head", sides=4, v=(0.2, 0.62))
     for az in (-21, 21):
         path = [fig.head_point(az * 0.8, 71.5, 0.75), fig.head_point(az, 69.6, 1.2), fig.head_point(az, 67.5, 0.95)]
         fig.lock(path, 1.7, 0.55, "head", root=0.8, v=(0.2, 0.7), upto=0)
@@ -262,8 +230,7 @@ def _side_locks(fig: kit.Figure) -> None:
 
 
 def _back_path(fig: kit.Figure, az: float, spread: float) -> list:
-    """A lock of the back curtain: from the crown over the back of the head, down the upper back
-    to the tie. `spread` is how far out it lies over the shoulder blades."""
+    """A lock of the back curtain: from the crown over the back of the head, down the upper back to the tie."""
     tie = np.array(TIE)
     return [fig.head_point(180.0 + (az - 180.0) * 0.9, 72.3, 0.7), fig.head_point(az, 69.0, 0.95),
             fig.head_point(az, 65.6, 1.0), np.array([spread * 0.95, 61.4, -4.5]), np.array([spread, 57.4, -4.85]),
@@ -273,15 +240,13 @@ def _back_path(fig: kit.Figure, az: float, spread: float) -> list:
 def _back_hair(fig: kit.Figure) -> None:
     """The long straight curtain down her back, gathered at the shoulder blades."""
     skin = fig.chain_skin("head", "tail_1", "tail_2")
-    for az, spread, width in ((112, 4.4, 3.2), (138, 3.4, 3.6), (180, 0.0, 4.2), (222, -3.4, 3.6),
-                              (248, -4.4, 3.2)):
+    for az, spread, width in ((112, 4.4, 3.2), (138, 3.4, 3.6), (180, 0.0, 4.2), (222, -3.4, 3.6), (248, -4.4, 3.2)):
         if fig.lod == 2 and az in (112, 248):
             continue
         path = _back_path(fig, az, spread)
         radii = [(width * 0.35, 0.4), (width * 0.5, 0.7), (width * 0.5, 0.75), (width * 0.5, 0.7),
                  (width * 0.48, 0.65), (width * 0.38, 0.55), (width * 0.18, 0.4)]
-        fig.sweep(path, radii, "hair", skin, sides=5, up=(0, 0, -1), v=(0.15, 0.7), cap_end=False,
-                  smooth_angle=50.0)
+        fig.sweep(path, radii, "hair", skin, sides=5, up=(0, 0, -1), v=(0.15, 0.7), cap_end=False, smooth_angle=50.0)
     for az, spread in ((160, 1.8), (200, -1.8)):
         path = _back_path(fig, az, spread)
         path = [p + (0.0, 0.0, -0.35) for p in path]
@@ -302,8 +267,8 @@ def _tail(fig: kit.Figure) -> None:
 
 
 def _paper_tie(fig: kit.Figure) -> None:
-    """A folded white paper wrapped round the hair at the tie, bound with gold cords, its two
-    folded ends standing out to the sides like a flat bow."""
+    """A folded white paper wrapped round the hair at the tie, bound with gold cords, its two folded ends standing
+    out to the sides like a flat bow."""
     skin = fig.chain_skin("tail_1", "tail_2")
     c = np.array(TIE) + (0.0, 0.3, 0.0)
     fig.sweep([c + (0, 1.3, 0.1), c + (0, -1.3, -0.1)], (1.35, 1.05), "paper", skin, sides=8, up=(0, 0, -1))
@@ -314,7 +279,7 @@ def _paper_tie(fig: kit.Figure) -> None:
         wing = [c + (sgn * 0.8, 0.2, -0.9), c + (sgn * 2.4, 0.7, -1.1), c + (sgn * 3.4, 0.2, -1.0)]
         fig.sweep(wing, [(1.0, 0.12), (1.1, 0.12), (0.7, 0.1)], "paper", skin, sides=4, up=(0, 1, 0), upto=1)
         cord = [c + (sgn * 0.5, -0.4, -1.1), c + (sgn * 1.3, -2.4, -1.3), c + (sgn * 1.5, -4.2, -1.2)]
-        fig.sweep(cord, (0.12, 0.12), "gold", skin, sides=3, upto=0)
+        fig.sweep(cord, 0.12, "gold", skin, sides=3, upto=0)
         _tassel(fig, cord[-1], 1.6, "gold", skin, width=0.35, upto=0)
 
 
@@ -327,13 +292,11 @@ def _hair(fig: kit.Figure) -> None:
     _paper_tie(fig)
 
 
-# --------------------------------------------------------------------------- headgear
-
 def _crescent(fig: kit.Figure) -> None:
     """The crescent moon behind her head: a blade, widest at the upper left."""
     c = np.array([0.5, 70.6, -7.4])
     radius = 9.0
-    n = fig.pick(21, 25, 31)          # the far levels thin the path: keep it round
+    n = fig.pick(21, 25, 31)  # the far levels thin the path: keep it round
     path, radii = [], []
     for i in range(n):
         t = i / (n - 1)
@@ -358,22 +321,18 @@ def _fox_mask(fig: kit.Figure) -> None:
     for sgn in (1.0, -1.0):
         base = c + up * 2.2 + side * sgn * 1.35 + front * 0.1
         ear = [base, base + up * 1.2 + side * sgn * 0.45, base + up * 2.3 + side * sgn * 0.7 - front * 0.15]
-        fig.sweep(ear, [(1.4, 0.45), (0.85, 0.35), (0.0, 0.0)], "white", "head", sides=4, up=front, upto=1)
+        fig.sweep(ear, [(1.4, 0.45), (0.85, 0.35), 0.0], "white", "head", sides=4, up=front, upto=1)
         inner = [base + front * 0.32, base + up * 1.1 + side * sgn * 0.42 + front * 0.3,
                  base + up * 1.85 + side * sgn * 0.6 + front * 0.18]
-        fig.sweep(inner, [(0.8, 0.12), (0.45, 0.1), (0.0, 0.0)], "team", "head", sides=3, up=front, upto=0)
+        fig.sweep(inner, [(0.8, 0.12), (0.45, 0.1), 0.0], "team", "head", sides=3, up=front, upto=0)
     cord = [c - front * 0.9 + up * 1.3] + [fig.head_point(az, 71.0, 0.72) for az in range(-125, 136, 26)]
-    fig.sweep(cord, (0.13, 0.13), "gold", "head", sides=3, upto=0)          # its string round the head
+    fig.sweep(cord, 0.13, "gold", "head", sides=3, upto=0)  # its string round the head
 
-
-# --------------------------------------------------------------------------- outfit
 
 def _skirt_skin(fig: kit.Figure):
-    """fig.hang_skin, but the lower middle front and back blend between the two feet as the hem
-    does: there each side followed its own foot, so the two halves crossed (and the skirt turned
-    inside out) when one foot crossed in front of the other in the strafes."""
+    """fig.hang_skin, but the lower middle front and back blend between the two feet as the hem does."""
     hang = fig.hang_skin()
-    top, feet, blend = 36.5, 9.5, 5.0          # the kit's hanging band (models.HANG_TOP, HANG_FEET)
+    top, feet, blend = 36.5, 9.5, 5.0  # the kit's hanging band (models.HANG_TOP, HANG_FEET)
 
     def skin(p):
         x, y = float(p[0]), float(p[1])
@@ -422,8 +381,7 @@ def _back_board(fig: kit.Figure) -> None:
 
 
 def _collars(fig: kit.Figure) -> None:
-    """Three wrap-over collars, left over right: white under-robe, the team layer, the white robe
-    collar with a gold edge."""
+    """Three wrap-over collars, left over right."""
     layers = ((0.0, 0.42, 0.5, "white_light", 1), (0.6, 0.55, 0.55, "team", 1), (1.3, 0.68, 0.7, "white", 2))
     for sgn, top in ((1.0, True), (-1.0, False)):
         lift = 0.12 if top else 0.0
@@ -437,7 +395,7 @@ def _collars(fig: kit.Figure) -> None:
             fig.sweep(path, (width, 0.24), rect, "chest", sides=4, up=(0, 0, 1), upto=upto)
             if rect == "white":
                 edge = [p + (sgn * (width + 0.05), 0.0, 0.12) for p in path]
-                fig.sweep(edge, (0.13, 0.13), "gold", "chest", sides=3, up=(0, 0, 1), upto=0)
+                fig.sweep(edge, 0.13, "gold", "chest", sides=3, up=(0, 0, 1), upto=0)
     back = [np.array([2.45 * math.sin(math.radians(a)), 60.5, 0.3 + 2.2 * math.cos(math.radians(a))])
             for a in range(70, 291, 44)]
     fig.sweep(back, (0.25, 0.8), "white", "chest", sides=4, up=(0, 1, 0))
@@ -449,8 +407,8 @@ def _robe(fig: kit.Figure) -> None:
 
 
 def _sash(fig: kit.Figure) -> None:
-    """A gold brocade sash, a light-blue cord round it, a silver mirror at the front and two
-    gold cords with bells and tassels."""
+    """A gold brocade sash, a light-blue cord round it, a silver mirror at the front and two gold cords with bells
+    and tassels."""
     fig.shell("torso", 41.6, 47.4, "extra_a", offset=lambda s: 0.8 + 0.75 * s, sides=14)
     fig.shell("torso", 44.3, 44.9, "team", offset=1.55, sides=14, upto=0)
     rf, zc = fig.radius("torso", 44.6)[1:]
@@ -464,7 +422,7 @@ def _sash(fig: kit.Figure) -> None:
         dangle_tip = fig.rig.dangles[f"cord_{side}"][1]
         skin = fig.chain_skin("pelvis", f"cord_{side}")
         path = [joint + (0, 0.4, -0.3), joint + (dangle_tip - joint) * 0.5 + (0, 0, 0.3), dangle_tip]
-        fig.sweep(path, (0.15, 0.15), "gold", skin, sides=4, upto=1)
+        fig.sweep(path, 0.15, "gold", skin, sides=4, upto=1)
         _bell(fig, dangle_tip + (0, 0.2, 0), skin, size=1.15)
         _tassel(fig, dangle_tip + (0, -1.0, 0), 3.0, "team", skin, upto=1)
 
@@ -474,13 +432,12 @@ def _talismans(fig: kit.Figure) -> None:
     skin = fig.hang_skin()
     a = math.radians(-62.0)
     out = np.array([math.sin(a), 0.0, math.cos(a) * 0.76])
-    fig.sweep([out * 8.0 + (0, 42.0, 0), out * 8.4 + (0, 40.8, 0)], (0.12, 0.12), "gold", skin, sides=3, upto=0)
+    fig.sweep([out * 8.0 + (0, 42.0, 0), out * 8.4 + (0, 40.8, 0)], 0.12, "gold", skin, sides=3, upto=0)
     for y, r in ((39.0, 7.95), (35.8, 9.2), (32.6, 9.95)):
         centre = out * (r + 0.35) + (0.0, y, 0.0)
         tilt = _unit(np.array([math.sin(a) * 0.38, 1.0, math.cos(a) * 0.29]))
         across = _unit(np.cross(tilt, out))
-        fig.box(centre, (0.6, 1.4, 0.06), "extra_c", skin, axes=(tuple(across), tuple(tilt), tuple(_unit(out))),
-                upto=0)
+        fig.box(centre, (0.6, 1.4, 0.06), "extra_c", skin, axes=(tuple(across), tuple(tilt), tuple(_unit(out))), upto=0)
 
 
 def _feet(fig: kit.Figure) -> None:
@@ -508,11 +465,8 @@ def build(fig: kit.Figure) -> None:
     _fox_mask(fig)
 
 
-# --------------------------------------------------------------------------- texture
-
 def _crescents(u, v, count: int, cv: float, r: float, aspect: float):
-    """A row of `count` small crescent moons at height cv: radius r of one cell's width; aspect is
-    the width / height of the (u, v) domain."""
+    """A row of `count` small crescent moons at height cv: radius r of one cell's width."""
     cu = (u * count) % 1.0
     ra = r * aspect / count
     return P.disc(cu, v, 0.5, cv, r, ra) * (1.0 - P.disc(cu, v, 0.5 + 0.35 * r, cv - 0.2 * ra, 0.85 * r, 0.85 * ra))
@@ -521,9 +475,9 @@ def _crescents(u, v, count: int, cv: float, r: float, aspect: float):
 def _paint_robe(canvas: P.Canvas, rng) -> None:
     u, v = canvas.uv("torso")
     img = P.flat(u, WHITE)
-    img = P.mix(img, WHITE_SHADE, P.band(np.abs(u - 0.5), 0.36, 0.5))                   # sides and back in shade
+    img = P.mix(img, WHITE_SHADE, P.band(np.abs(u - 0.5), 0.36, 0.5))  # sides and back in shade
     img = P.mix(img, WHITE_SHADE, P.folds(rng, u, v, 7, depth=0.5, wobble=0.4) * P.band(np.abs(u - 0.5), 0.14, 0.5))
-    vee = P.band(np.abs(u - 0.5), 0.0, np.clip(0.09 - 0.25 * v, 0.0, 1.0) + 1e-6)          # the under-robe in the V
+    vee = P.band(np.abs(u - 0.5), 0.0, np.clip(0.09 - 0.25 * v, 0.0, 1.0) + 1e-6)  # the under-robe in the V
     img = P.mix(img, WHITE_LIGHT, vee)
     canvas.put("torso", img)
 
@@ -532,11 +486,11 @@ def _paint_sleeve(canvas: P.Canvas, rng) -> None:
     u, v = canvas.uv("sleeve")
     lo, hi = BORDER_U
     img = P.flat(u, WHITE)
-    back = P.band(u, 0.0, 0.08) + P.band(u, hi, 1.0)                                       # the back of the sleeve
+    back = P.band(u, 0.0, 0.08) + P.band(u, hi, 1.0)  # the back of the sleeve
     img = P.mix(img, WHITE_SHADE, np.clip(back, 0, 1))
     creases = P.stripes(v + rng.uniform(0, 0.2), 5, 0.07) * P.band(u, 0.38, lo)
     img = P.mix(img, WHITE_SHADE, creases * P.band(v, 0.15, 0.95))
-    crest = _crescents(u - 0.42 + 0.5, v, 1, 0.42, 0.06, canvas.aspect("sleeve"))         # one crest each face
+    crest = _crescents(u - 0.42 + 0.5, v, 1, 0.42, 0.06, canvas.aspect("sleeve"))  # one crest each face
     crest = np.maximum(crest, _crescents(u - 0.92 + 0.5, v, 1, 0.42, 0.06, canvas.aspect("sleeve")))
     img = P.mix(img, GOLD, crest)
     border = P.band(u, lo, hi)
@@ -575,7 +529,7 @@ def _paint_sash(canvas: P.Canvas) -> None:
 def _paint_mask(canvas: P.Canvas) -> None:
     """The fox mask: v = 0 at the snout, u round from the top; markings mirrored about the top."""
     u, v = canvas.uv("extra_b")
-    um = np.minimum(u, 1.0 - u)                       # distance round from the top meridian
+    um = np.minimum(u, 1.0 - u)  # distance round from the top meridian
     img = P.flat(u, WHITE_LIGHT)
     img = P.mix(img, WHITE_SHADE, P.band(v, 0.6, 1.0))
     eye = P.disc(um, v, 0.16, 0.3, 0.085, 0.05)

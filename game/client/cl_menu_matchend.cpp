@@ -1,6 +1,6 @@
-// The match-end screen's table (see cl_menu.h): built once from the player
-// config strings ("name\team\flags\kills\deaths\assists\gold\mvps\alive")
-// and the mode state when a Sunder match ends, then drawn from the copy.
+// The match-end screen's table (see cl_menu.h): built once from the player config strings
+// ("name\team\flags\kills\deaths\assists\gold\mvps\alive") and the mode state when a Sunder match ends, then drawn from
+// the copy.
 #include "engine/core/string_util.h"
 #include "engine/render/draw2d.h"
 #include "game/client/cl_local.h"

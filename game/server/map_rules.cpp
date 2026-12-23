@@ -1,7 +1,6 @@
-// SPELLSTRIKE's map rules measured on a compiled map (see map_rules.h): the limit sets, the
-// report and its lines, the route timings and the hint coverage. The sight rules (sightlines,
-// lanes, spawn sight) and the envelope are in map_rules_sight.cpp, the rush (first contact,
-// engagement areas) in map_rules_contact.cpp.
+// SPELLSTRIKE's map rules measured on a compiled map (see map_rules.h): the limit sets, the report and its lines, the
+// route timings and the hint coverage. The sight rules (sightlines, lanes, spawn sight) and the envelope are in
+// map_rules_sight.cpp, the rush (first contact, engagement areas) in map_rules_contact.cpp.
 #include "game/server/map_rules.h"
 
 #include "engine/collision/collision.h"
@@ -15,7 +14,7 @@ namespace {
 constexpr u32 kMaxHintSites = 2;
 constexpr Vec3 kSpawnHalf{16.0f, 16.0f, 36.0f};
 
-// Mapper's hints per site and map-wide, for the coverage rules (MVP_PLAN 4.4).
+// Mapper's hints per site and map-wide, for the coverage rules.
 struct HintCoverage {
     u32 plant[kMaxHintSites] = {};
     u32 plant_outside[kMaxHintSites] = {};  // plant spots outside their Nexus volume
@@ -135,7 +134,7 @@ void format_number(char* out, usize size, f32 v) {
 MapRuleLimits map_rule_limits(MapRuleSet set) {
     MapRuleLimits lim;
     if (set == MapRuleSet::Mvp) {
-        // PROJECT_PLAN 14.1, the MVP map's bands; the rules the pre-alpha added are off.
+        // The MVP map's bands; the rules the pre-alpha added are off.
         lim.covenant = {18.0f, 24.0f};
         lim.warden = {7.0f, 12.0f};
         lim.rotation = {12.0f, 18.0f};

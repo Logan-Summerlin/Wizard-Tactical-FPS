@@ -1,10 +1,6 @@
-// Effect definitions: the data model of content/defs/fx.gdf (see
-// docs/design/render-models-fx.md for the file format reference).
-//
-// An effect is a named list of components with timing; fx.cpp instantiates
-// them (fx.h). Definitions are parsed once at load (render_scene_init calls
-// fx_defs_load) after the sprite definitions, because components reference
-// sprites by name.
+// Effect definitions: the data model of content/defs/fx.gdf. An effect is a named list of components with timing;
+// fx.cpp instantiates them (fx.h). Definitions are parsed once at load (render_scene_init calls fx_defs_load) after the
+// sprite definitions, because components reference sprites by name.
 #pragma once
 
 #include <string_view>
@@ -40,10 +36,9 @@ enum class FxBlendOverride : u8 { Sprite, Additive, Alpha };
 
 struct FxComponentDef {
     FxComponentType type = FxComponentType::Sprite;
-    // Timing (seconds). duration 0 means "automatic": flipbook length for
-    // non-looping sprites, one-shot for decals/sounds/shakes/bursts, and
-    // "until the effect is stopped" for looping sprites, glows, emitting
-    // particles (rate > 0), beams, trails and dlights.
+    // Timing (seconds). duration 0 means "automatic": flipbook length for non-looping sprites, one-shot for
+    // decals/sounds/shakes/bursts, and "until the effect is stopped" for looping sprites, glows, emitting particles
+    // (rate > 0), beams, trails and dlights.
     f32 delay = 0.0f;
     f32 duration = 0.0f;
     f32 fade_out = 0.0f;  // seconds of fade after duration / fx_stop
@@ -135,17 +130,15 @@ struct FxDef {
     char name[32] = {};
     u16 first_component = 0;
     u16 component_count = 0;
-    bool gameplay = false;     // PROJECT_PLAN 6.11: never reduced by presets
+    bool gameplay = false;     // never reduced by presets
     bool placeholder = false;  // informational
     bool persistent = false;   // has components that live until fx_stop
     f32 duration = 0.0f;       // automatic length of one-shot parts
     f32 max_lifetime = 30.0f;  // safety cap for persistent effects never stopped
 };
 
-// Parses fx.gdf text into the global table (replacing it). Sprite names are
-// resolved with sprite_find, so the sprite table must be loaded first.
-// Unknown keys / components and unknown sprites are warnings (counted in
-// `warnings`); a GDF syntax error is an error. Main thread, load time.
+// Parses fx.gdf text into the global table (replacing it). Sprite names are resolved with sprite_find, so the sprite
+// table must be loaded first. Main thread, load time.
 Status fx_defs_parse(std::string_view text, const char* source_name, u32* warnings = nullptr);
 Status fx_defs_load(std::string_view path = "defs/fx.gdf");
 void fx_defs_clear();
@@ -154,6 +147,5 @@ u32 fx_def_count();
 FxId fx_find(std::string_view name);
 const FxDef* fx_def(FxId id);
 const FxComponentDef* fx_component(u32 index);  // FxDef::first_component + i
-const char* fx_component_type_name(FxComponentType type);
 
 }  // namespace grim

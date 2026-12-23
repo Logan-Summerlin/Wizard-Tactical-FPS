@@ -1,10 +1,5 @@
-"""Mesh building blocks for the procedural models: elliptical tubes with
-per-ring skin weights (limbs, torso, staff), caps, boxes, cloth sheets with
-per-vertex skin weights (robes, cloaks) and free triangles, all UV-mapped
-into atlas rects from layout.py. Normals are computed with an auto-smooth
-angle per part (hard edges above the angle)."""
-
-from __future__ import annotations
+"""Mesh building blocks: elliptical tubes with per-ring skin weights, caps, boxes, cloth sheets and free triangles,
+UV-mapped into atlas rects. Normals are computed with an auto-smooth angle per part."""
 
 import math
 from dataclasses import dataclass, field
@@ -44,7 +39,7 @@ class Mesh:
 class _Part:
     pos: list = field(default_factory=list)
     uv: list = field(default_factory=list)
-    jw: list = field(default_factory=list)     # (j0, j1, w0)
+    jw: list = field(default_factory=list)  # (j0, j1, w0)
     tris: list = field(default_factory=list)
     smooth_angle: float = 60.0
 
@@ -73,14 +68,10 @@ class MeshBuilder:
     def _uv(self, rect_name, u, v):
         return L.uv_in(self.rects[rect_name], self.atlas_size, u, v)
 
-    # ------------------------------------------------------------------ tube
-    def tube(self, rings: list[Ring], sides: int, axis, front, rect: str, lod: int = 0,
-             cap_start: str | None = None, cap_end: str | None = None,
-             phase: float = 0.0, smooth_angle: float = 60.0, bulge_start: float = 0.0,
+    def tube(self, rings: list[Ring], sides: int, axis, front, rect: str, lod: int = 0, cap_start: str | None = None,
+             cap_end: str | None = None, phase: float = 0.0, smooth_angle: float = 60.0, bulge_start: float = 0.0,
              bulge_end: float = 0.0, u_range=(0.0, 1.0)):
-        """Elliptical tube through ring centres. The u texture coordinate runs
-        around the tube with u = 0.5 on the front axis; v comes from rings.
-        Triangles are counter-clockwise seen from outside."""
+        """Elliptical tube through ring centres. Triangles are counter-clockwise seen from outside."""
         rings = [r for r in rings if r.keep >= lod]
         if len(rings) < 2:
             return
@@ -129,11 +120,9 @@ class MeshBuilder:
             part.tris.append((0, b, a) if start else (0, a, b))
         self.parts.append(part)
 
-    # ------------------------------------------------------------------- box
     def box(self, center, half, axes=((1, 0, 0), (0, 1, 0), (0, 0, 1)), rects=None,
             joint=(0, 0, 1.0), smooth_angle=30.0):
-        """Oriented box. rects: dict face -> rect name for faces
-        '+x','-x','+y','-y','+z','-z' (missing faces use rects['*'])."""
+        """Oriented box. rects: dict face -> rect name for faces '+x','-x','+y','-y','+z','-z'."""
         c = np.asarray(center, np.float64)
         ex, ey, ez = (np.asarray(a, np.float64) / np.linalg.norm(a) for a in axes)
         hx, hy, hz = half
@@ -155,15 +144,9 @@ class MeshBuilder:
             part.tris.append((base, base + 2, base + 3))
         self.parts.append(part)
 
-    # ----------------------------------------------------------------- sheet
     def sheet(self, rows, rect: str, back_rect: str | None = None, smooth_angle: float = 60.0):
-        """Cloth: a grid of quads with skin weights per vertex. rows is
-        [(v, [(position, (j0, j1, w0)), ...]), ...] from the top edge down,
-        every row with the same number of points; u runs along a row from 0
-        to 1. The front is the side that sees u grow to the right and v grow
-        downward (the texture as painted). A closed shape (a skirt) repeats
-        each row's first point at its end. back_rect adds the other side with
-        its own normals (a lining), mirrored in u."""
+        """Cloth: a grid of quads with skin weights per vertex. rows is [(v, [(position, (j0, j1, w0)), ...]), ...]
+        from the top edge down, every row with the same number of points; u runs along a row from 0 to 1."""
         ncol = len(rows[0][1])
         pos, jw, front_uv, back_uv, tris = [], [], [], [], []
         for v, points in rows:
@@ -183,7 +166,6 @@ class MeshBuilder:
         if back_rect:
             self.triangles(pos, back_uv, [(a, c, b) for a, b, c in tris], jw, smooth_angle)
 
-    # ----------------------------------------------------------- free tris
     def triangles(self, positions, uvs, tris, jw, smooth_angle=30.0):
         part = _Part(smooth_angle=smooth_angle)
         part.pos = [np.asarray(p, np.float64) for p in positions]
@@ -192,7 +174,6 @@ class MeshBuilder:
         part.tris = list(tris)
         self.parts.append(part)
 
-    # ----------------------------------------------------------------- build
     def build(self, scale: float = 1.0) -> Mesh:
         P, N, UV, J, W, I = [], [], [], [], [], []
         for part in self.parts:
@@ -225,7 +206,7 @@ class MeshBuilder:
                         N.append(n)
                         UV.append(part.uv[v])
                         j0, j1, w0 = part.jw[v]
-                        if w0 <= 0.0:                 # all of it on the second joint: one influence
+                        if w0 <= 0.0:  # all of it on the second joint: one influence
                             j0, w0 = j1, 1.0
                         if w0 >= 1.0 or j0 == j1:
                             J.append((j0, 0, 0, 0))
@@ -235,12 +216,8 @@ class MeshBuilder:
                             W.append((w0, 1.0 - w0, 0.0, 0.0))
                     new_tri.append(out_index[k])
                 I.extend(new_tri)
-        mesh = Mesh(
-            positions=np.array(P, np.float32),
-            normals=np.array(N, np.float32),
-            uvs=np.array(UV, np.float32),
-            indices=np.array(I, np.uint32),
-        )
+        mesh = Mesh(positions=np.array(P, np.float32), normals=np.array(N, np.float32), uvs=np.array(UV, np.float32),
+                    indices=np.array(I, np.uint32))
         if self.skinned:
             mesh.joints = np.array(J, np.uint8)
             w = np.array(W, np.float32)

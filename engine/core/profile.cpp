@@ -80,14 +80,6 @@ void profile_counters_end_frame() {
     for (ProfileCounter* c = g_counters.head; c; c = c->next()) c->end_frame();
 }
 
-ProfileCounter* profile_counter_find(const char* name) {
-    if (!name) return nullptr;
-    for (ProfileCounter* c = g_counters.head; c; c = c->next()) {
-        if (std::strcmp(c->name(), name) == 0) return c;
-    }
-    return nullptr;
-}
-
 ProfileCounter* profile_counter_first() { return g_counters.head; }
 
 }  // namespace grim

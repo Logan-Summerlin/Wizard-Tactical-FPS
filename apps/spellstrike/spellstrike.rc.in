@@ -1,4 +1,4 @@
-// Windows resources of the client (docs/design/packaging.md, MVP_PLAN 7.3):
+// Windows resources of the client:
 // the icon (tools/package/make_icon.py) and the version information shown in
 // Explorer's Properties > Details. apps/CMakeLists.txt configures this file
 // with the project version and SPELLSTRIKE_BUILD_ID.

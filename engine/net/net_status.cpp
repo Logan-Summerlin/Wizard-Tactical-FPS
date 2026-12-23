@@ -28,9 +28,7 @@ RegistryState& registry() {
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// NetRegistry (intrusive, registration order)
-// ---------------------------------------------------------------------------
+// ---- NetRegistry (intrusive, registration order) ----
 
 void NetRegistry::add(Transport* t) {
     RegistryState& r = registry();
@@ -102,9 +100,7 @@ void net_for_each_connection(void (*fn)(NetConnection& connection, void* user), 
     for (NetConnection* c = r.connections; c; c = c->next_registered()) fn(*c, user);
 }
 
-// ---------------------------------------------------------------------------
-// Transport base
-// ---------------------------------------------------------------------------
+// ---- Transport base ----
 
 namespace net_detail {
 
@@ -120,9 +116,7 @@ void describe_transport(const Transport& t, char* out, usize cap) {
 
 }  // namespace net_detail
 
-// ---------------------------------------------------------------------------
-// net_status
-// ---------------------------------------------------------------------------
+// ---- net_status ----
 
 namespace {
 

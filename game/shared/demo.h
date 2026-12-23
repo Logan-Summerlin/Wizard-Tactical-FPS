@@ -1,59 +1,5 @@
-// GDEM: command-stream demos (PROJECT_PLAN 19.1 "demo record and timedemo";
-// docs/design/game.md 10).
-//
-// A demo stores the world's INPUTS, not its state: the map identity, the
-// movement and rules settings, the players, and every UserCmd the server
-// executed, tick by tick. Playing a demo re-simulates the map through
-// GameWorld, which is deterministic, so the result is bit-identical to the
-// recording (every tick carries the world state hash to prove it).
-//
-// File layout (little-endian, version 1):
-//
-//   Header
-//     u32  magic           'GDEM' (0x4D454447)
-//     u32  version         kDemoVersion (1)
-//     u32  header_bytes    size of the whole header (forward compatibility)
-//     u32  sim_version     kGameSimVersion of the recording build
-//     u32  tick_rate       64
-//     u32  start_tick      first recorded tick (0: recordings start at a map (re)load)
-//     u64  rng_seed        world RNG seed
-//     u64  map_checksum    .gbsp header source_checksum
-//     u64  move_vars_hash  move_vars_hash(MoveVars at the start)
-//     u64  items_hash      ItemTable::sim_hash() (item move speeds)
-//     char map_name[64]    NUL-padded
-//     u32  movevar_count   kMoveVarCount, then movevar_count x u32 field bits
-//     u32  rules_count     kGameRulesFieldCount, then rules_count x u32 field bits (a reader
-//                          accepts 8..kGameRulesFieldCount: fields a Phase 1 demo lacks keep their defaults)
-//     u32  player_count    <= kMaxPlayers, then per player:
-//          u8 slot, u8 team, u8 flags (DemoPlayerFlags), u8 name_len (< 32), name bytes
-//   Body: a sequence of ops, each starting with a u8 opcode
-//     0x01 Tick         u32 tick                      starts the inputs of a tick
-//     0x02 Cmd          u8 slot, UserCmd (20 bytes)   one executed command, in execution order
-//     0x03 AddPlayer    u8 slot, u8 team, u8 flags, u8 name_len, name
-//     0x04 RemovePlayer u8 slot
-//     0x05 MoveVars     u32 count, count x u32        settings changed before this tick
-//     0x06 Rules        u32 count, count x u32
-//     0x07 Cheats       u8 slot, u16 EntityFlags (kEntNoclip | kEntGod)
-//     0x08 TickEnd      u64 world state hash after the tick
-//     0x09 KillPlayer   u8 slot                       console "kill" (GameWorld::kill_player)
-//     0x0A FireTargets  u8 len (1..63), name          console "ent_fire" (GameWorld::console_fire)
-//     0x0B PlayerAction u8 slot, u8 action, u16 arg    give / drop / buy / sell / ready (GameWorld::player_action)
-//     0x0C SetPose      u8 slot, u8 parts (DemoPoseParts), 3 x f32 origin, 3 x f32 angles (pitch yaw roll),
-//                       floats as their IEEE-754 bits    console "setpos" / "setang" (GameWorld::set_player_pose)
-//   Trailer
-//     0xFF End          u32 tick_count, u64 final_hash, u64 body_hash, u32 'MEDG'
-//                       body_hash: Hasher64 (seed kDemoBodyHashSeed) of every byte of the
-//                       file before the body_hash field (header, ops, End opcode,
-//                       tick_count and final_hash)
-//
-// UserCmd serialisation (20 bytes): command_number u32, tick u32, pitch u16,
-// yaw u16, forward i8, side i8, up i8, fire_fraction u8, buttons u16,
-// item_select u8, interp_ticks u8.
-//
-// The reader treats the file as hostile: every count, slot and length is
-// bounds-checked, unknown opcodes and version mismatches are errors with a
-// clear message, and a demo cut short (no trailer, e.g. a crash) can still be
-// played up to its last complete tick.
+// GDEM: command-stream demos. Playing a demo re-simulates the map through GameWorld, which is deterministic, so the
+// result is bit-identical to the recording (every tick carries the world state hash to prove it).
 #pragma once
 
 #include <string_view>
@@ -153,11 +99,9 @@ inline constexpr usize kUserCmdWireBytes = 20;
 void usercmd_serialize(const UserCmd& cmd, u8 out[kUserCmdWireBytes]);
 UserCmd usercmd_deserialize(const u8 in[kUserCmdWireBytes]);
 
-// ---- Writer -------------------------------------------------------------------------------
-// Streams a demo through a sink. Ops are staged in an inline 64 KiB buffer
-// and handed to the sink when it fills (and on flush/finish), so recording
-// never allocates. The sink returns false on an I/O error (sticky: the
-// writer stops writing and failed() becomes true).
+// ---- Writer ----
+// Streams a demo through a sink. Ops are staged in an inline 64 KiB buffer and handed to the sink when it fills (and on
+// flush/finish), so recording never allocates.
 class DemoWriter {
 public:
     using SinkFn = bool (*)(const void* data, usize size, void* user);
@@ -222,7 +166,7 @@ private:
     bool failed_ = false;
 };
 
-// ---- Reader -------------------------------------------------------------------------------
+// ---- Reader ----
 // Parses a demo held in memory (the caller keeps the bytes alive).
 class DemoReader {
 public:

@@ -1,7 +1,5 @@
-// nav_check_tile: validates a Detour tile before Detour reads it. Detour
-// trusts its tile data (it computes section offsets from the header counts
-// and follows every index), so a NavMesh lump from a file must pass this
-// first (docs/design/nav.md 2).
+// nav_check_tile: validates a Detour tile before Detour reads it. Detour trusts its tile data (it computes section
+// offsets from the header counts and follows every index), so a NavMesh lump from a file must pass this first.
 #include <DetourNavMesh.h>
 
 #include <cmath>
@@ -91,9 +89,8 @@ Status check_header(const dtMeshHeader& h, usize size, u32 expected_polys) {
     if (!(h.bmax[0] > h.bmin[0]) || !(h.bmax[1] >= h.bmin[1]) || !(h.bmax[2] > h.bmin[2]) || !(h.bvQuantFactor > 0)) {
         return make_error(ErrorCode::Corrupt, "navmesh: empty tile bounds");
     }
-    // Detour divides query positions by the tile's width and depth (as an
-    // int tile coordinate) and quantizes query boxes inside the tile to 16
-    // bits for the BV tree: both overflow on a sliver tile or a huge factor.
+    // Detour divides query positions by the tile's width and depth (as an int tile coordinate) and quantizes query
+    // boxes inside the tile to 16 bits for the BV tree: both overflow on a sliver tile or a huge factor.
     if (h.bmax[0] - h.bmin[0] < 1.0f || h.bmax[2] - h.bmin[2] < 1.0f) {
         return make_error(ErrorCode::Corrupt, "navmesh: tile narrower than one unit");
     }
@@ -148,9 +145,8 @@ Status check_polys(const dtPoly* polys, const dtPolyDetail* details, const u8* t
             }
             boundary = boundary || (tri[3] & kAnyBoundaryEdge) != 0;
         }
-        // Detour's closest point on a polygon walks the boundary edges of its
-        // detail mesh and reads through a null pointer when there is none.
-        // Recast flags the polygon's outline in every detail mesh.
+        // Detour's closest point on a polygon walks the boundary edges of its detail mesh and reads through a null
+        // pointer when there is none. Recast flags the polygon's outline in every detail mesh.
         if (!boundary) return make_error(ErrorCode::Corrupt, "navmesh: polygon %u detail mesh has no boundary edge", p);
     }
     return {};

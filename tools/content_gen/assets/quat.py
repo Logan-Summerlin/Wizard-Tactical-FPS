@@ -1,7 +1,5 @@
-"""Quaternion and vector helpers. Quaternions are (x, y, z, w) like glTF;
-rotation of a vector v is q * v * q^-1 (active, right-handed)."""
-
-from __future__ import annotations
+"""Quaternion and vector helpers. Quaternions are (x, y, z, w) like glTF; a rotation of v is q * v * q^-1 (active,
+right-handed)."""
 
 import math
 
@@ -55,7 +53,19 @@ def conj(q) -> np.ndarray:
 
 
 def normalize(q) -> np.ndarray:
-    return np.asarray(q, np.float64) / np.linalg.norm(q)
+    """A quaternion or a vector at unit length."""
+    v = np.asarray(q, np.float64)
+    return v / np.linalg.norm(v)
+
+
+def turn(axis0, side0, axis, side) -> np.ndarray:
+    """The rotation that takes direction axis0 to `axis` and turns side0 (across it) toward `side`."""
+    axis = normalize(axis)
+    first = between(axis0, axis)
+    now = rotate(first, side0)
+    want = np.asarray(side, np.float64) - axis * float(np.dot(side, axis))
+    roll = math.degrees(math.atan2(float(np.dot(np.cross(now, want), axis)), float(np.dot(now, want))))
+    return chain(axis_angle(axis, roll), first)
 
 
 def rotate(q, v) -> np.ndarray:

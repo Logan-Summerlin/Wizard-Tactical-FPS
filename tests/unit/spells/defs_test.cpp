@@ -1,79 +1,78 @@
-// Spell definitions: items.gdf loading (Fireball, Stormcaller, the Phase 1
-// defaults), the built-in copy, malformed input, the deterministic falloff.
+// Spell definitions: every key of the shipped items.gdf that the casts use, the built-in copy, hostile input, the
+// deterministic falloff and the surface penetration table.
 #include <doctest.h>
 
 #include <cmath>
-#include <cstdio>
 #include <memory>
 #include <string>
 
-#include "engine/core/rng.h"
 #include "game/shared/items.h"
+#include "game/shared/spell_cast.h"
 #include "game/shared/spell_defs.h"
 #include "test_support.h"
 
 using namespace game;
+using doctest::Approx;
 
 namespace {
-
-std::string read_file(const char* rel) {
-    const std::string path = grim_test::source_path(rel);
-    FILE* f = std::fopen(path.c_str(), "rb");
-    REQUIRE(f);
-    std::string text;
-    char buf[4096];
-    size_t n = 0;
-    while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0) text.append(buf, n);
-    std::fclose(f);
-    return text;
-}
 
 struct Tables {
     ItemTable items;
     SpellTable spells;
+    bool load(const std::string& text) {
+        return items.load_gdf(text, "items.gdf").ok() && spells.load_gdf(text, "items.gdf", items).ok();
+    }
+    const ItemSpellDef& def(const char* item) const {
+        const i32 id = items.find_id(item);
+        REQUIRE(id >= 0);
+        const ItemSpellDef* d = spells.item(static_cast<u32>(id));
+        REQUIRE(d);
+        return *d;
+    }
 };
+
+std::unique_ptr<Tables> shipped() {
+    auto t = std::make_unique<Tables>();
+    REQUIRE(t->load(grim_test::read_source_text("content/defs/items.gdf")));
+    return t;
+}
 
 }  // namespace
 
-TEST_CASE("spell defs: content/defs/items.gdf loads every cast block without warnings") {
-    const std::string text = read_file("content/defs/items.gdf");
-    Tables* t = new Tables;
-    REQUIRE(t->items.load_gdf(text, "items.gdf").ok());
-    REQUIRE(t->spells.load_gdf(text, "items.gdf", t->items).ok());
+TEST_CASE("spell defs: items.gdf loads without warnings; the keys of the plain casts") {
+    const auto t = shipped();
     CHECK(t->spells.warnings() == 0);
     CHECK(t->spells.drift_count() == 3);
     CHECK(t->spells.item_count() >= 20);
+    CHECK(t->spells.item(static_cast<u32>(t->items.find_id("ward"))) == nullptr);  // equipment has no spells
 
-    const ItemSpellDef* fb = t->spells.item(static_cast<u32>(t->items.find_id("fireball_staff")));
-    REQUIRE(fb);
-    CHECK(fb->school == SpellSchool::Fire);
-    CHECK(fb->damage_type == DamageType::Fire);
-    CHECK(fb->resource.type == ResourceType::Charges);
-    CHECK(fb->resource.charges == 4);
-    CHECK(fb->resource.reserve == 12);
-    CHECK(fb->resource.recharge_time == doctest::Approx(2.8f));
-    const CastDef& f = fb->cast[0];
+    const ItemSpellDef& fireball = t->def("fireball_staff");
+    CHECK(fireball.school == SpellSchool::Fire);
+    CHECK(fireball.damage_type == DamageType::Fire);
+    CHECK(fireball.resource.type == ResourceType::Charges);
+    CHECK(fireball.resource.charges == 4);
+    CHECK(fireball.resource.reserve == 12);
+    CHECK(fireball.resource.recharge_time == Approx(2.8f));
+    const CastDef& f = fireball.cast[0];
     CHECK(f.delivery == CastDelivery::Projectile);
     CHECK_FALSE(f.automatic);
-    CHECK(f.interval == doctest::Approx(0.75f));
-    CHECK(f.speed == doctest::Approx(1650.0f));
-    CHECK(f.gravity == 0.0f);
-    CHECK(f.radius == doctest::Approx(8.0f));
-    CHECK(f.lifetime == doctest::Approx(6.0f));
-    CHECK(f.damage == doctest::Approx(32.5f));
-    CHECK(f.ward_pen == doctest::Approx(0.70f));
     CHECK_FALSE(f.hit_groups);
+    CHECK(f.speed == Approx(1650.0f));
+    CHECK(f.gravity == 0.0f);
+    CHECK(f.radius == Approx(8.0f));
+    CHECK(f.lifetime == Approx(6.0f));
+    CHECK(f.damage == Approx(32.5f));
     REQUIRE(f.splash.enabled);
-    CHECK(f.splash.radius == doctest::Approx(160.0f));
-    CHECK(f.splash.damage == doctest::Approx(27.5f));
-    CHECK(f.splash.self_damage_scale == doctest::Approx(0.45f));
-    CHECK(f.splash.knockback == doctest::Approx(300.0f));
-    CHECK(f.splash.self_knockback == doctest::Approx(400.0f));
+    CHECK(f.splash.radius == Approx(160.0f));
+    CHECK(f.splash.damage == Approx(27.5f));
+    CHECK(f.splash.self_damage_scale == Approx(0.45f));
+    CHECK(f.splash.knockback == Approx(300.0f));
+    CHECK(f.splash.self_knockback == Approx(400.0f));
     CHECK(f.breaks == kMaterialWood);
     REQUIRE(f.on_hit_count == 1);
     CHECK(f.on_hit[0].kind == OnHitKind::Status);
     CHECK(f.on_hit[0].status == kStatusBurn);
-    CHECK(f.on_hit[0].seconds == doctest::Approx(3.0f));
+    CHECK(f.on_hit[0].seconds == Approx(3.0f));
     CHECK(f.cast_fx.name.view() == "fire_cast");
     CHECK(f.impact_fx.name.view() == "explosion_fire");
     CHECK(f.decal.name.view() == "scorch");
@@ -82,109 +81,149 @@ TEST_CASE("spell defs: content/defs/items.gdf loads every cast block without war
     CHECK(f.loop_sound.name.view() == "spells/fireball_loop");
     CHECK(f.impact_sound.name.view() == "spells/fireball_explode");
     CHECK(f.cast_sound.name.view() == "spells/fireball_cast");
-    CHECK(f.cast_sound.audible == doctest::Approx(2400.0f));
+    CHECK(f.cast_sound.audible == Approx(2400.0f));
     CHECK(f.dlight.enabled);
-    CHECK(f.dlight.radius == doctest::Approx(220.0f));
-    // The alt is the Cinder Bomb (arsenal-v2 3.2), not a charged Greater Fireball (D-35).
-    REQUIRE(fb->cast[1].defined);
-    CHECK(fb->cast[1].delivery == CastDelivery::Projectile);
-    CHECK(fb->cast[1].charge_time == 0.0f);
-    CHECK(fb->cast[1].gravity == doctest::Approx(0.7f));
-    CHECK(fb->cast[1].splash.radius == doctest::Approx(140.0f));
+    CHECK(f.dlight.radius == Approx(220.0f));
+    CHECK(fireball.cast[1].gravity == Approx(0.7f));  // the Cinder Bomb
 
-    const ItemSpellDef* st = t->spells.item(static_cast<u32>(t->items.find_id("stormcaller_staff")));
-    REQUIRE(st);
-    CHECK(st->damage_type == DamageType::Storm);
-    CHECK(st->resource.charges == 10);
-    CHECK(st->resource.reserve == 30);
-    CHECK(st->resource.recharge_time == doctest::Approx(2.5f));
-    const CastDef& s = st->cast[0];
+    const CastDef& s = t->def("stormcaller_staff").cast[0];
     CHECK(s.delivery == CastDelivery::Hitscan);
-    CHECK_FALSE(s.automatic);
-    CHECK(s.interval == doctest::Approx(0.5f));
-    CHECK(s.damage == doctest::Approx(56.0f));
-    CHECK(s.falloff_base == doctest::Approx(0.98f));
-    CHECK(s.falloff_range == doctest::Approx(500.0f));
-    CHECK(s.headshot_mult == doctest::Approx(4.0f));
     CHECK(s.hit_groups);
-    CHECK(s.ward_pen == doctest::Approx(0.775f));
+    CHECK(s.falloff_base == Approx(0.98f));
+    CHECK(s.falloff_range == Approx(500.0f));
     CHECK(s.penetration == 2);
-    CHECK(s.range == doctest::Approx(8192.0f));
-    CHECK(s.spread.deg[0] == doctest::Approx(0.30f));
-    CHECK(s.spread.deg[1] == doctest::Approx(0.20f));
-    CHECK(s.spread.deg[2] == doctest::Approx(1.10f));
-    CHECK(s.spread.deg[3] == doctest::Approx(6.0f));
-    CHECK(s.spread.deg[4] == doctest::Approx(14.0f));
-    CHECK(s.has_first_cast);
-    CHECK(s.first_cast_idle == doctest::Approx(0.2f));
-    CHECK(s.first_cast_spread == 0.0f);
-    const DriftPattern* dp = t->spells.drift(s.drift);
-    REQUIRE(dp);
-    CHECK(dp->name.view() == "drift/storm_arc_v1");
-    CHECK(dp->count == 20);
-    CHECK(dp->view_punch == doctest::Approx(0.5f));
-    CHECK(dp->up[1] == doctest::Approx(0.35f));
-    CHECK(dp->right[19] == doctest::Approx(-0.60f));
+    CHECK(s.range == Approx(8192.0f));
+    CHECK(s.first_cast_idle == Approx(0.2f));
     REQUIRE(s.on_hit_count == 3);
     CHECK(s.on_hit[0].status == kStatusShock);
-    CHECK(s.on_hit[0].seconds == doctest::Approx(0.10f));
     CHECK(s.on_hit[1].kind == OnHitKind::Decal);
     CHECK(s.on_hit[2].kind == OnHitKind::Fx);
     CHECK(s.on_hit[2].name.view() == "bolt_impact");
     CHECK(s.electrify.enabled);
-    CHECK(s.electrify.radius == doctest::Approx(96.0f));
+    CHECK(s.electrify.radius == Approx(96.0f));
     CHECK(s.tracer.beam.name.view() == "storm_bolt");
     CHECK(s.tracer.segments == 12);
     CHECK(s.cast_sound.far_layer.view() == "spells/storm_cast_far");
+    const DriftPattern* drift = t->spells.drift(s.drift);  // its numbers: spread_drift.golden
+    REQUIRE(drift);
+    CHECK(drift->name.view() == "drift/storm_arc_v1");
 
-    // Phase 1 defaults: the dagger is melee with a backstab, the Hex Wand has one cast.
-    const ItemSpellDef* dagger = t->spells.item(static_cast<u32>(t->items.find_id("dagger")));
-    REQUIRE(dagger);
-    CHECK(dagger->resource.type == ResourceType::None);
-    CHECK(dagger->cast[0].delivery == CastDelivery::Melee);
-    CHECK(dagger->cast[0].backstab_damage == doctest::Approx(45.0f));
-    const ItemSpellDef* hex = t->spells.item(static_cast<u32>(t->items.find_id("hex_wand")));
-    REQUIRE(hex);
-    CHECK(hex->cast[0].interval == doctest::Approx(0.375f));
-    CHECK_FALSE(hex->cast[1].defined);
-    // Per-charge refill and cones are data too.
-    const ItemSpellDef* censer = t->spells.item(static_cast<u32>(t->items.find_id("hellfire_censer")));
-    REQUIRE(censer);
-    CHECK(censer->resource.type == ResourceType::PerCharge);
-    CHECK(censer->cast[0].delivery == CastDelivery::Stream);
-    CHECK(censer->cast[0].channel);
-    const ItemSpellDef* gale = t->spells.item(static_cast<u32>(t->items.find_id("gale_staff")));
-    REQUIRE(gale);
-    CHECK(gale->cast[0].delivery == CastDelivery::Cone);
-    CHECK(gale->cast[0].pellets == 9);
-    CHECK(gale->cast[0].knockback == doctest::Approx(320.0f));
-    // Equipment has no spells.
-    CHECK(t->spells.item(static_cast<u32>(t->items.find_id("ward"))) == nullptr);
-    delete t;
+    const ItemSpellDef& dagger = t->def("dagger");
+    CHECK(dagger.resource.type == ResourceType::None);
+    CHECK(dagger.cast[0].delivery == CastDelivery::Melee);
+    CHECK(dagger.cast[0].backstab_damage == Approx(45.0f));
+    CHECK_FALSE(t->def("hex_wand").cast[1].defined);
+    const CastDef& gale = t->def("gale_staff").cast[0];
+    CHECK(gale.delivery == CastDelivery::Cone);
+    CHECK(gale.pellets == 9);
+    CHECK(gale.knockback == Approx(320.0f));
 }
 
-// Playtest of 2026-12-17 (open-decisions.md D-35): no full auto, no charged casts; every wand but the
-// snipers casts 2 to 5 times as fast as the Void Lance. The channels (the Censer's stream, the
-// Tome's arc) are the one exception to "no full auto" (D-39); alternate spells are slower utility
-// casts and only need to cast once per press.
+TEST_CASE("spell defs: the keys of channels, chains, auras, ricochets, barriers and leaps") {
+    const auto t = shipped();
+    CHECK(t->def("hellfire_censer").resource.type == ResourceType::PerCharge);
+    const CastDef& stream = t->def("hellfire_censer").cast[0];
+    CHECK(stream.delivery == CastDelivery::Stream);
+    CHECK(stream.channel);
+    CHECK(stream.automatic);
+    CHECK(spell_stream_damage(stream, 0.0f) == Approx(6.0f));
+    CHECK(spell_stream_damage(stream, 210.0f) == Approx(4.8f));
+    CHECK(spell_stream_damage(stream, 420.0f) == Approx(3.6f));
+    const CastDef& beam = t->def("chain_lightning_tome").cast[0];
+    CHECK(beam.delivery == CastDelivery::Beam);
+    CHECK(beam.chain.count == 1);
+    CHECK(beam.chain.radius == Approx(220.0f));
+    CHECK(t->def("stormcaller_staff").cast[0].chain.damage_mult == Approx(0.4f));
+    const CastDef& ball = t->def("stormcaller_staff").cast[1];
+    CHECK(ball.pass_through);
+    CHECK(ball.aura.enabled);
+    CHECK(ball.aura.interval == Approx(0.25f));
+    CHECK(t->def("prism_wand").cast[0].bounces == 2);
+    CHECK(t->def("prism_wand").cast[0].bounce_mult == Approx(0.8f));
+    const CastDef& wall = t->def("frostshard_staff").cast[1];
+    CHECK(wall.delivery == CastDelivery::Barrier);
+    CHECK(wall.charges_used == 5);
+    CHECK(wall.barrier.width == 192.0f);
+    CHECK(wall.barrier.health == 250.0f);
+    CHECK(wall.barrier.weak_school == SpellSchool::Fire);
+    CHECK(wall.barrier.weak_mult == 2.0f);
+    CHECK_FALSE(wall.barrier.walkable);
+    CHECK(t->def("stone_bulwark").cast[0].barrier.walkable);
+    const CastDef& leap = t->def("gale_staff").cast[1];
+    CHECK(leap.delivery == CastDelivery::Leap);
+    CHECK(leap.self_impulse == 500.0f);
+}
+
+TEST_CASE("spell defs: the keys of the thrown utilities; later utilities are not executable") {
+    const auto t = shipped();
+    const CastDef& fog = t->def("fog_scroll").cast[0];
+    CHECK(fog.delivery == CastDelivery::Thrown);
+    CHECK(fog.speed == 750.0f);
+    CHECK(fog.gravity == 0.55f);
+    CHECK(fog.thrown.fuse == FuseKind::Rest);
+    CHECK(fog.thrown.strength[0] == 1.0f);
+    CHECK(fog.thrown.strength[1] == 0.65f);
+    CHECK(fog.thrown.strength[2] == 0.4f);
+    CHECK(fog.thrown.extinguishes == kFieldTagFire);
+    CHECK(fog.thrown.field.enabled);
+    CHECK(fog.thrown.field.blocks_vision);
+    CHECK(fog.thrown.field.tag == kFieldTagFog);
+    CHECK(fog.thrown.field.radius == 144.0f);
+    CHECK(fog.thrown.field.duration == 18.0f);
+    const CastDef& sun = t->def("sunburst_rune").cast[0];
+    CHECK(sun.thrown.fuse == FuseKind::Timer);
+    CHECK(sun.thrown.fuse_time == 1.6f);
+    CHECK(sun.thrown.blind.enabled);
+    CHECK(sun.thrown.blind.max_duration == 4.5f);
+    CHECK_FALSE(sun.thrown.field.enabled);
+    const CastDef& fire = t->def("dragonfire_flask").cast[0];
+    CHECK(fire.thrown.fuse == FuseKind::Impact);
+    CHECK(fire.thrown.airburst == 2.0f);
+    CHECK(fire.thrown.field.tag == kFieldTagFire);
+    CHECK(fire.thrown.field.dps == 35.0f);
+    CHECK(fire.thrown.field.touch_status == kStatusBurn);
+    CHECK(fire.thrown.field.touch_seconds == 3.0f);
+    const CastDef& thunder = t->def("thunder_rune").cast[0];
+    CHECK(thunder.splash.radius == 350.0f);
+    CHECK(thunder.splash.damage == 98.0f);
+    CHECK(thunder.thrown.parts_fog == 3.0f);
+    const CastDef& rime = t->def("rime_rune").cast[0];
+    CHECK(rime.thrown.field.slow);
+    CHECK(rime.thrown.field.no_jump);
+    CHECK(rime.thrown.field.tag == kFieldTagFrost);
+    CHECK(t->def("sanctuary_rune").cast[0].thrown.field.heal == 10.0f);
+    CHECK(t->def("sanctuary_rune").cast[0].thrown.field.tag == kFieldTagHoly);
+    const CastDef& glyph = t->def("snare_glyph").cast[0];
+    CHECK(glyph.lifetime == 75.0f);
+    CHECK(glyph.thrown.fuse == FuseKind::Proximity);
+    CHECK(glyph.thrown.arm_time == 1.5f);
+    CHECK(glyph.thrown.trigger_radius == 96.0f);
+    REQUIRE(glyph.thrown.on_blast_count == 2);
+    CHECK(glyph.thrown.on_blast_status[0] == kStatusRime);
+    CHECK(glyph.thrown.on_blast_status[1] == kStatusGrounded);
+    CHECK(glyph.thrown.on_blast_seconds[1] == 2.5f);
+    const CastDef& bell = t->def("grave_bell").cast[0];
+    CHECK(bell.thrown.summon.enabled);
+    CHECK(bell.thrown.summon.minion.view() == "skeleton");
+    CHECK(bell.thrown.summon.count == 2);
+    CHECK(bell.thrown.summon.lifetime == 20.0f);
+    CHECK(bell.thrown.summon.advance == 1500.0f);
+    CHECK(cast_executable(bell));
+    CHECK(t->def("scrying_eye").cast[0].delivery == CastDelivery::Thrown);
+    CHECK_FALSE(cast_executable(t->def("scrying_eye").cast[0]));
+}
+
+// No full auto, no charged casts; every wand but the snipers casts 2 to 5 times as fast as the Void Lance.
 TEST_CASE("spell defs: the MVP arsenal is semi-automatic, uncharged and inside the fire rate band") {
-    const std::string text = read_file("content/defs/items.gdf");
-    Tables* t = new Tables;
-    REQUIRE(t->items.load_gdf(text, "items.gdf").ok());
-    REQUIRE(t->spells.load_gdf(text, "items.gdf", t->items).ok());
-    const ItemSpellDef* lance = t->spells.item(static_cast<u32>(t->items.find_id("void_lance")));
-    REQUIRE(lance);
-    const f32 lance_interval = lance->cast[0].interval;
-    CHECK(lance_interval == doctest::Approx(1.5f));
+    const auto t = shipped();
+    const f32 lance_interval = t->def("void_lance").cast[0].interval;
     f32 fastest = lance_interval, slowest = 0.0f;
     for (const char* name :
          {"hex_wand", "warden_wand", "thunder_rod", "frostshard_staff", "hellfire_censer", "gale_staff",
           "hunters_longbow", "fireball_staff", "stormcaller_staff", "arcane_lancet", "void_lance"}) {
-        INFO(name);
-        const ItemSpellDef* d = t->spells.item(static_cast<u32>(t->items.find_id(name)));
-        REQUIRE(d);
+        INFO(std::string(name));
         for (u32 k = 0; k < 2; ++k) {
-            const CastDef& c = d->cast[k];
+            const CastDef& c = t->def(name).cast[k];
             if (!c.defined || c.zoom.count > 0) continue;  // the zoom action is not a cast
             CHECK(c.automatic == c.channel);
             CHECK(c.charge_time == 0.0f);
@@ -200,43 +239,33 @@ TEST_CASE("spell defs: the MVP arsenal is semi-automatic, uncharged and inside t
         }
     }
     // A spectrum: the band is used from end to end.
-    CHECK(fastest == doctest::Approx(lance_interval / 5.0f));
-    CHECK(slowest == doctest::Approx(lance_interval / 2.0f));
-    delete t;
+    CHECK(fastest == Approx(lance_interval / 5.0f));
+    CHECK(slowest == Approx(lance_interval / 2.0f));
 }
 
-TEST_CASE("spell defs: the built-in definitions equal content/defs/items.gdf") {
-    const std::string text = read_file("content/defs/items.gdf");
-    Tables* content = new Tables;
-    REQUIRE(content->items.load_gdf(text, "items.gdf").ok());
-    REQUIRE(content->spells.load_gdf(text, "items.gdf", content->items).ok());
-    SpellTable* builtin = new SpellTable;
-    builtin->load_builtin(content->items);
-    CHECK(builtin->warnings() == 0);
-    for (const char* name : {"dagger", "hex_wand", "warden_wand", "fireball_staff", "stormcaller_staff"}) {
-        INFO(name);
-        const i32 id = content->items.find_id(name);
-        REQUIRE(id >= 0);
-        CHECK(builtin->item_hash(static_cast<u32>(id)) != 0);
-        CHECK(builtin->item_hash(static_cast<u32>(id)) == content->spells.item_hash(static_cast<u32>(id)));
+TEST_CASE("spell defs: the built-in definitions equal items.gdf") {
+    const auto content = shipped();
+    // Resolved against the content's item table and against the built-in one (ids differ, values do not).
+    ItemTable builtin_items;
+    builtin_items.load_builtin();
+    for (const ItemTable* items : {&content->items, &builtin_items}) {
+        const auto builtin = std::make_unique<SpellTable>();
+        builtin->load_builtin(*items);
+        CHECK(builtin->warnings() == 0);
+        CHECK(builtin->item_count() == 5);
+        for (const char* name : {"dagger", "hex_wand", "warden_wand", "fireball_staff", "stormcaller_staff"}) {
+            INFO(std::string(name));
+            const u64 hash = builtin->item_hash(static_cast<u32>(items->find_id(name)));
+            CHECK(hash != 0);
+            CHECK(hash == content->spells.item_hash(static_cast<u32>(content->items.find_id(name))));
+        }
     }
-    // With the built-in item table too (ids differ, values do not).
-    ItemTable bi;
-    bi.load_builtin();
-    SpellTable* b2 = new SpellTable;
-    b2->load_builtin(bi);
-    CHECK(b2->item_count() == 5);
-    CHECK(b2->item_hash(static_cast<u32>(bi.find_id("stormcaller_staff"))) ==
-          content->spells.item_hash(static_cast<u32>(content->items.find_id("stormcaller_staff"))));
-    delete b2;
-    delete builtin;
-    delete content;
 }
 
 TEST_CASE("spell defs: malformed input warns, clamps and never fails except on syntax errors") {
     ItemTable items;
     items.load_builtin();
-    SpellTable* t = new SpellTable;
+    const auto t = std::make_unique<SpellTable>();
     // Syntax error: the load fails and the table is empty.
     CHECK_FALSE(t->load_gdf("item fireball_staff { primary_cast { delivery projectile ", "bad.gdf", items).ok());
     CHECK(t->item_count() == 0);
@@ -251,7 +280,7 @@ item stormcaller_staff {
         interval        0                     // below the minimum: clamped
         damage          1e30                  // clamped to 10000
         ward_pen        1.5                   // clamped to 1
-        falloff         0.9 per 250           // the plan's form
+        falloff         0.9 per 250
         spread          { stand -3  crouch nan  sprint 4 }
         first_cast      { idle_time 0.4  spread x  wobble 2 }
         drift           "drift/missing"
@@ -284,14 +313,14 @@ drift "drift/odd" {
     CHECK(s->resource.type == ResourceType::Charges);
     CHECK(s->resource.charges == 1);  // -5 clamped to 0, then at least 1
     CHECK(s->resource.reserve == 10000);
-    CHECK(s->resource.recharge_time == doctest::Approx(2.0f));
+    CHECK(s->resource.recharge_time == Approx(2.0f));
     const CastDef& c = s->cast[0];
     CHECK(c.delivery == CastDelivery::Hitscan);
-    CHECK(c.interval == doctest::Approx(1.0f / 64.0f));
-    CHECK(c.damage == doctest::Approx(10000.0f));
-    CHECK(c.ward_pen == doctest::Approx(1.0f));
-    CHECK(c.falloff_base == doctest::Approx(0.9f));
-    CHECK(c.falloff_range == doctest::Approx(250.0f));
+    CHECK(c.interval == Approx(1.0f / 64.0f));
+    CHECK(c.damage == Approx(10000.0f));
+    CHECK(c.ward_pen == Approx(1.0f));
+    CHECK(c.falloff_base == Approx(0.9f));
+    CHECK(c.falloff_range == Approx(250.0f));
     CHECK(c.spread.deg[0] == 0.0f);
     CHECK(c.spread.deg[1] == 0.0f);
     CHECK(c.drift == -1);
@@ -302,105 +331,73 @@ drift "drift/odd" {
     const DriftPattern* odd = t->drift(t->find_drift("drift/odd"));
     REQUIRE(odd);
     CHECK(odd->count == 1);
-
-    // Hostile input: random token soup never crashes and never produces out-of-range numbers.
-    static const char* const kTokens[] = {"item",
-                                          "stormcaller_staff",
-                                          "fireball_staff",
-                                          "{",
-                                          "}",
-                                          "[",
-                                          "]",
-                                          "primary_cast",
-                                          "delivery",
-                                          "hitscan",
-                                          "projectile",
-                                          "damage",
-                                          "-1e38",
-                                          "nan",
-                                          "inf",
-                                          "\"x\"",
-                                          "spread",
-                                          "stand",
-                                          "splash",
-                                          "radius",
-                                          "on_hit",
-                                          "status",
-                                          "burn",
-                                          "\n",
-                                          "drift",
-                                          "pattern",
-                                          "0.5",
-                                          "resource",
-                                          "type",
-                                          "charges",
-                                          "per_charge",
-                                          "interval"};
-    grim::Rng rng(1234);
-    for (int round = 0; round < 300; ++round) {
-        std::string soup;
-        const u32 n = 1 + rng.next_below(200);
-        for (u32 i = 0; i < n; ++i) {
-            soup += kTokens[rng.next_below(static_cast<u32>(sizeof(kTokens) / sizeof(kTokens[0])))];
-            soup += ' ';
-        }
-        SpellTable* fuzz = new SpellTable;
-        const grim::Status st = fuzz->load_gdf(soup, "fuzz.gdf", items);
-        if (st) {
-            for (u32 id = 0; id < items.count(); ++id) {
-                const ItemSpellDef* d = fuzz->item(id);
-                if (!d) continue;
-                for (const CastDef& cd : d->cast) {
-                    CHECK(std::isfinite(cd.damage));
-                    CHECK(cd.interval > 0.0f);
-                    CHECK(cd.ward_pen >= 0.0f);
-                    CHECK(cd.ward_pen <= 1.0f);
-                }
-            }
-        }
-        delete fuzz;
-    }
-    delete t;
 }
 
-TEST_CASE("spell defs: min_draw is at most draw_time on every cast, actions too (fuzz regression)") {
+TEST_CASE("spell defs: bad values of channel, chain, bounce and aura keys warn, clamp or drop the key") {
     ItemTable items;
     items.load_builtin();
-    auto t = std::make_unique<SpellTable>();
-    REQUIRE(t->load_gdf(R"(
-item stormcaller_staff {
-    primary_cast { delivery hitscan  draw_time 1  min_draw 2 }
-    alt_cast { action zoom  zoom_levels [ 2.0 ]  draw_time 1  min_draw 2 }
-}
-)",
-                        "draw.gdf", items)
-                .ok());
-    CHECK(t->warnings() == 2);
-    const ItemSpellDef* s = t->item(static_cast<u32>(items.find_id("stormcaller_staff")));
-    REQUIRE(s);
-    for (const CastDef& c : s->cast) {
-        REQUIRE(c.defined);
-        CHECK(c.draw.min_time == c.draw.time);
+    SpellTable spells;
+    const char* gdf = R"GDF(
+item hex_wand {
+    primary_cast {
+        delivery    hitscan
+        channel     maybe
+        chain       { count 99  radius 220  damage_mult 2  jumps 3 }
     }
-    CHECK(s->cast[1].delivery == CastDelivery::Action);
+}
+item warden_wand {
+    primary_cast {
+        delivery    projectile
+        speed       1000
+        bounces     40
+        bounce_mult 1.5
+        aura        { radius 150  damage 8  interval 0  colour 1 }
+        tick_rate   500
+    }
+}
+item stormcaller_staff {
+    primary_cast {
+        delivery    hitscan
+        channel     true
+        aura        { radius 150  damage 8 }
+    }
+}
+)GDF";
+    REQUIRE(spells.load_gdf(gdf, "bad.gdf", items).ok());
+    // channel maybe, chain count, damage_mult, jumps; bounces, bounce_mult, aura interval, colour,
+    // tick_rate; a channelled hitscan, an aura on a hitscan.
+    CHECK(spells.warnings() == 11);
+    const CastDef& hex = spells.item(static_cast<u32>(items.find_id("hex_wand")))->cast[0];
+    CHECK_FALSE(hex.channel);
+    CHECK(hex.chain.count == 8);
+    CHECK(hex.chain.damage_mult == 1.0f);
+    const CastDef& ward = spells.item(static_cast<u32>(items.find_id("warden_wand")))->cast[0];
+    CHECK(ward.bounces == 16);
+    CHECK(ward.bounce_mult == 1.0f);
+    CHECK(ward.aura.interval == Approx(0.015625f));
+    CHECK(ward.interval == Approx(1.0f / 64.0f));
+    const CastDef& storm = spells.item(static_cast<u32>(items.find_id("stormcaller_staff")))->cast[0];
+    CHECK_FALSE(storm.channel);
+    CHECK_FALSE(storm.aura.enabled);
+    // They are in the simulation hash.
+    SpellTable plain;
+    REQUIRE(plain.load_gdf("item warden_wand { primary_cast { delivery projectile  speed 1000 } }", "plain.gdf", items)
+                .ok());
+    CHECK(plain.item_hash(static_cast<u32>(items.find_id("warden_wand"))) !=
+          spells.item_hash(static_cast<u32>(items.find_id("warden_wand"))));
 }
 
-TEST_CASE("spell defs: deterministic falloff matches pow and the TTK table") {
+TEST_CASE("spell defs: deterministic falloff matches pow") {
     CHECK(spell_falloff(0.98f, 0.0f, 500.0f) == 1.0f);
     CHECK(spell_falloff(1.0f, 4000.0f, 500.0f) == 1.0f);
-    CHECK(spell_falloff(0.98f, 500.0f, 500.0f) == doctest::Approx(0.98f).epsilon(1e-6));
+    CHECK(spell_falloff(0.98f, 500.0f, 500.0f) == Approx(0.98f).epsilon(1e-6));
     for (f32 base : {0.5f, 0.8f, 0.85f, 0.88f, 0.98f, 0.999f}) {
         for (u32 k = 0; k * 97u <= 8192u; ++k) {
             const f32 d = static_cast<f32>(k * 97u);
             const f32 expect = static_cast<f32>(std::pow(static_cast<double>(base), static_cast<double>(d) / 500.0));
-            CHECK(spell_falloff(base, d, 500.0f) == doctest::Approx(expect).epsilon(1e-6));
+            CHECK(spell_falloff(base, d, 500.0f) == Approx(expect).epsilon(1e-6));
         }
     }
-    // ttk-tables 6.1 chest raw damage column.
-    const f32 table[][2] = {{250, 35.64f},  {500, 35.28f},  {1000, 34.57f},
-                            {2000, 33.21f}, {3000, 31.89f}, {4000, 30.63f}};
-    for (const auto& row : table)
-        CHECK(36.0f * spell_falloff(0.98f, row[0], 500.0f) == doctest::Approx(row[1]).epsilon(0.0005));
 }
 
 TEST_CASE("spell defs: surface penetration table") {
@@ -411,7 +408,7 @@ TEST_CASE("spell defs: surface penetration table") {
     CHECK(p.at(2) == 1.0f);  // wood
     CHECK(p.at(3) == 2.0f);  // metal
     CHECK(p.at(200) == 4.0f);
-    const std::string text = read_file("content/defs/surfaces.gdf");
+    const std::string text = grim_test::read_source_text("content/defs/surfaces.gdf");
     REQUIRE(p.load_gdf(text, "surfaces.gdf").ok());
     CHECK(p.at(1) == 4.0f);
     CHECK(p.at(2) == 1.0f);

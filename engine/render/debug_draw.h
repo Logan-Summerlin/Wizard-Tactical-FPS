@@ -1,14 +1,6 @@
-// World-space debug lines, drawn with the frame's main view (render_set_view)
-// in the kRenderStageDebug3D stage. For development visualisation only
-// (collision hulls, hitboxes, traces, light radii, nav meshes): calls are
-// cheap appends into a per-frame streaming buffer and are cleared every frame.
-//
-//   debug_line(a, b, rgba8(255, 0, 0));                  // depth-tested
-//   debug_box(bounds, rgba8(0, 255, 0), DEBUG_NO_DEPTH); // always on top
-//   debug_axes(origin, 32.0f);                           // X red, Y green, Z blue
-//
-// Record between render_begin_frame and the stage (or from a stage ordered
-// before it). Nothing is drawn in a frame without a view.
+// World-space debug lines, drawn with the frame's main view (render_set_view) in the kRenderStageDebug3D stage. For
+// development visualisation only (collision hulls, hitboxes, traces, light radii, nav meshes): calls are cheap appends
+// into a per-frame streaming buffer and are cleared every frame.
 #pragma once
 
 #include "engine/core/math.h"

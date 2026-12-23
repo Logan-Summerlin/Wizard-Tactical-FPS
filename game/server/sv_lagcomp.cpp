@@ -1,4 +1,4 @@
-// Lag compensation history and rewind (docs/design/spells.md 6.3).
+// Lag compensation history and rewind.
 #include "game/server/sv_lagcomp.h"
 
 namespace game {

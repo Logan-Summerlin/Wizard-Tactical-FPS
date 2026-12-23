@@ -1,7 +1,6 @@
-// The barrier and leap deliveries of item casts (arsenal-v2 2.10, 2.11): an item's `delivery
-// barrier` raises a wall through the shared barrier code (sv_barrier.h) with the item's size,
-// health, weakness and walkability, one per item and caster; `delivery leap` adds `self_impulse`
-// to the caster, opposite to the aim, and takes it off the ground.
+// The barrier and leap deliveries of item casts: an item's `delivery barrier` raises a wall through the shared barrier
+// code (sv_barrier.h) with the item's size, health, weakness and walkability, one per item and caster; `delivery leap`
+// adds `self_impulse` to the caster, opposite to the aim, and takes it off the ground.
 #include "game/server/sv_barrier.h"
 #include "game/server/sv_combat.h"
 #include "game/shared/effect_events.h"

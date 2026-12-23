@@ -1,43 +1,6 @@
-// Canonical simulation state dumps (QA principles 7 and 16; replay goldens in
-// tests/golden/replay/README.md).
-//
-// A state dump is a versioned, fixed-order, human-readable text description
-// of everything a GameWorld simulates: the tick, the settings, every player
-// (pmove state, health, ward, items, statuses, spell state), every non-free
-// entity (core fields plus its mover / trigger / dummy / breakable / light /
-// projectile component and spell burn state) and the world-level state that
-// affects the simulation (RNG seed, config string hash, switched light
-// styles). Unlike GameWorld::state_hash() it can be compared within
-// tolerances, so the same golden works on every compiler (ADR-0012: bit
-// equality is informational, consistency within 1/64 u is the gate), and a
-// difference names the first differing entity and field.
-//
-// Format (version kStateDumpVersion), one record per line:
-//
-//   statedump 1
-//   tick 128
-//   world map=corridor checksum=... seed=... ...
-//   <kind> [<key>] <field>=<value> <field>=<value> ...
-//   ...
-//   end
-//
-// Values never contain spaces: vectors and lists are comma separated, floats
-// use the shortest text that round-trips (std::to_chars), strings escape
-// every byte outside '!'..'~' and '\', '=' as \xHH, entity references are
-// "index:generation" ('-' = none). Records appear in a fixed order: world,
-// movevars, rules, cs, lightstyle*, spells, sunder (GameMode::Sunder only),
-// then every live entity in index order, each "ent" line followed by its
-// components (player / economy (Sunder) / pmove / spell for players, mover,
-// trigger, dummy, breakable, light, dropped, projectile, burn).
-//
-// Every field has a comparison class (state_dump_field_class): positions and
-// distances, velocities, angles, amounts (health, ward, damage), fractions,
-// timers, or exact (integers, enums, flags, ticks, counts, names, hashes,
-// settings). Tolerances are absolute per component (DumpTolerances; the
-// reasoning is in tests/golden/replay/README.md).
-//
-// Writing a dump reads the world only (const) and allocates (TextBuilder):
-// diagnostics/tools code, never called per tick by the simulation.
+// Canonical simulation state dumps. Unlike GameWorld::state_hash() it can be compared within tolerances, so the same
+// golden works on every compiler (consistency within 1/64 u is the gate), and a difference names the first differing
+// entity and field.
 #pragma once
 
 #include <string_view>
@@ -51,16 +14,13 @@ namespace game {
 
 inline constexpr u32 kStateDumpVersion = 1;
 
-// Info: never compared. Either a derived, human-readable aid ("movevars
-// nondefault", relative to the build's defaults; the movevars hash covers the
-// values exactly) or the identity of an input whose change is reported
-// separately and gated by its effect ("spells defs_hash").
+// Info: never compared.
 enum class DumpClass : u8 { Exact, Position, Velocity, Angle, Amount, Fraction, Time, Info, Count };
 inline constexpr u32 kDumpClassCount = static_cast<u32>(DumpClass::Count);
 
-// Absolute per-component tolerances (README "Tolerance policy").
+// Absolute per-component tolerances.
 struct DumpTolerances {
-    f64 position = 1.0 / 64.0;    // u: ADR-0012 golden tolerance
+    f64 position = 1.0 / 64.0;    // u
     f64 velocity = 1.0 / 16.0;    // u/s: half the 1/8 u/s wire quantum; moves 1/1024 u per tick
     f64 angle = 1.0 / 256.0;      // degrees: below the 360/65536 deg wire quantum
     f64 amount = 1.0 / 64.0;      // health, ward, damage points
@@ -73,18 +33,9 @@ f64 dump_class_tolerance(DumpClass cls, const DumpTolerances& tol);
 // Comparison class of `field` in records of `kind` (Exact for unknown names).
 DumpClass state_dump_field_class(std::string_view kind, std::string_view field);
 
-// Identity of a compiled map for simulation purposes: a hash of exactly what
-// the simulation reads from the .gbsp (entities, planes, materials, models,
-// brushes, brush sides, and each face's plane, material, flags and bounds),
-// leaving out render and network data (vertices, indices, lightmap placement,
-// the BSP tree, the PVS, lighting). A GDEM demo names its map by the .gbsp
-// source checksum, which covers the whole .bsp; ericw's light and vis are not
-// deterministic (two compiles of the same .map differ in the lightmaps and,
-// sometimes, in PVS bits), so a recompiled map has a new checksum although
-// nothing the simulation reads changed. State dumps print this hash instead
-// of the checksum, and replay_demo() (sv_replay.h) accepts such a relit map
-// when this hash matches the recorded one while refusing any map whose
-// collision, surfaces or entities differ.
+// Identity of a compiled map for simulation purposes: a hash of exactly what the simulation reads from the .gbsp
+// (entities, planes, materials, models, brushes, brush sides, and each face's plane, material, flags and bounds),
+// leaving out render and network data (vertices, indices, lightmap placement, the BSP tree, the PVS, lighting).
 u64 map_simulation_hash(const grim::BspMap& bsp);
 
 // Appends the canonical dump of `world` ("statedump" .. "end", newline
@@ -92,12 +43,11 @@ u64 map_simulation_hash(const grim::BspMap& bsp);
 void state_dump_write(const GameWorld& world, grim::TextBuilder& out);
 
 class StateDump;
-// Checks a parsed dump against the record schema (every record kind known,
-// its fields present in schema order).
-// Returns the number of violations; the first is described in `first`.
+// Checks a parsed dump against the record schema (every record kind known, its fields present in schema order). Returns
+// the number of violations; the first is described in `first`.
 u32 state_dump_schema_violations(const StateDump& dump, grim::TextBuilder* first);
 
-// ---- Parsing ------------------------------------------------------------------------------
+// ---- Parsing ----
 struct DumpField {
     std::string_view name;
     std::string_view value;
@@ -115,9 +65,8 @@ struct DumpRecord {
 class StateDump {
 public:
     StateDump() : records_(grim::MemTag::Temp), fields_(grim::MemTag::Temp) {}
-    // Parses one dump: "statedump <version>" ... "end" (lines before
-    // "statedump" are not allowed; text after "end" is ignored). `line_base`
-    // is added to reported line numbers (dumps inside a larger file).
+    // Parses one dump: "statedump <version>" ... "end" (lines before "statedump" are not allowed; text after "end" is
+    // ignored). `line_base` is added to reported line numbers (dumps inside a larger file).
     grim::Status parse(std::string_view text, u32 line_base = 0);
 
     u32 version() const { return version_; }
@@ -137,7 +86,7 @@ private:
     grim::Array<DumpField> fields_;
 };
 
-// ---- Comparison ------------------------------------------------------------------------------
+// ---- Comparison ----
 enum class DumpDiffKind : u8 {
     None,
     Value,          // a field differs beyond its tolerance (or an exact field differs)
@@ -180,9 +129,7 @@ bool state_dump_compare(const StateDump& expected, const StateDump& actual, cons
 bool state_dump_compare_text(std::string_view expected, std::string_view actual, const DumpTolerances& tolerances,
                              DumpCompareResult* result);
 
-// One line describing a difference:
-//   "tick 256: pmove 0 (player 'runner') origin[0] [position]: expected 123.25, actual 123.3125
-//    (|diff| 0.0625 > 0.015625; expected line 41, actual line 41)"
+// One line describing a difference.
 void state_dump_format_difference(const DumpDifference& diff, grim::TextBuilder& out);
 
 }  // namespace game

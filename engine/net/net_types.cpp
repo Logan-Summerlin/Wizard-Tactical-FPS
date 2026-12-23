@@ -31,19 +31,7 @@ const char* net_disconnect_reason_name(u32 reason) {
     return reason >= kNetDisconnectUser ? "user" : "unknown";
 }
 
-const char* net_event_type_name(NetEventType type) {
-    switch (type) {
-        case NetEventType::None: return "none";
-        case NetEventType::Connected: return "connected";
-        case NetEventType::Disconnected: return "disconnected";
-        case NetEventType::Received: return "received";
-    }
-    return "invalid";
-}
-
-// ---------------------------------------------------------------------------
-// NetAddress
-// ---------------------------------------------------------------------------
+// ---- NetAddress ----
 
 namespace {
 
@@ -138,9 +126,7 @@ FixedString<32> NetAddress::to_string() const {
     return FixedString<32>(buffer);
 }
 
-// ---------------------------------------------------------------------------
-// Clocks
-// ---------------------------------------------------------------------------
+// ---- Clocks ----
 
 namespace {
 

@@ -1,30 +1,13 @@
-# Fuzz targets (QA principles section 5; usage in tests/fuzz/README.md).
-#
-#   tests/fuzz/<name>_fuzz.cpp      -> executable grim_fuzz_<name>
-#   tests/fuzz/corpus/<name>/       seed + minimised corpus (committed)
-#   tests/fuzz/regressions/<name>/  every crasher ever found, minimised (committed)
-#   tests/fuzz/dict/<name>.dict     libFuzzer dictionary (optional)
-#
-# Every build configuration builds the targets and registers a ctest
-# "fuzz_replay_<name>" that runs the corpus and the regressions once:
-#   * GRIM_FUZZ=OFF (GCC, MSVC, plain Clang, ASan/UBSan, TSan, coverage):
-#     linked with fuzz_main.cpp, a portable replay driver;
-#   * GRIM_FUZZ=ON (linux-fuzz preset): linked with libFuzzer via
-#     grim_fuzz_link(); ctest passes -runs=0 so libFuzzer only replays.
-# Fuzzing itself: tools/ci/fuzz.py --build <linux-fuzz build>.
-#
-# Targets on client modules (render, audio) exist only with GRIM_BUILD_CLIENT,
-# tool targets only with GRIM_BUILD_TOOLS. A target lists exactly the modules
-# it needs (DEPS), like the per-module unit tests.
-
-set(GRIM_FUZZ_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+# Fuzz targets: <name>_fuzz.cpp -> grim_fuzz_<name>, built in every configuration. ctest
+# fuzz_replay_<name> runs corpus/<name>.zip (unpacked into the build tree) and regressions/<name>/
+# once: with fuzz_main.cpp, or with libFuzzer (-runs=0) when GRIM_FUZZ=ON. See README.md.
 
 function(grim_add_fuzz_target name)
     cmake_parse_arguments(F "" "" "DEPS" ${ARGN})
     set(_exe grim_fuzz_${name})
-    set(_srcs "${GRIM_FUZZ_DIR}/${name}_fuzz.cpp")
+    set(_srcs ${name}_fuzz.cpp)
     if(NOT GRIM_FUZZ)
-        list(APPEND _srcs "${GRIM_FUZZ_DIR}/fuzz_main.cpp")
+        list(APPEND _srcs fuzz_main.cpp)
     endif()
     add_executable(${_exe} ${_srcs})
     target_include_directories(${_exe} PRIVATE "${GRIM_ROOT_DIR}")
@@ -32,18 +15,25 @@ function(grim_add_fuzz_target name)
     grim_apply_flags(${_exe} TEST)
     if(GRIM_FUZZ)
         grim_fuzz_link(${_exe})
-        # A failing replay writes its input to ./crash-* by default; the test runs
-        # in tests/fuzz, so send artifacts to the build tree instead.
+        # libFuzzer writes the input of a failing replay to the build tree.
         set(_replay_args -runs=0 "-artifact_prefix=${CMAKE_CURRENT_BINARY_DIR}/replay_${name}_")
-    else()
-        set(_replay_args "")
     endif()
-    add_test(NAME fuzz_replay_${name}
-             COMMAND ${_exe} ${_replay_args} "corpus/${name}" "regressions/${name}")
-    # UBSan reports must fail the replay in every sanitizer build: GCC's linux-asan
-    # compiles in recover mode (report and continue), so halt explicitly.
-    set_tests_properties(fuzz_replay_${name} PROPERTIES WORKING_DIRECTORY "${GRIM_FUZZ_DIR}" LABELS fuzz
-        ENVIRONMENT "UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1:suppressions=${GRIM_ROOT_DIR}/tools/ci/ubsan.supp")
+    set(_zip "${CMAKE_CURRENT_SOURCE_DIR}/corpus/${name}.zip")
+    set(_corpus "${CMAKE_CURRENT_BINARY_DIR}/corpus/${name}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_zip}")
+    if("${_zip}" IS_NEWER_THAN "${_corpus}")
+        file(REMOVE_RECURSE "${_corpus}")
+        file(ARCHIVE_EXTRACT INPUT "${_zip}" DESTINATION "${_corpus}" TOUCH)
+        file(TOUCH "${_corpus}")
+    endif()
+    set(_inputs "${_corpus}")
+    if(IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/regressions/${name}")
+        list(APPEND _inputs "${CMAKE_CURRENT_SOURCE_DIR}/regressions/${name}")
+    endif()
+    add_test(NAME fuzz_replay_${name} COMMAND ${_exe} ${_replay_args} ${_inputs})
+    # GCC's linux-asan compiles UBSan in recover mode, so make reports fatal here.
+    set_tests_properties(fuzz_replay_${name} PROPERTIES LABELS fuzz ENVIRONMENT
+        "UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1:suppressions=${GRIM_ROOT_DIR}/tools/ci/ubsan.supp")
 endfunction()
 
 # engine/core
@@ -63,7 +53,7 @@ grim_add_fuzz_target(entity_schema DEPS grim_bsp grim_core)
 grim_add_fuzz_target(gmdl        DEPS grim_anim grim_fs grim_core)
 grim_add_fuzz_target(net         DEPS grim_net grim_core)
 grim_add_fuzz_target(navmesh     DEPS grim_nav grim_core)
-# game/shared (game protocol, snapshots, user commands, demos; in server-only builds too)
+# game/shared
 grim_add_fuzz_target(netproto    DEPS game_shared grim_core)
 grim_add_fuzz_target(snapshot    DEPS game_shared grim_core)
 grim_add_fuzz_target(usercmd     DEPS game_shared grim_core)

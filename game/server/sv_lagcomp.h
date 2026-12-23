@@ -1,30 +1,6 @@
-// Lag compensation for hitscan, beams and melee (PROJECT_PLAN 8.7;
-// docs/design/spells.md 6.3).
-//
-// LagCompHistory keeps one second (64 ticks) of hit box transforms for every
-// character (players and training dummies; minions later): the model origin
-// (feet), yaw, pose and alive flag -- 28 bytes per character per tick, from
-// which CharacterHitboxModel rebuilds the oriented boxes exactly. The server
-// records a frame at the end of every tick with the time stamp the snapshot
-// of that tick carries (GameWorld::tick() + 1, i.e. PlayerState::server_tick).
-//
-// LagCompensator is the rewind/restore API used by a hitscan cast:
-//
-//   const f32 t = LagCompensator::target_time(cmd, world.tick(), sv_maxunlag, shot.time);
-//   if (lagcomp.rewind(history, hitbox_model, t, shooter.index())) { ...trace lagcomp's boxes... }
-//   lagcomp.restore();
-//
-// target time = cmd.tick - cmd.interp_ticks + fire time within the command
-// (fire_fraction / 256), clamped to [now - sv_maxunlag, now]. rewind()
-// builds the hit boxes of every character recorded at that time (linear
-// interpolation of position and yaw between the two neighbouring frames;
-// discontinuities larger than kLagCompSnapDistance snap to the nearer frame)
-// into a scratch table; restore() discards it. The world itself is never
-// moved, so nothing can be left rewound by mistake. Rewinding to the present
-// (no latency: the sandbox, bots) is a no-op that returns false; callers then
-// trace the live hit boxes.
-//
-// Memory per world: history 64 x 2.7 KB = 172 KB, rewound boxes 120 KB.
+// Lag compensation for hitscan, beams and melee. LagCompHistory keeps one second (64 ticks) of hit box transforms for
+// every character (players and training dummies; minions later): the model origin (feet), yaw, pose and alive flag --
+// 28 bytes per character per tick, from which CharacterHitboxModel rebuilds the oriented boxes exactly.
 #pragma once
 
 #include "game/shared/hitbox.h"
@@ -54,17 +30,15 @@ struct LagCompFrame {
 class LagCompHistory {
 public:
     void clear();
-    // Stores a frame for `tick` (ascending entity order required), replacing
-    // the oldest one when full. A frame for an older or equal tick than the
-    // newest resets the history first (map restart, time going backwards).
+    // Stores a frame for `tick` (ascending entity order required), replacing the oldest one when full. A frame for an
+    // older or equal tick than the newest resets the history first (map restart, time going backwards).
     void record(u32 tick, const LagCompRecord* records, u32 count);
     u32 frame_count() const { return count_; }
     u32 newest_tick() const;
     u32 oldest_tick() const;
     const LagCompFrame* frame_at(u32 tick) const;  // exact tick, nullptr if not stored
-    // State of `entity` at fractional time `t` (ticks), interpolated between
-    // the two frames around t. False when t is outside the history or the
-    // entity (with this handle) is in neither frame.
+    // State of `entity` at fractional time `t` (ticks), interpolated between the two frames around t. False when t is
+    // outside the history or the entity (with this handle) is in neither frame.
     bool sample(u32 entity, u32 handle, f32 t, LagCompRecord* out) const;
 
 private:
@@ -75,14 +49,12 @@ private:
 
 class LagCompensator {
 public:
-    // Rewind time for a command executed at server tick `now_tick` (the time
-    // stamp of the latest snapshot is `now_tick`). `shot_time` is the cast's
-    // sub-tick time (tick * 256 + fraction): its fraction is the fire_fraction.
+    // Rewind time for a command executed at server tick `now_tick` (the time stamp of the latest snapshot is
+    // `now_tick`). `shot_time` is the cast's sub-tick time (tick * 256 + fraction): its fraction is the fire_fraction.
     static f32 target_time(const UserCmd& cmd, u32 now_tick, f32 max_unlag_seconds, u32 shot_time);
 
-    // Builds the hit boxes of every character alive at time `t`, except
-    // `shooter_entity`. Returns false (and stays inactive) when t is the
-    // present or no frame covers it.
+    // Builds the hit boxes of every character alive at time `t`, except `shooter_entity`. Returns false (and stays
+    // inactive) when t is the present or no frame covers it.
     bool rewind(const LagCompHistory& history, const CharacterHitboxModel& model, f32 t, u32 shooter_entity);
     void restore();
     bool active() const { return active_; }

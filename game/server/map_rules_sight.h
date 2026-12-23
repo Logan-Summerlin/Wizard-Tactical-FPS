@@ -1,6 +1,5 @@
-// Internal to the map rules (map_rules.cpp, map_rules_contact.cpp, map_rules_sight.cpp): route
-// timing shared by the rule groups, and the groups the other two files add to a report.
-// Callers use map_rules.h.
+// Internal to the map rules (map_rules.cpp, map_rules_contact.cpp, map_rules_sight.cpp): route timing shared by the
+// rule groups, and the groups the other two files add to a report. Callers use map_rules.h.
 #pragma once
 
 #include "game/server/map_rules.h"

@@ -1,5 +1,4 @@
-// .gqc sidecar parsing (GDF; schema in tools/content_gen/README.md and
-// docs/design/content-tools.md).
+// .gqc sidecar parsing (GDF).
 #include <cmath>
 #include <cstdlib>
 #include <string>

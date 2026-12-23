@@ -1,4 +1,4 @@
-// The nearest navmesh point out of the enemies' sight (see bot_cover.h, docs/design/bots.md 5).
+// The nearest navmesh point out of the enemies' sight (see bot_cover.h).
 #include "game/server/bot_cover.h"
 
 namespace game {

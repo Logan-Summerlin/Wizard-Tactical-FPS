@@ -1,5 +1,4 @@
-// The archetypes GameSystem: picks, passives, the Arcane Barrier and the Hex Mark (see
-// sv_archetypes.h; docs/design/archetypes.md).
+// The archetypes GameSystem: picks, passives, the Arcane Barrier and the Hex Mark (see sv_archetypes.h).
 #include "game/server/sv_archetypes.h"
 
 #include "engine/core/log.h"
@@ -76,7 +75,7 @@ void play_sound(GameWorld& w, EntityHandle source, std::string_view name, Vec3 a
     combat_sound_event(w, source, w.config_strings().sound_index(name), at);
 }
 
-// ---- Picks --------------------------------------------------------------------------------------------
+// ---- Picks ----
 
 bool limit_allows(const GameWorld& w, u8 team, i32 id, i32 slot) {
     return sv_archetype_team_count(w, team, id, slot) < w.rules().archetype_limit;
@@ -129,7 +128,7 @@ void pick(GameWorld& w, u32 slot, u16 arg) {
     set_archetype(w, slot, id);
 }
 
-// ---- The Arcane Barrier ----------------------------------------------------------------------------------
+// ---- The Arcane Barrier ----
 
 void cast_barrier(GameWorld& w, u32 slot, const SignatureDef& sig, const UserCmd& cmd) {
     PlayerComponent& p = *w.player(slot);
@@ -165,7 +164,7 @@ void cast_barrier(GameWorld& w, u32 slot, const SignatureDef& sig, const UserCmd
     }
 }
 
-// ---- The Hex Mark ---------------------------------------------------------------------------------------------
+// ---- The Hex Mark ----
 
 void cast_bolt(GameWorld& w, u32 slot, const SignatureDef& sig, const UserCmd& cmd) {
     PlayerComponent& p = *w.player(slot);
@@ -206,7 +205,7 @@ void cast_bolt(GameWorld& w, u32 slot, const SignatureDef& sig, const UserCmd& c
     }
 }
 
-// The first enemy player the bolt hits is Marked (archetypes.md 3).
+// The first enemy player the bolt hits is Marked.
 void mark(GameWorld& w, EntityHandle caster, const SignatureDef& sig, u32 victim_slot, Vec3 from) {
     PlayerComponent& v = *w.player(victim_slot);
     const u32 end = status_apply(v.status_end_tick, sig.status, w.tick(), sig.status_duration);
@@ -275,7 +274,7 @@ void run_bolts(GameWorld& w) {
     sw->live_dirty = true;
 }
 
-// ---- Hooks -----------------------------------------------------------------------------------------------------
+// ---- Hooks ----
 
 void hook_map_load(GameWorld& w, void*) {
     if (!registry().loaded) load_table();
@@ -397,7 +396,7 @@ void hook_player_action(GameWorld& w, EntityHandle h, PlayerAction action, u16 a
 
 }  // namespace
 
-// ---- API -------------------------------------------------------------------------------------------------------
+// ---- API ----
 
 const ArchetypeTable& sv_archetypes() {
     if (!registry().loaded) load_table();

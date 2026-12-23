@@ -1,61 +1,16 @@
-# Compiler policy for Grimoire / SPELLSTRIKE (see docs/adr/ADR-0001 and ADR-0012).
-#
-#   grim_apply_flags(<target> RUNTIME|TOOL|TEST)
-#
-#   RUNTIME: engine/ and game/ code and the shipping executables.
-#            C++20, no exceptions, no RTTI, warnings as errors, no fast-math,
-#            no FP contraction (prediction consistency, ADR-0006).
-#   TOOL:    content tools. Same warnings, exceptions and STL allowed.
-#   TEST:    tests. Same warnings, exceptions allowed (doctest).
-#
-#   grim_fuzz_link(<target>)   GRIM_FUZZ builds only: links an executable
-#            (whose sources define LLVMFuzzerTestOneInput, not main) with
-#            libFuzzer (-fsanitize=fuzzer).
-#
-# Instrumented build modes (options in the root CMakeLists.txt, presets in
-# CMakePresets.json):
-#   GRIM_SANITIZE=<list>  -fsanitize=<list> on first- and third-party code
-#                         (linux-asan: address,undefined; linux-tsan: thread).
-#                         Third-party libraries built by vcpkg get the same
-#                         instrumentation from their triplet
-#                         (cmake/GrimVcpkg.cmake, third_party/vcpkg/triplets);
-#                         grim_third_party_flags() below covers the header-only
-#                         libraries compiled in third_party/.
-#   GRIM_COVERAGE         Clang only. -fprofile-instr-generate
-#                         -fcoverage-mapping on first-party code (third-party
-#                         is not instrumented). Raw profiles go to
-#                         <build>/profraw/%m.profraw (one merged file per
-#                         binary) unless LLVM_PROFILE_FILE is set.
-#   GRIM_FUZZ             Clang only. First- and third-party code with
-#                         -fsanitize=fuzzer-no-link,address,undefined and
-#                         -fno-sanitize-recover=undefined; defines
-#                         GRIM_FUZZING_BUILD=1 on first-party targets.
-#   GRIM_FRAME_POINTERS   -fno-omit-frame-pointer everywhere (linux-profile:
-#                         Tracy call stacks, perf --call-graph fp).
-#   GRIM_GFX_VALIDATION   defines GRIM_GFX_VALIDATION=1 (default of the
-#                         -gfxdebug switch) and SOKOL_DEBUG for tp_sokol.
-#
-# Strict warnings (GCC/Clang; QA principles section 4, measured per flag in
-# the QA-1 report of agent b1-static):
-#   GRIM_STRICT_WARNINGS         ON: first-party targets get GRIM_STRICT_FLAGS_*
-#                                on top of -Wall -Wextra (errors with GRIM_WERROR).
-#   GRIM_STRICT_WARNINGS_EXEMPT  targets that keep the base set only. Empty since
-#                                QA-2 (game code and its tests were brought under
-#                                the strict set); kept as an escape hatch for a
-#                                newly vendored-in or generated target, which must
-#                                carry a written reason (tools/ci/check_suppressions.py).
+# Compiler policy: grim_apply_flags(<target> RUNTIME|TOOL|TEST).
+#   RUNTIME  engine, game, shipped executables: no exceptions, no RTTI, no fast-math, no FP contraction
+#            (client prediction needs the same results as the server)
+#   TOOL     content tools: exceptions allowed        TEST  doctest: exceptions allowed
+# grim_fuzz_link(<target>) links a fuzz target with libFuzzer. Build modes (options in the root CMakeLists.txt):
+# GRIM_SANITIZE, GRIM_COVERAGE (Clang), GRIM_FUZZ (Clang), GRIM_FRAME_POINTERS, GRIM_GFX_VALIDATION. Third-party
+# libraries get the same instrumentation from their vcpkg triplet (cmake/GrimVcpkg.cmake).
 
 option(GRIM_STRICT_WARNINGS "Strict warning set (-Wshadow -Wconversion -Wsign-conversion ...) on first-party targets" ON)
 set(GRIM_STRICT_WARNINGS_EXEMPT "" CACHE STRING "Targets without the strict warning set (';'-separated)")
-# Build directories configured before QA-2 cached the old game-code exemption
-# list in this variable; drop exactly those values so they pick up the strict set.
-if(GRIM_STRICT_WARNINGS_EXEMPT MATCHES "^game_shared;game_server;game_client_net;game_client;spellstrike_ds;spike_netsim;grim_tests_game")
-    set(GRIM_STRICT_WARNINGS_EXEMPT "" CACHE STRING "Targets without the strict warning set (';'-separated)" FORCE)
-endif()
 
-# Flags with zero or few (fixed) findings in non-game code, or bug-prone ones.
-# Rejected flags and their numbers: see the b1-static report (-Wdouble-promotion,
-# -Wcast-align=strict, -Wcomma, -Wuseless-cast, -Wfloat-equal, -Wold-style-cast, ...).
+# Tried and rejected as noise: -Wdouble-promotion, -Wcast-align=strict, -Wcomma, -Wuseless-cast, -Wfloat-equal,
+# -Wold-style-cast.
 set(GRIM_STRICT_FLAGS_COMMON
     -Wshadow                      # GCC: also members and globals; Clang: see -Wshadow-all below
     -Wconversion                  # implicit narrowing, int <-> float (GCC: -Wfloat-conversion included)
@@ -151,10 +106,9 @@ function(grim_apply_flags target kind)
     if(MSVC)
         target_compile_options(${target} PRIVATE
             /W4 /permissive- /utf-8 /Zc:__cplusplus /Zc:preprocessor /fp:precise /MP
-            # Parity with the GCC/Clang strict set (QA-2): C4100 (= -Wunused-parameter),
-            # C4244 (= -Wconversion / -Wfloat-conversion) and C4267 (size_t narrowing, Clang's
-            # -Wshorten-64-to-32) are on. The disabled ones below have no GCC/Clang counterpart
-            # in the strict set or are about language extensions we use on purpose.
+            # Parity with the GCC/Clang strict set: C4100 (= -Wunused-parameter), C4244 (= -Wconversion /
+            # -Wfloat-conversion) and C4267 (size_t narrowing, Clang's -Wshorten-64-to-32) are on. The disabled ones
+            # below have no GCC/Clang counterpart in the strict set or are about language extensions we use on purpose.
             /wd4201   # nameless struct/union
             /wd4324   # structure padded due to alignment specifier
             /wd4127   # conditional expression is constant
@@ -189,7 +143,7 @@ function(grim_apply_flags target kind)
         if(kind STREQUAL "RUNTIME")
             target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>)
         endif()
-        # Instruction-set baseline: x86-64-v2 (SSE4.2, no AVX). See PROJECT_PLAN §3.1.
+        # Instruction-set baseline: x86-64-v2 (SSE4.2, no AVX).
         if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64")
             target_compile_options(${target} PRIVATE -march=x86-64-v2)
         endif()
@@ -224,24 +178,22 @@ function(grim_apply_flags target kind)
     endif()
 endfunction()
 
-# MSVC: CMake puts /EHsc in CMAKE_CXX_FLAGS, which clashes with RUNTIME's /EHs-c-
-# (D9025 "overriding '/EHs' with '/EHs-'" on every file, a warning /WX does not
-# catch). Every target states its exception model instead: RUNTIME /EHs-c-,
-# TOOL and TEST /EHsc (grim_apply_flags), third-party C++ /EHsc (below).
+# MSVC: CMake puts /EHsc in CMAKE_CXX_FLAGS, which clashes with RUNTIME's /EHs-c- (D9025 "overriding '/EHs' with
+# '/EHs-'" on every file, a warning /WX does not catch). Every target states its exception model instead: RUNTIME
+# /EHs-c-, TOOL and TEST /EHsc (grim_apply_flags), third-party C++ /EHsc (below).
 if(MSVC)
     string(REPLACE "/EHsc" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 endif()
 
-# Third-party code compiled in this build (the grim_*_impl.c units of the
-# header-only libraries in third_party/): compile quietly, never with -Werror.
-# Libraries built by vcpkg get their flags from the triplet instead.
+# Third-party code compiled in this build (the grim_*_impl.c units of the header-only libraries in third_party/):
+# compile quietly, never with -Werror. Libraries built by vcpkg get their flags from the triplet instead.
 function(grim_third_party_flags target)
     if(MSVC)
-        target_compile_options(${target} PRIVATE /W0 /utf-8)  # vendored code: not ours to fix (ADR-0012)
+        target_compile_options(${target} PRIVATE /W0 /utf-8)  # vendored code: not ours to fix
         target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/EHsc>)
         target_compile_definitions(${target} PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX WIN32_LEAN_AND_MEAN)
     else()
-        target_compile_options(${target} PRIVATE -w)  # vendored code: not ours to fix (ADR-0012)
+        target_compile_options(${target} PRIVATE -w)  # vendored code: not ours to fix
         if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64")
             target_compile_options(${target} PRIVATE -march=x86-64-v2)
         endif()

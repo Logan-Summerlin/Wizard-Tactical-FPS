@@ -1,7 +1,6 @@
-// r_speeds overlay (a Quake homage, PROJECT_PLAN 6.12): frame time, sokol
-// draw/bind counters, triangles, streamed bytes, effects counters, texture
-// memory and (r_speeds 2) the CPU time of every render stage and profile
-// counter. Drawn with the built-in font in the top-right corner.
+// r_speeds overlay (a Quake homage): frame time, sokol draw/bind counters, triangles, streamed bytes, effects counters,
+// texture memory and (r_speeds 2) the CPU time of every render stage and profile counter. Drawn with the built-in font
+// in the top-right corner.
 #include "engine/core/profile.h"
 #include "engine/core/string_util.h"
 #include "engine/render/draw2d.h"

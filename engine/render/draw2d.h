@@ -1,20 +1,6 @@
-// Immediate-mode 2D drawing with batching (PROJECT_PLAN 13.4): rects, lines,
-// images, text. Calls record quads into one streaming vertex buffer; the
-// built-in kRenderStage2DFlush stage submits everything after the 3D stages,
-// with one upload per frame and a new draw call only when the texture,
-// sampler, blend mode or scissor changes (solid quads never break a batch).
-//
-//   // anywhere between render_begin_frame and the 2D flush (typically in a
-//   // Main stage ordered before kRenderStage2DFlush, e.g. kRenderStageHud):
-//   draw2d_set_canvas(640, 480, Draw2DMode::IntegerScaled);   // Classic HUD
-//   draw2d_rect(8, 440, 120, 32, rgba8(0, 0, 0, 160));
-//   draw2d_text(hud_font, 16, 448, "HP 100", rgba8(255, 200, 64));
-//   draw2d_set_canvas_native();                               // 1 unit = 1 pixel
-//
-// Coordinates are canvas units with the origin at the top-left. Quads are
-// drawn in the order recorded; 2D recorded outside stages (between
-// render_begin_frame and render_end_frame) is drawn before (below) 2D recorded
-// by stages. The canvas, blend and scissor state reset at render_begin_frame.
+// Immediate-mode 2D drawing with batching: rects, lines, images, text. Calls record quads into one streaming vertex
+// buffer; the built-in kRenderStage2DFlush stage submits everything after the 3D stages, with one upload per frame and
+// a new draw call only when the texture, sampler, blend mode or scissor changes (solid quads never break a batch).
 #pragma once
 
 #include <string_view>
@@ -68,18 +54,14 @@ void draw2d_line(f32 x0, f32 y0, f32 x1, f32 y1, f32 thickness, Rgba8 color);
 void draw2d_rect_gradient(f32 x, f32 y, f32 w, f32 h, Rgba8 top, Rgba8 bottom);
 void draw2d_image(TextureHandle texture, f32 x, f32 y, f32 w, f32 h, Rgba8 color = kRgbaWhite, f32 u0 = 0.0f,
                   f32 v0 = 0.0f, f32 u1 = 1.0f, f32 v1 = 1.0f, SamplerKind sampler = SamplerKind::LinearClamp);
-// Arbitrary textured quad (positions and UVs in winding order 0-1-2-3).
-void draw2d_quad(TextureHandle texture, const Vec2 positions[4], const Vec2 uvs[4], const Rgba8 colors[4],
-                 SamplerKind sampler = SamplerKind::LinearClamp);
 
 // Draws one line of text with its top at y. Returns the pen x after the
 // text. flags: TEXT_COLOR_CODES (^0..^9), TEXT_SHADOW.
 f32 draw2d_text(FontHandle font, f32 x, f32 y, std::string_view text, Rgba8 color, f32 scale = 1.0f,
                 u32 flags = TEXT_COLOR_CODES);
 
-// Submits everything recorded so far (the built-in stage calls this; call it
-// yourself only to interleave 2D with later 3D work in the same frame, up to
-// 4 times per frame). Must run inside the swapchain pass.
+// Submits everything recorded so far (the built-in stage calls this; call it yourself only to interleave 2D with later
+// 3D work in the same frame, up to 4 times per frame). Must run inside the swapchain pass.
 void draw2d_flush();
 
 struct Draw2DStats {

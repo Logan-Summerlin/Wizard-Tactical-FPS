@@ -1,15 +1,4 @@
 // Deterministic random numbers.
-//
-//   SplitMix64  seeding / key mixing generator (64-bit output).
-//   Pcg32       PCG-XSH-RR 64/32 (O'Neill 2014): small state, good quality,
-//               independent streams selected by the increment.
-//   Rng         convenience wrapper over Pcg32 used by game code.
-//
-// Simulation code must draw from streams derived with rng_stream(seed, keys)
-// (PROJECT_PLAN 10.5: spread/drift use (match_seed, player, command_number))
-// so server and predicting client generate identical sequences. All
-// operations are integer arithmetic plus exact float scaling: results are
-// identical on every platform and compiler.
 #pragma once
 
 #include "engine/core/types.h"
@@ -92,9 +81,8 @@ struct Rng {
     }
 };
 
-// Derives an independent deterministic stream from a seed and up to two keys
-// (e.g. match seed, entity index, command number). Different key tuples give
-// statistically independent sequences.
+// Derives an independent deterministic stream from a seed and up to two keys (e.g. match seed, entity index, command
+// number). Different key tuples give statistically independent sequences.
 constexpr Rng rng_stream(u64 seed, u64 key_a, u64 key_b = 0) {
     SplitMix64 mixer(seed);
     u64 a = mixer.next();

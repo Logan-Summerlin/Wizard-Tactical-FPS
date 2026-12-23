@@ -1,47 +1,6 @@
-// NetConnection: one connection's protocol state on top of a Transport.
-//
-// Responsibilities (docs/design/net.md has the wire format):
-//   * Handshake. The client sends Hello{protocol_version, client_name}; the
-//     server answers Welcome{client id, tick rate, server info} or
-//     Reject{reason, text}. A protocol version mismatch is rejected
-//     automatically; otherwise the server application decides (accept() or
-//     reject()) after seeing the Hello.
-//   * Unreliable framing: every unreliable packet carries a 16-bit sequence
-//     number, the newest sequence received from the peer (ack), 32 ack bits for
-//     the sequences before it and the ack delay. The application learns which
-//     of its packets arrived through a delivery callback (acked or lost) or by
-//     querying ack_state(sequence). Packets older than the newest one received
-//     (reordered or duplicated) are dropped and never acknowledged, so "acked"
-//     always means "delivered to the peer's application".
-//   * Reliable messages pass through the transport's reliable channel.
-//   * Keepalive (an empty unreliable packet when nothing was sent for
-//     keepalive_seconds) and timeout (nothing received for `net_timeout`
-//     seconds, default 10).
-//   * Clean disconnect with a reason code and text.
-//   * NetStats: RTT, jitter, loss, rates, choke.
-//
-// Game payloads are opaque bytes. The connection never allocates: outgoing
-// messages are framed on the stack (unreliable, small reliable) or in the
-// thread's scratch arena (large reliable messages).
-//
-// Usage, client:
-//   PeerId server;
-//   transport.connect(address, &server);
-//   connection.init_client(transport, server, config, "player");
-//   loop: while (transport.poll(&ev)) if (connection.process(ev, &msg)) handle(msg);
-//         if (connection.update(&msg)) handle(msg);      // keepalive, timeout
-//         connection.send_unreliable(cmd_bytes, n);
-//         transport.flush();
-//
-// Usage, server (one NetConnection per peer, routed by PeerId):
-//   Connected event   -> connection.init_server(transport, ev.peer, ev.address, config)
-//   other events      -> connection.process(ev, &msg)
-//   msg ClientHello   -> connection.accept(client_id, tick_rate, info) or reject(...)
-//   msg Disconnected  -> free the connection
-//
-// NetConnection objects are neither copyable nor movable (they are linked
-// into the net_status registry while initialised); keep them in a Pool or a
-// fixed array. Single-threaded, like transports.
+// NetConnection: one connection's protocol state on top of a Transport. Packets older than the newest one received
+// (reordered or duplicated) are dropped and never acknowledged, so "acked" always means "delivered to the peer's
+// application".
 #pragma once
 
 #include <string_view>
@@ -54,9 +13,7 @@
 
 namespace grim {
 
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
+// ---- Constants ----
 
 inline constexpr u32 kNetHandshakeMagic = 0x4D495247u;  // "GRIM" (little-endian bytes)
 inline constexpr u32 kNetUnreliableHeaderSize = 10;     // type, seq, ack, ack bits, ack delay
@@ -74,13 +31,7 @@ constexpr bool net_sequence_newer(u16 a, u16 b) { return a != b && static_cast<u
 // Signed distance a - b in [-32768, 32767].
 constexpr i32 net_sequence_diff(u16 a, u16 b) { return static_cast<i16>(static_cast<u16>(a - b)); }
 
-// `net_timeout` (seconds, default 10): a connection that hears nothing from its
-// peer for this long is closed with kNetDisconnectTimeout.
-f32 net_timeout_seconds();
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
+// ---- Types ----
 
 enum class NetConnectionState : u8 {
     Disconnected,   // not initialised, closed, rejected or timed out
@@ -144,9 +95,7 @@ struct NetConnectionConfig {
 // delivered == true when acknowledged, false when it fell out of the ack window.
 using NetDeliveryFn = void (*)(void* user, u16 sequence, bool delivered);
 
-// ---------------------------------------------------------------------------
-// NetConnection
-// ---------------------------------------------------------------------------
+// ---- NetConnection ----
 
 class NetConnection {
 public:
@@ -155,9 +104,8 @@ public:
     NetConnection(const NetConnection&) = delete;
     NetConnection& operator=(const NetConnection&) = delete;
 
-    // Client: `server` is the PeerId returned by transport.connect(). The Hello
-    // is sent when the transport reports Connected for that peer (pass the
-    // event to process()), or immediately if already_connected is true.
+    // Client: `server` is the PeerId returned by transport.connect(). The Hello is sent when the transport reports
+    // Connected for that peer (pass the event to process()), or immediately if already_connected is true.
     void init_client(Transport& transport, PeerId server, const NetConnectionConfig& config,
                      std::string_view client_name, bool already_connected = false, std::string_view connect_data = {});
     // Server: call on the transport's Connected event for `client`.
@@ -165,9 +113,8 @@ public:
     // Forgets everything without sending (use disconnect() first to be polite).
     void reset();
 
-    // Feeds a transport event of this connection's peer. Returns true when
-    // *out holds a message for the application. Events of other peers are
-    // ignored (false).
+    // Feeds a transport event of this connection's peer. Returns true when *out holds a message for the application.
+    // Events of other peers are ignored (false).
     bool process(const NetEvent& event, NetMessage* out);
     // Keepalive, timeout and statistics; call once per frame/tick. Returns true
     // with a Disconnected message when the connection timed out.
@@ -194,12 +141,11 @@ public:
         delivery_user_ = user;
     }
     NetAckState ack_state(u16 sequence) const;
-    bool is_acked(u16 sequence) const { return ack_state(sequence) == NetAckState::Acked; }
 
     // Rate-limiting hook for the snapshot sender (feeds NetStats::choke_pct).
     void note_choked(u32 count = 1);
 
-    // -- State ----------------------------------------------------------------
+    // ---- State ----
     NetConnectionState state() const { return state_; }
     bool is_connected() const { return state_ == NetConnectionState::Connected; }
     bool is_client() const { return is_client_; }
@@ -215,8 +161,6 @@ public:
     u16 next_sequence() const { return next_sequence_; }
     // Newest sequence delivered from the peer (0 until the first packet arrives).
     u16 remote_sequence() const { return remote_sequence_; }
-    // Seconds since anything was received from the peer.
-    f64 time_since_receive() const;
 
     // Next initialised connection in the net_status registry.
     NetConnection* next_registered() const { return next_registered_; }

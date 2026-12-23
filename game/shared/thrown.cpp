@@ -1,4 +1,4 @@
-// Thrown flight: bounce, stick, rest (docs/design/utilities.md 2).
+// Thrown flight: bounce, stick, rest.
 #include "game/shared/thrown.h"
 
 #include "game/shared/game_types.h"

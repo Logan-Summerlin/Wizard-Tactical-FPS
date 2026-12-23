@@ -1,37 +1,14 @@
-"""Arming Sword viewmodel: the Knight's one-handed sword (school martial).
-
-The object: a straight double-edged blade 29 in long with a fuller and an etched
-gilt lantern near the hilt, a cruciform guard with knobbed quillons, an oxblood
-leather grip and a wheel pommel set with a small amber gem (the Lantern Wardens'
-colour). The edges line up with the heel of the hand, so the flat faces the camera.
-
-How it moves: the sword is heavy. Idle holds it upright in a guard in the right
-third of the screen, breathing. The slash cocks the blade over the right shoulder
-for two frames, cuts from the upper right to the lower left through the screen
-centre, carries on out of view with the body behind it and comes back up from
-below with an overshoot. The overhead chop rises a hand's breadth, falls through
-the centre, bites low and shudders, is wrenched free and swung back up. Inspect
-lays the blade across the view and rolls the flat through the light, sights up
-the edge and rolls a moulinet in the wrist.
-
-Every pose is authored with _aim: where the grip (or the wrist) is on screen,
-where the blade points and which edge leads; it solves the forearm and the wrist.
-"""
-
-from __future__ import annotations
+"""Arming Sword: a straight double-edged blade with an etched gilt lantern, a cruciform guard, an oxblood grip and a
+wheel pommel with an amber gem."""
 
 import math
 
 import numpy as np
 
-from .. import common as C
-from .. import models as M
-from .. import modeltex as T
-from .. import quat as Q
+from .. import common as C, models as M, modeltex as T, quat as Q
 from . import kit as K
 
 NAME = "v_arming_sword"
-SHOWS = "arming sword: a knightly sword with a fuller, cruciform guard and wheel pommel"
 CAST_INTERVAL = 0.55       # seconds between casts (content/defs/items.gdf)
 ALT_INTERVAL = 1.1         # seconds between alt casts
 RECHARGE_SECONDS = None    # the item has no charges: no recharge clip
@@ -42,7 +19,7 @@ PALETTE = {
     "sleeve": (52, 58, 78),            # Warden blue gambeson
     "wrap": (86, 40, 32),              # oxblood leather grip
     "wood_cap": (70, 36, 30),
-    "metal": (150, 148, 144),          # bright steel hilt
+    "metal": (150, 148, 144),  # bright steel hilt
     "crystal": [(0.0, (120, 50, 10)), (0.5, (220, 130, 30)), (0.8, (255, 200, 110)), (1.0, (255, 245, 220))],
     "crystal_edge": (255, 236, 190),
     # The gloves (glove.py). Brown leather, Warden blue trim, steel.
@@ -58,10 +35,6 @@ BLADE_LENGTH = 29.0
 POMMEL_AT = -3.55
 
 
-# ===========================================================================
-# Object
-# ===========================================================================
-
 def _edge_frame(rig):
     """(flat normal, edge axis): the edges line up with the heel of the closed hand, the flat faces the camera."""
     flat, edge = M._perp_basis(rig.d, rig.pos("hand_r") - rig.G)
@@ -69,15 +42,14 @@ def _edge_frame(rig):
 
 
 def _blade_section(width: float, thick: float, fuller: float):
-    """Half a cross-section, edge to edge across one flat: [(across -1..1, height)]. `fuller`
-    0..1 is the depth of the groove down the middle."""
+    """Half a cross-section, edge to edge across one flat: [(across -1..1, height)]."""
     floor = thick * (1.0 - 0.45 * fuller)
     return [(-1.0, 0.0), (-0.6, thick), (-0.3, thick), (-0.17, floor), (0.17, floor), (0.3, thick),
             (0.6, thick), (1.0, 0.0)]
 
 
-# Blade stations: (along from BLADE_START as a fraction of the length, half width, half thickness, fuller).
-# The first 11% is the flat ricasso with the etched lantern; the fuller runs out before the point.
+# Blade stations: (along from BLADE_START as a fraction of the length, half width, half thickness, fuller). The first
+# 11% is the flat ricasso with the etched lantern; the fuller runs out before the point.
 _STATIONS = ((0.0, 1.0, 0.17, 0.0), (0.11, 0.97, 0.165, 0.0), (0.16, 0.95, 0.16, 1.0), (0.3, 0.9, 0.15, 1.0),
              (0.55, 0.8, 0.13, 1.0), (0.72, 0.7, 0.12, 0.6), (0.84, 0.56, 0.1, 0.0), (0.93, 0.36, 0.08, 0.0),
              (1.0, 0.025, 0.02, 0.0))
@@ -121,20 +93,18 @@ def _hilt(mb, rig, flat):
     """Leather grip, collars and the wheel pommel with a gem in each face."""
     j = rig.j("staff")
     a0, a1 = GRIP
-    M._along(mb, rig.G, rig.d, flat, [(a0, 0.58, 0.58), (a0 + 0.2, 0.64, 0.64), (-0.6, 0.66, 0.66),
-                                      (a1 - 0.2, 0.62, 0.62), (a1, 0.56, 0.56)], 14, "wrap", j)
+    M._along(mb, rig.G, rig.d, flat, [(a0, 0.58), (a0 + 0.2, 0.64), (-0.6, 0.66), (a1 - 0.2, 0.62), (a1, 0.56)], 14,
+             "wrap", j)
     for at in (a0 - 0.05, a1 + 0.05):
-        M._along(mb, rig.G + rig.d * at, rig.d, flat, [(-0.14, 0.6, 0.6), (0.0, 0.72, 0.72), (0.14, 0.6, 0.6)],
-                 12, "metal", j)
+        M._along(mb, rig.G + rig.d * at, rig.d, flat, [(-0.14, 0.6), (0.0, 0.72), (0.14, 0.6)], 12, "metal", j)
     centre = rig.G + rig.d * POMMEL_AT
-    M._along(mb, centre, flat, rig.d, [(-0.38, 0.72, 0.72), (-0.26, 1.05, 1.05), (0.26, 1.05, 1.05),
-                                       (0.38, 0.72, 0.72)], 16, "metal", j, cap_start="cap_metal",
-             cap_end="cap_metal", smooth_angle=40.0)
+    M._along(mb, centre, flat, rig.d, [(-0.38, 0.72), (-0.26, 1.05), (0.26, 1.05), (0.38, 0.72)], 16, "metal", j,
+             cap_start="cap_metal", cap_end="cap_metal", smooth_angle=40.0)
     for side in (1.0, -1.0):
-        M._along(mb, centre, flat * side, rig.d, [(0.36, 0.42, 0.42), (0.47, 0.34, 0.34), (0.53, 0.16, 0.16)],
-                 8, "crystal", j, cap_end="crystal", smooth_angle=35.0)
-    M._along(mb, centre - rig.d * 1.0, rig.d, flat, [(-0.22, 0.12, 0.12), (-0.1, 0.32, 0.32), (0.1, 0.36, 0.36)],
-             8, "metal", j, cap_start="cap_metal")
+        M._along(mb, centre, flat * side, rig.d, [(0.36, 0.42), (0.47, 0.34), (0.53, 0.16)], 8, "crystal", j,
+                 cap_end="crystal", smooth_angle=35.0)
+    M._along(mb, centre - rig.d * 1.0, rig.d, flat, [(-0.22, 0.12), (-0.1, 0.32), (0.1, 0.36)], 8, "metal", j,
+             cap_start="cap_metal")
 
 
 def build(mb, rig):
@@ -147,11 +117,11 @@ def build(mb, rig):
 
 
 def paint(atlas, rng):
-    """The blade: polished bevels, a darker fuller with long polish streaks, bright edges and a
-    gilt lantern etched on the ricasso (v = 1 at the hilt, 0 at the point)."""
+    """The blade: polished bevels, a darker fuller with long polish streaks, bright edges and a gilt lantern etched
+    on the ricasso (v = 1 at the hilt, 0 at the point)."""
     u, v = K.uv(atlas, "blade")
     h, w = u.shape
-    s = np.abs(u - 0.5) * 2.0                                   # 0 at the spine, 1 at the edges
+    s = np.abs(u - 0.5) * 2.0  # 0 at the spine, 1 at the edges
     steel = T._metal(rng, h, w, (132, 136, 146))
     streak = 0.9 + 0.12 * C.normalize01(np.sin(u * 140.0 + 3.0 * np.sin(v * 7.0)))
     steel *= streak[..., None]
@@ -178,46 +148,31 @@ def _lantern(u, v):
     return (body | cap | ring | flame).astype(np.float32)
 
 
-# ===========================================================================
-# Clips
-# ===========================================================================
-
 # The authoring frame: the game draws the viewmodel with viewmodel_fov 68 across a 16:9 view.
 _TAN_X = math.tan(math.radians(34.0))
 _TAN_Y = _TAN_X * 9.0 / 16.0
-UPPER_ARM = 9.0             # inches from the shoulder pivot of _aim to the elbow
+UPPER_ARM = 9.0  # inches from the shoulder pivot of _aim to the elbow
 
 
 def _spot(u: float, v: float, depth: float) -> np.ndarray:
-    """A view-space point by where it shows: u right and v up, -1..1 at the screen edges (0, 0 is
-    the crosshair), `depth` inches in front of the eye."""
+    """A view-space point by where it shows: u right and v up, -1..1 at the screen edges."""
     return np.array([-u * _TAN_X * depth, v * _TAN_Y * depth, depth])
-
-
-def _unit(v) -> np.ndarray:
-    v = np.asarray(v, np.float64)
-    return v / np.linalg.norm(v)
 
 
 def _twist(q, axis):
     """The part of rotation q about `axis` (swing-twist decomposition)."""
-    axis = _unit(axis)
+    axis = Q.normalize(axis)
     tw = np.append(axis * float(np.dot(q[:3], axis)), q[3])
     return Q.normalize(tw) if np.linalg.norm(tw) > 1e-9 else Q.IDENTITY
 
 
 def _aim(rig, at, blade, edge, body=None, wrist_at=False):
-    """The arm holding the sword's grip at `at` (view space, inches; with `wrist_at` the wrist is
-    there and the hand turns about it), the blade pointing along `blade` and the leading edge
-    turned toward `edge`. The forearm aims at the wrist and takes the twist (pronation), the wrist
-    bends the rest. The forearm points away from a shoulder behind the elbow, so it always reaches
-    in from the lower right instead of showing its cut end. `body` (a root pose: the shoulders and
-    the step) is layered over it."""
+    """The arm holding the sword's grip at `at`."""
     _, edge_b = _edge_frame(rig)
-    blade = _unit(blade)
+    blade = Q.normalize(blade)
     point = Q.between(rig.d, blade)
     e_now = Q.rotate(point, edge_b)
-    e_want = _unit(np.asarray(edge, np.float64) - blade * float(np.dot(edge, blade)))
+    e_want = Q.normalize(np.asarray(edge, np.float64) - blade * float(np.dot(edge, blade)))
     turn = math.degrees(math.atan2(float(np.dot(np.cross(e_now, e_want), blade)), float(np.dot(e_now, e_want))))
     held = Q.chain(Q.axis_angle(blade, turn), point)
     E, W = rig.pos("arm_r"), rig.pos("hand_r")
@@ -232,8 +187,8 @@ def _aim(rig, at, blade, edge, body=None, wrist_at=False):
 
 
 def _guard_pose(rig):
-    """Idle's held guard: the grip low at the right, the blade standing up the right third of the
-    screen with its point leaning in a little, the flat to the eye."""
+    """Idle's held guard: the grip low at the right, the blade standing up the right third of the screen with its
+    point leaning in a little, the flat to the eye."""
     return _aim(rig, _spot(0.62, -0.95, 13.0), (-0.12, 0.6, 0.8), (1.0, 0.1, -0.5))
 
 
@@ -249,8 +204,8 @@ def _home(rig):
 
 
 def draw(rig, t, dur):
-    """Drawn up from the hip: the hilt comes up the right edge first with the blade trailing low,
-    the point swings up into the guard, overshoots with the weight and settles."""
+    """Drawn up from the hip: the hilt comes up the right edge first with the blade trailing low, the point swings
+    up into the guard, overshoots with the weight and settles."""
     keys = [
         (0.0, _aim(rig, _spot(0.78, -1.5, 11.5), (-0.55, -0.3, 0.78), (0.3, 0.3, 1.0), _body(0.0, -6.0, 8.0))),
         (0.18, _aim(rig, _spot(0.8, -1.15, 12.0), (-0.75, 0.2, 0.63), (0.6, 0.4, 1.0), _body(0.0, -4.0, 3.0)),
@@ -270,8 +225,8 @@ def _body(yaw: float = 0.0, roll: float = 0.0, pitch: float = 0.0, step=(0.0, 0.
 
 
 def cast(rig, t, dur):
-    """Diagonal slash: cock back over the shoulder, cut through the centre to the lower left in
-    0.1 s, carry on with the weight, then haul the blade up from below into the guard."""
+    """Diagonal slash: cock back over the shoulder, cut through the centre to the lower left in 0.1 s, carry on
+    with the weight, then haul the blade up from below into the guard."""
     keys = [
         (0.0, _home(rig)),
         (0.067, _aim(rig, _spot(0.68, -0.62, 12.5), (-0.4, 0.8, 0.35), (1.0, 0.3, 0.0),
@@ -296,8 +251,8 @@ def cast(rig, t, dur):
 
 
 def cast_alt(rig, t, dur):
-    """Overhead chop: a short raise over the head, the blade falls through the centre, bites low
-    and shudders, is wrenched free with a twist and swung back up the right side into the guard."""
+    """Overhead chop: a short raise over the head, the blade falls through the centre, bites low and shudders, is
+    wrenched free with a twist and swung back up the right side into the guard."""
     bite = _aim(rig, _spot(0.62, -0.85, 14.0), (0.12, -0.6, 0.8), (0.7, -1.0, 0.0),
                 _body(10.0, 4.0, -8.0, (0.0, 0.3, 1.0)))
     keys = [
@@ -326,10 +281,9 @@ def cast_alt(rig, t, dur):
 
 
 def _moulinet(rig, turn: float):
-    """A point of the wrist moulinet: the blade `turn` (0..1) of the way round a circle beside the
-    right shoulder (up, down in front, back past the hip, over the shoulder), edge leading."""
+    """A point of the wrist moulinet: the blade `turn` (0..1) of the way round a circle beside the right shoulder."""
     a = 2.0 * math.pi * turn
-    up, ahead = _unit((-0.1, 0.8, 0.58)), _unit((0.25, -0.5, 0.8))
+    up, ahead = Q.normalize((-0.1, 0.8, 0.58)), Q.normalize((0.25, -0.5, 0.8))
     blade = up * math.cos(a) + ahead * math.sin(a)
     lead = -up * math.sin(a) + ahead * math.cos(a)
     wrist = _spot(0.62 + 0.04 * math.sin(a), -1.3 + 0.08 * math.cos(a), 12.0)
@@ -337,10 +291,10 @@ def _moulinet(rig, turn: float):
 
 
 def inspect(rig, t, dur):
-    """Show the sword: lay it across the view and roll the flat through the light, sight down the
-    edge toward the point, roll a moulinet in the wrist and settle back into the guard."""
+    """Show the sword: lay it across the view and roll the flat through the light, sight down the edge toward the
+    point, roll a moulinet in the wrist and settle back into the guard."""
     across = _spot(0.38, -0.62, 13.0)
-    lay = _unit((0.88, 0.22, 0.42))
+    lay = Q.normalize((0.88, 0.22, 0.42))
     sight = _aim(rig, _spot(0.24, -0.85, 12.5), (-0.04, 0.68, 0.73), (0.35, -0.2, -1.0), _body(0.0, 0.0, -1.0))
     keys = [
         (0.0, _home(rig)),
@@ -357,12 +311,6 @@ def inspect(rig, t, dur):
     return K.keyframed(keys, t)
 
 
-ANIMS = [
-    # name, seconds, loops, clip
-    ("idle", IDLE_SECONDS, True, idle),
-    ("draw", K.DEPLOY_SECONDS, False, draw),
-    ("cast", CAST_INTERVAL, False, cast),
-    ("cast_alt", ALT_INTERVAL, False, cast_alt),
-    ("inspect", 3.8, False, inspect),
-]
+ANIMS = K.clips(idle=(IDLE_SECONDS, idle), draw=draw, cast=(CAST_INTERVAL, cast), cast_alt=(ALT_INTERVAL, cast_alt),
+                inspect=(3.8, inspect))
 EVENTS = [("cast", 3, "cast_release"), ("cast_alt", 6, "cast_release")]

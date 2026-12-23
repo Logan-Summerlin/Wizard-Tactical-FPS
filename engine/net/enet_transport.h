@@ -1,42 +1,5 @@
-// EnetTransport: UDP through ENet 1.3.18 (Phases 0-2 prototype, ADR-0008).
-//
-//   EnetTransportConfig config;               // defaults suit LAN/internet play
-//   EnetTransport server(config);
-//   server.listen(kNetDefaultPort, 16);       // binds config.bind_address
-//
-//   EnetTransport client(config);
-//   PeerId to_server;
-//   client.connect(NetAddress::localhost(kNetDefaultPort), &to_server);
-//
-// Mapping to ENet
-//   * Two ENet channels: 0 = NetChannel::Unreliable (flags 0: ENet's
-//     unreliable *sequenced* delivery drops packets older than the newest one
-//     received), 1 = NetChannel::Reliable (ENET_PACKET_FLAG_RELIABLE,
-//     ordered; ENet fragments messages larger than one datagram).
-//   * Datagrams are limited to config.mtu (1232 bytes = the IPv6 minimum MTU
-//     minus IP/UDP headers), so an unreliable message of up to
-//     kNetMaxUnreliableSize (1200) bytes always fits one datagram; larger
-//     unreliable messages are refused with an error instead of being
-//     fragmented. Received messages above the limits are dropped.
-//   * The client puts config.protocol_id into ENet's connect data. The server
-//     refuses a different id (the client gets Disconnected with
-//     kNetDisconnectProtocolMismatch) and otherwise sends a small accept
-//     message as the first reliable packet; the client reports Connected only
-//     when that accept arrives, so Connected always means "accepted".
-//   * Disconnect reasons travel in ENet's disconnect data (+1, so that ENet's
-//     own 0 means kNetDisconnectTimeout). disconnect() uses
-//     enet_peer_disconnect_later: queued messages are delivered first.
-//   * Timeouts: a peer that acknowledges nothing for config.timeout_ms is
-//     dropped (Disconnected with kNetDisconnectTimeout); ENet pings idle peers
-//     every config.ping_interval_ms.
-//   * poll() services the host with a zero timeout (never blocks).
-//   * shutdown() flushes, disconnects every peer gracefully and services the
-//     host for at most config.shutdown_linger_ms so the disconnects (and data
-//     sent just before) are acknowledged, then forces what is left.
-//
-// enet_initialize/enet_deinitialize are reference-counted across instances.
-// ENet allocates internally (packets, acknowledgements); it is a prototype
-// transport and is replaced by GameNetworkingSockets before release.
+// EnetTransport: UDP through ENet 1.3.18 (Phases 0-2 prototype). Poll() services the host with a zero timeout (never
+// blocks).
 #pragma once
 
 #include <string_view>

@@ -1,4 +1,4 @@
-// maps.gdf -- the shipped maps (PREALPHA_PLAN §4.3; docs/design/client.md 8).
+// maps.gdf -- the shipped maps.
 //
 // The Play Offline map picker lists the maps of this file whose compiled
 // maps/<name>.gbsp is in the game data (a map that is not built yet is not

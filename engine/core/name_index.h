@@ -1,11 +1,6 @@
-// Internal: fixed-capacity, case-insensitive name -> object index used by the
-// cvar, command and alias registries. It is a plain aggregate of zeroed
-// arrays, so namespace-scope instances are constant-initialised and usable
-// from any static initialiser (registration of static Cvar/ConCommand
-// objects). Open addressing with linear probing; removal uses backward-shift
-// deletion, so no tombstones accumulate.
-//
-// T must provide `const char* name() const`.
+// Internal: fixed-capacity, case-insensitive name -> object index used by the cvar, command and alias registries. It is
+// a plain aggregate of zeroed arrays, so namespace-scope instances are constant-initialised and usable from any static
+// initialiser (registration of static Cvar/ConCommand objects). T must provide `const char* name() const`.
 #pragma once
 
 #include <cstdint>

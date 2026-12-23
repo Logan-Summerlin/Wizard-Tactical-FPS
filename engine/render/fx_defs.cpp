@@ -1,4 +1,4 @@
-// fx.gdf parsing (see fx_defs.h and docs/design/render-models-fx.md).
+// fx.gdf parsing.
 #include "engine/render/fx_defs.h"
 
 #include <cstring>
@@ -421,11 +421,6 @@ const FxDef* fx_def(FxId id) { return id < ft().count ? &ft().defs[id] : nullptr
 const FxComponentDef* fx_component(u32 index) {
     const FxTable& t = ft();
     return (t.components && index < t.component_count) ? &t.components[index] : nullptr;
-}
-
-const char* fx_component_type_name(FxComponentType type) {
-    const u32 i = static_cast<u32>(type);
-    return i < GRIM_ARRAY_COUNT(kTypeNames) ? kTypeNames[i] : "?";
 }
 
 }  // namespace grim

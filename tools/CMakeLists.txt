@@ -1,8 +1,4 @@
-# Content tools (PROJECT_PLAN §16). Tools may use the STL and exceptions.
-#
-# Each tool directory tools/<name>/ becomes:
-#   <name>_lib  static library with every .cpp except main.cpp (unit-testable)
-#   <name>      executable built from main.cpp, linking <name>_lib
+# Content tools. Tools may use the STL and exceptions.
 macro(grim_tool name)
     set(_dir "${CMAKE_CURRENT_SOURCE_DIR}/${name}")
     file(GLOB_RECURSE _tool_srcs CONFIGURE_DEPENDS "${_dir}/*.cpp" "${_dir}/*.h")
@@ -43,5 +39,5 @@ grim_tool(modelc grim_core grim_anim tp_cgltf tp_meshoptimizer tp_stb)
 grim_tool(grimc  grim_core grim_bsp grim_nav tp_stb tp_xxhash tp_recast tp_detour)
 grim_tool(defc   grim_core)
 
-# Spike B movement lab: headless pmove scenarios on compiled maps.
+# Movement lab: headless pmove scenarios on compiled maps.
 grim_tool(movelab game_shared grim_bsp grim_collision grim_core)

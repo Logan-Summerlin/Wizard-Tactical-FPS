@@ -1,12 +1,6 @@
-// Internal interfaces between the game client's files (cl_main.cpp,
-// cl_view.cpp, cl_hud.cpp, cl_hud_sunder.cpp, cl_radar.cpp, cl_buymenu.cpp,
-// cl_crosshair.cpp, cl_defs.cpp, cl_demo.cpp; the menus have cl_menu.h).
-// Not used outside game/client and its tests.
-//
-// A ClientFrame is what one rendered frame shows, independent of where it
-// came from: the NetClient (live game, listen or remote) or a demo playback
-// world (playdemo / timedemo). The presentation code (cl_view.cpp) only reads
-// ClientFrames, so live play and demos draw through the same path.
+// Internal interfaces between the game client's files (cl_main.cpp, cl_view.cpp, cl_hud.cpp, cl_hud_sunder.cpp,
+// cl_radar.cpp, cl_buymenu.cpp, cl_crosshair.cpp, cl_defs.cpp, cl_demo.cpp; the menus have cl_menu.h). Not used outside
+// game/client and its tests.
 #pragma once
 
 #include "engine/bsp/bsp_map.h"
@@ -60,17 +54,16 @@ bool cl_frame_sunder(const ClientFrame& frame);
 // The Sunder HUD state of the frame (kCsModeState); false outside Sunder or when malformed.
 bool cl_frame_sunder_hud(const ClientFrame& frame, SunderHud* out);
 
-// ---- cl_defs.cpp: definitions the client reads itself -------------------------------------------
+// ---- cl_defs.cpp: definitions the client reads itself ----
 
-// The spell definitions of `items` (defs/items.gdf through the VFS, else the
-// built-in ones), loaded on first use and again when the item table changes:
-// zoom levels, buy menu checks. Never null.
+// The spell definitions of `items` (defs/items.gdf through the VFS, else the built-in ones), loaded on first use and
+// again when the item table changes: zoom levels, buy menu checks. Never null.
 const SpellTable& cl_spells(const ItemTable& items);
 // The archetype definitions (defs/archetypes.gdf, else built in), loaded on first use. Never null.
 const ArchetypeTable& cl_archetypes();
 void cl_defs_shutdown();
 
-// ---- cl_view.cpp: presentation ------------------------------------------------------------------
+// ---- cl_view.cpp: presentation ----
 
 void view_init();
 void view_shutdown();
@@ -87,13 +80,13 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
 // 0..1: how far the last drawn view is inside a fog cloud (the HUD covers the screen with fog).
 f32 view_fog_cover();
 
-// ---- cl_music.cpp: music and the objective's map-wide sounds -----------------------------------
+// ---- cl_music.cpp: music and the objective's map-wide sounds ----
 
 // Once per frame: `frame` is the drawn frame, nullptr when no world is loaded (the menu theme).
 void music_update(const ClientFrame* frame);
 void music_shutdown();
 
-// ---- cl_hud.cpp: 2D -----------------------------------------------------------------------------
+// ---- cl_hud.cpp: 2D ----
 
 struct HudNet {
     bool show = false;  // net_graph > 0 and the frame comes from a NetClient
@@ -148,7 +141,7 @@ u8 cl_player_team(const ConfigStrings& cs, u32 slot);
 // A numeric field of a player config string (the leading digits; 0 when missing).
 u32 cl_player_field_u32(const ConfigStrings& cs, u32 slot, u32 index);
 
-// ---- cl_crosshair.cpp: the crosshair (cl_crosshair_* cvars) ------------------------------------
+// ---- cl_crosshair.cpp: the crosshair (cl_crosshair_* cvars) ----
 
 inline constexpr u8 kCrosshairCross = 0;
 inline constexpr u8 kCrosshairCrossDot = 1;
@@ -170,7 +163,7 @@ bool crosshair_parse_color(std::string_view text, grim::Rgba8* out);
 // Draws `c` centred on (cx, cy), canvas units.
 void crosshair_draw(const Crosshair& c, f32 cx, f32 cy);
 
-// ---- cl_hud_archetype.cpp: archetypes (MVP M8) ----------------------------------------------------
+// ---- cl_hud_archetype.cpp: archetypes ----
 // The archetype (ArchetypeTable id + 1, 0 none) and signature charges of player `slot` from
 // kCsArchetypes; false while archetypes are off or the string is malformed.
 bool cl_archetype_state(const ConfigStrings& cs, u32 slot, u8* archetype, u8* charges);
@@ -179,7 +172,7 @@ void archetype_frame(const ClientFrame& frame);
 void hud_archetype_event(const ClientFrame& frame, const GameEvent& e);
 void hud_archetype_draw(const ClientFrame& frame, f32 cw, f32 ch, f32 dt);
 
-// ---- cl_hud_sunder.cpp: HUD v1 of Sunder (PROJECT_PLAN 13.1) ------------------------------------
+// ---- cl_hud_sunder.cpp: HUD v1 of Sunder ----
 
 // GameEventType::Mode events (messages, sounds, gold and banner feedback).
 void hud_sunder_event(const ClientFrame& frame, const GameEvent& e);
@@ -190,7 +183,7 @@ void hud_sunder_reset();
 // The scoreboard (Tab), also outside Sunder.
 void hud_scoreboard_draw(const ClientFrame& frame, const SunderHud* hud, f32 cw, f32 ch);
 
-// ---- cl_radar.cpp -------------------------------------------------------------------------------
+// ---- cl_radar.cpp ----
 
 // Forgets the map's Nexus outlines (map change).
 void radar_reset();
@@ -198,7 +191,7 @@ void radar_reset();
 // enemies, the seed, the planted Rift and the Nexus outlines.
 void radar_draw(const ClientFrame& frame, f32 x, f32 y, f32 size);
 
-// ---- cl_buymenu.cpp: the buy menu (B, number keys, mouse) ---------------------------------------
+// ---- cl_buymenu.cpp: the buy menu (B, number keys, mouse) ----
 
 void buymenu_init();
 bool buymenu_is_open();
@@ -211,14 +204,13 @@ void buymenu_mouse(f32 x, f32 y);
 // closes it when buying is no longer possible.
 void buymenu_draw(const ClientFrame& frame, f32 ch, f32 scale);
 
-// ---- cl_main.cpp: map binding ------------------------------------------------------------------
+// ---- cl_main.cpp: map binding ----
 
 class GameWorld;
 
-// cl_demo.cpp calls this before it frees a playback world: when the world
-// renderer, the scene or the free camera show that world's map, they are
-// unbound now (not at the next frame), so nothing reads the freed map and a
-// new world at the same address is bound afresh.
+// cl_demo.cpp calls this before it frees a playback world: when the world renderer, the scene or the free camera show
+// that world's map, they are unbound now (not at the next frame), so nothing reads the freed map and a new world at the
+// same address is bound afresh.
 void cl_demo_world_released(const GameWorld& world);
 
 }  // namespace game

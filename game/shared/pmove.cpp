@@ -1,17 +1,4 @@
-// pmove_run: one tick of player movement (PROJECT_PLAN 7.4 order).
-//
-//   0. timers, velocity clamp, stuck check (nudge out of solid)
-//   1. categorize position (ground, water level)
-//   2. duck
-//   3. ladders
-//   4. jump (or ladder jump-off, water jump)
-//   5. friction (ground only, edge friction)
-//   6./7. ground: wish velocity (yaw only), Accelerate (D-11), step-slide, stay on ground
-//   8. air: AirAccelerate, half gravity, slide move, half gravity
-//      (water: swim; ladder: climb; water jump: ballistic with a push)
-//   9. re-categorize: landing, fall damage, landing penalty, footsteps, water events
-//
-// docs/design/pmove.md explains every rule; the comments here say why.
+// pmove_run: one tick of player movement.
 #include <cmath>
 #include <cstring>
 
@@ -36,10 +23,8 @@ constexpr f32 kDuckEyeTravel = kEyeOffsetStand - kEyeOffsetDuck + kDuckHullShift
 // A step-up shorter than this is a slope, not a stair (no kPmEvStep).
 constexpr f32 kMinReportedStep = 1.0f;
 
-// Nudge directions for un-sticking, in the order they are tried at each
-// distance: straight up first (the usual case is sinking into a floor or a
-// mover), then the horizontal axes, down, horizontal diagonals and the 3D
-// diagonals. Fixed order = deterministic.
+// Nudge directions for un-sticking, in the order they are tried at each distance: straight up first (the usual case is
+// sinking into a floor or a mover), then the horizontal axes, down, horizontal diagonals and the 3D diagonals.
 constexpr f32 kNudgeDirs[26][3] = {
     {0, 0, 1},   {1, 0, 0},   {-1, 0, 0}, {0, 1, 0},   {0, -1, 0}, {0, 0, -1},  {1, 1, 0},   {1, -1, 0},   {-1, 1, 0},
     {-1, -1, 0}, {1, 0, 1},   {-1, 0, 1}, {0, 1, 1},   {0, -1, 1}, {1, 1, 1},   {1, -1, 1},  {-1, 1, 1},   {-1, -1, 1},
@@ -121,9 +106,7 @@ void clear_ground(PmoveState& s) {
     s.ground_contents = 0;
 }
 
-// ---------------------------------------------------------------------------
-// 0. Stuck handling
-// ---------------------------------------------------------------------------
+// ---- 0. Stuck handling ----
 
 // Returns false when the player is (still) inside solid.
 bool unstick(Tick& t) {
@@ -153,9 +136,7 @@ bool unstick(Tick& t) {
     return false;
 }
 
-// ---------------------------------------------------------------------------
-// 1 / 9. Categorize position
-// ---------------------------------------------------------------------------
+// ---- 1 / 9. Categorize position ----
 
 void update_water_level(Tick& t) {
     PmoveState& s = t.s;
@@ -201,7 +182,7 @@ void land(Tick& t) {
             t.ev.fall_lethal = lethal;
         }
     }
-    // D-12: only real airtime counts (not a lip or a snap).
+    // only real airtime counts (not a lip or a snap).
     if (t.v.landing_penalty != 0 && t.v.landing_time > 0.0f && s.air_ticks >= t.v.landing_min_air_ticks) {
         s.landing_timer = t.v.landing_time;
     }
@@ -220,9 +201,8 @@ void categorize(Tick& t) {
     const bool was_on_ground = has_flag(s, kPmOnGround);
     bool grounded = false;
     TraceResult tr;
-    // Moving up faster than ground_max_vz (jumps, ramp launches, knockback)
-    // always means airborne; so does any upward motion while swimming (off
-    // the bottom of a pool) or water-jumping.
+    // Moving up faster than ground_max_vz (jumps, ramp launches, knockback) always means airborne; so does any upward
+    // motion while swimming (off the bottom of a pool) or water-jumping.
     const bool rising_in_water = (s.water_level >= 2 || has_flag(s, kPmWaterJump)) && s.velocity.z > 0.0f;
     if (s.velocity.z <= t.v.ground_max_vz && !rising_in_water) {
         tr = trace_hull(t, s.origin, s.origin - Vec3(0.0f, 0.0f, kGroundTraceDistance));
@@ -239,16 +219,14 @@ void categorize(Tick& t) {
     s.ground_brush = tr.brush;
     s.ground_contents = tr.contents;
     t.ground_trace = tr;
-    // Model B (D-13): ground velocity is horizontal; any vertical part from
-    // a slope clip has done its job (the launch test above).
+    // Model B: ground velocity is horizontal; any vertical part from a slope clip has done its job (the launch test
+    // above).
     s.velocity.z = 0.0f;
     if (!was_on_ground) land(t);
     s.fall_speed = 0.0f;
 }
 
-// ---------------------------------------------------------------------------
-// 2. Duck
-// ---------------------------------------------------------------------------
+// ---- 2. Duck ----
 
 f32 duck_slowdown(const Tick& t) { return t.s.duck_fatigue_timer > 0.0f ? t.v.duck_fatigue_slow : 1.0f; }
 
@@ -323,9 +301,7 @@ bool room_to_stand(const Tick& t) {
     return position_free(t, pos, kHullStandMins, kHullStandMaxs);
 }
 
-// ---------------------------------------------------------------------------
-// 3. Ladders
-// ---------------------------------------------------------------------------
+// ---- 3. Ladders ----
 
 void detect_ladder(Tick& t) {
     PmoveState& s = t.s;
@@ -340,9 +316,7 @@ void detect_ladder(Tick& t) {
     if (!now && was) t.ev.flags |= kPmEvLadderOff;
 }
 
-// ---------------------------------------------------------------------------
-// Wish direction helpers
-// ---------------------------------------------------------------------------
+// ---- Wish direction helpers ----
 
 // Horizontal wish direction from the movement keys (yaw only). Returns the
 // input magnitude in [0, 1] (diagonals are not faster).
@@ -358,9 +332,7 @@ f32 flat_wish(const Tick& t, Vec3* dir) {
     return grim::min(len, 1.0f);
 }
 
-// ---------------------------------------------------------------------------
-// 4. Jump
-// ---------------------------------------------------------------------------
+// ---- 4. Jump ----
 
 void apply_bhop_cap(Tick& t) {
     if (t.v.bhop_cap <= 0.0f) return;  // Arena: uncapped
@@ -387,9 +359,7 @@ void ground_jump(Tick& t) {
     t.ev.flags |= kPmEvJumped;
 }
 
-// ---------------------------------------------------------------------------
-// 5. Friction
-// ---------------------------------------------------------------------------
+// ---- 5. Friction ----
 
 // True when the leading face of the hull is over a drop deeper than
 // stepsize + kEdgeProbeExtraDepth.
@@ -410,9 +380,7 @@ void ground_friction(Tick& t) {
     pmove_friction(t.s.velocity, t.v.friction, t.v.stopspeed, edge, t.dt);
 }
 
-// ---------------------------------------------------------------------------
-// 7. Ground move
-// ---------------------------------------------------------------------------
+// ---- 7. Ground move ----
 
 void step_slide_move(Tick& t) {
     PmoveState& s = t.s;
@@ -476,9 +444,8 @@ void step_slide_move(Tick& t) {
     }
 }
 
-// Walking off a stair or down a slope: follow the floor down by up to
-// stepsize instead of becoming airborne. Not after a jump, not when moving
-// up fast enough to launch.
+// Walking off a stair or down a slope: follow the floor down by up to stepsize instead of becoming airborne. Not after
+// a jump, not when moving up fast enough to launch.
 void stay_on_ground(Tick& t) {
     PmoveState& s = t.s;
     if (t.jumped || s.velocity.z > t.v.ground_max_vz || t.v.stepsize <= 0.0f) return;
@@ -508,9 +475,7 @@ void ground_move(Tick& t) {
     stay_on_ground(t);
 }
 
-// ---------------------------------------------------------------------------
-// 8. Air move (and the water jump)
-// ---------------------------------------------------------------------------
+// ---- 8. Air move (and the water jump) ----
 
 void gravity_slide(Tick& t) {
     PmoveState& s = t.s;
@@ -546,9 +511,7 @@ void water_jump_move(Tick& t) {
     gravity_slide(t);
 }
 
-// ---------------------------------------------------------------------------
-// Water
-// ---------------------------------------------------------------------------
+// ---- Water ----
 
 bool try_water_jump(Tick& t) {
     PmoveState& s = t.s;
@@ -600,9 +563,7 @@ void water_move(Tick& t) {
                      t.v.standable_normal);
 }
 
-// ---------------------------------------------------------------------------
-// Ladder
-// ---------------------------------------------------------------------------
+// ---- Ladder ----
 
 // Returns false when the player jumped off (the tick continues as air).
 bool ladder_move(Tick& t) {
@@ -618,9 +579,8 @@ bool ladder_move(Tick& t) {
         return false;
     }
     const f32 speed = t.v.ladder_speed;
-    // Forward climbs up, or down when looking down past ladder_down_pitch;
-    // the horizontal part pushes into the ladder (blocked by the wall behind
-    // it) and carries the player onto the ledge at the top.
+    // Forward climbs up, or down when looking down past ladder_down_pitch; the horizontal part pushes into the ladder
+    // (blocked by the wall behind it) and carries the player onto the ledge at the top.
     const f32 climb = t.pitch > t.v.ladder_down_pitch ? -1.0f : 1.0f;
     Vec3 vel = t.flat_forward * (t.fmove * speed) + t.flat_right * (t.smove * speed);
     vel.z = 0.0f;
@@ -634,9 +594,7 @@ bool ladder_move(Tick& t) {
     return true;
 }
 
-// ---------------------------------------------------------------------------
-// 9. End of tick
-// ---------------------------------------------------------------------------
+// ---- 9. End of tick ----
 
 void footsteps(Tick& t, bool was_on_ground) {
     PmoveState& s = t.s;
@@ -703,9 +661,7 @@ const UserCmd& empty_cmd() {
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Public API
-// ---------------------------------------------------------------------------
+// ---- Public API ----
 
 void pmove_run(PmoveState& state, const PmoveInput& input, const MoveVars& vars, const PmoveWorld& world,
                PmoveEvents* events) {
@@ -715,7 +671,7 @@ void pmove_run(PmoveState& state, const PmoveInput& input, const MoveVars& vars,
     Tick t(state, input.cmd ? *input.cmd : empty_cmd(), vars, world, ev);
     PmoveState& s = state;
 
-    // ---- 0. Timers, sanity, stuck ------------------------------------------------
+    // ---- 0. Timers, sanity, stuck ----
     decrement(s.landing_timer, t.dt);
     decrement(s.tag_timer, t.dt);
     decrement(s.duck_fatigue_timer, t.dt);
@@ -743,17 +699,17 @@ void pmove_run(PmoveState& state, const PmoveInput& input, const MoveVars& vars,
     }
     t.start_origin = s.origin;
 
-    // ---- 1. Categorize ------------------------------------------------------------
+    // ---- 1. Categorize ----
     categorize(t);
     const bool was_on_ground = has_flag(s, kPmOnGround);
 
-    // ---- 2. Duck ---------------------------------------------------------------------
+    // ---- 2. Duck ----
     duck(t);
 
-    // ---- 3. Ladders --------------------------------------------------------------------
+    // ---- 3. Ladders ----
     detect_ladder(t);
 
-    // ---- 4.-8. Move -----------------------------------------------------------------------
+    // ---- 4.-8. Move ----
     if (has_flag(s, kPmOnLadder)) {
         if (!ladder_move(t)) air_move(t);
     } else if (has_flag(s, kPmWaterJump)) {
@@ -774,7 +730,7 @@ void pmove_run(PmoveState& state, const PmoveInput& input, const MoveVars& vars,
         }
     }
 
-    // ---- 9. Re-categorize and events ----------------------------------------------------
+    // ---- 9. Re-categorize and events ----
     categorize(t);
     if (has_flag(s, kPmWaterJump) && s.water_level >= 2 && s.velocity.z < 0.0f) {
         // Fell back into the water: the water jump failed.

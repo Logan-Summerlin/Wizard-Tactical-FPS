@@ -1,13 +1,5 @@
-// Array<T>: growable contiguous array backed by a grim::Allocator.
-//
-//   * Default allocator: heap_allocator(MemTag::Core); pass a MemTag or an
-//     Allocator& to attribute memory elsewhere.
-//   * Move-only. Copy explicitly with copy_from() so accidental per-frame
-//     copies cannot happen.
-//   * Growth doubles the capacity (minimum 8). reserve() up front in
-//     load-time code; per-frame code must not grow arrays.
-//   * Bounds are checked with GRIM_ASSERT in operator[].
-//   * Out of memory is fatal (mem_out_of_memory).
+// Array<T>: growable contiguous array backed by a grim::Allocator. Growth doubles the capacity (minimum 8). reserve()
+// up front in load-time code; per-frame code must not grow arrays.
 #pragma once
 
 #include <cstring>
@@ -62,7 +54,7 @@ public:
     }
     void copy_from(const Array& other) { copy_from(other.span()); }
 
-    // -- Capacity --------------------------------------------------------
+    // ---- Capacity ----
     usize size() const { return size_; }
     usize capacity() const { return capacity_; }
     bool empty() const { return size_ == 0; }
@@ -117,7 +109,7 @@ public:
         reallocate(size_);
     }
 
-    // -- Element access ----------------------------------------------------
+    // ---- Element access ----
     T& operator[](usize index) {
         GRIM_ASSERTF(index < size_, "Array index %zu out of range (size %zu)", index, size_);
         return data_[index];
@@ -143,7 +135,7 @@ public:
     operator Span<const T>() const { return span(); }
     // NOLINTEND(google-explicit-constructor)
 
-    // -- Modifiers -----------------------------------------------------------
+    // ---- Modifiers ----
     T& push_back(const T& value) { return emplace_back(value); }
     T& push_back(T&& value) { return emplace_back(std::move(value)); }
 

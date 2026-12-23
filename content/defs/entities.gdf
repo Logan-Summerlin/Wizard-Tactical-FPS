@@ -1,11 +1,8 @@
-// entities.gdf -- map entity schema of SPELLSTRIKE (engine/core/entity_schema.h,
-// docs/design/entity-schema.md, ADR-0016).
+// entities.gdf -- map entity schema of SPELLSTRIKE (engine/core/entity_schema.h).
 //
 // The single source of truth for map entities:
-//   * editor/trenchbroom/spellstrike.fgd is GENERATED from this file
-//     (`defc fgd`), and docs/design/entity-catalogue.md (`defc catalogue`);
-//     `python3 tools/dev.py validate` fails when either is stale and
-//     `--fix` regenerates them;
+//   * editor/trenchbroom/spellstrike.fgd is GENERATED from this file (`defc fgd`); `python3 tools/dev.py validate` fails when it is
+//     stale and `--fix` regenerates it;
 //   * grimc validates map sources (`grimc entities --schema`) and compiled
 //     maps (`grimc validate --schema`) against it;
 //   * unit_game checks that game/server/gw_spawn.cpp spawns exactly the
@@ -17,7 +14,7 @@ schema 1
 
 note "spellstrike.fgd -- Spellstrike entity definitions for TrenchBroom (Valve FGD syntax)"
 note ""
-note "Entity set of PROJECT_PLAN §14.6. Conventions:"
+note "Conventions:"
 note " * Units are inches; +X forward, +Y left, +Z up (Quake axes)."
 note " * Player-sized point entities (spawns, teleport destinations, dummies) use a"
 note "   32x32x72 box centred on the origin; the game drops them to the floor."
@@ -29,8 +26,8 @@ note " * Paths to sounds, sprites and models are relative to the game's base"
 note "   directory, without extension: \"world/torch_loop\", \"sprites/glow_soft\"."
 note " * Light style numbers refer to content/defs/lightstyles.gdf."
 note ""
-note "The Phase 1 map bridge (grimc bridge, ADR-0005) translates the Grimoire-only"
-note "entities for ericw-tools; see tools/content_gen/mapgen/README.md."
+note "The map bridge (grimc bridge) translates the Grimoire-only"
+note "entities for ericw-tools."
 
 section "Base classes"
 
@@ -161,7 +158,7 @@ class worldspawn solid {
     field _minlight integer {
         label   "Minimum light"
         default 32
-        help    "Light floor for every surface (ericw units; 32 gives the 12% floor of §14.3)."
+        help    "Light floor for every surface (ericw units; 32 gives the 12% floor)."
     }
     field _minlight_color color255 {
         label   "Minimum light colour"
@@ -301,7 +298,7 @@ class info_map_params point {
 class info_nav_hint point {
     size        -8 -8 0 8 8 16
     color       255 200 0
-    help        "Navigation / bot hint for the navmesh annotations (Phase 3)."
+    help        "Navigation / bot hint for the navmesh annotations."
     field hint choices {
         label   "Hint"
         default 0
@@ -454,7 +451,7 @@ class func_breakable solid {
     role        nav_blocker
     base        Targetname Target
     color       220 160 80
-    help        "Breakable barricade, door or window. Fire spells destroy wood (§9.10)."
+    help        "Breakable barricade, door or window. Fire spells destroy wood."
     field health integer {
         label   "Health"
         default 100
@@ -862,7 +859,7 @@ class prop_static point {
     field model studio {
         label   "Model"
         default ""
-        help    "Model path under models/, e.g. models/props/barrel.gltf."
+        help    "Model path under models/, e.g. models/props/barrel.glb."
     }
     field angles string {
         label   "Pitch yaw roll"

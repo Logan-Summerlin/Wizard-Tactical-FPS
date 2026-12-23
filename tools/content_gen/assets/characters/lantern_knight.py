@@ -1,42 +1,16 @@
-"""Lantern Knight: the battle-mage captain of the Lantern Wardens (defenders) and the face of
-the side. Upright, earnest, first through the door; she takes her oath very seriously and smiles
-anyway. Warden scheme (paint.WARDENS): white-enamelled plate edged with gold over white cloth,
-the team's sky blue on the tabard, the waist-cape, the shoulder mantle, the sleeves and the hair
-ribbon; bright blonde hair. Her own accents: steady teal eyes and the warm glow of her lantern.
-She carries a lance.
-
-Bright blonde hair: layered pointed bangs with one long lock between the brows, long side locks
-framing her face, short layered locks at the nape and a high ponytail with volume that rises
-from the crown and falls to her waist (a chain of three swinging joints), tied with a big
-team-colour bow whose tails swing. A winged gold circlet with a glowing crest stone. Steady teal
-eyes, level brows, a small determined smile.
-
-White-enamelled plate edged with gold: a shaped cuirass with a raised centre ridge, rolled rims
-and her order's lantern on the chest, a gorget, layered pauldrons with a neck guard, couters,
-vambraces, gauntlets with wide flared cuffs, two fauld lames at the waist, riveted tassets on the
-hips, cuisses, greaves with knee cops and pointed sabatons. Under it a white pleated underskirt
-with a gold hem. Over it a team-colour tabard at the front and a long team-colour waist-cape at
-the back (both gold-bordered, with the lantern emblem; the cape swings on two joints), a short
-team-colour mantle off her left shoulder with a white roll collar (it swings on two joints), a
-white leather sword belt with a gold buckle and a pouch on her left hip, and a glowing
-lantern on a chain at her right hip that swings.
-"""
-
-from __future__ import annotations
+"""Lantern Knight (Lantern Wardens): the battle-mage captain and the face of the side, upright and earnest; her own
+accents are steady teal eyes and the warm glow of her lantern."""
 
 import math
 
 import numpy as np
 
 from .. import quat as Q
-from . import glove, kit
-from . import paint as P
+from . import glove, kit, paint as P
 from .rig import Dangle
 
 NAME = "lantern_knight"
 TEAM = "wardens"
-TITLE = "Lantern Knight"
-BLURB = "The Wardens' battle-mage captain: plate, oath and a lantern that never goes out."
 FOCUS = "lance"
 
 BUILD = kit.Build(bust=0.95, waist=0.98, hips=1.0, shoulders=1.02, head=1.02)
@@ -65,8 +39,7 @@ SWATCHES = {
 GLOVES = glove.Look(STEEL, STEEL_DARK, STEEL_LIGHT, trim=GOLD, plate=GOLD, gem=GLOW, style="plate", spec=0.7)
 GLOVE_CUT = glove.Cut(top=24.4, flare=1.05)
 
-# Her own joints: the ponytail (three), the bow's tails, the mantle (two), the lantern and the
-# waist-cape (two).
+# Her own joints: the ponytail (three), the bow's tails, the mantle (two), the lantern and the waist-cape (two).
 PONY = ((0.0, 72.9, -3.9), (0.0, 72.6, -9.8), (0.0, 62.0, -12.6), (0.0, 46.0, -10.6))
 TIE = np.array(PONY[0])
 BOW_TIP = (0.0, 66.4, -6.4)
@@ -107,8 +80,6 @@ def _torso_radius(y: float) -> tuple:
     return row[1], row[2], row[3]
 
 
-# --------------------------------------------------------------------------- hair
-
 # Bangs, left to right: (azimuth, tip height, width). One long lock falls between the brows.
 BANGS = ((-50, 67.6, 2.2), (-37, 68.2, 2.5), (-24, 67.7, 2.6), (-9, 66.7, 2.4), (5, 67.9, 2.6), (19, 67.4, 2.6),
          (33, 68.2, 2.5), (47, 67.5, 2.2))
@@ -116,8 +87,8 @@ BANGS_BACK = ((-43, 68.9), (-30, 69.0), (-16, 68.7), (12, 68.8), (26, 69.0), (40
 
 
 def _bangs(fig: kit.Figure) -> None:
-    """Layered pointed bangs: a back layer of short wide locks, a front layer of longer ones whose
-    tips curve in, so the outlines between them make the anime fringe."""
+    """Layered pointed bangs: a back layer of short wide locks, a front layer of longer ones whose tips curve in,
+    so the outlines between them make the anime fringe."""
     for k, (az, tip_y) in enumerate(BANGS_BACK):
         path = [fig.head_point(az * 0.5, 72.3, 0.3), fig.head_point(az, 70.6, 0.55),
                 fig.head_point(az * 1.04, tip_y, 0.3)]
@@ -157,13 +128,13 @@ def _nape(fig: kit.Figure) -> None:
 
 
 def _ponytail(fig: kit.Figure) -> None:
-    """A high ponytail: a rounded volume that rises off the crown, narrow at the tie, thickest a
-    third of the way down, that tapers and splits into four pointed lock tips at the waist."""
+    """A high ponytail: a rounded volume that rises off the crown, narrow at the tie, thickest a third of the way
+    down, that tapers and splits into four pointed lock tips at the waist."""
     skin = fig.chain_skin("head", "pony", "pony2", "pony3")
     path = [TIE + (0, -0.3, 0.9), TIE, (0.0, 75.0, -6.0), (0.0, 74.0, -9.2), (0.0, 70.2, -11.6),
             (0.0, 65.4, -12.6), (0.0, 60.4, -12.5), (0.0, 55.8, -11.9)]
     radii = [(0.9, 0.9), (1.25, 1.2), (1.75, 1.6), (2.15, 1.95), (2.4, 2.2), (2.35, 2.15), (1.95, 1.8), (1.4, 1.3)]
-    if fig.lod == 2:                                            # one pointed lock to the waist
+    if fig.lod == 2:  # one pointed lock to the waist
         fig.lock(path[1:] + [PONY[3]], 4.6, 4.0, skin, sides=4, up=(0, 1, 0), root=0.5, v=(0.05, 1.0))
         return
     fig.sweep(path, radii, "hair", skin, sides=fig.pick(8, 6, 4), up=(0, 1, 0), v=(0.05, 0.8), smooth_angle=70.0)
@@ -215,11 +186,8 @@ def _hair(fig: kit.Figure) -> None:
     _circlet(fig)
 
 
-# --------------------------------------------------------------------------- armour
-
 def _arc_lame(fig, sgn, x, r, half, th, rect, skin, thick=0.26, n=8, upto=2) -> None:
-    """A curved plate around the arm axis at distance x: from angle th[0] to th[1] (0 = up,
-    + = front), r inches from the axis, `half` inches wide along the arm."""
+    """A curved plate around the arm axis at distance x: from angle th[0] to th[1]."""
     path = []
     for i in range(n):
         a = math.radians(th[0] + (th[1] - th[0]) * i / (n - 1))
@@ -229,8 +197,7 @@ def _arc_lame(fig, sgn, x, r, half, th, rect, skin, thick=0.26, n=8, upto=2) -> 
 
 
 def _pauldrons(fig: kit.Figure) -> None:
-    """Three overlapping lames over a big shoulder plate, a gold stud on top; the middle lame is
-    enamelled in the team colour."""
+    """Three overlapping lames over a big shoulder plate, a gold stud on top."""
     for side, sgn in fig.sides:
         skin = (f"upper_arm_{side}", f"clavicle_{side}", 0.75)
         _arc_lame(fig, sgn, 12.0, 3.4, 0.95, (-95, 95), "extra_b", skin, n=fig.pick(7, 6, 5), upto=0)
@@ -255,26 +222,27 @@ def _cuirass(fig: kit.Figure) -> None:
     fig.shell("torso", 56.4, 57.4, "gold", offset=0.78, sides=(16, 10, 6), upto=0)                  # top rim
     fig.shell("torso", 42.8, 43.8, "gold", offset=0.9, sides=(16, 10, 6), upto=0)                   # bottom rim
     fig.shell("torso", 41.6, 43.4, "sleeve", offset=lambda s: 1.05 + 0.25 * s, sides=(16, 10, 6), v=(0.0, 0.5),
-              upto=1)                                                                                 # fauld lame
-    fig.shell("torso", 40.6, 41.9, "leather", offset=1.7, sides=(16, 10, 6))                        # sword belt
-    fig.box((0.0, 41.25, 6.0), (1.15, 0.95, 0.3), "gold", "pelvis", upto=1)                          # buckle
-    fig.box((0.0, 41.25, 6.3), (0.55, 0.45, 0.12), "glow", "pelvis", upto=0)                          # its stone
+              upto=1)  # fauld lame
+    fig.shell("torso", 40.6, 41.9, "leather", offset=1.7, sides=(16, 10, 6))  # sword belt
+    fig.box((0.0, 41.25, 6.0), (1.15, 0.95, 0.3), "gold", "pelvis", upto=1)  # buckle
+    fig.box((0.0, 41.25, 6.3), (0.55, 0.45, 0.12), "glow", "pelvis", upto=0)  # its stone
 
 
 def _limbs(fig: kit.Figure) -> None:
     for side, sgn in fig.sides:
         fig.shell(f"arm_{side}", 20.2, kit.ARM_END, "sleeve", offset=0.28, sides=(9, 6, 4))  # vambrace
         fig.ball((sgn * 18.6, kit.SHOULDER_Y, -0.9), 1.35, "steel", (f"upper_arm_{side}", f"forearm_{side}", 0.5),
-                 sides=6, squash=(1.0, 1.0, 0.8), upto=0)                                  # couter
+                 sides=6, squash=(1.0, 1.0, 0.8), upto=0)  # couter
         fig.shell(f"leg_{side}", 4.0, 19.4, "sleeve", offset=lambda s: 0.32 + 0.18 * s, sides=(8, 6, 4))  # greave
         fig.shell(f"leg_{side}", 22.0, 34.5, "sleeve", offset=lambda s: 0.4 - 0.15 * s, sides=(10, 6, 4),
-                  v=(0.5, 1.0))                                                            # cuisse
+                  v=(0.5, 1.0))  # cuisse
         fig.ball((sgn * 4.0, 20.6, 1.4), 1.9, "steel", (f"shin_{side}", f"thigh_{side}", 0.5), sides=6,
-                 squash=(1.05, 1.15, 0.75))                                                # knee cop
+                 squash=(1.05, 1.15, 0.75))  # knee cop
         fig.gem((sgn * 4.0, 20.6, 3.0), 0.45, "gold", (f"shin_{side}", f"thigh_{side}", 0.5), axis=(0, 0, 1),
                 length=1.0, upto=0)
-        fig.sweep([(sgn * 4.0, 1.6, 5.6), (sgn * 4.0, 1.0, 7.8)], [(1.05, 0.5), (0.0, 0.0)], "steel",
-                  f"foot_{side}", sides=4, up=(0, 1, 0), upto=0)                           # sabaton point
+        # sabaton point
+        fig.sweep([(sgn * 4.0, 1.6, 5.6), (sgn * 4.0, 1.0, 7.8)], [(1.05, 0.5), 0.0], "steel", f"foot_{side}", sides=4,
+                  up=(0, 1, 0), upto=0)
 
 
 def _armour(fig: kit.Figure) -> None:
@@ -283,8 +251,6 @@ def _armour(fig: kit.Figure) -> None:
     _pauldrons(fig)
     _limbs(fig)
 
-
-# --------------------------------------------------------------------------- skirt, tabard, waist-cape, tassets
 
 def _tabard(fig: kit.Figure) -> None:
     """The team-colour front panel, hanging from the belt to below the knees."""
@@ -302,13 +268,12 @@ def _tabard(fig: kit.Figure) -> None:
             z = zc + rf * math.sqrt(max(0.0, 1.0 - (x / (rs + 0.3)) ** 2)) + flare
             points.append((x, yy, z))
         rows.append((s, points))
-    with fig.no_outline():                                      # its hull would show between the legs
+    with fig.no_outline():  # its hull would show between the legs
         fig.grid(rows, "skirt", fig.leg_skin(17.0, blend=5.0), outward=(0.0, 30.0, 0.0), u=(0.0, 0.5))
 
 
 def _waist_cape(fig: kit.Figure) -> None:
-    """A long team-colour cape from the belt at the back, wrapping round the hips, longest in the
-    middle; lined in the team colour too."""
+    """A long team-colour cape from the belt at the back, wrapping round the hips, longest in the middle."""
     heights = (40.8, 36.0, 31.0, 26.0, 20.5, 15.0)
     n_cols = fig.pick(9, 7, 5)
     rows = []
@@ -316,7 +281,7 @@ def _waist_cape(fig: kit.Figure) -> None:
         s = i / (len(heights) - 1)
         points = []
         for k in range(n_cols):
-            t = -1.0 + 2.0 * k / (n_cols - 1)                   # her left (-) .. her right (+), seen from behind
+            t = -1.0 + 2.0 * k / (n_cols - 1)  # her left (-) .. her right (+), seen from behind
             yy = y + (heights[0] - y) * 0.4 * t * t
             rs, rf, zc = _skirt_at(yy)
             off = 0.8 + 1.4 * s ** 1.3
@@ -328,7 +293,6 @@ def _waist_cape(fig: kit.Figure) -> None:
 
 
 def _tassets(fig: kit.Figure) -> None:
-    """Two overlapping riveted plates on each hip."""
     skin = fig.leg_skin(27.0)
     for _, sgn in fig.sides:
         for k, (top, bottom, off) in enumerate(((42.0, 35.6, 0.75), (37.0, 30.4, 1.15))):
@@ -368,8 +332,6 @@ def _skirt(fig: kit.Figure) -> None:
     _pouch(fig)
 
 
-# --------------------------------------------------------------------------- mantle and lantern
-
 def _envelope(y: float) -> tuple:
     """(half-width, half-depth, z) of what the mantle must clear at height y."""
     if y >= 43.4:
@@ -380,8 +342,8 @@ def _envelope(y: float) -> tuple:
 
 
 def _mantle(fig: kit.Figure) -> None:
-    """A short team-colour mantle off the left shoulder, hanging behind with a slanted hem, a
-    white roll collar along its top and a gold clasp."""
+    """A short team-colour mantle off the left shoulder, hanging behind with a slanted hem, a white roll collar
+    along its top and a gold clasp."""
     top = ((8.8, 60.6), (-3.2, 59.6))
     hem = ((10.4, 38.0), (-5.0, 44.5))
     rows, n_rows, n_cols = [], fig.pick(6, 4, 3), fig.pick(7, 5, 4)
@@ -409,29 +371,27 @@ def _lantern(fig: kit.Figure) -> None:
     """A gold hook off the belt, a chain and a hexagonal lantern with a glowing glass."""
     skin = "lantern"
     hook, c = np.array(LANTERN_HOOK), np.array(LANTERN_CENTRE)
-    fig.sweep([fig.torso_point(-135, 41.2, 1.6), (-6.8, 40.8, -6.1), hook + (0, 0.5, 0), hook],
-              (0.24, 0.24), "gold", "pelvis", sides=4, upto=1)                     # hook off the belt
+    # hook off the belt
+    fig.sweep([fig.torso_point(-135, 41.2, 1.6), (-6.8, 40.8, -6.1), hook + (0, 0.5, 0), hook], 0.24, "gold", "pelvis",
+              sides=4, upto=1)
     with fig.no_outline():
-        fig.sweep([hook, c + (0, 4.0, 0)], (0.11, 0.11), "gold_dark", skin, sides=3, upto=1)    # chain
-    fig.sweep([c + (0, 4.4, 0), c + (0, 3.6, 0), c + (0, 2.7, 0), c + (0, 2.4, 0)],
-              [(0.0, 0.0), (0.75, 0.75), (1.5, 1.5), (1.45, 1.45)], "gold", skin, sides=6)       # roof
-    fig.sweep([c + (0, 2.4, 0), c + (0, 0.0, 0), c + (0, -2.2, 0)], [(1.1, 1.1), (1.3, 1.3), (1.1, 1.1)],
-              "glow", skin, sides=6)                                                    # glass
-    fig.sweep([c + (0, -2.2, 0), c + (0, -2.8, 0), c + (0, -3.3, 0)], [(1.45, 1.45), (1.35, 1.35), (0.6, 0.6)],
-              "gold", skin, sides=6)                                                    # base
-    for k in range(3):                                                                  # cage bars
+        fig.sweep([hook, c + (0, 4.0, 0)], 0.11, "gold_dark", skin, sides=3, upto=1)    # chain
+    # roof
+    fig.sweep([c + (0, 4.4, 0), c + (0, 3.6, 0), c + (0, 2.7, 0), c + (0, 2.4, 0)], [0.0, 0.75, 1.5, 1.45], "gold",
+              skin, sides=6)
+    fig.sweep([c + (0, 2.4, 0), c + (0, 0.0, 0), c + (0, -2.2, 0)], [1.1, 1.3, 1.1], "glow", skin, sides=6)  # glass
+    fig.sweep([c + (0, -2.2, 0), c + (0, -2.8, 0), c + (0, -3.3, 0)], [1.45, 1.35, 0.6], "gold", skin, sides=6)  # base
+    for k in range(3):  # cage bars
         a = math.radians(60 + 120 * k)
         off = np.array([1.28 * math.sin(a), 0.0, 1.28 * math.cos(a)])
-        fig.sweep([c + off + (0, 2.4, 0), c + off + (0, -2.2, 0)], (0.16, 0.16), "gold", skin, sides=3,
-                  cap_start=False, cap_end=False, upto=0)
-    ring = [c + (0.6 * math.sin(math.radians(a)), 5.0 + 0.6 * math.cos(math.radians(a)), 0) for a in
-            range(0, 361, 60)]
-    fig.sweep(ring, (0.13, 0.13), "gold", skin, sides=3, up=(0, 0, 1), cap_start=False, cap_end=False, upto=0)
+        fig.sweep([c + off + (0, 2.4, 0), c + off + (0, -2.2, 0)], 0.16, "gold", skin, sides=3, cap_start=False,
+                  cap_end=False, upto=0)
+    ring = [c + (0.6 * math.sin(math.radians(a)), 5.0 + 0.6 * math.cos(math.radians(a)), 0) for a in range(0, 361, 60)]
+    fig.sweep(ring, 0.13, "gold", skin, sides=3, up=(0, 0, 1), cap_start=False, cap_end=False, upto=0)
 
 
 def _body(fig: kit.Figure) -> None:
-    """The body where it shows: the cuirass and the underskirt (closed at the hem) hide the
-    torso, the vambraces the forearms, the cuisses the thighs and the greaves the shins."""
+    """The body where it shows: the cuirass and the underskirt."""
     fig.neck()
     fig.head()
     for side, _ in fig.sides:
@@ -450,8 +410,6 @@ def build(fig: kit.Figure) -> None:
     for step in _steps():
         step(fig)
 
-
-# --------------------------------------------------------------------------- texture
 
 def _metal(u, v, base=STEEL, dark=STEEL_DARK, light=STEEL_LIGHT):
     """Cel-shaded white enamel: a dark side band and a bright streak."""
@@ -478,11 +436,10 @@ def _emblem(X, Y):
 
 
 def _paint_panels(canvas: P.Canvas, rng) -> None:
-    """The tabard (u 0..0.5) and the waist-cape (u 0.5..1): team cloth, a gold border with a white
-    inner line, the lantern emblem."""
+    """The tabard (u 0..0.5) and the waist-cape (u 0.5..1)."""
     u, v = canvas.uv("skirt")
     front = u < 0.5
-    local = np.where(front, u, u - 0.5) * 2.0                   # 0..1 across one panel
+    local = np.where(front, u, u - 0.5) * 2.0  # 0..1 across one panel
     width = np.where(front, 10.0, 16.0)
     X, Y = (local - 0.5) * width, v * 23.0
     img = P.mix(P.flat(u, (220, 220, 220)), (168, 168, 176), P.folds(rng, u, v, 12, depth=0.6, wobble=0.3))
@@ -504,16 +461,16 @@ def _paint_panels(canvas: P.Canvas, rng) -> None:
 
 def _paint_cuirass(canvas: P.Canvas) -> None:
     u, v = canvas.uv("extra_a")
-    X, Y = (u - 0.5) * 4.0, v                                          # X ~ radians round the front
+    X, Y = (u - 0.5) * 4.0, v  # X ~ radians round the front
     img = P.mix(P.flat(u, STEEL), STEEL_DARK, P.band(np.abs(X), 1.1, 2.0))
     img = P.mix(img, STEEL_LIGHT, (np.abs(X + 0.62 - 0.25 * Y) < 0.06) & (Y > 0.12) & (Y < 0.5))
-    plackart = Y > 0.62 + 0.25 * np.abs(X)                              # a pointed lower plate
+    plackart = Y > 0.62 + 0.25 * np.abs(X)  # a pointed lower plate
     img = P.mix(img, STEEL_DARK, plackart & (np.abs(X) > 0.8))
     img = P.mix(img, GOLD, np.abs(Y - (0.62 + 0.25 * np.abs(X))) < 0.025)
     side = (np.abs(X) > 0.58) & (np.abs(X) < 1.32) & (Y < 0.62 + 0.25 * np.abs(X))   # team enamel side panels
     side_edge = side & ((np.abs(np.abs(X) - 0.58) < 0.05) | (np.abs(np.abs(X) - 1.32) < 0.05) | (Y < 0.05))
     img = P.mix(img, (214, 214, 214), side)
-    for sgn in (-1.0, 1.0):                                              # the breast plates: a gold rim, a cel shadow
+    for sgn in (-1.0, 1.0):  # the breast plates: a gold rim, a cel shadow
         xs = (X - sgn * 0.3) / 0.46
         arc = 0.5 - 0.16 * xs * xs
         lobe = np.abs(xs) < 1.0
@@ -521,7 +478,7 @@ def _paint_cuirass(canvas: P.Canvas) -> None:
         img = P.mix(img, GOLD_DARK, lobe & (np.abs(Y - arc) < 0.035) & ~side)
     img = P.mix(img, GOLD_DARK, (np.abs(X) < 0.035) & (Y > 0.08) & (Y < 0.46))
     img = P.mix(img, GOLD, side_edge)
-    frame, glass, flame = _emblem(X * 5.0, Y * 18.0 - 0.6)          # the lantern in gold on the chest
+    frame, glass, flame = _emblem(X * 5.0, Y * 18.0 - 0.6)  # the lantern in gold on the chest
     img = P.mix(img, GOLD, frame)
     img = P.mix(img, STEEL_LIGHT, glass)
     img = P.mix(img, GLOW, flame)
@@ -531,14 +488,14 @@ def _paint_cuirass(canvas: P.Canvas) -> None:
 
 
 def _paint_plates(canvas: P.Canvas) -> None:
-    u, v = canvas.uv("extra_b")                                         # pauldron lames: gold edges, rivets
+    u, v = canvas.uv("extra_b")  # pauldron lames: gold edges, rivets
     img = _metal(u, v)
     edge = P.band(np.abs(u - 0.25), 0.0, 0.08) + P.band(np.abs(u - 0.75), 0.0, 0.08)
     img = P.mix(img, GOLD, np.clip(edge, 0, 1))
     rivets = sum(P.disc(u, v, 0.5, c, 0.035, 0.05) for c in (0.12, 0.5, 0.88))
     img = P.mix(img, GOLD_DARK, rivets)
     canvas.put("extra_b", img, spec=0.75)
-    u, v = canvas.uv("torso")                                           # the middle lame: team enamel, gold edges
+    u, v = canvas.uv("torso")  # the middle lame: team enamel, gold edges
     edge = P.band(np.abs(u - 0.25), 0.0, 0.08) + P.band(np.abs(u - 0.75), 0.0, 0.08)
     rivets = sum(P.disc(u, v, 0.5, c, 0.035, 0.05) for c in (0.12, 0.5, 0.88))
     rim = np.clip(edge + P.band(v, 0.0, 0.05) + P.band(v, 0.95, 1.0), 0, 1)
@@ -546,32 +503,32 @@ def _paint_plates(canvas: P.Canvas) -> None:
     img = P.mix(img, GOLD_DARK, rivets)
     canvas.put("torso", img, spec=0.6)
     canvas.set_team("torso", 1.0 - np.clip(rim + rivets, 0, 1))
-    u, v = canvas.uv("extra_c")                                         # tassets
+    u, v = canvas.uv("extra_c")  # tassets
     img = P.mix(P.flat(u, STEEL), STEEL_DARK, P.band(v, 0.55, 0.82))
     img = P.mix(img, GOLD, P.band(v, 0.82, 1.0) + P.band(np.abs(u - 0.5), 0.45, 0.5))
     img = P.mix(img, GOLD_DARK, sum(P.disc(u, v, c, 0.2, 0.04, 0.06) for c in (0.2, 0.5, 0.8)))
     canvas.put("extra_c", img, spec=0.7)
-    u, v = canvas.uv("sleeve")                                          # vambraces, greaves, cuisses, fauld
+    u, v = canvas.uv("sleeve")  # vambraces, greaves, cuisses, fauld
     img = _metal(u, v)
     img = P.mix(img, STEEL_DARK, P.band(v, 0.42, 0.5))
     img = P.mix(img, GOLD, P.band(v, 0.0, 0.06) + P.band(v, 0.44, 0.5) + P.band(v, 0.94, 1.0)
                 + P.band(np.abs(u - 0.5), 0.0, 0.025))
     canvas.put("sleeve", img, spec=0.7)
-    u, v = canvas.uv("brim")                                            # wing feathers: white, gold quill
+    u, v = canvas.uv("brim")  # wing feathers: white, gold quill
     img = P.mix(P.flat(u, STEEL_LIGHT), STEEL, P.band(np.abs(u - 0.5), 0.3, 0.5))
     img = P.mix(img, GOLD, P.band(np.abs(u - 0.5), 0.0, 0.07) * P.band(v, 0.0, 0.85))
     canvas.put("brim", img, spec=0.75)
 
 
 def _paint_cloth(canvas: P.Canvas, rng) -> None:
-    u, v = canvas.uv("headgear")                                        # white pleated underskirt
+    u, v = canvas.uv("headgear")  # white pleated underskirt
     img = P.mix(P.flat(u, CLOTH), CLOTH_SHADE, P.folds(rng, u, v, 16, depth=0.9))
     img = P.mix(img, (214, 214, 214), P.band(v, 0.74, 0.86))
     img = P.mix(img, GOLD, P.band(v, 0.86, 0.93))
     img = P.mix(img, P.WARDENS.cloth_light, P.band(v, 0.93, 1.0))
     canvas.put("headgear", img)
     canvas.set_team("headgear", P.band(v, 0.74, 0.86))
-    u, v = canvas.uv("cloak")                                           # mantle: team, gold hem and edges
+    u, v = canvas.uv("cloak")  # mantle: team, gold hem and edges
     img = P.mix(P.flat(u, (214, 214, 214)), (160, 160, 168), P.folds(rng, u, v, 6, depth=0.9))
     trim = np.clip(P.band(v, 0.9, 1.0) + P.band(u, 0.0, 0.06) + P.band(u, 0.94, 1.0), 0, 1)
     img = P.mix(img, GOLD, trim)
@@ -583,9 +540,9 @@ def _paint_cloth(canvas: P.Canvas, rng) -> None:
 
 def _paint_body(canvas: P.Canvas) -> None:
     P.paint_skin(canvas, SKIN, SKIN_SHADE)
-    u, v = canvas.uv("leg")                                             # white hose with a shaded back
+    u, v = canvas.uv("leg")  # white hose with a shaded back
     canvas.put("leg", P.mix(P.flat(u, CLOTH), CLOTH_SHADE, P.band(np.abs(u - 0.5), 0.34, 0.5)))
-    u, v = canvas.uv("arm")                                             # sleeves in the order's colour, white cuff
+    u, v = canvas.uv("arm")  # sleeves in the order's colour, white cuff
     img = P.mix(P.flat(u, (214, 214, 214)), (160, 160, 168), P.band(np.abs(u - 0.5), 0.34, 0.5))
     seam = P.band(np.abs(u - 0.5), 0.0, 0.02) * P.band(v, 0.0, 0.84)
     cuff = P.band(v, 0.84, 1.0)
@@ -593,7 +550,7 @@ def _paint_body(canvas: P.Canvas) -> None:
     canvas.put("arm", img)
     canvas.set_team("arm", np.clip(1.0 - cuff - seam, 0, 1))
     glove.paint(canvas, GLOVES)
-    u, v = canvas.uv("foot")                                            # sabatons with a gold toe cap
+    u, v = canvas.uv("foot")  # sabatons with a gold toe cap
     img = P.mix(_metal(u, v), STEEL_DARK, P.stripes(v, 6, 0.12) * P.band(v, 0.3, 0.75))
     img = P.mix(img, GOLD, P.band(v, 0.78, 1.0) * P.band(np.abs(u - 0.5), 0.0, 0.3))
     img = P.mix(img, P.WARDENS.outline, P.band(np.abs(u - 0.5), 0.42, 0.5))
@@ -601,22 +558,21 @@ def _paint_body(canvas: P.Canvas) -> None:
 
 
 def _paint_expression(canvas: P.Canvas) -> None:
-    """A captain's confident smile: the kit's level line widened, her left corner raised higher
-    than her right, a soft shadow under the lower lip; and firmer brows, a little heavier and
-    lower at the inner ends."""
+    """A captain's confident smile: the kit's level line widened, her left corner raised higher than her right, a
+    soft shadow under the lower lip; and firmer brows, a little heavier and lower at the inner ends."""
     u, v = canvas.uv("face")
     X = (u - 0.5) * P.FACE_ARC
     Y = (P.FACE_TOP - P.FACE_EYES) - v * P.FACE_HEIGHT
     y0 = -2.42
     img = canvas.px("face")
-    for sgn, lift in ((1.0, 0.55), (-1.0, 0.25)):                        # +X is her left
+    for sgn, lift in ((1.0, 0.55), (-1.0, 0.25)):  # +X is her left
         dx = sgn * X - 0.4
         corner = (dx > -0.05) & (dx < 0.24) & (np.abs(Y - (y0 + lift * np.clip(dx, 0.0, 1.0) ** 1.4)) < 0.055)
         img[...] = P.mix(img, LIP, corner)
     img[...] = P.mix(img, LIP, (np.abs(X) < 0.42) & (np.abs(Y - (y0 - 0.02 * (1.0 - (X / 0.42) ** 2))) < 0.055))
     img[...] = P.mix(img, SKIN_SHADE, (np.abs(X - 0.05) < 0.24) & (np.abs(Y - (y0 - 0.32)) < 0.04))
     for sgn in (-1.0, 1.0):
-        bx = (X - sgn * 2.1) / (1.25 * 1.06) * sgn                     # -1 inner end .. +1 outer end
+        bx = (X - sgn * 2.1) / (1.25 * 1.06) * sgn  # -1 inner end .. +1 outer end
         line = 1.8 * 1.06 + 0.12 * bx + 0.2 * (1.0 - bx * bx) - 0.02
         img[...] = P.mix(img, BROW, (np.abs(bx) < 1.0) & (np.abs(Y - line) < 0.11 * (1.3 - 0.5 * bx)))
 

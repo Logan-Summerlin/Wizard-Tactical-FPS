@@ -57,8 +57,6 @@ bool read_short_string(ByteReader& reader, usize max_length, std::string_view* o
 
 }  // namespace
 
-f32 net_timeout_seconds() { return net_timeout.f(); }
-
 const char* net_connection_state_name(NetConnectionState state) {
     switch (state) {
         case NetConnectionState::Disconnected: return "disconnected";
@@ -70,9 +68,7 @@ const char* net_connection_state_name(NetConnectionState state) {
     return "invalid";
 }
 
-// ---------------------------------------------------------------------------
-// Lifetime
-// ---------------------------------------------------------------------------
+// ---- Lifetime ----
 
 NetConnection::NetConnection() = default;
 
@@ -158,11 +154,7 @@ void NetConnection::init_server(Transport& transport, PeerId client, const NetAd
 
 f64 NetConnection::now() const { return (config_.clock ? config_.clock : &net_real_clock())->now(); }
 
-f64 NetConnection::time_since_receive() const { return now() - last_receive_time_; }
-
-// ---------------------------------------------------------------------------
-// Sending
-// ---------------------------------------------------------------------------
+// ---- Sending ----
 
 bool NetConnection::send_raw(NetChannel channel, const u8* data, u32 size) {
     if (!transport_) return false;
@@ -327,9 +319,7 @@ void NetConnection::fill_disconnected(NetMessage* out) const {
     out->text = disconnect_text_.c_str();
 }
 
-// ---------------------------------------------------------------------------
-// Receiving
-// ---------------------------------------------------------------------------
+// ---- Receiving ----
 
 bool NetConnection::process(const NetEvent& event, NetMessage* out) {
     if (out == nullptr) return false;
@@ -556,9 +546,7 @@ NetAckState NetConnection::ack_state(u16 sequence) const {
     return record.acked ? NetAckState::Acked : NetAckState::Lost;
 }
 
-// ---------------------------------------------------------------------------
-// Periodic work
-// ---------------------------------------------------------------------------
+// ---- Periodic work ----
 
 bool NetConnection::update(NetMessage* out) {
     if (out) *out = NetMessage{};

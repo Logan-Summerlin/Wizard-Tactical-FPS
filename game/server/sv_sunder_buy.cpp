@@ -1,7 +1,5 @@
-// Sunder buying and selling (sunder-rules.md 3.2, economy.md 2.4;
-// docs/design/sunder.md 6). The server validates every purchase: phase and
-// buy time, the team's buy zone, gold, the side, carry limits and what the
-// build can use; the client never predicts gold.
+// Sunder buying and selling. The server validates every purchase: phase and buy time, the team's buy zone, gold, the
+// side, carry limits and what the build can use; the client never predicts gold.
 #include "game/server/sv_spell.h"
 #include "game/server/sv_sunder_internal.h"
 
@@ -24,7 +22,7 @@ u8 side_mask(u8 team) {
                                  : (team == kTeamWardens ? static_cast<u8>(kItemSideWardens) : u8{0});
 }
 
-// The item's casts can run in this build (utilities need the thrown delivery: MVP M6).
+// The item's casts can run in this build.
 bool usable(const GameWorld& w, u16 id) {
     const SpellWorld* sw = sv_spell_world(w);
     const ItemSpellDef* def = sw ? sw->spells.item(id) : nullptr;
@@ -56,7 +54,7 @@ u32 equipment_price(const PlayerComponent& p, const ItemDef& def, BuyRefusal* wh
         if (p.mode_flags & kModeHasSigil) *why = BuyRefusal::AlreadyOwned;
         return def.cost;
     }
-    if (def.ward_hood) {  // Ward + Hood: the upgrade price over a full ward (D-21: top-ups at full price)
+    if (def.ward_hood) {  // Ward + Hood: the upgrade price over a full ward
         if (p.has_hood && p.ward >= kFullWard) *why = BuyRefusal::AlreadyOwned;
         return p.ward >= kFullWard && !p.has_hood && def.upgrade_cost ? def.upgrade_cost : def.cost;
     }
@@ -101,7 +99,7 @@ bool sunder_can_buy(const GameWorld& w, u32 slot, BuyRefusal* why) {
         r = BuyRefusal::NotBuyTime;
         return false;
     }
-    if (w.sunder().phase == MatchPhase::Warmup) return true;  // warmup: anywhere (sunder-rules.md 10)
+    if (w.sunder().phase == MatchPhase::Warmup) return true;  // warmup: anywhere
     const grim::Bounds hull(p->pm.origin + pmove_hull_mins(p->pm), p->pm.origin + pmove_hull_maxs(p->pm));
     if (!w.in_buy_zone(hull, p->team)) {
         r = BuyRefusal::NotInZone;

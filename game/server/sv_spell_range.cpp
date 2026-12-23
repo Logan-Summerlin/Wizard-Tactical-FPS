@@ -1,4 +1,4 @@
-// Spike D acceptance harness (docs/design/spike-d.md 2).
+// Damage model acceptance run (see sv_spell_range.h).
 #include "game/server/sv_spell_range.h"
 
 #include "engine/core/log.h"
@@ -167,7 +167,7 @@ public:
         return &r;
     }
 
-    // Hits to kill with the float model of ttk-tables.md.
+    // Hits to kill with the float model.
     static u32 model_hits(f32 raw, u8 group, f32 head_mult, f32 ward_pen, u8 ward, f32 health0, f32* first_health) {
         f32 health = health0;
         f32 w = ward ? kMaxWard : 0.0f;

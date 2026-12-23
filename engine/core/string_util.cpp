@@ -9,9 +9,7 @@
 
 namespace grim {
 
-// ---------------------------------------------------------------------------
-// Fixed-buffer helpers
-// ---------------------------------------------------------------------------
+// ---- Fixed-buffer helpers ----
 
 usize str_copy(char* dst, usize cap, std::string_view src) {
     if (!dst || cap == 0) return 0;
@@ -81,10 +79,6 @@ bool str_istarts_with(std::string_view s, std::string_view prefix) {
     return s.size() >= prefix.size() && str_iequal(s.substr(0, prefix.size()), prefix);
 }
 
-bool str_ends_with(std::string_view s, std::string_view suffix) {
-    return s.size() >= suffix.size() && s.substr(s.size() - suffix.size()) == suffix;
-}
-
 bool str_iends_with(std::string_view s, std::string_view suffix) {
     return s.size() >= suffix.size() && str_iequal(s.substr(s.size() - suffix.size()), suffix);
 }
@@ -138,9 +132,7 @@ std::string_view trim_right(std::string_view s) {
 
 std::string_view trim(std::string_view s) { return trim_right(trim_left(s)); }
 
-// ---------------------------------------------------------------------------
-// Number parsing
-// ---------------------------------------------------------------------------
+// ---- Number parsing ----
 
 namespace {
 
@@ -232,9 +224,7 @@ bool parse_bool(std::string_view s, bool* out) {
     return false;
 }
 
-// ---------------------------------------------------------------------------
-// TextBuilder
-// ---------------------------------------------------------------------------
+// ---- TextBuilder ----
 
 void TextBuilder::ensure_terminated() {
     if (chars_.empty()) chars_.push_back('\0');
@@ -290,9 +280,7 @@ void TextBuilder::append_quoted_if_needed(std::string_view text) {
 
 void TextBuilder::clear() { chars_.clear(); }
 
-// ---------------------------------------------------------------------------
-// Tokenizer
-// ---------------------------------------------------------------------------
+// ---- Tokenizer ----
 
 Tokenizer::Tokenizer(std::string_view text, const TokenizerConfig& config) : text_(text), config_(config) {
     if (!config_.punctuation) config_.punctuation = "";
@@ -445,14 +433,6 @@ bool Tokenizer::expect(std::string_view text) {
         return false;
     }
     return true;
-}
-
-void Tokenizer::skip_line() {
-    if (has_peeked_) {
-        if (peek_result_ && peeked_.newline_before) return;  // peeked token already starts a new line
-        has_peeked_ = false;
-    }
-    while (pos_ < text_.size() && text_[pos_] != '\n') ++pos_;
 }
 
 bool Tokenizer::at_end() { return !peek(nullptr); }

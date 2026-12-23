@@ -1,20 +1,7 @@
-"""Minimal glTF 2.0 writer: single .gltf JSON file with one embedded base64
-buffer. Follows the spec rules modelc/cgltf rely on:
+"""Minimal glTF 2.0 writer (binary .glb)."""
 
-* one bufferView per accessor (tightly packed, so no byteStride needed);
-  bufferViews holding vertex attributes carry target ARRAY_BUFFER (34962),
-  index views ELEMENT_ARRAY_BUFFER (34963); animation and inverse-bind data
-  have no target;
-* every bufferView starts 4-byte aligned; accessor offsets are 0;
-* POSITION accessors and animation sampler inputs carry min/max;
-* JOINTS_0 is UNSIGNED_BYTE VEC4, WEIGHTS_0 is FLOAT VEC4 summing to 1;
-* indices are UNSIGNED_SHORT (or UNSIGNED_INT above 65535 vertices).
-"""
-
-from __future__ import annotations
-
-import base64
 import json
+import struct
 from pathlib import Path
 
 import numpy as np
@@ -29,7 +16,6 @@ UNSIGNED_SHORT = 5123
 UNSIGNED_INT = 5125
 FLOAT = 5126
 
-COMPONENT_SIZE = {BYTE: 1, UNSIGNED_BYTE: 1, SHORT: 2, UNSIGNED_SHORT: 2, UNSIGNED_INT: 4, FLOAT: 4}
 TYPE_COUNT = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 NP_DTYPE = {UNSIGNED_BYTE: "<u1", UNSIGNED_SHORT: "<u2", UNSIGNED_INT: "<u4", FLOAT: "<f4", BYTE: "<i1", SHORT: "<i2"}
 
@@ -55,7 +41,6 @@ class GltfBuilder:
             "accessors": [],
         }
 
-    # ------------------------------------------------------------------ data
     def _view(self, data: bytes, target: int | None) -> int:
         while len(self.buffer) % 4:
             self.buffer.append(0)
@@ -88,7 +73,6 @@ class GltfBuilder:
         self.doc["accessors"].append(acc)
         return len(self.doc["accessors"]) - 1
 
-    # -------------------------------------------------------------- objects
     def add_material(self, name: str, image_uri: str | None = None) -> int:
         mat = {"name": name, "pbrMetallicRoughness": {"metallicFactor": 0.0, "roughnessFactor": 1.0}}
         if image_uri:
@@ -101,8 +85,7 @@ class GltfBuilder:
         return len(self.doc["materials"]) - 1
 
     def add_mesh(self, name: str, mesh, material: int) -> int:
-        """mesh: object with positions (N,3) normals (N,3) uvs (N,2)
-        indices (M,) and optional joints (N,4) weights (N,4)."""
+        """mesh: object with positions (N,3) normals (N,3) uvs (N,2) indices (M,) and optional joints (N,4) weights."""
         attrs = {
             "POSITION": self.accessor(mesh.positions, "VEC3", FLOAT, ARRAY_BUFFER, minmax=True),
             "NORMAL": self.accessor(mesh.normals, "VEC3", FLOAT, ARRAY_BUFFER),
@@ -113,10 +96,9 @@ class GltfBuilder:
             attrs["WEIGHTS_0"] = self.accessor(mesh.weights, "VEC4", FLOAT, ARRAY_BUFFER)
         idx_type = UNSIGNED_SHORT if len(mesh.positions) < 65535 else UNSIGNED_INT
         ind = self.accessor(mesh.indices, "SCALAR", idx_type, ELEMENT_ARRAY_BUFFER)
-        self.doc["meshes"].append({
-            "name": name,
-            "primitives": [{"attributes": attrs, "indices": ind, "material": material, "mode": 4}],
-        })
+        self.doc["meshes"].append({"name": name,
+                                   "primitives": [{"attributes": attrs, "indices": ind, "material": material,
+                                                   "mode": 4}]})
         return len(self.doc["meshes"]) - 1
 
     def add_node(self, **node) -> int:
@@ -151,18 +133,15 @@ class GltfBuilder:
     def set_scene_nodes(self, nodes: list[int]):
         self.doc["scenes"][0]["nodes"] = nodes
 
-    # ---------------------------------------------------------------- output
-    def to_json(self) -> dict:
-        while len(self.buffer) % 4:
-            self.buffer.append(0)
-        uri = "data:application/octet-stream;base64," + base64.b64encode(bytes(self.buffer)).decode("ascii")
-        doc = dict(self.doc)
-        doc["buffers"] = [{"byteLength": len(self.buffer), "uri": uri}]
+    def write(self, path: Path):
+        """A binary .glb container: header, JSON chunk (space padded), BIN chunk."""
+        self.buffer.extend(b"\0" * (-len(self.buffer) % 4))
+        doc = dict(self.doc, buffers=[{"byteLength": len(self.buffer)}])
         if not doc["materials"]:
             del doc["materials"]
-        return doc
-
-    def write(self, path: Path):
+        text = json.dumps(doc, separators=(",", ":")).encode("utf-8")
+        text += b" " * (-len(text) % 4)
         path.parent.mkdir(parents=True, exist_ok=True)
-        text = json.dumps(self.to_json(), indent=1, separators=(",", ":"))
-        path.write_text(text + "\n", encoding="utf-8", newline="\n")
+        path.write_bytes(struct.pack("<III", 0x46546C67, 2, 28 + len(text) + len(self.buffer))
+                         + struct.pack("<II", len(text), 0x4E4F534A) + text
+                         + struct.pack("<II", len(self.buffer), 0x004E4942) + bytes(self.buffer))

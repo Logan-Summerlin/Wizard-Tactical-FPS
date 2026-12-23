@@ -1,35 +1,15 @@
-"""Frostshard Staff viewmodel: the SMG of the game, a light birch staff that throws ice shards.
-
-The object: a slender white-birch shaft bound in silver, frost creeping down from the head. On
-top a silver crown holds a halo of six long ice shards splayed like a frozen flower around a
-central spike. The halo (`halo`) turns about the shaft like a revolver cylinder, and every
-shard has a joint of its own (`shard0` .. `shard5`) so it can slide down into the crown and
-grow back out. No joint can scale, so a "retracted" shard is folded upright and pulled down
-inside the silver ferrule and the shaft, where it cannot be seen.
-
-How it moves: it is light and quick in the hand. Idle is a small breath with the halo turning
-very slowly; a cast is a short stab that levels the head down-range while the halo clicks
-one notch (60 degrees, so a cast restarted every 0.3 s never pops); a recharge pulls the
-staff back and retracts the spent shards; the left palm strokes up over the head while the
-halo clicks round, one notch per regrown shard, before the staff snaps back to ready.
-"""
-
-from __future__ import annotations
+"""Frostshard Staff, the SMG: a white-birch shaft bound in silver with a head of ice shards. No joint can scale, so a
+retracted shard is folded upright and pulled down inside the ferrule, where it cannot be seen."""
 
 import math
 
 import numpy as np
 
-from .. import common as C
-from .. import models as M
-from .. import modeltex as T
-from .. import noise as N
-from .. import quat as Q
+from .. import common as C, models as M, modeltex as T, noise as N, quat as Q
 from ..mesh import Ring
 from . import kit as K
 
 NAME = "v_frostshard_staff"
-SHOWS = "frostshard staff: a silver-bound birch staff crowned with a turning halo of ice shards"
 CAST_INTERVAL = 0.3        # seconds between casts (content/defs/items.gdf)
 RECHARGE_SECONDS = 2.6     # length the recharge clip is authored at
 LEFT_HAND = True
@@ -37,9 +17,9 @@ IDLE_SECONDS = 4.0
 INSPECT_SECONDS = 4.0
 
 # The head, in inches along the grip axis from the grip point G.
-HUB = 9.0                  # centre of the crown: every halo joint sits here, on the axis
+HUB = 9.0  # centre of the crown: every halo joint sits here, on the axis
 SHARDS = 6
-NOTCH = 360.0 / SHARDS     # one click of the halo: the halo looks the same after it
+NOTCH = 360.0 / SHARDS  # one click of the halo: the halo looks the same after it
 SHARD_LEN = 3.1
 SHARD_BASE = 0.3           # distance of a shard's foot from the axis
 SPLAY = 34.0               # angle of a shard to the axis
@@ -51,10 +31,10 @@ _HUB_AT = tuple(_G0 + M.STAFF_DIR * HUB)
 JOINTS = [("halo", "staff", _HUB_AT)] + [(f"shard{k}", "halo", _HUB_AT) for k in range(SHARDS)]
 
 PALETTE = {
-    "wrap": (176, 182, 190),                     # silver-grey cord under the hand
+    "wrap": (176, 182, 190),  # silver-grey cord under the hand
     "wood": [(0.0, (150, 140, 124)), (0.4, (206, 200, 188)), (0.75, (230, 226, 216)), (1.0, (246, 244, 238))],
     "wood_cap": (196, 186, 168),
-    "metal": (196, 202, 212),                    # silver
+    "metal": (196, 202, 212),  # silver
     "crystal": [(0.0, (40, 110, 160)), (0.45, (110, 200, 245)), (0.75, (175, 236, 255)), (1.0, (246, 252, 255))],
     "crystal_edge": (240, 252, 255),
     # The gloves (glove.py). Slate-blue leather, silver and ice.
@@ -62,10 +42,6 @@ PALETTE = {
     "glove_metal": (198, 204, 214), "glove_gem": (110, 214, 255), "stitch": (220, 232, 244),
 }
 
-
-# ===========================================================================
-# Geometry
-# ===========================================================================
 
 def _radial(rig, k: int) -> np.ndarray:
     """Unit direction from the axis to shard k's foot (bind pose)."""
@@ -79,15 +55,13 @@ def _shard_dir(rig, k: int) -> np.ndarray:
 
 
 def _shaft(mb, rig, joint: int) -> None:
-    """Birch shaft from below the screen to the crown; v = 0 at the head (the frost end), and the
-    part between the hand and the crown gets a third of the texture."""
+    """Birch shaft from below the screen to the crown; v = 0 at the head."""
     prof = [(-26.0, 0.6, 1.0), (-8.0, 0.6, 0.75), (-2.8, 0.6, 0.55), (2.6, 0.55, 0.3), (HUB - 1.2, 0.5, 0.0)]
     rings = [Ring(tuple(rig.G + rig.d * a), r, r, v, joint) for a, r, v in prof]
     mb.tube(rings, 10, rig.d, rig.up, "wood", cap_start="cap_wood", smooth_angle=70)
     M._grip(mb, rig.G, rig.d, joint)
-    for a in (-4.0, 3.3):                                            # silver bindings
-        M._along(mb, rig.G, rig.d, rig.up, [(a - 0.25, 0.6, 0.6), (a, 0.68, 0.68), (a + 0.25, 0.6, 0.6)], 10,
-                 "metal", joint)
+    for a in (-4.0, 3.3):  # silver bindings
+        M._along(mb, rig.G, rig.d, rig.up, [(a - 0.25, 0.6), (a, 0.68), (a + 0.25, 0.6)], 10, "metal", joint)
 
 
 def _crown(mb, rig, joint: int) -> None:
@@ -130,7 +104,7 @@ def _shard(mb, rig, k: int) -> None:
     rings = [Ring(tuple(foot + s * a), r, r * 0.8, a / SHARD_LEN, joint) for a, r in prof]
     mb.tube(rings, 5, s, out, "crystal", smooth_angle=25)
     normal = np.cross(s, out)
-    for sign, at in ((1.0, 1.3), (-1.0, 1.9)):                       # snowflake barbs, one each side
+    for sign, at in ((1.0, 1.3), (-1.0, 1.9)):  # snowflake barbs, one each side
         root = foot + s * at
         barb = s * 0.6 + normal * sign * 0.8
         _spur(mb, root, barb / np.linalg.norm(barb), out, 0.55, 0.07, joint)
@@ -146,10 +120,6 @@ def build(mb, rig):
         _shard(mb, rig, k)
     return rig.d * (HUB - 0.3 + SPIKE_LEN)
 
-
-# ===========================================================================
-# Texture: birch bark with frost creeping down from the head (v = 0 at the head)
-# ===========================================================================
 
 def paint(atlas, rng):
     u, v = K.uv(atlas, "wood")
@@ -176,17 +146,12 @@ def paint(atlas, rng):
     mp[..., 1] = 0.35 * frost + 0.4 * sparkle
 
 
-# ===========================================================================
-# Poses
-# ===========================================================================
-
 def _halo(rig, degrees: float) -> K.Pose:
     return K.pose({"halo": Q.axis_angle(rig.d, degrees)})
 
 
 def _shard_pose(rig, k: int, grown: float, splay: float = 0.0):
-    """(rotation, offset) of shard k: grown 0 = pulled down inside the ferrule, 1 = out (may
-    overshoot); it first slides up out of the crown, then splays open."""
+    """(rotation, offset) of shard k: grown 0 = pulled down inside the ferrule, 1 = out (may overshoot)."""
     s_dir, out = _shard_dir(rig, k), _radial(rig, k)
     fold = Q.between(s_dir, rig.d)
     upright = Q.rotate(fold, out * SHARD_BASE)
@@ -212,37 +177,20 @@ def _shards(rig, grown, splay: float = 0.0) -> K.Pose:
 
 
 def _left_hand(rig, target, aim, facing, wrist: float = 0.0) -> K.Pose:
-    """The left arm placed so the middle of the open palm lies at `target` (root space) and faces
-    `facing`, the forearm pointing along `aim`; `wrist` bends the hand back (-) or in (+)."""
-    E, W = rig.pos("arm_l"), rig.pos("hand_l")
-    af = (W - E) / np.linalg.norm(W - E)
-    normal = M._perp_basis(af, np.array([-1.0, -0.2, 0.0]))[0]          # the way the bind palm faces
-    palm = W + af * 2.4 + normal * 0.9
-    aim = np.asarray(aim, np.float64) / np.linalg.norm(aim)
-    swing = Q.between(af, aim)
-    have = Q.rotate(swing, normal)
-    want = np.asarray(facing, np.float64) - aim * float(np.dot(facing, aim))
-    roll = math.degrees(math.atan2(float(np.dot(np.cross(have, want), aim)), float(np.dot(have, want))))
-    q_arm = Q.chain(Q.axis_angle(aim, roll), swing)
-    q_hand = Q.rx(wrist)
-    reach = W - E + Q.rotate(q_hand, palm - W)
-    off = np.asarray(target, np.float64) - E - Q.rotate(q_arm, reach)
-    return K.pose({"arm_l": q_arm, "hand_l": q_hand}, {"arm_l": off})
+    """The left arm placed so the middle of the open palm lies at `target`."""
+    E, W, af, palm, _ = K.LEFT_HAND_FRAME
+    q_arm, q_hand = Q.turn(af, palm, aim, facing), Q.rx(wrist)
+    reach = W - E + Q.rotate(q_hand, af * 2.4 + palm * 0.9)
+    return K.pose({"arm_l": q_arm, "hand_l": q_hand},
+                  {"arm_l": np.asarray(target, np.float64) - E - Q.rotate(q_arm, reach)})
 
 
 def _staff_in_root(rig, body: K.Pose) -> tuple[np.ndarray, np.ndarray]:
     """The hub and the staff's axis in root space for a body pose."""
     rot, move = body
-    rot = {k: v for k, v in rot.items() if k != "root"}
-    trans = {n: rig.sk.local[rig.j(n)] + np.asarray(o, np.float64) for n, o in move.items() if n != "root"}
-    wr, wp = rig.sk.fk(rot, trans)
-    i = rig.j("staff")
-    return wp[i] + Q.rotate(wr[i], rig.d * HUB), Q.rotate(wr[i], rig.d)
+    r, p = rig.frame(({k: q for k, q in rot.items() if k != "root"}, {k: v for k, v in move.items() if k != "root"}))
+    return p + Q.rotate(r, rig.d * HUB), Q.rotate(r, rig.d)
 
-
-# ===========================================================================
-# Clips
-# ===========================================================================
 
 def idle(rig, t, dur):
     """A light breath; the halo turns one notch per loop and the shards flex a little."""
@@ -257,8 +205,7 @@ def _home(rig):
 
 
 def draw(rig, t, dur):
-    """Comes up from below with a quarter twist; the shards snap out one after another as it
-    arrives and the halo spins into place."""
+    """Comes up from below with a quarter twist."""
     up = K.pose({"root": Q.chain(Q.rx(-2.0), Q.rz(1.5)), "hand_r": Q.rx(-4.0), "staff": K.spin(rig, -20.0)},
                 {"root": (0.0, 0.4, 0.3)})
     body = K.keyframed([(0.0, K.lowered(11.0)), (0.3, up, K.ease_out), (dur, _home(rig))], t)
@@ -274,8 +221,7 @@ def _jab(rig) -> K.Pose:
 
 
 def cast(rig, t, dur):
-    """A short stab: a frame of wind-up, a snap forward that levels the head, a settle with a
-    little overshoot; the halo clicks round one notch and the shards flare as it fires."""
+    """A short stab: a frame of wind-up, a snap forward that levels the head, a settle with a little overshoot."""
     home = _home(rig)
     cock = K.add(home, K.pose({"hand_r": Q.rx(-2.0)}, {"root": (0.0, -0.05, -0.3)}))
     jab = K.add(home, _jab(rig))
@@ -300,9 +246,7 @@ def _pulled_back(rig) -> K.Pose:
 
 
 def recharge(rig, t, dur):
-    """Pull back while the spent shards shiver and sink into the crown; the left palm rises beside
-    the crown and strokes up over the head while the halo clicks round, a new shard popping out
-    at each notch; the hand leaves and the staff snaps back to ready."""
+    """Pull back while the spent shards shiver and sink into the crown."""
     home, back = _home(rig), _pulled_back(rig)
     hub, axis = _staff_in_root(rig, back)
     left = _beside(axis)
@@ -336,8 +280,8 @@ def _presented(rig) -> K.Pose:
 
 
 def inspect(rig, t, dur):
-    """Bring the head in and turn it to catch the light, flick the halo round with the left hand,
-    watch it spin down, then settle back."""
+    """Bring the head in and turn it to catch the light, flick the halo round with the left hand, watch it spin
+    down, then settle back."""
     home, show = _home(rig), _presented(rig)
     turn = K.add(show, K.pose({"hand_r": Q.rz(30.0), "staff": K.spin(rig, 40.0)}))
     hub, axis = _staff_in_root(rig, turn)
@@ -353,12 +297,6 @@ def inspect(rig, t, dur):
     return K.add(body, _halo(rig, -spin))
 
 
-ANIMS = [
-    # name, seconds, loops, clip
-    ("idle", IDLE_SECONDS, True, idle),
-    ("draw", K.DEPLOY_SECONDS, False, draw),
-    ("cast", CAST_INTERVAL, False, cast),
-    ("recharge", RECHARGE_SECONDS, False, recharge),
-    ("inspect", INSPECT_SECONDS, False, inspect),
-]
+ANIMS = K.clips(idle=(IDLE_SECONDS, idle), draw=draw, cast=(CAST_INTERVAL, cast),
+                recharge=(RECHARGE_SECONDS, recharge), inspect=(INSPECT_SECONDS, inspect))
 EVENTS = [("cast", 2, "cast_release")]

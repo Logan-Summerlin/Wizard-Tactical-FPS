@@ -1,5 +1,4 @@
-// Canonical simulation state dumps: writer, parser, schema check and
-// tolerance comparison (sv_state_dump.h; tests/golden/replay/README.md).
+// Canonical simulation state dumps: writer, parser, schema check and tolerance comparison (sv_state_dump.h).
 #include "game/server/sv_state_dump.h"
 
 #include <charconv>
@@ -14,7 +13,7 @@ namespace game {
 
 namespace {
 
-// ---- Schema ------------------------------------------------------------------------------------------
+// ---- Schema ----
 
 // One-letter names keep the field tables below readable as two columns.
 // NOLINTBEGIN(readability-identifier-naming): table shorthand, used only in this file's schema tables
@@ -53,9 +52,9 @@ constexpr FieldSpec kRulesFields[] = {
 };
 constexpr FieldSpec kCsFields[] = {{"hash", X}, {"serial", X}};
 constexpr FieldSpec kLightStyleFields[] = {{"pattern", X}};
-// defs_hash identifies the spell table (an input, like the map): a changed table is
-// reported (REPLAY-NOTE, replay_check spells_changed=1) and gated by its effect on the
-// simulated state, so a balance change fails only the scenarios it changes.
+// defs_hash identifies the spell table (an input, like the map): a changed table is reported (REPLAY-NOTE, replay_check
+// spells_changed=1) and gated by its effect on the simulated state, so a balance change fails only the scenarios it
+// changes.
 constexpr FieldSpec kSpellsFields[] = {
     {"defs_hash", I},   {"casts", X},      {"shots", X},   {"character_hits", X}, {"world_hits", X},
     {"projectiles", X}, {"explosions", X}, {"rewinds", X}, {"penetrations", X},   {"history", X},
@@ -154,7 +153,7 @@ const RecordSpec* find_spec(std::string_view kind) {
     return nullptr;
 }
 
-// ---- Writing -------------------------------------------------------------------------------------------
+// ---- Writing ----
 
 void append_f32(grim::TextBuilder& out, f32 v) {
     char buf[48];
@@ -497,7 +496,7 @@ void write_trigger(grim::TextBuilder& out, u32 index, const TriggerComponent& t)
     r.str("kind", trigger_kind_name(t.kind));
     r.b("enabled", t.enabled);
     r.u("fired", t.fired);
-    // Pending hurt ticks per player slot (only the non-zero ones: "slot:tick,...").
+    // Pending hurt ticks per player slot (only the non-zero ones: "slot:tick...").
     grim::TextBuilder& o = r.text();
     o.append(" next_hurt=");
     bool any = false;
@@ -605,7 +604,7 @@ void write_barrier(grim::TextBuilder& out, u32 index, const BarrierComponent& b)
     r.u("end", b.end_tick);
     r.u("free", b.free_tick);
     r.b("broken", b.broken);
-    if (b.item) r.u("item", b.item);  // an item's barrier (arsenal-v2 2.10)
+    if (b.item) r.u("item", b.item);  // an item's barrier
 }
 
 // Every record of entity `index`: the core, then one per component it has.
@@ -632,7 +631,7 @@ void write_entity(grim::TextBuilder& out, const GameWorld& w, const SpellWorld* 
     }
 }
 
-// ---- Parsing helpers ---------------------------------------------------------------------------------------
+// ---- Parsing helpers ----
 
 std::string_view next_line(std::string_view& text) {
     const usize nl = text.find('\n');
@@ -713,7 +712,7 @@ void note_difference(DumpCompareResult* res, const DumpDifference& d) {
 
 }  // namespace
 
-// ---- Public: classes ------------------------------------------------------------------------------------------
+// ---- Public: classes ----
 
 const char* dump_class_name(DumpClass cls) {
     switch (cls) {
@@ -754,15 +753,11 @@ DumpClass state_dump_field_class(std::string_view kind, std::string_view field) 
     return DumpClass::Exact;
 }
 
-// ---- Public: writing ------------------------------------------------------------------------------------------
+// ---- Public: writing ----
 
 u64 map_simulation_hash(const grim::BspMap& bsp) {
-    // Version 2: only what the simulation reads (collision lumps, entities,
-    // materials, and the face plane/material/flags/bounds that
-    // compute_brush_surfaces matches against brushes). Version 1 also hashed
-    // render vertices, faces with their lightmap placement, the BSP tree and
-    // the PVS; ericw's vis is not deterministic either (two compiles of
-    // ashford_gb differed in one PVS byte), so v1 refused relit maps.
+    // Version 2: only what the simulation reads (collision lumps, entities, materials, and the face
+    // plane/material/flags/bounds that compute_brush_surfaces matches against brushes).
     grim::Hasher64 h(0x4D41505349484832ull);  // "MAPSIHH2"
     auto add = [&h](const void* data, usize bytes) {
         const u64 n = bytes;
@@ -892,7 +887,7 @@ void state_dump_write(const GameWorld& w, grim::TextBuilder& out) {
     out.append("end\n");
 }
 
-// ---- Public: parsing --------------------------------------------------------------------------------------------
+// ---- Public: parsing ----
 
 grim::Status StateDump::parse(std::string_view text, u32 line_base) {
     records_.clear();
@@ -1009,7 +1004,7 @@ u32 state_dump_schema_violations(const StateDump& dump, grim::TextBuilder* first
     return violations;
 }
 
-// ---- Public: comparison -----------------------------------------------------------------------------------------
+// ---- Public: comparison ----
 
 bool state_dump_compare(const StateDump& expected, const StateDump& actual, const DumpTolerances& tol,
                         DumpCompareResult* res) {

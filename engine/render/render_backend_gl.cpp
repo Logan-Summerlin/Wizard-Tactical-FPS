@@ -1,15 +1,6 @@
-// GL 4.1 core backend of the render core (SOKOL_GLCORE builds): the
-// swapchain is the window's default framebuffer (object 0), presentation is
-// SDL_GL_SwapWindow, and the few native GL calls (strings, screenshot
-// readback) go through function pointers from the platform layer, so no GL
-// headers or loader are needed outside sokol_gfx.
-//
-// Validation (-gfxdebug, render.h): when GL 4.3 or GL_KHR_debug is present,
-// debug output is enabled with a synchronous callback (messages arrive on
-// the thread making the GL call, inside that call) and NOTIFICATION severity
-// is filtered out. Without KHR_debug (macOS GL 4.1 core) glGetError is
-// polled once per frame instead. Debug groups use glPushDebugGroup whenever
-// KHR_debug is available, independent of -gfxdebug (RenderDoc captures).
+// GL 4.1 core backend of the render core (SOKOL_GLCORE builds): the swapchain is the window's default framebuffer
+// (object 0), presentation is SDL_GL_SwapWindow, and the few native GL calls (strings, screenshot readback) go through
+// function pointers from the platform layer, so no GL headers or loader are needed outside sokol_gfx.
 #include <cstring>
 
 #include "engine/core/log.h"

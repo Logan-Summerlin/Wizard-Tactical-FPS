@@ -1,5 +1,4 @@
-// Players, commands, movement, inventories, training dummies and the
-// replicated state structs (docs/design/game.md 5-8).
+// Players, commands, movement, inventories, training dummies and the replicated state structs.
 #include <cstring>
 
 #include "engine/core/log.h"
@@ -47,7 +46,7 @@ UserCmd idle_cmd(const UserCmd& last) {
 
 }  // namespace
 
-// ---- Accessors -----------------------------------------------------------------------------------
+// ---- Accessors ----
 
 PlayerComponent* GameWorld::player(u32 slot) {
     return slot < kMaxPlayers ? players_.get(player_entity_index(slot)) : nullptr;
@@ -77,7 +76,7 @@ const ItemDef* GameWorld::held_item(u32 slot) const {
 f32 GameWorld::player_max_speed(const PlayerComponent& p) const {
     if (p.held_index >= p.inventory_count) return 250.0f;
     const ItemDef& d = items_->at(p.inventory[p.held_index]);
-    // Zoomed (Void Lance): the slower zoomed speed (PROJECT_PLAN 9.7).
+    // Zoomed (Void Lance): the slower zoomed speed.
     if (p.spell.zoom > 0 && d.move_speed_zoomed > 0.0f) return d.move_speed_zoomed;
     return d.move_speed;
 }
@@ -101,7 +100,7 @@ bool GameWorld::select_item(u32 slot, u8 item_select) {
     return true;
 }
 
-// ---- Joining and leaving -----------------------------------------------------------------------
+// ---- Joining and leaving ----
 
 i32 GameWorld::add_player(std::string_view name, u8 team, bool bot, i32 slot) {
     if (!loaded_) return -1;
@@ -291,7 +290,7 @@ void GameWorld::despawn_player(u32 slot) {
     e.velocity = Vec3();
 }
 
-// ---- Per-tick ----------------------------------------------------------------------------------------
+// ---- Per-tick ----
 
 void GameWorld::run_players() {
     for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
@@ -311,9 +310,8 @@ void GameWorld::run_players() {
             if (p->respawn_tick != 0 && tick_ >= p->respawn_tick) spawn_player(slot);
             continue;
         }
-        // One command per tick; catch up (at most kMaxCmdsPerTick) when more
-        // than two are waiting (network jitter). Playback runs exactly what
-        // was recorded: every queued command.
+        // One command per tick; catch up (at most kMaxCmdsPerTick) when more than two are waiting (network jitter).
+        // Playback runs exactly what was recorded: every queued command.
         u32 budget = 1;
         if (playback_) {
             budget = p->queue_count;
@@ -387,8 +385,7 @@ void GameWorld::run_player_cmd(u32 slot, const UserCmd& cmd_in) {
 void GameWorld::slide_off_barrier(PlayerComponent& p, u32 entity) {
     const BarrierComponent* b = barriers_.get(entity);
     if (!b || b->walkable || !entities_.live(entity)) return;
-    // A barrier that cannot be stood on (an Ice Wall, arsenal-v2 2.10): the player slides off it,
-    // away from its middle, and falls.
+    // A barrier that cannot be stood on (an Ice Wall): the player slides off it, away from its middle, and falls.
     const Vec3 away = grim::normalize_or(Vec3(p.pm.origin.x - b->base.x, p.pm.origin.y - b->base.y, 0.0f),
                                          grim::angles_forward(Angles(0.0f, entities_.at(entity).angles.yaw, 0.0f)));
     const f32 along = grim::dot(p.pm.velocity, away);
@@ -587,7 +584,7 @@ void GameWorld::player_use(u32 slot, const UserCmd& cmd) {
     if (m && m->use_opens) use_entity(target, player_handle(slot));
 }
 
-// ---- Training dummies ------------------------------------------------------------------------------
+// ---- Training dummies ----
 
 void WorldAccess::dummy_think(GameWorld& w, u32 index) {
     DummyComponent& d = *w.dummies().get(index);
@@ -635,7 +632,7 @@ void WorldAccess::dummy_think(GameWorld& w, u32 index) {
     e.angles = Angles(0.0f, d.yaw, 0.0f);
 }
 
-// ---- Replicated state -----------------------------------------------------------------------------------
+// ---- Replicated state ----
 
 namespace {
 
@@ -768,7 +765,7 @@ bool GameWorld::fill_player_state(u32 slot, PlayerState& out) const {
     return true;
 }
 
-// ---- System hooks -------------------------------------------------------------------------------------------
+// ---- System hooks ----
 
 void WorldAccess::systems_player_spawn(GameWorld& w, EntityHandle player) {
     for (u32 i = 0; i < game_system_count(); ++i) {

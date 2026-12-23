@@ -86,9 +86,8 @@ void load_textures(WorldMaterial& m, std::string_view name) {
     m.frame_count = 1;
     if (const TextureInfo* info = texture_info(m.frames[0])) m.albedo_missing = info->placeholder;
 
-    // '+N' sequences: load every frame +0..+9 present (contiguous from +0).
-    // Only for albedos that follow the name rule (an explicit GDF albedo is
-    // a single texture).
+    // '+N' sequences: load every frame +0..+9 present (contiguous from +0). Only for albedos that follow the name rule
+    // (an explicit GDF albedo is a single texture).
     FixedString<128> default_albedo;
     material_default_albedo(name, &default_albedo);
     if (m.desc.anim_frame >= 0 && m.desc.albedo.view() == default_albedo.view()) {

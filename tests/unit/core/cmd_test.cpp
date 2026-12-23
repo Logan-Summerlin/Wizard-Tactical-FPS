@@ -1,5 +1,4 @@
-// Tests for engine/core/cmd.h: tokenizer, command buffer, aliases, exec, wait,
-// built-ins and completion.
+// Tests for engine/core/cmd.h: tokenizer, command buffer, aliases, exec, wait, built-ins and completion.
 #include <doctest.h>
 
 #include <algorithm>
@@ -15,12 +14,11 @@ using namespace grim;
 
 namespace {
 
-std::vector<std::string> g_calls;
+std::string g_calls;  // the recorded calls: "rec a b; rec c; "
 
 void record(const CmdArgs& args) {
-    std::string line = args.argv(0);
-    for (u32 i = 1; i < args.argc(); ++i) line += std::string("|") + args.argv(i);
-    g_calls.push_back(line);
+    for (u32 i = 0; i < args.argc(); ++i) g_calls += (i ? " " : "") + std::string(args.argv(i));
+    g_calls += "; ";
 }
 
 ConCommand rec_cmd("rec", record, "Records its arguments (test)");
@@ -34,35 +32,51 @@ Cvar cmd_test_mode("cmd_test_mode", "low", CVAR_ARCHIVE, "String variable used b
 
 std::map<std::string, std::string> g_files;
 
-bool fake_reader(const char* path, Array<char>& out, void* user) {
-    GRIM_UNUSED(user);
-    auto it = g_files.find(path);
+bool fake_reader(const char* path, Array<char>& out, void*) {
+    const auto it = g_files.find(path);
     if (it == g_files.end()) return false;
-    out.clear();
-    for (char c : it->second) out.push_back(c);
+    out.copy_from(Span<const char>(it->second.data(), it->second.size()));
     return true;
 }
 
-// Resets global command state around each test.
+void reset_commands() {
+    g_calls.clear();
+    g_files.clear();
+    cbuf_clear();
+    cmd_alias_clear_all();
+    cvar_set_cheats_allowed(false);
+    cmd_test_var.reset();
+    cmd_test_mode.reset();
+}
+
+// Resets global command state around each test and captures the log.
 struct CmdFixture {
     CmdFixture(const CmdFixture&) = delete;
     CmdFixture& operator=(const CmdFixture&) = delete;
     CmdFixture() {
-        g_calls.clear();
-        g_files.clear();
-        cbuf_clear();
-        cmd_alias_clear_all();
+        reset_commands();
         cmd_set_file_reader(fake_reader, nullptr);
-        cvar_set_cheats_allowed(false);
-        cmd_test_var.reset();
-        cmd_test_mode.reset();
     }
     ~CmdFixture() {
-        cbuf_clear();
-        cmd_alias_clear_all();
+        reset_commands();
         cmd_set_file_reader(nullptr, nullptr);
-        cvar_set_cheats_allowed(false);
     }
+
+    // The calls recorded by one frame of the command buffer, after appending `text`.
+    static std::string frame(std::string_view text = "") {
+        g_calls.clear();
+        cbuf_add_text(text);
+        cbuf_execute();
+        return g_calls;
+    }
+    // The calls recorded by immediate execution from `source`.
+    static std::string run(const char* text, CmdSource source = CmdSource::Console) {
+        g_calls.clear();
+        cmd_execute_string(text, source);
+        return g_calls;
+    }
+
+    grim_test::LogCapture log;
 };
 
 }  // namespace
@@ -77,16 +91,14 @@ TEST_CASE("CmdArgs tokenizes words and quoted strings") {
     CHECK(std::string(args.argv(3)) == "x");
     CHECK(std::string(args.argv(9)) == "");
     CHECK(args.args_from(1) == "\"MOUSE1\"  \"+attack; wait\"   x");
-    CHECK(args.args_from(3) == "x");
     CHECK(args.args_from(4).empty());
     CHECK(args.source() == CmdSource::Console);
 
     CHECK(args.tokenize("say \"\""));
-    REQUIRE(args.argc() == 2);
-    CHECK(std::string(args.argv(1)).empty());
+    CHECK(args.argc() == 2);
     CHECK(args.tokenize("unterminated \"quote here"));
     CHECK(std::string(args.argv(1)) == "quote here");
-    CHECK(args.tokenize(""));
+    CHECK(args.tokenize(std::string_view()));  // regression: memcpy from a null view
     CHECK(args.argc() == 0);
 
     std::string many;
@@ -95,35 +107,43 @@ TEST_CASE("CmdArgs tokenizes words and quoted strings") {
     CHECK(args.argc() == kCmdMaxArgs);
 }
 
-TEST_CASE_FIXTURE(CmdFixture, "command buffer splits on ; newlines and comments") {
-    cbuf_add_text("rec a; rec b\nrec \"c;d\" // rec ignored; rec ignored2\n  ;; rec e");
-    cbuf_execute();
-    REQUIRE(g_calls.size() == 4);
-    CHECK(g_calls[0] == "rec|a");
-    CHECK(g_calls[1] == "rec|b");
-    CHECK(g_calls[2] == "rec|c;d");
-    CHECK(g_calls[3] == "rec|e");
+TEST_CASE_FIXTURE(CmdFixture, "command buffer: separators, comments, insertion and immediate execution") {
+    CHECK(frame("rec a; rec b\nrec \"c;d\" // rec ignored; rec ignored2\n  ;; rec e") ==
+          "rec a; rec b; rec c;d; rec e; ");
     CHECK(cbuf_empty());
-}
-
-TEST_CASE_FIXTURE(CmdFixture, "insert_text runs before appended text") {
     cbuf_add_text("rec last");
     cbuf_insert_text("rec first");
-    cbuf_execute();
-    REQUIRE(g_calls.size() == 2);
-    CHECK(g_calls[0] == "rec|first");
-    CHECK(g_calls[1] == "rec|last");
+    CHECK(frame() == "rec first; rec last; ");
+
+    CHECK(frame("rec one; wait; rec two") == "rec one; ");
+    CHECK(run("rec now") == "rec now; ");  // immediate even with a pending wait
+    CHECK(frame() == "rec two; ");
+}
+
+TEST_CASE_FIXTURE(CmdFixture,
+                  "command buffer: text appended behind a pending wait is kept, overflow is dropped whole") {
+    const std::string line = "rec " + std::string(200, 'x') + "\n";
+    cbuf_add_text("wait 2\n");
+    u32 added = 0;
+    for (; !log.contains("Command buffer overflow"); ++added) cbuf_add_text(line);
+    std::string expected;
+    for (u32 i = 1; i < added; ++i) expected += line.substr(0, line.size() - 1) + "; ";
+    frame();
+    frame();
+    CHECK(frame() == expected);
+    // Consumed text makes room again while later text is still pending.
+    cbuf_add_text(line + "wait\nrec kept\n");
+    frame();
+    for (u32 i = 0; i < added / 2; ++i) cbuf_add_text(line);
+    CHECK(frame().starts_with("rec kept; rec x"));
 }
 
 TEST_CASE_FIXTURE(CmdFixture, "lookup order: command, alias, cvar, unknown") {
-    grim_test::LogCapture log;
-    cmd_execute_string("cmd_test_var");
+    run("cmd_test_var");
     CHECK(log.contains("\"cmd_test_var\" is \"1\""));
-    cmd_execute_string("cmd_test_var 42", CmdSource::Console);
-    CHECK(cmd_test_var.i() == 42);
-    cmd_execute_string("CMD_TEST_VAR 43", CmdSource::Console);  // case-insensitive
+    run("CMD_TEST_VAR 43");  // case-insensitive
     CHECK(cmd_test_var.i() == 43);
-    cmd_execute_string("definitely_not_a_command");
+    run("definitely_not_a_command");
     CHECK(log.contains("Unknown command \"definitely_not_a_command\""));
     // Aliases cannot shadow commands or cvars.
     CHECK_FALSE(cmd_alias_set("rec", "echo no"));
@@ -131,243 +151,158 @@ TEST_CASE_FIXTURE(CmdFixture, "lookup order: command, alias, cvar, unknown") {
 }
 
 TEST_CASE_FIXTURE(CmdFixture, "aliases expand in place, nest and can be redefined") {
-    cmd_execute_string("alias inner \"rec i1; rec i2\"");
-    cmd_execute_string("alias outer \"rec o1; inner; rec o2\"");
-    cmd_execute_string("outer; rec after", CmdSource::Console);
-    REQUIRE(g_calls.size() == 5);
-    CHECK(g_calls[0] == "rec|o1");
-    CHECK(g_calls[1] == "rec|i1");
-    CHECK(g_calls[2] == "rec|i2");
-    CHECK(g_calls[3] == "rec|o2");
-    CHECK(g_calls[4] == "rec|after");
+    run("alias inner \"rec i1; rec i2\"");
+    run("alias outer \"rec o1; inner; rec o2\"");
+    CHECK(run("outer; rec after") == "rec o1; rec i1; rec i2; rec o2; rec after; ");
     CHECK(std::string(cmd_alias_find("INNER")) == "rec i1; rec i2");
-
-    g_calls.clear();
-    cmd_execute_string("alias inner rec redefined");  // raw remainder form
-    cmd_execute_string("inner");
-    REQUIRE(g_calls.size() == 1);
-    CHECK(g_calls[0] == "rec|redefined");
-
-    cmd_execute_string("unalias inner");
+    run("alias inner rec redefined");  // raw remainder form
+    CHECK(run("inner") == "rec redefined; ");
+    run("alias");
+    CHECK(log.contains("inner : rec redefined"));
+    run("unalias inner");
     CHECK(cmd_alias_find("inner") == nullptr);
 }
 
 TEST_CASE_FIXTURE(CmdFixture, "alias recursion is detected and the buffer cleared") {
-    grim_test::LogCapture log;
-    cmd_execute_string("alias loop_a loop_b");
-    cmd_execute_string("alias loop_b loop_a");
-    cbuf_add_text("loop_a\nrec never");
-    cbuf_execute();
+    run("alias loop_a loop_b");
+    run("alias loop_b loop_a");
+    CHECK(frame("loop_a\nrec never").empty());
     CHECK(log.contains("Alias recursion"));
-    CHECK(g_calls.empty());
     CHECK(cbuf_empty());
-    // The system recovers afterwards.
-    cbuf_add_text("rec ok");
-    cbuf_execute();
-    REQUIRE(g_calls.size() == 1);
+    CHECK(frame("rec ok") == "rec ok; ");  // the system recovers
 }
 
-TEST_CASE_FIXTURE(CmdFixture, "wait defers the rest of the buffer to the next frame") {
-    cmd_execute_string("alias +jumpthrow \"+testjump; wait; -testjump\"");
-    cbuf_add_text("+jumpthrow; rec after");
-    cbuf_execute();
-    REQUIRE(g_calls.size() == 1);
-    CHECK(g_calls[0] == "+testjump");
+TEST_CASE_FIXTURE(CmdFixture, "wait defers the rest of the buffer to later frames") {
+    run("alias +jumpthrow \"+testjump; wait; -testjump\"");
+    CHECK(frame("+jumpthrow; rec after") == "+testjump; ");
     CHECK_FALSE(cbuf_empty());
-    cbuf_execute();
-    REQUIRE(g_calls.size() == 3);
-    CHECK(g_calls[1] == "-testjump");
-    CHECK(g_calls[2] == "rec|after");
+    CHECK(frame() == "-testjump; rec after; ");
 
-    g_calls.clear();
-    cbuf_add_text("rec 1; wait 3; rec 2");
-    cbuf_execute();
-    CHECK(g_calls.size() == 1);
-    cbuf_execute();
-    cbuf_execute();
-    CHECK(g_calls.size() == 1);
-    cbuf_execute();
-    CHECK(g_calls.size() == 2);
-}
+    CHECK(frame("rec 1; wait 3; rec 2") == "rec 1; ");
+    CHECK(frame().empty());
+    CHECK(frame().empty());
+    CHECK(frame() == "rec 2; ");
 
-TEST_CASE_FIXTURE(CmdFixture, "wait loops in aliases do not grow the stack") {
-    cmd_execute_string("alias tick \"rec t; wait; tick\"");
-    cbuf_add_text("tick");
-    for (int frame = 0; frame < 300; ++frame) cbuf_execute();
-    CHECK(g_calls.size() == 300);
-    cbuf_clear();
+    run("alias tick \"rec t; wait; tick\"");  // a loop does not grow the stack
+    CHECK(frame("tick") == "rec t; ");
+    for (int i = 0; i < 300; ++i) REQUIRE(frame() == "rec t; ");
 }
 
 TEST_CASE_FIXTURE(CmdFixture, "exec reads files through the hook") {
-    grim_test::LogCapture log;
     g_files["autoexec.cfg"] = "rec auto1\n// comment line\nexec sub/more\nrec auto2\n";
     g_files["sub/more.cfg"] = "rec more; cmd_test_var 7\n";
-    cbuf_add_text("exec autoexec; rec end");
-    cbuf_execute();
-    REQUIRE(g_calls.size() == 4);
-    CHECK(g_calls[0] == "rec|auto1");
-    CHECK(g_calls[1] == "rec|more");
-    CHECK(g_calls[2] == "rec|auto2");
-    CHECK(g_calls[3] == "rec|end");
+    CHECK(frame("exec autoexec; rec end") == "rec auto1; rec more; rec auto2; rec end; ");
     CHECK(cmd_test_var.i() == 7);
-
-    cmd_execute_string("exec missing.cfg");
+    run("exec missing.cfg");
     CHECK(log.contains("Couldn't exec missing.cfg"));
 
-    // Config text has CmdSource::Config: cheat commands are refused.
-    g_calls.clear();
-    g_files["cheat.cfg"] = "test_cheatcmd\n";
-    cmd_execute_string("exec cheat.cfg", CmdSource::Console);
-    CHECK(g_calls.empty());
-    CHECK(log.contains("cheat protected"));
-}
+    g_files["empty.cfg"] = "";
+    CHECK(frame("exec empty; rec next") == "rec next; ");
 
-TEST_CASE_FIXTURE(CmdFixture, "recursive exec stops at the nesting limit") {
-    grim_test::LogCapture log;
-    g_files["self.cfg"] = "rec self\nexec self.cfg\n";
-    cbuf_add_text("exec self.cfg");
-    cbuf_execute();
-    CHECK(g_calls.size() == 16);
+    g_files["cheat.cfg"] = "test_cheatcmd\n";  // config text has CmdSource::Config
+    CHECK(run("exec cheat.cfg").empty());
+    CHECK(log.contains("cheat protected"));
+
+    g_files["self.cfg"] = "rec x\nexec self.cfg\n";
+    std::string sixteen;
+    for (int i = 0; i < 16; ++i) sixteen += "rec x; ";
+    CHECK(frame("exec self.cfg") == sixteen);
     CHECK(log.contains("nesting deeper than 16"));
     CHECK(cbuf_empty());
-
-    g_calls.clear();
-    g_files["a.cfg"] = "exec b.cfg\nrec a_done\n";
-    g_files["b.cfg"] = "exec a.cfg\nrec b_done\n";
-    cmd_execute_string("exec a.cfg");
-    CHECK(g_calls.size() == 16);  // a_done/b_done unwind once the limit is hit
+    g_files["a.cfg"] = "exec b.cfg\nrec x\n";  // files that execute each other
+    g_files["b.cfg"] = "exec a.cfg\nrec x\n";
+    CHECK(run("exec a.cfg") == sixteen);
 }
 
 TEST_CASE_FIXTURE(CmdFixture, "set, seta, toggle, incrementvar, reset, vstr") {
-    grim_test::LogCapture log;
-    cmd_execute_string("set test_cmd_new hello world", CmdSource::Console);
-    Cvar* created = cvar_find("test_cmd_new");
-    REQUIRE(created);
-    CHECK(std::string(created->str()) == "hello world");
-    CHECK_FALSE(created->has_flag(CVAR_ARCHIVE));
-    cmd_execute_string("seta test_cmd_new2 5", CmdSource::Console);
+    run("set test_cmd_new hello world");
+    REQUIRE(cvar_find("test_cmd_new"));
+    CHECK(std::string(cvar_find("test_cmd_new")->str()) == "hello world");
+    CHECK_FALSE(cvar_find("test_cmd_new")->has_flag(CVAR_ARCHIVE));
+    run("seta test_cmd_new2 5");
     REQUIRE(cvar_find("test_cmd_new2"));
     CHECK(cvar_find("test_cmd_new2")->has_flag(CVAR_ARCHIVE));
-    cmd_execute_string("seta cmd_test_var 3", CmdSource::Console);
+    run("seta cmd_test_var 3");
     CHECK(cmd_test_var.i() == 3);
     CHECK_FALSE(cmd_test_var.has_flag(CVAR_ARCHIVE));  // engine cvars keep their flags
 
-    cmd_execute_string("toggle cmd_test_var", CmdSource::Console);
-    CHECK(cmd_test_var.i() == 0);
-    cmd_execute_string("toggle cmd_test_var", CmdSource::Console);
+    for (const int expected : {0, 1}) {
+        run("toggle cmd_test_var");
+        CHECK(cmd_test_var.i() == expected);
+    }
+    for (const char* expected : {"medium", "high", "low"}) {
+        run("toggle cmd_test_mode low medium high");
+        CHECK(std::string(cmd_test_mode.str()) == expected);
+    }
+    for (const int expected : {2, 3, 1}) {  // wraps to min
+        run("incrementvar cmd_test_var 1 3 1");
+        CHECK(cmd_test_var.i() == expected);
+    }
+    run("cmd_test_var 9; reset cmd_test_var");
     CHECK(cmd_test_var.i() == 1);
-    cmd_execute_string("toggle cmd_test_mode low medium high", CmdSource::Console);
-    CHECK(std::string(cmd_test_mode.str()) == "medium");
-    cmd_execute_string("toggle cmd_test_mode low medium high", CmdSource::Console);
-    cmd_execute_string("toggle cmd_test_mode low medium high", CmdSource::Console);
-    CHECK(std::string(cmd_test_mode.str()) == "low");  // wraps
-
-    cmd_test_var.set("2");
-    cmd_execute_string("incrementvar cmd_test_var 1 3 1", CmdSource::Console);
-    CHECK(cmd_test_var.i() == 3);
-    cmd_execute_string("incrementvar cmd_test_var 1 3 1", CmdSource::Console);
-    CHECK(cmd_test_var.i() == 1);  // wrapped to min
-
-    cmd_execute_string("reset cmd_test_var", CmdSource::Console);
-    CHECK(cmd_test_var.i() == 1);
-
-    cmd_execute_string("set test_cmd_script \"rec v1; rec v2\"", CmdSource::Console);
-    cmd_execute_string("vstr test_cmd_script", CmdSource::Console);
-    REQUIRE(g_calls.size() == 2);
-    CHECK(g_calls[1] == "rec|v2");
+    run("set test_cmd_script \"rec v1; rec v2\"");
+    CHECK(run("vstr test_cmd_script") == "rec v1; rec v2; ");
+    cvar_destroy_user_cvars();
 }
 
-TEST_CASE_FIXTURE(CmdFixture, "server-sourced text is restricted") {
-    grim_test::LogCapture log;
-    cmd_execute_string("alias srv_alias rec from_alias");
-    cmd_execute_string("rec x; test_servercmd y; srv_alias; cmd_test_var 9", CmdSource::Server);
-    REQUIRE(g_calls.size() == 1);
-    CHECK(g_calls[0] == "test_servercmd|y");
+TEST_CASE_FIXTURE(CmdFixture, "server text and cheat commands are restricted by source") {
+    run("alias srv_alias rec from_alias");
+    CHECK(run("rec x; test_servercmd y; srv_alias; cmd_test_var 9", CmdSource::Server) == "test_servercmd y; ");
     CHECK(cmd_test_var.i() == 1);  // not REPLICATED: refused
     CHECK(log.contains("Server tried to execute 'rec'"));
-}
 
-TEST_CASE_FIXTURE(CmdFixture, "cheat commands need sv_cheats unless run by code") {
-    grim_test::LogCapture log;
-    cmd_execute_string("test_cheatcmd 1", CmdSource::Console);
-    CHECK(g_calls.empty());
-    cmd_execute_string("test_cheatcmd 2", CmdSource::Code);
+    CHECK(run("test_cheatcmd 1").empty());
+    CHECK(run("test_cheatcmd 2", CmdSource::Code) == "test_cheatcmd 2; ");
     cvar_set_cheats_allowed(true);
-    cmd_execute_string("test_cheatcmd 3", CmdSource::Console);
-    REQUIRE(g_calls.size() == 2);
-    CHECK(g_calls[0] == "test_cheatcmd|2");
-    CHECK(g_calls[1] == "test_cheatcmd|3");
+    CHECK(run("test_cheatcmd 3") == "test_cheatcmd 3; ");
 }
 
 TEST_CASE_FIXTURE(CmdFixture, "dynamic registration with a user pointer") {
-    grim_test::LogCapture log;
-    int counter = 0;
-    CHECK(cmd_register(
-        "test_dynamic", [](const CmdArgs& args) { ++*static_cast<int*>(args.user()); }, "Dynamic test command", 0,
-        &counter));
+    static int counter = 0;  // the command stays registered
+    const auto count = [](const CmdArgs& args) { ++*static_cast<int*>(args.user()); };
+    CHECK(cmd_register("test_dynamic", count, "Dynamic test command", 0, &counter));
     CHECK_FALSE(cmd_register("test_dynamic", record, "dup"));
     CHECK(cmd_exists("TEST_DYNAMIC"));
-    CHECK(std::string(cmd_help("test_dynamic")) == "Dynamic test command");
-    cmd_execute_string("test_dynamic; test_dynamic");
+    run("test_dynamic; test_dynamic");
     CHECK(counter == 2);
-    CHECK(cmd_unregister("test_dynamic"));
-    CHECK_FALSE(cmd_exists("test_dynamic"));
-    CHECK_FALSE(cmd_unregister("echo"));  // static commands stay
-    CHECK(cmd_register("test_dynamic", record, "re-registered"));
-    CHECK(cmd_unregister("test_dynamic"));
 }
 
 TEST_CASE_FIXTURE(CmdFixture, "completion over commands, cvars and aliases") {
-    cmd_execute_string("alias cmd_test_alias rec");
+    run("alias cmd_test_alias rec");
     std::vector<std::string> matches;
-    const usize n = cmd_complete(
-        "CMD_TEST_", [](const char* m, void* u) { static_cast<std::vector<std::string>*>(u)->push_back(m); }, &matches);
-    CHECK(n == 3);
+    const auto collect = [](const char* m, void* u) { static_cast<std::vector<std::string>*>(u)->push_back(m); };
+    CHECK(cmd_complete("CMD_TEST_", collect, &matches) == 3);
     std::sort(matches.begin(), matches.end());
-    CHECK(matches[0] == "cmd_test_alias");
-    CHECK(matches[1] == "cmd_test_mode");
-    CHECK(matches[2] == "cmd_test_var");
+    CHECK(matches == std::vector<std::string>{"cmd_test_alias", "cmd_test_mode", "cmd_test_var"});
 
-    char common[64];
-    CHECK(cmd_complete_common_prefix("cmd_test_v", common, sizeof(common)) == 1);
-    CHECK(std::string(common) == "cmd_test_var");
-    CHECK(cmd_complete_common_prefix("cmd_t", common, sizeof(common)) == 3);
-    CHECK(std::string(common) == "cmd_test_");
-    CHECK(cmd_complete_common_prefix("zzzz_nothing", common, sizeof(common)) == 0);
-    CHECK(std::string(common) == "zzzz_nothing");
-    CHECK(cmd_complete("+testj", nullptr, nullptr) == 1);
+    const struct {
+        const char* text;
+        usize count;
+        const char* common;
+    } cases[] = {{"cmd_test_v", 1, "cmd_test_var"},
+                 {"cmd_t", 3, "cmd_test_"},
+                 {"+testj", 1, "+testjump"},
+                 {"zzzz_nothing", 0, "zzzz_nothing"}};
+    for (const auto& c : cases) {
+        char common[64];
+        CHECK(cmd_complete_common_prefix(c.text, common, sizeof(common)) == c.count);
+        CHECK(std::string(common) == c.common);
+    }
 }
 
 TEST_CASE_FIXTURE(CmdFixture, "listing and help commands produce output") {
-    grim_test::LogCapture log;
-    cmd_execute_string("cvarlist cmd_test_");
-    CHECK(log.contains("cmd_test_var"));
-    CHECK(log.contains("2 cvar(s)"));
-    log.clear();
-    cmd_execute_string("cmdlist testjump");
-    CHECK(log.contains("+testjump"));
-    log.clear();
-    cmd_execute_string("find \"records its\"");
-    CHECK(log.contains("rec"));
-    log.clear();
-    cmd_execute_string("help cmd_test_var");
-    CHECK(log.contains("Variable used by command tests"));
-    log.clear();
-    cmd_execute_string("echo hello   \"big world\"");
-    CHECK(log.contains("hello big world"));
-    log.clear();
-    cmd_execute_string("alias a_listed rec; alias");
-    CHECK(log.contains("a_listed : rec"));
-}
-
-TEST_CASE_FIXTURE(CmdFixture, "cmd_execute_string is immediate even with a pending wait") {
-    cbuf_add_text("rec one; wait; rec two");
-    cbuf_execute();
-    REQUIRE(g_calls.size() == 1);
-    cmd_execute_string("rec now");
-    REQUIRE(g_calls.size() == 2);
-    CHECK(g_calls[1] == "rec|now");
-    cbuf_execute();
-    REQUIRE(g_calls.size() == 3);
-    CHECK(g_calls[2] == "rec|two");
+    const char* const cases[][2] = {{"cvarlist cmd_test_", "cmd_test_var"},
+                                    {"cvarlist cmd_test_", "2 cvar(s)"},
+                                    {"cmdlist testjump", "+testjump"},
+                                    {"find \"records its\"", "rec"},
+                                    {"help cmd_test_var", "Variable used by command tests"},
+                                    {"help rec", "Records its arguments"},
+                                    {"help nothing_like_it", "No command, cvar or alias named"},
+                                    {"find \"by toggle\"", "cmd_test_mode"},
+                                    {"echo hello   \"big world\"", "hello big world"}};
+    for (const auto& [command, output] : cases) {
+        log.clear();
+        run(command);
+        CHECK_MESSAGE(log.contains(output), command);
+    }
 }

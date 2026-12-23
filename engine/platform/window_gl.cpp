@@ -1,9 +1,6 @@
-// GL backend of the platform window (SOKOL_GLCORE builds): an OpenGL 4.1
-// core, forward-compatible context (ADR-0004: the floor required by the
-// pinned sokol_gfx and sokol-shdc's glsl410 output) with a 24-bit depth /
-// 8-bit stencil, double-buffered default framebuffer and optional MSAA.
-// With -gfxdebug (gfx_debug_requested) the context is a debug context; the
-// renderer installs the KHR_debug callback (render_backend_gl.cpp).
+// GL backend of the platform window (SOKOL_GLCORE builds): an OpenGL 4.1 core, forward-compatible context with a 24-bit
+// depth / 8-bit stencil, double-buffered default framebuffer and optional MSAA. With -gfxdebug (gfx_debug_requested)
+// the context is a debug context; the renderer installs the KHR_debug callback (render_backend_gl.cpp).
 #include "engine/core/log.h"
 #include "engine/platform/platform_internal.h"
 
@@ -63,7 +60,7 @@ bool backend_after_create(const WindowDesc& desc, i32 msaa_samples) {
     SDL_GL_GetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, &minor);
     SDL_GL_GetAttribute(SDL_GL_MULTISAMPLESAMPLES, &samples);
     if (major < 4 || (major == 4 && minor < 1)) {
-        log_error("platform: OpenGL %d.%d context; Grimoire needs 4.1 core (ADR-0004)", major, minor);
+        log_error("platform: OpenGL %d.%d context; Grimoire needs 4.1 core", major, minor);
         SDL_GL_DestroyContext(g_context);
         g_context = nullptr;
         return false;

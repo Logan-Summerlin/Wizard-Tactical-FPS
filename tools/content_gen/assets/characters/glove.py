@@ -1,24 +1,6 @@
-"""The gloved hands of the roster characters: a fist round the focus (right) or a relaxed open hand
-(left), with a flared cuff over the wrist, and the painter of their atlas rect.
-
-Nobody shows bare hands: `add` builds the glove (Figure.hand calls it) and `paint` paints it in the
-character's own materials (a `Look`). README.md, "The gloves", is the contract. The blockout and the
-two faction mages wear the same gloves (models.GloveFrame, modeltex._put_extremities).
-
-The rect 'hand' holds the whole glove:
-
-    v 0 .. WRIST          the cuff, rim at the top; u runs round the wrist, 0.5 on the back of the hand
-    v WRIST .. KNUCKLES   palm and back of the hand, u as above
-    v KNUCKLES .. 1       u 0 .. FINGERS: the outside of the fingers side by side, index first, knuckles at the
-                          top; u FINGERS .. THUMB: their dark inside; u THUMB .. 1: the thumb
-
-Coordinates are the left hand's in the bind pose (inches): x = distance from the body axis (the wrist
-joint is at 28.5), y up from the shoulder line (the back of the hand is up), z forward (the thumb
-side). The right hand is the mirror image. The fist closes round the focus attachment
-(models.BLOCKOUT_ATTACHMENTS: 3.2 beyond the wrist, 0.6 down), whose shaft runs along z.
-"""
-
-from __future__ import annotations
+"""The gloved hands of the roster characters: a fist round the focus (right) or a relaxed open hand (left) with a
+flared cuff. `add` builds the glove (Figure.hand calls it), `paint` paints its atlas rect in the character's
+`Look`."""
 
 import math
 from dataclasses import dataclass
@@ -33,21 +15,19 @@ WRIST, KNUCKLES = 0.22, 0.56
 FINGERS, THUMB = 0.68, 0.78
 
 SHOULDER_Y = 58.0
-GRIP = (31.7, -0.6)                   # x, y of the shaft in the fist
+GRIP = (31.7, -0.6)  # x, y of the shaft in the fist
 
 # Palm rows, wrist to knuckles: (x, y, half thickness, half width, v, highest LOD that keeps the row).
 _PALM = ((27.9, 0.0, 0.80, 1.02, WRIST, 1), (28.9, 0.02, 0.92, 1.36, 0.28, 1), (30.2, 0.05, 0.84, 1.72, 0.40, 0),
          (31.5, 0.05, 0.72, 1.80, 0.52, 1), (32.2, 0.02, 0.46, 1.62, KNUCKLES, 0))
 # The mittens of LOD 2, the cuff's rim included: (x, y, half thickness, half width, v).
-_MITTEN = {
-    "open": ((28.4, 0.0, 0.95, 1.25, WRIST), (31.5, 0.0, 0.85, 1.80, 0.54), (34.4, -0.75, 0.50, 1.40, 1.0)),
-    "grip": ((28.4, 0.0, 0.95, 1.25, WRIST), (31.6, -0.3, 1.35, 1.80, 0.54), (33.2, -0.8, 1.10, 1.65, 0.8)),
-}
-# The four fingers are one part with a groove between each two. A row runs from the knuckles to the tips:
-# (x, y, direction the nails face in degrees from up toward forward, half thickness, half width of all four, v).
+_MITTEN = {"open": ((28.4, 0.0, 0.95, 1.25, WRIST), (31.5, 0.0, 0.85, 1.80, 0.54), (34.4, -0.75, 0.50, 1.40, 1.0)),
+           "grip": ((28.4, 0.0, 0.95, 1.25, WRIST), (31.6, -0.3, 1.35, 1.80, 0.54), (33.2, -0.8, 1.10, 1.65, 0.8))}
+# The four fingers are one part with a groove between each two. A row runs from the knuckles to the tips: (x, y,
+# direction the nails face in degrees from up toward forward, half thickness, half width of all four, v).
 _OPEN_ROWS = ((31.3, 0.06, 0.0, 0.56, 1.74, KNUCKLES), (32.7, -0.04, 12.0, 0.58, 1.76, 0.70),
               (33.8, -0.42, 28.0, 0.50, 1.66, 0.84), (34.7, -1.00, 44.0, 0.36, 1.50, 1.0))
-_REACH = (0.0, 0.22, 0.05, -0.40)     # how much further than the row each open finger tip reaches, index first
+_REACH = (0.0, 0.22, 0.05, -0.40)  # how much further than the row each open finger tip reaches, index first
 
 
 def _curled(degrees: float, radius: float, thick: float, width: float, v: float) -> tuple:
@@ -61,25 +41,18 @@ _GRIP_ROWS = (_curled(12, 1.06, 0.46, 1.72, KNUCKLES), _curled(48, 1.28, 0.60, 1
               _curled(208, 1.02, 0.46, 1.62, 1.0))
 _ROWS = {"open": _OPEN_ROWS, "grip": _GRIP_ROWS}
 # The thumb: (x, y, z, radius) from the heel of the hand; closed, it goes round the shaft and lies over the fingers.
-_THUMBS = {
-    "open": ((29.1, -0.20, 1.00, 0.52), (30.3, -0.50, 1.95, 0.55), (31.6, -0.80, 2.40, 0.50),
-             (32.7, -1.10, 2.35, 0.36)),
-    "grip": ((29.2, -0.30, 1.05, 0.52), (30.2, -1.05, 1.95, 0.56), (31.5, -1.90, 1.95, 0.52), (32.7, -2.20, 1.20, 0.50),
-             (33.3, -1.75, 0.45, 0.38)),
-}
+_THUMBS = {"open": ((29.1, -0.20, 1.00, 0.52), (30.3, -0.50, 1.95, 0.55), (31.6, -0.80, 2.40, 0.50),
+                    (32.7, -1.10, 2.35, 0.36)),
+           "grip": ((29.2, -0.30, 1.05, 0.52), (30.2, -1.05, 1.95, 0.56), (31.5, -1.90, 1.95, 0.52),
+                    (32.7, -2.20, 1.20, 0.50), (33.3, -1.75, 0.45, 0.38))}
 
 
 @dataclass(frozen=True)
 class Cut:
-    """The shape of a cuff: where its rim lies along the arm (x) and how far it stands off the arm
-    there, in inches."""
+    """The shape of a cuff: where its rim lies along the arm (x) and how far it stands off the arm there, in inches."""
     top: float = 25.4
     flare: float = 0.62
 
-
-# ===========================================================================
-# Geometry
-# ===========================================================================
 
 def _oval(fig, side: str, x: float, y: float, thick: float, width: float, z: float = 0.0, square: float = 2.6) -> list:
     """A rounded-square loop across the arm, from the palm side round by the thumb: u = 0.5 on the back."""
@@ -133,7 +106,7 @@ def _fingers(fig, side: str, pose: str) -> None:
     for row in rows:
         share = (row[5] - KNUCKLES) / (1.0 - KNUCKLES)
         loops.append((_finger_row(fig, sgn, row, [r * share ** 2 for r in tips]), row[5], hand))
-    outer = len(loops[0][0]) - 4                                # points on the outside
+    outer = len(loops[0][0]) - 4  # points on the outside
     dark = (FINGERS + THUMB) / 2.0
     u = [0.01 + (FINGERS - 0.02) * k / (outer - 1) for k in range(outer)] + [dark] * 4 + [0.01]
     last = rows[-1]
@@ -175,7 +148,7 @@ def _mitten(fig, side: str, pose: str, cut: Cut) -> None:
     """The far hand: cuff, palm and fingers in one tube."""
     across, deep, z = fig.radius(f"arm_{side}", cut.top)
     fore, hand = fig.skin(f"forearm_{side}"), fig.skin(f"hand_{side}")
-    wide = 1.2                        # four corners: the arm must not show between them
+    wide = 1.2  # four corners: the arm must not show between them
     rows = [(_oval(fig, side, cut.top, 0.0, wide * (across + cut.flare), wide * (deep + cut.flare), z), 0.02, fore)]
     rows += [(_oval(fig, side, x, y, thick, width), v, hand) for x, y, thick, width, v in _MITTEN[pose]]
     x, y = _MITTEN[pose][-1][:2]
@@ -193,10 +166,6 @@ def add(fig, side: str, pose: str, cut: Cut) -> None:
     _fingers(fig, side, pose)
     _thumb(fig, side, pose)
 
-
-# ===========================================================================
-# Paint
-# ===========================================================================
 
 STYLES = ("leather", "silk", "plate", "wraps")
 
@@ -258,7 +227,6 @@ def _paint_back(img, u, v, look: Look):
 
 
 def _stone(u, v, size: float):
-    """The stone in the plate on the back of the hand."""
     t = (v - WRIST) / (KNUCKLES - WRIST)
     return (np.hypot((u - 0.5) / 0.05, (t - 0.46) / 0.15) < size).astype(np.float32)
 
@@ -280,7 +248,7 @@ def _paint_fingers(img, u, v, look: Look):
             img = P.mix(img, look.light, on * P.band(t, lo, hi) * (x < 0.56))
         img = P.mix(img, look.shade, on * _line(t, hi + 0.06, 0.022))
     if look.style == "leather":
-        img = P.mix(img, look.shade, on * P.band(t, 0.84, 1.01))              # reinforced tips
+        img = P.mix(img, look.shade, on * P.band(t, 0.84, 1.01))  # reinforced tips
     img = P.mix(img, P.shade(look.shade), on * P.band(x, 0.80, 1.01))
     return P.mix(img, P.shade(look.shade), on * P.band(u, FINGERS, THUMB))
 

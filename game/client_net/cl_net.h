@@ -1,38 +1,5 @@
-// NetClient: render-free client netcode (PROJECT_PLAN 5.4, 8.1-8.6, 8.11;
-// docs/design/netcode.md 6-8).
-//
-// One NetClient is one connection to a server over a caller-owned
-// grim::Transport (EnetTransport, LoopbackTransport, optionally wrapped in
-// FakeNetConditions). It runs the connection state machine, loads the map of
-// each gamestate (BspMap + CollisionWorld through a MapProvider), keeps the
-// last 32 snapshots, times user commands with grim::ClockSync plus feedback
-// from the server's command buffer, predicts the local player and reconciles
-// it with every snapshot, smooths visual corrections, interpolates remote
-// entities, releases game events in time with the interpolation and collects
-// net_graph numbers. Several NetClients can live in one process (headless
-// bots, tests); none has global state except the cl_* cvars it reads when
-// NetClientConfig::use_cvars is set.
-//
-// The rendering client (game/client) drives it like this:
-//
-//   game::NetClient net;   net.init(cfg);
-//   grim::EnetTransport udp;  grim::FakeNetConditions fake(udp);   // or LoopbackTransport
-//   net.connect(fake, address);
-//   per frame:
-//     mouse look -> view angles (every frame)
-//     net.update(now, &input);       // input.build_cmd() is called once per command tick
-//     const LocalView& me = net.local_view();      // predicted local player, smoothed, interpolated (alpha)
-//     for (u32 i = 0; i < net.entity_count(); ++i) draw(net.entity(i));   // interpolated remote entities
-//     for (const GameEvent& e : net.events()) play(e);                    // server events due now
-//     for (u32 i = 0; i < net.predicted_event_count(); ++i) play_local(net.predicted_event(i));
-//     hud(net.net_graph());
-//
-// update(now) order: poll transport (handshake, gamestate -> map load -> begin,
-// snapshots -> frame ring + clock samples) -> reconcile with the newest
-// snapshot -> clock sync -> generate due commands (predict each, send each
-// with the two previous) -> interpolate -> local view -> stats -> flush.
-//
-// Allocation: init() and map loads allocate; update() does not.
+// NetClient: render-free client netcode. One NetClient is one connection to a server over a caller-owned
+// grim::Transport (EnetTransport, LoopbackTransport, optionally wrapped in FakeNetConditions).
 #pragma once
 
 #include <string_view>
@@ -68,9 +35,8 @@ const char* net_client_state_name(NetClientState state);
 class CmdSource {
 public:
     virtual ~CmdSource() = default;
-    // Fill angles (usercmd_set_angles), forward/side/up, buttons,
-    // fire_fraction and item_select. command_number, tick and interp_ticks
-    // are set by the client. Called once per command tick, in order.
+    // Fill angles (usercmd_set_angles), forward/side/up, buttons, fire_fraction and item_select. command_number, tick
+    // and interp_ticks are set by the client. Called once per command tick, in order.
     virtual void build_cmd(const NetClient& client, UserCmd& cmd) = 0;
 };
 
@@ -167,7 +133,7 @@ struct NetClientStats {
     u64 server_choked = 0;   // snapshots the server skipped because of our rate
 };
 
-// net_graph 1-3 data (PROJECT_PLAN 8.11). fps is the renderer's.
+// net_graph 1-3 data. fps is the renderer's.
 struct NetGraph {
     f32 ping_ms = 0.0f;
     f32 jitter_ms = 0.0f;
@@ -228,9 +194,8 @@ public:
     grim::Status connect(grim::Transport& transport, const grim::NetAddress& address);
     // Polite disconnect (reason text to the server). The state becomes Disconnected.
     void disconnect(const char* reason = "disconnect");
-    // Forgets the borrowed transport: call before destroying it. A disconnected
-    // client keeps polling its transport (so the disconnect notice still goes
-    // out) until this or the next connect(). Disconnects first if needed.
+    // Forgets the borrowed transport: call before destroying it. A disconnected client keeps polling its transport (so
+    // the disconnect notice still goes out) until this or the next connect(). Disconnects first if needed.
     void release_transport();
     // One client frame at local time `now` (seconds, from config.clock or
     // time_seconds). `input` may be null (no commands are generated).
@@ -240,7 +205,7 @@ public:
     bool send_rcon(std::string_view secret, std::string_view line);
     bool send_command(std::string_view line);
 
-    // -- State --------------------------------------------------------------------------------------
+    // ---- State ----
     NetClientState state() const { return state_; }
     bool active() const { return state_ == NetClientState::Active; }
     u32 disconnect_reason() const { return disconnect_reason_; }
@@ -256,7 +221,7 @@ public:
     const grim::CollisionWorld& collision() const { return collision_; }
     bool map_loaded() const { return map_.loaded() && collision_.built(); }
 
-    // -- Local player ---------------------------------------------------------------------------------
+    // ---- Local player ----
     const LocalView& local_view() const { return view_; }
     // The newest server state of the local player (valid when has_server_player()).
     const PlayerState& server_player() const { return server_player_; }
@@ -266,7 +231,7 @@ public:
     const UserCmd& last_cmd() const { return last_cmd_; }
     u32 pending_cmds() const { return last_cmd_number_ - last_ack_; }
 
-    // -- Remote entities (interpolated, sorted by number, own player excluded) ----------------------------
+    // ---- Remote entities (interpolated, sorted by number, own player excluded) ----
     u32 entity_count() const { return interp_count_; }
     const EntityState& entity(u32 i) const { return interp_[i]; }
     // Server time (ticks) at which remote entities are rendered.
@@ -275,20 +240,19 @@ public:
     grim::Span<const SnapshotEntity> latest_entities() const;
     u32 latest_snapshot_tick() const { return newest_tick_; }
 
-    // -- Events -------------------------------------------------------------------------------------------
+    // ---- Events ----
     // Server events released this frame (in tick order; interpolation time reached their tick).
     grim::Span<const GameEvent> events() const { return grim::Span<const GameEvent>(released_, released_count_); }
     // pmove events of commands predicted for the first time this frame (local sounds).
     u32 predicted_event_count() const { return predicted_event_count_; }
     const PredictedEvent& predicted_event(u32 i) const { return predicted_events_[i]; }
 
-    // The server's world stood still while the local clock ran on (a paused
-    // listen server): forgets the clock estimate and restarts the command
-    // clock, so both start again from the next snapshot instead of producing
-    // the commands of the gap in a burst. Call when the pause ends.
+    // The server's world stood still while the local clock ran on (a paused listen server): forgets the clock estimate
+    // and restarts the command clock, so both start again from the next snapshot instead of producing the commands of
+    // the gap in a burst.
     void resync_clock();
 
-    // -- Statistics -------------------------------------------------------------------------------------
+    // ---- Statistics ----
     const NetClientStats& stats() const { return stats_; }
     void reset_stats();
     const NetGraph& net_graph() const { return graph_; }

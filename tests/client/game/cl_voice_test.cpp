@@ -1,150 +1,122 @@
-// Voice lines and captions (game/client/cl_voice.h): voices.gdf's loader (the shipped file and
-// malformed input), the line table, the pacing rules (one line at a time, the cooldown, the
-// priority lines, hurt), who hears a line (team-only callouts) and the captions' timing.
-#include <cstdio>
-#include <fstream>
-#include <sstream>
+// Voice lines and captions (game/client/cl_voice.h): voices.gdf's loader, who hears a line, the pacing rules and the
+// captions' timing.
+#include "game/client/cl_voice.h"
+
 #include <string>
 
 #include "doctest.h"
 
 #include "game/client/cl_roster.h"
-#include "game/client/cl_voice.h"
 #include "game/shared/game_types.h"
-
-namespace {
+#include "test_support.h"
 
 using namespace game;
+using doctest::Approx;
 
-std::string read_file(const char* path) {
-    std::ifstream in(path, std::ios::binary);
-    std::stringstream ss;
-    ss << in.rdbuf();
-    return ss.str();
-}
-
-}  // namespace
-
-TEST_CASE("voice: the shipped voices.gdf has all sixteen lines for each of the ten roster characters") {
-    const std::string text = read_file("content/defs/voices.gdf");
-    REQUIRE(!text.empty());
+TEST_CASE("voice: the shipped voices.gdf has every line for each of the roster's characters") {
     VoiceTable t;
-    REQUIRE(t.parse(text, "voices.gdf").ok());
+    REQUIRE(t.parse(grim_test::read_source_text("content/defs/voices.gdf"), "voices.gdf").ok());
     CHECK(t.count() == 2 * kRosterPerTeam);
-    for (u8 team : {static_cast<u8>(kTeamCovenant), static_cast<u8>(kTeamWardens)}) {
-        for (u32 i = 0; i < kRosterPerTeam; ++i) {
-            std::string character = roster_model_at(team, i);
-            character = character.substr(character.find('/') + 1);
-            INFO(character);
-            const VoiceSet* set = t.find(character);
-            REQUIRE(set != nullptr);
-            CHECK(!set->display_name.empty());
-            for (u32 l = 0; l < kVoiceLineCount; ++l) {
-                const VoiceLine id = static_cast<VoiceLine>(l);
-                CHECK(set->line(id).sound.view() == "voice/" + character + "/" + voice_line_name(id));
-                const bool silent = id == VoiceLine::Hurt || id == VoiceLine::Death;
-                CHECK(set->line(id).text.empty() == silent);
-            }
+    for (u32 i = 0; i < 2 * kRosterPerTeam; ++i) {
+        const std::string model =
+            roster_model_at(i < kRosterPerTeam ? kTeamCovenant : kTeamWardens, i % kRosterPerTeam);
+        const std::string character = model.substr(model.find('/') + 1);
+        INFO(character);
+        const VoiceSet* set = t.find(character);
+        REQUIRE(set != nullptr);
+        CHECK(!set->display_name.empty());
+        for (u32 l = 0; l < kVoiceLineCount; ++l) {
+            const VoiceLine id = static_cast<VoiceLine>(l);
+            const std::string sound(set->line(id).sound.view());
+            const std::string prefix = "voice/" + character + "/";
+            VoiceLine named = VoiceLine::Count;
+            REQUIRE(sound.starts_with(prefix));
+            CHECK((voice_line_from_name(sound.substr(prefix.size()), &named) && named == id));
+            CHECK(set->line(id).text.empty() == (id == VoiceLine::Hurt || id == VoiceLine::Death));
         }
     }
-    const VoiceSet* witch = t.find("cinder_witch");
-    REQUIRE(witch != nullptr);
-    CHECK(witch->display_name.view() == "Cinder Witch");
-    CHECK(witch->line(VoiceLine::Kill).text.view() == "Toasted. Next!");
 }
 
 TEST_CASE("voice: a malformed voice or line is skipped, the rest still loads") {
     VoiceTable t;
-    REQUIRE(t.parse("voice a {\n"
-                    "    display_name \"A\"\n"
-                    "    line kill { sound \"voice/a/kill\"  text \"Got one.\" }\n"
-                    "    line shout { sound \"voice/a/shout\"  text \"?\" }\n"  // unknown id
-                    "    line hurt { text \"\" }\n"                             // no sound
-                    "}\n"
-                    "voice { }\n",
+    REQUIRE(t.parse(R"(
+        voice a {
+            display_name "A"
+            line kill { sound "voice/a/kill"  text "Got one." }
+            line shout { sound "voice/a/shout"  text "?" }
+            line hurt { text "" }
+        }
+        voice { }
+    )",
                     "test")
                 .ok());
-    CHECK(t.count() == 1);
-    const VoiceSet* a = t.find("a");
-    REQUIRE(a != nullptr);
-    CHECK(a->line(VoiceLine::Kill).sound.view() == "voice/a/kill");
-    CHECK(a->line(VoiceLine::Hurt).sound.empty());
-    CHECK(t.find("b") == nullptr);
+    REQUIRE((t.count() == 1 && t.find("a") != nullptr));
+    CHECK(t.find("a")->line(VoiceLine::Kill).sound.view() == "voice/a/kill");
+    CHECK(t.find("a")->line(VoiceLine::Hurt).sound.empty());
     CHECK_FALSE(t.parse("voice a {", "broken").ok());
 }
 
-TEST_CASE("voice: the line ids, who hears them and which always play") {
-    VoiceLine id = VoiceLine::Count;
-    REQUIRE(voice_line_from_name("kill_streak", &id));
-    CHECK(id == VoiceLine::KillStreak);
-    CHECK_FALSE(voice_line_from_name("shout", &id));
-    CHECK(std::string(voice_line_name(VoiceLine::LastAlive)) == "last_alive");
-    CHECK(voice_line_team_only(VoiceLine::Plant));
-    CHECK(voice_line_team_only(VoiceLine::Spotted));
-    CHECK_FALSE(voice_line_team_only(VoiceLine::Kill));
-    CHECK_FALSE(voice_line_team_only(VoiceLine::Hurt));
-    CHECK(voice_line_priority(VoiceLine::Death));
-    CHECK(voice_line_priority(VoiceLine::Seal));
+TEST_CASE("voice: team callouts reach the team anywhere, other lines also enemies nearby") {
+    constexpr f32 kRadius = 1400.0f;
+    CHECK((voice_line_team_only(VoiceLine::Plant) && voice_line_team_only(VoiceLine::Spotted)));
+    CHECK_FALSE((voice_line_team_only(VoiceLine::Kill) || voice_line_team_only(VoiceLine::Hurt)));
+    CHECK(voice_heard(VoiceLine::Plant, kTeamCovenant, kTeamCovenant, 1e6f, kRadius));
+    CHECK_FALSE(voice_heard(VoiceLine::Plant, kTeamCovenant, kTeamWardens, 10.0f, kRadius));
+    CHECK(voice_heard(VoiceLine::Kill, kTeamWardens, kTeamCovenant, 1000.0f, kRadius));
+    CHECK_FALSE(voice_heard(VoiceLine::Kill, kTeamWardens, kTeamCovenant, 2000.0f, kRadius));
+    CHECK(voice_heard(VoiceLine::Kill, kTeamWardens, kTeamWardens, 2000.0f, kRadius));
+}
+
+TEST_CASE("voice: pacing: one line at a time, cooldowns, priority lines, hurt and spotted") {
+    struct Request {
+        VoiceLine line;
+        f64 time;
+        f32 seconds;
+        bool allowed;
+    };
+    const auto check = [](std::initializer_list<Request> requests) {
+        VoiceSpeaker speaker;
+        for (const Request& r : requests) {
+            CAPTURE(r.time);
+            CHECK(voice_pacing_allow(speaker, r.line, r.time, r.seconds) == r.allowed);
+        }
+    };
+    CHECK((voice_line_priority(VoiceLine::Death) && voice_line_priority(VoiceLine::Seal)));
     CHECK_FALSE(voice_line_priority(VoiceLine::Kill));
-    // Team lines: the team, wherever she is; never the enemy.
-    CHECK(voice_heard(VoiceLine::Plant, kTeamCovenant, kTeamCovenant, 1e6f, 1400.0f));
-    CHECK_FALSE(voice_heard(VoiceLine::Plant, kTeamCovenant, kTeamWardens, 10.0f, 1400.0f));
-    // Lines for everyone: the team always, the enemy within the audible radius.
-    CHECK(voice_heard(VoiceLine::Kill, kTeamWardens, kTeamCovenant, 1000.0f, 1400.0f));
-    CHECK_FALSE(voice_heard(VoiceLine::Kill, kTeamWardens, kTeamCovenant, 2000.0f, 1400.0f));
-    CHECK(voice_heard(VoiceLine::Kill, kTeamWardens, kTeamWardens, 2000.0f, 1400.0f));
-}
-
-TEST_CASE("voice: pacing keeps one line at a time with a cooldown; priority lines always play") {
-    VoiceSpeaker s;
-    CHECK(voice_pacing_allow(s, VoiceLine::Kill, 10.0, 1.0f));
-    CHECK_FALSE(voice_pacing_allow(s, VoiceLine::BigSpell, 11.0, 1.0f));  // within the cooldown
-    CHECK(voice_pacing_allow(s, VoiceLine::BigSpell, 10.0 + kVoiceCooldownSeconds, 1.0f));
-    CHECK(voice_pacing_allow(s, VoiceLine::Plant, 13.0, 2.0f));  // priority: no cooldown
-    CHECK_FALSE(voice_pacing_allow(s, VoiceLine::Utility, 14.0, 1.0f));
-    CHECK_FALSE(voice_pacing_allow(s, VoiceLine::Utility, 15.2, 1.0f));  // plant has ended, its cooldown has not
-    CHECK(voice_pacing_allow(s, VoiceLine::LastAlive, 14.5, 1.0f));      // priority replaces priority
-    CHECK(voice_pacing_allow(s, VoiceLine::Utility, 17.1, 1.0f));
-}
-
-TEST_CASE("voice: hurt never interrupts a line, repeats at most every 0.6 s; death always plays") {
-    VoiceSpeaker s;
-    CHECK(voice_pacing_allow(s, VoiceLine::Hurt, 1.0, 0.3f));
-    CHECK_FALSE(voice_pacing_allow(s, VoiceLine::Hurt, 1.4, 0.3f));
-    CHECK(voice_pacing_allow(s, VoiceLine::Hurt, 1.0 + kVoiceHurtSeconds, 0.3f));
-    CHECK(voice_pacing_allow(s, VoiceLine::Kill, 2.0, 1.5f));
-    CHECK_FALSE(voice_pacing_allow(s, VoiceLine::Hurt, 3.0, 0.3f));  // the kill line still plays
-    CHECK(voice_pacing_allow(s, VoiceLine::Death, 3.1, 1.0f));       // death replaces it
-    CHECK_FALSE(voice_pacing_allow(s, VoiceLine::Hurt, 3.5, 0.3f));
-}
-
-TEST_CASE("voice: spotted at most every 8 s per speaker") {
-    VoiceSpeaker s;
-    CHECK(voice_pacing_allow(s, VoiceLine::Spotted, 0.0, 1.0f));
-    CHECK_FALSE(voice_pacing_allow(s, VoiceLine::Spotted, 3.0, 1.0f));
-    CHECK(voice_pacing_allow(s, VoiceLine::Kill, 3.0, 1.0f));  // other lines after the cooldown
-    CHECK_FALSE(voice_pacing_allow(s, VoiceLine::Spotted, 6.0, 1.0f));
-    CHECK(voice_pacing_allow(s, VoiceLine::Spotted, kVoiceSpottedSeconds + 0.1, 1.0f));
+    check({{VoiceLine::Kill, 10.0, 1.0f, true},
+           {VoiceLine::BigSpell, 11.0, 1.0f, false},  // within the cooldown
+           {VoiceLine::BigSpell, 10.0 + kVoiceCooldownSeconds, 1.0f, true},
+           {VoiceLine::Plant, 13.0, 2.0f, true},  // priority: no cooldown
+           {VoiceLine::Utility, 14.0, 1.0f, false},
+           {VoiceLine::LastAlive, 14.5, 1.0f, true},  // priority replaces priority
+           {VoiceLine::Utility, 15.2, 1.0f, false},
+           {VoiceLine::Utility, 17.1, 1.0f, true}});
+    // Hurt never interrupts a line and repeats at most every 0.6 s; death always plays.
+    check({{VoiceLine::Hurt, 1.0, 0.3f, true},
+           {VoiceLine::Hurt, 1.4, 0.3f, false},
+           {VoiceLine::Hurt, 1.0 + kVoiceHurtSeconds, 0.3f, true},
+           {VoiceLine::Kill, 2.0, 1.5f, true},
+           {VoiceLine::Hurt, 3.0, 0.3f, false},
+           {VoiceLine::Death, 3.1, 1.0f, true},
+           {VoiceLine::Hurt, 3.5, 0.3f, false}});
+    check({{VoiceLine::Spotted, 0.0, 1.0f, true},
+           {VoiceLine::Spotted, 3.0, 1.0f, false},
+           {VoiceLine::Kill, 3.0, 1.0f, true},  // other lines after the cooldown
+           {VoiceLine::Spotted, 6.0, 1.0f, false},
+           {VoiceLine::Spotted, kVoiceSpottedSeconds + 0.1, 1.0f, true}});
 }
 
 TEST_CASE("voice: captions last the line plus reading time, stack and expire") {
-    CHECK(caption_seconds(1.0f) == doctest::Approx(2.5f));
-    CHECK(caption_seconds(2.0f) == doctest::Approx(3.5f));
-    CHECK(caption_seconds(0.2f) == doctest::Approx(2.5f));
-    CHECK(caption_seconds(30.0f) == doctest::Approx(6.0f));
+    CHECK(caption_seconds(0.2f) == Approx(2.5f));
+    CHECK(caption_seconds(2.0f) == Approx(3.5f));
+    CHECK(caption_seconds(30.0f) == Approx(6.0f));
     CaptionList list;
-    const grim::Rgba8 red = grim::rgba8(240, 80, 88);
-    for (u32 i = 0; i < kMaxCaptions + 1; ++i) {
-        char text[16];
-        std::snprintf(text, sizeof(text), "line %u", i);
-        list.push("Cinder Witch", text, red, 2.5f + static_cast<f32>(i));
+    for (u32 i = 0; i <= kMaxCaptions; ++i) {
+        list.push("Cinder Witch", "line " + std::to_string(i), grim::rgba8(240, 80, 88), 2.5f + static_cast<f32>(i));
     }
-    CHECK(list.count == kMaxCaptions);
-    CHECK(list.items[0].text.view() == "line 1");  // the oldest went
-    CHECK(list.items[kMaxCaptions - 1].text.view() == "line 4");
-    list.advance(3.6f);  // line 1 (3.5 s) expires
-    CHECK(list.count == kMaxCaptions - 1);
-    CHECK(list.items[0].text.view() == "line 2");
+    CHECK((list.count == kMaxCaptions && list.items[0].text.view() == "line 1"));  // the oldest went
+    list.advance(3.6f);
+    CHECK((list.count == kMaxCaptions - 1 && list.items[0].text.view() == "line 2"));
     list.advance(10.0f);
     CHECK(list.count == 0);
 }

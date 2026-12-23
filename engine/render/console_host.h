@@ -1,22 +1,5 @@
-// Console front end for windowed applications: the toggle key, typing, line
-// editing, history, tab completion, scrolling and clipboard paste. The model
-// is core's ConsoleBuffer/ConsoleInput (engine/core/console.h), drawing is
-// ConsoleOverlay (console_draw.h); this class only maps platform events onto
-// them, so every application with a window (the game client, the model
-// viewer) has the same console.
-//
-//   ConsoleHost con;
-//   con.init_buffer();                        // first thing: captures the start-up log
-//   con.init_overlay(font, 1.0f, "version");  // after render_init
-//   for each event: if (con.handle_event(e)) continue;   // consumed by the console
-//   per frame: con.update(dt)   (drawing happens in a render stage)
-//   con.shutdown();                           // before render_shutdown
-//
-// Keys while open: ENTER runs the line (echoed as "] cmd"), TAB completes,
-// UP/DOWN history, LEFT/RIGHT (+CTRL: words), HOME/END, BACKSPACE/DEL
-// (+CTRL: word), PGUP/PGDN and the mouse wheel scroll (+CTRL: top/bottom),
-// CTRL+V / SHIFT+INS paste, CTRL+C clears the line, CTRL+L clears the
-// scrollback, ESCAPE or the backquote key close it.
+// Console front end for windowed applications: the toggle key, typing, line editing, history, tab completion, scrolling
+// and clipboard paste.
 #pragma once
 
 #include "engine/core/console.h"
@@ -35,9 +18,8 @@ public:
     void init_overlay(FontHandle font, f32 font_scale, const char* version);
     void shutdown();
 
-    // The application's hook for the moment the console opens (nullptr: none).
-    // A game releases its held binds here: keys held for gameplay must not
-    // stick while the console takes the keyboard.
+    // The application's hook for the moment the console opens (nullptr: none). A game releases its held binds here:
+    // keys held for gameplay must not stick while the console takes the keyboard.
     void set_on_open(void (*on_open)()) { on_open_ = on_open; }
 
     // Returns true when the console consumed the event.

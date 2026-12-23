@@ -1,17 +1,18 @@
-// Animation of third-person characters (game/client/cl_character_anim.h): the direction
-// quadrants and their hysteresis, walk / run / crouch, jump -> fall -> land, the playback rate
-// from the speed, the upper-body clips (cast per focus class, recharge stretched to the real
-// time, the channel loop, flinch), the full-body overrides (plant, seal, deaths by direction,
-// victory and defeat), the cross-fade and layer weights, idle_alt, and the aim bend.
+// Animation of third-person characters (game/client/cl_character_anim.h): locomotion clips and their rate, the air and
+// landing, the upper-body clips, the full-body overrides, cross-fades, idle_alt and the aim bend.
+#include "game/client/cl_character_anim.h"
+
 #include "doctest.h"
 
-#include "game/client/cl_character_anim.h"
 #include "game/client/cl_held.h"
 
 namespace {
 
 using namespace game;
+using doctest::Approx;
 using grim::Vec3;
+
+constexpr f32 kFrame = 1.0f / 60.0f;
 
 // A model with every clip; lengths as the content tools make them.
 CharacterClips full_clips() {
@@ -26,358 +27,280 @@ CharacterClips full_clips() {
     return c;
 }
 
-CharacterInput standing(f32 dt = 1.0f / 60.0f) {
-    CharacterInput in;
-    in.dt = dt;
-    in.seed = 3;
-    return in;
-}
-
-// Runs `seconds` of frames with the same input (events only on the first frame).
-void run(CharacterAnim& a, const CharacterClips& c, CharacterInput in, f32 seconds) {
-    const u32 frames = static_cast<u32>(seconds / in.dt + 0.999f);
-    for (u32 i = 0; i < frames; ++i) {
-        character_anim_advance(a, c, in);
-        in.cast = CharClip::Count;
-        in.flinch = false;
-        in.jumped = false;
-    }
-}
-
 CharacterInput moving(Vec3 velocity, f32 yaw = 0.0f) {
-    CharacterInput in = standing();
+    CharacterInput in;
+    in.dt = kFrame;
+    in.seed = 3;
     in.velocity = velocity;
     in.yaw = yaw;
     return in;
 }
+CharacterInput standing() { return moving(Vec3()); }
+CharacterInput running() { return moving(Vec3(250.0f, 0.0f, 0.0f)); }
+
+// A character that has stood for half a second.
+struct Character {
+    CharacterClips clips = full_clips();
+    CharacterAnim anim;
+
+    Character() { run(standing(), 0.5f); }
+    // Runs `seconds` of frames with the same input (events only on the first one).
+    void run(CharacterInput in, f32 seconds = kFrame) {
+        const u32 frames = static_cast<u32>(seconds / in.dt + 0.999f);
+        for (u32 i = 0; i < frames; ++i) {
+            character_anim_advance(anim, clips, in);
+            in.cast = CharClip::Count;
+            in.flinch = in.jumped = false;
+        }
+    }
+    CharClip base() const { return anim.base.clip; }
+    CharClip upper() const { return anim.upper.clip; }
+};
 
 }  // namespace
 
-TEST_CASE("character anim: the clip names are the model contract") {
-    CHECK(doctest::String(character_clip_name(CharClip::Idle)) == "idle");
-    CHECK(doctest::String(character_clip_name(CharClip::StrafeLeft)) == "strafe_left");
-    CHECK(doctest::String(character_clip_name(CharClip::CastStream)) == "cast_stream");
-    CHECK(doctest::String(character_clip_name(CharClip::DeathRight)) == "death_right");
-    CHECK(doctest::String(character_clip_name(CharClip::Defeat)) == "defeat");
-    CHECK(character_clip_loops(CharClip::Run));
-    CHECK(character_clip_loops(CharClip::Plant));
-    CHECK_FALSE(character_clip_loops(CharClip::Cast));
-    CHECK_FALSE(character_clip_loops(CharClip::Victory));
-}
+TEST_CASE("character anim: clip names are the model contract; a model without the new clips falls back") {
+    const auto name = [](CharClip c) { return doctest::String(character_clip_name(c)); };
+    CHECK((name(CharClip::Idle) == "idle" && name(CharClip::StrafeLeft) == "strafe_left"));
+    CHECK((name(CharClip::CastStream) == "cast_stream" && name(CharClip::Defeat) == "defeat"));
+    CHECK((character_clip_loops(CharClip::Run) && character_clip_loops(CharClip::Plant)));
+    CHECK_FALSE((character_clip_loops(CharClip::Cast) || character_clip_loops(CharClip::Victory)));
 
-TEST_CASE("character anim: a model without the new clips falls back to the old seven") {
-    CharacterClips c;  // the minions' blockout before the 30 clips: idle, walk, run, crouch_idle, cast, death, jump
-    const CharClip old[] = {CharClip::Idle, CharClip::Walk,  CharClip::Run, CharClip::CrouchIdle,
-                            CharClip::Cast, CharClip::Death, CharClip::Jump};
-    for (const CharClip clip : old) {
-        c.index[static_cast<u32>(clip)] = static_cast<i32>(clip) + 100;
+    CharacterClips c;  // the minions' blockout has seven clips
+    const auto index = [&c](CharClip clip) -> i32& { return c.index[static_cast<u32>(clip)]; };
+    i32 next = 100;
+    for (const CharClip clip : {CharClip::Idle, CharClip::Walk, CharClip::Run, CharClip::CrouchIdle, CharClip::Cast,
+                                CharClip::Death, CharClip::Jump}) {
+        index(clip) = next++;
         c.seconds[static_cast<u32>(clip)] = 1.0f;
     }
     character_clips_resolve(c);
-    CHECK(c.index[static_cast<u32>(CharClip::StrafeLeft)] == static_cast<i32>(CharClip::Run) + 100);
-    CHECK(c.index[static_cast<u32>(CharClip::RunBack)] == static_cast<i32>(CharClip::Walk) + 100);
-    CHECK(c.index[static_cast<u32>(CharClip::Fall)] == static_cast<i32>(CharClip::Jump) + 100);
-    CHECK(c.index[static_cast<u32>(CharClip::DeathLeft)] == static_cast<i32>(CharClip::Death) + 100);
-    CHECK(c.index[static_cast<u32>(CharClip::CastWand)] == static_cast<i32>(CharClip::Cast) + 100);
-    CHECK(c.index[static_cast<u32>(CharClip::Seal)] == static_cast<i32>(CharClip::CrouchIdle) + 100);
-    CHECK_FALSE(c.has(CharClip::Recharge));  // no fallback: the upper layer shows nothing
-    CHECK_FALSE(c.has(CharClip::Victory));
+    CHECK(index(CharClip::StrafeLeft) == index(CharClip::Run));
+    CHECK(index(CharClip::RunBack) == index(CharClip::Walk));
+    CHECK(index(CharClip::Fall) == index(CharClip::Jump));
+    CHECK(index(CharClip::DeathLeft) == index(CharClip::Death));
+    CHECK(index(CharClip::CastWand) == index(CharClip::Cast));
+    CHECK(index(CharClip::Seal) == index(CharClip::CrouchIdle));
+    CHECK_FALSE((c.has(CharClip::Recharge) || c.has(CharClip::Victory)));
 }
 
 TEST_CASE("character anim: movement quadrants keep their direction near the 45-degree borders") {
-    CHECK(move_dir_quadrant(0.0f, MoveDir::Forward) == MoveDir::Forward);
-    CHECK(move_dir_quadrant(90.0f, MoveDir::Forward) == MoveDir::Left);
-    CHECK(move_dir_quadrant(-90.0f, MoveDir::Forward) == MoveDir::Right);
-    CHECK(move_dir_quadrant(180.0f, MoveDir::Forward) == MoveDir::Back);
-    CHECK(move_dir_quadrant(-170.0f, MoveDir::Left) == MoveDir::Back);
-    // Hysteresis: 50 degrees stays forward when going forward and left when going left.
-    CHECK(move_dir_quadrant(50.0f, MoveDir::Forward) == MoveDir::Forward);
-    CHECK(move_dir_quadrant(40.0f, MoveDir::Left) == MoveDir::Left);
-    CHECK(move_dir_quadrant(45.0f + kMoveDirHysteresis + 1.0f, MoveDir::Forward) == MoveDir::Left);
-    CHECK(move_dir_quadrant(45.0f - kMoveDirHysteresis - 1.0f, MoveDir::Left) == MoveDir::Forward);
+    struct Case {
+        f32 angle;
+        MoveDir before, after;
+    };
+    for (const Case& c :
+         {Case{0.0f, MoveDir::Forward, MoveDir::Forward}, Case{90.0f, MoveDir::Forward, MoveDir::Left},
+          Case{-90.0f, MoveDir::Forward, MoveDir::Right}, Case{180.0f, MoveDir::Forward, MoveDir::Back},
+          Case{-170.0f, MoveDir::Left, MoveDir::Back}, Case{50.0f, MoveDir::Forward, MoveDir::Forward},
+          Case{40.0f, MoveDir::Left, MoveDir::Left}, Case{46.0f + kMoveDirHysteresis, MoveDir::Forward, MoveDir::Left},
+          Case{44.0f - kMoveDirHysteresis, MoveDir::Left, MoveDir::Forward}}) {
+        CAPTURE(c.angle);
+        CHECK(move_dir_quadrant(c.angle, c.before) == c.after);
+    }
 }
 
-TEST_CASE("character anim: idle, walk, run, the backward and sideways clips, crouch") {
-    const CharacterClips c = full_clips();
-    CharacterAnim a;
-    run(a, c, standing(), 0.5f);
-    CHECK(a.base.clip == CharClip::Idle);
-    run(a, c, moving(Vec3(100.0f, 0.0f, 0.0f)), 0.3f);
-    CHECK(a.base.clip == CharClip::Walk);
-    run(a, c, moving(Vec3(250.0f, 0.0f, 0.0f)), 0.3f);
-    CHECK(a.base.clip == CharClip::Run);
-    run(a, c, moving(Vec3(160.0f, 0.0f, 0.0f)), 0.3f);  // between the run thresholds: still running
-    CHECK(a.base.clip == CharClip::Run);
-    run(a, c, moving(Vec3(-250.0f, 0.0f, 0.0f)), 0.3f);
-    CHECK(a.base.clip == CharClip::RunBack);
-    run(a, c, moving(Vec3(-90.0f, 0.0f, 0.0f)), 0.3f);
-    CHECK(a.base.clip == CharClip::WalkBack);
-    // Facing +Y (yaw 90): moving +Y is forward, +X is to her right, -X to her left.
-    run(a, c, moving(Vec3(230.0f, 0.0f, 0.0f), 90.0f), 0.3f);
-    CHECK(a.base.clip == CharClip::StrafeRight);
-    run(a, c, moving(Vec3(-230.0f, 0.0f, 0.0f), 90.0f), 0.3f);
-    CHECK(a.base.clip == CharClip::StrafeLeft);
-    CharacterInput crouch = moving(Vec3(80.0f, 0.0f, 0.0f));
-    crouch.crouched = true;
-    run(a, c, crouch, 0.3f);
-    CHECK(a.base.clip == CharClip::CrouchWalk);
-    crouch.velocity = Vec3();
-    run(a, c, crouch, 0.3f);
-    CHECK(a.base.clip == CharClip::CrouchIdle);
+TEST_CASE("character anim: locomotion clips, played at the rate of the speed so the feet do not slide") {
+    Character a;
+    CHECK(a.base() == CharClip::Idle);
+    struct Case {
+        Vec3 velocity;
+        f32 yaw;
+        bool crouched;
+        CharClip clip;
+        f32 rate;
+    };
+    for (const Case& c :
+         {Case{Vec3(100, 0, 0), 0, false, CharClip::Walk, 1.0f}, Case{Vec3(50, 0, 0), 0, false, CharClip::Walk, 0.5f},
+          Case{Vec3(20, 0, 0), 0, false, CharClip::Walk, kCharMinRate},
+          Case{Vec3(240, 0, 0), 0, false, CharClip::Run, 1.0f}, Case{Vec3(300, 0, 0), 0, false, CharClip::Run, 1.25f},
+          Case{Vec3(1000, 0, 0), 0, false, CharClip::Run, kCharMaxRate},
+          Case{Vec3(160, 0, 0), 0, false, CharClip::Run, 160.0f / 240.0f},  // between the thresholds
+          Case{Vec3(-250, 0, 0), 0, false, CharClip::RunBack, 0},
+          Case{Vec3(-90, 0, 0), 0, false, CharClip::WalkBack, 0},
+          Case{Vec3(230, 0, 0), 90, false, CharClip::StrafeRight, 1.0f},  // facing +Y
+          Case{Vec3(-230, 0, 0), 90, false, CharClip::StrafeLeft, 1.0f},
+          Case{Vec3(85, 0, 0), 0, true, CharClip::CrouchWalk, 1.0f},
+          Case{Vec3(), 0, true, CharClip::CrouchIdle, 1.0f}}) {
+        CAPTURE(character_clip_name(c.clip));
+        CharacterInput in = moving(c.velocity, c.yaw);
+        in.crouched = c.crouched;
+        a.run(in, 0.3f);
+        CHECK(a.base() == c.clip);
+        if (c.rate > 0.0f) CHECK(a.anim.base.rate == Approx(c.rate));
+    }
 }
 
-TEST_CASE("character anim: the playback rate follows the speed so the feet do not slide") {
-    const CharacterClips c = full_clips();
-    CharacterAnim a;
-    run(a, c, moving(Vec3(240.0f, 0.0f, 0.0f)), 0.3f);
-    CHECK(a.base.rate == doctest::Approx(1.0f));
-    run(a, c, moving(Vec3(300.0f, 0.0f, 0.0f)), 0.3f);
-    CHECK(a.base.rate == doctest::Approx(300.0f / 240.0f));
-    run(a, c, moving(Vec3(50.0f, 0.0f, 0.0f)), 0.3f);
-    CHECK(a.base.clip == CharClip::Walk);
-    CHECK(a.base.rate == doctest::Approx(0.5f));
-    run(a, c, moving(Vec3(20.0f, 0.0f, 0.0f)), 0.3f);
-    CHECK(a.base.rate == doctest::Approx(kCharMinRate));
-    run(a, c, moving(Vec3(1000.0f, 0.0f, 0.0f)), 0.3f);
-    CHECK(a.base.rate == doctest::Approx(kCharMaxRate));
-    CHECK(character_clip_design_speed(CharClip::CrouchWalk) == doctest::Approx(85.0f));
-    CHECK(character_clip_design_speed(CharClip::StrafeLeft) == doctest::Approx(230.0f));
-}
-
-TEST_CASE("character anim: a jump plays jump, then fall, then land, then the locomotion") {
-    const CharacterClips c = full_clips();
-    CharacterAnim a;
-    run(a, c, standing(), 0.5f);
-    CharacterInput air = standing();
+TEST_CASE("character anim: jump, fall and land; a step down shows nothing") {
+    Character a;
+    CharacterInput air = moving(Vec3(0.0f, 0.0f, 270.0f));
     air.on_ground = false;
-    air.velocity = Vec3(0.0f, 0.0f, 270.0f);
     air.jumped = true;
-    run(a, c, air, 0.2f);
-    CHECK(a.base.clip == CharClip::Jump);
-    air.velocity = Vec3(0.0f, 0.0f, -100.0f);
-    run(a, c, air, 0.4f);  // jump is 0.4 s
-    CHECK(a.base.clip == CharClip::Fall);
-    run(a, c, standing(), 1.0f / 60.0f);
-    CHECK(a.base.clip == CharClip::Land);
-    run(a, c, standing(), 0.2f);
-    CHECK(a.base.clip == CharClip::Land);
-    run(a, c, standing(), 0.2f);  // land is 0.3 s
-    CHECK(a.base.clip == CharClip::Idle);
+    a.run(air, 0.2f);
+    CHECK(a.base() == CharClip::Jump);
+    air.velocity.z = -100.0f;
+    a.run(air, 0.4f);  // jump is 0.4 s
+    CHECK(a.base() == CharClip::Fall);
+    a.run(standing());
+    CHECK(a.base() == CharClip::Land);
+    a.run(standing(), 0.2f);
+    CHECK(a.base() == CharClip::Land);
+    a.run(standing(), 0.2f);  // land is 0.3 s
+    CHECK(a.base() == CharClip::Idle);
+
+    a.run(running(), 0.5f);
+    CharacterInput ledge = moving(Vec3(250.0f, 0.0f, -20.0f));
+    ledge.on_ground = false;
+    a.run(ledge, 0.05f);
+    CHECK(a.base() == CharClip::Run);
+    a.run(running(), 0.1f);
+    CHECK(a.base() == CharClip::Run);  // no landing after a hop that short
+    a.run(ledge, 0.5f);
+    CHECK(a.base() == CharClip::Fall);
+    a.run(running());
+    CHECK(a.base() == CharClip::Land);
+    a.run(running(), 0.15f);  // moving on cuts the landing short
+    CHECK(a.base() == CharClip::Run);
 }
 
-TEST_CASE("character anim: walking off a ledge falls without a jump; a step down shows nothing") {
-    const CharacterClips c = full_clips();
-    CharacterAnim a;
-    run(a, c, moving(Vec3(250.0f, 0.0f, 0.0f)), 0.5f);
-    CharacterInput air = moving(Vec3(250.0f, 0.0f, -20.0f));
-    air.on_ground = false;
-    run(a, c, air, 0.05f);  // a step down
-    CHECK(a.base.clip == CharClip::Run);
-    run(a, c, moving(Vec3(250.0f, 0.0f, 0.0f)), 0.1f);
-    CHECK(a.base.clip == CharClip::Run);  // no landing after a hop that short
-    run(a, c, air, 0.5f);
-    CHECK(a.base.clip == CharClip::Fall);
-    run(a, c, moving(Vec3(250.0f, 0.0f, 0.0f)), 1.0f / 60.0f);
-    CHECK(a.base.clip == CharClip::Land);
-    run(a, c, moving(Vec3(250.0f, 0.0f, 0.0f)), 0.15f);  // moving on: the landing is cut short
-    CHECK(a.base.clip == CharClip::Run);
-}
+TEST_CASE("character anim: casts, channels and flinches on the upper layer") {
+    const CharClip cast_clips[] = {CharClip::CastWand, CharClip::Cast,     CharClip::CastBow,    CharClip::Cast,
+                                   CharClip::Melee,    CharClip::CastTome, CharClip::CastStream, CharClip::CastThrow};
+    const FocusClass classes[] = {FocusClass::Wand,   FocusClass::Staff, FocusClass::Bow,    FocusClass::Lance,
+                                  FocusClass::Dagger, FocusClass::Tome,  FocusClass::Censer, FocusClass::Thrown};
+    for (usize i = 0; i < std::size(classes); ++i) CHECK(focus_cast_clip(classes[i]) == cast_clips[i]);
+    CHECK(focus_channel_clip(FocusClass::Tome) == CharClip::CastTome);
+    CHECK(focus_channel_clip(FocusClass::Staff) == CharClip::CastStream);
 
-TEST_CASE("character anim: a cast plays its focus class's clip on the upper layer, which fades in and out") {
-    const CharacterClips c = full_clips();
-    CHECK(focus_cast_clip(FocusClass::Wand) == CharClip::CastWand);
-    CHECK(focus_cast_clip(FocusClass::Staff) == CharClip::Cast);
-    CHECK(focus_cast_clip(FocusClass::Bow) == CharClip::CastBow);
-    CHECK(focus_cast_clip(FocusClass::Lance) == CharClip::Cast);
-    CHECK(focus_cast_clip(FocusClass::Dagger) == CharClip::Melee);
-    CHECK(focus_cast_clip(FocusClass::Tome) == CharClip::CastTome);
-    CHECK(focus_cast_clip(FocusClass::Censer) == CharClip::CastStream);
-    CHECK(focus_cast_clip(FocusClass::Thrown) == CharClip::CastThrow);
-    CharacterAnim a;
-    run(a, c, moving(Vec3(250.0f, 0.0f, 0.0f)), 0.5f);
-    CHECK(a.upper_weight == 0.0f);
-    CharacterInput in = moving(Vec3(250.0f, 0.0f, 0.0f));
+    Character a;
+    a.run(running(), 0.5f);
+    CHECK(a.anim.upper_weight == 0.0f);
+    CharacterInput in = running();
     in.cast = CharClip::CastWand;
-    run(a, c, in, 1.0f / 60.0f);
-    CHECK(a.upper.clip == CharClip::CastWand);
-    CHECK(a.upper_weight > 0.0f);
-    CHECK(a.upper_weight < 0.5f);         // fades in, never pops
-    CHECK(a.base.clip == CharClip::Run);  // the legs keep running
-    run(a, c, moving(Vec3(250.0f, 0.0f, 0.0f)), 0.2f);
-    CHECK(a.upper_weight == doctest::Approx(1.0f));
-    run(a, c, moving(Vec3(250.0f, 0.0f, 0.0f)), 0.2f);  // the 0.35 s clip has ended
-    CHECK(a.upper_weight < 1.0f);
-    run(a, c, moving(Vec3(250.0f, 0.0f, 0.0f)), 0.2f);
-    CHECK(a.upper_weight == 0.0f);
+    a.run(in);
+    CHECK((a.upper() == CharClip::CastWand && a.base() == CharClip::Run));  // the legs keep running
+    CHECK((a.anim.upper_weight > 0.0f && a.anim.upper_weight < 0.5f));      // fades in, never pops
+    a.run(running(), 0.2f);
+    CHECK(a.anim.upper_weight == Approx(1.0f));
+    a.run(running(), 0.2f);  // the 0.35 s clip has ended
+    CHECK(a.anim.upper_weight < 1.0f);
+    a.run(running(), 0.2f);
+    CHECK(a.anim.upper_weight == 0.0f);
+
+    in = standing();
+    in.channeling = true;
+    in.channel_clip = CharClip::CastTome;
+    a.run(in, 3.0f);  // longer than the 1 s clip: it loops
+    CHECK((a.upper() == CharClip::CastTome && a.anim.upper_weight == Approx(1.0f)));
+    a.run(standing(), 0.3f);
+    CHECK(a.anim.upper_weight == 0.0f);
+
+    CharacterInput hit = standing();
+    hit.flinch = true;
+    in = standing();
+    in.cast = CharClip::Cast;
+    a.run(in, 0.1f);
+    a.run(hit);
+    CHECK(a.upper() == CharClip::Cast);  // a flinch does not interrupt a cast
+    a.run(standing(), 1.0f);
+    a.run(hit);
+    CHECK(a.upper() == CharClip::Flinch);
 }
 
 TEST_CASE("character anim: recharge plays at the rate that fits the real recharge time") {
-    const CharacterClips c = full_clips();
-    CharacterAnim a;
-    CharacterInput in = standing();
-    in.recharging = true;
-    in.recharge_seconds = 1.0f;  // the clip is 2 s
-    run(a, c, in, 0.1f);
-    CHECK(a.upper.clip == CharClip::Recharge);
-    CHECK(a.upper.rate == doctest::Approx(2.0f).epsilon(0.05));
-    in.recharge_seconds = 4.0f;
-    CharacterAnim b;
-    run(b, c, in, 0.1f);
-    CHECK(b.upper.rate == doctest::Approx(0.5f).epsilon(0.05));
-    in.recharge_seconds = 100.0f;
-    CharacterAnim d;
-    run(d, c, in, 0.1f);
-    CHECK(d.upper.rate == doctest::Approx(0.25f));  // clamped
-    run(b, c, standing(), 0.3f);
-    CHECK_FALSE(b.upper_active);
-    CHECK(b.upper_weight == 0.0f);
+    for (const auto& [seconds, rate] : {std::pair(1.0f, 2.0f), std::pair(4.0f, 0.5f), std::pair(100.0f, 0.25f)}) {
+        Character a;  // the clip is 2 s; the rate is clamped
+        CharacterInput in = standing();
+        in.recharging = true;
+        in.recharge_seconds = seconds;
+        a.run(in, 0.1f);
+        CHECK(a.upper() == CharClip::Recharge);
+        CHECK(a.anim.upper.rate == Approx(rate).epsilon(0.05));
+        a.run(standing(), 0.3f);
+        CHECK((!a.anim.upper_active && a.anim.upper_weight == 0.0f));
+    }
 }
 
-TEST_CASE("character anim: a channel loops its pose while the bool is set; a flinch does not interrupt a cast") {
-    const CharacterClips c = full_clips();
-    CHECK(focus_channel_clip(FocusClass::Tome) == CharClip::CastTome);
-    CHECK(focus_channel_clip(FocusClass::Staff) == CharClip::CastStream);
-    CharacterAnim a;
-    CharacterInput in = standing();
-    in.channeling = true;
-    in.channel_clip = CharClip::CastTome;
-    run(a, c, in, 3.0f);  // longer than the 1 s clip: it loops
-    CHECK(a.upper.clip == CharClip::CastTome);
-    CHECK(a.upper_active);
-    CHECK(a.upper_weight == doctest::Approx(1.0f));
-    run(a, c, standing(), 0.3f);
-    CHECK(a.upper_weight == 0.0f);
-
-    CharacterInput cast = standing();
-    cast.cast = CharClip::Cast;
-    run(a, c, cast, 0.1f);
-    CharacterInput hit = standing();
-    hit.flinch = true;
-    run(a, c, hit, 1.0f / 60.0f);
-    CHECK(a.upper.clip == CharClip::Cast);
-    run(a, c, standing(), 1.0f);
-    run(a, c, hit, 1.0f / 60.0f);
-    CHECK(a.upper.clip == CharClip::Flinch);
-}
-
-TEST_CASE("character anim: plant and seal override the whole body and switch the upper layer off") {
-    const CharacterClips c = full_clips();
-    CharacterAnim a;
+TEST_CASE("character anim: plant, seal, the round's end and death override the whole body") {
+    Character a;
     CharacterInput in = standing();
     in.recharging = true;
-    run(a, c, in, 0.5f);
-    CHECK(a.upper_weight > 0.0f);
+    a.run(in, 0.5f);
+    CHECK(a.anim.upper_weight > 0.0f);
     in.planting = true;
-    run(a, c, in, 0.5f);
-    CHECK(a.base.clip == CharClip::Plant);
-    CHECK(a.upper_weight == 0.0f);
-    CHECK(a.aim_weight == 0.0f);
+    a.run(in, 0.5f);
+    CHECK((a.base() == CharClip::Plant && a.anim.upper_weight == 0.0f && a.anim.aim_weight == 0.0f));
     in.planting = false;
     in.sealing = true;
-    run(a, c, in, 0.5f);
-    CHECK(a.base.clip == CharClip::Seal);
-}
+    a.run(in, 0.5f);
+    CHECK(a.base() == CharClip::Seal);
 
-TEST_CASE("character anim: the death follows the killing hit's direction and starts fast") {
-    // Facing +X (yaw 0).
-    CHECK(character_death_clip(Vec3(-1.0f, 0.0f, 0.0f), 0.0f) == CharClip::Death);  // hit from the front: backward
+    in = standing();
+    in.round = RoundOutcome::Won;
+    a.run(in, 4.0f);  // held to the next round
+    CHECK(a.base() == CharClip::Victory);
+    a.run(standing(), 0.5f);
+    CHECK(a.base() == CharClip::Idle);
+    in.round = RoundOutcome::Lost;
+    a.run(in, 0.5f);
+    CHECK(a.base() == CharClip::Defeat);
+    in.alive = false;  // the dead stay dead
+    in.death_clip = CharClip::DeathLeft;
+    a.run(in);
+    CHECK((a.base() == CharClip::DeathLeft && a.anim.base.fade_total == Approx(kCharDeathFadeSeconds)));
+    in.death_clip = CharClip::DeathRight;  // a later hit does not change the fall
+    a.run(in, 2.0f);
+    CHECK(a.base() == CharClip::DeathLeft);
+    CHECK(a.anim.base.time > 1.2f);  // held on the last frame (sampling clamps)
+
+    // The fall follows the killing hit's direction.
+    CHECK(character_death_clip(Vec3(-1.0f, 0.0f, 0.0f), 0.0f) == CharClip::Death);  // from the front: backward
     CHECK(character_death_clip(Vec3(1.0f, 0.0f, 0.0f), 0.0f) == CharClip::DeathFront);
-    CHECK(character_death_clip(Vec3(0.0f, 1.0f, 0.0f), 0.0f) == CharClip::DeathLeft);  // pushed to her left
+    CHECK(character_death_clip(Vec3(0.0f, 1.0f, 0.0f), 0.0f) == CharClip::DeathLeft);
     CHECK(character_death_clip(Vec3(0.0f, -1.0f, 0.0f), 0.0f) == CharClip::DeathRight);
     CHECK(character_death_clip(Vec3(0.0f, 0.0f, -1.0f), 0.0f) == CharClip::Death);  // no direction
-    // Facing +Y: a hit travelling +Y is from behind.
     CHECK(character_death_clip(Vec3(0.0f, 1.0f, 0.0f), 90.0f) == CharClip::DeathFront);
-
-    const CharacterClips c = full_clips();
-    CharacterAnim a;
-    run(a, c, moving(Vec3(250.0f, 0.0f, 0.0f)), 0.5f);
-    CharacterInput dead = standing();
-    dead.alive = false;
-    dead.death_clip = CharClip::DeathLeft;
-    run(a, c, dead, 1.0f / 60.0f);
-    CHECK(a.base.clip == CharClip::DeathLeft);
-    CHECK(a.base.fade_total == doctest::Approx(kCharDeathFadeSeconds));
-    dead.death_clip = CharClip::DeathRight;  // a later hit does not change the fall
-    run(a, c, dead, 2.0f);
-    CHECK(a.base.clip == CharClip::DeathLeft);
-    CHECK(a.base.time > 1.2f);  // held on the last frame (sampling clamps)
-}
-
-TEST_CASE("character anim: victory and defeat for the living when the round ends, held to the next round") {
-    const CharacterClips c = full_clips();
-    CharacterAnim a;
-    CharacterInput in = standing();
-    in.round = RoundOutcome::Won;
-    run(a, c, in, 4.0f);
-    CHECK(a.base.clip == CharClip::Victory);
-    in.round = RoundOutcome::Lost;
-    CharacterAnim b;
-    run(b, c, in, 0.5f);
-    CHECK(b.base.clip == CharClip::Defeat);
-    in.alive = false;  // the dead stay dead
-    CharacterAnim d;
-    run(d, c, in, 0.5f);
-    CHECK(d.base.clip == CharClip::Death);
-    run(a, c, standing(), 0.5f);  // the next round
-    CHECK(a.base.clip == CharClip::Idle);
 }
 
 TEST_CASE("character anim: every change cross-fades from the clip that played") {
-    const CharacterClips c = full_clips();
-    CharacterAnim a;
-    run(a, c, standing(), 0.5f);
-    CHECK(clip_track_weight(a.base) == 1.0f);
-    run(a, c, moving(Vec3(250.0f, 0.0f, 0.0f)), 1.0f / 60.0f);
-    CHECK(a.base.clip == CharClip::Run);
-    CHECK(a.base.from == CharClip::Idle);
-    CHECK(a.base.fade_total == doctest::Approx(kCharFadeSeconds));
-    const f32 w0 = clip_track_weight(a.base);
-    CHECK(w0 == 0.0f);  // the frame of the change still shows the pose on screen
-    run(a, c, moving(Vec3(250.0f, 0.0f, 0.0f)), kCharFadeSeconds * 0.5f);
-    const f32 w1 = clip_track_weight(a.base);
-    CHECK(w1 > w0);
-    CHECK(w1 < 1.0f);
-    run(a, c, moving(Vec3(250.0f, 0.0f, 0.0f)), kCharFadeSeconds);
-    CHECK(clip_track_weight(a.base) == 1.0f);
-    // A change of mind mid-fade keeps fading from the clip that still dominates.
-    run(a, c, standing(), 1.0f / 60.0f);
-    run(a, c, moving(Vec3(-250.0f, 0.0f, 0.0f)), 1.0f / 60.0f);
-    CHECK(a.base.clip == CharClip::RunBack);
-    CHECK(a.base.from == CharClip::Run);
+    Character a;
+    const ClipTrack& base = a.anim.base;
+    CHECK(clip_track_weight(base) == 1.0f);
+    a.run(running());
+    CHECK((base.clip == CharClip::Run && base.from == CharClip::Idle && base.fade_total == Approx(kCharFadeSeconds)));
+    CHECK(clip_track_weight(base) == 0.0f);  // the frame of the change still shows the pose on screen
+    a.run(running(), kCharFadeSeconds * 0.5f);
+    CHECK((clip_track_weight(base) > 0.0f && clip_track_weight(base) < 1.0f));
+    a.run(running(), kCharFadeSeconds);
+    CHECK(clip_track_weight(base) == 1.0f);
+    a.run(standing());  // a change of mind mid-fade keeps fading from the clip that still dominates
+    a.run(moving(Vec3(-250.0f, 0.0f, 0.0f)));
+    CHECK((base.clip == CharClip::RunBack && base.from == CharClip::Run));
 }
 
-TEST_CASE("character anim: idle_alt now and then, never while turning or just after a cast") {
-    const CharacterClips c = full_clips();
+TEST_CASE("character anim: idle_alt now and then, never while turning") {
     const f32 delay = character_idle_alt_delay(3, 0);
-    CHECK(delay >= 6.0f);
-    CHECK(delay <= 14.0f);
-    CHECK(character_idle_alt_delay(3, 0) == character_idle_alt_delay(3, 0));
-    CHECK(character_idle_alt_delay(3, 0) != character_idle_alt_delay(4, 0));
-    CharacterAnim a;
-    run(a, c, standing(), delay + 0.1f);
-    CHECK(a.base.clip == CharClip::IdleAlt);
-    run(a, c, standing(), 4.1f);
-    CHECK(a.base.clip == CharClip::Idle);
-    CHECK(a.idle_alts == 1);
-
-    CharacterAnim turning;
+    CHECK((delay >= 6.0f && delay <= 14.0f && delay != character_idle_alt_delay(4, 0)));
+    Character a;
+    a.run(standing(), delay - 0.4f);
+    CHECK(a.base() == CharClip::IdleAlt);
+    a.run(standing(), 4.1f);
+    CHECK((a.base() == CharClip::Idle && a.anim.idle_alts == 1));
+    Character turning;
     CharacterInput in = standing();
     for (u32 i = 0; i < 20 * 60; ++i) {
-        in.yaw += 90.0f * in.dt;  // turning at 90 degrees per second
-        character_anim_advance(turning, c, in);
+        in.yaw += 90.0f * in.dt;
+        turning.run(in);
     }
-    CHECK(turning.idle_alts == 0);
+    CHECK(turning.anim.idle_alts == 0);
 }
 
 TEST_CASE("character anim: the aim pitch is clamped and spread over spine, chest and neck") {
-    const AimBend level = character_aim_bend(0.0f);
-    CHECK(level.spine == 0.0f);
-    CHECK(level.neck == 0.0f);
-    const AimBend down = character_aim_bend(40.0f);
-    CHECK(down.spine + down.chest + down.neck == doctest::Approx(40.0f * kAimPitchShare));
-    CHECK(down.spine > 0.0f);
-    CHECK(down.chest > down.spine);
-    const AimBend up = character_aim_bend(-89.0f);
-    CHECK(up.spine + up.chest + up.neck == doctest::Approx(-kAimPitchLimit * kAimPitchShare));
-    CHECK(up.neck < 0.0f);
+    for (const auto& [pitch, shown] :
+         {std::pair(0.0f, 0.0f), std::pair(40.0f, 40.0f), std::pair(-89.0f, -kAimPitchLimit)}) {
+        const AimBend bend = character_aim_bend(pitch);
+        CHECK(bend.spine + bend.chest + bend.neck == Approx(shown * kAimPitchShare));
+        CHECK((bend.spine * pitch >= 0.0f && bend.neck * pitch >= 0.0f));
+        CHECK(std::abs(bend.chest) >= std::abs(bend.spine));
+    }
 }

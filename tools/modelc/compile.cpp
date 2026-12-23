@@ -22,9 +22,7 @@ namespace fsys = std::filesystem;
 
 namespace {
 
-// ---------------------------------------------------------------------------
-// glTF access
-// ---------------------------------------------------------------------------
+// ---- glTF access ----
 
 struct GltfFile {
     cgltf_data* data = nullptr;
@@ -113,11 +111,9 @@ bool is_identity(const DAffine& m, double eps = 1e-9) {
     return max_abs_diff(m, DAffine(), false) <= eps && max_abs_diff(m, DAffine(), true) <= eps;
 }
 
-// ---------------------------------------------------------------------------
-// Axis conversion glTF (+Y up, +Z forward, +X left; metres) -> engine
+// ---- Axis conversion glTF (+Y up, +Z forward, +X left; metres) -> engine ----
 // (+X forward, +Y left, +Z up; inches): engine = scale * C * gltf with
 // C = [[0,0,1],[1,0,0],[0,1,0]], a proper rotation (det +1).
-// ---------------------------------------------------------------------------
 
 struct AxisConv {
     double s = 1.0;
@@ -140,9 +136,7 @@ struct AxisConv {
     }
 };
 
-// ---------------------------------------------------------------------------
-// Skeleton
-// ---------------------------------------------------------------------------
+// ---- Skeleton ----
 
 struct BoneInfo {
     std::string name;
@@ -322,9 +316,7 @@ Skeleton build_skeleton(const cgltf_skin* skin, const AxisConv& conv, std::vecto
     return sk;
 }
 
-// ---------------------------------------------------------------------------
-// Geometry
-// ---------------------------------------------------------------------------
+// ---- Geometry ----
 
 struct SrcVertex {
     DVec3 pos;  // engine model space
@@ -545,9 +537,8 @@ void sort_influences(std::pair<double, int> inf[8], int ninf) {
     }
 }
 
-// Binds vertex `i` of a skinned primitive to bones: up to 8 influences, of which
-// the two strongest are kept and their weights renormalised to 255. Returns
-// false for a vertex without any weight; it is bound to bone 0.
+// Binds vertex `i` of a skinned primitive to bones: up to 8 influences, of which the two strongest are kept and their
+// weights renormalised to 255. Returns false for a vertex without any weight; it is bound to bone 0.
 bool bind_to_strongest_bones(const PrimitiveSource& src, size_t i, const Skeleton& sk, const std::string& what,
                              SrcVertex& v) {
     std::pair<double, int> inf[8];
@@ -681,9 +672,7 @@ void copy_name(char* dst, size_t cap, const std::string& src) {
     std::copy_n(src.data(), std::min(src.size(), cap - 1), dst);  // the memset leaves a terminator
 }
 
-// ---------------------------------------------------------------------------
-// Animation channels
-// ---------------------------------------------------------------------------
+// ---- Animation channels ----
 
 struct Channel {
     int bone = -1;
@@ -741,9 +730,7 @@ const cgltf_animation* find_animation(const cgltf_data* data, const std::string&
     return nullptr;
 }
 
-// ---------------------------------------------------------------------------
-// Output assembly
-// ---------------------------------------------------------------------------
+// ---- Output assembly ----
 
 struct Output {
     grim::gmdl::Header header{};
@@ -820,7 +807,7 @@ std::string resolve_source(const CompileOptions& options, const GqcSpec& spec) {
     if (!options.content_root.empty()) candidates.push_back(fsys::path(options.content_root) / spec.source);
     const fsys::path gqc(options.gqc_path);
     candidates.push_back(gqc.parent_path() / fsys::path(spec.source).filename());
-    candidates.push_back(fsys::path(gqc).replace_extension(".gltf"));
+    for (const char* ext : {".glb", ".gltf"}) candidates.push_back(fsys::path(gqc).replace_extension(ext));
     for (const fsys::path& p : candidates) {
         std::error_code ec;
         if (fsys::is_regular_file(p, ec)) return p.string();
@@ -829,9 +816,7 @@ std::string resolve_source(const CompileOptions& options, const GqcSpec& spec) {
                 "')");
 }
 
-// ---------------------------------------------------------------------------
-// Compile steps
-// ---------------------------------------------------------------------------
+// ---- Compile steps ----
 
 // What the compile steps read: the model script, its glTF, the conversion to
 // engine space and, once the meshes are known, the skeleton.
@@ -1289,9 +1274,8 @@ void write_animations(const ModelSource& src, Output& out, CompileReport& report
     for (const GqcAnim& ga : src.spec.anims) write_animation(src, ga, out, report);
 }
 
-// What a hit box or attachment is relative to: a bone index or
-// kModelOriginBone, with the model-space bind origin, the model-space bind
-// rotation and the inverse bind.
+// What a hit box or attachment is relative to: a bone index or kModelOriginBone, with the model-space bind origin, the
+// model-space bind rotation and the inverse bind.
 struct BoneRef {
     uint32_t index = grim::kModelOriginBone;
     DVec3 origin;
@@ -1452,9 +1436,8 @@ void add_animated_bounds(const grim::Model& model, grim::Bounds& bounds) {
     }
 }
 
-// Serialises the output and validates it with the runtime loader. The header's
-// bounds are then replaced by bounds over the bind pose and every animation
-// frame, and the result is validated again.
+// Serialises the output and validates it with the runtime loader. The header's bounds are then replaced by bounds over
+// the bind pose and every animation frame, and the result is validated again.
 std::vector<uint8_t> serialize_with_bounds(Output& out, bool skinned, CompileReport& report) {
     std::vector<uint8_t> bytes = serialize(out);
     grim::Model model;
@@ -1479,9 +1462,7 @@ std::vector<uint8_t> serialize_with_bounds(Output& out, bool skinned, CompileRep
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// compile_model
-// ---------------------------------------------------------------------------
+// ---- compile_model ----
 
 std::vector<uint8_t> compile_model(const CompileOptions& options, CompileReport* report_out) {
     CompileReport report;

@@ -1,6 +1,5 @@
-// CPU texture codecs (see texture_codec.h). Implemented from the public
-// format descriptions: S3TC/BC1-3 (DirectX "Block Compression" docs) and
-// BC4 (RGTC1).
+// CPU texture codecs (see texture_codec.h). Implemented from the public format descriptions: S3TC/BC1-3 (DirectX "Block
+// Compression" docs) and BC4 (RGTC1).
 #include "engine/render/texture_codec.h"
 
 #include <cmath>
@@ -14,9 +13,7 @@
 
 namespace grim {
 
-// ---------------------------------------------------------------------------
-// Sizes
-// ---------------------------------------------------------------------------
+// ---- Sizes ----
 
 i32 texture_full_mip_count(i32 width, i32 height) {
     i32 size = width > height ? width : height;
@@ -59,9 +56,7 @@ const char* gtex_format_name(u8 format) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// .gtex parsing
-// ---------------------------------------------------------------------------
+// ---- .gtex parsing ----
 
 Status gtex_parse(const void* data, usize size, const char* name, GtexImage* out) {
     if (!out) return make_error(ErrorCode::InvalidArgument, "gtex_parse: null output");
@@ -141,9 +136,7 @@ Status gtex_parse(const void* data, usize size, const char* name, GtexImage* out
     return {};
 }
 
-// ---------------------------------------------------------------------------
-// BC decoding
-// ---------------------------------------------------------------------------
+// ---- BC decoding ----
 
 namespace {
 
@@ -260,9 +253,7 @@ bool bc_decode_image(u8 format, const u8* src, usize src_size, i32 width, i32 he
     return true;
 }
 
-// ---------------------------------------------------------------------------
-// Mipmaps
-// ---------------------------------------------------------------------------
+// ---- Mipmaps ----
 
 namespace {
 
@@ -375,9 +366,7 @@ bool mip_build_chain(const u8* mip0, i32 width, i32 height, i32 channels, bool s
     return true;
 }
 
-// ---------------------------------------------------------------------------
-// Images
-// ---------------------------------------------------------------------------
+// ---- Images ----
 
 namespace {
 
@@ -385,11 +374,8 @@ u32 load_be32(const u8* p) {
     return (static_cast<u32>(p[0]) << 24) | (static_cast<u32>(p[1]) << 16) | (static_cast<u32>(p[2]) << 8) | p[3];
 }
 
-// A PNG whose first IDAT chunk is empty. stb_image (the pinned version and
-// upstream's master) then reads zero bytes to a null pointer plus zero:
-// undefined behaviour, which the fuzz build's UBSan stops on
-// (tests/fuzz/README.md: guard third-party bugs in our wrapper). No PNG
-// writer emits such a file.
+// A PNG whose first IDAT chunk is empty. stb_image (the pinned version and upstream's master) then reads zero bytes to
+// a null pointer plus zero: undefined behaviour, which the fuzz build's UBSan stops on.
 bool png_first_idat_is_empty(const u8* data, usize size) {
     static constexpr u8 kSignature[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
     if (size < sizeof(kSignature) || std::memcmp(data, kSignature, sizeof(kSignature)) != 0) return false;
@@ -475,7 +461,7 @@ void texture_make_checker(u8* rgba, i32 width, i32 height, i32 square) {
 
 void cube_faces_source_to_api(const u8* const src[6], u8* const dst[6], i32 size, i32 channels) {
     if (size <= 0 || channels <= 0) return;
-    // README source faces (engine axes): view axis F, image right R, image top T.
+    // Source faces (engine axes): view axis F, image right R, image top T.
     static const f32 kF[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
     static const f32 kR[6][3] = {{0, -1, 0}, {0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}};
     static const f32 kT[6][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {1, 0, 0}, {1, 0, 0}};
@@ -522,7 +508,7 @@ void cube_faces_source_to_api(const u8* const src[6], u8* const dst[6], i32 size
                         d[2] = -1.0f;
                         break;  // -Z
                 }
-                // The source face looking along the same axis; README (u, v).
+                // The source face looking along the same axis; its (u, v).
                 const f32 df = d[0] * kF[face][0] + d[1] * kF[face][1] + d[2] * kF[face][2];
                 const f32 dr = d[0] * kR[face][0] + d[1] * kR[face][1] + d[2] * kR[face][2];
                 const f32 dt = d[0] * kT[face][0] + d[1] * kT[face][1] + d[2] * kT[face][2];

@@ -1,8 +1,9 @@
 // Whose hands the first-person view shows (game/client/cl_viewed.h).
+#include "game/client/cl_viewed.h"
+
 #include "doctest.h"
 
 #include "game/client/cl_local.h"
-#include "game/client/cl_viewed.h"
 #include "game/shared/effect_events.h"
 
 namespace {
@@ -12,7 +13,7 @@ using namespace game;
 constexpr u32 kOwn = 1;
 constexpr u32 kMate = 2;
 
-// A frame of the own player holding `own_item` beside a teammate holding `mate_item`.
+// The own player holds a fire staff beside a running teammate with a storm staff.
 struct Scene {
     ItemTable items;
     EntityState mate;
@@ -35,59 +36,36 @@ struct Scene {
         frame.entities = grim::Span<const EntityState>(&mate, 1);
     }
     u16 item(const char* name) const { return static_cast<u16>(items.find_id(name) + 1); }
-    void die_and_spectate() {
-        frame.player.alive = 0;
-        frame.spectated = kMate;
-    }
+    ViewedCharacter viewed() const { return viewed_character(frame); }
 };
 
 }  // namespace
 
 TEST_CASE("viewed character: the own player's held item and recharge") {
     Scene s;
-    ViewedCharacter v = viewed_character(s.frame);
-    CHECK(v.entity == kOwn);
-    CHECK(v.item == s.item("fireball_staff"));
-    CHECK(v.recharge_seconds == 0.0f);
-    CHECK_FALSE(v.recharge_due);
-
+    const ViewedCharacter v = s.viewed();
+    CHECK((v.entity == kOwn && v.item == s.item("fireball_staff") && v.recharge_seconds == 0.0f && !v.recharge_due));
     s.frame.server_tick = 1000;
     s.frame.player.spell.recharge_end_tick = 1000 + grim::kTickRate * 2;
-    v = viewed_character(s.frame);
-    CHECK(v.recharge_seconds == doctest::Approx(2.0f));
-
+    CHECK(s.viewed().recharge_seconds == doctest::Approx(2.0f));
     s.frame.player.spell.recharge_end_tick = 0;
     s.frame.player.spell.charges[0] = 0;
     s.frame.player.spell.reserve[0] = 5;
-    CHECK(viewed_character(s.frame).recharge_due);
+    CHECK(s.viewed().recharge_due);
 }
 
-// Regression (2026-12-23, playtest): the first-person view drew the own player's item only, so a
-// dead player saw a spectated teammate's view without any hands or weapon.
-TEST_CASE("viewed character: a dead player sees the spectated teammate's item") {
-    Scene s;
-    s.die_and_spectate();
-    const ViewedCharacter v = viewed_character(s.frame);
-    CHECK(v.entity == kMate);
-    CHECK(v.item == s.item("stormcaller_staff"));
-    CHECK(v.velocity.x == 120.0f);
-    CHECK(v.on_ground);
-}
-
-TEST_CASE("viewed character: nobody's hands when dead, in the free camera or without a target") {
+TEST_CASE("viewed character: a dead player sees the living teammate they spectate, or nobody's hands") {
     Scene s;
     s.frame.player.alive = 0;
-    CHECK(viewed_character(s.frame).entity == 0);
-
-    s.die_and_spectate();
-    s.mate.effect_bits |= kEfDead;
-    CHECK(viewed_character(s.frame).entity == 0);
-
-    s.mate.effect_bits = kEfOnGround;
+    CHECK(s.viewed().entity == 0);
+    s.frame.spectated = kMate;
+    const ViewedCharacter v = s.viewed();
+    CHECK((v.entity == kMate && v.item == s.item("stormcaller_staff") && v.velocity.x == 120.0f && v.on_ground));
     s.frame.first_person = false;
-    CHECK(viewed_character(s.frame).entity == 0);
-
+    CHECK(s.viewed().entity == 0);
     s.frame.first_person = true;
+    s.mate.effect_bits |= kEfDead;
+    CHECK(s.viewed().entity == 0);
     s.frame.entities = {};
-    CHECK(viewed_character(s.frame).entity == 0);
+    CHECK(s.viewed().entity == 0);
 }

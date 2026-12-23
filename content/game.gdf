@@ -1,5 +1,4 @@
-// game.gdf -- SPELLSTRIKE project manifest (engine/core/project.h,
-// docs/design/projects.md, ADR-0016).
+// game.gdf -- SPELLSTRIKE project manifest (engine/core/project.h).
 //
 // The host executables (spellstrike, spellstrike_ds, modelview) read this
 // file from the game data at start-up and take the project's identity from
@@ -20,16 +19,14 @@ project spellstrike {
     // The client opens on the title scene and the dedicated server waits for
     // `map`: no start map.
     start_map       ""
-    // ADR-0006: 64 Hz fixed tick.
+    // 64 Hz fixed tick.
     tick_rate       64
-    // docs/design/hardware-lab.md: 60 FPS at 720p on the minimum-spec rig,
-    // 480 MB typical / 640 MB hard ceiling (PROJECT_PLAN §3).
+    // 60 FPS at 720p on the minimum-spec rig, 480 MB typical / 640 MB hard ceiling.
     budget_profile  min_spec_720p
-    // The navigation agent grimc bakes each map's navmesh for (engine/nav,
-    // docs/design/nav.md): the player hull (pmove: 32 wide, 72 tall, 18-unit
-    // steps, floors up to 45 degrees). Bots and minions walk it. The radius
-    // is the box hull's half diagonal (22.6) rounded up to whole cells: paths
-    // keep that far from walls, so a bot's corners never catch on them.
+    // The navigation agent grimc bakes each map's navmesh for (engine/nav): the player hull (pmove: 32
+    // wide, 72 tall, 18-unit steps, floors up to 45 degrees). Bots and minions walk it. The radius is
+    // the box hull's half diagonal (22.6) rounded up to whole cells: paths keep that far from walls,
+    // so a bot's corners never catch on them.
     nav {
         agent_radius    24
         agent_height    72
@@ -40,13 +37,11 @@ project spellstrike {
     }
 }
 
-// What `grimc validate` checks a map against (docs/design/grimc.md 5):
-// PROJECT_PLAN §3.3 map memory and lightmap pages, §14.1 entities, the light
-// floor (no more than max_dark_percent of the luxels darker than
-// light_floor_percent of full brightness): 22% for the shipped maps
-// (PREALPHA_PLAN §6).
+// What `grimc validate` checks a map against: map memory and lightmap pages entities, the light floor
+// (no more than max_dark_percent of the luxels darker than light_floor_percent of full brightness):
+// 22% for the shipped maps.
 budget min_spec_720p {
-    map_memory_mb       26      // a client with a listen server holds the map twice (PROJECT_PLAN 3.3: 64 MB)
+    map_memory_mb       26      // a client with a listen server holds the map twice
     lightmap_pages      8
     entities            512
     max_dark_percent    1

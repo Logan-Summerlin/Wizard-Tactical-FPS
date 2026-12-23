@@ -1,8 +1,6 @@
-// Definitions the game client reads for itself (see cl_local.h): the
-// archetypes (the HUD's signature slot, the Barrier's preview), the spell
-// table of the item table it shows (zoom levels for the field of view, cast
-// deliveries for the buy menu), and the frame's mode helpers. A remote client
-// has no server world, so it loads defs/items.gdf from its own content.
+// Definitions the game client reads for itself (see cl_local.h): the archetypes (the HUD's signature slot, the
+// Barrier's preview), the spell table of the item table it shows (zoom levels for the field of view, cast deliveries
+// for the buy menu), and the frame's mode helpers.
 #include "engine/core/log.h"
 #include "engine/core/memory.h"
 #include "engine/fs/fs.h"

@@ -66,9 +66,7 @@ void make_segment(Vec3 start, Vec3 end, Vec3 mins, Vec3 maxs, CollisionWorld::Se
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Traces
-// ---------------------------------------------------------------------------
+// ---- Traces ----
 
 template <bool IsRay>
 void CollisionWorld::trace_bvh(const RtModel& m, u32 model_index, const Segment& seg, u32 mask, TraceAccum& acc) const {
@@ -307,9 +305,7 @@ TraceResult CollisionWorld::trace_model(u32 model, Vec3 start, Vec3 end, Vec3 mi
     return r;
 }
 
-// ---------------------------------------------------------------------------
-// Contents and overlap
-// ---------------------------------------------------------------------------
+// ---- Contents and overlap ----
 
 u32 CollisionWorld::point_contents_model(const RtModel& m, Vec3 p, u32 mask) const {
     if (m.root == kNoNode || !(m.contents & mask)) return 0;

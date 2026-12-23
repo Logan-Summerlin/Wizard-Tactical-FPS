@@ -1,12 +1,6 @@
-// Footstep, jump and landing sounds by the surface under the character (docs/design/client.md
-// 4.4): the `footsteps`, `footstep_pitch`, `footstep_volume` and `land_sound` keys of
-// content/defs/surfaces.gdf, by surface id (1-based file order, as game/shared/surfaces.h
-// numbers them; the Footstep and Land events carry the id). A Jump event carries none: the
-// character's last footstep or landing surface is used (the push-off is a step on the floor she
-// stood on). Walking is silent (the Footstep event's audible flag); jumps and landings of
-// nearby characters add a quiet cloth rustle (player/cloth1..3).
-//
-// Load-time parse (allocates through the GDF parser); the lookups allocate nothing.
+// Footstep, jump and landing sounds by the surface under the character: the `footsteps`, `footstep_pitch`,
+// `footstep_volume` and `land_sound` keys of content/defs/surfaces.gdf, by surface id (1-based file order, as
+// game/shared/surfaces.h numbers them; the Footstep and Land events carry the id).
 #pragma once
 
 #include <string_view>

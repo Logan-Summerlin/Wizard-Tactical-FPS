@@ -1,17 +1,4 @@
-// HUD v1 of Sunder (PROJECT_PLAN 13.1; MVP M3; see cl_local.h): what the
-// mode adds to the common HUD (cl_hud.cpp).
-//
-//   top centre    score, round, the phase timer or the Rift status
-//   top left      the radar (cl_radar.cpp)
-//   bottom left   gold above health and ward, reward flashes
-//   bottom right  the item slots (key, name, charges) above the held item
-//   centre        plant and Seal progress, banners (round end, halftime,
-//                 overtime, match end), hints (buy, the seed), spectating
-//   Tab           the scoreboard
-//
-// The state comes from the kCsModeState config string (SunderHud): the
-// server writes it on changes and the client counts the timers down from
-// the snapshot tick. Nothing allocates.
+// HUD v1 of Sunder (see cl_local.h): what the mode adds to the common HUD (cl_hud.cpp).
 #include <cmath>
 
 #include "engine/core/fixed_string.h"
@@ -322,7 +309,7 @@ void hud_sunder_draw(const ClientFrame& frame, const SunderHud& hud, f32 cw, f32
     hud_scoreboard_draw(frame, &hud, cw, ch);
 }
 
-// ---- Scoreboard ---------------------------------------------------------------------------------
+// ---- Scoreboard ----
 
 namespace {
 

@@ -19,7 +19,6 @@ constexpr f64 kLevelShift = 0.010;
 void ClockSync::sanitize() {
     if (config_.tick_rate == 0) config_.tick_rate = 64;
     if (!(config_.interp_ticks >= 0.0)) config_.interp_ticks = 0.0;
-    if (!(config_.command_margin_ticks >= 0.0)) config_.command_margin_ticks = 0.0;
     config_.offset_gain = clamp(config_.offset_gain, 0.0001, 1.0);
     if (!(config_.drift_window > 0.0)) config_.drift_window = 1.0;
     if (config_.drift_windows < kMinDriftPoints) config_.drift_windows = kMinDriftPoints;
@@ -29,7 +28,6 @@ void ClockSync::sanitize() {
     config_.max_drift = clamp(config_.max_drift, 0.0, 0.1);
     config_.max_slew = clamp(config_.max_slew, 0.0001, 0.5);
     if (!(config_.snap_threshold > 0.0)) config_.snap_threshold = 0.25;
-    if (!(config_.command_correction_rate > 0.0)) config_.command_correction_rate = 1.0;
 }
 
 void ClockSync::reset() {
@@ -41,14 +39,13 @@ void ClockSync::reset() {
     window_active_ = false;
     point_count_ = point_next_ = 0;
     presented_valid_ = false;
-    presented_ = presented_target_ = last_update_ = received_time_ = 0.0;
+    presented_ = last_update_ = received_time_ = 0.0;
     time_scale_ = 1.0;
-    rtt_ = jitter_ = 0.0;
+    rtt_ = 0.0;
 }
 
-void ClockSync::set_rtt(f64 rtt_seconds, f64 jitter_seconds) {
+void ClockSync::set_rtt(f64 rtt_seconds) {
     rtt_ = rtt_seconds >= 0.0 && rtt_seconds < 10.0 ? rtt_seconds : (rtt_seconds >= 10.0 ? 10.0 : 0.0);
-    jitter_ = jitter_seconds >= 0.0 && jitter_seconds < 10.0 ? jitter_seconds : (jitter_seconds >= 10.0 ? 10.0 : 0.0);
 }
 
 void ClockSync::seed(f64 offset, f64 server_time) {
@@ -139,7 +136,6 @@ void ClockSync::add_sample(u32 server_tick, f64 local_time) {
 void ClockSync::update(f64 local_time) {
     if (!filter_valid_ || !std::isfinite(local_time)) return;
     const f64 target = filtered_offset(local_time);
-    presented_target_ = target;
     if (!presented_valid_) {
         presented_ = target;
         presented_valid_ = true;
@@ -160,25 +156,6 @@ void ClockSync::update(f64 local_time) {
     }
     last_update_ = local_time;
     received_time_ = local_time - presented_;
-}
-
-f64 ClockSync::command_tick_f() const {
-    const f64 lead = rtt_ + 2.0 * jitter_;
-    return (received_time_ + lead) * static_cast<f64>(config_.tick_rate) + config_.command_margin_ticks;
-}
-
-u32 ClockSync::command_tick() const {
-    const f64 t = std::ceil(command_tick_f());
-    if (!(t > 0.0)) return 0;
-    if (t >= 4294967295.0) return 0xFFFFFFFFu;
-    return static_cast<u32>(t);
-}
-
-f64 ClockSync::command_time_scale(f64 client_tick) const {
-    if (!presented_valid_) return 1.0;
-    // Positive error: the client is behind its target and must run faster.
-    const f64 error_seconds = (command_tick_f() - client_tick) / static_cast<f64>(config_.tick_rate);
-    return 1.0 + clamp(error_seconds * config_.command_correction_rate, -config_.max_slew, config_.max_slew);
 }
 
 }  // namespace grim

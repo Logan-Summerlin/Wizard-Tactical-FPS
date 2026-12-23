@@ -1,38 +1,15 @@
-"""Fireball Staff viewmodel: the heavy weapon, a rocket launcher that throws slow fireballs.
-
-The object: a thick staff of charred oak, scorched black toward the head and shod with
-blackened iron. Its head is an iron brazier bowl full of coals with three curved claws
-holding a burning ember orb wrapped in three flame tongues; two loose iron rings hang
-on the shaft under the bowl and rattle. The orb (`ember`) bobs and turns on its own
-joint, its flame tongues (`petal_0..2`) open to swell and flare, and it can sink under
-the coals so the cage goes dark. The rings swing on `irons`.
-
-How it moves: everything is heavy. The idle hangs low and slow while the orb bobs and
-turns in its cage. The draw hauls the staff up from below, overshoots and sags under its
-weight while the orb drops into the cage. The cast is a two-handed heave: a short
-wind-back, the left hand slams onto the shaft above the right and both shove the head
-at the crosshair, then the fireball kicks the staff hard up and back and it sinks
-slowly home. The recharge tips the dark brazier toward the player, the left hand cups
-and fans it until the ember catches, swells and flares, and the staff is shouldered
-again. The inspect turns the brazier to watch the orb, then knocks ash off the shaft.
-"""
-
-from __future__ import annotations
+"""Fireball Staff, the rocket launcher: a thick staff of charred oak shod with iron, a caged orb and rings that swing
+on `irons`. Everything about it moves slowly and heavily."""
 
 import math
 
 import numpy as np
 
-from .. import common as C
-from .. import models as M
-from .. import modeltex as T
-from .. import noise as N
-from .. import quat as Q
+from .. import common as C, models as M, modeltex as T, noise as N, quat as Q
 from ..mesh import Ring
 from . import kit as K
 
 NAME = "v_fireball_staff"
-SHOWS = "fireball staff: a charred oak staff with an iron brazier head holding a burning ember"
 CAST_INTERVAL = 0.75        # seconds between casts (content/defs/items.gdf)
 RECHARGE_SECONDS = 2.8      # length the recharge clip is authored at
 IDLE_SECONDS = 4.0
@@ -66,11 +43,9 @@ def _orb_centre() -> np.ndarray:
     return _G + _D * ORB_ALONG
 
 
-JOINTS = [
-    ("ember", "staff", tuple(_orb_centre())),
-    *[(f"petal_{i}", "ember", tuple(_orb_centre() + _D * 0.55 + _radial(az) * 0.8)) for i, az in enumerate(PETAL_AZ)],
-    ("irons", "staff", tuple(_G + _D * 6.4)),
-]
+JOINTS = [("ember", "staff", tuple(_orb_centre())),
+          *[(f"petal_{i}", "ember", tuple(_orb_centre() + _D * 0.55 + _radial(az) * 0.8))
+            for i, az in enumerate(PETAL_AZ)], ("irons", "staff", tuple(_G + _D * 6.4))]
 
 RECTS = {"coal": (0, 144, 32, 32)}
 
@@ -85,10 +60,6 @@ PALETTE = {
     "glove_metal": (178, 124, 62), "glove_gem": (255, 150, 50), "stitch": (208, 150, 92),
 }
 
-
-# ===========================================================================
-# Object
-# ===========================================================================
 
 def _shaft(mb, rig) -> None:
     """Charred oak: thin enough under the hand, knotty and thick above it, into the bowl."""
@@ -169,10 +140,6 @@ def build(mb, rig):
     return rig.d * ORB_ALONG
 
 
-# ===========================================================================
-# Texture
-# ===========================================================================
-
 def paint(atlas, rng) -> None:
     """Charred, cracked oak with ember glints toward the head; the swirling orb; the coal bed."""
     _paint_wood(atlas, rng)
@@ -217,31 +184,10 @@ def _paint_coal(atlas, rng) -> None:
     atlas.masks("coal")[..., 1] = 0.8 * glow
 
 
-# ===========================================================================
-# Pose helpers
-# ===========================================================================
-
-def _world(rig, p):
-    """World (view-space) rotations and positions of every joint in pose p."""
-    rot, move = p
-    local = rig.sk.local
-    trans = {name: local[rig.j(name)] + np.asarray(off, np.float64) for name, off in move.items()}
-    return rig.sk.fk(rot, trans)
-
-
-def _left_frame():
-    """The left hand's bind frame: forearm axis, palm normal and thumb side (glove.open_frame)."""
-    elbow, wrist = (np.array(j[2], np.float64) for j in K.LEFT_JOINTS)
-    af = (wrist - elbow) / np.linalg.norm(wrist - elbow)
-    normal, across = M._perp_basis(af, np.array([-1.0, -0.2, 0.0]))
-    across = -across if across[1] < 0.0 else across
-    return elbow, wrist, af, normal, across
-
-
 def _left_onto(rig, p, anchor, point, normal, thumb) -> K.Pose:
-    """arm_l placed so the bind-pose hand point `anchor` lands on `point`, the palm faces `normal`
-    and the thumb points along `thumb` (view space, for the posed rig p)."""
-    elbow, _, af, n_b, a_b = _left_frame()
+    """arm_l placed so the bind-pose hand point `anchor` lands on `point`, the palm faces `normal` and the thumb
+    points along `thumb` (view space, for the posed rig p)."""
+    elbow, _, af, n_b, a_b = K.LEFT_HAND_FRAME
     n_t = normal / np.linalg.norm(normal)
     a_t = thumb - n_t * float(np.dot(thumb, n_t))
     a_t /= np.linalg.norm(a_t)
@@ -249,7 +195,7 @@ def _left_onto(rig, p, anchor, point, normal, thumb) -> K.Pose:
     af_t = np.cross(n_t, a_t) * hand
     q1 = Q.between(af, af_t)
     q = Q.mul(Q.between(Q.rotate(q1, n_b), n_t), q1)
-    wr, wp = _world(rig, p)
+    wr, wp = rig.fk(p)
     root_inv = Q.conj(wr[rig.j("root")])
     elbow_w = point - Q.rotate(q, anchor - elbow)
     local = Q.rotate(root_inv, elbow_w - wp[rig.j("root")])
@@ -258,57 +204,31 @@ def _left_onto(rig, p, anchor, point, normal, thumb) -> K.Pose:
 
 def _shaft_at(rig, p, along: float):
     """A point of the shaft and the shaft's direction in pose p."""
-    wr, wp = _world(rig, p)
+    wr, wp = rig.fk(p)
     staff = rig.j("staff")
     return wp[staff] + Q.rotate(wr[staff], rig.d * along), Q.rotate(wr[staff], rig.d)
 
 
 def _grip_left(rig, p, along: float, roll: float = 0.0, gap: float = 0.0) -> K.Pose:
-    """The left hand closed over the shaft at `along`, the thumb toward the butt; roll turns it
-    about the shaft from straight below, gap holds it off the shaft (reaching in, letting go)."""
+    """The left hand closed over the shaft at `along`, the thumb toward the butt."""
     point, axis = _shaft_at(rig, p, along)
     down = np.array([0.0, -1.0, 0.0])
     below = down - axis * float(np.dot(down, axis))
     below /= np.linalg.norm(below)
     below = Q.rotate(Q.axis_angle(axis, roll), below)
-    _, wrist, af, n_b, _ = _left_frame()
+    _, wrist, af, n_b, _ = K.LEFT_HAND_FRAME
     anchor = wrist + af * 4.7 + n_b * 1.3
     return _left_onto(rig, p, anchor, point + below * gap, -below, -axis)
 
 
-def _stowed() -> K.Pose:
-    return K.pose({"arm_l": Q.IDENTITY}, {"arm_l": K.LEFT_STOWED})
-
-
-def _with_left(p, left, w: float) -> K.Pose:
-    """p with the left arm blended from below the screen (w = 0) to `left` (w = 1)."""
-    rot, move = K.blend(_stowed(), left, w)
-    return {**p[0], **rot}, {**p[1], **move}
-
-
-def _merge(*poses) -> K.Pose:
-    """Poses of different joints side by side."""
-    rot, move = {}, {}
-    for r, m in poses:
-        rot.update(r)
-        move.update(m)
-    return rot, move
-
-
 def _fire(rig, rise=0.0, spread=0.0, lift=0.0, spin=0.0, flick=(0.0, 0.0, 0.0), swing=0.0) -> K.Pose:
-    """The ember and its rings: rise moves the orb along the shaft (negative sinks it under the
-    coals), spread and lift open the flame tongues, spin turns the orb, flick opens each tongue
-    on its own, swing tips the loose rings (degrees)."""
+    """The ember and its rings: rise moves the orb along the shaft."""
     rot = {"ember": K.spin(rig, spin), "irons": Q.axis_angle(rig.side, swing)}
     move = {"ember": rig.d * rise}
     for i, az in enumerate(PETAL_AZ):
         move[f"petal_{i}"] = _radial(az) * (spread + flick[i]) + rig.d * (lift + 0.5 * flick[i])
     return rot, move
 
-
-# ===========================================================================
-# Clips
-# ===========================================================================
 
 HOLD = K.pose({"root": Q.chain(Q.rx(1.0), Q.ry(-1.0)), "hand_r": Q.chain(Q.rx(-6.0), Q.ry(-6.0))},
               {"root": (-0.3, -0.8, -0.3)})
@@ -327,23 +247,12 @@ def _breathe(t: float, dur: float) -> K.Pose:
 
 def idle(rig, t, dur):
     """Low and heavy: a slow breath under the weight while the orb lives in its cage."""
-    return _merge(K.add(HOLD, _breathe(t, dur)), _idle_fire(rig, t, dur))
-
-
-def _curve(keys, t: float, ease=K.smooth) -> float:
-    """A number keyed like K.keyframed: [(time, value), ...] or [(time, value, ease), ...]."""
-    if t <= keys[0][0]:
-        return keys[0][1]
-    for k0, k1 in zip(keys, keys[1:]):
-        if t <= k1[0]:
-            fn = k1[2] if len(k1) > 2 else ease
-            return k0[1] + (k1[1] - k0[1]) * fn((t - k0[0]) / (k1[0] - k0[0]))
-    return keys[-1][1]
+    return K.merge(K.add(HOLD, _breathe(t, dur)), _idle_fire(rig, t, dur))
 
 
 def _body(keys, t) -> K.Pose:
-    """Arm and staff from keys of offsets layered on the hold; None keys stand for idle's first
-    frame (breathing included), so a clip that ends on one hands over to idle without a pop."""
+    """Arm and staff from keys of offsets layered on the hold; None keys stand for idle's first frame (breathing
+    included), so a clip that ends on one hands over to idle without a pop."""
     rest = _breathe(0.0, IDLE_SECONDS)
     resolved = [(k[0], rest if k[1] is None else k[1], *k[2:]) for k in keys]
     return K.add(HOLD, K.keyframed(resolved, t))
@@ -359,7 +268,7 @@ def _fire_keys(rig, keys, t) -> K.Pose:
 def _aimed(rig, delta, target) -> K.Pose:
     """delta with the wrist turned so that, layered on the hold, the staff points along target."""
     p = K.add(HOLD, delta)
-    wr, _ = _world(rig, p)
+    wr, _ = rig.fk(p)
     now = Q.rotate(wr[rig.j("staff")], rig.d)
     turn = Q.between(now, np.asarray(target, np.float64))
     arm = wr[rig.j("arm_r")]
@@ -370,8 +279,7 @@ def _aimed(rig, delta, target) -> K.Pose:
 
 def _cast_body(rig):
     """Keys of the heave: wind-back, the shove down-range (the release), the kick, the slow return."""
-    heave = _aimed(rig, K.pose({"arm_r": Q.chain(Q.rx(-6.0), Q.ry(4.0))}, {"root": (0.8, 0.9, 3.4)}),
-                   (0.12, 0.28, 1.0))
+    heave = _aimed(rig, K.pose({"arm_r": Q.chain(Q.rx(-6.0), Q.ry(4.0))}, {"root": (0.8, 0.9, 3.4)}), (0.12, 0.28, 1.0))
     return [
         (0.0, None),
         (0.05, K.pose({"root": Q.rx(-1.0), "arm_r": Q.rx(4.0), "hand_r": Q.chain(Q.rx(-8.0), Q.ry(-4.0))},
@@ -395,33 +303,31 @@ CAST_FIRE = [
     (CAST_SECONDS, None),
 ]
 CAST_LEFT = [(0.0, 0.0), (0.1, 1.0, K.ease_out), (0.22, 1.0), (0.33, 0.0, K.ease_in)]   # in view
-CAST_GAP = [(0.0, 2.0), (0.1, 0.0, K.ease_in), (0.2, 0.0), (0.28, 2.0, K.ease_out)]         # off the shaft
+CAST_GAP = [(0.0, 2.0), (0.1, 0.0, K.ease_in), (0.2, 0.0), (0.28, 2.0, K.ease_out)]  # off the shaft
 
 
 def cast(rig, t, dur):
     body = _body(_cast_body(rig), t)
-    w = _curve(CAST_LEFT, t)
+    w = K.track(CAST_LEFT, t)
     if w > 0.0:
-        body = _with_left(body, _grip_left(rig, body, GRIP_L, roll=GRIP_ROLL, gap=_curve(CAST_GAP, t)), w)
-    return _merge(body, _fire_keys(rig, CAST_FIRE, t))
+        body = K.raise_left(body, _grip_left(rig, body, GRIP_L, roll=GRIP_ROLL, gap=K.track(CAST_GAP, t)), w)
+    return K.merge(body, _fire_keys(rig, CAST_FIRE, t))
 
 
 def _left_cup(rig, p, gap: float = 0.0) -> K.Pose:
     """The left hand cupped round the far side of the brazier from the screen left, `gap` further out."""
-    wr, wp = _world(rig, p)
+    wr, wp = rig.fk(p)
     staff = rig.j("staff")
     centre = wp[staff] + Q.rotate(wr[staff], rig.d * (COAL_BED + 0.6))
     axis = Q.rotate(wr[staff], rig.d)
     side = np.array([0.45, -0.1, 0.9])
     out = side - axis * float(np.dot(side, axis))
     out /= np.linalg.norm(out)
-    _, wrist, af, n_b, a_b = _left_frame()
+    _, wrist, af, n_b, a_b = K.LEFT_HAND_FRAME
     anchor = wrist + af * 4.0 + n_b * 1.5
-    thumb = np.cross(axis, -out) * float(np.dot(af, np.cross(n_b, a_b)))     # so the fingers point up the staff
+    thumb = np.cross(axis, -out) * float(np.dot(af, np.cross(n_b, a_b)))  # so the fingers point up the staff
     return _left_onto(rig, p, anchor, centre + out * (1.7 + gap), -out, thumb)
 
-
-# ---------------------------------------------------------------- draw
 
 DRAW_BODY = [
     (0.0, K.pose({"root": Q.chain(Q.rx(11.0), Q.rz(-10.0)), "hand_r": Q.rx(16.0)}, {"root": (-1.5, -3.0, -2.0)})),
@@ -442,10 +348,8 @@ DRAW_FIRE = [
 
 def draw(rig, t, dur):
     """Hauled up from below: slow to start, a heave over the top, a sag, home; the orb lags and drops in."""
-    return _merge(_body(DRAW_BODY, t), _fire_keys(rig, DRAW_FIRE, t))
+    return K.merge(_body(DRAW_BODY, t), _fire_keys(rig, DRAW_FIRE, t))
 
-
-# ---------------------------------------------------------------- recharge
 
 def _recharge_body(rig):
     """Planted upright with the dark brazier up by the face, a kick from the flare, shouldered again."""
@@ -475,10 +379,10 @@ RECHARGE_FIRE = [
     (0.62, dict(DARK, swing=-12.0)),
     (0.8, dict(DARK, swing=5.0)),
     (1.05, dict(DARK)),
-    (1.25, dict(rise=-SINK + 0.9, spread=-0.15, lift=-0.5), K.ease_out),        # the ember catches
+    (1.25, dict(rise=-SINK + 0.9, spread=-0.15, lift=-0.5), K.ease_out),  # the ember catches
     (1.45, dict(rise=-SINK + 1.3, spread=-0.1, lift=-0.3)),
     (1.62, dict(rise=-1.0, spread=0.0, lift=0.0)),
-    (1.8, dict(rise=0.3, spread=0.45, lift=0.75, swing=-14.0), K.back_out),      # swells and flares
+    (1.8, dict(rise=0.3, spread=0.45, lift=0.75, swing=-14.0), K.back_out),  # swells and flares
     (2.05, dict(rise=0.1, spread=0.12, lift=0.2, swing=10.0)),
     (2.45, dict(rise=-0.15, spread=0.0, swing=-12.0)),
     (2.62, dict(rise=0.06, swing=5.0)),
@@ -490,18 +394,16 @@ RECHARGE_GAP = [(0.45, 3.0), (0.75, 0.0, K.ease_out), (1.62, 0.0), (1.8, 2.2, K.
 
 def recharge(rig, t, dur):
     body = _body(_recharge_body(rig), t)
-    w = _curve(RECHARGE_LEFT, t)
+    w = K.track(RECHARGE_LEFT, t)
     if w > 0.0:
         fan = 0.45 * max(0.0, math.sin(2.0 * math.pi * (t - 0.8) / 0.27)) if 0.8 < t < 1.61 else 0.0
-        body = _with_left(body, _left_cup(rig, body, _curve(RECHARGE_GAP, t) + fan), w)
-    return _merge(body, _fire_keys(rig, RECHARGE_FIRE, t))
+        body = K.raise_left(body, _left_cup(rig, body, K.track(RECHARGE_GAP, t) + fan), w)
+    return K.merge(body, _fire_keys(rig, RECHARGE_FIRE, t))
 
-
-# ---------------------------------------------------------------- inspect
 
 def _inspect_body(rig):
-    """The brazier turned up to the face and rolled in the hand, then the shaft across the view for
-    two knocks of the left hand, then home."""
+    """The brazier turned up to the face and rolled in the hand, then the shaft across the view for two knocks of
+    the left hand, then home."""
     show = _aimed(rig, K.pose({"arm_r": Q.chain(Q.rx(-30.0), Q.rz(10.0))}, {"root": (2.0, -9.0, 1.0)}),
                   (0.26, 0.87, 0.41))
     knock = _aimed(rig, K.pose({"arm_r": Q.chain(Q.rx(-10.0), Q.ry(15.0))}, {"root": (0.5, 2.0, 1.0)}),
@@ -545,18 +447,12 @@ INSPECT_GAP = [(2.1, 3.0), (2.5, 1.6), (2.62, 1.8), (2.74, 0.0, K.ease_in), (2.9
 
 def inspect(rig, t, dur):
     body = _body(_inspect_body(rig), t)
-    w = _curve(INSPECT_LEFT, t)
+    w = K.track(INSPECT_LEFT, t)
     if w > 0.0:
-        body = _with_left(body, _grip_left(rig, body, 4.6, roll=GRIP_ROLL, gap=_curve(INSPECT_GAP, t)), w)
-    return _merge(body, _fire_keys(rig, INSPECT_FIRE, t))
+        body = K.raise_left(body, _grip_left(rig, body, 4.6, roll=GRIP_ROLL, gap=K.track(INSPECT_GAP, t)), w)
+    return K.merge(body, _fire_keys(rig, INSPECT_FIRE, t))
 
 
-ANIMS = [
-    # name, seconds, loops, clip
-    ("idle", IDLE_SECONDS, True, idle),
-    ("draw", K.DEPLOY_SECONDS, False, draw),
-    ("cast", CAST_SECONDS, False, cast),
-    ("recharge", RECHARGE_SECONDS, False, recharge),
-    ("inspect", INSPECT_SECONDS, False, inspect),
-]
+ANIMS = K.clips(idle=(IDLE_SECONDS, idle), draw=draw, cast=(CAST_SECONDS, cast),
+                recharge=(RECHARGE_SECONDS, recharge), inspect=(INSPECT_SECONDS, inspect))
 EVENTS = [("cast", 3, "cast_release")]

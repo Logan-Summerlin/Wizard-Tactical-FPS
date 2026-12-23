@@ -1,9 +1,6 @@
-// Bot population of the server host (MVP_PLAN M5): `bot_difficulty`, the
-// `mp_bots` team filling, `bot_fill`, and a bot giving up its place to a
-// joining human (docs/design/bots.md 7).
-//
-// The world knows nothing about this: the host adds and removes bot players
-// between ticks like `bot_add` / `bot_kick` do, so demos record the changes.
+// Bot population of the server host: `bot_difficulty`, the `mp_bots` team filling, `bot_fill`, and a bot giving up its
+// place to a joining human. The world knows nothing about this: the host adds and removes bot players between ticks
+// like `bot_add` / `bot_kick` do, so demos record the changes.
 #include "engine/core/cmd.h"
 #include "engine/core/cvar.h"
 #include "engine/core/log.h"
@@ -68,8 +65,7 @@ void cmd_bot_fill(const grim::CmdArgs&) {
     grim::log_info("bot_fill: %u bot(s) added", n);
 }
 
-// Prints the bot tables of the map; with "hints", the derived points as
-// info_nav_hint entities to paste into the .map (MVP M5, M7).
+// Prints the bot tables of the map; with "hints", the derived points as info_nav_hint entities to paste into the .map.
 void print_point(const char* what, char site, const BotPoint& p, bool as_entity, u32 hint, u32 team) {
     if (as_entity) {
         grim::log_info(

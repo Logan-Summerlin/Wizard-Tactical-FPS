@@ -50,7 +50,6 @@ struct SceneState {
     bool initialized = false;
     const BspMap* map = nullptr;
     const CollisionWorld* collision = nullptr;
-    u32 map_generation = 0;
     SceneStats current;
     SceneStats last;
     u64 stats_frame = ~0ull;
@@ -97,9 +96,7 @@ void stage_overlay(const RenderFrame& frame, void* user) {
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Statistics
-// ---------------------------------------------------------------------------
+// ---- Statistics ----
 
 namespace scene_detail {
 
@@ -125,9 +122,7 @@ const SceneStats& render_scene_stats() {
     return ss().last;
 }
 
-// ---------------------------------------------------------------------------
-// Lifetime
-// ---------------------------------------------------------------------------
+// ---- Lifetime ----
 
 bool render_scene_init() {
     SceneState& s = ss();
@@ -180,15 +175,12 @@ void render_scene_shutdown() {
     s.initialized = false;
 }
 
-// ---------------------------------------------------------------------------
-// Map binding
-// ---------------------------------------------------------------------------
+// ---- Map binding ----
 
 void render_scene_set_map(const BspMap* map, const CollisionWorld* collision) {
     SceneState& s = ss();
     s.map = (map && map->loaded()) ? map : nullptr;
     s.collision = (collision && collision->built()) ? collision : nullptr;
-    ++s.map_generation;
     if (s.initialized) {
         scene_detail::decals_clear();
         scene_detail::glows_clear();
@@ -197,7 +189,6 @@ void render_scene_set_map(const BspMap* map, const CollisionWorld* collision) {
 
 const BspMap* render_scene_map() { return ss().map; }
 const CollisionWorld* render_scene_collision() { return ss().collision; }
-u32 render_scene_map_generation() { return ss().map_generation; }
 
 LightSample render_scene_light_at(Vec3 p) {
     const BspMap* map = ss().map;
@@ -225,9 +216,7 @@ bool render_scene_visible(Vec3 from, Vec3 to) {
     return !tr.hit() && !tr.start_solid;
 }
 
-// ---------------------------------------------------------------------------
-// Quality settings
-// ---------------------------------------------------------------------------
+// ---- Quality settings ----
 
 ScenePreset render_scene_preset() {
     const Cvar* c = cvar_find("r_preset");

@@ -1,46 +1,4 @@
-// Replay verification with state-dump checkpoints (QA principles 7 and 16;
-// tests/golden/replay/README.md).
-//
-// A checkpoint file stores canonical state dumps (sv_state_dump.h) of a GDEM
-// demo's re-simulation at fixed tick intervals and at its last tick, plus a
-// header describing the recording:
-//
-//   replay-checkpoints 2
-//   demo corridor_bhop.gdem
-//   map corridor
-//   ticks 960
-//   interval 64
-//   final_hash 0x37f9e752632ab939
-//   recorded_by gcc 13.3.0
-//   spells_hash 0x...        (SpellTable::sim_hash of the recording, 0 = none)
-//   map_sim_hash 0x...       (map_simulation_hash of the recording's map, 0 = unknown)
-//   reason initial recording
-//   statedump 1
-//   tick 0
-//   ...
-//   end
-//   statedump 1
-//   tick 64
-//   world =                  (version 2: the same record as in the previous checkpoint)
-//   ent 0 =
-//   ent 1 gen=1 type=player ...
-//   ...
-//
-// Compact checkpoints (version 2, checkpoints_write_dumps): a record line that
-// is byte-identical to the line with the same key in the previous checkpoint is
-// written as "<key> =". The key is the record's kind plus its id when it has
-// one ("ent 12", "player 0", "world"; the first match wins). Spawn points,
-// idle dummies, untouched triggers and the settings records repeat in every
-// checkpoint, so this halves the files. The parser expands the markers, so
-// comparisons always see whole dumps; version 1 files (no markers) still read.
-//
-// replay_demo() re-simulates a demo through DemoPlayback, collects the world
-// hash of every tick next to the recorded one and writes dumps at the
-// checkpoint ticks; checkpoints_compare() compares two checkpoint sets within
-// the dump tolerances. Used by the replay regression tests
-// (tests/unit/replay) and by the dedicated server's replay_check command
-// (tools/ci/replay.py). Diagnostics code: allocates, never runs per tick in a
-// game.
+// Replay verification with state-dump checkpoints.
 #pragma once
 
 #include <string_view>
@@ -61,7 +19,7 @@ const char* replay_build_compiler();
 
 // map_simulation_hash() (the identity of a map for replays) is in sv_state_dump.h.
 
-// ---- Checkpoint files -------------------------------------------------------------------------
+// ---- Checkpoint files ----
 struct CheckpointHeader {
     grim::FixedString<128> demo;  // file name of the demo
     grim::FixedString<64> map;
@@ -92,19 +50,17 @@ struct CheckpointFile {
 grim::Status checkpoints_parse(std::string_view text, CheckpointFile* out);
 // Header lines (up to and excluding the first dump).
 void checkpoints_write_header(const CheckpointHeader& header, grim::TextBuilder& out);
-// Appends `dumps` (concatenated state dumps, ReplayResult::dumps) in the
-// compact form of version 2: records unchanged since the previous dump become
-// "<key> =".
+// Appends `dumps` (concatenated state dumps, ReplayResult::dumps) in the compact form of version 2: records unchanged
+// since the previous dump become "<key> =".
 void checkpoints_write_dumps(std::string_view dumps, grim::TextBuilder& out);
 
-// ---- Replay -------------------------------------------------------------------------------------
+// ---- Replay ----
 struct ReplayOptions {
     u32 interval = kDefaultCheckpointInterval;  // dump every N ticks (and tick 0); 0 = no periodic dumps
     bool dump_final = true;                     // dump the last tick
     bool keep_hashes = true;                    // fill ReplayResult::hashes / recorded_hashes
-    // map_simulation_hash() the demo's map had when it was recorded (0 =
-    // unknown: the map must match the demo's checksum exactly). With it, a
-    // relit build of the same map (other checksum, same simulation data) plays.
+    // map_simulation_hash() the demo's map had when it was recorded (0 = unknown: the map must match the demo's
+    // checksum exactly). With it, a relit build of the same map (other checksum, same simulation data) plays.
     u64 expected_map_sim_hash = 0;
 };
 
@@ -125,14 +81,11 @@ struct ReplayResult {
     bool map_relit = false;  // the map's checksum differs from the demo's, its simulation data does not
 };
 
-// Re-simulates `demo` on `world` (DemoPlayback: the map must be loaded or
-// loadable through the VFS) and fills `out`. Errors: the demo cannot start
-// (bad file, map checksum, item data) or a corrupt op mid-way (`out` then
-// holds the ticks replayed so far).
+// Re-simulates `demo` on `world` (DemoPlayback: the map must be loaded or loadable through the VFS) and fills `out`.
 grim::Status replay_demo(GameWorld& world, grim::Span<const u8> demo, const GameWorldConfig& config,
                          const ReplayOptions& options, ReplayResult* out);
 
-// ---- Comparison -------------------------------------------------------------------------------------
+// ---- Comparison ----
 struct CheckpointCompareResult {
     u32 expected = 0;     // checkpoints in the expected file
     u32 compared = 0;     // found in the actual set and compared
@@ -151,12 +104,9 @@ void checkpoints_compare(const CheckpointFile& expected, const CheckpointFile& a
 // One-line summary: "16/16 checkpoints within tolerance (16 identical); max |diff| position 0 ...".
 void checkpoints_format_summary(const CheckpointCompareResult& r, grim::TextBuilder& out);
 
-// ---- Settings drift -----------------------------------------------------------------------------------
-// Compares the settings a demo was recorded with (its header) to `current`
-// (the defaults the game runs with now). A demo replays with its recorded
-// settings, so a changed default would otherwise leave the goldens silently
-// describing an old game. Returns the number of differing fields and
-// describes them ("movevars friction (sv_friction): recorded 5, now 5.1").
+// ---- Settings drift ----
+// Compares the settings a demo was recorded with (its header) to `current` (the defaults the game runs with now).
+// Returns the number of differing fields and describes them ("movevars friction (sv_friction): recorded 5, now 5.1").
 u32 replay_settings_drift(const DemoHeader& recorded, const MoveVars& current_move_vars, const GameRules& current_rules,
                           grim::TextBuilder* description);
 

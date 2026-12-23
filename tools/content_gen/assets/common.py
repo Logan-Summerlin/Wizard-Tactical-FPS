@@ -1,25 +1,18 @@
-"""Shared helpers: repository paths, deterministic seeding, colour ramps and
-PNG finalisation (downsample + palette quantisation)."""
-
-from __future__ import annotations
+"""Shared helpers: repository paths, deterministic seeding, colour ramps and PNG finalisation (downsample + palette
+quantisation)."""
 
 import os
 import zlib
 from pathlib import Path
-from typing import Iterable, Sequence
+from typing import Sequence
 
 import numpy as np
 from PIL import Image
 
-# --------------------------------------------------------------------------
-# Paths
-# --------------------------------------------------------------------------
-
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CONTENT_DIR = REPO_ROOT / "content"
 
-# Bumping this changes every generated asset; keep it fixed unless a full
-# re-roll of placeholder content is intended.
+# Bumping this changes every generated asset; keep it fixed unless a full re-roll of placeholder content is intended.
 BASE_SEED = 0x5E11_57A1
 
 # Palette size used for every world/model texture (art spec: limited palettes).
@@ -27,8 +20,6 @@ TEXTURE_COLOURS = 64
 
 
 def content_dir() -> Path:
-    """Content root. Overridable with the GRIM_CONTENT_DIR environment variable
-    (used by tests that generate into a scratch directory)."""
     override = os.environ.get("GRIM_CONTENT_DIR")
     return Path(override) if override else CONTENT_DIR
 
@@ -39,23 +30,14 @@ def out_path(*parts: str) -> Path:
     return path
 
 
-# --------------------------------------------------------------------------
-# Seeding
-# --------------------------------------------------------------------------
-
 def seed_for(name: str) -> int:
-    """Stable 64-bit seed derived from an asset name (independent of the
-    order in which assets are generated)."""
+    """Stable 64-bit seed derived from an asset name (independent of the order in which assets are generated)."""
     return (zlib.crc32(name.encode("utf-8")) << 20) ^ BASE_SEED
 
 
 def rng_for(name: str) -> np.random.Generator:
     return np.random.default_rng(seed_for(name))
 
-
-# --------------------------------------------------------------------------
-# Colour helpers (all float arrays in 0..1, shape (H, W, 3) unless noted)
-# --------------------------------------------------------------------------
 
 def rgb(hex_or_tuple) -> np.ndarray:
     """'#RRGGBB' or (r, g, b) 0..255 -> float32 array 0..1."""
@@ -66,8 +48,8 @@ def rgb(hex_or_tuple) -> np.ndarray:
 
 
 def ramp(t: np.ndarray, stops: Sequence[tuple[float, object]]) -> np.ndarray:
-    """Map a scalar field t (any shape) through a piecewise-linear colour ramp.
-    stops: [(position, colour), ...] with ascending positions."""
+    """Map a scalar field t (any shape) through a piecewise-linear colour ramp. stops: [(position, colour), ...]
+    with ascending positions."""
     t = np.asarray(t, np.float32)
     pos = np.array([p for p, _ in stops], np.float32)
     cols = np.stack([rgb(c) for _, c in stops])
@@ -106,10 +88,6 @@ def tint(img: np.ndarray, colour, amount) -> np.ndarray:
     return img * (1.0 - amount) + img * c * amount
 
 
-# --------------------------------------------------------------------------
-# Image output
-# --------------------------------------------------------------------------
-
 def to_u8(a: np.ndarray) -> np.ndarray:
     return np.clip(np.round(np.asarray(a, np.float64) * 255.0), 0, 255).astype(np.uint8)
 
@@ -123,10 +101,8 @@ def downsample(img: np.ndarray, factor: int) -> np.ndarray:
     return img.reshape(shp).mean(axis=(1, 3))
 
 
-def quantize_rgb(img_u8: np.ndarray, colours: int = TEXTURE_COLOURS,
-                 dither: bool = False) -> Image.Image:
-    """Quantise an RGB uint8 array to <= colours using median cut and return
-    an RGB-mode image (texc re-palettises; we keep the PNG in RGB)."""
+def quantize_rgb(img_u8: np.ndarray, colours: int = TEXTURE_COLOURS, dither: bool = False) -> Image.Image:
+    """Quantise an RGB uint8 array to <= colours using median cut and return an RGB-mode image."""
     im = Image.fromarray(img_u8, "RGB")
     q = im.quantize(colors=colours, method=Image.Quantize.MEDIANCUT,
                     dither=Image.Dither.FLOYDSTEINBERG if dither else Image.Dither.NONE)
@@ -135,8 +111,7 @@ def quantize_rgb(img_u8: np.ndarray, colours: int = TEXTURE_COLOURS,
 
 def finish_rgb(img: np.ndarray, path: Path, colours: int = TEXTURE_COLOURS,
                supersample: int = 1, dither: bool = False) -> Image.Image:
-    """Downsample (if authored at a multiple of the target size), quantise and
-    save as an RGB PNG."""
+    """Downsample (if authored at a multiple of the target size), quantise and save as an RGB PNG."""
     img = downsample(np.clip(img, 0.0, 1.0), supersample)
     im = quantize_rgb(to_u8(img), colours, dither)
     save_png(im, path)
@@ -145,8 +120,7 @@ def finish_rgb(img: np.ndarray, path: Path, colours: int = TEXTURE_COLOURS,
 
 def finish_rgba_cutout(img: np.ndarray, alpha: np.ndarray, path: Path,
                        colours: int = TEXTURE_COLOURS, supersample: int = 1) -> Image.Image:
-    """Alpha-tested texture: binary alpha (0/255); RGB under transparent texels
-    is filled with the mean opaque colour so filtering never bleeds black."""
+    """Alpha-tested texture: binary alpha (0/255)."""
     img = downsample(np.clip(img, 0.0, 1.0), supersample)
     alpha = downsample(alpha.astype(np.float32), supersample)
     opaque = alpha >= 0.5
@@ -186,14 +160,3 @@ def rel_content(path: Path) -> str:
 
 def log(msg: str) -> None:
     print(msg, flush=True)
-
-
-def chunks(seq: Iterable, n: int):
-    buf = []
-    for x in seq:
-        buf.append(x)
-        if len(buf) == n:
-            yield buf
-            buf = []
-    if buf:
-        yield buf

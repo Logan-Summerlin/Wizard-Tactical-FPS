@@ -1,21 +1,6 @@
-// Materials of the loaded world (PROJECT_PLAN 6.5): every .gbsp material is
-// resolved once at world_load() through content/defs/materials.gdf and the
-// name rules (engine/render/material_defs.h), and its textures are loaded
-// through the texture cache (texture_load tries .gtex, then .png/.tga, then
-// the render core's placeholder checker).
-//
-//   * albedo: textures/<file> ('*' dropped from liquid file names, '{' kept)
-//   * animated '+0'..'+9' sequences: every existing frame +0<name>..+9<name>
-//     is loaded; material_albedo(i, t) cycles them at 10 frames per second,
-//     starting at the material's own frame (Quake rule)
-//   * scrolling UVs: material_uv_offset(i, t) = fract(scroll * t)
-//   * detail textures (Medium preset and up): loaded as linear data,
-//     sampled as .r * 2 (mid-grey 128 is neutral)
-//   * surface types: interned names (surfaces.gdf order first, then any new
-//     name a material uses), queried per material index by other modules
-//     (footsteps, impacts, decals, penetration).
-//
-// Main thread. Load-time functions allocate; the per-frame queries do not.
+// Materials of the loaded world: every .gbsp material is resolved once at world_load() through
+// content/defs/materials.gdf and the name rules (engine/render/material_defs.h), and its textures are loaded through
+// the texture cache (texture_load tries .gtex, then .png/.tga, then the render core's placeholder checker).
 #pragma once
 
 #include <string_view>
@@ -44,9 +29,8 @@ struct WorldMaterial {
     bool albedo_missing = false;               // the placeholder is shown
 };
 
-// Parses defs/materials.gdf (and defs/surfaces.gdf for the surface table)
-// through the VFS, resolves every material of `map` and loads the textures.
-// Missing definition files are not an error (name rules apply).
+// Parses defs/materials.gdf (and defs/surfaces.gdf for the surface table) through the VFS, resolves every material of
+// `map` and loads the textures. Missing definition files are not an error (name rules apply).
 Status materials_load(const BspMap& map);
 // Releases the textures of the current world.
 void materials_unload();

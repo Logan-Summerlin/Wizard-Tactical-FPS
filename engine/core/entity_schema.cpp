@@ -107,7 +107,7 @@ const char* schema_class_kind_fgd(SchemaClassKind kind) {
     return "?";
 }
 
-// ---- Value checks ------------------------------------------------------------------------
+// ---- Value checks ----
 
 bool entity_schema_check_value(const EntitySchema& schema, const SchemaField& field, std::string_view value, char* why,
                                usize why_cap, bool* out_of_range) {
@@ -183,7 +183,7 @@ bool entity_schema_check_value(const EntitySchema& schema, const SchemaField& fi
     return true;
 }
 
-// ---- Parser ----------------------------------------------------------------------------------
+// ---- Parser ----
 
 class EntitySchemaParser {
 public:
@@ -390,9 +390,8 @@ private:
         return true;
     }
 
-    // Flattens the inheritance once: each base, then its own ancestor list
-    // (already flat, bases are defined earlier), skipping classes seen.
-    // Expects the base list of `cls` to be complete.
+    // Flattens the inheritance once: each base, then its own ancestor list (already flat, bases are defined earlier),
+    // skipping classes seen. Expects the base list of `cls` to be complete.
     void flatten_ancestors(SchemaClass* cls) {
         cls->first_ancestor = static_cast<u32>(s_.ancestors_.size());
         const auto add_ancestor = [&](u32 index) {
@@ -621,7 +620,7 @@ private:
     const char* source_;
 };
 
-// ---- EntitySchema ------------------------------------------------------------------------------
+// ---- EntitySchema ----
 
 EntitySchema::EntitySchema(MemTag tag)
     : doc_(tag),
@@ -729,7 +728,7 @@ u32 EntitySchema::flag_mask(const SchemaClass& cls) const {
     return mask;
 }
 
-// ---- Validation --------------------------------------------------------------------------------
+// ---- Validation ----
 
 namespace {
 

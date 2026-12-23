@@ -1,9 +1,6 @@
-// Internal: fixed-capacity table of connections addressed by PeerId.
-//
-// A PeerId packs the slot index (low 12 bits, stored + 1 so that 0 stays
-// invalid) and a per-slot generation (high 20 bits, never 0). Lookups are O(1)
-// and a stale id (a connection that was closed and its slot reused) never
-// matches. Storage is reserved once in init(); add/remove never allocate.
+// Internal: fixed-capacity table of connections addressed by PeerId. A PeerId packs the slot index (low 12 bits, stored
+// + 1 so that 0 stays invalid) and a per-slot generation (high 20 bits, never 0). Lookups are O(1) and a stale id (a
+// connection that was closed and its slot reused) never matches.
 #pragma once
 
 #include <utility>

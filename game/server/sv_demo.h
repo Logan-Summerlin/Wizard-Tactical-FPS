@@ -1,35 +1,6 @@
-// Demo recording and re-simulation through GameWorld (docs/design/game.md 10).
-//
-// Recording: a DemoRecorder is a WorldInputRecorder that streams the GDEM
-// format (game/shared/demo.h) to a file or to memory. Recordings start on a
-// fresh world (tick 0, right after load_map/restart): the header carries the
-// map, settings and the players present at that moment.
-//
-//   world.restart(cfg);                                  // tick 0
-//   ... add the players that the header should list ...
-//   DemoRecorder rec;  GRIM_TRY(rec.open_file(path, demo_header_for_world(world)));
-//   world.set_recorder(&rec);
-//   ... run ticks ...
-//   world.set_recorder(nullptr);  rec.finish(world.state_hash());
-//
-// Playback (headless verification, the client's timedemo): no networking is
-// involved, the demo drives a GameWorld directly:
-//
-//   GameWorld* w = grim::mem_new<GameWorld>(grim::MemTag::Game);
-//   DemoPlayback play;
-//   GRIM_TRY(play.begin(*w, bytes, cfg));    // loads maps/<header map>.gbsp if needed, checks the
-//                                            // checksum and item data, restarts with the recorded
-//                                            // settings and seed, adds the header players, sets
-//                                            // playback mode (exact recorded commands)
-//   while (play.step() == DemoPlayback::Step::Tick) {
-//       // the world advanced one tick: render it, read w->events(), ...
-//   }
-//   play.end();                              // leaves playback mode
-//   play.report(): ticks, final hash, hash mismatches (first tick), complete
-//
-// Each step() applies the recorded inputs of one tick (players joining or
-// leaving, settings, cheats, commands) and runs GameWorld::run_tick(), then
-// compares the world hash with the recorded one.
+// Demo recording and re-simulation through GameWorld. Recording: a DemoRecorder is a WorldInputRecorder that streams
+// the GDEM format (game/shared/demo.h) to a file or to memory. Recordings start on a fresh world (tick 0, right after
+// load_map/restart): the header carries the map, settings and the players present at that moment.
 #pragma once
 
 #include <cstdio>
@@ -106,9 +77,8 @@ struct DemoPlaybackReport {
     u64 final_hash = 0;           // world hash after the last tick
     u64 recorded_final_hash = 0;  // from the trailer (0 when the demo is incomplete)
     bool complete = false;        // the trailer was read
-    // False when the map is a relit build of the recorded one (accept_map_checksum):
-    // the world hash covers the map checksum, so the recorded hashes cannot match and
-    // mismatches are not counted. Verify such playback with state-dump checkpoints.
+    // False when the map is a relit build of the recorded one (accept_map_checksum): the world hash covers the map
+    // checksum, so the recorded hashes cannot match and mismatches are not counted.
     bool hashes_comparable = true;
     f64 seconds = 0.0;  // wall time spent in step()
 };
@@ -117,15 +87,12 @@ class DemoPlayback {
 public:
     enum class Step { Tick, End, Error };
 
-    // Validates the demo and prepares `world` (see the top of the file).
-    // `config` supplies items/surfaces/materials; settings and the seed come
-    // from the demo. The bytes must stay alive until end().
+    // Validates the demo and prepares `world` (see the top of the file). `config` supplies items/surfaces/materials;
+    // settings and the seed come from the demo. The bytes must stay alive until end().
     grim::Status begin(GameWorld& world, grim::Span<const u8> bytes, const GameWorldConfig& config);
-    // Accepts, at the next begin(), a loaded map whose checksum is `checksum`
-    // although the demo names another build of the map: the caller verified
-    // that its simulation data is identical (a relit map; the light
-    // and vis compilers are not deterministic, see map_simulation_hash() in
-    // sv_state_dump.h). 0 = off. Consumed by the next begin() (and cleared by end()).
+    // Accepts, at the next begin(), a loaded map whose checksum is `checksum` although the demo names another build of
+    // the map: the caller verified that its simulation data is identical (a relit map; the light and vis compilers are
+    // not deterministic, see map_simulation_hash() in sv_state_dump.h).
     void accept_map_checksum(u64 checksum) { accept_checksum_ = checksum; }
     // Re-simulates the next recorded tick.
     Step step();

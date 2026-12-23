@@ -1,10 +1,6 @@
-// What to do about the compile failures a mapper meets most: which entity, brush and texture is at
-// fault, where, and how to fix it. The external tools give a position at best, and light finds a
-// light inside a wall only after qbsp and vis have run.
-//
-//   for (const std::string& e : advice.lights_in_solid(map)) ...   before the tools run
-//   advice.explain(warnings)                                       their warnings, explained
-//   advice.explain_leak(qbsp_output, pointfile_text)
+// What to do about the compile failures a mapper meets most: which entity, brush and texture is at fault, where, and
+// how to fix it. The external tools give a position at best, and light finds a light inside a wall only after qbsp and
+// vis have run.
 #pragma once
 
 #include <string>

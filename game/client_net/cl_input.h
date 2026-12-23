@@ -1,14 +1,5 @@
-// Input generators for headless clients (Spike C bots, tests): CmdSource
-// implementations that drive a NetClient without a player (no render, no
-// audio). All are deterministic for a given seed and the client's predicted
-// state.
-//
-//   RandomInput    random strafing, turning, running, jumping (single jumps
-//                  and bunny-hop bursts), crouching and walking
-//   RouteInput     follows a bot route (content/maps/<map>.route.gdf) and
-//                  bunny-hops on open stretches (own controller: the server's
-//                  BotBrain needs a GameWorld)
-//   ScriptedInput  a fixed list of steps, looped
+// Input generators for headless clients (tests): CmdSource implementations that drive a NetClient without a player (no
+// render, no audio). All are deterministic for a given seed and the client's predicted state.
 #pragma once
 
 #include "engine/core/rng.h"

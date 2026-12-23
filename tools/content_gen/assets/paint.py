@@ -1,23 +1,44 @@
-"""What every texture painter of the theme sets shares: per-block colour,
-running bond, cracks, boards, and :func:`calm`, the visibility rule.
+"""What the theme set painters share: per-block colour, running bond, cracks, boards, and `calm`, the visibility rule
+(walls and floors stay in a quiet value range, so players read against them)."""
 
-:mod:`assets.theme_textures` (plain surfaces, the registry),
-:mod:`assets.ornament` (relief, bands, ceilings, laid floors) and
-:mod:`assets.hangings` (single pictures and cut-outs) paint with these.
-"""
-
-from __future__ import annotations
+from dataclasses import dataclass
+from functools import partial
+from typing import Callable
 
 import numpy as np
 from PIL import Image, ImageDraw
 
-from . import common as C
-from . import noise as N
+from . import common as C, noise as N
+
+
+@dataclass(frozen=True)
+class TexSpec:
+    name: str  # map/material name (<= 15 chars, flat namespace)
+    width: int
+    height: int
+    func: Callable       # func(rng, width, height) -> image, (image, samples per texel) or (image, samples, alpha)
+    mode: str            # "RGB" or "RGBA"
+    role: str            # what the validator checks (theme_textures.THEMES)
+
+    @property
+    def file(self) -> str:
+        """Path relative to content/textures, without .png."""
+        return self.name.lstrip("*")
+
+
+def texture(name, W, H, fn, /, mode="RGB", role="", **options) -> TexSpec:
+    """One texture painted by ``fn(rng, W, H, **options)``."""
+    return TexSpec(name, W, H, partial(fn, **options), mode, role)
 
 
 def grid(h, w):
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
     return yy + 0.5, xx + 0.5
+
+
+def sheet(W, H, S):
+    """(w, h, yy, xx): the size of a texture painted at S samples per texel and its sample centres."""
+    return W * S, H * S, *grid(H * S, W * S)
 
 
 def per_id(rng, ids, lo, hi):
@@ -37,9 +58,8 @@ def speckle(rng, h, w, density, lo, hi):
 
 
 def calm(img, value: float, contrast: float = 0.07):
-    """Set the mean HSV value of ``img`` to ``value`` and scale its deviation
-    from the mean so the luma standard deviation is at most ``contrast``:
-    the visibility rule for theme walls and floors."""
+    """Set the mean HSV value of ``img`` to ``value`` and scale its deviation from the mean so the luma standard
+    deviation is at most ``contrast``: the visibility rule for theme walls and floors."""
     img = np.clip(img, 0.0, 1.0)
     for _ in range(6):
         v = float(img.max(axis=2).mean())
@@ -52,8 +72,7 @@ def calm(img, value: float, contrast: float = 0.07):
 
 
 def running_bond(rng, w, h, row_h, widths, S):
-    """Brick/block layout periodic in x and y: (block id, distance to the
-    nearest joint in supersampled pixels)."""
+    """Brick/block layout periodic in x and y: (block id, distance to the nearest joint in supersampled pixels)."""
     rows = h // row_h
     ids = np.zeros((h, w), np.int32)
     dist = np.zeros((h, w), np.float32)
@@ -107,8 +126,7 @@ def moss_tint(rng, h, w, near_joint, amount, colour, surf):
 def planks(rng, W, H, *, stops, plank=16, vertical=False, gap=(30, 22, 16), tone=(0.3, 0.7), nails=True,
            value=0.45, contrast=0.06, S=2, quiet=True):
     """Wooden boards; ``vertical`` runs the boards along Y of the image."""
-    w, h = W * S, H * S
-    yy, xx = grid(h, w)
+    w, h, yy, xx = sheet(W, H, S)
     a, b = (xx, yy) if vertical else (yy, xx)
     span = w if not vertical else h
     ph = plank * S
@@ -125,7 +143,7 @@ def planks(rng, W, H, *, stops, plank=16, vertical=False, gap=(30, 22, 16), tone
     ga = np.minimum(la, ph - la)
     gb = np.minimum(ub, span - ub)
     gd = np.minimum(ga, gb)
-    soft = 0.45 if quiet else 1.0     # floors and walls: quieter joints (P34)
+    soft = 0.45 if quiet else 1.0  # floors and walls: quieter joints
     img *= (1.0 - 0.3 * soft * np.exp(-gd / (1.6 * S)))[..., None]
     gm = (ga < 0.8 * S) | (gb < 0.8 * S)
     img[gm] = C.lerp(img[gm], C.rgb(gap), soft)

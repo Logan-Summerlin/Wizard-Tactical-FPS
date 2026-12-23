@@ -1,6 +1,5 @@
-// Sunder objectives: the Rift Seed (carrier, drops, returns), the plant and
-// Seal channels, the eruption and radar spotting (sunder-rules.md 4, 5;
-// docs/design/sunder.md 4-5).
+// Sunder objectives: the Rift Seed (carrier, drops, returns), the plant and Seal channels, the eruption and radar
+// spotting.
 #include "engine/core/log.h"
 #include "game/server/sv_spell.h"
 #include "game/server/sv_sunder_internal.h"
@@ -119,7 +118,7 @@ void complete_plant(GameWorld& w, u32 slot) {
     game_log(w, grim::LogLevel::Info, "sunder: the Rift Seed is planted at Nexus %c", s.rift_site);
 }
 
-// The seed back to a safe place (sunder-rules.md 4.4).
+// The seed back to a safe place.
 void return_seed(GameWorld& w, EntityCore& e) {
     SunderState& s = w.sunder();
     Vec3 to = s.seed_safe_origin;
@@ -172,7 +171,7 @@ void mark_carrier(GameWorld& w, i32 carrier) {
 
 }  // namespace
 
-// ---- The seed ------------------------------------------------------------------------------------
+// ---- The seed ----
 
 i32 sunder_seed_carrier(const GameWorld& w) {
     const u16 seed = sunder_seed_item(w);
@@ -259,7 +258,7 @@ void sunder_run_seed(GameWorld& w) {
     if (e && d && seed_in_hazard(w, *e, *d)) return_seed(w, *e);
 }
 
-// ---- Channels -------------------------------------------------------------------------------------------
+// ---- Channels ----
 
 void sunder_channel_cmd(GameWorld& w, u32 slot, const UserCmd& cmd) {
     SunderState& s = w.sunder();
@@ -344,7 +343,7 @@ bool sunder_run_channels(GameWorld& w) {
     return false;
 }
 
-// ---- The eruption ---------------------------------------------------------------------------------------
+// ---- The eruption ----
 
 void sunder_erupt(GameWorld& w) {
     const EntityCore* rift = rift_entity(w);
@@ -371,7 +370,7 @@ void sunder_erupt(GameWorld& w) {
     if (GameEvent* ev = sunder_event(w, ModeEventKind::Erupted, kNullEntity)) ev->position = centre;
 }
 
-// ---- Radar spotting -------------------------------------------------------------------------------------------
+// ---- Radar spotting ----
 
 void sunder_run_spotting(GameWorld& w) {
     SunderState& s = w.sunder();

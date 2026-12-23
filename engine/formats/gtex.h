@@ -1,14 +1,4 @@
 // .gtex: Grimoire texture, version 1. Written by `texc`, read by engine/render.
-//
-//   Header
-//   for face in [0, face_count):         (1, or 6 for cube maps: +X -X +Y -Y +Z -Z)
-//     for mip in [0, mip_count):         (largest first)
-//       uint32_t byte_size
-//       uint8_t  data[byte_size]          (block-compressed rows, top row first)
-//
-// Formats are chosen by texc: BC1 for opaque, BC3 for alpha, BC4 for single
-// channel detail/mask maps, RGBA8 when uncompressed output is requested.
-// Renderers that lack BC support decode to RGBA8 at load (engine/render).
 #pragma once
 
 #include <cstdint>

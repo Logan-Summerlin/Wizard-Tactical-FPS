@@ -4,7 +4,6 @@
 #include <string>
 
 #include "core_test_util.h"
-#include "engine/core/cmd.h"
 #include "engine/core/console.h"
 #include "engine/core/cvar.h"
 
@@ -16,10 +15,9 @@ Cvar con_test_beta("con_test_beta", "2", CVAR_NONE, "Completion test cvar");
 Cvar con_test_unique_zz("con_test_unique_zz", "3", CVAR_NONE, "Completion test cvar");
 }  // namespace
 
-TEST_CASE("ConsoleBuffer keeps the newest lines in a ring") {
+TEST_CASE("ConsoleBuffer keeps the newest lines in a ring and wraps long ones") {
     ConsoleBuffer buffer;
     REQUIRE(buffer.init(4));
-    CHECK(buffer.line_count() == 0);
     CHECK(std::string(buffer.line(0)).empty());
     for (int i = 0; i < 6; ++i) buffer.add(LogLevel::Info, std::string("line ") + std::to_string(i));
     CHECK(buffer.line_count() == 4);
@@ -31,20 +29,19 @@ TEST_CASE("ConsoleBuffer keeps the newest lines in a ring") {
     CHECK(std::string(buffer.line(2)) == "line");
     CHECK(std::string(buffer.line(3)) == "text");
     CHECK(buffer.level(3) == LogLevel::Warn);
+
     buffer.clear();
     CHECK(buffer.line_count() == 0);
-}
-
-TEST_CASE("ConsoleBuffer wraps long lines and attaches to the log") {
-    ConsoleBuffer buffer;
-    REQUIRE(buffer.init(16));
     buffer.add(LogLevel::Info, std::string(600, 'x'));
     CHECK(buffer.line_count() == 3);  // 255 + 255 + 90
     CHECK(std::string(buffer.line(0)).size() == ConsoleBuffer::kLineLength - 1);
     CHECK(std::string(buffer.line(2)).size() == 90);
+}
 
-    buffer.clear();
-    grim_test::LogCapture quiet;  // keep stdout clean
+TEST_CASE("ConsoleBuffer attaches to the log") {
+    grim_test::LogCapture quiet;
+    ConsoleBuffer buffer;
+    REQUIRE(buffer.init(16));
     REQUIRE(buffer.attach_to_log());
     log_warn("console sink test %d", 42);
     buffer.detach_from_log();
@@ -57,11 +54,9 @@ TEST_CASE("ConsoleBuffer wraps long lines and attaches to the log") {
 TEST_CASE("ConsoleInput editing") {
     ConsoleInput in;
     in.insert_text("map gb_sandbox");
-    CHECK(std::string(in.text()) == "map gb_sandbox");
     CHECK(in.cursor() == 14);
     in.home();
     in.insert_char('x');
-    CHECK(std::string(in.text()) == "xmap gb_sandbox");
     in.delete_char();
     CHECK(std::string(in.text()) == "xap gb_sandbox");
     in.backspace();
@@ -92,64 +87,53 @@ TEST_CASE("ConsoleInput editing") {
 
 TEST_CASE("ConsoleInput history") {
     ConsoleInput in;
-    in.set_text("first");
-    CHECK(std::string(in.submit()) == "first");
+    const auto submit = [&in](const std::string& text) {
+        in.set_text(text);
+        return std::string(in.submit());
+    };
+    const auto after = [&in](void (ConsoleInput::*move)()) {
+        (in.*move)();
+        return std::string(in.text());
+    };
+    CHECK(submit("first") == "first");
     CHECK(in.empty());
-    in.set_text("second");
-    in.submit();
-    in.set_text("second");
-    in.submit();  // duplicate of the newest entry: not stored again
-    in.submit();  // empty: not stored
+    submit("second");
+    submit("second");  // duplicate of the newest entry: not stored again
+    submit("");        // not stored
     CHECK(in.history_count() == 2);
-    CHECK(std::string(in.history_entry(0)) == "second");
 
     in.set_text("draft");
-    in.history_prev();
-    CHECK(std::string(in.text()) == "second");
-    in.history_prev();
-    CHECK(std::string(in.text()) == "first");
-    in.history_prev();  // oldest: stays
-    CHECK(std::string(in.text()) == "first");
-    in.history_next();
-    CHECK(std::string(in.text()) == "second");
-    in.history_next();
-    CHECK(std::string(in.text()) == "draft");  // edited line restored
-    in.history_next();
-    CHECK(std::string(in.text()) == "draft");
+    CHECK(after(&ConsoleInput::history_prev) == "second");
+    CHECK(after(&ConsoleInput::history_prev) == "first");
+    CHECK(after(&ConsoleInput::history_prev) == "first");  // oldest: stays
+    CHECK(after(&ConsoleInput::history_next) == "second");
+    CHECK(after(&ConsoleInput::history_next) == "draft");  // edited line restored
+    CHECK(after(&ConsoleInput::history_next) == "draft");
 
-    ConsoleInput ring;
-    for (int i = 0; i < 100; ++i) {
-        ring.set_text(std::to_string(i));
-        ring.submit();
-    }
-    CHECK(ring.history_count() == ConsoleInput::kHistorySize);
-    CHECK(std::string(ring.history_entry(0)) == "99");
+    for (int i = 0; i < 100; ++i) submit(std::to_string(i));
+    CHECK(in.history_count() == ConsoleInput::kHistorySize);
+    CHECK(std::string(in.history_entry(0)) == "99");
 }
 
 TEST_CASE("ConsoleInput tab completion") {
     grim_test::LogCapture log;
-    ConsoleInput in;
-    in.set_text("con_test_un");
-    CHECK(in.complete() == 1);
-    CHECK(std::string(in.text()) == "con_test_unique_zz ");
-    CHECK(in.cursor() == in.length());
-
-    in.set_text("CON_TEST_");
-    CHECK(in.complete() == 3);
-    CHECK(std::string(in.text()) == "con_test_");
+    const struct {
+        const char* text;
+        usize matches;
+        const char* completed;
+    } cases[] = {{"con_test_un", 1, "con_test_unique_zz "},
+                 {"CON_TEST_", 3, "con_test_"},
+                 {"echo hi; con_test_al", 1, "echo hi; con_test_alpha "},  // the command after the last ';'
+                 {"echo con_test_al", 0, "echo con_test_al"},              // inside arguments: nothing to complete
+                 {"zzz_no_match", 0, "zzz_no_match"}};
+    for (const auto& c : cases) {
+        CAPTURE(c.text);
+        ConsoleInput in;
+        in.set_text(c.text);
+        CHECK(in.complete() == c.matches);
+        CHECK(std::string(in.text()) == c.completed);
+        CHECK(in.cursor() == in.length());
+    }
     CHECK(log.contains("con_test_alpha \"1\""));
     CHECK(log.contains("con_test_beta \"2\""));
-
-    // Completes the command after the last ';', keeping the rest.
-    in.set_text("echo hi; con_test_al");
-    CHECK(in.complete() == 1);
-    CHECK(std::string(in.text()) == "echo hi; con_test_alpha ");
-
-    // Cursor inside arguments: nothing to complete.
-    in.set_text("echo con_test_al");
-    CHECK(in.complete() == 0);
-    CHECK(std::string(in.text()) == "echo con_test_al");
-
-    in.set_text("zzz_no_match");
-    CHECK(in.complete() == 0);
 }

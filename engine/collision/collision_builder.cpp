@@ -78,12 +78,6 @@ u32 CollisionBuilder::brush_count() const {
     return n;
 }
 
-u32 CollisionBuilder::global_brush_index(u32 model, u32 local) const {
-    u32 base = 0;
-    for (u32 i = 0; i < model && i < models_.size(); ++i) base += static_cast<u32>(models_[i].brushes.size());
-    return base + local;
-}
-
 i32 CollisionBuilder::add_brush(const PendingPlane* planes, u32 count, u32 contents) {
     if (count == 0 || count > kMaxBrushSides) return -1;
     Array<DPlane> dplanes(MemTag::Temp);

@@ -1,17 +1,4 @@
-// Trails (PROJECT_PLAN 6.7): ribbon strips attached to a moving point
-// (projectiles: Fireball embers, Arcane Darts, Frostshards).
-//
-//   TrailDesc d; d.sprite = sprite_find("ember"); d.width_start = 10; d.life = 0.35f;
-//   TrailHandle t = trail_create(d, origin);
-//   ... every frame: trail_set_head(t, projectile_origin);
-//   ... on impact:   trail_release(t);       // stops following; the tail fades out
-//
-// Each trail keeps a fixed ring of up to kMaxTrailPoints points. A point is
-// added when the head has moved `min_distance` from the last one; otherwise
-// the newest point follows the head. Points age and disappear after `life`
-// seconds; width, colour and alpha interpolate from the head (start) to the
-// tail (end) by age. A released trail frees itself once its last point died.
-// The ribbon is camera-facing and its texture runs along the trail.
+// Trails: ribbon strips attached to a moving point (projectiles: Fireball embers, Arcane Darts, Frostshards).
 #pragma once
 
 #include "engine/core/math.h"

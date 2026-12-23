@@ -1,14 +1,6 @@
-// Internal helpers shared by the engine/collision implementation files:
-// the swept-box segment description, the box-vs-convex-brush clip kernel and
-// slab tests. Not part of the public API.
-//
-// The clip kernel is written from the publicly documented behaviour of
-// Quake-family box traces (PROJECT_PLAN 7.5, 22: clean-room): planes are
-// pushed out by the box support distance, entry/exit fractions are found per
-// plane, entries are pulled back by kDistEpsilon. Two deliberate differences
-// from Quake III make "a trace that starts outside never ends inside" hold:
-// the entry starts at -FLT_MAX instead of -1 and exits are exact (see
-// docs/design/collision.md section 3).
+// Internal helpers shared by the engine/collision implementation files: the swept-box segment description, the
+// box-vs-convex-brush clip kernel and slab tests. Two deliberate differences from Quake III make "a trace that starts
+// outside never ends inside" hold: the entry starts at -FLT_MAX instead of -1 and exits are exact.
 #pragma once
 
 #include <cfloat>
@@ -19,10 +11,7 @@
 
 namespace grim::collision_detail {
 
-// Extra growth of node/brush bounds beyond the box extents when culling. Must
-// exceed kDistEpsilon: a brush can stop a trace whose box only comes within
-// kDistEpsilon of it (its expanded planes, bevels included, are contained in
-// its bounds grown by the box extents plus kDistEpsilon).
+// Extra growth of node/brush bounds beyond the box extents when culling.
 inline constexpr f32 kCullMargin = 2.0f * kDistEpsilon;
 
 // Inverse direction used for (near) zero direction components: finite, so
@@ -61,9 +50,8 @@ inline void init_swept_box(SweptBox* s, Vec3 start, Vec3 end, Vec3 extents) {
     s->is_ray = extents.x == 0.0f && extents.y == 0.0f && extents.z == 0.0f;
 }
 
-// Slab test of the segment against [lo, hi]. Returns false when the segment
-// misses the box or only reaches it after `limit`; otherwise writes the entry
-// fraction clamped to >= 0.
+// Slab test of the segment against [lo, hi]. Returns false when the segment misses the box or only reaches it after
+// `limit`; otherwise writes the entry fraction clamped to >= 0.
 GRIM_FORCEINLINE bool segment_vs_bounds(const SweptBox& s, Vec3 lo, Vec3 hi, f32 limit, f32* t_enter) {
     f32 t0 = (lo.x - s.start.x) * s.inv_delta.x;
     f32 t1 = (hi.x - s.start.x) * s.inv_delta.x;
@@ -99,16 +87,13 @@ enum class ClipResult : u8 {
     AllSolid,    // starts and ends inside
 };
 
-// Clips the swept box against one convex brush given by `count` planes
-// (normal.xyz, dist), the brush on their back side. `limit` is the best
-// fraction found so far: once the entry is known to be later the function
-// returns Miss early (ties are still reported for deterministic tie-breaking).
+// Clips the swept box against one convex brush given by `count` planes (normal.xyz, dist), the brush on their back
+// side.
 template <bool IsRay>
 GRIM_FORCEINLINE ClipResult clip_box_to_brush(const Vec4* planes, u32 count, const SweptBox& s, f32 limit,
                                               f32* out_enter, u32* out_plane) {
-    // `enter` starts at -FLT_MAX (not Quake III's -1): very negative entry
-    // fractions still count as a hit at fraction 0, so a box resting within
-    // kDistEpsilon of a face can never creep inside it.
+    // `enter` starts at -FLT_MAX (not Quake III's -1): very negative entry fractions still count as a hit at fraction
+    // 0, so a box resting within kDistEpsilon of a face can never creep inside it.
     f32 enter = -FLT_MAX;
     f32 leave = 1.0f;
     u32 enter_plane = 0;
@@ -136,11 +121,8 @@ GRIM_FORCEINLINE ClipResult clip_box_to_brush(const Vec4* planes, u32 count, con
         } else {
             if (d2 < 0.0f) continue;  // stays behind this plane
             end_out = true;
-            // Leaving: at the exact crossing. (Quake II/III move the exit
-            // kDistEpsilon earlier, which lets a box skim through a brush
-            // corner without a hit; if another brush then stops the move
-            // mid-skim, the box is left inside. With exact exits a missed
-            // brush is never entered at any point of the move.)
+            // Leaving: at the exact crossing. With exact exits a missed brush is never entered at any point of the
+            // move.)
             const f32 f = d1 / (d1 - d2);
             if (f < leave) leave = f;
         }

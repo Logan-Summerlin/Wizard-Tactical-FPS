@@ -120,9 +120,8 @@ void BotAnnotations::add_hint(BotSite& s, NavHintKind kind, const BotPoint& p) {
     }
 }
 
-// info_nav_hint points: plant spots, covers and retake paths belong to the
-// nearest site; chokes and sniper spots are map-wide. Links and "avoid" are
-// read by nothing yet (no off-mesh links in the navmesh).
+// info_nav_hint points: plant spots, covers and retake paths belong to the nearest site; chokes and sniper spots are
+// map-wide. Links and "avoid" are read by nothing yet (no off-mesh links in the navmesh).
 void BotAnnotations::read_hints(const GameWorld& w) {
     const grim::EntityList& ents = w.map_entities();
     for (u32 i = 0; i < ents.count(); ++i) {
@@ -144,9 +143,8 @@ void BotAnnotations::read_hints(const GameWorld& w) {
     if (dropped_) grim::log_warn("bots: %u info_nav_hint point(s) are off the navmesh", dropped_);
 }
 
-// What the hints left out: a plant spot at the Nexus centre, holds on the
-// mesh around each site with a view of it, the Covenant's routes, the map's
-// middle, path lengths.
+// What the hints left out: a plant spot at the Nexus centre, holds on the mesh around each site with a view of it, the
+// Covenant's routes, the map's middle, path lengths.
 void BotAnnotations::derive(const GameWorld& w) {
     const grim::NavMesh& nav = w.nav();
     for (u32 si = 0; si < site_count_; ++si) {

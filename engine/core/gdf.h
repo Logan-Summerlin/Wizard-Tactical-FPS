@@ -1,45 +1,4 @@
-// GDF: Grimoire Definition Format (PROJECT_PLAN 6.5 and 10.2).
-//
-// Syntax
-//   * Tokens are separated by whitespace. "Quoted strings" are single tokens
-//     (\" and \\ are the only escapes). // and /* */ are comments.
-//   * A statement is a KEY followed by VALUES and ends at the end of its line:
-//         display_name    "Stormcaller Staff"
-//         falloff         0.98 per 500          -> falloff = [0.98, per, 500]
-//   * A statement may end with '{' to open a block of child statements closed
-//     by '}'. Values may precede the '{':
-//         item stormcaller_staff {               -> key item, values [stormcaller_staff]
-//         material "castle/stone_wall_03" {
-//     A '{' at the start of the next line also opens the block of the
-//     preceding statement (Allman style).
-//   * '[' ... ']' is a list of plain tokens attached to the statement; a list
-//     may span lines and may not nest or contain braces:
-//         on_hit [ status shock 0.10   decal scorch_small   fx bolt_impact ]
-//   * Keys are unquoted tokens; keys are case-sensitive.
-//
-// SINGLE-LINE BLOCK RULE
-//   A statement whose key is on the same line as the '{' of its enclosing
-//   block (an "inline" statement) ends before the next unquoted token that
-//   starts with a letter or '_' -- EXCEPT the first token after the key,
-//   which is always a value. Numbers and quoted strings are always values.
-//   So, on one line:
-//     resource { type charges   charges 30   reserve 90   recharge_time 2.5 }
-//         -> type=[charges] charges=[30] reserve=[90] recharge_time=[2.5]
-//     spread { stand 0.30  crouch 0.20 }  -> stand=[0.30] crouch=[0.20]
-//     dlight { color 0.55 0.65 1.0  radius 180  time 0.06 }
-//         -> color=[0.55, 0.65, 1.0] radius=[180] time=[0.06]
-//   Consequence: an inline statement can hold at most one identifier-like
-//   value (the first); write `a { x foo bar }` across lines, or quote the
-//   values (`x "foo" "bar"`), if a statement needs several. Statements that
-//   start on their own line inside a multi-line block keep ALL tokens up to
-//   the end of the line.
-//
-// Data model: a GdfDocument owns every node and string (arena-backed). The
-// root node has an empty key and the top-level statements as children.
-// Accessors return defaults for missing keys or values that do not parse.
-//
-// Limits (hostile-input hardening): block nesting depth 64; at most 65536
-// values or list items per statement. Memory grows with the document.
+// GDF: Grimoire Definition Format. Syntax
 #pragma once
 
 #include <span>
@@ -93,7 +52,6 @@ struct GdfNode {
     // First child with `key`, or nullptr.
     const GdfNode* find(std::string_view child_key) const;
     // Next child after `after` (a child of this node) with `key`.
-    const GdfNode* find_next(const GdfNode* after, std::string_view child_key) const;
     bool has(std::string_view child_key) const { return find(child_key) != nullptr; }
     u32 count(std::string_view child_key) const;
 
@@ -111,8 +69,6 @@ struct GdfNode {
     i32 get_i32(std::string_view child_key, i32 fallback) const;
     // true/false/1/0/yes/no/on/off.
     bool get_bool(std::string_view child_key, bool fallback) const;
-    // Three numeric values; fallback if missing or malformed.
-    Vec3 get_vec3(std::string_view child_key, Vec3 fallback) const;
 };
 
 class GdfDocument {

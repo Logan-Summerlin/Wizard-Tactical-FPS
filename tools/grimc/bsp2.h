@@ -1,32 +1,5 @@
-// Reader for ericw-tools BSP2 output (+ BSPX lumps and .lit files).
-//
-// BSP2 is the DarkPlaces/ericw "BSP2" variant of the Quake BSP: 15 lumps,
-// 32-bit indices, float bounds in nodes and leafs. Layout (little-endian):
-//
-//   header   "BSP2", 15 x {i32 offset, i32 length}
-//   0 entities   char[]
-//   1 planes     {f32 normal[3], f32 dist, i32 type}                       20 bytes
-//   2 textures   i32 count, i32 offsets[count], miptex {char name[16], u32 w, h, offsets[4]}
-//   3 vertexes   f32[3]                                                    12 bytes
-//   4 visibility per-leaf RLE rows (leaf 0 excluded; bit i = leaf i + 1)
-//   5 nodes      {i32 plane, i32 children[2], f32 mins[3], maxs[3], u32 firstface, numfaces}   44
-//   6 texinfo    {f32 vecs[2][4], i32 miptex, i32 flags}                   40 bytes
-//   7 faces      {i32 plane, i32 side, i32 firstedge, i32 numedges, i32 texinfo, u8 styles[4], i32 lightofs}  28
-//   8 lighting   u8[] grayscale luxels
-//   9 clipnodes  {i32 plane, i32 children[2]}                              12 bytes
-//  10 leafs      {i32 contents, i32 visofs, f32 mins[3], maxs[3], u32 firstmarksurface, nummarksurfaces, u8 ambient[4]}  44
-//  11 marksurfaces u32
-//  12 edges      {u32 v[2]}                                                 8 bytes
-//  13 surfedges  i32 (negative = reversed edge)
-//  14 models     {f32 mins[3], maxs[3], origin[3], i32 headnode[4], i32 visleafs, i32 firstface, i32 numfaces}  64
-//
-// Node children: >= 0 node index, < 0 leaf -(child + 1). After the lumps
-// (4-byte aligned) an optional BSPX directory: "BSPX", i32 count, then
-// {char name[24], i32 offset, i32 length}. RGBLIGHTING holds 3 bytes per
-// luxel at lightofs * 3. A .lit file is "QLIT", i32 version 1, then the same
-// RGB data.
-//
-// Every offset, count and index is validated; malformed input throws Error.
+// Reader for ericw-tools BSP2 output (+ BSPX lumps and .lit files). BSP2 is the DarkPlaces/ericw "BSP2" variant of the
+// Quake BSP: 15 lumps, 32-bit indices, float bounds in nodes and leafs.
 #pragma once
 
 #include <string>

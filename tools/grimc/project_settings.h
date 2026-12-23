@@ -1,9 +1,5 @@
-// What grimc takes from the project (docs/design/grimc.md 5, docs/design/nav.md 1): the
-// manifest's navigation agent and budget profile, and the schema's class
-// roles (spawn points, navmesh blockers). grimc itself knows no game.
-//
-//   ProjectSettings p = load_project_settings("content/game.gdf", "content/defs/entities.gdf");
-//   if (p.manifest.nav.enabled) ... p.nav_options() ...
+// What grimc takes from the project: the manifest's navigation agent and budget profile, and the schema's class roles
+// (spawn points, navmesh blockers). grimc itself knows no game.
 #pragma once
 
 #include <string>

@@ -1,15 +1,14 @@
-// archetypes.gdf -- archetypes, passives and signature spells (PROJECT_PLAN §9.5).
+// archetypes.gdf -- archetypes, passives and signature spells.
 //
 // Each archetype gives one passive and one signature spell that is free and
 // has one charge per round. At most mp_archetype_limit (2) players per team
 // may share an archetype; mp_archetypes 0 disables archetypes entirely
 // (everyone carries the Dagger; no passives or signatures).
 //
-// Read by game/shared/archetypes.cpp (docs/design/archetypes.md 9). The MVP
-// plays the Wizard and the Warlock: an archetype is playable when the
-// delivery of its signature is executable (barrier, projectile); the others
-// are parsed and kept for later phases. Changes to the playable blocks must
-// be copied into the built-in table (kBuiltin; unit_game checks it).
+// Read by game/shared/archetypes.cpp. The MVP plays the Wizard and the Warlock: an archetype is
+// playable when the delivery of its signature is executable (barrier, projectile); the others are
+// parsed and kept for later phases. Changes to the playable blocks must be copied into the built-in
+// table (kBuiltin; unit_game checks it).
 //
 // archetype <name> {
 //     display_name, school, signature (a "signature" block below), melee
@@ -24,8 +23,6 @@ archetype_rules default {
     limit_cvar      "mp_archetype_limit"
     change_window   halftime
 }
-
-// ---------------------------------------------------------------------------
 
 archetype wizard {
     display_name    "Wizard"
@@ -104,9 +101,7 @@ archetype archer {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Signature spells: free, one charge per round, kill reward 300 (§9.12).
-// ---------------------------------------------------------------------------
+// ---- Signature spells: free, one charge per round, kill reward 300. ----
 
 signature arcane_barrier {
     display_name    "Arcane Barrier"

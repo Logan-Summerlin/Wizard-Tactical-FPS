@@ -1,30 +1,4 @@
-// modelview: development viewer for the model and effects renderer
-// (PROJECT_PLAN 6.6, 6.7; docs/design/render-models-fx.md). Not shipped.
-//
-// Command line:
-//   -basedir <dir> -userdir <dir> -dev      as the client
-//   -game <dir>                             extra game directory over the base dir (as the client)
-//   -map <name>                             loads maps/<name>.gbsp (BspMap, CollisionWorld,
-//                                           world renderer, env_glow entities); the camera
-//                                           starts at info_player_start
-//   -width N -height N                      window size (default 1280 x 720)
-//   -bench N                                builds the stress scene (32 skinned characters,
-//                                           ~4000 particles, 20 beams), measures N frames
-//                                           after 30 warm-up frames, prints avg / p99, quits
-//   +cmd args                               console commands after start-up, e.g.
-//                                           +mv_model characters/blockout +wait 10 +screenshot +quit
-//   -gfxdebug | -nogfxdebug | -gfxstrict    graphics API validation (engine/render/render.h);
-//                                           -gfxstrict: exit code 3 on validation errors
-//   Cheats are enabled (no server): r_fixed_time <s> freezes the render clock and
-//   mv_fixed_dt <s> the simulation step, for reproducible screenshots (tests/render).
-//
-// Console commands: mv_model <name> [count], mv_anim <clip|bind> [all], mv_time <t>,
-// mv_play, mv_team crimson|sky|none|<r g b> [all], mv_rim none|<r g b> [all], mv_lod <n> [all], mv_fx <effect>
-// [scale], mv_fx_loop <effect> <interval>, mv_beam [effect], mv_viewmodel <name|none>
-// [clip] [left], mv_vm_anim <clip> [t], mv_fireball, mv_storm, mv_dlight [r g b
-// radius], mv_props, mv_clear, mv_stress, setpos, setang, getpos, screenshot, quit.
-// Keys: ` console, WASD/SPACE/C move (SHIFT fast), hold MOUSE2 to look, F fireball,
-// G storm bolt, P pause animations.
+// modelview: development viewer for the model and effects renderer. Not shipped.
 #include <algorithm>
 #include <cstdio>
 
@@ -96,11 +70,6 @@ void bench_record(Bench& b, f64 ms) {
 
 int main(int argc, char** argv) {
     cmdline_init(argc, argv);
-    MemoryConfig memory_config;
-    if (!memory_init(memory_config)) {
-        std::fprintf(stderr, "modelview: memory initialisation failed\n");
-        return 1;
-    }
     ConsoleHost console;
     console.init_buffer();
     log_info("modelview (Grimoire models + effects viewer)");
@@ -176,9 +145,8 @@ int main(int argc, char** argv) {
         return 1;
     }
     world_init();
-    // A local development viewer without a server (like the spellstrike map
-    // viewer): the cheat cvars and commands (r_fixed_time, r_fullbright,
-    // r_gfx_selftest, ...) are allowed, so render tests can freeze the clock.
+    // A local development viewer without a server (like the spellstrike map viewer): the cheat cvars and commands
+    // (r_fixed_time, r_fullbright, r_gfx_selftest, ...) are allowed, so render tests can freeze the clock.
     cvar_set_cheats_allowed(true);
     const FontHandle con_font = font_load("fonts/ShareTechMono-Regular.ttf", 16.0f);
     console.init_overlay(con_font, 1.0f, "modelview");
@@ -213,9 +181,8 @@ int main(int argc, char** argv) {
             mv::scene_handle_event(e);
         }
         cbuf_execute();
-        // After this frame's commands, so `+mv_fixed_dt` on the command line
-        // also fixes the first frame (effects spawned by `+mv_fx` in that
-        // frame otherwise advance by the real frame time once).
+        // After this frame's commands, so `+mv_fixed_dt` on the command line also fixes the first frame (effects
+        // spawned by `+mv_fx` in that frame otherwise advance by the real frame time once).
         if (mv_fixed_dt.f() > 0.0f) dt = mv_fixed_dt.f();
         fs_poll_watches();
         console.update(dt);
@@ -235,6 +202,5 @@ int main(int argc, char** argv) {
     window_destroy();
     fs_shutdown();
     platform_shutdown();
-    memory_shutdown();
     return exit_code;
 }

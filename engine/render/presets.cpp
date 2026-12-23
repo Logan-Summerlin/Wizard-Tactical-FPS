@@ -11,7 +11,7 @@ void on_preset_change(Cvar& cvar);
 }  // namespace
 
 Cvar r_preset("r_preset", "medium", CVAR_NONE,
-              "Graphics preset: classic | low | medium | high | auto (sets the PROJECT_PLAN 6.10 cvars)");
+              "Graphics preset: classic | low | medium | high | auto (sets the video cvars of the preset table)");
 Cvar r_detail("r_detail", "1", CVAR_ARCHIVE, "Detail textures on world surfaces (Medium preset and up)", 0.0f, 1.0f);
 Cvar r_dlights_max("r_dlights_max", "6", CVAR_ARCHIVE, "Dynamic lights per surface batch (2/4/6/8 by preset)", 0.0f,
                    8.0f);
@@ -23,8 +23,7 @@ struct PresetRow {
     const char* values[static_cast<int>(GraphicsPreset::Count)];
 };
 
-// PROJECT_PLAN 6.10. Cvars owned by modules that do not exist yet are only
-// set when registered.
+// Cvars owned by modules that do not exist yet are only set when registered.
 constexpr PresetRow kRows[] = {
     {"r_texture_filter", {"nearest", "bilinear", "trilinear", "trilinear"}},
     {"r_anisotropy", {"1", "1", "1", "16"}},
@@ -57,9 +56,8 @@ void on_preset_change(Cvar& cvar) {
     if (str_iequal(cvar.view(), "auto")) log_info("r_preset auto -> %s", preset_name(p));
 }
 
-// Installs the change hook during static initialisation of this file (before
-// any config runs). presets_init() references this object, so the linker
-// keeps the translation unit.
+// Installs the change hook during static initialisation of this file (before any config runs). presets_init()
+// references this object, so the linker keeps the translation unit.
 struct PresetHook {
     PresetHook() { r_preset.set_on_change(on_preset_change); }
 };
@@ -72,7 +70,7 @@ void presets_init() { r_preset.set_on_change(on_preset_change); }
 bool preset_from_name(std::string_view name, GraphicsPreset* out) {
     const std::string_view n = trim(name);
     if (str_iequal(n, "auto")) {
-        // Hardware detection is future work (hardware lab, PROJECT_PLAN 18.2).
+        // Hardware detection is future work (hardware lab).
         *out = GraphicsPreset::Medium;
         return true;
     }

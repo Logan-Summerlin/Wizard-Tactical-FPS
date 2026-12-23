@@ -1,5 +1,4 @@
-// Bot utility use: the throw solver, the rules for when to throw what, and
-// the throw (see bot_utility.h, docs/design/bots.md 6).
+// Bot utility use: the throw solver, the rules for when to throw what, and the throw (see bot_utility.h).
 #include "game/server/bot_utility.h"
 
 #include "game/server/bot_arsenal.h"
@@ -278,10 +277,7 @@ bool choose_fire_kind(const BotContext& ctx, const Thrower& t, UtilityKind kind,
     return false;
 }
 
-// Fire or frost where fire would go (arsenal-v2 6: the Rime Rune where a bot would throw fire;
-// the two do not go on the same spot: a frost field puts the fire out). A bot carrying both tries
-// them in turns, by its slot and the round (a headless run threw fire first always: the Rime Rune
-// was bought and never thrown).
+// Fire or frost where fire would go (the two do not go on the same spot: a frost field puts the fire out).
 bool choose_fire(const BotContext& ctx, const Thrower& t, BotThrowRequest* out) {
     const bool frost_first = ((t.p.slot + ctx.world.sunder().round_number) & 1u) != 0;
     const UtilityKind first = frost_first ? UtilityKind::Frost : UtilityKind::Fire;
@@ -387,7 +383,7 @@ bool choose_blast(const BotContext& ctx, const Thrower& t, BotThrowRequest* out)
         if (dist < kBlastSafe || dist > kBlastMax) continue;
         if (request(ctx, t, UtilityKind::Blast, center, 150.0f, out)) return true;
     }
-    // An armed enemy glyph the bot sees: the blast clears it (arsenal-v2 2.9).
+    // An armed enemy glyph the bot sees: the blast clears it.
     Vec3 glyph;
     f32 trigger = 0.0f;
     if (bot_enemy_glyph_near(ctx.world, p, p.pm.origin, kGlyphSeen, kGlyphSeen, &glyph, &trigger)) {
@@ -425,9 +421,8 @@ UtilityKind utility_kind(const CastDef& cd) {
 
 namespace {
 
-// A throw that flies straight (no gravity: the Rime Rune): at the target point itself, at the long
-// throw's speed; it goes off where it first hits (2026-12-21: the arc solver refused these, and
-// the Rime Rune was bought and never thrown).
+// A throw that flies straight (no gravity: the Rime Rune): at the target point itself, at the long throw's speed; it
+// goes off where it first hits (and the Rime Rune was bought and never thrown).
 bool aim_straight(const SpellTraceWorld& world, const CastDef& cd, Vec3 eye, Vec3 target, f32 tolerance,
                   f32 height_tolerance, u32 tick, u32 ignore_entity, ThrowAim* out) {
     const ThrowStrength s = ThrowStrength::Long;
@@ -506,7 +501,7 @@ bool bot_choose_throw(const BotContext& ctx, const PlayerComponent& p, BotDiffic
            choose_trap(ctx, t, out);
 }
 
-// ---- The throw ---------------------------------------------------------------------------------
+// ---- The throw ----
 
 void BotThrower::start(const BotThrowRequest& request, u32 tick) {
     request_ = request;

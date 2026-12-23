@@ -1,6 +1,5 @@
-// pmove core algorithms (PROJECT_PLAN 7.5): acceleration, friction, velocity
-// clipping and the multi-plane slide move. Written from the plan's
-// description of Quake-family movement (PROJECT_PLAN 22: no code copied).
+// pmove core algorithms: acceleration, friction, velocity clipping and the multi-plane slide move. Written from the
+// plan's description of Quake-family movement.
 #include <cmath>
 
 #include "game/shared/pmove.h"
@@ -16,8 +15,8 @@ void pmove_accelerate(Vec3& vel, Vec3 wishdir, f32 wishspeed, f32 accel, f32 rat
     const f32 current = dot(vel, wishdir);
     const f32 add = wishspeed - current;
     if (add <= 0.0f) return;
-    // D-11 fix B: the RATE never drops below rate_floor (slow wish speeds
-    // would otherwise lose to friction every tick); the TARGET stays wishspeed.
+    // the RATE never drops below rate_floor (slow wish speeds would otherwise lose to friction every tick);
+    // the TARGET stays wishspeed.
     const f32 rate = grim::max(wishspeed, rate_floor);
     const f32 step = grim::min(accel * rate * dt, add);
     vel.x += wishdir.x * step;

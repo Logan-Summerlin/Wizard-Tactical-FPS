@@ -1,18 +1,6 @@
-// HashMap<K, V, H>: open addressing with linear probing.
-//
-//   * Capacity is a power of two (minimum 16). Live entries plus tombstones
-//     stay at or below 3/4 of the capacity; when an insert would exceed that,
-//     the table is rehashed (doubling only when the live load requires it, so
-//     churn that only creates tombstones never grows the table).
-//   * Removal leaves a tombstone, unless the next slot is empty, in which case
-//     the slot becomes empty directly.
-//   * Keys: integers, enums, pointers and StringId out of the box; any type
-//     with operator== and a Hash<K> specialisation (or custom H) works.
-//   * Move-only; copy with copy_from(). Allocator-backed like Array.
-//   * Iteration order is unspecified. Do not insert while iterating; removing
-//     the current entry while iterating is allowed.
-//
-//   for (auto kv : map) { use(kv.key, kv.value); }
+// HashMap<K, V, H>: open addressing with linear probing. Live entries plus tombstones stay at or below 3/4 of the
+// capacity; when an insert would exceed that, the table is rehashed (doubling only when the live load requires it, so
+// churn that only creates tombstones never grows the table). Iteration order is unspecified.
 #pragma once
 
 #include <new>
@@ -64,7 +52,6 @@ public:
     usize size() const { return size_; }
     bool empty() const { return size_ == 0; }
     usize capacity() const { return capacity_; }
-    usize tombstone_count() const { return tombstones_; }
 
     // Ensures `count` entries fit without rehashing.
     void reserve(usize count) {
@@ -82,10 +69,6 @@ public:
         return slot == kNotFound ? nullptr : &values_[slot];
     }
     bool contains(const K& key) const { return find_slot(key) != kNotFound; }
-    V find_or(const K& key, const V& fallback) const {
-        const V* v = find(key);
-        return v ? *v : fallback;
-    }
 
     // Inserts if absent. Returns true if inserted, false if the key existed
     // (the stored value is left unchanged).
@@ -100,17 +83,6 @@ public:
         const usize slot = insert_slot(key, &inserted);
         if (inserted) new (&values_[slot]) V(std::move(value));
         return inserted;
-    }
-
-    V& insert_or_assign(const K& key, const V& value) {
-        bool inserted = false;
-        const usize slot = insert_slot(key, &inserted);
-        if (inserted) {
-            new (&values_[slot]) V(value);
-        } else {
-            values_[slot] = value;
-        }
-        return values_[slot];
     }
 
     // Returns the existing value or inserts a value-initialised one.
@@ -137,7 +109,7 @@ public:
         tombstones_ = 0;
     }
 
-    // -- Iteration -----------------------------------------------------------
+    // ---- Iteration ----
     template <bool Const>
     class IteratorT {
     public:

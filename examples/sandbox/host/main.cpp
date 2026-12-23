@@ -1,18 +1,6 @@
-// grim_sandbox: headless host of the sandbox example project (ADR-0016,
-// examples/sandbox/README.md). Uses only engine modules: the project manifest
-// names the game, its entity schema checks the map, and the sandbox rules
-// (examples/sandbox/code) run it at the manifest's tick rate.
-//
-//   grim_sandbox -basedir examples/sandbox/content -game <dir with maps/*.gbsp>
-//                [-map <name>] [-ticks N]
-//
-//   -basedir   the project's content (game.gdf, defs/entities.gdf)
-//   -game      an extra game directory over it (compiled maps)
-//   -map       map to run (default: the manifest's start_map)
-//   -ticks     tick limit (default: 60 simulated seconds)
-//
-// Prints one summary line. Exit status: 0 every coin collected, 1 not
-// finished within the limit, 2 the project or map failed to load.
+// grim_sandbox: headless host of the sandbox example project. Uses only engine modules: the project manifest names the
+// game, its entity schema checks the map, and the sandbox rules (examples/sandbox/code) run it at the manifest's tick
+// rate.
 #include <cstdio>
 
 #include "engine/core/cmdline.h"
@@ -38,7 +26,6 @@ int fail(const char* what, const grim::Error& e) {
 
 int main(int argc, char** argv) {
     grim::cmdline_init(argc, argv);
-    grim::memory_init(grim::MemoryConfig{});
     grim::FsConfig fs;
     fs.base_dir = grim::cmdline_value("-basedir");
     if (grim::Status st = grim::fs_init(fs); !st) return fail("game data", st.error());

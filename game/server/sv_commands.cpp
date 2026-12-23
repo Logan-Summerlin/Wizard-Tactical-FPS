@@ -1,4 +1,4 @@
-// Server console commands and cvars (docs/design/game.md 12.2).
+// Server console commands and cvars.
 #include "engine/core/cmd.h"
 #include "engine/core/log.h"
 #include "engine/core/string_util.h"
@@ -330,8 +330,8 @@ void cmd_dummies(const grim::CmdArgs&) {
     }
 }
 
-// The game's map rules on the loaded map (docs/design/map-rules.md 3): one line per rule and a
-// verdict, for tools that read the log (map_report.py). A bad argument logs the usage only.
+// The game's map rules on the loaded map: one line per rule and a verdict, for tools that read the log (map_report.py).
+// A bad argument logs the usage only.
 void cmd_map_rules(const grim::CmdArgs& args) {
     MapRuleSet set = MapRuleSet::Prealpha;
     if (!map_rule_set_parse(args.argc() > 1 ? std::string_view(args.argv(1)) : std::string_view(), &set)) {

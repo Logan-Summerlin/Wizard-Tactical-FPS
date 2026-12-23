@@ -1,37 +1,6 @@
-// Snapshot codec (PROJECT_PLAN 8.4; docs/design/netcode.md 4).
-//
-// A snapshot is one unreliable message (<= kNetGamePayloadBytes) that tells
-// a client the world state after server tick `tick`, delta-encoded against
-// the newest snapshot the client acknowledged (its "delta base", identified
-// by its tick) or, when there is none, against the gamestate baselines.
-//
-// Layout (bit-packed, in this order):
-//   u8   kSvcSnapshot
-//   header       gamestate id, tick, delta tick back (0 = baselines), flags,
-//                command buffer depth, cumulative starved/lost command counters,
-//                cumulative choked snapshots, server frame time, config string serial
-//   [MoveVars]   when flags & kSnapMoveVars (the server's values changed since the base)
-//   [GameRules]  when flags & kSnapRules
-//   config strings  { 1, index, serial back, text }* 0
-//   player state    PlayerState delta vs the base's (or the default PlayerState)
-//   events          { 1, tick back, GameEvent delta vs a zero event }* 0, events-complete back
-//   entities        { 1, number gap, removed bit, [EntityState delta] }* 0
-//
-// Entities: the client keeps every entity of the base that the snapshot does
-// not mention (unchanged). An update of an entity that is not in the base is
-// delta-encoded against its baseline. A removed entity is no longer relevant
-// (or was freed). Entity numbers strictly increase.
-//
-// Events: every relevant event of the ticks (events_from, events_through] is
-// sent in each snapshot until a snapshot is acknowledged, so a lost snapshot
-// does not lose events; a tick's events are all sent or none
-// (events_complete_tick = the newest tick whose events are complete). The
-// client plays an event once: tick in (last played, events_complete_tick].
-//
-// Budget: the encoder never exceeds the given byte budget. Entities that do
-// not fit are left at their base state (or left out when new); the frame
-// record it returns says exactly what the client will hold, so later deltas
-// stay consistent.
+// Snapshot codec. A snapshot is one unreliable message (<= kNetGamePayloadBytes) that tells a client the world state
+// after server tick `tick`, delta-encoded against the newest snapshot the client acknowledged (its "delta base",
+// identified by its tick) or, when there is none, against the gamestate baselines.
 #pragma once
 
 #include "engine/core/containers.h"
@@ -71,7 +40,7 @@ struct SnapshotEntity {
 // One event with its tick (GameEvent::tick is the authority).
 using SnapshotEvent = GameEvent;
 
-// ---- Encoder (server) ----------------------------------------------------------------------------------
+// ---- Encoder (server) ----
 
 struct SnapshotEncodeInput {
     SnapshotHeader header;                          // events_complete_tick is computed by the encoder
@@ -108,7 +77,7 @@ struct SnapshotEncodeResult {
 SnapshotEncodeResult net_write_snapshot(const SnapshotEncodeInput& in, u8* out, u32 capacity, SnapshotEntity* frame_out,
                                         u32 frame_capacity);
 
-// ---- Decoder (client) ---------------------------------------------------------------------------------------
+// ---- Decoder (client) ----
 
 // Reads only the id and header (to find the gamestate id and the delta base).
 bool net_read_snapshot_header(const u8* data, u32 size, SnapshotHeader* out);
@@ -135,9 +104,8 @@ struct SnapshotDecodeOutput {
     u32 entity_updates = 0;  // entities mentioned (changed/added/removed)
 };
 
-// Decodes a whole snapshot. `entities_out` (capacity >= kMaxSnapshotEntities)
-// receives the merged, sorted entity set. Returns false on malformed input
-// (the output must then be discarded).
+// Decodes a whole snapshot. `entities_out` (capacity >= kMaxSnapshotEntities) receives the merged, sorted entity set.
+// Returns false on malformed input (the output must then be discarded).
 bool net_read_snapshot(const u8* data, u32 size, const SnapshotDecodeInput& in, SnapshotDecodeOutput* out,
                        SnapshotEntity* entities_out, u32 entities_capacity);
 

@@ -1,16 +1,4 @@
 // Time.
-//
-//   time_seconds / time_nanoseconds  monotonic clock (std::chrono::steady_clock)
-//                                    measured from the first call in the process.
-//   sleep_ms / sleep_precise         coarse OS sleep / sleep plus spin for
-//                                    frame limiting (fps_max). On Windows the
-//                                    platform layer raises the timer resolution.
-//   Stopwatch                        elapsed-time helper.
-//   FixedTimestep                    the 64 Hz tick accumulator of the main
-//                                    loop (PROJECT_PLAN 5.4).
-//
-// game/shared must never read these clocks (determinism): it receives tick
-// numbers and kTickSeconds.
 #pragma once
 
 #include <cmath>
@@ -42,11 +30,7 @@ struct Stopwatch {
     }
 };
 
-// Fixed-step accumulator:
-//
-//   timestep.accumulate(frame_dt);
-//   while (timestep.step()) simulate_tick();
-//   render(timestep.alpha());
+// Fixed-step accumulator.
 class FixedTimestep {
 public:
     static constexpr f64 kMaxFrameSeconds = 0.25;  // clamp for long hitches
@@ -74,9 +58,8 @@ public:
         return static_cast<f32>(a < 0.0 ? 0.0 : (a >= 1.0 ? 0.99999994 : a));
     }
 
-    // Drops the whole steps still accumulated (keeps the fraction of the next
-    // one): for a caller that caps its ticks per frame, so a slow stretch is
-    // skipped instead of being fast-forwarded later. Returns the steps dropped.
+    // Drops the whole steps still accumulated (keeps the fraction of the next one): for a caller that caps its ticks
+    // per frame, so a slow stretch is skipped instead of being fast-forwarded later. Returns the steps dropped.
     u64 drop_whole_steps() {
         if (!(accumulator_ >= step_)) return 0;
         const f64 whole = std::floor(accumulator_ / step_);

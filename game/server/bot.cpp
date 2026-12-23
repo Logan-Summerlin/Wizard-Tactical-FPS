@@ -1,5 +1,4 @@
-// Bot brains: idle, wander, route following with bunny hops
-// (docs/design/game.md 11).
+// Bot brains: idle, wander, route following with bunny hops.
 #include "game/server/bot.h"
 
 #include "engine/core/log.h"

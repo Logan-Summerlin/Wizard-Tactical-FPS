@@ -1,32 +1,10 @@
 #!/usr/bin/env python3
-"""Generates tests/data/maps/test_room.map, the grimc/bsp test fixture.
+"""Generates tests/data/maps/test_room.map, the fixture of the grimc and bsp tests: two rooms round a corner, a door, a
+detail crate, a player clip, a ramp (non-axial planes) and a flickering light.
 
-Two rooms joined by an L-shaped corridor (so the far room is around a
-corner and the PVS has something to cull), a func_door in the corridor, a
-func_detail crate, a player-clip brush, a wedge (non-axial planes and
-bevels), a static light and a light with style 1 (torch flicker, so some
-faces land on a dynamic lightmap page).
-
-Plan view (+X right, +Y up)::
-
-              +-------------------+
-              |      room_b       |   z 0..256, light style 1
-              +--------+ +--------+
-                       | |  hall_n
-    +---------+        | |
-    | room_a  +--------+ |           hall_e holds the door (x 0..16)
-    |  spawn  |  hall_e  |
-    +---------+----------+
-
-Regenerate (deterministic) and recompile the committed fixtures with::
-
-    python3 tests/data/maps/make_test_room.py
-    grimc bridge tests/data/maps/test_room.map -o build/test_room.gbsp \\
-        --textures content/textures --ericw tools/bin/ericw-tools \\
-        --work build/fixture --keep --lit
-    cp build/fixture/test_room/test_room.{bsp,lit} tests/data/maps/
-
-The constants below are mirrored by tests/unit/grimc/fixture_test.cpp.
+tests/unit/grimc/fixture_test.cpp repeats the numbers below. After a change compile the committed .bsp and .lit again:
+  grimc bridge tests/data/maps/test_room.map -o build/test_room.gbsp --textures content/textures \
+      --ericw tools/bin/ericw-tools --work build/fixture --keep --lit
 """
 
 from __future__ import annotations
@@ -70,12 +48,5 @@ def build() -> MapFile:
     return m
 
 
-def main() -> int:
-    out = Path(__file__).resolve().parent / "test_room.map"
-    build().write(out)
-    print(f"wrote {out}")
-    return 0
-
-
 if __name__ == "__main__":
-    sys.exit(main())
+    build().write(Path(__file__).with_name("test_room.map"))

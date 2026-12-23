@@ -1,32 +1,15 @@
-"""Gale Staff viewmodel: the Lantern Wardens' wind shotgun (a cone of nine gusts, six charges).
-
-The object: a light staff of white wood with brass fittings. Its head is an open brass hoop on
-three struts; inside it a turbine of six feather vanes round a teal crystal hub turns on its own
-joint (`rotor`). Three silk ribbons are tied to a brass collar under the head, each a chain of
-three joints.
-
-How it moves: the clips key the arm and the staff. The rotor's angle comes from a speed curve (a
-lazy idle turn plus kicks) that lands on a multiple of the vanes' 60 degree symmetry, so every
-clip hands over to idle without a jump. The ribbons follow a small deterministic spring
-simulation driven by the keyed motion (and by a gust in the cast and the inspect), and fade back
-to their idle drape at the end of every one-shot clip.
-"""
-
-from __future__ import annotations
+"""Gale Staff, the Lantern Wardens' wind shotgun. Its ribbons follow a small deterministic spring simulation driven
+by the keyed motion and fade back to their idle drape at the end of every one-shot clip."""
 
 import math
 
 import numpy as np
 
-from .. import common as C
-from .. import models as M
-from .. import noise as N
-from .. import quat as Q
+from .. import common as C, models as M, noise as N, quat as Q
 from ..mesh import Ring
 from . import kit as K
 
 NAME = "v_gale_staff"
-SHOWS = "gale staff: a white wood staff with a brass hoop, a spinning feather turbine and three ribbons"
 CAST_INTERVAL = 0.75        # seconds between casts (content/defs/items.gdf)
 RECHARGE_SECONDS = 0.55     # one charge; the client repeats the clip once per missing charge
 IDLE_SECONDS = 4.0
@@ -108,22 +91,18 @@ def _ribbon_joints() -> list:
 JOINTS = [("rotor", "staff", tuple(_STAFF + M.STAFF_DIR * ROTOR_AT))] + _ribbon_joints()
 
 
-# ===========================================================================
-# Mesh
-# ===========================================================================
-
 def build(mb, rig):
     """White wood shaft, brass fittings, hoop head with the turbine, three ribbons."""
     joint = rig.j("staff")
     G, d = rig.G, rig.d
     M._grip(mb, G, d, joint)
-    M._along(mb, G, d, rig.up, [(-22.0, 0.6, 0.6), (-3.0, 0.6, 0.6), (3.0, 0.57, 0.57), (9.8, 0.46, 0.46)], 12,
-             "wood", joint, cap_start="cap_wood")
+    M._along(mb, G, d, rig.up, [(-22.0, 0.6), (-3.0, 0.6), (3.0, 0.57), (9.8, 0.46)], 12, "wood", joint,
+             cap_start="cap_wood")
     for at, r in ((3.2, 0.66), (TIE_AT, 0.74)):
-        M._along(mb, G, d, rig.up, [(at - 0.32, 0.5, 0.5), (at - 0.2, r, r), (at + 0.2, r, r), (at + 0.32, 0.5, 0.5)],
-                 12, "metal", joint)
-    M._along(mb, G, d, rig.up, [(9.6, 0.5, 0.5), (10.1, 0.42, 0.42), (ROTOR_AT - 0.5, 0.2, 0.2)], 8, "metal",
-             joint, cap_end="cap_metal")
+        M._along(mb, G, d, rig.up, [(at - 0.32, 0.5), (at - 0.2, r), (at + 0.2, r), (at + 0.32, 0.5)], 12, "metal",
+                 joint)
+    M._along(mb, G, d, rig.up, [(9.6, 0.5), (10.1, 0.42), (ROTOR_AT - 0.5, 0.2)], 8, "metal", joint,
+             cap_end="cap_metal")
     _hoop(mb, rig, joint)
     _rotor(mb, rig)
     for spec in RIBBONS:
@@ -150,8 +129,8 @@ def _rotor(mb, rig):
     joint = rig.j("rotor")
     centre = rig.pos("rotor")
     d = rig.d
-    M._along(mb, centre, d, rig.up, [(-0.4, 0.22, 0.22), (-0.28, 0.4, 0.4), (0.12, 0.4, 0.4), (0.22, 0.26, 0.26)],
-             8, "metal", joint, cap_start="cap_metal")
+    M._along(mb, centre, d, rig.up, [(-0.4, 0.22), (-0.28, 0.4), (0.12, 0.4), (0.22, 0.26)], 8, "metal", joint,
+             cap_start="cap_metal")
     M._crystal(mb, centre + d * 0.75, d, 0.3, joint)
     for k in range(6):
         _vane(mb, rig, centre, VANE_STEP * k + 15.0, joint)
@@ -167,7 +146,7 @@ def _vane(mb, rig, centre, angle, joint):
     prof = ((0.3, 0.05, 0.08), (0.7, 0.13, 0.24), (1.2, 0.17, 0.34), (1.65, 0.14, 0.28), (2.0, 0.02, 0.03))
     rows = []
     for i, (r, lead, trail) in enumerate(prof):
-        p = centre + e * r - t * 0.06 * (r - 0.3) ** 2         # the tip sweeps back a little
+        p = centre + e * r - t * 0.06 * (r - 0.3) ** 2  # the tip sweeps back a little
         rows.append((i / (len(prof) - 1), [(p - w * lead, jw), (p, jw), (p + w * trail, jw)]))
     mb.sheet(rows, "vane", back_rect="vane")
 
@@ -192,10 +171,6 @@ def _ribbon(mb, rig, spec):
     mb.sheet(rows, rect, back_rect=rect)
 
 
-# ===========================================================================
-# Atlas
-# ===========================================================================
-
 def paint(atlas, rng):
     """Feather vanes (ivory with teal tips) and the two silks."""
     u, v = K.uv(atlas, "vane")
@@ -216,10 +191,6 @@ def paint(atlas, rng):
         atlas.put(name, silk, spec=0.12)
 
 
-# ===========================================================================
-# Rotor and ribbons
-# ===========================================================================
-
 def _gamma(t: float, rise: float) -> float:
     """Integral from 0 to t of a kick of speed (u / rise) * e^(1 - u / rise): peak 1 at u = rise."""
     if t <= 0.0:
@@ -229,8 +200,8 @@ def _gamma(t: float, rise: float) -> float:
 
 
 def _rotor_angle(t: float, dur: float, kicks) -> float:
-    """The idle turn plus kicks [(start, rise, peak degrees per second)], scaled a little so the
-    clip ends on a multiple of the vane symmetry (idle starts at angle 0)."""
+    """The idle turn plus kicks [(start, rise, peak degrees per second)], scaled a little so the clip ends on a
+    multiple of the vane symmetry (idle starts at angle 0)."""
     def raw(x):
         return sum(peak * _gamma(x - start, rise) for start, rise, peak in kicks)
     base = IDLE_SPIN * dur
@@ -275,9 +246,7 @@ def _tie_points(rig, wr, wp) -> list:
 
 
 def _simulate(rig, base, dur, gust, swirl):
-    """Ribbon points [step][ribbon][point] and the speed of each ribbon's end: Verlet chains pulled
-    toward the drape, their ties carried by the keyed motion, in air that blows along WIND at
-    gust(t) in/s and turns round the staff at swirl(t) degrees per second."""
+    """Ribbon points [step][ribbon][point] and the speed of each ribbon's end."""
     dt = 1.0 / SIM_RATE
     rest = _drape(0.0)
     seg = [spec[2] / SEGMENTS for spec in RIBBONS]
@@ -286,7 +255,7 @@ def _simulate(rig, base, dur, gust, swirl):
     staff = rig.j("staff")
     for n in range(int(round(dur * SIM_RATE)) + 1):
         t = n * dt
-        wr, wp = _fk(rig, base(rig, t, dur))
+        wr, wp = rig.fk(base(rig, t, dur))
         ties = _tie_points(rig, wr, wp)
         if x is None:
             x = [[tie + sum((rest[k][i] * seg[k] for i in range(j)), np.zeros(3)) for j in range(SEGMENTS + 1)]
@@ -302,11 +271,6 @@ def _simulate(rig, base, dur, gust, swirl):
         pts.append([[p.copy() for p in chain] for chain in x])
         speeds.append([float(np.linalg.norm(c[-1] - p[-1])) / dt for c, p in zip(x, prev)])
     return np.array(pts), np.array(speeds)
-
-
-def _fk(rig, pose):
-    rot, move = pose
-    return rig.sk.fk(rot, {k: rig.sk.local[rig.j(k)] + np.asarray(v) for k, v in move.items()})
 
 
 def _step(x, prev, tie, rest, seg, air, dt):
@@ -364,15 +328,11 @@ def _with_ribbons(base, gust=None, swirl=None):
             shake = w * min(1.0, speeds[lo][k] / 80.0) * 28.0
             rolls.append([_flutter(spec, i, 0.0) + shake * (i + 1) / SEGMENTS * K.wave(t, 1.0 / 6.0, 0.2 * i)
                           for i in range(SEGMENTS)])
-        wr, _ = _fk(rig, (rot, move))
+        wr, _ = rig.fk((rot, move))
         _lay_ribbons(rig, rot, wr, [[v / np.linalg.norm(v) for v in ds] for ds in dirs], rolls)
         return rot, move
     return clip
 
-
-# ===========================================================================
-# Clips
-# ===========================================================================
 
 def _idle_pose(rig, t, dur=IDLE_SECONDS):
     """The keyed part of idle: breathing, a slow nod of the head in the breeze, the lazy turbine."""
@@ -384,7 +344,7 @@ def _idle_pose(rig, t, dur=IDLE_SECONDS):
 
 def idle(rig, t, dur):
     rot, move = _idle_pose(rig, t, dur)
-    wr, _ = _fk(rig, (rot, move))
+    wr, _ = rig.fk((rot, move))
     rolls = [[_flutter(spec, i, t) for i in range(SEGMENTS)] for spec in RIBBONS]
     _lay_ribbons(rig, rot, wr, _drape(t), rolls)
     return rot, move
@@ -433,12 +393,11 @@ def _recharge_base(rig, t, dur):
     dip = K.pose({"hand_r": Q.chain(Q.rx(4.0), Q.rz(-3.0))}, {"root": (0.0, -0.2, 0.0)})
     flick = K.pose({"arm_r": Q.rz(1.5), "hand_r": Q.chain(Q.rx(-7.0), Q.rz(8.0))}, {"root": (-0.2, 0.3, -0.2)})
     settle = K.pose({"hand_r": Q.chain(Q.rx(1.2), Q.rz(-1.5))})
-    pose = K.keyframed([(0.0, _home(rig)), (0.08, dip), (0.16, flick, K.ease_out), (0.3, settle),
-                        (dur, _home(rig))], t)
+    pose = K.keyframed([(0.0, _home(rig)), (0.08, dip), (0.16, flick, K.ease_out), (0.3, settle), (dur, _home(rig))], t)
     return _spun(pose, rig, _rotor_angle(t, dur, [(0.13, 0.06, 1300.0)]))
 
 
-TWIRL_START, TWIRL_SECONDS = 2.0, 1.4      # inspect: two turns of the staff in the fingers
+TWIRL_START, TWIRL_SECONDS = 2.0, 1.4  # inspect: two turns of the staff in the fingers
 
 
 def _twirl_angle(t):
@@ -477,12 +436,6 @@ cast = _with_ribbons(_cast_base, _cast_gust)
 recharge = _with_ribbons(_recharge_base)
 inspect = _with_ribbons(_inspect_base, _inspect_gust, _twirl_speed)
 
-ANIMS = [
-    # name, seconds, loops, clip
-    ("idle", IDLE_SECONDS, True, idle),
-    ("draw", K.DEPLOY_SECONDS, False, draw),
-    ("cast", CAST_SECONDS, False, cast),
-    ("recharge", RECHARGE_SECONDS, False, recharge),
-    ("inspect", INSPECT_SECONDS, False, inspect),
-]
+ANIMS = K.clips(idle=(IDLE_SECONDS, idle), draw=draw, cast=(CAST_SECONDS, cast),
+                recharge=(RECHARGE_SECONDS, recharge), inspect=(INSPECT_SECONDS, inspect))
 EVENTS = [("cast", 3, "cast_release")]

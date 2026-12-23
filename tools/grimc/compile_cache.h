@@ -1,16 +1,6 @@
-// `grimc bridge --reuse`: which steps of the last compile in the same work directory still hold.
-//
-// qbsp and vis read the brushes; light reads the brushes and the lights; the rest of a map (spawns,
-// items, bot hints, sounds) only goes into the entity text of the .gbsp, which the conversion takes
-// from the source map. So after a compile the bridge writes a record of what each step read:
-//
-//   nothing changed for any step      convert the finished .bsp again
-//   only lights changed               new entity text (qbsp -onlyents), light, convert
-//   a brush changed                   everything
-//
-// A point entity at a new place must not hide a leak: when its origin is in a solid leaf of the kept
-// .bsp (a wall, or the void outside), everything is compiled. The result is the same file as a full
-// compile's (tests/unit/grimc/compile_cache_test.cpp; the tools are deterministic).
+// `grimc bridge --reuse`: which steps of the last compile in the same work directory still hold. qbsp and vis read the
+// brushes; light reads the brushes and the lights; the rest of a map (spawns, items, bot hints, sounds) only goes into
+// the entity text of the .gbsp, which the conversion takes from the source map.
 #pragma once
 
 #include "tools/grimc/bsp2.h"

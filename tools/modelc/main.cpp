@@ -1,5 +1,4 @@
-// modelc: glTF 2.0 + .gqc sidecar -> .gmdl. See tools/modelc/modelc.h and
-// docs/design/content-tools.md.
+// modelc: glTF 2.0 + .gqc sidecar -> .gmdl. See tools/modelc/modelc.h.
 #include <exception>
 #include <iostream>
 

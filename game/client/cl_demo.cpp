@@ -1,27 +1,6 @@
-// Demo playback in the game client: playdemo and timedemo (PROJECT_PLAN 5.4,
-// 19.1 Phase 1 "demo record and timedemo"; docs/design/client.md 6).
-//
-// A GDEM demo (game/shared/demo.h) stores the inputs of a world, not its
-// snapshots, so playback re-simulates it: a separate GameWorld driven by
-// DemoPlayback (game/server/sv_demo.h). The client draws that world through
-// the same presentation path as live play (a ClientFrame built from
-// GameWorld::fill_entity_state / fill_player_state), following the demo's
-// first human player (else the first player).
-//
-// playdemo: real time at 64 ticks/s; entity and player origins are
-// interpolated between the last two ticks. timedemo: exactly one tick per
-// rendered frame, as fast as possible (vsync and fps_max are switched off for
-// the run), then a report: frames, seconds, average fps, frame-time
-// percentiles, 1% low, peak memory, world statistics. Written to
-// <userdir>/benchmarks/timedemo_<name>.json and logged as one line
-//   timedemo <name>: <frames> frames <seconds> s <fps> fps ...
-// A timedemo started from the command line (+timedemo <name>) quits the
-// client when it ends (smoke tests).
-//
-// Relit maps: the light compiler is not deterministic, so a rebuilt map has
-// another checksum than the one a demo recorded. When demos/<name>.checkpoints
-// exists (tools/ci/replay.py goldens ship it next to the demo) and its
-// map_sim_hash equals the loaded map's simulation hash, the demo plays.
+// Demo playback in the game client: playdemo and timedemo. A GDEM demo (game/shared/demo.h) stores the inputs of a
+// world, not its snapshots, so playback re-simulates it: a separate GameWorld driven by DemoPlayback
+// (game/server/sv_demo.h). Written to <userdir>/benchmarks/timedemo_<name>.json and logged as one line
 #include <algorithm>
 
 #include "engine/core/cmd.h"
@@ -258,9 +237,8 @@ void cmd_stopdemo(const grim::CmdArgs&) {
     demo_stop();
 }
 
-// game/server's `playdemo` calls this in the client (visual playback).
-// A visual playdemo never quits the client, also from the command line (only
-// timedemo does: tests/render/README.md section 2, client.md section 6).
+// game/server's `playdemo` calls this in the client (visual playback). A visual playdemo never quits the client, also
+// from the command line.
 bool demo_viewer(std::string_view name, bool /*from_command_line*/) { return demo_start(name, false, false); }
 
 }  // namespace

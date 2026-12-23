@@ -1,35 +1,11 @@
-"""Model texture atlases (content/textures/models/):
-
-blockout.png     256x256  character blockout albedo (readable body regions)
-blockout_mp.png  256x256  multipurpose map (PROJECT_PLAN 6.5):
-                          R = specular/reflection mask, G = self-illumination,
-                          B = team change-colour mask, A = detail-texture mask
-covenant.png     256x256  Ashen Covenant mage: robe, sleeves, cloak, hood
-warden.png       256x256  Lantern Warden mage: robe, sleeves, cape, mantle, hat
-<faction>_mp.png 256x256  their multipurpose maps; the team mask covers the
-                          trim, linings and headgear
-v_staff.png      512x512  first-person arm, gloved hand and staff
-v_<item>.png     512x512  an item viewmodel's atlas and v_<item>_mp.png (the viewmodels package)
-<character>.png  512x512  a roster character's atlas and <character>_mp.png (the characters package)
-props.png        128x128  crate + wall torch atlas
-w_foci.png       256x256  the held foci (foci.py) and w_foci_mp.png: the crystals take the team mask and glow
-
-UV regions come from layout.py, shared with models.py. Albedo maps are
-painted at 2x, downsampled and quantised to <= 64 colours, but the viewmodels'
-(v_*), which fill the screen, keep every colour; the multipurpose map is stored
-unquantised (it is a set of masks)."""
-
-from __future__ import annotations
+"""Model texture atlases (content/textures/models/)."""
 
 from dataclasses import dataclass
 
 import numpy as np
 from PIL import Image
 
-from . import common as C
-from . import font
-from . import layout as L
-from . import noise as N
+from . import common as C, font, layout as L, noise as N
 from .textures import _crate_face, _grain
 
 S = 2  # paint at 2x
@@ -90,10 +66,6 @@ def _hline(u, v, v0, v1):
     return ((v >= v0) & (v < v1)).astype(np.float32)
 
 
-# ===========================================================================
-# Character atlases: shared pieces
-# ===========================================================================
-
 ROBE = (78, 66, 58)
 ROBE_DARK = (58, 50, 46)
 SLEEVE = (72, 62, 56)
@@ -114,8 +86,7 @@ def save_full_colour(img, path) -> None:
 
 
 class _Atlas:
-    """A character albedo atlas and its multipurpose map (R spec, G illum,
-    B team, A detail), painted one rect at a time at 2x."""
+    """A character albedo atlas and its multipurpose map."""
 
     def __init__(self, size: int, rects: dict):
         self.rects = rects
@@ -180,11 +151,10 @@ def _put_head(atlas: _Atlas, rng) -> None:
 
 def _put_extremities(atlas: _Atlas, rng, gloves: dict) -> None:
     """Gloves (the arguments of a characters.glove.Look), feet (boots), neck and the end caps."""
-    from .characters import glove        # imported here: characters/paint.py builds on this module
+    from .characters import glove  # imported here: characters/paint.py builds on this module
     R = atlas.rects
     u, v = _uv(R["hand"])
     atlas.put("hand", glove.picture(u, v, glove.Look(**gloves)), spec=0.12)
-
     u, v = _uv(R["foot"])
     h, w = u.shape
     foot = _leather(rng, h, w, BOOT)
@@ -193,7 +163,6 @@ def _put_extremities(atlas: _Atlas, rng, gloves: dict) -> None:
     laces = (np.abs(u - 0.5) < 0.05) & (((v * 10) % 1.0) < 0.3) & (v < 0.6)
     foot[laces] = C.rgb((40, 30, 22))
     atlas.put("foot", foot, spec=0.2)
-
     atlas.put("neck", _skin(rng, *_uv(R["neck"])[0].shape), spec=0.08, detail=0.35)
     for name, col, fn in (("cap_cloth", ROBE_DARK, _cloth), ("cap_skin", None, None),
                           ("cap_leather", BOOT, _leather), ("cap_hair", HAIR, _cloth)):
@@ -223,16 +192,11 @@ def _sigil(u, v, centre_v: float):
     return ((d < 0.16) & ~(d < 0.11)) | stroke
 
 
-# ===========================================================================
-# Character blockout
-# ===========================================================================
-
 def paint_blockout():
     rng = C.rng_for("modeltex/blockout")
     atlas = _Atlas(L.BLOCKOUT_SIZE, L.BLOCKOUT)
     R = L.BLOCKOUT
     _put_head(atlas, rng)
-
     # ---- torso: gambeson robe, collar, strap, front seam, rune pendant
     rect = R["torso"]
     u, v = _uv(rect)
@@ -259,7 +223,6 @@ def paint_blockout():
     m = atlas.masks("torso")
     m[..., 0] = np.maximum(m[..., 0], np.maximum(setting * 0.8, strap * 0.25))
     m[..., 1] = gem
-
     # ---- arms: cloth sleeve, leather bracer with lacing
     rect = R["arm"]
     u, v = _uv(rect)
@@ -275,7 +238,6 @@ def paint_blockout():
     arm *= (1.0 - edge)[..., None]
     atlas.put("arm", arm, spec=0.05)
     atlas.masks("arm")[..., 0] = bracer * 0.25
-
     # ---- legs: trousers, knee patch, boots
     rect = R["leg"]
     u, v = _uv(rect)
@@ -291,7 +253,6 @@ def paint_blockout():
     atlas.masks("leg")[..., 0] = boot * 0.2
 
     _put_extremities(atlas, rng, BLOCKOUT_GLOVES)
-
     # ---- tabard: team change-colour panel with an original sigil
     rect = R["tabard"]
     u, v = _uv(rect)
@@ -302,7 +263,6 @@ def paint_blockout():
     tab[_sigil(u, v, 0.3)] = C.rgb(TEAM_SIGIL)
     atlas.put("tabard", tab, spec=0.02)
     atlas.masks("tabard")[..., 2] = np.where(trim, 0.0, 1.0)
-
     # ---- pauldrons: metal with a team-colour band and rivets
     rect = R["pauldron"]
     u, v = _uv(rect)
@@ -318,7 +278,6 @@ def paint_blockout():
     m[..., 0] = np.where(band, 0.1, 0.75)
 
     _put_belt(atlas, rng)
-
     # ---- legend (documentation only; not referenced by any UV)
     rect = R["legend"]
     ys, xs = _region(rect)
@@ -333,10 +292,6 @@ def paint_blockout():
     return atlas.save("blockout")
 
 
-# ===========================================================================
-# Faction mages (robes, cloaks, hood or hat)
-# ===========================================================================
-
 @dataclass(frozen=True)
 class MageLook:
     name: str           # atlas name: textures/models/<name>.png (+ <name>_mp.png)
@@ -348,16 +303,15 @@ class MageLook:
     hat: bool           # headgear rect: False = hood and cowl, True = hat crown with a band
 
 
-# The team schemes (PREALPHA_PLAN 5; characters/paint.py SCHEMES): a dark Covenant (black robe, navy
-# cloak, dark red piping), a light Warden (white robe, pale blue cape, gold piping).
-MAGE_LOOKS = [
-    MageLook("covenant", robe=(42, 38, 46), robe_dark=(26, 24, 30), cloak=(30, 34, 58), piping=(124, 26, 36),
-             gloves={"leather": (60, 52, 64), "shade": (32, 28, 38), "light": (98, 86, 104), "trim": (124, 26, 36),
-                     "buckle": (124, 26, 36)}, hat=False),
-    MageLook("warden", robe=(232, 230, 224), robe_dark=(186, 190, 212), cloak=(212, 226, 246), piping=(226, 184, 92),
-             gloves={"leather": (176, 200, 236), "shade": (150, 162, 194), "light": (226, 238, 252),
-                     "trim": (226, 184, 92), "buckle": (226, 184, 92)}, hat=True),
-]
+# The team schemes (characters/paint.py SCHEMES): a dark Covenant (black robe, navy cloak, dark red piping), a light
+# Warden (white robe, pale blue cape, gold piping).
+MAGE_LOOKS = [MageLook("covenant", robe=(42, 38, 46), robe_dark=(26, 24, 30), cloak=(30, 34, 58), piping=(124, 26, 36),
+                       gloves={"leather": (60, 52, 64), "shade": (32, 28, 38), "light": (98, 86, 104),
+                               "trim": (124, 26, 36), "buckle": (124, 26, 36)}, hat=False),
+              MageLook("warden", robe=(232, 230, 224), robe_dark=(186, 190, 212), cloak=(212, 226, 246),
+                       piping=(226, 184, 92),
+                       gloves={"leather": (176, 200, 236), "shade": (150, 162, 194), "light": (226, 238, 252),
+                               "trim": (226, 184, 92), "buckle": (226, 184, 92)}, hat=True)]
 
 
 def _folded(rng, h, w, colour, depth=0.24, along_u=False):
@@ -372,8 +326,7 @@ def _band(x, lo, hi):
 
 
 def _put_team_cloth(atlas: _Atlas, name: str, layer, team, piping, colour) -> None:
-    """Paints a cloth rect with a team-colour mask and the piping beside it.
-    The albedo under the mask is the team grey with the cloth's own shading."""
+    """Paints a cloth rect with a team-colour mask and the piping beside it."""
     shade = (C.luminance(layer) / max(float(C.luminance(layer).mean()), 1e-6))[..., None]
     layer = C.lerp(layer, C.rgb(TEAM_GREY) * np.clip(shade, 0.6, 1.25), team[..., None])
     layer = C.lerp(layer, np.broadcast_to(C.rgb(colour), layer.shape), piping[..., None])
@@ -386,7 +339,6 @@ def paint_mage(look: MageLook):
     atlas = _Atlas(L.MAGE_SIZE, L.MAGE)
     R = L.MAGE
     _put_head(atlas, rng)
-
     # ---- robe above the waist: team stripe down the front, an amulet on it
     u, v = _uv(R["torso"])
     h, w = u.shape
@@ -404,29 +356,26 @@ def paint_mage(look: MageLook):
     m[..., 0] = np.maximum(m[..., 0], setting * 0.8)
     m[..., 1] = gem
     m[..., 2] *= 1.0 - np.maximum(gem, setting)
-
     # ---- robe below the waist: the stripe continues (front at u = 0.25), team hem band
     u, v = _uv(R["skirt"])
     h, w = u.shape
     front = np.abs(u - 0.25)
     skirt = _folded(rng, h, w, look.robe, depth=0.22)
-    skirt *= (1.0 - 0.2 * C.smoothstep(0.7, 1.0, v))[..., None]              # dust toward the hem
+    skirt *= (1.0 - 0.2 * C.smoothstep(0.7, 1.0, v))[..., None]  # dust toward the hem
     skirt = C.lerp(skirt, C.rgb(look.robe_dark), _band(v, 0.965, 1.0)[..., None])
     team = np.maximum(_band(front, 0.0, 0.04), _band(v, 0.86, 0.965)) * _band(v, 0.0, 0.965)
     piping = np.maximum(_band(front, 0.04, 0.058) * _band(v, 0.0, 0.86), _band(v, 0.84, 0.86))
     _put_team_cloth(atlas, "skirt", skirt, team, piping, look.piping)
-
     # ---- sleeves: team cuff band
     u, v = _uv(R["sleeve"])
     h, w = u.shape
     sleeve = _folded(rng, h, w, look.robe, depth=0.18, along_u=True)
     sleeve = C.lerp(sleeve, C.rgb(look.robe_dark), _band(v, 0.96, 1.0)[..., None])
     _put_team_cloth(atlas, "sleeve", sleeve, _band(v, 0.82, 0.96), _band(v, 0.8, 0.82), look.piping)
-
     # ---- cloak or cape, outside: team border and sigil; the lining is all team colour
     u, v = _uv(R["cloak"])
     h, w = u.shape
-    edge = np.minimum(np.minimum(u, 1 - u) * 0.5, (1 - v))      # the rect is twice as tall as wide
+    edge = np.minimum(np.minimum(u, 1 - u) * 0.5, (1 - v))  # the rect is twice as tall as wide
     cloak = _folded(rng, h, w, look.cloak, depth=0.2)
     team = np.maximum(_band(edge, 0.0, 0.055), _sigil(u, (v - 0.12) * 2.0, 0.3).astype(np.float32))
     _put_team_cloth(atlas, "cloak", cloak, team, _band(edge, 0.055, 0.072), look.piping)
@@ -436,7 +385,6 @@ def paint_mage(look: MageLook):
     atlas.img[_region(R["lining"])] *= 0.8
     hh, ww = _uv(R["shadow"])[0].shape
     atlas.put("shadow", np.broadcast_to(C.rgb(look.robe_dark) * 0.7, (hh, ww, 3)).copy(), spec=0.0)
-
     # ---- headgear in the team colour
     u, v = _uv(R["headgear"])
     h, w = u.shape
@@ -455,7 +403,6 @@ def paint_mage(look: MageLook):
         # hood: piping on the face opening (the sheet's two ends) and on the cowl's edge
         rim = np.maximum(_band(np.minimum(u, 1 - u), 0.0, 0.05) * _band(v, 0.25, 0.75), _band(v, 0.96, 1.0))
         _put_team_cloth(atlas, "headgear", cloth, ones, rim, look.piping)
-
     # ---- shoulder mantle (clasp at the front) and the top of the hat brim
     u, v = _uv(R["mantle"])
     h, w = u.shape
@@ -473,12 +420,8 @@ def paint_mage(look: MageLook):
     return atlas.save(look.name)
 
 
-# ===========================================================================
-# Staff viewmodel
-# ===========================================================================
-
-# The colours of the staff viewmodel's atlas. The item viewmodels (assets/viewmodels) repaint
-# the same atlas layout with their own palette; a ramp is [(position 0..1, colour), ...].
+# The colours of the staff viewmodel's atlas. The item viewmodels (assets/viewmodels) repaint the same atlas layout
+# with their own palette; a ramp is [(position 0..1, colour), ...].
 VSTAFF_PALETTE = {
     "sleeve": (64, 56, 62),            # forearm cloth
     "glove": (112, 78, 52),            # the glove's leather (viewmodels/glove.py)
@@ -487,7 +430,7 @@ VSTAFF_PALETTE = {
     "glove_metal": (168, 136, 74),     # back plate, buckle
     "glove_gem": (196, 140, 255),      # the glowing gem in the back plate: the school's colour
     "stitch": (196, 160, 112),
-    "wrap": (98, 70, 46),              # leather grip wrap
+    "wrap": (98, 70, 46),  # leather grip wrap
     "wood": [(0.0, (36, 24, 18)), (0.4, (66, 44, 30)), (0.75, (92, 64, 42)), (1.0, (116, 84, 56))],
     "wood_cap": (60, 42, 28),
     "metal": (96, 84, 64),
@@ -497,8 +440,7 @@ VSTAFF_PALETTE = {
 
 
 def paint_v_staff_image(name: str, palette: dict) -> np.ndarray:
-    """The viewmodel atlas (layout.VSTAFF) at the painting resolution in `palette`; `name` seeds
-    the noise ("v_staff" for the staff itself)."""
+    """The viewmodel atlas (layout.VSTAFF) at the painting resolution in `palette`; `name` seeds the noise."""
     rng = C.rng_for(f"modeltex/{name}")
     size = L.VSTAFF_SIZE
     img = _canvas(size)
@@ -510,7 +452,7 @@ def paint_v_staff_image(name: str, palette: dict) -> np.ndarray:
     sl = _cloth(rng, h, w, palette["sleeve"])
     folds = C.normalize01(N.spectral(rng, h, w, beta=2.2, aniso=(1.0, 5.0)))
     sl *= (0.82 + 0.3 * folds)[..., None]
-    sl *= (1.0 - 0.45 * C.smoothstep(0.74, 0.86, v))[..., None]              # the shadow of the glove's cuff
+    sl *= (1.0 - 0.45 * C.smoothstep(0.74, 0.86, v))[..., None]  # the shadow of the glove's cuff
     _paint(img, rect, sl)
 
     rect = R["wrap"]
@@ -554,7 +496,7 @@ def paint_v_staff_image(name: str, palette: dict) -> np.ndarray:
                        ("cap_metal", lambda hh, ww: _metal(rng, hh, ww, palette["metal"]))):
         hh, ww = _uv(R[cap])[0].shape
         _paint(img, R[cap], layer(hh, ww))
-    from .viewmodels import glove        # imported here: the viewmodels package builds on this module
+    from .viewmodels import glove  # imported here: the viewmodels package builds on this module
     glove.paint(img, palette, C.rng_for(f"modeltex/{name}/glove"))
     return img
 
@@ -564,10 +506,6 @@ def paint_v_staff():
     save_full_colour(img, C.out_path("textures", "models", "v_staff.png"))
     return ["textures/models/v_staff.png"]
 
-
-# ===========================================================================
-# Props atlas
-# ===========================================================================
 
 def paint_props():
     rng = C.rng_for("modeltex/props")
@@ -623,8 +561,7 @@ def paint_props():
 
 
 def paint_barrier():
-    """The Arcane Barrier (MVP M8): a violet field of warding glyphs (Arcane school colour) with a
-    bright rim; the client draws it fullbright and translucent."""
+    """The Arcane Barrier: a violet field of warding glyphs (Arcane school colour) with a bright rim."""
     rng = C.rng_for("modeltex/barrier")
     size = L.BARRIER_SIZE
     img = _canvas(size)

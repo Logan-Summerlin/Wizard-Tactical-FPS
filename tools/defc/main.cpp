@@ -1,5 +1,4 @@
-// defc: the definition compiler. See tools/defc/defc.h for the commands and
-// docs/design/entity-schema.md for the schema.
+// defc: the definition compiler. See tools/defc/defc.h for the commands and for the schema.
 #include <exception>
 #include <iostream>
 

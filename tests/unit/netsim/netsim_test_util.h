@@ -1,11 +1,11 @@
-// A deterministic in-process network simulation for tests/unit/netsim: one
-// GameWorld + NetServer and N HeadlessClients joined by LoopbackTransports
-// wrapped in FakeNetConditions, all driven by a ManualNetClock (no sleeping,
-// identical on every run and platform).
+// A deterministic in-process network simulation for tests/unit/netsim: one GameWorld + NetServer and N HeadlessClients
+// joined by LoopbackTransports wrapped in FakeNetConditions, all driven by a ManualNetClock (no sleeping, identical on
+// every run and platform).
 #pragma once
 
 #include <doctest.h>
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -29,8 +29,14 @@ using grim::u64;
 using grim::u8;
 using grim::Vec3;
 
+inline std::vector<u8> write_map(grim::GbspWriter& w) {
+    grim::Array<u8> out(grim::MemTag::Tools);
+    REQUIRE(w.write(out).ok());
+    return std::vector<u8>(out.data(), out.data() + out.size());
+}
+
 // A 2048 x 2048 room with pillars, stairs, a ramp, a door and eight spawns.
-inline std::vector<u8> build_room_map(u64 checksum = 0x5EEDC0DE) {
+inline std::vector<u8> build_room_map() {
     grim::CollisionBuilder col;
     const f32 h = 384.0f;
     col.add_box(Vec3(-1056, -1056, -32), Vec3(1056, 1056, 0));     // floor
@@ -64,21 +70,18 @@ inline std::vector<u8> build_room_map(u64 checksum = 0x5EEDC0DE) {
                 std::to_string(s[1]) + " 40\"\n\"angle\" \"" + std::to_string((s[0] + s[1]) % 360 + 360) + "\"\n}\n";
     }
     grim::GbspWriter w;
-    w.set_source("netsim_room", checksum);
+    w.set_source("netsim_room", 0x5EEDC0DE);
     w.set_entities(ents);
     w.set_planes(col.planes());
     w.set_brushes(col.brushes());
     w.set_brush_sides(col.sides());
     w.set_models(col.models());
-    grim::Array<grim::u8> out(grim::MemTag::Tools);
-    const grim::Status st = w.write(out);
-    REQUIRE(st.ok());
-    return std::vector<u8>(out.data(), out.data() + out.size());
+    return write_map(w);
 }
 
 // Two rooms with a solid wall at x = 0 between them, each its own visibility cluster that sees
 // only itself. Spawns in map order: one in the west room, then three in the east room.
-inline std::vector<u8> build_two_room_map(u64 checksum = 0x5EEDC0DE) {
+inline std::vector<u8> build_two_room_map() {
     namespace gbsp = grim::gbsp;
     grim::CollisionBuilder col;
     const f32 h = 256.0f;
@@ -122,7 +125,7 @@ inline std::vector<u8> build_two_room_map(u64 checksum = 0x5EEDC0DE) {
 
     grim::GbspWriter w;
     w.set_flags(gbsp::kHeaderHasVis);
-    w.set_source("netsim_room", checksum);
+    w.set_source("netsim_room", 0x5EEDC0DE);
     w.set_entities(ents);
     w.set_planes(planes);
     w.set_nodes(grim::Span<const gbsp::Node>(&node, 1));
@@ -131,9 +134,7 @@ inline std::vector<u8> build_two_room_map(u64 checksum = 0x5EEDC0DE) {
     w.set_brushes(col.brushes());
     w.set_brush_sides(col.sides());
     w.set_models(models);
-    grim::Array<grim::u8> out(grim::MemTag::Tools);
-    REQUIRE(w.write(out).ok());
-    return std::vector<u8>(out.data(), out.data() + out.size());
+    return write_map(w);
 }
 
 struct MemoryMaps final : game::MapProvider {
@@ -149,15 +150,14 @@ struct SimOptions {
     const char* build = GAME_BUILD_ID;
     u32 clients = 3;
     u32 max_players = 8;
-    f64 seconds = 10.0;
     f32 lag_ms = 50.0f;  // one way, both directions
     f32 loss_pct = 2.0f;
     f32 jitter_ms = 0.0f;
+    f32 duplicate_pct = 0.0f;
     u64 seed = 1;
-    u32 client_fps = 128;     // client frames per second (multiple of 64)
     u32 server_max_rate = 0;  // the server's cap of a client's rate (sv_maxrate); 0 = none
     game::HeadlessBehavior behavior = game::HeadlessBehavior::Random;
-    std::vector<u8> (*build_map)(u64 checksum) = build_room_map;
+    std::vector<u8> (*build_map)() = build_room_map;
     f32 respawn_time = 3.0f;  // GameRules::respawn_time
 };
 
@@ -176,17 +176,17 @@ struct Sim {
     std::vector<std::unique_ptr<grim::LoopbackTransport>> client_links;
     std::vector<std::unique_ptr<grim::FakeNetConditions>> client_nets;
     std::vector<std::unique_ptr<game::HeadlessClient>> bots;
-    u32 ticks = 0;
 
     explicit Sim(const SimOptions& o) : opt(o) {
         // Server tables + one ~1 MB snapshot entity ring per client.
         grim::mem_set_budget(grim::MemTag::Network, 64 * grim::kMiB);
-        map_bytes = opt.build_map(0x5EEDC0DE);
+        map_bytes = opt.build_map();
         maps.bytes = &map_bytes;
         grim::FakeNetSettings fs;
         fs.lag_ms = o.lag_ms;
         fs.loss_pct = o.loss_pct;
         fs.jitter_ms = o.jitter_ms;
+        fs.duplicate_pct = o.duplicate_pct;
         hub = std::make_unique<grim::LoopbackHub>();
         server_link = std::make_unique<grim::LoopbackTransport>(*hub);
         server_net = std::make_unique<grim::FakeNetConditions>(*server_link, 1000 + o.seed, &clock);
@@ -241,20 +241,19 @@ struct Sim {
         hub.reset();
     }
 
-    // Runs `seconds` of simulated time: clients every 1/client_fps, the server every tick.
-    void run(f64 seconds, void (*per_tick)(Sim&, void*) = nullptr, void* user = nullptr) {
-        const u32 sub = opt.client_fps / 64 ? opt.client_fps / 64 : 1;
-        const u32 steps = static_cast<u32>(seconds * 64.0 + 0.5) * sub;
-        for (u32 s = 0; s < steps; ++s) {
-            clock.advance(1.0 / (64.0 * sub));
-            if (s % sub == 0) {
+    // Runs `seconds` of simulated time: the clients at 128 frames per second, the server every tick; `each_frame` after
+    // every client frame.
+    void run(f64 seconds, const std::function<void()>& each_frame = nullptr) {
+        const u32 frames = static_cast<u32>(seconds * 128.0 + 0.5);
+        for (u32 f = 0; f < frames; ++f) {
+            clock.advance(1.0 / 128.0);
+            if (f % 2 == 0) {
                 server->before_tick(*world);
                 world->run_tick();
                 server->after_tick(*world);
-                ++ticks;
-                if (per_tick) per_tick(*this, user);
             }
             for (auto& b : bots) b->update(clock.now());
+            if (each_frame) each_frame();
         }
     }
 

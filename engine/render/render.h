@@ -1,26 +1,4 @@
-// engine/render core: sokol_gfx setup, the per-frame structure, render
-// stages, backend queries and r_speeds statistics (ADR-0004, PROJECT_PLAN 6.3).
-// See docs/design/render.md for how later modules add passes and pipelines.
-//
-//   render_init(cfg)                 after window_create(); sets up sokol_gfx,
-//                                    the D3D11 device/swap chain or the GL
-//                                    default framebuffer, samplers, built-in
-//                                    textures, the 2D batcher and fonts
-//   loop:
-//     render_begin_frame()           resets per-frame state; resizes; applies
-//                                    changed cvars (vsync, samplers)
-//     ... game: render_set_view(view), draw2d_*() calls, texture updates ...
-//     render_end_frame()             PrePass stages (outside any pass: uploads,
-//                                    offscreen passes) -> ONE swapchain pass
-//                                    (clear, then Main stages in `order`) ->
-//                                    PostPass stages -> screenshot readback ->
-//                                    sg_commit -> present
-//   render_shutdown()
-//
-// Everything is main-thread only (sokol_gfx is single-threaded, §5.5).
-// Public headers expose sokol types (sg_pipeline, sg_bindings, ...) so render
-// modules build their pipelines directly with sokol_gfx; the wrappers here
-// only add what sokol does not do: budgets, stats, stage ordering.
+// engine/render core: sokol_gfx setup, the per-frame structure, render stages, backend queries and r_speeds statistics.
 #pragma once
 
 #include <sokol_gfx.h>
@@ -33,14 +11,11 @@ namespace grim {
 
 struct RenderView;
 
-// ---------------------------------------------------------------------------
-// Initialisation and queries
-// ---------------------------------------------------------------------------
+// ---- Initialisation and queries ----
 
 struct RenderConfig {
-    // Must equal window_msaa_samples(): GL renders into the window's
-    // (possibly multisampled) default framebuffer; D3D11 creates an MSAA
-    // target of this sample count and resolves into the swap chain.
+    // Must equal window_msaa_samples(): GL renders into the window's (possibly multisampled) default framebuffer; D3D11
+    // creates an MSAA target of this sample count and resolves into the swap chain.
     i32 msaa_samples = 1;
     bool vsync = true;
     // sokol_gfx resource pool sizes (live objects of each kind).
@@ -62,17 +37,13 @@ bool render_initialized();
 // also detects size changes by itself, so this is an optimisation.
 void render_resize(i32 width, i32 height);
 
-const char* render_backend_name();   // "GL" or "D3D11"
-const char* render_vendor_string();  // GL_VENDOR or "vendor 0x8086"
+const char* render_backend_name();  // "GL" or "D3D11"
 // One line for logs and the console: "GL | llvmpipe (LLVM 15.0.7, 256 bits) | 4.5 (Core Profile) Mesa".
 const char* render_description();
 
 // True on D3D11 (clip-space depth 0..1); false on GL (-1..1). Pass this to
 // perspective()/ortho() and Frustum::from_matrix().
 bool render_depth_zero_to_one();
-// sg_features.origin_top_left: false on GL, where render-target textures are
-// stored bottom-up (flip V when sampling an offscreen pass result).
-bool render_origin_top_left();
 
 struct RenderCaps {
     bool bc_textures = false;  // BC1/BC3/BC4 sampling (else CPU decode at load)
@@ -85,26 +56,21 @@ struct RenderCaps {
 };
 const RenderCaps& render_caps();
 
-// Swapchain attributes: pipelines that render into the swapchain pass must
-// use these (they are also sokol's defaults, so a zero-initialised
-// sg_pipeline_desc already matches).
+// Swapchain attributes: pipelines that render into the swapchain pass must use these (they are also sokol's defaults,
+// so a zero-initialised sg_pipeline_desc already matches).
 i32 render_sample_count();
-sg_pixel_format render_color_format();
 sg_pixel_format render_depth_format();
 
-// ---------------------------------------------------------------------------
-// Frame
-// ---------------------------------------------------------------------------
+// ---- Frame ----
 
 // Starts a frame. Returns false when nothing can be drawn (window minimised
 // or zero-sized); render_end_frame must still be called.
 bool render_begin_frame();
 void render_end_frame();
 bool render_in_frame();  // between begin and end
-// True while r_fixed_time >= 0 (cheat; reference screenshots, render tests):
-// RenderFrame::time is then that value, RenderFrame::dt is 0 and the light
-// style clock is pinned to it as well (it wins over render_set_lightstyle_time),
-// so every time-driven render effect is frozen. *seconds gets the value.
+// True while r_fixed_time >= 0 (cheat; reference screenshots, render tests): RenderFrame::time is then that value,
+// RenderFrame::dt is 0 and the light style clock is pinned to it as well (it wins over render_set_lightstyle_time), so
+// every time-driven render effect is frozen.
 bool render_time_frozen(f64* seconds);
 u64 render_frame_index();  // increments every render_begin_frame
 i32 render_width();        // drawable pixels of the current frame
@@ -121,30 +87,17 @@ struct RenderClear {
     bool stencil = true;
     u8 stencil_value = 0;
 };
-void render_set_clear(const RenderClear& clear);
 
-// The main 3D view of this frame (copied; matrices are computed with the
-// backend depth convention). Stages read it through RenderFrame::view. Reset
-// to "no view" by render_begin_frame.
+// The main 3D view of this frame (copied; matrices are computed with the backend depth convention). Stages read it
+// through RenderFrame::view. Reset to "no view" by render_begin_frame.
 void render_set_view(const RenderView& view);
 
-// ---------------------------------------------------------------------------
-// Stages
-// ---------------------------------------------------------------------------
-//
-// Modules register callbacks that render_end_frame runs in ascending `order`
-// (ties: registration order). Main-phase stages run inside the single
-// swapchain pass, with the viewport and scissor reset to the full drawable
-// before each stage; they apply their own pipelines and bindings. PrePass
-// stages run before that pass (outside any pass: offscreen sg passes,
-// sg_copy_* uploads); PostPass stages run after it ends (before present).
-// 2D: modules that draw UI record draw2d_* calls in a Main stage ordered
-// before kRenderStage2DFlush; the built-in flush stage then submits all 2D
-// batches at once (one streaming upload per frame).
+// ---- Stages ----
+// Modules register callbacks that render_end_frame runs in ascending `order` (ties: registration order).
 
 enum class RenderPhase : u8 { PrePass, Main, PostPass };
 
-// Suggested orders (PROJECT_PLAN 6.3 frame pipeline). Leave gaps.
+// Suggested orders. Leave gaps.
 inline constexpr i32 kRenderStageUploads = 0;      // PrePass: dynamic texture / buffer uploads
 inline constexpr i32 kRenderStageOffscreen = 100;  // PrePass: offscreen passes
 inline constexpr i32 kRenderStageWorldOpaque = 100;
@@ -183,13 +136,9 @@ RenderStageId render_register_stage(const char* name, i32 order, RenderStageFn f
                                     RenderPhase phase = RenderPhase::Main);
 void render_unregister_stage(RenderStageId id);
 
-// ---------------------------------------------------------------------------
-// r_speeds statistics
-// ---------------------------------------------------------------------------
-//
-// Stages add what sokol cannot know (triangles, lights, particles); the
-// counters sokol tracks (draws, pipeline/bindings applies, texture binds,
-// uniform updates) are filled in from sg_query_stats() when the frame ends.
+// ---- r_speeds statistics ----
+// Stages add what sokol cannot know (triangles, lights, particles); the counters sokol tracks (draws, pipeline/bindings
+// applies, texture binds, uniform updates) are filled in from sg_query_stats() when the frame ends.
 
 struct RenderStats {
     u32 draw_calls = 0;
@@ -214,9 +163,7 @@ const RenderStats& render_stats_last();
 // Draw helper: sg_draw + triangle accounting for triangle lists.
 void render_draw(i32 base_element, i32 num_elements, i32 num_instances = 1);
 
-// ---------------------------------------------------------------------------
-// Misc
-// ---------------------------------------------------------------------------
+// ---- Misc ----
 
 // 1 / r_gamma, for the `inv_gamma` uniform of final shaders (_common.glsl).
 f32 render_inv_gamma();
@@ -225,25 +172,8 @@ f32 render_inv_gamma();
 // before present). Same as the `screenshot` console command.
 void render_request_screenshot();
 
-// ---------------------------------------------------------------------------
-// Graphics API validation
-// ---------------------------------------------------------------------------
-//
-// Three detectors feed one error counter:
-//   * sokol_gfx: every error it logs (its validation layer in SOKOL_DEBUG
-//     builds, i.e. GRIM_GFX_VALIDATION=ON or Debug; resource creation
-//     failures in every build);
-//   * GL: with -gfxdebug, a debug context and a synchronous KHR_debug
-//     callback (HIGH / MEDIUM severity and GL_DEBUG_TYPE_ERROR count;
-//     NOTIFICATION is ignored). Without KHR_debug (macOS GL 4.1) glGetError
-//     is polled once per frame instead;
-//   * D3D11: with -gfxdebug, the debug layer (D3D11_CREATE_DEVICE_DEBUG);
-//     its info queue is drained once per frame (ERROR / CORRUPTION count).
-// -gfxdebug is the default in GRIM_GFX_VALIDATION builds; -nogfxdebug turns
-// it off. Every counted error is logged as "gfx validation error: ...".
-// With -gfxstrict the apps exit with kRenderGfxStrictExitCode when the
-// count is non-zero (render_gfx_exit_code). The console command
-// r_gfx_selftest (cheat) triggers one deliberate API error.
+// ---- Graphics API validation ----
+// Three detectors feed one error counter.
 
 inline constexpr int kRenderGfxStrictExitCode = 3;
 
@@ -252,9 +182,8 @@ u32 render_gfx_error_count();  // since process start (survives render_shutdown)
 // were counted (logs a summary line), else `code`. Call after render_shutdown.
 int render_gfx_exit_code(int code);
 
-// Nested debug groups shown by RenderDoc / PIX / Nsight captures (GL
-// KHR_debug, D3D11 user annotations; no-ops elsewhere). Every render stage
-// is wrapped in a group named after it automatically. `name` is ASCII.
+// Nested debug groups shown by RenderDoc / PIX / Nsight captures (GL KHR_debug, D3D11 user annotations; no-ops
+// elsewhere). Every render stage is wrapped in a group named after it automatically. `name` is ASCII.
 void render_push_debug_group(const char* name);
 void render_pop_debug_group();
 

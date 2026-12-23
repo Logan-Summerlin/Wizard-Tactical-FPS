@@ -1,4 +1,4 @@
-// economy.gdf -- Sunder economy (PROJECT_PLAN §9.12).
+// economy.gdf -- Sunder economy.
 //
 // Item costs and per-item kill rewards live in items.gdf ("cost",
 // "kill_reward"); this file holds the round economy. mp_startmoney and

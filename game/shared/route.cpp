@@ -1,4 +1,4 @@
-// route.gdf parser (docs/design/game.md 11).
+// route.gdf parser.
 #include "game/shared/route.h"
 
 #include "engine/core/gdf.h"

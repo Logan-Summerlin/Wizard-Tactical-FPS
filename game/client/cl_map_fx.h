@@ -1,14 +1,5 @@
-// The glows and flames a mapper placed: the env_glow halos and env_sprite
-// sprites of the map's entity lump (content/defs/entities.gdf), drawn by the
-// client every frame.
-//
-//   map_fx_load(map.entities_text());   // when a map is bound (cl_main.cpp)
-//   map_fx_draw(dt);                    // every frame, before fx_update
-//   map_fx_clear();                     // when it is released
-//
-// They are part of the map, like its lights, so the client reads them itself
-// and the server sends nothing. What a trigger could switch on later (an
-// env_sprite that starts off) is left out: no map has one.
+// The glows and flames a mapper placed: the env_glow halos and env_sprite sprites of the map's entity lump
+// (content/defs/entities.gdf), drawn by the client every frame.
 #pragma once
 
 #include <string_view>

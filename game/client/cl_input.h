@@ -1,19 +1,6 @@
-// Player input of the game client (PROJECT_PLAN 5.4, 8.3; docs/design/client.md 3).
-//
-// Held actions are console commands bound to keys (default.cfg): `+forward`
-// on press, `-forward` on release. Several keys may hold the same action (a
-// counted button, Quake's kbutton_t), so releasing one of two keys bound to
-// +forward keeps moving. Item selection is momentary: `slot1`..`slot5`,
-// `invnext`, `invprev`, `lastinv` request a switch in the next user command.
-//
-// Mouse look accumulates into the client's view angles every frame (never
-// quantised here); the command builder quantises them once per command tick
-// (usercmd_set_angles), so client and server see the same angles.
-//
-//   cl_input_init();                          // registers the commands and cvars (once)
-//   per event:  cl_input_mouse(dx, dy);       // relative motion, console closed
-//   per command tick (NetClient):  ClientInput::build_cmd fills the UserCmd
-//   focus loss / console:  cl_input_release_all();
+// Player input of the game client. Held actions are console commands bound to keys (default.cfg): `+forward` on press,
+// `-forward` on release. Mouse look accumulates into the client's view angles every frame (never quantised here); the
+// command builder quantises them once per command tick (usercmd_set_angles), so client and server see the same angles.
 #pragma once
 
 #include "engine/core/math.h"

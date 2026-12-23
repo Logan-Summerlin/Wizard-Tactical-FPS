@@ -1,29 +1,5 @@
-// Spike D acceptance harness (docs/design/spike-d.md): a scripted shooter
-// casts the Stormcaller and the Fireball at every training dummy of the
-// loaded map and checks the damage against the PROJECT_PLAN 9.6 model
-// (ttk-tables.md), then measures a Fireball jump.
-//
-//   RangeReport report;
-//   const u32 mismatches = spike_d_range_run(world, "all", &report);
-//
-// The shooter is a player "spike_d" added at the map's first spawn point
-// (removed afterwards). For each dummy it can see:
-//   * Stormcaller taps: one bolt per 0.8 s (first-cast accuracy, no drift)
-//     aimed at the centre of the head, chest, stomach (pelvis) or left thigh
-//     box until the dummy dies: hits to kill vs. the float model of
-//     ttk-tables.md (falloff 0.98 per 500 u from the measured distance).
-//   * Fireball: direct hits (32.5 + up to 27.5 splash) until the dummy dies,
-//     and one splash-only cast at the floor 64 u in front of the nearest dummy.
-//   * Rapid Stormcaller taps (a press whenever it can refire, with drift
-//     compensation) at the nearest unwarded dummy: TTK from the first to the
-//     killing bolt.
-// Then the Fireball jump: look down, jump and cast in the same command,
-// report the height gained and the self damage.
-//
-// The harness drives GameWorld::run_tick() itself (no net hook, no bots),
-// refills the shooter's charges between trials and waits for dummies to
-// respawn. It is a development tool: it changes the world outside of
-// recorded inputs, so do not run it while recording a demo.
+// Damage model acceptance run: a scripted shooter casts the Stormcaller and the Fireball at every training dummy of the
+// loaded map and checks the damage against the model, then measures a Fireball jump.
 #pragma once
 
 #include <string_view>

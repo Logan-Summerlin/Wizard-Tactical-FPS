@@ -1,7 +1,6 @@
-// defc commands: manifest and schema checks, FGD and entity catalogue generation (see defc.h).
+// defc commands: manifest and schema checks and FGD generation (see defc.h).
 #include "tools/defc/defc.h"
 
-#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -44,7 +43,7 @@ bool write_file(const std::string& path, const std::string& text) {
     return static_cast<bool>(out);
 }
 
-// ---- FGD ----------------------------------------------------------------------------------
+// ---- FGD ----
 
 std::string fgd_value(const grim::SchemaField& f, std::string_view v) {
     const bool raw =
@@ -76,65 +75,7 @@ void fgd_section(std::ostringstream& o, std::string_view title) {
       << "// ---------------------------------------------------------------------------\n\n";
 }
 
-// ---- Catalogue ------------------------------------------------------------------------------
-
-// Text for a Markdown table cell.
-std::string cell(std::string_view v) {
-    std::string out;
-    for (const char c : v) {
-        if (c == '|') {
-            out += "\\|";
-        } else {
-            out += c;
-        }
-    }
-    return out;
-}
-
-std::string code(std::string_view v) { return v.empty() ? std::string("`\"\"`") : "`" + cell(v) + "`"; }
-
-std::string fmt_number(double v) {
-    if (v == std::floor(v) && std::fabs(v) < 1e15) return std::to_string(static_cast<long long>(v));
-    std::ostringstream o;
-    o << v;
-    return o.str();
-}
-
-std::string kind_name(grim::SchemaClassKind k) {
-    switch (k) {
-        case grim::SchemaClassKind::Base: return "base";
-        case grim::SchemaClassKind::Point: return "point";
-        case grim::SchemaClassKind::Solid: return "solid";
-    }
-    return "?";
-}
-
-// Name of the class (cls or one of its bases) whose own fields hold `f`.
-std::string_view owner_of(const grim::EntitySchema& s, const grim::SchemaClass& cls, const grim::SchemaField* f) {
-    for (const grim::SchemaField& own : s.fields(cls)) {
-        if (&own == f) return cls.name;
-    }
-    for (const grim::u32 a : s.ancestors(cls)) {
-        for (const grim::SchemaField& own : s.fields(s.class_at(a))) {
-            if (&own == f) return s.class_at(a).name;
-        }
-    }
-    return {};
-}
-
-void own_flag_rows(std::ostringstream& o, const grim::EntitySchema& s, const grim::SchemaClass& cls) {
-    for (const grim::SchemaFlag& fl : s.flags(cls)) {
-        o << "| " << fl.bit << " | " << cell(fl.label) << " | " << (fl.on ? "on" : "off") << " | " << cell(cls.name)
-          << " |\n";
-    }
-}
-
-void flag_rows(std::ostringstream& o, const grim::EntitySchema& s, const grim::SchemaClass& cls) {
-    own_flag_rows(o, s, cls);
-    for (const grim::u32 a : s.ancestors(cls)) own_flag_rows(o, s, s.class_at(a));
-}
-
-// ---- Commands ---------------------------------------------------------------------------------
+// ---- Commands ----
 
 struct Args {
     std::vector<std::string> positional;
@@ -172,7 +113,6 @@ void usage(std::ostream& err) {
     err << "usage:\n"
            "  defc check <entities.gdf>\n"
            "  defc fgd <entities.gdf> -o <out.fgd> [--check]\n"
-           "  defc catalogue <entities.gdf> -o <out.md> [--check]\n"
            "  defc manifest <game.gdf> [--id <project>]\n"
            "  defc defs <defschema.gdf> <definitions.gdf>... [--werror] [--content <dir>]\n";
 }
@@ -283,81 +223,6 @@ std::string fgd_text(const grim::EntitySchema& s, const std::string& source) {
     return o.str();
 }
 
-std::string catalogue_text(const grim::EntitySchema& s, const std::string& source) {
-    std::ostringstream o;
-    o << "# Entity catalogue\n\n"
-      << "<!-- GENERATED from " << source << " by `defc catalogue`; do not edit.\n"
-      << "     `python3 tools/dev.py validate --fix` regenerates it. -->\n\n"
-      << "Every map entity class of the project, generated from the entity schema\n"
-      << "([" << source << "](../../" << source << "); format and rules in\n"
-      << "[entity-schema.md](entity-schema.md)). Inherited keys are listed with the\n"
-      << "base that declares them. *Hidden* classes and keys are valid in maps but\n"
-      << "not offered by the editor. Every entity may also carry `classname`,\n"
-      << "`origin` (point classes), `model` (solid classes, `*N` after compilation)\n"
-      << "and TrenchBroom's `_tb_*` keys.\n\n";
-
-    o << "| Class | Kind | Description |\n|---|---|---|\n";
-    for (const grim::SchemaClass& c : s.classes()) {
-        if (c.kind == grim::SchemaClassKind::Base) continue;
-        o << "| [`" << c.name << "`](#" << c.name << ") | " << kind_name(c.kind) << (c.hidden ? ", hidden" : "")
-          << " | " << cell(c.help) << " |\n";
-    }
-    for (const grim::SchemaClass& c : s.classes()) {
-        if (!c.section.empty()) o << "\n## " << c.section << "\n";
-        if (c.kind == grim::SchemaClassKind::Base) continue;
-        o << "\n### " << c.name << "\n\n";
-        if (!c.help.empty()) o << c.help << "\n\n";
-        o << "Kind: " << kind_name(c.kind) << (c.hidden ? " (hidden)" : "");
-        if (c.base_count) {
-            o << " · bases:";
-            bool sep = false;
-            for (const grim::u32 b : s.bases(c)) {
-                o << (sep ? "," : "") << " `" << s.class_at(b).name << '`';
-                sep = true;
-            }
-        }
-        if (c.has_size) {
-            o << " · editor box: " << c.size[0] << ' ' << c.size[1] << ' ' << c.size[2] << " to " << c.size[3] << ' '
-              << c.size[4] << ' ' << c.size[5];
-        }
-        o << "\n";
-        std::ostringstream rows;
-        s.for_each_field(c, [&](const grim::SchemaField& f) {
-            std::string range;
-            if (f.has_min || f.has_max) {
-                range = (f.has_min ? fmt_number(f.min) : "") + " .. " + (f.has_max ? fmt_number(f.max) : "");
-            }
-            if (f.type == grim::SchemaFieldType::Choices) {
-                for (const grim::SchemaChoice& ch : s.choices(f)) {
-                    if (!range.empty()) range += "<br>";
-                    range += code(ch.value) + " " + cell(ch.label);
-                }
-            }
-            std::string desc = cell(f.label);
-            if (!f.help.empty()) desc += ": " + cell(f.help);
-            std::string notes;
-            if (f.required) notes += "required";
-            if (f.hidden) notes += notes.empty() ? "hidden" : ", hidden";
-            const std::string_view owner = owner_of(s, c, &f);
-            if (owner != c.name) notes += (notes.empty() ? "from " : ", from ") + str(owner);
-            rows << "| `" << f.name << "` | " << grim::schema_field_type_name(f.type) << " | "
-                 << (f.has_default ? code(f.default_value) : std::string()) << " | " << range << " | " << desc << " | "
-                 << notes << " |\n";
-        });
-        const std::string field_rows = rows.str();
-        if (!field_rows.empty()) {
-            o << "\n| Key | Type | Default | Range / choices | Meaning | Notes |\n|---|---|---|---|---|---|\n"
-              << field_rows;
-        }
-        std::ostringstream flags;
-        flag_rows(flags, s, c);
-        if (!flags.str().empty()) {
-            o << "\n| `spawnflags` bit | Meaning | Editor default | Declared by |\n|---|---|---|---|\n" << flags.str();
-        }
-    }
-    return o.str();
-}
-
 namespace {
 
 // defc defs: every definition file against the typed schema (defs_check.h).
@@ -407,7 +272,7 @@ int run(int argc, const char* const* argv, std::ostream& out, std::ostream& err)
         usage(err);
         return kExitUsage;
     }
-    if (cmd == "check" || cmd == "fgd" || cmd == "catalogue") {
+    if (cmd == "check" || cmd == "fgd") {
         if (a.positional.size() != 1 || (cmd != "check" && a.out_path.empty())) {
             usage(err);
             return kExitUsage;
@@ -427,8 +292,7 @@ int run(int argc, const char* const* argv, std::ostream& out, std::ostream& err)
                 << " bases)\n";
             return kExitOk;
         }
-        if (cmd == "fgd") return emit(a.out_path, fgd_text(schema, a.positional[0]), a.check, "FGD", out, err);
-        return emit(a.out_path, catalogue_text(schema, a.positional[0]), a.check, "catalogue", out, err);
+        return emit(a.out_path, fgd_text(schema, a.positional[0]), a.check, "FGD", out, err);
     }
     if (cmd == "defs") return run_defs(a, out, err);
     if (cmd == "manifest") {

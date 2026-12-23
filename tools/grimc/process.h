@@ -1,9 +1,6 @@
-// Running external programs (ericw-tools) as child processes.
-//
-// The program's stdout and stderr are captured together. Implementations:
-// process_posix.cpp (fork + execve, pipe) and process_win32.cpp
-// (CreateProcess with an inherited pipe). GPL tools are only ever run as
-// separate programs (PROJECT_PLAN §22).
+// Running external programs (ericw-tools) as child processes. The program's stdout and stderr are captured together.
+// Implementations: process_posix.cpp (fork + execve, pipe) and process_win32.cpp (CreateProcess with an inherited
+// pipe). GPL tools are only ever run as separate programs.
 #pragma once
 
 #include <string>

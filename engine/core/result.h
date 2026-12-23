@@ -1,21 +1,4 @@
 // Error handling without exceptions.
-//
-//   Result<T>  holds either a T or an Error.
-//   Status     = Result<void>: success or an Error.
-//
-//   grim::Result<Texture> load_texture(const char* path) {
-//       if (!exists) return grim::make_error(grim::ErrorCode::NotFound, "no texture '%s'", path);
-//       return texture;                       // implicit success
-//   }
-//   grim::Status save() {
-//       GRIM_TRY(write_header());             // propagates the Error
-//       return {};                            // success (or Status::success())
-//   }
-//   auto r = load_texture("x");
-//   if (!r) grim::log_warn("%s", r.error().message);
-//   Texture& t = r.value();
-//
-// value() on an error (and error() on a success) asserts.
 #pragma once
 
 #include <new>
@@ -39,8 +22,6 @@ enum class ErrorCode : u8 {
     Timeout,
     Internal,
 };
-
-const char* error_code_name(ErrorCode code);  // "not found", "corrupt", ...
 
 struct Error {
     ErrorCode code = ErrorCode::None;

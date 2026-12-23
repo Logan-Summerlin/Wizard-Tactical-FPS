@@ -1,6 +1,5 @@
-// RingBuffer<T, N>: fixed-capacity FIFO with inline storage. Index 0 is the
-// oldest element. push_back fails when full; push_back_overwrite discards the
-// oldest element instead (history buffers, snapshot windows).
+// RingBuffer<T, N>: fixed-capacity FIFO with inline storage. Index 0 is the oldest element. push_back fails when full;
+// push_back_overwrite discards the oldest element instead (history buffers, snapshot windows).
 #pragma once
 
 #include <new>
@@ -38,18 +37,6 @@ public:
         new (slot(physical(size_))) T(value);
         ++size_;
         return true;
-    }
-
-    // Appends, dropping the oldest element when full. When full the oldest
-    // slot is overwritten in place (copy assignment), so `value` may be an
-    // element of this buffer, even the oldest one.
-    void push_back_overwrite(const T& value) {
-        if (size_ == N) {
-            *slot(head_) = value;
-            head_ = (head_ + 1) % N;
-            return;
-        }
-        push_back(value);
     }
 
     // Removes the oldest element, optionally moving it to *out.

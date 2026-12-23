@@ -1,4 +1,4 @@
-// Status effects (docs/design/spells.md 5.5).
+// Status effects.
 #include "game/shared/status.h"
 
 namespace game {

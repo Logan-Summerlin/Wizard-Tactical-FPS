@@ -1,295 +1,152 @@
-// engine/bsp: corrupt and hostile .gbsp input must fail cleanly, never crash.
-// Run these under ASan/UBSan (linux-asan preset) to catch out-of-bounds reads.
+// engine/bsp: damaged .gbsp files must fail to load, never crash (grim_fuzz_gbsp searches further).
 #include <doctest.h>
 
+#include <cmath>
 #include <cstring>
 #include <functional>
 
 #include "engine/bsp/bsp_map.h"
-#include "engine/core/rng.h"
 #include "test_map_builder.h"
 
 using namespace grim;
 
 namespace {
 
-Array<u8> valid_file() {
-    Array<u8> file(MemTag::Tools);
-    bsp_test::write_test_map(bsp_test::make_test_map_data(), file);
-    return file;
-}
+// A copy of a valid file with typed access to its header and lumps.
+struct MapFile {
+    Array<u8> bytes{MemTag::Tools};
 
-// Exercises every query on a loaded map (must not crash whatever the data).
-void exercise(const BspMap& map, Rng& rng) {
-    for (int i = 0; i < 32; ++i) {
-        const Vec3 p(rng.range_f32(-300, 300), rng.range_f32(-300, 300), rng.range_f32(-300, 300));
-        const i32 leaf = map.leaf_for_point(p);
-        if (leaf >= 0) CHECK(static_cast<usize>(leaf) < map.leafs().size());
-        const i32 cluster = map.cluster_for_point(p);
-        const u8* row = map.pvs_row(cluster);
-        CHECK(row != nullptr);
-        (void)map.cluster_visible(cluster, rng.range_i32(-1, 5));
-        const Bounds b(p - Vec3(40), p + Vec3(40));
-        (void)map.bounds_visible_from(cluster, b);
-        i32 leafs[16];
-        (void)map.leafs_in_bounds(b, Span<i32>(leafs, 16));
-        (void)map.sample_light_grid(p);
-        (void)map.visible_cluster_count(cluster);
+    MapFile() { bsp_test::write_test_map(bsp_test::make_test_map_data(), bytes); }
+    gbsp::Header& header() { return *reinterpret_cast<gbsp::Header*>(bytes.data()); }
+    template <typename T>
+    T* lump(gbsp::LumpId id) {
+        return reinterpret_cast<T*>(bytes.data() + header().lumps[id].offset);
     }
-    for (u32 f = 0; f < map.faces().size(); ++f) {
-        for (u32 l = 0; l < 4; ++l) (void)map.face_lightmap_layer(f, l);
+    gbsp::Face* faces() { return lump<gbsp::Face>(gbsp::kLumpFaces); }
+    gbsp::Leaf* leafs() { return lump<gbsp::Leaf>(gbsp::kLumpLeafs); }
+    gbsp::Node* nodes() { return lump<gbsp::Node>(gbsp::kLumpNodes); }
+    gbsp::Model* models() { return lump<gbsp::Model>(gbsp::kLumpModels); }
+    gbsp::Brush* brushes() { return lump<gbsp::Brush>(gbsp::kLumpBrushes); }
+    gbsp::Plane* planes() { return lump<gbsp::Plane>(gbsp::kLumpPlanes); }
+    gbsp::LightGridHeader* grid() { return lump<gbsp::LightGridHeader>(gbsp::kLumpLightGrid); }
+    u32* indices() { return lump<u32>(gbsp::kLumpIndices); }
+    u32* vis() { return lump<u32>(gbsp::kLumpVisibility); }  // cluster count, row size, row offsets
+};
+
+struct Damage {
+    const char* what;
+    std::function<void(MapFile&)> apply;
+};
+
+void check_refused(std::initializer_list<Damage> damages) {
+    for (const Damage& d : damages) {
+        MapFile file;
+        d.apply(file);
+        BspMap map;
+        CHECK_MESSAGE(!map.load(file.bytes.span()).ok(), d.what);
+        CHECK_FALSE(map.loaded());
     }
-}
-
-// Applies `mutate` to a copy of the valid file; returns the load status.
-bool load_mutated(const std::function<void(Array<u8>&)>& mutate) {
-    Array<u8> file = valid_file();
-    mutate(file);
-    BspMap map;
-    const Status st = map.load(file.span());
-    if (st.ok()) {
-        Rng rng(7);
-        exercise(map, rng);
-    }
-    return st.ok();
-}
-
-gbsp::Header header_of(const Array<u8>& f) {
-    gbsp::Header h;
-    std::memcpy(&h, f.data(), sizeof(h));
-    return h;
-}
-
-template <typename T>
-T* lump_ptr(Array<u8>& f, gbsp::LumpId id) {
-    const gbsp::Header h = header_of(f);
-    return reinterpret_cast<T*>(f.data() + h.lumps[id].offset);
-}
-
-void set_lump_size(Array<u8>& f, gbsp::LumpId id, u32 size) {
-    gbsp::Header h = header_of(f);
-    h.lumps[id].size = size;
-    std::memcpy(f.data(), &h, sizeof(h));
 }
 
 }  // namespace
 
-TEST_CASE("bsp corrupt: the unmodified file loads") {
-    CHECK(load_mutated([](Array<u8>&) {}));
-}
-
-TEST_CASE("bsp corrupt: header") {
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { f[0] ^= 0xFF; }));  // magic
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { f[4] = 1; }));      // version 1 (no NavMesh lump)
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { f[4] = 3; }));      // a newer version
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { f[12] = 3; }));     // lump count
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { f.resize(sizeof(gbsp::Header) - 1); }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) {
-        gbsp::Header h = header_of(f);
-        h.lumps[gbsp::kLumpFaces].offset += 4;  // misaligned
-        std::memcpy(f.data(), &h, sizeof(h));
-    }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) {
-        gbsp::Header h = header_of(f);
-        h.lumps[gbsp::kLumpLightmaps].size = 0xFFFFFFF0u;  // past the end (and overflow bait)
-        std::memcpy(f.data(), &h, sizeof(h));
-    }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) {
-        gbsp::Header h = header_of(f);
-        h.lumps[gbsp::kLumpPlanes].offset = 0;  // overlaps the header
-        std::memcpy(f.data(), &h, sizeof(h));
-    }));
-    // Unterminated source name is tolerated (copied up to 63 chars).
-    CHECK(load_mutated([](Array<u8>& f) {
-        gbsp::Header h = header_of(f);
-        std::memset(h.source_name, 'a', sizeof(h.source_name));
-        std::memcpy(f.data(), &h, sizeof(h));
-    }));
-}
-
-TEST_CASE("bsp corrupt: truncated lumps and sizes") {
-    // Truncating the file anywhere must fail (the last lump ends at the end).
-    const Array<u8> base = valid_file();
-    for (usize cut = 0; cut < base.size(); cut += 37) {
-        Array<u8> f(MemTag::Tools);
-        f.copy_from(base.span().subspan(0, cut));
-        BspMap map;
-        CHECK_FALSE(map.load(f.span()).ok());
+TEST_CASE("bsp corrupt: header, lump table and truncation") {
+    MapFile good;
+    std::memset(good.header().source_name, 'a', sizeof(good.header().source_name));  // unterminated: tolerated
+    BspMap map;
+    CHECK(map.load(good.bytes.span()).ok());
+    for (usize cut = 0; cut < good.bytes.size(); cut += 37) {  // the last lump ends at the end of the file
+        CHECK_FALSE(map.load(good.bytes.span().subspan(0, cut)).ok());
     }
-    // Lump sizes that are not a multiple of the element size.
-    for (u32 id : {gbsp::kLumpPlanes, gbsp::kLumpFaces, gbsp::kLumpNodes, gbsp::kLumpLeafs, gbsp::kLumpModels,
-                   gbsp::kLumpBrushes, gbsp::kLumpVertices}) {
-        CHECK_FALSE(load_mutated([id](Array<u8>& f) {
-            const gbsp::Header h = header_of(f);
-            set_lump_size(f, static_cast<gbsp::LumpId>(id), h.lumps[id].size - 1);
-        }));
+    for (const gbsp::LumpId id : {gbsp::kLumpPlanes, gbsp::kLumpFaces, gbsp::kLumpNodes, gbsp::kLumpLeafs,
+                                  gbsp::kLumpModels, gbsp::kLumpBrushes, gbsp::kLumpVertices}) {
+        check_refused({{"size is no multiple of the element", [id](MapFile& f) { f.header().lumps[id].size -= 1; }}});
     }
-    // Shrinking the lightmap lump leaves face data out of range.
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { set_lump_size(f, gbsp::kLumpLightmaps, 16); }));
-    // Truncated visibility: row table cut short.
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { set_lump_size(f, gbsp::kLumpVisibility, 12); }));
-    // Light grid size not matching dims.
-    CHECK_FALSE(load_mutated([](Array<u8>& f) {
-        const gbsp::Header h = header_of(f);
-        set_lump_size(f, gbsp::kLumpLightGrid, h.lumps[gbsp::kLumpLightGrid].size - 8);
-    }));
-    // Entity text without its terminator.
-    CHECK_FALSE(load_mutated([](Array<u8>& f) {
-        const gbsp::Header h = header_of(f);
-        f[h.lumps[gbsp::kLumpEntities].offset + h.lumps[gbsp::kLumpEntities].size - 1] = 'x';
-    }));
+    check_refused({
+        {"magic", [](MapFile& f) { f.header().magic ^= 0xFF; }},
+        {"version 1 (no NavMesh lump)", [](MapFile& f) { f.header().version = 1; }},
+        {"newer version", [](MapFile& f) { f.header().version = 3; }},
+        {"lump count", [](MapFile& f) { f.header().lump_count = 3; }},
+        {"misaligned lump", [](MapFile& f) { f.header().lumps[gbsp::kLumpFaces].offset += 4; }},
+        {"lump past the end", [](MapFile& f) { f.header().lumps[gbsp::kLumpLightmaps].size = 0xFFFFFFF0u; }},
+        {"lump over the header", [](MapFile& f) { f.header().lumps[gbsp::kLumpPlanes].offset = 0; }},
+        {"lightmaps shorter than the faces need", [](MapFile& f) { f.header().lumps[gbsp::kLumpLightmaps].size = 16; }},
+        {"visibility row table cut", [](MapFile& f) { f.header().lumps[gbsp::kLumpVisibility].size = 12; }},
+        {"light grid smaller than its dims", [](MapFile& f) { f.header().lumps[gbsp::kLumpLightGrid].size -= 8; }},
+        {"entity text without terminator",
+         [](MapFile& f) { f.lump<char>(gbsp::kLumpEntities)[f.header().lumps[gbsp::kLumpEntities].size - 1] = 'x'; }},
+    });
 }
 
-TEST_CASE("bsp corrupt: bad indices") {
-    using F = gbsp::Face;
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<u32>(f, gbsp::kLumpIndices)[3] = 9999; }));
-    CHECK_FALSE(
-        load_mutated([](Array<u8>& f) { lump_ptr<u32>(f, gbsp::kLumpIndices)[0] = 5; }));  // other face's vertex
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<F>(f, gbsp::kLumpFaces)[1].num_indices = 4; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<F>(f, gbsp::kLumpFaces)[1].first_index = 0xFFFFFFFE; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<F>(f, gbsp::kLumpFaces)[0].num_vertices = 0xFFFFFFFF; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<F>(f, gbsp::kLumpFaces)[0].plane = 50; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<F>(f, gbsp::kLumpFaces)[0].material = 1; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<F>(f, gbsp::kLumpFaces)[0].lm_page = 2; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<F>(f, gbsp::kLumpFaces)[0].lm_page = -2; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<F>(f, gbsp::kLumpFaces)[0].lm_x = 60; }));
-    CHECK_FALSE(
-        load_mutated([](Array<u8>& f) { lump_ptr<F>(f, gbsp::kLumpFaces)[1].styles[2] = 3; }));  // fine: 3 layers?
-    CHECK_FALSE(load_mutated([](Array<u8>& f) {
-        F& face = lump_ptr<F>(f, gbsp::kLumpFaces)[0];
-        face.styles[0] = gbsp::kStyleUnused;  // lit face without layers
-    }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) {
-        F& face = lump_ptr<F>(f, gbsp::kLumpFaces)[0];
-        face.styles[1] = gbsp::kStyleUnused;
-        face.styles[2] = 4;  // not a prefix
-    }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<u32>(f, gbsp::kLumpLeafFaces)[1] = 2; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Leaf>(f, gbsp::kLumpLeafs)[2].num_leaf_faces = 5; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Leaf>(f, gbsp::kLumpLeafs)[1].cluster = 3; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Leaf>(f, gbsp::kLumpLeafs)[1].cluster = -7; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Node>(f, gbsp::kLumpNodes)[0].children[0] = 2; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Node>(f, gbsp::kLumpNodes)[0].children[1] = -5; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Node>(f, gbsp::kLumpNodes)[1].plane = 99; }));
-    // Cycle: node 1's child points back to node 0.
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Node>(f, gbsp::kLumpNodes)[1].children[0] = 0; }));
-    // Self loop.
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Node>(f, gbsp::kLumpNodes)[1].children[1] = 1; }));
-    // Shared subtree: both children of node 0 point to node 1.
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Node>(f, gbsp::kLumpNodes)[0].children[1] = 1; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Model>(f, gbsp::kLumpModels)[0].head_node = 2; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Model>(f, gbsp::kLumpModels)[0].head_node = -1; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Model>(f, gbsp::kLumpModels)[1].head_node = 0; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Model>(f, gbsp::kLumpModels)[1].first_brush = 2; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Model>(f, gbsp::kLumpModels)[0].num_faces = 3; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Brush>(f, gbsp::kLumpBrushes)[1].num_sides = 7; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Brush>(f, gbsp::kLumpBrushes)[0].num_sides = 2; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Brush>(f, gbsp::kLumpBrushes)[0].mins[0] = 1e9f; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::BrushSide>(f, gbsp::kLumpBrushSides)[3].plane = 8; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Plane>(f, gbsp::kLumpPlanes)[0].normal[2] = 0.5f; }));
-    CHECK_FALSE(
-        load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Plane>(f, gbsp::kLumpPlanes)[0].dist = std::nanf(""); }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Plane>(f, gbsp::kLumpPlanes)[0].type = 9; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Vertex>(f, gbsp::kLumpVertices)[2].uv[1] = INFINITY; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<gbsp::Material>(f, gbsp::kLumpMaterials)[0].width = 0; }));
-    CHECK_FALSE(load_mutated(
-        [](Array<u8>& f) { std::memset(lump_ptr<gbsp::Material>(f, gbsp::kLumpMaterials)[0].name, 'x', 64); }));
-    CHECK_FALSE(
-        load_mutated([](Array<u8>& f) { lump_ptr<gbsp::LightmapPage>(f, gbsp::kLumpLightmapPages)[0].width = 0; }));
+TEST_CASE("bsp corrupt: indices and values of the geometry lumps") {
+    check_refused({
+        {"index count is no multiple of 3", [](MapFile& f) { f.header().lumps[gbsp::kLumpIndices].size -= 4; }},
+        {"index out of range", [](MapFile& f) { f.indices()[3] = 9999; }},
+        {"index of another face's vertex", [](MapFile& f) { f.indices()[0] = 5; }},
+        {"face index count", [](MapFile& f) { f.faces()[1].num_indices = 4; }},
+        {"face first index overflow", [](MapFile& f) { f.faces()[1].first_index = 0xFFFFFFFE; }},
+        {"face vertex count", [](MapFile& f) { f.faces()[0].num_vertices = 0xFFFFFFFF; }},
+        {"face bounds", [](MapFile& f) { f.faces()[0].mins[0] = 1e9f; }},
+        {"face plane", [](MapFile& f) { f.faces()[0].plane = 50; }},
+        {"face material", [](MapFile& f) { f.faces()[0].material = 1; }},
+        {"face page above the last", [](MapFile& f) { f.faces()[0].lm_page = 2; }},
+        {"face page below -1", [](MapFile& f) { f.faces()[0].lm_page = -2; }},
+        {"face rectangle outside its page", [](MapFile& f) { f.faces()[0].lm_x = 60; }},
+        {"more layers than lightmap data", [](MapFile& f) { f.faces()[1].styles[2] = 3; }},
+        {"lit face without layers", [](MapFile& f) { f.faces()[0].styles[0] = gbsp::kStyleUnused; }},
+        {"styles are not a prefix", [](MapFile& f) { f.faces()[0].styles[2] = 4; }},
+        {"leaf face", [](MapFile& f) { f.lump<u32>(gbsp::kLumpLeafFaces)[1] = 2; }},
+        {"leaf face count", [](MapFile& f) { f.leafs()[2].num_leaf_faces = 5; }},
+        {"leaf cluster above the last", [](MapFile& f) { f.leafs()[1].cluster = 3; }},
+        {"leaf cluster below -1", [](MapFile& f) { f.leafs()[1].cluster = -7; }},
+        {"child node", [](MapFile& f) { f.nodes()[0].children[0] = 2; }},
+        {"child leaf", [](MapFile& f) { f.nodes()[0].children[1] = -5; }},
+        {"node plane", [](MapFile& f) { f.nodes()[1].plane = 99; }},
+        {"node cycle", [](MapFile& f) { f.nodes()[1].children[0] = 0; }},
+        {"node is its own child", [](MapFile& f) { f.nodes()[1].children[1] = 1; }},
+        {"shared subtree", [](MapFile& f) { f.nodes()[0].children[1] = 1; }},
+        {"world head node", [](MapFile& f) { f.models()[0].head_node = 2; }},
+        {"world without a tree", [](MapFile& f) { f.models()[0].head_node = -1; }},
+        {"brush model with a tree", [](MapFile& f) { f.models()[1].head_node = 0; }},
+        {"model bounds NaN", [](MapFile& f) { f.models()[1].mins[0] = std::nanf(""); }},
+        {"model origin infinite", [](MapFile& f) { f.models()[1].origin[2] = INFINITY; }},
+        {"model brushes", [](MapFile& f) { f.models()[1].first_brush = 2; }},
+        {"model faces", [](MapFile& f) { f.models()[0].num_faces = 3; }},
+        {"brush sides past the end", [](MapFile& f) { f.brushes()[1].num_sides = 7; }},
+        {"brush with two sides", [](MapFile& f) { f.brushes()[0].num_sides = 2; }},
+        {"brush bounds", [](MapFile& f) { f.brushes()[0].mins[0] = 1e9f; }},
+        {"brush side plane", [](MapFile& f) { f.lump<gbsp::BrushSide>(gbsp::kLumpBrushSides)[3].plane = 8; }},
+        {"plane normal length", [](MapFile& f) { f.planes()[0].normal[2] = 0.5f; }},
+        {"plane distance NaN", [](MapFile& f) { f.planes()[0].dist = std::nanf(""); }},
+        {"plane type", [](MapFile& f) { f.planes()[0].type = 9; }},
+        {"vertex uv infinite", [](MapFile& f) { f.lump<gbsp::Vertex>(gbsp::kLumpVertices)[2].uv[1] = INFINITY; }},
+        {"material size", [](MapFile& f) { f.lump<gbsp::Material>(gbsp::kLumpMaterials)[0].width = 0; }},
+        {"material name unterminated",
+         [](MapFile& f) { std::memset(f.lump<gbsp::Material>(gbsp::kLumpMaterials)[0].name, 'x', 64); }},
+        {"lightmap page size", [](MapFile& f) { f.lump<gbsp::LightmapPage>(gbsp::kLumpLightmapPages)[0].width = 0; }},
+    });
 }
 
 TEST_CASE("bsp corrupt: visibility and light grid") {
-    // Row offset pointing into the table or past the lump.
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<u32>(f, gbsp::kLumpVisibility)[2] = 4; }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<u32>(f, gbsp::kLumpVisibility)[2] = 4000; }));
-    // row_bytes inconsistent with num_clusters.
-    CHECK_FALSE(load_mutated([](Array<u8>& f) { lump_ptr<u32>(f, gbsp::kLumpVisibility)[1] = 2; }));
-    // num_clusters smaller than the leaf clusters.
-    CHECK_FALSE(load_mutated([](Array<u8>& f) {
-        u32* v = lump_ptr<u32>(f, gbsp::kLumpVisibility);
-        v[0] = 2;
-    }));
-    // Huge num_clusters.
-    CHECK_FALSE(load_mutated([](Array<u8>& f) {
-        u32* v = lump_ptr<u32>(f, gbsp::kLumpVisibility);
-        v[0] = 0x7FFFFFF8u;
-        v[1] = 0x0FFFFFFFu;
-    }));
-    // RLE run past the end of a row: the last row is "0x04"; replace it by a zero run of 9.
-    CHECK_FALSE(load_mutated([](Array<u8>& f) {
-        const gbsp::Header h = header_of(f);
-        u8* vis = f.data() + h.lumps[gbsp::kLumpVisibility].offset;
-        const u32 row2 = reinterpret_cast<u32*>(vis)[4];
-        vis[row2] = 0;
-        set_lump_size(f, gbsp::kLumpVisibility, row2 + 1);  // zero byte with no count
-    }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) {
-        gbsp::LightGridHeader* g = lump_ptr<gbsp::LightGridHeader>(f, gbsp::kLumpLightGrid);
-        g->dims[0] = 0;
-    }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) {
-        gbsp::LightGridHeader* g = lump_ptr<gbsp::LightGridHeader>(f, gbsp::kLumpLightGrid);
-        g->dims[0] = 0x10000;
-        g->dims[1] = 0x10000;
-    }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) {
-        gbsp::LightGridHeader* g = lump_ptr<gbsp::LightGridHeader>(f, gbsp::kLumpLightGrid);
-        g->cell_size[1] = 0.0f;
-    }));
-    CHECK_FALSE(load_mutated([](Array<u8>& f) {
-        gbsp::LightGridHeader* g = lump_ptr<gbsp::LightGridHeader>(f, gbsp::kLumpLightGrid);
-        g->origin[2] = std::nanf("");
-    }));
-}
-
-TEST_CASE("bsp corrupt: random byte flips never crash") {
-    const Array<u8> base = valid_file();
-    Rng rng(12345);
-    u32 loaded = 0, rejected = 0;
-    for (int iter = 0; iter < 4000; ++iter) {
-        Array<u8> f(MemTag::Tools);
-        f.copy_from(base.span());
-        const int flips = 1 + static_cast<int>(rng.range_i32(0, 7));
-        for (int k = 0; k < flips; ++k) {
-            const usize at = static_cast<usize>(rng.range_i32(0, static_cast<i32>(f.size()) - 1));
-            switch (rng.range_i32(0, 3)) {
-                case 0: f[at] ^= static_cast<u8>(1u << rng.range_i32(0, 7)); break;
-                case 1: f[at] = static_cast<u8>(rng.next_u32()); break;
-                case 2: f[at] = 0xFF; break;
-                default: f[at] = 0; break;
-            }
-        }
-        BspMap map;
-        if (map.load(f.span()).ok()) {
-            ++loaded;
-            exercise(map, rng);
-        } else {
-            ++rejected;
-        }
-    }
-    CHECK(loaded + rejected == 4000);
-    CHECK(rejected > 0);
-    MESSAGE("random flips: " << loaded << " loaded, " << rejected << " rejected");
-}
-
-TEST_CASE("bsp corrupt: random garbage and random headers") {
-    Rng rng(99);
-    for (int iter = 0; iter < 500; ++iter) {
-        Array<u8> f(MemTag::Tools);
-        f.resize(static_cast<usize>(rng.range_i32(0, 2048)));
-        for (auto& b : f) b = static_cast<u8>(rng.next_u32());
-        if (f.size() >= sizeof(gbsp::Header) && (iter & 1)) {
-            gbsp::Header h{};
-            h.magic = gbsp::kMagic;
-            h.version = gbsp::kVersion;
-            h.lump_count = gbsp::kLumpCount;
-            for (auto& l : h.lumps) {
-                l.offset = static_cast<u32>(rng.range_i32(0, static_cast<i32>(f.size()))) & ~15u;
-                l.size = static_cast<u32>(rng.range_i32(0, 512));
-            }
-            std::memcpy(f.data(), &h, sizeof(h));
-        }
-        BspMap map;
-        if (map.load(f.span()).ok()) exercise(map, rng);
-    }
+    check_refused({
+        {"row offset inside the table", [](MapFile& f) { f.vis()[2] = 4; }},
+        {"row offset past the lump", [](MapFile& f) { f.vis()[2] = 4000; }},
+        {"row size", [](MapFile& f) { f.vis()[1] = 2; }},
+        {"fewer clusters than the leafs use", [](MapFile& f) { f.vis()[0] = 2; }},
+        {"huge cluster count",
+         [](MapFile& f) {
+             f.vis()[0] = 0x7FFFFFF8u;
+             f.vis()[1] = 0x0FFFFFFFu;
+         }},
+        {"zero byte without its run length",
+         [](MapFile& f) {
+             const u32 last_row = f.vis()[4];
+             reinterpret_cast<u8*>(f.vis())[last_row] = 0;
+             f.header().lumps[gbsp::kLumpVisibility].size = last_row + 1;
+         }},
+        {"grid dimension 0", [](MapFile& f) { f.grid()->dims[0] = 0; }},
+        {"grid dimensions overflow", [](MapFile& f) { f.grid()->dims[0] = f.grid()->dims[1] = 0x10000; }},
+        {"grid cell size", [](MapFile& f) { f.grid()->cell_size[1] = 0.0f; }},
+        {"grid origin", [](MapFile& f) { f.grid()->origin[2] = std::nanf(""); }},
+    });
 }

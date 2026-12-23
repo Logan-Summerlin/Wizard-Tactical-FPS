@@ -259,9 +259,8 @@ struct ComponentStep {
     bool vm = false;      // drawn with the viewmodel
 };
 
-// The update_* functions below draw or advance one component type for this
-// frame. Like update_component they return false when the component is
-// finished.
+// The update_* functions below draw or advance one component type for this frame. Like update_component they return
+// false when the component is finished.
 
 bool update_sprite(const FxComponentDef& d, const Instance& inst, const CompState& cs, const ComponentStep& step) {
     SpriteDrawDesc sd;
@@ -414,9 +413,8 @@ bool update_dlight(const FxComponentDef& d, const Instance& inst, const Componen
     return true;
 }
 
-// Per-component update. `local` = seconds since the component started,
-// `fade` = 1 while active, falling to 0 over fade_out. Returns false when
-// the component is finished.
+// Per-component update. `local` = seconds since the component started, `fade` = 1 while active, falling to 0 over
+// fade_out. Returns false when the component is finished.
 bool update_component(Instance& inst, u32 index, const FxComponentDef& d, f32 local, f32 dt, f32 fade, bool active,
                       f32 length, FxState& s) {
     CompState& cs = inst.comps[index];
@@ -654,17 +652,6 @@ u32 fx_drain_sound_events(FxSoundEvent* out, u32 max) {
         --s.sound_count;
     }
     return n;
-}
-
-f32 fx_shake_at(Vec3 point) {
-    const FxState& s = fs();
-    f32 sum = 0.0f;
-    for (u32 i = 0; i < s.shake_count; ++i) {
-        const Shake& k = s.shakes[i];
-        const f32 d = length(point - k.origin);
-        if (d < k.radius) sum += k.amplitude * (1.0f - d / k.radius);
-    }
-    return sum;
 }
 
 namespace scene_detail {

@@ -1,11 +1,6 @@
-// .gmdl: Grimoire model, version 1. Written by `modelc` (glTF 2.0 + .gqc sidecar),
-// read by engine/anim (skeleton, animation) and engine/render (meshes).
-//
-// Layout: Header, then each section at the offset given in the header
-// (16-byte aligned). Positions are 16-bit quantised inside the model bounds,
-// normals are octahedral snorm16, UVs are 16-bit quantised, skinning uses at
-// most 2 bones per vertex and at most kMaxBones bones per model (GPU skinning
-// with 3x4 matrices in one uniform block, PROJECT_PLAN §6.6).
+// .gmdl: Grimoire model, version 1. Written by `modelc` (glTF 2.0 + .gqc sidecar), read by engine/anim (skeleton,
+// animation) and engine/render (meshes). Layout: Header, then each section at the offset given in the header (16-byte
+// aligned).
 #pragma once
 
 #include <cstdint>
@@ -121,7 +116,7 @@ enum HitGroup : uint32_t {
     kHitLeg = 5,
 };
 
-// Oriented box in bone space (PROJECT_PLAN §8.7 hitboxes).
+// Oriented box in bone space.
 struct Hitbox {
     uint32_t bone;
     uint32_t group;  // HitGroup

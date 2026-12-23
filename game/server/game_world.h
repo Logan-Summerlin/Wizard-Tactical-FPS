@@ -1,39 +1,6 @@
-// GameWorld: the authoritative simulation of one map (PROJECT_PLAN 5.4, 5.7,
-// 9.6; docs/design/game.md).
-//
-// One GameWorld = one loaded map: the BspMap, its CollisionWorld, the parsed
-// map entities, the entity table with its component pools, players, movers,
-// triggers, training dummies, config strings and the events of the current
-// tick. It is deterministic: the same map, settings and per-tick inputs
-// (players added/removed, UserCmds, MoveVars, GameRules, cheats) produce
-// bit-identical states (state_hash()) on every compiler. It reads no cvars
-// and never allocates after load_map() returns.
-//
-//   GameWorld* w = grim::mem_new<GameWorld>(grim::MemTag::Game);
-//   GameWorldConfig cfg;  cfg.move_vars = sv_move_vars();  cfg.rules = rules;  cfg.items = &items;
-//   GRIM_TRY(w->load_map("ashford_gb", cfg));          // VFS maps/ashford_gb.gbsp
-//   i32 slot = w->add_player("runner", kTeamNone, true);
-//   each tick:  w->set_player_cmd(slot, cmd);  w->run_tick();  read w->events()
-//
-// Tick order (run_tick, docs/design/game.md 5.1):
-//   1. clear the event list and per-tick flags; GameSystem::on_tick_begin
-//   2. movers (entity index order): door/plat/portcullis state machines, move,
-//      push riders and overlapping players, block/crush/reverse
-//   3. training dummies (index order): respawn, strafe/crouch motion
-//   4. players (slot order): respawn when due; for each command (normally one
-//      per tick): item switch, pmove (world + movers + other characters'
-//      hulls) or noclip, movement events and fall damage, touch triggers /
-//      doors / plats, +use, GameSystem::on_player_cmd
-//   5. think callbacks (index order) whose next_think <= tick
-//   6. GameSystem::on_tick_end
-//   7. tick() advances; an attached recorder gets the state hash
-//
-// Extension points for the spell system (Spike D) and the netcode (Spike C)
-// that need no edits here: GameSystem (game_system.h) hooks, per-entity
-// think/touch/use callbacks (EntityFuncs), the Projectile component pool,
-// PlayerComponent::spell / status timers, apply_damage / apply_radius_damage
-// / apply_knockback, trace_shot / trace_hull, the event list, config strings,
-// fill_entity_state / fill_player_state, and WorldInputRecorder (demos).
+// GameWorld: the authoritative simulation of one map. One GameWorld = one loaded map: the BspMap, its CollisionWorld,
+// the parsed map entities, the entity table with its component pools, players, movers, triggers, training dummies,
+// config strings and the events of the current tick.
 #pragma once
 
 #include <string_view>
@@ -66,16 +33,14 @@ namespace game {
 
 class GameWorld;
 
-// ---- Map entity classes (gw_spawn.cpp) -----------------------------------------------------
-// The classes the spawner handles, by exact classname, in table order; a
-// classname starting with kSpawnWorldPrefix (ericw-tools detail variants) is
-// accepted too. The entity schema (content/defs/entities.gdf, ADR-0016)
-// declares exactly these classes (unit_game: spawn_schema_test.cpp).
+// ---- Map entity classes (gw_spawn.cpp) ----
+// The classes the spawner handles, by exact classname, in table order; a classname starting with kSpawnWorldPrefix
+// (ericw-tools detail variants) is accepted too.
 inline constexpr std::string_view kSpawnWorldPrefix = "func_detail_";
 u32 spawn_class_count();
 std::string_view spawn_class_name(u32 index);  // "" past the end
 
-// ---- Per-entity callbacks ------------------------------------------------------------------
+// ---- Per-entity callbacks ----
 using ThinkFn = void (*)(GameWorld& world, EntityHandle self);
 using TouchFn = void (*)(GameWorld& world, EntityHandle self, EntityHandle other);
 using UseFn = void (*)(GameWorld& world, EntityHandle self, EntityHandle activator);
@@ -87,7 +52,7 @@ struct EntityFuncs {
     void* user = nullptr;     // free for the owner of the entity
 };
 
-// ---- Components -----------------------------------------------------------------------------
+// ---- Components ----
 inline constexpr u8 kNoHeldItem = 0xFF;
 // UserCmd::item_select codes (kItemSelectNext, ... kItemSelectSlotBase) and
 // inventory_select_index() are in game/shared/items.h.
@@ -106,8 +71,8 @@ struct PlayerComponent {
     u8 last_held_index = kNoHeldItem;
     u8 inventory_count = 0;
     u16 inventory[kMaxInventory] = {};  // ItemTable ids
-    u32 item_switch_tick = 0;           // deploy finishes (Spike D may refuse casts before it)
-    f32 speed_scale = 1.0f;             // status effects (Spike D writes it; pmove reads it)
+    u32 item_switch_tick = 0;           // deploy finishes
+    f32 speed_scale = 1.0f;             // status effects (pmove reads it)
     u32 status_end_tick[kStatusCount] = {};
     u16 cheats = 0;  // kEntNoclip | kEntGod
     // Commands.
@@ -116,7 +81,7 @@ struct PlayerComponent {
     u32 queue_count = 0;
     UserCmd last_cmd{};  // last executed command
     u32 commands_executed = 0;
-    // Game modes (Sunder; docs/design/sunder.md).
+    // Game modes (Sunder).
     u32 gold = 0;
     u16 mode_flags = 0;  // PlayerModeFlags (entity_state.h)
     u16 assists = 0;
@@ -125,7 +90,7 @@ struct PlayerComponent {
     f32 round_damage_from[kMaxPlayers] = {};  // damage taken this life per attacker slot (assists)
     EntityHandle last_enemy_attacker;         // the last enemy player that damaged this player ...
     u32 last_enemy_damage_tick = 0;           // ... at this tick ...
-    u16 last_enemy_item = 0;                  // ... with this item (id + 1): kill credit for falls (economy.md 2.1)
+    u16 last_enemy_item = 0;                  // ... with this item (id + 1): kill credit for falls
     // Life cycle and stats.
     u32 spawn_tick = 0;
     u32 death_tick = 0;
@@ -136,11 +101,11 @@ struct PlayerComponent {
     f32 damage_taken = 0.0f;
     EntityHandle last_attacker;
     u32 next_lava_tick = 0;
-    Vec3 punch_angles;     // view punch (Spike D drift); not decayed by the world
+    Vec3 punch_angles;     // view punch; not decayed by the world
     Angles forced_angles;  // set by spawns/teleports
     u32 forced_angles_seq = 0;
-    PlayerSpellState spell;  // owned by the spell system (Spike D)
-    // Archetypes (docs/design/archetypes.md; game/server/sv_archetypes.cpp owns them).
+    PlayerSpellState spell;  // owned by the spell system
+    // Archetypes (game/server/sv_archetypes.cpp owns them).
     u8 archetype = 0;          // ArchetypeTable id + 1 (0: none: the Classic rule set, or not chosen yet)
     u8 signature_charges = 0;  // signature casts left this round
     u8 signature_flags = 0;    // sv_archetypes.cpp: the button was down, a cast is held
@@ -222,7 +187,7 @@ struct DummyComponent {
     u32 spawnflags = 0;  // 1 strafe, 2 crouch
     Vec3 home;           // hull centre at rest (on the floor)
     f32 yaw = 0.0f;
-    // Damage report (Spike D's tests read these).
+    // Damage report.
     u32 hits = 0;
     f32 total_damage = 0.0f;  // health damage since the map started
     f32 last_damage = 0.0f;
@@ -240,9 +205,8 @@ struct BreakableComponent {
     u32 spawnflags = 0;  // 1 only fire, 2 immune to melee, 4 breaks when touched by a moving player
 };
 
-// A summoned minion (PROJECT_PLAN 9.11, 11.1; game/server/sv_minions.cpp drives it). The world
-// stores it, collides with it, traces its hit boxes and damages it like a character; any
-// headshot kills it.
+// A summoned minion (game/server/sv_minions.cpp drives it). The world stores it, collides with it, traces its hit boxes
+// and damages it like a character; any headshot kills it.
 enum class MinionState : u8 { Rise = 0, Advance, Engage, Guard, Collapse };
 inline constexpr u32 kMaxMinionPath = 16;
 struct MinionComponent {
@@ -251,7 +215,7 @@ struct MinionComponent {
     bool dead = false;
     u8 path_count = 0;
     u8 path_index = 0;
-    u8 pressed = 0;  // ticks in a row a teammate has walked into it (it steps aside: docs/design/minions.md 3)
+    u8 pressed = 0;  // ticks in a row a teammate has walked into it
     u8 pad[2] = {};
     f32 health = 0.0f;
     f32 max_health = 0.0f;
@@ -275,10 +239,7 @@ struct MinionComponent {
     PmoveState pm;        // moves with pmove and a command it makes itself
 };
 
-// A barrier: the Wizard's Arcane Barrier (archetypes.md 2) or an item's (arsenal-v2 2.10);
-// game/server/sv_barrier.cpp drives both. Its entity's
-// bounds are its current box (it rises from the floor): the world collides players, minions,
-// shots and sight with it while it is solid, and damages it at face value.
+// A barrier: the Wizard's Arcane Barrier or an item's; game/server/sv_barrier.cpp drives both.
 inline constexpr f32 kBarrierSlideSpeed = 160.0f;  // u/s off the top of a barrier that is not walkable
 struct BarrierComponent {
     Vec3 base;  // the floor point under its centre
@@ -310,16 +271,15 @@ struct LightComponent {
     grim::FixedString<64> pattern;  // controller pattern ("" = lightstyles.gdf default)
 };
 
-// Projectiles (Spike D fills them; the world only stores, iterates and frees
-// them). Movement and collision are the spell system's job (on_tick_end);
-// fill_entity_state replicates `traj`.
+// Projectiles (the world only stores, iterates and frees them). Movement and collision are the spell system's job
+// (on_tick_end); fill_entity_state replicates `traj`.
 struct ProjectileComponent {
     Trajectory traj;
     EntityHandle owner;
     u16 item = 0;   // ItemTable id + 1
     u16 spell = 0;  // spell-system id
     u32 expire_tick = 0;
-    u32 predict_id = 0;  // command number + slot of the cast (PROJECT_PLAN 8.5)
+    u32 predict_id = 0;  // command number + slot of the cast
     u32 flags = 0;
     f32 radius = 0.0f;
     f32 direct_damage = 0.0f;
@@ -329,9 +289,8 @@ struct ProjectileComponent {
     u32 user[8] = {};  // spell-system scratch
 };
 
-// An item lying on the ground (a drop, a dead player's items, the Rift Seed).
-// It falls, bounces off the world and comes to rest; living players pick it
-// up by touching it (GameWorld::run_dropped_items).
+// An item lying on the ground (a drop, a dead player's items, the Rift Seed). It falls, bounces off the world and comes
+// to rest; living players pick it up by touching it (GameWorld::run_dropped_items).
 struct DroppedItemComponent {
     u16 item = 0;  // ItemTable id + 1
     u16 charges = 0;
@@ -352,7 +311,7 @@ struct SpawnPoint {
     EntityHandle entity;
 };
 
-// ---- Traces --------------------------------------------------------------------------------
+// ---- Traces ----
 struct WorldTrace {
     grim::TraceResult tr;        // world/brush part (fraction, end_pos, normal, model, brush)
     EntityHandle entity;         // hit entity: a character, a brush entity (mover/breakable), or invalid (world/miss)
@@ -360,7 +319,7 @@ struct WorldTrace {
     bool hit_character = false;
 };
 
-// ---- World input recording (demos) ------------------------------------------------------------
+// ---- World input recording (demos) ----
 // Receives every input in application order. Implemented by the demo
 // recorder (game/server/sv_demo.h); tests may implement it too.
 class WorldInputRecorder {
@@ -380,7 +339,7 @@ public:
     virtual void on_tick_end(u32 tick, u64 state_hash) = 0;
 };
 
-// ---- Configuration ----------------------------------------------------------------------------
+// ---- Configuration ----
 struct GameWorldConfig {
     MoveVars move_vars = move_vars_default();
     GameRules rules;
@@ -391,7 +350,7 @@ struct GameWorldConfig {
     const BuyMenu* buy_menu = nullptr;             // borrowed; the kCsBuyMenu strings in Sunder (nullptr: none)
 };
 
-// ---- The world ----------------------------------------------------------------------------------
+// ---- The world ----
 class GameWorld {
 public:
     static constexpr f32 kUseRange = 72.0f;  // +use reach from the eye
@@ -402,19 +361,18 @@ public:
     GameWorld(const GameWorld&) = delete;
     GameWorld& operator=(const GameWorld&) = delete;
 
-    // -- Loading (allocates) ---------------------------------------------------------------
+    // ---- Loading (allocates) ----
     // Reads maps/<name>.gbsp through the VFS.
     grim::Status load_map(std::string_view name, const GameWorldConfig& config);
     // From bytes in memory (tests, tools). `name` names the map.
     grim::Status load_map_from_memory(grim::Span<const u8> gbsp, std::string_view name, const GameWorldConfig& config);
-    // Respawns every map entity from the loaded map and resets the tick to 0
-    // (players are removed; the caller re-adds them). Keeps the map, the
-    // collision world and the config.
+    // Respawns every map entity from the loaded map and resets the tick to 0 (players are removed; the caller re-adds
+    // them). Keeps the map, the collision world and the config.
     grim::Status restart(const GameWorldConfig& config);
     void unload();
     bool loaded() const { return loaded_; }
 
-    // -- Inputs (recorded when a recorder is attached) ---------------------------------------
+    // ---- Inputs (recorded when a recorder is attached) ----
     void set_move_vars(const MoveVars& vars);
     const MoveVars& move_vars() const { return move_vars_; }
     void set_rules(const GameRules& rules);
@@ -428,45 +386,35 @@ public:
     bool set_player_cmd(u32 slot, const UserCmd& cmd);
     // kEntNoclip | kEntGod. Refused (false) unless rules().cheats.
     bool set_player_cheats(u32 slot, u16 cheats);
-    // Console actions that change the simulation outside of UserCmds. They are
-    // recorded (demo ops KillPlayer / FireTargets) so demos stay deterministic;
-    // server code that acts on behalf of the console must use these, not
-    // kill()/fire_targets() directly.
-    // "kill": the player dies now (self-inflicted, ignores god). False if not alive.
+    // Console actions that change the simulation outside of UserCmds. "kill": the player dies now (self-inflicted,
+    // ignores god). False if not alive.
     bool kill_player(u32 slot);
-    // "ent_fire": uses every entity whose targetname is `targetname` (activator
-    // none). Returns the number of entities used (0 for an unknown name; names
-    // with non-printable characters are refused: demos cannot record them).
+    // "ent_fire": uses every entity whose targetname is `targetname` (activator none). Returns the number of entities
+    // used (0 for an unknown name; names with non-printable characters are refused: demos cannot record them).
     u32 console_fire(std::string_view targetname);
-    // A player action that is not part of a UserCmd (give, drop, buy, sell,
-    // ready; recorded as demo op PlayerAction). `arg` is an item id + 1 for
-    // give/buy/sell. Give (cheats only) and Drop are handled by the world, the
-    // rest by the GameSystems (on_player_action). Returns false when refused
-    // by the world (no such player, not alive, no cheats, unknown action).
+    // A player action that is not part of a UserCmd (give, drop, buy, sell, ready; recorded as demo op PlayerAction).
+    // `arg` is an item id + 1 for give/buy/sell.
     bool player_action(u32 slot, PlayerAction action, u16 arg);
-    // "setpos" / "setang" (cheats only; recorded as demo op SetPose): moves a
-    // living player to `origin` (kPoseOrigin: velocity cleared, no telefrag,
-    // no drop to the floor) and/or turns its view to `angles` (kPoseAngles:
-    // the forced angles the client adopts, like a spawn). `parts` is
-    // DemoPoseParts. False when refused (no cheats, no such player, dead,
-    // non-finite values, no parts).
+    // "setpos" / "setang" (cheats only; recorded as demo op SetPose): moves a living player to `origin` (kPoseOrigin:
+    // velocity cleared, no telefrag, no drop to the floor) and/or turns its view to `angles` (kPoseAngles: the forced
+    // angles the client adopts, like a spawn).
     bool set_player_pose(u32 slot, u8 parts, Vec3 origin, Angles angles);
 
     // Simulates one 64 Hz tick (see the order above). Never allocates.
     void run_tick();
 
-    // -- Time ------------------------------------------------------------------------------------
+    // ---- Time ----
     // Ticks simulated so far; during run_tick, the tick being simulated.
     u32 tick() const { return tick_; }
     f64 time() const { return static_cast<f64>(tick_) * grim::kTickSeconds; }
 
-    // -- Map data ----------------------------------------------------------------------------------
+    // ---- Map data ----
     std::string_view map_name() const { return map_name_.view(); }
     u64 map_checksum() const;  // .gbsp source checksum
     const grim::BspMap& bsp() const { return bsp_; }
     const grim::EntityList& map_entities() const { return map_entities_; }
     const grim::CollisionWorld& collision() const { return collision_; }
-    // The map's navmesh (not loaded() when the map has none): bot and minion paths (docs/design/nav.md).
+    // The map's navmesh (not loaded() when the map has none): bot and minion paths.
     const grim::NavMesh& nav() const { return nav_; }
     grim::CollisionWorld& collision() { return collision_; }
     const ItemTable& items() const { return *items_; }
@@ -475,7 +423,7 @@ public:
     // Deterministic RNG stream for simulation code: rng_stream(seed, a, b).
     grim::Rng rng(u64 key_a, u64 key_b = 0) const { return grim::rng_stream(rng_seed_, key_a, key_b); }
 
-    // -- Entities ---------------------------------------------------------------------------------
+    // ---- Entities ----
     EntityTable& entities() { return entities_; }
     const EntityTable& entities() const { return entities_; }
     EntityCore* entity(EntityHandle h) { return entities_.core(h); }
@@ -511,7 +459,7 @@ public:
     const ComponentPool<LightComponent, kMaxLights>& lights() const { return lights_; }
     const ComponentPool<ProjectileComponent, kMaxProjectiles>& projectiles() const { return projectiles_; }
 
-    // -- Players ----------------------------------------------------------------------------------
+    // ---- Players ----
     static constexpr u32 player_entity_index(u32 slot) { return EntityTable::kFirstPlayerIndex + slot; }
     PlayerComponent* player(u32 slot);
     const PlayerComponent* player(u32 slot) const;
@@ -526,14 +474,11 @@ public:
     // Inventory index of the first item of `slot` (or of item `item_id` when >= 0), -1 if none.
     i32 find_inventory(u32 slot, ItemSlot item_slot) const;
     i32 find_inventory_item(u32 slot, u16 item_id) const;
-    // Adds an item to a player's inventory in slot order (primary, secondary,
-    // melee, utility, objective). `charges`/`reserve` < 0: a fresh item (the
-    // spell system fills them). Returns the inventory index or -1 (full, not
-    // alive, equipment). Does not select it.
+    // Adds an item to a player's inventory in slot order (primary, secondary, melee, utility, objective).
+    // `charges`/`reserve` < 0: a fresh item (the spell system fills them). Does not select it.
     i32 add_inventory_item(u32 slot, u16 item_id, i32 charges = -1, i32 reserve = -1);
-    // Removes inventory index `index` (charges move with the following items).
-    // The held item stays held when it is another item; otherwise the player
-    // holds the best remaining one.
+    // Removes inventory index `index` (charges move with the following items). The held item stays held when it is
+    // another item; otherwise the player holds the best remaining one.
     bool remove_inventory_item(u32 slot, u32 index);
     // Clears a player's inventory, ward, hood and mode equipment.
     void clear_inventory(u32 slot);
@@ -559,7 +504,7 @@ public:
     const SpawnPoint& spawn_point(u32 i) const { return spawn_points_[i]; }
     i32 select_spawn_point(u8 team);
 
-    // -- Damage (PROJECT_PLAN 9.6, docs/design/game.md 7) ----------------------------------------
+    // ---- Damage ----
     DamageResult apply_damage(EntityHandle target, const DamageInfo& info);
     struct RadiusDamage {
         Vec3 center;
@@ -577,9 +522,8 @@ public:
         u32 flags = 0;  // extra DamageFlags (kDamageArea is always added)
         bool require_line_of_sight = true;
     };
-    // Damages every damageable entity whose bounds are within `radius`
-    // (distance from the centre to the nearest point of its bounds), with a
-    // line-of-sight check against the world (kMaskShot). Returns the number hit.
+    // Damages every damageable entity whose bounds are within `radius` (distance from the centre to the nearest point
+    // of its bounds), with a line-of-sight check against the world (kMaskShot). Returns the number hit.
     u32 apply_radius_damage(const RadiusDamage& rd);
     // Adds `dir * speed` to a player's velocity (fireball jumping: more than
     // sv_ground_max_vz upward lifts the player off the ground).
@@ -587,7 +531,7 @@ public:
     // Kills a character immediately (credited to attacker).
     void kill(EntityHandle target, const DamageInfo& info);
 
-    // -- Queries ------------------------------------------------------------------------------------
+    // ---- Queries ----
     // Ray from start to end against the world (mask), standing Arcane Barriers and the hit
     // boxes of alive characters (players, dummies, minions), ignoring `ignore`. The nearest hit wins.
     WorldTrace trace_shot(Vec3 start, Vec3 end, EntityHandle ignore, u32 mask = grim::gbsp::kMaskShot) const;
@@ -612,7 +556,7 @@ public:
     // 'A', 'B' or 0.
     char nexus_site_at(const grim::Bounds& box) const;
 
-    // -- Targets and names ------------------------------------------------------------------------
+    // ---- Targets and names ----
     u16 find_name(std::string_view name) const;  // NameTable id, 0 if unknown
     std::string_view name_text(u16 id) const;
     // Calls the use callback of every entity whose targetname is `name`, in index order.
@@ -624,16 +568,15 @@ public:
     void mover_open(EntityHandle h, EntityHandle activator);
     void mover_close(EntityHandle h, EntityHandle activator);
 
-    // -- Game modes --------------------------------------------------------------------------------
+    // ---- Game modes ----
     // The Sunder match state (game/server/sv_sunder.cpp drives it; reset by restart()).
     SunderState& sunder() { return sunder_; }
     const SunderState& sunder() const { return sunder_; }
 
-    // -- Presentation / replication -----------------------------------------------------------------
-    // Events of the tick being (or last) simulated: those pushed by run_tick()
-    // and those pushed by the inputs applied before it (console kill /
-    // ent_fire, players joining: GameEvent::tick == that tick). run_tick()
-    // drops the events of earlier ticks.
+    // ---- Presentation / replication ----
+    // Events of the tick being (or last) simulated: those pushed by run_tick() and those pushed by the inputs applied
+    // before it (console kill / ent_fire, players joining: GameEvent::tick == that tick). run_tick() drops the events
+    // of earlier ticks.
     const EventList& events() const { return events_; }
     EventList& events() { return events_; }
     // Adds an event of this tick (nullptr when the list is full).
@@ -646,16 +589,14 @@ public:
     bool fill_entity_state(u32 index, EntityState& out) const;
     bool fill_player_state(u32 slot, PlayerState& out) const;
 
-    // xxHash64 of the complete simulation state (tick, entities, players,
-    // movers, triggers, dummies, breakables, lights, projectiles). Equal
-    // hashes = identical simulations.
+    // xxHash64 of the complete simulation state (tick, entities, players, movers, triggers, dummies, breakables,
+    // lights, projectiles). Equal hashes = identical simulations.
     u64 state_hash() const;
 
-    // -- Recording and playback ------------------------------------------------------------------------
+    // ---- Recording and playback ----
     void set_recorder(WorldInputRecorder* recorder) { recorder_ = recorder; }
-    // Playback mode (demo re-simulation): every queued command of a player is
-    // executed in the tick it was queued for and no idle command is
-    // synthesised, so the world runs exactly the recorded command sequence.
+    // Playback mode (demo re-simulation): every queued command of a player is executed in the tick it was queued for
+    // and no idle command is synthesised, so the world runs exactly the recorded command sequence.
     void set_playback(bool playback) { playback_ = playback; }
     bool playback() const { return playback_; }
     WorldInputRecorder* recorder() const { return recorder_; }
@@ -741,12 +682,9 @@ private:
     u16 intern_name(std::string_view name);
 };
 
-// ---- Game log ---------------------------------------------------------------------------------
-// A log line about the simulation, prefixed with where in the match it
-// happened: "[tick 669 0:10.45] ..." (the tick being simulated and the world
-// time m:ss.cc), plus " r3" in a Sunder round, so a server log shows how far
-// a match got. For lines about loading and the console, use grim::log_*.
-// Formats into stack buffers (no allocation); nothing when `level` is off.
+// ---- Game log ----
+// A log line about the simulation, prefixed with where in the match it happened: "[tick 669 0:10.45] ..." (the tick
+// being simulated and the world time m:ss.cc), plus " r3" in a Sunder round, so a server log shows how far a match got.
 void game_log(const GameWorld& w, grim::LogLevel level, const char* fmt, ...) GRIM_PRINTF_FMT(3, 4);
 // The prefix alone ("[tick 669 0:10.45 r3]", without a trailing space).
 void game_log_prefix(const GameWorld& w, char* out, usize capacity);

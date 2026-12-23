@@ -1,8 +1,6 @@
-// Dedicated server platform services, Windows (see ds_sys.h).
-//
-// Console input: a reader thread blocks in ReadFile on the standard input
-// handle (console or pipe) and hands complete lines to the main thread
-// through a small locked ring, so the tick loop never blocks.
+// Dedicated server platform services, Windows (see ds_sys.h). Console input: a reader thread blocks in ReadFile on the
+// standard input handle (console or pipe) and hands complete lines to the main thread through a small locked ring, so
+// the tick loop never blocks.
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif

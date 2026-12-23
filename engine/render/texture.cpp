@@ -1,4 +1,4 @@
-// Texture cache, GPU texture creation, dynamic texture uploads and samplers
+// Texture cache, GPU texture creation and samplers
 // (see texture.h).
 #include "engine/render/texture.h"
 
@@ -30,7 +30,6 @@ Cvar r_force_bc_decode("r_force_bc_decode", "0", CVAR_DEVELOPER,
 
 constexpr u32 kMaxTextures = 4096;
 constexpr usize kMaxNameLength = 128;
-constexpr usize kMaxPendingCopies = 256;
 
 struct TextureRecord {
     char name[kMaxNameLength] = {};
@@ -42,16 +41,6 @@ struct TextureRecord {
     bool cached = false;
     // Dev hot reload (fs watches on <name>.gtex and the source image).
     FsWatchId watches[2] = {0, 0};
-    // Dynamic textures: staging buffer for texture_update().
-    sg_buffer staging{};
-    usize staging_size = 0;
-    usize staging_used = 0;
-    u64 staging_frame = ~0ull;
-};
-
-struct PendingCopy {
-    Handle texture;
-    sg_copy_buffer_to_image_desc desc;
 };
 
 struct TextureState {
@@ -61,14 +50,10 @@ struct TextureState {
     HashMap<u64, u8> reported_missing{MemTag::Core};
     Handle white, black, placeholder;
     sg_sampler samplers[static_cast<usize>(SamplerKind::Count)] = {};
-    u32 sampler_generation = 0;
     u32 filter_modified = ~0u;
     u32 aniso_modified = ~0u;
     u32 lightmap_modified = ~0u;
-    FixedArray<PendingCopy, kMaxPendingCopies> pending;
-    u64 flushed_frame = ~0ull;  // render frame whose uploads were already flushed
     usize total_bytes = 0;
-    u32 reload_count = 0;
 };
 
 TextureState& ts() {
@@ -81,7 +66,7 @@ Handle to_internal(TextureHandle h) { return Handle{h.index, h.generation}; }
 
 TextureRecord* record(TextureHandle h) { return ts().textures.get(to_internal(h)); }
 
-// --- names -----------------------------------------------------------------
+// ---- names ----
 
 // Normalised cache key: VFS-normalised path without a known extension.
 bool make_key(std::string_view name, char* out, usize cap) {
@@ -102,7 +87,7 @@ bool make_key(std::string_view name, char* out, usize cap) {
     return true;
 }
 
-// --- formats ----------------------------------------------------------------
+// ---- formats ----
 
 sg_pixel_format sg_format_for(u8 gtex_format) {
     switch (gtex_format) {
@@ -125,7 +110,7 @@ usize gpu_bytes_for(sg_pixel_format fmt, i32 w, i32 h, i32 mips, i32 faces) {
     return total * static_cast<usize>(faces);
 }
 
-// --- GPU texture creation -----------------------------------------------------
+// ---- GPU texture creation ----
 
 struct GpuTextureDesc {
     const char* name = "";
@@ -210,29 +195,18 @@ void destroy_record(Handle h) {
     TextureRecord* r = s.textures.get(h);
     if (!r) return;
     if (r->cached) s.by_name.remove(r->name_hash);
-    for (usize i = 0; i < s.pending.size();) {
-        if (s.pending[i].texture == h) {
-            s.pending.erase(i);
-        } else {
-            ++i;
-        }
-    }
     for (FsWatchId& w : r->watches) {
         if (w) fs_unwatch(w);
         w = 0;
     }
     mem_track_external(r->info.tag, -static_cast<i64>(r->info.gpu_bytes));
     s.total_bytes -= r->info.gpu_bytes;
-    if (r->staging.id != SG_INVALID_ID) {
-        mem_track_external(MemTag::RenderBuffers, -static_cast<i64>(r->staging_size));
-        sg_destroy_buffer(r->staging);
-    }
     sg_destroy_view(r->view);
     sg_destroy_image(r->image);
     s.textures.remove(h);
 }
 
-// --- loading ------------------------------------------------------------------
+// ---- loading ----
 
 // Loads a .gtex blob into a GPU texture. Returns an invalid handle on error
 // (already logged).
@@ -403,8 +377,7 @@ Handle load_source_cube(const char* key, u32 flags, MemTag tag, bool* found) {
         log_warn("render: cube map %s: %d exceeds the device limit", key, size);
         return Handle{};
     }
-    // Source faces (README order and orientation) -> API faces oriented for an
-    // engine-direction lookup, the same layout texc writes into .gtex cubes.
+    // Source faces -> API faces oriented for an engine-direction lookup, the same layout texc writes into .gtex cubes.
     {
         DecodedImage api[6];
         const u8* src[6];
@@ -524,7 +497,6 @@ void on_texture_file_changed(const char* path, void* user) {
     n->info.gpu_bytes = old_info.gpu_bytes;
     n->info.tag = old_info.tag;
     destroy_record(fresh);
-    ++s.reload_count;
     log_info("render: reloaded %s (%dx%d) after a change to %s", r->name, r->info.width, r->info.height, path);
 }
 
@@ -539,7 +511,7 @@ void watch_texture(Handle h) {
     r->watches[1] = fs_watch(path, on_texture_file_changed, pack_handle(h));
 }
 
-// --- samplers -----------------------------------------------------------------
+// ---- samplers ----
 
 i32 parse_filter_mode() {
     const std::string_view v = trim(r_texture_filter.view());
@@ -599,7 +571,6 @@ void create_samplers() {
     s.filter_modified = r_texture_filter.modified_count();
     s.aniso_modified = r_anisotropy.modified_count();
     s.lightmap_modified = r_lightmap_filter.modified_count();
-    ++s.sampler_generation;
     static const char* const kModes[] = {"nearest", "bilinear", "trilinear"};
     log_debug("render: samplers: %s, anisotropy %u, lightmaps %s", kModes[mode], aniso,
               lm == SG_FILTER_NEAREST ? "nearest" : "bilinear");
@@ -636,9 +607,7 @@ void cache_insert(Handle h, const char* key) {
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Subsystem lifetime
-// ---------------------------------------------------------------------------
+// ---- Subsystem lifetime ----
 
 namespace render_detail {
 
@@ -680,7 +649,6 @@ void textures_shutdown() {
     }
     s.by_name.clear();
     s.reported_missing.clear();
-    s.pending.clear();
     s.textures.shutdown();
     s.total_bytes = 0;
     s.initialized = false;
@@ -695,22 +663,9 @@ void textures_begin_frame() {
     }
 }
 
-void textures_flush_uploads() {
-    TextureState& s = ts();
-    if (!s.initialized) return;
-    for (const PendingCopy& c : s.pending) {
-        if (!s.textures.valid(c.texture)) continue;
-        sg_copy_buffer_to_image(&c.desc);
-    }
-    s.pending.clear();
-    s.flushed_frame = render_frame_index();
-}
-
 }  // namespace render_detail
 
-// ---------------------------------------------------------------------------
-// Public API
-// ---------------------------------------------------------------------------
+// ---- Public API ----
 
 TextureHandle texture_load(std::string_view name, u32 flags, MemTag tag) {
     TextureState& s = ts();
@@ -831,112 +786,7 @@ TextureHandle texture_create_dynamic(i32 width, i32 height, TexturePixelFormat f
     d.dynamic = true;
     d.tag = tag;
     d.has_alpha = bpp == 4;
-    Handle h = create_gpu_texture(d);
-    TextureRecord* r = s.textures.get(h);
-    if (!r) return TextureHandle{};
-    // Staging: one full texture's worth of rows per frame (rows padded to 4 bytes).
-    const usize row = (static_cast<usize>(width) * static_cast<usize>(bpp) + 3) & ~static_cast<usize>(3);
-    r->staging_size = row * static_cast<usize>(height);
-    sg_buffer_desc bd{};
-    bd.size = r->staging_size;
-    bd.usage.vertex_buffer = false;
-    bd.usage.staging_buffer = true;
-    bd.usage.write_transient = true;
-    bd.usage.copy_src = true;
-    bd.label = d.name;
-    r->staging = sg_make_buffer(&bd);
-    if (sg_query_buffer_state(r->staging) != SG_RESOURCESTATE_VALID) {
-        log_error("render: cannot create the staging buffer of '%s'", d.name);
-        r->staging = sg_buffer{};
-        r->staging_size = 0;
-        destroy_record(h);
-        return TextureHandle{};
-    }
-    mem_track_external(MemTag::RenderBuffers, static_cast<i64>(r->staging_size));
-    return to_public(h);
-}
-
-bool texture_update(TextureHandle texture, i32 x, i32 y, i32 width, i32 height, const void* pixels, i32 row_pitch) {
-    TextureState& s = ts();
-    TextureRecord* r = record(texture);
-    if (!r || !r->info.dynamic || !pixels) return false;
-    if (x < 0 || y < 0 || width <= 0 || height <= 0 || x + width > r->info.width || y + height > r->info.height) {
-        log_warn("render: texture_update '%s': rectangle %d,%d %dx%d outside %dx%d", r->name, x, y, width, height,
-                 r->info.width, r->info.height);
-        return false;
-    }
-    const u64 frame = render_frame_index();
-    if (s.flushed_frame == frame && render_in_frame()) {
-        log_warn("render: texture_update '%s' after this frame's uploads were flushed (from a stage?); dropped",
-                 r->name);
-        return false;
-    }
-    if (r->staging_frame != frame) {
-        r->staging_frame = frame;
-        r->staging_used = 0;
-    }
-    const i32 bpp = r->info.format == SG_PIXELFORMAT_R8 ? 1 : 4;
-    const usize tight = static_cast<usize>(width) * static_cast<usize>(bpp);
-    const usize row = (tight + 3) & ~static_cast<usize>(3);
-    const usize bytes = row * static_cast<usize>(height);
-    if (r->staging_used + bytes > r->staging_size || s.pending.full()) {
-        log_warn("render: texture_update '%s': staging full this frame (%zu + %zu > %zu bytes); dropped", r->name,
-                 r->staging_used, bytes, r->staging_size);
-        return false;
-    }
-    const usize pitch = row_pitch > 0 ? static_cast<usize>(row_pitch) : tight;
-    // Write rows into the staging buffer (one transient write per row when
-    // the source pitch differs from the padded staging pitch).
-    if (pitch == row) {
-        sg_write_buffer_desc wd{};
-        wd.src.data = sg_range{pixels, bytes};
-        wd.dst.buffer = r->staging;
-        wd.dst.offset = r->staging_used;
-        sg_write_buffer_transient(&wd);
-    } else {
-        // Repack rows into the thread's scratch arena (no heap use in the
-        // frame), or write row by row when the rectangle is too large for it.
-        ScratchScope scratch;
-        u8* tmp = static_cast<u8*>(scratch.alloc(bytes, 16));
-        if (tmp) {
-            for (i32 yy = 0; yy < height; ++yy) {
-                const usize r_index = static_cast<usize>(yy);
-                std::memcpy(tmp + r_index * row, static_cast<const u8*>(pixels) + r_index * pitch, tight);
-            }
-            sg_write_buffer_desc wd{};
-            wd.src.data = sg_range{tmp, bytes};
-            wd.dst.buffer = r->staging;
-            wd.dst.offset = r->staging_used;
-            sg_write_buffer_transient(&wd);
-        } else {
-            for (i32 yy = 0; yy < height; ++yy) {
-                sg_write_buffer_desc wd{};
-                wd.src.data = sg_range{static_cast<const u8*>(pixels) + static_cast<usize>(yy) * pitch, tight};
-                wd.dst.buffer = r->staging;
-                wd.dst.offset = r->staging_used + static_cast<usize>(yy) * row;
-                sg_write_buffer_transient(&wd);
-            }
-        }
-    }
-    PendingCopy c;
-    c.texture = to_internal(texture);
-    c.desc = sg_copy_buffer_to_image_desc{};
-    c.desc.src.buffer = r->staging;
-    c.desc.src.offset = r->staging_used;
-    c.desc.src.bytes_per_row = static_cast<int>(row);
-    c.desc.src.bytes_per_slice = static_cast<int>(bytes);
-    c.desc.dst.image = r->image;
-    c.desc.dst.mip_level = 0;
-    c.desc.dst.x = x;
-    c.desc.dst.y = y;
-    c.desc.dst.slice = 0;
-    c.desc.size.width = width;
-    c.desc.size.height = height;
-    c.desc.size.num_slices = 1;
-    s.pending.push_back(c);
-    r->staging_used += bytes;
-    render_detail::stats_add_uploaded(bytes);
-    return true;
+    return to_public(create_gpu_texture(d));
 }
 
 void texture_release(TextureHandle texture) {
@@ -969,14 +819,11 @@ TextureHandle texture_white() { return to_public(ts().white); }
 TextureHandle texture_black() { return to_public(ts().black); }
 TextureHandle texture_placeholder() { return to_public(ts().placeholder); }
 u32 texture_count() { return ts().textures.size(); }
-u32 texture_reload_count() { return ts().reload_count; }
 usize texture_total_bytes() { return ts().total_bytes; }
 
 sg_sampler render_sampler(SamplerKind kind) {
     const usize i = static_cast<usize>(kind);
     return i < static_cast<usize>(SamplerKind::Count) ? ts().samplers[i] : sg_sampler{};
 }
-
-u32 render_sampler_generation() { return ts().sampler_generation; }
 
 }  // namespace grim

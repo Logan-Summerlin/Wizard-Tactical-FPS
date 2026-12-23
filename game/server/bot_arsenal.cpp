@@ -1,5 +1,5 @@
-// Bots and the arsenal v2: the alternate-spell rules, the alternate cast, and walls, fields and
-// glyphs in a bot's way (see bot_arsenal.h, docs/design/bots.md 10).
+// Bots and the arsenal v2: the alternate-spell rules, the alternate cast, and walls, fields and glyphs in a bot's way
+// (see bot_arsenal.h).
 #include "game/server/bot_arsenal.h"
 
 #include "engine/core/log.h"
@@ -34,9 +34,6 @@ constexpr f32 kPlaceTolerance = 112.0f;  // the placement the view gets lies thi
 constexpr f32 kAimTolerance = 1.5f;      // degrees: on the point
 constexpr f32 kHullGrow = 20.0f;         // a barrier's box grown by about a hull's half width
 constexpr f32 kMaxLobPitch = 80.0f;
-
-const char* const kAltNames[] = {"none", "wall", "lob", "bomb", "item_wall"};
-static_assert(sizeof(kAltNames) / sizeof(kAltNames[0]) == static_cast<u32>(BotAltKind::Count), "alt names");
 
 f32 wrap180(f32 a) {
     while (a >= 180.0f) a -= 360.0f;
@@ -209,11 +206,6 @@ bool choose_item_wall(const BotContext& ctx, const PlayerComponent& p, BotGoal g
 
 }  // namespace
 
-const char* bot_alt_kind_name(BotAltKind kind) {
-    const u32 i = static_cast<u32>(kind);
-    return i < static_cast<u32>(BotAltKind::Count) ? kAltNames[i] : "?";
-}
-
 BotAltKind bot_alt_kind(const CastDef& cd, u8 cast) {
     if (cd.delivery == CastDelivery::Barrier) return cast == 0 ? BotAltKind::ItemWall : BotAltKind::Wall;
     if (cast != 1 || cd.delivery != CastDelivery::Projectile) return BotAltKind::None;
@@ -253,7 +245,7 @@ bool bot_lob_aim(const CastDef& cd, f32 world_gravity, Vec3 eye, Vec3 at, f32* y
     return grim::abs(*pitch) <= kMaxLobPitch;
 }
 
-// ---- The cast ----------------------------------------------------------------------------------
+// ---- The cast ----
 
 void BotAltCaster::start(const BotAltRequest& request, u32 tick) {
     request_ = request;
@@ -307,7 +299,7 @@ bool BotAltCaster::run(const BotContext& ctx, const PlayerComponent& p, f32 view
     return true;
 }
 
-// ---- What lies in the way ------------------------------------------------------------------------
+// ---- What lies in the way ----
 
 EntityHandle bot_barrier_across(const GameWorld& w, Vec3 from, Vec3 to, f32 reach) {
     if (w.barriers().size() == 0) return EntityHandle();

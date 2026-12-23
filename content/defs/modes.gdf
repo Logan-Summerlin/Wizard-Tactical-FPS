@@ -1,13 +1,11 @@
-// modes.gdf -- game modes (PROJECT_PLAN §9.2, §9.3, §9.13).
+// modes.gdf -- game modes.
 //
 // Times in seconds. Cvars (Appendix A) override the matching values at run
 // time: mp_roundtime, mp_freezetime, mp_buytime, mp_rift_timer,
 // mp_maxrounds, mp_friendlyfire; maps may override round_time through
 // info_map_params.
 
-// ---------------------------------------------------------------------------
-// Sunder: 5v5 attack/defend two Ley Nexus sites with the Rift Seed (§9.3).
-// ---------------------------------------------------------------------------
+// ---- Sunder: 5v5 attack/defend two Ley Nexus sites with the Rift Seed. ----
 
 mode sunder {
     display_name            "Sunder"
@@ -41,10 +39,9 @@ mode sunder {
     dead_spectate           teammates_first_person
     rift_seed               { carrier random_attacker  drops_on_death true  visible_to_attackers true }
 
-    // The buy menu (MVP_PLAN 4.1-4.2): categories in key order (1 primary, 2
-    // wands, 3 utility, 4 equipment), items in menu order. Side-exclusive items
-    // are offered to their side only; utilities become buyable with the thrown
-    // delivery (MVP M6); the arsenal v2 utilities (arsenal-v2.md 3.3) follow.
+    // The buy menu: categories in key order (1 primary, 2 wands, 3 utility, 4 equipment), items in
+    // menu order. Side-exclusive items are offered to their side only; utilities become buyable with
+    // the thrown delivery; the newer utilities follow.
     buy_menu {
         primary     [ frostshard_staff hellfire_censer gale_staff hunters_longbow fireball_staff chain_lightning_tome stormcaller_staff arcane_lancet void_lance ]
         secondary   [ hex_wand warden_wand prism_wand thunder_rod ]
@@ -53,8 +50,8 @@ mode sunder {
     }
 }
 
-// Search-and-Destroy style: no economy, pick one of 5 saved Spellbooks per
-// round, each built from a 10-page budget (§9.13).
+// Search-and-Destroy style: no economy, pick one of 5 saved Spellbooks per round, each built from a
+// 10-page budget.
 mode spellbook {
     display_name            "Sunder: Spellbook"
     based_on                sunder
@@ -118,9 +115,7 @@ mode practice {
     round_time              0
 }
 
-// ---------------------------------------------------------------------------
-// Spellbook page costs (§9.13). Items not listed cost 0 (melee, default wands).
-// ---------------------------------------------------------------------------
+// ---- Spellbook page costs. Items not listed cost 0 (melee, default wands). ----
 
 spellbook_pages default {
     void_lance              5

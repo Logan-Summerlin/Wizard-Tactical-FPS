@@ -17,17 +17,13 @@ using namespace collision_detail;
 
 namespace {
 
-// ---------------------------------------------------------------------------
-// Limits applied to untrusted data
-// ---------------------------------------------------------------------------
+// ---- Limits applied to untrusted data ----
 constexpr usize kMaxModels = 65536;
 constexpr usize kMaxBrushes = usize(1) << 22;
 constexpr usize kMaxSides = usize(1) << 24;
 constexpr usize kMaxPlanes = usize(1) << 24;
 
-// ---------------------------------------------------------------------------
-// BVH build parameters
-// ---------------------------------------------------------------------------
+// ---- BVH build parameters ----
 constexpr u32 kSahBins = 16;
 constexpr u32 kMaxLeafBrushes = 4;     // SAH may stop splitting at this size
 constexpr u32 kMaxLeafHard = 15;       // encoding limit (4 bits)
@@ -35,9 +31,7 @@ constexpr u32 kForceMedianDepth = 32;  // beyond this, split at the object media
 constexpr f64 kTraversalCost = 1.0;    // relative to one brush test
 constexpr u32 kMaxBvhDepth = 60;       // traversal stacks hold 64 entries
 
-// ---------------------------------------------------------------------------
-// Registry of live worlds for col_stats (lock-free slots)
-// ---------------------------------------------------------------------------
+// ---- Registry of live worlds for col_stats (lock-free slots) ----
 constexpr u32 kMaxRegisteredWorlds = 8;
 std::atomic<CollisionWorld*> g_worlds[kMaxRegisteredWorlds];
 
@@ -77,9 +71,7 @@ void cmd_col_stats(const CmdArgs&) {
 ConCommand g_col_stats_cmd("col_stats", cmd_col_stats,
                            "Prints collision world statistics (models, brushes, planes, BVH)");
 
-// ---------------------------------------------------------------------------
-// BVH builder
-// ---------------------------------------------------------------------------
+// ---- BVH builder ----
 struct BuildRef {
     Vec3 mins;
     Vec3 maxs;
@@ -313,14 +305,10 @@ Status check_limits(const CollisionData& data) {
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Build
-// ---------------------------------------------------------------------------
+// ---- Build ----
 
-// What build() carries from brush to brush and from model to model: scratch
-// arrays (reused, so they stop allocating once they have grown), the
-// statistics, and the brushes dropped so far. Its functions are the steps
-// of build() that need nothing but this data.
+// What build() carries from brush to brush and from model to model: scratch arrays (reused, so they stop allocating
+// once they have grown), the statistics, and the brushes dropped so far.
 struct CollisionWorld::BuildState {
     BrushGeometry geo;                     // polytope of the current brush
     Array<DPlane> dplanes{MemTag::Temp};   // every side of the current brush
@@ -361,9 +349,8 @@ struct CollisionWorld::BuildState {
         return {};
     }
 
-    // Keeps the planes that touch the polytope (drops redundant ones): in
-    // `kept` and, in the float form the world stores, in `kept_f32`. Expects
-    // `geo` to hold the polytope of `dplanes`.
+    // Keeps the planes that touch the polytope (drops redundant ones): in `kept` and, in the float form the world
+    // stores, in `kept_f32`. Expects `geo` to hold the polytope of `dplanes`.
     void keep_touching_planes(const CollisionData& data, const gbsp::Brush& src) {
         kept.clear();
         kept_f32.clear();
@@ -581,9 +568,7 @@ void CollisionWorld::build_model_bvh(RtModel& rt, BuildState& state) {
     compute_node_contents(nodes_, brushes_, first_node);
 }
 
-// ---------------------------------------------------------------------------
-// Model transforms
-// ---------------------------------------------------------------------------
+// ---- Model transforms ----
 
 void CollisionWorld::update_model_transform(RtModel& m) {
     m.rotated = m.yaw != 0.0f;
@@ -623,12 +608,6 @@ void CollisionWorld::set_model_origin(u32 model, Vec3 offset) {
     update_model_transform(models_[model]);
 }
 
-void CollisionWorld::set_model_yaw(u32 model, f32 yaw_degrees) {
-    if (model >= models_.size() || !is_finite(yaw_degrees)) return;
-    models_[model].yaw = yaw_degrees;
-    update_model_transform(models_[model]);
-}
-
 void CollisionWorld::set_model_transform(u32 model, Vec3 offset, f32 yaw_degrees) {
     if (model >= models_.size() || !is_finite(offset) || !is_finite(yaw_degrees)) return;
     models_[model].offset = offset;
@@ -643,8 +622,6 @@ void CollisionWorld::set_model_solid(u32 model, bool solid) {
 
 bool CollisionWorld::model_solid(u32 model) const { return model < models_.size() && models_[model].solid; }
 Vec3 CollisionWorld::model_offset(u32 model) const { return model < models_.size() ? models_[model].offset : Vec3(); }
-f32 CollisionWorld::model_yaw(u32 model) const { return model < models_.size() ? models_[model].yaw : 0.0f; }
-u32 CollisionWorld::model_contents(u32 model) const { return model < models_.size() ? models_[model].contents : 0u; }
 
 Bounds CollisionWorld::model_world_bounds(u32 model) const {
     return model < models_.size() ? models_[model].world_bounds : Bounds();

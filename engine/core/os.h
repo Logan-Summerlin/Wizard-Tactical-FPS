@@ -1,6 +1,5 @@
-// Thin operating-system shims used by core (implemented in os_posix.cpp and
-// os_win32.cpp). Higher-level platform services (windows, input, user paths)
-// live in engine/platform; these are the few OS calls the foundation needs.
+// Thin operating-system shims used by core (implemented in os_posix.cpp and os_win32.cpp). Higher-level platform
+// services (windows, input, user paths) live in engine/platform; these are the few OS calls the foundation needs.
 #pragma once
 
 #include <cstdio>

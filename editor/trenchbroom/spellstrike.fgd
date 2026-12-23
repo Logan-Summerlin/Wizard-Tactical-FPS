@@ -1,6 +1,6 @@
 // spellstrike.fgd -- Spellstrike entity definitions for TrenchBroom (Valve FGD syntax)
 //
-// Entity set of PROJECT_PLAN §14.6. Conventions:
+// Conventions:
 //  * Units are inches; +X forward, +Y left, +Z up (Quake axes).
 //  * Player-sized point entities (spawns, teleport destinations, dummies) use a
 //    32x32x72 box centred on the origin; the game drops them to the floor.
@@ -12,8 +12,8 @@
 //    directory, without extension: "world/torch_loop", "sprites/glow_soft".
 //  * Light style numbers refer to content/defs/lightstyles.gdf.
 //
-// The Phase 1 map bridge (grimc bridge, ADR-0005) translates the Grimoire-only
-// entities for ericw-tools; see tools/content_gen/mapgen/README.md.
+// The map bridge (grimc bridge) translates the Grimoire-only
+// entities for ericw-tools.
 //
 // GENERATED from content/defs/entities.gdf by `defc fgd`: edit the schema, not this
 // file (`python3 tools/dev.py validate --fix` regenerates it).
@@ -109,7 +109,7 @@
 @SolidClass = worldspawn : "World"
 [
 	message(string) : "Map title"
-	_minlight(integer) : "Minimum light" : 32 : "Light floor for every surface (ericw units; 32 gives the 12% floor of §14.3)."
+	_minlight(integer) : "Minimum light" : 32 : "Light floor for every surface (ericw units; 32 gives the 12% floor)."
 	_minlight_color(color255) : "Minimum light colour" : "255 255 255"
 	_bouncescale(float) : "Bounce scale" : "0.5" : "Scale of bounced light (the bridge compiles without texture pixels, so keep it at 0.5)."
 	_dirt(choices) : "Ambient occlusion" : 0 =
@@ -168,7 +168,7 @@
 	ambient_color(color255) : "Model ambient tint" : "255 255 255" : "Tint applied to the light grid for models."
 ]
 
-@PointClass size(-8 -8 0, 8 8 16) color(255 200 0) = info_nav_hint : "Navigation / bot hint for the navmesh annotations (Phase 3)."
+@PointClass size(-8 -8 0, 8 8 16) color(255 200 0) = info_nav_hint : "Navigation / bot hint for the navmesh annotations."
 [
 	hint(choices) : "Hint" : 0 =
 	[
@@ -231,7 +231,7 @@
 	]
 ]
 
-@SolidClass base(Targetname, Target) color(220 160 80) = func_breakable : "Breakable barricade, door or window. Fire spells destroy wood (§9.10)."
+@SolidClass base(Targetname, Target) color(220 160 80) = func_breakable : "Breakable barricade, door or window. Fire spells destroy wood."
 [
 	health(integer) : "Health" : 100
 	material(choices) : "Material" : 0 : "Breaking effects and sounds; also sets the bullet penetration resistance." =
@@ -436,7 +436,7 @@
 
 @PointClass size(-16 -16 0, 16 16 32) color(200 200 200) model({ "path": model, "skin": skin, "scale": modelscale }) = prop_static : "Static model, baked into the world (lit by the light grid)."
 [
-	model(studio) : "Model" : "" : "Model path under models/, e.g. models/props/barrel.gltf."
+	model(studio) : "Model" : "" : "Model path under models/, e.g. models/props/barrel.glb."
 	angles(string) : "Pitch yaw roll" : "0 0 0"
 	modelscale(float) : "Scale" : "1"
 	skin(integer) : "Skin" : 0

@@ -39,7 +39,7 @@ void parse_material_block(const GdfNode& node, MaterialDef* def) {
             def->albedo.assign(st.value(0));
         } else if (key == "detail") {
             def->detail.assign(st.value(0));
-            // PROJECT_PLAN 6.5 one-line form: detail "<file>" scale <n>.
+            // one-line form: detail "<file>" scale <n>.
             for (usize i = 1; i + 1 < st.value_count(); ++i) {
                 if (st.value(i) == "scale") def->detail_scale = st.value_f32(i + 1, def->detail_scale);
             }

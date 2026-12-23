@@ -97,9 +97,8 @@ static_assert(sizeof(AllButtonFns::kDown) / sizeof(AllButtonFns::kDown[0]) == kC
 
 void request_item(u8 select) { in().item_select = select; }
 
-// Keys 1..5 choose an item class (the 1.6 layout: focus, wand, melee,
-// scrolls and runes (pressing again cycles), the Rift Seed); 6..8 choose an
-// inventory index.
+// Keys 1..5 choose an item class (the 1.6 layout: focus, wand, melee, scrolls and runes (pressing again cycles), the
+// Rift Seed); 6..8 choose an inventory index.
 constexpr ItemSlot kSlotKeys[5] = {ItemSlot::Primary, ItemSlot::Secondary, ItemSlot::Melee, ItemSlot::Utility,
                                    ItemSlot::Objective};
 

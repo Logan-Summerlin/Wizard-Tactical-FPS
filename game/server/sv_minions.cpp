@@ -1,4 +1,4 @@
-// The minions GameSystem: Grave Bell skeletons (see sv_minions.h; docs/design/minions.md).
+// The minions GameSystem: Grave Bell skeletons (see sv_minions.h).
 #include "game/server/sv_minions.h"
 
 #include "engine/core/log.h"
@@ -22,9 +22,9 @@ constexpr f32 kStuckDistance = 16.0f;   // slower than this (u/s) while walking 
 constexpr f32 kCorpseSeconds = 1.5f;    // a collapsed minion lies this long, then is removed
 constexpr u32 kLoseTargetTicks = 128;   // a target out of sight this long is given up (2 s)
 constexpr u32 kReplanTicks = 64;        // an engaging minion re-plans its path every second
-// Making way (minions.md 3): a teammate this close (2D, between centres: two hull halves and a
-// margin) whose command keeps walking into a minion that is not fighting, for kPressTicks, makes it
-// step aside for kYieldTicks: right of the teammate's way, else left, else straight away.
+// Making way: a teammate this close (2D, between centres: two hull halves and a margin) whose command keeps walking
+// into a minion that is not fighting, for kPressTicks, makes it step aside for kYieldTicks: right of the teammate's
+// way, else left, else straight away.
 constexpr f32 kPressContact = 44.0f;
 constexpr f32 kPressHeight = 64.0f;  // ... and no further apart in height
 constexpr f32 kPressAim = 0.5f;      // its walk points at the minion within 60 degrees
@@ -65,7 +65,7 @@ void sound(GameWorld& w, EntityHandle source, std::string_view name, Vec3 at) {
     if (!name.empty()) combat_sound_event(w, source, w.config_strings().sound_index(name), at);
 }
 
-// ---- Life and death -------------------------------------------------------------------------------------
+// ---- Life and death ----
 
 // Lies down without a death event (lifetime over, the cap, the round ended).
 void collapse(GameWorld& w, u32 index) {
@@ -106,7 +106,7 @@ void enforce_caps(GameWorld& w, u8 team, u32 kind) {
     }
 }
 
-// ---- Navigation ---------------------------------------------------------------------------------------------
+// ---- Navigation ----
 
 // Without a navmesh: straight along `dir` until the hull meets a wall.
 u32 plan_straight(const GameWorld& w, Vec3 from, Vec3 dir, f32 advance, Vec3* path) {
@@ -119,9 +119,8 @@ u32 plan_straight(const GameWorld& w, Vec3 from, Vec3 dir, f32 advance, Vec3* pa
     return 2;
 }
 
-// The point `advance` walking units along `dir` from `from`: straight along the mesh while that
-// is clear, else the end of a path toward the point the throw points at, cut at that length.
-// A map without a navmesh: straight until a wall (plan_straight).
+// The point `advance` walking units along `dir` from `from`: straight along the mesh while that is clear, else the end
+// of a path toward the point the throw points at, cut at that length.
 u32 plan_advance(const GameWorld& w, Vec3 from, Vec3 dir, f32 advance, Vec3* path) {
     const grim::NavMesh& nav = w.nav();
     if (!nav.loaded()) return plan_straight(w, from, dir, advance, path);
@@ -174,7 +173,7 @@ void plan_to(GameWorld& w, MinionComponent& m, Vec3 goal) {
     m.path_count = static_cast<u8>(p.count);
 }
 
-// ---- Perception ------------------------------------------------------------------------------------------------
+// ---- Perception ----
 
 bool can_see(const GameWorld& w, Vec3 eye, Vec3 at) {
     if (w.collision().trace(eye, at, Vec3(), Vec3(), grim::gbsp::kMaskShot).hit()) return false;
@@ -198,7 +197,7 @@ EntityHandle find_enemy(const GameWorld& w, const MinionComponent& m, u8 team, f
     return best;
 }
 
-// ---- Making way --------------------------------------------------------------------------------------------------
+// ---- Making way ----
 
 // The horizontal direction player `p`'s last command walks in (zero when it stands).
 Vec3 wish_dir(const PlayerComponent& p) {
@@ -241,10 +240,7 @@ Vec3 way_aside(const GameWorld& w, const MinionComponent& m, Vec3 from) {
     return away;
 }
 
-// A minion advancing or guarding that a teammate keeps walking into steps aside for kYieldTicks
-// (a Skeleton guarding a doorway kept a bot from its way for 10 s: bots.md 5). Afterwards a
-// guarding minion guards where it stands (back on its spot it would block the way again); an
-// advancing one walks on to its route's end.
+// A minion advancing or guarding that a teammate keeps walking into steps aside for kYieldTicks.
 void update_yield(GameWorld& w, u32 index) {
     MinionComponent& m = *w.minions().get(index);
     const u32 tick = w.tick();
@@ -266,7 +262,7 @@ void update_yield(GameWorld& w, u32 index) {
     m.yield_until = tick + kYieldTicks;
 }
 
-// ---- Thinking (think_rate) -------------------------------------------------------------------------------------
+// ---- Thinking (think_rate) ----
 
 void think(GameWorld& w, u32 index, const MinionDef& d) {
     MinionComponent& m = *w.minions().get(index);
@@ -307,7 +303,7 @@ void think(GameWorld& w, u32 index, const MinionDef& d) {
     }
 }
 
-// ---- Moving and swinging (every tick) --------------------------------------------------------------------------
+// ---- Moving and swinging (every tick) ----
 
 // Where the minion walks this tick (false: it stands).
 bool steer_point(const GameWorld& w, MinionComponent& m, Vec3* out) {
@@ -421,7 +417,7 @@ void run_minion(GameWorld& w, u32 index) {
     move(w, index, d);
 }
 
-// ---- Hooks ----------------------------------------------------------------------------------------------------------
+// ---- Hooks ----
 
 void hook_map_load(GameWorld& w, void*) {
     if (!registry().loaded) load_defs();
@@ -457,8 +453,6 @@ const MinionTable& sv_minion_defs() {
     if (!registry().loaded) load_defs();
     return registry().defs;
 }
-
-const MinionTiming& sv_minion_timing() { return registry().timing; }
 
 u32 sv_minions_summon(GameWorld& w, EntityHandle owner, u16 item, const SummonDef& summon, Vec3 at, Vec3 dir) {
     const MinionTable& defs = sv_minion_defs();

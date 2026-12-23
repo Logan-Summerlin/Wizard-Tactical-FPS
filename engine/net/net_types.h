@@ -1,19 +1,4 @@
-// Fundamental networking types shared by every transport and the connection
-// layer (docs/design/net.md).
-//
-//   NetAddress     IPv4 host:port, or the in-process "loopback" pseudo address
-//   PeerId         transport-assigned id of one connection (stable for its life)
-//   NetChannel     Unreliable (sequenced: older packets dropped) or Reliable
-//                  (ordered, never lost)
-//   NetEvent       Connected / Disconnected / Received, as returned by
-//                  Transport::poll()
-//   NetPeerStats   per-peer counters kept by a transport
-//   NetClock       time source (real or manual) so conditioning, statistics
-//                  and timeouts are testable without sleeping
-//
-// Limits (PROJECT_PLAN 3.6, ADR-0008): one unreliable message is one datagram
-// of at most kNetMaxUnreliableSize (1,200) payload bytes; reliable messages
-// may be up to kNetMaxMessageSize bytes and are fragmented by the transport.
+// Fundamental networking types shared by every transport and the connection layer.
 #pragma once
 
 #include <span>
@@ -24,14 +9,12 @@
 
 namespace grim {
 
-// ---------------------------------------------------------------------------
-// Limits and constants
-// ---------------------------------------------------------------------------
+// ---- Limits and constants ----
 
 // Default UDP port of servers (`-port` / `sv_port` override it in the game).
 inline constexpr u16 kNetDefaultPort = 27500;
 
-// Largest unreliable message (one datagram of game payload, PROJECT_PLAN 3.6).
+// Largest unreliable message (one datagram of game payload).
 inline constexpr u32 kNetMaxUnreliableSize = 1200;
 
 // Largest reliable message. Larger game data (e.g. an initial gamestate) must
@@ -41,20 +24,13 @@ inline constexpr u32 kNetMaxMessageSize = 256 * 1024;
 // Upper bound for Transport::listen(max_peers) (PeerId slot index is 12 bits).
 inline constexpr u32 kNetMaxPeers = 4095;
 
-// ---------------------------------------------------------------------------
-// PeerId
-// ---------------------------------------------------------------------------
+// ---- PeerId ----
 
-// Identifies one connection on one transport. Assigned when the connection is
-// created (connect() on the client, the Connected event on the server) and
-// never reused for another connection while the transport lives (a slot index
-// plus a per-slot generation). 0 is never a valid id.
+// Identifies one connection on one transport. 0 is never a valid id.
 using PeerId = u32;
 inline constexpr PeerId kInvalidPeerId = 0;
 
-// ---------------------------------------------------------------------------
-// Channels
-// ---------------------------------------------------------------------------
+// ---- Channels ----
 
 enum class NetChannel : u8 {
     Unreliable = 0,  // may be lost; sequenced: older than the newest received is dropped
@@ -64,13 +40,9 @@ inline constexpr u32 kNetChannelCount = 2;
 
 const char* net_channel_name(NetChannel channel);  // "unreliable" / "reliable"
 
-// ---------------------------------------------------------------------------
-// Disconnect reasons
-// ---------------------------------------------------------------------------
-//
-// Transports carry a 32-bit reason with every disconnect. Values below
-// kNetDisconnectUser are engine reasons; the game may use any value from
-// kNetDisconnectUser upward.
+// ---- Disconnect reasons ----
+// Transports carry a 32-bit reason with every disconnect. Values below kNetDisconnectUser are engine reasons; the game
+// may use any value from kNetDisconnectUser upward.
 enum NetDisconnectReason : u32 {
     kNetDisconnectNone = 0,              // unspecified
     kNetDisconnectTimeout = 1,           // nothing heard from the peer for too long
@@ -89,9 +61,7 @@ enum NetDisconnectReason : u32 {
 // for values >= kNetDisconnectUser, "unknown" otherwise.
 const char* net_disconnect_reason_name(u32 reason);
 
-// ---------------------------------------------------------------------------
-// NetAddress
-// ---------------------------------------------------------------------------
+// ---- NetAddress ----
 
 struct NetAddress {
     enum class Kind : u8 {
@@ -131,14 +101,7 @@ struct NetAddress {
     bool is_loopback() const { return kind == Kind::Loopback; }
     bool is_ipv4() const { return kind == Kind::Ipv4; }
 
-    // Parses (surrounding whitespace ignored, case-insensitive keywords):
-    //   "loopback" / "loopback:<n>"   the in-process pseudo address
-    //   "localhost[:port]"            127.0.0.1
-    //   "a.b.c.d[:port]"              dotted decimal, each octet 0..255
-    // A missing port becomes `default_port`. Ports are 0..65535 (0 = any,
-    // only meaningful for binding). Host names are not resolved here (see
-    // EnetTransport::resolve). Returns false and leaves *out unchanged on
-    // malformed text.
+    // Parses (surrounding whitespace ignored, case-insensitive keywords).
     static bool parse(std::string_view text, NetAddress* out, u16 default_port = kNetDefaultPort);
 
     // "loopback", "loopback:3", "127.0.0.1:27500" or "none". Returns the
@@ -152,9 +115,7 @@ struct NetAddress {
     bool operator!=(const NetAddress& other) const { return !(*this == other); }
 };
 
-// ---------------------------------------------------------------------------
-// Events
-// ---------------------------------------------------------------------------
+// ---- Events ----
 
 enum class NetEventType : u8 {
     None,
@@ -162,8 +123,6 @@ enum class NetEventType : u8 {
     Disconnected,  // the connection is gone (reason); never sent for a local disconnect()
     Received,      // a message arrived (channel, data, size)
 };
-
-const char* net_event_type_name(NetEventType type);
 
 struct NetEvent {
     NetEventType type = NetEventType::None;
@@ -177,14 +136,10 @@ struct NetEvent {
     std::span<const u8> payload() const { return std::span<const u8>(data, size); }
 };
 
-// ---------------------------------------------------------------------------
-// Per-peer transport statistics
-// ---------------------------------------------------------------------------
+// ---- Per-peer transport statistics ----
 
-// Counters a transport keeps for each connection. Byte and packet counts are
-// application messages (payload bytes), not datagrams on the wire. RTT and loss
-// come from the transport itself (ENet's reliable-command estimates; zero for
-// loopback); NetConnection keeps its own, finer statistics (NetStats).
+// Counters a transport keeps for each connection. Byte and packet counts are application messages (payload bytes), not
+// datagrams on the wire.
 struct NetPeerStats {
     f32 rtt_ms = 0.0f;
     f32 rtt_variance_ms = 0.0f;
@@ -196,9 +151,7 @@ struct NetPeerStats {
     u64 packets_out = 0;
 };
 
-// ---------------------------------------------------------------------------
-// Time source
-// ---------------------------------------------------------------------------
+// ---- Time source ----
 
 // Monotonic seconds. The network layer never reads the OS clock directly, so
 // tests drive conditioning, keepalives, timeouts and rates with a manual clock.

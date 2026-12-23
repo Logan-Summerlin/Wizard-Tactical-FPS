@@ -14,9 +14,7 @@ constexpr usize kMaxItemsPerStatement = 65536;
 constexpr usize kArenaBlockSize = 16 * kKiB;
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// GdfNode accessors
-// ---------------------------------------------------------------------------
+// ---- GdfNode accessors ----
 
 GdfChildRange::Iterator& GdfChildRange::Iterator::operator++() {
     node_ = node_->next_sibling;
@@ -25,13 +23,6 @@ GdfChildRange::Iterator& GdfChildRange::Iterator::operator++() {
 
 const GdfNode* GdfNode::find(std::string_view child_key) const {
     for (const GdfNode* c = first_child; c; c = c->next_sibling) {
-        if (c->key == child_key) return c;
-    }
-    return nullptr;
-}
-
-const GdfNode* GdfNode::find_next(const GdfNode* after, std::string_view child_key) const {
-    for (const GdfNode* c = after ? after->next_sibling : first_child; c; c = c->next_sibling) {
         if (c->key == child_key) return c;
     }
     return nullptr;
@@ -80,18 +71,7 @@ bool GdfNode::get_bool(std::string_view child_key, bool fallback) const {
     return c ? c->value_bool(0, fallback) : fallback;
 }
 
-Vec3 GdfNode::get_vec3(std::string_view child_key, Vec3 fallback) const {
-    const GdfNode* c = find(child_key);
-    if (!c || c->values.size() < 3) return fallback;
-    Vec3 v;
-    if (!parse_f32(c->values[0], &v.x) || !parse_f32(c->values[1], &v.y) || !parse_f32(c->values[2], &v.z))
-        return fallback;
-    return v;
-}
-
-// ---------------------------------------------------------------------------
-// GdfDocument
-// ---------------------------------------------------------------------------
+// ---- GdfDocument ----
 
 GdfDocument::GdfDocument(MemTag tag) { arena_.init(kArenaBlockSize, tag); }
 
@@ -123,9 +103,7 @@ void GdfDocument::clear() {
     source_name_[0] = '\0';
 }
 
-// ---------------------------------------------------------------------------
-// Parser
-// ---------------------------------------------------------------------------
+// ---- Parser ----
 
 class GdfParser {
 public:

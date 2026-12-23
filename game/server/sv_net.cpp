@@ -1,4 +1,4 @@
-// NetServer (see sv_net.h; docs/design/netcode.md 5).
+// NetServer (see sv_net.h).
 #include "game/server/sv_net.h"
 
 #include <cstring>
@@ -18,7 +18,7 @@
 
 namespace game {
 
-// ---- Cvars -----------------------------------------------------------------------------------------------
+// ---- Cvars ----
 
 namespace {
 
@@ -47,7 +47,7 @@ grim::Cvar sv_pvs(
 
 NetServer* g_current = nullptr;
 
-// ---- Constants ----------------------------------------------------------------------------------------------
+// ---- Constants ----
 
 constexpr u32 kCmdBufferCapacity = 64;     // hard cap of the per-client command buffer
 constexpr u32 kEntityRingSize = 2048;      // per-client snapshot entity storage (frames are contiguous; ~250 KB)
@@ -61,7 +61,7 @@ constexpr u32 kMaxMalformedPackets = 256;  // disconnect a client after this man
 constexpr f32 kEventAudibleRadius = 2048.0f;
 constexpr f64 kRateBurstSeconds = 0.25;
 
-// ---- Per-client state ------------------------------------------------------------------------------------------
+// ---- Per-client state ----
 
 struct SvFrame {
     bool valid = false;
@@ -154,7 +154,7 @@ f64 now_seconds(const grim::NetClock* clock) { return clock ? clock->now() : gri
 
 }  // namespace
 
-// ---- Server state ----------------------------------------------------------------------------------------------------
+// ---- Server state ----
 
 struct NetServerState {
     struct Attempts {
@@ -195,9 +195,8 @@ struct NetServerState {
         return r < 1 ? 1 : r;
     }
     u32 max_rate() const { return config.use_cvars ? static_cast<u32>(sv_maxrate.i()) : config.max_rate; }
-    // Bytes per second this client's snapshots may use: its own `rate`, limited by the server's cap
-    // (sv_maxrate, 0 = none). Evaluated every tick, so a changed cap applies to connected clients;
-    // a cap below kMinRate counts as kMinRate, because less cannot carry a playable snapshot stream.
+    // Bytes per second this client's snapshots may use: its own `rate`, limited by the server's cap (sv_maxrate, 0 =
+    // none).
     u32 effective_rate(u32 client_rate) const {
         u32 cap = max_rate();
         if (cap == 0) return client_rate;
@@ -222,7 +221,7 @@ struct NetServerState {
 
 namespace {
 
-// ---- Helpers -----------------------------------------------------------------------------------------------------------
+// ---- Helpers ----
 
 SvClient* find_client(NetServerState& s, grim::PeerId peer) {
     for (u32 i = 0; i < s.max_clients; ++i) {
@@ -310,7 +309,7 @@ void drop_client(NetServerState& s, SvClient& c, u32 reason, const char* text) {
     free_client(s, c);
 }
 
-// ---- Gamestate -----------------------------------------------------------------------------------------------------
+// ---- Gamestate ----
 
 void build_baselines(NetServerState& s, const GameWorld& world) {
     s.baselines->clear();
@@ -366,7 +365,7 @@ void send_gamestate(NetServerState& s, SvClient& c) {
     grim::log_debug("net: gamestate %u (%u bytes) to client %u", s.gamestate_id, n, c.index);
 }
 
-// ---- Incoming messages ----------------------------------------------------------------------------------------------
+// ---- Incoming messages ----
 
 void handle_begin(NetServerState& s, SvClient& c, const u8* data, u32 size) {
     NetBegin b;
@@ -716,7 +715,7 @@ void poll_transport(NetServerState& s) {
     }
 }
 
-// ---- Commands ----------------------------------------------------------------------------------------------------------
+// ---- Commands ----
 
 void feed_commands(NetServerState& s, GameWorld& w) {
     const u32 max_buffer = s.cmd_max_buffer();
@@ -766,9 +765,8 @@ void feed_commands(NetServerState& s, GameWorld& w) {
             ++st.cmds_executed;
             w.set_player_cmd(static_cast<u32>(c.slot), cmd);
         } else {
-            // Starved: repeat the last command (movement and held buttons; no
-            // one-shot actions). It keeps the last command number, so the
-            // acknowledgement does not advance.
+            // Starved: repeat the last command (movement and held buttons; no one-shot actions). It keeps the last
+            // command number, so the acknowledgement does not advance.
             UserCmd dup = c.last_cmd;
             dup.item_select = 0;
             dup.buttons = static_cast<u16>(dup.buttons & ~(kButtonDrop | kButtonInspect));
@@ -781,7 +779,7 @@ void feed_commands(NetServerState& s, GameWorld& w) {
     }
 }
 
-// ---- Snapshots ---------------------------------------------------------------------------------------------------------
+// ---- Snapshots ----
 
 void record_events(NetServerState& s, const GameWorld& w) {
     if (w.tick() == 0) return;
@@ -823,9 +821,8 @@ grim::Bounds entity_bounds(const EntityState& e) {
     return grim::Bounds(e.origin + mins, e.origin + maxs);
 }
 
-// The places a client looks from, with their PVS clusters: its own eye and, for a dead player of
-// a team, the eye of every living teammate (it may spectate any of them, and changes between
-// them without asking the server).
+// The places a client looks from, with their PVS clusters: its own eye and, for a dead player of a team, the eye of
+// every living teammate (it may spectate any of them, and changes between them without asking the server).
 struct ClientEyes {
     Vec3 eye[kMaxPlayers + 1];
     i32 cluster[kMaxPlayers + 1] = {};
@@ -1048,7 +1045,7 @@ void send_snapshot(NetServerState& s, GameWorld& w, SvClient& c) {
     s.stats.snapshot_bytes += res.bytes;
 }
 
-// ---- Console -----------------------------------------------------------------------------------------------------------
+// ---- Console ----
 
 const char* client_state_name(ClientState st) {
     switch (st) {
@@ -1093,7 +1090,7 @@ grim::ConCommand g_kick_cmd("kick", cmd_kick, "Disconnects a network client: kic
 
 }  // namespace
 
-// ---- NetServer ------------------------------------------------------------------------------------------------------
+// ---- NetServer ----
 
 NetServer::NetServer() = default;
 

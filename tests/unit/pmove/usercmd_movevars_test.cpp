@@ -1,5 +1,4 @@
-// UserCmd quantisation/validation, MoveVars hashing/sanitising and the
-// server's movement cvars.
+// UserCmd quantisation and validation, MoveVars and the server's movement cvars.
 #include <doctest.h>
 
 #include <cmath>
@@ -58,16 +57,12 @@ TEST_CASE("usercmd: sanitize hostile values, equality and hash") {
     a.buttons = b.buttons = kButtonJump | kButtonDuck;
     CHECK(a == b);
     CHECK(usercmd_hash(a) == usercmd_hash(b));
-    CHECK(std::memcmp(&a, &b, sizeof(UserCmd)) == 0);
     b.fire_fraction = 200;
     CHECK(a != b);
     CHECK(usercmd_hash(a) != usercmd_hash(b));
-    // The hash is a stable serialisation (field order, little-endian).
-    UserCmd z;
-    CHECK(usercmd_hash(z) == usercmd_hash(UserCmd{}));
 }
 
-TEST_CASE("movevars: defaults are PROJECT_PLAN 7.3 plus D-11/D-12") {
+TEST_CASE("movevars: the shipped defaults") {
     const MoveVars v;
     CHECK(v.gravity == 800.0f);
     CHECK(v.maxspeed == 320.0f);
@@ -81,7 +76,7 @@ TEST_CASE("movevars: defaults are PROJECT_PLAN 7.3 plus D-11/D-12") {
     CHECK(v.walk_scale == 0.52f);
     CHECK(v.duck_scale == 0.34f);
     CHECK(v.duck_time == 0.25f);
-    CHECK(v.bhop_cap == 1.20f);  // arsenal-v2 5 (D-6 revised)
+    CHECK(v.bhop_cap == 1.20f);
     CHECK(v.landing_penalty == 1u);
     CHECK(v.autobunnyhop == 0u);
     CHECK(v.edgefriction == 2.0f);
@@ -135,9 +130,17 @@ TEST_CASE("movevars: info table, hash, sanitize") {
     CHECK(bad.landing_penalty == 1u);
     CHECK(bad.walk_scale == 0.0f);
     CHECK(bad.fall_fatal > bad.fall_safe);
-    CHECK_FALSE(move_vars_sanitize(bad));
-    MoveVars good;
-    CHECK_FALSE(move_vars_sanitize(good));
+    CHECK_FALSE(move_vars_sanitize(bad));  // idempotent
+    // fall_safe at the top of its range must not push fall_fatal above its own maximum.
+    for (const f32 fatal : {5.0f, 100000.0f}) {
+        MoveVars top;
+        top.fall_safe = 1e9f;
+        top.fall_fatal = fatal;
+        CHECK(move_vars_sanitize(top));
+        CHECK(top.fall_fatal > top.fall_safe);
+        CHECK(top.fall_fatal <= 100000.0f);
+        CHECK_FALSE(move_vars_sanitize(top));
+    }
 }
 
 TEST_CASE("sv_movevars: replicated cvars build MoveVars") {

@@ -1,4 +1,4 @@
-// fx.gdf -- effect kits (PROJECT_PLAN 6.7, 10.3, 15.5; engine/render/fx.h).
+// fx.gdf -- effect kits (engine/render/fx.h).
 //
 // effect <name> {
 //     gameplay     true|false     // gameplay-relevant: never reduced by r_particle_density (6.11)
@@ -8,8 +8,7 @@
 //     sound        "<name>"       // shorthand sound hint
 // }
 //
-// Component keys (all optional; docs/design/render-models-fx.md has the full
-// reference and the defaults):
+// Component keys (all optional):
 //   timing       delay  duration  fade_out           (seconds; duration 0 = automatic)
 //   placement    offset x y z  normal_offset  direction_offset
 //   appearance   sprite <name>  color r g b  color_end r g b  alpha <a> [end]  tint  blend
@@ -34,9 +33,7 @@
 // ember, explosion_fire, scorch, storm_cast, storm_bolt, bolt_impact). Every
 // other effect is a placeholder built from the existing sprites.
 
-// ===========================================================================
-// Fireball (fireball_staff)
-// ===========================================================================
+// ---- Fireball (fireball_staff) ----
 
 // First- and third-person cast flare at the staff tip: small and brief (9.14).
 effect fire_cast {
@@ -280,9 +277,7 @@ effect scorch {
     }
 }
 
-// ===========================================================================
-// Stormcaller (stormcaller_staff)
-// ===========================================================================
+// ---- Stormcaller (stormcaller_staff) ----
 
 effect storm_cast {
     glow {
@@ -416,9 +411,7 @@ effect bolt_impact {
     }
 }
 
-// ===========================================================================
-// Placeholders: casts, tracers and impacts of the other items
-// ===========================================================================
+// ---- Placeholders: casts, tracers and impacts of the other items ----
 
 effect hex_cast {
     placeholder true
@@ -627,9 +620,7 @@ effect pixel {
     }
 }
 
-// ===========================================================================
-// Surface impacts (surfaces.gdf impact_fx) and generic effects
-// ===========================================================================
+// ---- Surface impacts (surfaces.gdf impact_fx) and generic effects ----
 
 effect impact_generic {
     placeholder true
@@ -827,9 +818,7 @@ effect spawn_flash {
     sound "player/spawn"
 }
 
-// ===========================================================================
-// Sunder objectives (MVP M3; temporary art until Phase 3)
-// ===========================================================================
+// ---- Sunder objectives ----
 
 // The Rift Seed on the ground (dropped or returned): an ember-violet glow
 // readable across a lane, a slow pulse and a few rising motes. Follows the
@@ -893,7 +882,7 @@ effect rift_planted {
     }
 }
 
-// The eruption (sunder-rules.md 4.6): a violet blast, a bright light and a long shake.
+// The eruption: a violet blast, a bright light and a long shake.
 effect rift_eruption {
     gameplay    true
     placeholder true
@@ -928,8 +917,8 @@ effect rift_eruption {
     shake { amplitude 6  radius 2500  duration 1.2 }
 }
 
-// The glint of a zoomed long-range focus (PROJECT_PLAN 9.14): a small bright
-// flare at the caster's eye, constant on screen, while zoomed.
+// The glint of a zoomed long-range focus: a small bright flare at the caster's eye, constant on
+// screen, while zoomed.
 effect zoom_glint {
     gameplay    true
     placeholder true
@@ -937,11 +926,8 @@ effect zoom_glint {
     glow { sprite flare_cast  screen_size 10  color 1.0 0.95 0.8  alpha 0.9  pulse 3 0.3 }
 }
 
-// ===========================================================================
-// Utilities (MVP M6; docs/design/utilities.md 5): thrown items in flight,
-// their bursts and the fields they leave. Placeholders from the existing
-// sprites until the art pass (M7).
-// ===========================================================================
+// Utilities: thrown items in flight, their bursts and the fields they leave. Placeholders from the
+// existing sprites until the art pass.
 
 // A Fog Scroll in flight: a pale arcane glint with a short trail.
 effect scroll_thrown {
@@ -1230,9 +1216,7 @@ effect thunder_blast {
     shake { amplitude 5  radius 900  duration 0.5 }
 }
 
-// ===========================================================================
-// MVP M7: school colours for every MVP item (temporary art, MVP_PLAN 4.6)
-// ===========================================================================
+// ---- MVP M7: school colours for every MVP item (temporary art) ----
 
 // Frostshard Staff cast flare (frost: cyan-white).
 effect frost_cast {
@@ -1278,10 +1262,8 @@ effect storm_rune_thrown {
     }
 }
 
-// ===========================================================================
-// MVP M8 placeholders: the Hex Mark (death: sickly green), the Arcane Barrier
-// (arcane: violet), the Grave Bell and its Skeletons (death)
-// ===========================================================================
+// MVP M8 placeholders: the Hex Mark (death: sickly green), the Arcane Barrier (arcane: violet), the
+// Grave Bell and its Skeletons (death)
 
 // The Hex Mark's curse bolt in flight (3,000 u/s).
 effect hex_mark_bolt {
@@ -1392,9 +1374,7 @@ effect barrier_shimmer {
     dlight { color 0.65 0.4 1.0  radius 200  intensity 0.8  pulse 2.0 0.2 }
 }
 
-// ===========================================================================
-// Arsenal v2 stage A (arsenal-v2.md): stand-ins built from the existing sprites
-// ===========================================================================
+// ---- Arsenal v2 stage A: stand-ins built from the existing sprites ----
 
 // The Hellfire Stream while it is held (channel_fx: attached to the focus, moved along the view
 // every frame). A jet of flame tongues that starts a little ahead of the focus, widens with the
@@ -1632,10 +1612,8 @@ effect arc_beam {
     dlight { color 0.55 0.65 1.0  radius 220  intensity 1.0  flicker 0.3 }
 }
 
-// ===========================================================================
-// Arsenal v2 stage B (arsenal-v2.md 2.8-2.11, 3.3): stand-ins recoloured from the utilities'
-// effects (fog_cloud, fog_burst, fire_pool, rune_thrown, thunder_blast)
-// ===========================================================================
+// Arsenal v2 stage B: stand-ins recoloured from the utilities' effects (fog_cloud, fog_burst,
+// fire_pool, rune_thrown, thunder_blast)
 
 // The Rime field (radius 180, 6 s; authored for radius 100, drawn at radius / 100): a low bank of
 // frost mist, a pale glow and glittering crystals along the edge, thin mist inside (it slows and
@@ -1882,7 +1860,7 @@ effect glyph_thrown {
 }
 
 // An armed Snare Glyph: a faint frost circle where it lies, a slow pulse at its centre. Faint, but
-// seen by anyone who looks at the floor (arsenal-v2 2.9).
+// seen by anyone who looks at the floor.
 effect glyph_armed {
     gameplay    true
     placeholder true

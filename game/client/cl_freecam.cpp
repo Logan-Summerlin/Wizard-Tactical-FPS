@@ -118,9 +118,7 @@ void spawn_camera() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Benchmark
-// ---------------------------------------------------------------------------
+// ---- Benchmark ----
 
 // True when the straight flight a -> b stays out of solid (samples every 8
 // units against the BSP leaf contents).
@@ -161,9 +159,8 @@ void build_path(Bench& b) {
         candidates[n++] = wb.center();
         candidates[n++] = wb.center() + Vec3(wb.extents().x * 0.5f, 0.0f, 0.0f);
     }
-    // Greedy nearest-neighbour tour from the first point (ties: lowest
-    // index), preferring neighbours reachable in a straight line through
-    // open space; when none is, the camera cuts (jumps) to the nearest one.
+    // Greedy nearest-neighbour tour from the first point (ties: lowest index), preferring neighbours reachable in a
+    // straight line through open space; when none is, the camera cuts (jumps) to the nearest one.
     bool used[kMaxPathPoints] = {};
     u32 current = 0;
     used[0] = true;
@@ -415,9 +412,7 @@ void bench_finish() {
     if (b.from_cmdline) s.quit = true;
 }
 
-// ---------------------------------------------------------------------------
-// Commands
-// ---------------------------------------------------------------------------
+// ---- Commands ----
 
 void cmd_viewpos(const CmdArgs& args) {
     GRIM_UNUSED(args);
@@ -513,9 +508,8 @@ void cmd_benchmark(const CmdArgs& args) {
     bench_start(seconds);
 }
 
-// -benchmap's start: benchmark_world is a cheat, but a benchmark asked for on
-// the command line is the user's own local run. Only the option arms this one
-// shot, so typing benchmap_start does nothing.
+// -benchmap's start: benchmark_world is a cheat, but a benchmark asked for on the command line is the user's own local
+// run. Only the option arms this one shot, so typing benchmap_start does nothing.
 void cmd_benchmap_start(const CmdArgs& args) {
     Bench& b = vs().bench;
     if (!b.cmdline_pending) {
@@ -560,9 +554,7 @@ void draw_status(f64 smoothed_ms) {
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Public
-// ---------------------------------------------------------------------------
+// ---- Public ----
 
 void freecam_init(FontHandle hud_font) {
     CamState& s = vs();

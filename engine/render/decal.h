@@ -1,28 +1,4 @@
-// Decals (PROJECT_PLAN 6.7): Quake 3-style "mark fragments" projected onto
-// the world's BSP faces and clipped to them.
-//
-//   DecalDesc d; d.sprite = sprite_find("scorch"); d.origin = hit; d.normal = n; d.size = 24;
-//   decal_add(d);
-//
-// Placement (CPU, at decal_add): the decal box (half size `size` across,
-// `depth` along the normal) is turned into a projector with 6 planes; the
-// leafs touching the box are collected with BspMap::leafs_in_bounds, their
-// faces (model 0 only: decals do not stick to brush entities in v1) that are
-// drawn, not sky/liquid/alpha-tested, and that face the projector
-// (dot(face normal, decal normal) > 0.1) are clipped triangle by triangle
-// against the 6 planes (Sutherland-Hodgman). Each fragment vertex gets the
-// decal UV (planar projection) and its light: the face's lightmap is sampled
-// on the CPU at the vertex (bilinear over the face's luxel block, every
-// style layer weighted by its current light style value), so decals match
-// the world lighting without access to the world renderer's GPU pages; faces
-// without a lightmap use the light grid at the impact point. Dynamic lights
-// do not light decals in v1.
-//
-// Pool: 256 decals (PROJECT_PLAN 5.6) of up to kMaxDecalVertices vertices,
-// oldest-first reuse. Lifetime: render_scene_decal_lifetime() (cosmetic,
-// by preset) unless the desc gives one, then a fade-out. r_decals 0
-// disables new decals and hides existing ones. Drawn in the Ground layer
-// (stage 650) with polygon offset and a 0.25 unit lift along the face normal.
+// Decals: Quake 3-style "mark fragments" projected onto the world's BSP faces and clipped to them.
 #pragma once
 
 #include "engine/core/math.h"
@@ -53,9 +29,7 @@ bool decal_add(const DecalDesc& desc);
 // Removes every decal.
 void decals_clear_all();
 
-// ---------------------------------------------------------------------------
-// Pure helpers (tested with synthetic faces)
-// ---------------------------------------------------------------------------
+// ---- Pure helpers (tested with synthetic faces) ----
 
 struct DecalProjector {
     Vec3 origin;
@@ -69,9 +43,8 @@ struct DecalProjector {
 };
 
 DecalProjector decal_make_projector(Vec3 origin, Vec3 normal, f32 half_size, f32 half_depth, f32 rotation_deg);
-// Clips a convex polygon against the projector's planes. Writes at most
-// `max_out` vertices and returns the count (0 when fully outside; >= 3
-// otherwise).
+// Clips a convex polygon against the projector's planes. Writes at most `max_out` vertices and returns the count (0
+// when fully outside; >= 3 otherwise).
 u32 decal_clip_polygon(const DecalProjector& p, const Vec3* in, u32 count, Vec3* out, u32 max_out);
 // Decal texture coordinates of a point (0..1 across the box).
 Vec2 decal_uv(const DecalProjector& p, Vec3 point);

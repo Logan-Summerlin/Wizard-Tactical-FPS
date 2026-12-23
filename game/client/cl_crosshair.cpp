@@ -1,7 +1,6 @@
-// The crosshair of both HUDs and of the settings preview (see cl_local.h):
-// style, size, gap, thickness, colour and outline from archived cl_crosshair_*
-// cvars (PROJECT_PLAN 13.3; MVP_PLAN M4). Sizes are HUD canvas units, so the
-// crosshair follows the HUD scale. The defaults draw the crosshair of HUD v0.
+// The crosshair of both HUDs and of the settings preview (see cl_local.h): style, size, gap, thickness, colour and
+// outline from archived cl_crosshair_* cvars. Sizes are HUD canvas units, so the crosshair follows the HUD scale. The
+// defaults draw the crosshair of HUD v0.
 #include "engine/core/cvar.h"
 #include "engine/core/string_util.h"
 #include "game/client/cl_local.h"

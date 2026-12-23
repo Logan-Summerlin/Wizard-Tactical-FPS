@@ -1,8 +1,5 @@
-// items.gdf -- the arsenal (PROJECT_PLAN §9.8, schema §10.2).
+// items.gdf -- the arsenal.
 //
-// All values are initial tuning targets from the plan tables. Phase 2
-// implements dagger, hex_wand, warden_wand, stormcaller_staff,
-// fireball_staff and hunters_longbow; the rest is data for later phases.
 //
 // Conventions
 //   * One statement per line: "key value..." up to the end of the line.
@@ -12,20 +9,16 @@
 //   * Times in seconds, distances in units, speeds in units/s, angles in
 //     degrees, ward_pen = fraction of damage that passes through a ward.
 //   * falloff: damage multiplier applied per falloff_range units travelled.
-//   * spread (degrees) per movement state, see §7.6; first_cast = accuracy
-//     of a cast made standing or crouching idle_time seconds or more after
-//     the last one, once the drift (or view kick) has settled.
-//   * drift names a "drift" block below (Arcane Drift, §9.9).
+//   * spread (degrees) per movement state; first_cast = accuracy of a cast made standing or crouching
+//     idle_time seconds or more after the last one, once the drift (or view kick) has settled.
+//   * drift names a "drift" block below (Arcane Drift).
 //   * Sounds and sprites reference sounds.gdf / sprites.gdf names; names of
 //     assets that do not exist yet are placeholders for later phases.
-//   * Kill rewards follow §9.12; spellbook_pages follow §9.13.
 //
 // Slots: melee, secondary (wands), primary (foci), utility (scrolls and
 // runes, carry 4 or 5 as a Mage), equipment. Sides: both, covenant, wardens.
 
-// ===========================================================================
-// Melee (free, always carried)
-// ===========================================================================
+// ---- Melee (free, always carried) ----
 
 item dagger {
     display_name    "Dagger"
@@ -85,7 +78,7 @@ item arming_sword {
         backstab_mult   2.0
         ward_pen        0.85
     }
-    // Overhead: visibly telegraphed wind-up (§9.14).
+    // Overhead: visibly telegraphed wind-up.
     alt_cast {
         delivery        melee
         interval        1.1
@@ -98,9 +91,7 @@ item arming_sword {
     }
 }
 
-// ===========================================================================
-// Wands (secondary slot)
-// ===========================================================================
+// ---- Wands (secondary slot) ----
 
 item hex_wand {
     display_name    "Hex Wand"
@@ -171,8 +162,8 @@ item warden_wand {
     }
 }
 
-// Prism Bolt: a fast bolt that ricochets off the world twice, weaker after each bounce
-// (arsenal-v2 3.1). The Arcane Darts' viewmodel until it has its own.
+// Prism Bolt: a fast bolt that ricochets off the world twice, weaker after each bounce. The Arcane
+// Darts' viewmodel until it has its own.
 item prism_wand {
     display_name    "Prism Wand"
     slot            secondary
@@ -210,7 +201,7 @@ item prism_wand {
     }
 }
 
-// The one near-silent weapon (§9.14).
+// The one near-silent weapon.
 item hand_crossbow {
     display_name    "Hand Crossbow"
     slot            secondary
@@ -277,9 +268,7 @@ item thunder_rod {
     }
 }
 
-// ===========================================================================
-// Primary foci
-// ===========================================================================
+// ---- Primary foci ----
 
 // SMG role; Chill slows targets.
 item frostshard_staff {
@@ -296,7 +285,7 @@ item frostshard_staff {
 
     resource { type charges   charges 10   reserve 40   recharge_time 2.6 }
 
-    // Ice Shards: shards in a row deepen the Chill to Rime (arsenal-v2 2.12).
+    // Ice Shards: shards in a row deepen the Chill to Rime.
     primary_cast {
         delivery        projectile
         interval        0.3
@@ -317,8 +306,8 @@ item frostshard_staff {
         projectile_fx   { sprite frost_patch  scale 0.25 }
         dlight          { color 0.6 0.9 1.0  radius 90  time 0.04 }
     }
-    // Ice Wall (arsenal-v2 2.10): a wall of ice under the crosshair; fire melts it twice as fast,
-    // and it cannot be stood on.
+    // Ice Wall: a wall of ice under the crosshair; fire melts it twice as fast, and it cannot be stood
+    // on.
     alt_cast {
         delivery        barrier
         interval        1.0
@@ -332,8 +321,8 @@ item frostshard_staff {
     }
 }
 
-// Hellfire Stream: a held flame jet that burns everyone in its cone (arsenal-v2 2.1, 2.2);
-// Flame Carpet: a lobbed flask of fire that leaves a burning field.
+// Hellfire Stream: a held flame jet that burns everyone in its cone; Flame Carpet: a lobbed flask of
+// fire that leaves a burning field.
 item hellfire_censer {
     display_name    "Hellfire Censer"
     slot            primary
@@ -421,8 +410,8 @@ item gale_staff {
         cast_sound      { sound "spells/gale_cast"  audible 2400  far_layer "spells/gale_cast_far" }
         cast_fx         gale_blast
     }
-    // Wind Leap (arsenal-v2 2.11): a gust that throws the caster away from where it aims (at the
-    // floor to rise, behind to dash); no damage, fall damage as usual.
+    // Wind Leap: a gust that throws the caster away from where it aims (at the floor to rise, behind
+    // to dash); no damage, fall damage as usual.
     alt_cast {
         delivery        leap
         interval        1.2
@@ -434,7 +423,7 @@ item gale_staff {
     }
 }
 
-// Scout sniper: a flat shot every 1.2 s (no draw since the playtest of 2026-12-17, D-35).
+// Scout sniper: a flat shot every 1.2 s.
 item hunters_longbow {
     display_name    "Hunter's Longbow"
     slot            primary
@@ -470,8 +459,8 @@ item hunters_longbow {
     }
 }
 
-// Heavy / splash. Self-knockback enables fireball jumping (§7.7): point blank
-// self damage = 27.5 x 0.45, about 12 HP.
+// Heavy / splash. Self-knockback enables fireball jumping: point blank self damage = 27.5 x 0.45,
+// about 12 HP.
 item fireball_staff {
     display_name    "Fireball Staff"
     slot            primary
@@ -509,7 +498,7 @@ item fireball_staff {
         decal           scorch
         dlight          { color 1.0 0.55 0.2  radius 220  time 0.0 }
     }
-    // Cinder Bomb: a lobbed fireball for targets behind low cover (arsenal-v2 3.2).
+    // Cinder Bomb: a lobbed fireball for targets behind low cover.
     alt_cast {
         delivery        projectile
         interval        0.9
@@ -535,7 +524,7 @@ item fireball_staff {
     }
 }
 
-// Rifle (§10.2 reference definition).
+// Rifle.
 item stormcaller_staff {
     display_name    "Stormcaller Staff"
     slot            primary
@@ -572,8 +561,8 @@ item stormcaller_staff {
         dlight          { color 0.55 0.65 1.0  radius 180  time 0.06 }
         tracer          { beam storm_bolt  segments 12  noise 6 }
     }
-    // Ball Lightning: a slow orb that passes through people and arcs to every enemy near it,
-    // bursting at a wall (arsenal-v2 2.5).
+    // Ball Lightning: a slow orb that passes through people and arcs to every enemy near it, bursting
+    // at a wall.
     alt_cast {
         delivery        projectile
         interval        1.5
@@ -635,7 +624,7 @@ item arcane_lancet {
         dlight          { color 0.70 0.55 1.0  radius 160  time 0.05 }
         tracer          { beam arcane_bolt  segments 8  noise 2 }
     }
-    // Arcane Orb: a heavy orb that ricochets three times, weaker after each bounce (arsenal-v2 2.6).
+    // Arcane Orb: a heavy orb that ricochets three times, weaker after each bounce.
     alt_cast {
         delivery        projectile
         interval        0.9
@@ -660,7 +649,7 @@ item arcane_lancet {
     }
 }
 
-// Arc Lightning: a held beam that arcs on to a second enemy (arsenal-v2 2.1, 2.3, 2.4).
+// Arc Lightning: a held beam that arcs on to a second enemy.
 item chain_lightning_tome {
     display_name    "Chain Lightning Tome"
     slot            primary
@@ -697,7 +686,7 @@ item chain_lightning_tome {
     }
 }
 
-// AWP-class sniper. Lingering trail reveals the shooter; zoom glint (§9.14).
+// AWP-class sniper. Lingering trail reveals the shooter; zoom glint.
 item void_lance {
     display_name    "Void Lance"
     slot            primary
@@ -739,9 +728,7 @@ item void_lance {
     }
 }
 
-// ===========================================================================
-// Scrolls and runes (utility)
-// ===========================================================================
+// ---- Scrolls and runes (utility) ----
 
 item fog_scroll {
     display_name    "Fog Scroll"
@@ -931,9 +918,7 @@ item scrying_eye {
     }
 }
 
-// ===========================================================================
-// Minions (summoned by grave_bell and the Necromancer signature, §9.11)
-// ===========================================================================
+// ---- Minions (summoned by grave_bell and the Necromancer signature) ----
 
 minion skeleton {
     display_name    "Skeleton"
@@ -970,9 +955,7 @@ minion thrall {
     think_rate      10
 }
 
-// ===========================================================================
-// Equipment
-// ===========================================================================
+// ---- Equipment ----
 
 item ward {
     display_name    "Ward"
@@ -1004,13 +987,10 @@ item sealing_sigil {
     seal_time       5.0
 }
 
-// ===========================================================================
-// Objective (Sunder)
-// ===========================================================================
+// ---- Objective (Sunder) ----
 
-// The Rift Seed (sunder-rules.md 4): one Covenant player carries it, assigned
-// at the start of each round. Select it (key 5) and hold cast or use on a Ley
-// Nexus to plant. It drops on death and with `drop`; never bought.
+// The Rift Seed: one Covenant player carries it, assigned at the start of each round. Select it (key
+// 5) and hold cast or use on a Ley Nexus to plant. It drops on death and with `drop`; never bought.
 item rift_seed {
     display_name    "Rift Seed"
     slot            objective
@@ -1020,13 +1000,10 @@ item rift_seed {
     droppable       true
 }
 
-// ===========================================================================
-// Utilities of arsenal v2 (arsenal-v2.md 3.3), after the other items so that
-// the MVP items keep their ids
-// ===========================================================================
+// Utilities of arsenal v2, after the other items so that the MVP items keep their ids
 
 // A rune that blooms into a holy circle where it comes to rest: the thrower's team inside heals and
-// stops burning (arsenal-v2 2.8).
+// stops burning.
 item sanctuary_rune {
     display_name    "Sanctuary Rune"
     slot            utility
@@ -1055,8 +1032,8 @@ item sanctuary_rune {
     }
 }
 
-// A glyph that sticks where it lands, arms, and bursts when an enemy comes near: Rime and Grounded
-// for those it catches (arsenal-v2 2.9).
+// A glyph that sticks where it lands, arms, and bursts when an enemy comes near: Rime and Grounded for
+// those it catches.
 item snare_glyph {
     display_name    "Snare Glyph"
     slot            utility
@@ -1088,8 +1065,8 @@ item snare_glyph {
     }
 }
 
-// A low wall of stone raised under the crosshair: cover to crouch behind, a step to stand on
-// (arsenal-v2 2.10). Used up when it rises.
+// A low wall of stone raised under the crosshair: cover to crouch behind, a step to stand on. Used up
+// when it rises.
 item stone_bulwark {
     display_name    "Stone Bulwark"
     slot            utility
@@ -1112,9 +1089,7 @@ item stone_bulwark {
     }
 }
 
-// ===========================================================================
-// Arcane Drift patterns (§9.9)
-// ===========================================================================
+// Arcane Drift patterns
 //
 // pattern: cumulative aim offsets for casts 1..20 as pairs "up right" in
 // degrees (positive up = the aim climbs, positive right = drifts right).

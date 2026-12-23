@@ -1,5 +1,4 @@
 // ashford_gb.route.gdf -- bot routes for Ashford Keep gray-box v0
-// (docs/design/game.md 11).
 //
 // point x y z [radius] [flags...]
 //   z is the FEET height (the floor under the point), radius the horizontal
@@ -7,7 +6,7 @@
 //   doorways, stairs, tight turns), walk, jump, crouch, precise.
 // Room coordinates: tools/content_gen/mapgen/layouts/ashford_gb.py.
 
-// The Phase 1 gate route: a lit loop through mid, the Nexus B courtyard, the
+// The bunny-hop route: a lit loop through mid, the Nexus B courtyard, the
 // catacombs, the B yard, the Covenant spawn and the gatehouse (the
 // portcullis opens on the first touch and stays open), bunny-hopping on the
 // open stretches. The sandbox spawn (info_player_start) is in the bailey.
@@ -44,7 +43,7 @@ route bhop {
 }
 
 // Warden-side loop: mid -> Warden spawn -> rotation corridor to the chapel
-// -> Nexus B courtyard -> b_link -> mid (the "rotate" route of Spike C bots).
+// -> Nexus B courtyard -> b_link -> mid (the "rotate" route).
 route rotate {
     description "Bailey -> mid_north -> Warden spawn -> ws_b -> chapel -> courtyard -> b_link -> bailey"
     loop        true

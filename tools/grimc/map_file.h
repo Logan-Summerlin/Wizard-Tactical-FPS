@@ -1,21 +1,4 @@
 // .map source files: parser and writer (Quake standard and Valve 220).
-//
-//   // comment
-//   {                                   entity
-//   "classname" "worldspawn"            key/value pairs (file order kept)
-//   {                                   brush
-//   ( x y z ) ( x y z ) ( x y z ) TEX [ ux uy uz uoff ] [ vx vy vz voff ] rot sx sy   (Valve 220)
-//   ( x y z ) ( x y z ) ( x y z ) TEX xoff yoff rot sx sy                             (Quake)
-//   }
-//   }
-//
-// Face planes: normal = normalize(cross(p0 - p1, p2 - p1)), pointing OUT of
-// the brush; the brush is the intersection of the back half-spaces.
-// Texture names are read as whitespace-separated words, so '{grate1' and
-// '*water1' are ordinary names. Point text and everything after the texture
-// name are kept verbatim so the bridge can write the map back unchanged
-// except for the edits it makes. Brush primitives and patches (Quake 3) are
-// rejected.
 #pragma once
 
 #include <string>

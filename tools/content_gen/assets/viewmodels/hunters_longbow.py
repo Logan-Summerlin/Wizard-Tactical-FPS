@@ -1,41 +1,16 @@
-"""Hunter's Longbow viewmodel (v_hunters_longbow): the scout's yew longbow, one arrow per press.
-
-The object: a tall yew stave (pale sapwood back, red heartwood belly) with a leather-wrapped
-handle in the right fist, horn nocks at the limb tips, a linen string and an ash arrow with
-grey fletching and a steel broadhead that carries a small gold rune.
-
-How it is held: the right fist holds the handle upright, the bow canted so its upper limb
-leans right, away from the crosshair. The left hand is the string hand: it holds the arrow
-at a hunter's half-draw, nock near the cheek, the broadhead just under the crosshair. The
-string has a joint at the nocking point (its ends ride on the limb-tip joints, which flex
-with the draw); the arrow has a joint of its own and can lie on the bow, sit in the left
-hand's fingers, or be hidden behind the camera (it left on the shot).
-
-Clips: idle breathes and creeps the draw; draw raises the bow and lays an arrow on in one
-motion; cast is the loose (frame 1) and the reload from the hip quiver; recharge lowers the
-bow and refills the quiver with a sheaf; inspect plucks the string and sights along the arrow.
-
-Every clip is a list of beats: a pose of the bow arm, a placement of the left hand (relative
-to the bow or to the view) and four switches carried as pseudo-joints through the key
-blending (`_hold` string in the fingers, `_onbow` arrow on the rest rather than in the
-fingers, `_arrow` and `_sheaf` shown). `_finish` turns them into joint motion.
-"""
-
-from __future__ import annotations
+"""Hunter's Longbow: a yew longbow held upright in the right fist. A clip is a list of beats: a pose of the bow arm,
+a placement of the left hand and four switches carried as pseudo-joints through the key blending (`_hold` string
+in the fingers, `_onbow` arrow on the rest, `_arrow` and `_sheaf` shown); `_finish` turns them into joint motion."""
 
 import math
 
 import numpy as np
 
-from .. import common as C
-from .. import models as M
-from .. import noise as N
-from .. import quat as Q
+from .. import common as C, models as M, noise as N, quat as Q
 from ..mesh import Ring
 from . import kit as K
 
 NAME = "v_hunters_longbow"
-SHOWS = "a hunter's yew longbow with an arrow nocked at half-draw"
 CAST_INTERVAL = 1.2        # seconds between casts (content/defs/items.gdf)
 RECHARGE_SECONDS = 2.4     # length the recharge clip is authored at
 IDLE_SECONDS = 4.0
@@ -59,36 +34,27 @@ RECTS = {
     "string": (32, 176, 16, 16),     # waxed linen
 }
 
-# ---------------------------------------------------------------------------
-# The hold at idle, in view space (inches; +X screen left, +Y up, +Z forward)
-# ---------------------------------------------------------------------------
-
 V = np.asarray
-
-
-def _unit(v) -> np.ndarray:
-    v = V(v, np.float64)
-    return v / np.linalg.norm(v)
 
 
 NOCK_VIEW = V((-6.9, -4.1, 15.0))               # the nocking point at half-draw
 AIM_POINT = V((0.0, -2.4, 60.0))                # the arrow points here: just under the crosshair
-BOW_LEAN = _unit((-0.5, 0.87, 0.0))             # bow axis at the handle: the top leans right
-FOREARM_R = _unit((0.10, 0.80, 0.59))           # bow forearm, elbow to wrist
+BOW_LEAN = Q.normalize((-0.5, 0.87, 0.0))             # bow axis at the handle: the top leans right
+FOREARM_R = Q.normalize((0.10, 0.80, 0.59))           # bow forearm, elbow to wrist
 ELBOW_L = V((-9.0, -17.0, 2.0))                 # the string forearm points from here to the wrist
 HALF_LEN = 33.0                                 # handle to limb tip, along the bow
 TIP_BACK = 5.5                                  # limb tips (and the braced string) behind the handle
 REST_S, REST_X = 2.5, 0.8                       # arrow rest: above the fist, beside the stave
 DRAW_IDLE = 5.5                                 # half-draw: the nock this far behind the braced string
 ARROW_LEN = 28.0
-ROLL_L = -50.0                                  # the string hand rolled to show its fingers on the string
+ROLL_L = -50.0  # the string hand rolled to show its fingers on the string
 
 
 def _frame_rot(a0, b0, a1, b1) -> np.ndarray:
     """The rotation taking direction a0 to a1 and (the part of b0 across a0) to b1."""
     def basis(a, b):
-        a = _unit(a)
-        b = _unit(b - a * float(np.dot(a, b)))
+        a = Q.normalize(a)
+        b = Q.normalize(b - a * float(np.dot(a, b)))
         return np.column_stack([a, b, np.cross(a, b)])
     m = basis(a1, b1) @ basis(a0, b0).T
     w = math.sqrt(max(0.0, 1.0 + m[0, 0] + m[1, 1] + m[2, 2])) * 0.5
@@ -110,13 +76,9 @@ def _rot(q, v) -> np.ndarray:
     return Q.rotate(q, V(v, np.float64))
 
 
-def _inv(q) -> np.ndarray:
-    return Q.conj(q)
-
-
 # Bow frame in view space at idle: up the handle, forward to the target, side = screen left.
-_F = _unit(AIM_POINT - NOCK_VIEW)
-_U = _unit(BOW_LEAN - _F * float(np.dot(BOW_LEAN, _F)))
+_F = Q.normalize(AIM_POINT - NOCK_VIEW)
+_U = Q.normalize(BOW_LEAN - _F * float(np.dot(BOW_LEAN, _F)))
 _S = np.cross(_U, _F)
 GRIP_VIEW = NOCK_VIEW - _U * REST_S + _F * (TIP_BACK + DRAW_IDLE)
 
@@ -125,22 +87,21 @@ _BASE = M.make_skeleton(list(M.VSTAFF_JOINTS) + list(K.LEFT_JOINTS))
 _E0, _W0, _G0 = (_BASE.world[_BASE.index[n]] for n in ("arm_r", "hand_r", "staff"))
 _EL0, _WL0 = (_BASE.world[_BASE.index[n]] for n in ("arm_l", "hand_l"))
 _D0 = M.STAFF_DIR
-_PALM0 = M._perp_basis(_D0, _W0 - _G0)[0]                       # shaft -> heel of the right hand
+_PALM0 = M._perp_basis(_D0, _W0 - _G0)[0]  # shaft -> heel of the right hand
 
 # The right fist: the handle along the bow axis, the heel of the hand toward the camera and right.
 R_HAND = _frame_rot(_D0, _PALM0, _U, -_F * 0.75 - _S * 0.65)
-A_ARM = Q.between(_unit(_W0 - _E0), FOREARM_R)
-H_HAND = Q.mul(_inv(A_ARM), R_HAND)
+A_ARM = Q.between(Q.normalize(_W0 - _E0), FOREARM_R)
+H_HAND = Q.mul(Q.conj(A_ARM), R_HAND)
 WRIST_VIEW = GRIP_VIEW - _rot(R_HAND, _G0 - _W0)
 ARM_MOVE = WRIST_VIEW - _rot(A_ARM, _W0 - _E0) - _E0
 
 # Bow frame in bind space (the object is built here, skinned to `staff`).
-BU, BF, BS = (_rot(_inv(R_HAND), v) for v in (_U, _F, _S))
+BU, BF, BS = (_rot(Q.conj(R_HAND), v) for v in (_U, _F, _S))
 
 
 def bowp(s: float, f: float = 0.0, x: float = 0.0) -> np.ndarray:
-    """A point of the bow in bind space: s along the handle (up), f toward the target, x to the
-    arrow side."""
+    """A point of the bow in bind space: s along the handle (up), f toward the target, x to the arrow side."""
     return _G0 + BU * s + BF * f + BS * x
 
 
@@ -152,18 +113,18 @@ def bowv(s: float, f: float = 0.0, x: float = 0.0) -> np.ndarray:
 STRING0 = bowp(REST_S, -TIP_BACK)                         # the braced nocking point (joint `string`)
 NOCK0 = bowp(REST_S, -TIP_BACK - DRAW_IDLE)               # the nock at half-draw (joint `arrow`)
 REST0 = bowp(REST_S, 0.0, REST_X)
-ARROW_DIR0 = _unit(REST0 - NOCK0)
+ARROW_DIR0 = Q.normalize(REST0 - NOCK0)
 TIP_U0, TIP_L0 = bowp(HALF_LEN, -TIP_BACK), bowp(-HALF_LEN, -TIP_BACK)
 
 # The left hand: fingers along the arrow, thumb up the string, the string in the finger curl.
-_AF_L = _unit(_WL0 - _EL0)
+_AF_L = Q.normalize(_WL0 - _EL0)
 _NORMAL_L, _ACROSS_L = M._perp_basis(_AF_L, V((-1.0, -0.2, 0.0)))
 _ACROSS_L = -_ACROSS_L if _ACROSS_L[1] < 0.0 else _ACROSS_L
 HOOK_L0 = _WL0 + _AF_L * 5.35 + _ACROSS_L * 0.85 + _NORMAL_L * 1.45
 _ARROW_VIEW = _rot(R_HAND, ARROW_DIR0)
 R_LEFT = _frame_rot(_AF_L, _ACROSS_L, _ARROW_VIEW, _rot(Q.axis_angle(_ARROW_VIEW, ROLL_L), _U))  # view, at idle
-LEFT_REL = Q.mul(_inv(R_HAND), R_LEFT)                               # left hand relative to the bow
-ARROW_IN_HAND = Q.mul(_inv(R_LEFT), R_HAND)                         # the arrow's turn in the fingers
+LEFT_REL = Q.mul(Q.conj(R_HAND), R_LEFT)  # left hand relative to the bow
+ARROW_IN_HAND = Q.mul(Q.conj(R_LEFT), R_HAND)  # the arrow's turn in the fingers
 SHEAF_L0 = HOOK_L0 + _NORMAL_L * 0.1
 
 JOINTS = [
@@ -173,12 +134,8 @@ JOINTS = [
     ("arrow", "staff", tuple(NOCK0)),
     ("sheaf", "hand_l", tuple(SHEAF_L0)),
 ]
-HIDDEN_VIEW = V((0.0, -40.0, -60.0))           # where a part goes when it is not there
+HIDDEN_VIEW = V((0.0, -40.0, -60.0))  # where a part goes when it is not there
 
-
-# ===========================================================================
-# Mesh
-# ===========================================================================
 
 def _limb_back(s: float) -> float:
     """How far a point of the braced stave lies behind the handle (the limbs curve to the string)."""
@@ -186,8 +143,7 @@ def _limb_back(s: float) -> float:
 
 
 def _stave(mb, rig) -> None:
-    """The yew stave in two limbs (each blends from the fist to its tip joint), the handle wrap and
-    the horn nocks."""
+    """The yew stave in two limbs (each blends from the fist to its tip joint), the handle wrap and the horn nocks."""
     staff = rig.j("staff")
     prof = [(0.0, 0.6, 0.62), (2.6, 0.6, 0.62), (4.5, 0.66, 0.66), (8.0, 0.64, 0.62), (13.0, 0.58, 0.55),
             (18.0, 0.52, 0.48), (23.0, 0.45, 0.42), (28.0, 0.38, 0.35), (31.5, 0.32, 0.3), (HALF_LEN, 0.28, 0.27)]
@@ -223,13 +179,12 @@ def _string(mb, rig) -> None:
 
 
 def _arrow(mb, nock, direction, roll, joint: int, rune: bool) -> None:
-    """An arrow from its nock along `direction`: horn nock, ash shaft, three grey vanes (the cock
-    vane toward `roll`), a barbed steel broadhead with its flat across `roll`, and a rune."""
-    a = _unit(direction)
-    roll = _unit(roll - a * float(np.dot(roll, a)))
+    """An arrow from its nock along `direction`: horn nock, ash shaft, three grey vanes."""
+    a = Q.normalize(direction)
+    roll = Q.normalize(roll - a * float(np.dot(roll, a)))
     jw = (joint, joint, 1.0)
-    M._along(mb, nock, a, roll, [(-0.1, 0.2, 0.2), (0.7, 0.2, 0.2)], 6, "horn", joint, cap_start="horn")
-    M._along(mb, nock, a, roll, [(0.7, 0.16, 0.16), (ARROW_LEN - 2.6, 0.16, 0.16)], 6, "shaft", joint)
+    M._along(mb, nock, a, roll, [(-0.1, 0.2), (0.7, 0.2)], 6, "horn", joint, cap_start="horn")
+    M._along(mb, nock, a, roll, [(0.7, 0.16), (ARROW_LEN - 2.6, 0.16)], 6, "shaft", joint)
     head = [(ARROW_LEN - 3.2, 0.2, 0.2), (ARROW_LEN - 2.7, 0.8, 0.07), (ARROW_LEN, 0.02, 0.02)]
     flat = np.cross(a, roll)
     M._along(mb, nock, a, roll, head, 4, "metal", joint, smooth_angle=20)
@@ -267,18 +222,13 @@ def build(mb, rig):
     return NOCK0 + ARROW_DIR0 * ARROW_LEN - _G0
 
 
-# ===========================================================================
-# Poses
-# ===========================================================================
-
 _GRIP_ARM = GRIP_VIEW - WRIST_VIEW
 
 
 def _bow(turn=None, shift=(0.0, 0.0, 0.0), root=None, root_move=(0.0, 0.0, 0.0)) -> K.Pose:
-    """The bow arm: the bow turned by `turn` (view axes) about the grip and moved by `shift`;
-    `root` and `root_move` move the camera's whole rig (both arms)."""
+    """The bow arm: the bow turned by `turn` (view axes) about the grip and moved by `shift`."""
     turn = Q.IDENTITY if turn is None else turn
-    hand = Q.chain(_inv(A_ARM), turn, A_ARM, H_HAND)
+    hand = Q.chain(Q.conj(A_ARM), turn, A_ARM, H_HAND)
     move = ARM_MOVE + _GRIP_ARM - _rot(turn, _GRIP_ARM) + V(shift, np.float64)
     rot = {"arm_r": A_ARM, "hand_r": hand}
     if root is not None:
@@ -287,26 +237,21 @@ def _bow(turn=None, shift=(0.0, 0.0, 0.0), root=None, root_move=(0.0, 0.0, 0.0))
 
 
 def _staff_frame(rig, bow_pose):
-    """World rotation and position of `staff` in the root's frame."""
+    """Rotation and position of `staff` in the root's frame."""
     rot, move = bow_pose
-    rot = {k: q for k, q in rot.items() if k != "root"}
-    trans = {k: rig.sk.local[rig.j(k)] + V(m, np.float64) for k, m in move.items() if k != "root"}
-    wr, wp = rig.sk.fk(rot, trans)
-    return wr[rig.j("staff")], wp[rig.j("staff")]
+    return rig.frame(({k: q for k, q in rot.items() if k != "root"}, {k: v for k, v in move.items() if k != "root"}))
 
 
 def _left(hook, hand_rot) -> K.Pose:
-    """The string hand with its finger curl at `hook` and turned `hand_rot` (both in the root's
-    frame); the forearm hangs from the wrist toward ELBOW_L, below the screen."""
+    """The string hand with its finger curl at `hook` and turned `hand_rot` (both in the root's frame)."""
     wrist = hook - _rot(hand_rot, HOOK_L0 - _WL0)
-    arm = Q.mul(Q.between(_rot(hand_rot, _AF_L), _unit(wrist - ELBOW_L)), hand_rot)
-    return K.pose({"arm_l": arm, "hand_l": Q.mul(_inv(arm), hand_rot)},
+    arm = Q.mul(Q.between(_rot(hand_rot, _AF_L), Q.normalize(wrist - ELBOW_L)), hand_rot)
+    return K.pose({"arm_l": arm, "hand_l": Q.mul(Q.conj(arm), hand_rot)},
                   {"arm_l": wrist - _rot(arm, _WL0 - _EL0) - _EL0})
 
 
 def _left_on(rig, bow_pose, s: float, f: float, x: float = 0.0, turn=None) -> K.Pose:
-    """The string hand placed on the bow: its curl at bow point (s, f, x), turned by `turn`
-    (view axes) from the way it holds the string at idle."""
+    """The string hand placed on the bow: its curl at bow point (s, f, x), turned by `turn`."""
     rs, ps = _staff_frame(rig, bow_pose)
     hand = Q.mul(rs, LEFT_REL)
     if turn is not None:
@@ -334,17 +279,12 @@ def _drawn(rig, bow_pose, extra: float = 0.0) -> K.Pose:
 
 
 def _finish(rig, raw: K.Pose, quiver: float = 0.0) -> K.Pose:
-    """Turns a blended beat into joint motion: the string follows the fingers (or rests, plus
-    `quiver`), the limbs flex with the draw, the arrow lies on the rest or in the fingers or is
-    hidden, and the sheaf shows or hides."""
+    """Turns a blended beat into joint motion: the string follows the fingers."""
     rot, move = dict(raw[0]), dict(raw[1])
     hold, onbow, arrow, sheaf = (float(move.pop(n)[0]) for n in ("_hold", "_onbow", "_arrow", "_sheaf"))
-    trans = {k: rig.sk.local[rig.j(k)] + V(m, np.float64) for k, m in move.items()}
-    wr, wp = rig.sk.fk(rot, trans)
-    rs, ps = wr[rig.j("staff")], wp[rig.j("staff")]
-    rh, ph = wr[rig.j("hand_l")], wp[rig.j("hand_l")]
-    to_staff = _inv(rs)
-
+    rs, ps = rig.frame((rot, move))
+    rh, ph = rig.frame((rot, move), "hand_l")
+    to_staff = Q.conj(rs)
     hooked = _rot(to_staff, ph + _rot(rh, HOOK_L0 - _WL0) - ps)
     rest = STRING0 - _G0
     loose = rest + bowv(0.0, quiver, 0.6 * quiver)
@@ -354,7 +294,6 @@ def _finish(rig, raw: K.Pose, quiver: float = 0.0) -> K.Pose:
     bend = -0.12 * pull if pull > 0.0 else -0.35 * pull
     move["tip_u"] = bowv(-0.05 * max(pull, 0.0), bend)
     move["tip_l"] = bowv(0.05 * max(pull, 0.0), bend)
-
     nock_bind = NOCK0 - _G0
     on_rot = Q.between(ARROW_DIR0, (REST0 - _G0) - string)
     in_rot = Q.chain(to_staff, rh, ARROW_IN_HAND)
@@ -363,7 +302,7 @@ def _finish(rig, raw: K.Pose, quiver: float = 0.0) -> K.Pose:
     if arrow < 0.5:
         move["arrow"] = _rot(to_staff, HIDDEN_VIEW - ps) - nock_bind
     if sheaf < 0.5:
-        move["sheaf"] = _rot(_inv(rh), HIDDEN_VIEW - ph) - (SHEAF_L0 - _WL0)
+        move["sheaf"] = _rot(Q.conj(rh), HIDDEN_VIEW - ph) - (SHEAF_L0 - _WL0)
     return rot, move
 
 
@@ -381,18 +320,13 @@ def _play(rig, keys, t: float, quiver=None) -> K.Pose:
     return _finish(rig, K.keyframed(keys, t), q)
 
 
-# ===========================================================================
-# Clips
-# ===========================================================================
-
 def _idle_raw(rig, t: float) -> K.Pose:
     """Half-draw with a slow breath; the string hand creeps a quarter inch and back."""
     creep = 0.25 * K.wave(t, IDLE_SECONDS)
     base = _drawn(rig, _bow(), creep)
     p = 2.0 * math.pi * t / IDLE_SECONDS
     sway = K.pose({"root": Q.chain(Q.rx(0.5 * math.sin(p)), Q.ry(0.35 * math.sin(p + 1.1))),
-                   "arm_r": Q.rz(0.3 * math.sin(p + 0.5))},
-                  {"root": (0.0, 0.07 * math.sin(p), 0.0)})
+                   "arm_r": Q.rz(0.3 * math.sin(p + 0.5))}, {"root": (0.0, 0.07 * math.sin(p), 0.0)})
     return K.add(base, sway)
 
 
@@ -417,7 +351,7 @@ def _rock(deg: float):
 
 def _left_abs(hook, across, fingers) -> K.Pose:
     """The string hand at `hook` with its thumb side along `across` and its fingers along `fingers`."""
-    return _left(V(hook, np.float64), _frame_rot(_ACROSS_L, _AF_L, _unit(across), _unit(fingers)))
+    return _left(V(hook, np.float64), _frame_rot(_ACROSS_L, _AF_L, Q.normalize(across), Q.normalize(fingers)))
 
 
 def draw(rig, t, dur):
@@ -437,9 +371,7 @@ def draw(rig, t, dur):
 
 
 def _reload(rig, t0: float, lay, scale: float = 1.0):
-    """Beats of the string hand coming back from the hip quiver with an arrow (from t0, the hand off
-    screen): it lays the arrow over the rest, nocks it on the braced string and draws a little
-    past half-draw at t0 + 0.58 * scale; the clip then settles on idle."""
+    """Beats of the string hand coming back from the hip quiver with an arrow (from t0, the hand off screen)."""
     up = Q.axis_angle(_S, -14.0)
     return [
         (t0, _beat(lay, _left_view((-8.0, -19.0, 1.0), Q.axis_angle(_S, -50.0)), onbow=0.0)),
@@ -452,9 +384,7 @@ def _reload(rig, t0: float, lay, scale: float = 1.0):
 
 
 def cast(rig, t, dur):
-    """Frame 0 the fingers tighten; frame 1 the loose: the string buzzes, the arrow is gone, the
-    bow rocks forward in the hand and the string hand flicks back. Then the hand drops to the hip
-    quiver, returns with an arrow, lays it on, nocks and draws back to idle."""
+    """Frame 0 the fingers tighten; frame 1 the loose."""
     f1 = 1.0 / K.FPS
     kick = _bow(Q.mul(_rock(9.0), _cant(-3.0)), shift=_F * 1.2 + _U * 0.3, root=Q.rx(-0.8))
     settle = _bow(_rock(-2.5), shift=_F * -0.25, root=Q.rx(0.3))
@@ -477,9 +407,8 @@ def cast(rig, t, dur):
 
 
 def recharge(rig, t, dur):
-    """Quiver empty: let down, lower and cant the bow, bring up a sheaf of arrows from below and
-    show it, jog it square, stow it in the hip quiver, then take the string again and draw as the
-    bow rises."""
+    """Quiver empty: let down, lower and cant the bow, bring up a sheaf of arrows from below and show it, jog it
+    square, stow it in the hip quiver, then take the string again and draw as the bow rises."""
     low = _bow(_cant(24.0), shift=(-1.0, -2.2, -0.5), root=Q.rx(2.5))
     low2 = _bow(_cant(26.0), shift=(-1.1, -2.4, -0.5), root=Q.rx(3.0))
     rise = _bow(_cant(8.0), shift=(-0.3, -0.8, 0.0))
@@ -488,7 +417,6 @@ def recharge(rig, t, dur):
 
     def show(dy, dz=0.0):
         return _left_abs((-8.2, -2.8 + dy, 16.0 + dz), across, fingers)
-
     keys = [
         (0.0, _home(rig)),
         (0.3, _beat(low, _left_on(rig, low, REST_S, -TIP_BACK - 0.3), hold=1.0)),
@@ -510,13 +438,12 @@ def recharge(rig, t, dur):
 
 
 def inspect(rig, t, dur):
-    """Let down, tip the bow up and run the fingers up the string; pull it aside and let it buzz;
-    lift the arrow off, turn it in the fingers and sight down it; lay it back on, nock and draw."""
+    """Let down, tip the bow up and run the fingers up the string; pull it aside and let it buzz."""
     show = _bow(Q.mul(_rock(10.0), _cant(4.0)), shift=(0.6, 0.6, -1.0), root=Q.rx(-1.0))
     plucked = 1.3
 
     def held(hook, direction, roll=0.0):
-        aim = Q.between(_ARROW_VIEW, _unit(direction))
+        aim = Q.between(_ARROW_VIEW, Q.normalize(direction))
         return _left_view(hook, Q.mul(Q.axis_angle(direction, roll), aim))
 
     def on_string(s, f=0.0, x=0.0, **switches):
@@ -544,27 +471,17 @@ def inspect(rig, t, dur):
     return _play(rig, keys, t, (plucked, 1.2))
 
 
-ANIMS = [
-    # name, seconds, loops, clip
-    ("idle", IDLE_SECONDS, True, idle),
-    ("draw", K.DEPLOY_SECONDS, False, draw),
-    ("cast", CAST_INTERVAL, False, cast),
-    ("recharge", RECHARGE_SECONDS, False, recharge),
-    ("inspect", 3.6, False, inspect),
-]
+ANIMS = K.clips(idle=(IDLE_SECONDS, idle), draw=draw, cast=(CAST_INTERVAL, cast),
+                recharge=(RECHARGE_SECONDS, recharge), inspect=(3.6, inspect))
 EVENTS = [("cast", 1, "cast_release")]
 
-
-# ===========================================================================
-# Atlas
-# ===========================================================================
 
 def paint(atlas, rng):
     """Yew stave, ash shaft with cresting, grey goose vanes, horn and waxed linen."""
     u, v = K.uv(atlas, "yew")
     h, w = u.shape
     grain = C.normalize01(N.spectral(rng, h, w, beta=2.0, aniso=(1.0, 12.0)))
-    back = C.smoothstep(0.2, 0.3, u) * C.smoothstep(0.8, 0.7, u)          # sapwood on the back
+    back = C.smoothstep(0.2, 0.3, u) * C.smoothstep(0.8, 0.7, u)  # sapwood on the back
     heart = C.ramp(grain, [(0.0, (92, 34, 18)), (0.6, (150, 66, 32)), (1.0, (178, 92, 46))])
     sap = C.ramp(grain, [(0.0, (196, 160, 104)), (1.0, (230, 204, 150))])
     yew = C.lerp(heart, sap, back[..., None])
@@ -584,7 +501,7 @@ def paint(atlas, rng):
     barbs = 0.5 + 0.5 * np.sin((u * 3.0 + v * 0.6) * 80.0)
     feather = C.lerp(C.rgb((92, 92, 96)), C.rgb((196, 196, 190)), (0.4 + 0.5 * v)[..., None])
     feather *= (0.85 + 0.15 * barbs)[..., None]
-    feather[v < 0.08] = C.rgb((230, 226, 214))                                    # the quill
+    feather[v < 0.08] = C.rgb((230, 226, 214))  # the quill
     atlas.put("fletch", feather)
 
     u, v = K.uv(atlas, "horn")

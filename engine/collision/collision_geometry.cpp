@@ -1,7 +1,5 @@
-// Load-time brush geometry: polytopes, bounds and bevels (see
-// collision_geometry.h). Double precision throughout; results are converted
-// to float with outward rounding so float planes/bounds never cut into a
-// brush.
+// Load-time brush geometry: polytopes, bounds and bevels (see collision_geometry.h). Double precision throughout;
+// results are converted to float with outward rounding so float planes/bounds never cut into a brush.
 #include "engine/collision/collision_geometry.h"
 
 #include <cmath>

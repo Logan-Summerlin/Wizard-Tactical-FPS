@@ -1,6 +1,5 @@
-// Trajectory evaluation (PROJECT_PLAN 5.7: projectiles replicate
-// trajectories). Plain IEEE float arithmetic in a fixed order, so server and
-// clients evaluate bit-identical positions for the same tick.
+// Trajectory evaluation. Plain IEEE float arithmetic in a fixed order, so server and clients evaluate bit-identical
+// positions for the same tick.
 #include "game/shared/entity_state.h"
 
 namespace game {
