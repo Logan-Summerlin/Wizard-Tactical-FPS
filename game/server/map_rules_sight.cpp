@@ -85,7 +85,7 @@ void mark_see_through_entities(const GameWorld& w, grim::Array<u8>& open) {
 
 // ---- Sample points ---------------------------------------------------------------------------
 
-void append_xyz(grim::FixedString<160>& s, Vec3 p) {
+void append_xyz(MapRuleDetail& s, Vec3 p) {
     s.append_format("(%.0f %.0f %.0f)", static_cast<double>(p.x), static_cast<double>(p.y), static_cast<double>(p.z));
 }
 
@@ -304,7 +304,7 @@ void add_buy_zone_check(MapRulesReport& r, const GameWorld& w, const MapSight& s
     team_eyes(w, kTeamCovenant, lim, cov);
     team_eyes(w, kTeamWardens, lim, war);
     u32 seen = 0;
-    grim::FixedString<160> first;
+    MapRuleDetail first;
     for (u32 i = 0; i < cov.count; ++i) {
         for (u32 j = 0; j < war.count; ++j) {
             if (!sight.clear(cov.eye[i], war.eye[j])) continue;
@@ -323,7 +323,7 @@ void add_early_reach_check(MapRulesReport& r, const MapRouteContext& rc, const M
                            const MapRuleLimits& lim) {
     const GameWorld& w = *rc.w;
     u32 seen = 0;
-    grim::FixedString<160> first;
+    MapRuleDetail first;
     for (const u8 viewer : {kTeamCovenant, kTeamWardens}) {
         const u8 enemy = team_opponent(viewer);
         EarlyReach reach;

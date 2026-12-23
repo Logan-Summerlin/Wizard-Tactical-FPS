@@ -1,6 +1,7 @@
 // SPELLSTRIKE's map rules measured on a compiled map (see map_rules.h): the limit sets, the
 // report and its lines, the route timings and the hint coverage. The sight rules (sightlines,
-// lanes, spawn sight) and the envelope are in map_rules_sight.cpp.
+// lanes, spawn sight) and the envelope are in map_rules_sight.cpp, the rush (first contact,
+// engagement areas) in map_rules_contact.cpp.
 #include "game/server/map_rules.h"
 
 #include "engine/collision/collision.h"
@@ -70,28 +71,12 @@ u32 spawns_outside_buy_zone(const GameWorld& w) {
     return n;
 }
 
-// The contested mid choke: the choke hint nearest to the middle between the two spawns (the
-// annotations' mid point when the map has no choke hints).
-Vec3 contested_choke(const BotAnnotations& a) {
-    const Vec3 between = (a.spawn_center(kTeamCovenant) + a.spawn_center(kTeamWardens)) * 0.5f;
-    Vec3 best = a.mid();
-    f32 best_d = -1.0f;
-    for (u32 c = 0; c < a.choke_count(); ++c) {
-        const f32 d = grim::length(a.choke(c).pos - between);
-        if (best_d < 0.0f || d < best_d) {
-            best_d = d;
-            best = a.choke(c).pos;
-        }
-    }
-    return best;
-}
-
 // A site's letter in a rule key: 'A' -> 'a'.
 char key_letter(char site) { return site >= 'A' && site <= 'Z' ? static_cast<char>(site - 'A' + 'a') : site; }
 
 // The Wardens' lead at the contested mid choke when both sides move at `speed` (-1: no path).
 f32 mid_lead(const MapRouteContext& rc, const BotAnnotations& a, f32 speed) {
-    const Vec3 mid = contested_choke(a);
+    const Vec3 mid = map_contested_choke(a);
     const f32 cov = map_fastest_seconds(rc, a.spawn_center(kTeamCovenant), mid, speed);
     const f32 war = map_fastest_seconds(rc, a.spawn_center(kTeamWardens), mid, speed);
     return cov >= 0.0f && war >= 0.0f ? cov - war : -1.0f;
@@ -155,6 +140,9 @@ MapRuleLimits map_rule_limits(MapRuleSet set) {
         lim.warden = {7.0f, 12.0f};
         lim.rotation = {12.0f, 18.0f};
         lim.mid_lead = {2.0f, 4.0f};
+        lim.max_sightline = 4000.0f;
+        lim.sightline_from = 2400.0f;
+        lim.contact_rule = false;
         lim.bhop_rule = false;
         lim.lanes_rule = false;
         lim.envelope_rule = false;
@@ -270,6 +258,20 @@ f32 map_fastest_seconds(const MapRouteContext& rc, Vec3 from, Vec3 to, f32 speed
     return best;
 }
 
+Vec3 map_contested_choke(const BotAnnotations& a) {
+    const Vec3 between = (a.spawn_center(kTeamCovenant) + a.spawn_center(kTeamWardens)) * 0.5f;
+    Vec3 best = a.mid();
+    f32 best_d = -1.0f;
+    for (u32 c = 0; c < a.choke_count(); ++c) {
+        const f32 d = grim::length(a.choke(c).pos - between);
+        if (best_d < 0.0f || d < best_d) {
+            best_d = d;
+            best = a.choke(c).pos;
+        }
+    }
+    return best;
+}
+
 MapRulesReport map_rules_check(const GameWorld& w, const MapRuleLimits& lim) {
     MapRulesReport r;
     BotAnnotations a;
@@ -288,6 +290,7 @@ MapRulesReport map_rules_check(const GameWorld& w, const MapRuleLimits& lim) {
     rc.gate_count = map_rule_gates(w, lim, rc.gates, kMaxMapGates);
     add_site_checks(r, rc, a, lim);
     add_hint_checks(r, w, a);
+    if (lim.contact_rule) add_contact_checks(r, rc, lim);
     add_sightline_checks(r, w, lim);
     if (lim.envelope_rule) add_envelope_checks(r, w, lim);
     if (lim.spawn_sight_rule) add_spawn_sight_checks(r, rc, lim);
@@ -296,7 +299,7 @@ MapRulesReport map_rules_check(const GameWorld& w, const MapRuleLimits& lim) {
 
 void map_rules_write(const MapRulesReport& r, std::string_view map, const char* set_name, MapRulesLineFn emit,
                      void* user) {
-    char line[256];
+    char line[512];
     grim::str_format(line, sizeof(line), "map_rules: map %.*s limits %s", static_cast<int>(map.size()), map.data(),
                      set_name);
     emit(line, user);

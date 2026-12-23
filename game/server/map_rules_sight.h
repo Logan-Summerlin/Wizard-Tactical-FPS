@@ -1,5 +1,5 @@
-// Internal to the map rules (map_rules.cpp, map_rules_sight.cpp): route timing shared by the
-// timing and spawn-sight rules, and the rule groups map_rules_sight.cpp adds to a report.
+// Internal to the map rules (map_rules.cpp, map_rules_contact.cpp, map_rules_sight.cpp): route
+// timing shared by the rule groups, and the groups the other two files add to a report.
 // Callers use map_rules.h.
 #pragma once
 
@@ -22,6 +22,12 @@ f32 map_direct_seconds(const MapRouteContext& rc, Vec3 from, Vec3 to, f32 speed)
 // The fastest of the direct path and the paths through each choke hint; negative: no path.
 f32 map_fastest_seconds(const MapRouteContext& rc, Vec3 from, Vec3 to, f32 speed);
 
+// The contested mid choke: the choke hint nearest to the middle between the two spawns (the
+// annotations' mid point when the map has no choke hints).
+Vec3 map_contested_choke(const BotAnnotations& a);
+
+// first_contact_s, early_engagement_areas, engagement_areas, mid_detour_a_s, mid_detour_b_s.
+void add_contact_checks(MapRulesReport& r, const MapRouteContext& rc, const MapRuleLimits& lim);
 // longest_sightline_u, and long_sightline_lanes when lim.lanes_rule.
 void add_sightline_checks(MapRulesReport& r, const GameWorld& w, const MapRuleLimits& lim);
 // envelope_long_u, envelope_short_u.

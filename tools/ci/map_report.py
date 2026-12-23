@@ -11,15 +11,16 @@ Steps and checks:
 
   source     entities against spellstrike.fgd and the entity schema
              (grimc entities); spawns (5 per team) inside their buy zones;
-             two sites; info_map_params round time 125 and its sky;
-             one light_environment at most; one timed gate opening 6-12 s
-             after the freeze (P19); at most two breakables (P29); hint
+             two sites; info_map_params round time 100 and its sky;
+             one light_environment at most; at most one timed gate, opening
+             within 12 s (P19); at most two breakables (P29); hint
              counts of map-rules.md (plant spots, Warden holds, Covenant
              post-plants, retakes per site; chokes, sniper spots); cover
              and ledge heights (P22/P32: no 41-55 or 57-79 tops); doorway
              widths and heights from the layout's air boxes (P7); the
              skill-route trim (P23); lights per site warm A / cool B (P37);
-             open yards and sky heights (P41); detail share (P42)
+             room and yard sizes (P47: no massive rooms); texture variety
+             (P48); sky heights (P41); detail share (P42)
   compile    grimc bridge (ericw-tools), as tools/build_content.py does;
              a leak or a tool warning fails
   validate   grimc validate with the project's budget profile (map data,
@@ -32,8 +33,8 @@ Steps and checks:
   sight      no line of sight between the two buy zones (eye height, every
              64 u), nor from a spawn point into the other buy zone; func_wall
              grates and windows count as open (PREALPHA_PLAN §4.2)
-  envelope   the extent of the playable floor: long side 5,300-6,400 u,
-             short side 4,400-5,600 u (§4.2)
+  envelope   the extent of the playable floor: long side 2,700-4,300 u,
+             short side 2,100-3,600 u (§4.2)
   rules      the game's map rules: spellstrike_ds +map X +map_rules; a
              build without the command reports "not available in this
              build" (not a failure)
@@ -97,9 +98,15 @@ ROOM_BAND = (70.0, 175.0)
 MAX_CONTRAST = 4.0
 MAX_BLOWN_PERCENT = 1.0
 #: Size bands (PREALPHA_PLAN §4.2).
-LONG_SIDE = (5300.0, 6400.0)
-SHORT_SIDE = (4400.0, 5600.0)
-ROUND_TIME = 125
+LONG_SIDE = (2700.0, 4300.0)
+SHORT_SIDE = (2100.0, 3600.0)
+#: P47: the largest room and yard (longest side, floor area). Air boxes joined by an opening wider
+#: than ROOM_JOIN are one room.
+MAX_ROOM = (1152.0, 1_000_000.0)
+MAX_YARD = (1408.0, 1_500_000.0)
+ROOM_JOIN = 448.0
+#: P48: a map draws at least this many different textures.
+MIN_TEXTURES = 28
 EYE = 64.0
 #: Cover and ledge tops players must not meet (P22, P32): heights above the floor.
 ODD_HEIGHTS = ((41, 55), (57, 79))
@@ -290,6 +297,7 @@ def _inside(p, mins, maxs, pad: float = 0.0) -> bool:
 
 def check_source(src: Source, ents: list[dict[str, Any]], report: Report) -> dict[str, Any]:
     from mapgen.fgd import check_entities, load_fgd
+    from mapgen.lighting import ROUND_TIME
 
     info: dict[str, Any] = {}
     classes = load_fgd(ROOT / "editor" / "trenchbroom" / "spellstrike.fgd")
@@ -330,7 +338,7 @@ def check_source(src: Source, ents: list[dict[str, Any]], report: Report) -> dic
     report.check(len(gates) <= 1, "gate", f"{len(gates)} timed gates (P19: one per map at most)")
     for g in gates:
         d = float(g["keys"].get("open_delay", 20))
-        report.check(6 <= d <= 12, "gate", f"portcullis opens {d:g} s after the freeze (P19: 6-12)", "warning")
+        report.check(d <= 12, "gate", f"portcullis opens {d:g} s after the freeze (P19: within 12)", "warning")
     report.check(len(by_class.get("func_breakable", [])) <= 2, "breakable",
                  f"{len(by_class.get('func_breakable', []))} breakables (P29: at most 2 routes)", "warning")
     info["hints"] = _check_hints(by_class.get("info_nav_hint", []), sites, report)
@@ -347,6 +355,9 @@ def check_source(src: Source, ents: list[dict[str, Any]], report: Report) -> dic
                 detail += 1
     info["textures"] = textures
     info["brushes"] = {"world": world, "detail": detail}
+    drawn = {t for t in textures if t not in NODRAW and not t.startswith("sky")}
+    report.check(len(drawn) >= MIN_TEXTURES, "variety",
+                 f"{len(drawn)} different textures (P48: at least {MIN_TEXTURES})")
     info["skill_trim_faces"] = textures.get("kit_skill", 0)
     info["lights"] = _lights(by_class, sites)
     for s, d in info["lights"].items():
@@ -355,7 +366,8 @@ def check_source(src: Source, ents: list[dict[str, Any]], report: Report) -> dic
                      f"lights round Nexus {s} are {d['tone']} (P37: A warm, B cool)", "warning")
     if src.air:
         info["openings"] = _openings(src.air, report)
-        info["yards"] = _yards(src.air, report)
+        info["rooms"] = _rooms(src.air, report)
+        info["sky_heights"] = sorted({a.maxs[2] for a in src.air if a.sky})
     return info
 
 
@@ -440,12 +452,49 @@ def _openings(air: list, report: Report) -> list[dict[str, Any]]:
     return out
 
 
-def _yards(air: list, report: Report) -> dict[str, Any]:
-    sky = [a for a in air if a.sky]
-    big = [a.name for a in sky if (a.maxs[0] - a.mins[0]) > 2000 and (a.maxs[1] - a.mins[1]) > 2000]
-    report.check(len(big) <= 1, "yards", f"{len(big)} open yards over 2,000 x 2,000 (P41: one at most): {big}",
-                 "warning")
-    return {"sky_boxes": len(sky), "big_yards": big, "sky_heights": sorted({a.maxs[2] for a in sky})}
+def _joined(a, b) -> bool:
+    """Whether two air boxes read as one room: they overlap, or share an opening wider than ROOM_JOIN."""
+    ov = [min(a.maxs[k], b.maxs[k]) - max(a.mins[k], b.mins[k]) for k in range(3)]
+    if ov[2] <= 0 or min(ov[0], ov[1]) < 0:
+        return False
+    return max(ov[0], ov[1]) > ROOM_JOIN
+
+
+def _rooms(air: list, report: Report) -> list[dict[str, Any]]:
+    """The map's rooms and yards (groups of joined air boxes) with their size, the largest first (P47)."""
+    group = list(range(len(air)))
+
+    def root(i: int) -> int:
+        while group[i] != i:
+            i = group[i]
+        return i
+
+    for i, a in enumerate(air):
+        for j in range(i):
+            if a.sky == air[j].sky and _joined(a, air[j]):
+                group[root(i)] = root(j)
+    rooms = []
+    for r in sorted({root(i) for i in range(len(air))}):
+        boxes = [a for i, a in enumerate(air) if root(i) == r]
+        sides = [max(a.maxs[k] for a in boxes) - min(a.mins[k] for a in boxes) for k in (0, 1)]
+        area = _floor_area(boxes)
+        sky = boxes[0].sky
+        names = "+".join(a.name for a in boxes)
+        side, most = MAX_YARD if sky else MAX_ROOM
+        report.check(max(sides) <= side or min(sides) <= 256, "room",
+                     f"{names} is {max(sides):.0f} long (P47: {'yard' if sky else 'room'} <= {side:.0f}, "
+                     "or a passage at most 256 wide)")
+        report.check(area <= most, "room", f"{names} has {area / 1e3:.0f}k u² of floor (P47: <= {most / 1e3:.0f}k)")
+        rooms.append({"name": names, "sky": sky, "size": sides, "area": area})
+    return sorted(rooms, key=lambda r: -r["area"])
+
+
+def _floor_area(boxes: list) -> float:
+    """Area covered by the boxes seen from above (overlaps counted once)."""
+    xs = sorted({v for a in boxes for v in (a.mins[0], a.maxs[0])})
+    ys = sorted({v for a in boxes for v in (a.mins[1], a.maxs[1])})
+    return sum((x1 - x0) * (y1 - y0) for x0, x1 in zip(xs, xs[1:]) for y0, y1 in zip(ys, ys[1:])
+               if any(a.mins[0] <= x0 and x1 <= a.maxs[0] and a.mins[1] <= y0 and y1 <= a.maxs[1] for a in boxes))
 
 
 def _is_step(mins, maxs, brushes) -> bool:
@@ -936,6 +985,15 @@ class View:
     pitch: float = 6.0
 
 
+def parse_view(text: str) -> View:
+    """``--view hall:0,-200,64,90`` or ``hall:0,-200,64,90,-10`` (pitch up)."""
+    label, _, numbers = text.partition(":")
+    v = [float(x) for x in numbers.split(",")]
+    if not re.fullmatch(r"\w+", label) or len(v) not in (4, 5):
+        raise ValueError(text)
+    return View(label, (v[0], v[1], v[2]), v[3], *v[4:])
+
+
 def viewpoints(ents: list[dict[str, Any]], sites: dict, bsp: Bsp | None = None) -> list[View]:
     """Eye-level views: each spawn (toward the map's middle), each site
     (toward the attackers and back), the mid choke (toward the Covenant) and
@@ -1084,6 +1142,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--threads", type=int, default=3)
     ap.add_argument("--fast", action="store_true", help="fast compile (vis -fast, no -extra4/-bounce)")
     ap.add_argument("--no-shots", action="store_true", help="skip the eye-level screenshots")
+    ap.add_argument("--view", action="append", default=[], type=parse_view, metavar="NAME:X,Y,Z,YAW[,PITCH]",
+                    help="one more eye-level picture (Z is the eye: floor + 64); repeat for more")
     ap.add_argument("--size", default="960x540", help="screenshot size WxH")
     ap.add_argument("--json")
     a = ap.parse_args(argv)
@@ -1178,7 +1238,7 @@ def run_report(src: Source, a: argparse.Namespace, out: Path, report: Report) ->
         report.metrics["sight"] = sight_report(bsp, ents, report)
         report.say(f"sight: {report.metrics['sight']}")
     report.rules = map_rules(src.name, a, game, report)
-    views = viewpoints(ents, info["sites"], bsp)
+    views = viewpoints(ents, info["sites"], bsp) + a.view
     if plan_view(src, ents, views, out / "plan.png"):
         report.pictures.append(str(out / "plan.png"))
     if not a.no_shots:

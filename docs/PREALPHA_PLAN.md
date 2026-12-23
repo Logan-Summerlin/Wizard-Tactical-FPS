@@ -96,23 +96,34 @@ document's §5 as far as the tools measure it.
 
 ### 4.2 Size and spawns
 
-The lead's playtest of the MVP map, against years of Counter-Strike, Day of
-Defeat and Team Fortress: **it is at least 30% too small, and the Wardens
-can see the Covenant from their spawn.** Both are fixed in all five maps
-and measured by the game's map rules
-([map-rules.md](design/map-rules.md)); these bands replace the timing rows
-of PROJECT_PLAN §14.1:
+Two playtests set these numbers. The MVP map was too small and showed the
+Covenant to the Wardens from their spawn; the first pre-alpha maps, built 30%
+and more larger, were then **far too big: too long before anything happened,
+and massive empty rooms** (the lead, 2026-12-23, D-42). The maps are compact
+now. Two principles decide every layout:
 
-| Metric | MVP map | Pre-alpha maps |
+* **Fast contact.** Two teams that run towards each other fight within 7 to
+  10 seconds in at least two places, and in 3 to 5 different places within
+  the first 15 seconds.
+* **Close sites.** The Covenant runs to either site in 12 to 18 seconds.
+
+The game's map rules measure them ([map-rules.md](design/map-rules.md)); these
+bands replace the timing rows of PROJECT_PLAN §14.1:
+
+| Metric | First pre-alpha maps (until 2026-12-22) | Compact maps |
 |---|---|---|
-| Playable envelope | 4,064 x 3,584 u | long side 5,300-6,400 u, short side 4,400-5,600 u |
-| Covenant spawn to a Nexus (240 u/s) | 18-24 s | 24-31 s |
-| Warden spawn to a Nexus | 7-12 s | 10-15 s |
-| Warden rotation between the sites | 12-18 s | 16-23 s |
-| Wardens' lead at the contested mid choke | 2-4 s | 2.5-5 s, and at least 1.5 s when both sides bunny-hop (288 u/s: the run speed times the 1.20 cap) |
-| Longest sightline | 4,000 u | 4,000 u; at most two over 3,000 u, each with a cover break |
-| Spawn sight | not checked | no line of sight between the two buy zones, and none from a team's spawn points to any place the other team can reach in the first 8 s of a round. Gratings and windows count as open |
-| Round time | 115 s | 125 s (`info_map_params`) |
+| Playable envelope | long side 5,300-6,400 u, short side 4,400-5,600 u | long side 2,800-4,200 u, short side 2,200-3,500 u |
+| Covenant spawn to a Nexus (240 u/s) | 24-31 s | **12-18 s** |
+| Warden spawn to a Nexus | 10-15 s | 5-10 s |
+| Warden rotation between the sites | 16-23 s | 7-14 s |
+| First contact of two rushes | about 11 s | **7-10 s, in at least 2 areas** |
+| Areas where the rushes collide in 15 s | 2 | **3-5** |
+| Route overlap | not checked | the Covenant's way to a site through mid costs at most 4 s more than its fastest |
+| Wardens' lead at the contested mid choke | 2.5-5 s | 0-2.5 s, never behind when both sides bunny-hop (288 u/s) |
+| Longest sightline | 4,000 u; at most two lanes over 3,000 u | 2,800 u; at most two lanes over 2,200 u |
+| Rooms | not checked | a room at most 1,152 u long and 1,000k u², a yard 1,408 u and 1,500k u² (principle P47) |
+| Spawn sight | no line of sight between the two buy zones, and none from a team's spawn points to any place the other team can reach in the first 8 s | the same, for the first 7 s. Gratings and windows count as open |
+| Round time | 125 s | 100 s (`info_map_params`) |
 
 ### 4.3 The five maps
 
@@ -226,3 +237,4 @@ eye-level pictures.
 | D-39 | Arsenal v2: spell kits with alternate casts. The MVP's aiming system (spread by movement state, first cast, drift) is kept unchanged and applied to every new cast: no accuracy on the move (the lead, 2026-12-20) |
 | D-40 (decided) | Team schemes: Wardens light (white, gold, light blue), Covenant dark (black, dark red, dark blue); team colours crimson (0.60, 0.08, 0.10) and sky blue (0.55, 0.78, 0.98) on models and UI, one definition in `game/client/cl_team_colors.h`; characters get a 45% light floor and a rim light in their team's outline colour |
 | D-41 | Five maps for the pre-alpha, named as in PROJECT_PLAN §14.4; light floor 22%; the size, timing and spawn-sight bands of §4.2 replace the timing rows of PROJECT_PLAN §14.1 |
+| D-42 | Compact maps (the lead's playtest, 2026-12-23): §4.2's bands are replaced by the ones there now; rooms are capped in size, mid ties into both lanes, no timed gate holds a rush up, round time 100 s; every map draws at least 28 textures |

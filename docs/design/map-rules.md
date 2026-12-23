@@ -3,7 +3,7 @@
 How SPELLSTRIKE checks that a compiled map plays the way the plans say, and
 what the MVP map, `ashford_keep`, is made of. The bands are
 [PREALPHA_PLAN §4.2](../PREALPHA_PLAN.md#42-size-and-spawns) for the five
-pre-alpha maps (D-41, [open-decisions.md](open-decisions.md)) and
+pre-alpha maps (D-41, compact since D-42, [open-decisions.md](open-decisions.md)) and
 [PROJECT_PLAN §14.1](../PROJECT_PLAN.md#141-scale-and-metrics) for the MVP
 layout ([MVP_PLAN.md](../MVP_PLAN.md) §4.4, §4.6 and M7); the validation is
 §14.7. Map sources and their generator:
@@ -14,6 +14,7 @@ behind the numbers: [map-design-principles.md](map-design-principles.md).
 |---|---|
 | The limit sets, timings, hint coverage, the report and its lines | `game/server/map_rules.{h,cpp}` |
 | Sight (`MapSight`), sightlines and lanes, the envelope, spawn sight | `game/server/map_rules_sight.{h,cpp}` |
+| Where two rushing teams meet: first contact, engagement areas, the way through mid | `game/server/map_rules_contact.cpp` |
 | The console command `map_rules` | `game/server/sv_commands.cpp` |
 | Tests (each rule on small baked maps, then the MVP map) | `tests/unit/bots/map_rules_test.cpp` |
 | The MVP layout | `tools/content_gen/mapgen/layouts/ashford_keep.py` (finishes `ashford_gb.py`) |
@@ -38,29 +39,33 @@ annotations (`BotAnnotations`: the two Nexus volumes, the spawn centres, the
 
 Two named limit sets (`MapRuleLimits`, `map_rule_limits(MapRuleSet)`): the
 member defaults are the **pre-alpha** set, the default everywhere; the
-**MVP** set changes only the four timing bands and turns off the rules the
-pre-alpha added. Every value is written once.
+**MVP** set changes the four timing bands and the longest sightline and turns
+off the rules the pre-alpha added. Every value is written once.
 
 | Key (report) | Pre-alpha | MVP | How |
 |---|---|---|---|
 | `navmesh`, `sites_on_navmesh`, `spawns_connected` | yes, 2, yes | same | `NavMesh::reachable_poly_count` from both spawn centres |
 | `spawns_outside_buy_zone` | 0 | same | `GameWorld::in_buy_zone` |
-| `covenant_to_a_s`, `covenant_to_b_s` | 24–31 s | 18–24 s | the fastest route (below) |
-| `wardens_to_a_s`, `wardens_to_b_s` | 10–15 s | 7–12 s | |
-| `rotation_s` (Nexus A <-> B) | 16–23 s | 12–18 s | |
-| `mid_lead_s` | 2.5–5 s | 2–4 s | Covenant time minus Warden time to the choke hint nearest to the middle between the spawns |
-| `mid_lead_bhop_s` | ≥ 1.5 s | not checked | the same at 288 u/s (`run_speed` x `bhop_cap` 1.20: both sides bunny-hop), the gates still waiting on their timers |
+| `covenant_to_a_s`, `covenant_to_b_s` | 12–18 s | 18–24 s | the fastest route (below) |
+| `wardens_to_a_s`, `wardens_to_b_s` | 5–10 s | 7–12 s | |
+| `rotation_s` (Nexus A <-> B) | 7–14 s | 12–18 s | |
+| `mid_lead_s` | 0–2.5 s | 2–4 s | Covenant time minus Warden time to the choke hint nearest to the middle between the spawns |
+| `mid_lead_bhop_s` | ≥ 0 s | not checked | the same at 288 u/s (`run_speed` x `bhop_cap` 1.20: both sides bunny-hop), the gates still waiting on their timers |
 | `a_plant_spot_hints`, `a_plant_spots_outside_nexus` (and `b_`) | ≥ 1, 0 | same | `info_nav_hint` kind 3, nearest site |
 | `a_warden_hold_hints` (and `b_`) | ≥ 2 | same | kind 0, team Wardens or both |
 | `a_covenant_post_plant_hints` (and `b_`) | ≥ 1 | same | kind 0, team Covenant |
 | `a_retake_path_hints` (and `b_`) | ≥ 1 | same | kind 4 |
 | `choke_hints`, `sniper_spot_hints` | ≥ 1 each | same | kinds 2 and 1 |
 | `hints_off_navmesh`, `hints_unreachable` | 0 | same | snapped within 96 u; a complete path from both spawns |
-| `longest_sightline_u` | ≤ 4,000 u | same | standing eyes (64 u) over every pair of playable navmesh polygons more than 2,400 u apart; traced like a spell (`kMaskShot`) |
-| `long_sightline_lanes` | ≤ 2 | not checked | clear lines over 3,000 u; a line whose two ends both lie within 512 u of the ends of a lane already counted is that lane |
-| `envelope_long_u`, `envelope_short_u` | 5,300–6,400 u, 4,400–5,600 u | not checked | the bounds of the playable navmesh polygons (`NavMesh::poly_bounds`) |
+| `first_contact_s` | 7–10 s | not checked | the first moment a Covenant and a Warden player can see each other when both rush (*Engagement areas* below) |
+| `early_engagement_areas` | ≥ 2 | not checked | engagement areas whose own first contact lies in 7–10 s |
+| `engagement_areas` | 3–5 | not checked | separate areas in which the rushes meet with a contact within 15 s |
+| `mid_detour_a_s`, `mid_detour_b_s` | 0–4 s | not checked | Covenant spawn → contested mid choke → site, minus the fastest way: how well mid ties into both lanes |
+| `longest_sightline_u` | ≤ 2,800 u | ≤ 4,000 u | standing eyes (64 u) over every pair of playable navmesh polygons more than 1,800 u (MVP 2,400 u) apart; traced like a spell (`kMaskShot`) |
+| `long_sightline_lanes` | ≤ 2 | not checked | clear lines over 2,200 u; a line whose two ends both lie within 512 u of the ends of a lane already counted is that lane |
+| `envelope_long_u`, `envelope_short_u` | 2,800–4,200 u, 2,200–3,500 u | not checked | the bounds of the playable navmesh polygons (`NavMesh::poly_bounds`) |
 | `spawn_sight_buy_zones` | 0 | not checked | clear lines between the two teams' standing eyes over every spawn point and a grid in each buy zone (≥ 128 u apart, ≤ 128 points a zone) |
-| `spawn_sight_early_reach` | 0 | not checked | clear lines from a team's spawn points to every playable polygon the other team reaches within 8 s (both directions) |
+| `spawn_sight_early_reach` | 0 | not checked | clear lines from a team's spawn points to every playable polygon the other team reaches within 7 s (both directions) |
 
 **Timings.** A route is a navmesh path at 240 u/s (a rifle's run) from a
 spawn centre to a Nexus centre: the fastest of the direct path and the paths
@@ -71,6 +76,24 @@ freeze time ends plus 72 u of rise at the gate's speed (`map_route_seconds`).
 The bunny-hop pass repeats the mid lead at 288 u/s: the Wardens wait at a
 gate on their way whatever their speed, so a gate on their side costs them
 lead when both sides hop.
+
+**Engagement areas** (`map_rules_contact.cpp`; the lead's principle of
+2026-12-23: two teams that run at each other fight within 7 to 10 seconds in
+at least two places, and in 3 to 5 places within 15 seconds). Every playable
+polygon, and a 128 u grid inside large ones, is a sample with the time each
+team needs to run there. The **front** is the samples both teams reach
+within 0.6 s of each other. Every route between the spawns crosses the front
+exactly where two rushes on it meet, so each connected piece of the front
+(samples at most 448 u of walking apart) is one engagement area: a choke, a
+court, a site entry. Two doors into the same court join into one area.
+
+* `first_contact_s` is the earliest time *t* at which some place a Covenant
+  player reaches by *t* and some place a Warden reaches by *t* have a clear
+  line between their eyes. No player can see an enemy earlier, whatever the
+  two teams do.
+* An area's own contact is the same, among the samples nearer (on foot,
+  within 1,500 u) to that area than to any other, and never later than the
+  moment both teams stand in it. A contact in 7–10 s makes it an *early* area.
 
 **Playable polygons.** The mesh also covers the roof of the map's sealing
 brushes; the rules only use polygons queries use (`NavMesh::poly_usable`,
@@ -102,9 +125,9 @@ keeps the engine out of it (no new contents bit, no recompile of old maps)
 and errs towards "visible": a map that passes cannot show a spawn through
 anything a player sees through.
 
-**Early reach.** The places a team reaches within 8 s of the freeze ending:
+**Early reach.** The places a team reaches within 7 s of the freeze ending:
 playable polygons whose direct navmesh path from one of the team's spawn
-points takes at most 8 s at 240 u/s, gates waiting (`map_direct_seconds`).
+points takes at most 7 s at 240 u/s, gates waiting (`map_direct_seconds`).
 The rule looks from every spawn point of the other team at each of them.
 
 Speed of the rules: they run once on a loaded map; on the MVP map the whole
@@ -148,6 +171,12 @@ whatever the verdict; the tool that reads the log decides. Details:
 
 * `longest_sightline_u detail: from (x y z) to (x y z)`: the two standing
   eyes of the longest clear line.
+* `first_contact_s detail: covenant (x y z) and wardens (x y z)`: the
+  places (on the floor) of the first two players who see each other. Too
+  early: put a bend, a jog or a solid mass between them.
+* `engagement_areas detail: (x y) <t> s from (x y) to (x y); ...`: each
+  area's meeting place, its contact, and the Covenant and Warden places
+  that see each other then.
 * `long_sightline_lanes detail: (x y)-(x y) <length> u; ...`: the lanes
   counted, in the order found.
 * `envelope_long_u detail: x <min>..<max> y <min>..<max>`: the bounds.
@@ -158,13 +187,13 @@ whatever the verdict; the tool that reads the log decides. Details:
   <other team> reach it in <t> s`: the first spawn point's eye, the eye
   over the polygon it sees, and how soon the enemy stands there. Fix it by
   blocking that line (an opaque world or `func_detail` brush, a door with a
-  targetname) or by moving the place out of the enemy's first 8 s.
+  targetname) or by moving the place out of the enemy's first 7 s.
 
 On the MVP layout the pre-alpha check finds what the lead found: 10 rules
-fail, among them every timing band, the envelope (3,880 x 3,400 u), three
-long lanes, and `wardens spawn (128 1680 66) sees (-77 -1473 66), covenant
+fail, among them the envelope, the long lanes and `wardens spawn (128 1680 66) sees (-77 -1473 66), covenant
 reach it in 0.6 s`, a line the length of the map. The bunny-hop lead (3.4
-s) and the buy-zone sight (0 pairs) pass.
+s) and the buy-zone sight (0 pairs) pass. (Measured with the first pre-alpha
+limits, 2026-12-20.)
 
 ## 4. Ashford Keep, the MVP layout (`ashford_keep`)
 
@@ -249,3 +278,9 @@ report.
   first 8 s. Polygon centres again: a big polygon is one sample.
 * The envelope is the walkable navmesh, 24 u (the agent radius) inside the
   walls on every side: it is 48 u shorter than the floor between the walls.
+* First contact is optimistic for the rushers: it takes the fastest path to
+  every place, so a team that splits up or stops to throw meets later. The
+  samples are 128 u apart, so a contact is known to about half a second.
+* An area is a piece of floor, not a tactic: a wide court with two doors on
+  one side is one area, a balcony over a hall is its own area when no short
+  way joins them.

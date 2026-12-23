@@ -14,6 +14,8 @@
 // nearest to the middle between the two spawns. A route that crosses a timed
 // portcullis waits at it until the gate has risen far enough for a standing
 // player (open_delay after the freeze time ends, then pass_height / speed).
+// The rush: with both teams running from the end of the freeze time, the first moment a player of
+// each can see the other, and the separate areas in which the rushes meet (map_rules_contact.cpp).
 // Sight is traced between standing eyes (eye_height above the navmesh);
 // MapSight says which brushes a player sees through (gratings, windows,
 // bars, doors that can open).
@@ -37,7 +39,8 @@ struct MapRuleBand {
     f32 hi = 0.0f;
 };
 
-// The named sets of limits. Prealpha: the five pre-alpha maps (PREALPHA_PLAN 4.2), the default.
+// The named sets of limits. Prealpha: the five pre-alpha maps (PREALPHA_PLAN 4.2,
+// compact since 2026-12-23), the default.
 // Mvp: the MVP's numbers (PROJECT_PLAN 14.1) without the rules the pre-alpha added, for the MVP
 // layout that stays in the tree as a test map.
 enum class MapRuleSet : u8 { Prealpha, Mvp };
@@ -51,26 +54,32 @@ struct MapRuleLimits {
     f32 eye_height = 64.0f;        // above the navmesh
     f32 pass_height = 72.0f;       // a rising gate lets a standing player through
     f32 gate_margin = 24.0f;       // the agent radius: a path this close to a gate is at it
-    f32 sightline_from = 2400.0f;  // only pairs of points farther apart are traced
+    f32 sightline_from = 1800.0f;  // only pairs of points farther apart are traced
     // Timings (s).
-    MapRuleBand covenant{24.0f, 31.0f};  // Covenant spawn -> each Nexus
-    MapRuleBand warden{10.0f, 15.0f};    // Warden spawn -> each Nexus
-    MapRuleBand rotation{16.0f, 23.0f};  // Nexus A <-> Nexus B
-    MapRuleBand mid_lead{2.5f, 5.0f};    // the Wardens reach the contested mid choke this much earlier
+    MapRuleBand covenant{12.0f, 18.0f};  // Covenant spawn -> each Nexus
+    MapRuleBand warden{5.0f, 10.0f};     // Warden spawn -> each Nexus
+    MapRuleBand rotation{7.0f, 14.0f};   // Nexus A <-> Nexus B
+    MapRuleBand mid_lead{0.0f, 2.5f};    // the Wardens reach the contested mid choke this much earlier
     // Sightlines (u).
-    f32 max_sightline = 4000.0f;  // longest clear line between two standing eyes
+    f32 max_sightline = 2800.0f;  // longest clear line between two standing eyes
     // Rules the MVP set leaves out.
-    bool bhop_rule = true;                         // the mid lead at run_speed x bhop_cap
-    f32 bhop_lead_min = 1.5f;                      // s
-    bool lanes_rule = true;                        // long sightlines that are distinct lanes
-    f32 lane_from = 3000.0f;                       // u: a sightline this long is a long lane
-    u32 max_lanes = 2;                             // distinct long lanes allowed
-    f32 lane_radius = 512.0f;                      // u: both ends this close to a counted lane: the same lane
-    bool envelope_rule = true;                     // the bounds of the playable navmesh
-    MapRuleBand envelope_long{5300.0f, 6400.0f};   // u
-    MapRuleBand envelope_short{4400.0f, 5600.0f};  // u
+    bool contact_rule = true;                  // where and when two rushing teams meet (map_rules_contact.cpp)
+    MapRuleBand contact{7.0f, 10.0f};          // s: the first contact, and that of an early engagement area
+    u32 min_early_areas = 2;                   // engagement areas whose contact lies in `contact`
+    f32 contact_window_seconds = 15.0f;        // areas with a contact this early count ...
+    MapRuleBand engagement_areas{3.0f, 5.0f};  // ... and this many of them there are
+    f32 max_mid_detour = 4.0f;                 // s: a way to a site through the mid choke costs at most this much more
+    bool bhop_rule = true;                     // the mid lead at run_speed x bhop_cap
+    f32 bhop_lead_min = 0.0f;                  // s
+    bool lanes_rule = true;                    // long sightlines that are distinct lanes
+    f32 lane_from = 2200.0f;                   // u: a sightline this long is a long lane
+    u32 max_lanes = 2;                         // distinct long lanes allowed
+    f32 lane_radius = 512.0f;                  // u: both ends this close to a counted lane: the same lane
+    bool envelope_rule = true;                 // the bounds of the playable navmesh
+    MapRuleBand envelope_long{2800.0f, 4200.0f};   // u
+    MapRuleBand envelope_short{2200.0f, 3500.0f};  // u
     bool spawn_sight_rule = true;                  // no sight between the spawns
-    f32 early_reach_seconds = 8.0f;                // what the other team reaches this early is guarded
+    f32 early_reach_seconds = 7.0f;                // what the other team reaches this early is guarded
     f32 buy_zone_grid = 128.0f;                    // u: sample spacing inside a buy zone (at least)
 };
 
@@ -80,8 +89,11 @@ const char* map_rule_set_name(MapRuleSet set);
 // Parses a set name ("" is the default set); false when unknown.
 bool map_rule_set_parse(std::string_view name, MapRuleSet* out);
 
-inline constexpr u32 kMaxMapRuleChecks = 48;
+inline constexpr u32 kMaxMapRuleChecks = 56;
 inline constexpr f32 kMapRuleNoLimit = 1e9f;  // an upper bound that is no limit ("inf" in the report)
+
+// Room for the coordinates of every engagement area.
+using MapRuleDetail = grim::FixedString<384>;
 
 struct MapRuleCheck {
     grim::FixedString<40> key;  // stable, machine-readable: "covenant_to_a_s"
@@ -89,7 +101,7 @@ struct MapRuleCheck {
     f32 lo = 0.0f;
     f32 hi = 0.0f;
     bool ok = false;
-    grim::FixedString<160> detail;  // where to look: coordinates of the offending pair, a sightline's ends
+    MapRuleDetail detail;  // where to look: coordinates of the offending pair, a sightline's ends
 };
 
 struct MapRulesReport {

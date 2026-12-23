@@ -2,7 +2,7 @@
 """Unit tests for tools/ci/map_report.py: the parser of the game's map rules
 output (spellstrike_ds +map_rules), "unknown command" detection, and the
 source checks that need no compiled map (hint counts, head-peek heights,
-doorway widths).
+doorway widths, room sizes), and the --view option.
 
 Usage:
     python3 tools/ci/tests/test_map_report.py   (or: python3 -m unittest discover -s tools/ci/tests)
@@ -20,17 +20,17 @@ from map_report import Report, parse_map_rules  # noqa: E402
 
 PASS_LOG = """\
 [     0.10] I: game: map 'velthar_spire' loaded: 210 entities
-[     0.20] I: map_rules: covenant_to_a = 26.4 s [24..31] PASS
-[     0.21] I: map_rules: covenant_to_b = 27.9 s [24..31] PASS
-[     0.22] I: map_rules: warden_lead_mid = 3.1 [2.5..5] PASS
+[     0.20] I: map_rules: covenant_to_a = 14.4 s [12..18] PASS
+[     0.21] I: map_rules: covenant_to_b = 15.9 s [12..18] PASS
+[     0.22] I: map_rules: warden_lead_mid = 1.1 [0..2.5] PASS
 [     0.23] I: map_rules: spawn_sight_pairs = 0 [0..0] PASS
 [     0.30] I: map_rules: PASS
 """
 
 FAIL_LOG = """\
-map_rules: envelope_long = 4064 [5300..6400] FAIL
-map_rules: warden_to_a = 7.2 s [10..15] FAIL
-map_rules: rotation = 16.4 s [16..23] PASS
+map_rules: envelope_long = 5064 [2800..4200] FAIL
+map_rules: warden_to_a = 11.2 s [5..10] FAIL
+map_rules: rotation = 10.4 s [7..14] PASS
 map_rules: FAIL (2 rule(s))
 """
 
@@ -50,7 +50,7 @@ class ParseMapRules(unittest.TestCase):
         self.assertEqual(len(r["rules"]), 4)
         first = r["rules"][0]
         self.assertEqual((first["key"], first["value"], first["lo"], first["hi"], first["pass"]),
-                         ("covenant_to_a", "26.4 s", "24", "31", True))
+                         ("covenant_to_a", "14.4 s", "12", "18", True))
 
     def test_fail(self) -> None:
         r = parse_map_rules(FAIL_LOG)
@@ -85,6 +85,13 @@ class ParseMapRules(unittest.TestCase):
 def _hint(kind: int, team: int, x: float, y: float) -> dict:
     return {"classname": "info_nav_hint", "keys": {"hint": str(kind), "team": str(team), "origin": f"{x} {y} 8"},
             "brushes": []}
+
+
+class Air:
+    """An air box as the checks read it (mapgen.negspace.AirBox)."""
+
+    def __init__(self, name, mins, maxs):
+        self.name, self.mins, self.maxs, self.sky = name, mins, maxs, False
 
 
 class SourceChecks(unittest.TestCase):
@@ -122,16 +129,44 @@ class SourceChecks(unittest.TestCase):
         self.assertEqual([o["height"] for o in odd], [64])
 
     def test_openings(self) -> None:
-        class Air:
-            def __init__(self, name, mins, maxs):
-                self.name, self.mins, self.maxs, self.sky = name, mins, maxs, False
-
         air = [Air("a", (0, 0, 0), (512, 512, 256)), Air("door", (512, 200, 0), (576, 280, 128)),
                Air("b", (576, 0, 0), (1024, 512, 256))]
         report = Report()
         ops = map_report._openings(air, report)
         self.assertEqual({(o["a"], o["b"], o["width"]) for o in ops}, {("a", "door", 80), ("door", "b", 80)})
         self.assertEqual(sum(1 for f in report.findings if f["check"] == "doorway"), 2)   # 80 is in P7's 64-96 gap
+
+    def test_room_size(self) -> None:
+        def rooms(*air):
+            report = Report()
+            return map_report._rooms(list(air), report), [f["message"] for f in report.findings]
+
+        # Two rooms with a doorway between them stay two rooms, each small enough.
+        sizes, problems = rooms(Air("a", (0, 0, 0), (900, 900, 256)), Air("door", (900, 300, 0), (964, 556, 160)),
+                                Air("b", (964, 0, 0), (1864, 900, 256)))
+        self.assertEqual([r["area"] for r in sizes], [810000, 810000, 64 * 256])
+        self.assertEqual(problems, [])
+        # The same rooms joined along their whole side are one massive room.
+        sizes, problems = rooms(Air("a", (0, 0, 0), (900, 900, 256)), Air("b", (900, 0, 0), (1800, 900, 256)))
+        self.assertEqual((sizes[0]["name"], sizes[0]["area"]), ("a+b", 1620000))
+        self.assertEqual(len(problems), 2)         # too long, too much floor
+        # A long passage is not a massive room; a yard may be larger than a room.
+        self.assertEqual(rooms(Air("way", (0, 0, 0), (1800, 256, 160)))[1], [])
+        yard = Air("yard", (0, 0, 0), (1300, 1100, 512))
+        self.assertEqual(len(rooms(yard)[1]), 2)
+        yard.sky = True
+        self.assertEqual(rooms(yard)[1], [])
+
+    def test_floor_area_counts_overlaps_once(self) -> None:
+        air = [Air("a", (0, 0, 0), (100, 100, 128)), Air("b", (50, 50, 0), (150, 150, 128))]
+        self.assertEqual(map_report._floor_area(air), 17500)
+
+    def test_view_option(self) -> None:
+        v = map_report.parse_view("hall:0,-200,64,90")
+        self.assertEqual((v.label, v.pos, v.yaw), ("hall", (0, -200, 64), 90))
+        self.assertEqual(map_report.parse_view("up:0,0,64,90,-20").pitch, -20)
+        with self.assertRaises(ValueError):
+            map_report.parse_view("../x:1,2,3,4")
 
 
 if __name__ == "__main__":

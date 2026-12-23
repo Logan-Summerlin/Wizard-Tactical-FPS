@@ -1,8 +1,9 @@
 // SPELLSTRIKE's map rules (game/server/map_rules.h, docs/design/map-rules.md):
 // the limit sets, the report lines, route timing with a timed portcullis, each
 // rule on small baked maps (spawn sight and what counts as see-through, the mid
-// lead when both sides bunny-hop, the envelope, long lanes), and the MVP map
-// with the MVP limits when its compiled .gbsp is available.
+// lead when both sides bunny-hop, first contact and engagement areas, the
+// envelope, long lanes), and the MVP map with the MVP limits and the shipped
+// maps with the pre-alpha limits when their compiled .gbsp are available.
 //
 // The MVP-map case reads <base>/maps/<kMvpMap>.gbsp from
 // $GRIM_MAP_RULES_BASE (dev.py validate and the CI content job set it), else
@@ -62,7 +63,7 @@ const MapRuleCheck& check(const MapRulesReport& r, const char* key) {
 //
 // Wall W (x -400) has a door at its north end, wall E (x 400) at its south end: no straight
 // line joins the buy zones. The window y -400..-100 of wall W (sill 40 u) holds `window`; through it a
-// Covenant spawn point sees the middle the Wardens reach through door E within 8 s.
+// Covenant spawn point sees the middle the Wardens reach through door E within 7 s.
 enum class Window { Wall, FuncWall, NamedDoor, TouchDoor, Portcullis, Grating, Open };
 
 constexpr f32 kRoomX = 1400.0f;
@@ -186,27 +187,57 @@ std::vector<u8> open_room(f32 sx, f32 sy) {
     return btest::with_navmesh(b.build("map_rules_room", 0x0E9));
 }
 
+// The bots' room cut in two halves by a wall along x = 0 with a 160-unit door at each y of `doors`.
+// With `screens`, a wall 300 u in front of each door on both sides hides the door from the far
+// approaches, so two rushing teams see each other only close to it.
+std::vector<u8> halves_map(std::initializer_list<f32> doors, bool screens) {
+    constexpr f32 kDoor = 80.0f;      // half the door's width
+    constexpr f32 kScreen = 220.0f;   // half the screen's
+    constexpr f32 kScreenX = 300.0f;  // from the door
+    stest::MapBuilder b;
+    b.room(Vec3(-2048, -1024, 0), Vec3(2048, 1024, kHeight));
+    f32 from = -1024.0f;
+    for (const f32 y : doors) {
+        b.world_box(Vec3(-16, from, 0), Vec3(16, y - kDoor, kHeight));
+        from = y + kDoor;
+        if (!screens) continue;
+        for (const f32 x : {-kScreenX, kScreenX}) {
+            b.world_box(Vec3(x - 8, y - kScreen, 0), Vec3(x + 8, y + kScreen, kHeight));
+        }
+    }
+    b.world_box(Vec3(-16, from, 0), Vec3(16, 1024, kHeight));
+    btest::add_sunder_entities(b);
+    return btest::with_navmesh(b.build("halves_test", 0x4A1F));
+}
+
 }  // namespace
 
 TEST_CASE("map rules: the limit sets") {
     const MapRuleLimits pre = map_rule_limits(MapRuleSet::Prealpha);
     const MapRuleLimits mvp = map_rule_limits(MapRuleSet::Mvp);
     // PREALPHA_PLAN 4.2.
-    CHECK(pre.covenant.lo == 24.0f);
-    CHECK(pre.covenant.hi == 31.0f);
-    CHECK(pre.warden.lo == 10.0f);
-    CHECK(pre.rotation.hi == 23.0f);
-    CHECK(pre.mid_lead.lo == 2.5f);
+    CHECK(pre.covenant.lo == 12.0f);
+    CHECK(pre.covenant.hi == 18.0f);
+    CHECK(pre.warden.lo == 5.0f);
+    CHECK(pre.rotation.hi == 14.0f);
+    CHECK(pre.mid_lead.lo == 0.0f);
+    CHECK(pre.contact.lo == 7.0f);
+    CHECK(pre.contact.hi == 10.0f);
+    CHECK(pre.min_early_areas == 2);
+    CHECK(pre.contact_window_seconds == 15.0f);
+    CHECK(pre.engagement_areas.lo == 3.0f);
+    CHECK(pre.engagement_areas.hi == 5.0f);
+    CHECK(pre.max_sightline == 2800.0f);
     CHECK(pre.run_speed * pre.bhop_cap == doctest::Approx(288.0f));
-    CHECK(pre.envelope_long.lo == 5300.0f);
-    CHECK(pre.envelope_short.hi == 5600.0f);
-    CHECK((pre.spawn_sight_rule && pre.envelope_rule && pre.bhop_rule && pre.lanes_rule));
+    CHECK(pre.envelope_long.lo == 2800.0f);
+    CHECK(pre.envelope_short.hi == 3500.0f);
+    CHECK((pre.contact_rule && pre.spawn_sight_rule && pre.envelope_rule && pre.bhop_rule && pre.lanes_rule));
     // The MVP's bands, without the pre-alpha's rules; the measurement is the same.
     CHECK(mvp.covenant.lo == 18.0f);
     CHECK(mvp.warden.hi == 12.0f);
     CHECK(mvp.mid_lead.hi == 4.0f);
-    CHECK_FALSE((mvp.spawn_sight_rule || mvp.envelope_rule || mvp.bhop_rule || mvp.lanes_rule));
-    CHECK(mvp.max_sightline == pre.max_sightline);
+    CHECK_FALSE((mvp.contact_rule || mvp.spawn_sight_rule || mvp.envelope_rule || mvp.bhop_rule || mvp.lanes_rule));
+    CHECK(mvp.max_sightline == 4000.0f);
     CHECK(mvp.run_speed == pre.run_speed);
     MapRuleSet s = MapRuleSet::Mvp;
     CHECK(map_rule_set_parse("", &s));
@@ -223,14 +254,14 @@ TEST_CASE("map rules: the report lines") {
     MapRuleCheck* bhop = r.add("mid_lead_bhop_s", 1.25f, 1.5f, kMapRuleNoLimit);
     REQUIRE(bhop);
     bhop->detail.assign("from (1 2 3) to (4 5 6)");
-    r.add("covenant_to_a_s", 26.5f, MapRuleBand{24.0f, 31.0f});
+    r.add("covenant_to_a_s", 14.5f, MapRuleBand{12.0f, 18.0f});
     const std::vector<std::string> lines = report_lines(r, "prealpha");
     const std::vector<std::string> expected = {
         "map_rules: map test limits prealpha",
         "map_rules: navmesh = 1 [1..1] PASS",
         "map_rules: mid_lead_bhop_s = 1.25 [1.5..inf] FAIL",
         "map_rules: mid_lead_bhop_s detail: from (1 2 3) to (4 5 6)",
-        "map_rules: covenant_to_a_s = 26.5 [24..31] PASS",
+        "map_rules: covenant_to_a_s = 14.5 [12..18] PASS",
         "map_rules: FAIL (1 rule(s))",
     };
     CHECK(lines == expected);
@@ -274,8 +305,8 @@ TEST_CASE("map rules: the checks of a small map, with the portcullis in the spaw
         CHECK_MESSAGE(check(r, key).ok, key << " = " << check(r, key).value);
     }
     // The MVP set has none of the pre-alpha's rules.
-    for (const char* key : {"mid_lead_bhop_s", "long_sightline_lanes", "envelope_long_u", "spawn_sight_buy_zones",
-                            "spawn_sight_early_reach"}) {
+    for (const char* key : {"mid_lead_bhop_s", "first_contact_s", "engagement_areas", "long_sightline_lanes",
+                            "envelope_long_u", "spawn_sight_buy_zones", "spawn_sight_early_reach"}) {
         CHECK_MESSAGE(r.find(key) == nullptr, key);
     }
     // Every Covenant route goes through the gate: it arrives after the gate opens.
@@ -306,7 +337,7 @@ TEST_CASE("map rules: spawn sight between the buy zones") {
     CHECK(c.detail.view().find("sees wardens (") != std::string_view::npos);
 }
 
-TEST_CASE("map rules: spawn sight to where the enemy is in the first 8 s, through what a player sees through") {
+TEST_CASE("map rules: spawn sight to where the enemy is in the first 7 s, through what a player sees through") {
     // A solid wall in the gap: nothing the Wardens reach early is in sight of a Covenant spawn.
     const MapRulesReport wall = check_map(spawn_sight_map(Window::Wall));
     CHECK(check(wall, "spawn_sight_early_reach").ok);
@@ -347,16 +378,16 @@ TEST_CASE("map rules: MapSight sees through the alpha-tested brush and not throu
 }
 
 TEST_CASE("map rules: the Wardens' mid lead when both sides bunny-hop") {
-    // The Wardens' way to the choke (x 1100) crosses a portcullis at x 1200 that opens 7.8 s after
+    // The Wardens' way to the choke (x 1100) crosses a portcullis at x 1200 that opens 10 s after
     // the freeze: they wait at it at either speed, while the Covenant's 2,900 units shrink with
-    // speed. 240 u/s: a lead of about 3.2 s (in 2.5..5); 288 u/s: about 1.3 s (under 1.5).
+    // speed. 240 u/s: a lead of about 1.0 s (in 0..2.5); 288 u/s: the Covenant is there first.
     stest::MapBuilder b;
     b.room(Vec3(-2048, -1024, 0), Vec3(2048, 1024, kHeight));
     b.world_box(Vec3(1192, -1024, 0), Vec3(1208, -64, kHeight));
     b.world_box(Vec3(1192, 64, 0), Vec3(1208, 1024, kHeight));
     const auto kv = stest::MapBuilder::kv;
     const u32 gate = b.model_box(Vec3(1192, -64, 0), Vec3(1208, 64, 160));
-    b.entity(kv("classname", "func_portcullis") + kv("model", "*" + std::to_string(gate)) + kv("open_delay", "7.8") +
+    b.entity(kv("classname", "func_portcullis") + kv("model", "*" + std::to_string(gate)) + kv("open_delay", "10") +
              kv("speed", "144"));
     b.entity(kv("classname", "info_nav_hint") + kv("origin", "1100 0 8") + kv("hint", "2") + kv("team", "0"));
     btest::add_sunder_entities(b);
@@ -365,28 +396,85 @@ TEST_CASE("map rules: the Wardens' mid lead when both sides bunny-hop") {
     const MapRuleCheck& run = check(r, "mid_lead_s");
     const MapRuleCheck& hop = check(r, "mid_lead_bhop_s");
     CHECK(run.ok);
-    CHECK(run.value == doctest::Approx(3.2f).epsilon(0.08));
+    CHECK(run.value == doctest::Approx(1.0f).epsilon(0.25));
     CHECK_FALSE(hop.ok);
-    CHECK(hop.value == doctest::Approx(1.3f).epsilon(0.15));
+    CHECK(hop.value == doctest::Approx(-0.9f).epsilon(0.25));
     CHECK(hop.hi >= kMapRuleNoLimit);
+}
+
+TEST_CASE("map rules: first contact and the engagement areas of two rushes") {
+    // An open room: the teams see each other from their spawns, and there is one front.
+    const MapRulesReport open = check_map(open_room(4096.0f, 2048.0f));
+    print_report("contact_open", open, "prealpha");
+    CHECK(check(open, "first_contact_s").value < 1.0f);
+    CHECK_FALSE(check(open, "first_contact_s").ok);
+    CHECK(check(open, "early_engagement_areas").value == 0.0f);
+    CHECK(check(open, "engagement_areas").value == 1.0f);
+    // Two doors near the side walls, each behind screens: two fights, none before the teams are near a door.
+    const MapRulesReport two = check_map(halves_map({-720.0f, 720.0f}, true));
+    print_report("contact_two", two, "prealpha");
+    const MapRuleCheck& contact = check(two, "first_contact_s");
+    CHECK(contact.ok);
+    CHECK(contact.detail.view().substr(0, 10) == "covenant (");
+    CHECK(check(two, "early_engagement_areas").value == 2.0f);
+    CHECK(check(two, "early_engagement_areas").ok);
+    CHECK(check(two, "engagement_areas").value == 2.0f);
+    CHECK_FALSE(check(two, "engagement_areas").ok);
+    // A third door on the straight way adds an area, whose contact is earlier than the band.
+    const MapRulesReport three = check_map(halves_map({-720.0f, 0.0f, 720.0f}, true));
+    const MapRuleCheck& areas = check(three, "engagement_areas");
+    CHECK(areas.value == 3.0f);
+    CHECK(areas.ok);
+    CHECK(areas.detail.view().find("; (") != std::string_view::npos);  // one place per area
+    CHECK(check(three, "early_engagement_areas").value == 2.0f);
+    CHECK_FALSE(check(three, "first_contact_s").ok);
+    // One door: both teams have to meet there.
+    const MapRulesReport one = check_map(halves_map({0.0f}, true));
+    CHECK(check(one, "engagement_areas").value == 1.0f);
+    CHECK_FALSE(check(one, "engagement_areas").ok);
+    CHECK_FALSE(check(one, "early_engagement_areas").ok);
+    // Without the screens the same doors are seen through from afar.
+    const MapRulesReport seen = check_map(halves_map({-720.0f, 720.0f}, false));
+    CHECK(check(seen, "first_contact_s").value < contact.value);
+    CHECK_FALSE(check(seen, "first_contact_s").ok);
+}
+
+TEST_CASE("map rules: the way to a site through mid costs little") {
+    const auto with_choke = [](Vec3 at) {
+        stest::MapBuilder b;
+        b.room(Vec3(-2048, -1024, 0), Vec3(2048, 1024, kHeight));
+        btest::add_sunder_entities(b);
+        const auto kv = stest::MapBuilder::kv;
+        b.entity(kv("classname", "info_nav_hint") + kv("origin", stest::MapBuilder::vec(at)) + kv("hint", "2") +
+                 kv("team", "0"));
+        return check_map(btest::with_navmesh(b.build("mid_detour_test", 0x3D70)));
+    };
+    // The choke in the middle of an open room is nearly on the way to both sites.
+    const MapRulesReport near_mid = with_choke(Vec3(0, 0, 8));
+    CHECK(check(near_mid, "mid_detour_a_s").ok);
+    CHECK(check(near_mid, "mid_detour_b_s").ok);
+    // A choke in the Wardens' far corner: from there back to site A is a detour.
+    const MapRulesReport corner = with_choke(Vec3(1900, -900, 8));
+    CHECK(check(corner, "mid_detour_a_s").value > check(near_mid, "mid_detour_a_s").value + 1.0f);
+    CHECK_FALSE(check(corner, "mid_detour_a_s").ok);
 }
 
 TEST_CASE("map rules: the playable envelope") {
     // The navmesh's walkable area: the room less the agent radius (24) on every side.
+    const MapRulesReport fits = check_map(open_room(4096.0f, 3000.0f));
+    CHECK(check(fits, "envelope_long_u").value == doctest::Approx(4096.0f - 48.0f).epsilon(0.01));
+    CHECK(check(fits, "envelope_short_u").value == doctest::Approx(3000.0f - 48.0f).epsilon(0.01));
+    CHECK(check(fits, "envelope_long_u").ok);
+    CHECK(check(fits, "envelope_short_u").ok);
+    CHECK(check(fits, "envelope_long_u").detail.view().substr(0, 2) == "x ");
+    // The size of the first pre-alpha maps (until 2026-12-22) is too big on both sides.
     const MapRulesReport big = check_map(open_room(5800.0f, 4800.0f));
-    CHECK(check(big, "envelope_long_u").value == doctest::Approx(5800.0f - 48.0f).epsilon(0.01));
-    CHECK(check(big, "envelope_short_u").value == doctest::Approx(4800.0f - 48.0f).epsilon(0.01));
-    CHECK(check(big, "envelope_long_u").ok);
-    CHECK(check(big, "envelope_short_u").ok);
-    CHECK(check(big, "envelope_long_u").detail.view().substr(0, 2) == "x ");
-    // The bots' 4096 x 2048 room is too small on both sides.
-    const MapRulesReport small = check_map(open_room(4096.0f, 2048.0f));
-    CHECK_FALSE(check(small, "envelope_long_u").ok);
-    CHECK_FALSE(check(small, "envelope_short_u").ok);
+    CHECK_FALSE(check(big, "envelope_long_u").ok);
+    CHECK_FALSE(check(big, "envelope_short_u").ok);
 }
 
 TEST_CASE("map rules: long sightlines count once per lane") {
-    // An open 4096-unit room: clear lines over 3,000 u between many far-apart ends.
+    // An open 4096-unit room: clear lines over 2,200 u between many far-apart ends.
     const std::vector<u8> room = open_room(4096.0f, 2048.0f);
     const MapRulesReport r = check_map(room);
     const MapRuleCheck& lanes = check(r, "long_sightline_lanes");
