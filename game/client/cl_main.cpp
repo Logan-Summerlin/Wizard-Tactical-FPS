@@ -22,6 +22,7 @@
 #include "game/client/cl_hud.h"
 #include "game/client/cl_input.h"
 #include "game/client/cl_local.h"
+#include "game/client/cl_map_fx.h"
 #include "game/client/cl_menu.h"
 #include "game/client_net/cl_net.h"
 #include "game/server/sv_cvars.h"
@@ -108,6 +109,7 @@ void unbind_map() {
     ClientState& s = cs();
     if (!s.bound_map) return;
     view_reset();
+    map_fx_clear();
     grim::fx_stop_all();
     freecam_map_unloaded();
     grim::render_scene_set_map(nullptr, nullptr);
@@ -126,6 +128,7 @@ void bind_map(const grim::BspMap& map, const grim::CollisionWorld* collision, u6
         return;
     }
     grim::render_scene_set_map(&map, collision);
+    map_fx_load(map.entities_text());
     s.bound_map = &map;
     s.bound_generation = generation;
     // The light style patterns of defs/lightstyles.gdf (world_load loaded them):

@@ -27,6 +27,7 @@
 #include "game/client/cl_freecam.h"
 #include "game/client/cl_input.h"
 #include "game/client/cl_local.h"
+#include "game/client/cl_map_fx.h"
 #include "game/client/cl_roster.h"
 #include "game/client/cl_team_colors.h"
 #include "game/client/cl_viewed.h"
@@ -1152,6 +1153,7 @@ void view_draw_scene(const ClientFrame& frame, const grim::RenderView& view, f32
     draw_viewmodel(frame, viewed, view, dt);
     update_viewed_channel(frame, viewed, view);
     freecam_add_lights();
+    map_fx_draw(dt);
     grim::fx_update(dt, view);
     if (grim::audio_initialized()) grim::audio_update(grim::audio_listener_from_angles(view.origin, view.angles));
 }

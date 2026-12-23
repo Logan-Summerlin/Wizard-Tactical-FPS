@@ -490,10 +490,12 @@ void stage_liquid(const RenderFrame& frame, void* user) {
 
         // Lighting: the face's lightmap when it has one; otherwise a fixed
         // ambient level taken from the light grid at the face centre (so a
-        // pool in a dark cellar is not glowing), 1.0 without a grid.
-        const bool use_lm = lm.valid() && !r_fullbright.b() && !(m->desc.flags & gbsp::kMatFullbright);
+        // pool in a dark cellar is not glowing), 1.0 without a grid. A liquid
+        // with a fullbright material (lava) is its own light: always 1.0.
+        const bool fullbright = r_fullbright.b() || (m->desc.flags & gbsp::kMatFullbright) != 0;
+        const bool use_lm = lm.valid() && !fullbright;
         f32 ambient = 1.0f;
-        if (!use_lm && !r_fullbright.b() && s.map->has_light_grid()) {
+        if (!use_lm && !fullbright && s.map->has_light_grid()) {
             const Vec3 c((face.mins[0] + face.maxs[0]) * 0.5f, (face.mins[1] + face.maxs[1]) * 0.5f,
                          (face.mins[2] + face.maxs[2]) * 0.5f);
             const LightSample ls = s.map->sample_light_grid(c + Vec3(0.0f, 0.0f, 8.0f));

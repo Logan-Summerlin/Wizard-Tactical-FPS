@@ -15,7 +15,8 @@
 // Additive/glow sprites: black background, premultiplied-friendly (RGB <= A, A = brightest channel).
 // Alpha sprites: straight alpha, RGB bled into transparent texels (no dark fringes).
 // White sprites (glow_soft, flare_cast, pixel) are tinted at runtime with the school colour;
-// fireball/explosion_fire/ember/spark are fire-coloured, beam_lightning/bolt_impact storm blue-white.
+// fireball/explosion_fire/ember/flame/spark are fire-coloured,
+// beam_lightning/bolt_impact/flame_cold storm blue-white.
 
 // looping fireball core
 sprite fireball {
@@ -127,6 +128,34 @@ sprite ember {
     render       additive
     orientation  facing
     usage        particle
+}
+
+// looping flame of a torch, a brazier or a hearth, its foot at the bottom edge
+sprite flame {
+    texture      "sprites/flame"
+    frames       8
+    columns      8
+    rows         1
+    frame_size   32 64
+    fps          12
+    loop         true
+    render       additive
+    orientation  facing
+    usage        effect
+}
+
+// the same flame in the cold blue of witch fire
+sprite flame_cold {
+    texture      "sprites/flame_cold"
+    frames       8
+    columns      8
+    rows         1
+    frame_size   32 64
+    fps          12
+    loop         true
+    render       additive
+    orientation  facing
+    usage        effect
 }
 
 // soft beam core along +u, tiles along u; geometry provides the jaggedness

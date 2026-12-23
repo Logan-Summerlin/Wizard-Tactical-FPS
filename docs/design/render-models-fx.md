@@ -185,8 +185,8 @@ floor (readability: a projectile core stays ≥ 2 px at 3000 units at 720p; the 
 without a depth test, so one with `occlusion false` shows through walls: no effect of `fx.gdf` sets it (the
 cast flares did until the playtest of 2026-12-17; a viewmodel-layer glow is never occluded either way).
 
-Map `env_glow` entities are the game's job: read them from the entity list and call `glow_add` each frame
-(modelview does this, see `apps/modelview/mv_scene.cpp`).
+Map `env_glow` and `env_sprite` entities are the game's job: read them from the entity list and call `glow_add`
+and `sprite_add` each frame (the client: `game/client/cl_map_fx.cpp`; modelview: `apps/modelview/mv_scene.cpp`).
 
 ## 7. Particles (particle.h)
 

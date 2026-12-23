@@ -20,6 +20,7 @@ Plan references: §5.4 (main loop), §6.9 (first-person view), §8.1–8.6, §8.
 | `game/client/cl_menu_matchend.cpp` | The match-end table (built from the player config strings) and its drawing |
 | `game/client/cl_crosshair.cpp` | The crosshair of both HUDs and the settings preview (`cl_crosshair_*`) |
 | `game/client/cl_viewed.{h,cpp}` | Whose eyes the first-person view shows: the own player or the spectated teammate, with its held item and running channel |
+| `game/client/cl_map_fx.{h,cpp}` | The glows and flames a mapper placed (`env_glow`, `env_sprite`), read from the bound map's entity lump and drawn every frame; the server sends nothing for them |
 | `game/client/cl_view.cpp` | Camera, character models and animation, brush movers, projectile and loop effects, the viewmodel, event sounds and effects |
 | `game/client/cl_roster.{h,cpp}` | The playable characters: which character model a team and a player slot select (section 4.1) |
 | `game/client/cl_viewmodel_anim.{h,cpp}` | Which clip of the held item's first-person model plays and how far in it is (section 4.2) |
