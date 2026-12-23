@@ -36,6 +36,9 @@ PALETTE = {
     "wood_cap": (34, 18, 18),
     "wrap": (52, 32, 46),
     "metal": (178, 136, 62),
+    # The gloves (glove.py). Plum leather, magenta trim, gold.
+    "sleeve": (60, 42, 56), "glove": (102, 60, 84), "glove_dark": (60, 36, 52), "glove_trim": (150, 50, 128),
+    "glove_metal": (198, 154, 74), "glove_gem": (255, 150, 226), "stitch": (228, 180, 190),
 }
 
 # Distances along the grip axis from the grip point G, inches.

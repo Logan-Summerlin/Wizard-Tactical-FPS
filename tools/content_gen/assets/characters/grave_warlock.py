@@ -9,7 +9,8 @@ mask is pushed up onto the hood, its antlers spreading over her head. Out of the
 loose tails of long black-violet hair, tied under the chin with crimson cords, over messy bangs.
 Her face is pale, with half-lidded green eyes, dark circles and a small, sleepy yawn. A crimson
 stole hangs from her neck to her knees, ending in bone beads; a crimson sash knotted at her
-back trails two tails. Wide bell sleeves with hanging points leave her bandaged forearms bare.
+back trails two tails. Wide bell sleeves with hanging points show her forearms and hands,
+bandaged to the finger tips under leather cuffs with a bone plate on the back of each hand.
 A forged hook on the sash carries the caged lantern in front of her left hip; a ring of old
 keys and bone charms swings on her right. Soft wrapped boots peek from under the hem.
 """
@@ -21,7 +22,7 @@ import math
 import numpy as np
 
 from .. import quat as Q
-from . import kit
+from . import glove, kit
 from . import paint as P
 from .rig import Dangle
 
@@ -58,6 +59,9 @@ SWATCHES = {
     "socket": (18, 14, 22),
     "leather": LEATHER,
 }
+# Hands bandaged to the finger tips under a leather cuff, a bone plate with a corpse-light in it.
+GLOVES = glove.Look(BANDAGE, BANDAGE_DARK, (164, 156, 148), trim=RED_DARK, plate=BONE, gem=GLOW, buckle=IRON,
+                    style="wraps")
 
 HOOD_TAIL = ((0.0, 72.8, -7.0), (0.0, 62.0, -10.2), (0.0, 45.0, -9.8))
 TAIL_ROOT, TAIL_MID, TAIL_TIP = (3.9, 62.2, 5.4), (5.3, 53.0, 7.2), (5.0, 41.0, 6.0)
@@ -531,18 +535,12 @@ def _paint_bones(canvas: P.Canvas) -> None:
 
 
 def _paint_limbs(canvas: P.Canvas) -> None:
-    P.paint_skin(canvas, SKIN, SKIN_SHADE, nails=(70, 40, 80))
+    P.paint_skin(canvas, SKIN, SKIN_SHADE)
     u, v = canvas.uv("arm")                        # bandaged forearms: diagonal wraps, a loose end
     wraps = P.stripes(v * 9.0 + u * 1.0, 1, 0.22)
     arm = P.mix(P.mix(P.flat(u, BANDAGE), BANDAGE_DARK, wraps), BANDAGE_DARK, P.band(np.abs(u - 0.5), 0.36, 0.5))
     canvas.put("arm", arm)
-    u, v = canvas.uv("hand")                       # bandaged to the knuckles, finger gaps, dark nails
-    hand = P.mix(canvas.px("hand"), SKIN_SHADE, P.stripes(u, 8, 0.14) * P.band(v, 0.6, 1.0))
-    hand = P.mix(hand, (70, 40, 80), P.band(v, 0.9, 1.0) * P.stripes(u, 8, 0.6))
-    wraps = P.mix(P.flat(u, BANDAGE), BANDAGE_DARK, P.stripes(v * 5.0 + u, 1, 0.25))
-    hand = P.mix(hand, wraps, P.band(v, 0.0, 0.55))
-    canvas.put("hand", hand)
-    canvas.set_body("hand", 1.0 - P.band(v, 0.0, 0.55))
+    glove.paint(canvas, GLOVES)
     u, v = canvas.uv("leg")                        # leggings: dark cloth wrapped in leather straps
     leg = P.mix(P.flat(u, CLOTH), LEATHER_DARK, P.stripes(v * 6.0 + u * 0.8, 1, 0.3))
     canvas.put("leg", leg)

@@ -226,23 +226,27 @@ def _add_neck_and_head(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
             cap_start="cap_skin", cap_end="cap_hair", bulge_start=0.3, bulge_end=0.2)
 
 
-def _add_arm(mb: MeshBuilder, sk: Skeleton, lod: int, side: str, sgn: float) -> None:
-    """Bare arm (axis along +-X, front +Z)."""
-    cla, upp, fore, hand = (_j(sk, f"{n}_{side}") for n in ("clavicle", "upper_arm", "forearm", "hand"))
-    arm = [
-        (5.0, 3.0, 3.0, upp, cla, 0.4, 2), (8.0, 2.9, 2.9, upp, cla, 0.85, 1),
-        (11.5, 2.6, 2.7, upp, upp, 1.0, 2), (15.0, 2.2, 2.4, upp, upp, 1.0, 0),
-        (17.3, 2.0, 2.1, upp, fore, 0.75, 1), (18.5, 2.0, 2.05, upp, fore, 0.5, 2),
-        (19.7, 2.05, 2.1, fore, upp, 0.75, 1), (23.0, 2.1, 2.2, fore, fore, 1.0, 0),
-        (27.0, 1.5, 1.8, fore, fore, 1.0, 1), (28.6, 1.4, 1.7, fore, hand, 0.5, 2),
-    ]
-    rings = [Ring((sgn * x, 58.0, 0.0), rs, rf, (x - 5.0) / (28.6 - 5.0), j0, j1, w0, keep)
-             for x, rs, rf, j0, j1, w0, keep in arm]
+ARM_ROWS = [
+    # x,   rs,  rf,  j0, j1, w0, keep
+    (5.0, 3.0, 3.0, "upper_arm", "clavicle", 0.4, 2), (8.0, 2.9, 2.9, "upper_arm", "clavicle", 0.85, 1),
+    (11.5, 2.6, 2.7, "upper_arm", "upper_arm", 1.0, 2), (15.0, 2.2, 2.4, "upper_arm", "upper_arm", 1.0, 0),
+    (17.3, 2.0, 2.1, "upper_arm", "forearm", 0.75, 1), (18.5, 2.0, 2.05, "upper_arm", "forearm", 0.5, 2),
+    (19.7, 2.05, 2.1, "forearm", "upper_arm", 0.75, 1), (23.0, 2.1, 2.2, "forearm", "forearm", 1.0, 0),
+    (27.0, 1.5, 1.8, "forearm", "forearm", 1.0, 1), (28.6, 1.4, 1.7, "forearm", "hand", 0.5, 2),
+]
+ARM_IN_CUFF = (26.3, 1.58, 1.87, "forearm", "forearm", 1.0, 2)      # where the arm ends in a glove
+
+
+def _add_arm(mb: MeshBuilder, sk: Skeleton, lod: int, side: str, sgn: float, gloved: bool) -> None:
+    """Arm (axis along +-X, front +Z), to the wrist or into the glove's cuff."""
+    rows = ARM_ROWS[:-2] + [ARM_IN_CUFF] if gloved else ARM_ROWS
+    rings = [Ring((sgn * x, 58.0, 0.0), rs, rf, (x - 5.0) / (28.6 - 5.0),
+                  _j(sk, f"{j0}_{side}"), _j(sk, f"{j1}_{side}"), w0, keep) for x, rs, rf, j0, j1, w0, keep in rows]
     mb.tube(rings, BODY_SIDES["arm"][lod], (sgn, 0, 0), (0, 0, 1), "arm", lod, cap_end="cap_skin")
 
 
 def _add_hand(mb: MeshBuilder, sk: Skeleton, lod: int, side: str, sgn: float) -> None:
-    """Hand (palm down, thickness along Y, width along Z) and thumb."""
+    """Bare hand (palm down, thickness along Y, width along Z) and thumb: only the hit mesh has them."""
     fore, hand = _j(sk, f"forearm_{side}"), _j(sk, f"hand_{side}")
     hand_r = [(28.2, 0.9, 1.5, hand, fore, 0.7, 2), (30.0, 1.05, 1.85, hand, hand, 1.0, 1),
               (32.3, 0.95, 1.9, hand, hand, 1.0, 2), (34.2, 0.7, 1.7, hand, hand, 1.0, 1),
@@ -259,6 +263,33 @@ def _add_hand(mb: MeshBuilder, sk: Skeleton, lod: int, side: str, sgn: float) ->
                  Ring(tuple(b), 0.42, 0.42, 1.0, hand)]
         mb.tube(thumb, BODY_SIDES["thumb"][lod], ax, (0, 1, 0), "hand", lod, cap_start="cap_skin",
                 cap_end="cap_skin", bulge_end=0.25)
+
+
+@dataclass
+class GloveFrame:
+    """What characters/glove.py needs to know of a figure (it is a part of characters.kit.Figure),
+    for the models of this module."""
+    mb: MeshBuilder
+    sk: Skeleton
+    lod: int
+
+    def pick(self, near, medium, far):
+        return (near, medium, far)[self.lod]
+
+    def skin(self, name: str, other: str | None = None, w: float = 1.0) -> tuple:
+        return (_j(self.sk, name), _j(self.sk, other or name), w)
+
+    def radius(self, part: str, x: float) -> tuple:
+        """(radius across, radius front-back, centre offset) of the arm at x."""
+        at = [row[0] for row in ARM_ROWS]
+        return (*(float(np.interp(x, at, [row[k] for row in ARM_ROWS])) for k in (1, 2)), 0.0)
+
+
+def _add_gloves(mb: MeshBuilder, sk: Skeleton, lod: int, top: float, flare: float) -> None:
+    """The roster's gloves (characters/glove.py): a fist round the focus and an open left hand."""
+    from .characters import glove        # imported here: glove.py builds on this module
+    for side, pose in (("l", "open"), ("r", "grip")):
+        glove.add(GloveFrame(mb, sk, lod), side, pose, glove.Cut(top=top, flare=flare))
 
 
 def _add_leg(mb: MeshBuilder, sk: Skeleton, lod: int, side: str, sgn: float) -> None:
@@ -352,19 +383,24 @@ def _add_tabard(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
     mb.triangles(pos, uvs, tris, jw, smooth_angle=35)
 
 
-def build_blockout_mesh(sk: Skeleton, lod: int) -> MeshBuilder:
-    """The bare humanoid: trousers, tabard, pauldrons and a belt."""
+def build_blockout_mesh(sk: Skeleton, lod: int, bare_hands: bool = False) -> MeshBuilder:
+    """The bare humanoid: trousers, tabard, pauldrons, a belt and gloves (a level of detail lower
+    than the rest: its budget is 2200 triangles). `bare_hands` builds the body that the hit boxes
+    are measured on, which nobody sees: gloves are not targets."""
     mb = MeshBuilder(L.BLOCKOUT_SIZE, L.BLOCKOUT, skinned=True)
     _add_torso(mb, sk, lod, TORSO_ROWS)
     _add_neck_and_head(mb, sk, lod)
     for side, sgn in (("l", 1.0), ("r", -1.0)):
-        _add_arm(mb, sk, lod, side, sgn)
-        _add_hand(mb, sk, lod, side, sgn)
+        _add_arm(mb, sk, lod, side, sgn, gloved=not bare_hands)
+        if bare_hands:
+            _add_hand(mb, sk, lod, side, sgn)
         _add_leg(mb, sk, lod, side, sgn)
         _add_foot(mb, sk, lod, side, sgn)
         _add_pauldron(mb, sk, lod, side, sgn)
     _add_belt(mb, sk, lod)
     _add_tabard(mb, sk, lod)
+    if not bare_hands:
+        _add_gloves(mb, sk, min(lod + 1, 2), top=25.6, flare=0.55)
     return mb
 
 
@@ -905,11 +941,12 @@ def _write_character(name: str, sk: Skeleton, meshes_in, hit_mesh, notes, materi
 def generate_blockout():
     sk = make_skeleton(BLOCKOUT_JOINTS)
     meshes_in = [build_blockout_mesh(sk, lod).build() for lod in range(3)]
-    files = _write_character("blockout", sk, meshes_in, meshes_in[0],
+    hit_mesh = build_blockout_mesh(sk, 0, bare_hands=True).build()
+    files = _write_character("blockout", sk, meshes_in, hit_mesh,
                              ["Character blockout: 72 in tall, T-pose bind, 20 joints, 3 LODs bound to one skin.",
                               "Material \"models/blockout\" -> textures/models/blockout.png (+ blockout_mp.png).",
                               "Hitboxes are tight AABBs of the LOD0 vertices dominated by each bone (bind pose)."])
-    return files, sk, meshes_in
+    return files, sk, hit_mesh
 
 
 # ===========================================================================
@@ -973,8 +1010,8 @@ def _add_sleeve(mb: MeshBuilder, sk: Skeleton, lod: int, side: str, sgn: float) 
     """Wide sleeve over the whole arm (axis along +-X, front +Z). It opens
     into a bell at the wrist, deeper toward the back: that side hangs below
     the forearm when the elbow is bent. The cuff is closed by a dark hollow
-    with the wrist in it."""
-    cla, upp, fore, hand = (_j(sk, f"{n}_{side}") for n in ("clavicle", "upper_arm", "forearm", "hand"))
+    with the glove in it."""
+    cla, upp, fore = (_j(sk, f"{n}_{side}") for n in ("clavicle", "upper_arm", "forearm"))
     sleeve = [
         # x,   rs,  rf,  z-off, j0, j1, w0, keep (the first ring stays inside the chest when the arm is raised)
         (2.0, 2.2, 2.6, 0.0, cla, cla, 1.0, 2), (5.0, 2.3, 2.8, 0.0, upp, cla, 0.4, 2),
@@ -988,9 +1025,6 @@ def _add_sleeve(mb: MeshBuilder, sk: Skeleton, lod: int, side: str, sgn: float) 
              for x, rs, rf, z, j0, j1, w0, keep in sleeve]
     mb.tube(rings, BODY_SIDES["arm"][lod], (sgn, 0, 0), (0, 0, 1), "sleeve", lod, cap_end="shadow",
             bulge_end=-2.4)
-    wrist = [Ring((sgn * 25.6, 58.0, 0.0), 1.6, 1.9, 0.0, fore),
-             Ring((sgn * 28.6, 58.0, 0.0), 1.4, 1.7, 1.0, fore, hand, 0.5)]
-    mb.tube(wrist, BODY_SIDES["hand"][lod], (sgn, 0, 0), (0, 0, 1), "neck", lod)
 
 
 def _add_skirt(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
@@ -1134,16 +1168,16 @@ def _warden_outfit(mb: MeshBuilder, sk: Skeleton, lod: int) -> None:
 
 
 def build_mage_mesh(sk: Skeleton, lod: int, add_outfit) -> MeshBuilder:
-    """A robed mage: the blockout's torso, head, hands and feet under a
-    floor-length robe with wide sleeves and a belt; `add_outfit` adds the
+    """A robed mage: the blockout's torso, head and feet under a floor-length
+    robe with wide sleeves, gloves and a belt; `add_outfit` adds the
     faction's headgear and cloak."""
     mb = MeshBuilder(L.MAGE_SIZE, L.MAGE, skinned=True)
     _add_torso(mb, sk, lod, TORSO_ROWS[2:])      # from the hips up: the skirt replaces the rest
     _add_neck_and_head(mb, sk, lod)
     for side, sgn in (("l", 1.0), ("r", -1.0)):
         _add_sleeve(mb, sk, lod, side, sgn)
-        _add_hand(mb, sk, lod, side, sgn)
         _add_foot(mb, sk, lod, side, sgn)
+    _add_gloves(mb, sk, lod, top=26.4, flare=0.35)
     _add_belt(mb, sk, lod)
     _add_skirt(mb, sk, lod)
     add_outfit(mb, sk, lod)
@@ -1159,11 +1193,11 @@ FACTION_CHARACTERS = [
 ]
 
 
-def generate_faction_characters(sk: Skeleton, blockout_lod0) -> list[str]:
+def generate_faction_characters(sk: Skeleton, hit_mesh) -> list[str]:
     out = []
     for name, add_outfit, note in FACTION_CHARACTERS:
         meshes = [build_mage_mesh(sk, lod, add_outfit).build() for lod in range(3)]
-        out += _write_character(name, sk, meshes, blockout_lod0,
+        out += _write_character(name, sk, meshes, hit_mesh,
                                 [note, f"Material \"models/{name}\" -> textures/models/{name}.png (+ {name}_mp.png).",
                                  "Same skeleton, animations, attachments and hit boxes as blockout.gqc",
                                  "(hit boxes from the bare blockout: cloth and headgear are not targets)."],
@@ -1185,6 +1219,46 @@ STAFF_DIR = np.array([0.15, 0.42, 1.0]) / np.linalg.norm([0.15, 0.42, 1.0])
 STAFF_R = 0.6
 CRYSTAL_CENTRE_ALONG = 10.4
 CRYSTAL_SCALE = 1.15
+
+
+def around(loop) -> np.ndarray:
+    """The texture u (0..1, by length) of each point of a closed loop and of its first point again."""
+    steps = [float(np.linalg.norm(b - a)) for a, b in zip(loop, loop[1:] + loop[:1])]
+    return np.concatenate([[0.0], np.cumsum(steps)]) / sum(steps)
+
+
+def loft(mb: MeshBuilder, rows, rect: str, u=None, tip=None, smooth: float = 65.0) -> None:
+    """Skins a tube over loops of points: rows = [(points, v, (j0, j1, w0)), ...]. u gives the texture
+    u of each point of a loop and of its first point again (default: by length round the widest
+    loop). `tip` closes the end with one point. The faces look away from the tube's axis."""
+    n = len(rows[0][0])
+    if u is None:
+        u = around(max((r[0] for r in rows), key=lambda loop: float(np.ptp(np.array(loop), axis=0).sum())))
+    pos, uvs, jw, tris = [], [], [], []
+    for points, v, skin in rows:
+        for k in range(n + 1):
+            pos.append(points[k % n])
+            uvs.append(mb._uv(rect, u[k], v))
+            jw.append(skin)
+    for i in range(len(rows) - 1):
+        for k in range(n):
+            a = i * (n + 1) + k
+            tris += [(a, a + 1, a + n + 1), (a + 1, a + n + 2, a + n + 1)]
+    centres = [np.mean(points, axis=0) for points, _, _ in rows]
+    facing = 0.0
+    for a, b, c in tris:
+        i = a // (n + 1)
+        out = (pos[a] + pos[b] + pos[c]) / 3.0 - (centres[i] + centres[i + 1]) / 2.0
+        facing += float(np.cross(pos[b] - pos[a], pos[c] - pos[a]) @ out)
+    if tip is not None:
+        pos.append(np.asarray(tip, np.float64))
+        uvs.append(mb._uv(rect, float(np.mean(u[:n])), rows[-1][1]))
+        jw.append(rows[-1][2])
+        base = (len(rows) - 1) * (n + 1)
+        tris += [(base + k, base + k + 1, len(pos) - 1) for k in range(n)]
+    if facing < 0.0:
+        tris = [(a, c, b) for a, b, c in tris]
+    mb.triangles(pos, uvs, tris, jw, smooth)
 
 
 def _perp_basis(d, hint):
@@ -1270,68 +1344,9 @@ def build_v_staff_mesh(sk: Skeleton) -> MeshBuilder:
             fixed.append((a_, b_, c_) if float(n @ centre) > 0 else (a_, c_, b_))
         mb.triangles(verts, uv, fixed, [(staff, staff, 1.0)] * 6, smooth_angle=10)
 
-    _v_arm(mb, sk)
+    from .viewmodels import glove        # imported here: the viewmodels package builds on this module
+    glove.right_arm(mb, sk, d)
     return mb
-
-
-def _v_arm(mb: MeshBuilder, sk: Skeleton):
-    """Sleeved forearm and a hand closed around the grip axis (every viewmodel)."""
-    arm, hand, staff = (sk.index[n] for n in ("arm_r", "hand_r", "staff"))
-    E = sk.world[arm]
-    W = sk.world[hand]
-    G = sk.world[staff]
-    d = STAFF_DIR
-
-    # ---- forearm sleeve with a flared cuff
-    af = (W - E) / np.linalg.norm(W - E)
-    L_f = float(np.linalg.norm(W - E))
-    sleeve = [(-4.0, 2.4, 2.5), (-2.0, 2.35, 2.4), (0.0, 2.3, 2.35), (2.5, 2.2, 2.25), (5.0, 2.05, 2.1),
-              (7.5, 1.85, 1.95), (9.5, 1.7, 1.8), (L_f - 1.2, 1.75, 1.85), (L_f - 0.4, 2.15, 2.25),
-              (L_f + 0.25, 2.25, 2.35), (L_f + 0.35, 1.55, 1.6)]
-    a0, a1 = sleeve[0][0], sleeve[-1][0]
-    rings = [Ring(tuple(E + af * a), rs, rf, (a - a0) / (a1 - a0), arm) for a, rs, rf in sleeve]
-    mb.tube(rings, 18, af, (0, 1, 0), "sleeve", cap_start="cap_cloth", smooth_angle=55)
-
-    # ---- wrist (skin under the cuff), blended arm -> hand
-    rings = [Ring(tuple(W - af * 1.6), 1.25, 1.35, 0.0, arm), Ring(tuple(W), 1.2, 1.35, 0.5, hand, arm, 0.5),
-             Ring(tuple(W + af * 1.2), 1.15, 1.45, 1.0, hand)]
-    mb.tube(rings, 10, af, (0, 1, 0), "hand", smooth_angle=60)
-
-    # ---- palm: from the wrist to the knuckle line beside the shaft
-    o_palm, w_palm = _perp_basis(d, W - G)                       # o_palm: shaft -> back of hand
-    knuckle = G + o_palm * 0.95 + w_palm * 1.05
-    ah = knuckle - (W + af * 0.6)
-    palm = [(0.0, 1.0, 1.35), (0.35, 0.72, 1.7), (0.7, 0.62, 1.78), (1.0, 0.55, 1.7)]
-    start = W + af * 0.6
-    rings = [Ring(tuple(start + ah * t), rs, rf, t, hand) for t, rs, rf in palm]
-    mb.tube(rings, 10, ah, d, "hand", cap_end="cap_skin", smooth_angle=55)
-
-    # ---- fingers curling around the shaft (index nearest the crystal)
-    for k, (axial, length) in enumerate(((1.3, 1.0), (0.43, 1.06), (-0.43, 1.0), (-1.25, 0.86))):
-        pts, radii = [], []
-        steps = 7
-        for i in range(steps):
-            t = i / (steps - 1)
-            ang = math.radians(48 + 185 * t * length)
-            rad = STAFF_R + 0.42 - 0.08 * t
-            pts.append(G + d * axial + (o_palm * math.cos(ang) + w_palm * math.sin(ang)) * rad)
-            radii.append(0.4 - 0.08 * t)
-        rings = [Ring(tuple(p), r * 0.95, r, i / (steps - 1), hand) for i, (p, r) in enumerate(zip(pts, radii))]
-        # orient each ring with the local tangent by building short tubes per segment
-        for i in range(steps - 1):
-            seg = [rings[i], rings[i + 1]]
-            mb.tube(seg, 8, pts[i + 1] - pts[i], d, "finger", cap_end="cap_skin" if i == steps - 2 else None,
-                    smooth_angle=65, bulge_end=0.15)
-
-    # ---- thumb along the shaft toward the crystal
-    tpts = [G + d * 0.2 + (o_palm * math.cos(math.radians(-30)) + w_palm * math.sin(math.radians(-30))) * 1.25,
-            G + d * 1.4 + (o_palm * math.cos(math.radians(-70)) + w_palm * math.sin(math.radians(-70))) * 1.05,
-            G + d * 2.6 + (o_palm * math.cos(math.radians(-95)) + w_palm * math.sin(math.radians(-95))) * 0.98]
-    trad = (0.48, 0.42, 0.36)
-    for i in range(2):
-        seg = [Ring(tuple(tpts[i]), trad[i], trad[i], i / 2, hand), Ring(tuple(tpts[i + 1]), trad[i + 1], trad[i + 1], (i + 1) / 2, hand)]
-        mb.tube(seg, 8, tpts[i + 1] - tpts[i], d, "finger", cap_start="cap_skin" if i == 0 else None,
-                cap_end="cap_skin" if i == 1 else None, smooth_angle=65, bulge_end=0.12)
 
 
 def anim_v_idle(sk, t, dur):
@@ -1539,8 +1554,8 @@ def generate_props():
 
 
 def generate() -> list[str]:
-    a, sk, meshes = generate_blockout()
-    a += generate_faction_characters(sk, meshes[0])
+    a, sk, hit_mesh = generate_blockout()
+    a += generate_faction_characters(sk, hit_mesh)
     b, _, _ = generate_v_staff()
     c, _, _ = generate_props()
     # Imported here: both packages build on this module.

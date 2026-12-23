@@ -2,8 +2,8 @@
 
 One module of this package is one item's viewmodel: the object in the hand,
 its texture regions and its animation clips (README.md beside this file is
-the authoring guide). This file holds what they share: the rig, the arms,
-the atlas, pose helpers, the clip contract and the exporter.
+the authoring guide). This file holds what they share: the rig, the atlas,
+pose helpers, the clip contract and the exporter; glove.py the gloved arms.
 
 View space (glTF axes, inches). The camera is the model origin and looks down
 +Z; the crosshair is the +Z axis:
@@ -19,7 +19,7 @@ Rig, in bind pose (a right hand holding the item at the lower right):
       arm_r                 elbow            (-7.7, -11.4, -0.4)
         hand_r              wrist            (-6.1,  -6.7, 10.2)
           staff             grip point G     (-5.4,  -5.2, 12.5): the held object
-      arm_l, hand_l         only with LEFT_HAND = True: a mirrored left forearm and an open hand
+      arm_l, hand_l         only with LEFT_HAND = True: a mirrored left forearm and an open gloved hand
       ...                   the module's own JOINTS (a bow string, a chain link, a book cover)
 The held object is built around G along the grip axis `rig.d` (it points up,
 forward and a little to the left: the tip ends right of and below the
@@ -38,7 +38,8 @@ from .. import layout as L
 from .. import models as M
 from .. import modeltex as T
 from .. import quat as Q
-from ..mesh import Mesh, MeshBuilder, Ring
+from ..mesh import Mesh, MeshBuilder
+from . import glove
 
 # The clips the game client plays (game/client/cl_view.cpp) and when.
 #   idle      loop, whenever nothing else plays
@@ -59,7 +60,7 @@ LEFT_JOINTS = [
 # A pose that does not mention the left arm gets it moved here (offset of arm_l): below the screen.
 LEFT_STOWED = (4.0, -16.0, -9.0)
 
-# Free areas of the 256 x 256 viewmodel atlas for a module's own RECTS.
+# Free areas of the viewmodel atlas (its top left quarter: the gloves fill the rest) for a module's own RECTS.
 FREE_AREAS = ((0, 144, 128, 112), (192, 128, 64, 128))
 
 Pose = tuple  # (rot: {joint: quaternion}, move: {joint: (x, y, z) offset from the bind position})
@@ -217,50 +218,6 @@ def spin(rig: Rig, degrees: float):
 # Mesh
 # ===========================================================================
 
-def _left_arm(mb: MeshBuilder, rig: Rig) -> None:
-    """Left forearm in the right arm's sleeve and an open hand, fingers a little curled, palm
-    toward the screen centre. Bind pose: the right arm mirrored; clips bring it into view."""
-    arm, hand = rig.j("arm_l"), rig.j("hand_l")
-    E, W = rig.pos("arm_l"), rig.pos("hand_l")
-    af = (W - E) / np.linalg.norm(W - E)
-    length = float(np.linalg.norm(W - E))
-    sleeve = [(-4.0, 2.4, 2.5), (-2.0, 2.35, 2.4), (0.0, 2.3, 2.35), (2.5, 2.2, 2.25), (5.0, 2.05, 2.1),
-              (7.5, 1.85, 1.95), (9.5, 1.7, 1.8), (length - 1.2, 1.75, 1.85), (length - 0.4, 2.15, 2.25),
-              (length + 0.25, 2.25, 2.35), (length + 0.35, 1.55, 1.6)]
-    a0, a1 = sleeve[0][0], sleeve[-1][0]
-    rings = [Ring(tuple(E + af * a), rs, rf, (a - a0) / (a1 - a0), arm) for a, rs, rf in sleeve]
-    mb.tube(rings, 18, af, (0, 1, 0), "sleeve", cap_start="cap_cloth", smooth_angle=55)
-    rings = [Ring(tuple(W - af * 1.6), 1.25, 1.35, 0.0, arm), Ring(tuple(W), 1.2, 1.35, 0.5, hand, arm, 0.5),
-             Ring(tuple(W + af * 1.2), 1.15, 1.45, 1.0, hand)]
-    mb.tube(rings, 10, af, (0, 1, 0), "hand", smooth_angle=60)
-    # Palm frame: `across` runs toward the thumb (up), `normal` is the way the palm faces (screen right).
-    normal, across = M._perp_basis(af, np.array([-1.0, -0.2, 0.0]))
-    across = -across if across[1] < 0.0 else across
-    start = W + af * 0.6
-    palm = [(0.0, 1.35, 0.95), (1.2, 1.75, 0.7), (2.6, 1.85, 0.6), (3.6, 1.75, 0.5)]
-    rings = [Ring(tuple(start + af * a), rs, rf, a / 3.6, hand) for a, rs, rf in palm]
-    mb.tube(rings, 10, af, normal, "hand", cap_end="cap_skin", smooth_angle=55)
-    knuckles = start + af * 3.6
-    for k, (offset, reach) in enumerate(((1.25, 2.7), (0.42, 3.0), (-0.42, 2.8), (-1.2, 2.2))):
-        base = knuckles + across * offset
-        pts = [base]
-        for i in range(1, 4):                                   # three segments curling toward the palm
-            bend = math.radians(14.0 + 16.0 * i)
-            pts.append(pts[-1] + (af * math.cos(bend) + normal * math.sin(bend)) * (reach / 3.0))
-        for i in range(3):
-            r0, r1 = 0.42 - 0.05 * i, 0.37 - 0.05 * i
-            seg = [Ring(tuple(pts[i]), r0, r0, i / 3.0, hand), Ring(tuple(pts[i + 1]), r1, r1, (i + 1) / 3.0, hand)]
-            mb.tube(seg, 6, pts[i + 1] - pts[i], normal, "finger", cap_end="cap_skin" if i == 2 else None,
-                    smooth_angle=65, bulge_end=0.12)
-    tpts = [start + af * 1.0 + across * 1.5, start + af * 2.1 + across * 2.3 + normal * 0.5,
-            start + af * 3.2 + across * 2.6 + normal * 1.0]
-    for i in range(2):
-        r0, r1 = 0.5 - 0.06 * i, 0.44 - 0.06 * i
-        seg = [Ring(tuple(tpts[i]), r0, r0, i / 2.0, hand), Ring(tuple(tpts[i + 1]), r1, r1, (i + 1) / 2.0, hand)]
-        mb.tube(seg, 6, tpts[i + 1] - tpts[i], normal, "finger", cap_start="cap_skin" if i == 0 else None,
-                cap_end="cap_skin" if i == 1 else None, smooth_angle=65, bulge_end=0.12)
-
-
 def rects_of(mod) -> dict:
     """The atlas rects of a viewmodel: the staff atlas's plus the module's RECTS (free areas only)."""
     rects = dict(L.VSTAFF)
@@ -277,10 +234,9 @@ def build_mesh(mod, rig: Rig) -> tuple[Mesh, np.ndarray]:
     """The viewmodel's mesh in inches and the focus tip's offset from the grip."""
     mb = MeshBuilder(L.VSTAFF_SIZE, rects_of(mod), skinned=True)
     tip = np.asarray(mod.build(mb, rig), np.float64)
-    if getattr(mod, "RIGHT_HAND", True):
-        M._v_arm(mb, rig.sk)
+    glove.right_arm(mb, rig.sk, rig.d)
     if rig.left:
-        _left_arm(mb, rig)
+        glove.left_arm(mb, rig.sk)
     return mb.build(), tip
 
 
@@ -306,12 +262,13 @@ def paint_atlas(mod) -> list[str]:
     atlas.img[:] = T.paint_v_staff_image(mod.NAME, palette)
     atlas.mp[..., 3] = 1.0
     atlas.masks("metal")[..., 0] = 0.5
-    crystal = atlas.masks("crystal")
-    crystal[..., 0] = 0.6
-    crystal[..., 1] = 1.0
+    atlas.masks("glove_plate")[..., 0] = atlas.masks("glove_metal")[..., 0] = 0.6
+    for glowing in ("crystal", "glove_gem"):
+        atlas.masks(glowing)[..., 0] = 0.6
+        atlas.masks(glowing)[..., 1] = 1.0
     if hasattr(mod, "paint"):
         mod.paint(atlas, rng)
-    return atlas.save(mod.NAME)
+    return atlas.save(mod.NAME, quantise=False)
 
 
 # ===========================================================================

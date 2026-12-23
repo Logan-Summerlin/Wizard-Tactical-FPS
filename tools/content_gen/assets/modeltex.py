@@ -8,15 +8,16 @@ covenant.png     256x256  Ashen Covenant mage: robe, sleeves, cloak, hood
 warden.png       256x256  Lantern Warden mage: robe, sleeves, cape, mantle, hat
 <faction>_mp.png 256x256  their multipurpose maps; the team mask covers the
                           trim, linings and headgear
-v_staff.png      256x256  first-person arm, gloved hand and staff
-v_<item>.png     256x256  an item viewmodel's atlas and v_<item>_mp.png (the viewmodels package)
+v_staff.png      512x512  first-person arm, gloved hand and staff
+v_<item>.png     512x512  an item viewmodel's atlas and v_<item>_mp.png (the viewmodels package)
 <character>.png  512x512  a roster character's atlas and <character>_mp.png (the characters package)
 props.png        128x128  crate + wall torch atlas
 w_foci.png       256x256  the held foci (foci.py) and w_foci_mp.png: the crystals take the team mask and glow
 
 UV regions come from layout.py, shared with models.py. Albedo maps are
-painted at 2x, downsampled and quantised to <= 64 colours; the multipurpose
-map is stored unquantised (it is a set of masks)."""
+painted at 2x, downsampled and quantised to <= 64 colours, but the viewmodels'
+(v_*), which fill the screen, keep every colour; the multipurpose map is stored
+unquantised (it is a set of masks)."""
 
 from __future__ import annotations
 
@@ -102,7 +103,14 @@ TROUSER = (62, 58, 54)
 HAIR = (50, 38, 30)
 BRASS = (150, 128, 80)
 TEAM_GREY = (196, 196, 196)
+BLOCKOUT_GLOVES = {"leather": (72, 54, 42), "shade": (40, 30, 26), "light": (112, 84, 60), "trim": BRASS,
+                   "buckle": BRASS}
 TEAM_SIGIL = (120, 120, 120)
+
+
+def save_full_colour(img, path) -> None:
+    """Writes an albedo painted at S times its size without a palette."""
+    C.save_png(Image.fromarray(C.to_u8(C.downsample(np.clip(img, 0.0, 1.0), S)), "RGB"), path)
 
 
 class _Atlas:
@@ -126,8 +134,13 @@ class _Atlas:
         ys, xs = _region(self.rects[name])
         return self.mp[ys, xs]
 
-    def save(self, name: str) -> list[str]:
-        C.finish_rgb(self.img, C.out_path("textures", "models", f"{name}.png"), supersample=S)
+    def save(self, name: str, quantise: bool = True) -> list[str]:
+        """quantise=False keeps every colour (texc compresses either; painted half tones need them)."""
+        path = C.out_path("textures", "models", f"{name}.png")
+        if quantise:
+            C.finish_rgb(self.img, path, supersample=S)
+        else:
+            save_full_colour(self.img, path)
         mp_im = Image.fromarray(C.to_u8(C.downsample(self.mp, S)), "RGBA")
         C.save_png(mp_im, C.out_path("textures", "models", f"{name}_mp.png"))
         return [f"textures/models/{name}.png", f"textures/models/{name}_mp.png"]
@@ -165,15 +178,12 @@ def _put_head(atlas: _Atlas, rng) -> None:
     atlas.masks("head")[..., 3] = np.where(hair_m > 0.5, 1.0, 0.35)
 
 
-def _put_extremities(atlas: _Atlas, rng) -> None:
-    """Hands (skin), feet (boots), neck and the end caps."""
+def _put_extremities(atlas: _Atlas, rng, gloves: dict) -> None:
+    """Gloves (the arguments of a characters.glove.Look), feet (boots), neck and the end caps."""
+    from .characters import glove        # imported here: characters/paint.py builds on this module
     R = atlas.rects
     u, v = _uv(R["hand"])
-    h, w = u.shape
-    hand = _skin(rng, h, w)
-    knuck = (np.abs(v - 0.55) < 0.03) | ((v > 0.6) & (np.abs(((u * 8) % 1.0) - 0.5) < 0.05))
-    hand[knuck] *= 0.82
-    atlas.put("hand", hand, spec=0.08, detail=0.35)
+    atlas.put("hand", glove.picture(u, v, glove.Look(**gloves)), spec=0.12)
 
     u, v = _uv(R["foot"])
     h, w = u.shape
@@ -280,7 +290,7 @@ def paint_blockout():
     atlas.put("leg", leg, spec=0.04)
     atlas.masks("leg")[..., 0] = boot * 0.2
 
-    _put_extremities(atlas, rng)
+    _put_extremities(atlas, rng, BLOCKOUT_GLOVES)
 
     # ---- tabard: team change-colour panel with an original sigil
     rect = R["tabard"]
@@ -334,6 +344,7 @@ class MageLook:
     robe_dark: tuple    # robe edges
     cloak: tuple        # outside of the cloak or cape
     piping: tuple       # thin line beside every team-colour band
+    gloves: dict        # their colours (characters.glove.Look)
     hat: bool           # headgear rect: False = hood and cowl, True = hat crown with a band
 
 
@@ -341,9 +352,11 @@ class MageLook:
 # cloak, dark red piping), a light Warden (white robe, pale blue cape, gold piping).
 MAGE_LOOKS = [
     MageLook("covenant", robe=(42, 38, 46), robe_dark=(26, 24, 30), cloak=(30, 34, 58), piping=(124, 26, 36),
-             hat=False),
+             gloves={"leather": (60, 52, 64), "shade": (32, 28, 38), "light": (98, 86, 104), "trim": (124, 26, 36),
+                     "buckle": (124, 26, 36)}, hat=False),
     MageLook("warden", robe=(232, 230, 224), robe_dark=(186, 190, 212), cloak=(212, 226, 246), piping=(226, 184, 92),
-             hat=True),
+             gloves={"leather": (176, 200, 236), "shade": (150, 162, 194), "light": (226, 238, 252),
+                     "trim": (226, 184, 92), "buckle": (226, 184, 92)}, hat=True),
 ]
 
 
@@ -456,7 +469,7 @@ def paint_mage(look: MageLook):
                     _band(v, 0.0, 0.14), look.piping)
 
     _put_belt(atlas, rng)
-    _put_extremities(atlas, rng)
+    _put_extremities(atlas, rng, look.gloves)
     return atlas.save(look.name)
 
 
@@ -468,11 +481,12 @@ def paint_mage(look: MageLook):
 # the same atlas layout with their own palette; a ramp is [(position 0..1, colour), ...].
 VSTAFF_PALETTE = {
     "sleeve": (64, 56, 62),            # forearm cloth
-    "cuff": (48, 40, 48),              # cuff band (and the cloth end cap)
-    "trim": (156, 124, 64),            # embroidery on the cuff
-    "glove": (76, 54, 40),             # palm and back of the hand
-    "stitch": (120, 96, 70),
-    "skin": (178, 134, 106),           # finger tips
+    "glove": (112, 78, 52),            # the glove's leather (viewmodels/glove.py)
+    "glove_dark": (70, 48, 36),        # its palm, finger tips and strap
+    "glove_trim": (92, 60, 128),       # the rim of its cuff: the item's accent
+    "glove_metal": (168, 136, 74),     # back plate, buckle
+    "glove_gem": (196, 140, 255),      # the glowing gem in the back plate: the school's colour
+    "stitch": (196, 160, 112),
     "wrap": (98, 70, 46),              # leather grip wrap
     "wood": [(0.0, (36, 24, 18)), (0.4, (66, 44, 30)), (0.75, (92, 64, 42)), (1.0, (116, 84, 56))],
     "wood_cap": (60, 42, 28),
@@ -496,29 +510,8 @@ def paint_v_staff_image(name: str, palette: dict) -> np.ndarray:
     sl = _cloth(rng, h, w, palette["sleeve"])
     folds = C.normalize01(N.spectral(rng, h, w, beta=2.2, aniso=(1.0, 5.0)))
     sl *= (0.82 + 0.3 * folds)[..., None]
-    cuff = C.smoothstep(0.80, 0.82, v)
-    sl = C.lerp(sl, _cloth(rng, h, w, palette["cuff"]), cuff[..., None])
-    emb = ((np.abs(v - 0.88) < 0.025) & (np.abs(((u * 16) % 1.0) - 0.5) < 0.3)).astype(np.float32)
-    sl = C.lerp(sl, C.rgb(palette["trim"]), emb[..., None])
+    sl *= (1.0 - 0.45 * C.smoothstep(0.74, 0.86, v))[..., None]              # the shadow of the glove's cuff
     _paint(img, rect, sl)
-
-    rect = R["hand"]
-    u, v = _uv(rect)
-    h, w = u.shape
-    glove = _leather(rng, h, w, palette["glove"])
-    stitch = ((np.abs(u - 0.5) < 0.01) | (np.abs(v - 0.15) < 0.01)) & (((u + v) * 40 % 1.0) < 0.5)
-    glove[stitch] = C.rgb(palette["stitch"])
-    _paint(img, rect, glove)
-
-    rect = R["finger"]
-    u, v = _uv(rect)
-    h, w = u.shape
-    fing = _skin(rng, h, w, palette["skin"])
-    crease = (np.abs(v - 0.35) < 0.02) | (np.abs(v - 0.68) < 0.02)
-    fing[crease] *= 0.8
-    nail = (v > 0.86) & (np.abs(u - 0.5) < 0.18)
-    fing[nail] = C.lerp(fing[nail], C.rgb((206, 170, 150)), 0.6)
-    _paint(img, rect, fing)
 
     rect = R["wrap"]
     u, v = _uv(rect)
@@ -557,18 +550,18 @@ def paint_v_staff_image(name: str, palette: dict) -> np.ndarray:
     cry = C.lerp(cry, C.rgb(palette["crystal_edge"]), (0.6 * edges)[..., None])
     _paint(img, rect, cry)
 
-    for cap, layer in (("cap_skin", lambda hh, ww: _skin(rng, hh, ww, palette["skin"])),
-                       ("cap_wood", lambda hh, ww: _leather(rng, hh, ww, palette["wood_cap"])),
-                       ("cap_metal", lambda hh, ww: _metal(rng, hh, ww, palette["metal"])),
-                       ("cap_cloth", lambda hh, ww: _cloth(rng, hh, ww, palette["cuff"]))):
+    for cap, layer in (("cap_wood", lambda hh, ww: _leather(rng, hh, ww, palette["wood_cap"])),
+                       ("cap_metal", lambda hh, ww: _metal(rng, hh, ww, palette["metal"]))):
         hh, ww = _uv(R[cap])[0].shape
         _paint(img, R[cap], layer(hh, ww))
+    from .viewmodels import glove        # imported here: the viewmodels package builds on this module
+    glove.paint(img, palette, C.rng_for(f"modeltex/{name}/glove"))
     return img
 
 
 def paint_v_staff():
     img = paint_v_staff_image("v_staff", VSTAFF_PALETTE)
-    C.finish_rgb(img, C.out_path("textures", "models", "v_staff.png"), supersample=S)
+    save_full_colour(img, C.out_path("textures", "models", "v_staff.png"))
     return ["textures/models/v_staff.png"]
 
 

@@ -380,6 +380,17 @@ std::vector<Vec3> skin_all(const Model& m, const Pose& pose) {
     return out;
 }
 
+// The lowest height any vertex reaches in a clip, over all its frames.
+f32 lowest_point(const Model& m, u32 anim) {
+    f32 lowest = 1e9f;
+    for (u32 f = 0; f < m.anim(anim).num_frames; ++f) {
+        Pose pose;
+        sample_anim(m, anim, static_cast<f32>(f) / m.anim(anim).fps, false, pose);
+        for (const Vec3& p : skin_all(m, pose)) lowest = std::fmin(lowest, p.z);
+    }
+    return lowest;
+}
+
 int run_cli(std::vector<std::string> args, std::string* out_text = nullptr, std::string* err_text = nullptr) {
     args.insert(args.begin(), "modelc");
     std::vector<const char*> argv;
@@ -729,16 +740,20 @@ TEST_CASE("modelc: content models compile and validate") {
     CHECK(m.attachment_count() == 6);
     CHECK(m.event_count() == 26);
     REQUIRE(m.lod_count() == 3);
-    CHECK(c.report.lods[0].triangles == 2116);
-    CHECK(c.report.lods[1].triangles == 1118);
-    CHECK(c.report.lods[2].triangles == 458);
+    CHECK(c.report.lods[0].triangles == 2032);
+    CHECK(c.report.lods[1].triangles == 1002);
+    CHECK(c.report.lods[2].triangles == 466);
     CHECK(m.lod(1).screen_height == doctest::Approx(0.25f));
     // 72 in tall, standing on the origin, facing +X.
     CHECK(c.report.bind_bounds_min[2] >= -0.01f);
     CHECK(c.report.bind_bounds_max[2] == doctest::Approx(72.2f).epsilon(0.01));
-    // Ground-clamped animations stay above the floor; the kneeling and death clips (clips.py KNEELING,
-    // DEATHS) press a knee or a shoulder about 0.1 u into it.
-    CHECK(m.bounds().mins.z > -0.15f);
+    // Ground-clamped animations stay above the floor; the kneeling clips (clips.py KNEELING) press a
+    // knee about 0.1 u into it. The clips are clamped with the bare hand the hit boxes are measured on,
+    // so the padded glove of a corpse lying on its side (death_left, death_right) sinks in a little more.
+    for (u32 a = 0; a < m.anim_count(); ++a) {
+        const bool on_its_side = std::string_view(m.anim_name(a)).starts_with("death_");
+        CHECK_MESSAGE(lowest_point(m, a) > (on_its_side ? -1.3f : -0.15f), std::string(m.anim_name(a)));
+    }
     const i32 head = m.find_bone("head");
     REQUIRE(head >= 0);
     Pose pose;

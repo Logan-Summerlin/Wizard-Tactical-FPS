@@ -15,8 +15,9 @@ secretive smile. Over the shoulders a black feather cloak: three staggered rows 
 feathers with pale ribs and crimson tips, short at the front so the black collar and a necklace
 of teeth, wooden beads and a glowing seed show. Below: a black bodice, a dark navy wrap dress to
 mid-calf slit on her left, a crimson sash with pouches and bead strings, a beaded apron painted
-with warpaint; navy cap sleeves, crimson forearm wraps, bone and wooden bangles, a thorn-vine
-bracelet on her left wrist; dark foot wraps on thin soles with bare toes and bead anklets.
+with warpaint; navy cap sleeves, crimson forearm wraps, bone and wooden bangles, gloves of
+wound hide strips with a bone tile on the back, a thorn vine round the left cuff; dark foot
+wraps on thin soles with bare toes and bead anklets.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ import math
 import numpy as np
 
 from .. import quat as Q
-from . import kit
+from . import glove, kit
 from . import paint as P
 from .rig import Dangle
 
@@ -63,6 +64,9 @@ SWATCHES = {
     "berry": P.Swatch((0, 0, 0), team=True),
     "teamcord": P.Swatch((0, 0, 0), team=True),
 }
+# Hide strips wound over the whole hand, a bone tile with a glowing seed on the back, a crimson rim.
+GLOVES = glove.Look((78, 56, 50), (44, 32, 32), (112, 84, 70), trim=RED, plate=BONE, gem=SEED, style="wraps", team=True)
+GLOVE_CUT = glove.Cut(top=26.1, flare=0.5)
 
 # Charm strings hang from the boughs: (joint, anchor). Their tips hang CHARM_DROP below.
 CHARMS = (("charm_l", (11.8, 83.6, -1.4)), ("charm_r", (-11.8, 83.6, -1.4)), ("charm_rb", (-10.6, 85.4, -3.3)))
@@ -531,7 +535,7 @@ def _pouches(fig: kit.Figure) -> None:
 
 
 def _thorn_bracelet(fig: kit.Figure) -> None:
-    """A twisted thorn vine round her left wrist (the right hand stays free for the focus)."""
+    """A twisted thorn vine round her left glove's cuff (the right hand stays free for the focus)."""
     t0 = 26.8
     rs, rf, _ = fig.radius("arm_l", t0)
     n = fig.pick(10, 6, 0)
@@ -540,13 +544,13 @@ def _thorn_bracelet(fig: kit.Figure) -> None:
     path = []
     for k in range(n + 1):
         th = 2.0 * math.pi * k / n
-        path.append((t0 + 0.35 * math.sin(3.0 * th), kit.SHOULDER_Y + (rs + 0.32) * math.cos(th),
-                     (rf + 0.32) * math.sin(th)))
+        path.append((t0 + 0.35 * math.sin(3.0 * th), kit.SHOULDER_Y + (rs + 0.62) * math.cos(th),
+                     (rf + 0.62) * math.sin(th)))
     fig.sweep(path, (0.2, 0.2), "wood", "forearm_l", sides=4, cap_start=False, cap_end=False, upto=1)
     for k in range(5):
         th = 2.0 * math.pi * (k + 0.3) / 5
         d = np.array([0.25, math.cos(th), math.sin(th)])
-        c = np.array((t0, kit.SHOULDER_Y + (rs + 0.45) * math.cos(th), (rf + 0.45) * math.sin(th)))
+        c = np.array((t0, kit.SHOULDER_Y + (rs + 0.75) * math.cos(th), (rf + 0.75) * math.sin(th)))
         fig.sweep([c, c + d * 0.7], [(0.12, 0.12), (0.0, 0.0)], "cord", "forearm_l", sides=3, upto=0)
 
 
@@ -575,8 +579,8 @@ def build(fig: kit.Figure) -> None:
     fig.neck()
     fig.head()
     for side, _ in fig.sides:      # the kit's limbs with fewer sides: most of them is under cloth
-        fig.shell(f"arm_{side}", 5.4, 28.6, "arm", sides=8, cap_hi="skin")
-        fig.hand(side)
+        fig.shell(f"arm_{side}", 5.4, kit.ARM_END, "arm", sides=8)
+        fig.hand(side, cut=GLOVE_CUT)
         fig.shell(f"leg_{side}", 3.8, 18.0, "leg", sides=8, cap_lo="skin", cap_hi="skin")
         fig.foot(side)
     _hair(fig)
@@ -690,11 +694,8 @@ def _paint_apron(canvas: P.Canvas) -> None:
 
 
 def _paint_limbs(canvas: P.Canvas) -> None:
-    P.paint_skin(canvas, SKIN, SKIN_SHADE, nails=NAILS)
-    u, v = canvas.uv("hand")                     # knuckles and the gaps between the fingers
-    hand = P.mix(canvas.px("hand"), SKIN_SHADE, P.band(v, 0.52, 0.56) * P.stripes(u + 0.06, 8, 0.4))
-    hand = P.mix(hand, (104, 60, 50), P.band(v, 0.6, 0.92) * P.stripes(u + 0.02, 8, 0.1))
-    canvas.put("hand", hand, spec=0.04, body=True)
+    P.paint_skin(canvas, SKIN, SKIN_SHADE)
+    glove.paint(canvas, GLOVES)
     _paint_feet(canvas)
     u, v = canvas.uv("extra_b")                  # crimson arm wraps, bound with dark cord
     canvas.put("extra_b", P.flat(u, (205, 205, 205)))

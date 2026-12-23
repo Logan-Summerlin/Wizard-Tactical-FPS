@@ -11,7 +11,7 @@ behind her left ear. Big round gold spectacles with a glint over big curious blu
 and a slightly open, distracted mouth. A white high-collared robe to the ankles, embroidered
 with gold constellations (dots joined by lines), its front panel and the plastron of the bodice
 in the team colour with gold buttons; a short round mantle with a scalloped gold edge and an
-academic hood hanging down her back; wide white sleeves with turned-back cuffs; a sash with
+academic hood hanging down her back; wide white sleeves with turned-back cuffs over periwinkle gloves; a sash with
 tails at her left hip carrying a gold astrolabe in front and a brass telescope behind; a cream
 leather satchel on a strap across her chest with rolled star charts sticking out; white
 stockings and buckled periwinkle shoes.
@@ -25,7 +25,7 @@ import math
 import numpy as np
 
 from .. import quat as Q
-from . import kit
+from . import glove, kit
 from . import paint as P
 from .rig import Dangle
 
@@ -65,6 +65,10 @@ SWATCHES = {
     "graphite": (70, 64, 80),
     "shoe": SHOE,
 }
+# Periwinkle gloves for handling old charts: a gold rim, starlight stitches, a star stone on the back.
+GLOVES = glove.Look((142, 160, 214), (102, 120, 184), (190, 204, 240), trim=GOLD, plate=GOLD, gem=STARLIGHT,
+                    seam=STARLIGHT)
+GLOVE_CUT = glove.Cut(top=26.4, flare=0.45)
 
 # The cap's board: centre, half size, its own axes (turned and tilted: she wears it askew).
 BOARD_C, BOARD_HALF, BOARD_YAW, BOARD_ROLL, BOARD_PITCH = (0.2, 75.5, -0.5), 6.7, 14.0, 7.0, -6.0
@@ -341,7 +345,7 @@ def _robe(fig: kit.Figure) -> None:
     fig.tube(collar, 14, (0, 1, 0), (0, 0, 1), "extra_b", cap_end="lining")
     for side, _ in fig.sides:
         fig.shell(f"arm_{side}", 5.4, 23.0, "sleeve", offset=lambda s: 0.35 + 0.55 * s * s, sides=10)
-        fig.shell(f"arm_{side}", 21.6, 27.9, "extra_b", offset=lambda s: 0.95 + 0.8 * s, sides=10, cap_hi="lining")
+        fig.shell(f"arm_{side}", 21.6, 26.8, "extra_b", offset=lambda s: 0.95 + 0.8 * s, sides=10, cap_hi="lining")
     for side, sgn in fig.sides:                                                             # the stockings and the shoes
         fig.leg(side, lo=3.8, hi=12.0)
         fig.foot(side)
@@ -457,7 +461,7 @@ def build(fig: kit.Figure) -> None:
     fig.neck()
     fig.head()
     for side, _ in fig.sides:
-        fig.hand(side)
+        fig.hand(side, cut=GLOVE_CUT)
     fig.hair_cap(thick=0.55, hairline=70.6, temple=56.0, ear=76.0, nape=63.2, flare=0.6)
     _bangs(fig)
     _bob(fig)
@@ -604,6 +608,7 @@ def _paint_details(canvas: P.Canvas) -> None:
 
 def paint(canvas: P.Canvas, rng) -> None:
     P.paint_skin(canvas, SKIN, SKIN_SHADE)
+    glove.paint(canvas, GLOVES)
     P.paint_bands(canvas, "leg", [(0.0, 1.0, CLOTH_LIGHT)])
     u, _ = canvas.uv("leg")
     canvas.px("leg")[...] = P.mix(canvas.px("leg"), CLOTH_SHADE, P.band(np.abs(u - 0.5), 0.36, 0.5))

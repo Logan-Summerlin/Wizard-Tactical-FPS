@@ -13,7 +13,7 @@ eyes, level brows, a small determined smile.
 
 White-enamelled plate edged with gold: a shaped cuirass with a raised centre ridge, rolled rims
 and her order's lantern on the chest, a gorget, layered pauldrons with a neck guard, couters,
-vambraces with flared cuffs, gauntlets, two fauld lames at the waist, riveted tassets on the
+vambraces, gauntlets with wide flared cuffs, two fauld lames at the waist, riveted tassets on the
 hips, cuisses, greaves with knee cops and pointed sabatons. Under it a white pleated underskirt
 with a gold hem. Over it a team-colour tabard at the front and a long team-colour waist-cape at
 the back (both gold-bordered, with the lantern emblem; the cape swings on two joints), a short
@@ -29,7 +29,7 @@ import math
 import numpy as np
 
 from .. import quat as Q
-from . import kit
+from . import glove, kit
 from . import paint as P
 from .rig import Dangle
 
@@ -61,6 +61,9 @@ SWATCHES = {
     "ribbon": P.Swatch((0, 0, 0), team=True),
     "glow": P.Swatch(GLOW, illum=1.0),
 }
+# White plate gauntlets: a wide flared cuff over the vambrace, gold rims, a lantern stone on the back.
+GLOVES = glove.Look(STEEL, STEEL_DARK, STEEL_LIGHT, trim=GOLD, plate=GOLD, gem=GLOW, style="plate", spec=0.7)
+GLOVE_CUT = glove.Cut(top=24.4, flare=1.05)
 
 # Her own joints: the ponytail (three), the bow's tails, the mantle (two), the lantern and the
 # waist-cape (two).
@@ -260,8 +263,7 @@ def _cuirass(fig: kit.Figure) -> None:
 
 def _limbs(fig: kit.Figure) -> None:
     for side, sgn in fig.sides:
-        fig.shell(f"arm_{side}", 20.2, 28.6, "sleeve", offset=lambda s: 0.28 + 0.55 * s ** 3, sides=(9, 6, 4),
-                  cap_hi="steel")                                                          # vambrace, flared cuff
+        fig.shell(f"arm_{side}", 20.2, kit.ARM_END, "sleeve", offset=0.28, sides=(9, 6, 4))  # vambrace
         fig.ball((sgn * 18.6, kit.SHOULDER_Y, -0.9), 1.35, "steel", (f"upper_arm_{side}", f"forearm_{side}", 0.5),
                  sides=6, squash=(1.0, 1.0, 0.8), upto=0)                                  # couter
         fig.shell(f"leg_{side}", 4.0, 19.4, "sleeve", offset=lambda s: 0.32 + 0.18 * s, sides=(8, 6, 4))  # greave
@@ -434,7 +436,7 @@ def _body(fig: kit.Figure) -> None:
     fig.head()
     for side, _ in fig.sides:
         fig.arm(side, hi=21.0)
-        fig.hand(side)
+        fig.hand(side, cut=GLOVE_CUT)
         fig.leg(side, lo=18.0, hi=22.6)
         fig.foot(side)
 
@@ -590,10 +592,7 @@ def _paint_body(canvas: P.Canvas) -> None:
     img = P.mix(P.mix(img, CLOTH, cuff), GOLD, seam)
     canvas.put("arm", img)
     canvas.set_team("arm", np.clip(1.0 - cuff - seam, 0, 1))
-    u, v = canvas.uv("hand")                                            # white gauntlets, gold knuckle band
-    img = P.mix(_metal(u, v), STEEL_DARK, P.band(v, 0.55, 1.0) * P.stripes(u, 8, 0.18))
-    img = P.mix(img, GOLD, P.band(v, 0.45, 0.53))
-    canvas.put("hand", img, spec=0.7)
+    glove.paint(canvas, GLOVES)
     u, v = canvas.uv("foot")                                            # sabatons with a gold toe cap
     img = P.mix(_metal(u, v), STEEL_DARK, P.stripes(v, 6, 0.12) * P.band(v, 0.3, 0.75))
     img = P.mix(img, GOLD, P.band(v, 0.78, 1.0) * P.band(np.abs(u - 0.5), 0.0, 0.3))

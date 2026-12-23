@@ -75,6 +75,9 @@ PALETTE = {
     "metal": (74, 76, 84),
     "crystal": [(0.0, (40, 60, 170)), (0.5, (110, 140, 250)), (0.8, (190, 210, 255)), (1.0, (245, 250, 255))],
     "crystal_edge": (235, 242, 255),
+    # The gloves (glove.py). Navy leather, storm-blue trim, silver.
+    "sleeve": (44, 48, 70), "glove": (74, 84, 122), "glove_dark": (42, 48, 76), "glove_trim": (58, 96, 204),
+    "glove_metal": (158, 164, 180), "glove_gem": (150, 200, 255), "stitch": (196, 208, 236),
 }
 STORM = (140, 166, 255)
 
@@ -103,11 +106,11 @@ def _half(mb, rig, joint: str, side: float) -> None:
 
 def _spine(mb, rig) -> None:
     """The rounded leather spine under the gutter: hidden by the blocks while open, it closes the
-    back of the book when the boards are shut."""
+    back of the book when the boards are shut. It stops short of the hand under the book's near end."""
     r = BLOCK_T + BOARD_T
     jw = rig.skin("staff")
     rows = []
-    for v, a in ((0.0, PAGE_LEN / 2 + LIP), (1.0, -PAGE_LEN / 2 - LIP)):
+    for v, a in ((0.0, PAGE_LEN / 2 + LIP), (1.0, -PAGE_LEN / 2 + 0.8)):
         arc = [math.radians(-80.0 + 160.0 * k / 6) for k in range(7)]
         rows.append((v, [(_at(a, r * math.sin(t), -r * math.cos(t)), jw) for t in arc]))
     mb.sheet(rows, "tome_leather", smooth_angle=70.0)

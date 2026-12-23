@@ -23,7 +23,7 @@ import math
 import numpy as np
 
 from .. import quat as Q
-from . import kit
+from . import glove, kit
 from . import paint as P
 from .rig import Dangle
 
@@ -56,6 +56,9 @@ SWATCHES = {
     "plume": (30, 22, 34),
     "curl": HAIR,                                  # the drill coils (painted as hair in paint())
 }
+# Black silk opera gloves: sewn points on the back, a cameo, a crimson frill at the wrist.
+GLOVES = glove.Look(BLACK, BLACK_DARK, BLACK_LIGHT, trim=RED, plate=RED_DARK, gem=GEM, seam=BLACK_LIGHT, style="silk")
+GLOVE_CUT = glove.Cut(top=26.2, flare=0.55)
 
 DRILL_TIP = {"l": (10.4, 46.0, -5.6), "r": (-10.4, 46.0, -5.6)}
 TAIL_TIP = {"l": (4.8, 20.5, -13.8), "r": (-4.8, 20.5, -13.8)}
@@ -394,8 +397,8 @@ def build(fig: kit.Figure) -> None:
     fig.neck()
     fig.head()
     for side, _ in fig.sides:
-        _limb(fig, f"arm_{side}", 11.5, kit.ARM[-1][0])                 # under the puffed sleeve
-        fig.hand(side)
+        _limb(fig, f"arm_{side}", 11.5, kit.ARM_END)                 # under the puffed sleeve
+        fig.hand(side, cut=GLOVE_CUT)
         _limb(fig, f"leg_{side}", BOOT_TOP - 1.0, 28.0)                 # under the boots and the dress
         fig.foot(side, heel=1.4)
     _hair(fig)
@@ -495,9 +498,7 @@ def _paint_limbs(canvas: P.Canvas) -> None:
     gloved = P.band(v, glove_top, 1.01)
     canvas.px("arm")[...] = P.mix(P.mix(canvas.px("arm"), BLACK_DARK, gloved * P.band(np.abs(u - 0.5), 0.34, 0.5)),
                                   BLACK_LIGHT, gloved * P.band(np.abs(u - 0.42), 0.0, 0.02))
-    P.paint_bands(canvas, "hand", [(0.0, 1.0, BLACK)])
-    u, v = canvas.uv("hand")
-    canvas.px("hand")[...] = P.mix(canvas.px("hand"), BLACK_LIGHT, P.band(np.abs(v - 0.55), 0.0, 0.03))
+    glove.paint(canvas, GLOVES)
     P.paint_bands(canvas, "leg", [(0.0, 1.0, (40, 30, 44))])                  # black tights with a sheen
     u, v = canvas.uv("leg")
     tights = P.mix(canvas.px("leg"), (24, 18, 28), P.band(np.abs(u - 0.5), 0.34, 0.5))

@@ -3,7 +3,7 @@
 The object: a straight double-edged blade 29 in long with a fuller and an etched
 gilt lantern near the hilt, a cruciform guard with knobbed quillons, an oxblood
 leather grip and a wheel pommel set with a small amber gem (the Lantern Wardens'
-colour). The edges line up with the knuckles, so the flat faces the camera.
+colour). The edges line up with the heel of the hand, so the flat faces the camera.
 
 How it moves: the sword is heavy. Idle holds it upright in a guard in the right
 third of the screen, breathing. The slash cocks the blade over the right shoulder
@@ -40,14 +40,14 @@ IDLE_SECONDS = 4.0
 RECTS = {"blade": (192, 128, 32, 128)}
 PALETTE = {
     "sleeve": (52, 58, 78),            # Warden blue gambeson
-    "cuff": (38, 42, 58),
-    "trim": (132, 108, 64),
-    "glove": (70, 50, 36),
     "wrap": (86, 40, 32),              # oxblood leather grip
     "wood_cap": (70, 36, 30),
     "metal": (150, 148, 144),          # bright steel hilt
     "crystal": [(0.0, (120, 50, 10)), (0.5, (220, 130, 30)), (0.8, (255, 200, 110)), (1.0, (255, 245, 220))],
     "crystal_edge": (255, 236, 190),
+    # The gloves (glove.py). Brown leather, Warden blue trim, steel.
+    "glove": (116, 80, 54), "glove_dark": (68, 46, 34), "glove_trim": (52, 76, 136), "glove_metal": (172, 172, 176),
+    "glove_gem": (255, 190, 90),
 }
 
 # Along the grip axis, inches from the grip point G.
@@ -63,7 +63,7 @@ POMMEL_AT = -3.55
 # ===========================================================================
 
 def _edge_frame(rig):
-    """(flat normal, edge axis): the edges line up with the knuckles of the closed hand."""
+    """(flat normal, edge axis): the edges line up with the heel of the closed hand, the flat faces the camera."""
     flat, edge = M._perp_basis(rig.d, rig.pos("hand_r") - rig.G)
     return flat, edge
 

@@ -40,6 +40,9 @@ PALETTE = {
     "metal": (182, 146, 74),
     "crystal": [(0.0, (40, 118, 112)), (0.5, (120, 208, 196)), (0.8, (190, 240, 230)), (1.0, (240, 255, 250))],
     "crystal_edge": (225, 255, 248),
+    # The gloves (glove.py). Pale tan leather, teal trim, brass.
+    "sleeve": (58, 88, 86), "glove": (172, 142, 102), "glove_dark": (108, 84, 60), "glove_trim": (36, 128, 118),
+    "glove_metal": (190, 152, 80), "glove_gem": (120, 240, 216), "stitch": (234, 214, 172),
 }
 RECTS = {
     "vane": (0, 144, 64, 64),

@@ -11,7 +11,7 @@ paper tie with gold cords, from where one long tail swings to her hips. Gentle, 
 golden eyes and a soft closed-mouth smile. A white wrap-over shrine robe with three layered
 collars (white, team, white with a gold edge), very long hanging sleeves on joints of their own
 (team border and lining, gold piping, gold crescent crests, a gold bell on a tassel at each
-corner), a gold brocade sash with a silver mirror and a light-blue cord, two gold cords with
+corner) over pale blue silk gloves, a gold brocade sash with a silver mirror and a light-blue cord, two gold cords with
 bells and tassels that dangle at the front, paper talismans at her right hip, a white back board
 over the wide pleated ankle-length divided skirt (team colour, gold hem with crescents), white
 split-toe socks and pale wooden sandals.
@@ -24,7 +24,7 @@ import math
 import numpy as np
 
 from .. import quat as Q
-from . import kit
+from . import glove, kit
 from . import paint as P
 from .rig import Dangle
 
@@ -59,6 +59,8 @@ SWATCHES = {
     "lining": BLUE_SHADE,
     "wood": WOOD,
 }
+# Pale blue silk gloves with a gold rim and a moonstone set in gold.
+GLOVES = glove.Look(BLUE, BLUE_SHADE, WHITE_LIGHT, trim=GOLD, plate=GOLD, gem=GOLD_PALE, seam=GOLD_SHADE, style="silk")
 
 ARM_Y = 58.0
 # A sleeve, shoulder to cuff: (distance from the body axis, depth under the arm, half-depth front to back over
@@ -611,7 +613,8 @@ def _paint_board(canvas: P.Canvas) -> None:
 
 
 def _paint_limbs(canvas: P.Canvas) -> None:
-    P.paint_bands(canvas, "arm", [(0.0, 1.0, WHITE), (0.84, 0.94, BLUE), (0.82, 0.84, GOLD)])
+    P.paint_bands(canvas, "arm", [(0.0, 1.0, WHITE)])
+    glove.paint(canvas, GLOVES)
     u, v = canvas.uv("foot")
     sock = P.flat(u, WHITE_LIGHT)
     sock = P.mix(sock, WHITE_SHADE, P.band(np.abs(u - 0.5), 0.33, 0.5))

@@ -106,11 +106,33 @@ textures above stay byte-identical (render goldens); the sets add to them.
 **Visibility rule (PREALPHA_PLAN §6, principles P34).** Every theme texture
 whose role is `wall` or `floor` is mid-tone and calm: mean HSV value
 0.35-0.65, luma standard deviation at most 0.09, high-frequency luma
-deviation (minus a 3-texel blur) at most 0.05. `theme_textures._calm` sets
+deviation (minus a 3-texel blur) at most 0.05. `paint.calm` sets
 the value and caps the contrast while painting; the validator
 (`check_theme_textures`) measures the PNG. Emissive textures (role
 `accent`: runes, windows, glass, ember cracks, pads) belong above head height
 or on floors; materials.gdf gives them `fullbright`.
+
+**The rich sets (2026-12-23, `ornament.py` and `hangings.py`).** The compact
+maps draw at least 28 different textures (P48), so each theme got about 16
+more: architecture in bands and panels, patterned floors and ceilings, and
+pictures. Same roles and checks as above, plus the role `band` (a base course
+or frieze, 128 x 64: it tiles sideways only, and `mapgen.negspace.Walls` puts
+its top edge on the band's top).
+
+| Set | Walls | Bands, columns | Floors | Ceilings | Pictures (`P.hanging`, `P.floor_inlay`) | Cut-outs and lights |
+|---|---|---|---|---|---|---|
+| `ak_` | `ak_bigstone` `ak_oldwall` `ak_panel` | `ak_base` `ak_frieze` `ak_column` | `ak_tile` `ak_herring` | `ak_coffer` | `ak_medal` `ak_rug` `ak_tapestry` `ak_rack` | `{ak_shield` `{ak_ivy` `ak_window` (fullbright) |
+| `mw_` | `mw_bigstone` `mw_ruin` `mw_arcade` | `mw_base` `mw_frieze` `mw_column` | `mw_tile` `mw_moss` | `mw_coffer` | `mw_medal` `mw_tapestry` `mw_relief` `mw_slab` | `{mw_vine` `mw_candle` (fullbright) |
+| `vt_` | `vt_ashlar` `vt_damask` `vt_sigil` | `vt_base` `vt_frieze` `vt_column` | `vt_hex` `vt_herring` | `vt_stars` `vt_coffer` | `vt_medal` `vt_rug` `vt_tapestry` `vt_relief` | `{vt_rail` `vt_crystal` (fullbright) |
+| `ef_` | `ef_bigstone` `ef_runewall` `ef_ore` | `ef_base` `ef_frieze` `ef_column` | `ef_hex` `ef_tread` | `ef_coffer` | `ef_medal` `ef_banner` `ef_king` `ef_rack` | `{ef_shield` `ef_rune` `ef_crystal` (both fullbright) |
+| `fm_` | `fm_bigstone` `fm_redboard` `fm_blueboard` `fm_panel` | `fm_base` `fm_frieze` `fm_column` | `fm_slate` `fm_herring` | `fm_coffer` | `fm_medal` `fm_rug` `fm_sail` `fm_relief` `fm_chart` | `{fm_icicle` `{fm_net` `fm_window` (fullbright) |
+| `kit_` | | | | | | `{kit_chain` `{kit_web` `{kit_iron` |
+
+The painters are split by what they know: `paint.py` (value and contrast
+control, bonds, planks, cracks, moss), `ornament.py` (carving, friezes,
+panels, coffers, tiles), `hangings.py` (emblems, medallions, tapestries,
+reliefs, windows, ivy, chains); `theme_textures.py` says which theme uses what
+in which colours.
 
 ### Sky cubemap — `content/textures/sky/<name>_{ft,bk,lf,rt,up,dn}.png`
 
@@ -223,13 +245,13 @@ face edge is seamless with its neighbour under the convention above.
 
 | File | Size | Content |
 |---|---|---|
-| `blockout.png` | 256×256 RGB | character albedo atlas: head (face at u = 0.5), torso, arm, leg, hand, foot, neck, caps, tabard, pauldron, belt, plus a painted legend |
+| `blockout.png` | 256×256 RGB | character albedo atlas: head (face at u = 0.5), torso, arm, leg, glove (hand), foot, neck, caps, tabard, pauldron, belt, plus a painted legend |
 | `blockout_mp.png` | 256×256 RGBA | multipurpose map (PROJECT_PLAN §6.5): **R** specular/reflection mask (pauldrons, buckle, strap), **G** self-illumination (chest rune gem), **B** team change-colour mask (tabard panel and pauldron band), **A** detail-texture mask (cloth/leather 1.0, metal 0.6, skin 0.35) |
-| `covenant.png`, `warden.png` | 256×256 RGB | faction mage atlases, one layout (`MAGE` in `assets/layout.py`): head, robe above the waist (torso), robe below it (skirt, front at u = 0.25), sleeve, cloak outside and lining, headgear (hood, or hat crown), mantle, hat brim, belt, hand, foot, neck, dark insides (shadow), caps. The Covenant's cloth is black with a navy cloak and dark red piping, the Wardens' white with a pale blue cape and gold piping (the team schemes) |
+| `covenant.png`, `warden.png` | 256×256 RGB | faction mage atlases, one layout (`MAGE` in `assets/layout.py`): head, robe above the waist (torso), robe below it (skirt, front at u = 0.25), sleeve, cloak outside and lining, headgear (hood, or hat crown), mantle, hat brim, belt, glove (hand), foot, neck, dark insides (shadow), caps. The Covenant's cloth is black with a navy cloak and dark red piping, the Wardens' white with a pale blue cape and gold piping (the team schemes) |
 | `covenant_mp.png`, `warden_mp.png` | 256×256 RGBA | their multipurpose maps. **B** team mask (about a quarter of each atlas): the stripe down the front of the robe, the hem band, the cuffs, the cloak's border, sigil and lining, the whole hood (Covenant), the hat, the underside of its brim and the mantle (Wardens). **G**: the amulet gem. **R**: amulet setting, belt buckle, hat band buckle, mantle clasp |
 | `<character>.png`, `<character>_mp.png` | 512×512 RGB, RGBA | one atlas and multipurpose map per roster character (ten names, below). Each module lays out and paints its own: face, hair, skin, outfit, swatches of flat colour. **B** covers at least 16% of her surface |
-| `v_staff.png` | 256×256 RGB | viewmodel atlas: sleeve, gloved hand, fingers, leather grip, staff wood, metal, glowing violet crystal |
-| `v_<item>.png`, `v_<item>_mp.png` | 256×256 RGB, RGBA | one atlas and multipurpose map per item viewmodel (sixteen names, below): the `v_staff` layout with the item's own palette, plus the regions its module adds in the free areas. **G** marks what glows (crystals, embers, runes) |
+| `v_staff.png` | 512×512 RGB | viewmodel atlas: leather grip, staff wood, metal, glowing violet crystal and the sleeve in the top left quarter; the gloves (back of the hand, open hand, finger, thumb, gauntlet, strap, plate, gem) in the rest. Full colour, not quantised, like every viewmodel atlas |
+| `v_<item>.png`, `v_<item>_mp.png` | 512×512 RGB, RGBA | one atlas and multipurpose map per item viewmodel (sixteen names, below): the `v_staff` layout with the item's own palette, plus the regions its module adds in the free areas. **G** marks what glows (crystals, embers, runes, the gem of the gloves) |
 | `props.png` | 128×128 RGB | crate face, crate top, torch wood, torch iron, pitch-soaked torch head |
 | `w_foci.png`, `w_foci_mp.png` | 256×256 RGB, RGBA | the held foci (`assets/foci.py`): wood, leather, gold, steel, dark iron, paper, string and a crystal rect with **B** (school colour) and **G** (glow) |
 
@@ -436,8 +458,9 @@ matrices are pure translations.
 
 ### `characters/blockout.gltf` — skinned humanoid, 72 in (1.83 m), T-pose bind
 
-* Meshes `Body_LOD0` (2116 tris), `Body_LOD1` (1118, 53%), `Body_LOD2` (458,
-  22%), all on the same skin; material `models/blockout`.
+* Meshes `Body_LOD0` (2032 tris), `Body_LOD1` (1002, 49%), `Body_LOD2` (466,
+  23%), all on the same skin; material `models/blockout`. It wears the roster's
+  gloves (`assets/characters/glove.py`), one level of detail lower.
 * 20 joints (parents precede children), bind positions in inches, glTF axes:
 
 | Joint | Parent | Position (x, y, z) in |
@@ -512,8 +535,10 @@ from `spine` up over the locomotion legs.
   `body_drop` (death 28), and those of the table above.
 * Hitboxes (16): `head` (head+neck), `chest`, `spine`→stomach,
   `pelvis`→stomach, `upper_arm`/`forearm`/`hand` ×2 → arm, `thigh`/`shin`/`foot`
-  ×2 → leg; tight AABBs of the LOD0 vertices weighted ≥ 0.5 to each bone, so
-  neighbouring boxes meet at the blend rings.
+  ×2 → leg; tight AABBs of the vertices weighted ≥ 0.5 to each bone, so
+  neighbouring boxes meet at the blend rings. They are measured on a LOD0 body
+  with bare hands that no model shows (`build_blockout_mesh(bare_hands=True)`):
+  gloves are not targets.
 
 ### `characters/covenant.gltf`, `characters/warden.gltf` — the faction mages (fallback art)
 
@@ -528,11 +553,11 @@ and atlas (`models/covenant`, `models/warden`); `blockout.png` is not used.
 
 | Model | `Body_LOD0` | `Body_LOD1` | `Body_LOD2` | Outfit |
 |---|---|---|---|---|
-| `covenant` (Ashen Covenant, attackers) | 2666 tris | 1544 | 630 | deep pointed hood with a cowl over the shoulders, all in the team colour; cloak down the back to the ankles |
-| `warden` (Lantern Wardens, defenders) | 2302 tris | 1324 | 590 | pointed hat with a wide brim and a shoulder mantle, both in the team colour; cape to the knees that ends in a point |
+| `covenant` (Ashen Covenant, attackers) | 2914 tris | 1564 | 622 | deep pointed hood with a cowl over the shoulders, all in the team colour; cloak down the back to the ankles |
+| `warden` (Lantern Wardens, defenders) | 2550 tris | 1344 | 582 | pointed hat with a wide brim and a shoulder mantle, both in the team colour; cape to the knees that ends in a point |
 
-* Shared (`build_mage_mesh`): the blockout's torso, neck, head, hands and
-  feet; a floor-length robe (a skirt from the waist to 3 in above the floor)
+* Shared (`build_mage_mesh`): the blockout's torso, neck, head and feet; the
+  roster's gloves; a floor-length robe (a skirt from the waist to 3 in above the floor)
   with a belt; wide sleeves that open into a bell at the wrist. **The legs
   are not in the mesh**: only the boots show under the hem.
 * Cloth is skinned to the existing joints, two per vertex
@@ -560,16 +585,16 @@ of them is `game/client/cl_roster.cpp`.
 
 | Model | Side | `Body_LOD0` (with outline) | `Body_LOD1` | `Body_LOD2` | Joints | Who she is |
 |---|---|---|---|---|---|---|
-| `cinder_witch` | Covenant | 5990 (11268) | 2432 | 785 | 20 + 9 | Cinder Witch: A cocky fire witch with a smouldering hat she has burnt more than once and a braid that ends in embers. |
-| `grave_warlock` | Covenant | 4842 (9300) | 1799 | 632 | 20 + 10 | Grave Warlock: A sleepy necromancer in a deep hood and a deer-skull mask; her lantern burns green. |
-| `blood_hexer` | Covenant | 5762 (11108) | 2403 | 826 | 20 + 12 | Blood Hexer: A haughty noble curse-caster in drill curls, a tilted top hat and a three-tiered gothic dress. |
-| `storm_oni` | Covenant | 5634 (10864) | 2406 | 858 | 20 + 5 | Storm Oni: A grinning half-ogre storm warlock who beats the thunder out of a ring of floating drums. |
-| `thorn_shaman` | Covenant | 5298 (10516) | 2021 | 690 | 20 + 12 | Thorn Shaman: A bog witch-doctor crowned with dead branches; the trees whisper to her, and she answers. |
-| `star_scholar` | Wardens | 5130 (9514) | 2055 | 608 | 20 + 8 | Star Scholar: An absent-minded astrologer who charts the sky between fights and reads the battle like a star map. |
-| `frost_oracle` | Wardens | 4550 (8696) | 1652 | 744 | 20 + 6 | Frost Oracle: A serene seer of the far north under a crown of ice: she speaks rarely and is always right. |
-| `lantern_knight` | Wardens | 5690 (11108) | 2402 | 918 | 20 + 7 | Lantern Knight: The Wardens' battle-mage captain: plate, oath and a lantern that never goes out. |
-| `gale_dancer` | Wardens | 6228 (12268) | 2424 | 750 | 20 + 14 | Gale Dancer: The Wardens' wind-footed messenger: twin streaming tails, a scarf that never stops flying. |
-| `moon_priestess` | Wardens | 5062 (10020) | 2161 | 747 | 20 + 11 | Moon Priestess: Keeper of the night shrine: a crescent halo, a fox mask and sleeves that sway like lantern light. |
+| `cinder_witch` | Covenant | 6500 (12248) | 2449 | 850 | 20 + 9 | Cinder Witch: A cocky fire witch with a smouldering hat she has burnt more than once and a braid that ends in embers. |
+| `grave_warlock` | Covenant | 6434 (12656) | 2377 | 886 | 20 + 10 | Grave Warlock: A sleepy necromancer in a deep hood and a deer-skull mask; her lantern burns green. |
+| `blood_hexer` | Covenant | 6348 (12400) | 2451 | 886 | 20 + 12 | Blood Hexer: A haughty noble curse-caster in drill curls, a tilted top hat and a three-tiered gothic dress. |
+| `storm_oni` | Covenant | 6486 (12692) | 2462 | 904 | 20 + 11 | Storm Oni: A grinning half-ogre storm warlock who beats the thunder out of a ring of floating drums. |
+| `thorn_shaman` | Covenant | 6426 (11858) | 2317 | 806 | 20 + 11 | Thorn Shaman: A bog witch-doctor crowned with dead branches; the trees whisper to her, and she answers. |
+| `star_scholar` | Wardens | 6374 (12016) | 2399 | 841 | 20 + 7 | Star Scholar: An absent-minded astrologer who charts the sky between fights and reads the battle like a star map. |
+| `frost_oracle` | Wardens | 6456 (12128) | 2364 | 876 | 20 + 9 | Frost Oracle: A serene seer of the far north under a crown of ice: she speaks rarely and is always right. |
+| `lantern_knight` | Wardens | 6438 (12504) | 2318 | 806 | 20 + 9 | Lantern Knight: The Wardens' battle-mage captain: plate, oath and a lantern that never goes out. |
+| `gale_dancer` | Wardens | 6386 (12280) | 2358 | 816 | 20 + 17 | Gale Dancer: The Wardens' wind-footed messenger: twin streaming tails, a scarf that never stops flying. |
+| `moon_priestess` | Wardens | 6431 (12758) | 2428 | 944 | 20 + 11 | Moon Priestess: Keeper of the night shrine: a crescent halo, a fox mask and sleeves that sway like lantern light. |
 
 * **Skeleton:** the blockout's 20 joints first, at the blockout's bind
   positions, then her own joints (the "+ n" column): hair tails, skirt
@@ -625,7 +650,7 @@ team-colour input) and glows (**G**). Each `.gqc` has a `tip` attachment
 | `w_lance` | 248 | 50 in lance with a vamplate and a crystal point |
 | `w_dagger` | 172 | 10 in dagger, gold guard, a gem in the guard |
 
-### `viewmodels/v_staff.gltf` — first-person staff (2828 tris)
+### `viewmodels/v_staff.gltf` — first-person staff (3386 tris)
 
 * Joints: `root` (0, 0, 0) → `arm_r` (elbow, −7.7, −11.4, −0.4 in) → `hand_r`
   (wrist, −6.1, −6.7, 10.2) → `staff` (grip on the staff axis, −5.4, −5.2, 12.5).
@@ -649,26 +674,26 @@ One model per held item of `content/defs/items.gdf`, named after the item
 
 | Model | Triangles | Joints | Clips (seconds) | What the player sees |
 |---|---|---|---|---|
-| `v_dagger` | 1844 | 4 | `idle` 4, `draw` 0.5, `cast` 0.4, `cast_alt` 0.62, `inspect` 3.5 | an athame: a leaf-bladed ritual dagger with a ring pommel |
-| `v_arming_sword` | 1820 | 4 | `idle` 4, `draw` 0.5, `cast` 0.55, `cast_alt` 1.1, `inspect` 3.8 | arming sword: a knightly sword with a fuller, cruciform guard and wheel pommel |
-| `v_hex_wand` | 2406 | 7 | `idle` 4, `draw` 0.5, `cast` 0.36, `recharge` 2.2, `inspect` 3.6 | a crooked blackthorn hex wand with a bird skull clamping a green crystal |
-| `v_warden_wand` | 2574 | 8 | `idle` 4, `draw` 0.5, `cast` 0.4, `recharge` 2.2, `inspect` 4 | the Warden Wand: a pale ash wand with a silver ring pommel and a violet crystal lantern |
-| `v_prism_wand` | 1718 | 7 | `idle` 6, `draw` 0.5, `cast` 0.4, `recharge` 2.4, `inspect` 3.4 | a lacquered conductor's baton with a violet crystal tip and three orbiting crystal darts |
-| `v_hand_crossbow` | 2406 | 12 | `idle` 2, `draw` 0.5, `cast` 1.6, `recharge` 1.6, `inspect` 4 | a hand crossbow: walnut tiller, steel prod, one bolt in the groove |
-| `v_thunder_rod` | 2454 | 10 | `idle` 2, `draw` 0.5, `cast` 0.6, `recharge` 2.2, `inspect` 3.6 | thunder rod: a heavy iron lightning-rod fork with a copper coil and a spinning collar |
-| `v_frostshard_staff` | 2268 | 13 | `idle` 4, `draw` 0.5, `cast` 0.3, `recharge` 2.6, `inspect` 4 | frostshard staff: a silver-bound birch staff crowned with a turning halo of ice shards |
-| `v_hellfire_censer` | 2362 | 9 | `idle` 2, `draw` 0.5, `cast` 0.75, `recharge` 0.5, `inspect` 3.6 | hellfire censer: a spiked iron thurible swinging on a chain from a hooked handle |
-| `v_gale_staff` | 2150 | 14 | `idle` 4, `draw` 0.5, `cast` 0.75, `recharge` 0.55, `inspect` 4.2 | gale staff: a white wood staff with a brass hoop, a spinning feather turbine and three ribbons |
-| `v_hunters_longbow` | 2468 | 11 | `idle` 4, `draw` 0.5, `cast` 1.2, `recharge` 2.4, `inspect` 3.6 | a hunter's yew longbow with an arrow nocked at half-draw |
-| `v_fireball_staff` | 2379 | 11 | `idle` 4, `draw` 0.5, `cast` 0.75, `recharge` 2.8, `inspect` 4.2 | fireball staff: a charred oak staff with an iron brazier head holding a burning ember |
-| `v_stormcaller_staff` | 2451 | 8 | `idle` 4, `draw` 0.5, `cast` 0.42, `recharge` 2.5, `inspect` 4 | a fire-blackened iron-strapped staff with a blue-white crystal held between three horned prongs |
-| `v_arcane_lancet` | 2472 | 10 | `idle` 6, `draw` 0.5, `cast` 0.46, `recharge` 2.4, `inspect` 4.2 | an arcane lancet: a pale staff with a violet needle crystal in a silver mount and three stabiliser rings |
-| `v_chain_lightning_tome` | 2092 | 12 | `idle` 4, `draw` 0.5, `cast` 0.5, `recharge` 2.5, `inspect` 4 | the Chain Lightning Tome, a grimoire held open in the right hand |
-| `v_void_lance` | 2560 | 8 | `idle` 4, `draw` 0.5, `cast` 1.5, `recharge` 3.6, `inspect` 4.2 | the Void Lance: a long dark lance with a split head and a void core floating in the slot |
+| `v_dagger` | 2402 | 4 | `idle` 4, `draw` 0.5, `cast` 0.4, `cast_alt` 0.62, `inspect` 3.5 | an athame: a leaf-bladed ritual dagger with a ring pommel |
+| `v_arming_sword` | 2378 | 4 | `idle` 4, `draw` 0.5, `cast` 0.55, `cast_alt` 1.1, `inspect` 3.8 | arming sword: a knightly sword with a fuller, cruciform guard and wheel pommel |
+| `v_hex_wand` | 3654 | 7 | `idle` 4, `draw` 0.5, `cast` 0.36, `recharge` 2.2, `inspect` 3.6 | a crooked blackthorn hex wand with a bird skull clamping a green crystal |
+| `v_warden_wand` | 3822 | 8 | `idle` 4, `draw` 0.5, `cast` 0.4, `recharge` 2.2, `inspect` 4 | the Warden Wand: a pale ash wand with a silver ring pommel and a violet crystal lantern |
+| `v_prism_wand` | 2276 | 7 | `idle` 6, `draw` 0.5, `cast` 0.4, `recharge` 2.4, `inspect` 3.4 | a lacquered conductor's baton with a violet crystal tip and three orbiting crystal darts |
+| `v_hand_crossbow` | 3654 | 12 | `idle` 2, `draw` 0.5, `cast` 1.6, `recharge` 1.6, `inspect` 4 | a hand crossbow: walnut tiller, steel prod, one bolt in the groove |
+| `v_thunder_rod` | 3702 | 10 | `idle` 2, `draw` 0.5, `cast` 0.6, `recharge` 2.2, `inspect` 3.6 | thunder rod: a heavy iron lightning-rod fork with a copper coil and a spinning collar |
+| `v_frostshard_staff` | 3516 | 13 | `idle` 4, `draw` 0.5, `cast` 0.3, `recharge` 2.6, `inspect` 4 | frostshard staff: a silver-bound birch staff crowned with a turning halo of ice shards |
+| `v_hellfire_censer` | 2920 | 9 | `idle` 2, `draw` 0.5, `cast` 0.75, `recharge` 0.5, `inspect` 3.6 | hellfire censer: a spiked iron thurible swinging on a chain from a hooked handle |
+| `v_gale_staff` | 2708 | 14 | `idle` 4, `draw` 0.5, `cast` 0.75, `recharge` 0.55, `inspect` 4.2 | gale staff: a white wood staff with a brass hoop, a spinning feather turbine and three ribbons |
+| `v_hunters_longbow` | 3716 | 11 | `idle` 4, `draw` 0.5, `cast` 1.2, `recharge` 2.4, `inspect` 3.6 | a hunter's yew longbow with an arrow nocked at half-draw |
+| `v_fireball_staff` | 3627 | 11 | `idle` 4, `draw` 0.5, `cast` 0.75, `recharge` 2.8, `inspect` 4.2 | fireball staff: a charred oak staff with an iron brazier head holding a burning ember |
+| `v_stormcaller_staff` | 3699 | 8 | `idle` 4, `draw` 0.5, `cast` 0.42, `recharge` 2.5, `inspect` 4 | a fire-blackened iron-strapped staff with a blue-white crystal held between three horned prongs |
+| `v_arcane_lancet` | 3720 | 10 | `idle` 6, `draw` 0.5, `cast` 0.46, `recharge` 2.4, `inspect` 4.2 | an arcane lancet: a pale staff with a violet needle crystal in a silver mount and three stabiliser rings |
+| `v_chain_lightning_tome` | 3340 | 12 | `idle` 4, `draw` 0.5, `cast` 0.5, `recharge` 2.5, `inspect` 4 | the Chain Lightning Tome, a grimoire held open in the right hand |
+| `v_void_lance` | 3808 | 8 | `idle` 4, `draw` 0.5, `cast` 1.5, `recharge` 3.6, `inspect` 4.2 | the Void Lance: a long dark lance with a split head and a void core floating in the slot |
 
 * The first four joints are `v_staff`'s (`root`, `arm_r`, `hand_r`, `staff`)
-  at the same bind positions, so the right arm and the closed hand are the
-  same in every model; a module adds joints for the object's moving parts
+  at the same bind positions, so the right arm and the gloved fist
+  (`assets/viewmodels/glove.py`) are the same in every model; a module adds joints for the object's moving parts
   (prongs, rings, pages, a bow string) and, where the item needs two hands,
   a left forearm and hand (`arm_l`, `hand_l`).
 * Each has its own material and atlas (`models/v_<item>`).
@@ -726,7 +751,8 @@ model <name> {
 
 `assets/validate.py` re-opens every file and checks: exact texture names,
 sizes and modes, ≤ 64 colours, seamless tiling, detail mean 128, sky seams and
-the GL upload recipe; sprite sheet sizes, premultiplied additive sprites with
+the GL upload recipe; no skin tones in the glove regions of the character and
+viewmodel atlases (nobody shows bare hands); sprite sheet sizes, premultiplied additive sprites with
 clear frame borders, `sprites.gdf` ↔ files; WAV format/rate, −1 dBFS peaks,
 loop seams, silent one-shot tails, loudness × volume vs target,
 `sounds.gdf` ↔ files; `voices.gdf` ↔ voice sounds ↔ files (the roster and
@@ -758,6 +784,10 @@ assets/common.py       paths, seeding, colour ramps, PNG finalisation (quantise)
 assets/font.py         original 5x7 bitmap font for labels
 assets/noise.py        tileable noise: spectral, value/fBm, cellular, warps, 3D lattice
 assets/textures.py     world, gray-box, tool, detail textures; preview sheet
+assets/paint.py        shared painting helpers: value and contrast control, bonds, planks, cracks, moss
+assets/ornament.py     carved stone and wood: friezes, panels, coffers, patterned tiles
+assets/hangings.py     emblems, medallions, tapestries, reliefs, windows, ivy, chains
+assets/theme_textures.py  the five theme sets and the kit textures: which pattern in which colours
 assets/sky.py          sky painter, the six skies, their map lights, face convention, GL recipe
 assets/layout.py       UV atlas rects shared by models and model textures
 assets/modeltex.py     blockout, faction mage, v_staff and props atlases; calls the two packages below
@@ -772,8 +802,10 @@ assets/models.py       skeletons, IK, the blockout's seven clips, meshes, .gqc w
 assets/clips.py        the other 23 character clips (locomotion, casts per focus class, kneeling, deaths, end poses)
 assets/foci.py         the held foci (world/w_<class>) and their atlas
 assets/characters/     the roster: kit.py (body, primitives, outline, checks, export), rig.py (joints, clips,
-                       swinging joints), paint.py (atlas, face, hair), one module per character, README.md
-assets/viewmodels/     the item viewmodels: kit.py (rig, arm, clips, export), one module per item, README.md
+                       swinging joints), paint.py (atlas, face, hair), glove.py (gloved hands), one module per
+                       character, README.md
+assets/viewmodels/     the item viewmodels: kit.py (rig, clips, export), glove.py (the gloved arms), one module per
+                       item, README.md
 preview.py             renders one character or viewmodel module in the engine (contact sheets)
 assets/gdf.py          minimal GDF reader (validator, voices.gdf)
 assets/validate.py     validator

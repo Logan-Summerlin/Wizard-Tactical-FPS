@@ -73,6 +73,9 @@ PALETTE = {
     "metal": (70, 70, 78),
     "crystal": [(0.0, (40, 60, 160)), (0.5, (120, 150, 255)), (0.8, (190, 210, 255)), (1.0, (248, 250, 255))],
     "crystal_edge": (235, 245, 255),
+    # The gloves (glove.py). Copper-brown leather, storm-yellow trim.
+    "sleeve": (52, 52, 62), "glove": (116, 74, 48), "glove_dark": (66, 44, 34), "glove_trim": (206, 154, 40),
+    "glove_metal": (136, 138, 150), "glove_gem": (150, 196, 255), "stitch": (226, 190, 120),
 }
 IRON = (64, 64, 72)
 COPPER = (176, 98, 52)

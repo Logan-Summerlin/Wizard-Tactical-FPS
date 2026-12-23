@@ -43,3 +43,9 @@ Appended by `tools/ci/render_check.py --update --reason ...`; newest last. See R
 - Reason: team colours are crimson and sky blue with a character light floor and a rim light (D-40), and the roster characters are remodelled in the two team schemes (PREALPHA_PLAN 5): mv_team, mv_factions and mv_roster show the intended new look
 - Renderer: GL | llvmpipe (LLVM 20.1.2, 256 bits) | 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5
 - Cases: mv_team, mv_factions, mv_roster
+
+## 2026-12-23: profile llvmpipe, 6 case(s)
+
+- Reason: Playtest 2026-12-23: every character and first-person model wears gloves (new hand meshes and glove textures; viewmodel atlases 512 px)
+- Renderer: GL | llvmpipe (LLVM 20.1.2, 256 bits) | 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5
+- Cases: mv_skinned, mv_team, mv_factions, mv_viewmodel, mv_roster, mv_viewmodel_item

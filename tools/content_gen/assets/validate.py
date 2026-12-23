@@ -10,7 +10,8 @@ textures  exact names/sizes/modes, <= 64 colours, seamless tiling of tiling
           under the documented cube convention, GL/D3D upload recipe
           self-test, painted skies 512 RGB, not flat overhead, not banded,
           model atlases (the faction and roster atlases need a team-colour
-          mask), preview sheet width; theme walls and floors are mid-tone
+          mask), gloves on every hand (no bare skin in the glove regions of
+          the characters and viewmodels), preview sheet width; theme walls and floors are mid-tone
           and calm (visibility, PREALPHA_PLAN 6)
 sprites   RGBA, sheet size = grid x frame size, additive sprites black/
           premultiplied with clear borders, sprites.gdf <-> files
@@ -58,6 +59,7 @@ from assets.characters import kit as CK  # noqa: E402
 from assets import common as C           # noqa: E402
 from assets import dsp as D              # noqa: E402
 from assets import gdf                   # noqa: E402
+from assets import layout as L           # noqa: E402
 from assets import noise as N            # noqa: E402
 from assets import sky as SKY            # noqa: E402
 from assets import sounds as SND         # noqa: E402
@@ -65,6 +67,7 @@ from assets import sprites as SPR        # noqa: E402
 from assets import textures as TEX       # noqa: E402
 from assets import theme_textures as THEME  # noqa: E402
 from assets import viewmodels as VM      # noqa: E402
+from assets.characters.paint import RECTS as CHARACTER_RECTS  # noqa: E402
 from assets import voice as VOICE        # noqa: E402
 
 
@@ -101,7 +104,7 @@ def _colours(im: Image.Image) -> int:
     return len(np.unique(arr.view(np.dtype((np.void, 3)))))
 
 
-def _seam_ratio(arr: np.ndarray) -> float:
+def _seam_ratio(arr: np.ndarray, axes: tuple[int, ...] = (0, 1)) -> float:
     """Tiling check that is robust to features placed on the border (grid
     lines, mortar joints): the wrap-around column/row step must look like the
     interior steps, i.e. not exceed the strongest interior step."""
@@ -109,7 +112,7 @@ def _seam_ratio(arr: np.ndarray) -> float:
     if a.ndim == 2:
         a = a[..., None]
     worst = 0.0
-    for axis in (0, 1):
+    for axis in axes:
         b = np.moveaxis(a, axis, 0)                      # steps along this axis
         steps = np.abs(np.diff(b, axis=0)).mean(axis=(1, 2))
         wrap = np.abs(b[0] - b[-1]).mean()
@@ -119,6 +122,8 @@ def _seam_ratio(arr: np.ndarray) -> float:
 
 #: Theme texture roles that tile (theme_textures.ROLES); props, signage and accents may not.
 THEME_TILING_ROLES = {"wall", "floor", "trim", "liquid"}
+#: Wall bands (base courses, friezes) tile sideways and are placed once vertically.
+THEME_BAND_ROLE = "band"
 
 
 def check_theme_textures(r: Report):
@@ -138,6 +143,33 @@ def check_theme_textures(r: Report):
         r.check(busy <= THEME.MAX_BUSY, f"{p.name}: {role} high-frequency detail {busy:.3f} > {THEME.MAX_BUSY}")
 
 
+#: The skin of the hands before the gloves: the blockout's, the faction mages' and the viewmodels'.
+BARE_HANDS = (178, 134, 106)
+MAX_BARE_SHARE = 0.25                 # of a glove region's texels; bare hands had 0.35 to 0.95, gloves have under 0.12
+
+
+def bare_share(region: np.ndarray, skins) -> float:
+    """The largest share of an RGB region's texels that lie within 12 of one of the skin tones."""
+    texels = region.astype(int)
+    return max(float((np.abs(texels - np.array(skin)).max(axis=-1) <= 12).mean()) for skin in skins)
+
+
+def check_gloves(r: Report, root: Path):
+    """Nobody shows bare hands (characters/glove.py, viewmodels/glove.py): the glove regions of
+    every character and viewmodel atlas are not painted in skin tones."""
+    skins = {name: (CH.load(name).SKIN, CH.load(name).SKIN_SHADE) for name in CH.ROSTER}
+    regions = [(name, CHARACTER_RECTS["hand"], skins[name]) for name in CH.ROSTER]
+    regions += [(name, (L.BLOCKOUT if name == "blockout" else L.MAGE)["hand"], (BARE_HANDS,)) for name in CHARACTERS]
+    tones = [tone for pair in skins.values() for tone in pair] + [BARE_HANDS]
+    gloves = [L.VSTAFF[name] for name in ("glove_back", "glove_open", "glove_finger", "glove_thumb", "gauntlet")]
+    regions += [(f"v_{item}", rect, tones) for item in ("staff",) + VM.ITEMS for rect in gloves]
+    for name, (x, y, w, h), tones in regions:
+        p = root / f"{name}.png"
+        if p.exists():
+            share = bare_share(np.asarray(Image.open(p).convert("RGB"))[y:y + h, x:x + w], tones)
+            r.check(share <= MAX_BARE_SHARE, f"{p.name}: {share:.0%} of the glove at {x},{y} is painted in a skin tone")
+
+
 def check_textures(r: Report):
     root = C.content_dir() / "textures"
     for spec in TEX.world_textures():
@@ -155,6 +187,9 @@ def check_textures(r: Report):
         if spec.name in TILING or THEME.ROLES.get(spec.name) in THEME_TILING_ROLES:
             ratio = _seam_ratio(np.asarray(im.convert("RGB")))
             r.check(ratio <= 1.05, f"{p.name}: tiling seam ratio {ratio:.2f} (> 1.05)")
+        elif THEME.ROLES.get(spec.name) == THEME_BAND_ROLE:
+            ratio = _seam_ratio(np.asarray(im.convert("RGB")), axes=(1,))
+            r.check(ratio <= 1.05, f"{p.name}: sideways seam ratio {ratio:.2f} (> 1.05)")
     check_theme_textures(r)
     p = root / "detail_grain.png"
     if r.check(p.exists(), "detail_grain.png missing"):
@@ -164,20 +199,21 @@ def check_textures(r: Report):
         r.check(abs(mean - 128.0) <= 0.5, f"detail_grain mean {mean:.3f} not ~128")
         r.check(_seam_ratio(np.asarray(im)) <= 1.05, "detail_grain does not tile")
     # model textures
-    atlases = [("models/v_staff.png", 256, "RGB"), ("models/props.png", 128, "RGB")]
+    atlases = [("models/v_staff.png", L.VSTAFF_SIZE, "RGB"), ("models/props.png", 128, "RGB")]
     for name in CHARACTERS + (FOCI.ATLAS,):
         atlases += [(f"models/{name}.png", 256, "RGB"), (f"models/{name}_mp.png", 256, "RGBA")]
     for name in CH.ROSTER:
         atlases += [(f"models/{name}.png", 512, "RGB"), (f"models/{name}_mp.png", 512, "RGBA")]
     for item in VM.ITEMS:
-        atlases += [(f"models/v_{item}.png", 256, "RGB"), (f"models/v_{item}_mp.png", 256, "RGBA")]
+        atlases += [(f"models/v_{item}.png", L.VSTAFF_SIZE, "RGB"), (f"models/v_{item}_mp.png", L.VSTAFF_SIZE, "RGBA")]
     for rel, size, mode in atlases:
         p = root / rel
         if r.check(p.exists(), f"model texture missing: {rel}"):
             im = Image.open(p)
             r.check(im.size == (size, size) and im.mode == mode, f"{rel}: {im.mode} {im.size}")
-            if mode == "RGB":
+            if mode == "RGB" and not p.name.startswith("v_"):    # the viewmodels fill the screen: full colour
                 r.check(_colours(im) <= C.TEXTURE_COLOURS, f"{rel}: too many colours")
+    check_gloves(r, root / "models")
     for name in CHARACTERS + CH.ROSTER + (FOCI.ATLAS,):     # the foci's crystals: school colour and glow
         mp = root / f"models/{name}_mp.png"
         if not mp.exists():

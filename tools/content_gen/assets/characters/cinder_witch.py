@@ -13,7 +13,7 @@ embers; most of it goes into one thick side braid on her left, tied with a red b
 past her waist and ends in a burning tuft (a chain of four swinging joints). Sharp amber cat eyes,
 a fanged smirk, a soot smudge on her cheek. A short ragged capelet tied with a crimson bow and
 ember brooch over a navy stand collar, a fitted black dress with a laced crimson bodice panel and
-a navy button placket, puffed navy sleeves slashed in black, fingerless gloves, a leather belt
+a navy button placket, puffed navy sleeves slashed in black, furnace gauntlets, a leather belt
 with pouches; a skirt cut short at the front and long at the back (crimson hem, navy lining) under
 a black overskirt that is open at the front, its edges turned back to show the crimson lining,
 scorched at its hem; black bloomers, black and crimson striped stockings, and tall laced boots
@@ -27,7 +27,7 @@ import math
 import numpy as np
 
 from .. import quat as Q
-from . import kit
+from . import glove, kit
 from . import paint as P
 from .rig import Dangle
 
@@ -62,6 +62,9 @@ SWATCHES = {
     "gem": P.Swatch(EMBER, illum=1.0),
     "flame": P.Swatch(EMBER_HOT, illum=1.0),
 }
+# Furnace gauntlets: scorched leather, a brass plate with an ember in it, a brass buckle.
+GLOVES = glove.Look((84, 60, 58), LEATHER_DARK, (132, 96, 82), trim=RED, plate=BRASS, gem=EMBER,
+                    buckle=BRASS, seam=BONE, team=True)
 
 # --------------------------------------------------------------------------- the hat's frame
 # The hat sits tilted to her left (clear of the staff in her raised right hand) and a little back:
@@ -504,7 +507,7 @@ def build(fig: kit.Figure) -> None:
     fig.neck()
     fig.head()
     for side, _ in fig.sides:
-        fig.shell(f"arm_{side}", 15.5, 28.6, "arm", sides=(12, 7, 4), cap_hi="skin")   # under the sleeve above
+        fig.shell(f"arm_{side}", 15.5, kit.ARM_END, "arm", sides=(12, 7, 4))   # under the sleeve above
         fig.hand(side)
         fig.shell(f"leg_{side}", 15.0, 37.6, "leg", sides=(12, 7, 4), cap_lo="skin", cap_hi="skin")
         fig.foot(side, size=0.9, heel=0.8)
@@ -676,8 +679,8 @@ def _paint_outfit(canvas: P.Canvas, rng) -> None:
 
 def _paint_limbs(canvas: P.Canvas) -> None:
     P.paint_skin(canvas, SKIN, SKIN_SHADE)
-    P.paint_bands(canvas, "arm", [(0.0, 1.0, CHAR), (0.86, 0.9, RED)])          # fingerless gloves
-    P.paint_bands(canvas, "hand", [(0.0, 0.55, CHAR), (0.0, 0.06, RED)])
+    P.paint_bands(canvas, "arm", [(0.0, 1.0, CHAR)])                            # tight black undersleeves
+    glove.paint(canvas, GLOVES)
     top = (37.6 - 28.4) / (37.6 - 15.0)          # black bloomers to a crimson ruffle, then striped stockings
     P.paint_bands(canvas, "leg", [(0.0, top, CHAR_DARK), (top - 0.035, top, RED), (top, 1.0, RED),
                                   (top, top + 0.03, BRASS)])

@@ -13,7 +13,7 @@ import math
 import numpy as np
 
 from .. import quat as Q
-from . import kit
+from . import glove, kit
 from . import paint as P
 from .rig import Dangle
 
@@ -36,6 +36,8 @@ SWATCHES = {
     "gem": P.Swatch((255, 210, 120), illum=1.0),
     "boot": P.COVENANT.second,
 }
+# Her gloves (glove.py): black leather with a gold rim and buckle.
+GLOVES = glove.Look(DRESS, DRESS_DARK, (84, 76, 90), trim=GOLD, buckle=GOLD, seam=(84, 76, 90))
 
 # Her own joints: (name, parent, bind position, how it swings).
 JOINTS = [
@@ -115,7 +117,7 @@ def paint(canvas: P.Canvas, rng) -> None:
                                 mouth="fang", blush=0.7))
     P.paint_hair(canvas, HAIR, HAIR_DARK, HAIR_LIGHT, rng=rng)
     P.paint_bands(canvas, "arm", [(0.5, 1.0, DRESS)])                 # long gloves
-    P.paint_bands(canvas, "hand", [(0.0, 1.0, DRESS)])
+    glove.paint(canvas, GLOVES)
     P.paint_bands(canvas, "leg", [(0.44, 1.0, SWATCHES["boot"])])     # thigh boots
     P.paint_bands(canvas, "foot", [(0.0, 1.0, SWATCHES["boot"])])
 

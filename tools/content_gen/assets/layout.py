@@ -55,21 +55,28 @@ MAGE = {
 }
 
 # --------------------------------------------------------------------------
-# textures/models/v_staff.png, 256 x 256
+# textures/models/v_staff.png and v_<item>.png, 512 x 512: the object in the top left quarter, the
+# gloved arms in the rest
 # --------------------------------------------------------------------------
-VSTAFF_SIZE = 256
+VSTAFF_SIZE = 512
 VSTAFF = {
-    "sleeve":   (0, 0, 128, 64),     # wraps the forearm, elbow at top, cuff at bottom
-    "hand":     (0, 64, 64, 64),     # palm/back of hand
-    "finger":   (64, 64, 64, 32),
+    "sleeve":   (0, 0, 128, 64),     # wraps the forearm, elbow at top, wrist at bottom
     "wrap":     (64, 96, 64, 32),    # leather grip wrap on the shaft
     "wood":     (128, 0, 64, 256),   # staff shaft, butt at bottom, head at top
     "metal":    (192, 0, 64, 64),    # bands and prongs
     "crystal":  (192, 64, 64, 64),   # glowing focus crystal
-    "cap_skin":  (0, 128, 16, 16),
     "cap_wood":  (16, 128, 16, 16),
     "cap_metal": (32, 128, 16, 16),
-    "cap_cloth": (48, 128, 16, 16),
+    # The gloves (viewmodels/glove.py). u runs round a part, u = 0.5 on its outer side.
+    "glove_back":   (256, 0, 128, 128),    # the fist: palm and back of the hand, wrist at top, thumb side at bottom
+    "glove_open":   (256, 320, 128, 128),  # the same of the open left hand, wrist at top, knuckles at bottom
+    "glove_finger": (384, 0, 64, 128),     # knuckle at top, finger tip at bottom
+    "glove_thumb":  (448, 0, 64, 128),     # wrist at top, tip at bottom
+    "gauntlet":     (256, 128, 256, 128),  # the cuff, flared rim at top, wrist at bottom
+    "glove_strap":  (256, 256, 128, 32),   # wrist strap, buckle at u = 0.5
+    "glove_plate":  (384, 256, 64, 64),    # plate on the back of the hand, seen from above, wrist at top
+    "glove_gem":    (448, 256, 32, 32),    # the gem in it: glows
+    "glove_metal":  (480, 256, 32, 32),    # the buckle of the strap
 }
 
 # --------------------------------------------------------------------------

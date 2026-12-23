@@ -3,8 +3,8 @@
 One module of this package is one playable character: an anime-style mage on
 the blockout's skeleton. `kit.py` (body, meshes, checks, export), `rig.py`
 (joints, swinging joints, baking the clips), `paint.py` (atlas, face, hair,
-the team schemes) and `../clips.py` (the shared clips) hold what the
-characters share. `example.py` is a complete small character that uses every
+the team schemes), `glove.py` (the gloved hands) and `../clips.py` (the
+shared clips) hold what the characters share. `example.py` is a complete small character that uses every
 part of the kit: read it first. `lantern_knight.py` (Wardens) and
 `cinder_witch.py` (Covenant) are the worked examples of the team schemes.
 
@@ -79,10 +79,34 @@ waist, hips, a seat, shoulder blades and a bust (the `torso_bump` every torso
 shell follows, so a corset over it keeps its distance); a neck that flares
 into the trapezius; feet with a rounded heel, a high instep, a flat toe box
 and a flat sole. Elbows and knees have five blend rings each, so they keep
-their volume when they bend. **Hands** have a palm, an index finger, the other
-three fingers as one block and a thumb at LOD 0 (one finger block at LOD 1,
-a mitten at LOD 2). The right hand is a fist closed round the focus
-attachment (`pose="grip"`); the left is open and relaxed (`pose="open"`).
+their volume when they bend. **Hands** are always gloved.
+
+**The gloves** (`glove.py`). Nobody shows bare hands. `fig.hand(side)` builds
+a glove: a flared cuff over the end of the arm, a solid palm and back of the
+hand, four thick fingers as one part with a groove between each two, and a
+thumb (a smooth finger block at LOD 1, a mitten with its cuff at LOD 2). The
+right hand is a fist closed round the focus attachment, the thumb over the
+fingers (`pose="grip"`); the left is open and relaxed (`pose="open"`). The bare
+arm ends inside the cuff at `kit.ARM_END`. `glove.Cut(top, flare)` shapes the
+cuff: `top` is where its rim lies along the arm (25.4 by default; the wrist is
+at 28.5), `flare` how far the rim stands off the arm. Under a sleeve or a fur
+ring that reaches the wrist use a short, narrow cuff (`frost_oracle`: 26.9,
+0.3); over a vambrace a long, wide one (`lantern_knight`: 24.4, 1.05).
+`glove.paint(canvas, glove.Look(...))` paints the rect `hand` in her own
+materials:
+
+| `Look` | Meaning |
+|---|---|
+| `leather`, `shade`, `light` | the glove, its shadow tone (palm, grooves, creases) and its raised knuckles |
+| `trim`, `team=True` | the rim of the cuff; the rim in the team colour instead |
+| `plate`, `gem` | a plate on the back of the hand and a glowing stone in it |
+| `buckle` | a strap round the wrist with a buckle of this colour |
+| `seam` | stitches from the plate to the knuckles |
+| `style` | `leather` (padded joints, dark tips), `silk` (plain fingers), `plate` (metal lames; give it `spec`), `wraps` (bandages over the whole hand) |
+
+Gloves are outfit: they count for the value rule and take the outfit's
+outline. The validator rejects a `hand` rect painted in her skin tone
+(`validate.check_gloves`).
 
 Checks (`kit.check`, run by the preview, the generator and the validator):
 
@@ -115,10 +139,9 @@ the colours; use them by name (`P.WARDENS.cloth`), not as copied numbers.
 | Hair that supports the scheme | blonde, silver, white, pastels | black, deep purple, dark red; stark white as a single accent |
 
 **The outline has two swatches.** The kit picks one per part of the shell:
-`outline_ink` round the face, scalp, neck and plain skin, the hands, the hair
-rect and anything the atlas marks as skin or hair (`body=True`,
-`canvas.set_body`); `outline` round everything else (clothes, hats, capes,
-boots, ornaments). So the face and hair get clean dark ink lines and the
+`outline_ink` round the face, scalp, neck and plain skin, the hair rect and anything the atlas marks as skin or hair (`body=True`,
+`canvas.set_body`); `outline` round everything else (clothes, gloves, hats,
+capes, boots, ornaments). So the face and hair get clean dark ink lines and the
 silhouette keeps its side's coloured edge (the renderer's rim light carries
 the glow in dark corners). A part painted in her own hair colour on another
 rect (a hat's fur trim) gets the outfit line; leave it out of the outline
@@ -164,9 +187,9 @@ the back).
 | Call | Makes |
 |---|---|
 | `fig.body(legs=True, arms=True, torso_lo=33.2)` | Torso, neck, head, arms, hands, legs, feet. Or call `torso`, `neck`, `head`, `arm(side)`, `hand(side)`, `leg(side)`, `foot(side, heel=)` yourself. |
-| `fig.hand(side, rect="hand", size=0.84, pose=None)` | A hand: `pose="grip"` (the right's default: a fist round the focus) or `"open"` (the left's). The `hand` rect: wrist at v = 0, knuckles at 0.55, finger tips at 1 (paint a fingerless glove as the band 0..0.55). |
+| `fig.hand(side, pose=None, cut=glove.Cut())` | A gloved hand with its cuff (section 2, "The gloves"): `pose="grip"` (the right's default: a fist round the focus) or `"open"` (the left's). `glove.paint` paints it. |
 | `fig.foot(side, heel=0.0)` | A shoe; `heel` lifts the back (a high heel). The `foot` rect: heel at v = 0, toes at 1, u = 0.5 on top. |
-| `fig.shell(part, lo, hi, rect, offset, sides)` | A tube that follows `torso`, `arm_l/r` or `leg_l/r` between two positions (heights; for arms the distance from the body axis), `offset` inches off the skin (a number or a function of 0..1); a torso shell follows the bust and the back: bodice, corset, collar, belt, sleeve, glove cuff, boot, bracer. `sides` may be a number or a `(lod0, lod1, lod2)` tuple. |
+| `fig.shell(part, lo, hi, rect, offset, sides)` | A tube that follows `torso`, `arm_l/r` or `leg_l/r` between two positions (heights; for arms the distance from the body axis), `offset` inches off the skin (a number or a function of 0..1); a torso shell follows the bust and the back: bodice, corset, collar, belt, sleeve, boot, bracer. `sides` may be a number or a `(lod0, lod1, lod2)` tuple. |
 | `fig.head_point(az, y, out)`, `fig.torso_point(az, y, out)` | A point on the head or torso surface, `out` inches off it: where hair, horns, ears and brooches start. |
 | `fig.hair_cap(thick, hairline, temple, ear, nape, flare)` | The mass of hair on the skull, open over the face. |
 | `fig.lock(path, width, thick, skin)` | A pointed lock of hair along a path of points: bangs, side locks, tails, spikes, braids (several short locks). |
@@ -263,9 +286,10 @@ except in steps. The albedo is quantised to 64 colours, so use a small
 palette: your side's scheme (`P.WARDENS` / `P.COVENANT`: cloth, second,
 trim, metal, each with its shade) plus skin, hair and one accent.
 
-* `P.paint_skin(canvas, skin, shade)` first (skin, hand, arm, leg), then
-  `P.paint_bands(canvas, "leg", [(v0, v1, colour)])` for stockings, boots,
-  gloves and sleeves painted on the limbs.
+* `P.paint_skin(canvas, skin, shade)` first (skin, arm, leg), then
+  `P.paint_bands(canvas, "leg", [(v0, v1, colour)])` for stockings, boots
+  and sleeves painted on the limbs, and `glove.paint(canvas, look)` for the
+  hands.
 * `P.paint_face(canvas, P.Face(...))`: eye shape (`round sharp cat droopy
   sleepy gentle`), iris colours, pupil (`round slit star ring none`), lashes,
   eyeshadow, brows (`soft stern worried raised flat`), mouth (`smile line open
@@ -308,8 +332,9 @@ Run all sheets and check each line:
    hair, skirt) is still hers; nothing important vanished.
 2. **Face** (`face.png`): eyes, brows and mouth read at the bust view; no
    hair lock through the face; the profile has a nose and a chin.
-3. **Hands** (`face.png`): the right fist round the focus, the left hand open;
-   no cuff swallowing the fist.
+3. **Hands** (`face.png`): the right fist round the focus, the left hand open,
+   both read as gloves of her outfit; the arm does not poke through the cuff,
+   no sleeve swallows the fist.
 4. **Team read** (`backgrounds.png`, `ingame.png`): on the dark, the mid-grey
    and the bright room, near, at 350 and at 900 units, her side is obvious
    from value alone; the outline separates her from each background; the

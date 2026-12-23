@@ -4,7 +4,7 @@ One module of this package is one character: her proportions, hair, outfit,
 texture and the joints that swing (README.md beside this file is the
 authoring guide). This file holds what they share: the anime body, the mesh
 primitives, the outline shell, the checks and the exporter. rig.py holds the
-skeleton and the clips, paint.py the atlas.
+skeleton and the clips, paint.py the atlas, glove.py the gloved hands.
 
 Model space (glTF axes, inches): +Y up, +Z forward (she faces +Z), +X her
 LEFT. She is 72 in tall, feet on y = 0, arms out along X in the bind pose (a
@@ -28,6 +28,7 @@ from .. import clips as CL
 from .. import common as C
 from .. import models as M
 from ..mesh import Mesh, MeshBuilder, Ring, _ortho_frame
+from . import glove
 from . import paint as P
 from . import rig as R
 
@@ -42,7 +43,7 @@ MAX_KNEEL_SINK = 2.5                  # ... in a kneeling clip (clips.KNEELING):
 RESERVED_SWATCHES = {"outline": (38, 26, 36), "outline_ink": (38, 26, 36), "shadow": (34, 26, 34)}  # from the scheme
 # The outline shell takes the 'outline_ink' swatch round these rects and wherever the atlas marks skin or hair
 # (canvas.body); the 'outline' swatch everywhere else.
-INK_RECTS = ("face", "scalp", "skin", "hand", "hair")
+INK_RECTS = ("face", "scalp", "skin", "hair")
 # The value rule (PREALPHA_PLAN 5): mean luminance of the outfit (everything but skin, hair and eyes),
 # area-weighted over LOD 0, with the team colour applied. Light Wardens, dark Covenant.
 MIN_WARDEN_VALUE, MAX_COVENANT_VALUE = 0.58, 0.26
@@ -77,6 +78,7 @@ ARM = (     # position = distance from the body axis along the arm; radius acros
     (22.2, 1.52, 1.68, 0.08, "forearm", "forearm", 1.0, 0), (24.5, 1.36, 1.5, 0.05, "forearm", "forearm", 1.0, 2),
     (26.8, 1.1, 1.3, 0.0, "forearm", "forearm", 1.0, 1), (28.6, 0.98, 1.2, 0.0, "forearm", "hand", 0.5, 2),
 )
+ARM_END = 26.6                        # where a bare arm ends: inside the glove's cuff
 LEG = (     # position = height; radius across = side to side
     (37.6, 2.8, 3.8, 0.0, "pelvis", "thigh", 0.6, 2), (35.0, 3.05, 3.9, 0.1, "thigh", "pelvis", 0.8, 1),
     (32.5, 3.15, 3.75, 0.15, "thigh", "thigh", 1.0, 0), (30.0, 3.1, 3.5, 0.2, "thigh", "thigh", 1.0, 2),
@@ -90,45 +92,11 @@ LEG = (     # position = height; radius across = side to side
 # Tube sides of the bare body at LOD 0, 1, 2.
 BODY_SIDES = {"torso": (20, 10, 6), "arm": (14, 7, 4), "leg": (14, 7, 4), "neck": (10, 6, 4)}
 
-# The left hand as built (the right is its mirror), size 0.84: x = distance from the body axis
-# (the wrist joint is at 28.5), y up from the shoulder line, z forward. The fist closes round the
-# focus attachment (models.BLOCKOUT_ATTACHMENTS: 3.2 beyond the wrist, 0.6 down).
-# Palm rows: (x, half-thickness, half-width, y, z, v).
-_PALM = ((28.2, 0.86, 1.2, 0.0, 0.0, 0.0), (29.0, 0.78, 1.45, 0.05, 0.05, 0.15), (30.4, 0.62, 1.62, 0.1, 0.0, 0.35),
-         (31.7, 0.55, 1.58, 0.12, -0.05, 0.55))
-_MITTEN = ((28.2, 0.76, 1.26, 0.0, 0.0, 0.0), (29.7, 0.88, 1.55, 0.0, 0.0, 0.25), (31.6, 0.8, 1.6, 0.0, 0.0, 0.5),
-           (33.2, 0.6, 1.43, -0.2, 0.0, 0.8), (34.4, 0.34, 1.1, -0.35, 0.0, 1.0))
-
-
-def _curl(angles, radii, z, centre=(31.7, -0.6)):
-    """Points round the grip axis (along z through `centre`): angle 0 = straight up, 90 = forward
-    along the hand."""
-    return [(centre[0] + r * math.sin(math.radians(a)), centre[1] + r * math.cos(math.radians(a)), z)
-            for a, r in zip(angles, radii)]
-
-
-_THUMB_OPEN = ((29.3, -0.25, 1.2), (30.5, -0.45, 1.85), (31.7, -0.6, 2.15), (32.6, -0.72, 2.2))
-_THUMB_GRIP = ((29.4, -0.3, 1.3), (30.6, -0.15, 1.8), (31.8, -0.3, 1.6), (32.6, -0.65, 1.05))
-# Per LOD 0 and 1: (name, half-width, half-thickness, path from the knuckles to the tip).
-_OPEN_FINGERS = (
-    (("index", 0.33, 0.3, ((31.5, 0.1, 1.0), (32.8, 0.0, 1.08), (34.0, -0.25, 1.1), (34.9, -0.65, 1.08))),
-     ("block", 0.95, 0.33, ((31.6, 0.1, -0.5), (32.9, -0.05, -0.55), (34.0, -0.4, -0.6), (34.7, -0.85, -0.6))),
-     ("thumb", 0.36, 0.34, _THUMB_OPEN)),
-    (("block", 1.4, 0.34, ((31.6, 0.1, 0.1), (33.2, -0.1, 0.1), (34.6, -0.7, 0.1))),
-     ("thumb", 0.36, 0.34, _THUMB_OPEN[::2] + _THUMB_OPEN[-1:])),
-)
-_GRIP_FINGERS = (
-    (("index", 0.36, 0.36, _curl((20, 75, 130, 185, 225), (1.0, 1.0, 0.95, 0.9, 0.85), 1.0)),
-     ("block", 0.95, 0.4, _curl((20, 75, 130, 185, 225), (1.0, 1.0, 0.95, 0.9, 0.85), -0.5)),
-     ("thumb", 0.36, 0.36, _THUMB_GRIP)),
-    (("block", 1.45, 0.42, _curl((20, 90, 160, 215), (1.0, 1.0, 0.92, 0.86), 0.15)),
-     ("thumb", 0.36, 0.36, _THUMB_GRIP[::2] + _THUMB_GRIP[-1:])),
-)
 # The shoe: (z, half-width, half-height, centre height, highest LOD that keeps the ring), size 0.86.
 _FOOT = ((-2.9, 0.9, 0.9, 1.5, 2), (-2.3, 1.35, 1.45, 1.6, 0), (-1.2, 1.55, 2.05, 2.15, 1), (0.6, 1.6, 2.05, 2.15, 0),
          (2.2, 1.7, 1.75, 1.85, 2), (3.8, 1.78, 1.32, 1.42, 0), (5.2, 1.75, 1.0, 1.1, 1), (6.4, 1.6, 0.85, 0.95, 0),
          (7.2, 1.25, 0.7, 0.8, 2))
-HIP_X, SHOULDER_Y = 4.0, 58.0
+HIP_X, SHOULDER_Y = 4.0, glove.SHOULDER_Y
 HANG_TOP, KNEE_Y = 37.0, 20.5
 
 
@@ -383,41 +351,20 @@ class Figure:
         self.mb.tube(self._thin(rings), self.pick(*BODY_SIDES["neck"]), (0, 1, 0), (0, 0, 1), rect)
         self._mark(start)
 
-    def arm(self, side: str, rect: str = "arm", lo: float = 5.4, hi: float = 28.6) -> None:
-        self.shell(f"arm_{side}", lo, hi, rect, sides=BODY_SIDES["arm"], cap_hi="skin")
+    def arm(self, side: str, rect: str = "arm", lo: float = 5.4, hi: float = ARM_END) -> None:
+        """The arm, to its end inside the glove's cuff."""
+        self.shell(f"arm_{side}", lo, hi, rect, sides=BODY_SIDES["arm"])
 
     def leg(self, side: str, rect: str = "leg", lo: float = 3.8, hi: float = 37.6) -> None:
         self.shell(f"leg_{side}", lo, hi, rect, sides=BODY_SIDES["leg"], cap_lo="skin", cap_hi="skin")
 
-    def hand(self, side: str, rect: str = "hand", size: float = 0.84, pose: str | None = None) -> None:
-        """A hand at the end of the arm (palm down, thumb forward in the bind pose): a palm, an
-        index finger, the other three fingers as one block and a thumb at LOD 0; a palm, one
-        finger block and the thumb at LOD 1; a mitten at LOD 2. pose: 'grip' (a fist closed
-        round the focus; the right hand's default: foci.py) or 'open' (relaxed, slightly curled;
-        the left's). The rect: wrist at v = 0, knuckles at v = 0.55, finger tips at v = 1."""
-        pose = pose or ("grip" if side == "r" else "open")
-        sgn = 1.0 if side == "l" else -1.0
-        k = size / 0.84
+    def hand(self, side: str, pose: str | None = None, cut: glove.Cut = glove.Cut()) -> None:
+        """The gloved hand at the end of the arm, its cuff over the wrist (glove.py). pose: 'grip'
+        (a fist closed round the focus; the right hand's default: foci.py) or 'open' (relaxed,
+        slightly curled; the left's). `cut` is the shape of the cuff; glove.paint paints it."""
         start = len(self.mb.parts)
-        self._palm(side, sgn, k, rect)
-        if self.lod < 2:
-            fingers = _GRIP_FINGERS if pose == "grip" else _OPEN_FINGERS
-            for name, width, thick, path in fingers[self.lod]:
-                pts = [np.array([sgn * (28.5 + (x - 28.5) * k), SHOULDER_Y + y * k, z * k]) for x, y, z in path]
-                n = len(pts)
-                radii = [(width * k * (1.0 - 0.25 * i / (n - 1)), thick * k * (1.0 - 0.2 * i / (n - 1)))
-                         for i in range(n)]
-                self.sweep(pts, radii, rect, f"hand_{side}", sides=5 if name != "block" else 6,
-                           up=(0.0, 1.0, 0.0), v=(0.55, 1.0), smooth_angle=70.0)
+        glove.add(self, side, pose or ("grip" if side == "r" else "open"), cut)
         self._mark(start)
-
-    def _palm(self, side: str, sgn: float, k: float, rect: str) -> None:
-        fore, hand = f"forearm_{side}", f"hand_{side}"
-        rows = _PALM if self.lod < 2 else self._thin(list(_MITTEN))
-        rings = [Ring((sgn * (28.5 + (x - 28.5) * k), SHOULDER_Y + y * k, z * k), rs * k, rf * k, v,
-                      *self._skin_of((hand, fore, 0.7) if x < 28.8 else hand, None)) for x, rs, rf, y, z, v in rows]
-        self.mb.tube(rings, self.pick(8, 6, 4), (sgn, 0, 0), (0, 0, 1), rect, cap_start=rect, cap_end=rect,
-                     bulge_end=0.25 if self.lod == 2 else 0.1)
 
     def foot(self, side: str, rect: str = "foot", size: float = 0.86, heel: float = 0.0) -> None:
         """A shoe with a rounded heel, a high instep and a flat toe box. `heel` lifts the back of
@@ -769,7 +716,7 @@ _HIT_MESH: list = []
 def hit_mesh() -> Mesh:
     """The bare blockout, LOD 0: every character's hit boxes and floor contact come from it."""
     if not _HIT_MESH:
-        _HIT_MESH.append(M.build_blockout_mesh(M.make_skeleton(M.BLOCKOUT_JOINTS), 0).build())
+        _HIT_MESH.append(M.build_blockout_mesh(M.make_skeleton(M.BLOCKOUT_JOINTS), 0, bare_hands=True).build())
     return _HIT_MESH[0]
 
 

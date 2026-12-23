@@ -14,7 +14,7 @@ lash line and white lashes, softly arched brows, a small closed smile, a small i
 between her brows; icicle earrings. A short fur-lined shoulder cape (white outside with a broad
 team band, team lining, a gold-embroidered snowflake on the back) over a high fur collar with a
 team gem clasp; team sleeves that billow below the forearm and gather into narrow white fur cuffs;
-long white gloves; a white bodice with a team panel closed by gold frog clasps; a gold filigree
+pale blue gloves with an ice stone; a white bodice with a team panel closed by gold frog clasps; a gold filigree
 belt with a medallion and two strings of pearl-and-gold prayer beads ending in ice crystals (they
 swing); a white coat skirt to mid-calf with team panels front and back, gold borders, embroidered
 snowflakes and a fur hem; pale blue fur-topped boots.
@@ -27,7 +27,7 @@ import math
 import numpy as np
 
 from .. import quat as Q
-from . import kit
+from . import glove, kit
 from . import paint as P
 from .rig import Dangle
 
@@ -59,6 +59,9 @@ SWATCHES = {
     "lining": (128, 148, 198),
     "coat_in": SECOND,
 }
+# Pale blue suede gloves; the sleeves' fur ring is their cuff's trim. A gold plate with an ice stone.
+GLOVES = glove.Look((198, 218, 244), SECOND_SHADE, CLOTH_LIGHT, trim=GOLD, plate=GOLD, gem=ICE, seam=SECOND_SHADE)
+GLOVE_CUT = glove.Cut(top=26.9, flare=0.3)
 
 # Her own joints: the back sheet of hair (a chain of two on the chest, so it lies along her back when
 # she leans; below the hips it hangs with the coat), the two long side locks, the earrings, the back
@@ -460,7 +463,7 @@ def build(fig: kit.Figure) -> None:
     fig.head()
     for side, _ in fig.sides:
         fig.shell(f"arm_{side}", 5.4, 16.0, "arm", sides=(8, 6, 4), cap_hi="arm")
-        fig.hand(side)
+        fig.hand(side, cut=GLOVE_CUT)
     _boots(fig)
     _hair(fig)
     _crown(fig)
@@ -673,9 +676,7 @@ def _paint_sleeves(canvas: P.Canvas, rng) -> None:
 
 
 def _paint_limbs(canvas: P.Canvas) -> None:
-    u, v = canvas.uv("hand")                                          # long white gloves, a gold cuff
-    img = P.mix(P.flat(u, CLOTH_LIGHT), CLOTH_SHADE, P.band(np.abs(u - 0.5), 0.38, 0.5))
-    canvas.put("hand", P.mix(img, GOLD, P.band(v, 0.0, 0.1)))
+    glove.paint(canvas, GLOVES)
     u, v = canvas.uv("leg")                                           # pale blue boots
     img = P.mix(P.flat(u, SECOND), SECOND_SHADE, P.band(np.abs(u - 0.5), 0.34, 0.5))
     img = P.mix(img, GOLD, P.band(v, 0.86, 0.88) + P.band(np.abs(u - 0.5), 0.0, 0.012) * P.band(v, 0.6, 0.86))

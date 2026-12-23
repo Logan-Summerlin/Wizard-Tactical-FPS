@@ -10,7 +10,7 @@ locks, a cowlick. Big round amber eyes, raised brows, a wide open grin, freckles
 team-coloured scarf wound thick round her neck, its two fringed ends streaming behind her to
 the knees; a cropped team vest with a rolled white collar and a gold hem, open in a gold-edged
 V with gold frog ties over a white tunic; detached team-coloured bell sleeves with white cuffs
-and gold armlets; a team sash with a bow at the back whose two long ends fly; a short two-tier
+and gold armlets; tan riding gloves; a team sash with a bow at the back whose two long ends fly; a short two-tier
 skirt (crisp team pleats split over white pleats that fall into a long tail at the back, both
 lined pale blue) over white leggings; pale-blue criss-cross calf wraps, gold anklets with
 little bells, white ankle boots with small gold-tipped wings. A white scroll tube with gold
@@ -25,7 +25,7 @@ import math
 import numpy as np
 
 from .. import quat as Q
-from . import kit
+from . import glove, kit
 from . import paint as P
 from .rig import Dangle
 
@@ -60,6 +60,9 @@ SWATCHES = {
     "paper": CLOTH_LIGHT,
     "string": (120, 136, 150),
 }
+# Tan riding gloves with a gold rim, plate and buckle and a wind-glass stone.
+GLOVES = glove.Look((172, 122, 78), (122, 82, 56), (212, 164, 110), trim=GOLD, plate=GOLD, gem=(150, 232, 210),
+                    buckle=GOLD, seam=(236, 206, 150))
 
 # Her own joints: two hair tails of three, two scarf ends of three, two sash ends of two, the chime.
 _TAIL = ((5.6, 71.4, -1.6), (9.2, 61.0, -5.6), (10.8, 45.0, -6.6), (9.8, 25.0, -6.0))
@@ -279,7 +282,6 @@ def _sleeve(fig: kit.Figure, side: str, sgn: float) -> None:
     fig.grid(rows, "lining", skin, back_rect="lining", closed=True, upto=0)
     fig.shell(f"arm_{side}", 11.6, 12.6, "gold", offset=0.55, sides=10, upto=1)        # the sleeve's gold band
     fig.shell(f"arm_{side}", 8.6, 9.4, "gold", offset=0.18, sides=10, upto=0)          # armlet
-    fig.shell(f"arm_{side}", 26.6, 27.4, "gold", offset=0.2, sides=8, upto=0)          # bracelet
 
 
 def _skirt_rows(fig: kit.Figure, rows, back: float, rag: float) -> list:
@@ -522,6 +524,7 @@ def _paint_wings(canvas: P.Canvas) -> None:
 
 def _paint_limbs(canvas: P.Canvas) -> None:
     P.paint_skin(canvas, SKIN, SKIN_SHADE)
+    glove.paint(canvas, GLOVES)
     u, v = canvas.uv("leg")                        # white leggings, pale-blue calf wraps from the knee
     legs = P.mix(P.flat(u, CLOTH_LIGHT), CLOTH_SH, P.band(np.abs(u - 0.5), 0.38, 0.5))
     cross = P.band((v * 14.0 + u * 2.0) % 1.0, 0.0, 0.3) + P.band((v * 14.0 - u * 2.0) % 1.0, 0.0, 0.3)

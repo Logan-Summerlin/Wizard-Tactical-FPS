@@ -14,7 +14,7 @@ crimson war-paint stripes on each cheek. She wears a black sleeveless happi coat
 thigh with crimson lapels and a stand-up collar, side slits and a crimson hem band, over a dark
 navy wrapped top; a fat twisted crimson rope belt knotted on her left hip with two swinging
 tassels; baggy navy hakama trousers with crimson side panels gathered at the calf into black
-wraps; black-wrapped forearms and fingerless hands, a crimson cord round each upper arm; black
+wraps; black-wrapped forearms and iron-knuckled gloves, a crimson cord round each upper arm; black
 split-toe socks on dark lacquered sandals. Behind her shoulders a blackened iron half-ring
 carries six small dark navy thunder drums with crimson tomoe faces; each bobs on its own joint.
 """
@@ -26,7 +26,7 @@ import math
 import numpy as np
 
 from .. import quat as Q
-from . import kit
+from . import glove, kit
 from . import paint as P
 from .rig import Dangle
 
@@ -62,6 +62,8 @@ SWATCHES = {
     "streak": P.Swatch(STREAK, illum=0.35),
     "spark": P.Swatch(STREAK_LIGHT, illum=1.0),
 }
+# Drummer's gloves: black hide, iron on the knuckles, a storm-blue stone in an iron plate, a crimson rim.
+GLOVES = glove.Look(BLACK, BLACK_DARK, IRON, trim=RED, plate=IRON, gem=STREAK, buckle=BRASS, seam=IRON_DARK, team=True)
 
 # --------------------------------------------------------------------------- her joints
 PONY = ((0.0, 73.4, -3.0), (0.0, 76.6, -5.6), (0.0, 75.4, -8.2))     # tie, crest, back
@@ -408,7 +410,7 @@ def _wraps(u, v, count: float, slope: float = 0.6):
 
 
 def _paint_body(canvas: P.Canvas) -> None:
-    P.paint_skin(canvas, SKIN, SKIN_SHADE, nails=BLACK_DARK)
+    P.paint_skin(canvas, SKIN, SKIN_SHADE)
     u, v = canvas.uv("torso")                    # the navy wrapped top over the chest, skin above it
     y = 60.4 - v * (60.4 - TORSO_LO)
     img = P.mix(P.flat(u, SKIN), SKIN_SHADE, P.band(np.abs(u - 0.5), 0.36, 0.5))
@@ -424,11 +426,7 @@ def _paint_body(canvas: P.Canvas) -> None:
     P.paint_bands(canvas, "leg", [(0.0, 1.0, BLACK)])     # the bare leg is built from the ankle to under the cuff
     u, v = canvas.uv("leg")
     canvas.px("leg")[...] = P.mix(canvas.px("leg"), BLACK_DARK, _wraps(u, v, 12.0))
-    u, v = canvas.uv("hand")                     # fingerless black wraps
-    canvas.px("hand")[...] = P.mix(canvas.px("hand"), BLACK, P.band(v, 0.0, 0.5))
-    canvas.px("hand")[...] = P.mix(canvas.px("hand"), BLACK_DARK, P.band(v, 0.0, 0.5) * _wraps(u, v, 8.0))
-    ys = canvas.uv("hand")[1]
-    canvas.set_body("hand", 1.0 - P.band(ys, 0.0, 0.5))
+    glove.paint(canvas, GLOVES)
     u, v = canvas.uv("foot")                     # black split-toe socks, crimson thong, bare toes
     img = P.mix(P.flat(u, BLACK), BLACK_DARK, P.band(np.abs(u - 0.5), 0.36, 0.5))
     img = P.mix(img, BLACK_DARK, P.band(np.abs(u - 0.5), 0.0, 0.015) * P.band(v, 0.75, 1.0))

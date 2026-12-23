@@ -28,7 +28,7 @@ RECTS = {
     "hair":     (256, 0, 128, 256),    # strands run down: roots at the top, tips at the bottom
     "scalp":    (384, 0, 64, 64),      # back of the skull, under the hair
     "skin":     (448, 0, 64, 64),      # plain skin: neck, end caps
-    "hand":     (384, 64, 64, 64),     # wrist at the top, finger tips at the bottom
+    "hand":     (384, 64, 64, 64),     # the glove: cuff at the top, back of the hand, fingers (glove.py)
     "foot":     (448, 64, 64, 64),     # heel at the top, toes at the bottom; u = 0.5 on top of the foot
     "arm":      (384, 128, 64, 128),   # shoulder at the top, wrist at the bottom; u = 0.5 at the front
     "leg":      (448, 128, 64, 128),   # hip at the top, ankle at the bottom; u = 0.5 at the front
@@ -276,18 +276,14 @@ class Canvas(T._Atlas):
 # Skin, limbs, hair
 # ===========================================================================
 
-def paint_skin(canvas: Canvas, skin, skin_shade, nails=None) -> None:
-    """The plain skin rects: 'skin', 'hand', and bare 'arm' and 'leg' (paint over them for
-    sleeves, gloves, stockings and boots)."""
-    for name in ("skin", "hand", "arm", "leg"):
+def paint_skin(canvas: Canvas, skin, skin_shade) -> None:
+    """The plain skin rects: 'skin' and bare 'arm' and 'leg' (paint over them for sleeves,
+    stockings and boots). Hands are never bare: glove.paint paints 'hand'."""
+    for name in ("skin", "arm", "leg"):
         u, v = canvas.uv(name)
         img = flat(u, skin)
         if name in ("arm", "leg"):
             img = mix(img, skin_shade, band(np.abs(u - 0.5), 0.36, 0.5))          # the back of the limb in shadow
-        if name == "hand":
-            img = mix(img, skin_shade, band(v, 0.0, 0.08))
-            if nails:
-                img = mix(img, nails, band(v, 0.9, 1.0) * stripes(u, 8, 0.6))
         canvas.put(name, img, spec=0.04, body=True)
 
 
