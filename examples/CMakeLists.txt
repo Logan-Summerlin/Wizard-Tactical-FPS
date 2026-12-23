@@ -1,4 +1,4 @@
-# Example projects on the Grimoire engine (ADR-0016). Each one is a separate
+# Example projects on the Grimoire engine. Each one is a separate
 # game that uses only the engine: no target here links game/*, and
 # tools/ci/check_arch.py rejects any include of game/ code from examples/.
 #

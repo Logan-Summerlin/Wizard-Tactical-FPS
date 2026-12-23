@@ -41,7 +41,7 @@ void WorldAccess::trigger_touch(GameWorld& w, EntityHandle self, EntityHandle ot
     TriggerComponent* t = w.triggers().get(self.index());
     if (!t || !t->enabled) return;
     const i32 slot = w.player_slot(other);
-    if (slot < 0) return;  // Phase 1: only players touch triggers
+    if (slot < 0) return;  // only players touch triggers
     PlayerComponent* p = w.player(static_cast<u32>(slot));
     if (!p || !p->alive) return;
     const u32 tick = w.tick();

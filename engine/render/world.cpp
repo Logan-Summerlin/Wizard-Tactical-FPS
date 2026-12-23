@@ -737,14 +737,6 @@ u32 world_camera_contents() {
 
 i32 world_camera_leaf() { return ws().map ? ws().vis.stats().camera_leaf : -1; }
 
-bool world_bounds_potentially_visible(const Bounds& bounds) {
-    const WorldState& s = ws();
-    if (!s.map) return true;
-    const WorldVisStats& st = s.vis.stats();
-    if (st.draw_all || st.camera_cluster < 0) return true;
-    return s.map->bounds_visible_from(st.camera_cluster, bounds);
-}
-
 const WorldStats& world_stats() { return ws().last_stats; }
 
 namespace {

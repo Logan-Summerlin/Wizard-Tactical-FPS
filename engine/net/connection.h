@@ -31,10 +31,6 @@ constexpr bool net_sequence_newer(u16 a, u16 b) { return a != b && static_cast<u
 // Signed distance a - b in [-32768, 32767].
 constexpr i32 net_sequence_diff(u16 a, u16 b) { return static_cast<i16>(static_cast<u16>(a - b)); }
 
-// `net_timeout` (seconds, default 10): a connection that hears nothing from its
-// peer for this long is closed with kNetDisconnectTimeout.
-f32 net_timeout_seconds();
-
 // ---- Types ----
 
 enum class NetConnectionState : u8 {
@@ -145,7 +141,6 @@ public:
         delivery_user_ = user;
     }
     NetAckState ack_state(u16 sequence) const;
-    bool is_acked(u16 sequence) const { return ack_state(sequence) == NetAckState::Acked; }
 
     // Rate-limiting hook for the snapshot sender (feeds NetStats::choke_pct).
     void note_choked(u32 count = 1);
@@ -166,8 +161,6 @@ public:
     u16 next_sequence() const { return next_sequence_; }
     // Newest sequence delivered from the peer (0 until the first packet arrives).
     u16 remote_sequence() const { return remote_sequence_; }
-    // Seconds since anything was received from the peer.
-    f64 time_since_receive() const;
 
     // Next initialised connection in the net_status registry.
     NetConnection* next_registered() const { return next_registered_; }

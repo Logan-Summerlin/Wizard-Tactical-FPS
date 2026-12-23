@@ -51,12 +51,6 @@ void BitWriter::write_var_u32(u32 value) {
     } while (value);
 }
 
-void BitWriter::write_quantized(f32 value, f32 min, f32 max, u32 bits) {
-    write_bits(quantize_range(value, min, max, bits), bits);
-}
-
-void BitWriter::write_angle16(f32 degrees) { write_bits(angle_to_u16(degrees), 16); }
-
 void BitWriter::write_bytes(const void* data, usize size) {
     if (overflowed_ || size == 0) return;
     if (size > (capacity_bits_ - bit_pos_) / 8) {
@@ -80,11 +74,6 @@ bool BitWriter::write_string(std::string_view text, u32 max_length) {
     return fits;
 }
 
-void BitWriter::align_to_byte() {
-    const u32 pad = static_cast<u32>((8 - (bit_pos_ & 7)) & 7);
-    if (pad) write_bits(0, pad);
-}
-
 // ---- BitReader ----
 
 void BitReader::reset(const void* data, usize size_bytes) {
@@ -92,11 +81,6 @@ void BitReader::reset(const void* data, usize size_bytes) {
     size_bits_ = data ? size_bytes * 8 : 0;
     bit_pos_ = 0;
     error_ = false;
-}
-
-void BitReader::set_bit_limit(usize bit_count) {
-    if (bit_count < size_bits_) size_bits_ = bit_count;
-    if (bit_pos_ > size_bits_) bit_pos_ = size_bits_;
 }
 
 u32 BitReader::read_bits(u32 bits) {
@@ -126,13 +110,6 @@ u32 BitReader::read_bits(u32 bits) {
     return result;
 }
 
-i32 BitReader::read_signed(u32 bits) {
-    const u32 v = read_bits(bits);
-    if (bits >= 32 || bits == 0) return static_cast<i32>(v);
-    const u32 shift = 32 - bits;
-    return static_cast<i32>(v << shift) >> shift;  // sign-extend (arithmetic shift, C++20)
-}
-
 u32 BitReader::read_var_u32() {
     u32 result = 0;
     for (u32 i = 0; i < 5; ++i) {
@@ -148,10 +125,6 @@ u32 BitReader::read_var_u32() {
     error_ = true;
     return 0;
 }
-
-f32 BitReader::read_quantized(f32 min, f32 max, u32 bits) { return dequantize_range(read_bits(bits), min, max, bits); }
-
-f32 BitReader::read_angle16() { return u16_to_angle(static_cast<u16>(read_bits(16))); }
 
 bool BitReader::read_bytes(void* out, usize size) {
     u8* dst = static_cast<u8*>(out);
@@ -184,11 +157,6 @@ bool BitReader::read_string(char* out, usize cap, u32 max_length) {
     }
     out[length] = '\0';
     return true;
-}
-
-void BitReader::align_to_byte() {
-    const usize aligned = (bit_pos_ + 7) & ~static_cast<usize>(7);
-    bit_pos_ = aligned < size_bits_ ? aligned : size_bits_;
 }
 
 // ---- ByteReader ----
@@ -233,21 +201,6 @@ bool ByteReader::check_array(u64 count, u64 max_count, usize item_size) {
     return true;
 }
 
-std::string_view ByteReader::read_cstring() {
-    if (error_) return {};
-    // No data left (also a reader over nullptr): memchr must not see a null pointer.
-    const void* end = pos_ < size_ ? std::memchr(data_ + pos_, 0, size_ - pos_) : nullptr;
-    if (!end) {
-        error_ = true;
-        pos_ = size_;
-        return {};
-    }
-    const usize length = static_cast<usize>(static_cast<const u8*>(end) - (data_ + pos_));
-    std::string_view text(reinterpret_cast<const char*>(data_ + pos_), length);
-    pos_ += length + 1;
-    return text;
-}
-
 // ---- ByteWriter ----
 
 bool ByteWriter::write_bytes(const void* data, usize size) {
@@ -259,60 +212,6 @@ bool ByteWriter::write_bytes(const void* data, usize size) {
     if (size) std::memcpy(data_ + pos_, data, size);
     pos_ += size;
     if (pos_ > size_) size_ = pos_;
-    return true;
-}
-
-bool ByteWriter::write_zeros(usize size) {
-    if (overflowed_) return false;
-    if (size > capacity_ - pos_) {
-        overflowed_ = true;
-        return false;
-    }
-    if (size) std::memset(data_ + pos_, 0, size);
-    pos_ += size;
-    if (pos_ > size_) size_ = pos_;
-    return true;
-}
-
-bool ByteWriter::align(usize alignment) {
-    if (alignment <= 1) return !overflowed_;
-    const usize aligned = (pos_ + alignment - 1) & ~(alignment - 1);
-    return write_zeros(aligned - pos_);
-}
-
-bool ByteWriter::seek(usize offset) {
-    if (overflowed_) return false;
-    if (offset > capacity_) {
-        overflowed_ = true;
-        return false;
-    }
-    if (offset > size_) {
-        std::memset(data_ + size_, 0, offset - size_);  // no uninitialised gaps
-        size_ = offset;
-    }
-    pos_ = offset;
-    return true;
-}
-
-// ---- ArrayByteWriter ----
-
-void ArrayByteWriter::write_bytes(const void* data, usize size) {
-    if (size == 0) return;
-    out_.append(Span<const u8>(static_cast<const u8*>(data), size));
-}
-
-void ArrayByteWriter::write_zeros(usize size) { out_.resize(out_.size() + size, 0); }
-
-void ArrayByteWriter::align(usize alignment) {
-    if (alignment <= 1) return;
-    const usize size = out_.size();
-    const usize aligned = (size + alignment - 1) & ~(alignment - 1);
-    write_zeros(aligned - size);
-}
-
-bool ArrayByteWriter::patch_bytes(usize offset, const void* data, usize size) {
-    if (offset > out_.size() || size > out_.size() - offset) return false;
-    if (size) std::memcpy(out_.data() + offset, data, size);
     return true;
 }
 

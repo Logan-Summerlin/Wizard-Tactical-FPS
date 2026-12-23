@@ -123,7 +123,7 @@ float ledge_limit(const LabContext& ctx, bool crouch) {
 
 int sc_ledges(const LabContext& ctx, std::string& out) {
     int missing = 0;
-    out += "### Ledges (tables A/B, PROJECT_PLAN 7.7, 14.1)\n\n";
+    out += "### Ledges\n\n";
     out +=
         fmt("Highest ledge mounted from standing against it (bisection in a built-in world): **jump %.3f**, "
             "**crouch-jump %.3f** (sheet: 44.94 / 62.94 = apex - 1/32; the player itself rests 1/32 above the floor, "
@@ -183,7 +183,7 @@ int sc_ledges(const LabContext& ctx, std::string& out) {
 int sc_accel(const LabContext& ctx, std::string& out) {
     const float floor = spawn_floor(ctx);
     if (!std::isfinite(floor)) return 1;
-    out += "### Ground acceleration (table D) and slow states (table E, D-11 fix B)\n\n";
+    out += "### Ground acceleration and slow states\n\n";
     out += "| Item speed | 0->50% | 0->90% | 0->100% | 0->240 u/s |\n|---:|---:|---:|---:|---:|\n";
     for (float item : {250.0f, 240.0f, 221.0f, 200.0f, 140.0f}) {
         Runner r = make_runner(ctx, item);
@@ -419,7 +419,7 @@ float launch_speed(const LabContext& ctx, float angle) {
 }
 
 int sc_slopes(const LabContext& ctx, std::string& out) {
-    out += "### Slopes and ramp launches (table I, D-13 model B)\n\n";
+    out += "### Slopes and ramp launches\n\n";
     int missing = 0;
     if (ctx.kind == MapKind::Lab) {
         out +=

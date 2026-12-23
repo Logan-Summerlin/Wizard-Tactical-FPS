@@ -182,7 +182,7 @@ void land(Tick& t) {
             t.ev.fall_lethal = lethal;
         }
     }
-    // D-12: only real airtime counts (not a lip or a snap).
+    // only real airtime counts (not a lip or a snap).
     if (t.v.landing_penalty != 0 && t.v.landing_time > 0.0f && s.air_ticks >= t.v.landing_min_air_ticks) {
         s.landing_timer = t.v.landing_time;
     }

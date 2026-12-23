@@ -1,6 +1,6 @@
-# Executables (PROJECT_PLAN §5.3).
+# Executables.
 
-# Windows: the client of a release package has no console window (MVP_PLAN §7.3).
+# Windows: the client of a release package has no console window.
 option(SPELLSTRIKE_GUI_SUBSYSTEM "Windows: link the client for the GUI subsystem (no console window; windows-release)" OFF)
 
 file(GLOB _ds_srcs CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/spellstrike_ds/*.cpp")
@@ -9,7 +9,7 @@ if(_ds_srcs)
                         DEPS game_server)
 endif()
 
-# Spike C: dedicated server + N headless clients under fake network conditions.
+# Netcode load test: a dedicated server + N headless clients under fake network conditions.
 file(GLOB _netsim_srcs CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/spike_netsim/*.cpp")
 if(_netsim_srcs)
     grim_add_executable(spike_netsim DIR "${CMAKE_CURRENT_SOURCE_DIR}/spike_netsim"

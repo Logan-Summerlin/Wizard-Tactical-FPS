@@ -1,4 +1,4 @@
-// movelab: Spike B movement lab. Runs scripted pmove scenarios on a compiled map (or the built-in replica of
+// movelab: movement lab. Runs scripted pmove scenarios on a compiled map (or the built-in replica of
 // lab_movement) and reports the movement metrics as Markdown.
 #pragma once
 

@@ -34,7 +34,7 @@ grim::Cvar mp_seal_time_sigil("mp_seal_time_sigil", "5", grim::CVAR_SERVER, "Sea
 grim::Cvar mp_seal_checkpoint("mp_seal_checkpoint", "0.5", grim::CVAR_SERVER,
                               "Seal progress kept after an interruption (fraction)", 0.0f, 1.0f);
 grim::Cvar mp_channel_interrupt_on_damage("mp_channel_interrupt_on_damage", "1", grim::CVAR_SERVER,
-                                          "Enemy damage cancels plant and Seal channels (D-15)", 0.0f, 1.0f);
+                                          "Enemy damage cancels plant and Seal channels", 0.0f, 1.0f);
 grim::Cvar mp_round_restart_delay("mp_round_restart_delay", "7", grim::CVAR_SERVER, "Round-end delay (s)", 0.0f,
                                   120.0f);
 grim::Cvar mp_halftime_duration("mp_halftime_duration", "20", grim::CVAR_SERVER, "Halftime (s)", 0.0f, 600.0f);
@@ -55,7 +55,7 @@ grim::Cvar mp_seed_pickup_delay("mp_seed_pickup_delay", "1", grim::CVAR_SERVER,
 grim::Cvar mp_startmoney("mp_startmoney", "800", grim::CVAR_SERVER, "Gold at the start of each half", 0.0f, 65535.0f);
 grim::Cvar mp_maxmoney("mp_maxmoney", "16000", grim::CVAR_SERVER, "Gold cap", 0.0f, 65535.0f);
 grim::Cvar mp_starting_loss_level("mp_starting_loss_level", "0", grim::CVAR_SERVER,
-                                  "Loss level at the start of each half (economy.md 7)", 0.0f, 4.0f);
+                                  "Loss level at the start of each half", 0.0f, 4.0f);
 grim::Cvar mp_buy_refund("mp_buy_refund", "1", grim::CVAR_SERVER, "Sell-back during the freeze time", 0.0f, 1.0f);
 // Archetypes: off unless asked for, so scripted runs and tests play the Classic rule set; server.cfg and the main
 // menu's Play Offline turn them on.

@@ -147,6 +147,5 @@ u32 fx_def_count();
 FxId fx_find(std::string_view name);
 const FxDef* fx_def(FxId id);
 const FxComponentDef* fx_component(u32 index);  // FxDef::first_component + i
-const char* fx_component_type_name(FxComponentType type);
 
 }  // namespace grim

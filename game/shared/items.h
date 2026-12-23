@@ -24,7 +24,6 @@ enum class ItemSlot : u8 {
     Count,
 };
 ItemSlot item_slot_from_name(std::string_view name);
-const char* item_slot_name(ItemSlot slot);  // "primary", ... "" for None
 
 enum ItemSideMask : u8 {
     kItemSideCovenant = 1u << 0,
@@ -109,7 +108,7 @@ u32 inventory_select_index(const ItemTable& items, const u16* inventory, u32 cou
 // Sort key of an inventory slot: primary, secondary, melee, utility, objective.
 u32 item_slot_order(ItemSlot slot);
 
-// The Phase 1 sandbox loadout: every listed item that exists in the table, in inventory order (primary, secondary,
+// The sandbox loadout: every listed item that exists in the table, in inventory order (primary, secondary,
 // melee): the Fireball Staff and Stormcaller Staff, the Hex Wand, the Dagger.
 u32 sandbox_loadout(const ItemTable& items, u16* out, u32 capacity);
 

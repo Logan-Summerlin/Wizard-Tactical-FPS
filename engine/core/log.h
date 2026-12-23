@@ -45,6 +45,4 @@ bool log_open_file(const char* path);
 void log_close_file();
 void log_flush();
 
-const char* log_level_name(LogLevel level);  // "trace", "debug", "info", ...
-
 }  // namespace grim

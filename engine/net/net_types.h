@@ -124,8 +124,6 @@ enum class NetEventType : u8 {
     Received,      // a message arrived (channel, data, size)
 };
 
-const char* net_event_type_name(NetEventType type);
-
 struct NetEvent {
     NetEventType type = NetEventType::None;
     NetChannel channel = NetChannel::Unreliable;  // Received

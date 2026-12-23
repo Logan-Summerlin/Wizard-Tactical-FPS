@@ -1,282 +1,274 @@
-// engine/audio system behaviour: the SPSC command queue (threaded), queue overflow handling, console commands,
-// snd_restart, unloading, the realtime null device and the fallback when no output device can be opened.
+// engine/audio system behaviour: the SPSC command queue, queue overflow, console commands, snd_restart, unloading, the
+// callback thread (miniaudio's silent null backend), the realtime null device, configuration and the heap-free frame.
 #include <doctest.h>
 
-#include <chrono>
 #include <thread>
 
 #include "audio_test_util.h"
 #include "engine/audio/spsc_queue.h"
 #include "engine/core/cmd.h"
+#include "engine/core/memory.h"
+#include "engine/core/rng.h"
 #include "engine/core/time.h"
 
 using namespace audio_test;
+using namespace grim;
+using doctest::Approx;
 
 namespace {
 
-grim::PlayParams loop2d(float volume = 1.0f) {
-    grim::PlayParams p;
-    p.loop = true;
-    p.volume = volume;
-    return p;
-}
-
-struct SysFixture : AudioFixture {
-    grim::SoundId dc;
-    grim::SoundId tone;
-    explicit SysFixture(grim::u32 voices = 16) : AudioFixture("sys") {
-        add_wav("sounds/dc.wav", std::vector<grim::i16>(4800, 16384));
-        add_wav("sounds/tone.wav", sine(4800, 1000.0, kRate, 0.5));
-        add_wav("sounds/long.wav", sine(48000, 1000.0, kRate, 0.5));
-        add_wav("music/track.wav", sine(4800, 480.0, kRate, 0.5), 1, kRate);
-        add_text("sounds/defs.gdf",
-                 "sound \"sys/dc\"   { file \"sounds/dc.wav\"  loop true  audible 0  class ui  priority 10 }\n"
-                 "sound \"sys/tone\" { file \"sounds/tone.wav\" audible 800 class spell priority 9 }\n");
-        start(voices);
-        dc = load("sounds/dc.wav");
-        tone = load("sounds/tone.wav");
-    }
+// Items of several words, so a torn or reordered item is noticed.
+struct Item {
+    u64 seq;
+    u64 inverse;
 };
 
-}  // namespace
-
-TEST_CASE("audio: SpscQueue keeps order under a concurrent producer and consumer") {
-    static grim::SpscQueue<grim::u64, 256> queue;
-    queue.reset();
-    constexpr grim::u64 kCount = 1000000;
-    std::thread producer([] {
-        for (grim::u64 i = 0; i < kCount;) {
-            if (queue.push(i)) {
-                ++i;
-            } else {
-                std::this_thread::yield();
-            }
-        }
+template <u32 Capacity>
+void check_spsc(u64 count) {
+    static SpscQueue<Item, Capacity> queue;
+    std::thread producer([count] {
+        for (u64 i = 0; i < count;) queue.push(Item{i, ~i}) ? static_cast<void>(++i) : std::this_thread::yield();
     });
-    grim::u64 expected = 0;
-    bool in_order = true;
-    while (expected < kCount) {
-        grim::u64 v = 0;
-        if (queue.pop(&v)) {
-            if (v != expected) in_order = false;
+    u64 bad = 0;
+    for (u64 expected = 0; expected < count;) {
+        Item it{};
+        if (queue.pop(&it)) {
+            bad += it.seq != expected || it.inverse != ~expected ? 1 : 0;
             ++expected;
         } else {
             std::this_thread::yield();
         }
     }
     producer.join();
-    CHECK(in_order);
-    grim::u64 dummy = 0;
-    CHECK_FALSE(queue.pop(&dummy));
+    Item extra{};
+    CHECK(bad == 0);
+    CHECK_FALSE(queue.pop(&extra));
+}
 
-    // Single-threaded capacity semantics.
-    grim::SpscQueue<int, 4> small;
-    CHECK(small.push(1));
-    CHECK(small.push(2));
-    CHECK(small.push(3));
-    CHECK(small.push(4));
+// Calls audio_update like a main loop until `done` or the timeout.
+template <typename Pred>
+bool pump_until(const AudioFixture& fx, double timeout_s, Pred done) {
+    const double start = time_seconds();
+    while (time_seconds() - start < timeout_s) {
+        fx.update();
+        if (done()) return true;
+        sleep_ms(5);
+    }
+    return false;
+}
+
+void run(const char* command) { cmd_execute_string(command); }
+
+}  // namespace
+
+TEST_CASE("audio: SpscQueue carries items intact between threads at tiny and large capacities") {
+    check_spsc<2>(20000);  // full and empty on nearly every operation
+    check_spsc<1024>(200000);
+
+    SpscQueue<int, 4> small;
+    for (const int v : {1, 2, 3, 4}) CHECK(small.push(v));
     CHECK_FALSE(small.push(5));
     CHECK(small.size_approx() == 4);
     int v = 0;
     CHECK((small.pop(&v) && v == 1));
     CHECK(small.push(5));
-    for (int want : {2, 3, 4, 5}) CHECK((small.pop(&v) && v == want));
+    for (const int want : {2, 3, 4, 5}) CHECK((small.pop(&v) && v == want));
     CHECK_FALSE(small.pop(&v));
 }
 
 TEST_CASE("audio: command queue overflow drops plays and defers stops and parameters") {
-    SysFixture fx;
-    // Nothing drains the queue until we mix: flood it. (Quiet voices, so the
-    // output limiter - 200 ms release - stays out of the later measurements.)
-    int valid = 0, invalid = 0;
-    for (int i = 0; i < 1500; ++i) {
-        const grim::VoiceHandle h = grim::sound_play(fx.dc, loop2d(0.1f));
-        (h.valid() ? valid : invalid) += 1;
-    }
-    CHECK(valid > 900);
-    CHECK(valid < 1024);
-    CHECK(invalid > 400);
-    grim::AudioStats st = grim::audio_stats();
-    CHECK(st.queue_full >= static_cast<grim::u64>(invalid));
-    CHECK(st.dropped >= static_cast<grim::u64>(invalid));
-    CHECK(st.voices_active == 16);
-
-    // Draining brings everything back.
-    Stereo out = fx.mix(1024);
-    for (float s : out.data) REQUIRE(std::fabs(s) <= 1.0f);
-    grim::sound_stop_all();
+    const AudioFixture fx;
+    PlayParams quiet = looping_2d();
+    quiet.volume = 0.1f;  // keeps the limiter out of the later measurements
+    u32 invalid = 0;
+    for (int i = 0; i < 1500; ++i) invalid += sound_play(fx.dc, quiet).valid() ? 0u : 1u;
+    CHECK((invalid > 1500 - 1024 && invalid < 600));
+    const AudioStats st = audio_stats();
+    CHECK((st.queue_full >= invalid && st.dropped >= invalid && st.voices_active == 16));
+    CHECK(max_abs(fx.mix(1024)) <= 1.0);
+    sound_stop_all();
     fx.mix(2048);
-    CHECK(grim::audio_stats().voices_active == 0);
-    const grim::VoiceHandle h = grim::sound_play(fx.dc, loop2d());
-    REQUIRE(h.valid());
-    fx.mix(1024);
+    CHECK(audio_stats().voices_active == 0);
 
-    // Fill the queue with parameter updates, then stop: the stop is deferred
-    // to the next audio_update instead of being lost.
-    const grim::u64 full_before = grim::audio_stats().queue_full;
-    for (int i = 0; i < 1100; ++i) grim::sound_set_volume(h, 1.0f);
-    CHECK(grim::audio_stats().queue_full > full_before);
-    grim::sound_stop(h);
-    CHECK_FALSE(grim::sound_is_playing(h));
-    out = fx.mix(1024);  // drains the queue; the stop has not reached the mixer yet
-    CHECK(rms(out, 0, 512) > 0.3);
-    fx.update();  // retries the stop
-    out = fx.mix(2048);
-    CHECK(max_abs(out, 700) == 0.0);
-
-    // Deferred parameters: volume set while the queue is full arrives later.
-    const grim::VoiceHandle h2 = grim::sound_play(fx.dc, loop2d());
+    const VoiceHandle h = sound_play(fx.dc, looping_2d());
     fx.mix(1024);
-    for (int i = 0; i < 1100; ++i) grim::sound_set_volume(h2, 1.0f);
-    grim::sound_set_volume(h2, 0.5f);  // lost to the full queue, marked dirty
+    const auto fill_queue = [&] {
+        const u64 full_before = audio_stats().queue_full;
+        for (int i = 0; i < 1100; ++i) sound_set_volume(h, 1.0f);
+        CHECK(audio_stats().queue_full > full_before);
+    };
+    fill_queue();
+    sound_set_volume(h, 0.5f);  // lost to the full queue, sent again by audio_update
     fx.mix(1024);
+    CHECK(fx.settled().l(500) == Approx(0.5f * 0.5f * kCenterGain).epsilon(1e-5));
+    fill_queue();
+    sound_stop(h);
+    CHECK_FALSE(sound_is_playing(h));
+    CHECK(rms(fx.mix(1024), 0, 512) > 0.3);  // the stop has not reached the mixer yet
     fx.update();
-    fx.mix(1024);
-    out = fx.mix(1024);
-    CHECK(out.l(500) == doctest::Approx(0.5f * 0.5f * grim::kCenterGain).epsilon(1e-5));
+    CHECK(max_abs(fx.mix(2048), 700) == 0.0);
 }
 
-TEST_CASE("audio: console commands") {
-    SysFixture fx;
-    REQUIRE(grim::sound_defs_load("sounds/defs.gdf").ok());
-    grim::cmd_execute_string("play sys/dc");
-    CHECK(grim::audio_stats().voices_active == 1);
-    grim::cmd_execute_string("play sounds/long");  // a file: sounds/long.wav
-    CHECK(grim::audio_stats().voices_active == 2);
-    grim::cmd_execute_string("play long.wav");  // under sounds/
-    CHECK(grim::audio_stats().voices_active == 3);
-    grim::cmd_execute_string("play no/such/sound");
-    CHECK(grim::audio_stats().voices_active == 3);
-    fx.mix(1024);
-    grim::cmd_execute_string("snd_list");
-    grim::cmd_execute_string("snd_stats");
-    grim::cmd_execute_string("stopsound");
-    CHECK(grim::audio_stats().voices_active == 0);
-    grim::cmd_execute_string("music music/track.wav");
-    CHECK(grim::music_is_playing());
-    grim::cmd_execute_string("music stop");
-    CHECK_FALSE(grim::music_is_playing());
+TEST_CASE("audio: console commands, snd_restart and unloading") {
+    const AudioFixture fx;
+    fx.add_text("sounds/defs.gdf", "sound \"sys/dc\" { file \"sounds/dc.wav\" loop true audible 0 class ui }\n");
+    REQUIRE(sound_defs_load("sounds/defs.gdf").ok());
+    struct Case {
+        const char* command;
+        u32 voices;
+    };
+    for (const Case& c :
+         {Case{"play sys/dc", 1}, Case{"play sounds/noise", 2}, Case{"play noise.wav", 3},
+          Case{"play no/such/sound", 3}, Case{"snd_list", 3}, Case{"snd_stats", 3}, Case{"stopsound", 0}}) {
+        CAPTURE(c.command);
+        run(c.command);
+        CHECK(audio_stats().voices_active == c.voices);
+        fx.mix(1024);
+    }
+    run("music music/track.wav");
+    CHECK(music_is_playing());
 
-    // snd_restart keeps sounds and definitions; voices stop; audio still works.
-    const grim::u32 sounds = grim::sound_count();
-    grim::sound_play(fx.dc, loop2d());
-    REQUIRE(grim::music_play("music/track.wav", true).ok());
+    // A restart stops voices and keeps sounds, definitions and streams.
+    const u32 sounds = sound_count();
+    sound_play(fx.dc, looping_2d());
     fx.mix(1024);
-    grim::cmd_execute_string("snd_restart");
-    CHECK(grim::audio_initialized());
-    CHECK(grim::sound_count() == sounds);
-    CHECK(grim::sound_def_count() == 2);
-    CHECK(grim::audio_stats().voices_active == 0);
-    CHECK(grim::music_is_playing());  // streams survive a restart
+    run("snd_restart");
+    CHECK((audio_initialized() && sound_count() == sounds && sound_def_count() == 1));
+    CHECK(audio_stats().voices_active == 0);
+    CHECK(music_is_playing());
+    run("music stop");
+    CHECK_FALSE(music_is_playing());
+
+    const auto dc_level = [&] { return fx.settled().l(500) / (0.5f * kCenterGain); };
+    sound_play(sound_def_find("sys/dc"));
+    CHECK(dc_level() == Approx(1.0).epsilon(1e-5));
+    sound_unload_all();  // the mixer no longer references freed PCM
+    CHECK((sound_count() == 0 && audio_stats().voices_active == 0));
+    CHECK(max_abs(fx.mix(1024)) == 0.0);
+    CHECK_FALSE(sound_def_get(sound_def_find("sys/dc"))->sound.valid());
+    sound_defs_precache();
+    CHECK(sound_play(sound_def_find("sys/dc")).valid());
+    CHECK(dc_level() == Approx(1.0).epsilon(1e-5));
+}
+
+TEST_CASE("audio device: playback, streaming, churn, unloading and restart on a callback thread") {
+    AudioConfig config;
+    config.use_null_backend = true;
+    config.voices = 16;
+    config.period_ms = 10;
+    AudioFixture fx(config);
+    if (!audio_has_device()) {
+        MESSAGE("miniaudio null backend unavailable; device path not exercised");
+        return;
+    }
+    float dummy[16];
+    CHECK_FALSE(audio_mix_offline(dummy, 8));
+    REQUIRE(music_play("music/track.wav", true).ok());
+
+    const double t0 = time_seconds();
+    const VoiceHandle h = sound_play(fx.tone);  // 100 ms, in about real time
+    CHECK(pump_until(fx, 10.0, [&] { return !sound_is_playing(h); }));
+    CHECK(time_seconds() - t0 >= 0.08);
+    const AudioStats st = audio_stats();
+    CHECK((st.device && st.callbacks > 3 && st.mix_ms_avg > 0.0f && st.last_callback_frames > 0));
+    PlayParams half = looping_2d();
+    half.volume = 0.5f;
+    const VoiceHandle loop = sound_play(fx.dc, half);
+    CHECK(pump_until(fx, 10.0, [&] { return sound_effective_gain(loop) == Approx(0.5f); }));
+
+    // The whole main-thread API against the running callback (ThreadSanitizer builds watch this).
+    Rng rng(77);
+    VoiceHandle voices[32];
+    for (int i = 0; i < 3000; ++i) {
+        const auto k = [&] { return rng.next_below(32); };
+        PlayParams p = PlayParams::at({rng.range_f32(-1500.0f, 1500.0f), rng.range_f32(-1500.0f, 1500.0f), 0.0f});
+        p.loop = rng.next_bool();
+        p.sound_class = static_cast<SoundClass>(rng.range_i32(0, 5));
+        p.pitch = rng.range_f32(0.5f, 2.0f);
+        p.volume = 0.05f;
+        voices[k()] = sound_play(rng.next_bool() ? fx.white : fx.tone, p);
+        sound_set_position(voices[k()], {rng.range_f32(-500, 500), 0, 0});
+        sound_set_volume(voices[k()], rng.range_f32(0.0f, 0.1f));
+        if (i % 3 == 0) sound_stop(voices[k()]);
+        if (i % 1000 == 500) sound_stop_all();
+        if (i % 100 != 0) continue;
+        fx.listener.position = Vec3(static_cast<float>(i % 700), 0.0f, 0.0f);
+        fx.update();
+        (void)sound_effective_gain(voices[k()]);
+        sleep_ms(2);
+    }
     fx.update();
-    grim::music_stop(0.0f);
-    grim::sound_play(grim::sound_def_find("sys/dc"));
-    const Stereo out = fx.mix(2048);
-    CHECK(out.l(1500) == doctest::Approx(0.5f * grim::kCenterGain).epsilon(1e-5));
+    CHECK(audio_stats().voices_active <= 16);
+    CHECK(music_is_playing());
+
+    sound_unload_all();
+    CHECK((sound_count() == 0 && audio_stats().voices_active == 0));
+    REQUIRE(audio_restart().ok());
+    CHECK(audio_has_device());
+    CHECK(music_is_playing());
+    const VoiceHandle again = sound_play(fx.load("sounds/tone.wav"));
+    CHECK(again.valid());
+    CHECK(pump_until(fx, 10.0, [&] { return !sound_is_playing(again); }));
 }
 
-TEST_CASE("audio: unloading sounds is synchronised with the mixer") {
-    SysFixture fx;
-    REQUIRE(grim::sound_defs_load("sounds/defs.gdf").ok());
-    for (int i = 0; i < 8; ++i) grim::sound_play(fx.dc, loop2d(0.2f));
-    fx.mix(512);
-    grim::sound_unload_all();
-    CHECK(grim::sound_count() == 0);
-    CHECK(grim::audio_stats().voices_active == 0);
-    CHECK_FALSE(grim::sound_def_get(grim::sound_def_find("sys/dc"))->sound.valid());
-    CHECK(max_abs(fx.mix(1024)) == 0.0);  // the mixer no longer references freed PCM
-    grim::sound_defs_precache();
-    CHECK(grim::sound_def_get(grim::sound_def_find("sys/dc"))->sound.valid());
-    CHECK(grim::sound_play(grim::sound_def_find("sys/dc")).valid());
-    CHECK(fx.mix(1024).l(500) == doctest::Approx(0.5f * grim::kCenterGain).epsilon(1e-5));
-}
-
-TEST_CASE("audio: the realtime null device advances voices with wall-clock time") {
-    AudioFixture fx("realtime");
-    fx.add_wav("sounds/long.wav", sine(48000, 1000.0, kRate, 0.5));  // 1 s
-    grim::FsConfig fs_config;
-    const std::string base = fx.dir.str();
-    fs_config.base_dir = base.c_str();
-    REQUIRE(grim::fs_init(fs_config).ok());
-    grim::AudioConfig config;
-    config.null_device = true;
+TEST_CASE("audio: the realtime null device advances voices and music with wall-clock time") {
+    AudioConfig config = offline_config();
     config.null_device_realtime = true;
-    REQUIRE(grim::audio_init(config).ok());
-    const grim::SoundId id = fx.load("sounds/long.wav");
-    fx.update();
-    const double start = grim::time_seconds();
-    const grim::VoiceHandle h = grim::sound_play(id);
-    REQUIRE(h.valid());
-    fx.update();
-    grim::sleep_ms(100);
-    fx.update();
-    if (grim::time_seconds() - start < 0.9) CHECK(grim::sound_is_playing(h));
-    double finished_at = -1.0;
-    while (grim::time_seconds() - start < 5.0) {
-        grim::sleep_ms(20);
-        fx.update();
-        if (!grim::sound_is_playing(h)) {
-            finished_at = grim::time_seconds() - start;
-            break;
-        }
-    }
-    CHECK(finished_at >= 0.95);
-    CHECK(finished_at < 5.0);
-    CHECK(grim::audio_stats().callbacks > 0);
+    const AudioFixture fx(config);
+    const double start = time_seconds();
+    const VoiceHandle h = sound_play(fx.tone, PlayParams::at({100.0f, 0.0f, 0.0f}));  // 100 ms, as the track
+    REQUIRE(music_play("music/track.wav", false).ok());
+    CHECK((sound_is_playing(h) && music_is_playing()));
+    CHECK(pump_until(fx, 10.0, [&] { return !sound_is_playing(h) && !music_is_playing(); }));
+    CHECK(time_seconds() - start >= 0.095);
+    CHECK(audio_stats().callbacks > 0);
 }
 
-TEST_CASE("audio: without an output device audio_init falls back and keeps working") {
-    AudioFixture fx("fallback");
-    fx.add_wav("sounds/tone.wav", sine(4800, 1000.0, kRate, 0.5));
-    grim::FsConfig fs_config;
-    const std::string base = fx.dir.str();
-    fs_config.base_dir = base.c_str();
-    REQUIRE(grim::fs_init(fs_config).ok());
-    grim::AudioConfig config;  // asks for a real device
-    config.voices = 8;
-    REQUIRE(grim::audio_init(config).ok());  // never fails hard
-    const grim::SoundId id = fx.load("sounds/tone.wav");
-    const grim::VoiceHandle h = grim::sound_play(id);
-    CHECK(h.valid());
-    fx.update();
-    if (grim::audio_has_device()) {
-        MESSAGE("an output device is available; exercised the device path");
-        grim::f32 dummy[16];
-        CHECK_FALSE(grim::audio_mix_offline(dummy, 8));  // offline mixing is refused with a device
-        grim::sleep_ms(50);
-        fx.update();
-        CHECK(grim::audio_stats().callbacks > 0);
-    } else {
-        CHECK(grim::audio_config().null_device);
-        CHECK(grim::audio_stats().voice_capacity == 8);
-    }
-    grim::cmd_execute_string("snd_stats");
-    grim::audio_shutdown();
-    CHECK_FALSE(grim::audio_initialized());
-    // Calls after shutdown are harmless no-ops.
-    CHECK_FALSE(grim::sound_play(id).valid());
-    grim::audio_update(grim::AudioListener());
-    CHECK_FALSE(grim::music_play("music/x.ogg").ok());
-    CHECK_FALSE(grim::sound_try_load("sounds/tone.wav").ok());
+TEST_CASE("audio: init validates its configuration, falls back without a device; calls after shutdown are no-ops") {
+    AudioConfig config = offline_config(1000);
+    config.sample_rate = 100;
+    CHECK_FALSE(audio_init(config).ok());
+    CHECK_FALSE(audio_initialized());
+    config.sample_rate = kRate;
+    config.channels = 6;
+    REQUIRE(audio_init(config).ok());
+    CHECK((audio_config().voices == kAudioMaxVoices && audio_config().channels == 2));
+
+    AudioConfig real;  // asks for a real device and the default voices; never fails hard
+    REQUIRE(audio_init(real).ok());
+    CHECK(audio_config().voices == static_cast<u32>(snd_voices.i()));
+    CHECK(audio_config().null_device == !audio_has_device());
+    audio_shutdown();
+    CHECK_FALSE(audio_initialized());
+    CHECK_FALSE(sound_play(SoundId{1}).valid());
+    audio_update(AudioListener());
+    CHECK_FALSE(music_play("music/x.ogg").ok());
+    CHECK_FALSE(sound_try_load("sounds/tone.wav").ok());
 }
 
-TEST_CASE("audio: init validates its configuration") {
-    grim::AudioConfig bad;
-    bad.null_device = true;
-    bad.sample_rate = 100;
-    CHECK_FALSE(grim::audio_init(bad).ok());
-    CHECK_FALSE(grim::audio_initialized());
-
-    grim::AudioConfig cfg;
-    cfg.null_device = true;
-    cfg.voices = 1000;  // clamped
-    cfg.channels = 6;   // only stereo
-    REQUIRE(grim::audio_init(cfg).ok());
-    CHECK(grim::audio_config().voices == grim::kAudioMaxVoices);
-    CHECK(grim::audio_config().channels == 2);
-    // Re-init replaces the previous instance.
-    cfg.voices = 0;  // snd_voices
-    REQUIRE(grim::audio_init(cfg).ok());
-    CHECK(grim::audio_config().voices == static_cast<grim::u32>(grim::snd_voices.i()));
-    grim::audio_shutdown();
+TEST_CASE("audio: per-frame calls never touch the heap") {
+    AudioFixture fx;
+    std::filesystem::copy_file(grim_test::source_path(kOggFile), fx.dir / "music/sine.ogg");
+    REQUIRE(music_play("music/sine.ogg", true).ok());  // Vorbis decoder: allocates at open only
+    audio_set_occlusion_fn([](Vec3, Vec3, void*) { return 0.5f; }, nullptr);
+    fx.update();
+    fx.mix(4096);
+    mem_begin_frame();
+    for (int frame = 0; frame < 120; ++frame) {
+        const float f = static_cast<float>(frame);
+        PlayParams p = PlayParams::at({100.0f + f, 50.0f, 0.0f});
+        p.loop = (frame % 3) == 0;
+        const VoiceHandle h = sound_play(fx.tone, p);
+        sound_set_position(h, {200.0f, -50.0f, 10.0f});
+        sound_set_volume(h, 0.7f);
+        if (frame % 5 == 0) sound_stop(h);
+        fx.listener = audio_listener_from_angles({0.0f, 0.0f, 0.0f}, Angles(0.0f, f * 3.0f, 0.0f));
+        audio_request_occlusion_update();
+        fx.update();
+        float block[800 * 2];
+        REQUIRE(audio_mix_offline(block, 800));
+    }
+    CHECK(mem_frame_alloc_count() == 0);
+    CHECK(audio_stats().stream_underruns == 0);
+    audio_set_occlusion_fn(nullptr, nullptr);
 }

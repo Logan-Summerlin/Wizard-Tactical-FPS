@@ -150,8 +150,7 @@ void draw_vitals(const ClientFrame& frame, f32 ch) {
     bar(96.0f, y + 12.0f, 70.0f, 5.0f, static_cast<f32>(p.ward) / 100.0f, rgba8(80, 140, 255));
 }
 
-// Above the vitals: the statuses that change how the player moves or hurt over time (arsenal-v2
-// 3.4), one word each, while they last.
+// Above the vitals: the statuses that change how the player moves or hurt over time, one word each, while they last.
 void draw_statuses(const ClientFrame& frame, f32 ch) {
     struct Shown {
         u32 status;

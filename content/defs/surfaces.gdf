@@ -3,19 +3,18 @@
 // surface <type> {
 //     footsteps        [ "<sound>" ... ]   // random pick per step (sounds.gdf names)
 //     footstep_pitch   <f>                 // pitch multiplier
-//     footstep_volume  <f>                 // gain multiplier; walking is silent (§7.6)
+//     footstep_volume  <f> // gain multiplier; walking is silent
 //     land_sound       "<sound>"
 //     impact_fx        <effect>            // spell/bolt impact effect name
 //     impact_sound     "<sound>"
 //     decal            <sprite>            // scorch mark left by bolts (sprites.gdf)
-//     penetration      <f>                 // resistance per 8 units of thickness (§9.9)
+//     penetration      <f> // resistance per 8 units of thickness
 //     ricochet         true|false          // bolts spark off it
 // }
 //
-// Penetration (§9.9): a bolt with penetration power P loses power equal to
-// resistance x thickness / 8 per layer and damage in proportion; when power
-// reaches 0 the bolt stops. Values from the plan: glass 0.5, wood 1, thin
-// metal 2, stone 4. Projectiles and cones never penetrate.
+// Penetration: a bolt with penetration power P loses power equal to resistance x thickness / 8 per
+// layer and damage in proportion; when power reaches 0 the bolt stops. Values from the plan: glass
+// 0.5, wood 1, thin metal 2, stone 4. Projectiles and cones never penetrate.
 //
 // Footstep sets (content/sounds/player, synthesised placeholders): stone,
 // wood, dirt, grass, metal, water (wading), snow, ice, carpet, mud. Plaster
@@ -109,8 +108,7 @@ surface glass {
     ricochet        false
 }
 
-// Wading and swimming: splashes instead of footsteps; Storm spells hitting
-// water electrify it (§9.10).
+// Wading and swimming: splashes instead of footsteps; Storm spells hitting water electrify it.
 surface water {
     footsteps       [ "player/footstep_water1" "player/footstep_water2" "player/footstep_water3" "player/footstep_water4" ]
     footstep_pitch  1.0

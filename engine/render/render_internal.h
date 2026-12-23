@@ -70,8 +70,7 @@ inline constexpr u32 kGfxMaxRepeats = 3;
 
 bool textures_init();  // samplers, built-in textures (texture.cpp)
 void textures_shutdown();
-void textures_begin_frame();    // sampler cvar changes
-void textures_flush_uploads();  // pending dynamic texture copies (outside any pass)
+void textures_begin_frame();  // sampler cvar changes
 
 void buffers_begin_frame();  // resets StreamBuffers (buffer.cpp)
 void buffers_shutdown_all();

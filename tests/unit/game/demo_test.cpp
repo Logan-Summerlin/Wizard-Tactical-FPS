@@ -1,5 +1,5 @@
-// GDEM demos: writer/reader round trip, corruption robustness, version
-// checks, re-simulation determinism and zero allocation per tick.
+// Demos: a recorded session re-simulates bit-identically, the checks on opening, the recorder's failure modes, and no
+// heap allocation per tick. The file format itself (round trips, cuts, corruption) is covered by the demo fuzz target.
 #include <doctest.h>
 
 #include <cstring>
@@ -10,39 +10,34 @@
 #include "game_test_util.h"
 
 using namespace game;
+using gtest::as_span;
 using gtest::MapBuilder;
 
 namespace {
 
-std::vector<grim::u8> demo_map() {
+std::vector<u8> demo_map(bool changed = false) {
     MapBuilder b;
     b.room(Vec3(-1024, -1024, 0), Vec3(1024, 1024, 512));
     b.world_box(Vec3(200, -300, 0), Vec3(260, 300, 40));   // a ledge to jump on
     b.world_box(Vec3(-600, 400, 0), Vec3(-400, 600, 96));  // a block
+    if (changed) b.world_box(Vec3(0, 900, 0), Vec3(1, 901, 1));
     const u32 door = b.model_box(Vec3(500, -64, 0), Vec3(516, 64, 128));
     const u32 gate = b.model_box(Vec3(-516, -64, 0), Vec3(-500, 64, 128));
     const u32 hurt = b.model_box(Vec3(-900, -900, 0), Vec3(-700, -700, 64), grim::gbsp::kContentsTrigger);
-    b.entity(MapBuilder::kv("classname", "info_player_start") + MapBuilder::kv("origin", "0 0 40"));
-    b.entity(MapBuilder::kv("classname", "info_player_start") + MapBuilder::kv("origin", "-200 0 40"));
-    b.entity(MapBuilder::kv("classname", "info_player_start") + MapBuilder::kv("origin", "0 -200 40"));
-    b.entity(MapBuilder::kv("classname", "func_door") + MapBuilder::kv("model", MapBuilder::model(door)) +
-             MapBuilder::kv("angle", "90") + MapBuilder::kv("wait", "1"));
-    b.entity(MapBuilder::kv("classname", "func_door") + MapBuilder::kv("model", MapBuilder::model(gate)) +
-             MapBuilder::kv("angle", "-1") + MapBuilder::kv("targetname", "gate") + MapBuilder::kv("wait", "-1"));
-    b.entity(MapBuilder::kv("classname", "trigger_hurt") + MapBuilder::kv("model", MapBuilder::model(hurt)) +
-             MapBuilder::kv("dmg", "25"));
-    b.entity(MapBuilder::kv("classname", "info_target_dummy") + MapBuilder::kv("origin", "300 300 40") +
-             MapBuilder::kv("spawnflags", "3"));
-    return b.build("demo_map", 0x77);
+    for (const Vec3 at : {Vec3(0, 0, 40), Vec3(-200, 0, 40), Vec3(0, -200, 40)}) b.spawn(at);
+    b.entity("func_door", door, "angle 90; wait 1");
+    b.entity("func_door", gate, "angle -1; targetname gate; wait -1");
+    b.entity("trigger_hurt", hurt, "dmg 25");
+    b.entity("info_target_dummy", "origin 300 300 40; spawnflags 3");
+    return b.build("demo_map");
 }
 
-// A deterministic pseudo-random input stream for slot `slot` at `tick`.
-UserCmd random_cmd(u64 seed, u32 slot, u32 tick) {
-    grim::Rng r = grim::rng_stream(seed, slot, tick / 16);
-    UserCmd c =
-        gtest::cmd(r.range_f32(-180.0f, 180.0f), r.range_f32(-30.0f, 30.0f),
-                   static_cast<grim::i8>(r.range_i32(-127, 127)), static_cast<grim::i8>(r.range_i32(-127, 127)));
-    grim::Rng j = grim::rng_stream(seed ^ 0x55, slot, tick);
+UserCmd random_cmd(u32 slot, u32 tick) {
+    grim::Rng r = grim::rng_stream(99, slot, tick / 16);
+    const f32 yaw = r.range_f32(-180.0f, 180.0f), pitch = r.range_f32(-30.0f, 30.0f);
+    const i32 fwd = r.range_i32(-127, 127), side = r.range_i32(-127, 127);
+    UserCmd c = gtest::cmd(yaw, pitch, static_cast<gtest::i8>(fwd), static_cast<gtest::i8>(side));
+    grim::Rng j = grim::rng_stream(99 ^ 0x55, slot, tick);
     if (j.next_f32() < 0.1f) c.buttons |= kButtonJump;
     if (j.next_f32() < 0.05f) c.buttons |= kButtonDuck;
     if (j.next_f32() < 0.02f) c.buttons |= kButtonUse;
@@ -52,42 +47,40 @@ UserCmd random_cmd(u64 seed, u32 slot, u32 tick) {
     return c;
 }
 
-// Records `ticks` of a scripted session (players join/leave, settings and
-// cheats change, commands) and returns the demo bytes and final hash.
-std::vector<grim::u8> record_session(const std::vector<grim::u8>& map, u32 ticks, u64* final_hash,
-                                     bool drop_a_command = false) {
+// Records 400 ticks with every kind of input: players join and leave, settings and cheats change, poses, fired targets,
+// a kill, a lost command and queued ones. Returns the demo.
+std::vector<u8> record_session(const std::vector<u8>& map, u64* final_hash) {
     GameWorldConfig cfg;
     cfg.rules.cheats = 1;
     cfg.rng_seed = 42;
     auto w = gtest::make_world(map, cfg, "demo_map");
     REQUIRE(w->add_player("alpha", kTeamCovenant, false) == 0);
     REQUIRE(w->add_player("bravo", kTeamWardens, true) == 1);
-    grim::Array<grim::u8> bytes(grim::MemTag::Demo);
+    grim::Array<u8> bytes(grim::MemTag::Demo);
     DemoRecorder rec;
     REQUIRE(rec.open_memory(&bytes, demo_header_for_world(*w)).ok());
     w->set_recorder(&rec);
-    for (u32 t = 0; t < ticks; ++t) {
+    for (u32 t = 0; t < 400; ++t) {
         if (t == 50) REQUIRE(w->add_player("charlie", kTeamNone, true) == 2);
-        if (t == 200) w->remove_player(1);
+        if (t == 100) CHECK(w->set_player_pose(0, kPoseOrigin, Vec3(64.0f, -32.0f, 60.0f), grim::Angles()));
+        if (t == 110) CHECK(w->set_player_pose(1, kPoseAll, Vec3(-64.0f, 32.0f, 40.0f), grim::Angles(10, 90, 0)));
         if (t == 120) {
             MoveVars mv = w->move_vars();
             mv.gravity = 600.0f;
             w->set_move_vars(mv);
         }
-        if (t == 100) CHECK(w->set_player_pose(0, kPoseOrigin, Vec3(64.0f, -32.0f, 60.0f), grim::Angles()));
-        if (t == 110) CHECK(w->set_player_pose(1, kPoseAll, Vec3(-64.0f, 32.0f, 40.0f), grim::Angles(10, 90, 0)));
         if (t == 150) w->set_player_cheats(0, kEntNoclip);
         if (t == 180) w->set_player_cheats(0, 0);
+        if (t == 200) w->remove_player(1);
         if (t == 250) {
             GameRules r = w->rules();
             r.respawn_time = 0.5f;
             w->set_rules(r);
         }
         for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
-            if (!w->player(slot)) continue;
-            if (drop_a_command && slot == 0 && t == 77) continue;  // a lost packet: idle command
-            w->set_player_cmd(slot, random_cmd(99, slot, t));
-            if (slot == 2 && t % 50 == 7) w->set_player_cmd(slot, random_cmd(98, slot, t));  // burst: 2 queued
+            if (!w->player(slot) || (slot == 0 && t == 77)) continue;
+            w->set_player_cmd(slot, random_cmd(slot, t));
+            if (slot == 2 && t % 50 == 7) w->set_player_cmd(slot, random_cmd(slot + 8, t));
         }
         if (t == 260) CHECK(w->console_fire("gate") == 1);
         if (t == 300) CHECK(w->kill_player(0));
@@ -96,21 +89,16 @@ std::vector<grim::u8> record_session(const std::vector<grim::u8>& map, u32 ticks
     w->set_recorder(nullptr);
     *final_hash = w->state_hash();
     REQUIRE(rec.finish(*final_hash));
-    return std::vector<grim::u8>(bytes.data(), bytes.data() + bytes.size());
+    return std::vector<u8>(bytes.data(), bytes.data() + bytes.size());
 }
 
-DemoPlaybackReport play(const std::vector<grim::u8>& map, const std::vector<grim::u8>& demo, grim::Status* status) {
+DemoPlaybackReport play(const std::vector<u8>& map, const std::vector<u8>& demo) {
     auto w = gtest::make_world(map, GameWorldConfig(), "demo_map");
     DemoPlayback p;
-    *status = p.begin(*w, grim::Span<const grim::u8>(demo.data(), demo.size()), GameWorldConfig());
-    if (*status) {
-        for (;;) {
-            const DemoPlayback::Step s = p.step();
-            if (s == DemoPlayback::Step::Tick) continue;
-            if (s == DemoPlayback::Step::Error) *status = p.error();
-            break;
-        }
-    }
+    REQUIRE(p.begin(*w, as_span(demo), GameWorldConfig()).ok());
+    DemoPlayback::Step step = DemoPlayback::Step::Tick;
+    while (step == DemoPlayback::Step::Tick) step = p.step();
+    CHECK(step == DemoPlayback::Step::End);
     const DemoPlaybackReport r = p.report();
     p.end();
     return r;
@@ -118,214 +106,108 @@ DemoPlaybackReport play(const std::vector<grim::u8>& map, const std::vector<grim
 
 }  // namespace
 
-TEST_CASE("demo: UserCmd wire format round trip") {
-    UserCmd c = gtest::cmd(123.0f, -45.0f, -127, 64, kButtonJump | kButtonSpell);
-    c.command_number = 0xDEADBEEF;
-    c.tick = 77;
-    c.fire_fraction = 200;
-    c.item_select = 3;
-    c.interp_ticks = 2;
-    u8 wire[kUserCmdWireBytes];
-    usercmd_serialize(c, wire);
-    CHECK(usercmd_deserialize(wire) == c);
-}
-
-TEST_CASE("demo: header and ops round trip through the writer and reader") {
-    DemoHeader h;
-    h.map_name.assign("lab_movement");
-    h.rng_seed = 7;
-    h.map_checksum = 0x1122334455667788ull;
-    h.move_vars.gravity = 700.0f;
-    h.move_vars_hash = move_vars_hash(h.move_vars);
-    h.items_hash = 99;
-    h.rules.respawn_time = 2.0f;
-    h.player_count = 2;
-    h.players[0].slot = 3;
-    h.players[0].team = kTeamWardens;
-    h.players[0].flags = kDemoPlayerBot;
-    h.players[0].name.assign("runner");
-    h.players[1].slot = 0;
-    h.players[1].name.assign("a very long name that will be cut at 31 chars");
-    std::vector<grim::u8> out;
-    DemoWriter w;
-    auto sink = [](const void* data, grim::usize size, void* user) {
-        auto* v = static_cast<std::vector<grim::u8>*>(user);
-        v->insert(v->end(), static_cast<const grim::u8*>(data), static_cast<const grim::u8*>(data) + size);
-        return true;
-    };
-    REQUIRE(w.begin(h, sink, &out));
-    w.tick(0);
-    const UserCmd c = gtest::cmd(90.0f, 10.0f, 127);
-    w.cmd(3, c);
-    w.add_player(5, kTeamCovenant, 0, "late");
-    w.tick_end(0x1234);
-    w.tick(1);
-    w.remove_player(5);
-    w.move_vars(move_vars_default());
-    w.rules(GameRules());
-    w.cheats(3, kEntGod);
-    w.kill_player(3);
-    w.fire_targets("gate_north");
-    w.tick_end(0x5678);
-    REQUIRE(w.finish(0x5678));
-
-    DemoReader r;
-    REQUIRE(r.open(grim::Span<const grim::u8>(out.data(), out.size())).ok());
-    CHECK(r.header().map_name == "lab_movement");
-    CHECK(r.header().rng_seed == 7);
-    CHECK(r.header().map_checksum == 0x1122334455667788ull);
-    CHECK(r.header().move_vars.gravity == 700.0f);
-    CHECK(r.header().rules.respawn_time == 2.0f);
-    CHECK(r.header().player_count == 2);
-    CHECK(r.header().players[0].slot == 3);
-    CHECK(r.header().players[0].flags == kDemoPlayerBot);
-    CHECK(r.header().players[0].name == "runner");
-    CHECK(r.header().players[1].name.size() == kDemoMaxNameLength);
-    DemoOp op;
-    const DemoOpType expect[] = {DemoOpType::Tick,       DemoOpType::Cmd,         DemoOpType::AddPlayer,
-                                 DemoOpType::TickEnd,    DemoOpType::Tick,        DemoOpType::RemovePlayer,
-                                 DemoOpType::MoveVars,   DemoOpType::Rules,       DemoOpType::Cheats,
-                                 DemoOpType::KillPlayer, DemoOpType::FireTargets, DemoOpType::TickEnd,
-                                 DemoOpType::End};
-    for (DemoOpType t : expect) {
-        REQUIRE(r.next(&op));
-        CHECK(op.type == t);
-        if (t == DemoOpType::Cmd) CHECK(op.cmd == c);
-        if (t == DemoOpType::AddPlayer) CHECK(op.name == "late");
-        if (t == DemoOpType::Cheats) CHECK(op.cheats == kEntGod);
-        if (t == DemoOpType::KillPlayer) CHECK(op.slot == 3);
-        if (t == DemoOpType::FireTargets) CHECK(op.name == "gate_north");
-    }
-    CHECK_FALSE(r.next(&op));
-    CHECK(r.complete());
-    CHECK(r.error().ok());
-    CHECK(r.trailer_tick_count() == 2);
-    CHECK(r.trailer_final_hash() == 0x5678);
-}
-
-TEST_CASE("demo: hostile input never crashes the reader") {
-    const std::vector<grim::u8> map = demo_map();
-    u64 hash = 0;
-    const std::vector<grim::u8> demo = record_session(map, 120, &hash);
-    DemoReader r;
-    REQUIRE(r.open(grim::Span<const grim::u8>(demo.data(), demo.size())).ok());
-
-    // Truncation at every length: either open fails or reading stops cleanly.
-    for (grim::usize len = 0; len < demo.size(); len += (len < 400 ? 1 : 37)) {
-        std::vector<grim::u8> cut(demo.begin(), demo.begin() + static_cast<long>(len));
-        DemoReader t;
-        if (!t.open(grim::Span<const grim::u8>(cut.data(), cut.size())).ok()) continue;
-        DemoOp op;
-        u32 guard = 0;
-        while (t.next(&op) && guard < 100000) ++guard;
-        CHECK_FALSE(t.complete());
-    }
-    // Random byte corruption: no crash; corruption is detected by validation
-    // or by the body checksum.
-    grim::Rng rng(1234);
-    u32 detected = 0;
-    for (int k = 0; k < 400; ++k) {
-        std::vector<grim::u8> bad = demo;
-        const u32 flips = 1 + rng.next_below(4);
-        for (u32 f = 0; f < flips; ++f)
-            bad[rng.next_below(static_cast<u32>(bad.size()))] ^= static_cast<grim::u8>(1 + rng.next_below(255));
-        DemoReader t;
-        if (!t.open(grim::Span<const grim::u8>(bad.data(), bad.size())).ok()) {
-            ++detected;
-            continue;
-        }
-        DemoOp op;
-        u32 guard = 0;
-        while (t.next(&op) && guard < 100000) ++guard;
-        if (!t.complete() || !t.error().ok()) ++detected;
-    }
-    CHECK(detected == 400);
-    // Random garbage.
-    for (int k = 0; k < 200; ++k) {
-        std::vector<grim::u8> junk(16 + rng.next_below(300));
-        for (auto& b : junk) b = static_cast<grim::u8>(rng.next_u32());
-        if (k % 2) std::memcpy(junk.data(), "GDEM\x01\0\0\0", 8);
-        DemoReader t;
-        if (t.open(grim::Span<const grim::u8>(junk.data(), junk.size())).ok()) {
-            DemoOp op;
-            u32 guard = 0;
-            while (t.next(&op) && guard < 100000) ++guard;
-        }
-    }
-    // Version mismatch is a clear Unsupported error.
-    std::vector<grim::u8> v2 = demo;
-    v2[4] = 2;
-    DemoReader t;
-    const grim::Status st = t.open(grim::Span<const grim::u8>(v2.data(), v2.size()));
-    CHECK(st.code() == grim::ErrorCode::Unsupported);
-    CHECK(std::strstr(st.error().message, "version 2") != nullptr);
-    CHECK_FALSE(t.open(grim::Span<const grim::u8>()).ok());
-}
-
-TEST_CASE("demo: a recorded session re-simulates bit-identically") {
-    const std::vector<grim::u8> map = demo_map();
-    u64 hash_a = 0, hash_b = 0;
-    const std::vector<grim::u8> demo_a = record_session(map, 400, &hash_a, true);
-    const std::vector<grim::u8> demo_b = record_session(map, 400, &hash_b, true);
-    // Same inputs, same simulation (run twice).
-    CHECK(hash_a == hash_b);
-    CHECK(demo_a == demo_b);
-    grim::Status st;
-    const DemoPlaybackReport r = play(map, demo_a, &st);
-    REQUIRE(st.ok());
+TEST_CASE("demo: a recorded session re-simulates bit-identically, on its own map only") {
+    const std::vector<u8> map = demo_map();
+    u64 hash = 0, hash_again = 0;
+    const std::vector<u8> demo = record_session(map, &hash);
+    CHECK(record_session(map, &hash_again) == demo);
+    CHECK(hash_again == hash);
+    DemoPlaybackReport r = play(map, demo);
     CHECK(r.complete);
     CHECK(r.ticks == 400);
     CHECK(r.mismatches == 0);
-    CHECK(r.final_hash == hash_a);
-    CHECK(r.recorded_final_hash == hash_a);
-    // A different map (checksum) is refused with a clear error.
-    MapBuilder other;
-    other.room(Vec3(-512, -512, 0), Vec3(512, 512, 256));
-    const std::vector<grim::u8> other_map = other.build("demo_map", 0x99);
-    auto w = gtest::make_world(other_map, GameWorldConfig(), "demo_map");
-    DemoPlayback p;
-    const grim::Status bad = p.begin(*w, grim::Span<const grim::u8>(demo_a.data(), demo_a.size()), GameWorldConfig());
-    CHECK(bad.code() == grim::ErrorCode::Unsupported);
-    // Without its trailer the demo is "incomplete" but plays.
-    std::vector<grim::u8> no_trailer(demo_a.begin(), demo_a.end() - 25);
-    const DemoPlaybackReport partial = play(map, no_trailer, &st);
-    CHECK(st.ok());
-    CHECK_FALSE(partial.complete);
-    CHECK(partial.ticks == 400);
-}
+    CHECK(r.final_hash == hash);
+    CHECK(r.recorded_final_hash == hash);
+    // Without its trailer the demo is incomplete but plays.
+    r = play(map, std::vector<u8>(demo.begin(), demo.end() - 25));
+    CHECK_FALSE(r.complete);
+    CHECK(r.ticks == 400);
 
-// Regression (review of the game client): the client reuses one DemoPlayback for every demo, and an accepted relit
-// checksum used to outlive end(), so a later demo on another build of the same map name played without its check.
-TEST_CASE("demo: an accepted relit checksum applies to one playback only") {
-    const std::vector<grim::u8> map = demo_map();
-    u64 hash = 0;
-    const std::vector<grim::u8> demo = record_session(map, 64, &hash, true);
-    const grim::Span<const grim::u8> span(demo.data(), demo.size());
-    MapBuilder other;
-    other.room(Vec3(-512, -512, 0), Vec3(512, 512, 256));
-    const std::vector<grim::u8> other_map = other.build("demo_map", 0x99);
-    auto w = gtest::make_world(other_map, GameWorldConfig(), "demo_map");
+    // A changed map is refused, unless its checksum was accepted: for that one playback.
+    auto w = gtest::make_world(demo_map(true), GameWorldConfig(), "demo_map");
     DemoPlayback p;
+    CHECK(p.begin(*w, as_span(demo), GameWorldConfig()).code() == grim::ErrorCode::Unsupported);
     p.accept_map_checksum(w->map_checksum());
-    REQUIRE(p.begin(*w, span, GameWorldConfig()).ok());
+    REQUIRE(p.begin(*w, as_span(demo), GameWorldConfig()).ok());
     CHECK_FALSE(p.report().hashes_comparable);
     p.end();
-    // Next playback, no acceptance: refused again.
-    CHECK(p.begin(*w, span, GameWorldConfig()).code() == grim::ErrorCode::Unsupported);
+    CHECK(p.begin(*w, as_span(demo), GameWorldConfig()).code() == grim::ErrorCode::Unsupported);
+
+    // Another format version, a corrupt byte, nothing.
+    std::vector<u8> bad = demo;
+    bad[4] = 2;
+    DemoReader reader;
+    const grim::Status st = reader.open(as_span(bad));
+    CHECK(st.code() == grim::ErrorCode::Unsupported);
+    CHECK(std::strstr(st.error().message, "version 2") != nullptr);
+    bad = demo;
+    bad[bad.size() / 2] ^= 0x10;
+    if (reader.open(as_span(bad)).ok()) {
+        DemoOp op;
+        while (reader.next(&op)) {
+        }
+        CHECK_FALSE(reader.complete());
+    }
+    CHECK_FALSE(reader.open(as_span({})).ok());
 }
 
-TEST_CASE("demo: zero heap allocations per tick with players, movers and triggers") {
-    const std::vector<grim::u8> map = demo_map();
+TEST_CASE("demo: a target name the reader would reject is not recorded") {
+    MapBuilder b;
+    b.room(Vec3(-512, -512, 0), Vec3(512, 512, 256));
+    b.spawn(Vec3(0, 0, 40));
+    const std::vector<u8> map = b.build("demo_map");
     auto w = gtest::make_world(map, GameWorldConfig(), "demo_map");
+    grim::Array<u8> bytes(grim::MemTag::Demo);
+    DemoRecorder rec;
+    REQUIRE(rec.open_memory(&bytes, demo_header_for_world(*w)).ok());
+    w->set_recorder(&rec);
+    for (const char* name : {"caf\xC3\xA9", "tab\tname", "bell\x07", "del\x7F", "ok_name"}) {
+        w->console_fire(name);
+        w->run_tick();
+    }
+    w->set_recorder(nullptr);
+    REQUIRE(rec.finish(w->state_hash()));
+    const std::vector<u8> demo(bytes.data(), bytes.data() + bytes.size());
+    const DemoPlaybackReport r = play(map, demo);
+    CHECK(r.complete);
+    CHECK(r.mismatches == 0);
+    DemoReader reader;
+    REQUIRE(reader.open(as_span(demo)).ok());
+    u32 fires = 0;
+    for (DemoOp op; reader.next(&op);) fires += op.type == DemoOpType::FireTargets ? 1u : 0u;
+    CHECK(fires == 1);
+}
+
+TEST_CASE("demo: a failing sink stops the writer") {
+    grim::usize budget = 100 * 1024;
+    auto limited = [](const void*, grim::usize size, void* user) {
+        grim::usize& left = *static_cast<grim::usize*>(user);
+        if (size > left) return false;
+        left -= size;
+        return true;
+    };
+    DemoWriter w;
+    REQUIRE(w.begin(DemoHeader{}, limited, &budget));
+    for (u32 t = 0; t < 20000 && !w.failed(); ++t) {
+        w.cmd(0, random_cmd(0, t));
+        w.tick_end(t);
+    }
+    CHECK(w.failed());
+    CHECK_FALSE(w.finish(1));
+    CHECK(w.bytes_written() <= 100u * 1024u);
+}
+
+TEST_CASE("demo: no heap allocation per tick with players, movers, triggers and a recorder") {
+    auto w = gtest::make_world(demo_map(), GameWorldConfig(), "demo_map");
     for (u32 i = 0; i < 3; ++i) REQUIRE(w->add_player("p", kTeamNone, true) >= 0);
-    grim::Array<grim::u8> bytes(grim::MemTag::Demo);
-    bytes.reserve(1 << 20);  // the memory sink appends: reserve so recording does not grow it
+    grim::Array<u8> bytes(grim::MemTag::Demo);
+    bytes.reserve(1 << 20);  // the memory sink appends
     DemoRecorder rec;
     REQUIRE(rec.open_memory(&bytes, demo_header_for_world(*w)).ok());
     w->set_recorder(&rec);
     u32 total = 0;
     for (u32 t = 0; t < 600; ++t) {
-        for (u32 slot = 0; slot < 3; ++slot) w->set_player_cmd(slot, random_cmd(5, slot, t));
+        for (u32 slot = 0; slot < 3; ++slot) w->set_player_cmd(slot, random_cmd(slot, t));
         grim::mem_begin_frame();
         w->run_tick();
         EntityState es;

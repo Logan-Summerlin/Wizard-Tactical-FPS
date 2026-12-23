@@ -1,6 +1,6 @@
 # Spellstrike pmove golden trajectory (tests/unit/pmove/pmove_golden_test.cpp).
 # Compared with a tolerance of 1/64 unit and 1/64 u/s per sample; the state hash is informational.
-# Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
+# Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens.
 name ledge_56_crouchjump
 description Crouch-jump onto the 56 ledge from standing against it: mounted
 movevars 0x8f09d3e9e7f87265

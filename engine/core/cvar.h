@@ -126,7 +126,6 @@ template <typename F>
 void cvar_for_each(F&& fn) {
     cvar_for_each([](Cvar& c, void* u) { (*static_cast<F*>(u))(c); }, &fn);
 }
-u32 cvar_count();
 
 // Appends `seta name "value"` lines (sorted by name) for every ARCHIVE cvar whose value differs from its baseline (its
 // default, see below). User-created ARCHIVE cvars are always written.

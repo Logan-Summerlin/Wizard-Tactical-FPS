@@ -11,9 +11,9 @@ namespace game {
 
 namespace {
 
-constexpr f32 kWarmupRespawnSeconds = 1.5f;  // sunder-rules.md 10
-constexpr f32 kKillCreditSeconds = 5.0f;     // economy.md 2.1: falls credit the last enemy within 5 s
-constexpr f32 kAssistDamage = 40.0f;         // damage to a victim that counts as an assist
+constexpr f32 kWarmupRespawnSeconds = 1.5f;
+constexpr f32 kKillCreditSeconds = 5.0f;  // falls credit the last enemy within 5 s
+constexpr f32 kAssistDamage = 40.0f;      // damage to a victim that counts as an assist
 constexpr u32 kMaxScratchWorlds = 8;
 
 // ---- Per-world scratch registry ----

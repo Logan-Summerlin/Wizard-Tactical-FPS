@@ -1,4 +1,4 @@
-// Spike D acceptance harness: a scripted shooter casts the Stormcaller and the Fireball at every training dummy of the
+// Damage model acceptance run: a scripted shooter casts the Stormcaller and the Fireball at every training dummy of the
 // loaded map and checks the damage against the model, then measures a Fireball jump.
 #pragma once
 

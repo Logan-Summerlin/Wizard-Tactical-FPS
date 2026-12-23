@@ -36,9 +36,6 @@ struct Vec3 {
 
     static constexpr Vec3 zero() { return Vec3(0.0f, 0.0f, 0.0f); }
     static constexpr Vec3 one() { return Vec3(1.0f, 1.0f, 1.0f); }
-    static constexpr Vec3 unit_x() { return Vec3(1.0f, 0.0f, 0.0f); }
-    static constexpr Vec3 unit_y() { return Vec3(0.0f, 1.0f, 0.0f); }
-    static constexpr Vec3 unit_z() { return Vec3(0.0f, 0.0f, 1.0f); }
 };
 
 struct Vec4 {
@@ -113,17 +110,6 @@ inline Vec3 normalize_or(Vec3 a, Vec3 fallback) {
     const f32 sq = length_sq(a);
     return sq > 1e-12f ? a * (1.0f / std::sqrt(sq)) : fallback;
 }
-// Normalises in place and returns the original length (0 leaves v at zero).
-inline f32 normalize_in_place(Vec3& v) {
-    const f32 len = length(v);
-    if (len > 1e-6f) {
-        v *= 1.0f / len;
-    } else {
-        v = Vec3();
-        return 0.0f;
-    }
-    return len;
-}
 
 constexpr Vec3 lerp(Vec3 a, Vec3 b, f32 t) { return a + (b - a) * t; }
 constexpr Vec3 min(Vec3 a, Vec3 b) { return Vec3(min(a.x, b.x), min(a.y, b.y), min(a.z, b.z)); }
@@ -136,14 +122,8 @@ inline bool nearly_equal(Vec3 a, Vec3 b, f32 tolerance = 1e-5f) {
     return nearly_equal(a.x, b.x, tolerance) && nearly_equal(a.y, b.y, tolerance) && nearly_equal(a.z, b.z, tolerance);
 }
 inline bool is_finite(Vec3 a) { return is_finite(a.x) && is_finite(a.y) && is_finite(a.z); }
-// v + dir * scale (Quake's VectorMA).
-constexpr Vec3 madd(Vec3 v, f32 scale, Vec3 dir) {
-    return Vec3(v.x + dir.x * scale, v.y + dir.y * scale, v.z + dir.z * scale);
-}
 // Component of v perpendicular to unit normal n.
 constexpr Vec3 reject(Vec3 v, Vec3 n) { return v - n * dot(v, n); }
-// Reflection of v about unit normal n.
-constexpr Vec3 reflect(Vec3 v, Vec3 n) { return v - n * (2.0f * dot(v, n)); }
 // Two unit vectors u, v perpendicular to the unit vector `dir` and to each other (u x v = dir).
 // Which pair you get is arbitrary but fixed for a given `dir`; used to spread points around an axis.
 inline void perpendicular_basis(Vec3 dir, Vec3* u, Vec3* v) {

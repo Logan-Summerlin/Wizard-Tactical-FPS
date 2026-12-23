@@ -37,17 +37,13 @@ bool render_initialized();
 // also detects size changes by itself, so this is an optimisation.
 void render_resize(i32 width, i32 height);
 
-const char* render_backend_name();   // "GL" or "D3D11"
-const char* render_vendor_string();  // GL_VENDOR or "vendor 0x8086"
+const char* render_backend_name();  // "GL" or "D3D11"
 // One line for logs and the console: "GL | llvmpipe (LLVM 15.0.7, 256 bits) | 4.5 (Core Profile) Mesa".
 const char* render_description();
 
 // True on D3D11 (clip-space depth 0..1); false on GL (-1..1). Pass this to
 // perspective()/ortho() and Frustum::from_matrix().
 bool render_depth_zero_to_one();
-// sg_features.origin_top_left: false on GL, where render-target textures are
-// stored bottom-up (flip V when sampling an offscreen pass result).
-bool render_origin_top_left();
 
 struct RenderCaps {
     bool bc_textures = false;  // BC1/BC3/BC4 sampling (else CPU decode at load)
@@ -63,7 +59,6 @@ const RenderCaps& render_caps();
 // Swapchain attributes: pipelines that render into the swapchain pass must use these (they are also sokol's defaults,
 // so a zero-initialised sg_pipeline_desc already matches).
 i32 render_sample_count();
-sg_pixel_format render_color_format();
 sg_pixel_format render_depth_format();
 
 // ---- Frame ----
@@ -92,7 +87,6 @@ struct RenderClear {
     bool stencil = true;
     u8 stencil_value = 0;
 };
-void render_set_clear(const RenderClear& clear);
 
 // The main 3D view of this frame (copied; matrices are computed with the backend depth convention). Stages read it
 // through RenderFrame::view. Reset to "no view" by render_begin_frame.

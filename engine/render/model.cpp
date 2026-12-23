@@ -1064,25 +1064,6 @@ Vec3 model_viewmodel_to_world(const RenderView& view, Vec3 viewmodel_point, f32 
     return transform_point(inverse_affine(view.view), mapped);
 }
 
-Vec3 model_skin_vertex(const Model& model, const gmdl::Vertex& v, const SkinMatrix* skin) {
-    const ModelQuantization q = model.quantization();
-    constexpr f32 kInv65535 = 1.0f / 65535.0f;
-    const Vec3 p(static_cast<f32>(v.pos[0]) * kInv65535 * q.pos_scale.x + q.pos_offset.x,
-                 static_cast<f32>(v.pos[1]) * kInv65535 * q.pos_scale.y + q.pos_offset.y,
-                 static_cast<f32>(v.pos[2]) * kInv65535 * q.pos_scale.z + q.pos_offset.z);
-    if (!skin || !model.skinned()) return p;
-    const u32 nb = model.bone_count();
-    const u32 b0 = v.bones[0] < nb ? v.bones[0] : 0;
-    const u32 b1 = v.bones[1] < nb ? v.bones[1] : 0;
-    const f32 w0 = static_cast<f32>(v.weights[0]) * (1.0f / 255.0f);
-    const f32 w1 = static_cast<f32>(v.weights[1]) * (1.0f / 255.0f);
-    f32 rows[12];
-    for (int k = 0; k < 12; ++k) rows[k] = skin[b0].m[k] * w0 + skin[b1].m[k] * w1;
-    return Vec3(rows[0] * p.x + rows[1] * p.y + rows[2] * p.z + rows[3],
-                rows[4] * p.x + rows[5] * p.y + rows[6] * p.z + rows[7],
-                rows[8] * p.x + rows[9] * p.y + rows[10] * p.z + rows[11]);
-}
-
 // ---- Internal hooks ----
 
 namespace model_detail {

@@ -16,7 +16,7 @@ inline constexpr u32 kMaxSpellShots = kMaxPellets;    // shots one command can p
 inline constexpr u32 kMaxCastsPerStep = 4;            // casts per command (intervals shorter than a tick)
 inline constexpr f32 kAccurateSpeedFraction = 0.34f;  // accurate-speed threshold
 inline constexpr f32 kWalkSpreadMargin = 0.10f;       // walk state up to (walk_scale + margin) x item speed
-inline constexpr f32 kAccurateSpeedTolerance = 0.5f;  // D-14: u/s above the threshold that still count as accurate
+inline constexpr f32 kAccurateSpeedTolerance = 0.5f;  // u/s above the threshold that still count as accurate
 inline constexpr f32 kViewKickRecovery = 10.0f;       // deg/s for view_kick items without a drift pattern
 inline constexpr u8 kSpellNoHeld = 0xFF;
 
@@ -41,10 +41,6 @@ struct SpellCaster {
     u32 status_end_tick[kStatusCount] = {};
     f32 recharge_scale = 1.0f;  // recharge times x this (the Wizard's Studious: 0.85)
 };
-
-// Builds a caster from the replicated PlayerState (client prediction; the caller sets
-// recharge_scale from the player's archetype).
-SpellCaster spell_caster_from_player_state(const PlayerState& ps);
 
 struct SpellStepParams {
     const SpellTable* spells = nullptr;

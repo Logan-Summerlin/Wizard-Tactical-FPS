@@ -1,6 +1,4 @@
-# Grimoire engine modules. Dependency rules (PROJECT_PLAN §5.2):
-#   engine/* never includes game/*.  Graphics/audio/platform modules are
-#   client-only; the dedicated server and tools never link them.
+# Grimoire engine modules.
 
 find_package(Threads REQUIRED)
 
@@ -24,7 +22,7 @@ grim_add_module(grim_nav       DIR "${CMAKE_CURRENT_SOURCE_DIR}/nav"
                 DEPS grim_core PRIVATE_DEPS tp_detour)
 
 if(GRIM_BUILD_CLIENT)
-    # shaders/<name>.glsl -> <build>/gen/shaders/<name>.glsl.h, for GL 4.1 and D3D11 (ADR-0004).
+    # shaders/<name>.glsl -> <build>/gen/shaders/<name>.glsl.h, for GL 4.1 and D3D11.
     find_program(GRIM_SHDC sokol-shdc HINTS "${GRIM_ROOT_DIR}/tools/bin")
     if(NOT GRIM_SHDC)
         message(FATAL_ERROR "sokol-shdc not found; fetch it with: python3 tools/fetch_tools.py")

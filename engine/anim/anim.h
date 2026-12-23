@@ -78,8 +78,6 @@ BoneMask bone_mask_subtree(const Model& model, std::string_view root_bone_name);
 // `mask` plus every ancestor of its bones (what compute_model_space needs to
 // evaluate only a subset, e.g. the hit box bones on the server).
 BoneMask bone_mask_with_ancestors(const Model& model, BoneMask mask);
-// Bones referenced by hit boxes, with their ancestors.
-BoneMask bone_mask_hitboxes(const Model& model);
 
 // ---- Matrices ----
 
@@ -102,9 +100,5 @@ Mat4 attachment_transform(const Model& model, std::span<const Mat4> model_space,
 u32 hitbox_obbs(const Model& model, std::span<const Mat4> model_space, const Mat4& entity, std::span<HitboxObb> out);
 
 // ---- Events ----
-
-// Writes the indices (Model::event) of clip `anim`'s events whose time frame / fps lies in [t0, t1) to `out`, in time
-// order, and returns how many were written (at most out.size()).
-u32 anim_events_crossed(const Model& model, u32 anim, f32 t0, f32 t1, bool loop, std::span<u32> out);
 
 }  // namespace grim

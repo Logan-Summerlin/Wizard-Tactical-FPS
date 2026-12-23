@@ -1,5 +1,4 @@
-// game.gdf -- project manifest of the Grimoire sandbox example
-// (engine/core/project.h, docs/design/projects.md).
+// game.gdf -- project manifest of the Grimoire sandbox example (engine/core/project.h).
 
 manifest 1
 

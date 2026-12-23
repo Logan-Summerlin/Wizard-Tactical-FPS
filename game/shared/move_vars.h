@@ -16,7 +16,7 @@ using grim::usize;
 
 // clang-format off
 #define GAME_MOVE_VARS(X)                                                                                              \
-    /* ---- PROJECT_PLAN 7.3 -------------------------------------------------------------------------------- */    \
+    /* ---- Ground and air movement ------------------------------------------------------------------------ */    \
     X(f32, gravity,          800.0f,  "800",   "sv_gravity",          0.0f, 10000.0f, "Gravity (u/s^2)")               \
     X(f32, maxspeed,         320.0f,  "320",   "sv_maxspeed",         0.0f, 2000.0f,  "Hard cap on any wish speed (u/s); real speed comes from the held item") \
     X(f32, accelerate,       5.5f,    "5.5",   "sv_accelerate",       0.0f, 100.0f,   "Ground acceleration")           \
@@ -30,19 +30,19 @@ using grim::usize;
     X(f32, duck_scale,       0.34f,   "0.34",  "sv_duck_scale",       0.0f, 1.0f,     "Ground wish speed multiplier fully crouched") \
     X(f32, duck_time,        0.25f,   "0.25",  "sv_duck_time",        0.001f, 5.0f,   "Ground crouch/stand transition time (s)") \
     X(f32, bhop_cap,         1.20f,   "1.20",  "sv_bhop_cap",         0.0f, 100.0f,   "Jump horizontal speed cap as a multiple of item speed (0 = uncapped)") \
-    X(u32, landing_penalty,  1u,      "1",     "sv_landing_penalty",  0.0f, 1.0f,     "Landing stamina slowdown (D-12) on/off") \
+    X(u32, landing_penalty,  1u,      "1",     "sv_landing_penalty",  0.0f, 1.0f,     "Landing stamina slowdown on/off") \
     X(u32, autobunnyhop,     0u,      "0",     "sv_autobunnyhop",     0.0f, 1.0f,     "Holding jump re-jumps on landing") \
     X(f32, edgefriction,     2.0f,    "2",     "sv_edgefriction",     0.0f, 100.0f,   "Friction multiplier near ledges") \
     X(f32, fall_safe,        580.0f,  "580",   "sv_fall_safe",        0.0f, 100000.0f, "Impact speed with no fall damage (u/s)") \
     X(f32, fall_fatal,       1024.0f, "1024",  "sv_fall_fatal",       1.0f, 100000.0f, "Impact speed that is lethal (u/s)") \
     X(f32, tagging,          0.55f,   "0.55",  "sv_tagging",          0.0f, 1.0f,     "Speed multiplier right after being hit") \
     X(f32, tagging_time,     0.4f,    "0.4",   "sv_tagging_time",     0.0f, 10.0f,    "Recovery time of tagging (s)") \
-    /* ---- Decisions D-11 / D-12 ------------------------------------------------------------------------- */    \
-    X(f32, accelerate_min_speed, 120.0f, "120", "sv_accelerate_min_speed", 0.0f, 2000.0f, "D-11: floor of the ground acceleration rate (u/s)") \
-    X(f32, landing_time,     0.5f,    "0.5",   "sv_landing_time",     0.0f, 10.0f,    "D-12: landing penalty duration (s)") \
-    X(f32, landing_slow,     0.80f,   "0.8",   "sv_landing_slow",     0.0f, 1.0f,     "D-12: speed factor right after landing") \
-    X(u32, landing_min_air_ticks, 4u, "4",     "sv_landing_min_air_ticks", 0.0f, 10000.0f, "D-12: airborne ticks before a landing is penalised") \
-    /* ---- Ground rules (PROJECT_PLAN 7.2, 7.4 step 1) ----------------------------------------------------- */    \
+    /* ---- Slow states and landing ------------------------------------------------------------------------ */    \
+    X(f32, accelerate_min_speed, 120.0f, "120", "sv_accelerate_min_speed", 0.0f, 2000.0f, "Floor of the ground acceleration rate (u/s)") \
+    X(f32, landing_time,     0.5f,    "0.5",   "sv_landing_time",     0.0f, 10.0f,    "Landing penalty duration (s)") \
+    X(f32, landing_slow,     0.80f,   "0.8",   "sv_landing_slow",     0.0f, 1.0f,     "Speed factor right after landing") \
+    X(u32, landing_min_air_ticks, 4u, "4",     "sv_landing_min_air_ticks", 0.0f, 10000.0f, "Airborne ticks before a landing is penalised") \
+    /* ---- Ground rules ----------------------------------------------------- */    \
     X(f32, standable_normal, 0.7f,    "0.7",   "sv_standable_normal", 0.0f, 1.0f,     "Floors need a normal z of at least this") \
     X(f32, ground_max_vz,    180.0f,  "180",   "sv_ground_max_vz",    0.0f, 10000.0f, "Upward speed above which the player is airborne (u/s)") \
     X(f32, maxvelocity,      3500.0f, "3500",  "sv_maxvelocity",      1.0f, 100000.0f, "Per-axis velocity clamp (u/s)") \
@@ -50,7 +50,7 @@ using grim::usize;
     X(f32, duck_fatigue_window, 1.0f, "1",     "sv_duck_fatigue_window", 0.0f, 10.0f, "A 3rd duck press within this many seconds of the 1st fatigues") \
     X(f32, duck_fatigue_time, 1.0f,   "1",     "sv_duck_fatigue_time", 0.0f, 10.0f,   "Duration of duck fatigue (s)") \
     X(f32, duck_fatigue_slow, 2.0f,   "2",     "sv_duck_fatigue_slow", 1.0f, 10.0f,   "Crouch transition time multiplier while fatigued") \
-    /* ---- Ladders and ivy (PROJECT_PLAN 7.7) -------------------------------------------------------------- */    \
+    /* ---- Ladders and ivy -------------------------------------------------------------- */    \
     X(f32, ladder_speed,     200.0f,  "200",   "sv_ladder_speed",     0.0f, 2000.0f,  "Ladder climb and strafe speed (u/s)") \
     X(f32, ladder_down_pitch, 25.0f,  "25",    "sv_ladder_down_pitch", -89.0f, 89.0f, "Looking down more than this (deg) makes forward climb down") \
     X(f32, ladder_jump_speed, 270.0f, "270",   "sv_ladder_jump_speed", 0.0f, 2000.0f, "Horizontal push of a jump off a ladder (u/s)") \

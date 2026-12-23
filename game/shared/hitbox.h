@@ -1,4 +1,4 @@
-// Character hit boxes for Phase 1. Arms are offset to the character's sides by its yaw (their AABB is the rotated box's
+// Simple character hit boxes. Arms are offset to the character's sides by its yaw (their AABB is the rotated box's
 // AABB). Pure functions (deterministic, no allocation), shared by the server's GameWorld::trace_shot and any
 // client-side debug drawing.
 #pragma once
@@ -49,7 +49,6 @@ inline constexpr u32 kMaxModelHitboxes = 20;
 
 enum class HitboxPose : u8 { Idle = 0, Run = 1, Crouch = 2, Count = 3 };
 inline constexpr u32 kHitboxPoseCount = 3;
-const char* hitbox_pose_name(HitboxPose pose);
 
 // Pose of a player from its movement state: crouched hull (or a ground crouch at least half way down) -> Crouch; moving
 // faster than kHitboxRunSpeed or airborne -> Run; otherwise Idle.
@@ -87,8 +86,6 @@ public:
     const ModelHitbox& box(HitboxPose pose, u32 i) const {
         return boxes_[static_cast<u32>(pose) < kHitboxPoseCount ? static_cast<u32>(pose) : 0][i < count_ ? i : 0];
     }
-    // xxHash64 of every box (server and client must use the same table).
-    u64 hash() const;
 
     // World-space boxes of a character standing with its feet at `feet`, facing `yaw_degrees`.
     void place(HitboxPose pose, Vec3 feet, f32 yaw_degrees, CharacterHitboxSet& out) const;

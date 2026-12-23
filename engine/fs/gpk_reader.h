@@ -50,9 +50,6 @@ public:
     const gpk::TocEntry& entry(u32 index) const;
     // Validated, NUL-terminated, normalised path of an entry.
     const char* name(u32 index) const;
-    bool is_compressed(u32 index) const { return (entry(index).flags & gpk::kEntryLz4) != 0; }
-    // Raw stored bytes of an entry (compressed or not).
-    std::span<const u8> stored_bytes(u32 index) const;
 
     // Reads (and decompresses) an entry into a new Blob. With verify the
     // content_hash is checked. nul_terminate adds a terminator after size().

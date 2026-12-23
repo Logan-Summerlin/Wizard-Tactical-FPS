@@ -178,10 +178,6 @@ Mat4 perspective_hfov(f32 hfov_radians, f32 aspect, f32 znear, f32 zfar, bool de
 // fov_desired semantics, Appendix A).
 f32 hor_plus_fov(f32 fov_at_4_3_radians, f32 aspect);
 Mat4 ortho(f32 left, f32 right, f32 bottom, f32 top, f32 znear, f32 zfar, bool depth_zero_to_one);
-// Right-handed look-at view matrix (camera looks down -Z, `up` maps to +Y).
-// The vectors here are in whatever space eye/target are given in.
-Mat4 look_at(Vec3 eye, Vec3 target, Vec3 up);
-
 // ---- Quaternions (unit quaternions represent rotations; Hamilton convention) ----
 constexpr Quat operator*(const Quat& a, const Quat& b) {
     return Quat(a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
@@ -195,9 +191,6 @@ Quat normalize(const Quat& q);
 // Inverse of a unit quaternion is its conjugate; this handles any length.
 Quat inverse(const Quat& q);
 Vec3 rotate(const Quat& q, Vec3 v);
-// Spherical interpolation along the shortest arc (falls back to nlerp for
-// nearly parallel inputs).
-Quat slerp(const Quat& a, const Quat& b, f32 t);
 // Normalised linear interpolation along the shortest arc.
 Quat nlerp(const Quat& a, const Quat& b, f32 t);
 Mat3 to_mat3(const Quat& q);

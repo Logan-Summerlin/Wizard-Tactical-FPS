@@ -24,7 +24,7 @@ enum SpellEventKind : u8 {
     kSpellEvSignature,  // archetypes: a signature cast, refused, refunded; an archetype pick refused; a heal
     kSpellEvChannelStart,
     kSpellEvChannelStop,
-    kSpellEvHeal,  // a heal field's first heal of a player (arsenal-v2 2.8; the client's "healed" voice line)
+    kSpellEvHeal,  // a heal field's first heal of a player (the client's "healed" voice line)
     kSpellEvCount,
 };
 inline constexpr u8 kSpellEvKindMask = 0x3F;

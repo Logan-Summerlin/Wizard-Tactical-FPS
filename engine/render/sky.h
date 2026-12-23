@@ -24,8 +24,6 @@ void sky_shutdown();
 bool sky_load(std::string_view path);
 void sky_unload();
 bool sky_loaded();
-// Face size of the loaded cube (after r_sky_size), 0 when none.
-i32 sky_face_size();
 // "textures/sky/<name>" of the loaded sky ("" when none).
 std::string_view sky_name();
 

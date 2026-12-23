@@ -22,18 +22,8 @@ struct Handle {
     static constexpr Handle invalid() { return Handle{}; }
 };
 
-inline constexpr u32 kHandle32IndexBits = 11;
-inline constexpr u32 kHandle32GenerationBits = 21;
-inline constexpr u32 kHandle32MaxIndex = (1u << kHandle32IndexBits) - 1u;
-inline constexpr u32 kHandleGenerationMask = (1u << kHandle32GenerationBits) - 1u;
-
-// index in bits 0..10, generation in bits 11..31. Requires index < 2048.
-constexpr u32 pack_handle32(Handle handle) {
-    return (handle.index & kHandle32MaxIndex) | ((handle.generation & kHandleGenerationMask) << kHandle32IndexBits);
-}
-constexpr Handle unpack_handle32(u32 packed) {
-    return Handle{packed & kHandle32MaxIndex, packed >> kHandle32IndexBits};
-}
+// Generations use 21 bits, so a handle with an 11-bit index (EntityHandle) packs into 32.
+inline constexpr u32 kHandleGenerationMask = (1u << 21) - 1u;
 
 template <typename T>
 class HandleMap {
@@ -99,12 +89,6 @@ public:
         if (!valid(handle)) return false;
         release_slot(handle.index);
         return true;
-    }
-
-    // Handle of the live object in slot `index`, or an invalid handle.
-    Handle handle_at(u32 index) const {
-        if (index >= capacity_ || !slots_[index].live) return Handle{};
-        return Handle{index, slots_[index].generation};
     }
 
     // fn(Handle, T&) for every live object in slot order; fn may remove the

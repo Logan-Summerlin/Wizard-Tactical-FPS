@@ -1,5 +1,5 @@
 // LoopbackTransport: in-process transport through a LoopbackHub (no sockets). Used by the listen server (the local
-// client talks to the in-process server), offline practice with bots, Spike C's single-process mode and deterministic
+// client talks to the in-process server), offline practice with bots, spike_netsim's single-process mode and deterministic
 // tests.
 #pragma once
 
@@ -20,7 +20,6 @@ public:
     LoopbackHub(const LoopbackHub&) = delete;
     LoopbackHub& operator=(const LoopbackHub&) = delete;
 
-    u32 endpoint_count() const;
     // The listening endpoint, or nullptr.
     LoopbackTransport* server() const { return server_; }
 

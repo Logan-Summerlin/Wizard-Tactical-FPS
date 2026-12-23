@@ -1,4 +1,4 @@
-// spike_netsim: Spike C. Runs a dedicated server and N headless clients with prediction under fake network conditions
+// spike_netsim: netcode load test. Runs a dedicated server and N headless clients with prediction under fake network conditions
 // and reports stability, prediction, bandwidth, server and interpolation numbers; exits non-zero when the gate fails.
 #include <algorithm>
 #include <chrono>
@@ -876,12 +876,8 @@ int main(int argc, char** argv) {
         usage();
         return 2;
     }
-    grim::MemoryConfig mem;
-    mem.level_arena_bytes = 8 * grim::kMiB;
-    mem.frame_arena_bytes = 256 * grim::kKiB;
-    mem.budgets[static_cast<grim::usize>(grim::MemTag::Network)] = 96 * grim::kMiB;
-    mem.budgets[static_cast<grim::usize>(grim::MemTag::Map)] = 256 * grim::kMiB;
-    grim::memory_init(mem);
+    grim::mem_set_budget(grim::MemTag::Network, 96 * grim::kMiB);
+    grim::mem_set_budget(grim::MemTag::Map, 256 * grim::kMiB);
     if (!opt.verbose) grim::log_set_min_level(grim::LogLevel::Info);
 
     grim::FsConfig fs;

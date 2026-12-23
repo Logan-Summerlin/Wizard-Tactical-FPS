@@ -4,8 +4,9 @@
 #include <doctest.h>
 
 #include <cmath>
-#include <cstdio>
+#include <fstream>
 #include <memory>
+#include <sstream>
 #include <string>
 
 #include "engine/core/rng.h"
@@ -19,16 +20,6 @@
 using namespace game;
 
 namespace {
-
-std::string read_text(const std::string& path) {
-    std::FILE* f = std::fopen(path.c_str(), "rb");
-    if (!f) return {};
-    std::string text;
-    char buf[4096];
-    for (size_t n; (n = std::fread(buf, 1, sizeof(buf), f)) > 0;) text.append(buf, n);
-    std::fclose(f);
-    return text;
-}
 
 // The direction's offset from forward (+x) in degrees: yaw left, pitch up.
 void append_dir(grim::TextBuilder& out, grim::Vec3 d) {
@@ -109,44 +100,25 @@ std::string build_golden(const ItemTable& items, const SpellTable& spells) {
 }  // namespace
 
 TEST_CASE("spread and drift: every item matches tests/golden/spells/spread_drift.golden") {
-    const std::string defs = read_text(grim_test::source_path("content/defs/items.gdf"));
-    REQUIRE(!defs.empty());
+    const std::string defs = grim_test::read_source_text("content/defs/items.gdf");
     auto items = std::make_unique<ItemTable>();
     auto spells = std::make_unique<SpellTable>();
     REQUIRE(items->load_gdf(defs, "items.gdf").ok());
     REQUIRE(spells->load_gdf(defs, "items.gdf", *items).ok());
     const std::string actual = build_golden(*items, *spells);
-    const std::string path = grim_test::source_path("tests/golden/spells/spread_drift.golden");
-    if (grim_test::g_update_goldens) {
-        std::FILE* f = std::fopen(path.c_str(), "wb");
-        REQUIRE(f);
-        std::fwrite(actual.data(), 1, actual.size(), f);
-        std::fclose(f);
-        MESSAGE("rewrote " << path);
+    const char* const path = "tests/golden/spells/spread_drift.golden";
+    if (grim_test::g_update_goldens) std::ofstream(grim_test::source_path(path), std::ios::binary) << actual;
+    // Line by line, so that a failure names the item.
+    std::istringstream want(grim_test::read_source_text(path)), got(actual);
+    std::string expected_line, line;
+    while (std::getline(want, expected_line)) {
+        std::getline(got, line);
+        REQUIRE(line == expected_line);
     }
-    const std::string expected = read_text(path);
-    REQUIRE_MESSAGE(!expected.empty(), "missing " << path << " (run with --update-goldens)");
-    // Compare line by line so a failure names the item.
-    size_t a = 0, b = 0;
-    u32 line = 1;
-    while (a < expected.size() || b < actual.size()) {
-        const size_t ea = expected.find('\n', a);
-        const size_t eb = actual.find('\n', b);
-        const std::string le = expected.substr(a, ea == std::string::npos ? std::string::npos : ea - a);
-        const std::string la = actual.substr(b, eb == std::string::npos ? std::string::npos : eb - b);
-        INFO("line " << line);
-        REQUIRE(le == la);
-        if (ea == std::string::npos || eb == std::string::npos) {
-            CHECK(ea == eb);
-            break;
-        }
-        a = ea + 1;
-        b = eb + 1;
-        ++line;
-    }
+    CHECK_FALSE(std::getline(got, line));
 }
 
-TEST_CASE("spread and drift: the accurate-speed threshold has a 0.5 u/s tolerance (D-14)") {
+TEST_CASE("spread and drift: the accurate-speed threshold has a 0.5 u/s tolerance") {
     const MoveVars vars = move_vars_default();
     const f32 item_speed = 250.0f;
     const f32 accurate = item_speed * kAccurateSpeedFraction;

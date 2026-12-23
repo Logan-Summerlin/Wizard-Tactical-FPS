@@ -12,7 +12,6 @@ namespace game {
 void sv_spells_init();
 // Unregisters the system and frees every SpellWorld.
 void sv_spells_shutdown();
-bool sv_spells_registered();
 
 // The spell state of a loaded world (nullptr when none: system not
 // registered when the map loaded, or the world is not loaded).

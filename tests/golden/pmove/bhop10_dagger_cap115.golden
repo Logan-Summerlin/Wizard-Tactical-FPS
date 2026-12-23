@@ -1,6 +1,6 @@
 # Spellstrike pmove golden trajectory (tests/unit/pmove/pmove_golden_test.cpp).
 # Compared with a tolerance of 1/64 unit and 1/64 u/s per sample; the state hash is informational.
-# Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens (docs/design/pmove.md).
+# Regenerate ONLY with a design sign-off: grim_tests_pmove --update-goldens.
 name bhop10_dagger_cap115
 description Bhop strip: 10 perfect hops, cap 1.15 with the D-12 landing penalty (avg ~272)
 movevars 0x9f1e3856495e01b1

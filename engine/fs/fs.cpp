@@ -1,5 +1,5 @@
 // Grimoire virtual filesystem: mount table, search path, case-insensitive loose-file lookup, reading, listing,
-// user-directory writes, hot reload and console commands. See fs.h and.
+// user-directory writes, hot reload and console commands. See fs.h.
 #include "engine/fs/fs.h"
 
 #include <algorithm>
@@ -951,12 +951,6 @@ void fs_unmount_all() {
     clear_dir_cache(s);
 }
 
-u32 fs_mount_count() {
-    FsState& s = state();
-    std::shared_lock<std::shared_mutex> lock(s.mounts_mutex);
-    return s.mount_count;
-}
-
 Status fs_init(const FsConfig& config) {
     FsState& s = state();
     if (s.initialized) {
@@ -1040,13 +1034,6 @@ bool fs_exists(std::string_view path) {
     std::shared_lock<std::shared_mutex> lock(s.mounts_mutex);
     Location loc;
     return locate(s, npath, len, hash_bytes(npath, len), &loc);
-}
-
-Result<u64> fs_size(std::string_view path) {
-    FsFileInfo info;
-    Status st = fs_stat(path, &info);
-    if (!st) return st.error();
-    return info.size;
 }
 
 Status fs_stat(std::string_view path, FsFileInfo* out) {
@@ -1193,26 +1180,6 @@ u32 fs_pack_count() {
     return n;
 }
 
-bool fs_pack_info(u32 index, FsPackInfo* out) {
-    FsState& s = state();
-    std::shared_lock<std::shared_mutex> lock(s.mounts_mutex);
-    u32 n = 0;
-    for (u32 i = 0; i < s.mount_count; ++i) {
-        const Mount* m = s.mounts[i];
-        if (m->kind != MountKind::Pack) continue;
-        if (n++ != index) continue;
-        if (out) {
-            *out = FsPackInfo{};
-            str_copy(out->path, sizeof(out->path), m->root);
-            out->manifest_checksum = m->pack->manifest_checksum();
-            out->file_count = m->pack->file_count();
-            out->mapped = m->pack->is_mapped();
-        }
-        return true;
-    }
-    return false;
-}
-
 u64 fs_pure_checksum() {
     FsState& s = state();
     std::shared_lock<std::shared_mutex> lock(s.mounts_mutex);
@@ -1256,12 +1223,6 @@ void fs_unwatch(FsWatchId id) {
         w.pending = false;
     }
     if (!s.polling) compact_watches(s);
-}
-
-u32 fs_watch_count() {
-    u32 n = 0;
-    for (const Watch& w : state().watches) n += w.id != 0 ? 1u : 0u;
-    return n;
 }
 
 void fs_poll_watches(bool force) {

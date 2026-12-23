@@ -26,8 +26,6 @@ void render_scene_shutdown();
 void render_scene_set_map(const BspMap* map, const CollisionWorld* collision);
 const BspMap* render_scene_map();
 const CollisionWorld* render_scene_collision();
-// Incremented by every render_scene_set_map call.
-u32 render_scene_map_generation();
 
 // Light grid sample at `p` (BspMap::sample_light_grid), or
 // kNeutralLightSample without a map / light grid.

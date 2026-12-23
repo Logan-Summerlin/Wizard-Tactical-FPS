@@ -70,11 +70,6 @@ void bench_record(Bench& b, f64 ms) {
 
 int main(int argc, char** argv) {
     cmdline_init(argc, argv);
-    MemoryConfig memory_config;
-    if (!memory_init(memory_config)) {
-        std::fprintf(stderr, "modelview: memory initialisation failed\n");
-        return 1;
-    }
     ConsoleHost console;
     console.init_buffer();
     log_info("modelview (Grimoire models + effects viewer)");
@@ -207,6 +202,5 @@ int main(int argc, char** argv) {
     window_destroy();
     fs_shutdown();
     platform_shutdown();
-    memory_shutdown();
     return exit_code;
 }

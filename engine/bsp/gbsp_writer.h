@@ -40,14 +40,9 @@ public:
     // Builds the Visibility lump from decompressed rows (num_clusters rows of (num_clusters + 7) / 8 bytes each). The
     // compressed lump is owned by the writer. Does not touch the header flags (set kHeaderHasVis yourself).
     void set_visibility_rows(u32 num_clusters, Span<const u8> rows);
-    // Raw Visibility lump bytes (tests, pass-through).
-    void set_visibility_lump(Span<const u8> lump) { set_raw(gbsp::kLumpVisibility, lump.data(), lump.size()); }
 
     // Light grid: header + cells (dims[0] * dims[1] * dims[2] cells, x fastest).
     void set_light_grid(const gbsp::LightGridHeader& header, Span<const gbsp::LightGridCell> cells);
-
-    // The NavMesh lump bytes (gbsp::NavMeshHeader + tile; engine/nav).
-    void set_nav_mesh(Span<const u8> v) { set_raw(gbsp::kLumpNavMesh, v.data(), v.size()); }
 
     // Any lump by id (the bytes are referenced, not copied).
     void set_raw(gbsp::LumpId id, const void* data, usize bytes);

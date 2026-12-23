@@ -48,12 +48,9 @@ public:
     // `rotation_origin` becomes gbsp::Model::origin. Models do not nest.
     u32 begin_model(Vec3 rotation_origin = Vec3());
     u32 end_model();
-    bool in_model() const { return current_model_ != 0; }
 
     u32 model_count() const { return static_cast<u32>(models_.size()); }
     u32 brush_count() const;
-    // Index in the emitted Brushes array of brush `local` of `model`.
-    u32 global_brush_index(u32 model, u32 local) const;
 
     // Emits the gbsp arrays (planes deduplicated) and returns a view of
     // them, valid until the builder is modified or destroyed.

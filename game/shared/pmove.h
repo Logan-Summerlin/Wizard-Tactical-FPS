@@ -65,7 +65,7 @@ struct PmoveState {
     f32 duck_amount = 0.0f;                      // 0 standing .. 1 crouched (ground transition progress; drives anims)
     f32 duck_fatigue_timer = 0.0f;               // > 0 while duck-spam fatigued (s)
     f32 duck_press_age[2] = {1000.0f, 1000.0f};  // seconds since the last / second-last duck press
-    f32 landing_timer = 0.0f;                    // D-12 landing penalty remaining (s)
+    f32 landing_timer = 0.0f;                    // landing penalty remaining (s)
     f32 tag_timer = 0.0f;                        // tagging slowdown remaining (s)
     f32 water_jump_timer = 0.0f;                 // water jump remaining (s)
     f32 ladder_cooldown = 0.0f;                  // no ladder attach while > 0 (s)
@@ -126,8 +126,6 @@ public:
     const grim::CollisionWorld* world() const { return world_; }
     // Boxes are borrowed: keep the memory alive while pmove runs.
     void set_boxes(grim::Span<const PmoveBox> boxes) { boxes_ = boxes; }
-    // Brush model ignored by trace() (e.g. a mover the player rides), -1 none.
-    void set_skip_model(i32 model) { skip_model_ = model; }
     // Optional surface id per brush (indexed by TraceResult::brush).
     void set_brush_surfaces(grim::Span<const u8> surfaces) { brush_surfaces_ = surfaces; }
 
@@ -208,7 +206,7 @@ inline Vec3 pmove_eye_position(const PmoveState& s) { return s.origin + Vec3(0.0
 // Eye height used for gameplay (hitscan origin): not smoothed, hull based.
 inline f32 pmove_hull_eye_offset(const PmoveState& s) { return pmove_ducked(s) ? kEyeOffsetDuck : kEyeOffsetStand; }
 
-// Current D-12 landing factor (1 when no penalty is running).
+// Current landing factor (1 when no penalty is running).
 f32 pmove_landing_factor(const PmoveState& state, const MoveVars& vars);
 // Current tagging factor (sv_tagging right after a hit, recovering linearly
 // to 1 over sv_tagging_time).
@@ -228,7 +226,7 @@ bool pmove_state_equal(const PmoveState& a, const PmoveState& b);
 grim::u64 pmove_state_hash(const PmoveState& state, grim::u64 seed = 0);
 
 // ---- Core algorithms, exposed for tests and other movers ----
-// Ground acceleration with the D-11 rate floor (pass rate_floor = 0 for the plain 7.5 form).
+// Ground acceleration with the rate floor (pass rate_floor = 0 for the plain 7.5 form).
 void pmove_accelerate(Vec3& vel, Vec3 wishdir, f32 wishspeed, f32 accel, f32 rate_floor, f32 dt);
 // Air acceleration: target clamped to wishcap, rate uses the full wishspeed.
 void pmove_air_accelerate(Vec3& vel, Vec3 wishdir, f32 wishspeed, f32 accel, f32 wishcap, f32 dt);

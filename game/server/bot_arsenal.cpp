@@ -35,9 +35,6 @@ constexpr f32 kAimTolerance = 1.5f;      // degrees: on the point
 constexpr f32 kHullGrow = 20.0f;         // a barrier's box grown by about a hull's half width
 constexpr f32 kMaxLobPitch = 80.0f;
 
-const char* const kAltNames[] = {"none", "wall", "lob", "bomb", "item_wall"};
-static_assert(sizeof(kAltNames) / sizeof(kAltNames[0]) == static_cast<u32>(BotAltKind::Count), "alt names");
-
 f32 wrap180(f32 a) {
     while (a >= 180.0f) a -= 360.0f;
     while (a < -180.0f) a += 360.0f;
@@ -208,11 +205,6 @@ bool choose_item_wall(const BotContext& ctx, const PlayerComponent& p, BotGoal g
 }
 
 }  // namespace
-
-const char* bot_alt_kind_name(BotAltKind kind) {
-    const u32 i = static_cast<u32>(kind);
-    return i < static_cast<u32>(BotAltKind::Count) ? kAltNames[i] : "?";
-}
 
 BotAltKind bot_alt_kind(const CastDef& cd, u8 cast) {
     if (cd.delivery == CastDelivery::Barrier) return cast == 0 ? BotAltKind::ItemWall : BotAltKind::Wall;

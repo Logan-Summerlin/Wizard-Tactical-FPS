@@ -85,12 +85,8 @@ struct TickHistogram {
 
 // Memory budgets of a server and the optional log file (-log).
 void init_memory_and_log() {
-    grim::MemoryConfig mem;
-    mem.level_arena_bytes = 8 * grim::kMiB;  // the server does not use the level arena for render data
-    mem.frame_arena_bytes = 256 * grim::kKiB;
     // NetServer: per-client snapshot entity rings (~0.5 MB each) and tables.
-    mem.budgets[static_cast<grim::usize>(grim::MemTag::Network)] = 32 * grim::kMiB;
-    grim::memory_init(mem);
+    grim::mem_set_budget(grim::MemTag::Network, 32 * grim::kMiB);
     if (const char* log_path = grim::cmdline_value("-log")) {
         if (!grim::log_open_file(log_path)) grim::log_warn("ds: cannot open log file '%s'", log_path);
     }

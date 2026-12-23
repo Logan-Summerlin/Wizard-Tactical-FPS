@@ -1,14 +1,14 @@
-// Deterministic network simulation: one server and three headless clients over LoopbackTransport + FakeNetConditions
-// with a manual clock. Checks connection stability, prediction consistency, reconciliation, interpolation and the
-// snapshot path end to end.
+// A real server and headless clients over simulated networks with a manual clock (netsim_test_util.h): prediction,
+// reconciliation, interpolation, snapshots, rates, access control and hostile clients, end to end.
 #include <doctest.h>
 
-#include <cstdio>
+#include <map>
 #include <string>
+#include <vector>
 
 #include "engine/core/cvar.h"
 #include "engine/core/rng.h"
-
+#include "game/shared/net_fields.h"
 #include "netsim_test_util.h"
 
 using namespace game;
@@ -16,179 +16,164 @@ using namespace netsim_test;
 
 namespace {
 
-struct Totals {
-    u64 checked = 0;
-    u64 errors = 0;
-    u64 errors_character = 0;
-    u64 exact_mismatch = 0;
-    u64 replays = 0;
-    u64 reconciles = 0;
-    u32 replays_max = 0;
-    u64 snapshots = 0;
-    u64 snapshot_bytes = 0;
-    u64 interp_frames = 0;
-    u64 interp_backwards = 0;
-    u64 interp_frozen = 0;
-    u64 cmds = 0;
-    u64 events = 0;
-    u64 kinds[kPredErrKinds] = {};
-};
-
-Totals totals(const Sim& sim) {
-    Totals t;
-    for (const auto& b : sim.bots) {
-        const NetClientStats& s = b->client().stats();
-        t.checked += s.pred_checked;
-        t.errors += s.pred_errors;
-        t.errors_character += s.pred_errors_kind[kPredErrCharacter];
-        for (u32 k = 0; k < kPredErrKinds; ++k) t.kinds[k] += s.pred_errors_kind[k];
-        t.exact_mismatch += s.pred_exact_mismatch;
-        t.replays += s.replays;
-        t.reconciles += s.reconciles;
-        if (s.replays_max > t.replays_max) t.replays_max = s.replays_max;
-        t.snapshots += s.snapshots_received;
-        t.snapshot_bytes += s.snapshot_bytes;
-        t.interp_frames += s.interp_frames;
-        t.interp_backwards += s.interp_backwards;
-        t.interp_frozen += s.interp_frozen;
-        t.cmds += s.cmds_generated;
-        t.events += s.events_released;
-    }
-    return t;
+SimOptions perfect_network(u32 clients) {
+    SimOptions o;
+    o.lag_ms = 0.0f;
+    o.loss_pct = 0.0f;
+    o.clients = clients;
+    return o;
 }
 
-void report(const char* label, const Sim& sim, const Totals& t) {
-    MESSAGE(std::string(label)
-            << ": " << sim.ticks << " ticks, " << t.cmds << " cmds, checked " << t.checked << ", errors " << t.errors
-            << " (character " << t.kinds[kPredErrCharacter] << ", mover " << t.kinds[kPredErrMover] << ", server-input "
-            << t.kinds[kPredErrServerInput] << ", teleport " << t.kinds[kPredErrTeleport] << ", other "
-            << t.kinds[kPredErrOther] << "), exact mismatches " << t.exact_mismatch << ", replays/snapshot "
-            << (t.reconciles ? static_cast<double>(t.replays) / static_cast<double>(t.reconciles) : 0.0) << " (max "
-            << t.replays_max << "), snapshots " << t.snapshots << " avg "
-            << (t.snapshots ? static_cast<double>(t.snapshot_bytes) / static_cast<double>(t.snapshots) : 0.0)
-            << " B, frozen frames " << t.interp_frozen << ", events " << t.events);
-    for (u32 i = 0; i < sim.bots.size(); ++i) {
-        NetServerClientInfo info;
-        sim.server->client_info(i, &info);
-        const NetClient& c = sim.bots[i]->client();
-        MESSAGE("  bot" << i << ": lead " << c.command_lead() << " ticks, server buffer avg " << info.cmd_buffer_avg
-                        << ", starved " << info.cmds_starved << ", lost " << info.cmds_lost << ", overflow "
-                        << info.cmds_overflow << ", rtt " << c.connection_stats().rtt_ms << " ms, pending "
-                        << c.pending_cmds() << ", resnaps " << c.stats().cmd_resnaps << ", bursts "
-                        << c.stats().cmd_bursts);
+// What the server sent about one of its ticks.
+struct ServerFrame {
+    PlayerState players[kMaxPlayers];
+    bool valid[kMaxPlayers] = {};
+    std::vector<SnapshotEntity> entities;
+};
+
+// As replicated_type() in sv_net.cpp.
+bool replicated(const EntityState& s) {
+    const EntityType type = static_cast<EntityType>(s.type);
+    const bool point = type == EntityType::Info || type == EntityType::Trigger || type == EntityType::Light;
+    return !point || s.model_id != 0;
+}
+
+ServerFrame capture(const GameWorld& w) {
+    ServerFrame f;
+    for (u32 s = 0; s < kMaxPlayers; ++s) f.valid[s] = w.fill_player_state(s, f.players[s]);
+    for (u32 i = 1; i < w.entities().high_water(); ++i) {
+        SnapshotEntity e;
+        if (!w.fill_entity_state(i, e.state) || !replicated(e.state)) continue;
+        e.number = static_cast<u16>(i);
+        net_quantize_copy(entity_state_fields(), &e.state, &e.state);
+        f.entities.push_back(e);
+    }
+    return f;
+}
+
+// A delta applied to a wrong base would leave a difference behind.
+void check_snapshot(const NetClient& c, const ServerFrame& sent) {
+    const PlayerState& player = c.server_player();
+    REQUIRE(sent.valid[player.slot]);
+    CHECK(net_first_difference(player_state_fields(), &player, &sent.players[player.slot]) == nullptr);
+    const grim::Span<const SnapshotEntity> got = c.latest_entities();
+    REQUIRE(got.size() == sent.entities.size());
+    for (usize i = 0; i < got.size(); ++i) {
+        CHECK(got[i].number == sent.entities[i].number);
+        CHECK(net_first_difference(entity_state_fields(), &got[i].state, &sent.entities[i].state) == nullptr);
+    }
+}
+
+// The entities a client sees are the server's: the same numbers, handles, types and (the ones at rest) the same places.
+void check_same_entities(const GameWorld& w, const NetClient& c) {
+    CHECK(c.entity_count() + 1 >= w.player_count());
+    for (u32 i = 0; i < c.entity_count(); ++i) {
+        const EntityState& got = c.entity(i);
+        CAPTURE(got.number);
+        EntityState sent{}, want{};
+        REQUIRE(w.fill_entity_state(got.number, sent));
+        net_quantize_copy(entity_state_fields(), &sent, &want);
+        CHECK(got.handle == want.handle);
+        CHECK(got.type == want.type);
+        CHECK(got.brush_model == want.brush_model);
+        CHECK(got.held_item == want.held_item);
+        if (want.velocity == Vec3()) CHECK(length(got.origin - want.origin) < 0.25f);
     }
 }
 
 }  // namespace
 
-TEST_CASE("netsim: no loss, no lag - prediction matches the server exactly") {
-    SimOptions o;
-    o.lag_ms = 0.0f;
-    o.loss_pct = 0.0f;
-    o.seconds = 6.0;
-    Sim sim(o);
-    sim.run(o.seconds);
-    const Totals t = totals(sim);
-    report("0 ms / 0%", sim, t);
-    CHECK(sim.unexpected_disconnects() == 0);
-    for (const auto& b : sim.bots) CHECK(b->client().state() == NetClientState::Active);
-    CHECK(t.checked > 900);
-    // Plan 18.1 "prediction consistency": zero errors without loss (other
-    // characters aside: their hulls are only known as of the last snapshot).
-    CHECK(t.errors - t.errors_character == 0);
-    CHECK(t.interp_backwards == 0);
-    CHECK(sim.server->stats().disconnects == 0);
-}
-
-TEST_CASE("netsim: 100 ms RTT, 2% loss - stable, predicted, reconciled, interpolated") {
-    SimOptions o;
-    o.lag_ms = 50.0f;
-    o.loss_pct = 2.0f;
-    o.seconds = 10.0;
-    Sim sim(o);
-    sim.run(o.seconds);
-    const Totals t = totals(sim);
-    report("100 ms / 2%", sim, t);
-    CHECK(sim.unexpected_disconnects() == 0);
-    CHECK(sim.server->stats().disconnects == 0);
-    CHECK(sim.server->active_count() == o.clients);
-    for (const auto& b : sim.bots) {
-        CHECK(b->client().state() == NetClientState::Active);
-        CHECK(b->client().local_view().valid);
+TEST_CASE("netsim: clients stay connected and predict, reconcile and interpolate the server's state on any network") {
+    struct Case {
+        f32 lag, jitter, loss, dup;
+    };
+    for (const Case& k : {Case{0, 0, 0, 0}, Case{50, 0, 2, 0}, Case{40, 35, 3, 10}, Case{100, 60, 15, 15}}) {
+        CAPTURE(k.lag);
+        CAPTURE(k.loss);
+        SimOptions o;
+        o.lag_ms = k.lag;
+        o.jitter_ms = k.jitter;
+        o.loss_pct = k.loss;
+        o.duplicate_pct = k.dup;
+        Sim sim(o);
+        std::map<u32, ServerFrame> history;
+        u32 compared[3] = {}, last_tick[3] = {};
+        sim.run(8.0, [&] {
+            history[sim.world->tick()] = capture(*sim.world);
+            if (history.size() > 256) history.erase(history.begin());
+            for (u32 i = 0; i < 3; ++i) {
+                const NetClient& c = sim.bots[i]->client();
+                const u32 tick = c.latest_snapshot_tick();
+                if (!c.active() || !c.has_server_player() || tick == last_tick[i]) continue;
+                last_tick[i] = tick;
+                check_snapshot(c, history[tick]);
+                ++compared[i];
+            }
+        });
+        CHECK(sim.unexpected_disconnects() == 0);
+        CHECK(sim.server->stats().disconnects == 0);
+        u64 stale = 0;
+        for (u32 i = 0; i < 3; ++i) {
+            const NetClient& c = sim.bots[i]->client();
+            const NetClientStats& s = c.stats();
+            CHECK(c.state() == NetClientState::Active);
+            CHECK(c.local_view().valid);
+            CHECK(compared[i] > 100);
+            CHECK(s.pred_checked > (k.jitter > 0.0f ? 100u : 400u));  // late snapshots are dropped
+            CHECK(s.snapshots_malformed == 0);
+            CHECK(s.interp_backwards == 0);
+            stale += s.snapshots_stale + c.connection_stats().stale_dropped;
+            // Other characters aside: their hulls are only known as of the last snapshot.
+            const u64 errors = s.pred_errors - s.pred_errors_kind[kPredErrCharacter];
+            if (k.loss == 0.0f) CHECK(errors == 0);
+            if (k.loss == 2.0f) {
+                CHECK(errors * 100 <= s.pred_checked);
+                // At 100 ms round trip about 7-9 commands are in flight, and two snapshots of delay hide the loss.
+                CHECK(s.replays > 4 * s.reconciles);
+                CHECK(s.replays < 16 * s.reconciles);
+                CHECK(s.replays_max < 40);
+                CHECK(s.interp_frozen * 50 < s.interp_frames);
+                CHECK(s.snapshot_bytes < 400 * s.snapshots_received);
+            }
+        }
+        if (k.jitter > 0.0f) CHECK(stale > 0);  // reordering really happened
+        sim.server_net->set_settings({});
+        for (auto& n : sim.client_nets) n->set_settings({});
+        sim.run(1.0);
+        for (const auto& b : sim.bots) check_same_entities(*sim.world, b->client());
     }
-    CHECK(t.checked > 1500);
-    const u64 gated = t.errors - t.errors_character;
-    CHECK(static_cast<double>(gated) <= 0.01 * static_cast<double>(t.checked));
-    // Reconciliation: at 100 ms RTT about 7-9 commands are in flight.
-    REQUIRE(t.reconciles > 0);
-    const double replays = static_cast<double>(t.replays) / static_cast<double>(t.reconciles);
-    CHECK(replays > 4.0);
-    CHECK(replays < 16.0);
-    CHECK(t.replays_max < 40);
-    CHECK(t.interp_backwards == 0);
-    CHECK(t.interp_frames > 3000);
-    // Interpolation rarely runs dry at 2% loss (two snapshots of delay).
-    CHECK(static_cast<double>(t.interp_frozen) < 0.02 * static_cast<double>(t.interp_frames));
-    CHECK(static_cast<double>(t.snapshot_bytes) / static_cast<double>(t.snapshots) < 400.0);
 }
 
 TEST_CASE("netsim: the simulation is deterministic") {
-    SimOptions o;
-    o.seconds = 4.0;
-    o.clients = 2;
-    u64 hashes[2] = {};
-    u64 errors[2] = {};
-    u64 bytes[2] = {};
+    u64 hashes[2] = {}, bytes[2] = {};
     for (int run = 0; run < 2; ++run) {
+        SimOptions o;
+        o.clients = 2;
         Sim sim(o);
-        sim.run(o.seconds);
+        sim.run(4.0);
         hashes[run] = sim.world->state_hash();
-        const Totals t = totals(sim);
-        errors[run] = t.errors;
-        bytes[run] = t.snapshot_bytes;
+        bytes[run] = sim.bots[0]->client().stats().snapshot_bytes;
     }
     CHECK(hashes[0] == hashes[1]);
-    CHECK(errors[0] == errors[1]);
     CHECK(bytes[0] == bytes[1]);
 }
 
-TEST_CASE("netsim: map restart sends a new gamestate and clients continue") {
-    SimOptions o;
-    o.seconds = 3.0;
-    Sim sim(o);
+TEST_CASE("netsim: a map restart sends a new gamestate and the clients continue; a client that leaves is removed") {
+    Sim sim(SimOptions{});
     sim.run(2.0);
     const u16 id0 = sim.server->gamestate_id();
     // What sv_restart does around GameWorld::restart.
     sim.server->on_map_unloading(*sim.world);
-    i32 slots[8];
-    u32 n = 0;
-    grim::FixedString<32> names[8];
-    for (u32 s = 0; s < kMaxPlayers; ++s) {
-        if (const PlayerComponent* p = sim.world->player(s)) {
-            slots[n] = static_cast<i32>(s);
-            names[n++] = p->name;
-        }
-    }
     REQUIRE(sim.world->restart(GameWorldConfig()).ok());
-    for (u32 i = 0; i < n; ++i) sim.world->add_player(names[i].view(), kTeamNone, false, slots[i]);
     sim.server->on_map_loaded(*sim.world);
     CHECK(sim.server->gamestate_id() != id0);
     sim.run(3.0);
-    CHECK(sim.unexpected_disconnects() == 0);
     for (const auto& b : sim.bots) {
         CHECK(b->client().state() == NetClientState::Active);
         CHECK(b->client().gamestate().gamestate_id == sim.server->gamestate_id());
         CHECK(b->client().stats().gamestates == 2);
-        CHECK(b->client().stats().map_loads == 1);  // same map: not reloaded
+        CHECK(b->client().stats().map_loads == 1);  // the same map is not loaded again
     }
-    CHECK(sim.world->player_count() == o.clients);
-}
-
-TEST_CASE("netsim: clients that leave are removed; the server refuses when full") {
-    SimOptions o;
-    o.clients = 3;
-    Sim sim(o);
-    sim.run(1.5);
     CHECK(sim.world->player_count() == 3);
     sim.bots[1]->disconnect("leaving");
     sim.run(0.5);
@@ -197,137 +182,102 @@ TEST_CASE("netsim: clients that leave are removed; the server refuses when full"
     CHECK(sim.unexpected_disconnects() == 0);
 }
 
-TEST_CASE("netsim: 200 ms RTT, 5% loss, jitter - still stable") {
-    SimOptions o;
-    o.lag_ms = 100.0f;
-    o.loss_pct = 5.0f;
-    o.jitter_ms = 10.0f;
-    o.seconds = 8.0;
-    Sim sim(o);
-    sim.run(o.seconds);
-    const Totals t = totals(sim);
-    report("200 ms / 5% / 10 ms jitter", sim, t);
-    CHECK(sim.unexpected_disconnects() == 0);
-    for (const auto& b : sim.bots) CHECK(b->client().state() == NetClientState::Active);
-    CHECK(t.interp_backwards == 0);
-    CHECK(t.checked > 800);
+TEST_CASE("netsim: snapshots are choked to the lower of the client's rate and the server's cap") {
+    struct Case {
+        u32 client_rate, server_cap, rate;
+    };
+    for (const Case& k : {Case{6000, 0, 6000}, Case{25000, 6000, 6000}, Case{5000, 6000, 5000},
+                          Case{25000, 100, kMinRate}, Case{25000, 0, 25000}}) {
+        CAPTURE(k.client_rate);
+        CAPTURE(k.server_cap);
+        SimOptions o;
+        o.clients = 2;
+        o.server_max_rate = k.server_cap;
+        Sim sim(o);
+        NetClient& c = sim.bots[0]->client();
+        NetClientConfig cfg = c.config();
+        cfg.rate = k.client_rate;
+        c.set_config(cfg);
+        sim.run(6.0);
+        NetServerClientInfo info;
+        REQUIRE(sim.server->client_info(0, &info));
+        CHECK(info.rate == k.rate);
+        CHECK(static_cast<f64>(info.snapshot_bytes) / 6.0 < k.rate * 1.2);
+        CHECK((info.snapshots_choked > 100) == (k.rate <= 6000));
+        CHECK((c.net_graph().choke_pct > 10.0f) == (k.rate <= 6000));
+        CHECK(c.state() == NetClientState::Active);
+        const NetClientStats& s = c.stats();
+        CHECK((s.server_choked > 0) == (k.rate <= 6000));
+        CHECK(s.pred_errors == s.pred_errors_kind[kPredErrCharacter]);
+        CHECK(s.interp_backwards == 0);
+    }
 }
 
-TEST_CASE("netsim: a low rate chokes snapshots but the client keeps up") {
-    SimOptions o;
-    o.clients = 2;
-    o.seconds = 6.0;
-    Sim sim(o);
-    // Client 0 asks for 6 KB/s: about 20-30 snapshots per second fit.
-    NetClientConfig cfg = sim.bots[0]->client().config();
-    cfg.rate = 6000;
-    sim.bots[0]->client().set_config(cfg);
-    sim.run(o.seconds);
-    NetServerClientInfo slow, fast;
-    REQUIRE(sim.server->client_info(0, &slow));
-    REQUIRE(sim.server->client_info(1, &fast));
-    const NetClientStats& s = sim.bots[0]->client().stats();
-    MESSAGE("rate 6000: " << slow.snapshots_sent << " snapshots sent, " << slow.snapshots_choked
-                          << " choked; client saw " << s.server_choked << " choked, choke "
-                          << sim.bots[0]->client().net_graph().choke_pct << "%");
-    CHECK(slow.rate == 6000);
-    CHECK(slow.snapshots_choked > 100);
-    CHECK(fast.snapshots_choked == 0);
-    CHECK(s.server_choked > 0);
-    CHECK(sim.bots[0]->client().net_graph().choke_pct > 10.0f);
-    CHECK(static_cast<double>(slow.snapshot_bytes) / o.seconds < 6000.0 * 1.2);
-    CHECK(sim.unexpected_disconnects() == 0);
-    CHECK(sim.bots[0]->client().state() == NetClientState::Active);
-    CHECK(s.pred_errors - s.pred_errors_kind[kPredErrCharacter] == 0);
-    CHECK(s.interp_backwards == 0);
-}
-
-TEST_CASE("netsim: running into a door: mover prediction") {
+TEST_CASE("netsim: running through a door mispredicts only until the client hears of its move") {
     SimOptions o;
     o.clients = 1;
     o.behavior = HeadlessBehavior::Scripted;
     Sim sim(o);
-    ScriptStep wait;
+    ScriptStep wait, run;
     wait.ticks = 128;
-    sim.bots[0]->script().add(wait);
-    ScriptStep run;
     run.ticks = 100000;
     run.forward = 127;
+    sim.bots[0]->script().add(wait);
     sim.bots[0]->script().add(run);
     sim.bots[0]->script().set_start_yaw(0.0f);
     sim.run(1.0);
-    // Put the player 200 units in front of the door (x = -8..8, y = 200..328), facing it.
+    // 200 units in front of the door (x = -8..8, y = 200..328), facing it.
     NetServerClientInfo info;
     REQUIRE(sim.server->client_info(0, &info));
-    REQUIRE(info.slot >= 0);
-    PlayerComponent* p = sim.world->player(static_cast<u32>(info.slot));
+    const u32 slot = static_cast<u32>(info.slot);
+    PlayerComponent* p = sim.world->player(slot);
     REQUIRE(p);
     p->pm = pmove_spawn_state(Vec3(-220.0f, 264.0f, 40.0f));
-    CollisionPmoveWorld pw(&sim.world->collision());
-    pmove_drop_to_floor(p->pm, sim.world->move_vars(), pw);
-    sim.world->entity(sim.world->player_handle(static_cast<u32>(info.slot)))->origin = p->pm.origin;
+    pmove_drop_to_floor(p->pm, sim.world->move_vars(), CollisionPmoveWorld(&sim.world->collision()));
+    sim.world->entity(sim.world->player_handle(slot))->origin = p->pm.origin;
     sim.run(1.0);  // the server state jumps: settle
     sim.bots[0]->client().reset_stats();
     sim.run(4.0);
     const NetClientStats& s = sim.bots[0]->client().stats();
-    const PlayerState& ps = sim.bots[0]->client().server_player();
-    MESSAGE("door run: x " << ps.pm.origin.x << ", checked " << s.pred_checked << ", errors " << s.pred_errors
-                           << " (mover " << s.pred_errors_kind[kPredErrMover] << ", other "
-                           << s.pred_errors_kind[kPredErrOther] << "), max " << s.pred_error_max[kPredErrMover]);
-    CHECK(ps.pm.origin.x > 100.0f);  // went through the opened door
-    CHECK(s.pred_errors_kind[kPredErrOther] == 0);
+    CHECK(sim.bots[0]->client().server_player().pm.origin.x > 100.0f);
     CHECK(s.pred_checked > 200);
-    // Only the ticks between the door starting to move and the client hearing about it mispredict.
+    CHECK(s.pred_errors_kind[kPredErrOther] == 0);
     CHECK(s.pred_errors <= 20);
 }
 
-// Regression (Wave 4 scenario run): `connect host; disconnect` in the game client deleted the ENet transport while the
-// disconnected NetClient still polled it every frame ("pure virtual method called").
 TEST_CASE("netsim: a released transport is never used again") {
-    SimOptions o;
-    o.clients = 1;
-    Sim sim(o);
+    Sim sim(perfect_network(1));
     sim.run(0.5);
-    auto link = std::make_unique<grim::LoopbackTransport>(*sim.hub);
     NetClient client;
     NetClientConfig cfg = sim.bots[0]->client().config();
     cfg.name = "late";
     REQUIRE(client.init(cfg).ok());
-    REQUIRE(client.connect(*link, grim::NetAddress::loopback()).ok());
-    for (int i = 0; i < 64; ++i) {
-        client.update(sim.clock.now(), nullptr);
-        sim.run(1.0 / 64.0);
+    const auto update = [&] { client.update(sim.clock.now(), nullptr); };
+    for (int connection = 0; connection < 2; ++connection) {
+        auto link = std::make_unique<grim::LoopbackTransport>(*sim.hub);
+        REQUIRE(client.connect(*link, grim::NetAddress::loopback()).ok());
+        sim.run(1.0, update);
+        CHECK(client.state() != NetClientState::Disconnected);
+        client.disconnect("leaving");
+        client.release_transport();
+        link.reset();  // any later call through it would be a use after free
+        sim.run(0.125, update);
+        CHECK(client.state() == NetClientState::Disconnected);
     }
-    CHECK(client.state() != NetClientState::Disconnected);
-    client.disconnect("leaving");
-    client.release_transport();
-    link.reset();  // destroyed: any later call through it would be a use after free
-    for (int i = 0; i < 8; ++i) {
-        client.update(sim.clock.now(), nullptr);
-        sim.run(1.0 / 64.0);
-    }
-    CHECK(client.state() == NetClientState::Disconnected);
-    // The client connects again over a new transport.
-    auto link2 = std::make_unique<grim::LoopbackTransport>(*sim.hub);
-    REQUIRE(client.connect(*link2, grim::NetAddress::loopback()).ok());
-    for (int i = 0; i < 64; ++i) {
-        client.update(sim.clock.now(), nullptr);
-        sim.run(1.0 / 64.0);
-    }
-    CHECK(client.state() != NetClientState::Disconnected);
-    client.release_transport();
 }
 
 namespace {
 
 // A hand-driven connection that speaks the protocol badly on purpose.
 struct RawClient {
+    Sim& sim;
     grim::LoopbackTransport link;
     grim::NetConnection conn;
     bool connected = false;
     bool closed = false;
     u16 gamestate_id = 0;
-    explicit RawClient(Sim& sim, const char* auth = "b=" GAME_BUILD_ID "&p=") : link(*sim.hub) {
+
+    explicit RawClient(Sim& s, const char* auth = "b=" GAME_BUILD_ID "&p=") : sim(s), link(*s.hub) {
         grim::PeerId peer = 0;
         REQUIRE(link.connect(grim::NetAddress::loopback(), &peer).ok());
         grim::NetConnectionConfig cc;
@@ -335,91 +285,65 @@ struct RawClient {
         cc.clock = &sim.clock;
         conn.init_client(link, peer, cc, "mallory", false, auth);
     }
+    // Runs the simulation with this client's messages pumped.
+    void run(f64 seconds) {
+        sim.run(seconds, [this] { pump(); });
+    }
+    // Answers the gamestate, so the server spawns the client.
+    void begin(u32 rate) {
+        run(0.25);
+        REQUIRE(gamestate_id != 0);
+        NetBegin b;
+        b.gamestate_id = gamestate_id;
+        b.rate = rate;
+        u8 buf[64];
+        REQUIRE(conn.send_reliable(buf, net_write_begin(b, buf, sizeof(buf))));
+        run(0.25);
+    }
+
+private:
     void pump() {
         grim::NetEvent ev;
+        grim::NetMessage m;
         while (link.poll(&ev)) {
-            grim::NetMessage m;
             if (!conn.process(ev, &m)) continue;
             if (m.type == grim::NetMessageType::Connected) connected = true;
             if (m.type == grim::NetMessageType::Disconnected) closed = true;
             if (m.type == grim::NetMessageType::Reliable && m.size >= 7 && m.data[0] == kSvcGamestate) {
                 grim::BitReader r(m.data, m.size);
+                char build[32];
                 r.read_u8();
                 r.read_u32();
                 r.read_u32();
-                char build[32];
                 REQUIRE(r.read_string(build, sizeof(build), 31));
                 gamestate_id = r.read_u16();
             }
         }
-        grim::NetMessage m;
         if (conn.update(&m) && m.type == grim::NetMessageType::Disconnected) closed = true;
     }
 };
 
+// Sets a cvar for the length of a test.
+struct CvarScope {
+    grim::Cvar* cvar;
+    CvarScope(const char* name, const char* value) : cvar(grim::cvar_find(name)) {
+        REQUIRE(cvar);
+        cvar->set(value);
+    }
+    ~CvarScope() { cvar->reset(); }
+    CvarScope(const CvarScope&) = delete;
+    CvarScope& operator=(const CvarScope&) = delete;
+};
+
 }  // namespace
 
-// Regression: sv_maxrate was documented and read but never applied, so a client could always
-// ask for (and get) up to kMaxRate.
-TEST_CASE("netsim: the server's rate cap overrides a higher client rate") {
-    SimOptions o;
-    o.clients = 2;
-    o.seconds = 6.0;
-    o.server_max_rate = 6000;
-    Sim sim(o);
-    // Client 0 keeps the default rate (above the cap); client 1 asks for less than the cap.
-    REQUIRE(sim.bots[0]->client().config().rate > o.server_max_rate);
-    NetClientConfig cfg = sim.bots[1]->client().config();
-    cfg.rate = 5000;
-    sim.bots[1]->client().set_config(cfg);
-    sim.run(o.seconds);
-    NetServerClientInfo capped, lower;
-    REQUIRE(sim.server->client_info(0, &capped));
-    REQUIRE(sim.server->client_info(1, &lower));
-    MESSAGE("cap 6000: " << capped.snapshots_sent << " snapshots sent, " << capped.snapshots_choked << " choked, "
-                         << capped.snapshot_bytes << " bytes");
-    CHECK(capped.rate == 6000);
-    CHECK(lower.rate == 5000);
-    CHECK(capped.snapshots_choked > 100);
-    CHECK(static_cast<double>(capped.snapshot_bytes) / o.seconds < 6000.0 * 1.2);
-    CHECK(sim.unexpected_disconnects() == 0);
-    CHECK(sim.bots[0]->client().state() == NetClientState::Active);
-}
-
-TEST_CASE("netsim: a server rate cap below the protocol minimum is raised to it") {
-    SimOptions o;
-    o.clients = 1;
-    o.seconds = 1.0;
-    o.server_max_rate = 100;
-    Sim sim(o);
-    sim.run(o.seconds);
-    NetServerClientInfo info;
-    REQUIRE(sim.server->client_info(0, &info));
-    CHECK(info.rate == kMinRate);
-    CHECK(sim.bots[0]->client().state() == NetClientState::Active);
-}
-
 TEST_CASE("netsim: hostile client input is validated, rejected or dropped") {
-    SimOptions o;
-    o.clients = 1;
-    o.lag_ms = 0.0f;
-    o.loss_pct = 0.0f;
-    Sim sim(o);
+    Sim sim(perfect_network(1));
     RawClient evil(sim);
-    sim.run(0.5, [](Sim&, void* u) { static_cast<RawClient*>(u)->pump(); }, &evil);
-    REQUIRE(evil.connected);
-    REQUIRE(evil.gamestate_id != 0);
-    NetBegin b;
-    b.gamestate_id = evil.gamestate_id;
-    b.rate = 0xFFFFFFFFu;  // clamped
-    u8 buf[1200];
-    u32 n = net_write_begin(b, buf, sizeof(buf));
-    REQUIRE(evil.conn.send_reliable(buf, n));
-    sim.run(0.25, [](Sim&, void* u) { static_cast<RawClient*>(u)->pump(); }, &evil);
+    evil.begin(0xFFFFFFFFu);  // the rate is clamped
     REQUIRE(sim.server->active_count() == 2);
-
     grim::Rng rng(99, 1);
-    u32 tick = sim.world->tick();
+    u8 buf[1200];
     // 120 garbage packets stay below the abuse limit (256 malformed packets).
     for (u32 i = 0; i < 120; ++i) {
         NetCmdPacket p;
@@ -428,30 +352,25 @@ TEST_CASE("netsim: hostile client input is validated, rejected or dropped") {
         for (u32 k = 0; k < 3; ++k) {
             UserCmd& c = p.cmds[k];
             c.command_number = 1000 + i * 3 + k;
-            c.tick = (i % 5 == 0) ? tick + 5000 : tick;  // every fifth packet claims the future
-            c.forward = -128;                            // clamped to -127
-            c.pitch = 0x7FFF;                            // clamped to +-89 degrees
-            c.buttons = 0xFFFF;                          // reserved bits cleared
-            c.interp_ticks = 255;                        // clamped
+            c.tick = sim.world->tick() + (i % 5 == 0 ? 5000 : 0);  // every fifth packet claims the future
+            c.forward = -128;
+            c.pitch = 0x7FFF;
+            c.buttons = 0xFFFF;
+            c.interp_ticks = 255;
         }
-        n = net_write_cmd_packet(p, buf, sizeof(buf));
-        REQUIRE(n > 0);
-        evil.conn.send_unreliable(buf, n);
+        evil.conn.send_unreliable(buf, net_write_cmd_packet(p, buf, sizeof(buf)));
         // Garbage with a valid id and pure noise.
         const u32 len = static_cast<u32>(rng.range_i32(1, 200));
         for (u32 k = 0; k < len; ++k) buf[k] = static_cast<u8>(rng.next_u32());
         if (i % 2 == 0) buf[0] = kClcMove;
         evil.conn.send_unreliable(buf, len);
-        sim.run(1.0 / 64.0, [](Sim&, void* u) { static_cast<RawClient*>(u)->pump(); }, &evil);
-        tick = sim.world->tick();
+        evil.run(1.0 / 64.0);
     }
     NetServerClientInfo info;
     REQUIRE(sim.server->client_info(1, &info));
-    MESSAGE("hostile: " << info.cmd_packets << " packets, " << info.cmd_packets_malformed << " malformed, "
-                        << info.cmds_rejected << " rejected, " << info.cmds_clamped << " clamped, rate " << info.rate);
+    CHECK(info.connected);
     CHECK(info.rate == kMaxRate);
     CHECK(info.cmd_packets_malformed > 50);
-    CHECK(info.connected);
     CHECK(info.cmds_rejected > 0);
     CHECK(info.cmds_clamped > 0);
     // The executed commands are sane.
@@ -465,245 +384,150 @@ TEST_CASE("netsim: hostile client input is validated, rejected or dropped") {
     buf[0] = 0xEE;
     buf[1] = 0x01;
     REQUIRE(evil.conn.send_reliable(buf, 2));
-    sim.run(0.25, [](Sim&, void* u) { static_cast<RawClient*>(u)->pump(); }, &evil);
+    evil.run(0.25);
     CHECK(evil.closed);
     CHECK(sim.server->stats().protocol_errors == 1);
     CHECK(sim.server->active_count() == 1);
-    CHECK(sim.unexpected_disconnects() == 0);
     CHECK(sim.bots[0]->client().state() == NetClientState::Active);
 }
 
-namespace {
-
-// The listen server stands still for `seconds` while the clients' clock runs
-// on and they send no commands (a pause menu); the connections stay serviced.
-void pause_server(Sim& sim, f64 seconds, bool resync) {
-    const u32 frames = static_cast<u32>(seconds * 128.0);
-    for (u32 f = 0; f < frames; ++f) {
+TEST_CASE("netsim: after a paused listen server the command clock restarts without a burst") {
+    Sim sim(perfect_network(1));
+    sim.run(3.0);
+    NetClient& c = sim.bots[0]->client();
+    const u64 resnaps = c.stats().cmd_resnaps, bursts = c.stats().cmd_bursts;
+    NetServerClientInfo before, after;
+    sim.server->client_info(0, &before);
+    // The server stands still for 10 s while the client's clock runs on (a pause menu).
+    for (u32 f = 0; f < 1280; ++f) {
         sim.clock.advance(1.0 / 128.0);
         sim.server->poll_idle();
-        for (auto& b : sim.bots) b->client().update(sim.clock.now(), nullptr);
+        c.update(sim.clock.now(), nullptr);
     }
-    if (resync) {
-        for (auto& b : sim.bots) b->client().resync_clock();
-    }
+    c.resync_clock();
+    sim.run(3.0);
+    sim.server->client_info(0, &after);
+    CHECK(c.state() == NetClientState::Active);
+    CHECK(c.stats().cmd_resnaps == resnaps);
+    CHECK(c.stats().cmd_bursts == bursts);
+    CHECK(after.cmds_overflow == before.cmds_overflow);
 }
 
-}  // namespace
-
-TEST_CASE("netsim: after a paused listen server the command clock restarts without a burst") {
-    for (const bool resync : {false, true}) {
-        SimOptions o;
-        o.lag_ms = 0.0f;
-        o.loss_pct = 0.0f;
-        o.clients = 1;
+TEST_CASE("netsim: a full server, a wrong password and another build are refused with their reasons") {
+    SimOptions o = perfect_network(2);
+    o.max_players = 1;
+    {
         Sim sim(o);
-        sim.run(3.0);
-        const NetClient& c = sim.bots[0]->client();
-        const u64 resnaps = c.stats().cmd_resnaps;
-        const u64 bursts = c.stats().cmd_bursts;
-        NetServerClientInfo before;
-        sim.server->client_info(0, &before);
-        pause_server(sim, 10.0, resync);
-        sim.run(3.0);
-        NetServerClientInfo after;
-        sim.server->client_info(0, &after);
-        MESSAGE("resync " << resync << ": resnaps " << c.stats().cmd_resnaps - resnaps << ", lead " << c.command_lead()
-                          << ", overflow " << after.cmds_overflow - before.cmds_overflow << ", bursts "
-                          << c.stats().cmd_bursts - bursts);
-        CHECK(c.state() == NetClientState::Active);
-        if (resync) {
-            // Regression: without the resync the gap's commands reach the server in a burst and the lead drifts to
-            // compensate.
-            CHECK(c.stats().cmd_resnaps == resnaps);
-            CHECK(c.stats().cmd_bursts == bursts);
-            CHECK(after.cmds_overflow == before.cmds_overflow);
+        sim.run(1);
+        const u32 rejected = sim.bots[0]->client().active() ? 1 : 0;
+        CHECK(sim.bots[1 - rejected]->client().active());
+        CHECK(sim.bots[rejected]->client().disconnect_reason() == grim::kNetDisconnectServerFull);
+    }
+    o.clients = 1;
+    {
+        const CvarScope password("sv_password", "friend");
+        for (const char* tried : {"", "wrong", "friend"}) {
+            CAPTURE(std::string(tried));
+            o.password = tried;
+            Sim sim(o);
+            sim.run(1);
+            const NetClient& c = sim.bots[0]->client();
+            CHECK(c.active() == (std::string(tried) == "friend"));
+            if (!c.active()) CHECK(c.disconnect_reason() == kNetGameDisconnectBadPassword);
         }
     }
-}
-
-TEST_CASE("netsim: reject a second player when the only slot is reserved") {
-    SimOptions opt;
-    opt.clients = 2;
-    opt.max_players = 1;
-    opt.loss_pct = 0;
-    Sim sim(opt);
-    sim.run(1);
-    const unsigned rejected = sim.bots[0]->client().active() ? 1 : 0;
-    CHECK(sim.bots[1 - rejected]->client().active());
-    CHECK(sim.bots[rejected]->client().disconnect_reason() == grim::kNetDisconnectServerFull);
-}
-
-TEST_CASE("netsim: authenticate and reject incompatible builds before gamestate") {
-    SimOptions opt;
-    opt.clients = 1;
-    opt.loss_pct = 0;
-    auto* access = grim::cvar_find("sv_password");
-    REQUIRE(access);
-    access->set("friend");
-    for (const char* password : {"", "wrong", "friend"}) {
-        opt.password = password;
-        Sim sim(opt);
-        sim.run(1);
-        auto& client = sim.bots[0]->client();
-        if (std::string(password) == "friend") CHECK(client.active());
-        else CHECK(client.disconnect_reason() == kNetGameDisconnectBadPassword);
-    }
-    access->reset();
-    opt.build = "other-build";
-    Sim sim(opt);
+    o.build = "other-build";
+    Sim sim(o);
     sim.run(1);
     CHECK(sim.bots[0]->client().disconnect_reason() == kNetGameDisconnectVersion);
 }
 
 TEST_CASE("netsim: a fifth password failure locks the address for sixty seconds") {
-    SimOptions opt;
-    opt.clients = 0;
-    opt.lag_ms = 0;
-    opt.loss_pct = 0;
-    Sim sim(opt);
-    auto* access = grim::cvar_find("sv_password");
-    access->set("friend");
-    auto pump = [](Sim&, void* u) { static_cast<RawClient*>(u)->pump(); };
+    Sim sim(perfect_network(0));
+    const CvarScope password("sv_password", "friend");
     for (int i = 0; i < 6; ++i) {
         RawClient attempt(sim, i == 5 ? "b=" GAME_BUILD_ID "&p=friend" : "b=" GAME_BUILD_ID "&p=bad");
-        sim.run(0.25, pump, &attempt);
+        attempt.run(0.25);
         CHECK(attempt.conn.disconnect_reason() == kNetGameDisconnectBadPassword);
     }
     sim.clock.advance(61);
     RawClient allowed(sim, "b=" GAME_BUILD_ID "&p=friend");
-    sim.run(0.25, pump, &allowed);
+    allowed.run(0.25);
     CHECK(allowed.connected);
-    access->reset();
 }
 
 TEST_CASE("netsim: rcon needs permission and the right password") {
-    SimOptions options;
-    options.clients = 0;
-    options.loss_pct = options.lag_ms = 0;
-    Sim sim(options);
+    Sim sim(perfect_network(0));
     RawClient user(sim);
-    auto pump = [](Sim&, void* u) { static_cast<RawClient*>(u)->pump(); };
-    sim.run(0.25, pump, &user);
-    NetBegin begin;
-    begin.gamestate_id = user.gamestate_id;
-    u8 bytes[600];
-    const u32 n = net_write_begin(begin, bytes, sizeof(bytes));
-    REQUIRE(user.conn.send_reliable(bytes, n));
-    sim.run(0.25, pump, &user);
+    user.begin(25000);
     REQUIRE(sim.server->active_count() == 1);
-    auto* secret = grim::cvar_find("rcon_password");
-    auto* unsafe = grim::cvar_find("sv_rcon_unsafe");
-    auto* setting = grim::cvar_find("sv_maxrate");
-    secret->set("admin");
+    const CvarScope secret("rcon_password", "admin"), unsafe("sv_rcon_unsafe", "0"), setting("sv_maxrate", "0");
     auto command = [&](const char* password) {
         NetConsoleMessage msg;
         msg.text = "sv_maxrate 12345";
         msg.password.assign(password);
-        const auto size = net_write_console(kClcRcon, msg, bytes, sizeof(bytes));
-        REQUIRE(user.conn.send_reliable(bytes, size));
-        sim.run(0.125, pump, &user);
+        u8 bytes[600];
+        REQUIRE(user.conn.send_reliable(bytes, net_write_console(kClcRcon, msg, bytes, sizeof(bytes))));
+        user.run(0.125);
+        return setting.cvar->i();
     };
-    setting->set_i(0);
-    command("admin");
-    CHECK(setting->i() == 0);
-    unsafe->set_i(1);
-    command("wrong");
-    CHECK(setting->i() == 0);
-    command("admin");
-    CHECK(setting->i() == 12345);
-    unsafe->reset();
-    secret->reset();
-    setting->reset();
+    CHECK(command("admin") == 0);
+    unsafe.cvar->set("1");
+    CHECK(command("wrong") == 0);
+    CHECK(command("admin") == 12345);
 }
 
 TEST_CASE("netsim: only a server that never answered gets the no-answer text") {
-    // Regression: every timeout, also one in the middle of a match, read "is the server running the same build?".
-    SimOptions opt;
-    opt.clients = 1;
-    opt.loss_pct = 0;
-    // The server stops (no tick, no poll) while the client keeps running.
-    auto client_alone = [](Sim& sim, f64 seconds) {
-        for (u32 step = 0; step < static_cast<u32>(seconds * 64.0); ++step) {
+    for (const bool answered : {false, true}) {
+        CAPTURE(answered);
+        Sim sim(perfect_network(1));
+        const NetClient& c = sim.bots[0]->client();
+        if (answered) sim.run(1.0);
+        CHECK(c.active() == answered);
+        for (u32 step = 0; step < 12 * 64; ++step) {  // the client runs on alone
             sim.clock.advance(1.0 / 64.0);
             sim.bots[0]->update(sim.clock.now());
         }
-    };
-    {
-        Sim sim(opt);
-        NetClient& client = sim.bots[0]->client();
-        client_alone(sim, 12.0);
-        REQUIRE(client.state() == NetClientState::Disconnected);
-        CHECK(client.disconnect_reason() == grim::kNetDisconnectTimeout);
-        CHECK(std::string(client.disconnect_text()).find("no answer") != std::string::npos);
+        CHECK(c.state() == NetClientState::Disconnected);
+        CHECK(c.disconnect_reason() == grim::kNetDisconnectTimeout);
+        CHECK((std::string(c.disconnect_text()).find("no answer") == std::string::npos) == answered);
     }
-    Sim sim(opt);
-    NetClient& client = sim.bots[0]->client();
-    sim.run(1.0);
-    REQUIRE(client.active());
-    client_alone(sim, 12.0);
-    REQUIRE(client.state() == NetClientState::Disconnected);
-    CHECK(client.disconnect_reason() == grim::kNetDisconnectTimeout);
-    CHECK(std::string(client.disconnect_text()).find("no answer") == std::string::npos);
 }
 
-// Regression (found by the client engineer): the Sunder RoundLive and RoundEnd Mode events have no entity and no
-// position, and event_relevant() dropped them for every client, so ui/round_start and the round win and lose sounds
-// never played.
-TEST_CASE("netsim: events without an entity or a place reach every client") {
-    SimOptions o;
-    o.lag_ms = 0.0f;
-    o.loss_pct = 0.0f;
-    o.clients = 2;
-    Sim sim(o);
+TEST_CASE("netsim: events without an entity or a place reach every client once") {
+    Sim sim(perfect_network(2));
     sim.run(2.0);
-    for (const auto& b : sim.bots) REQUIRE(b->client().state() == NetClientState::Active);
-    if (GameEvent* ev = sim.world->push_event(GameEventType::Mode, kNullEntity)) {
-        ev->flags = static_cast<u8>(ModeEventKind::RoundLive);
-        ev->iparam = 4242;
-    }
-    // Let the event go out with the next snapshot and come due on the clients.
+    GameEvent* ev = sim.world->push_event(GameEventType::Mode, kNullEntity);
+    REQUIRE(ev);
+    ev->flags = static_cast<u8>(ModeEventKind::RoundLive);
+    ev->iparam = 4242;
     u32 seen[2] = {};
-    for (u32 step = 0; step < 64 * 2; ++step) {
-        sim.clock.advance(1.0 / 128.0);
-        if (step % 2 == 0) {
-            sim.server->before_tick(*sim.world);
-            if (step > 0) sim.world->run_tick();
-            sim.server->after_tick(*sim.world);
-        }
+    // Sent with the next snapshot, before the world's next tick clears it.
+    sim.server->after_tick(*sim.world);
+    sim.run(1.0, [&] {
         for (u32 i = 0; i < 2; ++i) {
-            sim.bots[i]->update(sim.clock.now());
             for (const GameEvent& e : sim.bots[i]->client().events()) {
                 if (e.type == GameEventType::Mode && e.iparam == 4242) ++seen[i];
             }
         }
-    }
+    });
     CHECK(seen[0] == 1);
     CHECK(seen[1] == 1);
 }
 
-// Regression (playtest): a dead player watches a living teammate, but the server chose the entities of the snapshot
-// from where the corpse lies, so enemies near the teammate vanished.
 TEST_CASE("netsim: a dead player receives what a living teammate can see") {
-    SimOptions o;
-    o.lag_ms = 0.0f;
-    o.loss_pct = 0.0f;
-    o.clients = 3;
+    SimOptions o = perfect_network(3);
     o.behavior = HeadlessBehavior::Idle;
     o.build_map = build_two_room_map;
     o.respawn_time = -1.0f;
     Sim sim(o);
     sim.run(1.0);
-    for (const auto& b : sim.bots) REQUIRE(b->client().state() == NetClientState::Active);
     GameWorld& w = *sim.world;
     // One player alone in the west room; a teammate and an enemy together in the east room.
-    u32 viewer = kMaxPlayers;
-    for (u32 slot = 0; slot < 3; ++slot) {
-        if (w.player(slot)->pm.origin.x < 0.0f) viewer = slot;
-    }
+    u32 viewer = 0;
+    while (viewer < 3 && w.player(viewer)->pm.origin.x >= 0.0f) ++viewer;
     REQUIRE(viewer < 3);
-    const u32 mate = (viewer + 1) % 3;
-    const u32 enemy = (viewer + 2) % 3;
+    const u32 mate = (viewer + 1) % 3, enemy = (viewer + 2) % 3;
     w.set_player_team(viewer, kTeamCovenant);
     w.set_player_team(mate, kTeamCovenant);
     w.set_player_team(enemy, kTeamWardens);
@@ -721,14 +545,11 @@ TEST_CASE("netsim: a dead player receives what a living teammate can see") {
     sim.run(1.0);
     CHECK(sees(mate));  // teammates are always sent (radar)
     CHECK_FALSE(sees(enemy));
-
     w.kill(w.player_handle(viewer), DamageInfo{});
     sim.run(1.0);
     REQUIRE_FALSE(w.player(viewer)->alive);
     CHECK(sees(enemy));
-
-    // Nobody left to spectate: only what the corpse's place shows.
-    w.kill(w.player_handle(mate), DamageInfo{});
+    w.kill(w.player_handle(mate), DamageInfo{});  // nobody left to spectate: only what the corpse's place shows
     sim.run(1.0);
     CHECK_FALSE(sees(enemy));
 }

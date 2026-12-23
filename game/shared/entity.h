@@ -45,7 +45,7 @@ enum class EntityType : u8 {
     None = 0,     // free slot
     World,        // index 0: worldspawn
     Player,       // player slots (humans and bots)
-    Projectile,   // Spike D: fireballs, bolts, thrown runes (ProjectileComponent)
+    Projectile,   // fireballs, bolts, thrown runes (ProjectileComponent)
     AreaField,    // fog, fire pools, frost fields (later)
     Minion,       // skeletons, thralls
     Barrier,      // Arcane Barrier (later)

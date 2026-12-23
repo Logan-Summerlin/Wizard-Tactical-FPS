@@ -1,5 +1,5 @@
-// Sky cube map face math: the CPU mirror of shaders/sky.glsl, unit-tested against the face table of
-// tools/content_gen/README.md ("Sky cubemap"). Engine axes: +X forward, +Y left, +Z up.
+// Sky cube map face math: the CPU mirror of shaders/sky.glsl, unit-tested against its face table.
+// Engine axes: +X forward, +Y left, +Z up.
 #pragma once
 
 #include <cstring>
@@ -32,7 +32,7 @@ struct SkyFaceUv {
     f32 v = 0.5f;
 };
 
-// README face and (u, v) of direction d (same branches as sky.glsl).
+// Source face and (u, v) of direction d (same branches as sky.glsl).
 inline SkyFaceUv sky_face_uv(Vec3 d) {
     const f32 ax = d.x < 0 ? -d.x : d.x, ay = d.y < 0 ? -d.y : d.y, az = d.z < 0 ? -d.z : d.z;
     SkyFaceUv out;
@@ -80,15 +80,15 @@ inline SkyFaceUv sky_face_uv(Vec3 d) {
 // Cube lookup vector of engine direction d (sky.glsl).
 inline Vec3 sky_lookup_vector(Vec3 d) { return Vec3(d.x, d.z, d.y); }
 
-// README face uploaded as API face `api_face` (0..5 = +X -X +Y -Y +Z -Z).
+// Source face uploaded as API face `api_face` (0..5 = +X -X +Y -Y +Z -Z).
 inline u32 sky_api_face_source(u32 api_face) {
     static constexpr u32 kSource[6] = {kSkyFt, kSkyBk, kSkyUp, kSkyDn, kSkyLf, kSkyRt};
     return kSource[api_face < 6 ? api_face : 0];
 }
-// True when the API face holds its README image rotated 90 degrees clockwise.
+// True when the API face holds its source image rotated 90 degrees clockwise.
 inline bool sky_api_face_rotated(u32 api_face) { return api_face == 2 || api_face == 3; }
 
-// README (face, u, v) stored at (u, v) of API face `api_face` (both in 0..1, v = 0 at the top row). A clockwise
+// Source (face, u, v) stored at (u, v) of API face `api_face` (both in 0..1, v = 0 at the top row). A clockwise
 // rotation moves source (x, y) to (1 - y, x), so the texel at (u, v) came from (v, 1 - u).
 inline SkyFaceUv sky_api_source(u32 api_face, f32 u, f32 v) {
     SkyFaceUv out;

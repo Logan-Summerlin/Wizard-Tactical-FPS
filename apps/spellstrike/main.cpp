@@ -268,7 +268,6 @@ int run_version_query() {
     if (!load_project()) return 1;
     log_version();
     fs_shutdown();
-    memory_shutdown();
     return 0;
 }
 
@@ -555,7 +554,6 @@ int shutdown_client(ConsoleHost* console, FrameTimes* bench) {
     platform_shutdown();
     fs_shutdown();
     log_close_file();
-    memory_shutdown();
     return exit_code;
 }
 
@@ -563,15 +561,6 @@ int shutdown_client(ConsoleHost* console, FrameTimes* bench) {
 
 int main(int argc, char** argv) {
     cmdline_init(argc, argv);
-    MemoryConfig memory_config;
-    // Nothing allocates from the level arena (the map, collision, navmesh and world renderer keep their own tagged
-    // blocks); its default 32 MiB reservation counted against the map budget while unused (tools/ci/mem_check.py).
-    memory_config.level_arena_bytes = 1 * kMiB;
-    if (!memory_init(memory_config)) {
-        std::fprintf(stderr, "%s: memory initialisation failed\n", kProjectName);
-        return 1;
-    }
-
     if (cmdline_has("-version")) return run_version_query();
 
     // The console scrollback first, so every start-up message is captured.

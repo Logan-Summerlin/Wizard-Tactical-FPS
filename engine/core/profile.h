@@ -87,7 +87,6 @@ private:
 
 // Latches every registered counter (call once per frame on the main thread).
 void profile_counters_end_frame();
-ProfileCounter* profile_counter_find(const char* name);
 ProfileCounter* profile_counter_first();  // iterate with ->next()
 
 }  // namespace grim

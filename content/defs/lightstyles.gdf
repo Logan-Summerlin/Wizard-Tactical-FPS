@@ -12,9 +12,8 @@
 // and the game switches it between 'on' and 'off' at run time (or a
 // light_style_controller replaces the pattern).
 //
-// Style 1 is the classic torch flicker from PROJECT_PLAN §14.3; 2-11 are
-// original patterns. Keep styles near sightlines subtle (§14.3): the
-// strong ones (6, 9, 11) are for set dressing away from combat lanes.
+// Style 1 is the classic torch flicker; 2-11 are original patterns. Keep styles near sightlines
+// subtle: the strong ones (6, 9, 11) are for set dressing away from combat lanes.
 
 lightstyle_settings default {
     rate_hz         10

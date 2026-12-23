@@ -89,7 +89,6 @@ enum class ModeEventKind : u8 {
     Reward,         // entity = the player, iparam = gold (signed), id2 = RewardReason
     Count,
 };
-const char* mode_event_name(ModeEventKind kind);
 
 enum class BuyRefusal : u8 {
     None = 0,
@@ -126,7 +125,6 @@ enum class MatchFlow : u8 {
     OvertimeStart,  // OvertimeIntro, then the first overtime half (no swap)
     MatchEnd,       // a team won (or a draw without overtime)
 };
-const char* match_flow_name(MatchFlow flow);
 // `rounds_played` = the round that just ended (1-based); `score` is after it.
 // Writes the winner (kTeamNone = draw) for MatchEnd.
 MatchFlow sunder_after_round(const SunderRules& r, const SunderState& s, u8* match_winner);

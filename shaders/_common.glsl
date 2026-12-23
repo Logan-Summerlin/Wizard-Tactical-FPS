@@ -1,5 +1,5 @@
-// Shared shader snippets (include-only: tools/gen_shaders.py skips files whose name starts with '_'). Pull a block into
-// a shader with
+// Shared shader snippets, include-only: `@include _common.glsl`, then `@include_block gamma`. Rendering is in gamma
+// space; the final shader of every pass that writes to the swapchain applies r_gamma, so 2D and 3D agree.
 
 @block gamma
 // `inv_gamma` = 1 / r_gamma. 1.0 leaves the colour untouched.

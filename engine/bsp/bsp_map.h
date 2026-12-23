@@ -75,7 +75,6 @@ public:
     Span<const gbsp::BrushSide> brush_sides() const { return brush_sides_; }
     Span<const gbsp::LightmapPage> lightmap_pages() const { return lightmap_pages_; }
     Span<const u8> lightmap_data() const { return lightmaps_; }
-    Span<const u8> visibility_data() const { return visibility_; }
     // The raw bytes of any lump (bounds checked at load; empty for an empty lump, an unknown id or no map). For lumps
     // other modules interpret, such as the NavMesh lump (engine/nav validates it).
     Span<const u8> lump_bytes(u32 lump) const;
@@ -90,9 +89,6 @@ public:
     // RGB samples of one layer (lm_w * lm_h * 3 bytes, row-major, top row
     // first); empty when the face has no such layer.
     Span<const u8> face_lightmap_layer(u32 face, u32 layer) const;
-    bool material_flag(u32 material, u32 flag) const {
-        return material < materials_.size() && (materials_[material].flags & flag) != 0;
-    }
 
     // ---- BSP tree (model 0) ----
     // Leaf containing `p` (points exactly on a plane go to the front child);
@@ -123,8 +119,7 @@ public:
     // it every cluster sees every other one.
     bool has_vis() const { return has_vis_; }
     u32 num_clusters() const { return num_clusters_; }
-    u32 pvs_row_bytes() const { return row_bytes_; }
-    // Decompressed PVS row of `cluster` (pvs_row_bytes() bytes). Clusters out of range (including -1: solid/outside)
+    // Decompressed PVS row of `cluster` (one bit per cluster). Clusters out of range (including -1: solid/outside)
     // and maps without vis get an all-visible row, so callers never need a null check.
     const u8* pvs_row(i32 cluster) const;
     // Conservative: true if either cluster is invalid (-1 or out of range).
@@ -134,8 +129,6 @@ public:
     bool bounds_visible_from(i32 cluster, const Bounds& b) const;
     // Number of clusters visible from `cluster` (PVS statistics).
     u32 visible_cluster_count(i32 cluster) const;
-    // True when the whole PVS was decompressed at load.
-    bool pvs_is_matrix() const { return !pvs_matrix_.empty() || !has_vis_; }
 
     // ---- Models ----
     u32 model_count() const { return static_cast<u32>(models_.size()); }

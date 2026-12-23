@@ -608,12 +608,6 @@ void CollisionWorld::set_model_origin(u32 model, Vec3 offset) {
     update_model_transform(models_[model]);
 }
 
-void CollisionWorld::set_model_yaw(u32 model, f32 yaw_degrees) {
-    if (model >= models_.size() || !is_finite(yaw_degrees)) return;
-    models_[model].yaw = yaw_degrees;
-    update_model_transform(models_[model]);
-}
-
 void CollisionWorld::set_model_transform(u32 model, Vec3 offset, f32 yaw_degrees) {
     if (model >= models_.size() || !is_finite(offset) || !is_finite(yaw_degrees)) return;
     models_[model].offset = offset;
@@ -628,8 +622,6 @@ void CollisionWorld::set_model_solid(u32 model, bool solid) {
 
 bool CollisionWorld::model_solid(u32 model) const { return model < models_.size() && models_[model].solid; }
 Vec3 CollisionWorld::model_offset(u32 model) const { return model < models_.size() ? models_[model].offset : Vec3(); }
-f32 CollisionWorld::model_yaw(u32 model) const { return model < models_.size() ? models_[model].yaw : 0.0f; }
-u32 CollisionWorld::model_contents(u32 model) const { return model < models_.size() ? models_[model].contents : 0u; }
 
 Bounds CollisionWorld::model_world_bounds(u32 model) const {
     return model < models_.size() ? models_[model].world_bounds : Bounds();

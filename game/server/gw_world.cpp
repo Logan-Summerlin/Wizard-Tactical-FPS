@@ -338,7 +338,7 @@ bool GameWorld::set_player_pose(u32 slot, u8 parts, Vec3 origin, Angles angles) 
 u32 GameWorld::console_fire(std::string_view targetname) {
     if (!loaded_ || targetname.empty() || targetname.size() > kMaxNameLength - 1) return 0;
     // The demo format records printable ASCII target names only (GDEM op FireTargets): refuse anything else instead of
-    // recording an op that makes the demo unreadable (tests/unit/game/demo_property_test.cpp).
+    // recording an op that makes the demo unreadable (tests/unit/game/demo_test.cpp).
     for (const char c : targetname) {
         if (static_cast<unsigned char>(c) < 0x20 || static_cast<unsigned char>(c) >= 0x7F) return 0;
     }

@@ -163,14 +163,14 @@ const grim::NetStats& NetClient::connection_stats() const {
 
 f64 NetClient::server_time_estimate() const { return impl_ ? impl_->sync.server_time() : 0.0; }
 
-void NetClient::reset_stats() { stats_ = NetClientStats{}; }
-
 grim::Span<const SnapshotEntity> NetClient::latest_entities() const {
     if (!impl_ || !have_snapshot_) return {};
     const Frame* f = find_frame(newest_tick_);
     if (!f) return {};
     return grim::Span<const SnapshotEntity>(impl_->ring + f->entity_pos % kEntityRingSize, f->entity_count);
 }
+
+void NetClient::reset_stats() { stats_ = NetClientStats{}; }
 
 // ---- Connection ----
 
@@ -303,10 +303,8 @@ void NetClient::update(f64 now, CmdSource* input) {
     grim::ClockSyncConfig sc = impl_->sync.config();
     const f64 interp =
         static_cast<f64>(config_.interp_ticks < 1 ? 1 : (config_.interp_ticks > 3 ? 3 : config_.interp_ticks));
-    if (sc.interp_ticks != interp || sc.command_margin_ticks != static_cast<f64>(config_.cmd_margin_ticks) ||
-        sc.tick_rate != gamestate_.tick_rate) {
+    if (sc.interp_ticks != interp || sc.tick_rate != gamestate_.tick_rate) {
         sc.interp_ticks = interp;
-        sc.command_margin_ticks = static_cast<f64>(config_.cmd_margin_ticks);
         sc.tick_rate = gamestate_.tick_rate ? gamestate_.tick_rate : 64;
         impl_->sync.set_config(sc);
     }
@@ -328,7 +326,7 @@ void NetClient::update(f64 now, CmdSource* input) {
     }
     if (state_ == NetClientState::Active) {
         const grim::NetStats& ns = impl_->conn.stats();
-        impl_->sync.set_rtt(static_cast<f64>(ns.rtt_ms) / 1000.0, static_cast<f64>(ns.jitter_ms) / 1000.0);
+        impl_->sync.set_rtt(static_cast<f64>(ns.rtt_ms) / 1000.0);
         impl_->sync.update(now);
         generate_commands(now, dt, input);
         interpolate(now);

@@ -18,7 +18,6 @@ inline constexpr u32 kMaxSignatures = 8;
 
 // How a signature is cast. Barrier and Projectile are executable in the MVP.
 enum class SignatureDelivery : u8 { None = 0, Barrier, Projectile, Blink, Summon, Shield, Familiar };
-const char* signature_delivery_name(SignatureDelivery d);
 
 struct SignatureDef {
     grim::FixedString<32> name;          // "arcane_barrier"

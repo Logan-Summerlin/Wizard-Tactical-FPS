@@ -28,13 +28,6 @@ const GdfNode* GdfNode::find(std::string_view child_key) const {
     return nullptr;
 }
 
-const GdfNode* GdfNode::find_next(const GdfNode* after, std::string_view child_key) const {
-    for (const GdfNode* c = after ? after->next_sibling : first_child; c; c = c->next_sibling) {
-        if (c->key == child_key) return c;
-    }
-    return nullptr;
-}
-
 u32 GdfNode::count(std::string_view child_key) const {
     u32 n = 0;
     for (const GdfNode* c = first_child; c; c = c->next_sibling) {
@@ -76,15 +69,6 @@ i32 GdfNode::get_i32(std::string_view child_key, i32 fallback) const {
 bool GdfNode::get_bool(std::string_view child_key, bool fallback) const {
     const GdfNode* c = find(child_key);
     return c ? c->value_bool(0, fallback) : fallback;
-}
-
-Vec3 GdfNode::get_vec3(std::string_view child_key, Vec3 fallback) const {
-    const GdfNode* c = find(child_key);
-    if (!c || c->values.size() < 3) return fallback;
-    Vec3 v;
-    if (!parse_f32(c->values[0], &v.x) || !parse_f32(c->values[1], &v.y) || !parse_f32(c->values[2], &v.z))
-        return fallback;
-    return v;
 }
 
 // ---- GdfDocument ----

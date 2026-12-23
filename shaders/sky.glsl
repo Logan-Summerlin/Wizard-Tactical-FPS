@@ -1,6 +1,6 @@
 // Sky surfaces (engine/render/sky.cpp): the BSP's sky faces are drawn at the far plane (z = w) with a cube map looked
-// up by view direction, so they fill only what the world left uncovered and never occlude geometry. Face convention
-// ("Sky cubemap"): for a world direction d the README picks the face whose forward axis F has the largest dot(d, F) and
+// up by view direction, so they fill only what the world left uncovered and never occlude geometry. For a world
+// direction the face is the one whose forward axis has the largest dot product with it (engine/render/sky_math.h).
 @include _common.glsl
 
 @vs sky_vs

@@ -1,9 +1,8 @@
-// Character hit boxes: the Phase 1 AABB layout and the model hit boxes of the spell system.
+// Character hit boxes: the simple AABB layout and the model hit boxes of the spell system.
 #include "game/shared/hitbox.h"
 
 #include "engine/anim/anim.h"
 #include "engine/collision/collision.h"
-#include "engine/core/hash.h"
 #include "game/shared/hitbox_builtin.h"
 
 namespace game {
@@ -84,16 +83,6 @@ bool trace_hitboxes(Vec3 start, Vec3 end, const CharacterHitbox* boxes, u32 coun
 
 namespace game {
 
-const char* hitbox_pose_name(HitboxPose pose) {
-    switch (pose) {
-        case HitboxPose::Idle: return "idle";
-        case HitboxPose::Run: return "run";
-        case HitboxPose::Crouch: return "crouch";
-        case HitboxPose::Count: break;
-    }
-    return "?";
-}
-
 HitboxPose hitbox_pose_for_pmove(const PmoveState& pm) {
     if (pmove_ducked(pm) || pm.duck_amount >= 0.5f) return HitboxPose::Crouch;
     if (!pmove_on_ground(pm)) return HitboxPose::Run;
@@ -154,22 +143,6 @@ grim::Status CharacterHitboxModel::load_from_model(const grim::Model& model) {
     grim::mem_delete(pose);
     from_model_ = true;
     return {};
-}
-
-u64 CharacterHitboxModel::hash() const {
-    grim::Hasher64 h(0x484954424F584553ull);  // "HITBOXES"
-    h.update(&count_, sizeof(count_));
-    for (const auto& pose_boxes : boxes_) {
-        for (u32 i = 0; i < count_; ++i) {
-            const ModelHitbox& m = pose_boxes[i];
-            const f32 v[15] = {m.center.x,  m.center.y,  m.center.z,       m.axes[0].x,      m.axes[0].y,
-                               m.axes[0].z, m.axes[1].x, m.axes[1].y,      m.axes[1].z,      m.axes[2].x,
-                               m.axes[2].y, m.axes[2].z, m.half_extents.x, m.half_extents.y, m.half_extents.z};
-            h.update(v, sizeof(v));
-            h.update(&m.group, 1);
-        }
-    }
-    return h.digest();
 }
 
 void CharacterHitboxModel::place(HitboxPose pose, Vec3 feet, f32 yaw_degrees, CharacterHitboxSet& out) const {

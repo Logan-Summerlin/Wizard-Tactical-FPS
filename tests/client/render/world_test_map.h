@@ -1,8 +1,12 @@
-// Synthetic .gbsp maps for the world renderer tests (GbspWriter -> BspMap).
+// A synthetic .gbsp map for the world renderer tests: three rooms along the x axis, split by the planes x = 0 and
+// x = -512 (all y -256..256, z 0..256):
+//   A (x 0..512, cluster 0) sees A and B     floors on pages 0 and 1, walls, a grate, a door (brush model 1)
+//   B (x -512..0, cluster 1) sees all        floor and a sky ceiling; its leaf also lists A's east wall
+//   C (x -1024..-512, cluster 2) sees B, C   floor and two water surfaces, under water
 #pragma once
 
+#include <algorithm>
 #include <cstring>
-#include <string>
 #include <vector>
 
 #include "engine/bsp/bsp_map.h"
@@ -12,143 +16,143 @@
 namespace world_test {
 
 namespace gbsp = grim::gbsp;
-using grim::GbspWriter;
+using grim::i32;
+using grim::u16;
+using grim::u32;
+using grim::u8;
+
+inline void set3(float* dst, float a, float b, float c) {
+    dst[0] = a;
+    dst[1] = b;
+    dst[2] = c;
+}
 
 struct MapData {
-    std::string entities =
-        "{\n\"classname\" \"worldspawn\"\n\"skyname\" \"sky_test\"\n\"fog_color\" \"64 32 16\"\n"
-        "\"fog_start\" \"100\"\n\"fog_end\" \"1100\"\n}\n"
-        "{\n\"classname\" \"info_player_start\"\n\"origin\" \"256 0 36\"\n}\n"
-        "{\n\"classname\" \"func_door\"\n\"model\" \"*1\"\n}\n"
-        "{\n\"classname\" \"env_fog_plane\"\n\"origin\" \"0 0 32\"\n\"fog_height\" \"24\"\n\"fog_density\" "
-        "\"0.02\"\n}\n";
     std::vector<gbsp::Plane> planes;
     std::vector<gbsp::Material> materials;
     std::vector<gbsp::Vertex> vertices;
-    std::vector<uint32_t> indices;
+    std::vector<u32> indices;
     std::vector<gbsp::Face> faces;
     std::vector<gbsp::Node> nodes;
     std::vector<gbsp::Leaf> leafs;
-    std::vector<uint32_t> leaf_faces;
+    std::vector<u32> leaf_faces;
     std::vector<gbsp::Model> models;
     std::vector<gbsp::LightmapPage> pages;
-    std::vector<uint8_t> lightmaps;
-    std::vector<uint8_t> pvs_rows;
-    uint32_t num_clusters = 3;
+    std::vector<u8> lightmaps;
+    std::vector<u8> pvs_rows;
 
-    uint32_t add_plane(float nx, float ny, float nz, float d) {
+    u32 add_plane(u32 axis, float sign, float dist) {
         gbsp::Plane p{};
-        p.normal[0] = nx;
-        p.normal[1] = ny;
-        p.normal[2] = nz;
-        p.dist = d;
-        p.type = (nx == 1.0f) ? 0u : (ny == 1.0f) ? 1u : (nz == 1.0f) ? 2u : 3u;
+        p.normal[axis] = sign;
+        p.dist = dist;
+        p.type = sign > 0.0f ? axis : 3u;
         planes.push_back(p);
-        return static_cast<uint32_t>(planes.size() - 1);
+        return static_cast<u32>(planes.size() - 1);
     }
 
-    uint32_t add_material(const char* name, uint32_t flags) {
+    u32 add_material(const char* name, u32 flags) {
         gbsp::Material m{};
         std::strncpy(m.name, name, sizeof(m.name) - 1);
         m.width = m.height = 64;
         m.flags = flags;
         materials.push_back(m);
-        return static_cast<uint32_t>(materials.size() - 1);
+        return static_cast<u32>(materials.size() - 1);
     }
 
-    // Quad with corners c0..c3 counter-clockwise seen from the front (the
-    // side `normal` points to). Returns the face index.
-    uint32_t add_quad(const float c[4][3], const float normal[3], uint32_t material, int32_t lm_page = -1,
-                      uint32_t face_flags = 0) {
-        // Plane through c0 with the given (axis-aligned, unit) normal.
-        const float d = normal[0] * c[0][0] + normal[1] * c[0][1] + normal[2] * c[0][2];
-        const uint32_t plane = add_plane(normal[0], normal[1], normal[2], d);
+    // Rectangle in the plane `axis` = at that faces `sign` along it, over [b0, b1] x [c0, c1] of the next two axes
+    // (axis 2: x and y; axis 0: y and z). Returns the face index.
+    u32 add_rect(u32 axis, float sign, float at, float b0, float b1, float c0, float c1, u32 material, u32 flags = 0) {
         gbsp::Face f{};
-        f.first_vertex = static_cast<uint32_t>(vertices.size());
+        f.first_vertex = static_cast<u32>(vertices.size());
         f.num_vertices = 4;
-        f.first_index = static_cast<uint32_t>(indices.size());
+        f.first_index = static_cast<u32>(indices.size());
         f.num_indices = 6;
-        f.plane = plane;
+        f.plane = add_plane(axis, sign, sign * at);
         f.material = material;
-        f.flags = face_flags;
-        f.lm_page = lm_page;
+        f.flags = flags;
+        f.lm_page = -1;
         f.lm_offset = gbsp::kNone;
         std::memset(f.styles, gbsp::kStyleUnused, sizeof(f.styles));
-        for (int k = 0; k < 3; ++k) {
-            f.mins[k] = 1e30f;
-            f.maxs[k] = -1e30f;
-        }
-        for (int i = 0; i < 4; ++i) {
+        const u32 b = (axis + 1) % 3, c = (axis + 2) % 3;
+        f.mins[axis] = f.maxs[axis] = at;
+        f.mins[b] = b0;
+        f.maxs[b] = b1;
+        f.mins[c] = c0;
+        f.maxs[c] = c1;
+        const float corners[4][2] = {{b0, c0}, {b1, c0}, {b1, c1}, {b0, c1}};
+        for (u32 i = 0; i < 4; ++i) {
+            const float* corner = corners[sign > 0.0f ? i : (4 - i) % 4];  // counter-clockwise from the front
             gbsp::Vertex v{};
-            for (int k = 0; k < 3; ++k) {
-                v.pos[k] = c[i][k];
-                v.normal[k] = normal[k];
-                if (c[i][k] < f.mins[k]) f.mins[k] = c[i][k];
-                if (c[i][k] > f.maxs[k]) f.maxs[k] = c[i][k];
-            }
+            v.pos[axis] = at;
+            v.pos[b] = corner[0];
+            v.pos[c] = corner[1];
+            v.normal[axis] = sign;
             vertices.push_back(v);
         }
-        const uint32_t tri[6] = {0, 1, 2, 0, 2, 3};
-        for (uint32_t t : tri) indices.push_back(f.first_vertex + t);
+        for (const u32 t : {0u, 1u, 2u, 0u, 2u, 3u}) indices.push_back(f.first_vertex + t);
         faces.push_back(f);
-        return static_cast<uint32_t>(faces.size() - 1);
+        return static_cast<u32>(faces.size() - 1);
     }
 
-    // Floor quad (normal +Z) at height z over [x0, x1] x [y0, y1].
-    uint32_t add_floor(float x0, float x1, float y0, float y1, float z, uint32_t material, int32_t lm_page = -1,
-                       uint32_t face_flags = 0) {
-        const float c[4][3] = {{x0, y0, z}, {x1, y0, z}, {x1, y1, z}, {x0, y1, z}};
-        const float n[3] = {0, 0, 1};
-        return add_quad(c, n, material, lm_page, face_flags);
-    }
-    // Ceiling quad (normal -Z).
-    uint32_t add_ceiling(float x0, float x1, float y0, float y1, float z, uint32_t material, int32_t lm_page = -1,
-                         uint32_t face_flags = 0) {
-        const float c[4][3] = {{x0, y0, z}, {x0, y1, z}, {x1, y1, z}, {x1, y0, z}};
-        const float n[3] = {0, 0, -1};
-        return add_quad(c, n, material, lm_page, face_flags);
-    }
-    // Wall at x = x0 facing -X (normal (-1, 0, 0)), y0..y1, z0..z1.
-    uint32_t add_wall_neg_x(float x0, float y0, float y1, float z0, float z1, uint32_t material, int32_t lm_page = -1) {
-        const float c[4][3] = {{x0, y0, z0}, {x0, y0, z1}, {x0, y1, z1}, {x0, y1, z0}};
-        const float n[3] = {-1, 0, 0};
-        return add_quad(c, n, material, lm_page);
-    }
-    // Wall at x = x0 facing +X.
-    uint32_t add_wall_pos_x(float x0, float y0, float y1, float z0, float z1, uint32_t material, int32_t lm_page = -1) {
-        const float c[4][3] = {{x0, y0, z0}, {x0, y1, z0}, {x0, y1, z1}, {x0, y0, z1}};
-        const float n[3] = {1, 0, 0};
-        return add_quad(c, n, material, lm_page);
-    }
-
-    // Lightmap block for face f: w x h luxels at (x, y) of `page`, layers
-    // filled by fn(layer, s, t, channel) -> byte; styles in order.
+    // Gives face f a block of w x h luxels at (x, y) of `page`, one layer per style: fn(layer, s, t, channel) -> byte.
     template <typename Fn>
-    void set_lightmap(uint32_t f, int32_t page, uint16_t x, uint16_t y, uint16_t w, uint16_t h,
-                      std::vector<uint8_t> styles, Fn fn) {
+    void set_lightmap(u32 f, i32 page, u16 x, u16 y, u16 w, u16 h, const std::vector<u8>& styles, Fn fn) {
         gbsp::Face& face = faces[f];
         face.lm_page = page;
         face.lm_x = x;
         face.lm_y = y;
         face.lm_w = w;
         face.lm_h = h;
-        face.lm_offset = static_cast<uint32_t>(lightmaps.size());
+        face.lm_offset = static_cast<u32>(lightmaps.size());
         std::memset(face.styles, gbsp::kStyleUnused, sizeof(face.styles));
-        for (size_t l = 0; l < styles.size(); ++l) face.styles[l] = styles[l];
-        for (uint32_t l = 0; l < styles.size(); ++l) {
-            for (uint32_t t = 0; t < h; ++t) {
-                for (uint32_t s = 0; s < w; ++s) {
-                    for (uint32_t ch = 0; ch < 3; ++ch) lightmaps.push_back(fn(l, s, t, ch));
-                }
-            }
+        std::copy(styles.begin(), styles.end(), face.styles);
+        for (u32 i = 0; i < styles.size() * w * h * 3; ++i) {
+            lightmaps.push_back(fn(i / (w * h * 3u), i / 3 % w, i / 3 / w % h, i % 3));
         }
     }
 
-    grim::Status write(grim::Array<uint8_t>& out) {
-        GbspWriter w;
+    void add_leaf(u32 contents, i32 cluster, float x0, float x1, const std::vector<u32>& face_list) {
+        gbsp::Leaf l{};
+        l.contents = contents;
+        l.cluster = cluster;
+        set3(l.mins, x0, -256, 0);
+        set3(l.maxs, x1, 256, 256);
+        l.first_leaf_face = static_cast<u32>(leaf_faces.size());
+        l.num_leaf_faces = static_cast<u32>(face_list.size());
+        leaf_faces.insert(leaf_faces.end(), face_list.begin(), face_list.end());
+        leafs.push_back(l);
+    }
+
+    void add_node(float split_x, i32 front, i32 back) {
+        gbsp::Node n{};
+        n.plane = add_plane(0, 1.0f, split_x);
+        n.children[0] = front;
+        n.children[1] = back;
+        set3(n.mins, -1024, -256, 0);
+        set3(n.maxs, 512, 256, 256);
+        nodes.push_back(n);
+    }
+
+    void add_model(u32 first_face, u32 num_faces, i32 head_node) {
+        gbsp::Model m{};
+        for (int k = 0; k < 3; ++k) m.mins[k] = 1e30f, m.maxs[k] = -1e30f;
+        for (u32 f = first_face; f < first_face + num_faces; ++f) {
+            for (int k = 0; k < 3; ++k) {
+                m.mins[k] = std::min(m.mins[k], faces[f].mins[k]);
+                m.maxs[k] = std::max(m.maxs[k], faces[f].maxs[k]);
+            }
+        }
+        m.first_face = first_face;
+        m.num_faces = num_faces;
+        m.head_node = head_node;
+        models.push_back(m);
+    }
+
+    bool load(grim::BspMap& map) const {
+        grim::GbspWriter w;
         w.set_flags(gbsp::kHeaderHasVis | gbsp::kHeaderHasColorLight);
         w.set_source("world_test", 1);
-        w.set_entities(entities);
+        w.set_entities("{\n\"classname\" \"worldspawn\"\n}\n");
         w.set_planes(planes);
         w.set_materials(materials);
         w.set_vertices(vertices);
@@ -160,136 +164,66 @@ struct MapData {
         w.set_models(models);
         w.set_lightmap_pages(pages);
         w.set_lightmaps(lightmaps);
-        w.set_visibility_rows(num_clusters, pvs_rows);
-        return w.write(out);
+        w.set_visibility_rows(static_cast<u32>(pvs_rows.size()), pvs_rows);
+        grim::Array<u8> file(grim::MemTag::Temp);
+        return w.write(file).ok() && map.load(file.span(), grim::MemTag::Temp, "world_test").ok();
     }
 };
 
-inline void set3(float* dst, float a, float b, float c) {
-    dst[0] = a;
-    dst[1] = b;
-    dst[2] = c;
-}
-
-// Face indices of the three-room map (see the top of the file).
+// Face indices of the three rooms.
 struct Rooms {
-    uint32_t mat_floor, mat_wall, mat_grate, mat_sky, mat_water;
-    uint32_t a_floor_0, a_floor_1, a_floor_wall_p1, a_wall_east, a_wall_back, a_ceiling, a_grate;
-    uint32_t b_floor, b_sky;
-    uint32_t c_floor, c_water_near, c_water_far;
-    uint32_t door_face;
+    u32 a_floor_0, a_floor_1, a_floor_wall_p1, a_wall_east, a_grate;
+    u32 b_floor, b_sky;
+    u32 c_floor, c_water_near, c_water_far;
+    u32 door;
 };
 
-// Builds the three-room map.
 inline Rooms build_rooms(MapData& d) {
+    const u32 floor = d.add_material("gb_floor", 0);
+    const u32 wall = d.add_material("gb_wall", 0);
+    const u32 grate = d.add_material("{grate1", gbsp::kMatAlphaTest);
+    const u32 sky = d.add_material("sky_dusk", gbsp::kMatSky);
+    const u32 water = d.add_material("*water1", gbsp::kMatLiquid);
+    d.pages = {gbsp::LightmapPage{64, 64, 0}, gbsp::LightmapPage{64, 64, gbsp::kPageDynamic}};
+    constexpr u32 kLiquid = gbsp::kFaceLiquid | gbsp::kFaceNoLight;
+
     Rooms r{};
-    r.mat_floor = d.add_material("gb_floor", 0);
-    r.mat_wall = d.add_material("gb_wall", 0);
-    r.mat_grate = d.add_material("{grate1", gbsp::kMatAlphaTest);
-    r.mat_sky = d.add_material("sky_dusk", gbsp::kMatSky);
-    r.mat_water = d.add_material("*water1", gbsp::kMatLiquid);
-    d.pages.push_back(gbsp::LightmapPage{64, 64, 0});
-    d.pages.push_back(gbsp::LightmapPage{64, 64, gbsp::kPageDynamic});
+    r.a_floor_0 = d.add_rect(2, 1, 0, 0, 256, -256, 0, floor);
+    r.a_floor_1 = d.add_rect(2, 1, 0, 256, 512, -256, 0, floor);
+    r.a_floor_wall_p1 = d.add_rect(2, 1, 0, 0, 512, 0, 256, wall);
+    r.a_wall_east = d.add_rect(0, -1, 512, -256, 256, 0, 256, wall);
+    const u32 a_wall_back = d.add_rect(0, 1, 512, -256, 256, 0, 256, wall);
+    const u32 a_ceiling = d.add_rect(2, -1, 256, 0, 512, -256, 256, wall);
+    r.a_grate = d.add_rect(0, -1, 400, -64, 64, 0, 128, grate);
+    r.b_floor = d.add_rect(2, 1, 0, -512, 0, -256, 256, floor);
+    r.b_sky = d.add_rect(2, -1, 256, -512, 0, -256, 256, sky, gbsp::kFaceSky | gbsp::kFaceNoLight);
+    r.c_floor = d.add_rect(2, 1, 0, -1024, -512, -256, 256, floor);
+    r.c_water_near = d.add_rect(2, 1, 16, -640, -512, -256, 256, water, kLiquid);
+    r.c_water_far = d.add_rect(2, 1, 16, -1024, -896, -256, 256, water, kLiquid);
+    r.door = d.add_rect(0, -1, 300, -32, 32, 0, 96, wall);
 
-    // Room A (x 0..512).
-    r.a_floor_0 = d.add_floor(0, 256, -256, 0, 0, r.mat_floor, 0);
-    r.a_floor_1 = d.add_floor(256, 512, -256, 0, 0, r.mat_floor, 1);
-    r.a_floor_wall_p1 = d.add_floor(0, 512, 0, 256, 0, r.mat_wall, 1);
-    r.a_wall_east = d.add_wall_neg_x(512, -256, 256, 0, 256, r.mat_wall, 0);
-    r.a_wall_back = d.add_wall_pos_x(512, -256, 256, 0, 256, r.mat_wall, 0);
-    r.a_ceiling = d.add_ceiling(0, 512, -256, 256, 256, r.mat_wall, 0);
-    r.a_grate = d.add_wall_neg_x(400, -64, 64, 0, 128, r.mat_grate, 0);
-    // Room B (x -512..0).
-    r.b_floor = d.add_floor(-512, 0, -256, 256, 0, r.mat_floor, 0);
-    r.b_sky = d.add_ceiling(-512, 0, -256, 256, 256, r.mat_sky, -1, gbsp::kFaceSky | gbsp::kFaceNoLight);
-    // Room C (x -1024..-512).
-    r.c_floor = d.add_floor(-1024, -512, -256, 256, 0, r.mat_floor, 0);
-    r.c_water_near = d.add_floor(-640, -512, -256, 256, 16, r.mat_water, -1, gbsp::kFaceLiquid | gbsp::kFaceNoLight);
-    r.c_water_far = d.add_floor(-1024, -896, -256, 256, 16, r.mat_water, -1, gbsp::kFaceLiquid | gbsp::kFaceNoLight);
-    // Model 1: a door (one face facing -X) inside room A.
-    r.door_face = d.add_wall_neg_x(300, -32, 32, 0, 96, r.mat_wall, 0);
-
-    // Static lightmap blocks for every lit world face (1 layer of 128).
-    uint16_t x = 1;
-    for (uint32_t f :
-         {r.a_floor_0, r.a_wall_east, r.a_wall_back, r.a_ceiling, r.a_grate, r.b_floor, r.c_floor, r.door_face}) {
-        d.set_lightmap(f, 0, x, 1, 2, 2, {0}, [](uint32_t, uint32_t, uint32_t, uint32_t) { return uint8_t(128); });
-        x = static_cast<uint16_t>(x + 4);
+    // Page 0 is static, page 1 has styled layers.
+    u16 x = 1;
+    const auto grey = [](u32, u32, u32, u32) { return u8{128}; };
+    for (const u32 f : {r.a_floor_0, r.a_wall_east, a_wall_back, a_ceiling, r.a_grate, r.b_floor, r.c_floor, r.door}) {
+        d.set_lightmap(f, 0, x, 1, 2, 2, {0}, grey);
+        x = static_cast<u16>(x + 4);
     }
-    d.set_lightmap(r.a_floor_1, 1, 1, 1, 2, 2, {0, 1},
-                   [](uint32_t l, uint32_t, uint32_t, uint32_t) { return uint8_t(l == 0 ? 64 : 32); });
-    d.set_lightmap(r.a_floor_wall_p1, 1, 5, 1, 2, 2, {0, 2}, [](uint32_t, uint32_t, uint32_t, uint32_t) {
-        return uint8_t(64);  // both styles at 64
-    });
+    d.set_lightmap(r.a_floor_1, 1, 1, 1, 2, 2, {0, 1}, grey);
+    d.set_lightmap(r.a_floor_wall_p1, 1, 5, 1, 2, 2, {0, 2}, grey);
 
-    // Tree.
-    const uint32_t px0 = d.add_plane(1, 0, 0, 0);
-    const uint32_t pxb = d.add_plane(1, 0, 0, -512);
-    gbsp::Node n0{};
-    n0.plane = px0;
-    n0.children[0] = -(1 + 1);  // leaf 1
-    n0.children[1] = 1;         // node 1
-    set3(n0.mins, -1024, -256, 0);
-    set3(n0.maxs, 512, 256, 256);
-    gbsp::Node n1{};
-    n1.plane = pxb;
-    n1.children[0] = -(2 + 1);  // leaf 2
-    n1.children[1] = -(3 + 1);  // leaf 3
-    set3(n1.mins, -1024, -256, 0);
-    set3(n1.maxs, 0, 256, 256);
-    d.nodes = {n0, n1};
-
-    auto leaf = [](uint32_t contents, int32_t cluster, float x0, float x1, uint32_t first, uint32_t count) {
-        gbsp::Leaf l{};
-        l.contents = contents;
-        l.cluster = cluster;
-        set3(l.mins, x0, -256, 0);
-        set3(l.maxs, x1, 256, 256);
-        l.first_leaf_face = first;
-        l.num_leaf_faces = count;
-        return l;
-    };
-    // Leaf face lists: A (with the door face, which must be ignored), B, C.
-    // The east wall is also referenced by room B's list (a face in two leafs).
-    const std::vector<uint32_t> a = {r.a_floor_0,   r.a_floor_1, r.a_floor_wall_p1, r.a_wall_east,
-                                     r.a_wall_back, r.a_ceiling, r.a_grate,         r.door_face};
-    const std::vector<uint32_t> b = {r.b_floor, r.b_sky, r.a_wall_east};
-    const std::vector<uint32_t> c = {r.c_floor, r.c_water_near, r.c_water_far};
-    d.leaf_faces.insert(d.leaf_faces.end(), a.begin(), a.end());
-    d.leaf_faces.insert(d.leaf_faces.end(), b.begin(), b.end());
-    d.leaf_faces.insert(d.leaf_faces.end(), c.begin(), c.end());
-    gbsp::Leaf solid = leaf(gbsp::kContentsSolid, -1, -1024, 512, 0, 0);
-    d.leafs.push_back(solid);
-    d.leafs.push_back(leaf(0, 0, 0, 512, 0, static_cast<uint32_t>(a.size())));
-    d.leafs.push_back(leaf(0, 1, -512, 0, static_cast<uint32_t>(a.size()), static_cast<uint32_t>(b.size())));
-    d.leafs.push_back(leaf(gbsp::kContentsWater, 2, -1024, -512, static_cast<uint32_t>(a.size() + b.size()),
-                           static_cast<uint32_t>(c.size())));
-
-    // PVS rows (1 byte each): A sees A,B; B sees all; C sees B,C.
+    // Children: -(leaf + 1) or a node. Leaf 0 is solid; A's list has the door, which must be ignored.
+    d.add_node(0, -2, 1);
+    d.add_node(-512, -3, -4);
+    d.add_leaf(gbsp::kContentsSolid, -1, -1024, 512, {});
+    d.add_leaf(0, 0, 0, 512,
+               {r.a_floor_0, r.a_floor_1, r.a_floor_wall_p1, r.a_wall_east, a_wall_back, a_ceiling, r.a_grate, r.door});
+    d.add_leaf(0, 1, -512, 0, {r.b_floor, r.b_sky, r.a_wall_east});
+    d.add_leaf(gbsp::kContentsWater, 2, -1024, -512, {r.c_floor, r.c_water_near, r.c_water_far});
     d.pvs_rows = {0x03, 0x07, 0x06};
-
-    // Models: world = every face but the door; door = the last face.
-    gbsp::Model world{};
-    set3(world.mins, -1024, -256, 0);
-    set3(world.maxs, 512, 256, 256);
-    world.first_face = 0;
-    world.num_faces = r.door_face;
-    world.head_node = 0;
-    gbsp::Model door{};
-    set3(door.mins, 300, -32, 0);
-    set3(door.maxs, 300, 32, 96);
-    door.first_face = r.door_face;
-    door.num_faces = 1;
-    door.head_node = -1;
-    d.models = {world, door};
+    d.add_model(0, r.door, 0);
+    d.add_model(r.door, 1, -1);
     return r;
-}
-
-// Loads `d` into `map`; returns false on failure.
-inline bool load(MapData& d, grim::BspMap& map) {
-    grim::Array<uint8_t> file(grim::MemTag::Temp);
-    if (!d.write(file)) return false;
-    return static_cast<bool>(map.load(file.span(), grim::MemTag::Temp, "world_test"));
 }
 
 }  // namespace world_test

@@ -174,15 +174,6 @@ void stream_stop(u32 index, f32 fade_seconds) {
     post_stop(index);
 }
 
-void stream_set_volume(u32 index, f32 volume) {
-    AudioState& s = state();
-    if (!s.initialized || !s.producers[index]) return;
-    StreamProducer& p = *s.producers[index];
-    p.volume = volume == volume ? (volume < 0.0f ? 0.0f : (volume > 4.0f ? 4.0f : volume)) : 1.0f;
-    if (p.start_pending) return;  // the pending start carries the volume
-    post_volume(index);
-}
-
 bool stream_is_playing(u32 index) {
     AudioState& s = state();
     if (!s.initialized || !s.producers[index]) return false;
@@ -255,12 +246,6 @@ using namespace audio_detail;
 
 Status music_play(std::string_view path, bool loop) { return stream_play(kStreamMusic, path, loop); }
 void music_stop(f32 fade_seconds) { stream_stop(kStreamMusic, fade_seconds); }
-void music_set_volume(f32 volume) { stream_set_volume(kStreamMusic, volume); }
 bool music_is_playing() { return stream_is_playing(kStreamMusic); }
-
-Status ambience_play(std::string_view path, bool loop) { return stream_play(kStreamAmbience, path, loop); }
-void ambience_stop(f32 fade_seconds) { stream_stop(kStreamAmbience, fade_seconds); }
-void ambience_set_volume(f32 volume) { stream_set_volume(kStreamAmbience, volume); }
-bool ambience_is_playing() { return stream_is_playing(kStreamAmbience); }
 
 }  // namespace grim

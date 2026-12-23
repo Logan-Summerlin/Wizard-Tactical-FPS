@@ -51,7 +51,7 @@ SkyState& sk() {
     return s;
 }
 
-// Six RGBA8 faces in README order ft bk lf rt up dn.
+// Six RGBA8 faces in the order ft bk lf rt up dn.
 struct SkyFaceImages {
     Array<u8> rgba[kSkyFaceCount];
     i32 size = 0;
@@ -62,7 +62,7 @@ struct SkyFaceImages {
 void gtex_faces_to_source(SkyFaceImages* faces) {
     const i32 n = faces->size;
     if (n <= 0) return;
-    // README F/R/T per source face (engine axes).
+    // F/R/T per source face (engine axes).
     static const Vec3 kF[kSkyFaceCount] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
     static const Vec3 kR[kSkyFaceCount] = {{0, -1, 0}, {0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}};
     static const Vec3 kT[kSkyFaceCount] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {1, 0, 0}, {1, 0, 0}};
@@ -432,7 +432,6 @@ void sky_unload() {
 }
 
 bool sky_loaded() { return sk().image.id != SG_INVALID_ID; }
-i32 sky_face_size() { return sk().size; }
 
 i32 sky_face_size_for(i32 size, i32 max_size) {
     if (max_size <= 0) return size;

@@ -415,20 +415,6 @@ void draw2d_image(TextureHandle texture, f32 x, f32 y, f32 w, f32 h, Rgba8 color
     set_vertex(v[3], x, y + h, u0, v1, color, mode);
 }
 
-void draw2d_quad(TextureHandle texture, const Vec2 positions[4], const Vec2 uvs[4], const Rgba8 colors[4],
-                 SamplerKind sampler) {
-    if (!positions || !uvs || !colors) return;
-    const TextureInfo* info = texture_info(texture);
-    if (info && info->face_count != 1) {
-        texture = texture_placeholder();
-        info = texture_info(texture);
-    }
-    const u8 mode = mode_for(info);
-    Draw2DVertex* v = alloc_quad(texture_view(texture), sampler, false);
-    if (!v) return;
-    for (int i = 0; i < 4; ++i) set_vertex(v[i], positions[i].x, positions[i].y, uvs[i].x, uvs[i].y, colors[i], mode);
-}
-
 namespace {
 
 f32 draw_text_pass(FontHandle font, f32 x, f32 y, std::string_view text, Rgba8 color, f32 scale, u32 flags,

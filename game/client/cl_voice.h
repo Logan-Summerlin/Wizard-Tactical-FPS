@@ -42,7 +42,6 @@ enum class VoiceLine : u8 {
 };
 inline constexpr u32 kVoiceLineCount = static_cast<u32>(VoiceLine::Count);
 
-const char* voice_line_name(VoiceLine line);  // "round_start" ...
 bool voice_line_from_name(std::string_view name, VoiceLine* out);
 // Team callouts are heard by the speaker's team only (voices.gdf "heard by").
 bool voice_line_team_only(VoiceLine line);

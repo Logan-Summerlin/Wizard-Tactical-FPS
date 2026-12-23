@@ -242,16 +242,4 @@ void log_flush() {
     if (s.file) std::fflush(s.file);
 }
 
-const char* log_level_name(LogLevel level) {
-    switch (level) {
-        case LogLevel::Trace: return "trace";
-        case LogLevel::Debug: return "debug";
-        case LogLevel::Info: return "info";
-        case LogLevel::Warn: return "warn";
-        case LogLevel::Error: return "error";
-        case LogLevel::Fatal: return "fatal";
-    }
-    return "unknown";
-}
-
 }  // namespace grim

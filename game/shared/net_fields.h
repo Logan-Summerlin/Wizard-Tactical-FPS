@@ -114,7 +114,6 @@ public:
     BitMark() = default;
     BitMark(grim::BitWriter& writer, u8* buffer) : saved_(writer), buffer_(buffer) {}
     void restore(grim::BitWriter& writer) const;
-    usize bits() const { return saved_.bits_written(); }
 
 private:
     grim::BitWriter saved_;

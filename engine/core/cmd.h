@@ -86,7 +86,6 @@ private:
 // Dynamic registration (name and help are copied). Returns false if the name
 // is invalid, already used by a command/cvar, or the pool is full.
 bool cmd_register(const char* name, CmdFn fn, const char* help, u32 flags = 0, void* user = nullptr);
-bool cmd_unregister(const char* name);
 bool cmd_exists(std::string_view name);
 
 // ---- Command buffer ----

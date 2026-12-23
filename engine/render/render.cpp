@@ -507,16 +507,10 @@ void render_resize(i32 width, i32 height) {
 // ---- Queries ----
 
 const char* render_backend_name() { return rs().info.name[0] ? rs().info.name : "none"; }
-const char* render_vendor_string() { return rs().info.vendor; }
 const char* render_description() { return rs().description; }
 bool render_depth_zero_to_one() { return rs().info.depth_zero_to_one; }
-bool render_origin_top_left() { return rs().initialized && sg_query_features().origin_top_left; }
 const RenderCaps& render_caps() { return rs().caps; }
 i32 render_sample_count() { return rs().caps.msaa_samples; }
-
-sg_pixel_format render_color_format() {
-    return rs().initialized ? sg_query_desc().environment.defaults.color_format : SG_PIXELFORMAT_NONE;
-}
 
 sg_pixel_format render_depth_format() {
     return rs().initialized ? sg_query_desc().environment.defaults.depth_format : SG_PIXELFORMAT_NONE;
@@ -590,9 +584,6 @@ void render_end_frame() {
 
     if (s.sort_dirty) rebuild_stage_order();
 
-    // Uploads queued during the frame happen outside any pass.
-    textures_flush_uploads();
-
     sg_swapchain swapchain{};
     const bool drawable = s.frame_drawable && backend_swapchain(s.width, s.height, &swapchain);
     if (drawable) {
@@ -649,8 +640,6 @@ bool render_time_frozen(f64* seconds) {
 u64 render_frame_index() { return rs().frame_index; }
 i32 render_width() { return rs().width; }
 i32 render_height() { return rs().height; }
-
-void render_set_clear(const RenderClear& clear) { rs().clear = clear; }
 
 // ---- Graphics API validation ----
 

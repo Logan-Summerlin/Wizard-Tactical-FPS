@@ -454,8 +454,6 @@ const MinionTable& sv_minion_defs() {
     return registry().defs;
 }
 
-const MinionTiming& sv_minion_timing() { return registry().timing; }
-
 u32 sv_minions_summon(GameWorld& w, EntityHandle owner, u16 item, const SummonDef& summon, Vec3 at, Vec3 dir) {
     const MinionTable& defs = sv_minion_defs();
     const i32 kind = defs.find_id(summon.minion.view());

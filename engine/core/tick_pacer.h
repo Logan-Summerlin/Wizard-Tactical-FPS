@@ -1,6 +1,6 @@
 // Real-time pacing of a fixed 64 Hz simulation loop, used by the dedicated server (apps/spellstrike_ds) and available
 // to any fixed-step loop. Pure arithmetic: the caller passes the clock, so the pacing is testable without sleeping
-// (tests/unit/game/game_loop_property_test.cpp).
+// (tests/unit/game/game_loop_test.cpp).
 #pragma once
 
 #include "engine/core/types.h"

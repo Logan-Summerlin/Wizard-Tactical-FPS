@@ -39,17 +39,6 @@ public:
         return true;
     }
 
-    // Appends, dropping the oldest element when full. When full the oldest slot is overwritten in place (copy
-    // assignment), so `value` may be an element of this buffer, even the oldest one.
-    void push_back_overwrite(const T& value) {
-        if (size_ == N) {
-            *slot(head_) = value;
-            head_ = (head_ + 1) % N;
-            return;
-        }
-        push_back(value);
-    }
-
     // Removes the oldest element, optionally moving it to *out.
     bool pop_front(T* out = nullptr) {
         if (size_ == 0) return false;

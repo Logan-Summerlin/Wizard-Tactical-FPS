@@ -1,5 +1,5 @@
 // ashford_mvp.route.gdf -- bot routes for Ashford Keep (the gray box's
-// routes on the final layout; docs/design/game.md 11). The bhop route is the
+// routes on the final layout). The bhop route is the
 // timedemo and content replay golden of the shipped map (bhop_ashford_mvp).
 //
 // point x y z [radius] [flags...]
@@ -9,7 +9,7 @@
 // Room coordinates: tools/content_gen/mapgen/layouts/ashford_gb.py (ashford_mvp.py
 // finishes that layout).
 
-// The Phase 1 gate route: a lit loop through mid, the Nexus B courtyard, the
+// The bunny-hop route: a lit loop through mid, the Nexus B courtyard, the
 // catacombs, the B yard, the Covenant spawn and the gatehouse (outside a
 // Sunder round the portcullis rises 8 s after the map starts, long before the
 // route gets there), bunny-hopping on the open stretches. The sandbox spawn
@@ -47,7 +47,7 @@ route bhop {
 }
 
 // Warden-side loop: mid -> Warden spawn -> rotation corridor to the chapel
-// -> Nexus B courtyard -> b_link -> mid (the "rotate" route of Spike C bots).
+// -> Nexus B courtyard -> b_link -> mid (the "rotate" route).
 route rotate {
     description "Bailey -> mid_north -> Warden spawn -> ws_b -> chapel -> courtyard -> b_link -> bailey"
     loop        true

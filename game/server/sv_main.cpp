@@ -184,7 +184,7 @@ bool sv_init(const ServerConfig& config) {
     sv_commands_link();
     sv_player_commands_link();
     sv_mode_load_definitions();
-    sv_spells_init();      // Spike D: the "spells" GameSystem (game/server/sv_spell.h)
+    sv_spells_init();      // the "spells" GameSystem (game/server/sv_spell.h)
     sv_sunder_init();      // MVP M3: the "sunder" GameSystem (game/server/sv_sunder.h)
     sv_archetypes_init();  // MVP M8: the "archetypes" GameSystem (game/server/sv_archetypes.h)
     sv_minions_init();     // MVP M8: the "minions" GameSystem (game/server/sv_minions.h)

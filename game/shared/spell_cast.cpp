@@ -67,21 +67,6 @@ bool spell_item_has_channel(const ItemSpellDef& def) {
     return (def.cast[0].defined && def.cast[0].channel) || (def.cast[1].defined && def.cast[1].channel);
 }
 
-SpellCaster spell_caster_from_player_state(const PlayerState& ps) {
-    SpellCaster c;
-    c.slot = ps.slot;
-    c.alive = ps.alive != 0;
-    c.pm = ps.pm;
-    c.inventory_count = ps.inventory_count <= kMaxInventory ? ps.inventory_count : static_cast<u8>(kMaxInventory);
-    c.held_index = ps.held_index;
-    for (u32 i = 0; i < kMaxInventory; ++i)
-        c.inventory[i] = ps.inventory[i] ? static_cast<u16>(ps.inventory[i] - 1) : 0;
-    c.item_switch_tick = ps.item_switch_tick;
-    c.item_speed = ps.item_move_speed;
-    for (u32 i = 0; i < kStatusCount; ++i) c.status_end_tick[i] = ps.status_end_tick[i];
-    return c;
-}
-
 void spell_state_reset(const SpellTable& spells, const u16* inventory, u32 inventory_count, u8 held_index,
                        PlayerSpellState& state) {
     state = PlayerSpellState{};

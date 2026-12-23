@@ -26,7 +26,6 @@ int fail(const char* what, const grim::Error& e) {
 
 int main(int argc, char** argv) {
     grim::cmdline_init(argc, argv);
-    grim::memory_init(grim::MemoryConfig{});
     grim::FsConfig fs;
     fs.base_dir = grim::cmdline_value("-basedir");
     if (grim::Status st = grim::fs_init(fs); !st) return fail("game data", st.error());

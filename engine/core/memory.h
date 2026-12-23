@@ -1,4 +1,4 @@
-// Memory: tagged/tracked heap, allocator interface, arenas, frame and scratch memory. Tracked heap
+// Memory: the tagged and tracked heap with budgets, the allocator interface, arenas and per-thread scratch memory.
 #pragma once
 
 #include <atomic>
@@ -15,7 +15,7 @@ namespace grim {
 enum class MemTag : u8 {
     Core,             // engine core heaps, pools, entity storage
     Console,          // console scrollback, history, command buffers
-    Map,              // BSP, PVS, collision, light grid, navmesh (level arena)
+    Map,              // BSP, PVS, collision, light grid, navmesh
     RenderTextures,   // world/model textures on the GPU (estimated)
     RenderLightmaps,  // lightmap atlases on the GPU (estimated)
     RenderBuffers,    // vertex/index/uniform buffers on the GPU (estimated)
@@ -35,7 +35,6 @@ enum class MemTag : u8 {
 inline constexpr usize kMemTagCount = static_cast<usize>(MemTag::Count);
 
 const char* mem_tag_name(MemTag tag);  // e.g. "render.textures"
-usize mem_default_budget(MemTag tag);  // bytes; 0 = unbounded
 
 struct MemStats {
     i64 current = 0;       // bytes currently attributed (heap + external)
@@ -57,8 +56,6 @@ void mem_free(void* ptr);
 // Resizes keeping min(old, new) bytes; nullptr ptr behaves like mem_alloc.
 // The tag and alignment of an existing block are preserved.
 void* mem_realloc(void* ptr, usize new_size, usize align, MemTag tag);
-// Size requested for a block from mem_alloc (0 for nullptr).
-usize mem_alloc_size(const void* ptr);
 // Adds `delta_bytes` (may be negative) to a tag without heap memory, for
 // estimated GPU usage.
 void mem_track_external(MemTag tag, i64 delta_bytes);
@@ -78,7 +75,6 @@ usize process_resident_bytes();
 void mem_begin_frame();
 u32 mem_frame_alloc_count();
 void mem_set_steady_state(bool enabled);
-bool mem_steady_state();
 
 [[noreturn]] void mem_out_of_memory(usize size, MemTag tag);
 
@@ -134,17 +130,11 @@ public:
     // Reserves `capacity` bytes from the tracked heap. Returns false on failure.
     bool init(usize capacity, MemTag tag, const char* name = "arena");
     // Uses caller memory (not freed by shutdown).
-    void init_from_buffer(void* buffer, usize capacity, const char* name = "arena");
     void shutdown();
     bool initialized() const { return base_ != nullptr; }
 
     // Returns nullptr (and logs once until the next reset) when exhausted.
     void* alloc(usize size, usize align = alignof(std::max_align_t));
-    void* alloc_zeroed(usize size, usize align = alignof(std::max_align_t)) {
-        void* p = alloc(size, align);
-        if (p) std::memset(p, 0, size);
-        return p;
-    }
 
     // Storage for `count` default-initialised T (PODs are left uninitialised).
     template <typename T>
@@ -173,10 +163,6 @@ public:
     usize remaining() const { return capacity_ - used_; }
     usize high_water() const { return high_water_; }
     const char* name() const { return name_; }
-    bool owns(const void* ptr) const {
-        const u8* p = static_cast<const u8*>(ptr);
-        return base_ && p >= base_ && p < base_ + capacity_;
-    }
 
 private:
     void move_from(Arena& other) {
@@ -199,27 +185,6 @@ private:
     const char* name_ = "arena";
     bool owns_memory_ = false;
     bool reported_exhausted_ = false;
-};
-
-// Double-buffered per-frame arena.
-class FrameArena {
-public:
-    bool init(usize capacity_per_frame, MemTag tag);
-    void shutdown();
-    bool initialized() const { return arenas_[0].initialized(); }
-    // Flips buffers and resets the new current one.
-    void begin_frame();
-    void* alloc(usize size, usize align = alignof(std::max_align_t)) { return current().alloc(size, align); }
-    template <typename T>
-    T* alloc(usize count = 1) {
-        return current().alloc<T>(count);
-    }
-    Arena& current() { return arenas_[index_]; }
-    Arena& previous() { return arenas_[index_ ^ 1u]; }
-
-private:
-    Arena arenas_[2];
-    u32 index_ = 0;
 };
 
 // Growable arena: a chain of blocks of `block_size` bytes (larger requests get
@@ -275,10 +240,8 @@ private:
     MemTag tag_ = MemTag::Core;
 };
 
-// ---- Scratch memory (one arena per thread, created on first use) ----
+// ---- Scratch memory (one 1 MiB arena per thread, created on first use) ----
 
-// Size of scratch arenas created after this call (default 1 MiB).
-void scratch_set_capacity(usize bytes);
 Arena& scratch_arena();
 
 // Marks the calling thread's scratch arena; everything allocated through it
@@ -301,24 +264,5 @@ private:
     Arena& arena_;
     ArenaMark mark_;
 };
-
-// ---- Process-wide memory setup ----
-
-struct MemoryConfig {
-    usize permanent_arena_bytes = 4 * kMiB;  // tag Core
-    usize level_arena_bytes = 32 * kMiB;     // tag Map
-    usize frame_arena_bytes = 2 * kMiB;      // per buffer (x2), tag Core
-    usize scratch_arena_bytes = 1 * kMiB;    // per thread, tag Temp
-    // Budget overrides in bytes; 0 keeps the default for that tag.
-    usize budgets[kMemTagCount] = {};
-};
-
-// Creates the process-wide arenas. The tracked heap works without it.
-bool memory_init(const MemoryConfig& config);
-void memory_shutdown();
-
-Arena& permanent_arena();
-Arena& level_arena();
-FrameArena& frame_arena();
 
 }  // namespace grim

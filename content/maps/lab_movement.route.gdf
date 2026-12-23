@@ -1,4 +1,4 @@
-// lab_movement.route.gdf -- bot routes for the movement lab (docs/design/game.md 11).
+// lab_movement.route.gdf -- bot routes for the movement lab.
 //
 // point x y z [radius] [flags...]
 //   z is the FEET height (the floor under the point), radius the horizontal

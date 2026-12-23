@@ -78,12 +78,9 @@ struct TextureCreateDesc {
 };
 TextureHandle texture_create(const TextureCreateDesc& desc);
 
-// Dynamic texture (single mip, one face), contents undefined until updated.
+// Texture whose contents the caller writes with sg_copy_* in a PrePass stage (single mip, one face).
 TextureHandle texture_create_dynamic(i32 width, i32 height, TexturePixelFormat format, const char* name,
                                      MemTag tag = MemTag::RenderTextures);
-// Replaces a rectangle of a dynamic texture. `row_pitch` is the byte stride of `pixels` (0 = tightly packed). Several
-// updates per frame are fine (each is staged immediately; one GPU copy per update runs before the frame's pass).
-bool texture_update(TextureHandle texture, i32 x, i32 y, i32 width, i32 height, const void* pixels, i32 row_pitch = 0);
 
 // Decrements the reference count; destroys the texture at zero (built-in
 // textures are never destroyed).
@@ -104,13 +101,8 @@ TextureHandle texture_placeholder();  // 64x64 magenta/black checker
 // Number of live textures and their total estimated GPU bytes.
 u32 texture_count();
 usize texture_total_bytes();
-// Incremented by every dev-mode hot reload. A reload replaces the texture's sg_image/sg_view in place (the handle stays
-// valid), so code that caches texture_view() results must re-fetch them when this changes.
-u32 texture_reload_count();
 
 // Shared sampler for a kind (never invalid after render_init).
 sg_sampler render_sampler(SamplerKind kind);
-// Incremented whenever the samplers are recreated (filter cvars changed).
-u32 render_sampler_generation();
 
 }  // namespace grim

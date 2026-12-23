@@ -1,14 +1,7 @@
-# Third-party dependencies: the tp_* / grim_sdl3 targets the engine, tools and
-# tests link. The libraries themselves come from vcpkg (ADR-0015): versions in
-# ../vcpkg.json and VERSIONS.md, overlay ports and triplets in vcpkg/,
-# licences in LICENSES.md. Every library is permissively licensed (no GPL/LGPL
-# in runtime binaries).
-#
-# Compiled libraries (ENet, LZ4, xxHash, meshoptimizer, rgbcx, SDL3, Tracy) are
-# built by vcpkg with the triplet's flags, which carry the build's
-# instrumentation (cmake/GrimVcpkg.cmake). Header-only libraries (stb, cgltf,
-# miniaudio, sokol) are compiled here, from the grim_*_impl.c units in this
-# directory, with grim_third_party_flags() like before.
+# Third-party dependencies: the tp_* / grim_sdl3 targets the engine, tools and tests link. The libraries themselves
+# come from vcpkg: versions in ../vcpkg.json and VERSIONS.md, overlay ports and triplets in vcpkg/, licences in
+# LICENSES.md. Header-only libraries (stb, cgltf, miniaudio, sokol) are compiled here, from the grim_*_impl.c units in
+# this directory, with grim_third_party_flags().
 
 if(GRIM_VCPKG AND NOT GRIM_VCPKG_TRIPLET)
     # The sanitizer triplets pin a compiler so that one sanitizer runtime is linked.
@@ -32,17 +25,17 @@ function(_grim_find_header var header)
     endif()
 endfunction()
 
-# --- xxHash (BSD-2) --------------------------------------------------------
+# ---- xxHash (BSD-2) ----
 find_package(xxHash CONFIG REQUIRED)
 add_library(tp_xxhash INTERFACE)
 target_link_libraries(tp_xxhash INTERFACE xxHash::xxhash)
 
-# --- LZ4 (BSD-2) -----------------------------------------------------------
+# ---- LZ4 (BSD-2) ----
 find_package(lz4 CONFIG REQUIRED)
 add_library(tp_lz4 INTERFACE)
 target_link_libraries(tp_lz4 INTERFACE lz4::lz4)
 
-# --- stb (public domain / MIT) ---------------------------------------------
+# ---- stb (public domain / MIT) ----
 _grim_find_header(GRIM_STB_INCLUDE_DIR stb_image.h)
 add_library(tp_stb STATIC "${CMAKE_CURRENT_SOURCE_DIR}/stb/grim_stb_impl.c")
 target_include_directories(tp_stb SYSTEM PUBLIC "${GRIM_STB_INCLUDE_DIR}")
@@ -51,7 +44,7 @@ if(NOT MSVC)
     target_link_libraries(tp_stb PUBLIC m)
 endif()
 
-# --- doctest (MIT) ---------------------------------------------------------
+# ---- doctest (MIT) ----
 # Tests include <doctest.h>; vcpkg installs it as doctest/doctest.h.
 _grim_find_header(GRIM_DOCTEST_INCLUDE_DIR doctest.h PATH_SUFFIXES doctest)
 add_library(tp_doctest INTERFACE)
@@ -60,7 +53,7 @@ target_include_directories(tp_doctest SYSTEM INTERFACE "${GRIM_DOCTEST_INCLUDE_D
 # MSVC's <string_view> operator<< needs a complete std::basic_ostream.
 target_compile_definitions(tp_doctest INTERFACE DOCTEST_CONFIG_USE_STD_HEADERS)
 
-# --- ENet (MIT): prototype transport for Phases 0-2 (ADR-0008) -------------
+# ---- ENet (MIT): development transport ----
 # GRIM_FUZZ: the UBSan checks ENet's protocol.c trips are disabled for the ENet
 # port in third_party/vcpkg/triplets/x64-linux-grim-fuzz.cmake (reason there).
 find_package(GameNetworkingSockets CONFIG REQUIRED)
@@ -77,7 +70,7 @@ if(WIN32)
     target_link_libraries(tp_enet INTERFACE ws2_32 winmm)
 endif()
 
-# --- Recast & Detour (zlib): navigation meshes (MVP M5, docs/design/nav.md) --
+# ---- Recast & Detour (zlib): navigation meshes ----
 # Detour (queries, tile building) is runtime code in engine/nav; Recast (the
 # voxel bake) runs only in grimc. Both come from one vcpkg port.
 find_package(recastnavigation CONFIG REQUIRED)
@@ -86,7 +79,7 @@ target_link_libraries(tp_detour INTERFACE RecastNavigation::Detour)
 add_library(tp_recast INTERFACE)
 target_link_libraries(tp_recast INTERFACE RecastNavigation::Recast)
 
-# --- Tracy (BSD-3): profiler client, dev builds only -----------------------
+# ---- Tracy (BSD-3): profiler client, dev builds only ----
 # engine/core/profile.h includes <tracy/Tracy.hpp> only when TRACY_ENABLE is
 # defined, which Tracy::TracyClient does (PUBLIC).
 add_library(tp_tracy INTERFACE)
@@ -98,7 +91,7 @@ if(GRIM_TRACY)
     endif()
 endif()
 
-# --- Tools-only libraries --------------------------------------------------
+# ---- Tools-only libraries ----
 if(GRIM_BUILD_TOOLS OR GRIM_BUILD_TESTS)
     # cgltf (MIT)
     _grim_find_header(GRIM_CGLTF_INCLUDE_DIR cgltf.h)
@@ -118,7 +111,7 @@ if(GRIM_BUILD_TOOLS OR GRIM_BUILD_TESTS)
     target_link_libraries(tp_rgbcx INTERFACE unofficial::rgbcx::rgbcx)
 endif()
 
-# --- Client-only libraries -------------------------------------------------
+# ---- Client-only libraries ----
 if(GRIM_BUILD_CLIENT)
     # miniaudio (public domain / MIT-0) with stb_vorbis for Ogg music
     _grim_find_header(GRIM_MINIAUDIO_INCLUDE_DIR miniaudio.h)
@@ -132,18 +125,12 @@ if(GRIM_BUILD_CLIENT)
         target_link_libraries(tp_miniaudio PUBLIC m)
     endif()
 
-    # sokol_gfx (zlib): thin RHI over D3D11 / GL 4.1 core (ADR-0004)
+    # sokol_gfx (zlib): thin RHI over D3D11 / GL 4.1 core
     _grim_find_header(GRIM_SOKOL_INCLUDE_DIR sokol_gfx.h)
     add_library(tp_sokol STATIC "${CMAKE_CURRENT_SOURCE_DIR}/sokol/grim_sokol_impl.c")
     target_include_directories(tp_sokol SYSTEM PUBLIC "${GRIM_SOKOL_INCLUDE_DIR}")
     grim_third_party_flags(tp_sokol)
-    # Graphics API validation (engine/render/render.cpp counts what sokol logs):
-    #   SOKOL_DEBUG               the validation layer, also in optimised builds
-    #                             (sokol enables it by itself when NDEBUG is not set);
-    #   SOKOL_VALIDATE_NON_FATAL  a failed check logs its error item and skips the
-    #                             call instead of a VALIDATION_FAILED panic, so the
-    #                             error is counted and -gfxstrict turns it into the
-    #                             exit code (other panics still abort).
+    # Graphics API validation (engine/render/render.cpp counts what sokol logs).
     if(GRIM_GFX_VALIDATION)
         target_compile_definitions(tp_sokol PRIVATE SOKOL_DEBUG)
     endif()
@@ -162,9 +149,8 @@ if(GRIM_BUILD_CLIENT)
         endif()
     endif()
 
-    # SDL3 (zlib): window, raw input, gamepads (ADR-0003). The overlay port
-    # (third_party/vcpkg/ports/sdl3) builds it without the GPU, render, camera,
-    # audio and dialog subsystems.
+    # SDL3 (zlib): window, raw input, gamepads. The overlay port (third_party/vcpkg/ports/sdl3) builds it without the
+    # GPU, render, camera, audio and dialog subsystems.
     find_package(SDL3 CONFIG REQUIRED)
     add_library(grim_sdl3 INTERFACE)
     if(TARGET SDL3::SDL3-static)

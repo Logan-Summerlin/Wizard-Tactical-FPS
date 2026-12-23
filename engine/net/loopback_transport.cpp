@@ -38,12 +38,6 @@ LoopbackHub::~LoopbackHub() {
     server_ = nullptr;
 }
 
-u32 LoopbackHub::endpoint_count() const {
-    u32 n = 0;
-    for (const LoopbackTransport* e = first_; e; e = e->hub_next_) ++n;
-    return n;
-}
-
 void LoopbackHub::attach(LoopbackTransport* endpoint) {
     endpoint->endpoint_id_ = next_endpoint_id_++;
     if (next_endpoint_id_ == 0) next_endpoint_id_ = 1;

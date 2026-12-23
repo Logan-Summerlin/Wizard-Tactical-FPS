@@ -461,7 +461,7 @@ void texture_make_checker(u8* rgba, i32 width, i32 height, i32 square) {
 
 void cube_faces_source_to_api(const u8* const src[6], u8* const dst[6], i32 size, i32 channels) {
     if (size <= 0 || channels <= 0) return;
-    // README source faces (engine axes): view axis F, image right R, image top T.
+    // Source faces (engine axes): view axis F, image right R, image top T.
     static const f32 kF[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
     static const f32 kR[6][3] = {{0, -1, 0}, {0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}};
     static const f32 kT[6][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {1, 0, 0}, {1, 0, 0}};
@@ -508,7 +508,7 @@ void cube_faces_source_to_api(const u8* const src[6], u8* const dst[6], i32 size
                         d[2] = -1.0f;
                         break;  // -Z
                 }
-                // The source face looking along the same axis; README (u, v).
+                // The source face looking along the same axis; its (u, v).
                 const f32 df = d[0] * kF[face][0] + d[1] * kF[face][1] + d[2] * kF[face][2];
                 const f32 dr = d[0] * kR[face][0] + d[1] * kR[face][1] + d[2] * kR[face][2];
                 const f32 dt = d[0] * kT[face][0] + d[1] * kT[face][1] + d[2] * kT[face][2];

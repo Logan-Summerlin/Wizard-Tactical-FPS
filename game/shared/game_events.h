@@ -38,8 +38,6 @@ enum class GameEventType : u8 {
     Count
 };
 
-const char* game_event_name(GameEventType type);
-
 enum WaterEventKind : i32 {
     kWaterEnter = 1,
     kWaterLeave = 2,

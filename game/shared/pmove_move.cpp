@@ -15,7 +15,7 @@ void pmove_accelerate(Vec3& vel, Vec3 wishdir, f32 wishspeed, f32 accel, f32 rat
     const f32 current = dot(vel, wishdir);
     const f32 add = wishspeed - current;
     if (add <= 0.0f) return;
-    // D-11 fix B: the RATE never drops below rate_floor (slow wish speeds would otherwise lose to friction every tick);
+    // the RATE never drops below rate_floor (slow wish speeds would otherwise lose to friction every tick);
     // the TARGET stays wishspeed.
     const f32 rate = grim::max(wishspeed, rate_floor);
     const f32 step = grim::min(accel * rate * dt, add);

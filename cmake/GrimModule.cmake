@@ -1,13 +1,5 @@
-# Helpers that let each module own its directory: sources are globbed
-# (CONFIGURE_DEPENDS), so adding a .cpp never requires editing CMake.
-#
-#   grim_add_module(<name> KIND RUNTIME|TOOL
-#                   [DIR <dir>] [DEPS <targets...>] [PRIVATE_DEPS <targets...>]
-#                   [EXCLUDE_REGEX <regex>])
-#
-# Creates a static library target <name> from <dir>/*.cpp (recursively),
-# exposing the repository root as the include root so code includes headers
-# as "engine/core/log.h", "game/shared/pmove.h", and so on.
+# Helpers that let each module own its directory: sources are globbed (CONFIGURE_DEPENDS), so adding a .cpp never
+# requires editing CMake.
 
 function(grim_add_module name)
     cmake_parse_arguments(M "" "KIND;DIR;EXCLUDE_REGEX" "DEPS;PRIVATE_DEPS" ${ARGN})

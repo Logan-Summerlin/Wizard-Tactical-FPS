@@ -1,5 +1,4 @@
-// defschema.gdf -- typed schema of the definition files items.gdf, fx.gdf and
-// materials.gdf (MVP M2; docs/design/entity-schema.md section 7).
+// defschema.gdf -- typed schema of the definition files items.gdf, fx.gdf and materials.gdf.
 //
 // The entity-schema format (engine/core/entity_schema.h), read by
 // `defc defs <this file> <definition files>` (`python3 tools/dev.py validate`):
@@ -1059,7 +1058,7 @@ class minion point {
     }
     field windup float {
         label   "Swing wind-up (s)"
-        help    "The telegraph before a swing lands (PROJECT_PLAN 11.1: 0.4 s)."
+        help    "The telegraph before a swing lands (0.4 s)."
         min     0
         max     10
     }
@@ -1577,7 +1576,6 @@ class material point {
         choice  origin "Origin"
     }
 }
-
 
 section "held.gdf: what a third-person character holds"
 

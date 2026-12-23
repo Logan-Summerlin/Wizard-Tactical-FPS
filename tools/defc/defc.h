@@ -16,10 +16,6 @@ inline constexpr int kExitUsage = 2;
 // the schema path written into the header.
 std::string fgd_text(const grim::EntitySchema& schema, const std::string& source);
 
-// Markdown catalogue of every class (hidden ones marked), with inherited
-// fields resolved.
-std::string catalogue_text(const grim::EntitySchema& schema, const std::string& source);
-
 // Command-line entry point (main.cpp forwards argv).
 int run(int argc, const char* const* argv, std::ostream& out, std::ostream& err);
 

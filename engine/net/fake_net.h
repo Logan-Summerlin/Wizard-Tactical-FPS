@@ -1,5 +1,5 @@
 // FakeNetConditions: a Transport decorator that makes any transport behave
-// like a bad network (PROJECT_PLAN 8.11, ADR-0008).
+// like a bad network.
 //
 //   EnetTransport udp;
 //   FakeNetConditions net(udp);              // driven by the net_fake* cvars
@@ -82,9 +82,7 @@ public:
     // Follows net_fakelag / net_fakeloss / net_fakejitter / net_fakedup /
     // net_fakeincoming again (the default).
     void use_cvars();
-    bool uses_cvars() const { return use_cvars_; }
     const FakeNetSettings& settings() const { return settings_; }
-    void reseed(u64 seed) { rng_ = Rng(seed, 0x6E6574ull); }
     const FakeNetCounters& counters() const { return counters_; }
     u32 queued_outgoing() const { return static_cast<u32>(out_.size()); }
     u32 queued_incoming() const { return static_cast<u32>(in_.size()); }

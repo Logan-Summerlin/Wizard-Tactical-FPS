@@ -23,8 +23,6 @@ enum class ErrorCode : u8 {
     Internal,
 };
 
-const char* error_code_name(ErrorCode code);  // "not found", "corrupt", ...
-
 struct Error {
     ErrorCode code = ErrorCode::None;
     char message[160] = {};

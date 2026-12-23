@@ -259,8 +259,7 @@ static_assert(sizeof(LightGridCell) == 8, "gbsp::LightGridCell layout");
 // The NavMesh lump: this header, then `data_size` bytes of one Detour
 // navigation tile (dtCreateNavMeshData output, Recast/Detour 1.6 layout, in
 // Detour's Y-up axes: detour (x, y, z) = world (x, z, -y)). grimc bakes it
-// from the collision brushes with the agent of the project manifest
-// (docs/design/nav.md); engine/nav validates every count and index before
+// from the collision brushes with the agent of the project manifest; engine/nav validates every count and index before
 // Detour sees the tile. The agent values are world units and degrees.
 constexpr uint32_t kNavMagic = 0x56414E47u;  // "GNAV"
 constexpr uint32_t kNavVersion = 1;

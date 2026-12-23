@@ -1,6 +1,4 @@
-// held.gdf -- what a third-person character holds: the focus class of each
-// item of items.gdf (docs/design/client.md 4.3; the held foci in
-// tools/content_gen/README.md "world/w_<class>.glb").
+// held.gdf -- what a third-person character holds: the focus class of each item of items.gdf.
 //
 // Format (core GDF; typed schema: class `held` at the end of defschema.gdf):
 //

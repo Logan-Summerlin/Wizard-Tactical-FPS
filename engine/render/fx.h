@@ -81,8 +81,4 @@ struct FxSoundEvent {
 // holds kMaxFxSoundEvents; older events are dropped when it overflows.
 u32 fx_drain_sound_events(FxSoundEvent* out, u32 max);
 
-// Sum of the active shake components' amplitudes at `point` (each fades linearly with distance to 0 at its radius and
-// over its duration). The game turns it into a camera offset / view punch.
-f32 fx_shake_at(Vec3 point);
-
 }  // namespace grim

@@ -142,7 +142,7 @@ struct ProjectileFxDef {
     FxRef sprite;  // flight sprite, also the flight effect of that name ("fireball")
     FxRef effect;  // the flight effect when its name is not the sprite's ("scroll_thrown")
     FxRef trail;   // trail effect ("ember")
-    FxRef rest;    // a proximity glyph's look while armed ("glyph_armed"; arsenal-v2 2.9)
+    FxRef rest;    // a proximity glyph's look while armed ("glyph_armed")
     f32 scale = 1.0f;
     // The effect drawn along the flight (EntityState::anim_seq, the Projectile event's id).
     u16 flight_fx() const { return effect.id ? effect.id : sprite.id; }
@@ -294,7 +294,7 @@ struct CastDef {
     f32 interval = 1.0f;        // seconds between casts (refire)
     f32 burst_interval = 0.0f;  // seconds between the casts of a burst
     f32 charge_time = 0.0f;     // hold this long, release to cast (Greater Fireball); 0 = instant
-    f32 windup = 0.0f;          // parsed (Arming Sword overhead); Phase 2
+    f32 windup = 0.0f;          // parsed (Arming Sword overhead), not used yet
     // Damage.
     f32 damage = 0.0f;           // per hit / pellet / direct projectile hit
     f32 backstab_damage = 0.0f;  // melee from behind (0 = damage * backstab_mult)
@@ -397,7 +397,7 @@ public:
     // Parses items.gdf text. Item blocks are matched to `items` by name (ids follow the ItemTable); unknown items are
     // skipped with a warning.
     grim::Status load_gdf(std::string_view text, const char* source_name, const ItemTable& items);
-    // The Phase 1 defaults: the items.gdf cast blocks of dagger, hex_wand, warden_wand, fireball_staff,
+    // The items.gdf cast blocks of dagger, hex_wand, warden_wand, fireball_staff,
     // stormcaller_staff and the storm drift pattern, compiled in (kept identical to content/defs/items.gdf by a test).
     void load_builtin(const ItemTable& items);
     void clear();
@@ -417,8 +417,6 @@ public:
     // Registers every fx/sound name with the config strings (server, map
     // load) and stores the ids in the definitions.
     void register_ids(ConfigStrings& cs);
-    // Client side: looks the names up without adding (ids 0 when missing).
-    void lookup_ids(const ConfigStrings& cs);
 
     // xxHash64 of every simulation-relevant value (not cosmetics): demos and
     // the netcode compare it to detect definition mismatches.

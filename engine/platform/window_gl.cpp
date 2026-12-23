@@ -60,7 +60,7 @@ bool backend_after_create(const WindowDesc& desc, i32 msaa_samples) {
     SDL_GL_GetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, &minor);
     SDL_GL_GetAttribute(SDL_GL_MULTISAMPLESAMPLES, &samples);
     if (major < 4 || (major == 4 && minor < 1)) {
-        log_error("platform: OpenGL %d.%d context; Grimoire needs 4.1 core (ADR-0004)", major, minor);
+        log_error("platform: OpenGL %d.%d context; Grimoire needs 4.1 core", major, minor);
         SDL_GL_DestroyContext(g_context);
         g_context = nullptr;
         return false;

@@ -654,17 +654,6 @@ u32 fx_drain_sound_events(FxSoundEvent* out, u32 max) {
     return n;
 }
 
-f32 fx_shake_at(Vec3 point) {
-    const FxState& s = fs();
-    f32 sum = 0.0f;
-    for (u32 i = 0; i < s.shake_count; ++i) {
-        const Shake& k = s.shakes[i];
-        const f32 d = length(point - k.origin);
-        if (d < k.radius) sum += k.amplitude * (1.0f - d / k.radius);
-    }
-    return sum;
-}
-
 namespace scene_detail {
 
 bool fx_init() {

@@ -9,7 +9,6 @@
 #include "engine/core/math.h"
 #include "engine/core/memory.h"
 #include "engine/core/result.h"
-#include "engine/core/string_id.h"
 #include "engine/core/types.h"
 #include "engine/formats/gmdl.h"
 
@@ -75,7 +74,6 @@ public:
     u32 index_count() const { return header_.num_indices; }
     u32 index_size() const { return header_.index_size; }  // 2 or 4
     std::span<const gmdl::Vertex> vertices() const { return vertices_.span(); }
-    std::span<const u8> index_data() const { return indices_.span(); }
     // Index `i` of the whole index buffer (mesh-local: add Mesh::base_vertex).
     // Requires geometry (asserts i < index_count()).
     u32 index(u32 i) const;
@@ -94,7 +92,6 @@ public:
     ModelQuantization quantization() const { return quant_; }
     Vec3 vertex_position(const gmdl::Vertex& v) const;
     Vec3 vertex_normal(const gmdl::Vertex& v) const { return decode_oct_normal(v.normal_oct[0], v.normal_oct[1]); }
-    Vec2 vertex_uv(const gmdl::Vertex& v) const;
 
     // Culling bounds in model space; cover the bind pose and every frame of
     // every animation clip.
@@ -136,8 +133,6 @@ public:
 
     u32 event_count() const { return static_cast<u32>(events_.size()); }
     const gmdl::Event& event(u32 i) const { return events_[i]; }
-    // StringId of the event name (compare with "footstep"_sid).
-    StringId event_id(u32 i) const { return event_ids_[i]; }
 
 private:
     Status parse(std::span<const u8> data, MemTag tag, u32 flags);
@@ -168,7 +163,6 @@ private:
     Array<gmdl::Hitbox> hitboxes_;
     Array<gmdl::Attachment> attachments_;
     Array<gmdl::Event> events_;
-    Array<StringId> event_ids_;
     bool loaded_ = false;
     bool has_geometry_ = false;
 };

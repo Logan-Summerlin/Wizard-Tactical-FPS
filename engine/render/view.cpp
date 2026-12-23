@@ -71,17 +71,4 @@ Mat4 render_viewmodel_projection(const RenderView& view, f32 viewmodel_fov_x_deg
     return render_compress_depth(proj, kViewmodelDepthFraction, view.depth_zero_to_one);
 }
 
-bool render_project_point(const RenderView& view, Vec3 point, Vec2* out_pixels) {
-    const Vec4 clip = view.view_proj * Vec4(point, 1.0f);
-    if (clip.w <= 1e-6f) return false;
-    const f32 inv_w = 1.0f / clip.w;
-    const f32 nx = clip.x * inv_w;
-    const f32 ny = clip.y * inv_w;
-    if (out_pixels) {
-        out_pixels->x = static_cast<f32>(view.pixels.x) + (nx * 0.5f + 0.5f) * static_cast<f32>(view.pixels.width);
-        out_pixels->y = static_cast<f32>(view.pixels.y) + (0.5f - ny * 0.5f) * static_cast<f32>(view.pixels.height);
-    }
-    return true;
-}
-
 }  // namespace grim

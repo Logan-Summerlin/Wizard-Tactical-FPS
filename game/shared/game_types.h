@@ -32,8 +32,8 @@ inline constexpr u32 kMaxDummies = 64;     // info_target_dummy
 inline constexpr u32 kMaxMinions = 16;     // skeletons (Grave Bell)
 inline constexpr u32 kMaxBarriers = 16;    // Arcane Barriers
 inline constexpr u32 kMaxCharacters = kMaxPlayers + kMaxDummies + kMaxMinions;  // hit boxes and hulls
-inline constexpr u32 kMaxBreakables = 128;       // func_breakable (and other health brushes)
-inline constexpr u32 kMaxProjectiles = 512;      // Spike D projectiles
+inline constexpr u32 kMaxBreakables = 128;  // func_breakable (and other health brushes)
+inline constexpr u32 kMaxProjectiles = 512;
 inline constexpr u32 kMaxLights = 256;           // switchable lights + light_style_controller
 inline constexpr u32 kMaxSpawnPoints = 64;       // info_player_* (all teams)
 inline constexpr u32 kMaxDroppedItems = 96;      // items lying on the ground (drops, the Rift Seed)
@@ -75,7 +75,6 @@ enum class PlayerAction : u8 {
     JoinTeam,   // arg is a resolved team id
     Count,
 };
-const char* player_action_name(u8 action);  // "give", "drop", ... "?"
 
 // ---- Hit groups ----
 // Same numbering as gmdl::HitGroup (model hitboxes) so lag-compensated

@@ -1,13 +1,8 @@
-// Damage and time to kill of every item (no ward, ward, ward + hood): the item
-// definitions of content/defs/items.gdf go through the engine's own damage rule (hit_group_multiplier,
-// damage_apply_ward), so a definition, a damage rule or a table that drifts apart fails here.
+// Shots and time to kill of every weapon, without a ward, with one, and with ward and hood: the shipped definitions go
+// through the game's own damage rules, so a changed number or rule fails here. Change this table only with the balance.
 #include <doctest.h>
 
-#include <cstdio>
-#include <map>
 #include <memory>
-#include <string>
-#include <vector>
 
 #include "game/shared/damage.h"
 #include "game/shared/items.h"
@@ -18,137 +13,73 @@ using namespace game;
 
 namespace {
 
-std::string trim(const std::string& s) {
-    const size_t a = s.find_first_not_of(' ');
-    const size_t b = s.find_last_not_of(' ');
-    return a == std::string::npos ? std::string() : s.substr(a, b - a + 1);
-}
-
-// Table rows of one "## <n>." section: item label -> the four cells (head, chest, stomach, legs).
-std::map<std::string, std::vector<std::string>> parse_section(const std::string& md, const std::string& heading) {
-    std::map<std::string, std::vector<std::string>> rows;
-    size_t pos = md.find("\n" + heading);
-    REQUIRE(pos != std::string::npos);
-    pos = md.find("\n| Item", pos);
-    REQUIRE(pos != std::string::npos);
-    pos = md.find('\n', md.find('\n', pos + 1) + 1);  // skip the header and the separator
-    while (pos != std::string::npos && pos + 1 < md.size() && md[pos + 1] == '|') {
-        const size_t end = md.find('\n', pos + 1);
-        const std::string line = md.substr(pos + 1, end - pos - 1);
-        std::vector<std::string> cells;
-        size_t a = 1;
-        for (size_t b; (b = line.find('|', a)) != std::string::npos; a = b + 1)
-            cells.push_back(trim(line.substr(a, b - a)));
-        if (cells.size() == 5) rows[cells[0]] = {cells[1], cells[2], cells[3], cells[4]};
-        pos = end;
-    }
-    return rows;
-}
-
-u32 first_number(const std::string& cell) {
-    u32 n = 0;
-    for (char c : cell) {
-        if (c < '0' || c > '9') break;
-        n = n * 10u + static_cast<u32>(c - '0');
-    }
-    return n;
-}
-
-// "1 blast (5/8 pellets)" -> 5; otherwise the leading count.
-u32 expected_count(const std::string& cell) {
-    const size_t paren = cell.find('(');
-    if (cell.starts_with("1 blast") && paren != std::string::npos) return first_number(cell.substr(paren + 1));
-    return first_number(cell);
-}
-
-struct Target {
-    f32 ward = 0.0f;
-    bool hood = false;
+struct Row {
+    const char* item;
+    u32 cast;                       // 0 primary, 1 alt
+    f32 interval;                   // seconds between casts: the time to kill is (shots - 1) x interval
+    u32 none[4], ward[4], hood[4];  // shots to kill: head, chest and arms, stomach, legs
 };
 
-// Hits of `damage` (in groups of `per_volley`) until the target dies. One-volley kills return the
-// hits that volley needed (pellets); otherwise the volleys.
-u32 hits_to_kill(f32 damage, u8 group, f32 head_mult, f32 ward_pen, Target t, u32 per_volley) {
+constexpr Row kRows[] = {
+    {"dagger", 0, 0.4f, {8, 8, 8, 8}, {10, 10, 10, 10}, {10, 10, 10, 10}},
+    {"dagger", 1, 1.0f, {4, 4, 4, 4}, {4, 4, 4, 4}, {4, 4, 4, 4}},
+    {"arming_sword", 0, 0.55f, {5, 5, 5, 5}, {6, 6, 6, 6}, {6, 6, 6, 6}},
+    {"arming_sword", 1, 1.1f, {2, 2, 2, 2}, {3, 3, 3, 3}, {3, 3, 3, 3}},
+    {"hex_wand", 0, 0.375f, {1, 4, 3, 5}, {1, 8, 7, 11}, {2, 8, 7, 11}},
+    {"warden_wand", 0, 0.43f, {1, 3, 3, 4}, {1, 6, 5, 8}, {2, 6, 5, 8}},
+    {"prism_wand", 0, 0.5f, {2, 3, 3, 4}, {2, 5, 4, 7}, {2, 5, 4, 7}},
+    {"hand_crossbow", 0, 1.6f, {1, 3, 3, 4}, {1, 4, 4, 6}, {2, 4, 4, 6}},
+    {"thunder_rod", 0, 0.6f, {1, 2, 2, 3}, {1, 2, 2, 3}, {1, 2, 2, 3}},
+    {"frostshard_staff", 0, 0.3f, {1, 3, 3, 4}, {1, 5, 4, 7}, {2, 5, 4, 7}},
+    {"hellfire_censer", 0, 0.0625f, {17, 17, 17, 17}, {34, 34, 34, 34}, {34, 34, 34, 34}},
+    {"gale_staff", 0, 0.75f, {2, 2, 2, 3}, {2, 4, 3, 5}, {3, 4, 3, 5}},
+    {"hunters_longbow", 0, 1.2f, {1, 2, 1, 2}, {1, 2, 2, 2}, {1, 2, 2, 2}},
+    {"fireball_staff", 0, 0.75f, {2, 2, 2, 2}, {3, 3, 3, 3}, {3, 3, 3, 3}},
+    {"fireball_staff", 1, 0.9f, {2, 2, 2, 2}, {3, 3, 3, 3}, {3, 3, 3, 3}},
+    {"stormcaller_staff", 0, 0.5f, {1, 2, 2, 3}, {1, 3, 2, 4}, {1, 3, 2, 4}},
+    {"arcane_lancet", 0, 0.46f, {1, 2, 2, 3}, {1, 3, 3, 4}, {1, 3, 3, 4}},
+    {"arcane_lancet", 1, 0.9f, {2, 2, 2, 2}, {3, 3, 3, 3}, {3, 3, 3, 3}},
+    {"chain_lightning_tome", 0, 0.0625f, {13, 19, 15, 25}, {13, 23, 19, 31}, {16, 23, 19, 31}},
+    {"void_lance", 0, 1.5f, {1, 1, 1, 2}, {1, 1, 1, 2}, {1, 1, 1, 2}},
+};
+
+// Casts of `cast` that each hit `group` with every pellet until a target of 100 health dies.
+u32 shots_to_kill(const CastDef& cast, u8 group, f32 ward, bool hood) {
+    // A direct projectile hit also takes the splash at its centre.
+    const f32 damage = cast.damage + (cast.splash.radius > 0.0f ? cast.splash.damage : 0.0f);
+    if (!cast.hit_groups) group = kHitGeneric;
+    const f32 raw = damage * (cast.hit_groups ? hit_group_multiplier(group, cast.headshot_mult) : 1.0f);
     f32 health = 100.0f;
-    f32 ward = t.ward;
-    const f32 raw = damage * (group == kHitGeneric ? 1.0f : hit_group_multiplier(group, head_mult));
-    for (u32 hit = 1; hit <= 400; ++hit) {
-        damage_apply_ward(raw, group, ward_pen, t.hood, &health, &ward);
-        if (health <= 0.0f) return hit <= per_volley || per_volley == 1 ? hit : (hit + per_volley - 1) / per_volley;
+    for (u32 shot = 1; shot <= 400; ++shot) {
+        for (u32 pellet = 0; pellet < cast.pellets; ++pellet) {
+            damage_apply_ward(raw, group, cast.ward_pen, hood, &health, &ward);
+        }
+        if (health <= 0.0f) return shot;
     }
     return 0;
 }
 
-struct RowSpec {
-    const char* label;  // as in the table
-    const char* item;
-    u32 cast;  // 0 primary, 1 alt
-};
-
-constexpr RowSpec kRows[] = {
-    {"Dagger (slash) †", "dagger", 0},
-    {"Dagger (stab) †", "dagger", 1},
-    {"Arming Sword (slash) †", "arming_sword", 0},
-    {"Arming Sword (overhead) †", "arming_sword", 1},
-    {"Hex Wand", "hex_wand", 0},
-    {"Warden Wand", "warden_wand", 0},
-    {"Prism Wand", "prism_wand", 0},
-    {"Hand Crossbow", "hand_crossbow", 0},
-    {"Thunder Rod", "thunder_rod", 0},
-    {"Frostshard Staff", "frostshard_staff", 0},
-    {"Hellfire Censer †", "hellfire_censer", 0},
-    {"Gale Staff", "gale_staff", 0},
-    {"Hunter's Longbow", "hunters_longbow", 0},
-    {"Fireball Staff (direct) †", "fireball_staff", 0},
-    {"Stormcaller Staff", "stormcaller_staff", 0},
-    {"Arcane Lancet", "arcane_lancet", 0},
-    {"Chain Lightning Tome", "chain_lightning_tome", 0},
-    {"Void Lance", "void_lance", 0},
-};
-
 }  // namespace
 
-TEST_CASE("ttk: every item's shots to kill match docs/design/ttk-tables.md (no ward, ward, ward + hood)") {
+TEST_CASE("ttk: every weapon's shots and time to kill") {
     const std::string defs = grim_test::read_source_text("content/defs/items.gdf");
-    auto items = std::make_unique<ItemTable>();
-    auto spells = std::make_unique<SpellTable>();
+    const auto items = std::make_unique<ItemTable>();
+    const auto spells = std::make_unique<SpellTable>();
     REQUIRE(items->load_gdf(defs, "items.gdf").ok());
     REQUIRE(spells->load_gdf(defs, "items.gdf", *items).ok());
-    const std::string md = grim_test::read_source_text("docs/design/ttk-tables.md");
-    struct Section {
-        const char* heading;
-        Target target;
-    };
-    const Section sections[] = {
-        {"## 3. Shots to kill and TTK: No ward", {0.0f, false}},
-        {"## 4. Shots to kill and TTK: Ward (body only)", {100.0f, false}},
-        {"## 5. Shots to kill and TTK: Ward + Hood", {100.0f, true}},
-    };
-    const u8 groups[4] = {kHitHead, kHitChest, kHitStomach, kHitLeg};
-    u32 compared = 0;
-    for (const Section& sec : sections) {
-        const auto rows = parse_section(md, sec.heading);
-        for (const RowSpec& spec : kRows) {
-            INFO(std::string(sec.heading) << " / " << std::string(spec.label));
-            const auto row = rows.find(spec.label);
-            REQUIRE(row != rows.end());
-            const i32 id = items->find_id(spec.item);
-            REQUIRE(id >= 0);
-            const ItemSpellDef* def = spells->item(static_cast<u32>(id));
-            REQUIRE(def);
-            const CastDef& cast = def->cast[spec.cast];
-            REQUIRE(cast.defined);
-            const u32 volley = cast.pellets > 1 ? cast.pellets : 1u;
-            for (u32 g = 0; g < 4; ++g) {
-                INFO("column " << g << ": " << row->second[g]);
-                const u8 group = cast.hit_groups ? groups[g] : static_cast<u8>(kHitGeneric);
-                // A direct projectile hit also takes the splash at its centre (the Fireball: 65 + 55).
-                const f32 damage = cast.damage + (cast.splash.radius > 0.0f ? cast.splash.damage : 0.0f);
-                const u32 got = hits_to_kill(damage, group, cast.headshot_mult, cast.ward_pen, sec.target, volley);
-                CHECK(got == expected_count(row->second[g]));
-                ++compared;
-            }
+    constexpr u8 kGroups[4] = {kHitHead, kHitChest, kHitStomach, kHitLeg};
+    for (const Row& row : kRows) {
+        INFO(std::string(row.item) << " cast " << row.cast);
+        const i32 id = items->find_id(row.item);
+        REQUIRE(id >= 0);
+        const CastDef& cast = spells->item(static_cast<u32>(id))->cast[row.cast];
+        REQUIRE(cast.defined);
+        CHECK(cast.interval == doctest::Approx(row.interval));
+        for (u32 g = 0; g < 4; ++g) {
+            CAPTURE(g);
+            CHECK(shots_to_kill(cast, kGroups[g], 0.0f, false) == row.none[g]);
+            CHECK(shots_to_kill(cast, kGroups[g], 100.0f, false) == row.ward[g]);
+            CHECK(shots_to_kill(cast, kGroups[g], 100.0f, true) == row.hood[g]);
         }
     }
-    CHECK(compared == 3u * 4u * (sizeof(kRows) / sizeof(kRows[0])));
 }

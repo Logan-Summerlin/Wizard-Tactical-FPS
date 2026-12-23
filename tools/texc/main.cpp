@@ -1,4 +1,4 @@
-// texc: PNG / TGA -> .gtex. See tools/texc/texc.h and.
+// texc: PNG / TGA -> .gtex. See tools/texc/texc.h.
 #include <exception>
 #include <iostream>
 

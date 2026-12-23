@@ -170,19 +170,6 @@ void hash_signature(DefHasher& s, const SignatureDef& d) {
 
 }  // namespace
 
-const char* signature_delivery_name(SignatureDelivery d) {
-    switch (d) {
-        case SignatureDelivery::None: return "none";
-        case SignatureDelivery::Barrier: return "barrier";
-        case SignatureDelivery::Projectile: return "projectile";
-        case SignatureDelivery::Blink: return "blink";
-        case SignatureDelivery::Summon: return "summon";
-        case SignatureDelivery::Shield: return "shield";
-        case SignatureDelivery::Familiar: return "familiar";
-    }
-    return "?";
-}
-
 bool barrier_placement(const grim::CollisionWorld& world, const SignatureDef& sig, f32 standable_normal, Vec3 eye,
                        Vec3 forward, BarrierPlacement* out) {
     return barrier_placement(world, sig.range, sig.size, standable_normal, eye, forward, out);

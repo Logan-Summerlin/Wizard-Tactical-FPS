@@ -37,7 +37,6 @@ bool str_equal(std::string_view a, std::string_view b);
 bool str_iequal(std::string_view a, std::string_view b);
 bool str_starts_with(std::string_view s, std::string_view prefix);
 bool str_istarts_with(std::string_view s, std::string_view prefix);
-bool str_ends_with(std::string_view s, std::string_view suffix);
 bool str_iends_with(std::string_view s, std::string_view suffix);
 // Case-insensitive substring search.
 bool str_icontains(std::string_view haystack, std::string_view needle);
@@ -133,7 +132,6 @@ public:
     // an error naming what was expected.
     bool expect(std::string_view text);
     // Skips the remainder of the current line.
-    void skip_line();
     bool at_end();
 
     bool has_error() const { return error_[0] != '\0'; }

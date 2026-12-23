@@ -58,8 +58,4 @@ Mat4 render_viewmodel_projection(const RenderView& view, f32 viewmodel_fov_x_deg
 // -1..-1+2*fraction) without changing x, y or w. Exposed for 3D-sky style depth tricks and tests.
 Mat4 render_compress_depth(const Mat4& proj, f32 fraction, bool depth_zero_to_one);
 
-// Engine-space point -> pixel coordinates (top-left origin) of the view's
-// viewport. Returns false when the point is behind the camera.
-bool render_project_point(const RenderView& view, Vec3 point, Vec2* out_pixels);
-
 }  // namespace grim

@@ -1,55 +1,87 @@
-// grimc: BSP2/BSPX reader and converter against the committed fixture
-// tests/data/maps/test_room.{map,bsp,lit} (see make_test_room.py).
+// grimc: the BSP2/BSPX reader and the converter, on the committed fixture tests/data/maps/test_room.{map,bsp,lit}: two
+// rooms around a corner, a door, a wedge, a detail crate, a player clip, a static light and one of style 1 (see
+// make_test_room.py).
 #include <doctest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstring>
+#include <limits>
+#include <set>
+#include <string>
+#include <vector>
 
 #include "engine/bsp/bsp_map.h"
 #include "engine/bsp/entity_list.h"
+#include "engine/collision/collision.h"
 #include "engine/core/rng.h"
-#include "test_support.h"
 #include "tools/grimc/convert.h"
 #include "tools/grimc/gbsp_report.h"
+#include "unit/grimc/grimc_test_util.h"
 
 using namespace grimc;
 namespace gb = grim::gbsp;
+using grim::Bounds;
+using grim::Vec3;
 
 namespace {
 
-// Fixture layout (mirrors tests/data/maps/make_test_room.py).
-const grim::Vec3 kSpawn(-416, 0, 40);
-const grim::Vec3 kRoomAFar(-650, 200, 200);
-const grim::Vec3 kRoomBFar(-150, 920, 200);  // room_b, around the corner from room_a
-const grim::Vec3 kStyleLight(96, 736, 200);
-const grim::Vec3 kInWall(-740, 0, 100);  // inside the envelope's solid
+const Vec3 kSpawn(-416, 0, 40);
+const Vec3 kRoomAFar(-650, 200, 200);
+const Vec3 kRoomBFar(-150, 920, 200);  // around the corner from room_a
+const Vec3 kInWall(-740, 0, 100);
+
+ConvertOptions convert_options(int threads) {
+    ConvertOptions o;
+    o.name = "test_room";
+    o.textures_dir = grim_test::source_path("content/textures");
+    o.threads = threads;
+    return o;
+}
+
+void load(grim::BspMap& map, const std::vector<u8>& file) {
+    const grim::Status st = map.load(grim::Span<const u8>(file.data(), file.size()), grim::MemTag::Tools);
+    REQUIRE_MESSAGE(st.ok(), (st.ok() ? "" : st.error().message));
+}
 
 struct Fixture {
-    Bsp2File bsp;
-    MapFile map;
-    MaterialDb materials;
-    ConvertResult result;
+    Bsp2File bsp = load_bsp2(grim_test::data_path("maps/test_room.bsp"));
+    MapFile map = grimc_test::test_room();
+    MaterialDb materials = grimc_test::shipped_materials();
+    ConvertResult result = convert_bsp(bsp, map, materials, convert_options(2));
     grim::BspMap gbsp;
 
-    Fixture() {
-        bsp = load_bsp2(grim_test::data_path("maps/test_room.bsp"));
-        map = load_map(grim_test::data_path("maps/test_room.map"));
-        materials.load(fs::path(GRIM_SOURCE_DIR) / "content/defs/materials.gdf");
-        ConvertOptions o;
-        o.name = "test_room";
-        o.textures_dir = fs::path(GRIM_SOURCE_DIR) / "content/textures";
-        o.threads = 2;
-        result = convert_bsp(bsp, map, materials, o);
-        const grim::Status st =
-            gbsp.load(grim::Span<const u8>(result.file.data(), result.file.size()), grim::MemTag::Tools);
-        REQUIRE_MESSAGE(st.ok(), (st.ok() ? std::string() : std::string(st.error().message)));
-    }
+    Fixture() { load(gbsp, result.file); }
 };
 
-Fixture& fixture() {
-    static Fixture f;
+const Fixture& fixture() {
+    static const Fixture f;
     return f;
+}
+
+Vec3 v3(const float* f) { return Vec3(f[0], f[1], f[2]); }
+
+f32 plane_distance(const gb::Plane& plane, Vec3 p) { return grim::dot(v3(plane.normal), p) - plane.dist; }
+
+// The largest distance of `p` in front of a side of the brush: negative inside.
+f32 brush_distance(const grim::BspMap& m, const gb::Brush& b, Vec3 p) {
+    f32 d = -1e30f;
+    for (u32 s = 0; s < b.num_sides; ++s) {
+        d = std::max(d, plane_distance(m.planes()[m.brush_sides()[b.first_side + s].plane], p));
+    }
+    return d;
+}
+
+Vec3 random_in(grim::Rng& rng, const Bounds& b) {
+    const f32 x = rng.range_f32(b.mins.x, b.maxs.x), y = rng.range_f32(b.mins.y, b.maxs.y);
+    return Vec3(x, y, rng.range_f32(b.mins.z, b.maxs.z));
+}
+
+// Bounds of the file, with some slack for the rounding of the tools.
+bool in_bounds(const float* mins, const float* maxs, Vec3 p, f32 slack) {
+    return Bounds(v3(mins) - Vec3(slack), v3(maxs) + Vec3(slack)).contains(p);
 }
 
 }  // namespace
@@ -59,349 +91,380 @@ TEST_CASE("fixture: BSP2 + BSPX reader") {
     CHECK(bsp.models.size() == 2);
     CHECK(bsp.faces.size() == 114);
     CHECK(bsp.has_rgb);
-    REQUIRE(bsp.bspx_lumps.size() >= 1);
-    CHECK(std::find(bsp.bspx_lumps.begin(), bsp.bspx_lumps.end(), "RGBLIGHTING") != bsp.bspx_lumps.end());
+    CHECK(std::count(bsp.bspx_lumps.begin(), bsp.bspx_lumps.end(), "RGBLIGHTING") == 1);
     CHECK(bsp.rgb_lighting.size() == bsp.lighting.size() * 3);
     CHECK(!bsp.visibility.empty());
-    // Miptex names and sizes survived the names-only WAD.
-    bool door = false, floor = false;
-    for (const Bsp2Miptex& m : bsp.miptex) {
-        if (m.name == "door_wood1") {
-            door = true;
-            CHECK(m.width > 0);
-        }
-        if (m.name == "stone_floor1") floor = true;
+    for (const char* name : {"door_wood1", "stone_floor1"}) {  // the names and sizes of the names-only WAD
+        CHECK(std::any_of(bsp.miptex.begin(), bsp.miptex.end(),
+                          [&](const Bsp2Miptex& m) { return m.name == name && m.width > 0; }));
     }
-    CHECK(door);
-    CHECK(floor);
-    // The .lit file holds the same RGB data as the BSPX lump.
-    Bsp2File copy = bsp;
-    copy.rgb_lighting.clear();
-    load_lit_file(copy, grim_test::data_path("maps/test_room.lit"));
-    CHECK(copy.rgb_lighting == bsp.rgb_lighting);
-    // Every face polygon has at least 3 vertices from its edges.
     for (const Bsp2Face& f : bsp.faces) CHECK(bsp.face_vertices(f).size() >= 3);
+    Bsp2File from_lit = bsp;  // the .lit file holds the same data as the BSPX lump
+    from_lit.rgb_lighting.clear();
+    load_lit_file(from_lit, grim_test::data_path("maps/test_room.lit"));
+    CHECK((from_lit.rgb_lighting == bsp.rgb_lighting));
 }
 
-TEST_CASE("fixture: BSP2 reader rejects corrupt files") {
+TEST_CASE("fixture: the BSP2 reader rejects corrupt files") {
     const std::vector<u8> good = read_file(grim_test::data_path("maps/test_room.bsp"));
-    CHECK_THROWS_AS(read_bsp2(std::vector<u8>(good.begin(), good.begin() + 30), "short"), Error);
-    std::vector<u8> bad = good;
-    bad[0] = 'X';
-    CHECK_THROWS_AS(read_bsp2(bad, "magic"), Error);
-    bad = good;
-    const i32 huge = 0x7FFFFFF0;
-    std::memcpy(bad.data() + 4 + 7 * 8, &huge, 4);  // faces offset
-    CHECK_THROWS_AS(read_bsp2(bad, "faces"), Error);
-    // Random corruption: either rejected or parsed, never a crash.
-    grim::Rng rng(5);
-    int rejected = 0;
-    for (int i = 0; i < 300; ++i) {
-        bad = good;
-        for (int k = 0; k < 8; ++k)
-            bad[static_cast<size_t>(rng.range_i32(0, static_cast<i32>(bad.size()) - 1))] ^= 0xFF;
+    // The byte offset of an element of a lump. The header: "BSP2", then an offset and a length per lump.
+    const auto element = [&](size_t lump, size_t index, size_t size) {
+        i32 offset = 0;
+        std::memcpy(&offset, good.data() + 4 + lump * 8, 4);
+        return static_cast<size_t>(offset) + index * size;
+    };
+    const auto accepts = [&](size_t at, auto value) {
+        std::vector<u8> bytes = good;
+        std::memcpy(bytes.data() + at, &value, sizeof(value));
         try {
-            (void)read_bsp2(bad, "fuzz");
+            (void)read_bsp2(bytes, "patched");
         } catch (const Error&) {
-            ++rejected;
+            return false;
         }
+        return true;
+    };
+    const f32 nan = std::numeric_limits<f32>::quiet_NaN(), inf = std::numeric_limits<f32>::infinity();
+    CHECK_THROWS_AS((void)read_bsp2(std::vector<u8>(good.begin(), good.begin() + 30), "short"), Error);
+    const size_t miptex = element(2, 0, 4), vertex = element(3, 0, 12), node = element(5, 0, sizeof(Bsp2Node));
+    const size_t texinfo = element(6, 0, sizeof(Bsp2TexInfo)), face = element(7, 0, sizeof(Bsp2Face));
+    const size_t leaf = element(10, 1, sizeof(Bsp2Leaf)), model = element(14, 0, sizeof(Bsp2Model));
+    for (const size_t at : {vertex, texinfo, node + offsetof(Bsp2Node, mins), leaf + offsetof(Bsp2Leaf, maxs),
+                            model + offsetof(Bsp2Model, origin), element(1, 0, 0) + offsetof(Bsp2Plane, dist)}) {
+        CAPTURE(at);
+        CHECK_FALSE(accepts(at, nan));
+        CHECK_FALSE(accepts(at, -inf));
     }
-    CHECK(rejected > 0);
+    // A bad magic, an offset and a length of a lump, a count, and an index or a range of every lump that has them.
+    const i32 huge = 0x7FFFFFF0;
+    for (const size_t at : {size_t{0}, size_t{4 + 7 * 8}, size_t{8 + 7 * 8}, miptex, miptex + 4, element(12, 0, 4),
+                            element(13, 0, 4), element(11, 0, 4), face, face + offsetof(Bsp2Face, side),
+                            face + offsetof(Bsp2Face, first_edge), face + offsetof(Bsp2Face, texinfo), node,
+                            node + offsetof(Bsp2Node, children), node + offsetof(Bsp2Node, num_faces),
+                            leaf + offsetof(Bsp2Leaf, num_marks), model + offsetof(Bsp2Model, headnode),
+                            model + offsetof(Bsp2Model, visleafs), model + offsetof(Bsp2Model, num_faces)}) {
+        CAPTURE(at);
+        CHECK_FALSE(accepts(at, huge));
+    }
+    // The engine wants unit normals; read_bsp2 allows for the rounding of the tools.
+    const size_t normal = element(1, 0, sizeof(Bsp2Plane)) + offsetof(Bsp2Plane, normal);
+    std::array<f32, 3> n;
+    std::memcpy(&n, good.data() + normal, sizeof(n));
+    const auto scaled = [&](f32 s) { return std::array<f32, 3>{n[0] * s, n[1] * s, n[2] * s}; };
+    CHECK(accepts(normal, scaled(1.005f)));
+    CHECK_FALSE(accepts(normal, scaled(2.0f)));
+    CHECK_FALSE(accepts(normal, scaled(0.0f)));
 }
 
-TEST_CASE("fixture: converted counts, pairing and entities") {
-    Fixture& f = fixture();
+TEST_CASE("fixture: converted counts, brushes and entities") {
+    const Fixture& f = fixture();
     const grim::BspMap& m = f.gbsp;
-    CHECK(m.faces().size() == 114);
-    CHECK(f.result.stats.faces == 114);
-    CHECK((m.header().flags & gb::kHeaderFromBridge));
-    CHECK((m.header().flags & gb::kHeaderHasVis));
-    CHECK((m.header().flags & gb::kHeaderHasColorLight));
-    CHECK(m.header().source_checksum == f.bsp.checksum);
     CHECK(m.name() == "test_room");
+    CHECK(m.header().source_checksum == f.bsp.checksum);
+    for (const u32 flag : {gb::kHeaderFromBridge, gb::kHeaderHasVis, gb::kHeaderHasColorLight}) {
+        CHECK((m.header().flags & flag));
+    }
+    CHECK(m.faces().size() == 114);
     REQUIRE(m.model_count() == 2);
-    // The door is *1 with one solid brush; the world has the rest.
     const gb::Model& door = m.models()[1];
-    CHECK(door.num_brushes == 1);
     CHECK(door.num_faces == 6);
     CHECK(door.head_node == -1);
+    REQUIRE(door.num_brushes == 1);
     CHECK(m.model_brushes(1)[0].contents == gb::kContentsSolid);
-    CHECK(m.model_bounds(1).mins == grim::Vec3(0, -64, 0));
-    CHECK(m.model_bounds(1).maxs == grim::Vec3(16, 64, 128));
-    // World brushes: 16 structural + wedge + detail crate + clip = 18 (+ door = 19 in total).
-    CHECK(m.models()[0].num_brushes == 18);
-    CHECK(m.brushes().size() == 19);
-    size_t clip = 0, detail = 0, bevel_sides = 0;
+    CHECK(m.model_bounds(1).mins == Vec3(0, -64, 0));
+    CHECK(m.model_bounds(1).maxs == Vec3(16, 64, 128));
+    CHECK(m.models()[0].num_brushes == 18);  // 16 structural (the wedge is one), the crate and the clip
+    u32 clips = 0, details = 0, bevels = 0;
     for (const gb::Brush& b : m.brushes()) {
-        clip += (b.contents == gb::kContentsPlayerClip) ? 1 : 0;
-        detail += (b.contents & gb::kContentsDetail) ? 1 : 0;
+        clips += b.contents == gb::kContentsPlayerClip ? 1 : 0;
+        details += (b.contents & gb::kContentsDetail) ? 1 : 0;
+        // The sides face out: the centre of the bounds is never in front of one (it lies on the slope of the wedge).
+        CHECK(brush_distance(m, b, (v3(b.mins) + v3(b.maxs)) * 0.5f) <= 1e-3f);
     }
-    for (const gb::BrushSide& s : m.brush_sides()) bevel_sides += (s.flags & gb::kSideBevel) ? 1 : 0;
-    CHECK(clip == 1);
-    CHECK(detail == 1);
-    CHECK(bevel_sides == 2);  // the wedge
-    // Sides face out: the bounds centre is never in front of a side (it lies
-    // on the slope of a wedge), and bevels sit exactly on the bounds.
-    for (const gb::Brush& b : m.brushes()) {
-        const grim::Vec3 c((b.mins[0] + b.maxs[0]) * 0.5f, (b.mins[1] + b.maxs[1]) * 0.5f,
-                           (b.mins[2] + b.maxs[2]) * 0.5f);
-        for (u32 s = 0; s < b.num_sides; ++s) {
-            const gb::Plane& p = m.planes()[m.brush_sides()[b.first_side + s].plane];
-            CHECK(p.normal[0] * c.x + p.normal[1] * c.y + p.normal[2] * c.z - p.dist <= 1e-3f);
-        }
-    }
-    // Entity text comes from the source map, with the model key added.
+    for (const gb::BrushSide& s : m.brush_sides()) bevels += (s.flags & gb::kSideBevel) ? 1 : 0;
+    CHECK(clips == 1);
+    CHECK(details == 1);
+    CHECK(bevels == 2);  // of the wedge
+
+    // The entity text is the source map's, with the model key added.
     grim::EntityList ents;
     REQUIRE(ents.parse(m.entities_text()).ok());
     CHECK(ents.count() == f.map.entities.size());
-    const i32 door_ent = ents.find_first("func_door");
-    REQUIRE(door_ent >= 0);
-    CHECK(ents.model_index(static_cast<u32>(door_ent)) == 1);
-    CHECK(ents.value(static_cast<u32>(door_ent), "speed") == "100");
-    CHECK(ents.find_first("info_player_start") >= 0);
+    const i32 door_entity = ents.find_first("func_door");
+    REQUIRE(door_entity >= 0);
+    CHECK(ents.model_index(static_cast<u32>(door_entity)) == 1);
+    CHECK(ents.value(static_cast<u32>(door_entity), "speed") == "100");
 }
 
-TEST_CASE("fixture: leafs, PVS and contents") {
-    const grim::BspMap& m = fixture().gbsp;
-    CHECK(m.has_vis());
-    const i32 spawn_leaf = m.leaf_for_point(kSpawn);
-    REQUIRE(spawn_leaf > 0);
-    CHECK(m.leafs()[static_cast<size_t>(spawn_leaf)].contents == gb::kContentsEmpty);
-    CHECK(m.leaf_contents_for_point(kInWall) == gb::kContentsSolid);
-    CHECK(m.leaf_for_point(kInWall) == 0);
-    const i32 a = m.cluster_for_point(kSpawn);
-    const i32 a2 = m.cluster_for_point(kRoomAFar);
-    const i32 b = m.cluster_for_point(kRoomBFar);
-    REQUIRE(a >= 0);
-    REQUIRE(a2 >= 0);
-    REQUIRE(b >= 0);
-    CHECK(m.cluster_visible(a, a));
-    CHECK(m.cluster_visible(a, a2));       // same room
-    CHECK_FALSE(m.cluster_visible(a, b));  // room_b is around the corner
-    CHECK_FALSE(m.cluster_visible(b, a));  // and the PVS is symmetric here
-    CHECK(m.visible_cluster_count(a) < m.num_clusters());
-    // Every cluster sees itself; every open leaf has a cluster.
-    for (u32 c = 0; c < m.num_clusters(); ++c) CHECK(m.cluster_visible(static_cast<i32>(c), static_cast<i32>(c)));
-    for (size_t i = 1; i < m.leafs().size(); ++i) {
-        if (!(m.leafs()[i].contents & gb::kContentsSolid)) CHECK(m.leafs()[i].cluster >= 0);
-    }
-    // bounds_visible_from: room_b's box is hidden from the spawn cluster.
-    CHECK_FALSE(m.bounds_visible_from(a, grim::Bounds(kRoomBFar - grim::Vec3(16), kRoomBFar + grim::Vec3(16))));
-    CHECK(m.bounds_visible_from(a, grim::Bounds(kRoomAFar - grim::Vec3(16), kRoomAFar + grim::Vec3(16))));
-    // Leaf faces reference faces on the leaf's boundary: the spawn leaf has some.
-    CHECK(m.leafs()[static_cast<size_t>(spawn_leaf)].num_leaf_faces > 0);
-}
-
-TEST_CASE("fixture: leafs that share a row of the BSP's visibility share a cluster and see what they saw") {
+TEST_CASE("fixture: leafs, clusters and PVS") {
     const Bsp2File& bsp = fixture().bsp;
     const grim::BspMap& m = fixture().gbsp;
+    CHECK(m.leaf_for_point(kInWall) == 0);
+    CHECK(m.leaf_contents_for_point(kInWall) == gb::kContentsSolid);
+    const i32 a = m.cluster_for_point(kSpawn), a2 = m.cluster_for_point(kRoomAFar), b = m.cluster_for_point(kRoomBFar);
+    REQUIRE(std::min({a, a2, b}) >= 0);
+    CHECK(m.cluster_visible(a, a2));
+    CHECK_FALSE(m.cluster_visible(a, b));
+    CHECK_FALSE(m.cluster_visible(b, a));
+    CHECK(m.bounds_visible_from(a, Bounds(kRoomAFar - Vec3(16), kRoomAFar + Vec3(16))));
+    CHECK_FALSE(m.bounds_visible_from(a, Bounds(kRoomBFar - Vec3(16), kRoomBFar + Vec3(16))));
+
+    // Leafs that share a row of the BSP's visibility share a cluster, and every leaf sees what it saw.
     const u32 visleafs = static_cast<u32>(bsp.models[0].visleafs);
-    std::vector<i32> rows;
     std::vector<u8> row((visleafs + 7) / 8);
+    std::set<i32> rows;
     u32 wrong = 0;
-    for (u32 a = 1; a <= visleafs; ++a) {
-        rows.push_back(bsp.leafs[a].visofs);
-        REQUIRE(bsp.leafs[a].visofs >= 0);
-        REQUIRE(q1_decompress_vis(bsp.visibility, static_cast<size_t>(bsp.leafs[a].visofs), row.data(),
+    for (u32 from = 1; from <= visleafs; ++from) {
+        rows.insert(bsp.leafs[from].visofs);
+        REQUIRE(bsp.leafs[from].visofs >= 0);
+        REQUIRE(q1_decompress_vis(bsp.visibility, static_cast<size_t>(bsp.leafs[from].visofs), row.data(),
                                   (visleafs + 7) / 8));
-        for (u32 b = 1; b <= visleafs; ++b) {
-            const i32 ca = m.leafs()[a].cluster;
-            const i32 cb = m.leafs()[b].cluster;
-            const bool seen = (row[(b - 1) >> 3] & (1u << ((b - 1) & 7))) != 0;
-            wrong += ca >= 0 && cb >= 0 && m.cluster_visible(ca, cb) != (seen || ca == cb);
+        const i32 cluster = m.leafs()[from].cluster;
+        CHECK((cluster >= 0 || (m.leafs()[from].contents & gb::kContentsSolid)));
+        for (u32 to = 1; to <= visleafs; ++to) {
+            const i32 other = m.leafs()[to].cluster;
+            const bool seen = (row[(to - 1) >> 3] & (1u << ((to - 1) & 7))) != 0;
+            wrong += cluster >= 0 && other >= 0 && m.cluster_visible(cluster, other) != (seen || cluster == other);
         }
     }
     CHECK(wrong == 0);
-    std::sort(rows.begin(), rows.end());
-    CHECK(m.num_clusters() == static_cast<u32>(std::unique(rows.begin(), rows.end()) - rows.begin()));
-    CHECK(m.num_clusters() < visleafs);  // the fixture has leafs that share a row
+    CHECK(m.num_clusters() == rows.size());
+    CHECK(m.num_clusters() < visleafs);
 }
 
-TEST_CASE("fixture: geometry, winding and UVs") {
+TEST_CASE("fixture: points agree with the collision brushes, and what is in sight is in the PVS") {
     const grim::BspMap& m = fixture().gbsp;
-    const auto verts = m.vertices();
-    const auto idx = m.indices();
-    for (u32 fi = 0; fi < m.faces().size(); ++fi) {
+    grim::CollisionWorld world;
+    grim::CollisionData data;
+    data.planes = m.planes();
+    data.brushes = m.brushes();
+    data.sides = m.brush_sides();
+    data.models = m.models();
+    REQUIRE(world.build(data, grim::MemTag::Tools).ok());
+    // Sweeps a small box, so that a sight line keeps more distance from every edge than the tools round away.
+    const auto clear = [&](Vec3 from, Vec3 to) {
+        const grim::TraceResult t = world.trace_model(0, from, to, Vec3(-2), Vec3(2), gb::kContentsSolid);
+        return !t.start_solid && !t.hit();
+    };
+
+    grim::Rng rng(1);
+    std::vector<Vec3> open;
+    int solid = 0;
+    for (int i = 0; i < 20000; ++i) {
+        const Vec3 p = random_in(rng, m.world_bounds());
+        const gb::Leaf& leaf = m.leafs()[static_cast<size_t>(m.leaf_for_point(p))];
+        bool inside = false;
+        for (const gb::Brush& b : m.model_brushes(0)) {
+            inside = inside || (b.contents == gb::kContentsSolid && brush_distance(m, b, p) < -0.25f);
+        }
+        if (inside) {
+            ++solid;
+            CHECK(leaf.contents == gb::kContentsSolid);
+        } else if (leaf.cluster >= 0) {
+            CHECK(in_bounds(leaf.mins, leaf.maxs, p, 1.0f));
+            for (i32 n = m.models()[0].head_node; n >= 0;) {  // and of every node above it
+                const gb::Node& node = m.nodes()[static_cast<size_t>(n)];
+                CHECK(in_bounds(node.mins, node.maxs, p, 1.0f));
+                n = node.children[plane_distance(m.planes()[node.plane], p) >= 0.0f ? 0 : 1];
+            }
+            if (open.size() < 250 && clear(p, p)) open.push_back(p);
+        }
+    }
+    CHECK(solid >= 1000);
+    REQUIRE(open.size() == 250);
+    int in_sight = 0;
+    for (const Vec3& from : open) {
+        for (const Vec3& to : open) {
+            const i32 a = m.cluster_for_point(from), b = m.cluster_for_point(to);
+            if (a == b || !clear(from, to)) continue;
+            ++in_sight;
+            CHECK(m.cluster_visible(a, b));
+        }
+    }
+    CHECK(in_sight >= 100);
+
+    // The leaf in front of a point on a world face lists that face, and whoever sees the point has the leaf in its PVS.
+    const gb::Model& model = m.models()[0];
+    int points = 0, seen = 0;
+    for (u32 fi = model.first_face; fi < model.first_face + model.num_faces; ++fi) {
         const gb::Face& f = m.faces()[fi];
-        if (f.num_indices == 0) continue;
-        const gb::Plane& p = m.planes()[f.plane];
-        const grim::Vec3 n(p.normal[0], p.normal[1], p.normal[2]);
         for (u32 t = 0; t < f.num_indices; t += 3) {
-            const gb::Vertex& v0 = verts[idx[f.first_index + t]];
-            const gb::Vertex& v1 = verts[idx[f.first_index + t + 1]];
-            const gb::Vertex& v2 = verts[idx[f.first_index + t + 2]];
-            const grim::Vec3 a(v0.pos[0], v0.pos[1], v0.pos[2]);
-            const grim::Vec3 b(v1.pos[0], v1.pos[1], v1.pos[2]);
-            const grim::Vec3 c(v2.pos[0], v2.pos[1], v2.pos[2]);
-            const grim::Vec3 cr = grim::cross(b - a, c - a);
-            // Counter-clockwise seen from the front, never degenerate.
-            CHECK(grim::dot(cr, n) > 0.0f);
-            // Vertices lie on the face plane and inside the face bounds.
-            CHECK(std::fabs(grim::dot(n, a) - p.dist) < 0.01f);
-            CHECK(a.x >= f.mins[0] - 0.01f);
-            CHECK(a.x <= f.maxs[0] + 0.01f);
-        }
-        // Vertex attributes agree with the face's projection vectors.
-        for (u32 k = 0; k < f.num_vertices; ++k) {
-            const gb::Vertex& v = verts[f.first_vertex + k];
-            const grim::Vec3 pos(v.pos[0], v.pos[1], v.pos[2]);
-            CHECK(grim::dot(grim::Vec3(v.normal[0], v.normal[1], v.normal[2]), n) == doctest::Approx(1.0f));
-            for (int r = 0; r < 2; ++r) {
-                const float u =
-                    f.tex_vecs[r][0] * pos.x + f.tex_vecs[r][1] * pos.y + f.tex_vecs[r][2] * pos.z + f.tex_vecs[r][3];
-                CHECK(u == doctest::Approx(v.uv[r]).epsilon(1e-4));
+            Vec3 centre;
+            for (u32 k = 0; k < 3; ++k) centre += v3(m.vertices()[m.indices()[f.first_index + t + k]].pos) / 3.0f;
+            const Vec3 n = v3(m.planes()[f.plane].normal);
+            const i32 leaf = m.leaf_for_point(centre + n * 0.25f);
+            const gb::Leaf& l = m.leafs()[static_cast<size_t>(leaf)];
+            if (l.contents & gb::kContentsSolid) continue;  // another brush touches the face here
+            ++points;
+            const u32* const listed = m.leaf_faces().data() + l.first_leaf_face;
+            CHECK(std::count(listed, listed + l.num_leaf_faces, fi) == 1);
+            CHECK(in_bounds(l.mins, l.maxs, centre, 1.0f));
+            for (const Vec3& eye : open) {
+                if (plane_distance(m.planes()[f.plane], eye) < 4.0f || !clear(eye, centre + n * 2.25f)) continue;
+                ++seen;
+                CHECK(m.cluster_visible(m.cluster_for_point(eye), l.cluster));
             }
-            if (f.lm_page < 0) continue;
-            const gb::LightmapPage& page = m.lightmap_pages()[static_cast<size_t>(f.lm_page)];
+        }
+    }
+    CHECK(points >= 100);
+    CHECK(seen >= 100);
+}
+
+TEST_CASE("fixture: geometry, winding, texture and lightmap coordinates") {
+    const grim::BspMap& m = fixture().gbsp;
+    for (const gb::Face& f : m.faces()) {
+        const gb::Plane& plane = m.planes()[f.plane];
+        const Vec3 n = v3(plane.normal);
+        for (u32 t = 0; t < f.num_indices; t += 3) {  // counter-clockwise from the front, never degenerate
+            const auto corner = [&](u32 k) { return v3(m.vertices()[m.indices()[f.first_index + t + k]].pos); };
+            CHECK(grim::dot(grim::cross(corner(1) - corner(0), corner(2) - corner(0)), n) > 0.0f);
+        }
+        for (u32 k = 0; k < f.num_vertices; ++k) {
+            const gb::Vertex& v = m.vertices()[f.first_vertex + k];
+            const Vec3 pos = v3(v.pos);
+            CHECK(std::fabs(plane_distance(plane, pos)) < 0.01f);
+            CHECK(in_bounds(f.mins, f.maxs, pos, 0.01f));
+            CHECK(grim::dot(v3(v.normal), n) == doctest::Approx(1.0f));
+            const auto projected = [&](const float* vec) { return grim::dot(v3(vec), pos) + vec[3]; };
             for (int r = 0; r < 2; ++r) {
-                const float l =
-                    f.lm_vecs[r][0] * pos.x + f.lm_vecs[r][1] * pos.y + f.lm_vecs[r][2] * pos.z + f.lm_vecs[r][3];
-                CHECK(l == doctest::Approx(v.lm_uv[r]).epsilon(1e-4));
-                // Luxel coordinates stay inside the block's luxel centres:
-                // [lm_x + 0.5, lm_x + lm_w - 0.5] (Quake extents round outward).
-                const float size = static_cast<float>(r == 0 ? page.width : page.height);
-                const float lux = v.lm_uv[r] * size;
-                const float lo = static_cast<float>(r == 0 ? f.lm_x : f.lm_y) + 0.5f;
-                const float hi = static_cast<float>(r == 0 ? f.lm_x + f.lm_w : f.lm_y + f.lm_h) - 0.5f;
-                CHECK(lux >= lo - 1e-3f);
-                CHECK(lux <= hi + 1e-3f);
+                CHECK(projected(f.tex_vecs[r]) == doctest::Approx(v.uv[r]).epsilon(1e-4));
+                if (f.lm_page < 0) continue;
+                CHECK(projected(f.lm_vecs[r]) == doctest::Approx(v.lm_uv[r]).epsilon(1e-4));
+                // The coordinates stay between the centres of the block's outer luxels.
+                const gb::LightmapPage& page = m.lightmap_pages()[static_cast<size_t>(f.lm_page)];
+                const float luxel = v.lm_uv[r] * static_cast<float>(r == 0 ? page.width : page.height);
+                const int first = r == 0 ? f.lm_x : f.lm_y, count = r == 0 ? f.lm_w : f.lm_h;
+                CHECK(luxel >= static_cast<float>(first) + 0.5f - 1e-3f);
+                CHECK(luxel <= static_cast<float>(first + count) - 0.5f + 1e-3f);
             }
         }
     }
 }
 
-TEST_CASE("fixture: lightmaps, styles and pages") {
+TEST_CASE("fixture: lightmaps, styles and the light grid") {
     const grim::BspMap& m = fixture().gbsp;
-    size_t two_layer = 0, dynamic_faces = 0;
-    for (u32 fi = 0; fi < m.faces().size(); ++fi) {
-        const gb::Face& f = m.faces()[fi];
+    int two_layers = 0;
+    for (const gb::Face& f : m.faces()) {
         if (f.lm_page < 0) continue;
+        const u32 layers = grim::BspMap::face_layer_count(f);
+        const bool animated = std::any_of(f.styles, f.styles + layers, [](u8 style) { return style != 0; });
         const gb::LightmapPage& page = m.lightmap_pages()[static_cast<size_t>(f.lm_page)];
-        bool animated = false;
-        for (u32 l = 0; l < grim::BspMap::face_layer_count(f); ++l) animated = animated || f.styles[l] != 0;
         CHECK(((page.flags & gb::kPageDynamic) != 0) == animated);
-        if (grim::BspMap::face_layer_count(f) == 2) ++two_layer;
-        if (animated) ++dynamic_faces;
-        // Borders: blocks never touch the page edge.
-        CHECK(f.lm_x >= 1);
-        CHECK(f.lm_y >= 1);
-        CHECK(f.lm_x + f.lm_w + 1u <= page.width);
-        CHECK(f.lm_y + f.lm_h + 1u <= page.height);
+        two_layers += layers == 2 ? 1 : 0;
     }
-    CHECK(two_layer > 0);  // faces lit by both the static and the style-1 light
-    CHECK(dynamic_faces > 0);
-    // Blocks on the same page never overlap (including their borders).
+    // The blocks of a page, each with a border of one luxel, stay apart and inside the page.
     const auto faces = m.faces();
     for (size_t i = 0; i < faces.size(); ++i) {
+        const gb::Face& a = faces[i];
+        if (a.lm_page < 0) continue;
+        const gb::LightmapPage& page = m.lightmap_pages()[static_cast<size_t>(a.lm_page)];
+        CHECK(std::min(a.lm_x, a.lm_y) >= 1);
+        CHECK(a.lm_x + a.lm_w + 1u <= page.width);
+        CHECK(a.lm_y + a.lm_h + 1u <= page.height);
         for (size_t j = i + 1; j < faces.size(); ++j) {
-            const gb::Face& a = faces[i];
             const gb::Face& b = faces[j];
-            if (a.lm_page < 0 || a.lm_page != b.lm_page) continue;
-            // Padded rects [x - 1, x + w + 1) must not intersect.
-            const bool apart = a.lm_x + a.lm_w + 1 <= b.lm_x - 1 || b.lm_x + b.lm_w + 1 <= a.lm_x - 1 ||
-                               a.lm_y + a.lm_h + 1 <= b.lm_y - 1 || b.lm_y + b.lm_h + 1 <= a.lm_y - 1;
-            CHECK(apart);
+            if (b.lm_page != a.lm_page) continue;
+            CHECK((a.lm_x + a.lm_w + 2 <= b.lm_x || b.lm_x + b.lm_w + 2 <= a.lm_x || a.lm_y + a.lm_h + 2 <= b.lm_y ||
+                   b.lm_y + b.lm_h + 2 <= a.lm_y));
         }
     }
-    // Light values: the minlight floor (byte 16) holds everywhere.
-    ValidateOptions vo;
-    vo.spawn_classes = {"info_player_start"};  // the schema's `role spawn_point` classes
-    const GbspReport r = analyse_gbsp(m, vo);
-    CHECK(r.failures.empty());
-    CHECK(r.dark_luxels == 0);
-    CHECK(r.min_luxel >= 15.9);
-    CHECK(r.spawns == 1);
-    CHECK(r.spawns_in_solid == 0);
-    CHECK(r.spawn_visible_percent < 100.0);
-    // A brighter floor (a budget profile's light_floor_percent, here 22%) finds the minlight luxels dark.
-    ValidateOptions bright = vo;
-    bright.light_floor = 0.22 * 128.0;
-    const GbspReport dark = analyse_gbsp(m, bright);
-    CHECK(dark.dark_luxels > 0);
-    CHECK(dark.failures.size() == 1);
-    // Spawn classes come from the project: without them nothing is a spawn point.
-    CHECK(analyse_gbsp(m, ValidateOptions{}).spawns == 0);
-    // A project that bakes navmeshes requires one; the fixture has none.
-    vo.require_navmesh = true;
-    const GbspReport nav = analyse_gbsp(m, vo);
-    REQUIRE(nav.failures.size() == 1);
-    CHECK(nav.failures[0].find("has none") != std::string::npos);
-}
+    CHECK(two_layers > 0);  // lit by the static light and by the one of style 1
 
-TEST_CASE("fixture: light grid") {
-    const grim::BspMap& m = fixture().gbsp;
-    REQUIRE(m.has_light_grid());
-    const grim::LightSample near_static = m.sample_light_grid(grim::Vec3(-416, 0, 120));
-    const grim::LightSample far = m.sample_light_grid(grim::Vec3(130, 300, 64));  // hall_n, unlit by style-0 lights
-    CHECK(near_static.directed.x > far.directed.x);
-    // The static light is above the spawn: the dominant direction points up.
-    CHECK(near_static.direction.z > 0.8f);
-    // The style-1 light is excluded from the grid; ambient floor >= minlight (16/128).
-    const grim::LightSample b = m.sample_light_grid(kStyleLight - grim::Vec3(0, 0, 100));
-    CHECK(b.ambient.x >= 16.0f / 128.0f - 1e-4f);
-    // Cells in the solid envelope are marked solid (all zero).
+    const grim::LightSample lit = m.sample_light_grid(Vec3(-416, 0, 120));
+    CHECK(lit.directed.x > m.sample_light_grid(Vec3(130, 300, 64)).directed.x);  // a hall without a static light
+    CHECK(lit.direction.z > 0.8f);                                               // the light hangs above the spawn
+    CHECK(m.sample_light_grid(Vec3(96, 736, 100)).ambient.x >= 16.0f / 128.0f - 1e-4f);  // below the style-1 light
+    const gb::LightGridCell zero{};
     size_t solid = 0;
     for (const gb::LightGridCell& c : m.light_grid_cells()) {
-        solid += (c.ambient[0] | c.ambient[1] | c.ambient[2] | c.directed[0] | c.directed[1] | c.directed[2] |
-                  c.dir_lat | c.dir_lon) == 0;
+        solid += std::memcmp(&c, &zero, sizeof(zero)) == 0 ? 1 : 0;
     }
     CHECK(solid > 0);
     CHECK(solid < m.light_grid_cells().size());
 }
 
-TEST_CASE("fixture: conversion is deterministic and validates pairing") {
-    Fixture& f = fixture();
-    ConvertOptions o;
-    o.name = "test_room";
-    o.textures_dir = fs::path(GRIM_SOURCE_DIR) / "content/textures";
-    o.threads = 3;
-    const ConvertResult again = convert_bsp(f.bsp, f.map, f.materials, o);
-    CHECK(again.file == f.result.file);
+TEST_CASE("fixture: the validation report") {
+    const grim::BspMap& m = fixture().gbsp;
+    ValidateOptions options;
+    CHECK(analyse_gbsp(m, options).spawns == 0);  // the project names its spawn classes
+    options.spawn_classes = {"info_player_start"};
+    const GbspReport r = analyse_gbsp(m, options);
+    CHECK(r.failures.empty());
+    CHECK(r.dark_luxels == 0);
+    CHECK(r.min_luxel >= 15.9);  // the map's _minlight
+    CHECK(r.spawns == 1);
+    CHECK(r.spawns_in_solid == 0);
+    CHECK(r.spawn_visible_percent < 100.0);
 
-    // Removing the door from the source map breaks the pairing.
-    MapFile no_door = f.map;
-    for (size_t i = 0; i < no_door.entities.size(); ++i) {
-        if (no_door.entities[i].classname() == "func_door")
-            no_door.entities.erase(no_door.entities.begin() + static_cast<std::ptrdiff_t>(i));
-    }
-    CHECK_THROWS_AS(convert_bsp(f.bsp, no_door, f.materials, o), Error);
-    // A different class at *1 is a mismatch.
-    MapFile renamed = f.map;
-    for (MapEntity& e : renamed.entities) {
-        if (e.classname() == "func_door") e.set("classname", "func_wall");
-    }
-    CHECK_THROWS_AS(convert_bsp(f.bsp, renamed, f.materials, o), Error);
-    // An extra brush entity (not in the BSP) is a mismatch.
-    MapFile extra = f.map;
-    for (const MapEntity& e : f.map.entities) {
-        if (e.classname() == "func_door") extra.entities.push_back(e);
-    }
-    CHECK_THROWS_AS(convert_bsp(f.bsp, extra, f.materials, o), Error);
+    ValidateOptions bright = options;  // the light floor of a budget profile
+    bright.light_floor = 0.22 * 128.0;
+    const GbspReport dark = analyse_gbsp(m, bright);
+    CHECK(dark.dark_luxels > 0);
+    CHECK(dark.failures.size() == 1);
+    options.require_navmesh = true;
+    const GbspReport nav = analyse_gbsp(m, options);
+    REQUIRE(nav.failures.size() == 1);
+    CHECK(nav.failures[0].find("has none") != std::string::npos);
+}
 
-    // Grayscale fallback without RGB data.
+TEST_CASE("fixture: conversion is deterministic, checks the source map and falls back to gray light") {
+    const Fixture& f = fixture();
+    CHECK((convert_bsp(f.bsp, f.map, f.materials, convert_options(3)).file == f.result.file));
+
+    ConvertOptions options = convert_options(2);
+    options.light_grid = false;
+    const auto error_of = [&](const Bsp2File& bsp, const MapFile& map) {
+        try {
+            (void)convert_bsp(bsp, map, f.materials, options);
+        } catch (const Error& e) {
+            return std::string(e.what());
+        }
+        return std::string();
+    };
+    CHECK(error_of(f.bsp, f.map).empty());
+    // The brush entities of the source must be those of the BSP: not one of another class, one less or one more.
+    MapFile changed = f.map;
+    const auto door = std::find_if(changed.entities.begin(), changed.entities.end(),
+                                   [](const MapEntity& e) { return e.classname() == "func_door"; });
+    REQUIRE(door != changed.entities.end());
+    const MapEntity copy = *door;
+    door->set("classname", "func_wall");
+    CHECK_FALSE(error_of(f.bsp, changed).empty());
+    changed.entities.erase(door);
+    CHECK_FALSE(error_of(f.bsp, changed).empty());
+    changed.entities.push_back(copy);
+    changed.entities.push_back(copy);
+    CHECK_FALSE(error_of(f.bsp, changed).empty());
+
+    // Texture vectors that are finite, but give a coordinate that is not: an error, not a map the engine rejects.
+    Bsp2File overflow = f.bsp;
+    Bsp2TexInfo& info = overflow.texinfo[static_cast<size_t>(overflow.faces[0].texinfo)];
+    for (int c = 0; c < 3; ++c) info.vecs[1][c] = 3.0e38f;
+    const std::string message = error_of(overflow, f.map);
+    CHECK(message.find("fails the engine's validation") != std::string::npos);
+    CHECK(message.find("not finite") != std::string::npos);
+
     Bsp2File gray = f.bsp;
     gray.rgb_lighting.clear();
     gray.has_rgb = false;
-    o.light_grid = false;
-    const ConvertResult g = convert_bsp(gray, f.map, f.materials, o);
-    grim::BspMap gm;
-    REQUIRE(gm.load(grim::Span<const u8>(g.file.data(), g.file.size()), grim::MemTag::Tools).ok());
-    CHECK_FALSE((gm.header().flags & gb::kHeaderHasColorLight));
-    CHECK_FALSE(gm.has_light_grid());
-    const grim::Span<const u8> layer = gm.face_lightmap_layer(0, 0);
+    grim::BspMap m;
+    load(m, convert_bsp(gray, f.map, f.materials, options).file);
+    CHECK_FALSE((m.header().flags & gb::kHeaderHasColorLight));
+    CHECK_FALSE(m.has_light_grid());
+    const grim::Span<const u8> layer = m.face_lightmap_layer(0, 0);
     REQUIRE(!layer.empty());
     CHECK(layer[0] == layer[1]);
     CHECK(layer[1] == layer[2]);
 }
 
-TEST_CASE("fixture: lightmap extents helper") {
+TEST_CASE("fixture: lightmap extents round outward to 16 units") {
     const f32 vecs[2][4] = {{1, 0, 0, 0}, {0, -1, 0, 0}};
-    const LightmapExtents e = compute_lightmap_extents({DVec3(0, 0, 0), DVec3(64, 0, 0), DVec3(64, -32, 0)}, vecs);
-    CHECK(e.tex_min[0] == 0);
-    CHECK(e.width == 5);  // 64 / 16 + 1
-    CHECK(e.tex_min[1] == 0);
-    CHECK(e.height == 3);  // t in [0, 32]
-    const LightmapExtents e2 = compute_lightmap_extents({DVec3(8, 0, 0), DVec3(40, 0, 0), DVec3(40, -8, 0)}, vecs);
-    CHECK(e2.tex_min[0] == 0);
-    CHECK(e2.width == 4);  // floor(8/16)=0 .. ceil(40/16)=3 -> 3 + 1
+    const auto extents = [&](double x0, double x1, double y) {
+        return compute_lightmap_extents({DVec3(x0, 0, 0), DVec3(x1, 0, 0), DVec3(x1, y, 0)}, vecs);
+    };
+    const LightmapExtents exact = extents(0, 64, -32);
+    CHECK(exact.tex_min[0] == 0);
+    CHECK(exact.width == 5);  // 64 / 16 + 1
+    CHECK(exact.height == 3);
+    CHECK(extents(8, 40, -8).tex_min[0] == 0);
+    CHECK(extents(8, 40, -8).width == 4);  // 0 .. 48
 }

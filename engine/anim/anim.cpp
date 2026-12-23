@@ -13,11 +13,6 @@ inline Vec3 vec3_from(const f32* v) { return Vec3(v[0], v[1], v[2]); }
 
 inline f32 safe_weight(f32 w) { return std::isfinite(w) ? clamp(w, 0.0f, 1.0f) : 0.0f; }
 
-// Event time ordering: (frame, file index) lexicographic.
-inline bool event_key_before(u32 frame_a, u32 index_a, u32 frame_b, u32 index_b) {
-    return frame_a < frame_b || (frame_a == frame_b && index_a < index_b);
-}
-
 }  // namespace
 
 // ---- Poses ----
@@ -147,15 +142,6 @@ BoneMask bone_mask_with_ancestors(const Model& model, BoneMask mask) {
     return mask;
 }
 
-BoneMask bone_mask_hitboxes(const Model& model) {
-    BoneMask mask;
-    for (u32 i = 0; i < model.hitbox_count(); ++i) {
-        const u32 bone = model.hitbox(i).bone;
-        if (bone < model.bone_count()) mask.set(bone);
-    }
-    return bone_mask_with_ancestors(model, mask);
-}
-
 // ---- Matrices ----
 
 void compute_model_space(const Model& model, const Pose& pose, std::span<Mat4> out, const BoneMask* mask) {
@@ -229,60 +215,5 @@ u32 hitbox_obbs(const Model& model, std::span<const Mat4> model_space, const Mat
 }
 
 // ---- Events ----
-
-u32 anim_events_crossed(const Model& model, u32 anim, f32 t0, f32 t1, bool loop, std::span<u32> out) {
-    if (anim >= model.anim_count() || out.empty() || !std::isfinite(t0) || !std::isfinite(t1) || !(t1 > t0)) return 0;
-    const gmdl::Anim& a = model.anim(anim);
-    const f32 duration = model.anim_duration(anim);
-    const u32 last_frame = a.num_frames - 1;
-    const bool cyclic = loop && duration > 0.0f;
-    u32 written = 0;
-
-    // Frame an event fires on; the loop's last frame is the next cycle's frame 0.
-    auto event_frame = [&](const gmdl::Event& e) { return (cyclic && e.frame >= last_frame) ? 0u : e.frame; };
-
-    // Fires every event of this clip whose (cycle-relative) time + base is in [t0, t1), in frame order. Clips have few
-    // events, so a selection pass per event is cheaper than sorting into scratch memory.
-    auto emit_cycle = [&](f32 base) {
-        bool have_prev = false;
-        u32 prev_frame = 0;
-        u32 prev_index = 0;
-        for (;;) {
-            bool found = false;
-            u32 best_frame = 0;
-            u32 best_index = 0;
-            for (u32 i = 0; i < model.event_count(); ++i) {
-                const gmdl::Event& e = model.event(i);
-                if (e.anim != anim) continue;
-                const u32 frame = event_frame(e);
-                if (have_prev && !event_key_before(prev_frame, prev_index, frame, i)) continue;
-                if (!found || event_key_before(frame, i, best_frame, best_index)) {
-                    found = true;
-                    best_frame = frame;
-                    best_index = i;
-                }
-            }
-            if (!found) return;
-            have_prev = true;
-            prev_frame = best_frame;
-            prev_index = best_index;
-            const f32 t = base + static_cast<f32>(best_frame) / a.fps;
-            if (t >= t0 && t < t1 && written < out.size()) out[written++] = best_index;
-        }
-    };
-
-    if (!cyclic) {
-        emit_cycle(0.0f);
-        return written;
-    }
-    // Cycles overlapping [t0, t1); bounded so a huge time step cannot spin.
-    const f32 first_cycle = std::floor(t0 / duration);
-    for (u32 k = 0; k < 256 && written < out.size(); ++k) {
-        const f32 base = (first_cycle + static_cast<f32>(k)) * duration;
-        if (base >= t1) break;
-        emit_cycle(base);
-    }
-    return written;
-}
 
 }  // namespace grim

@@ -33,35 +33,6 @@ const char* round_end_reason_name(RoundEndReason reason) {
     return "?";
 }
 
-const char* mode_event_name(ModeEventKind kind) {
-    switch (kind) {
-        case ModeEventKind::None: return "none";
-        case ModeEventKind::MatchStart: return "match_start";
-        case ModeEventKind::RoundStart: return "round_start";
-        case ModeEventKind::RoundLive: return "round_live";
-        case ModeEventKind::RoundEnd: return "round_end";
-        case ModeEventKind::Planted: return "planted";
-        case ModeEventKind::Sealed: return "sealed";
-        case ModeEventKind::Erupted: return "erupted";
-        case ModeEventKind::PlantStart: return "plant_start";
-        case ModeEventKind::PlantCancel: return "plant_cancel";
-        case ModeEventKind::SealStart: return "seal_start";
-        case ModeEventKind::SealCancel: return "seal_cancel";
-        case ModeEventKind::SeedDropped: return "seed_dropped";
-        case ModeEventKind::SeedTaken: return "seed_taken";
-        case ModeEventKind::SeedReturned: return "seed_returned";
-        case ModeEventKind::Halftime: return "halftime";
-        case ModeEventKind::OvertimeStart: return "overtime_start";
-        case ModeEventKind::MatchEnd: return "match_end";
-        case ModeEventKind::Bought: return "bought";
-        case ModeEventKind::Sold: return "sold";
-        case ModeEventKind::BuyRefused: return "buy_refused";
-        case ModeEventKind::Reward: return "reward";
-        case ModeEventKind::Count: break;
-    }
-    return "?";
-}
-
 const char* buy_refusal_text(BuyRefusal reason) {
     switch (reason) {
         case BuyRefusal::None: return "";
@@ -76,16 +47,6 @@ const char* buy_refusal_text(BuyRefusal reason) {
         case BuyRefusal::Count: break;
     }
     return "";
-}
-
-const char* match_flow_name(MatchFlow flow) {
-    switch (flow) {
-        case MatchFlow::NextRound: return "next round";
-        case MatchFlow::Halftime: return "halftime";
-        case MatchFlow::OvertimeStart: return "overtime";
-        case MatchFlow::MatchEnd: return "match end";
-    }
-    return "?";
 }
 
 u32 sunder_ticks(f32 seconds) {

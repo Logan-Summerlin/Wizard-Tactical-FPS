@@ -79,10 +79,6 @@ bool str_istarts_with(std::string_view s, std::string_view prefix) {
     return s.size() >= prefix.size() && str_iequal(s.substr(0, prefix.size()), prefix);
 }
 
-bool str_ends_with(std::string_view s, std::string_view suffix) {
-    return s.size() >= suffix.size() && s.substr(s.size() - suffix.size()) == suffix;
-}
-
 bool str_iends_with(std::string_view s, std::string_view suffix) {
     return s.size() >= suffix.size() && str_iequal(s.substr(s.size() - suffix.size()), suffix);
 }
@@ -437,14 +433,6 @@ bool Tokenizer::expect(std::string_view text) {
         return false;
     }
     return true;
-}
-
-void Tokenizer::skip_line() {
-    if (has_peeked_) {
-        if (peek_result_ && peeked_.newline_before) return;  // peeked token already starts a new line
-        has_peeked_ = false;
-    }
-    while (pos_ < text_.size() && text_[pos_] != '\n') ++pos_;
 }
 
 bool Tokenizer::at_end() { return !peek(nullptr); }

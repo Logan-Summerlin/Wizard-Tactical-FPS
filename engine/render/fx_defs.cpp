@@ -423,9 +423,4 @@ const FxComponentDef* fx_component(u32 index) {
     return (t.components && index < t.component_count) ? &t.components[index] : nullptr;
 }
 
-const char* fx_component_type_name(FxComponentType type) {
-    const u32 i = static_cast<u32>(type);
-    return i < GRIM_ARRAY_COUNT(kTypeNames) ? kTypeNames[i] : "?";
-}
-
 }  // namespace grim

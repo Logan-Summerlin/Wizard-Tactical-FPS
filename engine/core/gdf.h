@@ -52,7 +52,6 @@ struct GdfNode {
     // First child with `key`, or nullptr.
     const GdfNode* find(std::string_view child_key) const;
     // Next child after `after` (a child of this node) with `key`.
-    const GdfNode* find_next(const GdfNode* after, std::string_view child_key) const;
     bool has(std::string_view child_key) const { return find(child_key) != nullptr; }
     u32 count(std::string_view child_key) const;
 
@@ -70,8 +69,6 @@ struct GdfNode {
     i32 get_i32(std::string_view child_key, i32 fallback) const;
     // true/false/1/0/yes/no/on/off.
     bool get_bool(std::string_view child_key, bool fallback) const;
-    // Three numeric values; fallback if missing or malformed.
-    Vec3 get_vec3(std::string_view child_key, Vec3 fallback) const;
 };
 
 class GdfDocument {

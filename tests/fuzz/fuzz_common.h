@@ -1,7 +1,8 @@
-// Shared helpers for the fuzz targets in tests/fuzz. Every target is one translation unit tests/fuzz/<name>_fuzz.cpp
-// defining
+// Shared helpers for the fuzz targets. Each target is one translation unit tests/fuzz/<name>_fuzz.cpp that defines the
+// two libFuzzer entry points below; it checks properties of the code under test with check().
 #pragma once
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -10,21 +11,31 @@
 #include <type_traits>
 
 #include "engine/core/log.h"
+#include "engine/core/math_vec.h"
 
-// The libFuzzer entry points every target defines (declared here so the
-// definitions have a prior declaration: -Wmissing-declarations).
 extern "C" int LLVMFuzzerInitialize(int* argc, char*** argv);
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 
 namespace grim_fuzz {
 
-// Call from LLVMFuzzerInitialize.
-inline void init_logging() {
-    const char* verbose = std::getenv("GRIM_FUZZ_VERBOSE");
-    const bool on = verbose && verbose[0] && verbose[0] != '0';
-    grim::log_set_stdout_enabled(on);
-    grim::log_set_colors(false);
+// A broken invariant aborts, so libFuzzer records the input.
+inline void check(bool ok) {
+    if (!ok) std::abort();
 }
+
+// Silences the engine log unless GRIM_FUZZ_VERBOSE is set; the return value is LLVMFuzzerInitialize's.
+inline int init_logging() {
+    const char* verbose = std::getenv("GRIM_FUZZ_VERBOSE");
+    grim::log_set_stdout_enabled(verbose && verbose[0] && verbose[0] != '0');
+    grim::log_set_colors(false);
+    return 0;
+}
+
+inline std::string_view as_text(const uint8_t* data, size_t size) {
+    return std::string_view(reinterpret_cast<const char*>(data), size);
+}
+
+inline bool finite(grim::Vec3 v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }
 
 // Sequential reader over the fuzz input: every accessor returns zeros / empty views once the data is exhausted, so
 // targets can decode a stream of operations without bounds bookkeeping.
@@ -33,7 +44,6 @@ public:
     Reader(const uint8_t* data, size_t size) : data_(data), size_(data ? size : 0) {}
 
     bool empty() const { return pos_ >= size_; }
-    size_t remaining() const { return size_ - pos_; }
 
     uint8_t u8() { return pos_ < size_ ? data_[pos_++] : 0; }
     uint16_t u16() { return static_cast<uint16_t>(u8() | (u8() << 8)); }
@@ -47,29 +57,19 @@ public:
         return v;
     }
     // Value in [0, n) (n > 0).
-    uint32_t below(uint32_t n) { return n ? u32() % n : 0; }
+    uint32_t below(uint32_t n) { return u32() % n; }
 
     // Next `n` bytes (fewer at the end of the input).
     std::string_view bytes(size_t n) {
-        if (n > remaining()) n = remaining();
-        std::string_view v(reinterpret_cast<const char*>(data_ + pos_), n);
+        if (n > size_ - pos_) n = size_ - pos_;
+        const std::string_view v = as_text(data_ + pos_, n);
         pos_ += n;
         return v;
     }
-    // Length-prefixed chunk: one byte length (0..255).
+    // Chunks prefixed with their length (one or two bytes).
     std::string_view chunk8() { return bytes(u8()); }
-    // Length-prefixed chunk: two bytes length (0..65535).
     std::string_view chunk16() { return bytes(u16()); }
-    // Bytes up to (not including) the next `sep` (consumed) or the end.
-    std::string_view until(char sep) {
-        const size_t start = pos_;
-        while (pos_ < size_ && data_[pos_] != static_cast<uint8_t>(sep)) ++pos_;
-        std::string_view v(reinterpret_cast<const char*>(data_ + start), pos_ - start);
-        if (pos_ < size_) ++pos_;
-        return v;
-    }
-    std::string_view rest() { return bytes(remaining()); }
-    const uint8_t* cursor() const { return data_ + pos_; }
+    std::string_view rest() { return bytes(size_ - pos_); }
 
 private:
     const uint8_t* data_;
@@ -77,17 +77,15 @@ private:
     size_t pos_ = 0;
 };
 
-// Splits the input at the first occurrence of `marker` (multi-byte). Returns
-// false (and leaves the outputs untouched) when the marker is absent.
-inline bool split_at(std::string_view all, std::string_view marker, std::string_view* head, std::string_view* tail) {
-    const size_t at = all.find(marker);
-    if (at == std::string_view::npos) return false;
-    *head = all.substr(0, at);
-    *tail = all.substr(at + marker.size());
-    return true;
+// Cuts `text` at the first `sep`: returns the part before it and leaves the part after it in `text`.
+inline std::string_view next_part(std::string_view& text, char sep) {
+    const size_t at = text.find(sep);
+    const std::string_view part = text.substr(0, at);
+    text = at == std::string_view::npos ? std::string_view() : text.substr(at + 1);
+    return part;
 }
 
-// Keeps the optimiser from discarding results computed only for coverage (and makes ASan/UBSan look at every value).
+// Reads every byte of a result: keeps the optimiser from discarding it and makes ASan/UBSan look at it.
 template <typename T>
 inline void consume(const T& value) {
     static_assert(std::is_trivially_copyable_v<T>, "consume() reads the object representation");
@@ -95,7 +93,6 @@ inline void consume(const T& value) {
     std::memcpy(bytes, &value, sizeof(T));
     volatile unsigned char sink = 0;
     for (const unsigned char b : bytes) sink = static_cast<unsigned char>(sink ^ b);
-    (void)sink;
 }
 
 }  // namespace grim_fuzz

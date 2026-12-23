@@ -48,8 +48,6 @@ enum NetMessageId : u8 {
     kClcCommand = 18,       // reliable: a console command for the server (buy, sell, drop, give, ready)
 };
 
-const char* net_message_name(u8 id);
-
 // Game-level disconnect reasons (engine/net reserves values below kNetDisconnectUser = 256).
 enum NetGameDisconnect : u32 {
     kNetGameDisconnectBadPassword = 261,

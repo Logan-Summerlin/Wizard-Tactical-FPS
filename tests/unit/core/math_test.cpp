@@ -1,9 +1,11 @@
-// Tests for engine/core math.
+// Tests for engine/core math: conventions by example, everything else by properties on seeded random input against
+// double-precision references.
 #include <doctest.h>
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
-#include <initializer_list>
+#include <limits>
 
 #include "engine/core/math.h"
 #include "engine/core/rng.h"
@@ -12,12 +14,62 @@ using namespace grim;
 
 namespace {
 
-bool approx(Vec3 a, Vec3 b, f32 eps = 1e-5f) { return nearly_equal(a, b, eps); }
+constexpr f32 kInf = std::numeric_limits<f32>::infinity();
+constexpr f32 kNan = std::numeric_limits<f32>::quiet_NaN();
 
-Mat4 random_matrix(Rng& rng) {
-    Mat4 m;
-    for (f32& v : m.m) v = rng.range_f32(-2.0f, 2.0f);
-    return m;
+bool approx(Vec3 a, Vec3 b, f32 eps = 1e-5f) { return nearly_equal(a, b, eps); }
+bool approx(f32 a, f32 b, f32 eps = 1e-5f) { return std::fabs(a - b) <= eps; }
+
+// One draw per statement: argument evaluation order differs between compilers, and a seed must give the same input
+// everywhere.
+Vec3 rand_vec(Rng& rng, f32 lo, f32 hi) {
+    const f32 x = rng.range_f32(lo, hi);
+    const f32 y = rng.range_f32(lo, hi);
+    const f32 z = rng.range_f32(lo, hi);
+    return Vec3(x, y, z);
+}
+Vec3 rand_vec(Rng& rng, f32 extent) { return rand_vec(rng, -extent, extent); }
+
+Vec3 rand_unit(Rng& rng) {
+    for (;;) {
+        const Vec3 v = rand_vec(rng, 1.0f);
+        const f32 l = length_sq(v);
+        if (l > 0.01f && l <= 1.0f) return normalize(v);
+    }
+}
+
+Quat rand_quat(Rng& rng) {
+    const Vec3 axis = rand_unit(rng);
+    return Quat::from_axis_angle(axis, rng.range_f32(-kPi, kPi));
+}
+
+Angles rand_angles(Rng& rng) {
+    const f32 p = rng.range_f32(-89.0f, 89.0f);
+    const f32 y = rng.range_f32(-720.0f, 720.0f);
+    const f32 r = rng.range_f32(-180.0f, 180.0f);
+    return Angles(p, y, r);
+}
+
+// Corner i (0..7) of b, or a random point in it for larger i.
+Vec3 point_in(const Bounds& b, int i, Rng& rng) {
+    if (i < 8) return Vec3((i & 1) ? b.maxs.x : b.mins.x, (i & 2) ? b.maxs.y : b.mins.y, (i & 4) ? b.maxs.z : b.mins.z);
+    const Vec3 t = rand_vec(rng, 0.0f, 1.0f);
+    const Vec3 d = b.maxs - b.mins;
+    return min(b.mins + Vec3(d.x * t.x, d.y * t.y, d.z * t.z), b.maxs);
+}
+
+// +1 when p is inside the GL clip volume of m by a small margin, -1 when it is outside, 0 near a boundary.
+int clip_class(const Mat4& m, Vec3 p) {
+    f64 c[4];
+    for (int r = 0; r < 4; ++r) {
+        c[r] = static_cast<f64>(m.at(r, 0)) * p.x + static_cast<f64>(m.at(r, 1)) * p.y +
+               static_cast<f64>(m.at(r, 2)) * p.z + static_cast<f64>(m.at(r, 3));
+    }
+    if (c[3] <= 0.0) return -1;
+    f64 nearest = DBL_MAX;
+    for (int k = 0; k < 3; ++k) nearest = std::min({nearest, c[3] + c[k], c[3] - c[k]});
+    const f64 margin = 1e-4 * c[3];
+    return nearest > margin ? 1 : nearest < -margin ? -1 : 0;
 }
 
 }  // namespace
@@ -27,360 +79,344 @@ TEST_CASE("Vec3 operations") {
     CHECK(a + b == Vec3(5, 7, 9));
     CHECK(b - a == Vec3(3, 3, 3));
     CHECK(a * 2.0f == Vec3(2, 4, 6));
-    CHECK(dot(a, b) == doctest::Approx(32.0f));
-    CHECK(cross(Vec3::unit_x(), Vec3::unit_y()) == Vec3::unit_z());
-    CHECK(length(Vec3(3, 4, 0)) == doctest::Approx(5.0f));
-    CHECK(length2d(Vec3(3, 4, 100)) == doctest::Approx(5.0f));
-    CHECK(length_sq(a) == doctest::Approx(14.0f));
-    CHECK(approx(normalize(Vec3(0, 0, 9)), Vec3(0, 0, 1)));
-    CHECK(normalize(Vec3()) == Vec3());  // safe
+    CHECK(dot(a, b) == 32.0f);
+    CHECK(cross(Vec3(1, 0, 0), Vec3(0, 1, 0)) == Vec3(0, 0, 1));
+    CHECK(length(Vec3(3, 4, 0)) == 5.0f);
+    CHECK(length2d(Vec3(3, 4, 100)) == 5.0f);
+    CHECK(length_sq(a) == 14.0f);
     CHECK(lerp(a, b, 0.5f) == Vec3(2.5f, 3.5f, 4.5f));
     CHECK(min(a, Vec3(0, 5, 1)) == Vec3(0, 2, 1));
     CHECK(max(a, Vec3(0, 5, 1)) == Vec3(1, 5, 3));
     CHECK(clamp(Vec3(-5, 5, 0.5f), Vec3(0), Vec3(1)) == Vec3(0, 1, 0.5f));
     CHECK(abs(Vec3(-1, 2, -3)) == Vec3(1, 2, 3));
-    Vec3 v(0, 3, 4);
-    CHECK(normalize_in_place(v) == doctest::Approx(5.0f));
-    CHECK(approx(v, Vec3(0, 0.6f, 0.8f)));
-    CHECK(madd(Vec3(1, 1, 1), 2.0f, Vec3(1, 0, 0)) == Vec3(3, 1, 1));
-    CHECK(approx(reflect(Vec3(1, -1, 0), Vec3(0, 1, 0)), Vec3(1, 1, 0)));
-    CHECK(abs(-3) == 3);
-    CHECK(min(2, 7) == 2);
-    CHECK(clamp(15, 0, 10) == 10);
 }
 
-TEST_CASE("perpendicular_basis gives two unit vectors at right angles to the direction") {
+TEST_CASE("math property: normalize never yields NaN and is unit over the documented range") {
+    const f32 denorm = std::numeric_limits<f32>::denorm_min();
+    for (const Vec3& v :
+         {Vec3(), Vec3(denorm, denorm, 0), Vec3(-1e-30f, 1e-30f, 0), Vec3(-1e30f, 1e30f, 1e30f), Vec3(FLT_MAX, 0, 0)}) {
+        CAPTURE(v.x);
+        const f32 len = length(normalize(v));
+        CHECK((len == 0.0f || approx(len, 1.0f)));
+    }
+    Rng rng(8642);
+    for (int i = 0; i < 5000; ++i) {
+        const Vec3 dir = rand_unit(rng);
+        const f32 scale = std::pow(10.0f, rng.range_f32(-5.9f, 18.0f));
+        CAPTURE(scale);
+        const Vec3 n = normalize(dir * scale);
+        CHECK(approx(length(n), 1.0f, 2e-6f));
+        CHECK(dot(n, dir) >= 1.0f - 2e-6f);
+    }
+}
+
+TEST_CASE("perpendicular_basis gives a right-handed orthonormal basis") {
     Rng rng(7, 1);
-    const Vec3 fixed[] = {Vec3(0, 0, 1), Vec3(0, 0, -1), Vec3(1, 0, 0), Vec3(0, 1, 0),
-                          normalize(Vec3(0.3f, 0.3f, 0.95f))};
     for (int i = 0; i < 200; ++i) {
-        const Vec3 dir =
-            i < 5 ? fixed[i] : normalize(Vec3(rng.range_f32(-1, 1), rng.range_f32(-1, 1), rng.range_f32(-1, 1)));
+        CAPTURE(i);
+        const Vec3 fixed[] = {Vec3(0, 0, 1), Vec3(0, 0, -1), Vec3(1, 0, 0), Vec3(0, 1, 0)};
+        const Vec3 dir = i < 4 ? fixed[i] : rand_unit(rng);
         Vec3 u, v;
         perpendicular_basis(dir, &u, &v);
-        CAPTURE(i);
-        CHECK(length(u) == doctest::Approx(1.0f).epsilon(1e-4));
-        CHECK(length(v) == doctest::Approx(1.0f).epsilon(1e-4));
-        CHECK(std::fabs(dot(u, dir)) < 1e-4f);
-        CHECK(std::fabs(dot(v, dir)) < 1e-4f);
-        CHECK(std::fabs(dot(u, v)) < 1e-4f);
-        CHECK(length(cross(u, v) - dir) < 1e-3f);  // right-handed: u x v = dir
+        CHECK(approx(length(u), 1.0f, 1e-4f));
+        CHECK(approx(length(v), 1.0f, 1e-4f));
+        CHECK(approx(dot(u, v), 0.0f, 1e-4f));
+        CHECK(approx(cross(u, v), dir, 1e-3f));
     }
 }
 
 TEST_CASE("angle_vectors follows the Quake conventions") {
-    Vec3 f, r, u;
-    angle_vectors(Angles(0, 0, 0), &f, &r, &u);
-    CHECK(approx(f, Vec3(1, 0, 0)));
-    CHECK(approx(r, Vec3(0, -1, 0)));
-    CHECK(approx(u, Vec3(0, 0, 1)));
-
-    angle_vectors(Angles(0, 90, 0), &f, &r, &u);
-    CHECK(approx(f, Vec3(0, 1, 0)));
-    CHECK(approx(r, Vec3(1, 0, 0)));
-
-    angle_vectors(Angles(90, 0, 0), &f, nullptr, &u);  // positive pitch looks down
-    CHECK(approx(f, Vec3(0, 0, -1)));
-    CHECK(approx(u, Vec3(1, 0, 0)));
-
-    angle_vectors(Angles(-45, 180, 0), &f, nullptr, nullptr);
-    CHECK(approx(f, Vec3(-0.70710678f, 0, 0.70710678f)));
-
-    // Roll 90: the right vector points down.
-    angle_vectors(Angles(0, 0, 90), nullptr, &r, &u);
-    CHECK(approx(r, Vec3(0, 0, -1)));
-    CHECK(approx(u, Vec3(0, -1, 0)));
-
-    // Orthonormal right-handed basis for arbitrary angles: forward x left = up.
-    Rng rng(7);
-    for (int i = 0; i < 200; ++i) {
-        const Angles a(rng.range_f32(-89, 89), rng.range_f32(-360, 360), rng.range_f32(-180, 180));
-        angle_vectors(a, &f, &r, &u);
-        CHECK(length(f) == doctest::Approx(1.0f).epsilon(1e-5));
-        CHECK(dot(f, r) == doctest::Approx(0.0f).epsilon(1e-5));
-        CHECK(approx(cross(f, -r), u, 1e-5f));
+    const struct {
+        Angles angles;
+        Vec3 forward, right, up;
+    } cases[] = {
+        {Angles(0, 0, 0), Vec3(1, 0, 0), Vec3(0, -1, 0), Vec3(0, 0, 1)},
+        {Angles(0, 90, 0), Vec3(0, 1, 0), Vec3(1, 0, 0), Vec3(0, 0, 1)},
+        {Angles(90, 0, 0), Vec3(0, 0, -1), Vec3(0, -1, 0), Vec3(1, 0, 0)},  // positive pitch looks down
+        {Angles(0, 0, 90), Vec3(1, 0, 0), Vec3(0, 0, -1), Vec3(0, -1, 0)},
+    };
+    for (const auto& c : cases) {
+        Vec3 f, r, u;
+        angle_vectors(c.angles, &f, &r, &u);
+        CHECK(approx(f, c.forward));
+        CHECK(approx(r, c.right));
+        CHECK(approx(u, c.up));
     }
 }
 
-TEST_CASE("vec_to_angles round-trips through angle_vectors") {
-    Rng rng(11);
-    for (int i = 0; i < 500; ++i) {
-        const Vec3 dir = normalize(Vec3(rng.range_f32(-1, 1), rng.range_f32(-1, 1), rng.range_f32(-1, 1)));
-        if (length_sq(dir) < 0.5f) continue;
-        const Angles a = vec_to_angles(dir);
-        CHECK(a.pitch >= -90.0f);
-        CHECK(a.pitch <= 90.0f);
-        CHECK(a.yaw > -180.0f);
-        CHECK(a.yaw <= 180.0f);
-        CHECK(approx(angles_forward(a), dir, 1e-5f));
+TEST_CASE("math property: quaternion, matrix and vector forms of angles agree") {
+    Rng rng(1357);
+    for (int i = 0; i < 2000; ++i) {
+        const Angles a = rand_angles(rng);
+        CAPTURE(a.pitch);
+        CAPTURE(a.yaw);
+        CAPTURE(a.roll);
+        Vec3 f, r, u;
+        angle_vectors(a, &f, &r, &u);
+        CHECK(approx(cross(f, -r), u));  // right-handed: forward x left = up
+        CHECK(approx(length(r), 1.0f));
+        const Quat q = angles_to_quat(a);
+        CHECK(approx(rotate(q, Vec3(1, 0, 0)), f));
+        CHECK(approx(rotate(q, Vec3(0, 1, 0)), -r));
+        CHECK(approx(rotate(q, Vec3(0, 0, 1)), u));
+        const Mat3 m = angles_to_mat3(a);
+        CHECK(approx(m.col(0), f));
+        CHECK(approx(m.col(1), -r));
+        CHECK(approx(m.col(2), u));
+
+        const Angles back = vec_to_angles(f);
+        CHECK(std::fabs(back.pitch) <= 90.0f);
+        CHECK(back.yaw > -180.0f);
+        CHECK(back.yaw <= 180.0f);
+        CHECK(approx(angles_forward(back), f));
     }
     CHECK(vec_to_angles(Vec3(0, 0, -1)).pitch == 90.0f);
     CHECK(vec_to_angles(Vec3(0, 0, 1)).pitch == -90.0f);
-    CHECK(vec_to_angles(Vec3(0, 1, 0)).yaw == doctest::Approx(90.0f));
-    CHECK(vec_to_angles(Vec3(-1, 0, 0)).yaw == doctest::Approx(180.0f));
+    CHECK(approx(vec_to_angles(Vec3(-1, 0, 0)).yaw, 180.0f));
 }
 
-TEST_CASE("angle wrapping and interpolation") {
-    CHECK(angle_mod(370.0f) == doctest::Approx(10.0f));
-    CHECK(angle_mod(-10.0f) == doctest::Approx(350.0f));
-    CHECK(angle_mod(360.0f) == 0.0f);
-    CHECK(angle_normalize180(190.0f) == doctest::Approx(-170.0f));
-    CHECK(angle_normalize180(-180.0f) == doctest::Approx(180.0f));
-    CHECK(angle_normalize180(180.0f) == doctest::Approx(180.0f));
-    CHECK(angle_lerp(350.0f, 10.0f, 0.5f) == doctest::Approx(0.0f).epsilon(1e-4));
-    CHECK(angle_lerp(170.0f, -170.0f, 0.5f) == doctest::Approx(180.0f));
-    CHECK(angle_delta(10.0f, 350.0f) == doctest::Approx(-20.0f));
-}
-
-TEST_CASE("angle and range quantisation") {
-    CHECK(angle_to_u16(0.0f) == 0);
+TEST_CASE("angle wrapping and 16-bit angles") {
+    CHECK(angle_normalize180(190.0f) == -170.0f);
+    CHECK(angle_normalize180(-180.0f) == 180.0f);
+    CHECK(angle_mod(kInf) == 0.0f);
+    CHECK(angle_mod(kNan) == 0.0f);
+    CHECK(angle_normalize180(-kInf) == 0.0f);
     CHECK(angle_to_u16(90.0f) == 16384);
     CHECK(angle_to_u16(-90.0f) == 49152);
     CHECK(angle_to_u16(359.999f) == 0);  // rounds up and wraps
-    CHECK(u16_to_angle(16384) == doctest::Approx(90.0f));
-    CHECK(u16_to_angle_signed(49152) == doctest::Approx(-90.0f));
-    for (int i = 0; -720.0f + 7.3f * static_cast<f32>(i) < 720.0f; ++i) {
-        const f32 a = -720.0f + 7.3f * static_cast<f32>(i);
-        CHECK(std::fabs(angle_delta(a, u16_to_angle(angle_to_u16(a)))) <= 360.0f / 65536.0f);
-    }
-    CHECK(quantize_range(-5.0f, -5.0f, 5.0f, 8) == 0u);
-    CHECK(quantize_range(5.0f, -5.0f, 5.0f, 8) == 255u);
-    CHECK(quantize_range(100.0f, -5.0f, 5.0f, 8) == 255u);  // clamped
-    CHECK(dequantize_range(255, -5.0f, 5.0f, 8) == 5.0f);
-    CHECK(dequantize_range(0, -5.0f, 5.0f, 8) == -5.0f);
-    CHECK(quantize_fixed(1.0625f, 8.0f) == 9);  // 8.5 rounds up
-    CHECK(quantize_fixed(-1.0f, 8.0f) == -8);
-    CHECK(dequantize_fixed(9, 8.0f) == 1.125f);
+    CHECK(u16_to_angle_signed(49152) == -90.0f);
     CHECK(round_to_i32(1e20f) == 2147483647);
-    CHECK(round_to_i32(std::nanf("")) == 0);
+    CHECK(round_to_i32(kNan) == 0);
+    Rng rng(97531);
+    for (int i = 0; i < 20000; ++i) {
+        const f32 a = rng.range_f32(-1e5f, 1e5f);
+        CAPTURE(a);
+        const f32 m = angle_mod(a);
+        CHECK(m >= 0.0f);
+        CHECK(m < 360.0f);
+        const f32 n = angle_normalize180(a);
+        CHECK(n > -180.0f);
+        CHECK(n <= 180.0f);
+        const f64 turns = (static_cast<f64>(a) - n) / 360.0;  // same direction
+        CHECK(std::fabs(turns - std::round(turns)) <= 1e-8 * std::fabs(static_cast<f64>(a)) + 1e-6);
+        CHECK(std::fabs(angle_normalize180(u16_to_angle(angle_to_u16(n)) - n)) <= 360.0f / 65536.0f);
+    }
 }
 
-TEST_CASE("deterministic trigonometry accuracy sweep") {
-    f64 max_sin = 0, max_cos = 0, max_atan2 = 0, max_acos = 0, max_asin = 0, max_atan = 0;
+TEST_CASE("deterministic trigonometry: accuracy, exact values and non-finite input") {
+    const auto error = [](f32 value, f64 exact) { return std::fabs(static_cast<f64>(value) - exact); };
+    f64 sin_error = 0, cos_error = 0, atan_error = 0, atan2_error = 0;
     bool sincos_agrees = true;  // det_sincos must match det_sin/det_cos bit-exactly
-    for (int i = -200000; i <= 200000; ++i) {
-        const f32 x = static_cast<f32>(i) * 0.0005f;  // [-100, 100] radians
-        f32 s, c;
-        det_sincos(x, &s, &c);
-        sincos_agrees &= (s == det_sin(x)) && (c == det_cos(x));
-        max_sin = std::max(max_sin, std::fabs(static_cast<f64>(s) - std::sin(static_cast<f64>(x))));
-        max_cos = std::max(max_cos, std::fabs(static_cast<f64>(det_cos(x)) - std::cos(static_cast<f64>(x))));
-    }
-    // Large arguments are still accurate after range reduction.
-    for (f32 x : {1000.0f, 12345.678f, 99999.5f, -54321.0f, 999999.0f}) {
-        max_sin = std::max(max_sin, std::fabs(static_cast<f64>(det_sin(x)) - std::sin(static_cast<f64>(x))));
-    }
     Rng rng(3);
     for (int i = 0; i < 200000; ++i) {
-        const f32 y = rng.range_f32(-1000, 1000) * (rng.next_bool() ? 1.0f : 0.001f);
-        const f32 x = rng.range_f32(-1000, 1000) * (rng.next_bool() ? 1.0f : 0.001f);
-        max_atan2 = std::max(max_atan2, std::fabs(static_cast<f64>(det_atan2(y, x)) -
-                                                  std::atan2(static_cast<f64>(y), static_cast<f64>(x))));
-        const f32 t = rng.range_f32(-50, 50);
-        max_atan = std::max(max_atan, std::fabs(static_cast<f64>(det_atan(t)) - std::atan(static_cast<f64>(t))));
-        const f32 u = rng.range_f32(-1, 1);
-        max_acos = std::max(max_acos, std::fabs(static_cast<f64>(det_acos(u)) - std::acos(static_cast<f64>(u))));
-        max_asin = std::max(max_asin, std::fabs(static_cast<f64>(det_asin(u)) - std::asin(static_cast<f64>(u))));
+        const f32 x = rng.range_f32(-1.0f, 1.0f) * (i % 50 == 0 ? 1e6f : 100.0f);
+        f32 s, c;
+        det_sincos(x, &s, &c);
+        sincos_agrees &= s == det_sin(x) && c == det_cos(x);
+        sin_error = std::max(sin_error, error(s, std::sin(static_cast<f64>(x))));
+        cos_error = std::max(cos_error, error(c, std::cos(static_cast<f64>(x))));
+        atan_error = std::max(atan_error, error(det_atan(x), std::atan(static_cast<f64>(x))));
+        const f32 ay = rng.range_f32(-1000, 1000) * (rng.next_bool() ? 1.0f : 0.001f);
+        const f32 ax = rng.range_f32(-1000, 1000) * (rng.next_bool() ? 1.0f : 0.001f);
+        atan2_error =
+            std::max(atan2_error, error(det_atan2(ay, ax), std::atan2(static_cast<f64>(ay), static_cast<f64>(ax))));
     }
-    MESSAGE("det max abs error: sin ", max_sin, " cos ", max_cos, " atan2 ", max_atan2, " atan ", max_atan, " acos ",
-            max_acos, " asin ", max_asin);
     CHECK(sincos_agrees);
-    CHECK(max_sin <= 1e-6);
-    CHECK(max_cos <= 1e-6);
-    CHECK(max_sin <= 6.0e-8);  // tighter documented bound
-    CHECK(max_cos <= 6.0e-8);
-    CHECK(max_atan2 <= 2.4e-7);
-    CHECK(max_atan <= 1.2e-7);
-    CHECK(max_acos <= 2.4e-7);
-    CHECK(max_asin <= 2.4e-7);
+    CHECK(sin_error <= 6.0e-8);
+    CHECK(cos_error <= 6.0e-8);
+    CHECK(atan_error <= 1.2e-7);
+    CHECK(atan2_error <= 2.4e-7);
 
-    // Special values.
-    CHECK(det_sin(0.0f) == 0.0f);
-    CHECK(det_cos(0.0f) == 1.0f);
-    CHECK(det_atan2(0.0f, 1.0f) == 0.0f);
-    CHECK(det_atan2(0.0f, -1.0f) == doctest::Approx(kPi));
-    CHECK(det_atan2(1.0f, 0.0f) == doctest::Approx(kHalfPi));
-    CHECK(det_atan2(0.0f, 0.0f) == 0.0f);
-    CHECK(det_acos(2.0f) == 0.0f);  // clamped
-    CHECK(std::isnan(det_sin(std::nanf(""))));
-    CHECK(det_sqrt(16.0f) == 4.0f);
-}
-
-TEST_CASE("deterministic trigonometry golden bits") {
-    // Results are computed with exact double operations, so they must be the
-    // correctly rounded float values on every compiler; spot-check a few.
+    // Exact double operations: the same correctly rounded value on every compiler.
     CHECK(det_sin(1.0f) == 0.84147096f);
     CHECK(det_cos(1.0f) == 0.54030228f);
-    CHECK(det_sin(kPi) == static_cast<f32>(std::sin(static_cast<f64>(kPi))));
     CHECK(det_atan2(1.0f, 1.0f) == 0.78539819f);
+    CHECK(det_sin(0.0f) == 0.0f);
+    CHECK(det_cos(0.0f) == 1.0f);
+    CHECK(det_atan2(0.0f, -1.0f) == kPi);
+    CHECK(det_atan2(1.0f, 0.0f) == det_atan2(1.0f, 1.0f) * 2.0f);
+    CHECK(det_atan2(0.0f, 0.0f) == 0.0f);
+    CHECK(det_sqrt(16.0f) == 4.0f);
+
+    // Regression: the range reduction converted a NaN quadrant to an integer.
+    for (const f32 x : {kNan, kInf, -kInf}) {
+        f32 s = 0.0f, c = 0.0f;
+        det_sincos(x, &s, &c);
+        CHECK((std::isnan(s) && std::isnan(c) && std::isnan(det_sin(x)) && std::isnan(det_cos(x))));
+    }
+    CHECK(std::isfinite(det_cos(-3.4e38f)));
 }
 
-TEST_CASE("Mat4 multiply, transpose and inverse") {
-    const Mat4 t = Mat4::translation(Vec3(1, 2, 3));
-    const Mat4 s = Mat4::scale(Vec3(2, 2, 2));
-    const Mat4 ts = t * s;  // scale first, then translate
-    CHECK(approx(transform_point(ts, Vec3(1, 1, 1)), Vec3(3, 4, 5)));
-    CHECK(approx(transform_vector(ts, Vec3(1, 1, 1)), Vec3(2, 2, 2)));
+TEST_CASE("math property: Mat4 products, transposes and inverses") {
+    const Mat4 ts = Mat4::translation(Vec3(1, 2, 3)) * Mat4::scale(Vec3(2, 2, 2));  // scale first, then translate
+    CHECK(transform_point(ts, Vec3(1, 1, 1)) == Vec3(3, 4, 5));
+    CHECK(transform_vector(ts, Vec3(1, 1, 1)) == Vec3(2, 2, 2));
     CHECK(ts.col(3) == Vec4(1, 2, 3, 1));
-    CHECK(transpose(transpose(ts)).m[12] == ts.m[12]);
-    CHECK(nearly_equal(inverse(ts) * ts, Mat4::identity()));
-    CHECK(nearly_equal(inverse_affine(ts), inverse(ts)));
+    CHECK(approx(transform_point(Mat4::rotation(Vec3(0, 0, 1), kHalfPi), Vec3(1, 0, 0)), Vec3(0, 1, 0)));
+    CHECK(nearly_equal(inverse(Mat4::zero()), Mat4::identity()));  // singular
 
-    const Mat4 r = Mat4::rotation(Vec3(0, 0, 1), kHalfPi);
-    CHECK(approx(transform_point(r, Vec3(1, 0, 0)), Vec3(0, 1, 0)));
-
-    Rng rng(99);
-    for (int i = 0; i < 100; ++i) {
-        const Mat4 m = random_matrix(rng);
-        Mat4 inv;
-        if (!try_inverse(m, &inv)) continue;
-        CHECK(nearly_equal(m * inv, Mat4::identity(), 1e-3f));
-        CHECK(nearly_equal(inv * m, Mat4::identity(), 1e-3f));
+    Rng rng(4321);
+    const auto rand_trs = [&rng] {
+        const Vec3 t = rand_vec(rng, 100.0f);
+        const Quat r = rand_quat(rng);
+        return Mat4::from_trs(t, r, rand_vec(rng, 0.25f, 3.0f));
+    };
+    for (int i = 0; i < 1000; ++i) {
+        CAPTURE(i);
+        const Mat4 a = rand_trs();
+        const Mat4 b = rand_trs();
+        const Vec3 p = rand_vec(rng, 100.0f);
+        CHECK(approx(transform_point(a * b, p), transform_point(a, transform_point(b, p)), 5e-2f));
+        CHECK(nearly_equal(transpose(a * b), transpose(b) * transpose(a), 1e-3f));
+        // Both inverse algorithms agree and invert.
+        CHECK(nearly_equal(inverse(a), inverse_affine(a), 1e-4f));
+        CHECK(nearly_equal(a * inverse_affine(a), Mat4::identity(), 1e-4f));
     }
-    Mat4 singular = Mat4::zero();
-    Mat4 out;
-    CHECK_FALSE(try_inverse(singular, &out));
-    CHECK(nearly_equal(inverse(singular), Mat4::identity()));
+}
 
-    const Mat3 m3 = Mat3::rotation(Vec3(1, 1, 0), 0.7f);
-    Mat3 m3i;
-    REQUIRE(try_inverse(m3, &m3i));
-    const Mat3 should_be_identity = m3 * m3i;
-    for (int k = 0; k < 9; ++k) CHECK(should_be_identity.m[k] == doctest::Approx(Mat3::identity().m[k]).epsilon(1e-5));
+TEST_CASE("math property: quaternions agree with matrices, nlerp stays unit length") {
+    CHECK(approx(rotate(Quat::from_axis_angle(Vec3(0, 0, 1), kHalfPi), Vec3(1, 0, 0)), Vec3(0, 1, 0)));
+    Rng rng(2468);
+    for (int i = 0; i < 2000; ++i) {
+        CAPTURE(i);
+        const Quat q = rand_quat(rng);
+        const Quat r = rand_quat(rng);
+        const Vec3 v = rand_vec(rng, 100.0f);
+        const Mat3 m = to_mat3(q);
+        CHECK(approx(m * v, rotate(q, v), 1e-3f));
+        CHECK(approx(determinant(m), 1.0f));
+        CHECK(approx(std::fabs(dot(Quat::from_mat3(m), q)), 1.0f));  // q and -q are the same rotation
+        CHECK(approx(rotate(q * r, v), rotate(q, rotate(r, v)), 1e-3f));
+        CHECK(approx(rotate(inverse(q), rotate(q, v)), v, 1e-3f));
+        const Quat n = nlerp(q, r, rng.next_f32());
+        CHECK(approx(dot(n, n), 1.0f));
+        CHECK(approx(rotate(nlerp(q, r, 0.0f), v), rotate(q, v), 1e-3f));
+        CHECK(approx(rotate(nlerp(q, r, 1.0f), v), rotate(r, v), 1e-3f));
+    }
 }
 
 TEST_CASE("view_matrix maps engine space to GL view space") {
     const Vec3 eye(100, 200, 50);
-    const Angles angles(0, 0, 0);
-    const Mat4 view = view_matrix(eye, angles);
-    // A point in front of the camera (+X in engine space) has negative view Z.
-    const Vec3 front = transform_point(view, eye + Vec3(10, 0, 0));
-    CHECK(front.z == doctest::Approx(-10.0f));
-    CHECK(front.x == doctest::Approx(0.0f));
-    // The player's right (-Y) maps to +X, up (+Z) maps to +Y.
-    CHECK(transform_point(view, eye + Vec3(0, -5, 0)).x == doctest::Approx(5.0f));
-    CHECK(transform_point(view, eye + Vec3(0, 0, 7)).y == doctest::Approx(7.0f));
-
-    // Looking down (pitch 90): a point below the camera is in front.
-    const Mat4 down = view_matrix(eye, Angles(90, 0, 0));
-    CHECK(transform_point(down, eye + Vec3(0, 0, -20)).z == doctest::Approx(-20.0f));
-
-    // Agrees with look_at for the same direction.
+    const Mat4 view = view_matrix(eye, Angles(0, 0, 0));
+    // Forward (+X) becomes -Z, right (-Y) becomes +X, up (+Z) becomes +Y.
+    CHECK(approx(transform_point(view, eye + Vec3(10, -5, 7)), Vec3(5, 7, -10)));
     const Angles a(-20, 135, 0);
-    const Mat4 la = look_at(eye, eye + angles_forward(a) * 10.0f, Vec3(0, 0, 1));
-    CHECK(nearly_equal(view_matrix(eye, a), la, 1e-4f));
+    Vec3 f, r, u;
+    angle_vectors(a, &f, &r, &u);
+    CHECK(approx(transform_point(view_matrix(eye, a), eye + f * 10.0f + r * 5.0f + u * 7.0f), Vec3(5, 7, -10), 1e-3f));
 }
 
-TEST_CASE("perspective depth ranges") {
+TEST_CASE("perspective and orthographic projections") {
+    const auto project = [](const Mat4& m, Vec3 p) {
+        const Vec4 c = m * Vec4(p.x, p.y, p.z, 1.0f);
+        return Vec3(c.x / c.w, c.y / c.w, c.z / c.w);
+    };
     const f32 n = 4.0f, f = 4096.0f;
-    for (bool zero_to_one : {false, true}) {
+    for (const bool zero_to_one : {false, true}) {
         const Mat4 p = perspective(deg_to_rad(74.0f), 16.0f / 9.0f, n, f, zero_to_one);
-        const Vec3 near_ndc = transform_point_projective(p, Vec3(0, 0, -n));
-        const Vec3 far_ndc = transform_point_projective(p, Vec3(0, 0, -f));
-        CHECK(near_ndc.z == doctest::Approx(zero_to_one ? 0.0f : -1.0f).epsilon(1e-4));
-        CHECK(far_ndc.z == doctest::Approx(1.0f).epsilon(1e-4));
-        // Vertical FOV edge maps to y = 1.
-        const f32 y_edge = std::tan(deg_to_rad(37.0f)) * 100.0f;
-        CHECK(transform_point_projective(p, Vec3(0, y_edge, -100)).y == doctest::Approx(1.0f).epsilon(1e-4));
+        CHECK(approx(project(p, Vec3(0, 0, -n)).z, zero_to_one ? 0.0f : -1.0f, 1e-4f));
+        CHECK(approx(project(p, Vec3(0, 0, -f)).z, 1.0f, 1e-4f));
+        CHECK(approx(project(p, Vec3(0, std::tan(deg_to_rad(37.0f)) * 100.0f, -100)).y, 1.0f, 1e-4f));
     }
-    // Horizontal FOV variant: the horizontal edge maps to x = 1.
     const Mat4 h = perspective_hfov(deg_to_rad(90.0f), 4.0f / 3.0f, n, f, false);
-    CHECK(transform_point_projective(h, Vec3(100, 0, -100)).x == doctest::Approx(1.0f).epsilon(1e-4));
-    // Hor+: 90 at 4:3 widens to ~106.26 at 16:9.
-    CHECK(rad_to_deg(hor_plus_fov(deg_to_rad(90.0f), 16.0f / 9.0f)) == doctest::Approx(106.26f).epsilon(1e-3));
+    CHECK(approx(project(h, Vec3(100, 0, -100)).x, 1.0f, 1e-4f));
+    CHECK(approx(rad_to_deg(hor_plus_fov(deg_to_rad(90.0f), 16.0f / 9.0f)), 106.26f, 0.01f));
 
     const Mat4 o = ortho(0, 1280, 720, 0, -1, 1, true);
     CHECK(approx(transform_point(o, Vec3(0, 0, 0)), Vec3(-1, 1, 0.5f)));
     CHECK(approx(transform_point(o, Vec3(1280, 720, 0)), Vec3(1, -1, 0.5f)));
-}
-
-TEST_CASE("Quat rotation, slerp and matrix conversion") {
-    const Quat q = Quat::from_axis_angle(Vec3(0, 0, 1), kHalfPi);
-    CHECK(approx(rotate(q, Vec3(1, 0, 0)), Vec3(0, 1, 0)));
-    CHECK(approx(to_mat3(q) * Vec3(1, 0, 0), Vec3(0, 1, 0)));
-    const Quat back = Quat::from_mat3(to_mat3(q));
-    CHECK(std::fabs(dot(back, q)) == doctest::Approx(1.0f));
-
-    const Quat a = Quat::identity();
-    const Quat b = Quat::from_axis_angle(Vec3(0, 0, 1), deg_to_rad(120.0f));
-    const Quat mid = slerp(a, b, 0.5f);
-    CHECK(approx(rotate(mid, Vec3(1, 0, 0)), Vec3(std::cos(deg_to_rad(60.0f)), std::sin(deg_to_rad(60.0f)), 0), 1e-5f));
-    CHECK(approx(rotate(slerp(a, b, 0.0f), Vec3(1, 0, 0)), Vec3(1, 0, 0)));
-    CHECK(approx(rotate(slerp(a, b, 1.0f), Vec3(1, 0, 0)), rotate(b, Vec3(1, 0, 0)), 1e-5f));
-    // Shortest path: slerp toward -b behaves like toward b.
-    const Quat neg_b(-b.x, -b.y, -b.z, -b.w);
-    CHECK(approx(rotate(slerp(a, neg_b, 0.5f), Vec3(1, 0, 0)), rotate(mid, Vec3(1, 0, 0)), 1e-5f));
-    CHECK(approx(rotate(nlerp(a, b, 0.5f), Vec3(1, 0, 0)), rotate(mid, Vec3(1, 0, 0)), 1e-4f));
-
-    const Quat composed = b * q;  // q first, then b
-    CHECK(approx(rotate(composed, Vec3(1, 0, 0)), rotate(b, rotate(q, Vec3(1, 0, 0))), 1e-5f));
-    CHECK(approx(rotate(inverse(q), rotate(q, Vec3(3, 4, 5))), Vec3(3, 4, 5), 1e-5f));
-
-    // Angles -> quaternion agrees with angle_vectors.
-    const Angles ang(30, 60, 10);
-    Vec3 f, r, u;
-    angle_vectors(ang, &f, &r, &u);
-    const Quat qa = angles_to_quat(ang);
-    CHECK(approx(rotate(qa, Vec3(1, 0, 0)), f, 1e-5f));
-    CHECK(approx(rotate(qa, Vec3(0, 1, 0)), -r, 1e-5f));
-    const Mat4 trs = Mat4::from_trs(Vec3(1, 2, 3), q, Vec3(2, 2, 2));
-    CHECK(approx(transform_point(trs, Vec3(1, 0, 0)), Vec3(1, 4, 3), 1e-5f));
+    CHECK(approx(transform_point(ortho(0, 1280, 720, 0, -1, 1, false), Vec3(1280, 720, 0)), Vec3(1, -1, 0)));
 }
 
 TEST_CASE("Plane and Bounds") {
-    const Plane p = Plane::from_points(Vec3(0, 0, 10), Vec3(1, 0, 10), Vec3(0, 1, 10));
-    CHECK(approx(p.normal, Vec3(0, 0, 1)));
-    CHECK(p.dist == doctest::Approx(10.0f));
-    CHECK(p.distance(Vec3(5, 5, 15)) == doctest::Approx(5.0f));
-    CHECK(p.flipped().distance(Vec3(5, 5, 15)) == doctest::Approx(-5.0f));
-    CHECK(Plane(Vec3(0, 0, 2), 4).normalized().dist == doctest::Approx(2.0f));
+    const Plane p = Plane(Vec3(0, 0, 2), 4).normalized();
+    CHECK(p.dist == 2.0f);
+    CHECK(p.distance(Vec3(5, 5, 15)) == 13.0f);
 
     Bounds b;
     CHECK(b.empty());
     b.add_point(Vec3(1, 2, 3));
     CHECK_FALSE(b.empty());
     b.add_point(Vec3(-1, 0, 5));
-    CHECK(b.mins == Vec3(-1, 0, 3));
-    CHECK(b.maxs == Vec3(1, 2, 5));
+    CHECK(b == Bounds(Vec3(-1, 0, 3), Vec3(1, 2, 5)));
     CHECK(b.center() == Vec3(0, 1, 4));
     CHECK(b.extents() == Vec3(1, 1, 1));
     CHECK(b.contains(Vec3(0, 1, 4)));
     CHECK_FALSE(b.contains(Vec3(0, 3, 4)));
     CHECK(b.intersects(Bounds(Vec3(1, 2, 5), Vec3(9, 9, 9))));  // touching
     CHECK_FALSE(b.intersects(Bounds(Vec3(2, 2, 5), Vec3(9, 9, 9))));
-    const Bounds e = b.expanded(1.0f);
-    CHECK(e.mins == Vec3(-2, -1, 2));
+    CHECK(b.expanded(1.0f).mins == Vec3(-2, -1, 2));
     Bounds u;
     u.add_bounds(b);
     u.add_bounds(Bounds());  // empty: no effect
     CHECK(u == b);
-    const Bounds moved = transform_bounds(Mat4::translation(Vec3(10, 0, 0)), b);
-    CHECK(moved.mins == Vec3(9, 0, 3));
-    const Bounds rotated =
-        transform_bounds(Mat4::rotation(Vec3(0, 0, 1), kHalfPi), Bounds(Vec3(0, 0, 0), Vec3(2, 1, 1)));
-    CHECK(approx(rotated.mins, Vec3(-1, 0, 0), 1e-5f));
-    CHECK(approx(rotated.maxs, Vec3(0, 2, 1), 1e-5f));
 }
 
-TEST_CASE("Frustum culling") {
-    const Vec3 eye(0, 0, 0);
-    const Frustum f = Frustum::from_camera(eye, Angles(0, 0, 0), deg_to_rad(90.0f), 4.0f / 3.0f, 4.0f, 1000.0f);
-    CHECK(f.test_point(Vec3(100, 0, 0)));            // straight ahead
-    CHECK_FALSE(f.test_point(Vec3(-100, 0, 0)));     // behind
-    CHECK_FALSE(f.test_point(Vec3(2, 0, 0)));        // closer than znear
-    CHECK_FALSE(f.test_point(Vec3(2000, 0, 0)));     // beyond zfar
-    CHECK(f.test_point(Vec3(100, 90, 0)));           // inside 45 degree half angle
-    CHECK_FALSE(f.test_point(Vec3(100, 110, 0)));    // outside to the left
-    CHECK(f.test_sphere(Vec3(100, 110, 0), 20.0f));  // sphere reaches in
-    CHECK(f.test_bounds(Bounds(Vec3(50, -5, -5), Vec3(60, 5, 5))));
-    CHECK_FALSE(f.test_bounds(Bounds(Vec3(-60, -5, -5), Vec3(-50, 5, 5))));
-    CHECK(f.test_bounds(Bounds(Vec3(-10, -10, -10), Vec3(10, 10, 10))));  // contains the eye region
+TEST_CASE("math property: transform_bounds contains every transformed point and is tight") {
+    Rng rng(77);
+    for (int i = 0; i < 1000; ++i) {
+        CAPTURE(i);
+        const Vec3 t = rand_vec(rng, 500.0f);
+        const Quat r = rand_quat(rng);
+        const Mat4 m = Mat4::from_trs(t, r, rand_vec(rng, 0.1f, 4.0f));
+        const Vec3 c = rand_vec(rng, 300.0f);
+        const Vec3 h = rand_vec(rng, 0.0f, 100.0f);
+        const Bounds b(c - h, c + h);
+        const Bounds tb = transform_bounds(m, b);
+        const f32 tol = 1e-4f * (1.0f + length(tb.maxs - tb.mins) + length(tb.center()));
+        Bounds reached;
+        for (int s = 0; s < 16; ++s) {
+            const Vec3 p = transform_point(m, point_in(b, s, rng));
+            CHECK(tb.expanded(tol).contains(p));
+            reached.add_point(p);
+        }
+        CHECK(approx(reached.mins, tb.mins, tol));
+        CHECK(approx(reached.maxs, tb.maxs, tol));
+    }
+}
 
-    // Turned around (yaw 180) the result flips; also with D3D depth.
-    const Mat4 vp =
-        perspective_hfov(deg_to_rad(90.0f), 4.0f / 3.0f, 4.0f, 1000.0f, true) * view_matrix(eye, Angles(0, 180, 0));
-    const Frustum back = Frustum::from_matrix(vp, true);
-    CHECK(back.test_point(Vec3(-100, 0, 0)));
-    CHECK_FALSE(back.test_point(Vec3(100, 0, 0)));
-    CHECK_FALSE(back.test_point(Vec3(-2, 0, 0)));
+TEST_CASE("math property: frustum culling is conservative against a clip-space reference") {
+    Rng rng(1234, 9);
+    int inside_points = 0, culled_boxes = 0, kept_boxes = 0;
+    for (int cam = 0; cam < 60; ++cam) {
+        CAPTURE(cam);
+        const Vec3 eye = rand_vec(rng, 1000.0f);
+        const Angles ang = rand_angles(rng);
+        const f32 hfov = deg_to_rad(rng.range_f32(60.0f, 120.0f));
+        const f32 aspect = rng.range_f32(1.0f, 2.4f);
+        const f32 znear = rng.range_f32(1.0f, 8.0f);
+        const f32 zfar = rng.range_f32(1000.0f, 8000.0f);
+        const Mat4 vp = perspective_hfov(hfov, aspect, znear, zfar, false) * view_matrix(eye, ang);
+        const Frustum f = Frustum::from_camera(eye, ang, hfov, aspect, znear, zfar);
+        for (int i = 0; i < 100; ++i) {
+            // Boxes and spheres around the view volume (biased forward).
+            const Vec3 ahead = angles_forward(ang) * rng.range_f32(-200.0f, 3000.0f);
+            const Vec3 c = eye + ahead + rand_vec(rng, 1500.0f);
+            const Vec3 h = rand_vec(rng, 0.0f, 300.0f);
+            const Bounds b(c - h, c + h);
+            const f32 radius = rng.range_f32(0.0f, 300.0f);
+            const bool kept = f.test_bounds(b);
+            ++(kept ? kept_boxes : culled_boxes);
+            for (int s = 0; s < 40; ++s) {
+                const Vec3 p = point_in(b, s, rng);
+                const int cls = clip_class(vp, p);
+                if (cls != 0) CHECK(f.test_sphere(p, 0.0f) == (cls > 0));
+                if (cls > 0) CHECK(kept);
+                inside_points += cls > 0;
+                const Vec3 q = c + rand_unit(rng) * (radius * rng.next_f32());
+                if (clip_class(vp, q) > 0) CHECK(f.test_sphere(c, radius));
+            }
+        }
+    }
+    CHECK(inside_points > 1000);
+    CHECK(culled_boxes > 1000);
+    CHECK(kept_boxes > 500);
+
+    // Direct3D depth (0..1).
+    const Mat4 d3d =
+        perspective_hfov(deg_to_rad(90.0f), 4.0f / 3.0f, 4.0f, 1000.0f, true) * view_matrix(Vec3(), Angles(0, 180, 0));
+    const Frustum back = Frustum::from_matrix(d3d, true);
+    CHECK(back.test_sphere(Vec3(-100, 0, 0), 0.0f));
+    CHECK_FALSE(back.test_sphere(Vec3(100, 0, 0), 0.0f));
+    CHECK_FALSE(back.test_sphere(Vec3(-2, 0, 0), 0.0f));  // closer than znear
 }

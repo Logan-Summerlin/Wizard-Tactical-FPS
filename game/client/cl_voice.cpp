@@ -335,10 +335,6 @@ void spotted_check(const ClientFrame& f) {
 
 }  // namespace
 
-const char* voice_line_name(VoiceLine line) {
-    return line < VoiceLine::Count ? kLines[static_cast<u32>(line)].name : "";
-}
-
 bool voice_line_from_name(std::string_view name, VoiceLine* out) {
     for (u32 i = 0; i < kVoiceLineCount; ++i) {
         if (name == kLines[i].name) {

@@ -52,8 +52,6 @@ public:
     // Ticks the bot has wanted to move without moving (0 when moving).
     u32 stuck_ticks() const { return stuck_ticks_; }
     const BotThrower& thrower() const { return thrower_; }
-    const BotBarrierCaster& barrier_caster() const { return barrier_; }
-    const BotAltCaster& alt_caster() const { return alt_; }
 
     BotOutput think(const BotContext& ctx, u32 slot);
     // One line of state for `bot_debug` (goal, path, aim, stuck time).

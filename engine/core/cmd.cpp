@@ -735,21 +735,6 @@ bool cmd_register(const char* name, CmdFn fn, const char* help, u32 flags, void*
     return false;
 }
 
-bool cmd_unregister(const char* name) {
-    if (!name) return false;
-    ConCommand* cmd = find_command(name);
-    if (!cmd) return false;
-    for (DynamicCommand& slot : g_dynamic_commands) {
-        if (slot.used && reinterpret_cast<ConCommand*>(slot.storage) == cmd) {
-            cmd->~ConCommand();
-            slot.used = false;
-            return true;
-        }
-    }
-    log_warn("cmd_unregister: '%s' is a static command", name);
-    return false;
-}
-
 bool cmd_exists(std::string_view name) { return find_command(name) != nullptr; }
 
 // ---- Command buffer API ----

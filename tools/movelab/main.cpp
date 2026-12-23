@@ -1,4 +1,6 @@
-// movelab: Spike B movement lab command line (see movelab.h).
+// movelab: movement lab command line (see movelab.h).
+//   movelab <map.gbsp>|--builtin [--scenario all|jump|crouchjump|ledges|bhop|strafe|stairs|surf|ladder|water|accel|
+//           stop|slopes|falls] [--report <out.md>] [--item <move speed>]
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -138,7 +140,7 @@ int main(int argc, char** argv) {
     char line[512];
     std::snprintf(line, sizeof(line),
                   "Map kind: %s. Spawn (%.0f, %.0f, %.0f) yaw %.0f. Item speed %.0f u/s. MoveVars hash 0x%016llx "
-                  "(defaults: PROJECT_PLAN 7.3 + D-11 + D-12).\n\n",
+                  "(the shipped defaults).\n\n",
                   kind, static_cast<double>(ctx.spawn.x), static_cast<double>(ctx.spawn.y),
                   static_cast<double>(ctx.spawn.z), static_cast<double>(ctx.spawn_yaw),
                   static_cast<double>(ctx.item_speed), static_cast<unsigned long long>(game::move_vars_hash(ctx.vars)));

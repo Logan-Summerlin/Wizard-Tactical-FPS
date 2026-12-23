@@ -57,8 +57,6 @@ bool read_short_string(ByteReader& reader, usize max_length, std::string_view* o
 
 }  // namespace
 
-f32 net_timeout_seconds() { return net_timeout.f(); }
-
 const char* net_connection_state_name(NetConnectionState state) {
     switch (state) {
         case NetConnectionState::Disconnected: return "disconnected";
@@ -155,8 +153,6 @@ void NetConnection::init_server(Transport& transport, PeerId client, const NetAd
 }
 
 f64 NetConnection::now() const { return (config_.clock ? config_.clock : &net_real_clock())->now(); }
-
-f64 NetConnection::time_since_receive() const { return now() - last_receive_time_; }
 
 // ---- Sending ----
 

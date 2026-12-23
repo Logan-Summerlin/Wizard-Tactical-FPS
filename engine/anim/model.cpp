@@ -186,7 +186,6 @@ void Model::adopt_header(const gmdl::Header& h, MemTag tag) {
     hitboxes_ = Array<gmdl::Hitbox>(tag);
     attachments_ = Array<gmdl::Attachment>(tag);
     events_ = Array<gmdl::Event>(tag);
-    event_ids_ = Array<StringId>(tag);
 }
 
 Status Model::read_geometry(ByteReader& reader) {
@@ -367,7 +366,6 @@ Status Model::read_events(ByteReader& reader) {
     if (!read_section(reader, h.ofs_events, h.num_events, events_)) {
         return make_error(ErrorCode::Corrupt, "gmdl: event section out of range");
     }
-    event_ids_.resize(h.num_events);
     for (u32 i = 0; i < h.num_events; ++i) {
         const gmdl::Event& ev = events_[i];
         if (!name_terminated(ev.name)) return make_error(ErrorCode::Corrupt, "gmdl: event %u name", i);
@@ -375,7 +373,6 @@ Status Model::read_events(ByteReader& reader) {
             return make_error(ErrorCode::Corrupt, "gmdl: event %u references animation %u frame %u", i, ev.anim,
                               ev.frame);
         }
-        event_ids_[i] = make_string_id(std::string_view(ev.name, field_length(ev.name, sizeof(ev.name))));
     }
     return {};
 }
@@ -392,7 +389,7 @@ usize Model::memory_bytes() const {
            inverse_bind_.capacity() * sizeof(Mat4) + bind_rotation_.capacity() * sizeof(Quat) +
            anims_.capacity() * sizeof(gmdl::Anim) + anim_data_.capacity() +
            hitboxes_.capacity() * sizeof(gmdl::Hitbox) + attachments_.capacity() * sizeof(gmdl::Attachment) +
-           events_.capacity() * sizeof(gmdl::Event) + event_ids_.capacity() * sizeof(StringId);
+           events_.capacity() * sizeof(gmdl::Event);
 }
 
 // ---- Accessors ----
@@ -426,11 +423,6 @@ Vec3 Model::vertex_position(const gmdl::Vertex& v) const {
     return Vec3(static_cast<f32>(v.pos[0]) * kInv65535 * quant_.pos_scale.x + quant_.pos_offset.x,
                 static_cast<f32>(v.pos[1]) * kInv65535 * quant_.pos_scale.y + quant_.pos_offset.y,
                 static_cast<f32>(v.pos[2]) * kInv65535 * quant_.pos_scale.z + quant_.pos_offset.z);
-}
-
-Vec2 Model::vertex_uv(const gmdl::Vertex& v) const {
-    return Vec2(static_cast<f32>(v.uv[0]) * kInv65535 * quant_.uv_scale.x + quant_.uv_offset.x,
-                static_cast<f32>(v.uv[1]) * kInv65535 * quant_.uv_scale.y + quant_.uv_offset.y);
 }
 
 i32 Model::find_bone(std::string_view name) const {

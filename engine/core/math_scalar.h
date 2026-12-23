@@ -15,7 +15,6 @@ inline constexpr f32 kHalfPi = 1.57079632679489661923f;
 inline constexpr f32 kDegToRad = kPi / 180.0f;
 inline constexpr f32 kRadToDeg = 180.0f / kPi;
 inline constexpr f64 kPiD = 3.14159265358979323846;
-inline constexpr f32 kEpsilon = 1e-6f;
 
 // ---- Scalar helpers (templates so integers never silently convert to float) ----
 
@@ -67,8 +66,6 @@ void det_sincos(f32 radians, f32* out_sin, f32* out_cos);
 f32 det_tan(f32 radians);
 f32 det_atan(f32 x);
 f32 det_atan2(f32 y, f32 x);
-f32 det_acos(f32 x);
-f32 det_asin(f32 x);
 inline f32 det_sqrt(f32 x) { return std::sqrt(x); }  // IEEE-754 requires correct rounding
 
 // ---- Angles in degrees ----
@@ -77,10 +74,6 @@ inline f32 det_sqrt(f32 x) { return std::sqrt(x); }  // IEEE-754 requires correc
 f32 angle_mod(f32 degrees);
 // Wraps to (-180, 180].
 f32 angle_normalize180(f32 degrees);
-// Signed shortest difference to - from, in (-180, 180].
-inline f32 angle_delta(f32 from, f32 to) { return angle_normalize180(to - from); }
-// Interpolates along the shortest arc; result in (-180, 180].
-inline f32 angle_lerp(f32 from, f32 to, f32 t) { return angle_normalize180(from + angle_delta(from, to) * t); }
 
 // ---- Quantisation helpers (network and file encodings) ----
 
@@ -90,13 +83,5 @@ u16 angle_to_u16(f32 degrees);
 inline f32 u16_to_angle(u16 value) { return static_cast<f32>(value) * (360.0f / 65536.0f); }
 // 16-bit step -> degrees in [-180, 180).
 inline f32 u16_to_angle_signed(u16 value) { return static_cast<f32>(static_cast<i16>(value)) * (360.0f / 65536.0f); }
-
-// Fixed point: round(v * scale) (e.g. scale 8 = 1/8 unit resolution).
-inline i32 quantize_fixed(f32 value, f32 scale) { return round_to_i32(value * scale); }
-inline f32 dequantize_fixed(i32 value, f32 scale) { return static_cast<f32>(value) / scale; }
-
-// [min, max] -> 0..2^bits-1 (clamped, round to nearest; endpoints exact).
-u32 quantize_range(f32 value, f32 min, f32 max, u32 bits);
-f32 dequantize_range(u32 value, f32 min, f32 max, u32 bits);
 
 }  // namespace grim

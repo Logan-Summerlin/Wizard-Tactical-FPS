@@ -54,9 +54,6 @@ void draw2d_line(f32 x0, f32 y0, f32 x1, f32 y1, f32 thickness, Rgba8 color);
 void draw2d_rect_gradient(f32 x, f32 y, f32 w, f32 h, Rgba8 top, Rgba8 bottom);
 void draw2d_image(TextureHandle texture, f32 x, f32 y, f32 w, f32 h, Rgba8 color = kRgbaWhite, f32 u0 = 0.0f,
                   f32 v0 = 0.0f, f32 u1 = 1.0f, f32 v1 = 1.0f, SamplerKind sampler = SamplerKind::LinearClamp);
-// Arbitrary textured quad (positions and UVs in winding order 0-1-2-3).
-void draw2d_quad(TextureHandle texture, const Vec2 positions[4], const Vec2 uvs[4], const Rgba8 colors[4],
-                 SamplerKind sampler = SamplerKind::LinearClamp);
 
 // Draws one line of text with its top at y. Returns the pen x after the
 // text. flags: TEXT_COLOR_CODES (^0..^9), TEXT_SHADOW.

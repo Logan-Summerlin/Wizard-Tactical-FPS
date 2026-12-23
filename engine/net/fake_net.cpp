@@ -45,7 +45,7 @@ FakeNetConditions::FakeNetConditions(Transport& inner, u64 seed, const NetClock*
       peers_(MemTag::Network),
       buffers_(MemTag::Network),
       free_buffers_(MemTag::Network) {
-    reseed(seed);
+    rng_ = Rng(seed, 0x6E6574ull);
     out_.reserve(256);
     in_.reserve(256);
     peers_.reserve(64);

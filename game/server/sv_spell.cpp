@@ -18,8 +18,7 @@ namespace game {
 namespace {
 
 // Cvars (internal linkage: only this file reads them).
-grim::Cvar sv_unlag("sv_unlag", "1", grim::CVAR_SERVER, "Lag-compensate hitscan and melee casts (PROJECT_PLAN 8.7)",
-                    0.0f, 1.0f);
+grim::Cvar sv_unlag("sv_unlag", "1", grim::CVAR_SERVER, "Lag-compensate hitscan and melee casts", 0.0f, 1.0f);
 grim::Cvar sv_maxunlag("sv_maxunlag", "0.2", grim::CVAR_SERVER, "Maximum lag compensation rewind in seconds", 0.0f,
                        1.0f);
 grim::Cvar sv_spell_log("sv_spell_log", "0", grim::CVAR_SERVER,
@@ -374,8 +373,9 @@ void cmd_spike_d_range(const grim::CmdArgs& args) {
 }
 
 grim::ConCommand g_spell_info("spell_info", cmd_spell_info, "Prints the loaded spell definitions: spell_info [item]");
-grim::ConCommand g_spike_d_range("spike_d_range", cmd_spike_d_range,
-                                 "Spike D acceptance run on the loaded map: spike_d_range [all|storm|fireball|jump]");
+grim::ConCommand g_spike_d_range(
+    "spike_d_range", cmd_spike_d_range,
+    "Damage model acceptance run on the loaded map: spike_d_range [all|storm|fireball|jump]");
 
 }  // namespace
 
@@ -441,7 +441,5 @@ void sv_spells_shutdown() {
         r.worlds[i] = nullptr;
     }
 }
-
-bool sv_spells_registered() { return registry().registered; }
 
 }  // namespace game

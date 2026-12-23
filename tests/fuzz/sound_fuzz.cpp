@@ -1,37 +1,24 @@
-// Fuzz target: sound file loading (engine/audio: sound_load_memory, the same decode path as sound_load for files:
-// miniaudio probing WAV / FLAC / MP3 / Ogg Vorbis, our format validation (channels 1..32, 1000..768000 Hz), the frame
-// limit (kAudioMaxSoundFrames), resampling to the device rate, conversion to s16 and registration in the sound cache).
-#include <cstdint>
-#include <cstdlib>
-
+// Fuzz target: sound_load_memory (engine/audio/audio.h): miniaudio's WAV / FLAC / MP3 / Ogg decoders behind our format
+// validation, frame limit and resampling. Input: a sound file.
 #include "engine/audio/audio.h"
 #include "tests/fuzz/fuzz_common.h"
 
-namespace {
+using namespace grim_fuzz;
 
-void check(bool ok) {
-    if (!ok) std::abort();
-}
-
-}  // namespace
-
-extern "C" int LLVMFuzzerInitialize(int* argc, char*** argv) {
-    (void)argc;
-    (void)argv;
-    grim_fuzz::init_logging();
+extern "C" int LLVMFuzzerInitialize(int*, char***) {
+    init_logging();
     grim::AudioConfig cfg;
     cfg.null_device = true;
     cfg.voices = 8;
-    if (!grim::audio_init(cfg)) std::abort();
+    check(static_cast<bool>(grim::audio_init(cfg)));
     return 0;
 }
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
-    grim::Result<grim::SoundId> r = grim::sound_load_memory("fuzz", size ? data : nullptr, size);
+    const grim::Result<grim::SoundId> r = grim::sound_load_memory("fuzz", size ? data : nullptr, size);
     if (r) {
         const grim::SoundInfo* info = grim::sound_info(r.value());
-        check(info != nullptr);
-        check(info->channels == 1 || info->channels == 2);
+        check(info != nullptr && (info->channels == 1 || info->channels == 2));
         check(info->frames >= 1 && info->frames <= grim::kAudioMaxSoundFrames);
         check(info->source_rate >= 1000 && info->source_rate <= 768000);
         check(info->bytes == static_cast<grim::u64>(info->frames) * info->channels * 2u);

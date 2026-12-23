@@ -42,9 +42,6 @@ void world_set_model_visible(u32 model, bool visible);
 // tints; kContentsSolid outside the world or without a map).
 u32 world_camera_contents();
 i32 world_camera_leaf();
-// PVS test of a box from the last rendered eye position (true when the PVS
-// is not in use: no map vis, camera in solid, r_novis).
-bool world_bounds_potentially_visible(const Bounds& bounds);
 
 struct WorldStats {
     i32 camera_leaf = -1;

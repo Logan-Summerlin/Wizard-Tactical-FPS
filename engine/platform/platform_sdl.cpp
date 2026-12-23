@@ -716,14 +716,6 @@ void platform_set_user_dir_override(const char* dir) {
     str_copy(state().user_dir_override, sizeof(state().user_dir_override), dir ? dir : "");
 }
 
-bool platform_exe_dir(char* out, usize cap) {
-    if (!out || cap == 0) return false;
-    out[0] = '\0';
-    const char* base = SDL_GetBasePath();  // owned by SDL, trailing separator
-    if (!base) return false;
-    return copy_path_without_trailing_separator(base, out, cap);
-}
-
 void platform_message_box(const char* title, const char* message) {
     const char* t = title ? title : platform_app_name();
     const char* m = message ? message : "";

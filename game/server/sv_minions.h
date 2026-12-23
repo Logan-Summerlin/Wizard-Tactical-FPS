@@ -26,6 +26,5 @@ struct MinionTiming {
     f64 total_ms = 0.0;
     u64 ticks = 0;  // ticks with at least one minion
 };
-const MinionTiming& sv_minion_timing();
 
 }  // namespace game

@@ -224,14 +224,12 @@ void sound_stop(VoiceHandle handle);
 void sound_set_position(VoiceHandle handle, Vec3 position);
 // Same scale as PlayParams::volume (0..16); the definition volume still applies.
 void sound_set_volume(VoiceHandle handle, f32 volume);
-void sound_set_pitch(VoiceHandle handle, f32 pitch);  // 0.05..8
 // True from sound_play until the voice is stopped, stolen or (one-shots) ends.
 bool sound_is_playing(VoiceHandle handle);
 // Gain the mixer applied in its last callback (envelope x volume x distance x
 // occlusion, before bus volumes); 0 when not playing.
 f32 sound_effective_gain(VoiceHandle handle);
 void sound_stop_all();
-void sound_stop_entity(u32 entity);
 
 // ---- Streams: one music stream and one ambience stream ----
 // The compressed file (Ogg Vorbis, WAV, FLAC, MP3) is read into MemTag::AudioStream memory and decoded on the main
@@ -239,13 +237,7 @@ void sound_stop_entity(u32 entity);
 
 Status music_play(std::string_view path, bool loop = true);
 void music_stop(f32 fade_seconds = 0.25f);
-void music_set_volume(f32 volume);  // 0..4, default 1
 bool music_is_playing();
-
-Status ambience_play(std::string_view path, bool loop = true);
-void ambience_stop(f32 fade_seconds = 0.25f);
-void ambience_set_volume(f32 volume);
-bool ambience_is_playing();
 
 // Console commands (registered by engine/audio).
 

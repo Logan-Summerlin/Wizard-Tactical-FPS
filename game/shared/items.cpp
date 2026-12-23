@@ -19,20 +19,6 @@ ItemSlot item_slot_from_name(std::string_view name) {
     return ItemSlot::None;
 }
 
-const char* item_slot_name(ItemSlot slot) {
-    switch (slot) {
-        case ItemSlot::Primary: return "primary";
-        case ItemSlot::Secondary: return "secondary";
-        case ItemSlot::Melee: return "melee";
-        case ItemSlot::Utility: return "utility";
-        case ItemSlot::Equipment: return "equipment";
-        case ItemSlot::Objective: return "objective";
-        case ItemSlot::None:
-        case ItemSlot::Count: break;
-    }
-    return "";
-}
-
 void ItemTable::clear() {
     doc_.clear();
     for (u32 i = 0; i < kMaxItemDefs; ++i) {

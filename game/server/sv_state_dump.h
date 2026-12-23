@@ -20,7 +20,7 @@ inline constexpr u32 kDumpClassCount = static_cast<u32>(DumpClass::Count);
 
 // Absolute per-component tolerances.
 struct DumpTolerances {
-    f64 position = 1.0 / 64.0;    // u: ADR-0012 golden tolerance
+    f64 position = 1.0 / 64.0;    // u
     f64 velocity = 1.0 / 16.0;    // u/s: half the 1/8 u/s wire quantum; moves 1/1024 u per tick
     f64 angle = 1.0 / 256.0;      // degrees: below the 360/65536 deg wire quantum
     f64 amount = 1.0 / 64.0;      // health, ward, damage points

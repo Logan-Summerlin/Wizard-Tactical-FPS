@@ -283,8 +283,6 @@ void cvar_for_each(void (*fn)(Cvar& cvar, void* user), void* user) {
     }
 }
 
-u32 cvar_count() { return CvarRegistry::get().count; }
-
 void cvar_write_archive(TextBuilder& out) {
     Array<Cvar*> list(MemTag::Console);
     cvar_for_each([&](Cvar& c) {

@@ -11,7 +11,6 @@ namespace game {
 enum class BotGoal : u8;
 
 enum class BotAltKind : u8 { None = 0, Wall, Lob, Bomb, ItemWall, Count };
-const char* bot_alt_kind_name(BotAltKind kind);
 
 struct BotAltRequest {
     BotAltKind kind = BotAltKind::None;

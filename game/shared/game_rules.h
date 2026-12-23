@@ -11,11 +11,11 @@
 namespace game {
 
 enum class GameMode : u32 {
-    Sandbox = 0,  // Phase 1: free movement, respawns, default loadout, training dummies
+    Sandbox = 0,  // free movement, respawns, default loadout, training dummies
     Sunder = 1,   // 5v5 attack and defence with the Rift Seed
 };
 
-inline constexpr u32 kLossBonusLevels = 5;  // economy.md 2.2: levels 0..4
+inline constexpr u32 kLossBonusLevels = 5;  // levels 0..4
 
 // Sunder rules. Defaults are the competitive values of the design documents; the server overrides them from
 // defs/modes.gdf, defs/economy.gdf and the mp_* cvars.
@@ -42,7 +42,7 @@ struct SunderRules {
     u32 overtime_max_rounds = 6;
     u32 match_can_clinch = 1;
     // Objective.
-    u32 channel_interrupt_on_damage = 1;  // D-15
+    u32 channel_interrupt_on_damage = 1;
     f32 rift_radius = 1500.0f;
     f32 rift_damage = 500.0f;  // at the Rift; linear to 0 at rift_radius
     u32 rift_timer_hud = 0;    // show the numeric Rift countdown

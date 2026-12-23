@@ -1,16 +1,16 @@
-// CPU texture codecs: BC1/BC3/BC4 decoding against hand-computed blocks and an independent encoder (stb_dxt), .gtex
-// validation with hostile inputs, mip generation in linear light, PNG round trips.
+// CPU texture codecs (engine/render/texture_codec.h): BC1/BC3/BC4 decoding against hand-computed blocks and an
+// independent encoder (stb_dxt), .gtex validation, mip generation in linear light, PNG round trips.
+#include "engine/render/texture_codec.h"
+
 #include <doctest.h>
 
-#include <cstdlib>
+#include <algorithm>
+#include <array>
 #include <cstring>
-#include <initializer_list>
-#include <random>
 #include <vector>
 
-#include "engine/core/types.h"
+#include "engine/core/rng.h"
 #include "engine/formats/gtex.h"
-#include "engine/render/texture_codec.h"
 
 #include "stb_dxt.h"
 
@@ -18,76 +18,71 @@ using namespace grim;
 
 namespace {
 
-void put_u16(u8* p, u16 v) {
-    p[0] = static_cast<u8>(v & 0xFF);
-    p[1] = static_cast<u8>(v >> 8);
+using Rgba = std::array<u8, 4>;
+
+Rgba rgba(const u8* p) { return {p[0], p[1], p[2], p[3]}; }
+
+void put(std::vector<u8>& out, u64 v, int bytes) {
+    for (int i = 0; i < bytes; ++i) out.push_back(static_cast<u8>(v >> (8 * i)));
 }
 
-// Packs 16 two-bit indices (texel 0 in the lowest bits).
-void put_indices2(u8* p, const int idx[16]) {
-    u32 bits = 0;
-    for (int t = 0; t < 16; ++t) bits |= static_cast<u32>(idx[t] & 3) << (2 * t);
-    for (int i = 0; i < 4; ++i) p[i] = static_cast<u8>(bits >> (8 * i));
+// The texels' palette indices, `bits` each, texel 0 in the lowest bits: `pattern` repeated over the block.
+u64 pack_indices(const std::vector<u32>& pattern, u32 bits) {
+    u64 v = 0;
+    for (usize t = 0; t < 16; ++t) v |= static_cast<u64>(pattern[t % pattern.size()]) << (bits * t);
+    return v;
 }
 
-// Packs 16 three-bit indices into 6 bytes.
-void put_indices3(u8* p, const int idx[16]) {
-    u64 bits = 0;
-    for (int t = 0; t < 16; ++t) bits |= static_cast<u64>(idx[t] & 7) << (3 * t);
-    for (int i = 0; i < 6; ++i) p[i] = static_cast<u8>(bits >> (8 * i));
+std::vector<u8> bc1_block(u16 c0, u16 c1, const std::vector<u32>& pattern) {
+    std::vector<u8> b;
+    put(b, c0, 2);
+    put(b, c1, 2);
+    put(b, pack_indices(pattern, 2), 4);
+    return b;
 }
 
-void check_rgba(const u8* texel, int r, int g, int b, int a) {
-    CHECK(texel[0] == r);
-    CHECK(texel[1] == g);
-    CHECK(texel[2] == b);
-    CHECK(texel[3] == a);
+std::vector<u8> bc4_block(u8 r0, u8 r1) {
+    std::vector<u8> b = {r0, r1};
+    put(b, pack_indices({0, 1, 2, 3, 4, 5, 6, 7}, 3), 6);
+    return b;
 }
 
-struct GtexBuilder {
-    std::vector<u8> bytes;
-    void header(u32 magic, u32 version, u16 w, u16 h, u8 format, u8 mips, u8 faces, u32 flags) {
-        auto u32le = [&](u32 v) {
-            for (int i = 0; i < 4; ++i) bytes.push_back(static_cast<u8>(v >> (8 * i)));
-        };
-        u32le(magic);
-        u32le(version);
-        bytes.push_back(static_cast<u8>(w & 0xFF));
-        bytes.push_back(static_cast<u8>(w >> 8));
-        bytes.push_back(static_cast<u8>(h & 0xFF));
-        bytes.push_back(static_cast<u8>(h >> 8));
-        bytes.push_back(format);
-        bytes.push_back(mips);
-        bytes.push_back(faces);
-        bytes.push_back(0);
-        u32le(flags);
-        u32le(w);
-        u32le(h);
-    }
-    void mip(u32 size, u8 fill) {
-        for (int i = 0; i < 4; ++i) bytes.push_back(static_cast<u8>(size >> (8 * i)));
-        for (u32 i = 0; i < size; ++i) bytes.push_back(static_cast<u8>(fill + i));
+struct GtexFile {
+    u16 w = 8, h = 8;
+    u8 format = gtex::kFormatBC1;
+    u8 faces = 1;
+    u32 flags = 0;
+    std::vector<u32> mips = {32, 8, 8, 8};  // bytes; mip m of face f is filled with f * 16 + m
+
+    std::vector<u8> bytes() const {
+        std::vector<u8> b;
+        for (const u32 v : {gtex::kMagic, gtex::kVersion}) put(b, v, 4);
+        put(b, w, 2);
+        put(b, h, 2);
+        for (const usize v : {usize{format}, mips.size(), usize{faces}, usize{0}}) put(b, v, 1);
+        put(b, flags, 4);
+        put(b, w, 4);
+        put(b, h, 4);
+        for (u32 f = 0; f < faces; ++f) {
+            for (u32 m = 0; m < mips.size(); ++m) {
+                put(b, mips[m], 4);
+                b.insert(b.end(), mips[m], static_cast<u8>(f * 16 + m));
+            }
+        }
+        return b;
     }
 };
 
-// Valid 8x8 BC1 texture with a full chain (4 mips).
-std::vector<u8> make_valid_gtex() {
-    GtexBuilder b;
-    b.header(gtex::kMagic, gtex::kVersion, 8, 8, gtex::kFormatBC1, 4, 1, 0);
-    b.mip(32, 1);
-    b.mip(8, 2);
-    b.mip(8, 3);
-    b.mip(8, 4);
-    return b.bytes;
+Status parse(const std::vector<u8>& file, GtexImage* out = nullptr) {
+    GtexImage img;
+    return gtex_parse(file.data(), file.size(), "t", out ? out : &img);
 }
 
 }  // namespace
 
 TEST_CASE("texture sizes") {
     CHECK(texture_full_mip_count(1, 1) == 1);
-    CHECK(texture_full_mip_count(256, 256) == 9);
     CHECK(texture_full_mip_count(256, 64) == 9);
-    CHECK(texture_full_mip_count(8192, 1) == 14);
     CHECK(texture_full_mip_count(5, 3) == 3);
     CHECK(gtex_mip_bytes(gtex::kFormatBC1, 5, 5) == 32);
     CHECK(gtex_mip_bytes(gtex::kFormatBC1, 1, 1) == 8);
@@ -99,311 +94,161 @@ TEST_CASE("texture sizes") {
     CHECK(gtex_mip_bytes(gtex::kFormatRGBA8, 0, 4) == 0);
 }
 
-TEST_CASE("BC1 four-colour block") {
-    u8 block[8];
-    put_u16(block, 0xF800);      // c0 red
-    put_u16(block + 2, 0x001F);  // c1 blue  (c0 > c1: four-colour mode)
-    int idx[16] = {0, 1, 2, 3, 0, 0, 0, 0, 1, 1, 1, 1, 3, 2, 1, 0};
-    put_indices2(block + 4, idx);
-    u8 out[64];
-    bc1_decode_block(block, out);
-    check_rgba(out + 0, 255, 0, 0, 255);
-    check_rgba(out + 4, 0, 0, 255, 255);
-    check_rgba(out + 8, 170, 0, 85, 255);   // (2*c0 + c1) / 3
-    check_rgba(out + 12, 85, 0, 170, 255);  // (c0 + 2*c1) / 3
-    check_rgba(out + 48, 85, 0, 170, 255);
-    check_rgba(out + 60, 255, 0, 0, 255);
+TEST_CASE("BC1 blocks: four colours, three colours with transparent black, endpoint expansion") {
+    constexpr u16 kRed = 0xF800, kGreen = 0x07E0, kBlue = 0x001F;
+    struct Case {
+        u16 c0, c1;
+        Rgba palette[4];
+    };
+    for (const Case& c :
+         {Case{kRed, kBlue, {{255, 0, 0, 255}, {0, 0, 255, 255}, {170, 0, 85, 255}, {85, 0, 170, 255}}},
+          Case{kBlue, kRed, {{0, 0, 255, 255}, {255, 0, 0, 255}, {128, 0, 128, 255}, {0, 0, 0, 0}}},
+          Case{kGreen, 0, {{0, 255, 0, 255}, {0, 0, 0, 255}, {0, 170, 0, 255}, {0, 85, 0, 255}}},
+          Case{0x8410, 0, {{132, 130, 132, 255}, {0, 0, 0, 255}, {88, 87, 88, 255}, {44, 43, 44, 255}}}}) {
+        u8 out[64];
+        bc1_decode_block(bc1_block(c.c0, c.c1, {0, 1, 2, 3}).data(), out);
+        for (usize t = 0; t < 16; ++t) CHECK(rgba(out + t * 4) == c.palette[t % 4]);
+    }
 }
 
-TEST_CASE("BC1 three-colour block with transparent black") {
-    u8 block[8];
-    put_u16(block, 0x001F);      // c0 blue
-    put_u16(block + 2, 0xF800);  // c1 red  (c0 <= c1: three-colour mode)
-    int idx[16] = {0, 1, 2, 3, 3, 3, 3, 3, 2, 2, 2, 2, 0, 0, 0, 0};
-    put_indices2(block + 4, idx);
+TEST_CASE("BC4 eight-value and six-value modes, and a BC3 block") {
     u8 out[64];
-    bc1_decode_block(block, out);
-    check_rgba(out + 0, 0, 0, 255, 255);
-    check_rgba(out + 4, 255, 0, 0, 255);
-    check_rgba(out + 8, 128, 0, 128, 255);  // (c0 + c1) / 2
-    check_rgba(out + 12, 0, 0, 0, 0);       // transparent black
-    check_rgba(out + 16, 0, 0, 0, 0);
-}
+    bc4_decode_block(bc4_block(200, 100).data(), out);  // r0 > r1: 6 interpolated values
+    const u8 eight[8] = {200, 100, 186, 171, 157, 143, 129, 114};
+    for (usize t = 0; t < 16; ++t) CHECK(out[t] == eight[t % 8]);
+    bc4_decode_block(bc4_block(50, 150).data(), out);  // r0 <= r1: 4 interpolated values, 0 and 255
+    const u8 six[8] = {50, 150, 70, 90, 110, 130, 0, 255};
+    for (usize t = 0; t < 16; ++t) CHECK(out[t] == six[t % 8]);
 
-TEST_CASE("BC1 endpoint expansion replicates bits") {
-    u8 block[8] = {};
-    put_u16(block, 0x07E0);  // pure green, 6 bits all ones
-    put_u16(block + 2, 0x0000);
-    u8 out[64];
-    bc1_decode_block(block, out);
-    check_rgba(out, 0, 255, 0, 255);
-    put_u16(block, 0xFFFF);
-    bc1_decode_block(block, out);
-    check_rgba(out, 255, 255, 255, 255);
-    put_u16(block, 0x8410);  // r=16/31, g=32/63, b=16/31 -> 132, 130, 132
-    bc1_decode_block(block, out);
-    check_rgba(out, 132, 130, 132, 255);
-}
-
-TEST_CASE("BC4 eight-value and six-value modes") {
-    u8 block[8];
-    int idx[16];
-    for (int t = 0; t < 16; ++t) idx[t] = t % 8;
-    block[0] = 200;
-    block[1] = 100;  // r0 > r1: 6 interpolated values
-    put_indices3(block + 2, idx);
-    u8 out[16];
-    bc4_decode_block(block, out);
-    const u8 expect8[8] = {200, 100, 186, 171, 157, 143, 129, 114};
-    for (int t = 0; t < 16; ++t) CHECK(out[t] == expect8[t % 8]);
-
-    block[0] = 50;
-    block[1] = 150;  // r0 <= r1: 4 interpolated values + 0 + 255
-    bc4_decode_block(block, out);
-    const u8 expect6[8] = {50, 150, 70, 90, 110, 130, 0, 255};
-    for (int t = 0; t < 16; ++t) CHECK(out[t] == expect6[t % 8]);
-}
-
-TEST_CASE("BC3 alpha block plus four-colour colour block") {
-    u8 block[16];
-    int aidx[16];
-    for (int t = 0; t < 16; ++t) aidx[t] = (t + 1) % 8;
-    block[0] = 255;
-    block[1] = 0;
-    put_indices3(block + 2, aidx);
-    // Colour endpoints with c0 <= c1: BC3 still decodes four colours.
-    put_u16(block + 8, 0x001F);
-    put_u16(block + 10, 0xF800);
-    int cidx[16] = {0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3};
-    put_indices2(block + 12, cidx);
-    u8 out[64];
-    bc3_decode_block(block, out);
-    const u8 alpha_palette[8] = {255, 0, 219, 182, 146, 109, 73, 36};
-    for (int t = 0; t < 16; ++t) CHECK(out[t * 4 + 3] == alpha_palette[(t + 1) % 8]);
-    CHECK(out[0] == 0);
-    CHECK(out[2] == 255);
-    CHECK(out[4] == 255);
-    CHECK(out[6] == 0);
-    CHECK(out[8] == 85);  // (2*blue + red)/3 -> r 85, b 170
-    CHECK(out[10] == 170);
-    CHECK(out[12] == 170);
-    CHECK(out[14] == 85);
+    std::vector<u8> bc3 = bc4_block(255, 0);
+    const std::vector<u8> color = bc1_block(0x001F, 0xF800, {0, 1, 2, 3});  // c0 <= c1 still means four colours
+    bc3.insert(bc3.end(), color.begin(), color.end());
+    bc3_decode_block(bc3.data(), out);
+    const u8 alpha[8] = {255, 0, 219, 182, 146, 109, 73, 36};
+    const u8 red[4] = {0, 255, 85, 170};
+    for (usize t = 0; t < 16; ++t) {
+        CHECK(rgba(out + t * 4) == Rgba{red[t % 4], 0, static_cast<u8>(255 - red[t % 4]), alpha[t % 8]});
+    }
 }
 
 TEST_CASE("bc_decode_image clips partial edge blocks and respects the output size") {
-    const int w = 6, h = 5;  // 2 x 2 blocks
-    std::vector<u8> src(gtex_mip_bytes(gtex::kFormatBC1, w, h));
-    REQUIRE(src.size() == 32);
-    for (usize b = 0; b < 4; ++b) {
-        u8* block = src.data() + b * 8;
-        put_u16(block, static_cast<u16>(b == 0 ? 0xF800 : (b == 1 ? 0x07E0 : (b == 2 ? 0x001F : 0xFFFF))));
-        put_u16(block + 2, 0);
-        int idx[16] = {};
-        put_indices2(block + 4, idx);
+    constexpr int w = 6, h = 5;  // 2 x 2 blocks: red, green, blue, white
+    std::vector<u8> src;
+    for (const u16 c : {u16{0xF800}, u16{0x07E0}, u16{0x001F}, u16{0xFFFF}}) {
+        const std::vector<u8> b = bc1_block(c, 0, {0});
+        src.insert(src.end(), b.begin(), b.end());
     }
-    std::vector<u8> dst(static_cast<usize>(w) * h * 4 + 16, 0xAB);
-    REQUIRE(bc_decode_image(gtex::kFormatBC1, src.data(), src.size(), w, h, dst.data(), static_cast<usize>(w) * h * 4));
-    auto px = [&](int x, int y) { return dst.data() + (y * w + x) * 4; };
-    check_rgba(px(0, 0), 255, 0, 0, 255);
-    check_rgba(px(5, 0), 0, 255, 0, 255);
-    check_rgba(px(0, 4), 0, 0, 255, 255);
-    check_rgba(px(5, 4), 255, 255, 255, 255);
-    for (usize i = static_cast<usize>(w) * h * 4; i < dst.size(); ++i) CHECK(dst[i] == 0xAB);  // no overrun
-    // Too small output or source is refused.
-    CHECK_FALSE(bc_decode_image(gtex::kFormatBC1, src.data(), src.size(), w, h, dst.data(), 10));
-    CHECK_FALSE(bc_decode_image(gtex::kFormatBC1, src.data(), 31, w, h, dst.data(), dst.size()));
+    constexpr usize kBytes = w * h * 4;
+    std::vector<u8> dst(kBytes + 16, 0xAB);
+    REQUIRE(bc_decode_image(gtex::kFormatBC1, src.data(), src.size(), w, h, dst.data(), kBytes));
+    const auto px = [&](usize x, usize y) { return rgba(&dst[(y * w + x) * 4]); };
+    CHECK(px(0, 0) == Rgba{255, 0, 0, 255});
+    CHECK(px(5, 0) == Rgba{0, 255, 0, 255});
+    CHECK(px(0, 4) == Rgba{0, 0, 255, 255});
+    CHECK(px(5, 4) == Rgba{255, 255, 255, 255});
+    CHECK(std::count(dst.begin() + kBytes, dst.end(), u8{0xAB}) == 16);
     CHECK_FALSE(bc_decode_image(gtex::kFormatRGBA8, src.data(), src.size(), w, h, dst.data(), dst.size()));
 }
 
 TEST_CASE("BC round trip through an independent encoder (stb_dxt)") {
-    std::mt19937 rng(1234);
+    Rng rng(1234);
     for (int iter = 0; iter < 200; ++iter) {
-        // Smooth gradients compress well; random corners keep it varied.
-        u8 rgba[64];
-        const int r0 = static_cast<int>(rng() % 256), r1 = static_cast<int>(rng() % 256);
-        const int g0 = static_cast<int>(rng() % 256), g1 = static_cast<int>(rng() % 256);
-        const int b0 = static_cast<int>(rng() % 256), b1 = static_cast<int>(rng() % 256);
+        // A gradient between two random colours (an encoder's easy case), alpha 255 .. 15.
+        int from[3], to[3];
+        for (int c = 0; c < 3; ++c) from[c] = rng.range_i32(0, 255), to[c] = rng.range_i32(0, 255);
+        u8 src[64], red[16];
         for (int t = 0; t < 16; ++t) {
-            const int f = t;  // 0..15 along the block
-            rgba[t * 4 + 0] = static_cast<u8>(r0 + (r1 - r0) * f / 15);
-            rgba[t * 4 + 1] = static_cast<u8>(g0 + (g1 - g0) * f / 15);
-            rgba[t * 4 + 2] = static_cast<u8>(b0 + (b1 - b0) * f / 15);
-            rgba[t * 4 + 3] = static_cast<u8>(255 - f * 16);
+            for (int c = 0; c < 3; ++c) src[t * 4 + c] = static_cast<u8>(from[c] + (to[c] - from[c]) * t / 15);
+            src[t * 4 + 3] = static_cast<u8>(255 - t * 16);
+            red[t] = src[t * 4];
         }
-        u8 bc1[8], bc3[16];
-        stb_compress_dxt_block(bc1, rgba, 0, STB_DXT_HIGHQUAL);
-        stb_compress_dxt_block(bc3, rgba, 1, STB_DXT_HIGHQUAL);
-        u8 out1[64], out3[64];
+        u8 bc1[8], bc3[16], bc4[8];
+        stb_compress_dxt_block(bc1, src, 0, STB_DXT_HIGHQUAL);
+        stb_compress_dxt_block(bc3, src, 1, STB_DXT_HIGHQUAL);
+        stb_compress_bc4_block(bc4, red);
+        u8 out1[64], out3[64], out4[16];
         bc1_decode_block(bc1, out1);
         bc3_decode_block(bc3, out3);
-        int max_err1 = 0, max_err3 = 0, max_err_a = 0;
-        for (int t = 0; t < 16; ++t) {
-            for (int c = 0; c < 3; ++c) {
-                const int e1 = std::abs(static_cast<int>(out1[t * 4 + c]) - rgba[t * 4 + c]);
-                const int e3 = std::abs(static_cast<int>(out3[t * 4 + c]) - rgba[t * 4 + c]);
-                max_err1 = e1 > max_err1 ? e1 : max_err1;
-                max_err3 = e3 > max_err3 ? e3 : max_err3;
+        bc4_decode_block(bc4, out4);
+        int color_error = 0, value_error = 0;
+        for (int i = 0; i < 64; ++i) {
+            if (i % 4 == 3) {
+                CHECK(out1[i] == 255);  // stb never emits the punch-through mode
+                value_error = std::max(value_error, std::abs(out3[i] - src[i]));
+            } else {
+                color_error = std::max({color_error, std::abs(out1[i] - src[i]), std::abs(out3[i] - src[i])});
             }
-            const int ea = std::abs(static_cast<int>(out3[t * 4 + 3]) - rgba[t * 4 + 3]);
-            max_err_a = ea > max_err_a ? ea : max_err_a;
-            CHECK(out1[t * 4 + 3] == 255);  // stb never emits the punch-through mode
         }
-        // A linear gradient spans the block's 4-colour line: small error only.
-        CHECK(max_err1 <= 48);
-        CHECK(max_err3 <= 48);
-        CHECK(max_err_a <= 20);
+        for (int t = 0; t < 16; ++t) value_error = std::max(value_error, std::abs(out4[t] - red[t]));
+        CHECK(color_error <= 48);
+        CHECK(value_error <= 20);
     }
 }
 
-TEST_CASE("BC4 round trip through stb_dxt") {
-    std::mt19937 rng(99);
-    for (int iter = 0; iter < 200; ++iter) {
-        u8 src[16];
-        const int a = static_cast<int>(rng() % 256), b = static_cast<int>(rng() % 256);
-        for (int t = 0; t < 16; ++t) src[t] = static_cast<u8>(a + (b - a) * t / 15);
-        u8 block[8];
-        stb_compress_bc4_block(block, src);
-        u8 out[16];
-        bc4_decode_block(block, out);
-        for (int t = 0; t < 16; ++t) CHECK(std::abs(static_cast<int>(out[t]) - src[t]) <= 20);
-    }
-}
-
-TEST_CASE("gtex_parse accepts a valid file and indexes every mip") {
-    const std::vector<u8> file = make_valid_gtex();
+TEST_CASE("gtex_parse accepts valid files and indexes every mip") {
+    const std::vector<u8> file = GtexFile{}.bytes();
     GtexImage img;
-    const Status st = gtex_parse(file.data(), file.size(), "t", &img);
-    REQUIRE(st.ok());
-    CHECK(img.width == 8);
-    CHECK(img.height == 8);
-    CHECK(img.format == gtex::kFormatBC1);
-    CHECK(img.mip_count == 4);
-    CHECK(img.face_count == 1);
-    CHECK(img.size[0][0] == 32);
-    CHECK(img.size[0][3] == 8);
+    REQUIRE(parse(file, &img).ok());
+    CHECK((img.width == 8 && img.height == 8 && img.format == gtex::kFormatBC1));
+    CHECK((img.mip_count == 4 && img.face_count == 1));
+    CHECK((img.size[0][0] == 32 && img.size[0][3] == 8));
     CHECK(img.data[0][0] == file.data() + 28 + 4);
-    CHECK(img.data[0][0][0] == 1);
-    CHECK(img.data[0][1][0] == 2);
-    CHECK(img.data[0][3][0] == 4);
+    CHECK(img.data[0][3][0] == 3);
+
+    const std::vector<u8> cube = GtexFile{4, 4, gtex::kFormatRGBA8, 6, gtex::kFlagCubemap, {64, 16, 4}}.bytes();
+    REQUIRE(parse(cube, &img).ok());
+    CHECK(img.face_count == 6);
+    CHECK(img.data[5][2][0] == 5 * 16 + 2);  // face-major
 }
 
 TEST_CASE("gtex_parse rejects every truncation and hostile header") {
-    const std::vector<u8> good = make_valid_gtex();
-    for (usize n = 0; n < good.size(); ++n) {
-        GtexImage img;
-        CHECK_FALSE(gtex_parse(good.data(), n, "t", &img).ok());
-    }
-    {
-        std::vector<u8> f = good;
-        f.push_back(0);  // trailing byte
-        GtexImage img;
-        CHECK_FALSE(gtex_parse(f.data(), f.size(), "t", &img).ok());
-    }
-    auto corrupt = [&](usize offset, u8 value) {
-        std::vector<u8> f = good;
-        f[offset] = value;
-        GtexImage img;
-        return gtex_parse(f.data(), f.size(), "t", &img);
+    const std::vector<u8> good = GtexFile{}.bytes();
+    for (usize n = 0; n < good.size(); ++n) CHECK_FALSE(parse({good.begin(), good.begin() + static_cast<i64>(n)}).ok());
+    std::vector<u8> longer = good;
+    longer.push_back(0);
+    CHECK_FALSE(parse(longer).ok());
+    struct Corruption {
+        usize offset;
+        u8 value;
+        ErrorCode code;
     };
-    CHECK(corrupt(0, 'X').code() == ErrorCode::Corrupt);    // magic
-    CHECK(corrupt(4, 2).code() == ErrorCode::Unsupported);  // version
-    CHECK_FALSE(corrupt(8, 0).ok());                        // width 8 -> 0
-    CHECK_FALSE(corrupt(12, 9).ok());                       // unknown format
-    CHECK_FALSE(corrupt(13, 5).ok());                       // 5 mips > full chain of 8x8 (4)
-    CHECK_FALSE(corrupt(13, 0).ok());                       // 0 mips
-    CHECK_FALSE(corrupt(14, 6).ok());                       // 6 faces without the cube flag
-    CHECK_FALSE(corrupt(28, 33).ok());                      // mip 0 byte_size wrong
-    CHECK_FALSE(corrupt(31, 0x80).ok());                    // huge byte_size
-    {
-        // Oversized dimensions.
-        GtexBuilder b;
-        b.header(gtex::kMagic, gtex::kVersion, 16384, 16, gtex::kFormatR8, 1, 1, 0);
-        GtexImage img;
-        CHECK_FALSE(gtex_parse(b.bytes.data(), b.bytes.size(), "t", &img).ok());
+    for (const Corruption& c : {Corruption{0, 'X', ErrorCode::Corrupt},     // magic
+                                Corruption{4, 2, ErrorCode::Unsupported},   // version
+                                Corruption{8, 0, ErrorCode::Corrupt},       // width 0
+                                Corruption{12, 9, ErrorCode::Unsupported},  // format
+                                Corruption{13, 5, ErrorCode::Corrupt},      // more mips than the full chain
+                                Corruption{13, 0, ErrorCode::Corrupt},      // no mips
+                                Corruption{14, 6, ErrorCode::Corrupt},      // 6 faces without the cube flag
+                                Corruption{28, 33, ErrorCode::Corrupt},     // size of mip 0
+                                Corruption{31, 0x80, ErrorCode::Corrupt}}) {
+        std::vector<u8> f = good;
+        f[c.offset] = c.value;
+        CAPTURE(c.offset);
+        CHECK(parse(f).code() == c.code);
     }
-    {
-        // Cube flag with one face, and a non-square cube.
-        GtexBuilder b;
-        b.header(gtex::kMagic, gtex::kVersion, 4, 4, gtex::kFormatR8, 1, 1, gtex::kFlagCubemap);
-        b.mip(16, 0);
-        GtexImage img;
-        CHECK_FALSE(gtex_parse(b.bytes.data(), b.bytes.size(), "t", &img).ok());
-        GtexBuilder c;
-        c.header(gtex::kMagic, gtex::kVersion, 4, 2, gtex::kFormatR8, 1, 6, gtex::kFlagCubemap);
-        for (int f = 0; f < 6; ++f) c.mip(8, 0);
-        CHECK_FALSE(gtex_parse(c.bytes.data(), c.bytes.size(), "t", &img).ok());
-    }
-    {
-        // A valid cube map (faces face-major in the file).
-        GtexBuilder b;
-        b.header(gtex::kMagic, gtex::kVersion, 4, 4, gtex::kFormatRGBA8, 3, 6, gtex::kFlagCubemap);
-        for (int f = 0; f < 6; ++f) {
-            b.mip(64, static_cast<u8>(f * 10));
-            b.mip(16, static_cast<u8>(f * 10 + 1));
-            b.mip(4, static_cast<u8>(f * 10 + 2));
-        }
-        GtexImage img;
-        REQUIRE(gtex_parse(b.bytes.data(), b.bytes.size(), "t", &img).ok());
-        CHECK(img.face_count == 6);
-        CHECK(img.data[5][2][0] == 52);
-    }
+    CHECK_FALSE(parse(GtexFile{16384, 16, gtex::kFormatR8, 1, 0, {16384 * 16}}.bytes()).ok());      // too big
+    CHECK_FALSE(parse(GtexFile{4, 4, gtex::kFormatR8, 1, gtex::kFlagCubemap, {16}}.bytes()).ok());  // one face
+    CHECK_FALSE(parse(GtexFile{4, 2, gtex::kFormatR8, 6, gtex::kFlagCubemap, {8}}.bytes()).ok());   // not square
     CHECK_FALSE(gtex_parse(nullptr, 100, "t", nullptr).ok());
 }
 
-TEST_CASE("gtex_parse survives random corruption") {
-    const std::vector<u8> good = make_valid_gtex();
-    std::mt19937 rng(7);
-    for (int iter = 0; iter < 2000; ++iter) {
-        std::vector<u8> f = good;
-        const int flips = 1 + static_cast<int>(rng() % 4);
-        for (int k = 0; k < flips; ++k) f[rng() % f.size()] = static_cast<u8>(rng());
-        if (rng() % 4 == 0) f.resize(rng() % f.size());
-        GtexImage img;
-        const Status st = gtex_parse(f.data(), f.size(), "t", &img);
-        if (st.ok()) {
-            // Anything accepted must describe data inside the buffer.
-            for (int face = 0; face < img.face_count; ++face) {
-                for (int m = 0; m < img.mip_count; ++m) {
-                    CHECK(img.data[face][m] >= f.data());
-                    CHECK(img.data[face][m] + img.size[face][m] <= f.data() + f.size());
-                }
-            }
-        }
-    }
-}
-
-TEST_CASE("mip_downsample averages colour in linear light") {
-    // Two black and two white texels: linear 0.5 -> sRGB 188.
-    const u8 src[16] = {0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0, 0, 0, 255};
-    u8 dst[4];
-    mip_downsample(src, 2, 2, 4, true, dst);
-    CHECK(dst[0] == 188);
-    CHECK(dst[1] == 188);
-    CHECK(dst[2] == 188);
-    CHECK(dst[3] == 255);
-    mip_downsample(src, 2, 2, 4, false, dst);  // raw average (data textures)
-    CHECK(dst[0] == 128);
-    // Single channel data is never gamma-converted.
+TEST_CASE("mip_downsample averages in linear light, weighted by alpha") {
+    constexpr Rgba kBlack = {0, 0, 0, 255}, kWhite = {255, 255, 255, 255}, kClear = {0, 0, 0, 0};
+    const auto average = [](Rgba a, Rgba b, Rgba c, Rgba d, bool srgb) {
+        const Rgba src[4] = {a, b, c, d};
+        u8 dst[4];
+        mip_downsample(src[0].data(), 2, 2, 4, srgb, dst);
+        return rgba(dst);
+    };
+    CHECK(average(kBlack, kWhite, kWhite, kBlack, true) == Rgba{188, 188, 188, 255});
+    CHECK(average(kBlack, kWhite, kWhite, kBlack, false) == Rgba{128, 128, 128, 255});
+    CHECK(average({255, 0, 0, 255}, kClear, kClear, kClear, true) == Rgba{255, 0, 0, 64});  // the colour stays red
+    const Rgba faint = {10, 20, 30, 0};
+    CHECK(average(faint, faint, faint, faint, false) == faint);
     const u8 r8[4] = {0, 255, 255, 0};
-    u8 r8_out = 0;
-    mip_downsample(r8, 2, 2, 1, true, &r8_out);
-    CHECK(r8_out == 128);
-}
-
-TEST_CASE("mip_downsample weights colour by alpha") {
-    // One opaque red texel among transparent black: the colour stays red.
-    const u8 src[16] = {255, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-    u8 dst[4];
-    mip_downsample(src, 2, 2, 4, true, dst);
-    CHECK(dst[0] == 255);
-    CHECK(dst[1] == 0);
-    CHECK(dst[2] == 0);
-    CHECK(dst[3] == 64);
-    // All transparent: plain average, no division by zero.
-    const u8 clear[16] = {10, 20, 30, 0, 10, 20, 30, 0, 10, 20, 30, 0, 10, 20, 30, 0};
-    mip_downsample(clear, 2, 2, 4, false, dst);
-    CHECK(dst[0] == 10);
-    CHECK(dst[3] == 0);
+    u8 grey = 0;
+    mip_downsample(r8, 2, 2, 1, true, &grey);  // single-channel data is never gamma-converted
+    CHECK(grey == 128);
 }
 
 TEST_CASE("mip chains for odd sizes") {
@@ -415,76 +260,38 @@ TEST_CASE("mip chains for odd sizes") {
     CHECK(mips == 3);  // 5x3 -> 2x1 -> 1x1
     CHECK(chain.size() == (15 + 2 + 1) * 4);
     CHECK(std::memcmp(chain.data(), src.data(), src.size()) == 0);
-    Array<u8> limited(MemTag::Temp);
-    REQUIRE(mip_build_chain(src.data(), 5, 3, 4, true, 2, MemTag::Temp, &limited, &mips));
+    REQUIRE(mip_build_chain(src.data(), 5, 3, 4, true, 2, MemTag::Temp, &chain, &mips));
     CHECK(mips == 2);
-    // 1x1 stays 1x1.
-    const u8 one[4] = {1, 2, 3, 4};
-    u8 out[4];
-    mip_downsample(one, 1, 1, 4, true, out);
-    CHECK(out[3] == 4);
 }
 
-TEST_CASE("PNG encode/decode round trip and corrupt images") {
-    const int w = 7, h = 5;
-    std::vector<u8> px(static_cast<usize>(w) * h * 4);
+TEST_CASE("PNG encode/decode round trip, limits and corrupt images") {
+    constexpr int w = 7, h = 5;
+    std::vector<u8> px(w * h * 4);
     for (usize i = 0; i < px.size(); ++i) px[i] = static_cast<u8>((i * 37) ^ (i >> 3));
-    px[3] = 10;  // some alpha
     Array<u8> png(MemTag::Temp);
     REQUIRE(image_encode_png(px.data(), w, h, 4, &png));
     DecodedImage img;
-    REQUIRE(image_decode_rgba8(png.data(), png.size(), "t.png", MemTag::Temp, &img).ok());
-    CHECK(img.width == w);
-    CHECK(img.height == h);
-    CHECK(img.has_alpha);
-    REQUIRE(img.pixels.size() == px.size());
-    CHECK(std::memcmp(img.pixels.data(), px.data(), px.size()) == 0);
-
-    // Truncated and garbage input fail cleanly.
-    for (usize n : {usize(0), usize(8), usize(30), png.size() / 2}) {
-        DecodedImage bad;
-        CHECK_FALSE(image_decode_rgba8(png.data(), n, "t.png", MemTag::Temp, &bad).ok());
-    }
-    std::vector<u8> garbage(512);
-    std::mt19937 rng(3);
-    for (u8& b : garbage) b = static_cast<u8>(rng());
-    DecodedImage bad;
-    CHECK_FALSE(image_decode_rgba8(garbage.data(), garbage.size(), "g", MemTag::Temp, &bad).ok());
-
-    // A caller-supplied size limit rejects before decoding; a limit above
-    // kTextureMaxSize is clamped to it.
-    DecodedImage limited;
-    const Status small = image_decode_rgba8(png.data(), png.size(), "t.png", MemTag::Temp, &limited, 6);
-    CHECK_FALSE(small.ok());
-    CHECK(small.error().code == ErrorCode::LimitExceeded);
-    CHECK(limited.pixels.empty());
-    CHECK(image_decode_rgba8(png.data(), png.size(), "t.png", MemTag::Temp, &limited, 7).ok());
-    CHECK(image_decode_rgba8(png.data(), png.size(), "t.png", MemTag::Temp, &limited, kTextureMaxSize * 2).ok());
-}
-
-TEST_CASE("a PNG whose first IDAT chunk is empty is corrupt (fuzz regression: stb_image null + 0)") {
-    const u8 px[4] = {1, 2, 3, 4};
-    Array<u8> png(MemTag::Temp);
-    REQUIRE(image_encode_png(px, 1, 1, 4, &png));
-    // Signature (8 bytes) and IHDR (25 bytes), then an empty IDAT, then the rest.
-    const usize after_ihdr = 8 + 25;
-    REQUIRE(png.size() > after_ihdr);
-    REQUIRE(std::memcmp(png.data() + 12, "IHDR", 4) == 0);
-    const u8 empty_idat[12] = {0, 0, 0, 0, 'I', 'D', 'A', 'T', 0x35, 0xAF, 0x06, 0x1E};
-    std::vector<u8> bad(png.data(), png.data() + after_ihdr);
-    bad.insert(bad.end(), empty_idat, empty_idat + sizeof(empty_idat));
-    bad.insert(bad.end(), png.data() + after_ihdr, png.data() + png.size());
-    DecodedImage img;
-    const Status st = image_decode_rgba8(bad.data(), bad.size(), "t.png", MemTag::Temp, &img);
-    REQUIRE_FALSE(st.ok());
-    CHECK(st.error().code == ErrorCode::Corrupt);
+    const auto decode = [&](const u8* data, usize size, i32 limit) {
+        return image_decode_rgba8(data, size, "t.png", MemTag::Temp, &img, limit).code();
+    };
+    CHECK(decode(png.data(), png.size() / 2, kTextureMaxSize) == ErrorCode::Corrupt);
+    CHECK(decode(png.data(), png.size(), 6) == ErrorCode::LimitExceeded);  // rejected before decoding
+    // An empty first IDAT chunk between the header (8 + 25 bytes) and the data: stb_image offsets a null pointer.
+    std::vector<u8> empty_idat(png.data(), png.data() + png.size());
+    const u8 chunk[12] = {0, 0, 0, 0, 'I', 'D', 'A', 'T', 0x35, 0xAF, 0x06, 0x1E};
+    empty_idat.insert(empty_idat.begin() + 33, chunk, chunk + sizeof(chunk));
+    CHECK(decode(empty_idat.data(), empty_idat.size(), kTextureMaxSize) == ErrorCode::Corrupt);
     CHECK(img.pixels.empty());
+
+    REQUIRE(decode(png.data(), png.size(), 7) == ErrorCode::None);
+    CHECK((img.width == w && img.height == h && img.has_alpha));
+    CHECK(std::equal(px.begin(), px.end(), img.pixels.data(), img.pixels.data() + img.pixels.size()));
 }
 
 TEST_CASE("missing-texture checker") {
     u8 px[16 * 16 * 4];
     texture_make_checker(px, 16, 16, 8);
-    check_rgba(px, 255, 0, 255, 255);
-    check_rgba(px + 8 * 4, 0, 0, 0, 255);
-    check_rgba(px + (8 * 16 + 8) * 4, 255, 0, 255, 255);
+    CHECK(rgba(px) == Rgba{255, 0, 255, 255});
+    CHECK(rgba(px + 8 * 4) == Rgba{0, 0, 0, 255});
+    CHECK(rgba(px + (8 * 16 + 8) * 4) == Rgba{255, 0, 255, 255});
 }

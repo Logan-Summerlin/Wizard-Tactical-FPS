@@ -99,7 +99,6 @@ public:
     void set_model_origin(u32 model, Vec3 offset);
     // Yaw rotation (degrees, counter-clockwise seen from above) about the model's compiled rotation origin
     // (gbsp::Model::origin), applied before the translation.
-    void set_model_yaw(u32 model, f32 yaw_degrees);
     void set_model_transform(u32 model, Vec3 offset, f32 yaw_degrees);
     // Non-solid models are skipped by trace(), point_contents(),
     // box_contents() and models_touching_box() (trace_model() ignores it).
@@ -108,8 +107,6 @@ public:
     u32 model_count() const { return static_cast<u32>(models_.size()); }
     bool model_solid(u32 model) const;
     Vec3 model_offset(u32 model) const;
-    f32 model_yaw(u32 model) const;
-    u32 model_contents(u32 model) const;  // OR of the model's brush contents
     // World-space bounds of the model at its current transform (empty for
     // an unknown model or one without brushes).
     Bounds model_world_bounds(u32 model) const;

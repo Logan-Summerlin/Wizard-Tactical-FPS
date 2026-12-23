@@ -76,7 +76,7 @@ using usize = std::size_t;
 using isize = std::ptrdiff_t;
 
 static_assert(sizeof(f32) == 4 && sizeof(f64) == 8, "IEEE-754 binary32/binary64 required");
-static_assert(sizeof(void*) == 8, "64-bit targets only (PROJECT_PLAN 3.1)");
+static_assert(sizeof(void*) == 8, "64-bit targets only");
 
 // ---- Engine-wide constants ----
 inline constexpr i32 kTickRate = 64;             // simulation ticks per second

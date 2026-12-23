@@ -97,8 +97,4 @@ u32 model_pick_dlights(const DynamicLight* lights, u32 count, const Bounds& boun
 struct RenderView;
 Vec3 model_viewmodel_to_world(const RenderView& view, Vec3 viewmodel_point, f32 viewmodel_fov_x_deg);
 
-// CPU reference of the vertex shader's skinning (model.glsl): dequantised position blended over the vertex's two bone
-// matrices with weights/255. `skin` holds model.bone_count() matrices (nullptr = identity).
-Vec3 model_skin_vertex(const Model& model, const gmdl::Vertex& v, const SkinMatrix* skin);
-
 }  // namespace grim

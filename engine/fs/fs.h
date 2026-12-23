@@ -81,7 +81,6 @@ Status fs_mount_user_dir(const char* real_dir);
 // Removes every mount, including the user directory mount (fs_user_dir()
 // keeps its value, so fs_write_user still works).
 void fs_unmount_all();
-u32 fs_mount_count();
 
 // ---- Reading ----
 
@@ -92,8 +91,6 @@ Result<Blob> fs_read(std::string_view path, MemTag tag = MemTag::Temp);
 // blob.size() excludes the terminator).
 Result<Blob> fs_read_text(std::string_view path, MemTag tag = MemTag::Temp);
 bool fs_exists(std::string_view path);
-// Uncompressed size of the file that fs_read would return.
-Result<u64> fs_size(std::string_view path);
 
 struct FsFileInfo {
     u64 size = 0;          // uncompressed bytes
@@ -135,7 +132,6 @@ struct FsPackInfo {
 };
 // Mounted packs in mount order.
 u32 fs_pack_count();
-bool fs_pack_info(u32 index, FsPackInfo* out);
 // xxh64 over the manifest checksums (u64 little-endian) of every mounted pack in mount order; 0 when no pack is
 // mounted. For sv_pure.
 u64 fs_pure_checksum();
@@ -159,6 +155,5 @@ void fs_unwatch(FsWatchId id);
 // Call once per frame: when dev mode and fs_hotreload are on, checks the watches at most every 0.5 s (force: check now)
 // and invokes callbacks. Callbacks may read files and add or remove watches.
 void fs_poll_watches(bool force = false);
-u32 fs_watch_count();
 
 }  // namespace grim

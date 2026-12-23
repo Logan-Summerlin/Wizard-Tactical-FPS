@@ -97,7 +97,7 @@ const char* spell_move_state_name(SpellMoveState state) {
 namespace {
 
 // ---- Schema (keys known to the loader) ----
-// Keys that are part of the items.gdf schema. Keys parsed for Phase 1 are read below; the rest are accepted silently
+// Keys that are part of the items.gdf schema. Keys the game uses are read below; the rest are accepted silently
 // (they belong to primitives of later phases). Anything else is a typo and warns.
 constexpr const char* kItemKeys[] = {
     "display_name",
@@ -125,7 +125,7 @@ constexpr const char* kItemKeys[] = {
 };
 
 constexpr const char* kCastKeys[] = {
-    // Phase 1 (parsed)
+    // parsed
     "delivery",
     "interval",
     "automatic",
@@ -1516,24 +1516,6 @@ void SpellTable::register_ids(ConfigStrings& cs) {
             } else {
                 if (ref.kind == OnHitKind::Fx || ref.kind == OnHitKind::Decal) ref.id = cs.fx_index(ref.name.view());
                 if (ref.kind == OnHitKind::Sound) ref.id = cs.sound_index(ref.name.view());
-            }
-        });
-    }
-}
-
-void SpellTable::lookup_ids(const ConfigStrings& cs) {
-    for (ItemSpellDef& d : defs_) {
-        if (!d.defined) continue;
-        for_each_ref(d, [&](auto& ref) {
-            using T = std::remove_reference_t<decltype(ref)>;
-            if constexpr (std::is_same_v<T, FxRef>) {
-                ref.id = ref.name.empty() ? 0 : cs.find_fx(ref.name.view());
-            } else if constexpr (std::is_same_v<T, SoundRef>) {
-                ref.id = ref.name.empty() ? 0 : cs.find_sound(ref.name.view());
-                ref.far_id = ref.far_layer.empty() ? 0 : cs.find_sound(ref.far_layer.view());
-            } else {
-                if (ref.kind == OnHitKind::Fx || ref.kind == OnHitKind::Decal) ref.id = cs.find_fx(ref.name.view());
-                if (ref.kind == OnHitKind::Sound) ref.id = cs.find_sound(ref.name.view());
             }
         });
     }

@@ -156,8 +156,6 @@ bool platform_user_dir(char* out, usize cap);
 // Overrides platform_user_dir (e.g. from `-userdir <path>`); nullptr or ""
 // clears the override. The directory is not created here (fs_init does).
 void platform_set_user_dir_override(const char* dir);
-// Directory of the executable without a trailing separator.
-bool platform_exe_dir(char* out, usize cap);
 
 // Blocking error dialog for fatal start-up errors (falls back to stderr when no dialog can be shown). Usable before
 // platform_init(). A null title uses platform_app_name().

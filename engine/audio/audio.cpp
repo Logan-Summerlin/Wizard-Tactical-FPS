@@ -907,13 +907,6 @@ void sound_set_volume(VoiceHandle handle, f32 volume) {
     update_params(handle, kCmdSetVolume);
 }
 
-void sound_set_pitch(VoiceHandle handle, f32 pitch) {
-    VoiceRecord* rec = active_record(handle);
-    if (!rec) return;
-    rec->pitch = sanitize(pitch, kAudioMinPitch, kAudioMaxPitch, 1.0f);
-    update_params(handle, kCmdSetPitch);
-}
-
 bool sound_is_playing(VoiceHandle handle) { return active_record(handle) != nullptr; }
 
 f32 sound_effective_gain(VoiceHandle handle) {
@@ -933,20 +926,6 @@ void sound_stop_all() {
     Command c;
     c.type = Cmd::StopAll;
     s.stop_all_pending = !post_command(c);
-}
-
-void sound_stop_entity(u32 entity) {
-    AudioState& s = g_state;
-    if (!s.initialized || entity == 0) return;
-    const u32 n = s.mixer->voice_count();
-    for (u32 slot = 0; slot < n; ++slot) {
-        reconcile(slot);
-        VoiceRecord& rec = s.records[slot];
-        if (!rec.active || rec.entity != entity) continue;
-        rec.active = false;
-        rec.params_dirty = false;
-        post_stop(slot, rec);
-    }
 }
 
 void sound_unload_all() {

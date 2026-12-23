@@ -38,20 +38,6 @@ void sanitize_text(char* s) {
 
 }  // namespace
 
-const char* net_message_name(u8 id) {
-    switch (id) {
-        case kSvcGamestate: return "gamestate";
-        case kSvcConfigStrings: return "configstrings";
-        case kSvcSnapshot: return "snapshot";
-        case kClcBegin: return "begin";
-        case kClcMove: return "move";
-        case kSvcPrint: return "print";
-        case kClcRcon: return "rcon";
-        case kClcCommand: return "command";
-        default: return "unknown";
-    }
-}
-
 const EntityState& net_default_entity_state() { return kDefaultEntityState; }
 const PlayerState& net_default_player_state() { return kDefaultPlayerState; }
 
