@@ -367,3 +367,34 @@ TEST_CASE("bot sunder: a bot left with its dagger walks round what stands betwee
     CHECK((!q->alive || q->health < health));  // it got there and struck
     CHECK(sim.director.bot(warden).stats().stuck_reports == 0);
 }
+
+// Regression (headless matches, Emberforge and Ashford Keep): a bot drew its Chain Lightning Tome with
+// the trigger down. A channel starts only on a new press, so it held the trigger, facing an enemy
+// with full fuel, for up to six seconds, until its aim happened to leave the target.
+TEST_CASE("bot sunder: a bot whose trigger is down when it draws a channelled item presses it again") {
+    BotSim sim(btest::short_rules(), false);
+    const u32 slot = static_cast<u32>(sim.add("storm", kTeamCovenant));
+    const i32 added = sim.w->add_player("enemy", kTeamWardens, false);
+    REQUIRE(added >= 0);
+    REQUIRE(sim.until(MatchPhase::Live, 64 * 10));
+    PlayerComponent* p = sim.w->player(slot);
+    REQUIRE(p->inventory_count < kMaxInventory);
+    const u32 tome = p->inventory_count++;
+    p->inventory[tome] = static_cast<u16>(sim.items.find_id("chain_lightning_tome"));
+    p->spell.charges[tome] = 64;
+    p->spell.reserve[tome] = 128;
+    REQUIRE(stest::select_item(*sim.w, static_cast<i32>(slot), "chain_lightning_tome"));
+    // Close enough that the bot's aim never leaves the enemy; the tome cannot cast for two seconds.
+    stest::place(*sim.w, slot, Vec3(-600, 600, 40));
+    stest::place(*sim.w, static_cast<u32>(added), Vec3(-520, 600, 40));
+    face(*sim.w, slot, 0.0f);
+    p->spell.next_cast_tick = (sim.w->tick() + 64 * 2) * kSubTicks;
+    sim.step(64);
+    const PlayerComponent* q = sim.w->player(static_cast<u32>(added));
+    const f32 health = q->health;
+    // Now as after the draw: the trigger down, no channel running, the tome ready for some time.
+    p->spell.flags = static_cast<u8>(p->spell.flags | kSpellFlagPrimaryDown);
+    p->spell.next_cast_tick = (sim.w->tick() - 8) * kSubTicks;
+    for (u32 t = 0; t < 32 && q->alive && q->health == health; ++t) sim.step();
+    CHECK((!q->alive || q->health < health));  // it cast within half a second
+}

@@ -1681,7 +1681,13 @@ void SunderBot::cast(const BotContext& ctx, const PlayerComponent& p, Vec3 at, b
     // A channelled cast (a stream, a beam) is held while the bot is on target and in its reach;
     // letting go ends it.
     if (def->channel) {
-        if (def->range > 0.0f && dist > def->range) {
+        // A channel starts only on a new press. A trigger that was already down when the bot drew the
+        // item, or was pressed before the item could cast, runs no channel however long it is held:
+        // it is let go and pressed again.
+        const u32 now = w.tick() * kSubTicks;
+        const bool ready =
+            attack_held_ ? sd && spell_channel_cast(*sd, p.spell, now) >= 0 : p.spell.next_cast_tick < now + kSubTicks;
+        if (!ready || (def->range > 0.0f && dist > def->range)) {
             attack_held_ = false;
             return;
         }

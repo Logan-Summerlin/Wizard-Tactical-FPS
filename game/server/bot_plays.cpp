@@ -12,8 +12,8 @@ constexpr u32 kPlayDraws = 8;  // draws to find a play that differs from the pre
 constexpr f32 kFormationWeight[] = {0.30f, 0.30f, 0.20f, 0.20f};
 static_assert(sizeof(kFormationWeight) / sizeof(kFormationWeight[0]) == static_cast<u32>(BotFormation::Count),
               "a weight per formation");
-constexpr f32 kRushShare = 0.25f;  // of the rounds the team can stage in
-constexpr f32 kLateShare = 0.25f;
+constexpr f32 kRushShare = 0.35f;  // of the rounds the team can stage in
+constexpr f32 kLateShare = 0.20f;
 
 const char* const kFormationNames[] = {"stack", "split", "lurk", "fake"};
 const char* const kTempoNames[] = {"rush", "default", "late"};

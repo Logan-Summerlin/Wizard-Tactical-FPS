@@ -75,8 +75,8 @@ enum class BotFormation : u8 {
 // When the Covenant moves onto the site.
 enum class BotTempo : u8 {
     Rush,     // at once, without staging
-    Default,  // staged, 12-26 s into the round
-    Late,     // staged, 30-42 s into the round
+    Default,  // staged, 4-11 s after both groups can be in place
+    Late,     // staged, 13-21 s after that
     Count,
 };
 const char* bot_formation_name(BotFormation f);

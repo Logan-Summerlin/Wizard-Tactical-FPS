@@ -3,6 +3,8 @@
 // plans (site choice varies between rounds but repeats for the same seed).
 #include <doctest.h>
 
+#include <cmath>
+
 #include "bot_test_util.h"
 
 using namespace game;
@@ -160,6 +162,30 @@ TEST_CASE("bot team: the Covenant executes no earlier than it can have staged be
         CAPTURE(seed);
         CHECK(p.execute_tick >= sim.w->tick() + seconds_to_ticks(site->route[0].stage_seconds + 4.0f) - 2u);
     }
+}
+
+TEST_CASE("bot team: the wait before the execute follows the map, not the round clock (compact maps)") {
+    // Regression: a late execute was a share of the round time (26-37 s of 100 s), so on a map whose
+    // sites are 13 s away the Covenant stood staged for half a minute.
+    const std::vector<u8> map = btest::lanes_map();
+    game::SunderRules rules = btest::short_rules();
+    rules.round_time = 300.0f;
+    u32 late = 0;
+    for (u64 seed = 1; seed <= 24; ++seed) {
+        BotSim sim(rules, true, seed, false, &map);
+        for (int i = 0; i < 5; ++i) sim.add("c", kTeamCovenant);
+        REQUIRE(sim.until(MatchPhase::Live, 64 * 30));
+        const TeamPlan& p = sim.director.plan(kTeamCovenant);
+        if (p.play.tempo == game::BotTempo::Rush) continue;
+        f32 staged = 0.0f;
+        for (const game::BotApproach& a : p.play.approach) {
+            staged = std::fmax(staged, sim.director.annotations().site(a.site)->route[a.route].stage_seconds);
+        }
+        CAPTURE(seed);
+        CHECK(p.execute_tick <= sim.w->tick() + seconds_to_ticks(staged + 21.0f) + 2u);
+        late += p.play.tempo == game::BotTempo::Late ? 1u : 0u;
+    }
+    CHECK(late > 0);
 }
 
 TEST_CASE("bot team: the Wardens' rotation scales with the map's rotation time (bots.md 4)") {

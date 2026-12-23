@@ -31,11 +31,12 @@ constexpr u32 kStackLead = 3;               // the Covenant this many more round
 constexpr f32 kRetakeReach = 300.0f;        // a Warden this much further out than its gather point is gathered
 constexpr f32 kRetakeWaitBase = 6.0f;       // the Wardens wait for each other this long after a plant ...
 constexpr f32 kRetakeWaitPerRotate = 0.5f;  // ... plus this share of the map's rotation time
-constexpr f32 kRegroupSeconds = 4.0f;       // the Covenant executes this long after it can have staged at the earliest
-constexpr f32 kExecuteFrom = 12.0f;         // a staged execute starts this long into the round ...
-constexpr f32 kExecuteTo = 26.0f;           // ... at the latest
-constexpr f32 kLateFrom = 0.26f;            // a late one, as a share of the round time (30-42 s of 115 s)
-constexpr f32 kLateTo = 0.37f;
+// The Covenant executes this long after both its groups can have staged: a map's size sets the
+// time, so nobody stands waiting on a small one.
+constexpr f32 kExecuteFrom = 4.0f;  // from this (time to regroup) ...
+constexpr f32 kExecuteTo = 11.0f;   // ... to this
+constexpr f32 kLateFrom = 13.0f;    // a late one
+constexpr f32 kLateTo = 21.0f;
 
 // Whether `q` is Marked by a player of `team` (Hex Mark, archetypes.md 3).
 bool marked_for(const GameWorld& w, const PlayerComponent& q, u8 team) {
@@ -193,18 +194,16 @@ void BotDirector::plan_covenant(const GameWorld& w, TeamPlan& p) {
     last_play_ = p.play;
     have_last_play_ = true;
     assign_groups(w, p, &rng);
-    // Not before every group can have reached its staging point (a timed gate on the way holds it).
     const f32 r = rng.next_f32();
-    const f32 round = w.rules().sunder.round_time;
-    const f32 after = p.play.tempo == BotTempo::Late ? round * grim::lerp(kLateFrom, kLateTo, r)
-                                                     : grim::lerp(kExecuteFrom, kExecuteTo, r);
-    f32 staged = 0.0f;
+    const bool late = p.play.tempo == BotTempo::Late;
+    const f32 wait = late ? grim::lerp(kLateFrom, kLateTo, r) : grim::lerp(kExecuteFrom, kExecuteTo, r);
+    f32 staged = 0.0f;  // when every group can have reached its staging point (a timed gate on the way holds it)
     for (const BotApproach& approach : p.play.approach) {
         const BotSite* site = ann_.site(approach.site);
         if (site) staged = grim::max(staged, site->route[approach.route].stage_seconds);
     }
     const u32 live_start = w.sunder().phase_end_tick;  // the freeze time ends here
-    p.execute_tick = live_start + seconds_to_ticks(grim::max(after, staged + kRegroupSeconds));
+    p.execute_tick = live_start + seconds_to_ticks(staged + wait);
 }
 
 // The second group of the play: bots drawn at random, never the seed's carrier (it plants with the

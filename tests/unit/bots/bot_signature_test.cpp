@@ -226,7 +226,8 @@ TEST_CASE("bot signatures: a Covenant bot throws its Grave Bell onto the site as
 }
 
 TEST_CASE("bot signatures: five a side with archetypes finish a match; Barriers rise and Marks land") {
-    BotSim sim(btest::short_rules(), true, 7, true);
+    // Seed 9: a match of nearly five minutes. In a very short one (seed 7: 97 s, 12 casts) every Mark can miss.
+    BotSim sim(btest::short_rules(), true, 9, true);
     for (int i = 0; i < 5; ++i) sim.add("c", kTeamCovenant);
     for (int i = 0; i < 5; ++i) sim.add("w", kTeamWardens);
     u32 marked_ticks = 0;

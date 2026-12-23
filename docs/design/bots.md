@@ -187,11 +187,14 @@ walked one of two paths as a group of five, every round). A play is
   second group). The chances are shared among the formations the round
   allows. The carrier is always in the main group; the second group is
   drawn at random from the others;
-* the **tempo**: rush (25%, every eco, and when the site is less than 1.5
-  staging distances from the spawn: no staging), default (50%: execute
-  12–26 s into the round) or late (25%: at 26–37% of the round time, 30–43 s
-  of 115 s). The execute is never before both groups can have staged: the
-  longer stage time plus 4 s to regroup;
+* the **tempo**: rush (35%, every eco, and when the site is less than 1.5
+  staging distances from the spawn: no staging), default (45%: execute 4–11 s
+  after both groups can have staged) or late (20%: 13–21 s after that). The
+  stage time is the longer of the two groups' way to its staging point, so
+  the execute follows the size of the map: about 13–21 s and 22–31 s into the
+  round on the compact maps. (Until 2026-12-23 the times were fixed, 12–26 s,
+  and a late one a share of the round time, 26–42 s: on a compact map the
+  Covenant stood in place for half a minute, and nobody met.);
 * the **route** of each group, drawn from the routes of its site.
 
 A play is never the same as the previous round's (up to 8 redraws). On
@@ -701,7 +704,14 @@ the primary is drawn in turn per slot and round.
 
 **Channels.** A held stream or beam (`channel` casts) is held while the
 target is within the cast's range and released beyond it; a bot fighting
-with one closes in to 85% of its range.
+with one closes in to 85% of its range. A channel starts only on a new press,
+so a trigger that is down while no channel runs (it was down when the item was
+drawn) is let go and pressed again; until 2026-12-23 a bot could stand holding
+it for up to six seconds.
+
+**Scopes.** No bot uses a zoom (the Void Lance's, the Longbow's): it shoots
+with the unzoomed spread and misses most long shots. Two bots with lances can
+miss each other until both are out of charges.
 
 **Alternate spells** (`bot_choose_alt`, looked at every 16 ticks, 6 s
 between two alternate casts, not while Blind, not Sealing or saving; the
