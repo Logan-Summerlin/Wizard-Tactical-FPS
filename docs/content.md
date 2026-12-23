@@ -117,6 +117,8 @@ WAV, 16 bit, mono, 44,100 or 22,050 Hz, peak at −1 dBFS, declared in `content/
 by `volume`, not in the file. Loops must repeat without a click. `audible` is the radius in units, and gameplay depends
 on it: bots hear by the same number.
 
+Music the game does not use yet is in [music/demos](../music/demos/README.md), with its MIDI files and source.
+
 Voice files are `content/sounds/voice/<character>/<line>.wav`, 0.3–2.0 s, 22,050 Hz mono. The committed ones are
 synthesised placeholders. To use a recording, replace the file under the same name and remove that line from the
 generator run (`--only` without `sounds`).
