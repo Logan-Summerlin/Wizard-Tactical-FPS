@@ -1,35 +1,5 @@
-# Continuous integration (ADR-0012, ADR-0014; docs/design/quality.md). Rows:
-#   Per push / pull request:
-#   - lint: clang-format, clang-tidy on the changed TUs, architecture rules,
-#     suppression reasons, golden/gate trailers, Python tool tests, design
-#     docs and arsenal, shader freshness
-#   - Linux GCC 13, Clang 18, GCC ASan + UBSan: build, unit + golden + fuzz replay tests
-#   - Linux dedicated server only (no client libraries)
-#   - Linux MinGW-w64: syntax-only compile of the Windows/D3D11 code paths
-#   - Windows MSVC 2022 (D3D11 backend): build, unit tests
-#   - fuzz-short: every libFuzzer target for 20 s (Clang 18, ASan + UBSan)
-#   - Content: fetch external tools, build all content (maps through the
-#     ericw-tools bridge), validate maps and the pack
-#   Nightly (schedule) and on demand (workflow_dispatch):
-#   - nightly-render: render regression (render_check.py), client smoke test
-#     with timedemo, the memory check of the 2 GB principle (mem_check.py:
-#     ten players on every shipped map), replay goldens on the compiled maps,
-#     a 10-minute server soak (Xvfb + Mesa llvmpipe)
-#   - nightly-tsan: ThreadSanitizer tests, spike_netsim and the dedicated
-#     server with live bots
-#   - nightly-bots: 20 headless MR12 matches of ten Sunder bots on each shipped
-#     map (content/defs/maps.gdf, 100 in all, 10-25 s each with -fast) and 10
-#     Hard-vs-Easy matches on ashford_gb (bot_matches.py, MVP_PLAN 5.5;
-#     docs/design/bots.md 8)
-#   - nightly-coverage, nightly-fuzz (10 min per target), nightly-bench
-#     (informational: timings on shared runners are not gates)
-# LLVM 18 (clang, clang-tidy, clang-format, compiler-rt, llvm-cov) is
-# installed on every Linux runner that uses it, matching the pinned presets.
-# Third-party libraries come from vcpkg (ADR-0015): every job that configures
-# CMake runs .github/actions/setup-vcpkg (the pinned vcpkg from
-# tools/fetch_tools.py and a per-job vcpkg binary cache).
-# Performance gates run on the hardware lab only, never here
-# (docs/design/hardware-lab.md).
+# Every push: the builds and tests, all content, lint and a short fuzz run. Every night and on demand: the checks that
+# need a display, compiled maps or hours. Timings on shared runners are never a gate.
 name: ci
 
 on:
@@ -37,7 +7,7 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    - cron: "17 3 * * *"   # nightly jobs
+    - cron: "17 3 * * *"
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -46,163 +16,84 @@ concurrency:
 env:
   CCACHE_DIR: ${{ github.workspace }}/.ccache
   CCACHE_MAXSIZE: 500M
-  CTEST_OUTPUT_ON_FAILURE: "1"
   VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-cache
   VCPKG_DISABLE_METRICS: "1"
 
 jobs:
   linux:
-    name: linux-${{ matrix.preset }}
+    name: ${{ matrix.preset }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        preset: [linux-gcc, linux-clang, linux-asan, linux-server]
+        include:
+          - { preset: linux-gcc, packages: "build,client", tools: "vcpkg,shdc" }
+          - { preset: linux-clang, packages: "build,client,clang", tools: "vcpkg,shdc" }
+          - { preset: linux-asan, packages: "build,client", tools: "vcpkg,shdc" }
+          - { preset: linux-server, packages: build, tools: vcpkg }
     steps:
       - uses: actions/checkout@v4
-
-      - name: Install packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            ninja-build ccache clang-18 llvm-18 libclang-rt-18-dev \
-            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
-            libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev pkg-config
-
-      - name: ccache
-        uses: actions/cache@v4
-        with:
-          path: .ccache
-          key: ccache-${{ matrix.preset }}-${{ github.sha }}
-          restore-keys: ccache-${{ matrix.preset }}-
-      - uses: ./.github/actions/setup-vcpkg
+      - uses: ./.github/actions/setup
         with:
           key: ${{ matrix.preset }}
-
-      - name: Configure
-        run: >
-          cmake --preset ${{ matrix.preset }}
-          -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-
-      - name: Build
-        run: cmake --build --preset ${{ matrix.preset }} -j 4
-
-      - name: Unit and golden tests
-        if: matrix.preset != 'linux-server'
-        env:
-          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
-          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1:suppressions=${{ github.workspace }}/tools/ci/ubsan.supp
-        run: ctest --preset ${{ matrix.preset }} -j 2
-
-      - name: Server-only tests
-        if: matrix.preset == 'linux-server'
-        run: ctest --test-dir build/linux-server -j 2 --output-on-failure
-
-      - name: Design-tool checks
-        if: matrix.preset == 'linux-gcc'
-        run: |
-          python3 tools/design/check_arsenal.py
-          python3 tools/design/update_docs.py --check
-
-  mingw:
-    name: mingw-syntax (Windows code paths)
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install MinGW-w64 (and what vcpkg's SDL3 build needs)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends g++-mingw-w64-x86-64-posix ninja-build \
-            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
-            libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev pkg-config
-      - uses: ./.github/actions/setup-vcpkg
-        with:
-          key: mingw
-      - name: Third-party headers (configuring linux-gcc runs vcpkg install)
-        run: cmake --preset linux-gcc
-      - name: Syntax-check engine/game/apps for Windows (D3D11 and GL)
-        run: >
-          python3 tools/ci/mingw_check.py --compiler x86_64-w64-mingw32-g++-posix -j 4
-          --deps build/linux-gcc/vcpkg_installed/x64-linux-grim/include
+          packages: ${{ matrix.packages }}
+          tools: ${{ matrix.tools }}
+      - run: python3 tools/dev.py test --preset ${{ matrix.preset }} -j 4
 
   windows:
     name: windows-msvc (D3D11)
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup-vcpkg
+      - uses: ./.github/actions/setup
         with:
           key: windows-msvc
-      - name: Configure
-        run: cmake --preset windows-msvc
-      - name: Build
-        shell: pwsh
-        run: |
-          cmake --build --preset windows-msvc --parallel 2>&1 | Tee-Object -FilePath build-msvc.log
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: No MSVC warnings (compiler, command line, linker)
-        # /WX already turns C#### into errors; this also catches D#### command-line and LNK####
-        # warnings, which /WX does not cover (quality.md section 1: 0 warnings on MSVC).
-        shell: pwsh
-        run: |
-          $w = Select-String -Path build-msvc.log -Pattern "warning [A-Z]+\d{4}" | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique
-          Write-Output "MSVC warnings: $($w.Count)"
-          $w | ForEach-Object { Write-Output $_ }
-          if ($w.Count -gt 0) { exit 1 }
-      - name: Unit tests
-        run: ctest --preset windows-msvc -j 2
+      - run: cmake --preset windows-msvc
+      - uses: ./.github/actions/msvc-build
+        with:
+          preset: windows-msvc
+      - run: ctest --preset windows-msvc -j 2
 
   content:
-    name: content (tools, maps, defs, shaders)
+    name: content and project definitions
     runs-on: ubuntu-24.04
+    env:
+      BIN: build/linux-server/bin
+      BASE: build/linux-server/base
     steps:
       - uses: actions/checkout@v4
-      - name: Install packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build ccache python3-numpy python3-pil
-      - uses: ./.github/actions/setup-vcpkg
+      - uses: ./.github/actions/setup
         with:
-          key: linux-server
-      - name: Fetch external tools (sokol-shdc, ericw-tools)
-        run: python3 tools/fetch_tools.py
-      - name: Shaders are up to date
-        run: python3 tools/gen_shaders.py --check
-      - name: Generated placeholder assets validate
+          key: linux-server-content
+          packages: build
+          tools: vcpkg,ericw
+      - name: Generated assets
         run: python3 tools/content_gen/generate_assets.py --validate-only
-      - name: Build tools (server preset, no client)
+      - name: Tools
         run: |
           cmake --preset linux-server
-          cmake --build --preset linux-server -j 4 --target texc modelc grimc pakc defc
-      - name: Project definitions (manifest, entity schema, generated FGD and catalogue, map entities)
+          cmake --build --preset linux-server -j 4 --target texc modelc grimc pakc defc grim_sandbox
+      - name: Content
+        run: python3 tools/build_content.py --bin $BIN --out $BASE -j 4 --pack
+      - name: Definitions, map entities and map rules
         run: python3 tools/dev.py validate --preset linux-server -j 4
-      - name: Build all content
-        run: python3 tools/build_content.py --bin build/linux-server/bin --out build/linux-server/base -j 4 --pack
-      - name: Validate compiled maps
+      - name: Compiled maps and the pack
         run: |
-          for m in build/linux-server/base/maps/*.gbsp; do
-            build/linux-server/bin/grimc validate "$m" --schema content/defs/entities.gdf --project content/game.gdf
+          for map in $BASE/maps/*.gbsp; do
+            $BIN/grimc validate "$map" --schema content/defs/entities.gdf --project content/game.gdf
           done
-      - name: The game's map rules on the shipped map (PROJECT_PLAN 14.7, docs/design/map-rules.md)
+          $BIN/pakc verify $BASE/pak0.gpk
+      - name: The sandbox example, a second project on the engine alone
+        env:
+          SANDBOX: examples/sandbox/content
+          OUT: build/linux-server/sandbox
         run: |
-          cmake --build --preset linux-server -j 4 --target grim_tests_bots
-          GRIM_MAP_RULES_BASE=build/linux-server/base GRIM_MAP_RULES_REQUIRED=1 \
-            build/linux-server/bin/grim_tests_bots "-tc=map rules*" --no-intro
-      - name: Verify the pack
-        run: build/linux-server/bin/pakc verify build/linux-server/base/pak0.gpk
-      - name: Sandbox example end to end (a second project on the engine alone, ADR-0016)
-        run: |
-          cmake --build --preset linux-server -j 4 --target grim_sandbox
-          mkdir -p build/linux-server/sandbox/maps
-          build/linux-server/bin/grimc bridge examples/sandbox/content/maps/coin_room.map \
-            -o build/linux-server/sandbox/maps/coin_room.gbsp --textures examples/sandbox/content/textures \
-            --ericw tools/bin/ericw-tools --work build/linux-server/sandbox/work \
-            --project examples/sandbox/content/game.gdf --schema examples/sandbox/content/defs/entities.gdf
-          build/linux-server/bin/grimc validate build/linux-server/sandbox/maps/coin_room.gbsp \
-            --schema examples/sandbox/content/defs/entities.gdf --project examples/sandbox/content/game.gdf
-          build/linux-server/bin/grim_sandbox -basedir examples/sandbox/content -game build/linux-server/sandbox
+          mkdir -p $OUT/maps
+          project="--schema $SANDBOX/defs/entities.gdf --project $SANDBOX/game.gdf"
+          $BIN/grimc bridge $SANDBOX/maps/coin_room.map -o $OUT/maps/coin_room.gbsp --textures $SANDBOX/textures \
+            --ericw tools/bin/ericw-tools --work $OUT/work $project
+          $BIN/grimc validate $OUT/maps/coin_room.gbsp $project
+          $BIN/grim_sandbox -basedir $SANDBOX -game $OUT
       - uses: actions/upload-artifact@v4
         with:
           name: base-content
@@ -210,91 +101,31 @@ jobs:
           retention-days: 7
 
   lint:
-    name: lint (format, tidy, arch, suppressions, goldens, tool tests)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0   # check_goldens and tidy --changed need the pushed range
-      - name: Install packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            ninja-build clang-18 clang-tidy-18 clang-format-18 clang-tools-18 llvm-18 libclang-rt-18-dev \
-            python3-numpy python3-pil \
-            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
-            libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev pkg-config
-      - name: Range
-        id: range
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            base="${{ github.event.pull_request.base.sha }}"
-          else
-            base="${{ github.event.before }}"
-          fi
-          # A new branch (all-zero "before") or a force push: compare with main.
-          if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
-            base=$(git merge-base origin/main HEAD 2>/dev/null || git rev-parse HEAD~1)
-          fi
-          echo "base=$base" >> "$GITHUB_OUTPUT"
-      - name: clang-format (whole tree)
-        run: python3 tools/ci/format.py --check --clang-format clang-format-18
-      - name: Architecture rules
-        run: python3 tools/ci/check_arch.py
-      - name: Suppression reasons
-        run: python3 tools/ci/check_suppressions.py
-      - name: Documentation references in comments
-        run: python3 tools/ci/check_doc_refs.py
-      - name: Golden and gate trailers
-        run: python3 tools/ci/check_goldens.py --base "${{ steps.range.outputs.base }}" --head "${{ github.sha }}"
-      - name: Python tool tests
-        run: python3 -m unittest discover -s tools/ci/tests
-      - name: Design documents and arsenal
-        run: |
-          python3 tools/design/check_arsenal.py
-          python3 tools/design/update_docs.py --check
-      - uses: ./.github/actions/setup-vcpkg
+          fetch-depth: 0  # clang-tidy checks what changed since the base commit
+      - uses: ./.github/actions/setup
         with:
           key: lint
-      - name: Configure Clang 18 (compile_commands.json for clang-tidy)
-        run: >
-          cmake --preset linux-clang -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18
-          -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-      - name: clang-tidy (changed TUs and their includers)
-        run: >
-          python3 tools/ci/tidy.py --build build/linux-clang -j 4 --changed
-          --base "${{ steps.range.outputs.base }}" --clang-tidy clang-tidy-18
+          packages: build,client,clang
+      - name: Lint
+        env:
+          PUSHED: ${{ github.ref == 'refs/heads/main' && github.event.before || '' }}
+          TARGET: origin/${{ github.base_ref || 'main' }}
+        run: python3 tools/dev.py lint --base "${PUSHED:-$TARGET}" -j 4
 
-  fuzz-short:
+  fuzz:
     name: fuzz (20 s per target)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Install packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build ccache clang-18 llvm-18 libclang-rt-18-dev \
-            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
-            libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev pkg-config
-      - name: ccache
-        uses: actions/cache@v4
-        with:
-          path: .ccache
-          key: ccache-linux-fuzz-${{ github.sha }}
-          restore-keys: ccache-linux-fuzz-
-      - uses: ./.github/actions/setup-vcpkg
+      - uses: ./.github/actions/setup
         with:
           key: linux-fuzz
-      - name: Configure
-        run: cmake --preset linux-fuzz -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-      - name: Build the fuzz targets
-        run: |
-          targets=$(cmake --build build/linux-fuzz --target help | sed -n 's/^\(grim_fuzz_[a-z0-9_]*\):.*/\1/p' | sort -u)
-          cmake --build build/linux-fuzz -j 4 $(for t in $targets; do printf -- '--target %s ' "$t"; done)
-      - name: Fuzz
-        run: python3 tools/ci/fuzz.py --build build/linux-fuzz --seconds 20 --jobs 4 --json build/linux-fuzz/fuzz.json
+          packages: build,client,clang
+      - run: python3 tools/dev.py test-fuzz --seconds 20 -j 8
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -302,218 +133,58 @@ jobs:
           path: build/linux-fuzz/fuzz/crashes
           retention-days: 14
 
-  nightly-render:
-    name: nightly render, smoke, memory, replay, soak (Xvfb + llvmpipe)
+  nightly:
+    name: nightly ${{ matrix.name }}
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: render, replay, soak
+            key: linux-gcc
+            run: |
+              python3 tools/dev.py test-render --preset linux-gcc -j 4 || failed=1
+              python3 tools/dev.py test-replay --preset linux-gcc -j 4 || failed=1
+              python3 tools/ci/soak.py --minutes 10 || failed=1
+              exit ${failed:-0}
+          - name: bots
+            key: linux-server
+            run: python3 tools/dev.py test-bots --preset linux-server --matches 20 -j 4
+          - name: ThreadSanitizer
+            key: linux-tsan
+            run: python3 tools/dev.py test-tsan --preset linux-server -j 4
+          - name: coverage
+            key: linux-coverage
+            run: python3 tools/dev.py coverage -j 4
+          - name: fuzz
+            key: linux-fuzz
+            run: python3 tools/dev.py test-fuzz --seconds 600 -j 8
     steps:
       - uses: actions/checkout@v4
-      - name: Install packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            ninja-build xvfb mesa-utils libgl1-mesa-dri python3-numpy python3-pil \
-            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
-            libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev pkg-config
-      - name: Fetch external tools
-        run: python3 tools/fetch_tools.py --only ericw
-      - uses: ./.github/actions/setup-vcpkg
+      - uses: ./.github/actions/setup
         with:
-          key: linux-gcc
-      - name: Build
-        run: |
-          cmake --preset linux-gcc
-          cmake --build --preset linux-gcc -j 4
-          cmake --build build/linux-gcc --target content
-      - name: Render regression
+          key: ${{ matrix.key }}
+          packages: build,client,clang,display
+          tools: vcpkg,shdc,ericw
+      - name: Run
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
-        run: >
-          xvfb-run -a -s "-screen 0 1280x720x24"
-          python3 tools/ci/render_check.py --build build/linux-gcc --json build/linux-gcc/render_check.json
-      - name: Smoke test and timedemo
-        if: always()
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        run: >
-          xvfb-run -a -s "-screen 0 1280x720x24"
-          python3 tools/ci/smoke.py --build build/linux-gcc --json build/linux-gcc/smoke.json
-      - name: Memory check (2 GB principle, ten players per shipped map)
-        if: always()
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        run: >
-          xvfb-run -a -s "-screen 0 1280x720x24"
-          python3 tools/ci/mem_check.py --build build/linux-gcc --json build/linux-gcc/mem_check.json
-      - name: Replay goldens (scenarios and the compiled maps)
-        if: always()
-        run: python3 tools/ci/replay.py --build build/linux-gcc --json build/linux-gcc/replay.json
-      - name: Server soak (10 minutes, bots, map cycle)
-        if: always()
-        run: >
-          python3 tools/ci/soak.py --build build/linux-gcc --base build/linux-gcc/base --minutes 10
-          --json build/linux-gcc/soak.json
+        run: ${{ matrix.run }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: nightly-render
+          name: nightly-${{ matrix.key }}
           path: |
-            build/linux-gcc/render_check
-            build/linux-gcc/smoke
-            build/linux-gcc/mem_check
-            build/linux-gcc/*.json
+            build/*/render_check/cases
+            build/*/smoke
+            build/*/mem_check
+            build/*/replay
+            build/*/soak
+            build/*/bot_matches
+            build/*/coverage/html
+            build/*/fuzz/crashes
+            build/*/fuzz/logs
           retention-days: 14
-
-  nightly-tsan:
-    name: nightly ThreadSanitizer (tests, netsim, live bots)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build clang-18 llvm-18 libclang-rt-18-dev \
-            python3-numpy python3-pil \
-            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
-            libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev pkg-config
-      - name: Fetch external tools
-        run: python3 tools/fetch_tools.py --only ericw
-      - uses: ./.github/actions/setup-vcpkg
-        with:
-          key: nightly-tsan
-      - name: Content (maps for the live-bot run)
-        run: |
-          cmake --preset linux-server
-          cmake --build --preset linux-server -j 4 --target texc modelc grimc pakc
-          python3 tools/build_content.py --bin build/linux-server/bin --out build/linux-gcc/base -j 4
-      - name: TSan tests, spike_netsim, dedicated server with bots
-        run: python3 tools/dev.py test-tsan --preset linux-gcc -j 4 --json build/tsan.json
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: nightly-tsan
-          path: build/tsan.json
-          retention-days: 14
-
-  nightly-bots:
-    name: nightly headless bot matches (MR12, Sunder bots)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build python3-numpy python3-pil
-      - name: Fetch external tools
-        run: python3 tools/fetch_tools.py --only ericw
-      - uses: ./.github/actions/setup-vcpkg
-        with:
-          key: nightly-bots
-      - name: Build the dedicated server and tools, content
-        run: |
-          cmake --preset linux-server
-          cmake --build --preset linux-server -j 4 --target spellstrike_ds texc modelc grimc pakc defc
-          python3 tools/build_content.py --bin build/linux-server/bin --out build/linux-server/base -j 4
-      - name: Bot matches (failure and balance checks)
-        run: |
-          python3 tools/ci/bot_matches.py --build build/linux-server --base build/linux-server/base \
-            --map shipped --matches 20 --demos 2 --check-balance -j 4 \
-            --json build/bot_matches.json --keep-logs build/bot_matches_logs
-          # The skill check on the gray box (ashford_keep's skill gap is open: docs/design/bots.md 8).
-          python3 tools/ci/bot_matches.py --build build/linux-server --base build/linux-server/base \
-            --map ashford_gb --matches 0 --skill-matches 10 --check-balance -j 4 \
-            --json build/bot_matches_skill.json --keep-logs build/bot_matches_logs/skill
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: nightly-bots
-          path: |
-            build/bot_matches.json
-            build/bot_matches_skill.json
-            build/bot_matches_logs
-          retention-days: 14
-
-  nightly-coverage:
-    name: nightly coverage (Clang 18)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build clang-18 llvm-18 libclang-rt-18-dev \
-            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
-            libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev pkg-config
-      - uses: ./.github/actions/setup-vcpkg
-        with:
-          key: linux-coverage
-      - name: Coverage
-        run: python3 tools/dev.py coverage -j 4 --json build/coverage-dev.json
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: coverage
-          path: |
-            build/linux-coverage/coverage
-            build/coverage-dev.json
-          retention-days: 14
-
-  nightly-fuzz:
-    name: nightly fuzz (10 min per target)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 300
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build clang-18 llvm-18 libclang-rt-18-dev \
-            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
-            libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev pkg-config
-      - uses: ./.github/actions/setup-vcpkg
-        with:
-          key: linux-fuzz
-      - name: Fuzz
-        run: python3 tools/dev.py test-fuzz --seconds 600 -j 8 --json build/fuzz-dev.json
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: nightly-fuzz
-          path: |
-            build/linux-fuzz/fuzz/crashes
-            build/linux-fuzz/fuzz/merged
-            build/fuzz-dev.json
-          retention-days: 14
-
-  nightly-bench:
-    name: nightly benchmarks (informational)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build \
-            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
-            libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev pkg-config
-      - uses: ./.github/actions/setup-vcpkg
-        with:
-          key: linux-release
-      - name: Benchmarks against the committed baseline
-        run: python3 tools/dev.py benchmark -j 4 --json build/bench-dev.json
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: bench
-          path: build/bench-dev.json
-          retention-days: 30
+          if-no-files-found: ignore

@@ -1,109 +1,55 @@
 #!/usr/bin/env python3
-"""Prepare a Linux machine or cloud container to build and test the repository.
+"""Prepares an Ubuntu 24.04 machine or cloud container: the apt packages, tools/fetch_tools.py, and one configure run
+per preset, which fills vcpkg's binary cache: later build directories need not compile the third-party libraries.
 
-Runs, in order (each step can be skipped):
-
-  1. apt packages: the Ubuntu 24.04 list of BUILDING.md section 1 (compilers,
-     Ninja, ccache, the client's X11/Wayland/GL/audio headers, Xvfb, numpy and
-     Pillow) plus the MinGW-w64 cross compiler (`dev.py lint` runs the Windows
-     syntax check with it). Needs root or sudo.          [--no-apt]
-  2. tools/fetch_tools.py: the pinned vcpkg, sokol-shdc and ericw-tools.
-  3. The vcpkg binary cache: configures each preset of --presets once (default
-     linux-gcc and linux-asan), so vcpkg builds the third-party libraries of
-     their triplets now and stores them in its binary cache
-     (VCPKG_DEFAULT_BINARY_CACHE, default ~/.cache/vcpkg/archives). Later
-     build directories of those triplets, also `dev.py test-sanitize`, then
-     restore the libraries instead of rebuilding them.    [--presets ""]
-
---git-assets makes vcpkg rebuild GitHub archive downloads with git
-(tools/vcpkg_git_assets.py; the CMake option GRIM_VCPKG_GIT_ASSETS, set here
-through the environment variable of the same name) for networks that refuse
-GitHub's archive URLs but allow git clones. Set GRIM_VCPKG_GIT_ASSETS=1 in
-the environment of later sessions too, unless the binary cache has every
-library they need.
-
-As a cloud environment's setup script (it runs in the directory that holds
-the checkout):
-
-    cd Wizard-Tactical-FPS && python3 tools/setup_env.py --git-assets
-
-Usage:  python3 tools/setup_env.py [--no-apt] [--no-fetch] [--presets "linux-gcc linux-asan"]
-                                   [--git-assets] [--dry-run]
-Exit status 0 when every step passed, 1 when one failed. Python >= 3.10, stdlib only.
+--git-assets makes vcpkg rebuild GitHub's archive downloads from git clones (tools/vcpkg_git_assets.py), for networks
+that refuse the archives. Set GRIM_VCPKG_GIT_ASSETS=1 in later sessions too, unless the cache has every library.
 """
 from __future__ import annotations
 
 import argparse
 import os
 import shlex
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-
-# BUILDING.md section 1 (the CI list), plus the MinGW-w64 cross compiler.
-APT_PACKAGES = (
-    "ninja-build", "ccache", "clang-18", "llvm-18", "libclang-rt-18-dev", "clang-format-18", "clang-tidy-18",
-    "libx11-dev", "libxext-dev", "libxrandr-dev", "libxcursor-dev", "libxi-dev", "libxss-dev", "libxfixes-dev",
-    "libxkbcommon-dev", "libwayland-dev", "wayland-protocols", "libgl1-mesa-dev", "libegl1-mesa-dev",
-    "libasound2-dev", "libpulse-dev", "libdbus-1-dev", "libudev-dev", "pkg-config", "xvfb", "mesa-utils",
-    "libgl1-mesa-dri", "python3-numpy", "python3-pil", "g++-mingw-w64-x86-64-posix",
-)
-DEFAULT_PRESETS = "linux-gcc linux-asan"
-
-
-def apt_commands(is_root: bool) -> list[list[str]]:
-    sudo = [] if is_root else ["sudo"]
-    env = ["env", "DEBIAN_FRONTEND=noninteractive"]
-    return [sudo + ["apt-get", "update", "-q"],
-            sudo + env + ["apt-get", "install", "-y", "-q", "--no-install-recommends", *APT_PACKAGES]]
+APT_PACKAGES = {
+    "build": "ninja-build ccache pkg-config python3-numpy python3-pil",
+    "client": "libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxfixes-dev libxkbcommon-dev "
+              "libwayland-dev wayland-protocols libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev "
+              "libdbus-1-dev libudev-dev",
+    "clang": "clang-18 llvm-18 libclang-rt-18-dev clang-format-18 clang-tidy-18 clang-tools-18",
+    "display": "xvfb mesa-utils libgl1-mesa-dri",
+    "mingw": "g++-mingw-w64-x86-64-posix",
+}
 
 
-def plan(args: argparse.Namespace, is_root: bool) -> list[tuple[str, list[str]]]:
-    """The (name, command) steps to run, in order."""
-    steps: list[tuple[str, list[str]]] = []
-    if not args.no_apt:
-        names = ("apt update", "apt install")
-        steps += list(zip(names, apt_commands(is_root)))
-    py = sys.executable or "python3"
-    if not args.no_fetch:
-        steps.append(("fetch tools", [py, "tools/fetch_tools.py"]))
-    for preset in args.presets.split():
-        steps.append((f"vcpkg cache: {preset}", ["cmake", "--preset", preset]))
-    return steps
-
-
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0],
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--packages", default=",".join(APT_PACKAGES), help="groups of apt packages (default %(default)s)")
     ap.add_argument("--no-apt", action="store_true", help="skip the apt packages")
     ap.add_argument("--no-fetch", action="store_true", help="skip tools/fetch_tools.py")
-    ap.add_argument("--presets", default=DEFAULT_PRESETS,
-                    help=f"presets to configure for the vcpkg binary cache (default \"{DEFAULT_PRESETS}\"; "
-                         "\"\" for none)")
-    ap.add_argument("--git-assets", action="store_true",
-                    help="rebuild GitHub archive downloads with git (GRIM_VCPKG_GIT_ASSETS=1)")
+    ap.add_argument("--presets", default="linux-gcc linux-asan", help='presets to configure ("" for none)')
+    ap.add_argument("--git-assets", action="store_true", help="rebuild GitHub archives from git clones")
     ap.add_argument("--dry-run", action="store_true", help="print the commands only")
-    args = ap.parse_args(argv)
-
-    is_root = hasattr(os, "geteuid") and os.geteuid() == 0
-    if not args.no_apt and not is_root and not shutil.which("sudo"):
-        print("setup_env: apt packages need root or sudo (or pass --no-apt)", file=sys.stderr)
-        return 1
-    env = dict(os.environ)
-    if args.git_assets:
-        env["GRIM_VCPKG_GIT_ASSETS"] = "1"
-    for name, cmd in plan(args, is_root):
-        print(f"setup_env: {name}: {' '.join(shlex.quote(c) for c in cmd)}", flush=True)
-        if args.dry_run:
-            continue
-        code = subprocess.run(cmd, cwd=ROOT, env=env, check=False).returncode
-        if code != 0:
-            print(f"setup_env: {name}: FAILED (exit {code})", file=sys.stderr)
+    a = ap.parse_args()
+    root = [] if os.geteuid() == 0 else ["sudo"]
+    steps = []
+    if a.packages and not a.no_apt:
+        apt = [*root, "env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "-q", "-y"]
+        packages = [name for group in a.packages.split(",") for name in APT_PACKAGES[group].split()]
+        steps += [[*apt, "update"], [*apt, "install", "--no-install-recommends", *packages]]
+    if not a.no_fetch:
+        steps.append([sys.executable, "tools/fetch_tools.py"])
+    steps += [["cmake", "--preset", preset] for preset in a.presets.split()]
+    env = {**os.environ, **({"GRIM_VCPKG_GIT_ASSETS": "1"} if a.git_assets else {})}
+    for step in steps:
+        print(f"setup_env: {shlex.join(step)}", flush=True)
+        if not a.dry_run and subprocess.run(step, cwd=ROOT, env=env).returncode != 0:
+            print(f"setup_env: FAILED: {step[0]}", file=sys.stderr)
             return 1
-    print("setup_env: OK")
     return 0
 
 

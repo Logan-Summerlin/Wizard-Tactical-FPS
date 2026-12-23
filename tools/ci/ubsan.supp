@@ -1,5 +1,2 @@
-# UBSan suppressions for third-party code (UBSAN_OPTIONS=suppressions=...).
-# ENet's fragment bitmask shifts 1 << 31 on a signed int (protocol.c);
-# harmless on every target compiler, not our code to patch (third_party policy).
-# vcpkg builds ENet in <vcpkg>/buildtrees/enet/src/<ref>.clean/ (ADR-0015).
+# ENet's fragment bitmask shifts 1 << 31 on a signed int. The path is vcpkg's build tree.
 shift-base:/buildtrees/enet/src/*/protocol.c

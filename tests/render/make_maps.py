@@ -1,41 +1,11 @@
 #!/usr/bin/env python3
-"""Generate the purpose-built render test maps: tests/data/maps/render/rt_*.map.
+"""Generates the render test maps rt_*.map (render_check.py runs this).
 
-Each map is tiny (compiles in a few seconds with grimc bridge) and isolates
-one group of renderer features (QA principles section 8; tests/render/README.md):
-
-    rt_hall   texture filtering and perspective correction: a 6 000-unit hall
-              with a checkerboard floor (rt_checker) running toward the
-              horizon; linear fog from info_map_params (r_fog 0 / 1)
-    rt_depth  depth buffering and near-plane clipping: interpenetrating brush
-              entities (func_wall: no CSG between models, so the depth buffer
-              resolves the intersections), a func_wall sunk into the floor
-    rt_light  lightmaps and shadows: a white point light behind an occluder
-              pillar, red / green / blue lights overlapping on the floor, a
-              style-6 light ("zzaaaaaaaa": 'z' at t 0..0.2 s, 'a' after)
-    rt_sky    sky cube map: sky walls above a low parapet and a sky ceiling
-    rt_trans  transparency: a *water1 pool with an orange block under the
-              surface, an alpha-tested {grate1 fence (func_wall) in front of
-              an orange wall
-    rt_vis    visibility culling: room A, room C directly behind A's east wall,
-              connected only by a U-shaped corridor, so C is outside A's PVS
-
-The generator uses tools/content_gen/mapgen (the same library as the shipping
-gray-box maps) and is deterministic: the committed .map files must match its
-output (--check). Every entity class and key is validated against
-editor/trenchbroom/spellstrike.fgd.
-
-Usage:
-    python3 tests/render/make_maps.py            # write tests/data/maps/render/*.map
-    python3 tests/render/make_maps.py --check    # exit 1 if a committed map is stale
-    python3 tests/render/make_maps.py rt_light   # one map
-
-Needs numpy (mapgen.negspace). Camera positions used by the cases are in
-tests/render/cases.json; keep them in sync when a layout changes.
+Each map isolates one group of renderer features and compiles in seconds. The cameras of tests/render/cases.json
+belong to these layouts. Usage: make_maps.py OUTPUT_DIRECTORY
 """
 from __future__ import annotations
 
-import argparse
 import sys
 from pathlib import Path
 
@@ -46,12 +16,9 @@ from mapgen import MapFile, NegativeSpace, box, brush_entity, hollow_room, point
 from mapgen import textures as texdb  # noqa: E402
 from mapgen.fgd import check_entities, load_fgd  # noqa: E402
 
-OUT = ROOT / "tests" / "data" / "maps" / "render"
 SPAWN_Z = 40
 
-# Test-only textures (tests/render/textures/*.png). render_check.py compiles
-# them with texc into its game directory and adds them to the texture
-# directory grimc reads sizes from.
+# tests/render/textures/rt_checker.png; render_check.py compiles it.
 texdb.WORLD_TEXTURES.setdefault("rt_checker", (128, 128))
 
 
@@ -72,24 +39,19 @@ def _light(m: MapFile, pos, value: float, color=(255, 255, 255), style: int = 0,
 
 def rt_hall() -> MapFile:
     m = _base("rt_hall - render test: texture filtering, perspective correction, fog", 96)
-    # Interior x -128..6016, y -512..512, z 0..256: the checkerboard (32-unit
-    # squares) reaches about 1.5 degrees below the horizon from eye height 24.
-    m.world(hollow_room((-128, -512, 0), (6016, 512, 256), 32,
-                        floor="rt_checker", walls="gb_wall", ceiling="gb_ceil"))
+    # From eye height 24 the checkerboard (32-unit squares) reaches about 1.5 degrees below the horizon.
+    m.world(hollow_room((-128, -512, 0), (6016, 512, 256), 32, floor="rt_checker", walls="gb_wall", ceiling="gb_ceil"))
     for x in range(256, 6016, 1024):
         _light(m, (x, 0, 224), 260, wait=0.4)
     m.add(point_entity("info_player_start", (0, 0, SPAWN_Z), angle=0))
-    # Linear fog (render cases switch it with r_fog 0 / 1).
     m.add(point_entity("info_map_params", (0, 0, 128), fog_color=(120, 128, 150), fog_start=256, fog_end=3072))
     return m
 
 
 def rt_depth() -> MapFile:
     m = _base("rt_depth - render test: depth buffer, interpenetrating brush entities, near plane", 64)
-    m.world(hollow_room((-512, -512, 0), (512, 512, 320), 32,
-                        floor="gb_floor", walls="gb_wall", ceiling="gb_ceil"))
-    # Brush entities are separate BSP models: qbsp does not CSG them against
-    # each other or the world, so these intersections are resolved per pixel.
+    m.world(hollow_room((-512, -512, 0), (512, 512, 320), 32, floor="gb_floor", walls="gb_wall", ceiling="gb_ceil"))
+    # qbsp does not cut brush entities at each other or at the world: the depth buffer resolves these intersections.
     m.add(brush_entity("func_wall", box((64, -96, 0), (224, 96, 160), "gb_orange")))
     m.add(brush_entity("func_wall", prism((144, 0), 104, 6, 40, 120, "gb_blue")))
     m.add(brush_entity("func_wall", box((-224, -224, -24), (-96, -96, 96), "gb_blue")))   # sunk into the floor
@@ -104,14 +66,11 @@ def rt_depth() -> MapFile:
 
 def rt_light() -> MapFile:
     m = _base("rt_light - render test: lightmaps, shadows, coloured light, light styles", 8)
-    m.world(hollow_room((-512, -384, 0), (512, 384, 256), 32,
-                        floor="gb_floor", walls="gb_wall", ceiling="gb_ceil"))
-    # West: a white point light and an occluder pillar: shadow on the floor
-    # and the wall toward +x.
+    m.world(hollow_room((-512, -384, 0), (512, 384, 256), 32, floor="gb_floor", walls="gb_wall", ceiling="gb_ceil"))
+    # West: a white point light and a pillar that throws its shadow on the floor and the +x wall.
     m.world(box((-288, -32, 0), (-224, 32, 192), "gb_trim"))
     _light(m, (-416, 0, 96), 320, wait=0.5)
-    # East: low red, green and blue lights (reach 180 units) whose pools
-    # overlap at the edges (additive mixing: yellow, magenta, cyan).
+    # East: red, green and blue lights that reach 180 units; their pools overlap at the edges.
     _light(m, (192, -160, 64), 360, (255, 32, 32), wait=2.0)
     _light(m, (352, -160, 64), 360, (32, 255, 32), wait=2.0)
     _light(m, (272, -16, 64), 360, (32, 32, 255), wait=2.0)
@@ -123,9 +82,7 @@ def rt_light() -> MapFile:
 
 def rt_sky() -> MapFile:
     m = _base("rt_sky - render test: sky cube map", 32)
-    # Floor, a 64-unit parapet, sky walls above it and a sky ceiling. qbsp
-    # makes a whole brush sky if any face is sky, so sky and wall parts are
-    # separate brushes.
+    # One sky face makes the whole brush sky, so the parapet and the sky walls above it are separate brushes.
     lo, hi, t, top = -256, 256, 32, 384
     m.world(box((lo - t, lo - t, -t), (hi + t, hi + t, 0), "gb_floor"))
     m.world(box((lo - t, lo - t, top), (hi + t, hi + t, top + t), "sky_dusk"))
@@ -143,8 +100,7 @@ def rt_sky() -> MapFile:
 
 def rt_trans() -> MapFile:
     m = _base("rt_trans - render test: translucent water, alpha-tested grate", 48)
-    m.world(hollow_room((-384, -320, -160), (384, 320, 224), 32,
-                        floor="gb_floor", walls="gb_wall", ceiling="gb_ceil"))
+    m.world(hollow_room((-384, -320, -160), (384, 320, 224), 32, floor="gb_floor", walls="gb_wall", ceiling="gb_ceil"))
     # Rim around the pool (x -224..224, y -160..160), top at z 0.
     rim = {"top": "gb_floor", "all": "gb_trim"}
     m.world(box((-384, -320, -160), (384, -160, 0), rim))
@@ -182,45 +138,21 @@ def rt_vis() -> MapFile:
     return m
 
 
-MAPS = {f.__name__: f for f in (rt_hall, rt_depth, rt_light, rt_sky, rt_trans, rt_vis)}
-
-
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("maps", nargs="*", help="map names (default: all)")
-    ap.add_argument("--out", default=str(OUT), help="output directory (default tests/data/maps/render)")
-    ap.add_argument("--check", action="store_true", help="only verify the committed files are up to date")
-    args = ap.parse_args()
-    unknown = sorted(set(args.maps) - set(MAPS))
-    if unknown:
-        print(f"unknown map(s): {', '.join(unknown)}; known: {', '.join(MAPS)}")
+    if len(sys.argv) != 2:
+        print(__doc__, file=sys.stderr)
         return 2
+    out = Path(sys.argv[1])
+    out.mkdir(parents=True, exist_ok=True)
     classes = load_fgd(ROOT / "editor" / "trenchbroom" / "spellstrike.fgd")
-    out = Path(args.out)
-    bad = 0
-    for name, build in MAPS.items():
-        if args.maps and name not in args.maps:
-            continue
+    for build in (rt_hall, rt_depth, rt_light, rt_sky, rt_trans, rt_vis):
         m = build()
         problems = check_entities(classes, ((e.classname, e.keys.keys(), e.is_brush_entity) for e in m.all_entities()))
         if problems:
-            print(f"{name}: entities do not match spellstrike.fgd:\n  " + "\n  ".join(problems))
-            bad += 1
-            continue
-        text = m.to_text()
-        path = out / f"{name}.map"
-        if args.check:
-            current = path.read_text(encoding="ascii") if path.exists() else ""
-            if current != text:
-                print(f"{path}: STALE (run python3 tests/render/make_maps.py)")
-                bad += 1
-            else:
-                print(f"{path}: up to date")
-            continue
-        out.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="ascii", newline="\n")
-        print(f"wrote {path} ({len(m.all_entities())} entities, {m.brush_count()} brushes)")
-    return 1 if bad else 0
+            print(f"{build.__name__}: entities do not match spellstrike.fgd:\n  " + "\n  ".join(problems))
+            return 1
+        (out / f"{build.__name__}.map").write_text(m.to_text(), encoding="ascii", newline="\n")
+    return 0
 
 
 if __name__ == "__main__":

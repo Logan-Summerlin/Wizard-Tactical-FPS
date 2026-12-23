@@ -1,58 +1,32 @@
-# clang-tidy configuration (pinned to clang-tidy 18; run with tools/ci/tidy.py
-# against a Clang build's compile_commands.json):
-#
-#   cmake --preset linux-clang -B build/linux-clang
-#   python3 tools/ci/tidy.py --build build/linux-clang -j 3
-#
-# Whole families: bugprone, clang-analyzer (Clang Static Analyzer),
-# concurrency, performance, portability. Selected checks from
-# cppcoreguidelines, modernize, readability and misc. The runtime code follows
-# ADR-0001 (no exceptions/RTTI, fixed arrays, raw non-owning pointers,
-# explicit allocators, POD-first data, pointer arithmetic in codecs): checks
-# that contradict those idioms are disabled below, each with a reason. A
-# disabled check needs a "#" comment on the same or the previous line
-# (tools/ci/check_suppressions.py); the per-check counts behind each decision
-# are in the QA-1 report of agent b1-static.
+# clang-tidy 18; run by `tools/dev.py lint` on the changed files. A disabled check has its reason above it.
 Checks:
   - -*
   - bugprone-*
-  # math/geometry APIs take several same-typed parameters by design (Vec3 a, Vec3 b; f32 min, f32 max): 195 hits, no bug
+  # Math functions take several parameters of one type by design.
   - -bugprone-easily-swappable-parameters
-  # u32 x u32 offsets into buffers bounded far below 2^32 by format limits and loader checks (90 hits, no bug;
-  # the loaders are fuzzed). QA-2 decision: stays off; revisit if any format or pool can exceed 4 GiB (quality.md 6)
+  # Buffer offsets are bounded far below 2^32 by format limits and loader checks.
   - -bugprone-implicit-widening-of-multiplication-result
-  # covered by -Wconversion -Wsign-conversion (errors on GCC and Clang); this check also flags exact u16/i16 -> f32
+  # -Wconversion and -Wsign-conversion cover it; this one also flags exact conversions.
   - -bugprone-narrowing-conversions
-  # clang-tidy 18 also flags an explicit static_cast<void*>(T**) (its own suggested fix); all hits were
-  # placement new / free() in generic containers instantiated with pointer element types (Array<Cvar*>)
+  # Flags its own suggested fix in containers of pointers.
   - -bugprone-multi-level-implicit-pointer-conversion
-  # all 11 uses round values already clamped to >= 0 (colour, fixed point, LUT index); std::lround would change
-  # bit-exact texture/lightmap output at x = 0.5 - 1 ulp and add a libm call per texel
+  # The values are clamped to >= 0 before rounding; lround would change bit-exact texture output.
   - -bugprone-incorrect-roundings
   - clang-analyzer-*
-  # field order is a deliberate layout choice (hot/cold grouping, GPU/format mirrors); padding is not a defect
+  # Field order is a layout choice.
   - -clang-analyzer-optin.performance.Padding
-  # bit-flag enums are built from OR-ed values that are not enumerators (43 hits, all flag sets)
+  # Flag sets are built from OR-ed enumerators.
   - -clang-analyzer-optin.core.EnumCastOutOfRange
   - concurrency-*
   - performance-*
-  # enum underlying types are fixed explicitly where layout matters (formats, netcode); the rest stay int
+  # Underlying types are fixed where the layout matters.
   - -performance-enum-size
-  # allocator alignment and handle/user-data tagging convert integers to pointers by design
+  # Allocators and user-data handles convert integers to pointers.
   - -performance-no-int-to-ptr
-  # std::vector / std::string are load-time, tool and test code only (ADR-0001); reserve() in test loops is noise
+  # Standard containers and strings are used in tools, tests and loaders only.
   - -performance-inefficient-vector-operation
-  # same: string concatenation only happens in tools and tests, never per frame
   - -performance-inefficient-string-concatenation
   - portability-*
-  # C++ Core Guidelines: the checks that fit the engine subset (no owner<>,
-  # bounds profile, vararg, magic numbers or global-variable bans: runtime
-  # code uses fixed arrays, printf-style logging and module-level state).
-  # Measured and not enabled (QA-2 decision, quality.md 6):
-  # cppcoreguidelines-init-variables (77 locals declared before a switch/branch
-  # assigns them; uses of uninitialized values are already errors through
-  # -Wuninitialized/-Wsometimes-uninitialized and clang-analyzer core.uninitialized,
-  # and forced dummy initialisers would hide exactly those reports).
   - cppcoreguidelines-special-member-functions
   - cppcoreguidelines-slicing
   - cppcoreguidelines-virtual-class-destructor
@@ -69,7 +43,6 @@ Checks:
   - cppcoreguidelines-avoid-capturing-lambda-coroutines
   - cppcoreguidelines-avoid-reference-coroutine-parameters
   - cppcoreguidelines-no-suspend-with-lock
-  # Modern C++: correctness and clarity, not style churn.
   - modernize-use-nullptr
   - modernize-use-override
   - modernize-use-equals-default
@@ -91,7 +64,6 @@ Checks:
   - modernize-avoid-bind
   - modernize-use-starts-ends-with
   - modernize-type-traits
-  # Readability: checks that point at mistakes or misleading code.
   - readability-container-size-empty
   - readability-container-contains
   - readability-container-data-pointer
@@ -118,7 +90,6 @@ Checks:
   - readability-reference-to-constructed-temporary
   - readability-avoid-unconditional-preprocessor-if
   - readability-suspicious-call-argument
-  # Misc: definite mistakes (redundant expressions, unused declarations, include cycles).
   - misc-redundant-expression
   - misc-static-assert
   - misc-throw-by-value-catch-by-reference
@@ -134,66 +105,33 @@ Checks:
   - misc-misleading-identifier
   - misc-header-include-cycle
   - misc-coroutine-hostile-raii
-  # Coding guide (docs/design/coding-guide.md, ADR-0017): the rules a reader relies on, kept by a
-  # machine instead of by review. Each was measured on the whole tree before it was enabled; the
-  # checks that were measured and left out are listed with their reasons in the guide's section 12.
-  #   KISS: one job per function. Limits are in CheckOptions below.
   - readability-function-size
   - readability-function-cognitive-complexity
   - readability-simplify-boolean-expr
   - readability-else-after-return
-  #   Names: architecture.md section 4 (snake_case functions and variables, PascalCase types,
-  #   kPascalCase constants, trailing underscore on private members); a parameter has the same
-  #   name in the declaration and in the definition.
   - readability-identifier-naming
   - readability-inconsistent-declaration-parameter-name
-  #   Types and interfaces: no silent conversions through one-argument constructors; members get
-  #   their default where they are declared; no unused parameters.
   - google-explicit-constructor
   - modernize-use-default-member-init
   - misc-unused-parameters
-  #   Modern C++: range-based for where the index is not needed; constants, inline functions and
-  #   templates instead of macros (only GRIM_*/GAME_* macros remain); file-local helpers live in an
-  #   unnamed namespace, not behind `static`.
   - modernize-loop-convert
   - cppcoreguidelines-macro-usage
   - misc-use-anonymous-namespace
 WarningsAsErrors: '*'
-# First-party headers only; tools/ci/tidy.py passes an exact --header-filter.
-# Third-party headers are -isystem (never reported); generated shader headers
-# (engine/render/shaders_gen/) are not matched.
-HeaderFilterRegex: '(engine/(anim|audio|bsp|collision|core|formats|fs|net|platform)/|engine/render/[^/]+$|game/|apps/|tools/|tests/)'
+HeaderFilterRegex: '/(engine|game|apps|tools|tests|examples)/'
 FormatStyle: none
 CheckOptions:
-  # Copy deleted => no move needed; an interface's `virtual ~T() = default` alone is fine.
   cppcoreguidelines-special-member-functions.AllowMissingMoveFunctionsWhenCopyIsDeleted: true
   cppcoreguidelines-special-member-functions.AllowSoleDefaultDtor: true
-  cppcoreguidelines-special-member-functions.AllowImplicitlyDeletedCopyOrMove: true
-  # Fuzz targets and tool tests swallow the tools' own parse errors on purpose (rejected input).
+  # Fuzz targets and tool tests swallow the tools' parse errors on purpose.
   bugprone-empty-catch.AllowEmptyCatchForExceptions: 'grimc::Error;texc::Error;modelc::Error'
-  # glibc's list: getenv is only unsafe against setenv (never called) and readdir only on a
-  # shared DIR* (never shared); strerror, localtime, rand & co. stay flagged.
   concurrency-mt-unsafe.FunctionSet: glibc
-  # Function size (coding guide section 3). 150 lines is the hard limit; the guide asks for about
-  # 60 and says when the limit drops to 100. Lines are counted from the signature to the closing
-  # brace, comments and blank lines included. The statement, branch, parameter and nesting limits
-  # stay at clang-tidy's defaults (800 statements, others off): the line limit is reached first.
   readability-function-size.LineThreshold: 150
-  # Cognitive complexity counts branches, loops and their nesting (a flat switch is cheap, nested
-  # loops with conditions are not). clang-tidy's default of 25 flagged 243 functions, most of
-  # them flat parsers and validators; 100 catches the functions nobody can hold in their head.
   readability-function-cognitive-complexity.Threshold: 100
-  # Code inside a macro is not counted: every doctest CHECK and every GRIM_TRY expands to a branch,
-  # which would make each long test case and each loader "complex".
+  # Every CHECK and GRIM_TRY expands to a branch.
   readability-function-cognitive-complexity.IgnoreMacros: true
-  # `!(a && b)` often reads closer to the rule it states than `!a || !b`: no De Morgan rewrites.
   readability-simplify-boolean-expr.SimplifyDeMorgan: false
-  # Macros are for what the language cannot do (asserts with file/line, format attributes, token
-  # pasting); they carry the GRIM_ or GAME_ prefix so a reader can tell a macro from a function.
   cppcoreguidelines-macro-usage.AllowedRegexp: '^(GRIM|GAME)_'
-  # Naming (architecture.md section 4). Enumerators are not configured: scoped enums use
-  # PascalCase and the bit-flag enums that mirror console/file-format names use UPPER_CASE.
-  # The *IgnoredRegexp values must match the whole name (clang-tidy anchors them).
   readability-identifier-naming.NamespaceCase: lower_case
   readability-identifier-naming.ClassCase: CamelCase
   readability-identifier-naming.StructCase: CamelCase
@@ -213,19 +151,17 @@ CheckOptions:
   readability-identifier-naming.ConstexprVariablePrefix: k
   readability-identifier-naming.StaticConstantCase: CamelCase
   readability-identifier-naming.StaticConstantPrefix: k
-  # A function-local `static const` that is initialised at run time (a lazily built table, a
-  # "built once" flag) may keep a plain variable name; compile-time constants are kPascalCase.
+  # A static const initialised at run time may keep a variable's name.
   readability-identifier-naming.StaticConstantIgnoredRegexp: '[a-z][a-z0-9_]*'
   readability-identifier-naming.ClassConstantCase: CamelCase
   readability-identifier-naming.ClassConstantPrefix: k
   readability-identifier-naming.ValueTemplateParameterCase: CamelCase
   readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
-  # The fixed-width aliases (u8, i32, f32, usize, ...) and the STL-compatible `value_type`.
+  # u8, i32, f32, usize, ... and the STL's value_type.
   readability-identifier-naming.TypeAliasIgnoredRegexp: '([iuf](8|16|32|64)|[iu]size|value_type)'
-  # Forward declarations of ENet's own structs (engine/net keeps enet.h out of its header).
+  # Forward declarations of ENet's structs.
   readability-identifier-naming.StructIgnoredRegexp: '_ENet.*'
-  # libFuzzer's entry points have fixed names.
+  # libFuzzer's entry points.
   readability-identifier-naming.FunctionIgnoredRegexp: 'LLVMFuzzer.*'
-  # A constructor parameter may carry a trailing underscore when it initialises a public member
-  # of the same name (Vec3(f32 x_, f32 y_, f32 z_) : x(x_), y(y_), z(z_)).
+  # A constructor parameter named like the public member it initialises: Vec3(f32 x_, ...) : x(x_).
   readability-identifier-naming.ParameterIgnoredRegexp: '[a-z][a-z0-9_]*_'
