@@ -15,7 +15,7 @@
 
 map ashford_keep {
     title       "Ashford Keep"
-    description "A castle at golden hour: ramparts, chapel, catacombs"
+    description "A castle at golden hour: bailey, chapel and great hall"
     sky         "textures/sky/sky_gold"
 }
 

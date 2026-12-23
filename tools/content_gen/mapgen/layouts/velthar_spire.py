@@ -1,1032 +1,1420 @@
-"""velthar_spire: Spire of Vel'Thar, the pre-alpha's vertical indoor map.
+"""velthar_spire: Spire of Vel'Thar, a mage academy tower at night (pre-alpha map).
 
-docs/design/maps-prealpha.md §4 (the brief), PREALPHA_PLAN §4.2 (size,
-timings, spawn sight), map-design-principles.md (rules P1-P46, motifs §4).
-A mage academy at night: marble halls, panelled libraries, brass and
-glowing runes, the starry sky (`sky_stars`) seen through tall painted
-windows, the observatory's dome slit and the atrium's oculus.
+Brief: docs/design/maps-prealpha.md section 4; sizes and timings PREALPHA_PLAN §4.2; rules P1-P46
+docs/design/map-design-principles.md. The vertical map of the set, all indoors: the labs lie at -128, the
+students' floor at 0, the masters' floor at +96, the gallery and the observatory at +176. Everything outside
+the windows is ``sky_stars``.
 
-Plan (+X east, +Y north; walls x -2880..2880, y -3136..2368; the playable
-navmesh is 5,704 x 5,448 u)::
+Plan (+X east, +Y north; one character is 40 u wide, one row 96 u; ``=`` is a doorway)::
 
-  y
- 2368               [ FACULTY: WARDEN SPAWN +192 ]
-                fac_w |                           | fac_e
- 1792 porch --- west walk ---- [ BALCONY +192 ] ---- east walk ---- lab stair (+192 -> -128)
- 1536   |N door        |NW door    |window   NE door|                       |N door
- 1408 [ OBSERVATORY: NEXUS A ]  [ ATRIUM floor 0, galleries +192 ]  [ LABS: NEXUS B  -128 ]
-      [ dome, pier, slit +256]==[ orrery under the oculus,       ]-E-[bay +32][ still, vats ]
-      [ colonnade            ]  [ west gallery stair, north     ]  [broken ]-stair-> labs
-  448 [=inner doors==========]  [ stairs, south walks (gap 220)  ]  lab west -128 (under the bay)
-      [ CHART HALL +256      ]   S ARCH (THE MID CHOKE)            [=inner doors==========]
- -256 [ split doors          ]  [ STACKS round a solid core      ]  [ LAB STORES -128    ]
-      STAIR TOP +256 (split)    [ PORTRAIT HALL                  ]  service hall -128
-      GRAND STAIR 0 -> 256      sh doors                            SERVICE STAIR 0 -> -128
- -1664 WEST HALL --------------- ramp W              ramp E ----------- EAST HALL
- -2112                            | [ UNDERCROFT: COVENANT SPAWN -64 ] |
- -3136                            +-------- (the portal) --------------+
+    y
+  1440                         [         ]==[              ]=[           ]
+  1344                         [  CLOCK  ]==FACULTY: Wardens=[   HERB    ]
+  1248                         [ LANDING ]  [     +96      ] [  GARDEN   ]
+  1152        [          ][up]=[   +96   ]                   [    +96    ]
+  1056        [ PORCH (T)][ ]==[         ][                 ][(t) ]  [   ]
+   960           ====          [         ][PORTRAIT GALLERY ][    ]  [   ]
+   864   [                  ]  [         ][      +96        ][    ]  [down
+   768   [                  ]          [up  [ dn]                    [   ]
+   672   [                  ]          [ ]  [   ]                    [cel]
+   576   [    OBSERVATORY   ]          [ ]  [N STACKS]               =====
+   480   [      NEXUS A     ]          [ ]         ====             [                 ]
+   384   [       +176       ] [  ]  [                    ]          [                 ]
+   288   [                  ]=STAR  [                    ]          [                 ]
+   192   [                  ]=PASS=[ LIBRARY ATRIUM: MID ]   [CEL-]=[  LABS: NEXUS B  ]
+    96   [                  ] [  ]==[ floor 0,            ]  [LAR ]=[      -128       ]
+     0   [        ]                 [ orrery core,       ]   [    ] [                 ]
+   -96   [        ]                 [ gallery +176       ]   [down] [                 ]
+  -192   [  +176  ]                 [                    ]==[     ]=[ <- the hatch    ]
+  -288   [        ]                 [                    ]==[STORES=[                 ]
+  -384   [   up   ]                 [                    ]                   [  ]
+  -480   [        ]                     =====                                RUNES
+  -576   [        ]                     [S STACKS]                           [  ]
+  -672   [  GRAND ]                   [                ]                     [        ]
+  -768   [  STAIR ]                   [                ]                     [  SIGIL ]
+  -864   [   0    ]          [      ]=[     ROTUNDA    ]===[   ]             [  -128  ]
+  -960   [        ][PASSAGE][ STUDY ]=[        0       ]===[   ]             [        ]
+ -1056   [        ]          [      ] [                ]   [   ] [           ]    [   ]
+ -1152         ====            ====                        [CLO]=[           ]    RUNES
+ -1248         [                     ]                     [AKS] [  LECTURE  ]    [   ]
+ -1344         [                     ]                     [ 0 ] [   HALL    ]    [down
+ -1440         [      DORMITORY      ]  [               ]==[   ] [     0     ]    [   ]
+ -1536         [          0          ]==[ PORTAL CRYPT  ]==[   ] [           ]=RUNE HEAD
+ -1632         [                     ]==[ Covenant    0 ]  [   ] [           ]==[  0  ]
+      x      -1300                     -100      200          600    1000        1500
 
-Floors (P24, two storeys at most above a lane floor): labs and lab stores
--128, the undercroft -64, the atrium and the south halls 0, the bay +32,
-galleries, walks, balcony and faculty hall +192, the observatory and the
-chart hall +256. Sky: one height (640), over the dome slit and the oculus.
+Callouts: Portal (Covenant spawn), Dormitory, Cloaks (the cloak hall), Lecture, Rune Head, Runes, Sigil, Study,
+Passage, Rotunda, South Stacks, Library (the atrium), Gallery, Orrery, Grand Stair, Ledges, Star Passage,
+Observatory (Nexus A), Porch, Landing (the clock landing), Faculty (Warden spawn), Portraits, North Stacks,
+Herb Garden, Cellar, Stores, Hatch, Labs (Nexus B), Still, Basin.
 
-Callouts: Undercroft (Covenant spawn), Ramps, West / East Hall (with their
-South and North legs), Portrait
-Hall, Stacks, South Arch (mid choke), Atrium, Orrery, West Gallery, East
-Gallery, South Walks, Balcony (the librarian's balcony), West Passage, Grand
-Stair, Stair Top, Split Doors, Chart Hall, Dome (Nexus A), Pier, Porch, West
-Walk, East Walk, Faculty (Warden spawn), Bay (broken floor), Bay Stair, Lab
-West, Labs (Nexus B), Still, Stores, Service Hall, Service Stair, Lab Stair.
+Lanes: A main = dormitory -> grand stair (+176) -> observatory; mid = cloaks or study -> rotunda -> south stacks ->
+library, then the gallery and the star passage (A) or the stores (B); B main = cloaks -> lecture hall -> rune
+corridor (down to -128) -> sigil chamber -> labs. The study joins the A lane to mid, the cloak hall the B lane.
+The Wardens reach mid by the north stacks (floor) or the gallery stair, A by the porch, B by the herb garden and
+the cellar stair. Their rotation is the porch, the landing, the portraits and the herb garden; the one-way
+teleporter (T -> t) shortens the way from A to B to about 8.6 s (route length, not measured by the rules).
 
-Lanes and entrances (P1; every main route walks, P20):
-  A: main = West Hall -> Grand Stair -> Stair Top -> Split Doors -> Chart
-     Hall -> inner doors (a split ramp: two doors one in the rotation); from
-     mid = West Gallery (its stair or the north stair) -> West Passage ->
-     east door; Wardens = West Walk -> Porch -> north door.
-  B: main = East Hall -> Service Stair -> Service Hall -> Stores -> inner
-     doors; from mid = Atrium east door -> Bay -> Bay Stair (and the one-way
-     drop through the Bay's broken floor into Lab West -> west door);
-     Wardens = East Walk -> Lab Stair -> north door.
-  Mid: Ramps -> Portrait Hall -> Stacks (round a solid core) -> South Arch.
+Sites. A, the observatory (open, warm, 512 x 512 under the dome): the grand stair (192, main), the star passage
+(160, mid), the porch (192, rotation). The telescope's pier is the one cover in the middle; two bookcases and
+four columns stand round it, a desk and two instruments are crouch cover. B, the labs (tight, cool, 512 x 512):
+the rune corridor (192, main), the cellar door (160, mid), the hatch (128, a drop from the stores), the north
+door (192, rotation). The still, three potion racks and the condenser break the view; three benches and the
+basin are crouch cover. The basin's water makes steps loud and a Storm spell electrifies it.
 
-Motifs (map-design-principles §4): ring room (the atrium round the orrery,
-the labs round the still, the stacks round their core), catwalk loop (the
-galleries and south walks, stairs at the north ends and one off the west
-gallery), window room over mid (the balcony: a 128 x 72 window 232 over the
-atrium floor, a back door to each walk), drop-down one-way (the bay's broken
-floor, 160 into Lab West), split ramp (the Stair Top split by a 96 wall for
-its last 384 u), fireball step (the orrery's drum).
+Skill routes (all on ``kit_skill``, P23):
 
-Skill routes, all on the `kit_skill` trim (P21-P23):
-  1. Signature: updraft pad on the atrium floor beside the East Gallery
-     (floor -> +192 through a gap in the railing); saves the walk to the
-     north-east stair, about 2 s.
-  2. Signature: updraft pad in Lab West under the broken floor (-128 -> the
-     Bay at +32, the hole's lips trimmed); the way back up the drop, saves
-     the walk round through the labs and the Bay Stair, about 2.5 s.
-  3. Bookshelf tops under the balcony window: 56, 112, 152, 192, then the
-     232 sill (crouch-jump, crouch-jump, jumps); takes the balcony from mid.
-  4. Strafe gap (220 u) between the two South Walks over the South Arch:
-     crosses mid high without going down, about 2 s.
-  5. Fireball step onto the orrery's drum (128 u): a perch over mid.
+1. Signature: the updraft pad in the library's south aisle lifts to the south gallery (the railing has a gap there).
+2. The 220 strafe jump across the stair opening of the west gallery: from the south gallery to the star passage
+   without going round the ring.
+3. Crouch-jumps on three ledges (56, 112, 168) beside the grand stair: an off-angle over it.
+4. From the lip of the east gallery onto the orrery's drum (160): the off-angle over both aisles of mid.
+5. The hatch: a drop of 128 from the stores into the labs, and the updraft pad under it for the way back.
 
-Landmarks (P37): the portal in the Undercroft, the orrery under the oculus
-(atrium), the telescope pier under the dome slit (A: warm candles, brass,
-chandeliers), the still and its vats (B: blue-green), the faculty's crest
-wall and banners, the grand stair, the violet arcane lanterns of the atrium,
-the bookcase rows of the Stacks, the iron Service Hall.
+Set pieces: the orrery on its drum of books with ladders, the telescope under the slit of the dome, the great still
+with its swan neck and condenser, the astronomical clock, the forced portal, the crystal in its ring of runes
+(sigil chamber), the silver tree of the herb garden, the founder's statue (rotunda), floating candles over the
+grand stair.
 
-Sites (P13-P16, P26): A is the open site (the Dome, 1,472 x 960, lines up
-to about 1,700 u; site 384 x 512 in its north-east): anchor in the
-north-east corner (covers the north and east doors and the plant), exposed
-hold south of the pier by the inner east door, post-plant west of the pier
-(utility reaches the plant from 700 u), splash nook in the north-west corner
-behind the colonnade. B is the tight site (the Labs round the still; the
-stores and the still break every inside line to under 1,200 u; site 448 x
-512 north-west of the still): anchor north-east of the still (covers the
-north door and the plant), exposed hold by the inner west door, post-plant
-south-east behind the still, splash nook between the shelves on the west
-wall.
+Light plan: ``L.INDOOR`` with minlight 84. Every room has fill light in its own colour: candlelight in the dormitory,
+the study, the lecture hall and the masters' rooms, violet in the portal crypt, the rune corridor and the library,
+warm at A, blue at B. The moon (pitch -40, from the north-east like the moon of the sky picture) falls through the
+library's oculus and the dome's slit; spot lights stand in for it in windows it does not reach.
 
-Light (PREALPHA_PLAN §6, the indoor recipe): bright interiors against the
-night; neutral fill everywhere (warm-tinted round A, cool round B); warm
-candles, chandeliers and torches in the observatory; blue-green alchemical
-lanterns in the labs; violet arcane lanterns in the atrium and the stacks;
-the moon (`sky_stars`' light_environment) only through the slit and the
-oculus, and cool spot shafts under the painted windows. Measured (full
-compile): mean luxel 97.6, no floor luxel under 22%, Nexus A warm, B cool.
+Real star windows exist only in the tower's outer walls: a sky brush does not hide the rooms behind it. The other
+windows are pictures.
 
-Timings (the game's map rules, navmesh paths at 240 u/s; PREALPHA_PLAN §4.2):
+Timings, measured by the game's map rules (navmesh paths at 240 u/s): Covenant -> A 12.6 s, -> B 14.0 s, Wardens -> A
+8.0 s, -> B 7.9 s, rotation 12.5 s, mid lead 0.3 s (0.2 s bunny-hopping), first contact 7.1 s, 4 engagement areas
+(all early), mid detour A 3.2 s, B 3.9 s, longest sightline 2,188 u, navmesh envelope 3,240 x 3,080 u, spawn sight
+0 / 0.
 
-  | Metric | Band | As built |
-  |---|---|---|
-  | Covenant -> A / B | 24-31 s | 26.8 s / 26.9 s |
-  | Wardens -> A / B | 10-15 s | 12.1 s (gallery, L-shaped passage) / 13.0 s (lab stair) |
-  | Rotation A <-> B | 16-23 s | 19.1 s (through the atrium and the bay); the one-way teleporter A -> B about 7 s (estimate) |
-  | Mid lead at the South Arch | 2.5-5 s (bhop >= 1.5) | 4.5 s (bhop 3.8 s) |
-  | Longest sightline | <= 4,000, <= 2 over 3,000 | 2,831 u; none over 3,000 |
-
-The outer lanes dog-leg south (West / East Hall -> Hall South -> Hall North)
-and the West Passage is an L with its stair at the far end: both lengthen
-the Covenant's routes to the sites without touching the spawn exits or the
-mid lead (bot matches: Covenant 57% of rounds, A 63%, B 49%).
-
-Spawn sight: none (no line between the buy zones; no spawn point sees a
-place the enemy reaches in 8 s): the undercroft's exits turn north up the
-ramps, the faculty's exits turn south down the walks' side halls.
+Bot balance (24 matches of Normal bots, seed 1000, 533 rounds): Covenant 46.0% (A 43.3% of 298 rounds, B 49.4% of
+235; 391 plants, 186 seals).
 """
 
 from __future__ import annotations
 
-from ..brushes import box, prism
+import math
+from dataclasses import replace
+from typing import Sequence
+
+from ..brushes import box, extrude, prism, stairs
+from ..dressing import Style, dress, spots
+from ..geometry import Brush, TexSpec, Vec3, v_centroid, v_cross, v_dot, v_norm, v_sub
 from ..mapfile import MapFile, point_entity
-from ..negspace import NegativeSpace
-from .. import lighting as L
-from .. import prefabs as P
+from ..negspace import NegativeSpace, Walls
+from ..prefabs.base import Frame, segment_frame, solid_between
+from ..prefabs.signs import align_front
+from .. import lighting as L, prefabs as P
 
 NAME = "velthar_spire"
 TITLE = "Spire of Vel'Thar"
 SKY = "sky_stars"
-RECIPE = L.INDOOR
+RECIPE = replace(L.INDOOR, minlight=84)     # a little over the recipe: the many pieces of furniture shade their corners
 
-# Floor heights.
-Z_LAB = -128
-Z_UC = -64
-Z_MID = 0
-Z_BAY = 32
-Z_GAL = 192
-Z_OBS = 256
+# Floor heights: labs, the students' floor, the masters' floor, gallery and observatory.
+Z_LAB, Z_HALL, Z_MASTER, Z_OBS = -128, 0, 96, 176
 SKY_Z = 640
-GAL_SLAB = 16            # gallery and walkway floor thickness
+GAL_SLAB = 16
 
-ENV_MINS = (-2944, -3200, -256)
-ENV_MAXS = (2944, 2432, 704)
+ENV_MINS = (-1632, -1888, -256)
+ENV_MAXS = (1696, 1632, 704)
 
-# Moonlight that agrees with the sky (tools/content_gen/README.md, "Sky
-# cubemap": SKY_LIGHTS["sky_stars"], the large moon at azimuth 35, 40 up).
-MOON = {"angle": 215, "pitch": -40, "_light": 110, "_color": (170, 186, 255), "_ambient": 70,
-        "_ambient_color": (70, 70, 130)}
-MOON_COLOUR = (170, 186, 255)
-ALCHEMY = (110, 230, 200)        # blue-green lab light (Nexus B identity)
+# Moonlight that agrees with sky_stars' large moon (azimuth 35, 40 up).
+MOON = {"angle": 215, "pitch": -40, "_light": 330, "_color": (170, 190, 255), "_ambient": 90,
+        "_ambient_color": (90, 90, 160)}
 
-# Themes: (floor, wall, ceiling).
-HALL = ("vt_checker", "vt_marble", "vt_plaster")
-LIBRARY = ("vt_parquet", "vt_panel", "vt_plaster")
-CARPET = ("vt_carpet", "vt_panel", "vt_plaster")
-STONE = ("vt_marble", "vt_marble", "vt_plaster")
-LAB = ("stone_floor1", "vt_marble", "vt_plaster")
-SERVICE = ("metal_plate1", "vt_marble", "vt_plaster")
-OBS = ("vt_parquet", "vt_marble", "vt_plaster")
-DOOR = ("vt_marble", "vt_marble", "vt_marble")
+# Light colours.
+SUNNY = (255, 226, 190)      # rooms lit by candles and hearths
+NIGHT = (196, 208, 255)      # rooms lit by the moon
+VIOLET = (216, 198, 255)     # rooms lit by runes
+MOONBEAM = (170, 190, 255)
+ALCHEMY = (110, 220, 235)
+RUNE = (150, 130, 255)
+
+# Materials.
+MARBLE, BRASS, COLUMN = "vt_marble", "vt_brass", "vt_column"
+BOOKS, OAK, PANEL = "vt_books", "wood_beam1", "vt_panel"
+IRON, COPPER, EMBERS, AMBER = "metal_plate1", "ef_bronze", "ef_ember", "mw_candle"
+GLASS = ("vt_crystal", "ef_crystal", "mw_moss", "rune_glow1", "fm_ice")
+#: Where a trim texture has a clear strip, in texels from its top.
+METAL_STRIP = {BRASS: 16, COPPER: 8}
+BASE, FRIEZE, RUNES = ("vt_base", 64), ("vt_frieze", 64), ("vt_rune", 32)
+
+# Room themes: (floor, walls, ceiling).
+CRYPT = ("vt_hex", Walls("vt_ashlar", BASE, FRIEZE), "vt_coffer")
+DORM = ("vt_parquet", Walls("vt_damask", BASE), "wood_plank1")
+PANELLED = ("vt_herring", Walls(PANEL, BASE), "vt_plaster")
+AUDITORIUM = ("vt_parquet", Walls("vt_plaster", BASE, FRIEZE), "vt_coffer")
+RUNIC = ("fm_slate", Walls("vt_sigil", BASE, RUNES), "vt_plaster")
+SIGIL = ("fm_slate", Walls("vt_damask", BASE, RUNES), "vt_stars")
+ROTUNDA = (MARBLE, Walls("vt_ashlar", BASE, FRIEZE), "vt_coffer")
+STACKS = ("vt_herring", Walls(BOOKS, BASE), "vt_plaster")
+STUDY = ("vt_herring", Walls(PANEL, BASE), "ak_coffer")
+LIBRARY = ("vt_herring", Walls("vt_damask", BASE, FRIEZE), "vt_coffer")
+STAIR = (MARBLE, Walls("vt_ashlar", BASE, FRIEZE), "vt_coffer")
+STARS = ("vt_carpet", Walls("vt_damask", BASE), "vt_stars")
+DOME = ("vt_hex", Walls("vt_ashlar", BASE, FRIEZE), "vt_stars")
+MASTERS = ("vt_checker", Walls(PANEL, BASE, FRIEZE), "vt_coffer")
+COUNCIL = ("vt_parquet", Walls("vt_damask", BASE, FRIEZE), "ak_coffer")
+PASSAGE = ("vt_carpet", Walls("vt_plaster", BASE), "vt_coffer")
+PORCH = ("vt_carpet", Walls("vt_plaster", BASE), "vt_stars")
+PORTRAITS = ("vt_carpet", Walls("vt_damask", BASE), "vt_plaster")
+HERBS = ("ak_flagstone", Walls("vt_plaster", BASE), "mw_coffer")
+LABS = ("vt_checker", Walls("vt_plaster", BASE, RUNES), "vt_plaster")
+CELLAR = ("vt_hex", Walls("vt_ashlar", BASE, RUNES), "vt_plaster")
+STORES = ("mw_board", Walls("vt_ashlar", BASE), "wood_plank1")
+DOOR = (MARBLE, MARBLE, MARBLE)
+
+# Trim along the ceiling, half columns and beams (kit dressing).
+CLASSIC = Style(cornice=MARBLE, shaft=COLUMN, ends=BRASS)
+GILDED = Style(cornice=BRASS, shaft=COLUMN, ends=BRASS, cornice_size=12)
+TIMBERED = Style(cornice=OAK, cornice_size=12, beams=OAK, beam_every=128, beam_size=16)
+PLAIN = Style(cornice=MARBLE, cornice_size=12)
 
 # name, mins, maxs, theme, sky. A box listed first owns an overlap.
 AIR = [
-    # Covenant: the portal undercroft and its two ramps --------------------
-    ("undercroft", (-512, -3136, Z_UC), (512, -2560, 192), HALL, False),
-    ("uc_door_w", (-576, -3072, Z_UC), (-512, -2880, 96), DOOR, False),
-    ("uc_door_e", (512, -3072, Z_UC), (576, -2880, 96), DOOR, False),
-    ("ramp_w", (-896, -3136, Z_UC), (-576, -2112, 224), STONE, False),
-    ("ramp_e", (576, -3136, Z_UC), (896, -2112, 224), STONE, False),
-    ("ramp_w_hi", (-896, -2112, 0), (-576, -1600, 224), STONE, False),
-    ("ramp_e_hi", (576, -2112, 0), (896, -1600, 224), STONE, False),
-    # Lanes out of the Covenant side --------------------------------------
-    ("west_hall", (-1664, -1920, 0), (-896, -1664, 288), HALL, False),
-    ("west_hall_s", (-2496, -2176, 0), (-1408, -1920, 288), HALL, False),
-    ("west_hall_n", (-2624, -1920, 0), (-2240, -1664, 288), HALL, False),
-    ("east_hall", (896, -1920, 0), (1664, -1664, 288), HALL, False),
-    ("east_hall_s", (1408, -2176, 0), (2496, -1920, 288), HALL, False),
-    ("east_hall_n", (2240, -1920, 0), (2624, -1664, 288), HALL, False),
-    ("sh_door_w", (-864, -1600, 0), (-672, -1536, 192), DOOR, False),
-    ("sh_door_e", (672, -1600, 0), (864, -1536, 192), DOOR, False),
-    ("portrait_hall", (-896, -1536, 0), (896, -1088, 320), CARPET, False),
-    # Mid: the stacks round their core, the south arch, the atrium ----------
-    ("stacks_door", (-128, -1088, 0), (128, -1024, 192), DOOR, False),
-    ("stacks_s", (-768, -1024, 0), (768, -704, 256), LIBRARY, False),
-    ("stacks_w", (-736, -704, 0), (-160, -448, 256), LIBRARY, False),
-    ("stacks_e", (160, -704, 0), (736, -448, 256), LIBRARY, False),
-    ("stacks_n", (-768, -448, 0), (768, 64, 256), LIBRARY, False),
-    ("s_arch", (-144, 64, 0), (144, 128, 176), DOOR, False),
-    ("atrium", (-896, 128, 0), (896, 1408, 512), HALL, False),
-    ("oculus", (-192, 576, 512), (192, 960, SKY_Z), HALL, True),
-    ("gal_door_w", (-960, 720, Z_GAL), (-896, 864, 352), DOOR, False),
-    ("gal_door_nw", (-896, 1408, Z_GAL), (-768, 1536, 352), DOOR, False),
-    ("gal_door_ne", (768, 1408, Z_GAL), (896, 1536, 352), DOOR, False),
-    ("bal_window", (-64, 1408, 232), (64, 1536, 304), DOOR, False),
-    ("e_door", (896, 512, 0), (992, 704, 192), DOOR, False),
-    # A: grand stair, stair top, observatory, west passage -----------------
-    ("stair_hall_w", (-2880, -1664, 0), (-2368, -1088, 512), STONE, False),
-    ("stair_top", (-2880, -1088, Z_OBS), (-2368, -320, 544), STONE, False),
-    ("obs_door_sw", (-2880, -320, Z_OBS), (-2672, -256, 416), DOOR, False),
-    ("obs_door_se", (-2576, -320, Z_OBS), (-2368, -256, 416), DOOR, False),
-    ("chart_hall", (-2880, -256, Z_OBS), (-1408, 384, 480), OBS, False),
-    ("obs_inner_w", (-2752, 384, Z_OBS), (-2560, 448, 416), DOOR, False),
-    ("obs_inner_e", (-1856, 384, Z_OBS), (-1664, 448, 416), DOOR, False),
-    ("observatory", (-2880, 448, Z_OBS), (-1408, 1408, 576), OBS, False),
-    ("obs_slit", (-2176, 512, 576), (-2048, 1344, SKY_Z), OBS, True),
-    ("obs_door_e", (-1408, 1216, Z_OBS), (-1344, 1344, 416), DOOR, False),
-    ("west_passage", (-1344, 704, Z_GAL), (-960, 896, 448), CARPET, False),
-    ("west_passage_n", (-1344, 896, Z_GAL), (-1216, 1184, 448), CARPET, False),
-    ("west_passage_up", (-1344, 1184, Z_OBS), (-1216, 1344, 448), CARPET, False),
-    ("obs_door_n", (-2304, 1408, Z_OBS), (-2112, 1536, 416), DOOR, False),
-    ("obs_porch", (-2304, 1536, Z_GAL), (-1856, 1792, 448), CARPET, False),
-    # Wardens: walks, balcony, faculty hall ---------------------------------
-    ("walk_w", (-1856, 1536, Z_GAL), (-512, 1792, 448), CARPET, False),
-    ("bal_door_w", (-512, 1680, Z_GAL), (-448, 1792, 352), DOOR, False),
-    ("balcony", (-448, 1536, Z_GAL), (448, 1856, 416), LIBRARY, False),
-    ("bal_door_e", (448, 1536, Z_GAL), (512, 1648, 352), DOOR, False),
-    ("walk_e", (512, 1536, Z_GAL), (1856, 1792, 448), CARPET, False),
-    ("fac_w", (-832, 1792, Z_GAL), (-512, 2304, 448), CARPET, False),
-    ("fac_e", (512, 1792, Z_GAL), (832, 2304, 448), CARPET, False),
-    ("fac_door_w", (-512, 1984, Z_GAL), (-448, 2176, 352), DOOR, False),
-    ("fac_door_e", (448, 1984, Z_GAL), (512, 2176, 352), DOOR, False),
-    ("faculty", (-448, 1920, Z_GAL), (448, 2368, 448), LIBRARY, False),
-    # B: bay, broken floor, lab west, labs, service hall, lab stair ---------
-    ("bay", (992, 320, Z_BAY), (1472, 960, 352), LIBRARY, False),
-    ("bay_hole", (1152, 512, 16), (1344, 704, Z_BAY), DOOR, False),
-    ("lab_west", (1088, 336, Z_LAB), (1600, 896, 16), LAB, False),
-    ("bay_stair", (1472, 448, Z_LAB), (1664, 608, 352), STONE, False),
-    ("lab_door_w", (1600, 640, Z_LAB), (1664, 832, 48), DOOR, False),
-    ("labs", (1664, 448, Z_LAB), (2752, 1408, 160), LAB, False),
-    ("lab_inner_w", (1856, 384, Z_LAB), (2048, 448, 48), DOOR, False),
-    ("lab_inner_e", (2496, 384, Z_LAB), (2688, 448, 48), DOOR, False),
-    ("lab_stores", (1664, -192, Z_LAB), (2752, 384, 160), SERVICE, False),
-    ("lab_door_s", (2432, -256, Z_LAB), (2688, -192, 48), DOOR, False),
-    ("svc_hall", (2368, -1088, Z_LAB), (2880, -256, 192), SERVICE, False),
-    ("stair_hall_e", (2368, -1664, Z_LAB), (2880, -1088, 320), STONE, False),
-    ("lab_door_n", (2368, 1408, Z_LAB), (2560, 1536, 48), DOOR, False),
-    ("lab_stair", (1856, 1536, Z_LAB), (2624, 1792, 448), CARPET, False),
+    # Covenant: the portal crypt, its two exits, the dormitory ------------------------------------
+    ("portal", (-288, -1712, 0), (416, -1392, 256), CRYPT, False),
+    ("portal_w", (-352, -1680, 0), (-288, -1520, 176), DOOR, False),
+    ("portal_e", (416, -1584, 0), (480, -1424, 176), DOOR, False),
+    ("dorm", (-1280, -1760, 0), (-352, -1184, 256), DORM, False),
+    ("dorm_n", (-1280, -1184, 0), (-1120, -1120, 176), DOOR, False),
+    ("cloaks", (480, -1664, 0), (672, -800, 224), PANELLED, False),
+    # B lane: the lecture hall, the rune corridor ---------------------------------------------------
+    ("lecture_w", (672, -1216, 0), (736, -1056, 176), DOOR, False),
+    ("lecture", (736, -1696, 0), (1248, -1024, 288), AUDITORIUM, False),
+    ("lecture_e", (1248, -1632, 0), (1312, -1472, 176), DOOR, False),
+    ("rune_top", (1312, -1696, 0), (1600, -1440, 208), RUNIC, False),
+    ("rune_stair", (1408, -1440, Z_LAB), (1600, -1216, 176), RUNIC, False),
+    ("rune_s", (1408, -1216, Z_LAB), (1600, -960, 80), RUNIC, False),
+    ("sigil", (1184, -960, Z_LAB), (1600, -608, 112), SIGIL, False),
+    ("rune_n", (1184, -608, Z_LAB), (1376, -304, 64), RUNIC, False),
+    ("labs", (832, -304, Z_LAB), (1600, 528, 128), LABS, False),
+    # The Covenant's half of mid --------------------------------------------------------------------
+    ("nook_s", (-656, -1184, 0), (-496, -1120, 176), DOOR, False),
+    ("nook", (-736, -1120, 0), (-416, -768, 208), STUDY, False),
+    ("nook_w", (-1120, -1024, 0), (-736, -864, 176), PASSAGE, False),
+    ("rot_w", (-416, -976, 0), (-352, -816, 176), DOOR, False),
+    ("rotunda", (-352, -1120, 0), (352, -640, 336), ROTUNDA, False),
+    ("rot_dome", (-160, -1040, 336), (160, -720, 432), SIGIL, False),
+    ("rot_e", (352, -976, 0), (480, -816, 176), DOOR, False),
+    ("rot_n", (0, -640, 0), (160, -608, 176), DOOR, False),
+    ("vest", (-288, -608, 0), (160, -480, 192), STACKS, False),
+    ("atr_s", (-288, -480, 0), (-96, -448, 160), DOOR, False),
+    # Mid: the library atrium -----------------------------------------------------------------------
+    ("atrium", (-448, -448, 0), (448, 448, 448), LIBRARY, False),
+    ("oculus", (-192, -192, 448), (192, 192, SKY_Z), DOME, True),
+    # A: the grand stair, the star passage, the observatory -----------------------------------------
+    ("grand_lo", (-1536, -1120, 0), (-1120, -296, 448), STAIR, False),
+    ("grand_hi", (-1536, -296, Z_OBS), (-1120, 32, 448), STAIR, False),
+    ("obs_s", (-1504, 32, Z_OBS), (-1312, 96, 368), DOOR, False),
+    ("gal_w", (-512, 64, Z_OBS), (-448, 224, 352), DOOR, False),
+    ("star", (-672, 32, Z_OBS), (-512, 416, 368), STARS, False),
+    ("obs_e", (-704, 192, Z_OBS), (-672, 352, 352), DOOR, False),
+    ("observatory", (-1536, 96, Z_OBS), (-704, 928, 496), DOME, False),
+    ("dome", (-1376, 256, 496), (-864, 768, 608), DOME, False),
+    ("slit", (-1184, 288, 608), (-1056, 736, SKY_Z), DOME, True),
+    ("obs_n", (-1216, 928, Z_OBS), (-1024, 992, 368), DOOR, False),
+    ("porch", (-1312, 992, Z_OBS), (-824, 1216, 400), PORCH, False),
+    ("porch_lo", (-824, 992, Z_MASTER), (-704, 1216, 400), PORCH, False),
+    ("porch_door", (-704, 1024, Z_MASTER), (-640, 1184, 272), DOOR, False),
+    # Wardens: the masters' landing, the faculty, the portrait gallery -------------------------------
+    ("landing", (-640, 832, Z_MASTER), (-192, 1504, 384), MASTERS, False),
+    ("fac_w", (-192, 1328, Z_MASTER), (-128, 1488, 272), DOOR, False),
+    ("faculty", (-128, 1216, Z_MASTER), (512, 1536, 352), COUNCIL, False),
+    ("fac_e", (512, 1328, Z_MASTER), (576, 1488, 272), DOOR, False),
+    ("cross", (-192, 864, Z_MASTER), (576, 1088, 320), PORTRAITS, False),
+    ("stair_up", (-320, 712, Z_MASTER), (-192, 832, 384), STARS, False),
+    ("gal_n", (-320, 448, Z_OBS), (-192, 712, 352), STARS, False),
+    ("stair_dn", (-112, 672, 0), (80, 864, 320), PANELLED, False),
+    ("vest_n", (-112, 512, 0), (336, 672, 192), STACKS, False),
+    ("atr_n", (144, 448, 0), (336, 512, 160), DOOR, False),
+    # B from the Wardens' side: the herb garden and its stair -----------------------------------------
+    ("herb", (576, 1088, Z_MASTER), (1088, 1504, 352), HERBS, False),
+    ("herb_s", (576, 864, Z_MASTER), (800, 1088, 320), HERBS, False),
+    ("lab_stair_n", (864, 752, Z_LAB), (1088, 1088, 320), CELLAR, False),
+    ("lab_land_n", (864, 592, Z_LAB), (1088, 752, 80), CELLAR, False),
+    ("labs_n", (896, 528, Z_LAB), (1088, 592, 64), DOOR, False),
+    # B from mid: the stores, their stair and the hatch over the labs ---------------------------------
+    ("atr_e", (448, -320, 0), (512, -160, 160), DOOR, False),
+    ("stores", (512, -320, 0), (800, -128, 192), STORES, False),
+    ("lab_stair_w", (576, -128, Z_LAB), (800, 64, 192), CELLAR, False),
+    ("lab_land_w", (576, 64, Z_LAB), (800, 224, 64), CELLAR, False),
+    ("labs_w", (800, 64, Z_LAB), (832, 224, 48), DOOR, False),
+    ("hatch", (800, -288, 0), (832, -160, 128), DOOR, False),
 ]
 
+# Which air boxes open into each other (checked: no accidental hole between rooms).
 CONNECTIONS = [
-    ("undercroft", "uc_door_w"), ("undercroft", "uc_door_e"), ("uc_door_w", "ramp_w"), ("uc_door_e", "ramp_e"),
-    ("ramp_w", "ramp_w_hi"), ("ramp_e", "ramp_e_hi"), ("ramp_w_hi", "west_hall"), ("ramp_e_hi", "east_hall"),
-    ("ramp_w_hi", "sh_door_w"), ("ramp_e_hi", "sh_door_e"), ("sh_door_w", "portrait_hall"),
-    ("sh_door_e", "portrait_hall"), ("portrait_hall", "stacks_door"), ("stacks_door", "stacks_s"),
-    ("stacks_s", "stacks_w"), ("stacks_s", "stacks_e"), ("stacks_w", "stacks_n"), ("stacks_e", "stacks_n"),
-    ("stacks_n", "s_arch"), ("s_arch", "atrium"), ("atrium", "oculus"),
-    ("west_hall", "west_hall_s"), ("west_hall_s", "west_hall_n"), ("west_hall_n", "stair_hall_w"), ("stair_hall_w", "stair_top"), ("stair_top", "obs_door_sw"),
-    ("stair_top", "obs_door_se"), ("obs_door_sw", "chart_hall"), ("obs_door_se", "chart_hall"),
-    ("chart_hall", "obs_inner_w"), ("obs_inner_w", "observatory"), ("chart_hall", "obs_inner_e"),
-    ("obs_inner_e", "observatory"),
-    ("observatory", "obs_slit"), ("observatory", "obs_door_e"), ("obs_door_e", "west_passage_up"), ("west_passage_up", "west_passage_n"),
-    ("west_passage_n", "west_passage"),
-    ("west_passage", "gal_door_w"), ("gal_door_w", "atrium"), ("observatory", "obs_door_n"),
-    ("obs_door_n", "obs_porch"), ("obs_porch", "walk_w"), ("walk_w", "gal_door_nw"), ("gal_door_nw", "atrium"),
-    ("walk_w", "bal_door_w"), ("bal_door_w", "balcony"), ("balcony", "bal_window"), ("bal_window", "atrium"),
-    ("balcony", "bal_door_e"), ("bal_door_e", "walk_e"),
-    ("walk_e", "gal_door_ne"), ("gal_door_ne", "atrium"), ("walk_w", "fac_w"), ("walk_e", "fac_e"),
-    ("fac_w", "fac_door_w"), ("fac_door_w", "faculty"), ("fac_e", "fac_door_e"), ("fac_door_e", "faculty"),
-    ("walk_e", "lab_stair"), ("lab_stair", "lab_door_n"), ("lab_door_n", "labs"),
-    ("atrium", "e_door"), ("e_door", "bay"), ("bay", "bay_hole"), ("bay_hole", "lab_west"),
-    ("bay", "bay_stair"), ("bay_stair", "labs"), ("bay_stair", "lab_west"),
-    ("lab_west", "lab_door_w"), ("lab_door_w", "labs"), ("lab_stores", "lab_door_s"), ("lab_door_s", "svc_hall"),
-    ("lab_stores", "lab_inner_w"), ("lab_inner_w", "labs"), ("lab_stores", "lab_inner_e"), ("lab_inner_e", "labs"),
-    ("svc_hall", "stair_hall_e"), ("stair_hall_e", "east_hall_n"),
-    ("east_hall_n", "east_hall_s"), ("east_hall_s", "east_hall"),
+    ("portal", "portal_w"), ("portal", "portal_e"), ("portal_w", "dorm"), ("portal_e", "cloaks"), ("dorm", "dorm_n"),
+    ("dorm", "nook_s"), ("dorm_n", "grand_lo"), ("cloaks", "lecture_w"), ("cloaks", "rot_e"), ("lecture_w", "lecture"),
+    ("lecture", "lecture_e"), ("lecture_e", "rune_top"), ("rune_top", "rune_stair"), ("rune_stair", "rune_s"),
+    ("rune_s", "sigil"), ("sigil", "rune_n"), ("rune_n", "labs"), ("labs", "labs_n"), ("labs", "labs_w"),
+    ("labs", "hatch"), ("nook_s", "nook"), ("nook", "nook_w"), ("nook", "rot_w"), ("nook_w", "grand_lo"),
+    ("rot_w", "rotunda"), ("rotunda", "rot_dome"), ("rotunda", "rot_e"), ("rotunda", "rot_n"), ("rot_n", "vest"),
+    ("vest", "atr_s"), ("atr_s", "atrium"), ("atrium", "oculus"), ("atrium", "gal_w"), ("atrium", "gal_n"),
+    ("atrium", "atr_n"), ("atrium", "atr_e"), ("grand_lo", "grand_hi"), ("grand_hi", "obs_s"),
+    ("obs_s", "observatory"), ("gal_w", "star"), ("star", "obs_e"), ("obs_e", "observatory"), ("observatory", "dome"),
+    ("observatory", "obs_n"), ("dome", "slit"), ("obs_n", "porch"), ("porch", "porch_lo"), ("porch_lo", "porch_door"),
+    ("porch_door", "landing"), ("landing", "fac_w"), ("landing", "cross"), ("landing", "stair_up"),
+    ("fac_w", "faculty"), ("faculty", "fac_e"), ("fac_e", "herb"), ("cross", "stair_dn"), ("cross", "herb_s"),
+    ("stair_up", "gal_n"), ("stair_dn", "vest_n"), ("vest_n", "atr_n"), ("herb", "herb_s"), ("herb", "lab_stair_n"),
+    ("lab_stair_n", "lab_land_n"), ("lab_land_n", "labs_n"), ("atr_e", "stores"), ("stores", "lab_stair_w"),
+    ("stores", "hatch"), ("lab_stair_w", "lab_land_w"), ("lab_land_w", "labs_w"),
 ]
 
-# Boxes that get no fill light of their own (doorways, sky openings, tiny
-# shafts): their neighbours light them.
-NO_FILL = {"oculus", "obs_slit", "bay_hole", "bal_window", "west_passage_up"}
+# Tall arched windows with the night sky behind them:
+# room, wall, position along it, width, sill above the room's floor, height.
+WINDOWS = [
+    ("dorm", "-y", -568, 64, 112, 112), ("dorm", "-y", -912, 64, 112, 112), ("dorm", "-x", -1424, 64, 112, 112),
+    ("dorm", "-x", -1600, 64, 112, 112),
+    ("lecture", "-y", 1120, 96, 112, 144), ("lecture", "-y", 880, 96, 112, 144),
+    ("grand_lo", "-x", -960, 96, 112, 208), ("grand_lo", "-x", -720, 96, 112, 208),
+    ("grand_hi", "-x", -128, 96, 104, 144),
+    ("observatory", "-x", 240, 96, 104, 144), ("observatory", "-x", 512, 96, 104, 144),
+    ("observatory", "-x", 784, 96, 104, 144),
+    ("atrium", "+x", -192, 96, 240, 136), ("atrium", "+x", 0, 96, 240, 136), ("atrium", "+x", 192, 96, 240, 136),
+    ("porch", "+y", -1230, 64, 104, 104), ("porch", "+y", -1080, 64, 104, 104),
+    ("porch", "+y", -900, 64, 104, 104), ("lab_stair_n", "+x", 1010, 64, 270, 72),
+    ("faculty", "+y", 32, 64, 112, 72), ("faculty", "+y", 352, 64, 112, 72),
+    ("landing", "+y", -280, 64, 112, 104), ("landing", "+y", -552, 64, 112, 104),
+    ("herb", "+y", 704, 96, 104, 136), ("herb", "+y", 960, 96, 104, 136),
+    ("herb", "+x", 1376, 96, 104, 136), ("herb", "+x", 1184, 96, 104, 136),
+    ("labs", "+x", -176, 64, 120, 88), ("labs", "+x", 112, 64, 120, 88), ("labs", "+x", 400, 64, 120, 88),
+]
+WINDOW_DEPTH = 40
 
-# Rooms with a solid block inside: their fill grid is laid over these
-# parts (x, y), so no light lands in the block.
-FILL_SPLIT = {
-    "atrium": [((-896, 128), (-128, 1408)), ((128, 128), (896, 1408)), ((-128, 128), (128, 512)),
-               ((-128, 1024), (128, 1408))],
-    "stair_top": [((-2880, -1088), (-2368, -704)), ((-2880, -704), (-2672, -320)), ((-2576, -704), (-2368, -320))],
+# Air boxes lit from the room below them or by lights of their own.
+UNLIT = ("oculus", "slit", "dome", "rot_dome", "hatch", "dorm")
+# Colour and strength of the rooms' fill lights.
+FILL = {
+    "portal": (VIOLET, 220), "nook": (SUNNY, 240), "nook_w": (SUNNY, 150), "cloaks": (SUNNY, 235),
+    "lecture": (SUNNY, 225), "rune_top": (VIOLET, 190), "rune_stair": (VIOLET, 220), "rune_s": (VIOLET, 215),
+    "sigil": (VIOLET, 260), "rune_n": (VIOLET, 215), "rotunda": (VIOLET, 230), "vest": (SUNNY, 165),
+    "atrium": (VIOLET, 265), "vest_n": (SUNNY, 165), "stair_dn": (SUNNY, 240), "stair_up": (SUNNY, 200),
+    "gal_n": (VIOLET, 140), "grand_lo": (L.NEUTRAL, 235), "grand_hi": (SUNNY, 205), "observatory": (SUNNY, 215),
+    "star": (VIOLET, 230), "porch": (SUNNY, 225), "porch_lo": (SUNNY, 170), "landing": (SUNNY, 215),
+    "faculty": (SUNNY, 245), "cross": (SUNNY, 210), "herb": (L.NEUTRAL, 285), "herb_s": (L.NEUTRAL, 210),
+    "stores": (SUNNY, 172), "labs": (NIGHT, 255), "lab_stair_n": (NIGHT, 195), "lab_land_n": (NIGHT, 160),
+    "lab_stair_w": (NIGHT, 190), "lab_land_w": (NIGHT, 180),
 }
 
-# Fill colours: a warm cast round A, a cool one round B (P37); neutral elsewhere.
-FILL_COLOUR = {"observatory": (255, 222, 186), "chart_hall": (255, 230, 200), "labs": L.COOL, "lab_stores": L.COOL, "lab_west": L.COOL, "lab_stair": L.COOL}
+# Doorways whose top is a round arch.
+ARCHES = ("portal_w", "portal_e", "dorm_n", "lecture_w", "lecture_e", "nook_s", "rot_w", "rot_e", "rot_n", "obs_s",
+          "gal_w", "obs_e", "obs_n", "porch_door", "fac_w", "fac_e", "labs_n", "atr_e", "labs_w", "hatch")
 
-# Site plaques beside every site entrance, readable from the attackers'
-# side: (x, y) on the wall face, the floor z, the facing, the site.
-PLAQUES = [
-    ((896, 768), Z_MID, "-x", "B"), ((-896, 912), Z_GAL, "+x", "A"),
-    ((-2672, -448), Z_OBS, "-x", "A"), ((-2576, -448), Z_OBS, "+x", "A"),
-    ((-1344, 768), Z_GAL, "+x", "A"), ((-2464, 384), Z_OBS, "-y", "A"), ((-1568, 384), Z_OBS, "-y", "A"),
-    ((-2048, 1536), Z_GAL, "+y", "A"), ((1600, 592), Z_LAB, "-x", "B"), ((2784, -256), Z_LAB, "-y", "B"),
-    ((2592, 1536), Z_LAB, "+y", "B"), ((1792, 384), Z_LAB, "-y", "B"),
-]
-
-SITE_A = ((-1792, 832, Z_OBS), (-1408, 1344, Z_OBS + 128))
-SITE_A_CENTRE = (-1600, 1088, Z_OBS)
-PIER_A = (-2112, 896)
-STILL = ((2304, 768, Z_LAB), (2528, 1024, 160))
-SITE_B = ((1856, 896, Z_LAB), (2304, 1408, Z_LAB + 128))
-SITE_B_CENTRE = (2080, 1152, Z_LAB)
-COV_ZONE = ((-512, -3136, Z_UC), (512, -2560, Z_UC + 128))
-WAR_ZONE = ((-448, 1920, Z_GAL), (448, 2368, Z_GAL + 128))
-COV_SPAWNS = [(-256, -2912), (-128, -2912), (0, -2912), (128, -2912), (256, -2912)]
-WAR_SPAWNS = [(-256, 2176), (-128, 2176), (0, 2176), (128, 2176), (256, 2176)]
+COV_SPAWNS = [(x, -1552) for x in (-96, -16, 64, 144, 224)]
+WAR_SPAWNS = [(x, 1376) for x in (32, 112, 192, 272, 352)]
+SITE_A = ((-1376, 208, Z_OBS), (-864, 720, Z_OBS + 128))
+SITE_B = ((960, -144, Z_LAB), (1472, 368, Z_LAB + 128))
 
 # info_nav_hint rows (kind, team, x, y, z = the floor).
 HINTS = [
-    # Nexus A: plant spots, Warden holds (anchor NE, exposed by the pier),
-    # Covenant post-plant (SW desks), retakes from the porch and the passage.
-    (P.PLANT, P.BOTH, -1600, 1088, Z_OBS), (P.PLANT, P.BOTH, -1504, 960, Z_OBS),
-    (P.COVER, P.WARDENS, -1472, 1200, Z_OBS), (P.COVER, P.WARDENS, -2304, 1312, Z_OBS),
-    (P.COVER, P.WARDENS, -1760, 560, Z_OBS),
-    (P.COVER, P.COVENANT, -2304, 896, Z_OBS),
-    (P.RETAKE, P.WARDENS, -2080, 1664, Z_GAL), (P.RETAKE, P.WARDENS, -1152, 864, Z_GAL),
-    # Nexus B.
-    (P.PLANT, P.BOTH, 2080, 1152, Z_LAB), (P.PLANT, P.BOTH, 1984, 1024, Z_LAB),
-    (P.COVER, P.WARDENS, 2432, 1312, Z_LAB), (P.COVER, P.WARDENS, 1760, 1344, Z_LAB),
-    (P.COVER, P.WARDENS, 2176, 576, Z_LAB),
-    (P.COVER, P.COVENANT, 2400, 640, Z_LAB),
-    (P.RETAKE, P.WARDENS, 2480, 1664, Z_LAB), (P.RETAKE, P.WARDENS, 1376, 640, Z_LAB),
-    # Chokes: the contested South Arch nearest the map's middle, the stair
-    # top, the service hall and the atrium's east door.
-    (P.CHOKE, P.BOTH, 0, 96, Z_MID), (P.CHOKE, P.BOTH, -2624, -768, Z_OBS),
-    (P.CHOKE, P.BOTH, 2624, -640, Z_LAB), (P.CHOKE, P.BOTH, 944, 608, Z_MID),
-    # Sniper spots: the observatory's south-west corner and the balcony.
-    (P.SNIPER, P.BOTH, -2720, -160, Z_OBS), (P.SNIPER, P.BOTH, 0, 1600, Z_GAL),
+    (P.PLANT, P.BOTH, -1120, 400, Z_OBS), (P.PLANT, P.BOTH, -960, 640, Z_OBS),
+    (P.COVER, P.WARDENS, -790, 850, Z_OBS), (P.COVER, P.WARDENS, -1450, 850, Z_OBS),
+    (P.COVER, P.COVENANT, -1450, 200, Z_OBS), (P.RETAKE, P.WARDENS, -1120, 1100, Z_OBS),
+    (P.RETAKE, P.WARDENS, -592, 200, Z_OBS),
+    (P.PLANT, P.BOTH, 1216, 112, Z_LAB), (P.PLANT, P.BOTH, 1080, 240, Z_LAB),
+    (P.COVER, P.WARDENS, 1470, 440, Z_LAB), (P.COVER, P.WARDENS, 900, 440, Z_LAB),
+    (P.COVER, P.COVENANT, 1545, 10, Z_LAB), (P.RETAKE, P.WARDENS, 976, 670, Z_LAB),
+    (P.RETAKE, P.WARDENS, 690, 150, Z_LAB),
+    (P.CHOKE, P.BOTH, -225, 0, 0), (P.CHOKE, P.BOTH, 656, -220, 0),
+    (P.SNIPER, P.BOTH, -376, 380, Z_OBS),
 ]
 
 
+def _window_air(row: tuple) -> tuple[Vec3, Vec3]:
+    """The alcove of a WINDOWS row behind its wall: (mins, maxs)."""
+    room, side, along, width, sill, height = row
+    (x0, y0, z0), (x1, y1, _) = next((a[1], a[2]) for a in AIR if a[0] == room)
+    lo, hi = along - width / 2, along + width / 2
+    z = z0 + sill
+    d = WINDOW_DEPTH
+    span = {"-x": (x0 - d, x0), "+x": (x1, x1 + d), "-y": (y0 - d, y0), "+y": (y1, y1 + d)}[side]
+    if side[1] == "x":
+        return (span[0], lo, z), (span[1], hi, z + height)
+    return (lo, span[0], z), (hi, span[1], z + height)
+
+
 def negative_space() -> NegativeSpace:
-    ns = NegativeSpace(ENV_MINS, ENV_MAXS, sky_texture=SKY, filler="vt_marble")
+    ns = NegativeSpace(ENV_MINS, ENV_MAXS, sky_texture=SKY, filler="vt_ashlar")
     for name, mins, maxs, (floor, wall, ceil), sky in AIR:
         ns.add(name, mins, maxs, floor=floor, wall=wall, ceil=ceil, sky=sky)
-    ns.check_connections(CONNECTIONS)
+    for i, row in enumerate(WINDOWS):
+        ns.add(f"win_{i}", *_window_air(row), floor=MARBLE, wall=MARBLE, ceil=MARBLE)
+    ns.check_connections(CONNECTIONS + [(row[0], f"win_{i}") for i, row in enumerate(WINDOWS)])
     return ns
-
-
-# Fixture strengths beyond the recipe's.
-MOON_SHAFT = L.Fixture(190, 0.5)      # cool spot under a painted window
-ALCHEMY_GLOW = L.Fixture(200, 0.55)   # the still's vapour light
-BOOKS = "vt_books"
-SHELF_WOOD = "wood_beam1"
-TRIM = "vt_brass"
 
 
 def build() -> MapFile:
     m = MapFile(TITLE)
-    m.world(negative_space().build())
+    ns = negative_space()
+    m.world(ns.build())
     L.apply(m, RECIPE)
-    m.add(point_entity("light_environment", (0, 768, 600), **MOON))
-    L.map_params(m, RECIPE, (0, 768, 256), SKY)
+    m.add(point_entity("light_environment", (0, 0, 600), **MOON))
+    L.map_params(m, RECIPE, (0, 0, 420), SKY)
     _game(m)
-    _structure(m)
-    _undercroft(m)
-    _south_halls(m)
-    _stacks(m)
-    _atrium(m)
+    _stairs(m)
+    _doors_and_windows(m, ns)
+    _portal(m, ns)
+    _dorm(m, ns)
+    _cloaks(m, ns)
+    _lecture(m, ns)
+    _rune_lane(m, ns)
+    _study(m, ns)
+    _rotunda(m, ns)
+    _atrium(m, ns)
     _orrery(m)
-    _a_lane(m)
-    _observatory(m)
-    _warden_side(m)
-    _bay(m)
-    _labs(m)
-    _b_lane(m)
-    _walls_and_ceilings(m)
-    _fills(m)
+    _grand_stair(m, ns)
+    _observatory(m, ns)
+    _telescope(m)
+    _warden_side(m, ns)
+    _herb_garden(m, ns)
+    _stores(m, ns)
+    _labs(m, ns)
+    _still(m)
+    _fills(m, ns)
+    _steady_flames(m)
+    _small_books(m)
+    _off_luxel_edges(m)
     return m
 
 
 # ---------------------------------------------------------------------------
-# Helpers
+# Shapes the kit does not have
 # ---------------------------------------------------------------------------
 
-def _window(wall, facing: str, sill: float, width: float = 64, height: float = 128,
-            shaft: bool = True) -> P.Prefab:
-    """A tall painted night window (`vt_window`, fullbright) in a brass frame
-    on the wall point ``wall`` (x, y, floor z), its bottom ``sill`` above the
-    floor; with ``shaft`` a cool moonlight spot aimed down into the room."""
-    x, y, z = wall
-    out = P.window((x, y, z), facing, width, height, sill, 0, frame=TRIM)
-    out = out + P.decal((x, y, z + sill), facing, "vt_window", width, height, depth=2, back=TRIM)
-    if shaft:
-        f = P.Frame((x, y, z), facing)
-        out.entities.append(point_entity("light_spot", f.pt(24, 0, sill + height - 16), light=MOON_SHAFT.value,
-                                         _color=MOON_COLOUR, mangle=f"{f.yaw} -55 0", _cone=70, _softangle=35,
-                                         wait=MOON_SHAFT.wait))
+def _smooth(brushes: list[Brush]) -> list[Brush]:
+    """Round metalwork without the bands of the trim textures: every brush shows a clear strip of its
+    texture, blown up four times."""
+    for b in brushes:
+        centre = v_centroid(b.vertices)
+        for face in b.faces:
+            if face.texture in METAL_STRIP:
+                face.scale_u = face.scale_v = 4.0
+                face.v_offset = METAL_STRIP[face.texture] - v_dot(centre, face.v_axis) / 4
+    return brushes
+
+
+def _tube(a: Sequence[float], b: Sequence[float], r0: float, r1: float, texture: TexSpec, sides: int = 8) -> Brush:
+    """A round bar or cone from ``a`` to ``b`` in any direction."""
+    d = v_norm(v_sub(b, a))
+    side = v_norm(v_cross(d, (0, 0, 1))) if abs(d[2]) < 0.99 else (1.0, 0.0, 0.0)
+    up = v_cross(side, d)
+
+    def ring(c, r):
+        out = []
+        for i in range(sides):
+            t = 2 * math.pi * (i + 0.5) / sides
+            out.append(tuple(c[k] + r * (math.cos(t) * side[k] + math.sin(t) * up[k]) for k in range(3)))
+        return out
+
+    return _smooth([solid_between(ring(a, r0), ring(b, r1), texture)])[0]
+
+
+def _pipe(points: Sequence[Sequence[float]], radius: float, texture: TexSpec, sides: int = 8) -> list[Brush]:
+    """A bent pipe through ``points`` with mitred joints."""
+    dirs = [v_norm(v_sub(b, a)) for a, b in zip(points, points[1:])]
+    side = v_norm(v_cross(dirs[0], (0, 0, 1))) if abs(dirs[0][2]) < 0.99 else (1.0, 0.0, 0.0)
+    up = v_cross(side, dirs[0])
+    ring = [tuple(points[0][k] + radius * (math.cos(t) * side[k] + math.sin(t) * up[k]) for k in range(3))
+            for t in (2 * math.pi * (i + 0.5) / sides for i in range(sides))]
+    out = []
+    for i, d in enumerate(dirs):
+        after = dirs[min(i + 1, len(dirs) - 1)]
+        n = v_norm(tuple(d[k] + after[k] for k in range(3)))      # the plane of the joint halves the angle
+        nxt = []
+        for p in ring:
+            t = sum((points[i + 1][k] - p[k]) * n[k] for k in range(3)) / sum(d[k] * n[k] for k in range(3))
+            nxt.append(tuple(p[k] + t * d[k] for k in range(3)))
+        out.append(solid_between(ring, nxt, texture))
+        ring = nxt
+    return _smooth(out)
+
+
+def _ring(centre: Sequence[float], radius: float, width: float, thick: float, texture: TexSpec, tilt: float = 0,
+          yaw: float = 0, parts: int = 24) -> list[Brush]:
+    """A flat band bent to a circle round ``centre``: ``width`` along the radius (inwards from ``radius``),
+    ``thick`` across, its plane turned by ``yaw`` and tilted by ``tilt`` degrees (90: upright)."""
+    ty, tt = math.radians(yaw), math.radians(tilt)
+    u = (math.cos(ty), math.sin(ty), 0.0)
+    w = (-math.sin(ty) * math.cos(tt), math.cos(ty) * math.cos(tt), math.sin(tt))
+    n = v_cross(u, w)
+
+    def pt(a: float, r: float, h: float) -> Vec3:
+        return tuple(centre[k] + r * (math.cos(a) * u[k] + math.sin(a) * w[k]) + h * n[k] for k in range(3))
+
+    out = []
+    for i in range(parts):
+        a0, a1 = 2 * math.pi * i / parts, 2 * math.pi * (i + 1) / parts
+        corners = ((a0, radius), (a1, radius), (a1, radius - width), (a0, radius - width))
+        out.append(solid_between([pt(a, r, -thick / 2) for a, r in corners], [pt(a, r, thick / 2) for a, r in corners],
+                                 texture))
+    return _smooth(out)
+
+
+def _ball(centre: Sequence[float], radius: float, texture: TexSpec, sides: int = 8) -> list[Brush]:
+    """A faceted globe: four stacked frusta."""
+    x, y, z = centre
+    rows = [(math.cos(math.radians(a)) * radius, math.sin(math.radians(a)) * radius) for a in (-78, -40, 0, 40, 78)]
+    return [_tube((x, y, z + z0), (x, y, z + z1), r0, r1, texture, sides)
+            for (r0, z0), (r1, z1) in zip(rows, rows[1:])]
+
+
+def _wall_disc(centre: Sequence[float], facing: str, texture: str, size: float, depth: float = 4) -> P.Prefab:
+    """A round picture texture on a wall, ``size`` across; ``centre`` is on the wall face."""
+    f = Frame((centre[0], centre[1], centre[2] - size / 2), facing)
+    r = 0.485 * size
+    poly = [(r * math.cos(2 * math.pi * i / 24), size / 2 + r * math.sin(2 * math.pi * i / 24)) for i in range(24)]
+    brush = f.prism_s(poly, 0, depth, {f.front: texture, "all": BRASS})
+    front = next(fc for fc in brush.faces if tuple(round(c) for c in fc.normal) == (*f.d, 0))
+    align_front(front, f, size / 2, size, size / 256 if texture.endswith("_medal") else size / 128)
+    return P.Prefab(detail=[brush])
+
+
+def _wrap(brush: Brush, top: float | None = None) -> Brush:
+    """Texture axes along the walls of a many-sided block instead of the world axes, so nothing is
+    stretched on its slanting sides; ``top``: the height where a band texture has its upper edge."""
+    for face in brush.faces:
+        nx, ny, nz = face.normal
+        if abs(nz) < 1e-6 and min(abs(nx), abs(ny)) > 1e-6:
+            face.u_axis, face.v_axis = (-ny, nx, 0.0), (0.0, 0.0, -1.0)
+        if abs(nz) < 1e-6 and top is not None:
+            face.v_offset = top
+    return brush
+
+
+def _cut_corners(m: MapFile, ns: NegativeSpace, room: str, size: float, corners: str = "sw se nw ne") -> None:
+    """Fill corners of a room at 45 degrees with its own wall bands: an eight-sided room."""
+    r = ns.get(room)
+    for c in corners.split():
+        x, dx = (r.mins[0], size) if c[1] == "w" else (r.maxs[0], -size)
+        y, dy = (r.mins[1], size) if c[0] == "s" else (r.maxs[1], -size)
+        for lo, hi, texture, band in r.wall_spans():
+            foot = lo - 8 if lo == r.mins[2] else lo         # rooted in the floor: it is a wall, not a block on it
+            wedge = extrude([(x, y), (x + dx, y), (x, y + dy)], "z", foot, hi, texture)
+            m.world(_wrap(wedge, hi if band else None))
+
+
+def _rail(a: Sequence[float], b: Sequence[float]) -> P.Prefab:
+    """A wrought brass railing, 40 high: bars that hide nobody, a hand rail, posts and a clip brush."""
+    f, length = segment_frame(a, b)
+    bars = f.box(0, length, -0.5, 0.5, 0, 36, {f.left: "{vt_rail", f.right: "{vt_rail", "all": "skip"})
+    for face in bars.faces:
+        face.scale_u = face.scale_v = 0.5625
+        face.v_offset = (f.origin[2] + 36) / 0.5625
+    det = [f.box(0, length, -3, 3, 36, 40, BRASS)] + [f.box(s - 4, s + 4, -4, 4, 0, 44, BRASS) for s in (4, length - 4)]
+    return P.Prefab(world=[f.box(0, length, -4, 4, 0, 40, "clip")], detail=_smooth(det), ghost=[bars])
+
+
+def _case(x0: float, y0: float, x1: float, y1: float, z: float) -> P.Prefab:
+    """A bookcase that stands free, 96 high: books on its long sides, oak ends, a cornice."""
+    sides = ("+y", "-y") if x1 - x0 >= y1 - y0 else ("+x", "-x")
+    tex = {sides[0]: BOOKS, sides[1]: BOOKS, "all": OAK}
+    return P.Prefab(detail=[box((x0, y0, z), (x1, y1, z + 88), tex),
+                            box((x0 - 3, y0 - 3, z + 88), (x1 + 3, y1 + 3, z + 96), OAK)])
+
+
+def _block(x0: float, y0: float, x1: float, y1: float, z: float, height: float, body: str, top: str) -> P.Prefab:
+    """A solid piece of furniture with a top board 2 proud."""
+    return P.Prefab(detail=[box((x0, y0, z), (x1, y1, z + height - 4), body),
+                            box((x0 - 2, y0 - 2, z + height - 4), (x1 + 2, y1 + 2, z + height), top)])
+
+
+def _lantern(x: float, y: float, z: float, drop: float, value: int = 150) -> P.Prefab:
+    """A brass lantern of amber glass hanging ``drop`` below the ceiling point."""
+    dim = replace(RECIPE, fixtures={"lantern": L.Fixture(value, 0.6)})      # 150: they hang low, no hot spots
+    return P.hanging_lantern((x, y, z), drop, dim, L.CANDLE, IRON, AMBER)
+
+
+def _glow(pos: Sequence[float], colour: Sequence[int], value: int = 150, wait: float = 0.8, scale: float = 0.6,
+          style: int = 0) -> P.Prefab:
+    """A coloured light, with a halo unless ``scale`` is 0, for things that shine."""
+    keys = {"light": value, "_color": tuple(colour), "wait": wait}
+    if style:
+        keys["style"] = style
+    out = P.Prefab(entities=[point_entity("light", pos, **keys)])
+    if scale:
+        out.entities.append(point_entity("env_glow", pos, model="sprites/glow_soft", rendercolor=tuple(colour),
+                                         scale=scale, renderamt=150))
     return out
 
 
-def _plaque(wall, facing: str, site: str) -> P.Prefab:
-    """A site plaque 64 above the floor at the wall point ``wall`` (x, y, floor z)."""
-    return P.plaque((wall[0], wall[1], wall[2] + 64), facing, site)
-
-
-def _banner(wall, facing: str, team: str) -> P.Prefab:
-    """A team banner hung 128 above the floor at ``wall`` (x, y, floor z)."""
-    return P.banner((wall[0], wall[1], wall[2] + 128), facing, team)
-
-
-def _stack(x0: float, y0: float, x1: float, y1: float, z: float, height: float = 128) -> P.Prefab:
-    """A free-standing double-faced bookcase (standing cover), books on its
-    two long faces."""
-    long_faces = ("+y", "-y") if x1 - x0 >= y1 - y0 else ("+x", "-x")
-    tex = {long_faces[0]: BOOKS, long_faces[1]: BOOKS, "top": "vt_parquet", "all": SHELF_WOOD}
-    return P.Prefab(detail=[box((x0, y0, z), (x1, y1, z + height), tex)])
-
-
-def _cabinet(x0: float, y0: float, x1: float, y1: float, z: float) -> P.Prefab:
-    """A 96-tall instrument cabinet (standing cover) with a brass top."""
-    return P.Prefab(detail=[box((x0, y0, z), (x1, y1, z + P.COVER_STAND), {"top": TRIM, "all": "vt_panel"})])
-
-
-def _vat(x: float, y: float, z: float, radius: float = 40) -> P.Prefab:
-    """An alchemical vat, 40 tall (crouch cover), its brew glowing."""
-    return P.Prefab(detail=[prism((x, y), radius, 8, z, z + P.COVER_CROUCH,
-                                  {"top": "rune_glow1", "bottom": TRIM, "all": TRIM})])
-
-
-def _skill_step(x0: float, x1: float, y_front: float, depth: float, z: float, top: float) -> P.Prefab:
-    """A bookcase whose top is a skill-route step (front toward -y): books on
-    the front, the `kit_skill` lip along its top edge (P23)."""
-    body = box((x0, y_front, z), (x1, y_front + depth, z + top),
-               {"-y": BOOKS, "top": "vt_parquet", "all": SHELF_WOOD})
-    lip = box((x0, y_front - 4, z + top - 8), (x1, y_front, z + top), P.SKILL_TRIM)
-    return P.Prefab(detail=[body, lip])
-
-
-def _colonnade_y(x: float, y0: float, bays: int, bay: float, z: float, spring: float, top: float,
-                 pier: float = 32, depth: float = 32) -> P.Prefab:
-    """A row of round arches on square piers along +y from ``y0`` at ``x``,
-    on a floor at ``z``, the wall above up to ``z + top``. (``P.arcade``
-    builds its piers from z = 0 whatever the floor, so it is not used on
-    raised floors.)"""
-    parts = []
-    hd = depth / 2
-    for i in range(bays + 1):
-        yc = y0 + i * bay + pier / 2
-        parts.append(P.column_square((x, yc), pier, z, z + spring, "vt_marble", TRIM))
-        parts.append(P.Prefab(detail=[box((x - hd, yc - pier / 2, z + spring), (x + hd, yc + pier / 2, z + top),
-                                          "vt_marble")]))
-    for i in range(bays):
-        parts.append(P.arch((x, y0 + i * bay + pier + (bay - pier) / 2, z), "y", bay - pier, spring, top, depth,
-                            "round", wall="vt_marble", trim=TRIM))
-    return P.merge(parts)
-
-
-def _air(name: str):
-    """The (mins, maxs) of the air box ``name``."""
-    for n, mins, maxs, _, _ in AIR:
-        if n == name:
-            return mins, maxs
-    raise KeyError(name)
-
-
-def _pilasters(points, facing: str, z0: float, z1: float, width: float = 32, depth: float = 12) -> P.Prefab:
-    """Flat marble pilasters with brass bases and capitals on the wall points
-    ``points`` (x, y on the wall face), standing out along ``facing``."""
-    out = []
-    for x, y in points:
-        f = P.Frame((x, y, z0), facing)
-        hw = width / 2
-        out += [f.box(0, depth, -hw, hw, 12, z1 - z0 - 12, "vt_marble"),
-                f.box(0, depth + 4, -hw - 4, hw + 4, 0, 12, TRIM),
-                f.box(0, depth + 4, -hw - 4, hw + 4, z1 - z0 - 12, z1 - z0, TRIM)]
-    return P.Prefab(detail=out)
-
-
-def _statue(at, z: float) -> P.Prefab:
-    """A scholar's statue: a 64 plinth 96 tall (standing cover) and a robed
-    figure above head height."""
-    x, y = at
-    return P.merge([P.column_square((x, y), 64, z, z + P.COVER_STAND, "vt_marble", TRIM),
-                    P.Prefab(detail=[prism((x, y), 22, 8, z + P.COVER_STAND, z + 176, "vt_plaster"),
-                                     prism((x, y), 12, 8, z + 176, z + 200, "vt_plaster")])])
-
-
-def _hoist(y: float, z: float) -> P.Prefab:
-    """The Service Hall's hoist: a gantry across the hall (posts against the
-    walls, a beam at 288 above the floor) with three crates hanging on
-    chains 120-200 above the floor (they break the long lines down the hall)."""
-    x0, x1 = 2368, 2880
-    top = z + 288
-    det = [box((x0, y - 16, z), (x0 + 32, y + 16, top), SHELF_WOOD), box((x1 - 32, y - 16, z), (x1, y + 16, top), SHELF_WOOD),
-           box((x0, y - 12, top - 32), (x1, y + 12, top - 8), SHELF_WOOD)]
-    for x in (2464, 2576, 2688):
-        det += [box((x - 2, y - 2, z + 200), (x + 2, y + 2, top - 32), "metal_plate1"),
-                box((x - 40, y - 40, z + 120), (x + 40, y + 40, z + 200), "fm_crate")]
-    return P.Prefab(detail=det)
-
-
-def _openings(name: str):
-    """The openings in the walls of the air box ``name``: (side, lo, hi,
-    zlo, zhi), side the wall ('-x' = the west wall ...), lo..hi along it."""
-    amin, amax = _air(name)
-    out = []
-    for other, mn, mx, _, _ in AIR:
-        if other == name:
-            continue
-        ov = [min(amax[k], mx[k]) - max(amin[k], mn[k]) for k in range(3)]
-        if any(o < 0 for o in ov) or ov[2] <= 0:
-            continue
-        zlo, zhi = max(amin[2], mn[2]), min(amax[2], mx[2])
-        if ov[0] == 0 and ov[1] > 0:
-            out.append(("-x" if mx[0] == amin[0] else "+x", max(amin[1], mn[1]), min(amax[1], mx[1]), zlo, zhi))
-        elif ov[1] == 0 and ov[0] > 0:
-            out.append(("-y" if mx[1] == amin[1] else "+y", max(amin[0], mn[0]), min(amax[0], mx[0]), zlo, zhi))
-    return out
-
-
-def _trim(name: str) -> P.Prefab:
-    """A marble plinth course (12 tall) and a brass wainscot cap at 80-88
-    round the walls of ``name``, broken at its doorways and plaques."""
-    (x0, y0, z0), (x1, y1, _) = _air(name)
-    walls = {"-y": (y0, (x0, x1), "+y"), "+y": (y1, (x0, x1), "-y"),
-             "-x": (x0, (y0, y1), "+x"), "+x": (x1, (y0, y1), "-x")}
-    out = []
-    for side, (line, (r0, r1), facing) in walls.items():
-        for zr0, zr1, depth, tex in ((0, 12, 4, "vt_marble"), (80, 88, 6, TRIM)):
-            cuts = [(lo - 8, hi + 8) for sd, lo, hi, zlo, zhi in _openings(name)
-                    if sd == side and zlo < z0 + zr1 and zhi > z0 + zr0]
-            for (px, py), *_ in PLAQUES:
-                on_x = side in ("-y", "+y") and abs(py - line) <= 8 and r0 <= px <= r1
-                on_y = side in ("-x", "+x") and abs(px - line) <= 8 and r0 <= py <= r1
-                if on_x or on_y:
-                    c = px if on_x else py
-                    cuts.append((c - 40, c + 40))
-            a = r0
-            for lo, hi in sorted(cuts) + [(r1, r1)]:
-                if lo - a >= 16:
-                    f = P.Frame((line, 0, 0) if side in ("-x", "+x") else (0, line, 0), facing)
-                    if side in ("-x", "+x"):
-                        out.append(box((min(line, line + depth * f.d[0]), a, z0 + zr0),
-                                       (max(line, line + depth * f.d[0]), lo, z0 + zr1), tex))
-                    else:
-                        out.append(box((a, min(line, line + depth * f.d[1]), z0 + zr0),
-                                       (lo, max(line, line + depth * f.d[1]), z0 + zr1), tex))
-                a = max(a, hi)
-    return P.Prefab(detail=out)
-
-
-def _columns(points, z0: float, z1: float, radius: float = 20) -> P.Prefab:
-    return P.merge(P.column(p, radius, z0, z1, "vt_marble", TRIM) for p in points)
-
-
 # ---------------------------------------------------------------------------
-# Game entities and structural pieces
+# Rules of the game, stairs, openings
 # ---------------------------------------------------------------------------
 
 def _game(m: MapFile) -> None:
     P.merge([
-        P.spawns("covenant", COV_SPAWNS, 90, Z_UC), P.buy_zone(*COV_ZONE, "covenant"),
-        P.spawns("wardens", WAR_SPAWNS, 270, Z_GAL), P.buy_zone(*WAR_ZONE, "wardens"),
-        P.nexus(*SITE_A, "A"), P.nexus(*SITE_B, "B"),
-        P.sandbox_start((0, 320, Z_MID), 90),
-        P.hints(HINTS),
-        P.floor_marker(SITE_A_CENTRE, "A", border=TRIM), P.floor_marker(SITE_B_CENTRE, "B", border=TRIM),
-        # The Wardens' one-way rotation: behind A (the porch) to behind B
-        # (the top of the lab stair, facing down it).
-        P.teleporter((-2208, 1696, Z_GAL), "-x", (1728, 1664, Z_GAL), 0, "vt_tele", frame=TRIM, recipe=RECIPE),
-        P.merge(_plaque((x, y, z), facing, site) for (x, y), z, facing, site in PLAQUES),
-        P.Prefab(entities=[point_entity("ambient_sound", (-2240, 1696, Z_GAL + 64), noise="world/teleport",
-                                        volume=0.8, radius=768)]),
+        P.spawns("covenant", COV_SPAWNS, 90), P.buy_zone((-288, -1712, 0), (416, -1392, 128), "covenant"),
+        P.spawns("wardens", WAR_SPAWNS, 270, Z_MASTER),
+        P.buy_zone((-128, 1216, Z_MASTER), (512, 1536, Z_MASTER + 128), "wardens"),
+        P.nexus(*SITE_A, "A"), P.nexus(*SITE_B, "B"), P.sandbox_start((64, -1470, 0), 90), P.hints(HINTS),
     ]).place(m)
 
 
-def _structure(m: MapFile) -> None:
-    """World brushes that shape play: the stairs, the gallery and walkway
-    slabs, the split wall, the orrery's drum, the balcony press, the passage
-    pier and the still's base."""
-    st = {"top": "vt_marble", "all": "vt_marble"}
-    slab = {"top": "vt_parquet", "bottom": "vt_plaster", "all": TRIM}
-    z0, z1 = Z_GAL - GAL_SLAB, Z_GAL
+def _flight(m: MapFile, base: Vec3, facing: str, width: float, count: int, runner: str | None = None) -> None:
+    """A flight of 16 x 24 steps; ``runner`` lays a carpet down its middle half."""
+    if not runner:
+        m.world(stairs(base, facing, width, 16, 24, count, MARBLE))
+        return
+    f = Frame(base, facing)
+    q = width / 4
+    for t0, t1, top in ((-width / 2, -q, MARBLE), (-q, q, runner), (q, width / 2, MARBLE)):
+        for i in range(count):
+            m.world(f.box(i * 24, (i + 1) * 24, t0, t1, 0, (i + 1) * 16, {"top": top, f.back: top, "all": MARBLE}))
+
+
+def _stairs(m: MapFile) -> None:
+    _flight(m, (-1328, -560, 0), "+y", 256, 11, "vt_carpet")
+    _flight(m, (1504, -1248, Z_LAB), "-y", 192, 8)
+    _flight(m, (688, 64, Z_LAB), "-y", 224, 8)
+    _flight(m, (976, 752, Z_LAB), "+y", 224, 14)
+    _flight(m, (-16, 720, 0), "+y", 192, 6, "vt_carpet")
+    _flight(m, (-256, 832, Z_MASTER), "-y", 128, 5, "vt_carpet")
+    _flight(m, (-704, 1104, Z_MASTER), "-x", 224, 5, "vt_carpet")
+    _flight(m, (-376, -260, 0), "+y", 144, 11, "vt_carpet")
+    # The long stairs down get a ceiling that follows them.
+    m.world([extrude([(-1440, 176), (-1216, 176), (-1216, 80)], "x", 1408, 1600, "vt_plaster"),
+             extrude([(1088, 320), (752, 320), (752, 80)], "x", 864, 1088, "vt_plaster"),
+             extrude([(-128, 192), (64, 192), (64, 64)], "x", 576, 800, "vt_plaster")])
+
+
+def _doors_and_windows(m: MapFile, ns: NegativeSpace) -> None:
+    out = []
+    for name in ARCHES:
+        a = ns.get(name)
+        dx, dy = a.maxs[0] - a.mins[0], a.maxs[1] - a.mins[1]
+        across = "x" if dx > dy else "y"
+        width, depth = (dx, dy) if across == "x" else (dy, dx)
+        height = a.maxs[2] - a.mins[2]
+        centre = ((a.mins[0] + a.maxs[0]) / 2, (a.mins[1] + a.maxs[1]) / 2, a.mins[2])
+        out += [P.arch(centre, across, width, height - width / 2, height, depth, wall=MARBLE, trim=MARBLE),
+                P.door_frame(centre, across, width, height, depth, MARBLE, trim=12, protrude=6)]
+    for row in WINDOWS:
+        out.append(_night_window(m, row))
+    P.merge(out).place(m)
+
+
+def _night_window(m: MapFile, row: tuple) -> P.Prefab:
+    """Stars behind an arched, mullioned window: a sky brush at the back of the alcove."""
+    room, side, along, width, sill, height = row
+    mins, maxs = _window_air(row)
+    facing = {"-x": "+x", "+x": "-x", "-y": "+y", "+y": "-y"}[side]
+    k = 0 if side[1] == "x" else 1
+    plane = maxs[k] if side[0] == "-" else mins[k]
+    f = Frame((plane, along, mins[2]) if k == 0 else (along, plane, mins[2]), facing)
+    hw = width / 2
+    m.world(f.box(-WINDOW_DEPTH, 8 - WINDOW_DEPTH, -hw, hw, 0, height, SKY))
+    det = [f.box(8 - WINDOW_DEPTH, 10, -hw, hw, 0, 6, MARBLE), f.box(0, 10, -hw - 12, hw + 12, -10, 0, MARBLE),
+           f.box(0, 5, -hw - 10, -hw, 0, height + 10, MARBLE), f.box(0, 5, hw, hw + 10, 0, height + 10, MARBLE),
+           f.box(0, 5, -hw, hw, height, height + 10, MARBLE)]
+    for t in ((0,) if width < 96 else (-width / 6, width / 6)):
+        det.append(f.box(-22, -18, t - 2, t + 2, 0, height, BRASS))
+    for z in range(40, int(height - hw) + 1, 40):
+        det.append(f.box(-22, -18, -hw, hw, z - 1.5, z + 1.5, BRASS))
+    depth = WINDOW_DEPTH - 8
+    return P.Prefab(detail=det) + P.arch(f.pt(-depth / 2, 0, 0), "y" if k == 0 else "x", width, height - hw, height,
+                                         depth, wall=MARBLE, trim=MARBLE)
+
+
+def _painted_window(wall: Sequence[float], facing: str, height: float) -> P.Prefab:
+    """A window picture (it glows by itself) in a stone frame, for walls with a room behind them."""
+    f = Frame(wall, facing)
+    hw = height / 4
+    det = [f.box(0, 12, -hw - 14, hw + 14, -12, 0, MARBLE), f.box(0, 8, -hw - 10, -hw, 0, height + 10, MARBLE),
+           f.box(0, 8, hw, hw + 10, 0, height + 10, MARBLE), f.box(0, 8, -hw, hw, height, height + 10, MARBLE)]
+    return P.hanging(wall, facing, "vt_window", height) + P.Prefab(detail=det)
+
+
+def _fills(m: MapFile, ns: NegativeSpace) -> None:
+    """Base light of every room in its own colour temperature."""
+    for a in ns.air:
+        if a.name.startswith("win_") or a.name in UNLIT:
+            continue
+        colour, value = FILL.get(a.name, (L.NEUTRAL, 120))       # doorways get most of their light from the rooms
+        L.fill_lights(m, a.mins, a.maxs, _fill(value), colour)
+
+
+def _fill(value: int) -> L.Recipe:
+    return replace(RECIPE, fill=L.Fixture(value, 0.45))
+
+
+def _steady_flames(m: MapFile) -> None:
+    """Lanterns and candles burn steadily here: a face holds four light styles, and halls with torches,
+    lanterns, candles and pads would need five."""
+    for e in m.entities:
+        if e.classname == "light" and e.keys.get("style") in (str(L.STYLE_LANTERN), str(L.STYLE_CANDLE)):
+            del e.keys["style"]
+
+
+def _small_books(m: MapFile) -> None:
+    """Book spines at half size: shelves 32 apart read as books, 64 apart as doors."""
+    for e in m.all_entities():
+        for face in (f for b in e.brushes for f in b.faces if f.texture == BOOKS):
+            face.scale_u, face.scale_v = face.scale_u / 2, face.scale_v / 2
+            face.u_offset, face.v_offset = face.u_offset * 2, face.v_offset * 2
+
+
+def _off_luxel_edges(m: MapFile) -> None:
+    """Shift every scaled or slanted picture by a tenth of a texel. One that is fitted exactly to its face ends on
+    a lightmap sample, where rounding makes the light tool and the map bridge disagree about its size."""
+    for e in m.all_entities():
+        for face in (f for b in e.brushes for f in b.faces):
+            slanted = max(map(abs, face.u_axis)) < 1
+            if slanted or not {abs(face.scale_u), abs(face.scale_v)} <= {0.5, 1.0, 2.0, 4.0}:
+                face.u_offset += 0.1
+                face.v_offset += 0.1
+
+
+def _hang(ns: NegativeSpace, room: str, texture: str, height: float, spacing: float,
+          sides: str = "") -> P.Prefab:
+    """The same picture on every free stretch of a room's walls (``sides`` limits them)."""
+    width = height / 2 if texture != "fm_chart" else height
+    return P.merge(P.hanging((x, y, z), f, texture, height)
+                   for x, y, z, f in spots(ns, room, width, 104, height, spacing, sides))
+
+
+def _ribs(ns: NegativeSpace, name: str, places: Sequence[float], depth: float = 16, piers: bool = True) -> P.Prefab:
+    """Round marble arches across the passage ``name`` at ``places`` along it, on piers or on corbels."""
+    a = ns.get(name)
+    along = 0 if a.maxs[0] - a.mins[0] > a.maxs[1] - a.mins[1] else 1
+    lo, hi, height = a.mins[1 - along], a.maxs[1 - along], a.maxs[2] - a.mins[2]
+    width = hi - lo - 16
+    spring = height - 8 - width / 2         # 8 of stone over the crown
+    out = P.Prefab()
+    for s in places:
+        c = (s, (lo + hi) / 2, a.mins[2]) if along == 0 else ((lo + hi) / 2, s, a.mins[2])
+        out += P.arch(c, "y" if along == 0 else "x", width, spring, height, depth, wall=MARBLE, trim=MARBLE)
+        foot = a.mins[2] + (0 if piers else spring - 14)
+        for t0 in (lo, hi - 8):
+            p0, p1 = [s - depth / 2, t0], [s + depth / 2, t0 + 8]
+            if along == 1:
+                p0.reverse(), p1.reverse()
+            out.detail.append(box((*p0, foot), (*p1, a.maxs[2]), MARBLE))
+    return out
+
+
+def _stair_ribs(x: tuple[float, float], floor: Sequence[tuple], ceiling: Sequence[tuple],
+                places: Sequence[float]) -> P.Prefab:
+    """Marble arches over a stair whose ceiling slopes with it. ``floor`` and ``ceiling``: two (y, z) points each."""
+    def at(line: Sequence[tuple], y: float) -> float:
+        (y0, z0), (y1, z1) = line
+        return z0 + (y - y0) * (z1 - z0) / (y1 - y0)
+
+    out = P.Prefab()
+    width = x[1] - x[0] - 16
+    for y in places:
+        z = round(at(floor, y))
+        top = round(at(ceiling, y)) - z + 8         # a flat head in a sloping ceiling: sunk in, so no gap shows
+        out += P.arch(((x[0] + x[1]) / 2, y, z), "x", width, top - 8 - width / 2, top, 16, wall=MARBLE, trim=MARBLE)
+        out.detail += [box((x0, y - 8, z), (x0 + 8, y + 8, z + top), MARBLE) for x0 in (x[0], x[1] - 8)]
+    return out
+
+
+def _rune_strip(a: Sequence[float], b: Sequence[float]) -> P.Prefab:
+    """A glowing line of runes let into the floor from ``a`` to ``b``: the way to the labs."""
+    f, length = segment_frame(a, b)
+    slab = f.box(0, length, -16, 16, 0, 1, {"top": "vt_rune", "all": MARBLE})
+    top = next(fc for fc in slab.faces if fc.normal[2] > 0.5)
+    top.u_axis, top.v_axis = (*f.d, 0.0), (-f.p[0], -f.p[1], 0.0)
+    left = f.pt(0, 16, 0)
+    top.v_offset = left[0] * f.p[0] + left[1] * f.p[1]
+    return P.Prefab(detail=[slab])
+
+
+# ---------------------------------------------------------------------------
+# The Covenant's side
+# ---------------------------------------------------------------------------
+
+def _portal(m: MapFile, ns: NegativeSpace) -> None:
+    """The crypt where the Covenant steps out of a portal it has forced open."""
+    y = -1712
+    gate = P.Prefab(world=[box((-64, y, 0), (192, y + 80, 8), MARBLE), box((-40, y, 8), (168, y + 64, 16), MARBLE)],
+                    detail=_ring((64, y + 20, 120), 104, 20, 24, COLUMN, tilt=90, parts=16))
+    for i in range(8):
+        a = math.radians(45 * i)
+        stud = [(64 + 94 * math.cos(a) + 9 * math.cos(a + t), 120 + 94 * math.sin(a) + 9 * math.sin(a + t))
+                for t in (0, math.pi / 2, math.pi, -math.pi / 2)]
+        gate.detail.append(extrude(stud, "y", y + 30, y + 38, "vt_crystal"))
+    for x in (-104, 232):
+        gate.detail += [_tube((x, y + 36, 0), (x, y + 36, 144), 18, 11, MARBLE, 4),
+                        _tube((x, y + 36, 144), (x, y + 36, 164), 11, 1, "vt_crystal", 4)]
     P.merge([
-        P.stair_flight((-736, -2208, Z_UC), "+y", 320, Z_MID - Z_UC, st),
-        P.stair_flight((736, -2208, Z_UC), "+y", 320, Z_MID - Z_UC, st),
-        P.stair_flight((-2624, -1472, Z_MID), "+y", 512, Z_OBS - Z_MID, st),
-        P.stair_flight((2624, -1280, Z_LAB), "-y", 512, Z_MID - Z_LAB, st, landing=192),
-        P.stair_flight((-1280, 1088, Z_GAL), "+y", 128, Z_OBS - Z_GAL, st),
-        P.stair_flight((-2080, 1632, Z_GAL), "-y", 448, Z_OBS - Z_GAL, st),
-        P.stair_flight((-464, 1344, Z_MID), "-x", 128, Z_GAL, st, landing=16),
-        P.stair_flight((464, 1344, Z_MID), "+x", 128, Z_GAL, st, landing=16),
-        P.stair_flight((-480, 960, Z_MID), "-x", 128, Z_GAL, st),
-        P.stair_flight((920, 608, Z_MID), "+x", 192, Z_BAY - Z_MID, st, landing=24),
-        P.stair_flight((1712, 528, Z_LAB), "-x", 160, Z_BAY - Z_LAB, st),
-        P.stair_flight((2336, 1664, Z_LAB), "-x", 256, Z_GAL - Z_LAB, st),
-        P.Prefab(world=[
-            box((-896, 128, z0), (-768, 1408, z1), slab), box((768, 128, z0), (896, 1408, z1), slab),
-            box((-768, 128, z0), (-110, 256, z1), slab), box((110, 128, z0), (768, 256, z1), slab),
-            box((-2672, -704, Z_OBS), (-2576, -320, 544), "vt_marble"),        # the split wall
-            prism((0, 768), 176, 8, Z_MID, 128, {"top": TRIM, "all": "vt_marble"}),   # the orrery's drum
-            box((-48, 1632, Z_GAL), (48, 1760, 416), "vt_panel"),              # the librarian's press
-            box(STILL[0], STILL[1], "vt_marble"),                              # the still's base
-            box((-1600, 928, Z_OBS), (-1536, 1024, 576), "vt_marble"),          # A: the pillar by the east door
-            box((1456, 616, Z_LAB), (1504, 688, 16), "vt_marble"),             # lab west: a prop under the floor
-            box((-1088, 832, Z_GAL), (-1024, 896, 448), "vt_marble"),          # the passage pier
-        ]),
+        gate, _wall_disc((64, y, 120), "+y", "kit_tele", 180), dress(ns, "portal", replace(CLASSIC, shaft=None)),
+        *(P.wall_shaft((x, wy, 0), f, 256, 32, 12, COLUMN, BRASS) for x, wy, f in
+          ((-180, y, "+y"), (308, y, "+y"), (-32, -1392, "-y"), (160, -1392, "-y"))),
+        _glow((64, y + 72, 120), (170, 100, 255), 230, 0.6, 1.8, L.STYLE_PULSE),
+        P.floor_inlay((64, -1520, 0), "ak_rug", 96, "+y"),
+        P.banner((-160, -1392, 104), "-y", "covenant"), P.banner((288, -1392, 104), "-y", "covenant"),
+        P.hanging((64, -1392, 104), "-y", "vt_tapestry", 128),
+        P.brazier((-252, -1428, 0), RECIPE), P.brazier((380, -1676, 0), RECIPE),
+        P.crystals((-250, -1676, 0), size=0.55, colour=None), P.cobweb((416, -1392, 240), "-x", 56),
+    ]).place(m)
+
+
+def _bed(head: Sequence[float], facing: str, blanket: str) -> P.Prefab:
+    """A student's four-poster: ``head`` is the wall foot behind the pillow."""
+    f = Frame(head, facing)
+    det = [f.box(0, 96, -26, 26, 0, 24, OAK), f.box(5, 94, -24, 24, 24, 32, blanket),
+           f.box(0, 5, -28, 28, 0, 96, PANEL), f.box(6, 20, -16, 16, 32, 37, "plaster1"),
+           f.box(0, 98, -30, 30, 120, 126, OAK)]
+    for t in (-28, 24):
+        det.append(f.box(92, 96, t, t + 4, 0, 120, OAK))
+    drapes = [f.box(0, 98, -30, -28, 106, 120, blanket), f.box(0, 98, 28, 30, 106, 120, blanket),
+              f.box(96, 98, -28, 28, 106, 120, blanket)]
+    return P.Prefab(detail=det, ghost=drapes)
+
+
+def _desk(x0: float, y0: float, x1: float, y1: float, z: float = 0, lamp: bool = True) -> P.Prefab:
+    """A writing desk, 40 high (crouch cover), with an open book and candles."""
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    out = _block(x0, y0, x1, y1, z, 40, PANEL, "vt_parquet")
+    out.ghost = [box((cx - 26, cy - 7, z + 40), (cx - 14, cy + 7, z + 42), "plaster1"),
+                 box((cx - 13, cy - 7, z + 40), (cx - 1, cy + 7, z + 42), "plaster1")]
+    small = replace(RECIPE, fixtures={"candles": L.Fixture(110, 0.8)})
+    return out + P.candles((cx + 16, cy, z + 40), small) if lamp else out
+
+
+def _spyglass(x: float, y: float, z: float) -> P.Prefab:
+    """A student's own telescope on three legs, 40 high to the joint."""
+    legs = [_tube((x + 20 * math.cos(a), y + 20 * math.sin(a), z), (x, y, z + 42), 2.5, 2.5, OAK, 6)
+            for a in (math.radians(30 + 120 * i) for i in range(3))]
+    legs += _pipe([(x + 10, y + 22, z + 34), (x - 16, y - 35, z + 62)], 5, BRASS)
+    return P.Prefab(detail=legs)
+
+
+def _dorm(m: MapFile, ns: NegativeSpace) -> None:
+    """The students' dormitory: three bays, their dividing walls offset, so the lane winds."""
+    m.world([box((-816, -1568, 0), (-784, -1184, 256), PANEL), box((-1040, -1760, 0), (-1008, -1376, 256), PANEL)])
+    beds = [((-1280, y, 0), "+x", c) for y, c in ((-1696, "vt_carpet"), (-1512, "fm_blueboard"), (-1336, "vt_carpet"))]
+    beds += [((-730, -1184, 0), "-y", "fm_blueboard"), ((-424, -1184, 0), "-y", "vt_carpet")]
+    for x0, x1, value in ((-1280, -1040, 190), (-1008, -816, 215), (-784, -352, 228)):
+        L.fill_lights(m, (x0, -1760, 0), (x1, -1184, 256), _fill(value), SUNNY)
+    P.merge([_bed(*b) for b in beds] + [
+        dress(ns, "dorm", TIMBERED), _desk(-500, -1450, -404, -1386), _desk(-968, -1756, -856, -1712),
+        _desk(-448, -1756, -368, -1716, lamp=False), _spyglass(-640, -1700, 0), _desk(-690, -1360, -626, -1264),
+        P.floor_inlay((-452, -1420, 0), "vt_rug", 128, "+x"),
+        P.floor_inlay((-1160, -1424, 0), "vt_rug", 96, "+y"), P.floor_inlay((-912, -1480, 0), "ak_rug", 96, "+y"),
+        P.bookshelf((-816, -1400, 0), "-x", 160, 144), P.bookshelf((-1008, -1500, 0), "+x", 160, 144),
+        P.hanging((-784, -1420, 104), "+x", "vt_tapestry", 128),
+        P.hanging((-352, -1300, 104), "-x", "vt_tapestry", 128),
+        P.hanging((-912, -1184, 104), "-y", "vt_relief", 128),
+        P.crate((-1090, -1735, 0), 40, 40, "fm_crate"), P.crate((-376, -1270, 0), 40, 40, "fm_crate"),
+        _lantern(-568, -1560, 256, 72), _lantern(-912, -1300, 256, 72),
+        _lantern(-1110, -1424, 256, 72),
+    ]).place(m)
+
+
+def _wardrobe(wall: Sequence[float], facing: str) -> P.Prefab:
+    """A wardrobe of two doors against a wall: standing cover, 28 deep."""
+    f = Frame(wall, facing)
+    out = P.Prefab(detail=[f.box(0, 24, -68, 68, 0, 128, OAK), f.box(0, 30, -72, 72, 128, 136, OAK)])
+    for t in (-33, 33):
+        out += P.hanging(f.pt(24, t, 0), facing, "door_wood1", 128)
+    return out
+
+
+def _cloaks(m: MapFile, ns: NegativeSpace) -> None:
+    """The cloak hall: the long passage between the spawn, the rotunda and the lecture hall."""
+    a = ns.get("cloaks")
+    P.merge([
+        P.vault_ribs(a.mins, a.maxs, "x", 144, rise=56, texture=MARBLE), P.plaque((672, -1026, 64), "-x", "B"),
+        _wardrobe((672, -1340, 0), "-x"),
+        _wardrobe((672, -920, 0), "-x"), _hang(ns, "cloaks", "vt_tapestry", 96, 300, "-x"),
+        P.hanging((576, -800, 104), "-y", "vt_relief", 88), P.hanging((576, -1664, 104), "+y", "mw_glass", 96),
+        P.floor_inlay((576, -1540, 0), "vt_rug", 112, "+y"), P.floor_inlay((576, -1240, 0), "vt_rug", 112, "+y"),
+        P.floor_inlay((576, -940, 0), "vt_rug", 112, "+y"), _potted((508, -1636, 0)),
+        _lantern(576, -1480, 224, 40), _lantern(576, -1184, 224, 40),
+        _lantern(576, -896, 224, 40), P.bench((496, -1180, 0), "+x", 160),
+    ]).place(m)
+
+
+def _lecture(m: MapFile, ns: NegativeSpace) -> None:
+    """The lecture hall: three tiers of desks look at a star chart and a globe on the stage."""
+    tiers = [box((736, -1696, 0), (1000 - 88 * i, -1296, 16 * (i + 1)), {"top": "vt_parquet", "all": PANEL})
+             for i in range(3)]
+    stage = box((1160, -1440, 0), (1248, -1088, 16), {"top": "vt_parquet", "all": PANEL})
+    globe = P.Prefab(detail=[prism((1204, -1128), 26, 8, 16, 56, PANEL)] + _ball((1204, -1128, 88), 26, "fm_ice"),
+                     ghost=_ring((1204, -1128, 88), 36, 6, 6, BRASS, 0, 0, 12))
+    desks = [_block(964 - 88 * i, y0, 988 - 88 * i, y1, 16 * (i + 1), 40, PANEL, "vt_parquet")
+             for i in range(3) for y0, y1 in ((-1680, -1528), (-1472, -1320))]
+    board = P.decal((1248, -1264, 104), "-x", "vt_stars", 208, 120, 4, OAK)
+    P.merge(desks + [
+        P.Prefab(world=[*tiers, stage]), globe, board, dress(ns, "lecture", replace(CLASSIC, shaft=None)),
+        _block(1176, -1424, 1204, -1376, 16, 40, PANEL, "vt_parquet"), P.candles((1190, -1400, 56), RECIPE),
+        P.hanging((900, -1024, 104), "-y", "fm_chart", 128), P.hanging((1100, -1024, 104), "-y", "vt_tapestry", 152),
+        P.hanging((736, -1400, 120), "+x", "vt_relief", 128), P.hanging((736, -1560, 120), "+x", "vt_relief", 128),
+        P.chandelier((1010, -1320, 288), 72, 48, RECIPE), P.bookshelf((800, -1024, 0), "-y", 112, 144),
+    ]).place(m)
+
+
+def _rune_lane(m: MapFile, ns: NegativeSpace) -> None:
+    """The rune corridor down to the labs and the sigil chamber at its bend."""
+    z = Z_LAB
+    x, y = 1392, -784
+    pylon = P.Prefab(world=[prism((x, y), 56, 8, z, z + 16, MARBLE), prism((x, y), 44, 8, z + 16, z + 88, "vt_damask"),
+                            prism((x, y), 52, 8, z + 88, z + 96, BRASS)],
+                     ghost=_ring((x, y, z + 150), 84, 6, 24, "vt_rune", 0, 0, 16))
+    _cut_corners(m, ns, "sigil", 96, "sw ne")
+    P.merge([
+        pylon, P.crystals((x, y, z + 96), size=1.15, colour=RUNE, recipe=RECIPE),
+        P.floor_inlay((x, y, z), "vt_medal", 304, "+y", disc=True),
+        _ribs(ns, "rune_s", (-1152, -1024), 24, False), _ribs(ns, "rune_n", (-584, -456, -328), 24, False),
+        _rune_strip((1504, -1244, z), (1504, -962, z)),
+        _rune_strip((1280, -606, z), (1280, -306, z)),
+        P.arch((1504, -1452, 0), "x", 192, 112, 208, 24, wall=MARBLE, trim=MARBLE),
+        _stair_ribs((1408, 1600), ((-1440, 0), (-1248, z)), ((-1440, 176), (-1216, 80)), (-1370, -1290)),
+        _hang(ns, "sigil", "vt_relief", 96, 160), P.arcane_lantern((1600, -1090, z + 150), "-x", RECIPE, RUNE),
+        P.arcane_lantern((1184, -456, z + 140), "+x", RECIPE, RUNE),
+        P.arcane_lantern((1312, -1456, 140), "+x", RECIPE, RUNE),
+        P.hanging((1600, -1568, 96), "-x", "vt_tapestry", 96), P.statue((1560, -1656, 0), "-x", "mage", MARBLE, BRASS),
+        _lantern(1440, -1560, 208, 48),
     ]).place(m)
 
 
 # ---------------------------------------------------------------------------
-# Covenant side
+# The Covenant's half of mid
 # ---------------------------------------------------------------------------
 
-def _undercroft(m: MapFile) -> None:
-    """The portal undercroft: the arrival portal on the south wall, crimson
-    banners, a ring of columns, the two ramps with their windows."""
-    z = Z_UC
-    parts = [
-        # The portal: a brass-framed arch whose inner faces glow, a violet light.
-        P.door_frame((0, -3136, z), "x", 256, 192, 0, TRIM),
-        P.decal((0, -3136, z + 16), "+y", "kit_tele", 224, 160, depth=4, back=TRIM),
-        P.arch((0, -3120, z), "x", 256, 64, 192, 32, "round", wall="vt_marble", trim=TRIM),
-        P.Prefab(entities=[point_entity("light", (0, -3072, z + 128), light=200, _color=(170, 90, 255), wait=0.7,
-                                        style=L.STYLE_PULSE),
-                           point_entity("env_glow", (0, -3128, z + 96), model="sprites/glow_soft",
-                                        rendercolor=(170, 90, 255), scale=1.6, renderamt=150)]),
-        _banner((-512, -2752, z), "+x", "covenant"), _banner((-512, -2624, z), "+x", "covenant"),
-        _banner((512, -2752, z), "-x", "covenant"), _banner((512, -2624, z), "-x", "covenant"),
-        _columns([(-320, -2752), (320, -2752), (-320, -2624), (320, -2624)], z, 192),
-        P.door_frame((-544, -2976, z), "y", 192, 160, 64, TRIM), P.door_frame((544, -2976, z), "y", 192, 160, 64, TRIM),
-        P.chandelier((0, -2720, 192), 64, recipe=RECIPE, colour=L.CANDLE),
-    ]
-    for sx in (-1, 1):
-        x_out = sx * 896
-        face = "+x" if sx < 0 else "-x"
-        parts += [_window((x_out, -2880, Z_UC), face, 64), _window((x_out, -2496, Z_UC), face, 64, shaft=False),
-                  _window((x_out, -2016, Z_MID), face, 64), _window((sx * 576, -1792, Z_MID),
-                                                                      "-x" if sx < 0 else "+x", 64, shaft=False),
-                  P.arch((sx * 768, -1568, Z_MID), "x", 192, 96, 192, 64, "round", wall="vt_marble", trim=TRIM),
-                  P.arch((sx * 896, -1792, Z_MID), "y", 256, 96, 224, 32, "round", wall="vt_marble", trim=TRIM),
-                  P.hanging_lantern((sx * 736, -2496, 224), 64, RECIPE),
-                  P.hanging_lantern((sx * 736, -1696, 224), 64, RECIPE)]
-    P.merge(parts).place(m)
+def _hearth(wall: Sequence[float], facing: str, height: float) -> P.Prefab:
+    """A fireplace with a mantel and a chimney breast up to the ceiling (``height``)."""
+    f = Frame(wall, facing)
+    det = [f.box(0, 36, -60, -34, 0, 88, MARBLE), f.box(0, 36, 34, 60, 0, 88, MARBLE),
+           f.box(0, 6, -34, 34, 0, 88, "ef_brick"), f.box(0, 42, -66, 66, 88, 100, MARBLE),
+           f.box(0, 30, -50, 50, 100, height, "stone_brick1"), f.box(6, 34, -34, 34, 0, 6, "ef_brick"),
+           f.box(8, 28, -26, 26, 6, 14, EMBERS),
+           _tube(f.pt(12, -22, 18), f.pt(24, 20, 18), 5, 5, OAK, 6),
+           _tube(f.pt(22, -20, 24), f.pt(12, 18, 26), 4, 4, OAK, 6)]
+    pos = f.pt(44, 0, 44)
+    out = P.Prefab(detail=det, entities=[point_entity("ambient_sound", pos, noise="world/torch_loop", volume=0.6,
+                                                      radius=448)])
+    return out + _glow(pos, L.TORCH, 220, 0.6, 0.9, L.STYLE_TORCH)
 
 
-def _south_halls(m: MapFile) -> None:
-    """The West and East Halls (the outer lanes' first leg) and the Portrait
-    Hall (the mid approach): ribs, windows on the south wall, plinths and
-    display cases as cover every 400-700 u (P31)."""
-    parts = []
-    for sx in (-1, 1):
-        def mx(x, sx=sx):
-            return x if sx < 0 else -x
-        ns, nn = ("+y", "-y")
-        for name in ("west_hall", "west_hall_s", "west_hall_n"):
-            (x0, y0, z0), (x1, y1, z1) = _air(name)
-            parts.append(P.vault_ribs((min(mx(x0), mx(x1)), y0, z0), (max(mx(x0), mx(x1)), y1, z1), "y",
-                                      spacing=256, rise=48, texture="vt_marble"))
-        # Windows high on the south walls, pilasters between them.
-        for x in (-2304, -1952, -1600, -1152):
-            y = -1920 if x == -1152 else -2176
-            parts.append(_window((mx(x), y, Z_MID), ns, 128, shaft=x in (-1952, -1152)))
-        parts.append(_pilasters([(mx(x), -2176) for x in (-2400, -2112, -1776, -1488)], ns, Z_MID, 288))
-        parts.append(_pilasters([(mx(x), -1664) for x in (-1536, -1024)], nn, Z_MID, 288))
-        # Statues on plinths (standing cover, head-high) and a display case (crouch).
-        parts += [_statue((mx(-2048), -1880), Z_MID), _statue((mx(-1216), -1704), Z_MID),
-                  _statue((mx(-2432), -1704), Z_MID),
-                  P.Prefab(detail=[box((min(mx(-2256), mx(-2144)), -2176, 0), (max(mx(-2256), mx(-2144)), -2128,
-                                                                              P.COVER_CROUCH),
-                                       {"top": "{grate1", "all": TRIM})])]
-        parts += [P.hanging_lantern((mx(x), y, 288), 72, RECIPE) for x, y in ((-1280, -1792), (-2112, -2048),
-                                                                               (-2432, -1728))]
-    # Portrait Hall: framed portraits (painted panels) above head height,
-    # benches, two display cases (crouch cover), chandeliers.
-    for x in (-640, -320, 320, 640):
-        parts.append(P.decal((x, -1088, 160), "-y", "vt_panel", 96, 128, depth=4, back=TRIM))
-        parts.append(P.door_frame((x, -1092, 160), "x", 96, 128, 0, TRIM))
-    parts += [
-        P.vault_ribs((-896, -1536, 0), (896, -1088, 320), "x", spacing=384, rise=64, texture="vt_marble"),
-        P.bench((-448, -1440, 0), "+y", 160, back=True, texture="vt_parquet"),
-        P.bench((448, -1440, 0), "+y", 160, back=True, texture="vt_parquet"),
-        P.Prefab(detail=[box((-576, -1264, 0), (-384, -1216, P.COVER_CROUCH), {"top": "{grate1", "all": TRIM}),
-                         box((384, -1264, 0), (576, -1216, P.COVER_CROUCH), {"top": "{grate1", "all": TRIM})]),
-        P.chandelier((-448, -1312, 320), 96, recipe=RECIPE), P.chandelier((448, -1312, 320), 96, recipe=RECIPE),
-        P.door_frame((0, -1056, 0), "x", 256, 192, 64, TRIM),
-    ]
-    P.merge(parts).place(m)
+def _armchair(floor: Sequence[float], facing: str) -> P.Prefab:
+    """A padded chair whose back is 40 high (crouch cover)."""
+    f = Frame(floor, facing)
+    return P.Prefab(detail=[f.box(-20, 20, -14, 14, 0, 16, "vt_carpet"), f.box(-26, -16, -22, 22, 0, 40, "vt_carpet"),
+                            f.box(-16, 20, -22, -14, 0, 26, OAK), f.box(-16, 20, 14, 22, 0, 26, OAK)])
 
 
-def _stacks(m: MapFile) -> None:
-    """The Stacks: rows of bookcases round the solid reading-room core;
-    reading tables; the rows break the long lines from the South Arch."""
-    parts = [
-        _stack(-704, -896, -320, -864, 0), _stack(320, -896, 704, -864, 0),
-        _stack(-704, -224, -384, -192, 0), _stack(384, -224, 704, -224 + 32, 0),
-        _stack(-160, -704, 160, -672, 0, 160), _stack(-160, -480, 160, -448, 0, 160),
-        P.table((-464, -576, 0), "+y", 128, 48), P.table((464, -576, 0), "+y", 128, 48),
-        P.candles((-464, -576, P.COVER_CROUCH), RECIPE), P.candles((464, -576, P.COVER_CROUCH), RECIPE),
-        P.bookshelf((-768, -96, 0), "+x", 192, 160), P.bookshelf((768, -96, 0), "-x", 192, 160),
-        P.bookshelf((-768, -896, 0), "+x", 192, 160), P.bookshelf((768, -896, 0), "-x", 192, 160),
-        P.arcane_lantern((-320, 64, 176), "-y", RECIPE), P.arcane_lantern((320, 64, 176), "-y", RECIPE),
-        P.wall_torch((-736, -800, 176), "+x", RECIPE, sound=False), P.wall_torch((736, -800, 176), "-x", RECIPE,
-                                                                                  sound=False),
-        P.hanging_lantern((0, -864, 256), 64, RECIPE),
-        P.hanging_lantern((-576, -960, 256), 64, RECIPE), P.hanging_lantern((576, -960, 256), 64, RECIPE),
-        P.door_frame((0, 96, 0), "x", 288, 176, 64, TRIM),
-        P.beams((-768, -448, 0), (768, 64, 256), "x", spacing=192, texture=SHELF_WOOD),
-    ]
-    P.merge(parts).place(m)
+def _study(m: MapFile, ns: NegativeSpace) -> None:
+    """The students' study: a hearth, chairs and shelves; the crossing of the A lane and mid."""
+    P.merge([
+        _hearth((-576, -768, 0), "-y", 208), P.hanging((-576, -798, 110), "-y", "fm_chart", 80),
+        _armchair((-700, -806, 0), "+x"), _armchair((-452, -806, 0), "-x"),
+        P.floor_inlay((-576, -936, 0), "vt_rug", 112, "+x"), dress(ns, "nook", replace(TIMBERED, beam_every=96)),
+        P.bookshelf((-696, -1120, 0), "+y", 72, 144), P.bookshelf((-456, -1120, 0), "+y", 72, 144),
+        _lantern(-576, -1000, 208, 40), _ribs(ns, "nook_w", (-1112, -928, -744)),
+        P.hanging((-1020, -864, 104), "-y", "vt_relief", 64), P.hanging((-836, -1024, 104), "+y", "vt_relief", 64),
+        P.plaque((-736, -1070, 64), "+x", "A"), _lantern(-1020, -944, 176, 32), _lantern(-836, -944, 176, 32),
+    ]).place(m)
+
+
+def _rotunda(m: MapFile, ns: NegativeSpace) -> None:
+    """The founder's rotunda: an eight-sided hall round the statue of the first archmage."""
+    _cut_corners(m, ns, "rotunda", 128)
+    _cut_corners(m, ns, "rot_dome", 94)
+    cx, cy = 0, -880
+    plinth = P.Prefab(world=[prism((cx, cy), 80, 8, 0, 12, MARBLE), prism((cx, cy), 68, 8, 12, 40, "vt_damask")])
+    posts = [(-224, -648), (224, -648), (344, -768), (344, -992), (224, -1112), (-224, -1112), (-344, -992),
+             (-344, -768)]
+    P.merge([P.column(p, 13, 0, 336, COLUMN, BRASS) for p in posts] + [
+        plinth, P.statue((cx, cy, 40), "+x", "mage", MARBLE, BRASS, "vt_damask", 1.5),
+        P.floor_inlay((cx, cy, 0), "vt_medal", 400, "+x", disc=True),
+        P.Prefab(ghost=_ring((cx, cy, 333), 180, 18, 14, BRASS)),
+        P.hanging((-128, -1120, 104), "+y", "vt_relief", 128), P.hanging((128, -1120, 104), "+y", "vt_relief", 128),
+        P.hanging((0, -1120, 104), "+y", "vt_tapestry", 160), P.hanging((-136, -640, 104), "-y", "vt_tapestry", 144),
+        _potted((-128, -1096, 0)), _potted((128, -1096, 0)),
+        P.wall_torch((-190, -640, 176), "-y", RECIPE), P.wall_torch((196, -640, 176), "-y", RECIPE),
+        P.wall_torch((-190, -1120, 176), "+y", RECIPE), P.wall_torch((190, -1120, 176), "+y", RECIPE),
+        _glow((cx, cy, 396), MOONBEAM, 200, 0.6, 1.0),
+        _lantern(-64, -544, 192, 36), _lantern(-224, -544, 192, 36),
+        P.door_frame((-192, -464, 0), "x", 192, 160, 32, MARBLE, 12, 6),
+    ]).place(m)
 
 
 # ---------------------------------------------------------------------------
 # Mid: the library atrium
 # ---------------------------------------------------------------------------
 
-def _atrium(m: MapFile) -> None:
-    """Galleries on columns, railings, ribs, violet lanterns, windows, the
-    bookshelf route to the balcony window and the east updraft."""
-    gz = Z_GAL
-    parts = [
-        _columns([(-784, y) for y in (384, 640, 896, 1152)] + [(784, y) for y in (384, 640, 896, 1152)]
-                 + [(x, 240) for x in (-608, -352, 352, 608)], 0, Z_GAL - GAL_SLAB, 16),
-        P.railing((-768, 256, gz), (-768, 896, gz), texture=TRIM),
-        P.railing((-768, 1024, gz), (-768, 1280, gz), texture=TRIM),
-        P.railing((-768, 256, gz), (-112, 256, gz), texture=TRIM),
-        P.railing((112, 256, gz), (768, 256, gz), texture=TRIM),
-        P.railing((768, 256, gz), (768, 1024, gz), texture=TRIM),
-        P.railing((768, 1152, gz), (768, 1280, gz), texture=TRIM),
-        P.skill_gap((-110, 192, gz), "+x", 220, 128, body=TRIM),
-        P.vault_ribs((-896, 128, 0), (896, 1408, 512), "x", spacing=320, rise=96, texture="vt_marble"),
-        # Bookcases under the galleries (standing cover along the walls).
-        P.bookshelf((-896, 448, 0), "+x", 192, 128), P.bookshelf((-896, 1056, 0), "+x", 192, 128),
-        P.bookshelf((896, 320, 0), "-x", 160, 128), P.bookshelf((896, 1056, 0), "-x", 192, 128),
-        # Reading desks round the orrery (crouch cover).
-        P.table((-448, 768, 0), "+y", 128, 48), P.table((448, 1088, 0), "+y", 128, 48),
-        P.table((-384, 448, 0), "+x", 128, 48),
-        # Bookshelf tops to the balcony window: 56, 112, 152, 192, then the 232 sill.
-        _skill_step(256, 320, 1344, 64, 0, P.LEDGE_CROUCH_JUMP),
-        _skill_step(192, 256, 1344, 64, 0, 112),
-        _skill_step(128, 192, 1344, 64, 0, 152),
-        _skill_step(-64, 128, 1344, 64, 0, 192),
-        P.Prefab(detail=[box((-64, 1404, 228), (64, 1408, 232), P.SKILL_TRIM)]),
-        # Updraft: atrium floor to the East Gallery (railing gap above it).
-        P.jump_pad((688, 1088, Z_MID), 256, recipe=RECIPE),
-        # Arch frames.
-        P.door_frame((-928, 792, gz), "y", 144, 160, 64, TRIM), P.door_frame((944, 608, 0), "y", 192, 192, 96, TRIM),
-        P.door_frame((-832, 1472, gz), "x", 128, 160, 128, TRIM), P.door_frame((832, 1472, gz), "x", 128, 160, 128, TRIM),
-        # Chandeliers and the violet lanterns of the atrium.
-        P.chandelier((-448, 448, 512), 160, recipe=RECIPE), P.chandelier((448, 448, 512), 160, recipe=RECIPE),
-        P.chandelier((-448, 1088, 512), 160, recipe=RECIPE), P.chandelier((448, 1088, 512), 160, recipe=RECIPE),
-    ]
-    for y in (384, 1152):
-        parts += [P.arcane_lantern((-896, y, gz + 160), "+x", RECIPE), P.arcane_lantern((896, y, gz + 160), "-x", RECIPE)]
-    for x in (-576, 576):
-        parts.append(P.arcane_lantern((x, 1408, 160), "-y", RECIPE))
-    for y in (576, 1280):
-        parts += [_window((-896, y, gz), "+x", 96, shaft=y == 576), _window((896, y, gz), "-x", 96, shaft=y == 1280)]
-    for x in (-448, 448):
-        parts.append(_window((x, 128, gz), "+y", 96, shaft=False))
-    P.merge(parts).place(m)
+def _atrium(m: MapFile, ns: NegativeSpace) -> None:
+    """The library: an eight-sided well of books, a ring gallery, the stack core that holds the orrery."""
+    _cut_corners(m, ns, "atrium", 96)
+    slab = {"top": "vt_parquet", "bottom": "wood_plank1", "all": BRASS}
+    z0, z1 = Z_OBS - GAL_SLAB, Z_OBS
+    m.world([box((-448, 4, z0), (-304, 448, z1), slab), box((-448, -448, z0), (-304, -216, z1), slab),
+             box((-304, 304, z0), (448, 448, z1), slab), box((304, -448, z0), (448, 304, z1), slab),
+             box((-304, -448, z0), (304, -304, z1), slab), box((292, -48, z0), (304, 48, z1), slab)])
+    # Two walls of shelves carry the gallery and tie into the core: mid is two aisles.
+    shelf = {"+y": BOOKS, "-y": BOOKS, "all": OAK}
+    fin = {"+x": BOOKS, "-x": BOOKS, "all": OAK}
+    m.world([box((-208, -336, 0), (144, -304, z0), shelf), box((-24, -304, 0), (24, -132, 144), fin),
+             box((-144, 304, 0), (208, 336, z0), shelf), box((-24, 132, 0), (24, 304, 144), fin)])
+    _atrium_gallery(m)
+    P.merge([
+        dress(ns, "atrium", replace(GILDED, shaft=None)),
+        P.Prefab(ghost=_ring((0, 0, 446), 216, 22, 16, BRASS, parts=32)),
+        P.jump_pad((96, -240, 0), 224, 96, RECIPE),
+        P.bookshelf((448, -48, 0), "-x", 192, 144), P.bookshelf((448, 176, 0), "-x", 192, 144),
+        P.bookshelf((-24, 448, 0), "-y", 256, 144), P.bookshelf((-448, 136, 0), "+x", 224, 144),
+        P.decal((128, -448, 0), "+y", BOOKS, 256, 144, 4, OAK),
+        _desk(-108, 176, -44, 276), _desk(48, 176, 112, 276),
+        P.door_frame((240, 480, 0), "x", 192, 160, 64, MARBLE, 12, 6),
+        *(_lantern(x, y, z0, 26, 190) for x, y in
+          ((376, -60), (376, 260), (-376, 300), (-90, 392), (120, 392), (-190, -392), (40, -392), (300, -392))),
+    ]).place(m)
+
+
+def _atrium_gallery(m: MapFile) -> None:
+    """The ring gallery: arches and columns below, railings, shelves, tapestries and the skill routes above."""
+    z = Z_OBS
+    P.merge([
+        P.arcade((304, -316, 0), "+y", 4, 152, 96, 160, 24, 24, wall=MARBLE, trim=BRASS),
+        P.column((-304, 304), 14, 0, 160, COLUMN, BRASS), P.column((-304, 160), 14, 0, 160, COLUMN, BRASS),
+        _rail((-304, 8, z), (-304, 304, z)), _rail((-304, 304, z), (304, 304, z)), _rail((304, 48, z), (304, 304, z)),
+        _rail((304, -304, z), (304, -48, z)), _rail((160, -304, z), (304, -304, z)),
+        _rail((-304, -304, z), (32, -304, z)),
+        _rail((-304, -304, z), (-304, -216, z)), P.skill_gap((-376, -216, z), "+y", 220, 144),
+        P.Prefab(detail=[box((292, -48, z), (308, 48, z + 2), P.SKILL_TRIM)]),
+        _balustrade((-376, -260, 0), "+y", -80, -72, 11), P.hanging((-296, -30, 0), "+x", "door_wood1", 96),
+        P.floor_inlay((376, 150, z), "vt_rug", 80, "+y"), P.floor_inlay((376, -190, z), "vt_rug", 80, "+y"),
+        P.floor_inlay((-130, 376, z), "vt_rug", 80, "+x"), P.floor_inlay((170, 376, z), "vt_rug", 80, "+x"),
+        P.floor_inlay((-130, -376, z), "vt_rug", 80, "+x"), P.floor_inlay((170, -376, z), "vt_rug", 80, "+x"),
+        P.bookshelf((-110, 448, z), "-y", 96, 144), P.bookshelf((200, 448, z), "-y", 192, 144),
+        P.bookshelf((-160, -448, z), "+y", 224, 144), P.bookshelf((160, -448, z), "+y", 224, 144),
+        P.bookshelf((-448, 300, z), "+x", 96, 144),
+        P.hanging((448, -96, z + 88), "-x", "vt_tapestry", 128), P.hanging((448, 96, z + 88), "-x", "vt_tapestry", 128),
+        P.hanging((0, -448, z + 112), "+y", "vt_tapestry", 128),
+        P.hanging((-448, -20, z + 96), "+x", "vt_tapestry", 144),
+        P.hanging((-448, -200, z + 96), "+x", "vt_relief", 144),
+    ]).place(m)
+
+
+def _floating_candles(points: Sequence[Sequence[float]]) -> P.Prefab:
+    """Candles that hang in the air by themselves; the chandeliers give their light."""
+    out = P.Prefab()
+    for x, y, z in points:
+        out.ghost += [prism((x, y), 3, 6, z, z + 16, "ak_plaster"),
+                      _tube((x, y, z + 17), (x, y, z + 24), 2, 0.5, "ef_lava", 4)]
+    return out
+
+
+def _balustrade(base: Vec3, facing: str, t0: float, t1: float, count: int) -> P.Prefab:
+    """A sloping wall beside a flight of ``count`` steps, 40 above the nosings."""
+    f = Frame(base, facing)
+    run, rise = 24 * count, 16 * count
+    return P.Prefab(detail=[f.prism_t([(0, 0), (run, 0), (run, rise + 40), (0, 56)], t0, t1, MARBLE)])
 
 
 def _orrery(m: MapFile) -> None:
-    """The great orrery under the oculus: the drum (a fireball step, its rim
-    on the skill trim), the spindle, the sun and two planets on brass rings."""
-    cx, cy = 0, 768
-    ring_z = 288
-    parts = [P.Prefab(detail=[
-        prism((cx, cy), 184, 8, 100, 120, P.SKILL_TRIM),
-        prism((cx, cy), 16, 8, 128, 352, TRIM),
-        prism((cx, cy), 48, 12, 352, 448, "rune_glow1"),
-        box((cx - 224, cy - 4, ring_z), (cx + 224, cy + 4, ring_z + 8), TRIM),
-        box((cx - 4, cy - 224, ring_z + 24), (cx + 4, cy + 224, ring_z + 32), TRIM),
-        prism((cx + 224, cy), 24, 8, ring_z - 20, ring_z + 28, "vt_marble"),
-        prism((cx, cy - 224), 16, 8, ring_z + 8, ring_z + 48, "vt_marble"),
-    ])]
-    parts.append(P.Prefab(entities=[
-        point_entity("light", (cx + 96, cy - 96, 260), light=200, _color=(255, 200, 150), wait=0.6),
-        point_entity("env_glow", (cx, cy, 400), model="sprites/glow_soft", rendercolor=(255, 210, 160), scale=1.4,
-                     renderamt=170)]))
-    P.merge(parts).place(m)
+    """The core of the library: a drum of books with ladders, on it the great brass orrery."""
+    z = 288
+    m.world([_wrap(prism((0, 0), 144, 8, 0, 144, BOOKS)), prism((0, 0), 152, 8, 144, 160, MARBLE)])
+    rings = [((0, 0, z), 74, 7, 5, 8, 0), ((0, 0, z), 112, 8, 6, 20, 25), ((0, 0, z), 150, 9, 6, 11, 130)]
+    det = [_tube((0, 0, 160), (0, 0, 176), 40, 30, MARBLE), _tube((0, 0, 176), (0, 0, z - 24), 12, 7, BRASS)]
+    ghost = _ball((0, 0, z), 34, AMBER, 12)
+    ghost += [b for c, r, w, t, tilt, yaw in rings for b in _ring(c, r, w, t, BRASS, tilt, yaw, 28)]
+    planets = ((0, 40, 10, "vt_crystal"), (0, 215, 8, "ef_bronze"), (1, 120, 15, "fm_ice"), (1, 300, 11, "mw_moss"),
+               (2, 200, 19, "vt_marble"), (2, 20, 13, "ak_plaster"))
+    for i, deg, radius, texture in planets:
+        _, r, w, _, tilt, yaw = rings[i]
+        a, tt, ty = math.radians(deg), math.radians(tilt), math.radians(yaw)
+        u, v = (r - w / 2) * math.cos(a), (r - w / 2) * math.sin(a)
+        p = (u * math.cos(ty) - v * math.sin(ty) * math.cos(tt), u * math.sin(ty) + v * math.cos(ty) * math.cos(tt),
+             z + v * math.sin(tt))
+        ghost += _ball(p, radius, texture)
+    ghost += _ring((0, 0, z), 46, 4, 4, BRASS, 90, 60, 20)
+    P.merge([
+        P.Prefab(detail=det, ghost=ghost), P.hanging((133, 0, 0), "+x", "ladder1", 144),
+        P.hanging((-133, 0, 0), "-x", "ladder1", 144), _glow((0, 0, z), L.CANDLE, 250, 0.45, 1.6),
+        _glow((0, 0, z + 90), L.CANDLE, 160, 0.6, 0),
+    ]).place(m)
 
 
 # ---------------------------------------------------------------------------
-# A: the grand stair and the observatory
+# A: the grand stair, the star passage, the observatory
 # ---------------------------------------------------------------------------
 
-def _a_lane(m: MapFile) -> None:
-    parts = [
-        _window((-2880, -1536, Z_MID), "+x", 192, 64, 192), _window((-2880, -1216, Z_MID), "+x", 288, 64, 192, False),
-        _window((-2368, -1280, Z_MID), "-x", 288, 64, 192),
-        _window((-2880, -896, Z_OBS), "+x", 96), _window((-2880, -512, Z_OBS), "+x", 96, shaft=False),
-        P.chandelier((-2624, -1376, 512), 160, recipe=RECIPE, colour=L.CANDLE),
-        P.chandelier((-2624, -896, 544), 128, recipe=RECIPE, colour=L.CANDLE),
-        P.arch((-2496, -1664, 0), "x", 256, 96, 224, 32, "round", wall="vt_marble", trim=TRIM),
-        P.arch((-2776, -288, Z_OBS), "x", 208, 56, 160, 64, "round", wall="vt_marble", trim=TRIM),
-        P.arch((-2472, -288, Z_OBS), "x", 208, 56, 160, 64, "round", wall="vt_marble", trim=TRIM),
-        P.wall_torch((-2672, -512, Z_OBS + 176), "-x", RECIPE), P.wall_torch((-2576, -512, Z_OBS + 176), "+x", RECIPE),
-        # West passage (A from mid): a carpet runner, lanterns, windows.
-        _window((-1152, 704, Z_GAL), "+y", 128, shaft=False),
-        P.hanging_lantern((-1216, 784, 448), 96, RECIPE),
-        P.door_frame((-1376, 944, Z_OBS), "y", 128, 160, 64, TRIM),
-    ]
-    P.merge(parts).place(m)
+def _grand_stair(m: MapFile, ns: NegativeSpace) -> None:
+    """The grand stair: a carpet between balustrades under vault ribs; ledges beside it for the quick."""
+    base = (-1328, -560, 0)
+    for z, y0 in ((0, -472), (56, -384)):          # what the upper ledges stand on
+        m.world(box((-1536, y0, z), (-1472, -296, z + 56), "vt_ashlar"))
+    m.world(box((-1184, -560, 0), (-1120, -296, Z_OBS), {"top": MARBLE, "all": "vt_ashlar"}))
+    ledges = [P.crouch_ledge((-1504, y, z), "+y", 64, 88, "vt_ashlar") for z, y in ((0, -560), (56, -472), (112, -384))]
+    P.merge(ledges + [
+        _balustrade(base, "+y", 128, 144, 11), _balustrade(base, "+y", -144, -128, 11),
+        P.vault_ribs((-1536, -1120, 0), (-1120, 32, 448), "x", 144, 20, 96, 20, MARBLE),
+        dress(ns, "grand_hi", CLASSIC), dress(ns, "grand_lo", CLASSIC),
+        P.statue((-1156, -620, 0), "-y", "mage", MARBLE, BRASS), _potted((-1152, -330, Z_OBS)),
+        P.hanging((-1120, -700, 136), "-x", "vt_tapestry", 208), P.hanging((-1152, -560, 24), "-y", "vt_relief", 120),
+        P.hanging((-1120, -132, Z_OBS + 104), "-x", "mw_glass", 144),
+        P.hanging((-1216, 32, Z_OBS + 104), "-y", "mw_glass", 144),
+        P.hanging((-1400, -1120, 120), "+y", "mw_glass", 240), P.banner((-1300, -1120, 128), "+y", "wardens"),
+        P.banner((-1500, -1120, 128), "+y", "wardens"), P.floor_inlay((-1328, -800, 0), "vt_rug", 192, "+y"),
+        P.chandelier((-1328, -840, 448), 176, 56, RECIPE), P.chandelier((-1328, -140, 448), 128, 48, RECIPE),
+        P.plaque((-1290, 32, Z_OBS + 64), "-y", "A"),
+        _floating_candles([(-1420 + 61 * (i * 5 % 4), -1010 + 58 * i, 236 + 11 * i + 23 * (i % 3)) for i in range(13)]),
+    ]).place(m)
+    _moon_shafts(m, "grand_lo", 230)
 
 
-def _observatory(m: MapFile) -> None:
-    """Nexus A, the open site: a colonnade splits the chart aisle (west, where
-    the split doors come in) from the dome floor; the telescope pier under
-    the dome slit; instrument cabinets and desks; candles and brass (warm)."""
-    z = Z_OBS
-    px, py = PIER_A
-    tube = [box((px - 24, py - 48 + 64 * i, z + 256 + 24 * i), (px + 24, py + 16 + 64 * i, z + 304 + 24 * i), TRIM)
-            for i in range(5)]
-    parts = [
-        P.Prefab(world=[prism((px, py), 80, 8, z, 576, "vt_marble")]),
-        P.Prefab(detail=[prism((px, py), 120, 8, z, z + P.COVER_CROUCH, {"top": TRIM, "all": "vt_marble"})] + tube),
-        _colonnade_y(-2496, 480, 3, 256, z, 176, 320),
-        # Site cover (P13): two cabinets (standing), a desk and a globe stand (crouch).
-        _cabinet(-1536, 768, -1472, 864, z), _cabinet(-1856, 1152, -1760, 1216, z),
-        P.table((-1696, 880, z), "+x", 96, 48), P.candles((-1696, 880, z + P.COVER_CROUCH), RECIPE),
-        P.Prefab(detail=[prism((-1504, 1232), 28, 8, z, z + P.COVER_CROUCH, {"top": TRIM, "all": "vt_marble"})]),
-        # Desks west of the pier: the Covenant's post-plant cover.
-        P.table((-2112, 576, z), "+y", 128, 48), P.candles((-2112, 576, z + P.COVER_CROUCH), RECIPE),
-        P.table((-2112, 256, z), "+y", 128, 48), P.candles((-2088, 256, z + P.COVER_CROUCH), RECIPE),
-        # The chart aisle: desks, cabinets and shelves.
-        P.table((-2624, 96, z), "+y", 128, 48), P.candles((-2624, 96, z + P.COVER_CROUCH), RECIPE),
-        P.door_frame((-2656, 416, z), "x", 192, 160, 64, TRIM), P.door_frame((-1760, 416, z), "x", 192, 160, 64, TRIM),
-        _cabinet(-2880, 640, -2816, 768, z), _cabinet(-1472, 128, -1408, 256, z),
-        P.bookshelf((-2880, 1088, z), "+x", 192, 160), P.bookshelf((-2624, 1408, z), "-y", 256, 160),
-        # Warm light: chandeliers, candles, torches, the site light.
-        P.chandelier((-2624, 0, 480), 112, recipe=RECIPE, colour=L.CANDLE),
-        P.chandelier((-2624, 1088, 576), 160, recipe=RECIPE, colour=L.CANDLE),
-        P.chandelier((-1856, 64, 480), 112, recipe=RECIPE, colour=L.CANDLE),
-        P.chandelier((-1664, 1152, 576), 160, recipe=RECIPE, colour=L.CANDLE),
-        P.wall_torch((-1408, 640, z + 176), "-x", RECIPE), P.wall_torch((-1408, 1088, z + 176), "-x", RECIPE),
-        P.wall_torch((-2880, 256, z + 176), "+x", RECIPE),
-        _window((-2880, 832, z), "+x", 128, 64, 192, shaft=False), _window((-2880, -96, z), "+x", 96),
-        _window((-2624, 1408, z), "-y", 128, 64, 192, shaft=False), _window((-1600, 1408, z), "-y", 128, 64, 192),
-        _window((-1856, -256, z), "+y", 96, shaft=False),
-        P.door_frame((-2208, 1472, z), "x", 192, 160, 128, TRIM),
-    ]
-    P.merge(parts).place(m)
-    L.site_light(m, SITE_A_CENTRE, "A", RECIPE)
-
-
-# ---------------------------------------------------------------------------
-# Warden side: faculty hall, walks, balcony, porch
-# ---------------------------------------------------------------------------
-
-def _warden_side(m: MapFile) -> None:
-    z = Z_GAL
-    parts = [
-        _banner((-160, 2368, z), "-y", "wardens"), _banner((160, 2368, z), "-y", "wardens"),
-        P.decal((0, 2368, z + 280), "-y", "vt_rune", 128, 32, depth=4, back=TRIM),
-        P.bookshelf((-448, 2208, z), "+x", 192, 160), P.bookshelf((448, 2208, z), "-x", 192, 160),
-        P.chandelier((-224, 2144, 448), 112, recipe=RECIPE), P.chandelier((224, 2144, 448), 112, recipe=RECIPE),
-        P.table((-256, 2304, z), "+y", 160, 48), P.table((256, 2304, z), "+y", 160, 48),
-        P.candles((-256, 2304, z + P.COVER_CROUCH), RECIPE), P.candles((256, 2304, z + P.COVER_CROUCH), RECIPE),
-        P.bench((-256, 1984, z), "-y", 160), P.bench((256, 1984, z), "-y", 160),
-        P.beams((-1856, 1536, z), (-512, 1792, 448), "y", spacing=256, texture=SHELF_WOOD),
-        P.beams((512, 1536, z), (1856, 1792, 448), "y", spacing=256, texture=SHELF_WOOD),
-        # The librarian's balcony: a desk at the window, shelves, candles.
-        P.table((-160, 1600, z), "+y", 96, 48), P.candles((-160, 1600, z + P.COVER_CROUCH), RECIPE),
-        P.bookshelf((-448, 1600, z), "+x", 96, 128), P.bookshelf((448, 1760, z), "-x", 96, 128),
-        P.bookshelf((-256, 1856, z), "-y", 256, 160), P.bookshelf((256, 1856, z), "-y", 256, 160),
-        P.hanging_lantern((0, 1600, 416), 96, RECIPE),
-        P.door_frame((-480, 1736, z), "y", 112, 160, 64, TRIM), P.door_frame((480, 1592, z), "y", 112, 160, 64, TRIM),
-        # Porch: windows, a torch by the teleporter.
-        _window((-2304, 1600, z), "+x", 96, shaft=False), P.hanging_lantern((-2016, 1696, 448), 96, RECIPE),
-    ]
-    for x in (-1600, -1216, 1216, 1600):
-        parts.append(_window((x, 1792, z), "-y", 96, shaft=x in (-1216, 1600)))
-    for x in (-1408, -896, 896, 1408):
-        parts.append(P.hanging_lantern((x, 1664, 448), 80, RECIPE))
-    for sx in (-1, 1):
-        parts += [P.door_frame((sx * 480, 2080, z), "y", 192, 160, 64, TRIM),
-                  _window((sx * 832, 2048, z), "-x" if sx > 0 else "+x", 96, shaft=False)]
-    P.merge(parts).place(m)
-
-
-# ---------------------------------------------------------------------------
-# B: the bay, the labs and the service lane
-# ---------------------------------------------------------------------------
-
-def _bay(m: MapFile) -> None:
-    """The broken reading bay: rubble round the hole (the drop-down), the
-    hole's lips on the skill trim (the updraft lands there), shelves."""
-    zb = Z_BAY
-    lip = {"top": P.SKILL_TRIM, "all": "vt_marble"}
-    parts = [
-        P.Prefab(detail=[box((1136, 496, zb), (1360, 512, zb + 2), lip), box((1136, 704, zb), (1360, 720, zb + 2), lip),
-                         box((1136, 512, zb), (1152, 704, zb + 2), lip), box((1344, 512, zb), (1360, 704, zb + 2), lip)]),
-        P.boulder((1424, 400, zb), 40, P.COVER_CROUCH, texture="vt_marble", seed=11),
-        P.boulder((1056, 368, zb), 36, P.COVER_CROUCH, texture="vt_marble", seed=12),
-        P.bookshelf((1472, 832, zb), "-x", 192, 160), P.bookshelf((1216, 960, zb), "-y", 224, 160),
-        P.hanging_lantern((1248, 800, 352), 96, RECIPE, colour=L.COOL),
-        _window((1472, 384, zb), "-x", 96),
-        # Under the floor: the updraft back up, the lab west door.
-        P.jump_pad((1248, 608, Z_LAB), 208, recipe=RECIPE),
-        P.door_frame((1632, 736, Z_LAB), "y", 192, 160, 64, TRIM),
-        P.arcane_lantern((1088, 640, Z_LAB + 120), "+x", RECIPE, colour=ALCHEMY),
-        P.arcane_lantern((1600, 384, Z_LAB + 120), "-x", RECIPE, colour=ALCHEMY),
-        P.arcane_lantern((1376, 896, Z_LAB + 120), "-y", RECIPE, colour=ALCHEMY),
-        P.hanging_lantern((944, 608, 192), 32, RECIPE),
-    ]
-    P.merge(parts).place(m)
-
-
-def _labs(m: MapFile) -> None:
-    """Nexus B, the tight site: vats and shelves in a ring round the still,
-    blue-green alchemical light; the stores south of it (where the service
-    hall comes in) behind a wall with two doors."""
-    z = Z_LAB
-    (sx0, sy0, _), (sx1, sy1, _) = STILL
-    cx, cy = (sx0 + sx1) / 2, (sy0 + sy1) / 2
-    parts = [
-        P.Prefab(detail=[box((sx0 - 8, sy0 - 8, 120), (sx1 + 8, sy1 + 8, 160), TRIM),
-                         box((sx0 - 8, sy0 - 8, z), (sx1 + 8, sy1 + 8, z + 16), TRIM)]),
-        # Site cover (P13): two shelves (standing), two vats (crouch).
-        _stack(2176, 512, 2240, 672, z, 160),
-        _stack(1920, 1248, 1984, 1344, z, P.COVER_STAND), _stack(2240, 1024, 2304, 1120, z, P.COVER_STAND),
-        _vat(2176, 960, z), _vat(1920, 1152, z),
-        # The ring round the still: vats, shelves.
-        _vat(2624, 704, z, 32), _vat(2624, 1120, z, 32), _stack(2304, 1184, 2400, 1248, z, P.COVER_STAND),
-        P.bookshelf((2752, 960, z), "-x", 192, 192), P.bookshelf((1664, 1216, z), "+x", 192, 192),
-        P.bookshelf((2240, 1408, z), "-y", 256, 160),
-        # The stores: crates, a work table, shelves.
-        _vat(2112, 160, z), _vat(1824, 0, z, 32),
-        _stack(2000, 64, 2064, 192, z, 160), P.crate_stack((2304, 128, z), "tall", texture="fm_crate"),
-        P.crate_stack((2624, 192, z), "low", texture="fm_crate"), _stack(2464, 40, 2560, 104, z, 192),
-        P.bookshelf((1664, 0, z), "+x", 192, 192), P.bookshelf((2752, 0, z), "-x", 192, 192),
-        P.table((1856, -96, z), "+x", 128, 48), P.candles((1856, -96, z + P.COVER_CROUCH), RECIPE, colour=ALCHEMY),
-        P.door_frame((1952, 416, z), "x", 192, 176, 64, TRIM), P.door_frame((2592, 416, z), "x", 192, 176, 64, TRIM),
-        
-        P.door_frame((2560, -224, z), "x", 256, 176, 64, TRIM), P.door_frame((2464, 1472, z), "x", 192, 176, 128, TRIM),
-    ]
-    for wall, facing in (((1664, 576), "+x"), ((2752, 1280), "-x"), ((2752, 640), "-x"), ((1856, 1408), "-y"),
-                         ((1856, -192), "+y"), ((2752, 96), "-x")):
-        parts.append(P.arcane_lantern((wall[0], wall[1], z + 176), facing, RECIPE, colour=ALCHEMY))
-    parts += [P.Prefab(entities=[
-        point_entity("light", (cx, sy0 - 48, 80), light=ALCHEMY_GLOW.value, _color=ALCHEMY, wait=ALCHEMY_GLOW.wait,
-                     style=L.STYLE_PULSE),
-        point_entity("env_glow", (cx, sy0 - 16, 96), model="sprites/glow_soft", rendercolor=ALCHEMY, scale=1.2,
-                     renderamt=170)])]
-    P.merge(parts).place(m)
-    L.site_light(m, SITE_B_CENTRE, "B", RECIPE, height=224)
-
-
-def _b_lane(m: MapFile) -> None:
-    """The east stair down and the service hall: iron floor, crates, pipes."""
-    z = Z_LAB
-    parts = [
-        _window((2880, -1536, Z_LAB), "-x", 224, 64, 192), _window((2368, -1216, z), "+x", 288, 64, 192, False),
-        _window((2880, -960, z), "-x", 96, shaft=False), _window((2880, -576, z), "-x", 96),
-        P.chandelier((2624, -1376, 320), 96, recipe=RECIPE, colour=L.COOL),
-        P.arch((2496, -1664, 0), "x", 256, 96, 224, 32, "round", wall="vt_marble", trim=TRIM),
-        P.crate_stack((2432, -896, z), "tall", texture="fm_crate"), P.crate_stack((2816, -448, z), "low", texture="fm_crate"),
-        P.barrels((2800, -800, z), 2, sides="fm_barrel"),
-        P.Prefab(detail=[box((2368, -1088, z + 160), (2384, -256, z + 176), "metal_plate1"),
-                         box((2864, -1088, z + 144), (2880, -256, z + 160), "metal_plate1")]),
-        _hoist(-672, z),
-        P.wall_torch((2368, -720, z + 176), "+x", RECIPE, sound=False),
-        P.wall_torch((2880, -656, z + 176), "-x", RECIPE, sound=False),
-        P.crate_stack((2496, -544, z), "tall", texture="fm_crate"), P.crate_stack((2720, -832, z), "wide", texture="fm_crate"),
-        P.hanging_lantern((2624, -768, 192), 64, RECIPE, colour=L.COOL),
-        P.hanging_lantern((2624, -416, 192), 64, RECIPE, colour=L.COOL),
-        # The lab stair (Wardens' way to B).
-        _window((2624, 1664, Z_LAB), "-x", 288, 64, 192), P.hanging_lantern((2144, 1664, 448), 96, RECIPE),
-    ]
-    P.merge(parts).place(m)
-
-
-# Rooms that get the plinth course and the wainscot cap (no stairs inside).
-TRIMMED = ("undercroft", "west_hall", "west_hall_s", "west_hall_n", "east_hall", "east_hall_s", "east_hall_n",
-           "portrait_hall", "stacks_s", "stacks_w", "stacks_e", "stacks_n", "stair_top", "chart_hall", "observatory",
-           "walk_w", "walk_e", "balcony", "faculty", "fac_w", "fac_e", "bay", "labs", "lab_stores", "svc_hall")
-
-
-def _walls_and_ceilings(m: MapFile) -> None:
-    """Break the big wall faces (plinths, wainscot caps, pilasters) and the
-    flat ceilings (beams, coffers, ribs), and furnish the long rooms: the
-    Stair Top's statues, the Chart Hall's globe and chart tables, the
-    Portrait Hall's busts."""
-    zo = Z_OBS
-    parts = [_trim(name) for name in TRIMMED]
-    parts += [
-        # Stair Top: pilasters, ribs, two statues, a crouch wall before the split.
-        _pilasters([(-2880, y) for y in (-992, -704, -416)], "+x", zo, 544),
-        _pilasters([(-2368, y) for y in (-992, -704, -416)], "-x", zo, 544),
-        P.vault_ribs((-2880, -1088, zo), (-2368, -320, 544), "x", spacing=256, rise=48, texture="vt_marble"),
-        _statue((-2832, -832), zo), _statue((-2416, -832), zo),
-        P.low_wall((-2720, -768, zo), (-2528, -768, zo), P.COVER_CROUCH, 24, "vt_marble", cap=TRIM),
-        # Chart Hall: pilasters, beams, the great globe (head-high), chart tables (crouch).
-        _pilasters([(x, -256) for x in (-2240, -1984, -1664)], "+y", zo, 480),
-        _pilasters([(x, 384) for x in (-2304, -2048)], "-y", zo, 480),
-        _pilasters([(-2880, y) for y in (-224, 96)], "+x", zo, 480),
-        P.beams((-2880, -256, zo), (-1408, 384, 480), "y", spacing=256, texture=SHELF_WOOD),
-        _globe((-2112, 64), zo),
-        P.table((-2560, 160, zo), "+x", 160, 96), P.candles((-2560, 160, zo + P.COVER_CROUCH), RECIPE),
-        P.table((-1696, -96, zo), "+x", 160, 96),
-        P.hanging_lantern((-2272, 256, 480), 64, RECIPE), P.hanging_lantern((-1568, 256, 480), 64, RECIPE),
-        # Portrait Hall: pilasters between the portraits, busts on plinths.
-        _pilasters([(x, -1088) for x in (-800, -480, 480, 800)], "-y", 0, 320),
-        _pilasters([(x, -1536) for x in (-480, -192, 192, 480)], "+y", 0, 320),
-        _statue((-704, -1376), 0), _statue((704, -1376), 0),
-        # Service Hall: pilasters; ceiling beams.
-        _pilasters([(2368, y) for y in (-960, -448)], "+x", Z_LAB, 192),
-        _pilasters([(2880, y) for y in (-800, -384)], "-x", Z_LAB, 192),
-        P.beams((2368, -1088, Z_LAB), (2880, -256, 192), "x", spacing=256, texture=SHELF_WOOD),
-        # Ceilings elsewhere: ribs in the dome and the undercroft, beams in the
-        # labs, stores and bay, coffers in the faculty hall.
-        P.vault_ribs((-2880, 448, zo), (-1408, 1408, 576), "x", spacing=320, rise=64, texture="vt_marble"),
-        P.vault_ribs((-512, -3136, Z_UC), (512, -2560, 192), "x", spacing=192, rise=32, texture="vt_marble"),
-        P.beams((1664, 448, Z_LAB), (2752, 1408, 160), "y", spacing=256, texture=SHELF_WOOD),
-        P.beams((1664, -192, Z_LAB), (2752, 384, 160), "y", spacing=256, texture=SHELF_WOOD),
-        P.beams((992, 320, Z_BAY), (1472, 960, 352), "x", spacing=192, texture=SHELF_WOOD),
-        P.beams((-448, 1920, Z_GAL), (448, 2368, 448), "x", spacing=128, texture=SHELF_WOOD),
-        P.beams((-448, 1920, Z_GAL), (448, 2368, 448), "y", spacing=192, texture=SHELF_WOOD, corbels=False),
-        _pilasters([(x, 2368) for x in (-352, 352)], "-y", Z_GAL, 448),
-    ]
-    P.merge(parts).place(m)
-
-
-def _globe(at, z: float) -> P.Prefab:
-    """The Chart Hall's great globe: a brass stand (crouch height) and a
-    sphere of three frusta up to 200 (head-high: it breaks the hall's lines)."""
-    x, y = at
-    sea = {"top": "vt_marble", "bottom": "vt_marble", "all": "vt_panel"}
-    return P.Prefab(detail=[prism((x, y), 24, 8, z, z + P.COVER_CROUCH, TRIM),
-                            prism((x, y), 56, 12, z + P.COVER_CROUCH, z + 72, sea),
-                            prism((x, y), 80, 12, z + 72, z + 168, sea),
-                            prism((x, y), 56, 12, z + 168, z + 200, sea),
-                            box((x - 4, y - 92, z + 116), (x + 4, y + 92, z + 124), TRIM)])
-
-
-def _fills(m: MapFile) -> None:
-    for name, mins, maxs, _, _ in AIR:
-        if name in NO_FILL:
+def _moon_shafts(m: MapFile, room: str, value: int) -> None:
+    """Moonlight from a room's windows down to its floor, for walls the moon itself does not reach."""
+    for row in WINDOWS:
+        if row[0] != room or row[1] in ("+x", "+y"):
             continue
-        for lo, hi in FILL_SPLIT.get(name, [((mins[0], mins[1]), (maxs[0], maxs[1]))]):
-            L.fill_lights(m, (lo[0], lo[1], mins[2]), (hi[0], hi[1], maxs[2]), RECIPE,
-                          FILL_COLOUR.get(name, L.NEUTRAL))
+        mins, maxs = _window_air(row)
+        f = Frame((maxs[0], row[2], maxs[2]) if row[1] == "-x" else (row[2], maxs[1], maxs[2]),
+                  "+x" if row[1] == "-x" else "+y")
+        m.add(point_entity("light_spot", f.pt(-6, 0, -row[3] / 2), light=value, _color=MOONBEAM,
+                           mangle=f"{f.yaw} -48 0", _cone=44, _softangle=26, wait=0.4))
+
+
+def _instrument(x: float, y: float, z: float) -> P.Prefab:
+    """An armillary sphere on a plinth 40 high."""
+    size = 26
+    c = (x, y, z + 40 + size + 6)
+    det = [prism((x, y), 24, 8, z, z + 34, MARBLE), prism((x, y), 28, 8, z + 34, z + 40, BRASS),
+           _tube((x, y, z + 40), (x, y, c[2] - 4), 4, 3, BRASS, 6)]
+    ghost = _ball(c, size * 0.35, "fm_ice")
+    ghost += _ring(c, size, 4, 4, BRASS, 90, 45, 12) + _ring(c, size - 5, 4, 4, BRASS, 0, 0, 12)
+    return P.Prefab(detail=det, ghost=ghost)
+
+
+def _observatory(m: MapFile, ns: NegativeSpace) -> None:
+    """Nexus A: the open star hall round the telescope, four columns under the dome."""
+    z = Z_OBS
+    _cut_corners(m, ns, "dome", 128)
+    _cut_corners(m, ns, "observatory", 96, "se ne")
+    P.merge([
+        dress(ns, "observatory", GILDED), dress(ns, "star", replace(GILDED, shaft=None)),
+        *(P.column((x, y), 20, z, 496, COLUMN, BRASS) for x in (-1376, -864) for y in (256, 768)),
+        P.Prefab(ghost=_ring((-1120, 512, 494), 280, 26, 18, BRASS, parts=32)),
+        P.floor_inlay((-1120, 512, z), "vt_medal", 480, "-y", disc=True), P.floor_marker((-1120, 352, z), "A", 96),
+        _case(-1468, 330, -1356, 362, z), _case(-868, 392, -836, 520, z),
+        _desk(-1000, 736, -888, 784, z), _instrument(-1290, 720, z), _instrument(-1424, 584, z),
+        P.bookshelf((-704, 560, z), "-x", 160, 144), P.hanging((-704, 720, z + 104), "-x", "fm_chart", 128),
+        P.hanging((-1280, 928, z + 104), "-y", "vt_tapestry", 144),
+        P.hanging((-950, 928, z + 104), "-y", "vt_tapestry", 144),
+        P.hanging((-1180, 96, z + 104), "+y", "fm_chart", 128), P.hanging((-960, 96, z + 104), "+y", "vt_relief", 144),
+        P.brazier((-1480, 880, z), RECIPE), P.wall_torch((-1060, 96, z + 176), "+y", RECIPE),
+        P.wall_torch((-704, 450, z + 176), "-x", RECIPE), P.chandelier((-1420, 300, 496), 120, 40, RECIPE),
+        P.chandelier((-810, 320, 496), 120, 40, RECIPE), P.chandelier((-810, 800, 496), 120, 40, RECIPE),
+        P.floor_inlay((-592, 230, z), "vt_rug", 96, "+y"), _painted_window((-592, 416, z + 28), "-y", 144),
+        _painted_window((-1390, 928, z + 104), "-y", 144), _painted_window((-840, 928, z + 104), "-y", 144),
+        P.plaque((-448, 260, z + 64), "+x", "A"),
+    ]).place(m)
+    L.site_light(m, (-1120, 420, z), "A", RECIPE)
+    _moon_shafts(m, "observatory", 210)
+
+
+def _telescope(m: MapFile) -> None:
+    """The great telescope of the spire on its pier, aimed through the slit of the dome."""
+    x, y, z = -1120, 540, Z_OBS
+    d = v_norm((0.60, 0.42, 0.72))
+    pivot = (x, y, z + 172)
+
+    def at(s: float) -> Vec3:
+        return (pivot[0] + s * d[0], pivot[1] + s * d[1], pivot[2] + s * d[2])
+
+    pier = P.Prefab(world=[prism((x, y), 48, 8, z, z + 16, MARBLE), prism((x, y), 38, 8, z + 16, z + 88, "vt_ashlar"),
+                           prism((x, y), 44, 8, z + 88, z + 96, BRASS)])
+    yoke = [_tube((x, y, z + 96), (x, y, z + 140), 20, 12, IRON, 8)]
+    side = v_norm(v_cross(d, (0, 0, 1)))
+    for s in (-1, 1):
+        a = tuple(pivot[k] + s * 34 * side[k] for k in range(3))
+        yoke += [_tube((x + s * 10 * side[0], y + s * 10 * side[1], z + 120), a, 6, 6, BRASS, 6),
+                 _tube(a, tuple(pivot[k] + s * 20 * side[k] for k in range(3)), 9, 9, BRASS, 8)]
+    barrel = [_tube(at(-84), at(20), 17, 21, BRASS, 12), _tube(at(20), at(150), 25, 29, "vt_damask", 12),
+              _tube(at(150), at(164), 33, 33, BRASS, 12), _tube(at(12), at(26), 29, 29, BRASS, 12),
+              _tube(at(80), at(90), 31, 31, BRASS, 12), _tube(at(164), at(165), 27, 27, "vt_crystal", 12),
+              _tube(at(-104), at(-84), 8, 10, IRON, 8), _tube(at(-112), at(-104), 11, 11, BRASS, 8)]
+    ring = _ring(pivot, 64, 6, 6, BRASS, 90, 125, 28)
+    P.merge([pier, P.Prefab(detail=yoke + barrel, ghost=ring),
+             _glow((x - 90, y - 130, z + 150), L.CANDLE, 170, 0.7, 0)]).place(m)
+
+
+# ---------------------------------------------------------------------------
+# The Wardens' side
+# ---------------------------------------------------------------------------
+
+def _clock(wall: Sequence[float], facing: str) -> P.Prefab:
+    """The astronomical clock: a dial, hands and a pendulum in its case below."""
+    f = Frame(wall, facing)
+    zc = 200
+    dial = _wall_disc(f.pt(8, 0, zc), facing, "vt_medal", 168, 6)
+    det = [f.box(0, 8, -96, 96, zc - 96, zc + 96, PANEL), f.box(0, 24, -32, 32, 0, zc - 88, PANEL),
+           f.box(0, 28, -36, 36, zc - 92, zc - 84, BRASS), f.box(24, 26, -22, 22, 12, zc - 100, "vt_damask"),
+           _tube(f.pt(30, 0, zc - 100), f.pt(30, 8, 44), 2, 2, BRASS, 6),
+           _tube(f.pt(28, 9, 36), f.pt(33, 9, 36), 11, 11, BRASS, 12),
+           _tube(f.pt(17, 0, zc), f.pt(17, 26, zc + 50), 4, 1.5, OAK, 4),
+           _tube(f.pt(19, 0, zc), f.pt(19, -36, zc + 16), 5, 2, OAK, 4)]
+    side = "x" if facing[1] == "y" else "y"
+    ring = _ring(f.pt(14, 0, zc), 90, 9, 10, BRASS, 90, 0 if side == "x" else 90, 28)
+    return dial + P.Prefab(detail=det + ring)
+
+
+def _warden_side(m: MapFile, ns: NegativeSpace) -> None:
+    """The masters' landing with the clock, the faculty hall, the portrait gallery, the porch."""
+    z = Z_MASTER
+    P.merge([
+        dress(ns, "landing", CLASSIC), dress(ns, "faculty", replace(CLASSIC, cornice=OAK)), dress(ns, "porch", PLAIN),
+        _clock((-416, 1504, z), "-y"), P.floor_inlay((-416, 1168, z), "vt_medal", 288, "-y", disc=True),
+        P.chandelier((-416, 1168, 384), 88, 52, RECIPE), P.bookshelf((-640, 1340, z), "+x", 192, 144),
+        P.bookshelf((-192, 1200, z), "-x", 160, 144), _desk(-620, 852, -540, 900, z),
+        P.hanging((-640, 940, z + 104), "+x", "vt_tapestry", 144),
+        P.hanging((-480, 832, z + 104), "+y", "vt_relief", 144),
+        _hearth((192, 1216, z), "+y", 256), P.hanging((192, 1246, z + 110), "+y", "vt_relief", 112),
+        P.floor_inlay((192, 1376, z), "vt_rug", 160, "+x"), P.banner((192, 1536, z + 104), "-y", "wardens"),
+        P.banner((-64, 1536, z + 104), "-y", "wardens"), P.banner((448, 1536, z + 104), "-y", "wardens"),
+        P.bookshelf((-20, 1216, z), "+y", 160, 144), P.bookshelf((404, 1216, z), "+y", 160, 144),
+        _armchair((90, 1262, z), "+y"), _armchair((294, 1262, z), "+y"),
+        _ribs(ns, "cross", (-182, 106, 336, 566)), _ribs(ns, "gal_n", (462, 580, 698)),
+        P.hanging((-320, 521, Z_OBS + 104), "+x", "vt_relief", 64),
+        P.hanging((-192, 639, Z_OBS + 104), "-x", "vt_relief", 64),
+        P.hanging((192, 1088, z + 96), "-y", "vt_tapestry", 112),
+        P.hanging((0, 1088, z + 96), "-y", "vt_relief", 112), P.hanging((384, 1088, z + 96), "-y", "vt_relief", 112),
+        P.bench((336, 880, z), "+y", 128), _lantern(96, 976, 320, 48),
+        _lantern(320, 976, 320, 48), _lantern(-16, 768, 320, 72),
+        _lantern(-256, 600, 352, 48), _lantern(112, 592, 192, 32),
+        _wall_disc((-1312, 1104, Z_OBS + 66), "+x", "kit_tele", 92, 2),
+        P.teleporter((-1304, 1104, Z_OBS), "+x", (672, 1180, z), 0, "vt_labs", 96, 128, MARBLE, recipe=RECIPE),
+        P.floor_inlay((-1010, 1104, Z_OBS), "vt_rug", 96, "+x"),
+        P.hanging((-990, 1216, Z_OBS + 104), "-y", "vt_tapestry", 96),
+        P.hanging((-900, 992, Z_OBS + 104), "+y", "vt_relief", 96),
+        _lantern(-960, 1104, 400, 80), P.plaque((-1000, 992, Z_OBS + 64), "+y", "A"),
+    ]).place(m)
+
+
+def _fern(x: float, y: float, z: float, width: float, height: float, texture: str = "{ak_ivy",
+          hang: bool = False) -> list[Brush]:
+    """Two crossed sheets of leaves that grow up from ``z`` (the ivy picture upside down) or hang down to it."""
+    hw = width / 2
+    out = [box((x - hw, y - 0.5, z), (x + hw, y + 0.5, z + height), {"+y": texture, "-y": texture, "all": "skip"}),
+           box((x - 0.5, y - hw, z), (x + 0.5, y + hw, z + height), {"+x": texture, "-x": texture, "all": "skip"})]
+    for face in (f for b in out for f in b.faces):
+        face.scale_u, face.scale_v = width / 128, (height if hang else -height) / 128
+        face.v_offset = (z + height if hang else -z) * 128 / height
+    return out
+
+
+def _potted(floor: Sequence[float]) -> P.Prefab:
+    """A marble urn with a leafy plant."""
+    x, y, z = floor
+    return P.urn(floor, MARBLE) + P.Prefab(ghost=_fern(x, y, z + 38, 52, 46))
+
+
+def _planter(x0: float, y0: float, x1: float, y1: float, z: float, seed: int) -> P.Prefab:
+    """A stone trough 40 high full of green; leaves above it hide nobody."""
+    out = P.Prefab(detail=[box((x0, y0, z), (x1, y1, z + 40), {"top": "mw_moss", "all": "mw_stone"})])
+    n = max(2, int(max(x1 - x0, y1 - y0) // 32))
+    for i in range(n):
+        t = (i + 0.5) / n
+        x, y = (x0 + t * (x1 - x0), (y0 + y1) / 2) if x1 - x0 > y1 - y0 else ((x0 + x1) / 2, y0 + t * (y1 - y0))
+        out.ghost += _fern(x, y, z + 39, 44, 34 + (seed * 7 + i * 13) % 24, ("{ak_ivy", "{mw_vine")[(i + seed) % 2])
+    return out
+
+
+def _moon_tree(x: float, y: float, z: float) -> P.Prefab:
+    """A silver tree with glowing fruit in a round bed: the heart of the herb garden."""
+    det = [prism((x, y), 56, 8, z, z + 32, "mw_stone"),
+           prism((x, y), 60, 8, z + 32, z + 40, {"top": "mw_moss", "all": MARBLE}),
+           _tube((x, y, z + 40), (x + 6, y - 4, z + 130), 13, 8, "ak_plaster", 8)]
+    crown = []
+    for i in range(6):
+        a = math.radians(60 * i + 15)
+        tip = (x + 6 + 62 * math.cos(a), y - 4 + 62 * math.sin(a), z + 176 + 10 * (i % 2))
+        det.append(_tube((x + 6, y - 4, z + 126), tip, 5, 2, "ak_plaster", 5))
+        crown += [_tube((tip[0], tip[1], tip[2] - 16), tip, 16, 34, "ak_grass", 7),
+                  _tube(tip, (tip[0], tip[1], tip[2] + 26), 34, 10, "mw_moss", 7)]
+        crown += _fern(tip[0], tip[1], tip[2] - 34, 60, 44, "{ak_ivy", hang=True)
+        crown += _ball((tip[0] * 0.7 + x * 0.3, tip[1] * 0.7 + y * 0.3, z + 146), 5, "vt_crystal", 6)
+    crown += [_tube((x + 6, y - 4, z + 170), (x + 6, y - 4, z + 200), 30, 46, "mw_moss", 8),
+              _tube((x + 6, y - 4, z + 200), (x + 6, y - 4, z + 236), 46, 8, "ak_grass", 8)]
+    return P.Prefab(detail=det, ghost=crown) + _glow((x, y, z + 138), ALCHEMY, 220, 0.55, 1.2)
+
+
+def _herb_garden(m: MapFile, ns: NegativeSpace) -> None:
+    """The herb garden under glass and the cellar stair down to the labs."""
+    z = Z_MASTER
+    P.merge([
+        _moon_tree(948, 1380, z), _planter(620, 1460, 800, 1500, z, 1),
+        _planter(700, 868, 796, 904, z, 4),
+        P.ivy((620, 1504, 352), "-y", 80, 112), P.ivy((830, 1504, 352), "-y", 100, 144),
+        P.ivy((1088, 1280, 352), "-x", 64, 160),
+        P.ivy((800, 960, 320), "-x", 128, 128, "{mw_vine"), P.ivy((688, 864, 320), "+y", 128, 96, "{mw_vine"),
+        P.beams((576, 1088, z), (1088, 1504, 352), "y", 128, 12, 16, OAK, False),
+        P.chain((700, 1300, 352), 72, "cage"), _potted((604, 1116, z)),
+        P.table((1040, 1160, z), "+y", 96, 48, "vt_parquet"), P.urn((1040, 1190, z + 40), "ef_bronze", "mw_moss", 9),
+        _lantern(700, 976, 320, 56),
+        P.wall_torch((1088, 890, 90), "-x", RECIPE, L.COOL), P.wall_torch((1088, 700, 20), "-x", RECIPE, L.COOL),
+        P.arch((976, 1076, Z_LAB), "x", 224, 336, 448, 24, wall="vt_ashlar", trim=MARBLE),
+        P.arch((976, 744, Z_LAB), "x", 224, 96, 208, 16, wall=MARBLE, trim=MARBLE),
+        _stair_ribs((864, 1088), ((752, Z_LAB), (1088, z)), ((752, 80), (1088, 320)), (836, 932, 1052)),
+        P.Prefab(ghost=_pipe([(874, 1088, 250), (874, 1058, 250), (874, 760, 38), (874, 592, 38)], 5, COPPER)
+                 + _pipe([(873, 1088, 234), (873, 1054, 234), (873, 764, 24), (873, 592, 24)], 3, IRON, 6)),
+        P.crystals((890, 620, Z_LAB), size=0.55, colour=None), P.crate((1062, 622, Z_LAB), 40, 40, "fm_crate"),
+    ]).place(m)
+
+
+# ---------------------------------------------------------------------------
+# B: the stores and the labs
+# ---------------------------------------------------------------------------
+
+def _stores(m: MapFile, ns: NegativeSpace) -> None:
+    """The alchemists' stores: from mid down to the labs by the stair, or straight through the hatch."""
+    z = Z_LAB
+    P.merge([
+        _stair_ribs((576, 800), ((-128, 0), (64, z)), ((-128, 192), (64, 64)), (-64, 40)),
+        P.barrels((536, -150, 0), 2, 16, "fm_barrel"), P.crate((780, -304, 0), 32, 40, "fm_crate"),
+        P.chain((720, -270, 192), 36, "hook"), P.beams((512, -320, 0), (800, -128, 192), "y", 96, 12, 16, OAK, False),
+        P.Prefab(detail=[box((796, -288, 0), (812, -160, 2), P.SKILL_TRIM)]),
+        _lantern(560, -224, 192, 40), _lantern(730, -224, 192, 40),
+        P.hanging((688, 224, z + 96), "-y", "vt_relief", 80),
+        P.Prefab(ghost=_pipe([(586, -128, 150), (586, -100, 150), (586, 60, 42), (586, 224, 42)], 5, COPPER)
+                 + _pipe([(585, -128, 134), (585, -104, 134), (585, 52, 28), (585, 224, 28)], 3, IRON, 6)),
+        P.wall_torch((576, 140, z + 140), "+x", RECIPE, L.COOL), P.plaque((544, -128, 64), "-y", "B"),
+        P.jump_pad((888, -216, z), 160, 96, RECIPE),
+    ]).place(m)
+
+
+def _glassware(x: float, y: float, z: float, along: str, seed: int = 0) -> P.Prefab:
+    """Flasks, a retort and a rack of phials on a bench top at ``z`` (ghosts)."""
+    out = []
+    for i in range(5):
+        t = (i - 2) * 26
+        px, py = (x + t, y + (i % 2) * 8 - 4) if along == "x" else (x + (i % 2) * 8 - 4, y + t)
+        g = GLASS[(i + seed) % 5]
+        r = 6 + (i * 3 + seed) % 4
+        if i % 3 == 0:
+            out += [_tube((px, py, z), (px, py, z + r), r * 0.6, r, g, 6),
+                    _tube((px, py, z + r), (px, py, z + 2 * r), r, 2.5, g, 6),
+                    _tube((px, py, z + 2 * r), (px, py, z + 2 * r + 9), 2.5, 3, "plaster1", 6)]
+        elif i % 3 == 1:
+            out += [_tube((px, py, z), (px, py, z + 15), r * 1.1, 2.5, g, 6),
+                    _tube((px, py, z + 15), (px, py, z + 20), 3, 3, OAK, 6)]
+        else:
+            out += [box((px - 9, py - 3, z), (px + 9, py + 3, z + 5), OAK)]
+            out += [_tube((px + k, py, z + 5), (px + k, py, z + 16), 1.8, 1.8, GLASS[(i + j) % 5], 6)
+                    for j, k in enumerate((-6, 0, 6))]
+    return P.Prefab(ghost=out)
+
+
+def _flask(x: float, y: float, z: float, radius: float, glass: str, tall: bool) -> list[Brush]:
+    """A bottle in two pieces: tall ones are cones, the others bulbs with a neck."""
+    if tall:
+        return [_tube((x, y, z), (x, y, z + 3.2 * radius), radius, 2, glass, 6)]
+    return [_tube((x, y, z), (x, y, z + 1.6 * radius), radius, radius * 0.8, glass, 6),
+            _tube((x, y, z + 1.6 * radius), (x, y, z + 2.6 * radius), 2, 2, OAK, 6)]
+
+
+def _rack(x0: float, y0: float, x1: float, y1: float, z: float, seed: int) -> P.Prefab:
+    """A free-standing rack of potions, 96 high: a cupboard, a back board and two shelves on both sides."""
+    along = 0 if x1 - x0 > y1 - y0 else 1
+    mid = (y0 + y1) / 2 if along == 0 else (x0 + x1) / 2
+    if along == 0:
+        core = ((x0, mid - 2, z + 34), (x1, mid + 2, z + 92))
+        ends = [((x0, y0), (x0 + 5, y1)), ((x1 - 5, y0), (x1, y1))]
+    else:
+        core = ((mid - 2, y0, z + 34), (mid + 2, y1, z + 92))
+        ends = [((x0, y0), (x1, y0 + 5)), ((x0, y1 - 5), (x1, y1))]
+    det = [box((x0, y0, z), (x1, y1, z + 34), PANEL), box(*core, "vt_plaster"),
+           box((x0, y0, z + 62), (x1, y1, z + 65), OAK), box((x0 - 2, y0 - 2, z + 92), (x1 + 2, y1 + 2, z + 96), OAK)]
+    det += [box((*a, z + 34), (*b, z + 92), OAK) for a, b in ends]
+    ghost = []
+    lo, hi = (x0, x1) if along == 0 else (y0, y1)
+    n = int((hi - lo - 16) // 24)
+    for k in range(4 * n):
+        i, side, shelf = k % n, k // n % 2, k // (2 * n)
+        s = lo + 8 + (hi - lo - 16) * (i + 0.5) / n
+        t = mid + (9 if side else -9)
+        pos = (s, t) if along == 0 else (t, s)
+        j = (seed + 3 * i + 2 * side + shelf) % 5
+        ghost += _flask(*pos, z + (34, 65)[shelf], 6 + j % 3, GLASS[j], (i + shelf) % 2 == 0)
+    return P.Prefab(detail=det, ghost=ghost)
+
+
+def _rune_circle(x: float, y: float, z: float, radius: float) -> P.Prefab:
+    """A circle of glowing runes on the floor."""
+    out = []
+    width, parts = 24, 24
+    step = 2 * math.pi / parts
+    for i in range(parts):
+        a0, a1, mid = step * i, step * (i + 1), step * (i + 0.5)
+        corners = [(x + r * math.cos(a), y + r * math.sin(a)) for r, a in
+                   ((radius, a0), (radius, a1), (radius - width, a1), (radius - width, a0))]
+        slab = extrude(corners, "z", z, z + 1, {"top": "vt_rune", "all": MARBLE})
+        top = next(fc for fc in slab.faces if fc.normal[2] > 0.5)
+        n = (math.cos(mid), math.sin(mid), 0.0)
+        top.u_axis, top.v_axis = (-n[1], n[0], 0.0), (-n[0], -n[1], 0.0)
+        top.scale_v = width / 32
+        top.v_offset = (x * n[0] + y * n[1] + radius) / top.scale_v
+        out.append(slab)
+    return P.Prefab(detail=out)
+
+
+def _basin(x: float, y: float, z: float) -> P.Prefab:
+    """A quenching basin: bubbling water behind a rim 40 high (Storm spells electrify it)."""
+    r, w = 64, 12
+    rim = [box((x - r, y - r, z), (x + r, y - r + w, z + 40), MARBLE),
+           box((x - r, y + r - w, z), (x + r, y + r, z + 40), MARBLE),
+           box((x - r, y - r + w, z), (x - r + w, y + r - w, z + 40), MARBLE),
+           box((x + r - w, y - r + w, z), (x + r, y + r - w, z + 40), MARBLE)]
+    out = P.Prefab(world=rim) + P.water_pool((x - r + w, y - r + w, z), (x + r - w, y + r - w, z + 30), "*water1")
+    out.ghost = [b for i in range(5)
+                 for b in _ball((x - 26 + 13 * i, y + 20 - (i * 17) % 40, z + 30), 4 + i % 3, "fm_ice", 6)]
+    return out + _glow((x, y, z + 70), ALCHEMY, 170, 0.6, 1.2, L.STYLE_PULSE)
+
+
+def _labs(m: MapFile, ns: NegativeSpace) -> None:
+    """Nexus B: the alchemy labs, tight between shelves, benches, the still and the basin."""
+    z = Z_LAB
+    lamp = replace(RECIPE, fixtures={"arcane": L.Fixture(210, 0.55), "lantern": L.Fixture(190, 0.6)})
+    P.merge([
+        dress(ns, "labs", replace(CLASSIC, shaft_every=300, beams=OAK, beam_every=208, beam_size=20)),
+        _rack(1000, 326, 1160, 358, z, 0), _rack(1006, -260, 1038, -100, z, 1),
+        _rack(1436, -70, 1468, 90, z, 3), _block(1060, -30, 1220, 18, z, 40, PANEL, MARBLE),
+        _glassware(1140, -6, z + 40, "x"),
+        _block(1130, 470, 1330, 512, z, 40, PANEL, MARBLE), _glassware(1230, 490, z + 40, "x", 2),
+        _block(1230, 180, 1262, 330, z, 40, PANEL, MARBLE), _glassware(1246, 255, z + 40, "y", 3),
+        _basin(1504, -208, z),
+        P.crystals((1556, 484, z), size=1.35, colour=ALCHEMY, recipe=RECIPE),
+        P.crystals((872, 340, z), size=0.55, colour=None),
+        P.crystals((860, 300, 128), size=0.9, down=True, colour=None, seed=2),
+        P.bookshelf((1600, 256, z), "-x", 192, 144), P.bookshelf((832, 400, z), "+x", 128, 144),
+        P.floor_marker((1140, 144, z), "B", 96), _rune_circle(1140, 144, z, 112),
+        P.hanging((1400, 528, z + 104), "-y", "fm_chart", 104),
+        P.hanging((960, -304, z + 104), "+y", "vt_relief", 120),
+        P.hanging((1110, -304, z + 104), "+y", "fm_chart", 104),
+        P.arcane_lantern((832, 270, z + 170), "+x", lamp, ALCHEMY),
+        P.arcane_lantern((1600, 60, z + 170), "-x", lamp, ALCHEMY),
+        P.arcane_lantern((1120, 528, z + 170), "-y", lamp, ALCHEMY),
+        P.arcane_lantern((1420, -304, z + 170), "+y", lamp, ALCHEMY),
+        P.hanging_lantern((1100, 140, 128), 56, lamp, ALCHEMY, IRON, "vt_crystal"),
+    ]).place(m)
+    L.site_light(m, (1216, 112, z), "B", RECIPE)
+
+
+def _still(m: MapFile) -> None:
+    """The great still: a furnace, a copper kettle, a swan neck to the condenser and pipes to the ceiling."""
+    x, y, z = 1356, 232, Z_LAB
+    det = [prism((x, y), 62, 8, z, z + 8, MARBLE), prism((x, y), 54, 8, z + 8, z + 44, "ef_brick"),
+           box((x - 58, y - 16, z + 8), (x - 48, y + 16, z + 30), {"-x": EMBERS, "all": IRON})]
+    kettle = ((44, 50), (56, 58), (84, 58), (104, 46), (122, 26), (134, 14), (150, 12))
+    det += [_tube((x, y, z + a[0]), (x, y, z + b[0]), a[1], b[1], COPPER, 12) for a, b in zip(kettle, kettle[1:])]
+    det += [_tube((x, y, z + 80), (x, y, z + 86), 61, 61, BRASS, 12)]
+    neck = ((0, 0, 150), (0, 10, 172), (0, 36, 186), (0, 70, 180), (0, 100, 150), (0, 108, 118))
+    det += _pipe([(x + a, y + b, z + c) for a, b, c in neck], 9, COPPER)
+    cy = y + 110
+    det += [prism((x, cy), 26, 8, z, z + 96, "fm_barrel"), prism((x, cy), 28, 8, z + 96, z + 102, BRASS)]
+    coil = [b for i in range(3) for b in _ring((x, cy, z + 106 + 8 * i), 18, 5, 5, COPPER, 0, 0, 12)]
+    det += [_tube((x + 30, y - 18, z + 100), (x + 30, y - 18, 128), 5, 5, COPPER, 8),
+            _tube((x - 30, y - 34, z + 100), (x - 30, y - 34, 128), 4, 4, IRON, 8)]
+    coil += _pipe([(832, y - 18, 106), (x + 30, y - 18, 106)], 5, COPPER)
+    P.merge([P.Prefab(detail=det, ghost=coil), _glow((x - 84, y, z + 40), L.EMBER, 130, 0.8, 0.7, L.STYLE_TORCH),
+             _glow((x + 40, y + 50, z + 200), ALCHEMY, 140, 0.8, 0.8)]).place(m)

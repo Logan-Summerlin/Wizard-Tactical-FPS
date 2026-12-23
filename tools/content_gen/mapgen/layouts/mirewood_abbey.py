@@ -1,346 +1,264 @@
-"""mirewood_abbey: Mirewood Abbey, a ruined monastery in a marsh (pre-alpha map).
+"""mirewood_abbey: a ruined monastery in a marsh under a bright overcast (half outdoors, sky_mire).
 
-Brief: docs/design/maps-prealpha.md §3; sizes and timings PREALPHA_PLAN §4.2;
-rules P1-P46 docs/design/map-design-principles.md. A bright overcast
-(``sky_mire``): soft, nearly shadowless daylight over the cloister garth, the
-roofless nave and the marsh; fill lights and fixtures in the roofed ranges.
+docs/design/maps-prealpha.md §3 (the brief), docs/PREALPHA_PLAN.md §4.2 (the bands),
+docs/design/map-design-principles.md (P1-P49). Compact: no room is longer than 736, no yard longer than 1,312.
 
-Plan (+X east, +Y north; floor z = 0 unless noted, sky at z = 512)::
+Plan (north up; a character is 42 x 100 units, `#` solid, `~` open water, `===` the broken jetty's two ends, `==` the
+boarded arch, `w` the parlour window, `v` stairs down to the undercroft, `*` the hole in the garth, `^` the lych-gate;
+walls thinner than a character are left out)::
 
-  y
-  2100 [ transept ]==w_pass==[w_range]==== n_pass ====[e_range]==e_pass==[ scriptorium hall ]
-       [ (rotation)]          [  |  ]   [ DORMITORY ]  [  |  ]          [ stair to gallery  ]
-  1500   crossing             [  |  ]===[ W spawn  ]===[  |  ]             |  scr_n
-       [ roofless   ]  side   [  |  ]   (doors W, E)   [  |  ]       [ SCRIPTORIUM: NEXUS B ]
-  1000 [ nave:      ]--chapel [cl_nw]                  [cl_ne]       [ gallery N + E (+176) ]
-       [ NEXUS A    ]         [  CLOISTER: arcade ring round the garth (MID), ]   |    |
-   400 [ triforium  ]=tri_stair [ bell-tower stump in the middle               ]=parlour=+ scr_w
-       [ ledge (E)  ]=slype====[                                                ]  |  cellar stair
-     0 [            ]          [ chapter passage (SW): the contested mid choke  ]  |  (barricade)
-       [ fallen     ]                   |                                    undercroft (z -128,
-  -700 [ columns    ]           [ chapter house ]                            flooded, one bend)
-       [ narthex ]--porch(barricade)   |                                         |
- -1000 west door  spur (strafe gap)   pass_s                                 sluice house
-       |          ditch               [ outer cellar ]                           |
-       boardwalk W                    |                                     causeway E
- -2400 boardwalk S ---- boathouse --[ LANDING: Covenant spawn ]-- tollhouse -- causeway S
-       (marsh water behind fences)    (boats in the mere)        (marsh water behind fences)
-      x -2800              -1200        0                1200                    2800
+  #####               ############################################################
+  #####   REFECTORY   ############################################################
+  ##### Warden spawn     warming #################################################
+  #####                   house    library                    ####################
+  #####    #############                       SCRIPTORIUM                ~~~~~~~~
+  #####    #############         ###########     NEXUS B                  ~~~~~~~~
+  #####        #########         ###########                  ##          ~~~~~~~~
+  #####vestry                    ###########                  ##          ~~~~~~~~
+  #####        #########         ###########                  ##   marsh  ~~~~~~~~
+  #########    ##############    ######################    #####   north  ~~~~~~~~
+  #              ############    ###################         ###          ~~~~~~~~
+  #    choir     ###########       cloister          parlour  w           ~~~~~~~~
+  #              ###########    o  o   o   o  o    #         ###          ~===~~~~
+  #  ROOFLESS    ###########         garth         ##    ########         #~~~~~~~
+  #    NAVE      ###########    o             o    ##  v ########boathouse#~~~~~~~
+  #   NEXUS A          #####          (O)          ##    ########    ######~~~~~~~
+  #                    #####    o             o    #############          ~===~~~~
+  #              #slype#####                *      #############          ~~~~~~~~
+  #              ##             o  o   o   o  o    #############          ~~~~~~~~
+  #              ##                                ######                 ~~~~~~~~
+  #              #####    #####################    ######      #          ~~~~~~~~
+  #              ###       ####################    #####larder #   marsh  ~~~~~~~~
+  #              ==        ########   ## sacristy              #   south  ~~~~~~~~
+  ####       #######physic ######## v ##                       #          ~~~~~~~~
+  ####       #######garden ########   ##   #####################          ~~~~~~~~
+  ####       #######       #######                  ############          ~~~~~~~~
+  ###              ##    #########                  ############          ~~~~~~~~
+  ###              #                  CHAPTER (o)   ####              ^   ~~~~~~~~
+  ###    narthex   #  infirmary          HOUSE      ####                  ~~~~~~~~
+  ###                            #                           GRAVEYARD    ~~~~~~~~
+  ######################################################  Covenant spawn  ~~~~~~~~
+  ######################################################                  ~~~~~~~~
+  ######################################################                  ~~~~~~~~
 
-Callouts: Landing (Covenant spawn), Boathouse, Boardwalk (S and W legs), Spur,
-Ditch, Narthex, Porch, Nave (Nexus A), Chapel (the nave's side chapel),
-Triforium, Crossing, Transept, Slype, Cellar, Pass, Chapter (chapter house),
-Choke (the chapter passage), Garth, Arcade (north / south / east / west walk),
-Stump (the bell tower's stump), Ranges (west / east range), North Pass,
-Dormitory (Warden spawn), Tollhouse, Causeway (S and E legs), Sluice,
-Undercroft (south and north legs), Cellar Stair, Parlour, Scriptorium
-(Nexus B), Gallery, Scriptorium Hall.
+The undercroft (floor -192, water 24 deep) lies under the south half of the cloister and joins the two `v`.
 
-Lanes: A main = boardwalk -> narthex -> nave (long hall with a side cubby);
-mid = cellar -> pass -> chapter house -> chapter passage -> cloister, then
-the slype (A) or the parlour (B); B main = causeway -> sluice -> flooded
-undercroft (underpass) -> scriptorium. The Wardens' rotation is the north
-pass behind the dormitory (transept - ranges - scriptorium hall); it never
-crosses the garth (P17).
+Callouts: graveyard, lych-gate, cross, chapter house, sacristy, infirmary, narthex, tomb, nave (Nexus A), choir,
+triforium, slype, physic garden, boards, cloister (north / east / south / west walk), garth, fountain, hole,
+undercroft, ledge, parlour, window, scriptorium (Nexus B), lectern, larder, marsh south, boathouse, jetty, marsh
+north, refectory, vestry, warming house, library.
 
-Motifs (map-design-principles §4): long hall with a side cubby (the nave and
-its chapel), ring room / fog yard (the cloister: an arcade ring round a
-768 x 768 garth; one 288 u fog cloud beside the stump cuts the garden in two,
-the ring always has a second way round), underpass (the undercroft, one bend,
-shallow water), drop-down one-way (the triforium ledge, 192 above the nave),
-catwalk loop (the scriptorium gallery on two sides with stairs at both ends),
-split approaches by breakables (P29).
+Lanes. A main: chapter house, infirmary, narthex, then up the nave under its broken piers; the physic garden is its
+branch (through the boards into the south nave, or by the slype). Mid: the sacristy leads into the cloister's
+south-east corner, the Wardens come in at the north-west; the fountain in the garth hides one half from the other and
+the ring's corners cut every long view. From mid the slype goes to A and the parlour to B. Low route: the stair in the
+chapter house's north wall, the flooded undercroft (storm spells electrify its water), the stair up to the parlour. B
+main: the sacristy's east door and the larder, or the lych-gate, to the marsh walk; then the boathouse to the
+scriptorium's east door.
 
-Sites. A, the nave (open, warm). Entrances: the narthex door (288, main),
-the crossing (288, rotation), the slype door (192: the one entrance a 256 wall
-seals, P25) and the triforium door (288, a drop-down). Anchor: the crossing's
-east corner; a forward hold behind the tomb by the narthex door; exposed
-hold: the side chapel (the splash nook); post-plants behind the fallen column
-and the altar wall. B, the scriptorium (tight, cool). Entrances: the west door (288), where the
-parlour (mid) and the undercroft (main, up the cellar stair) meet in front of
-the site; the hall door (192, rotation: with it B has two sealable entrances,
-a P25 deviation taken for balance); and the boarded undercroft stair head in
-the south-east (288, breakable: P29's second way in). Two 96 screens face the
-west and south doors; the east gallery is a perch with a parapet toward the
-west door. The Nexus is in the room's north half.
+Sites. A (warm, open): the nave between two rows of piers; ways in: the south nave, the slype, the vestry door on the
+choir. B (cool, tight): the scriptorium cut into three aisles by book presses; ways in: the parlour door, the marsh
+door, the library. The Wardens rotate by the vestry passage, the warming house and the library, or over the cloister.
 
-Skill routes (all on ``kit_skill``, P23):
+Skill routes (every ledge wears the hazard trim, P23):
+  1. the broken jetty outside the boathouse, a 220 strafe jump (the signature): a miss wades back;
+  2. the parlour window, a 56 crouch-jump between the marsh and the parlour;
+  3. the triforium, crouch-jumps at 56, 112 and 168 onto a gallery over the south nave;
+  4. a book press in the scriptorium, 56 and then 112;
+  5. the undercroft's dry ledge, 56 over the water that carries lightning and sound;
+  6. the hole in the garth, a drop into the undercroft (one way).
 
-1. Signature: the strafe-jump gap (220, kit 216-224) on the broken spur of the boardwalk
-   (from boardwalk S at x -2272 to the narthex porch). It cuts the boardwalk's
-   corner to the narthex: about 2.5 s saved once the porch barricade is
-   down. A missed jump lands in shallow water; the ditch leads back to the
-   boardwalk.
-2. Rubble crouch-jumps (56 / 112 / 168) from the nave floor onto the
-   triforium ledge: an off-angle over the nave without the slype stair.
-3. Fireball step (128) onto the bell tower's stump in the garth: the
-   off-angle over mid.
-4. Crouch-jump (56) onto the dry sluice walk along the undercroft's east wall:
-   a quiet way through the loud water.
+Set pieces: the nave's great window with its tracery and what is left of the glass, the cloister fountain with its
+figure, the bell tower, the lych-gate, the chapter house's one pillar and its vault, the founder's tomb, the warming
+house's hearth, the lectern dais, the boathouse with a punt under the rafters, the ruined arches out in the water.
 
-Breakables (P29): the narthex porch (second way into the narthex; the first is
-the west door) and the boarded undercroft stair head in the scriptorium's
-south-east (B's second way in from the undercroft).
+Light. The overcast recipe with a veiled sun from the north-east (the sky's painted glow). A fill light per room
+colours it: warm in the ranges, cool in the scriptorium and the parlour, green in the undercroft; braziers warm the
+nave. Candles, lanterns and window pictures show where the light comes from. A and B signs hang at every fork.
 
-Landmarks: the moored boats (landing), the slipway boat (boathouse), the
-broken spur (marsh), the high altar and the side chapel's candles (nave), the
-bell tower's stump and two yews (garth), the round pillar (chapter house),
-the dormitory's beds and banners, the sluice gate (sluice house), the copying
-desks and green lamps (scriptorium).
+Data budget. Thousands of small slopes (arches, trees, ribs) would cut the BSP into too many leaves, so whatever
+nobody can touch stands in one func_wall per 1,024-unit square (see _place).
 
-Light plan: the overcast recipe with the direction and colour of
-``SKY_LIGHTS["sky_mire"]`` (tools/content_gen/assets/sky.py: veiled sun at
-azimuth 60, elevation 38 -> angle 240, pitch -38, colour 222 230 214) and the
-recipe's bright sky dome; fill lights in every roofed room; warm braziers and
-candles at A, cool glass lamps at B.
-
-Timings, measured by the game's map rules (navmesh paths at 240 u/s):
-Covenant -> A 25.1 s, -> B 26.5 s (the parlour and undercroft legs bent and
-lengthened in the second pass), Wardens -> A 10.6 s, -> B 11.4 s, rotation
-21.5 s, mid lead 4.1 s (3.4 s bunny-hopping), longest sightline 2,850 u,
-navmesh envelope 5,696 x 4,712 u; spawn sight 0 / 0.
-
-Bot balance (Normal bots of 2026-12-21, 20 matches from seed 1000 and 20 from
-seed 2000): Covenant 55.1% (A 50.8%, B 60.8%) and 64.4% (A 58.3%, B 70.7%);
-together 60.0% (A 54.5%, B 66.4%). B's 77.5% before that date came from the
-bots, not the map (docs/design/bots.md 5: a bot aimed at the hidden chest of an
-enemy whose head showed, a carrier fought with the seed in its hand). A
-redesign of B tried on that day (a loft over the parlour with a parapet, a
-192 west door, a second Warden door) measured worse with the corrected bots
-(64.4% together, B 74.2%) and was not kept.
+Measured by tools/ci/map_report.py at 240 u/s: Covenant to A 14.7 s, to B 13.3 s; Wardens to A 5.7 s, to B 7.2 s;
+rotation 10.8 s; mid lead 1.7 s; first contact 7.3 s; 4 early and 5 engagement areas; detours 2.9 and 1.5 s; longest
+sightline 2,375 u (one lane over 2,200); no spawn sight; playable floor 3,176 x 3,096 u; mean luxel 111; 75 textures;
+map data 33 MB.
 """
 
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 
-from ..brushes import box, prism, stairs
-from ..mapfile import MapFile, brush_entity, point_entity
-from ..negspace import NegativeSpace
+from .. import dressing as D
 from .. import lighting as L
 from .. import prefabs as P
+from ..brushes import box, prism, stairs
+from ..mapfile import MapFile, brush_entity, point_entity
+from ..negspace import NegativeSpace, Walls
 
 NAME = "mirewood_abbey"
 TITLE = "Mirewood Abbey"
 SKY = "sky_mire"
 
-SKY_Z = 512                 # one sky height (P41: walls >= 384 round every outdoor area)
-ENV_MINS = (-3456, -3392, -256)
-ENV_MAXS = (3712, 2240, 576)
-POOL_Z = -96                # the marsh beside the walks: scenery behind fences and a full-height clip
-WATER_TOP = -8              # marsh water surface
-UC_Z = -128                 # undercroft floor
-UC_WATER = UC_Z + 24        # shallow wading water (24 deep): nobody swims
-DITCH_Z = -80               # the spur's channel and the ditch
-DITCH_WATER = DITCH_Z + 24
-GAP = 220                   # the signature strafe-jump gap (kit: 216-224, movement-metrics table J)
-TRIFORIUM_Z = 192           # the nave's triforium ledge (drop-down one-way, P24 safe fall)
-GALLERY_Z = 176             # the scriptorium gallery
+ROOF_Z = 288                # the tops of the yards' walls: the roofs stand on them, under the open sky
+SKY_Z = 704                 # one sky height
+ENV_MINS = (-1696, -1888, -256)
+ENV_MAXS = (2272, 1568, 768)
+FAR_X = 2208                # where the open water ends in a wooded bank (scenery)
+UC_Z = -192                 # the undercroft's floor and ceiling, and its wading water (24 deep: nobody swims)
+UC_CEIL = -32
+UC_WATER = UC_Z + 24
+MERE_Z = -64                # the marsh's bed and its water surface
+MERE_TOP = -14
+JETTY_Z = -40               # the bed under the broken jetty: a missed jump wades out
+CHOIR_Z = 32                # the nave's choir, two steps up
+OVERHEAD = 96               # details that start higher are left out of the BSP (see _place)
+SILL_Z = 208                # the sill of the nave's great window
 
-# The overcast recipe turned to the painted sky's veiled sun (SKY_LIGHTS["sky_mire"]).
-MW = replace(L.OVERCAST, minlight=96, fill=L.Fixture(240, 0.5),
-             sun={"angle": 240, "pitch": -38, "_light": 170, "_color": (222, 230, 214),
-                  "_ambient": 600, "_ambient_color": (206, 216, 214), "_penumbra": 8})
-GLASS_LAMP = (110, 200, 205)  # B's blue-green glass lamps
+# The overcast recipe turned to the painted sky's veiled sun (azimuth 60, elevation 38).
+MW = replace(L.OVERCAST, minlight=104, fill=L.Fixture(225, 0.5),
+             fixtures={"brazier": L.Fixture(250, 0.55), "site": L.Fixture(215, 0.6)},
+             sun={"angle": 240, "pitch": -38, "_light": 150, "_color": (240, 234, 206), "_ambient": 520,
+                  "_ambient_color": (212, 217, 206), "_penumbra": 8})
+FIRE = (255, 206, 150)      # braziers and hearths in Nexus A
+LAMP = (120, 205, 210)      # the scriptorium's blue-green glass lamps
 
 # Theme rows: (floor, wall, ceiling).
-LANDING = ("mw_flag", "mw_stone", "mw_stone")
-POOL = ("mw_mud", "mw_stone", "mw_stone")
-BOARDS = ("mw_board", "mw_stone", "mw_stone")
-SHED = ("mw_board", "mw_plaster", "mw_board")
-SPUR = ("mw_mud", "mw_stone", "mw_stone")
-NARTHEX = ("mw_reeds", "mw_stone", "mw_board")
-NAVE = ("mw_flag", "mw_stone", "mw_stone")
-CHAPEL = ("mw_flag", "mw_plaster", "mw_plaster")
-SLYPE = ("mw_board", "mw_plaster", "mw_board")
-HALL = ("mw_flag", "mw_plaster", "mw_board")
-STONE = ("mw_flag", "mw_stone", "mw_stone")
-DORM = ("mw_board", "mw_plaster", "mw_board")
-CHAPTER = ("mw_flag", "mw_plaster", "mw_stone")
-UNDER = ("mw_mud", "mw_stone", "mw_stone")
-SCRIPT = ("mw_flag", "mw_plaster", "mw_board")
-CAUSEWAY = ("mw_flag", "mw_stone", "mw_stone")
+BASE = ("mw_base", 64)
+FRIEZE = ("mw_frieze", 64)
+BLIND = ("mw_arcade", 128)  # a dado of blind arches, one panel high
+DOOR = ("mw_flag", "mw_stone", "mw_stone")
+GRAVE = ("mw_reeds", Walls("mw_bigstone", BASE), "mw_stone")
+MARSH = ("mw_mud", Walls("mw_bigstone", BASE), "mw_stone")
+MERE = ("mw_mud", "mw_mud", "mw_stone")
+OPEN = ("mw_slate", SKY, "mw_stone")
+CHAPTER = ("mw_tile", Walls("mw_plaster", BLIND, FRIEZE), "mw_stone")
+SACRISTY = ("vt_checker", Walls("mw_plaster", ("vt_panel", 128), FRIEZE), "ak_timber")
+INFIRMARY = ("ak_planks", Walls("mw_plaster", BASE), "mw_board")
+NARTHEX = ("mw_flag", Walls("mw_bigstone", BASE, FRIEZE), "mw_coffer")
+NAVE = ("mw_flag", Walls("mw_ruin", BASE), "mw_stone")
+WINDOW = ("mw_slab", "mw_stone", "mw_stone")
+GARDEN = ("mw_moss", Walls("mw_ruin", BASE), "mw_stone")
+SLYPE = ("stone_floor1", Walls("mw_stone", BLIND), "mw_plaster")
+CLOISTER = ("mw_flag", Walls("mw_bigstone", BLIND), "mw_stone")
+REFECTORY = ("ak_herring", Walls("mw_plaster", BASE, FRIEZE), "mw_coffer")
+VESTRY = ("vt_parquet", Walls("mw_plaster", ("vt_panel", 128), FRIEZE), "ak_timber")
+WARMING = ("ak_yard", Walls("mw_bigstone", BASE), "mw_board")
+LIBRARY = ("vt_parquet", Walls("mw_stone", BLIND), "mw_coffer")
+SCRIPT = ("vt_checker", Walls("vt_plaster", ("vt_base", 64), FRIEZE), "mw_coffer")
+PARLOUR = ("vt_hex", Walls("mw_bigstone", BASE, FRIEZE), "mw_stone")
+UNDER = ("mw_mud", Walls("mw_bigstone", BASE), "mw_stone")
+LARDER = ("stone_floor1", Walls("ak_oldwall", BASE), "mw_board")
+BOATS = ("fm_deck", "fm_timber", "mw_board")
 
-# name, mins, maxs, theme, open sky. The first box listed owns an overlap.
+# name, mins, maxs, theme, open to the sky. The first box listed owns an overlap.
 AIR = [
-    # Covenant: the landing and its three exits --------------------------------
-    ("landing", (-512, -2784, 0), (512, -2208, SKY_Z), LANDING, True),
-    ("land_pool", (-512, -2784, POOL_Z), (512, -2592, 0), POOL, False),
-    ("land_w", (-576, -2400, 0), (-512, -2208, 192), LANDING, False),
-    ("land_e", (512, -2592, 0), (576, -2416, 192), LANDING, False),
-    ("cellar_door", (-512, -2208, 0), (-320, -2144, 192), STONE, False),
-    # A main: boathouse, boardwalk, spur and ditch, narthex ---------------------
-    ("boathouse", (-1152, -2656, 0), (-576, -2208, 256), SHED, False),
-    ("bh_w", (-1216, -2624, 0), (-1152, -2432, 192), SHED, False),
-    ("boardwalk_s", (-2752, -2816, 0), (-1216, -2272, SKY_Z), BOARDS, True),
-    ("bws_pool", (-2752, -2816, POOL_Z), (-1216, -2624, 0), POOL, False),
-    ("boardwalk_w", (-2880, -2272, 0), (-2560, -768, SKY_Z), BOARDS, True),
-    ("bww_pool", (-2880, -2272, POOL_Z), (-2752, -768, 0), POOL, False),
-    ("spur", (-2368, -2272, DITCH_Z), (-2176, -1152, SKY_Z), SPUR, True),
-    ("ditch", (-2144, -2272, DITCH_Z), (-1984, -1568, SKY_Z), SPUR, True),
-    ("channel", (-2176, -1792, DITCH_Z), (-2144, -1568, SKY_Z), SPUR, True),
-    ("porch", (-2368, -1152, 0), (-2176, -1088, 192), NARTHEX, False),
-    ("west_door", (-2560, -1024, 0), (-2368, -832, 224), NARTHEX, False),
-    ("narthex", (-2368, -1088, 0), (-1792, -704, 288), NARTHEX, False),
-    ("nave_door", (-2080, -704, 0), (-1792, -640, 256), NAVE, False),
-    # Nexus A: the roofless nave, its side chapel, triforium, crossing, transept
-    ("nave", (-2368, -640, 0), (-1792, 1472, SKY_Z), NAVE, True),
-    ("side_chapel", (-2496, 1024, 0), (-2368, 1216, 224), CHAPEL, False),
-    ("nave_e", (-1792, 64, 0), (-1728, 256, 176), SLYPE, False),
-    ("tri_door", (-1792, 288, TRIFORIUM_Z), (-1728, 576, 320), STONE, False),
-    ("crossing", (-2224, 1472, 0), (-1936, 1536, 256), HALL, False),
-    ("transept", (-2368, 1536, 0), (-1600, 2048, 320), HALL, False),
-    # Mid -> A: the slype (an S) and the triforium stair -----------------------
-    ("slype_w", (-1728, 64, 0), (-1280, 256, 192), SLYPE, False),
-    ("slype_mid", (-1280, 64, 0), (-1088, 512, 192), SLYPE, False),
-    ("slype_e", (-1088, 320, 0), (-640, 512, 192), SLYPE, False),
-    ("tri_stair", (-1728, 288, 0), (-1280, 576, 352), STONE, False),
-    ("cl_w", (-640, 320, 0), (-576, 512, 192), SLYPE, False),
-    # Statue niches (P37 landmarks; their statues stand out of the lanes).
-    ("niche_nave_s", (-2432, -416, 0), (-2368, -320, 192), NAVE, False),
-    ("niche_nave_n", (-2432, 400, 0), (-2368, 496, 192), NAVE, False),
-    ("niche_ch_w", (-512, -1024, 0), (-448, -928, 192), CHAPTER, False),
-    ("niche_ch_e", (448, -1024, 0), (512, -928, 192), CHAPTER, False),
-    ("niche_slype", (-1024, 512, 0), (-928, 576, 192), SLYPE, False),
-    # Mid: cellar, pass, chapter house, chapter passage, cloister ---------------
-    ("cellar", (-640, -2144, 0), (640, -1824, 224), STONE, False),
-    ("cellar_n", (256, -1824, 0), (448, -1760, 192), STONE, False),
-    ("pass_s", (256, -1760, 0), (448, -1216, 224), STONE, False),
-    ("chapter", (-448, -1216, 0), (448, -704, 288), CHAPTER, False),
-    ("chapter_pass", (-448, -704, 0), (-256, -160, 224), STONE, False),
-    ("cloister", (-576, -160, 0), (576, 992, SKY_Z), STONE, True),
-    # Wardens: ranges, dormitory, north pass -----------------------------------
-    ("w_pass", (-1600, 1536, 0), (-960, 1728, 192), HALL, False),
-    ("w_range", (-960, 800, 0), (-640, 1824, 224), HALL, False),
-    ("cl_nw", (-640, 800, 0), (-576, 992, 192), HALL, False),
-    ("dorm_w", (-640, 1152, 0), (-448, 1344, 192), DORM, False),
-    ("dorm", (-448, 1120, 0), (448, 1568, 256), DORM, False),
-    ("dorm_e", (448, 1152, 0), (640, 1344, 192), DORM, False),
-    ("n_pass", (-640, 1632, 0), (640, 1824, 192), HALL, False),
-    ("e_range", (640, 800, 0), (960, 1824, 224), HALL, False),
-    ("e_pass", (960, 1536, 0), (1600, 1728, 192), HALL, False),
-    ("scr_hall", (1600, 1536, 0), (2432, 2112, 320), HALL, False),
-    # Mid -> B: the parlour (an S) and the cellar stair -------------------------
-    ("cl_e", (576, -32, 0), (640, 160, 192), SLYPE, False),
-    ("parlour", (640, -32, 0), (1152, 160, 192), SLYPE, False),
-    ("parlour_mid", (1152, -32, 0), (1344, 1088, 192), SLYPE, False),
-    ("parlour_e", (1344, 896, 0), (1536, 1088, 192), SLYPE, False),
-    ("parlour_s", (1536, 704, 0), (1664, 1088, 192), SLYPE, False),
-    ("scr_w", (1664, 704, 0), (1728, 992, 192), SLYPE, False),
-    ("cellar_stair", (1344, 256, UC_Z), (1856, 448, 192), UNDER, False),
-    # B main: tollhouse, causeway, sluice, undercroft --------------------------
-    ("tollhouse", (576, -2656, 0), (1152, -2208, 256), SHED, False),
-    ("th_e", (1152, -2400, 0), (1216, -2208, 192), SHED, False),
-    ("causeway_s", (1216, -2816, 0), (3008, -2208, SKY_Z), CAUSEWAY, True),
-    ("cws_pool", (1216, -2816, POOL_Z), (3008, -2624, 0), POOL, False),
-    ("causeway_e", (2816, -2208, 0), (3136, -1152, SKY_Z), CAUSEWAY, True),
-    ("cwe_pool", (3008, -2208, POOL_Z), (3136, -1152, 0), POOL, False),
-    ("sluice_door", (2816, -1152, 0), (3008, -1088, 224), STONE, False),
-    ("sluice", (2240, -1088, 0), (3008, -640, 256), STONE, False),
-    ("uc_stair_s", (2304, -640, UC_Z), (2560, -448, 256), UNDER, False),
-    ("uc_s", (2304, -448, UC_Z), (2560, 256, 96), UNDER, False),
-    ("uc_n", (1856, 256, UC_Z), (2560, 448, 96), UNDER, False),
-    ("uc_stair_n", (2016, 448, UC_Z), (2304, 640, 192), UNDER, False),
-    # Nexus B: the scriptorium and its doors -----------------------------------
-    ("scriptorium", (1728, 640, 0), (2432, 1472, 352), SCRIPT, False),
-    ("scr_n", (2208, 1472, 0), (2400, 1536, 176), HALL, False),
+    # Covenant: graveyard and lych-gate, chapter house, sacristy ----------------
+    ("graveyard", (704, -1728, 0), (1456, -1184, ROOF_Z), GRAVE, True),
+    ("lych", (1232, -1184, 0), (1392, -1120, 192), DOOR, False),
+    ("ch_e", (512, -1472, 0), (704, -1312, 176), DOOR, False),
+    ("chapter", (-224, -1504, 0), (512, -992, 272), CHAPTER, False),
+    ("ch_n", (0, -992, 0), (160, -864, 176), DOOR, False),
+    ("sacristy", (0, -864, 0), (480, -640, 208), SACRISTY, False),
+    ("sac_n", (320, -640, 0), (480, -480, 192), DOOR, False),
+    # A lane: infirmary, narthex, the physic garden, the roofless nave ----------
+    ("ch_w", (-288, -1312, 0), (-224, -1152, 176), DOOR, False),
+    ("infirmary", (-800, -1504, 0), (-288, -1120, 224), INFIRMARY, False),
+    ("inf_w", (-864, -1472, 0), (-800, -1312, 176), DOOR, False),
+    ("narthex", (-1440, -1504, 0), (-864, -1024, 256), NARTHEX, False),
+    ("nave_s", (-1424, -1024, 0), (-1136, -800, 224), DOOR, False),
+    ("nave", (-1536, -800, 0), (-960, 512, ROOF_Z), NAVE, True),
+    ("window", (-1424, 512, SILL_Z), (-1104, 540, ROOF_Z), WINDOW, True),
+    ("window_sky", (-1424, 540, SILL_Z), (-1104, 544, SKY_Z), OPEN, True),
+    ("inf_n", (-784, -1120, 0), (-624, -1056, 176), DOOR, False),
+    ("garden", (-832, -1056, 0), (-544, -512, ROOF_Z), GARDEN, True),
+    ("gard_n", (-720, -512, 0), (-560, -448, 176), DOOR, False),
+    ("gard_w", (-960, -768, 0), (-832, -640, 144), DOOR, False),
+    # Mid: the cloister and the slype to the nave -------------------------------
+    ("cloister", (-480, -480, 0), (480, 480, ROOF_Z), CLOISTER, True),
+    ("slype_e", (-736, -448, 0), (-480, -288, 192), SLYPE, False),
+    ("slype_m", (-864, -448, 0), (-704, 0, 192), SLYPE, False),
+    ("slype_w", (-960, -160, 0), (-864, 0, 192), SLYPE, False),
+    # Wardens: refectory, vestry, warming house, library passage ----------------
+    ("refectory", (-1376, 1120, 0), (-736, 1504, 240), REFECTORY, False),
+    ("ref_s", (-1360, 960, 0), (-1200, 1120, 176), DOOR, False),
+    ("vestry", (-1376, 640, 0), (-1040, 960, 208), VESTRY, False),
+    ("nave_n", (-1200, 512, 0), (-1040, 640, 192), DOOR, False),
+    ("vest_e", (-1040, 704, 0), (-672, 832, 160), DOOR, False),
+    ("ref_e", (-736, 1184, 0), (-672, 1344, 176), DOOR, False),
+    ("warming", (-672, 640, 0), (-288, 1376, 240), WARMING, False),
+    ("cl_n", (-448, 480, 0), (-288, 640, 176), DOOR, False),
+    ("library", (-288, 1088, 0), (192, 1248, 192), LIBRARY, False),
+    # Nexus B: the scriptorium, the parlour in front of it ----------------------
+    ("scriptorium", (192, 640, 0), (928, 1216, 272), SCRIPT, False),
+    ("parlour", (544, 240, 0), (896, 576, 208), PARLOUR, False),
+    ("par_n", (640, 576, 0), (800, 640, 176), DOOR, False),
+    ("par_w", (480, 320, 0), (544, 480, 176), DOOR, False),
+    ("par_e", (896, 304, 56), (1040, 464, 192), DOOR, False),
+    ("scr_e", (928, 960, 0), (1040, 1152, 192), DOOR, False),
+    # The flooded undercroft below the south half of mid ------------------------
+    ("uc_s", (-208, -992, UC_Z), (-48, -672, 144), UNDER, False),
+    ("uc_hall", (-208, -672, UC_Z), (432, -16, UC_CEIL), UNDER, False),
+    ("uc_hole", (160, -288, UC_CEIL), (288, -160, 0), DOOR, False),
+    ("uc_e", (432, -208, UC_Z), (736, -48, UC_CEIL), UNDER, False),
+    ("uc_n", (576, -48, UC_Z), (736, 240, 144), UNDER, False),
+    # B lane: larder, the boardwalk through the marsh, the boathouse ------------
+    ("e_pass", (480, -832, 0), (736, -672, 176), DOOR, False),
+    ("larder", (736, -832, 0), (976, -320, 192), LARDER, False),
+    ("lard_e", (976, -480, 0), (1040, -320, 176), DOOR, False),
+    ("marsh_s", (1040, -1120, 0), (1456, -32, ROOF_Z), MARSH, True),
+    ("boat_s", (1072, -32, 0), (1248, 0, 176), BOATS, False),
+    ("boathouse", (1072, 0, 0), (1440, 224, 192), BOATS, False),
+    ("boat_n", (1264, 224, 0), (1424, 256, 176), BOATS, False),
+    ("marsh_n", (1040, 256, 0), (1456, 1184, ROOF_Z), MARSH, True),
+    # The open sky over the yards: wider than they are, so roofs and towers show.
+    ("up_grave", (608, -1824, ROOF_Z), (1456, -1152, SKY_Z), OPEN, True),
+    ("up_marsh_s", (944, -1120, ROOF_Z), (1456, 64, SKY_Z), OPEN, True),
+    ("up_marsh_n", (944, 192, ROOF_Z), (1456, 1280, SKY_Z), OPEN, True),
+    ("up_cloister", (-668, -544, ROOF_Z), (560, 672, SKY_Z), OPEN, True),
+    ("up_nave", (-1632, -832, ROOF_Z), (-864, 540, SKY_Z), OPEN, True),
+    ("up_garden", (-856, -1120, ROOF_Z), (-512, -576, SKY_Z), OPEN, True),
+    # The marsh beyond the railings (scenery): open sky to the horizon, water below.
+    ("far_grave", (1456, -1728, 0), (1968, -1184, SKY_Z), OPEN, True),
+    ("far_s", (1456, -1120, 0), (FAR_X, -32, SKY_Z), OPEN, True),
+    ("jetty", (1472, -32, 0), (1888, 256, SKY_Z), OPEN, True),
+    ("far_n", (1456, 256, 0), (FAR_X, 1184, SKY_Z), OPEN, True),
+    ("mere_grave", (1456, -1728, MERE_Z), (1968, -1184, 0), MERE, False),
+    ("mere_s", (1456, -1120, MERE_Z), (FAR_X, -32, 0), MERE, False),
+    ("mere_jetty", (1472, -32, MERE_Z), (1888, 256, 0), MERE, False),
+    ("mere_n", (1456, 256, MERE_Z), (FAR_X, 1184, 0), MERE, False),
 ]
 
-CONNECTIONS = [
-    ("landing", "land_pool"), ("landing", "land_w"), ("landing", "land_e"), ("landing", "cellar_door"),
-    ("land_w", "boathouse"), ("boathouse", "bh_w"), ("bh_w", "boardwalk_s"), ("boardwalk_s", "bws_pool"),
-    ("boardwalk_s", "boardwalk_w"), ("boardwalk_w", "bww_pool"),
-    ("boardwalk_s", "spur"), ("boardwalk_s", "ditch"), ("spur", "channel"), ("channel", "ditch"), ("spur", "porch"),
-    ("porch", "narthex"), ("boardwalk_w", "west_door"), ("west_door", "narthex"), ("narthex", "nave_door"),
-    ("nave_door", "nave"), ("nave", "side_chapel"), ("nave", "nave_e"), ("nave", "tri_door"),
-    ("nave", "crossing"), ("crossing", "transept"), ("nave_e", "slype_w"), ("tri_door", "tri_stair"),
-    ("slype_w", "slype_mid"), ("slype_mid", "slype_e"), ("slype_mid", "tri_stair"), ("slype_e", "cl_w"),
-    ("cl_w", "cloister"), ("nave", "niche_nave_s"), ("nave", "niche_nave_n"), ("chapter", "niche_ch_w"),
-    ("chapter", "niche_ch_e"), ("slype_e", "niche_slype"),
-    ("cellar_door", "cellar"), ("cellar", "cellar_n"), ("cellar_n", "pass_s"), ("pass_s", "chapter"),
-    ("chapter", "chapter_pass"), ("chapter_pass", "cloister"),
-    ("transept", "w_pass"), ("w_pass", "w_range"), ("w_range", "cl_nw"), ("cl_nw", "cloister"),
-    ("w_range", "dorm_w"), ("dorm_w", "dorm"), ("dorm", "dorm_e"), ("dorm_e", "e_range"),
-    ("w_range", "n_pass"), ("n_pass", "e_range"),
-    ("e_range", "e_pass"), ("e_pass", "scr_hall"), ("scr_hall", "scr_n"),
-    ("scr_n", "scriptorium"),
-    ("cloister", "cl_e"), ("cl_e", "parlour"), ("parlour", "parlour_mid"), ("parlour_mid", "parlour_e"),
-    ("parlour_e", "parlour_s"), ("parlour_s", "scr_w"), ("scr_w", "scriptorium"), ("parlour_mid", "cellar_stair"),
-    ("cellar_stair", "uc_n"),
-    ("landing", "land_e"), ("land_e", "tollhouse"), ("tollhouse", "th_e"), ("th_e", "causeway_s"),
-    ("causeway_s", "cws_pool"), ("causeway_s", "causeway_e"), ("causeway_e", "cwe_pool"),
-    ("causeway_e", "sluice_door"), ("sluice_door", "sluice"),
-    ("sluice", "uc_stair_s"), ("uc_stair_s", "uc_s"), ("uc_s", "uc_n"), ("uc_n", "uc_stair_n"),
-    ("uc_stair_n", "scriptorium"),
-]
-
-# The open marsh beyond the railings of the outdoor lanes (the outer side; the
-# abbey's own walls stay on the inner side): each stretch is an upper sky box
-# with sky walls (the horizon) over a lower box of water whose floor is the sky
-# texture too (seen through the water it reads as the sky's reflection, and it
-# is not a playable floor). The navmesh does not change: a clip on the railing.
-FAR = [
-    ("land_far", (-512, -3296), (512, -2784)),
-    ("bws_far", (-2752, -3328), (-1216, -2816)),
-    ("sw_far", (-3392, -3328), (-2752, -2272)),
-    ("bww_far", (-3392, -2272), (-2880, -768)),
-    ("cws_far", (1216, -3328), (3008, -2816)),
-    ("se_far", (3008, -3328), (3648, -2208)),
-    ("cwe_far", (3136, -2208), (3648, -1152)),
-]
-# Water slots under the two lane ends that open onto the marsh, so no hidden
-# ground under a walk touches the marsh's horizon walls.
-AIR += [("bws_end", (-2752, -2624, POOL_Z), (-2736, -2272, 0), POOL, False),
-        ("cws_end", (2992, -2624, POOL_Z), (3008, -2208, 0), POOL, False)]
-CONNECTIONS += [("bws_end", "boardwalk_s"), ("bws_end", "sw_far_lo"), ("bws_end", "bws_pool"),
-                ("cws_end", "causeway_s"), ("cws_end", "se_far_lo"), ("cws_end", "cws_pool")]
-for _name, (_x0, _y0), (_x1, _y1) in FAR:
-    AIR.append((_name, (_x0, _y0, 0), (_x1, _y1, SKY_Z), (SKY, SKY, SKY), True))
-    AIR.append((_name + "_lo", (_x0, _y0, POOL_Z), (_x1, _y1, 0), (SKY, "mw_mud", SKY), False))
-CONNECTIONS += [(n, n + "_lo") for n, _, _ in FAR] + [
-    ("land_far", "landing"), ("land_far_lo", "land_pool"),
-    ("bws_far", "boardwalk_s"), ("bws_far_lo", "bws_pool"), ("bws_far", "sw_far"), ("bws_far_lo", "sw_far_lo"),
-    ("sw_far", "boardwalk_s"), ("sw_far_lo", "bws_pool"), ("sw_far", "boardwalk_w"), ("sw_far_lo", "bww_pool"),
-    ("sw_far", "bww_far"), ("sw_far_lo", "bww_far_lo"), ("bww_far", "boardwalk_w"), ("bww_far_lo", "bww_pool"),
-    ("cws_far", "causeway_s"), ("cws_far_lo", "cws_pool"), ("cws_far", "se_far"), ("cws_far_lo", "se_far_lo"),
-    ("se_far", "causeway_s"), ("se_far_lo", "cws_pool"), ("se_far", "causeway_e"), ("se_far_lo", "cwe_pool"),
-    ("se_far", "cwe_far"), ("se_far_lo", "cwe_far_lo"), ("cwe_far", "causeway_e"), ("cwe_far_lo", "cwe_pool"),
-]
-
-# Gameplay volumes.
-COV_ZONE = ((-512, -2592, 0), (512, -2208, 128))
-WAR_ZONE = ((-448, 1120, 0), (448, 1568, 128))
-COV_SPAWNS = [(-128, -2336), (0, -2336), (128, -2336), (-64, -2448), (64, -2448)]
-WAR_SPAWNS = [(-128, 1440), (0, 1440), (128, 1440), (-64, 1344), (64, 1344)]
-SITE_A = ((-2336, 832, 0), (-1824, 1344, 128))
-SITE_B = ((1856, 1008, 0), (2304, 1456, 128))
-A_CENTRE = (-2080, 1088)
-B_CENTRE = (2080, 1232)
-MID_CHOKE = (-352, -224)
+A_CENTRE = (-1248, 64)
+B_CENTRE = (592, 928)
+SITE_A = ((-1472, -160, 0), (-1024, 288, 128))
+SITE_B = ((368, 704, 0), (816, 1152, 128))
+COV_ZONE = ((704, -1728, 0), (1456, -1248, 128))
+WAR_ZONE = ((-1376, 1120, 0), (-736, 1504, 128))
+COV_SPAWNS = [(1104, -1560), (1232, -1560), (1360, -1560), (1168, -1640), (1296, -1640)]
+WAR_SPAWNS = [(-1184, 1328), (-1056, 1328), (-928, 1328), (-1120, 1424), (-992, 1424)]
+MID_CHOKE = (216, 0)
 
 HINTS = [
-    # Nexus A: plant spots, Warden holds (anchor at the crossing, the east stump,
-    # the exposed chapel), Covenant post-plants, retakes from the transept and the slype.
-    (P.PLANT, P.BOTH, -2080, 1088), (P.PLANT, P.BOTH, -2240, 928),
-    (P.COVER, P.WARDENS, -1872, 1408), (P.COVER, P.WARDENS, -2432, 1120),
-    (P.COVER, P.WARDENS, -1888, 1184), (P.COVER, P.WARDENS, -1920, -400),
-    (P.COVER, P.COVENANT, -1984, 592), (P.COVER, P.COVENANT, -2272, 1296),
-    (P.RETAKE, P.WARDENS, -2080, 1792), (P.RETAKE, P.WARDENS, -1504, 160),
-    # Nexus B: anchor on the east gallery behind its parapet, holds behind the
-    # two screens that face the attacker doors and under the north gallery;
-    # post-plants by the west door and the south stair.
-    (P.PLANT, P.BOTH, 2080, 1264), (P.PLANT, P.BOTH, 1968, 1136),
-    (P.COVER, P.WARDENS, 2368, 1056, GALLERY_Z + 16), (P.COVER, P.WARDENS, 2000, 1440),
-    (P.COVER, P.WARDENS, 1968, 1000), (P.COVER, P.WARDENS, 2176, 1072),
-    (P.COVER, P.COVENANT, 1824, 768), (P.COVER, P.COVENANT, 2368, 760),
-    (P.RETAKE, P.WARDENS, 1888, 1840), (P.RETAKE, P.WARDENS, 1600, 960),
-    # Chokes: the contested mid choke (the chapter passage's north mouth), the
-    # narthex west door, the undercroft bend, the slype.
-    (P.CHOKE, P.BOTH, MID_CHOKE[0], MID_CHOKE[1]), (P.CHOKE, P.BOTH, -2464, -928),
-    (P.CHOKE, P.BOTH, 2208, 352, UC_Z), (P.CHOKE, P.BOTH, -1504, 160),
-    # Sniper spots: down the nave from the triforium, along the boardwalk, the cloister's NE corner.
-    (P.SNIPER, P.BOTH, -1856, -64, TRIFORIUM_Z), (P.SNIPER, P.BOTH, -2656, -896),
-    (P.SNIPER, P.BOTH, 480, 896),
+    # Nexus A: plant in the open and behind the west pier; holds on the choir, behind the east pier and
+    # at the slype's mouth; post-plants in the south nave; retakes from the vestry and the slype.
+    (P.PLANT, P.BOTH, -1248, 64), (P.PLANT, P.BOTH, -1376, 200),
+    (P.COVER, P.WARDENS, -1104, 448, CHOIR_Z), (P.COVER, P.WARDENS, -1456, 432, CHOIR_Z),
+    (P.COVER, P.WARDENS, -1040, 200), (P.COVER, P.WARDENS, -1248, -632),
+    (P.COVER, P.COVENANT, -1040, -400), (P.COVER, P.COVENANT, -1460, -300),
+    (P.RETAKE, P.WARDENS, -1184, 800), (P.RETAKE, P.WARDENS, -784, -240),
+    # Nexus B: holds behind the presses and the lectern; post-plants by the two attacker doors.
+    (P.PLANT, P.BOTH, 592, 928), (P.PLANT, P.BOTH, 448, 1040),
+    (P.COVER, P.WARDENS, 256, 928), (P.COVER, P.WARDENS, 320, 688), (P.COVER, P.WARDENS, 640, 1184, 16),
+    (P.COVER, P.WARDENS, 848, 1184),
+    (P.COVER, P.COVENANT, 880, 720), (P.COVER, P.COVENANT, 976, 1056),
+    (P.RETAKE, P.WARDENS, -64, 1168), (P.RETAKE, P.WARDENS, 392, 400),
+    # Chokes: the garth's east side (the contested one), the narthex arch, the marsh door, the parlour stair.
+    (P.CHOKE, P.BOTH, *MID_CHOKE), (P.CHOKE, P.BOTH, -1280, -912), (P.CHOKE, P.BOTH, 1008, 1056),
+    (P.CHOKE, P.BOTH, 656, 272),
+    # Snipers: the marsh's north end, the choir down the nave, the cloister's north-west corner.
+    (P.SNIPER, P.BOTH, 1376, 1120), (P.SNIPER, P.BOTH, -1344, 400, CHOIR_Z), (P.SNIPER, P.BOTH, -392, 392),
 ]
 
 
@@ -348,7 +266,6 @@ def negative_space() -> NegativeSpace:
     ns = NegativeSpace(ENV_MINS, ENV_MAXS, sky_texture=SKY, filler="mw_stone")
     for name, mins, maxs, (floor, wall, ceil), sky in AIR:
         ns.add(name, mins, maxs, floor=floor, wall=wall, ceil=ceil, sky=sky)
-    ns.check_connections(CONNECTIONS)
     return ns
 
 
@@ -356,16 +273,16 @@ def build() -> MapFile:
     m = MapFile(TITLE)
     ns = negative_space()
     m.world(_skip_hidden(ns.build(), ns.air))
-    L.apply(m, MW, (0, 400, 448))
-    L.map_params(m, MW, (0, 400, 128), SKY)
+    L.apply(m, MW, (0, 300, 448))
+    L.map_params(m, MW, (0, 300, 128), SKY)
     parts: list[P.Prefab] = []
-    for step in (_game, _landing, _marsh, _narthex_and_nave, _slype, _mid_lane, _cloister, _warden_side,
-                 _range_pillars,
-                 _parlour, _causeway_and_undercroft, _scriptorium, _dress_interiors, _dress_marsh,
-                 _open_marsh):
-        parts += step()
-    P.merge(parts).place(m)
-    _lights(m)
+    for step in (_game, _doorways, _graveyard, _chapter_house, _sacristy, _infirmary, _narthex, _garden, _nave,
+                 _great_window, _nave_skyline, _slype, _cloister, _garth, _cloister_skyline, _undercroft, _larder,
+                 _marsh_south, _boathouse, _marsh_north, _mere, _parlour, _scriptorium, _refectory, _vestry,
+                 _warming_house, _library):
+        parts += step(ns)
+    _place(m, small_books(P.merge(parts)))
+    _lights(m, ns)
     return m
 
 
@@ -375,12 +292,9 @@ def build() -> MapFile:
 
 
 def _skip_hidden(brushes: list, air: list) -> list:
-    """Texture ``skip`` on every structural face that touches no air box.
-
-    The open marsh puts sky-walled solid next to ordinary solid; qbsp keeps
-    the faces between solid and sky brushes, so without this the tops of the
-    hidden solid under the horizon would be drawn, lit and counted as floor
-    (kit gap: NegativeSpace gives such faces its fill texture)."""
+    """Texture ``skip`` on every structural face that touches no air box: qbsp
+    keeps the faces between ordinary solid and the sky brushes of the open
+    marsh and the roofs, and would draw, light and count them as floor."""
     for b in brushes:
         lo, hi = b.mins, b.maxs
         for f in b.faces:
@@ -388,665 +302,1263 @@ def _skip_hidden(brushes: list, air: list) -> list:
             k = max(range(3), key=lambda i: abs(n[i]))
             at = hi[k] if n[k] > 0 else lo[k]
             o = [i for i in range(3) if i != k]
-            touches = any((a.mins[k] == at if n[k] > 0 else a.maxs[k] == at)
-                          and all(min(a.maxs[i], hi[i]) - max(a.mins[i], lo[i]) > 0 for i in o) for a in air)
-            if not touches:
+            if not any((a.mins[k] == at if n[k] > 0 else a.maxs[k] == at)
+                       and all(min(a.maxs[i], hi[i]) - max(a.mins[i], lo[i]) > 0 for i in o) for a in air):
                 f.texture = "skip"
     return brushes
 
-def _air(name: str):
-    for row in AIR:
-        if row[0] == name:
-            return row[1], row[2]
-    raise KeyError(name)
+
+def _place(m: MapFile, p: P.Prefab) -> None:
+    """Add everything to the map. What nobody can touch (over head height, over the wall tops, out in
+    the water) becomes a ``func_wall`` per 1,024-unit square: as details of the world its thousand
+    small slopes would cut the BSP into more leaves than the data budget holds, and vault ribs would
+    throw the fill lights' shadows over the ceilings."""
+    apart: dict[tuple[int, int], list] = {}
+
+    def within_reach(brushes: list) -> list:
+        near = []
+        for b in brushes:
+            x, y, z = b.mins
+            overhead = z >= OVERHEAD or z >= UC_Z + 84 and b.maxs[2] <= UC_CEIL
+            if overhead or x >= 1470 and not -200 < y < 360:
+                apart.setdefault((int((x + b.maxs[0]) // 2048), int((y + b.maxs[1]) // 2048)), []).append(b)
+            else:
+                near.append(b)
+        return near
+
+    P.Prefab(p.world, within_reach(p.detail), p.entities, within_reach(p.ghost)).place(m)
+    for square in sorted(apart):
+        m.add(brush_entity("func_wall", apart[square]))
 
 
-def mere(x0: float, y0: float, x1: float, y1: float, edge: tuple) -> list[P.Prefab]:
-    """Marsh water in the pool box x0..x1, y0..y1 (scenery), fenced off along
-    ``edge`` ((ax, ay), (bx, by), side) with a clip wall up to the sky so
-    nobody falls in (the brief: the marsh is not a place to get stuck)."""
-    (ax, ay), (bx, by), side = edge
-    water = P.water_pool((x0, y0, POOL_Z), (x1, y1, WATER_TOP), "*mw_water")
-    fence = P.fence((ax, ay, 0), (bx, by, 0), texture="mw_board", post_every=192)
-    if ax == bx:
-        clip = box((ax - 8 if side < 0 else ax, min(ay, by), 0), (ax if side < 0 else ax + 8, max(ay, by), SKY_Z),
-                   "clip")
-    else:
-        clip = box((min(ax, bx), ay - 8 if side < 0 else ay, 0), (max(ax, bx), ay if side < 0 else ay + 8, SKY_Z),
-                   "clip")
-    return [water, fence, P.Prefab(world=[clip])]
+def slab(mins: tuple, maxs: tuple, tex) -> P.Prefab:
+    """A structural box players stand on or hide behind."""
+    return P.Prefab(world=[box(mins, maxs, tex)])
 
 
-def boat(cx: float, cy: float, z: float, length: float = 256, beam: float = 96, along: str = "x") -> P.Prefab:
-    """A flat-bottomed punt: hull sides, thwarts and a stern bench (detail)."""
-    f = P.Frame((cx, cy, z), "+x" if along == "x" else "+y")
-    hl, hb = length / 2, beam / 2
-    hull = {"all": "mw_board"}
-    det = [f.box(-hl, hl, -hb, hb, 0, 8, hull),
-           f.box(-hl, hl, -hb, -hb + 8, 8, 40, hull), f.box(-hl, hl, hb - 8, hb, 8, 40, hull),
-           f.box(-hl, -hl + 8, -hb, hb, 8, 40, hull), f.box(hl - 8, hl, -hb, hb, 8, 40, hull),
-           f.box(-24, -8, -hb, hb, 24, 32, "wood_beam1"), f.box(hl - 48, hl - 8, -hb, hb, 20, 28, "wood_beam1")]
-    return P.Prefab(detail=det)
+def block(mins: tuple, maxs: tuple, tex) -> P.Prefab:
+    """A detail box."""
+    return P.Prefab(detail=[box(mins, maxs, tex)])
 
 
-def fallen_column(cx: float, cy: float, along: str, length: float, z: float = 0) -> P.Prefab:
-    """A column lying on the floor: an octagon 40 across (crouch cover, P32)."""
-    f = P.Frame((cx, cy, z), "+x" if along == "x" else "+y")
-    r = P.COVER_CROUCH / 2
-    k = 8
-    octagon = [(-k, 0), (k, 0), (r, r - k), (r, r + k), (k, 2 * r), (-k, 2 * r), (-r, r + k), (-r, r - k)]
-    return P.Prefab(detail=[f.prism_s(octagon, -length / 2, length / 2, "mw_stone")])
+def patch(x0: float, y0: float, x1: float, y1: float, tex: str, z: float = 0) -> P.Prefab:
+    """Another floor material on a floor: a slab one unit high nobody notices as a step, its edges
+    sloped so that they catch the light."""
+    foot, top = ([(x0 - k, y0 - k, h), (x1 + k, y0 - k, h), (x1 + k, y1 + k, h), (x0 - k, y1 + k, h)]
+                 for k, h in ((4, z), (0, z + 1)))
+    return P.Prefab(detail=[P.solid_between(foot, top, tex)])
 
 
-def stump(cx: float, cy: float, height: float = P.COVER_STAND, radius: float = 28) -> P.Prefab:
-    """A broken pier (standing cover) with its base."""
-    return P.column((cx, cy), radius, 0, height, "mw_stone", "mw_trim")
+def ngon(x: float, y: float, r0: float, r1: float, z0: float, z1: float, tex, sides: int = 8, phase: float = 22.5,
+         shift: tuple[float, float] = (0, 0)):
+    """A frustum (or, with ``shift``, a leaning one) round a vertical axis."""
+    ring = [(math.cos(math.radians(phase + 360 * i / sides)), math.sin(math.radians(phase + 360 * i / sides)))
+            for i in range(sides)]
+    return P.solid_between([(x + r0 * c, y + r0 * s, z0) for c, s in ring],
+                           [(x + shift[0] + r1 * c, y + shift[1] + r1 * s, z1) for c, s in ring], tex)
 
 
-def skill_block(x0: float, y0: float, x1: float, y1: float, top: float, lip: str, z: float = 0) -> P.Prefab:
-    """A world block whose lip face (``lip``) wears the skill trim (P23)."""
-    return P.Prefab(world=[box((x0, y0, z), (x1, y1, z + top), {lip: P.SKILL_TRIM, "top": "mw_stone",
-                                                                 "all": "mw_stone"})])
+def bar(poly_sz: list, x: float, y: float, z: float, deg: float, half: float, tex):
+    """A plank ``2 * half`` thick cut to a convex polygon that stands in the vertical plane through (x, y)
+    along ``deg``: ribs, braces, spars at any angle."""
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    sides = [[(x + a * c - t * s, y + a * s + t * c, z + h) for a, h in poly_sz] for t in (-half, half)]
+    return P.solid_between(sides[0], sides[1], tex)
 
 
-def slab(x0: float, y0: float, x1: float, y1: float, z0: float, z1: float, top: str = "mw_board",
-         side: str = "wood_beam1") -> P.Prefab:
-    """A walkway slab (galleries, ledges, landings): a world brush players stand on."""
-    return P.Prefab(world=[box((x0, y0, z0), (x1, y1, z1), {"top": top, "all": side})])
-
-
-def _wall_box(a: tuple, b: tuple, facing: str, z0: float, z1: float, depth: float, tex) -> object:
-    """A strip on the wall face from ``a`` to ``b`` (an axis-aligned line on
-    the face), ``depth`` deep into the room along ``facing``."""
-    dx, dy = P.FACINGS[facing]
-    if dx:
-        x0, x1 = sorted((a[0], a[0] + dx * depth))
-        return box((x0, min(a[1], b[1]), z0), (x1, max(a[1], b[1]), z1), tex)
-    y0, y1 = sorted((a[1], a[1] + dy * depth))
-    return box((min(a[0], b[0]), y0, z0), (max(a[0], b[0]), y1, z1), tex)
-
-
-def dress(a: tuple, b: tuple, facing: str, height: float, bay: float = 0, string: float = 0,
-          spring: float = 0) -> P.Prefab:
-    """A wall face from ``a`` to ``b`` (facing into the room): a plinth course
-    with a moss band above it, an optional string course at ``string``, and
-    with ``bay`` pilasters every ``bay`` units carrying blind arches that
-    spring at ``spring`` (all detail; 16 deep at most, so lanes keep their
-    width)."""
-    det = [_wall_box(a, b, facing, 0, 16, 8, {"top": "mw_trim", "all": "mw_trim"}),
-           _wall_box(a, b, facing, 16, 40, 3, "mw_reeds")]
-    if string:
-        det.append(_wall_box(a, b, facing, string, string + 8, 8, "mw_trim"))
-    out = P.Prefab(detail=det)
-    if not bay:
-        return out
-    along = "x" if a[1] == b[1] else "y"
-    k = 0 if along == "x" else 1
-    lo, hi = sorted((a[k], b[k]))
-    n = max(1, int(round((hi - lo) / bay)))
-    step = (hi - lo) / n
-    dx, dy = P.FACINGS[facing]
-    top = string or height
-    for i in range(n + 1):
-        c = lo + i * step
-        c0, c1 = max(lo, c - 16), min(hi, c + 16)
-        pa = (c0, a[1]) if along == "x" else (a[0], c0)
-        pb = (c1, a[1]) if along == "x" else (a[0], c1)
-        out.detail.append(_wall_box(pa, pb, facing, 0, top, 16, "mw_stone"))
+def arc(f: P.Frame, t: float, z: float, r0: float, r1: float, a0: float, a1: float, n: int, s0: float, s1: float,
+        tex) -> list:
+    """A curved stone bar in the wall plane of ``f``: the ring sector between
+    radii r0 and r1 and angles a0..a1 (degrees, 0 = +t, 90 = up) round (t, z)."""
+    out = []
     for i in range(n):
-        c = round(lo + (i + 0.5) * step)
-        width = int(step - 32) // 16 * 16
-        rise = width // 2
-        if spring and spring + rise <= top:
-            centre = (c, a[1] + 4 * dy, 0) if along == "x" else (a[0] + 4 * dx, c, 0)
-            out = out + P.arch(centre, along, width, spring, top, 8, "round", wall="mw_stone", trim="mw_trim")
+        b, e = (math.radians(a0 + (a1 - a0) * k / n) for k in (i, i + 1))
+        out.append(f.prism_s([(t + r * math.cos(a), z + r * math.sin(a))
+                              for r, a in ((r0, b), (r1, b), (r1, e), (r0, e))], s0, s1, tex))
     return out
 
 
-def statue(x: float, y: float, facing: str, candle: bool = False) -> P.Prefab:
-    """A saint on a plinth (40, crouch cover; the figure tops out at 152)."""
+def pointed(f: P.Frame, t: float, z: float, width: float, thick: float, s0: float, s1: float, tex, n: int = 5) -> list:
+    """The bar of a pointed arch ``width`` wide springing at height z (the kit's 0.8 proportion)."""
+    r = 0.8 * width
+    apex = math.degrees(math.acos((r - width / 2) / r))
+    k = r - width / 2
+    return (arc(f, t - k, z, r, r + thick, 0, apex, n, s0, s1, tex)
+            + arc(f, t + k, z, r, r + thick, 180 - apex, 180, n, s0, s1, tex))
+
+
+def shingled(p: P.Prefab, tex: str = "mw_slate") -> P.Prefab:
+    """Lay the courses of a roof level: world-aligned axes put them on their side
+    on every slope under 45 degrees that faces +x or -x (kit gap)."""
+    for b in p.detail:
+        for f in b.faces:
+            nx, ny, nz = f.normal
+            if f.texture == tex and abs(nz) > 0.05 and abs(nx) + abs(ny) > 0.05:
+                k = math.hypot(nx, ny)
+                f.u_axis = (-ny / k, nx / k, 0)
+                f.v_axis = (nx * nz / k, ny * nz / k, -k)
+    return p
+
+
+def small_books(p: P.Prefab) -> P.Prefab:
+    """Show the bookcase picture at half size: at full size its books are as tall as a monk."""
+    for b in p.detail:
+        for f in b.faces:
+            if f.texture == "vt_books":
+                f.scale_u = f.scale_v = 0.5
+    return p
+
+
+def lean_roof(a: tuple, b: tuple, facing: str, depth: float, rise: float, z: float = ROOF_Z,
+              gable: str = "mw_stone") -> P.Prefab:
+    """A slate slope on a wall top: its eave runs from ``a`` to ``b`` along the wall face that looks
+    ``facing`` (into the yard), the roof climbs ``rise`` over ``depth`` away from it."""
+    f0, length = P.segment_frame(a, b)
+    f = P.Frame((a[0], a[1], z), facing)
+    end = length * (f0.d[0] * f.p[0] + f0.d[1] * f.p[1])
+    prof = [(14, -6), (14, 2), (-depth, rise), (-depth, 0)]
+    return shingled(P.Prefab(detail=[f.prism_t(prof, min(0, end), max(0, end),
+                                               {"slope": "mw_slate", "top": "mw_slate", "all": gable})]))
+
+
+def chimney(x: float, y: float, height: float, z: float = ROOF_Z) -> P.Prefab:
+    return P.Prefab(detail=[box((x - 20, y - 20, z), (x + 20, y + 20, z + height), "mw_stone"),
+                            box((x - 26, y - 26, z + height), (x + 26, y + 26, z + height + 10), "mw_trim"),
+                            ngon(x, y, 12, 9, z + height + 10, z + height + 34, "ak_rooftile")])
+
+
+def yew(x: float, y: float, z: float = 0, size: float = 1.0, seed: int = 0, lobes: int = 12) -> P.Prefab:
+    """An old yew: a split trunk with roots (cover), limbs, a crown of leaf lobes (fewer far off) whose
+    underside is over head height, and hanging sprays that break its outline (ghost)."""
+    k, turn = size, 0.7 * seed
+    out = P.Prefab(detail=[ngon(x, y, 26 * k, 15 * k, z, z + 40 * k, "wood_beam1", 7),
+                           ngon(x, y, 15 * k, 11 * k, z + 40 * k, z + 120 * k, "wood_beam1", 7, 22, (6 * k, 0)),
+                           ngon(x + 6 * k, y, 11 * k, 5 * k, z + 120 * k, z + 230 * k, "wood_beam1", 6, 22,
+                                (-12 * k, 6 * k))])
+    for i in range(4):
+        a = turn + 1.57 * i + 0.4
+        c, d = math.cos(a), math.sin(a)
+        out.detail += [ngon(x + 10 * k * c, y + 10 * k * d, 7 * k, 4 * k, z + (92 + 9 * i) * k, z + (170 + 8 * i) * k,
+                            "wood_beam1", 5, 0, (58 * k * c, 58 * k * d)),
+                       ngon(x + 24 * k * c, y + 24 * k * d, 9 * k, 6 * k, z, z + 16 * k, "wood_beam1", 5, 0,
+                            (-10 * k * c, -10 * k * d))]
+    for i in range(lobes):
+        ring, a = i % 3, turn + 2.4 * i
+        reach = (76, 52, 20)[ring] * k
+        r = (50 + 5 * (i * 7 % 4)) * k
+        cx, cy, h = x + reach * math.cos(a), y + reach * math.sin(a), z + ((128, 176, 222)[ring] + 7 * (i % 4)) * k
+        leaf = ("mw_moss", "ak_grass")[(i + seed) % 2]
+        out.detail += [ngon(cx, cy, r * 0.72, r, h, h + 20 * k, leaf, 7, 23 * i),
+                       ngon(cx, cy, r, r * 0.42, h + 20 * k, h + 58 * k, leaf, 7, 23 * i)]
+    for facing, (dx, dy) in P.FACINGS.items():
+        out += P.ivy((x + 72 * k * dx, y + 72 * k * dy, z + 158 * k), facing, 150 * k, 52 * k, "{mw_vine")
+    return out
+
+
+def dead_tree(x: float, y: float, z: float, height: float = 300, seed: int = 0, bark: str = "fm_timber") -> P.Prefab:
+    """A drowned tree: a leaning trunk that narrows, four bare limbs with a twig each."""
+    turn = 47 * seed
+    lean = (14 * math.cos(turn), 14 * math.sin(turn))
+    det = [ngon(x, y, 16, 10, z, z + height * 0.5, bark, 6, 10, lean),
+           ngon(x + lean[0], y + lean[1], 10, 3, z + height * 0.5, z + height, bark, 6, 10, (-2 * lean[0], lean[1]))]
+    for i, (h, reach) in enumerate(((0.42, 92), (0.55, 78), (0.68, 60), (0.8, 40))):
+        a = math.radians(turn * 57 + 137 * i)
+        c, s = math.cos(a), math.sin(a)
+        k = h * 2 if h < 0.5 else 1 - (h - 0.5) * 2
+        bx, by, bz = x + lean[0] * k, y + lean[1] * k, z + height * h
+        det += [ngon(bx, by, 6, 3, bz, bz + reach * 0.6, bark, 5, 0, (reach * 0.8 * c, reach * 0.8 * s)),
+                ngon(bx + reach * 0.5 * c, by + reach * 0.5 * s, 3, 1, bz + reach * 0.38, bz + reach, bark, 4, 0,
+                     (reach * 0.3 * s, -reach * 0.3 * c))]
+    return P.Prefab(detail=det)
+
+
+def reeds(x: float, y: float, z: float, seed: int = 0, count: int = 9, high: float = 70) -> P.Prefab:
+    """A clump of reeds: in the open water, or low as rank grass on a yard's floor."""
+    det = []
+    for i in range(count):
+        a = 2.4 * i + seed
+        r = 7 * math.sqrt(i) + 2
+        h = high * (1 + ((i * 37 + seed * 23) % 60) / 70)
+        det.append(ngon(x + r * math.cos(a), y + r * math.sin(a), 2.6, 0.6, z, z + h, "mw_reeds", 3, 40 * i,
+                        (0.12 * h * math.cos(a), 0.12 * h * math.sin(a))))
+    return P.Prefab(ghost=det)
+
+
+def turf(x: float, y: float, rx: float, ry: float, tex: str, seed: int = 0) -> P.Prefab:
+    """An irregular patch of another ground, one unit proud (points at uneven angles of an ellipse).
+    It may run into a wall: the wall cuts it."""
+    turns = [math.radians(36 * i + (i * 7 + seed * 5) % 23) for i in range(10)]
+    foot, top = ([(x + k * rx * math.cos(a), y + k * ry * math.sin(a), z) for a in turns]
+                 for k, z in ((1.06, 0), (1, 1)))
+    return P.Prefab(detail=[P.solid_between(foot, top, tex)])
+
+
+def tufts(places: tuple, high: float = 13) -> P.Prefab:
+    """Rank grass on a yard's floor."""
+    return P.merge(reeds(x, y, 0, i, 5, high) for i, (x, y) in enumerate(places))
+
+
+def fluted(b, along: str):
+    """Turn a lying shaft's texture so that its flutes run along it."""
+    d = (1, 0, 0) if along == "x" else (0, 1, 0)
+    for f in b.faces:
+        n = f.normal
+        if abs(n[0] * d[0] + n[1] * d[1]) < 0.1:
+            f.u_axis, f.v_axis = (n[1] * d[2] - n[2] * d[1], n[2] * d[0] - n[0] * d[2], n[0] * d[1] - n[1] * d[0]), d
+    return b
+
+
+def panelled(x: float, y: float, r: float, z0: float, z1: float, tex: str) -> P.Prefab:
+    """An octagonal drum with the picture ``tex`` (64 x 128) once on each side, squeezed to its height."""
+    b = ngon(x, y, r, r, z0, z1, tex)
+    for f in b.faces:
+        nx, ny, nz = f.normal
+        if abs(nz) < 0.1:
+            f.u_axis, f.v_axis = (-ny, nx, 0), (0, 0, -1)
+            f.u_offset = 32 - (x * -ny + y * nx)
+            f.scale_v = (z1 - z0) / 127.5
+            f.v_offset = 0.25 + z1 / f.scale_v
+    return P.Prefab(detail=[b])
+
+
+def punt(x: float, y: float, z: float, along: str = "x", length: float = 224, beam: float = 80) -> P.Prefab:
+    """A flat-bottomed boat with raked ends; its gunwale is crouch cover (40) on land."""
+    f = P.Frame((x, y, z), "+x" if along == "x" else "+y")
+    hl, hb = length / 2, beam / 2
+    side = [(-hl, 28), (-hl + 40, 0), (hl - 40, 0), (hl, 28), (hl, P.COVER_CROUCH), (-hl, P.COVER_CROUCH)]
+    det = [f.prism_t(side, -hb, -hb + 6, "fm_deck"), f.prism_t(side, hb - 6, hb, "fm_deck"),
+           f.box(-hl + 40, hl - 40, -hb, hb, 0, 6, "fm_deck")]
+    for k in (-1, 1):
+        det += [f.prism_t([(k * hl, 28), (k * (hl - 40), 0), (k * (hl - 40), 6), (k * (hl - 6), 34), (k * hl, 34)],
+                          -hb, hb, "fm_deck"),
+                f.box(k * (hl - 14), k * hl, -hb, hb, 34, P.COVER_CROUCH, "wood_beam1")]
+    det += [f.box(s - 8, s + 8, -hb, hb, 22, 27, "wood_beam1") for s in (-44, 36)]
+    return P.Prefab(detail=det + [f.prism_s([(-14, 27), (-10, 27), (-10, 31), (-14, 31)], -hl + 20, hl + 30,
+                                            "wood_beam1")])
+
+
+def drum(x: float, y: float, along: str, length: float, z: float = 0) -> P.Prefab:
+    """A fallen column: an octagon 40 across, crouch cover, in two broken lengths."""
+    f = P.Frame((x, y, z), "+x" if along == "x" else "+y")
+    r, k = P.COVER_CROUCH / 2, 8
+    octagon = [(-k, 0), (k, 0), (r, r - k), (r, r + k), (k, 2 * r), (-k, 2 * r), (-r, r + k), (-r, r - k)]
+    cut = -length / 2 + length * 0.62
+    return P.Prefab(detail=[fluted(f.prism_s(octagon, a, b, "mw_column"), along)
+                            for a, b in ((-length / 2, cut), (cut + 10, length / 2))])
+
+
+def fragment(x: float, y: float, along: str, length: float = 120, seed: int = 0) -> P.Prefab:
+    """A piece of a fallen wall that still stands (standing cover, 104 and more): a broken top and a
+    carved slab in a blind arch on both sides."""
+    f = P.Frame((x, y, 0), "+x" if along == "x" else "+y")
+    hl, side = length / 2, -1 if seed % 2 else 1
+    out = P.Prefab(detail=[f.prism_t([(-hl, 0), (hl, 0), (hl, 104 + 12 * (seed % 3)), (side * hl * 0.3, 142),
+                                      (-hl, 116 + 9 * (seed % 2))], -13, 13, "mw_ruin"),
+                           f.box(-hl - 5, hl + 5, -18, 18, 0, 10, "mw_trim")])
+    for facing in (f.left, f.right):
+        out += P.Prefab(ghost=pointed(P.Frame(P.Frame((x, y, 0), facing).pt(13, 0, 0), facing), 0, 44, 60, 8, 0, 4,
+                                      "mw_trim", 4))
+        out += P.hanging(P.Frame((x, y, 14), facing).pt(12, 0, 0), facing, "mw_relief", 80)
+    return out
+
+
+def rubble(x: float, y: float, r: float, seed: int = 0, z: float = 0) -> P.Prefab:
+    """Fallen ashlar: one block of crouch-cover height leaning over a few low ones."""
+    det = [ngon(x, y, r, r * 0.84, z, z + P.COVER_CROUCH, "mw_bigstone", 5, 31 * seed, (5 - 2 * (seed % 4), 4))]
+    for i in range(4):
+        a = 1.3 * seed + 1.6 * i
+        s = r * (0.34 + 0.08 * (i % 3))
+        det.append(ngon(x + (r + s * 0.4) * math.cos(a), y + (r + s * 0.4) * math.sin(a), s, s * 0.8, z,
+                        z + 8 + 4 * (i % 3), "mw_stone", 5, 47 * i, (3, -2)))
+    return P.Prefab(detail=det)
+
+
+def shrub(x: float, y: float, seed: int = 0) -> P.Prefab:
+    """A clipped herb bush in four lobes (crouch cover)."""
+    det = []
+    for i, (reach, r, high) in enumerate(((0, 21, 40), (17, 15, 27), (18, 13, 31), (16, 16, 24))):
+        a = seed + 2.1 * i
+        cx, cy = x + reach * math.cos(a), y + reach * math.sin(a)
+        leaf = ("mw_moss", "ak_grass")[(i + seed) % 2]
+        det += [ngon(cx, cy, r * 0.8, r, 0, high * 0.45, leaf, 7, 20 * i),
+                ngon(cx, cy, r, r * 0.5, high * 0.45, high, leaf, 7, 20 * i)]
+    return P.Prefab(detail=det)
+
+
+def pier(x: float, y: float, height: float, z: float = 0) -> P.Prefab:
+    """A nave pier: a round core with four engaged shafts on a stepped base. Under 150 it is a stump
+    (standing cover) broken on the slant."""
+    broken = height < 150
+    top = height - 24 if broken else height
+    det = [ngon(x, y, 42, 42, z, z + 10, "mw_trim"), ngon(x, y, 38, 34, z + 10, z + 20, "mw_stone"),
+           ngon(x, y, 26, 26, z + 20, z + top, "mw_column", 12)]
+    for i in range(4):
+        a = math.radians(90 * i)
+        det.append(ngon(x + 25 * math.cos(a), y + 25 * math.sin(a), 8, 8, z + 20,
+                        z + top - (14 * (i % 3) if broken else 0), "mw_column", 6))
+    if broken:
+        det.append(ngon(x, y, 26, 15, z + top, z + height, "mw_stone", 12, 22.5, (8, -5)))
+    else:
+        det += [ngon(x, y, 32, 42, z + top, z + top + 16, "mw_trim"),
+                ngon(x, y, 44, 44, z + top + 16, z + top + 24, "mw_trim")]
+    return P.Prefab(detail=det)
+
+
+def cluster(x: float, y: float, height: float) -> P.Prefab:
+    """A corner pier of the cloister: an octagon with a slender shaft on each diagonal."""
+    det = [ngon(x, y, 34, 30, 0, 14, "mw_trim"), ngon(x, y, 23, 23, 14, height - 14, "mw_column"),
+           ngon(x, y, 26, 34, height - 14, height, "mw_trim")]
+    det += [ngon(x + 24 * math.cos(math.radians(a)), y + 24 * math.sin(math.radians(a)), 6, 6, 14, height - 14,
+                 "mw_plaster", 6)
+            for a in (45, 135, 225, 315)]
+    return P.Prefab(detail=det)
+
+
+def tomb(x: float, y: float, along: str, length: float = 112, z: float = 0) -> P.Prefab:
+    """A tomb chest (40, crouch cover) with a slab effigy on its lid."""
+    f = P.Frame((x, y, z), "+x" if along == "x" else "+y")
+    hl = length / 2
+    return P.Prefab(detail=[f.box(-hl, hl, -26, 26, 0, 6, "mw_trim"),
+                            f.box(-hl + 4, hl - 4, -22, 22, 6, 32, "mw_relief"),
+                            f.box(-hl, hl, -26, 26, 32, P.COVER_CROUCH, "mw_trim"),
+                            f.prism_t([(-hl + 14, 40), (hl - 14, 40), (hl - 30, 47), (-hl + 14, 47)], -11, 11,
+                                      "mw_plaster")])
+
+
+def founder_tomb(x: float, y: float) -> P.Prefab:
+    """The founder's tomb: a chest before a gabled slab (standing cover, 128 wide) carved on both sides."""
+    f = P.Frame((x, y, 0), "-y")
+    out = P.Prefab(detail=[f.box(-12, 12, -64, 64, 0, 100, "mw_stone"), f.box(-15, 15, -68, 68, 100, 108, "mw_trim"),
+                           f.prism_s([(-68, 108), (68, 108), (0, 146)], -12, 12, "mw_stone")])
+    out.detail += [f.box(-16, 16, t - 6, t + 6, 0, 122, "mw_plaster") for t in (-62, 62)]
+    for facing in ("-y", "+y"):
+        out += P.merge(P.hanging(P.Frame((x + t, y, 8), facing).pt(12, 0, 0), facing, "mw_relief", 88)
+                       for t in (-28, 28))
+    return out + tomb(x, y - 38, "x")
+
+
+def headstone(x: float, y: float, facing: str, kind: int = 0) -> P.Prefab:
+    """A gravestone (40, crouch cover): a round-headed slab, a cross or a leaning pillar."""
     f = P.Frame((x, y, 0), facing)
-    oct_lo = [(14, 0), (10, 10), (-10, 10), (-14, 0), (-10, -10), (10, -10)]
-    det = [f.box(-24, 24, -24, 24, 0, P.COVER_CROUCH, {"top": "mw_trim", "all": "mw_stone"}),
-           f.prism_z(oct_lo, 40, 128, "mw_stone"), f.box(-6, 6, -6, 6, 128, 148, "mw_plaster"),
-           f.box(6, 14, -16, 16, 96, 104, "mw_stone")]
-    out = P.Prefab(detail=det)
-    return out + P.candles(f.pt(18, 10, P.COVER_CROUCH), MW) if candle else out
+    if kind == 1:
+        return P.Prefab(detail=[f.box(-10, 10, -18, 18, 0, 8, "mw_stone"), f.box(-4, 4, -5, 5, 8, 40, "mw_trim"),
+                                f.box(-4, 4, -16, 16, 22, 31, "mw_trim")])
+    head = [(-17, 0), (17, 0), (17, 28), (11, 37), (0, 40), (-11, 37), (-17, 28)]
+    return P.Prefab(detail=[f.box(-10, 10, -22, 22, 0, 5, "mw_moss"), f.prism_s(head, -5, 5, "mw_stone")])
 
 
-def tomb(x: float, y: float, along: str, length: float = 112, candle: bool = False) -> P.Prefab:
-    """A tomb chest (40, crouch cover) with a carved effigy on its lid."""
+def vault(x: float, y: float, z0: float, z1: float, reach: list, tex: str = "mw_plaster") -> P.Prefab:
+    """The ribs that spring from a pillar at height z0 to a ceiling at z1, one per ``(degrees, length)``
+    of ``reach``: a quarter-ellipse of five straight pieces out of the pillar's core."""
+    core, rise = 19, z1 - z0
+    det = [ngon(x, y, 22, 22, z0, z1, tex)]
+    for deg, length in reach:
+        turn = [math.radians(18 * i) for i in range(6)]
+        pts = [(core + (length - core) * (1 - math.cos(t)), rise * math.sin(t)) for t in turn]
+        for (a0, h0), (a1, h1) in zip(pts, pts[1:]):
+            poly = [(a0, h0), (a1, h1), (a1, min(rise, h1 + 14)), (a0, min(rise, h0 + 14))]
+            det.append(bar(poly if h1 < rise else poly[:2] + poly[3:], x, y, z0, deg, 7, tex))
+    return P.Prefab(detail=det)
+
+
+def hood(center: tuple, facing: str, width: float, spring: float, kind: str) -> P.Prefab:
+    """A moulding round an arched doorway on the wall face that looks ``facing``, with its two corbels."""
+    f = P.Frame(center, facing)
+    hw = width / 2
+    if kind == "pointed":
+        det = pointed(f, 0, spring, width + 12, 10, 0, 6, "mw_trim")
+    else:
+        det = arc(f, 0, spring, hw + 6, hw + 16, 0, 180, 8, 0, 6, "mw_trim")
+    det += [f.box(0, 9, k * (hw + 4), k * (hw + 20), spring - 14, spring, "mw_trim") for k in (-1, 1)]
+    return P.Prefab(detail=det)
+
+
+def candle_corbel(x: float, y: float, facing: str, z: float = 120) -> P.Prefab:
+    """A stone corbel on a wall with a cluster of candles on it (above head height)."""
+    f = P.Frame((x, y, z), facing)
+    return P.Prefab(detail=[f.prism_t([(0, -20), (4, -20), (22, -6), (22, 0), (0, 0)], -13, 13, "mw_trim")]) + \
+        P.candles(f.pt(11, 0, 0), MW)
+
+
+def pictures(ns: NegativeSpace, room: str, textures: tuple, width: float, z: float, height: float, spacing: float = 256,
+             sides: str = "", skip: tuple = ()) -> P.Prefab:
+    """Wall pictures on the free wall stretches of a room, the ``textures`` in turn."""
+    return P.merge(P.hanging((x, y, h), f, textures[i % len(textures)], height)
+                   for i, (x, y, h, f) in enumerate(D.spots(ns, room, width, z, height, spacing, sides, skip=skip)))
+
+
+def shelf(x: float, y: float, along: str, length: float, height: float = 128) -> P.Prefab:
+    """A free-standing double bookcase (standing cover): books on both long sides."""
     f = P.Frame((x, y, 0), "+x" if along == "x" else "+y")
     hl = length / 2
-    out = P.Prefab(detail=[f.box(-hl, hl, -24, 24, 0, P.COVER_CROUCH, {"top": "mw_trim", "all": "mw_stone"}),
-                           f.box(-hl + 12, hl - 12, -12, 12, P.COVER_CROUCH, P.COVER_CROUCH + 6, "mw_plaster")])
-    if candle:
-        out = out + P.candles(f.pt(hl - 6, 16, P.COVER_CROUCH), MW)
+    return P.Prefab(detail=[f.box(-hl, hl, -15, 15, 0, height - 6, {f.left: "vt_books", f.right: "vt_books",
+                                                                     "all": "vt_panel"}),
+                            f.box(-hl - 4, hl + 4, -19, 19, height - 6, height, "wood_beam1"),
+                            f.box(-hl - 2, hl + 2, -17, 17, 0, 6, "wood_beam1")])
+
+
+def desk(x: float, y: float, facing: str) -> P.Prefab:
+    """A copyist's desk (40, crouch cover): closed front, sloped top, an open book, a candle."""
+    f = P.Frame((x, y, 0), facing)
+    return P.Prefab(detail=[f.box(8, 24, -40, 40, 0, 32, "vt_panel"),
+                            f.prism_t([(-20, 26), (24, 34), (24, 40), (-20, 32)], -44, 44, "wood_plank1"),
+                            f.box(-20, 8, -44, -38, 0, 27, "wood_beam1"), f.box(-20, 8, 38, 44, 0, 27, "wood_beam1"),
+                            f.prism_t([(-10, 34), (12, 38), (12, 40), (-10, 36)], -14, 14, "plaster1")]) + \
+        P.bench(f.pt(-44, 0), facing, 64)
+
+
+def basin(x: float, y: float, r: float, high: float, water: float, tex: str = "mw_stone", z: float = 0) -> P.Prefab:
+    """An octagonal stone basin, its rim ``high`` above the floor, filled to ``water``."""
+    out = P.Prefab(world=[ngon(x, y, r - 12, r - 12, z + 4, z + water, "*mw_water")],
+                   detail=[ngon(x, y, r - 12, r - 12, z, z + 4, "mw_mud")])
+    ring = [(math.cos(math.radians(22.5 + 45 * i)), math.sin(math.radians(22.5 + 45 * i))) for i in range(8)]
+    for (c0, s0), (c1, s1) in zip(ring, ring[1:] + ring[:1]):
+        foot = [(x + k * c, y + k * s) for k, c, s in ((r, c0, s0), (r, c1, s1), (r - 12, c1, s1), (r - 12, c0, s0))]
+        lip = [(x + k * c, y + k * s) for k, c, s in ((r + 5, c0, s0), (r + 5, c1, s1), (r - 15, c1, s1),
+                                                      (r - 15, c0, s0))]
+        for poly, lo, hi, t in ((foot, 0, high - 8, tex), (lip, high - 8, high, "mw_trim")):
+            out.detail.append(P.solid_between([(*p, z + lo) for p in poly], [(*p, z + hi) for p in poly], t))
     return out
-
-
-def masonry(x: float, y: float, seed: int, height: float = P.COVER_CROUCH) -> P.Prefab:
-    """Fallen masonry: a broken block of the vault (40 or 96)."""
-    return P.boulder((x, y, 0), 40, height, texture="mw_stone", seed=seed)
-
-
-def dead_tree(x: float, y: float, z: float = POOL_Z, height: float = 352, seed: int = 0) -> P.Prefab:
-    """A dead marsh tree: a bare trunk and three snapped branches (scenery)."""
-    det = [prism((x, y), 12, 8, z, z + height, "wood_beam1")]
-    sx, sy = (1, 0) if seed % 2 else (0, 1)
-    for i, (h, ln) in enumerate(((0.5, 72), (0.68, 56), (0.84, 40))):
-        d = 1 if i % 2 == 0 else -1
-        zb = round(z + height * h)
-        a0, a1 = sorted((0, d * ln))
-        if sx:
-            det.append(box((x + a0, y - 4, zb), (x + a1, y + 4, zb + 8), "wood_beam1"))
-        else:
-            det.append(box((x - 4, y + a0, zb), (x + 4, y + a1, zb + 8), "wood_beam1"))
-    return P.Prefab(detail=det)
-
-
-def reeds(x: float, y: float, z: float = POOL_Z, count: int = 6) -> P.Prefab:
-    """A clump of ``count`` reeds standing in the marsh water (scenery)."""
-    offs = [(0, 0, 112), (14, 6, 96), (-12, 10, 120), (8, -14, 104), (-6, -10, 88), (18, -4, 80)][:count]
-    return P.Prefab(detail=[box((x + dx - 2, y + dy - 2, z), (x + dx + 2, y + dy + 2, z + h), "mw_reeds")
-                            for dx, dy, h in offs])
-
-
-def lantern_post(x: float, y: float, arm: str) -> P.Prefab:
-    """A mooring post in the water with a lantern on an arm (the marsh's
-    landmarks every 384 or so; ``arm`` points toward the walk)."""
-    dx, dy = P.FACINGS[arm]
-    post = box((x - 6, y - 6, POOL_Z), (x + 6, y + 6, 112), "wood_beam1")
-    bar = box((min(x, x + dx * 28) - (0 if dx else 3), min(y, y + dy * 28) - (3 if dx else 0), 104),
-              (max(x, x + dx * 28) + (0 if dx else 3), max(y, y + dy * 28) + (3 if dx else 0), 112), "wood_beam1")
-    return P.Prefab(detail=[post, bar]) + P.hanging_lantern((x + dx * 24, y + dy * 24, 104), 24, MW)
-
-
-def ruined_arch(cx: float, cy: float, across: str, span: float, pier: float = 48, depth: float = 64,
-                segments: int = 8) -> P.Prefab:
-    """A freestanding ruined arch over a walk: two piers (standing cover at
-    the edges of the lane) and a round arch with a broken lintel."""
-    spring, rise = 160, span // 2
-    top = spring + rise + 16
-    hd = depth / 2
-    if across == "y":
-        piers = [box((cx - hd, cy - span / 2 - pier, 0), (cx + hd, cy - span / 2, top + 48), "mw_stone"),
-                 box((cx - hd, cy + span / 2, 0), (cx + hd, cy + span / 2 + pier, top + 32), "mw_stone"),
-                 box((cx - hd, cy - span / 2 - pier, top), (cx + hd, cy + span / 4, top + 40), "mw_stone")]
-    else:
-        piers = [box((cx - span / 2 - pier, cy - hd, 0), (cx - span / 2, cy + hd, top + 48), "mw_stone"),
-                 box((cx + span / 2, cy - hd, 0), (cx + span / 2 + pier, cy + hd, top + 32), "mw_stone"),
-                 box((cx - span / 2 - pier, cy - hd, top), (cx + span / 4, cy + hd, top + 40), "mw_stone")]
-    return P.Prefab(detail=piers) + P.arch((cx, cy, 0), across, span, spring, top, depth, "round",
-                                            wall="mw_stone", trim="mw_trim", segments=segments)
-
-
-def net_rack(x: float, y: float, along: str) -> P.Prefab:
-    """Fishing nets drying on a rack in the water (scenery)."""
-    f = P.Frame((x, y, POOL_Z), "+x" if along == "x" else "+y")
-    return P.Prefab(detail=[f.box(-56, -48, -4, 4, 0, 176, "wood_beam1"), f.box(48, 56, -4, 4, 0, 176, "wood_beam1"),
-                            f.box(-56, 56, -4, 4, 168, 176, "wood_beam1"), f.box(-48, 48, -1, 1, 64, 168, "{grate1")])
 
 
 # ---------------------------------------------------------------------------
 # Areas
 # ---------------------------------------------------------------------------
 
-def _game() -> list[P.Prefab]:
+#: Stone doorways: air box, the axis one walks along, the arch's kind.
+ARCHES = [("lych", "y", "pointed"), ("ch_e", "x", "pointed"), ("ch_w", "x", "pointed"), ("ch_n", "y", "pointed"),
+          ("sac_n", "y", "pointed"), ("inf_w", "x", "round"), ("inf_n", "y", "round"), ("nave_s", "y", "round"),
+          ("gard_n", "y", "round"), ("ref_s", "y", "round"), ("ref_e", "x", "round"), ("nave_n", "y", "pointed"),
+          ("vest_e", "x", "round"), ("cl_n", "y", "pointed"), ("par_n", "y", "pointed"), ("par_w", "x", "pointed"),
+          ("scr_e", "x", "round"), ("slype_e", "x", "pointed"), ("slype_w", "x", "pointed")]
+
+HALL = D.Style(cornice="mw_trim", shaft="mw_column", ends="mw_trim")
+TIMBERED = D.Style(cornice="wood_beam1", cornice_size=12, beams="ak_timber")
+YARD = D.Style(cornice="mw_trim")
+
+
+def _game(ns: NegativeSpace) -> list[P.Prefab]:
     return [
         P.spawns("covenant", COV_SPAWNS, 90), P.buy_zone(*COV_ZONE, "covenant"),
         P.spawns("wardens", WAR_SPAWNS, 270), P.buy_zone(*WAR_ZONE, "wardens"),
         P.nexus(*SITE_A, "A"), P.nexus(*SITE_B, "B"),
-        P.sandbox_start((96, 96, 0), 90), P.hints(HINTS),
-        P.floor_marker((A_CENTRE[0], A_CENTRE[1], 0), "A", border="mw_trim"),
-        P.floor_marker((B_CENTRE[0], B_CENTRE[1], 0), "B", border="mw_trim"),
-        # Breakables (P29): the narthex porch and the undercroft's cellar door.
-        P.barricade((-2272, -1096, 0), "x", 192, 176, texture="mw_board"),
-        # The undercroft's old stair head into the scriptorium is boarded: the
-        # undercroft now climbs the cellar stair and meets the parlour at the
-        # one west door; fire reopens the stair head as a second way in (P29).
-        P.barricade((2160, 632, 0), "x", 288, 192, texture="mw_board"),
+        P.sandbox_start((0, -250, 0), 90), P.hints(HINTS),
+        P.floor_marker((*A_CENTRE, 1), "A", border="mw_trim"), P.floor_marker((*B_CENTRE, 0), "B", border="mw_trim"),
+        # Breakable (P29): the boarded arch from the physic garden, a second way into the south nave.
+        P.barricade((-896, -704, 0), "y", 128, 144, texture="mw_board"),
     ]
 
 
-def _landing() -> list[P.Prefab]:
-    out = mere(-512, -2784, 512, -2592, ((-512, -2592), (512, -2592), -1))
-    out += [
-        boat(-224, -2688, WATER_TOP - 16), boat(208, -2704, WATER_TOP - 16, 224, 80),
-        P.banner((128, -2208, 128), "-y", "covenant"), P.banner((320, -2208, 128), "-y", "covenant"),
-        P.crate_stack((-416, -2288, 0), "tall"), P.crate_stack((416, -2288, 0), "low"),
-        P.barrels((384, -2496, 0), 3, sides="wood_beam1"),
-        P.crate((-416, -2512, 0), 64, P.COVER_CROUCH),
-        P.door_frame((-416, -2176, 0), "x", 192, 192, 64, "mw_trim"),
-        P.door_frame((-544, -2304, 0), "y", 192, 192, 64, "mw_trim"),
-        P.door_frame((544, -2504, 0), "y", 176, 192, 64, "mw_trim"),
-    ]
-    # Boathouse: a punt on its slipway, nets and crates; tollhouse: the toll counter.
-    out += [boat(-864, -2528, 0, 288, 96), P.crate_stack((-1056, -2304, 0), "wide"),
-            P.beams((-1152, -2656, 0), (-576, -2208, 256), "y", 192, texture="wood_beam1"),
-            P.table((864, -2272, 0), "+x", 128), P.crate_stack((688, -2560, 0), "tall"),
-            P.barrels((1040, -2560, 0), 2, sides="wood_beam1"),
-            P.beams((576, -2656, 0), (1152, -2208, 256), "y", 192, texture="wood_beam1")]
+def _doorways(ns: NegativeSpace) -> list[P.Prefab]:
+    """An arch at each mouth of every stone doorway, with a hood moulding toward the room."""
+    out = []
+    for name, axis, kind in ARCHES:
+        a = ns.get(name)
+        k = 0 if axis == "x" else 1
+        width = a.maxs[1 - k] - a.mins[1 - k]
+        top = a.maxs[2] - a.mins[2]
+        spring = top - P.arch_rise(width, kind)
+        for end, facing, inward in ((a.mins[k], "-" + axis, 1), (a.maxs[k], "+" + axis, -1)):
+            at = [(a.mins[i] + a.maxs[i]) / 2 for i in range(2)] + [a.mins[2]]
+            at[k] = end + 12 * inward
+            out.append(P.arch(at, "y" if axis == "x" else "x", width, spring, top, 24, kind, "mw_stone", "mw_trim", 6))
+            at[k] = end
+            out.append(P.Prefab(ghost=hood(at, facing, width, spring, kind).detail))
     return out
 
 
-def _marsh() -> list[P.Prefab]:
-    """Boardwalk S and W, the broken spur (signature strafe gap) and its ditch."""
-    out = mere(-2752, -2816, -1216, -2624, ((-2752, -2624), (-1216, -2624), -1))
-    out += mere(-2880, -2272, -2752, -768, ((-2752, -2272), (-2752, -768), -1))
-    # Boardwalk cover (P31: a piece every 384-768): fish crates, a net rack, a hut corner.
-    out += [P.crate_stack((-1536, -2336, 0), "low"), P.crate_stack((-1984, -2560, 0), "tall"),
-            P.boulder((-2560, -2400, 0), 48, P.COVER_CROUCH, seed=2),
-            P.crate_stack((-2592, -1856, 0), "tall"), P.crate_stack((-2720, -1344, 0), "low"),
-            P.barrels((-2736, -1056, 0), 2, sides="wood_beam1"),
-            P.tree((-2688, -2752, POOL_Z), trunk=10, leaves="mw_reeds"),
-            P.tree((-2816, -1856, POOL_Z), trunk=10, leaves="mw_reeds")]
-    # The spur: two platforms, the gap between them over the channel (P22: 192).
-    sx0, sx1 = -2368, -2176
-    gap_lo, gap_hi = -1792, -1792 + GAP
-    out += [slab(sx0, -2272, sx1, gap_lo, DITCH_Z, 0, "mw_board", "mw_stone"),
-            slab(sx0, gap_hi, sx1, -1152, DITCH_Z, 0, "mw_board", "mw_stone"),
-            P.skill_gap((-2272, gap_lo, 0), "+y", GAP, 192, body="mw_board"),
-            P.water_pool((sx0, gap_lo, DITCH_Z), (sx1, gap_hi, DITCH_WATER), "*mw_water"),
-            # The ditch: three steps down from the boardwalk, wading water, a way back for a missed jump.
-            P.Prefab(world=stairs((-2064, -2176, DITCH_Z), "-y", 160, 16, 24, 4, "mw_stone")),
-            P.water_pool((-2144, -2176, DITCH_Z), (-1984, -1568, DITCH_WATER), "*mw_water"),
-            P.water_pool((-2176, gap_lo, DITCH_Z), (-2144, gap_hi, DITCH_WATER), "*mw_water")]
-    # Broken boardwalk stubs at the gap's lips and posts standing in the water.
-    for y in (gap_lo + 48, gap_lo + 120):
-        out.append(P.Prefab(detail=[box((-2352, y, DITCH_Z), (-2336, y + 16, 24), "wood_beam1"),
-                                    box((-2208, y, DITCH_Z), (-2192, y + 16, 24), "wood_beam1")]))
-    return out
+def lych_gate(x: float, y: float) -> P.Prefab:
+    """The lych-gate over the way out of the graveyard (landmark): six oak posts on dwarf walls,
+    braces, a steep slate roof whose ridge runs along the path, a lantern in the gable."""
+    x0, x1, y0 = x - 104, x + 104, y - 144
+    out = P.Prefab()
+    for k in (x0, x1):
+        out += P.low_wall((k, y0, 0), (k, y - 8, 0), P.COVER_CROUCH, 24, "mw_stone", "mw_trim")
+        out.detail += [box((k - 7, yy - 7, 40), (k + 7, yy + 7, 136), "ak_timber") for yy in (y0 + 10, y - 72, y - 16)]
+        out.detail.append(box((k - 8, y0 - 14, 136), (k + 8, y, 150), "ak_timber"))
+        inward = 0 if k == x0 else 180
+        out.detail += [bar([(0, 98), (38, 136), (28, 136), (0, 110)], k, yy, 0, inward, 4, "ak_timber")
+                       for yy in (y0 + 10, y - 72)]
+    out.detail += [box((x0, yy - 6, 138), (x1, yy + 6, 150), "ak_timber") for yy in (y0 + 10, y - 72)]
+    out += shingled(P.gable_roof((x0 - 8, y0 - 12, 150), (x1 + 8, y, 262), "y", "mw_slate", "ak_timber", 20))
+    return out + P.hanging_lantern((x, y0 + 40, 150), 24, MW, glass="mw_candle")
 
 
-def _narthex_and_nave() -> list[P.Prefab]:
+def _graveyard(ns: NegativeSpace) -> list[P.Prefab]:
     out = [
-        P.beams((-2368, -1088, 0), (-1792, -704, 288), "x", 192, texture="wood_beam1"),
-        P.door_frame((-2464, -928, 0), "y", 192, 224, 192, "mw_trim"),
-        P.arch((-1936, -672, 0), "x", 288, 96, 256, 64, "round", wall="mw_stone", trim="mw_trim"),
-        P.arch((-2080, 1504, 0), "x", 288, 96, 256, 64, "round", wall="mw_stone", trim="mw_trim"),
-        P.plaque((-2176, -704, 64), "-y", "A"), P.plaque((-1736, 256, 48), "+x", "A"),
-        P.plaque((-2272, 1536, 64), "+y", "A"),
-        P.bench((-2000, -1024, 0), "+y", 160, back=True),
-        P.low_wall((-1904, -864, 0), (-1904, -768, 0), P.COVER_STAND, texture="mw_stone", cap="mw_trim"),
+        D.dress(ns, "graveyard", YARD), lych_gate(1312, -1184),
+        patch(1256, -1440, 1368, -1184, "mw_flag"), patch(704, -1448, 1368, -1336, "mw_flag"),
+        turf(812, -1628, 150, 120, "mw_moss", 1), turf(1010, -1200, 190, 90, "mw_moss", 2),
+        turf(1440, -1560, 90, 200, "mw_moss", 3), turf(1180, -1728, 260, 60, "ak_grass", 4),
+        turf(760, -1390, 60, 40, "mw_mud", 5), turf(1040, -1540, 130, 70, "ak_grass", 6),
+        tufts(((730, -1500), (870, -1560), (960, -1700), (1090, -1200), (1180, -1640), (1430, -1420), (1390, -1680),
+               (990, -1470), (840, -1230), (1200, -1220))),
+        P.banner((704, -1256, 132), "+x", "covenant"), P.banner((704, -1528, 132), "+x", "covenant"),
+        yew(812, -1628, seed=1), P.statue((1420, -1392, 0), "-x", "mage", "mw_stone", "mw_trim"),
+        tomb(1112, -1244, "x"), tomb(960, -1660, "x", 128), P.candles((906, -1660, 40), MW),
+        # The preaching cross: three steps and a tall shaft (standing cover).
+        P.Prefab(detail=[ngon(908, -1284, 52, 52, 0, 14, "mw_trim"), ngon(908, -1284, 36, 36, 14, 28, "mw_stone"),
+                         ngon(908, -1284, 24, 22, 28, 60, "mw_stone"), ngon(908, -1284, 13, 9, 60, 168, "mw_column"),
+                         box((880, -1289, 168), (936, -1279, 180), "mw_trim"),
+                         box((902, -1290, 160), (914, -1278, 208), "mw_trim")]),
+        P.ivy((1100, -1184, ROOF_Z - 16), "-y", 256, 160, "{mw_vine"),
+        P.ivy((704, -1660, 272), "+x", 128, 128, "{mw_vine"),
+        P.ivy((1400, -1728, 272), "+y", 128, 128, "{ak_ivy"), P.ivy((1000, -1728, 272), "+y", 256, 128, "{mw_vine"),
+        P.lamp_post((1190, -1400, 0), 150, MW, glass="mw_candle"),
     ]
-    # Nave piers: the west row stands to the clerestory, the east row carries the
-    # triforium; some are broken to standing-cover stumps.
-    for y in (-448, -96, 608, 960, 1312):
-        out.append(P.column((-2304, y), 24, 0, 448, "mw_stone", "mw_trim"))
-    for y in (-448, 608, 960, 1312):
-        out.append(P.column((-1856, y), 24, 0, TRIFORIUM_Z - 16, "mw_stone", "mw_trim"))
-    for x in (-2368, -1792):
-        for y in (-256, 352, 1120):
-            out.append(P.buttress((x, y, 192), "+x" if x < -2000 else "-x", 64, 256, 48, "mw_stone"))
-    # Lane cover down the nave (P31) and the site's cover (P13: 3 standing, 2 crouch).
-    out += [fallen_column(-2160, -256, "y", 192), stump(-2048, 96), fallen_column(-1984, 592, "x", 224),
-            stump(-2208, 880), stump(-1952, 1264), fallen_column(-2016, 960, "x", 160),
-            P.low_wall((-2304, 1296), (-2176, 1296), P.COVER_CROUCH, texture="mw_stone", cap="mw_trim"),
-            # The high altar at the crossing (landmark) and two warm braziers.
-            P.Prefab(world=[box((-2352, 1344, 0), (-2272, 1440, P.COVER_STAND), {"top": "mw_trim",
-                                                                                 "all": "mw_stone"})]),
-            P.brazier((-2320, 1248, 0), MW), P.brazier((-1840, 1424, 0), MW),
-            # Side chapel: altar and candles (warm; the splash nook).
-            P.Prefab(world=[box((-2496, 1072, 0), (-2448, 1168, P.COVER_CROUCH), {"top": "mw_trim",
-                                                                                  "all": "mw_stone"})]),
-            P.candles((-2472, 1120, P.COVER_CROUCH), MW),
-            P.arch((-2368, 1120, 0), "y", 192, 96, 224, 32, "round", wall="mw_stone", trim="mw_trim")]
-    # The triforium ledge (drop-down one-way, P24) with a parapet broken in the
-    # middle, and the rubble crouch-jumps up to it (skill route 2).
-    out += [slab(-1920, -128, -1792, 576, TRIFORIUM_Z - 16, TRIFORIUM_Z, "mw_flag", "mw_stone"),
-            P.parapet((-1912, -128, TRIFORIUM_Z), (-1912, 128, TRIFORIUM_Z), 16, texture="mw_stone", cap="mw_trim"),
-            P.parapet((-1912, 384, TRIFORIUM_Z), (-1912, 576, TRIFORIUM_Z), 16, texture="mw_stone", cap="mw_trim"),
-            skill_block(-1920, -320, -1792, -272, P.LEDGE_CROUCH_JUMP, "-y"),
-            skill_block(-1920, -272, -1792, -224, 2 * P.LEDGE_CROUCH_JUMP, "-y"),
-            skill_block(-1920, -224, -1792, -128, 3 * P.LEDGE_CROUCH_JUMP, "-y")]
-    # The crossing and transept (the Wardens' way in): torches and benches.
-    out += [P.wall_torch((-2368, 1792, 176), "+x", MW), P.wall_torch((-1600, 1904, 176), "-x", MW),
-            P.bench((-2208, 1984, 0), "-y", 192, back=True), P.bench((-1824, 1984, 0), "-y", 192, back=True),
-            P.beams((-2368, 1536, 0), (-1600, 2048, 320), "y", 192, texture="wood_beam1"),
-            P.banner((-1984, 2048, 160), "-y", "wardens")]
+    out += [headstone(x, y, f, k) for x, y, f, k in (
+        (1000, -1600, "+y", 0), (900, -1500, "+x", 1),
+        (1000, -1216, "-y", 0), (1050, -1216, "-y", 1), (780, -1230, "-y", 0), (1090, -1700, "+y", 0),
+        (1160, -1700, "+y", 1), (1230, -1700, "+y", 0), (1300, -1690, "+y", 1), (1420, -1600, "-x", 0),
+        (1420, -1500, "-x", 0), (744, -1560, "+x", 1))]
+    out += [P.buttress((x, -1728, 0), "+y", 48, 256, 28, "mw_stone") for x in (928, 1072, 1328)]
+    out += [P.buttress((704, y, 0), "+x", 48, 270, 32, "mw_stone") for y in (-1500, -1284)]
+    # Skyline: the chapter house's steep roof, the trees outside the south wall.
+    out += [lean_roof((704, -1728), (704, -1184), "+x", 96, 150), chimney(664, -1300, 150),
+            lean_roof((704, -1184), (1456, -1184), "-y", 32, 26),
+            yew(760, -1776, ROOF_Z - 60, 0.9, 2, 9), dead_tree(980, -1782, ROOF_Z, 260, 1),
+            yew(1150, -1790, ROOF_Z - 80, 1.0, 0, 9), dead_tree(1330, -1780, ROOF_Z, 230, 4)]
     return out
 
 
-def _slype() -> list[P.Prefab]:
-    """Mid -> A: an S of passages, and the stair up to the triforium."""
-    out = [P.Prefab(world=stairs((-1280, 432, 0), "-x", 288, 16, 24, 12, "mw_stone", landing=160)),
-           P.arch((-1760, 160, 0), "y", 192, 80, 176, 64, "round", wall="mw_stone", trim="mw_trim"),
-           P.crate_stack((-1184, 448, 0), "low"), P.barrels((-1600, 96, 0), 2, sides="wood_beam1")]
-    return out
+def _chapter_house(ns: NegativeSpace) -> list[P.Prefab]:
+    """The chapter house: one pillar in the middle that carries the whole vault (landmark)."""
+    x, y = 144, -1248
+    reach = [(0, 210), (45, 230), (90, 200), (135, 230), (180, 210), (225, 230), (270, 200), (315, 230)]
+    return [
+        P.floor_inlay((x, y, 0), "mw_medal", 448, disc=True),
+        P.Prefab(detail=[ngon(x, y, 44, 44, 0, 12, "mw_trim"), ngon(x, y, 36, 28, 12, 24, "mw_stone"),
+                         ngon(x, y, 24, 24, 24, 150, "mw_column", 12), ngon(x, y, 26, 40, 150, 170, "mw_trim")]),
+        vault(x, y, 160, 272, reach), D.dress(ns, "chapter", HALL),
+        P.merge(P.decal((wx, -1504, 134), "+y", "mw_glass", 64, 128) for wx in (-144, 16, 272, 432)),
+        P.merge(P.hanging((wx, -992, 136), "-y", "mw_relief", 112) for wx in (240, 440)),
+        # The monks' stone bench along the south wall, the abbot's seat, two tombs (crouch cover).
+        slab((-160, -1504, 0), (512, -1480, 16), {"top": "mw_trim", "all": "mw_stone"}),
+        slab((104, -1504, 0), (184, -1464, 16), {"top": "vt_carpet", "all": "mw_trim"}),
+        block((108, -1504, 16), (180, -1494, 118), "vt_sigil"),
+        tomb(392, -1056, "x"), tomb(-152, -1420, "y"),
+        P.statue((472, -1240, 0), "-x", "mage", "mw_column", "mw_trim"),
+        candle_corbel(-224, -1376, "+x"), candle_corbel(512, -1256, "-x"), candle_corbel(232, -992, "-y", 116),
+    ]
 
 
-def _mid_lane() -> list[P.Prefab]:
-    """Covenant side of mid: the outer cellar, the pass, the chapter house and its passage."""
-    out = [P.crate_stack((-448, -1920, 0), "wide"), P.barrels((128, -2064, 0), 3, sides="wood_beam1"),
-           P.crate_stack((512, -2048, 0), "tall"), P.crate_stack((352, -1440, 0), "low"),
-           P.vault_ribs((-640, -2144, 0), (640, -1824, 224), "y", 256, rise=48, texture="mw_stone"),
-           # Chapter house: stone benches round the walls, the round pillar (landmark), a lectern.
-           P.column((0, -960), 48, 0, 288, "mw_stone", "mw_trim"),
-           P.bench((-416, -960, 0), "+x", 320), P.bench((416, -960, 0), "-x", 320),
-           P.crate((192, -1120, 0), 64, P.COVER_STAND, {"top": "mw_trim", "all": "mw_stone"}),
-           P.vault_ribs((-448, -1216, 0), (448, -704, 288), "y", 224, rise=64, texture="mw_stone"),
-           P.arch((-352, -176, 0), "x", 192, 112, 224, 32, "round", wall="mw_stone", trim="mw_trim")]
-    return out
+def _sacristy(ns: NegativeSpace) -> list[P.Prefab]:
+    return [
+        D.dress(ns, "sacristy", TIMBERED), P.floor_inlay((240, -752, 0), "vt_rug", 96, "+x"),
+        # The vestment presses (standing cover) screen the way in from the cloister door.
+        block((176, -672, 0), (304, -640, 104), {"-y": "vt_panel", "all": "ak_timber"}),
+        block((172, -676, 104), (308, -640, 112), "wood_beam1"),
+        P.table((250, -836, 0), "+x", 128, 40, "wood_plank1", "wood_beam1"), P.candles((210, -836, 40), MW),
+        P.hanging((250, -864, 80), "+y", "mw_tapestry", 112), P.chandelier((240, -752, 208), 56, 30, MW),
+        candle_corbel(0, -700, "+x"), P.cobweb((0, -640, 196), "+x", 48),
+    ]
 
 
-def _cloister() -> list[P.Prefab]:
-    """Mid: the arcade ring round the garth. Walks 192 wide, roofed at 224 (a
-    lean-to of slate); the garth 768 square with the bell tower's stump."""
-    gx0, gy0, gx1, gy1 = -384, 32, 384, 800
-    roof = 224
-    out: list[P.Prefab] = []
-    # Arcades on the four garth edges: 4 bays of 184 on 32 piers (768 each side).
-    for start, along in (((gx0, gy0, 0), "+x"), ((gx0, gy1, 0), "+x"), ((gx0, gy0, 0), "+y"), ((gx1, gy0, 0), "+y")):
-        out.append(P.arcade(start, along, 4, 184, 112, roof, depth=32, pier=32, wall="mw_stone", trim="mw_trim"))
-    # Dwarf walls (40, crouch cover) in the end bays; the two middle bays of each side stay open.
-    for a, b in (((gx0 + 32, gy0), (gx0 + 184, gy0)), ((gx1 - 184, gy0), (gx1 - 32, gy0)),
-                 ((gx0 + 32, gy1), (gx0 + 184, gy1)), ((gx1 - 184, gy1), (gx1 - 32, gy1)),
-                 ((gx0, gy0 + 32), (gx0, gy0 + 184)), ((gx0, gy1 - 184), (gx0, gy1 - 32)),
-                 ((gx1, gy0 + 32), (gx1, gy0 + 184)), ((gx1, gy1 - 184), (gx1, gy1 - 32))):
-        out.append(P.low_wall((a[0], a[1], 0), (b[0], b[1], 0), P.COVER_CROUCH, 24, texture="mw_stone", cap="mw_trim"))
-    # Walk roofs (world: they shade the walks and close the ring's top) and slate lean-tos.
-    walks = [(-576, -160, 576, gy0 + 16), (-576, gy1 - 16, 576, 992), (-576, gy0 + 16, gx0 + 16, gy1 - 16),
-             (gx1 - 16, gy0 + 16, 576, gy1 - 16)]
-    for x0, y0, x1, y1 in walks:
-        out.append(P.Prefab(world=[box((x0, y0, roof), (x1, y1, roof + 16),
-                                       {"bottom": "mw_board", "all": "mw_slate"})]))
-    out += [P.Prefab(detail=[box((-576, -160, roof + 16), (576, gy0 - 64, roof + 64), "mw_slate"),
-                             box((-576, gy1 + 64, roof + 16), (576, 992, roof + 64), "mw_slate"),
-                             box((-576, gy0 - 64, roof + 16), (gx0 - 64, gy1 + 64, roof + 64), "mw_slate"),
-                             box((gx1 + 64, gy0 - 64, roof + 16), (576, gy1 + 64, roof + 64), "mw_slate")])]
-    # The garth: reeds and grass, the bell tower's stump (fireball step, skill
-    # route 3), two yews, two tombs (crouch cover), low hedges.
-    out += [P.Prefab(detail=[box((gx0 + 16, gy0 + 16, 0), (gx1 - 16, gy1 - 16, 2), "mw_reeds")]),
-            P.fireball_step((0, 336, 2), "+y", 128, 160, 160, body="mw_stone"),
-            P.tree((-224, 608, 2), leaves="mw_reeds"), P.tree((224, 192, 2), leaves="mw_reeds"),
-            P.Prefab(world=[box((-256, 160, 2), (-160, 224, P.COVER_CROUCH), {"top": "mw_trim", "all": "mw_stone"}),
-                            box((160, 576, 2), (256, 640, P.COVER_CROUCH), {"top": "mw_trim", "all": "mw_stone"})]),
-            P.bush((-256, 400, 2), 28, "mw_reeds"), P.bush((256, 400, 2), 28, "mw_reeds"),
-            ]
-    return out
+def bed(x: float, y: float, facing: str, tex: str = "fm_canvas") -> P.Prefab:
+    """An infirmary cot: a low mattress (one step) and a headboard of crouch-cover height at its back."""
+    f = P.Frame((x, y, 0), facing)
+    return P.Prefab(detail=[f.box(0, 6, -26, 26, 0, P.COVER_CROUCH, "ak_timber"), f.box(6, 92, -24, 24, 4, 14, tex),
+                            f.box(6, 30, -18, 18, 14, 18, "plaster1"), f.box(6, 92, -26, 26, 0, 4, "wood_beam1")])
 
 
-def _warden_side() -> list[P.Prefab]:
-    out = [P.banner((-128, 1568, 128), "-y", "wardens"), P.banner((128, 1568, 128), "-y", "wardens"),
-           P.beams((-448, 1120, 0), (448, 1568, 256), "x", 192, texture="wood_beam1")]
-    # Dormitory beds (16 high: steps, not cover) along the walls, and a chest.
-    for x in (-352, -192, 192, 352):
-        out.append(P.Prefab(detail=[box((x - 40, 1488, 0), (x + 40, 1568, 16), {"top": "mw_plaster",
-                                                                                "all": "wood_beam1"})]))
-    out += [P.crate((0, 1184, 0), 64, P.COVER_CROUCH, "wood_beam1"), P.candles((0, 1184, P.COVER_CROUCH), MW),
-            P.beams((-960, 800, 0), (-640, 1824, 224), "x", 256, texture="wood_beam1"),
-            P.beams((640, 800, 0), (960, 1824, 224), "x", 256, texture="wood_beam1"),
-            P.wall_torch((-960, 1280, 176), "+x", MW, sound=False),
-            P.arcane_lantern((960, 1280, 176), "-x", MW, colour=GLASS_LAMP)]
-    return out
+def screen(x: float, y: float, along: str, length: float) -> P.Prefab:
+    """A canvas screen on a timber frame (96: standing cover)."""
+    f = P.Frame((x, y, 0), "+x" if along == "x" else "+y")
+    hl = length / 2
+    return P.Prefab(detail=[f.box(-hl, hl, -3, 3, 8, 90, "fm_canvas"),
+                            f.box(-hl - 4, hl + 4, -5, 5, 90, 96, "wood_beam1"),
+                            *(f.box(s - 4, s + 4, -10, 10, 0, 90, "wood_beam1") for s in (-hl, hl))])
 
 
-def _range_pillars() -> list[P.Prefab]:
-    """The chimney stacks of the dormitory's warming rooms in the two ranges:
-    they break the sight line along the north pass (P9)."""
-    return [P.Prefab(world=[box((x - 48, 1600, 0), (x + 48, 1760, 224), "mw_stone")]) for x in (-800, 800)]
+def _infirmary(ns: NegativeSpace) -> list[P.Prefab]:
+    herbs = [(-700, -1200), (-560, -1160), (-430, -1200), (-620, -1300)]
+    return [
+        D.dress(ns, "infirmary", TIMBERED), P.merge(bed(x, -1504, "+y") for x in (-624, -528, -432, -336)),
+        screen(-576, -1372, "y", 112), screen(-384, -1400, "x", 96),
+        P.table((-500, -1160, 0), "+x", 128, 48, "ak_planks", "wood_beam1"), P.candles((-540, -1160, 40), MW),
+        P.urn((-316, -1140, 0), "mw_stone", "mw_moss"), P.barrels((-770, -1240, 0), 2, sides="fm_barrel"),
+        P.bookshelf((-370, -1120, 0), "-y", 96, 112, books="vt_books", frame="ak_timber"),
+        pictures(ns, "infirmary", ("mw_candle",), 64, 104, 104, 128, "-y"),
+        P.hanging((-800, -1216, 108), "+x", "mw_tapestry", 104),
+        P.merge(P.chain((x, y, 212), 30) + P.Prefab(ghost=[
+            ngon(x + 7 * i, y + 5 * (-1) ** i, 7, 2, 150 - 6 * i, 184, ("mw_moss", "ak_grass", "mw_reeds")[i], 5)
+            for i in (0, 1, 2)])
+                for x, y in herbs),
+        P.hanging_lantern((-520, -1264, 224), 56, MW, glass="mw_candle"),
+        P.hanging_lantern((-736, -1392, 224), 56, MW, glass="mw_candle"),
+    ]
 
 
-def _parlour() -> list[P.Prefab]:
-    """Mid -> B: an S of passages and the cellar stair down to the undercroft."""
-    return [P.Prefab(world=stairs((1536, 352, UC_Z), "-x", 192, 16, 24, 8, "mw_stone")),
-            P.crate_stack((1248, 64, 0), "low"), P.barrels((1376, 1040, 0), 2, sides="wood_beam1"),
-            P.plaque((1600, 704, 64), "+y", "B"),
-            P.door_frame((1696, 848, 0), "y", 288, 192, 64, "mw_trim")]
+def _narthex(ns: NegativeSpace) -> list[P.Prefab]:
+    """The narthex: a font under the porch, the founders' slabs in its floor."""
+    return [
+        D.dress(ns, "narthex", HALL), basin(-1152, -1264, 48, P.COVER_CROUCH, 32),
+        P.floor_inlay((-1000, -1200, 0), "mw_slab", 64), P.floor_inlay((-1304, -1200, 0), "mw_slab", 64),
+        P.floor_inlay((-1152, -1424, 0), "mw_slab", 64, "+x"), P.floor_inlay((-1000, -1392, 0), "mw_slab", 64, "+x"),
+        P.statue((-1392, -1424, 0), "+x", "mage", "mw_column", "mw_trim"),
+        founder_tomb(-992, -1120),
+        P.bench((-1184, -1484, 0), "+y", 192, True, "ak_planks"), tomb(-1408, -1260, "y"),
+        pictures(ns, "narthex", ("mw_relief", "mw_tapestry"), 64, 104, 104, 192),
+        P.plaque((-1100, -1024, 64), "-y", "A"),
+        P.chandelier((-1152, -1264, 256), 72, 40, MW),
+        candle_corbel(-1440, -1100, "+x"), candle_corbel(-952, -1024, "-y"),
+        P.cobweb((-864, -1504, 240), "-x", 56),
+    ]
 
 
-def _causeway_and_undercroft() -> list[P.Prefab]:
-    out = mere(1216, -2816, 3008, -2624, ((1216, -2624), (3008, -2624), -1))
-    out += mere(3008, -2208, 3136, -1152, ((3008, -2208), (3008, -1152), 1))
-    out += [P.crate_stack((1664, -2560, 0), "tall"), P.boulder((2048, -2560, 0), 48, P.COVER_STAND, seed=5),
-            P.crate_stack((2400, -2336, 0), "low"), P.crate_stack((2848, -1856, 0), "tall"),
-            P.crate_stack((2976, -1440, 0), "low"),
-            P.tree((2944, -2752, POOL_Z), trunk=10, leaves="mw_reeds"),
-            P.tree((3072, -1856, POOL_Z), trunk=10, leaves="mw_reeds"),
-            # Sluice house: the sluice gate (landmark) and its wheel housing.
-            P.Prefab(world=[box((2240, -1088, 0), (2304, -768, P.COVER_STAND), {"top": "mw_trim",
-                                                                                "all": "mw_stone"})]),
-            P.Prefab(detail=[box((2272, -960, P.COVER_STAND), (2288, -896, 224), "metal_plate1"),
-                             box((2856, -800, 0), (3008, -784, 224), "{grate1")]),
-            P.crate_stack((2496, -960, 0), "low"),
-            # Undercroft: stairs down at the south, up at the north, the shallow water.
-            P.Prefab(world=stairs((2432, -448, UC_Z), "-y", 256, 16, 24, 8, "mw_stone")),
-            P.Prefab(world=stairs((2160, 448, UC_Z), "+y", 288, 16, 24, 8, "mw_stone")),
-            P.water_pool((2304, -448, UC_Z), (2560, 256, UC_WATER), "*mw_water"),
-            P.water_pool((1856, 256, UC_Z), (2560, 448, UC_WATER), "*mw_water"),
-            P.water_pool((1536, 256, UC_Z), (1856, 448, UC_WATER), "*mw_water"),
-            # The dry sluice walk (skill route 4): a 56 ledge along the east wall.
-            skill_block(2496, -320, 2560, 192, P.LEDGE_CROUCH_JUMP, "-x", UC_Z),
-            P.vault_ribs((2304, -448, UC_Z), (2560, 256, 96), "x", 192, rise=40, texture="mw_stone"),
-            P.plaque((2016, 560, 48), "+x", "B")]
-    # Undercroft cover (P31): casks standing in the water, clear of the sluice walk.
-    out += [P.barrels((2336, -160, UC_Z), 2, sides="wood_beam1"), P.barrels((2480, 336, UC_Z), 2, sides="wood_beam1")]
-    return out
+def planter(x0: float, y0: float, x1: float, y1: float, crop: str) -> P.Prefab:
+    """A raised herb bed one step high."""
+    return P.Prefab(detail=[box((x0, y0, 0), (x1, y1, 12), "ak_timber"),
+                            box((x0 + 4, y0 + 4, 12), (x1 - 4, y1 - 4, 16), crop)])
 
 
-def _scriptorium() -> list[P.Prefab]:
-    x0, y0, x1, y1 = 1728, 640, 2432, 1472
+def _garden(ns: NegativeSpace) -> list[P.Prefab]:
+    """The physic garden: herb beds, a dipping well, vines on every wall."""
+    return [
+        D.dress(ns, "garden", YARD), patch(-752, -1056, -640, -900, "mw_flag"),
+        patch(-752, -900, -592, -512, "mw_flag"),
+        planter(-832, -1000, -776, -860, "mw_reeds"), planter(-616, -1000, -544, -820, "ak_grass"),
+        planter(-616, -776, -560, -620, "mw_reeds"), basin(-792, -580, 36, P.COVER_CROUCH, 30),
+        P.urn((-576, -1032, 0), "mw_stone", "mw_moss"), P.urn((-568, -548, 0), "mw_stone", "ak_grass"),
+        P.crate_stack((-700, -872, 0), "tall", "fm_crate"),
+        P.ivy((-544, -900, 280), "-x", 256, 160, "{mw_vine"), P.ivy((-832, -900, 280), "+x", 192, 128, "{ak_ivy"),
+        P.ivy((-544, -640, 280), "-x", 192, 128, "{ak_ivy"), P.ivy((-640, -512, 280), "-y", 128, 96, "{mw_vine"),
+        P.hanging((-832, -960, 120), "+x", "mw_relief", 112),
+        lean_roof((-832, -1056), (-544, -1056), "+y", 60, 70), lean_roof((-544, -1056), (-544, -576), "-x", 30, 40),
+        yew(-690, -1096, ROOF_Z - 90, 0.8, 3),
+    ]
+
+
+def _nave(ns: NegativeSpace) -> list[P.Prefab]:
+    """Nexus A: the roofless nave. Two rows of piers, three of the ten broken; the choir two steps up."""
+    cx, cy = A_CENTRE
     out = [
-        # Gallery on the north and east walls, one stair at the west end: the east
-        # gallery is a perch over the south stair that attackers cannot walk up to.
-        slab(x0, 1344, x1, y1, GALLERY_Z, GALLERY_Z + 16),
-        slab(2304, 904, x1, 1344, GALLERY_Z, GALLERY_Z + 16),
-        P.Prefab(world=stairs((1792, 1080, 0), "+y", 128, 16, 24, 12, "mw_board")),
-        P.railing((2304, 904, GALLERY_Z + 16), (2432, 904, GALLERY_Z + 16), texture="wood_beam1"),
-        P.railing((1856, 1344, GALLERY_Z + 16), (2304, 1344, GALLERY_Z + 16), texture="wood_beam1"),
-        P.railing((2304, 904, GALLERY_Z + 16), (2304, 1344, GALLERY_Z + 16), texture="wood_beam1"),
-        # Desks (crouch cover), shelves (standing cover), the lectern.
-        P.table((2208, 1120, 0), "+x", 128),
-        # Screens (96, standing cover) that face the two attacker doors, and the
-        # gallery anchor's parapet: it hides the anchor from the west door and
-        # leaves it the south stair.
-        P.low_wall((2112, 1008, 0), (2240, 1008, 0), P.COVER_STAND, texture="mw_stone", cap="mw_trim"),
-        P.low_wall((1920, 944, 0), (1920, 1056, 0), P.COVER_STAND, texture="mw_stone", cap="mw_trim"),
-        P.Prefab(detail=[box((2304, 992, GALLERY_Z + 16), (2320, 1120, GALLERY_Z + 16 + P.COVER_STAND),
-                             {"top": "mw_trim", "all": "mw_stone"})]),
-        P.bookshelf((2000, 1400, 0), "-y", 128, 128, books="vt_books"),
-        P.bookshelf((2176, 1400, 0), "-y", 96, 128, books="vt_books"),
-        P.plaque((2144, 1536, 64), "+y", "B"),
-        # Scriptorium hall: the copyists' long tables and a lamp.
-        P.table((1824, 1888, 0), "+x", 160), P.table((2176, 1888, 0), "+x", 160),
-        P.bench((1824, 1840, 0), "+y", 160), P.bench((2176, 1840, 0), "+y", 160),
-        P.arcane_lantern((2432, 1824, 176), "-x", MW, colour=GLASS_LAMP),
-        P.beams((x0, y0, 0), (x1, y1, 352), "x", 192, texture="wood_beam1"),
+        # The choir and its steps, the way down to the vestry.
+        slab((-1536, 352, 0), (-960, 512, CHOIR_Z), {"top": "mw_tile", "all": "mw_trim"}),
+        slab((-1536, 328, 0), (-960, 352, 16), {"top": "mw_flag", "all": "mw_trim"}),
+        slab((-1200, 512, 0), (-1040, 560, CHOIR_Z), {"top": "mw_flag", "all": "mw_trim"}),
+        slab((-1200, 560, 0), (-1040, 584, 16), {"top": "mw_flag", "all": "mw_trim"}),
+        turf(-1530, -200, 90, 380, "mw_moss", 1), turf(-960, -420, 100, 240, "mw_moss", 2),
+        turf(-1300, -720, 130, 60, "mw_reeds", 3), turf(-960, 170, 80, 150, "mw_reeds", 4),
+        tufts(((-1500, -480), (-1480, 20), (-1000, -360), (-1000, 130), (-1360, -760), (-1500, 240), (-1130, -480),
+               (-1420, -240), (-1010, -760))),
+        P.floor_inlay((cx, cy, 0), "mw_medal", 320, disc=True),
+        P.floor_inlay((-1190, -330, 0), "mw_slab", 64, "+x"), P.floor_inlay((-1330, -210, 0), "mw_slab", 64),
+        # The high altar under the great window, candles and two braziers (warm).
+        block((-1420, 452, CHOIR_Z), (-1292, 492, 72), {"top": "mw_trim", "-y": "mw_relief", "all": "mw_stone"}),
+        block((-1428, 448, 72), (-1284, 496, 78), "mw_trim"),
+        P.candles((-1396, 470, 78), MW), P.candles((-1316, 470, 78), MW),
+        P.brazier((-1496, 384, CHOIR_Z), MW, FIRE), P.brazier((-1000, 384, CHOIR_Z), MW, FIRE),
+        P.brazier((-1000, -220, 0), MW, FIRE), P.brazier((-1500, 220, 0), MW, FIRE), D.dress(ns, "nave", YARD),
     ]
-    # Glass windows (fullbright mw_glass) above head height, and the cool lamps.
-    for x in (1824, 2016, 2208):
-        out.append(P.decal((x, 640, 192), "+y", "mw_glass", 64, 128))
-    for y in (800, 1056):
-        out.append(P.decal((2432, y, 224), "-x", "mw_glass", 64, 96))
-    out += [P.arcane_lantern((1728, 1024, 176), "+x", MW, colour=GLASS_LAMP),
-            P.arcane_lantern((2432, 736, 160), "-x", MW, colour=GLASS_LAMP),
-            P.arcane_lantern((2016, 1472, 320), "-y", MW, colour=GLASS_LAMP)]
+    west, east = -1408, -1088
+    out += [pier(west, y, 240) for y in (-560, -344, -128, 304)] + [pier(west, 88, 112)]
+    out += [pier(east, y, 240) for y in (-344, 88, 304)] + [pier(east, y, 104) for y in (-560, -128)]
+    # Two bays of the west arcade still stand, one of the east.
+    for x, y in ((west, -452), (west, -236), (east, 196)):
+        out += [P.arch((x, y, 264), "y", 164, 2, 140, 30, "pointed", "mw_stone", "mw_trim", 6),
+                block((x - 15, y - 108, 264), (x + 15, y - 82, 404), "mw_stone"),
+                block((x - 15, y + 82, 264), (x + 15, y + 108, 404), "mw_stone"),
+                block((x - 19, y - 108, 404), (x + 19, y + 60, 412), "mw_trim")]
+    # Fallen stone: crouch cover on the site, one head-high heap on the way in.
+    out += [drum(cx + 90, cy - 116, "x", 136), drum(-1270, -430, "y", 150), drum(-1130, -690, "x", 120),
+            tomb(cx - 40, cy + 170, "x"), fragment(-1168, -560, "x", 112, 1), turf(-1168, -560, 92, 50, "mw_moss", 6),
+            rubble(-1010, -520, 34, 6), rubble(-1330, -740, 30, 2)]
+    # Skill route: rubble crouch-jumps onto a piece of the triforium that still hangs on the west wall.
+    out += [skill_step(-1536, -716, -1460, -656, 56, "-y"), skill_step(-1536, -656, -1460, -596, 112, "-y"),
+            skill_step(-1536, -596, -1460, -400, 168, "-y"),
+            P.low_wall((-1466, -520, 168), (-1466, -400, 168), P.COVER_CROUCH, 12, "mw_stone", "mw_trim")]
+    out += [P.ivy((x, y, z), f, w, h, t) for x, y, z, f, w, h, t in (
+        (-1536, -200, 280, "+x", 384, 192, "{mw_vine"), (-1536, 160, 280, "+x", 192, 128, "{ak_ivy"),
+        (-960, -420, 280, "-x", 256, 160, "{mw_vine"), (-960, 180, 280, "-x", 256, 128, "{ak_ivy"),
+        (-1040, -800, 280, "+y", 160, 160, "{mw_vine"), (-1460, -800, 280, "+y", 100, 128, "{ak_ivy"))]
+    out += [P.hanging((-960, y, 108), "-x", "mw_relief", 128) for y in (-440, 250)]
+    out += [P.hanging((-1536, y, 108), "+x", "mw_relief", 128) for y in (-20, 420)]
+    out += [P.statue((-1000, 468, CHOIR_Z), "-y", "mage", "mw_column", "mw_trim"),
+            P.plaque((-864, -208, 64), "+x", "A"),
+            P.plaque((-832, -808, 64), "+x", "A"), P.plaque((-1232, 640, 64), "+y", "A")]
     return out
 
 
-def _corbel_candles(x: float, y: float, facing: str, z: float = 120) -> P.Prefab:
-    """A stone corbel on a wall with a cluster of candles on it."""
-    dx, dy = P.FACINGS[facing]
-    lo = (min(x, x + 20 * dx) - (0 if dx else 12), min(y, y + 20 * dy) - (12 if dx else 0), z - 8)
-    hi = (max(x, x + 20 * dx) + (0 if dx else 12), max(y, y + 20 * dy) + (12 if dx else 0), z)
-    return P.Prefab(detail=[box(lo, hi, "mw_trim")]) + P.candles((x + 10 * dx, y + 10 * dy, z), MW)
+def skill_step(x0: float, y0: float, x1: float, y1: float, top: float, lip: str, z: float = 0) -> P.Prefab:
+    """A block of a crouch-jump route: the edge one climbs over wears a strip of the skill trim (P23)."""
+    edge = (x0, y0 - 2, x1, y0) if lip == "-y" else (x0 - 2, y0, x0, y1)
+    return slab((x0, y0, z), (x1, y1, z + top), {"top": "mw_flag", "all": "mw_stone"}) + \
+        block((edge[0], edge[1], z + top - 12), (edge[2], edge[3], z + top), P.SKILL_TRIM)
 
 
-def _dress_interiors() -> list[P.Prefab]:
-    """The drowned abbey's rooms: plinth, moss and string courses, pilasters
-    with blind arches in the passages, statues in niches, tombs, broken pews
-    and fallen masonry (one head-high and one or two chest-high pieces on
-    every long line)."""
-    nave_s = 352            # the nave's string course (above the triforium door)
+def _great_window(ns: NegativeSpace) -> list[P.Prefab]:
+    """The nave's great window (landmark): a gable end that stands alone against the sky, four
+    lights under two arches and a rose; the glass of two lights is still there."""
+    cx, half, z0, spring, top = -1264, 160, SILL_Z, 352, 592
+    f = P.Frame((cx, 526, 0), "-y")          # t runs along +x
+    wall, s0, s1 = "mw_stone", -14, 14
+    out = P.arch((cx, 526, ROOF_Z), "x", 2 * half, spring - ROOF_Z, top - ROOF_Z, 28, "pointed", wall, "mw_trim", 10)
+    det = [f.prism_s([(-272, ROOF_Z), (-half, ROOF_Z), (-half, 592), (-272, 540)], s0, s1, wall),
+           f.prism_s([(half, ROOF_Z), (236, ROOF_Z), (236, 490), (half, 566)], s0, s1, wall),
+           f.prism_s([(236, ROOF_Z), (304, ROOF_Z), (304, 420), (236, 452)], s0, s1, wall),
+           f.prism_s([(-half, top), (0, top), (0, 666)], s0, s1, wall),
+           f.prism_s([(0, top), (84, top), (84, 627), (0, 666)], s0, s1, wall),
+           f.prism_s([(84, top), (half, top), (118, 604)], s0, s1, wall),
+           # The coping, the pinnacle on the whole side, a cross on the apex.
+           f.prism_s([(-280, 536), (0, 666), (0, 676), (-280, 546)], s0 - 4, s1 + 4, "mw_trim"),
+           f.box(s0 - 2, s1 + 2, -272, -240, 540, 596, "mw_stone"), f.box(-4, 4, -5, 5, 670, 700, "mw_trim"),
+           f.box(-4, 4, -14, 14, 684, 691, "mw_trim")]
+    det.append(P.solid_between([f.pt(s, t, 596) for s, t in ((-18, -274), (-18, -238), (18, -238), (18, -274))],
+                               [f.pt(s, t, 640) for s, t in ((-2, -258), (-2, -254), (2, -254), (2, -258))], "mw_trim"))
+    # Tracery: mullions, two sub-arches, a small arch over each light, the rose.
+    det += [f.box(-6, 6, t - w, t + w, z0, spring + h, "mw_trim") for t, w, h in ((-80, 4, 0), (0, 6, 40), (80, 4, 0))]
+    det += [b for t in (-80, 80) for b in pointed(f, t, spring, 148, 9, -6, 6, "mw_trim", 6)]
+    det += [b for t in (-116, -42, 42, 116) for b in pointed(f, t, spring, 62, 6, -4, 4, "mw_trim", 4)]
+    det += arc(f, 0, 506, 44, 54, 0, 360, 16, -6, 6, "mw_trim")
+    det += [b for i in range(6) for b in arc(f, 25 * math.cos(math.radians(60 * i)),
+                                             506 + 25 * math.sin(math.radians(60 * i)),
+                                             13, 18, 60 * i - 130, 60 * i + 130, 7, -4, 4, "mw_trim")]
+    det.append(f.box(-7, 7, -half, half, z0 + 66, z0 + 73, "mw_trim"))
+    # What is left of the glass: two whole lights, shards in the others.
+    glass = [f.box(-1, 1, -156, -85, z0, spring, "mw_glass"), f.box(-1, 1, 6, 76, z0, spring - 60, "mw_glass"),
+             f.prism_s([(-76, z0), (-6, z0), (-6, z0 + 120), (-76, z0 + 60)], -1, 1, "mw_glass"),
+             f.prism_s([(84, z0), (156, z0), (84, z0 + 90)], -1, 1, "mw_glass")]
+    sill = block((cx - half - 12, 506, SILL_Z - 8), (cx + half + 12, 512, SILL_Z), "mw_trim")
+    return [out, P.Prefab(detail=det, ghost=glass), sill, P.ivy((-1120, 512, 420), "-y", 100, 220, "{mw_vine"),
+            P.ivy((-1488, 512, 500), "-y", 96, 240, "{ak_ivy"), P.ivy((-1040, 512, 400), "-y", 128, 192, "{mw_vine")]
+
+
+def _nave_skyline(ns: NegativeSpace) -> list[P.Prefab]:
+    """The clerestory on the west wall (three windows of six), the crossing's stub, the slype's roof."""
+    out = []
+    bay, first = 216, -776
+    heights = (90, 176, 176, 210, 96, 176, 176)
+    for i, h in enumerate(heights):
+        y = first + bay * i
+        out.append(block((-1566, max(-832, y - 24), ROOF_Z), (-1538, min(540, y + 24), ROOF_Z + h), "mw_stone"))
+    for i in (1, 2, 5):
+        y = first + bay * i + bay / 2
+        f = P.Frame((-1552, y, ROOF_Z), "+x")
+        width = min(168, 2 * (516 - y)) if i == 5 else 168
+        out += [P.arch((-1552, y, ROOF_Z), "y", width, 34, 168, 28, "pointed", "mw_stone", "mw_trim", 6),
+                block((-1572, y - bay / 2, ROOF_Z + 168), (-1532, min(540, y + bay / 2), ROOF_Z + 178), "mw_trim"),
+                P.Prefab(detail=[f.box(-4, 4, -4, 4, 0, 96, "mw_trim")]
+                         + [b for t in (-42, 42) for b in pointed(f, t, 34, 72, 7, -4, 4, "mw_trim", 4)])]
+    out += [rubble(-1556, y, 30, 4, ROOF_Z) for y in (-640, 0)]
+    # The crossing: a pier that still carries the spring of the tower arch over the choir.
+    f = P.Frame((-930, 440, 0), "-y")
+    out += [slab((-960, 408, ROOF_Z), (-896, 472, 560), "mw_stone"),
+            block((-968, 400, 404), (-888, 480, 418), "mw_trim"),
+            P.Prefab(detail=arc(f, -230, 418, 204, 232, 6, 58, 7, -18, 18, "mw_stone")
+                     + [ngon(-928, 440, 40, 22, 560, 600, "mw_stone", 7, 0, (8, 6))])]
+    out += [lean_roof((-960, -520), (-960, 80), "-x", 96, 120), chimney(-900, -300, 150),
+            lean_roof((-1536, -800), (-960, -800), "+y", 32, 30)]
+    return out
+
+
+def _slype(ns: NegativeSpace) -> list[P.Prefab]:
+    return [
+        *(D.dress(ns, r, D.Style(cornice="mw_trim")) for r in ("slype_e", "slype_m")),
+        P.statue((-744, -36, 0), "-y", "mage", "mw_column", "mw_trim"), patch(-832, -448, -736, 0, "mw_tile"),
+        candle_corbel(-864, -330, "+x", 134), candle_corbel(-704, -180, "-x", 134),
+        candle_corbel(-600, -288, "-y", 134),
+        P.vault_ribs((-736, -448, 0), (-480, -288, 192), "y", 128, 12, 40, 12, "mw_trim"),
+        P.vault_ribs((-864, -448, 0), (-704, 0, 192), "x", 128, 12, 40, 12, "mw_trim"),
+        P.crate((-840, -420, 0), 40, P.COVER_CROUCH, "fm_crate"),
+    ]
+
+
+def _cloister(ns: NegativeSpace) -> list[P.Prefab]:
+    """Mid: the arcade ring round the garth. The walks are 176 wide under a slate lean-to."""
+    g, w = 304, 480
+    out = []
+    for start, along in (((-g, -g, 0), "+x"), ((-g, g, 0), "+x"), ((-g, -g, 0), "+y"), ((g, -g, 0), "+y")):
+        out.append(P.arcade(start, along, 4, 144, 104, 192, 28, 32, "pointed", "mw_stone", "mw_trim"))
+    out += [cluster(x, y, 192) for x in (-g, g) for y in (-g, g)]
+    # Dwarf walls (crouch cover) with a pair of colonnettes close the end bays; the two middle bays are open.
+    for a0, a1 in ((-g + 20, -g + 144), (g - 144, g - 20)):
+        for k in (-g, g):
+            mid = (a0 + a1) / 2
+            out += [P.low_wall((a0, k, 0), (a1, k, 0), P.COVER_CROUCH, 24, "mw_stone", "mw_trim"),
+                    P.low_wall((k, a0, 0), (k, a1, 0), P.COVER_CROUCH, 24, "mw_stone", "mw_trim"),
+                    P.Prefab(detail=[ngon(*c, 6, 6, 40, 186, "mw_column", 8) for c in ((mid, k), (k, mid))])]
+    # The walks' roofs: a boarded ceiling on beams, slate above, hipped at the corners.
+    for x0, y0, x1, y1, across in ((-w, -w, w, -g + 16, "y"), (-w, g - 16, w, w, "y"),
+                                   (-w, -g + 16, -g + 16, g - 16, "x"), (g - 16, -g + 16, w, g - 16, "x")):
+        out += [slab((x0, y0, 192), (x1, y1, 208), {"bottom": "mw_board", "all": "mw_trim"}),
+                P.beams((x0, y0, 0), (x1, y1, 192), across, 144, 12, 12, "ak_timber", corbels=False)]
+    for a, b, facing in (((-w, 288), (w, 288), "-y"), ((-w, -288), (w, -288), "+y"), ((288, -w), (288, w), "-x"),
+                         ((-288, -w), (-288, w), "+x")):
+        out.append(lean_roof(a, b, facing, 192, 70, 208))
+    # Stone benches and lights along the walks.
+    out += [slab((-240, -480, 0), (240, -464, 16), {"top": "mw_trim", "all": "mw_stone"}),
+            slab((464, -240, 0), (480, 240, 16), {"top": "mw_trim", "all": "mw_stone"}),
+            slab((-480, -200, 0), (-464, 280, 16), {"top": "mw_trim", "all": "mw_stone"})]
+    # Encaustic bands across the walks in front of the four ways in, lanterns under the beams.
+    out += [patch(x0, y0, x1, y1, "mw_tile") for x0, y0, x1, y1 in (
+        (320, -464, 464, -320), (-464, 320, -320, 464), (-464, -448, -320, -288), (320, 320, 464, 480))]
+    out += [P.hanging_lantern((x, y, 192), 34, MW, glass="mw_candle") for x, y in (
+        (392, -392), (-392, -368), (-392, 392), (392, 400), (0, -392), (0, 392))]
+    out += [candle_corbel(x, y, f, 134) for x, y, f in ((-480, 60, "+x"), (480, 40, "-x"), (0, -480, "+y"),
+                                                         (100, 480, "-y"))]
+    out += [P.plaque((-480, -232, 64), "+x", "A"), P.plaque((480, 280, 64), "-x", "B")]
+    return out
+
+
+def _garth(ns: NegativeSpace) -> list[P.Prefab]:
+    """The garth: moss, crossing paths, the lavatorium (landmark) that hides one half from the
+    other, an old yew, a tomb, and the hole where the undercroft's vault fell in."""
+    return [
+        patch(-284, -284, 148, 284, "mw_moss"), patch(148, -148, 284, 284, "mw_moss"),
+        patch(-40, -304, 40, 304, "mw_flag", 1), patch(-304, -40, 304, 40, "mw_flag", 1),
+        lavatorium(0, 0), yew(-204, 196, 0, 0.74, 2), tomb(-196, -212, "x", 96),
+        P.urn((212, 212, 0), "mw_trim", "mw_reeds"), shrub(-244, -110, 1),
+        shrub(110, 240, 2), shrub(230, 120, 3),
+        # The hole: a kerb of fallen stones on its two open sides.
+        P.low_wall((152, -168, 0), (152, -240, 0), P.COVER_CROUCH, 20, "mw_stone", "mw_trim"),
+        rubble(236, -140, 26, 5),
+    ]
+
+
+def lavatorium(x: float, y: float) -> P.Prefab:
+    """The monks' washing fountain: a basin, a drum with the saints' slabs, a dripping bowl, a figure."""
+    out = basin(x, y, 142, P.COVER_CROUCH, 30)
+    out.detail += [ngon(x, y, 88, 88, 0, 14, "mw_trim"), *panelled(x, y, 83, 14, 112, "mw_relief").detail,
+                   ngon(x, y, 84, 118, 112, 132, "mw_trim"), ngon(x, y, 118, 118, 132, 142, "mw_trim"),
+                   ngon(x, y, 106, 106, 142, 143, "mw_moss"), ngon(x, y, 40, 26, 143, 160, "mw_stone")]
+    for i in range(8):
+        a = math.radians(22.5 + 45 * i)
+        out.detail.append(ngon(x + 83 * math.cos(a), y + 83 * math.sin(a), 8, 8, 14, 112, "mw_plaster", 6))
+    # Water runs over the bowl's lip on its four diagonals.
+    for a in (45, 135, 225, 315):
+        cx, cy = round(x + 121 * math.cos(math.radians(a))), round(y + 121 * math.sin(math.radians(a)))
+        out.world.append(box((cx - 3, cy - 3, 30), (cx + 3, cy + 3, 132), "*mw_water"))
+    return out + P.statue((x, y, 124), "-y", "mage", "mw_column", "mw_trim", scale=1.1)
+
+
+def bell_tower(x: float, y: float, half: float = 84) -> P.Prefab:
+    """The bell tower over the cloister's corner (landmark of the skyline): two stages, a belfry
+    with a bell, pinnacles, a slate spire."""
+    z0, z1, z2, z3 = ROOF_Z, 470, 596, 702
+    h = half
+    out = P.Prefab(detail=[box((x - h, y - h, z0), (x + h, y + h, z1), "mw_bigstone"),
+                           box((x - h - 6, y - h - 6, z1), (x + h + 6, y + h + 6, z1 + 10), "mw_trim"),
+                           box((x - h - 6, y - h - 6, z2), (x + h + 6, y + h + 6, z2 + 10), "mw_trim"),
+                           box((x - h + 14, y - h + 14, z1 + 10), (x + h - 14, y + h - 14, z1 + 12), "mw_board")])
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            cx, cy = x + sx * (h - 10), y + sy * (h - 10)
+            out.detail += [box((cx - 10, cy - 10, z1 + 10), (cx + 10, cy + 10, z2), "mw_stone"),
+                           ngon(cx, cy, 12, 1, z2 + 10, z2 + 60, "mw_trim", 4, 45)]
+    for facing in P.FACINGS:
+        dx, dy = P.FACINGS[facing]
+        at = (x + dx * (h - 10), y + dy * (h - 10), z1 + 10)
+        out += P.arch(at, "y" if dx else "x", 2 * h - 40, 18, z2 - z1 - 10, 20, "pointed", "mw_stone", "mw_trim", 5)
+        out += P.hanging((x + dx * h, y + dy * h, z0 + 64), facing, "mw_candle", 96)
+    out.detail += [ngon(x, y, 32, 14, z1 + 34, z1 + 80, "vt_brass", 10), ngon(x, y, 5, 5, z1 + 80, z2, "wood_beam1", 6),
+                   ngon(x, y, (h - 8) * 1.414, 2, z2 + 10, z3, "mw_slate", 4, 45)]
+    return out
+
+
+def _cloister_skyline(ns: NegativeSpace) -> list[P.Prefab]:
+    """What rises over the cloister's walls: the bell tower, the ranges' roofs, chimneys, a yew."""
+    return [
+        bell_tower(-570, 556), D.dress(ns, "cloister", YARD),
+        lean_roof((-480, -480), (-480, 470), "+x", 128, 130), lean_roof((480, -480), (480, 480), "-x", 80, 90),
+        lean_roof((-480, -480), (480, -480), "+y", 80, 90),
+        shingled(P.gable_roof((-460, 500, ROOF_Z), (540, 668, ROOF_Z + 130), "x", "mw_slate", "mw_bigstone", 20)),
+        chimney(-600, -120, 190), chimney(-600, 190, 170), chimney(200, 584, 190), chimney(520, 200, 130),
+    ]
+
+
+def _undercroft(ns: NegativeSpace) -> list[P.Prefab]:
+    """The flooded undercroft (the low route): wading water that storm spells electrify, squat
+    pillars under vault ribs, a dry ledge along two walls (skill route) and the light of the hole."""
+    rise = UC_CEIL + 80
     out = [
-        # Chapter passage (the mid choke): blind arcades either side, candles.
-        dress((-448, -704), (-448, -160), "+x", 224, bay=272, spring=80),
-        dress((-256, -704), (-256, -160), "-x", 224, bay=272, spring=80),
-        _corbel_candles(-432, -432, "+x"), _corbel_candles(-272, -432, "-x"),
-        # Slype: blind arcades, a broken pew (chest-high), a saint (head-high) at the jog.
-        dress((-1728, 64), (-1280, 64), "+y", 192, bay=224, spring=80),
-        dress((-1728, 256), (-1280, 256), "-y", 192, bay=224, spring=80),
-        dress((-1088, 64), (-1088, 320), "-x", 192, bay=256, spring=64),
-        dress((-1088, 320), (-640, 320), "+y", 192, bay=224, spring=80),
-        dress((-1088, 512), (-1024, 512), "-y", 192), dress((-928, 512), (-640, 512), "-y", 192),
-        P.bench((-1504, 96, 0), "+y", 128, back=True), statue(-1120, 96, "-x"), statue(-976, 552, "-y", candle=True),
-        _corbel_candles(-1504, 240, "-y"), _corbel_candles(-864, 336, "+y"),
-        # Nave: plinth, moss and string courses on every face, saints in the
-        # west niches, tombs and broken pews down the south lane, fallen vault.
-        dress((-2368, -640), (-2368, -416), "+x", 512, string=nave_s),
-        dress((-2368, -320), (-2368, 400), "+x", 512, string=nave_s),
-        dress((-2368, 496), (-2368, 1024), "+x", 512, string=nave_s),
-        dress((-2368, 1216), (-2368, 1472), "+x", 512, string=nave_s),
-        dress((-1792, -640), (-1792, 64), "-x", 512, string=nave_s),
-        dress((-1792, 256), (-1792, 1472), "-x", 512, string=nave_s),
-        dress((-2368, -640), (-2080, -640), "+y", 512, string=nave_s),
-        dress((-2368, 1472), (-2224, 1472), "-y", 512, string=nave_s),
-        dress((-1936, 1472), (-1792, 1472), "-y", 512, string=nave_s),
-        statue(-2400, -368, "+x", candle=True), statue(-2400, 448, "+x", candle=True),
-        tomb(-2224, -480, "y", candle=True), tomb(-1968, -448, "x"),
-        P.bench((-2064, -96, 0), "+y", 128, back=True), P.bench((-2176, 352, 0), "+y", 160, back=True),
-        masonry(-2272, -560, 3), masonry(-2240, 704, 6),
-        # Narthex: courses, a blind arcade on the east wall, a tomb, a saint, rubble.
-        dress((-2368, -704), (-2080, -704), "-y", 288, string=200),
-        dress((-2176, -1088), (-1792, -1088), "+y", 288, string=200),
-        dress((-2368, -1088), (-2368, -1024), "+x", 288, string=200),
-        dress((-2368, -832), (-2368, -704), "+x", 288, string=200),
-        dress((-1792, -1088), (-1792, -704), "-x", 288, bay=192, string=200, spring=96),
-        tomb(-2208, -880, "x", candle=True), statue(-1840, -1040, "-x"), masonry(-2304, -768, 8),
-        # Chapter house: courses, saints in the side niches, a tomb by the passage.
-        dress((-256, -704), (448, -704), "-y", 288, string=208),
-        dress((-448, -1216), (256, -1216), "+y", 288, string=208),
-        dress((-448, -1216), (-448, -1024), "+x", 288, string=208),
-        dress((-448, -928), (-448, -704), "+x", 288, string=208),
-        dress((448, -1216), (448, -1024), "-x", 288, string=208),
-        dress((448, -928), (448, -704), "-x", 288, string=208),
-        statue(-488, -976, "+x", candle=True), statue(488, -976, "-x", candle=True), tomb(-96, -816, "x", candle=True),
-        # Sluice house: courses and the wreck of a punt (chest-high cover).
-        dress((2240, -1088), (2816, -1088), "+y", 256, string=176),
-        dress((2560, -640), (3008, -640), "-y", 256, string=176),
-        dress((3008, -1088), (3008, -640), "-x", 256, string=176),
-        boat(2720, -928, 0, 192, 80), P.barrels((2912, -704, 0), 3, sides="wood_beam1"),
+        P.Prefab(world=stairs((-128, -704, UC_Z), "-y", 160, 16, 24, 12, "mw_trim")
+                 + stairs((656, -48, UC_Z), "+y", 160, 16, 24, 12, "mw_trim")),
+        P.water_pool((-208, -760, UC_Z), (432, -16, UC_WATER), "*mw_water"),
+        P.water_pool((432, -208, UC_Z), (736, 0, UC_WATER), "*mw_water"),
+        skill_step(-208, -600, -144, -80, 56, "-y", UC_Z), skill_step(-208, -80, 432, -16, 56, "-x", UC_Z),
+        P.vault_ribs((-208, -992, 0), (-48, -672, 144), "x", 96, 12, 32, 12, "mw_trim"),
+        P.vault_ribs((576, 0, 0), (736, 240, 144), "x", 96, 12, 32, 12, "mw_trim"),
+        P.vault_ribs((432, -208, 0), (576, -48, UC_CEIL), "y", 72, 12, 40, 12, "mw_trim"),
     ]
+    around = [(45 * i, 108 if i % 2 else 92) for i in range(8)]
+    for x, y in ((-16, -500), (-16, -230), (312, -500), (344, -290)):
+        out += [P.Prefab(detail=[ngon(x, y, 34, 34, UC_Z, UC_Z + 16, "mw_trim"),
+                                 ngon(x, y, 24, 24, UC_Z + 16, rise - 166, "mw_column", 8),
+                                 ngon(x, y, 24, 36, rise - 166, rise - 150, "mw_trim")]),
+                vault(x, y, rise - 156, UC_CEIL, around)]
+    # Sarcophagi stand in the water (crouch cover), a heap of the fallen vault under the hole.
+    out += [tomb(130, -600, "x", 112, UC_Z), tomb(380, -400, "y", 96, UC_Z),
+            P.candles((96, -612, UC_Z + 40), MW), P.candles((368, -440, UC_Z + 40), MW),
+            P.candles((-176, -420, UC_Z + 56), MW),
+            rubble(120, -170, 30, 1, UC_Z),
+            P.hanging((-208, -850, -34), "+x", "mw_relief", 112), candle_corbel(-48, -850, "-x", 24),
+            P.hanging((576, 100, -34), "+x", "mw_relief", 112), candle_corbel(736, 100, "-x", 24),
+            P.hanging((-208, -640, UC_Z + 60), "+x", "mw_relief", 96), P.urn((-176, -48, UC_Z + 56), "mw_stone"),
+            P.stalactites((60, -350, UC_CEIL), "mw_stone", 28, 2),
+            P.stalactites((400, -580, UC_CEIL), "mw_stone", 24, 5)]
+    out += [vigil_lamp(x, y, f, z) for x, y, f, z in ((432, -330, "-x", -88), (100, -672, "+y", -88),
+                                                      (736, -128, "-x", -88), (-208, -330, "+x", -76),
+                                                      (150, -16, "-y", -76))]
     return out
 
 
-def _dress_marsh() -> list[P.Prefab]:
-    """The outdoor half: lantern posts every 384 along the walks (landmarks),
-    reeds and dead trees in the water, boats and net racks, and a ruined arch
-    over each long leg (piers are standing cover at the lane's edges)."""
-    out = [lantern_post(x, -2616, "+y") for x in (-480, 480)]
-    out += [lantern_post(x, -2640, "+y") for x in (-2560, -2176, -1792, -1408)]
-    out += [lantern_post(-2768, y, "+x") for y in (-2080, -1696, -1312, -944)]
-    out += [lantern_post(x, -2640, "+y") for x in (1408, 1792, 2176, 2560, 2944)]
-    out += [lantern_post(3024, y, "-x") for y in (-2016, -1632, -1248)]
-    out += [lantern_post(-2360, -1176, "+x")]
-    out += [reeds(x, y, count=4) for x, y in ((448, -2752), (-16, -2768), (400, -2650), (-2400, -2760), (-1984, -2770),
-                                     (-1600, -2750), (-1300, -2770), (-2848, -2150), (-2830, -1700),
-                                     (-2850, -900), (1300, -2770), (2050, -2760), (2860, -2770), (3080, -2150),
-                                     (3090, -1600))]
-    out += [dead_tree(-448, -2720, seed=1), dead_tree(-2240, -2752, seed=0), dead_tree(-1408, -2760, seed=1),
-            dead_tree(-2848, -1280, seed=0), dead_tree(1600, -2760, seed=1), dead_tree(2560, -2750, seed=0),
-            dead_tree(3080, -1300, seed=1)]
-    out += [boat(-1800, -2730, WATER_TOP - 16, 224, 80), boat(2200, -2730, WATER_TOP - 16, 224, 80),
-            net_rack(-2100, -2700, "x"), net_rack(1700, -2690, "x")]
-    out += [ruined_arch(-1856, -2448, "y", 224), ruined_arch(-2656, -1520, "x", 128, pier=32),
-            ruined_arch(2240, -2416, "y", 288), ruined_arch(2912, -1504, "x", 128, pier=32)]
+def vigil_lamp(x: float, y: float, facing: str, z: float) -> P.Prefab:
+    """A blue-green glass lamp in an iron bracket on a wall."""
+    f = P.Frame((x, y, z), facing)
+    return P.Prefab(detail=[f.box(0, 14, -2, 2, 14, 18, "metal_plate1"), f.box(6, 22, -8, 8, -12, 8, "vt_crystal"),
+                            f.box(4, 24, -10, 10, 8, 14, "metal_plate1"),
+                            f.box(4, 24, -10, 10, -16, -12, "metal_plate1")],
+                    entities=[point_entity("light", f.pt(40, 0, -4), light=210, _color=(176, 224, 206), wait=0.6)])
+
+
+def _larder(ns: NegativeSpace) -> list[P.Prefab]:
+    """The cellarer's larder: smoked eels on hooks, barrels, a cutting table."""
+    out = [
+        D.dress(ns, "larder", D.Style(cornice="wood_beam1", cornice_size=12, beams="wood_beam1", beam_every=128)),
+        P.table((900, -800, 0), "+x", 96, 44, "ak_planks", "wood_beam1"),
+        P.barrels((768, -344, 0), 3, sides="fm_barrel"),
+        P.crate_stack((848, -600, 0), "tall", "fm_crate"), P.barrel((950, -520, 0), 16, "fm_barrel"),
+        P.bookshelf((976, -690, 0), "-x", 128, 112, books="ak_rack", frame="wood_beam1"),
+        P.hanging_lantern((856, -470, 192), 40, MW, glass="mw_candle"),
+        P.hanging_lantern((620, -752, 176), 32, MW, glass="mw_candle"),
+        P.cobweb((976, -832, 176), "-x", 48),
+    ]
+    out += [P.chain((x, y, 192), 34) for x, y in ((800, -700), (800, -640), (920, -420), (800, -440))]
+    out += [P.Prefab(detail=[ngon(x, y, 9, 4, 128, 148, "ak_rooftile", 7), ngon(x, y, 4, 2, 148, 160, "plaster1", 5)])
+            for x, y in ((800, -700), (920, -420))]
+    out += [P.Prefab(detail=[ngon(x + k, y, 1, 3, 126, 160, "fm_slate", 5) for k in (-5, 1, 7)])
+            for x, y in ((800, -640), (800, -440))]
     return out
 
 
-def bank(cx: float, cy: float, facing: str, length: float) -> P.Prefab:
-    """The far shore: a steep dark bank (128 above the water) against the sky
-    wall, ``facing`` into the marsh; too steep to be a floor."""
-    f = P.Frame((cx, cy, 0), facing)
-    return P.Prefab(detail=[f.prism_t([(0, POOL_Z), (112, POOL_Z), (0, 128)], -length / 2, length / 2, "mw_mud")])
-
-
-def islet(x: float, y: float, seed: int) -> P.Prefab:
-    """A low mud islet in the marsh, its top just above the water."""
-    return P.boulder((x, y, POOL_Z), 112, P.COVER_STAND, texture="mw_reeds", seed=seed)
-
-
-def broken_column(x: float, y: float, height: float = 224) -> P.Prefab:
-    """A column standing in the water, broken off at ``height``."""
-    return P.column((x, y), 24, 0, height, "mw_stone", "mw_trim")
-
-
-def _open_marsh() -> list[P.Prefab]:
-    """The outer side of the landing, the boardwalks and the causeways: open
-    water to a low dark bank under the sky, behind full-height clips on the
-    railings (and across the two lane ends that now open onto the water).
-    Islets with a ruined arch or a broken column, reed beds, dead trees, posts
-    and a half-sunk boat; nothing tall within 200 of a railing. Floors stay
-    within the envelope band (the far water's floor is sky)."""
-    # The far water is a 4-unit surface in a brush entity (nobody can reach it
-    # past the clips): one face per stretch, no liquid leafs in the world
-    # and no cuts round the reeds and islets standing in it (map memory).
-    out = [P.Prefab(entities=[brush_entity("func_wall", [
-        box((x0, y0, WATER_TOP - 4), (x1, y1, WATER_TOP), "*mw_water") for _, (x0, y0), (x1, y1) in FAR])])]
-    out += [P.Prefab(world=[box((-2752, -2624, 0), (-2736, -2272, SKY_Z), "clip"),
-                            box((2992, -2624, 0), (3008, -2208, SKY_Z), "clip")]),
-            P.fence((-2756, -2624, 0), (-2756, -2272, 0), texture="mw_board", post_every=192),
-            P.fence((3012, -2624, 0), (3012, -2208, 0), texture="mw_board", post_every=192)]
-    # The far shore.
-    out += [bank(0, -3296, "+y", 1024), bank(-1984, -3328, "+y", 1536), bank(-3072, -3328, "+y", 640),
-            bank(-3392, -2800, "+x", 1056), bank(-3392, -1520, "+x", 1504), bank(2112, -3328, "+y", 1792),
-            bank(3328, -3328, "+y", 640), bank(3648, -2768, "-x", 1120), bank(3648, -1680, "-x", 1056)]
-    # Islets with ruins.
-    out += [islet(-2000, -3136, 1), ruined_arch(-2000, -3136, "x", 128, pier=32, segments=4),
-            islet(-1424, -3056, 2), broken_column(-1424, -3056),
-            islet(2304, -3152, 3), ruined_arch(2304, -3152, "x", 128, pier=32, segments=4),
-            islet(1664, -3072, 4), broken_column(1664, -3072, 160)]
-    # Reed beds, dead trees, posts, a half-sunk boat (the far parts of the
-    # west and east waters stay within 160 of the old walls: the envelope band).
-    beds = [(-352, -2992), (288, -3120), (-2560, -3040), (-2208, -3216), (-1728, -3200), (-1280, -3216),
-            (-2944, -2944), (-2960, -2496), (-2944, -2080), (-2960, -1792), (-2944, -1184), (1440, -3200),
-            (1984, -3216), (2752, -3120), (3184, -2944), (3184, -2464), (3184, -1952), (3184, -1360)]
-    for i, (x, y) in enumerate(beds):
-        out.append(reeds(x + 8 * (i % 3), y, WATER_TOP - 4, 3))
-    out += [dead_tree(x, y, WATER_TOP - 4, 268, seed=i) for i, (x, y) in enumerate(
-        ((320, -3184), (-2400, -3200), (-1120, -3104), (-2960, -2768), (-2960, -1600), (2048, -3104),
-         (2944, -3200), (3184, -2640), (3184, -1792)))]
-    out += [P.Prefab(detail=[box((x - 6, y - 6, WATER_TOP - 4), (x + 6, y + 6, 72), "wood_beam1")])
-            for x, y in ((-128, -2944), (160, -3040), (-1600, -2992), (-2960, -1376), (2560, -3008), (3200, -1600))]
-    out += [P.Prefab(detail=[d for d in boat(-160, -3088, WATER_TOP - 32, 224, 80).detail]),
-            boat(2016, -2960, WATER_TOP - 32, 192, 80)]
+def boardwalk(x0: float, y0: float, x1: float, y1: float, along: str) -> P.Prefab:
+    """A plank walk 8 above the mud: planks across the way on two bearers, a post at each corner."""
+    out = P.Prefab(world=[box((x0, y0, 0), (x1, y1, 8), {"top": "fm_deck", "all": "wood_beam1"})])
+    ends = [(x, y) for x in (x0 - 4, x1 + 4) for y in (y0 + 16, y1 - 16)] if along == "y" else \
+        [(x, y) for x in (x0 + 16, x1 - 16) for y in (y0 - 4, y1 + 4)]
+    out.ghost += [ngon(x, y, 5, 5, 0, 26, "wood_beam1", 6) for x, y in ends]
     return out
 
 
-def _lights(m: MapFile) -> None:
-    """Fill lights in every roofed room (doorways excepted: their rooms light
-    them), in the narrow outdoor lanes and over the marsh pools; the site
-    lights. B's rooms take the cool fill."""
-    cool = {"scriptorium", "scr_hall", "uc_n", "uc_stair_n"}
-    dense = {"slype_mid", "slype_w", "chapter_pass", "dorm", "chapter", "uc_n", "cellar", "parlour"}
-    open_yards = {"landing", "boardwalk_s", "nave", "cloister", "causeway_s", "boardwalk_w"}
-    soft = replace(MW, fill=L.Fixture(150, 0.6), fill_spacing=512)
-    for name, mins, maxs, _, sky in AIR:
-        if name in open_yards or name.endswith(("_far", "_far_lo")):
-            continue
-        cx, cy = (mins[0] + maxs[0]) / 2, (mins[1] + maxs[1]) / 2
-        if min(maxs[0] - mins[0], maxs[1] - mins[1]) <= 64:    # doorways: one soft light
-            if name in ("porch", "west_door"):          # lit enough by the marsh's sky
-                continue
-            z = 176 if name.startswith("niche") else max(mins[2], 0) + 112    # above a niche's statue
-            L.light(m, (round(cx), round(cy), z), L.Fixture(150, 0.6))
-            continue
-        z0 = max(mins[2], 0) if sky or maxs[2] <= 0 else mins[2]
-        lo = (mins[0], mins[1], z0)
-        hi = (maxs[0], maxs[1], min(maxs[2], z0 + 288) if maxs[2] > 0 else 288)
-        if name in ("w_range", "e_range"):      # the chimney stack stands where the third light would
-            hi = (maxs[0], 1536, maxs[2])
-            L.light(m, (mins[0] + 64 if mins[0] > 0 else maxs[0] - 64, 1776, 176), L.Fixture(200, 0.5))
-        if name in ("spur", "ditch", "channel", "boardwalk_w"):
-            recipe = MW                         # narrow sky lanes: the dome barely reaches their floors
-        elif sky or maxs[2] <= 0:
-            recipe = soft                       # the marsh pools (scenery)
-        else:
-            recipe = replace(MW, fill_spacing=256 if name == "slype_mid" else 320) if name in dense else MW
-        L.fill_lights(m, lo, hi, recipe, L.COOL if name in cool else L.NEUTRAL)
-    # The cloister walks: fill under the roofs.
-    for x, y in ((-480, -64), (0, -64), (480, -64), (-480, 896), (0, 896), (480, 896), (-480, 416), (480, 416)):
-        L.light(m, (x, y, 176), L.Fixture(200, 0.5))
-    L.site_light(m, (A_CENTRE[0], A_CENTRE[1], 0), "A", MW)
-    L.site_light(m, (B_CENTRE[0], B_CENTRE[1], 0), "B", MW)
+def marsh_rail(y0: float, y1: float, x: float = 1448) -> P.Prefab:
+    """A post-and-rope railing along the water (crouch cover height) with a clip wall behind it."""
+    return P.fence((x, y0, 0), (x, y1, 0), P.COVER_CROUCH, "wood_beam1", 96) + \
+        P.Prefab(world=[box((1456, y0, 0), (1464, y1, 512), "clip")])
+
+
+def net_rack(x: float, y: float, along: str, length: float = 128) -> P.Prefab:
+    """Nets drying on poles (96): they screen, they do not stop a bolt."""
+    f = P.Frame((x, y, 0), "+x" if along == "x" else "+y")
+    hl = length / 2
+    return P.Prefab(detail=[*(ngon(*f.pt(s, 0)[:2], 5, 4, 0, 104, "wood_beam1", 6) for s in (-hl, hl)),
+                            f.box(-hl - 8, hl + 8, -3, 3, 92, 98, "wood_beam1")],
+                    ghost=[f.box(-hl, hl, -1, 1, 14, 92, "{fm_net")])
+
+
+def _marsh_south(ns: NegativeSpace) -> list[P.Prefab]:
+    """The marsh walk: planks over mud between the abbey's buttressed wall and the open water."""
+    out = [
+        D.dress(ns, "marsh_s", YARD), boardwalk(1256, -1120, 1368, -640, "y"), boardwalk(1104, -752, 1256, -640, "x"),
+        boardwalk(1104, -640, 1216, -32, "y"), turf(1050, -820, 60, 330, "mw_reeds", 1),
+        turf(1450, -440, 110, 230, "mw_reeds", 2), turf(1450, -900, 74, 240, "mw_moss", 3),
+        turf(1060, -300, 40, 160, "mw_moss", 4),
+        tufts(((1080, -1060), (1230, -1010), (1400, -820), (1420, -500), (1350, -250), (1070, -420), (1290, -200),
+               (1240, -480), (1430, -1000), (1080, -700))),
+        marsh_rail(-1120, -160), punt(1172, -920, 0, "y", 208), dead_tree(1408, -640, 0, 330, 1),
+        fragment(1320, -560, "x", 128, 2), turf(1320, -560, 86, 44, "mw_moss", 7), rubble(1380, -330, 36, 4),
+        P.crate_stack((1080, -200, 0), "low", "fm_crate"), P.barrel((1424, -1080, 0), 16, "fm_barrel"),
+        P.ivy((1040, -620, 280), "+x", 256, 192, "{mw_vine"), P.ivy((1040, -160, 280), "+x", 192, 128, "{ak_ivy"),
+        P.ivy((1160, -1120, 280), "+y", 128, 160, "{mw_vine"), P.hanging((1040, -560, 108), "+x", "mw_relief", 112),
+        lean_roof((1040, -1120), (1040, -32), "+x", 80, 96), chimney(976, -640, 170), chimney(976, -220, 140),
+        lean_roof((1040, -32), (1476, -32), "-y", 96, 110, gable="fm_timber"),
+    ]
+    out += [P.buttress((1040, y, 0), "+x", 48, 256, 36, "mw_stone") for y in (-1000, -720, -260)]
+    out += [P.hanging((1040, y, 120), "+x", "mw_candle", 96) for y in (-860, -200)]
+    return [*out, weatherboard(-36, -32, 1040, 1456, (1072, 1248)), *_jetty()]
+
+
+def weatherboard(y0: float, y1: float, x0: float, x1: float, door: tuple[float, float]) -> P.Prefab:
+    """The boathouse's end wall toward a yard: upright boards, corner posts, a beam over the door."""
+    d0, d1 = door
+    out = P.Prefab(detail=[box((a, y0, z), (b, y1, ROOF_Z), "fm_timber")
+                           for a, b, z in ((x0, d0, 0), (d0, d1, 176), (d1, x1, 0))])
+    out.detail += [box((x - 6, y0 - 2, 0), (x + 6, y1 + 2, ROOF_Z), "ak_timber")
+                   for x in (x0 + 6, d0 - 6, d1 + 6, x1 - 6)]
+    out.detail.append(box((x0, y0 - 3, 176), (x1, y1 + 3, 190), "ak_timber"))
+    return out
+
+
+def _jetty() -> list[P.Prefab]:
+    """The broken jetty (the map's strafe jump, P23): two planked ends 220 apart outside the
+    boathouse; who falls wades back to the steps on the south end."""
+    x0, x1, lip, far = 1456, 1632, 2, 222
+    plank = {"top": "fm_deck", "all": "wood_beam1"}
+    out = [
+        slab((x0, -160, MERE_Z), (1576, lip, 0), plank), slab((1576, -160, MERE_Z), (x1, -70, 0), plank),
+        slab((1576, -70, MERE_Z), (x1, -46, -14), plank), slab((1576, -46, MERE_Z), (x1, -22, -28), plank),
+        slab((1576, -22, MERE_Z), (x1, far, JETTY_Z), "mw_mud"),
+        slab((1472, lip, MERE_Z), (1576, far, JETTY_Z), "mw_mud"),
+        slab((x0, far, MERE_Z), (x1, 352, 0), plank), P.skill_gap((1524, lip, 0), "+y", far - lip, 104, body="fm_deck"),
+        P.fence((1464, -152, 0), (x1, -152, 0), P.COVER_CROUCH, "wood_beam1"),
+        P.fence((x1 - 6, -152, 0), (x1 - 6, -70, 0), P.COVER_CROUCH, "wood_beam1"),
+        P.fence((1464, 344, 0), (x1, 344, 0), P.COVER_CROUCH, "wood_beam1"),
+        P.fence((x1 - 6, 226, 0), (x1 - 6, 344, 0), P.COVER_CROUCH, "wood_beam1"),
+        P.Prefab(world=[box((x0, -168, 0), (x1 + 8, -160, 512), "clip"),
+                        box((x1, -160, -64), (x1 + 8, 360, 512), "clip"),
+                        box((x0, 352, 0), (x1 + 8, 360, 512), "clip")]),
+        # The boathouse's side to the water: boards, posts, a shuttered light, the roof over it.
+        block((1456, -36, -40), (1478, 260, ROOF_Z), "fm_timber"), P.hanging((1478, 112, 110), "+x", "mw_candle", 88),
+        shingled(P.Prefab(detail=[P.Frame((1472, -32, ROOF_Z - 16), "+x").prism_t(
+            [(26, 0), (26, 8), (-8, 60), (-8, 0)], 0, 288, {"slope": "fm_shingle",
+                                                            "all": "fm_timber"})]), "fm_shingle"),
+        P.barrel((1616, 300, 0), 16, "fm_barrel"), P.lamp_post((1610, -130, 0), 150, MW, glass="mw_candle"),
+    ]
+    out.append(P.Prefab(detail=[ngon(x, y, 7, 6, JETTY_Z, z, "wood_beam1", 6) for x, y, z in
+                                ((1484, 40, 6), (1560, 96, -4), (1500, 160, 10), (1556, 196, -2))]))
+    return out
+
+
+def _boathouse(ns: NegativeSpace) -> list[P.Prefab]:
+    """The boathouse: a punt slung under the rafters, oars, nets and floats."""
+    out = [
+        D.dress(ns, "boathouse", D.Style(beams="fm_timber", beam_every=112, beam_size=16)),
+        punt(1256, 112, 126, "x", 240, 72), P.chain((1190, 112, 192), 30), P.chain((1330, 112, 192), 30),
+        P.crate_stack((1108, 180, 0), "tall", "fm_crate"), P.barrels((1404, 40, 0), 3, sides="fm_barrel"),
+        net_rack(1150, 214, "x", 96), P.hanging_lantern((1392, 150, 192), 40, MW, glass="mw_candle"),
+        P.hanging_lantern((1110, 60, 192), 40, MW, glass="mw_candle"),
+        P.hanging_lantern((1404, 60, 192), 40, MW, glass="mw_candle"),
+        P.hanging_lantern((1190, 180, 192), 40, MW, glass="mw_candle"),
+        P.hanging((1072, 60, 60), "+x", "fm_chart", 64),
+    ]
+    out.append(P.Prefab(ghost=[ngon(1300 + 22 * i, 6, 3, 2, 0, 150, "wood_plank1", 5, 0, (8 - 5 * i, -3))
+                               for i in range(3)]))
+    for name, z in (("boat_s", 176), ("boat_n", 176)):
+        a = ns.get(name)
+        y = a.mins[1] if name == "boat_s" else a.maxs[1]
+        out.append(P.door_frame(((a.mins[0] + a.maxs[0]) / 2, y, 0), "x", a.maxs[0] - a.mins[0], z, 8, "fm_timber"))
+    return out
+
+
+def _marsh_north(ns: NegativeSpace) -> list[P.Prefab]:
+    """The marsh under the scriptorium's windows: the walk turns to its east door."""
+    out = [
+        D.dress(ns, "marsh_n", YARD), boardwalk(1288, 256, 1400, 1000, "y"), boardwalk(1040, 1000, 1400, 1112, "x"),
+        turf(1060, 680, 90, 260, "mw_reeds", 1), turf(1456, 800, 60, 380, "mw_moss", 2),
+        turf(1200, 330, 80, 60, "mw_moss", 3), turf(1230, 760, 60, 130, "ak_grass", 4), marsh_rail(352, 1184),
+        tufts(((1080, 520), (1240, 500), (1220, 760), (1420, 460), (1430, 980), (1070, 930), (1130, 330), (1260, 900),
+               (1420, 1140), (1210, 1170))),
+        fragment(1190, 640, "x", 128, 3), turf(1190, 640, 90, 46, "mw_moss", 7), punt(1128, 860, 0, "x", 160, 72),
+        net_rack(1232, 420, "y", 112), dead_tree(1090, 548, 0, 340, 3),
+        P.crate_stack((1416, 720, 0), "low", "fm_crate"), rubble(1180, 1150, 32, 2),
+        P.plaque((1040, 936, 64), "+x", "B"),
+        P.ivy((1040, 660, 280), "+x", 256, 192, "{mw_vine"), P.ivy((1300, 1184, 280), "-y", 256, 160, "{mw_vine"),
+        P.ivy((1120, 256, 280), "+y", 128, 128, "{ak_ivy"), P.barrels((1080, 1160, 0), 2, sides="fm_barrel"),
+        lean_roof((1040, 256), (1040, 1184), "+x", 80, 110), chimney(980, 420, 170), chimney(980, 1100, 180),
+        lean_roof((1040, 256), (1476, 256), "+y", 60, 70, gable="fm_timber"),
+        lean_roof((1040, 1184), (1456, 1184), "-y", 80, 60),
+    ]
+    out += [P.hanging((1040, y, 128), "+x", "mw_glass", 128) for y in (560, 740, 850)]
+    out += [P.buttress((1040, y, 0), "+x", 40, 256, 32, "mw_stone") for y in (650, 795)]
+    out.append(weatherboard(256, 260, 1040, 1456, (1264, 1424)))
+    return out
+
+
+def _mere(ns: NegativeSpace) -> list[P.Prefab]:
+    """The marsh beyond the railings: water, reeds, drowned trees, a sunk punt, a ruined arch, and
+    a wooded bank that hides where the water ends."""
+    out = [P.water_pool((x0, y0, MERE_Z), (x1, y1, MERE_TOP), "*mw_water") for x0, y0, x1, y1 in (
+        (1456, -1728, 1968, -1184), (1456, -1120, FAR_X, -32), (1472, -32, 1888, 256), (1456, 256, FAR_X, 1184))]
+    out.append(P.Prefab(world=[box((1456, -1728, 0), (1464, -1184, 512), "clip")]))
+    out.append(P.fence((1448, -1728, 0), (1448, -1184, 0), P.COVER_CROUCH, "metal_plate1", 64))
+    for i in range(46):
+        y = -1700 + 63 * i
+        if not -190 < y < 380 and not -1210 < y < -1100:
+            out.append(reeds(1500 + (i * 97) % 420, y, MERE_TOP - 10, i, 7))
+    # The bank: low mounds, a yew on every third.
+    shore = [(FAR_X - 40 + 24 * (i % 3), y) for i, y in enumerate((*range(-1080, -40, 106), *range(300, 1180, 106)))]
+    shore += [(1862, y) for y in (10, 112, 220)] + [(1938, y) for y in range(-1680, -1200, 106)]
+    shore += [(1560 + 116 * i, y) for i in range(6) for y in (1190, -1114)]
+    shore += [(1560 + 116 * i, y) for i in range(4) for y in (-1734, -1190)]
+    shore += [(1950 + 90 * i, y) for i in range(3) for y in (-38, 262)]
+    for i, (x, y) in enumerate(shore):
+        high = 46 + (i * 29) % 44
+        out.append(P.Prefab(detail=[ngon(x, y, 120, 46, MERE_TOP - 8, high,
+                                         ("mw_reeds", "ak_grass", "mw_moss")[i % 3], 7, 31 * i)]))
+        if i % 3 == 1 and x > 1700:
+            out.append(yew(x - 30, y, high - 20, 0.8 + 0.2 * (i % 2), i, 8))
+    out += [dead_tree(x, y, MERE_Z, h, s, "wood_beam1") for x, y, h, s in (
+        (1640, -1560, 380, 0), (1700, -900, 420, 2), (1560, -420, 340, 5), (1690, 520, 420, 3), (1600, 930, 360, 6),
+        (1780, 90, 380, 1), (1850, -1300, 420, 4))]
+    out += [punt(1590, -700, MERE_TOP - 22, "y", 200),
+            P.arch((1700, 720, MERE_Z), "y", 128, 150, 262, 36, "pointed", "mw_ruin", "mw_trim"),
+            P.arch((1790, -560, MERE_Z), "y", 128, 150, 262, 36, "pointed", "mw_ruin", "mw_trim")]
+    out += [block((x - 18, y0, MERE_Z), (x + 18, y1, top), "mw_ruin") for x, y0, y1, top in (
+        (1700, 610, 656, 150), (1700, 784, 836, 230), (1790, -676, -624, 210), (1790, -496, -440, 120))]
+    return out
+
+
+def _parlour(ns: NegativeSpace) -> list[P.Prefab]:
+    """The parlour: the hub under the scriptorium; its window opens on the marsh (skill route)."""
+    sill = {"top": "mw_trim", "all": P.SKILL_TRIM}
+    return [
+        D.dress(ns, "parlour", HALL), P.statue((864, 544, 0), "-y", "mage", "mw_column", "mw_trim"),
+        P.vault_ribs((544, 240, 0), (896, 576, 208), "x", 112, 14, 64, 14, "mw_plaster"),
+        block((890, 300, 46), (896, 468, 56), sill), block((1040, 300, 46), (1046, 468, 56), sill),
+        P.column_square((968, 304), 20, 56, 192, "mw_stone", "mw_trim"),
+        P.column_square((968, 464), 20, 56, 192, "mw_stone", "mw_trim"),
+        P.low_wall((744, 248, 0), (744, 312, 0), P.COVER_CROUCH, 16, "mw_stone", "mw_trim"),
+        P.bench((840, 256, 0), "+y", 96, True, "ak_planks"), P.crate((580, 540, 0), 40, P.COVER_CROUCH, "fm_crate"),
+        P.plaque((600, 576, 64), "-y", "B"),
+        P.hanging_lantern((720, 420, 208), 48, MW, LAMP, glass="vt_crystal"), candle_corbel(544, 280, "+x"),
+    ]
+
+
+def lectern_dais(x: float, y: float) -> P.Prefab:
+    """The reader's dais (landmark of Nexus B): one step, a carved lectern with an open book."""
+    f = P.Frame((x, y, 16), "-y")
+    out = slab((x - 104, y, 0), (x + 104, y + 72, 16), {"top": "vt_carpet", "all": "mw_trim"})
+    out.detail += [ngon(x, y + 34, 26, 26, 16, 24, "mw_trim"), ngon(x, y + 34, 12, 12, 24, 56, "mw_column"),
+                   f.prism_t([(-46, 50), (-18, 40), (-18, 46), (-46, 56)], -26, 26, "ak_timber"),
+                   f.prism_t([(-43, 55), (-21, 47), (-21, 50), (-43, 58)], -20, 20, "plaster1")]
+    for k in (-88, 88):
+        out.detail += [ngon(x + k, y + 40, 10, 10, 16, 22, "metal_plate1"),
+                       ngon(x + k, y + 40, 3, 3, 22, 96, "metal_plate1", 6),
+                       ngon(x + k, y + 40, 4, 12, 90, 96, "metal_plate1")]
+        out += P.candles((x + k, y + 40, 96), MW, LAMP)
+    return out
+
+
+def _scriptorium(ns: NegativeSpace) -> list[P.Prefab]:
+    """Nexus B: the scriptorium. Free-standing presses cut it into three aisles; cool light."""
+    out = [
+        D.dress(ns, "scriptorium", D.Style("mw_trim", 16, "mw_column", "mw_trim", 256, 32, "ak_timber", 192, 20)),
+        lectern_dais(592, 1144),
+        shelf(352, 1128, "y", 176), shelf(400, 800, "y", 160, 112), shelf(808, 840, "y", 176, 112),
+        skill_step(780, 700, 836, 748, 56, "-x"),
+        desk(560, 760, "+y"), desk(688, 1040, "+x"), desk(480, 1000, "-x"),
+        P.floor_inlay((592, 1096, 0), "vt_rug", 72), P.floor_inlay((260, 760, 0), "vt_rug", 96, "+x"),
+        P.bookshelf((192, 800, 0), "+x", 192, 144, frame="vt_panel"),
+        P.bookshelf((420, 640, 0), "+y", 224, 144, frame="vt_panel"),
+        P.bookshelf((928, 800, 0), "-x", 192, 144, frame="vt_panel"), P.urn((896, 1184, 0), "mw_stone", "mw_reeds"),
+        P.hanging((592, 1216, 112), "-y", "mw_tapestry", 144), P.ivy((880, 1216, 256), "-y", 96, 96, "{mw_vine"),
+        P.plaque((620, 640, 64), "+y", "B"),
+        P.table((880, 900, 0), "+y", 64, 40), P.candles((880, 900, 40), MW, LAMP),
+    ]
+    out += [P.hanging((x, 1216, 118), "-y", "mw_glass", 128) for x in (272, 432, 752)]
+    out += [P.hanging((x, 640, 160), "+y", "mw_candle", 96) for x in (560, 860)]
+    out += [P.hanging_lantern((x, y, 272), 72, MW, LAMP, glass="vt_crystal")
+            for x, y in ((448, 832), (736, 832), (448, 1040), (736, 1040), (262, 1130), (256, 720))]
+    return out
+
+
+def _refectory(ns: NegativeSpace) -> list[P.Prefab]:
+    """The refectory (Warden start): long tables, the reader's pulpit, tapestries."""
+    return [
+        D.dress(ns, "refectory", D.Style("mw_trim", 16, "mw_column", "mw_trim", 256, 32)),
+        P.table((-1340, 1320, 0), "+y", 256, 48, "ak_planks", "ak_timber"), P.bench((-1300, 1320, 0), "+x", 224),
+        P.table((-1056, 1484, 0), "+x", 320, 40, "ak_planks", "ak_timber"), P.candles((-1140, 1484, 40), MW),
+        P.candles((-980, 1484, 40), MW), P.candles((-1340, 1260, 40), MW),
+        P.barrels((-764, 1480, 0), 2, sides="fm_barrel"),
+        # The reader's pulpit on a corbelled foot in the corner by the door.
+        P.Prefab(detail=[ngon(-776, 1152, 14, 30, 60, 90, "mw_stone"), ngon(-776, 1152, 34, 34, 90, 128, "vt_panel"),
+                         ngon(-776, 1152, 38, 38, 128, 134, "mw_trim"), ngon(-776, 1152, 12, 12, 0, 60, "mw_column")]),
+        pictures(ns, "refectory", ("mw_candle",), 64, 104, 104, 160, "+y"),
+        P.bench((-1000, 1140, 0), "+y", 192, True, "ak_planks"),
+        P.hanging((-1000, 1120, 80), "+y", "mw_tapestry", 128), P.banner((-1376, 1200, 120), "+x", "wardens"),
+        P.banner((-1376, 1440, 120), "+x", "wardens"), P.banner((-736, 1424, 120), "-x", "wardens"),
+        P.weapon_rack((-860, 1120, 0), "+y"), P.chandelier((-1216, 1312, 240), 64, 44, MW),
+        P.chandelier((-896, 1312, 240), 64, 44, MW),
+    ]
+
+
+def _vestry(ns: NegativeSpace) -> list[P.Prefab]:
+    return [
+        D.dress(ns, "vestry", TIMBERED), P.floor_inlay((-1210, 800, 0), "vt_rug", 112),
+        P.bookshelf((-1376, 860, 0), "+x", 128, 112, books="vt_panel", frame="ak_timber"),
+        P.bookshelf((-1300, 640, 0), "+y", 112, 112, books="vt_panel", frame="ak_timber"),
+        P.statue((-1344, 744, 0), "+x", "mage", "mw_column", "mw_trim"),
+        P.hanging((-1110, 960, 80), "-y", "mw_tapestry", 112),
+        P.chandelier((-1210, 800, 208), 48, 32, MW), P.bench((-1060, 890, 0), "-x", 96, False, "ak_planks"),
+        candle_corbel(-1040, 672, "-x", 124),
+    ]
+
+
+def hearth_block(x: float, y: float) -> P.Prefab:
+    """The warming house's great chimney (landmark): a fire on two sides, its breast up to the ceiling."""
+    x0, x1, y0, y1 = x - 64, x + 64, y - 64, y + 64
+    out = P.Prefab(world=[box((x0, y0, 0), (x1, y0 + 20, 240), "mw_bigstone"),
+                          box((x0, y1 - 20, 0), (x1, y1, 240), "mw_bigstone"),
+                          box((x - 14, y0 + 20, 0), (x + 14, y1 - 20, 240), "mw_bigstone"),
+                          box((x0, y0 + 20, 60), (x - 14, y1 - 20, 240), "mw_bigstone"),
+                          box((x + 14, y0 + 20, 60), (x1, y1 - 20, 240), "mw_bigstone")])
+    out.detail += [box((x0 - 10, y0 - 10, 92), (x1 + 10, y1 + 10, 102), "mw_trim"),
+                   box((x0 - 4, y0 - 4, 228), (x1 + 4, y1 + 4, 240), "mw_trim")]
+    for facing in ("+x", "-x"):
+        f = P.Frame((x, y, 0), facing)
+        out.detail += [f.box(16, 60, -42, 42, 0, 12, "ef_ember"), f.box(24, 36, -36, 36, 12, 22, "wood_beam1"),
+                       f.box(44, 54, -32, 38, 12, 20, "wood_beam1"), f.box(60, 64, -44, 44, 0, 6, "mw_trim")]
+        out.entities += [point_entity("light", f.pt(88, 0, 40), light=260, _color=(255, 150, 70), wait=0.7, style=1),
+                         point_entity("env_sprite", f.pt(44, 0, 30), model="sprites/ember", scale=0.5, framerate=10,
+                                      rendercolor=(255, 180, 110)),
+                         point_entity("env_glow", f.pt(50, 0, 26), model="sprites/glow_soft",
+                                      rendercolor=(255, 150, 80), scale=0.7, renderamt=190)]
+        out += P.hanging(f.pt(64, 0, 110), facing, "mw_relief", 104)
+    out.entities.append(point_entity("ambient_sound", (x, y - 72, 40), noise="world/fire_loop", volume=0.6, radius=384))
+    return out
+
+
+def _warming_house(ns: NegativeSpace) -> list[P.Prefab]:
+    return [
+        D.dress(ns, "warming", D.Style(cornice="wood_beam1", cornice_size=12, beams="ak_timber", beam_every=184)),
+        hearth_block(-480, 960), P.bench((-620, 960, 0), "+x", 160, True, "ak_planks"),
+        P.bench((-316, 940, 0), "-x", 160, True, "ak_planks"),
+        P.table((-480, 1344, 0), "+x", 128, 44, "ak_planks", "wood_beam1"), P.candles((-510, 1344, 40), MW),
+        P.chain((-600, 700, 240), 90, "cauldron"), P.barrels((-644, 1080, 0), 2, sides="fm_barrel"),
+        P.crate((-320, 1344, 0), 40, P.COVER_CROUCH, "fm_crate"), P.hanging((-600, 640, 108), "+y", "mw_relief", 112),
+        pictures(ns, "warming", ("mw_tapestry", "mw_candle"), 64, 104, 104, 224, "+y"),
+        P.hanging_lantern((-480, 1200, 240), 64, MW, glass="mw_candle"),
+        P.hanging_lantern((-480, 760, 240), 64, MW, glass="mw_candle"),
+        P.plaque((-288, 1060, 64), "-x", "B"),
+    ]
+
+
+def _library(ns: NegativeSpace) -> list[P.Prefab]:
+    return [
+        D.dress(ns, "library", D.Style("mw_trim", 12)), P.bookshelf((-48, 1248, 0), "-y", 256, 128, frame="vt_panel"),
+        P.vault_ribs((-288, 1088, 0), (192, 1248, 192), "y", 120, 12, 36, 12, "mw_trim"),
+        P.hanging((-160, 1088, 72), "+y", "mw_candle", 96), P.hanging((64, 1088, 72), "+y", "mw_candle", 96),
+        P.floor_inlay((-48, 1160, 0), "vt_rug", 64, "+x"),
+        P.hanging_lantern((-48, 1160, 192), 36, MW, LAMP, glass="vt_crystal"),
+        candle_corbel(-240, 1088, "+y", 124),
+    ]
+
+
+def _lights(m: MapFile, ns: NegativeSpace) -> None:
+    """An even fill in every roofed room (the lamps only colour it), the site lights, the marsh's sounds."""
+    cool, warm, green, grey = (190, 214, 218), (255, 238, 214), (186, 218, 208), (232, 236, 226)
+    tones = {"scriptorium": (cool, 1), "parlour": (cool, 1), "uc_hall": (green, 0.8), "uc_e": (green, 0.9),
+             "uc_s": (green, 1.3), "uc_n": (cool, 1), "refectory": (warm, 0.92), "warming": (warm, 1),
+             "vestry": (warm, 1.1), "infirmary": (warm, 1), "sacristy": (warm, 1), "larder": (warm, 1.5),
+             "chapter": ((255, 246, 228), 1.32), "sac_n": (grey, 1.1), "vest_e": (warm, 1.4), "lych": (grey, 0.4),
+             "boathouse": (warm, 0.8), "boat_s": (warm, 0.4), "lard_e": (warm, 0.6),
+             "ch_n": (grey, 0.9), "slype_m": (grey, 1.15)}
+    for a in ns.air:
+        if not a.sky and not a.name.startswith(("mere_", "uc_hole", "boat_n")):
+            tone, gain = tones.get(a.name, (grey, 1))
+            L.fill_lights(m, a.mins, a.maxs, replace(MW, fill=L.Fixture(round(MW.fill.value * gain), MW.fill.wait)),
+                          tone)
+    # Roofed or narrow parts of the open yards: the sky's light hardly reaches their floor.
+    L.fill_lights(m, (-832, -1056, 0), (-544, -512, 260), MW, (216, 232, 214))
+    L.fill_lights(m, (-1536, -800, 0), (-960, -260, 260), replace(MW, fill=L.Fixture(190, 0.5)), (240, 236, 214))
+    for x0, y0, x1, y1 in ((-480, -480, 480, -304), (-480, 304, 480, 480), (-480, -304, -304, 304),
+                           (304, -304, 480, 304)):
+        L.fill_lights(m, (x0, y0, 0), (x1, y1, 192), MW, (232, 236, 220))
+    L.site_light(m, A_CENTRE, "A", MW)
+    L.site_light(m, B_CENTRE, "B", MW)
+    m.add(point_entity("light", (224, -224, -20), light=210, _color=(222, 228, 214), wait=0.5))
+    for x, y, z, noise, volume, radius in (
+            (1560, -640, 40, "world/marsh_loop", 0.7, 1100), (1560, 700, 40, "world/marsh_loop", 0.7, 1000),
+            (1500, -1450, 40, "world/marsh_loop", 0.6, 900), (0, 0, 60, "world/water_loop", 0.6, 520),
+            (120, -340, -140, "world/water_loop", 0.5, 640), (-1264, 480, 300, "world/wind_loop", 0.45, 900)):
+        m.add(point_entity("ambient_sound", (x, y, z), noise=noise, volume=volume, radius=radius))
