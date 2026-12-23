@@ -1,12 +1,9 @@
 # Third-party licenses
 
-Every runtime dependency is permissively licensed; GPL and LGPL code is never
-linked into Grimoire binaries (PROJECT_PLAN §22). The libraries come from vcpkg
-(ADR-0015); each package installs its full license text as
-`<build>/vcpkg_installed/<triplet>/share/<port>/copyright`, which is what the
-in-game credits reproduce. Optional vcpkg features that would add other
-licenses (for example LZ4's GPL `tools` feature, the `lz4` command-line
-program) are never enabled.
+Every runtime dependency is permissively licensed; GPL and LGPL code is never linked into Grimoire binaries. The
+libraries come from vcpkg; each installs its full license text as
+`<build>/vcpkg_installed/<triplet>/share/<port>/copyright`, which the packages include. Optional vcpkg features that
+would add other licenses (for example LZ4's GPL `tools` feature) are never enabled.
 
 | Library | License | vcpkg port (`share/<port>/copyright`) | Linked into |
 |---|---|---|---|
@@ -29,7 +26,6 @@ program) are never enabled.
 | Press Start 2P font | SIL OFL 1.1 | `content/fonts/PressStart2P-OFL.txt` | content |
 | Share Tech Mono font | SIL OFL 1.1 | `content/fonts/ShareTechMono-OFL.txt` | content |
 
-Separate programs, never linked: **ericw-tools** (GPL-3, Phase 1 map compiler
-bridge, run as child processes by `grimc`), **TrenchBroom** (GPL-3, editor),
-**sokol-shdc** (zlib, build-time shader compiler), **vcpkg** (MIT, package
-manager, `tools/bin/vcpkg`).
+Separate programs, never linked: **ericw-tools** (GPL-3, map compiler, run as child processes by `grimc`),
+**TrenchBroom** (GPL-3, editor), **sokol-shdc** (zlib, build-time shader compiler), **vcpkg** (MIT, package manager,
+`tools/bin/vcpkg`).

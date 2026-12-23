@@ -1,0 +1,28 @@
+# Roadmap
+
+What is open, and what is deliberately not scheduled. The game today: Sunder 5v5 against bots or privately online, five
+maps, 13 wands and foci, nine utilities, two archetypes, ten characters.
+
+## Open
+
+* **Playtests.** No person has judged the compact maps, the current arsenal or the pace; all balance comes from bot
+  matches. Values in `items.gdf` are first values.
+* **Minimum hardware.** 60 FPS at 720p on an Intel HD 520 with 2 GB of RAM has never been measured.
+* **Online.** Play between separate networks, on a public host, and with the packaged Windows build is untested. Home
+  hosting needs a forwarded port; a relay or P2P is undecided.
+* **Bots:** zoom, drops and jumps (navmesh links), reading splits and fakes, telling a human teammate the plan, a
+  clearer skill difference on the shipped maps.
+* **Simulation details:** a demo does not record the lag-compensation settings; triggers and sliding off a wall are not
+  predicted; `prop_static` has no collision; the round time set in a map is not applied.
+* **Art:** the voices are synthesised, characters and textures generated.
+* **Undecided:** business model, launch platforms, final names, anti-cheat, voice chat, ranked play.
+
+## Designed, not built
+
+The Mage, Necromancer, Knight and Archer; the Spellbook, Skirmish, Arena, Retakes and Practice modes (data in
+`modes.gdf`); the Scrying Eye; timeouts, pauses and abandons; choosing a character.
+
+## Not scheduled
+
+Each needs a reason from the game first: an own map compiler, in-engine editors, a UI library, a scripting VM, a sound
+compiler, HRTF audio, a Metal backend, a master server or accounts of our own.
