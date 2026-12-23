@@ -1,12 +1,6 @@
-// The map rules about where and when the teams meet when both rush at the end of the freeze time
-// (map_rules.h; docs/design/map-rules.md 2, "Engagement areas"): the first moment a Covenant and
-// a Warden player can see each other, the separate areas in which the rushes collide, and how
-// little a way through the contested middle costs on the way to either site.
-//
-// Every playable place is sampled with the time each team needs to run there. The front is the set of
-// places both teams reach at about the same time; each connected piece of it is one engagement
-// area, because every route between the spawns crosses the front exactly where two rushes meet.
-// map_pace_write prints the same samples for a picture of the map's pace (tools/ci/map_report.py).
+// The map rules about where and when the teams meet when both rush at the end of the freeze time (map_rules.h,
+// "Engagement areas"): the first moment a Covenant and a Warden player can see each other, the separate areas in which
+// the rushes collide, and how little a way through the contested middle costs on the way to either site.
 #include <algorithm>
 #include <cmath>
 

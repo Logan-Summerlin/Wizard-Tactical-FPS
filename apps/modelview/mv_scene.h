@@ -1,6 +1,5 @@
-// modelview scene: models, the viewmodel, effects, the optional map, the
-// free-fly camera, console commands and the stress bench (see main.cpp for
-// the command list).
+// modelview scene: models, the viewmodel, effects, the optional map, the free-fly camera, console commands and the
+// stress bench (see main.cpp for the command list).
 #pragma once
 
 #include "engine/core/types.h"

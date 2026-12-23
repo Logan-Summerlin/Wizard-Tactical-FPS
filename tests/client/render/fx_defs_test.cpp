@@ -1,7 +1,6 @@
-// Sprite and effect definitions: content/sprites/sprites.gdf and
-// content/defs/fx.gdf parse without warnings, every effect name used by
-// items.gdf and surfaces.gdf resolves, sprite frame selection and UVs, and
-// the fx.gdf parser's rules (defaults, validation, last match wins). CPU only.
+// Sprite and effect definitions: content/sprites/sprites.gdf and content/defs/fx.gdf parse without warnings, every
+// effect name used by items.gdf and surfaces.gdf resolves, sprite frame selection and UVs, and the fx.gdf parser's
+// rules (defaults, validation, last match wins). CPU only.
 #include <doctest.h>
 
 #include <cmath>
@@ -55,9 +54,7 @@ bool is_identifier(const std::string& s) {
     return !(s[0] >= '0' && s[0] <= '9');
 }
 
-// Effect names referenced by a gameplay definition file:
-//   cast_fx <fx>, impact_fx <fx>, fx <fx> (on_hit lists),
-//   tracer { beam <fx> ... }, projectile_fx { ... trail <fx> }.
+// Effect names referenced by a gameplay definition file.
 std::set<std::string> referenced_effects(const std::string& text) {
     const std::vector<std::string> t = tokens(text);
     std::set<std::string> out;
@@ -233,7 +230,7 @@ TEST_CASE("fx.gdf parses without warnings and covers every referenced effect") {
         INFO("effect referenced by items.gdf/surfaces.gdf: " << n);
         CHECK(fx_find(n) != kFxNone);
     }
-    // The documented kit names (PROJECT_PLAN 10.3 / 15.5) are all present.
+    // The documented kit names are all present.
     for (const char* n :
          {"fire_cast",       "fireball",       "ember",        "explosion_fire", "scorch",        "storm_cast",
           "storm_bolt",      "bolt_impact",    "hex_cast",     "arcane_cast",    "hex_bolt",      "arcane_bolt",

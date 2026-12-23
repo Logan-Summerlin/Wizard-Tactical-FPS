@@ -1,9 +1,6 @@
-// Cross-compiler determinism: a fixed world and query set must produce
-// bit-identical results with GCC, Clang and MSVC (client prediction runs the
-// same traces as the server, PROJECT_PLAN 7.1 / ADR-0006). The expected hash
-// was produced by GCC 13 and verified with Clang 18 (x86-64, SSE, no FMA).
-// If an intentional change to the collision code alters results, update it
-// together with the pmove goldens.
+// Cross-compiler determinism: a fixed world and query set must produce bit-identical results with GCC, Clang and MSVC
+// (client prediction runs the same traces as the server). The expected hash was produced by GCC 13 and verified with
+// Clang 18 (x86-64, SSE, no FMA).
 #include <doctest.h>
 
 #include <cstdio>

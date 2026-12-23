@@ -1,6 +1,5 @@
-// The sandbox example project (examples/sandbox, ADR-0016): a game built on
-// the engine alone. Its schema and spawn table agree, its map source passes
-// its schema, and its rules play a level to the end deterministically.
+// The sandbox example project (examples/sandbox): a game built on the engine alone. Its schema and spawn table agree,
+// its map source passes its schema, and its rules play a level to the end deterministically.
 #include <doctest.h>
 
 #include <fstream>

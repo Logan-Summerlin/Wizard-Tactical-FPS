@@ -1,19 +1,6 @@
-// Archetype definitions: archetypes, passives and signature spells from
-// defs/archetypes.gdf (PROJECT_PLAN 9.5; docs/design/archetypes.md 9).
-//
-// An archetype is one passive (a few modifiers the server applies) and one
-// signature spell (free, one charge per round). The table keeps every
-// archetype of the file; an archetype is *playable* when its signature's
-// delivery is one the game executes (MVP: the Wizard's Arcane Barrier and
-// the Warlock's Hex Mark). The others are parsed and kept for later phases.
-//
-//   ArchetypeTable t;
-//   GRIM_TRY(t.load_gdf(text, "defs/archetypes.gdf"));   // or t.load_builtin()
-//   i32 id = t.find_id("wizard");                         // -1 if missing
-//   const SignatureDef* sig = t.signature_of(id);         // the Arcane Barrier
-//
-// Ids are archetype indices in file order (deterministic). PlayerComponent
-// stores id + 1 so 0 means "none". Load-time only: parsing allocates.
+// Archetype definitions: archetypes, passives and signature spells from defs/archetypes.gdf. An archetype is one
+// passive (a few modifiers the server applies) and one signature spell (free, one charge per round). The others are
+// parsed and kept for later phases.
 #pragma once
 
 #include <string_view>
@@ -69,8 +56,7 @@ struct SignatureDef {
     }
 };
 
-// Passive modifiers (archetypes.md 8). The MVP applies the Wizard's and the
-// Warlock's; the other archetypes' keys are parsed and ignored.
+// Passive modifiers. The MVP applies the Wizard's and the Warlock's; the other archetypes' keys are parsed and ignored.
 struct PassiveDef {
     grim::FixedString<48> name;     // "Studious"
     f32 recharge_time_mult = 1.0f;  // Charges reloads and PerCharge refills (not heat, not draws)
@@ -88,11 +74,9 @@ struct ArchetypeDef {
     u32 gdf_line = 0;
 };
 
-// Where an Arcane Barrier cast from `eye` looking along `forward` would stand (archetypes.md 2):
-// on the floor point under the crosshair within `range`, or the floor under where the view
-// meets a wall or ends; its long axis across the view, snapped to the world axes (it collides as
-// a box); 128 u of headroom over its centre. False when there is no such floor. The server adds
-// its rules about characters and the Rift; the client draws its preview with it.
+// Where an Arcane Barrier cast from `eye` looking along `forward` would stand: on the floor point under the crosshair
+// within `range`, or the floor under where the view meets a wall or ends; its long axis across the view, snapped to the
+// world axes (it collides as a box); 128 u of headroom over its centre.
 struct BarrierPlacement {
     Vec3 base;  // the floor point under its centre
     Vec3 half;  // half extents (world axes; z: half the height)
@@ -100,8 +84,7 @@ struct BarrierPlacement {
 };
 bool barrier_placement(const grim::CollisionWorld& world, const SignatureDef& sig, f32 standable_normal, Vec3 eye,
                        Vec3 forward, BarrierPlacement* out);
-// The same for any barrier (an item's `barrier` block, arsenal-v2 2.10): `size` = width across the
-// view, height, thickness.
+// The same for any barrier (an item's `barrier` block): `size` = width across the view, height, thickness.
 bool barrier_placement(const grim::CollisionWorld& world, f32 range, Vec3 size, f32 standable_normal, Vec3 eye,
                        Vec3 forward, BarrierPlacement* out);
 

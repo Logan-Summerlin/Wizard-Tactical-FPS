@@ -1,9 +1,7 @@
-// Helpers for the replay regression tests (tests/golden/replay/README.md):
-// in-memory maps (a copy of the game tests' MapBuilder whose map checksum is
-// a hash of the scenario's own inputs, so editing a scenario map makes old
-// demos refuse to play), the process-wide settings the scenarios run with,
-// command helpers, golden file I/O, and wrappers over the canonical state
-// dump parser/comparator (game/server/sv_state_dump.h, sv_replay.h).
+// Helpers for the replay regression tests: in-memory maps (a copy of the game tests' MapBuilder whose map checksum is a
+// hash of the scenario's own inputs, so editing a scenario map makes old demos refuse to play), the process-wide
+// settings the scenarios run with, command helpers, golden file I/O, and wrappers over the canonical state dump
+// parser/comparator (game/server/sv_state_dump.h, sv_replay.h).
 #pragma once
 
 #include <doctest.h>
@@ -42,10 +40,9 @@ using grim::u64;
 using grim::u8;
 using grim::Vec3;
 
-// ---- Maps ------------------------------------------------------------------------------------
-// Builds a .gbsp in memory. The map checksum is xxHash64 of every builder
-// call's inputs (box coordinates, contents, entity text): identical on every
-// compiler, and different as soon as the scenario's geometry or entities change.
+// ---- Maps ----
+// Builds a .gbsp in memory. The map checksum is xxHash64 of every builder call's inputs (box coordinates, contents,
+// entity text): identical on every compiler, and different as soon as the scenario's geometry or entities change.
 struct MapBuilder {
     grim::CollisionBuilder col;
     std::string ents;
@@ -124,11 +121,10 @@ inline std::unique_ptr<game::GameWorld> make_world(const std::vector<u8>& bytes,
     return w;
 }
 
-// ---- Process-wide settings ----------------------------------------------------------------------
-// The replay scenarios run like the real server: with the "spells" and
-// "sunder" game systems, the built-in spell definitions (identical to content/defs/items.gdf,
-// checked by the spells tests), the built-in hit boxes and the default lag
-// compensation cvars, whatever other tests in the same process changed.
+// ---- Process-wide settings ----
+// The replay scenarios run like the real server: with the "spells" and "sunder" game systems, the built-in spell
+// definitions (identical to content/defs/items.gdf, checked by the spells tests), the built-in hit boxes and the
+// default lag compensation cvars, whatever other tests in the same process changed.
 struct ReplayEnvironment {
     std::string unlag, maxunlag, hitbox_model;
     bool spells_were_registered = false;
@@ -169,7 +165,7 @@ private:
     }
 };
 
-// ---- Commands -----------------------------------------------------------------------------------------
+// ---- Commands ----
 inline game::UserCmd cmd(f32 yaw, f32 pitch = 0.0f, grim::i8 fwd = 0, grim::i8 side = 0, u16 buttons = 0) {
     game::UserCmd c{};
     game::usercmd_set_angles(c, grim::Angles(pitch, yaw, 0.0f));
@@ -188,7 +184,7 @@ inline f32 aim_pitch(Vec3 from, Vec3 to) {
     return -grim::rad_to_deg(grim::det_atan2(to.z - from.z, flat));  // positive pitch looks down
 }
 
-// ---- Files ---------------------------------------------------------------------------------------------
+// ---- Files ----
 inline std::string golden_dir() { return grim_test::source_path("tests/golden/replay"); }
 inline std::string golden_path(const std::string& name, const char* ext) { return golden_dir() + "/" + name + ext; }
 
@@ -218,7 +214,7 @@ inline std::string update_reason() {
     return grim_test::g_update_goldens && r && r[0] ? std::string(r) : std::string();
 }
 
-// ---- Dump helpers -----------------------------------------------------------------------------------------
+// ---- Dump helpers ----
 inline std::string dump_text(const game::GameWorld& w) {
     grim::TextBuilder t(grim::MemTag::Temp);
     game::state_dump_write(w, t);

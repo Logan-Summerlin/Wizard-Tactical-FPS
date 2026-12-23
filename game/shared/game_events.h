@@ -1,34 +1,6 @@
-// One-shot game events (PROJECT_PLAN 8.4 "events", 9.14 feedback;
-// docs/design/game.md 6).
-//
-// The server collects every event of a tick in an EventList (fixed
-// capacity, cleared at the start of each tick). Clients consume them for
-// audio and effects; the netcode replicates them (only to clients that can
-// hear/see them, PROJECT_PLAN 8.8). GameEvent is a flat 64-byte POD.
-//
-// Field use per type (unused fields are zero):
-//
-// | type          | entity          | other         | position / normal          | id / id2            | iparam / fparam                          |
-// |---------------|-----------------|---------------|----------------------------|---------------------|------------------------------------------|
-// | Sound         | source (or 0)   | -             | where                      | sound id / -        | - / volume                               |
-// | Fx            | source (or 0)   | -             | where / direction          | fx id / -           | - / scale                                |
-// | Impact        | hit entity      | attacker      | point / surface normal     | fx id / surface     | hit group / damage                       |
-// | DamageTaken   | victim          | attacker      | point / direction          | item id / inflictor | hit group | flags<<8 / damage to health    |
-// | Kill          | victim          | attacker      | victim origin / direction  | item id / -         | hit group / -                            |
-// | Footstep      | player          | -             | feet / -                   | surface / -         | audible (0/1) / speed                    |
-// | Jump          | player          | -             | feet / -                   | - / -               | - / -                                    |
-// | Land          | player          | -             | feet / -                   | surface / -         | hard (0/1) / impact speed                |
-// | ItemSwitch    | player          | -             | - / -                      | new item / old item | inventory index / -                      |
-// | MoverStart    | mover           | activator     | mover centre / -           | sound id / -        | - / -                                    |
-// | MoverStop     | mover           | -             | mover centre / -           | sound id / -        | - / -                                    |
-// | Spawn         | entity          | -             | origin / -                 | - / -               | - / -                                    |
-// | Teleport      | player          | trigger       | destination / source       | - / -               | silent (0/1) / -                         |
-// | Break         | breakable       | attacker      | centre / -                 | material / -        | - / -                                    |
-// | Water         | player          | -             | origin / -                 | - / -               | WaterEventKind / -                       |
-// | LightStyle    | light entity    | activator     | - / -                      | style / -           | on (0/1) / -                             |
-// | Use           | used entity     | user          | - / -                      | - / -               | - / -                                    |
-// | Message       | entity          | -             | - / -                      | config string / -   | - / -                                    |
-// | Spell         | caster          | target        | origin / direction         | spell defined       | spell defined (Spike D)                  |
+// One-shot game events (9.14 feedback). The server collects every event of a tick in an EventList (fixed capacity,
+// cleared at the start of each tick). Clients consume them for audio and effects; the netcode replicates them (only to
+// clients that can hear/see them). GameEvent is a flat 64-byte POD.
 #pragma once
 
 #include <type_traits>
@@ -59,7 +31,7 @@ enum class GameEventType : u8 {
     LightStyle,
     Use,
     Message,
-    Spell,       // reserved for the spell system (Spike D)
+    Spell,       // reserved for the spell system
     ItemPickup,  // entity = the player, id = item id + 1, position = where it lay
     ItemDrop,    // entity = the player, other = the dropped entity, id = item id + 1
     Mode,        // game-mode announcement: flags = ModeEventKind, entity / other / id / iparam per kind (sunder.h)

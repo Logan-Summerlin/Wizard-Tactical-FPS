@@ -1,7 +1,6 @@
-// Internal interfaces between the render core files. Not part of the public
-// API: backend hooks (render_backend_gl.cpp / render_backend_d3d11.cpp) and
-// the init/shutdown/per-frame entry points of the texture, buffer, 2D, font
-// and screenshot subsystems that render.cpp drives.
+// Internal interfaces between the render core files. Not part of the public API: backend hooks (render_backend_gl.cpp /
+// render_backend_d3d11.cpp) and the init/shutdown/per-frame entry points of the texture, buffer, 2D, font and
+// screenshot subsystems that render.cpp drives.
 #pragma once
 
 #include <sokol_gfx.h>
@@ -11,9 +10,7 @@
 
 namespace grim::render_detail {
 
-// ---------------------------------------------------------------------------
-// Backend (exactly one of render_backend_gl.cpp / render_backend_d3d11.cpp)
-// ---------------------------------------------------------------------------
+// ---- Backend (exactly one of render_backend_gl.cpp / render_backend_d3d11.cpp) ----
 
 struct BackendInfo {
     char name[16] = {};  // "GL" / "D3D11"
@@ -38,47 +35,38 @@ bool backend_swapchain(i32 width, i32 height, sg_swapchain* out);
 void backend_present(bool vsync);
 // Applies the vsync preference (GL: swap interval; D3D11: next Present).
 void backend_set_vsync(bool vsync);
-// Reads the just-rendered swapchain image as RGBA8, rows top first, into
-// `out` (width * height * 4 bytes). Called after the swapchain pass ended
-// and before present. Returns false if unsupported or on failure.
+// Reads the just-rendered swapchain image as RGBA8, rows top first, into `out` (width * height * 4 bytes). Called after
+// the swapchain pass ended and before present. Returns false if unsupported or on failure.
 bool backend_read_pixels(i32 width, i32 height, u8* out);
 // Texture binds after the backend's state cache, from sokol's frame stats.
 u32 backend_texture_binds(const sg_frame_stats& stats);
 
-// --- Graphics API validation (render.h: render_gfx_error_count) -------------
-//
-// backend_init installs the API-level validation when gfx_debug_requested()
-// (platform.h): GL debug output (KHR_debug) with a synchronous callback, or
-// the D3D11 debug layer. Errors go to gfx_validation_error below.
+// ---- Graphics API validation (render.h: render_gfx_error_count) ----
+// backend_init installs the API-level validation when gfx_debug_requested() (platform.h): GL debug output (KHR_debug)
+// with a synchronous callback, or the D3D11 debug layer. Errors go to gfx_validation_error below.
 
 // True when the API-level validation is running (GL debug output or the
 // glGetError fallback; D3D11 debug layer).
 bool backend_validation_active();
-// Collects pending validation messages (D3D11: drains the info queue; GL
-// without KHR_debug: drains glGetError). Called once per frame after
-// present, by r_gfx_selftest and before shutdown. Main thread.
+// Collects pending validation messages (D3D11: drains the info queue; GL without KHR_debug: drains glGetError). Called
+// once per frame after present, by r_gfx_selftest and before shutdown. Main thread.
 void backend_poll_validation();
 // Triggers exactly one deliberate API validation error (r_gfx_selftest)
 // and leaves no error state behind (GL: drains glGetError).
 void backend_gfx_selftest();
-// Debug groups for RenderDoc / PIX / Nsight captures (GL: glPushDebugGroup
-// when KHR_debug or GL 4.3 is available; D3D11: ID3DUserDefinedAnnotation).
-// sokol_gfx only implements sg_push_debug_group on Metal.
+// Debug groups for RenderDoc / PIX / Nsight captures (GL: glPushDebugGroup when KHR_debug or GL 4.3 is available;
+// D3D11: ID3DUserDefinedAnnotation). sokol_gfx only implements sg_push_debug_group on Metal.
 void backend_push_debug_group(const char* name);
 void backend_pop_debug_group();
 
-// Counts one validation error (render_gfx_error_count) and logs it as
-// "gfx validation error: <message>". `key` identifies the message kind
-// (API, id): each key is logged at most kGfxMaxRepeats times, later
-// repeats are only counted. Main thread (the GL callback is synchronous).
+// Counts one validation error (render_gfx_error_count) and logs it as "gfx validation error: <message>". Main thread
+// (the GL callback is synchronous).
 void gfx_validation_error(u64 key, const char* fmt, ...) GRIM_PRINTF_FMT(2, 3);
 // Same for warnings: logged (rate-limited by `key`), not counted.
 void gfx_validation_warning(u64 key, const char* fmt, ...) GRIM_PRINTF_FMT(2, 3);
 inline constexpr u32 kGfxMaxRepeats = 3;
 
-// ---------------------------------------------------------------------------
-// Subsystems
-// ---------------------------------------------------------------------------
+// ---- Subsystems ----
 
 bool textures_init();  // samplers, built-in textures (texture.cpp)
 void textures_shutdown();

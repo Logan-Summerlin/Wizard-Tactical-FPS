@@ -112,9 +112,7 @@ Quat decode_snorm16_quat(const i16 q[4]) {
                           static_cast<f32>(q[2]) * kInv32767, static_cast<f32>(q[3]) * kInv32767));
 }
 
-// ---------------------------------------------------------------------------
-// Loading
-// ---------------------------------------------------------------------------
+// ---- Loading ----
 
 void Model::reset() { *this = Model(); }
 
@@ -397,9 +395,7 @@ usize Model::memory_bytes() const {
            events_.capacity() * sizeof(gmdl::Event) + event_ids_.capacity() * sizeof(StringId);
 }
 
-// ---------------------------------------------------------------------------
-// Accessors
-// ---------------------------------------------------------------------------
+// ---- Accessors ----
 
 u32 Model::index(u32 i) const {
     GRIM_ASSERT(static_cast<usize>(i) * header_.index_size < indices_.size());

@@ -15,7 +15,7 @@ struct FocusInfo {
     const char* draw_sound;
 };
 
-// The one table of the focus classes (tools/content_gen/README.md "Held foci", the clips table).
+// The one table of the focus classes (the clips table).
 constexpr FocusInfo kFoci[kFocusClassCount] = {
     {"none", "", CharClip::Cast, CharClip::CastStream, ""},
     {"wand", "world/w_wand", CharClip::CastWand, CharClip::CastStream, "player/draw_wand"},

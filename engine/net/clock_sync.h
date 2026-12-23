@@ -1,49 +1,6 @@
-// ClockSync: the client's estimate of the server clock (PROJECT_PLAN 8.5-8.6,
-// ADR-0007). Pure arithmetic on caller-supplied times: deterministic and
-// independent of any transport.
-//
-// Inputs
-//   add_sample(server_tick, local_time)  a snapshot stamped with server tick T
-//                                        arrived at local time L (seconds)
-//   set_rtt(rtt, jitter)                 smoothed round trip and its deviation
-//                                        (NetConnection::stats())
-//   update(local_time)                   once per frame, after that frame's samples
-//
-// Model
-//   Server tick T is simulated at server time s = T / tick_rate. Each sample
-//   gives an offset o = L - s = (clock difference) + (one-way delay).
-//   * Smoothing: the offset is filtered with an exponential average indexed by
-//     server time: offset = predicted + offset_gain * (o - predicted), where
-//     predicted = offset + drift * (s - s_previous).
-//   * Drift (clock-rate difference, d offset / d s): the least-squares slope
-//     of the minimum offset of each drift_window seconds of samples over the
-//     last drift_windows windows. Minimum-delay samples are the ones least
-//     disturbed by jitter, so the rate estimate is robust (tens of ppm under
-//     20 ms of jitter). It keeps its previous value until four windows exist,
-//     and the fit restarts when a window minimum jumps by more than 10 ms
-//     (a route change is a step, not a rate).
-//   * Outliers: a sample further than snap_threshold from the prediction is
-//     ignored when isolated (a late burst); kResyncOutliers in a row (a route
-//     change, a stalled server) re-seed the filter.
-//   * Drift correction of the presented clock: the offset the game uses moves
-//     toward the filtered one by at most max_slew seconds per second, so time
-//     never jumps and never runs backwards (it runs between 0.95x and 1.05x by
-//     default); errors above snap_threshold (first sync, re-seed) snap.
-//   Call reset() when the server's tick numbering restarts (new connection,
-//   map change): ticks that do not increase are ignored as stale.
-//
-// Outputs (as of the last update)
-//   received_server_time  server time of the snapshots arriving now
-//                         (local time - presented offset)
-//   server_time           estimated current server time: received + rtt / 2
-//   interpolation_time    received - interp_ticks / tick_rate: where remote
-//                         entities are drawn (cl_interp_ratio, default 2 ticks)
-//   command_tick          the tick to stamp on a command sent now so it reaches
-//                         the server before that tick runs:
-//                         ceil((received + rtt + 2 x jitter) * tick_rate + margin)
-//                         i.e. current server tick + rtt/2 + buffer
-//   command_time_scale    rate multiplier for the client's command clock that
-//                         converges a running client tick onto command_tick
+// ClockSync: the client's estimate of the server clock. Pure arithmetic on caller-supplied times: deterministic and
+// independent of any transport. Call reset() when the server's tick numbering restarts (new connection, map change):
+// ticks that do not increase are ignored as stale.
 #pragma once
 
 #include "engine/core/types.h"

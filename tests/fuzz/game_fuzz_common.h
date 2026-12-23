@@ -1,13 +1,6 @@
-// Helpers shared by the game protocol fuzz targets (netproto, snapshot,
-// usercmd, demo): netfield-table invariants, fuzz-driven field edits,
-// deterministic random replicated states, message mutation and the seed
-// writer. See fuzz_common.h for the general rules of a target.
-//
-// Seeds: the game targets build their seeds with the real encoders. With
-// GRIM_FUZZ_WRITE_SEEDS=<dir> in the environment, LLVMFuzzerInitialize writes
-// the target's seed inputs to <dir>/<name> and exits (both drivers; the
-// input arguments are then ignored). tests/fuzz/make_seeds.py runs this and
-// copies the files to tests/fuzz/corpus/<target>/seed_<name>.
+// Helpers shared by the game protocol fuzz targets (netproto, snapshot, usercmd, demo): netfield-table invariants,
+// fuzz-driven field edits, deterministic random replicated states, message mutation and the seed writer. See
+// fuzz_common.h for the general rules of a target. Seeds: the game targets build their seeds with the real encoders.
 #pragma once
 
 #include <bit>
@@ -35,7 +28,7 @@ inline void check(bool ok) {
     if (!ok) std::abort();
 }
 
-// ---- Netfield tables -------------------------------------------------------------------------------
+// ---- Netfield tables ----
 
 // Fields stored as f32 in the struct.
 inline bool stored_as_float(game::NetFieldKind kind) {
@@ -58,9 +51,8 @@ inline bool float_fields_finite(const game::NetFieldTable& table, const void* ob
     return true;
 }
 
-// Non-finite Float fields -> 0 (an encoder input a decoder can accept: the
-// codec documents that decoders reject NaN/infinity, so a server never sends
-// them).
+// Non-finite Float fields -> 0 (an encoder input a decoder can accept: the codec documents that decoders reject
+// NaN/infinity, so a server never sends them).
 inline void finitize(const game::NetFieldTable& table, void* object) {
     for (uint32_t i = 0; i < table.count; ++i) {
         const game::NetField& f = table.fields[i];
@@ -86,10 +78,7 @@ inline void store_int(uint8_t* p, uint32_t size, uint32_t value) {
     }
 }
 
-// Overwrites up to `max_edits` fields of `object` (a struct described by
-// `table`) with values from the input. Per edit: one selector byte (field
-// index; bit 7 set: a small integer follows, one byte) and the value (raw
-// 32-bit pattern, so floats can be anything, NaN included).
+// Overwrites up to `max_edits` fields of `object` (a struct described by `table`) with values from the input.
 inline void edit_fields(grim_fuzz::Reader& in, const game::NetFieldTable& table, void* object, uint32_t max_edits) {
     const uint32_t n = in.u8() % (max_edits + 1);
     for (uint32_t i = 0; i < n; ++i) {
@@ -146,11 +135,10 @@ inline void random_fields(grim::Rng& rng, const game::NetFieldTable& table, void
     }
 }
 
-// ---- Settings blocks -----------------------------------------------------------------------------
+// ---- Settings blocks ----
 
-// MoveVars as a sanitiser leaves them: every field finite and inside its
-// documented [min, max] range, fall_fatal above fall_safe, and sanitising
-// again changes nothing.
+// MoveVars as a sanitiser leaves them: every field finite and inside its documented [min, max] range, fall_fatal above
+// fall_safe, and sanitising again changes nothing.
 inline bool move_vars_sane(const game::MoveVars& v) {
     const game::MoveVarInfo* infos = game::move_var_infos();
     for (uint32_t i = 0; i < game::kMoveVarCount; ++i) {
@@ -199,7 +187,7 @@ inline void edit_rules(grim_fuzz::Reader& in, game::GameRules& r) {
     }
 }
 
-// ---- Text -------------------------------------------------------------------------------------------------
+// ---- Text ----
 
 // What the game decoders make of a string from the network: cut at the
 // first NUL, control and non-ASCII bytes replaced with '?'.
@@ -220,7 +208,7 @@ inline bool printable(std::string_view s) {
     return true;
 }
 
-// ---- UserCmd -------------------------------------------------------------------------------------------------
+// ---- UserCmd ----
 
 inline game::UserCmd read_cmd(grim_fuzz::Reader& in) {
     game::UserCmd c;
@@ -238,7 +226,7 @@ inline game::UserCmd read_cmd(grim_fuzz::Reader& in) {
     return c;
 }
 
-// ---- Mutation ---------------------------------------------------------------------------------------------
+// ---- Mutation ----
 
 // Applies up to 16 mutations described by the input to buf[0..*size): flip a
 // bit, store a byte, or truncate.
@@ -255,7 +243,7 @@ inline void mutate(grim_fuzz::Reader& in, uint8_t* buf, uint32_t* size) {
     }
 }
 
-// ---- Seeds ----------------------------------------------------------------------------------------------
+// ---- Seeds ----
 
 // Byte builder mirroring grim_fuzz::Reader (little-endian).
 struct SeedBytes {

@@ -1,6 +1,5 @@
-// The game's menus without a window (game/client/cl_menu.h): navigation and
-// Esc, Play Offline's commands, the settings rows over their cvars, key
-// rebinding, the match-end table, the crosshair cvars and the HUD scale.
+// The game's menus without a window (game/client/cl_menu.h): navigation and Esc, Play Offline's commands, the settings
+// rows over their cvars, key rebinding, the match-end table, the crosshair cvars and the HUD scale.
 #include <string>
 
 #include "doctest.h"
@@ -172,7 +171,7 @@ TEST_CASE_FIXTURE(MenuFixture, "menu: Play Offline changes the side, difficulty,
     press(grim::KEY_DOWNARROW);
     press(grim::KEY_ENTER);
     CHECK(cvar("ui_offline_rounds") == "24");
-    // Archetypes (MVP M8): on, the player's pick cycles auto, wizard, warlock; off, the pick is disabled.
+    // Archetypes: on, the player's pick cycles auto, wizard, warlock; off, the pick is disabled.
     CHECK(row_at(3).value == "On");
     press(grim::KEY_DOWNARROW);
     CHECK(row_at(4).enabled);

@@ -1,5 +1,0 @@
-schema 1
-section "A"
-class x senv_fog_plane {
-  n integer { label "N"   }
-}

@@ -22,9 +22,7 @@
 
 using namespace grim;
 
-// ---------------------------------------------------------------------------
-// RNG
-// ---------------------------------------------------------------------------
+// ---- RNG ----
 
 TEST_CASE("PCG32 matches the reference sequence") {
     // Reference output of the PCG32 demo (seed 42, stream 54).
@@ -82,9 +80,7 @@ TEST_CASE("Rng ranges and determinism") {
     CHECK(sm.next() == 0xe220a8397b1dcdafull);  // SplitMix64 reference, seed 0
 }
 
-// ---------------------------------------------------------------------------
-// Time
-// ---------------------------------------------------------------------------
+// ---- Time ----
 
 TEST_CASE("monotonic clock and stopwatch") {
     const f64 t0 = time_seconds();
@@ -131,9 +127,8 @@ TEST_CASE("FixedTimestep accumulates, steps and clamps") {
     CHECK_FALSE(fast.step());
 }
 
-// Regression (review of the game client): the listen server consumes at most
-// 8 ticks per frame of up to 0.25 s, so below ~8 FPS the backlog grew without
-// bound and was fast-forwarded later. drop_whole_steps() discards it.
+// Regression (review of the game client): the listen server consumes at most 8 ticks per frame of up to 0.25 s, so
+// below ~8 FPS the backlog grew without bound and was fast-forwarded later. drop_whole_steps() discards it.
 TEST_CASE("FixedTimestep drops a backlog but keeps the partial step") {
     FixedTimestep ts;
     CHECK(ts.drop_whole_steps() == 0);
@@ -149,9 +144,7 @@ TEST_CASE("FixedTimestep drops a backlog but keeps the partial step") {
     CHECK(ts.tick() == 32);  // dropped steps are not ticks
 }
 
-// ---------------------------------------------------------------------------
-// Jobs
-// ---------------------------------------------------------------------------
+// ---- Jobs ----
 
 namespace {
 void add_one(void* user) { static_cast<std::atomic<int>*>(user)->fetch_add(1); }
@@ -236,9 +229,7 @@ TEST_CASE("jobs with workers: submit, wait and parallel_for") {
     CHECK(jobs_default_worker_count() >= 0);
 }
 
-// ---------------------------------------------------------------------------
-// String utilities
-// ---------------------------------------------------------------------------
+// ---- String utilities ----
 
 TEST_CASE("fixed-buffer string helpers") {
     char buf[8];
@@ -409,9 +400,7 @@ TEST_CASE("Tokenizer lexes punctuation, quotes, comments and lines") {
     CHECK(t.text == "a{b}//c");
 }
 
-// ---------------------------------------------------------------------------
-// Result / Status
-// ---------------------------------------------------------------------------
+// ---- Result / Status ----
 
 namespace {
 Result<int> parse_positive(int v) {
@@ -468,9 +457,7 @@ TEST_CASE("Result::value on an error asserts") {
     CHECK(log.contains("missing"));
 }
 
-// ---------------------------------------------------------------------------
-// Command line
-// ---------------------------------------------------------------------------
+// ---- Command line ----
 
 TEST_CASE("command line flags, values and +commands") {
     const char* argv[] = {"spellstrike", "-dev", "-basedir",  "../base", "+map", "gb_sandbox", "-width", "1280",
@@ -493,9 +480,7 @@ TEST_CASE("command line flags, values and +commands") {
     CHECK_FALSE(cmdline_has("-dev"));
 }
 
-// ---------------------------------------------------------------------------
-// Logging and profiling
-// ---------------------------------------------------------------------------
+// ---- Logging and profiling ----
 
 TEST_CASE("log levels, developer gating and truncation") {
     grim_test::LogCapture log;

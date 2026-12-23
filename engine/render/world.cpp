@@ -25,12 +25,12 @@
 #include "engine/render/presets.h"
 #include "engine/render/render.h"
 #include "engine/render/scene.h"
-#include "engine/render/shaders_gen/liquid.glsl.h"
-#include "engine/render/shaders_gen/world.glsl.h"
 #include "engine/render/sky.h"
 #include "engine/render/texture.h"
 #include "engine/render/view.h"
 #include "engine/render/world_vis.h"
+#include "shaders/liquid.glsl.h"
+#include "shaders/world.glsl.h"
 
 namespace grim {
 
@@ -95,9 +95,7 @@ WorldState& ws() {
     return s;
 }
 
-// ---------------------------------------------------------------------------
-// Pipelines
-// ---------------------------------------------------------------------------
+// ---- Pipelines ----
 
 void set_world_layout(sg_pipeline_desc* d, int a_pos, int a_uv, int a_lm, int a_normal) {
     d->layout.buffers[0].stride = sizeof(gbsp::Vertex);
@@ -185,9 +183,7 @@ void destroy_pipelines() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Drawing helpers
-// ---------------------------------------------------------------------------
+// ---- Drawing helpers ----
 
 bool frame_drawable(const RenderFrame& frame) {
     const WorldState& s = ws();
@@ -216,9 +212,8 @@ void fill_frame_uniforms(const RenderView& view, world_fs_frame_t* fs) {
     std::memcpy(fs->eye, &fog, sizeof(fog));
 }
 
-// Starts drawing world batches with `pipeline`: viewport and the per-frame
-// uniforms (every block must be applied after sg_apply_pipeline; the vertex
-// and batch blocks follow with the first batch).
+// Starts drawing world batches with `pipeline`: viewport and the per-frame uniforms (every block must be applied after
+// sg_apply_pipeline; the vertex and batch blocks follow with the first batch).
 void begin_batches(const RenderView& view, sg_pipeline pipeline) {
     WorldState& s = ws();
     sg_apply_pipeline(pipeline);
@@ -302,9 +297,7 @@ void draw_batch(const RenderFrame& frame, const WorldBatch& b, const Mat4& model
     s.stats.triangles += b.index_count / 3;
 }
 
-// ---------------------------------------------------------------------------
-// Stages
-// ---------------------------------------------------------------------------
+// ---- Stages ----
 
 void stage_lightstyles(const RenderFrame& frame, void* user) {
     GRIM_UNUSED(frame);
@@ -488,10 +481,8 @@ void stage_liquid(const RenderFrame& frame, void* user) {
         bind.samplers[SMP_liquid_lm_smp] = render_sampler(SamplerKind::Lightmap);
         sg_apply_bindings(&bind);
 
-        // Lighting: the face's lightmap when it has one; otherwise a fixed
-        // ambient level taken from the light grid at the face centre (so a
-        // pool in a dark cellar is not glowing), 1.0 without a grid. A liquid
-        // with a fullbright material (lava) is its own light: always 1.0.
+        // Lighting: the face's lightmap when it has one; otherwise a fixed ambient level taken from the light grid at
+        // the face centre (so a pool in a dark cellar is not glowing), 1.0 without a grid.
         const bool fullbright = r_fullbright.b() || (m->desc.flags & gbsp::kMatFullbright) != 0;
         const bool use_lm = lm.valid() && !fullbright;
         f32 ambient = 1.0f;
@@ -604,9 +595,7 @@ void choose_sky(const BspMap& map, const EntityList& ents, FixedString<128>* out
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Lifetime
-// ---------------------------------------------------------------------------
+// ---- Lifetime ----
 
 bool world_init() {
     WorldState& s = ws();
@@ -760,9 +749,8 @@ const WorldStats& world_stats() { return ws().last_stats; }
 
 namespace {
 
-// One machine-readable line with the last frame's culling counters (render
-// tests compare PVS against r_novis 1, tests/render/README.md). Keys are
-// stable: add new ones at the end.
+// One machine-readable line with the last frame's culling counters (render tests compare PVS against r_novis 1). Keys
+// are stable: add new ones at the end.
 void cmd_world_stats(const CmdArgs& args) {
     GRIM_UNUSED(args);
     if (!world_loaded()) {

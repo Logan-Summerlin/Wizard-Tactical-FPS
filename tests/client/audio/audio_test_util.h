@@ -1,6 +1,5 @@
-// Helpers for the engine/audio tests: temporary content directories, a
-// 16-bit PCM WAV writer, signal generators and analysis, and a fixture that
-// brings up fs + audio on the deterministic offline null device.
+// Helpers for the engine/audio tests: temporary content directories, a 16-bit PCM WAV writer, signal generators and
+// analysis, and a fixture that brings up fs + audio on the deterministic offline null device.
 #pragma once
 
 #include <doctest.h>
@@ -25,9 +24,7 @@ namespace audio_test {
 inline constexpr grim::u32 kRate = 48000;
 inline constexpr double kPi = 3.14159265358979323846;
 
-// ---------------------------------------------------------------------------
-// Files
-// ---------------------------------------------------------------------------
+// ---- Files ----
 
 class TempDir {
 public:
@@ -95,9 +92,7 @@ inline std::vector<grim::u8> make_wav(const std::vector<grim::i16>& samples, gri
     return b;
 }
 
-// ---------------------------------------------------------------------------
-// Signals
-// ---------------------------------------------------------------------------
+// ---- Signals ----
 
 inline grim::i16 to_i16(double v) {
     double s = std::floor(v * 32767.0 + 0.5);
@@ -192,9 +187,7 @@ inline int zero_crossings(const Stereo& s, int channel, grim::u32 begin, grim::u
 
 inline double db(double ratio) { return 20.0 * std::log10(ratio); }
 
-// ---------------------------------------------------------------------------
-// Fixture
-// ---------------------------------------------------------------------------
+// ---- Fixture ----
 
 // Content directory with generated WAVs, fs mounted on it and audio on the
 // offline null device (deterministic), all volumes at 1.

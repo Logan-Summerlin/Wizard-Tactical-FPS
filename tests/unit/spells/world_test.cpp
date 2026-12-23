@@ -367,18 +367,14 @@ TEST_CASE("world spells: tick cost with 10 casting players (informational)") {
     MESSAGE("10 casting players: " << ms << " ms per tick (" << sw->stats.casts << " casts, " << sw->stats.projectiles
                                    << " projectiles, " << sw->stats.rewinds << " rewinds, " << sw->stats.character_hits
                                    << " character hits)");
-    // Informational only: wall-clock budgets are not asserted in unit tests
-    // (ADR-0012: performance gates run on the hardware lab; sanitizer and
-    // shared CI runners make timings meaningless). The 2 ms tick budget of
-    // PROJECT_PLAN 5.4 is tracked by the grim_bench benchmarks instead.
+    // Informational only: wall-clock budgets are not asserted in unit tests (sanitizer and shared CI runners make
+    // timings meaningless). The 2 ms tick budget of is tracked by the grim_bench benchmarks instead.
 }
 
 namespace {
 
-// Final state hash of a scripted 12 s spell fight on the range map (two casters, every
-// primitive, lag compensation, fireball jumps). The same value on GCC, Clang and MSVC proves
-// cross-compiler determinism; update only with a reviewed behaviour change
-// (grim_tests_spells --update-goldens prints the new value).
+// Final state hash of a scripted 12 s spell fight on the range map (two casters, every primitive, lag compensation,
+// fireball jumps).
 constexpr u64 kGoldenSpellHash = 0x9bcbd792dc9bd993ull;
 
 u64 scripted_fight_hash() {

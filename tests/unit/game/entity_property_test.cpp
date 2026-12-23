@@ -1,10 +1,7 @@
-// Entity system properties (QA principles section 6, "Entity system"):
-// EntityTable and ComponentPool against simple std:: reference models under
-// long seeded random sequences of alloc / alloc_reserved / free / lookup /
-// clear: generations, the 21-bit generation wrap, stale handle rejection,
-// FIFO reuse of dynamic indices, player slot reservation, counters and
-// fresh cores; dense pools with swap-remove keep every component attached to
-// its entity.
+// Entity system properties ("Entity system"): EntityTable and ComponentPool against simple std:: reference models under
+// long seeded random sequences of alloc / alloc_reserved / free / lookup / clear: generations, the 21-bit generation
+// wrap, stale handle rejection, FIFO reuse of dynamic indices, player slot reservation, counters and fresh cores; dense
+// pools with swap-remove keep every component attached to its entity.
 #include <doctest.h>
 
 #include <deque>
@@ -180,11 +177,9 @@ TEST_CASE("entity property: EntityTable matches a reference model under random o
 }
 
 TEST_CASE("entity property: FIFO reuse, stale handles and the generation wrap period of one slot") {
-    // Only three dynamic indices stay free: they are reused in strict FIFO
-    // order, each reuse bumps the generation by one, the previous handles of
-    // the slot never resolve, and a handle only resolves again after its slot
-    // has been reused exactly 2^21 - 1 times (the documented wrap: generations
-    // run 1 .. 2^21-1, never 0).
+    // Only three dynamic indices stay free: they are reused in strict FIFO order, each reuse bumps the generation by
+    // one, the previous handles of the slot never resolve, and a handle only resolves again after its slot has been
+    // reused exactly 2^21 - 1 times (the documented wrap: generations run 1 ..
     auto table = std::make_unique<EntityTable>();
     std::vector<EntityHandle> all;
     for (u32 i = EntityTable::kFirstDynamicIndex; i < kMaxEntities; ++i) all.push_back(table->alloc(EntityType::Info));

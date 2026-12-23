@@ -1,8 +1,6 @@
-// World visibility and batch building (engine/render/world_vis.h) on the
-// synthetic three-room map of world_test_map.h: PVS + frustum + back-face
-// culling give the expected face sets; batches group by (material, page),
-// sorted, within the index buffer; sky / liquid lists; brush entities;
-// dynamic light assignment, with and without a line-of-sight test.
+// World visibility and batch building (engine/render/world_vis.h) on the synthetic three-room map of world_test_map.h:
+// PVS + frustum + back-face culling give the expected face sets; batches group by (material, page), sorted, within the
+// index buffer; sky / liquid lists; brush entities; dynamic light assignment, with and without a line-of-sight test.
 #include <doctest.h>
 
 #include <algorithm>
@@ -328,9 +326,8 @@ TEST_CASE("world vis: dynamic lights per batch") {
     CHECK((floor0->light_mask & (1u << 5)) == 0);
     CHECK(fx.vis.stats().lights_world >= 2);
 
-    // Lights in room C (cluster 2) cannot reach room A's leaf (C does not see
-    // A); faces in B (visible from C) are lit. The (material, page) slots of
-    // a_floor_1 and a_floor_wall_p1 only hold faces of room A.
+    // Lights in room C (cluster 2) cannot reach room A's leaf (C does not see A); faces in B (visible from C) are lit.
+    // The (material, page) slots of a_floor_1 and a_floor_wall_p1 only hold faces of room A.
     DynamicLight far;
     far.origin = Vec3(-520, 0, 64);
     far.radius = 4000.0f;
@@ -424,8 +421,8 @@ TEST_CASE("world vis: a dynamic light does not light faces behind a wall") {
     CHECK(mask(r.a_floor_0) == 1);
 }
 
-// Regression (playtest 2026-12-17): with two sample points (the nearest and the centre) a floor
-// face beside a crate stayed dark, because both points were at the crate's foot.
+// Regression: with two sample points (the nearest and the centre) a floor face beside a crate stayed dark, because both
+// points were at the crate's foot.
 TEST_CASE("world vis: a dynamic light lights a face it reaches only at a corner") {
     Fixture fx;
     const auto& r = fx.rooms;

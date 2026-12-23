@@ -1,19 +1,6 @@
-// Fuzz target: bit and byte streams (engine/core/bitstream.h), the readers
-// every network message and binary file goes through.
-//
-// Input layout: u16 n, then n bytes of stream data (what the readers parse),
-// then an operation stream driving three phases:
-//   1. BitReader: a sequence of reads of every kind (bits, signed, var ints,
-//      floats, quantised, angles, bytes, strings, alignment, bit limits) over
-//      the data. Invariants: the position never passes the end, the error
-//      flag is sticky, failed reads yield zeros / empty strings.
-//   2. ByteReader: typed reads, skip/seek, read_array (both forms),
-//      view_array, read_cstring. An empty data region is read through
-//      ByteReader(nullptr, 0) (a missing file).
-//   3. Round trip: values decoded from the operation bytes are written with
-//      BitWriter into a small buffer and read back with BitReader; every
-//      value must come back exactly (quantised values within half a step),
-//      and a writer that overflowed must report it.
+// Fuzz target: bit and byte streams (engine/core/bitstream.h), the readers every network message and binary file goes
+// through. Invariants: the position never passes the end, the error flag is sticky, failed reads yield zeros / empty
+// strings.
 #include <bit>
 #include <cmath>
 #include <cstdint>

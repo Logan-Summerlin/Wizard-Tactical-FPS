@@ -1,12 +1,6 @@
-// Concurrency stress tests for engine/core: the job system (several
-// submitting threads, waits, dependencies, parallel_for, queue overflow,
-// restarts), logging from many threads while sinks/files/levels change,
-// allocation statistics, profile counters and the StringId registry.
-//
-// They check results in every build and are written for ThreadSanitizer
-// (linux-tsan preset): every cross-thread hand-off goes through the API under
-// test, so a missing happens-before edge shows up as a TSan data race on the
-// plain (non-atomic) payload arrays. Sizes keep a TSan run in seconds.
+// Concurrency stress tests for engine/core: the job system (several submitting threads, waits, dependencies,
+// parallel_for, queue overflow, restarts), logging from many threads while sinks/files/levels change, allocation
+// statistics, profile counters and the StringId registry. Sizes keep a TSan run in seconds.
 #include <doctest.h>
 
 #include <atomic>
@@ -31,11 +25,10 @@ using namespace grim;
 
 namespace {
 
-// --- job system ---------------------------------------------------------------
+// ---- job system ----
 
-// One element range of a two-stage pipeline. Stage 1 writes `values`
-// (plain ints); stage 2, submitted only after jobs_wait on stage 1, reads
-// every value. The only synchronisation is the JobCounter + job queue.
+// One element range of a two-stage pipeline. Stage 1 writes `values` (plain ints); stage 2, submitted only after
+// jobs_wait on stage 1, reads every value. The only synchronisation is the JobCounter + job queue.
 struct Pipeline {
     std::vector<int> values;
     std::vector<long long> partial;  // one per stage-2 job
@@ -218,7 +211,7 @@ TEST_CASE("jobs stress: restarting the pool with queued and running work") {
     CHECK(all_done);
 }
 
-// --- logging -------------------------------------------------------------------
+// ---- logging ----
 
 namespace {
 
@@ -293,7 +286,7 @@ TEST_CASE("log stress: concurrent writers while sinks, file and levels change") 
     CHECK(order.received.load() == OrderSink::kThreads * kPerThread);
 }
 
-// --- memory, profile counters, StringId ---------------------------------------
+// ---- memory, profile counters, StringId ----
 
 TEST_CASE("memory stress: concurrent allocations keep the per-tag statistics exact") {
     const MemStats before = mem_stats(MemTag::Temp);

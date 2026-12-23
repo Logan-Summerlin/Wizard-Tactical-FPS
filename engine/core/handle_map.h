@@ -1,16 +1,6 @@
-// Handle and HandleMap<T>: stable slots addressed by (index, generation).
-//
-// A Handle names a slot plus the generation the slot had when the object was
-// added; removing the object bumps the generation, so stale handles fail
-// get()/valid() instead of aliasing a new object. Generation 0 is never used,
-// so a zero-initialised Handle is invalid.
-//
-// Generations wrap within 21 bits (1 .. 2^21-1) so that any handle with an
-// index below 2048 round-trips through the compact 32-bit packing used by
-// EntityHandle (PROJECT_PLAN 5.7: index:11, generation:21).
-//
-// Free slots are reused in FIFO order, which delays reuse of a just-freed
-// slot (helps catch stale handles in logs and demos).
+// Handle and HandleMap<T>: stable slots addressed by (index, generation). A Handle names a slot plus the generation the
+// slot had when the object was added; removing the object bumps the generation, so stale handles fail get()/valid()
+// instead of aliasing a new object. Generation 0 is never used, so a zero-initialised Handle is invalid.
 #pragma once
 
 #include <new>

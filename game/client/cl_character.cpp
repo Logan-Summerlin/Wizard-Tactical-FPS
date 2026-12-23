@@ -146,7 +146,7 @@ CharacterInput input_of(const ClientFrame& f, const EntityState& es, CharacterVi
     const bool channelling = (es.mode_bits & kMbChannelling) != 0;  // plant or Seal (Sunder)
     in.planting = channelling && es.team == kTeamCovenant;
     in.sealing = channelling && es.team == kTeamWardens;
-    in.channeling = (es.effect_bits & kEfSpellChanneling) != 0;  // a held stream or arc (arsenal-v2.md 2.1)
+    in.channeling = (es.effect_bits & kEfSpellChanneling) != 0;  // a held stream or arc
     in.channel_clip = focus_channel_clip(focus);
     in.recharging = (es.effect_bits & kEfSpellRecharging) != 0;
     in.recharge_seconds = recharge_seconds(f, v, es.held_item);
@@ -287,8 +287,8 @@ void character_draw(const ClientFrame& frame, const EntityState& es, f32 dt, con
     const Vec3 feet = es.origin + Vec3(0.0f, 0.0f, static_cast<f32>(es.mins[2]));
     inst.transform = grim::model_transform(feet, grim::Angles(0.0f, es.angles[1], 0.0f));
     inst.team_color = look.team_color;
-    // PREALPHA_PLAN §6: no character hides in a dark corner (light floor), and her team's edge
-    // colour outlines the character (rim light; minions have none).
+    // No character hides in a dark corner (light floor), and her team's edge colour outlines the character (rim
+    // light; minions have none).
     inst.rim_color = look.rim_color;
     inst.flags = grim::MODEL_LIGHT_ORIGIN | grim::MODEL_MIN_LIGHT | look.flags;
     inst.light_origin = es.origin;

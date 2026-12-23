@@ -1,6 +1,5 @@
-// Job system (see jobs.h): one mutex-protected ring queue, N workers.
-// Deliberately simple: jobs are coarse (decode a texture, simulate a batch of
-// particles), so a lock per job is negligible next to the work itself.
+// Job system (see jobs.h): one mutex-protected ring queue, N workers. Deliberately simple: jobs are coarse (decode a
+// texture, simulate a batch of particles), so a lock per job is negligible next to the work itself.
 #include "engine/core/jobs.h"
 
 #include <condition_variable>

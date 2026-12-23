@@ -1,27 +1,4 @@
 // BspMap: a loaded, fully validated .gbsp (engine/formats/gbsp.h).
-//
-//   grim::BspMap map;
-//   if (auto st = map.load(file_bytes); !st) log_error("%s", st.error().message);
-//   i32 leaf = map.leaf_for_point(eye);
-//   const u8* row = map.pvs_row(map.leafs()[leaf].cluster);
-//
-// load() copies the file into one block of tagged memory (MemTag::Map by
-// default) and validates EVERYTHING before any accessor can be used: header,
-// lump bounds/alignment/element sizes, every cross-lump index, face index and
-// vertex ranges (indices of a face stay inside the face's own vertex range),
-// node children (in range, a real tree: no cycles, no shared subtrees, depth
-// bounded), leaf face ranges, model/brush ranges, lightmap blocks and layer
-// data, PVS row offsets and run-length decoding, light grid dimensions and the
-// NUL-terminated entity text. Corrupt input returns an Error; it never
-// crashes and never reads outside the copied file.
-//
-// Queries never allocate. Thread safety: every const query may be called from
-// any number of threads, except pvs_row()/cluster_visible()/
-// bounds_visible_from() on maps whose decompressed PVS would exceed
-// kPvsMatrixMaxBytes; those decompress rows on demand into a small cache and
-// must be called from one thread at a time (see pvs_row()).
-//
-// Light grid sampling is described in docs/design/grimc.md ("Light grid").
 #pragma once
 
 #include <string_view>
@@ -75,7 +52,7 @@ public:
     void unload();
     bool loaded() const { return data_ != nullptr; }
 
-    // ---- Raw data ------------------------------------------------------------
+    // ---- Raw data ----
     const gbsp::Header& header() const { return header_; }
     std::string_view name() const { return std::string_view(name_); }
     // Entity text without the terminator (EntityList parses it).
@@ -99,15 +76,14 @@ public:
     Span<const gbsp::LightmapPage> lightmap_pages() const { return lightmap_pages_; }
     Span<const u8> lightmap_data() const { return lightmaps_; }
     Span<const u8> visibility_data() const { return visibility_; }
-    // The raw bytes of any lump (bounds checked at load; empty for an empty
-    // lump, an unknown id or no map). For lumps other modules interpret, such
-    // as the NavMesh lump (engine/nav validates it).
+    // The raw bytes of any lump (bounds checked at load; empty for an empty lump, an unknown id or no map). For lumps
+    // other modules interpret, such as the NavMesh lump (engine/nav validates it).
     Span<const u8> lump_bytes(u32 lump) const;
     // nullptr when the map has no light grid.
     const gbsp::LightGridHeader* light_grid_header() const { return has_light_grid_ ? &light_grid_header_ : nullptr; }
     Span<const gbsp::LightGridCell> light_grid_cells() const { return light_grid_cells_; }
 
-    // ---- Faces ---------------------------------------------------------------
+    // ---- Faces ----
     // Number of lightmap layers of a face (used entries of styles[]; validated
     // to be a prefix).
     static u32 face_layer_count(const gbsp::Face& face);
@@ -118,7 +94,7 @@ public:
         return material < materials_.size() && (materials_[material].flags & flag) != 0;
     }
 
-    // ---- BSP tree (model 0) ----------------------------------------------------
+    // ---- BSP tree (model 0) ----
     // Leaf containing `p` (points exactly on a plane go to the front child);
     // -1 if the map has no tree.
     i32 leaf_for_point(Vec3 p) const;
@@ -142,18 +118,14 @@ public:
     // (may be larger than out.size()).
     u32 leafs_in_bounds(const Bounds& b, Span<i32> out) const;
 
-    // ---- PVS ----------------------------------------------------------------
+    // ---- PVS ----
     // True when the Visibility lump holds real PVS data (vis was run). Without
     // it every cluster sees every other one.
     bool has_vis() const { return has_vis_; }
     u32 num_clusters() const { return num_clusters_; }
     u32 pvs_row_bytes() const { return row_bytes_; }
-    // Decompressed PVS row of `cluster` (pvs_row_bytes() bytes). Clusters out
-    // of range (including -1: solid/outside) and maps without vis get an
-    // all-visible row, so callers never need a null check. With the matrix
-    // the pointer stays valid until unload(); with the on-demand cache it is
-    // valid until kPvsCacheRows further cache misses (do not hold it across
-    // frames).
+    // Decompressed PVS row of `cluster` (pvs_row_bytes() bytes). Clusters out of range (including -1: solid/outside)
+    // and maps without vis get an all-visible row, so callers never need a null check.
     const u8* pvs_row(i32 cluster) const;
     // Conservative: true if either cluster is invalid (-1 or out of range).
     bool cluster_visible(i32 from, i32 to) const;
@@ -165,7 +137,7 @@ public:
     // True when the whole PVS was decompressed at load.
     bool pvs_is_matrix() const { return !pvs_matrix_.empty() || !has_vis_; }
 
-    // ---- Models ---------------------------------------------------------------
+    // ---- Models ----
     u32 model_count() const { return static_cast<u32>(models_.size()); }
     Bounds model_bounds(u32 model) const;
     Vec3 model_origin(u32 model) const;
@@ -173,20 +145,18 @@ public:
     // Brushes of a model (empty span for an invalid index).
     Span<const gbsp::Brush> model_brushes(u32 model) const;
 
-    // ---- Light grid -------------------------------------------------------------
+    // ---- Light grid ----
     bool has_light_grid() const { return has_light_grid_; }
-    // Trilinear interpolation between the 8 surrounding cell centres, clamped
-    // at the grid borders. Cells whose 8 bytes are all zero mark solid space
-    // and are skipped (the remaining weights are renormalised).
+    // Trilinear interpolation between the 8 surrounding cell centres, clamped at the grid borders. Cells whose 8 bytes
+    // are all zero mark solid space and are skipped (the remaining weights are renormalised).
     LightSample sample_light_grid(Vec3 p) const;
     // Decodes a cell (exposed for tools/tests).
     static Vec3 decode_grid_direction(u8 dir_lat, u8 dir_lon);
 
 private:
     Status validate_and_bind();
-    // The steps of validate_and_bind(), in the order they run (the two
-    // validate_face_* functions check one face for validate_faces()). The
-    // bind_* steps set what the accessors return.
+    // The steps of validate_and_bind(), in the order they run (the two validate_face_* functions check one face for
+    // validate_faces()). The bind_* steps set what the accessors return.
     Status bind_entity_text();
     Status bind_lumps();
     Status validate_planes() const;

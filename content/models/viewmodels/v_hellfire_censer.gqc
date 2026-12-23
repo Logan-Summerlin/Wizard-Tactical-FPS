@@ -8,7 +8,7 @@
 // orientation (all bind rotations are identity). modelc converts them to bone space.
 
 model v_hellfire_censer {
-    source "models/viewmodels/v_hellfire_censer.gltf"
+    source "models/viewmodels/v_hellfire_censer.glb"
     scale 39.3701
     lod 0 "v_hellfire_censer"
     anim idle loop    // 2 s

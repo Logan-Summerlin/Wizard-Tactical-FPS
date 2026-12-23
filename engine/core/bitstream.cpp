@@ -8,9 +8,7 @@
 
 namespace grim {
 
-// ---------------------------------------------------------------------------
-// BitWriter
-// ---------------------------------------------------------------------------
+// ---- BitWriter ----
 
 void BitWriter::reset(void* buffer, usize capacity_bytes) {
     data_ = static_cast<u8*>(buffer);
@@ -87,9 +85,7 @@ void BitWriter::align_to_byte() {
     if (pad) write_bits(0, pad);
 }
 
-// ---------------------------------------------------------------------------
-// BitReader
-// ---------------------------------------------------------------------------
+// ---- BitReader ----
 
 void BitReader::reset(const void* data, usize size_bytes) {
     data_ = static_cast<const u8*>(data);
@@ -195,9 +191,7 @@ void BitReader::align_to_byte() {
     bit_pos_ = aligned < size_bits_ ? aligned : size_bits_;
 }
 
-// ---------------------------------------------------------------------------
-// ByteReader
-// ---------------------------------------------------------------------------
+// ---- ByteReader ----
 
 bool ByteReader::read_bytes(void* out, usize size) {
     if (size == 0) return !error_;
@@ -254,9 +248,7 @@ std::string_view ByteReader::read_cstring() {
     return text;
 }
 
-// ---------------------------------------------------------------------------
-// ByteWriter
-// ---------------------------------------------------------------------------
+// ---- ByteWriter ----
 
 bool ByteWriter::write_bytes(const void* data, usize size) {
     if (overflowed_) return false;
@@ -302,9 +294,7 @@ bool ByteWriter::seek(usize offset) {
     return true;
 }
 
-// ---------------------------------------------------------------------------
-// ArrayByteWriter
-// ---------------------------------------------------------------------------
+// ---- ArrayByteWriter ----
 
 void ArrayByteWriter::write_bytes(const void* data, usize size) {
     if (size == 0) return;

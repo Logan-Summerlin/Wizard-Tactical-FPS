@@ -1,6 +1,5 @@
-// Regression tests for engine/core defects found by the fuzz targets in
-// tests/fuzz (the minimised crashing inputs are in tests/fuzz/regressions/;
-// these tests state the fixed behaviour directly).
+// Regression tests for engine/core defects found by the fuzz targets in tests/fuzz (the minimised crashing inputs are
+// in tests/fuzz/regressions/; these tests state the fixed behaviour directly).
 #include <doctest.h>
 
 #include <cstring>
@@ -17,9 +16,8 @@
 
 using namespace grim;
 
-// grim_fuzz_bitstream: ByteReader(nullptr, 0).read_cstring() passed a null
-// pointer to memchr (UB; UBSan nonnull-attribute). A reader over a missing or
-// empty file must simply fail.
+// grim_fuzz_bitstream: ByteReader(nullptr, 0).read_cstring() passed a null pointer to memchr (UB; UBSan
+// nonnull-attribute). A reader over a missing or empty file must simply fail.
 TEST_CASE("fuzz regression: read_cstring on an empty or exhausted ByteReader") {
     ByteReader none(nullptr, 0);
     CHECK(none.read_cstring().empty());
@@ -36,9 +34,8 @@ TEST_CASE("fuzz regression: read_cstring on an empty or exhausted ByteReader") {
     CHECK(r.tell() == r.size());
 }
 
-// grim_fuzz_cmdline: a line break inside a '+command' word or argument split
-// one command into several when the text reached the command buffer (which
-// splits at newlines even inside quotes), e.g. `+set name "x<LF>quit"`.
+// grim_fuzz_cmdline: a line break inside a '+command' word or argument split one command into several when the text
+// reached the command buffer (which splits at newlines even inside quotes), e.g. `+set name "x<LF>quit"`.
 TEST_CASE("fuzz regression: +command text never contains line breaks inside a command") {
     const char* argv[] = {"spellstrike", "+set", "name", "x\nquit", "+echo\r\nmap", "a\"b", "+say", "two words"};
     cmdline_init(static_cast<int>(sizeof(argv) / sizeof(argv[0])), argv);
@@ -75,9 +72,8 @@ TEST_CASE("cvar_destroy_user_cvars empties the user cvar pool") {
     CHECK(cvar_find("fuzzreg_again") == nullptr);
 }
 
-// grim_fuzz_bitstream: quantize_range with an infinite bound computed t = inf /
-// inf = NaN and converted it to an integer (UB; Clang UBSan float-cast-overflow).
-// Infinite ranges now quantise to 0; finite results are unchanged.
+// grim_fuzz_bitstream: quantize_range with an infinite bound computed t = inf / inf = NaN and converted it to an
+// integer (UB; Clang UBSan float-cast-overflow). Infinite ranges now quantise to 0; finite results are unchanged.
 TEST_CASE("fuzz regression: quantize_range with infinite bounds") {
     const f32 inf = std::numeric_limits<f32>::infinity();
     CHECK(quantize_range(1.0f, -inf, inf, 8) == 0);

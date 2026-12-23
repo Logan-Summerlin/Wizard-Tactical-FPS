@@ -23,9 +23,7 @@ namespace {
 
 constexpr double kLuxelSize = 16.0;
 
-// ---------------------------------------------------------------------------
-// Shared plane table with deduplication
-// ---------------------------------------------------------------------------
+// ---- Shared plane table with deduplication ----
 class PlaneTable {
 public:
     u32 add(DPlane p) {
@@ -134,9 +132,7 @@ void reject_custom_lightmap_lumps(const Bsp2File& bsp) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Collision brushes and the sub-model pairing
-// ---------------------------------------------------------------------------
+// ---- Collision brushes and the sub-model pairing ----
 
 // An entity of the BSP's entity lump that owns a sub-model ("model" "*N").
 struct BspModelEntity {
@@ -237,9 +233,7 @@ SubModels pair_sub_models(const Bsp2File& bsp, const MapFile& source, const Mate
     return sub;
 }
 
-// ---------------------------------------------------------------------------
-// Materials
-// ---------------------------------------------------------------------------
+// ---- Materials ----
 
 // The materials of the output map: one per miptex of the BSP, in the same order, then at most
 // one "unknown" material for the texinfos that have no valid miptex.
@@ -282,9 +276,7 @@ private:
     u32 fallback_material_ = UINT32_MAX;
 };
 
-// ---------------------------------------------------------------------------
-// Faces: geometry and lightmap extents
-// ---------------------------------------------------------------------------
+// ---- Faces: geometry and lightmap extents ----
 
 // What is worked out for every BSP face before any face is written.
 struct FacePlan {
@@ -318,9 +310,8 @@ std::vector<DVec3> face_polygon(const Bsp2File& bsp, const Bsp2Face& f) {
     return poly;
 }
 
-// Describes the lightmap of face `fi`: lit if the BSP has light data for it and its material
-// (flags `mflags`) takes a lightmap. A face whose data lies outside the lighting lump (of
-// `light_samples` luxels) is left unlit, with a warning.
+// Describes the lightmap of face `fi`: lit if the BSP has light data for it and its material (flags `mflags`) takes a
+// lightmap. A face whose data lies outside the lighting lump (of `light_samples` luxels) is left unlit, with a warning.
 FaceLight find_face_light(const Bsp2File& bsp, size_t fi, u32 mflags, const std::vector<DVec3>& poly,
                           size_t light_samples) {
     const Bsp2Face& f = bsp.faces[fi];
@@ -348,9 +339,8 @@ FaceLight find_face_light(const Bsp2File& bsp, size_t fi, u32 mflags, const std:
     return fl;
 }
 
-// Guard: lightmap ranges of different faces must not overlap; an overlap
-// means our extents disagree with the light tool's (e.g. a changed luxel
-// size), which would scramble every lightmap after it.
+// Guard: lightmap ranges of different faces must not overlap; an overlap means our extents disagree with the light
+// tool's (e.g. a changed luxel size), which would scramble every lightmap after it.
 void check_lightmap_ranges(const Bsp2File& bsp, const FacePlan& plan) {
     struct Range {
         u64 start, end;
@@ -426,9 +416,7 @@ FacePlan plan_faces(const Bsp2File& bsp, u32 page_size, MaterialTable* materials
     return plan;
 }
 
-// ---------------------------------------------------------------------------
-// Emit faces, vertices, indices, lightmaps
-// ---------------------------------------------------------------------------
+// ---- Emit faces, vertices, indices, lightmaps ----
 
 // The lumps of the output file in the engine's format, filled step by step.
 struct GbspLumps {
@@ -543,9 +531,8 @@ bool has_collinear_vertex(const std::vector<DVec3>& poly) {
     return collinear;
 }
 
-// Appends the vertices and triangles of a drawn face: a fan from its first vertex or, when the
-// polygon has collinear vertices, a fan around its centroid, so that no triangle is degenerate.
-// Turns *face_poly counter-clockwise first.
+// Appends the vertices and triangles of a drawn face: a fan from its first vertex or, when the polygon has collinear
+// vertices, a fan around its centroid, so that no triangle is degenerate. Turns *face_poly counter-clockwise first.
 void emit_face_triangles(const FaceMapping& mapping, std::vector<DVec3>* face_poly, gb::Face* out, GbspLumps* lumps,
                          ConvertStats* st) {
     std::vector<DVec3>& poly = *face_poly;
@@ -670,9 +657,7 @@ void emit_faces(const Bsp2File& bsp, const SubModels& sub, MaterialTable* materi
     }
 }
 
-// ---------------------------------------------------------------------------
-// World tree
-// ---------------------------------------------------------------------------
+// ---- World tree ----
 
 // What the later steps need to know about the world tree.
 struct WorldTree {
@@ -745,9 +730,8 @@ void emit_nodes(const Bsp2File& bsp, const NodeOrder& order, GbspLumps* lumps) {
     }
 }
 
-// Numbers the clusters in leaf order. The vis tool works on the portals of the structural walls:
-// the many leafs that detail brushes cut out of one open space get the same row, by its offset. A
-// cluster per leaf would repeat that row thousands of times (39 MB in memory for a 17,000-leaf map).
+// Numbers the clusters in leaf order. The vis tool works on the portals of the structural walls: the many leafs that
+// detail brushes cut out of one open space get the same row, by its offset.
 void number_clusters(const Bsp2File& bsp, WorldTree* tree) {
     std::unordered_map<i32, u32> cluster_of_row;
     tree->clusters.reserve(static_cast<size_t>(std::max(tree->visleafs, 0)));
@@ -795,13 +779,10 @@ WorldTree build_world_tree(const Bsp2File& bsp, GbspLumps* lumps, ConvertStats* 
     return tree;
 }
 
-// ---------------------------------------------------------------------------
-// PVS
-// ---------------------------------------------------------------------------
+// ---- PVS ----
 
-// Decompresses the BSP's visibility (one bit per leaf) into one bit row per cluster: a cluster sees
-// another when it sees any of its leafs. A row that is missing or does not decode becomes
-// all-visible. Without visibility data nothing is written: has_vis is false.
+// Decompresses the BSP's visibility (one bit per leaf) into one bit row per cluster: a cluster sees another when it
+// sees any of its leafs. A row that is missing or does not decode becomes all-visible.
 void build_pvs(const Bsp2File& bsp, const WorldTree& tree, GbspLumps* lumps, ConvertStats* st) {
     const u32 num_clusters = tree.num_clusters;
     st->clusters = num_clusters;
@@ -836,9 +817,7 @@ void build_pvs(const Bsp2File& bsp, const WorldTree& tree, GbspLumps* lumps, Con
     st->avg_visible_clusters = num_clusters ? static_cast<double>(visible_total) / num_clusters : 0.0;
 }
 
-// ---------------------------------------------------------------------------
-// Models and brushes
-// ---------------------------------------------------------------------------
+// ---- Models and brushes ----
 
 // Writes every model with its face range and its collision brushes (from the map).
 void build_models(const Bsp2File& bsp, const SubModels& sub, GbspLumps* lumps, ConvertStats* st) {
@@ -890,9 +869,7 @@ void build_models(const Bsp2File& bsp, const SubModels& sub, GbspLumps* lumps, C
     st->brush_sides = sides.size();
 }
 
-// ---------------------------------------------------------------------------
-// Entity text from the source map
-// ---------------------------------------------------------------------------
+// ---- Entity text from the source map ----
 
 // The entity lump: the map's entities with their keys as authored, except that a brush entity
 // gets its "model" "*N" (and the "origin" that qbsp gave an origin-brush entity).
@@ -922,9 +899,7 @@ std::string entity_text(const MapFile& source, const SubModels& sub) {
     return ent_text;
 }
 
-// ---------------------------------------------------------------------------
-// Light grid
-// ---------------------------------------------------------------------------
+// ---- Light grid ----
 
 // What a light-grid ray reads in the BSP: the world tree and the lightmaps of its faces.
 struct LitWorld {
@@ -1038,9 +1013,7 @@ void add_light_grid(const LitWorld& lit, const MapFile& source, const CollisionB
     st->grid_solid_cells = grid.solid_cells;
 }
 
-// ---------------------------------------------------------------------------
-// Write
-// ---------------------------------------------------------------------------
+// ---- Write ----
 
 // Puts the lumps together as a .gbsp file image and checks that the engine loads it.
 std::vector<u8> write_gbsp(const Bsp2File& bsp, const ConvertOptions& options, const MaterialTable& materials,
@@ -1072,9 +1045,8 @@ std::vector<u8> write_gbsp(const Bsp2File& bsp, const ConvertOptions& options, c
     if (options.light_grid && !lumps.grid_cells.empty()) w.set_light_grid(lumps.grid_header, lumps.grid_cells);
     grim::Array<u8> file(grim::MemTag::Tools);
     if (const grim::Status s = w.write(file); !s) fail("%s", s.error().message);
-    // Never write a .gbsp the engine rejects: values that are valid floats in
-    // the BSP2 can still overflow once offset or scaled (found by fuzzing:
-    // texture coordinates of a vertex at 4.7e30 became inf).
+    // Never write a .gbsp the engine rejects: values that are valid floats in the BSP2 can still overflow once offset
+    // or scaled (found by fuzzing: texture coordinates of a vertex at 4.7e30 became inf).
     {
         grim::BspMap check;
         const grim::Status loaded = check.load(grim::Span<const u8>(file.data(), file.size()), grim::MemTag::Tools);

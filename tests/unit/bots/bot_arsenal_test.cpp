@@ -1,9 +1,6 @@
-// Sunder bots and the arsenal v2 (game/server/bot_utility.h, game/server/bot_arsenal.h, bots.md
-// 10, arsenal-v2.md 6): the Sanctuary Rune when two hurt teammates are near and no enemy is; the
-// Snare Glyph on the entrance of a held site; the Rime Rune in turns with fire where fire would go;
-// an enemy Ice Wall across a bot's way is broken, not pushed against. What the bots know of walls,
-// fields and glyphs is in tests/unit/spells/arsenal_b_test.cpp; that bots buy and use every new
-// item in matches is the headless check (bot_matches.py, bots.md 8).
+// Sunder bots and the arsenal v2 (game/server/bot_utility.h, game/server/bot_arsenal.h): the Sanctuary Rune when two
+// hurt teammates are near and no enemy is; the Snare Glyph on the entrance of a held site; the Rime Rune in turns with
+// fire where fire would go; an enemy Ice Wall across a bot's way is broken, not pushed against.
 #include <doctest.h>
 
 #include "bot_test_util.h"

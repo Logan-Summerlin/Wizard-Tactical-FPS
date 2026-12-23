@@ -1,23 +1,4 @@
-// grimc: the Grimoire map compiler (Phase 1: the ericw-tools bridge).
-//
-//   grimc bridge <map.map> -o <out.gbsp> --textures <dir> --ericw <dir>
-//         [--work <dir>] [--materials <materials.gdf>] [--fast] [--keep] [--lit]
-//         [--threads N] [--allow-warnings] [--no-light-grid] [--reuse]
-//         [--project <game.gdf>] [--schema <entities.gdf>]
-//   grimc convert --bsp <x.bsp> --map <x.map> [--lit <x.lit>] --textures <dir>
-//         -o <out.gbsp> [--materials <materials.gdf>] [--threads N] [--no-light-grid]
-//         [--project <game.gdf>] [--schema <entities.gdf>]
-//   grimc info <file.gbsp>
-//   grimc validate <file.gbsp> [--max-dark-percent P] [--schema <entities.gdf>] [--project <game.gdf>]
-//
-// --reuse: skip the steps whose input did not change since the last compile in the same --work directory.
-// --project: the manifest's `nav` block bakes a navmesh (bridge, convert)
-// and requires one (validate); its budget profile for the map sets validate's limits.
-// --schema: the class roles (spawn points, navmesh blockers).
-//   grimc entities --schema <entities.gdf> <file.map|file.gbsp>... [--werror]
-//
-// Exit status: 0 on success, 1 on any failure, 2 on usage errors.
-// See docs/design/grimc.md.
+// grimc: the Grimoire map compiler.
 #include <cstdio>
 #include <string>
 #include <vector>

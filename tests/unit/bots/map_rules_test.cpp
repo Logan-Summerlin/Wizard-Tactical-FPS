@@ -1,14 +1,7 @@
-// SPELLSTRIKE's map rules (game/server/map_rules.h, docs/design/map-rules.md):
-// the limit sets, the report lines, route timing with a timed portcullis, each
-// rule on small baked maps (spawn sight and what counts as see-through, the mid
-// lead when both sides bunny-hop, first contact and engagement areas, the
-// envelope, long lanes), and the MVP map with the MVP limits and the shipped
-// maps with the pre-alpha limits when their compiled .gbsp are available.
-//
-// The MVP-map case reads <base>/maps/<kMvpMap>.gbsp from
-// $GRIM_MAP_RULES_BASE (dev.py validate and the CI content job set it), else
-// from build/<preset>/base of the usual presets; without one it is skipped
-// with a message, unless $GRIM_MAP_RULES_REQUIRED is set (CI): then it fails.
+// SPELLSTRIKE's map rules (game/server/map_rules.h): the limit sets, the report lines, route timing with a timed
+// portcullis, each rule on small baked maps (spawn sight and what counts as see-through, the mid lead when both sides
+// bunny-hop, first contact and engagement areas, the envelope, long lanes), and the MVP map with the MVP limits and the
+// shipped maps with the pre-alpha limits when their compiled .gbsp are available.
 #include <doctest.h>
 
 #include <cstdio>
@@ -23,7 +16,7 @@ using namespace game;
 
 namespace {
 
-// The MVP layout (PREALPHA_PLAN 4.3), kept as a test map since the rebuilt ashford_keep took its name.
+// The MVP layout, kept as a test map since the rebuilt ashford_keep took its name.
 constexpr const char* kMvpMap = "ashford_mvp";
 // The shipped maps (content/defs/maps.gdf): each passes the pre-alpha rule set.
 constexpr const char* kShippedMaps[] = {"ashford_keep", "mirewood_abbey", "velthar_spire", "emberforge",
@@ -52,8 +45,7 @@ const MapRuleCheck& check(const MapRulesReport& r, const char* key) {
     return *c;
 }
 
-// ---- The spawn-sight map --------------------------------------------------------------------
-//
+// ---- The spawn-sight map ----
 //   x -1400                 -400        400                   1400
 //   +--------------------------+  door  +----------------------+
 //   | Covenant  zone |x<-900   |   (N)  |           Wardens    |
@@ -62,8 +54,6 @@ const MapRuleCheck& check(const MapRulesReport& r, const char* key) {
 //   +--------------------------+--------+ door (S) ------------+
 //
 // Wall W (x -400) has a door at its north end, wall E (x 400) at its south end: no straight
-// line joins the buy zones. The window y -400..-100 of wall W (sill 40 u) holds `window`; through it a
-// Covenant spawn point sees the middle the Wardens reach through door E within 7 s.
 enum class Window { Wall, FuncWall, NamedDoor, TouchDoor, Portcullis, Grating, Open };
 
 constexpr f32 kRoomX = 1400.0f;
@@ -188,8 +178,6 @@ std::vector<u8> open_room(f32 sx, f32 sy) {
 }
 
 // The bots' room cut in two halves by a wall along x = 0 with a 160-unit door at each y of `doors`.
-// With `screens`, a wall 300 u in front of each door on both sides hides the door from the far
-// approaches, so two rushing teams see each other only close to it.
 std::vector<u8> halves_map(std::initializer_list<f32> doors, bool screens) {
     constexpr f32 kDoor = 80.0f;      // half the door's width
     constexpr f32 kScreen = 220.0f;   // half the screen's
@@ -215,7 +203,6 @@ std::vector<u8> halves_map(std::initializer_list<f32> doors, bool screens) {
 TEST_CASE("map rules: the limit sets") {
     const MapRuleLimits pre = map_rule_limits(MapRuleSet::Prealpha);
     const MapRuleLimits mvp = map_rule_limits(MapRuleSet::Mvp);
-    // PREALPHA_PLAN 4.2.
     CHECK(pre.covenant.lo == 12.0f);
     CHECK(pre.covenant.hi == 18.0f);
     CHECK(pre.warden.lo == 5.0f);
@@ -378,9 +365,8 @@ TEST_CASE("map rules: MapSight sees through the alpha-tested brush and not throu
 }
 
 TEST_CASE("map rules: the Wardens' mid lead when both sides bunny-hop") {
-    // The Wardens' way to the choke (x 1100) crosses a portcullis at x 1200 that opens 10 s after
-    // the freeze: they wait at it at either speed, while the Covenant's 2,900 units shrink with
-    // speed. 240 u/s: a lead of about 1.0 s (in 0..2.5); 288 u/s: the Covenant is there first.
+    // The Wardens' way to the choke (x 1100) crosses a portcullis at x 1200 that opens 10 s after the freeze: they wait
+    // at it at either speed, while the Covenant's 2,900 units shrink with speed.
     stest::MapBuilder b;
     b.room(Vec3(-2048, -1024, 0), Vec3(2048, 1024, kHeight));
     b.world_box(Vec3(1192, -1024, 0), Vec3(1208, -64, kHeight));
@@ -501,7 +487,7 @@ TEST_CASE("map rules: the playable envelope") {
     CHECK(check(fits, "envelope_long_u").ok);
     CHECK(check(fits, "envelope_short_u").ok);
     CHECK(check(fits, "envelope_long_u").detail.view().substr(0, 2) == "x ");
-    // The size of the first pre-alpha maps (until 2026-12-22) is too big on both sides.
+    // The size of the first pre-alpha maps is too big on both sides.
     const MapRulesReport big = check_map(open_room(5800.0f, 4800.0f));
     CHECK_FALSE(check(big, "envelope_long_u").ok);
     CHECK_FALSE(check(big, "envelope_short_u").ok);

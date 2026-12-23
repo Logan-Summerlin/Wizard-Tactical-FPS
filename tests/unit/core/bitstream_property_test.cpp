@@ -1,15 +1,6 @@
-// Property tests for engine/core/bitstream: random sequences of MIXED field
-// types (bits, bool, u64, signed, var ints, raw floats incl. NaN/Inf/-0,
-// quantised values, angles, byte blocks, strings, byte alignment) written
-// and read back against a recorded model.
-//   * full round trip: every field reads back (lossy fields within one step)
-//     and the reader consumes exactly bits_written() bits;
-//   * a writer whose buffer is too small overflows stickily and never
-//     writes past it (guard bytes);
-//   * every truncation of the message: fields that end before the cut still
-//     read back exactly, the reader reports an error by the end, and failed
-//     reads yield the documented zero values;
-//   * set_bit_limit() at the exact size passes, one bit less fails.
+// Property tests for engine/core/bitstream: random sequences of MIXED field types (bits, bool, u64, signed, var ints,
+// raw floats incl. NaN/Inf/-0, quantised values, angles, byte blocks, strings, byte alignment) written and read back
+// against a recorded model.
 #include <doctest.h>
 
 #include <cmath>
@@ -105,10 +96,7 @@ void write_field(BitWriter& w, const Field& fl) {
     }
 }
 
-// Reads one field; returns true when it matches the model. `failed_ok`:
-// the field crosses or follows the end of the data, so the documented zero
-// value is expected (regression: read_u64 returned the low half of a field
-// cut between its halves).
+// Reads one field; returns true when it matches the model.
 bool read_field(BitReader& r, const Field& fl, bool failed_ok) {
     switch (fl.kind) {
         case Kind::Bits: return r.read_bits(fl.bits) == (failed_ok ? 0u : fl.u);
@@ -192,9 +180,8 @@ TEST_CASE("bitstream property: mixed field sequences round-trip, truncate and ov
                 CHECK(s.has_error());
             }
         }
-        // Writing the same fields into a buffer that is too small: sticky
-        // overflow, guard bytes untouched, the prefix before the overflow
-        // point identical to the full message.
+        // Writing the same fields into a buffer that is too small: sticky overflow, guard bytes untouched, the prefix
+        // before the overflow point identical to the full message.
         if (total_bytes > 1) {
             const usize small = rng.next_below(static_cast<u32>(total_bytes));
             std::vector<u8> guarded(small + 32, 0xA5);

@@ -1,24 +1,4 @@
-// Particles (PROJECT_PLAN 6.7, 5.6): a fixed pool of 4096 CPU-simulated
-// particles drawn through the effects batcher.
-//
-// Two kinds:
-//   Sprite   Half-Life style: a camera-facing quad of any sprite (frames
-//            fixed, random variant or animated over the particle's life),
-//            world-sized.
-//   Pixel    Quake II style: a small square from the `pixel` sprite whose
-//            projected size is clamped to [pixel_min, pixel_max] pixels
-//            (at 720p, scaled with the resolution), so sparks stay crisp
-//            1-3 px squares at any distance.
-//
-// Simulation per particle (main thread, no allocation):
-//   v.z -= gravity * 800 * dt;  v *= 1 / (1 + drag * dt);  p += v * dt
-//   size, colour and alpha interpolate linearly from start to end over life.
-// Particles live in a dense array (swap-remove), so iteration touches only
-// live particles. When the pool is full a cosmetic spawn is dropped; a
-// gameplay spawn reclaims the oldest cosmetic particle.
-//
-// Draw order: alpha particles are sorted back to front by their emitter's
-// origin (coarse), additive ones are unsorted.
+// Particles: a fixed pool of 4096 CPU-simulated particles drawn through the effects batcher.
 #pragma once
 
 #include "engine/core/math.h"

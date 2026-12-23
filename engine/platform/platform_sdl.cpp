@@ -1,7 +1,6 @@
-// SDL3 implementation of the backend-independent platform layer: SDL init,
-// window creation and modes, events and key mapping, mouse, text input,
-// clipboard, paths and message boxes. Graphics-backend details are in
-// window_gl.cpp / window_d3d11.cpp (see platform_internal.h).
+// SDL3 implementation of the backend-independent platform layer: SDL init, window creation and modes, events and key
+// mapping, mouse, text input, clipboard, paths and message boxes. Graphics-backend details are in window_gl.cpp /
+// window_d3d11.cpp (see platform_internal.h).
 #include <cstdio>
 #include <cstring>
 
@@ -73,9 +72,7 @@ PlatformState& state() {
     return s;
 }
 
-// ---------------------------------------------------------------------------
-// Key mapping
-// ---------------------------------------------------------------------------
+// ---- Key mapping ----
 
 // Named keys by physical position (layout independent).
 Key key_from_scancode_named(SDL_Scancode sc) {
@@ -185,9 +182,7 @@ Key mouse_button_key(u8 button) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Event helpers
-// ---------------------------------------------------------------------------
+// ---- Event helpers ----
 
 void push_pending(const Event& e) {
     if (!state().pending.push_back(e)) {
@@ -344,9 +339,7 @@ bool copy_path_without_trailing_separator(const char* path, char* out, usize cap
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Lifetime
-// ---------------------------------------------------------------------------
+// ---- Lifetime ----
 
 bool platform_init() {
     PlatformState& s = state();
@@ -379,9 +372,7 @@ void platform_shutdown() {
     s.pending.clear();
 }
 
-// ---------------------------------------------------------------------------
-// Window
-// ---------------------------------------------------------------------------
+// ---- Window ----
 
 const char* window_mode_name(WindowMode mode) {
     switch (mode) {
@@ -589,9 +580,7 @@ void window_set_vsync(bool enabled) {
     if (platform_detail::window_state().window) platform_detail::backend_set_vsync(enabled);
 }
 
-// ---------------------------------------------------------------------------
-// Events
-// ---------------------------------------------------------------------------
+// ---- Events ----
 
 bool platform_poll_event(Event* out) {
     PlatformState& s = state();
@@ -622,9 +611,7 @@ bool platform_poll_event(Event* out) {
 
 bool key_is_down(Key key) { return key < KEY_COUNT && state().keys_down[key]; }
 
-// ---------------------------------------------------------------------------
-// Mouse, text input, clipboard
-// ---------------------------------------------------------------------------
+// ---- Mouse, text input, clipboard ----
 
 void set_relative_mouse(bool enabled) {
     PlatformState& s = state();
@@ -688,9 +675,7 @@ bool clipboard_get(char* out, usize cap) {
     return out[0] != '\0';
 }
 
-// ---------------------------------------------------------------------------
-// Paths and dialogs
-// ---------------------------------------------------------------------------
+// ---- Paths and dialogs ----
 
 void platform_set_app_name(const char* name) {
     PlatformState& s = state();

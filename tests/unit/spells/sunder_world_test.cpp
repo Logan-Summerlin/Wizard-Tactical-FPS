@@ -1,9 +1,6 @@
-// The Sunder rules module in a running world (game/server/sv_sunder*.cpp,
-// docs/design/sunder.md): match start, kits and the seed carrier, buying and
-// selling, kill rewards, plant, Seal with its checkpoint, damage interrupts,
-// the eruption, eliminations (same-tick deaths), seed drops, pick-ups and
-// returns, halftime and overtime, radar spotting through fog. The pure rules tables are in
-// tests/unit/game/sunder_rules_test.cpp.
+// The Sunder rules module in a running world (game/server/sv_sunder*.cpp): match start, kits and the seed carrier,
+// buying and selling, kill rewards, plant, Seal with its checkpoint, damage interrupts, the eruption, eliminations
+// (same-tick deaths), seed drops, pick-ups and returns, halftime and overtime, radar spotting through fog.
 #include <doctest.h>
 
 #include <cstdio>
@@ -271,7 +268,7 @@ TEST_CASE("sunder world: buying and selling are validated by the server") {
     CHECK(sim.last_refusal() == BuyRefusal::WrongSide);
     CHECK(sim.p(kCov0).gold == 800);
 
-    // A utility (M6): 300, max_carry 1, sold back for the full price.
+    // A utility: 300, max_carry 1, sold back for the full price.
     REQUIRE(sim.buy(kCov0, "fog_scroll"));
     CHECK(sim.p(kCov0).gold == 500);
     CHECK(sim.w->find_inventory_item(kCov0, static_cast<u16>(sim.item("fog_scroll") - 1)) >= 0);
@@ -715,7 +712,7 @@ TEST_CASE("sunder world: fog hides players from the radar's spotting") {
     };
     sim.step(8);
     REQUIRE(spotted_by_covenant());
-    // A fog cloud between them (MVP M6): the radar loses the Warden.
+    // A fog cloud between them: the radar loses the Warden.
     SpellWorld* sw = sv_spell_world(*sim.w);
     REQUIRE(sw);
     const ItemSpellDef* fog = sw->spells.item(sim.item("fog_scroll") - 1u);

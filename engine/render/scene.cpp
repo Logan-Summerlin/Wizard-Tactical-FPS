@@ -97,9 +97,7 @@ void stage_overlay(const RenderFrame& frame, void* user) {
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Statistics
-// ---------------------------------------------------------------------------
+// ---- Statistics ----
 
 namespace scene_detail {
 
@@ -125,9 +123,7 @@ const SceneStats& render_scene_stats() {
     return ss().last;
 }
 
-// ---------------------------------------------------------------------------
-// Lifetime
-// ---------------------------------------------------------------------------
+// ---- Lifetime ----
 
 bool render_scene_init() {
     SceneState& s = ss();
@@ -180,9 +176,7 @@ void render_scene_shutdown() {
     s.initialized = false;
 }
 
-// ---------------------------------------------------------------------------
-// Map binding
-// ---------------------------------------------------------------------------
+// ---- Map binding ----
 
 void render_scene_set_map(const BspMap* map, const CollisionWorld* collision) {
     SceneState& s = ss();
@@ -225,9 +219,7 @@ bool render_scene_visible(Vec3 from, Vec3 to) {
     return !tr.hit() && !tr.start_solid;
 }
 
-// ---------------------------------------------------------------------------
-// Quality settings
-// ---------------------------------------------------------------------------
+// ---- Quality settings ----
 
 ScenePreset render_scene_preset() {
     const Cvar* c = cvar_find("r_preset");

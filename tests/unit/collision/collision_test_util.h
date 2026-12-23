@@ -1,9 +1,6 @@
-// Helpers shared by the engine/collision unit tests.
-//
-// The checks here are deliberately independent of the implementation under
-// test: brush vertices come from brute-force triple-plane intersection and
-// penetration is measured with an exact separating-axis test, so they can
-// validate the runtime's bevels, BVH and epsilon handling.
+// Helpers shared by the engine/collision unit tests. The checks here are deliberately independent of the implementation
+// under test: brush vertices come from brute-force triple-plane intersection and penetration is measured with an exact
+// separating-axis test, so they can validate the runtime's bevels, BVH and epsilon handling.
 #pragma once
 
 #include <doctest.h>
@@ -115,10 +112,8 @@ inline std::vector<RefBrush> reference_brushes(const CollisionData& data) {
     return out;
 }
 
-// Exact penetration depth of the box [pos + mins, pos + maxs] into a convex
-// brush (separating-axis test over box axes, brush normals and box axis x
-// vertex-pair directions, a superset of the edge axes). <= 0 when separated
-// or touching.
+// Exact penetration depth of the box [pos + mins, pos + maxs] into a convex brush (separating-axis test over box axes,
+// brush normals and box axis x vertex-pair directions, a superset of the edge axes). <= 0 when separated or touching.
 inline double penetration(const RefBrush& b, Vec3 pos, Vec3 mins, Vec3 maxs) {
     if (b.verts.empty()) return -1.0;
     const D3 lo = d3(pos + mins);
@@ -185,9 +180,8 @@ inline double max_penetration(const std::vector<RefBrush>& brushes, Vec3 pos, Ve
     return best;
 }
 
-// Straightforward brute-force swept-box trace over the raw data planes,
-// implementing the documented semantics. Exact only for brushes whose data
-// planes already form the full Minkowski set (axis-aligned boxes).
+// Straightforward brute-force swept-box trace over the raw data planes, implementing the documented semantics. Exact
+// only for brushes whose data planes already form the full Minkowski set (axis-aligned boxes).
 struct RefTrace {
     f32 fraction = 1.0f;
     bool start_solid = false;
@@ -274,13 +268,7 @@ inline i32 add_random_convex(CollisionBuilder& b, Rng& rng, Vec3 c, f32 size, u3
     return b.add_convex(Span<const Plane>(planes.data(), planes.size()), contents);
 }
 
-// Mixed random world: boxes, yawed boxes, ramps, octahedra and cut boxes
-// inside [-extent, extent]^2 x [0, height].
-//
-// Note: every helper draws random numbers in a sequenced order (braced
-// initialisers, one draw per statement), never as several arguments of one
-// call, whose evaluation order differs between GCC and Clang: the generated
-// worlds are identical on every compiler.
+// Mixed random world: boxes, yawed boxes, ramps, octahedra and cut boxes inside [-extent, extent]^2 x [0, height].
 inline void build_random_world(CollisionBuilder& b, Rng& rng, int count, f32 extent, bool axial_only = false) {
     for (int i = 0; i < count; ++i) {
         const Vec3 c{rng.range_f32(-extent, extent), rng.range_f32(-extent, extent),
@@ -317,7 +305,7 @@ inline Vec3 random_point(Rng& rng, f32 extent, f32 zmin, f32 zmax) {
     return Vec3{rng.range_f32(-extent, extent), rng.range_f32(-extent, extent), rng.range_f32(zmin, zmax)};
 }
 
-// Quake-style velocity clipping (PROJECT_PLAN 7.5).
+// Quake-style velocity clipping.
 inline Vec3 clip_velocity(Vec3 vel, Vec3 normal, f32 overbounce = 1.0f) {
     const f32 backoff = dot(vel, normal) * overbounce;
     Vec3 out = vel - normal * backoff;

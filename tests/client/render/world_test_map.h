@@ -1,22 +1,4 @@
 // Synthetic .gbsp maps for the world renderer tests (GbspWriter -> BspMap).
-//
-// Three rooms along -X, each a leaf/cluster of the world tree:
-//
-//   node 0: x = 0     front (x >= 0)  -> leaf 1 (room A, cluster 0)
-//                     back            -> node 1
-//   node 1: x = -512  front (x >= -512) -> leaf 2 (room B, cluster 1)
-//                     back              -> leaf 3 (room C, cluster 2)
-//   leaf 0: the shared solid leaf (not reached by the tree: the map has no
-//           real solid region, the PVS decides visibility).
-//
-//   room A: x 0..512,      y -256..256, z 0..256
-//   room B: x -512..0
-//   room C: x -1024..-512
-//   PVS: A sees {A, B}; B sees {A, B, C}; C sees {B, C}.
-//
-// Faces are axis-aligned quads (two CCW triangles seen from the front).
-// Model 1 (a "door" in room A) owns its own faces; room A's leaf also lists
-// one of them, which the world pass must ignore.
 #pragma once
 
 #include <cstring>
@@ -198,11 +180,7 @@ struct Rooms {
     uint32_t door_face;
 };
 
-// Builds the three-room map. Room A has floors with two materials on two
-// pages, an east wall facing into the room (x = 512, -X normal), the back
-// side of that wall (facing +X, out of the room), a ceiling and an
-// alpha-tested grate; room B a floor and a sky ceiling; room C a floor and
-// two water surfaces at different distances; model 1 a door face in A.
+// Builds the three-room map.
 inline Rooms build_rooms(MapData& d) {
     Rooms r{};
     r.mat_floor = d.add_material("gb_floor", 0);

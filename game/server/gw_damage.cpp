@@ -1,5 +1,4 @@
-// Damage model, death, knockback and gameplay traces (PROJECT_PLAN 9.6;
-// docs/design/game.md 7).
+// Damage model, death, knockback and gameplay traces.
 #include <limits>
 
 #include "engine/core/log.h"
@@ -40,7 +39,7 @@ DamageResult damage_breakable(GameWorld& w, EntityHandle target, BreakableCompon
 
 }  // namespace
 
-// ---- Damage -----------------------------------------------------------------------------------------
+// ---- Damage ----
 
 DamageResult GameWorld::apply_damage(EntityHandle target, const DamageInfo& info_in) {
     DamageResult r;
@@ -78,7 +77,7 @@ DamageResult GameWorld::apply_damage(EntityHandle target, const DamageInfo& info
     f32 dmg = info.amount * hit_group_multiplier(group, info.headshot_mult);
     const bool self_hit = info.attacker.valid() && info.attacker == target;
     if (self_hit && !(info.flags & kDamageNoSelfScale)) dmg *= info.self_damage_scale;
-    // A Hex Mark: more damage from every source while it lasts (archetypes.md 3).
+    // A Hex Mark: more damage from every source while it lasts.
     if (p && status_active(p->status_end_tick, kStatusMarked, tick_)) dmg *= p->marked_damage_mult;
     bool friendly = false;
     if (!self_hit && info.attacker.valid()) {
@@ -90,17 +89,15 @@ DamageResult GameWorld::apply_damage(EntityHandle target, const DamageInfo& info
             }
         }
     }
-    // A huge (finite) amount times the multipliers can overflow: that is the
-    // largest finite damage (lethal), not "no damage" (damage_apply_ward drops
-    // non-finite values) and not an infinite DamageResult. NaN only comes
-    // from an infinite multiplier times a zero scale: no damage.
+    // A huge (finite) amount times the multipliers can overflow: that is the largest finite damage (lethal), not "no
+    // damage" (damage_apply_ward drops non-finite values) and not an infinite DamageResult.
     if (!(dmg >= 0.0f)) dmg = 0.0f;
     if (dmg > std::numeric_limits<f32>::max()) dmg = std::numeric_limits<f32>::max();
 
     f32 health = p ? p->health : (d ? d->health : mn->health);
     f32 ward = p ? p->ward : (d ? d->ward : 0.0f);
     const bool hood = p ? p->has_hood : (d ? d->hood : false);
-    // Minions die to any headshot (PROJECT_PLAN 9.11) and wear no ward.
+    // Minions die to any headshot and wear no ward.
     const bool minion_head = mn && group == kHitHead && dmg > 0.0f;
     if ((info.flags & kDamageInstantKill) || minion_head) {
         r.scaled = dmg;
@@ -169,7 +166,7 @@ DamageResult WorldAccess::damage_barrier(GameWorld& w, EntityHandle target, Barr
     DamageResult r;
     EntityCore* e = w.entity(target);
     if (!e || b.broken || !e->has(kEntDamageable)) return r;
-    // An item barrier's weakness (arsenal-v2 2.10: an Ice Wall takes fire damage x 2).
+    // An item barrier's weakness.
     const bool weak = b.weak_type != 0 && static_cast<u32>(info.type) + 1u == b.weak_type;
     const f32 dmg = (info.flags & kDamageInstantKill) ? b.health : info.amount * (weak ? b.weak_mult : 1.0f);
     r.scaled = dmg;
@@ -314,7 +311,7 @@ u32 GameWorld::apply_radius_damage(const RadiusDamage& rd) {
     return hit;
 }
 
-// ---- Traces and queries -----------------------------------------------------------------------------
+// ---- Traces and queries ----
 
 u32 GameWorld::character_hitboxes(EntityHandle h, CharacterHitbox* out) const {
     const EntityCore* e = entities_.core(h);

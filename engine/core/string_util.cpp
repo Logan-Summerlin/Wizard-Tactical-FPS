@@ -9,9 +9,7 @@
 
 namespace grim {
 
-// ---------------------------------------------------------------------------
-// Fixed-buffer helpers
-// ---------------------------------------------------------------------------
+// ---- Fixed-buffer helpers ----
 
 usize str_copy(char* dst, usize cap, std::string_view src) {
     if (!dst || cap == 0) return 0;
@@ -138,9 +136,7 @@ std::string_view trim_right(std::string_view s) {
 
 std::string_view trim(std::string_view s) { return trim_right(trim_left(s)); }
 
-// ---------------------------------------------------------------------------
-// Number parsing
-// ---------------------------------------------------------------------------
+// ---- Number parsing ----
 
 namespace {
 
@@ -232,9 +228,7 @@ bool parse_bool(std::string_view s, bool* out) {
     return false;
 }
 
-// ---------------------------------------------------------------------------
-// TextBuilder
-// ---------------------------------------------------------------------------
+// ---- TextBuilder ----
 
 void TextBuilder::ensure_terminated() {
     if (chars_.empty()) chars_.push_back('\0');
@@ -290,9 +284,7 @@ void TextBuilder::append_quoted_if_needed(std::string_view text) {
 
 void TextBuilder::clear() { chars_.clear(); }
 
-// ---------------------------------------------------------------------------
-// Tokenizer
-// ---------------------------------------------------------------------------
+// ---- Tokenizer ----
 
 Tokenizer::Tokenizer(std::string_view text, const TokenizerConfig& config) : text_(text), config_(config) {
     if (!config_.punctuation) config_.punctuation = "";

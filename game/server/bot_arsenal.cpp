@@ -1,5 +1,5 @@
-// Bots and the arsenal v2: the alternate-spell rules, the alternate cast, and walls, fields and
-// glyphs in a bot's way (see bot_arsenal.h, docs/design/bots.md 10).
+// Bots and the arsenal v2: the alternate-spell rules, the alternate cast, and walls, fields and glyphs in a bot's way
+// (see bot_arsenal.h).
 #include "game/server/bot_arsenal.h"
 
 #include "engine/core/log.h"
@@ -253,7 +253,7 @@ bool bot_lob_aim(const CastDef& cd, f32 world_gravity, Vec3 eye, Vec3 at, f32* y
     return grim::abs(*pitch) <= kMaxLobPitch;
 }
 
-// ---- The cast ----------------------------------------------------------------------------------
+// ---- The cast ----
 
 void BotAltCaster::start(const BotAltRequest& request, u32 tick) {
     request_ = request;
@@ -307,7 +307,7 @@ bool BotAltCaster::run(const BotContext& ctx, const PlayerComponent& p, f32 view
     return true;
 }
 
-// ---- What lies in the way ------------------------------------------------------------------------
+// ---- What lies in the way ----
 
 EntityHandle bot_barrier_across(const GameWorld& w, Vec3 from, Vec3 to, f32 reach) {
     if (w.barriers().size() == 0) return EntityHandle();

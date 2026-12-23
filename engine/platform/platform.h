@@ -1,31 +1,5 @@
-// engine/platform: the client's window, graphics context/device handle, input
-// events and user paths, implemented on SDL3 (ADR-0003). Only this module
-// includes SDL headers; everything else talks to these Grimoire types.
-//
-// Lifetime (main thread only):
-//
-//   platform_init();                         // SDL video + events
-//   grim::WindowDesc desc;  desc.width = 1280; ...
-//   if (!grim::window_create(desc)) ...      // GL: also creates the GL 4.1
-//                                            // core context and makes it current
-//   render_init(...)                         // engine/render (sokol_gfx)
-//   grim::Event e;
-//   while (grim::platform_poll_event(&e)) { ... }
-//   ...
-//   gl_swap_window();                        // GL backend: called by render
-//   window_destroy(); platform_shutdown();
-//
-// There is exactly one window. Graphics backend specifics live in
-// window_gl.cpp (SOKOL_GLCORE builds: SDL_GL_* context, swap interval) and
-// window_d3d11.cpp (D3D11 builds: the window is created without GL and the
-// renderer builds its device and DXGI swap chain on window_native_handle()).
-//
-// Input model (PROJECT_PLAN 5.4, 5.9): every key, mouse button and wheel
-// notch is a Key (keys.h) reported through KeyDown/KeyUp events. Mouse
-// motion carries float deltas; in relative mode (set_relative_mouse(true))
-// SDL3 reports raw, unaccelerated device counts, which is what
-// m_yaw/m_pitch (0.022 deg/count) expect. Losing focus synthesises KeyUp for
-// every held key so +commands are released.
+// engine/platform: the client's window, graphics context/device handle, input events and user paths, implemented on
+// SDL3. Only this module includes SDL headers; everything else talks to these Grimoire types.
 #pragma once
 
 #include "engine/core/cvar.h"
@@ -34,37 +8,23 @@
 
 namespace grim {
 
-// ---------------------------------------------------------------------------
-// Lifetime
-// ---------------------------------------------------------------------------
+// ---- Lifetime ----
 
 // Initialises SDL (video + events). Safe to call twice. Returns false (and
 // logs SDL's error) on failure.
 bool platform_init();
 void platform_shutdown();
 
-// ---------------------------------------------------------------------------
-// Application identity (ADR-0016)
-// ---------------------------------------------------------------------------
-// The engine names no game. The host application passes the identity of its
-// project (game.gdf, engine/core/project.h) before it needs it; until then
-// both default to kPlatformDefaultAppName.
-//   app name: SDL's application name hint, the default window title and the
-//             default message-box title. May be set before or after
-//             platform_init().
-//   user directory name: the single path segment SDL_GetPrefPath appends for
-//             platform_user_dir(). Set it before calling platform_user_dir().
-// Values longer than 63 bytes are truncated; nullptr or "" restores the
-// default.
+// ---- Application identity ----
+// The engine names no game. The host application passes the identity of its project (game.gdf, engine/core/project.h)
+// before it needs it; until then both default to kPlatformDefaultAppName.
 inline constexpr const char* kPlatformDefaultAppName = "Grimoire";
 void platform_set_app_name(const char* name);
 const char* platform_app_name();
 void platform_set_user_dir_name(const char* name);
 const char* platform_user_dir_name();
 
-// ---------------------------------------------------------------------------
-// Window
-// ---------------------------------------------------------------------------
+// ---- Window ----
 
 enum class WindowMode : u8 {
     Windowed,    // decorated window of width x height
@@ -86,10 +46,8 @@ struct WindowDesc {
     bool hidden = false;  // create without showing (tests, tools)
 };
 
-// Creates the window (and on GL the 4.1 core context, current on this
-// thread). On GL, if the MSAA visual is unavailable the window is retried
-// without MSAA (window_msaa_samples() reports what was obtained). Returns
-// false and logs on failure.
+// Creates the window (and on GL the 4.1 core context, current on this thread). On GL, if the MSAA visual is unavailable
+// the window is retried without MSAA (window_msaa_samples() reports what was obtained).
 bool window_create(const WindowDesc& desc);
 void window_destroy();
 bool window_exists();
@@ -104,19 +62,16 @@ bool window_is_minimized();
 bool window_set_mode(WindowMode mode, i32 width, i32 height);
 bool window_has_focus();
 
-// The sizes of the exclusive fullscreen modes of the window's display (the
-// primary display before a window exists), smallest first, each size once
-// (refresh rates and pixel densities folded). Writes at most `capacity` and
-// returns how many were written; 0 when SDL reports no display.
+// The sizes of the exclusive fullscreen modes of the window's display (the primary display before a window exists),
+// smallest first, each size once (refresh rates and pixel densities folded).
 struct DisplaySize {
     i32 width = 0;
     i32 height = 0;
 };
 u32 display_mode_sizes(DisplaySize* out, u32 capacity);
 
-// MSAA sample count of the window's default framebuffer (GL) or the value
-// requested at creation (D3D11, where the renderer owns the MSAA target).
-// 1 when MSAA is off.
+// MSAA sample count of the window's default framebuffer (GL) or the value requested at creation (D3D11, where the
+// renderer owns the MSAA target). 1 when MSAA is off.
 i32 window_msaa_samples();
 
 // Native window handle: the HWND on Windows (needed by the D3D11 swap
@@ -127,25 +82,19 @@ void* window_native_handle();
 // stored only; the renderer passes its own setting to Present.
 void window_set_vsync(bool enabled);
 
-// --- GL backend only (SOKOL_GLCORE builds; no-ops returning false/nullptr
+// ---- GL backend only (SOKOL_GLCORE builds; no-ops returning false/nullptr ----
 // --- in D3D11 builds) ------------------------------------------------------
 // Presents the back buffer (SDL_GL_SwapWindow).
 bool gl_swap_window();
-// GL function lookup for the few native calls the renderer makes
-// (glGetString, glReadPixels) so no GL headers or loaders are needed outside
-// sokol_gfx.
+// GL function lookup for the few native calls the renderer makes (glGetString, glReadPixels) so no GL headers or
+// loaders are needed outside sokol_gfx.
 void* gl_get_proc_address(const char* name);
 
-// Graphics API validation requested for this run: -gfxdebug / -nogfxdebug
-// on the command line, default on in GRIM_GFX_VALIDATION builds. GL:
-// window_create asks for a debug context and the renderer installs the
-// KHR_debug callback; D3D11: the renderer creates the device with the debug
-// layer (engine/render, render_gfx_error_count).
+// Graphics API validation requested for this run: -gfxdebug / -nogfxdebug on the command line, default on in
+// GRIM_GFX_VALIDATION builds.
 bool gfx_debug_requested();
 
-// ---------------------------------------------------------------------------
-// Events
-// ---------------------------------------------------------------------------
+// ---- Events ----
 
 enum class EventType : u8 {
     None,
@@ -181,16 +130,13 @@ bool platform_poll_event(Event* out);
 // Current state of a key as seen through the events returned so far.
 bool key_is_down(Key key);
 
-// ---------------------------------------------------------------------------
-// Mouse, text input, clipboard
-// ---------------------------------------------------------------------------
+// ---- Mouse, text input, clipboard ----
 
 // Relative mode hides and confines the cursor and reports raw deltas.
 void set_relative_mouse(bool enabled);
 bool relative_mouse();
-// Relative motion as raw device counts (true, the default) or with the
-// system's pointer speed and acceleration applied (false). Applies at once
-// and may be called before platform_init().
+// Relative motion as raw device counts (true, the default) or with the system's pointer speed and acceleration applied
+// (false). Applies at once and may be called before platform_init().
 void set_relative_mouse_raw(bool raw);
 
 // Text events are produced only between start and stop (the console and chat
@@ -202,14 +148,10 @@ void text_input_stop();
 // false when the clipboard is empty or unavailable.
 bool clipboard_get(char* out, usize cap);
 
-// ---------------------------------------------------------------------------
-// Paths and dialogs
-// ---------------------------------------------------------------------------
+// ---- Paths and dialogs ----
 
-// Writable per-user directory without a trailing separator:
-// SDL_GetPrefPath("", platform_user_dir_name()), e.g. ~/.local/share/<name>
-// or %APPDATA%\<name> (created by SDL), unless an override is set.
-// Returns false if it cannot be determined (or does not fit `cap`).
+// Writable per-user directory without a trailing separator: SDL_GetPrefPath("", platform_user_dir_name()), e.g.
+// ~/.local/share/<name> or %APPDATA%\<name> (created by SDL), unless an override is set.
 bool platform_user_dir(char* out, usize cap);
 // Overrides platform_user_dir (e.g. from `-userdir <path>`); nullptr or ""
 // clears the override. The directory is not created here (fs_init does).
@@ -217,14 +159,11 @@ void platform_set_user_dir_override(const char* dir);
 // Directory of the executable without a trailing separator.
 bool platform_exe_dir(char* out, usize cap);
 
-// Blocking error dialog for fatal start-up errors (falls back to stderr when
-// no dialog can be shown). Usable before platform_init(). A null title uses
-// platform_app_name().
+// Blocking error dialog for fatal start-up errors (falls back to stderr when no dialog can be shown). Usable before
+// platform_init(). A null title uses platform_app_name().
 void platform_message_box(const char* title, const char* message);
 
-// ---------------------------------------------------------------------------
-// Cvars (ARCHIVE; read by the app when it creates the window)
-// ---------------------------------------------------------------------------
+// ---- Cvars (ARCHIVE; read by the app when it creates the window) ----
 extern Cvar vid_width;  // windowed / fullscreen width
 extern Cvar vid_height;
 extern Cvar vid_mode;  // 0 windowed, 1 fullscreen, 2 borderless

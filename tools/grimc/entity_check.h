@@ -1,14 +1,4 @@
-// Map entities against the entity schema (engine/core/entity_schema.h,
-// docs/design/entity-schema.md): `grimc entities` and `grimc validate
-// --schema`.
-//
-//   grimc entities --schema content/defs/entities.gdf content/maps/*.map [--werror]
-//
-// Accepts .map sources and compiled .gbsp files. Prints one line per finding,
-//   <path>:<line>: error: <classname>: <key>: <message>
-// (".gbsp" findings name the entity index instead of a line) and a summary
-// per file. Exit status 1 when any file has an error, or a warning with
-// --werror.
+// Map entities against the entity schema (engine/core/entity_schema.h): `grimc entities` and `grimc validate --schema`.
 #pragma once
 
 #include <string>

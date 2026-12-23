@@ -1,10 +1,7 @@
-// Archetypes in the game client (MVP M8; docs/design/archetypes.md, client.md 9):
-// the signature slot of the HUD (the key, the name, the charges), the Marked
-// warning with a tether toward where the curse came from, the feedback of the
-// signature events (refunded, Soul Siphon, a refused pick; cl_view plays the
-// dry-fire click of a refused cast), and the player's own
-// pick (cl_archetype), sent as the `archetype` command when the player first
-// appears in a match with archetypes on.
+// Archetypes in the game client: the signature slot of the HUD (the key, the name, the charges), the Marked warning
+// with a tether toward where the curse came from, the feedback of the signature events (refunded, Soul Siphon, a
+// refused pick; cl_view plays the dry-fire click of a refused cast), and the player's own pick (cl_archetype), sent as
+// the `archetype` command when the player first appears in a match with archetypes on.
 #include <cmath>
 
 #include "engine/core/cmd.h"

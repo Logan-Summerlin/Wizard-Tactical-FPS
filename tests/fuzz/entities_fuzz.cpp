@@ -1,11 +1,5 @@
-// Fuzz target: BSP entity lump parser (engine/bsp/entity_list.h).
-//
-// Input: entity text (Quake style { "key" "value" } blocks). On success every
-// accessor runs for every entity, and the parsed list must be consistent:
-// keys/values within the documented length limits, value() returns the LAST
-// occurrence of a key, has() agrees with value(), for_each_class visits
-// exactly the entities whose classname matches, find_first returns the first
-// of them, and a moved list answers the same.
+// Fuzz target: BSP entity lump parser (engine/bsp/entity_list.h). Input: entity text (Quake style { "key" "value" }
+// blocks).
 #include <cstdint>
 #include <cstdlib>
 #include <string_view>

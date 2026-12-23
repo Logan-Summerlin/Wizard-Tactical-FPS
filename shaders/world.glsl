@@ -1,19 +1,5 @@
-// World surfaces (engine/render/world.cpp, PROJECT_PLAN 6.4): the BSP world
-// and brush entities, lightmapped, with detail textures, per-batch dynamic
-// lights and fog. Two programs share the vertex shader:
-//
-//   world        opaque surfaces (stage kRenderStageWorldOpaque and brush entities)
-//   world_alpha  '{' alpha-tested surfaces: discard below alpha 0.5 (the
-//                pipeline enables alpha-to-coverage when the swapchain has MSAA)
-//
-// Lighting units: 1.0 == a nominal luxel (gbsp::kLuxelOne == byte 128), which
-// leaves the albedo unchanged. Lightmap pages are RGBA8 RGBM with range 4:
-//   light = lm.rgb * lm.a * 4.0
-// (see engine/render/lightmap_build.h and docs/design/render-world.md).
-// Dynamic lights use the lights.h contract exactly:
-//   light += color * max(0, 1 - d / radius)^2 * max(N.L, 0)
-// Fog (linear distance fog, analytic fog planes and box fog volumes) is the
-// same code as liquid.glsl's copy (keep the two in sync).
+// World surfaces (engine/render/world.cpp): the BSP world and brush entities, lightmapped, with detail textures,
+// per-batch dynamic lights and fog.
 @include _common.glsl
 
 @vs world_vs

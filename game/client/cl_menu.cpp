@@ -1,6 +1,5 @@
-// The menus' state, navigation and input, and the screens that are not
-// settings pages: main, Play Offline, pause, the settings index, the
-// match-end screen (see cl_menu.h). Drawing: cl_menu_draw.cpp.
+// The menus' state, navigation and input, and the screens that are not settings pages: main, Play Offline, pause, the
+// settings index, the match-end screen (see cl_menu.h). Drawing: cl_menu_draw.cpp.
 #include "game/client/cl_menu.h"
 
 #include "engine/core/cmd.h"
@@ -108,7 +107,7 @@ MenuScreen parent_screen(MenuScreen screen) {
     }
 }
 
-// ---- Screens built here -----------------------------------------------------------------------------
+// ---- Screens built here ----
 
 void main_rows(MenuRows* out) {
     out->add(MenuRowKind::Button, kMainPlay, "Play Offline");
@@ -179,7 +178,7 @@ const char* side_label(std::string_view team) {
 
 constexpr const char* kDifficulty[] = {"Easy", "Normal", "Hard"};
 
-// The archetypes a player can pick (MVP M8: the Wizard and the Warlock), "auto" first.
+// The archetypes a player can pick, "auto" first.
 constexpr const char* kArchetypes[] = {"auto", "wizard", "warlock"};
 
 const char* archetype_label(std::string_view name) {
@@ -188,7 +187,7 @@ const char* archetype_label(std::string_view name) {
     return "Auto";
 }
 
-// ---- The map picker (cl_maps.h) ----------------------------------------------------------------------
+// ---- The map picker (cl_maps.h) ----
 
 constexpr const char* kMapsFile = "defs/maps.gdf";
 
@@ -311,7 +310,7 @@ void credits_rows(MenuRows* out) {
     out->add(MenuRowKind::Button, kBack, "Back");
 }
 
-// ---- Actions ---------------------------------------------------------------------------------------
+// ---- Actions ----
 
 void go(MenuScreen screen) {
     stop_edit();
@@ -519,7 +518,7 @@ bool key_down(grim::Key key) {
     return true;  // a menu takes every press
 }
 
-// ---- Commands ----------------------------------------------------------------------------------------
+// ---- Commands ----
 
 void cmd_togglemenu(const grim::CmdArgs&) {
     MenuState& s = ms();

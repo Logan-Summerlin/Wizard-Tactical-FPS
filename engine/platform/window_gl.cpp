@@ -1,9 +1,6 @@
-// GL backend of the platform window (SOKOL_GLCORE builds): an OpenGL 4.1
-// core, forward-compatible context (ADR-0004: the floor required by the
-// pinned sokol_gfx and sokol-shdc's glsl410 output) with a 24-bit depth /
-// 8-bit stencil, double-buffered default framebuffer and optional MSAA.
-// With -gfxdebug (gfx_debug_requested) the context is a debug context; the
-// renderer installs the KHR_debug callback (render_backend_gl.cpp).
+// GL backend of the platform window (SOKOL_GLCORE builds): an OpenGL 4.1 core, forward-compatible context with a 24-bit
+// depth / 8-bit stencil, double-buffered default framebuffer and optional MSAA. With -gfxdebug (gfx_debug_requested)
+// the context is a debug context; the renderer installs the KHR_debug callback (render_backend_gl.cpp).
 #include "engine/core/log.h"
 #include "engine/platform/platform_internal.h"
 

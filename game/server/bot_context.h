@@ -1,6 +1,5 @@
-// Types shared by the Sunder bot brain and the director (docs/design/bots.md):
-// a bot's output, what a team knows, a bot's sight, a team's plan, the
-// read-only context a brain thinks with.
+// Types shared by the Sunder bot brain and the director: a bot's output, what a team knows, a bot's sight, a team's
+// plan, the read-only context a brain thinks with.
 #pragma once
 
 #include "game/server/bot_annotations.h"
@@ -12,8 +11,6 @@ namespace game {
 class SpellTable;
 
 // What a utility is for the bots' rules (bot_utility.h utility_kind: from its definition).
-// Frost: a field that slows and grounds (the Rime Rune); Heal: a field that heals (the Sanctuary
-// Rune); Trap: a proximity fuse (the Snare Glyph); arsenal v2.
 enum class UtilityKind : u8 { None = 0, Fog, Flash, Fire, Blast, Summon, Frost, Heal, Trap, Count };
 
 // What a bot does this tick.
@@ -26,13 +23,13 @@ struct BotOutput {
     Vec3 claim_at;
 };
 
-// A teammate asked this bot to step aside (bots.md 5): until `until`, away from `from`.
+// A teammate asked this bot to step aside: until `until`, away from `from`.
 struct BotYield {
     u32 until = 0;
     Vec3 from;
 };
 
-// What a team knows about one enemy (bots.md 3).
+// What a team knows about one enemy.
 struct EnemyInfo {
     Vec3 pos;              // last known feet position
     u32 tick = 0;          // when it was last seen or heard (0 = never)
@@ -44,8 +41,8 @@ struct TeamKnowledge {
     EnemyInfo enemy[kMaxPlayers];
 };
 
-// The latest enemy one bot heard (footsteps, a cast) or was hit by (bots.md 3): where it
-// seemed to be, with the hearing error. The bot turns toward it while it sees nobody.
+// The latest enemy one bot heard (footsteps, a cast) or was hit by: where it seemed to be, with the hearing error. The
+// bot turns toward it while it sees nobody.
 struct BotAlert {
     Vec3 pos;             // the enemy's eye position as heard
     u32 tick = 0;         // when (0 = never)
@@ -64,7 +61,7 @@ struct BotSight {
 enum class BotEconomy : u8 { Pistol, Eco, Force, Full };
 const char* bot_economy_name(BotEconomy e);
 
-// How the Covenant's bots are grouped on their way to the site (bots.md 4).
+// How the Covenant's bots are grouped on their way to the site.
 enum class BotFormation : u8 {
     Stack,  // everyone takes one route
     Split,  // the second group takes another route to the same site
@@ -89,8 +86,8 @@ struct BotApproach {
 };
 inline bool operator==(BotApproach a, BotApproach b) { return a.site == b.site && a.route == b.route; }
 
-// The Covenant's play for one round (bots.md 4): the site it plants on, how the team is
-// grouped, each group's approach and the tempo.
+// The Covenant's play for one round: the site it plants on, how the team is grouped, each group's approach and the
+// tempo.
 struct BotPlay {
     char site = 'A';
     BotFormation formation = BotFormation::Stack;
@@ -104,7 +101,7 @@ inline bool operator==(const BotPlay& a, const BotPlay& b) {
            a.approach[1] == b.approach[1];
 }
 
-// A team's plan for one round (bots.md 4).
+// A team's plan for one round.
 struct TeamPlan {
     u16 round = 0xFFFF;  // round number the plan was made for
     BotEconomy economy = BotEconomy::Pistol;
@@ -131,8 +128,8 @@ struct BotRunStats {
     u32 buys = 0;
     u32 plants_started = 0;
     u32 seals_started = 0;
-    u32 barriers = 0;   // Arcane Barriers raised (M8)
-    u32 hex_marks = 0;  // Hex Marks thrown (M8)
+    u32 barriers = 0;   // Arcane Barriers raised
+    u32 hex_marks = 0;  // Hex Marks thrown
 };
 
 // Read-only view a brain thinks with.

@@ -1,8 +1,5 @@
-// The settings pages of the menu (see cl_menu.h): video, audio, mouse, key
-// rebinding, crosshair and HUD, and the controls help that lists the same
-// actions. A setting is a row over a cvar (a slider or a list of choices)
-// from kSettings, or one of the few special rows (preset, window mode and
-// resolution, invert); every change goes through cvar_set like the console.
+// The settings pages of the menu (see cl_menu.h): video, audio, mouse, key rebinding, crosshair and HUD, and the
+// controls help that lists the same actions.
 #include <cmath>
 
 #include "engine/core/cmd.h"
@@ -163,7 +160,7 @@ void set_cvar_f(const char* name, f32 value) {
     set_cvar(name, text);
 }
 
-// ---- Sliders and choices --------------------------------------------------------------------------
+// ---- Sliders and choices ----
 
 // The index of the choice the cvar holds (text, else numeric equality); -1 for none.
 i32 choice_index(const SettingDef& def) {
@@ -210,7 +207,7 @@ void choice_step(const SettingDef& def, i32 direction) {
     set_cvar(def.cvar, def.choices[next].value);
 }
 
-// ---- Video --------------------------------------------------------------------------------------------
+// ---- Video ----
 
 constexpr struct {
     i32 mode;
@@ -287,7 +284,7 @@ void preset_step(i32 direction) {
     }
 }
 
-// ---- Rows ---------------------------------------------------------------------------------------------
+// ---- Rows ----
 
 void special_row(const SettingDef& def, MenuRow* row) {
     const VideoChoice& v = video_choice();

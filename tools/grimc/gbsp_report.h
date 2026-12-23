@@ -1,16 +1,8 @@
-// `grimc info` and `grimc validate` for .gbsp files.
-//
-// validate loads the file with grim::BspMap (full structural validation) and
-// checks the project's budget profile (`--project game.gdf`; without one the
-// defaults below, which are SPELLSTRIKE's min_spec_720p): map data, lightmap
-// pages, entities, and the light floor (luxels of drawn, lit, non-sky,
-// non-liquid faces at nominal style brightness below the profile's
-// light_floor_percent of 1.0; 12%, byte < 15.36, by default). With a schema (--schema), the entities must pass the entity schema
-// (entity_check.h; errors are hard failures, warnings notes) and every point
-// of a `role spawn_point` class must stand in an open (non-solid) leaf. When
-// the manifest has a `nav` block, the map must carry a navmesh that loads,
-// and every spawn point must be on it and reach every other one.
-// Exit status 1 on any hard failure.
+// `grimc info` and `grimc validate` for .gbsp files. validate loads the file with grim::BspMap (full structural
+// validation) and checks the project's budget profile (`--project game.gdf`; without one the defaults below, which are
+// SPELLSTRIKE's min_spec_720p): map data, lightmap pages, entities, and the light floor (luxels of drawn, lit, non-sky,
+// non-liquid faces at nominal style brightness below the profile's light_floor_percent of 1.0; 12%, byte < 15.36, by
+// default).
 #pragma once
 
 #include <string>

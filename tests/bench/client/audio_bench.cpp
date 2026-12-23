@@ -1,11 +1,6 @@
-// engine/audio mixer micro-benchmarks: one 1024-frame callback of the mixer
-// (engine/audio/audio_internal.h Mixer, driven directly like the mixer unit
-// tests: no device, no thread). 1024 frames at 48 kHz is 21.3 ms of audio,
-// the device period on most desktop backends.
-//
-// Voices: looping 16-bit PCM (seeded noise, 1 s mono / stereo), 3/4 of
-// them positional at 64..1500 units around a moving listener with occlusion
-// and pitch 0.8..1.25 (resampling path), the rest 2D (UI / own weapon).
+// engine/audio mixer micro-benchmarks: one 1024-frame callback of the mixer (engine/audio/audio_internal.h Mixer,
+// driven directly like the mixer unit tests: no device, no thread). 1024 frames at 48 kHz is 21.3 ms of audio, the
+// device period on most desktop backends.
 #include <cmath>
 #include <vector>
 

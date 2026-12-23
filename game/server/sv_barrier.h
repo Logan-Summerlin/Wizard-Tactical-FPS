@@ -1,13 +1,6 @@
-// Barriers on the server: the walls that rise from the floor under the crosshair, block
-// movement, spells and sight, take damage and dissolve (docs/design/archetypes.md 2; arsenal-v2
-// 2.10). The Wizard's Arcane Barrier (sv_archetypes.cpp) and an item's `delivery barrier` cast
+// Barriers on the server: the walls that rise from the floor under the crosshair, block movement, spells and sight,
+// take damage and dissolve. The Wizard's Arcane Barrier (sv_archetypes.cpp) and an item's `delivery barrier` cast
 // (sv_combat.cpp: the Ice Wall, the Stone Bulwark) share this code.
-//
-//   BarrierPlacement place;
-//   if (!sv_barrier_placement(w, range, size, eye, forward, &place)) refuse();   // keeps the charge
-//   BarrierSpawn s;  s.place = place;  s.health = ...;  ...
-//   const EntityHandle wall = sv_barrier_spawn(w, s);                             // invalid: no room
-//   sv_barriers_run(w);   // once per tick (on_tick_begin): rise, break, end, removal
 #pragma once
 
 #include "game/server/game_world.h"
@@ -34,9 +27,8 @@ struct BarrierSpawn {
     const char* classname = "arcane_barrier";
 };
 
-// The placement of a barrier of `range` and `size` (width, height, thickness) cast from `eye`
-// along `forward` (barrier_placement), refused also when it would cover a living character, the
-// dropped Rift Seed or the planted Rift.
+// The placement of a barrier of `range` and `size` (width, height, thickness) cast from `eye` along `forward`
+// (barrier_placement), refused also when it would cover a living character, the dropped Rift Seed or the planted Rift.
 bool sv_barrier_placement(const GameWorld& world, f32 range, Vec3 size, Vec3 eye, Vec3 forward, BarrierPlacement* out);
 // Spawns it (rising from the floor now); invalid when there is no room for another.
 EntityHandle sv_barrier_spawn(GameWorld& world, const BarrierSpawn& spawn);

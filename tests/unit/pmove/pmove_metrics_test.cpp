@@ -1,5 +1,4 @@
-// pmove against the movement metrics sheet (docs/design/movement-metrics.md):
-// the paper simulation's numbers are the acceptance targets of pmove v1.
+// pmove against the movement metrics sheet: the paper simulation's numbers are the acceptance targets of pmove v1.
 #include <doctest.h>
 
 #include <cmath>
@@ -135,9 +134,8 @@ TEST_CASE("pmove: D-11 slow states reach their target speed (table E, fix B)") {
         Runner r = runner(flat_world(), c.item);
         r.speed_scale = c.status;
         const f32 target = c.item * c.status * c.scale;
-        // Crouching on the ground takes duck_time before the full duck
-        // scale applies; the sheet's numbers assume an instant state. Start
-        // already crouched for the duck cases.
+        // Crouching on the ground takes duck_time before the full duck scale applies; the sheet's numbers assume an
+        // instant state. Start already crouched for the duck cases.
         r.spawn_on_floor(0, 0, 0);
         if (c.buttons & game::kButtonDuck) r.steps(cmd(0, 0, 0, 0, game::kButtonDuck), 20);
         const int ticks = movelab::ticks_until(r, cmd(0, 0, 127, 0, c.buttons), 256,

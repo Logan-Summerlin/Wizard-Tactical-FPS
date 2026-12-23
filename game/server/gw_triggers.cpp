@@ -1,5 +1,4 @@
-// Triggers, targets, lights, toggles, breakables and zones
-// (docs/design/game.md 5.3-5.5).
+// Triggers, targets, lights, toggles, breakables and zones.
 #include "engine/core/log.h"
 #include "game/server/gw_internal.h"
 
@@ -259,7 +258,7 @@ void WorldAccess::breakable_break(GameWorld& w, EntityHandle self, EntityHandle 
     if (e->target) w.fire_targets(e->target, attacker);
 }
 
-// ---- Targets, use, lights, zones ----------------------------------------------------------------
+// ---- Targets, use, lights, zones ----
 
 u32 GameWorld::fire_targets(u16 name, EntityHandle activator) {
     if (name == 0) return 0;

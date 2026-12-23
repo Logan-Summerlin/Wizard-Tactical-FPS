@@ -1,7 +1,0 @@
-manifest 1
-project arenabudget_profile_fp{
-    name "Arena"
-    version "1.0-rc+1"
-    engine_api 1
-  start_map Znd
-}

@@ -1,7 +1,6 @@
-// Item definitions for the cast step's tests of the casts no shipped item uses since the playtest of
-// 2026-12-17 (docs/design/open-decisions.md D-35): a cast that repeats while the trigger is held
-// (stormcaller_staff), a burst (hex_wand alt) and a charge-up (fireball_staff alt). The numbers are
-// the built-in definitions from before that playtest.
+// Item definitions for the cast step's tests of the casts no shipped item uses since the playtest of 2026-12-17: a cast
+// that repeats while the trigger is held (stormcaller_staff), a burst (hex_wand alt) and a charge-up (fireball_staff
+// alt). The numbers are the built-in definitions from before that playtest.
 #pragma once
 
 #include <string_view>

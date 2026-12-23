@@ -1,7 +1,5 @@
-// The Covenant's routes and plays (game/server/bot_routes.h, bot_plays.h;
-// bots.md 2 and 4): the lanes of a map become routes, a round's play is drawn
-// from many (playtest of 2026-12-17: the attackers always walked one of two
-// paths as five), and the bots of a play really walk in two groups.
+// The Covenant's routes and plays (game/server/bot_routes.h, bot_plays.h): the lanes of a map become routes, a round's
+// play is drawn from many, and the bots of a play really walk in two groups.
 #include <doctest.h>
 
 #include <set>
@@ -82,10 +80,8 @@ const BotRoute& route_of(const BotSim& sim, BotApproach approach) {
     return sim.director.annotations().site(approach.site)->route[approach.route];
 }
 
-// Five Covenant bots (and no Wardens: nothing to see or to fight on the way) on the map of two
-// lanes, in the first round whose play has `formation` at a staged tempo: the plan is
-// made and the round live. Seeds are tried in order, so the test does not depend on which seed
-// draws what.
+// Five Covenant bots (and no Wardens: nothing to see or to fight on the way) on the map of two lanes, in the first
+// round whose play has `formation` at a staged tempo: the plan is made and the round live.
 struct StagedPlay {
     std::vector<u8> map = btest::lanes_map();
     std::unique_ptr<BotSim> sim;

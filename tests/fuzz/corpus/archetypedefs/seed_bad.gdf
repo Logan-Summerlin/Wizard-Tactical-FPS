@@ -1,5 +1,0 @@
-archetype a { signature missing passive { recharge_time_mult -1 heal_on_kill nan } }
-archetype a { signature s }
-signature s { delivery teleport charges 0 max_charges 0 size 1 2 range inf }
-signature t { delivery barrier charges 9 max_charges 1 size [ 1 ] health -5 }
-archetype_limit 99

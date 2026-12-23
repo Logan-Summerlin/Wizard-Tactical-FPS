@@ -353,7 +353,7 @@ def check(mod, rig: Rig) -> list[str]:
 # ===========================================================================
 
 def write(mod, strict: bool = True) -> list[str]:
-    """Writes models/viewmodels/<NAME>.gltf and .gqc of one module. strict: a clip that breaks
+    """Writes models/viewmodels/<NAME>.glb and .gqc of one module. strict: a clip that breaks
     the contract (check) is an error; the preview tool renders it anyway."""
     rig = make_rig(mod)
     problems = check(mod, rig) if strict else []
@@ -361,15 +361,15 @@ def write(mod, strict: bool = True) -> list[str]:
         raise ValueError(f"{mod.NAME}: " + "; ".join(problems))
     mesh, tip = build_mesh(mod, rig)
     scaled = Mesh(mesh.positions * M.INCH_TO_M, mesh.normals, mesh.uvs, mesh.indices, mesh.joints, mesh.weights)
-    path = C.out_path("models", "viewmodels", f"{mod.NAME}.gltf")
+    path = C.out_path("models", "viewmodels", f"{mod.NAME}.glb")
     anims = [(name, dur, loop, _local_pose(rig, fn)) for name, dur, loop, fn in mod.ANIMS]
     M._export_skeletal(path, rig.sk, [(mod.NAME, scaled)], f"models/{mod.NAME}",
                        f"../../textures/models/{mod.NAME}.png", anims, translate_joints=tuple(rig.sk.names))
     att = [("focus_tip", "staff", M._to_engine(tip)),
            ("hand_r", "hand_r", M._to_engine(rig.G - rig.pos("hand_r")))]
-    M._write_gqc(path.with_suffix(".gqc"), mod.NAME, f"models/viewmodels/{mod.NAME}.gltf", [(0, mod.NAME)],
+    M._write_gqc(path.with_suffix(".gqc"), mod.NAME, f"models/viewmodels/{mod.NAME}.glb", [(0, mod.NAME)],
                  [(name, loop, dur) for name, dur, loop, _ in mod.ANIMS], [], att, list(mod.EVENTS),
                  [f"First-person viewmodel: {mod.SHOWS}.",
                   "Generated from tools/content_gen/assets/viewmodels/" + mod.__name__.rsplit(".", 1)[-1] + ".py",
                   f"Material \"models/{mod.NAME}\" -> textures/models/{mod.NAME}.png (+ _mp). No hitboxes."])
-    return [f"models/viewmodels/{mod.NAME}.gltf", f"models/viewmodels/{mod.NAME}.gqc"]
+    return [f"models/viewmodels/{mod.NAME}.glb", f"models/viewmodels/{mod.NAME}.gqc"]

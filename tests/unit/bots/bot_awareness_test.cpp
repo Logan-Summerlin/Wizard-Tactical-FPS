@@ -1,6 +1,5 @@
-// What the Sunder bots notice and how human-like they fight (bots.md 3, 5; the 2026-12-16
-// playtest): a bot turns toward footsteps and casts it hears and toward an enemy that hits it;
-// a cast carries as far as its item's sound; Wardens do not walk into a held site to Seal unless
+// What the Sunder bots notice and how human-like they fight: a bot turns toward footsteps and casts it hears and toward
+// an enemy that hits it; a cast carries as far as its item's sound; Wardens do not walk into a held site to Seal unless
 // the clock says so; triggers are pressed at human rates and the aim never rests on a target.
 #include <doctest.h>
 
@@ -74,9 +73,8 @@ TEST_CASE("bot hearing: a bot turns toward the footsteps of an enemy it cannot s
     // The enemy stands still: nothing to hear.
     step_with(l.sim, l.human, stest::cmd(90.0f), 64);
     CHECK(l.sim.director.sight(l.bot).alert.tick == 0);
-    // It runs north and south: footsteps within 1,100 u.
-    // Once it has heard them (and after its reaction time), it keeps looking toward the enemy (within
-    // the hearing error).
+    // It runs north and south: footsteps within 1,100 u. Once it has heard them (and after its reaction time), it keeps
+    // looking toward the enemy (within the hearing error).
     const u32 settle = seconds_to_ticks(l.sim.defs.skill(BotDifficulty::Normal).reaction) + 32;
     u32 heard_at = 0;
     u32 facing = 0;
@@ -287,8 +285,8 @@ TEST_CASE("bot retake: when the sealer dies the closest of the other Wardens Sea
     CHECK(sim.s().result == RoundEndReason::Seal);
 }
 
-// Every item casts once per press (playtest 2026-12-17, D-35) and a press before the refire time is
-// wasted: a bot presses when its wand can cast again, never faster than a person.
+// Every item casts once per press and a press before the refire time is wasted: a bot presses when its wand can cast
+// again, never faster than a person.
 TEST_CASE("bot aim: a bot presses its wand at a human rate, every press casts and its aim never rests") {
     BotSim sim;
     const u32 bot = static_cast<u32>(sim.add("shooter", kTeamWardens));

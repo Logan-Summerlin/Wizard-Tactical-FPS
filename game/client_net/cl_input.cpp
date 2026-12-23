@@ -31,7 +31,7 @@ f32 speed2d(const PlayerState& ps) { return grim::length2d(ps.pm.velocity); }
 
 }  // namespace
 
-// ---- RandomInput ----------------------------------------------------------------------------------------
+// ---- RandomInput ----
 
 void RandomInput::reset(u64 seed) {
     rng_ = grim::Rng(seed, 0x52414E44ull);  // "RAND"
@@ -98,7 +98,7 @@ void RandomInput::build_cmd(const NetClient& client, UserCmd& cmd) {
     cmd.buttons = buttons;
 }
 
-// ---- RouteInput ---------------------------------------------------------------------------------------------
+// ---- RouteInput ----
 
 bool RouteInput::set_route(const Route& route, u64 seed) {
     if (route.count == 0) return false;
@@ -201,7 +201,7 @@ void RouteInput::build_cmd(const NetClient& client, UserCmd& cmd) {
     cmd.buttons = buttons;
 }
 
-// ---- ScriptedInput ------------------------------------------------------------------------------------------------
+// ---- ScriptedInput ----
 
 bool ScriptedInput::add(const ScriptStep& step) {
     if (count_ >= kMaxSteps) return false;

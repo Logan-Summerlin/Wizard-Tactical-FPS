@@ -1,14 +1,4 @@
 // .gpk: Grimoire pack file, version 1. Written by `pakc`, read by engine/fs.
-//
-//   Header
-//   TocEntry[file_count]   sorted by path_hash ascending (binary search)
-//   names                  NUL-terminated normalised paths ("textures/gb_floor.gtex")
-//   data                   file blobs, each 16-byte aligned, LZ4 block-compressed or stored
-//
-// Path normalisation (fs::normalize_path): lower-case, '/' separators, no
-// leading "./" or '/', no ".." segments. path_hash = xxh64(normalised, seed 0).
-// manifest_checksum = xxh64 over the TocEntry array; servers advertise it for
-// sv_pure (PROJECT_PLAN §5.8).
 #pragma once
 
 #include <cstdint>

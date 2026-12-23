@@ -1,6 +1,5 @@
-// Grimoire virtual filesystem: mount table, search path, case-insensitive
-// loose-file lookup, reading, listing, user-directory writes, hot reload and
-// console commands. See fs.h and docs/design/fs.md.
+// Grimoire virtual filesystem: mount table, search path, case-insensitive loose-file lookup, reading, listing,
+// user-directory writes, hot reload and console commands. See fs.h and.
 #include "engine/fs/fs.h"
 
 #include <algorithm>
@@ -132,15 +131,12 @@ FsState& state() {
     return s;
 }
 
-// ---------------------------------------------------------------------------
-// Path helpers
-// ---------------------------------------------------------------------------
+// ---- Path helpers ----
 
 bool is_real_sep(char c) { return c == '/' || (GRIM_PLATFORM_WINDOWS && c == '\\'); }
 
-// Lexically cleans a host path: unifies separators to '/', removes "." and
-// empty segments and trailing separators, folds "a/.." pairs. Keeps the root
-// ("/", "C:/", "//" UNC) and leading ".." of relative paths. "" becomes ".".
+// Lexically cleans a host path: unifies separators to '/', removes "." and empty segments and trailing separators,
+// folds "a/.." pairs. Keeps the root ("/", "C:/", "//" UNC) and leading ".." of relative paths. "" becomes ".".
 bool clean_real_path(std::string_view in, char* out, usize cap) {
     if (!out || cap < 4) return false;
     usize n = 0;
@@ -240,9 +236,7 @@ bool normalize_dir(std::string_view in, char* out, usize cap) {
     return normalize_path(t, out, cap);
 }
 
-// ---------------------------------------------------------------------------
-// Case-insensitive directory cache
-// ---------------------------------------------------------------------------
+// ---- Case-insensitive directory cache ----
 
 u64 lower_hash(std::string_view name) {
     Hasher64 h;
@@ -313,10 +307,8 @@ void clear_dir_cache(FsState& s) {
     s.dir_cache.clear();
 }
 
-// Collects the real names in host directory `dir` that equal `seg` ignoring
-// case (sorted). Scans the directory on first use and rescans when nothing
-// matches and the directory's mtime changed. Returns false when `dir` cannot
-// be read (then the caller's cached path is probably stale).
+// Collects the real names in host directory `dir` that equal `seg` ignoring case (sorted). Returns false when `dir`
+// cannot be read (then the caller's cached path is probably stale).
 bool dir_cache_matches(const char* dir, std::string_view seg, bool want_dir, CaseMatches* out) {
     out->count = 0;
     FsState& s = state();
@@ -366,10 +358,8 @@ usize append_segment(char* cur, usize cur_len, usize cap, const char* name) {
     return new_len;
 }
 
-// Depth-first walk of the remaining virtual segments `rest` below the real
-// directory in cur[0..cur_len), trying every case variant of each segment.
-// On success cur holds the real path. *stale is set when a name from the
-// cache no longer exists.
+// Depth-first walk of the remaining virtual segments `rest` below the real directory in cur[0..cur_len), trying every
+// case variant of each segment. On success cur holds the real path.
 bool resolve_ci_walk(char* cur, usize cur_len, usize cap, const char* rest, bool want_dir, u32 depth,
                      fs_os::FileStat* st, bool* stale) {
     if (depth >= kMaxCiDepth) return false;
@@ -429,9 +419,7 @@ bool resolve_loose(const char* root, const char* vpath, bool want_dir, char* rea
     return resolve_case_insensitive(root, vpath, want_dir, real, cap, st);
 }
 
-// ---------------------------------------------------------------------------
-// Mount table (callers hold mounts_mutex)
-// ---------------------------------------------------------------------------
+// ---- Mount table (callers hold mounts_mutex) ----
 
 void rebuild_search_order(FsState& s) {
     s.search_count = 0;
@@ -545,9 +533,7 @@ Result<Blob> read_impl(std::string_view path, MemTag tag, bool text) {
     return read_loose(loc.real, tag, text);
 }
 
-// ---------------------------------------------------------------------------
-// Listing
-// ---------------------------------------------------------------------------
+// ---- Listing ----
 
 struct ListCollector {
     Array<char> storage{MemTag::Temp};
@@ -677,9 +663,7 @@ void list_loose_variants(const ListQuery& q, char* cur, usize cur_len, usize cap
     }
 }
 
-// ---------------------------------------------------------------------------
-// Watches
-// ---------------------------------------------------------------------------
+// ---- Watches ----
 
 Signature compute_signature(const char* npath) {
     Signature sig;
@@ -711,9 +695,7 @@ void compact_watches(FsState& s) {
     s.watches.resize(w);
 }
 
-// ---------------------------------------------------------------------------
-// Exec reader
-// ---------------------------------------------------------------------------
+// ---- Exec reader ----
 
 bool exec_file_reader(const char* path, Array<char>& out, void*) {
     char name[kFsMaxPath];
@@ -740,9 +722,7 @@ bool exec_file_reader(const char* path, Array<char>& out, void*) {
     return true;
 }
 
-// ---------------------------------------------------------------------------
-// Console commands
-// ---------------------------------------------------------------------------
+// ---- Console commands ----
 
 void cmd_path(const CmdArgs&) {
     FsState& s = state();
@@ -815,9 +795,7 @@ bool collect_pack_name(const char* name, bool is_dir, void* user) {
 
 }  // namespace
 
-// ===========================================================================
-// Public API
-// ===========================================================================
+// ---- Public API ----
 
 bool fs_executable_dir(char* out, usize cap) {
     char exe[kFsMaxRealPath];

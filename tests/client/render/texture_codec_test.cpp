@@ -1,6 +1,5 @@
-// CPU texture codecs: BC1/BC3/BC4 decoding against hand-computed blocks and an
-// independent encoder (stb_dxt), .gtex validation with hostile inputs, mip
-// generation in linear light, PNG round trips.
+// CPU texture codecs: BC1/BC3/BC4 decoding against hand-computed blocks and an independent encoder (stb_dxt), .gtex
+// validation with hostile inputs, mip generation in linear light, PNG round trips.
 #include <doctest.h>
 
 #include <cstdlib>

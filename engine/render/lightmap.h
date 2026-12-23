@@ -1,28 +1,4 @@
-// World lightmap pages on the GPU (PROJECT_PLAN 6.4). Built at world load from
-// the .gbsp Lightmaps lump (engine/render/lightmap_build.h for the encoding):
-//
-//   * static pages (no kPageDynamic flag): composited once at load (their
-//     faces only have style-0 layers) into immutable RGBA8 RGBM textures;
-//   * dynamic pages (kPageDynamic): a CPU copy is kept; whenever
-//     render_lightstyle_frame() changes (the 10 Hz light style step, or a
-//     style pattern change) the faces whose style values changed are
-//     recomposited (sum of layer * render_lightstyle_value(style)) and the
-//     dirty rows of each page are uploaded.
-//
-// The upload runs in the world's PrePass stage at kRenderStageUploads
-// (outside any pass, before the Main stages that sample the pages) through
-// this module's own staging buffer and sg_copy_buffer_to_image: the render
-// core's texture_update() only accepts updates recorded before
-// render_end_frame starts (it flushes its copies before the PrePass stages).
-//
-// r_lightstyles 0 freezes the dynamic pages at their current state.
-// r_lightstyle_budget bounds the luxels recomposited per frame (default
-// 16384, about 0.1-0.17 ms of compositing plus the upload on the dev VM): a
-// step that changes more is finished over the next frames (ashford_gb's
-// 56k dynamic luxels: 4 frames, inside the 100 ms step above ~40 fps).
-// Dynamic faces are kept in page order, so each frame's faces share rows,
-// and only the dirty rows are uploaded (full-width runs, no repacking).
-// Main thread.
+// World lightmap pages on the GPU.
 #pragma once
 
 #include "engine/core/cvar.h"
@@ -66,9 +42,8 @@ void lightmaps_unload();
 // Texture of a page; invalid for -1 or an index out of range.
 TextureHandle lightmap_page_texture(i32 page);
 
-// Recomposites and uploads dynamic pages when the light styles changed.
-// Called by the world's PrePass stage (outside any pass). `force` rebuilds
-// every dynamic face (used after load and for tests).
+// Recomposites and uploads dynamic pages when the light styles changed. Called by the world's PrePass stage (outside
+// any pass). `force` rebuilds every dynamic face (used after load and for tests).
 void lightmaps_update(bool force = false);
 
 const LightmapStats& lightmap_stats();

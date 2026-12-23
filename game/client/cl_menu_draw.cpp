@@ -1,9 +1,6 @@
-// Drawing of the menus (see cl_menu.h) on the HUD's integer-scaled 640x360
-// canvas, anchored to its centre and edges (D-31): a dimmed backdrop, the
-// screen title, a panel of rows (scrolled to keep the cursor visible), a key
-// hint, the version on the main and pause menus, the crosshair preview and
-// the match-end table. The row rectangles of the last draw answer the mouse
-// (menu_hit_test).
+// Drawing of the menus (see cl_menu.h) on the HUD's integer-scaled 640x360 canvas, anchored to its centre and edges: a
+// dimmed backdrop, the screen title, a panel of rows (scrolled to keep the cursor visible), a key hint, the version on
+// the main and pause menus, the crosshair preview and the match-end table.
 #include <cmath>
 
 #include "engine/core/string_util.h"

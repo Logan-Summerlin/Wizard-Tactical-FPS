@@ -1,20 +1,5 @@
-// 2D / UI shader used by engine/render/draw2d.cpp (PROJECT_PLAN 13.4).
-//
-// One program serves every 2D primitive so the batcher only breaks batches
-// on texture, sampler, blend or scissor changes. The per-vertex `params0.x`
-// selects how the bound texture is interpreted:
-//
-//   0   RGBA texture  * vertex colour       (images, sprites, RGBA atlases)
-//   1   alpha texture * vertex colour       (R8 font atlases: coverage in .r)
-//   2   vertex colour only                  (solid rects and lines; the
-//                                            texture is ignored, so solid
-//                                            quads never break a batch)
-//
-// Vertex layout (24 bytes, see Draw2DVertex):
-//   position   float2   pixels, top-left origin (the CPU applies the canvas)
-//   texcoord0  float2
-//   color0     ubyte4n  straight (non-premultiplied) alpha
-//   params0    ubyte4n  x = mode * (1/255) as above, yzw reserved
+// 2D / UI shader used by engine/render/draw2d.cpp. One program serves every 2D primitive so the batcher only breaks
+// batches on texture, sampler, blend or scissor changes.
 @include _common.glsl
 
 @vs ui_vs

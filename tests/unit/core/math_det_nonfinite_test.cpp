@@ -1,8 +1,6 @@
-// Regression test: det_sin / det_cos / det_sincos with NaN and +-infinity.
-// The range reduction converted the NaN quadrant index to an integer, which
-// is undefined behaviour (found by Clang's UBSan float-cast-overflow check in
-// the linux-fuzz build; GCC's -fsanitize=undefined does not include it). The
-// contract (math_scalar.h) is "NaN in -> NaN out"; infinities give NaN too.
+// Regression test: det_sin / det_cos / det_sincos with NaN and +-infinity. The range reduction converted the NaN
+// quadrant index to an integer, which is undefined behaviour (found by Clang's UBSan float-cast-overflow check in the
+// linux-fuzz build; GCC's -fsanitize=undefined does not include it).
 #include <doctest.h>
 
 #include <cmath>

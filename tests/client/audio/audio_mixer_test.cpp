@@ -1,7 +1,6 @@
-// engine/audio mixer: 2D playback, looping, pitch, distance attenuation,
-// panning, the rear low-pass, occlusion, voice stealing, click-free stops and
-// steals, entity channels, bus volumes and the output limiter. Everything runs
-// on the offline null device, so results are deterministic.
+// engine/audio mixer: 2D playback, looping, pitch, distance attenuation, panning, the rear low-pass, occlusion, voice
+// stealing, click-free stops and steals, entity channels, bus volumes and the output limiter. Everything runs on the
+// offline null device, so results are deterministic.
 #include <doctest.h>
 
 #include "audio_test_util.h"

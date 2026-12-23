@@ -1,18 +1,6 @@
-// Bot annotations: what the Sunder bots know about a map's layout
-// (docs/design/bots.md 2): the two sites (Nexus volumes) with their plant
-// spots and holds per side, choke points, sniper spots and retake paths,
-// the Covenant's routes to each site, the spawn centres per team. Built once
-// per map load from the compiled map: `info_nav_hint` points where the mapper
-// placed them, the rest derived from the Nexus volumes and the navmesh. Every point lies on
-// the navmesh (snapped; points off it are dropped).
-//
-//   BotAnnotations a;
-//   a.build(world);                          // after the map loaded
-//   const BotSite* site = a.site('A');
-//   Vec3 spot = site->plant[0];
-//
-// Game code (game/server): engine/nav knows no sites. Fixed-size, no
-// allocation after build.
+// Bot annotations: what the Sunder bots know about a map's layout: the two sites (Nexus volumes) with their plant spots
+// and holds per side, choke points, sniper spots and retake paths, the Covenant's routes to each site, the spawn
+// centres per team. Every point lies on the navmesh (snapped; points off it are dropped).
 #pragma once
 
 #include "engine/core/math.h"

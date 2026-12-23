@@ -1,42 +1,5 @@
-// NetServer: the server side of the game protocol (PROJECT_PLAN 8.1-8.5,
-// 8.8, 17; docs/design/netcode.md 5).
-//
-// A ServerNetHook (game/server/sv_main.h) over any grim::Transport (ENet for
-// the dedicated server, Loopback for a listen server or tests, either wrapped
-// in FakeNetConditions). It owns one grim::NetConnection per client and:
-//
-//   * accepts connections (NetConnection handshake, protocol kNetGameProtocol,
-//     sv_maxclients), sends the gamestate (map, checksum, config strings,
-//     MoveVars, rules, item speeds, baselines) and adds the client's player to
-//     the world when the client answers `begin`;
-//   * buffers each client's user commands (3 per packet, deduplicated,
-//     validated: sanitised values, no time travel, bounded buffer) and feeds
-//     exactly one per server tick to GameWorld::set_player_cmd in command
-//     number order; when the buffer runs dry it repeats the last command
-//     (counted as "starved"); commands that never arrived are counted as
-//     "lost";
-//   * after each tick builds a snapshot per client: relevant entities (PVS of
-//     the eye cluster, for a dead player also of its living teammates' eyes,
-//     plus the own player, teammates and brush movers),
-//     the full local PlayerState, events of the unacknowledged ticks and
-//     config string / MoveVars changes, delta-encoded against the newest
-//     snapshot the client acknowledged (NetConnection delivery callbacks; ring
-//     of 32 per client) or the baselines; sends it within the client's `rate`
-//     (token bucket; skipped snapshots count as choke).
-//
-// Usage (dedicated server):
-//   grim::EnetTransport udp;  grim::FakeNetConditions net(udp);
-//   GRIM_TRY(net.listen(port, game::kMaxPlayers));
-//   game::NetServer server;  GRIM_TRY(server.start(net, game::NetServerConfig{}));
-//   game::sv_set_net_hook(&server);
-//   loop: cbuf_execute(); if (sv_running()) sv_frame(); else server.poll_idle();
-//   server.stop("shutdown"); ... a few poll_idle() frames ...; net.shutdown();
-//
-// Usage without the sv_main host (tests, tools): call on_map_loaded(world)
-// once, then per tick before_tick(world); world.run_tick(); after_tick(world).
-//
-// Allocates in start() only (client tables, entity rings, gamestate buffer);
-// the per-tick paths never allocate. Single-threaded (the transport's thread).
+// NetServer: the server side of the game protocol. A ServerNetHook (game/server/sv_main.h) over any grim::Transport
+// (ENet for the dedicated server, Loopback for a listen server or tests, either wrapped in FakeNetConditions).
 #pragma once
 
 #include "engine/core/fixed_string.h"
@@ -128,9 +91,8 @@ public:
     // `transport` must already listen (listen(port, max_peers)); it is
     // borrowed until stop(). Allocates the client tables.
     grim::Status start(grim::Transport& transport, const NetServerConfig& config);
-    // Disconnects every client (kNetDisconnectShutdown, `reason`) and removes
-    // their players from the current world. Keep polling the transport a few
-    // frames (poll_idle) before shutting it down so the notices go out.
+    // Disconnects every client (kNetDisconnectShutdown, `reason`) and removes their players from the current world.
+    // Keep polling the transport a few frames (poll_idle) before shutting it down so the notices go out.
     void stop(const char* reason);
     bool running() const;
     // Handles connections, messages and timeouts while no map is running

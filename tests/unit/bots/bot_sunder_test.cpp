@@ -1,8 +1,7 @@
-// The Sunder bot brain on a test map (game/server/bot_sunder.h, bots.md 5):
-// a lone carrier walks through the spawn door, past the training dummy and
-// around the wall to plant; five a side queue through one door without
-// getting stuck and finish a match; the same seed plays the same match; a wall in the
-// way turns the walk along it (the doorway regression on ashford_mvp).
+// The Sunder bot brain on a test map (game/server/bot_sunder.h): a lone carrier walks through the spawn door, past the
+// training dummy and around the wall to plant; five a side queue through one door without getting stuck and finish a
+// match; the same seed plays the same match; a wall in the way turns the walk along it (the doorway regression on
+// ashford_mvp).
 #include <doctest.h>
 
 #include <cstdlib>
@@ -106,9 +105,9 @@ TEST_CASE("bot sunder: a wall in the way turns the walk along it, at the same le
 }
 
 TEST_CASE("bot sunder: a bot pressed against a wall beside a doorway walks through it (needs ashford_mvp)") {
-    // Regression (headless matches on ashford_mvp): a bot pressed against the chapel's wall next to
-    // its doorway walked straight at the next path corner beyond it; pmove slid it along the wall at
-    // a crawl and the bot reported being stuck for 10 s. It now walks along the wall.
+    // Regression (headless matches on ashford_mvp): a bot pressed against the chapel's wall next to its doorway walked
+    // straight at the next path corner beyond it; pmove slid it along the wall at a crawl and the bot reported being
+    // stuck for 10 s.
     const std::string path = btest::find_compiled_map("ashford_mvp");
     if (path.empty()) {
         if (std::getenv("GRIM_MAP_RULES_REQUIRED")) FAIL("no compiled ashford_mvp.gbsp (set GRIM_MAP_RULES_BASE)");
@@ -148,9 +147,8 @@ TEST_CASE("bot sunder: a bot pressed against a wall beside a doorway walks throu
 
 namespace {
 
-// The bots' room with the way round the north end of the middle wall narrowed to a gap one bot
-// wide, and a training dummy standing in it: the shortest way to Nexus A is blocked by a
-// character that never moves. The way round the south end of the wall is free.
+// The bots' room with the way round the north end of the middle wall narrowed to a gap one bot wide, and a training
+// dummy standing in it: the shortest way to Nexus A is blocked by a character that never moves.
 constexpr f32 kGapSouth = 256.0f;  // the middle wall's north end
 constexpr f32 kGapNorth = 336.0f;
 const Vec3 kGapDummy(0.0f, (kGapSouth + kGapNorth) * 0.5f, 40.0f);
@@ -318,9 +316,8 @@ std::vector<u8> tomb_map() {
 
 }  // namespace
 
-// Regression (headless match, Mirewood Abbey seed 3008): a carrier on its way to plant had the seed
-// in its hand when two Wardens came into view; it never drew its wand and stood facing them until
-// the round ran out.
+// Regression (headless match, Mirewood Abbey seed 3008): a carrier on its way to plant had the seed in its hand when
+// two Wardens came into view; it never drew its wand and stood facing them until the round ran out.
 TEST_CASE("bot sunder: a carrier with the seed in its hand draws its wand to fight") {
     BotSim sim(btest::short_rules(), false);
     const u32 carrier = static_cast<u32>(sim.add("carrier", kTeamCovenant));
@@ -368,9 +365,8 @@ TEST_CASE("bot sunder: a bot left with its dagger walks round what stands betwee
     CHECK(sim.director.bot(warden).stats().stuck_reports == 0);
 }
 
-// Regression (headless matches, Emberforge and Ashford Keep): a bot drew its Chain Lightning Tome with
-// the trigger down. A channel starts only on a new press, so it held the trigger, facing an enemy
-// with full fuel, for up to six seconds, until its aim happened to leave the target.
+// Regression (headless matches, Emberforge and Ashford Keep): a bot drew its Chain Lightning Tome with the trigger
+// down.
 TEST_CASE("bot sunder: a bot whose trigger is down when it draws a channelled item presses it again") {
     BotSim sim(btest::short_rules(), false);
     const u32 slot = static_cast<u32>(sim.add("storm", kTeamCovenant));

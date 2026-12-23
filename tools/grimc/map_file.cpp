@@ -16,9 +16,8 @@ struct Tok {
     bool is(std::string_view s) const { return !quoted && text == s; }
 };
 
-// Whitespace-separated words, "quoted strings", and the single-character
-// tokens ( ) [ ]. Braces are tokens only when they stand alone, which keeps
-// '{grate1' a texture name. '//' starts a comment at the start of a token.
+// Whitespace-separated words, "quoted strings", and the single-character tokens () [ ]. Braces are tokens only when
+// they stand alone, which keeps '{grate1' a texture name. '//' starts a comment at the start of a token.
 class Lexer {
 public:
     Lexer(std::string_view text, const std::string& source) : text_(text), source_(source) {}

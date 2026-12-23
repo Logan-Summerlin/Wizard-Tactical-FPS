@@ -1,7 +1,6 @@
-// Sky face math (engine/render/sky_math.h, mirrored by shaders/sky.glsl)
-// against the face table of tools/content_gen/README.md, the GPU recipe
-// (API face layout + lookup vector, engine/render/sky.cpp) under the GL / D3D11
-// cube rules, and the committed sky_dusk faces' seams under that convention. Also the fog settings parser (engine/render/fog.h).
+// Sky face math (engine/render/sky_math.h, mirrored by shaders/sky.glsl) against the face table of
+// tools/content_gen/README.md, the GPU recipe (API face layout + lookup vector, engine/render/sky.cpp) under the GL /
+// D3D11 cube rules, and the committed sky_dusk faces' seams under that convention.
 #include <doctest.h>
 
 #include <cmath>
@@ -105,9 +104,8 @@ TEST_CASE("sky: direction -> (face, u, v) inverts the README parameterisation") 
 }
 
 TEST_CASE("sky: the GPU recipe makes the hardware cube rules read the README texel") {
-    // sky.cpp uploads API faces +X -X +Y -Y +Z -Z = ft, bk, up (cw), dn (cw),
-    // lf, rt and sky.glsl samples g = (d.x, d.z, d.y). For every direction the
-    // GL / D3D11 addressing (table 8.19) must land on the README texel.
+    // sky.cpp uploads API faces +X -X +Y -Y +Z -Z = ft, bk, up (cw), dn (cw), lf, rt and sky.glsl samples g = (d.x,
+    // d.z, d.y). For every direction the GL / D3D11 addressing (table 8.19) must land on the README texel.
     u32 checked = 0;
     for (int ia = 0; ia < 97; ++ia) {
         for (int ib = 0; ib < 49; ++ib) {

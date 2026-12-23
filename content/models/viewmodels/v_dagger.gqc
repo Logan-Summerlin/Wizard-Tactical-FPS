@@ -8,7 +8,7 @@
 // orientation (all bind rotations are identity). modelc converts them to bone space.
 
 model v_dagger {
-    source "models/viewmodels/v_dagger.gltf"
+    source "models/viewmodels/v_dagger.glb"
     scale 39.3701
     lod 0 "v_dagger"
     anim idle loop    // 4 s

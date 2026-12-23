@@ -153,9 +153,8 @@ TEST_CASE("ray_vs_obb with rotated boxes") {
         REQUIRE(ray_vs_obb(origin, -box.axes[0], 1000.0f, box, &t, &n));
         CHECK(approx(t, 90.0f, 1e-3f));
         CHECK(approx(n, box.axes[0], 1e-5f));
-        // The rotated box reaches 10 sin30 + 4 cos30 = 8.46 from its centre in
-        // y, the unrotated one only 4: a ray 6 units off-centre hits only the
-        // rotated box, a ray 9 units off misses both.
+        // The rotated box reaches 10 sin30 + 4 cos30 = 8.46 from its centre in y, the unrotated one only 4: a ray 6
+        // units off-centre hits only the rotated box, a ray 9 units off misses both.
         const Vec3 aabb_lo = box.center - box.half_extents, aabb_hi = box.center + box.half_extents;
         const Vec3 o6 = box.center + Vec3(-100, 6, 0);
         CHECK_FALSE(ray_vs_aabb(o6, Vec3(1, 0, 0), 1000.0f, aabb_lo, aabb_hi, nullptr, nullptr));

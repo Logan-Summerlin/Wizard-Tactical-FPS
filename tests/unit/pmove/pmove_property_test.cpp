@@ -1,7 +1,6 @@
-// pmove properties: determinism (replays are bit-identical, snapshot/restore
-// prediction replay), no tunnelling and never ending inside solid over long
-// random command streams in random worlds, and the .gbsp -> CollisionWorld
-// glue on a compiled map (skipped when build/bsp is absent).
+// pmove properties: determinism (replays are bit-identical, snapshot/restore prediction replay), no tunnelling and
+// never ending inside solid over long random command streams in random worlds, and the .gbsp -> CollisionWorld glue on
+// a compiled map (skipped when build/bsp is absent).
 #include <doctest.h>
 
 #include <cstdio>

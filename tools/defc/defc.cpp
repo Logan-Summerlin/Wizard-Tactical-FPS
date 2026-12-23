@@ -44,7 +44,7 @@ bool write_file(const std::string& path, const std::string& text) {
     return static_cast<bool>(out);
 }
 
-// ---- FGD ----------------------------------------------------------------------------------
+// ---- FGD ----
 
 std::string fgd_value(const grim::SchemaField& f, std::string_view v) {
     const bool raw =
@@ -76,7 +76,7 @@ void fgd_section(std::ostringstream& o, std::string_view title) {
       << "// ---------------------------------------------------------------------------\n\n";
 }
 
-// ---- Catalogue ------------------------------------------------------------------------------
+// ---- Catalogue ----
 
 // Text for a Markdown table cell.
 std::string cell(std::string_view v) {
@@ -134,7 +134,7 @@ void flag_rows(std::ostringstream& o, const grim::EntitySchema& s, const grim::S
     for (const grim::u32 a : s.ancestors(cls)) own_flag_rows(o, s, s.class_at(a));
 }
 
-// ---- Commands ---------------------------------------------------------------------------------
+// ---- Commands ----
 
 struct Args {
     std::vector<std::string> positional;

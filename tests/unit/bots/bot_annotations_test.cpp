@@ -1,8 +1,6 @@
-// Bot annotations of a small map (game/server/bot_annotations.h, bots.md 2):
-// the two sites from the Nexus volumes, plant spots inside them, Warden
-// holds that see the site, the staging point on the Covenant's path, the
-// Wardens' entry; info_nav_hint points override and points off the mesh
-// are dropped.
+// Bot annotations of a small map (game/server/bot_annotations.h): the two sites from the Nexus volumes, plant spots
+// inside them, Warden holds that see the site, the staging point on the Covenant's path, the Wardens' entry;
+// info_nav_hint points override and points off the mesh are dropped.
 #include <doctest.h>
 
 #include "bot_test_util.h"

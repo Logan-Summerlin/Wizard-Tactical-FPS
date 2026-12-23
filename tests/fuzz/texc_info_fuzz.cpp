@@ -1,14 +1,6 @@
-// Fuzz target: `texc --info` (tools/texc/cli.cpp): texc's own .gtex reader
-// (header checks, per-mip size validation) and its reference BC1/BC3/BC4
-// decoders (decode_level), plus the PNG preview sheet of `--png`. stb_image
-// and stb_image_write are third party.
-//
-// Input: a .gtex file. It is written to a private temporary directory (the
-// only filesystem access) and run through texc::run({"texc", "--info", f,
-// "--png", p}). texc catches std::exception inside run(), so an unexpected
-// exception would be swallowed: every error message must therefore come from
-// texc's own validation, which always names the input file; anything else
-// (std::bad_alloc, std::length_error, ...) aborts as a finding.
+// Fuzz target: `texc --info` (tools/texc/cli.cpp): texc's own .gtex reader (header checks, per-mip size validation) and
+// its reference BC1/BC3/BC4 decoders (decode_level), plus the PNG preview sheet of `--png`. stb_image and
+// stb_image_write are third party. Input: a .gtex file.
 #include <atomic>
 #include <chrono>
 #include <cstdint>

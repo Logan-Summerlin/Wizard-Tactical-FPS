@@ -1,16 +1,6 @@
-// Snapshot ring / acknowledgement handling under hostile delivery (QA
-// principles section 6, "Networking: packet loss, latency,
-// synchronization"): the real NetServer and NetClient over the loopback
-// transport with loss, duplication and jitter large enough to reorder
-// packets. Model: the server's own world state, recorded per tick.
-//
-// Property: whenever a client has applied a new snapshot, the entity set it
-// holds for that snapshot tick equals the server's replicated entity states
-// of that tick (quantised exactly as the wire quantises them), and its copy
-// of its own PlayerState equals the server's for that tick. Delta bases come
-// from a 32-frame ring on both sides acknowledged through transport-level
-// delivery notices, so any mismatch between what the server thinks the
-// client holds and what it really holds shows up as a wrong decoded state.
+// Snapshot ring / acknowledgement handling under hostile delivery ("Networking: packet loss, latency,
+// synchronization"): the real NetServer and NetClient over the loopback transport with loss, duplication and jitter
+// large enough to reorder packets. Model: the server's own world state, recorded per tick.
 #include <doctest.h>
 
 #include <map>

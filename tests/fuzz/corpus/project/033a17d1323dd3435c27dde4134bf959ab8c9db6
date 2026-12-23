@@ -1,6 +1,0 @@
-manifest 1
-project demo {
-    name "De/"
-    version "1"
-    engine_api 1
-}

@@ -14,9 +14,7 @@ constexpr usize kMaxItemsPerStatement = 65536;
 constexpr usize kArenaBlockSize = 16 * kKiB;
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// GdfNode accessors
-// ---------------------------------------------------------------------------
+// ---- GdfNode accessors ----
 
 GdfChildRange::Iterator& GdfChildRange::Iterator::operator++() {
     node_ = node_->next_sibling;
@@ -89,9 +87,7 @@ Vec3 GdfNode::get_vec3(std::string_view child_key, Vec3 fallback) const {
     return v;
 }
 
-// ---------------------------------------------------------------------------
-// GdfDocument
-// ---------------------------------------------------------------------------
+// ---- GdfDocument ----
 
 GdfDocument::GdfDocument(MemTag tag) { arena_.init(kArenaBlockSize, tag); }
 
@@ -123,9 +119,7 @@ void GdfDocument::clear() {
     source_name_[0] = '\0';
 }
 
-// ---------------------------------------------------------------------------
-// Parser
-// ---------------------------------------------------------------------------
+// ---- Parser ----
 
 class GdfParser {
 public:

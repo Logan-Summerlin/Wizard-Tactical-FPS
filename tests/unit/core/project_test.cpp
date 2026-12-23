@@ -1,6 +1,5 @@
-// Tests for engine/core/project.h: game.gdf parsing, validation and the host
-// compatibility check. The shipped content/game.gdf must parse and fit the
-// SPELLSTRIKE hosts.
+// Tests for engine/core/project.h: game.gdf parsing, validation and the host compatibility check. The shipped
+// content/game.gdf must parse and fit the SPELLSTRIKE hosts.
 #include <doctest.h>
 
 #include <fstream>
@@ -301,7 +300,7 @@ budget small {
     CHECK(shipped->nav.agent_radius == 24);
     CHECK(shipped->nav.agent_height == 72);
     CHECK(shipped->budget.defined);
-    // PREALPHA_PLAN 6: shipped maps at the 22% light floor; the gray-box and test maps keep 12%.
+    // Shipped maps at the 22% light floor; the gray-box and test maps keep 12%.
     CHECK(shipped->budget.light_floor_percent == 22);
     CHECK(project_budget_for_map(*shipped, "gb_box").light_floor_percent == 12);
     CHECK(project_budget_for_map(*shipped, "gb_box").map_memory_mb == shipped->budget.map_memory_mb);

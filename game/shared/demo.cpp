@@ -1,4 +1,4 @@
-// GDEM demo writer and reader (docs/design/game.md 10).
+// GDEM demo writer and reader.
 #include "game/shared/demo.h"
 
 #include <bit>
@@ -79,7 +79,7 @@ UserCmd usercmd_deserialize(const u8 in[kUserCmdWireBytes]) {
     return c;
 }
 
-// ---- Writer -----------------------------------------------------------------------------
+// ---- Writer ----
 
 bool DemoWriter::begin(const DemoHeader& h, SinkFn sink, void* user) {
     sink_ = sink;
@@ -260,7 +260,7 @@ bool DemoWriter::finish(u64 final_hash) {
     return ok && !failed_;
 }
 
-// ---- Reader -------------------------------------------------------------------------------
+// ---- Reader ----
 
 bool DemoReader::fail(const char* fmt, ...) {
     char msg[160];

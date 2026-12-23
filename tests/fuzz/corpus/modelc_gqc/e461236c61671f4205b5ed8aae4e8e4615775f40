@@ -1,5 +1,0 @@
-//.
-
-model blockout {  0 "Bo_LOD1" 0{mVl  3 1.4 }
- hitbox {bone wpper_arm_r  group 0 jn71}
-}/

@@ -1,17 +1,6 @@
-// Spell traces shared by the server and a predicting client
-// (PROJECT_PLAN 8.5, 9.9, 10.3 Hitscan/Projectile; docs/design/spells.md 5).
-//
-// SpellTraceWorld is the read-only view a spell trace needs: brush
-// collision (world + brush models), point contents, the surface of a brush
-// and the hit boxes of the characters that can be hit. The server implements
-// it over GameWorld (live or lag-compensated hit boxes, sv_combat.h); a
-// client implements it over its predicted world. Everything here is
-// deterministic and allocation free.
-//
-//   SpellTraceWorld& tw = ...;
-//   HitscanResult r;
-//   hitscan_resolve(tw, cast, eye, dir, shooter_index, penetration_table, &r);   // impacts in order
-//   SpellHit h = spell_trace(tw, from, to, radius, mask, owner_index);         // projectile sweep
+// Spell traces shared by the server and a predicting client (10.3 Hitscan/Projectile). SpellTraceWorld is the read-only
+// view a spell trace needs: brush collision (world + brush models), point contents, the surface of a brush and the hit
+// boxes of the characters that can be hit. Everything here is deterministic and allocation free.
 #pragma once
 
 #include "engine/collision/collision.h"
@@ -25,8 +14,7 @@ inline constexpr u32 kSpellTraceMask = grim::gbsp::kMaskShot | grim::gbsp::kCont
 inline constexpr u32 kMaxHitscanImpacts = 6;  // wall layers + the final hit
 inline constexpr u32 kMaxPenetrationLayers = 4;
 inline constexpr u32 kNoEntity = 0xFFFFFFFFu;
-// TraceResult::model of a solid that is not a brush (an Arcane Barrier, archetypes.md 2): bolts
-// never penetrate it.
+// TraceResult::model of a solid that is not a brush (an Arcane Barrier): bolts never penetrate it.
 inline constexpr i32 kTraceModelBarrier = -2;
 
 class SpellTraceWorld {
@@ -59,14 +47,13 @@ struct SpellHit {
     i32 brush = -1;
 };
 
-// Sweeps a cube of half-size `radius` (0 = ray) from start to end against
-// the brushes (mask) and the characters' hit boxes grown by `radius`,
-// ignoring character `ignore_entity`. Brush hits win ties.
+// Sweeps a cube of half-size `radius` (0 = ray) from start to end against the brushes (mask) and the characters' hit
+// boxes grown by `radius`, ignoring character `ignore_entity`. Brush hits win ties.
 SpellHit spell_trace(const SpellTraceWorld& world, Vec3 start, Vec3 end, f32 radius, u32 mask, u32 ignore_entity);
 // The same sweep against the brushes only (characters do not stop it).
 SpellHit spell_trace_brushes(const SpellTraceWorld& world, Vec3 start, Vec3 end, f32 radius, u32 mask);
 
-// ---- Hitscan with wall penetration (PROJECT_PLAN 9.9) --------------------------------------------
+// ---- Hitscan with wall penetration ----
 struct HitscanImpact {
     Vec3 point;
     Vec3 normal;
@@ -92,13 +79,9 @@ struct HitscanResult {
     Vec3 water_point;
 };
 
-// Resolves a hitscan bolt from `origin` along unit `dir` up to `range`:
-// characters stop it; a brush is penetrated when the cast has penetration
-// power left: a layer of thickness T and surface resistance R costs
-// R * T / 8 power and scales the damage by (power - cost) / power; the
-// bolt stops when the cost reaches the power. Impacts are in path order.
-// `max_range` <= 0 uses cast.range. `check_water` also reports the first
-// liquid surface crossed (Storm electrify).
+// Resolves a hitscan bolt from `origin` along unit `dir` up to `range`: characters stop it; a brush is penetrated when
+// the cast has penetration power left: a layer of thickness T and surface resistance R costs R * T / 8 power and scales
+// the damage by (power - cost) / power; the bolt stops when the cost reaches the power.
 void hitscan_resolve(const SpellTraceWorld& world, const CastDef& cast, Vec3 origin, Vec3 dir, u32 ignore_entity,
                      const PenetrationTable& resistances, bool check_water, HitscanResult* out);
 

@@ -1,23 +1,5 @@
-// Character voice lines and captions (PREALPHA_PLAN §5 "Voices"; docs/design/client.md 4.5).
-// content/defs/voices.gdf is the specification: its header lists the sixteen line ids, when each
-// plays, who hears it (team callouts vs lines heard by everyone in range) and the pacing.
-//
-//   * The loader (VoiceTable) reads `voice <character> { display_name side direction line ... }`
-//     (typed schema: classes `voice` and `voice__line` at the end of defschema.gdf).
-//   * A player's character, and so her voice, follows from her slot (cl_roster.h).
-//   * Triggers (cl_voice.cpp) come from events and state the client already has: the round going
-//     live, kills (a second kill in the round is kill_streak), damage, deaths, the own player's
-//     health, plant and Seal, utility and alternate casts, a team-mate's death nearby, the last
-//     living team-mate, the radar's spotting and the round's end. `healed` has no event yet.
-//   * Pacing (voice_pacing_allow): one line per speaker at a time on the speaker's voice
-//     channel; at most one non-pain line per kVoiceCooldownSeconds except the priority lines
-//     (plant, seal, last_alive, death), which always play; hurt at most every
-//     kVoiceHurtSeconds and never over another line; spotted at most every kVoiceSpottedSeconds.
-//   * Team lines are heard by the speaker's team only; the others by everyone in range. Own
-//     lines are 2D. Captions show "<Character>: <text>" for the lines the player hears: the own
-//     team always, enemies only within the line's audible radius.
-//
-// Cvars (archived): cl_voice, cl_captions, snd_voicevolume.
+// Character voice lines and captions. content/defs/voices.gdf is the specification: its header lists the sixteen line
+// ids, when each plays, who hears it (team callouts vs lines heard by everyone in range) and the pacing.
 #pragma once
 
 #include <string_view>
@@ -110,9 +92,8 @@ struct VoiceSpeaker {
 };
 // Whether `line` (`seconds` long) may start for `speaker` at `now`; records it when it may.
 bool voice_pacing_allow(VoiceSpeaker& speaker, VoiceLine line, f64 now, f32 seconds);
-// Whether a listener of `listener_team` hears (and sees the caption of) a line of a speaker of
-// `speaker_team` at `distance`: team lines the team only, wherever she is; other lines
-// everyone within `audible`.
+// Whether a listener of `listener_team` hears (and sees the caption of) a line of a speaker of `speaker_team` at
+// `distance`: team lines the team only, wherever she is; other lines everyone within `audible`.
 bool voice_heard(VoiceLine line, u8 speaker_team, u8 listener_team, f32 distance, f32 audible);
 
 // Captions on the HUD.

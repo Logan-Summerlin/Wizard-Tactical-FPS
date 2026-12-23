@@ -1,4 +1,4 @@
-// Spike D acceptance harness (docs/design/spike-d.md 2).
+// Spike D acceptance harness.
 #include "game/server/sv_spell_range.h"
 
 #include "engine/core/log.h"

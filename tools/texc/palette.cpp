@@ -1,9 +1,6 @@
-// texc: palette quantisation (median cut + k-means in linear RGB).
-//
-// The period look of PROJECT_PLAN §6.5: every texture is reduced to at most
-// N colours (256 by default) before block compression, so the result has the
-// slightly posterised, hand-tuned colour of 8-bit-era textures without
-// palette lookups at runtime.
+// texc: palette quantisation (median cut + k-means in linear RGB). The period look of: every texture is reduced to at
+// most N colours (256 by default) before block compression, so the result has the slightly posterised, hand-tuned
+// colour of 8-bit-era textures without palette lookups at runtime.
 #include <algorithm>
 #include <cmath>
 #include <numeric>

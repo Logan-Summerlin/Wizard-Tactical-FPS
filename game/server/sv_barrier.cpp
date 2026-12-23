@@ -1,4 +1,4 @@
-// Barriers on the server (see sv_barrier.h; docs/design/archetypes.md 2, arsenal-v2.md 2.10).
+// Barriers on the server (see sv_barrier.h).
 #include "game/server/sv_barrier.h"
 
 #include "game/server/sv_archetypes.h"

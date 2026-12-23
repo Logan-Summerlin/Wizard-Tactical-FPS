@@ -1,24 +1,5 @@
-// Fonts: TrueType faces baked with stb_truetype into R8 coverage atlases at a
-// fixed pixel size (PROJECT_PLAN 13.4), plus a built-in fallback font so the
-// console always works even without any content.
-//
-//   FontHandle con = font_load("fonts/ShareTechMono-Regular.ttf", 16.0f);
-//   FontHandle hud = font_load("fonts/PressStart2P-Regular.ttf", 8.0f, FONT_PIXEL);
-//   draw2d_text(con, x, y, "^3warning^7 text", rgba8(255, 255, 255));  // draw2d.h
-//   f32 w = font_text_width(con, "hello");
-//
-// * Glyphs: printable ASCII (32..126) and Latin-1 (160..255). Text is UTF-8;
-//   code points without a glyph draw as '?'.
-// * FONT_PIXEL: coverage is thresholded (no anti-aliasing) and sampled with
-//   nearest filtering, for pixel fonts drawn at integer scales (Classic HUD).
-// * A missing or broken TTF logs a warning and yields the built-in font (an
-//   original 5x7 glyph set in 6x9 cells), scaled to roughly the requested
-//   size, so font_load never returns an invalid handle after render_init.
-// * Colour codes (TEXT_COLOR_CODES): "^0".."^9" switch the colour (Quake 3
-//   style palette, see text_color_code); "^^" prints a literal '^'.
-//
-// TrueType parsing trusts the file (stb_truetype is not hardened against
-// malicious fonts); fonts ship in our packs (sv_pure covers them).
+// Fonts: TrueType faces baked with stb_truetype into R8 coverage atlases at a fixed pixel size, plus a built-in
+// fallback font so the console always works even without any content.
 #pragma once
 
 #include <string_view>
@@ -82,7 +63,7 @@ bool font_bake_ttf(const void* ttf, usize size, f32 pixel_height, u32 flags, Bak
 // Bakes the built-in 5x7 font (atlas 128x64, line height 9, advance 6).
 bool font_bake_builtin(BakedFont* out);
 
-// --- GPU fonts (after render_init) ------------------------------------------
+// ---- GPU fonts (after render_init) ----
 
 // Loads a TTF through the VFS and bakes it at `pixel_height`. Cached by
 // (path, size, flags). Falls back to the built-in font on any error.

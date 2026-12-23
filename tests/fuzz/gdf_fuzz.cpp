@@ -1,12 +1,5 @@
-// Fuzz target: GDF parser (engine/core/gdf.h).
-//
-// Input: GDF text. Parses it, walks the whole tree through every accessor
-// (typed getters, find/find_next/count) and checks invariants that hold for
-// every successfully parsed document: child counts match the sibling lists,
-// lines never decrease in document order, keys are non-empty and lie inside
-// the document's own storage, values/list items are views without NULs only
-// where the source had none. The document is moved once (GdfDocument hands
-// its arena over) and walked again.
+// Fuzz target: GDF parser (engine/core/gdf.h). Input: GDF text. The document is moved once (GdfDocument hands its arena
+// over) and walked again.
 #include <cstdint>
 #include <cstdlib>
 #include <string_view>

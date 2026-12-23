@@ -1,17 +1,5 @@
-// Commands, aliases and the command buffer (see cmd.h).
-//
-// Buffer model
-//   * The BASE buffer is a FIFO of text appended by cbuf_add_text. It records
-//     the CmdSource of each appended chunk.
-//   * The SEGMENT STACK holds text inserted at the front (cbuf_insert_text,
-//     alias expansion, exec, vstr, cmd_execute_string). The top segment runs
-//     first; base text runs only when the stack is empty. Each segment
-//     remembers its exec nesting depth, which nested exec inherits + 1.
-//   * A segment is popped as soon as its last command has been read (before
-//     that command runs), so tail-position alias loops with `wait` do not grow
-//     the stack.
-// All storage is static: steady-state frames never allocate here (exec reads
-// files through the hook and may allocate; it is a load-time operation).
+// Commands, aliases and the command buffer (see cmd.h). Buffer model A segment is popped as soon as its last command
+// has been read (before that command runs), so tail-position alias loops with `wait` do not grow the stack.
 #include "engine/core/cmd.h"
 
 #include <algorithm>
@@ -42,9 +30,7 @@ constexpr u32 kMaxExecuteNesting = 16;
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Command registry
-// ---------------------------------------------------------------------------
+// ---- Command registry ----
 
 struct CmdRegistry {
     ConCommand* head;
@@ -169,9 +155,7 @@ AliasEntry* find_alias(std::string_view name) { return g_alias_index.find(name);
 
 bool hidden(u32 flags) { return (flags & CVAR_DEVELOPER) != 0 && developer.i() < 1; }
 
-// ---------------------------------------------------------------------------
-// Buffer primitives
-// ---------------------------------------------------------------------------
+// ---- Buffer primitives ----
 
 bool push_segment(std::string_view text, CmdSource source, u32 exec_depth, SegmentKind kind) {
     CbufState& s = g_cbuf;
@@ -248,9 +232,7 @@ void clear_all_buffers() {
     s.wait_frames = 0;
 }
 
-// ---------------------------------------------------------------------------
-// Dispatch
-// ---------------------------------------------------------------------------
+// ---- Dispatch ----
 
 void print_cvar(const Cvar& c) {
     log_info("\"%s\" is \"%s\" (default \"%s\")", c.name(), c.has_flag(CVAR_SECRET) ? "***" : c.str(),
@@ -350,9 +332,7 @@ void run(u32 min_segments, bool base_allowed) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Built-in commands
-// ---------------------------------------------------------------------------
+// ---- Built-in commands ----
 
 void join_args(const CmdArgs& args, u32 first, char* out, usize cap) {
     out[0] = '\0';
@@ -679,9 +659,7 @@ ConCommand g_vstr_cmd("vstr", cmd_vstr, "Executes the value of a cvar as command
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// CmdArgs
-// ---------------------------------------------------------------------------
+// ---- CmdArgs ----
 
 bool CmdArgs::tokenize(std::string_view line, CmdSource source) {
     source_ = source;
@@ -726,9 +704,7 @@ std::string_view CmdArgs::args_from(u32 index) const {
     return trim_right(std::string_view(line_ + arg_offsets_[index], line_length_ - arg_offsets_[index]));
 }
 
-// ---------------------------------------------------------------------------
-// ConCommand
-// ---------------------------------------------------------------------------
+// ---- ConCommand ----
 
 ConCommand::ConCommand(const char* name, CmdFn callback, const char* help, u32 flags)
     : name_(name ? name : ""), help_(help ? help : ""), fn_(callback), flags_(flags) {
@@ -776,9 +752,7 @@ bool cmd_unregister(const char* name) {
 
 bool cmd_exists(std::string_view name) { return find_command(name) != nullptr; }
 
-// ---------------------------------------------------------------------------
-// Command buffer API
-// ---------------------------------------------------------------------------
+// ---- Command buffer API ----
 
 void cbuf_add_text(std::string_view text, CmdSource source) {
     if (text.empty()) return;
@@ -872,9 +846,7 @@ void cmd_set_file_reader(CmdFileReader reader, void* user) {
     g_file_reader_user = user;
 }
 
-// ---------------------------------------------------------------------------
-// Aliases
-// ---------------------------------------------------------------------------
+// ---- Aliases ----
 
 bool cmd_alias_set(std::string_view name, std::string_view text) {
     if (!cvar_is_valid_name(name)) {
@@ -927,9 +899,7 @@ void cmd_alias_clear_all() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Completion and introspection
-// ---------------------------------------------------------------------------
+// ---- Completion and introspection ----
 
 usize cmd_complete(std::string_view prefix, void (*fn)(const char* match, void* user), void* user) {
     usize count = 0;

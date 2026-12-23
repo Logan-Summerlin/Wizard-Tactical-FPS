@@ -1,9 +1,5 @@
-// Regression test (QA-2a replay work): events pushed by inputs applied
-// between ticks (console kill, ent_fire, a player joining) must reach the
-// event list of the tick they belong to. GameWorld::run_tick() used to clear
-// the list first, so a console kill produced no Kill event, an ent_fire'd
-// door no MoverStart, a toggled light no LightStyle event and a joining
-// player no Spawn event for clients (found by the replay scenario coverage).
+// Regression test: events pushed by inputs applied between ticks (console kill, ent_fire, a player joining) must reach
+// the event list of the tick they belong to.
 #include <doctest.h>
 
 #include "game_test_util.h"

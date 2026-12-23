@@ -1,6 +1,5 @@
-// engine/collision micro-benchmarks on the ~2000-brush "city"
-// (bench_worlds.h; same world as tests/unit/collision/bench_test.cpp, whose
-// timings are informational MESSAGEs). Each operation is one query from a
+// engine/collision micro-benchmarks on the ~2000-brush "city" (bench_worlds.h; same world as
+// tests/unit/collision/bench_test.cpp, whose timings are informational MESSAGEs). Each operation is one query from a
 // pre-generated, seeded list of 4096 queries.
 #include <vector>
 

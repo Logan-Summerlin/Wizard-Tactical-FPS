@@ -13,8 +13,8 @@
 #include "engine/render/buffer.h"
 #include "engine/render/render.h"
 #include "engine/render/scene.h"
-#include "engine/render/shaders_gen/sprite.glsl.h"
 #include "engine/render/view.h"
+#include "shaders/sprite.glsl.h"
 
 namespace grim::fx_batch {
 namespace {
@@ -390,9 +390,7 @@ Vertex* add_quad_impl(Layer layer, Blend blend, TextureHandle texture, f32 sort_
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Recording
-// ---------------------------------------------------------------------------
+// ---- Recording ----
 
 Vertex* add_quad(Layer layer, Blend blend, TextureHandle texture, f32 sort_depth) {
     return add_quad_impl(layer, blend, texture, sort_depth, false);
@@ -480,9 +478,7 @@ void add_ribbon(Layer layer, Blend blend, TextureHandle texture, f32 sort_depth,
     }
 }
 
-// ---------------------------------------------------------------------------
-// Lifetime
-// ---------------------------------------------------------------------------
+// ---- Lifetime ----
 
 namespace detail {
 

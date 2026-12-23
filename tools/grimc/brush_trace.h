@@ -1,11 +1,6 @@
-// Segment queries against convex brushes (light grid visibility rays).
-//
-// A brush is the intersection of the back half-spaces of its planes. A
-// segment a->b is clipped against every plane (Liang-Barsky style): entering
-// fraction = max over planes the segment crosses front->back, leaving
-// fraction = min over back->front crossings; the segment hits the brush if
-// it is never fully in front of a plane and enter <= leave. Brushes are kept
-// in an AABB tree (median split) so a trace tests only nearby brushes.
+// Segment queries against convex brushes (light grid visibility rays). A segment a->b is clipped against every plane
+// (Liang-Barsky style): entering fraction = max over planes the segment crosses front->back, leaving fraction = min
+// over back->front crossings; the segment hits the brush if it is never fully in front of a plane and enter <= leave.
 #pragma once
 
 #include <vector>

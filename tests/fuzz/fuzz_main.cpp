@@ -1,22 +1,5 @@
-// Portable replay driver for the fuzz targets (builds without libFuzzer:
-// GCC, MSVC, plain Clang, ASan/UBSan, TSan, coverage).
-//
-//   grim_fuzz_<name> [-v] <file-or-dir>...
-//
-// Runs every given file once through LLVMFuzzerTestOneInput; directories are
-// walked recursively and their files run in sorted (byte-wise path) order, so
-// a replay is deterministic. Prints one summary line:
-//
-//   grim_fuzz_gdf: 123 inputs, 45678 bytes, 0.012 s (slowest 0.001 s: corpus/gdf/x)
-//
-// -v prints each input before running it (find the input that crashes).
-// Exit status: 0 when every input ran, 1 when a path does not exist or a
-// file cannot be read, 2 on usage errors. A crashing input aborts the process
-// (sanitizer report or a fatal signal), which ctest reports as a failure.
-//
-// libFuzzer builds (GRIM_FUZZ=ON, linux-fuzz preset) do not use this file:
-// libFuzzer's own main replays with `-runs=0 <dirs>`, and the ctest replay
-// tests pass exactly that.
+// Portable replay driver for the fuzz targets (builds without libFuzzer: GCC, MSVC, plain Clang, ASan/UBSan, TSan,
+// coverage).
 #include <algorithm>
 #include <chrono>
 #include <cstddef>

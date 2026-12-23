@@ -1,15 +1,4 @@
-// pakc: builds and inspects .gpk packs (PROJECT_PLAN 16, docs/design/fs.md).
-//
-//   pakc build <src_dir> -o <out.gpk> [--store <ext,ext>] [--level N] [-q]
-//   pakc list <pak>
-//   pakc extract <pak> <out_dir>
-//   pakc verify <pak>
-//   pakc manifest <pak>
-//
-// The command implementations live in pakc_lib (this header) so unit tests
-// can drive them with string streams; tools/pakc/main.cpp only forwards
-// argv. Exit codes: 0 success, 1 failure (I/O, corrupt pack, verification
-// mismatch), 2 bad command line.
+// pakc: builds and inspects .gpk packs.
 #pragma once
 
 #include <ostream>
@@ -30,13 +19,11 @@ struct BuildOptions {
     bool quiet = false;
 };
 
-// Files of a source tree as pack-relative paths ('/' separators, original
-// case), sorted. Skips files and directories whose name starts with '.',
-// *.gpk files, and `exclude` (an absolute path, e.g. the output pack).
-// Throws std::runtime_error when the directory cannot be read.
+// Files of a source tree as pack-relative paths ('/' separators, original case), sorted. Throws std::runtime_error when
+// the directory cannot be read.
 std::vector<std::string> collect_files(const std::string& src_dir, const std::string& exclude = {});
 
-// Parses "ogg,.WAV, png" into {"ogg", "wav", "png"}.
+// Parses "ogg.WAV, png" into {"ogg", "wav", "png"}.
 std::vector<std::string> parse_ext_list(const std::string& list);
 
 int cmd_build(const BuildOptions& options, std::ostream& out, std::ostream& err);

@@ -1,13 +1,4 @@
-// Minion definitions: the `minion` blocks of defs/items.gdf (PROJECT_PLAN 9.11,
-// 11.1; docs/design/minions.md).
-//
-//   MinionTable t;
-//   t.load(text, "defs/items.gdf");       // or t.load_builtin()
-//   i32 id = t.find_id("skeleton");        // -1 if missing
-//   const MinionDef& d = t.at(id);
-//
-// Ids are block indices in file order (MinionComponent::kind). Plain data: no
-// allocation after load.
+// Minion definitions: the `minion` blocks of defs/items.gdf.
 #pragma once
 
 #include <string_view>

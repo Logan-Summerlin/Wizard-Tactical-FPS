@@ -1,9 +1,6 @@
-// The data-driven effect system (fx.h) on the CPU: one-shot and persistent
-// lifecycles, attachment, stop, sound hints, dynamic lights, shakes, the
-// instance pool's priorities, cosmetic particle density and the absence of
-// heap allocations while effects run. The pools are created through the
-// internal scene hooks (scene_internal.h); nothing here needs a GPU: the
-// sprite/glow/beam records are CPU lists consumed by the render stages.
+// The data-driven effect system (fx.h) on the CPU: one-shot and persistent lifecycles, attachment, stop, sound hints,
+// dynamic lights, shakes, the instance pool's priorities, cosmetic particle density and the absence of heap allocations
+// while effects run.
 #include <doctest.h>
 
 #include <cmath>

@@ -9,8 +9,8 @@
 #include "engine/render/buffer.h"
 #include "engine/render/render.h"
 #include "engine/render/render_internal.h"
-#include "engine/render/shaders_gen/debug.glsl.h"
 #include "engine/render/view.h"
+#include "shaders/debug.glsl.h"
 
 namespace grim {
 namespace {

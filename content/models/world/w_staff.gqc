@@ -9,7 +9,7 @@
 // orientation (all bind rotations are identity). modelc converts them to bone space.
 
 model w_staff {
-    source "models/world/w_staff.gltf"
+    source "models/world/w_staff.glb"
     scale 39.3701
     lod 0 "w_staff"
     attachment { name tip  bone root  offset 16.73 -33.45 0 }

@@ -1,9 +1,5 @@
-// Randomized property tests:
-//   * a trace that does not start solid never ends inside any brush (exact
-//     separating-axis check, independent of the implementation);
-//   * blocked boxes rest within kDistEpsilon (+ rounding) of the hit plane;
-//   * the BVH result equals a brute-force reference trace for axial worlds;
-//   * results do not depend on brush order (BVH shape) or on rebuilding.
+// Randomized property tests. A trace that does not start solid never ends inside any brush (exact separating-axis
+// check, independent of the implementation). Results do not depend on brush order (BVH shape) or on rebuilding.
 #include <doctest.h>
 
 #include <algorithm>

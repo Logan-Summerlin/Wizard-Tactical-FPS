@@ -1,6 +1,5 @@
-// engine/anim: .gmdl validation, sampling, blending, matrices, attachments,
-// hit boxes, events and corrupt-input hardening. The test builds its own
-// small .gmdl images (independent of modelc).
+// engine/anim: .gmdl validation, sampling, blending, matrices, attachments, hit boxes, events and corrupt-input
+// hardening. The test builds its own small .gmdl images (independent of modelc).
 #include <doctest.h>
 
 #include <cmath>
@@ -21,15 +20,12 @@ using namespace grim;
 
 namespace {
 
-// ---------------------------------------------------------------------------
-// A hand-built test model
-//
+// ---- A hand-built test model ----
 //   bones: 0 root (origin), 1 spine (0,0,10), 2 head (0,0,10 from spine),
 //          3 arm (0,5,8 from spine, bind rotated 90 deg about +Z)
 //   clip 0 "wave": 3 frames @ 10 fps, loop; frame 1 rotates the spine 90 deg
 //                  about +X, frame 2 == frame 0. Root translates +X by frame.
 //   clip 1 "nod":  2 frames @ 10 fps; head rotated 90 deg about +Y at frame 1.
-// ---------------------------------------------------------------------------
 
 Quat axis_angle(Vec3 axis, f32 degrees) { return Quat::from_axis_angle(axis, degrees * kDegToRad); }
 
@@ -93,9 +89,8 @@ std::vector<gmdl::Bone> make_test_bones(const TestBindPose& bind, Mat4 bind_mode
     return bones;
 }
 
-// 6 vertices: a quad on the spine (its vertex 3 is weighted half to the head)
-// and a triangle on the head. `q` quantises a coordinate over [-10, 30], the
-// range the header declares.
+// 6 vertices: a quad on the spine (its vertex 3 is weighted half to the head) and a triangle on the head. `q` quantises
+// a coordinate over [-10, 30], the range the header declares.
 std::vector<gmdl::Vertex> make_test_vertices() {
     auto q = [](f32 v) { return static_cast<u16>(std::lround((v + 10.0f) / 40.0f * 65535.0f)); };
     const Vec3 pos[6] = {Vec3(-2, 0, 5),  Vec3(2, 0, 5),  Vec3(2, 0, 15),

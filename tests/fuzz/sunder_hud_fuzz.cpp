@@ -1,23 +1,5 @@
-// Fuzz target: the Sunder mode config strings a client decodes from the
-// server: the HUD string (game/shared/sunder.h, kCsModeState) and the buy
-// menu (game/shared/buy_menu.h, kCsBuyMenu).
-//
-// Input, four forms by the first byte:
-//   bit 7 clear, bit 6 clear  the rest is the config string text for sunder_hud_decode;
-//   bit 7 set,   bit 6 clear  the rest fills a SunderState (bytes picked into valid
-//                             values), which is encoded and decoded back;
-//   bit 7 clear, bit 6 set    the rest is lines: the first kCsMaxBuyMenu fill the
-//                             kCsBuyMenu strings, the next ones the kCsItems names
-//                             (1, 2, ...), for buy_menu_decode;
-//   bit 7 set,   bit 6 set    the rest picks a BuyMenu (built-in item names and
-//                             unknown ones), which is written and decoded back.
-// Checks: a decoded HUD has every enum and slot in range, a site of 0, 'A'
-// or 'B', a loss level below kLossBonusLevels, and a Seal progress that never
-// exceeds the Seal total at any tick; a failed decode leaves the output
-// untouched; an encoded state decodes to the same phase, round, scores,
-// timers and channels. A decoded buy menu has at most kBuyMenuCategories
-// categories of at most kBuyMenuItems non-empty entries, each one a kCsItems
-// name; a written menu decodes to itself without the unknown items.
+// Fuzz target: the Sunder mode config strings a client decodes from the server: the HUD string (game/shared/sunder.h,
+// kCsModeState) and the buy menu (game/shared/buy_menu.h, kCsBuyMenu).
 #include <cstdint>
 #include <cstdlib>
 #include <string_view>
@@ -109,7 +91,7 @@ void round_trip(Bytes& b) {
     check(h.max_rounds == r.max_rounds);
 }
 
-// ---- Buy menu (kCsBuyMenu) ------------------------------------------------------------------------
+// ---- Buy menu (kCsBuyMenu) ----
 
 bool is_item_name(const game::ConfigStrings& cs, std::string_view name) {
     for (grim::u32 i = 1; i < game::kCsMaxItems; ++i) {

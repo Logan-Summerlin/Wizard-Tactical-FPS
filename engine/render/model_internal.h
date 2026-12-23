@@ -34,9 +34,8 @@ struct ShadowCaster {
     bool mirrored = false;
 };
 
-// Prepares the frame's instances if needed (culling, LOD, lighting) and
-// returns the visible shadow casters (not props, not viewmodel, not
-// MODEL_NO_SHADOW, alpha > 0). The array is valid until the frame ends.
+// Prepares the frame's instances if needed (culling, LOD, lighting) and returns the visible shadow casters (not props,
+// not viewmodel, not MODEL_NO_SHADOW, alpha > 0). The array is valid until the frame ends.
 u32 shadow_casters(const RenderFrame& frame, const ShadowCaster** out);
 
 }  // namespace grim::model_detail

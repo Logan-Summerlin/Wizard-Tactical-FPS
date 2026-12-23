@@ -238,7 +238,7 @@ TEST_CASE("entity schema: asset kinds and field references") {
     REQUIRE(s.parse(R"GDF(schema 1
 asset model {
     help "A model"
-    file "{}.gltf"
+    file "{}.glb"
 }
 asset sky {
     file "{}_ft.png" "{}_bk.png"

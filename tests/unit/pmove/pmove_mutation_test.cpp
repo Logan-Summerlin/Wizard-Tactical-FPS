@@ -1,8 +1,6 @@
-// Tests added from mutation testing of game/shared/pmove.cpp and
-// game/shared/pmove_move.cpp (tools/ci/mutate.py; QA-1 report d2-perf).
-// Every case pins documented behaviour (game/shared/pmove.h,
-// docs/design/pmove.md) that no earlier test observed; the comment above each
-// case names the surviving mutants it kills.
+// Tests added from mutation testing of game/shared/pmove.cpp and game/shared/pmove_move.cpp (tools/ci/mutate.py). Every
+// case pins documented behaviour (game/shared/pmove.h) that no earlier test observed; the comment above each case names
+// the surviving mutants it kills.
 #include <doctest.h>
 
 #include <algorithm>
@@ -17,9 +15,8 @@ using namespace pmtest;
 
 namespace {
 
-// Solid everywhere inside [lo, hi] except the given free boxes: the space is
-// cut into a grid at every box boundary and each cell outside all free boxes
-// becomes a solid brush (adjacent cells only touch, so free boxes are exact).
+// Solid everywhere inside [lo, hi] except the given free boxes: the space is cut into a grid at every box boundary and
+// each cell outside all free boxes becomes a solid brush (adjacent cells only touch, so free boxes are exact).
 void add_solid_except(CollisionBuilder& b, Vec3 lo, Vec3 hi, const std::vector<Bounds>& free_boxes) {
     std::vector<f32> xs{lo.x, hi.x}, ys{lo.y, hi.y}, zs{lo.z, hi.z};
     for (const Bounds& f : free_boxes) {
@@ -64,9 +61,8 @@ struct Sim {
     }
 };
 
-// The 26 nudge directions of docs/design/pmove.md ("up first, then +-X,
-// +-Y, down, the horizontal diagonals, the upper and lower 3D diagonals"):
-// every non-zero vector of {-1, 0, 1}^3.
+// The 26 nudge directions ("up first, then +-X, +-Y, down, the horizontal diagonals, the upper and lower 3D
+// diagonals"): every non-zero vector of {-1, 0, 1}^3.
 std::vector<Vec3> nudge_directions() {
     std::vector<Vec3> out;
     for (int x = -1; x <= 1; ++x) {
@@ -95,10 +91,8 @@ game::PmoveEvents unstick_once(const std::vector<Vec3>& pocket_offsets) {
     return sim.ev;
 }
 
-// A PmoveWorld that answers trace() from a script (one entry per call: the
-// fraction and the plane normal of the hit), then misses. It exercises the
-// documented slide-move algorithm (game/shared/pmove.h, docs/design/pmove.md
-// "Slide move") plane by plane, independent of collision geometry.
+// A PmoveWorld that answers trace() from a script (one entry per call: the fraction and the plane normal of the hit),
+// then misses.
 class ScriptedWorld final : public game::PmoveWorld {
 public:
     struct Hit {
@@ -139,10 +133,8 @@ Vec3 clip(Vec3 v, Vec3 n) { return game::pmove_clip_velocity(v, n, game::kPmoveO
 
 }  // namespace
 
-// Kills: every entry of the nudge direction table (kNudgeDirs) and the
-// nudge distance table (kNudgeDistances), the offset computation in
-// unstick() (d[0] * dist ...), and the "smallest distance first, up first"
-// order.
+// Kills: every entry of the nudge direction table (kNudgeDirs) and the nudge distance table (kNudgeDistances), the
+// offset computation in unstick() (d[0] * dist ...), and the "smallest distance first, up first" order.
 TEST_CASE("pmove mutation: un-sticking tries all 26 directions at every documented distance") {
     for (const Vec3& d : nudge_directions()) {
         CAPTURE(d.x);
@@ -174,9 +166,8 @@ TEST_CASE("pmove mutation: un-sticking tries all 26 directions at every document
     CHECK_FALSE(far.has(game::kPmEvUnstuck));
 }
 
-// Kills: unstick() not zeroing the velocity of a player that stays stuck
-// ("s.velocity = Vec3();" deleted), and the non-finite-origin path not
-// setting kPmStuck ("set_flag(s, kPmStuck, true);" deleted).
+// Kills: unstick() not zeroing the velocity of a player that stays stuck ("s.velocity = Vec3();" deleted), and the
+// non-finite-origin path not setting kPmStuck ("set_flag(s, kPmStuck, true);" deleted).
 TEST_CASE("pmove mutation: a stuck player stops; a corrupt origin is stuck") {
     auto w = make_world([](CollisionBuilder& b) { b.add_box(Vec3(-512, -512, -512), Vec3(512, 512, 512)); });
     Sim sim(*w);
@@ -196,9 +187,8 @@ TEST_CASE("pmove mutation: a stuck player stops; a corrupt origin is stuck") {
     CHECK((bad.s.flags & game::kPmStuck) != 0u);
 }
 
-// Kills: the end-of-tick clamp_velocity call deleted, and the guard for an
-// unsanitised sv_maxvelocity ("if (!(limit > 0.0f)) limit = 3500.0f;":
-// negation removed, comparison flipped, fallback changed).
+// Kills: the end-of-tick clamp_velocity call deleted, and the guard for an unsanitised sv_maxvelocity ("if (!(limit >
+// 0.0f)) limit = 3500.0f;": negation removed, comparison flipped, fallback changed).
 TEST_CASE("pmove mutation: sv_maxvelocity clamps every axis at the end of the tick") {
     Sim sim(flat_world(), Vec3(0, 0, 3000));
     sim.vars.maxvelocity = 1000.0f;
@@ -221,10 +211,9 @@ TEST_CASE("pmove mutation: sv_maxvelocity clamps every axis at the end of the ti
     }
 }
 
-// Kills: clear_ground() keeping the ground normal or setting a non-zero
-// ground_contents, categorize() not updating ground_brush, air_ticks not
-// reset on the ground, and pmove_drop_to_floor() not zeroing the vertical
-// speed or not storing the ground contents.
+// Kills: clear_ground() keeping the ground normal or setting a non-zero ground_contents, categorize() not updating
+// ground_brush, air_ticks not reset on the ground, and pmove_drop_to_floor() not zeroing the vertical speed or not
+// storing the ground contents.
 TEST_CASE("pmove mutation: ground state follows the floor brush and is cleared in the air") {
     CollisionBuilder probe;
     const i32 brush_a = probe.add_box(Vec3(-1024, -512, -64), Vec3(0, 512, 0));
@@ -273,9 +262,8 @@ TEST_CASE("pmove mutation: ground state follows the floor brush and is cleared i
     CHECK(landed);
 }
 
-// Kills: "damage > 0" -> ">= 0" (a soft landing reported as fall damage)
-// and the deep-water rule "water_level < 2" -> "< 1" (feet-deep water does
-// not break a fall).
+// Kills: "damage > 0" -> ">= 0" (a soft landing reported as fall damage) and the deep-water rule "water_level < 2" ->
+// "< 1" (feet-deep water does not break a fall).
 TEST_CASE("pmove mutation: fall damage only above sv_fall_safe; only deep water breaks the fall") {
     // A small jump on flat ground lands without a damage event.
     Sim hop(flat_world(), Vec3(0, 0, 40));
@@ -316,8 +304,8 @@ TEST_CASE("pmove mutation: fall damage only above sv_fall_safe; only deep water 
     }
 }
 
-// Kills: "air_ticks >= landing_min_air_ticks" -> ">" (D-12 boundary) and
-// pmove_landing_factor's "||" -> "&&" (the penalty applies while disabled).
+// Kills: "air_ticks >= landing_min_air_ticks" -> ">" and pmove_landing_factor's "||" -> "&&" (the penalty applies while
+// disabled).
 TEST_CASE("pmove mutation: the landing penalty starts at exactly sv_landing_min_air_ticks of air time") {
     const game::MoveVars vars{};
     for (const u32 air : {vars.landing_min_air_ticks - 1, vars.landing_min_air_ticks}) {
@@ -339,9 +327,8 @@ TEST_CASE("pmove mutation: the landing penalty starts at exactly sv_landing_min_
     CHECK(game::pmove_landing_factor(s, off) == 1.0f);
 }
 
-// Kills: the air crouch setting duck_amount to something other than 1
-// ("s.duck_amount = 1.0f" -> 0.5 / -1) and the airborne branch keeping it
-// at 1 ("... : 1.0f" -> 2.0f). duck_amount is 0 standing .. 1 crouched.
+// Kills: the air crouch setting duck_amount to something other than 1 ("s.duck_amount = 1.0f" -> 0.5 / -1) and the
+// airborne branch keeping it at 1 ("...: 1.0f" -> 2.0f). duck_amount is 0 standing .. 1 crouched.
 TEST_CASE("pmove mutation: crouching in the air sets duck_amount to 1 at once and keeps it there") {
     Sim sim(flat_world(), Vec3(0, 0, 40));
     REQUIRE(game::pmove_drop_to_floor(sim.s, sim.vars, flat_world().pworld));
@@ -357,9 +344,8 @@ TEST_CASE("pmove mutation: crouching in the air sets duck_amount to 1 at once an
     }
 }
 
-// Kills: kPmEvLadderOn firing every tick on the ladder ("now && !was" ->
-// "now && was" never fires on attach) and the climb direction factor
-// (1 -> 2: half forward would climb at full speed).
+// Kills: kPmEvLadderOn firing every tick on the ladder ("now && !was" -> "now && was" never fires on attach) and the
+// climb direction factor (1 -> 2: half forward would climb at full speed).
 TEST_CASE("pmove mutation: ladder attach event once; half forward climbs at half speed") {
     auto w = make_world([](CollisionBuilder& b) {
         b.add_box(Vec3(-512, -512, -64), Vec3(512, 512, 0));
@@ -384,11 +370,9 @@ TEST_CASE("pmove mutation: ladder attach event once; half forward climbs at half
     CHECK(climb_vz == doctest::Approx(sim.vars.ladder_speed * 64.0f / 127.0f).epsilon(1e-4));
 }
 
-// Kills: footsteps() losing the distance carried past a stride
-// ("s.step_distance -= stride" deleted, "s.step_distance >= stride" ->
-// "<="), start_origin not recorded (distance measured from the world
-// origin), and footsteps in waist-deep water ("water_level >= 2" -> "> 2" /
-// ">= 3", "||" -> "&&").
+// Kills: footsteps() losing the distance carried past a stride ("s.step_distance -= stride" deleted, "s.step_distance
+// >= stride" -> "<="), start_origin not recorded (distance measured from the world origin), and footsteps in waist-deep
+// water ("water_level >= 2" -> "> 2" / ">= 3", "||" -> "&&").
 TEST_CASE("pmove mutation: one footstep per sv_footstep_distance of ground travel, none in deep water") {
     Sim sim(flat_world(), Vec3(-3900, 0, 40));
     REQUIRE(game::pmove_drop_to_floor(sim.s, sim.vars, flat_world().pworld));
@@ -419,10 +403,8 @@ TEST_CASE("pmove mutation: one footstep per sv_footstep_distance of ground trave
     CHECK(wade.s.origin.x > -700.0f);  // it did move
     CHECK(wet_steps == 0);
 
-    // Kills "s.water_level >= 2" -> ">= 3" in categorize(): rising in
-    // waist-deep water (level 2) is airborne (docs/design/pmove.md step 1),
-    // so holding jump swims up off the pool floor instead of being snapped
-    // back onto it every tick.
+    // Kills "s.water_level >= 2" -> ">= 3" in categorize(): rising in waist-deep water (level 2) is airborne, so
+    // holding jump swims up off the pool floor instead of being snapped back onto it every tick.
     Sim swim(*pool, Vec3(-800, 0, 40));
     REQUIRE(game::pmove_drop_to_floor(swim.s, swim.vars, pool->pworld));
     swim.step(movelab::cmd(0.0f));  // categorize once: standing in level 2 water
@@ -438,9 +420,8 @@ TEST_CASE("pmove mutation: one footstep per sv_footstep_distance of ground trave
     CHECK(swim.s.origin.z > z0 + 4.0f);
 }
 
-// Kills: water level 1 reported as 0 ("level = 1" -> 0), water_contents
-// not taken from the deepest wet sample ("contents = c2" deleted), and the
-// enter / leave / head-out events (comparisons flipped).
+// Kills: water level 1 reported as 0 ("level = 1" -> 0), water_contents not taken from the deepest wet sample
+// ("contents = c2" deleted), and the enter / leave / head-out events (comparisons flipped).
 TEST_CASE("pmove mutation: water levels, deepest liquid and transition events") {
     // Slime up to z = 60, water above it up to z = 100.
     auto w = make_world([](CollisionBuilder& b) {
@@ -539,9 +520,7 @@ TEST_CASE("pmove mutation: a water jump toward +X climbs onto the ledge") {
     CHECK(game::pmove_feet_z(sim.s) == doctest::Approx(-16.0f + kDistEpsilon).epsilon(1e-3));
 }
 
-// ---------------------------------------------------------------------------
-// pmove_move.cpp: the public core algorithms (pmove.h)
-// ---------------------------------------------------------------------------
+// ---- pmove_move.cpp: the public core algorithms (pmove.h) ----
 
 // Kills: pmove_accelerate ignoring the vertical wish component (swimming).
 TEST_CASE("pmove mutation: pmove_accelerate adds speed along a 3D wish direction") {
@@ -587,9 +566,8 @@ TEST_CASE("pmove mutation: pmove_clip_velocity snaps components below 1e-4 to ze
     }
 }
 
-// Kills: pmove_slide_move not classifying walls / ceilings, not recording
-// the first floor trace, and not zeroing the velocity when it starts inside
-// solid.
+// Kills: pmove_slide_move not classifying walls / ceilings, not recording the first floor trace, and not zeroing the
+// velocity when it starts inside solid.
 TEST_CASE("pmove mutation: pmove_slide_move reports floor, wall, ceiling and all_solid") {
     auto w = make_world([](CollisionBuilder& b) {
         b.add_box(Vec3(-512, -512, -64), Vec3(512, 512, 0));    // floor
@@ -625,11 +603,9 @@ TEST_CASE("pmove mutation: pmove_slide_move reports floor, wall, ceiling and all
     CHECK(v == Vec3());
 }
 
-// Kills: a move that reaches its end being classified as a hit ("fraction >=
-// 1" -> "> 1" / ">= 2"), the crease rule (two planes: slide along their
-// intersection; dir / along computed from other plane slots, "*" -> "/"), the
-// wedge stop (three planes: velocity zeroed), and a non-zero initial plane
-// count.
+// Kills: a move that reaches its end being classified as a hit ("fraction >= 1" -> "> 1" / ">= 2"), the crease rule
+// (two planes: slide along their intersection; dir / along computed from other plane slots, "*" -> "/"), the wedge stop
+// (three planes: velocity zeroed), and a non-zero initial plane count.
 TEST_CASE("pmove mutation: pmove_slide_move slides along a crease and stops in a wedge") {
     auto w = make_world([](CollisionBuilder& b) {
         b.add_box(Vec3(-512, -512, -64), Vec3(512, 512, 0));  // floor (top z = 0)
@@ -671,11 +647,9 @@ TEST_CASE("pmove mutation: pmove_slide_move slides along a crease and stops in a
     CHECK(o.y == doctest::Approx(before.y).epsilon(1e-5));
 }
 
-// Kills (game/shared/pmove_world.cpp): a missing world not giving end_pos ==
-// end, the box merge rules (all-solid box, start_solid kept from either
-// side, earlier hit wins, ties to the world / the lower box index), the box
-// model encoding "-2 - index" and brush -1, the "box missed" skip, contents
-// without a world, and surface_at's bounds checks.
+// Kills (game/shared/pmove_world.cpp): a missing world not giving end_pos == end, the box merge rules (all-solid box,
+// start_solid kept from either side, earlier hit wins, ties to the world / the lower box index), the box model encoding
+// "-2 - index" and brush -1, the "box missed" skip, contents without a world, and surface_at's bounds checks.
 TEST_CASE("pmove mutation: CollisionPmoveWorld merges player boxes as documented") {
     const Vec3 z;
     const game::CollisionPmoveWorld none(nullptr);
@@ -754,9 +728,8 @@ TEST_CASE("pmove mutation: CollisionPmoveWorld merges player boxes as documented
     CHECK(pw.surface_at(g) == 0);
 }
 
-// Kills: "bump < kPmoveMaxBumps" starting at 1 or running to "<=": the slide
-// move makes at most kPmoveMaxBumps (4) traces and uses all of them while
-// every leg hits a plane.
+// Kills: "bump < kPmoveMaxBumps" starting at 1 or running to "<=": the slide move makes at most kPmoveMaxBumps (4)
+// traces and uses all of them while every leg hits a plane.
 TEST_CASE("pmove mutation: pmove_slide_move makes exactly kPmoveMaxBumps traces when every leg hits") {
     ScriptedWorld w(std::vector<ScriptedWorld::Hit>(10, {0.5f, Vec3(0, 0, 1)}));
     Vec3 v(100, 0, -50);
@@ -767,10 +740,8 @@ TEST_CASE("pmove mutation: pmove_slide_move makes exactly kPmoveMaxBumps traces 
     CHECK(v == Vec3(100, 0, 0));
 }
 
-// Kills: the duplicate-plane test (loop start, bound, condition and the 0.99
-// threshold halved or doubled) and its "velocity += tr.normal" (deleted or
-// "-="). Hitting an already recorded plane again adds its normal (1 u/s);
-// a different plane (dot 0.8 with the first) is a new plane.
+// Kills: the duplicate-plane test (loop start, bound, condition and the 0.99 threshold halved or doubled) and its
+// "velocity += tr.normal" (deleted or "-=").
 TEST_CASE("pmove mutation: pmove_slide_move pushes off a plane hit twice and records a different one") {
     const Vec3 n1(-1, 0, 0);
     const Vec3 v0(100, 50, 0);
@@ -794,10 +765,8 @@ TEST_CASE("pmove mutation: pmove_slide_move pushes off a plane hit twice and rec
     }
 }
 
-// Kills: "num_planes = 0" after real progress deleted or set to 1. Any
-// progress clears the recorded planes, so the next clip only respects the
-// new plane (with the old one still recorded the move would stop in the
-// crease between them).
+// Kills: "num_planes = 0" after real progress deleted or set to 1. Any progress clears the recorded planes, so the next
+// clip only respects the new plane (with the old one still recorded the move would stop in the crease between them).
 TEST_CASE("pmove mutation: pmove_slide_move forgets earlier planes after progress") {
     const Vec3 n1(-0.6f, 0.8f, 0.0f), n2(-0.6f, -0.8f, 0.0f);
     const Vec3 v0(100, 0, 0);
@@ -809,10 +778,8 @@ TEST_CASE("pmove mutation: pmove_slide_move forgets earlier planes after progres
     CHECK(v == expected);
 }
 
-// Kills: "j != i && dot(candidate, planes[j]) < 0" -> "||" (every candidate
-// rejected as soon as two planes are recorded). With two planes, a velocity
-// clipped against one of them that does not move into the other is used;
-// the crease is only the fallback.
+// Kills: "j != i && dot(candidate, planes[j]) < 0" -> "||" (every candidate rejected as soon as two planes are
+// recorded).
 TEST_CASE("pmove mutation: pmove_slide_move uses a single-plane clip when it satisfies the other plane") {
     const Vec3 n1(-1, 0, 0), n2(-0.8f, -0.6f, 0.0f);
     const Vec3 v0(100, 100, 0);
@@ -837,9 +804,8 @@ TEST_CASE("pmove mutation: a plane exactly at the standable normal is a floor") 
     CHECK(r.floor_trace.normal == n);
 }
 
-// Kills: pmove_air_accelerate's z component (deleted, "+=" -> "-=",
-// "* step" -> "/ step"): like pmove_accelerate it accelerates along the full
-// wish direction.
+// Kills: pmove_air_accelerate's z component (deleted, "+=" -> "-=", "* step" -> "/ step"): like pmove_accelerate it
+// accelerates along the full wish direction.
 TEST_CASE("pmove mutation: pmove_air_accelerate adds speed along a 3D wish direction") {
     const Vec3 wish = normalize(Vec3(1, 0, 1));
     Vec3 vel;
@@ -849,11 +815,8 @@ TEST_CASE("pmove mutation: pmove_air_accelerate adds speed along a 3D wish direc
     CHECK(vel.y == 0.0f);
 }
 
-// ---------------------------------------------------------------------------
-// QA-2: survivors of the second mutate.py round (seed 1, 80 sampled mutants
-// of pmove.cpp and pmove_move.cpp, all 35 of pmove_world.cpp). The
-// equivalent mutants of that round are listed in docs/design/pmove.md §6.
-// ---------------------------------------------------------------------------
+// ---- QA-2: survivors of the second mutate.py round (seed 1, 80 sampled mutants ----
+// of pmove.cpp and pmove_move.cpp, all 35 of pmove_world.cpp). The equivalent mutants of that round are listed.
 
 // Kills: kAirTicksCap 1 << 30 -> 2 << 30. air_ticks saturates at 2^30
 // (pmove.h: "consecutive ticks ended airborne (saturates)").
@@ -867,9 +830,8 @@ TEST_CASE("pmove mutation: air_ticks saturates at 2^30") {
     CHECK(sim.s.air_ticks == (1u << 30));
 }
 
-// Kills: land() not copying the ground model / brush / contents into the
-// events ("t.ev.ground_model = s.ground_model;" and its neighbours deleted).
-// kPmEvLanded reports what the player landed on (PmoveEvents::ground_*).
+// Kills: land() not copying the ground model / brush / contents into the events ("t.ev.ground_model = s.ground_model;"
+// and its neighbours deleted). kPmEvLanded reports what the player landed on (PmoveEvents::ground_*).
 TEST_CASE("pmove mutation: a landing reports the ground model, brush and contents") {
     CollisionBuilder probe;
     probe.add_box(Vec3(900, 900, 0), Vec3(964, 964, 64));
@@ -911,9 +873,8 @@ TEST_CASE("pmove mutation: a landing reports the ground model, brush and content
     }
 }
 
-// Kills: duck() resetting the wrong press age ("s.duck_press_age[0] = 0" ->
-// "[1]"), which fatigues on the 2nd press. Fatigue needs the 3rd press
-// within sv_duck_fatigue_window (docs/design/pmove.md step 2).
+// Kills: duck() resetting the wrong press age ("s.duck_press_age[0] = 0" -> "[1]"), which fatigues on the 2nd press.
+// Fatigue needs the 3rd press within sv_duck_fatigue_window.
 TEST_CASE("pmove mutation: duck fatigue starts at the 3rd press, not the 2nd") {
     Sim sim(flat_world(), Vec3(0, 0, 40));
     REQUIRE(game::pmove_drop_to_floor(sim.s, sim.vars, flat_world().pworld));
@@ -928,10 +889,7 @@ TEST_CASE("pmove mutation: duck fatigue starts at the 3rd press, not the 2nd") {
     }
 }
 
-// Kills: the step event condition "down.wall && rise >= 1" -> "||". Walking
-// up a 30° ramp takes the stepped path every tick (it goes further than the
-// slide clipped against the ramp) and rises about 2 units per tick, but the
-// plain slide hit a floor, not a wall: no kPmEvStep (a slope is not a stair).
+// Kills: the step event condition "down.wall && rise >= 1" -> "||".
 TEST_CASE("pmove mutation: walking up a ramp reports no steps") {
     auto w = make_world([](CollisionBuilder& b) {
         b.add_box(Vec3(-512, -512, -64), Vec3(1024, 512, 0));
@@ -976,18 +934,16 @@ TEST_CASE("pmove mutation: a step exactly 1 unit high is reported") {
     CHECK(height == 1.0f);
 }
 
-// Kills: the water jump wall probe at origin - 8 instead of origin + 8. A
-// submerged ledge whose top is between origin - 8 and origin + 8 is not a
-// wall at waist height: no water jump (docs/design/pmove.md step 8).
+// Kills: the water jump wall probe at origin - 8 instead of origin + 8. A submerged ledge whose top is between origin -
+// 8 and origin + 8 is not a wall at waist height: no water jump.
 TEST_CASE("pmove mutation: no water jump against a ledge below waist height") {
     auto w = make_world([](CollisionBuilder& b) {
         b.add_box(Vec3(-512, -512, -264), Vec3(512, 512, -200));                     // pool floor
         b.add_box(Vec3(100, -512, -200), Vec3(512, 512, -10));                       // ledge, top at z = -10
         b.add_box(Vec3(-512, -512, -200), Vec3(512, 512, 0), gbsp::kContentsWater);  // water up to z = 0
     });
-    // Origin 10 below the surface (level 2: the eyes at +28 are dry), the
-    // front probe point (x = 80 + 16 + 8) is over the ledge, whose top is 0
-    // units from the origin: solid at origin - 8, open at origin + 8.
+    // Origin 10 below the surface (level 2: the eyes at +28 are dry), the front probe point (x = 80 + 16 + 8) is over
+    // the ledge, whose top is 0 units from the origin: solid at origin - 8, open at origin + 8.
     Sim sim(*w, Vec3(80, 0, -10));
     sim.step(movelab::cmd(0.0f, 0.0f, 127, 0, game::kButtonJump));
     REQUIRE(sim.s.water_level == 2u);
@@ -995,9 +951,8 @@ TEST_CASE("pmove mutation: no water jump against a ledge below waist height") {
     CHECK((sim.s.flags & game::kPmWaterJump) == 0u);
 }
 
-// Kills: ladder_move not clearing fall_speed ("s.fall_speed = 0.0f;"
-// deleted). Grabbing a ladder ends a fall: climbing down to the floor
-// afterwards is a gentle landing, whatever the speed of the fall before.
+// Kills: ladder_move not clearing fall_speed ("s.fall_speed = 0.0f;" deleted). Grabbing a ladder ends a fall: climbing
+// down to the floor afterwards is a gentle landing, whatever the speed of the fall before.
 TEST_CASE("pmove mutation: catching a ladder ends the fall") {
     auto w = make_world([](CollisionBuilder& b) {
         b.add_box(Vec3(-512, -512, -64), Vec3(512, 512, 0));
@@ -1023,10 +978,8 @@ TEST_CASE("pmove mutation: catching a ladder ends the fall") {
     CHECK_FALSE(land_ev.has(game::kPmEvFallDamage));
 }
 
-// Kills: the footstep stride floor "max(sv_footstep_distance, 1)" -> 0.5.
-// An unsanitised sv_footstep_distance below the cvar minimum (1) acts as 1:
-// at 48 u/s (0.75 units per tick) that is 3 footsteps every 4 ticks, not one
-// per tick.
+// Kills: the footstep stride floor "max(sv_footstep_distance, 1)" -> 0.5. An unsanitised sv_footstep_distance below the
+// cvar minimum (1) acts as 1: at 48 u/s (0.75 units per tick) that is 3 footsteps every 4 ticks, not one per tick.
 TEST_CASE("pmove mutation: sv_footstep_distance below 1 acts as 1") {
     Sim sim(flat_world(), Vec3(0, 0, 40));
     sim.vars.footstep_distance = 0.0f;
@@ -1042,13 +995,8 @@ TEST_CASE("pmove mutation: sv_footstep_distance below 1 acts as 1") {
     CHECK(steps == 48);
 }
 
-// Kills: the eye smoothing floor "max(sv_duck_time, 0.001)" -> 0.002 (and
-// -> 0.0005). The eye moves kDuckEyeTravel / (duck_time x slow) per second
-// with duck_time floored at the cvar minimum of 1 ms, like the crouch
-// transition. With the minimum duck time and the strongest fatigue (x10) a
-// ground crouch reaches the crouched eye height in one tick (53 units of
-// travel per tick); with an unsanitised duck_time of 0 and a x100 fatigue
-// an air crouch lowers the eye by exactly 34 / 0.1 / 64 per tick.
+// Kills: the eye smoothing floor "max(sv_duck_time, 0.001)" -> 0.002 (and -> 0.0005). The eye moves kDuckEyeTravel /
+// (duck_time x slow) per second with duck_time floored at the cvar minimum of 1 ms, like the crouch transition.
 TEST_CASE("pmove mutation: eye smoothing uses sv_duck_time floored at 1 ms") {
     {
         Sim sim(flat_world(), Vec3(0, 0, 40));
@@ -1073,9 +1021,8 @@ TEST_CASE("pmove mutation: eye smoothing uses sv_duck_time floored at 1 ms") {
     }
 }
 
-// Kills: an expired water jump keeping its push ("s.water_jump_velocity =
-// Vec3();" deleted at the timer). Ending the water jump clears all of its
-// state (PmoveState is compared byte for byte by prediction).
+// Kills: an expired water jump keeping its push ("s.water_jump_velocity = Vec3();" deleted at the timer). Ending the
+// water jump clears all of its state (PmoveState is compared byte for byte by prediction).
 TEST_CASE("pmove mutation: an expired water jump clears its push") {
     Sim sim(flat_world(), Vec3(0, 0, 500));
     sim.s.flags |= game::kPmWaterJump;
@@ -1088,9 +1035,8 @@ TEST_CASE("pmove mutation: an expired water jump clears its push") {
     CHECK(sim.s.water_jump_velocity == Vec3());
 }
 
-// Kills: the stuck path not recording the buttons ("set_flag(s, kPmJumpHeld,
-// ...)" / "kPmDuckHeld" deleted). A jump held while stuck is not a new press
-// once the player is free again.
+// Kills: the stuck path not recording the buttons ("set_flag(s, kPmJumpHeld, ...)" / "kPmDuckHeld" deleted). A jump
+// held while stuck is not a new press once the player is free again.
 TEST_CASE("pmove mutation: buttons held while stuck are not new presses afterwards") {
     auto solid = make_world([](CollisionBuilder& b) { b.add_box(Vec3(-512, -512, -512), Vec3(512, 512, 512)); });
     Sim stuck(*solid);
@@ -1115,10 +1061,7 @@ TEST_CASE("pmove mutation: buttons held while stuck are not new presses afterwar
     CHECK(freed.ev.has(game::kPmEvJumped));  // a real new press jumps
 }
 
-// Kills: a failed water jump keeping its timer ("s.water_jump_timer = 0.0f;"
-// deleted when falling back into the water). The timer only limits one water
-// jump; after a failure (here: a low ceiling over the pool) the next one may
-// start at once while jump is held.
+// Kills: a failed water jump keeping its timer ("s.water_jump_timer = 0.0f;" deleted when falling back into the water).
 TEST_CASE("pmove mutation: a failed water jump can be retried at once") {
     auto w = make_world([](CollisionBuilder& b) {
         b.add_box(Vec3(-1024, -512, -200), Vec3(220, 512, -80));  // pool floor
@@ -1151,9 +1094,8 @@ TEST_CASE("pmove mutation: sv_tagging_time 0 disables a running tag") {
     CHECK(game::pmove_tag_factor(s, vars) == 1.0f);
 }
 
-// Kills: classify_hit's ceiling test "normal.z < -standable" -> "<=". A
-// plane whose normal.z is exactly -standable_normal is a wall, mirroring
-// the floor rule (pmove.h PmoveSlideResult: ceiling = normal.z < -standable).
+// Kills: classify_hit's ceiling test "normal.z < -standable" -> "<=". A plane whose normal.z is exactly
+// -standable_normal is a wall, mirroring the floor rule (pmove.h PmoveSlideResult: ceiling = normal.z < -standable).
 TEST_CASE("pmove mutation: a plane exactly at minus the standable normal is a wall") {
     const f32 nz = -0.7f;
     const Vec3 n(0.0f, -std::sqrt(1.0f - nz * nz), nz);
@@ -1165,11 +1107,8 @@ TEST_CASE("pmove mutation: a plane exactly at minus the standable normal is a wa
     CHECK_FALSE(r.floor);
 }
 
-// Kills: the reversal stop "dot(velocity, primal) <= 0" -> "< 0". A velocity
-// exactly perpendicular to the entry velocity also stops the move. Entry
-// (100, 50, 0) clipped by a sloped ceiling gains a downward part; after
-// progress two walls form a vertical crease, so the crease velocity is
-// purely vertical: perpendicular to the entry velocity.
+// Kills: the reversal stop "dot(velocity, primal) <= 0" -> "< 0". A velocity exactly perpendicular to the entry
+// velocity also stops the move.
 TEST_CASE("pmove mutation: a velocity perpendicular to the entry velocity stops the slide") {
     const Vec3 ceiling(-0.6f, 0.0f, -0.8f), wall_y(0, -1, 0), wall_x(-1, 0, 0);
     const Vec3 v0(100, 50, 0);

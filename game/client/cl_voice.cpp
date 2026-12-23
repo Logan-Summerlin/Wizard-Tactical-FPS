@@ -456,7 +456,7 @@ void voice_event(const ClientFrame& frame, const GameEvent& e) {
         case GameEventType::Kill: kill_event(frame, e); break;
         case GameEventType::DamageTaken: damage_event(frame, e); break;
         case GameEventType::Spell:
-            // HEALED: a heal field's first heal of the own player (kSpellEvHeal, arsenal-v2 2.8).
+            // HEALED: a heal field's first heal of the own player (kSpellEvHeal).
             if ((e.flags & kSpellEvKindMask) == kSpellEvHeal) {
                 if (frame.has_player && e.entity.index() == frame.player.slot + 1u)
                     say(frame, frame.player.slot, VoiceLine::Healed);

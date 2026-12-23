@@ -1,35 +1,6 @@
-// Bit- and byte-level serialisation over caller-owned buffers.
-//
-// SECURITY (PROJECT_PLAN 4.1, 17): readers parse untrusted network packets and
-// files. Every read is bounds-checked; reading past the end sets a sticky
-// error flag and yields zeros (zero-filled outputs, empty strings). Writers
-// never write past their buffer; overflow sets a sticky flag and further
-// writes are ignored. Callers check has_error()/overflowed() once at the end
-// of a message instead of after every field.
-//
-// Bit order: values are written least-significant bit first, filling each
-// byte from bit 0 upward (little-endian bit order). A k-bit field therefore
-// occupies the same bits regardless of host endianness.
-//
-// Encodings:
-//   write_bits(v, n)         low n bits of v, 1 <= n <= 32
-//   write_u64                two 32-bit fields, low half first
-//   write_i32                32-bit two's complement
-//   write_signed(v, n)       n-bit two's complement; reader sign-extends
-//   write_var_u32            7-bit groups, low group first, bit 7 of each
-//                            group = continuation (1..5 groups, 8..40 bits)
-//   write_var_i32            zig-zag (0,-1,1,-2.. -> 0,1,2,3..) then var_u32
-//   write_f32                raw IEEE bits (readers may receive NaN/Inf from a
-//                            hostile peer: validate, or use quantised forms)
-//   write_quantized(v, lo, hi, n)  clamp to [lo, hi], map to 0..2^n-1 with
-//                            round-to-nearest; endpoints are exact
-//   write_angle16            angle_to_u16 (360/65536 degree steps)
-//   write_string(s, max)     var_u32 length (<= max) then raw bytes; longer
-//                            strings are truncated to max (returns false)
-//   align_to_byte            pads with zero bits
-//
-// A quantised or angle read that fails returns the value of a zero field
-// (i.e. `min` for read_quantized, 0 degrees for read_angle16).
+// Bit- and byte-level serialisation over caller-owned buffers. SECURITY: readers parse untrusted network packets and
+// files. Writers never write past their buffer; overflow sets a sticky flag and further writes are ignored. Callers
+// check has_error()/overflowed() once at the end of a message instead of after every field.
 #pragma once
 
 #include <bit>
@@ -45,9 +16,7 @@ namespace grim {
 
 static_assert(std::endian::native == std::endian::little, "Grimoire targets little-endian hosts only");
 
-// ---------------------------------------------------------------------------
-// BitWriter / BitReader
-// ---------------------------------------------------------------------------
+// ---- BitWriter / BitReader ----
 
 class BitWriter {
 public:
@@ -121,9 +90,8 @@ public:
     f32 read_angle16();
     // Zero-fills `out` on error.
     bool read_bytes(void* out, usize size);
-    // Reads a string written with write_string into out (NUL-terminated).
-    // Errors (length > max_length, length >= cap, truncated input) set the
-    // error flag and leave out empty.
+    // Reads a string written with write_string into out (NUL-terminated). Errors (length > max_length, length >= cap,
+    // truncated input) set the error flag and leave out empty.
     bool read_string(char* out, usize cap, u32 max_length);
     void align_to_byte();
 
@@ -141,9 +109,7 @@ private:
     bool error_ = false;
 };
 
-// ---------------------------------------------------------------------------
-// ByteWriter / ByteReader: little-endian structured files
-// ---------------------------------------------------------------------------
+// ---- ByteWriter / ByteReader: little-endian structured files ----
 
 class ByteReader {
 public:
@@ -176,9 +142,8 @@ public:
     const u8* data() const { return data_; }
     const u8* current() const { return data_ + pos_; }
 
-    // Reads `count` items into `out` after validating count <= max_count and
-    // that count * sizeof(T) bytes remain (overflow-safe). On failure `out` is
-    // cleared and the error flag set.
+    // Reads `count` items into `out` after validating count <= max_count and that count * sizeof(T) bytes remain
+    // (overflow-safe). On failure `out` is cleared and the error flag set.
     template <typename T>
     bool read_array(Array<T>& out, u64 count, u64 max_count) {
         static_assert(std::is_trivially_copyable_v<T>, "read_array requires trivially copyable T");
@@ -194,9 +159,8 @@ public:
         if (!check_array(count, capacity, sizeof(T))) return false;
         return read_bytes(out, static_cast<usize>(count) * sizeof(T));
     }
-    // Zero-copy view of `count` items at the current position when the data
-    // is suitably aligned for T; otherwise (or when out of range) returns an
-    // empty span and sets the error flag.
+    // Zero-copy view of `count` items at the current position when the data is suitably aligned for T; otherwise (or
+    // when out of range) returns an empty span and sets the error flag.
     template <typename T>
     std::span<const T> view_array(u64 count, u64 max_count) {
         static_assert(std::is_trivially_copyable_v<T>, "view_array requires trivially copyable T");

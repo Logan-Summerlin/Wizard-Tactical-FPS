@@ -1,6 +1,5 @@
-// The shared cast step: resources, refire, sub-tick casts, bursts, charge-ups,
-// spread by movement state, drift, prediction equivalence. The shipped items
-// cast once per press; the casts that repeat while held, burst or charge up
+// The shared cast step: resources, refire, sub-tick casts, bursts, charge-ups, spread by movement state, drift,
+// prediction equivalence. The shipped items cast once per press; the casts that repeat while held, burst or charge up
 // are tested with the definitions of cast_primitives_gdf.h.
 #include <doctest.h>
 

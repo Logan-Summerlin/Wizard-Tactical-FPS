@@ -1,6 +1,5 @@
-// Platform services of the dedicated server (ds_sys_posix.cpp /
-// ds_sys_win32.cpp): non-blocking console input, the per-user directory and
-// Ctrl+C handling. The server links no SDL, so it computes these itself.
+// Platform services of the dedicated server (ds_sys_posix.cpp / ds_sys_win32.cpp): non-blocking console input, the
+// per-user directory and Ctrl+C handling. The server links no SDL, so it computes these itself.
 #pragma once
 
 #include "engine/core/types.h"
@@ -17,9 +16,8 @@ void console_shutdown();
 // Returns false when no complete line is available.
 bool console_read_line(char* line, usize cap);
 
-// The per-user writable directory for the project's user_dir name (game.gdf):
-// $XDG_DATA_HOME/<name> or ~/.local/share/<name> with the name in ASCII
-// lower case on POSIX; %APPDATA%/<name> on Windows (UTF-8).
+// The per-user writable directory for the project's user_dir name (game.gdf): $XDG_DATA_HOME/<name> or
+// ~/.local/share/<name> with the name in ASCII lower case on POSIX; %APPDATA%/<name> on Windows (UTF-8).
 bool user_dir(const char* name, char* out, usize cap);
 
 // Ctrl+C / SIGTERM / console close set a flag instead of killing the process.

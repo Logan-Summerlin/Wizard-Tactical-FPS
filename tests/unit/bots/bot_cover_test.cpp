@@ -1,7 +1,6 @@
-// A Warden under fire from several enemies (bots.md 5, headless matches 2026-12-19): the cover
-// search (game/server/bot_cover.h), a holder under fire from two enemies falling back out of their
-// sight while it keeps the site in view, a bot left with only its dagger closing in, and a bot
-// shooting the enemy Skeletons it sees.
+// A Warden under fire from several enemies: the cover search (game/server/bot_cover.h), a holder under fire from two
+// enemies falling back out of their sight while it keeps the site in view, a bot left with only its dagger closing in,
+// and a bot shooting the enemy Skeletons it sees.
 #include <doctest.h>
 
 #include <cmath>
@@ -18,9 +17,8 @@ using btest::BotSim;
 
 namespace {
 
-// Each site has a Warden hold (a hint) 500 u west of its Nexus and, just beside it toward the
-// room's middle line, a pillar (x 360..440, 340 u long): from the west the pillar hides a pocket
-// east of it that still sees the site.
+// Each site has a Warden hold (a hint) 500 u west of its Nexus and, just beside it toward the room's middle line, a
+// pillar (x 360..440, 340 u long): from the west the pillar hides a pocket east of it that still sees the site.
 const Vec3 kHoldA(300.0f, 500.0f, 0.0f);
 const Vec3 kPillarMin(360.0f, 560.0f, 0.0f);
 const Vec3 kPillarMax(440.0f, 900.0f, 384.0f);

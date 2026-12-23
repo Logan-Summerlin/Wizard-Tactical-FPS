@@ -1,29 +1,4 @@
 // Key codes (Quake-style) and key names for binds and configs.
-//
-//   * Printable ASCII keys use their lower-case character code: 'a'..'z',
-//     '0'..'9', and punctuation such as ';', '[', '`'. KEY_SPACE is ' '.
-//   * Named keys use codes >= 128 (KEY_UPARROW, KEY_F1, KEY_MOUSE1, ...);
-//     TAB, ENTER, ESCAPE and BACKSPACE keep their ASCII control codes.
-//   * Mouse buttons and the wheel are keys too: MOUSE1 (left), MOUSE2
-//     (right), MOUSE3 (middle), MOUSE4/5 (side buttons), MWHEELUP and
-//     MWHEELDOWN (each wheel notch is reported as a down + up pair).
-//   * Codes are layout-aware for printable characters (an AZERTY 'a' key
-//     reports 'a'), except that the key below Escape (SDL scancode GRAVE) is
-//     always KEY_BACKQUOTE so the console toggle works on every layout.
-//
-// Names (key_name / key_from_name) are what binds and configs use:
-//   "a", "5", "[", "`"         single printable characters (lower case)
-//   "SEMICOLON"                ';' (key_name returns this so a config line
-//                              `bind SEMICOLON ...` never splits commands;
-//                              ";" is accepted as input too)
-//   "DOUBLEQUOTE"              '"' (unshifted on some layouts, e.g. AZERTY 3;
-//                              it cannot appear inside a quoted config word)
-//   "SPACE" "TAB" "ENTER" "ESCAPE" "BACKSPACE" "UPARROW" ... "F1".."F12",
-//   "KP_HOME" ... "MOUSE1".."MOUSE5", "MWHEELUP", "MWHEELDOWN"
-//   "BACKQUOTE" / "TILDE"      aliases for '`'
-// Lookup is case-insensitive ("Tab", "f1", "A" all work).
-//
-// This header has no SDL dependency: game code and tests use it freely.
 #pragma once
 
 #include <string_view>

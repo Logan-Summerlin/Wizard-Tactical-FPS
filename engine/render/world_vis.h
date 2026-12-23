@@ -1,46 +1,5 @@
-// World visibility and draw-list building (PROJECT_PLAN 6.3 step 1, 6.12).
-// CPU only, no GPU state: engine/render/world.cpp feeds it the frame's camera
-// and dynamic lights and draws the batches it produces; the unit tests
-// (tests/client/render/world_vis_test.cpp) run it on synthetic maps.
-//
-// Per frame (WorldVis::update):
-//   1. camera leaf -> cluster -> PVS row (BspMap::pvs_row). The leafs of the
-//      visible clusters are listed once per cluster change (stamped with a
-//      visframe counter, never cleared). Camera in solid / outside the world
-//      (leaf 0, cluster -1) or `novis`: every leaf passes this step.
-//   2. dynamic lights are assigned to the leafs their sphere touches
-//      (BspMap::leafs_in_bounds), restricted to leafs whose cluster the
-//      light's own cluster can see, so light does not leak into rooms behind
-//      thick walls.
-//   3. leafs are frustum-culled by their bounds; their faces are collected
-//      once each (per-face frame stamp), world-model faces only (brush
-//      entity faces never come from leafs), culled by plane side (faces are
-//      CCW from the front; liquid faces without an opposite twin are drawn
-//      from both sides) and by their bounds against the frustum.
-//   4. opaque and alpha-tested faces are grouped by (material, lightmap
-//      page) "slots" (sorted by kind, then material, then page) and their
-//      u32 indices copied into the caller's index array: per used slot one
-//      batch of the faces no dynamic light touches, then one batch per set
-//      of lights for the faces lit this frame. Sky faces form one list,
-//      liquid faces are sorted back to front.
-//   5. a light touches a face when its sphere reaches the face's bounds from
-//      the front and, with WorldVisInput::light_reaches, a line from the
-//      light to the face is clear (six points of the part of the face
-//      within the light's radius: the nearest, the centre and four
-//      corners): light does not pass through a wall onto the floor behind
-//      it. A lit batch draws with its faces' lights, at most
-//      max_lights_per_batch: the strongest, strength = luminance(colour) x
-//      the light's attenuation at the closest point of the face bounds.
-//   6. brush entities (models >= 1): visible flag, frustum and PVS
-//      (BspMap::bounds_visible_from) tests on their transformed bounds;
-//      faces culled by plane side in model space; per model one batch per
-//      slot run (faces are pre-sorted by slot at init); lights picked per
-//      model by bounds.
-//
-// Index layout of one frame: [opaque batches][alpha-tested batches][sky]
-// [liquids, back to front][brush entity batches]. update() never allocates
-// and never writes more than `capacity` indices (max_indices() is enough for
-// any frame: every drawable face at most once).
+// World visibility and draw-list building. The leafs of the visible clusters are listed once per cluster change
+// (stamped with a visframe counter, never cleared).
 #pragma once
 
 #include "engine/core/array.h"
@@ -93,9 +52,8 @@ struct WorldVisInput {
     const DynamicLight* lights = nullptr;
     u32 light_count = 0;           // at most kMaxDynamicLights are used
     u32 max_lights_per_batch = 4;  // r_dlights_max (clamped to kWorldMaxLightsPerBatch)
-    // Whether nothing solid lies between a light at `from` and the point `to`. Null: no test
-    // (a light reaches every face in its sphere). A light that does not reach its own
-    // position (it is inside something solid) is not tested either.
+    // Whether nothing solid lies between a light at `from` and the point `to`. Null: no test (a light reaches every
+    // face in its sphere).
     bool (*light_reaches)(Vec3 from, Vec3 to) = nullptr;
 };
 
@@ -128,15 +86,14 @@ public:
     WorldVis(const WorldVis&) = delete;
     WorldVis& operator=(const WorldVis&) = delete;
 
-    // `material_flags` holds the final gbsp::MaterialFlags of every map
-    // material (material_resolve): it decides each face's kind together
-    // with the face flags. The map must outlive the WorldVis (or shutdown()).
+    // `material_flags` holds the final gbsp::MaterialFlags of every map material (material_resolve): it decides each
+    // face's kind together with the face flags. The map must outlive the WorldVis (or shutdown()).
     Status init(const BspMap& map, Span<const u32> material_flags, MemTag tag = MemTag::Map);
     void shutdown();
     bool initialized() const { return map_ != nullptr; }
     const BspMap* map() const { return map_; }
 
-    // ---- brush entities ----------------------------------------------------
+    // ---- brush entities ----
     // Translation relative to the compiled position and yaw (degrees, CCW
     // seen from above) about gbsp::Model::origin, like engine/collision.
     void set_model_transform(u32 model, Vec3 offset, f32 yaw_deg);
@@ -146,7 +103,7 @@ public:
     // World-space bounds of the model at its current transform.
     Bounds model_world_bounds(u32 model) const;
 
-    // ---- per frame ----------------------------------------------------------
+    // ---- per frame ----
     // Builds this frame's lists. Returns the number of indices written.
     u32 update(const WorldVisInput& in, u32* indices, u32 capacity);
     // Indices any frame can need (every drawable face once).
@@ -169,7 +126,7 @@ public:
     Span<const u32> visible_faces() const { return Span<const u32>(visible_faces_.data(), visible_count_); }
     const WorldVisStats& stats() const { return stats_; }
 
-    // ---- static data (tests, tools) -------------------------------------------
+    // ---- static data (tests, tools) ----
     WorldFaceKind face_kind(u32 face) const {
         return face < face_kind_.size() ? face_kind_[face] : WorldFaceKind::Skip;
     }

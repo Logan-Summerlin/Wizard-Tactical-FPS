@@ -1,6 +1,5 @@
-// r_fixed_time (render-time freeze for reference screenshots, tests/render):
-// render_time_frozen() and its pinning of the light style clock, which must
-// win over the time the game (or the map viewer) sets every frame. No GPU.
+// r_fixed_time (render-time freeze for reference screenshots, tests/render): render_time_frozen() and its pinning of
+// the light style clock, which must win over the time the game (or the map viewer) sets every frame. No GPU.
 #include <doctest.h>
 
 #include "engine/render/lights.h"

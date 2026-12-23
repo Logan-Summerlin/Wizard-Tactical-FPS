@@ -8,7 +8,7 @@
 // orientation (all bind rotations are identity). modelc converts them to bone space.
 
 model v_void_lance {
-    source "models/viewmodels/v_void_lance.gltf"
+    source "models/viewmodels/v_void_lance.glb"
     scale 39.3701
     lod 0 "v_void_lance"
     anim idle loop    // 4 s

@@ -1,4 +1,4 @@
-// items.gdf loader (docs/design/game.md 8).
+// items.gdf loader.
 #include "game/shared/items.h"
 
 #include <cstring>
@@ -164,7 +164,7 @@ u64 ItemTable::sim_hash() const {
         h.update(&bits, 4);
         std::memcpy(&bits, &d.move_speed_zoomed, 4);
         h.update(&bits, 4);
-        // Economy fields (MVP M3): hashed only when set, so Phase 1 tables keep their hash.
+        // Economy fields: hashed only when set, so Phase 1 tables keep their hash.
         const u32 extra[] = {d.cost, d.upgrade_cost, d.kill_reward, d.max_carry != 1 ? d.max_carry : 0u};
         for (const u32 v : extra) {
             if (v) h.update(&v, 4);

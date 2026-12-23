@@ -20,10 +20,8 @@ TEST_CASE("os_local_time converts like localtime into caller storage") {
 }
 
 TEST_CASE("os_local_time results do not share a static buffer across threads") {
-    // std::localtime returns a pointer to one static tm, so concurrent callers
-    // overwrite each other (the reason log_open_file uses os_local_time).
-    // Two threads convert different instants many times; each must always
-    // see its own day of the year.
+    // std::localtime returns a pointer to one static tm, so concurrent callers overwrite each other (the reason
+    // log_open_file uses os_local_time).
     constexpr std::time_t kA = 86400 * 10 + 43200;   // 1970-01-11 12:00 UTC
     constexpr std::time_t kB = 86400 * 200 + 43200;  // 1970-07-20 12:00 UTC
     std::tm ref_a{}, ref_b{};

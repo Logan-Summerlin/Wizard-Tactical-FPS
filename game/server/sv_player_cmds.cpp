@@ -1,12 +1,6 @@
-// The player's console commands that change the simulation outside of
-// UserCmds (MVP M2/M3, M8): give, drop, buy, sell, ready, unready, archetype, the cheats
-// setpos and setang, and the definition reload. Each becomes a recorded
-// GameWorld::player_action (setpos / setang: GameWorld::set_player_pose).
-//
-// On a listen server (and the dedicated server's console) the command acts
-// on the named player, by default the first human. A client of a remote
-// server forwards the command (kClcCommand); the server runs
-// sv_player_command() for the sender's slot.
+// The player's console commands that change the simulation outside of UserCmds: give, drop, buy, sell, ready, unready,
+// archetype, the cheats setpos and setang, and the definition reload. Each becomes a recorded GameWorld::player_action
+// (setpos / setang: GameWorld::set_player_pose).
 #include "engine/core/cmd.h"
 #include "engine/core/log.h"
 #include "engine/core/string_util.h"

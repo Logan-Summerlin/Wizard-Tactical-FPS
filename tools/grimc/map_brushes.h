@@ -1,32 +1,6 @@
-// Collision brushes from the .map source (ericw-tools v0.18.1 writes an empty
-// BRUSHLIST, so the bridge rebuilds brushes from the map).
-//
-// For every brush: one plane per face from its three points (normal =
-// normalize(cross(p0 - p1, p2 - p1)), dist = dot(normal, p1); normals point
-// out of the brush), snapped (near-axial normals become exact axes,
-// near-integer distances integers) and deduplicated; the polytope is built by
-// clipping a large winding on each plane by all the others, which drops
-// redundant planes and yields the bounds; brushes with fewer than 4 faces or
-// no thickness along a face normal are rejected with a warning. Axial bevel
-// planes (kSideBevel) are added at the bounds for every axis direction that
-// has no face plane.
-//
-// Entities and contents (gbsp.h Contents):
-//   worldspawn, func_group            -> model 0, contents from textures
-//   func_detail, func_detail_* (not _illusionary) -> model 0, textures | kContentsDetail
-//   func_detail_illusionary           -> model 0 render only, no collision
-//   other brush entities              -> their own model "*N" in entity order
-//     func_ladder / func_ivy -> kContentsLadder, func_water -> water,
-//     trigger_* -> kContentsTrigger, func_nexus -> kContentsNexus,
-//     func_buyzone -> kContentsBuyZone, func_illusionary / env_fog_volume ->
-//     no collision, func_door / func_plat / func_wall / func_breakable /
-//     func_portcullis (and unknown classes) -> contents from textures.
-// Texture rule: skip/hint faces are ignored; all-skip/hint brushes are not
-// collision brushes; all-origin brushes set the model origin (centre of the
-// brush bounds) and are excluded; any sky face -> solid | sky; all liquid
-// ('*' names) -> water/slime/lava (non-solid); all clip -> player clip;
-// otherwise solid. materials.gdf 'contents' statements override the name
-// rules for tool textures.
+// Collision brushes from the .map source (ericw-tools v0.18.1 writes an empty BRUSHLIST, so the bridge rebuilds brushes
+// from the map). Axial bevel planes (kSideBevel) are added at the bounds for every axis direction that has no face
+// plane.
 #pragma once
 
 #include <string>

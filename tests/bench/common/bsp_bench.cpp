@@ -1,15 +1,5 @@
-// engine/bsp micro-benchmarks: point -> leaf / cluster, PVS row decompression
-// and cluster / bounds visibility tests.
-//
-// Map: a synthetic .gbsp built like the engine/bsp unit-test fixture
-// (tests/unit/bsp/test_map_builder.h, GbspWriter) but sized like a real
-// competitive map: an 8192 x 8192 x 1024 world split by a balanced tree of
-// axial planes (alternating X / Y, depth 11) into 2048 leaves, one cluster
-// each, and a PVS in which a cluster sees its 25 x 17 neighbourhood of
-// cells plus ~5% scattered long sight lines (about 26% of the map per row;
-// ashford_gb measures 22%, lab_movement 26%: c2-props report). Content maps
-// are not used so the benchmark needs no compiled content and is identical
-// everywhere.
+// engine/bsp micro-benchmarks: point -> leaf / cluster, PVS row decompression and cluster / bounds visibility tests.
+// Content maps are not used so the benchmark needs no compiled content and is identical everywhere.
 #include <cstring>
 #include <vector>
 

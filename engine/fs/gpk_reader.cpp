@@ -18,9 +18,8 @@ static_assert(alignof(gpk::TocEntry) == 8, "gpk::TocEntry alignment");
 
 namespace {
 
-// Upper bound of the LZ4 block expansion ratio (each 255-valued length byte
-// expands to at most 255 output bytes) plus slack for tiny blocks. Prevents
-// a corrupt TOC from making read() allocate gigabytes for a few stored bytes.
+// Upper bound of the LZ4 block expansion ratio (each 255-valued length byte expands to at most 255 output bytes) plus
+// slack for tiny blocks. Prevents a corrupt TOC from making read() allocate gigabytes for a few stored bytes.
 constexpr u64 kLz4MaxRatio = 256;
 constexpr u64 kLz4RatioSlack = 64;
 

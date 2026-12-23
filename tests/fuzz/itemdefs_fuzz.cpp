@@ -1,17 +1,8 @@
-// Fuzz target: item and spell definitions (game/shared/items.h,
-// spell_defs.h): ItemTable::load_gdf and SpellTable::load_gdf on hostile
-// items.gdf text, including the MVP M2/M3 keys (draw_time, min_draw,
-// speed_min_draw, damage_min_draw, zoom_levels, glint, spread_zoomed, action,
-// max_carry, upgrade_cost, kill_reward, seal_time, the objective slot) and the arsenal v2 keys
-// (channel, stream, chain, aura, pass_through, bounces, bounce_mult, tick_rate, channel_fx).
-//
-// Input: GDF text. Checks: the item table stays within kMaxItemDefs, every
-// item finds itself by name (the first of equal names), slots and sides are
-// in range, max_carry >= 1; the spell table describes only items of the
-// table, every defined cast has a known delivery, at least one pellet and
-// burst, at most kMaxZoomLevels zoom levels, a drift index that exists, and a
-// draw whose minimum is not longer than the full draw; loading the same text
-// again gives the same tables (sim hashes) -- the loaders are deterministic.
+// Fuzz target: item and spell definitions (game/shared/items.h, spell_defs.h): ItemTable::load_gdf and
+// SpellTable::load_gdf on hostile items.gdf text, including the MVP M2/M3 keys (draw_time, min_draw, speed_min_draw,
+// damage_min_draw, zoom_levels, glint, spread_zoomed, action, max_carry, upgrade_cost, kill_reward, seal_time, the
+// objective slot) and the arsenal v2 keys (channel, stream, chain, aura, pass_through, bounces, bounce_mult, tick_rate,
+// channel_fx).
 #include <cstdint>
 #include <cstdlib>
 #include <memory>

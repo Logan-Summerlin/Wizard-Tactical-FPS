@@ -1,17 +1,6 @@
-// SpscQueue<T, Capacity>: bounded lock-free single-producer single-consumer
-// FIFO used between the main thread (producer) and the audio thread
-// (consumer). Never allocates, never blocks: push() returns false when full,
-// pop() returns false when empty.
-//
-//   * Capacity must be a power of two. Indices are free-running u32 counters
-//     (wrap-around safe because Capacity divides 2^32).
-//   * The producer publishes an item with a release store of tail_; the
-//     consumer acquires it. Each side caches the other side's index so the
-//     common case touches only its own cache line.
-//   * T must be trivially copyable (items are copied by assignment into a
-//     fixed array).
-//   * reset() is only valid while neither side is running (e.g. with the
-//     audio device stopped).
+// SpscQueue<T, Capacity>: bounded lock-free single-producer single-consumer FIFO used between the main thread
+// (producer) and the audio thread (consumer). Never allocates, never blocks: push() returns false when full, pop()
+// returns false when empty. Capacity must be a power of two.
 #pragma once
 
 #include <atomic>

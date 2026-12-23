@@ -1,24 +1,6 @@
-// Game loop timing (QA principles section 6, "Game loop: timing, simulation
-// consistency, frame pacing"; ADR-0006), with simulated clocks only:
-//
-// Client accumulator (grim::FixedTimestep, engine/core/time.h, used by the
-// client main loop):
-//   * under random frame durations the number of ticks is exactly
-//     floor(total_time * 64) (dyadic durations: exact arithmetic), the
-//     leftover is the fractional part (alpha) and nothing drifts over an
-//     hour of frames;
-//   * one frame never runs more than 16 ticks (0.25 s clamp: no spiral of
-//     death), hostile durations (negative, NaN, huge) are harmless.
-//
-// Dedicated server pacing (grim::TickPacer, engine/core/tick_pacer.h):
-//   * a tick never starts before its deadline and, when every tick fits its
-//     budget, never later than the OS oversleep: no drift over an hour;
-//   * after a hitch of less than 0.25 s (plus a tick) the server catches up
-//     and has lost no ticks, in a burst of back-to-back ticks no longer than
-//     lateness / (tick - tick cost) + 1; after a longer hitch it skips ahead
-//     once and does not burst;
-//   * sustained overload never builds up unbounded lateness, and the loop
-//     recovers once the load is gone.
+// Game loop timing ("Game loop: timing, simulation consistency, frame pacing"), with simulated clocks only: Client
+// accumulator (grim::FixedTimestep, engine/core/time.h, used by the client main loop). One frame never runs more than
+// 16 ticks (0.25 s clamp: no spiral of death), hostile durations (negative, NaN, huge) are harmless.
 #include <doctest.h>
 
 #include <cmath>

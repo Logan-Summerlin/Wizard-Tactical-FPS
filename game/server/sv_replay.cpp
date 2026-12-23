@@ -75,7 +75,7 @@ void dump_now(const GameWorld& world, ReplayResult* out) {
     ++out->dump_count;
 }
 
-// ---- Compact checkpoints (version 2) ----------------------------------------------------------------
+// ---- Compact checkpoints (version 2) ----
 // A record that is byte-identical to the record with the same key in the
 // previous checkpoint is written as "<key> =" (sv_replay.h).
 
@@ -131,7 +131,7 @@ void add_record_line(grim::Array<RecordLine>& lines, usize offset, std::string_v
 
 const char* replay_build_compiler() { return kCompiler; }
 
-// ---- Checkpoint files ----------------------------------------------------------------------------------
+// ---- Checkpoint files ----
 
 const Checkpoint* CheckpointFile::find(u32 tick) const {
     for (const Checkpoint& c : checkpoints) {
@@ -142,9 +142,8 @@ const Checkpoint* CheckpointFile::find(u32 tick) const {
 
 namespace {
 
-// One dump of a checkpoint file, from "statedump" to "end": its lines are appended to `out->storage`
-// with carried records ("<key> =") replaced by the record of the previous dump (`prev`, offsets into
-// the storage). On return `rest` and `line_no` are past the dump and `prev` holds its lines.
+// One dump of a checkpoint file, from "statedump" to "end": its lines are appended to `out->storage` with carried
+// records ("<key> =") replaced by the record of the previous dump (`prev`, offsets into the storage).
 grim::Status parse_one_dump(std::string_view& rest, u32& line_no, CheckpointFile* out, grim::Array<RecordLine>& prev,
                             Checkpoint* cp) {
     grim::TextBuilder& storage = out->storage;
@@ -328,7 +327,7 @@ void checkpoints_write_dumps(std::string_view dumps, grim::TextBuilder& out) {
     }
 }
 
-// ---- Replay ------------------------------------------------------------------------------------------------
+// ---- Replay ----
 
 grim::Status replay_demo(GameWorld& world, grim::Span<const u8> demo, const GameWorldConfig& config,
                          const ReplayOptions& options, ReplayResult* out) {
@@ -413,7 +412,7 @@ grim::Status replay_demo(GameWorld& world, grim::Span<const u8> demo, const Game
     return status;
 }
 
-// ---- Comparison ----------------------------------------------------------------------------------------------
+// ---- Comparison ----
 
 void checkpoints_compare(const CheckpointFile& expected, const CheckpointFile& actual, const DumpTolerances& tol,
                          CheckpointCompareResult* out) {
@@ -474,7 +473,7 @@ void checkpoints_format_summary(const CheckpointCompareResult& r, grim::TextBuil
     }
 }
 
-// ---- Settings drift ------------------------------------------------------------------------------------------
+// ---- Settings drift ----
 
 u32 replay_settings_drift(const DemoHeader& recorded, const MoveVars& current_move_vars, const GameRules& current_rules,
                           grim::TextBuilder* description) {

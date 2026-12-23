@@ -1,6 +1,5 @@
-// defc: FGD and catalogue generation from the entity schema, the --check
-// drift mode, manifest checks and argument errors, through defc::run. The
-// shipped FGD and catalogue must be up to date with content/defs/entities.gdf.
+// defc: FGD and catalogue generation from the entity schema, the --check drift mode, manifest checks and argument
+// errors, through defc::run. The shipped FGD and catalogue must be up to date with content/defs/entities.gdf.
 #include <doctest.h>
 
 #include <cstdio>
@@ -341,12 +340,12 @@ TEST_CASE("defc: defs --content reports every referenced asset that does not exi
     const stdfs::path content = t.path / "content";
     stdfs::create_directories(content / "models");
     stdfs::create_directories(content / "sky");
-    write(content / "models" / "staff.gltf", "{}");
+    write(content / "models" / "staff.glb", "{}");
     for (const char* face : {"ft", "bk"}) write(content / "sky" / (std::string("dusk_") + face + ".png"), "");
     write(content / "sounds.gdf", "sound \"spells/cast\" { file \"x.wav\" }\n");
     write(t.path / "schema.gdf", R"(schema 1
 asset model {
-    file "{}.gltf"
+    file "{}.glb"
 }
 asset skybox {
     file "{}_ft.png" "{}_bk.png"
@@ -388,7 +387,7 @@ class thing point {
     r = run({"defs", (t.path / "schema.gdf").string(), (t.path / "bad.gdf").string(), "--content", content.string()});
     CHECK(r.code == 1);
     for (const std::string& expected :
-         {":2: error: thing c: model: no model 'models/axe' (" + content.string() + "/models/axe.gltf)",
+         {":2: error: thing c: model: no model 'models/axe' (" + content.string() + "/models/axe.glb)",
           ":3: error: thing c: sky: no skybox 'sky/dawn' (" + content.string() + "/sky/dawn_ft.png)",
           ":4: error: thing c: noise: no sound 'spells/hum' in " + content.string() + "/sounds.gdf",
           std::string(":5: error: thing c: on_hit: no sound 'spells/none'")}) {

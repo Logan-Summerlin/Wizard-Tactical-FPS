@@ -1,5 +1,5 @@
-// Spell definitions: items.gdf loading (Fireball, Stormcaller, the Phase 1
-// defaults), the built-in copy, malformed input, the deterministic falloff.
+// Spell definitions: items.gdf loading (Fireball, Stormcaller), the built-in copy, malformed input, the deterministic
+// falloff.
 #include <doctest.h>
 
 #include <cmath>
@@ -85,7 +85,7 @@ TEST_CASE("spell defs: content/defs/items.gdf loads every cast block without war
     CHECK(f.cast_sound.audible == doctest::Approx(2400.0f));
     CHECK(f.dlight.enabled);
     CHECK(f.dlight.radius == doctest::Approx(220.0f));
-    // The alt is the Cinder Bomb (arsenal-v2 3.2), not a charged Greater Fireball (D-35).
+    // The alt is the Cinder Bomb, not a charged Greater Fireball.
     REQUIRE(fb->cast[1].defined);
     CHECK(fb->cast[1].delivery == CastDelivery::Projectile);
     CHECK(fb->cast[1].charge_time == 0.0f);
@@ -163,10 +163,8 @@ TEST_CASE("spell defs: content/defs/items.gdf loads every cast block without war
     delete t;
 }
 
-// Playtest of 2026-12-17 (open-decisions.md D-35): no full auto, no charged casts; every wand but the
-// snipers casts 2 to 5 times as fast as the Void Lance. The channels (the Censer's stream, the
-// Tome's arc) are the one exception to "no full auto" (D-39); alternate spells are slower utility
-// casts and only need to cast once per press.
+// Playtest of 2026-12-17: no full auto, no charged casts; every wand but the snipers casts 2 to 5 times as fast as the
+// Void Lance.
 TEST_CASE("spell defs: the MVP arsenal is semi-automatic, uncharged and inside the fire rate band") {
     const std::string text = read_file("content/defs/items.gdf");
     Tables* t = new Tables;

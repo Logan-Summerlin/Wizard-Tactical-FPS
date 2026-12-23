@@ -862,7 +862,7 @@ class prop_static point {
     field model studio {
         label   "Model"
         default ""
-        help    "Model path under models/, e.g. models/props/barrel.gltf."
+        help    "Model path under models/, e.g. models/props/barrel.glb."
     }
     field angles string {
         label   "Pitch yaw roll"

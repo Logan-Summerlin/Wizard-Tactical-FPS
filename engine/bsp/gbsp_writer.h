@@ -1,19 +1,6 @@
-// GbspWriter: assembles a .gbsp file in memory (engine/formats/gbsp.h).
-//
-// Used by tools/grimc and by tests. Load-time/tool code: it allocates. The
-// writer stores spans, so every input must outlive write(). Inputs can come
-// from grim::Array (span()) or std::vector (implicit std::span conversion).
-//
-//   grim::GbspWriter w;
-//   w.set_entities(text);
-//   w.set_planes(planes); w.set_faces(faces); ...
-//   w.set_visibility_rows(num_clusters, decompressed_rows);   // compresses
-//   grim::Array<u8> file(grim::MemTag::Tools);
-//   GRIM_TRY(w.write(file));
-//
-// Layout: the header, then the lumps in LumpId order, each at a 16-byte
-// aligned offset (zero padding in between). Empty lumps get size 0 and the
-// current aligned offset. The Entities lump always ends with a NUL.
+// GbspWriter: assembles a .gbsp file in memory (engine/formats/gbsp.h). Used by tools/grimc and by tests.
+// Load-time/tool code: it allocates. The writer stores spans, so every input must outlive write(). Inputs can come from
+// grim::Array (span()) or std::vector (implicit std::span conversion).
 #pragma once
 
 #include <string_view>
@@ -50,9 +37,8 @@ public:
     }
     void set_lightmaps(Span<const u8> v) { set_raw(gbsp::kLumpLightmaps, v.data(), v.size_bytes()); }
 
-    // Builds the Visibility lump from decompressed rows (num_clusters rows of
-    // (num_clusters + 7) / 8 bytes each). The compressed lump is owned by the
-    // writer. Does not touch the header flags (set kHeaderHasVis yourself).
+    // Builds the Visibility lump from decompressed rows (num_clusters rows of (num_clusters + 7) / 8 bytes each). The
+    // compressed lump is owned by the writer. Does not touch the header flags (set kHeaderHasVis yourself).
     void set_visibility_rows(u32 num_clusters, Span<const u8> rows);
     // Raw Visibility lump bytes (tests, pass-through).
     void set_visibility_lump(Span<const u8> lump) { set_raw(gbsp::kLumpVisibility, lump.data(), lump.size()); }

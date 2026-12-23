@@ -1,16 +1,6 @@
-// The mixer: runs in the device callback on the audio thread (or on the main
-// thread for null devices). Real-time rules: no locks, no logging, no
-// allocation, bounded work per callback.
-//
-// Per callback: apply queued commands, then render in blocks of 64 frames.
-// Per block and voice: evaluate spatial targets (distance, pan, rear and
-// occlusion filters), smooth occlusion/rear with slew limits, ramp the
-// channel gains linearly across the block (no zipper noise), fetch the
-// source with linear-interpolation resampling (32.32 fixed-point cursor),
-// filter and accumulate into the sfx bus. Streams feed the music and sfx
-// buses from their rings. The buses are scaled by their ramped volumes, the
-// master bus by the master volume, and a peak limiter + soft clipper keep
-// the output within [-1, 1].
+// The mixer: runs in the device callback on the audio thread (or on the main thread for null devices). Real-time rules:
+// no locks, no logging, no allocation, bounded work per callback. Per callback: apply queued commands, then render in
+// blocks of 64 frames. Streams feed the music and sfx buses from their rings.
 #include <cmath>
 #include <cstring>
 
@@ -61,9 +51,7 @@ inline f32 fade_rate(f32 seconds, f32 sample_rate) {
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Setup
-// ---------------------------------------------------------------------------
+// ---- Setup ----
 
 void Mixer::init(u32 sample_rate, u32 voice_count, StreamRing* rings) {
     sample_rate_ = sample_rate > 0 ? sample_rate : 48000;
@@ -107,14 +95,11 @@ void Mixer::init(u32 sample_rate, u32 voice_count, StreamRing* rings) {
     stats_.last_frames.store(0, std::memory_order_relaxed);
     stats_.voices.store(0, std::memory_order_relaxed);
     stats_.voices_audible.store(0, std::memory_order_relaxed);
-    // No fence needed: init runs only while no audio thread exists (before
-    // ma_device_start or after ma_device_uninit), and starting the device
-    // thread orders these writes before the first callback.
+    // No fence needed: init runs only while no audio thread exists (before ma_device_start or after ma_device_uninit),
+    // and starting the device thread orders these writes before the first callback.
 }
 
-// ---------------------------------------------------------------------------
-// Commands
-// ---------------------------------------------------------------------------
+// ---- Commands ----
 
 void Mixer::process_commands() {
     // Bounded so a producer that keeps pushing cannot stall the callback.
@@ -287,13 +272,10 @@ void Mixer::apply(const Command& cmd) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Voices
-// ---------------------------------------------------------------------------
+// ---- Voices ----
 
-// Resamples up to n frames of the voice into dst (mono: n floats, stereo: 2n
-// interleaved). Returns the frames produced; fewer than n when a one-shot
-// reached its end (the rest of dst is zeroed).
+// Resamples up to n frames of the voice into dst (mono: n floats, stereo: 2n interleaved). Returns the frames produced;
+// fewer than n when a one-shot reached its end (the rest of dst is zeroed).
 u32 Mixer::fetch(MixVoice& v, f32* dst, u32 n) {
     const u64 end = static_cast<u64>(v.frames) << 32;
     const i16* pcm = v.pcm;
@@ -429,9 +411,7 @@ bool Mixer::mix_voice(MixVoice& v, f32* acc, u32 n, bool* audible) {
     return true;
 }
 
-// ---------------------------------------------------------------------------
-// Streams
-// ---------------------------------------------------------------------------
+// ---- Streams ----
 
 void Mixer::stream_finish_stop(u32 index) {
     MixStream& st = streams_[index];
@@ -491,9 +471,7 @@ void Mixer::mix_stream(u32 index, f32* acc, u32 n) {
     if (st.env_rate < 0.0f && st.env <= 0.0f) stream_finish_stop(index);
 }
 
-// ---------------------------------------------------------------------------
-// Render
-// ---------------------------------------------------------------------------
+// ---- Render ----
 
 void Mixer::render(f32* out, u32 frames) {
     const u64 t0 = time_nanoseconds();
@@ -574,9 +552,7 @@ void Mixer::render(f32* out, u32 frames) {
     stats_.voices_audible.store(voices_audible, std::memory_order_relaxed);
 }
 
-// ---------------------------------------------------------------------------
-// Silent advance (null realtime device)
-// ---------------------------------------------------------------------------
+// ---- Silent advance (null realtime device) ----
 
 void Mixer::advance_voice_silent(MixVoice& v, u32 n, i32 slot) {
     if (v.state == VoiceState::Stopping) {  // fades complete instantly

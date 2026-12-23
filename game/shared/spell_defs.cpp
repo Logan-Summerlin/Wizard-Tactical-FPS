@@ -1,4 +1,4 @@
-// Spell definitions from items.gdf (docs/design/spells.md 3).
+// Spell definitions from items.gdf.
 #include "game/shared/spell_defs.h"
 
 #include <cstdarg>
@@ -13,7 +13,7 @@
 
 namespace game {
 
-// ---- Names ----------------------------------------------------------------------------------------
+// ---- Names ----
 
 const char* spell_school_name(SpellSchool school) {
     switch (school) {
@@ -96,11 +96,9 @@ const char* spell_move_state_name(SpellMoveState state) {
 
 namespace {
 
-// ---- Schema (keys known to the loader) --------------------------------------------------------------
-// Keys that are part of the items.gdf schema (PROJECT_PLAN 10.2-10.3,
-// spell-list-v1.md). Keys parsed for Phase 1 are read below; the rest are
-// accepted silently (they belong to primitives of later phases). Anything
-// else is a typo and warns.
+// ---- Schema (keys known to the loader) ----
+// Keys that are part of the items.gdf schema. Keys parsed for Phase 1 are read below; the rest are accepted silently
+// (they belong to primitives of later phases). Anything else is a typo and warns.
 constexpr const char* kItemKeys[] = {
     "display_name",
     "slot",
@@ -220,9 +218,8 @@ constexpr const char* kCastKeys[] = {
     "pulse_times",
 };
 
-// Gameplay keys of later phases: a cast that uses one is parsed but not executed (not for sale).
-// Cosmetic keys (trail, beam_fx) and fog's parted_by / parted_time (the blast's parts_fog is the
-// rule) do not count.
+// Gameplay keys of later phases: a cast that uses one is parsed but not executed (not for sale). Cosmetic keys (trail,
+// beam_fx) and fog's parted_by / parted_time (the blast's parts_fog is the rule) do not count.
 constexpr const char* kLaterCastKeys[] = {"health", "reveal", "pulse_times"};
 
 constexpr const char* kResourceKeys[] = {"type",           "charges",       "reserve", "recharge_time",
@@ -262,7 +259,7 @@ u8 material_bit(std::string_view name) {
     return 0;
 }
 
-// ---- Deterministic pow for falloff -------------------------------------------------------------------
+// ---- Deterministic pow for falloff ----
 // ln(x) for x in (0, 2]: 2 atanh((x - 1) / (x + 1)), series in z^2 (|z| <= 1/3).
 f64 det_log_unit(f64 x) {
     const f64 z = (x - 1.0) / (x + 1.0);
@@ -298,7 +295,7 @@ f64 det_exp_neg(f64 y) {
     return sum;
 }
 
-// ---- Built-in definitions (verbatim copies of the content/defs/items.gdf blocks) ----------------------
+// ---- Built-in definitions (verbatim copies of the content/defs/items.gdf blocks) ----
 constexpr const char kBuiltinGdf[] = R"GDF(
 item dagger {
     school          martial
@@ -491,7 +488,7 @@ constexpr u32 kMaxLoggedWarnings = 48;
 
 std::string_view SpellTable::builtin_gdf() { return std::string_view(kBuiltinGdf, sizeof(kBuiltinGdf) - 1); }
 
-// ---- Flash -----------------------------------------------------------------------------------------------
+// ---- Flash ----
 
 f32 spell_flash_duration(const BlindDef& b, f32 distance, f32 dot) {
     constexpr f32 kFullDistance = 0.25f;  // share of the range at full strength
@@ -505,7 +502,7 @@ f32 spell_flash_duration(const BlindDef& b, f32 distance, f32 dot) {
     return seconds < kMinSeconds ? 0.0f : seconds;
 }
 
-// ---- Falloff -------------------------------------------------------------------------------------------
+// ---- Falloff ----
 
 f32 spell_falloff(f32 base, f32 distance, f32 range) {
     if (!(base < 1.0f) || !(range > 0.0f) || !(distance > 0.0f)) return 1.0f;
@@ -514,7 +511,7 @@ f32 spell_falloff(f32 base, f32 distance, f32 range) {
     return static_cast<f32>(det_exp_neg(y));
 }
 
-// ---- Penetration table -------------------------------------------------------------------------------
+// ---- Penetration table ----
 
 void PenetrationTable::load_builtin() {
     static constexpr f32 kBuiltin[] = {4.0f /*unknown*/, 4.0f /*stone*/, 1.0f /*wood*/,    2.0f /*metal*/,
@@ -542,7 +539,7 @@ grim::Status PenetrationTable::load_gdf(std::string_view text, const char* sourc
     return {};
 }
 
-// ---- SpellTable --------------------------------------------------------------------------------------------
+// ---- SpellTable ----
 
 void SpellTable::clear() {
     for (ItemSpellDef& d : defs_) d = ItemSpellDef{};
@@ -1308,7 +1305,7 @@ void SpellTable::check_cast_arsenal(const grim::GdfNode& node, const char* sourc
         c.pass_through = false;
         c.bounces = 0;
     }
-    if (c.delivery == CastDelivery::Beam) c.penetration = 0;  // a beam stops at the first wall (arsenal-v2 2.3)
+    if (c.delivery == CastDelivery::Beam) c.penetration = 0;  // a beam stops at the first wall
     if (c.delivery == CastDelivery::Barrier && !c.barrier.enabled) {
         warn(source, node.line, "%s: a barrier delivery needs a barrier block; using the defaults", what);
         c.barrier.enabled = true;
@@ -1687,7 +1684,7 @@ u64 SpellTable::item_hash(u32 item_id) const {
         s.u((c.has_first_cast ? 1u : 0u) | (c.splash.enabled ? 2u : 0u) | (c.electrify.enabled ? 4u : 0u) |
             (c.drift >= 0 ? 8u : 0u));
         if (const DriftPattern* p = drift(c.drift)) hash_drift(s, *p);
-        // MVP M2 values, hashed only when used (Phase 1 definitions keep their hash).
+        // MVP M2 values, hashed only when used.
         if (c.draw.time > 0.0f) {
             for (f32 v : {c.draw.time, c.draw.min_time, c.draw.speed_min, c.draw.damage_min}) s.f(v);
         }

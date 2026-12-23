@@ -1,12 +1,4 @@
 // Bit-exact comparison of plain values (determinism and prediction checks).
-//
-//   if (!grim::bit_equal(predicted.pm, server.pm)) ++mismatches;
-//
-// Compares object representations, so +0.0f and -0.0f differ and a NaN equals
-// itself when its bits do: exactly what "the simulation produced the same
-// state" means for prediction, demos and replays. Use it only on types
-// without padding bytes (the game state PODs static_assert their sizes);
-// ordinary value equality belongs in operator==.
 #pragma once
 
 #include <cstring>

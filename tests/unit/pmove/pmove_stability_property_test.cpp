@@ -1,17 +1,6 @@
-// Long-run pmove stability (QA principles section 6, "Physics: stability,
-// numerical drift" and "Player movement: slopes, wall sliding"):
-//
-//   * a player standing idle on flat ground for 100k ticks (26 minutes) does
-//     not move by a single bit and never leaves the ground;
-//   * standing idle (and crouched) on walkable slopes for 100k ticks does not
-//     slide, creep or sink (total drift within the 1/64 u golden tolerance);
-//   * running into a wall settles and then stays bit-still (no jitter); a
-//     diagonal run along a wall never moves off the wall plane;
-//   * running in circles for 100k ticks never changes the resting height
-//     (no sinking into the floor) and the speed stays bounded: turning while
-//     running gains a little speed (Quake ground acceleration projects onto
-//     the wish direction, docs/design/pmove.md step 7), but it converges and
-//     stays under the sv_maxspeed hard cap; no runaway.
+// Long-run pmove stability ("Physics: stability, numerical drift" and "Player movement: slopes, wall sliding"). A
+// player standing idle on flat ground for 100k ticks (26 minutes) does not move by a single bit and never leaves the
+// ground.
 #include <doctest.h>
 
 #include <cmath>

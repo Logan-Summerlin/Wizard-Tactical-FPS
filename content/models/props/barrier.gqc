@@ -8,7 +8,7 @@
 // orientation (all bind rotations are identity). modelc converts them to bone space.
 
 model barrier {
-    source "models/props/barrier.gltf"
+    source "models/props/barrier.glb"
     scale 39.3701
     lod 0 "barrier"
 }

@@ -1,20 +1,6 @@
-// Config strings: the server's precache-style index tables (Quake 3 style;
-// PROJECT_PLAN 8.2 "gamestate: config strings"; docs/design/game.md 4).
-//
-// One flat table of short strings with fixed index ranges. Entities and
-// events refer to assets by index (EntityState::model_id, GameEvent::id for
-// sounds/fx), never by name. The server registers every name it can use at
-// map load (map entities, the loadout, GameSystem::on_map_load), in a fixed
-// order, so the indices are identical on every run of the same map with the
-// same systems. Clients receive the whole table in the gamestate and changed
-// strings afterwards (modified_serial()).
-//
-//   ConfigStrings cs;
-//   u16 door_snd = cs.sound_index("world/door_move");    // find or add (1-based within the range)
-//   cs.get(kCsSounds + door_snd)                          // "world/door_move"
-//
-// Index 0 of each range is reserved for "none" (model_id 0 = no model).
-// Brush models are registered as "*N". Nothing allocates.
+// Config strings: the server's precache-style index tables (Quake 3 style). One flat table of short strings with fixed
+// index ranges. Entities and events refer to assets by index (EntityState::model_id, GameEvent::id for sounds/fx),
+// never by name. Clients receive the whole table in the gamestate and changed strings afterwards (modified_serial()).
 #pragma once
 
 #include <string_view>
@@ -66,15 +52,13 @@ public:
     // Empties every string and resets the serials.
     void clear();
 
-    // Sets string `index` (truncated to kConfigStringLength - 1). Returns false
-    // for an out-of-range index or a truncated value. Changing a string bumps
-    // serial() and records it in modified_serial(index).
+    // Sets string `index` (truncated to kConfigStringLength - 1). Returns false for an out-of-range index or a
+    // truncated value. Changing a string bumps serial() and records it in modified_serial(index).
     bool set(u32 index, std::string_view text);
     std::string_view get(u32 index) const;
 
-    // Precache-style lookups: find `name` in the range or add it to the first
-    // free slot. Return the 1-based index within the range (add kCsModels etc.
-    // for the table index), or 0 for an empty name or a full range (logged).
+    // Precache-style lookups: find `name` in the range or add it to the first free slot. Return the 1-based index
+    // within the range (add kCsModels etc. for the table index), or 0 for an empty name or a full range (logged).
     u16 model_index(std::string_view name) { return find_or_add(kCsModels, kCsMaxModels, name); }
     u16 sound_index(std::string_view name) { return find_or_add(kCsSounds, kCsMaxSounds, name); }
     u16 fx_index(std::string_view name) { return find_or_add(kCsFx, kCsMaxFx, name); }

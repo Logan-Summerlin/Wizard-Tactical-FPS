@@ -1,14 +1,4 @@
-// StringId: 64-bit FNV-1a hash of a case-sensitive string, usable at compile
-// time:
-//
-//   using namespace grim::literals;          // not needed inside namespace grim
-//   constexpr grim::StringId kFireball = "fireball"_sid;
-//   switch (id.value) { case "fireball"_sid.value: ... }
-//
-// Dev builds keep a name registry so ids can be printed: string_id() and
-// string_id_register() record the text; string_id_name() looks it up
-// ("<unregistered>" if unknown). Define GRIM_SHIPPING to compile the registry
-// out. Registering two different strings with the same hash logs an error.
+// StringId: 64-bit FNV-1a hash of a case-sensitive string, usable at compile time.
 #pragma once
 
 #include <string_view>

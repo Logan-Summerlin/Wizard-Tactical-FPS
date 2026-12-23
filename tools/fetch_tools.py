@@ -33,7 +33,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BIN = ROOT / "tools" / "bin"
 
-SHDC_COMMIT = "master"
+SHDC_COMMIT = "4f5b2796806875dcf0a5a5dfa9f9dab462726a5e"
 SHDC_URLS = {
     "linux": f"https://raw.githubusercontent.com/floooh/sokol-tools-bin/{SHDC_COMMIT}/bin/linux/sokol-shdc",
     "windows": f"https://raw.githubusercontent.com/floooh/sokol-tools-bin/{SHDC_COMMIT}/bin/win32/sokol-shdc.exe",

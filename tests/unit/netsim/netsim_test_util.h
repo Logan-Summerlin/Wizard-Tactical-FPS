@@ -1,7 +1,6 @@
-// A deterministic in-process network simulation for tests/unit/netsim: one
-// GameWorld + NetServer and N HeadlessClients joined by LoopbackTransports
-// wrapped in FakeNetConditions, all driven by a ManualNetClock (no sleeping,
-// identical on every run and platform).
+// A deterministic in-process network simulation for tests/unit/netsim: one GameWorld + NetServer and N HeadlessClients
+// joined by LoopbackTransports wrapped in FakeNetConditions, all driven by a ManualNetClock (no sleeping, identical on
+// every run and platform).
 #pragma once
 
 #include <doctest.h>

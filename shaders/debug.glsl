@@ -1,6 +1,5 @@
-// World-space debug lines (engine/render/debug_draw.cpp): position + colour,
-// transformed by the frame's view-projection. Used for collision hulls,
-// hitboxes, nav meshes, light radii and the bootstrap's reference grid.
+// World-space debug lines (engine/render/debug_draw.cpp): position + colour, transformed by the frame's
+// view-projection. Used for collision hulls, hitboxes, nav meshes, light radii and the bootstrap's reference grid.
 @include _common.glsl
 
 @vs debug_vs

@@ -1,27 +1,4 @@
-// Replay regression goldens (QA principle 7; tests/golden/replay/README.md).
-//
-// For every scenario in replay_scenarios.cpp the committed demo
-// tests/golden/replay/<name>.gdem is re-simulated and checked against the
-// committed canonical state dumps <name>.checkpoints:
-//
-//   gate      every checkpoint (every 64 ticks and the last tick) within the
-//             dump tolerances (1/64 u positions, 1/16 u/s velocities,
-//             1/256 deg angles, exact integers/enums/counts; ADR-0012)
-//   gate      two replays in this process give identical per-tick hash streams
-//             (determinism within a build)
-//   gate      a live run of the scenario (bots and scripted players thinking
-//             now, recorded through DemoRecorder) matches the checkpoints too,
-//             so changes in bot brains are caught, not only in the simulation
-//   gate      the scenario still covers what it is meant to (coverage list)
-//   gate      the demo was recorded with today's default MoveVars/GameRules
-//             (a changed default would otherwise leave the goldens silently
-//             describing an older game)
-//   info      per-tick world hashes against the recorded ones (bit equality
-//             across compilers is not required), live demo bytes identical
-//
-// Update (explicit, with a reason, never as a reaction to a failure):
-//   tools/ci/replay.py --update --reason "..." --build <dir>
-//   = GRIM_REPLAY_UPDATE_REASON="..." grim_tests_replay --update-goldens
+// Replay regression goldens (QA principle 7).
 #include <doctest.h>
 
 #include <algorithm>
@@ -224,7 +201,7 @@ void verify_scenario(const char* name) {
     CHECK_MESSAGE(cmp.ok(),
                   "replay of " << std::string(s->name) << ".gdem: " << summary(cmp)
                                << "\n  first difference: " << (cmp.has_first ? describe(cmp.first) : std::string("-")));
-    // Informational (ADR-0012): bit equality of the per-tick hashes with the recording build.
+    // Informational: bit equality of the per-tick hashes with the recording build.
     if (first.result.hash_mismatches) {
         MESSAGE("REPLAY-HASH scenario=" << std::string(s->name) << ": " << first.result.hash_mismatches << " of "
                                         << first.result.ticks
@@ -341,19 +318,13 @@ TEST_CASE("replay: the golden set stays small (< 2 MB) and every scenario has on
     }
     CHECK_FALSE(ec);
     MESSAGE("replay golden set: " << total << " bytes");
-    // 1.5 MB since MVP M2/M3 (the arsenal and the three Sunder scenarios brought the set to 1.41 MB);
-    // compact checkpoints (version 2) halved the checkpoint files, which leaves room for new
-    // scenarios (tests/golden/replay/README.md). An update rewrites the content demos after this
-    // test: replay.py's verification run checks the budget.
-    // 2 MB since MVP M8: the set had reached 1.50 MB with the M5-M7 bot, utility and content demos, and
-    // the signature and minion scenarios add about 0.16 MB.
+    // 1.5 MB since MVP M2/M3 (the arsenal and the three Sunder scenarios brought the set to 1.41 MB); compact
+    // checkpoints (version 2) halved the checkpoint files, which leaves room for new scenarios.
     if (update_reason().empty()) CHECK(total < 2048u * 1024u);
 }
 
-// Diagnostics for scenario authors (skipped by default): prints the players'
-// positions, movers and events of one scenario's live run every N ticks.
-//   GRIM_REPLAY_TRACE=movers_triggers GRIM_REPLAY_TRACE_EVERY=8 grim_tests_replay -tc="replay: trace*" --no-skip
-// reason: a manual diagnostic that only prints; it asserts nothing, so it is skipped in normal runs.
+// Diagnostics for scenario authors (skipped by default): prints the players' positions, movers and events of one
+// scenario's live run every N ticks.
 TEST_CASE("replay: trace a scenario's live run" * doctest::skip()) {
     const char* name = std::getenv("GRIM_REPLAY_TRACE");
     const char* every_text = std::getenv("GRIM_REPLAY_TRACE_EVERY");

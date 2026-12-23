@@ -10,7 +10,7 @@
 // orientation (all bind rotations are identity). modelc converts them to bone space.
 
 model frost_oracle {
-    source "models/characters/frost_oracle.gltf"
+    source "models/characters/frost_oracle.glb"
     scale 39.3701
     lod 0 "Body_LOD0"
     lod 1 "Body_LOD1" 0.14

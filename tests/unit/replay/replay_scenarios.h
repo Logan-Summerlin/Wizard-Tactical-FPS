@@ -1,8 +1,6 @@
-// Replay golden scenarios (tests/golden/replay/README.md): programmatic
-// in-memory maps plus input drivers (route bots, scripted players, console
-// inputs). A driver produces the inputs of a live run; the run is recorded
-// as a GDEM demo through the normal DemoRecorder, and the committed demo is
-// what the regression test replays.
+// Replay golden scenarios: programmatic in-memory maps plus input drivers (route bots, scripted players, console
+// inputs). A driver produces the inputs of a live run; the run is recorded as a GDEM demo through the normal
+// DemoRecorder, and the committed demo is what the regression test replays.
 #pragma once
 
 #include <functional>
@@ -42,9 +40,8 @@ struct Scenario {
     u32 ticks;             // <= 15 s (960 ticks)
     std::vector<u8> (*build_map)();
     std::function<std::unique_ptr<Driver>()> make_driver;
-    // The world configuration (rules, item table) when not the defaults: the
-    // Sunder scenarios run their mode with short timers. The settings-drift
-    // check compares the recording with this, not with GameRules().
+    // The world configuration (rules, item table) when not the defaults: the Sunder scenarios run their mode with short
+    // timers. The settings-drift check compares the recording with this, not with GameRules().
     game::GameWorldConfig (*config)() = nullptr;
     // Spell definitions when not the built-in ones (the arsenal replays content/defs/items.gdf).
     std::string_view (*spell_defs)() = nullptr;

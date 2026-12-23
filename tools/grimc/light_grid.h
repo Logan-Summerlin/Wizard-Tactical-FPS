@@ -1,29 +1,4 @@
 // Light grid computation for the bridge (gbsp.h LightGridHeader/Cell).
-//
-// Model (documented in docs/design/grimc.md, "Light grid"):
-//   * Cells of 64 x 64 x 128 units over the world bounds; the cell size is
-//     scaled up uniformly until the grid has at most max_cells cells (~1 MB).
-//     Cell (x, y, z) centre = origin + (x, y, z) * cell_size, origin = world
-//     mins + cell_size / 2.
-//   * A cell whose centre is in solid is moved to the first open point among
-//     a few nudged positions inside the cell; if none is open the cell is
-//     solid and written as 8 zero bytes (skipped by samplers).
-//   * Direct light from 'light' / 'light_spot' entities with style 0 (and no
-//     targetname: switchable lights are excluded): ericw falloff formulas
-//     (delay 0 linear "light - dist * wait" or _falloff, 1 inverse, 2 inverse
-//     square, 3 none, 5 inverse square offset by 128 units), _color
-//     normalised to a maximum of 1, spot cones with _softangle. A light
-//     counts when the segment cell -> light misses every solid brush.
-//   * Sun (light_environment / worldspawn _sunlight): counts when a ray
-//     toward the sun reaches a sky brush or leaves the world.
-//   * Everything is in lightmap byte units with ericw's 0.5 range scale
-//     (value / 2; 128 = 1.0), the same scale as the luxels.
-//   * Directed = sum of visible lights and sun; direction = their unit
-//     vectors weighted by luminance.
-//   * Ambient = max(_minlight floor, bounce + sky dome) per channel, where
-//     bounce = bounce_scale * average static luxel of the surfaces hit by 6
-//     axis rays, and the sky dome = _sunlight2 (light_environment _ambient)
-//     times the fraction of 16 upper-hemisphere rays that reach the sky.
 #pragma once
 
 #include <functional>

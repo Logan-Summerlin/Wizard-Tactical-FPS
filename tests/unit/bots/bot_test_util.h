@@ -1,17 +1,5 @@
-// Helpers for tests/unit/bots: a small Sunder map with a baked navmesh
-// (grimc's bake, as content builds do) and a world that runs the Sunder bots
-// the way the server does (docs/design/bots.md 8).
-//
-//   +-------------------------------------------------------------+
-//   | Covenant spawn |door|  dummy   [wall]          [Nexus A]     |
-//   |  (x -1800)     |    |                              Wardens  |
-//   |  buy zone      |    |                          [Nexus B]  spawn |
-//   +-------------------------------------------------------------+
-//
-// A partition at x = -1200 with one 128-unit door (every Covenant bot goes
-// through it: the queue at a spawn door), a training dummy just past it, a
-// tall wall in the middle (no line of sight across it), two Nexus volumes
-// near the Wardens' side.
+// Helpers for tests/unit/bots: a small Sunder map with a baked navmesh (grimc's bake, as content builds do) and a world
+// that runs the Sunder bots the way the server does.
 #pragma once
 
 #include <doctest.h>
@@ -60,9 +48,8 @@ inline bool read_bytes(const std::string& path, std::vector<u8>* out) {
     return !out->empty();
 }
 
-// <base>/maps/<map>.gbsp of a compiled content tree: $GRIM_MAP_RULES_BASE, else build/<preset>/base
-// of the usual presets ("" when none). Tests of the shipped map skip without one, unless
-// $GRIM_MAP_RULES_REQUIRED is set (CI's content job): then they fail.
+// <base>/maps/<map>.gbsp of a compiled content tree: $GRIM_MAP_RULES_BASE, else build/<preset>/base of the usual
+// presets ("" when none).
 inline std::string find_compiled_map(const char* map) {
     std::vector<std::string> bases;
     if (const char* env = std::getenv("GRIM_MAP_RULES_BASE")) bases.emplace_back(env);
@@ -136,9 +123,8 @@ inline std::vector<u8> build_map(bool dummy = true, const std::string& extra_ent
     return with_navmesh(build_map_bytes(dummy, extra_entities));
 }
 
-// A map of two lanes: no spawn door and no middle wall, but a long wall along the middle of the
-// room (x -1200..600, 128 thick). The Covenant reaches each site north or south of it: two
-// routes a site (game/server/bot_routes.h).
+// A map of two lanes: no spawn door and no middle wall, but a long wall along the middle of the room (x -1200..600, 128
+// thick). The Covenant reaches each site north or south of it: two routes a site (game/server/bot_routes.h).
 inline constexpr f32 kLaneWallHalf = 64.0f;
 inline constexpr f32 kLaneWallEnd = 600.0f;
 

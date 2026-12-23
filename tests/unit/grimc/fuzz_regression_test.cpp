@@ -29,10 +29,8 @@ void put_f32(std::vector<u8>& bytes, size_t at, f32 v) { std::memcpy(bytes.data(
 
 }  // namespace
 
-// grim_fuzz_grimc_bsp2: read_bsp2 accepted non-finite node bounds; convert_bsp
-// copied them into the .gbsp, which the engine's BspMap loader then rejected
-// ("gbsp: node 10 bounds"). Node, leaf and model bounds (and model origins)
-// must be finite in the BSP2 already.
+// grim_fuzz_grimc_bsp2: read_bsp2 accepted non-finite node bounds; convert_bsp copied them into the .gbsp, which the
+// engine's BspMap loader then rejected ("gbsp: node 10 bounds").
 TEST_CASE("fuzz regression: read_bsp2 rejects non-finite bounds and origins") {
     const std::vector<u8> good = read_file(grim_test::data_path("maps/test_room.bsp"));
     REQUIRE_NOTHROW((void)read_bsp2(good, "good"));
@@ -53,10 +51,8 @@ TEST_CASE("fuzz regression: read_bsp2 rejects non-finite bounds and origins") {
     CHECK_THROWS_AS((void)read_bsp2(bad, "model"), Error);
 }
 
-// grim_fuzz_grimc_bsp2: read_bsp2 accepted plane normals of any length; the
-// converter copied them and the engine's loader rejected the result ("gbsp:
-// plane 12 normal is not unit length"). The reader now applies the loader's
-// tolerance (squared length within [0.98, 1.02]).
+// grim_fuzz_grimc_bsp2: read_bsp2 accepted plane normals of any length; the converter copied them and the engine's
+// loader rejected the result ("gbsp: plane 12 normal is not unit length").
 TEST_CASE("fuzz regression: read_bsp2 rejects non-unit plane normals") {
     const std::vector<u8> good = read_file(grim_test::data_path("maps/test_room.bsp"));
     const size_t normal = lump_element(good, 1, 0, sizeof(Bsp2Plane)) + offsetof(Bsp2Plane, normal);
@@ -76,9 +72,8 @@ TEST_CASE("fuzz regression: read_bsp2 rejects non-unit plane normals") {
     CHECK_NOTHROW((void)read_bsp2(bad, "close"));
 }
 
-// grim_fuzz_grimc_bsp2: a BSP2 whose world model spans almost the whole float
-// range made build_light_grid convert ~2.3e19 cells per axis to u32 (UBSan:
-// "outside the range of representable values of type 'unsigned int'"); the
+// grim_fuzz_grimc_bsp2: a BSP2 whose world model spans almost the whole float range made build_light_grid convert
+// ~2.3e19 cells per axis to u32 (UBSan: "outside the range of representable values of type 'unsigned int'"); the
 // 64-step cell growth could also stop before the grid fitted max_cells.
 TEST_CASE("fuzz regression: light grid sizing over float-range world bounds") {
     LightGridParams params;
@@ -106,11 +101,10 @@ TEST_CASE("fuzz regression: light grid sizing over float-range world bounds") {
     }
 }
 
-// grim_fuzz_grimc_bsp2: texture vectors that are valid floats in the BSP2 gave
-// a vertex texture coordinate beyond the float range (inf); convert_bsp wrote
-// it and the engine's loader rejected the .gbsp ("gbsp: vertex 46 is not
-// finite"). convert_bsp now loads its own output with BspMap and fails with
-// the engine's reason instead of writing an unloadable map.
+// grim_fuzz_grimc_bsp2: texture vectors that are valid floats in the BSP2 gave a vertex texture coordinate beyond the
+// float range (inf); convert_bsp wrote it and the engine's loader rejected the .gbsp ("gbsp: vertex 46 is not finite").
+// convert_bsp now loads its own output with BspMap and fails with the engine's reason instead of writing an unloadable
+// map.
 TEST_CASE("fuzz regression: convert_bsp never returns a .gbsp the engine rejects") {
     const Bsp2File good = load_bsp2(grim_test::data_path("maps/test_room.bsp"));
     const MapFile map = load_map(grim_test::data_path("maps/test_room.map"));

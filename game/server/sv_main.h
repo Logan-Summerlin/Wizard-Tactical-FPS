@@ -1,23 +1,6 @@
-// The server host: one GameWorld per process plus everything around it that
-// reads cvars or console commands (docs/design/game.md 12).
-//
-// Used by the dedicated server (apps/spellstrike_ds) and the listen server
-// (the client app). The host owns the world, builds MoveVars/GameRules from
-// cvars each tick, drives bot brains, records demos and calls the network
-// hook. It never sleeps: the application paces the ticks.
-//
-//   game::ServerConfig cfg;  cfg.dedicated = true;
-//   game::sv_init(cfg);                      // loads defs/items.gdf, surfaces.gdf, materials.gdf (VFS)
-//   game::sv_set_net_hook(&my_net);          // Spike C (optional)
-//   grim::cbuf_add_text("map ashford_gb\n"); // or game::sv_map("ashford_gb")
-//   loop at 64 Hz:  grim::cbuf_execute();  if (game::sv_running()) game::sv_frame();
-//   game::sv_shutdown();
-//
-// sv_frame() order: net hook before_tick (receive, queue client commands) ->
-// bot brains think (queue bot commands) -> MoveVars/GameRules from cvars
-// (recorded if changed) -> GameWorld::run_tick() -> demo bookkeeping -> net
-// hook after_tick (snapshots from world.events(), fill_entity_state,
-// fill_player_state).
+// The server host: one GameWorld per process plus everything around it that reads cvars or console commands. The host
+// owns the world, builds MoveVars/GameRules from cvars each tick, drives bot brains, records demos and calls the
+// network hook. It never sleeps: the application paces the ticks.
 #pragma once
 
 #include <string_view>
@@ -30,8 +13,7 @@
 
 namespace game {
 
-// The netcode's seam (Spike C implements it in its own files and installs it
-// with sv_set_net_hook). Every call happens on the main thread.
+// The netcode's seam. Every call happens on the main thread.
 class ServerNetHook {
 public:
     virtual ~ServerNetHook() = default;
@@ -65,9 +47,8 @@ struct ServerTiming {
 bool sv_init(const ServerConfig& config);
 void sv_shutdown();
 
-// Loads maps/<name>.gbsp (+ maps/<name>.route.gdf when present) and starts a
-// fresh world. Bots are kept (re-added with the same behaviours); other
-// players are dropped.
+// Loads maps/<name>.gbsp (+ maps/<name>.route.gdf when present) and starts a fresh world. Bots are kept (re-added with
+// the same behaviours); other players are dropped.
 grim::Status sv_map(std::string_view name);
 // Respawns the current map at tick 0 keeping the players and bots.
 grim::Status sv_restart();
@@ -87,10 +68,8 @@ GameRules sv_rules_from_cvars();
 GameWorldConfig sv_world_config();
 const ItemTable& sv_items();
 
-// Bots. `behavior` is "sunder" (the Sunder bot of docs/design/bots.md: a
-// Sunder map with a navmesh), "idle", "wander" or a route name of the
-// current map ("" = the first route, else wander). `difficulty` 0-2 (Sunder
-// bots; -1 = the bot_difficulty cvar). Returns the slot or -1.
+// Bots. `behavior` is "sunder", "idle", "wander" or a route name of the current map ("" = the first route, else
+// wander). `difficulty` 0-2 (Sunder bots; -1 = the bot_difficulty cvar). Returns the slot or -1.
 i32 sv_add_bot(std::string_view name, std::string_view behavior, u8 team, i32 difficulty = -1);
 bool sv_remove_player(u32 slot);
 BotBrain* sv_bot(u32 slot);  // nullptr when the slot is not a bot
@@ -102,10 +81,7 @@ const BotDirector* sv_bot_director();
 std::string_view sv_default_bot_behavior();
 std::string_view sv_next_bot_name();
 
-// Bot population (game/server/sv_bots.cpp). `mp_bots 1`: sv_frame keeps both
-// Sunder teams at `mp_team_size` players with bots (sv_bots_balance), and a
-// joining human takes a bot's place (sv_bots_make_room: removes a bot of
-// `team`, else of the other team; false when there is none or mp_bots is 0).
+// Bot population (game/server/sv_bots.cpp).
 bool sv_bots_auto();
 void sv_bots_balance();
 bool sv_bots_make_room(u8 team);
@@ -118,9 +94,8 @@ bool sv_recording();
 // Re-simulates a demo in a separate world and reports determinism (the
 // `demo_verify` command; `playdemo` too unless a demo viewer is installed).
 grim::Status sv_playdemo(std::string_view name, DemoPlaybackReport* report);
-// The game client installs a viewer that plays demos visually: `playdemo`
-// then calls it instead of the headless verification (`demo_verify` always
-// verifies). Returns false when the demo could not start. nullptr uninstalls.
+// The game client installs a viewer that plays demos visually: `playdemo` then calls it instead of the headless
+// verification (`demo_verify` always verifies). Returns false when the demo could not start. nullptr uninstalls.
 using DemoViewerFn = bool (*)(std::string_view name, bool from_command_line);
 void sv_set_demo_viewer(DemoViewerFn viewer);
 DemoViewerFn sv_demo_viewer();
@@ -133,16 +108,15 @@ grim::Status sv_demo_bot(std::string_view map, std::string_view route, f32 secon
 void sv_commands_link();
 void sv_player_commands_link();
 
-// Player commands (game/server/sv_player_cmds.cpp): "give <item>", "drop",
-// "buy <item>", "sell <item>", "ready", "unready" for the player in `slot`
-// (a network client's command, kClcCommand). False when unknown or refused.
+// Player commands (game/server/sv_player_cmds.cpp): "give <item>", "drop", "buy <item>", "sell <item>", "ready",
+// "unready" for the player in `slot` (a network client's command, kClcCommand). False when unknown or refused.
 bool sv_player_command(u32 slot, std::string_view line);
 // The game client of a remote server installs a forwarder: the player
 // commands typed in its console go to the server instead of a local world.
 using PlayerCommandForwarder = void (*)(const char* line);
 void sv_set_player_command_forwarder(PlayerCommandForwarder forwarder);
 
-// ---- Game modes (game/server/sv_mode.cpp) -------------------------------------------------
+// ---- Game modes (game/server/sv_mode.cpp) ----
 // Reads defs/modes.gdf and defs/economy.gdf (sv_init does; again after fs changes).
 void sv_mode_load_definitions();
 // The buy menu of defs/modes.gdf (`mode sunder { buy_menu { ... } }`); sv_world_config passes it to the world.
@@ -156,9 +130,8 @@ u8 sv_join_team();
 // The side with fewer players (ties: the Covenant).
 u8 sv_smaller_team();
 
-// Re-reads defs/items.gdf into the running game (`reload_defs`, cheat):
-// the item list must be unchanged (names and order); costs, speeds and the
-// cast numbers take effect at once. Refused while recording a demo.
+// Re-reads defs/items.gdf into the running game (`reload_defs`, cheat): the item list must be unchanged (names and
+// order); costs, speeds and the cast numbers take effect at once. Refused while recording a demo.
 grim::Status sv_reload_definitions();
 
 }  // namespace game

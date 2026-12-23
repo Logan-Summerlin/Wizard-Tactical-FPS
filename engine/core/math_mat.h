@@ -1,13 +1,6 @@
-// Matrices and quaternions.
-//
-// Mat3/Mat4 are COLUMN-MAJOR (GLSL convention; also what sokol-shdc expects
-// for HLSL uniform blocks): element (row r, column c) is m[c * N + r], and
-// col(i) returns column i. Vectors are columns: v' = M * v, so `A * B`
-// applies B first.
-//
-// Projections map a right-handed view space (camera looks down -Z, +Y up,
-// +X right) to clip space; `depth_zero_to_one` selects D3D-style [0, 1]
-// depth (true) or GL-style [-1, 1] (false).
+// Matrices and quaternions. Mat3/Mat4 are COLUMN-MAJOR (GLSL convention; also what sokol-shdc expects for HLSL uniform
+// blocks): element (row r, column c) is m[c * N + r], and col(i) returns column i. Vectors are columns: v' = M * v, so
+// `A * B` applies B first.
 #pragma once
 
 #include <cmath>
@@ -105,9 +98,7 @@ struct Quat {
     constexpr bool operator==(const Quat&) const = default;
 };
 
-// ---------------------------------------------------------------------------
-// Mat3 operations
-// ---------------------------------------------------------------------------
+// ---- Mat3 operations ----
 constexpr Mat3 operator*(const Mat3& a, const Mat3& b) {
     Mat3 r;
     for (int c = 0; c < 3; ++c) {
@@ -132,9 +123,7 @@ constexpr f32 determinant(const Mat3& a) { return dot(a.col(0), cross(a.col(1), 
 Mat3 inverse(const Mat3& a);
 bool try_inverse(const Mat3& a, Mat3* out);
 
-// ---------------------------------------------------------------------------
-// Mat4 operations
-// ---------------------------------------------------------------------------
+// ---- Mat4 operations ----
 constexpr Mat4 operator*(const Mat4& a, const Mat4& b) {
     Mat4 r;
     for (int c = 0; c < 4; ++c) {
@@ -193,9 +182,7 @@ Mat4 ortho(f32 left, f32 right, f32 bottom, f32 top, f32 znear, f32 zfar, bool d
 // The vectors here are in whatever space eye/target are given in.
 Mat4 look_at(Vec3 eye, Vec3 target, Vec3 up);
 
-// ---------------------------------------------------------------------------
-// Quaternions (unit quaternions represent rotations; Hamilton convention)
-// ---------------------------------------------------------------------------
+// ---- Quaternions (unit quaternions represent rotations; Hamilton convention) ----
 constexpr Quat operator*(const Quat& a, const Quat& b) {
     return Quat(a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
                 a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z);

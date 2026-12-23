@@ -5,9 +5,7 @@
 
 namespace grim {
 
-// ---------------------------------------------------------------------------
-// Mat3
-// ---------------------------------------------------------------------------
+// ---- Mat3 ----
 
 Mat3 Mat3::rotation(Vec3 axis, f32 radians) { return to_mat3(Quat::from_axis_angle(axis, radians)); }
 
@@ -35,9 +33,7 @@ Mat3 inverse(const Mat3& a) {
     return try_inverse(a, &r) ? r : Mat3::identity();
 }
 
-// ---------------------------------------------------------------------------
-// Mat4
-// ---------------------------------------------------------------------------
+// ---- Mat4 ----
 
 Mat4 Mat4::rotation(Vec3 axis, f32 radians) { return from_mat3(Mat3::rotation(axis, radians)); }
 
@@ -180,9 +176,7 @@ Mat4 look_at(Vec3 eye, Vec3 target, Vec3 up) {
     return r;
 }
 
-// ---------------------------------------------------------------------------
-// Quaternions
-// ---------------------------------------------------------------------------
+// ---- Quaternions ----
 
 Quat Quat::from_axis_angle(Vec3 axis, f32 radians) {
     const Vec3 n = normalize(axis);
@@ -282,9 +276,7 @@ Mat3 to_mat3(const Quat& q) {
     return r;
 }
 
-// ---------------------------------------------------------------------------
-// Angles
-// ---------------------------------------------------------------------------
+// ---- Angles ----
 
 void angle_vectors(const Angles& angles, Vec3* forward, Vec3* right, Vec3* up) {
     f32 sp, cp, sy, cy;
@@ -338,9 +330,7 @@ Mat4 view_matrix(Vec3 eye, const Angles& angles) {
     return m;
 }
 
-// ---------------------------------------------------------------------------
-// Geometry
-// ---------------------------------------------------------------------------
+// ---- Geometry ----
 
 Plane Plane::from_points(Vec3 a, Vec3 b, Vec3 c) {
     const Vec3 n = normalize(cross(b - a, c - a));

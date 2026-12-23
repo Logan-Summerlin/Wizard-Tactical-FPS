@@ -1,18 +1,6 @@
-// Fuzz target: engine/net connection protocol (engine/net/connection.h) and
-// address parsing (NetAddress::parse). The remote peer is hostile: every
-// received packet comes from the input.
-//
-// Input: the first line (up to '\n', at most 64 bytes) is parsed as a
-// NetAddress; byte 0 of the rest picks client or server role, then a stream
-// of operations drives one NetConnection over an in-memory transport with a
-// manual clock: raw reliable/unreliable packets, well-formed Hello / Welcome /
-// unreliable headers with fuzzed fields (to get past the handshake quickly),
-// transport Connected/Disconnected events, events of other peers, clock
-// advances with update() (keepalive, timeout), application sends,
-// accept/reject, ack queries, disconnect and reset/re-init.
-// Checks: messages only point into the packet that produced them, texts are
-// NUL-terminated and bounded, the state machine only reports Connected
-// traffic in the Connected state, and nothing is sent after Disconnected.
+// Fuzz target: engine/net connection protocol (engine/net/connection.h) and address parsing (NetAddress::parse).
+// Checks: messages only point into the packet that produced them, texts are NUL-terminated and bounded, the state
+// machine only reports Connected traffic in the Connected state, and nothing is sent after Disconnected.
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -152,11 +140,8 @@ void Session::init() {
     }
 }
 
-// Operations 0..6 are events from the transport: a packet from the peer (raw
-// bytes, or a well-formed unreliable / Hello / Welcome header with fuzzed
-// fields), a transport connect or disconnect, or a packet of another peer.
-// Builds the event in `out` (its data is `packet`) and returns true; returns
-// false, with nothing read from the input, for any other operation.
+// Operations 0..6 are events from the transport: a packet from the peer (raw bytes, or a well-formed unreliable / Hello
+// / Welcome header with fuzzed fields), a transport connect or disconnect, or a packet of another peer.
 bool Session::remote_event(u8 op, grim_fuzz::Reader& in, NetEvent* out) {
     NetEvent ev;
     ev.type = NetEventType::Received;
@@ -230,9 +215,8 @@ bool Session::remote_event(u8 op, grim_fuzz::Reader& in, NetEvent* out) {
     return true;
 }
 
-// Operations 7..13 act on the connection itself: time passing with update(),
-// application sends, accept / reject, ack queries, disconnect, a transport
-// that refuses to send, and reset + re-init.
+// Operations 7..13 act on the connection itself: time passing with update(), application sends, accept / reject, ack
+// queries, disconnect, a transport that refuses to send, and reset + re-init.
 void Session::local_operation(u8 op, grim_fuzz::Reader& in) {
     switch (op % 14u) {
         case 7: {

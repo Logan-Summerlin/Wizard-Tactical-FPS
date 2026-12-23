@@ -85,9 +85,8 @@ bool move_vars_sanitize(MoveVars& vars) {
             changed = true;
         }
     }
-    // Cross-field rule: the lethal speed must be above the safe speed. Both stay
-    // in range: at the top of sv_fall_fatal's range the safe speed gives way
-    // (fall_safe + 1 could exceed it; found by tests/fuzz netproto).
+    // Cross-field rule: the lethal speed must be above the safe speed. Both stay in range: at the top of
+    // sv_fall_fatal's range the safe speed gives way (fall_safe + 1 could exceed it; found by tests/fuzz netproto).
     if (!(vars.fall_fatal > vars.fall_safe)) {
         f32 fatal_max = 0.0f;
         for (const MoveVarInfo& info : kInfos) {

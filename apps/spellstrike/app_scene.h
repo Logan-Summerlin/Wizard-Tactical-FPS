@@ -1,8 +1,6 @@
-// Bootstrap test scene: a grid of textures from the VFS (textures/*.gtex /
-// *.png), status text (FPS, renderer, resolution, memory) and a Classic-HUD
-// sample on the integer-scaled 640x480 canvas. It exercises the texture
-// loader, the 2D batcher, both font paths and r_speeds until the game
-// client's real renderer takes over.
+// Bootstrap test scene: a grid of textures from the VFS (textures/*.gtex / *.png), status text (FPS, renderer,
+// resolution, memory) and a Classic-HUD sample on the integer-scaled 640x480 canvas. It exercises the texture loader,
+// the 2D batcher, both font paths and r_speeds until the game client's real renderer takes over.
 #pragma once
 
 #include "engine/core/types.h"

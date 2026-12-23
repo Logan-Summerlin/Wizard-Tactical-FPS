@@ -1,18 +1,6 @@
-// Damage model properties (QA principles section 6, "Physics"/gameplay
-// numbers; PROJECT_PLAN 9.6): seeded random inputs, including hostile ones,
-// against invariants rather than examples.
-//
-//   * radius falloff is in [0, 1], 1 at the centre, 0 at and beyond the
-//     radius, and never increases with distance;
-//   * damage_apply_ward results are finite and non-negative, the split
-//     conserves the damage (to_health + absorbed == scaled), health and ward
-//     change by exactly the reported amounts, the ward never goes negative,
-//     the ward pays half of what it absorbs (or exactly what it had left
-//     when it breaks), and more damage or more penetration never means less
-//     damage to health;
-//   * GameWorld::apply_damage keeps the accounting consistent (player
-//     health/ward, damage_taken, the attacker's damage_dealt, the
-//     DamageTaken event), and self/friendly scaling stays within its bounds.
+// Damage model properties ("Physics"/gameplay numbers): seeded random inputs, including hostile ones, against
+// invariants rather than examples. Radius falloff is in [0, 1], 1 at the centre, 0 at and beyond the radius, and never
+// increases with distance.
 #include <doctest.h>
 
 #include <cmath>
@@ -281,9 +269,8 @@ TEST_CASE("damage property: apply_damage accounting and self/friendly scaling bo
 }
 
 TEST_CASE("damage property: an overflowing multiplied amount is lethal and finite (regression)") {
-    // 3e38 x 4 (head) overflowed to +inf: the ward step dropped it as "not
-    // finite" (no damage at all), and the instant-kill path reported an
-    // infinite DamageResult::scaled.
+    // 3e38 x 4 (head) overflowed to +inf: the ward step dropped it as "not finite" (no damage at all), and the
+    // instant-kill path reported an infinite DamageResult::scaled.
     auto w = two_player_world();
     REQUIRE(w->add_player("victim", kTeamCovenant, false, 0) == 0);
     w->run_tick();

@@ -1,5 +1,4 @@
-// Spell traces against brushes and hit boxes: wall penetration rules
-// (PROJECT_PLAN 9.9), projectile sweeps, hit box posing.
+// Spell traces against brushes and hit boxes: wall penetration rules, projectile sweeps, hit box posing.
 #include <doctest.h>
 
 #include "engine/collision/collision_builder.h"

@@ -1,6 +1,5 @@
-// Lag compensation: the hit box history ring, interpolation, target time
-// clamping, rewind/restore with synthetic history, and a lag-compensated
-// bolt against a strafing dummy in a world.
+// Lag compensation: the hit box history ring, interpolation, target time clamping, rewind/restore with synthetic
+// history, and a lag-compensated bolt against a strafing dummy in a world.
 #include <doctest.h>
 
 #include "engine/core/cvar.h"

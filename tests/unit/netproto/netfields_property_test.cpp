@@ -1,18 +1,6 @@
-// Netfield delta codec properties (QA principles section 6, "Networking:
-// serialization"), complementing netfields_test.cpp:
-//
-//   * coverage: every byte of EntityState, PlayerState, GameEvent and UserCmd
-//     is sent by exactly one field or is on a short, named exclusion list (a
-//     new struct member that is not added to a table fails here instead of
-//     silently never reaching clients);
-//   * per field and kind, random values round-trip exactly (integers, exact
-//     floats, varints) or within the field's documented quantum (fixed
-//     point: half a step, saturating at the range; angles: one step);
-//   * a full encode (delta from the default state) and a delta from any
-//     baseline decode to the same quantised state, and chains of deltas
-//     through random states never accumulate error;
-//   * an unchanged state costs exactly lc_bits; a single changed field is
-//     the only field that changes on decode.
+// Netfield delta codec properties ("Networking: serialization"), complementing netfields_test.cpp. Coverage: every byte
+// of EntityState, PlayerState, GameEvent and UserCmd is sent by exactly one field or is on a short, named exclusion
+// list (a new struct member that is not added to a table fails here instead of silently never reaching clients).
 #include <doctest.h>
 
 #include <bit>
@@ -109,9 +97,8 @@ std::vector<u8> round_trip_field(const NetFieldTable& t, const NetField& f, cons
     return out;
 }
 
-// The five checks below store a random value in field f of `obj` (a zeroed
-// object of the table's size) and return whether the round trip delivered what
-// the field's kind documents.
+// The five checks below store a random value in field f of `obj` (a zeroed object of the table's size) and return
+// whether the round trip delivered what the field's kind documents.
 
 // Float: any finite bit pattern, exactly.
 bool float_round_trips(const NetFieldTable& t, const NetField& f, grim::Rng& rng, std::vector<u8>* obj) {

@@ -975,14 +975,14 @@ def paint_atlas(mod) -> list[str]:
 
 
 def write(mod, strict: bool = True) -> list[str]:
-    """Writes models/characters/<NAME>.gltf and .gqc. strict=False writes a character that
+    """Writes models/characters/<NAME>.glb and .gqc. strict=False writes a character that
     fails its checks too (preview.py: the problems are printed, the picture still helps)."""
     b = built(mod)
     problems = check(mod)
     if strict and problems:
         raise ValueError(f"{mod.NAME}: " + "; ".join(problems))
     base = b.rig.base
-    path = C.out_path("models", "characters", f"{mod.NAME}.gltf")
+    path = C.out_path("models", "characters", f"{mod.NAME}.glb")
     # An influence slot without weight names joint 0, whatever joint the module's skin function gave it.
     meshes = [(f"Body_LOD{i}", Mesh(m.positions * M.INCH_TO_M, m.normals, m.uvs, m.indices,
                                     np.where(m.weights > 0, m.joints, 0).astype(m.joints.dtype), m.weights))
@@ -995,8 +995,8 @@ def write(mod, strict: bool = True) -> list[str]:
              f"Material \"{material}\" -> textures/{material}.png (+ {mod.NAME}_mp.png).",
              "The blockout's joints, clips, attachments, events and hit boxes (the server traces one hit box",
              "table), plus her own swinging joints; LOD 0 carries the outline shell."]
-    M._write_gqc(path.with_suffix(".gqc"), mod.NAME, f"models/characters/{mod.NAME}.gltf",
+    M._write_gqc(path.with_suffix(".gqc"), mod.NAME, f"models/characters/{mod.NAME}.glb",
                  [(0, "Body_LOD0"), (1, "Body_LOD1", LOD_SWITCH[0]), (2, "Body_LOD2", LOD_SWITCH[1])],
                  [(a[0], a[2], a[1]) for a in CL.ANIMS], hit,
                  [(n, bone, M._to_engine(o)) for n, bone, o in M.BLOCKOUT_ATTACHMENTS], CL.EVENTS, notes)
-    return [f"models/characters/{mod.NAME}.gltf", f"models/characters/{mod.NAME}.gqc"]
+    return [f"models/characters/{mod.NAME}.glb", f"models/characters/{mod.NAME}.gqc"]

@@ -7,7 +7,7 @@
 // orientation (all bind rotations are identity). modelc converts them to bone space.
 
 model crate {
-    source "models/props/crate.gltf"
+    source "models/props/crate.glb"
     scale 39.3701
     lod 0 "crate"
 }

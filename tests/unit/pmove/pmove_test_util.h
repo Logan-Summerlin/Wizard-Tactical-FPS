@@ -1,6 +1,5 @@
-// Shared helpers for the pmove unit tests: the built-in lab world (a
-// CollisionBuilder replica of content/maps/lab_movement.map, see
-// tools/movelab/lab_scenarios.h) and small purpose-built worlds.
+// Shared helpers for the pmove unit tests: the built-in lab world (a CollisionBuilder replica of
+// content/maps/lab_movement.map, see tools/movelab/lab_scenarios.h) and small purpose-built worlds.
 #pragma once
 
 #include <doctest.h>

@@ -1,5 +1,4 @@
-// BotDirector: team plans, perception and the brains of the Sunder bots
-// (see bot_director.h, docs/design/bots.md 3-4).
+// BotDirector: team plans, perception and the brains of the Sunder bots (see bot_director.h).
 #include "game/server/bot_director.h"
 
 #include <utility>
@@ -15,10 +14,10 @@ namespace game {
 
 namespace {
 
-constexpr u32 kSightTicks = 6;            // ~10 Hz per bot
-constexpr u32 kClaimFlightTicks = 192;    // a claimed throw's flight and bloom (3 s)
-constexpr u32 kYieldTicks = 64;           // a bot asked to step aside does so for a second
-constexpr f32 kFootstepRange = 1100.0f;   // PROJECT_PLAN 12.2
+constexpr u32 kSightTicks = 6;          // ~10 Hz per bot
+constexpr u32 kClaimFlightTicks = 192;  // a claimed throw's flight and bloom (3 s)
+constexpr u32 kYieldTicks = 64;         // a bot asked to step aside does so for a second
+constexpr f32 kFootstepRange = 1100.0f;
 constexpr f32 kCastHearRange = 2000.0f;   // a cast whose item gives no audible distance
 constexpr f32 kHearError = 0.15f;         // a heard position is off by up to this share of the distance
 constexpr f32 kRotateRadius = 1000.0f;    // enemies this close to a site make Wardens rotate
@@ -38,7 +37,7 @@ constexpr f32 kExecuteTo = 11.0f;   // ... to this
 constexpr f32 kLateFrom = 13.0f;    // a late one
 constexpr f32 kLateTo = 21.0f;
 
-// Whether `q` is Marked by a player of `team` (Hex Mark, archetypes.md 3).
+// Whether `q` is Marked by a player of `team` (Hex Mark).
 bool marked_for(const GameWorld& w, const PlayerComponent& q, u8 team) {
     if (!status_active(q.status_end_tick, kStatusMarked, w.tick())) return false;
     const EntityCore* by = w.entity(q.marked_by);
@@ -76,7 +75,7 @@ grim::Rng round_rng(const GameWorld& w, u8 team) {
     return grim::Rng(state, stream);
 }
 
-// The site of a planted Rift or of a plant under way (sunder-rules.md 4: the defenders see both).
+// The site of a planted Rift or of a plant under way.
 const BotSite* planting_site(const GameWorld& w, const BotAnnotations& ann) {
     const SunderState& s = w.sunder();
     if (s.planter == 0) return nullptr;
@@ -155,7 +154,7 @@ void BotDirector::remove_bot(u32 slot) {
     if (slot < kMaxPlayers) active_[slot] = false;
 }
 
-// ---- Plans ------------------------------------------------------------------------------------
+// ---- Plans ----
 
 void BotDirector::make_plans(const GameWorld& w) {
     const SunderState& s = w.sunder();
@@ -242,10 +241,8 @@ void BotDirector::record_round(const GameWorld& w) {
         ++site_lost_[s.rift_site == 'A' ? 0 : 1];
 }
 
-// Wardens 2-1-2: two per site and a rotator in the middle (a human counts as
-// a holder of the site they stand nearest to; bots fill the rest). A site the Covenant keeps
-// winning on gets the rotator as a third holder (headless matches: a site with two entrances and
-// a long retake lost three rounds in four to the 2-1-2).
+// Wardens 2-1-2: two per site and a rotator in the middle (a human counts as a holder of the site they stand nearest
+// to; bots fill the rest).
 void BotDirector::plan_wardens(const GameWorld& w, TeamPlan& p) {
     grim::Rng rng = round_rng(w, kTeamWardens);
     const char first = rng.next_bool() ? 'A' : 'B';
@@ -280,7 +277,7 @@ void BotDirector::plan_wardens(const GameWorld& w, TeamPlan& p) {
     }
 }
 
-// ---- Perception ----------------------------------------------------------------------------------
+// ---- Perception ----
 
 void BotDirector::update_sight(const GameWorld& w, u32 slot) {
     const PlayerComponent* me = w.player(slot);
@@ -302,7 +299,7 @@ void BotDirector::update_sight(const GameWorld& w, u32 slot) {
             e.tick = w.tick();
             e.seen = true;
         } else if (enemy && marked_for(w, *q, me->team)) {
-            // The team sees a Marked enemy through walls (Hex Mark, archetypes.md 3): a report, not a sighting.
+            // The team sees a Marked enemy through walls (Hex Mark): a report, not a sighting.
             EnemyInfo& e = know.enemy[o];
             e.pos = bot_feet(*q);
             e.tick = w.tick();
@@ -313,10 +310,7 @@ void BotDirector::update_sight(const GameWorld& w, u32 slot) {
 
 namespace {
 
-// How far a sound event of a player carries for the bots (bots.md 3), 0 when the event makes
-// no sound they react to. A cast carries as far as its item's cast sound says (`audible`:
-// the near-silent Hand Crossbow 400 u, a Stormcaller 2,600 u); signatures and items without
-// one, kCastHearRange.
+// How far a sound event of a player carries for the bots, 0 when the event makes no sound they react to.
 f32 heard_range(const GameEvent& ev, const SpellWorld* sw) {
     if (ev.type == GameEventType::Footstep) return ev.iparam != 0 ? kFootstepRange : 0.0f;
     if (ev.type != GameEventType::Spell) return 0.0f;
@@ -330,9 +324,8 @@ f32 heard_range(const GameEvent& ev, const SpellWorld* sw) {
 
 }  // namespace
 
-// Footsteps and casts the bots hear, and the enemies that hit them: a position with an error
-// that grows with the distance (bots.md 3). Each bot that hears one turns toward it (its alert);
-// its team knows of the enemy at once (voice).
+// Footsteps and casts the bots hear, and the enemies that hit them: a position with an error that grows with the
+// distance. Each bot that hears one turns toward it (its alert); its team knows of the enemy at once (voice).
 void BotDirector::hear(const GameWorld& w) {
     const SpellWorld* sw = sv_spell_world(w);
     for (const GameEvent& ev : w.events()) {
@@ -390,11 +383,8 @@ void BotDirector::report_sound(const GameWorld& w, u32 slot, u32 src, f32 d) {
     e.seen = false;
 }
 
-// Wardens rotate on information (bots.md 4): to a site where the team knows of enemies (two, or on
-// a large map one seen), where the seed's carrier was seen, where an enemy was seen at a choke on
-// its way, or where a plant has started. On a map whose sites lie further apart than the MVP
-// map's (bot_rotation_scale) the radius and the memory grow and one sighting is enough, so the
-// reinforcements leave in time; on the MVP map the old rule (two enemies within 1,000 u) stands.
+// Wardens rotate on information: to a site where the team knows of enemies (two, or on a large map one seen), where the
+// seed's carrier was seen, where an enemy was seen at a choke on its way, or where a plant has started.
 void BotDirector::update_rotation(const GameWorld& w) {
     TeamPlan& p = plans_[kTeamWardens];
     if (!ann_.ready() || w.sunder().phase != MatchPhase::Live) return;
@@ -449,9 +439,8 @@ void BotDirector::update_rotation(const GameWorld& w) {
     }
 }
 
-// Wardens after a plant: one bot Seals, the one closest to the Rift. It keeps the job while it lives
-// (no flip-flopping as bots move); when it dies, the closest of the others takes over (bots.md 5).
-// Only bots are chosen: a human Warden Seals on their own, and the bots cover them while they do.
+// Wardens after a plant: one bot Seals, the one closest to the Rift. It keeps the job while it lives (no flip-flopping
+// as bots move); when it dies, the closest of the others takes over.
 void BotDirector::update_sealer(const GameWorld& w) {
     TeamPlan& p = plans_[kTeamWardens];
     const SunderState& s = w.sunder();
@@ -474,9 +463,8 @@ void BotDirector::update_sealer(const GameWorld& w) {
     }
 }
 
-// After a plant (bots.md 5): the Wardens gather at their retake points and go in together once
-// every living Warden (or three) is gathered, or after a wait that grows with the map's rotation
-// time (rotators come from the other site).
+// After a plant: the Wardens gather at their retake points and go in together once every living Warden (or three) is
+// gathered, or after a wait that grows with the map's rotation time (rotators come from the other site).
 void BotDirector::update_retake(const GameWorld& w) {
     TeamPlan& p = plans_[kTeamWardens];
     const SunderState& s = w.sunder();
@@ -533,9 +521,8 @@ void BotDirector::update(const GameWorld& w) {
     monitor(w);
 }
 
-// Logs what the headless matches fail on (tools/ci/bot_matches.py): no bot
-// moved for 30 s of a round, gold outside the economy's range, a bot buying
-// what it cannot afford; and who won each round by skill level.
+// Logs what the headless matches fail on (tools/ci/bot_matches.py): no bot moved for 30 s of a round, gold outside the
+// economy's range, a bot buying what it cannot afford; and who won each round by skill level.
 void BotDirector::monitor(const GameWorld& w) {
     const SunderState& s = w.sunder();
     // Only a round both sides are still alive in must see motion (after a

@@ -1,4 +1,4 @@
-// fx.gdf parsing (see fx_defs.h and docs/design/render-models-fx.md).
+// fx.gdf parsing.
 #include "engine/render/fx_defs.h"
 
 #include <cstring>

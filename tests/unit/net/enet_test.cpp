@@ -1,6 +1,5 @@
-// Tests for engine/net/enet_transport.h over real UDP sockets on 127.0.0.1
-// with ephemeral ports. Timeouts are shortened so the whole file runs in a
-// few seconds.
+// Tests for engine/net/enet_transport.h over real UDP sockets on 127.0.0.1 with ephemeral ports. Timeouts are shortened
+// so the whole file runs in a few seconds.
 #include <doctest.h>
 
 #include <atomic>
@@ -351,9 +350,8 @@ TEST_CASE("enet: NetConnection handshake and acks over UDP with fake lag") {
     CHECK(server_unreliable >= 40);
     CHECK(client_unreliable >= 40);
     CHECK(client.stats().acked_packets > 20);
-    // The fake 20 ms (client -> server only) shows in the connection's RTT.
-    // No upper bound: real sockets under a loaded sanitizer build can be
-    // arbitrarily slow, and unit tests assert no wall-clock budgets.
+    // The fake 20 ms (client -> server only) shows in the connection's RTT. No upper bound: real sockets under a loaded
+    // sanitizer build can be arbitrarily slow, and unit tests assert no wall-clock budgets.
     CHECK(client.stats().rtt_ms > 15.0f);
     MESSAGE("enet loopback rtt " << client.stats().rtt_ms << " ms");
 
@@ -413,9 +411,8 @@ TEST_CASE("enet: shutdown lingers so data sent just before it and the reason arr
         {&s, &c}, [&] { return s.count(NetEventType::Connected) == 1 && c.count(NetEventType::Connected) == 1; }, 3.0));
     const PeerId to_client = s.events[0].peer;
 
-    // The client keeps servicing on its own thread while the server shuts down.
-    // c.events belongs to that thread until join(); the main thread only
-    // watches the atomic flag (reading the vector while it grows is a data race).
+    // The client keeps servicing on its own thread while the server shuts down. c.events belongs to that thread until
+    // join(); the main thread only watches the atomic flag (reading the vector while it grows is a data race).
     std::atomic<bool> stop{false};
     std::atomic<bool> disconnected{false};
     std::thread pumping([&] {

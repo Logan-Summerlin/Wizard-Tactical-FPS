@@ -1,9 +1,7 @@
-// Minions (MVP M8; docs/design/minions.md): the Grave Bell's skeletons on a
-// map with a baked navmesh: the definitions, rising, advancing along the
-// throw, engaging an enemy in sight, the telegraphed swing (and
-// backpedalling out of it), stepping aside for a teammate who walks into one,
-// headshots, the caps, the lifetime, sight through fog, and in Sunder the
-// rewards and the collapse at the round's end.
+// Minions: the Grave Bell's skeletons on a map with a baked navmesh: the definitions, rising, advancing along the
+// throw, engaging an enemy in sight, the telegraphed swing (and backpedalling out of it), stepping aside for a teammate
+// who walks into one, headshots, the caps, the lifetime, sight through fog, and in Sunder the rewards and the collapse
+// at the round's end.
 #include <doctest.h>
 
 #include "bot_test_util.h"

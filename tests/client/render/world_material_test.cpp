@@ -1,6 +1,5 @@
-// World materials (engine/render/material_defs.h): materials.gdf parsing,
-// the liquid alias, prefix fallbacks, file naming rules and the committed
-// content/defs/materials.gdf.
+// World materials (engine/render/material_defs.h): materials.gdf parsing, the liquid alias, prefix fallbacks, file
+// naming rules and the committed content/defs/materials.gdf.
 #include <doctest.h>
 
 #include <fstream>

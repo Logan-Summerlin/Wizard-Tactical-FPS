@@ -16,9 +16,7 @@ namespace grim {
 
 namespace audio_detail {
 
-// ---------------------------------------------------------------------------
-// miniaudio allocation callbacks
-// ---------------------------------------------------------------------------
+// ---- miniaudio allocation callbacks ----
 
 namespace {
 
@@ -47,9 +45,7 @@ ma_allocation_callbacks ma_callbacks(MemTag tag) {
     return cb;
 }
 
-// ---------------------------------------------------------------------------
-// Decoding
-// ---------------------------------------------------------------------------
+// ---- Decoding ----
 
 namespace {
 
@@ -236,9 +232,7 @@ void defs_clear() {
 
 using namespace audio_detail;
 
-// ---------------------------------------------------------------------------
-// Public: sounds
-// ---------------------------------------------------------------------------
+// ---- Public: sounds ----
 
 Result<SoundId> sound_try_load(std::string_view path) {
     AudioState& s = state();
@@ -301,9 +295,7 @@ const SoundInfo* sound_info(SoundId id) {
 
 u32 sound_count() { return static_cast<u32>(state().sounds.size()); }
 
-// ---------------------------------------------------------------------------
-// Public: definitions
-// ---------------------------------------------------------------------------
+// ---- Public: definitions ----
 
 Status sound_defs_load(std::string_view path, bool precache) {
     AudioState& s = state();

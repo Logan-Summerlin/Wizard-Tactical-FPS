@@ -1,6 +1,5 @@
-// Damage model numbers (PROJECT_PLAN 9.6): hit groups, wards, penetration,
-// hood, ward break, self/friendly scaling, fall damage, radius damage,
-// knockback and tagging, through the pure functions and the world.
+// Damage model numbers: hit groups, wards, penetration, hood, ward break, self/friendly scaling, fall damage, radius
+// damage, knockback and tagging, through the pure functions and the world.
 #include <doctest.h>
 
 #include <limits>

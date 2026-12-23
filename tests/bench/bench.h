@@ -1,32 +1,6 @@
-// Grimoire micro-benchmark harness (QA principles section 10; usage in
-// tests/bench/README.md). In-house instead of Google Benchmark (ADR-0012:
-// minimal vendoring): registration, auto-calibrated iteration counts,
-// warm-up, N samples with median / mean / p95 / p99 / min / max / stddev /
-// CV, heap allocations per operation and a JSON report with machine,
-// compiler and build information.
-//
-//   #include "bench.h"
-//
-//   namespace {   // benchmarks are file-local: define them in an unnamed namespace
-//   // Workload: what real situation this models (one line or more).
-//   GRIM_BENCHMARK(bm_my_thing, "module/my_thing", "one-line workload description") {
-//       Fixture f = make_fixture();          // untimed setup (cache expensive ones in a static)
-//       for (auto _ : state) {               // timed: state.iterations() operations
-//           grim_bench::do_not_optimize(f.run());
-//       }
-//       state.set_items_per_op(2000);        // optional: report ns per item too
-//   }
-//   }  // namespace
-//
-// The body is called several times (calibration, warm-up, each sample), each
-// time with a new iteration count. Only the range-for loop is timed; heap
-// allocations are counted over the same span (engine tracked heap through
-// engine/core/memory.h, and global operator new of the benchmark process).
-// Everything runs on the calling thread.
-//
-// Percentiles are taken over the per-sample means (each sample averages
-// state.iterations() operations of ~min-time seconds), not over single
-// operations: they describe run-to-run stability, not per-call latency.
+// Grimoire micro-benchmark harness. In-house instead of Google Benchmark: registration, auto-calibrated iteration
+// counts, warm-up, N samples with median / mean / p95 / p99 / min / max / stddev / CV, heap allocations per operation
+// and a JSON report with machine, compiler and build information.
 #pragma once
 
 #include <cstddef>
@@ -43,9 +17,8 @@ namespace grim_bench {
 class State;
 using BenchFn = void (*)(State&);
 
-// Registers a benchmark (called from static initialisers by GRIM_BENCHMARK).
-// `name` is "module/workload" (unique; [A-Za-z0-9_./:-] only), `workload`
-// a short description of the real situation the benchmark represents.
+// Registers a benchmark (called from static initialisers by GRIM_BENCHMARK). `name` is "module/workload" (unique;
+// [A-Za-z0-9_./:-] only), `workload` a short description of the real situation the benchmark represents.
 bool register_benchmark(const char* name, const char* workload, BenchFn fn);
 
 // Allocation counters read around the timed loop.
@@ -61,9 +34,8 @@ public:
     class Iterator {
     public:
         Iterator(State* state, std::uint64_t remaining) : state_(state), remaining_(remaining) {}
-        // By reference: `auto _ = *it` is then a (trivial) copy construction,
-        // which the Clang static analyzer does not report as a dead store
-        // (clang-analyzer-deadcode.DeadStores flagged every benchmark loop).
+        // By reference: `auto _ = *it` is then a (trivial) copy construction, which the Clang static analyzer does not
+        // report as a dead store (clang-analyzer-deadcode.DeadStores flagged every benchmark loop).
         const Value& operator*() const { return kValue; }
         Iterator& operator++() {
             --remaining_;
@@ -81,7 +53,7 @@ public:
         std::uint64_t remaining_;
     };
 
-    // Starts the timer (range-for begin): call only through `for (auto _ : state)`.
+    // Starts the timer (range-for begin): call only through `for (auto _: state)`.
     Iterator begin();
     Iterator end() { return Iterator(this, 0); }
 
@@ -98,7 +70,7 @@ public:
     void error(const char* message);
     void error(const std::string& message);
 
-    // -- harness internals --------------------------------------------------
+    // ---- harness internals ----
     explicit State(std::uint64_t iterations) : iterations_(iterations) {}
     void finish_timing();
     bool loop_ran() const { return loop_ran_; }
@@ -126,9 +98,7 @@ private:
     bool timing_ = false;
 };
 
-// ---------------------------------------------------------------------------
-// Optimisation barriers (GCC, Clang, MSVC)
-// ---------------------------------------------------------------------------
+// ---- Optimisation barriers (GCC, Clang, MSVC) ----
 namespace detail {
 // Defined out of line (bench.cpp) so MSVC cannot see through it.
 void use_char_pointer(char const volatile* p);

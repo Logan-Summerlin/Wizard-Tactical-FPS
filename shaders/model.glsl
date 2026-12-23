@@ -1,47 +1,4 @@
-// Models (engine/render/model.cpp, PROJECT_PLAN 6.6): characters, minions,
-// props and the viewmodel.
-//
-// Vertex data is the raw .gmdl vertex (engine/formats/gmdl.h, 20 bytes),
-// decoded here:
-//   position   ushort4n  xyz = q / 65535 -> q * pos_scale + pos_offset (w = pad)
-//   normal     short2n   octahedral normal (decoded like grim::decode_oct_normal)
-//   texcoord0  ushort2n  q / 65535 -> q * uv_scale + uv_offset
-//   skin       ubyte4n   x, y = bone indices / 255, z, w = weights (sum to 1)
-//
-// Skinning (<= 2 weights): bones[] holds 48 row-major 3x4 matrices (three
-// vec4 rows each, grim::SkinMatrix layout); the two bone matrices are blended
-// linearly and applied to the position and normal. Rigid models use bone 0 =
-// identity (every rigid vertex references bone 0 with weight 1).
-//
-// Lighting (gamma space, 1.0 = a nominal lightmap luxel):
-//   light = ambient + directed * wrap(N . L) + sum(dlights)
-//   wrap(x) = max((x + 0.5) / 1.5, 0)          wrapped Lambert, wrap factor 0.5:
-//                                              light reaches 120 degrees around the
-//                                              lit side; the soft, slightly flat look
-//   dlight  = color * max(1 - d / radius, 0)^2 * max(N . L, 0)   (lights.h contract)
-// Per-vertex programs (*_vl) evaluate it in the vertex shader (Classic/Low),
-// per-pixel programs (*_pl) in the fragment shader (Medium/High; High adds a
-// specular highlight masked by the multipurpose map's R channel).
-//
-// Multipurpose map (textures/models/<name>_mp): R specular mask, G
-// self-illumination, B team change-colour mask, A detail mask (unused).
-//   colour = albedo * mix(1, team.rgb, B * team.a)
-//   lit    = mix(colour * max(light, floor) + rim, colour * illum_scale, G)
-//
-// Readability of characters (PREALPHA_PLAN §6; the game sets both per
-// instance, props and the viewmodel have neither):
-//   floor  look.a: the light never falls under it, so a character in the
-//          darkest corner keeps floor x its albedo (0 = no floor)
-//   rim    look.rgb * (1 - max(N . V, 0))^k, k = eye_pos.w: a fresnel edge
-//          in the instance's rim colour, added after lighting (per vertex
-//          in the *_vl programs, per pixel in *_pl)
-// Self-illuminated texels (G = 1, e.g. a glowing outline shell) take
-// neither: they show colour * illum_scale whatever the light.
-//
-// Programs:
-//   model_skin_vl / model_skin_pl   skinned or rigid models, one draw per mesh
-//   model_inst_vl / model_inst_pl   instanced rigid props: per-instance world
-//                                   matrix and light-grid sample in vertex buffer 1
+// Models (engine/render/model.cpp): characters, minions, props and the viewmodel.
 @include _common.glsl
 
 @block model_decode
@@ -139,9 +96,7 @@ layout(binding=0) uniform model_inst_vs_params {
     vec4 eye_pos;       // xyz camera position (specular, rim), w rim exponent
 @end
 
-// ---------------------------------------------------------------------------
-// Skinned / rigid, per-vertex lighting
-// ---------------------------------------------------------------------------
+// ---- Skinned / rigid, per-vertex lighting ----
 @vs model_skin_vl_vs
 @include_block model_decode
 @include_block model_skin_uniforms
@@ -166,9 +121,7 @@ void main() {
 }
 @end
 
-// ---------------------------------------------------------------------------
-// Skinned / rigid, per-pixel lighting
-// ---------------------------------------------------------------------------
+// ---- Skinned / rigid, per-pixel lighting ----
 @vs model_skin_pl_vs
 @include_block model_decode
 @include_block model_skin_uniforms
@@ -195,9 +148,7 @@ void main() {
 }
 @end
 
-// ---------------------------------------------------------------------------
-// Instanced props
-// ---------------------------------------------------------------------------
+// ---- Instanced props ----
 @vs model_inst_vl_vs
 @include_block model_decode
 @include_block model_inst_uniforms
@@ -258,9 +209,7 @@ void main() {
 }
 @end
 
-// ---------------------------------------------------------------------------
-// Fragment shaders
-// ---------------------------------------------------------------------------
+// ---- Fragment shaders ----
 @block model_fs_common
 layout(binding=3) uniform model_fs_params {
     vec4 team;          // rgb team colour (pre-scaled), a = 1 when the instance has one

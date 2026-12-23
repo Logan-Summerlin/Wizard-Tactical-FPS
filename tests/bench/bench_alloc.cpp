@@ -1,15 +1,6 @@
-// Replacement global operator new / delete for the benchmark executables:
-// counts every operator new call so the harness can report allocations per
-// operation that bypass the engine's tracked heap (std containers, new
-// expressions). The engine's own allocations are counted separately through
-// grim::mem_stats (engine/core/memory.h). Benchmark processes only; the
-// counter is a relaxed atomic (benchmarks run on one thread).
-//
-// ThreadSanitizer builds keep the runtime's own operator new / delete: Clang's
-// static TSan runtime defines all of them as strong symbols and links them
-// with --whole-archive, so a replacement does not link (multiple definition),
-// and TSan has to see every allocation anyway. There new_alloc_count() stays 0,
-// i.e. only engine allocations are counted (bench.py rejects sanitizer builds).
+// Replacement global operator new / delete for the benchmark executables: counts every operator new call so the harness
+// can report allocations per operation that bypass the engine's tracked heap (std containers, new expressions). The
+// engine's own allocations are counted separately through grim::mem_stats (engine/core/memory.h).
 #include <atomic>
 #include <cstdint>
 #include <cstdlib>
@@ -68,10 +59,8 @@ std::uint64_t new_alloc_count() { return g_new_calls.load(std::memory_order_rela
 
 #if GRIM_BENCH_REPLACE_NEW
 #if !defined(__cpp_sized_deallocation)
-// <new> declares the sized forms only when sized deallocation is enabled
-// (Clang < 19 has it off by default); declare the replacements so that
-// -Wmissing-prototypes sees a prior declaration. With it on (GCC, MSVC) <new>
-// already declares them (and -Wredundant-decls would reject a repeat).
+// <new> declares the sized forms only when sized deallocation is enabled (Clang < 19 has it off by default); declare
+// the replacements so that -Wmissing-prototypes sees a prior declaration.
 void operator delete(void* p, std::size_t) noexcept;
 void operator delete[](void* p, std::size_t) noexcept;
 void operator delete(void* p, std::size_t, std::align_val_t) noexcept;

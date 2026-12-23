@@ -1,8 +1,6 @@
-// Archetypes (MVP M8; docs/design/archetypes.md): the definitions and their
-// built-in copy, picks and the team limit, a charge per life, the passives
-// (Studious, Soul Siphon), the Arcane Barrier (placement, rise, blocking
-// movement, shots and sight, health, duration, refusals) and the Hex Mark
-// (the Mark, +10% damage taken, seen by the caster's team, the refund).
+// Archetypes: the definitions and their built-in copy, picks and the team limit, a charge per life, the passives
+// (Studious, Soul Siphon), the Arcane Barrier (placement, rise, blocking movement, shots and sight, health, duration,
+// refusals) and the Hex Mark (the Mark, +10% damage taken, seen by the caster's team, the refund).
 #include <doctest.h>
 
 #include "game/server/sv_archetypes.h"
@@ -154,9 +152,8 @@ TEST_CASE("archetypes: the file parses; the built-in table equals its playable p
 }
 
 TEST_CASE("archetypes: a block without a valid name is ignored (fuzz regression)") {
-    // A nameless archetype broke the table's "every archetype has a name"
-    // rule, and a nameless signature was the one an archetype without a
-    // signature key resolved to.
+    // A nameless archetype broke the table's "every archetype has a name" rule, and a nameless signature was the one an
+    // archetype without a signature key resolved to.
     ArchetypeTable t;
     REQUIRE(t.load_gdf("archetype {\n}\n"
                        "archetype a_name_of_thirty_two_characters_ {\n}\n"

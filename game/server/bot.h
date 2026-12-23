@@ -1,37 +1,6 @@
-// Server-side bot brains (PROJECT_PLAN 11.2: bots submit UserCmds exactly like
-// players; docs/design/game.md 11).
-//
-// A BotBrain looks at the world (read-only) and produces the UserCmd its
-// player executes this tick; the world never knows the player is a bot
-// beyond a flag. Demos record the commands, not the brain, so playback needs
-// no bot code. Brains are deterministic (seeded grim::Rng streams, det_*
-// trigonometry), so a bot run is reproducible too.
-//
-//   BotBrain brain;
-//   brain.set_route(*routes.find("bhop"));          // or set_wander(seed) / set_idle()
-//   each tick:  world.set_player_cmd(slot, brain.think(world, slot));  world.run_tick();
-//
-// Behaviours:
-//   Idle    stands still (keeps facing).
-//   Wander  deterministic random walking: picks a heading every 0.5-2 s,
-//           random strafes and hops, turns around when blocked.
-//   Route   follows a route.gdf route (a looping route is joined at the nearest
-//           point visible from the spawn -- the bot wanders until one is in
-//           sight; other routes start at their first point): bunny-hops
-//           toward waypoints with an
-//           autostrafe controller (each airborne tick the view follows the
-//           velocity and the bot strafes toward the next waypoint: the wish
-//           direction is perpendicular to the velocity, which is the optimal
-//           strafe for air_wishcap < accelerate x wish speed / 64), jumps on
-//           the first grounded tick, and runs (no hops) toward `run`/`walk`
-//           points, through tight spots, and for 3 s after getting stuck.
-//   Goto    (bot_goto, a cheat for testing in the client) a one-point route:
-//           runs straight to a position (no path finding: walls stop it) and
-//           settles on it.
-//
-// Independently of the behaviour, set_use(true) (bot_use) makes the bot stand
-// still holding +use, with the Rift Seed in hand when it carries it: it
-// plants on a Nexus or Seals a planted Rift (Sunder) until set_use(false).
+// Server-side bot brains. A BotBrain looks at the world (read-only) and produces the UserCmd its player executes this
+// tick; the world never knows the player is a bot beyond a flag. Brains are deterministic (seeded grim::Rng streams,
+// det_* trigonometry), so a bot run is reproducible too.
 #pragma once
 
 #include "engine/core/rng.h"

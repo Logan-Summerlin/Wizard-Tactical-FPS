@@ -1,6 +1,5 @@
-// Canonical state dumps and replay checkpoints (game/server/sv_state_dump.h,
-// sv_replay.h): schema, parser, per-class tolerances, difference reports,
-// checkpoint files, settings drift and map identity.
+// Canonical state dumps and replay checkpoints (game/server/sv_state_dump.h, sv_replay.h): schema, parser, per-class
+// tolerances, difference reports, checkpoint files, settings drift and map identity.
 #include <doctest.h>
 
 #include <cstring>
@@ -475,9 +474,8 @@ TEST_CASE("replay: a relit build of the recorded map plays; changed geometry doe
         // The world hash covers the map checksum config string, so every tick hash differs
         // (informational); the state dumps print the simulation identity instead and match.
         CHECK(r.hash_mismatches == r.ticks);
-        // Compared with the replay on the map as built (not with the golden, which the
-        // golden test gates): byte-identical checkpoints.
-        // (A parsed checkpoint file views its text: the strings outlive the files.)
+        // Compared with the replay on the map as built (not with the golden, which the golden test gates):
+        // byte-identical checkpoints. (A parsed checkpoint file views its text: the strings outlive the files.)
         auto as_text = [&](const game::ReplayResult& rr) {
             grim::TextBuilder t(grim::MemTag::Temp);
             game::checkpoints_write_header(expected.header, t);
@@ -525,9 +523,8 @@ u64 sim_hash_of(const bsp_test::TestMapData& d) {
 
 }  // namespace
 
-// Regression (Wave 4 gate run): two compiles of ashford_gb differed in one PVS
-// byte (ericw vis is not deterministic) and the client refused the relit map.
-// The simulation identity covers only what the simulation reads.
+// Regression (Wave 4 gate run): two compiles of ashford_gb differed in one PVS byte (ericw vis is not deterministic)
+// and the client refused the relit map. The simulation identity covers only what the simulation reads.
 TEST_CASE("map_simulation_hash ignores render and network data, not simulation data") {
     const bsp_test::TestMapData base = bsp_test::make_test_map_data();
     const u64 h0 = sim_hash_of(base);

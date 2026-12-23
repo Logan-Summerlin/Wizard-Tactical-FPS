@@ -1,20 +1,5 @@
-// The buy menu (MVP M3; sunder-rules.md 3.2; see cl_local.h). `buymenu`
-// (bound to B) opens it while the server says the player may buy
-// (kModeCanBuy: alive, in the buy zone, in the buy time).
-//
-//   * number keys in the 1.6 tradition: 1-4 open a category (primary,
-//     secondary, utility, equipment, as modes.gdf `buy_menu` lists them),
-//     1-9 then buy an item; 0 goes back, then closes; Esc or B closes;
-//   * the mouse: the cursor is free while the menu is open; click an entry.
-//
-// The menu is the server's: decoded from the kCsBuyMenu config strings of the
-// frame (game/shared/buy_menu.h), so a remote client shows what the server
-// sells, whatever its own modes.gdf says.
-//
-// Buying runs the console command `buy <item>`, so a purchase is the same
-// recorded player action whether it comes from the menu, a bind or the
-// console. The server validates it (gold, side, slots, zone, time); the
-// menu greys out what it already knows cannot be bought.
+// The buy menu (see cl_local.h). `buymenu` (bound to B) opens it while the server says the player may buy (kModeCanBuy:
+// alive, in the buy zone, in the buy time).
 #include "engine/core/cmd.h"
 #include "engine/core/string_util.h"
 #include "engine/render/draw2d.h"

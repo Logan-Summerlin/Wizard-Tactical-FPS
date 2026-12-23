@@ -59,10 +59,8 @@ void rgbm_encode(Vec3 light, u8 out[4]) {
 
 namespace {
 
-// Fixed-point compositing (the 10 Hz hot path): layer weights are style
-// values in 1/4096 steps, so a luxel sum S is in luxel bytes * 4096 (at most
-// 255 * 64 * 4096 * 4 < 2^28). RGBM: a = ceil(max(S) * 255 / (512 * 4096)),
-// channel = round(S * 65025 / (512 * 4096 * a)) via a 2^32-scaled table.
+// Fixed-point compositing (the 10 Hz hot path): layer weights are style values in 1/4096 steps, so a luxel sum S is in
+// luxel bytes * 4096 (at most 255 * 64 * 4096 * 4 < 2^28).
 constexpr u32 kWeightShift = 12;
 constexpr u64 kSumPerAlpha = 512ull << kWeightShift;  // kLightmapRgbmMaxByte in fixed point
 

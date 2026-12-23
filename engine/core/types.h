@@ -1,30 +1,13 @@
-// Fundamental types, platform/compiler macros, assertions and engine-wide
-// constants. Every engine and game translation unit includes this header
-// (directly or through another core header).
-//
+// ---- Fundamental types, platform/compiler macros, assertions and engine-wide ----
+// constants. Every engine and game translation unit includes this header (directly or through another core header).
 // Assertions
-// ----------
-//   GRIM_ASSERT(cond)              checks cond; on failure logs file:line and the
-//                                  expression, then calls the assert handler.
-//   GRIM_ASSERTF(cond, fmt, ...)   same, with a printf-style message.
-//   GRIM_VERIFY(cond)              ALWAYS evaluates cond (also when asserts are
-//                                  disabled) and yields its truth value, so it can
-//                                  be used as `if (!GRIM_VERIFY(p)) return;`.
-//   GRIM_UNREACHABLE()             reports and aborts; never returns.
-//
-// Asserts are active in every build unless GRIM_DISABLE_ASSERTS is defined
-// (shipping builds). The default handler flushes the log and aborts; tests
-// install a recording handler with grim::set_assert_handler(). When a
-// handler returns, execution continues after the failed assertion.
 #pragma once
 
 #include <cfloat>
 #include <cstddef>
 #include <cstdint>
 
-// ---------------------------------------------------------------------------
-// Platform and compiler detection
-// ---------------------------------------------------------------------------
+// ---- Platform and compiler detection ----
 #if defined(_WIN32)
 #define GRIM_PLATFORM_WINDOWS 1
 #define GRIM_PLATFORM_LINUX 0
@@ -78,9 +61,7 @@
 
 namespace grim {
 
-// ---------------------------------------------------------------------------
-// Fixed-width types
-// ---------------------------------------------------------------------------
+// ---- Fixed-width types ----
 using u8 = std::uint8_t;
 using u16 = std::uint16_t;
 using u32 = std::uint32_t;
@@ -97,9 +78,7 @@ using isize = std::ptrdiff_t;
 static_assert(sizeof(f32) == 4 && sizeof(f64) == 8, "IEEE-754 binary32/binary64 required");
 static_assert(sizeof(void*) == 8, "64-bit targets only (PROJECT_PLAN 3.1)");
 
-// ---------------------------------------------------------------------------
-// Engine-wide constants
-// ---------------------------------------------------------------------------
+// ---- Engine-wide constants ----
 inline constexpr i32 kTickRate = 64;             // simulation ticks per second
 inline constexpr f64 kTickSeconds = 1.0 / 64.0;  // 15.625 ms
 inline constexpr f32 kTickSecondsF = 1.0f / 64.0f;
@@ -107,13 +86,10 @@ inline constexpr f32 kTickSecondsF = 1.0f / 64.0f;
 inline constexpr usize kKiB = 1024;
 inline constexpr usize kMiB = 1024 * 1024;
 
-// ---------------------------------------------------------------------------
-// Assertion support
-// ---------------------------------------------------------------------------
+// ---- Assertion support ----
 
-// Called on assertion failure, after the failure was logged. `message` is the
-// formatted GRIM_ASSERTF message or an empty string. If the handler returns,
-// execution continues after the assertion.
+// Called on assertion failure, after the failure was logged. `message` is the formatted GRIM_ASSERTF message or an
+// empty string. If the handler returns, execution continues after the assertion.
 using AssertHandler = void (*)(const char* file, int line, const char* expression, const char* message);
 
 // Installs a handler and returns the previous one. nullptr restores the

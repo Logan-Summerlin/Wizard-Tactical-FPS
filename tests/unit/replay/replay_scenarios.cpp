@@ -59,9 +59,9 @@ Vec3 eye_of(const GameWorld& w, i32 slot) {
     return p ? p->pm.origin + Vec3(0.0f, 0.0f, game::pmove_hull_eye_offset(p->pm)) : Vec3();
 }
 
-// The cast button for a script that casts as fast as its item allows: every item casts once per
-// press and a press before the refire time is wasted, so it is a fresh press (even ticks only: the
-// button is up on the odd ones) once the held item can cast again.
+// The cast button for a script that casts as fast as its item allows: every item casts once per press and a press
+// before the refire time is wasted, so it is a fresh press (even ticks only: the button is up on the odd ones) once the
+// held item can cast again.
 u16 tap(const GameWorld& w, i32 slot) {
     const PlayerComponent* p = player(w, slot);
     const bool ready = p && p->spell.next_cast_tick < (w.tick() + 1) * game::kSubTicks;
@@ -101,9 +101,7 @@ bool dummy_origin(const GameWorld& w, u32 n, Vec3* out) {
     return false;
 }
 
-// =====================================================================================================
-// (a) bhop_corridor: a route bot bunny-hops a corridor with a step and a block; a wander bot roams.
-// =====================================================================================================
+// ---- (a) bhop_corridor: a route bot bunny-hops a corridor with a step and a block; a wander bot roams ----
 
 std::vector<u8> corridor_map() {
     MapBuilder b("replay: bunny-hop corridor");
@@ -169,9 +167,7 @@ private:
     bool landing_penalty_ = false;
 };
 
-// =====================================================================================================
-// (b) player_collisions: players run into each other, slide, push, stand on a head; join, leave, kill.
-// =====================================================================================================
+// ---- (b) player_collisions: players run into each other, slide, push, stand on a head; join, leave, kill ----
 
 std::vector<u8> collisions_map() {
     MapBuilder b("replay: player collisions");
@@ -285,9 +281,7 @@ private:
     u32 spawns_ = 0;
 };
 
-// =====================================================================================================
-// (c) movers_triggers: door (touch, crush, reverse), plat with a rider, push, teleport, hurt, lights.
-// =====================================================================================================
+// ---- (c) movers_triggers: door (touch, crush, reverse), plat with a rider, push, teleport, hurt, lights ----
 
 struct MoversLayout {
     static constexpr f32 kLedgeX = 528.0f;
@@ -414,10 +408,8 @@ private:
     bool door_blocked_ = false;
 };
 
-// =====================================================================================================
 // (d) spells: Fireball (projectile, direct, splash, knockback, self damage, burn) and the Stormcaller
 //     bolt (hitscan, falloff, ward, hood, lag compensation) against dummies and a moving player.
-// =====================================================================================================
 
 std::vector<u8> spells_map() {
     MapBuilder b("replay: spells");
@@ -566,9 +558,7 @@ private:
     bool fireball_jump_ = false;
 };
 
-// =====================================================================================================
-// (e) idle_mover_drift: 15 s of idling, two riders on cycling movers (numerical drift), dummies.
-// =====================================================================================================
+// ---- (e) idle_mover_drift: 15 s of idling, two riders on cycling movers (numerical drift), dummies ----
 
 std::vector<u8> drift_map() {
     MapBuilder b("replay: idle and mover drift");
@@ -660,11 +650,9 @@ private:
     bool idle_moving_ = false;
 };
 
-// =====================================================================================================
-// (f) Sunder (MVP M3): plant and eruption, the Seal with its checkpoint, halftime and overtime.
-//     GameMode::Sunder with short timers; an item table with the Rift Seed (the Phase 1 built-ins
+// ---- (f) Sunder: plant and eruption, the Seal with its checkpoint, halftime and overtime ----
+// GameMode::Sunder with short timers; an item table with the Rift Seed (the Phase 1 built-ins
 //     plus the seed and a ward, as in content/defs/items.gdf).
-// =====================================================================================================
 
 constexpr const char kSunderItems[] = R"GDF(
 item dagger { display_name "Dagger" slot melee side both move_speed 250 droppable false }
@@ -955,12 +943,10 @@ private:
     bool ash_won_ = false;
 };
 
-// =====================================================================================================
-// (g) arsenal (MVP M2; arsenal v2 stage A): every held item of content/defs/items.gdf, given with
+// ---- (g) arsenal: every held item of content/defs/items.gdf, given with ----
 //     the cheat `give` and cast at training dummies: hitscan, projectiles, cones, zoom, melee, the
 //     channels (stream, beam), chains, Ball Lightning's aura, ricochets off the floor, the alternate
 //     spells and the Flame Carpet's field.
-// =====================================================================================================
 
 // content/defs/items.gdf, read once (the scenario replays the real definitions).
 const std::string& content_items_text() {
@@ -1071,10 +1057,8 @@ public:
     }
 
 private:
-    // Item k of `list` from tick start + k * slot: give it, wait for the deploy, then cast at `aim`
-    // (taps; a draw is held and released; a channel is held). An item with an alternate spell casts
-    // it in the last third of its slot; a cast that ricochets is aimed at the floor half way, so
-    // that it bounces into the target.
+    // Item k of `list` from tick start + k * slot: give it, wait for the deploy, then cast at `aim` (taps; a draw is
+    // held and released; a channel is held).
     UserCmd item_cmd(GameWorld& w, i32 slot, const u16* list, u32 count, Vec3 aim, u32 t) {
         if (t < kArsenalStart) return cmd(0.0f);
         const u32 k = (t - kArsenalStart) / kArsenalSlot;
@@ -1119,11 +1103,9 @@ private:
     const game::ItemTable* items_ = nullptr;
 };
 
-// =====================================================================================================
-// (g2) utility_throws (MVP M6, docs/design/utilities.md): the four utilities given with `give` and
+// ---- (g2) utility_throws: the four utilities given with `give` and ----
 //      thrown with the bots' throw solver (bot_utility.h): Dragonfire on a player, fog over the fire
 //      (it goes out), Thunder parting the fog, a Sunburst in front of a watching player.
-// =====================================================================================================
 
 std::vector<u8> utility_map() {
     MapBuilder b("replay: utilities");
@@ -1260,12 +1242,10 @@ private:
     bool blinded_ = false;
 };
 
-// =====================================================================================================
-// (g3) signatures (MVP M8, docs/design/archetypes.md): a Wizard and a Warlock picked with the recorded
+// ---- (g3) signatures: a Wizard and a Warlock picked with the recorded ----
 //      `archetype` action. The Wizard raises its Arcane Barrier in front of a running enemy: it rises,
 //      blocks the runner, stops the Wizard's shots and breaks under them. The Warlock's Hex Mark Marks
 //      the runner (+10% damage taken); the Warlock kills it and gets the charge back.
-// =====================================================================================================
 
 game::GameWorldConfig signatures_config() {
     game::GameWorldConfig cfg = arsenal_config();  // the game's items, `give`
@@ -1287,10 +1267,8 @@ const Vec3 kBarrierFloor(-250, 0, 0);  // the floor point the Wizard raises its 
 constexpr u32 kBarrierPress = 24;      // the signature key held from here ...
 constexpr u32 kBarrierRelease = 30;    // ... and let go: the Barrier rises
 constexpr u32 kRunnerRunFrom = 60;     // the runner runs at the Wizard (into the Barrier) until kRunnerBack
-// One Stormcaller needs more than a charge to break the Barrier (600 health, 10 bolts of 56): the Warlock
-// shoots it too (until it breaks), recharges, and the scenario runs on for the Marked runner's kill. Both
-// aim at a wing of the Barrier, 80 u to the side of the runner behind it: two bolts kill, and the bolt after
-// the one that breaks the Barrier must not.
+// One Stormcaller needs more than a charge to break the Barrier (600 health, 10 bolts of 56): the Warlock shoots it too
+// (until it breaks), recharges, and the scenario runs on for the Marked runner's kill.
 const Vec3 kBarrierWing(0, 80, 48);
 constexpr u32 kWizardFireFrom = 220;   // the Wizard and the Warlock shoot at the Barrier
 constexpr u32 kRunnerBack = 420;       // the runner walks back to its spot and stands
@@ -1415,11 +1393,9 @@ private:
     u32 marked_hits_ = 0;
 };
 
-// =====================================================================================================
-// (g4) minions (MVP M8, docs/design/minions.md): a Grave Bell thrown with the bots' solver raises two
+// ---- (g4) minions: a Grave Bell thrown with the bots' solver raises two ----
 //      Skeletons; they rise, advance along the throw, engage a Warden and swing after their wind-up;
 //      the Warden kills one with a headshot and the other with body hits; the corpses go.
-// =====================================================================================================
 
 std::vector<u8> minions_map() {
     MapBuilder b("replay: minions");
@@ -1553,10 +1529,8 @@ private:
     f32 far_ = 0.0f;
 };
 
-// =====================================================================================================
-// (h) Sunder bots (MVP M5, docs/design/bots.md 8): the Sunder map with a navmesh baked by grimc, the
+// ---- (h) Sunder bots: the Sunder map with a navmesh baked by grimc, the ----
 //     bot director thinking every tick like sv_frame, scripted humans for what bots must react to.
-// =====================================================================================================
 
 // The Sunder room with two sites (bots need both): Nexus A at +y, Nexus B at -y, a crate between
 // them; the navmesh baked by grimc as content builds do.
@@ -1636,8 +1610,8 @@ protected:
     i32 add_bot(GameWorld& w, const char* name, u8 team) {
         const i32 slot = w.add_player(name, team, true);
         REQUIRE(slot >= 0);
-        // Hard: since the human-like levels of the 2026-12-16 playtest a Normal bot's wand needs more than the
-        // 15 s of a scenario for the retake's two kills and the Seal; the scenarios test plans, not aim.
+        // Hard: since the human-like levels of the 2026-12-16 playtest a Normal bot's wand needs more than the 15 s of
+        // a scenario for the retake's two kills and the Seal; the scenarios test plans, not aim.
         director_.add_bot(static_cast<u32>(slot), game::BotDifficulty::Hard,
                           u64{0x9E3779B97F4A7C15} * static_cast<u64>(slot + 1));
         return slot;

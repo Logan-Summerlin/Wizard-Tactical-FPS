@@ -1,9 +1,6 @@
-// Tests added from mutation testing of engine/collision/collision_shapes.cpp
-// (tools/ci/mutate.py; QA-1 report d2-perf). Each case names the mutants it
-// kills; the behaviour pinned here is the documented contract of
-// trace_box_vs_aabb / ray_vs_aabb (engine/collision/collision.h: "exact slab
-// test, no epsilon, boundary inclusive"; docs/design/collision.md 3: unusable
-// input is blocked), not an implementation detail.
+// Tests added from mutation testing of engine/collision/collision_shapes.cpp (tools/ci/mutate.py). Each case names the
+// mutants it kills; the behaviour pinned here is the documented contract of trace_box_vs_aabb / ray_vs_aabb
+// (engine/collision/collision.h: "exact slab test, no epsilon, boundary inclusive"), not an implementation detail.
 #include <doctest.h>
 
 #include <cmath>
@@ -13,9 +10,8 @@
 using namespace grim;
 using namespace coltest;
 
-// Kills: the coords_ok guard of trace_box_vs_aabb with one "||" turned into
-// "&&" (only a combination of bad arguments was rejected), and the blocked
-// result without "r.fraction = 0.0f" or without "r.end_pos = start".
+// Kills: the coords_ok guard of trace_box_vs_aabb with one "||" turned into "&&" (only a combination of bad arguments
+// was rejected), and the blocked result without "r.fraction = 0.0f" or without "r.end_pos = start".
 TEST_CASE("mutation: trace_box_vs_aabb blocks each unusable argument on its own") {
     const Vec3 s(5, 6, 7), e(200, 6, 7);
     const Vec3 bm(100, -16, 0), bx(132, 16, 72);
@@ -40,9 +36,8 @@ TEST_CASE("mutation: trace_box_vs_aabb blocks each unusable argument on its own"
     }
 }
 
-// Kills: StartSolid / AllSolid results of trace_box_vs_aabb without
-// "r.contents = contents" (CollisionWorld::trace reports the contents of the
-// brushes it starts in; trace_box_vs_aabb follows the same rules).
+// Kills: StartSolid / AllSolid results of trace_box_vs_aabb without "r.contents = contents" (CollisionWorld::trace
+// reports the contents of the brushes it starts in; trace_box_vs_aabb follows the same rules).
 TEST_CASE("mutation: trace_box_vs_aabb reports contents when starting inside") {
     const Vec3 bm(100, -16, 0), bx(132, 16, 72);
     TraceResult tr =
@@ -84,11 +79,9 @@ TEST_CASE("mutation: ray_vs_aabb rejects each non-finite argument and accepts ma
     CHECK_FALSE(ray_vs_aabb(Vec3(-10, 0, 0), Vec3(1, 0, 0), 0.0f, mins, maxs, &t, &n));
 }
 
-// Kills: boundary-inclusive slab tests turned exclusive: a flat (zero
-// thickness) box ("lo > hi" -> ">="), a parallel ray in the plane of the min
-// face ("o < lo" -> "<="), a ray grazing an edge ("t_enter > t_exit" ->
-// ">="), and a ray starting on the far face moving out ("t_exit < 0" ->
-// "<=").
+// Kills: boundary-inclusive slab tests turned exclusive: a flat (zero thickness) box ("lo > hi" -> ">="), a parallel
+// ray in the plane of the min face ("o < lo" -> "<="), a ray grazing an edge ("t_enter > t_exit" -> ">="), and a ray
+// starting on the far face moving out ("t_exit < 0" -> "<=").
 TEST_CASE("mutation: ray_vs_aabb boundaries are inclusive") {
     f32 t = -1.0f;
     Vec3 n;
@@ -110,10 +103,8 @@ TEST_CASE("mutation: ray_vs_aabb boundaries are inclusive") {
     CHECK(t == 0.0f);
 }
 
-// Kills: the slab swap without "t1 = t" (a ray moving -x from inside the box
-// saw the box "behind" it), and "t_enter >= 0" -> "> 0" (a ray starting on a
-// face and moving in obliquely reports that face's normal, not
-// -normalize(dir)).
+// Kills: the slab swap without "t1 = t" (a ray moving -x from inside the box saw the box "behind" it), and "t_enter >=
+// 0" -> "> 0" (a ray starting on a face and moving in obliquely reports that face's normal, not -normalize(dir)).
 TEST_CASE("mutation: ray_vs_aabb from inside moving -x and from a face moving in obliquely") {
     const Vec3 mins(0, 0, 0), maxs(1, 1, 1);
     f32 t = -1.0f;
@@ -126,10 +117,9 @@ TEST_CASE("mutation: ray_vs_aabb from inside moving -x and from a face moving in
     CHECK(n == Vec3(-1, 0, 0));
 }
 
-// Regression (bug found by the "t0 > t1" -> ">=" survivor): a flat box hit
-// from its + side reported the normal of the - face (pointing away from the
-// ray), because the slab swap that selects the face was skipped when both
-// slab parameters are equal. The entered face is the one facing the ray.
+// Regression (bug found by the "t0 > t1" -> ">=" survivor): a flat box hit from its + side reported the normal of the -
+// face (pointing away from the ray), because the slab swap that selects the face was skipped when both slab parameters
+// are equal.
 TEST_CASE("mutation: ray_vs_aabb flat box normals face the ray from both sides") {
     f32 t = -1.0f;
     Vec3 n;

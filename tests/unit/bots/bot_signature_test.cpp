@@ -1,9 +1,7 @@
-// Sunder bots with archetypes (game/server/bot_signature.h, bots.md 9): they
-// pick by role within the team's limit; a Warden Wizard raises its Barrier on
-// the Covenant's approach when an enemy is known near its site; a Warlock
-// throws the Hex Mark at an enemy it has not Marked yet; a Covenant bot
-// throws its Grave Bell onto the target site as the execute starts; five a
-// side with archetypes finish a match, Barriers and Marks included.
+// Sunder bots with archetypes (game/server/bot_signature.h): they pick by role within the team's limit; a Warden Wizard
+// raises its Barrier on the Covenant's approach when an enemy is known near its site; a Warlock throws the Hex Mark at
+// an enemy it has not Marked yet; a Covenant bot throws its Grave Bell onto the target site as the execute starts; five
+// a side with archetypes finish a match, Barriers and Marks included.
 #include <doctest.h>
 
 #include "bot_test_util.h"

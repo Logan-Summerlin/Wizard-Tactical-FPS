@@ -1,14 +1,4 @@
 // Hashing.
-//
-//   hash_bytes / hash_string  xxHash64 (seed 0 by default). Stable across
-//                             platforms: used for pack TOCs and checksums.
-//   hash_path                 xxHash64 of the normalised path (see
-//                             normalize_path); equals hash_bytes(normalised).
-//   fnv1a64                   constexpr FNV-1a for compile-time ids (StringId).
-//   hash_mix64 / hash_combine integer finalisers for hash tables.
-//   Hash<T>                   functor used by HashMap (integers, enums,
-//                             pointers; StringId specialises it).
-//   Hasher64                  streaming xxHash64.
 #pragma once
 
 #include <string_view>
@@ -25,13 +15,7 @@ u64 hash_string(std::string_view text, u64 seed = 0);
 // paths that normalize_path rejects or that exceed 1023 characters.
 u64 hash_path(std::string_view path);
 
-// Canonical virtual-filesystem path form:
-//   * ASCII lower-case, '\' converted to '/';
-//   * leading "./" and '/' removed, "//" collapsed, "/./" segments removed,
-//     trailing '/' removed;
-//   * rejected (returns false): ".." segments, ':' (drive letters/URLs),
-//     control characters, empty results, or output longer than cap-1.
-// `out` is always NUL-terminated when cap > 0.
+// Canonical virtual-filesystem path form.
 bool normalize_path(std::string_view in, char* out, usize cap);
 
 constexpr u64 kFnv1a64Offset = 0xcbf29ce484222325ull;

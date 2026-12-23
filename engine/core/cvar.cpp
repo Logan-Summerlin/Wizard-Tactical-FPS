@@ -92,9 +92,7 @@ CvarRegistry g_cvar_registry;  // aggregate of zeroes: constant-initialised
 
 CvarRegistry& CvarRegistry::get() { return g_cvar_registry; }
 
-// ---------------------------------------------------------------------------
-// Cvar
-// ---------------------------------------------------------------------------
+// ---- Cvar ----
 
 Cvar::Cvar(const char* name, const char* default_value, u32 flags, const char* help, f32 min_value, f32 max_value)
     : name_(name ? name : ""),
@@ -186,9 +184,7 @@ void Cvar::apply(std::string_view value, bool notify) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Registry API
-// ---------------------------------------------------------------------------
+// ---- Registry API ----
 
 const char* cvar_source_name(CvarSource source) {
     switch (source) {

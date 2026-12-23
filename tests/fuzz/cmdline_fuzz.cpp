@@ -1,12 +1,5 @@
-// Fuzz target: process command line (engine/core/cmdline.h).
-//
-// Input: NUL-separated argv strings (argv[0] first, at most 256). Exercises
-// cmdline_has / cmdline_value / cmdline_int for flags taken from the input
-// and cmdline_plus_commands, and checks that the generated command text
-// round-trips: every '+command' group becomes exactly one line that starts
-// with the command text and whose remaining arguments tokenize (CmdArgs)
-// back to the original words, with double quotes turned into single quotes
-// and line breaks into spaces (the documented quoting rule).
+// Fuzz target: process command line (engine/core/cmdline.h). Input: NUL-separated argv strings (argv[0] first, at most
+// 256).
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>

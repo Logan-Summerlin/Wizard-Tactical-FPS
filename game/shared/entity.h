@@ -1,27 +1,5 @@
-// Entities: handles, types, the hot common data and sparse component pools
-// (PROJECT_PLAN 5.7, docs/design/game.md 2).
-//
-// A "lite ECS": every entity has one EntityCore record (type, team, flags,
-// transform, bounds, owner, model, think time) in a fixed table of
-// kMaxEntities slots; type-specific data lives in ComponentPool<T, N>
-// objects keyed by the entity index. Nothing here allocates: the table and
-// the pools are fixed-size members of the world.
-//
-//   EntityTable table;
-//   EntityHandle h = table.alloc(EntityType::Mover);
-//   table.core(h)->origin = ...;
-//   movers.add(h.index());
-//   ...
-//   table.free(h);            // bumps the slot's generation: h is now stale
-//
-// Index layout: 0 is the world (worldspawn), 1..kMaxPlayers are reserved for
-// player slots (entity index = slot + 1, as the netcode expects), dynamic
-// entities use the remaining indices from a FIFO free list (delays reuse of a
-// freed index so stale handles show up in logs and demos).
-//
-// Determinism: systems iterate entities by index (0 .. high_water()), never
-// by pointer or hash order. alloc() order depends only on the sequence of
-// alloc/free calls, so identical inputs give identical indices.
+// Entities: handles, types, the hot common data and sparse component pools. Nothing here allocates: the table and the
+// pools are fixed-size members of the world.
 #pragma once
 
 #include "engine/core/math.h"
@@ -32,9 +10,8 @@ namespace game {
 using grim::Angles;
 using grim::Vec3;
 
-// ---- Handle ----------------------------------------------------------------------
-// index:11 | generation:21 packed into 32 bits (PROJECT_PLAN 5.7). Generation 0
-// is never used, so a zero handle is invalid.
+// ---- Handle ----
+// index:11 | generation:21 packed into 32 bits. Generation 0 is never used, so a zero handle is invalid.
 struct EntityHandle {
     static constexpr u32 kIndexBits = 11;
     static constexpr u32 kIndexMask = (1u << kIndexBits) - 1u;
@@ -61,19 +38,19 @@ struct EntityHandle {
 static_assert(sizeof(EntityHandle) == 4, "EntityHandle packs into 32 bits");
 inline constexpr EntityHandle kNullEntity{};
 
-// ---- Types ------------------------------------------------------------------------
-// The first entries follow PROJECT_PLAN 5.7; the rest name the map entities of
-// the FGD (14.6) so every spawned entity has a precise type.
+// ---- Types ----
+// The first entries follow; the rest name the map entities of the FGD (14.6) so every spawned entity has a precise
+// type.
 enum class EntityType : u8 {
     None = 0,     // free slot
     World,        // index 0: worldspawn
     Player,       // player slots (humans and bots)
     Projectile,   // Spike D: fireballs, bolts, thrown runes (ProjectileComponent)
     AreaField,    // fog, fire pools, frost fields (later)
-    Minion,       // skeletons, thralls (Phase 3)
+    Minion,       // skeletons, thralls
     Barrier,      // Arcane Barrier (later)
     DroppedItem,  // dropped foci/wands (later)
-    RiftSeed,     // Sunder objective (Phase 3)
+    RiftSeed,     // Sunder objective
     Corpse,       // persistent bodies (later)
     Mover,        // func_door, func_plat, func_portcullis (MoverComponent)
     Trigger,      // trigger_hurt/push/teleport, func_buyzone, func_nexus, func_water (TriggerComponent)
@@ -89,7 +66,7 @@ enum class EntityType : u8 {
 
 const char* entity_type_name(EntityType type);
 
-// ---- Flags --------------------------------------------------------------------------
+// ---- Flags ----
 enum EntityFlags : u16 {
     kEntSolid = 1u << 0,       // blocks movement (characters: hull; brushes: collision model solid)
     kEntDamageable = 1u << 1,  // apply_damage accepts it
@@ -104,10 +81,9 @@ enum EntityFlags : u16 {
     kEntDisabled = 1u << 10,   // switched off (triggers, sounds, sprites)
 };
 
-// ---- Hot common data -----------------------------------------------------------------
-// Plain data; 4-byte aligned fields, explicit padding. bounds are relative to
-// `origin` (characters: the current hull; brush entities: the model's bounds
-// at its current transform minus origin).
+// ---- Hot common data ----
+// Plain data; 4-byte aligned fields, explicit padding. bounds are relative to `origin` (characters: the current hull;
+// brush entities: the model's bounds at its current transform minus origin).
 struct EntityCore {
     EntityType type = EntityType::None;
     u8 team = kTeamNone;
@@ -141,7 +117,7 @@ struct EntityCore {
     grim::Bounds abs_bounds() const { return grim::Bounds(origin + mins, origin + maxs); }
 };
 
-// ---- Entity table -------------------------------------------------------------------
+// ---- Entity table ----
 class EntityTable {
 public:
     static constexpr u32 kWorldIndex = 0;
@@ -154,9 +130,8 @@ public:
     // same state, which keeps demos and replays deterministic).
     void clear();
 
-    // Allocates a dynamic entity (index >= kFirstDynamicIndex). Returns an
-    // invalid handle when the table is full. The core is reset to defaults
-    // with `type` set.
+    // Allocates a dynamic entity (index >= kFirstDynamicIndex). Returns an invalid handle when the table is full. The
+    // core is reset to defaults with `type` set.
     EntityHandle alloc(EntityType type);
     // Allocates a specific reserved index (the world, player slots). Fails if
     // the index is in use or not a reserved index.
@@ -194,11 +169,8 @@ private:
     u16 spawn_counter_ = 0;
 };
 
-// ---- Sparse component pool ---------------------------------------------------------------
-// Up to N components of type T keyed by entity index, stored densely.
-// add() value-initialises the component. Iterate by entity index for
-// deterministic order (for (i < table.high_water()) if (T* c = pool.get(i))),
-// or densely (dense order depends only on the add/remove sequence).
+// ---- Sparse component pool ----
+// Up to N components of type T keyed by entity index, stored densely. add() value-initialises the component.
 template <typename T, u32 N>
 class ComponentPool {
     static_assert(N > 0 && N < 0xFFFFu, "ComponentPool capacity");

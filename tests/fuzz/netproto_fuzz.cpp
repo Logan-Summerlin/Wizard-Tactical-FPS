@@ -1,25 +1,6 @@
-// Fuzz target: the game protocol messages of game/shared/net_protocol.h --
-// kClcBegin (net_read_begin), kClcMove (net_read_cmd_packet), kClcCommand
-// (net_read_client_command: buy, drop, give... forwarded by a client),
-// kSvcConfigStrings (net_read_config_strings) and kSvcGamestate
-// (net_read_gamestate). The peer is hostile: a client sends begin/move, a
-// server config strings and gamestates.
-//
-// Input, two forms by the first byte:
-//   < 0x80   a raw game payload (the first byte is the message id), as the
-//            game receives it from NetConnection;
-//   >= 0x80  a message description ((byte & 3): begin, move, config strings,
-//            gamestate) read field by field from the rest of the input,
-//            encoded with the real encoder, decoded and compared with what
-//            the decoder promises to deliver; the encoded bytes are then
-//            mutated (bit flips, byte stores, truncation, from the rest of
-//            the input) and decoded again as a raw payload.
-// Every raw payload goes to all four decoders: a decoder must reject any
-// other message id. On a successful decode: the decoder's documented
-// validation holds (ids/rates/slots/counts in range, consecutive command
-// numbers, ascending config string indices, printable text, finite item
-// speeds, sanitised MoveVars/GameRules, baselines numbered and finite), and
-// re-encoding the decoded message and decoding that gives the same message.
+// Fuzz target: the game protocol messages of game/shared/net_protocol.h -- kClcBegin (net_read_begin), kClcMove
+// (net_read_cmd_packet), kClcCommand (net_read_client_command: buy, drop, give... forwarded by a client),
+// kSvcConfigStrings (net_read_config_strings) and kSvcGamestate (net_read_gamestate).
 #include <bit>
 #include <cmath>
 #include <cstdint>
@@ -54,7 +35,7 @@ NetGamestateInfo g_info_in;
 NetGamestateInfo g_info_a;
 NetGamestateInfo g_info_b;
 
-// ---- Begin -----------------------------------------------------------------------------------------
+// ---- Begin ----
 
 bool begin_equal(const NetBegin& a, const NetBegin& b) {
     return a.gamestate_id == b.gamestate_id && a.rate == b.rate && a.interp_ticks == b.interp_ticks &&
@@ -74,7 +55,7 @@ void raw_begin(const u8* data, u32 size) {
     check(net_read_begin(buf, n, &again) && begin_equal(m, again));
 }
 
-// ---- Command packets ---------------------------------------------------------------------------------
+// ---- Command packets ----
 
 bool cmd_packet_equal(const NetCmdPacket& a, const NetCmdPacket& b) {
     if (a.gamestate_id != b.gamestate_id || a.need_full_snapshot != b.need_full_snapshot ||
@@ -101,7 +82,7 @@ void raw_cmd_packet(const u8* data, u32 size) {
     check(net_read_cmd_packet(buf, n, &again) && cmd_packet_equal(m, again));
 }
 
-// ---- Config strings ----------------------------------------------------------------------------------------
+// ---- Config strings ----
 
 struct CsEntry {
     u16 index;
@@ -166,7 +147,7 @@ void raw_config_strings(const u8* data, u32 size) {
     check(k == g_list_b.count);
 }
 
-// ---- Gamestate ------------------------------------------------------------------------------------------------
+// ---- Gamestate ----
 
 bool map_name_valid(std::string_view name) {
     if (name.empty()) return false;
@@ -282,7 +263,7 @@ void raw_all(const u8* data, u32 size) {
     raw_gamestate(data, size);
 }
 
-// ---- Generated messages -------------------------------------------------------------------------------------
+// ---- Generated messages ----
 
 u32 gen_begin(grim_fuzz::Reader& in) {
     NetBegin m;
@@ -422,7 +403,7 @@ u32 gen_gamestate(grim_fuzz::Reader& in) {
     return n;
 }
 
-// ---- Seeds ----------------------------------------------------------------------------------------------------
+// ---- Seeds ----
 
 UserCmd seed_cmd(u32 number) {
     UserCmd c;

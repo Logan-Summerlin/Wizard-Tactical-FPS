@@ -1,17 +1,6 @@
-// Property tests: fast boxes and rays never tunnel through thin brushes of
-// any orientation.
-//
-// slide_test.cpp covers axial walls; here every world is one or more thin
-// slabs (thickness 1/64 .. 2 units) with an axial, slightly tilted or random
-// normal, built with CollisionBuilder::add_convex and bounded far away. A
-// move starts on the front side and ends behind the slab, up to thousands
-// of units away and at grazing angles; checked with an independent
-// double-precision plane test:
-//   * the move is blocked (fraction < 1), never by start_solid;
-//   * the final box is in front of the slab's front face (support-expanded),
-//     resting no farther than kDistEpsilon from it (unless it started closer);
-//   * the hit normal is the slab's front normal.
-// Hull sizes: ray, tiny box, standing and crouched player, random boxes.
+// Property tests: fast boxes and rays never tunnel through thin brushes of any orientation. slide_test.cpp covers axial
+// walls; here every world is one or more thin slabs (thickness 1/64 .. The move is blocked (fraction < 1), never by
+// start_solid.
 #include <doctest.h>
 
 #include <cmath>

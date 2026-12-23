@@ -1,27 +1,4 @@
-// Bot utility use (MVP M6; docs/design/bots.md 6): when a Sunder bot
-// throws which utility where, how it aims the throw, and the throw itself.
-//
-//   BotThrowRequest req;
-//   if (bot_choose_throw(ctx, p, difficulty, goal, goal_pos, &req)) thrower.start(req, tick);
-//   each tick: if (thrower.run(ctx, p, view_yaw, view_pitch, &want_yaw, &want_pitch, &out)) ... the bot stands still
-//
-// What a utility does comes from its definition (a field that blocks sight is
-// fog, a Blind is a flash, a fire field is fire, a blast that parts fog is a
-// Thunder rune, one that summons minions a Grave Bell), so the rules name no item. The rules (bots.md 6): fog on
-// the Wardens' entry when the Covenant executes and on the Rift for a Warden
-// retake; a Sunburst over cover onto an enemy the team knows about before
-// walking into them; Dragonfire on a plant spot with enemies on it, and on the
-// Rift while a Warden Seals; Thunder on enemies standing together or holding
-// the site or Rift the bot goes for, and on the other team's fog in its way
-// (it parts it); a Grave Bell (M8) on the target site as the Covenant's
-// execute starts and on the Rift for a Warden retake. A bot throws only the utilities of its skill level
-// (bots.gdf `utility`).
-//
-// The aim (bot_aim_throw) is a lineup computed from where the bot stands: the
-// ballistic arc (low, then high) to the target for each throw strength, flown
-// with the server's own thrown_simulate against the map's brushes and
-// corrected (secant steps on the aimed distance) for bounces, rolls and fuses
-// until the item goes off close enough to the target.
+// Bot utility use: when a Sunder bot throws which utility where, how it aims the throw, and the throw itself.
 #pragma once
 
 #include "game/server/bot_context.h"
@@ -40,10 +17,8 @@ struct ThrowAim {
     Vec3 lands;  // where it goes off
 };
 
-// Aims a throw of `cd` from `eye` (standing still) so that it goes off within `tolerance` (2D)
-// and `height_tolerance` of `target`, ignoring the thrower (character entity `ignore_entity`).
-// Tries the short, medium and long throws, each on its low and its high arc, corrected twice for
-// bounces and fuses. False when none goes off close enough.
+// Aims a throw of `cd` from `eye` (standing still) so that it goes off within `tolerance` (2D) and `height_tolerance`
+// of `target`, ignoring the thrower (character entity `ignore_entity`). False when none goes off close enough.
 bool bot_aim_throw(const SpellTraceWorld& world, const CastDef& cd, f32 gravity, Vec3 eye, Vec3 target, f32 tolerance,
                    f32 height_tolerance, u32 tick, u32 ignore_entity, ThrowAim* out);
 
@@ -63,9 +38,8 @@ struct BotThrowRequest {
 bool bot_choose_throw(const BotContext& ctx, const PlayerComponent& p, BotDifficulty difficulty, BotGoal goal,
                       Vec3 goal_pos, BotThrowRequest* out);
 
-// One throw from start to release: select the item, stop, turn to the computed aim, hold the
-// buttons of the throw strength for a few ticks, release. Gives up after kThrowGiveUpTicks or
-// when the aim finds no throw.
+// One throw from start to release: select the item, stop, turn to the computed aim, hold the buttons of the throw
+// strength for a few ticks, release. Gives up after kThrowGiveUpTicks or when the aim finds no throw.
 class BotThrower {
 public:
     static constexpr u32 kThrowGiveUpTicks = 192;  // 3 s

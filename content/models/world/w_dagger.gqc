@@ -9,7 +9,7 @@
 // orientation (all bind rotations are identity). modelc converts them to bone space.
 
 model w_dagger {
-    source "models/world/w_dagger.gltf"
+    source "models/world/w_dagger.glb"
     scale 39.3701
     lod 0 "w_dagger"
     attachment { name tip  bone root  offset 2.8 -10.01 0 }

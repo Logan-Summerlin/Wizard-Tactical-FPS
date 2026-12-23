@@ -1,27 +1,5 @@
-// Fuzz target: GDEM command-stream demos (game/shared/demo.h): DemoReader
-// on hostile files, and DemoWriter -> DemoReader round trips.
-//
-// Input, two forms by the first byte:
-//   bit 7 clear  the rest is a .gdem file read with DemoReader::open/next
-//                (bit 0 set: when the file ends like a trailer -- End opcode
-//                25 bytes before the end, 'MEDG' last -- its body hash is
-//                recomputed first, so mutations get past the checksum);
-//   bit 7 set    the rest describes a header and a list of ops (bytes picked
-//                into valid values; optionally one invalid op at the end),
-//                plus a truncation length and a byte flip. The demo is
-//                written with DemoWriter into memory and read back.
-// Checks: an opened header is valid (version, tick rate, printable map name,
-// players: count, slots unique and in range, teams, name lengths); every op
-// next() returns is valid for its type; complete() only after End, with the
-// trailer accessors matching it; the reader stays done once next() returned
-// false; a file that reads must survive a rewrite (DemoWriter with the same
-// header and ops) and read back to the same header and ops. Round trips:
-// header and every op come back bit-exact (MoveVars/GameRules bits,
-// UserCmds, names cut as documented), the trailer carries the tick count and
-// final hash; an invalid op stops the reader with an error exactly there; a
-// cut at a fuzzed length delivers exactly the ops that end before the cut,
-// with an error iff the cut is inside an op and complete() only for the
-// whole file; a flipped byte never crashes the reader.
+// Fuzz target: GDEM command-stream demos (game/shared/demo.h): DemoReader on hostile files, and DemoWriter ->
+// DemoReader round trips.
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -219,7 +197,7 @@ void check_rewrite(const DemoHeader& h, const DemoOp* ops, const ReadResult& rr)
           g_read[body].hash == final_hash);
 }
 
-// ---- Raw files ---------------------------------------------------------------------------------------------
+// ---- Raw files ----
 
 void fix_body_hash(std::vector<u8>& f) {
     const usize n = f.size();
@@ -244,7 +222,7 @@ void raw_file(u8 form, const u8* data, usize size) {
     check_rewrite(g_header, g_ops, rr);
 }
 
-// ---- Generated demos ---------------------------------------------------------------------------------------------
+// ---- Generated demos ----
 
 // Fuzz bytes -> printable text of 0..max characters.
 std::string printable_text(grim_fuzz::Reader& in, usize max) {
@@ -454,7 +432,7 @@ void generated(grim_fuzz::Reader& in) {
     check_flipped_byte(full, flip_at, flip);
 }
 
-// ---- Seeds --------------------------------------------------------------------------------------------------------
+// ---- Seeds ----
 
 // The generated form (generate_ops): a short demo with one of each op, then the same with an invalid op.
 void write_generated_seeds(const char* dir, const UserCmd& c) {

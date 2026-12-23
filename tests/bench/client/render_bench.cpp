@@ -1,7 +1,6 @@
-// engine/render CPU-side micro-benchmarks (no GPU, no window): BC texture
-// decoding (the fallback for GPUs without S3TC/RGTC; the engine has no BC7
-// format), mip generation, the light style step (style evaluation +
-// lightmap recompositing) and the particle simulation.
+// engine/render CPU-side micro-benchmarks (no GPU, no window): BC texture decoding (the fallback for GPUs without
+// S3TC/RGTC; the engine has no BC7 format), mip generation, the light style step (style evaluation + lightmap
+// recompositing) and the particle simulation.
 #include <cstring>
 #include <vector>
 
@@ -64,13 +63,10 @@ void bench_bc(grim_bench::State& state, u8 format) {
     state.set_bytes_per_op(static_cast<double>(dst_bytes));
 }
 
-// ---------------------------------------------------------------------------
-// Light styles
-// ---------------------------------------------------------------------------
-// One 10 Hz light style step at the default r_lightstyle_budget (16384
-// luxels per frame): the 64 style values are evaluated for the new time,
-// then 64 dynamic faces of 16 x 16 luxels with 2 layers (style 0 + one
-// animated style) are recomposited into a 1024 x 1024 RGBA8 page.
+// ---- Light styles ----
+// One 10 Hz light style step at the default r_lightstyle_budget (16384 luxels per frame): the 64 style values are
+// evaluated for the new time, then 64 dynamic faces of 16 x 16 luxels with 2 layers (style 0 + one animated style) are
+// recomposited into a 1024 x 1024 RGBA8 page.
 constexpr u32 kLsFaces = 64;
 constexpr u32 kLsW = 16, kLsH = 16, kLsLayers = 2;
 constexpr u32 kPageW = 1024;
@@ -116,12 +112,9 @@ LightStyleFixture& lightstyle_fixture() {
     return f;
 }
 
-// ---------------------------------------------------------------------------
-// Particles
-// ---------------------------------------------------------------------------
-// 2000 live particles (a heavy fight: several explosions, sparks and smoke
-// trails at once; the pool holds 4096): mixed sprite / pixel kinds, gravity
-// 0..1, drag 0.5..3, lives long enough that none expire during a sample.
+// ---- Particles ----
+// 2000 live particles (a heavy fight: several explosions, sparks and smoke trails at once; the pool holds 4096): mixed
+// sprite / pixel kinds, gravity 0..1, drag 0.5..3, lives long enough that none expire during a sample.
 void spawn_particles(u32 count) {
     particles_clear_all();
     Rng rng(0x9A27u);

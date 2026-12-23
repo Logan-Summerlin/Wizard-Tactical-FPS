@@ -1,7 +1,4 @@
 // Double-precision affine math for modelc (offline: precision over speed).
-//
-//   DVec3, DQuat (Hamilton, x y z w; a * b applies b first), DAffine (3x4,
-//   row-major: m[row][col], column 3 = translation; points are columns).
 #pragma once
 
 #include <cmath>
@@ -203,10 +200,8 @@ inline DQuat quat_from_rotation(const double r[3][3]) {
     return normalize(q);
 }
 
-// Splits an affine transform into translation, rotation and (per-axis)
-// scale. Shear is discarded (the rotation is re-orthonormalised); a negative
-// determinant becomes a negative x scale. Returns the largest deviation of
-// TRS(result) from `a` in the upper 3x3 (0 for a clean TRS).
+// Splits an affine transform into translation, rotation and (per-axis) scale. Shear is discarded (the rotation is
+// re-orthonormalised); a negative determinant becomes a negative x scale.
 inline double decompose(const DAffine& a, DVec3* t, DQuat* q, DVec3* s) {
     *t = a.translation_part();
     DVec3 c0 = a.col(0), c1 = a.col(1), c2 = a.col(2);

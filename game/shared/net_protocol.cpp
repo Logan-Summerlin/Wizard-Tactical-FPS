@@ -66,7 +66,7 @@ const EntityState& NetBaselines::base_for(u32 number) const {
     return number < kMaxEntities && valid[number] ? states[number] : kDefaultEntityState;
 }
 
-// ---- MoveVars / GameRules blocks -------------------------------------------------------------------------
+// ---- MoveVars / GameRules blocks ----
 
 void net_write_move_vars(grim::BitWriter& w, const MoveVars& v) {
     u32 words[kMoveVarCount];
@@ -116,7 +116,7 @@ bool net_read_rules(grim::BitReader& r, GameRules* out) {
     return true;
 }
 
-// ---- Begin ------------------------------------------------------------------------------------------------------
+// ---- Begin ----
 
 u32 net_write_begin(const NetBegin& msg, u8* out, u32 capacity) {
     grim::BitWriter w(out, capacity);
@@ -141,7 +141,7 @@ bool net_read_begin(const u8* data, u32 size, NetBegin* out) {
     return true;
 }
 
-// ---- Client commands -----------------------------------------------------------------------------------------------
+// ---- Client commands ----
 
 u32 net_write_console(NetMessageId id, const NetConsoleMessage& msg, u8* out, u32 capacity) {
     if ((id != kClcRcon && id != kSvcPrint) || msg.text.empty()) return 0;
@@ -199,7 +199,7 @@ bool net_read_client_command(const u8* data, u32 size, NetClientCommand* out) {
     return true;
 }
 
-// ---- Command packets ----------------------------------------------------------------------------------------------
+// ---- Command packets ----
 
 u32 net_write_cmd_packet(const NetCmdPacket& msg, u8* out, u32 capacity) {
     if (msg.count < 1 || msg.count > kCmdsPerPacket) return 0;
@@ -233,7 +233,7 @@ bool net_read_cmd_packet(const u8* data, u32 size, NetCmdPacket* out) {
     return true;
 }
 
-// ---- Config strings ---------------------------------------------------------------------------------------------------
+// ---- Config strings ----
 
 namespace {
 
@@ -303,7 +303,7 @@ bool net_read_config_strings(const u8* data, u32 size, u16* gamestate_id, u32* c
     return read_cs_entries(r, serial, kCsCount, fn, user);
 }
 
-// ---- Gamestate ------------------------------------------------------------------------------------------------------------
+// ---- Gamestate ----
 
 u32 net_write_gamestate(const NetGamestateInfo& info, const ConfigStrings& cs, const NetBaselines& baselines, u8* out,
                         u32 capacity) {

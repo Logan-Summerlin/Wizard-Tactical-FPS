@@ -62,8 +62,8 @@ TEST_CASE("viewed character: the own player's held item and recharge") {
     CHECK(viewed_character(s.frame).recharge_due);
 }
 
-// Regression (2026-12-23, playtest): the first-person view drew the own player's item only, so a
-// dead player saw a spectated teammate's view without any hands or weapon.
+// Regression (playtest): the first-person view drew the own player's item only, so a dead player saw a spectated
+// teammate's view without any hands or weapon.
 TEST_CASE("viewed character: a dead player sees the spectated teammate's item") {
     Scene s;
     s.die_and_spectate();

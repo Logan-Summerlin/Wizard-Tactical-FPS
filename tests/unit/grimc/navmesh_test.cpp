@@ -1,6 +1,5 @@
-// The navmesh bake (tools/grimc/navmesh_bake) and engine/nav's NavMesh on
-// small programmatic maps: paths around walls, islands no spawn reaches,
-// blocker classes, determinism, and malformed lumps refused before Detour.
+// The navmesh bake (tools/grimc/navmesh_bake) and engine/nav's NavMesh on small programmatic maps: paths around walls,
+// islands no spawn reaches, blocker classes, determinism, and malformed lumps refused before Detour.
 #include <doctest.h>
 
 #include <cmath>
@@ -25,9 +24,8 @@ constexpr const char* kSpawn = R"({ "classname" "worldspawn" }
 { "classname" "info_player_start" "origin" "-400 -400 40" }
 )";
 
-// A 1024 x 1024 room; a wall across x = 0 from y = -512 to y = 256 (a gap at
-// the +y end); a 128-unit pillar; a 256-unit block whose top no spawn
-// reaches; optionally a brush model "*1" (`model_class`) across the gap.
+// A 1024 x 1024 room; a wall across x = 0 from y = -512 to y = 256 (a gap at the +y end); a 128-unit pillar; a 256-unit
+// block whose top no spawn reaches; optionally a brush model "*1" (`model_class`) across the gap.
 std::vector<u8> build_room(const std::string& entities, bool gap_blocker) {
     grim::CollisionBuilder col;
     col.add_box(Vec3(-544, -544, -32), Vec3(544, 544, 0));
@@ -267,10 +265,8 @@ TEST_CASE("navmesh: malformed lumps are refused before Detour reads them") {
     const grim::u16 huge = 0xFFFE;
     std::memcpy(&bad[polys_at + 4], &huge, sizeof(huge));  // first polygon, first vertex index
     CHECK(refused(bad));
-    // Detail triangles without polygon-boundary edge flags (fuzz regression:
-    // Detour's closest point on the polygon then reads through a null pointer).
-    // Sections after the polygons: links (12 bytes), detail meshes (12),
-    // detail vertices (12), detail triangles (4: three indices and the flags).
+    // Detail triangles without polygon-boundary edge flags (fuzz regression: Detour's closest point on the polygon then
+    // reads through a null pointer).
     const auto align4 = [](size_t n) { return (n + 3) & ~size_t{3}; };
     const size_t tris_at = polys_at + align4(32 * static_cast<size_t>(counts[6])) +
                            align4(12 * static_cast<size_t>(counts[8])) + align4(12 * static_cast<size_t>(counts[9])) +
@@ -279,9 +275,8 @@ TEST_CASE("navmesh: malformed lumps are refused before Detour reads them") {
     bad = good;
     for (int t = 0; t < counts[11]; ++t) bad[tris_at + 4 * static_cast<size_t>(t) + 3] = 0;
     CHECK(refused(bad));
-    // Fuzz regressions: a sliver tile (Detour's tile coordinate of a query
-    // overflows an int) and a BV quantization factor too large for 16 bits.
-    // dtMeshHeader: 15 ints, walkable height/radius/climb, bmin, bmax, bvQuantFactor.
+    // Fuzz regressions: a sliver tile (Detour's tile coordinate of a query overflows an int) and a BV quantization
+    // factor too large for 16 bits. dtMeshHeader: 15 ints, walkable height/radius/climb, bmin, bmax, bvQuantFactor.
     const size_t bmin_at = sizeof(h) + 72;
     const size_t bmax_at = sizeof(h) + 84;
     const size_t quant_at = sizeof(h) + 96;

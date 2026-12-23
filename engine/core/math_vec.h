@@ -1,8 +1,5 @@
-// Vectors: Vec2, Vec3, Vec4 (plain aggregates, header-only, constexpr).
-//
-// Engine space: 1 unit = 1 inch, +X forward, +Y left, +Z up.
-// normalize() is "safe": vectors shorter than 1e-12 (squared length) return
-// zero instead of NaN.
+// Vectors: Vec2, Vec3, Vec4 (plain aggregates, header-only, constexpr). Engine space: 1 unit = 1 inch, +X forward, +Y
+// left, +Z up. normalize() is "safe": vectors shorter than 1e-12 (squared length) return zero instead of NaN.
 #pragma once
 
 #include <cmath>
@@ -60,9 +57,7 @@ struct Vec4 {
     constexpr bool operator==(const Vec4&) const = default;
 };
 
-// ---------------------------------------------------------------------------
-// Vec2
-// ---------------------------------------------------------------------------
+// ---- Vec2 ----
 constexpr Vec2 operator+(Vec2 a, Vec2 b) { return Vec2(a.x + b.x, a.y + b.y); }
 constexpr Vec2 operator-(Vec2 a, Vec2 b) { return Vec2(a.x - b.x, a.y - b.y); }
 constexpr Vec2 operator-(Vec2 a) { return Vec2(-a.x, -a.y); }
@@ -84,9 +79,7 @@ constexpr Vec2 lerp(Vec2 a, Vec2 b, f32 t) { return a + (b - a) * t; }
 constexpr Vec2 min(Vec2 a, Vec2 b) { return Vec2(min(a.x, b.x), min(a.y, b.y)); }
 constexpr Vec2 max(Vec2 a, Vec2 b) { return Vec2(max(a.x, b.x), max(a.y, b.y)); }
 
-// ---------------------------------------------------------------------------
-// Vec3
-// ---------------------------------------------------------------------------
+// ---- Vec3 ----
 constexpr Vec3 operator+(Vec3 a, Vec3 b) { return Vec3(a.x + b.x, a.y + b.y, a.z + b.z); }
 constexpr Vec3 operator-(Vec3 a, Vec3 b) { return Vec3(a.x - b.x, a.y - b.y, a.z - b.z); }
 constexpr Vec3 operator-(Vec3 a) { return Vec3(-a.x, -a.y, -a.z); }
@@ -159,9 +152,7 @@ inline void perpendicular_basis(Vec3 dir, Vec3* u, Vec3* v) {
     *v = cross(dir, *u);
 }
 
-// ---------------------------------------------------------------------------
-// Vec4
-// ---------------------------------------------------------------------------
+// ---- Vec4 ----
 constexpr Vec4 operator+(Vec4 a, Vec4 b) { return Vec4(a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w); }
 constexpr Vec4 operator-(Vec4 a, Vec4 b) { return Vec4(a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w); }
 constexpr Vec4 operator-(Vec4 a) { return Vec4(-a.x, -a.y, -a.z, -a.w); }

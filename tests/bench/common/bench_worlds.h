@@ -1,9 +1,6 @@
-// Deterministic collision worlds for the benchmarks. The "city" is the same
-// ~2000-brush world as tests/unit/collision/bench_test.cpp (copied here
-// because the unit-test helpers include doctest): floor tiles, crates, wall
-// segments, yawed walls, ramps, stairs, octahedra, cut boxes, clip and water
-// volumes and 16 door models. Random draws are sequenced (one per
-// statement), so the world is identical on every compiler.
+// Deterministic collision worlds for the benchmarks. The "city" is the same ~2000-brush world as
+// tests/unit/collision/bench_test.cpp (copied here because the unit-test helpers include doctest): floor tiles, crates,
+// wall segments, yawed walls, ramps, stairs, octahedra, cut boxes, clip and water volumes and 16 door models.
 #pragma once
 
 #include <cmath>

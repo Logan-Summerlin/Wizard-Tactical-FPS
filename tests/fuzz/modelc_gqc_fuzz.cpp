@@ -1,11 +1,6 @@
-// Fuzz target: modelc's .gqc sidecar parser (tools/modelc/gqc.cpp): the model
-// description modelc reads next to a glTF (name, source, scale, fps, LODs,
-// clips, hit boxes, attachments, events). The glTF side is cgltf (third
-// party) and is not fuzzed here.
-//
-// Input: .gqc text. modelc::Error is the expected rejection; any other
-// exception escapes and is a finding. Accepted specs must hold only finite
-// numbers and known hit groups.
+// Fuzz target: modelc's .gqc sidecar parser (tools/modelc/gqc.cpp): the model description modelc reads next to a glTF
+// (name, source, scale, fps, LODs, clips, hit boxes, attachments, events). The glTF side is cgltf (third party) and is
+// not fuzzed here. Accepted specs must hold only finite numbers and known hit groups.
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>

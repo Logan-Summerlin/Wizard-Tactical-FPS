@@ -1,38 +1,4 @@
-// spellstrike_ds: the headless dedicated server (PROJECT_PLAN 5.3, 5.4, 8;
-// docs/design/game.md 12, docs/design/netcode.md 9).
-//
-//   spellstrike_ds [-basedir <dir>] [-game <dir>] [-userdir <dir>] [-content <dir>] [-dev]
-//                  [-port N] [-ip <address>] [-nonet]
-//                  [-ticks N] [-matches N] [-fast] [-stats N] [-log <file>] [+exec server.cfg] [+map ashford_gb]
-//                  [+<command> ...]
-//
-//   -basedir   game directory (default <exe_dir>/base, else <exe_dir>/../base)
-//   -game      an extra game directory over the base, its loose files and *.gpk packs (as the
-//              client's -game: e.g. a directory of freshly compiled maps for `map_rules`)
-//   -userdir   per-user directory for demos/logs (default: game.gdf user_dir under
-//              $XDG_DATA_HOME or ~/.local/share in lower case, %APPDATA% on Windows)
-//   -content   additionally mount a source content directory on top of base
-//              (development: e.g. -content content finds maps/*.route.gdf and defs/*.gdf)
-//   -port N    UDP port (default: the sv_port cvar, 27500; 0 = any free port)
-//   -ip        interface to bind (default every interface; e.g. 127.0.0.1)
-//   -nonet     no networking (offline simulation, demo generation)
-//   -ticks N   run N server ticks (loop iterations), then quit (tests, CI)
-//   -matches N quit once N Sunder matches have ended (headless bot matches,
-//              tools/ci/bot_matches.py; with -ticks, whichever comes first)
-//   -fast      run ticks back to back without real-time pacing (headless demo generation)
-//   -stats N   every N seconds log one "ds: stats:" line (key=value: tick time, allocating
-//              ticks, tracked heap and resident memory of the interval; tools/ci/soak.py)
-//   -log       also write the log to a file
-//
-// The loop runs at a fixed 64 Hz: each iteration reads console lines from
-// stdin into the command buffer, executes it once (so `wait` = one tick),
-// runs one server tick when a map is loaded, then sleeps until the next tick
-// boundary (sleep + spin). Networking: a game::NetServer (game/server/
-// sv_net.h) over ENet, wrapped in FakeNetConditions (the net_fake* cvars
-// condition the server's side, e.g. +net_fakelag 50 +net_fakeloss 2),
-// installed as the sv_main net hook; while no map runs it keeps polling so
-// connected clients wait for the gamestate. The authoritative tick loop is the
-// game host's (sv_frame).
+// spellstrike_ds: the headless dedicated server.
 #include <cstdio>
 
 #include "apps/spellstrike_ds/ds_sys.h"
@@ -52,16 +18,16 @@
 #include "game/server/sv_main.h"
 #include "game/server/sv_net.h"
 
-// Build id of a playtest package (apps/CMakeLists.txt, MVP_PLAN 7.1); the
-// fallback serves syntax-only checks (tools/ci/mingw_check.py).
+// Build id of a playtest package (apps/CMakeLists.txt); the fallback serves syntax-only checks
+// (tools/ci/mingw_check.py).
 #ifndef GAME_BUILD_ID
 #define GAME_BUILD_ID "dev"
 #endif
 
 namespace {
 
-// Project identity (game.gdf, ADR-0016): the manifest names the project; these
-// are the expected id and the fallback name for game data without one.
+// Project identity (game.gdf): the manifest names the project; these are the expected id and the fallback name for game
+// data without one.
 constexpr const char* kProjectId = "spellstrike";
 constexpr const char* kProjectName = "Spellstrike";
 
@@ -130,9 +96,8 @@ void init_memory_and_log() {
     }
 }
 
-// Game data first, then the project manifest (game.gdf: the project's
-// identity and its user directory name), then the user directory on top.
-// False (after logging why) when the game data is missing or invalid.
+// Game data first, then the project manifest (game.gdf: the project's identity and its user directory name), then the
+// user directory on top. False (after logging why) when the game data is missing or invalid.
 bool init_filesystem() {
     grim::FsConfig fs;
     fs.base_dir = grim::cmdline_value("-basedir");
@@ -179,10 +144,8 @@ struct Network {
     game::NetServer* net_server = nullptr;
 };
 
-// Networking: NetServer over the UDP transport of `net_transport` (GNS, or ENet for private
-// tests), conditioned by the net_fake* cvars.
-// Listens on -ip / -port and installs the NetServer as the game host's net
-// hook. False (after logging why) when the address is bad or the port is taken.
+// Networking: NetServer over the UDP transport of `net_transport` (GNS, or ENet for private tests), conditioned by the
+// net_fake* cvars. False (after logging why) when the address is bad or the port is taken.
 bool start_network(Network* n) {
     grim::EnetTransportConfig ec;
     if (const char* ip = grim::cmdline_value("-ip")) {
@@ -299,11 +262,8 @@ void wait_for_next_tick(grim::TickPacer* pacer, grim::u64* behind_warnings) {
     }
 }
 
-// Fixed 64 Hz loop (engine/core/tick_pacer.h): console lines, the command
-// buffer, one server tick when a map is loaded, then the wait for the next
-// tick boundary. Returns when the server is asked to quit or after -ticks N
-// iterations.
-// True once `limit` Sunder matches have ended (counts entries into MatchEnd).
+// Fixed 64 Hz loop (engine/core/tick_pacer.h): console lines, the command buffer, one server tick when a map is loaded,
+// then the wait for the next tick boundary. Returns when the server is asked to quit or after -ticks N iterations.
 bool matches_done(grim::i32 limit, grim::i32* ended, bool* in_match_end) {
     if (limit <= 0 || !game::sv_running()) return false;
     const bool end = game::sv_world()->sunder().phase == game::MatchPhase::MatchEnd;

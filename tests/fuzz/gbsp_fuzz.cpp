@@ -1,14 +1,6 @@
-// Fuzz target: .gbsp map loader (engine/bsp/bsp_map.h) and what a server or
-// client does next with a map that loaded: entity lump parsing
-// (engine/bsp/entity_list.h) and the collision world build
-// (engine/collision/collision.h).
-//
-// Input: a .gbsp image. On a successful load, queries run at points derived
-// deterministically from the map's own bounds (a PCG stream seeded by the
-// input size): leaf lookup, contents, leafs_in_bounds (must contain the
-// point's own leaf), PVS rows (cache and matrix modes), cluster visibility,
-// face lightmap layers, model bounds/brushes and light grid sampling.
-// Collision: build, then traces, point/box contents and model queries.
+// Fuzz target: .gbsp map loader (engine/bsp/bsp_map.h) and what a server or client does next with a map that loaded:
+// entity lump parsing (engine/bsp/entity_list.h) and the collision world build (engine/collision/collision.h). Input: a
+// .gbsp image. Collision: build, then traces, point/box contents and model queries.
 #include <bit>
 #include <cmath>
 #include <cstdint>

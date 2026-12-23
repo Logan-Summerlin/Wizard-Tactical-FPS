@@ -1,9 +1,0 @@
-schema 1
-base B {
-    field targetname target_source { label "Name" }
-    flag 1 "One"
-}
-class thing point {
-    bape B
-  fi######################ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿ"n" "q"
-}

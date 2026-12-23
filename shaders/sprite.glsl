@@ -1,20 +1,6 @@
-// Effects quads (engine/render/sprite_batch.cpp): sprites, sprite and pixel
-// particles, beams, trails, glows, decals and blob shadows. One program; the
-// blend mode lives in the pipeline, the fragment shader only needs to know
-// whether the colour is added (additive / glow) or blended (alpha) and
-// whether alpha testing is on.
-//
-// Vertex layout (24 bytes, fx_batch::Vertex):
-//   position   float3   world space
-//   texcoord0  float2
-//   color0     ubyte4n  rgb tint, a = fade (straight alpha)
-//
-// Output is premultiplied so the alpha pipeline blends with
-// ONE, ONE_MINUS_SRC_ALPHA and the additive one with ONE, ONE:
-//   additive   rgb = tex.rgb * tint * vertex alpha   (sheets are premultiplied-friendly:
-//                                                    RGB <= A, so tex alpha is not applied again)
-//   alpha      rgb = tex.rgb * tint * (tex.a * vertex alpha), a = tex.a * vertex alpha
-//   alpha test texels with tex.a * vertex alpha < params.y are discarded, the rest is opaque
+// Effects quads (engine/render/sprite_batch.cpp): sprites, sprite and pixel particles, beams, trails, glows, decals and
+// blob shadows. One program; the blend mode lives in the pipeline, the fragment shader only needs to know whether the
+// colour is added (additive / glow) or blended (alpha) and whether alpha testing is on.
 @include _common.glsl
 
 @vs sprite_vs

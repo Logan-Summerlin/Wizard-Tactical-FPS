@@ -1,6 +1,5 @@
-// engine/core micro-benchmarks: bitstream, GDF parsing, string ids and
-// hashing, pool / handle map / hash map, ring buffer. Inputs are seeded
-// (grim::Rng) or committed files (content/defs/*.gdf).
+// engine/core micro-benchmarks: bitstream, GDF parsing, string ids and hashing, pool / handle map / hash map, ring
+// buffer. Inputs are seeded (grim::Rng) or committed files (content/defs/*.gdf).
 #include <cstring>
 #include <fstream>
 #include <sstream>
@@ -22,15 +21,10 @@ using namespace grim;
 
 namespace {
 
-// ---------------------------------------------------------------------------
-// Bitstream: a snapshot-sized payload
-// ---------------------------------------------------------------------------
-// Models one server -> client snapshot of a 5v5 round (docs/design/netcode.md
-// 3; game/shared/net_fields.h encodings): a header, the local player's state
-// delta and 32 relevant entity deltas (entity number var_u32 delta, last
-// changed field index, per-field changed/nonzero bits, 18-bit fixed
-// positions, 16-bit fixed velocities, 16-bit angles, small integers). About
-// 900 bytes, i.e. inside one 1200-byte packet.
+// ---- Bitstream: a snapshot-sized payload ----
+// Models one server -> client snapshot of a 5v5 round (game/shared/net_fields.h encodings): a header, the local
+// player's state delta and 32 relevant entity deltas (entity number var_u32 delta, last changed field index, per-field
+// changed/nonzero bits, 18-bit fixed positions, 16-bit fixed velocities, 16-bit angles, small integers).
 struct SnapEntity {
     u32 number;
     f32 origin[3];
@@ -160,9 +154,7 @@ const SnapshotInput& snapshot_input() {
     return in;
 }
 
-// ---------------------------------------------------------------------------
-// GDF
-// ---------------------------------------------------------------------------
+// ---- GDF ----
 std::string read_file(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
     if (!f) return {};
@@ -220,9 +212,7 @@ void bench_gdf(grim_bench::State& state, const char* only) {
     state.set_bytes_per_op(bytes);
 }
 
-// ---------------------------------------------------------------------------
-// Identifiers
-// ---------------------------------------------------------------------------
+// ---- Identifiers ----
 // Typical identifiers hashed at runtime: spell, item, fx, sound and material
 // names, 6..32 characters.
 const std::vector<std::string>& identifiers() {

@@ -8,7 +8,7 @@
 // orientation (all bind rotations are identity). modelc converts them to bone space.
 
 model v_frostshard_staff {
-    source "models/viewmodels/v_frostshard_staff.gltf"
+    source "models/viewmodels/v_frostshard_staff.glb"
     scale 39.3701
     lod 0 "v_frostshard_staff"
     anim idle loop    // 4 s

@@ -1,15 +1,6 @@
-// GDEM writer/reader properties (QA principles section 5 "save/load" =
-// demos; section 6 "Save/load: round-trip correctness and state
-// preservation"), complementing demo_test.cpp:
-//
-//   * random headers and random op streams (every op type, random valid
-//     payloads, streams far larger than the writer's 64 KiB staging buffer)
-//     read back op for op, field for field, with a complete trailer;
-//   * a stream cut at EVERY length reads back as an exact prefix of the
-//     written ops (never a garbage op) and is never reported complete;
-//   * a failing sink stops the writer (failed(), finish() false);
-//   * regression: GameWorld::console_fire cannot record a target name the
-//     reader would reject (non-printable bytes made the demo unplayable).
+// GDEM writer/reader properties (section 6 "Save/load: round-trip correctness and state preservation"), complementing
+// demo_test.cpp. A stream cut at EVERY length reads back as an exact prefix of the written ops (never a garbage op) and
+// is never reported complete.
 #include <doctest.h>
 
 #include <algorithm>

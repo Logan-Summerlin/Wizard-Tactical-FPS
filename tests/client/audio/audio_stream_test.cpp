@@ -1,6 +1,5 @@
-// engine/audio streams: music loop seam, non-looping end, Ogg Vorbis with
-// resampling, track switches and stops without clicks or underruns, and the
-// ambience stream on the sfx bus.
+// engine/audio streams: music loop seam, non-looping end, Ogg Vorbis with resampling, track switches and stops without
+// clicks or underruns, and the ambience stream on the sfx bus.
 #include <doctest.h>
 
 #include <filesystem>

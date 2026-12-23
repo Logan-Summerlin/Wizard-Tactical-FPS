@@ -1,6 +1,5 @@
-// engine/audio system behaviour: the SPSC command queue (threaded), queue
-// overflow handling, console commands, snd_restart, unloading, the realtime
-// null device and the fallback when no output device can be opened.
+// engine/audio system behaviour: the SPSC command queue (threaded), queue overflow handling, console commands,
+// snd_restart, unloading, the realtime null device and the fallback when no output device can be opened.
 #include <doctest.h>
 
 #include <chrono>

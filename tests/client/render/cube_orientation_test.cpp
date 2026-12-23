@@ -1,7 +1,6 @@
-// Cube map orientation: cube_faces_source_to_api (texture_codec.h) must turn
-// README-convention sky faces (tools/content_gen/README.md) into API faces
-// that the GL/D3D cube rules sample correctly with the ENGINE direction -
-// the convention texc --cubemap uses for .gtex cubes.
+// Cube map orientation: cube_faces_source_to_api (texture_codec.h) must turn README-convention sky faces into API faces
+// that the GL/D3D cube rules sample correctly with the ENGINE direction - the convention texc --cubemap uses for .gtex
+// cubes.
 #include <doctest.h>
 
 #include <algorithm>
@@ -24,7 +23,7 @@ const double kT[6][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {1, 0, 0}, 
 
 double dot(const double* a, const double* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 
-// Source texel id for direction d (README rules).
+// Source texel id for direction d.
 int sample_source(const double d[3]) {
     int best = 0;
     double best_dot = -1e9;
@@ -110,9 +109,8 @@ TEST_CASE("cube faces: README source faces become engine-direction API faces") {
         }
     for (int c : seen) CHECK(c == 1);
 
-    // Named directions: straight ahead is the centre of ft, up is up, ...
-    // (Offset slightly: an exact axis hits the corner shared by 4 texels of
-    // an even-sized face, where either rounding is correct.)
+    // Named directions: straight ahead is the centre of ft, up is up, ... (Offset slightly: an exact axis hits the
+    // corner shared by 4 texels of an even-sized face, where either rounding is correct.)
     const double ahead[3] = {1, 0.013, 0.021}, left[3] = {0.017, 1, 0.011}, up[3] = {0.019, 0.023, 1};
     CHECK(sample_api(api, ahead) == sample_source(ahead));
     CHECK(sample_api(api, left) == sample_source(left));
@@ -121,9 +119,8 @@ TEST_CASE("cube faces: README source faces become engine-direction API faces") {
     CHECK(sample_source(left) / (kSize * kSize) == 2);   // lf
     CHECK(sample_source(up) / (kSize * kSize) == 4);     // up
 
-    // Random directions away from face edges (where both rules may round to
-    // different neighbouring faces): the hardware lookup with the engine
-    // direction lands on the same source texel as the README rules.
+    // Random directions away from face edges (where both rules may round to different neighbouring faces): the hardware
+    // lookup with the engine direction lands on the same source texel as the README rules.
     Rng rng(0xC0BE);
     int checked = 0;
     for (int i = 0; i < 20000; ++i) {

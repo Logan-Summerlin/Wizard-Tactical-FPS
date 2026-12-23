@@ -1,17 +1,4 @@
-// Fuzz target: .gpk pack reader from memory (engine/fs/gpk_reader.h).
-//
-// Input: byte 0 = flags, then the pack image.
-//   flags & 1  fix-up: recompute every in-range entry's path_hash from its
-//              name, sort the TOC by path_hash and recompute the manifest
-//              checksum, so mutations get past the hash checks and reach the
-//              structural validation, lookup and decompression code;
-//   flags & 2  fix-up also recomputes content_hash of stored entries;
-//   flags & 4  open_memory(copy = true) instead of reading in place;
-//   flags & 8  read() verifies content hashes.
-// For a pack that opens: every entry's name is found again by find(), its
-// data is read (LZ4 entries decompressed into a buffer of exactly `size`
-// bytes) and read_into() rejects a too-small buffer. Nothing touches the
-// filesystem.
+// Fuzz target: .gpk pack reader from memory (engine/fs/gpk_reader.h). Input: byte 0 = flags, then the pack image.
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>

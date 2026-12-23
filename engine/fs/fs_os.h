@@ -1,13 +1,6 @@
-// Internal operating-system layer of engine/fs (implemented in fs_os_posix.cpp
-// and fs_os_win32.cpp). Not part of the public VFS API: other modules go
-// through engine/fs/fs.h. Tools (pakc) and tests may use it for real-path
-// work, but must keep to these few calls.
-//
-// Paths are UTF-8 with '/' (Windows also accepts '\'). Windows converts to
-// UTF-16 internally and uses the wide APIs, so non-ASCII user directories
-// work. Paths longer than kMaxRealPath-1 bytes are refused.
-//
-// Every function is safe to call from any thread (no shared state).
+// Internal operating-system layer of engine/fs (implemented in fs_os_posix.cpp and fs_os_win32.cpp). Not part of the
+// public VFS API: other modules go through engine/fs/fs.h. Tools (pakc) and tests may use it for real-path work, but
+// must keep to these few calls. Every function is safe to call from any thread (no shared state).
 #pragma once
 
 #include <cstdint>
@@ -28,9 +21,8 @@ struct FileStat {
 // false when the path does not exist (or cannot be queried). Follows links.
 bool stat(const char* path, FileStat* out);
 
-// Calls fn for each entry of a directory ('.' and '..' excluded). fn returns
-// false to stop early. `is_dir` follows symbolic links. Returns false if the
-// directory cannot be opened.
+// Calls fn for each entry of a directory ('.' and '..' excluded). fn returns false to stop early. `is_dir` follows
+// symbolic links. Returns false if the directory cannot be opened.
 using ListDirFn = bool (*)(const char* name, bool is_dir, void* user);
 bool list_dir(const char* path, ListDirFn fn, void* user);
 

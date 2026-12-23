@@ -112,9 +112,7 @@ void append_polygon(Decal& d, const DecalProjector& proj, const Vec3* poly, u32 
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Pure helpers
-// ---------------------------------------------------------------------------
+// ---- Pure helpers ----
 
 DecalProjector decal_make_projector(Vec3 origin, Vec3 normal, f32 half_size, f32 half_depth, f32 rotation_deg) {
     DecalProjector p;
@@ -191,9 +189,7 @@ Vec2 decal_uv(const DecalProjector& p, Vec3 point) {
     return Vec2(0.5f + dot(d, p.right) / (2.0f * p.half_size), 0.5f - dot(d, p.up) / (2.0f * p.half_size));
 }
 
-// ---------------------------------------------------------------------------
-// Placement
-// ---------------------------------------------------------------------------
+// ---- Placement ----
 
 bool decal_add(const DecalDesc& desc) {
     DecalState& s = dst();

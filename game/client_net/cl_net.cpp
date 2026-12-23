@@ -1,4 +1,4 @@
-// NetClient (see cl_net.h; docs/design/netcode.md 6-8).
+// NetClient (see cl_net.h).
 #include "game/client_net/cl_net.h"
 
 #include <cmath>
@@ -28,10 +28,10 @@ namespace {
 constexpr u32 kMaxCmdsPerFrame = 8;  // command burst cap (after a clock jump)
 constexpr f64 kResnapTicks = 16.0;   // command clock farther than this from its target: snap
 constexpr f64 kMaxFrameSeconds = 0.25;
-constexpr f32 kMaxSmoothDistance = 64.0f;   // larger corrections snap
-constexpr f32 kMaxExtrapolateTicks = 2.0f;  // PROJECT_PLAN 8.6
-constexpr u32 kLeadWindow = 64;             // snapshots per command-lead evaluation (1 s)
-constexpr f32 kLeadMax = 32.0f;             // command lead bounds (ticks relative to the received server time)
+constexpr f32 kMaxSmoothDistance = 64.0f;  // larger corrections snap
+constexpr f32 kMaxExtrapolateTicks = 2.0f;
+constexpr u32 kLeadWindow = 64;  // snapshots per command-lead evaluation (1 s)
+constexpr f32 kLeadMax = 32.0f;  // command lead bounds (ticks relative to the received server time)
 constexpr f32 kLeadMin = -32.0f;
 constexpr f32 kLeadMaxStep = 2.0f;     // largest lead reduction per window
 constexpr f64 kClockSlew = 0.05;       // command clock rate within 1 +- this
@@ -79,7 +79,7 @@ grim::Status VfsMapProvider::load(std::string_view name, u64 checksum, grim::Bsp
     return map.load(bytes->span(), grim::MemTag::Map, name);
 }
 
-// ---- Internal state ---------------------------------------------------------------------------------------
+// ---- Internal state ----
 
 struct NetClient::Frame {
     bool valid = false;
@@ -121,7 +121,7 @@ struct NetClient::Impl {
     f64 now = 0.0;
 };
 
-// ---- Lifetime -------------------------------------------------------------------------------------------------
+// ---- Lifetime ----
 
 NetClient::NetClient() = default;
 
@@ -172,7 +172,7 @@ grim::Span<const SnapshotEntity> NetClient::latest_entities() const {
     return grim::Span<const SnapshotEntity>(impl_->ring + f->entity_pos % kEntityRingSize, f->entity_count);
 }
 
-// ---- Connection ----------------------------------------------------------------------------------------------
+// ---- Connection ----
 
 grim::Status NetClient::connect(grim::Transport& transport, const grim::NetAddress& address) {
     if (!impl_) return grim::make_error(grim::ErrorCode::InvalidArgument, "NetClient::connect before init");
@@ -276,7 +276,7 @@ void NetClient::reset_game_state() {
     view_ = LocalView{};
 }
 
-// ---- Frame -------------------------------------------------------------------------------------------------------------
+// ---- Frame ----
 
 void NetClient::update(f64 now, CmdSource* input) {
     released_count_ = 0;
@@ -613,10 +613,8 @@ void NetClient::handle_snapshot(const u8* data, u32 size, f64 now) {
         if (depth < lead_window_min_) lead_window_min_ = depth;
         if (depth > lead_window_high_) lead_window_high_ = depth;
         if (++lead_window_count_ >= kLeadWindow) {
-            // Closed loop on the server's playout buffer: keep its minimum
-            // depth over the window at cl_cmd_margin commands (jitter and loss
-            // slack) and not more (every buffered command is a tick of input
-            // latency).
+            // Closed loop on the server's playout buffer: keep its minimum depth over the window at cl_cmd_margin
+            // commands (jitter and loss slack) and not more (every buffered command is a tick of input latency).
             const f32 target = config_.cmd_margin_ticks < 0.0f ? 0.0f : config_.cmd_margin_ticks;
             const f32 min_depth = static_cast<f32>(lead_window_min_);
             if (lead_window_starved_) {
@@ -642,7 +640,7 @@ void NetClient::handle_snapshot(const u8* data, u32 size, f64 now) {
     reconcile_pending_ = true;
 }
 
-// ---- Prediction --------------------------------------------------------------------------------------------------
+// ---- Prediction ----
 
 void NetClient::reconcile(const Frame& frame) {
     ++stats_.reconciles;
@@ -805,10 +803,9 @@ void NetClient::generate_commands(f64 now, f64 dt, CmdSource* input) {
     GRIM_UNUSED(now);
     grim::ClockSync& sync = impl_->sync;
     if (!input || !sync.synced() || !have_snapshot_) return;
-    // The command clock runs at the server's tick rate (the received server
-    // time, drift-corrected by ClockSync) plus a lead that the server's
-    // command buffer reports steer (see handle_snapshot): only the number of
-    // commands produced matters to the server, which runs one per tick.
+    // The command clock runs at the server's tick rate (the received server time, drift-corrected by ClockSync) plus a
+    // lead that the server's command buffer reports steer (see handle_snapshot): only the number of commands produced
+    // matters to the server, which runs one per tick.
     const f64 rate = static_cast<f64>(gamestate_.tick_rate ? gamestate_.tick_rate : 64);
     const f64 target = sync.received_server_time() * rate + static_cast<f64>(lead_adjust_);
     if (!cmd_clock_valid_) {
@@ -876,7 +873,7 @@ void NetClient::generate_commands(f64 now, f64 dt, CmdSource* input) {
     if (generated > 1) ++stats_.cmd_bursts;
 }
 
-// ---- Interpolation -------------------------------------------------------------------------------------------------
+// ---- Interpolation ----
 
 void NetClient::interpolate(f64 now) {
     GRIM_UNUSED(now);
@@ -968,7 +965,7 @@ void NetClient::release_events() {
     }
 }
 
-// ---- Local view and statistics ------------------------------------------------------------------------------------------
+// ---- Local view and statistics ----
 
 void NetClient::update_local_view(f64 now) {
     if (!has_server_player_) {

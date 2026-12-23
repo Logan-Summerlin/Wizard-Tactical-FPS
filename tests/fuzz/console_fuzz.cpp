@@ -1,11 +1,6 @@
-// Fuzz target: console model (engine/core/console.h): the scrollback buffer
-// fed with arbitrary text (line splitting, hard wrapping, ring overwrite) and
-// the line editor driven by a sequence of edit operations (cursor movement,
-// word jumps, history, submit, tab completion against the real command and
-// cvar registry). Nothing is executed: submit() only returns the line.
-//
-// Input: byte 0 = scrollback capacity (1..64 lines); then operations, each an
-// opcode byte followed by its operands (see the switch).
+// Fuzz target: console model (engine/core/console.h): the scrollback buffer fed with arbitrary text (line splitting,
+// hard wrapping, ring overwrite) and the line editor driven by a sequence of edit operations (cursor movement, word
+// jumps, history, submit, tab completion against the real command and cvar registry).
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>

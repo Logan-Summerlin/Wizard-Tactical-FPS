@@ -1,17 +1,6 @@
-// Mover long-run behaviour (QA principles section 6, "Physics: numerical
-// drift"; section 5, stress): movers evaluate their position from the tick
-// count, so hundreds of cycles must reproduce exactly the same positions,
-// and riders must not drift or sink relative to what carries them.
-//
-//   * a door opened 500 times follows a bit-identical trajectory every cycle
-//     and returns exactly to its closed position;
-//   * a player riding a lift (a vertical toggle door fired 600 times) and a
-//     low-trigger plat (300 rides) stays within one rider grid step (1/1024 u,
-//     game/shared/mover_push.h) of its starting offset to the platform, keeps
-//     exactly the same offset after every cycle once the first cycle has
-//     rounded its position onto the grid, stays grounded, never ends inside
-//     solid and is never hurt. (Before the fix the lift rider sank 6e-5 u per
-//     cycle and the lift jammed after ~512 cycles.)
+// Mover long-run behaviour ("Physics: numerical drift", section 5, stress): movers evaluate their position from the
+// tick count, so hundreds of cycles must reproduce exactly the same positions, and riders must not drift or sink
+// relative to what carries them.
 #include <doctest.h>
 
 #include <cstring>
@@ -120,9 +109,8 @@ TEST_CASE("mover stress: a door cycled 500 times repeats a bit-identical traject
 }
 
 TEST_CASE("mover stress: a rider on a lift fired 600 times does not drift or sink (regression)") {
-    // Before mover_push.h the rider sank ~6e-5 u per cycle (float rounding of
-    // origin += delta); after ~512 cycles its hull reached the lift, which
-    // then could not close any more (blocked) and crushed it.
+    // Before mover_push.h the rider sank ~6e-5 u per cycle (float rounding of origin += delta); after ~512 cycles its
+    // hull reached the lift, which then could not close any more (blocked) and crushed it.
     const MoverMap m = build_mover_map();
     auto w = gtest::make_world(m.bytes);
     REQUIRE(w->add_player("rider", kTeamNone, true) == 0);

@@ -103,7 +103,7 @@ NetClientConfig net_config() {
     return c;
 }
 
-// ---- Map binding -----------------------------------------------------------------------------------------------
+// ---- Map binding ----
 
 void unbind_map() {
     ClientState& s = cs();
@@ -181,7 +181,7 @@ void sync_map_binding() {
     unbind_map();
 }
 
-// ---- Connections ------------------------------------------------------------------------------------------------
+// ---- Connections ----
 
 void stop_listen_server() {
     ClientState& s = cs();
@@ -262,8 +262,8 @@ bool start_listen_server() {
     sv_init(ServerConfig{.dedicated = false});
     NetServerConfig nc;
     nc.server_info.assign("listen server");
-    // Loopback only: the local player is the one network client (bots live in the
-    // world, not on the network). Keeps the client inside its Network budget (ADR-0011).
+    // Loopback only: the local player is the one network client (bots live in the world, not on the network). Keeps the
+    // client inside its Network budget.
     nc.max_clients = 1;
     if (!s.server->running()) {
         if (grim::Status st = s.server->start(*s.sv_loop, nc); !st) {
@@ -278,7 +278,7 @@ bool start_listen_server() {
     return true;
 }
 
-// ---- Commands ------------------------------------------------------------------------------------------------------
+// ---- Commands ----
 
 void connect_remote(std::string_view host, std::string_view secret, const char* side) {
     ClientState& s = cs();
@@ -338,12 +338,11 @@ void cmd_disconnect(const grim::CmdArgs&) {
     disconnect_all("disconnect");
 }
 
-// The listen server normally starts on its own (cl_init, after a demo or a
-// disconnect); game/server's `map` then loads into it and ListenHook connects
-// the local client.
+// The listen server normally starts on its own (cl_init, after a demo or a disconnect); game/server's `map` then loads
+// into it and ListenHook connects the local client.
 void cmd_listen(const grim::CmdArgs&) { start_listen_server(); }
 
-// ---- Frame -------------------------------------------------------------------------------------------------------------
+// ---- Frame ----
 
 bool build_net_frame(ClientFrame* f) {
     ClientState& s = cs();
@@ -559,8 +558,6 @@ void cl_update(f64 dt) {
     if (!s.listen && !s.remote) start_listen_server();
 
     // Cheats on a remote server follow the server's rules (a listen server's sv_cheats sets them itself).
-    // Without them, whatever a cheat turned on goes off at once (it could have been enabled in the
-    // same command buffer as a local sv_cheats change, before the server's rules arrived).
     if (s.remote && s.net->active()) {
         const bool allowed = s.net->rules().cheats != 0;
         grim::cvar_set_cheats_allowed(allowed);

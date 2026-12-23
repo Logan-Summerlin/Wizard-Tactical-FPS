@@ -1,30 +1,4 @@
 // GPU buffers with budget tracking (MemTag::RenderBuffers by default).
-//
-// Static geometry (the whole map's vertex and index buffers, model LODs) is
-// immutable and created once at load:
-//
-//   GpuBuffer vb = gpu_buffer_create(BufferKind::Vertex, verts.data(), verts.size_bytes(), "world.vb");
-//   ...
-//   gpu_buffer_destroy(&vb);
-//
-// Dynamic geometry (sprites, particles, beams, decals, HUD) goes through a
-// StreamBuffer, a per-frame streaming buffer (PROJECT_PLAN 6.12: one upload
-// per buffer per frame). Producers reserve space on the CPU side during the
-// frame, then the first consumer uploads everything at once and binds with
-// offsets:
-//
-//   static StreamBuffer g_particles;          // init once: g_particles.init(BufferKind::Vertex, 512 * kKiB, "fx.particles");
-//   StreamAlloc a = g_particles.alloc(n * sizeof(ParticleVertex), 4);
-//   if (a.ptr) { fill(a.ptr); draw later with offset a.offset }
-//   ...in the stage:
-//   bindings.vertex_buffers[0] = g_particles.flush();     // uploads once (later calls return the same buffer)
-//   bindings.vertex_buffer_offsets[0] = (int)a.offset;
-//
-// sokol_gfx write-transient semantics apply: after a StreamBuffer has been
-// flushed (uploaded and bound) in a frame, further alloc() calls in the same
-// frame fail (return a null pointer, logged once) until the next
-// render_begin_frame, which resets every StreamBuffer automatically. Use a
-// separate StreamBuffer per producer that flushes at a different time.
 #pragma once
 
 #include <sokol_gfx.h>

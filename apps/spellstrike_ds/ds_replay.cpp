@@ -1,23 +1,5 @@
-// Dedicated server console commands for canonical state dumps and replay
-// verification (game/server/sv_state_dump.h, game/server/sv_replay.h;
-// tests/golden/replay/README.md, tools/ci/replay.py).
-//
-//   state_dump [file]
-//       Writes the canonical state dump of the running world to `file` (a
-//       real path), or prints it to the log without an argument.
-//   replay_check <demo.gdem> <expected.checkpoints> [actual.checkpoints]
-//       Re-simulates the demo in a separate world, dumps the state at the
-//       expected checkpoint ticks and compares within the dump tolerances
-//       (the gate). Per-tick world hashes are compared with the recorded ones
-//       (informational across compilers, ADR-0012). Optionally writes the
-//       actual checkpoints for inspection. Ends with one machine-readable line:
-//         replay_check: RESULT status=pass|fail|error check=<what> key=value ...
-//   replay_checkpoints <demo.gdem> <out.checkpoints> [interval] [reason...]
-//       Writes the checkpoint file of a demo (explicit golden updates only:
-//       tools/ci/replay.py --update --reason).
-//
-// Paths are real file system paths (not the VFS); the maps come from the VFS
-// (-basedir). These are diagnostics: they allocate and run between ticks.
+// Dedicated server console commands for canonical state dumps and replay verification (game/server/sv_state_dump.h,
+// game/server/sv_replay.h, tools/ci/replay.py).
 #include <cstdio>
 
 #include "engine/core/cmd.h"

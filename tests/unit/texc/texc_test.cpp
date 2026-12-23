@@ -1,6 +1,5 @@
-// texc: block compression quality (own reference decoders), mip chains,
-// palette quantisation, gamma-correct filtering, alpha coverage, cube map
-// face orientation, .gtex headers and the command line.
+// texc: block compression quality (own reference decoders), mip chains, palette quantisation, gamma-correct filtering,
+// alpha coverage, cube map face orientation, .gtex headers and the command line.
 #include <doctest.h>
 
 #include <atomic>
@@ -25,10 +24,8 @@ using texc::Image;
 
 namespace {
 
-// ---------------------------------------------------------------------------
-// Reference block decoders (written from the BCn format description, not
+// ---- Reference block decoders (written from the BCn format description, not ----
 // shared with texc or rgbcx).
-// ---------------------------------------------------------------------------
 
 void rgb565(uint16_t c, int out[3]) {
     const int r = (c >> 11) & 31, g = (c >> 5) & 63, b = c & 31;
@@ -371,10 +368,9 @@ TEST_CASE("texc: palette quantisation") {
             img.rgba = level;
             CHECK(texc::count_colors(img) <= static_cast<size_t>(n));
         }
-        // Linear-light quantisation of a noisy full-gamut image; for scale,
-        // PIL's sRGB median cut scores about 31.6 / 26.8 / 21.8 dB on a
-        // similar image (linear-light clustering spends fewer entries on
-        // dark colours, which costs ~1.5 dB of sRGB PSNR).
+        // Linear-light quantisation of a noisy full-gamut image; for scale, PIL's sRGB median cut scores about 31.6 /
+        // 26.8 / 21.8 dB on a similar image (linear-light clustering spends fewer entries on dark colours, which costs
+        // ~1.5 dB of sRGB PSNR).
         const Image dec = ref_decode(t.data[0][0], Format::RGBA8, 64, 64);
         const double p = psnr(noisy, dec, 0, 3);
         MESSAGE(n << " colours: PSNR " << p << " dB");
@@ -405,9 +401,8 @@ TEST_CASE("texc: palette quantisation") {
 }
 
 TEST_CASE("texc: alpha-tested mips preserve coverage") {
-    // Foliage-like cut-out: thin random twigs on a transparent background.
-    // Plain box filtering spreads each one-texel twig over the lower mips,
-    // so their alpha falls below the 0.5 test and the twigs vanish.
+    // Foliage-like cut-out: thin random twigs on a transparent background. Plain box filtering spreads each one-texel
+    // twig over the lower mips, so their alpha falls below the 0.5 test and the twigs vanish.
     Image img = make_image(64, 64, 8, false);
     for (size_t i = 3; i < img.rgba.size(); i += 4) img.rgba[i] = 0;
     std::mt19937 rng(42);
@@ -484,8 +479,7 @@ TEST_CASE("texc: cube map faces sample correctly with engine directions") {
     }
     const std::array<Image, 6> cube = texc::assemble_cubemap(sky);
 
-    // The asset convention (tools/content_gen/README.md): face F, image right
-    // R, image top T, engine axes (+X forward, +Y left, +Z up).
+    // The asset convention: face F, image right R, image top T, engine axes (+X forward, +Y left, +Z up).
     struct Conv {
         double f[3], r[3], t[3];
     };

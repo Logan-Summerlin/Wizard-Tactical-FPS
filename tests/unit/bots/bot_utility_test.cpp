@@ -1,8 +1,6 @@
-// Bot utility use (game/server/bot_utility.h, bots.md 6): the throw solver
-// lands each utility where it aims (and its aim flies there again), and
-// utilities are told apart by their definitions (a throw without gravity, the Rime Rune, is aimed
-// straight at the point). That bots buy and throw
-// each utility in matches is the headless check (bot_matches.py, bots.md 8).
+// Bot utility use (game/server/bot_utility.h): the throw solver lands each utility where it aims (and its aim flies
+// there again), and utilities are told apart by their definitions (a throw without gravity, the Rime Rune, is aimed
+// straight at the point). That bots buy and throw each utility in matches is the headless check (bot_matches.py).
 #include <doctest.h>
 
 #include "bot_test_util.h"

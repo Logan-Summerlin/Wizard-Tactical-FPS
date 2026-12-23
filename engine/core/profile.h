@@ -1,27 +1,4 @@
 // Profiling hooks.
-//
-// Tracy (dev builds, -DGRIM_TRACY=ON defines TRACY_ENABLE):
-//   GRIM_PROFILE_SCOPE("name")   zone for the enclosing scope (string literal)
-//   GRIM_PROFILE_FUNCTION()      zone named after the function
-//   GRIM_PROFILE_FRAME_MARK()    end of a frame
-//   GRIM_PROFILE_THREAD("name")  names the calling thread
-// Without Tracy all four compile to nothing. Use at most ONE scope/function
-// zone per C++ scope (Tracy declares fixed-name locals); open a nested block
-// for a second zone.
-//
-// Built-in counters for r_speeds-style overlays (always available):
-//
-//   static grim::ProfileCounter g_world_draw("world");   // registers itself
-//   void draw_world() {
-//       GRIM_PROFILE_COUNTER(g_world_draw);              // times this scope
-//       ...
-//   }
-//   // once per frame, from the main loop:
-//   grim::profile_counters_end_frame();
-//   // overlay: counter.last_ms(), counter.average_ms(), counter.last_calls()
-//
-// Counters accumulate atomically, so scopes may run on worker threads;
-// end_frame and the readers belong to the main thread.
 #pragma once
 
 #include <atomic>

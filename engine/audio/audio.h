@@ -1,39 +1,4 @@
-// Grimoire audio v1 (PROJECT_PLAN 12, ADR-0009). Full guide: docs/design/audio.md.
-//
-//   grim::AudioConfig config;                       // 48 kHz stereo, snd_voices voices
-//   config.null_device = grim::cmdline_has("-nosound");
-//   config.null_device_realtime = true;              // headless game: advance with wall time
-//   grim::audio_init(config);                        // never fails hard: falls back to a null device
-//   grim::sound_defs_load("sounds/sounds.gdf");      // parses + precaches every definition
-//   grim::audio_set_occlusion_fn(&trace_occlusion, world);
-//   ...
-//   grim::SoundDefId step = grim::sound_def_find("player/footstep_stone1");   // at load time
-//   grim::VoiceHandle h = grim::sound_play(step, grim::PlayParams::at(origin));
-//   ...
-//   grim::audio_update(listener);                    // once per frame, main thread
-//   ...
-//   grim::audio_shutdown();
-//
-// Threading
-//   Every function here is MAIN-THREAD ONLY. The mixer runs in the device
-//   callback on the audio thread; the main thread talks to it through a
-//   lock-free SPSC command queue and reads its published state (finished
-//   voices, effective gains, stream positions, statistics) through atomics.
-//   The callback never locks, logs or allocates.
-//
-// Voices
-//   A fixed pool (snd_voices, 16..64, default 48; 32 on the Low preset) is
-//   allocated by the main thread when a sound starts, so a VoiceHandle is
-//   valid immediately. When the pool is full the new sound steals the voice
-//   with the lowest (class rank, priority), then the quietest estimated gain,
-//   then the oldest start; objective voices are never stolen, and a sound
-//   never steals a voice that outranks it (it is dropped instead). Stolen and
-//   stopped voices fade out over 10 ms on the audio thread (no clicks).
-//
-// Offline mixing (tests, tools)
-//   audio_init with null_device = true (and null_device_realtime = false)
-//   opens no device; audio_mix_offline() then renders the exact mixer output
-//   synchronously on the calling thread, so tests are deterministic.
+// Grimoire audio v1. Full guide.
 #pragma once
 
 #include <string_view>
@@ -48,9 +13,7 @@
 
 namespace grim {
 
-// ---------------------------------------------------------------------------
-// Cvars (registered by engine/audio)
-// ---------------------------------------------------------------------------
+// ---- Cvars (registered by engine/audio) ----
 //   volume              master volume 0..1 (ARCHIVE, default 0.8)
 //   snd_sfxvolume       sound effects and ambience bus 0..1 (ARCHIVE, 1)
 //   snd_musicvolume     music bus 0..1 (ARCHIVE, 0.6)
@@ -66,9 +29,7 @@ extern Cvar snd_voices;
 extern Cvar snd_period_ms;
 extern Cvar snd_occlusion;
 
-// ---------------------------------------------------------------------------
-// Limits
-// ---------------------------------------------------------------------------
+// ---- Limits ----
 inline constexpr u32 kAudioMaxVoices = 64;
 inline constexpr u32 kAudioMinVoices = 1;     // AudioConfig::voices (the cvar enforces 16..64)
 inline constexpr u32 kAudioMaxSounds = 4096;  // loaded sound assets
@@ -84,31 +45,24 @@ inline constexpr f32 kAudioMaxPitch = 8.0f;
 // Occlusion queries per second (audio_update).
 inline constexpr f32 kAudioOcclusionHz = 15.0f;
 
-// ---------------------------------------------------------------------------
-// Initialisation
-// ---------------------------------------------------------------------------
+// ---- Initialisation ----
 
 struct AudioConfig {
     u32 sample_rate = 48000;  // mixer and device rate; sounds are resampled to it at load
     u32 channels = 2;         // output channels: only stereo is supported in v1
     u32 voices = 0;           // 0 = snd_voices; otherwise clamped to [1, 64] (tests)
-    // No output device (headless, CI, -nosound). Nothing is opened; the mixer
-    // only advances through audio_mix_offline() or, with null_device_realtime,
-    // by wall-clock time in audio_update() (voices finish, nothing is mixed).
+    // No output device (headless, CI, -nosound). Nothing is opened; the mixer only advances through audio_mix_offline()
+    // or, with null_device_realtime, by wall-clock time in audio_update() (voices finish, nothing is mixed).
     bool null_device = false;
     bool null_device_realtime = false;
     u32 period_ms = 0;  // device period; 0 = snd_period_ms
     u32 periods = 2;    // device periods (buffer = period_ms * periods)
-    // Tests only: open miniaudio's silent "null" backend as the output device
-    // (a real callback thread at real-time pace, no hardware). Normally that
-    // backend is excluded so a missing device falls back to our null device.
+    // Tests only: open miniaudio's silent "null" backend as the output device (a real callback thread at real-time
+    // pace, no hardware). Normally that backend is excluded so a missing device falls back to our null device.
     bool use_null_backend = false;
 };
 
-// Opens the playback device (f32 stereo, miniaudio) whose callback runs the
-// mixer. If no device can be opened, logs a warning and continues with a
-// realtime null device: audio_init only fails for invalid arguments or when
-// the mixer memory cannot be allocated. Re-initialises when already running
+// Opens the playback device (f32 stereo, miniaudio) whose callback runs the mixer. Re-initialises when already running
 // (sounds and definitions are unloaded).
 Status audio_init(const AudioConfig& config);
 // Stops the device and frees every sound, definition and stream.
@@ -118,16 +72,13 @@ bool audio_initialized();
 bool audio_has_device();
 // Effective configuration (voices, period resolved; null_device set after a fallback).
 const AudioConfig& audio_config();
-// snd_restart: re-opens the device with the current cvars (snd_voices,
-// snd_period_ms). Loaded sounds and definitions are kept; playing voices
-// stop; music and ambience streams continue.
+// snd_restart: re-opens the device with the current cvars (snd_voices, snd_period_ms). Loaded sounds and definitions
+// are kept; playing voices stop; music and ambience streams continue.
 Status audio_restart();
 
-// Once per frame on the main thread, after the camera is final: pushes the
-// listener and the bus volumes to the mixer, runs occlusion queries at 15 Hz
-// (and for every new positional sound at sound_play), retries commands that
-// did not fit in the queue, refills the music/ambience stream buffers and
-// reconciles finished voices. The listener basis is re-normalised.
+// Once per frame on the main thread, after the camera is final: pushes the listener and the bus volumes to the mixer,
+// runs occlusion queries at 15 Hz (and for every new positional sound at sound_play), retries commands that did not fit
+// in the queue, refills the music/ambience stream buffers and reconciles finished voices.
 void audio_update(const AudioListener& listener);
 // Listener from a view origin and view angles (angle_vectors).
 AudioListener audio_listener_from_angles(Vec3 position, const Angles& angles);
@@ -135,20 +86,16 @@ AudioListener audio_listener_from_angles(Vec3 position, const Angles& angles);
 // master bus fades to silence while unfocused.
 void audio_set_focused(bool focused);
 
-// Occlusion query: returns 0 (clear line) .. 1 (fully occluded) for a
-// listener and a source position, typically from 1-3 BSP traces. Called on
-// the main thread by audio_update (15 Hz per audible positional voice) and
-// by sound_play. nullptr disables occlusion.
+// Occlusion query: returns 0 (clear line) .. Called on the main thread by audio_update (15 Hz per audible positional
+// voice) and by sound_play. nullptr disables occlusion.
 using AudioOcclusionFn = f32 (*)(Vec3 listener, Vec3 source, void* user);
 void audio_set_occlusion_fn(AudioOcclusionFn fn, void* user);
 // Makes the next audio_update run the occlusion queries regardless of the
 // 15 Hz timer (tests, teleports).
 void audio_request_occlusion_update();
 
-// Null device only: renders `frames` frames of interleaved stereo f32 into
-// `out_interleaved` by running the mixer synchronously on the calling thread
-// (stream buffers are refilled between internal chunks). Returns false (and
-// writes nothing) when a real device is running or audio is not initialised.
+// Null device only: renders `frames` frames of interleaved stereo f32 into `out_interleaved` by running the mixer
+// synchronously on the calling thread (stream buffers are refilled between internal chunks).
 bool audio_mix_offline(f32* out_interleaved, u32 frames);
 
 struct AudioStats {
@@ -174,9 +121,7 @@ struct AudioStats {
 };
 AudioStats audio_stats();
 
-// ---------------------------------------------------------------------------
-// Sound assets
-// ---------------------------------------------------------------------------
+// ---- Sound assets ----
 
 struct SoundId {
     u32 value = 0;  // 0 = invalid
@@ -193,11 +138,9 @@ struct SoundInfo {
     u64 bytes = 0;  // decoded PCM bytes
 };
 
-// Loads (or returns the cached) sound at a virtual path: the whole file is
-// read through the VFS and decoded with miniaudio (WAV, FLAC, MP3, Ogg
-// Vorbis) to 16-bit PCM at the device rate, mono or stereo (more channels
-// are downmixed to stereo). Load-time API. Returns an invalid id (and logs
-// an error) on failure; sound_try_load returns the error instead.
+// Loads (or returns the cached) sound at a virtual path: the whole file is read through the VFS and decoded with
+// miniaudio (WAV, FLAC, MP3, Ogg Vorbis) to 16-bit PCM at the device rate, mono or stereo (more channels are downmixed
+// to stereo).
 SoundId sound_load(std::string_view path);
 Result<SoundId> sound_try_load(std::string_view path);
 // Decodes an in-memory file (tools, tests). `name` is the cache key.
@@ -205,14 +148,11 @@ Result<SoundId> sound_load_memory(std::string_view name, const void* data, usize
 // nullptr for invalid ids.
 const SoundInfo* sound_info(SoundId id);
 u32 sound_count();
-// Stops every voice (immediately, synchronised with the mixer) and frees all
-// decoded sounds. Definitions stay but lose their sounds until
-// sound_defs_precache() runs.
+// Stops every voice (immediately, synchronised with the mixer) and frees all decoded sounds. Definitions stay but lose
+// their sounds until sound_defs_precache() runs.
 void sound_unload_all();
 
-// ---------------------------------------------------------------------------
-// Sound definitions (sounds.gdf)
-// ---------------------------------------------------------------------------
+// ---- Sound definitions (sounds.gdf) ----
 //   sound "player/footstep_stone1" { file "sounds/player/footstep_stone1.wav"
 //       volume 0.90  loop false  audible 1100  class footstep  priority 8 }
 
@@ -233,10 +173,8 @@ struct SoundDef {
     i32 priority = kSoundPriorityDefault;  // 0..10, higher = more important
 };
 
-// Parses a definitions file (later definitions with the same name replace
-// earlier ones, also across files). With `precache`, every definition's file
-// is loaded now (missing or broken files are logged and leave the definition
-// silent). Fails only when the file cannot be read or parsed.
+// Parses a definitions file (later definitions with the same name replace earlier ones, also across files). Fails only
+// when the file cannot be read or parsed.
 Status sound_defs_load(std::string_view path, bool precache = true);
 // Loads the sounds of every definition that has none yet.
 void sound_defs_precache();
@@ -245,9 +183,7 @@ SoundDefId sound_def_find(std::string_view name);
 const SoundDef* sound_def_get(SoundDefId id);
 u32 sound_def_count();
 
-// ---------------------------------------------------------------------------
-// Playback
-// ---------------------------------------------------------------------------
+// ---- Playback ----
 
 struct VoiceHandle {
     u32 value = 0;  // 0 = invalid; (generation << 8) | (slot + 1)
@@ -264,9 +200,8 @@ struct PlayParams {
     bool loop = false;                           // loop (in addition to the definition's loop flag)
     i32 priority = -1;                           // 0..10 override (< 0: definition / 5)
     SoundClass sound_class = SoundClass::Count;  // override (Count: definition / World)
-    // 'One sound per entity channel' (Quake style): with entity != 0 and
-    // channel != 0 the new sound replaces the voice playing on that pair.
-    // sound_stop_entity(entity) stops every voice of the entity.
+    // 'One sound per entity channel' (Quake style): with entity != 0 and channel != 0 the new sound replaces the voice
+    // playing on that pair. sound_stop_entity(entity) stops every voice of the entity.
     u32 entity = 0;
     i32 channel = 0;
 
@@ -279,17 +214,13 @@ struct PlayParams {
     static PlayParams ui() { return PlayParams(); }
 };
 
-// Starts a sound. Never loads files: a definition whose sound is not loaded
-// plays nothing (warned once). Returns an invalid handle when audio is not
-// initialised, the sound is invalid, the request is dropped by voice
-// stealing rules or the command queue is full.
+// Starts a sound. Never loads files: a definition whose sound is not loaded plays nothing (warned once).
 VoiceHandle sound_play(SoundDefId def, const PlayParams& params = PlayParams());
 VoiceHandle sound_play(SoundId sound, const PlayParams& params = PlayParams());
 // Fades the voice out (10 ms). Invalid or finished handles are ignored.
 void sound_stop(VoiceHandle handle);
-// Moves a positional voice (ignored for 2D voices and non-finite positions).
-// Parameter changes reach the mixer through the queue; if it is full they are
-// kept and re-sent by the next audio_update.
+// Moves a positional voice (ignored for 2D voices and non-finite positions). Parameter changes reach the mixer through
+// the queue; if it is full they are kept and re-sent by the next audio_update.
 void sound_set_position(VoiceHandle handle, Vec3 position);
 // Same scale as PlayParams::volume (0..16); the definition volume still applies.
 void sound_set_volume(VoiceHandle handle, f32 volume);
@@ -302,14 +233,9 @@ f32 sound_effective_gain(VoiceHandle handle);
 void sound_stop_all();
 void sound_stop_entity(u32 entity);
 
-// ---------------------------------------------------------------------------
-// Streams: one music stream and one ambience stream
-// ---------------------------------------------------------------------------
-// The compressed file (Ogg Vorbis, WAV, FLAC, MP3) is read into
-// MemTag::AudioStream memory and decoded on the main thread by audio_update
-// into a ring buffer the mixer consumes. Starting a stream while one plays
-// crossfades: the old one fades out (10 ms) before the new one starts.
-// Music plays on the music bus (snd_musicvolume), ambience on the sfx bus.
+// ---- Streams: one music stream and one ambience stream ----
+// The compressed file (Ogg Vorbis, WAV, FLAC, MP3) is read into MemTag::AudioStream memory and decoded on the main
+// thread by audio_update into a ring buffer the mixer consumes.
 
 Status music_play(std::string_view path, bool loop = true);
 void music_stop(f32 fade_seconds = 0.25f);
@@ -321,12 +247,6 @@ void ambience_stop(f32 fade_seconds = 0.25f);
 void ambience_set_volume(f32 volume);
 bool ambience_is_playing();
 
-// Console commands (registered by engine/audio):
-//   play <def name | sound path>   plays a sound in 2D
-//   stopsound                      stops every sound effect voice
-//   music <path> | music stop      plays/stops the music stream
-//   snd_list                       loaded sounds and their memory
-//   snd_stats                      voices, steals, drops, queue, mixer CPU time
-//   snd_restart                    re-opens the device (snd_voices, snd_period_ms)
+// Console commands (registered by engine/audio).
 
 }  // namespace grim

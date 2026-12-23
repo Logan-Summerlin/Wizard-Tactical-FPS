@@ -1,18 +1,6 @@
-// Property and reference tests for engine/core math on seeded random input:
-//   * Frustum culling is conservative against a double-precision clip-space
-//     reference (a box or sphere holding a point inside the view volume is
-//     never culled; points well inside/outside classify like the reference);
-//   * transform_bounds() contains every transformed point of the box and is
-//     tight (its faces are reached by transformed corners);
-//   * Mat4 identities: inverse / inverse_affine / transpose / associativity,
-//     transform_point against a double-precision product;
-//   * Quat <-> Mat3 agreement, rotation preserves length, slerp stays on the
-//     unit sphere and moves at constant angular speed; angles_to_quat and
-//     angles_to_mat3 agree with angle_vectors for arbitrary angles;
-//   * normalize() of tiny, denormal, huge and zero vectors never yields NaN
-//     and is unit length over the documented range;
-//   * angle wrapping ranges, angle_lerp endpoints and quantize_range error
-//     bounds, including hostile values.
+// Property and reference tests for engine/core math on seeded random input. Frustum culling is conservative against a
+// double-precision clip-space reference (a box or sphere holding a point inside the view volume is never culled; points
+// well inside/outside classify like the reference).
 #include <doctest.h>
 
 #include <cfloat>

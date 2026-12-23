@@ -1,6 +1,6 @@
-// Voice lines and captions (game/client/cl_voice.h): voices.gdf's loader (the shipped file and
-// malformed input), the line table, the pacing rules (one line at a time, the cooldown, the
-// priority lines, hurt), who hears a line (team-only callouts) and the captions' timing.
+// Voice lines and captions (game/client/cl_voice.h): voices.gdf's loader (the shipped file and malformed input), the
+// line table, the pacing rules (one line at a time, the cooldown, the priority lines, hurt), who hears a line
+// (team-only callouts) and the captions' timing.
 #include <cstdio>
 #include <fstream>
 #include <sstream>

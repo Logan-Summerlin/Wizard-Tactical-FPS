@@ -128,9 +128,8 @@ inline void store_entry(std::vector<unsigned char>& pack, unsigned index, const 
     const grim::gpk::Header h = read_header(pack);
     std::memcpy(pack.data() + h.toc_offset + index * sizeof(e), &e, sizeof(e));
 }
-// Recomputes header.manifest_checksum so a deliberately edited TOC gets past
-// the manifest check and exercises the deeper validation.
-// Does nothing when the (possibly damaged) header points outside the image.
+// Recomputes header.manifest_checksum so a deliberately edited TOC gets past the manifest check and exercises the
+// deeper validation. Does nothing when the (possibly damaged) header points outside the image.
 inline void fix_manifest(std::vector<unsigned char>& pack) {
     if (pack.size() < sizeof(grim::gpk::Header)) return;
     grim::gpk::Header h = read_header(pack);

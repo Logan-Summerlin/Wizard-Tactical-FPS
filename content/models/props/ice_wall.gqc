@@ -9,7 +9,7 @@
 // orientation (all bind rotations are identity). modelc converts them to bone space.
 
 model ice_wall {
-    source "models/props/ice_wall.gltf"
+    source "models/props/ice_wall.glb"
     scale 39.3701
     lod 0 "ice_wall"
 }

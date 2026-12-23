@@ -11,9 +11,7 @@
 
 namespace grim {
 
-// ---------------------------------------------------------------------------
-// ConsoleBuffer
-// ---------------------------------------------------------------------------
+// ---- ConsoleBuffer ----
 
 ConsoleBuffer::~ConsoleBuffer() { shutdown(); }
 
@@ -115,9 +113,7 @@ LogLevel ConsoleBuffer::level(u32 i) const {
     return levels_[(head_ + i) % capacity_];
 }
 
-// ---------------------------------------------------------------------------
-// ConsoleInput
-// ---------------------------------------------------------------------------
+// ---- ConsoleInput ----
 
 void ConsoleInput::clear() {
     length_ = cursor_ = 0;

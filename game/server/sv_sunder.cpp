@@ -1,5 +1,4 @@
-// The Sunder rules module: match phases, rounds, economy and the hooks
-// (see sv_sunder.h; docs/design/sunder.md).
+// The Sunder rules module: match phases, rounds, economy and the hooks (see sv_sunder.h).
 #include "game/server/sv_sunder.h"
 
 #include "engine/core/log.h"
@@ -17,7 +16,7 @@ constexpr f32 kKillCreditSeconds = 5.0f;     // economy.md 2.1: falls credit the
 constexpr f32 kAssistDamage = 40.0f;         // damage to a victim that counts as an assist
 constexpr u32 kMaxScratchWorlds = 8;
 
-// ---- Per-world scratch registry -------------------------------------------------------------
+// ---- Per-world scratch registry ----
 
 struct Registry {
     const GameWorld* worlds[kMaxScratchWorlds] = {};
@@ -56,7 +55,7 @@ void hook_map_unload(GameWorld& w, void*) {
     }
 }
 
-// ---- Small helpers ------------------------------------------------------------------------------------
+// ---- Small helpers ----
 
 bool playing_team(u8 team) { return team == kTeamCovenant || team == kTeamWardens; }
 
@@ -119,8 +118,8 @@ void clear_round_entities(GameWorld& w) {
     w.sunder().seed = kNullEntity;
 }
 
-// Timed portcullises (func_portcullis without "starts open"; PROJECT_PLAN 14.4): every round
-// starts with them closing, and they open open_delay seconds after the freeze time ends.
+// Timed portcullises (func_portcullis without "starts open"): every round starts with them closing, and they open
+// open_delay seconds after the freeze time ends.
 template <typename Fn>
 void for_each_timed_gate(GameWorld& w, Fn fn) {
     const u32 hw = w.entities().high_water();
@@ -144,7 +143,7 @@ void time_gates(GameWorld& w) {
     });
 }
 
-// ---- Phases ------------------------------------------------------------------------------------------------
+// ---- Phases ----
 
 void start_round(GameWorld& w);
 
@@ -387,7 +386,7 @@ void apply_player_flags(GameWorld& w) {
     }
 }
 
-// ---- End of the tick: steps 4-8 -----------------------------------------------------------------------
+// ---- End of the tick: steps 4-8 ----
 
 // Living players per side. A side with nobody on it counts as alive: a lone player (or one team of
 // bots) plays rounds out on the clock instead of winning each one by elimination at once.
@@ -462,7 +461,7 @@ void award_mvp(GameWorld& w, u8 winner) {
     if (best >= 0) ++w.player(static_cast<u32>(best))->mvps;
 }
 
-// ---- Hooks ----------------------------------------------------------------------------------------------
+// ---- Hooks ----
 
 void hook_tick_begin(GameWorld& w, void*) {
     if (!game_rules_sunder(w.rules())) return;
@@ -525,7 +524,7 @@ void credit_assists(GameWorld& w, const PlayerComponent& victim, i32 killer) {
     }
 }
 
-// Kill rewards and statistics (economy.md 2.1, sunder-rules.md 8).
+// Kill rewards and statistics.
 void reward_kill(GameWorld& w, u32 victim_slot, const DamageInfo& info) {
     PlayerComponent* v = w.player(victim_slot);
     i32 killer = w.player_slot(info.attacker);
@@ -554,7 +553,7 @@ void reward_kill(GameWorld& w, u32 victim_slot, const DamageInfo& info) {
     credit_assists(w, *v, killer);
 }
 
-// Destroying an enemy minion pays its kill reward (PROJECT_PLAN 9.11: 50 gold).
+// Destroying an enemy minion pays its kill reward.
 void reward_minion_kill(GameWorld& w, EntityHandle victim, const DamageInfo& info) {
     const MinionComponent* m = w.minions().get(victim.index());
     const EntityCore* e = w.entity(victim);
@@ -580,7 +579,7 @@ void hook_player_death(GameWorld& w, EntityHandle victim, const DamageInfo& info
     p->respawn_tick = 0;
     if (!sunder_scratch(w).erupting) reward_kill(w, static_cast<u32>(slot), info);
     sunder_drop_carried(w, static_cast<u32>(slot));
-    // The dead lose everything else: utility, ward, the Sigil (economy.md 2.4).
+    // The dead lose everything else: utility, ward, the Sigil.
     w.clear_inventory(static_cast<u32>(slot));
 }
 
@@ -619,14 +618,14 @@ void hook_entity_free(GameWorld& w, EntityHandle h, void*) {
     if (!game_rules_sunder(w.rules())) return;
     const i32 slot = w.player_slot(h);
     if (slot < 0) return;
-    // A player leaving: the channel stops and what they carry drops (sunder-rules.md 9.1).
+    // A player leaving: the channel stops and what they carry drops.
     sunder_cancel_channel_of(w, static_cast<u32>(slot));
     if (w.player(static_cast<u32>(slot))->alive) sunder_drop_carried(w, static_cast<u32>(slot));
 }
 
 }  // namespace
 
-// ---- Shared with the module's other files -----------------------------------------------------------------
+// ---- Shared with the module's other files ----
 
 SunderScratch& sunder_scratch(const GameWorld& w) {
     Registry& r = registry();
@@ -673,7 +672,7 @@ void sunder_end_round(GameWorld& w, RoundEndReason reason, u8 winner) {
     if (reason == RoundEndReason::Seal) s.sealer = 0;  // completed, not cancelled
     sunder_cancel_channels(w);
     if (winner < kTeamCount && s.score[winner] < 255) ++s.score[winner];
-    // Round income (economy.md 2.1), then the loss levels move.
+    // Round income, then the loss levels move.
     for (u32 slot = 0; slot < kMaxPlayers; ++slot) {
         const PlayerComponent* p = w.player(slot);
         if (!p || !playing_team(p->team)) continue;

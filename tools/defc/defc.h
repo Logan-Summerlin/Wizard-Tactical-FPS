@@ -1,25 +1,4 @@
-// defc: the definition compiler (ADR-0016, docs/design/entity-schema.md).
-// Turns the typed definitions of a project into the files other programs
-// read, and checks them, so editors, docs, CI and the runtime share one
-// source of truth:
-//
-//   defc check <entities.gdf>                         parse and check the schema
-//   defc fgd <entities.gdf> -o <out.fgd> [--check]    TrenchBroom FGD
-//   defc catalogue <entities.gdf> -o <out.md> [--check]
-//                                                     Markdown entity catalogue
-//   defc manifest <game.gdf> [--id <project>]         check a project manifest
-//   defc defs <defschema.gdf> <definitions.gdf>... [--werror] [--content <dir>]
-//                                                     typed checks of definition files
-//                                                     (defs_check.h); --content also checks
-//                                                     that every referenced asset exists
-//
-// --check compares with the existing output instead of writing it and fails
-// (exit 1, "stale: ...") when they differ: CI runs it through
-// `python3 tools/dev.py validate`. Generated files name their source path as
-// given on the command line, so run defc from the repository root.
-//
-// Map validation against the schema lives in grimc (`grimc entities`), which
-// owns the .map parser. Exit codes: 0 success, 1 failure, 2 usage.
+// defc: the definition compiler.
 #pragma once
 
 #include <ostream>

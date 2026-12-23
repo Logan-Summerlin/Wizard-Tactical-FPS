@@ -12,10 +12,10 @@
 #include "engine/render/render.h"
 #include "engine/render/scene.h"
 #include "engine/render/scene_internal.h"
-#include "engine/render/shaders_gen/shadow.glsl.h"
 #include "engine/render/sprite_batch.h"
 #include "engine/render/texture.h"
 #include "engine/render/view.h"
+#include "shaders/shadow.glsl.h"
 
 namespace grim {
 namespace {

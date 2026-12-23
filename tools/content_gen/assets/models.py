@@ -15,16 +15,16 @@ rotations below are therefore expressed about model axes:
 
 Models
 ------
-characters/blockout.gltf   skinned humanoid, 20 joints, Body_LOD0/1/2, the clips of clips.py (the first 7 here)
-viewmodels/v_staff.gltf    first-person arm + staff, 4 joints, 4 animations (drawn for an item without a model)
-viewmodels/v_<item>.gltf   one first-person model per held item, with clips of its own (the viewmodels package)
-props/crate.gltf           rigid 32x32x32 in crate
-props/torch.gltf           rigid wall torch
-props/barrier.gltf         rigid Arcane Barrier slab (MVP M8)
-characters/covenant.gltf   robed mage on the blockout's rig: deep pointed hood, long cloak (Ashen Covenant, MVP M7)
-characters/warden.gltf     robed mage on the blockout's rig: brimmed pointed hat, mantle, cape (Lantern Wardens, MVP M7)
-characters/<name>.gltf     the roster: ten mages on the blockout's rig, five per side (the characters package)
-world/w_<class>.gltf       a held focus per class, rigid, drawn at a character's focus attachment (foci.py)
+characters/blockout.glb   skinned humanoid, 20 joints, Body_LOD0/1/2, the clips of clips.py (the first 7 here)
+viewmodels/v_staff.glb    first-person arm + staff, 4 joints, 4 animations (drawn for an item without a model)
+viewmodels/v_<item>.glb   one first-person model per held item, with clips of its own (the viewmodels package)
+props/crate.glb           rigid 32x32x32 in crate
+props/torch.glb           rigid wall torch
+props/barrier.glb         rigid Arcane Barrier slab (MVP M8)
+characters/covenant.glb   robed mage on the blockout's rig: deep pointed hood, long cloak (Ashen Covenant, MVP M7)
+characters/warden.glb     robed mage on the blockout's rig: brimmed pointed hat, mantle, cape (Lantern Wardens, MVP M7)
+characters/<name>.glb     the roster: ten mages on the blockout's rig, five per side (the characters package)
+world/w_<class>.glb       a held focus per class, rigid, drawn at a character's focus attachment (foci.py)
 """
 
 from __future__ import annotations
@@ -919,7 +919,7 @@ def _write_character(name: str, sk: Skeleton, meshes_in, hit_mesh, notes, materi
     for lod, m in enumerate(meshes_in):
         mm = type(m)(m.positions * INCH_TO_M, m.normals, m.uvs, m.indices, m.joints, m.weights)
         meshes_m.append((f"Body_LOD{lod}", mm))
-    path = C.out_path("models", "characters", f"{name}.gltf")
+    path = C.out_path("models", "characters", f"{name}.glb")
 
     from . import clips                  # imported here: clips.py builds on this module
 
@@ -932,10 +932,10 @@ def _write_character(name: str, sk: Skeleton, meshes_in, hit_mesh, notes, materi
         lo, hi = _hitbox_from_mesh(hit_mesh, sk, bone, extra)
         hit.append((bone, group, lo, hi))
     att = [(n, b, _to_engine(o)) for n, b, o in BLOCKOUT_ATTACHMENTS]
-    _write_gqc(path.with_suffix(".gqc"), name, f"models/characters/{name}.gltf",
+    _write_gqc(path.with_suffix(".gqc"), name, f"models/characters/{name}.glb",
                [(0, "Body_LOD0"), (1, "Body_LOD1", 0.25), (2, "Body_LOD2", 0.1)],
                [(a[0], a[2], a[1]) for a in clips.ANIMS], hit, att, clips.EVENTS, notes)
-    return [f"models/characters/{name}.gltf", f"models/characters/{name}.gqc"]
+    return [f"models/characters/{name}.glb", f"models/characters/{name}.gqc"]
 
 
 def generate_blockout():
@@ -1403,20 +1403,20 @@ def generate_v_staff():
     mesh_in = build_v_staff_mesh(sk).build()
     mm = type(mesh_in)(mesh_in.positions * INCH_TO_M, mesh_in.normals, mesh_in.uvs, mesh_in.indices,
                        mesh_in.joints, mesh_in.weights)
-    path = C.out_path("models", "viewmodels", "v_staff.gltf")
+    path = C.out_path("models", "viewmodels", "v_staff.glb")
     _export_skeletal(path, sk, [("v_staff", mm)], "models/v_staff", "../../textures/models/v_staff.png",
                      VSTAFF_ANIMS, translate_joints=("root",))
     G = sk.world[sk.index["staff"]]
     tip = STAFF_DIR * CRYSTAL_CENTRE_ALONG
     att = [("focus_tip", "staff", _to_engine(tip)),
            ("hand_r", "hand_r", _to_engine(G - sk.world[sk.index["hand_r"]]))]
-    _write_gqc(path.with_suffix(".gqc"), "v_staff", "models/viewmodels/v_staff.gltf",
+    _write_gqc(path.with_suffix(".gqc"), "v_staff", "models/viewmodels/v_staff.glb",
                [(0, "v_staff")], [(a[0], a[2], a[1]) for a in VSTAFF_ANIMS], [], att,
                [("cast", 1, "cast_release")],
                ["First-person staff viewmodel authored for viewmodel_fov 68: the camera is the model origin",
                 "looking down glTF +Z (engine +X); the staff sits lower-right of the view.",
                 "Material \"models/v_staff\" -> textures/models/v_staff.png. No hitboxes (viewmodel)."])
-    return ["models/viewmodels/v_staff.gltf", "models/viewmodels/v_staff.gqc"], sk, mesh_in
+    return ["models/viewmodels/v_staff.glb", "models/viewmodels/v_staff.gqc"], sk, mesh_in
 
 
 # ===========================================================================
@@ -1526,30 +1526,30 @@ def build_barrier() -> MeshBuilder:
 def generate_props():
     out = []
     crate = build_crate().build()
-    p = C.out_path("models", "props", "crate.gltf")
+    p = C.out_path("models", "props", "crate.glb")
     _export_rigid(p, "crate", crate, "models/props", "../../textures/models/props.png")
-    _write_gqc(p.with_suffix(".gqc"), "crate", "models/props/crate.gltf", [(0, "crate")], [], [], [], [],
+    _write_gqc(p.with_suffix(".gqc"), "crate", "models/props/crate.glb", [(0, "crate")], [], [], [], [],
                ["Rigid prop: 32 x 32 x 32 in crate, origin at the centre of its base.",
                 "Material \"models/props\" -> textures/models/props.png."])
-    out += ["models/props/crate.gltf", "models/props/crate.gqc"]
+    out += ["models/props/crate.glb", "models/props/crate.gqc"]
     torch = build_torch().build()
-    p = C.out_path("models", "props", "torch.gltf")
+    p = C.out_path("models", "props", "torch.glb")
     _export_rigid(p, "torch", torch, "models/props", "../../textures/models/props.png")
     flame = TORCH_RING + TORCH_AXIS * 10.8
-    _write_gqc(p.with_suffix(".gqc"), "torch", "models/props/torch.gltf", [(0, "torch")], [], [],
+    _write_gqc(p.with_suffix(".gqc"), "torch", "models/props/torch.glb", [(0, "torch")], [], [],
                [("flame", "root", _to_engine(flame))], [],
                ["Rigid prop: wall torch. Origin at the wall mount point; the wall plane is glTF z = 0 and",
                 "the torch sticks out along +Z (engine +X). 'bone root' on a rigid model = the model origin.",
                 "Material \"models/props\" -> textures/models/props.png. Attach a fire sprite/light at 'flame'."])
-    out += ["models/props/torch.gltf", "models/props/torch.gqc"]
+    out += ["models/props/torch.glb", "models/props/torch.gqc"]
     barrier = build_barrier().build()
-    p = C.out_path("models", "props", "barrier.gltf")
+    p = C.out_path("models", "props", "barrier.glb")
     _export_rigid(p, "barrier", barrier, "models/barrier", "../../textures/models/barrier.png")
-    _write_gqc(p.with_suffix(".gqc"), "barrier", "models/props/barrier.gltf", [(0, "barrier")], [], [], [], [],
+    _write_gqc(p.with_suffix(".gqc"), "barrier", "models/props/barrier.glb", [(0, "barrier")], [], [], [], [],
                ["Rigid prop: the Arcane Barrier (MVP M8), 256 wide along engine +Y, 16 thick along +X,",
                 "128 tall; origin at the centre of its base. Material \"models/barrier\" ->",
                 "textures/models/barrier.png (violet glyphs; the client draws it fullbright, translucent)."])
-    out += ["models/props/barrier.gltf", "models/props/barrier.gqc"]
+    out += ["models/props/barrier.glb", "models/props/barrier.gqc"]
     return out, crate, torch
 
 

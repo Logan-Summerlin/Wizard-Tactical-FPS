@@ -84,9 +84,7 @@ void release_textures() {
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Definitions
-// ---------------------------------------------------------------------------
+// ---- Definitions ----
 
 Status sprite_defs_parse(std::string_view text, const char* source_name, bool load_textures, u32* warnings) {
     GdfDocument doc(MemTag::Temp);
@@ -215,9 +213,7 @@ SpriteId SpriteByName::get() {
     return id_;
 }
 
-// ---------------------------------------------------------------------------
-// Flipbooks
-// ---------------------------------------------------------------------------
+// ---- Flipbooks ----
 
 u32 sprite_frame_at(const SpriteDef& def, f32 time_seconds) {
     if (def.frames <= 1 || !(def.fps > 0.0f) || !(time_seconds > 0.0f)) return 0;
@@ -247,9 +243,7 @@ void sprite_frame_uv(const SpriteDef& def, u32 frame, Vec2* uv0, Vec2* uv1) {
     *uv1 = Vec2(static_cast<f32>(cx + 1) * fw - iu, static_cast<f32>(cy + 1) * fh - iv);
 }
 
-// ---------------------------------------------------------------------------
-// Per-frame sprites
-// ---------------------------------------------------------------------------
+// ---- Per-frame sprites ----
 
 namespace scene_detail {
 void sprites_reset_frame() {

@@ -1,45 +1,6 @@
-// Which animation clip of the held item's first-person model plays, and how
-// far into it the model is (PROJECT_PLAN 6.9; the clips an item model has are
-// described in tools/content_gen/assets/viewmodels/README.md).
-//
-// The view of the game client (cl_view.cpp) owns one ViewmodelAnim. A game
-// event starts a clip with viewmodel_anim_play; viewmodel_anim_advance moves
-// the time once per frame and chooses what follows a clip that has ended.
-// Clips are named by role, so nothing here needs a model: the caller looks
-// the clip names up once per model and passes them as ViewmodelClips.
-//
-//   idle      loops whenever nothing else plays
-//   draw      the item was selected
-//   cast      a primary cast (a new cast starts the clip again)
-//   cast_alt  an alt cast; a model without it plays cast
-//   recharge  a recharge. It is stretched to the time the recharge really
-//             takes and starts again while the item goes on recharging: an
-//             item that refills one charge at a time repeats it per charge
-//   inspect   the inspect key, from idle only
-//
-// A channel (a held stream or beam, arsenal-v2 2.1) plays one cast clip at its start and holds it
-// at kViewmodelChannelHoldShare of its length while the channel lasts (ViewmodelFrame::channeling),
-// so the hand stays raised instead of starting the clip at every tick; it runs on to idle when the
-// channel ends.
-//
-// Every clip except idle ends on idle's first frame (the content tools check
-// it), so the change to idle at the end of a clip needs no blending. A clip
-// that ends while the item is empty and about to recharge keeps its last
-// frame for a moment (kViewmodelHoldSeconds): an item that shows its last
-// charge leaving (the Hand Crossbow's bolt) must not show it again in the
-// frames before the server's recharge event arrives.
-//
-// Cross-fade: a clip that interrupts another starts from the pose on the
-// screen. viewmodel_anim_fade_weight says how much of the difference between
-// that pose and the new clip's first frame is still applied (1 -> 0); the
-// view adds it as an offset. A clip that starts where the model already is,
-// such as a cast out of idle, therefore plays exactly as authored.
-//
-//   ViewmodelAnim anim;                                  // a new model: start from scratch
-//   viewmodel_anim_play(anim, clips, ViewmodelClip::Draw);
-//   ...
-//   viewmodel_anim_advance(anim, clips, {dt, recharge_seconds_left, inspect_pressed});
-//   sample_anim(model, viewmodel_anim_clip_index(anim, clips), anim.time, viewmodel_anim_loops(anim), pose);
+// Which animation clip of the held item's first-person model plays, and how far into it the model is. The view of the
+// game client (cl_view.cpp) owns one ViewmodelAnim. A game event starts a clip with viewmodel_anim_play;
+// viewmodel_anim_advance moves the time once per frame and chooses what follows a clip that has ended.
 #pragma once
 
 #include "engine/core/types.h"
@@ -85,9 +46,8 @@ struct ViewmodelAnim {
     u32 fades = 0;         // counts the cross-fades begun: the view captures its offset when it changes
 };
 
-// Starts `clip` from its beginning; cast_alt falls back to cast. A clip that follows another
-// begins a cross-fade. `real_seconds` > 0 stretches the clip to last that long. Returns false,
-// changing nothing, when the model has no such clip.
+// Starts `clip` from its beginning; cast_alt falls back to cast. A clip that follows another begins a cross-fade.
+// `real_seconds` > 0 stretches the clip to last that long.
 bool viewmodel_anim_play(ViewmodelAnim& anim, const ViewmodelClips& clips, ViewmodelClip clip, f32 real_seconds = 0.0f);
 
 struct ViewmodelFrame {
@@ -98,9 +58,8 @@ struct ViewmodelFrame {
     bool channeling = false;      // a channel of the held item is running: hold the cast pose
 };
 
-// One frame: moves the clip on, goes back to idle when it has ended (after the hold while a
-// recharge is due), and from idle starts the recharge clip of a recharge under way or the
-// inspect clip.
+// One frame: moves the clip on, goes back to idle when it has ended (after the hold while a recharge is due), and from
+// idle starts the recharge clip of a recharge under way or the inspect clip.
 void viewmodel_anim_advance(ViewmodelAnim& anim, const ViewmodelClips& clips, const ViewmodelFrame& frame);
 
 // The playing clip's index in the model (-1: the model has not even an idle clip).

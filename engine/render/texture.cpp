@@ -81,7 +81,7 @@ Handle to_internal(TextureHandle h) { return Handle{h.index, h.generation}; }
 
 TextureRecord* record(TextureHandle h) { return ts().textures.get(to_internal(h)); }
 
-// --- names -----------------------------------------------------------------
+// ---- names ----
 
 // Normalised cache key: VFS-normalised path without a known extension.
 bool make_key(std::string_view name, char* out, usize cap) {
@@ -102,7 +102,7 @@ bool make_key(std::string_view name, char* out, usize cap) {
     return true;
 }
 
-// --- formats ----------------------------------------------------------------
+// ---- formats ----
 
 sg_pixel_format sg_format_for(u8 gtex_format) {
     switch (gtex_format) {
@@ -125,7 +125,7 @@ usize gpu_bytes_for(sg_pixel_format fmt, i32 w, i32 h, i32 mips, i32 faces) {
     return total * static_cast<usize>(faces);
 }
 
-// --- GPU texture creation -----------------------------------------------------
+// ---- GPU texture creation ----
 
 struct GpuTextureDesc {
     const char* name = "";
@@ -232,7 +232,7 @@ void destroy_record(Handle h) {
     s.textures.remove(h);
 }
 
-// --- loading ------------------------------------------------------------------
+// ---- loading ----
 
 // Loads a .gtex blob into a GPU texture. Returns an invalid handle on error
 // (already logged).
@@ -403,8 +403,7 @@ Handle load_source_cube(const char* key, u32 flags, MemTag tag, bool* found) {
         log_warn("render: cube map %s: %d exceeds the device limit", key, size);
         return Handle{};
     }
-    // Source faces (README order and orientation) -> API faces oriented for an
-    // engine-direction lookup, the same layout texc writes into .gtex cubes.
+    // Source faces -> API faces oriented for an engine-direction lookup, the same layout texc writes into .gtex cubes.
     {
         DecodedImage api[6];
         const u8* src[6];
@@ -539,7 +538,7 @@ void watch_texture(Handle h) {
     r->watches[1] = fs_watch(path, on_texture_file_changed, pack_handle(h));
 }
 
-// --- samplers -----------------------------------------------------------------
+// ---- samplers ----
 
 i32 parse_filter_mode() {
     const std::string_view v = trim(r_texture_filter.view());
@@ -636,9 +635,7 @@ void cache_insert(Handle h, const char* key) {
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Subsystem lifetime
-// ---------------------------------------------------------------------------
+// ---- Subsystem lifetime ----
 
 namespace render_detail {
 
@@ -708,9 +705,7 @@ void textures_flush_uploads() {
 
 }  // namespace render_detail
 
-// ---------------------------------------------------------------------------
-// Public API
-// ---------------------------------------------------------------------------
+// ---- Public API ----
 
 TextureHandle texture_load(std::string_view name, u32 flags, MemTag tag) {
     TextureState& s = ts();

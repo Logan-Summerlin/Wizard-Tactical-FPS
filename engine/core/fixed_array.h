@@ -1,6 +1,5 @@
-// FixedArray<T, N>: array with inline storage for up to N elements; never
-// allocates. push_back/emplace_back report failure when full instead of
-// growing, so hard caps (PROJECT_PLAN 5.6) are explicit at every call site.
+// FixedArray<T, N>: array with inline storage for up to N elements; never allocates. push_back/emplace_back report
+// failure when full instead of growing, so hard caps are explicit at every call site.
 #pragma once
 
 #include <new>

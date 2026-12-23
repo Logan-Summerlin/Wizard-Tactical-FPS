@@ -1,7 +1,6 @@
-// pmove features on the built-in lab world (replica of lab_movement) and
-// small purpose-built worlds: stairs, slopes (D-13 model B), surfing,
-// ladders, water, crouching under ceilings, edge friction, creases,
-// un-sticking, tagging and the landing penalty.
+// pmove features on the built-in lab world (replica of lab_movement) and small purpose-built worlds: stairs, slopes,
+// surfing, ladders, water, crouching under ceilings, edge friction, creases, un-sticking, tagging and the landing
+// penalty.
 #include <doctest.h>
 
 #include <cmath>
@@ -86,9 +85,8 @@ TEST_CASE("pmove: lab ramps 30/44 are walkable, 46/50 slide (normal z 0.7)") {
             CHECK(r.feet() == doctest::Approx(lab::kSlopePlatformZ + kDistEpsilon).epsilon(1e-3));
             CHECK(ground_ticks_on_slope > 10);
         } else {
-            // Never standable. Holding forward still creeps up slowly: air
-            // acceleration toward the slope (30 u/s cap) beats gravity's
-            // along-slope pull below ~67 degrees (docs/design/spike-b.md).
+            // Never standable. Holding forward still creeps up slowly: air acceleration toward the slope (30 u/s cap)
+            // beats gravity's along-slope pull below ~67 degrees.
             MESSAGE("steep ramp " << angle << ": feet after 4 s holding forward " << r.feet());
             CHECK(r.feet() < lab::kSlopePlatformZ - 8.0f);
             CHECK(ground_ticks_on_slope == 0);

@@ -1,14 +1,6 @@
-// Fuzz target: sound file loading (engine/audio: sound_load_memory, the same
-// decode path as sound_load for files: miniaudio probing WAV / FLAC / MP3 /
-// Ogg Vorbis, our format validation (channels 1..32, 1000..768000 Hz), the
-// frame limit (kAudioMaxSoundFrames), resampling to the device rate,
-// conversion to s16 and registration in the sound cache).
-//
-// Audio runs on the offline null device (no output device, no mixer thread
-// timing). Every input's sound is unloaded again (sound_unload_all), so the
-// cache never carries state to the next input. The decoders themselves are
-// third-party (miniaudio / dr_libs / stb_vorbis inside miniaudio.h); a crash
-// inside them is reported as a third-party finding.
+// Fuzz target: sound file loading (engine/audio: sound_load_memory, the same decode path as sound_load for files:
+// miniaudio probing WAV / FLAC / MP3 / Ogg Vorbis, our format validation (channels 1..32, 1000..768000 Hz), the frame
+// limit (kAudioMaxSoundFrames), resampling to the device rate, conversion to s16 and registration in the sound cache).
 #include <cstdint>
 #include <cstdlib>
 

@@ -1,13 +1,4 @@
-// pmove golden trajectories (PROJECT_PLAN 7.8, 18.1; movement-metrics.md 6).
-//
-// Each scenario drives pmove with a scripted UserCmd stream (some commands
-// depend on the state, e.g. the ideal autostrafer; that stays deterministic)
-// in the built-in lab world or a small purpose-built world, records the
-// trajectory and compares it with tests/golden/pmove/<name>.golden (see
-// golden_util.h for the format and the tolerance rules).
-//
-//   grim_tests_pmove -tc="pmove goldens*"           compare
-//   grim_tests_pmove --update-goldens               rewrite (design sign-off only)
+// pmove golden trajectories.
 #include <doctest.h>
 
 #include <functional>
@@ -69,7 +60,7 @@ GoldenRecord record(const Scenario& sc) {
     return g;
 }
 
-// ---- Small worlds ----------------------------------------------------------------
+// ---- Small worlds ----
 
 const TestWorld& ceiling_world() {
     static auto w = make_world([](CollisionBuilder& b) {
@@ -147,7 +138,7 @@ struct ScenarioList {
     void add_edges_and_falls();
 };
 
-// ---- Jumps ---------------------------------------------------------------------
+// ---- Jumps ----
 void ScenarioList::add_jumps() {
     add({"jump_flat",
          "Standing jump at the lab spawn: apex 44.97 + 1/32 on tick 21, lands on tick 43 (table B)",
@@ -169,7 +160,7 @@ void ScenarioList::add_jumps() {
          [](const Runner& r) { CHECK(game::pmove_ducked(r.s)); }});
 }
 
-// ---- Ground speed ------------------------------------------------------------------
+// ---- Ground speed ----
 void ScenarioList::add_ground_speed() {
     add({"accel_dagger",
          "Run from rest with the Dagger (250): 90% on tick 22, full speed on tick 31 (table D)",
@@ -230,7 +221,7 @@ void ScenarioList::add_ground_speed() {
          nullptr});
 }
 
-// ---- Air strafing and bunny hopping -----------------------------------------------
+// ---- Air strafing and bunny hopping ----
 void ScenarioList::add_air_strafing() {
     const f32 strip_y = lab::lane_cy(lab::kLaneBhop);
     add({"strafe_jump_ideal_dagger",
@@ -247,14 +238,14 @@ void ScenarioList::add_air_strafing() {
          },
          nullptr});
     {
-        // The MVP cap (D-6 before arsenal v2), kept to show what a cap value does.
+        // The MVP cap, kept to show what a cap value does.
         game::MoveVars v;
         v.bhop_cap = 1.15f;
         add({"bhop10_dagger_cap115", "Bhop strip: 10 perfect hops, cap 1.15 with the D-12 landing penalty (avg ~272)",
              labw, 250, v, 64 + 10 * 43 + 2, [strip_y](Runner& r) { r.spawn_on_floor(64.0f, strip_y, 0.0f); },
              [](Runner& r, int n) { return bhop_next(r, n, 64); }, nullptr});
     }
-    // The default cap, 1.20 (arsenal-v2 5, D-6 revised): never above 1.20 x 250 u/s.
+    // The default cap, 1.20: never above 1.20 x 250 u/s.
     add({"bhop10_dagger_cap120",
          "Bhop strip: 10 perfect hops, the default cap 1.20 with the D-12 landing penalty",
          labw,
@@ -290,7 +281,7 @@ void ScenarioList::add_air_strafing() {
          nullptr});
 }
 
-// ---- Gaps (lane 1) --------------------------------------------------------------
+// ---- Gaps (lane 1) ----
 // Jump once, when the leading face of the hull reaches the edge (later
 // take-offs lose speed to edge friction).
 void ScenarioList::add_gaps() {
@@ -332,7 +323,7 @@ void ScenarioList::add_gaps() {
     }
 }
 
-// ---- Ledges and stairs (lane 3) ----------------------------------------------------
+// ---- Ledges and stairs (lane 3) ----
 void ScenarioList::add_ledges_and_stairs() {
     const f32 ledge_y = lab::lane_y0(lab::kLaneLedges) + 96.0f;
     struct LedgeCase {
@@ -391,7 +382,7 @@ void ScenarioList::add_ledges_and_stairs() {
          [](const Runner& r) { CHECK(r.feet() == doctest::Approx(kDistEpsilon).epsilon(1e-3)); }});
 }
 
-// ---- Slopes (lane 4) and model B ---------------------------------------------------
+// ---- Slopes (lane 4) and model B ----
 void ScenarioList::add_slopes() {
     for (int si : {0, 2}) {
         const f32 angle = lab::kSlopes[si];
@@ -435,7 +426,7 @@ void ScenarioList::add_slopes() {
          [](const Runner& r) { CHECK(r.s.velocity.x > 850.0f); }});
 }
 
-// ---- Ladder and water (lane 5) ------------------------------------------------------
+// ---- Ladder and water (lane 5) ----
 void ScenarioList::add_ladder_and_water() {
     const f32 ladder_front = lab::tower_y0() - 16.0f;
     add({"ladder_climb",
@@ -479,7 +470,7 @@ void ScenarioList::add_ladder_and_water() {
          }});
 }
 
-// ---- Crouching ------------------------------------------------------------------------
+// ---- Crouching ----
 void ScenarioList::add_crouching() {
     add({"duck_under_ceiling",
          "Crawl into a 48-unit tunnel, release duck inside (stays crouched, no jump), stand up outside",
@@ -512,7 +503,7 @@ void ScenarioList::add_crouching() {
          nullptr});
 }
 
-// ---- Edges, creases, falls, stuck ---------------------------------------------------------
+// ---- Edges, creases, falls, stuck ----
 void ScenarioList::add_edges_and_falls() {
     add({"edge_friction",
          "Slide toward a ledge at 250 u/s with no input: edge friction stops it on the lip",

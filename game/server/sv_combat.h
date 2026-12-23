@@ -1,23 +1,6 @@
-// Server execution of spell shots (PROJECT_PLAN 9.6, 9.9, 10.3-10.4;
-// docs/design/spells.md 5).
-//
-// SpellWorld is the spell system's state for one GameWorld: the definitions
-// resolved against the world's ItemTable and config strings, the surface
-// penetration table, the lag compensation history, burn timers and scratch
-// hit box tables. It is created by sv_spell at map load (one allocation) and
-// never allocates afterwards.
-//
-// The combat functions turn the shots of spell_step() into world changes:
-//   * combat_execute_cast: emits the cast's events, then per shot
-//       Hitscan / Beam / Cone pellets / Melee -> hitscan, chain jumps (lag compensated)
-//       Stream                                -> every character in the cone (lag compensated)
-//       Projectile                            -> a projectile entity (ricochet, aura, field)
-//   * combat_run_projectiles (GameSystem::on_tick_end): moves every
-//     projectile one tick along its trajectory, impacts -> direct damage,
-//     on_hit statuses, splash (GameWorld::apply_radius_damage: falloff, line
-//     of sight, self-damage scale, knockback incl. self-knockback), breakables.
-//   * combat_run_statuses (on_tick_begin): burn damage, status speed scales.
-//   * combat_record_history (on_tick_end): the lag compensation frame.
+// Server execution of spell shots. SpellWorld is the spell system's state for one GameWorld: the definitions resolved
+// against the world's ItemTable and config strings, the surface penetration table, the lag compensation history, burn
+// timers and scratch hit box tables.
 #pragma once
 
 #include "game/server/game_world.h"
@@ -29,9 +12,8 @@ namespace game {
 
 struct SpellWorld;
 
-// SpellTraceWorld over a GameWorld: brushes from its CollisionWorld,
-// characters either live (alive players and dummies, posed now) or the
-// rewound set of a LagCompensator.
+// SpellTraceWorld over a GameWorld: brushes from its CollisionWorld, characters either live (alive players and dummies,
+// posed now) or the rewound set of a LagCompensator.
 class ServerSpellTraceWorld final : public SpellTraceWorld {
 public:
     void bind(const GameWorld* world, const CharacterHitboxModel* model) {
@@ -91,13 +73,11 @@ struct BurnState {
     f32 ward_pen = 0.0f;
 };
 
-// ProjectileComponent::user[] words of a spell projectile: [0] the shot index, [1] the cast time,
-// then the ricochets so far and the tick of the next aura pulse (arsenal-v2 2.5, 2.6).
+// ProjectileComponent::user[] words of a spell projectile: [0] the shot index, [1] the cast time, then the ricochets so
+// far and the tick of the next aura pulse.
 inline constexpr u32 kProjectileBounces = 2;
 inline constexpr u32 kProjectileNextAura = 3;
-// ProjectileComponent::flags bit of a thrown item (bit 0 is the cast index). Its user[] words:
-// [0] the tick it goes off (a proximity glyph: the end of its lifetime), [1] bounces, [2] 1 while
-// at rest, [3] and [4] the throw direction, [5] and [6] the glyph's arming (sv_glyph.cpp).
+// ProjectileComponent::flags bit of a thrown item (bit 0 is the cast index).
 inline constexpr u32 kProjectileThrown = 1u << 4;
 // A proximity glyph's user[] words (sv_glyph.cpp): the tick it arms (0: not settled), 1 once armed.
 inline constexpr u32 kGlyphArmTick = 5;
@@ -106,7 +86,7 @@ inline constexpr u32 kGlyphArmed = 6;
 // not combat_run_projectiles). user[0] = the signature index + 1.
 inline constexpr u32 kProjectileSignature = 1u << 5;
 
-// An area field (fog, fire pool; docs/design/utilities.md 3). One AreaField entity each.
+// An area field (fog, fire pool). One AreaField entity each.
 inline constexpr u32 kMaxFields = 32;
 inline constexpr u32 kFieldDamageInterval = 16;  // ticks between field damage applications (0.25 s)
 struct FieldState {
@@ -124,7 +104,7 @@ struct FieldState {
     u8 extinguishes = 0;  // FieldTag mask of fields it puts out
     u8 touch_status = 0;
     bool blocks_vision = false;
-    bool slow = false;     // Rime for those inside (arsenal-v2 2.8)
+    bool slow = false;     // Rime for those inside
     bool no_jump = false;  // Grounded for those inside
     f32 heal = 0.0f;       // health per second for the owner's team inside (their Burn ends)
     u32 healed = 0;        // player slots this field has healed (bit per slot: a Heal event on the first)
@@ -153,10 +133,7 @@ void combat_sound_event(GameWorld& w, EntityHandle source, u16 sound, Vec3 pos, 
 
 // Executes the shots of one spell_step result for the player in `slot`.
 void combat_execute_cast(SpellWorld& sw, u32 slot, const UserCmd& cmd, const SpellStepResult& step);
-// The barrier and leap deliveries (sv_deliveries.cpp; arsenal-v2 2.10, 2.11). An item barrier
-// rises where `shot` aims (false: refused, nothing spawned; the caster's older barrier of the
-// same item dissolves); a refused cast gives its charges back with a DryFire event; a leap adds
-// the cast's self_impulse opposite to the aim and takes the caster off the ground.
+// The barrier and leap deliveries (sv_deliveries.cpp).
 bool combat_cast_barrier(SpellWorld& sw, u32 slot, const ItemSpellDef& def, const SpellShot& shot);
 void combat_refuse_cast(SpellWorld& sw, u32 slot, const ItemSpellDef& def, const SpellShot& shot);
 void combat_cast_leap(SpellWorld& sw, u32 slot, const CastDef& cd, const SpellShot& shot);
@@ -167,19 +144,15 @@ void combat_run_statuses(SpellWorld& sw);
 // Records this tick's lag compensation frame (time stamp world.tick() + 1).
 void combat_record_history(SpellWorld& sw);
 
-// Thrown items (sv_thrown.cpp; docs/design/utilities.md): spawns one from a Thrown shot, moves
-// one (entity index `index`) a tick: bounces, rest, its fuse; it goes off with its field, flash or
-// blast.
+// Thrown items (sv_thrown.cpp): spawns one from a Thrown shot, moves one (entity index `index`) a tick: bounces, rest,
+// its fuse; it goes off with its field, flash or blast.
 void combat_spawn_thrown(SpellWorld& sw, EntityHandle caster, const ItemSpellDef& def, const SpellShot& shot);
 void combat_run_thrown(SpellWorld& sw, u32 index);
-// A Thrown item of `def` goes off at `at` on a surface of normal `normal`: its field, its flash,
-// its blast (parting fog), then the explosion's events and breakables. `inflictor` is the
-// thrown entity (kNullEntity for none).
+// A Thrown item of `def` goes off at `at` on a surface of normal `normal`: its field, its flash, its blast (parting
+// fog), then the explosion's events and breakables. `inflictor` is the thrown entity (kNullEntity for none).
 void combat_go_off(SpellWorld& sw, EntityHandle owner, EntityHandle inflictor, const ItemSpellDef& def, Vec3 at,
                    Vec3 normal);
-// The proximity fuse (sv_glyph.cpp; arsenal-v2 2.9). One tick of glyph `index` (`settled`: it came
-// to rest or stuck this tick): it arms arm_time after settling (the oldest armed glyph of its team
-// fizzles past three) and goes off when an enemy is within trigger_radius with a clear line.
+// The proximity fuse (sv_glyph.cpp).
 void combat_run_glyph(SpellWorld& sw, u32 index, const ItemSpellDef& def, bool settled);
 // Thrown item `index` fizzles (a Fizzle event) and is removed.
 void combat_fizzle_thrown(SpellWorld& sw, u32 index);
@@ -188,9 +161,9 @@ void combat_fizzle_thrown(SpellWorld& sw, u32 index);
 void combat_clear_glyphs(SpellWorld& sw, EntityHandle inflictor, Vec3 center, f32 radius);
 // The `on_blast` statuses of thrown cast `cd`, for every enemy of `owner` its splash at `center` reaches.
 void combat_on_blast(SpellWorld& sw, EntityHandle owner, const ItemSpellDef& def, const CastDef& cd, Vec3 center);
-// The field of cast `cd` (its `field` block) appears at `burst`, the point it burst at (a pool drops to the
-// floor under it; a field that one already there extinguishes fizzles): thrown items, and
-// projectiles that carry a field (the Flame Carpet, arsenal-v2 2.7).
+// The field of cast `cd` (its `field` block) appears at `burst`, the point it burst at (a pool drops to the floor under
+// it; a field that one already there extinguishes fizzles): thrown items, and projectiles that carry a field (the Flame
+// Carpet).
 void combat_spawn_field(SpellWorld& sw, EntityHandle owner, const ItemSpellDef& def, const CastDef& cd, Vec3 burst);
 // Fields for the current tick: fire damage and statuses, parted fog, expiry.
 void combat_run_fields(SpellWorld& sw);
@@ -209,9 +182,8 @@ void combat_apply_status(SpellWorld& sw, EntityHandle target, EntityHandle attac
 // burns: SpellWorld::burns) and emits Status events.
 void combat_apply_statuses(SpellWorld& sw, EntityHandle target, EntityHandle attacker, const ItemSpellDef& def,
                            const CastDef& cast);
-// Explosion of a projectile (or any splash): splash damage + knockback,
-// breakables, events. `direct` = the entity already hit directly (still
-// takes splash, PROJECT_PLAN 9.8 "65 direct + up to 55 splash").
+// Explosion of a projectile (or any splash): splash damage + knockback, breakables, events. `direct` = the entity
+// already hit directly (still takes splash).
 void combat_explode(SpellWorld& sw, EntityHandle attacker, EntityHandle inflictor, const ItemSpellDef& def,
                     const CastDef& cast, Vec3 center, Vec3 normal, bool hit_world);
 

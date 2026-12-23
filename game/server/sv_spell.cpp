@@ -1,5 +1,4 @@
-// The spell system's GameSystem, per-world state, cvars and commands
-// (docs/design/spells.md 2).
+// The spell system's GameSystem, per-world state, cvars and commands.
 #include "game/server/sv_spell.h"
 
 #include "engine/anim/model.h"
@@ -152,7 +151,7 @@ void stop_channel(GameWorld& w, EntityHandle h) {
     }
 }
 
-// ---- Hooks ------------------------------------------------------------------------------------------
+// ---- Hooks ----
 
 void hook_map_load(GameWorld& w, void*) {
     SpellWorld* sw = sv_spell_world(w);
@@ -308,7 +307,7 @@ void hook_entity_free(GameWorld& w, EntityHandle h, void*) {
     }
 }
 
-// ---- Commands -----------------------------------------------------------------------------------------
+// ---- Commands ----
 
 void print_cast(const char* label, const CastDef& c, const SpellTable& t) {
     if (!c.defined) return;
@@ -380,7 +379,7 @@ grim::ConCommand g_spike_d_range("spike_d_range", cmd_spike_d_range,
 
 }  // namespace
 
-// ---- API ------------------------------------------------------------------------------------------------
+// ---- API ----
 
 SpellWorld* sv_spell_world(const GameWorld& world) {
     const i32 i = find_slot(world);

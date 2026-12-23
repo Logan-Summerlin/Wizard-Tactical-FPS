@@ -1,30 +1,4 @@
-// Memory: tagged/tracked heap, allocator interface, arenas, frame and scratch
-// memory (PROJECT_PLAN 3.3 and 5.6).
-//
-// Tracked heap
-//   mem_alloc/mem_free/mem_realloc wrap the C heap and attribute every byte to
-//   a MemTag. Each tag has a budget; crossing it logs a warning (and asserts
-//   when the cvar `mem_assert_budgets` is 1). `mem_report` prints the table.
-//   GPU resources are estimated and reported with mem_track_external().
-//   All counters are atomic: the heap may be used from any thread.
-//
-// Steady-state guard
-//   After a map has loaded the main loop calls mem_set_steady_state(true).
-//   From then on every mem_alloc logs a warning naming its tag (and asserts
-//   when `mem_strict` is 1). mem_begin_frame() resets the per-frame counter
-//   read by mem_frame_alloc_count(), and swaps the global frame arena.
-//
-// Arenas
-//   Arena       linear allocator over one fixed block (tracked heap or caller
-//               buffer). mark()/reset_to() for nested lifetimes. Destructors
-//               of objects placed in an arena are never run.
-//   FrameArena  two arenas; begin_frame() flips them, so memory handed out in
-//               frame N stays valid through frame N+1.
-//   BlockArena  growable chain of blocks for loaders whose final size is not
-//               known up front (GDF documents, tool data).
-//   ScratchScope  RAII mark/reset of the calling thread's scratch arena.
-//   permanent_arena() / level_arena() / frame_arena(): process-wide arenas
-//   created by memory_init().
+// Memory: tagged/tracked heap, allocator interface, arenas, frame and scratch memory. Tracked heap
 #pragma once
 
 #include <atomic>
@@ -36,9 +10,7 @@
 
 namespace grim {
 
-// ---------------------------------------------------------------------------
-// Tags and budgets
-// ---------------------------------------------------------------------------
+// ---- Tags and budgets ----
 
 enum class MemTag : u8 {
     Core,             // engine core heaps, pools, entity storage
@@ -73,15 +45,12 @@ struct MemStats {
     usize budget = 0;      // bytes; 0 = unbounded
 };
 
-// ---------------------------------------------------------------------------
-// Tracked heap
-// ---------------------------------------------------------------------------
+// ---- Tracked heap ----
 
 inline constexpr usize kMemMinAlign = 16;
 
-// Allocates `size` bytes aligned to max(align, 16). align must be a power of
-// two. Returns nullptr (and logs an error) if the system heap is exhausted.
-// A size of 0 returns a valid unique pointer.
+// Allocates `size` bytes aligned to max(align, 16). align must be a power of two. Returns nullptr (and logs an error)
+// if the system heap is exhausted. A size of 0 returns a valid unique pointer.
 void* mem_alloc(usize size, usize align, MemTag tag);
 // Frees memory from mem_alloc/mem_realloc. nullptr is ignored.
 void mem_free(void* ptr);
@@ -127,9 +96,7 @@ void mem_delete(T* object) {
     mem_free(object);
 }
 
-// ---------------------------------------------------------------------------
-// Allocator interface (module seam: containers take an Allocator&)
-// ---------------------------------------------------------------------------
+// ---- Allocator interface (module seam: containers take an Allocator&) ----
 
 struct Allocator {
     virtual void* alloc(usize size, usize align) = 0;
@@ -140,9 +107,7 @@ struct Allocator {
 // Process-wide allocator that forwards to mem_alloc with `tag`.
 Allocator& heap_allocator(MemTag tag);
 
-// ---------------------------------------------------------------------------
-// Arena
-// ---------------------------------------------------------------------------
+// ---- Arena ----
 
 struct ArenaMark {
     usize offset = 0;
@@ -310,9 +275,7 @@ private:
     MemTag tag_ = MemTag::Core;
 };
 
-// ---------------------------------------------------------------------------
-// Scratch memory (one arena per thread, created on first use)
-// ---------------------------------------------------------------------------
+// ---- Scratch memory (one arena per thread, created on first use) ----
 
 // Size of scratch arenas created after this call (default 1 MiB).
 void scratch_set_capacity(usize bytes);
@@ -339,9 +302,7 @@ private:
     ArenaMark mark_;
 };
 
-// ---------------------------------------------------------------------------
-// Process-wide memory setup
-// ---------------------------------------------------------------------------
+// ---- Process-wide memory setup ----
 
 struct MemoryConfig {
     usize permanent_arena_bytes = 4 * kMiB;  // tag Core

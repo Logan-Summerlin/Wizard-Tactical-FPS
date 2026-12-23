@@ -1,4 +1,4 @@
-// Server execution of spell shots (docs/design/spells.md 5).
+// Server execution of spell shots.
 #include "game/server/sv_combat.h"
 
 #include "engine/core/log.h"
@@ -121,7 +121,7 @@ void combat_sound_event(GameWorld& w, EntityHandle source, u16 sound, Vec3 pos, 
     }
 }
 
-// ---- ServerSpellTraceWorld ------------------------------------------------------------------------
+// ---- ServerSpellTraceWorld ----
 
 bool ServerSpellTraceWorld::live_boxes(const GameWorld& w, const CharacterHitboxModel& model, u32 entity,
                                        CharacterHitboxSet& out, LagCompRecord* record) {
@@ -209,7 +209,7 @@ u32 ServerSpellTraceWorld::character_entity(u32 i) const {
     return rewound_ ? rewound_->entity(i) : entities_[i < count_ ? i : 0];
 }
 
-// ---- Statuses ----------------------------------------------------------------------------------------
+// ---- Statuses ----
 
 void combat_apply_status(SpellWorld& sw, EntityHandle target, EntityHandle attacker, const ItemSpellDef& def, u8 status,
                          f32 seconds, f32 ward_pen) {
@@ -232,7 +232,7 @@ void combat_apply_status(SpellWorld& sw, EntityHandle target, EntityHandle attac
     const bool deepens = p && status_deepens(p->status_end_tick, status, tick);
     if (p) end = status_apply(p->status_end_tick, status, tick, seconds);
     if (deepens) {
-        // A Chill on a Chilled character also Rimes it (arsenal-v2 2.12).
+        // A Chill on a Chilled character also Rimes it.
         if (GameEvent* ev = combat_spell_event(w, kSpellEvStatus, false, target, def.item_id)) {
             ev->other = attacker;
             ev->position = w.entities().at(index).origin;
@@ -293,7 +293,7 @@ void combat_run_statuses(SpellWorld& sw) {
     }
 }
 
-// ---- Hitscan, cone pellets, melee -------------------------------------------------------------------------
+// ---- Hitscan, cone pellets, melee ----
 
 namespace {
 
@@ -404,8 +404,8 @@ EntityHandle nearest_enemy(const SpellWorld& sw, EntityHandle attacker, Vec3 fro
     return best;
 }
 
-// Chain (arsenal-v2 2.4): from `first`, hit for `damage`, the bolt jumps to up to chain.count
-// other enemies, each for the previous damage x damage_mult.
+// Chain: from `first`, hit for `damage`, the bolt jumps to up to chain.count other enemies, each for the previous
+// damage x damage_mult.
 void chain_from(SpellWorld& sw, EntityHandle caster, const ItemSpellDef& def, const CastDef& cd, bool alt,
                 EntityHandle first, Vec3 first_point, f32 damage) {
     constexpr u32 kMaxChainHits = 9;  // the first target and up to 8 jumps (ChainDef::count <= 8)
@@ -506,7 +506,7 @@ void hitscan_shot(SpellWorld& sw, EntityHandle caster, bool lag_compensate, cons
     if (cd.chain.count && hit_entity && w.entity(hit_entity)) {
         chain_from(sw, caster, def, cd, shot.cast != 0, hit_entity, chain_point, chain_damage);
     }
-    // Storm meets water (PROJECT_PLAN 9.10): damage + Shock to characters in the water near the crossing point.
+    // Storm meets water: damage + Shock to characters in the water near the crossing point.
     if (r.water && cd.electrify.enabled && cd.electrify.radius > 0.0f) {
         EntityHandle targets[kMaxRadiusTargets];
         const u32 n = w.entities_in_radius(r.water_point, cd.electrify.radius, targets, kMaxRadiusTargets);
@@ -640,8 +640,8 @@ void stream_breaks(SpellWorld& sw, EntityHandle caster, const ItemSpellDef& def,
     }
 }
 
-// Stream delivery (arsenal-v2 2.2): every living character but the caster with a point inside the
-// cone, in range and in clear sight takes the tick's damage once, linear falloff with distance.
+// Stream delivery: every living character but the caster with a point inside the cone, in range and in clear sight
+// takes the tick's damage once, linear falloff with distance.
 void stream_shot(SpellWorld& sw, EntityHandle caster, bool lag_compensate, const ItemSpellDef& def,
                  const SpellShot& shot, const UserCmd& cmd) {
     const CastDef& cd = def.cast[shot.cast];
@@ -804,7 +804,7 @@ void combat_execute_cast(SpellWorld& sw, u32 slot, const UserCmd& cmd, const Spe
     }
 }
 
-// ---- Projectiles and explosions -----------------------------------------------------------------------------
+// ---- Projectiles and explosions ----
 
 void combat_explode(SpellWorld& sw, EntityHandle attacker, EntityHandle inflictor, const ItemSpellDef& def,
                     const CastDef& cast, Vec3 center, Vec3 normal, bool hit_world) {
@@ -825,9 +825,9 @@ void combat_explode(SpellWorld& sw, EntityHandle attacker, EntityHandle inflicto
         rd.item = static_cast<u16>(def.item_id + 1u);
         rd.require_line_of_sight = true;
         w.apply_radius_damage(rd);
-        combat_clear_glyphs(sw, inflictor, center, s.radius);  // blasts clear glyphs (arsenal-v2 2.9)
+        combat_clear_glyphs(sw, inflictor, center, s.radius);  // blasts clear glyphs
     }
-    // Materials the cast breaks (Fireball vs wood, PROJECT_PLAN 9.10).
+    // Materials the cast breaks (Fireball vs wood).
     if (cast.breaks) {
         EntityHandle targets[kMaxRadiusTargets];
         const f32 radius = grim::max(grim::max(s.enabled ? s.radius : 0.0f, cast.radius + 8.0f),
@@ -864,8 +864,8 @@ void combat_explode(SpellWorld& sw, EntityHandle attacker, EntityHandle inflicto
 
 namespace {
 
-// Aura (arsenal-v2 2.5): every enemy within the radius of the projectile with a clear line takes
-// the aura's damage and the on_hit statuses; a Tracer event draws each arc.
+// Aura: every enemy within the radius of the projectile with a clear line takes the aura's damage and the on_hit
+// statuses; a Tracer event draws each arc.
 void aura_pulse(SpellWorld& sw, EntityHandle owner, EntityHandle ph, const ItemSpellDef& def, const CastDef& cd,
                 Vec3 at) {
     GameWorld& w = *sw.world;
@@ -893,8 +893,8 @@ void aura_pulse(SpellWorld& sw, EntityHandle owner, EntityHandle ph, const ItemS
     if (n) sw.live_dirty = true;
 }
 
-// Ricochet (arsenal-v2 2.6): the projectile reflects off the world at `hit` (velocity mirrored
-// about the normal) and leaves the hit point on the next tick with its damage x bounce_mult.
+// Ricochet: the projectile reflects off the world at `hit` (velocity mirrored about the normal) and leaves the hit
+// point on the next tick with its damage x bounce_mult.
 void ricochet(SpellWorld& sw, ProjectileComponent& pc, EntityCore& e, const CastDef& cd, const SpellHit& hit) {
     GameWorld& w = *sw.world;
     const u32 tick = w.tick();
@@ -1003,7 +1003,7 @@ void run_projectile(SpellWorld& sw, u32 i, ProjectileComponent& pc) {
         damage_brush_entity(sw, owner, *def, cd, hit.model, pc.direct_damage, hit.end, dir);
         ++sw.stats.world_hits;
     }
-    // A field where it lands (the Flame Carpet; arsenal-v2 2.7), then the blast.
+    // A field where it lands (the Flame Carpet), then the blast.
     if (cd.thrown.field.enabled) combat_spawn_field(sw, owner, *def, cd, hit.end);
     combat_explode(sw, owner, ph, *def, cd, hit.end, hit.normal, !hit.character);
     sw.live_dirty = true;

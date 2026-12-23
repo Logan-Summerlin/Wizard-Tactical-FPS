@@ -1,12 +1,6 @@
-// The proximity fuse and what blasts do to it (arsenal-v2 2.9; docs/design/spells.md 5.4.1): a
-// thrown item with `fuse proximity` (the Snare Glyph) settles, arms `arm_time` seconds later,
-// and goes off when a living enemy of the thrower comes within `trigger_radius` of it with a clear
-// line. It fizzles when its `lifetime` is over, when a blast or splash reaches it, or when its team
-// arms a fourth glyph (the oldest goes). Also the `on_blast` statuses of a thrown item's blast.
-//
-// A glyph's ProjectileComponent::user[] words: [0] the tick its lifetime ends, [1] bounces,
-// [2] 1 while at rest, [3] and [4] the throw direction, [5] the tick it arms (0: not settled),
-// [6] 1 once armed.
+// The proximity fuse and what blasts do to it: a thrown item with `fuse proximity` (the Snare Glyph) settles, arms
+// `arm_time` seconds later, and goes off when a living enemy of the thrower comes within `trigger_radius` of it with a
+// clear line. Also the `on_blast` statuses of a thrown item's blast.
 #include "game/server/sv_combat.h"
 
 #include "game/shared/effect_events.h"

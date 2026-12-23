@@ -1,17 +1,4 @@
-// Property tests for engine/core/memory on random allocation sequences:
-//   * tracked heap: every supported alignment honoured, blocks never overlap
-//     (each block is filled with its own pattern and verified when freed),
-//     realloc keeps the prefix and the stronger alignment, and the per-tag
-//     counters (current bytes, live count, total allocations) equal a model;
-//   * Arena: random alloc / mark / reset_to sequences against an offset
-//     model (alignment, bounds, exhaustion exactly when the model says so,
-//     one error log per exhaustion, high-water mark, reuse after reset);
-//   * BlockArena and FrameArena: alignment, no overlap, lifetime rules;
-//   * steady-state counter: mem_frame_alloc_count counts exactly the heap
-//     allocations since mem_begin_frame (arenas are not counted);
-//   * overflow paths return errors instead of corrupting memory
-//     (mem_alloc, Arena::alloc<T>, and BlockArena on POSIX via a child
-//     process that must abort through mem_out_of_memory).
+// Property tests for engine/core/memory on random allocation sequences.
 #include <doctest.h>
 
 #include <algorithm>
@@ -289,9 +276,8 @@ TEST_CASE("memory property: size overflow is an error, not a wrapped allocation"
     CHECK(mem_stats(MemTag::Temp).count == base.count);
 
 #if !defined(_WIN32)
-    // BlockArena reports an impossible request through mem_out_of_memory
-    // (fatal: abort) instead of handing out a block whose size wrapped. Run
-    // in a child process so the abort can be observed.
+    // BlockArena reports an impossible request through mem_out_of_memory (fatal: abort) instead of handing out a block
+    // whose size wrapped. Run in a child process so the abort can be observed.
     for (usize delta : {usize{0}, usize{40}}) {
         CAPTURE(delta);
         std::fflush(nullptr);  // nothing buffered may be written twice

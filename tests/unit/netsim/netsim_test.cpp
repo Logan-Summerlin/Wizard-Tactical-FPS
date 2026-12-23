@@ -1,7 +1,6 @@
-// Deterministic network simulation (Spike C in miniature): one server and
-// three headless clients over LoopbackTransport + FakeNetConditions with a
-// manual clock. Checks connection stability, prediction consistency,
-// reconciliation, interpolation and the snapshot path end to end.
+// Deterministic network simulation: one server and three headless clients over LoopbackTransport + FakeNetConditions
+// with a manual clock. Checks connection stability, prediction consistency, reconciliation, interpolation and the
+// snapshot path end to end.
 #include <doctest.h>
 
 #include <cstdio>
@@ -282,9 +281,8 @@ TEST_CASE("netsim: running into a door: mover prediction") {
     CHECK(s.pred_errors <= 20);
 }
 
-// Regression (Wave 4 scenario run): `connect host; disconnect` in the game
-// client deleted the ENet transport while the disconnected NetClient still
-// polled it every frame ("pure virtual method called").
+// Regression (Wave 4 scenario run): `connect host; disconnect` in the game client deleted the ENet transport while the
+// disconnected NetClient still polled it every frame ("pure virtual method called").
 TEST_CASE("netsim: a released transport is never used again") {
     SimOptions o;
     o.clients = 1;
@@ -515,8 +513,8 @@ TEST_CASE("netsim: after a paused listen server the command clock restarts witho
                           << c.stats().cmd_bursts - bursts);
         CHECK(c.state() == NetClientState::Active);
         if (resync) {
-            // Regression (MVP M4 pause menu): without the resync the gap's commands
-            // reach the server in a burst and the lead drifts to compensate.
+            // Regression: without the resync the gap's commands reach the server in a burst and the lead drifts to
+            // compensate.
             CHECK(c.stats().cmd_resnaps == resnaps);
             CHECK(c.stats().cmd_bursts == bursts);
             CHECK(after.cmds_overflow == before.cmds_overflow);
@@ -649,10 +647,9 @@ TEST_CASE("netsim: only a server that never answered gets the no-answer text") {
     CHECK(std::string(client.disconnect_text()).find("no answer") == std::string::npos);
 }
 
-// Regression (2026-12-21, found by the client engineer): the Sunder RoundLive and RoundEnd Mode
-// events have no entity and no position, and event_relevant() dropped them for every client, so
-// ui/round_start and the round win and lose sounds never played. An event of no entity and no place
-// is for everyone; one of an entity the client does not see, placed nowhere, still for nobody.
+// Regression (found by the client engineer): the Sunder RoundLive and RoundEnd Mode events have no entity and no
+// position, and event_relevant() dropped them for every client, so ui/round_start and the round win and lose sounds
+// never played.
 TEST_CASE("netsim: events without an entity or a place reach every client") {
     SimOptions o;
     o.lag_ms = 0.0f;
@@ -685,8 +682,8 @@ TEST_CASE("netsim: events without an entity or a place reach every client") {
     CHECK(seen[1] == 1);
 }
 
-// Regression (2026-12-23, playtest): a dead player watches a living teammate, but the server chose
-// the entities of the snapshot from where the corpse lies, so enemies near the teammate vanished.
+// Regression (playtest): a dead player watches a living teammate, but the server chose the entities of the snapshot
+// from where the corpse lies, so enemies near the teammate vanished.
 TEST_CASE("netsim: a dead player receives what a living teammate can see") {
     SimOptions o;
     o.lag_ms = 0.0f;

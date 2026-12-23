@@ -1,8 +1,7 @@
-// Animation of third-person characters (game/client/cl_character_anim.h): the direction
-// quadrants and their hysteresis, walk / run / crouch, jump -> fall -> land, the playback rate
-// from the speed, the upper-body clips (cast per focus class, recharge stretched to the real
-// time, the channel loop, flinch), the full-body overrides (plant, seal, deaths by direction,
-// victory and defeat), the cross-fade and layer weights, idle_alt, and the aim bend.
+// Animation of third-person characters (game/client/cl_character_anim.h): the direction quadrants and their hysteresis,
+// walk / run / crouch, jump -> fall -> land, the playback rate from the speed, the upper-body clips (cast per focus
+// class, recharge stretched to the real time, the channel loop, flinch), the full-body overrides (plant, seal, deaths
+// by direction, victory and defeat), the cross-fade and layer weights, idle_alt, and the aim bend.
 #include "doctest.h"
 
 #include "game/client/cl_character_anim.h"

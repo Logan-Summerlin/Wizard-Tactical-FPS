@@ -49,7 +49,7 @@ constexpr u32 lc_bits_for(u32 count) {
     return bits;
 }
 
-// Position and velocity quantisation (PROJECT_PLAN 8.4).
+// Position and velocity quantisation.
 constexpr u32 kPosBits = 18;
 constexpr f32 kPosScale = 8.0f;
 constexpr u32 kVelBits = 16;
@@ -144,7 +144,7 @@ const NetField kPlayerStateFields[] = {
     f_float("pm.water_jump_velocity.y", PMV(water_jump_velocity, 1)),
     f_float("pm.water_jump_velocity.z", PMV(water_jump_velocity, 2)),
     f_float("pm.ladder_cooldown", PM(ladder_cooldown)),
-    // Spell state and view effects (Spike D: change per cast).
+    // Spell state and view effects.
     f_float("punch_angles.x", PSA(punch_angles, 0, 4)), f_float("punch_angles.y", PSA(punch_angles, 1, 4)),
     f_float("punch_angles.z", PSA(punch_angles, 2, 4)), f_float("spell.heat", SP(heat)),
     f_float("spell.drift_pitch", SP(drift_pitch)), f_float("spell.drift_yaw", SP(drift_yaw)),
@@ -249,7 +249,7 @@ const NetFieldTable kGameEventTable{"GameEvent", kGameEventFields, GRIM_ARRAY_CO
 const NetFieldTable kUserCmdTable{"UserCmd", kUserCmdFields, GRIM_ARRAY_COUNT(kUserCmdFields), sizeof(UserCmd),
                                   lc_bits_for(GRIM_ARRAY_COUNT(kUserCmdFields))};
 
-// ---- Raw field access -------------------------------------------------------------------------------------
+// ---- Raw field access ----
 
 u32 load_unsigned(const u8* p, u32 size) {
     switch (size) {
@@ -392,7 +392,7 @@ const NetFieldTable& player_state_fields() { return kPlayerStateTable; }
 const NetFieldTable& game_event_fields() { return kGameEventTable; }
 const NetFieldTable& usercmd_fields() { return kUserCmdTable; }
 
-// ---- Field helpers ----------------------------------------------------------------------------------------------
+// ---- Field helpers ----
 
 u32 net_field_wire(const NetField& f, const void* object) {
     const u8* p = static_cast<const u8*>(object) + f.offset;
@@ -509,7 +509,7 @@ bool net_fields_self_check() {
     return ok;
 }
 
-// ---- Delta codec -------------------------------------------------------------------------------------------------
+// ---- Delta codec ----
 
 u32 net_delta_last_changed(const NetFieldTable& table, const void* base, const void* next) {
     u32 lc = 0;
@@ -595,7 +595,7 @@ const NetField* net_first_difference(const NetFieldTable& table, const void* a, 
     return nullptr;
 }
 
-// ---- BitMark ------------------------------------------------------------------------------------------------------
+// ---- BitMark ----
 
 void BitMark::restore(grim::BitWriter& writer) const {
     writer = saved_;

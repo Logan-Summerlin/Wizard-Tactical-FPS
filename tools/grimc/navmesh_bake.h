@@ -1,20 +1,4 @@
-// Navmesh bake: the NavMesh lump of a compiled map (docs/design/nav.md 1).
-//
-//   NavBakeOptions o;  o.agent = manifest.nav;  o.blocker_classes = {...};  o.spawn_classes = {...};
-//   NavBakeResult r = bake_navmesh(map, o);         // map: a loaded grim::BspMap
-//   std::vector<u8> file = gbsp_with_lump(gbsp_bytes, grim::gbsp::kLumpNavMesh, r.lump);
-//
-// The walkable surface is the collision geometry players stand on: the
-// polygons of every player-solid brush (kMaskPlayerSolid) of the world model
-// and of the brush entities whose class is a nav blocker (the schema's `role
-// nav_blocker`; other brush entities such as doors stay passable).
-// Recast voxelises them for the agent of the project manifest (radius,
-// height, climb, slope, cell sizes) and Detour builds one tile. Polygons no
-// spawn point can reach (roofs, the outside of the hull) keep flag 0, which
-// the default query filter excludes, so queries and paths never use them.
-// Without spawn points every polygon is kept. Deterministic: the same map
-// and options give the same bytes. Throws grimc::Error on a Recast failure;
-// a map with nothing walkable gives an empty lump.
+// Navmesh bake: the NavMesh lump of a compiled map.
 #pragma once
 
 #include <string>

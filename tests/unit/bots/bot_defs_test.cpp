@@ -1,6 +1,5 @@
-// Bot definitions (game/server/bot_defs.h, content/defs/bots.gdf): the
-// shipped file parses, the compiled-in copy says the same, skill grows with
-// difficulty, item names resolve, bad text fails and keeps the built-ins.
+// Bot definitions (game/server/bot_defs.h, content/defs/bots.gdf): the shipped file parses, the compiled-in copy says
+// the same, skill grows with difficulty, item names resolve, bad text fails and keeps the built-ins.
 #include <doctest.h>
 
 #include "bot_test_util.h"
@@ -78,8 +77,8 @@ TEST_CASE("bot defs: harder bots react faster, aim closer and turn quicker") {
     CHECK(normal.track_lag > hard.track_lag);
     CHECK(easy.tap_interval > normal.tap_interval);
     CHECK(normal.tap_interval > hard.tap_interval);
-    // Human-like (playtest 2026-12-16): no level reacts faster than an average player, no level's
-    // aim settles exactly on a target, and none presses a trigger more than about five times a second.
+    // Human-like: no level reacts faster than an average player, no level's aim settles exactly on a target, and none
+    // presses a trigger more than about five times a second.
     for (const BotSkill* s : {&easy, &normal, &hard}) {
         CHECK(s->reaction >= 0.25f);
         CHECK(s->aim_floor > 0.0f);

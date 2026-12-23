@@ -125,9 +125,8 @@ TEST_CASE("light grid: falloff formulas and direction encoding") {
 }
 
 TEST_CASE("light grid: synthetic scene") {
-    // A 512 x 512 x 256 open box; a light at (128, 256, 192) and a wall
-    // (solid for x in [256, 288]) that shadows the far half. Points with
-    // z < 0 are solid.
+    // A 512 x 512 x 256 open box; a light at (128, 256, 192) and a wall (solid for x in [256, 288]) that shadows the
+    // far half. Points with z < 0 are solid.
     LightGridParams params;
     params.world_bounds.add(DVec3(0, 0, -128));
     params.world_bounds.add(DVec3(512, 512, 256));

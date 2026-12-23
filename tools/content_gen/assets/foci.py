@@ -1,4 +1,4 @@
-"""Held foci (content/models/world/w_<class>.gltf and .gqc, textures/models/w_foci.png and
+"""Held foci (content/models/world/w_<class>.glb and .gqc, textures/models/w_foci.png and
 w_foci_mp.png): the small rigid models a third-person character holds, one per focus class
 (PREALPHA_PLAN 5): wand, staff, censer, tome, bow, lance, dagger.
 
@@ -240,13 +240,13 @@ def generate() -> list[str]:
         mesh, tip = build(name)
         if mesh.triangle_count > MAX_TRIANGLES:
             raise ValueError(f"w_{name}: {mesh.triangle_count} triangles (limit {MAX_TRIANGLES})")
-        p = C.out_path("models", "world", f"w_{name}.gltf")
+        p = C.out_path("models", "world", f"w_{name}.glb")
         M._export_rigid(p, f"w_{name}", mesh, f"models/{ATLAS}", f"../../textures/models/{ATLAS}.png")
-        M._write_gqc(p.with_suffix(".gqc"), f"w_{name}", f"models/world/w_{name}.gltf", [(0, f"w_{name}")], [], [],
+        M._write_gqc(p.with_suffix(".gqc"), f"w_{name}", f"models/world/w_{name}.glb", [(0, f"w_{name}")], [], [],
                      [("tip", "root", M._to_engine(tip))], [],
                      [f"Held focus ({name}), rigid: draw it at a character's 'focus' attachment (the right palm) with",
                       "the attachment's transform; its axes are the hand's bind axes (tools/content_gen/assets/foci.py).",
                       f"Material \"models/{ATLAS}\" -> textures/models/{ATLAS}.png (+ {ATLAS}_mp.png): the crystal has",
                       "the team mask (tint it with the spell school's colour) and glows. 'tip': where a spell leaves it."])
-        out += [f"models/world/w_{name}.gltf", f"models/world/w_{name}.gqc"]
+        out += [f"models/world/w_{name}.glb", f"models/world/w_{name}.gqc"]
     return out

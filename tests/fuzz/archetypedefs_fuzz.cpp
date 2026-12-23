@@ -1,15 +1,5 @@
-// Fuzz target: archetype definitions (game/shared/archetypes.h, MVP M8):
-// ArchetypeTable::load_gdf on hostile archetypes.gdf text (archetypes,
-// signatures, passives, the keys of later phases).
-//
-// Input: GDF text. Checks: at most kMaxArchetypes archetypes and
-// kMaxSignatures signatures; every archetype finds itself by name (the first
-// of equal names); a signature index names a signature of the table; a
-// playable archetype has an executable signature, and the playable ids are
-// the playable archetypes in file order; the passive's numbers are finite;
-// a signature's numbers are finite and its charges at most its max_charges
-// (at least 1); loading the same text again gives the same table (sim hash) --
-// the loader is deterministic.
+// Fuzz target: archetype definitions (game/shared/archetypes.h): ArchetypeTable::load_gdf on hostile archetypes.gdf
+// text (archetypes, signatures, passives, the keys of later phases). Input: GDF text.
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>

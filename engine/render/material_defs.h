@@ -1,39 +1,5 @@
-// World material definitions (PROJECT_PLAN 6.5): content/defs/materials.gdf
-// parsing and the name rules that map a .gbsp material (a map texture name)
-// to its textures, flags and surface type. CPU only (no GPU state), so the
-// parser and the fallbacks are unit-tested; engine/render/material.h loads
-// the textures for the current world.
-//
-// materials.gdf (one block per map texture name):
-//
-//   material "<name>" {
-//       albedo          "textures/<file>"     // VFS path, no extension
-//       surface         <type>                // surfaces.gdf name (footsteps, impacts)
-//       detail          "textures/<file>"     // optional detail texture (Medium preset+)
-//       detail_scale    <n>                   // detail repeats per albedo repeat
-//       flags           <flag> [<flag> ...]   // alphatest fullbright nodraw sky liquid animated
-//       scroll          <u> <v>               // texture repeats per second (animated UVs)
-//       alpha           <0..1>                // liquids: opacity at the default r_wateralpha
-//       warp            true|false            // liquids: turbulent UV warp (default true)
-//       fog_color       <r> <g> <b>           // liquids: underwater tint (0..1)
-//       skybox          "textures/sky/<name>" // sky materials: cube map
-//       lightmap_scale  16                    // read by the compiler only
-//   }
-//
-// PROJECT_PLAN's one-line form `detail "<file>" scale 8` is accepted too.
-// Unknown statements are ignored (forward compatible).
-//
-// Name rules (tools/content_gen/README.md, architecture.md section 6):
-//   * a material entry matches by exact name; a liquid '*x' also matches an
-//     entry "x" and vice versa (the bridge's alias rule);
-//   * without an entry the albedo is textures/<name> where a leading '*' is
-//     dropped from the FILE name ('*' is not legal on Windows); '{' is kept;
-//   * prefix flags: "sky" sky, '*' or '!' liquid, '{' alpha test, "+0".."+9"
-//     animated, tool names (clip skip hint trigger origin nodraw) nodraw.
-//   * the final flags are the .gbsp material flags (grimc already applied
-//     prefixes and the GDF) OR the GDF flags OR the prefix flags.
-//   * surface fallback: liquid -> "water", sky -> "sky", nodraw -> "none",
-//     else "stone".
+// World material definitions: content/defs/materials.gdf parsing and the name rules that map a .gbsp material (a map
+// texture name) to its textures, flags and surface type.
 #pragma once
 
 #include <string_view>
@@ -68,9 +34,8 @@ class MaterialLibrary {
 public:
     explicit MaterialLibrary(MemTag tag = MemTag::Game) : defs_(tag) {}
 
-    // Parses materials.gdf text (replacing the current contents). Malformed
-    // blocks are skipped with a warning; GDF syntax errors fail the parse
-    // (the library is then empty).
+    // Parses materials.gdf text (replacing the current contents). Malformed blocks are skipped with a warning; GDF
+    // syntax errors fail the parse (the library is then empty).
     Status parse(std::string_view text, const char* source_name);
     void clear() { defs_.clear(); }
 

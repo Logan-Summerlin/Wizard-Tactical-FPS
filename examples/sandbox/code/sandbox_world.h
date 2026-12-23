@@ -1,23 +1,6 @@
-// The Grimoire sandbox: a second, minimal game on the engine (ADR-0016,
-// examples/sandbox/README.md). It exists to prove that a project needs no
-// SPELLSTRIKE code: it links only the non-graphical engine modules (core,
-// fs, bsp, collision), and tools/ci/check_arch.py forbids any game/ include.
-//
-// The game: a runner spawns at info_player_start and, every fixed tick,
-// steers toward the nearest coin left (item_coin), falls under gravity and
-// slides along the world brushes (sidestepping when it runs into a wall
-// head-on); touching a coin adds its value to the score. The level is finished when every coin is taken.
-//
-//   grim::EntitySchema schema;  schema.parse(entities_gdf, "defs/entities.gdf");
-//   sandbox::SandboxWorld w;
-//   GRIM_TRY(w.load(gbsp_bytes, schema, "coin_room"));
-//   while (!w.finished() && w.tick_count() < limit) w.tick();
-//
-// load() validates the map's entities against the project's entity schema
-// (the same validator grimc and defc use) and spawns them through a table of
-// registered classes. The simulation is deterministic: the same map and
-// tick rate give the same state_hash() on every compiler (no randomness, no
-// clocks, entities in index order). Nothing allocates after load().
+// The Grimoire sandbox: a second, minimal game on the engine. It exists to prove that a project needs no SPELLSTRIKE
+// code: it links only the non-graphical engine modules (core, fs, bsp, collision), and tools/ci/check_arch.py forbids
+// any game/ include. The level is finished when every coin is taken.
 #pragma once
 
 #include <span>
@@ -63,10 +46,8 @@ public:
     SandboxWorld& operator=(SandboxWorld&&) = delete;
     ~SandboxWorld() = default;
 
-    // Loads a compiled map (.gbsp bytes), checks its entities against
-    // `schema` and spawns them. Errors: the map does not load, an entity
-    // fails the schema (first error in the message), no info_player_start,
-    // more than kMaxCoins coins. `tick_rate` is the manifest's (Hz).
+    // Loads a compiled map (.gbsp bytes), checks its entities against `schema` and spawns them. `tick_rate` is the
+    // manifest's (Hz).
     grim::Status load(std::span<const grim::u8> gbsp, const grim::EntitySchema& schema, std::string_view name,
                       u32 tick_rate = static_cast<u32>(grim::kTickRate));
 

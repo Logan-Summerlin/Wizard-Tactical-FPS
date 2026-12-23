@@ -1,16 +1,6 @@
-// Key bindings of the game client (Quake semantics; docs/design/client.md 3).
-// The app feeds key transitions to binds_key_event after the console and the
-// menus (cl_key_event) had their turn; the key settings menu (cl_menu.cpp)
-// reads and changes them with binds_find / binds_set.
-//
-//   bind <key> [command]   show or set a binding (key names: engine/platform/keys.h)
-//   unbind <key>
-//   unbindall
-//   bindlist
-//
-// A key bound to "+name ..." runs "+name" on press and "-name" on release
-// (so `bind MOUSE1 +attack` works); other commands run on press only.
-// Auto-repeat never re-triggers binds.
+// Key bindings of the game client (Quake semantics). The app feeds key transitions to binds_key_event after the console
+// and the menus (cl_key_event) had their turn; the key settings menu (cl_menu.cpp) reads and changes them with
+// binds_find / binds_set.
 #pragma once
 
 #include "engine/core/string_util.h"

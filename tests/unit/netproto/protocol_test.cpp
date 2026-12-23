@@ -1,7 +1,6 @@
-// Game protocol messages (game/shared/net_protocol.h, net_snapshot.h):
-// command packets, begin, config strings, gamestate, snapshots (delta
-// against random bases, budget handling, events), and fuzzing of every
-// decoder with random bytes, truncations and bit flips.
+// Game protocol messages (game/shared/net_protocol.h, net_snapshot.h): command packets, begin, config strings,
+// gamestate, snapshots (delta against random bases, budget handling, events), and fuzzing of every decoder with random
+// bytes, truncations and bit flips.
 #include <doctest.h>
 
 #include <algorithm>

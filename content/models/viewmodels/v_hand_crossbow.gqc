@@ -8,7 +8,7 @@
 // orientation (all bind rotations are identity). modelc converts them to bone space.
 
 model v_hand_crossbow {
-    source "models/viewmodels/v_hand_crossbow.gltf"
+    source "models/viewmodels/v_hand_crossbow.glb"
     scale 39.3701
     lod 0 "v_hand_crossbow"
     anim idle loop    // 2 s

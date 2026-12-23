@@ -27,9 +27,7 @@
 
 namespace grim {
 
-// ---------------------------------------------------------------------------
-// Cvars
-// ---------------------------------------------------------------------------
+// ---- Cvars ----
 
 Cvar r_vsync("r_vsync", "1", CVAR_ARCHIVE, "Wait for vertical sync when presenting (0/1)", 0.0f, 1.0f);
 Cvar r_msaa("r_msaa", "0", CVAR_ARCHIVE, "Multisample anti-aliasing samples: 0, 2, 4 or 8 (takes effect on restart)",
@@ -107,7 +105,7 @@ RenderState& rs() {
     return s;
 }
 
-// --- graphics API validation ----------------------------------------------------
+// ---- graphics API validation ----
 
 // tp_sokol gets SOKOL_DEBUG with GRIM_GFX_VALIDATION; sokol also enables it
 // by itself when NDEBUG is not defined.
@@ -168,7 +166,7 @@ GRIM_PRINTF_FMT(3, 0) void gfx_vreport(bool error, u64 key, const char* fmt, va_
     }
 }
 
-// --- sokol logging -----------------------------------------------------------
+// ---- sokol logging ----
 
 // Names of sokol's log items (also available in release builds, where sokol
 // passes no message text).
@@ -184,12 +182,9 @@ void sokol_log(const char* tag, uint32_t level, uint32_t item, const char* messa
     GRIM_UNUSED(user);
     // SOKOL_DEBUG builds pass "ITEM_NAME: description"; others pass no text.
     const char* text = message ? message : (item < GRIM_ARRAY_COUNT(kSgLogItemNames) ? kSgLogItemNames[item] : "?");
-    // Errors (validation layer in SOKOL_DEBUG builds, failed resource
-    // creation in every build) and panics are counted validation errors.
-    // tp_sokol is built with SOKOL_VALIDATE_NON_FATAL, so a failed check
-    // logs its item at level 1 and sokol skips the call; a VALIDATION_FAILED
-    // panic (other builds) follows an item that was already counted. Every
-    // other panic is unrecoverable (sokol: continuing is undefined).
+    // Errors (validation layer in SOKOL_DEBUG builds, failed resource creation in every build) and panics are counted
+    // validation errors. tp_sokol is built with SOKOL_VALIDATE_NON_FATAL, so a failed check logs its item at level 1
+    // and sokol skips the call; a VALIDATION_FAILED panic (other builds) follows an item that was already counted.
     switch (level) {
         case 0:
             if (item == SG_LOGITEM_VALIDATION_FAILED) {
@@ -214,7 +209,7 @@ void sokol_free(void* ptr, void* user) {
     mem_free(ptr);
 }
 
-// --- stages -------------------------------------------------------------------
+// ---- stages ----
 
 void rebuild_stage_order() {
     RenderState& s = rs();
@@ -280,7 +275,7 @@ void run_phase(RenderPhase phase, const RenderFrame& frame) {
 void stage_2d_flush(const RenderFrame& frame, void* user);
 void stage_overlay(const RenderFrame& frame, void* user);
 
-// --- misc -------------------------------------------------------------------
+// ---- misc ----
 
 void cmd_gfxinfo(const CmdArgs& args) {
     GRIM_UNUSED(args);
@@ -402,9 +397,7 @@ void stats_add_streamed(usize bytes) { rs().stats.streamed_bytes += static_cast<
 
 }  // namespace render_detail
 
-// ---------------------------------------------------------------------------
-// Init / shutdown
-// ---------------------------------------------------------------------------
+// ---- Init / shutdown ----
 
 bool render_init(const RenderConfig& config) {
     RenderState& s = rs();
@@ -511,9 +504,7 @@ void render_resize(i32 width, i32 height) {
     s.backend_height = height;
 }
 
-// ---------------------------------------------------------------------------
-// Queries
-// ---------------------------------------------------------------------------
+// ---- Queries ----
 
 const char* render_backend_name() { return rs().info.name[0] ? rs().info.name : "none"; }
 const char* render_vendor_string() { return rs().info.vendor; }
@@ -536,9 +527,7 @@ f32 render_inv_gamma() {
     return g > 0.01f ? 1.0f / g : 1.0f;
 }
 
-// ---------------------------------------------------------------------------
-// Frame
-// ---------------------------------------------------------------------------
+// ---- Frame ----
 
 bool render_begin_frame() {
     RenderState& s = rs();
@@ -663,9 +652,7 @@ i32 render_height() { return rs().height; }
 
 void render_set_clear(const RenderClear& clear) { rs().clear = clear; }
 
-// ---------------------------------------------------------------------------
-// Graphics API validation
-// ---------------------------------------------------------------------------
+// ---- Graphics API validation ----
 
 u32 render_gfx_error_count() { return gv().errors.load(std::memory_order_relaxed); }
 
@@ -695,9 +682,7 @@ void render_set_view(const RenderView& view) {
     s.has_view = true;
 }
 
-// ---------------------------------------------------------------------------
-// Stages
-// ---------------------------------------------------------------------------
+// ---- Stages ----
 
 RenderStageId render_register_stage(const char* name, i32 order, RenderStageFn fn, void* user, RenderPhase phase) {
     RenderState& s = rs();
@@ -738,9 +723,7 @@ void render_unregister_stage(RenderStageId id) {
     if (!s.in_frame) rebuild_stage_order();
 }
 
-// ---------------------------------------------------------------------------
-// Stats
-// ---------------------------------------------------------------------------
+// ---- Stats ----
 
 RenderStats& render_stats() { return rs().stats; }
 const RenderStats& render_stats_last() { return rs().last_stats; }
@@ -751,9 +734,7 @@ void render_draw(i32 base_element, i32 num_elements, i32 num_instances) {
     rs().stats.triangles += static_cast<u32>(num_elements / 3) * static_cast<u32>(num_instances);
 }
 
-// ---------------------------------------------------------------------------
-// Built-in stages
-// ---------------------------------------------------------------------------
+// ---- Built-in stages ----
 
 namespace {
 

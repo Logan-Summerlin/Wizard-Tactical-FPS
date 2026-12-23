@@ -1,1 +1,0 @@
-fuzz_nested echo "a;b" ; fuzz_insert echo front; fuzz_add echo back; alias loop "loop"; loop

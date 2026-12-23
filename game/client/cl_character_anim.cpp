@@ -39,8 +39,8 @@ struct ClipInfo {
     f32 design_speed;
 };
 
-// The one table of the clip contract (tools/content_gen/README.md): name, loop, the fallback of
-// a model without the clip, the design speed of locomotion.
+// The one table of the clip contract: name, loop, the fallback of a model without the clip, the design speed of
+// locomotion.
 constexpr ClipInfo kClips[kCharClipCount] = {
     {"idle", true, CharClip::Count, 0.0f},           {"idle_alt", true, CharClip::Idle, 0.0f},
     {"walk", true, CharClip::Count, 100.0f},         {"walk_back", true, CharClip::Walk, 100.0f},

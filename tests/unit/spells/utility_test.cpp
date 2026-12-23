@@ -1,8 +1,6 @@
-// Utilities (MVP M6; docs/design/utilities.md): the four utilities'
-// definitions, throw strengths, thrown flight (bounce, rest, stick, impact,
-// airburst, fuse timer), the flash angle and distance table, and every
-// interaction of MVP_PLAN 4.2: fog extinguishes fire, Thunder parts fog for
-// 3 s, Sunburst inside fog blinds only those inside, fire destroys wood.
+// Utilities: the four utilities' definitions, throw strengths, thrown flight (bounce, rest, stick, impact, airburst,
+// fuse timer), the flash angle and distance table, and every interaction of: fog extinguishes fire, Thunder parts fog
+// for 3 s, Sunburst inside fog blinds only those inside, fire destroys wood.
 #include <doctest.h>
 
 #include "engine/core/bit_equal.h"
@@ -175,7 +173,7 @@ TEST_CASE("utilities: the utilities parse into thrown definitions; later utiliti
     CHECK(rime.thrown.field.no_jump);
     CHECK(rime.thrown.field.tag == kFieldTagFrost);
     CHECK(rime.thrown.extinguishes == kFieldTagFire);
-    // The Grave Bell (MVP M8): rests, then raises two skeletons that advance 1,500 u.
+    // The Grave Bell: rests, then raises two skeletons that advance 1,500 u.
     const CastDef& bell = t.def("grave_bell").cast[0];
     CHECK(cast_executable(bell));
     CHECK(bell.thrown.fuse == FuseKind::Rest);

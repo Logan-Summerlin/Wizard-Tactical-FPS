@@ -1,17 +1,5 @@
-// Item definitions from defs/items.gdf (PROJECT_PLAN 9.8, 10.2;
-// docs/design/game.md 8).
-//
-// The world needs only what affects movement and inventories (slot, side,
-// move_speed); the spell system (Spike D) reads the cast blocks through
-// gdf_node(id), so items.gdf is parsed once per process.
-//
-//   ItemTable items;
-//   GRIM_TRY(items.load_gdf(text, "defs/items.gdf"));   // or items.load_builtin()
-//   i32 id = items.find_id("dagger");                     // index, -1 if missing
-//   f32 speed = items.at(id).move_speed;                  // 250
-//
-// Ids are indices in file order (deterministic). EntityState/PlayerState
-// store id + 1 so 0 means "none". Load-time only: parsing allocates.
+// Item definitions from defs/items.gdf. The world needs only what affects movement and inventories (slot, side,
+// move_speed); the spell system reads the cast blocks through gdf_node(id), so items.gdf is parsed once per process.
 #pragma once
 
 #include <string_view>
@@ -75,9 +63,8 @@ public:
     // Parses items.gdf text (every `item <name> { ... }` block; other top-level
     // statements such as minion/drift are ignored). On error the table is empty.
     grim::Status load_gdf(std::string_view text, const char* source_name);
-    // Minimal built-in table (dagger, hex_wand, warden_wand, fireball_staff,
-    // stormcaller_staff with the plan's move speeds) for tests and for running
-    // without content.
+    // Minimal built-in table (dagger, hex_wand, warden_wand, fireball_staff, stormcaller_staff with the plan's move
+    // speeds) for tests and for running without content.
     void load_builtin();
     void clear();
 
@@ -91,11 +78,8 @@ public:
     }
     // The parsed GDF block of item `id` (nullptr for built-in tables).
     const grim::GdfNode* gdf_node(u32 id) const { return id < count_ ? nodes_[id] : nullptr; }
-    // xxHash64 of every field that affects the simulation (names, slots,
-    // move speeds, and when set the economy fields): demos record it to
-    // detect item-data mismatches. Fields added after the Phase 1 table
-    // enter the hash only when they differ from their defaults, so a
-    // Phase 1 table keeps its hash.
+    // xxHash64 of every field that affects the simulation (names, slots, move speeds, and when set the economy fields):
+    // demos record it to detect item-data mismatches.
     u64 sim_hash() const;
 
 private:
@@ -105,7 +89,7 @@ private:
     u32 count_ = 0;
 };
 
-// ---- Item selection (UserCmd::item_select) -------------------------------------------------------
+// ---- Item selection (UserCmd::item_select) ----
 // 1..kMaxInventory select an inventory index (index + 1); these select
 // relative to the held item or by slot.
 inline constexpr u8 kItemSelectNext = 0xFF;
@@ -118,18 +102,15 @@ constexpr u8 item_select_for_slot(ItemSlot slot) {
     return static_cast<u8>(kItemSelectSlotBase + static_cast<u8>(slot));
 }
 
-// The inventory index `item_select` chooses among `count` items (ItemTable
-// ids), or a value >= count when it chooses none. Shared by the server
-// (GameWorld::select_item) and client prediction so both agree.
+// The inventory index `item_select` chooses among `count` items (ItemTable ids), or a value >= count when it chooses
+// none. Shared by the server (GameWorld::select_item) and client prediction so both agree.
 u32 inventory_select_index(const ItemTable& items, const u16* inventory, u32 count, u32 held, u32 last_held,
                            u8 item_select);
 // Sort key of an inventory slot: primary, secondary, melee, utility, objective.
 u32 item_slot_order(ItemSlot slot);
 
-// The Phase 1 sandbox loadout (docs/design/game.md 8): every listed item that
-// exists in the table, in inventory order (primary, secondary, melee): the
-// Fireball Staff and Stormcaller Staff, the Hex Wand, the Dagger. Writes item
-// ids to `out` and returns the count.
+// The Phase 1 sandbox loadout: every listed item that exists in the table, in inventory order (primary, secondary,
+// melee): the Fireball Staff and Stormcaller Staff, the Hex Wand, the Dagger.
 u32 sandbox_loadout(const ItemTable& items, u16* out, u32 capacity);
 
 }  // namespace game

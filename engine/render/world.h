@@ -1,33 +1,5 @@
-// World renderer v1 (PROJECT_PLAN 6.3 steps 1-3, 6, 8; 6.4; 6.8; 6.12):
-// the BSP world and its brush entities, lightmapped (RGBM pages with
-// animated light styles), with detail textures, per-batch dynamic lights,
-// fog, the cube-map sky and translucent warped liquids.
-//
-//   world_init();                          // once, after render_init()
-//   ...
-//   BspMap map;  map.load(bytes);          // the game / viewer owns the map
-//   world_load(map);                       // keeps &map until world_unload()
-//   per frame (between render_begin_frame and render_end_frame):
-//     render_set_view(view);               // the stages read frame.view
-//     world_set_model_transform(...);      // movers, when they move
-//     render_add_dlight(...);              // lights.h
-//   world_unload();                        // before the BspMap dies
-//   world_shutdown();                      // before render_shutdown()
-//
-// Stages (render.h orders; names are the r_speeds 2 / gfxinfo labels):
-//   world.lightstyles  PrePass kRenderStageUploads      dynamic lightmap recomposite + upload (10 Hz)
-//   world.visibility   PrePass kRenderStageUploads + 1  PVS, frustum, dlight assignment, batches,
-//                                                       one index StreamBuffer upload
-//   world.opaque       Main    kRenderStageWorldOpaque  opaque batches by (material, lightmap page)
-//   world.brush        Main    kRenderStageBrushEntities brush entities (opaque + alpha-tested)
-//   world.sky          Main    kRenderStageSky          sky faces at the far plane
-//   world.alphatest    Main    kRenderStageAlphaTest    '{' world batches
-//   world.liquid       Main    kRenderStageTranslucent  liquids, back to front
-//   world.speeds       Main    kRenderStageDebugOverlay + 10  world lines of the r_speeds overlay
-//
-// Nothing is allocated per frame after world_load (fixed arrays sized at
-// load, one StreamBuffer for the frame's u32 indices).
-// Main thread only. See docs/design/render-world.md.
+// World renderer v1: the BSP world and its brush entities, lightmapped (RGBM pages with animated light styles), with
+// detail textures, per-batch dynamic lights, fog, the cube-map sky and translucent warped liquids.
 #pragma once
 
 #include "engine/core/cvar.h"
@@ -40,46 +12,34 @@ namespace grim {
 class BspMap;
 class EntityList;
 
-// ---------------------------------------------------------------------------
-// Lifetime
-// ---------------------------------------------------------------------------
+// ---- Lifetime ----
 
 // Creates the pipelines and registers the stages. Requires render_init().
 bool world_init();
 void world_shutdown();
 
-// Prepares `map` for rendering: materials and textures, lightmap pages,
-// light styles (defs/lightstyles.gdf), sky, fog, the static vertex buffer
-// (every face of every model, gbsp::Vertex layout) and the per-frame
-// buffers. `map` must stay loaded until world_unload(). Calls world_init()
-// if needed. On failure nothing stays loaded.
+// Prepares `map` for rendering: materials and textures, lightmap pages, light styles (defs/lightstyles.gdf), sky, fog,
+// the static vertex buffer (every face of every model, gbsp::Vertex layout) and the per-frame buffers.
 Status world_load(const BspMap& map);
 void world_unload();
 bool world_loaded();
 // Entities of the loaded map (parsed once at load).
 const EntityList* world_entities();
 
-// ---------------------------------------------------------------------------
-// Brush entities (models >= 1)
-// ---------------------------------------------------------------------------
+// ---- Brush entities (models >= 1) ----
 
-// Translation relative to the compiled position and yaw in degrees (CCW seen
-// from above) about gbsp::Model::origin, the same convention as
-// CollisionWorld::set_model_transform. Call when the mover moves (every
-// frame is fine). Ignored for model 0 or unknown models.
+// Translation relative to the compiled position and yaw in degrees (CCW seen from above) about gbsp::Model::origin, the
+// same convention as CollisionWorld::set_model_transform. Call when the mover moves (every frame is fine).
 void world_set_model_transform(u32 model, Vec3 offset, f32 yaw_deg);
 // Hidden models are neither drawn nor lit. All models start visible, except
 // env_fog_volume models (fog only).
 void world_set_model_visible(u32 model, bool visible);
 
-// ---------------------------------------------------------------------------
-// Queries (valid after the frame's visibility stage ran; the last frame's
+// ---- Queries (valid after the frame's visibility stage ran; the last frame's ----
 // values between frames)
-// ---------------------------------------------------------------------------
 
-// Contents bits (gbsp::Contents) of the leaf at the last rendered eye
-// position (kContentsWater etc. for underwater tints; kContentsSolid outside
-// the world or without a map).
+// Contents bits (gbsp::Contents) of the leaf at the last rendered eye position (kContentsWater etc. for underwater
+// tints; kContentsSolid outside the world or without a map).
 u32 world_camera_contents();
 i32 world_camera_leaf();
 // PVS test of a box from the last rendered eye position (true when the PVS
@@ -113,9 +73,7 @@ struct WorldStats {
 // Statistics of the last completed frame.
 const WorldStats& world_stats();
 
-// ---------------------------------------------------------------------------
-// Cvars (render-world.md has the full table)
-// ---------------------------------------------------------------------------
+// ---- Cvars ----
 
 extern Cvar r_drawworld;   // 0 hides the world (cheat)
 extern Cvar r_novis;       // 1 ignores the PVS (cheat)

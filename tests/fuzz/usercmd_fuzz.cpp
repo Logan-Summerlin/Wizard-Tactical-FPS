@@ -1,28 +1,6 @@
-// Fuzz target: user commands (game/shared/usercmd.h): usercmd_sanitize,
-// usercmd_set_angles, equality and hashing; the 20-byte demo serialisation
-// (usercmd_serialize / usercmd_deserialize, game/shared/demo.h); and the
-// UserCmd netfield delta codec (game/shared/net_fields.h).
-//
-// Input: one byte b, then n = 1 + b % 8 commands of 20 bytes (fields in struct
-// order, little-endian) each followed by a pitch/yaw float pair; a u64 hash
-// seed; the rest is a hostile bit stream of UserCmd deltas (a chain from
-// the zero command, like kClcMove).
-// Checks:
-//   * serialisation is a bijection between UserCmds and 20-byte strings with
-//     the documented field layout, and usercmd_hash equals xxHash64 of it;
-//   * usercmd_equal agrees with memcmp (no padding), operator== / != agree;
-//   * usercmd_sanitize clamps exactly what it documents (axes >= -127,
-//     reserved buttons cleared, pitch within +-kMaxPitchSteps with its sign
-//     kept), leaves every other field alone, reports a change exactly when
-//     it made one, and is idempotent; usercmd_set_angles never produces a
-//     pitch the sanitiser would change, and the dequantised angles are in
-//     their documented ranges;
-//   * the delta codec is lossless for UserCmd (every field has its full
-//     width): a chain of deltas, written into one stream, reads back exactly,
-//     consuming exactly the bits written; net_quantize_copy is the identity;
-//     changed/last-changed counts agree with a field-by-field comparison;
-//   * hostile deltas decode to commands that re-encode (never longer than
-//     the hostile encoding) and decode to the same command.
+// Fuzz target: user commands (game/shared/usercmd.h): usercmd_sanitize, usercmd_set_angles, equality and hashing; the
+// 20-byte demo serialisation (usercmd_serialize / usercmd_deserialize, game/shared/demo.h); and the UserCmd netfield
+// delta codec (game/shared/net_fields.h).
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>

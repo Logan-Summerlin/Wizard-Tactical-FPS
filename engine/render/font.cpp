@@ -18,10 +18,8 @@
 namespace grim {
 namespace {
 
-// ---------------------------------------------------------------------------
-// Built-in font: an original 5x7 dot-matrix glyph set drawn for Grimoire
+// ---- Built-in font: an original 5x7 dot-matrix glyph set drawn for Grimoire ----
 // (ASCII 32..126). Each glyph is seven rows of five columns, '#' = ink.
-// ---------------------------------------------------------------------------
 
 struct BuiltinGlyph {
     char ch;
@@ -135,9 +133,7 @@ constexpr i32 kBuiltinAdvance = 6;  // 5 columns + 1 spacing
 constexpr i32 kBuiltinAscent = 7;
 constexpr i32 kBuiltinLineHeight = 9;
 
-// ---------------------------------------------------------------------------
-// GPU font table
-// ---------------------------------------------------------------------------
+// ---- GPU font table ----
 
 struct FontRecord {
     bool live = false;
@@ -252,9 +248,7 @@ bool glyph_in_set(u32 cp) { return (cp >= 32 && cp <= 126) || (cp >= 160 && cp <
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Baking
-// ---------------------------------------------------------------------------
+// ---- Baking ----
 
 bool font_bake_builtin(BakedFont* out) {
     if (!out) return false;
@@ -406,9 +400,7 @@ bool font_bake_ttf(const void* ttf, usize size, f32 pixel_height, u32 flags, Bak
     return true;
 }
 
-// ---------------------------------------------------------------------------
-// GPU fonts
-// ---------------------------------------------------------------------------
+// ---- GPU fonts ----
 
 namespace render_detail {
 

@@ -8,7 +8,7 @@
 // orientation (all bind rotations are identity). modelc converts them to bone space.
 
 model torch {
-    source "models/props/torch.gltf"
+    source "models/props/torch.glb"
     scale 39.3701
     lod 0 "torch"
     attachment { name flame  bone root  offset 9.06 0 11.16 }

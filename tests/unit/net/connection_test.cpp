@@ -381,9 +381,8 @@ TEST_CASE("connection: full handshake, traffic, acks and RTT over loopback") {
     CHECK(cm.size() == 128);
     const NetStats& cs = c.client.stats();
     CHECK(cs.rtt_samples > 120);
-    // A command waits 10 ms for the server's poll and the answer 5.6 ms for
-    // the client's: one tick of round trip (the answer leaves at once, so the
-    // ack delay is ~0).
+    // A command waits 10 ms for the server's poll and the answer 5.6 ms for the client's: one tick of round trip (the
+    // answer leaves at once, so the ack delay is ~0).
     CHECK(cs.rtt_ms == doctest::Approx(1000.0 / 64.0).epsilon(0.02));
     CHECK(c.server.stats().rtt_ms == doctest::Approx(1000.0 / 64.0).epsilon(0.02));
     CHECK(cs.jitter_ms < 1.0f);
@@ -537,9 +536,8 @@ TEST_CASE("connection: loss statistics under fake loss match the configured rate
     server.update(nullptr);
     CHECK(server.stats().loss_in_pct > 3.0f);
     CHECK(server.stats().loss_in_pct < 20.0f);
-    // RTT includes the 25 ms of fake lag, rounded up to the 64 Hz flushes
-    // and polls of this loop: a command leaves at the second flush after it
-    // was sent and is read by the next server poll, three ticks in all.
+    // RTT includes the 25 ms of fake lag, rounded up to the 64 Hz flushes and polls of this loop: a command leaves at
+    // the second flush after it was sent and is read by the next server poll, three ticks in all.
     CHECK(cs.rtt_ms == doctest::Approx(3000.0 / 64.0).epsilon(0.02));
     // Every resolved outcome was reported once, consistent with ack_state().
     size_t lost = 0;

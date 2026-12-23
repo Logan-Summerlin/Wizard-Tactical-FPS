@@ -1,9 +1,6 @@
-// Liquid surfaces (engine/render/world.cpp, PROJECT_PLAN 6.8): Quake-style
-// turbulent UV warp, fixed translucency, drawn back to front in the
-// Translucent stage. grimc gives liquids no lightmap, so they are lit by a
-// fixed ambient level (lightmap weight 0); a liquid face that does carry a
-// lightmap is lit by it like the world (RGBM range 4, see world.glsl).
-// The fog code is a copy of world.glsl's apply_fog (keep the two in sync).
+// Liquid surfaces (engine/render/world.cpp): Quake-style turbulent UV warp, fixed translucency, drawn back to front in
+// the Translucent stage. grimc gives liquids no lightmap, so they are lit by a fixed ambient level (lightmap weight 0);
+// a liquid face that does carry a lightmap is lit by it like the world (RGBM range 4, see world.glsl).
 @include _common.glsl
 
 @vs liquid_vs

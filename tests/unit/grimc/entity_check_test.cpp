@@ -1,6 +1,5 @@
-// grimc entity checks (tools/grimc/entity_check.h): .map sources and entity
-// lumps against the entity schema. Every map in the repository must pass the
-// shipped schema with no errors and no warnings.
+// grimc entity checks (tools/grimc/entity_check.h): .map sources and entity lumps against the entity schema. Every map
+// in the repository must pass the shipped schema with no errors and no warnings.
 #include <doctest.h>
 
 #include <filesystem>

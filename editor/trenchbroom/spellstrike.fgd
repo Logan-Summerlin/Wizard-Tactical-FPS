@@ -436,7 +436,7 @@
 
 @PointClass size(-16 -16 0, 16 16 32) color(200 200 200) model({ "path": model, "skin": skin, "scale": modelscale }) = prop_static : "Static model, baked into the world (lit by the light grid)."
 [
-	model(studio) : "Model" : "" : "Model path under models/, e.g. models/props/barrel.gltf."
+	model(studio) : "Model" : "" : "Model path under models/, e.g. models/props/barrel.glb."
 	angles(string) : "Pitch yaw roll" : "0 0 0"
 	modelscale(float) : "Scale" : "1"
 	skin(integer) : "Skin" : 0

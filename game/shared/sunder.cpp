@@ -98,7 +98,7 @@ u32 sunder_ticks(f32 seconds) {
     return (t - static_cast<f64>(whole)) > 1e-4 ? whole + 1 : whole;
 }
 
-// ---- Format ---------------------------------------------------------------------------------
+// ---- Format ----
 
 u32 sunder_half_rounds(const SunderRules& r) { return r.max_rounds / 2u; }
 u32 sunder_rounds_to_win(const SunderRules& r) { return r.max_rounds / 2u + 1u; }
@@ -141,7 +141,7 @@ MatchFlow sunder_after_round(const SunderRules& r, const SunderState& s, u8* mat
     return ot_played == sunder_overtime_half_rounds(r) ? MatchFlow::Halftime : MatchFlow::NextRound;
 }
 
-// ---- End of round -------------------------------------------------------------------------------
+// ---- End of round ----
 
 RoundEvalResult sunder_evaluate_round(const RoundEvalInput& in) {
     RoundEvalResult r;
@@ -165,7 +165,7 @@ RoundEvalResult sunder_evaluate_round(const RoundEvalInput& in) {
     return r;
 }
 
-// ---- Economy ----------------------------------------------------------------------------------------
+// ---- Economy ----
 
 u32 sunder_round_income(const SunderRules& r, bool won, RoundEndReason reason, u8 loss_level,
                         bool covenant_lost_after_plant) {
@@ -192,7 +192,7 @@ u32 sunder_add_gold(u32 gold, i32 delta, u32 max_gold) {
     return v >= static_cast<i64>(max_gold) ? max_gold : static_cast<u32>(v);
 }
 
-// ---- The Seal ------------------------------------------------------------------------------------------
+// ---- The Seal ----
 
 u32 sunder_seal_total(const SunderRules& r) {
     const u32 t = sunder_ticks(r.seal_time);
@@ -218,7 +218,7 @@ u32 sunder_seal_after_cancel(const SunderRules& r, u32 progress) {
     return cp > 0 && progress >= cp ? cp : 0u;
 }
 
-// ---- Mode config string ---------------------------------------------------------------------------------
+// ---- Mode config string ----
 
 bool sunder_hud_encode(const SunderState& s, const SunderRules& r, u8 match_winner, char* out, usize capacity) {
     const int n = std::snprintf(

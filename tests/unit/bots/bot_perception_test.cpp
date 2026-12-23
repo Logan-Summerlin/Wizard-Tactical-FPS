@@ -1,7 +1,5 @@
-// Bot sight (game/server/bot_director.h bot_can_see, bots.md 3): a clear
-// line to the head, chest or feet inside the field of view; walls hide,
-// so does looking the other way and blindness; the director's per-bot
-// sight follows.
+// Bot sight (game/server/bot_director.h bot_can_see): a clear line to the head, chest or feet inside the field of view;
+// walls hide, so does looking the other way and blindness; the director's per-bot sight follows.
 #include <doctest.h>
 
 #include "bot_test_util.h"
@@ -107,7 +105,7 @@ TEST_CASE("bot perception: fog hides a target until Thunder parts it") {
     stest::place(w, target, Vec3(0, 600, 40));
     face(w, viewer, 0.0f);
     REQUIRE(bot_can_see(w, *w.player(viewer), target));
-    // A fog cloud between them (MVP M6): not seen.
+    // A fog cloud between them: not seen.
     const ItemSpellDef* fog = sw->spells.item(static_cast<u32>(w.items().find_id("fog_scroll")));
     const ItemSpellDef* thunder = sw->spells.item(static_cast<u32>(w.items().find_id("thunder_rune")));
     REQUIRE(fog);

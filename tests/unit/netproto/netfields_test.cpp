@@ -1,6 +1,5 @@
-// Netfield tables and the field delta codec (game/shared/net_fields.h):
-// table self-check, quantisation round trips and error bounds, exact floats,
-// random delta round trips, hostile input.
+// Netfield tables and the field delta codec (game/shared/net_fields.h): table self-check, quantisation round trips and
+// error bounds, exact floats, random delta round trips, hostile input.
 #include <doctest.h>
 
 #include <bit>

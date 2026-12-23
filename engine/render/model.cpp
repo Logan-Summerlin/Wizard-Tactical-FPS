@@ -16,9 +16,9 @@
 #include "engine/render/render.h"
 #include "engine/render/scene.h"
 #include "engine/render/scene_internal.h"
-#include "engine/render/shaders_gen/model.glsl.h"
 #include "engine/render/texture.h"
 #include "engine/render/view.h"
+#include "shaders/model.glsl.h"
 
 namespace grim {
 namespace {
@@ -31,9 +31,8 @@ constexpr f32 kTeamAlbedoScale = 255.0f / 196.0f;
 constexpr f32 kSelfIllumScale = 1.25f;
 constexpr f32 kSpecularStrength = 0.6f;
 constexpr f32 kSpecularExponent = 24.0f;
-// Beyond this distance the rim exponent shrinks with 1 / distance (never
-// under kRimMinExponent), so the edge covers about as many pixels far away
-// as near: a rim that reads at 350 units still reads at 900.
+// Beyond this distance the rim exponent shrinks with 1 / distance (never under kRimMinExponent), so the edge covers
+// about as many pixels far away as near: a rim that reads at 350 units still reads at 900.
 constexpr f32 kRimFullDistance = 400.0f;
 constexpr f32 kRimMinExponent = 1.0f;
 
@@ -117,9 +116,7 @@ ModelState& ms() {
     return s;
 }
 
-// ---------------------------------------------------------------------------
-// Names and the placeholder model
-// ---------------------------------------------------------------------------
+// ---- Names and the placeholder model ----
 
 // "models/props/barrel.gltf" / "props/barrel" / "props/barrel.gmdl" -> "props/barrel".
 void normalize_name(std::string_view in, char* out, usize cap) {
@@ -208,9 +205,7 @@ void build_placeholder_gmdl(Array<u8>& out) {
     std::memcpy(out.data() + ofs_l, &lod, sizeof(lod));
 }
 
-// ---------------------------------------------------------------------------
-// Upload
-// ---------------------------------------------------------------------------
+// ---- Upload ----
 
 void load_material(const char* material, MeshGpu* mesh) {
     if (!material[0] || str_equal(material, "placeholder") || str_equal(material, "default")) {
@@ -307,9 +302,7 @@ ModelEntry* entry_of(ModelHandle h) {
     return (e.used && e.generation == h.generation) ? &e : nullptr;
 }
 
-// ---------------------------------------------------------------------------
-// Frame preparation
-// ---------------------------------------------------------------------------
+// ---- Frame preparation ----
 
 void reset_frame_if_needed() {
     ModelState& s = ms();
@@ -385,8 +378,8 @@ void prepare(const RenderFrame& frame) {
             c.vertex_buffer = e.vb.buffer;
             c.index_buffer = e.ib.buffer;
             c.index32 = e.index32;
-            // One LOD coarser than the drawn one: a projected shadow shows no detail, and LOD 0
-            // of a character carries the outline shell, which would double its cost (D-36).
+            // One LOD coarser than the drawn one: a projected shadow shows no detail, and LOD 0 of a character carries
+            // the outline shell, which would double its cost.
             const u32 shadow_lod = r.lod + 1 < e.lod_count ? r.lod + 1 : r.lod;
             c.meshes = e.ranges.data() + e.lod_first[shadow_lod];
             c.mesh_count = e.lod_meshes[shadow_lod];
@@ -403,13 +396,10 @@ void prepare(const RenderFrame& frame) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Drawing
-// ---------------------------------------------------------------------------
+// ---- Drawing ----
 
-// Uniform slot of the dynamic-light block: the vertex stage in per-vertex
-// programs, the fragment stage in per-pixel ones. sokol-shdc currently gives
-// both slot 2, so `pl ? fs : vs` would be an identical-branch conditional.
+// Uniform slot of the dynamic-light block: the vertex stage in per-vertex programs, the fragment stage in per-pixel
+// ones. sokol-shdc currently gives both slot 2, so `pl ? fs: vs` would be an identical-branch conditional.
 int dlight_uniform_slot(bool per_pixel) {
     constexpr int kSlots[2] = {UB_model_vs_dlights, UB_model_fs_dlights};
     return kSlots[per_pixel ? 1 : 0];
@@ -759,9 +749,7 @@ void stage_props(const RenderFrame& frame, void* user) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Pipelines
-// ---------------------------------------------------------------------------
+// ---- Pipelines ----
 
 void set_vertex_layout(sg_pipeline_desc& d, u32 prog) {
     d.layout.buffers[0].stride = sizeof(gmdl::Vertex);
@@ -847,9 +835,7 @@ bool make_pipelines() {
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Cache API
-// ---------------------------------------------------------------------------
+// ---- Cache API ----
 
 ModelHandle model_get(std::string_view name) {
     ModelState& s = ms();
@@ -999,9 +985,7 @@ bool render_add_model(const ModelInstance& inst) {
     return true;
 }
 
-// ---------------------------------------------------------------------------
-// Pure helpers
-// ---------------------------------------------------------------------------
+// ---- Pure helpers ----
 
 f32 model_screen_fraction(f32 height, f32 distance, f32 tan_half_fovy) {
     if (!(height > 0.0f)) return 0.0f;
@@ -1099,9 +1083,7 @@ Vec3 model_skin_vertex(const Model& model, const gmdl::Vertex& v, const SkinMatr
                 rows[8] * p.x + rows[9] * p.y + rows[10] * p.z + rows[11]);
 }
 
-// ---------------------------------------------------------------------------
-// Internal hooks
-// ---------------------------------------------------------------------------
+// ---- Internal hooks ----
 
 namespace model_detail {
 

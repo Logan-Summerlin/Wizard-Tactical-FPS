@@ -1,7 +1,5 @@
-// String helpers for fixed buffers, text building and a Quake-style lexer.
-//
-// Buffer functions never overflow and always NUL-terminate when cap > 0.
-// "Case-insensitive" means ASCII only throughout the engine.
+// String helpers for fixed buffers, text building and a Quake-style lexer. Buffer functions never overflow and always
+// NUL-terminate when cap > 0. "Case-insensitive" means ASCII only throughout the engine.
 #pragma once
 
 #include <cstdarg>
@@ -12,9 +10,7 @@
 
 namespace grim {
 
-// ---------------------------------------------------------------------------
-// Fixed-buffer helpers
-// ---------------------------------------------------------------------------
+// ---- Fixed-buffer helpers ----
 
 // Copies src (truncated to cap-1 chars). Returns the number of chars copied.
 usize str_copy(char* dst, usize cap, std::string_view src);
@@ -57,11 +53,8 @@ std::string_view trim(std::string_view s);
 std::string_view trim_left(std::string_view s);
 std::string_view trim_right(std::string_view s);
 
-// Strict parsers: the whole (untrimmed) string must be a valid number.
-// Integers accept an optional sign and decimal digits, or a 0x hex prefix.
-// Floats accept an optional sign, decimal or exponent notation; non-finite
-// values ("inf", "nan") are rejected. Return false (out untouched) on error
-// or overflow.
+// Strict parsers: the whole (untrimmed) string must be a valid number. Floats accept an optional sign, decimal or
+// exponent notation; non-finite values ("inf", "nan") are rejected. Return false (out untouched) on error or overflow.
 bool parse_i32(std::string_view s, i32* out);
 bool parse_u32(std::string_view s, u32* out);
 bool parse_i64(std::string_view s, i64* out);
@@ -71,9 +64,7 @@ bool parse_f64(std::string_view s, f64* out);
 // Accepts 1/0, true/false, yes/no, on/off (case-insensitive).
 bool parse_bool(std::string_view s, bool* out);
 
-// ---------------------------------------------------------------------------
-// TextBuilder: growable NUL-terminated text (load-time / tool code)
-// ---------------------------------------------------------------------------
+// ---- TextBuilder: growable NUL-terminated text (load-time / tool code) ----
 
 class TextBuilder {
 public:
@@ -83,9 +74,8 @@ public:
     void append_char(char c);
     void appendf(const char* fmt, ...) GRIM_PRINTF_FMT(2, 3);
     void appendfv(const char* fmt, va_list args) GRIM_PRINTF_FMT(2, 0);
-    // Appends text surrounded by double quotes when it is empty or contains
-    // whitespace, quotes, ';' or "//" (inner quotes become single quotes and
-    // line breaks spaces, so the text stays one command argument).
+    // Appends text surrounded by double quotes when it is empty or contains whitespace, quotes, ';' or "//" (inner
+    // quotes become single quotes and line breaks spaces, so the text stays one command argument).
     void append_quoted_if_needed(std::string_view text);
     void clear();
     void reserve(usize capacity) { chars_.reserve(capacity + 1); }
@@ -102,10 +92,7 @@ private:
     Array<char> chars_;
 };
 
-// ---------------------------------------------------------------------------
-// Tokenizer: Quake-style lexer shared by cmd, GDF and the .map/.ent parsers
-// ---------------------------------------------------------------------------
-//
+// ---- Tokenizer: Quake-style lexer shared by cmd, GDF and the .map/.ent parsers ----
 //   * whitespace separates tokens;
 //   * every character of `punctuation` is a single-character token;
 //   * "double quoted" strings are one token (quotes removed); with
@@ -114,8 +101,6 @@ private:
 //   * with comments enabled, // to end of line and /* ... */ are skipped,
 //     also directly after a token ("1// x" is "1" then a comment);
 //   * an unquoted token ends at whitespace, punctuation, '"' or a comment;
-//   * each token records its 1-based line and whether a newline (or the start
-//     of the text) precedes it.
 
 struct TokenizerConfig {
     const char* punctuation = "{}()[]";

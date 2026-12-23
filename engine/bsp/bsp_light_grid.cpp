@@ -1,12 +1,6 @@
-// BspMap light grid sampling (gbsp.h LightGridHeader / LightGridCell).
-//
-// Cell (x, y, z) has its centre at origin + (x, y, z) * cell_size and is
-// stored at index x + dims.x * (y + dims.y * z). A sample interpolates the 8
-// cell centres around the point (trilinear), clamping the point to the grid's
-// centre box at the borders. Cells whose 8 bytes are all zero are "solid"
-// (no data, inside walls) and are skipped, renormalising the remaining
-// weights, so models next to a wall do not darken. Directions are averaged
-// weighted by the directed light's luminance.
+// BspMap light grid sampling (gbsp.h LightGridHeader / LightGridCell). Cell (x, y, z) has its centre at origin + (x, y,
+// z) * cell_size and is stored at index x + dims.x * (y + dims.y * z). Cells whose 8 bytes are all zero are "solid" (no
+// data, inside walls) and are skipped, renormalising the remaining weights, so models next to a wall do not darken.
 #include <cmath>
 
 #include "engine/bsp/bsp_map.h"

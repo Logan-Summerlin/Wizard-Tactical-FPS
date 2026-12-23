@@ -1,16 +1,5 @@
-// Fuzz target: grimc .map parser and what the bridge does with a parsed map
-// (tools/grimc/map_file.h, bridge_translate.h, map_brushes.h).
-//
-// Input: .map text (Quake or Valve 220). grimc is tool code: malformed input
-// throws grimc::Error, which is the expected rejection; any other exception
-// (std::out_of_range, std::length_error, std::bad_alloc, ...) escapes and is
-// a finding. For a map that parses:
-//   * write_map() output parses again to the same entities, keys, brushes and
-//     faces (point text, texture, tail) -- the bridge relies on this to hand
-//     ericw-tools an edited copy of the source;
-//   * translate_for_ericw() on a copy (light entity rewriting, texture name
-//     rules) and build_collision() (brush polytopes, bevels, contents) run
-//     with an empty material database.
+// Fuzz target: grimc .map parser and what the bridge does with a parsed map (tools/grimc/map_file.h,
+// bridge_translate.h, map_brushes.h).
 #include <cstdint>
 #include <cstdlib>
 #include <string>

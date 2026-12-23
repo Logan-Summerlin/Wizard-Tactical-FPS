@@ -1,4 +1,4 @@
-// Damage arithmetic (PROJECT_PLAN 9.6), written from the plan's description.
+// Damage arithmetic, written from the plan's description.
 #include "game/shared/damage.h"
 
 namespace game {

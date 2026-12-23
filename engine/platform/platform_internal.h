@@ -19,15 +19,14 @@ struct WindowState {
 
 WindowState& window_state();
 
-// --- Backend hooks (implemented once per graphics backend) ------------------
+// ---- Backend hooks (implemented once per graphics backend) ----
 
 // Extra SDL_WindowFlags for the backend (SDL_WINDOW_OPENGL on GL).
 SDL_WindowFlags backend_window_flags();
 // Called before SDL_CreateWindow (GL: context attributes incl. MSAA).
 void backend_before_create(const WindowDesc& desc, i32 msaa_samples);
-// Called after SDL_CreateWindow (GL: creates the context and makes it
-// current). Returns false on failure; the caller destroys the window and may
-// retry without MSAA.
+// Called after SDL_CreateWindow (GL: creates the context and makes it current). Returns false on failure; the caller
+// destroys the window and may retry without MSAA.
 bool backend_after_create(const WindowDesc& desc, i32 msaa_samples);
 // Called before SDL_DestroyWindow.
 void backend_destroy();

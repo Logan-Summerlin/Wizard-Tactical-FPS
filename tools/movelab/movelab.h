@@ -1,22 +1,5 @@
-// movelab: Spike B movement lab (PROJECT_PLAN 7.8, 19.1 Phase 0 "Spike B:
-// pmove in a box map"). Runs scripted pmove scenarios on a compiled map (or
-// the built-in replica of lab_movement) and reports the movement metrics of
-// docs/design/movement-metrics.md as Markdown.
-//
-//   movelab <map.gbsp> [--scenario all|jump|crouchjump|ledges|bhop|strafe|stairs|surf|ladder|water|accel|stop|slopes]
-//           [--report <out.md>] [--item <speed>]
-//   movelab --builtin [...]          (CollisionBuilder replica of lab_movement, no map needed)
-//
-// Map kinds (see MapKind): the entity lump decides. lab_movement is
-// recognised by its worldspawn "message" ("lab_movement ...") or, failing
-// that, by an info_teleport_destination named gap_start plus a func_ladder;
-// its features are then placed from the layout constants (movelab::lab,
-// mirroring tools/content_gen/mapgen/layouts/lab_movement.py) and every
-// feature is verified by probing the collision world before it is used.
-// gb_box is recognised by its "message" ("gb_box ..."); its ledges, ramps
-// and stairs use gb_box.py's coordinates. Any other map runs the generic
-// scenarios (jump, crouchjump, accel, stop, bhop) from its first
-// info_player_start.
+// movelab: Spike B movement lab. Runs scripted pmove scenarios on a compiled map (or the built-in replica of
+// lab_movement) and reports the movement metrics as Markdown.
 #pragma once
 
 #include <string>

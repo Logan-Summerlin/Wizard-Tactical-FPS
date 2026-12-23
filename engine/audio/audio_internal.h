@@ -1,12 +1,5 @@
-// engine/audio internals shared by its translation units. Not part of the
-// public API (tests may include it to exercise the mixer directly).
-//
-//   audio_mixer.cpp   Mixer: runs on the audio thread (device callback) or,
-//                     for null devices, synchronously on the main thread.
-//   audio_sound.cpp   decoding (miniaudio), the sound cache, sounds.gdf.
-//   audio_stream.cpp  music/ambience producers (main thread).
-//   audio.cpp         init/shutdown/update, device, voice allocation and the
-//                     playback API, console commands and cvars.
+// engine/audio internals shared by its translation units. Not part of the public API (tests may include it to exercise
+// the mixer directly).
 #pragma once
 
 #include <atomic>
@@ -36,9 +29,7 @@ inline constexpr f32 kLimiterAttackSeconds = 0.001f;
 inline constexpr f32 kLimiterReleaseSeconds = 0.200f;
 inline constexpr f32 kInaudibleGain = 1e-5f;  // below this a voice is "virtual"
 
-// ---------------------------------------------------------------------------
-// Commands (main thread -> mixer)
-// ---------------------------------------------------------------------------
+// ---- Commands (main thread -> mixer) ----
 
 enum class Cmd : u8 {
     None,
@@ -85,9 +76,7 @@ struct Command {
     Vec3 up;               // Listener
 };
 
-// ---------------------------------------------------------------------------
-// Stream ring (main thread produces decoded stereo f32, mixer consumes)
-// ---------------------------------------------------------------------------
+// ---- Stream ring (main thread produces decoded stereo f32, mixer consumes) ----
 
 struct StreamRing {
     f32* samples = nullptr;  // kAudioStreamRingFrames * 2 floats
@@ -99,9 +88,7 @@ struct StreamRing {
     std::atomic<u64> end_pos{~0ull};
 };
 
-// ---------------------------------------------------------------------------
-// Mixer (audio thread)
-// ---------------------------------------------------------------------------
+// ---- Mixer (audio thread) ----
 
 enum class VoiceState : u8 { Free, Playing, Stopping };
 
@@ -241,9 +228,7 @@ private:
     Stats stats_;
 };
 
-// ---------------------------------------------------------------------------
-// Main-thread state (audio.cpp owns it; other TUs reach it through state())
-// ---------------------------------------------------------------------------
+// ---- Main-thread state (audio.cpp owns it; other TUs reach it through state()) ----
 
 struct SoundData {
     SoundInfo info;

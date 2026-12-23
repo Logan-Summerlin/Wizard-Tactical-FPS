@@ -1,8 +1,6 @@
-// ConsoleHost (engine/render/console_host.h): platform events routed onto the
-// console model. No window and no render device: without a window the
-// platform calls the console makes (text input, relative mouse) do nothing,
-// and the "console" render stage is only registered, never drawn. The CTRL
-// shortcuts are not covered: key_is_down() follows the real event queue.
+// ConsoleHost (engine/render/console_host.h): platform events routed onto the console model. No window and no render
+// device: without a window the platform calls the console makes (text input, relative mouse) do nothing, and the
+// "console" render stage is only registered, never drawn.
 #include <doctest.h>
 
 #include <string>

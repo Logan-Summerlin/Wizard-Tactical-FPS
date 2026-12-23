@@ -1,5 +1,4 @@
-// Character hit boxes: the Phase 1 AABB layout (docs/design/game.md 7.3) and the
-// model hit boxes of the spell system (docs/design/spells.md 6).
+// Character hit boxes: the Phase 1 AABB layout and the model hit boxes of the spell system.
 #include "game/shared/hitbox.h"
 
 #include "engine/anim/anim.h"
@@ -81,9 +80,7 @@ bool trace_hitboxes(Vec3 start, Vec3 end, const CharacterHitbox* boxes, u32 coun
 
 }  // namespace game
 
-// ===============================================================================================
-// Model hit boxes (Spike D)
-// ===============================================================================================
+// ---- Model hit boxes ----
 
 namespace game {
 
@@ -189,7 +186,7 @@ void CharacterHitboxModel::place(HitboxPose pose, Vec3 feet, f32 yaw_degrees, Ch
         for (int a = 0; a < 3; ++a) o.axes[a] = rot(m.axes[a]);
         o.half_extents = m.half_extents;
         out.groups[i] = m.group;
-        // AABB of the OBB: |axes| . half extents per world axis.
+        // AABB of the OBB: |axes|. half extents per world axis.
         for (int k = 0; k < 3; ++k) {
             const usize uk = static_cast<usize>(k);
             const f32 r = grim::abs(o.axes[0][uk]) * o.half_extents.x + grim::abs(o.axes[1][uk]) * o.half_extents.y +

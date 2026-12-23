@@ -29,7 +29,7 @@ void push_rc(std::vector<float>& v, DVec3 p) {
     v.push_back(static_cast<float>(-p.y));
 }
 
-// ---- Brush polygons ----------------------------------------------------------
+// ---- Brush polygons ----
 
 using Winding = std::vector<DVec3>;
 
@@ -58,7 +58,7 @@ Winding clip_back(const Winding& w, DVec3 n, double d) {
     return out;
 }
 
-// A player-solid brush as a volume: its planes (n . p <= d inside) and its bounds.
+// A player-solid brush as a volume: its planes (n. p <= d inside) and its bounds.
 struct BrushVolume {
     std::vector<DVec3> normals;
     std::vector<double> dists;
@@ -75,9 +75,8 @@ bool inside(const BrushVolume& v, DVec3 p) {
     return true;
 }
 
-// Triangles of every authored side of `brush` (bevels add no area), wound so
-// that (b - a) x (c - a) points out of the brush, as Recast's slope test expects;
-// and the brush as a volume (every plane, bevels too: each bounds it).
+// Triangles of every authored side of `brush` (bevels add no area), wound so that (b - a) x (c - a) points out of the
+// brush, as Recast's slope test expects; and the brush as a volume (every plane, bevels too: each bounds it).
 void brush_triangles(const grim::BspMap& map, const gb::Brush& brush, std::vector<float>* verts, size_t* tris,
                      BrushVolume* volume) {
     const auto sides = map.brush_sides().subspan(brush.first_side, brush.num_sides);
@@ -135,7 +134,7 @@ std::vector<u32> solid_models(const grim::BspMap& map, const grim::EntityList& e
     return models;
 }
 
-// ---- Recast ------------------------------------------------------------------
+// ---- Recast ----
 
 struct RecastMeshes {
     rcContext ctx{false};
@@ -177,12 +176,9 @@ rcConfig recast_config(const grim::ProjectNav& a, const std::vector<float>& vert
     return c;
 }
 
-// Recast rasterises surfaces, not volumes: under a brush standing on the floor (a pillar, a crate,
-// a wall overlapping it) the floor stays a walkable span, roofed only by the brush's top, and its
-// bottom face (unwalkable) merges into the floor span keeping the floor's walkable area. A span
-// whose top surface lies inside a player-solid brush is no place to stand: it loses its area.
-// The test point is the cell's centre just above the span's top (the top is never below the
-// surface of the brush the span comes from, so a brush never clears its own walkable top).
+// Recast rasterises surfaces, not volumes: under a brush standing on the floor (a pillar, a crate, a wall overlapping
+// it) the floor stays a walkable span, roofed only by the brush's top, and its bottom face (unwalkable) merges into the
+// floor span keeping the floor's walkable area.
 void clear_spans_inside_brushes(const rcConfig& c, const std::vector<BrushVolume>& volumes, rcHeightfield* hf) {
     constexpr double kAbove = 1.0;  // world units above the span's top
     const auto cell = [&](double v, float origin) { return static_cast<int>(std::floor((v - origin) / c.cs)); };
@@ -241,7 +237,7 @@ void run_recast(const rcConfig& c, const std::vector<float>& verts, size_t ntris
     }
 }
 
-// ---- Reachability from the spawn points ----------------------------------------
+// ---- Reachability from the spawn points ----
 
 // Index of the polygon under `p` (world, feet height unknown): the polygon whose
 // x/z footprint contains p and whose height is closest below p's top.
@@ -315,7 +311,7 @@ std::vector<int> spawn_polys(const grim::EntityList& ents, const NavBakeOptions&
     return seeds;
 }
 
-// ---- Detour tile and lump ----------------------------------------------------------
+// ---- Detour tile and lump ----
 
 std::vector<u8> make_lump(const rcConfig& c, const NavBakeOptions& o, const RecastMeshes& m,
                           const std::vector<unsigned short>& flags) {

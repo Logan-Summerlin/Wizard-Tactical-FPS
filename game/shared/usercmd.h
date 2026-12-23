@@ -1,21 +1,6 @@
-// UserCmd: one tick of player input (PROJECT_PLAN 8.3).
-//
-// A UserCmd is what the client samples every simulation tick and sends to the
-// server (each packet repeats the two previous commands). The server runs
-// pmove with exactly these values and the client predicts with exactly these
-// values, so everything the simulation reads is quantised here first:
-//
-//   * View angles are 16-bit steps of 360/65536 degrees (grim::angle_to_u16).
-//     pmove only ever reads the DEQUANTISED angles (usercmd_pitch /
-//     usercmd_yaw), never the client's float view, so client and server see
-//     bit-identical angles.
-//   * Movement intent is int8 in [-127, 127] per axis (-128 is clamped by
-//     usercmd_sanitize). forward > 0 moves along the view, side > 0 moves to
-//     the player's RIGHT, up > 0 swims up.
-//
-// The struct is plain old data with no padding (static_asserts below), so it
-// can be hashed, compared and memcpy'd; the network layer bit-packs it
-// field by field (about 16-20 bytes after deltas).
+// UserCmd: one tick of player input. View angles are 16-bit steps of 360/65536 degrees (grim::angle_to_u16). pmove only
+// ever reads the DEQUANTISED angles (usercmd_pitch / usercmd_yaw), never the client's float view, so client and server
+// see bit-identical angles.
 #pragma once
 
 #include <type_traits>
@@ -52,8 +37,7 @@ enum UserCmdButton : u16 {
 };
 inline constexpr u16 kButtonMaskValid = 0x07FFu;  // bits 0..10
 
-// Pitch is clamped to this many degrees either side of the horizon
-// (architecture.md 5: positive pitch looks DOWN).
+// Pitch is clamped to this many degrees either side of the horizon.
 inline constexpr f32 kMaxPitch = 89.0f;
 // kMaxPitch in 16-bit angle steps (round(89 * 65536 / 360)).
 inline constexpr i32 kMaxPitchSteps = 16202;
@@ -76,7 +60,7 @@ struct UserCmd {
 static_assert(std::is_trivially_copyable_v<UserCmd>, "UserCmd must be POD");
 static_assert(sizeof(UserCmd) == 20, "UserCmd must have no padding (hashing/memcmp rely on it)");
 
-// ---- Angles ------------------------------------------------------------------
+// ---- Angles ----
 // Quantises and stores view angles (pitch is clamped to +-kMaxPitch first).
 void usercmd_set_angles(UserCmd& cmd, const grim::Angles& view);
 // Dequantised pitch in degrees, in [-180, 180) (in practice [-89, 89]).
@@ -88,16 +72,15 @@ inline grim::Angles usercmd_angles(const UserCmd& cmd) {
     return grim::Angles(usercmd_pitch(cmd), usercmd_yaw(cmd), 0.0f);
 }
 
-// ---- Buttons -------------------------------------------------------------------
+// ---- Buttons ----
 inline bool usercmd_button(const UserCmd& cmd, u16 button) { return (cmd.buttons & button) != 0; }
 
-// ---- Validation ------------------------------------------------------------------
-// Makes a command received from the network safe to simulate: movement axes
-// in [-127, 127], reserved button bits cleared, pitch clamped to +-kMaxPitch
-// (re-quantised). Returns true if anything had to be changed.
+// ---- Validation ----
+// Makes a command received from the network safe to simulate: movement axes in [-127, 127], reserved button bits
+// cleared, pitch clamped to +-kMaxPitch (re-quantised). Returns true if anything had to be changed.
 bool usercmd_sanitize(UserCmd& cmd);
 
-// ---- Comparison and hashing --------------------------------------------------------
+// ---- Comparison and hashing ----
 // Field-by-field equality (the struct has no padding, so this equals memcmp).
 bool usercmd_equal(const UserCmd& a, const UserCmd& b);
 inline bool operator==(const UserCmd& a, const UserCmd& b) { return usercmd_equal(a, b); }

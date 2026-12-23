@@ -1,31 +1,6 @@
-// LoopbackTransport: in-process transport through a LoopbackHub (no sockets).
-//
-// Used by the listen server (the local client talks to the in-process
-// server), offline practice with bots, Spike C's single-process mode and
-// deterministic tests (PROJECT_PLAN 5.3, ADR-0008).
-//
-//   LoopbackHub hub;                         // outlives its endpoints
-//   LoopbackTransport server(hub);
-//   server.listen(0, 16);                    // the hub's one server endpoint
-//   LoopbackTransport client(hub);           // any number of client endpoints
-//   PeerId to_server;
-//   client.connect(NetAddress::loopback(), &to_server);
-//
-// Behaviour
-//   * Zero latency: a message sent now is returned by the receiver's next
-//     poll(). Delivery is FIFO per endpoint, so order is preserved on both
-//     channels (and across them). Add latency, loss and jitter by wrapping an
-//     endpoint in FakeNetConditions.
-//   * Nothing is lost while the receiver keeps polling. If a receiver stops
-//     polling, unreliable messages are dropped once its queue holds more than
-//     4 MiB (like a full socket buffer) and reliable sends fail (logged) above
-//     64 MiB.
-//   * Connected/Disconnected events and their reasons follow the Transport
-//     contract; a client whose server endpoint shuts down or is destroyed
-//     receives Disconnected(kNetDisconnectShutdown).
-//   * Remote addresses are NetAddress::loopback(<endpoint number>).
-//
-// Threading: the hub and all its endpoints must be used from one thread.
+// LoopbackTransport: in-process transport through a LoopbackHub (no sockets). Used by the listen server (the local
+// client talks to the in-process server), offline practice with bots, Spike C's single-process mode and deterministic
+// tests.
 #pragma once
 
 #include "engine/core/array.h"

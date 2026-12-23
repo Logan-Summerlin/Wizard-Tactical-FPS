@@ -1,8 +1,6 @@
-// Effect primitives on the CPU: the particle pool (capacity, drop/reclaim,
-// simulation, no allocation after init), beam point generation (endpoints,
-// bounded noise, 20 Hz windows), decal projection and clipping on synthetic
-// faces (Quake 3 mark fragments), glow readability and occlusion fades, and
-// the blob/planar shadow helpers. No GPU.
+// Effect primitives on the CPU: the particle pool (capacity, drop/reclaim, simulation, no allocation after init), beam
+// point generation (endpoints, bounded noise, 20 Hz windows), decal projection and clipping on synthetic faces (Quake 3
+// mark fragments), glow readability and occlusion fades, and the blob/planar shadow helpers. No GPU.
 #include <doctest.h>
 
 #include <cmath>
@@ -36,9 +34,7 @@ bool near(Vec3 a, Vec3 b, f32 eps = 1e-3f) { return length(a - b) <= eps; }
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Particles
-// ---------------------------------------------------------------------------
+// ---- Particles ----
 
 TEST_CASE("particle pool capacity, drops and gameplay reclaim") {
     REQUIRE(particles_init_pool());
@@ -145,9 +141,7 @@ TEST_CASE("particles allocate nothing after the pool exists") {
     particles_clear_all();
 }
 
-// ---------------------------------------------------------------------------
-// Beams
-// ---------------------------------------------------------------------------
+// ---- Beams ----
 
 TEST_CASE("beam points: exact endpoints, bounded noise, no-noise straight line") {
     const Vec3 a(0.0f, 0.0f, 0.0f);
@@ -204,9 +198,7 @@ TEST_CASE("beam noise re-randomises at 20 Hz") {
     CHECK(differs);
 }
 
-// ---------------------------------------------------------------------------
-// Decals
-// ---------------------------------------------------------------------------
+// ---- Decals ----
 
 TEST_CASE("decal projector planes and UVs") {
     const DecalProjector p = decal_make_projector(Vec3(10.0f, 20.0f, 0.0f), Vec3(0.0f, 0.0f, 1.0f), 16.0f, 8.0f, 0.0f);
@@ -279,9 +271,7 @@ TEST_CASE("decal clipping on synthetic faces") {
     CHECK(decal_clip_polygon(p, big, 3, out, 3) <= 3);
 }
 
-// ---------------------------------------------------------------------------
-// Glows and shadows
-// ---------------------------------------------------------------------------
+// ---- Glows and shadows ----
 
 TEST_CASE("glow readability floor and occlusion fade") {
     // 90 degree horizontal FOV at 16:9: tan(half fovy) = 0.5625.

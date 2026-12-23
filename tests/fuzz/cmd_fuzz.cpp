@@ -1,21 +1,4 @@
-// Fuzz target: command buffer, command-line tokenizer, aliases and cfg text
-// execution (engine/core/cmd.h, cvar.h).
-//
-// Input layout (NUL-separated parts):
-//   byte 0         mode: which API runs the text and with which CmdSource
-//   part 0         command text (the rest up to the first NUL)
-//   parts 1..N     in-memory files for `exec`: "<path>\n<contents>"
-//
-// Only grim_core is linked, so the reachable commands are the harmless
-// built-ins (echo, exec, alias, unalias, aliaslist, wait, set, seta, toggle,
-// incrementvar, reset, cvarlist, cmdlist, find, help, vstr, mem_report,
-// profile_counters) plus three test-only commands registered here that
-// re-enter the buffer (fuzz_nested, fuzz_insert, fuzz_add). `exec` reads
-// through cmd_set_file_reader from the input's files only: the real
-// filesystem is never touched. There is no quit and nothing writes files.
-//
-// State reset after every input: command buffer, aliases, user-created cvars
-// (cvar_destroy_user_cvars) and every cvar's value.
+// Fuzz target: command buffer, command-line tokenizer, aliases and cfg text execution (engine/core/cmd.h, cvar.h).
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -98,10 +81,8 @@ void reset_state() {
 }
 
 void run_frames() {
-    // `wait N` defers up to 1000 frames; give the buffer a bounded number of
-    // frames, then drop what is left (the next input starts clean anyway).
-    // 16 frames: an alias loop may run kMaxCommandsPerRun (65536) commands in
-    // every frame, so more frames only make such inputs slower.
+    // `wait N` defers up to 1000 frames; give the buffer a bounded number of frames, then drop what is left (the next
+    // input starts clean anyway).
     for (int frame = 0; frame < 16 && !cbuf_empty(); ++frame) cbuf_execute();
 }
 

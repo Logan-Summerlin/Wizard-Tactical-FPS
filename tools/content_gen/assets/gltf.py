@@ -1,5 +1,4 @@
-"""Minimal glTF 2.0 writer: single .gltf JSON file with one embedded base64
-buffer. Follows the spec rules modelc/cgltf rely on:
+"""Minimal glTF 2.0 writer (binary .glb). Follows the spec rules modelc/cgltf rely on:
 
 * one bufferView per accessor (tightly packed, so no byteStride needed);
   bufferViews holding vertex attributes carry target ARRAY_BUFFER (34962),
@@ -13,8 +12,8 @@ buffer. Follows the spec rules modelc/cgltf rely on:
 
 from __future__ import annotations
 
-import base64
 import json
+import struct
 from pathlib import Path
 
 import numpy as np
@@ -152,17 +151,15 @@ class GltfBuilder:
         self.doc["scenes"][0]["nodes"] = nodes
 
     # ---------------------------------------------------------------- output
-    def to_json(self) -> dict:
-        while len(self.buffer) % 4:
-            self.buffer.append(0)
-        uri = "data:application/octet-stream;base64," + base64.b64encode(bytes(self.buffer)).decode("ascii")
-        doc = dict(self.doc)
-        doc["buffers"] = [{"byteLength": len(self.buffer), "uri": uri}]
+    def write(self, path: Path):
+        """A binary .glb container: header, JSON chunk (space padded), BIN chunk."""
+        self.buffer.extend(b"\0" * (-len(self.buffer) % 4))
+        doc = dict(self.doc, buffers=[{"byteLength": len(self.buffer)}])
         if not doc["materials"]:
             del doc["materials"]
-        return doc
-
-    def write(self, path: Path):
+        text = json.dumps(doc, separators=(",", ":")).encode("utf-8")
+        text += b" " * (-len(text) % 4)
         path.parent.mkdir(parents=True, exist_ok=True)
-        text = json.dumps(self.to_json(), indent=1, separators=(",", ":"))
-        path.write_text(text + "\n", encoding="utf-8", newline="\n")
+        path.write_bytes(struct.pack("<III", 0x46546C67, 2, 28 + len(text) + len(self.buffer))
+                         + struct.pack("<II", len(text), 0x4E4F534A) + text
+                         + struct.pack("<II", len(self.buffer), 0x004E4942) + bytes(self.buffer))

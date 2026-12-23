@@ -294,9 +294,8 @@ TEST_CASE("demo: a recorded session re-simulates bit-identically") {
     CHECK(partial.ticks == 400);
 }
 
-// Regression (review of the game client): the client reuses one DemoPlayback
-// for every demo, and an accepted relit checksum used to outlive end(), so a
-// later demo on another build of the same map name played without its check.
+// Regression (review of the game client): the client reuses one DemoPlayback for every demo, and an accepted relit
+// checksum used to outlive end(), so a later demo on another build of the same map name played without its check.
 TEST_CASE("demo: an accepted relit checksum applies to one playback only") {
     const std::vector<grim::u8> map = demo_map();
     u64 hash = 0;

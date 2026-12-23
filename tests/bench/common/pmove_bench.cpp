@@ -1,11 +1,6 @@
-// game/shared pmove micro-benchmarks: one full pmove_run() tick (64 Hz) of a
-// player in a box world, replayed from a recorded minute of scripted
-// movement (see Recording below).
-//
-// World: a closed 2048 x 2048 x 512 room (floor, four walls, ceiling) with
-// 24 crates, a staircase, a ramp and a low ceiling slab, so the player runs
-// into obstacles, steps and slides like in a real round. The command stream
-// turns the view 1 degree per tick (a ~220 u radius circle at run speed).
+// game/shared pmove micro-benchmarks: one full pmove_run() tick (64 Hz) of a player in a box world, replayed from a
+// recorded minute of scripted movement (see Recording below). The command stream turns the view 1 degree per tick (a
+// ~220 u radius circle at run speed).
 #include "bench.h"
 #include "engine/collision/collision.h"
 #include "engine/collision/collision_builder.h"
@@ -68,11 +63,7 @@ game::UserCmd make_cmd(u32 tick, Style style) {
     return c;
 }
 
-// One minute (3840 ticks) of scripted movement is recorded once per style:
-// the state before each tick and its command. A timed operation replays one
-// recorded tick from its saved state, visiting the ticks in a seeded random
-// order, so the per-tick average does not depend on the calibrated
-// iteration count (a long run and a smoke run measure the same mix).
+// One minute (3840 ticks) of scripted movement is recorded once per style: the state before each tick and its command.
 constexpr u32 kTicks = 3840;
 
 struct Recording {

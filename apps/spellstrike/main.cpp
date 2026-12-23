@@ -1,43 +1,6 @@
-// SPELLSTRIKE client executable (PROJECT_PLAN 5.3, 5.4): platform, files,
-// configs, window, renderer, audio and the console around the game client
-// (game/client/cl_main.h: listen server, prediction, rendering, HUD, demos).
-// Without a map it shows the title scene (app_scene.cpp).
-//
-// Command line:
-//   -basedir <dir>       content root (default <exe_dir>/base, else
-//                        <exe_dir>/../base: a package, then a build tree)
-//   -version             finds the game data, prints the version and build id
-//                        and exits (no window; release smoke tests)
-//   -userdir <dir>       writable user directory (default SDL pref path)
-//   -dev                 developer mode (fs hot reload)
-//   -width N -height N   window size (sets vid_width / vid_height)
-//   -fullscreen | -borderless | -windowed
-//   -nomessagebox        print fatal errors instead of showing a dialog
-//   -nosound             no audio device (a null device keeps the mixer running)
-//   -benchframes N       measure N frames (after 30 warm-up frames), log the
-//                        frame-time summary and quit
-//   -game <dir>          mounts an extra game directory over the base dir
-//                        (loose files and its *.gpk), e.g. compiled maps:
-//                        -basedir content -game build/dev/base
-//   -benchmap <name>     Spike A benchmark: loads maps/<name>.gbsp, runs
-//   [-benchseconds N]    benchmark_world N (default 30), writes
-//                        <userdir>/benchmarks/<name>.json and quits
-//   +cmd args ...        console commands run after the configs, e.g.
-//                        +wait 5 +screenshot +wait 2 +quit, +map gb_box
-//   -gfxdebug | -nogfxdebug   graphics API validation (default on in
-//                        GRIM_GFX_VALIDATION builds; engine/render/render.h)
-//   -gfxstrict           exit code 3 when any graphics validation error was
-//                        counted (r_gfx_selftest triggers one)
-// Start-up configs: default.cfg, firstrun.cfg (only without a config.cfg in
-// the user directory and without a scripted command line), config.cfg (the
-// user's saved settings, written on exit and by `writeconfig`), autoexec.cfg.
-// A command line with no +commands and no -benchmap opens the main menu
-// (game/client/cl_menu.h; see queue_command_line). The build id
-// (GAME_BUILD_ID, CMake's SPELLSTRIKE_BUILD_ID, docs/design/packaging.md) is
-// in the log, the `version` command and the window title.
-// Console: `map <name>` starts a local game (game/client/cl_main.h lists the
-// client commands, game/client/cl_freecam.h the free camera and benchmark
-// ones), `fs_adddir <dir>` (mount another game directory at run time).
+// SPELLSTRIKE client executable: platform, files, configs, window, renderer, audio and the console around the game
+// client (game/client/cl_main.h: listen server, prediction, rendering, HUD, demos). Without a map it shows the title
+// scene (app_scene.cpp).
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -66,9 +29,8 @@
 #include "game/client/cl_main.h"
 #include "game/client/cl_menu.h"
 
-// Build id of a playtest package (<milestone>-<date>-<short commit>, MVP_PLAN
-// 7.1); apps/CMakeLists.txt always defines it, the fallback serves syntax-only
-// checks (tools/ci/mingw_check.py).
+// Build id of a playtest package (<milestone>-<date>-<short commit>); apps/CMakeLists.txt always defines it, the
+// fallback serves syntax-only checks (tools/ci/mingw_check.py).
 #ifndef GAME_BUILD_ID
 #define GAME_BUILD_ID "dev"
 #endif
@@ -79,9 +41,8 @@ using namespace grim;
 
 constexpr const char* kBuildId = GAME_BUILD_ID;
 
-// Project identity (game.gdf, engine/core/project.h, ADR-0016). This host runs
-// one project; the built-in name is used until the manifest has been read and
-// when the game data predates manifests.
+// Project identity (game.gdf, engine/core/project.h). This host runs one project; the built-in name is used until the
+// manifest has been read and when the game data predates manifests.
 constexpr const char* kProjectId = "spellstrike";
 constexpr const char* kProjectName = "Spellstrike";
 ProjectManifest g_project = project_manifest_fallback(kProjectId, kProjectName);
@@ -96,9 +57,8 @@ void cmd_quit(const CmdArgs& args) {
     g_quit = true;
 }
 
-// "Spellstrike 0.1.0 (build m1-20261215-ab12cd3)": the log, the `version`
-// command, the window title and the console overlay all show this string, so
-// a bug report names its build.
+// "Spellstrike 0.1.0 (build m1-20261215-ab12cd3)": the log, the `version` command, the window title and the console
+// overlay all show this string, so a bug report names its build.
 void format_version(char* out, usize cap) {
     str_format(out, cap, "%s %s (build %s)", g_project.name.c_str(), g_project.version.c_str(), kBuildId);
 }
@@ -209,13 +169,11 @@ void bench_record(FrameTimes& b, f64 ms) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Start-up steps, in the order main runs them. A step that can fail tells the
+// ---- Start-up steps, in the order main runs them. A step that can fail tells the ----
 // user why (fatal), shuts down what the steps before it started and returns
 // false.
-// ---------------------------------------------------------------------------
 
-// --- platform (SDL) -------------------------------------------------------
+// ---- platform (SDL) ----
 bool init_platform() {
     platform_set_app_name(kProjectName);  // until game.gdf names the project
     if (!platform_init()) {
@@ -226,11 +184,10 @@ bool init_platform() {
     return true;
 }
 
-// --- filesystem and project manifest ----------------------------------------
+// ---- filesystem and project manifest ----
 
-// The fatal message when the base directory is missing: the folder(s) the
-// client looked in, so a player can see what is wrong with the extracted
-// folder.
+// The fatal message when the base directory is missing: the folder(s) the client looked in, so a player can see what is
+// wrong with the extracted folder.
 void report_missing_game_data(const Error& error) {
     TextBuilder msg(MemTag::Temp);
     msg.append("Could not find the game data (the base folder).\n\n");
@@ -251,9 +208,8 @@ void report_missing_game_data(const Error& error) {
     fatal(msg.c_str());
 }
 
-// The base directory and -game first, then game.gdf (the project's
-// identity; a -game directory may override it), then the user directory
-// it names, mounted on top as before.
+// The base directory and -game first, then game.gdf (the project's identity; a -game directory may override it), then
+// the user directory it names, mounted on top as before.
 bool mount_game_data() {
     FsConfig fs_config;
     fs_config.base_dir = cmdline_value("-basedir");
@@ -342,7 +298,7 @@ bool command_line_scripted() {
     return !plus.empty() || cmdline_value("-benchmap") != nullptr;
 }
 
-// --- configs (before the window so video settings apply) ------------------
+// ---- configs (before the window so video settings apply) ----
 void run_startup_configs() {
     game::binds_init();
     exec_config("default.cfg", true);
@@ -362,7 +318,7 @@ void run_startup_configs() {
     if (cmdline_has("-windowed")) vid_mode.set_i(0);
 }
 
-// --- window and renderer -----------------------------------------------
+// ---- window and renderer ----
 bool create_window_and_renderer() {
     char title[128];
     format_version(title, sizeof(title));
@@ -392,9 +348,8 @@ bool create_window_and_renderer() {
     return true;
 }
 
-// Fonts: the console font at its pixel size, the Classic HUD pixel font.
-// Gives the console its overlay, starts the title scene and returns the two
-// fonts for the game client.
+// Fonts: the console font at its pixel size, the Classic HUD pixel font. Gives the console its overlay, starts the
+// title scene and returns the two fonts for the game client.
 app::SceneFonts init_fonts_and_title_scene(ConsoleHost* console) {
     const f32 con_size = con_font_size.f();
     FontHandle con_font = font_load("fonts/ShareTechMono-Regular.ttf", con_size);
@@ -412,9 +367,8 @@ app::SceneFonts init_fonts_and_title_scene(ConsoleHost* console) {
     return fonts;
 }
 
-// Models and effects, the world renderer, audio, then the game client.
-// Cheat cvars and commands follow sv_cheats (a listen server grants them
-// with `sv_cheats 1`; render tests and smoke runs pass +sv_cheats 1).
+// Models and effects, the world renderer, audio, then the game client. Cheat cvars and commands follow sv_cheats (a
+// listen server grants them with `sv_cheats 1`; render tests and smoke runs pass +sv_cheats 1).
 void init_game_client(const app::SceneFonts& fonts) {
     if (!render_scene_init()) log_error("model/effects renderer unavailable");
     if (!world_init()) log_error("world renderer unavailable");
@@ -441,10 +395,7 @@ void init_game_client(const app::SceneFonts& fonts) {
     if (!game::cl_init(client_config)) log_error("game client unavailable");
 }
 
-// Queues what the command line asks the running client to do: +commands and
-// the -benchmap benchmark. A command line that asks for neither opens the
-// main menu (what a player gets from a double-click); scripted runs (render,
-// smoke and package tests, benchmarks) never see a menu unless they open one.
+// Queues what the command line asks the running client to do: +commands and the -benchmap benchmark.
 void queue_command_line() {
     // +commands run after the configs.
     TextBuilder plus(MemTag::Temp);
@@ -467,9 +418,7 @@ void bench_init(FrameTimes* bench) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// The frame loop
-// ---------------------------------------------------------------------------
+// ---- The frame loop ----
 
 // What the frame loop carries from one frame to the next.
 struct FrameLoop {
@@ -578,7 +527,7 @@ void run_frame(ConsoleHost* console, FrameLoop* loop, FrameTimes* bench) {
     bench_record(*bench, dt > 0.0 && render_frame_index() > 1 ? dt * 1000.0 : frame_ms);
 }
 
-// --- main loop (PROJECT_PLAN 5.4) ----------------------------------------
+// ---- main loop ----
 // Runs frames until something asks to quit.
 void run_frames(ConsoleHost* console, FrameTimes* bench) {
     FrameLoop loop;
@@ -586,7 +535,7 @@ void run_frames(ConsoleHost* console, FrameTimes* bench) {
     while (!g_quit) run_frame(console, &loop, bench);
 }
 
-// --- shutdown ---------------------------------------------------------------
+// ---- shutdown ----
 // Saves the settings, shuts every subsystem down (each one before the ones it
 // uses) and returns the process exit code.
 int shutdown_client(ConsoleHost* console, FrameTimes* bench) {
@@ -615,9 +564,8 @@ int shutdown_client(ConsoleHost* console, FrameTimes* bench) {
 int main(int argc, char** argv) {
     cmdline_init(argc, argv);
     MemoryConfig memory_config;
-    // Nothing allocates from the level arena (the map, collision, navmesh and world renderer keep
-    // their own tagged blocks); its default 32 MiB reservation counted against the map
-    // budget while unused (tools/ci/mem_check.py).
+    // Nothing allocates from the level arena (the map, collision, navmesh and world renderer keep their own tagged
+    // blocks); its default 32 MiB reservation counted against the map budget while unused (tools/ci/mem_check.py).
     memory_config.level_arena_bytes = 1 * kMiB;
     if (!memory_init(memory_config)) {
         std::fprintf(stderr, "%s: memory initialisation failed\n", kProjectName);

@@ -1,6 +1,5 @@
-// Route bots: a bot completes a route in a programmatic world (bunny-hopping,
-// deterministic), wander bots stay sane, and the shipped routes work on the
-// compiled maps (skipped with a message when build/bsp output is missing).
+// Route bots: a bot completes a route in a programmatic world (bunny-hopping, deterministic), wander bots stay sane,
+// and the shipped routes work on the compiled maps (skipped with a message when build/bsp output is missing).
 #include <doctest.h>
 
 #include <cstdio>

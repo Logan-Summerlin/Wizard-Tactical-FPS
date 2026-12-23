@@ -1,5 +1,4 @@
-// Grimoire micro-benchmark harness: registry, calibration, statistics, the
-// command line and the JSON report (see bench.h and tests/bench/README.md).
+// Grimoire micro-benchmark harness: registry, calibration, statistics, the command line and the JSON report.
 #include "bench.h"
 
 #include <algorithm>
@@ -86,9 +85,7 @@ bool valid_name(const char* name) {
     return true;
 }
 
-// ---------------------------------------------------------------------------
-// Statistics
-// ---------------------------------------------------------------------------
+// ---- Statistics ----
 struct Stats {
     double median = 0, mean = 0, p95 = 0, p99 = 0, min = 0, max = 0, stddev = 0, cv = 0;
 };
@@ -124,9 +121,7 @@ Stats compute_stats(std::vector<double> v) {
     return s;
 }
 
-// ---------------------------------------------------------------------------
-// Machine / build context
-// ---------------------------------------------------------------------------
+// ---- Machine / build context ----
 std::string trim(std::string s) {
     while (!s.empty() && (s.back() == ' ' || s.back() == '\n' || s.back() == '\r' || s.back() == '\t')) s.pop_back();
     std::size_t i = 0;
@@ -255,9 +250,7 @@ std::string iso_time_utc() {
     return buf;
 }
 
-// ---------------------------------------------------------------------------
-// JSON output
-// ---------------------------------------------------------------------------
+// ---- JSON output ----
 std::string json_str(const std::string& s) {
     std::string out = "\"";
     for (const char c : s) {
@@ -289,9 +282,7 @@ std::string json_num(double v) {
     return buf;
 }
 
-// ---------------------------------------------------------------------------
-// Running
-// ---------------------------------------------------------------------------
+// ---- Running ----
 struct Options {
     std::string filter;
     std::string json_path;
@@ -635,9 +626,7 @@ int run_main(int argc, char** argv) {
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Public API
-// ---------------------------------------------------------------------------
+// ---- Public API ----
 bool register_benchmark(const char* name, const char* workload, BenchFn fn) {
     if (!valid_name(name) || !fn) {
         std::fprintf(stderr, "grim_bench: invalid benchmark registration '%s'\n", name ? name : "(null)");

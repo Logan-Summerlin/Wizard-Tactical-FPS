@@ -1,30 +1,6 @@
-// The game network protocol above engine/net's NetConnection (PROJECT_PLAN
-// 8.2-8.4; docs/design/netcode.md).
-//
-// Every game payload starts with a one-byte message id. Reliable messages go
-// through NetConnection::send_reliable, unreliable ones through
-// send_unreliable (sequenced, acknowledged). All messages are bit-packed with
-// grim::BitWriter (LSB first) and parsed with bounds-checked BitReaders; a
-// decoder returns false on any malformed input (truncation, out-of-range
-// index, count above its cap, non-finite float, wrong id) and never reads
-// out of bounds.
-//
-// Flow (8.2):
-//   client                                   server
-//   NetConnection Hello(name) ------------->
-//                             <------------- Welcome (NetConnection)
-//                             <------------- kSvcGamestate        (reliable)
-//   load map, build collision
-//   kClcBegin(gamestate id, rate) -------->  add the player
-//                             <------------- kSvcSnapshot         (unreliable, every snapshot interval)
-//   kClcMove (3 newest cmds) ------------->  (unreliable, every client tick)
-//                             <------------- kSvcConfigStrings    (reliable, rarely)
-//   A map change or restart sends a new kSvcGamestate (new id); the client
-//   reloads if needed and answers with a new kClcBegin. Snapshots and command
-//   packets carry the gamestate id; stale ones are ignored.
-//
-// game/shared never includes engine/net: these codecs only produce and parse
-// byte buffers.
+// The game network protocol above engine/net's NetConnection. All messages are bit-packed with grim::BitWriter (LSB
+// first) and parsed with bounds-checked BitReaders; a decoder returns false on any malformed input (truncation,
+// out-of-range index, count above its cap, non-finite float, wrong id) and never reads out of bounds.
 #pragma once
 
 #include <string_view>
@@ -39,7 +15,7 @@
 
 namespace game {
 
-// ---- Versions and limits ------------------------------------------------------------------------
+// ---- Versions and limits ----
 
 // NetConnectionConfig::protocol_version of the game protocol (Hello/Welcome
 // reject other values). Bump on any wire change.
@@ -55,10 +31,10 @@ inline constexpr u32 kMaxSnapshotEntities = 256;      // entities in one snapsho
 inline constexpr u32 kMaxSnapshotEvents = 64;         // events in one snapshot
 inline constexpr u32 kMaxSnapshotConfigStrings = 32;  // config string changes in one snapshot
 inline constexpr u32 kMaxEventBackTicks = 31;         // events older than this many ticks are not re-sent
-inline constexpr u32 kCmdsPerPacket = 3;              // newest + 2 previous (PROJECT_PLAN 3.6)
+inline constexpr u32 kCmdsPerPacket = 3;              // newest + 2 previous
 inline constexpr u32 kMaxRate = 1000000;              // bytes/s
 inline constexpr u32 kMinRate = 4000;
-inline constexpr u32 kDefaultRate = 96000;  // PROJECT_PLAN Appendix A `rate`
+inline constexpr u32 kDefaultRate = 96000;  // Appendix A `rate`
 
 // Message ids (first byte of every game payload).
 enum NetMessageId : u8 {
@@ -84,7 +60,7 @@ enum NetGameDisconnect : u32 {
     kNetGameDisconnectUser = 256 + 4,        // the user quit
 };
 
-// ---- Small messages ---------------------------------------------------------------------------------
+// ---- Small messages ----
 
 // kClcBegin: the client loaded the map of gamestate `gamestate_id`.
 struct NetBegin {
@@ -96,9 +72,8 @@ struct NetBegin {
 u32 net_write_begin(const NetBegin& msg, u8* out, u32 capacity);
 bool net_read_begin(const u8* data, u32 size, NetBegin* out);
 
-// kClcCommand: one console command line for the server ("buy fog_scroll").
-// At most kNetMaxClientCommand printable characters; the server parses and
-// validates it (game/server/sv_net.cpp: whitelist of player commands).
+// kClcCommand: one console command line for the server ("buy fog_scroll"). At most kNetMaxClientCommand printable
+// characters; the server parses and validates it (game/server/sv_net.cpp: whitelist of player commands).
 inline constexpr u32 kNetMaxClientCommand = 127;
 struct NetConsoleMessage {
     grim::FixedString<64> password;
@@ -115,9 +90,8 @@ u32 net_write_client_command(const NetClientCommand& msg, u8* out, u32 capacity)
 // Rejects empty, over-long or non-printable text.
 bool net_read_client_command(const u8* data, u32 size, NetClientCommand* out);
 
-// kClcMove: up to kCmdsPerPacket commands, oldest first, consecutive command
-// numbers. The first is delta-encoded against a zero UserCmd, each next one
-// against its predecessor.
+// kClcMove: up to kCmdsPerPacket commands, oldest first, consecutive command numbers. The first is delta-encoded
+// against a zero UserCmd, each next one against its predecessor.
 struct NetCmdPacket {
     u16 gamestate_id = 0;
     bool need_full_snapshot = false;  // the client failed to decode a delta (missing base)
@@ -139,15 +113,13 @@ struct NetConfigString {
 // kSvcConfigStrings (reliable): entries in ascending index order.
 // Encoder: every string of `cs` whose modified_serial is in (from_serial, cs.serial()].
 u32 net_write_config_strings(u16 gamestate_id, const ConfigStrings& cs, u32 from_serial, u8* out, u32 capacity);
-// Decoder: calls fn(user, entry) per string (entry.text is valid during the
-// call only; control characters are replaced with '?'). Returns false on
-// malformed input (out-of-range or non-ascending index, serial newer than the
-// message's, over-long string).
+// Decoder: calls fn(user, entry) per string (entry.text is valid during the call only; control characters are replaced
+// with '?').
 using NetConfigStringFn = void (*)(void* user, const NetConfigString& entry);
 bool net_read_config_strings(const u8* data, u32 size, u16* gamestate_id, u32* cs_serial, NetConfigStringFn fn,
                              void* user);
 
-// ---- Gamestate ------------------------------------------------------------------------------------------
+// ---- Gamestate ----
 
 struct NetGamestateInfo {
     grim::FixedString<32> build_id = GAME_BUILD_ID;
@@ -167,9 +139,8 @@ struct NetGamestateInfo {
     f32 item_speed[kCsMaxItems] = {};  // ItemDef::move_speed per item id (prediction of item switches)
 };
 
-// Baselines: the state of every entity at map load. Entities that appear in a
-// snapshot without a delta base are delta-encoded against their baseline (or
-// a default EntityState when there is none).
+// Baselines: the state of every entity at map load. Entities that appear in a snapshot without a delta base are
+// delta-encoded against their baseline (or a default EntityState when there is none).
 struct NetBaselines {
     EntityState states[kMaxEntities];
     u8 valid[kMaxEntities] = {};
@@ -186,7 +157,7 @@ u32 net_write_gamestate(const NetGamestateInfo& info, const ConfigStrings& cs, c
 // replaced. Returns false on malformed input or a protocol mismatch.
 bool net_read_gamestate(const u8* data, u32 size, NetGamestateInfo* info, ConfigStrings* cs, NetBaselines* baselines);
 
-// ---- Helpers ----------------------------------------------------------------------------------------------
+// ---- Helpers ----
 
 // Writes/reads MoveVars and GameRules as a field count plus raw 32-bit
 // patterns (readers require the exact count and finite values, then sanitise).

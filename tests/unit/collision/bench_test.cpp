@@ -1,8 +1,6 @@
-// Micro-benchmark: 100k traces in a ~2000-brush CollisionBuilder world
-// (PROJECT_PLAN 3.4: a player box sweep should cost a few microseconds).
-// Reports timings with MESSAGE only (unit tests assert no wall-clock budgets;
-// the collision/* benchmarks in tests/bench carry them) and asserts that
-// queries never allocate.
+// Micro-benchmark: 100k traces in a ~2000-brush CollisionBuilder world. Reports timings with MESSAGE only (unit tests
+// assert no wall-clock budgets; the collision/* benchmarks in tests/bench carry them) and asserts that queries never
+// allocate.
 #include <doctest.h>
 
 #include <cstdio>

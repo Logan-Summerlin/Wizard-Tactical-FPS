@@ -1,11 +1,6 @@
-// Fuzz target: project manifest parser (engine/core/project.h, game.gdf).
-//
-// Input: manifest text. Parses it and, on success, checks the invariants the
-// validation promises to every host: the id is an identifier, the user
-// directory is one portable path segment, the start map is empty or a plain
-// map name, every string fits its field, the integers are in range. A parsed
-// manifest is then checked against a few hosts; the check never crashes and
-// accepts exactly the matching id / API / tick rate.
+// Fuzz target: project manifest parser (engine/core/project.h, game.gdf). Parses it and, on success, checks the
+// invariants the validation promises to every host: the id is an identifier, the user directory is one portable path
+// segment, the start map is empty or a plain map name, every string fits its field, the integers are in range.
 #include <cstdint>
 #include <cstdlib>
 #include <string_view>

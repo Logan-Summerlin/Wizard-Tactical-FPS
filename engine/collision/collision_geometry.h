@@ -1,10 +1,6 @@
-// Load-time brush geometry for engine/collision (internal): exact brush
-// polytopes from their planes (double precision), bounds, and the bevel
-// planes that make axis-aligned box sweeps exact.
-//
-// Used by CollisionWorld::build (runtime load) and CollisionBuilder (tests,
-// golden worlds). Never called per frame. Allocates only through the
-// workspace's arrays (MemTag::Temp), which are reused across brushes.
+// Load-time brush geometry for engine/collision (internal): exact brush polytopes from their planes (double precision),
+// bounds, and the bevel planes that make axis-aligned box sweeps exact. Never called per frame. Allocates only through
+// the workspace's arrays (MemTag::Temp), which are reused across brushes.
 #pragma once
 
 #include "engine/core/array.h"
@@ -37,9 +33,8 @@ class BrushGeometry {
 public:
     BrushGeometry();
 
-    // Computes the polytope of the brush given by `planes` (count >= 1).
-    // Returns false when the brush has no volume (empty, thinner than
-    // ~1e-3 units) or is unbounded (reaches kWorldLimit).
+    // Computes the polytope of the brush given by `planes` (count >= 1). Returns false when the brush has no volume
+    // (empty, thinner than ~1e-3 units) or is unbounded (reaches kWorldLimit).
     bool compute(const DPlane* planes, u32 count);
 
     // Valid after a successful compute().
@@ -55,10 +50,8 @@ public:
     // Appends the axial bevel planes (+-X, +-Y, +-Z at the bounds) that are
     // missing from `planes`, flagged kSideBevel. Returns the number added.
     u32 add_axial_bevels(Array<DPlane>& planes) const;
-    // Appends edge bevels: for every non-axial polytope edge and each axis,
-    // the plane containing the edge and that axis direction, when it
-    // supports the brush and no plane with that normal exists yet (flagged
-    // kSideBevel). Stops at kMaxBrushPlanes. Returns the number added.
+    // Appends edge bevels: for every non-axial polytope edge and each axis, the plane containing the edge and that axis
+    // direction, when it supports the brush and no plane with that normal exists yet (flagged kSideBevel).
     u32 add_edge_bevels(Array<DPlane>& planes) const;
 
 private:

@@ -1,14 +1,4 @@
-// Builds a small synthetic .gbsp in memory for the engine/bsp tests.
-//
-// World (model 0): the space is split by two planes
-//   node 0: plane z = 0   (+Z)   front -> node 1, back -> leaf 0 (solid)
-//   node 1: plane x = 0   (+X)   front -> leaf 1 (cluster 0), back -> leaf 2 (cluster 1)
-//   leaf 3 (cluster 2) is not referenced by the tree (only via the PVS).
-// PVS: cluster 0 sees {0, 1}; cluster 1 sees {0, 1, 2}; cluster 2 sees {2}.
-// Two quads (floor faces at z = 0 for x < 0 and x > 0), one lit with style 0
-// on a static page and one with styles {0, 1} on a dynamic page; one brush
-// (a 64 cube) for model 0 and one brush entity model "*1" with one brush; a
-// 3 x 2 x 2 light grid with one solid cell.
+// Builds a small synthetic .gbsp in memory for the engine/bsp tests. World (model 0): the space is split by two planes
 #pragma once
 
 #include <cstring>

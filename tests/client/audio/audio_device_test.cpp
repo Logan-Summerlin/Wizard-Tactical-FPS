@@ -1,7 +1,5 @@
-// engine/audio on a real callback thread (miniaudio's silent null backend):
-// the device path that CI cannot otherwise exercise without hardware. Also
-// the zero-allocation guarantee of per-frame calls and a mixer throughput
-// measurement.
+// engine/audio on a real callback thread (miniaudio's silent null backend): the device path that CI cannot otherwise
+// exercise without hardware. Also the zero-allocation guarantee of per-frame calls and a mixer throughput measurement.
 #include <doctest.h>
 
 #include <chrono>

@@ -1,4 +1,4 @@
-// The cast step (docs/design/spells.md 4).
+// The cast step.
 #include "game/shared/spell_cast.h"
 
 #include "game/shared/status.h"
@@ -150,9 +150,9 @@ Vec3 spell_spread_dir(Vec3 forward, Vec3 right, Vec3 up, f32 spread_deg, grim::R
 
 namespace {
 
-// One command's cast step with the held item: what the step reads (the definitions, the caster,
-// the command, the tick's sub-tick window and the trigger states) and what it updates (the
-// player's spell state, the held item's counters in it and the step's result).
+// One command's cast step with the held item: what the step reads (the definitions, the caster, the command, the tick's
+// sub-tick window and the trigger states) and what it updates (the player's spell state, the held item's counters in it
+// and the step's result).
 struct CastStep {
     const SpellStepParams& params;
     const SpellTable& spells;
@@ -354,9 +354,8 @@ void continue_burst(CastStep& step, ShotSource& src) {
     }
 }
 
-// Cast k when it is a charge-up cast (hold, release to cast: Greater Fireball): starts the
-// charge on a held trigger, casts on a release after charge_time, and cancels on an early
-// release or when the charges are gone.
+// Cast k when it is a charge-up cast (hold, release to cast: Greater Fireball): starts the charge on a held trigger,
+// casts on a release after charge_time, and cancels on an early release or when the charges are gone.
 void step_charge_up(CastStep& step, ShotSource& src, u32 k) {
     PlayerSpellState& st = step.st;
     SpellStepResult* out = step.out;
@@ -396,9 +395,8 @@ void step_charge_up(CastStep& step, ShotSource& src, u32 k) {
     }
 }
 
-// Casts k for its held trigger at max(press, next cast time), and again while the next cast
-// time of an automatic cast still falls inside this tick. `edge`: the trigger went down on this
-// command.
+// Casts k for its held trigger at max(press, next cast time), and again while the next cast time of an automatic cast
+// still falls inside this tick. `edge`: the trigger went down on this command.
 void cast_from_trigger(CastStep& step, ShotSource& src, u32 k, bool edge) {
     PlayerSpellState& st = step.st;
     SpellStepResult* out = step.out;
@@ -450,10 +448,9 @@ void pull_trigger(CastStep& step, ShotSource& src) {
     }
 }
 
-// A thrown item (MVP M6; docs/design/utilities.md 2): holding the primary, the alt or both
-// winds up (charge_start_tick); letting go of every button throws the item with the strength of
-// the buttons the previous command held: the primary alone long, the alt alone short, both
-// medium. The shot's power is the strength's speed factor.
+// A thrown item: holding the primary, the alt or both winds up (charge_start_tick); letting go of every button throws
+// the item with the strength of the buttons the previous command held: the primary alone long, the alt alone short,
+// both medium.
 void step_throw(CastStep& step, ShotSource& src) {
     PlayerSpellState& st = step.st;
     const CastDef& cd = step.def->cast[0];

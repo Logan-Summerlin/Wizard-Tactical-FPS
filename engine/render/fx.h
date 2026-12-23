@@ -1,27 +1,4 @@
-// Effect system (PROJECT_PLAN 6.7, 10.3, 15.5): data-driven effect kits
-// from content/defs/fx.gdf (definitions: fx_defs.h).
-//
-//   FxId fb = fx_find("fireball");                        // once, at load
-//   FxSpawnParams p; p.origin = staff_tip; p.direction = aim; p.owner_key = entity;
-//   FxHandle h = fx_spawn(fb, p);                         // projectile: attached effect
-//   ... every frame while it flies:  fx_set_origin(h, projectile_pos);
-//   ... on impact:                   fx_stop(h, false);   // trail and light fade out
-//                                    fx_spawn(fx_find("explosion_fire"), impact_params);
-//
-// Per frame (between render_begin_frame + render_set_view and render_end_frame):
-//   fx_update(dt, view);   // ages effects, emits sprites/glows/beams/particles,
-//                          // simulates particles and trails, adds this frame's
-//                          // dynamic lights (render_add_dlight)
-//
-// Components (fx_defs.h): sprite, glow, particles, beam, trail, decal,
-// dlight, shake (hint), sound (hint). Effects flagged `gameplay` are never
-// reduced by r_particle_density (PROJECT_PLAN 6.11).
-//
-// Pools: kMaxFxInstances live effects; an effect spawned while the pool is
-// full replaces the oldest cosmetic one (gameplay effects are never evicted;
-// when every slot is gameplay the spawn fails).
-//
-// Main-thread only.
+// Effect system: data-driven effect kits from content/defs/fx.gdf (definitions: fx_defs.h).
 #pragma once
 
 #include <string_view>
@@ -70,10 +47,7 @@ struct FxSpawnParams {
     u32 seed = 0;  // 0 = from a running counter
 };
 
-// Spawns an effect. Returns an invalid handle for kFxNone / unknown names or
-// when the pool is full of gameplay effects. One-shot effects free
-// themselves; persistent ones (attached projectiles, beams) live until
-// fx_stop (or their max_lifetime).
+// Spawns an effect. Returns an invalid handle for kFxNone / unknown names or when the pool is full of gameplay effects.
 FxHandle fx_spawn(FxId id, const FxSpawnParams& params);
 FxHandle fx_spawn(std::string_view name, const FxSpawnParams& params);
 
@@ -83,9 +57,8 @@ void fx_set_origin(FxHandle handle, Vec3 origin);
 void fx_set_motion(FxHandle handle, Vec3 origin, Vec3 direction, Vec3 velocity);
 // Beams: start and end point.
 void fx_set_endpoints(FxHandle handle, Vec3 start, Vec3 end);
-// Stops a persistent effect: emitters stop, trails detach and fade, lights
-// decay over their fade_out. `immediate` removes everything at once
-// (particles already emitted keep flying either way).
+// Stops a persistent effect: emitters stop, trails detach and fade, lights decay over their fade_out. `immediate`
+// removes everything at once (particles already emitted keep flying either way).
 void fx_stop(FxHandle handle, bool immediate);
 bool fx_alive(FxHandle handle);
 // Stops every effect immediately (map change, demo seek).
@@ -96,9 +69,7 @@ u32 fx_active_count();
 // frame after render_begin_frame and render_set_view.
 void fx_update(f32 dt, const RenderView& view);
 
-// ---------------------------------------------------------------------------
-// Hints for the game
-// ---------------------------------------------------------------------------
+// ---- Hints for the game ----
 
 struct FxSoundEvent {
     const char* sound = "";  // sounds.gdf name from the definition (static storage)
@@ -110,9 +81,8 @@ struct FxSoundEvent {
 // holds kMaxFxSoundEvents; older events are dropped when it overflows.
 u32 fx_drain_sound_events(FxSoundEvent* out, u32 max);
 
-// Sum of the active shake components' amplitudes at `point` (each fades
-// linearly with distance to 0 at its radius and over its duration).
-// The game turns it into a camera offset / view punch.
+// Sum of the active shake components' amplitudes at `point` (each fades linearly with distance to 0 at its radius and
+// over its duration). The game turns it into a camera offset / view punch.
 f32 fx_shake_at(Vec3 point);
 
 }  // namespace grim

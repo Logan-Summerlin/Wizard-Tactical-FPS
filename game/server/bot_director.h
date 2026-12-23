@@ -1,18 +1,5 @@
-// BotDirector: runs the Sunder bots of one server (docs/design/bots.md):
-// the map annotations, each team's plan and knowledge, each bot's sight,
-// and the per-bot brains (bot_sunder.h).
-//
-//   BotDirector d;
-//   d.on_map_loaded(world, defs);                 // annotations; brains reset
-//   d.add_bot(slot, BotDifficulty::Normal);       // bot_add <name> sunder
-//   each tick, before run_tick:
-//       d.update(world);                          // plans at round start, perception
-//       BotOutput o = d.think(world, slot);        // per Sunder bot
-//       world.set_player_cmd(slot, o.cmd);  if (o.action != None) world.player_action(slot, ...)
-//
-// The director reads the world and never writes it: the host applies the
-// commands and actions, so demos record them like a human's. Everything is
-// deterministic (seeded streams keyed by the world seed, slot and round).
+// BotDirector: runs the Sunder bots of one server: the map annotations, each team's plan and knowledge, each bot's
+// sight, and the per-bot brains (bot_sunder.h).
 #pragma once
 
 #include "game/server/bot_sight.h"
@@ -69,7 +56,7 @@ private:
     u16 recorded_round_ = 0xFFFF;
     BotPlay last_play_;  // the Covenant's play of the round before (not played twice in a row)
     bool have_last_play_ = false;
-    // Headless-match checks (bots.md 8): motion, economy, round winners.
+    // Headless-match checks: motion, economy, round winners.
     Vec3 sample_pos_[kMaxPlayers];
     u32 last_motion_tick_ = 0;
     u16 still_reported_round_ = 0xFFFF;
@@ -77,18 +64,17 @@ private:
     bool gold_reported_[kMaxPlayers] = {};
 };
 
-// How strongly the Wardens' rotation reacts on a map whose sites lie `rotate_seconds` apart
-// (bots.md 4): 1 up to the MVP map's 12.5 s, growing to 1.8 on the largest maps. Exposed for tests.
+// How strongly the Wardens' rotation reacts on a map whose sites lie `rotate_seconds` apart: 1 up to the MVP map's 12.5
+// s, growing to 1.8 on the largest maps. Exposed for tests.
 f32 bot_rotation_scale(f32 rotate_seconds);
 // The number of enemies the Wardens must know of near a site (seen, or heard) before they rotate
 // there, on a map of `scale` (bot_rotation_scale). Exposed for tests.
 u32 bot_rotation_need(f32 scale, bool seen);
-// The site the Wardens stack three on this round ('A' / 'B'), 0 for the 2-1-2: the site where the
-// Covenant has won kStackLead more planted rounds than at the other this match (bots.md 4).
-// Exposed for tests.
+// The site the Wardens stack three on this round ('A' / 'B'), 0 for the 2-1-2: the site where the Covenant has won
+// kStackLead more planted rounds than at the other this match. Exposed for tests.
 char bot_stack_site(u32 lost_a, u32 lost_b);
 
-// The economy a team plays this round (bots.md 4). Exposed for tests.
+// The economy a team plays this round. Exposed for tests.
 BotEconomy bot_team_economy(const GameWorld& world, u8 team);
 
 }  // namespace game

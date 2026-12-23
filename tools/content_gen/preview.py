@@ -272,12 +272,12 @@ def write_focus_carrier(mod, focus: str) -> list[str]:
     weights[:, 0] = 1.0
     mesh = Mesh(pos * M.INCH_TO_M, item.normals, item.uvs, item.indices, joints, weights)
     name = f"carrier_{mod.NAME}_{focus}"
-    path = C.out_path("models", "preview", f"{name}.gltf")
+    path = C.out_path("models", "preview", f"{name}.glb")
     M._export_skeletal(path, shifted, [("Body_LOD0", mesh)], f"models/{foci.ATLAS}",
                        f"../../textures/models/{foci.ATLAS}.png", b.clips)
-    M._write_gqc(path.with_suffix(".gqc"), name, f"models/preview/{name}.gltf", [(0, "Body_LOD0")],
+    M._write_gqc(path.with_suffix(".gqc"), name, f"models/preview/{name}.glb", [(0, "Body_LOD0")],
                  [(c[0], c[2], c[1]) for c in b.clips], [], [], [], ["Preview stand-in (preview.py)."])
-    return [f"models/preview/{name}.gltf", f"models/preview/{name}.gqc"]
+    return [f"models/preview/{name}.glb", f"models/preview/{name}.gqc"]
 
 
 def write_backdrops() -> list[str]:
@@ -296,12 +296,12 @@ def write_backdrops() -> list[str]:
         atlas.put("c", np.broadcast_to(C.rgb(colour), u.shape + (3,)).astype(np.float32).copy(), spec=0.0,
                   illum=1.0, detail=0.0)
         tex = atlas.save(f"preview_bg_{name}")
-        p = C.out_path("models", "preview", f"bg_{name}.gltf")
+        p = C.out_path("models", "preview", f"bg_{name}.glb")
         M._export_rigid(p, f"bg_{name}", mb.build(), f"models/preview_bg_{name}",
                         f"../../textures/models/preview_bg_{name}.png")
-        M._write_gqc(p.with_suffix(".gqc"), f"bg_{name}", f"models/preview/bg_{name}.gltf", [(0, f"bg_{name}")],
+        M._write_gqc(p.with_suffix(".gqc"), f"bg_{name}", f"models/preview/bg_{name}.glb", [(0, f"bg_{name}")],
                      [], [], [], [], ["Preview backdrop (preview.py)."])
-        out += tex + [f"models/preview/bg_{name}.gltf", f"models/preview/bg_{name}.gqc"]
+        out += tex + [f"models/preview/bg_{name}.glb", f"models/preview/bg_{name}.gqc"]
     return out
 
 

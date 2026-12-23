@@ -1,12 +1,5 @@
-// Minion budget (MVP M8; PROJECT_PLAN 11.1: 0.3 ms per server tick at the cap):
-// one GameWorld tick with the minions at their cap, against the same tick
-// without them. The difference is what the minions cost.
-//
-// World: a 4096 x 2048 room without a navmesh (the minions walk straight), two
-// Covenant and two Warden players in god mode standing still, and, for the
-// minion case, every Skeleton the caps allow (cap_per_team 4 for each team:
-// 8) raised between them, so they advance, engage the enemies in sight, wind
-// up and swing every tick of the measurement (lifetime long enough to last).
+// Minion budget: one GameWorld tick with the minions at their cap, against the same tick without them. The difference
+// is what the minions cost.
 #include "bench.h"
 #include "engine/bsp/gbsp_writer.h"
 #include "engine/collision/collision_builder.h"

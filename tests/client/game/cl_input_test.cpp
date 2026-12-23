@@ -1,6 +1,5 @@
-// Game client input -> user commands (game/client/cl_input.h) and the
-// playdemo viewer hook of game/server (sv_set_demo_viewer). No window: the
-// commands run through the console like key binds do.
+// Game client input -> user commands (game/client/cl_input.h) and the playdemo viewer hook of game/server
+// (sv_set_demo_viewer). No window: the commands run through the console like key binds do.
 #include "doctest.h"
 
 #include "engine/core/cmd.h"

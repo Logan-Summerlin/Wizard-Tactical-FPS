@@ -1,15 +1,5 @@
-// .gbsp: Grimoire compiled map format, version 2 (version 1 had no NavMesh lump).
-//
-// Produced by `grimc` (Phase 1: converted from ericw-tools BSP2 + BSPX output;
-// Phase 3: native compiler). Consumed by engine/bsp (render, collision,
-// server relevancy). See docs/design/formats.md for the full description.
-//
-// Conventions:
-//   * Little-endian, all structs are POD with explicit padding, no pointers.
-//   * Every lump starts at a 16-byte aligned file offset.
-//   * World units: 1 unit = 1 inch. +X forward, +Y left, +Z up (Quake axes).
-//   * Planes: dot(normal, p) == dist on the plane; "front" is dot > dist.
-//   * Indices into other lumps are u32; "none" is kNone (0xFFFFFFFF).
+// .gbsp: Grimoire compiled map format, version 2 (version 1 had no NavMesh lump). Produced by `grimc`. Consumed by
+// engine/bsp (render, collision, server relevancy).
 #pragma once
 
 #include <cstdint>
@@ -64,7 +54,7 @@ enum HeaderFlags : uint32_t {
     kHeaderFromBridge = 1u << 2,     // converted from ericw-tools BSP2
 };
 
-// --- Geometry -------------------------------------------------------------
+// ---- Geometry ----
 
 struct Plane {
     float normal[3];
@@ -135,7 +125,7 @@ struct Face {
     float lm_vecs[2][4];
 };
 
-// --- BSP tree and visibility (model 0 only) -------------------------------
+// ---- BSP tree and visibility (model 0 only) ----
 
 // children[i] >= 0: node index.  children[i] < 0: leaf index = -(children[i] + 1).
 struct Node {
@@ -165,7 +155,7 @@ struct VisHeader {
     // then compressed row data
 };
 
-// --- Models (world + brush entities) --------------------------------------
+// ---- Models (world + brush entities) ----
 
 struct Model {
     float mins[3];
@@ -178,7 +168,7 @@ struct Model {
     int32_t head_node;  // world only (model 0): root node index; -1 for brush entities
 };
 
-// --- Collision ------------------------------------------------------------
+// ---- Collision ----
 
 // Contents bits shared by collision, pmove, render and gameplay.
 enum Contents : uint32_t {
@@ -222,7 +212,7 @@ struct BrushSide {
     uint32_t flags;  // BrushSideFlags
 };
 
-// --- Lighting -------------------------------------------------------------
+// ---- Lighting ----
 
 constexpr uint32_t kLightmapPageSize = 1024;  // default page dimension in luxels
 constexpr float kLuxelOne = 128.0f;           // stored byte value that means 1.0 (overbright up to ~2x)
@@ -264,7 +254,7 @@ struct LightGridCell {
 };
 static_assert(sizeof(LightGridCell) == 8, "gbsp::LightGridCell layout");
 
-// --- Navigation -----------------------------------------------------------
+// ---- Navigation ----
 
 // The NavMesh lump: this header, then `data_size` bytes of one Detour
 // navigation tile (dtCreateNavMeshData output, Recast/Detour 1.6 layout, in

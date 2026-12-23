@@ -1,14 +1,6 @@
-// Lightmap atlas packing (skyline bottom-left).
-//
-// Every lit face contributes one block of lm_w x lm_h luxels. The packer
-// reserves a 1-luxel border on each side (rect = (w + 2) x (h + 2)); the
-// face's interior block starts at (x + 1, y + 1). Faces whose layers are all
-// style 0 go to static pages; faces with any animated style go to separate
-// pages flagged dynamic (recomposited at 10 Hz by the renderer).
-//
-// Pages are page_size x page_size; after packing each page is shrunk to the
-// used extent rounded up to a multiple of 16 luxels. Packing is
-// deterministic (stable sort by height, then width, then id).
+// Lightmap atlas packing (skyline bottom-left). Every lit face contributes one block of lm_w x lm_h luxels. Pages are
+// page_size x page_size; after packing each page is shrunk to the used extent rounded up to a multiple of 16 luxels.
+// Packing is deterministic (stable sort by height, then width, then id).
 #pragma once
 
 #include <vector>

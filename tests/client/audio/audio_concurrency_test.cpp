@@ -1,10 +1,6 @@
-// Concurrency stress tests for engine/audio, written for ThreadSanitizer
-// (linux-tsan preset) and checked in every build:
-//   * SpscQueue with a multi-word payload (torn or reordered items are
-//     detected by a per-item checksum and sequence numbers), including a tiny
-//     capacity so the full/empty edges are crossed constantly;
-//   * the main-thread API (play, stop, parameters, listener, music) churning
-//     against the realtime null device, whose mixer runs on its own thread.
+// Concurrency stress tests for engine/audio, written for ThreadSanitizer (linux-tsan preset) and checked in every
+// build. The main-thread API (play, stop, parameters, listener, music) churning against the realtime null device, whose
+// mixer runs on its own thread.
 #include <doctest.h>
 
 #include <atomic>
@@ -104,9 +100,8 @@ TEST_CASE("audio stress: main-thread API churn against the realtime mixer thread
     }
     REQUIRE(grim::audio_stats().callbacks > 0);
 
-    // A fixed number of frames, not a wall-clock duration: sleep_ms(1) lasts
-    // about 15.6 ms on Windows, so a timed loop runs far fewer frames there.
-    // 240 frames reach every branch, including the frame % 240 music toggle.
+    // A fixed number of frames, not a wall-clock duration: sleep_ms(1) lasts about 15.6 ms on Windows, so a timed loop
+    // runs far fewer frames there. 240 frames reach every branch, including the frame % 240 music toggle.
     constexpr int kFrames = 240;
     grim::VoiceHandle voices[8];
     for (int frame = 0; frame < kFrames; ++frame) {

@@ -1,12 +1,5 @@
-// Fuzz target: .gtex parsing and the CPU texture path behind it
-// (engine/render/texture_codec.h; client module, no GPU).
-//
-// Input: a .gtex image. On a successful parse every mip of every face must
-// lie inside the input and have exactly gtex_mip_bytes() bytes; BC mips are
-// decoded with bc_decode_image (the fallback for GPUs without S3TC/RGTC),
-// uncompressed / decoded mips are downsampled with mip_downsample, and a
-// full chain is rebuilt from mip 0 with mip_build_chain (what the loader
-// does for textures without stored mips).
+// Fuzz target: .gtex parsing and the CPU texture path behind it (engine/render/texture_codec.h; client module, no GPU).
+// Input: a .gtex image.
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>

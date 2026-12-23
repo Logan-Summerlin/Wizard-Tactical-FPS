@@ -1,7 +1,4 @@
 // grim_tests entry point (doctest).
-//
-// Extra flag handled here and stripped before doctest sees the arguments:
-//   --update-goldens   rewrite golden expectation files instead of comparing
 #define DOCTEST_CONFIG_IMPLEMENT
 #include <doctest.h>
 

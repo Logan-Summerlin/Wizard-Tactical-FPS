@@ -1,4 +1,4 @@
-// Brush surface mapping (docs/design/game.md 5.5).
+// Brush surface mapping.
 #include "game/shared/surfaces.h"
 
 #include <cmath>

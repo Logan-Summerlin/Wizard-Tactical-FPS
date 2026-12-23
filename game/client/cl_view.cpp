@@ -1,11 +1,6 @@
-// Presentation of the game client (see cl_local.h): camera, character models,
-// brush movers, projectile and loop effects, the viewmodel, and the sounds,
-// effects and HUD feedback of game events (PROJECT_PLAN 6.6, 6.7, 6.9, 9.14,
-// 12.2).
-//
-// Per-entity presentation state (animation clocks, attached effects, loop
-// voices) lives in fixed tables indexed by entity number and is dropped when
-// an entity leaves the frame. Nothing here allocates after view_init.
+// Presentation of the game client (see cl_local.h): camera, character models, brush movers, projectile and loop
+// effects, the viewmodel, and the sounds, effects and HUD feedback of game events. Nothing here allocates after
+// view_init.
 #include <cmath>
 
 #include "engine/anim/anim.h"
@@ -54,12 +49,12 @@ constexpr u32 kMaxViewmodels = 32;  // more than the items of items.gdf: every n
 constexpr u32 kBarrierModels = 4;   // barrier models drawn (the Arcane Barrier, the Ice Wall, the Bulwark)
 // Brush models whose visibility the client tracks (indices beyond are always shown).
 constexpr u32 kMaxTrackedBrushModels = 4096;
-// Units ahead of the focus at which the own first-person beam starts (arsenal-v2 2.3), and the
-// scale of its width and jitter: seen along the view from the focus, a full-width beam would cover
-// the screen; a thin one leaves the focus on screen and runs to the crosshair.
+// Units ahead of the focus at which the own first-person beam starts, and the scale of its width and jitter: seen along
+// the view from the focus, a full-width beam would cover the screen; a thin one leaves the focus on screen and runs to
+// the crosshair.
 constexpr f32 kOwnBeamLead = 6.0f;
 constexpr f32 kOwnBeamScale = 0.3f;
-// Opacity of the viewed player's own stream (arsenal-v2 2.2), which the caster sees along its axis.
+// Opacity of the viewed player's own stream, which the caster sees along its axis.
 constexpr f32 kOwnStreamAlpha = 0.18f;
 // A field's effect is authored for a field of this radius and drawn at the field's own (scale =
 // radius / this), so one effect marks the edge of fields of several sizes (fx.gdf).
@@ -67,7 +62,7 @@ constexpr f32 kFieldFxRadius = 100.0f;
 // An item wall's rise and fall effects are spawned at this many points along its length.
 constexpr u32 kWallFxPoints = 4;
 
-// What a running channel draws and plays (arsenal-v2 2.1): its effect along the view and its loop.
+// What a running channel draws and plays: its effect along the view and its loop.
 struct ChannelPresentation {
     grim::FxHandle fx;
     grim::VoiceHandle loop;
@@ -106,9 +101,8 @@ struct ViewmodelCache {
 
 struct ViewState {
     EntityPresentation ents[kMaxEntities];
-    // Brush models the client has hidden in the world renderer. Kept per model,
-    // not per entity presentation: a hidden func_wall that leaves the PVS drops
-    // its presentation, and must still be shown again when it comes back.
+    // Brush models the client has hidden in the world renderer. Kept per model, not per entity presentation: a hidden
+    // func_wall that leaves the PVS drops its presentation, and must still be shown again when it comes back.
     u64 brush_hidden[kMaxTrackedBrushModels / 64] = {};
     u64 frame = 0;
     // Character models (cl_roster.h): the roster of each team and the one model a team falls
@@ -164,9 +158,8 @@ void load_characters() {
     }
 }
 
-// The model of the character in `slot` of `team` (MVP_PLAN 4.6: team first): one of the team's
-// roster, else the team's one model, else the blockout. All share the blockout's skeleton,
-// animation clips and hit boxes.
+// The model of the character in `slot` of `team`: one of the team's roster, else the team's one model, else the
+// blockout. All share the blockout's skeleton, animation clips and hit boxes.
 grim::ModelHandle character_model(u8 team, u32 slot) {
     ViewState& s = vw();
     if (!s.characters_loaded) load_characters();
@@ -480,10 +473,8 @@ void event(const ClientFrame& f, const GameEvent& e) {
     }
 }
 
-// Draws a character with the model of team `look` (a minion: the blockout, kTeamNone); which of
-// the team's characters follows from the entity number (a player's slot + 1). `color` is its team
-// colour (a minion: the undead tint); `flags` adds model flags (a Marked enemy: seen through
-// walls). Animation, pose and the held focus: cl_character.cpp.
+// Draws a character with the model of team `look` (a minion: the blockout, kTeamNone); which of the team's characters
+// follows from the entity number (a player's slot + 1). Animation, pose and the held focus: cl_character.cpp.
 void draw_character(const ClientFrame& f, const EntityState& es, f32 dt, u8 look, grim::Vec4 color, u32 flags = 0) {
     CharacterLook l;
     l.model = character_model(look, es.number > 0 ? es.number - 1u : 0u);
@@ -521,18 +512,16 @@ grim::ModelHandle barrier_model(const ClientFrame& f, u16 model_id) {
     return {};
 }
 
-// How opaque a standing barrier is drawn: the Wizard's Arcane Barrier a little translucent, an
-// item's Frost wall (the Ice Wall) pale and see-through, any other item's (the Bulwark's stone)
-// solid (arsenal-v2 2.10).
+// How opaque a standing barrier is drawn: the Wizard's Arcane Barrier a little translucent, an item's Frost wall (the
+// Ice Wall) pale and see-through, any other item's (the Bulwark's stone) solid.
 f32 barrier_alpha(const ClientFrame& f, const EntityState& es) {
     if (!es.held_item) return 0.8f;
     const ItemSpellDef* def = spell_def_of(f, es.held_item);
     return def && def->school == SpellSchool::Frost ? 0.55f : 1.0f;
 }
 
-// The effect of an item wall rising or going down (arsenal-v2 2.10), by its school (ice or stone),
-// spawned at kWallFxPoints points along the wall's base (a wall stands along a world axis). A
-// wall already standing when it comes into view shows no rise.
+// The effect of an item wall rising or going down, by its school (ice or stone), spawned at kWallFxPoints points along
+// the wall's base (a wall stands along a world axis). A wall already standing when it comes into view shows no rise.
 void barrier_phase_fx(EntityPresentation& p, const ClientFrame& f, const EntityState& es) {
     // The base, once the wall has bounds and its interpolated origin has settled (a new entity's
     // first frames can still lerp from elsewhere): it never moves sideways.
@@ -641,7 +630,7 @@ void update_projectile(EntityPresentation& p, const ClientFrame& f, const Entity
     ViewState& s = vw();
     const u32 n = es.number;
     const bool pending = (s.projectile_fx_pending[n / 32] >> (n % 32)) & 1u;
-    // A new look on the entity (an armed glyph, arsenal-v2 2.9): the old fx goes.
+    // A new look on the entity (an armed glyph): the old fx goes.
     if (p.fx.valid() && !pending && p.fx_seq != 0 && es.anim_seq != p.fx_seq) {
         grim::fx_stop(p.fx, false);
         p.fx = {};
@@ -666,9 +655,8 @@ void update_projectile(EntityPresentation& p, const ClientFrame& f, const Entity
     }
 }
 
-// An area field (fog, a fire pool): its look (anim_seq = fx id), drawn at the field's radius, while
-// it lasts. A parted fog cloud stops emitting and thins out; it fills in again when it closes. A
-// camera inside an unparted fog cloud is covered by it (view_fog_cover).
+// An area field (fog, a fire pool): its look (anim_seq = fx id), drawn at the field's radius, while it lasts. A parted
+// fog cloud stops emitting and thins out; it fills in again when it closes.
 void update_field(EntityPresentation& p, const ClientFrame& f, const EntityState& es, Vec3 eye) {
     constexpr f32 kFogEdge = 32.0f;  // the cover ramps up over this depth inside the cloud
     const bool parted = (es.effect_bits & kEfFieldParted) != 0;
@@ -778,10 +766,9 @@ void stop_channel(ChannelPresentation& c) {
     c = ChannelPresentation{};
 }
 
-// A running channel of `item` (id + 1) cast from `from` (the focus) with the caster's eye and view
-// direction: its effect follows the view (a beam to the first solid point the view meets: the
-// client traces its own collision), its loop plays at the focus. nullptr `cd`: no channel. `own`:
-// the viewed player's channel, seen along the view.
+// A running channel of `item` (id + 1) cast from `from` (the focus) with the caster's eye and view direction: its
+// effect follows the view (a beam to the first solid point the view meets: the client traces its own collision), its
+// loop plays at the focus. nullptr `cd`: no channel.
 void update_channel(ChannelPresentation& c, const ClientFrame& f, const CastDef* cd, u16 item, Vec3 from, Vec3 eye,
                     Vec3 dir, u32 owner, bool own) {
     if (!cd) {
@@ -1049,7 +1036,7 @@ grim::RenderView view_compute(const ClientFrame& frame, bool free_camera, i32 wi
     }
     const f32 aspect = height > 0 ? static_cast<f32>(width) / static_cast<f32>(height) : 16.0f / 9.0f;
     view.fov_x_deg = grim::render_fov_x(fov_desired.f(), aspect);
-    // Zoom (spells.md: a zoom level divides the field of view's tangent).
+    // Zoom.
     const PlayerState& ps = frame.player;
     if (!free_camera && frame.has_player && !frame.spectated && ps.alive && ps.spell.zoom > 0 && frame.items &&
         ps.held_index < ps.inventory_count && ps.held_index < kMaxInventory) {

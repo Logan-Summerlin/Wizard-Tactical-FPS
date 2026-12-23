@@ -1,20 +1,6 @@
-// Sky surfaces (engine/render/sky.cpp, PROJECT_PLAN 6.8): the BSP's sky faces
-// are drawn at the far plane (z = w) with a cube map looked up by view
-// direction, so they fill only what the world left uncovered and never
-// occlude geometry.
-//
-// Face convention (tools/content_gen/README.md, "Sky cubemap"): for a world
-// direction d the README picks the face whose forward axis F has the
-// largest dot(d, F) and
-//     u = 0.5 + 0.5 * dot(d, R) / dot(d, F)
-//     v = 0.5 - 0.5 * dot(d, T) / dot(d, F)
-// engine/render/sky.cpp follows the README's GL / D3D11 recipe: API faces
-// +X -X +Y -Y +Z -Z hold ft, bk, up rotated 90 degrees clockwise, dn rotated
-// 90 degrees clockwise, lf, rt, and the lookup vector is g = (d.x, d.z, d.y).
-// Then the hardware's face selection (OpenGL 4.6 table 8.19; D3D11 is the
-// same for top-row-first uploads) reads exactly the README texel, and
-// seamless cube filtering blends across face edges with the right
-// neighbours. The mip level is computed explicitly (see main()). The CPU mirror is engine/render/sky_math.h (unit-tested).
+// Sky surfaces (engine/render/sky.cpp): the BSP's sky faces are drawn at the far plane (z = w) with a cube map looked
+// up by view direction, so they fill only what the world left uncovered and never occlude geometry. Face convention
+// ("Sky cubemap"): for a world direction d the README picks the face whose forward axis F has the largest dot(d, F) and
 @include _common.glsl
 
 @vs sky_vs
@@ -51,11 +37,9 @@ in vec3 dir;
 out vec4 frag_color;
 
 void main() {
-    // Explicit LOD from the angular size of the pixel: implicit derivatives
-    // of the lookup are taken per face, so a 2x2 quad straddling a face edge
-    // would pick a far too coarse mip (a visible line along every edge on
-    // some rasterisers). The normalised direction varies smoothly across
-    // edges. A texel spans about 2 / size radians.
+    // Explicit LOD from the angular size of the pixel: implicit derivatives of the lookup are taken per face, so a 2x2
+    // quad straddling a face edge would pick a far too coarse mip (a visible line along every edge on some
+    // rasterisers).
     vec3 nd = normalize(dir);
     float px = max(length(dFdx(nd)), length(dFdy(nd)));
     float lod = log2(max(px * params.z * 0.5, 1e-6));

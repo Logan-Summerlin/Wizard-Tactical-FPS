@@ -1,8 +1,6 @@
-// engine/anim micro-benchmarks on the committed character blockout
-// (content/models/characters/blockout.gqc: 20 bones, 7 clips, 16 hit
-// boxes), compiled in process with the model compiler library so the
-// benchmark needs no built content. Without GRIM_BUILD_TOOLS (no modelc_lib)
-// these benchmarks report "skipped".
+// engine/anim micro-benchmarks on the committed character blockout (content/models/characters/blockout.gqc: 20 bones, 7
+// clips, 16 hit boxes), compiled in process with the model compiler library so the benchmark needs no built content.
+// Without GRIM_BUILD_TOOLS (no modelc_lib) these benchmarks report "skipped".
 #include <span>
 #include <string>
 #include <vector>

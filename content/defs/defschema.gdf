@@ -23,7 +23,7 @@ schema 1
 
 asset model {
     help    "A model source under content/ (tools/modelc builds it)"
-    file    "{}.gltf"
+    file    "{}.glb"
 }
 asset texture {
     help    "A texture under content/"

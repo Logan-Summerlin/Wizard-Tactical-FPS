@@ -1,8 +1,7 @@
-// Arsenal v2 stage B (docs/design/arsenal-v2.md 2.8-2.11, 3.2-3.3, 5): field effects (heal, its
-// cap, enemies not healed, Burn ended; slow and no-jump inside and gone 0.5 s after leaving), the
-// proximity fuse (arm time, trigger radius, line of sight, lifetime, the team's three, destroyed by
-// a blast, on_blast statuses), item barriers (placement and refusal, weak_to, walkable, one per
-// item), the leap (impulse direction, fall damage) and the 1.20 hop cap.
+// Arsenal v2 stage B: field effects (heal, its cap, enemies not healed, Burn ended; slow and no-jump inside and gone
+// 0.5 s after leaving), the proximity fuse (arm time, trigger radius, line of sight, lifetime, the team's three,
+// destroyed by a blast, on_blast statuses), item barriers (placement and refusal, weak_to, walkable, one per item), the
+// leap (impulse direction, fall damage) and the 1.20 hop cap.
 #include <doctest.h>
 
 #include <memory>
@@ -168,7 +167,7 @@ constexpr u16 kAlt = kButtonAlt;
 
 }  // namespace
 
-// ---- Definitions ---------------------------------------------------------------------------------
+// ---- Definitions ----
 
 TEST_CASE("arsenal b: the new items and alternates parse with their primitives") {
     World t;
@@ -205,7 +204,7 @@ TEST_CASE("arsenal b: the new items and alternates parse with their primitives")
     CHECK(status_from_name("grounded") == static_cast<i32>(kStatusGrounded));
 }
 
-// ---- Field effects (2.8) -------------------------------------------------------------------------
+// ---- Field effects (2.8) ----
 
 TEST_CASE("arsenal b: a heal field heals the owner's team up to 100, not enemies, and ends their Burn") {
     World t;
@@ -264,7 +263,7 @@ TEST_CASE("arsenal b: a Rime field slows and grounds both teams inside, gone 0.5
     CHECK(t.p(enemy).pm.velocity.z > 100.0f);
 }
 
-// ---- The proximity fuse (2.9) --------------------------------------------------------------------
+// ---- The proximity fuse (2.9) ----
 
 TEST_CASE("arsenal b: a glyph arms arm_time after it settles and an enemy in its radius sets it off") {
     World t;
@@ -365,7 +364,7 @@ TEST_CASE("arsenal b: a blast that reaches a glyph destroys it") {
     CHECK(stest::count_spell_events(*t.w, kSpellEvFizzle) == 1);
 }
 
-// ---- Barriers (2.10) -----------------------------------------------------------------------------
+// ---- Barriers (2.10) ----
 
 TEST_CASE("arsenal b: the Ice Wall rises under the crosshair; refused (charges kept) with no floor") {
     World t;
@@ -455,7 +454,7 @@ TEST_CASE("arsenal b: the Bulwark can be stood on, the Ice Wall cannot; the Bulw
     }
 }
 
-// ---- The leap (2.11) -----------------------------------------------------------------------------
+// ---- The leap (2.11) ----
 
 TEST_CASE("arsenal b: Wind Leap throws the caster away from the aim and off the ground") {
     World t;
@@ -496,14 +495,14 @@ TEST_CASE("arsenal b: a leap's speed counts toward fall damage as a fireball jum
     }
 }
 
-// ---- Movement (5) --------------------------------------------------------------------------------
+// ---- Movement (5) ----
 
 TEST_CASE("arsenal b: the bunny-hop cap is 1.20") {
     const MoveVars v;
     CHECK(v.bhop_cap == 1.20f);
 }
 
-// ---- What the bots know of the new things (bots.md 10, arsenal-v2 6) ------------------------------
+// ---- What the bots know of the new things ----
 
 TEST_CASE("arsenal b bots: the alternate and utility kinds come from the definitions, not the names") {
     World t;

@@ -1,6 +1,5 @@
-// Virtual filesystem: search order, case-insensitive lookups, listing,
-// user-directory writes, exec through the VFS, hot reload, corrupt packs,
-// sv_pure checksum and concurrent reads.
+// Virtual filesystem: search order, case-insensitive lookups, listing, user-directory writes, exec through the VFS, hot
+// reload, corrupt packs, sv_pure checksum and concurrent reads.
 #include <doctest.h>
 
 #include <atomic>
@@ -21,11 +20,7 @@ using namespace fs_test;
 
 namespace {
 
-// Standard layout used by most tests:
-//   base/  readme.txt shared.txt Textures/Mixed_Case.TXT textures/sub/deep.txt
-//          pak0.gpk: shared.txt only0.txt override.txt textures/packed.txt cfg/packed.cfg
-//          pak1.gpk: override.txt only1.txt textures/sub/deep.txt
-//   user/  readme.txt user.txt
+// Standard layout used by most tests.
 struct World {
     TempDir root{"world"};
     std::string base = root.sub("base");
@@ -507,9 +502,8 @@ TEST_CASE("vfs: base directory candidates: next to the executable, then the buil
 }
 
 TEST_CASE("vfs: the base directory next to the executable wins over the build tree's") {
-    // <root>/pkg/<exe> with <root>/pkg/base (a package) and <root>/base (a
-    // build tree's base one level up): a package extracted inside a build
-    // tree, or next to an older one, must use its own data.
+    // <root>/pkg/<exe> with <root>/pkg/base (a package) and <root>/base (a build tree's base one level up): a package
+    // extracted inside a build tree, or next to an older one, must use its own data.
     TempDir dir("base_order");
     const std::string exe_dir = dir.sub("pkg");
     stdfs::create_directories(dir.path() / "pkg");

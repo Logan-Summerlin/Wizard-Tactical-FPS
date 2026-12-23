@@ -1,4 +1,4 @@
-// Spell traces (docs/design/spells.md 5).
+// Spell traces.
 #include "game/shared/spell_trace.h"
 
 #include <cmath>
@@ -57,11 +57,8 @@ SpellHit spell_trace(const SpellTraceWorld& world, Vec3 start, Vec3 end, f32 rad
 
 namespace {
 
-// Thickness of the solid in front of `entry` along `dir`, at most
-// `max_thickness`: steps forward until the point is outside every shot
-// brush, then traces back to find the exit face. Returns false when the
-// solid is thicker than max_thickness (or the probe leaves the range).
-// Distance along `dir` that a trace stopping kDistEpsilon off a face with normal `n` adds.
+// Thickness of the solid in front of `entry` along `dir`, at most `max_thickness`: steps forward until the point is
+// outside every shot brush, then traces back to find the exit face.
 f32 epsilon_along(Vec3 dir, Vec3 n) {
     const f32 c = grim::abs(grim::dot(dir, n));
     return grim::kDistEpsilon / (c > 0.1f ? c : 0.1f);

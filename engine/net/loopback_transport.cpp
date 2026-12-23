@@ -23,9 +23,7 @@ constexpr usize align8(usize v) { return (v + 7u) & ~static_cast<usize>(7u); }
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// LoopbackHub
-// ---------------------------------------------------------------------------
+// ---- LoopbackHub ----
 
 LoopbackHub::~LoopbackHub() {
     // Endpoints outliving the hub become inert instead of dangling.
@@ -73,9 +71,7 @@ LoopbackTransport* LoopbackHub::find(u32 endpoint_id) const {
     return nullptr;
 }
 
-// ---------------------------------------------------------------------------
-// LoopbackTransport
-// ---------------------------------------------------------------------------
+// ---- LoopbackTransport ----
 
 LoopbackTransport::LoopbackTransport(LoopbackHub& hub)
     : hub_(&hub), inbox_(MemTag::Network), reading_(MemTag::Network) {
@@ -187,9 +183,8 @@ void LoopbackTransport::disconnect(PeerId peer_id, u32 reason) {
 }
 
 void LoopbackTransport::answer_pending(const Array<u8>& queue, usize from) {
-    // Connection requests (server) and acceptances (client) that were queued
-    // but never processed still need an answer, or the other side would wait
-    // for a timeout that loopback does not have.
+    // Connection requests (server) and acceptances (client) that were queued but never processed still need an answer,
+    // or the other side would wait for a timeout that loopback does not have.
     usize pos = from;
     while (pos + sizeof(MsgHeader) <= queue.size()) {
         MsgHeader header;

@@ -1,19 +1,7 @@
-// Direct3D 11 backend of the render core (SOKOL_D3D11 builds, the Windows
-// default, ADR-0004): device + immediate context (feature level 11_0), a
-// DXGI swap chain on the SDL window's HWND (flip-discard on Windows 10+,
-// falling back to the legacy discard model), the back-buffer render target
-// view, a D24S8 depth-stencil buffer and, with MSAA, a multisampled colour
-// target that sokol resolves into the back buffer at the end of the pass.
-// Vsync off uses DXGI tearing when the OS supports it (uncapped frame rates
-// in windowed/borderless mode).
-//
-// Validation (-gfxdebug, render.h): the device is created with
-// D3D11_CREATE_DEVICE_DEBUG (falls back without it when the SDK layers, the
-// Windows "Graphics Tools" optional feature, are missing). The debug
-// layer's ID3D11InfoQueue stores ERROR / CORRUPTION / WARNING messages;
-// backend_poll_validation drains it once per frame (no allocation: a static
-// message buffer, main thread). Debug groups use ID3DUserDefinedAnnotation
-// (D3D11.1 runtime) when present.
+// Direct3D 11 backend of the render core (SOKOL_D3D11 builds, the Windows default): device + immediate context (feature
+// level 11_0), a DXGI swap chain on the SDL window's HWND (flip-discard on Windows 10+, falling back to the legacy
+// discard model), the back-buffer render target view, a D24S8 depth-stencil buffer and, with MSAA, a multisampled
+// colour target that sokol resolves into the back buffer at the end of the pass.
 #include <cstring>
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -509,10 +497,9 @@ void backend_poll_validation() { drain_info_queue(); }
 
 void backend_gfx_selftest() {
     if (!g_d3d.device) return;
-    // A zero-sized buffer is invalid: the debug layer reports
-    // CREATEBUFFER_INVALIDDIMENSIONS (the runtime may add its generic
-    // CREATEBUFFER_INVALIDARG_RETURN follow-up) and the call returns
-    // E_INVALIDARG without creating anything or touching pipeline state.
+    // A zero-sized buffer is invalid: the debug layer reports CREATEBUFFER_INVALIDDIMENSIONS (the runtime may add its
+    // generic CREATEBUFFER_INVALIDARG_RETURN follow-up) and the call returns E_INVALIDARG without creating anything or
+    // touching pipeline state.
     D3D11_BUFFER_DESC desc{};
     desc.ByteWidth = 0;
     desc.Usage = D3D11_USAGE_DEFAULT;

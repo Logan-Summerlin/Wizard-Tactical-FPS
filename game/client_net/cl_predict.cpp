@@ -1,9 +1,6 @@
-// Client-side player simulation for prediction (see cl_predict.h).
-//
-// predict_player_cmd mirrors the parts of GameWorld::run_player_cmd /
-// run_movers that change the predicted PlayerState. Keep them in sync: the
-// netsim test (tests/unit/netsim) fails with prediction errors when they
-// diverge.
+// Client-side player simulation for prediction (see cl_predict.h). predict_player_cmd mirrors the parts of
+// GameWorld::run_player_cmd / run_movers that change the predicted PlayerState. Keep them in sync: the netsim test
+// (tests/unit/netsim) fails with prediction errors when they diverge.
 #include "game/client_net/cl_predict.h"
 
 #include <cmath>
@@ -64,7 +61,7 @@ bool predict_select_item(PlayerState& ps, u8 item_select, u32 tick, const Predic
 
 }  // namespace
 
-// ---- PredictionWorld --------------------------------------------------------------------------------------
+// ---- PredictionWorld ----
 
 Vec3 PredictionWorld::mover_offset_at(const Mover& m, u32 tick) const {
     if (!m.moving) return m.tr.base;
@@ -125,10 +122,7 @@ void PredictionWorld::prepare(grim::Span<const SnapshotEntity> entities, u32 own
 }
 
 bool PredictionWorld::advance_movers(u32 tick, PmoveState& pm) {
-    // Other characters continue at their replicated velocity. The snapshot
-    // shows them after tick snapshot_tick - 1; during tick `tick` a character
-    // that moves before us is at its position after `tick`, one that moves
-    // after us at its position after `tick - 1`.
+    // Other characters continue at their replicated velocity.
     const u32 base_tick = snapshot_tick_ > 0 ? snapshot_tick_ - 1 : 0;
     const u32 ahead = tick > base_tick ? tick - base_tick : 0;
     for (u32 i = 0; i < box_count_; ++i) {
@@ -240,7 +234,7 @@ u8 PredictionWorld::proximity_flags(const PmoveState& from, const PmoveState& to
     return flags;
 }
 
-// ---- Player simulation ---------------------------------------------------------------------------------------
+// ---- Player simulation ----
 
 void predict_noclip_move(PmoveState& pm, const UserCmd& cmd) {
     Vec3 fwd, right;

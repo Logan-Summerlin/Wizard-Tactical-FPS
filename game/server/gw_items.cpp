@@ -1,13 +1,6 @@
-// Inventories, dropped items and pick-ups (docs/design/game.md 8; MVP M2
-// "drop and pick-up"; sunder-rules.md 4.2 for the Rift Seed's pick-up rules).
-//
-// A player's inventory is kept in slot order (primary, secondary, melee,
-// utility, objective) with the spell system's per-item charges in the same
-// order. A dropped item is a DroppedItem entity: it falls, bounces off the
-// world (restitution 0.3), slides to rest, and a living player picks it up by
-// touching it: a primary or a wand only when the player has none of that
-// slot, the Rift Seed only a Covenant player. Ties go to the closest player,
-// then the lower slot.
+// Inventories, dropped items and pick-ups. A player's inventory is kept in slot order (primary, secondary, melee,
+// utility, objective) with the spell system's per-item charges in the same order. Ties go to the closest player, then
+// the lower slot.
 #include "engine/core/log.h"
 #include "game/server/gw_internal.h"
 #include "game/shared/spell_cast.h"
@@ -16,14 +9,14 @@ namespace game {
 
 namespace {
 
-constexpr f32 kDropTossSpeed = 250.0f;  // u/s forward (sunder-rules.md 4.2)
+constexpr f32 kDropTossSpeed = 250.0f;  // u/s forward
 constexpr f32 kDropTossUp = 50.0f;
 constexpr f32 kDeathTossUp = 100.0f;
 constexpr f32 kDropRestitution = 0.3f;
 constexpr f32 kDropFriction = 0.6f;      // tangential speed kept per bounce
 constexpr f32 kDropRestSpeed = 40.0f;    // slower than this on a floor: at rest
 constexpr f32 kDropHalfSize = 6.0f;      // the dropped item's box (12 x 12 x 8)
-constexpr f32 kPickupReach = 8.0f;       // bounds grown by this for touching (sunder-rules.md 4.2)
+constexpr f32 kPickupReach = 8.0f;       // bounds grown by this for touching
 constexpr f32 kDropPickupDelay = 0.25f;  // nobody picks a fresh drop up for this long
 constexpr f32 kDropperLockWeapon = 0.75f;
 constexpr f32 kWorldLimit = 32768.0f;
@@ -223,7 +216,7 @@ EntityHandle GameWorld::drop_inventory_item(u32 slot, u32 index, bool toss) {
     return dropped;
 }
 
-// ---- Per tick: physics and pick-ups -------------------------------------------------------------------
+// ---- Per tick: physics and pick-ups ----
 
 namespace {
 
@@ -233,7 +226,7 @@ void move_dropped(GameWorld& w, EntityCore& e, DroppedItemComponent& d) {
     const f32 dt = grim::kTickSecondsF;
     const bool in_water = (w.collision().point_contents(e.origin) & grim::gbsp::kMaskLiquid) != 0;
     if (in_water) {
-        e.velocity = e.velocity * 0.85f;  // sinks slowly to the bottom (sunder-rules.md 4.4)
+        e.velocity = e.velocity * 0.85f;  // sinks slowly to the bottom
         e.velocity.z -= w.move_vars().gravity * 0.1f * dt;
     } else {
         e.velocity.z -= w.move_vars().gravity * dt;
@@ -271,7 +264,7 @@ bool may_pick_up(const GameWorld& w, const PlayerComponent& p, const ItemDef& de
     if (!p.alive || (p.cheats & kEntNoclip)) return false;
     switch (def.slot) {
         case ItemSlot::Objective:
-            // The Rift Seed: living Covenant players in Sunder only (sunder-rules.md 4.2).
+            // The Rift Seed: living Covenant players in Sunder only.
             return game_rules_sunder(w.rules()) && p.team == kTeamCovenant;
         case ItemSlot::Primary:
         case ItemSlot::Secondary: return w.find_inventory(p.slot, def.slot) < 0;

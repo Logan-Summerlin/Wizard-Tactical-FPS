@@ -1,6 +1,5 @@
-// Helpers for tests/unit/spells: in-memory maps (CollisionBuilder brushes +
-// entity text -> GbspWriter -> GameWorld with the "spells" system), the
-// Spike D range layout (shared with content/maps/spike_d.map), commands.
+// Helpers for tests/unit/spells: in-memory maps (CollisionBuilder brushes + entity text -> GbspWriter -> GameWorld with
+// the "spells" system), the Spike D range layout (shared with content/maps/spike_d.map), commands.
 #pragma once
 
 #include <doctest.h>
@@ -107,7 +106,7 @@ inline std::unique_ptr<game::GameWorld> make_world(const std::vector<u8>& bytes,
     return w;
 }
 
-// ---- The Spike D range (content/maps/spike_d.map uses the same numbers) --------------------
+// ---- The Spike D range (content/maps/spike_d.map uses the same numbers) ----
 inline constexpr f32 kRangeShooterX = -1536.0f;
 inline constexpr f32 kRangeDistances[5] = {250.0f, 500.0f, 1000.0f, 2000.0f, 3000.0f};
 inline Vec3 range_dummy_origin(u32 k, f32 distance) {

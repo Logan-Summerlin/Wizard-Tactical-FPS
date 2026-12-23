@@ -1,4 +1,4 @@
-// Config string table (docs/design/game.md 4).
+// Config string table.
 #include "game/shared/config_strings.h"
 
 #include "engine/core/hash.h"

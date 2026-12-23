@@ -1,4 +1,4 @@
-// Server host (docs/design/game.md 12).
+// Server host.
 #include "game/server/sv_main.h"
 
 #include "engine/core/gdf.h"
@@ -177,7 +177,7 @@ BotDifficulty difficulty_of(i32 level) {
 
 }  // namespace
 
-// ---- Init ------------------------------------------------------------------------------------------
+// ---- Init ----
 
 bool sv_init(const ServerConfig& config) {
     ServerState& s = state();
@@ -243,7 +243,7 @@ void sv_shutdown() {
     s.initialized = false;
 }
 
-// ---- Settings ------------------------------------------------------------------------------------
+// ---- Settings ----
 
 GameRules sv_rules_from_cvars() {
     GameRules r;
@@ -301,7 +301,7 @@ grim::Status sv_reload_definitions() {
     return {};
 }
 
-// ---- Map -------------------------------------------------------------------------------------------
+// ---- Map ----
 
 grim::Status sv_map(std::string_view name) {
     ServerState& s = state();
@@ -379,7 +379,7 @@ bool sv_running() {
 
 GameWorld* sv_world() { return sv_running() ? state().world : nullptr; }
 
-// ---- Tick ------------------------------------------------------------------------------------------
+// ---- Tick ----
 
 void sv_frame() {
     ServerState& s = state();
@@ -450,7 +450,7 @@ void sv_reset_timing() { state().timing = ServerTiming{}; }
 void sv_set_net_hook(ServerNetHook* hook) { state().hook = hook; }
 ServerNetHook* sv_net_hook() { return state().hook; }
 
-// ---- Players and bots ----------------------------------------------------------------------------------
+// ---- Players and bots ----
 
 i32 sv_add_bot(std::string_view name, std::string_view behavior, u8 team, i32 difficulty) {
     ServerState& s = state();
@@ -515,7 +515,7 @@ BotBrain* sv_bot(u32 slot) {
     return slot < kMaxPlayers && s.bots[slot].active ? &s.bots[slot].brain : nullptr;
 }
 
-// ---- Demos ------------------------------------------------------------------------------------------------
+// ---- Demos ----
 
 bool sv_recording() {
     ServerState& s = state();

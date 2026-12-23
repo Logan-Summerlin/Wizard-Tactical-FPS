@@ -1,22 +1,6 @@
-// Fuzz target: grimc's BSP2 reader and the bridge converter behind it
-// (tools/grimc/bsp2.h, convert.h): the files ericw-tools writes, turned into
-// .gbsp by `grimc convert` / `grimc bridge`.
-//
-// Input layout: byte 0 = flags (bit 0: build the light grid), u32 n (little
-// endian), n bytes of .map text (the source map the converter pairs brush
-// models and entities with), then the BSP2 file. read_bsp2 validates the
-// BSP2; face_vertices and q1_decompress_vis run on what it accepts. When the
-// map text also parses, convert_bsp runs (single-threaded, empty material
-// database, miptex entries without a size get 64x64 so no texture directory
-// is consulted) and its output must load with the engine's BspMap loader:
-// grimc must never write a .gbsp the engine rejects. convert_bsp checks that
-// itself and throws; the target accepts that rejection only for values that
-// overflow float once offset or scaled (absurd magnitudes in the BSP2: the
-// engine reports non-finite values or bounds). Any other reason means grimc
-// built inconsistent data from a BSP2 that read_bsp2 accepted.
-//
-// Expected rejections are grimc::Error; any other exception escapes and is a
-// finding.
+// Fuzz target: grimc's BSP2 reader and the bridge converter behind it (tools/grimc/bsp2.h, convert.h): the files
+// ericw-tools writes, turned into .gbsp by `grimc convert` / `grimc bridge`. Any other reason means grimc built
+// inconsistent data from a BSP2 that read_bsp2 accepted.
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>

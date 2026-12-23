@@ -1,9 +1,8 @@
-// Arsenal v2 stage A (docs/design/arsenal-v2.md 2.1-2.7, 2.12): channels (fuel, a new press,
-// refill), the stream (cone, range, line of sight, falloff, once per tick per character), the
-// beam and chains (nearest enemy, team, line of sight, damage per jump, count), auras (pulses,
-// pass_through, the caster's team exempt), ricochets (reflection, bounce count, damage per
-// bounce, a character stops it), a field where a projectile lands, the deepening Chill, the
-// movement-state spread of beam ticks and new projectiles, and the definitions of the new keys.
+// Arsenal v2 stage A: channels (fuel, a new press, refill), the stream (cone, range, line of sight, falloff, once per
+// tick per character), the beam and chains (nearest enemy, team, line of sight, damage per jump, count), auras (pulses,
+// pass_through, the caster's team exempt), ricochets (reflection, bounce count, damage per bounce, a character stops
+// it), a field where a projectile lands, the deepening Chill, the movement-state spread of beam ticks and new
+// projectiles, and the definitions of the new keys.
 #include <doctest.h>
 
 #include <memory>
@@ -105,7 +104,7 @@ Vec3 eye_level(Vec3 at) { return at + Vec3(0, 0, 20); }
 
 }  // namespace
 
-// ---- Definitions -----------------------------------------------------------------------------------
+// ---- Definitions ----
 
 TEST_CASE("arsenal: the stage A items parse with their primitives") {
     World t;
@@ -196,7 +195,7 @@ item stormcaller_staff {
           spells.item_hash(static_cast<u32>(items.find_id("warden_wand"))));
 }
 
-// ---- Channels (shared cast step) ---------------------------------------------------------------------
+// ---- Channels (shared cast step) ----
 
 namespace {
 
@@ -326,7 +325,7 @@ TEST_CASE("arsenal: a channel's server side: one ChannelStart, no Cast per tick,
     CHECK((t.w->entity(h)->effect_bits & kEfSpellChanneling) == 0);
 }
 
-// ---- Stream ------------------------------------------------------------------------------------------
+// ---- Stream ----
 
 TEST_CASE("arsenal: a stream tick hits every character in its cone once: range, cone, line of sight, falloff") {
     World t;
@@ -360,7 +359,7 @@ TEST_CASE("arsenal: a stream tick hits every character in its cone once: range, 
     CHECK(t.sw->stats.rewinds > rewinds);
 }
 
-// ---- Beam and chain ----------------------------------------------------------------------------------
+// ---- Beam and chain ----
 
 TEST_CASE("arsenal: a beam ticks while held; its chain jumps to the nearest enemy in sight, for half the damage") {
     World t;
@@ -411,7 +410,7 @@ TEST_CASE("arsenal: a Thunder Rod bolt chains once to the nearest other characte
     CHECK(t.health(c) == h_c);
 }
 
-// ---- Aura ----------------------------------------------------------------------------------------
+// ---- Aura ----
 
 TEST_CASE("arsenal: Ball Lightning passes through characters and arcs to enemies near it, never its own team") {
     World t;
@@ -445,7 +444,7 @@ TEST_CASE("arsenal: Ball Lightning passes through characters and arcs to enemies
     CHECK(t.health(mate) == h_mate);
 }
 
-// ---- Ricochet ------------------------------------------------------------------------------------
+// ---- Ricochet ----
 
 TEST_CASE("arsenal: a Prism Bolt reflects off the world, bounces twice, then impacts") {
     World t;
@@ -511,7 +510,7 @@ TEST_CASE("arsenal: a ricochet mirrors the velocity about the wall; a character 
     CHECK(hit);
 }
 
-// ---- Field on impact, Chill ----------------------------------------------------------------------
+// ---- Field on impact, Chill ----
 
 TEST_CASE("arsenal: the Flame Carpet leaves a fire field where it lands and spends 24 fuel") {
     World t;
@@ -567,7 +566,7 @@ TEST_CASE("arsenal: a Chill on a Chilled character deepens to Rime for 1 s; the 
     CHECK(rime == 1);
 }
 
-// ---- Accuracy (D-14 spread table on the new casts) ---------------------------------------------------
+// ---- Accuracy ----
 
 TEST_CASE("arsenal: beam ticks and the new projectiles take the movement-state spread and the first-cast rule") {
     const std::string defs = grim_test::read_source_text("content/defs/items.gdf");

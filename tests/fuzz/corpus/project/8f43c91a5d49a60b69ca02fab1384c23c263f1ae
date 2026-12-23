@@ -1,6 +1,0 @@
-manifest 1
-project demo {
-    name "Demo"
-    version "1"
-  /////e_api 1
-}

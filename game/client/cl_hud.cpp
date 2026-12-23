@@ -1,16 +1,6 @@
-// HUD of the game client (PROJECT_PLAN 13.1, 9.14, 8.11; see cl_local.h):
-// what every mode shows. Sunder adds HUD v1 (cl_hud_sunder.cpp).
-//
-// Bottom left: health and ward (with the hood marker). Bottom right: the held
-// item, its charges and reserve, recharge / deploy progress. Centre: the
-// crosshair, a hit marker, the speed readout (cl_showspeed). Top right: the
-// kill feed and fps (cl_showfps). Edges: a damage flash toward the attacker.
-// Dead: the respawn countdown. net_graph 1..3: the network panel. The status
-// line (demo, recording, connecting) sits top left.
-//
-// Every element is drawn on an integer-scaled 640x360 canvas so the Classic
-// pixel font stays crisp at any resolution; cl_hud_scale makes the scale
-// smaller than the largest that fits (hud_canvas_scale). Nothing allocates.
+// HUD of the game client (see cl_local.h): what every mode shows. Sunder adds HUD v1 (cl_hud_sunder.cpp). Bottom left:
+// health and ward (with the hood marker). Bottom right: the held item, its charges and reserve, recharge / deploy
+// progress. Centre: the crosshair, a hit marker, the speed readout (cl_showspeed). Nothing allocates.
 #include <cmath>
 
 #include "engine/core/cvar.h"
@@ -130,8 +120,8 @@ void draw_damage(const ClientFrame& frame, f32 cw, f32 ch) {
     if (!has_dir || side < -0.5f) grim::draw2d_rect(0.0f, 0.0f, t, ch, c);
 }
 
-// Screen covers that hiding the HUD does not remove (gameplay, MVP M6): the fog around a camera
-// inside a cloud, under the HUD, and a Blind's whiteout over everything.
+// Screen covers that hiding the HUD does not remove (gameplay): the fog around a camera inside a cloud, under the HUD,
+// and a Blind's whiteout over everything.
 void draw_fog_cover(f32 cw, f32 ch) {
     const f32 cover = view_fog_cover();
     if (cover > 0.0f) grim::draw2d_rect(0.0f, 0.0f, cw, ch, rgba8(178, 178, 186, static_cast<u8>(cover * 248.0f)));

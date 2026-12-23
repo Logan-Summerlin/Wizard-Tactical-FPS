@@ -1,10 +1,6 @@
-// Damage and time to kill of every item (MVP M2) against the generated
-// docs/design/ttk-tables.md (sections 3-5: no ward, ward, ward + hood): the
-// item definitions of content/defs/items.gdf go through the engine's own
-// damage rule (hit_group_multiplier, damage_apply_ward), so a definition, a
-// damage rule or a table that drifts apart fails here. Each row's first
-// number is compared: hits, darts (bursts), pellets of a one-blast kill or
-// blasts, beam ticks.
+// Damage and time to kill of every item (no ward, ward, ward + hood): the item
+// definitions of content/defs/items.gdf go through the engine's own damage rule (hit_group_multiplier,
+// damage_apply_ward), so a definition, a damage rule or a table that drifts apart fails here.
 #include <doctest.h>
 
 #include <cstdio>

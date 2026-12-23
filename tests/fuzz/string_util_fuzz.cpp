@@ -1,23 +1,5 @@
-// Fuzz target: string helpers that parse untrusted text
-// (engine/core/string_util.h, normalize_path in engine/core/hash.h).
-//
-// Input: byte 0 = capacity for the fixed-buffer helpers (1..256), byte 1 =
-// tokenizer configuration; the rest is split at the first NUL into strings A
-// and B (the whole rest is also tokenized). Checks:
-//   * parse_i32/i64/u32/u64 agree with each other where the ranges overlap and
-//     print back to the same value; parse_f32/f64 only return finite values;
-//     str_format_float output parses back to exactly the same float;
-//   * str_copy/str_append never overflow and always terminate;
-//   * case-insensitive comparisons are consistent (antisymmetric compare,
-//     iequal <=> compare == 0, icontains / istarts_with / common prefix agree
-//     with a lower-case reference);
-//   * trim results are sub-views without surrounding whitespace;
-//   * the Tokenizer terminates, returns views inside the text (or unescapes
-//     to at most the raw length), keeps lines monotonic, and peek() equals
-//     the following next();
-//   * normalize_path output is canonical: idempotent, lower case, no '\',
-//     no leading '/', no "." / ".." / empty segments, no ':', and hash_path
-//     equals hash_bytes of it.
+// Fuzz target: string helpers that parse untrusted text (engine/core/string_util.h, normalize_path in
+// engine/core/hash.h). Str_copy/str_append never overflow and always terminate.
 #include <cctype>
 #include <cinttypes>
 #include <cmath>

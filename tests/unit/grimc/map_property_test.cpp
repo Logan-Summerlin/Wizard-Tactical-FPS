@@ -1,34 +1,4 @@
 // Property tests of compiled maps (.gbsp) against independent references.
-//
-//   * PVS conservativeness: two points in open leafs joined by an
-//     unobstructed segment (a 4-unit box swept through the map's own
-//     collision brushes, i.e. a line with 2 units of clearance) see each
-//     other: each cluster is in the other's decompressed PVS row. The
-//     collision brushes come from the .map source (grimc), the tree and the
-//     PVS from ericw-tools qbsp/vis, so the two are independent.
-//   * Visible faces survive the renderer's culling chain
-//     (engine/render/world_vis.h: camera cluster -> PVS -> leaf bounds vs.
-//     frustum -> leaf faces): for a point q of a face seen from an eye point,
-//     the open leaf just in front of q lists the face, its cluster is in the
-//     eye cluster's PVS row and its bounds contain q.
-//   * Point -> leaf lookup equals a double-precision reference walk; leaf and
-//     node bounds contain every point classified into them.
-//   * Leaf contents agree with the collision brushes: a point well inside a
-//     structural solid brush is in a solid leaf.
-//   * leafs_in_bounds() is conservative: the leaf of every point of the box
-//     is reported (also for degenerate boxes on node planes), and
-//     bounds_visible_from() agrees with cluster_visible() for those leafs.
-//
-// Maps: the committed fixture tests/data/maps/test_room.* converted in
-// memory (as in fixture_test.cpp), plus every .gbsp listed in the
-// environment variable GRIM_TEST_GBSP (separated by ';'), for example the
-// compiled content maps:
-//
-//   GRIM_TEST_GBSP="build/dev/base/maps/ashford_gb.gbsp;build/dev/base/maps/gb_box.gbsp"
-//   build/dev/bin/grim_tests_grimc -tc="map property*"      (with that variable exported)
-//
-// Every random stream is seeded from the map name; failures print the map,
-// the seed and the points involved.
 #include <doctest.h>
 
 #include <algorithm>
@@ -317,9 +287,8 @@ TEST_CASE("map property: faces seen from an eye point survive PVS, leaf bounds a
                     outside_leaf.add(m.name, ": face ", fi, " point ", fmt_vec(q), " lies outside the bounds of leaf ",
                                      leaf, " ", fmt_vec(v3(lf.mins)), " .. ", fmt_vec(v3(lf.maxs)));
                 }
-                // The eye sees q: sweep the clearance box to q + n * 2.25; the
-                // final box contains `front`, so the segment eye -> front is
-                // unobstructed too.
+                // The eye sees q: sweep the clearance box to q + n * 2.25; the final box contains `front`, so the
+                // segment eye -> front is unobstructed too.
                 const Vec3 target = q + n * (kClearance + 0.25f);
                 for (int e = 0; e < 6; ++e) {
                     const Vec3 eye = eyes[rng.next_below(static_cast<u32>(eyes.size()))];

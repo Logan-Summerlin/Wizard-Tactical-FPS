@@ -1,7 +1,6 @@
-// engine/audio: initialisation, the miniaudio device, voice allocation and
-// stealing, the playback API, audio_update, offline mixing, console commands
-// and cvars. Everything here runs on the main thread; the device callback
-// only calls Mixer::render (audio_mixer.cpp).
+// engine/audio: initialisation, the miniaudio device, voice allocation and stealing, the playback API, audio_update,
+// offline mixing, console commands and cvars. Everything here runs on the main thread; the device callback only calls
+// Mixer::render (audio_mixer.cpp).
 #include <cmath>
 #include <cstring>
 
@@ -15,9 +14,7 @@
 
 namespace grim {
 
-// ---------------------------------------------------------------------------
-// Cvars
-// ---------------------------------------------------------------------------
+// ---- Cvars ----
 
 Cvar snd_volume("volume", "0.8", CVAR_ARCHIVE, "Master volume (0..1)", 0.0f, 1.0f);
 Cvar snd_sfxvolume("snd_sfxvolume", "1", CVAR_ARCHIVE, "Sound effects and ambience volume (0..1)", 0.0f, 1.0f);
@@ -148,9 +145,7 @@ bool post_blocking(const Command& cmd) {
     return false;
 }
 
-// ---------------------------------------------------------------------------
-// Device
-// ---------------------------------------------------------------------------
+// ---- Device ----
 
 void device_callback(ma_device* device, void* output, const void* input, ma_uint32 frames) {
     GRIM_UNUSED(input);
@@ -327,9 +322,8 @@ i32 find_free_slot() {
     return -1;
 }
 
-// Lowest (steal key, estimated gain, start order) among the voices a new
-// sound with `key` may replace; -1 when every voice outranks it, is an
-// objective, or the best candidate of equal rank is louder than the new one.
+// Lowest (steal key, estimated gain, start order) among the voices a new sound with `key` may replace; -1 when every
+// voice outranks it, is an objective, or the best candidate of equal rank is louder than the new one.
 i32 choose_victim(i32 key, f32 new_gain) {
     const u32 n = g_state.mixer->voice_count();
     i32 best = -1;
@@ -523,9 +517,7 @@ void watchdog(f64 now) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Console
-// ---------------------------------------------------------------------------
+// ---- Console ----
 
 void cmd_play(const CmdArgs& args) {
     if (args.argc() < 2) {
@@ -671,9 +663,7 @@ void sync_mixer() {
 
 using namespace audio_detail;
 
-// ---------------------------------------------------------------------------
-// Lifecycle
-// ---------------------------------------------------------------------------
+// ---- Lifecycle ----
 
 Status audio_init(const AudioConfig& config) {
     if (g_state.initialized) audio_shutdown();
@@ -864,9 +854,7 @@ AudioStats audio_stats() {
     return st;
 }
 
-// ---------------------------------------------------------------------------
-// Playback API
-// ---------------------------------------------------------------------------
+// ---- Playback API ----
 
 VoiceHandle sound_play(SoundDefId def_id, const PlayParams& params) {
     if (!g_state.initialized) return VoiceHandle{};

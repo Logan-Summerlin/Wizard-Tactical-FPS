@@ -1,16 +1,6 @@
-// Deterministic trigonometry and scalar helpers (see math_scalar.h).
-//
-// Method: every function widens its float argument to double, performs range
-// reduction and evaluates a truncated Taylor series with Horner's scheme
-// using only +, -, *, / and sqrt (all correctly rounded IEEE-754 operations),
-// then rounds once to float. With FP contraction disabled (-ffp-contract=off,
-// /fp:precise) every compiler must produce the same bits. The truncation
-// error of each series is below 1e-13, far under half a float ulp, so the
-// float results are within one ulp of the exact values.
-//
-// The polynomial coefficients are the textbook Taylor coefficients 1/n! and
-// (-1)^n/(2n+1); the pi/2 splitting constants are the binary expansion of
-// pi/2 cut after 33 bits (hi) plus the double nearest the remainder (lo).
+// Deterministic trigonometry and scalar helpers (see math_scalar.h). With FP contraction disabled (-ffp-contract=off,
+// /fp:precise) every compiler must produce the same bits. The truncation error of each series is below 1e-13, far under
+// half a float ulp, so the float results are within one ulp of the exact values.
 #include <cmath>
 
 #include "engine/core/math_scalar.h"
@@ -189,9 +179,7 @@ f32 det_asin(f32 x) {
     return static_cast<f32>(atan2_d(v, std::sqrt(1.0 - v * v)));
 }
 
-// ---------------------------------------------------------------------------
-// Angles and quantisation
-// ---------------------------------------------------------------------------
+// ---- Angles and quantisation ----
 
 f32 angle_mod(f32 degrees) {
     if (!std::isfinite(degrees)) return 0.0f;

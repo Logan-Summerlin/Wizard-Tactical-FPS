@@ -1,8 +1,7 @@
-// Model renderer helpers on the CPU: LOD selection and screen fractions,
-// dynamic light picking, the skinning reference (model_skin_vertex) against
-// the animation module's skin matrices, the first-person viewmodel mapping,
-// entity transforms, and light-grid sampling through the scene's map binding
-// (render_scene_light_at, which models use at their bounds centre). No GPU.
+// Model renderer helpers on the CPU: LOD selection and screen fractions, dynamic light picking, the skinning reference
+// (model_skin_vertex) against the animation module's skin matrices, the first-person viewmodel mapping, entity
+// transforms, and light-grid sampling through the scene's map binding (render_scene_light_at, which models use at their
+// bounds centre).
 #include <doctest.h>
 
 #include <cmath>
@@ -35,9 +34,8 @@ u32 put(std::vector<u8>& out, const T* items, size_t count) {
 
 u16 quantise(f32 v) { return static_cast<u16>(std::lround((v + 32.0f) / 64.0f * 65535.0f)); }
 
-// A two-bone "arm": bone 0 (root) at the origin, bone 1 at z = 10. Four
-// vertices: on the root, on the arm, and two blended 50/50 (128/127). Three
-// LODs that share the triangle list, switching at 30% and 10% of the screen.
+// A two-bone "arm": bone 0 (root) at the origin, bone 1 at z = 10. Four vertices: on the root, on the arm, and two
+// blended 50/50 (128/127). Three LODs that share the triangle list, switching at 30% and 10% of the screen.
 std::vector<u8> build_arm_gmdl() {
     gmdl::Header h{};
     h.magic = gmdl::kMagic;

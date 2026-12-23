@@ -1,14 +1,5 @@
-// WorldVis (engine/render/world_vis.h) against a brute-force reference over
-// long random camera sequences on the three-room map of world_test_map.h.
-//
-// The reference recomputes the documented rules from scratch every frame
-// (camera leaf -> cluster -> PVS row, leaf bounds vs. frustum, world faces
-// only, back faces culled unless two-sided, face bounds vs. frustum) with no
-// caching, so the PVS leaf cache, the per-face frame stamps, r_novis and
-// r_lockpvs are exercised across cluster changes. Every frame also checks
-// the index output: the batch / sky / liquid / brush-entity ranges tile
-// [0, count) without gaps or overlaps, and the world ranges hold exactly the
-// triangles of the visible faces, once each.
+// WorldVis (engine/render/world_vis.h) against a brute-force reference over long random camera sequences on the
+// three-room map of world_test_map.h.
 #include <doctest.h>
 
 #include <algorithm>

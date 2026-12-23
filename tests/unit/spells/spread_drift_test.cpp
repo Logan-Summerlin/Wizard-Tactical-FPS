@@ -1,12 +1,6 @@
-// Spread and Arcane Drift of every item (MVP M2; D-14, D-19) against
-// tests/golden/spells/spread_drift.golden: per cast the spread cone of each
-// movement state (and the first-cast and zoomed cones), draw and zoom, a
-// seeded sample of eight spread directions per state, and every drift
-// pattern. A definition or rule change shows as a text diff of the golden.
-//
-//   grim_tests_spells -tc="spread and drift*"                    compare
-//   grim_tests_spells -tc="spread and drift*" --update-goldens    rewrite (design sign-off only;
-//                                                                 commit with Golden-Update)
+// Spread and Arcane Drift of every item against tests/golden/spells/spread_drift.golden: per cast the spread cone of
+// each movement state (and the first-cast and zoomed cones), draw and zoom, a seeded sample of eight spread directions
+// per state, and every drift pattern. A definition or rule change shows as a text diff of the golden.
 #include <doctest.h>
 
 #include <cmath>

@@ -1,21 +1,4 @@
 // Bridge step 1-4: prepare a .map for ericw-tools.
-//
-// Implements the "ericw-tools translation table" of
-// tools/content_gen/mapgen/README.md (the Python reference is
-// tools/content_gen/bridge_check.py):
-//
-//   * worldspawn: "wad" removed, "_wad" "grim_bridge.wad" set;
-//   * light_environment (at most one, point entity) is removed and becomes
-//     worldspawn _sunlight / _sun_mangle / _sunlight_color / _sunlight2 /
-//     _sunlight2_color / _sunlight_penumbra;
-//   * light_spot -> light: "angle" dropped, "_cone" (default 40) -> "angle",
-//     "mangle" defaults to "0 -90 0";
-//   * light_style_controller is removed (runtime only);
-//   * bare liquid texture file names become their '*' names (water1 -> *water1);
-//   * everything else is copied unchanged.
-//
-// The names-only WAD2 holds one miptex header (name, width, height, no
-// pixels) per texture the map uses plus every tool texture.
 #pragma once
 
 #include <map>
@@ -35,9 +18,8 @@ struct TranslateResult {
     int renamed_faces = 0;              // liquid faces renamed to their '*' name
 };
 
-// Translates `map` in place (call on a copy of the source map). Throws on
-// rule violations (second light_environment, brush light_environment,
-// malformed _light, texture names that break the bridge rule).
+// Translates `map` in place (call on a copy of the source map). Throws on rule violations (second light_environment,
+// brush light_environment, malformed _light, texture names that break the bridge rule).
 TranslateResult translate_for_ericw(MapFile& map, const MaterialDb& materials);
 
 // Validates a texture name against the bridge rule (throws Error).

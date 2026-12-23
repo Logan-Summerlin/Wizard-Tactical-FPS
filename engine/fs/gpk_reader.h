@@ -1,40 +1,6 @@
-// GpkReader: opens and validates one .gpk pack (engine/formats/gpk.h) and
-// reads its files. Used by the VFS mount table and by tools (pakc list /
-// extract / verify).
-//
-// Opening
-//   open(path) memory-maps the pack (mmap / MapViewOfFile); if mapping fails
-//   the whole file is read into tracked memory (MemTag::Core) instead.
-//   open_memory() validates a caller buffer (tests, fuzzing, embedded packs).
-//
-// Validation (open never trusts a size or offset; any failure returns
-// ErrorCode::Corrupt or ::Unsupported and leaves the reader closed):
-//   * header: size >= 48 bytes, magic "GPK1", version 1, reserved flags 0,
-//     file_count <= kGpkMaxFiles;
-//   * TOC: 8-byte aligned, after the header, inside the file; its xxh64 must
-//     equal header.manifest_checksum;
-//   * names block inside the file and ending in NUL;
-//   * every entry: known flags; name_offset inside the names block; the name
-//     is non-empty, shorter than kGpkMaxPath, already normalised
-//     (normalize_path(name) == name) and hashes to path_hash; entries sorted
-//     by path_hash (ascending, equal hashes allowed only for distinct names);
-//     data range [data_offset, data_offset + stored_size) inside the file;
-//     stored entries have stored_size == size; LZ4 entries have
-//     0 < size <= LZ4_MAX_INPUT_SIZE, 0 < stored_size <= LZ4_COMPRESSBOUND(size)
-//     and a plausible ratio (size <= 256 * stored_size + 64).
-//   Per-file content problems (LZ4 stream errors, decompressed size or
-//   content_hash mismatches) are reported by read() for that file only.
-//
-// Lookup: find() binary-searches the TOC by path hash and then compares the
-// stored name, so two paths with the same hash are never confused.
-//
-// Thread safety: after open() the reader is immutable; find/read/name may be
-// called concurrently from any thread. open/close are not thread-safe.
-//
-// Hazard: a mapped pack must not be truncated or rewritten in place while
-// mounted (POSIX would raise SIGBUS). pakc and GpkWriter always write a
-// temporary file and rename it over the target, which is safe: the mapping
-// keeps the old file alive.
+// GpkReader: opens and validates one .gpk pack (engine/formats/gpk.h) and reads its files. Used by the VFS mount table
+// and by tools (pakc list / extract / verify). Opening TOC: 8-byte aligned, after the header, inside the file; its
+// xxh64 must equal header.manifest_checksum.
 #pragma once
 
 #include <span>

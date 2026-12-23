@@ -1,15 +1,6 @@
-// Model-based tests for engine/core containers: random operation sequences
-// run against a container and a simple std:: reference model side by side,
-// comparing the full observable state after every step.
-//
-// The element type `Val` owns heap memory (a string longer than any small-
-// string buffer) and counts live instances, so under ASan a use of a
-// destroyed or moved-from element is reported and leaks/double destructions
-// show up as a live-count mismatch. Operations deliberately pass references
-// to the container's own elements (push_back(a[i]), append(own slice), ...)
-// because the containers document that aliasing is safe.
-//
-// Every stream is seeded; CAPTURE prints the seed and the step on failure.
+// Model-based tests for engine/core containers: random operation sequences run against a container and a simple std::
+// reference model side by side, comparing the full observable state after every step. Every stream is seeded; CAPTURE
+// prints the seed and the step on failure.
 #include <doctest.h>
 
 #include <algorithm>

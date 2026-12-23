@@ -49,10 +49,8 @@ void render_view_compute(RenderView* view, i32 drawable_width, i32 drawable_heig
 }
 
 Mat4 render_compress_depth(const Mat4& proj, f32 fraction, bool depth_zero_to_one) {
-    // z_ndc' = a * z_ndc + b, done in clip space as z' = a * z + b * w (row 2
-    // of the matrix becomes a * row2 + b * row3), so x, y and w are untouched.
-    // D3D11: [0,1] -> [0, f]:          a = f, b = 0
-    // GL:    [-1,1] -> [-1, -1 + 2f]:  a = f, b = f - 1
+    // z_ndc' = a * z_ndc + b, done in clip space as z' = a * z + b * w (row 2 of the matrix becomes a * row2 + b *
+    // row3), so x, y and w are untouched.
     const f32 a = fraction;
     const f32 b = depth_zero_to_one ? 0.0f : fraction - 1.0f;
     Mat4 r = proj;

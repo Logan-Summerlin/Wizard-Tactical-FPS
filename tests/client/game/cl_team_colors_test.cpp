@@ -1,5 +1,5 @@
-// The team colours (game/client/cl_team_colors.h, decision D-40): the values, the light/dark
-// split and the legibility of the HUD variants on the dark panels.
+// The team colours (game/client/cl_team_colors.h): the values, the light/dark split and the legibility of the HUD
+// variants on the dark panels.
 #include "doctest.h"
 
 #include <cmath>
@@ -35,7 +35,7 @@ TEST_CASE("team colours: crimson for the Covenant, sky blue for the Wardens (D-4
     CHECK(w.x == doctest::Approx(0.55f));
     CHECK(w.y == doctest::Approx(0.78f));
     CHECK(w.z == doctest::Approx(0.98f));
-    // Light against dark, not only a different hue (PREALPHA_PLAN §6).
+    // Light against dark, not only a different hue.
     const auto luma = [](grim::Vec3 v) { return 0.299f * v.x + 0.587f * v.y + 0.114f * v.z; };
     CHECK(luma(w) > 2.5f * luma(c));
     // Minions have no team: no rim, a neutral mask.

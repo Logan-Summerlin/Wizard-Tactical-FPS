@@ -1,4 +1,4 @@
-// Tests for engine/core/gdf.h, including the PROJECT_PLAN examples verbatim.
+// Tests for engine/core/gdf.h, including the examples verbatim.
 #include <doctest.h>
 
 #include <string>
@@ -10,7 +10,7 @@ using namespace grim;
 
 namespace {
 
-// PROJECT_PLAN section 10.2, verbatim.
+// Verbatim.
 const char* const kItemExample = R"GDF(item stormcaller_staff {
     display_name    "Stormcaller Staff"
     slot            primary
@@ -47,7 +47,7 @@ const char* const kItemExample = R"GDF(item stormcaller_staff {
 }
 )GDF";
 
-// PROJECT_PLAN section 6.5, verbatim.
+// Verbatim.
 const char* const kMaterialExample = R"GDF(material "castle/stone_wall_03" {
     albedo        "textures/castle/stone_wall_03.png"
     detail        "textures/detail/stone_grain.png"   scale 8   // Medium and up

@@ -1,19 +1,5 @@
-// Fuzz target: cvar value parsing and flag enforcement (engine/core/cvar.h).
-//
-// Input: a sequence of operations on a set of test cvars (plain, ranged,
-// cheat, read-only, replicated, integer-ranged) and on user-created cvars:
-// direct set/set_f/set_i/reset, cvar_set with every CvarSource,
-// cvar_create_user, the cheat / replicated-lock switches, and
-// cvar_write_archive. After every operation each test cvar must satisfy the
-// documented value model:
-//   * the text is NUL-terminated, shorter than kMaxValueLength, view() matches;
-//   * numeric values (parse_f32 of the trimmed text) equal f(); ranged numeric
-//     values lie inside the range; b() == (f() != 0) for numeric values;
-//   * i() is the exact integer for integral text, else f() truncated and
-//     saturated;
-//   * READONLY cvars never change except from CvarSource::Code.
-// cvar_write_archive output must tokenize back to `seta <name> <value>`.
-// User cvars are destroyed and every cvar reset after each input.
+// Fuzz target: cvar value parsing and flag enforcement (engine/core/cvar.h). READONLY cvars never change except from
+// CvarSource::Code.
 #include <cfloat>
 #include <climits>
 #include <cmath>

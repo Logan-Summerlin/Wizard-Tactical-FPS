@@ -1,31 +1,6 @@
-// Fuzz target: the snapshot codec (game/shared/net_snapshot.h):
-// net_read_snapshot_header, net_read_snapshot and net_write_snapshot. The
-// server is hostile: every snapshot byte comes from the input; the client's
-// side of the delta (base frame, base player state, gamestate baselines) is
-// generated from the input too.
-//
-// Input: byte 0 picks the form (bit 7), then a base description: flags (bit
-// 0 base frame, bit 1 base player, bit 2 baselines), a u32 PCG seed and two
-// counts (base frame entities, baselines); the base states are random
-// quantised states from that seed.
-//   raw (bit 7 clear)  the rest of the input is a kSvcSnapshot message,
-//                      decoded against the base;
-//   generated (set)    the rest describes an encoder input (header fields,
-//                      MoveVars/GameRules edits, config string changes, a
-//                      player state edit, events, per-base-entity keep /
-//                      change / remove decisions plus new entities, a byte
-//                      budget). net_write_snapshot encodes it; the message
-//                      must decode to exactly what the encoder's result and
-//                      frame say (header, sanitised settings, config strings,
-//                      player, the events of whole ticks with
-//                      events_complete_tick, the reported frame), then the
-//                      message is mutated and decoded as a raw one.
-// Checks on every successful decode: header limits (gamestate id, delta
-// distance, events_complete_tick < tick), sanitised settings, config strings
-// ascending/printable/bounded, event types and ticks in range, entities
-// strictly ascending with matching numbers, every float field finite, the
-// header-only reader agrees; and re-encoding the decoded player and entity set
-// against the same base (no budget pressure) decodes to the same frame.
+// Fuzz target: the snapshot codec (game/shared/net_snapshot.h): net_read_snapshot_header, net_read_snapshot and
+// net_write_snapshot. The server is hostile: every snapshot byte comes from the input; the client's side of the delta
+// (base frame, base player state, gamestate baselines) is generated from the input too.
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -198,7 +173,7 @@ void raw_snapshot(const u8* data, u32 size) {
     check_reencode(g_out, g_ents);
 }
 
-// ---- Generated snapshots ----------------------------------------------------------------------------------
+// ---- Generated snapshots ----
 
 void sort_events(SnapshotEvent* ev, u32 n) {
     for (u32 i = 1; i < n; ++i) {  // stable insertion sort by tick
@@ -238,11 +213,8 @@ const SnapshotEntity* find(const SnapshotEntity* e, u32 n, u16 number) {
     return nullptr;
 }
 
-// An encoder input made from the fuzz input, together with the storage `e`
-// points to (so it is never copied). The events are in g_events, the new entity
-// set in g_next, the config strings in g_cs. The read_* steps consume the input
-// in the order they are called; the check_* steps compare the decoded message
-// (g_out, g_ents) with what was asked for.
+// An encoder input made from the fuzz input, together with the storage `e` points to (so it is never copied). The
+// events are in g_events, the new entity set in g_next, the config strings in g_cs.
 struct GeneratedInput {
     SnapshotEncodeInput e;
     // Option bits: 1 MoveVars, 2 GameRules, 4 config strings, 8 fuzzed config string serial,
@@ -481,7 +453,7 @@ void generate(grim_fuzz::Reader& in) {
     raw_snapshot(g_msg, size);
 }
 
-// ---- Seeds ------------------------------------------------------------------------------------------------------
+// ---- Seeds ----
 
 game_fuzz::SeedBytes base_spec(u32 flags, u32 seed, u32 frame_count, u32 baseline_count) {
     game_fuzz::SeedBytes b;

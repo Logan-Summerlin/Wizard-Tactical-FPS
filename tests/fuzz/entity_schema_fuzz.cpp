@@ -1,12 +1,5 @@
-// Fuzz target: entity schema (engine/core/entity_schema.h) and the entity
-// validator.
-//
-// Input: schema text, optionally followed by "\n%%ENTITIES%%\n" and an entity
-// lump. Parses the schema; on success checks its invariants (every base index
-// names an earlier base class, choice/field/flag ranges lie inside the
-// tables, flags are single bits, inheritance lookups terminate and agree with
-// for_each_field) and validates the entities against it twice: the findings
-// must be identical (determinism) and their counts must match the result.
+// Fuzz target: entity schema (engine/core/entity_schema.h) and the entity validator. Input: schema text, optionally
+// followed by "\n%%ENTITIES%%\n" and an entity lump.
 #include <cstdint>
 #include <cstdlib>
 #include <string>

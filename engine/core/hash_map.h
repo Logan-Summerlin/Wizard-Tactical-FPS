@@ -1,18 +1,6 @@
-// HashMap<K, V, H>: open addressing with linear probing.
-//
-//   * Capacity is a power of two (minimum 16). Live entries plus tombstones
-//     stay at or below 3/4 of the capacity; when an insert would exceed that,
-//     the table is rehashed (doubling only when the live load requires it, so
-//     churn that only creates tombstones never grows the table).
-//   * Removal leaves a tombstone, unless the next slot is empty, in which case
-//     the slot becomes empty directly.
-//   * Keys: integers, enums, pointers and StringId out of the box; any type
-//     with operator== and a Hash<K> specialisation (or custom H) works.
-//   * Move-only; copy with copy_from(). Allocator-backed like Array.
-//   * Iteration order is unspecified. Do not insert while iterating; removing
-//     the current entry while iterating is allowed.
-//
-//   for (auto kv : map) { use(kv.key, kv.value); }
+// HashMap<K, V, H>: open addressing with linear probing. Live entries plus tombstones stay at or below 3/4 of the
+// capacity; when an insert would exceed that, the table is rehashed (doubling only when the live load requires it, so
+// churn that only creates tombstones never grows the table). Iteration order is unspecified.
 #pragma once
 
 #include <new>
@@ -137,7 +125,7 @@ public:
         tombstones_ = 0;
     }
 
-    // -- Iteration -----------------------------------------------------------
+    // ---- Iteration ----
     template <bool Const>
     class IteratorT {
     public:

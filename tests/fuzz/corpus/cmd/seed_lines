@@ -1,6 +1,0 @@
-set a 1
-"quoted command" arg
-//comment only
-;;;
-wait 1000
-echo end

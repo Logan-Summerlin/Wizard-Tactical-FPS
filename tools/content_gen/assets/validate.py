@@ -38,10 +38,10 @@ budget    total generated content < 64 MB
 
 from __future__ import annotations
 
-import base64
 import json
 import math
 import re
+import struct
 import sys
 from pathlib import Path
 
@@ -584,14 +584,10 @@ NCOMP = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT2": 4, "MAT3": 9, "MA
 class Gltf:
     def __init__(self, path: Path):
         self.path = path
-        self.doc = json.loads(path.read_text(encoding="utf-8"))
-        self.buffers = []
-        for b in self.doc.get("buffers", []):
-            uri = b.get("uri", "")
-            if uri.startswith("data:"):
-                self.buffers.append(base64.b64decode(uri.split(",", 1)[1]))
-            else:
-                self.buffers.append((path.parent / uri).read_bytes())
+        data = path.read_bytes()
+        json_end = 20 + struct.unpack_from("<I", data, 12)[0]
+        self.doc = json.loads(data[20:json_end])
+        self.buffers = [data[json_end + 8:]]
 
     def accessor(self, i: int) -> np.ndarray:
         acc = self.doc["accessors"][i]
@@ -612,8 +608,7 @@ def check_gltf_structure(r: Report, g: Gltf):
     d = g.doc
     name = g.path.name
     r.check(d.get("asset", {}).get("version") == "2.0", f"{name}: asset.version must be 2.0")
-    r.check(len(d.get("buffers", [])) == 1 and d["buffers"][0].get("uri", "").startswith("data:"),
-            f"{name}: expected one embedded base64 buffer")
+    r.check(len(d.get("buffers", [])) == 1 and "uri" not in d["buffers"][0], f"{name}: expected one BIN chunk buffer")
     for bi, b in enumerate(d.get("buffers", [])):
         r.check(len(g.buffers[bi]) == b["byteLength"], f"{name}: buffer {bi} byteLength mismatch")
     vertex_views, index_views, other_views = set(), set(), set()
@@ -922,8 +917,8 @@ def _gqc_body(gqc: Path) -> list | None:
 def _check_faction_character(r: Report, name: str, blockout: Gltf):
     """A faction model is the blockout's rig (skeleton, animations, hit boxes,
     attachments, events) under its own robed mesh and atlas."""
-    p = blockout.path.with_name(f"{name}.gltf")
-    if not r.check(p.exists(), f"{name}.gltf missing"):
+    p = blockout.path.with_name(f"{name}.glb")
+    if not r.check(p.exists(), f"{name}.glb missing"):
         return
     g = Gltf(p)
     check_gltf_structure(r, g)
@@ -974,8 +969,8 @@ def _check_roster_character(r: Report, name: str, blockout: Gltf):
     """A roster character (assets/characters): the blockout's joints first, then her own swinging
     ones; the blockout's clips, hit boxes, attachments and events (the server traces one hit box
     table for every character); three LODs under the kit's triangle limits; nothing below the floor."""
-    p = blockout.path.with_name(f"{name}.gltf")
-    if not r.check(p.exists(), f"{name}.gltf missing"):
+    p = blockout.path.with_name(f"{name}.glb")
+    if not r.check(p.exists(), f"{name}.glb missing"):
         return
     g = Gltf(p)
     check_gltf_structure(r, g)
@@ -1029,8 +1024,8 @@ def _check_scheme(r: Report, name: str):
 
 def _check_focus(r: Report, name: str, root: Path):
     """A held focus (foci.py): rigid, 120-400 triangles, the shared atlas, a tip attachment."""
-    p = root / "world" / f"w_{name}.gltf"
-    if not r.check(p.exists(), f"w_{name}.gltf missing"):
+    p = root / "world" / f"w_{name}.glb"
+    if not r.check(p.exists(), f"w_{name}.glb missing"):
         return
     g = Gltf(p)
     check_gltf_structure(r, g)
@@ -1061,8 +1056,8 @@ def _check_item_viewmodel(r: Report, item: str, root: Path):
     """An item's first-person model (assets/viewmodels): the shared arm rig first, a model and atlas
     of its own, and exactly the clips its module lists, at their lengths."""
     name = f"v_{item}"
-    p = root / "viewmodels" / f"{name}.gltf"
-    if not r.check(p.exists(), f"{name}.gltf missing"):
+    p = root / "viewmodels" / f"{name}.glb"
+    if not r.check(p.exists(), f"{name}.glb missing"):
         return
     g = Gltf(p)
     check_gltf_structure(r, g)
@@ -1099,8 +1094,8 @@ def check_item_table(r: Report):
 def check_models(r: Report):
     root = C.content_dir() / "models"
     # --- blockout
-    p = root / "characters" / "blockout.gltf"
-    if r.check(p.exists(), "blockout.gltf missing"):
+    p = root / "characters" / "blockout.glb"
+    if r.check(p.exists(), "blockout.glb missing"):
         g = Gltf(p)
         check_gltf_structure(r, g)
         check_skin(r, g)
@@ -1130,8 +1125,8 @@ def check_models(r: Report):
             _check_roster_character(r, name, g)
     check_roster_table(r)
     # --- viewmodel
-    p = root / "viewmodels" / "v_staff.gltf"
-    if r.check(p.exists(), "v_staff.gltf missing"):
+    p = root / "viewmodels" / "v_staff.glb"
+    if r.check(p.exists(), "v_staff.glb missing"):
         g = Gltf(p)
         check_gltf_structure(r, g)
         check_skin(r, g)
@@ -1154,8 +1149,8 @@ def check_models(r: Report):
     check_item_table(r)
     # --- props
     for prop, lo, hi in (("crate", 12, 50), ("torch", 12, 1500)):
-        p = root / "props" / f"{prop}.gltf"
-        if not r.check(p.exists(), f"{prop}.gltf missing"):
+        p = root / "props" / f"{prop}.glb"
+        if not r.check(p.exists(), f"{prop}.glb missing"):
             continue
         g = Gltf(p)
         check_gltf_structure(r, g)

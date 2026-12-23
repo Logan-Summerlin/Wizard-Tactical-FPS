@@ -20,17 +20,15 @@ Cvar mem_assert_budgets("mem_assert_budgets", "0", CVAR_DEVELOPER,
 Cvar mem_strict("mem_strict", "0", CVAR_DEVELOPER, "1 = assert on heap allocations during steady-state frames", 0.0f,
                 1.0f);
 
-// ---------------------------------------------------------------------------
-// Tag table
-// ---------------------------------------------------------------------------
+// ---- Tag table ----
 
 struct TagInfo {
     const char* name;
     usize default_budget;  // bytes, 0 = unbounded
 };
 
-// Budgets: PROJECT_PLAN 3.3 (client, minimum spec). Categories the plan does
-// not list are carved from its "driver and miscellaneous" and headroom rows.
+// Budgets: (client, minimum spec). Categories the plan does not list are carved from its "driver and miscellaneous" and
+// headroom rows.
 constexpr TagInfo kTagInfo[kMemTagCount] = {
     {"core", 28 * kMiB},  // engine core 32 MB, minus the console's share
     {"console", 4 * kMiB},
@@ -128,9 +126,7 @@ AllocHeader* header_of(const void* ptr) {
     return reinterpret_cast<AllocHeader*>(const_cast<u8*>(static_cast<const u8*>(ptr)) - sizeof(AllocHeader));
 }
 
-// ---------------------------------------------------------------------------
-// Heap allocator objects
-// ---------------------------------------------------------------------------
+// ---- Heap allocator objects ----
 
 class TaggedHeapAllocator final : public Allocator {
 public:
@@ -142,9 +138,7 @@ private:
     MemTag tag_ = MemTag::Core;
 };
 
-// ---------------------------------------------------------------------------
-// Scratch arenas
-// ---------------------------------------------------------------------------
+// ---- Scratch arenas ----
 
 std::atomic<usize> g_scratch_capacity{1 * kMiB};
 
@@ -157,9 +151,7 @@ struct ScratchHolder {
 };
 thread_local ScratchHolder t_scratch;
 
-// ---------------------------------------------------------------------------
-// Process-wide arenas
-// ---------------------------------------------------------------------------
+// ---- Process-wide arenas ----
 
 struct GlobalArenas {
     Arena permanent;
@@ -187,9 +179,7 @@ ConCommand mem_report_cmd("mem_report", cmd_mem_report, "Prints memory usage per
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Public API
-// ---------------------------------------------------------------------------
+// ---- Public API ----
 
 const char* mem_tag_name(MemTag tag) {
     const usize i = static_cast<usize>(tag);
@@ -347,18 +337,15 @@ Allocator& heap_allocator(MemTag tag) {
             for (usize i = 0; i < kMemTagCount; ++i) allocators[i].set_tag(static_cast<MemTag>(i));
         }
     };
-    // Intentionally never destroyed: containers with static storage duration
-    // free through these allocators during static destruction, possibly after
-    // a normal function-local static would already be gone.
+    // Intentionally never destroyed: containers with static storage duration free through these allocators during
+    // static destruction, possibly after a normal function-local static would already be gone.
     alignas(Table) static unsigned char storage[sizeof(Table)];
     static Table* table = new (storage) Table();
     const usize i = static_cast<usize>(tag);
     return table->allocators[i < kMemTagCount ? i : 0];
 }
 
-// ---------------------------------------------------------------------------
-// Arena
-// ---------------------------------------------------------------------------
+// ---- Arena ----
 
 bool Arena::init(usize capacity, MemTag tag, const char* name) {
     shutdown();
@@ -424,9 +411,7 @@ void Arena::reset_to(ArenaMark mark) {
     reported_exhausted_ = false;
 }
 
-// ---------------------------------------------------------------------------
-// FrameArena
-// ---------------------------------------------------------------------------
+// ---- FrameArena ----
 
 bool FrameArena::init(usize capacity_per_frame, MemTag tag) {
     if (!arenas_[0].init(capacity_per_frame, tag, "frame0")) return false;
@@ -448,9 +433,7 @@ void FrameArena::begin_frame() {
     arenas_[index_].reset();
 }
 
-// ---------------------------------------------------------------------------
-// BlockArena
-// ---------------------------------------------------------------------------
+// ---- BlockArena ----
 
 void* BlockArena::alloc(usize size, usize align) {
     GRIM_ASSERTF(is_power_of_two(align), "alignment %zu is not a power of two", align);
@@ -507,9 +490,7 @@ void BlockArena::reset() {
     reserved_ = 0;
 }
 
-// ---------------------------------------------------------------------------
-// Scratch
-// ---------------------------------------------------------------------------
+// ---- Scratch ----
 
 void scratch_set_capacity(usize bytes) { g_scratch_capacity.store(bytes, std::memory_order_relaxed); }
 
@@ -523,9 +504,7 @@ Arena& scratch_arena() {
     return arena;
 }
 
-// ---------------------------------------------------------------------------
-// Process-wide setup
-// ---------------------------------------------------------------------------
+// ---- Process-wide setup ----
 
 bool memory_init(const MemoryConfig& config) {
     GlobalArenas& arenas = global_arenas();

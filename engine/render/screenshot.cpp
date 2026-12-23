@@ -1,7 +1,6 @@
-// `screenshot` console command: reads back the finished frame (after the
-// 2D/UI stages, before present) and writes a PNG to
-// <user dir>/screenshots/shot_NNNN.png (or screenshots/<name>.png) through
-// the VFS (atomic write, UTF-8 safe on Windows).
+// `screenshot` console command: reads back the finished frame (after the 2D/UI stages, before present) and writes a PNG
+// to <user dir>/screenshots/shot_NNNN.png (or screenshots/<name>.png) through the VFS (atomic write, UTF-8 safe on
+// Windows).
 #include <cstring>
 
 #include "engine/core/cmd.h"

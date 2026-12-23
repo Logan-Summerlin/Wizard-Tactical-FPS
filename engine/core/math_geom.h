@@ -1,7 +1,5 @@
-// Geometric primitives: Plane, Bounds (AABB) and Frustum.
-//
-// Plane convention (shared with .gbsp, engine/formats/gbsp.h): a point p is ON
-// the plane when dot(normal, p) == dist, in FRONT when dot(normal, p) > dist.
+// Geometric primitives: Plane, Bounds (AABB) and Frustum. Plane convention (shared with .gbsp, engine/formats/gbsp.h):
+// a point p is ON the plane when dot(normal, p) == dist, in FRONT when dot(normal, p) > dist.
 #pragma once
 
 #include <cfloat>
@@ -23,9 +21,8 @@ struct Plane {
     // Signed distance (positive in front) for a unit normal.
     constexpr f32 distance(Vec3 p) const { return dot(normal, p) - dist; }
     constexpr Plane flipped() const { return Plane(-normal, -dist); }
-    // Plane through a, b, c with normal = normalize(cross(b - a, c - a)), i.e.
-    // the front side sees a, b, c counter-clockwise. Degenerate input yields
-    // a zero normal.
+    // Plane through a, b, c with normal = normalize(cross(b - a, c - a)), i.e. the front side sees a, b, c
+    // counter-clockwise. Degenerate input yields a zero normal.
     static Plane from_points(Vec3 a, Vec3 b, Vec3 c);
     // Scales normal and dist so the normal has unit length.
     Plane normalized() const;

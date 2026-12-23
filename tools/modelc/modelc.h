@@ -1,30 +1,4 @@
-// modelc: glTF 2.0 + .gqc sidecar -> .gmdl (PROJECT_PLAN §6.6, §15.4, §16).
-//
-//   modelc <file.gqc> -o <out.gmdl> [--content <content_root>] [--quiet]
-//   modelc --dump <file.gmdl>                 print a compiled model's contents
-//
-// Pipeline (details and math in docs/design/content-tools.md):
-//   1. Parse the .gqc (GDF, engine/core/gdf.h) and load its glTF with cgltf
-//      (embedded base64 buffers or external .bin files).
-//   2. Axis conversion glTF -> engine: engine.x = gltf.z, engine.y = gltf.x,
-//      engine.z = gltf.y (a proper rotation, so winding is preserved), then
-//      positions times `scale` (metres -> inches).
-//   3. Skeleton: the skin's joints (<= 48) ordered so parents precede
-//      children; local bind TRS in engine space; inverse bind matrices
-//      recomputed in engine space and checked against the glTF ones.
-//   4. Meshes per LOD ('lod <i> "<mesh>" [screen_height]', default: every
-//      mesh is LOD0), one gmdl mesh per (LOD, material); 2 strongest weights
-//      per vertex renormalised to 255; positions/UVs quantised to u16 over
-//      their range, normals octahedral snorm16; meshoptimizer vertex cache +
-//      fetch optimisation; 16-bit indices when the model has <= 65535 vertices.
-//   5. Clips ('anim <name> [loop]') sampled at 30 fps into per-frame local
-//      translation + snorm16 rotation (LINEAR with slerp, STEP, CUBICSPLINE).
-//   6. Hit boxes / attachments (model-space engine units at the bind pose)
-//      converted to bone space; events; culling bounds over the bind pose and
-//      every animation frame (skinned with the runtime, engine/anim).
-//
-// The library throws modelc::Error for bad input (tools may use exceptions);
-// run() turns that into a message and a non-zero exit code.
+// modelc: glTF 2.0 + .gqc sidecar -> .gmdl.
 #pragma once
 
 #include <cstdint>
@@ -45,7 +19,7 @@ struct Error : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 
-// -- .gqc sidecar -------------------------------------------------------------
+// ---- .gqc sidecar ----
 
 struct GqcLod {
     int index = 0;
@@ -100,7 +74,7 @@ GqcSpec parse_gqc(const std::string& text, const std::string& file_name);
 // Hit group name (generic|head|chest|stomach|arm|leg) -> gmdl::HitGroup; -1 if unknown.
 int hit_group_from_name(const std::string& name);
 
-// -- Compilation ----------------------------------------------------------------
+// ---- Compilation ----
 
 struct CompileOptions {
     std::string gqc_path;
@@ -143,9 +117,8 @@ struct CompileReport {
     std::vector<std::string> warnings;
 };
 
-// Compiles the model described by options.gqc_path into .gmdl bytes.
-// Throws Error on failure. The result has been re-loaded and validated with
-// grim::Model.
+// Compiles the model described by options.gqc_path into .gmdl bytes. Throws Error on failure. The result has been
+// re-loaded and validated with grim::Model.
 std::vector<uint8_t> compile_model(const CompileOptions& options, CompileReport* report);
 
 // Human-readable summary (one block, used by the CLI).

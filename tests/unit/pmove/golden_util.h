@@ -1,26 +1,4 @@
 // Golden trajectory files for pmove (tests/golden/pmove/<name>.golden).
-//
-// Text, one file per scenario, meant to be diffed by humans:
-//
-//   # comment lines
-//   name jump_flat
-//   description Standing jump on flat ground ...
-//   movevars 0x<hash of the MoveVars used>
-//   item_speed 250
-//   ticks 64
-//   final_origin <x> <y> <z> | <hex x> <hex y> <hex z>
-//   final_velocity <x> <y> <z> | <hex x> <hex y> <hex z>
-//   final_flags 0x<PmoveFlags>
-//   state_hash 0x<xxHash64 over every tick's bit-exact PmoveState>
-//   samples <count>
-//   s <tick> <ox> <oy> <oz> <vx> <vy> <vz> <flags>     (every 8 ticks and the last tick)
-//
-// Comparison (check_golden): tick and sample counts must match; every
-// sample and the final values must be within 1/64 unit (positions) and
-// 1/64 u/s (velocities). A different state hash or flags are reported as a
-// MESSAGE only (informational: a bit-level change that stays within the
-// tolerance). `grim_tests_pmove --update-goldens` rewrites the files; only
-// do that with a design sign-off (docs/design/pmove.md, "Goldens").
 #pragma once
 
 #include <doctest.h>

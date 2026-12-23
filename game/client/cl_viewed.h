@@ -1,12 +1,6 @@
-// The character whose eyes the first-person view shows: the own player, or
-// the teammate a dead player spectates (ClientFrame::spectated). The
-// first-person hands, the held item's running channel and the clips that
-// events start read this instead of the own PlayerState, so a spectated
-// teammate's item is drawn and animated like the own one.
-//
-// Of another character the client knows only its replicated EntityState: the
-// held item, the movement and the effect bits (kEfSpellRecharging,
-// kEfSpellChanneling); not its charges, nor when its recharge ends.
+// The character whose eyes the first-person view shows: the own player, or the teammate a dead player spectates
+// (ClientFrame::spectated). The first-person hands, the held item's running channel and the clips that events start
+// read this instead of the own PlayerState, so a spectated teammate's item is drawn and animated like the own one.
 #pragma once
 
 #include "engine/core/math.h"

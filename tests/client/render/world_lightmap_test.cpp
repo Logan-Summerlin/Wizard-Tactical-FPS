@@ -1,7 +1,6 @@
-// World lightmaps (engine/render/lightmap_build.h): RGBM encode/decode error
-// bounds, page building from a synthetic BspMap (block placement, border
-// replication, untouched texels), dynamic compositing equals the sum of the
-// styled layers.
+// World lightmaps (engine/render/lightmap_build.h): RGBM encode/decode error bounds, page building from a synthetic
+// BspMap (block placement, border replication, untouched texels), dynamic compositing equals the sum of the styled
+// layers.
 #include <doctest.h>
 
 #include <cmath>

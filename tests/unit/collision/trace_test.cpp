@@ -1,6 +1,5 @@
-// CollisionWorld::trace basics: rays and boxes against a cube from every
-// side and corner, the kDistEpsilon stop distance, touching/grazing moves,
-// start_solid/all_solid, slopes, content masks and degenerate input.
+// CollisionWorld::trace basics: rays and boxes against a cube from every side and corner, the kDistEpsilon stop
+// distance, touching/grazing moves, start_solid/all_solid, slopes, content masks and degenerate input.
 #include <doctest.h>
 
 #include <cmath>
@@ -121,10 +120,8 @@ TEST_CASE("boxes sweeping past cube edges and corners") {
         CHECK(approx(tr.normal, Vec3(-1, 0, 0)));
     }
     SUBCASE("diagonal sweep past the vertical edge at the origin") {
-        // Centre path x - y = c. The Minkowski sum is [-4, 68]^3: the corner
-        // (-4, -4) lies on x - y = 0. A path with x - y = 8.5 crosses the
-        // corner region (-4 + 8.5 = 4.5 > -4 inside y range?) -> hits.
-        // Paths through x = y + 72.5 clear the far corner (68, -4) by 0.5.
+        // Centre path x - y = c. The Minkowski sum is [-4, 68]^3: the corner (-4, -4) lies on x - y = 0. A path with x
+        // - y = 8.5 crosses the corner region (-4 + 8.5 = 4.5 > -4 inside y range?) -> hits.
         TraceResult tr = cw.world.trace(Vec3(72.5f - 100.0f, -100.0f, 32), Vec3(72.5f + 100.0f, 100.0f, 32), mins, maxs,
                                         gbsp::kMaskShot);
         CHECK_FALSE(tr.hit());
@@ -269,7 +266,7 @@ TEST_CASE("slopes: normal and fraction") {
         const Vec3 center = tr.end_pos + Vec3(0, 0, 36);
         const f32 support = std::fabs(tr.normal.x) * 16 + std::fabs(tr.normal.y) * 16 + std::fabs(tr.normal.z) * 36;
         CHECK(approx(dot(center, tr.normal) - support - tr.plane_dist, kEps, 2e-4f));
-        // Standable per PROJECT_PLAN 7.2 when normal.z >= 0.7.
+        // Standable when normal.z >= 0.7.
         CHECK((tr.normal.z >= 0.7f) == (angle < 45.57f));
     }
 }
@@ -395,12 +392,8 @@ TEST_CASE("degenerate and hostile input") {
 }
 
 TEST_CASE("skimming a brush corner and being stopped mid-skim never leaves the trace inside") {
-    // Brush B's corner at the origin; the ray enters B's -x face slowly
-    // and leaves through its -y face even more slowly, so it is inside B for
-    // t in (0.5, 0.8). Brush A stops the ray at t ~ 0.65, inside that
-    // interval. With Quake III's exit rule (exit pushed in by epsilon) B
-    // reports no hit and the ray would stop inside B; exact exits make B
-    // block the ray first.
+    // Brush B's corner at the origin; the ray enters B's -x face slowly and leaves through its -y face even more
+    // slowly, so it is inside B for t in (0.5, 0.8). Brush A stops the ray at t ~ 0.65, inside that interval.
     CollisionBuilder b;
     b.add_box(Vec3(0, 0, -100), Vec3(100, 100, 100));         // B
     b.add_box(Vec3(0.18125f, -10, -100), Vec3(10, 10, 100));  // A (overlaps B)

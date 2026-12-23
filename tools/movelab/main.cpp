@@ -1,11 +1,4 @@
 // movelab: Spike B movement lab command line (see movelab.h).
-//
-//   movelab <map.gbsp> [--scenario all|jump|crouchjump|ledges|bhop|strafe|stairs|surf|ladder|water|accel|stop|slopes|falls]
-//           [--report <out.md>] [--item <move speed>]
-//   movelab --builtin [same options]   built-in replica of lab_movement (no map file)
-//
-// Exit status: 0 success, 1 failure (map not loadable, features missing),
-// 2 usage error.
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>

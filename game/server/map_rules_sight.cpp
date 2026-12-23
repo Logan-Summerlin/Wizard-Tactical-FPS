@@ -1,6 +1,6 @@
-// The map rules that trace sight or measure the play space (map_rules.h): MapSight (what a
-// player sees through), the longest sightline and the long lanes, the playable envelope, and
-// spawn sight (between the buy zones; from a spawn to where the enemy is in the first seconds).
+// The map rules that trace sight or measure the play space (map_rules.h): MapSight (what a player sees through), the
+// longest sightline and the long lanes, the playable envelope, and spawn sight (between the buy zones; from a spawn to
+// where the enemy is in the first seconds).
 #include <cmath>
 
 #include "engine/collision/collision.h"
@@ -23,7 +23,7 @@ constexpr u32 kMaxTeamEyes = 256;         // spawn points plus buy-zone samples 
 constexpr u32 kMaxZoneEyes = 128;         // samples of one buy zone (the grid widens past it)
 constexpr u32 kMaxEarlyPoints = 1024;     // places one team reaches in the first seconds
 
-// ---- What a player sees through --------------------------------------------------------------
+// ---- What a player sees through ----
 
 bool face_on_brush(const grim::BspMap& bsp, const gb::Face& f, const gb::Brush& b) {
     constexpr f32 kSlack = 0.5f;
@@ -83,7 +83,7 @@ void mark_see_through_entities(const GameWorld& w, grim::Array<u8>& open) {
     }
 }
 
-// ---- Sample points ---------------------------------------------------------------------------
+// ---- Sample points ----
 
 void append_xyz(MapRuleDetail& s, Vec3 p) {
     s.append_format("(%.0f %.0f %.0f)", static_cast<double>(p.x), static_cast<double>(p.y), static_cast<double>(p.z));
@@ -181,7 +181,7 @@ void early_reach(const MapRouteContext& rc, u8 team, const MapRuleLimits& lim, E
     }
 }
 
-// ---- Sightlines --------------------------------------------------------------------------------
+// ---- Sightlines ----
 
 struct Lane {
     Vec3 a, b;
@@ -229,7 +229,7 @@ SightlineScan scan_sightlines(const GameWorld& w, const MapRuleLimits& lim, cons
 
 }  // namespace
 
-// ---- MapSight ------------------------------------------------------------------------------------
+// ---- MapSight ----
 
 MapSight::MapSight(const GameWorld& w) : w_(&w), open_(grim::MemTag::Temp) {
     open_.resize(w.bsp().brushes().size(), 0);
@@ -257,7 +257,7 @@ bool MapSight::clear(Vec3 a, Vec3 b) const {
     return false;
 }
 
-// ---- The rule groups ----------------------------------------------------------------------------
+// ---- The rule groups ----
 
 void add_sightline_checks(MapRulesReport& r, const GameWorld& w, const MapRuleLimits& lim) {
     Vec3 eyes[kMaxSightPoints];

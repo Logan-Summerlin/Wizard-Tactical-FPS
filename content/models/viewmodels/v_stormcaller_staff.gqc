@@ -8,7 +8,7 @@
 // orientation (all bind rotations are identity). modelc converts them to bone space.
 
 model v_stormcaller_staff {
-    source "models/viewmodels/v_stormcaller_staff.gltf"
+    source "models/viewmodels/v_stormcaller_staff.glb"
     scale 39.3701
     lod 0 "v_stormcaller_staff"
     anim idle loop    // 4 s

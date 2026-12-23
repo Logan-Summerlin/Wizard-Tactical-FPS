@@ -1,6 +1,5 @@
-// Team-level bot decisions (game/server/bot_director.h, bots.md 4): the
-// economy a team plays from its gold, losses and the score, and the round
-// plans (site choice varies between rounds but repeats for the same seed).
+// Team-level bot decisions (game/server/bot_director.h): the economy a team plays from its gold, losses and the score,
+// and the round plans (site choice varies between rounds but repeats for the same seed).
 #include <doctest.h>
 
 #include <cmath>

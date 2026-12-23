@@ -1,7 +1,6 @@
-// .gpk writer/reader: round trips, layout invariants and corruption
-// robustness (truncation, bad header fields, damaged TOC, lying sizes and
-// seeded random byte flips). None of the corrupt inputs may crash or read out
-// of bounds (run under the linux-asan preset as well).
+// .gpk writer/reader: round trips, layout invariants and corruption robustness (truncation, bad header fields, damaged
+// TOC, lying sizes and seeded random byte flips). None of the corrupt inputs may crash or read out of bounds (run under
+// the linux-asan preset as well).
 #include <doctest.h>
 
 #include <algorithm>
@@ -402,9 +401,8 @@ TEST_CASE("gpk: TOC entry corruption") {
         store_entry(p, static_cast<unsigned>(floor), e);
         fix_manifest(p);
         if (open_image(reader, p).ok()) {
-            // LZ4 may stop once the output is complete and ignore trailing
-            // bytes; reads stay inside [data_offset, data_offset + stored_size)
-            // either way, and a verified read is the original or an error.
+            // LZ4 may stop once the output is complete and ignore trailing bytes; reads stay inside [data_offset,
+            // data_offset + stored_size) either way, and a verified read is the original or an error.
             const grim::u32 index = static_cast<grim::u32>(reader.find("textures/gb_floor.gtex"));
             (void)reader.read(index, grim::MemTag::Temp, false);
             grim::Result<grim::Blob> r = reader.read(index, grim::MemTag::Temp, true);
@@ -445,11 +443,8 @@ TEST_CASE("gpk: TOC entry corruption") {
 }
 
 TEST_CASE("gpk: hash collisions are resolved by name comparison") {
-    // Two entries with the same (forced) hash: the reader must return the one
-    // whose stored name matches, never the other. Build a pack, then give a
-    // second entry the hash of the first and patch the names accordingly is
-    // impossible (names are hash-checked), so exercise find() directly: a
-    // lookup with the right hash but a different name must fail.
+    // Two entries with the same (forced) hash: the reader must return the one whose stored name matches, never the
+    // other.
     const std::vector<unsigned char> image = build_pack(sample_files());
     grim::GpkReader reader;
     REQUIRE(open_image(reader, image).ok());

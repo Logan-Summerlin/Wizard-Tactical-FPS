@@ -9,9 +9,8 @@
 
 using namespace grim;
 
-// fuzz_replay_entities (portable driver, GCC UBSan): EntityList::parse of an
-// empty view holding nullptr called memcpy(dst, nullptr, 0) (UB,
-// nonnull-attribute). An unloaded map's entities_text() is such a view.
+// fuzz_replay_entities (portable driver, GCC UBSan): EntityList::parse of an empty view holding nullptr called
+// memcpy(dst, nullptr, 0) (UB, nonnull-attribute). An unloaded map's entities_text() is such a view.
 TEST_CASE("fuzz regression: EntityList parses an empty null view") {
     EntityList ents;
     CHECK(ents.parse(std::string_view()));

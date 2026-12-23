@@ -1,6 +1,5 @@
-// Spike D acceptance: a scripted shooter casts the Stormcaller and the
-// Fireball at 15 training dummies (5 ranges x 3 ward levels) in the gray-box
-// range and the damage log must match ttk-tables.md (docs/design/spike-d.md).
+// Spike D acceptance: a scripted shooter casts the Stormcaller and the Fireball at 15 training dummies (5 ranges x 3
+// ward levels) in the gray-box range and the damage log must match ttk-tables.md.
 #include <doctest.h>
 
 #include "engine/core/log.h"
@@ -11,15 +10,15 @@ using namespace game;
 
 namespace {
 
-// ttk-tables.md section 6.1 (Stormcaller falloff table): bolts to kill at
-// the nominal distances 250 / 500 / 1000 / 2000 / 3000 u.
+// ttk-tables.md section 6.1 (Stormcaller falloff table): bolts to kill at the nominal distances 250 / 500 / 1000 / 2000
+// / 3000 u.
 struct Expect {
     f32 distance;
     u32 chest[3];  // none, ward, ward + hood
     u32 stomach[3];
     u32 head[3];
 };
-// One bolt every 0.5 s since the 2026-12-17 playtest (open-decisions.md D-35): 56 per bolt.
+// One bolt every 0.5 s since the 2026-12-17 playtest: 56 per bolt.
 constexpr Expect kStormExpect[] = {
     {250.0f, {2, 3, 3}, {2, 2, 2}, {1, 1, 1}},  {500.0f, {2, 3, 3}, {2, 2, 2}, {1, 1, 1}},
     {1000.0f, {2, 3, 3}, {2, 2, 2}, {1, 1, 1}}, {2000.0f, {2, 3, 3}, {2, 2, 2}, {1, 1, 1}},
@@ -78,10 +77,8 @@ TEST_CASE("spike d acceptance: stormcaller and fireball vs training dummies matc
         }
         if (r.item.view() == "fireball_staff" && !r.splash_only) {
             ++fireball_rows;
-            // ttk-tables 9: direct 32.5 + splash up to 27.5 = 60 leaves an unwarded target 40 HP; a warded
-            // one loses 42 to health and 9 to the ward per fireball when the splash is at full strength. The
-            // splash is measured to the dummy's hull, so a fireball touching a hand or the head box outside
-            // the hull loses a little.
+            // ttk-tables 9: direct 32.5 + splash up to 27.5 = 60 leaves an unwarded target 40 HP; a warded one loses 42
+            // to health and 9 to the ward per fireball when the splash is at full strength.
             const f32 full = kFireballDirect + kFireballSplash;
             CHECK(r.hits == (r.ward ? 3u : 2u));
             if (r.ward) {
@@ -97,7 +94,7 @@ TEST_CASE("spike d acceptance: stormcaller and fireball vs training dummies matc
     CHECK(storm_rows == 60);
     CHECK(fireball_rows == 15);
 
-    // Fireball jumping (PROJECT_PLAN 7.7): about 12 HP (27.5 splash x 0.45) and a useful height.
+    // Fireball jumping: about 12 HP (27.5 splash x 0.45) and a useful height.
     REQUIRE(rep->jump_done);
     MESSAGE("fireball jump: plain jump " << rep->jump_plain_height << " u; fireball at the feet: +" << rep->blast_height
                                          << " u, " << rep->blast_self_damage << " HP; jump + fireball: +"

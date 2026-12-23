@@ -1,7 +1,5 @@
-// Tests added from mutation testing of engine/collision/collision_trace.cpp
-// (tools/ci/mutate.py; QA-1 report d2-perf). Each case names the mutants it
-// kills; the behaviour pinned here is the documented contract
-// (docs/design/collision.md 3, engine/collision/collision.h), not an
+// Tests added from mutation testing of engine/collision/collision_trace.cpp (tools/ci/mutate.py). Each case names the
+// mutants it kills; the behaviour pinned here is the documented contract (engine/collision/collision.h), not an
 // implementation detail.
 #include <doctest.h>
 
@@ -31,10 +29,9 @@ struct BlockAndWall {
 
 }  // namespace
 
-// Kills: invalid_trace() without `r.start_solid = true` (collision_trace.cpp,
-// "r.start_solid = true;" deleted). all_solid means the start AND the end
-// are inside, so it always implies start_solid, also for the blocked result
-// of unusable input.
+// Kills: invalid_trace() without `r.start_solid = true` (collision_trace.cpp, "r.start_solid = true;" deleted).
+// all_solid means the start AND the end are inside, so it always implies start_solid, also for the blocked result of
+// unusable input.
 TEST_CASE("mutation: all_solid implies start_solid, also for unusable input") {
     BlockAndWall bw;
     const f32 nan = std::nanf("");
@@ -68,11 +65,8 @@ TEST_CASE("mutation: all_solid implies start_solid, also for unusable input") {
     CHECK(in.start_solid);
 }
 
-// Kills: point_contents returning non-zero for unusable points
-// ("if (!coords_ok(p)) return 0;" -> "return 1;") and box_contents
-// accepting a box with only one unusable corner ("||" -> "&&" in its
-// coords_ok guard). Contents queries on unusable input report nothing
-// (they never treat NaN or out-of-range coordinates as a location).
+// Kills: point_contents returning non-zero for unusable points ("if (!coords_ok(p)) return 0;" -> "return 1;") and
+// box_contents accepting a box with only one unusable corner ("||" -> "&&" in its coords_ok guard).
 TEST_CASE("mutation: contents queries of unusable coordinates are empty") {
     BlockAndWall bw;
     const f32 nan = std::nanf("");
@@ -95,10 +89,8 @@ TEST_CASE("mutation: contents queries of unusable coordinates are empty") {
     CHECK(bw.w.models_touching_box(Bounds(Vec3(-10, -70, 10), Vec3(10, 70, 20)), ~0u, [](u32) {}) == 1u);
 }
 
-// Kills: the rotated-model branch of box_contents_model computing the query's
-// model-space extents wrongly ("as * extents.x" -> "as / extents.x"). At
-// multiples of 90 degrees the rotated box is exact (collision.h), so the
-// touching / separated boundary is sharp.
+// Kills: the rotated-model branch of box_contents_model computing the query's model-space extents wrongly ("as *
+// extents.x" -> "as / extents.x").
 TEST_CASE("mutation: box_contents against a model rotated by 90 degrees uses swapped extents") {
     BlockAndWall bw;
     // Yaw 90 about the origin: the wall spans x in [-64, 64], y in [0, 8].
@@ -123,9 +115,8 @@ TEST_CASE("mutation: box_contents against a model rotated by 90 degrees uses swa
     CHECK(bw.w.models_touching_box(Bounds(Vec3(-82, 2, 60), Vec3(-66, 6, 68)), ~0u, [](u32) {}) == 0u);
 }
 
-// Kills: trace_model accepting model == model_count() ("model <
-// models_.size()" -> "<="; reads past the model array). collision.h: "An
-// unknown model returns a miss."
+// Kills: trace_model accepting model == model_count() ("model < models_.size()" -> "<="; reads past the model array).
+// collision.h: "An unknown model returns a miss."
 TEST_CASE("mutation: trace_model of an unknown model is a miss") {
     BlockAndWall bw;
     const u32 unknown[] = {bw.w.model_count(), bw.w.model_count() + 1, ~0u};
@@ -139,10 +130,8 @@ TEST_CASE("mutation: trace_model of an unknown model is a miss") {
     }
 }
 
-// Kills: point_contents_model / box_contents_model returning a non-zero
-// value for a model whose contents do not match the mask ("return 0;" ->
-// "return 1;" after the "!(m.contents & mask)" test). The result only ever
-// holds bits of the mask.
+// Kills: point_contents_model / box_contents_model returning a non-zero value for a model whose contents do not match
+// the mask ("return 0;" -> "return 1;" after the "!(m.contents & mask)" test).
 TEST_CASE("mutation: contents queries with a mask the model does not have are empty") {
     BlockAndWall bw;
     const Vec3 inside(0, 0, -400);
@@ -157,14 +146,10 @@ TEST_CASE("mutation: contents queries with a mask the model does not have are em
     CHECK(bw.w.box_contents(Vec3(2, -2, 60), Vec3(6, 2, 68)) == gbsp::kContentsSolid);  // control
 }
 
-// Kills: the rotated-model branch of box_contents_model at a yaw that is not
-// a multiple of 90 degrees, about a rotation origin that is not (0, 0, 0):
-// "center - m.rotation_origin" -> "+", "c * r.x" -> "c / r.x",
-// "+ m.rotation_origin" -> "-", each "|cos| e.x + |sin| e.y" product -> "/",
-// and the extents left unrotated. collision.md 6: the box is replaced by the
-// AABB of the rotated box (conservative). The query boxes below are chosen so
-// that the exact answer and the conservative one agree with at least 1 unit
-// of margin (penetration or gap), so they do not depend on float details.
+// Kills: the rotated-model branch of box_contents_model at a yaw that is not a multiple of 90 degrees, about a rotation
+// origin that is not (0, 0, 0): "center - m.rotation_origin" -> "+", "c * r.x" -> "c / r.x", "+ m.rotation_origin" ->
+// "-", each "|cos| e.x + |sin| e.y" product -> "/", and the extents left unrotated. collision.md 6: the box is replaced
+// by the AABB of the rotated box (conservative).
 TEST_CASE("mutation: box_contents against a model yawed 30 degrees about its origin") {
     CollisionBuilder b;
     CollisionWorld w;

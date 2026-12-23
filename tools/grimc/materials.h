@@ -1,17 +1,6 @@
-// Texture names, material flags and texture sizes for the bridge.
-//
-// Naming rule (architecture.md §6, formats.md §6): map texture names are at
-// most 15 characters, lower case, flat namespace. Prefixes: 'sky' sky, '*'
-// (or '!') liquid, '{' alpha-tested, '+0'..'+9' animated; tool textures
-// clip, skip, hint, trigger, origin, nodraw are never drawn.
-//
-// The file of a texture is <textures>/<stem>.png where the stem drops a
-// leading '*' ('*' is not a legal Windows file name character):
-// '*water1' -> water1.png, '{grate1' -> {grate1.png.
-//
-// content/defs/materials.gdf adds flags (alphatest, fullbright, nodraw, sky,
-// liquid) and collision contents for tool textures; a material named '*x'
-// makes the bare name 'x' an alias the bridge rewrites to '*x'.
+// Texture names, material flags and texture sizes for the bridge. Naming rule: map texture names are at most 15
+// characters, lower case, flat namespace. Prefixes: 'sky' sky, '*' (or '!') liquid, '{' alpha-tested, '+0'..'+9'
+// animated; tool textures clip, skip, hint, trigger, origin, nodraw are never drawn.
 #pragma once
 
 #include <map>
@@ -48,9 +37,8 @@ public:
     const MaterialDef* find(std::string_view name) const;
     size_t size() const { return defs_.size(); }
 
-    // Canonical map name: bare liquid file names become their '*' material
-    // name ('water1' -> '*water1', matched case-insensitively); other names
-    // are returned unchanged (the bridge rule then rejects upper case).
+    // Canonical map name: bare liquid file names become their '*' material name ('water1' -> '*water1', matched
+    // case-insensitively); other names are returned unchanged (the bridge rule then rejects upper case).
     std::string canonical_name(std::string_view name) const;
     // gbsp::MaterialFlags for a texture: prefix rules OR the definition's flags.
     u32 material_flags(std::string_view name) const;

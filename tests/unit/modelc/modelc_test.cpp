@@ -1,10 +1,6 @@
-// modelc: glTF + .gqc -> .gmdl, checked through engine/anim.
-//
-// The synthetic model is a skinned bar along glTF +Z (engine +X) with three
-// joints listed out of hierarchy order, a LINEAR rotation clip, a STEP clip
-// and a CUBICSPLINE clip, plus hit boxes, an attachment and an event. Rigid
-// props, external .bin buffers, error paths and the real content models are
-// covered too.
+// modelc: glTF + .gqc -> .gmdl, checked through engine/anim. The synthetic model is a skinned bar along glTF +Z (engine
+// +X) with three joints listed out of hierarchy order, a LINEAR rotation clip, a STEP clip and a CUBICSPLINE clip, plus
+// hit boxes, an attachment and an event.
 #include <doctest.h>
 
 #include <atomic>
@@ -28,9 +24,7 @@ namespace fsys = std::filesystem;
 
 namespace {
 
-// ---------------------------------------------------------------------------
-// Minimal glTF writer
-// ---------------------------------------------------------------------------
+// ---- Minimal glTF writer ----
 
 std::string base64(const std::vector<uint8_t>& data) {
     static const char* const kAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -143,15 +137,12 @@ std::string json_floats(std::initializer_list<float> v) {
     return s.str();
 }
 
-// ---------------------------------------------------------------------------
-// The skinned bar (glTF space, metres)
-//
+// ---- The skinned bar (glTF space, metres) ----
 //   joints in skin order: 0 tip, 1 root, 2 fin (so modelc must reorder)
 //   root: origin; tip: (0,0,1) rest-rotated 90 deg about +X; fin: (0,0.5,0)
 //   rest-rotated 45 deg about +Y. The bar runs from z = 0 to 2 (rings of 4
 //   corners at +-0.1); rings below z = 1 follow root, above follow tip, the
 //   middle ring blends root/tip/fin 0.5/0.3/0.2.
-// ---------------------------------------------------------------------------
 
 constexpr float kScale = 10.0f;
 
@@ -747,9 +738,8 @@ TEST_CASE("modelc: content models compile and validate") {
     // 72 in tall, standing on the origin, facing +X.
     CHECK(c.report.bind_bounds_min[2] >= -0.01f);
     CHECK(c.report.bind_bounds_max[2] == doctest::Approx(72.2f).epsilon(0.01));
-    // Ground-clamped animations stay above the floor; the kneeling clips (clips.py KNEELING) press a
-    // knee about 0.1 u into it. The clips are clamped with the bare hand the hit boxes are measured on,
-    // so the padded glove of a corpse lying on its side (death_left, death_right) sinks in a little more.
+    // Ground-clamped animations stay above the floor; the kneeling clips (clips.py KNEELING) press a knee about 0.1 u
+    // into it.
     for (u32 a = 0; a < m.anim_count(); ++a) {
         const bool on_its_side = std::string_view(m.anim_name(a)).starts_with("death_");
         CHECK_MESSAGE(lowest_point(m, a) > (on_its_side ? -1.3f : -0.15f), std::string(m.anim_name(a)));

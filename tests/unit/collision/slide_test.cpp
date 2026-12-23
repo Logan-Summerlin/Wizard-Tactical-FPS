@@ -129,9 +129,8 @@ TEST_CASE("inner corners and creases hold the box out") {
 }
 
 TEST_CASE("axial bevels: boxes slide past a diamond pillar's corners exactly") {
-    // A 45-degree yawed box: its corners point along +-x and +-y. Without
-    // axial bevels the expanded side planes would stick out to
-    // r + 16 * sqrt(2) instead of r + 16 at those corners.
+    // A 45-degree yawed box: its corners point along +-x and +-y. Without axial bevels the expanded side planes would
+    // stick out to r + 16 * sqrt(2) instead of r + 16 at those corners.
     CollisionBuilder b;
     const f32 half = 32.0f;
     b.add_yawed_box(Vec3(0, 0, 64), Vec3(half, half, 64), 45.0f);
@@ -164,9 +163,8 @@ TEST_CASE("edge bevels: boxes slide past an octahedron's slanted edges exactly")
     CHECK(w.stats().edge_bevels_added > 0);
     const auto refs = reference_brushes(b.data());
 
-    // Edge from (R, 0, 0) to (0, R, 0); the Minkowski sum with a +-4 cube has
-    // the face x + y = R + 8 there (normal (1, 1, 0) / sqrt 2). Without edge
-    // bevels the expanded octahedron planes would reach x + y = R + 12 at z = 0.
+    // Edge from (R, 0, 0) to (0, R, 0); the Minkowski sum with a +-4 cube has the face x + y = R + 8 there (normal (1,
+    // 1, 0) / sqrt 2). Without edge bevels the expanded octahedron planes would reach x + y = R + 12 at z = 0.
     const Vec3 mins(-4, -4, -4), maxs(4, 4, 4);
     for (f32 offset : {0.7f, 2.0f, 3.5f}) {
         CAPTURE(offset);

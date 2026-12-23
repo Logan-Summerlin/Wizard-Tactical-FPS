@@ -1,6 +1,5 @@
-// Regression tests for defects the game protocol fuzz targets found
-// (tests/fuzz/{netproto,snapshot}_fuzz.cpp; the minimised inputs are in
-// tests/fuzz/regressions/<target>/).
+// Regression tests for defects the game protocol fuzz targets found (tests/fuzz/{netproto,snapshot}_fuzz.cpp; the
+// minimised inputs are in tests/fuzz/regressions/<target>/).
 #include <doctest.h>
 
 #include <memory>
@@ -28,10 +27,9 @@ void check_sane(const MoveVars& v) {
 
 }  // namespace
 
-// fall_safe at the top of its range: the cross-field rule set fall_fatal to
-// fall_safe + 1 = 100001, above sv_fall_fatal's maximum (100000), so a hostile
-// server's gamestate/snapshot MoveVars decoded out of range and sanitising them
-// again was not a no-op (tests/fuzz/regressions/{netproto,snapshot}/
+// fall_safe at the top of its range: the cross-field rule set fall_fatal to fall_safe + 1 = 100001, above
+// sv_fall_fatal's maximum (100000), so a hostile server's gamestate/snapshot MoveVars decoded out of range and
+// sanitising them again was not a no-op (tests/fuzz/regressions/{netproto,snapshot}/
 // movevars_fall_safe_max_fatal_out_of_range).
 TEST_CASE("fuzz regression: move_vars_sanitize keeps fall_fatal in range when fall_safe is at its maximum") {
     MoveVars v;

@@ -1,15 +1,4 @@
-// Property and reference tests for engine/bsp on generated inputs:
-//   * random BSP trees with axial and arbitrary planes: leaf_for_point()
-//     equals a double-precision reference walk; leafs_in_bounds() is
-//     conservative (the leaf of every point of the box is reported, also for
-//     point boxes exactly on node planes), reports open leafs once, and its
-//     Span overload agrees with the callback; bounds_visible_from() is the
-//     OR of cluster_visible() over the reported leafs;
-//   * PVS rows read back exactly as written (matrix and on-demand cache
-//     modes, including the documented pointer lifetime of cached rows);
-//   * the run-length coder round-trips random rows within its size bound,
-//     rejects every truncation, and vis_count_bits() matches a naive count.
-// Every random stream is seeded; CAPTURE prints the seed on failure.
+// Property and reference tests for engine/bsp on generated inputs.
 #include <doctest.h>
 
 #include <algorithm>
@@ -244,10 +233,9 @@ TEST_CASE("bsp property: random trees, point lookup and leafs_in_bounds against 
             CHECK(map.bounds_visible_from(-1, b));  // invalid cluster: conservative
         }
 
-        // Point boxes exactly on (rounded onto) node planes classify like the
-        // point (regression: leafs_in_bounds summed the plane distance in a
-        // different order than leaf_for_point, so float rounding could send
-        // an on-plane point box to the other child).
+        // Point boxes exactly on (rounded onto) node planes classify like the point (regression: leafs_in_bounds summed
+        // the plane distance in a different order than leaf_for_point, so float rounding could send an on-plane point
+        // box to the other child).
         int on_plane = 0;
         for (int i = 0; i < 3000 && !tree.nodes.empty(); ++i) {
             const gbsp::Plane& pl = tree.planes[tree.nodes[rng.next_below(static_cast<u32>(tree.nodes.size()))].plane];

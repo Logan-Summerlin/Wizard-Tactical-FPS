@@ -73,9 +73,7 @@ float spawn_floor(const LabContext& ctx) {
     return r.feet() - kDistEpsilon;
 }
 
-// ---------------------------------------------------------------------------
-// Scenarios
-// ---------------------------------------------------------------------------
+// ---- Scenarios ----
 
 int sc_jump(const LabContext& ctx, std::string& out, bool crouch) {
     const float floor = spawn_floor(ctx);
@@ -304,10 +302,7 @@ int sc_strafe(const LabContext& ctx, std::string& out) {
     }
     out += "\n";
     if (ctx.kind != MapKind::Lab) return 0;
-    // Gap course: jump when the hull's leading face reaches the edge (a later
-    // take-off loses speed to edge friction). The bunny-hop columns start the
-    // jump on the landing tick of a previous strafe-jump (318 u/s), so the
-    // take-off is capped at 1.15 x 250 x the landing factor.
+    // Gap course: jump when the hull's leading face reaches the edge (a later take-off loses speed to edge friction).
     const float gy = lab::lane_cy(lab::kLaneGaps);
     out += "Gap course (lane 1), Dagger, take-off when the hull front reaches the edge:\n\n";
     out +=

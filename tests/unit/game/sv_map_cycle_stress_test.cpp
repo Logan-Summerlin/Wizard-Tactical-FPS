@@ -1,16 +1,5 @@
-// Repeated level transitions through the real server host (QA principles
-// section 5, stress: "repeated level transitions"; section 6 entity system):
-// sv_init / sv_map / sv_frame over a VFS holding two generated maps, one of
-// them with a bot route file.
-//
-//   * regression: a route bot keeps its requested route across a map that
-//     does not have it (it wanders there) and takes the route again where it
-//     exists (sv_map used to pass on the *effective* behaviour, so one visit
-//     to a map without the route turned every route bot into a wanderer for
-//     good);
-//   * 30 map changes with 6 bots: every map loads, every bot is back and
-//     thinking, the world runs, and the engine's tracked heap is identical on
-//     every revisit of the same map (no allocation survives a map change).
+// Repeated level transitions through the real server host (stress: "repeated level transitions", section 6 entity
+// system): sv_init / sv_map / sv_frame over a VFS holding two generated maps, one of them with a bot route file.
 #include <doctest.h>
 
 #include <filesystem>

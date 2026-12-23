@@ -1,19 +1,5 @@
-// Shared helpers for the fuzz targets in tests/fuzz (see README.md).
-//
-// Every target is one translation unit tests/fuzz/<name>_fuzz.cpp defining
-//
-//   extern "C" int LLVMFuzzerInitialize(int* argc, char*** argv);   // once
-//   extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
-//
-// Both are always defined (fuzz_main.cpp, the portable replay driver used by
-// GCC/MSVC/non-fuzz builds, calls both; MSVC has no weak symbols). Targets
-// must be deterministic, must not keep state from one input to the next
-// (reset every global registry they touch), must not touch the real
-// filesystem outside fuzz_temp_dir(), and must stay fast (< 10 ms for a
-// typical input).
-//
-// Logging is silenced (the engine logs every rejected input); set
-// GRIM_FUZZ_VERBOSE=1 to see it while debugging a crasher.
+// Shared helpers for the fuzz targets in tests/fuzz. Every target is one translation unit tests/fuzz/<name>_fuzz.cpp
+// defining
 #pragma once
 
 #include <cstddef>
@@ -40,9 +26,8 @@ inline void init_logging() {
     grim::log_set_colors(false);
 }
 
-// Sequential reader over the fuzz input: every accessor returns zeros / empty
-// views once the data is exhausted, so targets can decode a stream of
-// operations without bounds bookkeeping.
+// Sequential reader over the fuzz input: every accessor returns zeros / empty views once the data is exhausted, so
+// targets can decode a stream of operations without bounds bookkeeping.
 class Reader {
 public:
     Reader(const uint8_t* data, size_t size) : data_(data), size_(data ? size : 0) {}
@@ -102,11 +87,7 @@ inline bool split_at(std::string_view all, std::string_view marker, std::string_
     return true;
 }
 
-// Keeps the optimiser from discarding results computed only for coverage
-// (and makes ASan/UBSan look at every value). The bytes are copied out with
-// memcpy rather than read through an unsigned char pointer: the Clang static
-// analyzer cannot follow byte reads of a value it stored as one wider scalar
-// and reported them as garbage (clang-analyzer-core.UndefinedBinaryOperatorResult).
+// Keeps the optimiser from discarding results computed only for coverage (and makes ASan/UBSan look at every value).
 template <typename T>
 inline void consume(const T& value) {
     static_assert(std::is_trivially_copyable_v<T>, "consume() reads the object representation");

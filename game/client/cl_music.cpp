@@ -1,9 +1,6 @@
-// Music and the objective's map-wide layers (MVP_PLAN 4.5, M7 temporary audio):
-// the menu theme while no world is loaded, the last-ten-seconds bed of a
-// Sunder round (the round clock or the Rift timer under 10 s), and the plant
-// and Seal chants, which every player hears wherever they are (2D loops: an
-// objective sound is never culled by distance). Music streams on the music
-// bus (snd_musicvolume); the chants are sound definitions (sounds.gdf).
+// Music and the objective's map-wide layers: the menu theme while no world is loaded, the last-ten-seconds bed of a
+// Sunder round (the round clock or the Rift timer under 10 s), and the plant and Seal chants, which every player hears
+// wherever they are (2D loops: an objective sound is never culled by distance).
 #include "engine/audio/audio.h"
 #include "engine/core/log.h"
 #include "game/client/cl_local.h"

@@ -1,14 +1,6 @@
-// Replicable presentation state (PROJECT_PLAN 5.7, 8.4; docs/design/game.md 3).
-//
-// EntityState: what a client needs to draw and hear one entity. PlayerState:
-// the local player's full predicted state. Both are flat PODs with fixed-size
-// members only (no pointers, explicit padding, 4-byte alignment), so the
-// netcode can describe them with netfield tables, delta-encode them against
-// a baseline, memcmp them and store them in demo snapshots.
-//
-// The server fills them from the world every tick (GameWorld::
-// fill_entity_state / fill_player_state); the netcode quantises (positions
-// 1/8 unit, angles 16 bit, ...) when it encodes, never here.
+// Replicable presentation state. EntityState: what a client needs to draw and hear one entity. PlayerState: the local
+// player's full predicted state. The server fills them from the world every tick (GameWorld:: fill_entity_state /
+// fill_player_state); the netcode quantises (positions 1/8 unit, angles 16 bit, ...) when it encodes, never here.
 #pragma once
 
 #include <type_traits>
@@ -19,7 +11,7 @@
 
 namespace game {
 
-// ---- Trajectories (projectiles replicate trajectories, not positions) ------------------
+// ---- Trajectories (projectiles replicate trajectories, not positions) ----
 enum class TrajectoryType : u8 {
     Stationary = 0,  // position = base
     Linear,          // base + delta * t
@@ -48,7 +40,7 @@ Vec3 trajectory_velocity(const Trajectory& tr, u32 tick);
 // Position at a fractional tick (interpolation/extrapolation on the client).
 Vec3 trajectory_position_at(const Trajectory& tr, f32 tick);
 
-// ---- Per-entity presentation bits ---------------------------------------------------------
+// ---- Per-entity presentation bits ----
 enum EntityEffectBits : u16 {
     kEfTeleport = 1u << 0,  // toggles on every discontinuous move: do not interpolate across it
     kEfDead = 1u << 1,      // character is dead (ragdoll/corpse pose)
@@ -127,7 +119,7 @@ static_assert(std::is_trivially_copyable_v<EntityState>, "EntityState must be PO
 static_assert(std::is_standard_layout_v<EntityState>, "EntityState must be standard layout");
 static_assert(sizeof(EntityState) == 120, "EntityState: explicit padding only");
 
-// ---- Status effects (Spike D fills them; pmove reads speed_scale) ------------------------
+// ---- Status effects (pmove reads speed_scale) ----
 enum StatusEffect : u8 {
     kStatusBurn = 0,
     kStatusChill,
@@ -136,13 +128,12 @@ enum StatusEffect : u8 {
     kStatusBlind,
     kStatusRime,
     kStatusRevealed,
-    kStatusGrounded,  // cannot jump (arsenal-v2 2.8: a Rime field, a Snare Glyph)
+    kStatusGrounded,  // cannot jump (a Snare Glyph)
     kStatusCount = 8,
 };
 
-// Spell/resource state of one player, owned by the spell system (Spike D):
-// the world only stores, resets (on spawn) and replicates it. Indices of the
-// per-item arrays are inventory indices.
+// Spell/resource state of one player, owned by the spell system: the world only stores, resets (on spawn) and
+// replicates it. Indices of the per-item arrays are inventory indices.
 struct PlayerSpellState {
     u16 charges[kMaxInventory] = {};  // charges loaded per carried item
     u16 reserve[kMaxInventory] = {};  // reserve per carried item
@@ -175,10 +166,9 @@ enum PlayerModeFlags : u16 {
     kModeReady = 1u << 7,  // warmup ready-up
 };
 
-// What the mode flags take away from a command, applied by the server before
-// it runs the command and by client prediction alike: frozen and rooted
-// players do not move or jump (they may look and crouch), rooted players do
-// not switch items, and casting (signatures too) is off with kModeNoCast.
+// What the mode flags take away from a command, applied by the server before it runs the command and by client
+// prediction alike: frozen and rooted players do not move or jump (they may look and crouch), rooted players do not
+// switch items, and casting (signatures too) is off with kModeNoCast.
 inline void usercmd_apply_mode_flags(UserCmd& cmd, u16 mode_flags) {
     if (mode_flags & (kModeFrozen | kModeRooted)) {
         cmd.forward = 0;
@@ -192,8 +182,7 @@ inline void usercmd_apply_mode_flags(UserCmd& cmd, u16 mode_flags) {
     }
 }
 
-// The local player's full predicted state (snapshot "local player" block,
-// PROJECT_PLAN 8.4). 4-byte aligned, no implicit padding.
+// The local player's full predicted state (snapshot "local player" block). 4-byte aligned, no implicit padding.
 struct PlayerState {
     PmoveState pm;           // the predicted movement state (bit-exact)
     u32 command_number = 0;  // last UserCmd executed by the server (prediction ack)

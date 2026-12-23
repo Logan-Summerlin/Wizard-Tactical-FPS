@@ -1,7 +1,6 @@
-// Pool<T>: fixed-capacity object pool (capacity chosen at init, one tracked
-// allocation). Objects never move, so raw pointers stay valid until freed.
-// alloc() returns nullptr when the pool is full: hard caps such as particles
-// (4,096) or decals (256) are enforced by the caller deciding what to drop.
+// Pool<T>: fixed-capacity object pool (capacity chosen at init, one tracked allocation). Objects never move, so raw
+// pointers stay valid until freed. alloc() returns nullptr when the pool is full: hard caps such as particles (4,096)
+// or decals (256) are enforced by the caller deciding what to drop.
 #pragma once
 
 #include <bit>

@@ -1,13 +1,6 @@
-// Fuzz target: .gmdl model loader (engine/anim/model.h) and the animation
-// runtime on models that load (engine/anim/anim.h).
-//
-// Input: byte 0 = flags (bit 0: MODEL_LOAD_NO_GEOMETRY), then the .gmdl image.
-// For a model that loads: every accessor (vertices, indices, meshes, LODs,
-// bones, clips, hit boxes, attachments, events), bind pose, sampling of every
-// clip at several times (looping and clamped), blending, masks, model-space
-// and skin matrices, attachment transforms, hit box OBBs and event crossing.
-// Model::load promises that a loaded model never makes this code read out of
-// bounds or produce indices outside the model.
+// Fuzz target: .gmdl model loader (engine/anim/model.h) and the animation runtime on models that load
+// (engine/anim/anim.h). Input: byte 0 = flags (bit 0: MODEL_LOAD_NO_GEOMETRY), then the .gmdl image. Model::load
+// promises that a loaded model never makes this code read out of bounds or produce indices outside the model.
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>

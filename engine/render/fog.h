@@ -1,21 +1,5 @@
-// World fog (PROJECT_PLAN 6.8): read from the map's entities at load and
-// evaluated per pixel in shaders/world.glsl and shaders/liquid.glsl.
-//
-//   * linear distance fog: worldspawn keys fog_color ("r g b", 0..255, or
-//     0..1 when every component is <= 1), fog_start, fog_end; the same keys
-//     on info_map_params (the FGD's map parameters entity) are used when
-//     worldspawn has none. fog = clamp((dist - start) / (end - start), 0, 1).
-//   * env_fog_plane (point entity): a horizontal fog slab whose top is the
-//     entity's origin z and whose thickness is fog_height (default 48);
-//     fog_density per unit (default 0.01), fog_color, radius (0 = the whole
-//     map, else a disc around the entity with a 10% soft edge). Analytic:
-//     opacity = 1 - exp(-density * length of the view ray inside the slab).
-//   * env_fog_volume (brush entity "*N"): exponential fog inside the
-//     model's bounding box: opacity = min(fog_max, 1 - exp(-fog_density *
-//     length of the view ray inside the box)), fog_color.
-// At most kMaxFogPlanes planes and kMaxFogVolumes volumes are used (the
-// first ones in entity order). Not done yet: per-area fog switching and
-// convex (non-box) fog volumes; the sky is never fogged.
+// World fog: read from the map's entities at load and evaluated per pixel in shaders/world.glsl and
+// shaders/liquid.glsl.
 #pragma once
 
 #include <string_view>

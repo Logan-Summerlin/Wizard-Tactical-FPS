@@ -1,6 +1,5 @@
-// GameWorld: spawning from a programmatic map, movers (push, block, plats),
-// triggers (hurt, push, teleport), breakables, lights, zones, +use, state
-// replication structs and extension hooks.
+// GameWorld: spawning from a programmatic map, movers (push, block, plats), triggers (hurt, push, teleport),
+// breakables, lights, zones, +use, state replication structs and extension hooks.
 #include <doctest.h>
 
 #include <cmath>

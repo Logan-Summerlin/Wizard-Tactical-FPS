@@ -44,9 +44,7 @@ Status bind_lump(const u8* data, const Header& h, LumpId id, const char* what, S
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Lifetime
-// ---------------------------------------------------------------------------
+// ---- Lifetime ----
 
 BspMap::BspMap(BspMap&& other) noexcept { move_from(other); }
 
@@ -140,9 +138,7 @@ usize BspMap::memory_bytes() const {
     return size_ + pvs_matrix_.capacity() + all_visible_row_.capacity() + cache_rows_.capacity();
 }
 
-// ---------------------------------------------------------------------------
-// Loading and validation
-// ---------------------------------------------------------------------------
+// ---- Loading and validation ----
 
 Status BspMap::load(Span<const u8> bytes, MemTag tag, std::string_view name) {
     unload();
@@ -200,9 +196,8 @@ Status BspMap::load(Span<const u8> bytes, MemTag tag, std::string_view name) {
     return {};
 }
 
-// Runs the checks in a fixed order. A step may rely on the ones before it (the
-// tree walk follows child indices that validate_nodes() has range-checked), and
-// the first problem found in this order is the error load() reports.
+// Runs the checks in a fixed order. A step may rely on the ones before it (the tree walk follows child indices that
+// validate_nodes() has range-checked), and the first problem found in this order is the error load() reports.
 Status BspMap::validate_and_bind() {
     GRIM_TRY(bind_entity_text());
     GRIM_TRY(bind_lumps());
@@ -229,9 +224,8 @@ Status BspMap::bind_entity_text() {
     return {};
 }
 
-// Points the span of every array lump into the copied file. The element
-// counts come from the lump sizes; what the lumps hold is checked by the
-// steps that follow.
+// Points the span of every array lump into the copied file. The element counts come from the lump sizes; what the lumps
+// hold is checked by the steps that follow.
 Status BspMap::bind_lumps() {
     const Header& h = header_;
     GRIM_TRY(bind_lump(data_, h, kLumpPlanes, "planes", &planes_));
@@ -609,9 +603,7 @@ Status BspMap::build_pvs() {
     return {};
 }
 
-// ---------------------------------------------------------------------------
-// Faces
-// ---------------------------------------------------------------------------
+// ---- Faces ----
 
 u32 BspMap::face_layer_count(const Face& face) {
     u32 n = 0;
@@ -627,9 +619,7 @@ Span<const u8> BspMap::face_lightmap_layer(u32 face, u32 layer) const {
     return lightmaps_.subspan(f.lm_offset + layer * layer_bytes, layer_bytes);
 }
 
-// ---------------------------------------------------------------------------
-// Tree queries
-// ---------------------------------------------------------------------------
+// ---- Tree queries ----
 
 i32 BspMap::leaf_for_point(Vec3 p) const {
     if (head_node_ < 0) return leafs_.empty() ? -1 : 0;
@@ -671,11 +661,8 @@ void BspMap::leafs_in_bounds(const Bounds& b, LeafCallback fn, void* user) const
         while (node >= 0) {
             const Node& n = nodes_[static_cast<usize>(node)];
             const gbsp::Plane& pl = planes_[n.plane];
-            // Distance range of the box along the plane normal: the distances
-            // of its nearest and farthest corners, summed in exactly the order
-            // leaf_for_point() uses. Float rounding is monotonic, so every
-            // point of the box then lands between dmin and dmax and its leaf
-            // is always reported (a point box classifies like the point).
+            // Distance range of the box along the plane normal: the distances of its nearest and farthest corners,
+            // summed in exactly the order leaf_for_point() uses.
             Vec3 lo, hi;
             for (usize k = 0; k < 3; ++k) {
                 const bool positive = pl.normal[k] >= 0.0f;
@@ -713,9 +700,7 @@ u32 BspMap::leafs_in_bounds(const Bounds& b, Span<i32> out) const {
     return ctx.count;
 }
 
-// ---------------------------------------------------------------------------
-// PVS
-// ---------------------------------------------------------------------------
+// ---- PVS ----
 
 const u8* BspMap::decompress_cached_row(u32 cluster) const {
     for (u32 i = 0; i < kPvsCacheRows; ++i) {
@@ -775,9 +760,7 @@ u32 BspMap::visible_cluster_count(i32 cluster) const {
     return vis_count_bits(pvs_row(cluster), num_clusters_);
 }
 
-// ---------------------------------------------------------------------------
-// Models
-// ---------------------------------------------------------------------------
+// ---- Models ----
 
 Bounds BspMap::model_bounds(u32 model) const {
     if (model >= models_.size()) return Bounds();

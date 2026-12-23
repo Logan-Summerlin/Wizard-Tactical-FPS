@@ -1,11 +1,6 @@
-// Fuzz target: source image decoding (engine/render/texture_codec.h
-// image_decode_rgba8: the dev-build fallback that loads textures/x.png or
-// .tga when no .gtex exists). The decoder itself is stb_image (third party);
-// this target covers our wrapper: the size limit checked before decoding, the
-// copy into tracked memory and the alpha scan, and it keeps stb_image under
-// the sanitizers with the exact build flags we ship.
-//
-// Input: an image file (PNG, TGA, BMP, ... whatever stb_image accepts).
+// Fuzz target: source image decoding (engine/render/texture_codec.h image_decode_rgba8: the dev-build fallback that
+// loads textures/x.png or .tga when no .gtex exists). Input: an image file (PNG, TGA, BMP, ... whatever stb_image
+// accepts).
 #include <cstdint>
 #include <cstdlib>
 
@@ -14,11 +9,8 @@
 
 namespace {
 
-// Decode limit for fuzzing. A few dozen header bytes can claim an 8192x8192
-// TGA or BMP, and stb_image then fills 256 MB, which takes seconds under the
-// sanitizers and turns every such input into a libFuzzer timeout. A 1024
-// limit keeps the limit path covered (anything larger is rejected before
-// decoding) without the cost.
+// Decode limit for fuzzing. A 1024 limit keeps the limit path covered (anything larger is rejected before decoding)
+// without the cost.
 constexpr int kFuzzMaxSize = 1024;
 
 void check(bool ok) {

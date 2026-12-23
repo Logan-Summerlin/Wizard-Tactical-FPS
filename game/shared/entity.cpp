@@ -1,4 +1,4 @@
-// Entity table: slot allocation with generations (docs/design/game.md 2).
+// Entity table: slot allocation with generations.
 #include "game/shared/entity.h"
 
 namespace game {

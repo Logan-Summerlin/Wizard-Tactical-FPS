@@ -1,12 +1,7 @@
-// Fuzz target: the NavMesh lump loader (engine/nav/nav_mesh.h): the lump
-// header, nav_check_tile's validation of the Detour tile, and Detour's own
-// initialisation; then, on a mesh that loaded, the queries a bot or a map
-// check makes (nearest point, paths, path lengths, raycasts, the
-// reachability flood fill, polygon centres) at points derived from the
-// mesh's bounds (a PCG stream seeded by the input size).
-//
-// Input: a NavMesh lump (gbsp::NavMeshHeader + tile). It is copied to a
-// 16-byte aligned buffer first, as the map loader's lumps are.
+// Fuzz target: the NavMesh lump loader (engine/nav/nav_mesh.h): the lump header, nav_check_tile's validation of the
+// Detour tile, and Detour's own initialisation; then, on a mesh that loaded, the queries a bot or a map check makes
+// (nearest point, paths, path lengths, raycasts, the reachability flood fill, polygon centres) at points derived from
+// the mesh's bounds (a PCG stream seeded by the input size).
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>

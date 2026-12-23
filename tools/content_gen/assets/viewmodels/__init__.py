@@ -1,4 +1,4 @@
-"""Per-item first-person viewmodels (content/models/viewmodels/v_<item>.gltf and .gqc,
+"""Per-item first-person viewmodels (content/models/viewmodels/v_<item>.glb and .gqc,
 content/textures/models/v_<item>.png): one module per item of content/defs/items.gdf, each
 with the object in the hand, its texture regions and its own animation clips. kit.py holds
 what they share; README.md is the authoring guide; tools/content_gen/preview.py renders one
@@ -25,7 +25,7 @@ def load(name: str):
 
 
 def generate() -> list[str]:
-    """Every item's .gltf and .gqc."""
+    """Every item's .glb and .gqc."""
     from . import kit
     return [f for name in ITEMS for f in kit.write(load(name))]
 

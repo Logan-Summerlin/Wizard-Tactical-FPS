@@ -71,7 +71,7 @@ struct Script {
     std::vector<Expect> expects;
 };
 
-// ---- Parsing ---------------------------------------------------------------------------------------------------
+// ---- Parsing ----
 
 struct Parser {
     const std::string& file;
@@ -311,7 +311,7 @@ bool parse_setting(Parser& p, const grim::GdfNode& n, Scenario* out) {
     return true;
 }
 
-// ---- Playing ----------------------------------------------------------------------------------------------------
+// ---- Playing ----
 
 bool compare(f64 a, const std::string& op, f64 b) {
     if (op == "==") return a == b;

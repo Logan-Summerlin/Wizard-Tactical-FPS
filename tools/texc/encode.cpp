@@ -170,9 +170,8 @@ Texture build_texture(const std::vector<Image>& faces, const std::string& name, 
                                            ends_with(name, "_mask") || ends_with(name, "_nrm"));
     const bool srgb = !linear;
 
-    // Premultiplied-friendly blended images (additive sprites: RGB <= A in
-    // every texel) are filtered in stored space so the lower mips keep
-    // RGB <= A; everything else colour is filtered in linear light.
+    // Premultiplied-friendly blended images (additive sprites: RGB <= A in every texel) are filtered in stored space so
+    // the lower mips keep RGB <= A; everything else colour is filtered in linear light.
     bool premultiplied = !alpha_test;
     for (const Image& f : faces) {
         if (!premultiplied || !has_alpha(f)) {

@@ -1,6 +1,5 @@
-// engine/audio: loading through the VFS, resampling to the device rate,
-// sounds.gdf definitions (generated and the shipped content), Ogg Vorbis,
-// and hostile input.
+// engine/audio: loading through the VFS, resampling to the device rate, sounds.gdf definitions (generated and the
+// shipped content), Ogg Vorbis, and hostile input.
 #include <doctest.h>
 
 #include <cstring>

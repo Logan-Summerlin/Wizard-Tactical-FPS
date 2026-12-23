@@ -8,7 +8,7 @@
 // orientation (all bind rotations are identity). modelc converts them to bone space.
 
 model v_prism_wand {
-    source "models/viewmodels/v_prism_wand.gltf"
+    source "models/viewmodels/v_prism_wand.glb"
     scale 39.3701
     lod 0 "v_prism_wand"
     anim idle loop    // 6 s

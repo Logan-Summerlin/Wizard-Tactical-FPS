@@ -1,8 +1,5 @@
-// The entity schema (content/defs/entities.gdf) and the game's spawn table
-// (game/server/gw_spawn.cpp) describe the same entities (ADR-0016):
-//   * the schema declares exactly the classes the spawner handles;
-//   * where the spawner has a fallback for a missing key, it equals the
-//     schema default (the value the editor shows and writes).
+// The entity schema (content/defs/entities.gdf) and the game's spawn table (game/server/gw_spawn.cpp) describe the same
+// entities.
 #include <doctest.h>
 
 #include <fstream>

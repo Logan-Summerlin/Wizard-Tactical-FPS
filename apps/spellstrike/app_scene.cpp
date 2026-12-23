@@ -106,9 +106,8 @@ void scene_shutdown() {
 
 namespace {
 
-// Reference 3D scene behind the 2D: an orbiting camera over a grid, the
-// engine axes (+X red forward, +Y green left, +Z blue up) and a few boxes.
-// It validates the view/projection conventions and depth testing on the GPU.
+// Reference 3D scene behind the 2D: an orbiting camera over a grid, the engine axes (+X red forward, +Y green left, +Z
+// blue up) and a few boxes. It validates the view/projection conventions and depth testing on the GPU.
 void scene_draw_3d(i32 width, i32 height, f64 time) {
     RenderView view;
     const f32 yaw = static_cast<f32>(std::fmod(time * 12.0, 360.0));  // degrees, slow orbit

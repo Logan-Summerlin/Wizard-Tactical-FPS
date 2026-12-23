@@ -1,17 +1,7 @@
-// What a third-person character holds (docs/design/client.md 4.3): the focus class of each item
-// from content/defs/held.gdf, and what a class means for the presentation: the world model
-// drawn at the character's `focus` attachment (models/world/w_<class>), the upper-body clip of a
-// cast with it, the channel pose and the sound of drawing it.
-//
-// held.gdf (typed schema: the `held` class at the end of content/defs/defschema.gdf):
-//
-//   held <item> { focus wand|staff|bow|lance|dagger|tome|censer|thrown|none }
-//
-// An item missing from the file falls back by its slot (melee -> dagger, secondary -> wand,
-// primary -> staff, utility -> thrown, anything else -> none) and is reported once. `thrown`
-// and `none` draw nothing in the hand.
-//
-// Load-time parse (allocates through the GDF parser); the lookups allocate nothing.
+// What a third-person character holds: the focus class of each item from content/defs/held.gdf, and what a class means
+// for the presentation: the world model drawn at the character's `focus` attachment (models/world/w_<class>), the
+// upper-body clip of a cast with it, the channel pose and the sound of drawing it. held.gdf (typed schema: the `held`
+// class at the end of content/defs/defschema.gdf).
 #pragma once
 
 #include <string_view>

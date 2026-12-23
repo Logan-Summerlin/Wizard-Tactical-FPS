@@ -1,13 +1,4 @@
-// View angles and camera helpers (architecture.md section 5).
-//
-// Engine space: +X forward, +Y left, +Z up. Angles are in DEGREES:
-//   yaw    0 looks down +X, grows counter-clockwise seen from above (toward +Y)
-//   pitch  POSITIVE LOOKS DOWN (Quake convention); players are clamped to +-89
-//   roll   positive rolls the view clockwise (right side down)
-//
-// angle_vectors() at (pitch 0, yaw 0, roll 0): forward (1,0,0), right
-// (0,-1,0), up (0,0,1). It uses deterministic trigonometry, so game/shared
-// code may call it.
+// View angles and camera helpers. Engine space: +X forward, +Y left, +Z up.
 #pragma once
 
 #include "engine/core/math_mat.h"
@@ -38,9 +29,8 @@ inline Vec3 angles_forward(const Angles& angles) {
     return f;
 }
 
-// Angles that look along `dir`: yaw in (-180, 180], pitch in [-90, 90]
-// (positive = down), roll 0. A zero vector yields zero angles; a vertical
-// vector yields yaw 0.
+// Angles that look along `dir`: yaw in (-180, 180], pitch in [-90, 90] (positive = down), roll 0. A zero vector yields
+// zero angles; a vertical vector yields yaw 0.
 Angles vec_to_angles(Vec3 dir);
 
 // Rotation matrix whose columns are forward, left, up in engine space
@@ -48,9 +38,8 @@ Angles vec_to_angles(Vec3 dir);
 Mat3 angles_to_mat3(const Angles& angles);
 Quat angles_to_quat(const Angles& angles);
 
-// View matrix for a camera at `eye` looking along `angles`: maps engine space
-// to right-handed GL-style view space (+X right, +Y up, camera looks down -Z).
-// Points in front of the camera get negative view-space Z.
+// View matrix for a camera at `eye` looking along `angles`: maps engine space to right-handed GL-style view space (+X
+// right, +Y up, camera looks down -Z). Points in front of the camera get negative view-space Z.
 Mat4 view_matrix(Vec3 eye, const Angles& angles);
 
 }  // namespace grim

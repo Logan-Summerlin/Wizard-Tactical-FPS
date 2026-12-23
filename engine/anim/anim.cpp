@@ -20,9 +20,7 @@ inline bool event_key_before(u32 frame_a, u32 index_a, u32 frame_b, u32 index_b)
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Poses
-// ---------------------------------------------------------------------------
+// ---- Poses ----
 
 void pose_set_bind(const Model& model, Pose& out) {
     const u32 n = min(model.bone_count(), kMaxBones);
@@ -158,9 +156,7 @@ BoneMask bone_mask_hitboxes(const Model& model) {
     return bone_mask_with_ancestors(model, mask);
 }
 
-// ---------------------------------------------------------------------------
-// Matrices
-// ---------------------------------------------------------------------------
+// ---- Matrices ----
 
 void compute_model_space(const Model& model, const Pose& pose, std::span<Mat4> out, const BoneMask* mask) {
     const u32 n = min(min(model.bone_count(), pose.bone_count), kMaxBones);
@@ -232,9 +228,7 @@ u32 hitbox_obbs(const Model& model, std::span<const Mat4> model_space, const Mat
     return written;
 }
 
-// ---------------------------------------------------------------------------
-// Events
-// ---------------------------------------------------------------------------
+// ---- Events ----
 
 u32 anim_events_crossed(const Model& model, u32 anim, f32 t0, f32 t1, bool loop, std::span<u32> out) {
     if (anim >= model.anim_count() || out.empty() || !std::isfinite(t0) || !std::isfinite(t1) || !(t1 > t0)) return 0;
@@ -247,9 +241,8 @@ u32 anim_events_crossed(const Model& model, u32 anim, f32 t0, f32 t1, bool loop,
     // Frame an event fires on; the loop's last frame is the next cycle's frame 0.
     auto event_frame = [&](const gmdl::Event& e) { return (cyclic && e.frame >= last_frame) ? 0u : e.frame; };
 
-    // Fires every event of this clip whose (cycle-relative) time + base is in
-    // [t0, t1), in frame order. Clips have few events, so a selection pass per
-    // event is cheaper than sorting into scratch memory.
+    // Fires every event of this clip whose (cycle-relative) time + base is in [t0, t1), in frame order. Clips have few
+    // events, so a selection pass per event is cheaper than sorting into scratch memory.
     auto emit_cycle = [&](f32 base) {
         bool have_prev = false;
         u32 prev_frame = 0;

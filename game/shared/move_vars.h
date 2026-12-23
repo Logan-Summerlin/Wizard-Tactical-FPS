@@ -1,31 +1,6 @@
-// MoveVars: every tunable of player movement, passed into pmove by value.
-//
-// game/shared never reads cvars (architecture.md 9): the server builds a
-// MoveVars from its REPLICATED sv_* cvars (game/server/sv_movevars.h:
-// sv_move_vars()) and the client builds the same struct from the replicated
-// values, so prediction and the server simulate with identical numbers.
-// Golden tests and the movement lab construct MoveVars directly.
-//
-// Defaults are PROJECT_PLAN 7.3 / Appendix A plus the decisions recorded in
-// docs/design/open-decisions.md:
-//   D-11 (decided, fix B): accelerate_min_speed floors the ground
-//        acceleration RATE: step = min(accelerate * max(wishspeed,
-//        accelerate_min_speed) * dt, wishspeed - current).
-//   D-12 (decided, provisional): after a landing that followed at least
-//        landing_min_air_ticks airborne ticks, a timer of landing_time seconds
-//        starts; while it runs the factor m = 1 - (1 - landing_slow) *
-//        remaining / landing_time (0.80 -> 1.0) scales the ground wish speed
-//        and the bunny-hop cap of a jump made during it. landing_penalty 0
-//        disables it.
-//   D-13 (open, model B implemented): ground velocity is horizontal at the
-//        start of every ground move and is clipped by slopes during it.
-// docs/design/pmove.md documents every field.
-//
-// The field list is a single X-macro (GAME_MOVE_VARS) so that the struct, the
-// hash, the sanitiser and the server's cvars can never disagree:
-//   X(type, field, default value, default text, cvar name, min, max, help)
-// Every field is 4 bytes (f32, or u32 for counts and 0/1 switches), so the
-// struct has no padding and move_vars_hash()/memcmp are well defined.
+// MoveVars: every tunable of player movement, passed into pmove by value. game/shared never reads cvars: the server
+// builds a MoveVars from its REPLICATED sv_* cvars (game/server/sv_movevars.h: sv_move_vars()) and the client builds
+// the same struct from the replicated values, so prediction and the server simulate with identical numbers.
 #pragma once
 
 #include <type_traits>
@@ -134,14 +109,12 @@ inline MoveVars move_vars_default() { return MoveVars{}; }
 f32 move_var_get(const MoveVars& vars, u32 index);
 void move_var_set(MoveVars& vars, u32 index, f32 value);
 
-// Stable 64-bit hash (xxHash64) of kMoveVarsVersion and every field's bits
-// in declaration order (little-endian). Demos and golden files record it so
-// a rule change is visible.
+// Stable 64-bit hash (xxHash64) of kMoveVarsVersion and every field's bits in declaration order (little-endian). Demos
+// and golden files record it so a rule change is visible.
 u64 move_vars_hash(const MoveVars& vars);
 
-// Clamps every field into its [min, max] range (non-finite values reset to
-// the default; switches to 0/1) so replicated or console-set values cannot
-// break pmove (division by zero, NaN). Returns true if anything changed.
+// Clamps every field into its [min, max] range (non-finite values reset to the default; switches to 0/1) so replicated
+// or console-set values cannot break pmove (division by zero, NaN). Returns true if anything changed.
 bool move_vars_sanitize(MoveVars& vars);
 
 // Field-by-field bit equality.

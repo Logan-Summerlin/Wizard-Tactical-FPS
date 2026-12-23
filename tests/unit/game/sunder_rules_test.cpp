@@ -1,8 +1,6 @@
-// Sunder's pure rules (game/shared/sunder.h) against the tables of
-// docs/design/sunder-rules.md and economy.md: round evaluation (Seal,
-// eliminations, timers and their same-tick edge cases), match flow (MR12,
-// MR8, overtime MR3), the economy (win payouts, loss ladder, cap), the Seal
-// checkpoint and the HUD config string.
+// Sunder's pure rules (game/shared/sunder.h) against the tables and economy.md: round evaluation (Seal, eliminations,
+// timers and their same-tick edge cases), match flow (MR12, MR8, overtime MR3), the economy (win payouts, loss ladder,
+// cap), the Seal checkpoint and the HUD config string.
 #include <doctest.h>
 
 #include <cstring>
