@@ -89,8 +89,7 @@ Timings, measured by the game's map rules (navmesh paths at 240 u/s): Covenant -
 (all early), mid detour A 3.2 s, B 3.9 s, longest sightline 2,188 u, navmesh envelope 3,240 x 3,080 u, spawn sight
 0 / 0.
 
-Bot balance (24 matches of Normal bots, seed 1000, 533 rounds): Covenant 46.0% (A 43.3% of 298 rounds, B 49.4% of
-235; 391 plants, 186 seals).
+Bot balance: docs/design/maps-prealpha.md, section 7.
 """
 
 from __future__ import annotations
@@ -307,6 +306,8 @@ ARCHES = ("portal_w", "portal_e", "dorm_n", "lecture_w", "lecture_e", "nook_s", 
 
 COV_SPAWNS = [(x, -1552) for x in (-96, -16, 64, 144, 224)]
 WAR_SPAWNS = [(x, 1376) for x in (32, 112, 192, 272, 352)]
+COV_EXITS = ((-320, -1600), (448, -1504))  # to the dormitory, to the cloak hall
+WAR_EXITS = ((-160, 1408), (544, 1408))    # to the clock landing, to the herb garden
 SITE_A = ((-1376, 208, Z_OBS), (-864, 720, Z_OBS + 128))
 SITE_B = ((960, -144, Z_LAB), (1472, 368, Z_LAB + 128))
 
@@ -548,8 +549,8 @@ def _glow(pos: Sequence[float], colour: Sequence[int], value: int = 150, wait: f
 
 def _game(m: MapFile) -> None:
     P.merge([
-        P.spawns("covenant", COV_SPAWNS, 90), P.buy_zone((-288, -1712, 0), (416, -1392, 128), "covenant"),
-        P.spawns("wardens", WAR_SPAWNS, 270, Z_MASTER),
+        P.spawns("covenant", COV_SPAWNS, COV_EXITS), P.buy_zone((-288, -1712, 0), (416, -1392, 128), "covenant"),
+        P.spawns("wardens", WAR_SPAWNS, WAR_EXITS, Z_MASTER),
         P.buy_zone((-128, 1216, Z_MASTER), (512, 1536, Z_MASTER + 128), "wardens"),
         P.nexus(*SITE_A, "A"), P.nexus(*SITE_B, "B"), P.sandbox_start((64, -1470, 0), 90), P.hints(HINTS),
     ]).place(m)

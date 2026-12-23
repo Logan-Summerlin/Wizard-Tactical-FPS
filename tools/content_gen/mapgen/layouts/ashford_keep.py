@@ -85,7 +85,7 @@ reaches the yards' floors. A is all sun and gold; B is lit by moon-coloured fill
 braziers. Rooms between them carry lanterns, torches and hearths; every doorway has a fill light, so the
 next room can be read before a player enters it.
 
-As built (``tools/ci/map_report.py``, full compile; bots at Normal, 24 matches):
+As built (``tools/ci/map_report.py``, full compile; bot balance: docs/design/maps-prealpha.md, section 7):
 
 ==============================  ==============================================
 Envelope (navmesh)              3,384 x 3,272 u
@@ -98,11 +98,9 @@ Detour through mid to A / B     2.8 s / 2.3 s
 Longest sightline               2,250 u (gatehouse to court), the only one over 2,200
 Spawn sight                     0 / 0
 Light                           mean luxel 110.8, no floor under 22%
-Map data (budget 48 MB)         13.9 MB
+Map data (budget 26 MB)         13.9 MB
 Lightmap pages, entities        2 of 8, 311 of 512
 Textures                        84
-Bots                            537 rounds, Covenant 52.3% (A 44.4%, B 58.4%)
-                                no bot moved for 30 s in 1 round (a lance duel, both missing)
 ==============================  ==============================================
 """
 
@@ -251,6 +249,8 @@ WAR_ZONE = ((1264, -352, 0), (1680, 352, 128))
 SPAWN_ROW = (-160, -80, 0, 80, 160)
 COV_X = -1536
 WAR_X = 1504
+COV_EXITS = ((-1424, 400), (-1648, -400))  # to the kitchen, to the ward
+WAR_EXITS = ((1576, 400), (1368, -400))    # to the armoury, to the garden
 
 # Bot hints: (kind, team, x, y[, floor z]) -- docs/design/map-rules.md §1.
 HINTS = [
@@ -571,8 +571,8 @@ def _hang(ns: NegativeSpace, room: str, textures, z: float = 104, height: float 
 def _gameplay(m: MapFile) -> None:
     """Spawns, buy zones, the two Nexus sites and the bots' hints."""
     _place(m, [
-        P.spawns("covenant", [(COV_X, y) for y in SPAWN_ROW], 0), P.buy_zone(*COV_ZONE, "covenant"),
-        P.spawns("wardens", [(WAR_X, y) for y in SPAWN_ROW], 180), P.buy_zone(*WAR_ZONE, "wardens"),
+        P.spawns("covenant", [(COV_X, y) for y in SPAWN_ROW], COV_EXITS), P.buy_zone(*COV_ZONE, "covenant"),
+        P.spawns("wardens", [(WAR_X, y) for y in SPAWN_ROW], WAR_EXITS), P.buy_zone(*WAR_ZONE, "wardens"),
         P.nexus(*SITE_A, "A"), P.nexus(*SITE_B, "B"), P.sandbox_start((-300, 0, 0), 0), P.hints(HINTS)])
 
 

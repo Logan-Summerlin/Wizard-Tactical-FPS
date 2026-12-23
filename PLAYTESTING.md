@@ -64,14 +64,18 @@ In order of importance:
    the traps, the healing circle), and is each one worth its price? Did kills
    feel fair (time to kill, hit registration)? Could you usually afford what
    you wanted, or were you always broke?
-5. **Maps.** For each map: is it the right size, does either side have it
-   too easy, is any site or route hopeless or never used? Did you find the
+5. **Maps.** All five were rebuilt much smaller after the playtest of
+   2026-12-23. For each map: is it the right size now? When both teams rush,
+   do you fight within about 10 seconds, and in different places from round
+   to round? Does either side have it too easy, is any site or route
+   hopeless or never used? Did you find the
    jump routes, and are they worth the risk? Could you ever see the other
    team's spawn from your own?
 6. **Readability.** Can you tell the teams apart at a glance, in every room
    of every map, and is anywhere too dark to see an enemy? Do you always
    know which site you are at and where the planted Rift is? Can you tell
-   what hit you, and where a spell's area ends?
+   what hit you, and where a spell's area ends? When you are dead and watch
+   a team-mate, do you see their hands, their spell and every enemy they see?
 7. **Characters and voices.** Do the ten characters look right for their
    team? Are the voice lines (placeholders, with captions) useful, too many
    or too few?

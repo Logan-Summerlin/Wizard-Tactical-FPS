@@ -4059,31 +4059,31 @@
 {
 "classname" "info_player_covenant"
 "origin" "-160 -1600 40"
-"angle" "90"
+"angle" "207"
 }
 // entity 4
 {
 "classname" "info_player_covenant"
 "origin" "-80 -1600 40"
-"angle" "90"
+"angle" "199"
 }
 // entity 5
 {
 "classname" "info_player_covenant"
 "origin" "0 -1600 40"
-"angle" "90"
+"angle" "13"
 }
 // entity 6
 {
 "classname" "info_player_covenant"
 "origin" "80 -1600 40"
-"angle" "90"
+"angle" "16"
 }
 // entity 7
 {
 "classname" "info_player_covenant"
 "origin" "160 -1600 40"
-"angle" "90"
+"angle" "23"
 }
 // entity 8
 {
@@ -4103,31 +4103,31 @@
 {
 "classname" "info_player_warden"
 "origin" "-160 1400 40"
-"angle" "270"
+"angle" "220"
 }
 // entity 10
 {
 "classname" "info_player_warden"
 "origin" "-80 1400 40"
-"angle" "270"
+"angle" "210"
 }
 // entity 11
 {
 "classname" "info_player_warden"
 "origin" "0 1400 40"
-"angle" "270"
+"angle" "204"
 }
 // entity 12
 {
 "classname" "info_player_warden"
 "origin" "80 1400 40"
-"angle" "270"
+"angle" "330"
 }
 // entity 13
 {
 "classname" "info_player_warden"
 "origin" "160 1400 40"
-"angle" "270"
+"angle" "320"
 }
 // entity 14
 {

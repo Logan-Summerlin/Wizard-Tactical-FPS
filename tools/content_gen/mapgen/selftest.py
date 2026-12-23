@@ -28,7 +28,7 @@ from mapgen import (MapFile, NegativeSpace, Opening, box, hollow_room, parse_map
 from mapgen.geometry import v_cross, v_dot, v_norm, v_sub  # noqa: E402
 from mapgen.layouts import ALL  # noqa: E402
 from mapgen.mapfile import face_texture  # noqa: E402
-from mapgen.negspace import Walls  # noqa: E402
+from mapgen.negspace import AirBox, Walls  # noqa: E402
 
 _failures: list[str] = []
 
@@ -161,7 +161,7 @@ def test_layouts() -> None:
         expect(ents[0].get("mapversion") == "220", f"{layout.NAME}: missing mapversion 220")
         expect(a.startswith("// Game: Spellstrike\n// Format: Valve\n"), f"{layout.NAME}: header")
         n = sum(len(e.brushes) for e in ents)
-        # Mostly func_detail; `grimc validate` holds the real budget (map data, 48 MB).
+        # Mostly func_detail; `grimc validate` holds the real budget (map data, 26 MB).
         expect(0 < n < 6000, f"{layout.NAME}: {n} brushes (budget 6000)")
 
 
@@ -204,7 +204,7 @@ def _all_prefabs():
             P.fence((0, 0, 0), (0, 300, 0)), P.brazier((0, 0, 0)), P.hanging_lantern((0, 0, 256)),
             P.candles((0, 0, 40)), P.chandelier((0, 0, 320)), P.floor_marker((0, 0, 0), "B"),
             P.water_pool((0, 0, -64), (128, 128, -8)), P.lava_pool((0, 0, -64), (128, 128, -8)),
-            P.jump_pad((0, 0, 0)), P.spawns("wardens", [(0, 0)], 90), P.buy_zone((0, 0, 0), (64, 64, 64), "covenant"),
+            P.jump_pad((0, 0, 0)), P.spawns("wardens", [(0, 0)], [(0, 256), (900, 0)]), P.buy_zone((0, 0, 0), (64, 64, 64), "covenant"),
             P.nexus((0, 0, 0), (384, 384, 128), "A"), P.hints([(P.PLANT, P.BOTH, 0, 0)]),
             P.sandbox_start((0, 0, 0), 0), P.urn((0, 0, 0), plant="ak_grass"), P.crystals((0, 0, 0)),
             P.crystals((0, 0, 256), down=True, seed=2), P.stalactites((0, 0, 256), "rock1"), P.lamp_post((0, 0, 0)),
@@ -346,6 +346,27 @@ def test_dressing() -> None:
     expect(p.detail and all(b.mins[2] >= P.CLEAR_HEIGHT for b in p.world + p.detail), "dress() below head height")
 
 
+def test_pace_picture() -> None:
+    """render_pace: two rooms and a door between them, the front in the door."""
+    from PIL import Image
+
+    from mapgen.preview import render_pace
+
+    air = [AirBox("west", (0, 0, 0), (512, 512, 256)), AirBox("door", (512, 192, 0), (576, 320, 128)),
+           AirBox("east", (576, 0, 0), (1088, 512, 256))]
+    places = [(x, 256, 8, x / 240, (1088 - x) / 240) for x in range(64, 1088, 64)]
+    areas = [{"at": [544, 256, 8], "contact": 1.1, "covenant": [256, 256, 8], "warden": [832, 256, 8]}]
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "pace.png"
+        expect(render_pace(MapFile("t"), path, air, places, areas), "render_pace draws")
+        img = Image.open(path).convert("RGB")
+        r, g, b = img.getpixel((28 + 10, 28 + 10))
+        expect(r > g and r > b, f"the west room is the Covenant's: {(r, g, b)}")
+        r, g, b = img.getpixel((28 + (1088 - 40) // 4, 28 + 10))
+        expect(b > r and b > g, f"the east room is the Wardens': {(r, g, b)}")
+        expect(not render_pace(MapFile("t"), path, air, [], []), "nothing to draw without samples")
+
+
 def test_wad() -> None:
     sys.path.insert(0, str(HERE.parent))
     import bridge_check  # noqa: E402
@@ -369,7 +390,7 @@ def test_wad() -> None:
 def main() -> int:
     tests = [test_box_winding, test_exact_slopes, test_axes, test_room_openings, test_negative_space,
              test_shapes_validate, test_layouts, test_prefabs, test_decor, test_arcade_height,
-             test_wall_bands, test_dressing, test_wad]
+             test_wall_bands, test_dressing, test_pace_picture, test_wad]
     for t in tests:
         before = len(_failures)
         t()

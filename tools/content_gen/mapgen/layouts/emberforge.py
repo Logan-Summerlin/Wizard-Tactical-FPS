@@ -232,6 +232,8 @@ COV_ZONE = ((-320, -1792, 0), (320, -1424, 128))
 WAR_ZONE = ((-320, 1152, 0), (320, 1504, 128))
 COV_SPAWNS = [(x, -1600) for x in (-160, -80, 0, 80, 160)]
 WAR_SPAWNS = [(x, 1400) for x in (-160, -80, 0, 80, 160)]
+COV_EXITS = ((-352, -1696), (352, -1520))  # to the ore yard, to the slag yard
+WAR_EXITS = ((-352, 1240), (352, 1240))    # to the bellows gallery, to the pump room
 SITE_A = ((-1440, 336, 0), (-992, 784, 128))
 SITE_B = ((1072, 224, QUENCH_Z), (1488, 640, QUENCH_Z + 128))
 ANVIL = (-1216, 480)            # the great anvil's dais
@@ -516,8 +518,8 @@ def _bars(x, y, z, rows, tex=GOLD, along="x") -> P.Prefab:
 
 def _game(m: MapFile) -> None:
     P.merge([
-        P.spawns("covenant", COV_SPAWNS, 90), P.buy_zone(*COV_ZONE, "covenant"),
-        P.spawns("wardens", WAR_SPAWNS, 270), P.buy_zone(*WAR_ZONE, "wardens"),
+        P.spawns("covenant", COV_SPAWNS, COV_EXITS), P.buy_zone(*COV_ZONE, "covenant"),
+        P.spawns("wardens", WAR_SPAWNS, WAR_EXITS), P.buy_zone(*WAR_ZONE, "wardens"),
         P.nexus(*SITE_A, "A"), P.nexus(*SITE_B, "B"),
         P.sandbox_start((-256, 160, 0), 270), P.hints(HINTS),
     ]).place(m)

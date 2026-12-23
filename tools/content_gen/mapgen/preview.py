@@ -9,7 +9,7 @@ open sky), brushes are outlined (world grey, brush entities by class), point
 entities are dots (spawns orange/blue, lights yellow, other entities white).
 :func:`render_annotated` (tools/ci/map_report.py) adds sites, buy zones,
 lights in their colour, bot hints, a coordinate grid and the screenshot
-viewpoints.
+viewpoints. :func:`render_pace` draws who reaches each place first.
 """
 
 from __future__ import annotations
@@ -162,6 +162,106 @@ def render_annotated(m: MapFile, path: Path, air: Iterable[AirBox] = (),
         d.text((cx + 8, cy + 4), f"{i + 1} {label}", fill=(255, 255, 255))
     path.parent.mkdir(parents=True, exist_ok=True)
     img.save(path)
+
+
+#: The colours of the pace picture, dark surface: the Covenant's lead, no lead, the Wardens' lead.
+_PACE_COLOURS = ((214, 58, 62), (96, 96, 100), (58, 124, 214))
+#: Seconds of lead at which a colour is full, and under which both teams are there "at once".
+_PACE_FULL, _PACE_FRONT = 5.0, 0.6
+_PACE_CELL = 16  # map units per picture cell
+
+
+def render_pace(m: MapFile, path: Path, air: Sequence[AirBox], places: Sequence[Sequence[float]],
+                areas: Sequence[dict]) -> bool:
+    """Who is first when both teams rush: every room coloured by the lead (red the Covenant, blue the
+    Wardens, white the front, where both arrive at once), and the engagement areas (``areas``: "at",
+    "contact", "covenant", "warden") as numbered circles with the line of the first sight.
+
+    ``places`` are (x, y, z, Covenant seconds, Warden seconds), the samples of the game's ``map_pace``."""
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    if not air or not places:
+        return False
+    x0, y0 = min(a.mins[0] for a in air), min(a.mins[1] for a in air)
+    x1, y1 = max(a.maxs[0] for a in air), max(a.maxs[1] for a in air)
+    margin, cell = 28, 4  # pixels
+    scale = cell / _PACE_CELL
+    size = (int((x1 - x0) * scale) + 2 * margin, int((y1 - y0) * scale) + 2 * margin + 70)
+    img = Image.new("RGB", size, (20, 20, 24))
+    d = ImageDraw.Draw(img)
+
+    def px(x: float, y: float) -> tuple[float, float]:
+        return margin + (x - x0) * scale, margin + (y1 - y) * scale
+
+    pts = np.asarray(places, float)
+    walked = []
+    for a in sorted(air, key=lambda a: a.mins[2]):
+        near = pts[(pts[:, 2] > a.mins[2] - 24) & (pts[:, 2] < a.maxs[2])]
+        if not len(near):
+            continue  # a shaft over a room, a pit
+        walked.append(a)
+        # The room's floor counts, not a gallery over it: height is as good as distance.
+        above = (1.5 * (near[:, 2] - near[:, 2].min())) ** 2
+        for x in np.arange(a.mins[0] + _PACE_CELL / 2, a.maxs[0], _PACE_CELL):
+            ys = np.arange(a.mins[1] + _PACE_CELL / 2, a.maxs[1], _PACE_CELL)
+            far = (near[:, 0][None] - x) ** 2 + (near[:, 1][None] - ys[:, None]) ** 2
+            k = (far + above[None]).argmin(1)
+            for y, sample, dist in zip(ys, near[k], far[np.arange(len(ys)), k]):
+                if dist > 256.0 ** 2:
+                    continue  # nobody walks here: a chasm, the open water
+                p = px(x, y)
+                d.rectangle([p[0] - cell / 2, p[1] - cell / 2, p[0] + cell / 2, p[1] + cell / 2],
+                            fill=_pace_colour(sample[4] - sample[3]))
+    for a in walked:
+        d.rectangle([px(a.mins[0], a.maxs[1]), px(a.maxs[0], a.mins[1])], outline=(20, 20, 24))
+    for a in walked:
+        x, y = (a.mins[0] + a.maxs[0]) / 2, (a.mins[1] + a.maxs[1]) / 2
+        coloured = ((pts[:, 0] - x) ** 2 + (pts[:, 1] - y) ** 2).min() <= 256.0 ** 2
+        if coloured and (a.maxs[0] - a.mins[0]) * scale > 7 * len(a.name):
+            d.text(px(x, y), a.name, fill=(255, 255, 255), anchor="mm", stroke_width=2, stroke_fill=(20, 20, 24))
+    _draw_pace_areas(d, px, areas)
+    _draw_pace_legend(d, size, margin)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(path)
+    return True
+
+
+def _pace_colour(lead: float) -> tuple[int, int, int]:
+    """The colour of a place the Covenant reaches ``lead`` seconds before the Wardens."""
+    if abs(lead) <= _PACE_FRONT:
+        return 240, 240, 240
+    pole, mid = _PACE_COLOURS[0 if lead > 0 else 2], _PACE_COLOURS[1]
+    t = min(1.0, abs(lead) / _PACE_FULL)
+    return tuple(round(m + (p - m) * t) for p, m in zip(pole, mid))
+
+
+def _draw_pace_areas(d, px, areas: Sequence[dict]) -> None:
+    for i, area in enumerate(areas):
+        a, b = px(*area["covenant"][:2]), px(*area["warden"][:2])
+        d.line([a, b], fill=(20, 20, 24), width=5)
+        d.line([a, b], fill=(255, 214, 80), width=2)
+        x, y = px(*area["at"][:2])
+        d.ellipse([x - 13, y - 13, x + 13, y + 13], fill=(20, 20, 24), outline=(255, 214, 80), width=2)
+        d.text((x, y), str(i + 1), fill=(255, 255, 255), anchor="mm")
+        label = f"{area['contact']:.1f} s"
+        box = d.textbbox((x + 18, y), label, anchor="lm")
+        d.rectangle([box[0] - 3, box[1] - 2, box[2] + 3, box[3] + 2], fill=(20, 20, 24))
+        d.text((x + 18, y), label, fill=(255, 255, 255), anchor="lm")
+
+
+def _draw_pace_legend(d, size: tuple[int, int], margin: int) -> None:
+    y = size[1] - 62
+    width = 240
+    for i in range(width):
+        lead = _PACE_FULL * (1 - 2 * i / (width - 1))
+        d.line([(margin + i, y), (margin + i, y + 12)], fill=_pace_colour(lead))
+    ink = (200, 200, 204)
+    d.text((margin, y + 16), f"Covenant {_PACE_FULL:g} s first", fill=ink)
+    d.text((margin + width, y + 16), f"Wardens {_PACE_FULL:g} s first", fill=ink, anchor="ra")
+    d.text((margin + width / 2, y + 30), "white: both at once, the front", fill=ink, anchor="ma")
+    d.text((margin + width + 30, y), "circle: where two rushes meet, with the time of the first sight", fill=ink)
+    d.text((margin + width + 30, y + 16), "yellow line: from the Covenant's place to the Wardens'", fill=ink)
 
 
 def entity_summary(ents: Iterable[Entity]) -> dict[str, int]:

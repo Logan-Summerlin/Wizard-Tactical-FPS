@@ -237,6 +237,8 @@ SITE_B = ((368, 704, 0), (816, 1152, 128))
 COV_ZONE = ((704, -1728, 0), (1456, -1248, 128))
 WAR_ZONE = ((-1376, 1120, 0), (-736, 1504, 128))
 COV_SPAWNS = [(1104, -1560), (1232, -1560), (1360, -1560), (1168, -1640), (1296, -1640)]
+COV_EXITS = ((1312, -1152), (608, -1392))  # the lych-gate, to the chapter house
+WAR_EXITS = ((-1280, 1040), (-704, 1264))  # to the vestry, to the warming house
 WAR_SPAWNS = [(-1184, 1328), (-1056, 1328), (-928, 1328), (-1120, 1424), (-992, 1424)]
 MID_CHOKE = (216, 0)
 
@@ -739,8 +741,8 @@ YARD = D.Style(cornice="mw_trim")
 
 def _game(ns: NegativeSpace) -> list[P.Prefab]:
     return [
-        P.spawns("covenant", COV_SPAWNS, 90), P.buy_zone(*COV_ZONE, "covenant"),
-        P.spawns("wardens", WAR_SPAWNS, 270), P.buy_zone(*WAR_ZONE, "wardens"),
+        P.spawns("covenant", COV_SPAWNS, COV_EXITS), P.buy_zone(*COV_ZONE, "covenant"),
+        P.spawns("wardens", WAR_SPAWNS, WAR_EXITS), P.buy_zone(*WAR_ZONE, "wardens"),
         P.nexus(*SITE_A, "A"), P.nexus(*SITE_B, "B"),
         P.sandbox_start((0, -250, 0), 90), P.hints(HINTS),
         P.floor_marker((*A_CENTRE, 1), "A", border="mw_trim"), P.floor_marker((*B_CENTRE, 0), "B", border="mw_trim"),

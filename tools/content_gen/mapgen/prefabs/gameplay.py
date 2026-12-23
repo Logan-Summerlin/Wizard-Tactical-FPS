@@ -34,11 +34,18 @@ ROUND_TIME = L.ROUND_TIME
 # Spawns, buy zones, sites, hints
 # ---------------------------------------------------------------------------
 
-def spawns(team: str, points: Sequence[Sequence[float]], yaw: float, floor_z: float = 0) -> Prefab:
-    """``info_player_covenant`` / ``info_player_warden`` at ``points`` (x, y),
-    ``SPAWN_Z`` above ``floor_z``, all looking along ``yaw``."""
+def spawns(team: str, points: Sequence[Sequence[float]], exits: Sequence[Sequence[float]],
+           floor_z: float = 0) -> Prefab:
+    """``info_player_covenant`` / ``info_player_warden`` at ``points`` (x, y), ``SPAWN_Z`` above
+    ``floor_z``. Each looks at the nearest of ``exits``, the doorways (x, y) out of the spawn room:
+    the first thing a player sees is the way to go, not a wall."""
     cls = {"covenant": "info_player_covenant", "wardens": "info_player_warden"}[team]
-    return Prefab(entities=[point_entity(cls, (x, y, floor_z + SPAWN_Z), angle=int(yaw)) for x, y in points])
+    out = []
+    for x, y in points:
+        ex, ey = min(exits, key=lambda e: math.dist(e[:2], (x, y)))
+        yaw = round(math.degrees(math.atan2(ey - y, ex - x))) % 360
+        out.append(point_entity(cls, (x, y, floor_z + SPAWN_Z), angle=yaw))
+    return Prefab(entities=out)
 
 
 def sandbox_start(floor: Sequence[float], yaw: float) -> Prefab:

@@ -159,10 +159,13 @@ You carry at most four utilities.
   characters; which one a player is follows from the player's slot and
   cannot be chosen yet. A dropped item lies on the ground with an arm
   attached.
-* Nobody has played these five maps or the new spells yet except bots: the
-  prices, damage and timings are first values. Tell us what is too strong.
-* Against bots the attackers take some sites more easily than the other one
-  of the same map (Frostmere Harbor's A, the Spire's A, Mirewood Abbey's B).
+* The five maps were rebuilt after the last playtest: much smaller, with
+  faster fights and more to look at. Only bots have played them so far. Tell
+  us where a fight starts too early or too late, and where you get lost.
+* The spells' prices, damage and timings are first values. Tell us what is
+  too strong.
+* Bots do not look through the Void Lance's or the Longbow's scope, so they
+  miss most long shots.
 * If you played an earlier build, F is not bound yet (your saved keys win):
   bind **Inspect item** in **Settings > Keys**.
 * There is no archetype picker with counts per team yet: use the Play

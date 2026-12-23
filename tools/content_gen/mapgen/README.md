@@ -43,11 +43,16 @@ tools/ci/map_report.py   compile one map in a scratch directory and report on it
    ```sh
    python3 tools/ci/map_report.py tools/content_gen/mapgen/layouts/my_map.py --out /tmp/r/my_map
    python3 tools/ci/map_report.py my_map --out /tmp/r/my_map --fast --no-shots   # quick layout pass
+   python3 tools/ci/map_report.py my_map --out /tmp/r/my_map --no-shots --bots 8  # is it fair?
    ```
 
    It compiles the map into `--out` (never into `content/` or `build/`),
-   prints every finding, and writes `plan.png`, `shots/*.png` and
-   `contact.png` there. Read `plan.png` and `contact.png` every iteration.
+   prints every finding, and writes `plan.png`, `pace.png`, `shots/*.png` and
+   `contact.png` there. Read `plan.png` and `contact.png` every iteration, and
+   `pace.png` while the layout moves: it shows who is first in every room,
+   where the front runs and where two rushes meet.
+   Use the same `--out` again: only what changed is compiled (a moved spawn or
+   hint takes seconds, a light the lighting alone; `--full` compiles all).
    `--fast` skips the bounce and supersampling passes: rooms read about 40%
    darker, so judge light only on a full compile.
 4. When the report is clean (exit status 0) and the bot matches of
@@ -192,7 +197,7 @@ medallion with `disc=True`). The texture faces exactly once and unmirrored.
 
 | Prefab | One line |
 |---|---|
-| `spawns(team, [(x, y), ...], yaw)` | five `info_player_covenant` / `info_player_warden`, 40 above the floor |
+| `spawns(team, [(x, y), ...], exits)` | five `info_player_covenant` / `info_player_warden`, 40 above the floor, each looking at the nearest of `exits`, the doorways (x, y) out of the spawn room |
 | `buy_zone(mins, maxs, team)` | `func_buyzone`; every spawn inside it |
 | `nexus(mins, maxs, "A"/"B")` | the plant volume, 384-640 across (P13) |
 | `sandbox_start(floor, yaw)` | the `info_player_start` every map needs (qbsp warns without one and the bridge fails) |
@@ -383,13 +388,14 @@ Before calling a map done (with map-design-principles §5):
 | Section | Checks |
 |---|---|
 | source | FGD and schema; 5 spawns per team inside their buy zones; sites A and B (size); `info_map_params` round time 100; one `light_environment`; at most one portcullis, open within 12 s; <= 2 breakables; hint counts per site; cover and ledge tops (no 41-55 or 57-79 tall brush on a floor, stairs excepted); doorway widths (P7's 64-96 gap, heights < 128, > 576 wide) and room and yard sizes (P47) from the air boxes; at least 28 different textures (P48); lights round each site warm / cool; `kit_skill` faces |
-| compile | `grimc bridge`: leak or tool warning = error |
+| compile | `grimc bridge --reuse`: leak or tool warning = error, with the brush, light or entity at fault (docs/design/grimc.md 2.1 and 2.2) |
 | validate | `grimc validate` (budgets, PVS, navmesh); mean luxel 85-150 |
 | light | floor luxels under 22% <= 1% with the darkest spots and their positions; blown luxels; each room's floor mean (70-175) and 4:1 contrast; each site's floor colour and the floor materials within 768 u |
-| sight | buy zone to buy zone and spawn points to the other buy zone |
+| sight | buy zone to buy zone and spawn points to the other buy zone; each spawn point looks at least 320 u far, through a doorway and not at a wall |
 | envelope | the playable floor's extent |
 | rules | `spellstrike_ds +map X +map_rules`: `map_rules: <key> = <value> [<lo>..<hi>] PASS/FAIL` lines and the verdict; "not available in this build" when the server does not know the command |
-| pictures | `plan.png` (rooms, sites, buy zones, hints, lights in colour, numbered viewpoints), `shots/*.png` and `contact.png` from each spawn, each site (toward the attackers and back), the mid choke, every sniper and choke hint, each turned to the most open direction |
+| bots | with `--bots N`: N matches of `tools/ci/bot_matches.py` on this compile (about 10 s each). A crash, a stuck bot or a round where nobody moves = error; the Covenant's share of the rounds outside 35-65%, or over 64% at one site, = warning, from 100 rounds on (5 matches). The final word is the 20 matches of the checklist |
+| pictures | `pace.png` (each room in the colour of the team that is there first when both rush, white where both are there at once; the engagement areas with the time of the first sight; from the server's `map_pace`), `plan.png` (rooms, sites, buy zones, hints, lights in colour, numbered viewpoints), `shots/*.png` and `contact.png` from each spawn, each site (toward the attackers and back), the mid choke, every sniper and choke hint, each turned to the most open direction |
 
 Output follows the tools/ci contract: one line per finding, the sections,
 `map_report: OK (...)` or `FAIL (...)`; `--json` writes the findings,
